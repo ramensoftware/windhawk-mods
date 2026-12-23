@@ -10492,20 +10492,24 @@ const LpKind kLpKinds[] = {
     {L"All", L""},
     {L"Productivity",
      L"word|excel|powerpoint|outlook|notepad|calendar|to do|onenote|teams|office|sticky|claude|"
-     L"chatgpt|codex|copilot|reminders|notes"},
+     L"chatgpt|codex|copilot|reminders|notes|stickies|textedit|contacts|journal|"
+     L"voice memos|weather|freeform|tips"},
     {L"Creativity",
-     L"canva|capcut|photo|photos|paint|clipchamp|adobe|premiere|after effects|obs|blender|figma|"
+     L"canva|capcut|photo|photos|preview|photo booth|paint|clipchamp|adobe|premiere|after effects|obs|blender|figma|"
      L"camera|audacity|snip|snipping"},
     {L"Developer Tools",
-     L"code|terminal|git|python|powershell|command prompt|visual studio|qoder|orca|freebuff|"
+     L"code|terminal|git|python|powershell|command prompt|visual studio|qoder|orca|freebuff|script editor|"
      L"antigravity|node|developer|roblox studio|wsl|kali|deepai|ubuntu|idle"},
-    {L"Entertainment", L"spotify|music|netflix|media|vlc|movies|tv|youtube|video"},
+    {L"Entertainment", L"spotify|music|netflix|media|vlc|movies|tv|youtube|video|quicktime|quicktime player"},
     {L"Social",
      L"whatsapp|discord|telegram|instagram|facebook|tiktok|zoom|messenger|phone link"},
-    {L"Games", L"roblox|game|games|xbox|steam|epic|minecraft|solitaire|valorant"},
+    {L"Games", L"roblox|game|games|xbox|steam|epic|minecraft|solitaire|valorant|chess"},
     {L"Utilities",
      L"windhawk|fan|fancontrol|virtualbox|avast|settings|calculator|clock|recorder|magnifier|"
-     L"narrator|keyboard|security|driver|amd|cleanup|defragment|registry|finder|activity monitor"},
+     L"narrator|keyboard|security|driver|amd|cleanup|defragment|registry|finder|activity monitor|"
+     L"digital color meter|system information|disk utility|console|screenshot|grapher|font book|"
+     L"image capture|print center|audio midi setup|colorsync utility|voiceover utility|"
+     L"bluetooth file exchange|screen sharing"},
     {L"Other", L""},
 };
 
