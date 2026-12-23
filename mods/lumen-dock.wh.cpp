@@ -15,43 +15,83 @@
 /*
 # Lumen
 
-A calm, floating dock that takes the place of the Windows taskbar. Your apps, your music, quick settings and new messages, all one glance away, drawn natively with Direct2D and idle when nothing changes.
+Lumen brings widgets to the Windows taskbar: a new look for the bar, organised your way. Music, the weather, system controls, a clock and a calendar sit right next to your apps, and you decide what shows, where it goes and how it looks. Drawn natively with Direct2D, and idle when nothing changes.
 
-![The dock](https://i.imgur.com/8oxYX1I.png)
+![Customize the widgets](https://i.imgur.com/vjWWji6.png)
 
-![Volume indicator above the dock](https://i.imgur.com/EtG4pWR.png)
+## Make it yours
 
-![Music panel](https://i.imgur.com/ziWv9dc.png)
+- **Choose and arrange the widgets.** Right-click any widget on the dock to open Customize: show or hide each widget and drag them into the order you like. Pick the Command Center's buttons, their order and where the power button goes, and show the battery as its percentage instead of its icon.
+- **Place the bar your way.** A floating dock or a full-width bar. With full width, put the apps and widgets in the centre, on the left, on the right, or the apps on the left and the widgets on the right. Without it, keep one bar, split it into two cards (the apps and the widgets) or give each widget its own card.
+- **Six themes:** dark, light, glass dark, glass clear, and light or dark without a background. Plus an accent colour, and the size, padding, spacing, distance from the edge and corner radius.
+- **A style for each widget:** a digital or flip clock, with a seconds ring and the day; a normal, compact or mini music player, tinted with the album colour; a large, compact or mini weather tile, with a round or square range on the mini, with or without the sky behind it, in °C or °F.
+- **Auto-hide** always, always but shown on the desktop, or only behind maximised windows, with a reveal hotkey (Ctrl+Alt+D by default). Every monitor or just one, and the bar's space kept free for windows or not.
 
-![Command Center](https://i.imgur.com/CT58g9A.png)
+## The widgets
 
-![Weather panel](https://i.imgur.com/6GOQP0l.png)
-
-Other ways to set up the bar:
-
-![The dock in another layout](https://i.imgur.com/jtVVEkl.png)
-
-![The dock in another layout](https://i.imgur.com/vuk0x0x.png)
-
-![The dock in another layout](https://i.imgur.com/ExbLNIr.png)
-
+- **Keep the music close.** Pick a normal, compact or mini player, or click the cover for full playback controls.
+- **The weather (off by default).** Turn it on in Customize and type your city once in the settings. The mini shows today's low to high on a round or square line round the icon, with a dot at the temperature now; a click shows now and the next days.
+- **Stay in control.** Change volume and brightness, switch audio outputs, check Wi-Fi, Bluetooth and battery from the Command Center (Wi-Fi, Bluetooth, Quiet, Screen on, Screenshot, Settings, Task Manager, File Explorer, and the Ethernet cable on PCs with one: with both connected, the Wi-Fi network shows as a backup). Volume and brightness keys show only Lumen's indicator, never two at once.
+- **The time, your way.** A digital or flip clock, with a ring for the seconds.
+- **Today at a glance (off by default).** Turn on the calendar widget in Customize and paste your calendar's iCal link (Google, Outlook or iCloud): it shows the day and the next event of today with a countdown, and a click lists the whole day.
+- **See who's writing.** New messages appear above the dock in Lumen's own banners. Hover to open the app or clear the notification. When you bring an app to the front, its notifications are cleared from the Windows notification center too, as if you had read them.
 - **Switch windows.** Hover over a running app to see live previews of its windows, then click one to bring it forward, even when minimized. Each dot is a window; the active one becomes a short bar.
-- **Right-click, the Lumen way.** App menus match the dock's style and work with the keyboard too.
+- **Right-click, the Lumen way.** App menus match the dock's style and work with the keyboard too. Pin and unpin apps from there.
 - **Hidden icons, without the taskbar.** Open background apps from a tidy grid. Right-click an icon for the app's own menu, with Exit and everything else, just like the Windows tray. For apps that added their icon before Lumen was turned on, the app's own menu works once the app updates its icon or after Explorer restarts; until then Lumen shows its own menu.
-- **Stay in control.** Pick the Command Center's buttons (Wi-Fi, Bluetooth, Quiet, Screen on, Screenshot, Settings, Task Manager, File Explorer, and the Ethernet cable on PCs with one: with both connected, the Wi-Fi network shows as a backup) and where its power button goes, and show the battery as its percentage instead of its icon. Change volume and brightness, switch audio outputs, check Wi-Fi, Bluetooth and battery. Volume and brightness keys show only Lumen's indicator, never two at once.
-- **See who's writing.** New messages appear above the dock. Hover to open the app or clear the notification. When you bring an app to the front, its notifications are cleared from the Windows notification center too, as if you had read them.
-- **Keep the music close.** Choose a compact player or click the cover for full playback controls.
-- **Today at a glance (off by default).** Turn on the calendar widget (right-click any widget on the dock to open Customize) and paste your calendar's iCal link (Google, Outlook or iCloud): it shows the day and the next event of today with a countdown, and a click lists the whole day.
-- **The weather (off by default).** Turn it on in Customize (right-click a widget), type your city once in the settings and pick a large, compact or mini tile (the mini shows today's low to high on a round or square line round the icon, with a dot at the temperature now), with or without the colour of the sky behind it; a click shows now and the next days.
-- **Make it yours.** Six themes (dark, light, two glass styles and two without a bar), every monitor or just one, pinned apps, a full-width bar (apps and widgets centred, left, right or apart), one bar or separate cards for the apps and the widgets, auto-hide (always, all but on the desktop, or only behind maximised windows), and right-click any widget on the dock to open Customize: show or hide each widget and drag it into place.
+
+More widgets are on the way, such as system performance widgets, and suggestions are always welcome.
+
+## Screenshots
+
+### Themes
+
+| Dark | Light | Glass, dark |
+|:-:|:-:|:-:|
+| ![Dark](https://i.imgur.com/0s7A5L8.png) | ![Light](https://i.imgur.com/QMMrJ2X.png) | ![Glass, dark](https://i.imgur.com/Udvd0dE.png) |
+| **Glass, clear** | **No background, light** | **No background, dark** |
+| ![Glass, clear](https://i.imgur.com/3GNdX1D.png) | ![No background, light](https://i.imgur.com/5ZCPu1a.png) | ![No background, dark](https://i.imgur.com/H1RvIv8.png) |
+
+### Music
+
+| Popup | Normal | Compact | Mini |
+|:-:|:-:|:-:|:-:|
+| ![Music popup](https://i.imgur.com/Oo3N2AY.png) | ![Normal player](https://i.imgur.com/32qAIvU.png) | ![Compact player](https://i.imgur.com/62s8i0v.png) | ![Mini player](https://i.imgur.com/rpCRhmo.png) |
+
+### Weather
+
+| Popup | Large | Large, with the sky |
+|:-:|:-:|:-:|
+| ![Weather popup](https://i.imgur.com/Bup8oYZ.png) | ![Large weather](https://i.imgur.com/nlvcOS5.png) | ![Large weather with the sky](https://i.imgur.com/YI6f19O.png) |
+| **Mini** | **Mini, round, with the sky** | |
+| ![Mini weather](https://i.imgur.com/K4uweku.png) | ![Mini weather, round, with the sky](https://i.imgur.com/0vOTvRq.png) | |
+
+### Command Center
+
+| Popup | Widget |
+|:-:|:-:|
+| ![Command Center](https://i.imgur.com/TvYi8RB.png) | ![Controls widget](https://i.imgur.com/9EC4DNj.png) |
+
+### Clock and calendar
+
+| Flip clock | Digital clock | Calendar popup | Calendar widget |
+|:-:|:-:|:-:|:-:|
+| ![Flip clock](https://i.imgur.com/Egf07Cj.png) | ![Digital clock](https://i.imgur.com/gi7J0jH.png) | ![Calendar popup](https://i.imgur.com/TPG8dkJ.png) | ![Calendar widget](https://i.imgur.com/13wuNeU.png) |
+
+### Other ways to set up the bar
+
+![The bar in another layout](https://i.imgur.com/jtVVEkl.png)
+
+![The bar in another layout](https://i.imgur.com/vuk0x0x.png)
+
+![The bar in another layout](https://i.imgur.com/ExbLNIr.png)
+
+## How it works
 
 The Windows taskbar stays out of sight, even when the Start menu opens, and comes back as soon as you turn the mod off. Lumen does not change your taskbar settings: while it runs, Explorer is told the taskbar auto-hides so the space is free. If that hook cannot be set up, the taskbar is still hidden but maximized windows keep clear of its old strip. Disable other taskbar replacements before enabling Lumen.
 
 The dock runs in its own Windhawk tool process, so a problem there never affects Explorer: the taskbar simply comes back.
 
-## How Lumen differs from Mac Island & Dock
-
-Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an island at the top of the screen and a dock, and it can also run as a dock alone, without the island. The two overlap there: both can replace the taskbar with a floating dock and offer a clock, quick controls, notifications, media and tray icons. In Lumen the widgets sit inside the bottom bar itself, next to your apps (a clock, quick controls, music, a calendar and the weather), you choose which ones show and in what order by dragging them, and the bar has its own set of themes. If you want the macOS look or the island, use Mac Island & Dock.
+Lumen was inspired by Mac Island & Dock, but it doesn't recreate macOS and has no island at the top of the screen: everything lives in the bar at the bottom, next to your apps.
 
 ## Privacy and what Lumen changes
 
