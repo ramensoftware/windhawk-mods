@@ -2,7 +2,7 @@
 // @id              taskbar-mini-player-win10
 // @name            Taskbar Mini Player
 // @description     A simple mini-player for the Windows 10 taskbar with an extended menu (for Windows 10 only)
-// @version         1.0.0
+// @version         1.4.0
 // @author          zikensky
 // @github          https://github.com/Xander1969
 // @include         explorer.exe
@@ -33,6 +33,12 @@ Light theme
 The settings menu offers granular control, allowing you to adjust the size of individual elements, the overall color scheme, and the position and dimensions of both the mini-player and the expanded menu.
 
 More features and updates will be added in the future (provided I’m not feeling too lazy!). If you encounter any bugs or issues, please report them to the mod's creator.
+
+## Why a separate mod
+
+The Taskbar Media Widget and Taskbar Music Lounge mods cover the basics. This mod is built around things they do not
+offer: an expanded menu (source picker that pins a player, shuffle and repeat, a per-app vertical volume slider, jump
+to the source app), a blurred album art background, many equalizer and button styles, and a configurable element order.
 
 Enjoy!
 */
@@ -257,7 +263,9 @@ Enjoy!
 */
 // ==/WindhawkModSettings==
 
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 #undef GetCurrentTime
 #include <shlwapi.h>
@@ -278,6 +286,7 @@ using std::max;
 #include <cwctype>
 #include <initializer_list>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -294,59 +303,57 @@ namespace WSS = winrt::Windows::Storage::Streams;
 
 // ================================================================ globals
 
-constexpr UINT WM_APP_REFRESH  = WM_APP + 1;
-constexpr UINT WM_APP_SESSION  = WM_APP + 2;
-constexpr UINT WM_APP_SETTINGS = WM_APP + 3;
+constexpr UINT WM_APP_MEDIA    = WM_APP + 1;  // the media thread has published a new state
+constexpr UINT WM_APP_SETTINGS = WM_APP + 2;
 constexpr UINT_PTR TIMER_LAYOUT = 1;
 constexpr UINT_PTR TIMER_ANIM = 2;
-constexpr UINT_PTR TIMER_POPUP = 1;
-constexpr UINT_PTR TIMER_MEDIA = 3;
-constexpr UINT_PTR TIMER_AUTOHIDE = 4;
+constexpr UINT_PTR TIMER_AUTOHIDE = 3;
+constexpr UINT_PTR TIMER_POPUP = 1;  // belongs to the popup window
 constexpr int EQ_MAX = 32;
 constexpr int AREA_COVER = 3;
 constexpr int AREA_TEXT = 4;
 
+// same order as the "eqStyle" options
+enum EqStyle {
+    EQ_BARS, EQ_THIN, EQ_MIRROR, EQ_WAVE, EQ_RAINBOW, EQ_MOUNTAIN, EQ_SQUARES, EQ_RIBBON, EQ_CAPSULE,
+    EQ_NEONCLEAN, EQ_CAPSULEMIRROR, EQ_WAVEFORM, EQ_BUBBLES, EQ_STEPS, EQ_GLASS, EQ_SQ_THIN, EQ_SQ_NORM,
+    EQ_SQ_MED, EQ_SYM_THIN, EQ_SYM_NORM, EQ_SYM_MED
+};
+// same order as the "bgMode" options
+enum BgMode { BG_NONE, BG_COVER, BG_TINT };
+
 struct Settings {
     // player window
-    int xOffset = 300, yOffset = 0, width = 320, playerHeight = 0;
-    int padding = 4, elemGap = 8;
-    bool anchorRight = false, hideWhenIdle = false;
-    int colorMode = -1;            // -1 = from cover, -2 = custom, >=0 = preset index
-    DWORD customColor = 0xFFFFFF;  // 0xRRGGBB
-    int miniBright = 100;
+    int xOffset = 155, yOffset = 0, width = 250, playerHeight = 0, elemGap = 6;
+    bool anchorRight = true, hideWhenIdle = true;
+    bool popupTextTheme = true;  // accent colors from the album art
     // cover
-    bool showCover = true;
-    int coverX = 0, coverY = 0, coverW = 0, coverH = 0, coverRadius = 4, coverOpacity = 100;
-    int coverHover = 0;            // 0 none, 1 dim, 2 dim + menu glyph
-    int openPopupOn = 0;           // 0 cover, 1 text, 2 both
+    int coverSize = 0, coverRadius = 0;
+    int coverHover = 1;   // 0 none, 1 dim, 2 dim + menu glyph
+    int openPopupOn = 0;  // 0 cover, 1 text, 2 both
     // text
     int fontSize = 12, artistSize = 0, textX = 0, textY = 0, textW = 0, textExtend = 6;
-    int textAlign = 0, lineSpacing = 145, artistOpacity = 69;
+    int textAlign = 0, lineSpacing = 145, artistOpacity = 100;
     bool showArtist = true;
-    std::wstring titleFont = L"Segoe UI Semibold", artistFont = L"Segoe UI";
+    std::wstring titleFont, artistFont;
     // equalizer
-    bool showEq = true, eqGradient = false;
-    int eqStyle = 0, eqBars = 7, eqX = 0, eqY = 0, eqW = 0, eqH = 0, eqOpacity = 100;
+    bool showEq = true, eqGradient = true;
+    int eqStyle = EQ_SYM_THIN, eqBars = 8, eqX = 0, eqY = 0, eqW = 0, eqH = 0, eqOpacity = 100;
     float eqAttack = 0.6f, eqDecay = 0.16f;
     // buttons
-    bool showButtons = true, showPrev = true, showPlay = true, showNext = true;
-    int buttonSize = 28, buttonW = 0, buttonH = 0, buttonGap = 0, buttonX = 0, buttonY = 0;
-    int iconScale = 100, iconSet = 0, btnStyle = 0;
+    bool showPrev = true, showPlay = true, showNext = true;
+    int buttonSize = 30, buttonW = 0, buttonH = 0, buttonGap = 0, buttonX = 0, buttonY = 0;
+    int iconScale = 100, iconSet = 1, btnStyle = 7;
     // background
-    bool blurBg = true;
-    int bgMode = 0;                // 0 cover, 1 equalizer, 2 both, 3 tint
-    int bgOpacity = 70, blurStrength = 30, bgFade = 42, bgX = 0, bgY = 0, bgW = 0, bgH = 0;
-    int bgEqStyle = 0, bgEqBlur = 40, bgEqOpacity = 55, bgEqX = 0, bgEqW = 0, bgEqH = 100;
+    int bgMode = BG_COVER;
+    int bgOpacity = 50, blurStrength = 75, bgFade = 75;
     // expanded menu
-    bool popupAcrylic = true;
-    int popupAutoHide = 0;
+    int popupAutoHide = 3;
     bool popupTextJump = true;
-    int popupWidth = 344, popupHeight = 0, popupCover = 64, popupRow = 32;
-    int popupTitleSize = 15, popupArtistSize = 12, popupAppSize = 11, popupTimeSize = 11, popupListSize = 12,
+    int popupWidth = 300, popupHeight = 0, popupCover = 64, popupRow = 25;
+    int popupTitleSize = 20, popupArtistSize = 15, popupAppSize = 12, popupTimeSize = 12, popupListSize = 12,
         popupVolSize = 12;
     int popupIconScale = 100, popupControlsX = 0, popupSliderH = 4;
-    bool showShuffle = true, showRepeat = true, showVolBtn = true, popupTextTheme = false;
-    int popupBright = 100;
 } g_set;
 
 // element ids: 0 cover, 1 text, 2 equalizer, 3 buttons (always a full permutation)
@@ -357,25 +364,24 @@ static HWND g_tray = nullptr;
 static HANDLE g_thread = nullptr;
 static DWORD g_threadId = 0;
 static std::atomic<bool> g_stop{false};
+static HANDLE g_stopEvent = nullptr;
 static double g_scale = 1.0;
 
-// media state (UI thread only)
-[[clang::no_destroy]] static WMC::GlobalSystemMediaTransportControlsSessionManager g_mgr{nullptr};
-[[clang::no_destroy]] static WMC::GlobalSystemMediaTransportControlsSession g_session{nullptr};
-static winrt::event_token g_tokMgr{}, g_tokSessions{}, g_tokProps{}, g_tokPlay{};
-static std::wstring g_title, g_artist, g_trackKey;
+// media state as shown by the UI (UI thread only, filled from the media thread)
+static std::wstring g_title, g_artist;
 static std::wstring g_pinnedAppId;  // empty = auto
 static std::wstring g_curAppId;     // app id of the session being controlled
 static bool g_has = false;
 static bool g_playing = false;
-static std::unique_ptr<G::Bitmap> g_cover;
+// No automatic destructors: when Explorer exits, GDI+ must not be called from the shutdown thread.
+[[clang::no_destroy]] static std::shared_ptr<G::Bitmap> g_cover;
 
 // accent color from cover
 static bool g_hasAccent = false;
 static BYTE g_accR = 255, g_accG = 255, g_accB = 255;
 
 // blurred background cache
-static std::unique_ptr<G::Bitmap> g_bg;
+[[clang::no_destroy]] static std::unique_ptr<G::Bitmap> g_bg;
 static int g_bgW = 0, g_bgH = 0;
 static bool g_bgDirty = true;
 
@@ -383,51 +389,35 @@ static bool g_bgDirty = true;
 static int g_hover = -1;
 static int g_pressed = -1;
 static bool g_tracking = false;
+static bool g_trayCollapsed = false;  // auto-hide taskbar is currently slid away
+static bool g_autoHideTimer = false;
 
 // equalizer
 static std::atomic<float> g_eqLevel[EQ_MAX];
-static std::atomic<int> g_nb{7};
-static std::atomic<bool> g_audioOk{false};
+static std::atomic<int> g_nb{8};
+static std::atomic<bool> g_audioFailed{false};
+static std::atomic<bool> g_audioWanted{false};
 static std::atomic<bool> g_audioStop{false};
+static HANDLE g_audioWake = nullptr;
 static HANDLE g_audioThread = nullptr;
 static float g_bars[EQ_MAX] = {};
 static float g_caps[EQ_MAX] = {};
 static bool g_eqWasVisible = false;
+static bool g_animTimer = false;
 
 // popup
 struct PopupItem {
     std::wstring appId, appName, title, artist;
     bool playing = false;
-    std::unique_ptr<G::Bitmap> thumb;
+    std::shared_ptr<G::Bitmap> thumb;
 };
-static std::vector<PopupItem> g_items;  // [0] = auto
+[[clang::no_destroy]] static std::vector<PopupItem> g_items;  // [0] = auto
 static HWND g_popup = nullptr;
 static int g_popupHover = -1;
 static bool g_popupTracking = false;
 static DWORD g_popupClosedTick = 0;
 
 // ================================================================ settings
-
-struct ColorPreset {
-    const wchar_t* id;
-    BYTE r, g, b;
-};
-static const ColorPreset kPresets[] = {
-    {L"white", 255, 255, 255}, {L"green", 90, 230, 130},  {L"red", 255, 95, 95},
-    {L"gray", 195, 195, 203},  {L"blue", 100, 165, 255},  {L"cyan", 90, 225, 235},
-    {L"purple", 185, 130, 255}, {L"pink", 255, 125, 195}, {L"orange", 255, 165, 70},
-    {L"yellow", 255, 222, 90},
-    {L"teal", 60, 210, 190},    {L"lime", 170, 235, 80},    {L"mint", 150, 255, 200},
-    {L"sky", 135, 206, 250},    {L"lavender", 200, 180, 255}, {L"coral", 255, 127, 110},
-    {L"crimson", 225, 55, 90},  {L"magenta", 255, 70, 225}, {L"peach", 255, 190, 150},
-    {L"amber", 255, 191, 0},    {L"indigo", 115, 105, 255},
-};
-
-static bool IsRuUI() {
-    LANGID lang = GetUserDefaultUILanguage();
-    return PRIMARYLANGID(lang) == LANG_RUSSIAN;
-
-}
 
 static std::wstring GetStr(PCWSTR name) {
     PCWSTR s = Wh_GetStringSetting(name);
@@ -436,7 +426,6 @@ static std::wstring GetStr(PCWSTR name) {
     return r;
 }
 
-
 static wchar_t LowerSimple(wchar_t c) {
     if (c >= L'A' && c <= L'Z') return c + 32;
     if (c >= 0x0410 && c <= 0x042F) return c + 32;
@@ -444,59 +433,13 @@ static wchar_t LowerSimple(wchar_t c) {
     return c;
 }
 
+// UI strings: English by default, Russian when Windows itself is in Russian
+static const wchar_t* Tr(const wchar_t* en, const wchar_t* ru) {
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN ? ru : en;
+}
+
 static bool IsLetterSimple(wchar_t c) {
     return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= 0x0400 && c <= 0x04FF);
-}
-
-// ---- per-text color / brightness (mini player + expanded menu)
-enum TxtId {
-    TX_MINI_TITLE, TX_MINI_ARTIST, TX_P_TITLE, TX_P_ARTIST, TX_P_APP,
-    TX_P_TIMEL, TX_P_TIMER, TX_P_LIST, TX_P_LISTREST, TX_P_VOL, TX_COUNT
-};
-struct TxtCfg {
-    bool custom = false;
-    BYTE r = 255, g = 255, b = 255;
-    int bright = 100;
-};
-static TxtCfg g_txt[TX_COUNT];
-
-static BYTE ApplyBright(int c, int pct) {
-    if (pct <= 100) c = c * max(0, pct) / 100;
-    else c = c + (255 - c) * (min(pct, 200) - 100) / 100;
-    return (BYTE)(c < 0 ? 0 : (c > 255 ? 255 : c));
-}
-
-static G::Color TxtColor(int id, BYTE r, BYTE g, BYTE b, BYTE a, int groupBright) {
-    const TxtCfg& t = g_txt[id];
-    if (t.custom) {
-        r = t.r;
-        g = t.g;
-        b = t.b;
-    }
-    int pct = t.bright * groupBright / 100;
-    return G::Color(a, ApplyBright(r, pct), ApplyBright(g, pct), ApplyBright(b, pct));
-}
-
-static bool ParseHexColor(const std::wstring& in, BYTE& r, BYTE& g, BYTE& b) {
-    std::wstring s;
-    for (wchar_t c : in)
-        if (c != L'#' && c != L' ') s += c;
-    if (s.size() == 3) {
-        std::wstring d;
-        for (wchar_t c : s) {
-            d += c;
-            d += c;
-        }
-        s = d;
-    }
-    if (s.size() != 6) return false;
-    for (wchar_t c : s)
-        if (!iswxdigit(c)) return false;
-    DWORD v = wcstoul(s.c_str(), nullptr, 16);
-    r = (BYTE)((v >> 16) & 0xFF);
-    g = (BYTE)((v >> 8) & 0xFF);
-    b = (BYTE)(v & 0xFF);
-    return true;
 }
 
 static void ParseOrder(const std::wstring& str) {
@@ -554,19 +497,14 @@ static void LoadSettings() {
     S.width = max(60, Wh_GetIntSetting(L"width"));
     S.playerHeight = GI(L"playerHeight", 0, 400);
     S.anchorRight = GB(L"anchorRight");
-    S.padding = 0;
     S.elemGap = GI(L"elementGap", 0, 80);
     S.hideWhenIdle = GB(L"hideWhenIdle");
-    S.miniBright = 100;
+
+    S.popupTextTheme = GB(L"popupTextTheme");
 
     // cover
-    S.showCover = true;
-    S.coverX = 0;
-    S.coverY = 0;
-    S.coverW = GI(L"coverSize", 0, 400);
-    S.coverH = S.coverW;
+    S.coverSize = GI(L"coverSize", 0, 400);
     S.coverRadius = GI(L"coverRadius", 0, 200);
-    S.coverOpacity = 100;
     S.coverHover = GOpt(L"coverHover", {L"none", L"dim", L"glyph"});
     S.openPopupOn = GOpt(L"popupOpenOn", {L"cover", L"text", L"both"});
 
@@ -596,18 +534,10 @@ static void LoadSettings() {
     S.eqW = GI(L"eqWidth", 0, 1000);
     S.eqH = GI(L"eqHeight", 0, 400);
     S.eqOpacity = GI(L"eqOpacity", 0, 100);
-        {
-        static const wchar_t* kStyles[] = {
-            L"bars", L"thin", L"mirror", L"dots", L"wave", L"blocks", L"circles", L"lollipop", L"rainbow",
-            L"mountain", L"outline", L"pill", L"squares", L"neon", L"mirrordots", L"dashes", L"line", L"ribbon",
-            L"capsule", L"neonclean", L"capsulemirror", L"waveform", L"bubbles", L"triangles", L"steps", L"glass",
-            L"twotone", L"hairline", L"sqcap_thin", L"sqcap_med", L"sqcap_sym_thin", L"sqcap_sym_med",
-            L"sqcap_norm", L"sqcap_sym_norm"};
-        std::wstring es = GetStr(L"eqStyle");
-        S.eqStyle = 0;
-        for (int i = 0; i < (int)ARRAYSIZE(kStyles); i++)
-            if (es == kStyles[i]) S.eqStyle = i;
-    }
+    S.eqStyle = GOpt(L"eqStyle", {L"bars", L"thin", L"mirror", L"wave", L"rainbow", L"mountain", L"squares",
+                                  L"ribbon", L"capsule", L"neonclean", L"capsulemirror", L"waveform", L"bubbles",
+                                  L"steps", L"glass", L"sqcap_thin", L"sqcap_norm", L"sqcap_med",
+                                  L"sqcap_sym_thin", L"sqcap_sym_norm", L"sqcap_sym_med"});
     {
         std::wstring er = GetStr(L"eqResponse");
         if (er == L"smooth") {
@@ -623,7 +553,6 @@ static void LoadSettings() {
     }
 
     // buttons
-    S.showButtons = true;
     S.showPrev = GB(L"showPrev");
     S.showPlay = GB(L"showPlay");
     S.showNext = GB(L"showNext");
@@ -646,28 +575,12 @@ static void LoadSettings() {
     }
 
     // background
-    {
-        int bm = GOpt(L"bgMode", {L"none", L"cover", L"tint"});
-        S.blurBg = (bm != 0);
-        S.bgMode = (bm == 2) ? 3 : 0;  // 0 = cover, 3 = tint
-    }
+    S.bgMode = GOpt(L"bgMode", {L"none", L"cover", L"tint"});
     S.bgOpacity = GI(L"bgOpacity", 0, 100);
     S.blurStrength = GI(L"blurStrength", 0, 100);
     S.bgFade = GI(L"bgFade", 0, 400);
-    S.bgX = 0;
-    S.bgY = 0;
-    S.bgW = 0;
-    S.bgH = 0;
-
-
-    // colors
-    S.popupTextTheme = GB(L"popupTextTheme");
-    S.colorMode = S.popupTextTheme ? -1 : -3;
-    S.customColor = 0xFFFFFF;
-
 
     // expanded menu
-    S.popupAcrylic = true;
     S.popupAutoHide = GI(L"popupAutoHide", 0, 120);
 
     S.popupTextJump = GB(L"popupTextJump");
@@ -684,26 +597,7 @@ static void LoadSettings() {
     S.popupIconScale = GI(L"popupIconScale", 50, 200);
     S.popupControlsX = Wh_GetIntSetting(L"popupControlsX");
     S.popupSliderH = GI(L"popupSliderThickness", 2, 14);
-    S.showShuffle = true;
-    S.showRepeat = true;
-    S.showVolBtn = true;
-    S.popupTextTheme = GB(L"popupTextTheme");
-    S.popupTextTheme = GB(L"popupTextTheme");
-    S.popupBright = 100;
-
-    for (int i = 0; i < TX_COUNT; i++) {
-        g_txt[i].custom = false;
-        g_txt[i].bright = 100;
-    }
-
-
-    for (int i = 0; i < TX_COUNT; i++) {
-        g_txt[i].custom = false;
-        g_txt[i].bright = 100;
-    }
-
     ParseOrder(GetStr(L"layoutOrder"));
-
 }
 
 // ================================================================ layout
@@ -714,7 +608,6 @@ struct Layout {
     G::RectF eq;
     G::RectF btn[3];
     bool btnOn[3] = {false, false, false};
-    bool hasCover = false;
     bool hasEq = false;
     bool hasButtons = false;
     float eqNatW = 0;  // natural (unstretched) equalizer width
@@ -730,37 +623,24 @@ static float EqWidthFor(int style, float s0) {
     const int nb = g_set.eqBars;
     const float s = s0 * EqScaleK();
     switch (style) {
-        case 1: return nb * 2 * s + (nb - 1) * 3 * s;
-        case 3: return nb * 4 * s + (nb - 1) * 2 * s;
-        case 4:
-        case 9:
-        case 16:
-        case 17:
-        case 24: return min(max(38.0f, nb * 4.5f), 90.0f) * s0;
-        case 5: return nb * 5 * s + (nb - 1) * 2 * s;
-        case 6: return nb * 6 * s - 2.6f * s;
-        case 7: return nb * 6 * s - 2.0f * s;
-        case 10: return nb * 3.6f * s + (nb - 1) * 2.4f * s;
-        case 11: return nb * 4 * s + (nb - 1) * 2 * s;
-        case 12: return nb * 6 * s - 1.6f * s;
-        case 13:
-        case 19: return nb * 2.4f * s + (nb - 1) * 3 * s;
-        case 14: return nb * 6 * s - 2.6f * s;
-        case 15: return nb * 5 * s + (nb - 1) * 2 * s;
-        case 18:
-        case 20: return nb * 4 * s + (nb - 1) * 2.5f * s;
-        case 21: return nb * 2.0f * s + (nb - 1) * 1.4f * s;
-        case 22: return nb * 7 * s - 0.6f * s;
-        case 23: return nb * 5 * s + (nb - 1) * 1 * s;
-        case 25:
-        case 26: return nb * 4 * s + (nb - 1) * 2 * s;
-        case 27: return nb * 1.2f * s + (nb - 1) * 3 * s;
-        case 28:
-        case 30: return nb * 2.0f * s + (nb - 1) * 3.0f * s;
-        case 32:
-        case 33: return nb * 2.8f * s + (nb - 1) * 2.7f * s;
-        case 29:
-        case 31: return nb * 3.6f * s + (nb - 1) * 2.4f * s;
+        case EQ_THIN: return nb * 2 * s + (nb - 1) * 3 * s;
+        case EQ_WAVE:
+        case EQ_MOUNTAIN:
+        case EQ_RIBBON:
+        case EQ_STEPS: return min(max(38.0f, nb * 4.5f), 90.0f) * s0;
+        case EQ_SQUARES: return nb * 6 * s - 1.6f * s;
+        case EQ_CAPSULE:
+        case EQ_CAPSULEMIRROR: return nb * 4 * s + (nb - 1) * 2.5f * s;
+        case EQ_NEONCLEAN: return nb * 2.4f * s + (nb - 1) * 3 * s;
+        case EQ_WAVEFORM: return nb * 2.0f * s + (nb - 1) * 1.4f * s;
+        case EQ_BUBBLES: return nb * 7 * s - 0.6f * s;
+        case EQ_GLASS: return nb * 4 * s + (nb - 1) * 2 * s;
+        case EQ_SQ_THIN:
+        case EQ_SYM_THIN: return nb * 2.0f * s + (nb - 1) * 3.0f * s;
+        case EQ_SQ_NORM:
+        case EQ_SYM_NORM: return nb * 2.8f * s + (nb - 1) * 2.7f * s;
+        case EQ_SQ_MED:
+        case EQ_SYM_MED: return nb * 3.6f * s + (nb - 1) * 2.4f * s;
         default: return nb * 3 * s + (nb - 1) * 2 * s;
     }
 }
@@ -769,12 +649,9 @@ static float EqWidthFor(int style, float s0) {
 static Layout ComputeLayout(float w, float h) {
     Layout L;
     const float s = (float)g_scale;
-    const float pad = g_set.padding * s, gap = g_set.elemGap * s;
+    const float gap = g_set.elemGap * s;
 
-    const float cs = max(4.0f, h - 2 * pad);
-    const float cW = g_set.coverW > 0 ? g_set.coverW * s : cs;
-    const float cH = g_set.coverH > 0 ? g_set.coverH * s : cs;
-
+    const float cSize = g_set.coverSize > 0 ? g_set.coverSize * s : max(4.0f, h);
     const float bszDef = min((float)g_set.buttonSize * s, h - 2.0f);
     const float bw = g_set.buttonW > 0 ? g_set.buttonW * s : bszDef;
     const float bh = g_set.buttonH > 0 ? g_set.buttonH * s : bszDef;
@@ -787,9 +664,9 @@ static Layout ComputeLayout(float w, float h) {
 
     L.eqNatW = EqWidthFor(g_set.eqStyle, s);
     const float eqW = g_set.eqW > 0 ? g_set.eqW * s : L.eqNatW;
-    const float eqH = g_set.eqH > 0 ? g_set.eqH * s : (h - 2 * pad) * 0.62f;
+    const float eqH = g_set.eqH > 0 ? g_set.eqH * s : h * 0.62f;
 
-    const bool enabled[4] = {g_set.showCover, true, g_set.showEq, g_set.showButtons && nBtn > 0};
+    const bool enabled[4] = {true, true, g_set.showEq, nBtn > 0};
 
     float fixedW = 0;
     int count = 0;
@@ -797,20 +674,19 @@ static Layout ComputeLayout(float w, float h) {
         int id = g_order[k];
         if (id < 0 || id > 3 || !enabled[id]) continue;
         count++;
-        if (id == 0) fixedW += cW;
+        if (id == 0) fixedW += cSize;
         else if (id == 2) fixedW += eqW;
         else if (id == 3) fixedW += btnsW;
     }
-    float textW = g_set.textW > 0 ? g_set.textW * s : max(0.f, w - 2 * pad - fixedW - (count - 1) * gap);
+    float textW = g_set.textW > 0 ? g_set.textW * s : max(0.f, w - fixedW - (count - 1) * gap);
 
-    float x = pad;
+    float x = 0;
     for (int k = 0; k < 4; k++) {
         int id = g_order[k];
         if (id < 0 || id > 3 || !enabled[id]) continue;
         if (id == 0) {
-            L.cover = G::RectF(x + g_set.coverX * s, (h - cH) / 2 + g_set.coverY * s, cW, cH);
-            L.hasCover = true;
-            x += cW;
+            L.cover = G::RectF(x, (h - cSize) / 2, cSize, cSize);
+            x += cSize;
         } else if (id == 1) {
             // the visible text rectangle may reach into the gap in front of the next element
             L.text = G::RectF(x + g_set.textX * s, g_set.textY * s, max(0.f, textW + g_set.textExtend * s), h);
@@ -847,7 +723,7 @@ static int HitTestArea(int px, int py) {
     if (L.hasButtons)
         for (int i = 0; i < 3; i++)
             if (L.btnOn[i] && L.btn[i].Contains(fx, fy)) return i;
-    if (L.hasCover && g_set.openPopupOn != 1 && L.cover.Contains(fx, fy)) return AREA_COVER;
+    if (g_set.openPopupOn != 1 && L.cover.Contains(fx, fy)) return AREA_COVER;
     if (g_set.openPopupOn != 0 && L.text.Contains(fx, fy)) return AREA_TEXT;
     return -1;
 }
@@ -939,112 +815,74 @@ static float Smooth(float t) {
     return t * t * (3 - 2 * t);
 }
 
-// ================================================================ cover / accent / blurred background
+// ================================================================ theme color
 
-static void ComputeAccent() {
-    g_hasAccent = false;
-    if (!g_cover) return;
-    int w = (int)g_cover->GetWidth(), h = (int)g_cover->GetHeight();
-    G::BitmapData d{};
-    G::Rect r(0, 0, w, h);
-    if (g_cover->LockBits(&r, G::ImageLockModeRead, PixelFormat32bppPARGB, &d) != G::Ok) return;
-
-    double sr = 0, sg = 0, sb = 0, sw = 0;
-    for (int y = 0; y < h; y++) {
-        const BYTE* row = (const BYTE*)d.Scan0 + (size_t)y * d.Stride;
-        for (int x = 0; x < w; x++) {
-            int b = row[x * 4], gg = row[x * 4 + 1], rr = row[x * 4 + 2];
-            int mx = max(rr, max(gg, b)), mn = min(rr, min(gg, b));
-            double wgt = (mx - mn) + 10;
-            sr += rr * wgt;
-            sg += gg * wgt;
-            sb += b * wgt;
-            sw += wgt;
-        }
-    }
-    g_cover->UnlockBits(&d);
-    if (sw <= 0) return;
-
-    double r2 = sr / sw, g2 = sg / sw, b2 = sb / sw;
-    double mx = max(r2, max(g2, b2));
-    if (mx > 0) {
-        double k = 255.0 / mx;  // brighten
-        r2 *= k;
-        g2 *= k;
-        b2 *= k;
-    }
-    g_accR = (BYTE)(r2 * 0.85 + 255 * 0.15);
-    g_accG = (BYTE)(g2 * 0.85 + 255 * 0.15);
-    g_accB = (BYTE)(b2 * 0.85 + 255 * 0.15);
-    g_hasAccent = true;
+static bool IsSystemLightTheme() {
+    DWORD v = 0, sz = sizeof(v);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &sz) == ERROR_SUCCESS)
+        return v != 0;
+    return false;
 }
 
-static void ClearCover() {
-    g_cover.reset();
-    g_bgDirty = true;
-    g_hasAccent = false;
+static void HsvToRgb(float h, float sat, float v, BYTE& r, BYTE& g, BYTE& b) {
+    float c = v * sat;
+    float hh = fmodf(h, 360.0f) / 60.0f;
+    float x = c * (1 - fabsf(fmodf(hh, 2.0f) - 1));
+    float rr = 0, gg = 0, bb = 0;
+    if (hh < 1) { rr = c; gg = x; }
+    else if (hh < 2) { rr = x; gg = c; }
+    else if (hh < 3) { gg = c; bb = x; }
+    else if (hh < 4) { gg = x; bb = c; }
+    else if (hh < 5) { rr = x; bb = c; }
+    else { rr = c; bb = x; }
+    float m = v - c;
+    r = (BYTE)((rr + m) * 255);
+    g = (BYTE)((gg + m) * 255);
+    b = (BYTE)((bb + m) * 255);
 }
 
-static std::unique_ptr<G::Bitmap> DecodeThumb(WSS::IRandomAccessStreamReference const& ref, int T) {
-    if (!ref) return nullptr;
-    std::unique_ptr<G::Bitmap> out;
-    try {
-        auto openOp = ref.OpenReadAsync();
-        if (openOp.wait_for(std::chrono::milliseconds(800)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
-            openOp.Cancel();
-            return nullptr;
-        }
-        auto stream = openOp.GetResults();
-        uint64_t size = stream.Size();
-        if (size == 0 || size > (32u << 20)) return nullptr;
-
-        WSS::DataReader reader(stream);
-        auto loadOp = reader.LoadAsync((uint32_t)size);
-        if (loadOp.wait_for(std::chrono::milliseconds(800)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
-            loadOp.Cancel();
-            return nullptr;
-        }
-        loadOp.GetResults();
-        std::vector<uint8_t> buf((size_t)size);
-        reader.ReadBytes(buf);
-
-        IStream* is = SHCreateMemStream(buf.data(), (UINT)buf.size());
-        if (!is) return nullptr;
-        {
-            G::Bitmap src(is);
-            if (src.GetLastStatus() == G::Ok && src.GetWidth() > 0 && src.GetHeight() > 0) {
-                UINT sw = src.GetWidth(), sh = src.GetHeight();
-                UINT side = min(sw, sh);
-                auto bmp = std::make_unique<G::Bitmap>(T, T, PixelFormat32bppPARGB);
-                {
-                    G::Graphics gg(bmp.get());
-                    gg.SetInterpolationMode(G::InterpolationModeHighQualityBicubic);
-                    gg.SetPixelOffsetMode(G::PixelOffsetModeHalf);
-                    // centered square crop
-                    gg.DrawImage(&src, G::RectF(0, 0, (G::REAL)T, (G::REAL)T),
-                                 (G::REAL)((sw - side) / 2), (G::REAL)((sh - side) / 2),
-                                 (G::REAL)side, (G::REAL)side, G::UnitPixel);
-                }
-                out = std::move(bmp);
-            }
-        }
-        is->Release();
-    } catch (...) {
-        return nullptr;
-    }
-    return out;
-}
-
-static void LoadCover(WSS::IRandomAccessStreamReference const& ref) {
-    auto b = DecodeThumb(ref, 128);
-    if (b) {
-        g_cover = std::move(b);
-        g_bgDirty = true;
-        ComputeAccent();
+static void RgbToHsv(BYTE r, BYTE g, BYTE b, float& h, float& sat, float& v) {
+    float rr = r / 255.0f, gg = g / 255.0f, bb = b / 255.0f;
+    float mx = max(rr, max(gg, bb)), mn = min(rr, min(gg, bb)), d = mx - mn;
+    v = mx;
+    sat = mx > 0 ? d / mx : 0;
+    h = 0;
+    if (d > 1e-5f) {
+        if (mx == rr) h = 60.0f * fmodf((gg - bb) / d, 6.0f);
+        else if (mx == gg) h = 60.0f * ((bb - rr) / d + 2.0f);
+        else h = 60.0f * ((rr - gg) / d + 4.0f);
+        if (h < 0) h += 360.0f;
     }
 }
 
-static void GetThemeColor(BYTE& r, BYTE& g, BYTE& b);
+static void GetThemeColor(BYTE& r, BYTE& g, BYTE& b) {
+    bool light = IsSystemLightTheme();
+    if (g_set.popupTextTheme && g_hasAccent) {
+        r = g_accR;
+        g = g_accG;
+        b = g_accB;
+        if (light) {
+            float h, sat, v;
+            RgbToHsv(r, g, b, h, sat, v);
+            if (sat > 0.08f) sat = min(1.0f, sat * 1.35f + 0.15f);
+            v = min(v, 0.42f);
+            HsvToRgb(h, sat, v, r, g, b);
+        }
+        return;
+    }
+    if (light) {
+        r = 18;
+        g = 18;
+        b = 18;
+    } else {
+        r = 255;
+        g = 255;
+        b = 255;
+    }
+}
+
+// ================================================================ background
 
 // Scales premultiplied pixels by `factor` and fades them out towards the left / right edges.
 static void FadeBitmap(G::Bitmap& bmp, int w, int h, float factor, float fadeW) {
@@ -1137,38 +975,6 @@ static void BuildBackground(int w, int h, bool solid) {
     g_bg = std::move(big);
 }
 
-// ================================================================ theme color
-
-static bool IsSystemLightTheme();
-static void HsvToRgb(float h, float sat, float v, BYTE& r, BYTE& g, BYTE& b);
-static void RgbToHsv(BYTE r, BYTE g, BYTE b, float& h, float& sat, float& v);
-
-static void GetThemeColor(BYTE& r, BYTE& g, BYTE& b) {
-    bool light = IsSystemLightTheme();
-    if (g_set.colorMode == -1 && g_hasAccent) {
-        r = g_accR;
-        g = g_accG;
-        b = g_accB;
-        if (light) {
-            float h, sat, v;
-            RgbToHsv(r, g, b, h, sat, v);
-            if (sat > 0.08f) sat = min(1.0f, sat * 1.35f + 0.15f);
-            v = min(v, 0.42f);
-            HsvToRgb(h, sat, v, r, g, b);
-        }
-        return;
-    }
-    if (light) {
-        r = 18;
-        g = 18;
-        b = 18;
-    } else {
-        r = 255;
-        g = 255;
-        b = 255;
-    }
-}
-
 // ================================================================ player drawing
 
 static void DrawButtonIcon(G::Graphics& g, int idx, const G::RectF& r, const G::SolidBrush& br) {
@@ -1199,57 +1005,25 @@ static G::Color Lighten(BYTE r, BYTE g, BYTE b, BYTE a) {
     return G::Color(a, (BYTE)((r + 255) / 2), (BYTE)((g + 255) / 2), (BYTE)((b + 255) / 2));
 }
 
-static void HsvToRgb(float h, float sat, float v, BYTE& r, BYTE& g, BYTE& b) {
-    float c = v * sat;
-    float hh = fmodf(h, 360.0f) / 60.0f;
-    float x = c * (1 - fabsf(fmodf(hh, 2.0f) - 1));
-    float rr = 0, gg = 0, bb = 0;
-    if (hh < 1) { rr = c; gg = x; }
-    else if (hh < 2) { rr = x; gg = c; }
-    else if (hh < 3) { gg = c; bb = x; }
-    else if (hh < 4) { gg = x; bb = c; }
-    else if (hh < 5) { rr = x; bb = c; }
-    else { rr = c; bb = x; }
-    float m = v - c;
-    r = (BYTE)((rr + m) * 255);
-    g = (BYTE)((gg + m) * 255);
-    b = (BYTE)((bb + m) * 255);
-}
-
-static void RgbToHsv(BYTE r, BYTE g, BYTE b, float& h, float& sat, float& v) {
-    float rr = r / 255.0f, gg = g / 255.0f, bb = b / 255.0f;
-    float mx = max(rr, max(gg, bb)), mn = min(rr, min(gg, bb)), d = mx - mn;
-    v = mx;
-    sat = mx > 0 ? d / mx : 0;
-    h = 0;
-    if (d > 1e-5f) {
-        if (mx == rr) h = 60.0f * fmodf((gg - bb) / d, 6.0f);
-        else if (mx == gg) h = 60.0f * ((bb - rr) / d + 2.0f);
-        else h = 60.0f * ((rr - gg) / d + 4.0f);
-        if (h < 0) h += 360.0f;
-    }
-}
-
-static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb, int styleSel = -1) {
+static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb) {
     const int nb = g_set.eqBars;
-    const int style_ = styleSel >= 0 ? styleSel : g_set.eqStyle;
+    const int style_ = g_set.eqStyle;
     float s = (float)g_scale * EqScaleK();
     float baseY = eq.Y + eq.Height;
     G::Color topC(255, cr, cg, cb), botC(150, cr, cg, cb);
 
     switch (style_) {
-        case 0:  // classic
-        case 1:  // thin
-        case 5:  // blocks
-        case 8:    // rainbow
-        case 11: {  // pill
+        case EQ_BARS:  // classic
+        case EQ_THIN:  // thin
+        case EQ_RAINBOW:    // rainbow
+{  // pill
             int st = style_;
-            float bw = (st == 1 ? 2.0f : st == 5 ? 5.0f : st == 11 ? 4.0f : 3.0f) * s;
-            float gap = (st == 1 ? 3.0f : 2.0f) * s;
+            float bw = (st == EQ_THIN ? 2.0f : 3.0f) * s;
+            float gap = (st == EQ_THIN ? 3.0f : 2.0f) * s;
             for (int i = 0; i < nb; i++) {
                 BYTE pr = cr, pg = cg, pb = cb;
-                if (st == 8) {
-                    if (g_set.colorMode == -1 && g_hasAccent) {  // follow the cover tone
+                if (st == EQ_RAINBOW) {
+                    if (g_set.popupTextTheme && g_hasAccent) {  // follow the cover tone
                         float hh, ss, vv;
                         RgbToHsv(cr, cg, cb, hh, ss, vv);
                         float tt = nb > 1 ? i / (float)(nb - 1) : 0.5f;
@@ -1262,7 +1036,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
                                             G::Color(150, pr, pg, pb));
                 float x = eq.X + i * (bw + gap);
                 float bh = max(2 * s, g_bars[i] * eq.Height);
-                float rad = st == 5 ? min(1.5f * s, bh / 2) : min(bw, bh) / 2;
+                float rad = min(bw, bh) / 2;
                 G::GraphicsPath bp;
                 AddRoundRect(bp, G::RectF(x, baseY - bh, bw, bh), rad);
                 g.FillPath(&grad, &bp);
@@ -1274,7 +1048,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-        case 2: {  // mirrored from the center line
+        case EQ_MIRROR: {  // mirrored from the center line
             float bw = 3 * s, gap = 2 * s;
             float cy = eq.Y + eq.Height / 2, half = eq.Height / 2;
             G::LinearGradientBrush grad(G::PointF(0, eq.Y), G::PointF(0, baseY), botC, topC);
@@ -1288,36 +1062,9 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-        case 3: {  // LED segments
-            const int segs = 8;
-            float bw = 4 * s, gap = 2 * s, sg = 1.4f * s;
-            float segH = (eq.Height - (segs - 1) * sg) / segs;
-            for (int i = 0; i < nb; i++) {
-                float x = eq.X + i * (bw + gap);
-                int lit = g_bars[i] > 0.03f ? (int)ceilf(g_bars[i] * segs) : 0;
-                int capSeg = g_caps[i] > 0.05f ? (int)ceilf(g_caps[i] * segs) - 1 : -1;
-                for (int k = 0; k < segs; k++) {
-                    float y = baseY - (k + 1) * segH - k * sg;
-                    G::Color c;
-                    if (k < lit) {
-                        float tt = k / (float)(segs - 1);
-                        c = G::Color((BYTE)(140 + 115 * tt), cr, cg, cb);
-                    } else if (k == capSeg) {
-                        c = Lighten(cr, cg, cb, 225);
-                    } else {
-                        c = G::Color(30, cr, cg, cb);
-                    }
-                    G::SolidBrush sb(c);
-                    G::GraphicsPath sp;
-                    AddRoundRect(sp, G::RectF(x, y, bw, segH), min(1.0f * s, segH / 2));
-                    g.FillPath(&sb, &sp);
-                }
-            }
-            break;
-        }
-        case 4:  // smooth wave
-        case 9: {  // angular mountains
-            bool smooth = style_ == 4;
+        case EQ_WAVE:  // smooth wave
+        case EQ_MOUNTAIN: {  // angular mountains
+            bool smooth = style_ == EQ_WAVE;
             G::PointF pts[EQ_MAX];
             for (int i = 0; i < nb; i++) {
                 float lvl = max(0.06f, g_bars[i]);
@@ -1346,61 +1093,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             g.Restore(st);
             break;
         }
-        case 6: {  // round LED dots
-            const int rows = 5;
-            float pitchX = 6 * s, cell = 3.4f * s;
-            float rowPitch = eq.Height / rows;
-            float dd = max(1.6f * s, min(cell, rowPitch - 1.0f * s));
-            for (int i = 0; i < nb; i++) {
-                float cx = eq.X + i * pitchX + cell / 2;
-                int lit = g_bars[i] > 0.03f ? (int)ceilf(g_bars[i] * rows) : 0;
-                int capRow = g_caps[i] > 0.05f ? (int)ceilf(g_caps[i] * rows) - 1 : -1;
-                for (int k = 0; k < rows; k++) {
-                    float cy = baseY - (k + 0.5f) * rowPitch;
-                    G::Color c;
-                    if (k < lit) {
-                        float tt = k / (float)(rows - 1);
-                        c = G::Color((BYTE)(150 + 105 * tt), cr, cg, cb);
-                    } else if (k == capRow) {
-                        c = Lighten(cr, cg, cb, 225);
-                    } else {
-                        c = G::Color(30, cr, cg, cb);
-                    }
-                    G::SolidBrush sb(c);
-                    g.FillEllipse(&sb, cx - dd / 2, cy - dd / 2, dd, dd);
-                }
-            }
-            break;
-        }
-        case 7: {  // lollipops
-            float pitchX = 6 * s;
-            G::Pen stem(G::Color(190, cr, cg, cb), 1.4f * s);
-            G::SolidBrush head(Lighten(cr, cg, cb, 255));
-            for (int i = 0; i < nb; i++) {
-                float cx = eq.X + i * pitchX + 2 * s;
-                float topY = baseY - max(3 * s, g_bars[i] * eq.Height);
-                g.DrawLine(&stem, cx, baseY, cx, topY);
-                g.FillEllipse(&head, cx - 2 * s, topY - 2 * s, 4 * s, 4 * s);
-            }
-            break;
-        }
-        case 10: {  // outlined bars
-            float bw = 3.6f * s, gap = 2.4f * s;
-            G::Pen pen(G::Color(255, cr, cg, cb), 1.2f * s);
-            G::SolidBrush fillB(G::Color(55, cr, cg, cb));
-            for (int i = 0; i < nb; i++) {
-                float x = eq.X + i * (bw + gap);
-                float bh = max(3 * s, g_bars[i] * eq.Height);
-                G::GraphicsPath bp;
-                AddRoundRect(bp, G::RectF(x + 0.6f * s, baseY - bh, bw - 1.2f * s, bh - 0.6f * s),
-                             min(bw - 1.2f * s, bh) / 2);
-                g.FillPath(&fillB, &bp);
-                g.DrawPath(&pen, &bp);
-            }
-            break;
-        }
-
-        case 12: {  // square pixels
+        case EQ_SQUARES: {  // square pixels
             const int rows = 6;
             float pitchX = 6 * s, cell = 4.4f * s;
             float rowPitch = eq.Height / rows;
@@ -1420,71 +1113,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-        case 13: {  // neon glow
-            float bw = 2.4f * s, gap = 3.0f * s;
-            G::SolidBrush glow(G::Color(60, cr, cg, cb));
-            G::SolidBrush core(Lighten(cr, cg, cb, 255));
-            for (int i = 0; i < nb; i++) {
-                float x = eq.X + i * (bw + gap);
-                float bh = max(2 * s, g_bars[i] * eq.Height);
-                G::GraphicsPath gp, cp;
-                AddRoundRect(gp, G::RectF(x - 1.2f * s, baseY - bh - 1.2f * s, bw + 2.4f * s, bh + 1.2f * s), 1.8f * s);
-                g.FillPath(&glow, &gp);
-                AddRoundRect(cp, G::RectF(x, baseY - bh, bw, bh), min(bw, bh) / 2);
-                g.FillPath(&core, &cp);
-            }
-            break;
-        }
-        case 14: {  // mirrored dots from the center line
-            const int rows = 3;  // dots above and below the center
-            float pitchX = 6 * s;
-            float cy = eq.Y + eq.Height / 2;
-            float stepY = eq.Height / (2 * rows + 1);
-            float dd = max(1.6f * s, min(3.4f * s, stepY - 0.8f * s));
-            for (int i = 0; i < nb; i++) {
-                float cx = eq.X + i * pitchX + dd / 2;
-                for (int k = 0; k <= rows; k++) {
-                    bool lit = (k == 0) || g_bars[i] > k / (float)(rows + 1);
-                    G::SolidBrush sb(lit ? G::Color((BYTE)(235 - k * 30), cr, cg, cb) : G::Color(28, cr, cg, cb));
-                    g.FillEllipse(&sb, cx - dd / 2, cy - dd / 2 - k * stepY, dd, dd);
-                    if (k > 0) g.FillEllipse(&sb, cx - dd / 2, cy - dd / 2 + k * stepY, dd, dd);
-                }
-            }
-            break;
-        }
-        case 15: {  // floating dashes
-            float bw = 5 * s, gap = 2 * s;
-            G::SolidBrush dash(Lighten(cr, cg, cb, 255));
-            G::SolidBrush stem(G::Color(34, cr, cg, cb));
-            for (int i = 0; i < nb; i++) {
-                float x = eq.X + i * (bw + gap);
-                float y = baseY - max(2 * s, g_bars[i] * eq.Height);
-                g.FillRectangle(&stem, x + bw / 2 - 0.5f * s, y, 1.0f * s, baseY - y);
-                G::GraphicsPath dp;
-                AddRoundRect(dp, G::RectF(x, y - 1.0f * s, bw, 2.0f * s), 1.0f * s);
-                g.FillPath(&dash, &dp);
-            }
-            break;
-        }
-        case 16: {  // thin line with points
-            G::PointF pts[EQ_MAX];
-            for (int i = 0; i < nb; i++) {
-                float lvl = max(0.06f, g_bars[i]);
-                pts[i] = G::PointF(eq.X + eq.Width * i / (float)(nb - 1), baseY - lvl * eq.Height);
-            }
-            G::GraphicsState st = g.Save();
-            g.SetClip(G::RectF(eq.X - 3 * s, eq.Y - 3 * s, eq.Width + 6 * s, eq.Height + 3 * s + 1));
-            G::GraphicsPath line;
-            line.AddCurve(pts, nb, 0.5f);
-            G::Pen pen(G::Color(255, cr, cg, cb), 1.8f * s);
-            pen.SetLineJoin(G::LineJoinRound);
-            g.DrawPath(&pen, &line);
-            G::SolidBrush dot(Lighten(cr, cg, cb, 255));
-            for (int i = 0; i < nb; i++) g.FillEllipse(&dot, pts[i].X - 1.8f * s, pts[i].Y - 1.8f * s, 3.6f * s, 3.6f * s);
-            g.Restore(st);
-            break;
-        }
-        case 17: {  // symmetric ribbon
+        case EQ_RIBBON: {  // symmetric ribbon
             float cy = eq.Y + eq.Height / 2, half = eq.Height / 2;
             G::PointF up[EQ_MAX], dnRev[EQ_MAX];
             for (int i = 0; i < nb; i++) {
@@ -1509,8 +1138,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             g.Restore(st);
             break;
         }
-
-        case 18: {  // plain flat capsules
+        case EQ_CAPSULE: {  // plain flat capsules
             float bw = 4 * s, gap = 2.5f * s;
             G::SolidBrush cb2(G::Color(235, cr, cg, cb));
             for (int i = 0; i < nb; i++) {
@@ -1522,7 +1150,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-        case 19: {  // neon core without the glow
+        case EQ_NEONCLEAN: {  // neon core without the glow
             float bw = 2.4f * s, gap = 3.0f * s;
             G::SolidBrush core(Lighten(cr, cg, cb, 255));
             for (int i = 0; i < nb; i++) {
@@ -1534,7 +1162,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-        case 20: {  // plain flat capsules, mirrored from the center line
+        case EQ_CAPSULEMIRROR: {  // plain flat capsules, mirrored from the center line
             float bw = 4 * s, gap = 2.5f * s;
             float cy = eq.Y + eq.Height / 2, half = eq.Height / 2;
             G::SolidBrush cb2(G::Color(235, cr, cg, cb));
@@ -1547,8 +1175,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-
-        case 21: {  // sound track: thin mirrored lines with round caps
+        case EQ_WAVEFORM: {  // sound track: thin mirrored lines with round caps
             float bw = 2.0f * s, gap = 1.4f * s;
             float cy = eq.Y + eq.Height / 2, half = eq.Height / 2;
             G::Pen pen(G::Color(235, cr, cg, cb), bw);
@@ -1561,7 +1188,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-        case 22: {  // bubbles
+        case EQ_BUBBLES: {  // bubbles
             float pitch = 7 * s, maxD = 6.4f * s;
             G::SolidBrush bb(G::Color(215, cr, cg, cb));
             float cy = eq.Y + eq.Height / 2;
@@ -1572,18 +1199,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-        case 23: {  // triangles
-            float bw = 5 * s, gap = 1 * s;
-            G::SolidBrush tb(G::Color(225, cr, cg, cb));
-            for (int i = 0; i < nb; i++) {
-                float x = eq.X + i * (bw + gap);
-                float bh = max(2 * s, g_bars[i] * eq.Height);
-                G::PointF p[3] = {{x, baseY}, {x + bw, baseY}, {x + bw / 2, baseY - bh}};
-                g.FillPolygon(&tb, p, 3);
-            }
-            break;
-        }
-        case 24: {  // stepped area
+        case EQ_STEPS: {  // stepped area
             float xw = eq.Width / nb;
             std::vector<G::PointF> pts;
             pts.push_back(G::PointF(eq.X, baseY));
@@ -1601,7 +1217,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             g.DrawLines(&pen, pts.data() + 1, (int)pts.size() - 2);
             break;
         }
-        case 25: {  // glass: translucent body + bright top edge
+        case EQ_GLASS: {  // glass: translucent body + bright top edge
             float bw = 4 * s, gap = 2 * s;
             G::SolidBrush body(G::Color(70, cr, cg, cb));
             G::SolidBrush cap(Lighten(cr, cg, cb, 255));
@@ -1616,40 +1232,11 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-        case 26: {  // two-tone: dim lower half, bright upper half
-            float bw = 4 * s, gap = 2 * s;
-            G::SolidBrush lowB(G::Color(110, cr, cg, cb));
-            G::SolidBrush hiB(G::Color(255, cr, cg, cb));
-            for (int i = 0; i < nb; i++) {
-                float x = eq.X + i * (bw + gap);
-                float bh = max(3 * s, g_bars[i] * eq.Height);
-                G::GraphicsPath bp;
-                AddRoundRect(bp, G::RectF(x, baseY - bh, bw, bh), min(bw, bh) / 2);
-                g.FillPath(&lowB, &bp);
-                G::GraphicsState st = g.Save();
-                g.SetClip(&bp);
-                g.FillRectangle(&hiB, G::RectF(x, baseY - bh, bw, bh * 0.5f));
-                g.Restore(st);
-            }
-            break;
-        }
-        case 27: {
-            float bw = 1.2f * s, gap = 3 * s;
-            G::Pen pen(G::Color(210, cr, cg, cb), bw);
-            G::SolidBrush dotB(Lighten(cr, cg, cb, 255));
-            for (int i = 0; i < nb; i++) {
-                float x = eq.X + i * (bw + gap) + bw / 2;
-                float y = baseY - max(2 * s, g_bars[i] * eq.Height);
-                g.DrawLine(&pen, x, baseY, x, y);
-                g.FillEllipse(&dotB, x - 1.6f * s, y - 1.6f * s, 3.2f * s, 3.2f * s);
-            }
-            break;
-        }
-        case 28:
-        case 29:
-        case 32: {  // sharp Win10 bars (thin / normal / medium)
-            float bw = (style_ == 28 ? 2.0f : (style_ == 32 ? 2.8f : 3.6f)) * s;
-            float gap = (style_ == 28 ? 3.0f : (style_ == 32 ? 2.7f : 2.4f)) * s;
+        case EQ_SQ_THIN:
+        case EQ_SQ_MED:
+        case EQ_SQ_NORM: {  // sharp Win10 bars (thin / normal / medium)
+            float bw = (style_ == EQ_SQ_THIN ? 2.0f : (style_ == EQ_SQ_NORM ? 2.8f : 3.6f)) * s;
+            float gap = (style_ == EQ_SQ_THIN ? 3.0f : (style_ == EQ_SQ_NORM ? 2.7f : 2.4f)) * s;
             G::SolidBrush cb2(G::Color(245, cr, cg, cb));
             for (int i = 0; i < nb; i++) {
                 float x = eq.X + i * (bw + gap);
@@ -1658,11 +1245,11 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             }
             break;
         }
-        case 30:
-        case 31:
-        case 33: {  // sharp Win10 symmetric bars (thin / normal / medium)
-            float bw = (style_ == 30 ? 2.0f : (style_ == 33 ? 2.8f : 3.6f)) * s;
-            float gap = (style_ == 30 ? 3.0f : (style_ == 33 ? 2.7f : 2.4f)) * s;
+        case EQ_SYM_THIN:
+        case EQ_SYM_MED:
+        case EQ_SYM_NORM: {  // sharp Win10 symmetric bars (thin / normal / medium)
+            float bw = (style_ == EQ_SYM_THIN ? 2.0f : (style_ == EQ_SYM_NORM ? 2.8f : 3.6f)) * s;
+            float gap = (style_ == EQ_SYM_THIN ? 3.0f : (style_ == EQ_SYM_NORM ? 2.7f : 2.4f)) * s;
             float cy = eq.Y + eq.Height / 2, half = eq.Height / 2;
             G::SolidBrush cb2(G::Color(245, cr, cg, cb));
             for (int i = 0; i < nb; i++) {
@@ -1673,7 +1260,6 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             break;
         }
     }
-
 }
 
 static void DrawGlyphIcon(G::Graphics& g, int idx, const G::RectF& r, const G::SolidBrush& br) {
@@ -1886,42 +1472,6 @@ static void DrawEqLayer(G::Graphics& g, const Layout& L, BYTE cr, BYTE cg, BYTE 
     g.DrawImage(&tmp, dest, 0, 0, (G::REAL)bw, (G::REAL)bh, G::UnitPixel, &ia);
 }
 
-// A blurred, stretchable equalizer behind everything: the bars are drawn into a tiny bitmap and scaled up.
-static void DrawEqBackground(G::Graphics& g, const G::RectF& area, BYTE cr, BYTE cg, BYTE cb) {
-    const float s = (float)g_scale;
-    const int style = g_set.bgEqStyle;
-    const float natW = max(4.0f, EqWidthFor(style, s));
-    const float rw = g_set.bgEqW > 0 ? g_set.bgEqW * s : area.Width;
-    const float rh = max(4.0f, area.Height * g_set.bgEqH / 100.0f);
-    const float rx = area.X + g_set.bgEqX * s;
-    const float ry = area.Y + (area.Height - rh) / 2;
-    const int iw = max(8, (int)rw), ih = max(4, (int)rh);
-    const float div = 1.5f + g_set.bgEqBlur * 0.22f;
-    const int sw = max(6, (int)(iw / div)), sh = max(3, (int)(ih / div));
-
-    G::Bitmap smallBmp(sw, sh, PixelFormat32bppPARGB);
-    {
-        G::Graphics gs(&smallBmp);
-        gs.SetSmoothingMode(G::SmoothingModeAntiAlias);
-        gs.SetPixelOffsetMode(G::PixelOffsetModeHalf);
-        gs.Clear(G::Color(0, 0, 0, 0));
-        gs.ScaleTransform(sw / natW, sh / rh);
-        DrawEq(gs, G::RectF(0, 0, natW, rh), cr, cg, cb, style);
-    }
-    G::Bitmap big(iw, ih, PixelFormat32bppPARGB);
-    {
-        G::Graphics gb(&big);
-        gb.SetInterpolationMode(G::InterpolationModeHighQualityBilinear);
-        gb.SetPixelOffsetMode(G::PixelOffsetModeHalf);
-        gb.Clear(G::Color(0, 0, 0, 0));
-        G::ImageAttributes ia;
-        ia.SetWrapMode(G::WrapModeTileFlipXY);
-        gb.DrawImage(&smallBmp, G::Rect(0, 0, iw, ih), 0, 0, sw, sh, G::UnitPixel, &ia);
-    }
-    FadeBitmap(big, iw, ih, g_set.bgEqOpacity / 100.0f, min(g_set.bgFade * s, iw * 0.5f));
-    g.DrawImage(&big, rx, ry, (G::REAL)iw, (G::REAL)ih);
-}
-
 static std::unique_ptr<G::Font> MakeFont(const std::wstring& fam, float px) {
     auto f = std::make_unique<G::Font>(fam.c_str(), px, G::FontStyleRegular, G::UnitPixel);
     if (!f->IsAvailable()) f = std::make_unique<G::Font>(L"Segoe UI", px, G::FontStyleRegular, G::UnitPixel);
@@ -1941,25 +1491,15 @@ static void DrawPlayer(G::Graphics& g, int w, int h) {
     BYTE cr, cg, cb;
     GetThemeColor(cr, cg, cb);
 
-    // --- background layers (own position / stretch)
-    if (g_set.blurBg) {
-        const float bwid = g_set.bgW > 0 ? g_set.bgW * s : (float)w;
-        const float bhei = g_set.bgH > 0 ? g_set.bgH * s : (float)h;
-        const G::RectF area(g_set.bgX * s, g_set.bgY * s, bwid, bhei);
-        const int m = g_set.bgMode;
-        if (m == 0 || m == 2 || m == 3) {
-            const bool solid = m == 3;
-            if (solid || g_cover) {
-                const int iw = (int)ceilf(bwid), ih = (int)ceilf(bhei);
-                if (g_bgDirty || g_bgW != iw || g_bgH != ih) BuildBackground(iw, ih, solid);
-                if (g_bg) g.DrawImage(g_bg.get(), area);
-            }
-        }
-        if (m == 1 || m == 2) DrawEqBackground(g, area, cr, cg, cb);
+    // --- background
+    const bool tint = g_set.bgMode == BG_TINT;
+    if (g_set.bgMode != BG_NONE && (tint || g_cover)) {
+        if (g_bgDirty || g_bgW != w || g_bgH != h) BuildBackground(w, h, tint);
+        if (g_bg) g.DrawImage(g_bg.get(), G::RectF(0, 0, (G::REAL)w, (G::REAL)h));
     }
 
     // --- cover
-    if (L.hasCover) {
+    {
         const float rad = min(g_set.coverRadius * s, min(L.cover.Width, L.cover.Height) / 2);
         G::GraphicsPath path;
         if (rad > 0.5f) AddRoundRect(path, L.cover, rad);
@@ -1967,16 +1507,7 @@ static void DrawPlayer(G::Graphics& g, int w, int h) {
         if (g_cover) {
             G::GraphicsState st = g.Save();
             g.SetClip(&path);
-            if (g_set.coverOpacity >= 100) {
-                g.DrawImage(g_cover.get(), L.cover);
-            } else {
-                G::ColorMatrix cm = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0},
-                                      {0, 0, 0, g_set.coverOpacity / 100.0f, 0}, {0, 0, 0, 0, 1}}};
-                G::ImageAttributes ia;
-                ia.SetColorMatrix(&cm);
-                g.DrawImage(g_cover.get(), L.cover, 0, 0, (G::REAL)g_cover->GetWidth(), (G::REAL)g_cover->GetHeight(),
-                            G::UnitPixel, &ia);
-            }
+            g.DrawImage(g_cover.get(), L.cover);
             g.Restore(st);
         } else {
             G::SolidBrush bg(G::Color(50, cr, cg, cb));
@@ -2016,7 +1547,8 @@ static void DrawPlayer(G::Graphics& g, int w, int h) {
 
     // --- text
     {
-        const std::wstring title = g_has ? (g_title.empty() ? (IsRuUI() ? L"Без названия" : L"Untitled") : g_title) : (IsRuUI() ? L"Ничего не играет" : L"Nothing playing");
+        const std::wstring title = g_has ? (g_title.empty() ? std::wstring(Tr(L"Untitled", L"Без названия")) : g_title)
+                                         : std::wstring(Tr(L"Nothing playing", L"Ничего не играет"));
         const float fs = g_set.fontSize * s;
         const float fa = (g_set.artistSize > 0 ? (float)g_set.artistSize : g_set.fontSize * 0.88f) * s;
         const float ls = g_set.lineSpacing / 100.0f;
@@ -2035,8 +1567,8 @@ static void DrawPlayer(G::Graphics& g, int w, int h) {
 
         auto ft = MakeFont(g_set.titleFont, fs);
         auto fa2 = MakeFont(g_set.artistFont, fa);
-        G::SolidBrush bt(TxtColor(TX_MINI_TITLE, cr, cg, cb, 255, g_set.miniBright));
-        G::SolidBrush ba(TxtColor(TX_MINI_ARTIST, cr, cg, cb, (BYTE)(255 * g_set.artistOpacity / 100), g_set.miniBright));
+        G::SolidBrush bt(G::Color(255, cr, cg, cb));
+        G::SolidBrush ba(G::Color((BYTE)(255 * g_set.artistOpacity / 100), cr, cg, cb));
 
         g.DrawString(title.c_str(), -1, ft.get(), G::RectF(L.text.X, top, L.text.Width, lineT), &sf, &bt);
         if (hasArtist)
@@ -2087,7 +1619,7 @@ static void Reposition(bool force) {
     if (changed) Render();
 }
 
-// ================================================================ audio (WASAPI loopback -> 7 bands)
+// ================================================================ audio (WASAPI loopback -> frequency bands)
 
 static void Fft(float* re, float* im, int n) {
     for (int i = 1, j = 0; i < n; i++) {
@@ -2120,7 +1652,6 @@ static void Fft(float* re, float* im, int n) {
     }
 }
 
-static bool g_trayCollapsed = false;  // auto-hide taskbar is currently slid away
 static DWORD WINAPI AudioThreadProc(LPVOID) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
@@ -2131,6 +1662,12 @@ static DWORD WINAPI AudioThreadProc(LPVOID) {
     float refDb = -20.0f;
 
     while (!g_audioStop) {
+        if (!g_audioWanted) {
+            WaitForSingleObject(g_audioWake, INFINITE);
+            continue;
+        }
+        std::fill(ring.begin(), ring.end(), 0.f);
+
         IMMDeviceEnumerator* en = nullptr;
         IMMDevice* dev = nullptr;
         IAudioClient* ac = nullptr;
@@ -2158,7 +1695,7 @@ static DWORD WINAPI AudioThreadProc(LPVOID) {
 
         if (SUCCEEDED(hr)) {
             started = true;
-            g_audioOk = true;
+            g_audioFailed = false;
 
             const int ch = max(1, (int)fmt->nChannels);
             const int bits = fmt->wBitsPerSample;
@@ -2183,11 +1720,7 @@ static DWORD WINAPI AudioThreadProc(LPVOID) {
 
             DWORD lastCheck = GetTickCount();
             bool bad = false;
-            while (!g_audioStop && !bad) {
-                if (!g_playing || g_trayCollapsed) {
-                    Sleep(100);
-                    continue;
-                }
+            while (!g_audioStop && g_audioWanted && !bad) {
                 Sleep(16);
                 if (nb != g_nb.load()) rebuildBands();
 
@@ -2287,28 +1820,32 @@ static DWORD WINAPI AudioThreadProc(LPVOID) {
         if (dev) dev->Release();
         if (en) en->Release();
 
-        g_audioOk = false;
         for (int b = 0; b < EQ_MAX; b++) g_eqLevel[b].store(0);
-        if (!g_audioStop) Sleep(1000);
+        if (FAILED(hr)) g_audioFailed = true;
+        if (!g_audioStop && g_audioWanted) WaitForSingleObject(g_audioWake, 1000);  // retry later
     }
 
     CoUninitialize();
     return 0;
 }
 
-static void StartAudio() {
-    if (g_audioThread) return;
-    g_audioStop = false;
-    g_audioThread = CreateThread(nullptr, 0, AudioThreadProc, nullptr, 0, nullptr);
+static void SetCapture(bool on) {
+    if (g_audioWanted.exchange(on) == on) return;
+    if (on && !g_audioThread && g_audioWake) {
+        g_audioStop = false;
+        g_audioThread = CreateThread(nullptr, 0, AudioThreadProc, nullptr, 0, nullptr);
+    }
+    if (g_audioWake) SetEvent(g_audioWake);
 }
 
 static void StopAudio() {
+    g_audioWanted = false;
     if (!g_audioThread) return;
     g_audioStop = true;
-    WaitForSingleObject(g_audioThread, INFINITE);
+    SetEvent(g_audioWake);
+    WaitForSingleObject(g_audioThread, INFINITE);  // the mod must not be unloaded under a running thread
     CloseHandle(g_audioThread);
     g_audioThread = nullptr;
-    g_audioOk = false;
 }
 
 static float FakeLevel(int b, float t) {
@@ -2323,7 +1860,7 @@ static bool StepEq() {
     bool visible = false;
     for (int b = 0; b < nb; b++) {
         float target = 0;
-        if (g_playing) target = g_audioOk ? g_eqLevel[b].load() : FakeLevel(b, t);
+        if (g_playing) target = g_audioFailed ? FakeLevel(b, t) : g_eqLevel[b].load();
         float& v = g_bars[b];
         v += (target - v) * (target > v ? g_set.eqAttack : g_set.eqDecay);
         if (v < 0.004f) v = 0;
@@ -2336,28 +1873,25 @@ static bool StepEq() {
     return render;
 }
 
-static bool EqNeeded() { return g_set.showEq || (g_set.blurBg && (g_set.bgMode == 1 || g_set.bgMode == 2)); }
-
-static void ApplyEqState() {
+// Capture and the animation timer only run while something plays (and until the bars have faded out).
+static void UpdateAnimation() {
     HWND hwnd = g_hwnd;
     if (!hwnd) return;
-    if (EqNeeded()) {
-        StartAudio();
-        SetTimer(hwnd, TIMER_ANIM, 33, nullptr);
-    } else {
-        StopAudio();
+    const bool active = g_set.showEq && g_playing;
+    SetCapture(active);
+    if (active && !g_animTimer) {
+        g_animTimer = SetTimer(hwnd, TIMER_ANIM, 33, nullptr) != 0;
+    } else if (!g_set.showEq && g_animTimer) {
         KillTimer(hwnd, TIMER_ANIM);
+        g_animTimer = false;
         for (int b = 0; b < EQ_MAX; b++) g_bars[b] = g_caps[b] = 0;
         g_eqWasVisible = false;
     }
 }
 
-static void PaintPopup();
-static void UpdateCardTimeline();
-static void RefreshPopupData();
-static void UpdateRepeatMode();
-
 // ================================================================ media
+// All calls into media apps run on a separate thread. The player window shares its input queue with the
+// taskbar, so it must never wait for another process.
 
 static std::wstring FriendlyAppName(const std::wstring& id) {
     std::wstring low = id;
@@ -2369,7 +1903,7 @@ static std::wstring FriendlyAppName(const std::wstring& id) {
     if (has(L"firefox")) return L"Firefox";
     if (has(L"opera")) return L"Opera";
     if (has(L"brave")) return L"Brave";
-    if (has(L"yandex")) return IsRuUI() ? L"Яндекс" : L"Yandex";
+    if (has(L"yandex")) return Tr(L"Yandex", L"Яндекс");
     if (has(L"vlc")) return L"VLC";
     if (has(L"foobar")) return L"foobar2000";
     if (has(L"itunes") || has(L"applemusic")) return L"Apple Music";
@@ -2382,176 +1916,505 @@ static std::wstring FriendlyAppName(const std::wstring& id) {
     if (us != std::wstring::npos && us > 0) name = name.substr(0, us);
     if (name.size() > 4 && _wcsicmp(name.c_str() + name.size() - 4, L".exe") == 0) name.resize(name.size() - 4);
     if (!name.empty()) name[0] = (wchar_t)towupper(name[0]);
-    return name.empty() ? L"Плеер" : name;
+    return name.empty() ? std::wstring(Tr(L"Player", L"Плеер")) : name;
 }
 
-static WMC::GlobalSystemMediaTransportControlsSession PickSession() {
+using RepeatMode = winrt::Windows::Media::MediaPlaybackAutoRepeatMode;
+using Session = WMC::GlobalSystemMediaTransportControlsSession;
+using SessionManager = WMC::GlobalSystemMediaTransportControlsSessionManager;
+
+enum class Cmd { Prev, PlayPause, Next, Seek, Shuffle, Repeat, Pin, MenuOpen, MenuClose };
+struct Command {
+    Cmd id;
+    int64_t value;
+    std::wstring text;
+};
+
+// a snapshot published by the media thread for the UI thread
+struct MediaState {
+    bool has = false, playing = false, canSeek = false, shuffle = false, hasAccent = false;
+    BYTE accR = 255, accG = 255, accB = 255;
+    std::wstring title, artist, appId;
+    std::shared_ptr<G::Bitmap> cover;
+    double start = 0, dur = 0, pos = 0;
+    winrt::Windows::Foundation::DateTime updated{};
+    RepeatMode repeat = RepeatMode::None;
+    std::vector<PopupItem> sources;
+};
+
+static std::mutex g_mediaLock;  // guards g_commands and g_pending
+static std::vector<Command> g_commands;
+[[clang::no_destroy]] static std::unique_ptr<MediaState> g_pending;
+static HANDLE g_mediaEvent = nullptr;
+static HANDLE g_mediaThread = nullptr;
+static std::atomic<bool> g_mediaStop{false};
+static std::atomic<unsigned> g_mediaDirty{0};
+constexpr unsigned DIRTY_SESSION = 1, DIRTY_PROPS = 2, DIRTY_PLAYBACK = 4;
+
+static void SignalMedia(unsigned what) {
+    g_mediaDirty.fetch_or(what);
+    if (g_mediaEvent) SetEvent(g_mediaEvent);
+}
+
+static void SendCommand(Cmd id, int64_t value = 0, std::wstring text = {}) {
+    {
+        std::lock_guard<std::mutex> lock(g_mediaLock);
+        g_commands.push_back({id, value, std::move(text)});
+    }
+    if (g_mediaEvent) SetEvent(g_mediaEvent);
+}
+
+// Waits for a WinRT operation with a time limit; gives up early when the mod is being unloaded.
+template <typename T>
+static bool Await(T const& op) {
+    using Status = winrt::Windows::Foundation::AsyncStatus;
+    for (int i = 0; i < 40 && !g_mediaStop; i++) {  // up to 4 s
+        const Status st = op.wait_for(std::chrono::milliseconds(100));
+        if (st == Status::Completed) return true;
+        if (st != Status::Started) return false;
+    }
+    op.Cancel();
+    return false;
+}
+
+// ---- album art
+
+static bool ComputeAccent(G::Bitmap& cover, BYTE& accR, BYTE& accG, BYTE& accB) {
+    int w = (int)cover.GetWidth(), h = (int)cover.GetHeight();
+    G::BitmapData d{};
+    G::Rect r(0, 0, w, h);
+    if (cover.LockBits(&r, G::ImageLockModeRead, PixelFormat32bppPARGB, &d) != G::Ok) return false;
+
+    double sr = 0, sg = 0, sb = 0, sw = 0;
+    for (int y = 0; y < h; y++) {
+        const BYTE* row = (const BYTE*)d.Scan0 + (size_t)y * d.Stride;
+        for (int x = 0; x < w; x++) {
+            int b = row[x * 4], gg = row[x * 4 + 1], rr = row[x * 4 + 2];
+            int mx = max(rr, max(gg, b)), mn = min(rr, min(gg, b));
+            double wgt = (mx - mn) + 10;
+            sr += rr * wgt;
+            sg += gg * wgt;
+            sb += b * wgt;
+            sw += wgt;
+        }
+    }
+    cover.UnlockBits(&d);
+    if (sw <= 0) return false;
+
+    double r2 = sr / sw, g2 = sg / sw, b2 = sb / sw;
+    double mx = max(r2, max(g2, b2));
+    if (mx > 0) {
+        double k = 255.0 / mx;  // brighten
+        r2 *= k;
+        g2 *= k;
+        b2 *= k;
+    }
+    accR = (BYTE)(r2 * 0.85 + 255 * 0.15);
+    accG = (BYTE)(g2 * 0.85 + 255 * 0.15);
+    accB = (BYTE)(b2 * 0.85 + 255 * 0.15);
+    return true;
+}
+
+static std::unique_ptr<G::Bitmap> DecodeThumb(WSS::IRandomAccessStreamReference const& ref, int T) {
+    if (!ref) return nullptr;
+    std::unique_ptr<G::Bitmap> out;
     try {
-        if (!g_mgr) return nullptr;
-        if (!g_pinnedAppId.empty()) {
-            for (auto const& s : g_mgr.GetSessions())
-                if (std::wstring_view(s.SourceAppUserModelId()) == g_pinnedAppId) return s;
+        auto open = ref.OpenReadAsync();
+        if (!Await(open)) return nullptr;
+        auto stream = open.GetResults();
+        uint64_t size = stream.Size();
+        if (size == 0 || size > (32u << 20)) return nullptr;
+
+        WSS::DataReader reader(stream);
+        auto load = reader.LoadAsync((uint32_t)size);
+        if (!Await(load) || load.GetResults() != size) return nullptr;
+        std::vector<uint8_t> buf((size_t)size);
+        reader.ReadBytes(buf);
+
+        IStream* is = SHCreateMemStream(buf.data(), (UINT)buf.size());
+        if (!is) return nullptr;
+        {
+            G::Bitmap src(is);
+            if (src.GetLastStatus() == G::Ok && src.GetWidth() > 0 && src.GetHeight() > 0) {
+                UINT sw = src.GetWidth(), sh = src.GetHeight();
+                UINT side = min(sw, sh);
+                auto bmp = std::make_unique<G::Bitmap>(T, T, PixelFormat32bppPARGB);
+                {
+                    G::Graphics gg(bmp.get());
+                    gg.SetInterpolationMode(G::InterpolationModeHighQualityBicubic);
+                    gg.SetPixelOffsetMode(G::PixelOffsetModeHalf);
+                    // centered square crop
+                    gg.DrawImage(&src, G::RectF(0, 0, (G::REAL)T, (G::REAL)T),
+                                 (G::REAL)((sw - side) / 2), (G::REAL)((sh - side) / 2),
+                                 (G::REAL)side, (G::REAL)side, G::UnitPixel);
+                }
+                out = std::move(bmp);
+            }
         }
-        auto cur = g_mgr.GetCurrentSession();
-        if (cur) return cur;
-        // Right after boot GetCurrentSession() can still be empty while sessions already exist:
-        // prefer a playing one, otherwise take any.
-        WMC::GlobalSystemMediaTransportControlsSession any{nullptr};
-        for (auto const& s : g_mgr.GetSessions()) {
-            if (!any) any = s;
-            if (s.GetPlaybackInfo().PlaybackStatus() ==
-                WMC::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
-                return s;
-        }
-        return any;
+        is->Release();
     } catch (...) {
         return nullptr;
     }
+    return out;
 }
 
-// (Re)creates the session manager. Right after logon the media service may not be ready yet: the request can
-// throw or hang, or return a manager whose events never fire. So this is retried from a watchdog timer.
-static bool AcquireManager() {
-    try {
-        if (g_mgr) {
-            g_mgr.CurrentSessionChanged(g_tokMgr);
-            g_mgr.SessionsChanged(g_tokSessions);
+// Lives on the media thread's stack, so no WinRT object is ever destroyed during process shutdown.
+class MediaWorker {
+public:
+    void Run() {
+        ULONGLONG nextWatch = 0, nextSources = 0;
+        while (!g_mediaStop) {
+            WaitForSingleObject(g_mediaEvent, menuOpen ? 500 : 2000);
+            if (g_mediaStop) break;
+
+            std::vector<Command> commands;
+            {
+                std::lock_guard<std::mutex> lock(g_mediaLock);
+                commands.swap(g_commands);
+            }
+            bool publish = menuOpen;  // the progress bar of an open menu needs fresh data
+            for (auto const& c : commands) {
+                Execute(c);
+                if (c.id == Cmd::Pin || c.id == Cmd::MenuOpen) publish = true;
+                if (c.id == Cmd::Pin || c.id == Cmd::MenuOpen) nextSources = 0;
+            }
+
+            const unsigned dirty = g_mediaDirty.exchange(0);
+            if (dirty & DIRTY_SESSION) {
+                Attach();
+                Refresh(false);
+                nextSources = 0;
+                publish = true;
+            } else if (dirty & (DIRTY_PROPS | DIRTY_PLAYBACK)) {
+                // a new thumbnail often arrives after the new title, so reload it on property changes
+                if (dirty & DIRTY_PROPS) Refresh(true);
+                publish = true;
+            }
+
+            if (GetTickCount64() >= nextWatch) {
+                if (Watchdog()) publish = true;
+                nextWatch = GetTickCount64() + 2000;
+            }
+            if (menuOpen && GetTickCount64() >= nextSources) {
+                BuildSources();
+                nextSources = GetTickCount64() + 3000;
+                publish = true;
+            }
+            if (publish && !g_mediaStop) Publish();
         }
-    } catch (...) {
+        ReleaseManager();
     }
-    g_mgr = nullptr;
-    try {
-        auto op = WMC::GlobalSystemMediaTransportControlsSessionManager::RequestAsync();
-        if (op.wait_for(std::chrono::seconds(5)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
-            op.Cancel();
+
+private:
+    SessionManager mgr{nullptr};
+    Session session{nullptr};
+    winrt::event_token tokCurrent{}, tokSessions{}, tokProps{}, tokPlay{};
+    std::wstring appId, pinned, title, artist, trackKey;
+    std::shared_ptr<G::Bitmap> cover;
+    bool hasAccent = false;
+    BYTE accR = 255, accG = 255, accB = 255;
+    std::vector<PopupItem> sources;
+    bool menuOpen = false;
+    int idleTicks = 0;
+
+    Session Pick() {
+        try {
+            if (!mgr) return nullptr;
+            if (!pinned.empty()) {
+                for (auto const& s : mgr.GetSessions())
+                    if (std::wstring_view(s.SourceAppUserModelId()) == pinned) return s;
+            }
+            if (auto cur = mgr.GetCurrentSession()) return cur;
+            // Right after boot GetCurrentSession() can still be empty while sessions already exist:
+            // prefer a playing one, otherwise take any.
+            Session any{nullptr};
+            for (auto const& s : mgr.GetSessions()) {
+                if (!any) any = s;
+                if (s.GetPlaybackInfo().PlaybackStatus() ==
+                    WMC::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+                    return s;
+            }
+            return any;
+        } catch (...) {
+            return nullptr;
+        }
+    }
+
+    void ReleaseManager() {
+        Detach();
+        try {
+            if (mgr) {
+                mgr.CurrentSessionChanged(tokCurrent);
+                mgr.SessionsChanged(tokSessions);
+            }
+        } catch (...) {
+        }
+        mgr = nullptr;
+    }
+
+    // Right after logon the media service may not be ready yet: the request can throw or hang, or return a
+    // manager whose events never fire. So this is retried by the watchdog.
+    bool AcquireManager() {
+        ReleaseManager();
+        try {
+            auto op = SessionManager::RequestAsync();
+            if (!Await(op)) return false;
+            mgr = op.GetResults();
+            tokCurrent = mgr.CurrentSessionChanged([](auto&&, auto&&) { SignalMedia(DIRTY_SESSION); });
+            tokSessions = mgr.SessionsChanged([](auto&&, auto&&) { SignalMedia(DIRTY_SESSION); });
+            return true;
+        } catch (...) {
+            mgr = nullptr;
             return false;
         }
-        g_mgr = op.GetResults();
-        g_tokMgr = g_mgr.CurrentSessionChanged([](auto&&, auto&&) {
-            if (HWND h = g_hwnd) PostMessageW(h, WM_APP_SESSION, 0, 0);
-        });
-        g_tokSessions = g_mgr.SessionsChanged([](auto&&, auto&&) {
-            if (HWND h = g_hwnd) PostMessageW(h, WM_APP_SESSION, 0, 0);
-        });
-        return true;
-    } catch (...) {
-        g_mgr = nullptr;
+    }
+
+    void Detach() {
+        if (session) {
+            try {
+                session.MediaPropertiesChanged(tokProps);
+                session.PlaybackInfoChanged(tokPlay);
+            } catch (...) {
+            }
+            session = nullptr;
+        }
+    }
+
+    void Attach() {
+        Detach();
+        try {
+            session = Pick();
+            std::wstring id = session ? std::wstring(session.SourceAppUserModelId().c_str()) : std::wstring();
+            if (id != appId) {  // don't show the previous app's track
+                title.clear();
+                artist.clear();
+                trackKey.clear();
+                cover.reset();
+                hasAccent = false;
+                appId = std::move(id);
+            }
+            if (session) {
+                tokProps = session.MediaPropertiesChanged([](auto&&, auto&&) { SignalMedia(DIRTY_PROPS); });
+                tokPlay = session.PlaybackInfoChanged([](auto&&, auto&&) { SignalMedia(DIRTY_PLAYBACK); });
+            }
+        } catch (...) {
+            session = nullptr;
+        }
+    }
+
+    void Refresh(bool reloadCover) {
+        if (!session) return;
+        try {
+            auto op = session.TryGetMediaPropertiesAsync();
+            if (!Await(op)) return;
+            auto props = op.GetResults();
+            title = props.Title().c_str();
+            artist = props.Artist().c_str();
+            if (artist.empty()) artist = props.AlbumArtist().c_str();
+
+            std::wstring key = title + L"\x1f" + artist;
+            if (key != trackKey) {
+                cover.reset();
+                hasAccent = false;
+                trackKey = std::move(key);
+            }
+            if (!cover || reloadCover) {
+                if (auto bmp = DecodeThumb(props.Thumbnail(), 128)) {
+                    hasAccent = ComputeAccent(*bmp, accR, accG, accB);
+                    cover = std::move(bmp);
+                }
+            }
+        } catch (...) {
+        }
+    }
+
+    // Runs every 2 s: re-acquires a missing manager, re-checks which session should be active (events can be
+    // lost) and, while nothing is found, re-creates the manager every ~10 s for the first couple of minutes.
+    bool Watchdog() {
+        if (!mgr) {
+            if (!AcquireManager()) return false;
+            Attach();
+            Refresh(false);
+            return true;
+        }
+        std::wstring id;
+        try {
+            if (auto s = Pick()) id = s.SourceAppUserModelId().c_str();
+        } catch (...) {
+        }
+        if (id != appId) {
+            Attach();
+            Refresh(false);
+            idleTicks = 0;
+            return true;
+        }
+        if (!id.empty()) {
+            idleTicks = 0;
+            if (!title.empty()) return false;
+            Refresh(false);  // the app was not ready to report the track yet
+            return !title.empty();
+        }
+        if (idleTicks <= 60) idleTicks++;
+        if (idleTicks % 5 == 0 && idleTicks <= 60 && AcquireManager()) {
+            Attach();
+            Refresh(false);
+            return true;
+        }
         return false;
     }
+
+    void BuildSources() {
+        std::vector<PopupItem> old = std::move(sources);
+        sources.clear();
+        try {
+            if (!mgr) return;
+            int count = 0;
+            for (auto const& sess : mgr.GetSessions()) {
+                if (count++ >= 8 || g_mediaStop) break;
+                PopupItem it;
+                it.appId = sess.SourceAppUserModelId().c_str();
+                it.appName = FriendlyAppName(it.appId);
+                try {
+                    auto op = sess.TryGetMediaPropertiesAsync();
+                    if (Await(op)) {
+                        auto props = op.GetResults();
+                        it.title = props.Title().c_str();
+                        it.artist = props.Artist().c_str();
+                        for (auto const& o : old) {
+                            if (o.thumb && o.appId == it.appId && o.title == it.title && o.artist == it.artist) {
+                                it.thumb = o.thumb;
+                                break;
+                            }
+                        }
+                        if (!it.thumb) it.thumb = DecodeThumb(props.Thumbnail(), 72);
+                    }
+                    it.playing = sess.GetPlaybackInfo().PlaybackStatus() ==
+                                 WMC::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+                } catch (...) {
+                }
+                sources.push_back(std::move(it));
+            }
+        } catch (...) {
+        }
+    }
+
+    void Execute(Command const& c) {
+        if (c.id == Cmd::Pin) {
+            pinned = c.text;
+            Attach();
+            Refresh(false);
+            return;
+        }
+        if (c.id == Cmd::MenuOpen || c.id == Cmd::MenuClose) {
+            menuOpen = c.id == Cmd::MenuOpen;
+            return;
+        }
+        if (!session) return;
+        try {
+            switch (c.id) {
+                case Cmd::Prev: (void)session.TrySkipPreviousAsync(); break;
+                case Cmd::PlayPause: (void)session.TryTogglePlayPauseAsync(); break;
+                case Cmd::Next: (void)session.TrySkipNextAsync(); break;
+                case Cmd::Seek: (void)session.TryChangePlaybackPositionAsync(c.value); break;
+                case Cmd::Shuffle: (void)session.TryChangeShuffleActiveAsync(c.value != 0); break;
+                case Cmd::Repeat: (void)session.TryChangeAutoRepeatModeAsync((RepeatMode)c.value); break;
+                default: break;
+            }
+        } catch (...) {
+        }
+    }
+
+    void Publish() {
+        auto st = std::make_unique<MediaState>();
+        st->has = session != nullptr;
+        st->appId = appId;
+        st->sources = sources;
+        if (session) {
+            st->title = title;
+            st->artist = artist;
+            st->cover = cover;
+            st->hasAccent = hasAccent;
+            st->accR = accR;
+            st->accG = accG;
+            st->accB = accB;
+            try {
+                auto pb = session.GetPlaybackInfo();
+                st->playing = pb.PlaybackStatus() ==
+                              WMC::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+                if (menuOpen) {
+                    if (auto mode = pb.AutoRepeatMode()) st->repeat = mode.Value();
+                    if (auto sh = pb.IsShuffleActive()) st->shuffle = sh.Value();
+                    auto tl = session.GetTimelineProperties();
+                    st->start = tl.StartTime().count() / 1e7;
+                    st->dur = tl.EndTime().count() / 1e7 - st->start;
+                    st->pos = tl.Position().count() / 1e7;
+                    st->updated = tl.LastUpdatedTime();
+                    st->canSeek = pb.Controls().IsPlaybackPositionEnabled();
+                }
+            } catch (...) {
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lock(g_mediaLock);
+            g_pending = std::move(st);
+        }
+        if (HWND h = g_hwnd) PostMessageW(h, WM_APP_MEDIA, 0, 0);
+    }
+};
+
+static DWORD WINAPI MediaThreadProc(LPVOID) {
+    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    {
+        MediaWorker worker;
+        worker.Run();
+    }
+    winrt::uninit_apartment();
+    return 0;
+}
+
+static void StartMedia() {
+    g_mediaStop = false;
+    SendCommand(Cmd::Pin, 0, g_pinnedAppId);
+    g_mediaThread = CreateThread(nullptr, 0, MediaThreadProc, nullptr, 0, nullptr);
+    if (!g_mediaThread) Wh_Log(L"Failed to start the media thread");
+}
+
+static void StopMedia() {
+    g_mediaStop = true;
+    if (g_mediaEvent) SetEvent(g_mediaEvent);
+    if (g_mediaThread) {
+        WaitForSingleObject(g_mediaThread, INFINITE);
+        CloseHandle(g_mediaThread);
+        g_mediaThread = nullptr;
+    }
+    std::lock_guard<std::mutex> lock(g_mediaLock);
+    g_commands.clear();
+    g_pending.reset();
 }
 
 static void ApplyVisibility() {
     HWND hwnd = g_hwnd;
     if (!hwnd) return;
-    bool show = (g_has || !g_set.hideWhenIdle);
+    bool show = (g_has || !g_set.hideWhenIdle) && !g_trayCollapsed;
     ShowWindow(hwnd, show ? SW_SHOWNA : SW_HIDE);
 }
 
-static void RefreshMedia() {
-    bool has = false, playing = false;
-    std::wstring title, artist;
-
-    try {
-        if (g_session) {
-            has = true;
-        auto propOp = g_session.TryGetMediaPropertiesAsync();
-        if (propOp.wait_for(std::chrono::milliseconds(800)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
-            propOp.Cancel();
-            return;
-        }
-        auto props = propOp.GetResults();
-        title = props.Title().c_str();
-        artist = props.Artist().c_str();
-        if (artist.empty()) artist = props.AlbumArtist().c_str();
-
-        auto pb = g_session.GetPlaybackInfo();
-        playing = pb.PlaybackStatus() ==
-                  WMC::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
-
-        std::wstring key = title + L"\x1f" + artist;
-        if (key != g_trackKey) {
-            ClearCover();
-            g_trackKey = key;
-            }
-            if (!g_cover) LoadCover(props.Thumbnail());
-        }
-    } catch (...) {
-    }
-
-    if (!has) {
-        ClearCover();
-        g_trackKey.clear();
-    }
-
-    g_has = has;
-    g_playing = playing;
-    g_title = std::move(title);
-    g_artist = std::move(artist);
-
-    ApplyEqState();
-
-    ApplyVisibility();
-
-    if (g_popup) {
-        UpdateCardTimeline();
-        UpdateRepeatMode();
-        PaintPopup();
-    }
-}
-
-static void DetachSession() {
-    if (g_session) {
-        try {
-            g_session.MediaPropertiesChanged(g_tokProps);
-            g_session.PlaybackInfoChanged(g_tokPlay);
-        } catch (...) {
-        }
-        g_session = nullptr;
-    }
-}
-
-static void AttachSession() {
-    DetachSession();
-    try {
-        g_session = PickSession();
-        g_curAppId = g_session ? std::wstring(g_session.SourceAppUserModelId().c_str()) : std::wstring();
-        if (g_session) {
-            g_tokProps = g_session.MediaPropertiesChanged([](auto&&, auto&&) {
-                if (HWND h = g_hwnd) PostMessageW(h, WM_APP_REFRESH, 0, 0);
-            });
-            g_tokPlay = g_session.PlaybackInfoChanged([](auto&&, auto&&) {
-                if (HWND h = g_hwnd) PostMessageW(h, WM_APP_REFRESH, 0, 0);
-            });
-        }
-    } catch (...) {
-        g_session = nullptr;
-    }
-}
-
 static void DoButton(int idx) {
-    if (!g_session) return;
-    try {
-        switch (idx) {
-            case 0: (void)g_session.TrySkipPreviousAsync(); break;
-            case 1: (void)g_session.TryTogglePlayPauseAsync(); break;
-            case 2: (void)g_session.TrySkipNextAsync(); break;
-        }
-    } catch (...) {
-    }
+    if (g_has) SendCommand(idx == 0 ? Cmd::Prev : (idx == 1 ? Cmd::PlayPause : Cmd::Next));
 }
 
 // ================================================================ source popup + player card (Windows 10 context-menu look)
 
 constexpr int A_BTN0 = 100;  // 100..102: prev / play-pause / next
 constexpr int A_PROG = 103;
-constexpr int A_VOL = 104;
 constexpr int A_VOLICON = 105;
 constexpr int A_REPEAT = 106;
 constexpr int A_SHUFFLE = 107;
 constexpr int A_TEXT = 108;
 
 struct CardState {
-    double pos = 0, dur = 0, start = 0;
+    double pos = 0, dur = 0, start = 0, rawPos = 0;
+    winrt::Windows::Foundation::DateTime updated{};
     bool canSeek = false;
     float vol = 0;
     bool volOk = false, muted = false;
@@ -2566,8 +2429,7 @@ static HWND g_volWnd = nullptr;      // separate acrylic window: hover percent t
 static int g_volMode = 0;            // 0 hidden, 1 hover toast, 2 slider panel
 static bool g_volAcr = false;
 static bool g_shuffleOn = false;
-static winrt::Windows::Media::MediaPlaybackAutoRepeatMode g_repeatMode =
-    winrt::Windows::Media::MediaPlaybackAutoRepeatMode::None;
+static RepeatMode g_repeatMode = RepeatMode::None;
 
 struct WhAccentPolicy {
     int AccentState;
@@ -2594,6 +2456,8 @@ static bool SetPopupAcrylic(HWND hwnd, bool light, bool strong = false) {
     return fn(hwnd, &d) != FALSE;
 }
 
+static HINSTANCE g_instance = nullptr;  // the mod's own module (window class owner)
+
 // One helper for every popup-like window (menu, volume slider, percent toast): top-level, topmost, no focus,
 // with its own DWM acrylic. Falls back to a plain translucent layered window when acrylic is unavailable.
 static bool IsSystemTransparencyEnabled() {
@@ -2603,12 +2467,12 @@ static bool IsSystemTransparencyEnabled() {
         return v != 0;
     return true;
 }
-static HMODULE GetSelfModule();
+
 static HWND CreateAcrylicWindow(const wchar_t* cls, int x, int y, int w, int h, bool& acrylic, bool light,
                                 bool strong = false) {
     auto make = [&](bool layered) {
         return CreateWindowExW((layered ? WS_EX_LAYERED : 0) | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-                               cls, L"", WS_POPUP, x, y, w, h, nullptr, nullptr, GetSelfModule(), nullptr);
+                               cls, L"", WS_POPUP, x, y, w, h, nullptr, nullptr, g_instance, nullptr);
     };
     acrylic = false;
     HWND wnd = nullptr;
@@ -2745,39 +2609,14 @@ static void ToggleMute() {
 
 // ---- timeline
 
+// the position keeps advancing between two snapshots of the player
 static void UpdateCardTimeline() {
-    g_card.dur = 0;
     g_card.pos = 0;
-    g_card.canSeek = false;
-    if (!g_session) return;
-    try {
-        auto tl = g_session.GetTimelineProperties();
-        double start = tl.StartTime().count() / 1e7;
-        double end = tl.EndTime().count() / 1e7;
-        double pos = tl.Position().count() / 1e7;
-        double dur = end - start;
-        if (dur > 0.5) {
-            if (g_playing) {
-                auto el = winrt::clock::now() - tl.LastUpdatedTime();
-                pos += el.count() / 1e7;
-            }
-            pos -= start;
-            pos = pos < 0 ? 0 : (pos > dur ? dur : pos);
-            g_card.start = start;
-            g_card.dur = dur;
-            g_card.pos = pos;
-            g_card.canSeek = g_session.GetPlaybackInfo().Controls().IsPlaybackPositionEnabled();
-        }
-    } catch (...) {
-    }
-}
-
-static bool IsSystemLightTheme() {
-    DWORD v = 0, sz = sizeof(v);
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                     L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &sz) == ERROR_SUCCESS)
-        return v != 0;
-    return false;
+    if (g_card.dur <= 0.5) return;
+    double pos = g_card.rawPos;
+    if (g_playing) pos += std::chrono::duration<double>(winrt::clock::now() - g_card.updated).count();
+    pos -= g_card.start;
+    g_card.pos = pos < 0 ? 0 : (pos > g_card.dur ? g_card.dur : pos);
 }
 
 static std::wstring FmtTime(double sec) {
@@ -2868,9 +2707,9 @@ static int PopupHit(int px, int py) {
     for (int i = 0; i < 3; i++)
         if (P.btn[i].Contains(fx, fy)) return A_BTN0 + i;
     if (P.track.Contains(fx, fy)) return A_PROG;
-    if (g_set.showVolBtn && P.volIcon.Contains(fx, fy)) return A_VOLICON;
-    if (g_set.showRepeat && P.repeatBtn.Contains(fx, fy)) return A_REPEAT;
-    if (g_set.showShuffle && P.shuffleBtn.Contains(fx, fy)) return A_SHUFFLE;
+    if (P.volIcon.Contains(fx, fy)) return A_VOLICON;
+    if (P.repeatBtn.Contains(fx, fy)) return A_REPEAT;
+    if (P.shuffleBtn.Contains(fx, fy)) return A_SHUFFLE;
     if (g_set.popupTextJump && g_has && P.textArea.Contains(fx, fy)) return A_TEXT;
     for (int i = 0; i < (int)g_items.size(); i++) {
         G::RectF r = PopupItemRect(P, i);
@@ -2878,54 +2717,6 @@ static int PopupHit(int px, int py) {
         if (r.Contains(fx, fy)) return i;
     }
     return -1;
-}
-
-// ---- items
-
-static void BuildItems() {
-    std::vector<PopupItem> old = std::move(g_items);
-    g_items.clear();
-    {
-        PopupItem a;
-        a.appName = IsRuUI() ? L"Авто" : L"Auto";
-        g_items.push_back(std::move(a));
-    }
-    try {
-        if (g_mgr) {
-            int count = 0;
-            for (auto const& sess : g_mgr.GetSessions()) {
-                if (count++ >= 8) break;
-                PopupItem it;
-                it.appId = sess.SourceAppUserModelId().c_str();
-                it.appName = FriendlyAppName(it.appId);
-            try {
-                auto propOp = sess.TryGetMediaPropertiesAsync();
-                if (propOp.wait_for(std::chrono::milliseconds(500)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
-                    propOp.Cancel();
-                    g_items.push_back(std::move(it));
-                    continue;
-                }
-                auto props = propOp.GetResults();
-                it.title = props.Title().c_str();
-                    it.artist = props.Artist().c_str();
-                    bool reused = false;
-                    for (auto& o : old) {
-                        if (o.thumb && o.appId == it.appId && o.title == it.title && o.artist == it.artist) {
-                            it.thumb = std::move(o.thumb);
-                            reused = true;
-                            break;
-                        }
-                    }
-                    if (!reused) it.thumb = DecodeThumb(props.Thumbnail(), 72);
-                    it.playing = sess.GetPlaybackInfo().PlaybackStatus() ==
-                                 WMC::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
-                } catch (...) {
-                }
-                g_items.push_back(std::move(it));
-            }
-        }
-    } catch (...) {
-    }
 }
 
 // ---- jump to the application (or browser tab) the music comes from
@@ -2966,7 +2757,12 @@ static void JumpToSourceApp() {
     } else {
         // packaged apps: start / activate by AppUserModelID
         std::wstring uri = L"shell:AppsFolder\\" + g_curAppId;
-        ShellExecuteW(nullptr, L"open", uri.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        SHELLEXECUTEINFOW ei{sizeof(ei)};
+        ei.fMask = SEE_MASK_ASYNCOK | SEE_MASK_FLAG_NO_UI;
+        ei.lpVerb = L"open";
+        ei.lpFile = uri.c_str();
+        ei.nShow = SW_SHOWNORMAL;
+        ShellExecuteExW(&ei);
     }
 }
 
@@ -2976,7 +2772,7 @@ static void PlacePopup(int pw, int ph, int& x, int& y) {
     RECT cl;
     GetClientRect(g_hwnd, &cl);
     Layout L = ComputeLayout((float)cl.right, (float)cl.bottom);
-    POINT anchor{(LONG)(L.hasCover ? L.cover.X : L.text.X), 0};
+    POINT anchor{(LONG)L.cover.X, 0};
     ClientToScreen(g_hwnd, &anchor);
 
     MONITORINFO mi{sizeof(mi)};
@@ -3025,48 +2821,19 @@ static double VolumeVerticalFrac(const G::RectF& r, int py) {
     return v < 0 ? 0 : (v > 1 ? 1 : v);
 }
 
-static void UpdateRepeatMode() {  // reads repeat AND shuffle state from the active session
-    if (!g_session) {
-        g_shuffleOn = false;
-        return;
-    }
-    try {
-        auto pb = g_session.GetPlaybackInfo();
-        auto modeRef = pb.AutoRepeatMode();
-        g_repeatMode = modeRef ? modeRef.Value() : winrt::Windows::Media::MediaPlaybackAutoRepeatMode::None;
-        auto sh = pb.IsShuffleActive();
-        g_shuffleOn = sh ? sh.Value() : false;
-    } catch (...) {
-        g_repeatMode = winrt::Windows::Media::MediaPlaybackAutoRepeatMode::None;
-        g_shuffleOn = false;
-    }
-}
-
 static void CycleRepeatMode() {
-    if (!g_session) return;
-    using M = winrt::Windows::Media::MediaPlaybackAutoRepeatMode;
-    M next = M::List;
-    try {
-        auto currentRef = g_session.GetPlaybackInfo().AutoRepeatMode();
-        M current = currentRef ? currentRef.Value() : M::None;
-        if (current == M::None) next = M::List;
-        else if (current == M::List) next = M::Track;
-        else next = M::None;
-        // TryChangeAutoRepeatModeAsync expects the enum value directly.
-        (void)g_session.TryChangeAutoRepeatModeAsync(next);
-        g_repeatMode = next;
-    } catch (...) {
-    }
+    if (!g_has) return;
+    const RepeatMode next = g_repeatMode == RepeatMode::None
+                                ? RepeatMode::List
+                                : (g_repeatMode == RepeatMode::List ? RepeatMode::Track : RepeatMode::None);
+    SendCommand(Cmd::Repeat, (int64_t)next);
+    g_repeatMode = next;  // the real state arrives with the next snapshot
 }
 
 static void ToggleShuffle() {
-    if (!g_session) return;
-    try {
-        bool next = !g_shuffleOn;
-        (void)g_session.TryChangeShuffleActiveAsync(next);
-        g_shuffleOn = next;  // the real state arrives through PlaybackInfoChanged
-    } catch (...) {
-    }
+    if (!g_has) return;
+    g_shuffleOn = !g_shuffleOn;
+    SendCommand(Cmd::Shuffle, g_shuffleOn);
 }
 
 // The menu uses the same color as the mini player (the "Цвет" setting); on the light menu it is darkened
@@ -3131,9 +2898,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
     }
     const G::Color accent(255, aR, aG, aB);
 
-    BYTE txR = aR, txG = aG, txB = aB;
-    auto TC = [&](int id, BYTE a) { return TxtColor(id, txR, txG, txB, a, g_set.popupBright); };
-
+    const G::Color cAccentDim(dimA, aR, aG, aB);
 
     PopupLayout P = ComputePopupLayout((int)g_items.size());
 
@@ -3168,9 +2933,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
 
     G::SolidBrush bText(cText), bHover(cHover);
     G::SolidBrush bDim(G::Color(dimA, fg, fg, fg));
-    G::SolidBrush bTitle(TC(TX_P_TITLE, 255)), bArtist(TC(TX_P_ARTIST, dimA)), bApp(TC(TX_P_APP, dimA));
-    G::SolidBrush bTimeL(TC(TX_P_TIMEL, dimA)), bTimeR(TC(TX_P_TIMER, dimA));
-    G::SolidBrush bList(TC(TX_P_LIST, 255)), bListRest(TC(TX_P_LISTREST, dimA));
+    G::SolidBrush bAccent(accent), bAccentDim(cAccentDim);
 
     // ---------------- player card
     {
@@ -3188,18 +2951,19 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
             g.DrawString(L"\u266A", -1, &nf, P.cover, &sfCenter, &bDim);
         }
 
-        const std::wstring title = g_has ? (g_title.empty() ? (IsRuUI() ? L"Без названия" : L"Untitled") : g_title) : (IsRuUI() ? L"Ничего не играет" : L"Nothing playing");
+        const std::wstring title = g_has ? (g_title.empty() ? std::wstring(Tr(L"Untitled", L"Без названия")) : g_title)
+                                         : std::wstring(Tr(L"Nothing playing", L"Ничего не играет"));
         // hovering the text shows that a click jumps to the source app
         if (g_popupHover == A_TEXT) {
             G::RectF textHov = P.textArea;
             textHov.Inflate(6 * s, 4 * s);
             g.FillRectangle(&bHover, textHov);
         }
-        g.DrawString(title.c_str(), -1, &fTitle, P.title, &sfTrim, &bTitle);
-        if (g_has && !g_artist.empty()) g.DrawString(g_artist.c_str(), -1, &fArtist, P.artist, &sfTrim, &bArtist);
+        g.DrawString(title.c_str(), -1, &fTitle, P.title, &sfTrim, &bAccent);
+        if (g_has && !g_artist.empty()) g.DrawString(g_artist.c_str(), -1, &fArtist, P.artist, &sfTrim, &bAccentDim);
         if (g_has) {
             std::wstring an = FriendlyAppName(g_curAppId);
-            g.DrawString(an.c_str(), -1, &fApp, P.appName, &sfTrim, &bApp);
+            g.DrawString(an.c_str(), -1, &fApp, P.appName, &sfTrim, &bAccentDim);
         }
 
 
@@ -3209,8 +2973,8 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
         double shown = (g_drag == 1) ? g_dragPos : g_card.pos;
         std::wstring tl = hasDur ? FmtTime(shown) : L"-:--";
         std::wstring tr = hasDur ? FmtTime(g_card.dur) : L"-:--";
-        g.DrawString(tl.c_str(), -1, &fTime, P.timeL, &sfTrim, &bTimeL);
-        g.DrawString(tr.c_str(), -1, &fTime, P.timeR, &sfRight, &bTimeR);
+        g.DrawString(tl.c_str(), -1, &fTime, P.timeL, &sfTrim, &bAccentDim);
+        g.DrawString(tr.c_str(), -1, &fTime, P.timeR, &sfRight, &bAccentDim);
         DrawSlider(g, P.track, hasDur ? shown / g_card.dur : 0, hasDur, hasDur && g_card.canSeek,
                    g_popupHover == A_PROG || g_drag == 1, cTrack, accent, cText);
 
@@ -3226,10 +2990,10 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
             g.DrawString(tg[i], -1, i == 1 ? &gPlay : &gMain, P.btn[i], &sfCenter, &icoAcc);
         }
 
-        G::Color inactiveBtnC = TC(TX_P_TIMEL, dimA);
+        const G::Color inactiveBtnC = cAccentDim;
 
         // shuffle (state is synced with the app through the Windows media session)
-        if (g_set.showShuffle) {
+        {
             if (g_popupHover == A_SHUFFLE && g_has) g.FillRectangle(&bHover, P.shuffleBtn);
             G::SolidBrush shuffleBrush(g_has ? (g_shuffleOn ? G::Color(255, aR, aG, aB) : inactiveBtnC)
                                              : G::Color(60, aR, aG, aB));
@@ -3237,8 +3001,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
         }
 
         // repeat: off / all / one
-        if (g_set.showRepeat) {
-            using RepeatMode = winrt::Windows::Media::MediaPlaybackAutoRepeatMode;
+        {
             const bool rOn = g_repeatMode != RepeatMode::None;
             if (g_popupHover == A_REPEAT && g_has) g.FillRectangle(&bHover, P.repeatBtn);
             G::SolidBrush repeatBrush(g_has ? (rOn ? G::Color(255, aR, aG, aB) : inactiveBtnC)
@@ -3249,7 +3012,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
 
 
         // speaker: muted/0% -> color of inactive buttons (time), active -> common theme color
-        if (g_set.showVolBtn) {
+        {
             if (g_popupHover == A_VOLICON && g_card.volOk) g.FillRectangle(&bHover, P.volIcon);
             const bool isMuted = g_card.muted || g_card.vol <= 0.001f;
             G::Color volC = !g_card.volOk ? G::Color(90, aR, aG, aB)
@@ -3300,9 +3063,9 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
         float tx = r.X + 58 * s;
         float tw = max(0.f, r.X + r.Width - 30 * s - tx);
         if (i == 0) {
-            g.DrawString(IsRuUI() ? L"Авто" : L"Auto", -1, &fList, G::RectF(tx, r.Y, tw, r.Height), &sfTrim, &bList);
+            g.DrawString(Tr(L"Auto", L"Авто"), -1, &fList, G::RectF(tx, r.Y, tw, r.Height), &sfTrim, &bAccent);
         } else {
-            g.DrawString(it.appName.c_str(), -1, &fList, G::RectF(tx, r.Y, tw, r.Height), &sfTrim, &bList);
+            g.DrawString(it.appName.c_str(), -1, &fList, G::RectF(tx, r.Y, tw, r.Height), &sfTrim, &bAccent);
             std::wstring rest;
             if (!it.artist.empty()) rest = it.artist;
             if (!it.title.empty()) rest += (rest.empty() ? L"" : L" \u2013 ") + it.title;
@@ -3313,7 +3076,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
                 if (tw > nw + 24 * s) {
                     std::wstring full = L"  \u2014  " + rest;
                     g.DrawString(full.c_str(), -1, &fList, G::RectF(tx + nw, r.Y, tw - nw, r.Height), &sfTrim,
-                                 &bListRest);
+                                 &bAccentDim);
                 }
             }
             if (it.playing) {
@@ -3365,9 +3128,7 @@ static void DrawVol(G::Graphics& g, int w, int h) {
         PopupAccent(aR, aG, aB, light);
     }
     const G::Color accent(255, aR, aG, aB);
-    const G::Color cPct = TxtColor(TX_P_VOL, aR, aG, aB, 165, g_set.popupBright);
-
-
+    const G::Color cPct(165, aR, aG, aB);
 
     if (!g_volAcr) {  // with acrylic the system draws the material
         G::SolidBrush bg(cBg);
@@ -3503,18 +3264,59 @@ static void ClosePopup() {
     g_popupClosedTick = GetTickCount();
     g_outsideSince = 0;
     ReleaseVolCtls();
-    if (p) DestroyWindow(p);
-    g_items.clear();
+    if (p) {
+        SendCommand(Cmd::MenuClose);
+        DestroyWindow(p);
+    }
 }
 
-static void RefreshPopupData() {
-    if (!g_popup) return;
-    BuildItems();
+static void RefreshVolume() {
     GatherVolCtls(g_curAppId);
     UpdateCardVolume();
+}
+
+// Takes over the latest snapshot of the media thread.
+static void ApplyMediaState() {
+    std::unique_ptr<MediaState> st;
+    {
+        std::lock_guard<std::mutex> lock(g_mediaLock);
+        st = std::move(g_pending);
+    }
+    if (!st) return;
+
+    const bool appChanged = st->appId != g_curAppId;
+    if (st->cover != g_cover) {
+        g_cover = std::move(st->cover);
+        g_bgDirty = true;
+    }
+    g_hasAccent = st->hasAccent;
+    g_accR = st->accR;
+    g_accG = st->accG;
+    g_accB = st->accB;
+    g_has = st->has;
+    g_playing = st->playing;
+    g_title = std::move(st->title);
+    g_artist = std::move(st->artist);
+    g_curAppId = std::move(st->appId);
+
+    UpdateAnimation();
+    ApplyVisibility();
+    Render();
+
+    if (!g_popup) return;
+    const size_t before = g_items.size();
+    g_items.resize(1);  // keep the "Auto" row
+    for (auto& src : st->sources) g_items.push_back(std::move(src));
+    g_card.start = st->start;
+    g_card.dur = st->dur > 0.5 ? st->dur : 0;
+    g_card.rawPos = st->pos;
+    g_card.updated = st->updated;
+    g_card.canSeek = g_card.dur > 0 && st->canSeek;
+    g_repeatMode = st->repeat;
+    g_shuffleOn = st->shuffle;
     UpdateCardTimeline();
-    UpdateRepeatMode();
-    ResizePopup();
+    if (appChanged) RefreshVolume();
+    if (g_items.size() != before) ResizePopup();
     PaintPopup();
 }
 
@@ -3522,10 +3324,7 @@ static void SelectSource(int i) {
     if (i < 0 || i >= (int)g_items.size()) return;
     g_pinnedAppId = g_items[i].appId;
     Wh_SetStringValue(L"pinnedApp", g_pinnedAppId.c_str());
-    AttachSession();
-    RefreshMedia();
-    Render();
-    RefreshPopupData();  // the card now shows the newly selected player
+    SendCommand(Cmd::Pin, 0, g_pinnedAppId);
 }
 
 static void UpdateDrag(int px) {
@@ -3543,14 +3342,16 @@ static void UpdateDrag(int px) {
     }
 }
 
+static void SeekTo(double pos) {
+    if (!g_has || !g_card.canSeek || g_card.dur <= 0) return;
+    SendCommand(Cmd::Seek, (int64_t)((pos + g_card.start) * 1e7));
+    g_card.pos = pos;
+    g_card.rawPos = pos + g_card.start;
+    g_card.updated = winrt::clock::now();
+}
+
 static void EndDrag() {
-    if (g_drag == 1 && g_session && g_card.canSeek && g_card.dur > 0) {
-        try {
-            (void)g_session.TryChangePlaybackPositionAsync((int64_t)((g_dragPos + g_card.start) * 1e7));
-            g_card.pos = g_dragPos;
-        } catch (...) {
-        }
-    }
+    if (g_drag == 1) SeekTo(g_dragPos);
     g_drag = 0;
     PaintPopup();
 }
@@ -3623,16 +3424,10 @@ static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             ScreenToClient(hwnd, &pt);
             int hit = PopupHit(pt.x, pt.y);
             float steps = GET_WHEEL_DELTA_WPARAM(wp) / 120.0f;
-            PopupLayout P = ComputePopupLayout((int)g_items.size());
             if (hit == A_PROG) {  // seek 5 s per notch
-                if (g_has && g_session && g_card.dur > 0 && g_card.canSeek) {
+                if (g_has && g_card.dur > 0 && g_card.canSeek) {
                     double np = g_card.pos + steps * 5.0;
-                    np = np < 0 ? 0 : (np > g_card.dur ? g_card.dur : np);
-                    try {
-                        (void)g_session.TryChangePlaybackPositionAsync((int64_t)((np + g_card.start) * 1e7));
-                        g_card.pos = np;
-                    } catch (...) {
-                    }
+                    SeekTo(np < 0 ? 0 : (np > g_card.dur ? g_card.dur : np));
                     PaintPopup();
                 }
             } else if (g_card.volOk && hit == A_VOLICON) {
@@ -3774,15 +3569,10 @@ static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (g_popupTick % 8 == 0) {  // ~4 times a second: progress + external volume changes
                     UpdateCardTimeline();
                     UpdateCardVolume();
-                    UpdateRepeatMode();
                     PaintPopup();
                 }
-                if (g_popupTick % 90 == 0) {  // ~3 seconds: refresh sources and audio sessions
-                    size_t before = g_items.size();
-                    BuildItems();
-                    GatherVolCtls(g_curAppId);
-                    UpdateCardVolume();
-                    if (g_items.size() != before) ResizePopup();
+                if (g_popupTick % 90 == 0) {  // ~3 seconds: new audio sessions
+                    RefreshVolume();
                     PaintPopup();
                 }
             }
@@ -3798,14 +3588,13 @@ static void OpenPopup() {
     }
     if (GetTickCount() - g_popupClosedTick < 400) return;  // click that just closed it
 
-    BuildItems();
+    if (g_items.empty()) g_items.emplace_back();  // "Auto"; the last known sources stay until refreshed
     g_popupLight = IsSystemLightTheme();
     g_drag = 0;
     g_popupTick = 0;
-    GatherVolCtls(g_curAppId);
-    UpdateCardVolume();
-    UpdateCardTimeline();
-    UpdateRepeatMode();
+    g_card.dur = g_card.pos = 0;
+    g_card.canSeek = false;
+    RefreshVolume();
     g_volPopupOpen = false;
     g_outsideSince = 0;
 
@@ -3816,11 +3605,11 @@ static void OpenPopup() {
 
     g_popup = CreateAcrylicWindow(L"WhTaskbarMiniPlayerPopup", x, y, pw, ph, g_popupAcr, g_popupLight);
     if (!g_popup) {
-        g_items.clear();
         ReleaseVolCtls();
         return;
     }
     g_popupHover = -1;
+    SendCommand(Cmd::MenuOpen);
     PaintPopup();
     ShowWindow(g_popup, SW_SHOWNOACTIVATE);
     SetTimer(g_popup, TIMER_POPUP, 33, nullptr);
@@ -3833,83 +3622,40 @@ static void OpenPopup() {
 // screen at that moment anyway, so it is simply hidden while the taskbar is collapsed and shown again once the
 // taskbar is out.
 static void CheckTrayCollapsed() {
-    HWND tray = g_tray;
-    if (!tray || !g_hwnd) return;
-    RECT rc{};
-    GetWindowRect(tray, &rc);
-    HMONITOR mon = MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY);
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(mon, &mi);
-    bool collapsed = (rc.top >= mi.rcMonitor.bottom - 4) || (rc.bottom <= mi.rcMonitor.top + 4) ||
-                     (rc.left >= mi.rcMonitor.right - 4) || (rc.right <= mi.rcMonitor.left + 4);
-    if (collapsed != g_trayCollapsed) {
-        g_trayCollapsed = collapsed;
-        LONG_PTR ex = GetWindowLongPtrW(g_hwnd, GWL_EXSTYLE);
-        if (collapsed) {
-            SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT);
-            if (g_popup) ClosePopup();
-            RECT pr{};
-            GetWindowRect(g_hwnd, &pr);
-            MapWindowPoints(nullptr, tray, (POINT*)&pr, 2);
-            int dy = (rc.top >= mi.rcMonitor.bottom - 4) ? 2 : ((rc.bottom <= mi.rcMonitor.top + 4) ? -2 : 0);
-            int dx = (rc.left >= mi.rcMonitor.right - 4) ? 2 : ((rc.right <= mi.rcMonitor.left + 4) ? -2 : 0);
-            SetWindowPos(g_hwnd, nullptr, pr.left + dx, pr.top + dy, 0, 0,
-                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-        } else {
-            SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, ex & ~WS_EX_TRANSPARENT);
-            Reposition(true);
-            Render();
+    HWND hw = g_hwnd;
+    if (!g_tray || !hw) return;
+    RECT tr;
+    if (!GetWindowRect(g_tray, &tr)) return;
+
+    bool collapsed = false;
+    if (tr.right - tr.left > tr.bottom - tr.top) {  // horizontal taskbar only
+        MONITORINFO mi{sizeof(mi)};
+        if (GetMonitorInfoW(MonitorFromWindow(g_tray, MONITOR_DEFAULTTONEAREST), &mi)) {
+            bool atBottom = (tr.top + tr.bottom) / 2 > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2;
+            int visible = atBottom ? mi.rcMonitor.bottom - tr.top : tr.bottom - mi.rcMonitor.top;
+            collapsed = visible <= (int)(6 * g_scale);
         }
     }
+    if (collapsed == g_trayCollapsed) return;
+    g_trayCollapsed = collapsed;
+    ApplyVisibility();
+    if (!collapsed) Render();
 }
 
-static int g_mediaIdleTicks = 0;
-
-// Runs every 2 s. Covers the "mod starts before Spotify/SoundCloud/YouTube are visible" case after boot:
-// re-acquires the manager if it is missing, re-checks which session should be active (events can be lost),
-// and while nothing is found re-creates the manager every ~10 s for the first couple of minutes.
-static void MediaWatchdog() {
-    if (g_stop) return;
-    if (!g_mgr) {
-        if (AcquireManager()) {
-            AttachSession();
-            RefreshMedia();
-            Render();
-            RefreshPopupData();
-        }
-        return;
-    }
-
-    std::wstring id;
-    try {
-        auto s = PickSession();
-        if (s) id = s.SourceAppUserModelId().c_str();
-    } catch (...) {
-    }
-
-    if (id != g_curAppId) {
-        AttachSession();
-        RefreshMedia();
+static void SyncAutoHideTimer() {
+    HWND hwnd = g_hwnd;
+    if (!hwnd) return;
+    APPBARDATA abd{sizeof(abd)};
+    const bool autoHide = (SHAppBarMessage(ABM_GETSTATE, &abd) & ABS_AUTOHIDE) != 0;
+    if (autoHide == g_autoHideTimer) return;
+    if (autoHide) {
+        g_autoHideTimer = SetTimer(hwnd, TIMER_AUTOHIDE, 200, nullptr) != 0;
+    } else {
+        KillTimer(hwnd, TIMER_AUTOHIDE);
+        g_autoHideTimer = false;
+        g_trayCollapsed = false;
+        ApplyVisibility();
         Render();
-        RefreshPopupData();
-        g_mediaIdleTicks = 0;
-        return;
-    }
-    if (!id.empty()) {
-        g_mediaIdleTicks = 0;
-        return;
-    }
-
-    g_mediaIdleTicks++;
-    if (g_mediaIdleTicks % 5 == 0 && g_mediaIdleTicks <= 60) {
-        if (AcquireManager()) {
-            AttachSession();
-            if (g_session) {
-                RefreshMedia();
-                Render();
-                RefreshPopupData();
-            }
-        }
     }
 }
 
@@ -3920,47 +3666,36 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_ERASEBKGND:
             return 1;
 
-        case WM_APP_REFRESH:
-            RefreshMedia();
-            Render();
-            return 0;
-        case WM_APP_SESSION:
-            AttachSession();
-            RefreshMedia();
-            Render();
-            RefreshPopupData();
+        case WM_APP_MEDIA:
+            ApplyMediaState();
             return 0;
         case WM_APP_SETTINGS:
             LoadSettings();  // on the UI thread: no races with drawing
             g_bgDirty = true;
             if (g_popup) ClosePopup();  // size, colors and acrylic of the menu are applied on the next open
-            ApplyEqState();
-            RefreshMedia();
+            UpdateAnimation();
+            ApplyVisibility();
             Reposition(true);
             return 0;
 
         case WM_TIMER:
-        if (wp == TIMER_LAYOUT)
-            Reposition(false);
-        else if (wp == TIMER_ANIM) {
-        if (!g_trayCollapsed && (g_playing || g_eqWasVisible)) {
-                if (StepEq()) Render();
+            if (wp == TIMER_LAYOUT) {
+                SyncAutoHideTimer();
+                Reposition(false);
+            } else if (wp == TIMER_ANIM) {
+                if (StepEq()) {
+                    Render();
+                } else if (!g_playing) {  // bars have faded out
+                    KillTimer(hwnd, TIMER_ANIM);
+                    g_animTimer = false;
+                }
+            } else if (wp == TIMER_AUTOHIDE) {
+                CheckTrayCollapsed();
             }
-        } else if (wp == TIMER_MEDIA) {
-            if (!g_trayCollapsed) MediaWatchdog();
-        } else if (wp == TIMER_AUTOHIDE) {
-            CheckTrayCollapsed();
-        }
-        return 0;
-
-
-        case WM_NCHITTEST:
-            if (g_trayCollapsed) return HTTRANSPARENT;
-            break;
+            return 0;
 
         case WM_MOUSEMOVE: {
             int idx = HitTestArea((short)LOWORD(lp), (short)HIWORD(lp));
-
             if (idx != g_hover) {
                 g_hover = idx;
                 Render();
@@ -4007,7 +3742,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_DESTROY:
             KillTimer(hwnd, TIMER_LAYOUT);
             KillTimer(hwnd, TIMER_ANIM);
-            KillTimer(hwnd, TIMER_MEDIA);
             KillTimer(hwnd, TIMER_AUTOHIDE);
             PostQuitMessage(0);
             return 0;
@@ -4017,11 +3751,60 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 // ================================================================ thread
 
-static HMODULE GetSelfModule() {
-    HMODULE hMod = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (LPCWSTR)&WndProc, &hMod);
-    return hMod;
+static bool RegisterWindowClass(const wchar_t* name, WNDPROC proc) {
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = proc;
+    wc.hInstance = g_instance;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = name;
+    if (RegisterClassW(&wc)) return true;
+    Wh_Log(L"RegisterClassW(%s) failed: %u", name, GetLastError());
+    return false;
+}
+
+// waits for the taskbar (explorer may still be starting)
+static HWND WaitForTaskbar() {
+    for (int i = 0; i < 240 && !g_stop; i++) {
+        if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(tray, &pid);
+            // another explorer.exe process may be the one hosting the taskbar
+            return pid == GetCurrentProcessId() ? tray : nullptr;
+        }
+        WaitForSingleObject(g_stopEvent, 500);
+    }
+    return nullptr;
+}
+
+static void RunPlayer(HWND tray) {
+    g_tray = tray;
+    HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, L"WhTaskbarMiniPlayerWnd", L"",
+                                WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, tray, nullptr, g_instance, nullptr);
+    if (!hwnd) {
+        Wh_Log(L"CreateWindowExW failed: %u", GetLastError());
+        return;
+    }
+    g_hwnd = hwnd;
+    LoadSettings();  // picks up changes made while the window was being created
+    Reposition(true);
+    ApplyVisibility();
+    SetTimer(hwnd, TIMER_LAYOUT, 1000, nullptr);
+    SyncAutoHideTimer();
+    StartMedia();
+
+    if (g_stop) PostMessageW(hwnd, WM_CLOSE, 0, 0);
+
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+
+    ClosePopup();
+    if (IsWindow(hwnd)) DestroyWindow(hwnd);
+    g_hwnd = nullptr;
+    StopMedia();
+    StopAudio();
 }
 
 static DWORD WINAPI ThreadProc(LPVOID) {
@@ -4029,108 +3812,35 @@ static DWORD WINAPI ThreadProc(LPVOID) {
 
     G::GdiplusStartupInput gsi;
     ULONG_PTR gdiToken = 0;
-    G::GdiplusStartup(&gdiToken, &gsi, nullptr);
-
-    // wait for the taskbar (explorer may still be starting)
-    HWND tray = nullptr;
-    bool wrongProcess = false;
-    for (int i = 0; i < 240 && !g_stop; i++) {
-        tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-        if (tray) {
-            DWORD pid = 0;
-            GetWindowThreadProcessId(tray, &pid);
-            if (pid != GetCurrentProcessId()) {
-                // some other explorer.exe process, not the one hosting the taskbar
-                wrongProcess = true;
-                tray = nullptr;
-            }
-            break;
+    if (G::GdiplusStartup(&gdiToken, &gsi, nullptr) == G::Ok) {
+        if (HWND tray = WaitForTaskbar(); tray && !g_stop) {
+            const bool wnd = RegisterWindowClass(L"WhTaskbarMiniPlayerWnd", WndProc);
+            const bool popup = RegisterWindowClass(L"WhTaskbarMiniPlayerPopup", PopupProc);
+            const bool vol = RegisterWindowClass(L"WhTaskbarMiniPlayerVol", VolProc);
+            if (wnd && popup && vol) RunPlayer(tray);
+            if (vol) UnregisterClassW(L"WhTaskbarMiniPlayerVol", g_instance);
+            if (popup) UnregisterClassW(L"WhTaskbarMiniPlayerPopup", g_instance);
+            if (wnd) UnregisterClassW(L"WhTaskbarMiniPlayerWnd", g_instance);
         }
-        Sleep(500);
+        // every GDI+ object has to be gone before the shutdown
+        g_cover.reset();
+        g_bg.reset();
+        g_items.clear();
+        G::GdiplusShutdown(gdiToken);
     }
 
-    if (tray && !g_stop && !wrongProcess) {
-        g_tray = tray;
-        HINSTANCE inst = GetSelfModule();
-
-        WNDCLASSW wc{};
-        wc.lpfnWndProc = WndProc;
-        wc.hInstance = inst;
-        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.lpszClassName = L"WhTaskbarMiniPlayerWnd";
-        bool okW = RegisterClassW(&wc) != 0;
-
-        WNDCLASSW pc{};
-        pc.lpfnWndProc = PopupProc;
-        pc.hInstance = inst;
-        pc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        pc.lpszClassName = L"WhTaskbarMiniPlayerPopup";
-        bool okP = RegisterClassW(&pc) != 0;
-
-        WNDCLASSW vc{};
-        vc.lpfnWndProc = VolProc;
-        vc.hInstance = inst;
-        vc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        vc.lpszClassName = L"WhTaskbarMiniPlayerVol";
-        bool okV = RegisterClassW(&vc) != 0;
-
-        HWND hwnd = (okW && okP && okV)
-                        ? CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, wc.lpszClassName, L"",
-                                          WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, tray, nullptr, inst, nullptr)
-                        : nullptr;
-
-        if (hwnd) {
-            g_hwnd = hwnd;
-            LoadSettings();  // picks up changes made while the window was being created
-            Reposition(true);
-            SetTimer(hwnd, TIMER_LAYOUT, 1000, nullptr);
-            ApplyEqState();
-
-            // media session manager (may be not ready right after boot: the watchdog timer keeps retrying)
-            if (!AcquireManager()) Wh_Log(L"Media session manager is not ready yet, will retry");
-            SetTimer(hwnd, TIMER_MEDIA, 2000, nullptr);
-            SetTimer(hwnd, TIMER_AUTOHIDE, 250, nullptr);
-            AttachSession();
-            RefreshMedia();
-            Render();
-
-            if (g_stop) PostMessageW(hwnd, WM_CLOSE, 0, 0);
-
-            MSG msg;
-            while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
-
-            ClosePopup();
-            if (IsWindow(hwnd)) DestroyWindow(hwnd);
-            g_hwnd = nullptr;
-            StopAudio();
-
-            DetachSession();
-            try {
-                if (g_mgr) {
-                    g_mgr.CurrentSessionChanged(g_tokMgr);
-                    g_mgr.SessionsChanged(g_tokSessions);
-                }
-            } catch (...) {
-            }
-            g_mgr = nullptr;
-            g_cover.reset();
-            g_bg.reset();
-            g_items.clear();
-        }
-        UnregisterClassW(vc.lpszClassName, inst);
-        UnregisterClassW(pc.lpszClassName, inst);
-        UnregisterClassW(wc.lpszClassName, inst);
-    }
-
-    G::GdiplusShutdown(gdiToken);
     winrt::uninit_apartment();
     return 0;
 }
 
 // ================================================================ windhawk entry points
+
+static void CloseEvents() {
+    for (HANDLE* h : {&g_stopEvent, &g_mediaEvent, &g_audioWake}) {
+        if (*h) CloseHandle(*h);
+        *h = nullptr;
+    }
+}
 
 BOOL Wh_ModInit() {
     LoadSettings();
@@ -4139,8 +3849,19 @@ BOOL Wh_ModInit() {
     size_t n = Wh_GetStringValue(L"pinnedApp", buf, ARRAYSIZE(buf));
     g_pinnedAppId = n ? std::wstring(buf) : std::wstring();
 
+    // window classes belong to the mod, not to explorer.exe
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&WndProc), &self);
+    g_instance = self;
+
     g_stop = false;
-    g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, &g_threadId);
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_mediaEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_audioWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_instance && g_stopEvent && g_mediaEvent && g_audioWake)
+        g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, &g_threadId);
+    if (!g_thread) CloseEvents();
     return g_thread != nullptr;
 }
 
@@ -4151,11 +3872,13 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModUninit() {
     g_stop = true;
+    if (g_stopEvent) SetEvent(g_stopEvent);
     if (HWND h = g_hwnd) PostMessageW(h, WM_CLOSE, 0, 0);
     if (g_threadId) PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
     if (g_thread) {
-        WaitForSingleObject(g_thread, INFINITE);
+        WaitForSingleObject(g_thread, INFINITE);  // never unload code that is still running
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
+    CloseEvents();
 }
