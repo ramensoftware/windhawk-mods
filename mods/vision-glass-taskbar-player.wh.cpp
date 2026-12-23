@@ -28,14 +28,14 @@ A frosted glass media player embedded directly inside the Windows 11 XAML taskba
 - **Idle / paused (`32×32` mini orb):** With **Shrink to mini orb when not playing** enabled (on by default), smoothly tucks into a circular `32×32` glass disc when idle or paused for `4s`.
 - **On hover:** Smoothly brightens and glides open (`364px`) to reveal monochrome transport controls (`Prev / Play-Pause / Next`), `•••`, `Lyrics`, and `Apps`. Buttons on the pill stay clickable even while the popup card is open.
 - **Popup Card (click title/art or `•••`):** Vertical glass card with `Now Playing | Lyrics | Apps` tabs, rounded album art with a softly blurred Ambient Mode glow behind the artwork (keeping the taskbar pill monochrome), monochrome seek slider with coalesced preview-while-dragging seeking, aligned Shuffle/Repeat controls (including `Repeat One`), automatic `-10s / +10s` skip fallback and dimming with hover tooltips when an app disables a control, and time-synced lyrics from [LRCLIB](https://lrclib.net) (with an optional **Prefer Latin / Romanized lyrics** toggle, variant-mismatch scoring, and duration-overrun filtering).
-- **Event-driven & lightweight:** Subscribes to Windows SMTC change events across active media sessions (auto-switching when another app starts playing while a paused app was selected, keeping **Apps** markers live) instead of polling, and runs its UI progress timer only while playing or while the popup card is open (`100ms` interval).
+- **Event-driven & lightweight:** Subscribes to Windows SMTC change events across active media sessions (auto-switching when another app starts playing while a paused app was selected, keeping **Apps** markers live) instead of polling, and runs its UI progress timer only while playing or while the popup card is open (`100ms` while open, `500ms` while closed).
 - **Taskbar & theme friendly:** Strictly targets `Taskbar.TaskbarFrame`'s `RootGrid` (never `SystemTray`) on both primary and secondary monitor taskbars, defaults to the **Right** edge (clear of Windows Widgets on centered taskbars, switchable to **Left**) with a `0–2000 px` auto-clamped margin, auto-hides natively with the taskbar, pairs cleanly with TranslucentTB, and supports Spotify, Apple Music (including `"Artist — Album"` metadata cleanup), browsers, VLC, and Windows Media Player via Windows SMTC.
 - **Tested on:** Windows 11 build `26300` (125% DPI, auto-hide taskbar, TranslucentTB).
 
 ### Privacy & network access
 **Fetch synced lyrics from LRCLIB** is **on by default** and can be disabled in settings. To avoid leaking tracks you never look at, requests are only sent **when the popup card is opened** (and on subsequent track changes while the card remains open).
 
-When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net` (first `/api/get`, then up to two `/api/search` fallbacks if no matching synced lyrics are found, if `/api/get` returns a variant mismatch or timestamps past track duration, or when **Prefer Latin / Romanized lyrics** is turned on and `/api/get` returns non-Latin script — up to **3 requests per track**) containing the **cleaned track title**, **first artist**, and **track duration in seconds**, with `User-Agent: VisionGlassTaskbarPlayer/3.3`. Because SMTC reports any active media session, opening the card while a browser video/tab is active sends that media session's reported title. Only `syncedLyrics` / `plainLyrics` are displayed as text; no telemetry or credentials are transmitted.
+When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net` over a reused keep-alive connection (first `/api/get`, then up to two `/api/search` fallbacks if no matching synced lyrics are found, if `/api/get` returns a variant mismatch or timestamps past track duration, or when **Prefer Latin / Romanized lyrics** is turned on and `/api/get` returns non-Latin script — up to **3 lookups per track**, each retried once if the cached connection drops) containing the **cleaned track title**, **first artist**, and **track duration in seconds**, with `User-Agent: VisionGlassTaskbarPlayer/3.3`. Because SMTC reports any active media session, opening the card while a browser video/tab is active sends that media session's reported title. Only `syncedLyrics` / `plainLyrics` are displayed as text; no telemetry or credentials are transmitted.
 */
 // ==/WindhawkModReadme==
 
@@ -2713,16 +2713,34 @@ static void RefreshUiOnThread(HWND hw) {
     ModConfig cfg;
     {
         std::lock_guard<std::mutex> lk(g_stateMutex);
-        m = g_media;
-        lyr = g_lyrics;
-        lyrStatus = g_lyricStatus;
-        lyrKey = g_loadedLyricKey;
         cfg = g_cfg;
+        if (ui.flyoutOpen) {
+            m = g_media;
+            lyr = g_lyrics;
+            lyrStatus = g_lyricStatus;
+            lyrKey = g_loadedLyricKey;
+        } else {
+            // Skip copying session list and lyrics vectors while the card is closed.
+            m.hasSession = g_media.hasSession;
+            m.isPlaying = g_media.isPlaying;
+            m.canPrev = g_media.canPrev;
+            m.canNext = g_media.canNext;
+            m.canSeek = g_media.canSeek;
+            m.appName = g_media.appName;
+            m.title = g_media.title;
+            m.artist = g_media.artist;
+            m.durSec = g_media.durSec;
+            m.posSec = g_media.posSec;
+            m.capturedAt = g_media.capturedAt;
+        }
     }
 
-    // Run progress timer only while playing or while the popup card is open.
+    // Run progress timer only while playing or while the popup card is open:
+    // 100ms for smooth lyric highlight & seek slider when open, 500ms when closed.
     bool needTick = ui.flyoutOpen || (m.hasSession && m.isPlaying);
     if (ui.progressTimer) {
+        TimeSpan want{std::chrono::milliseconds(ui.flyoutOpen ? 100 : 500)};
+        if (ui.progressTimer.Interval() != want) ui.progressTimer.Interval(want);
         if (needTick && !ui.progressTimer.IsEnabled()) ui.progressTimer.Start();
         else if (!needTick && ui.progressTimer.IsEnabled()) ui.progressTimer.Stop();
     }
@@ -3173,7 +3191,7 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
             }
         });
         ui.progressTimer = DispatcherTimer();
-        ui.progressTimer.Interval(std::chrono::milliseconds(100));
+        ui.progressTimer.Interval(std::chrono::milliseconds(500));
         ui.progressTimer.Tick([hTaskbarWnd](IInspectable const&, IInspectable const&) {
             try {
                 if (!g_unloading && FindUiOnThread(hTaskbarWnd)) RefreshUiOnThread(hTaskbarWnd);
@@ -3678,19 +3696,27 @@ static void WorkerLoop() {
                 if (chosenId != watchedId) {
                     unsubSession();
                     if (chosen) {
+                        bool hasProps = false, hasPb = false, hasTl = false;
                         try {
                             propsTok = chosen.MediaPropertiesChanged([](auto const&, auto const&) {
                                 NotifySmtcWorker();
                             });
+                            hasProps = true;
                             pbTok = chosen.PlaybackInfoChanged([](auto const&, auto const&) {
                                 NotifySmtcWorker();
                             });
+                            hasPb = true;
                             tlTok = chosen.TimelinePropertiesChanged([](auto const&, auto const&) {
                                 NotifySmtcWorker();
                             });
+                            hasTl = true;
                             watchedSession = chosen;
                             sessionSubscribed = true;
-                        } catch (...) {}
+                        } catch (...) {
+                            if (hasProps) try { chosen.MediaPropertiesChanged(propsTok); } catch (...) {}
+                            if (hasPb) try { chosen.PlaybackInfoChanged(pbTok); } catch (...) {}
+                            if (hasTl) try { chosen.TimelinePropertiesChanged(tlTok); } catch (...) {}
+                        }
                     }
                 }
 
@@ -3711,18 +3737,24 @@ static void WorkerLoop() {
                         for (auto const& s : all) {
                             std::wstring sid = s.SourceAppUserModelId().c_str();
                             if (sid.empty() || sid == chosenId) continue;
+                            BgSub sub;
+                            bool hasPb = false, hasProps = false;
                             try {
-                                BgSub sub;
                                 sub.session = s;
                                 sub.id = std::move(sid);
                                 sub.pbTok = s.PlaybackInfoChanged([](auto const&, auto const&) {
                                     NotifySmtcWorker();
                                 });
+                                hasPb = true;
                                 sub.propsTok = s.MediaPropertiesChanged([](auto const&, auto const&) {
                                     NotifySmtcWorker();
                                 });
+                                hasProps = true;
                                 bgSubs.push_back(std::move(sub));
-                            } catch (...) {}
+                            } catch (...) {
+                                if (hasPb) try { s.PlaybackInfoChanged(sub.pbTok); } catch (...) {}
+                                if (hasProps) try { s.MediaPropertiesChanged(sub.propsTok); } catch (...) {}
+                            }
                         }
                     }
                 }
