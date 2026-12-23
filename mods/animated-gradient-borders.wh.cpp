@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.9
+// @version         2.10
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -708,7 +708,7 @@
   $description:de-DE: Nutzen Sie Taskleiste, Startmenü oder Suche, behält das zuletzt aktive Fenster seinen aktiven Rahmen, statt inaktiv zu werden. Er wechselt erst, wenn Sie ein anderes Fenster fokussieren.
   $description:it-IT: Quando usi la barra delle applicazioni, il menu Start o la ricerca, la finestra in cui eri mantiene il bordo attivo invece di diventare inattiva. Cambia solo quando attivi un'altra finestra.
   $description:es-ES: Cuando usas la barra de tareas, el menú Inicio o la búsqueda, la ventana en la que estabas mantiene su borde activo en lugar de pasar a inactivo. Solo cambia cuando enfocas otra ventana.
-- taskbarYield: true
+- taskbarYield: false
   $name: Hide Border Near an Auto-Hide Taskbar
   $name:pt-PT: Esconder o contorno junto a uma barra de tarefas oculta
   $name:pt-BR: Esconder a borda perto de uma barra de tarefas oculta
