@@ -10,7 +10,7 @@
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ldwmapi -lshcore
+// @compilerOptions -ldwmapi -lshcore -lversion
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -40,17 +40,20 @@ their relative sizes match the real windows.
 
 ## Compatibility
 
-- Tested on Windows 11 26H2 (build 26300.10251), x64, on a 2560x1440 primary
-  display at 100% scaling. ARM64 and other scaling levels are untested.
+- For Windows 11 24H2, 25H2 and 26H2, which share the same shell files. On other
+  versions the mod doesn't load.
+- Tested on 26H2 (build 26300.10251), x64, on a 2560x1440 primary display at
+  100% scaling. ARM64 and other scaling levels are untested.
 - The mod relies on private shell symbols and on the native layout rules, which
   can change in a Windows update. In rare cases such a change could make
   explorer stop responding. If that happens, disable the mod.
-- The scale is based on the primary display. Mods that move Alt+Tab to another
-  display, such as Alt+Tab per monitor, are not supported and could in rare
-  cases make explorer stop responding.
+- The scale is based on the primary display. If another mod, such as Alt+Tab per
+  monitor, shows Alt+Tab on a different display, Windows may shrink some
+  thumbnails further.
 - Always-on-top windows can make Windows shrink some thumbnails further.
-- Windows from other virtual desktops are not considered when the scale is
-  selected. Snap groups are untested.
+- Browser tabs and windows from other virtual desktops are not considered when
+  the scale is selected, so Windows may shrink some thumbnails further when
+  Alt+Tab lists them. Snap groups are untested.
 - Sticky Notes: Alt+Tab group also changes thumbnail sizes. With both mods
   enabled, notes are not shown to scale.
 
@@ -115,29 +118,34 @@ SOFTWARE.
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cwctype>
 #include <string_view>
 
 // Largest common scale at which native Alt+Tab shrinks no thumbnail.
 //
-// Mirrors the "MinRow" layout of the shell's DynamicFlowPanel in Windows 11
-// build 26300.
+// Mirrors the "MinRow" layout of the shell's DynamicFlowPanel in shell build
+// 26100, which Windows 11 24H2, 25H2 and 26H2 share.
 //
 // The shell lays thumbnails out in DIPs, but uses their size in physical pixels
 // as if it were in DIPs. So the work area below is divided by the display
 // scale, and the window sizes are not.
 
+constexpr WORD kShellBuild = 26100;
 constexpr float kPanelShare = 0.84f;    // part of the work area used by Alt+Tab
 constexpr float kPanelInset = 90.0f;    // list padding and border, both sides
 constexpr float kItemMinWidth = 140.0f;
 constexpr int kItemPadX = 24;           // item margins
 constexpr int kItemPadY = 64;           // item margins and title
 constexpr size_t kMaxLayoutWindows = 256;
+constexpr size_t kMaxMonitors = 16;
 
 struct AltTabLayout {
     float panelWidth;  // width available to one row
     double maxAspect;  // widest thumbnail, as width / height
     int minHeight;     // thumbnail height that is always available
     int maxHeight;     // thumbnail height that is never exceeded
+    // The same limit as maxAspect on every monitor, 0 for unused elements.
+    double monitorAspects[kMaxMonitors];
 };
 
 AltTabLayout GetAltTabLayout(float workWidth, float workHeight) {
@@ -168,11 +176,20 @@ struct ThumbnailSize {
 };
 
 // The shell truncates the thumbnail height and then derives the width from it.
-// Returns whether the full width survives that.
+// Returns whether the full width survives that, whichever monitor shows Alt+Tab.
 bool KeepsFullWidth(const AltTabLayout& layout, const ThumbnailSize& size) {
-    double aspect = std::min(layout.maxAspect, double{size.width} / size.height);
-    int height = static_cast<int>(size.width / aspect);
-    return static_cast<int>(aspect * height) >= static_cast<int>(size.width);
+    for (double maxAspect : layout.monitorAspects) {
+        if (maxAspect <= 0) {
+            break;
+        }
+
+        double aspect = std::min(maxAspect, double{size.width} / size.height);
+        int height = static_cast<int>(size.width / aspect);
+        if (static_cast<int>(aspect * height) < static_cast<int>(size.width)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // Scales a window and aligns the result to whole pixels. This is required, not
@@ -189,19 +206,25 @@ ThumbnailSize GetThumbnailSize(const AltTabLayout& layout,
     // The fractions keep the shell's own truncation on the same pixel.
     ThumbnailSize size{width + 0.99f, height + 0.0625f};
 
-    // Only windows about as wide as the shell allows, or wider, need more: they
+    // Only windows about as wide as a monitor allows, or wider, need more: they
     // get the widest shape that keeps its width.
-    for (int step = static_cast<int>(layout.maxAspect) + 1; step > 0; step--) {
+    for (; size.width > width * 0.9f; size.width -= 1.0f) {
         if (KeepsFullWidth(layout, size)) {
             return size;
         }
-        size.width = std::max(1.99f, size.width - 1.0f);
     }
 
-    // Rounding can rule out every width. A height just within the limit works.
+    // Rounding can rule out every such width. A height just within all limits works.
+    // Limits below 1 are left out, as they never lose a pixel.
+    double narrowest = layout.maxAspect;
+    for (double maxAspect : layout.monitorAspects) {
+        if (maxAspect >= 1) {
+            narrowest = std::min(narrowest, maxAspect);
+        }
+    }
     size.width = width + 0.99f;
     size.height =
-        std::ceil(size.width / static_cast<float>(layout.maxAspect)) + 0.0625f;
+        std::ceil(size.width / static_cast<float>(narrowest)) + 0.0625f;
     return size;
 }
 
@@ -319,8 +342,9 @@ struct PreviewSize {
 std::atomic<int> g_scalePercent{0};
 std::atomic<int> g_minSide{0};
 std::atomic<bool> g_altTabOpen{false};
+std::atomic<void*> g_altTabHost{nullptr};
 std::atomic<float> g_scale{1.0f};
-std::atomic<double> g_maxAspect{4.0};
+std::atomic<double> g_monitorAspects[kMaxMonitors];
 
 using IsWindowArranged_t = BOOL(WINAPI*)(HWND);
 IsWindowArranged_t g_isWindowArranged;
@@ -432,8 +456,7 @@ BOOL CALLBACK AddAltTabWindow(HWND window, LPARAM param) {
     return TRUE;
 }
 
-void UpdateScale() {
-    HMONITOR monitor = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+AltTabLayout GetMonitorLayout(HMONITOR monitor) {
     RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN),
               GetSystemMetrics(SM_CYSCREEN)};
     GetWorkArea(monitor, &area);
@@ -442,10 +465,31 @@ void UpdateScale() {
     UINT dpiY = 96;
     GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
     float displayScale = std::max(dpiX, 96u) / 96.0f;
+    return GetAltTabLayout((area.right - area.left) / displayScale,
+                           (area.bottom - area.top) / displayScale);
+}
+
+BOOL CALLBACK AddMonitorAspect(HMONITOR monitor, HDC, RECT*, LPARAM param) {
+    auto& aspects = reinterpret_cast<AltTabLayout*>(param)->monitorAspects;
+    auto unused = std::find(std::begin(aspects), std::end(aspects), 0.0);
+    if (unused == std::end(aspects)) {
+        return FALSE;
+    }
+
+    *unused = GetMonitorLayout(monitor).maxAspect;
+    return TRUE;
+}
+
+void UpdateScale() {
+    // The scale is chosen for the primary monitor, where Windows shows Alt+Tab.
+    // Other mods can move it, so sizes are aligned for all monitors.
     AltTabLayout layout =
-        GetAltTabLayout((area.right - area.left) / displayScale,
-                        (area.bottom - area.top) / displayScale);
-    g_maxAspect = layout.maxAspect;
+        GetMonitorLayout(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY));
+    layout.monitorAspects[0] = layout.maxAspect;
+    EnumDisplayMonitors(nullptr, nullptr, AddMonitorAspect,
+                        reinterpret_cast<LPARAM>(&layout));
+    std::copy(std::begin(layout.monitorAspects),
+              std::end(layout.monitorAspects), g_monitorAspects);
 
     if (int percent = g_scalePercent; percent > 0) {
         g_scale = std::min(percent, 100) / 100.0f;
@@ -468,38 +512,49 @@ void ScaleSize(PreviewSize* size) {
         scale = std::min(1.0f, std::max(scale, needed));
     }
 
-    ThumbnailSize scaled = GetThumbnailSize({.maxAspect = g_maxAspect},
-                                            size->width, size->height, scale);
+    AltTabLayout layout{.maxAspect = g_monitorAspects[0]};
+    std::copy(std::begin(g_monitorAspects), std::end(g_monitorAspects),
+              layout.monitorAspects);
+    ThumbnailSize scaled =
+        GetThumbnailSize(layout, size->width, size->height, scale);
     *size = {scaled.width, scaled.height};
 }
 
-using CreateViewHost_t = HRESULT(WINAPI*)(void* args, void* iid, void** result);
-CreateViewHost_t XamlAltTabViewHost_CreateInstance_Original;
-HRESULT WINAPI XamlAltTabViewHost_CreateInstance_Hook(void* args,
-                                                      void* iid,
-                                                      void** result) {
+using InitializeHost_t = HRESULT(WINAPI*)(void* self, void* args);
+InitializeHost_t XamlAltTabViewHost_RuntimeClassInitialize_Original;
+HRESULT WINAPI XamlAltTabViewHost_RuntimeClassInitialize_Hook(void* self,
+                                                              void* args) {
     UpdateScale();
+    g_altTabHost = self;
     g_altTabOpen = true;
     Wh_Log(L"Alt+Tab opened, scale %d/1000", static_cast<int>(g_scale * 1000));
 
-    HRESULT hr =
-        XamlAltTabViewHost_CreateInstance_Original(args, iid, result);
-    if (FAILED(hr)) {
-        g_altTabOpen = false;
-    }
-    return hr;
+    return XamlAltTabViewHost_RuntimeClassInitialize_Original(self, args);
 }
 
 // The thumbnail factory is shared with other views, so scaling must stop as
 // soon as Alt+Tab closes.
-using DismissView_t = void(WINAPI*)(void* self);
-DismissView_t XamlAltTabViewHost_v_DismissView_Original;
+using HostMethod_t = void(WINAPI*)(void* self);
+HostMethod_t XamlAltTabViewHost_v_DismissView_Original;
 void WINAPI XamlAltTabViewHost_v_DismissView_Hook(void* self) {
     Wh_Log(L"Alt+Tab closed");
     g_altTabOpen = false;
     XamlAltTabViewHost_v_DismissView_Original(self);
 }
 
+// After a very quick press, or if creating the view fails, the host is destroyed
+// without being dismissed. A dismissed host can be destroyed after the next one
+// is created, so other hosts are ignored.
+HostMethod_t XamlAltTabViewHost_Destructor_Original;
+void WINAPI XamlAltTabViewHost_Destructor_Hook(void* self) {
+    if (g_altTabHost == self) {
+        g_altTabHost = nullptr;
+        g_altTabOpen = false;
+    }
+    XamlAltTabViewHost_Destructor_Original(self);
+}
+
+using CreateViewHost_t = HRESULT(WINAPI*)(void* args, void* iid, void** result);
 CreateViewHost_t XamlTaskViewHost_CreateInstance_Original;
 HRESULT WINAPI XamlTaskViewHost_CreateInstance_Hook(void* args,
                                                     void* iid,
@@ -548,6 +603,19 @@ bool IsFolderWindowsProcess() {
     return false;
 }
 
+WORD GetModuleBuild(HMODULE module) {
+    HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(VS_VERSION_INFO),
+                                   RT_VERSION);
+    HGLOBAL data = resource ? LoadResource(module, resource) : nullptr;
+    VS_FIXEDFILEINFO* info;
+    UINT size;
+    if (!data || !VerQueryValueW(LockResource(data), L"\\",
+                                 reinterpret_cast<void**>(&info), &size)) {
+        return 0;
+    }
+    return HIWORD(info->dwFileVersionLS);
+}
+
 BOOL Wh_ModInit() {
     if (IsFolderWindowsProcess()) {
         return FALSE;
@@ -569,17 +637,29 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    // Sizes that don't match the native layout can hang explorer, so don't run
+    // where the layout wasn't checked.
+    if (WORD build = GetModuleBuild(shell); build != kShellBuild) {
+        Wh_Log(L"Unsupported shell build %d", build);
+        return FALSE;
+    }
+
     // twinui.pcshell.dll
     WindhawkUtils::SYMBOL_HOOK shellHooks[] = {
         {
-            {LR"(long __cdecl XamlAltTabViewHost_CreateInstance(struct XamlViewHostInitializeArgs const &,struct _GUID const &,void * *))"},
-            &XamlAltTabViewHost_CreateInstance_Original,
-            XamlAltTabViewHost_CreateInstance_Hook,
+            {LR"(public: long __cdecl XamlAltTabViewHost::RuntimeClassInitialize(struct XamlViewHostInitializeArgs const &))"},
+            &XamlAltTabViewHost_RuntimeClassInitialize_Original,
+            XamlAltTabViewHost_RuntimeClassInitialize_Hook,
         },
         {
             {LR"(protected: virtual void __cdecl XamlAltTabViewHost::v_DismissView(void))"},
             &XamlAltTabViewHost_v_DismissView_Original,
             XamlAltTabViewHost_v_DismissView_Hook,
+        },
+        {
+            {LR"(public: virtual __cdecl XamlAltTabViewHost::~XamlAltTabViewHost(void))"},
+            &XamlAltTabViewHost_Destructor_Original,
+            XamlAltTabViewHost_Destructor_Hook,
         },
         {
             {LR"(long __cdecl XamlTaskViewHost_CreateInstance(struct XamlViewHostInitializeArgs const &,struct _GUID const &,void * *))"},
