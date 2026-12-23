@@ -2,108 +2,71 @@
 // @id              island-media-controls
 // @name            Island Media Controls
 // @description     Dynamic island-like media controls for the Windows 11 taskbar.
-// @version         1.0.15
+// @version         1.0.50
 // @author          usho
 // @github          https://github.com/usho-lear
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lwindowsapp -luuid -luser32 -lgdi32 -lmsimg32 -lshlwapi -lwindowscodecs -ldwmapi -ld3d11 -ld2d1 -ldcomp -lcomctl32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lwindowsapp -luuid -luser32 -lgdi32 -lmsimg32 -lshlwapi -lwindowscodecs -ldwmapi -ld3d11 -ld2d1 -ldcomp -lcomctl32 -lshell32 -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Island Media Controls
 
-Highly **recommend** updating to **Windhawk 2.0 or later** to use the redesigned settings interface.
+## What's new in 1.0.50
 
-Bring the current media session into the Windows 11 taskbar as a compact, clickable island. It shows the active track, artist, artwork, playback state, and progress, then expands into a larger player with seek, previous, play/pause, and next controls.
+- **Block sources** from the right-click menu without interrupting playback.
+- **Choose separate materials** for the taskbar island and expanded player. Adjust Acrylic blur and customize playback glow and pointer lighting.
+- **Scroll long titles** with fading edges, or click the artwork to bring the playing app forward.
+- **Play and pause** now respond more consistently to rapid clicks and delayed playback updates.
 
-## We are hitting 30K！
+**Getting started** · Play, pause, skip tracks and seek from the Windows 11 taskbar. **Click the island** to open playback controls. **Right-click** to choose which apps appear.
 
-It has only been four months since I discovered Windhawk and started trying to write a few mods to solve little problems of my own. Somehow, my very first mod has already reached 27K downloads. A huge thank-you to everyone who has given Island Media Controls a try—and especially those who have decided to keep it around.
+![Side expansion showing playback controls beside the current track](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-sideexpansion-dark.gif)
 
-I use this mod every day myself, so most updates really just come from my own taste and the things I want it to do. Whenever I get a new idea, I will keep working on it. I may not always be very active, but I do check my inbox and read your feedback.
+## Choose a layout
 
-> One small favor, though—please stop sending PRs to this media repository! Please head over to the [mod's Windhawk page](https://windhawk.net/mods/island-media-controls) for feedback, and send code PRs to the [Windhawk mods repository](https://github.com/ramensoftware/windhawk-mods/pulls). I am much more likely to see them there. Thanks again, everyone!
+Open **Layout and appearance → Display mode**. Click a layout name below to see it in action.
 
-网易云音乐的适配看来是个不小的问题。就我目前测试的情况而言，它没有通过 Windows 的系统媒体会话完整提供组件所需的信息，因此高清封面和播放进度都不方便直接获取。这里涉及的是 **系统媒体传输控件（SMTC）**，以及本组件用来读取媒体会话的 **GSMTC 接口**。目前我暂时还没有可靠的解决方案；如果有大佬了解这方面，请不吝赐教了 orz。
+| Layout | What you get |
+| --- | --- |
+| [Fullsize](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/pr-0.10.239/liquid-glass-fullsize-dark.gif) | Large artwork, playback controls and a seek bar |
+| [Compact](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-compact-light.gif) | Track details and a seek bar in a smaller player |
+| [Side expansion](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-sideexpansion-dark.gif) | Quick controls that slide out along the taskbar |
 
-NetEase Cloud Music compatibility remains limited: the sessions exposed through Windows System Media Transport Controls (SMTC/GSMTC) do not reliably provide the high-resolution artwork and playback timeline needed here. I do not have a reliable workaround yet; implementation advice is welcome.
+For artwork alone in Side expansion, turn off **Show track information in Side expansion**. For titles that don't fit, turn on **Scroll long titles**.
 
-## Preview
+## Compare materials
 
-| Transparent borderless | Transparent |
-| :--- | :--- |
-| ![Transparent borderless · dark · tint and breathing off](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/transparent-taskbar-borderless-dark.gif) | ![Transparent · dark · tint and breathing off](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/transparent-taskbar-bordered-dark.gif) |
+| Mica-like | Acrylic glass | Liquid Glass |
+| --- | --- | --- |
+| ![Mica-like in dark mode](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/mica-dark.png) | ![Acrylic glass in dark mode](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/acrylic-dark.png) | ![Liquid Glass in dark mode](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/liquid-glass-dark.png) |
 
-## Layout previews
+[Transparent](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/transparent-dark.png) · [Transparent borderless](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/transparent-borderless-dark.png) · [Full gallery with light and dark themes](https://github.com/usho-lear/island-media-controls#readme)
 
-| Layout | Dark theme | Light theme |
-| :--- | :--- | :--- |
-| **Fullsize** · Glass | ![liquid-glass-fullsize-dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/pr-0.10.239/liquid-glass-fullsize-dark.gif) | ![liquid-glass-fullsize-light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/pr-0.10.239/liquid-glass-fullsize-light.gif) |
-| Borderless | ![transparent-borderless-fullsize-dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/pr-0.10.239/transparent-borderless-fullsize-dark.gif) | ![transparent-borderless-fullsize-light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/pr-0.10.239/transparent-borderless-fullsize-light.gif) |
-| **Compact** · Glass | ![liquid-glass-compact-dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-compact-dark.gif) | ![liquid-glass-compact-light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-compact-light.gif) |
-| Borderless | ![transparent-borderless-compact-dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/transparent-borderless-compact-dark.gif) | ![transparent-borderless-compact-light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/transparent-borderless-compact-light.gif) |
-| **Side** · Glass | ![liquid-glass-sideexpansion-dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-sideexpansion-dark.gif) | ![liquid-glass-sideexpansion-light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-sideexpansion-light.gif) |
-| Borderless | ![transparent-borderless-sideexpansion-dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/transparent-borderless-sideexpansion-dark.gif) | ![transparent-borderless-sideexpansion-light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/transparent-borderless-sideexpansion-light.gif) |
-| **Side · Left** · Glass | ![liquid-glass-sideexpansion-left-dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-sideexpansion-left-dark.gif) | ![liquid-glass-sideexpansion-left-light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-sideexpansion-left-light.gif) |
-| Borderless | ![transparent-borderless-sideexpansion-left-dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/transparent-borderless-sideexpansion-left-dark.gif) | ![transparent-borderless-sideexpansion-left-light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/transparent-borderless-sideexpansion-left-light.gif) |
+**Island material** sets the material for the taskbar island and source menu. Choose **Solid Material** for a solid background, or adjust **Blur strength** for Acrylic glass. Set it to 0% for a clear background.
 
-## What's new
+Under **Layout and appearance → Player material**, Fullsize and Compact can follow the island or use a different material.
 
-- **Better Windows 11 taskbar integration**, with an optional disc-style main island.
-- **More polished button styles**, plus an optional experimental glass button style.
-- **A redesigned Compact layout** that makes better use of its smaller footprint.
-- **Reworked materials**, with richer lighting and more intuitive interaction feedback.
-- **Refined transition animations** for opening, closing, and everyday interactions.
-- **A simpler, easier-to-use settings interface.**
+## Block or allow an app
 
-## Features
+1. Right-click the island to open **Block sources**.
+2. Click an app to hide it from the island. Its name appears crossed out and playback continues. Click it again to allow it.
+3. Click outside the menu to save all changes, or press **Esc** to cancel. The menu saves your choices in Windhawk mod storage.
 
-- **A Dynamic Island-style media hub:** Bring your current song, artwork,
-  progress, and playback controls into a small island on the Windows 11 taskbar.
-- **Multiple layout styles:** Use a full expanded player, a tighter compact
-  player, or a side-expansion mode that reveals quick controls next to the island.
-- **Detailed layout customization:** Adjust the island size, expanded player
-  size, cover behavior, background strength, button style, and animation feel to
-  match your setup.
-- **Flexible taskbar placement:** Place the island near the tray, beside the
-  clock, or along the taskbar edge, with automatic sizing for different taskbar
-  heights.
-- **Smooth, playful animations:** Hover, click, expand, collapse, play/pause,
-  and failed actions all respond with soft motion so the island feels alive
-  instead of static.
-- **Polished visual styles:** Choose from Mica-like, Acrylic, Liquid
-  Glass, Transparent, and Transparent borderless materials, with album-color
-  highlights and refined dark/light mode treatment.
-- **Artwork that fits the moment:** Keep original thumbnails or replace rough
-  browser/video artwork with generated abstract covers for a cleaner look.
-- **Useful playback controls:** Open the player to seek through the track, switch
-  songs, and control playback without leaving the taskbar.
+If the island is hidden, turn off **Playback and behavior → Hide when no media** to access the menu. IDs entered manually in **Advanced settings → Blocked media sources** are managed separately. Remove them there to allow those apps.
 
-> The island currently attaches to the primary taskbar. Taskbar placement
-> follows the top, bottom, left, or right edge automatically. On a vertical
-> taskbar, the island becomes an album button and opens toward the desktop;
-> Side expansion stacks its original transport buttons downward near the top
-> and upward near the bottom. Tray left/right and overlay
-> left/right correspond to top/bottom on vertical taskbars.
->
-> While the expanded player is open, Acrylic, Liquid Glass, and transparent materials use
-> Windows Graphics Capture to blur the monitor content directly behind it.
-> By default, the expanded player is hidden from screenshots, recordings, and
-> screen sharing to prevent the blur from capturing itself. Enable **Expanded
-> player capturable blurred backdrop** if it needs to appear in captures.
+## Compatibility and screen sharing
 
-## Material previews
+- **Taskbar placement** follows the primary taskbar on any edge. On vertical taskbars, the island becomes an artwork button. Side controls expand up or down, and left/right placement maps to top/bottom.
+- **Screen capture** hides the expanded player by default to keep it out of its own background blur. To show it in screenshots, recordings or screen sharing, enable **Playback and behavior → Expanded player capturable blurred backdrop**. Blurred materials then use a static background sample.
+- **NetEase Cloud Music** may omit high-resolution artwork or playback progress from its Windows media session.
 
-| Material | Dark mode | Light mode |
-| :--- | :--- | :--- |
-| **Mica-like** | ![Mica-like dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/mica-dark.png) | ![Mica-like light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/mica-light.png) |
-| **Acrylic** | ![Acrylic dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/acrylic-dark.png) | ![Acrylic light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/acrylic-light.png) |
-| **Liquid Glass** | ![Liquid Glass dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/liquid-glass-dark.png) | ![Liquid Glass light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/liquid-glass-light.png) |
-| **Transparent** | ![Transparent dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/transparent-dark.png) | ![Transparent light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/transparent-light.png) |
-| **Transparent borderless** | ![Transparent borderless dark](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/transparent-borderless-dark.png) | ![Transparent borderless light](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/transparent-borderless-light.png) |
+网易云音乐通过 Windows 媒体会话提供的信息有时不完整，可能缺少高清封面或播放进度。
+
+[Share feedback on Windhawk](https://windhawk.net/mods/island-media-controls)
 */
 // ==/WindhawkModReadme==
 
@@ -112,7 +75,7 @@ NetEase Cloud Music compatibility remains limited: the sessions exposed through 
 - Main:
   - DisplayMode: "fullsize"
     $name: Display mode
-    $description: Choose how the island opens. Expanded player settings only apply to Fullsize and Compact; Side expansion mode uses the taskbar-side controls instead. If the previous Compact option is detected, the island keeps that layout until you save settings here - select Compact to keep it.
+    $description: Choose a player above the taskbar or quick controls beside the island.
     $options:
     - "fullsize": "Fullsize"
     - "compact": "Compact"
@@ -128,29 +91,89 @@ NetEase Cloud Music compatibility remains limited: the sessions exposed through 
     - "taskbar_left_edge": "Taskbar - left overlay"
     - "taskbar_center_edge": "Taskbar - center overlay"
     - "taskbar_right_edge": "Taskbar - right overlay"
-  - AlbumWashBottomShade: 100
-    $name: Darken lower album wash
-    $description: Darken the lower album background in Fullsize and dark Compact when album colors are enabled.
-    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
-    #! $min: 0
-    #! $max: 100
-    #! $format: slider
-  - AcrylicBlurStrength: 45
-    $name: Acrylic blur strength
-    $description: Adjust live desktop blur. The default matches the original Acrylic look. Static or fallback capture uses a fixed blur.
-    #! $showIf: {Main.Material: acrylic, Main.DisplayMode: [fullsize, compact]}
-    #! $min: 0
-    #! $max: 100
-    #! $format: slider
+  - SideShowTrackInfo: true
+    $name: Show track information in Side expansion
+    $description: Turn off for artwork alone. Vertical side expansion always uses a disc.
+    #! $showIf: {Main.DisplayMode: side_expand}
+  - ScrollLongTitles: false
+    $name: Scroll long titles
+    $description: Scroll overflowing track titles back and forth on the island and in the expanded player.
   - Material: "liquid_glass"
-    $name: Material
-    $description: Choose the surface style for the island and expanded player. Mica-like was reworked in 0.10; existing Mica-like users keep the Acrylic glass look until settings are saved. Select Mica-like and save to switch to the reworked style.
+    $name: Island material
+    $description: The taskbar island and source menu share a surface. Side controls use the same theme with contrast adjustments.
     $options:
+    - "solid_material": "Solid Material"
     - "mica_like": "Mica-like"
     - "acrylic": "Acrylic glass"
     - "liquid_glass": "Liquid Glass"
     - "transparent": "Transparent"
     - "transparent_borderless": "Transparent borderless"
+  - CompactOpacity: 20
+    $name: Background opacity (%)
+    $description: Applies to this material on the island, side controls and source menu. At 0% the background is clear.
+    #! $showIf: {Main.Material: transparent}
+    #! $min: 0
+    #! $max: 100
+    #! $format: slider
+  - CompactBorderlessOpacity: 20
+    $name: Background opacity (%)
+    $description: Applies to this material on the island, side controls and source menu. At 0% the background is clear.
+    #! $showIf: {Main.Material: transparent_borderless}
+    #! $min: 0
+    #! $max: 100
+    #! $format: slider
+  - CompactMicaOpacity: 20
+    $name: Background opacity (%)
+    $description: Applies to this material on the island, side controls and source menu. At 0% the background is clear.
+    #! $showIf: {Main.Material: mica_like}
+    #! $min: 0
+    #! $max: 100
+    #! $format: slider
+  - CompactAcrylicOpacity: 20
+    $name: Blur strength (%)
+    $description: At 0% the surface is clear. Increase blur to obscure details behind the island and the source menu.
+    #! $showIf: {Main.Material: acrylic}
+    #! $min: 0
+    #! $max: 100
+    #! $format: slider
+  - CompactLiquidOpacity: 20
+    $name: Background opacity (%)
+    $description: Applies to this material on the island, side controls and source menu. At 0% the background is clear.
+    #! $showIf: {Main.Material: liquid_glass}
+    #! $min: 0
+    #! $max: 100
+    #! $format: slider
+  - CompactSolidOpacity: 100
+    $name: Background opacity (%)
+    $description: Applies to this material on the island, side controls and source menu. At 0% the background is clear.
+    #! $showIf: {Main.Material: solid_material}
+    #! $min: 0
+    #! $max: 100
+    #! $format: slider
+  - CompactBlur: true
+    $name: Background blur
+    $description: Blur the backdrop of the island and the source menu for this material.
+    #! $showIf: {Main.Material: transparent}
+  - CompactBorderlessBlur: true
+    $name: Background blur
+    $description: Blur the backdrop of the island and the source menu for this material.
+    #! $showIf: {Main.Material: transparent_borderless}
+  - CompactMicaBlur: true
+    $name: Background blur
+    $description: Blur the backdrop of the island and the source menu for this material.
+    #! $showIf: {Main.Material: mica_like}
+  - CompactLiquidBlur: true
+    $name: Background blur
+    $description: Blur the backdrop of the island and the source menu for this material.
+    #! $showIf: {Main.Material: liquid_glass}
+  - CompactIslandTint: false
+    $name: Album color tint
+    $description: Use artwork colors on the island and source menu.
+    #! $showIf: {Main.Material: transparent}
+  - BorderlessTint: false
+    $name: Album color tint
+    $description: Use artwork colors on both islands and the source menu.
+    #! $showIf: {Main.Material: transparent_borderless}
   - ArtworkAbstractMode: "browser_original"
     $name: Cover fallback
     $description: Replace low-resolution video thumbnails with generated artwork when desired.
@@ -158,10 +181,17 @@ NetEase Cloud Music compatibility remains limited: the sessions exposed through 
     - "browser_original": "Browser thumbnail"
     - "mesh_gradient": "Mesh gradient"
     - "energy_flame": "Flame"
-  - SideShowTrackInfo: true
-    $name: Side expansion - show track information
-    $description: Show title and artist on horizontal taskbars. Turn off for a smaller circular-cover island. Vertical side expansion always uses a circular cover; transport extension size is unchanged.
-    #! $showIf: {Main.DisplayMode: side_expand}
+  - PlayerMaterial: "follow"
+    $name: Player material
+    $description: Applies to Fullsize and Compact. Side expansion keeps this choice for later. Follow shares the material only. Each player setting applies to its named finish.
+    $options:
+    - "follow": "Follow island material"
+    - "solid_material": "Solid Material"
+    - "mica_like": "Mica-like"
+    - "acrylic": "Acrylic glass"
+    - "liquid_glass": "Liquid Glass"
+    - "transparent": "Transparent"
+    - "transparent_borderless": "Transparent borderless"
   - PopupButtonStyle: "solid_material"
     $name: Expanded player button style
     $options:
@@ -170,35 +200,41 @@ NetEase Cloud Music compatibility remains limited: the sessions exposed through 
     - "solid_material": "Solid material"
     - "liquid_glass_experimental": "Liquid glass (experimental)"
     #! $showIf: {Main.DisplayMode: [fullsize, compact]}
+  - AcrylicBlurStrength: 45
+    $name: Acrylic blur strength
+    $description: Acrylic only. At 0% the player backdrop is clear.
+    #! $showIf: {Main.PlayerMaterial: [follow, acrylic], Main.DisplayMode: [fullsize, compact]}
+    #! $min: 0
+    #! $max: 100
+    #! $format: slider
   - PopupBackdropCoverEffect: "dark_only"
     $name: Expanded player album-color background
-    $description: Add a blurred album-color wash behind the expanded player.
+    $description: Add a blurred album-color wash. Transparent finishes skip this effect.
     $options:
     - "off": "Off"
     - "dark_only": "Dark mode only"
     - "on": "Always on"
-    #! $showIf: {Main.DisplayMode: fullsize}
-    #! $hideIf: {Main.Material: [transparent, transparent_borderless]}
+    #! $showIf: {Main.PlayerMaterial: [follow, solid_material, mica_like, acrylic, liquid_glass], Main.DisplayMode: fullsize}
   - CompactAlbumBackground: true
     $name: Compact album-color background
-    $description: Blend album color into the Compact outer background during expansion.
-    #! $showIf: {Main.DisplayMode: compact}
-    #! $hideIf: {Main.Material: [transparent, transparent_borderless]}
-  - CompactIslandTint: false
-    $name: Transparent island album-color tint
-    $description: Add an album-color tint and side-reveal highlight to the compact main island. Transparent keeps the side tint for readability; Transparent borderless follows this switch for both islands.
-    #! $showIf: {Main.Material: [transparent, transparent_borderless]}
+    $description: Blend album color into the Compact background. Transparent finishes skip this effect.
+    #! $showIf: {Main.PlayerMaterial: [follow, solid_material, mica_like, acrylic, liquid_glass], Main.DisplayMode: compact}
+  - AlbumWashBottomShade: 100
+    $name: Darken lower album wash
+    $description: Darken the lower album background in Fullsize and dark Compact when album colors are enabled.
+    #! $showIf: {Main.PlayerMaterial: [follow, solid_material, mica_like, acrylic, liquid_glass], Main.DisplayMode: [fullsize, compact]}
+    #! $min: 0
+    #! $max: 100
+    #! $format: slider
   - MicaUpperBackgroundOpacity: 100
-    $name: Upper background opacity (% of default)
+    $name: Mica-like upper background opacity (%)
     $description: "Fullsize Mica-like upper background only. 100% preserves the current dark/light theme opacity exactly; 0% removes the background, and 130% makes the base fill fully opaque. Artwork and playback controls retain their own opacity."
-    #! $showIf: {Main.Material: mica_like, Main.DisplayMode: fullsize}
+    #! $showIf: {Main.PlayerMaterial: [follow, mica_like], Main.DisplayMode: fullsize}
     #! $min: 0
     #! $max: 130
     #! $format: slider
   $name: Layout and appearance
 - Behavior:
-  - HideWhenNoMedia: false
-    $name: Hide when no media
   - PopupExpansionAlignment: "auto"
     $name: Expanded player direction
     $description: Automatic follows taskbar placement. Left/right bias anchors the player to the corresponding edge of the island; centered opens directly toward the desktop. On vertical taskbars, left/right bias means upper/lower bias. Screen edges can limit the final position.
@@ -212,11 +248,31 @@ NetEase Cloud Music compatibility remains limited: the sessions exposed through 
     $name: Reverse expansion direction
     $description: Reverse the automatic side expansion direction. The secondary island and tray reservation move together. On vertical taskbars this reverses upward/downward expansion.
     #! $showIf: {Main.DisplayMode: side_expand}
+  - ArtworkWindowControl: true
+    $name: Control the source app from artwork
+    $description: Click the cover to bring the playing app forward, minimize the foreground player, or restore a minimized player.
+  - HideWhenNoMedia: false
+    $name: Hide when no media
+  - AllowScreenCapture: false
+    $name: Expanded player capturable blurred backdrop
+    $description: Hide the expanded player from screenshots, recordings, and screen sharing when off. When on, blurred materials use a static background sample.
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
   - FeedbackLighting: true
-    $name: Feedback lighting
-    $description: Enable progress-bar lighting in every layout and the main island breathing light.
+    $name: Playback glow
+    $description: Show the breathing light during playback and illuminate playback progress.
+  - InteractionLighting: true
+    $name: Interaction lighting
+    $description: Follow the pointer on player controls and source rows. Press and release motion stays enabled.
+  - ExpansionHighlight: true
+    $name: Expansion highlight
+    $description: Light the main island as the side controls open.
+    #! $showIf: {Main.DisplayMode: side_expand, Main.Material: [transparent_borderless, mica_like, liquid_glass, acrylic, solid_material]}
+  - TransparentHighlight: false
+    $name: Expansion highlight
+    $description: Allow the transparent island to brighten as the side controls open.
+    #! $showIf: {Main.DisplayMode: side_expand, Main.Material: transparent}
   - FeedbackAnimation: false
-    $name: "Feedback animation (experimental)"
+    $name: Button ripple (experimental)
     $description: Enable button-click light ripples inside the playback panel.
     #! $showIf: {Main.DisplayMode: [fullsize, compact]}
   - ClassicMorphScaleAnimation: true
@@ -241,11 +297,7 @@ NetEase Cloud Music compatibility remains limited: the sessions exposed through 
     #! $hideIf: {Behavior.HoverScale: 100}
     #! $min: 1
     #! $max: 80
-  - AllowScreenCapture: false
-    $name: Expanded player capturable blurred backdrop
-    $description: Hide the expanded player from screenshots, recordings, and screen sharing when off. When on, blurred materials use a static background sample.
-    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
-  $name: Animation and behavior
+  $name: Playback and behavior
 - Advanced:
   - AutoSizeToTaskbar: true
     $name: Match taskbar thickness
@@ -322,6 +374,9 @@ NetEase Cloud Music compatibility remains limited: the sessions exposed through 
     #! $min: 0
     #! $max: 100
     #! $format: slider
+  - BlockedMediaSources: ""
+    $name: Blocked media sources
+    $description: "Enter Windows media app IDs separated by semicolons. Remove these IDs here to allow them. The right-click menu manages a separate list. If the island is hidden, turn off Hide when no media to access the menu."
   $name: Advanced settings
 */
 // ==/WindhawkModSettings==
@@ -329,6 +384,12 @@ NetEase Cloud Music compatibility remains limited: the sessions exposed through 
 #include <windows.h>
 #include <windowsx.h>
 #include <dwmapi.h>
+#include <propsys.h>
+#include <shellapi.h>
+#include <shobjidl.h>
+#include <shlobj.h>
+#include <propkey.h>
+#include <appmodel.h>
 #include <tlhelp32.h>
 #include <uiautomation.h>
 #include <shlwapi.h>
@@ -348,6 +409,7 @@ NetEase Cloud Music compatibility remains limited: the sessions exposed through 
 #include <winrt/Windows.Foundation.Metadata.h>
 #include <winrt/Windows.Security.Authorization.AppCapabilityAccess.h>
 #include <winrt/Windows.Graphics.h>
+#include <winrt/Windows.Graphics.Effects.h>
 #include <winrt/Windows.Graphics.Capture.h>
 #include <winrt/Windows.Graphics.DirectX.h>
 #include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
@@ -450,6 +512,19 @@ extern "C" HRESULT __stdcall CreateDirect3D11DeviceFromDXGIDevice(
 #endif
 
 namespace xaml = winrt::Windows::UI::Xaml;
+namespace effects = winrt::Windows::Graphics::Effects;
+// Windhawk's SDK includes the effects projection but omits
+// windows.graphics.effects.interop.h. Only the D2D effect ABI is needed.
+struct IslandEffectInterop : ::IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetEffectId(GUID*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR, UINT*, UINT*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetProperty(UINT, void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetSource(UINT, void**) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetSourceCount(UINT*) = 0;
+};
+template<> inline constexpr winrt::guid winrt::impl::guid_v<IslandEffectInterop>{
+    0x2FC57384,0xA068,0x44D7,{0xA3,0x31,0x30,0x98,0x2F,0xCF,0x71,0x77}};
 namespace composition = winrt::Windows::UI::Composition;
 namespace controls = winrt::Windows::UI::Xaml::Controls;
 namespace input = winrt::Windows::UI::Xaml::Input;
@@ -508,15 +583,24 @@ struct Settings {
     std::wstring popupBackdropCoverEffect = L"dark_only";
     bool compactAlbumBackground = true;
     int micaUpperBackgroundOpacity = 100;
+    bool compactAcrylic = true;
+    int compactOpacity = 20;
+    bool scrollLongTitles = false;
+    std::vector<std::wstring> manualBlockedSources;
+    std::vector<std::wstring> blockedMediaSources;
     int albumWashBottomShade = 100;
     int acrylicBlurStrength = 45;
     std::wstring artworkAbstractMode = L"browser_original";
     int height = 40;
     int marginLeft = 4;
     int marginRight = 4;
+    bool artworkWindowControl = true;
     bool hideWhenNoMedia = false;
     bool compactIslandTint = false;
     bool feedbackLighting = true;
+    bool interactionLighting = true;
+    bool expansionHighlight = true;
+    std::wstring playerMaterial = L"follow";
     bool feedbackAnimation = false;
     double hoverScale = 1.06;
     double hoverLerpSpeed = 28.0;
@@ -613,12 +697,18 @@ using MediaCommand =
 
 Settings g_settings;
 std::mutex g_settingsMutex;
+using MediaSources = std::vector<std::wstring>;
+MediaSources g_availableSources;
+bool g_sourceMenuOpen = false;
+double g_sourceDiscExtra = 0;
+constexpr wchar_t kBlockedSourcesKey[] = L"MenuBlockedMediaSources";
 RuntimeLayout g_layout;
 std::mutex g_pendingSettingsMutex;
 std::optional<Settings> g_pendingSettings;
 std::mutex g_mediaMutex;
 std::mutex g_seekMutex;
 MediaState g_media;
+uint64_t g_playbackSourceGeneration = 0; // guarded by g_mediaMutex
 std::atomic<uint64_t> g_mediaUiRevision{0};
 std::chrono::steady_clock::time_point g_mediaStateTimestamp;
 uint64_t g_mediaProgressRevision = 0;
@@ -842,6 +932,7 @@ double MainTrackGlowEnvelope() {
     return g_discSideCrossfadeActive?1.0:normal;
 }
 [[clang::no_destroy]] Grid g_compactGlassProjection = nullptr;
+[[clang::no_destroy]] Grid g_playbackLamp = nullptr;
 bool g_compactProjectionPlaying = false;
 double g_compactProjectionReveal = 0.0;
 bool g_compactProjectionRenderingHooked = false;
@@ -852,7 +943,13 @@ std::chrono::steady_clock::time_point g_glassBreathFrameTime{};
 int g_playerColumn = -1;
 bool g_playerUsesRow = false;
 [[clang::no_destroy]] controls::Canvas g_islandPlacementHost = nullptr;
+struct ArtworkTapHandlers {
+    UIElement::Tapped_revoker tapped;
+};
+[[clang::no_destroy]] ArtworkTapHandlers g_popupArtworkTaps;
 struct IslandPointerHandlers {
+    UIElement::RightTapped_revoker sourceMenu;
+    ArtworkTapHandlers artwork;
     UIElement::PointerEntered_revoker entered;
     UIElement::PointerExited_revoker exited;
     UIElement::PointerPressed_revoker pressed;
@@ -862,9 +959,35 @@ struct IslandPointerHandlers {
 };
 [[clang::no_destroy]] IslandPointerHandlers g_islandPointerHandlers;
 
+// XAML and automation may retain detached controls beyond the DLL lifetime.
+// Revoke every handler while the tree and its UI thread are still available.
+struct ControlHandlers {
+    IslandPointerHandlers pointer;
+    UIElement::PointerMoved_revoker moved;
+    Button::Click_revoker click;
+    Button button{nullptr};
+    winrt::Windows::Foundation::IInspectable press{nullptr}, release{nullptr};
+
+    ~ControlHandlers() {
+        try { if (press) button.RemoveHandler(UIElement::PointerPressedEvent(), press); } catch (...) {}
+        try { if (release) button.RemoveHandler(UIElement::PointerReleasedEvent(), release); } catch (...) {}
+    }
+};
+[[clang::no_destroy]] std::vector<std::unique_ptr<ControlHandlers>> g_popupControls, g_islandControls;
+
 bool g_islandEnvironmentSuppressed = false;
+// The host remains attached while its edge reservation animates independently.
+bool g_playerHandoffHidden = false;
+bool g_playerHandoffActivated = false;
+ULONGLONG g_playerHandoffStarted = 0;
+std::atomic<HWND> g_playerHandoffWindow{};
+
 void SyncIslandPlacementVisibility() {
     if (!g_islandPlacementHost) return;
+    double opacity = g_playerHandoffHidden ? 0.0 : 1.0;
+    if (g_islandPlacementHost.Opacity() != opacity) g_islandPlacementHost.Opacity(opacity);
+    if (g_islandPlacementHost.IsHitTestVisible() == g_playerHandoffHidden)
+        g_islandPlacementHost.IsHitTestVisible(!g_playerHandoffHidden);
     auto visibility = g_islandEnvironmentSuppressed ? xaml::Visibility::Collapsed : xaml::Visibility::Visible;
     if (g_islandPlacementHost.Visibility() != visibility)
         g_islandPlacementHost.Visibility(visibility);
@@ -887,7 +1010,7 @@ double g_dockReservationFullExtent=0.0, g_dockReservationReleaseProgress=0.0;
 bool g_dockReservationReturning=false;
 double g_dockReturnFromExtent=0.0, g_dockReturnStartProgress=1.0, g_dockReturnProgress=0.0;
 double g_dockReservationCurrentExtent=0.0;
-double g_popupCloseMainOpacity=0.0, g_popupCloseStartProgress=1.0;
+double g_popupCloseMainOpacity=0.0;
 bool g_popupClosePoseCaptured=false;
 double g_popupCloseVisualProgress=1.0, g_popupCloseControlsProgress=1.0, g_popupCloseControlsOpacity=1.0, g_popupCloseControlsLag=0.0, g_popupCloseShadowOpacity=1.0;
 [[clang::no_destroy]] FrameworkElement g_islandReservationShiftTarget{nullptr};
@@ -899,7 +1022,7 @@ bool g_sideTransportOpensDown = false;
 bool g_islandBasePositionValid = false;
 double g_islandBaseX = 0.0, g_islandBaseY = 0.0;
 int g_dynamicTransportVisualDirection = -1;
-void UpdateIslandPlacement(bool refreshAnchor = false);
+void UpdateIslandPlacement(bool refreshAnchor = false, bool positionOnly = false);
 void ReserveIslandAnchorSpace();
 bool IsDynamicCompactMode();
 bool DynamicTransportExpandsRight();
@@ -915,6 +1038,8 @@ bool g_compactPressActivatePending = false;
 bool g_compactPressStarted = false;
 [[clang::no_destroy]] FrameworkElement g_dynamicMainIsland = nullptr;
 [[clang::no_destroy]] Border g_compactMainTintLayer = nullptr;
+[[clang::no_destroy]] Border g_compactHoverLayer = nullptr;
+double g_hoverFill = 0., g_hoverFillTarget = 0.;
 [[clang::no_destroy]] Border g_dynamicTransportTintLayer = nullptr;
 [[clang::no_destroy]] SolidColorBrush g_compactMainTintBrush = nullptr;
 [[clang::no_destroy]] SolidColorBrush g_dynamicTransportTintBrush = nullptr;
@@ -937,6 +1062,9 @@ std::chrono::steady_clock::time_point g_lastCompactTintFrameTime{};
 [[clang::no_destroy]] Border g_dynamicMainOcclusion = nullptr;
 [[clang::no_destroy]] ScaleTransform g_dynamicMainOcclusionGlowScale = nullptr;
 [[clang::no_destroy]] Border g_dynamicMainWashHost = nullptr;
+[[clang::no_destroy]] Image g_sideCoverShadow = nullptr;
+double g_coverReveal = 0.;
+[[clang::no_destroy]] Border g_sideCoverHighlight = nullptr;
 [[clang::no_destroy]] Image g_dynamicMainWash = nullptr;
 [[clang::no_destroy]] ScaleTransform g_dynamicMainWashRevealScale = nullptr;
 [[clang::no_destroy]] Border g_dynamicMainEdgeGlow = nullptr;
@@ -949,37 +1077,62 @@ std::chrono::steady_clock::time_point g_lastCompactTintFrameTime{};
 [[clang::no_destroy]] ScaleTransform g_dynamicTransportSurfaceScale = nullptr;
 [[clang::no_destroy]] FrameworkElement g_dynamicTransportControls = nullptr;
 struct PlaybackGlyphTransition {
+    using Clock = std::chrono::steady_clock;
     bool waitingForExtreme = false;
     bool optimistic = false;
     bool desired = false;
     bool visible = false;
-    std::chrono::steady_clock::time_point deadline{};
-    void Arm(bool provider, std::chrono::steady_clock::time_point now) {
-        bool current = optimistic ? desired : provider;
-        if (!waitingForExtreme) visible = current;
-        desired = !current;
-        optimistic = true;
-        waitingForExtreme = true;
-        deadline = now + std::chrono::seconds(2);
-    }
-    void Commit() {
-        if (waitingForExtreme) { visible = desired; waitingForExtreme = false; }
-    }
-    bool Resolve(bool provider, std::chrono::steady_clock::time_point now) {
-        if (optimistic && now >= deadline) {
+    uint64_t source = 0;
+    Clock::time_point deadline{}, confirmed{}, commitBy{};
+
+    bool Resolve(bool provider, Clock::time_point now, uint64_t generation) {
+        if (source != generation || now >= deadline) {
             optimistic = waitingForExtreme = false;
-            visible = provider;
-        } else if (!waitingForExtreme && (!optimistic || provider == desired)) {
+            source = generation;
+        }
+        if (!optimistic) return visible = provider;
+
+        // During rapid toggles a snapshot can match the final intent before
+        // either command completes. Keep the guard through late older reports.
+        if (provider == desired && confirmed == Clock::time_point{}) confirmed = now;
+        if (waitingForExtreme && now >= commitBy) Commit();
+        if (!waitingForExtreme && confirmed != Clock::time_point{} &&
+            now - confirmed >= std::chrono::milliseconds(300)) {
             optimistic = false;
             visible = provider;
         }
         return visible;
     }
+
+    void Arm(bool provider, Clock::time_point now, uint64_t generation) {
+        Resolve(provider, now, generation);
+        desired = !(optimistic ? desired : provider);
+        optimistic = waitingForExtreme = true;
+        confirmed = {};
+        deadline = now + std::chrono::seconds(2);
+        // An interrupted press can lose its release callback when the host closes.
+        commitBy = now + std::chrono::milliseconds(220);
+    }
+
+    void Commit() {
+        if (waitingForExtreme) { visible = desired; waitingForExtreme = false; }
+    }
 };
 PlaybackGlyphTransition g_playbackGlyphTransition;
 void PaintPlaybackGlyph(bool playing);
-void ArmPlaybackGlyphTransition(bool playing) {
-    g_playbackGlyphTransition.Arm(playing, std::chrono::steady_clock::now());
+
+// Hover, layout and media refreshes all read the latest published state, even
+// when the caller holds an older artwork or progress snapshot.
+bool ResolvePlaybackGlyph() {
+    std::lock_guard lock(g_mediaMutex);
+    return g_playbackGlyphTransition.Resolve(g_media.isPlaying,
+        std::chrono::steady_clock::now(), g_playbackSourceGeneration);
+}
+void ArmPlaybackGlyphTransition() {
+    std::lock_guard lock(g_mediaMutex);
+    if (g_media.hasSession)
+        g_playbackGlyphTransition.Arm(g_media.isPlaying,
+            std::chrono::steady_clock::now(), g_playbackSourceGeneration);
 }
 struct DynamicTransportButtonMotion {
     FrameworkElement element{nullptr};
@@ -1185,6 +1338,7 @@ struct PopupOverlayWgcRenderParameters {
     double maskWidthPx=0, maskHeightPx=0, maskRadiusPx=0, maskInsetPx=0;
     int targetRadiusPx = 1;
     bool morphing = false;
+
     bool transparentMaterial = false;
     bool useLiquidLensWarp = false;
     double lensBandScale = 1.0;
@@ -1262,8 +1416,6 @@ int g_popupOverlayWgcRoundedGeometryWidth = 0;
 int g_popupOverlayWgcRoundedGeometryHeight = 0;
 int g_popupOverlayWgcRoundedGeometryRadius = 0;
 bool g_popupOverlayDcompTransformValid = false;
-float g_popupOverlayDcompLastScaleX = 0.0f;
-float g_popupOverlayDcompLastScaleY = 0.0f;
 
 [[clang::no_destroy]] direct3d11::IDirect3DDevice g_popupOverlayWgcGraphicsDevice{nullptr};
 [[clang::no_destroy]] capture::GraphicsCaptureItem g_popupOverlayWgcItem{nullptr};
@@ -1356,6 +1508,127 @@ std::array<int, 11> g_popupPanelProjectionKey{};
 [[clang::no_destroy]] Image g_popupXamlArt = nullptr;
 [[clang::no_destroy]] controls::Canvas g_popupXamlPlaybackContent = nullptr;
 [[clang::no_destroy]] ScaleTransform g_popupXamlPlaybackContentScale = nullptr;
+// The real glyphs in the central slot always use a solid brush. Sample just
+// the two overhanging strips after shaping, so font fallback and bidi runs
+// cannot restart a gradient in the middle of a title.
+struct TitleScroller {
+    TextBlock line{nullptr};
+    FrameworkElement viewport{nullptr};
+    Grid stationaryRow{nullptr}, core{nullptr};
+    StackPanel strip{nullptr};
+    Border moving{nullptr};
+    TranslateTransform slide{nullptr};
+    composition::ContainerVisual edges{nullptr};
+    mediax::CompositionTarget::Rendering_revoker rendering;
+    FrameworkElement::SizeChanged_revoker lineChanged, viewportChanged;
+    std::chrono::steady_clock::time_point start;
+    bool previewAtRest=false;
+    double width=0, distance=0, previous=-1;
+
+    void CreateEdges(float em, float h) {
+        auto source=hosting::ElementCompositionPreview::GetElementVisual(strip);
+        auto compositor=source.Compositor();
+        auto group=compositor.CreateContainerVisual();
+        for (bool right : {false,true}) {
+            auto surface=compositor.CreateVisualSurface();
+            surface.SourceVisual(source);
+            surface.SourceOffset({right ? float(width)+em : 0.f,0.f});
+            surface.SourceSize({em,h});
+            auto fade=compositor.CreateLinearGradientBrush();
+            fade.StartPoint({0,.5f}); fade.EndPoint({1,.5f});
+            fade.ColorStops().Append(compositor.CreateColorGradientStop(0,
+                {static_cast<uint8_t>(right?255:0),255,255,255}));
+            fade.ColorStops().Append(compositor.CreateColorGradientStop(1,
+                {static_cast<uint8_t>(right?0:255),255,255,255}));
+            auto brush=compositor.CreateMaskBrush();
+            brush.Source(compositor.CreateSurfaceBrush(surface));
+            brush.Mask(fade);
+            auto wing=compositor.CreateSpriteVisual();
+            wing.Brush(brush);
+            wing.Size({em,h});
+            wing.Offset({right ? float(width) : -em,0,0});
+            group.Children().InsertAtTop(wing);
+        }
+        group.Opacity(0);
+        hosting::ElementCompositionPreview::SetElementChildVisual(stationaryRow,group);
+        edges=group;
+    }
+
+    void Tick() noexcept {
+        try {
+            if (!line || !slide || !viewport) return;
+            double travel=std::max(.6,distance/32.);
+            double half=travel+1.5;
+            double elapsed=std::chrono::duration<double>(
+                std::chrono::steady_clock::now()-start).count();
+            double phase=std::fmod(elapsed,2*half);
+            double t=std::clamp((phase<half ? phase : phase-half)-1.5,0.,travel);
+            double offset=distance*(phase<half ? t/travel : 1.-t/travel);
+            if (offset==previous) return;
+            previous=offset;
+            slide.X(-offset);
+            // The island keeps a preview of the remaining text during both
+            // endpoint holds. The expanded player fades out at rest.
+            if (edges) {
+                double active=std::clamp(std::min(t,travel-t)/.14,0.,1.);
+                edges.Opacity(float(previewAtRest ? .82+.18*active : active));
+            }
+        } catch (...) { rendering.revoke(); }
+    }
+
+    void Restart() noexcept {
+        try {
+            if (!line || !viewport) return;
+            rendering.revoke();
+            if (edges) {
+                hosting::ElementCompositionPreview::SetElementChildVisual(stationaryRow,nullptr);
+                edges=nullptr;
+            }
+            slide.X(0);
+            width=stationaryRow.ActualWidth();
+            double h=stationaryRow.ActualHeight();
+            double em=line.FontSize();
+            strip.Margin({-em,0,-em,0});
+            moving.Margin({em,0,0,0});
+            distance=line.ActualWidth()-width;
+            if (width<=1 || h<=0 || distance<=1) { core.Clip(nullptr); return; }
+            mediax::RectangleGeometry bounds;
+            bounds.Rect({0,0,float(width),float(h)});
+            core.Clip(bounds);
+            try { CreateEdges(float(em),float(h)); }
+            catch (...) { Wh_Log(L"Title edge sampling unavailable"); }
+            previous=-1;
+            start=std::chrono::steady_clock::now();
+            rendering=mediax::CompositionTarget::Rendering(winrt::auto_revoke,
+                [this](auto const&,auto const&) noexcept { Tick(); });
+        } catch (...) { Wh_Log(L"Title scrolling failed"); }
+    }
+
+    UIElement Wrap(TextBlock const& title, FrameworkElement const& host) {
+        if (!g_settings.scrollLongTitles) return title;
+        line = title;
+        viewport = host;
+        title.TextTrimming(xaml::TextTrimming::None);
+        core = Grid();
+        slide = TranslateTransform();
+        stationaryRow = Grid();
+        strip = StackPanel();
+        strip.Orientation(controls::Orientation::Horizontal);
+        // Keep the row's layout clip fixed. The inner container has the full
+        // natural line width, independent of the viewport and track slide.
+        moving = Border();
+        moving.RenderTransform(slide);
+        moving.Child(title);
+        strip.Children().Append(moving);
+        core.Children().Append(strip);
+        stationaryRow.Children().Append(core);
+        auto resize = [this](auto const&, auto const&) noexcept { Restart(); };
+        lineChanged = title.SizeChanged(winrt::auto_revoke, resize);
+        viewportChanged = stationaryRow.SizeChanged(winrt::auto_revoke, resize);
+        return stationaryRow;
+    }
+};
+[[clang::no_destroy]] std::optional<TitleScroller> g_popupScroll, g_compactScroll;
 [[clang::no_destroy]] FrameworkElement g_popupXamlTitleHost = nullptr;
 [[clang::no_destroy]] FrameworkElement g_popupXamlArtistHost = nullptr;
 [[clang::no_destroy]] FrameworkElement g_popupXamlOutgoingTitleHost = nullptr;
@@ -1485,6 +1758,9 @@ RECT g_popupSourceProgressRect{};
 RECT g_popupSourceControlsRect{};
 RECT g_popupFinalRect{};
 RECT g_popupHostRect{};
+HMONITOR g_popupSessionMonitor = nullptr;
+RECT g_popupSessionBounds{};
+std::atomic_uint g_popupBusyPresents{0};
 bool g_popupExpandsRight = true;
 bool g_popupOpensDown = false;
 enum class TaskbarEdge { Bottom, Top, Left, Right };
@@ -1550,8 +1826,6 @@ RECT g_lastPopupWindowRect{LONG_MIN, LONG_MIN, LONG_MIN, LONG_MIN};
 [[clang::no_destroy]] TextBlock g_compactTitleText = nullptr;
 [[clang::no_destroy]] TextBlock g_compactArtistText = nullptr;
 [[clang::no_destroy]] FrameworkElement g_compactTextHost = nullptr;
-[[clang::no_destroy]] Border g_compactTextLeftFade = nullptr;
-[[clang::no_destroy]] Border g_compactTextRightFade = nullptr;
 [[clang::no_destroy]] TextBlock g_compactOutgoingTitleText = nullptr;
 [[clang::no_destroy]] TextBlock g_compactOutgoingArtistText = nullptr;
 [[clang::no_destroy]] TranslateTransform g_compactTitleTranslate = nullptr;
@@ -1832,7 +2106,7 @@ winrt::event_token g_compactTextRenderingToken{};
 bool g_compactTextRenderingHooked = false;
 double g_compactTextProgress = 1.0;
 std::chrono::steady_clock::time_point g_lastCompactTextFrameTime{};
-bool g_compactTextEdgeFadeActive = false;
+bool g_compactTextSliding = false;
 HWND g_taskbarLayoutTimerWindow = nullptr;
 [[clang::no_destroy]] xaml::XamlRoot g_taskbarLayoutWatchXamlRoot = nullptr;
 [[clang::no_destroy]] FrameworkElement g_taskbarLayoutWatchRoot = nullptr;
@@ -2092,6 +2366,22 @@ bool IsDarkModeApprox() {
     return dark;
 }
 
+// Resolve inheritance at the player boundary. Taskbar visuals always use
+// the island selection, including while the popup is morphing.
+const std::wstring& PlayerMaterial() {
+    return g_settings.playerMaterial==L"follow" ? g_settings.material : g_settings.playerMaterial;
+}
+bool PlayerLiquid() { return PlayerMaterial()==L"liquid_glass"; }
+bool PlayerBorderless() { return PlayerMaterial()==L"transparent_borderless"; }
+bool PlayerBordered() { return PlayerMaterial()==L"transparent"; }
+bool PlayerTransparent() { return PlayerBordered() || PlayerBorderless(); }
+bool PlayerClearAcrylic() {
+    return PlayerMaterial()==L"acrylic" && g_settings.acrylicBlurStrength==0;
+}
+bool PlayerNeedsBackdropContrast() {
+    return PlayerTransparent() || PlayerMaterial()==L"acrylic";
+}
+
 bool IsLiquidGlassMaterial() {
     return g_settings.material == L"liquid_glass";
 }
@@ -2110,31 +2400,28 @@ bool IsTransparentMaterial() {
 }
 
 bool UseDynamicTransportSeamClip() {
-    return IsTransparentMaterial() || IsLiquidGlassMaterial();
+    // A translucent main surface cannot conceal the sliding controls.
+    return IsDynamicCompactMode();
 }
 
-bool IsBlurredGlassMaterial() {
-    return g_settings.material == L"acrylic" || IsLiquidGlassMaterial() ||
-           IsTransparentMaterial();
-}
 
-winrt::Windows::UI::Color IslandBackgroundColor() {
+winrt::Windows::UI::Color IslandBackgroundColor(const std::wstring& material = g_settings.material) {
     bool dark = IsDarkModeApprox();
-    if (IsTransparentMaterial()) {
+    if (material==L"transparent" || material==L"transparent_borderless") {
         return Color(0x00, 0x00, 0x00, 0x00);
     }
 
-    if (g_settings.material == L"mica_like") {
+    if (material == L"mica_like") {
         return dark ? Color(0xC8, 0x2A, 0x2A, 0x2F)
                     : Color(0xD4, 0xF3, 0xF3, 0xF6);
     }
 
-    if (IsLiquidGlassMaterial()) {
+    if (material==L"liquid_glass") {
         return dark ? Color(0xC8, 0x18, 0x1A, 0x20)
                     : Color(0xDE, 0xFB, 0xFC, 0xFF);
     }
 
-    if (g_settings.material == L"acrylic") {
+    if (material == L"acrylic") {
         // XAML AcrylicBrush can switch to its fallback when the taskbar/XAML
         // island loses focus, which makes the compact island suddenly look gray
         // and dirty. The expanded acrylic path uses a native overlay instead;
@@ -2225,7 +2512,7 @@ bool PopupUsesLightForeground() {
     if (IsDarkModeApprox()) {
         return true;
     }
-    if (!IsTransparentMaterial()) {
+    if (!PlayerNeedsBackdropContrast()) {
         return false;
     }
     if (g_transparentPopupForegroundValid) {
@@ -2241,31 +2528,170 @@ winrt::Windows::UI::Color TransparentMaterialAccent() {
                : Color(0xFF, 0x4F, 0x7D, 0xE8);
 }
 
-mediax::Brush TransparentMaterialTintBrush(BYTE alpha) {
-    return Brush(TransparentMaterialTintColor(
-        TransparentMaterialAccent(), alpha));
-}
-
-mediax::Brush IslandBackgroundBrush() {
-    if (IsTransparentMaterial()) {
-        // Reuse the taskbar's own material instead of adding a HostBackdrop
-        // Acrylic surface. The compact-main tint can be disabled independently
-        // without weakening the always-tinted side controls.
-        if (!g_settings.compactIslandTint) {
-            return Brush(Color(0x00, 0x00, 0x00, 0x00));
+// Blur the already themed taskbar in light mode. A host backdrop samples
+// through the taskbar, replacing its light surface with the raw desktop.
+struct TaskbarBlurEffect : winrt::implements<TaskbarBlurEffect,
+        effects::IGraphicsEffect, effects::IGraphicsEffectSource, IslandEffectInterop> {
+    effects::IGraphicsEffectSource input = composition::CompositionEffectSourceParameter(L"Taskbar");
+    explicit TaskbarBlurEffect(float sigma = 8.f) : deviation(sigma) {}
+    float deviation;
+    winrt::hstring name{L"TaskbarBlur"};
+    winrt::hstring Name() const { return name; }
+    void Name(winrt::hstring const& value) { name = value; }
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        *id = CLSID_D2D1GaussianBlur;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR, UINT*, UINT*) noexcept override {
+        return E_INVALIDARG; // No animated properties.
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        *count = 3;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, void** value) noexcept override try {
+        *value = nullptr;
+        using winrt::Windows::Foundation::PropertyValue;
+        winrt::Windows::Foundation::IInspectable property{nullptr};
+        switch (index) {
+        case D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION:
+            property = PropertyValue::CreateSingle(deviation); break;
+        case D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION:
+            property = PropertyValue::CreateUInt32(1u /* balanced */); break;
+        case D2D1_GAUSSIANBLUR_PROP_BORDER_MODE:
+            property = PropertyValue::CreateUInt32(D2D1_BORDER_MODE_HARD); break;
+        default: return E_INVALIDARG;
         }
-        return TransparentMaterialTintBrush(
-            IsDarkModeApprox() ? 0x98 : 0x44);
+        *value = winrt::detach_abi(property.as<winrt::Windows::Foundation::IPropertyValue>());
+        return S_OK;
+    } catch (...) { return winrt::to_hresult(); }
+    HRESULT STDMETHODCALLTYPE GetSource(UINT index, void** source) noexcept override {
+        *source = nullptr;
+        if (index) return E_INVALIDARG;
+        winrt::copy_to_abi(input, *source);
+        return S_OK;
     }
-    return Brush(IslandBackgroundColor());
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        *count = 1;
+        return S_OK;
+    }
+};
+
+bool IslandAcrylic() { return g_settings.material==L"acrylic"; }
+
+float AcrylicBlurDeviation(int strength) {
+    return .4f * Clamp(strength,0,100);
 }
 
-mediax::Brush DynamicTransportBackgroundBrush() {
-    if (IsTransparentMaterial()) {
-        return TransparentMaterialTintBrush(
-            IsDarkModeApprox() ? 0x98 : 0x44);
+// The existing per-material Acrylic slot is a blur amount, never a fill alpha.
+double CompactSurfaceOpacity() {
+    if (IslandAcrylic()) return g_settings.compactOpacity ? 1. : 0.;
+    return g_settings.compactOpacity / 100.;
+}
+
+bool ShowMainExpansionFill() {
+    return g_settings.compactOpacity > 0 && g_settings.expansionHighlight;
+}
+
+constexpr DWORD kHostBackdropAttribute = 17;
+HWND g_enabledTaskbarBackdrop = nullptr;
+
+void RestoreTaskbarBackdrop() noexcept {
+    if (auto window = std::exchange(g_enabledTaskbarBackdrop, nullptr)) {
+        BOOL disabled = FALSE;
+        DwmSetWindowAttribute(window, kHostBackdropAttribute, &disabled, sizeof(disabled));
     }
-    return IslandBackgroundBrush();
+}
+
+void ApplyCompactSurface(Border const& background, HWND window) {
+    using Preview=hosting::ElementCompositionPreview;
+    auto color=IslandBackgroundColor();
+    bool transparent=IsTransparentMaterial();
+    double opacity=CompactSurfaceOpacity();
+    const bool acrylic=IslandAcrylic();
+    if (acrylic) color.A=0;
+    if (g_settings.material==L"solid_material") color.A=255;
+    if (transparent) color=IsDarkModeApprox() ? Color(30,27,29,33) : Color(25,246,247,250);
+    // Keep the glass tint translucent at full strength.
+    if (g_settings.compactAcrylic && !acrylic && !transparent && g_settings.material!=L"solid_material")
+        color.A=BYTE(std::lround(color.A*.68));
+    Preview::SetElementChildVisual(background,nullptr);
+    if (window && opacity>0 && color.A<255 && (acrylic || g_settings.compactAcrylic)) {
+        try {
+            auto visual=Preview::GetElementVisual(background);
+            auto compositor=visual.Compositor();
+            auto layers=compositor.CreateContainerVisual();
+            layers.RelativeSizeAdjustment({1,1});
+            // Fade the entire backdrop, including the light-mode local blur.
+            layers.Opacity(float(opacity));
+            bool light = !IsDarkModeApprox();
+            // The host brush is already softened by DWM. For Acrylic,
+            // vary Gaussian deviation on the actual sample, with a short
+            // ramp near zero so the first slider step cannot flash.
+            float sigma=acrylic ? AcrylicBlurDeviation(g_settings.compactOpacity) : 8.f;
+            auto gaussian=[&](composition::CompositionBrush const& source) {
+                auto factory=compositor.CreateEffectFactory(winrt::make<TaskbarBlurEffect>(sigma));
+                auto brush=factory.CreateBrush();
+                brush.SetSourceParameter(L"Taskbar",source);
+                return brush;
+            };
+            if (light && window == g_taskbarWnd.load()) {
+                // Keep the taskbar's light wash beneath the actual desktop sample.
+                auto local = compositor.CreateSpriteVisual();
+                local.RelativeSizeAdjustment({1,1});
+                local.Brush(gaussian(compositor.CreateBackdropBrush()));
+                layers.Children().InsertAtBottom(local);
+            }
+            bool restore = false;
+            if (window == g_taskbarWnd.load() && window != g_enabledTaskbarBackdrop) {
+                BOOL previous = FALSE;
+                HRESULT hr = DwmGetWindowAttribute(window, kHostBackdropAttribute,
+                                                    &previous, sizeof(previous));
+                if (SUCCEEDED(hr)) {
+                    restore = !previous;
+                } else {
+                    // Some builds accept only Set. Don't blindly disable another owner's backdrop.
+                    static bool logged = false;
+                    if (!std::exchange(logged, true))
+                        Wh_Log(L"Taskbar host backdrop state unavailable (0x%08X), skipping restore", unsigned(hr));
+                }
+            }
+            BOOL enable = TRUE;
+            winrt::check_hresult(DwmSetWindowAttribute(window, kHostBackdropAttribute, &enable, sizeof(enable)));
+            if (restore) {
+                RestoreTaskbarBackdrop();
+                g_enabledTaskbarBackdrop = window;
+            }
+            auto blur=compositor.CreateSpriteVisual();
+            blur.RelativeSizeAdjustment({1,1});
+            auto host=compositor.CreateHostBackdropBrush();
+            if (acrylic) blur.Brush(gaussian(host));
+            else blur.Brush(host);
+            float mix=acrylic ? std::min(1.f,g_settings.compactOpacity/15.f) : 1.f;
+            blur.Opacity(mix*(light ? .50f : 1.f));
+            layers.Children().InsertAtTop(blur);
+            if (color.A) {
+                auto tint=compositor.CreateSpriteVisual();
+                tint.RelativeSizeAdjustment({1,1});
+                tint.Brush(compositor.CreateColorBrush(color));
+                layers.Children().InsertAtTop(tint);
+            }
+            auto shape=compositor.CreateRoundedRectangleGeometry();
+            float radius=float(background.CornerRadius().TopLeft);
+            shape.CornerRadius({radius,radius});
+            auto size=compositor.CreateExpressionAnimation(L"host.Size");
+            size.SetReferenceParameter(L"host",visual);
+            shape.StartAnimation(L"Size",size);
+            layers.Clip(compositor.CreateGeometricClip(shape));
+            background.Background(Brush(Color(0,0,0,0)));
+            Preview::SetElementChildVisual(background,layers);
+            return;
+        } catch (winrt::hresult_error const& e) {
+            Wh_Log(L"Compact backdrop unavailable: %08X",unsigned(e.code().value));
+        }
+    }
+    color.A=BYTE(std::lround(color.A*opacity));
+    background.Background(Brush(color));
 }
 
 bool UseSideTransparentGlowPalette() {
@@ -2384,8 +2810,8 @@ mediax::Brush LiquidGlassSurfaceHighlightBrush() {
     return Brush(Color(IsDarkModeApprox()?0x12:0x20,255,255,255));
 }
 
-mediax::Brush IslandBorderBrush() {
-    if (IsTransparentBorderlessMaterial()) {
+mediax::Brush IslandBorderBrush(bool borderless = IsTransparentBorderlessMaterial()) {
+    if (borderless) {
         return Brush(Color(0x00, 0x00, 0x00, 0x00));
     }
 
@@ -2769,7 +3195,7 @@ double DynamicMainWashOpacity() {
 }
 
 mediax::Brush DynamicTransportWashTintBrush() {
-    if (IsTransparentMaterial()) {
+    if (IsTransparentMaterial() || IslandAcrylic() || g_settings.material==L"solid_material") {
         return Brush(Color(0x00, 0x00, 0x00, 0x00));
     }
 
@@ -2784,10 +3210,9 @@ mediax::Brush DynamicTransportWashTintBrush() {
 }
 
 double DynamicTransportWashOpacity() {
-    if (IsTransparentMaterial()) {
-        return 0.0;
-    }
-    return IsDarkModeApprox() ? 0.78 : 0.60;
+    if (IsTransparentMaterial() || IslandAcrylic() || g_settings.material==L"solid_material")
+        return 0.;
+    return CompactSurfaceOpacity() * (IsDarkModeApprox() ? 0.78 : 0.60);
 }
 
 mediax::Brush CompactPlaybackControlStrokeBrush() {
@@ -2801,7 +3226,7 @@ mediax::Brush CompactPlaybackControlStrokeBrush() {
 }
 
 winrt::Windows::UI::Color PopupAccentColor();
-mediax::Brush PopupAlbumArtStrokeBrush(bool expanded = false) {
+mediax::Brush PopupAlbumArtStrokeBrush(bool expanded = false, bool playerShell = false) {
     bool colored = expanded && g_settings.compact;
     auto tint = colored ? PopupAccentColor() : Color(255,255,255,255);
     if(colored){
@@ -2809,7 +3234,7 @@ mediax::Brush PopupAlbumArtStrokeBrush(bool expanded = false) {
         tint.G=static_cast<BYTE>(tint.G+(255-tint.G)*0.35);
         tint.B=static_cast<BYTE>(tint.B+(255-tint.B)*0.35);
     }
-    if (IsLiquidGlassMaterial() && !colored) {
+    if (((expanded || playerShell) ? PlayerLiquid() : IsLiquidGlassMaterial()) && !colored) {
         return LiquidGlassRimHighlightBrush();
     }
 
@@ -2831,6 +3256,41 @@ mediax::Brush PopupAlbumArtStrokeBrush(bool expanded = false) {
     addStop(1.00, dark ? 0x58 : 0x70);
     brush.GradientStops(stops);
     return brush;
+}
+
+// One centered shadow behind both cover frames. Rasterize only on size
+// changes so track crossfades and the reveal spring only animate opacity.
+void SizeSideCoverShadow(Image const& shadow) {
+    constexpr double pad = 4.0;
+    double size = g_layout.artSize;
+    double extent = size + 2 * pad;
+    if (shadow.Width() == extent && shadow.Source()) return;
+    double radius = g_layout.artCornerRadius;
+    double sigma = Clamp(size * .048, 1.0, 1.55);
+    int n = int(std::ceil(extent * 3));
+    imaging::WriteableBitmap bitmap(n, n);
+    auto buffer = bitmap.PixelBuffer();
+    winrt::com_ptr<IBufferByteAccess> access;
+    winrt::check_hresult(winrt::get_unknown(buffer)->QueryInterface(
+        kIID_IBufferByteAccess, access.put_void()));
+    BYTE* pixels = nullptr;
+    winrt::check_hresult(access->Buffer(&pixels));
+    for (int y = 0; y < n; ++y) {
+        for (int x = 0; x < n; ++x) {
+            double dx = std::abs((x + .5) * extent / n - extent * .5) - size * .5 + radius;
+            double dy = std::abs((y + .5) * extent / n - extent * .5) - size * .5 + radius;
+            double distance = std::hypot(std::max(dx, 0.), std::max(dy, 0.)) - radius;
+            double fade = std::max(0., distance) / sigma;
+            auto p = pixels + (y * n + x) * 4;
+            p[0] = p[1] = p[2] = 0;
+            p[3] = BYTE(std::lround(36. * std::exp(-.5 * fade * fade)));
+        }
+    }
+    bitmap.Invalidate();
+    shadow.Source(bitmap);
+    shadow.Width(extent);
+    shadow.Height(extent);
+    shadow.Margin({-pad, -pad, -pad, -pad});
 }
 
 void ConfigureCompactAlbumArtStroke(Border const& stroke) {
@@ -2857,6 +3317,13 @@ void ConfigureCompactAlbumArtStroke(Border const& stroke) {
                                : Thickness{1.2, 1.2, 1.2, 1.2});
     stroke.BorderBrush(PopupAlbumArtStrokeBrush());
     stroke.IsHitTestVisible(false);
+    if (g_sideCoverHighlight && g_sideCoverShadow) {
+        g_sideCoverHighlight.CornerRadius(stroke.CornerRadius());
+        g_sideCoverHighlight.BorderThickness(stroke.BorderThickness());
+        double reveal = IsDarkModeApprox() ? g_coverReveal : 0.;
+        g_sideCoverShadow.Opacity(reveal);
+        g_sideCoverHighlight.Opacity(reveal);
+    }
 }
 
 std::vector<uint8_t> ReadThumbnailBytes(streams::IRandomAccessStreamReference const& thumbnail) {
@@ -2893,6 +3360,7 @@ std::vector<uint8_t> ReadThumbnailBytes(streams::IRandomAccessStreamReference co
     return bytes;
 }
 
+// Resolve pre-grouping paths to the keys used since 1.0.15.
 const wchar_t* GroupedSettingsPath(const wchar_t* legacyPath) {
     struct PathPair { const wchar_t* legacy; const wchar_t* grouped; };
     static constexpr PathPair paths[] = {
@@ -2942,6 +3410,37 @@ std::wstring GetStringSetting(const wchar_t* key, const wchar_t* fallback) {
     auto setting = WindhawkUtils::StringSetting::make(key);
     std::wstring value = setting.get();
     return value.empty() ? fallback : value;
+}
+
+auto FindSource(MediaSources const& sources, std::wstring const& id) {
+    return std::find_if(sources.begin(), sources.end(), [&](auto const& item) {
+        return CompareStringOrdinal(item.c_str(), -1, id.c_str(), -1, TRUE) == CSTR_EQUAL;
+    });
+}
+
+MediaSources ParseSources(std::wstring const& value, wchar_t separator) {
+    MediaSources result;
+    for (size_t start = 0; start < value.size();) {
+        auto end = value.find(separator, start);
+        auto id = value.substr(start, end - start);
+        auto first = id.find_first_not_of(L" \t\r\n");
+        if (first != std::wstring::npos) {
+            id = id.substr(first, id.find_last_not_of(L" \t\r\n") - first + 1);
+            if (FindSource(result, id) == result.end()) result.push_back(id);
+        }
+        if (end == std::wstring::npos) break;
+        start = end + 1;
+    }
+    return result;
+}
+
+const wchar_t* CompactOpacityKey(const std::wstring& material) {
+    if (material == L"transparent_borderless") return L"Main.CompactBorderlessOpacity";
+    if (material == L"mica_like") return L"Main.CompactMicaOpacity";
+    if (material == L"acrylic") return L"Main.CompactAcrylicOpacity";
+    if (material == L"liquid_glass") return L"Main.CompactLiquidOpacity";
+    if (material == L"solid_material") return L"Main.CompactSolidOpacity";
+    return L"Main.CompactOpacity";
 }
 
 std::wstring CanonicalMaterialSetting(std::wstring material) {
@@ -3000,6 +3499,20 @@ void ApplySettingsMigrations(Settings* settings) {
     }
 }
 
+MediaSources ReadMenuSources() {
+    std::wstring data(32768, L'\0');
+    data.resize(Wh_GetStringValue(kBlockedSourcesKey, data.data(), data.size()));
+    // Earlier builds used line breaks, which portable mode can't persist.
+    std::replace(data.begin(), data.end(), L'\n', L';');
+    return ParseSources(data, L';');
+}
+
+MediaSources CombinedSources(MediaSources result, MediaSources const& menu) {
+    for (auto const& id : menu)
+        if (FindSource(result, id) == result.end()) result.push_back(id);
+    return result;
+}
+
 Settings ReadSettings() {
     Settings settings;
     settings.position = GetStringSetting(L"Main.Position", L"tray_left");
@@ -3038,11 +3551,15 @@ Settings ReadSettings() {
     }
     settings.popupBackdropCoverEffect =
         GetStringSetting(L"Main.PopupBackdropCoverEffect", L"dark_only");
-    settings.compactAlbumBackground = Wh_GetIntSetting(L"Main.CompactAlbumBackground") != 0;
-    settings.albumWashBottomShade = Clamp(Wh_GetIntSetting(L"Main.AlbumWashBottomShade"),0,100);
-    settings.acrylicBlurStrength = Clamp(Wh_GetIntSetting(L"Main.AcrylicBlurStrength"), 0, 100);
+    settings.compactAlbumBackground = GetGroupedIntSetting(L"Main.CompactAlbumBackground") != 0;
+    settings.albumWashBottomShade = Clamp(GetGroupedIntSetting(L"Main.AlbumWashBottomShade"),0,100);
+    settings.acrylicBlurStrength = Clamp(GetGroupedIntSetting(L"Main.AcrylicBlurStrength"), 0, 100);
+    settings.scrollLongTitles = GetGroupedIntSetting(L"Main.ScrollLongTitles") != 0;
+    settings.manualBlockedSources = ParseSources(
+        GetStringSetting(L"Advanced.BlockedMediaSources", L""), L';');
+    settings.blockedMediaSources = CombinedSources(settings.manualBlockedSources, ReadMenuSources());
     settings.micaUpperBackgroundOpacity =
-        Clamp(Wh_GetIntSetting(L"Main.MicaUpperBackgroundOpacity"), 0, 130);
+        Clamp(GetGroupedIntSetting(L"Main.MicaUpperBackgroundOpacity"), 0, 130);
     if (settings.popupBackdropCoverEffect != L"off" &&
         settings.popupBackdropCoverEffect != L"dark_only" &&
         settings.popupBackdropCoverEffect != L"on") {
@@ -3061,11 +3578,10 @@ Settings ReadSettings() {
     settings.height = Clamp(GetGroupedIntSetting(L"Main.Height"), 32, 56);
     settings.marginLeft = Clamp(GetGroupedIntSetting(L"Main.MarginLeft"), 0, 48);
     settings.marginRight = Clamp(GetGroupedIntSetting(L"Main.MarginRight"), 0, 48);
+    settings.artworkWindowControl = GetGroupedIntSetting(L"Behavior.ArtworkWindowControl") != 0;
     settings.hideWhenNoMedia = GetGroupedIntSetting(L"Main.HideWhenNoMedia") != 0;
     settings.feedbackLighting = GetGroupedIntSetting(L"Main.FeedbackLighting") != 0;
     settings.feedbackAnimation = GetGroupedIntSetting(L"Main.FeedbackAnimation") != 0;
-    settings.compactIslandTint =
-        Wh_GetIntSetting(L"Main.CompactIslandTint") != 0;
     settings.hoverScale =
         static_cast<double>(Clamp(GetGroupedIntSetting(L"Main.HoverScale"), 100, 125)) / 100.0;
     settings.hoverLerpSpeed =
@@ -3078,6 +3594,7 @@ Settings ReadSettings() {
     settings.material = GetStringSetting(L"Main.Material", L"liquid_glass");
     if (settings.material != L"mica_like" &&
         settings.material != L"solid" &&
+        settings.material != L"solid_material" &&
         settings.material != L"acrylic" &&
         settings.material != L"liquid_glass" &&
         settings.material != L"transparent" &&
@@ -3086,6 +3603,26 @@ Settings ReadSettings() {
     }
     ApplySettingsMigrations(&settings);
     settings.material = CanonicalMaterialSetting(std::move(settings.material));
+    settings.compactOpacity = Clamp(Wh_GetIntSetting(CompactOpacityKey(settings.material)),0,100);
+    const auto& material=settings.material;
+    const bool acrylic=material==L"acrylic";
+    const bool borderless=material==L"transparent_borderless";
+    const wchar_t* blurKey=borderless ? L"Main.CompactBorderlessBlur" :
+        material==L"liquid_glass" ? L"Main.CompactLiquidBlur" :
+        material==L"mica_like" ? L"Main.CompactMicaBlur" : L"Main.CompactBlur";
+    settings.compactAcrylic=acrylic || (material!=L"solid_material" &&
+        Wh_GetIntSetting(blurKey)!=0);
+    settings.compactIslandTint=Wh_GetIntSetting(borderless
+        ? L"Main.BorderlessTint" : L"Main.CompactIslandTint")!=0;
+    {
+        auto player=GetStringSetting(L"Main.PlayerMaterial",L"follow");
+        if (player==L"solid_material" || player==L"mica_like" || player==L"liquid_glass" ||
+            player==L"acrylic" || player==L"transparent" || player==L"transparent_borderless")
+            settings.playerMaterial=player;
+        settings.interactionLighting=Wh_GetIntSetting(L"Behavior.InteractionLighting")!=0;
+        settings.expansionHighlight=Wh_GetIntSetting(material==L"transparent"
+            ? L"Behavior.TransparentHighlight" : L"Behavior.ExpansionHighlight")!=0;
+    }
     settings.allowScreenCapture =
         GetGroupedIntSetting(L"Main.AllowScreenCapture") != 0;
     return settings;
@@ -3164,7 +3701,10 @@ bool RunFromWindowThread(HWND hwnd,
                     RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
                 if (cwp->message == innerMsg) {
                     auto payload = reinterpret_cast<Payload*>(cwp->lParam);
-                    payload->invoked = true;
+                    // Concurrent sends can have multiple hooks on the same
+                    // taskbar thread. Only the first may run this callback.
+                    if (!payload || std::exchange(payload->invoked, true))
+                        return CallNextHookEx(nullptr, code, wParam, lParam);
                     try {
                         payload->proc(payload->param);
                         payload->succeeded = true;
@@ -3654,6 +4194,8 @@ void SetMedia(MediaState&& state) {
         g_media.positionTicks != state.positionTicks ||
         g_media.preparedArtwork != state.preparedArtwork ||
         g_media.thumbnailBytes != state.thumbnailBytes;
+    if (state.hasSession && state.sourceAppUserModelId != g_media.sourceAppUserModelId)
+        ++g_playbackSourceGeneration;
     g_media = std::move(state);
     if (uiChanged) ++g_mediaUiRevision;
     if (progressIdentityChanged) {
@@ -3694,6 +4236,14 @@ RequestMediaManagerWithTimeout(std::chrono::milliseconds timeout) {
     }
 }
 
+MediaSources BlockedSourcesSnapshot() {
+    std::lock_guard lock(g_settingsMutex);
+    return g_settings.blockedMediaSources;
+}
+
+void ShowMediaSourceMenu();
+void DestroySourceMenu() noexcept;
+
 gsm::GlobalSystemMediaTransportControlsSession SelectBestSession(
     gsm::GlobalSystemMediaTransportControlsSessionManager const& manager,
     bool* readFailed = nullptr) {
@@ -3705,7 +4255,25 @@ gsm::GlobalSystemMediaTransportControlsSession SelectBestSession(
         }
 
         auto current = manager.GetCurrentSession();
-        auto sessions = manager.GetSessions();
+        auto blocked = BlockedSourcesSnapshot();
+        MediaSources available;
+        std::vector<gsm::GlobalSystemMediaTransportControlsSession> sessions;
+        auto consider = [&](auto const& session) {
+            std::wstring id;
+            try { id = session.SourceAppUserModelId(); } catch (...) {}
+            if (!id.empty() && FindSource(available, id) == available.end())
+                available.push_back(id);
+            if (FindSource(blocked, id) != blocked.end())
+                return;
+            sessions.push_back(session);
+        };
+        auto all = manager.GetSessions();
+        for (auto const& session : all) consider(session);
+        if (!all.Size() && current) consider(current);
+        {
+            std::lock_guard lock(g_settingsMutex);
+            g_availableSources = std::move(available);
+        }
         gsm::GlobalSystemMediaTransportControlsSession best{nullptr};
         int bestScore = -1;
         auto metadataDeadline = std::chrono::steady_clock::now() +
@@ -3725,7 +4293,7 @@ gsm::GlobalSystemMediaTransportControlsSession SelectBestSession(
             // Prefer real metadata over that stale signal. A timeout is unknown,
             // not evidence that the player is empty; bound the whole scan.
             bool hasMetadata = true;
-            if (sessions.Size() > 1 &&
+            if (sessions.size() > 1 &&
                 std::chrono::steady_clock::now() < metadataDeadline) {
                 try {
                     auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -3746,7 +4314,7 @@ gsm::GlobalSystemMediaTransportControlsSession SelectBestSession(
                 bestScore = score;
             }
         }
-        return best ? best : current;
+        return best;
     } catch (...) {
         if (readFailed) *readFailed = true;
         return nullptr;
@@ -3865,8 +4433,10 @@ bool RefreshMediaState(
     static std::chrono::steady_clock::time_point missingBrowserSessionSince{};
     if (!state.hasSession) {
         bool previousBrowser = false;
+        auto blocked = BlockedSourcesSnapshot();
         { std::lock_guard lock(g_mediaMutex);
-          previousBrowser = g_media.hasSession && LooksLikeBrowserMediaSource(g_media.sourceAppUserModelId); }
+          previousBrowser = g_media.hasSession && LooksLikeBrowserMediaSource(g_media.sourceAppUserModelId) &&
+              FindSource(blocked, g_media.sourceAppUserModelId) == blocked.end(); }
         if (previousBrowser) {
             auto now = std::chrono::steady_clock::now();
             if (missingBrowserSessionSince.time_since_epoch().count() == 0) missingBrowserSessionSince = now;
@@ -6779,36 +7349,6 @@ void ApplyElementClipWithPadding2D(FrameworkElement const& element,
     }
 }
 
-mediax::Brush CompactTextEdgeFadeBrush(bool leftEdge) {
-    auto bg = IslandBackgroundColor();
-    auto clear = bg;
-    clear.A = 0x00;
-
-    mediax::LinearGradientBrush brush;
-    brush.StartPoint({0.0, 0.5});
-    brush.EndPoint({1.0, 0.5});
-    mediax::GradientStopCollection stops;
-
-    auto addStop = [&](double offset, winrt::Windows::UI::Color const& color) {
-        mediax::GradientStop stop;
-        stop.Offset(offset);
-        stop.Color(color);
-        stops.Append(stop);
-    };
-
-    if (leftEdge) {
-        addStop(0.00, bg);
-        addStop(0.42, bg);
-        addStop(1.00, clear);
-    } else {
-        addStop(0.00, clear);
-        addStop(0.58, bg);
-        addStop(1.00, bg);
-    }
-    brush.GradientStops(stops);
-    return brush;
-}
-
 struct PopupAnimationTiming {
     bool active=false;
     unsigned frames=0;
@@ -6824,13 +7364,50 @@ void RecordPopupAnimationTiming(double interval,double work,double dock,double p
         Wh_Log(L"popup animation timing mode=%s direction=%s frames=%u intervalMaxMs=%.2f uiAvgMs=%.2f uiMaxMs=%.2f dockAvgMs=%.2f paintAvgMs=%.2f",
             g_settings.compact?L"compact":L"fullsize",g_popupClosing?L"close":L"open",timing.frames,
             timing.maxInterval,timing.work/timing.frames,timing.maxWork,timing.dock/timing.frames,timing.paint/timing.frames);
+        Wh_Log(L"popup presentation busy=%u",g_popupBusyPresents.exchange(0));
         timing.active=false;
     }
 }
 
+struct PopupReturnMotion {
+    double start, velocity, elapsed;
+
+    void Begin(double x, double v, double speed) {
+        start = std::max(0., x);
+        velocity = Clamp(v / speed, -2. * start, 0.);
+        elapsed = 0.;
+    }
+
+    bool Step(double dt, double speed, double& x, double& v) {
+        // Sample the classic spring analytically, including frames that
+        // straddle the transition into the landing curve.
+        constexpr double stiffness = 520., damping = 12.1, brake = .070;
+        const double frequency = std::sqrt(stiffness - damping * damping);
+        elapsed += dt * speed;
+        double t = std::min(elapsed, brake);
+        double decay = std::exp(-damping * t);
+        double c = std::cos(frequency * t), s = std::sin(frequency * t) / frequency;
+        x = decay * (start * c + (velocity + damping * start) * s);
+        v = decay * (velocity * c - (stiffness * start + damping * velocity) * s);
+        if (elapsed > brake && v < 0.) {
+            // Match incoming velocity, then land at zero speed and acceleration.
+            double duration = -3. * x / v;
+            double u = std::max(0., 1. - (elapsed - brake) / duration);
+            x *= u * u * u;
+            v *= u * u;
+        }
+        v *= speed;
+        return x == 0.;
+    }
+} g_popupReturnMotion{};
+
 bool StepPopupAnimationSpring(double dtSec) {
     dtSec = Clamp(dtSec, 0.0, 0.1); // Account for missed frames; bound only long pauses.
     double speed = Clamp(g_settings.animationSpeed, 0.25, 2.5);
+    if (g_popupClosing && g_popupAnimationTarget == 0.) {
+        return g_popupReturnMotion.Step(dtSec, speed, g_popupAnimationProgress,
+                                        g_popupAnimationVelocity);
+    }
     // Retain two rebound lobes at a higher natural frequency, so the whole
     // classic morph settles promptly without losing its elastic character.
     double stiffness = 520.0 * speed * speed;
@@ -6888,9 +7465,10 @@ double PopupClosingCompactRevealOpacity(double progress) {
     if (g_dockReservationSuspended && g_dockReservationReturning &&
         g_dockReservationCurrentExtent<g_dockReservationFullExtent-.001) return 0.0;
     if (!g_popupSharedMorphActive) return 1.0-SmootherStep(Clamp(progress/.18,0.0,1.0));
-    double reveal=1.0-SmootherStep(Clamp(progress/.035,0.0,1.0));
-    if (g_popupClosePoseCaptured && g_popupCloseVisualProgress < .035) {
-        double start=1.0-SmootherStep(Clamp(g_popupCloseVisualProgress/.035,0.0,1.0));
+    constexpr double handoff = .012;
+    double reveal=1.0-SmootherStep(Clamp(progress/handoff,0.0,1.0));
+    if (g_popupClosePoseCaptured && g_popupCloseVisualProgress < handoff) {
+        double start=1.0-SmootherStep(Clamp(g_popupCloseVisualProgress/handoff,0.0,1.0));
         reveal=g_popupCloseMainOpacity+(1.0-g_popupCloseMainOpacity)*Clamp((reveal-start)/std::max(.0001,1.0-start),0.0,1.0);
     }
     g_popupMainLandingOpacity=std::max(g_popupMainLandingOpacity,reveal);
@@ -6950,7 +7528,8 @@ double PopupElasticDeformation() {
     double speed = Clamp(g_settings.animationSpeed, 0.25, 2.5);
     double normalizedVelocity = Clamp(
         g_popupAnimationVelocity / (8.0 * speed), -1.0, 1.0);
-    return normalizedVelocity * 0.034;
+    double taper = g_popupClosing ? SmoothStep(Clamp(g_popupAnimationProgress/.32,0.,1.)) : 1.;
+    return normalizedVelocity * 0.034 * taper;
 }
 
 double PopupControlOpacityProgress(double progress) {
@@ -7004,7 +7583,8 @@ constexpr int PopupBackdropInitialFrameSkip() {
     return 2;
 }
 int PopupBackdropFallbackBlurPasses() {
-    return IsLiquidGlassMaterial() ? 1 : 5;
+    if (PlayerMaterial() == L"acrylic") return (g_settings.acrylicBlurStrength+9)/10;
+    return PlayerLiquid() ? 1 : 5;
 }
 constexpr int PopupBackdropFallbackCaptureScale() {
     return 2;
@@ -7013,9 +7593,9 @@ constexpr float PopupBackdropWgcBlurStdDev() {
     return 18.0f;
 }
 float PopupBackdropWgcEffectiveBlurStdDev() {
-    if (g_settings.material == L"acrylic") return .4f * g_settings.acrylicBlurStrength;
+    if (PlayerMaterial() == L"acrylic") return AcrylicBlurDeviation(g_settings.acrylicBlurStrength);
     float stdDev = PopupBackdropWgcBlurStdDev();
-    if (IsLiquidGlassMaterial()) {
+    if (PlayerLiquid()) {
         return Clamp(stdDev * 0.28f, 3.5f, 5.2f);
     }
 
@@ -7188,7 +7768,7 @@ constexpr double kPopupBackdropOpacity = 1.0;
 constexpr double kPopupOverlayRadiusAdjustDip = 0.0;
 
 double MicaUpperBackgroundOpacityScale() {
-    if (g_settings.material != L"mica_like" || g_settings.compact ||
+    if (PlayerMaterial() != L"mica_like" || g_settings.compact ||
         g_settings.sideExpand) return 1.0;
     return Clamp(g_settings.micaUpperBackgroundOpacity, 0, 130) / 100.0;
 }
@@ -7200,10 +7780,11 @@ BYTE MicaUpperBackgroundAlpha(BYTE baseline) {
 }
 
 bool UseOverlayPopupBackdropMaterial() {
-    return IsBlurredGlassMaterial();
+    return (PlayerMaterial()==L"acrylic" && !PlayerClearAcrylic()) || PlayerLiquid() || PlayerTransparent();
 }
 
 double PopupBackdropOverlayOpacity() {
+    if (PlayerClearAcrylic()) return 0.;
     // Transparent modes use the same native blur opacity as Acrylic. Their
     // distinction is tint and outline, not a weaker backdrop sample.
     return 1.0;
@@ -7216,7 +7797,7 @@ BYTE PopupBackdropOverlayMaxAlpha() {
 }
 
 bool PopupBackdropCoverEffectEnabled() {
-    if (IsTransparentMaterial()) return false;
+    if (PlayerTransparent() || PlayerClearAcrylic()) return false;
     if (g_settings.compact) return g_settings.compactAlbumBackground;
     if (g_settings.popupBackdropCoverEffect == L"off") {
         return false;
@@ -7226,7 +7807,7 @@ bool PopupBackdropCoverEffectEnabled() {
     }
     // Dark-only remains literal for other materials. Liquid Glass keeps the
     // wash in light mode unless the user explicitly selects Off.
-    if (IsLiquidGlassMaterial() && !IsDarkModeApprox()) {
+    if (PlayerLiquid() && !IsDarkModeApprox()) {
         return true;
     }
     return IsDarkModeApprox();
@@ -7278,13 +7859,14 @@ int PopupCompactFinalHeight() {
 }
 
 winrt::Windows::UI::Color PopupControlCardColor() {
-    if (IsTransparentMaterial()) {
+    if (PlayerMaterial()==L"acrylic") return Color(0,0,0,0);
+    if (PlayerTransparent()) {
         return TransparentMaterialTintColor(
             PopupAccentColor(), IsDarkModeApprox() ? 0x88 : 0x50);
     }
 
     bool dark = IsDarkModeApprox();
-    if (IsLiquidGlassMaterial()) {
+    if (PlayerLiquid()) {
         return dark ? Color(0x52, 0x0C, 0x0E, 0x12)
                     : Color(0x68, 0xFB, 0xFC, 0xFF);
     }
@@ -7304,7 +7886,7 @@ mediax::Brush PopupControlCardBrush() {
 
 bool RefreshTransparentPopupForegroundContrast() {
     bool oldLightForeground = PopupUsesLightForeground();
-    if (!IsTransparentMaterial() || IsDarkModeApprox()) {
+    if (!PlayerNeedsBackdropContrast() || IsDarkModeApprox()) {
         g_transparentPopupForegroundValid = false;
         g_transparentPopupLightForeground = false;
         return PopupUsesLightForeground() != oldLightForeground;
@@ -7340,7 +7922,7 @@ winrt::Windows::UI::Color PopupReadableThemeColor(double lift=0.0, bool forceLig
 winrt::Windows::UI::Color PopupPrimaryTextColor() {
     bool light=PopupUsesLightForeground();
     auto base=light?Color(255,255,255,255):Color(255,0,0,0);
-    auto color=IsTransparentMaterial()?PopupReadableThemeColor():base;
+    auto color=PlayerNeedsBackdropContrast()?PopupReadableThemeColor():base;
     // Cap dark text at 6% linear luminance; preserve its hue while scaling RGB.
     if(!light)for(int i=0;i<64&&ProgressRelativeLuminance(color)>0.06;++i){
         color.R=static_cast<BYTE>(color.R*0.95);
@@ -7488,7 +8070,8 @@ void ApplyPopupTextForegroundFade(double edgeFadeAmount, bool force = false) {
     auto secondary = PopupTextForegroundBrush(PopupSecondaryTextColor(), edgeFadeAmount);
     auto secondarySolid = Brush(PopupSecondaryTextColor());
 
-    if (g_popupXamlTitle) g_popupXamlTitle.Foreground(primary);
+    if (g_popupScroll && g_popupScroll->line) g_popupScroll->line.Foreground(Brush(PopupPrimaryTextColor()));
+    else if (g_popupXamlTitle) g_popupXamlTitle.Foreground(primary);
     if (g_popupXamlOutgoingTitle) g_popupXamlOutgoingTitle.Foreground(primary);
     if (g_popupXamlArtist) g_popupXamlArtist.Foreground(secondary);
     if (g_popupXamlOutgoingArtist) g_popupXamlOutgoingArtist.Foreground(secondary);
@@ -7502,7 +8085,7 @@ void ApplyPopupTextForegrounds(bool edgeFade, bool force = false) {
 
 mediax::Brush PopupTextEdgeFadeBrush(bool leftEdge) {
     auto bg = PopupControlCardColor();
-    if (IsLiquidGlassMaterial()) {
+    if (PlayerLiquid()) {
         bool dark = IsDarkModeApprox();
         bg = dark ? Color(0x28, 0x12, 0x14, 0x1A)
                   : Color(0x50, 0xFB, 0xFC, 0xFF);
@@ -7540,7 +8123,7 @@ double PopupTextClipPadding() {
 }
 
 double PopupTextEdgeFadeWidth() {
-    return IsLiquidGlassMaterial() ? 24.0 : 18.0;
+    return PlayerLiquid() ? 24.0 : 18.0;
 }
 
 void ConfigurePopupTextEdgeFade(Border const& fade,
@@ -7596,8 +8179,9 @@ void SetPopupTextEdgeFadeOpacity(double opacity) {
 }
 
 mediax::Brush PopupBackdropCardTintBrush() {
-    if(g_settings.compact && !IsTransparentMaterial())return Brush(IsLiquidGlassMaterial()&&IsDarkModeApprox()?Color(36,0,0,0):Color(0,0,0,0));
-    if (IsTransparentMaterial()) {
+    if (PlayerMaterial()==L"acrylic") return Brush(Color(0,0,0,0));
+    if(g_settings.compact && !PlayerTransparent())return Brush(PlayerLiquid()&&IsDarkModeApprox()?Color(36,0,0,0):Color(0,0,0,0));
+    if (PlayerTransparent()) {
         return Brush(TransparentMaterialTintColor(
             PopupAccentColor(), IsDarkModeApprox() ? 0x60 : 0x3A));
     }
@@ -7605,15 +8189,15 @@ mediax::Brush PopupBackdropCardTintBrush() {
     bool dark = IsDarkModeApprox();
     bool preserveCompactWash =
         g_settings.compact && PopupBackdropCoverEffectEnabled();
-    if (g_settings.material == L"mica_like") {
-        // Mica-like already carries its theme tint in IslandBackgroundColor().
+    if (PlayerMaterial() == L"mica_like") {
+        // Mica-like already carries its theme tint in IslandBackgroundColor(PlayerMaterial()).
         // A second light-mode white veil makes the expanded surface nearly
         // opaque white and breaks compact-to-expanded material continuity.
         return Brush(Color(0x00, 0x00, 0x00, 0x00));
     }
 
     if (UseOverlayPopupBackdropMaterial()) {
-        if (IsLiquidGlassMaterial()) {
+        if (PlayerLiquid()) {
             if (!dark) {
                 // Uniform transmission over the entire glass face. The old
                 // four-stop veil still produced horizontal zones above the GPU
@@ -7624,12 +8208,6 @@ mediax::Brush PopupBackdropCardTintBrush() {
                                0xFF, 0xFF, 0xFF));
         }
 
-        // Native blur comes from the overlay window itself. Add only a clean
-        // light-mode white veil here so acrylic keeps enough tint without the
-        // compact island inheriting AcrylicBrush's inactive fallback behavior.
-        return Brush(dark ? Color(0x00, 0x00, 0x00, 0x00)
-                          : Color(preserveCompactWash ? 0x68 : 0x8C,
-                                  0xFF, 0xFF, 0xFF));
     }
     // Backdrop and control tints are tuned separately so light mode can stay
     // brighter without making dark mode look washed out. In dark mode this
@@ -7644,7 +8222,7 @@ mediax::Brush PopupBackdropCardTintBrush() {
 }
 
 double PopupPanelCoverOpacityFactor() {
-    if (IsLiquidGlassMaterial()) {
+    if (PlayerLiquid()) {
         return IsDarkModeApprox() ? 0.30 : 0.36;
     }
 
@@ -7654,37 +8232,35 @@ double PopupPanelCoverOpacityFactor() {
 }
 
 mediax::Brush PopupSurfaceBrush() {
-    if (UseOverlayPopupBackdropMaterial()) {
+    if (PlayerClearAcrylic() || UseOverlayPopupBackdropMaterial()) {
         // Let the native overlay window provide the real-time blurred material.
         // The XAML shell itself stays transparent so the clipped overlay can
         // show through cleanly beneath the controls and artwork.
         return Brush(Color(0x00, 0x00, 0x00, 0x00));
     }
-    // C version: extend the compact island material to the expanded surface.
-    // This keeps compact->expanded transitions visually consistent and avoids
-    // mixing DWM backdrop, XAML Acrylic, and extra tint layers.
-    if (g_settings.material == L"mica_like" && !g_settings.compact &&
+    // Mica and solid use the player selection independently of the taskbar.
+    if (PlayerMaterial() == L"mica_like" && !g_settings.compact &&
         !g_settings.sideExpand) {
-        auto color = IslandBackgroundColor();
+        auto color = IslandBackgroundColor(PlayerMaterial());
         // The parent supplies attenuation below 100%, including album wash
         // and highlights. Above 100%, increase the fill's own alpha instead.
         color.A = static_cast<BYTE>(Clamp(static_cast<int>(std::lround(
             color.A * std::max(1.0, MicaUpperBackgroundOpacityScale()))), 0, 255));
         return Brush(color);
     }
-    return IslandBackgroundBrush();
+    return Brush(IslandBackgroundColor(PlayerMaterial()));
 }
 
 mediax::Brush PopupSurfaceStrokeBrush() {
-    if (IsTransparentBorderlessMaterial()) {
+    if (PlayerBorderless()) {
         return Brush(Color(0x00, 0x00, 0x00, 0x00));
     }
-    if (IsTransparentBorderedMaterial()) {
-        return IslandBorderBrush();
+    if (PlayerBordered()) {
+        return IslandBorderBrush(PlayerBorderless());
     }
 
     if (UseOverlayPopupBackdropMaterial()) {
-        if (IsLiquidGlassMaterial()) {
+        if (PlayerLiquid()) {
             return LiquidGlassRimHighlightBrush();
         }
 
@@ -7694,7 +8270,7 @@ mediax::Brush PopupSurfaceStrokeBrush() {
     }
     // Match the compact island outline exactly: the expanded popup surface
     // should use the same subtle theme-aware stroke and no extra DWM border.
-    return IslandBorderBrush();
+    return IslandBorderBrush(PlayerBorderless());
 }
 
 mediax::Brush PopupShadowBrush() {
@@ -7793,6 +8369,10 @@ RECT UnionPopupRects(RECT const& a, RECT const& b) {
     // A tiny pad prevents the animated XAML content from touching the host edge
     // during integer-rounded morph frames. The host remains visually transparent.
     InflateRect(&result, 2, 2);
+    MONITORINFO monitor{sizeof(monitor)};
+    RECT visible{};
+    if (GetMonitorInfoW(MonitorFromWindow(g_taskbarWnd, MONITOR_DEFAULTTONEAREST), &monitor) &&
+        IntersectRect(&visible, &result, &monitor.rcMonitor)) return visible;
     return result;
 }
 
@@ -7911,8 +8491,6 @@ void UnsubclassPopupXamlChildWindow() {
     g_popupXamlChildSubclassed = false;
 }
 
-constexpr int kPopupHiddenParkingX = -32000;
-constexpr int kPopupHiddenParkingY = -32000;
 
 void SetPopupWindowClickThrough(HWND hwnd, bool clickThrough) {
     if (!hwnd || !IsWindow(hwnd)) {
@@ -7933,22 +8511,14 @@ void ParkPopupWindow(HWND hwnd) {
         return;
     }
 
-    SetWindowPos(hwnd,
-                 nullptr,
-                 kPopupHiddenParkingX,
-                 kPopupHiddenParkingY,
-                 1,
-                 1,
-                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER |
-                     SWP_NOCOPYBITS | SWP_NOSENDCHANGING | SWP_HIDEWINDOW);
+    // Hide in place. Moving a live host across monitors can synchronously
+    // dispatch WM_DPICHANGED and re-enter positioning during teardown.
+    ShowWindow(hwnd, SW_HIDE);
 }
 
 void ParkExpandedPopupWindow(HWND hwnd) {
     SetPopupWindowClickThrough(hwnd, true);
     SetPopupWindowClickThrough(g_popupXamlChild, true);
-    if (g_popupXamlChild && IsWindow(g_popupXamlChild)) {
-        MoveWindow(g_popupXamlChild, 0, 0, 1, 1, FALSE);
-    }
     ParkPopupWindow(hwnd);
 }
 
@@ -8030,7 +8600,7 @@ void ApplyPopupBackdrop(HWND hwnd) {
         // C version: the host HWND only carries XAML. All visible material is
         // the same rounded compact-material Border used by the taskbar island.
         // Keep the host HWND visually empty. The only visible outline is the
-        // same XAML IslandBorderBrush() stroke used by the compact island.
+        // same XAML IslandBorderBrush(PlayerBorderless()) stroke used by the compact island.
         SetPopupDwmAttributes(hwnd, kDwmCornerDoNotRound, kDwmBackdropNone, false);
         return;
     }
@@ -8260,7 +8830,7 @@ void PaintExpandedPopup(HWND hwnd, HDC dc) {
 
         HFONT iconFont = EnsurePopupIconFont();
         SelectObject(dc, iconFont);
-        const wchar_t* glyphs[] = {L"\uE892", g_playbackGlyphTransition.Resolve(state.isPlaying, std::chrono::steady_clock::now()) ? L"\uE769" : L"\uE768", L"\uE893"};
+        const wchar_t* glyphs[] = {L"\uE892", ResolvePlaybackGlyph() ? L"\uE769" : L"\uE768", L"\uE893"};
         for (int i = 0; i < 3; ++i) {
             RECT button = PopupButtonRect(i, width, height);
             SetTextColor(dc, primary);
@@ -8375,9 +8945,11 @@ void UpdatePopupTransportButtonGlyph(Border const& surface, bool playing) {
         return;
     }
     if (auto icon = surface.Child().try_as<controls::FontIcon>()) {
-        icon.Glyph(PopupTransportGlyph(surface, playing));
+        auto glyph = PopupTransportGlyph(surface, playing);
+        if (icon.Glyph() != glyph) icon.Glyph(glyph);
     } else if (auto text = surface.Child().try_as<TextBlock>()) {
-        text.Text(PopupTransportGlyph(surface, playing));
+        auto glyph = PopupTransportGlyph(surface, playing);
+        if (text.Text() != glyph) text.Text(glyph);
     }
 }
 
@@ -8418,7 +8990,7 @@ winrt::Windows::UI::Color PopupBrightThemeTint(double minimumBrightness) {
 mediax::Brush LegacyPopupSolidButtonBrush(bool primary, bool hovered) {
     // Use the control card's actual material tint and opacity. The popup's
     // existing blurred backdrop and album wash remain visible through it.
-    if(IsTransparentMaterial()){auto tint=PopupBrightThemeTint(0.74);tint.A=IsDarkModeApprox()?150:132;return Brush(tint);}
+    if(PlayerTransparent()){auto tint=PopupBrightThemeTint(0.74);tint.A=IsDarkModeApprox()?150:132;return Brush(tint);}
     if (!hovered) return PopupControlCardBrush();
     auto tint = PopupControlCardColor();
     tint.A = static_cast<BYTE>(std::min(255,
@@ -8430,7 +9002,7 @@ mediax::Brush LegacyPopupSolidButtonWashBrush(bool hovered) {
     // A separate translucent wash lifts the material without replacing it.
     // Use a softened album color; keep the center quiet for incident lighting.
     bool dark = IsDarkModeApprox();
-    auto tint = IsTransparentMaterial()?PopupBrightThemeTint(0.76):LerpArtworkColor(PopupAccentColor(),
+    auto tint = PlayerTransparent()?PopupBrightThemeTint(0.76):LerpArtworkColor(PopupAccentColor(),
         Color(0xFF, 255, 255, 255), dark ? 0.65 : 0.85);
     mediax::LinearGradientBrush brush;
     brush.StartPoint({0.15f, 0.0f});
@@ -8458,7 +9030,7 @@ mediax::Brush LegacyPopupSolidButtonBrightnessBrush(bool hovered) {
     // for hover. This veil affects only the button silhouette.
     BYTE alpha = IsDarkModeApprox() ? (hovered ? 184 : 132)
                                     : (hovered ? 142 : 92);
-    auto tint=IsTransparentMaterial()?PopupBrightThemeTint(0.84):Color(255,255,255,255);
+    auto tint=PlayerTransparent()?PopupBrightThemeTint(0.84):Color(255,255,255,255);
     tint.A=alpha;return Brush(tint);
 }
 
@@ -8472,7 +9044,7 @@ mediax::Brush LegacyPopupSolidButtonRimBrush() {
             color.A = static_cast<BYTE>(std::min(255,
                 std::max(IsDarkModeApprox() ? 96 : 112,
                          static_cast<int>(color.A) + 24)));
-            if(IsTransparentMaterial()){auto tint=PopupBrightThemeTint(0.84);tint.A=color.A;color=tint;}
+            if(PlayerTransparent()){auto tint=PopupBrightThemeTint(0.84);tint.A=color.A;color=tint;}
             stop.Color(color);
         }
     }
@@ -8885,6 +9457,7 @@ void UpdatePopupButtonLens(Border const& surface, Grid const& host,
             position=g_popupXamlRoot.TransformToVisual(host).TransformPoint(rootPosition);
             active=position.X>-60 && position.X<82 && position.Y>-60 && position.Y<82;
         }
+        active = active && g_settings.interactionLighting;
         layer.Opacity(active?1.0:0.0);
         if(active) {
             winrt::com_ptr<IBufferByteAccess> access;
@@ -8901,8 +9474,8 @@ void UpdatePopupButtonLens(Border const& surface, Grid const& host,
                 double t=Clamp((distance-3.0)/57.0,0.0,1.0);
                 double falloff=1.0-t*t*(3.0-2.0*t);
                 BYTE alpha=static_cast<BYTE>(std::lround((IsDarkModeApprox()?155.0:215.0)*falloff));
-                bool matteHover=IsTransparentMaterial()&&!IsDarkModeApprox()&&!PopupUsesLightForeground();
-                auto tint=IsTransparentMaterial()?PopupBrightThemeTint(0.86):Color(255,255,255,255);
+                bool matteHover=PlayerTransparent()&&!IsDarkModeApprox()&&!PopupUsesLightForeground();
+                auto tint=PlayerTransparent()?PopupBrightThemeTint(0.86):Color(255,255,255,255);
                 if(matteHover){
                     double h,s,v;ColorToHsv(PopupAccentColor(),h,s,v);
                     tint=ColorFromHsv(h,std::min(s,0.18),0.16);
@@ -9075,8 +9648,7 @@ void ApplyPopupButtonVisual(Border const& surface,
     surface.BorderThickness({0, 0, 0, 0});
     surface.BorderBrush(Brush(Color(0x00, 0x00, 0x00, 0x00)));
 
-    bool playing = g_playbackGlyphTransition.Resolve(SnapshotMediaProgress().isPlaying,
-        std::chrono::steady_clock::now());
+    bool playing = ResolvePlaybackGlyph();
     if (PopupButtonStyleIs(L"solid_material")) {
         ApplyLegacyPopupSolidButton(surface, primary, hovered, playing);
         return;
@@ -9179,7 +9751,8 @@ void ApplyPopupButtonVisual(Border const& surface,
         icon.Margin({0, 0, 0, 0});
         icon.HorizontalAlignment(HorizontalAlignment::Center);
         icon.VerticalAlignment(VerticalAlignment::Center);
-        icon.Glyph(PopupTransportGlyph(surface, playing));
+        auto glyph = PopupTransportGlyph(surface, playing);
+        if (icon.Glyph() != glyph) icon.Glyph(glyph);
         icon.Foreground(foreground);
         icon.FontFamily(mediax::FontFamily(L"Segoe Fluent Icons"));
         icon.FontSize(fontSize);
@@ -9193,7 +9766,8 @@ void ApplyPopupButtonVisual(Border const& surface,
         text.HorizontalAlignment(HorizontalAlignment::Stretch);
         text.VerticalAlignment(VerticalAlignment::Center);
         text.TextAlignment(xaml::TextAlignment::Center);
-        text.Text(PopupTransportGlyph(surface, playing));
+        auto glyph = PopupTransportGlyph(surface, playing);
+        if (text.Text() != glyph) text.Text(glyph);
         text.Foreground(foreground);
         text.FontFamily(mediax::FontFamily(L"Segoe Fluent Icons"));
         text.FontSize(fontSize);
@@ -9221,7 +9795,10 @@ void PaintPlaybackGlyph(bool playing) {
                 TextBlock icon{nullptr};
                 if (auto button = element.try_as<Button>()) icon = button.Content().try_as<TextBlock>();
                 else if (auto border = element.try_as<Border>()) icon = border.Child().try_as<TextBlock>();
-                if (icon) icon.Text(playing ? L"\uE769" : L"\uE768");
+                if (icon) {
+                    auto glyph = playing ? L"\uE769" : L"\uE768";
+                    if (icon.Text() != glyph) icon.Text(glyph);
+                }
             }
         }
     }
@@ -9377,21 +9954,22 @@ Border MakePopupXamlButton(const wchar_t* name, void (*onClick)(), bool primary 
         motion->translate = buttonTranslate;
         motion->direction = motionDirection;
     }
-    surface.PointerEntered([](auto const& sender, input::PointerRoutedEventArgs const& args) {
+    auto& events = *g_popupControls.emplace_back(std::make_unique<ControlHandlers>());
+    events.pointer.entered = surface.PointerEntered(winrt::auto_revoke, [](auto const& sender, input::PointerRoutedEventArgs const& args) {
         if (auto border = sender.template try_as<Border>()) {
             ApplyPopupButtonVisual(border, true);
             UpdatePopupButtonPointer(border,args);
         }
     });
-    surface.PointerMoved([](auto const& sender, input::PointerRoutedEventArgs const& args) {
+    events.moved = surface.PointerMoved(winrt::auto_revoke, [](auto const& sender, input::PointerRoutedEventArgs const& args) {
         if(auto border=sender.template try_as<Border>()) UpdatePopupButtonPointer(border,args);
     });
-    surface.PointerExited([](auto const& sender, input::PointerRoutedEventArgs const&) {
+    events.pointer.exited = surface.PointerExited(winrt::auto_revoke, [](auto const& sender, input::PointerRoutedEventArgs const&) {
         if (auto border = sender.template try_as<Border>()) {
             ApplyPopupButtonVisual(border, false);
         }
     });
-    surface.PointerPressed([motion, motionDirection](auto const& sender, input::PointerRoutedEventArgs const& args) {
+    events.pointer.pressed = surface.PointerPressed(winrt::auto_revoke, [motion, motionDirection](auto const& sender, input::PointerRoutedEventArgs const& args) {
         auto border = sender.template try_as<Border>();
         auto point = args.GetCurrentPoint(border);
         if (!point.Properties().IsLeftButtonPressed()) {
@@ -9415,7 +9993,7 @@ Border MakePopupXamlButton(const wchar_t* name, void (*onClick)(), bool primary 
         BeginPopupButtonPress(motion);
         args.Handled(true);
     });
-    surface.PointerReleased([onClick, primary, motion, motionDirection](auto const& sender, input::PointerRoutedEventArgs const& args) {
+    events.pointer.released = surface.PointerReleased(winrt::auto_revoke, [onClick, primary, motion, motionDirection](auto const& sender, input::PointerRoutedEventArgs const& args) {
         if (motion && motion->rejectionPressActive) {
             motion->rejectionPressActive = false;
             if (auto border = sender.template try_as<Border>()) {
@@ -9434,7 +10012,7 @@ Border MakePopupXamlButton(const wchar_t* name, void (*onClick)(), bool primary 
         if (border) {
             border.ReleasePointerCapture(args.Pointer());
             border.Opacity(1.0);
-            ApplyPopupButtonVisual(border);
+            UpdatePopupButtonPointer(border, args);
         }
         bool releaseInside = false;
         if (auto element = sender.template try_as<FrameworkElement>()) {
@@ -9458,13 +10036,13 @@ Border MakePopupXamlButton(const wchar_t* name, void (*onClick)(), bool primary 
         } else if (motionDirection != 0 && !state.hasSession) {
             TriggerPopupTransportNavigationFailure(motion);
         } else {
-            if (primary) ArmPlaybackGlyphTransition(state.isPlaying);
+            if (primary) ArmPlaybackGlyphTransition();
             EndPopupButtonPress(motion, true);
             onClick();
         }
         args.Handled(true);
     });
-    surface.PointerCanceled([motion](auto const& sender, input::PointerRoutedEventArgs const&) {
+    events.pointer.canceled = surface.PointerCanceled(winrt::auto_revoke, [motion](auto const& sender, input::PointerRoutedEventArgs const&) {
         if (motion && motion->rejectionPressActive) {
             motion->rejectionPressActive = false;
             return;
@@ -9479,7 +10057,7 @@ Border MakePopupXamlButton(const wchar_t* name, void (*onClick)(), bool primary 
         }
         EndPopupButtonPress(motion, false);
     });
-    surface.PointerCaptureLost([motion](auto const& sender, input::PointerRoutedEventArgs const&) {
+    events.pointer.captureLost = surface.PointerCaptureLost(winrt::auto_revoke, [motion](auto const& sender, input::PointerRoutedEventArgs const&) {
         if (motion && motion->rejectionPressActive) {
             motion->rejectionPressActive = false;
             return;
@@ -9512,7 +10090,7 @@ void ApplyPopupXamlTheme(bool force = false) {
     if (!force && g_popupXamlThemeValid &&
         g_popupXamlThemeDark == dark &&
         g_popupXamlThemeLightForeground == lightForeground &&
-        g_popupXamlThemeMaterial == g_settings.material &&
+        g_popupXamlThemeMaterial == PlayerMaterial() &&
         g_popupXamlThemeButtonStyle == g_settings.popupButtonStyle &&
         g_popupXamlThemeShadowDepth == PopupShadowDepth() &&
         g_popupXamlThemeShadowOpacity == PopupShadowOpacityPercent()) {
@@ -9521,7 +10099,7 @@ void ApplyPopupXamlTheme(bool force = false) {
     g_popupXamlThemeValid = true;
     g_popupXamlThemeDark = dark;
     g_popupXamlThemeLightForeground = lightForeground;
-    g_popupXamlThemeMaterial = g_settings.material;
+    g_popupXamlThemeMaterial = PlayerMaterial();
     g_popupXamlThemeButtonStyle = g_settings.popupButtonStyle;
     g_popupXamlThemeShadowDepth = PopupShadowDepth();
     g_popupXamlThemeShadowOpacity = PopupShadowOpacityPercent();
@@ -9530,9 +10108,9 @@ void ApplyPopupXamlTheme(bool force = false) {
         g_popupXamlShadow.BorderThickness({0, 0, 0, 0});
     }
     if (g_popupXamlBackdrop) {
-        g_popupShellStyle.Background(g_settings.compact&&(IsLiquidGlassMaterial()||IsTransparentMaterial())?Brush(Color(0,0,0,0)):PopupSurfaceBrush());
+        g_popupShellStyle.Background(g_settings.compact&&(PlayerLiquid()||PlayerTransparent())?Brush(Color(0,0,0,0)):PopupSurfaceBrush());
         bool useNativeHighlightStroke =
-            !IsLiquidGlassMaterial() && !IsTransparentBorderlessMaterial();
+            !PlayerLiquid() && !PlayerBorderless();
         g_popupShellStyle.BorderThickness(
             useNativeHighlightStroke
                 ? (g_settings.compact
@@ -9540,9 +10118,9 @@ void ApplyPopupXamlTheme(bool force = false) {
                        : Thickness{1.0, 1.0, 1.0, 1.0})
                 : Thickness{0.0, 0.0, 0.0, 0.0});
         g_popupShellStyle.BorderBrush(
-            IsTransparentBorderedMaterial()
-                ? IslandBorderBrush()
-                : (useNativeHighlightStroke ? PopupAlbumArtStrokeBrush()
+            PlayerBordered()
+                ? IslandBorderBrush(PlayerBorderless())
+                : (useNativeHighlightStroke ? PopupAlbumArtStrokeBrush(false,true)
                                             : PopupSurfaceStrokeBrush()));
         InitializePopupCompositionShadow();
     }
@@ -9557,7 +10135,7 @@ void ApplyPopupXamlTheme(bool force = false) {
     if (g_popupXamlBackdropRimHighlight) {
         g_popupXamlBackdropRimHighlight.Background(Brush(Color(0x00, 0x00, 0x00, 0x00)));
         g_popupXamlBackdropRimHighlight.BorderBrush(LiquidGlassRimHighlightBrush());
-        g_popupXamlBackdropRimHighlight.BorderThickness(IsLiquidGlassMaterial()
+        g_popupXamlBackdropRimHighlight.BorderThickness(PlayerLiquid()
                                                             ? Thickness{1.0, 1.0, 1.0, 1.0}
                                                             : Thickness{0.0, 0.0, 0.0, 0.0});
     }
@@ -9567,7 +10145,7 @@ void ApplyPopupXamlTheme(bool force = false) {
         g_popupXamlBackdropFresnelRim.BorderBrush(
             LiquidGlassFresnelOuterRimBrush());
         g_popupXamlBackdropFresnelRim.BorderThickness(
-            IsLiquidGlassMaterial() ? Thickness{0.65, 0.65, 0.65, 0.65}
+            PlayerLiquid() ? Thickness{0.65, 0.65, 0.65, 0.65}
                                     : Thickness{0.0, 0.0, 0.0, 0.0});
     }
     if (g_popupXamlDropShadow) {
@@ -9578,7 +10156,7 @@ void ApplyPopupXamlTheme(bool force = false) {
         g_popupXamlDropShadow.Color(Color(0xFF, 0x00, 0x00, 0x00));
     }
     if (g_popupXamlArtFrame) {
-        g_popupXamlArtFrame.BorderThickness(IsLiquidGlassMaterial()
+        g_popupXamlArtFrame.BorderThickness(PlayerLiquid()
                                                 ? Thickness{1.35, 1.35, 1.35, 1.35}
                                                 : Thickness{1.2, 1.2, 1.2, 1.2});
         g_popupXamlArtFrame.BorderBrush(PopupAlbumArtStrokeBrush(true));
@@ -9651,7 +10229,7 @@ void ApplyPopupDynamicAccentVisuals() {
     auto accent = PopupAccentColor();
     auto accentBrush = Brush(accent);
     bool dark = IsDarkModeApprox();
-    if(g_popupXamlProgressTrack && dark && IsTransparentMaterial()){
+    if(g_popupXamlProgressTrack && dark && PlayerTransparent()){
         // Use the displayed (transitioned) accent so the trough follows cover changes.
         auto tint=LerpArtworkColor(PopupBrightThemeTint(0.74),Color(255,0,0,0),0.22);
         tint.A=0x2A;
@@ -9660,7 +10238,7 @@ void ApplyPopupDynamicAccentVisuals() {
     if (g_popupXamlArtFrame) {
         g_popupXamlArtFrame.BorderBrush(PopupAlbumArtStrokeBrush(true));
     }
-    if (g_settings.compact || IsTransparentMaterial()) {
+    if (g_settings.compact || PlayerTransparent()) {
         if (g_popupXamlBackdropTint) {
             g_popupXamlBackdropTint.Background(PopupBackdropCardTintBrush());
         }
@@ -9926,7 +10504,7 @@ void UpdatePopupBackgroundPointerLights() {
     if(!g_settings.feedbackAnimation)g_popupBackgroundRipples.clear();
     std::erase_if(g_popupBackgroundRipples,[&](auto const& r){return now-r.started>=std::chrono::seconds(1);});
     POINT cursor{};RECT client{};
-    bool valid=g_popupXamlChild && GetCursorPos(&cursor) && ScreenToClient(g_popupXamlChild,&cursor) &&
+    bool valid=g_settings.interactionLighting && g_popupXamlChild && GetCursorPos(&cursor) && ScreenToClient(g_popupXamlChild,&cursor) &&
         GetClientRect(g_popupXamlChild,&client) && client.right>0 && client.bottom>0;
     if (!g_popupPointerLightCaches) g_popupPointerLightCaches.emplace();
     auto& caches = *g_popupPointerLightCaches;
@@ -9960,19 +10538,19 @@ void UpdatePopupBackgroundPointerLights() {
                     cache.rimBrush.Stretch(mediax::Stretch::Fill);
 
             }
-            auto hoverTint=IsTransparentMaterial()?PopupBrightThemeTint(0.86):Color(255,255,255,255);
-            if(IsTransparentMaterial() && index<2){
+            auto hoverTint=PlayerTransparent()?PopupBrightThemeTint(0.86):Color(255,255,255,255);
+            if(PlayerTransparent() && index<2){
                 double h,s,v,sourceH,sourceS,sourceV;
                 ColorToHsv(hoverTint,h,s,v);ColorToHsv(PopupAccentColor(),sourceH,sourceS,sourceV);
                 // Background lighting keeps more chroma, without coloring neutral covers.
                 hoverTint=ColorFromHsv(h,std::max(s,std::min(sourceS,0.40)),v);
             }
             std::array<double,4> lightChannels{double(hoverTint.B),double(hoverTint.G),double(hoverTint.R),255.0};
-            auto rimTint=IsTransparentMaterial()?PopupBrightThemeTint(0.86):(index==2&&g_settings.compact)?PopupAccentColor():Color(255,255,255,255);
-            double brighten=!IsTransparentMaterial()&&index==2&&g_settings.compact?0.35:0.0;
+            auto rimTint=PlayerTransparent()?PopupBrightThemeTint(0.86):(index==2&&g_settings.compact)?PopupAccentColor():Color(255,255,255,255);
+            double brighten=!PlayerTransparent()&&index==2&&g_settings.compact?0.35:0.0;
             auto packed=[](winrt::Windows::UI::Color c){return double((unsigned(c.R)<<16)|(unsigned(c.G)<<8)|c.B);};
-            std::array<double,9> key{width,height,point.X,point.Y,double(valid),packed(hoverTint),packed(rimTint),double(IsDarkModeApprox()),double(g_settings.compact)+2.0*double(IsTransparentMaterial())};
-            bool lightFullGlass=IsLiquidGlassMaterial()&&!g_settings.compact&&!IsDarkModeApprox();
+            std::array<double,9> key{width,height,point.X,point.Y,double(valid),packed(hoverTint),packed(rimTint),double(IsDarkModeApprox()),double(g_settings.compact)+2.0*double(PlayerTransparent())};
+            bool lightFullGlass=PlayerLiquid()&&!g_settings.compact&&!IsDarkModeApprox();
             bool repaint=!cache.valid||cache.key!=key||cache.art!=g_popupLiquidWashCurrent||hasRipples;
             if(repaint) {
                 winrt::com_ptr<IBufferByteAccess> access;
@@ -9999,7 +10577,7 @@ void UpdatePopupBackgroundPointerLights() {
                     double noise=((noiseKey>>22u)^noiseKey)%1024/1024.0-0.5;
                     double a=Clamp(alpha,0.0,120.0);
                     for(int c=0;c<4;++c)pixels[(y*w+x)*4+c]=static_cast<BYTE>(Clamp(std::lround(lightChannels[c]*a/255.0+noise),0L,255L));
-                    double rimAlpha=(valid?(index==2&&IsTransparentMaterial()?(IsDarkModeApprox()?190.0:210.0):(IsDarkModeApprox()?140.0:175.0))*PopupBackgroundPointerFalloff(distance):0);
+                    double rimAlpha=(valid?(index==2&&PlayerTransparent()?(IsDarkModeApprox()?190.0:210.0):(IsDarkModeApprox()?140.0:175.0))*PopupBackgroundPointerFalloff(distance):0);
                     if(lightFullGlass)rimAlpha=std::min(255.0,rimAlpha*1.35);
                     rimPixels[(y*w+x)*4]=static_cast<BYTE>(Clamp(std::lround((rimTint.B+(255-rimTint.B)*brighten)*rimAlpha/255.0+noise),0L,255L));
                     rimPixels[(y*w+x)*4+1]=static_cast<BYTE>(Clamp(std::lround((rimTint.G+(255-rimTint.G)*brighten)*rimAlpha/255.0+noise),0L,255L));
@@ -10189,7 +10767,7 @@ void InitializePopupCompositionShadow() {
         // Transparent surfaces should read as part of the backdrop, not as an
         // elevated opaque card. Remove both ThemeShadow and its simulated Z
         // thickness for the bordered and borderless transparent variants.
-        if (IsTransparentMaterial()) {
+        if (PlayerTransparent()) {
             g_popupShellPaths[0].Shadow(mediax::Shadow{nullptr});
             g_popupXamlBackdrop.Translation(
                 winrt::Windows::Foundation::Numerics::float3{0.0f, 0.0f, 0.0f});
@@ -10262,6 +10840,7 @@ void ResetPopupXamlElementState() {
     g_popupPanelProjectionKey = {};
     g_popupXamlPanelScale = nullptr;
     g_popupXamlPanelTranslate = nullptr;
+    g_popupArtworkTaps = {};
     g_popupXamlArtFrame = nullptr;
     g_popupXamlArtOuterRim = nullptr;
     g_popupXamlArtScale = nullptr;
@@ -10270,6 +10849,7 @@ void ResetPopupXamlElementState() {
     g_popupXamlArt = nullptr;
     g_popupXamlPlaybackContent = nullptr;
     g_popupXamlPlaybackContentScale = nullptr;
+    g_popupScroll.reset();
     g_popupXamlTitleHost = nullptr;
     g_popupXamlArtistHost = nullptr;
     g_popupXamlOutgoingTitleHost = nullptr;
@@ -10352,6 +10932,1148 @@ void ResetPopupXamlElementState() {
     g_popupXamlThemeButtonStyle.clear();
     g_popupXamlThemeShadowDepth = -1;
     g_popupXamlThemeShadowOpacity = -1;
+}
+
+bool GetElementScreenRect(FrameworkElement const& element, RECT& result);
+
+struct SourceWindowSearch {
+    std::wstring id;
+    std::wstring executable;
+    HWND foreground = nullptr;
+    HWND best = nullptr;
+    int score = 0;
+};
+
+std::wstring RegisteredSourceExecutable(std::wstring const& id) {
+    if (id.empty() || id.find_first_of(L"\\/:") != std::wstring::npos) return {};
+    winrt::com_ptr<IShellItem2> item;
+    auto name = L"shell:AppsFolder\\" + id;
+    if (FAILED(SHCreateItemFromParsingName(name.c_str(), nullptr, IID_PPV_ARGS(item.put())))) return {};
+    PWSTR target = nullptr;
+    if (FAILED(item->GetString(PKEY_Link_TargetParsingPath, &target))) return {};
+    std::wstring result(target ? target : L"");
+    CoTaskMemFree(target);
+    return result;
+}
+
+BOOL CALLBACK MatchSourceWindow(HWND window, LPARAM parameter) {
+    auto& search = *reinterpret_cast<SourceWindowSearch*>(parameter);
+    if (!IsWindowVisible(window) || (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW))
+        return TRUE;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    if (!pid || pid == GetCurrentProcessId()) return TRUE;
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked)
+        return TRUE;
+
+    // A window-specific ID distinguishes shell-hosted apps and browser profiles.
+    int score = 0;
+    winrt::com_ptr<IPropertyStore> properties;
+    constexpr PROPERTYKEY appIdKey{{0x9f4c2855,0x9f79,0x4b39,{0xa8,0xd0,0xe1,0xd4,0x2d,0xe1,0xd5,0xf3}},5};
+    if (SUCCEEDED(SHGetPropertyStoreForWindow(window, IID_PPV_ARGS(properties.put())))) {
+        PROPVARIANT id{};
+        bool differentApp = false;
+        if (SUCCEEDED(properties->GetValue(appIdKey, &id)) && id.vt == VT_LPWSTR &&
+            id.pwszVal && *id.pwszVal) {
+            if (!_wcsicmp(search.id.c_str(), id.pwszVal)) score = 3;
+            else differentApp = !search.executable.empty();
+        }
+        PropVariantClear(&id);
+        if (differentApp) return TRUE;
+    }
+    if (!score) {
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (process) {
+            wchar_t id[256]{};
+            UINT32 length = ARRAYSIZE(id);
+            if (GetApplicationUserModelId(process, &length, id) == ERROR_SUCCESS &&
+                !_wcsicmp(search.id.c_str(), id)) score = 2;
+            std::unique_ptr<wchar_t[]> buffer(new (std::nothrow) wchar_t[32768]);
+            auto path = buffer.get();
+            DWORD chars = 32768;
+            if (!score && path && QueryFullProcessImageNameW(process, 0, path, &chars) &&
+                (!_wcsicmp(search.id.c_str(), path) ||
+                 !_wcsicmp(search.id.c_str(), PathFindFileNameW(path)) ||
+                 !_wcsicmp(search.executable.c_str(), path))) score = 1;
+            CloseHandle(process);
+        }
+    }
+    if (!score) return TRUE;
+    // An Electron process can also own a visible utility window. Prefer
+    // the unowned top-level window with normal caption controls.
+    wchar_t caption[256]{};
+    GetWindowTextW(window, caption, ARRAYSIZE(caption));
+    std::wstring_view file = PathFindFileNameW(search.executable.c_str());
+    auto appName = file.substr(0, file.find_last_of(L'.'));
+    bool mainCaption = !appName.empty() && wcslen(caption) == appName.size() &&
+                       !_wcsnicmp(caption, appName.data(), appName.size());
+    score = score * 32 + (GetWindow(window, GW_OWNER) ? 0 : 8) +
+            ((GetWindowLongPtrW(window, GWL_STYLE) & WS_MINIMIZEBOX) ? 4 : 0) +
+            (mainCaption ? 2 : 0) + (window == search.foreground ? 1 : 0);
+    // Z order changes on every minimize. Keep equivalent candidates stable.
+    if (score > search.score || (score == search.score &&
+        reinterpret_cast<UINT_PTR>(window) < reinterpret_cast<UINT_PTR>(search.best))) {
+        search.score = score;
+        search.best = window;
+    }
+    return TRUE;
+}
+
+void FinishCloseExpandedPopup(HWND hwnd);
+
+// Explorer may temporarily own the foreground while the island handles input.
+HWND g_lastArtworkForeground = nullptr;
+bool IsArtworkInputWindow(HWND window) {
+    return window && (window == g_expandedPopup || window == g_taskbarWnd ||
+                      GetAncestor(window, GA_ROOT) == g_taskbarWnd);
+}
+
+using PlayerParts = std::array<RECT, 3>; // cover, title, secondary line
+struct PlayerLayout {
+    HWND player{};
+    DWORD pid{};
+    LONG width{};
+    LONG caption{};
+    PlayerParts parts{};
+    std::wstring title, artist;
+};
+std::mutex g_playerLayoutMutex;
+PlayerLayout g_playerLayout;
+std::atomic_uint g_playerLayoutRequest{};
+constexpr UINT kPlayerMorphStarted = WM_APP + 0x497;
+
+struct PlayerMetadata {
+    std::wstring id, title, artist;
+};
+
+// A custom-drawn player may expose no controls at all. Only pair an
+// unambiguous adjacent text pair with a nearby square image. Never match
+// a library row by title alone.
+bool MatchPlayerParts(const RECT& client, const std::vector<RECT>& covers,
+                      const std::vector<RECT>& titles, const std::vector<RECT>& artists,
+                      PlayerParts& parts) {
+    bool matched = false;
+    auto inside = [&](RECT r) {
+        return !IsRectEmpty(&r) && r.left >= client.left && r.top >= client.top &&
+               r.right <= client.right && r.bottom <= client.bottom;
+    };
+    for (RECT title : titles) for (RECT artist : artists) {
+        LONG h = title.bottom - title.top;
+        if (!inside(title) || !inside(artist) || h < 6 || artist.top < title.bottom-2 ||
+            artist.top-title.bottom > h || artist.bottom-artist.top > h*2 ||
+            std::abs(artist.left-title.left) > 2*h) continue;
+        for (RECT cover : covers) {
+            LONG w = cover.right-cover.left;
+            if (!inside(cover) || w < h*3/2 || w > h*8 ||
+                std::abs(cover.bottom-cover.top-w) > w/5 ||
+                cover.right > std::min(title.left,artist.left) ||
+                title.left-cover.right > h*3 ||
+                std::abs((cover.top+cover.bottom)-(title.top+artist.bottom)) > 2*h)
+                continue;
+            if (matched) return false;
+            parts = {cover,title,artist};
+            for (auto& r : parts) OffsetRect(&r,-client.left,-client.top);
+            matched = true;
+        }
+    }
+    return matched;
+}
+
+// UI Automation and DWM use physical screen pixels. Our worker threads
+// have no XAML context and must not inherit system-DPI virtualization.
+struct PlayerDpiScope {
+    DPI_AWARENESS_CONTEXT previous =
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    ~PlayerDpiScope() {
+        if (previous) SetThreadDpiAwarenessContext(previous);
+    }
+};
+
+PlayerLayout ReadPlayerLayout(const PlayerMetadata& track) {
+    PlayerDpiScope dpiScope;
+    PlayerLayout layout{};
+    if (track.id.empty() || LooksLikeBrowserMediaSource(track.id)) return {};
+    SourceWindowSearch search{track.id, RegisteredSourceExecutable(track.id), nullptr};
+    EnumWindows(MatchSourceWindow, reinterpret_cast<LPARAM>(&search));
+    layout.player = search.best;
+    if (!layout.player || !IsIconic(layout.player) ||
+        !GetWindowThreadProcessId(layout.player,&layout.pid)) return {};
+    layout.title = track.title;
+    layout.artist = track.artist;
+    winrt::com_ptr<IUIAutomation> ui;
+    winrt::check_hresult(CoCreateInstance(CLSID_CUIAutomation8, nullptr,
+        CLSCTX_INPROC_SERVER, IID_PPV_ARGS(ui.put())));
+    if (auto options = ui.try_as<IUIAutomation2>()) {
+        options->put_ConnectionTimeout(250);
+        options->put_TransactionTimeout(250);
+    }
+    using Element = winrt::com_ptr<IUIAutomationElement>;
+    Element root;
+    winrt::check_hresult(ui->ElementFromHandle(layout.player, root.put()));
+    auto byString = [&](PROPERTYID key, const wchar_t* id) {
+        winrt::com_ptr<IUIAutomationCondition> condition;
+        VARIANT value{};
+        value.vt = VT_BSTR;
+        value.bstrVal = SysAllocString(id);
+        if (!value.bstrVal) throw std::bad_alloc();
+        HRESULT hr = ui->CreatePropertyCondition(key,
+                                                 value, condition.put());
+        VariantClear(&value);
+        winrt::check_hresult(hr);
+        return condition;
+    };
+    auto byId = [&](const wchar_t* id) { return byString(UIA_AutomationIdPropertyId,id); };
+    auto find = [&](const Element& parent, const wchar_t* id) {
+        Element child;
+        if (parent) parent->FindFirst(TreeScope_Descendants, byId(id).get(), child.put());
+        return child;
+    };
+    auto bounds = [](const Element& element) {
+        RECT rect{};
+        if (element) element->get_CurrentBoundingRectangle(&rect);
+        return rect;
+    };
+    if (!root) return {};
+    // Use one cached query for unknown players. Minimized HWNDs can have
+    // an empty root, so accept a full-size content child as the origin.
+    if (_wcsicmp(track.id.c_str(), L"AppleInc.AppleMusicWin_nzyj5cx40ttqa!App")) {
+        if (track.title.empty() || track.artist.empty() || track.artist == track.title) return {};
+        RECT client = bounds(root);
+        if (IsRectEmpty(&client) || client.right-client.left < 180) {
+            winrt::com_ptr<IUIAutomationTreeWalker> walker;
+            Element child;
+            if (FAILED(ui->get_RawViewWalker(walker.put())) || !walker) return {};
+            walker->GetFirstChildElement(root.get(),child.put());
+            for (int i=0; child && i<8; ++i) {
+                RECT r = bounds(child);
+                if (r.right-r.left >= 180 && r.bottom-r.top >= 100) { client=r; break; }
+                Element next;
+                walker->GetNextSiblingElement(child.get(),next.put());
+                child = std::move(next);
+            }
+        }
+        if (IsRectEmpty(&client) || client.right-client.left < 180) {
+            // Native providers can expose only descendants when iconic.
+            // Use the actual iconic client origin, not a fixed -32000 offset.
+            POINT origin{};
+            WINDOWPLACEMENT placement{sizeof(placement)};
+            if (!ClientToScreen(layout.player,&origin) ||
+                !GetWindowPlacement(layout.player,&placement)) return {};
+            RECT restored = placement.rcNormalPosition;
+            if (placement.flags & WPF_RESTORETOMAXIMIZED) {
+                MONITORINFO mi{sizeof(mi)};
+                if (!GetMonitorInfoW(MonitorFromWindow(layout.player,MONITOR_DEFAULTTONEAREST),&mi))
+                    return {};
+                restored = mi.rcWork;
+            }
+            DWORD style = GetWindowLongW(layout.player,GWL_STYLE);
+            if ((style & WS_CAPTION) == WS_CAPTION) {
+                // A native child reports client coordinates. DWM includes
+                // the title bar in the restored window thumbnail.
+                RECT frame{};
+                if (AdjustWindowRectExForDpi(&frame,style & ~WS_MINIMIZE,FALSE,
+                    GetWindowLongW(layout.player,GWL_EXSTYLE),GetDpiForWindow(layout.player)))
+                    layout.caption = std::max(0L,frame.left-frame.top);
+            }
+            client = {origin.x,origin.y,origin.x+restored.right-restored.left,
+                      origin.y+restored.bottom-restored.top};
+        }
+        layout.width = client.right-client.left;
+        auto title = byString(UIA_NamePropertyId,track.title.c_str());
+        auto artist = byString(UIA_NamePropertyId,track.artist.c_str());
+        VARIANT type{};
+        type.vt = VT_I4;
+        type.lVal = UIA_ImageControlTypeId;
+        winrt::com_ptr<IUIAutomationCondition> image, text, any;
+        winrt::check_hresult(ui->CreatePropertyCondition(UIA_ControlTypePropertyId,type,image.put()));
+        winrt::check_hresult(ui->CreateOrCondition(title.get(),artist.get(),text.put()));
+        // Some accessibility providers expose a named pane instead of an image.
+        auto coverName = byString(UIA_NamePropertyId,L"cover");
+        auto coverLabel = byString(UIA_NamePropertyId,L"封面");
+        winrt::com_ptr<IUIAutomationCondition> labels, art;
+        winrt::check_hresult(ui->CreateOrCondition(coverName.get(),coverLabel.get(),labels.put()));
+        winrt::check_hresult(ui->CreateOrCondition(image.get(),labels.get(),art.put()));
+        winrt::check_hresult(ui->CreateOrCondition(art.get(),text.get(),any.put()));
+        winrt::com_ptr<IUIAutomationCacheRequest> cache;
+        winrt::check_hresult(ui->CreateCacheRequest(cache.put()));
+        cache->AddProperty(UIA_BoundingRectanglePropertyId);
+        cache->AddProperty(UIA_NamePropertyId);
+        cache->AddProperty(UIA_ControlTypePropertyId);
+        winrt::com_ptr<IUIAutomationElementArray> nodes;
+        root->FindAllBuildCache(TreeScope_Descendants,any.get(),cache.get(),nodes.put());
+        int n = 0;
+        if (!nodes || FAILED(nodes->get_Length(&n)) || n<3 || n>256) return {};
+        std::vector<RECT> covers,titles,artists;
+        for (int i=0; i<n; ++i) {
+            Element node;
+            nodes->GetElement(i,node.put());
+            RECT r{};
+            CONTROLTYPEID kind{};
+            if (!node || FAILED(node->get_CachedBoundingRectangle(&r)) || IsRectEmpty(&r) ||
+                FAILED(node->get_CachedControlType(&kind))) continue;
+            if (kind == UIA_ImageControlTypeId) covers.push_back(r);
+            else {
+                BSTR name = nullptr;
+                node->get_CachedName(&name);
+                bool isTitle = name && track.title == name;
+                bool isArtist = name && track.artist == name;
+                SysFreeString(name);
+                if (isTitle) titles.push_back(r);
+                if (isArtist) artists.push_back(r);
+                if (!isTitle && !isArtist) covers.push_back(r);
+            }
+        }
+        if (!MatchPlayerParts(client,covers,titles,artists,layout.parts)) return {};
+        return layout;
+    }
+    // Apple Music exposes stable playback IDs even when minimized.
+    RECT nav = bounds(find(root, L"NavView"));
+    auto bar = find(root, L"TransportBar");
+    RECT transport = bounds(bar);
+    auto lcd = find(bar, L"LCD");
+    if (!lcd || IsRectEmpty(&nav) || IsRectEmpty(&transport)) return {};
+    layout.width = transport.right - nav.left;
+    layout.parts[0] = bounds(find(lcd, L"ThumbnailHoverGrid"));
+    winrt::com_ptr<IUIAutomationElementArray> lines;
+    lcd->FindAll(TreeScope_Descendants, byId(L"ScrollingText").get(), lines.put());
+    int count = 0;
+    if (!lines || FAILED(lines->get_Length(&count)) || count != 2) return {};
+    for (int i = 0; i < 2; ++i) {
+        Element line;
+        lines->GetElement(i, line.put());
+        layout.parts[i+1] = bounds(line);
+    }
+    for (auto& r : layout.parts) {
+        if (IsRectEmpty(&r) || r.left < transport.left || r.right > transport.right ||
+            r.top < transport.top || r.bottom > transport.bottom) return {};
+        OffsetRect(&r, -nav.left, -nav.top);
+    }
+    if (layout.parts[1].top > layout.parts[2].top) std::swap(layout.parts[1], layout.parts[2]);
+    return layout;
+}
+
+// A settings rebuild can detach the popup while its preview is still queued.
+std::atomic<UINT_PTR> g_playerTreeEpoch{1};
+struct PlayerMorph {
+    RECT surface{};
+    PlayerParts from{};
+    HWND popup{};
+    unsigned request{};
+    HWND washHost{};
+    UINT_PTR epoch = g_playerTreeEpoch.load();
+};
+
+// Always release the popup, including failed activations and aborted restores.
+struct ArtworkPopupRelease {
+    HWND popup;
+    UINT_PTR epoch;
+    void Release() {
+        if (popup && epoch == g_playerTreeEpoch.load())
+            PostMessageW(std::exchange(popup,nullptr),kPlayerMorphStarted,epoch,0);
+    }
+    ~ArtworkPopupRelease() { Release(); }
+};
+
+struct ArtworkWindowAction {
+    PlayerMorph morph{};
+    PlayerParts compactParts{};
+    std::wstring id;
+    RECT anchor{};
+    HWND foreground{};
+};
+
+struct ArtworkOrigin {
+    HWND window;
+    DWORD pid;
+    RECT anchor;
+    bool restoring;
+    bool minimizeStarted;
+    DWORD armed;
+    RECT opening{};
+    PlayerMorph landing{};
+};
+std::mutex g_artworkOriginsMutex;
+std::vector<ArtworkOrigin> g_artworkOrigins;
+HWINEVENTHOOK g_artworkMinimizeEvents = nullptr;
+bool g_closingPopupFromArtwork = false; // taskbar UI thread
+
+struct PlayerReturn {
+    HWND window;
+    DWORD pid;
+    DWORD start;
+    RECT anchor;
+    PlayerMorph morph;
+};
+std::optional<PlayerReturn> g_workerPlayerReturn; // g_mediaCommandMutex
+std::optional<ArtworkWindowAction> g_workerArtworkAction; // g_mediaCommandMutex
+
+bool RememberArtworkOrigin(HWND window, RECT anchor, bool restoring, PlayerMorph morph) {
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(window, &pid)) return false;
+    std::lock_guard lock(g_artworkOriginsMutex);
+    if (morph.epoch != g_playerTreeEpoch.load()) return false;
+    g_playerHandoffWindow = window;
+    if (IsRectEmpty(&anchor)) return true;
+    std::erase_if(g_artworkOrigins, [window](const auto& item){ return item.window == window; });
+    g_artworkOrigins.push_back({window, pid, anchor, restoring, false, GetTickCount(), morph.surface, morph});
+    return true;
+}
+
+// The taskband stores left/top and right/bottom as two signed POINTS.
+using TaskbandMinRectProc = void (WINAPI*)(void*, HWND, POINTS*);
+TaskbandMinRectProc g_taskbandMinRectOriginal = nullptr;
+void WINAPI TaskbandMinRectHook(void* self, HWND window, POINTS* points) {
+    g_taskbandMinRectOriginal(self, window, points);
+    if (!points || g_unloading) return;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    std::lock_guard lock(g_artworkOriginsMutex);
+    for (const auto& origin : g_artworkOrigins) {
+        if (origin.window != window || origin.pid != pid) continue;
+        // Opening originates at the expanded card. Only a subsequent
+        // minimize belongs to the compact taskbar slot.
+        auto r = origin.anchor;
+        if (origin.restoring && !IsRectEmpty(&origin.opening)) {
+            // Windows treats this as a taskbar button. Keep its native
+            // surface inside the card while DWM submits the first frame.
+            auto c = origin.opening;
+            LONG x = (c.left+c.right)/2, y = (c.top+c.bottom)/2;
+            r = {x-1,y-1,x+1,y+1};
+        }
+        if (r.left < SHRT_MIN || r.top < SHRT_MIN || r.right > SHRT_MAX || r.bottom > SHRT_MAX) return;
+        points[0] = {static_cast<SHORT>(r.left), static_cast<SHORT>(r.top)};
+        points[1] = {static_cast<SHORT>(r.right), static_cast<SHORT>(r.bottom)};
+        return;
+    }
+}
+
+// The taskbar owns this visual. Use its compositor timeline for the last
+// part of minimize, separately from the worker-owned player preview.
+[[clang::no_destroy]] xaml::Media::Animation::Storyboard g_returnAnimation{nullptr};
+void CancelIslandReturn() {
+    auto storyboard=std::exchange(g_returnAnimation,nullptr);
+    if (!storyboard) return;
+    try { storyboard.Stop(); } catch (...) {}
+}
+
+// Re-read the taskbar slot after the popup has released its dock space.
+// Coordinates saved during the tap can still include the hover transform
+// or a different tray width. Only the preview moves; the real island is
+// revealed at its final layout position.
+void ResolvePlayerLanding(PlayerReturn& landing) {
+    UpdateIslandPlacement(true);
+    g_islandPlacementHost.UpdateLayout();
+    RECT anchor{};
+    auto island = g_playerGrid.as<FrameworkElement>();
+    if (g_dynamicMainIsland && IsDynamicCompactMode())
+        island = g_dynamicMainIsland.as<FrameworkElement>();
+    if (!GetElementScreenRect(island,anchor)) return;
+    landing.anchor = anchor;
+    if (!landing.morph.request) return;
+    PlayerParts parts{};
+    auto art = FindChildByName(g_playerGrid,L"Island_ArtFallback");
+    if (GetElementScreenRect(art,parts[0]) &&
+        GetElementScreenRect(g_compactTitleText,parts[1]) &&
+        GetElementScreenRect(g_compactArtistText,parts[2])) {
+        landing.morph.from = parts;
+    } else {
+        landing.morph.request = 0;
+    }
+}
+
+void StopPlayerTrayMotion();
+bool RestoreDockEdgeReservation();
+void AnimatePlayerTray(bool returning, DWORD start, double from = -1.0);
+
+void LandPlayerOnIsland(PlayerReturn landing) {
+    HWND window = landing.window;
+    DWORD eventTime = landing.start;
+    if (!g_playerHandoffHidden || g_playerHandoffWindow.load()!=window ||
+        !g_islandPlacementHost || !g_playerGrid || g_expanded || g_unloading) return;
+    g_playerHandoffHidden = false;
+    g_playerHandoffWindow = nullptr;
+    try {
+        CancelIslandReturn();
+        StopPlayerTrayMotion();
+        double from = g_dockReservationSuspended ? g_dockReservationCurrentExtent : -1.0;
+        // Measure the final pose while the island is invisible. Resume at the
+        // current slot width before the compositor can present this UI turn.
+        RestoreDockEdgeReservation();
+        ResolvePlayerLanding(landing);
+        SyncIslandPlacementVisibility();
+        ANIMATIONINFO settings{sizeof(settings)};
+        DWORD age = GetTickCount()-eventTime;
+        if (age>90 || !SystemParametersInfoW(SPI_GETANIMATION,sizeof(settings),&settings,0)
+            || !settings.iMinAnimate) return;
+        {
+            std::lock_guard lock(g_mediaCommandMutex);
+            g_workerPlayerReturn = landing;
+        }
+        g_mediaCommandCv.notify_one();
+        // XAML also writes placement opacity when focus changes. Animate
+        // its dependency property so it cannot overwrite the visual's fade.
+        namespace animation = xaml::Media::Animation;
+        animation::DoubleAnimationUsingKeyFrames opacity;
+        constexpr DWORD end = 246;
+        opacity.Duration(xaml::DurationHelper::FromTimeSpan(std::chrono::milliseconds(end-age)));
+        opacity.FillBehavior(animation::FillBehavior::Stop);
+        for (DWORD stamp : {age, 196UL, 210UL, 221UL, 234UL, end}) {
+            double t=Clamp((stamp-196.0)/50.0,0.0,1.0);
+            animation::LinearDoubleKeyFrame key;
+            key.KeyTime(animation::KeyTimeHelper::FromTimeSpan(std::chrono::milliseconds(stamp-age)));
+            key.Value(t*t*(3-2*t));
+            opacity.KeyFrames().Append(key);
+        }
+        animation::Storyboard::SetTarget(opacity,g_islandPlacementHost);
+        animation::Storyboard::SetTargetProperty(opacity,L"Opacity");
+        g_returnAnimation=animation::Storyboard();
+        g_returnAnimation.Children().Append(opacity);
+        g_returnAnimation.Begin();
+        if (from >= 0) AnimatePlayerTray(true, eventTime, from);
+    } catch (...) {
+        CancelIslandReturn();
+        try { SyncIslandPlacementVisibility(); } catch (...) {}
+    }
+}
+
+void CALLBACK OnArtworkMinimizeEvent(HWINEVENTHOOK, DWORD event, HWND window,
+                                     LONG, LONG, DWORD, DWORD time) {
+    DWORD pid=0;
+    GetWindowThreadProcessId(window,&pid);
+    PlayerReturn landing{};
+    {
+        std::lock_guard lock(g_artworkOriginsMutex);
+        auto it = std::find_if(g_artworkOrigins.begin(),g_artworkOrigins.end(),
+            [&](auto& o) { return o.window==window && o.pid==pid &&
+                static_cast<LONG>(time-o.armed)>=0; });
+        if (it==g_artworkOrigins.end()) return;
+        if (event==EVENT_SYSTEM_MINIMIZESTART) {
+            if (it->minimizeStarted) return;
+            it->restoring=false;
+            it->minimizeStarted=true;
+            landing = {window,pid,time,it->anchor,it->landing};
+        } else {
+            if (it->restoring) it->restoring=false;
+            else g_artworkOrigins.erase(it);
+            return;
+        }
+    }
+    LandPlayerOnIsland(landing);
+}
+void RefreshArtworkOrigins() {
+    HWND window = g_playerHandoffWindow.load();
+    if (g_playerHandoffHidden && window && IsIconic(window) &&
+        GetTickCount64()-g_playerHandoffStarted > 700) {
+        // No event (e.g. hook unavailable). Never strand the taskbar hidden.
+        g_playerHandoffHidden = false;
+        g_playerHandoffWindow = nullptr;
+        StopPlayerTrayMotion();
+        RestoreDockEdgeReservation();
+    }
+    std::lock_guard lock(g_artworkOriginsMutex);
+    std::erase_if(g_artworkOrigins, [](auto& origin) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(origin.window, &pid);
+        return pid != origin.pid || (origin.minimizeStarted && IsIconic(origin.window));
+    });
+}
+HWND g_playerWashHost = nullptr; // created and released on the taskbar thread
+uint64_t g_playerWashHash = 0;
+void ResetArtworkWindowControl() {
+    StopPlayerTrayMotion();
+    {
+        std::lock_guard lock(g_artworkOriginsMutex);
+        ++g_playerTreeEpoch;
+        g_playerHandoffWindow = nullptr;
+        g_artworkOrigins.clear();
+    }
+    CancelIslandReturn();
+    if (g_playerWashHost) DestroyWindow(std::exchange(g_playerWashHost,nullptr));
+    g_playerHandoffHidden = false;
+    g_closingPopupFromArtwork = false;
+    {
+        std::lock_guard lock(g_mediaCommandMutex);
+        g_workerArtworkAction.reset();
+        g_workerPlayerReturn.reset();
+    }
+    if (g_artworkMinimizeEvents) UnhookWinEvent(g_artworkMinimizeEvents);
+    g_artworkMinimizeEvents = nullptr;
+    g_lastArtworkForeground = nullptr;
+}
+void QueueArtworkAction(ArtworkWindowAction action) {
+    {
+        std::lock_guard lock(g_mediaCommandMutex);
+        g_workerPlayerReturn.reset();
+        g_workerArtworkAction = std::move(action);
+    }
+    g_mediaCommandCv.notify_one();
+}
+// WinUI can discard the text surface while minimized. Keep DWM's last
+// complete representation in compositor memory until the live app catches up.
+struct PlayerRestorePreview {
+    HWND sourceHost = nullptr;
+    HWND overlay = nullptr;
+    HTHUMBNAIL frozen = nullptr;
+    HTHUMBNAIL scaled = nullptr;
+    RECT bounds{};
+    RECT target{};
+
+    SIZE pixels{};
+    PlayerParts from{}, to{};
+    std::array<HTHUMBNAIL, 6> layers{};
+    HTHUMBNAIL baseFill = nullptr;
+    HTHUMBNAIL wash = nullptr;
+
+    // The small, pre-blurred artwork is already available. Keep it on a
+    // separate DWM surface so the card fills the window as content fades in.
+    static void PrepareWash(const std::shared_ptr<PreparedArtwork const>& artwork) {
+        if (!artwork || (g_playerWashHost && g_playerWashHash == artwork->displayHash)) return;
+        const auto& image = artwork->popupBackdropBitmap;
+        if (!IsPreparedBitmapValid(image)) return;
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth = image.width;
+        info.bmiHeader.biHeight = -static_cast<LONG>(image.height);
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        // Give the redirected surface an opaque base. The prepared wash
+        // has premultiplied translucent edges for the live glass material.
+        constexpr int size = 128;
+        auto dc = CreateCompatibleDC(nullptr);
+        if (!dc) return;
+        BITMAPINFO targetInfo = info;
+        targetInfo.bmiHeader.biWidth = size;
+        targetInfo.bmiHeader.biHeight = -size;
+        void* data = nullptr;
+        auto bitmap = CreateDIBSection(dc,&targetInfo,DIB_RGB_COLORS,&data,nullptr,0);
+        if (!bitmap || !data) {
+            if (bitmap) DeleteObject(bitmap);
+            DeleteDC(dc);
+            return;
+        }
+        auto old = SelectObject(dc,bitmap);
+        auto out = static_cast<BYTE*>(data);
+        int base = artwork->darkMode ? 36 : 220;
+        for (int y=0;y<size;++y) for (int x=0;x<size;++x) {
+            auto pixel = &image.pixels[((y*image.height/size)*image.width+x*image.width/size)*4];
+            for (int c=0;c<3;++c) *out++ = static_cast<BYTE>(std::min(255,
+                pixel[c]+base*(255-pixel[3])/255));
+            *out++ = 255;
+        }
+        HWND washHost = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
+            WS_EX_TRANSPARENT | WS_EX_LAYERED,L"Static",nullptr,WS_POPUP,
+            -30000,-30000,size,size,nullptr,nullptr,nullptr,nullptr);
+        POINT zero{};
+        SIZE extent{size,size};
+        BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+        bool ok = washHost && UpdateLayeredWindow(washHost,nullptr,nullptr,&extent,
+            dc,&zero,0,&blend,ULW_ALPHA);
+        SelectObject(dc,old);
+        DeleteObject(bitmap);
+        DeleteDC(dc);
+        if (!ok) {
+            if (washHost) DestroyWindow(washHost);
+            return;
+        }
+        if (g_playerWashHost) DestroyWindow(g_playerWashHost);
+        g_playerWashHost = washHost;
+        g_playerWashHash = artwork->displayHash;
+        ShowWindow(washHost,SW_SHOWNOACTIVATE);
+    }
+
+    void DrawWash(RECT frame, double elapsed, BYTE opacity = 255) {
+        DWM_THUMBNAIL_PROPERTIES p{};
+        p.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
+        p.rcDestination = frame;
+        // Off-screen artwork can take several frames to be redirected.
+        // Start with a small neutral patch of the already-frozen player so
+        // the first frame and the moving elements share a compositor source.
+        double fade = Clamp((182.0-elapsed)/182.0,0.0,1.0);
+        if (baseFill) {
+            LONG x = to[1].left-3, y = to[1].top;
+            p.rcSource = {x,y,x+2,y+2};
+            p.dwFlags |= DWM_TNP_RECTSOURCE;
+            p.fVisible = fade>0;
+            p.opacity = static_cast<BYTE>(opacity*fade*fade*(3-2*fade));
+            DwmUpdateThumbnailProperties(baseFill,&p);
+            p.dwFlags &= ~DWM_TNP_RECTSOURCE;
+        }
+        if (wash) {
+            p.fVisible = fade>0;
+            p.opacity = static_cast<BYTE>(opacity*fade*fade);
+            DwmUpdateThumbnailProperties(wash,&p);
+        }
+    }
+    bool morphing = false;
+
+    void ClearLayers() {
+        for (auto& layer : layers) {
+            if (layer) DwmUnregisterThumbnail(layer);
+            layer = nullptr;
+        }
+        morphing = false;
+    }
+
+    bool PrepareLayers(HWND player, DWORD pid, const PlayerMorph& morph, bool returning = false) {
+        if (!morph.popup || !morph.request || IsRectEmpty(&morph.surface)) return false;
+        PlayerLayout layout;
+        {
+            std::lock_guard lock(g_playerLayoutMutex);
+            if (morph.request != g_playerLayoutRequest) return false;
+            layout = g_playerLayout;
+        }
+        if (layout.player != player || layout.pid != pid ||
+            std::abs(layout.width - pixels.cx) > 24) return false;
+        to = layout.parts;
+        from = morph.from;
+        LONG inset = std::max(0L, (pixels.cx - layout.width) / 2);
+        for (int i = 0; i < 3; ++i) {
+            auto& a = from[i];
+            auto& b = to[i];
+            OffsetRect(&b, inset, layout.caption + (inset > 1 ? inset : 1));
+            if (IsRectEmpty(&a) || b.left < 4 || b.right+4 > pixels.cx ||
+                b.top < 1 || b.bottom > pixels.cy) return false;
+            // Keep the destination glyph proportions inside the XAML text slot.
+            if (i) {
+                double scale = std::min(double(a.right-a.left)/(b.right-b.left),
+                                        double(a.bottom-a.top)/(b.bottom-b.top));
+                LONG w = std::lround((b.right-b.left)*scale);
+                LONG h = std::lround((b.bottom-b.top)*scale);
+                if (!returning) a.left += (a.right-a.left-w)/2;
+                a.top += (a.bottom-a.top-h)/2;
+                a.right = a.left+w;
+                a.bottom = a.top+h;
+            }
+        }
+        for (auto& layer : layers) {
+            if (FAILED(DwmRegisterThumbnail(overlay, sourceHost, &layer))) {
+                ClearLayers();
+                return false;
+            }
+        }
+        morphing = true;
+        return true;
+    }
+
+    static RECT Blend(RECT a, RECT b, double p) {
+        return {LerpInt(a.left,b.left,p), LerpInt(a.top,b.top,p),
+                LerpInt(a.right,b.right,p), LerpInt(a.bottom,b.bottom,p)};
+    }
+
+    bool DrawLayers(RECT frame, double elapsed, BYTE opacity = 255) {
+        double t = Clamp(elapsed / 203.0, 0.0, 1.0);
+        double p = 1.0 - std::pow(1.0-t, 3.0);
+        auto x = [&](LONG v){return LerpInt(frame.left,frame.right,double(v)/pixels.cx);};
+        auto y = [&](LONG v){return LerpInt(frame.top,frame.bottom,double(v)/pixels.cy);};
+        for (int i = 0; i < 6; ++i) {
+
+            DWM_THUMBNAIL_PROPERTIES props{};
+            props.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE |
+                            DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
+            props.fVisible = elapsed < 203;
+            props.opacity = opacity;
+            if (i < 3) {
+                RECT r = to[i];
+                // Cover the copy in the moving background with a narrow
+                // sample of the LCD fill until its travelling piece arrives.
+                props.rcDestination = {x(r.left)-1,y(r.top)-1,x(r.right)+1,y(r.bottom)+1};
+                LONG sample = i ? r.left-3 : r.right+2;
+                props.rcSource = {sample,r.top,sample+2,r.bottom};
+            } else {
+                RECT r = to[i-3];
+                props.rcSource = r;
+                RECT end{x(r.left),y(r.top),x(r.right),y(r.bottom)};
+                RECT start = from[i-3];
+                OffsetRect(&start,-bounds.left,-bounds.top);
+                RECT moving = Blend(start,end,p);
+                // Keep the shared elements inside the expanding surface even
+                // if the restored window is far from the taskbar.
+                LONG dx = std::max(0L,frame.left-moving.left) - std::max(0L,moving.right-frame.right);
+                LONG dy = std::max(0L,frame.top-moving.top) - std::max(0L,moving.bottom-frame.bottom);
+                OffsetRect(&moving,dx,dy);
+                props.rcDestination = moving;
+            }
+            if (FAILED(DwmUpdateThumbnailProperties(layers[i], &props))) return false;
+        }
+        return true;
+    }
+
+    ~PlayerRestorePreview() {
+        ClearLayers();
+        if (baseFill) DwmUnregisterThumbnail(baseFill);
+        if (wash) DwmUnregisterThumbnail(wash);
+        if (scaled) DwmUnregisterThumbnail(scaled);
+        if (overlay) DestroyWindow(overlay);
+        if (frozen) DwmUnregisterThumbnail(frozen);
+        if (sourceHost) DestroyWindow(sourceHost);
+    }
+
+    bool Prepare(HWND player, RECT anchor) {
+        ANIMATIONINFO animation{sizeof(animation)};
+        WINDOWPLACEMENT placement{sizeof(placement)};
+        MONITORINFO monitor{sizeof(monitor)};
+        HMONITOR display = MonitorFromWindow(player, MONITOR_DEFAULTTONEAREST);
+        if (IsRectEmpty(&anchor) || !GetWindowPlacement(player, &placement) ||
+            !GetMonitorInfoW(display, &monitor) ||
+            !SystemParametersInfoW(SPI_GETANIMATION, sizeof(animation), &animation, 0) ||
+            !animation.iMinAnimate) return false;
+        target = placement.rcNormalPosition;
+        OffsetRect(&target, monitor.rcWork.left - monitor.rcMonitor.left,
+                   monitor.rcWork.top - monitor.rcMonitor.top);
+        if (placement.showCmd == SW_SHOWMAXIMIZED || (placement.flags & WPF_RESTORETOMAXIMIZED))
+            target = monitor.rcWork;
+        if (IsRectEmpty(&target)) return false;
+        // Keep a single desktop coordinate space even if the larger part of
+        // the overlay occupies the other monitor. The native frame may be a
+        // few pixels outside the work area on a maximized, scaled display.
+        UnionRect(&bounds, &target, &anchor);
+        constexpr DWORD styles = WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
+                                 WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP;
+        sourceHost = CreateWindowExW(styles, L"Static", nullptr, WS_POPUP,
+            -30000, -30000, 1, 1, nullptr, nullptr, nullptr, nullptr);
+        if (!sourceHost || FAILED(DwmRegisterThumbnail(sourceHost, player, &frozen))) return false;
+        SIZE size{};
+        if (FAILED(DwmQueryThumbnailSourceSize(frozen, &size)) || size.cx < 100 || size.cy < 100)
+            return false;
+        pixels = size;
+        SetWindowPos(sourceHost, nullptr, 0, 0, size.cx, size.cy,
+                     SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER);
+        // FREEZE is optional. If DWM rejects it, use the native transition.
+        constexpr DWORD freeze = 0x100000;
+        DWM_THUMBNAIL_PROPERTIES props{};
+        props.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | freeze;
+        props.rcDestination = {0, 0, size.cx, size.cy};
+        props.fVisible = TRUE;
+        if (FAILED(DwmUpdateThumbnailProperties(frozen, &props))) return false;
+        ShowWindow(sourceHost, SW_SHOWNOACTIVATE);
+        overlay = CreateWindowExW(styles | WS_EX_TOPMOST | WS_EX_LAYERED, L"Static",
+            nullptr, WS_POPUP, bounds.left, bounds.top, bounds.right - bounds.left,
+            bounds.bottom - bounds.top, nullptr, nullptr, nullptr, nullptr);
+        if (!overlay) return false;
+        RECT host{};
+        if (!GetWindowRect(overlay,&host)) return false;
+        if (!EqualRect(&host,&bounds) &&
+            !SetWindowPos(overlay,nullptr,bounds.left,bounds.top,
+                          bounds.right-bounds.left,bounds.bottom-bounds.top,
+                          SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOCOPYBITS)) return false;
+        return SetLayeredWindowAttributes(overlay, 0, 255, LWA_ALPHA) &&
+               SUCCEEDED(DwmRegisterThumbnail(overlay, sourceHost, &scaled));
+    }
+
+
+    bool Draw(RECT anchor, double elapsed, bool initial=false) {
+        // Both transitions share their endpoints. Advance edges that grow
+        // outwards first. Edges that retreat must still cover the shell's
+        // previous composition frame, including a dropped refresh.
+        auto ease = [](double t) {
+            return 1.0 - std::pow(1.0-Clamp(t,0.0,1.0),3.0);
+        };
+        double lead = initial ? 0.0 : ease((elapsed+32.0)/166.0);
+        double trail = ease((elapsed-26.0)/162.0);
+        RECT front = Blend(anchor,target,lead);
+        RECT back = Blend(anchor,target,trail);
+        RECT frame{};
+        UnionRect(&frame,&front,&back);
+        OffsetRect(&frame,-bounds.left,-bounds.top);
+        DWM_THUMBNAIL_PROPERTIES props{};
+        props.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
+        props.fVisible = TRUE;
+        props.opacity = static_cast<BYTE>(255 * Clamp((248.0-elapsed)/40.0,0.0,1.0));
+        props.rcDestination = frame;
+        if (!morphing && baseFill) {
+            DwmUnregisterThumbnail(baseFill);
+            baseFill = nullptr;
+        }
+        DrawWash(props.rcDestination,elapsed);
+        if (FAILED(DwmUpdateThumbnailProperties(scaled, &props))) return false;
+        if (morphing && !DrawLayers(props.rcDestination, elapsed)) ClearLayers();
+        return true;
+    }
+};
+
+winrt::handle PlayerFrameTimer() {
+    winrt::handle tick{CreateWaitableTimerExW(nullptr,nullptr,
+        CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_MODIFY_STATE | SYNCHRONIZE)};
+    if (!tick) tick.attach(CreateWaitableTimerExW(nullptr,nullptr,0,
+        TIMER_MODIFY_STATE | SYNCHRONIZE));
+    LARGE_INTEGER due{};
+    due.QuadPart = -40000;
+    if (!tick || !SetWaitableTimer(tick.get(),&due,6,nullptr,nullptr,FALSE)) return {};
+    return tick;
+}
+
+// One render worker owns both directions. Windows handles the actual
+// minimize. Bridge the final part, where it discards the native surface
+// before it reaches the compact bounds.
+void ReturnPlayerToIsland(std::stop_token stop, PlayerReturn landing) {
+    PlayerDpiScope dpiScope;
+    DWORD owner = 0;
+    GetWindowThreadProcessId(landing.window,&owner);
+    if (landing.morph.epoch != g_playerTreeEpoch.load() || owner!=landing.pid || stop.stop_requested() || g_unloading ||
+        GetTickCount()-landing.start>90) return;
+    auto tick = PlayerFrameTimer();
+    if (!tick) return;
+    PlayerRestorePreview preview;
+    if (!preview.Prepare(landing.window,landing.anchor)) return;
+    auto& morph = landing.morph;
+    if (morph.request) {
+        std::lock_guard lock(g_mediaMutex);
+        std::lock_guard layoutLock(g_playerLayoutMutex);
+        if (g_playerLayout.title!=g_media.title || g_playerLayout.artist!=g_media.artist)
+            morph.request=0;
+    }
+    if (morph.request && morph.popup &&
+        SUCCEEDED(DwmRegisterThumbnail(preview.overlay,preview.sourceHost,&preview.baseFill))) {
+        if (!preview.PrepareLayers(landing.window,landing.pid,morph,true))
+            DwmUnregisterThumbnail(std::exchange(preview.baseFill,nullptr));
+    }
+    bool shown=false;
+    bool iconic=false;
+    while (!stop.stop_requested() && !g_unloading &&
+           WaitForSingleObject(tick.get(),40)==WAIT_OBJECT_0 && morph.epoch == g_playerTreeEpoch.load()) {
+        double ms = GetTickCount()-landing.start;
+        if (ms>=248 || !IsWindowVisible(landing.window)) break;
+        if (IsIconic(landing.window)) iconic=true;
+        else if (iconic || ms>90) break;
+        if (ms<35 || !iconic) continue;
+        double t=Clamp((ms-56.0)/186.0,0.0,1.0);
+        double progress=t*t*(3-2*t);
+        RECT frame=preview.Blend(preview.target,landing.anchor,progress);
+        if (ms<242) {
+            double reach=Clamp(ms/175.0,0.0,1.0);
+            double outward=progress+(reach*reach-progress)*Clamp((242.0-ms)/67.0,0.0,1.0);
+            RECT leading=preview.Blend(preview.target,landing.anchor,outward);
+            UnionRect(&frame,&frame,&leading);
+        }
+        OffsetRect(&frame,-preview.bounds.left,-preview.bounds.top);
+        DWM_THUMBNAIL_PROPERTIES p{};
+        p.dwFlags=DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
+        p.fVisible=TRUE;
+        // Remove the player grid before fading the shared elements. Otherwise
+        // it bleeds through their translucent backing and doubles the labels.
+        double surfaceEnd=preview.morphing ? 207.0 : 244.0;
+        p.opacity=static_cast<BYTE>(255*Clamp((surfaceEnd-ms)/41.0,0.0,1.0));
+        p.rcDestination=frame;
+        if (FAILED(DwmUpdateThumbnailProperties(preview.scaled,&p))) break;
+        if (preview.morphing) {
+            double reverse=std::max(0.0,(202.0-ms)*1.75);
+            auto backing=static_cast<BYTE>(255*Clamp((247.0-ms)/34.0,0.0,1.0));
+            auto labels=static_cast<BYTE>(255*Clamp((217.0-ms)/30.0,0.0,1.0));
+            preview.DrawWash(frame,reverse,backing);
+            if (!preview.DrawLayers(frame,reverse,labels)) break;
+        }
+        if (!shown) {
+            ShowWindow(preview.overlay,SW_SHOWNOACTIVATE);
+            shown=true;
+        }
+    }
+}
+
+void RestorePlayerFromIsland(std::stop_token stop, HWND player, DWORD pid, RECT anchor, PlayerMorph morph) {
+    PlayerDpiScope dpiScope;
+    if (morph.epoch != g_playerTreeEpoch.load()) return;
+    ArtworkPopupRelease handoff{morph.popup,morph.epoch};
+    PlayerRestorePreview preview;
+
+    RECT region = anchor;
+    if (morph.popup) UnionRect(&region, &anchor, &morph.surface);
+    bool ready = preview.Prepare(player, region);
+    if (ready) {
+        if (!IsRectEmpty(&morph.surface)) anchor = morph.surface;
+        if (morph.popup && morph.request)
+            DwmRegisterThumbnail(preview.overlay,preview.sourceHost,&preview.baseFill);
+        if (morph.washHost)
+            DwmRegisterThumbnail(preview.overlay,morph.washHost,&preview.wash);
+        preview.PrepareLayers(player,pid,morph);
+    }
+    ready = ready && preview.Draw(anchor, 0, true);
+    DWORD owner = 0;
+    GetWindowThreadProcessId(player, &owner);
+    if (morph.epoch != g_playerTreeEpoch.load() || stop.stop_requested() || owner != pid || !IsIconic(player)) return;
+    if (ready) ShowWindow(preview.overlay, SW_SHOWNOACTIVATE);
+    handoff.Release();
+
+    if (!PostMessageW(player, WM_SYSCOMMAND, SC_RESTORE, 0)) {
+        ShowWindowAsync(player, SW_RESTORE);
+        return;
+    }
+    if (!ready) return;
+    auto start = std::chrono::steady_clock::now();
+    // Submit the second pose immediately; waiting for even the first
+    // timer tick can leave the native first frame ahead of the preview.
+    if (!preview.Draw(anchor,0)) return;
+    bool restored = false;
+    bool activated = false;
+    // DwmFlush may wait for the native restore itself. Submit the preview
+    // independently, paced by a private timer only while the transition runs.
+    // No timer creation or wait is on the path to SC_RESTORE.
+    auto tick = PlayerFrameTimer();
+    if (!tick) return;
+    while (!stop.stop_requested() && !g_unloading &&
+           WaitForSingleObject(tick.get(),40)==WAIT_OBJECT_0 && morph.epoch == g_playerTreeEpoch.load()) {
+        double ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - start).count();
+        if (ms >= 248 || !IsWindowVisible(player)) break;
+        if (GetForegroundWindow() == player) activated = true;
+        else if (activated) break;
+        if (!IsIconic(player)) {
+            if (!restored) {
+                RECT actual{};
+                if (SUCCEEDED(DwmGetWindowAttribute(player, DWMWA_EXTENDED_FRAME_BOUNDS,
+                                                   &actual, sizeof(actual))) && !IsRectEmpty(&actual))
+                {
+                    // A transient restore frame can still point at the taskbar
+                    // display. Do not move this preview to a different monitor.
+                    if (MonitorFromRect(&actual,MONITOR_DEFAULTTONEAREST) ==
+                        MonitorFromRect(&preview.target,MONITOR_DEFAULTTONEAREST)) {
+                        RECT clipped{};
+                        if (IntersectRect(&clipped,&actual,&preview.bounds))
+                            preview.target = clipped;
+                    }
+                }
+                restored = true;
+            }
+        } else if (restored || ms > 110) break;
+        if (!preview.Draw(anchor, ms)) break;
+    }
+}
+
+void ExecuteArtworkAction(const ArtworkWindowAction& action, std::jthread& previewThread) {
+    if (g_unloading) return;
+    if (action.morph.epoch != g_playerTreeEpoch.load()) return;
+    ArtworkPopupRelease handoff{action.morph.popup,action.morph.epoch};
+    SourceWindowSearch search{action.id, RegisteredSourceExecutable(action.id), action.foreground};
+    EnumWindows(MatchSourceWindow, reinterpret_cast<LPARAM>(&search));
+    HWND window = search.best;
+    if (!window) {
+        if (action.id.find(L'!') == std::wstring::npos) return;
+        winrt::com_ptr<IApplicationActivationManager> manager;
+        DWORD pid = 0;
+        if (SUCCEEDED(CoCreateInstance(CLSID_ApplicationActivationManager, nullptr,
+                CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(manager.put()))) &&
+            SUCCEEDED(manager->ActivateApplication(action.id.c_str(), nullptr, AO_NONE, &pid))) {
+            EnumWindows(MatchSourceWindow, reinterpret_cast<LPARAM>(&search));
+            DWORD owner = 0;
+            GetWindowThreadProcessId(search.best, &owner);
+            if (owner == pid && search.best && action.morph.epoch == g_playerTreeEpoch.load()) {
+                RememberArtworkOrigin(search.best, action.anchor, false, action.morph);
+            }
+        }
+        return;
+    }
+    if (action.morph.epoch != g_playerTreeEpoch.load()) return;
+    bool restore = IsIconic(window);
+    bool minimize = !restore && action.foreground &&
+        GetAncestor(action.foreground, GA_ROOTOWNER) == GetAncestor(window, GA_ROOTOWNER);
+    if (minimize) {
+        // Only a previous island open owns the return, including a later
+        // minimize from the player's own caption or the system taskbar.
+        ShowWindowAsync(window, SW_MINIMIZE);
+        return;
+    }
+    auto landing = action.morph;
+    landing.from = action.compactParts;
+    if (!RememberArtworkOrigin(window, action.anchor, restore, landing)) return;
+    if (restore) {
+        DWORD pid = 0;
+        if (GetWindowThreadProcessId(window, &pid)) {
+            try {
+                previewThread = std::jthread(RestorePlayerFromIsland, window, pid, action.anchor, action.morph);
+                handoff.popup = nullptr;
+                return;
+            } catch (...) {
+                // Thread allocation failure must still restore the application.
+            }
+        }
+    }
+    bool accepted = restore && ShowWindowAsync(window, SW_RESTORE);
+    if (restore && !accepted) {
+        // Let the player's caption handler perform its native restore.
+        accepted = PostMessageW(window, WM_SYSCOMMAND, SC_RESTORE, 0) != FALSE;
+        if (!accepted) {
+            SwitchToThisWindow(window, TRUE);
+            accepted = !IsIconic(window);
+        }
+    }
+    if (!SetForegroundWindow(window) && !accepted) {
+        std::lock_guard lock(g_artworkOriginsMutex);
+        std::erase_if(g_artworkOrigins, [window](const auto& o){ return o.window == window; });
+    }
+}
+
+void CollapseSideForPlayer();
+
+bool ActivateArtworkSource() {
+    if (!g_settings.artworkWindowControl || g_unloading || g_popupClosing || !g_mediaThreadRunning) return false;
+    ArtworkWindowAction action;
+    {
+        std::lock_guard lock(g_mediaMutex);
+        if (!g_media.hasSession || g_media.sourceAppUserModelId.empty()) return false;
+        action.id = g_media.sourceAppUserModelId;
+    }
+    action.foreground = GetForegroundWindow();
+    if (IsArtworkInputWindow(action.foreground)) action.foreground = g_lastArtworkForeground;
+    if (g_expanded && g_expandedPopup) {
+        if (g_closingPopupFromArtwork) return true;
+        action.anchor = g_popupSourceRect;
+        action.compactParts = {g_popupSourceArtRect,g_popupSourceTitleRect,g_popupSourceArtistRect};
+        if (g_popupXamlChild && PopupProgress() > 0.95) {
+            try {
+                POINT origin{};
+                if (ClientToScreen(g_popupXamlChild, &origin)) {
+                    double dpi = GetDpiForWindow(g_popupXamlChild) / 96.0;
+                    auto screen = [&](FrameworkElement const& element) -> RECT {
+                        if (!element) return {};
+                        auto b = element.TransformToVisual(nullptr).TransformBounds({0, 0,
+                            float(element.ActualWidth()), float(element.ActualHeight())});
+                        return {origin.x + std::lround(b.X*dpi), origin.y + std::lround(b.Y*dpi),
+                                origin.x + std::lround((b.X+b.Width)*dpi),
+                                origin.y + std::lround((b.Y+b.Height)*dpi)};
+                    };
+                    action.morph = {screen(g_popupXamlBackdrop),
+                        {screen(g_popupXamlArt), screen(g_popupXamlTitleHost),
+                         screen(g_popupXamlArtistHost)}, g_expandedPopup, g_playerLayoutRequest.load()};
+                }
+            } catch (...) {}
+        }
+        RECT surface = CurrentPopupSurfaceScreenRect();
+        UnionRect(&action.morph.surface,&surface,&action.morph.surface);
+        action.morph.popup = g_expandedPopup;
+        g_closingPopupFromArtwork = true;
+    } else {
+        if (g_dynamicMainIsland) GetElementScreenRect(g_dynamicMainIsland, action.anchor);
+        else if (g_playerGrid) GetElementScreenRect(g_playerGrid, action.anchor);
+    }
+    {
+        std::lock_guard lock(g_mediaMutex);
+        if (g_media.preparedArtwork && g_media.preparedArtwork->displayHash == g_playerWashHash)
+            action.morph.washHost = g_playerWashHost;
+        std::lock_guard layoutLock(g_playerLayoutMutex);
+        if (g_playerLayout.title != g_media.title || g_playerLayout.artist != g_media.artist)
+            action.morph.request = 0;
+    }
+    g_playerHandoffWindow = nullptr;
+    CancelIslandReturn();
+    g_playerHandoffStarted = GetTickCount64();
+    g_playerHandoffActivated = false;
+    g_playerHandoffHidden = true;
+    SyncIslandPlacementVisibility();
+    QueueArtworkAction(std::move(action));
+    if (IsDynamicCompactMode()) CollapseSideForPlayer();
+    return true;
+}
+
+void BindArtworkWindowControl(UIElement const& target, FrameworkElement const& bounds,
+                              ArtworkTapHandlers& subscriptions) {
+    auto weak = winrt::make_weak(bounds);
+    subscriptions.tapped = target.Tapped(winrt::auto_revoke, [weak](auto const&, input::TappedRoutedEventArgs const& args) {
+        if (auto element = weak.get()) {
+            auto p = args.GetPosition(element);
+            if (p.X >= 0 && p.Y >= 0 && p.X < element.ActualWidth() && p.Y < element.ActualHeight() &&
+                ActivateArtworkSource()) args.Handled(true);
+        }
+    });
 }
 
 bool InitializePopupXamlHost(HWND hwnd) {
@@ -10527,7 +12249,7 @@ bool InitializePopupXamlHost(HWND hwnd) {
         artFrame.CornerRadius({PopupExpandedCornerRadius(), PopupExpandedCornerRadius(),
                                PopupExpandedCornerRadius(), PopupExpandedCornerRadius()});
         artFrame.Background(Brush(Color(0x00, 0x00, 0x00, 0x00)));
-        artFrame.BorderThickness(IsLiquidGlassMaterial()
+        artFrame.BorderThickness(PlayerLiquid()
                                      ? Thickness{1.35, 1.35, 1.35, 1.35}
                                      : Thickness{1.2, 1.2, 1.2, 1.2});
         artFrame.BorderBrush(PopupAlbumArtStrokeBrush(true));
@@ -10546,6 +12268,7 @@ bool InitializePopupXamlHost(HWND hwnd) {
         Border artPointerRim;artPointerRim.IsHitTestVisible(false);artPointerRim.BorderThickness({1.1,1.1,1.1,1.1});artPointerRim.Opacity(0);
         g_popupXamlArtPointerRim=artPointerRim;
         artFrame.Child(artHost);
+        BindArtworkWindowControl(artFrame, artFrame, g_popupArtworkTaps);
         Grid artBreath;artBreath.IsHitTestVisible(false);artBreath.Opacity(0);
         canvas.Children().Append(artBreath);g_popupXamlArtBreath=artBreath;
         canvas.Children().Append(artFrame);
@@ -10620,7 +12343,7 @@ bool InitializePopupXamlHost(HWND hwnd) {
         title.VerticalAlignment(VerticalAlignment::Center);
         TranslateTransform titleTranslate;
         title.RenderTransform(titleTranslate);
-        titleHost.Children().Append(title);
+        titleHost.Children().Append(g_popupScroll.emplace().Wrap(title, titleHost));
         Border titleLeftFade = makePopupTextFade(true);
         Border titleRightFade = makePopupTextFade(false);
         titleHost.Children().Append(titleLeftFade);
@@ -10839,7 +12562,8 @@ bool InitializePopupXamlHost(HWND hwnd) {
         controlsPanel.Children().Append(nextButton);
         playbackContent.Children().Append(controlsPanel);
 
-        progressHitTarget.PointerPressed([](auto const& sender,
+        auto& events = *g_popupControls.emplace_back(std::make_unique<ControlHandlers>());
+        events.pointer.pressed = progressHitTarget.PointerPressed(winrt::auto_revoke, [](auto const& sender,
                                             input::PointerRoutedEventArgs const& e) {
             try {
                 auto hitTarget = sender.template try_as<Border>();
@@ -10873,7 +12597,7 @@ bool InitializePopupXamlHost(HWND hwnd) {
                 }
             }
         });
-        progressHitTarget.PointerMoved([](auto const& sender,
+        events.moved = progressHitTarget.PointerMoved(winrt::auto_revoke, [](auto const& sender,
                                           input::PointerRoutedEventArgs const& e) {
             try {
                 if (!g_popupSeekDragging) {
@@ -10893,7 +12617,7 @@ bool InitializePopupXamlHost(HWND hwnd) {
             } catch (...) {
             }
         });
-        progressHitTarget.PointerReleased([](auto const& sender,
+        events.pointer.released = progressHitTarget.PointerReleased(winrt::auto_revoke, [](auto const& sender,
                                              input::PointerRoutedEventArgs const& e) {
             if (!g_popupSeekDragging) {
                 return;
@@ -10922,7 +12646,7 @@ bool InitializePopupXamlHost(HWND hwnd) {
             } catch (...) {
             }
         });
-        progressHitTarget.PointerCanceled([](auto const& sender,
+        events.pointer.canceled = progressHitTarget.PointerCanceled(winrt::auto_revoke, [](auto const& sender,
                                              input::PointerRoutedEventArgs const& e) {
             try {
                 if (!g_popupSeekDragging) {
@@ -10936,7 +12660,7 @@ bool InitializePopupXamlHost(HWND hwnd) {
             } catch (...) {
             }
         });
-        progressHitTarget.PointerCaptureLost([](auto const&,
+        events.pointer.captureLost = progressHitTarget.PointerCaptureLost(winrt::auto_revoke, [](auto const&,
                                                 input::PointerRoutedEventArgs const&) {
             try {
                 if (g_popupSeekDragging) {
@@ -11019,6 +12743,8 @@ bool InitializePopupXamlHost(HWND hwnd) {
         } catch (...) {
             Wh_Log(L"popup XAML initialization failed: unknown exception");
         }
+        g_popupControls.clear();
+        g_popupArtworkTaps = {};
         if (g_popupXamlSource) {
             try {
                 g_popupXamlSource.Content(nullptr);
@@ -11243,7 +12969,7 @@ void UpdatePopupPanelProjection(RECT const& shell, RECT const& card,
                                 double cardRadius, double shellRadius, double opacity) {
     if (!g_popupXamlPanelProjection) return;
     auto image = g_popupXamlPanelProjection;
-    if (!IsLiquidGlassMaterial() || IsDarkModeApprox() || g_settings.compact || opacity < 0.002) {
+    if (!PlayerLiquid() || IsDarkModeApprox() || g_settings.compact || opacity < 0.002) {
         image.Visibility(Visibility::Collapsed);
         return;
     }
@@ -11424,10 +13150,15 @@ void ConfigurePopupMorphText(TextBlock const& text,double targetWidth,double tar
     // Match the current viewport in glyph space. Using the final width at
     // progress zero changed the compact title's ellipsis before it moved.
     double fontScale=1.0;
-    SetElementSizeIfChanged(text,targetWidth,targetHeight,.001);
+    bool scroll = g_popupScroll && g_popupScroll->line && text == g_popupScroll->line;
+    if (scroll) {
+        if (text.Height() != targetHeight) text.Height(targetHeight);
+    } else {
+        SetElementSizeIfChanged(text,targetWidth,targetHeight,.001);
+    }
     text.HorizontalAlignment(HorizontalAlignment::Left);
     text.VerticalAlignment(VerticalAlignment::Top);
-    text.TextTrimming(xaml::TextTrimming::CharacterEllipsis);
+    if (!scroll) text.TextTrimming(xaml::TextTrimming::CharacterEllipsis);
     double fontSize=LerpDouble(compactSize,expandedSize,textProgress);
     if(text.FontSize()!=fontSize)text.FontSize(fontSize);
     auto transforms=text.RenderTransform().try_as<mediax::TransformGroup>();
@@ -11493,22 +13224,7 @@ void UpdatePopupXamlVisuals() {
     if (g_popupClosing && g_playerGrid) {
         try {
             g_playerGrid.Opacity(compactRevealOpacity);
-            g_playerGrid.IsHitTestVisible(PopupMainCanInterrupt(compactRevealOpacity));
             SyncIslandPlacementVisibility();
-            if (g_settings.classicMorphScaleAnimation &&
-                g_islandPressScale) {
-                // Hand the final spring lobe from the disappearing popup to
-                // the compact island, so the close does not visually stop at
-                // the seam before the physical spring has settled.
-                double landingGate = 1.0 - SmootherStep(
-                    Clamp((morphProgress - 0.04) / 0.12, 0.0, 1.0));
-                double landingWave = Clamp(g_popupAnimationProgress,
-                                           -0.08, 0.12);
-                double landingScale =
-                    1.0 - landingWave * 0.38 * landingGate;
-                g_islandPressScale.ScaleX(landingScale);
-                g_islandPressScale.ScaleY(landingScale);
-            }
         } catch (...) {
         }
     }
@@ -11591,7 +13307,7 @@ void UpdatePopupXamlVisuals() {
         try {
             int shadowDepth = static_cast<int>(std::lround(
                 PopupShadowDepth() * (0.25 + 1.75 * PopupShadowOpacityPercent() / 100.0)));
-            float shadowZ = IsTransparentMaterial() || PopupShadowDepth() <= 0 ||
+            float shadowZ = PlayerTransparent() || PopupShadowDepth() <= 0 ||
                                     PopupShadowOpacityPercent() <= 0
                                 ? 0.0f
                                 : static_cast<float>(shadowDepth * 0.35 * PopupShadowMorphOpacity(morphProgress));
@@ -11632,9 +13348,9 @@ void UpdatePopupXamlVisuals() {
         }
         // Parent owns the shell fade. Multiplying it into the rim a second time
         // made the outline fade quadratically and lag behind the glass surface.
-        double liquidHighlightOpacity = IsLiquidGlassMaterial() && !g_settings.compact ? 1.0 : 0.0;
+        double liquidHighlightOpacity = PlayerLiquid() && !g_settings.compact ? 1.0 : 0.0;
         double liquidSurfaceHighlightOpacity =
-            IsLiquidGlassMaterial()
+            PlayerLiquid()
                 ? (IsDarkModeApprox() ? 0.45 : 0.78)
                 : 0.0;
         if (g_popupXamlBackdropSurfaceHighlight) {
@@ -11646,7 +13362,7 @@ void UpdatePopupXamlVisuals() {
             g_popupXamlBackdropRimHighlight.CornerRadius(
                 {shellRadius, shellRadius, shellRadius, shellRadius});
             g_popupXamlBackdropRimHighlight.BorderThickness(
-                IsLiquidGlassMaterial() ? Thickness{1.0, 1.0, 1.0, 1.0}
+                PlayerLiquid() ? Thickness{1.0, 1.0, 1.0, 1.0}
                                         : Thickness{0.0, 0.0, 0.0, 0.0});
             g_popupXamlBackdropRimHighlight.Opacity(liquidHighlightOpacity); // Fullsize rim is owned by this live G2 path.
         }
@@ -11655,7 +13371,7 @@ void UpdatePopupXamlVisuals() {
                 {shellRadius, shellRadius, shellRadius, shellRadius});
             g_popupXamlBackdropFresnelRim.BorderThickness(
                 Thickness{0.65, 0.65, 0.65, 0.65});
-            g_popupXamlBackdropFresnelRim.Opacity(g_settings.compact||IsTransparentBorderlessMaterial()?0.0:1.0);
+            g_popupXamlBackdropFresnelRim.Opacity(g_settings.compact||PlayerBorderless()?0.0:1.0);
         }
         ApplyPopupSeekScaledLayout(g_popupXamlBackdrop,
                                    g_popupXamlBackdropScale,
@@ -11684,7 +13400,7 @@ void UpdatePopupXamlVisuals() {
                                            artScreen.bottom - artScreen.top) * 0.5);
     g_popupXamlArtFrame.CornerRadius(
         {popupArtRadius, popupArtRadius, popupArtRadius, popupArtRadius});
-    g_popupXamlArtFrame.BorderThickness(IsLiquidGlassMaterial()
+    g_popupXamlArtFrame.BorderThickness(PlayerLiquid()
                                             ? Thickness{1.35, 1.35, 1.35, 1.35}
                                             : Thickness{1.2, 1.2, 1.2, 1.2});
     g_popupXamlArtFrame.BorderBrush(PopupAlbumArtStrokeBrush(true));
@@ -11726,7 +13442,7 @@ void UpdatePopupXamlVisuals() {
         // Match the artwork's actual animated Border contour, including its
         // trailing motion; use the same outer offset/width as the card rim.
         auto rim = g_popupXamlArtOuterRim;
-        rim.Visibility(IsTransparentBorderlessMaterial() ? Visibility::Collapsed : Visibility::Visible);
+        rim.Visibility(PlayerBorderless() ? Visibility::Collapsed : Visibility::Visible);
         rim.BorderBrush(LiquidGlassFresnelOuterRimBrush());
         rim.CornerRadius({popupArtRadius+0.5, popupArtRadius+0.5,
                           popupArtRadius+0.5, popupArtRadius+0.5});
@@ -11766,7 +13482,7 @@ void UpdatePopupXamlVisuals() {
         double panelHeight =
             std::max<double>(1.0, cardScreen.bottom - cardScreen.top);
         if (auto panelFill = PopupPanelG2PathAt(0)) {
-            panelFill.Opacity(g_settings.compact&&!IsLiquidGlassMaterial()&&!IsTransparentMaterial()?0.0:1.0);
+            panelFill.Opacity(g_settings.compact&&!PlayerLiquid()&&!PlayerTransparent()?0.0:1.0);
             UpdatePopupG2ContinuousPath(
                 panelFill, panelWidth, panelHeight, panelRadius, 0);
         }
@@ -11774,7 +13490,7 @@ void UpdatePopupXamlVisuals() {
             UpdatePopupG2ContinuousPath(g_popupXamlPanelPointerLight,panelWidth,panelHeight,panelRadius,0);
         }
         if (auto panelOutline = PopupPanelG2PathAt(1)) {
-            panelOutline.Opacity(g_settings.compact&&!IsLiquidGlassMaterial()?0.0:1.0);
+            panelOutline.Opacity(g_settings.compact&&!PlayerLiquid()?0.0:1.0);
             // Use identical math and parameters, but keep a separate XAML
             // Geometry instance. Sharing one DependencyObject across two
             // Path.Data properties can abort the first popup layout.
@@ -11784,7 +13500,7 @@ void UpdatePopupXamlVisuals() {
         if (auto outerRim = PopupPanelG2PathAt(2)) {
             UpdatePopupG2ContinuousPath(outerRim, panelWidth+1.0, panelHeight+1.0,
                                         panelRadius+0.5, 2);
-            outerRim.Visibility(IsTransparentBorderlessMaterial()||(g_settings.compact&&!IsLiquidGlassMaterial())?Visibility::Collapsed:Visibility::Visible);
+            outerRim.Visibility(PlayerBorderless()||(g_settings.compact&&!PlayerLiquid())?Visibility::Collapsed:Visibility::Visible);
             outerRim.Stroke(LiquidGlassFresnelOuterRimBrush());
         }
     } catch (winrt::hresult_error const& error) {
@@ -11820,7 +13536,7 @@ void UpdatePopupXamlVisuals() {
         double textWidth = std::max<double>(1.0, screen.right - screen.left);
         double textHeight = std::max<double>(1.0, screen.bottom - screen.top);
         SetElementSizeIfChanged(host, textWidth, textHeight, .001);
-        double clipPadding = PopupTextClipPadding();
+        double clipPadding = (g_popupScroll && g_popupScroll->line && text == g_popupScroll->line) ? std::max(compactSize,expandedSize) : PopupTextClipPadding();
         ApplyElementClipWithPadding(host, textWidth, textHeight, clipPadding);
         ConfigurePopupTextEdgeFade(leftFade, true, textHeight, false);
         ConfigurePopupTextEdgeFade(rightFade, false, textHeight, false);
@@ -12376,14 +14092,11 @@ void UpdatePopupMorphMaterialAvailability() {
 }
 
 void RenderExpandedPopupLayer() {
-    if (!g_expandedPopup) {
-        return;
-    }
+    if (!g_expandedPopup || (!g_expanded && !g_popupClosing)) return;
     UpdatePopupMorphMaterialAvailability();
     if (!g_popupClosing && !g_popupOpeningFramesPending && g_playerGrid && IsWindowVisible(g_expandedPopup)) {
         try {
             g_playerGrid.Opacity(g_popupXamlRoot ? 0.0 : PopupOpeningMainOpacity(PopupProgress()));
-            g_playerGrid.IsHitTestVisible(false);
             SyncIslandPlacementVisibility();
         } catch (...) {}
     }
@@ -12489,10 +14202,13 @@ bool GetElementScreenRect(FrameworkElement const& element, RECT& result) {
     try {
         RECT taskbar{};
         GetWindowRect(g_taskbarWnd, &taskbar);
-        auto transform = element.TransformToVisual(nullptr);
+        bool scrollingTitle = g_compactScroll && g_compactScroll->line && element == g_compactScroll->line;
+        auto transform = (scrollingTitle ? g_compactScroll->stationaryRow : element).TransformToVisual(nullptr);
         // Transform all four bounds: side taskbars may rotate their tray host.
+        double width = element.ActualWidth();
+        if (scrollingTitle) width = g_compactScroll->stationaryRow.ActualWidth();
         auto bounds = transform.TransformBounds({0, 0,
-            static_cast<float>(element.ActualWidth()),
+            static_cast<float>(width),
             static_cast<float>(element.ActualHeight())});
         double scale = static_cast<double>(GetDpiForWindow(g_taskbarWnd)) / 96.0;
         result.left = taskbar.left + static_cast<int>(std::lround(bounds.X * scale));
@@ -12518,7 +14234,10 @@ void ReleaseIslandReservationShift() {
     g_islandReservationShiftTarget=nullptr;
 }
 
+[[clang::no_destroy]] FrameworkElement::SizeChanged_revoker g_traySizeChanged;
+
 void ReleaseIslandAnchorSpace() {
+    g_traySizeChanged.revoke();
     ReleaseIslandReservationShift();
     if(g_islandReservationPanel&&g_islandReservationSpacer) {
         uint32_t index=0;
@@ -12564,6 +14283,16 @@ void ReserveIslandAnchorSpace() {
     double reserve = std::max(1.0,(vertical ? g_layout.compactHeight : g_layout.compactWidth) + 4.0 +
                      g_settings.marginLeft + g_settings.marginRight);
     bool clock=g_settings.position==L"tray_before_clock"||g_settings.position==L"tray_after_clock";
+    // Tray icons can appear between layout timer ticks. Follow their native
+    // reflow in this layout pass without remeasuring or resizing the tray.
+    if (g_settings.position == L"tray_left") {
+        g_traySizeChanged = g_islandPlacementAnchor.SizeChanged(winrt::auto_revoke,
+            [](auto const&, auto const&) {
+                if (g_unloading || g_dockReservationSuspended || g_playerHandoffHidden ||
+                    !g_islandBasePositionValid || !g_playerGrid || !g_islandPlacementHost) return;
+                try { UpdateIslandPlacement(true, true); } catch (...) {}
+            });
+    }
     auto branch=g_islandPlacementAnchor;
     auto panel=clock?VisualTreeHelper::GetParent(branch).try_as<controls::Panel>():branch.try_as<controls::Panel>();
     if(auto stack=panel.try_as<StackPanel>(); stack&&
@@ -12685,13 +14414,25 @@ void AlignIslandReservationToReveal() {
     g_islandReservationShiftApplied=translation;
 }
 
-void UpdateIslandAnchorExtent() {
-    if (!g_islandPlacementAnchor || !g_playerGrid) return;
+// Keep the native tray children and their grid indices intact. Only the
+// owned edge extent changes, including for themes using a margin fallback.
+bool IsTrayEdge() {
+    return g_settings.position == L"tray_left" || g_settings.position == L"tray_right";
+}
+
+double IslandAnchorExtent() {
     bool vertical = IsVerticalTaskbar();
     double extent = vertical ? g_playerGrid.Height() : g_playerGrid.Width();
     double compact = vertical ? g_layout.compactHeight : g_layout.compactWidth;
-    double reserve = std::max(1.0, std::max(compact, extent) + 4.0 +
+    return std::max(1.0, std::max(compact, extent) + 4.0 +
         g_settings.marginLeft + g_settings.marginRight);
+}
+
+// Native tray layout is committed by XAML at the next frame. Only callers
+// sampling screen coordinates need a synchronous layout pass.
+void UpdateIslandAnchorExtent(double reserve, bool measure) {
+    if (!g_islandPlacementAnchor || !g_playerGrid) return;
+    bool vertical = IsVerticalTaskbar();
     bool changed = false;
     if (g_islandReservationSpacer) {
         if (g_islandReservationRow) {
@@ -12728,7 +14469,7 @@ void UpdateIslandAnchorExtent() {
             }
         }
     }
-    if (changed) {
+    if (changed && measure) {
         // Commit measuring before sampling coordinates of the growing slot.
         g_injectionParent.UpdateLayout();
         // This reflow is caused by our side reveal, not an external anchor move.
@@ -12738,10 +14479,12 @@ void UpdateIslandAnchorExtent() {
     }
 }
 
-void UpdateIslandPlacement(bool refreshAnchor) {
+void UpdateIslandPlacement(bool refreshAnchor, bool positionOnly) {
     if (g_dockReservationSuspended) return;
-    UpdateIslandAnchorExtent();
-    AlignIslandReservationToReveal();
+    if (!positionOnly) {
+        if (g_playerGrid) UpdateIslandAnchorExtent(IslandAnchorExtent(), true);
+        AlignIslandReservationToReveal();
+    }
     if (!g_islandPlacementHost || !g_playerGrid) return;
     bool vertical = IsVerticalTaskbar();
     double width = g_layout.compactWidth, height = g_layout.compactHeight;
@@ -12751,7 +14494,7 @@ void UpdateIslandPlacement(bool refreshAnchor) {
     if (hostWidth <= 0 || hostHeight <= 0) return;
     double gap = 4.0;
     bool animating = IsDynamicCompactMode() &&
-        (g_dynamicTransportReveal > 0.001 || g_dynamicTransportTargetReveal > 0.5 ||
+        (g_sourceDiscExtra > 0 || g_dynamicTransportReveal > 0.001 || g_dynamicTransportTargetReveal > 0.5 ||
          std::abs(g_dynamicTransportRevealVelocity) > 0.02);
     bool sampleAnchor = !g_islandBasePositionValid || (refreshAnchor && !animating);
     if (!sampleAnchor) {
@@ -12880,8 +14623,12 @@ double DockReservationFixedEdge() {
 }
 
 void SetDockReservationExtent(double extent) {
-    if (!g_islandReservationSpacer || !g_dockReservationSurface) return;
     g_dockReservationCurrentExtent=extent;
+    if (!g_dockReservationSurface) {
+        UpdateIslandAnchorExtent(extent, false);
+        return;
+    }
+    if (!g_islandReservationSpacer) return;
     bool vertical=IsVerticalTaskbar();
     double previous=g_islandReservationRow ? g_islandReservationRow.Height().Value :
         g_islandReservationColumn ? g_islandReservationColumn.Width().Value :
@@ -12931,8 +14678,27 @@ double DockReturnCurve(double popupProgress, double startProgress) {
     return t*t*t*(4.0-3.0*t); // Slow start, acceleration, then a zero-slope landing.
 }
 
-void TickDockEdgeReservation(double popupProgress) {
+double g_nativeTrayElapsed = 0;
+void TickDockEdgeReservation(double popupProgress, double dt = 0) {
     if (!g_dockReservationSuspended) return;
+    if (!g_dockReservationSurface) {
+        // Drive native layout from the same frame clock, without applying
+        // another ease to the steepest part of the popup spring.
+        double speed = Clamp(g_settings.animationSpeed, 0.25, 2.5);
+        g_nativeTrayElapsed += Clamp(dt, 0.0, .032);
+        // Restore the slot before handoff, even after a missed frame.
+        double t = g_dockReservationReturning
+            ? Clamp(g_popupReturnMotion.elapsed / .100, 0., 1.)
+            : Clamp(g_nativeTrayElapsed / std::max(.140, .205 / speed), 0., 1.);
+        // Short acceleration and braking ramps, constant speed in between.
+        double p = t < .2 ? 3.125*t*t : t > .8 ? 1-3.125*(1-t)*(1-t) : 1.25*t-.125;
+        double extent = g_dockReservationReturning ?
+            g_dockReturnFromExtent + (g_dockReservationFullExtent-g_dockReturnFromExtent)*p :
+            g_dockReservationFullExtent*(1-p);
+        if (std::abs(extent-g_dockReservationCurrentExtent)>.001)
+            SetDockReservationExtent(extent);
+        return;
+    }
     if (g_dockReservationReturning) {
         g_dockReturnProgress=std::max(g_dockReturnProgress,DockReturnCurve(popupProgress,g_dockReturnStartProgress));
         SetDockReservationExtent(g_dockReturnFromExtent+
@@ -12948,10 +14714,14 @@ void TickDockEdgeReservation(double popupProgress) {
 }
 
 void SuspendDockEdgeReservation() {
-    if (g_dockReservationSuspended || !IsDockEdgeReservation()) return;
+    if (g_dockReservationSuspended || !g_playerGrid) return;
+    if (!IsDockEdgeReservation() &&
+        (!IsTrayEdge() || (!g_islandReservationSpacer && !g_islandAnchorMarginReserved))) return;
     g_dockReservationFullExtent=g_islandReservationRow ? g_islandReservationRow.Height().Value :
         g_islandReservationColumn ? g_islandReservationColumn.Width().Value :
+        !g_islandReservationSpacer ? IslandAnchorExtent() :
         IsVerticalTaskbar() ? g_islandReservationSpacer.Height() : g_islandReservationSpacer.Width();
+    g_nativeTrayElapsed=0;
     g_dockReservationReleaseProgress=0.0;
     g_dockReservationReturning=false;
     g_dockReservationCurrentExtent=g_dockReservationFullExtent;
@@ -12976,7 +14746,63 @@ bool RestoreDockEdgeReservation() {
     return true;
 }
 
-bool SampleCompactBackdropLuma(double& luma) {
+// Owned by the taskbar UI thread, subscribed only for the player transition.
+winrt::event_token g_playerTrayToken{};
+void StopPlayerTrayMotion() {
+    auto token = std::exchange(g_playerTrayToken, winrt::event_token{});
+    if (token.value) {
+        try { mediax::CompositionTarget::Rendering(token); } catch (...) {}
+    }
+}
+
+void AnimatePlayerTray(bool returning, DWORD start, double from) {
+    if (!IsTrayEdge() || g_unloading) return;
+    StopPlayerTrayMotion();
+    try {
+        SuspendDockEdgeReservation();
+        if (!g_dockReservationSuspended) return;
+        double full = g_dockReservationFullExtent;
+        if (from < 0) from = g_dockReservationCurrentExtent;
+        // A Side tap can start with the transport controls still extended.
+        if (returning) from = Clamp(from, 0.0, full);
+        double target = returning ? full : 0.0;
+        if (std::abs(from-target)<.01) {
+            if (returning) RestoreDockEdgeReservation();
+            else SetDockReservationExtent(0);
+            return;
+        }
+        SetDockReservationExtent(from);
+        // Finish before the compact XAML fade begins at 196 ms.
+        auto epoch = g_playerTreeEpoch.load();
+        auto began = std::chrono::steady_clock::now()-std::chrono::milliseconds(GetTickCount()-start);
+        g_playerTrayToken = mediax::CompositionTarget::Rendering(
+            [=](auto const&, auto const&) {
+                if (epoch != g_playerTreeEpoch.load()) return;
+                try {
+                    if (!g_dockReservationSuspended || g_unloading) {
+                        StopPlayerTrayMotion();
+                        return;
+                    }
+                    double ms = std::chrono::duration<double,std::milli>(
+                        std::chrono::steady_clock::now()-began).count();
+                    double t = Clamp(ms/(returning ? 190.0 : 248.0),0.0,1.0);
+                    SetDockReservationExtent(from+(target-from)*SmootherStep(t));
+                    if (t>=1.0) {
+                        StopPlayerTrayMotion();
+                        if (returning) RestoreDockEdgeReservation();
+                    }
+                } catch (...) {
+                    StopPlayerTrayMotion();
+                    try { RestoreDockEdgeReservation(); } catch (...) {}
+                }
+            });
+    } catch (...) {
+        StopPlayerTrayMotion();
+        try { RestoreDockEdgeReservation(); } catch (...) {}
+    }
+}
+
+bool SampleCompactBackdropLuma(double& luma, winrt::Windows::UI::Color* backdrop = nullptr) {
     RECT islandRect{};
     RECT taskbarRect{};
     if (!GetElementScreenRect(g_playerGrid, islandRect) ||
@@ -13042,7 +14868,7 @@ bool SampleCompactBackdropLuma(double& luma) {
         return false;
     }
 
-    double samples[24]{};
+    winrt::Windows::UI::Color samples[24]{};
     size_t sampleCount = 0;
     auto samplePoint = [&](int x, int y) {
         if (sampleCount >= std::size(samples) ||
@@ -13061,8 +14887,7 @@ bool SampleCompactBackdropLuma(double& luma) {
         BYTE blue = pixels[offset + 0];
         BYTE green = pixels[offset + 1];
         BYTE red = pixels[offset + 2];
-        samples[sampleCount++] =
-            0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        samples[sampleCount++] = Color(255, red, green, blue);
     };
 
     int islandWidth = islandRect.right - islandRect.left;
@@ -13083,11 +14908,14 @@ bool SampleCompactBackdropLuma(double& luma) {
         return false;
     }
 
-    std::sort(samples, samples + sampleCount);
+    std::sort(samples, samples + sampleCount, [](auto a, auto b) {
+        return PerceivedLuma(a) < PerceivedLuma(b);
+    });
     size_t middle = sampleCount / 2;
-    luma = sampleCount % 2 != 0
-               ? samples[middle]
-               : (samples[middle - 1] + samples[middle]) * 0.5;
+    auto low = samples[(sampleCount - 1) / 2];
+    auto high = samples[middle];
+    luma = (PerceivedLuma(low) + PerceivedLuma(high)) * .5;
+    if (backdrop) *backdrop = LerpColor(low, high, .5);
     return true;
 }
 bool RefreshTransparentCompactForegroundContrast() {
@@ -13126,7 +14954,7 @@ bool RefreshTransparentCompactForegroundContrast() {
                       ? g_dynamicTransportAccentColor
                       : Color(0xFF, 0x4F, 0x7D, 0xE8);
     auto tint = TransparentMaterialTintColor(
-        accent, g_settings.compactIslandTint ? 0x44 : 0x00);
+        accent, g_settings.compactIslandTint ? BYTE(std::lround(0x44*CompactSurfaceOpacity())) : 0x00);
     double surfaceLuma = CompositeLuma(g_transparentCompactBackdropLuma, tint);
     bool lightForeground = ResolveAdaptiveLightForeground(
         surfaceLuma,
@@ -13246,7 +15074,7 @@ void CapturePopupSourceGeometry(bool sourceOnly = false) {
     }
 
     if (sourceOnly) return; // Retarget landing without moving the expanded card.
-    HMONITOR monitor = MonitorFromRect(&g_popupSourceRect, MONITOR_DEFAULTTONEAREST);
+    HMONITOR monitor = MonitorFromWindow(g_taskbarWnd, MONITOR_DEFAULTTONEAREST);
     MONITORINFO monitorInfo{sizeof(monitorInfo)};
     if (GetMonitorInfoW(monitor, &monitorInfo)) {
         double dpiScale = PopupDpiScale(g_taskbarWnd);
@@ -13368,10 +15196,8 @@ void CapturePopupSourceGeometry(bool sourceOnly = false) {
         int finalWidth = PopupDipToPx(finalWidthDip, g_taskbarWnd);
         int finalHeight = PopupDipToPx(finalHeightDip, g_taskbarWnd);
         RECT taskbar{};
-        bool opensDown = GetWindowRect(g_taskbarWnd, &taskbar) &&
-                         g_popupSourceRect.top <=
-                             (GetSystemMetrics(SM_YVIRTUALSCREEN) +
-                              GetSystemMetrics(SM_CYVIRTUALSCREEN) / 2);
+        GetWindowRect(g_taskbarWnd, &taskbar);
+        bool opensDown = g_taskbarEdge == TaskbarEdge::Top;
         g_popupOpensDown = opensDown;
         g_taskbarAtTop = opensDown;
         int popupGap = PopupDipToPx(opensDown ? 2.0 : 8.0, g_taskbarWnd);
@@ -13429,7 +15255,9 @@ void PositionExpandedPopup() {
         g_popupCurrentWidth = width;
         g_popupCurrentHeight = height;
 
-        if (!EqualRect(&hostRect, &g_lastPopupWindowRect)) {
+        RECT actual{};
+        if (!EqualRect(&hostRect, &g_lastPopupWindowRect) ||
+            (g_popupClosing && GetWindowRect(g_expandedPopup,&actual) && !EqualRect(&hostRect,&actual))) {
             g_lastPopupWindowRect = hostRect;
             SetWindowPos(g_expandedPopup, HWND_TOPMOST,
                          hostRect.left, hostRect.top, width, height,
@@ -13496,31 +15324,7 @@ bool UpdateCompactProgressFromSnapshot() {
 bool IsDynamicCompactMode();
 bool DynamicTransportExpandsRight();
 
-void SetCompactTextEdgeFadeOpacity(double opacity) {
-    opacity = g_compactTitleTransitionActive?Clamp(opacity, 0.0, 1.0):0.0;
-    try {
-        double seamFadeOpacity = opacity;
-        if (g_settings.sideExpand) {
-            // The solid text-edge cover used during track changes used to sit
-            // above and visibly erase the album glow. Fade only the cover on
-            // the side that meets the transport island as the glow appears.
-            double glowReveal = SmootherStep(
-                Clamp(g_dynamicMainGlowRevealProgress / 0.72, 0.0, 1.0));
-            seamFadeOpacity *= 1.0 - glowReveal;
-        }
-        bool seamOnRight =
-            IsDynamicCompactMode() && DynamicTransportExpandsRight();
-        if (g_compactTextLeftFade) {
-            g_compactTextLeftFade.Opacity(
-                seamOnRight ? opacity : seamFadeOpacity);
-        }
-        if (g_compactTextRightFade) {
-            g_compactTextRightFade.Opacity(
-                seamOnRight ? seamFadeOpacity : opacity);
-        }
-    } catch (...) {
-    }
-}
+void RefreshCompactTextHostClip(bool forceLayout = false);
 
 void ResetCompactTextAnimationVisuals() {
     try {
@@ -13556,8 +15360,8 @@ void ResetCompactTextAnimationVisuals() {
             g_compactAlbumArtFade.Source(nullptr);
         }
         SyncCircularSideArtworkVisuals();
-        g_compactTextEdgeFadeActive = false;
-        SetCompactTextEdgeFadeOpacity(0.0);
+        g_compactTextSliding = false;
+        RefreshCompactTextHostClip();
     } catch (...) {
     }
 }
@@ -13579,11 +15383,7 @@ double CompactTextClipPadding() {
     return Clamp(g_layout.textMarginX * 0.75 + 2.0, 5.0, 9.0);
 }
 
-double CompactTextEdgeFadeWidth() {
-    return Clamp(g_layout.textMarginX + 9.0, 12.0, 18.0);
-}
-
-void RefreshCompactTextHostClip(bool forceLayout = false) {
+void RefreshCompactTextHostClip(bool forceLayout) {
     if (!g_compactTextHost) {
         return;
     }
@@ -13609,24 +15409,12 @@ void RefreshCompactTextHostClip(bool forceLayout = false) {
             clipHeight = fallbackHeight;
         }
 
-        double clipPadding = CompactTextClipPadding();
+        // Clip sliding glyphs at the viewport. At rest the scroller owns
+        // its two alpha-masked text extensions, with no background overlay.
+        double clipPadding = g_compactTextSliding ? 0. : g_compactScroll && g_compactScroll->line ? g_compactScroll->line.FontSize() : CompactTextClipPadding();
         ApplyElementClipWithPadding(g_compactTextHost, clipWidth, clipHeight,
                                     clipPadding);
 
-        double fadeWidth = CompactTextEdgeFadeWidth() + clipPadding;
-        auto configureFade = [&](Border const& fade, bool leftEdge) {
-            if (!fade) {
-                return;
-            }
-            double leftCoverOffset = leftEdge ? Clamp(g_layout.textMarginX + 4.0, 8.0, 16.0) : 0.0;
-            fade.Width(fadeWidth + leftCoverOffset);
-            fade.Height(clipHeight);
-            fade.Margin(leftEdge ? xaml::Thickness{-(clipPadding + leftCoverOffset), 0, 0, 0}
-                                 : xaml::Thickness{0, 0, -clipPadding, 0});
-            fade.Background(CompactTextEdgeFadeBrush(leftEdge));
-        };
-        configureFade(g_compactTextLeftFade, true);
-        configureFade(g_compactTextRightFade, false);
     } catch (...) {
     }
 }
@@ -13677,14 +15465,6 @@ void OnCompactTextRendering(winrt::Windows::Foundation::IInspectable const&,
         if(!g_compactTitleTransitionActive){titleIn=1.0;titleOut=1.0;}
         if(!g_compactArtistTransitionActive){artistIn=1.0;artistOut=1.0;}
         double artIn = PopupTextMotionEase(Clamp(g_compactTextProgress / 0.96, 0.0, 1.0));
-        if (g_compactTextEdgeFadeActive) {
-            double edgeFadeIn = PopupTextMotionEase(Clamp((g_compactTextProgress - 0.08) / 0.20,
-                                                          0.0, 1.0));
-            double edgeFadeOut = 1.0 - PopupTextMotionEase(Clamp((g_compactTextProgress - 0.78) / 0.18,
-                                                                 0.0, 1.0));
-            SetCompactTextEdgeFadeOpacity(edgeFadeIn * edgeFadeOut);
-        }
-
         // Reversed direction: new compact text now enters from the right.
         g_compactTitleTranslate.X(kTextSlideOffset * (1.0 - titleIn));
         g_compactArtistTranslate.X(kTextSlideOffset * (1.0 - artistIn));
@@ -13756,8 +15536,8 @@ void StartCompactTrackTransition(std::wstring const& oldTitle,
         g_compactArtistTranslate.X(g_compactArtistTransitionActive?kTextSlideOffset:0.0);
         g_compactTitleText.Opacity(g_compactTitleTransitionActive?0.0:1.0);
         g_compactArtistText.Opacity(g_compactArtistTransitionActive?0.0:1.0);
-        g_compactTextEdgeFadeActive = g_compactTitleTransitionActive || g_compactArtistTransitionActive;
-        SetCompactTextEdgeFadeOpacity(0.0);
+        g_compactTextSliding = g_compactTitleTransitionActive || g_compactArtistTransitionActive;
+        RefreshCompactTextHostClip();
     } else {
         if (g_compactTitleTranslate) g_compactTitleTranslate.X(0.0);
         if (g_compactArtistTranslate) g_compactArtistTranslate.X(0.0);
@@ -13765,8 +15545,8 @@ void StartCompactTrackTransition(std::wstring const& oldTitle,
         if (g_compactArtistText) g_compactArtistText.Opacity(1.0);
         if (g_compactOutgoingTitleText) g_compactOutgoingTitleText.Opacity(0.0);
         if (g_compactOutgoingArtistText) g_compactOutgoingArtistText.Opacity(0.0);
-        g_compactTextEdgeFadeActive = false;
-        SetCompactTextEdgeFadeOpacity(0.0);
+        g_compactTextSliding = false;
+        RefreshCompactTextHostClip();
     }
 
     if (animateArt) {
@@ -13793,7 +15573,7 @@ void StartCompactTrackTransition(std::wstring const& oldTitle,
 void SetCompactIslandSuppressed(bool suppressed);
 void StartPopupXamlRenderLoop();
 void StopHoverRenderLoop();
-void StartHoverRenderLoop(double targetScale);
+void StartHoverRenderLoop(double targetScale, bool hovering = false);
 void ApplyExpandedState();
 void UpdatePlayerContents();
 
@@ -14039,17 +15819,20 @@ void HandlePopupOutsidePointerDown(HWND hwnd, POINT cursor) {
 
 void FinishCloseExpandedPopup(HWND hwnd);
 
+void ResetCompactIslandPressMotion();
 void BeginCloseExpandedPopup() {
-    if (g_popupClosing) return; // Repeated outside clicks must not restart the curve.
+    if (g_closingPopupFromArtwork || g_popupClosing) return; // Repeated outside clicks must not restart the curve.
     if (g_popupOpeningFramesPending) {
         g_popupOpeningFramesPending=0;
         FinishCloseExpandedPopup(g_expandedPopup);
         return;
     }
+    g_popupBusyPresents.store(0);
     g_popupAnimationTiming={true};
     g_popupMainLandingOpacity=0.0;
     g_popupCloseMainOpacity=g_playerGrid ? g_playerGrid.Opacity() : 0.0;
-    g_popupCloseStartProgress=Clamp(g_popupAnimationProgress,0.0,1.0);
+    g_popupReturnMotion.Begin(g_popupAnimationProgress, g_popupAnimationVelocity,
+                              Clamp(g_settings.animationSpeed, .25, 2.5));
     g_popupCloseVisualProgress=PopupProgress();
     g_popupCloseControlsProgress=PopupControlMorphProgress(g_popupCloseVisualProgress);
     g_popupCloseControlsOpacity=PopupControlOpacityProgress(g_popupCloseControlsProgress);
@@ -14057,16 +15840,29 @@ void BeginCloseExpandedPopup() {
     g_popupCloseControlsLag=Clamp(Clamp(g_popupCloseVisualProgress,0.0,1.0)-Clamp(g_popupCloseControlsProgress,0.0,1.0),0.0,.40);
     g_popupClosePoseCaptured=true;
     double returnFrom=g_dockReservationSuspended ? g_dockReservationCurrentExtent : -1.0;
-    if (RestoreDockEdgeReservation()) {
+    // Measure the resting pose before the hidden island becomes visible.
+    StopHoverRenderLoop();
+    ResetCompactIslandPressMotion();
+    g_currentHoverScale = g_targetHoverScale = 1.;
+    if (g_islandScale) {
+        g_islandScale.ScaleX(1.);
+        g_islandScale.ScaleY(1.);
+    }
+    if (g_islandHoverTranslate) g_islandHoverTranslate.Y(0.);
+    RestoreDockEdgeReservation();
+    if (g_playerGrid) {
+        auto source=g_popupSourceRect,art=g_popupSourceArtRect,title=g_popupSourceTitleRect;
+        auto artist=g_popupSourceArtistRect,progress=g_popupSourceProgressRect,controls=g_popupSourceControlsRect;
         CapturePopupSourceGeometry(true);
-        g_popupHostRect=UnionPopupRects(g_popupSourceRect,g_popupFinalRect);
+        if (g_popupSessionMonitor &&
+            MonitorFromRect(&g_popupSourceRect,MONITOR_DEFAULTTONULL)!=g_popupSessionMonitor) {
+            g_popupSourceRect=source; g_popupSourceArtRect=art; g_popupSourceTitleRect=title;
+            g_popupSourceArtistRect=artist; g_popupSourceProgressRect=progress; g_popupSourceControlsRect=controls;
+        }
+        // Keep the compositor host fixed while retargeting the landing pose.
     }
     if (!g_expandedPopup || !IsWindowVisible(g_expandedPopup)) {
-        if (g_expandedPopup) {
-            ParkExpandedPopupWindow(g_expandedPopup);
-        }
-        g_expanded = false;
-        SetCompactIslandSuppressed(false);
+        FinishCloseExpandedPopup(g_expandedPopup);
         return;
     }
     try {
@@ -14075,7 +15871,6 @@ void BeginCloseExpandedPopup() {
             UpdatePlayerContents();
             g_playerGrid.UpdateLayout();
             g_playerGrid.Opacity(g_popupCloseMainOpacity);
-            g_playerGrid.IsHitTestVisible(false);
             SyncIslandPlacementVisibility();
         }
         // Keep in-flight text crossfades continuous while geometry reverses.
@@ -14095,7 +15890,7 @@ void BeginCloseExpandedPopup() {
         }
     }
     g_popupClosing = true;
-
+    g_lastPopupFrameTime = std::chrono::steady_clock::now();
     SetPopupWindowClickThrough(g_expandedPopup, true);
     SetPopupWindowClickThrough(g_popupXamlChild, true);
     g_popupOutsideClickArmed = false;
@@ -14136,7 +15931,6 @@ void SetCompactIslandSuppressed(bool suppressed) {
     }
 
     g_playerGrid.Opacity(suppressed ? (g_popupXamlRoot ? (g_popupOpeningFramesPending ? 1.0 : 0.0) : PopupOpeningMainOpacity(PopupProgress())) : 1.0);
-    g_playerGrid.IsHitTestVisible(!suppressed);
     SyncIslandPlacementVisibility();
 }
 
@@ -14152,18 +15946,35 @@ void StopPopupXamlRenderLoop() {
     g_lastPopupFrameTime = {};
 }
 
+constexpr UINT kReleaseClosedPopup = WM_APP + 0x496;
+void DestroyExpandedPopup();
+
 void FinishCloseExpandedPopup(HWND hwnd) {
+    // Hiding an HWND can dispatch layout and visibility callbacks immediately.
+    // Publish the completed transition before any callback can repair it again.
+    g_expanded = false;
+    g_popupClosing = false;
     g_popupOpeningFramesPending=0;
-    RestoreDockEdgeReservation();
+    if (g_closingPopupFromArtwork && g_playerHandoffHidden && IsTrayEdge()) {
+        // The popup already released the slot. Transfer it without ever
+        // presenting a full-width frame between the two animations.
+        AnimatePlayerTray(false, GetTickCount());
+    } else {
+        RestoreDockEdgeReservation();
+    }
 
     StopPopupXamlRenderLoop();
     g_popupCometMotionSeconds = 0.0;
     g_popupCometPlaybackPhase = 0.0;
     g_popupCometPlaybackInitialized = false;
     g_popupCometPlaybackFrameTime = {};
-    g_expanded = false;
     g_popupArtworkPreparationRequested.store(
         false, std::memory_order_release);
+    if (hwnd) {
+        ParkExpandedPopupWindow(hwnd);
+        KillTimer(hwnd, kPopupTimerId);
+    }
+    HidePopupBackdropOverlayWindowVisualOnly();
     try {
         StopHoverRenderLoop();
         g_currentHoverScale = 1.0;
@@ -14192,11 +16003,6 @@ void FinishCloseExpandedPopup(HWND hwnd) {
         } catch (...) {
         }
     }
-    if (hwnd) {
-        ParkExpandedPopupWindow(hwnd);
-        KillTimer(hwnd, kPopupTimerId);
-    }
-    HidePopupBackdropOverlayWindowVisualOnly();
     g_popupAnimationProgress = 0.0;
     g_popupAnimationTarget = 0.0;
     g_popupAnimationVelocity = 0.0;
@@ -14204,7 +16010,8 @@ void FinishCloseExpandedPopup(HWND hwnd) {
     g_lastPopupVisualRect = {LONG_MIN, LONG_MIN, LONG_MIN, LONG_MIN};
     g_lastPopupWindowRect = {LONG_MIN, LONG_MIN, LONG_MIN, LONG_MIN};
     g_popupHostRect = {};
-    g_popupClosing = false;
+    g_popupSessionMonitor = nullptr;
+    g_popupSessionBounds = {};
     g_popupClosePoseCaptured=false;
     g_popupOutsideClickArmed = false;
     g_popupLiveProgressValue = 0.0;
@@ -14224,12 +16031,17 @@ void FinishCloseExpandedPopup(HWND hwnd) {
         g_popupSeekCommitTargetTicks = 0;
         g_popupSeekCommitUntil = {};
     }
+    g_closingPopupFromArtwork = false;
+    // A parked XAML island can retain pointer routing even on ordinary
+    // dismissal. Detach it after the Rendering/input callback unwinds.
+    if (hwnd && hwnd == g_expandedPopup && !g_unloading)
+        PostMessageW(hwnd, kReleaseClosedPopup, g_playerTreeEpoch.load(), 0);
 }
 
 void OnPopupXamlRendering(winrt::Windows::Foundation::IInspectable const&,
                           winrt::Windows::Foundation::IInspectable const& renderingArgs) {
     try {
-    if (!g_popupXamlRoot || !g_expandedPopup || g_unloading) {
+    if (!g_popupXamlRoot || !g_expandedPopup || g_unloading || !g_expanded) {
         StopPopupXamlRenderLoop();
         return;
     }
@@ -14287,7 +16099,7 @@ void OnPopupXamlRendering(winrt::Windows::Foundation::IInspectable const&,
     }
     bool popupAnimationSettled = StepPopupAnimationSpring(dt);
     auto dockBegan=std::chrono::steady_clock::now();
-    TickDockEdgeReservation(g_popupAnimationProgress);
+    TickDockEdgeReservation(g_popupAnimationProgress, dt);
     auto paintBegan=std::chrono::steady_clock::now();
 
     PositionExpandedPopup();
@@ -14345,9 +16157,25 @@ void StartPopupXamlRenderLoop() {
     g_popupRenderingHooked = true;
 }
 
+void StartExpandRenderLoop(bool expanded);
+constexpr UINT kOpenIslandPopup = WM_APP + 0x495;
 LRESULT CALLBACK ExpandedPopupWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     try {
     switch (message) {
+        case kReleaseClosedPopup: {
+            // A release during the last landing frame may already have queued
+            // the next open on this HWND. Do not discard it with the window.
+            MSG pending{};
+            if (wParam == g_playerTreeEpoch.load() && hwnd == g_expandedPopup &&
+                !g_expanded && !g_popupClosing && !g_unloading &&
+                !PeekMessageW(&pending, hwnd, kOpenIslandPopup, kOpenIslandPopup, PM_NOREMOVE))
+                DestroyExpandedPopup();
+            return 0;
+        }
+        case kOpenIslandPopup:
+            if (!g_unloading && !g_expanded && g_playerGrid && !g_islandEnvironmentSuppressed)
+                StartExpandRenderLoop(true);
+            return 0;
         case WM_ERASEBKGND:
             return 1;
         case WM_NCHITTEST:
@@ -14375,6 +16203,7 @@ LRESULT CALLBACK ExpandedPopupWndProc(HWND hwnd, UINT message, WPARAM wParam, LP
             RECT controls{};
             CalculatePopupFinalLayout(client, art, card, title, artist, progress,
                                       elapsed, duration, controls);
+            if (PtInRect(&art, point) && ActivateArtworkSource()) return 0;
             RECT progressHitTarget = progress;
             InflateRect(&progressHitTarget, 0, 8);
             if (PtInRect(&progressHitTarget, point) && progress.right > progress.left) {
@@ -14450,7 +16279,7 @@ LRESULT CALLBACK ExpandedPopupWndProc(HWND hwnd, UINT message, WPARAM wParam, LP
                 std::chrono::duration<double>(frameNow-g_lastPopupFrameTime).count();
             g_lastPopupFrameTime=frameNow;
             bool popupAnimationSettled = StepPopupAnimationSpring(frameDt);
-            TickDockEdgeReservation(g_popupAnimationProgress);
+            TickDockEdgeReservation(g_popupAnimationProgress, frameDt);
             if (popupAnimationSettled) {
                 if (g_popupClosing && g_popupAnimationProgress == 0.0) {
                     FinishCloseExpandedPopup(hwnd);
@@ -14463,6 +16292,10 @@ LRESULT CALLBACK ExpandedPopupWndProc(HWND hwnd, UINT message, WPARAM wParam, LP
         }
         case WM_DPICHANGED: {
             auto suggestedRect = reinterpret_cast<RECT const*>(lParam);
+            if (g_popupClosing || !IsWindowVisible(hwnd)) return 0;
+            if (g_popupSessionMonitor && suggestedRect &&
+                !EqualRect(suggestedRect, &g_popupHostRect) &&
+                MonitorFromRect(suggestedRect, MONITOR_DEFAULTTONULL) != g_popupSessionMonitor) return 0;
             if (suggestedRect) {
                 SetWindowPos(hwnd,
                              nullptr,
@@ -14474,6 +16307,7 @@ LRESULT CALLBACK ExpandedPopupWndProc(HWND hwnd, UINT message, WPARAM wParam, LP
                                  SWP_NOZORDER);
             }
             if (g_expandedPopup == hwnd) {
+                g_lastPopupWindowRect = {};
                 PositionExpandedPopup();
                 RenderExpandedPopupLayer();
             }
@@ -14486,6 +16320,12 @@ LRESULT CALLBACK ExpandedPopupWndProc(HWND hwnd, UINT message, WPARAM wParam, LP
             ApplyPopupBackdrop(hwnd);
             ApplyPopupXamlTheme(true);
             RenderExpandedPopupLayer();
+            return 0;
+        case kPlayerMorphStarted:
+            // Hand the card directly to the compositor. Do not start the
+            // normal closing animation or reveal the compact grid underneath.
+            if (wParam == g_playerTreeEpoch.load() && g_closingPopupFromArtwork && hwnd == g_expandedPopup)
+                FinishCloseExpandedPopup(hwnd);
             return 0;
         case WM_CLOSE:
             BeginCloseExpandedPopup();
@@ -15059,51 +16899,27 @@ bool DrawLiquidGlassGpuLensWarp(ID2D1DeviceContext* context,
     return true;
 }
 
-void UpdatePopupOverlayDcompVisualTransformLocked(int widthPx, int heightPx) {
-    if (!g_popupOverlayDcompVisual) {
-        return;
-    }
-
-    float scaleX = 1.0f;
-    float scaleY = 1.0f;
-    if (g_popupOverlayWgcTargetWidthPx > 0 &&
-        g_popupOverlayWgcTargetHeightPx > 0 &&
-        widthPx > 0 && heightPx > 0) {
-        scaleX = static_cast<float>(Clamp(
-            static_cast<double>(widthPx) /
-                static_cast<double>(g_popupOverlayWgcTargetWidthPx),
-            0.01,
-            8.0));
-        scaleY = static_cast<float>(Clamp(
-            static_cast<double>(heightPx) /
-                static_cast<double>(g_popupOverlayWgcTargetHeightPx),
-            0.01,
-            8.0));
-    }
-
-    if (g_popupOverlayDcompTransformValid &&
-        std::abs(scaleX - g_popupOverlayDcompLastScaleX) < 0.0005f &&
-        std::abs(scaleY - g_popupOverlayDcompLastScaleY) < 0.0005f) {
-        return;
-    }
-
-    D2D_MATRIX_3X2_F transform = D2D1::Matrix3x2F::Scale(scaleX, scaleY);
-    g_popupOverlayDcompVisual->SetTransform(transform);
-    g_popupOverlayDcompTransformValid = true;
-    g_popupOverlayDcompLastScaleX = scaleX;
-    g_popupOverlayDcompLastScaleY = scaleY;
-    if (g_popupOverlayDcompDevice) {
-        g_popupOverlayDcompDevice->Commit();
-    }
+D2D_MATRIX_3X2_F PopupBackdropTransform(RECT host, RECT face, int width, int height) {
+    return D2D1::Matrix3x2F(
+        float(face.right-face.left)/width,0,0,float(face.bottom-face.top)/height,
+        float(face.left-host.left),float(face.top-host.top));
 }
 
-void UpdatePopupOverlayDcompVisualTransform(int widthPx, int heightPx) {
-    std::unique_lock lock(g_popupOverlayWgcMutex, std::try_to_lock);
-    if (!lock.owns_lock()) {
-        return;
+// The taskbar thread owns the visual and target dimensions. Capture callbacks
+// submit pixels but never reposition the HWND or change the visual transform.
+void UpdatePopupOverlayDcompVisualTransform(RECT host, RECT face) {
+    std::lock_guard lock(g_popupOverlayWgcMutex);
+    if (!g_popupOverlayDcompVisual || !g_popupOverlayDcompDevice ||
+        g_popupOverlayWgcTargetWidthPx<=0 || g_popupOverlayWgcTargetHeightPx<=0) return;
+    auto matrix=PopupBackdropTransform(host,face,g_popupOverlayWgcTargetWidthPx,
+                                      g_popupOverlayWgcTargetHeightPx);
+    static D2D_MATRIX_3X2_F last{};
+    if (g_popupOverlayDcompTransformValid && !std::memcmp(&last,&matrix,sizeof(matrix))) return;
+    if (SUCCEEDED(g_popupOverlayDcompVisual->SetTransform(matrix)) &&
+        SUCCEEDED(g_popupOverlayDcompDevice->Commit())) {
+        last=matrix;
+        g_popupOverlayDcompTransformValid=true;
     }
-
-    UpdatePopupOverlayDcompVisualTransformLocked(widthPx, heightPx);
 }
 
 bool RecreatePopupOverlayWgcReadbackTextures(int widthPx, int heightPx) {
@@ -15279,8 +17095,6 @@ bool EnsurePopupOverlayWgcDeviceResourcesLocked(HWND hwnd,
     }
     g_popupOverlayDcompVisual = nullptr;
     g_popupOverlayDcompTransformValid = false;
-    g_popupOverlayDcompLastScaleX = 0.0f;
-    g_popupOverlayDcompLastScaleY = 0.0f;
     g_popupOverlayDcompTarget = nullptr;
     g_popupOverlayDcompDevice = nullptr;
     ClearPopupOverlayWgcRenderCache();
@@ -15378,6 +17192,13 @@ bool EnsurePopupOverlayWgcDeviceResourcesLocked(HWND hwnd,
 }
 
 double PopupOverlayWgcFrameIntervalMsForMonitor(HMONITOR monitor) {
+    // Display settings queries can enter the graphics driver. Reuse the
+    // result throughout a morph, while still tracking refresh-rate changes.
+    static HMONITOR lastMonitor = nullptr;
+    static ULONGLONG checkedAt = 0;
+    static double interval = 1000.0 / 60.0;
+    auto now = GetTickCount64();
+    if (monitor == lastMonitor && now - checkedAt < 2000) return interval;
     constexpr double kDefaultRefreshHz = 60.0;
     double refreshHz = kDefaultRefreshHz;
 
@@ -15397,7 +17218,10 @@ double PopupOverlayWgcFrameIntervalMsForMonitor(HMONITOR monitor) {
 
     // Match the monitor cadence while keeping a conservative floor for VRR or
     // drivers that report unusually high transient values.
-    return Clamp(1000.0 / refreshHz, 1000.0 / 360.0, 1000.0 / 50.0);
+    lastMonitor = monitor;
+    checkedAt = now;
+    interval = Clamp(1000.0 / refreshHz, 1000.0 / 360.0, 1000.0 / 50.0);
+    return interval;
 }
 
 
@@ -16005,7 +17829,13 @@ void RenderPopupOverlayWgcFrameLocked(
             PopupOverlayWgcBackBufferHasVisibleContent();
         }
 
-        hr = g_popupOverlayWgcSwapChain->Present(0, 0);
+        // Pace flip presentation without waiting for vblank under the capture
+        // mutex. On a full queue retain the previous completed frame.
+        hr = g_popupOverlayWgcSwapChain->Present(1, DXGI_PRESENT_DO_NOT_WAIT);
+        if (hr == DXGI_ERROR_WAS_STILL_DRAWING) {
+            ++g_popupBusyPresents;
+            return;
+        }
         if (FAILED(hr)) {
             g_popupOverlayWgcLastHr = hr;
             ++g_popupOverlayWgcRenderFailCount;
@@ -16093,8 +17923,6 @@ void ResetPopupOverlayWgcDeviceResourcesLocked() {
     }
     g_popupOverlayDcompVisual = nullptr;
     g_popupOverlayDcompTransformValid = false;
-    g_popupOverlayDcompLastScaleX = 0.0f;
-    g_popupOverlayDcompLastScaleY = 0.0f;
     g_popupOverlayDcompTarget = nullptr;
     g_popupOverlayDcompDevice = nullptr;
     ClearPopupOverlayWgcRenderCache();
@@ -16175,18 +18003,8 @@ void StopPopupOverlayWgcBackdrop() {
         g_popupOverlayWgcFramesToSkip = 0;
     }
 
-    if (g_expandedPopup) {
-        SetWindowDisplayAffinity(g_expandedPopup, WDA_NONE);
-    }
-    if (g_popupXamlChild) {
-        SetWindowDisplayAffinity(g_popupXamlChild, WDA_NONE);
-    }
-    if (g_popupBackdropOverlay) {
-        SetWindowDisplayAffinity(g_popupBackdropOverlay, WDA_NONE);
-    }
-    g_expandedPopupCaptureExcluded = false;
-    g_popupXamlChildCaptureExcluded = false;
-    g_popupBackdropOverlayCaptureExcluded = false;
+    SetExpandedPopupCaptureExclusion(false);
+    SetPopupWindowCaptureExclusion(g_popupBackdropOverlay, false);
     try {
         if (sessionToClose) {
             sessionToClose.Close();
@@ -16232,7 +18050,8 @@ bool StartPopupOverlayWgcBackdrop(
         return false;
     }
 
-    HMONITOR monitor = MonitorFromRect(&captureRect, MONITOR_DEFAULTTONEAREST);
+    HMONITOR monitor = g_popupSessionMonitor ? g_popupSessionMonitor :
+        MonitorFromWindow(g_taskbarWnd, MONITOR_DEFAULTTONEAREST);
     MONITORINFO monitorInfo{sizeof(monitorInfo)};
     if (!monitor || !GetMonitorInfoW(monitor, &monitorInfo)) {
         Wh_Log(L"overlay WGC state no monitor");
@@ -16271,10 +18090,6 @@ bool StartPopupOverlayWgcBackdrop(
                     return false;
                 }
                 g_popupOverlayWgcLastResizeTime = now;
-            }
-            if (sizeChanged && renderParameters.morphing) {
-                UpdatePopupOverlayDcompVisualTransformLocked(widthPx,
-                                                             heightPx);
             }
             g_popupOverlayWgcCaptureRectPx = captureRect;
             g_popupOverlayWgcMonitorRectPx = monitorInfo.rcMonitor;
@@ -16857,7 +18672,7 @@ bool UpdatePopupBackdropOverlayLayeredBlur(HWND hwnd,
         }
         if (captured) {
             int blurPasses = PopupBackdropFallbackBlurPasses();
-            if (g_settings.allowScreenCapture && IsLiquidGlassMaterial()) {
+            if (g_settings.allowScreenCapture && PlayerLiquid()) {
                 blurPasses = std::max(blurPasses, 3);
             }
             BoxBlurPbgraPixels(capturedPixels, lowWidth, lowHeight, blurPasses);
@@ -16981,7 +18796,7 @@ void PaintPopupBackdropOverlay(HWND hwnd) {
 }
 
 void ShowPopupBackdropOverlayWhenReady(HWND hwnd) {
-    if (g_popupClosing && hwnd && !IsWindowVisible(hwnd)) return;
+    if (g_popupClosing || (hwnd && IsWindowVisible(hwnd))) return;
     if (!hwnd || hwnd != g_popupBackdropOverlay || !g_expanded ||
         !g_expandedPopup || !IsWindowVisible(g_expandedPopup)) {
         return;
@@ -17065,12 +18880,15 @@ bool EnsurePopupBackdropOverlayWindow() {
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT |
             WS_EX_NOREDIRECTIONBITMAP,
         kPopupBackdropOverlayClassName, L"",
-        WS_POPUP, 0, 0, 1, 1,
+        WS_POPUP, g_popupHostRect.left, g_popupHostRect.top, 1, 1,
         g_taskbarWnd, nullptr, ModInstance(), nullptr);
     if (!g_popupBackdropOverlay) {
         Wh_Log(L"failed to create popup backdrop overlay window");
         return false;
     }
+    BOOL disableTransitions=TRUE;
+    DwmSetWindowAttribute(g_popupBackdropOverlay,DWMWA_TRANSITIONS_FORCEDISABLED,
+                          &disableTransitions,sizeof(disableTransitions));
     return true;
 }
 
@@ -17124,19 +18942,9 @@ void DestroyPopupBackdropOverlayWindow() {
 }
 
 
-bool CalculatePopupBackdropOverlayRect(RECT& overlayRect, int& cornerRadiusPx, PopupOverlayWgcRenderParameters* maskParameters) {
-    if (!g_expandedPopup) {
-        return false;
-    }
-
-    RECT popupScreenPx{};
-    GetWindowRect(g_expandedPopup, &popupScreenPx);
-    if (popupScreenPx.right <= popupScreenPx.left ||
-        popupScreenPx.bottom <= popupScreenPx.top) {
-        return false;
-    }
-
-    double dpiScale = PopupDpiScale(g_expandedPopup);
+bool CalculatePopupBackdropGeometry(RECT popupScreenPx, double dpiScale,
+                                    RECT& overlayRect, int& cornerRadiusPx,
+                                    PopupOverlayWgcRenderParameters* maskParameters) {
     PopupMorphRect sourceRect = PopupMorphLocalRect(g_popupSourceRect,
                                                 popupScreenPx,
                                                 dpiScale);
@@ -17182,6 +18990,13 @@ bool CalculatePopupBackdropOverlayRect(RECT& overlayRect, int& cornerRadiusPx, P
     auto pxX = [&](double dip) {return popupScreenPx.left + LONG(std::lround(anchorX+(dip*dpiScale-anchorX)*(1.0+deformation)));};
     auto pxY = [&](double dip) {return popupScreenPx.top + LONG(std::lround(anchorY+(dip*dpiScale-anchorY)*(1.0-deformation*.62)));};
     overlayRect = {pxX(bounds.left),pxY(bounds.top),pxX(bounds.right),pxY(bounds.bottom)};
+    // Elastic deformation also moves the independent material HWND. Clip it
+    // to the same physical host used by the XAML foreground.
+    RECT visibleOverlay{};
+    if (!IntersectRect(&visibleOverlay, &overlayRect, &popupScreenPx)) return false;
+    if (g_popupSessionMonitor &&
+        !IntersectRect(&visibleOverlay,&visibleOverlay,&g_popupSessionBounds)) return false;
+    overlayRect = visibleOverlay;
     int width = overlayRect.right - overlayRect.left;
     int height = overlayRect.bottom - overlayRect.top;
     if (width <= 2 || height <= 2) {
@@ -17210,6 +19025,23 @@ bool CalculatePopupBackdropOverlayRect(RECT& overlayRect, int& cornerRadiusPx, P
     }
 
     return true;
+}
+
+bool CalculatePopupBackdropOverlayRect(RECT& overlayRect, int& cornerRadiusPx, PopupOverlayWgcRenderParameters* maskParameters) {
+    if (!g_expandedPopup) {
+        return false;
+    }
+
+    RECT popupScreenPx{};
+    GetWindowRect(g_expandedPopup, &popupScreenPx);
+    if (popupScreenPx.right <= popupScreenPx.left ||
+        popupScreenPx.bottom <= popupScreenPx.top) {
+        return false;
+    }
+
+    double dpiScale = PopupDpiScale(g_expandedPopup);
+    return CalculatePopupBackdropGeometry(popupScreenPx, dpiScale, overlayRect,
+                                          cornerRadiusPx, maskParameters);
 }
 
 bool CalculatePopupBackdropOverlayTargetSize(int& targetWidthPx,
@@ -17266,7 +19098,7 @@ void ApplyPopupBackdropOverlayRegion(int width, int height, int cornerRadiusPx) 
         return;
     }
 
-    if (g_popupClosing || IsLiquidGlassMaterial()) {
+    if (g_popupClosing || PlayerLiquid()) {
         // Keep the native Liquid Glass HWND itself rounded as well as its DComp
         // content. Otherwise projection/capture can reveal the fixed transparent
         // rectangular window underneath the animated rounded visual.
@@ -17305,6 +19137,13 @@ void UpdatePopupBackdropOverlayWindow() {
     if (!IsWindowVisible(g_expandedPopup) && !g_popupClosing) {
         return;
     }
+    if (g_popupClosing) {
+        if (!g_popupBackdropOverlay || !IsWindowVisible(g_popupBackdropOverlay)) return;
+        if (PopupClosingShellOpacity(PopupProgress()) <= 0.0005) {
+            ShowWindow(g_popupBackdropOverlay, SW_HIDE);
+            return;
+        }
+    }
     if (!EnsurePopupBackdropOverlayWindow()) {
         return;
     }
@@ -17331,7 +19170,7 @@ void UpdatePopupBackdropOverlayWindow() {
     // Keep the final-size WGC textures alive until both displacement and
     // velocity settle. Flipping morphing off during the last rebound resized
     // the swap-chain twice and produced a late transparent flash.
-    bool morphing =
+    bool morphing = g_popupClosing ||
         std::abs(g_popupAnimationTarget - g_popupAnimationProgress) >= 0.003 ||
         std::abs(g_popupAnimationVelocity) >= 0.05 ||
         std::abs(PopupElasticDeformation()) >= 0.0002 ||
@@ -17351,8 +19190,8 @@ void UpdatePopupBackdropOverlayWindow() {
 
     renderParameters.targetRadiusPx = renderRadiusPx;
     renderParameters.morphing = morphing;
-    renderParameters.transparentMaterial = IsTransparentMaterial();
-    renderParameters.useLiquidLensWarp = IsLiquidGlassMaterial();
+    renderParameters.transparentMaterial = PlayerTransparent();
+    renderParameters.useLiquidLensWarp = PlayerLiquid();
     renderParameters.lensBandScale = g_settings.compact ? 2.0 : 1.0;
     renderParameters.blurStdDev = PopupBackdropWgcEffectiveBlurStdDev();
     renderParameters.refractionBlurStdDev = renderParameters.blurStdDev;
@@ -17365,21 +19204,20 @@ void UpdatePopupBackdropOverlayWindow() {
         SetPopupWindowCaptureExclusion(g_popupBackdropOverlay, true);
     }
 
-    UINT overlayPosFlags = SWP_NOACTIVATE | SWP_NOCOPYBITS |
-                           SWP_NOOWNERZORDER | SWP_NOSENDCHANGING;
-    RECT currentOverlayRect{};
-    if (!GetWindowRect(g_popupBackdropOverlay,&currentOverlayRect) ||
-        !EqualRect(&overlayRect,&currentOverlayRect) ||
-        GetWindow(g_popupBackdropOverlay,GW_HWNDPREV)!=g_expandedPopup) {
-        SetWindowPos(g_popupBackdropOverlay,g_expandedPopup,
-            overlayRect.left,overlayRect.top,width,height,overlayPosFlags);
-    }
-    ApplyPopupBackdropOverlayRegion(width, height, cornerRadiusPx);
-    g_popupBackdropOverlayLastWidth = width;
-    g_popupBackdropOverlayLastHeight = height;
-    g_popupBackdropOverlayLastRadius = cornerRadiusPx;
+    // Match the fixed XAML host. Only the fallback needs a moving HWND.
+    auto positionHost=[&](RECT rect) {
+        RECT current{};
+        if (!GetWindowRect(g_popupBackdropOverlay,&current) || !EqualRect(&rect,&current) ||
+            GetWindow(g_popupBackdropOverlay,GW_HWNDPREV)!=g_expandedPopup) {
+            SetWindowPos(g_popupBackdropOverlay,g_expandedPopup,rect.left,rect.top,
+                         rect.right-rect.left,rect.bottom-rect.top,
+                         SWP_NOACTIVATE|SWP_NOCOPYBITS|SWP_NOOWNERZORDER|SWP_NOSENDCHANGING);
+        }
+    };
 
     auto paintLayeredBlurFallback = [&]() {
+        positionHost(overlayRect);
+        ApplyPopupBackdropOverlayRegion(width,height,cornerRadiusPx);
         g_popupOverlayWgcWashPresented.store(false, std::memory_order_release);
         UpdatePopupWashLayerOwnership();
         LONG_PTR fallbackStyle =
@@ -17423,6 +19261,12 @@ void UpdatePopupBackdropOverlayWindow() {
                           GWL_EXSTYLE,
                           dcompDesiredStyle);
     }
+    RECT host = g_popupXamlRoot ? g_popupHostRect : overlayRect;
+    positionHost(host);
+    if (g_popupBackdropOverlayLastWidth) {
+        SetWindowRgn(g_popupBackdropOverlay,nullptr,FALSE);
+        g_popupBackdropOverlayLastWidth=0;
+    }
     bool wgcStarted =
         StartPopupOverlayWgcBackdrop(overlayRect,
                                      renderWidth,
@@ -17430,7 +19274,7 @@ void UpdatePopupBackdropOverlayWindow() {
                                      renderParameters);
     if (wgcStarted || g_popupOverlayWgcRunning) {
         g_popupOverlayWgcFallbackPainted = false;
-        UpdatePopupOverlayDcompVisualTransform(width, height);
+        UpdatePopupOverlayDcompVisualTransform(host,overlayRect);
         return;
     }
 
@@ -17523,6 +19367,9 @@ bool EnsureExpandedPopup() {
     if (!g_expandedPopup) {
         return false;
     }
+    BOOL disableTransitions=TRUE;
+    DwmSetWindowAttribute(g_expandedPopup,DWMWA_TRANSITIONS_FORCEDISABLED,
+                          &disableTransitions,sizeof(disableTransitions));
     if (!InitializePopupXamlHost(g_expandedPopup)) {
         auto style = GetWindowLongPtrW(g_expandedPopup, GWL_EXSTYLE);
         style &= ~static_cast<LONG_PTR>(WS_EX_NOREDIRECTIONBITMAP);
@@ -17538,7 +19385,7 @@ void PrepareTransparentPopupForegroundContrast() {
     g_transparentPopupBackdropLuma = -1.0;
     g_transparentPopupForegroundValid = false;
     g_transparentPopupLightForeground = false;
-    if (!IsTransparentMaterial() || IsDarkModeApprox()) {
+    if (!PlayerNeedsBackdropContrast() || IsDarkModeApprox()) {
         return;
     }
 
@@ -17612,9 +19459,11 @@ void PrepareTransparentPopupForegroundContrast() {
 }
 
 void ShowExpandedPopup() {
+    CancelIslandReturn();
     g_popupOutsideButtons = PopupPointerButtons();
     StopPopupXamlRenderLoop();
     g_popupOpeningFramesPending=0;
+    g_popupBusyPresents.store(0);
     g_popupAnimationTiming={true};
     g_popupMainLandingOpacity=0.0;
     g_popupWashNativeBlend=0.0;
@@ -17629,6 +19478,8 @@ void ShowExpandedPopup() {
         return;
     }
 
+    StopPlayerTrayMotion();
+    RestoreDockEdgeReservation();
     g_expanded = true;
     g_popupSharedMorphActive=bool(g_popupXamlRoot);
     g_popupOpeningFramesPending=g_popupXamlRoot ? 2 : 0;
@@ -17636,12 +19487,37 @@ void ShowExpandedPopup() {
     g_popupClosePoseCaptured=false;
     g_popupArtworkPreparationRequested.store(
         true, std::memory_order_release);
-    RequestMediaRefresh();
+    auto media = SnapshotMediaForUi();
+    if (g_settings.artworkWindowControl && media.hasSession) {
+        PlayerRestorePreview::PrepareWash(media.preparedArtwork);
+        {
+            // Publish the invalidation and wake predicate together before notifying.
+            std::scoped_lock lock(g_playerLayoutMutex, g_mediaCommandMutex);
+            g_playerLayout = {};
+            ++g_playerLayoutRequest;
+        }
+        g_mediaCommandCv.notify_one();
+    }
+    // Session events already update the track and timeline. Avoid asking the
+    // active player to send its metadata and artwork again on every click.
+    if (!media.preparedArtwork || !media.preparedArtwork->popupReady)
+        RequestMediaRefresh();
     SetPopupWindowClickThrough(g_expandedPopup, false);
     SetPopupWindowClickThrough(g_popupXamlChild, false);
     g_popupOutsideClickArmed = false;
     CapturePopupSourceGeometry();
+    g_popupSessionMonitor = MonitorFromWindow(g_taskbarWnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO screen{sizeof(screen)};
+    if (!GetMonitorInfoW(g_popupSessionMonitor,&screen)) {
+        FinishCloseExpandedPopup(g_expandedPopup);
+        return;
+    }
+    g_popupSessionBounds = screen.rcMonitor;
     g_popupHostRect = UnionPopupRects(g_popupSourceRect, g_popupFinalRect);
+    if (!IntersectRect(&g_popupHostRect, &g_popupHostRect, &g_popupSessionBounds)) {
+        FinishCloseExpandedPopup(g_expandedPopup);
+        return;
+    }
     g_popupAnimationProgress = 0.0;
     g_popupAnimationTarget = 1.0;
     g_popupAnimationVelocity = 0.0;
@@ -17665,7 +19541,7 @@ void ShowExpandedPopup() {
         g_popupMediaTransitionProgress = 1.0;
         UpdatePlayerContents();
     } else {
-        UpdatePopupAlbumBitmap(SnapshotMediaForUi());
+        UpdatePopupAlbumBitmap(media);
     }
     PrepareTransparentPopupForegroundContrast();
     ApplyPopupXamlTheme(true);
@@ -17675,7 +19551,7 @@ void ShowExpandedPopup() {
     RenderExpandedPopupLayer();
     if (g_popupXamlRoot) g_popupXamlRoot.UpdateLayout();
     // Prepare/layout the incoming surface before handing off the source.
-    ShowWindow(g_expandedPopup, SW_SHOW);
+    ShowWindow(g_expandedPopup, SW_SHOWNOACTIVATE);
     SetCompactIslandSuppressed(true);
     if (!g_popupOpeningFramesPending) SuspendDockEdgeReservation();
 
@@ -17694,6 +19570,8 @@ void ShowExpandedPopup() {
 }
 
 void DestroyExpandedPopup() {
+    g_popupControls.clear();
+    g_popupArtworkTaps = {};
     g_popupButtonLensCaches.reset();
     g_popupArtBreathCache.reset();
     g_popupPointerLightCaches.reset();
@@ -17715,7 +19593,7 @@ void DestroyExpandedPopup() {
         DestroyWindow(g_expandedPopup);
         g_expandedPopup = nullptr;
     }
-    // This function is only used during island teardown. Restoring the main
+    // The caller owns the compact island state. Restoring the main
     // island here would resubscribe Rendering after its handlers were revoked.
     if (g_popupXamlSource) {
         try {
@@ -17762,6 +19640,7 @@ void DestroyExpandedPopup() {
     g_popupPanelProjectionKey = {};
     g_popupXamlPanelScale = nullptr;
     g_popupXamlPanelTranslate = nullptr;
+    g_popupArtworkTaps = {};
     g_popupXamlArtFrame = nullptr;
     g_popupXamlArtOuterRim = nullptr;
     g_popupXamlArtScale = nullptr;
@@ -17770,6 +19649,7 @@ void DestroyExpandedPopup() {
     g_popupXamlArt = nullptr;
     g_popupXamlPlaybackContent = nullptr;
     g_popupXamlPlaybackContentScale = nullptr;
+    g_popupScroll.reset();
     g_popupXamlTitleHost = nullptr;
     g_popupXamlArtistHost = nullptr;
     g_popupXamlOutgoingTitleHost = nullptr;
@@ -17889,6 +19769,21 @@ void ResetCompactIslandPressMotion() {
         g_islandPressScale.ScaleY(1.0);
     }
 }
+void ResetHoverFill() {
+    g_hoverFill = g_hoverFillTarget = 0.;
+    if (g_compactHoverLayer) g_compactHoverLayer.Opacity(0.);
+}
+
+void SetHoverFillBrush() {
+    if (!g_compactHoverLayer) return;
+    auto base = IslandBackgroundColor();
+    if (IsTransparentMaterial()) base = IsDarkModeApprox() ? Color(255,30,32,36) : Color(255,246,247,250);
+    bool enabled = IsDynamicCompactMode() ? ShowMainExpansionFill() : g_settings.interactionLighting;
+    double opacity = CompactSurfaceOpacity();
+    base.A = enabled ? BYTE(std::lround(92. * (1. - opacity) * std::min(1.,opacity*5.))) : 0;
+    g_compactHoverLayer.Background(Brush(base));
+}
+
 
 void OnHoverRendering(winrt::Windows::Foundation::IInspectable const&,
                       winrt::Windows::Foundation::IInspectable const&) {
@@ -17919,6 +19814,12 @@ void OnHoverRendering(winrt::Windows::Foundation::IInspectable const&,
         }
 
         double speed = Clamp(g_settings.animationSpeed, 0.25, 2.5);
+        // Independent of hover scale (which can be set to exactly 100%).
+        double fillBlend = 1. - std::exp(-dtSec * speed * (g_hoverFillTarget > g_hoverFill ? 18. : 13.));
+        g_hoverFill += (g_hoverFillTarget - g_hoverFill) * fillBlend;
+        bool fillSettled = std::abs(g_hoverFillTarget - g_hoverFill) < .002;
+        if (fillSettled) g_hoverFill = g_hoverFillTarget;
+        if (g_compactHoverLayer) g_compactHoverLayer.Opacity(SmoothStep(g_hoverFill));
         int substeps = std::max(
             1, static_cast<int>(std::ceil(dtSec / (1.0 / 120.0))));
         double step = dtSec / static_cast<double>(substeps);
@@ -17971,7 +19872,7 @@ void OnHoverRendering(winrt::Windows::Foundation::IInspectable const&,
             !g_compactPressReleasePending &&
             std::abs(g_compactPressScaleTarget - g_compactPressScaleValue) < 0.0015 &&
             std::abs(g_compactPressScaleVelocity) < 0.08;
-        if (hoverSettled && pressSettled &&
+        if (hoverSettled && fillSettled && pressSettled &&
             !g_compactPressActivatePending) {
             StopHoverRenderLoop();
             g_lastHoverFrameTime = {};
@@ -17981,8 +19882,10 @@ void OnHoverRendering(winrt::Windows::Foundation::IInspectable const&,
     }
 }
 
-void StartHoverRenderLoop(double targetScale) {
+void StartHoverRenderLoop(double targetScale, bool hovering) {
+    if (g_sourceMenuOpen && targetScale > 1.) return;
     g_targetHoverScale = targetScale;
+    g_hoverFillTarget = hovering ? 1. : 0.;
     if (!g_islandScale || !g_islandPressScale) {
         return;
     }
@@ -18032,7 +19935,10 @@ void EndCompactIslandPress(bool activate) {
         // Release activates immediately; never wait for compression/rebound.
         ResetCompactIslandPressMotion();
         StopHoverRenderLoop();
-        StartExpandRenderLoop(true);
+        // Finish XAML pointer release before hiding its source and transferring
+        // input to the popup's DesktopWindowXamlSource.
+        if (!g_expandedPopup || !PostMessageW(g_expandedPopup, kOpenIslandPopup, 0, 0))
+            StartExpandRenderLoop(true);
         return;
     }
     StartHoverRenderLoop(1.0);
@@ -18368,7 +20274,7 @@ bool ApplyMainWashCompositionClip(FrameworkElement const& element,
 
     width = std::max(1.0, width);
     height = std::max(1.0, height);
-    constexpr double inset = 1.25;
+    double inset = IsTransparentBorderlessMaterial() ? 0. : 1.25;
     double left = inset;
     double top = inset;
     double right = std::max(left + 1.0, width - inset);
@@ -18447,6 +20353,63 @@ D2D1_RECT_F SideTransportRevealClipBounds(double width, double height,
     return bounds;
 }
 
+bool ApplyIslandExclusion(FrameworkElement const& element, D2D1_RECT_F outerRect,
+                          D2D1_ROUNDED_RECT excludedMainRect) {
+    if (!EnsureDynamicTransportClipFactory()) return false;
+    try {
+        winrt::com_ptr<ID2D1RectangleGeometry> outerGeometry;
+        winrt::check_hresult(
+            g_dynamicTransportClipD2dFactory->CreateRectangleGeometry(
+                outerRect, outerGeometry.put()));
+        winrt::com_ptr<ID2D1RoundedRectangleGeometry> mainGeometry;
+        winrt::check_hresult(
+            g_dynamicTransportClipD2dFactory->CreateRoundedRectangleGeometry(
+                excludedMainRect, mainGeometry.put()));
+        winrt::com_ptr<ID2D1PathGeometry> pathGeometry;
+        winrt::check_hresult(
+            g_dynamicTransportClipD2dFactory->CreatePathGeometry(
+                pathGeometry.put()));
+        winrt::com_ptr<ID2D1GeometrySink> sink;
+        winrt::check_hresult(pathGeometry->Open(sink.put()));
+        winrt::check_hresult(outerGeometry->CombineWithGeometry(
+            mainGeometry.get(), D2D1_COMBINE_MODE_EXCLUDE,
+            nullptr, 0.025f, sink.get()));
+        winrt::check_hresult(sink->Close());
+
+        winrt::com_ptr<DynamicTransportGeometrySource> source;
+        source.attach(new DynamicTransportGeometrySource(
+            pathGeometry.as<ID2D1Geometry>()));
+        composition::CompositionPath compositionPath{
+            source.as<winrt::Windows::Graphics::IGeometrySource2D>()};
+        auto visual = hosting::ElementCompositionPreview::GetElementVisual(
+            element);
+        auto compositor = visual.Compositor();
+        auto compositor5 = compositor.as<composition::ICompositor5>();
+        auto compositor6 = compositor.as<composition::ICompositor6>();
+        auto compositionGeometry =
+            compositor5.CreatePathGeometry(compositionPath);
+        visual.Clip(compositor6.CreateGeometricClip(compositionGeometry));
+        return true;
+    } catch (winrt::hresult_error const& error) {
+        Wh_Log(L"parent occlusion clip failed hr=0x%08X",
+               static_cast<unsigned>(error.code().value));
+    } catch (...) {
+    }
+    return false;
+}
+
+// The lamp extends below the capsule. Clip its parent in main-island
+// coordinates, so neither background opacity nor the lamp's own scale
+// determines how much light is visible through the face.
+void ClipPlaybackLamp(Grid const& host, double width, double height) {
+    if (!host || width<=0 || height<=0) return;
+    float w=float(width), h=float(height);
+    float radius=float(std::min(g_layout.cornerRadius,.5*std::min(width,height)));
+    D2D1_ROUNDED_RECT face{D2D1::RectF(0,0,w,h),radius,radius};
+    bool clipped=ApplyIslandExclusion(host,D2D1::RectF(-12,-12,w+12,h+18),face);
+    host.Opacity(clipped ? 1. : 0.);
+}
+
 bool ApplyTransparentDynamicTransportOcclusionClip(
     FrameworkElement const& element,
     double width,
@@ -18462,12 +20425,14 @@ bool ApplyTransparentDynamicTransportOcclusionClip(
     // Let the two independently antialiased contours overlap by a fraction of
     // a pixel. A positive inflation left a hairline that disappeared only when
     // the side surface's later horizontal impulse happened to cover it.
-    double exclusionGuard = IsTransparentBorderedMaterial() ? -0.18 :
-        (g_settings.compactIslandTint ? -0.55 : -0.08);
+    double exclusionGuard = -(IsTransparentBorderlessMaterial() ? .45 : .18) /
+                            std::max(1.,PopupDpiScale(g_taskbarWnd));
 
     bool vertical = IsVerticalTaskbar();
-    double mainLeft = vertical ? 0.0 : expandsRight ? 0.0 : width - g_layout.compactWidth;
-    double mainRight = mainLeft + g_layout.compactWidth;
+    double mainWidth = g_dynamicMainIsland && g_dynamicMainIsland.ActualWidth()>0
+        ? g_dynamicMainIsland.ActualWidth() : g_layout.compactWidth + g_sourceDiscExtra;
+    double mainLeft = vertical || expandsRight ? 0.0 : width - mainWidth;
+    double mainRight = mainLeft + mainWidth;
     double mainTop = vertical && !g_sideTransportOpensDown ? height - g_layout.compactHeight : 0.0;
     double mainBottom = mainTop + (vertical ? g_layout.compactHeight : height);
     double mainVisualScaleX = 1.0;
@@ -18513,46 +20478,7 @@ bool ApplyTransparentDynamicTransportOcclusionClip(
         static_cast<float>(radius * mainVisualScaleX + exclusionGuard),
         static_cast<float>(radius * mainVisualScaleY + exclusionGuard)};
 
-    try {
-        winrt::com_ptr<ID2D1RectangleGeometry> outerGeometry;
-        winrt::check_hresult(
-            g_dynamicTransportClipD2dFactory->CreateRectangleGeometry(
-                outerRect, outerGeometry.put()));
-        winrt::com_ptr<ID2D1RoundedRectangleGeometry> mainGeometry;
-        winrt::check_hresult(
-            g_dynamicTransportClipD2dFactory->CreateRoundedRectangleGeometry(
-                excludedMainRect, mainGeometry.put()));
-        winrt::com_ptr<ID2D1PathGeometry> pathGeometry;
-        winrt::check_hresult(
-            g_dynamicTransportClipD2dFactory->CreatePathGeometry(
-                pathGeometry.put()));
-        winrt::com_ptr<ID2D1GeometrySink> sink;
-        winrt::check_hresult(pathGeometry->Open(sink.put()));
-        winrt::check_hresult(outerGeometry->CombineWithGeometry(
-            mainGeometry.get(), D2D1_COMBINE_MODE_EXCLUDE,
-            nullptr, D2D1_DEFAULT_FLATTENING_TOLERANCE, sink.get()));
-        winrt::check_hresult(sink->Close());
-
-        winrt::com_ptr<DynamicTransportGeometrySource> source;
-        source.attach(new DynamicTransportGeometrySource(
-            pathGeometry.as<ID2D1Geometry>()));
-        composition::CompositionPath compositionPath{
-            source.as<winrt::Windows::Graphics::IGeometrySource2D>()};
-        auto visual = hosting::ElementCompositionPreview::GetElementVisual(
-            element);
-        auto compositor = visual.Compositor();
-        auto compositor5 = compositor.as<composition::ICompositor5>();
-        auto compositor6 = compositor.as<composition::ICompositor6>();
-        auto compositionGeometry =
-            compositor5.CreatePathGeometry(compositionPath);
-        visual.Clip(compositor6.CreateGeometricClip(compositionGeometry));
-        return true;
-    } catch (winrt::hresult_error const& error) {
-        Wh_Log(L"parent occlusion clip failed hr=0x%08X",
-               static_cast<unsigned>(error.code().value));
-    } catch (...) {
-    }
-    return false;
+    return ApplyIslandExclusion(element,outerRect,excludedMainRect);
 }
 
 void RefreshTransparentDynamicTransportOcclusionClip() {
@@ -18699,12 +20625,6 @@ void UpdateDynamicTransportDirectionVisuals() {
     auto seam = SideTransportGradientPoint(1.0f, 0.5f);
     for (auto const& host : {g_dynamicMainOcclusion, g_dynamicMainWashHost, g_dynamicMainEdgeGlow}) {
         if (host) host.RenderTransformOrigin(seam);
-    }
-    if (g_dynamicMainEdgeGlow) {
-        g_dynamicMainEdgeGlow.BorderThickness(direction == 0 ? Thickness{0.90, 0.72, 0.24, 0.88}
-            : direction == 1 ? Thickness{0.24, 0.88, 0.90, 0.72}
-            : direction == 2 ? Thickness{0.88, 0.90, 0.72, 0.24}
-                             : Thickness{0.72, 0.24, 0.88, 0.90});
     }
     if (g_dynamicMainWash) {
         g_dynamicMainWash.Width(IsVerticalTaskbar() ? g_layout.compactHeight : g_layout.compactWidth);
@@ -18858,10 +20778,8 @@ void ApplyVerticalDynamicTransportVisuals(double rawReveal, double reveal, doubl
         g_dynamicMainEdgeGlowRevealScale.ScaleX(1.0);
         g_dynamicMainEdgeGlowRevealScale.ScaleY(1.0);
     }
-    if (g_dynamicMainOcclusion) g_dynamicMainOcclusion.Opacity((IsTransparentMaterial()
-        ? glow * g_compactMainTintOpacity * opacityBreath
-        : g_dynamicTransportTargetReveal > 0.5 ? Clamp(easedReveal * 4.0, 0.0, 1.0)
-        : SmoothStep(Clamp(easedReveal / 0.08, 0.0, 1.0))) * MainTrackGlowEnvelope());
+    if (g_dynamicMainOcclusion)
+        g_dynamicMainOcclusion.Opacity(glow * g_compactMainTintOpacity * opacityBreath * MainTrackGlowEnvelope());
     if (g_dynamicMainWashHost) g_dynamicMainWashHost.Opacity((glow * opacityBreath) * MainTrackGlowEnvelope());
     if (g_dynamicMainEdgeGlow) g_dynamicMainEdgeGlow.Opacity((glow * opacityBreath) * MainTrackGlowEnvelope());
     if (g_compactBackgroundBorder) {
@@ -18886,6 +20804,12 @@ void ApplyDynamicCompactVisuals() {
         g_dynamicTransportTargetReveal, g_dynamicTransportLaunchPhase, g_dynamicTransportRevealVelocity);
     double rawReveal = motion.rawReveal, reveal = motion.reveal;
     double easedReveal = motion.easedReveal, chainVisibility = motion.chainVisibility;
+    if (g_sideCoverShadow) {
+        g_coverReveal = SmoothStep(Clamp(easedReveal, 0., 1.));
+        double amount = IsDarkModeApprox() ? g_coverReveal : 0.;
+        g_sideCoverShadow.Opacity(amount);
+        if (g_sideCoverHighlight) g_sideCoverHighlight.Opacity(amount);
+    }
     bool openingChain = motion.openingChain;
     double backgroundVisualReveal = motion.backgroundVisualReveal;
     double transportWidth = DynamicTransportWidth();
@@ -18922,14 +20846,14 @@ void ApplyDynamicCompactVisuals() {
         }
         return;
     }
-    g_dynamicMainIsland.Width(g_layout.compactWidth);
+    g_dynamicMainIsland.Width(g_layout.compactWidth + g_sourceDiscExtra);
     g_dynamicMainIsland.Height(g_layout.compactHeight);
     g_dynamicMainIsland.HorizontalAlignment(
         expandsRight ? HorizontalAlignment::Left
                      : HorizontalAlignment::Right);
     double motionOverflow =
         DynamicTransportButtonMotionPadding() * easedReveal;
-    double playerWidth = g_layout.compactWidth + revealedTransportWidth -
+    double playerWidth = g_layout.compactWidth + g_sourceDiscExtra + revealedTransportWidth -
                          overlap + motionOverflow;
     // Keep the native popup and the right-aligned main island on the same
     // physical pixel grid while the side surface changes the wrapper width.
@@ -18954,12 +20878,8 @@ void ApplyDynamicCompactVisuals() {
             0.5 + std::sin(g_dynamicMainGlowBreathPhase) * 0.5;
         double opacityBreath =
             1.0 - glowSettled * (1.0 - breathUnit) * 0.18;
-        double occlusionOpacity = IsTransparentMaterial()
-            ? glowProgress * g_compactMainTintOpacity * opacityBreath
-            : (g_dynamicTransportTargetReveal > 0.5
-                   ? Clamp(easedReveal * 4.0, 0.0, 1.0)
-                   : SmoothStep(Clamp(easedReveal / 0.08, 0.0, 1.0)));
-        g_dynamicMainOcclusion.Opacity((occlusionOpacity) * MainTrackGlowEnvelope());
+        g_dynamicMainOcclusion.Opacity(glowProgress * g_compactMainTintOpacity *
+                                      opacityBreath * MainTrackGlowEnvelope());
         if (g_dynamicMainOcclusionGlowScale) {
             g_dynamicMainOcclusionGlowScale.ScaleX(1.0);
             g_dynamicMainOcclusionGlowScale.ScaleY(1.0);
@@ -19067,9 +20987,9 @@ void ApplyDynamicCompactVisuals() {
             g_dynamicTransportSurface.Margin(
                 expandsRight
                     ? xaml::Thickness{
-                          g_layout.compactWidth - surfaceOverlap, 0, 0, 0}
+                          g_layout.compactWidth + g_sourceDiscExtra - surfaceOverlap, 0, 0, 0}
                     : xaml::Thickness{
-                          0, 0, g_layout.compactWidth - surfaceOverlap, 0});
+                          0, 0, g_layout.compactWidth + g_sourceDiscExtra - surfaceOverlap, 0});
 
             double rawSurfaceOriginXRatio = expandsRight
                 ? surfaceOverlap / transportSurfaceWidth
@@ -19334,7 +21254,7 @@ void StopDynamicMainGlowBreathing() {
     g_sideBreathRunning = false;
 }
 void StartDynamicMainGlowBreathing() {
-    if (!g_settings.feedbackLighting || g_sideBreathRunning ||
+    if ((!g_settings.expansionHighlight && !IsTransparentBorderedMaterial()) || g_sideBreathRunning || g_compactTintRenderingHooked ||
         g_unloading || g_islandEnvironmentSuppressed ||
         g_dynamicTransportTargetReveal <= 0.5) return;
     namespace animation = winrt::Windows::UI::Xaml::Media::Animation;
@@ -19396,6 +21316,26 @@ void CheckSideHoverExit() {
     StartDynamicCompactRenderLoop(0.0);
 }
 
+// Both the transport island and source menu advance on compositor frames.
+bool StepIslandReveal(double dtSec, double speed, double target,
+                      double& reveal, double& velocity, bool& launch) {
+    double stiffness = 205.0 * speed * speed;
+    double damping = 20.5 * speed;
+    int steps = std::max(1, static_cast<int>(std::ceil(dtSec * 120.0)));
+    double dt = dtSec / steps;
+    for (int i = 0; i < steps; ++i) {
+        velocity += ((target - reveal) * stiffness - velocity * damping) * dt;
+        reveal += velocity * dt;
+    }
+    reveal = Clamp(reveal, -0.08, 1.08);
+    if (target <= .5 || (reveal >= .995 && velocity <= 0)) launch = false;
+    if (std::abs(target-reveal) >= .001 || std::abs(velocity) >= .02) return false;
+    reveal = target;
+    velocity = 0;
+    launch = false;
+    return true;
+}
+
 void OnDynamicCompactRendering(
     winrt::Windows::Foundation::IInspectable const&,
     winrt::Windows::Foundation::IInspectable const&) {
@@ -19421,7 +21361,8 @@ void OnDynamicCompactRendering(
         CheckSideHoverExit();
         double speed = Clamp(g_settings.animationSpeed, 0.25, 2.5);
         double glowTarget =
-            g_settings.feedbackLighting && g_dynamicTransportTargetReveal > 0.5 ? 1.0 : 0.0;
+            (g_settings.expansionHighlight || IsTransparentBorderedMaterial()) &&
+            g_dynamicTransportTargetReveal > 0.5 ? 1.0 : 0.0;
         // Side expansion and track changes share this reveal path so their
         // bloom speed stays identical. Opening takes about 500 ms by default.
         double glowRate = (glowTarget > g_dynamicMainGlowRevealProgress
@@ -19438,38 +21379,8 @@ void OnDynamicCompactRendering(
         bool glowRevealSettled =
             std::abs(glowTarget - g_dynamicMainGlowRevealProgress) < 0.0001;
 
-        double stiffness = 205.0 * speed * speed;
-        double damping = 20.5 * speed;
-        int revealSteps = std::max(1, static_cast<int>(std::ceil(dtSec * 120.0)));
-        double revealDt = dtSec / revealSteps;
-        for (int i = 0; i < revealSteps; ++i) {
-            double acceleration =
-                (g_dynamicTransportTargetReveal - g_dynamicTransportReveal) * stiffness -
-                g_dynamicTransportRevealVelocity * damping;
-            g_dynamicTransportRevealVelocity += acceleration * revealDt;
-            g_dynamicTransportReveal += g_dynamicTransportRevealVelocity * revealDt;
-        }
-        g_dynamicTransportReveal =
-            Clamp(g_dynamicTransportReveal, -0.08, 1.08);
-
-        // Keep the explosive mapping through the outward trip and physical
-        // overshoot peak only. The return trip then uses the ordinary spring.
-        if (g_dynamicTransportLaunchPhase &&
-            g_dynamicTransportTargetReveal > 0.5 &&
-            g_dynamicTransportReveal >= 0.995 &&
-            g_dynamicTransportRevealVelocity <= 0.0) {
-            g_dynamicTransportLaunchPhase = false;
-        }
-
-        bool revealSettled =
-            std::abs(g_dynamicTransportTargetReveal -
-                     g_dynamicTransportReveal) < 0.001 &&
-            std::abs(g_dynamicTransportRevealVelocity) < 0.02;
-        if (revealSettled) {
-            g_dynamicTransportReveal = g_dynamicTransportTargetReveal;
-            g_dynamicTransportRevealVelocity = 0.0;
-            g_dynamicTransportLaunchPhase = false;
-        }
+        bool revealSettled = StepIslandReveal(dtSec, speed, g_dynamicTransportTargetReveal,
+            g_dynamicTransportReveal, g_dynamicTransportRevealVelocity, g_dynamicTransportLaunchPhase);
 
         bool previousButtonSettled =
             StepDynamicTransportButtonMotion(g_dynamicTransportPrevMotion,
@@ -19525,6 +21436,7 @@ void EnsureDynamicCompactRenderLoop() {
 
 void UpdateThemeVisuals();
 void StartDynamicCompactRenderLoop(double targetReveal) {
+    if (g_sourceMenuOpen && targetReveal > 0) return;
     double clampedTarget = Clamp(targetReveal, 0.0, 1.0);
     if (clampedTarget > 0.5 &&
         g_dynamicTransportTargetReveal <= 0.5) {
@@ -19544,6 +21456,29 @@ void StartDynamicCompactRenderLoop(double targetReveal) {
     }
     g_dynamicTransportTargetReveal = clampedTarget;
     EnsureDynamicCompactRenderLoop();
+}
+
+void CollapseSideForPlayer() {
+    // Hiding the host disables hit testing, so PointerExited may never arrive.
+    // Preserve the current slot for the player animation, but measure the
+    // eventual return against the compact island, without the hover scale.
+    SuspendDockEdgeReservation();
+    StopHoverRenderLoop();
+    StopDynamicMainGlowBreathing();
+    g_sideHoverExitPending = false;
+    g_sideHoverRequirePointerMove = GetCursorPos(&g_sideHoverExitCursor) != FALSE;
+    g_dynamicTransportTargetReveal = g_dynamicTransportReveal = 0.0;
+    g_dynamicTransportRevealVelocity = g_dynamicMainGlowRevealProgress = 0.0;
+    g_dynamicTransportLaunchPhase = false;
+    g_currentHoverScale = g_targetHoverScale = 1.0;
+    ResetHoverFill();
+    if (g_islandScale) {
+        g_islandScale.ScaleX(1.0);
+        g_islandScale.ScaleY(1.0);
+    }
+    if (g_islandHoverTranslate) g_islandHoverTranslate.Y(0.0);
+    ApplyDynamicCompactVisuals();
+    if (g_dockReservationSuspended) g_dockReservationFullExtent = IslandAnchorExtent();
 }
 
 void BeginDynamicTransportButtonPress(DynamicTransportButtonMotion* motion) {
@@ -19703,7 +21638,13 @@ void ApplyExpandedState() {
         g_compactBackgroundBorder.CornerRadius({g_layout.cornerRadius, g_layout.cornerRadius,
                                                g_layout.cornerRadius, g_layout.cornerRadius});
         g_compactBackgroundBorder.BorderBrush(IslandBorderBrush());
+        if (g_dynamicMainEdgeGlow)
+            g_dynamicMainEdgeGlow.CornerRadius(g_compactBackgroundBorder.CornerRadius());
+        if (g_compactHoverLayer)
+            g_compactHoverLayer.CornerRadius(g_compactBackgroundBorder.CornerRadius());
     }
+    if (g_playbackLamp)
+        ClipPlaybackLamp(g_playbackLamp,g_layout.compactWidth,g_layout.compactHeight);
     if (auto clipHost = FindChildByName(g_playerGrid, L"Island_MainWashClip")) {
         ApplyMainWashCompositionClip(clipHost, g_layout.compactWidth,
                                     g_layout.compactHeight, g_layout.cornerRadius);
@@ -19734,6 +21675,9 @@ void ApplyExpandedState() {
             tint.CornerRadius({g_layout.cornerRadius, g_layout.cornerRadius,
                                g_layout.cornerRadius, g_layout.cornerRadius});
         }
+    }
+    if (auto base=FindChildByName(g_playerGrid,L"Island_TransportBase")) {
+        base.as<Border>().CornerRadius({transportRadius,transportRadius,transportRadius,transportRadius});
     }
     updateTransportCorners(L"Island_TransportBackground");
     updateTransportCorners(L"Island_TransportWashHost");
@@ -19786,6 +21730,7 @@ void ApplyExpandedState() {
     updateTextBlockSize(L"Island_CompactArtist", g_layout.artistFontSize);
     updateTextBlockSize(L"Island_OutgoingCompactArtist", g_layout.artistFontSize);
 
+    if (g_sideCoverShadow) SizeSideCoverShadow(g_sideCoverShadow);
     if (auto artFe = FindChildByName(g_playerGrid, L"Island_ArtFallback")) {
         artFe.Width(g_layout.artSize);
         artFe.Height(g_layout.artSize);
@@ -19910,23 +21855,12 @@ void EnsureCompactIslandInteractive() {
     }
 }
 void RepairExpandedPopupStateIfHidden() {
-    if (!g_expanded || g_popupClosing) {
-        return;
-    }
+    if (!g_expanded && !g_popupClosing) return;
     if (g_expandedPopup && IsWindowVisible(g_expandedPopup)) {
         return;
     }
 
-    StopPopupXamlRenderLoop();
-    g_expanded = false;
-    g_popupClosing = false;
-    g_popupClosePoseCaptured=false;
-    g_popupAnimationProgress = 0.0;
-    g_popupAnimationTarget = 0.0;
-    g_popupAnimationVelocity = 0.0;
-    g_popupOutsideClickArmed = false;
-    HidePopupBackdropOverlayWindowVisualOnly();
-    SetCompactIslandSuppressed(false);
+    FinishCloseExpandedPopup(g_expandedPopup);
     try {
         if (g_playerGrid) {
             g_playerGrid.Opacity(1.0);
@@ -19945,6 +21879,7 @@ void StartExpandRenderLoop(bool expanded) {
         StopHoverRenderLoop();
         g_currentHoverScale = 1.0;
         g_targetHoverScale = 1.0;
+        ResetHoverFill();
         if (g_islandScale) {
             g_islandScale.ScaleX(1.0);
             g_islandScale.ScaleY(1.0);
@@ -20031,7 +21966,14 @@ void MediaThreadProc() {
                 return;
             }
 
+            auto blocked = BlockedSourcesSnapshot();
             for (auto const& session : manager.GetSessions()) {
+                if (!blocked.empty()) {
+                    try {
+                        if (FindSource(blocked, std::wstring(session.SourceAppUserModelId())) != blocked.end())
+                            continue;
+                    } catch (...) {}
+                }
                 SessionEventSubscription subscription;
                 subscription.session = session;
                 try {
@@ -20135,6 +22077,16 @@ void MediaThreadProc() {
     HWND mediaTaskbarWnd = nullptr;
     g_mediaRefreshRequested = true;
 
+    // Declare the flag before its jthread so it outlives the worker.
+    std::atomic_bool layoutBusy{};
+    unsigned layoutSeen = 0;
+    std::jthread layoutThread;
+    std::jthread previewThread;
+    // App activation can wait on another process. Serialize artwork actions
+    // separately so playback commands and session events can still run.
+    // Join the worker before its preview thread and busy flag go out of scope.
+    bool artworkBusy = false;  // g_mediaCommandMutex
+    std::jthread artworkThread;
     while (g_mediaThreadRunning) {
         try {
         auto now = std::chrono::steady_clock::now();
@@ -20147,12 +22099,69 @@ void MediaThreadProc() {
             now = std::chrono::steady_clock::now();
         }
 
+        std::optional<ArtworkWindowAction> artworkAction;
+        std::optional<PlayerReturn> landing;
         std::deque<MediaCommand> commands;
         {
             std::lock_guard lock(g_mediaCommandMutex);
             commands.swap(g_mediaCommands);
+            if (!artworkBusy) {
+                artworkAction = std::exchange(g_workerArtworkAction, std::nullopt);
+                landing = std::exchange(g_workerPlayerReturn, std::nullopt);
+                artworkBusy = artworkAction.has_value();
+            }
         }
 
+        if (artworkAction) {
+            try {
+                artworkThread = std::jthread([action = *artworkAction, &previewThread, &artworkBusy] {
+                    if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
+                        try { ExecuteArtworkAction(action, previewThread); }
+                        catch (...) { Wh_Log(L"Artwork action failed"); }
+                        CoUninitialize();
+                    } else {
+                        ArtworkPopupRelease release{action.morph.popup, action.morph.epoch};
+                    }
+                    {
+                        std::lock_guard lock(g_mediaCommandMutex);
+                        artworkBusy = false;
+                    }
+                    g_mediaCommandCv.notify_one();
+                });
+            } catch (...) {
+                ArtworkPopupRelease release{artworkAction->morph.popup, artworkAction->morph.epoch};
+                std::lock_guard lock(g_mediaCommandMutex);
+                artworkBusy = false;
+            }
+        } else if (landing && GetTickCount()-landing->start < 90)
+            previewThread = std::jthread(ReturnPlayerToIsland,*landing);
+        unsigned request = g_playerLayoutRequest.load();
+        if (request != layoutSeen && !layoutBusy) {
+            layoutSeen = request;
+            layoutBusy = true;
+            try {
+                layoutThread = std::jthread([request, &layoutBusy] {
+                    if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
+                        try {
+                            PlayerMetadata track;
+                            {
+                                std::lock_guard lock(g_mediaMutex);
+                                track = {g_media.sourceAppUserModelId,g_media.title,g_media.artist};
+                            }
+                            auto layout = ReadPlayerLayout(track);
+                            std::lock_guard lock(g_playerLayoutMutex);
+                            if (g_playerLayoutRequest == request) g_playerLayout = layout;
+                        } catch (...) {}
+                        CoUninitialize();
+                    }
+                    {
+                        std::lock_guard lock(g_mediaCommandMutex);
+                        layoutBusy = false;
+                    }
+                    g_mediaCommandCv.notify_one();
+                });
+            } catch (...) { layoutBusy = false; }
+        }
         if (!commands.empty()) {
             // Resolve a fresh manager/session for commands. Apple Music can keep
             // reporting through a long-lived GSMTC session while rejecting
@@ -20255,8 +22264,10 @@ void MediaThreadProc() {
         }
         std::unique_lock lock(g_mediaCommandMutex);
         g_mediaCommandCv.wait_for(
-            lock, navigationWait, [] {
-                return !g_mediaThreadRunning || !g_mediaCommands.empty() ||
+            lock, navigationWait, [&] {
+                return (!layoutBusy && layoutSeen != g_playerLayoutRequest) ||
+                       !g_mediaThreadRunning || !g_mediaCommands.empty() ||
+                       (!artworkBusy && (g_workerArtworkAction || g_workerPlayerReturn)) ||
                        g_mediaRefreshRequested.load();
             });
         } catch (...) {
@@ -20336,6 +22347,8 @@ void StopMediaThread() {
     {
         std::lock_guard lock(g_mediaCommandMutex);
         g_mediaCommands.clear();
+        g_workerArtworkAction.reset();
+        g_workerPlayerReturn.reset();
         g_mediaThreadStartFailed = false;
     }
     {
@@ -20406,12 +22419,12 @@ Button MakeMediaButton(const wchar_t* name, const wchar_t* glyph, void (*onClick
         motion->translate = translate;
         motion->direction = direction;
     }
+    auto& events = *g_islandControls.emplace_back(std::make_unique<ControlHandlers>());
     if (motion) {
         // ButtonBase consumes these routed events in its class handler. Listen
         // to handled events as well so rejection feedback starts on press.
-        button.AddHandler(
-            UIElement::PointerPressedEvent(),
-            winrt::box_value(input::PointerEventHandler{
+        events.button = button;
+        events.press = winrt::box_value(input::PointerEventHandler{
                 [motion, direction](
                     winrt::Windows::Foundation::IInspectable const& sender,
                     input::PointerRoutedEventArgs const& args) {
@@ -20428,11 +22441,9 @@ Button MakeMediaButton(const wchar_t* name, const wchar_t* glyph, void (*onClick
                     motion->rejectionPressActive = true;
                     TriggerCompactNavigationFailure(motion);
                     args.Handled(true);
-                }}),
-            true);
-        button.AddHandler(
-            UIElement::PointerReleasedEvent(),
-            winrt::box_value(input::PointerEventHandler{
+                }});
+        button.AddHandler(UIElement::PointerPressedEvent(), events.press, true);
+        events.release = winrt::box_value(input::PointerEventHandler{
                 [motion](
                     winrt::Windows::Foundation::IInspectable const& sender,
                     input::PointerRoutedEventArgs const& args) {
@@ -20444,16 +22455,16 @@ Button MakeMediaButton(const wchar_t* name, const wchar_t* glyph, void (*onClick
                         releasedButton.ReleasePointerCapture(args.Pointer());
                     }
                     args.Handled(true);
-                }}),
-            true);
-        button.PointerCanceled([motion](auto const&, auto const&) {
+                }});
+        button.AddHandler(UIElement::PointerReleasedEvent(), events.release, true);
+        events.pointer.canceled = button.PointerCanceled(winrt::auto_revoke, [motion](auto const&, auto const&) {
             motion->rejectionPressActive = false;
         });
-        button.PointerCaptureLost([motion](auto const&, auto const&) {
+        events.pointer.captureLost = button.PointerCaptureLost(winrt::auto_revoke, [motion](auto const&, auto const&) {
             motion->rejectionPressActive = false;
         });
     }
-    button.Click([onClick](auto const&, auto const&) { onClick(); });
+    events.click = button.Click(winrt::auto_revoke, [onClick](auto const&, auto const&) { onClick(); });
     return button;
 }
 
@@ -20497,7 +22508,7 @@ Border MakeDynamicTransportButton(const wchar_t* name,
     button.RenderTransform(transformGroup);
 
     TextBlock icon = MakeTextBlock(
-        L"", Clamp(g_layout.compactHeight * 0.32, 11.5, 14.0), true);
+        L"", Clamp(g_layout.compactHeight * 0.32, 11.5, 14.0), false);
     icon.FontFamily(mediax::FontFamily(L"Segoe Fluent Icons"));
     icon.Text(glyph);
     ConfigureSideNavigationIcon(icon, direction);
@@ -20513,19 +22524,20 @@ Border MakeDynamicTransportButton(const wchar_t* name,
         motion->translate = buttonTranslate;
         motion->direction = direction;
     }
-    button.PointerEntered([](auto const& sender, auto const&) {
+    auto& events = *g_islandControls.emplace_back(std::make_unique<ControlHandlers>());
+    events.pointer.entered = button.PointerEntered(winrt::auto_revoke, [](auto const& sender, auto const&) {
         if (auto hoveredButton = sender.template try_as<Border>()) {
             hoveredButton.Background(Brush(
                 IsDarkModeApprox() ? Color(0x2C, 0xFF, 0xFF, 0xFF)
                                    : Color(0x20, 0x00, 0x00, 0x00)));
         }
     });
-    button.PointerExited([](auto const& sender, auto const&) {
+    events.pointer.exited = button.PointerExited(winrt::auto_revoke, [](auto const& sender, auto const&) {
         if (auto hoveredButton = sender.template try_as<Border>()) {
             hoveredButton.Background(Brush(Color(0x00, 0x00, 0x00, 0x00)));
         }
     });
-    button.PointerPressed([motion, direction](auto const& sender,
+    events.pointer.pressed = button.PointerPressed(winrt::auto_revoke, [motion, direction](auto const& sender,
                                               input::PointerRoutedEventArgs const& args) {
         auto pressedButton = sender.template try_as<Border>();
         auto point = args.GetCurrentPoint(pressedButton);
@@ -20550,7 +22562,7 @@ Border MakeDynamicTransportButton(const wchar_t* name,
         BeginDynamicTransportButtonPress(motion);
         args.Handled(true);
     });
-    button.PointerReleased([onClick, motion](auto const& sender,
+    events.pointer.released = button.PointerReleased(winrt::auto_revoke, [onClick, motion](auto const& sender,
                                              input::PointerRoutedEventArgs const& args) {
         if (motion && motion->rejectionPressActive) {
             motion->rejectionPressActive = false;
@@ -20585,8 +22597,7 @@ Border MakeDynamicTransportButton(const wchar_t* name,
                     : Color(0x00, 0x00, 0x00, 0x00)));
         }
         if (releaseInside && motion == &g_dynamicTransportPlayMotion) {
-            auto state = SnapshotMediaProgress();
-            if (state.hasSession) ArmPlaybackGlyphTransition(state.isPlaying);
+            ArmPlaybackGlyphTransition();
         }
         EndDynamicTransportButtonPress(motion, releaseInside);
         if (releaseInside) {
@@ -20594,7 +22605,7 @@ Border MakeDynamicTransportButton(const wchar_t* name,
         }
         args.Handled(true);
     });
-    button.PointerCanceled([motion](auto const& sender,
+    events.pointer.canceled = button.PointerCanceled(winrt::auto_revoke, [motion](auto const& sender,
                                     input::PointerRoutedEventArgs const&) {
         if (motion && motion->rejectionPressActive) {
             motion->rejectionPressActive = false;
@@ -20609,7 +22620,7 @@ Border MakeDynamicTransportButton(const wchar_t* name,
         }
         EndDynamicTransportButtonPress(motion, false);
     });
-    button.PointerCaptureLost([motion](auto const& sender,
+    events.pointer.captureLost = button.PointerCaptureLost(winrt::auto_revoke, [motion](auto const& sender,
                                        input::PointerRoutedEventArgs const&) {
         if (motion && motion->rejectionPressActive) {
             motion->rejectionPressActive = false;
@@ -20663,19 +22674,15 @@ void UpdateButtonTheme(const wchar_t* name) {
 }
 
 double DesiredCompactMainTintOpacity() {
-    return !IsTransparentMaterial() || g_settings.compactIslandTint
-               ? 1.0
-               : 0.0;
+    if (!IsTransparentMaterial()) return 1.;
+    return g_settings.compactIslandTint ? CompactSurfaceOpacity() : 0.;
 }
 
 double DesiredDynamicTransportTintOpacity() {
     if (!IsTransparentMaterial()) {
         return 1.0;
     }
-    if (!g_settings.compactIslandTint) {
-        return 0.0;
-    }
-    return 1.0;
+    return g_settings.compactIslandTint ? CompactSurfaceOpacity() : 0.;
 }
 
 winrt::Windows::UI::Color DesiredCompactTintColor() {
@@ -20740,7 +22747,9 @@ void ApplyDynamicTransportWashTransition() {
 }
 
 winrt::Windows::UI::Color NeutralTrackTint(winrt::Windows::UI::Color colored, double envelope) {
-    BYTE gray = IsDarkModeApprox() ? 0x30 : 0x76;
+    // Desaturate at the actual track luminance. A fixed neutral gray
+    // brightened dark covers abruptly in the middle of each skip.
+    BYTE gray = BYTE(std::lround(PerceivedLuma(colored)));
     return LerpColor(Color(colored.A, gray, gray, gray), colored, envelope);
 }
 
@@ -20775,8 +22784,12 @@ void ApplyCompactTintTransitionVisuals() {
             0.5 + std::sin(g_dynamicMainGlowBreathPhase) * 0.5;
         double opacityBreath =
             1.0 - glowSettled * (1.0 - breathUnit) * 0.18;
-        g_dynamicMainOcclusion.Opacity((
-            glowReveal * g_compactMainTintOpacity * opacityBreath) * MainTrackGlowEnvelope());
+        // The idle storyboard must not latch a partially faded track or
+        // override the per-frame wash while a new palette is being committed.
+        double glow=glowReveal * opacityBreath * envelope;
+        g_dynamicMainOcclusion.Opacity(glow * g_compactMainTintOpacity);
+        if (g_dynamicMainWashHost) g_dynamicMainWashHost.Opacity(glow);
+        if (g_dynamicMainEdgeGlow) g_dynamicMainEdgeGlow.Opacity(glow);
     }
 }
 
@@ -20872,6 +22885,7 @@ void OnCompactTintRendering(
             g_compactAccentColorCurrent = g_compactAccentColorTarget;
             ApplyCompactTintTransitionVisuals();
             StopCompactTintTransition();
+            if (!g_dynamicCompactRenderingHooked) StartDynamicMainGlowBreathing();
         }
     } catch (winrt::hresult_error const& error) {
         Wh_Log(L"side palette transition failed hr=0x%08X", static_cast<unsigned>(error.code().value));
@@ -20885,6 +22899,7 @@ void EnsureCompactTintTransition() {
     if (g_compactTintRenderingHooked || !g_playerGrid) {
         return;
     }
+    StopDynamicMainGlowBreathing();
     g_lastCompactTintFrameTime = {};
     g_compactTintRenderingToken =
         mediax::CompositionTarget::Rendering(OnCompactTintRendering);
@@ -21018,7 +23033,7 @@ void ApplyDynamicMainIslandShadow() {
 
     // Transparent materials stay visually flush with the taskbar. Light mode
     // also stays clean: the main island must not cast onto the side island.
-    if (IsTransparentMaterial() || !IsDarkModeApprox() ||
+    if (!g_settings.compactOpacity || IsTransparentMaterial() || !IsDarkModeApprox() ||
         !g_dynamicTransportIsland) {
         background.Shadow(mediax::Shadow{nullptr});
         background.Translation({0.0f, 0.0f, 0.0f});
@@ -21048,12 +23063,11 @@ void UpdateThemeVisuals() {
     g_lastDarkMode = dark;
     g_lastCompactLightForeground = lightForeground;
 
+    SetHoverFillBrush();
     RetargetCompactTintTransition(true);
     if (auto bgFe = FindChildByName(g_playerGrid, L"Island_Background")) {
         if (auto bg = bgFe.try_as<Border>()) {
-            bg.Background(IsTransparentMaterial()
-                              ? Brush(Color(0x00, 0x00, 0x00, 0x00))
-                              : IslandBackgroundBrush());
+            ApplyCompactSurface(bg,g_taskbarWnd);
             bg.BorderBrush(IslandBorderBrush());
         }
     }
@@ -21072,12 +23086,8 @@ void UpdateThemeVisuals() {
     if (g_dynamicMainEdgeGlow) {
         g_dynamicMainEdgeGlow.BorderBrush(DynamicMainEdgeGlowBrush());
     }
-    if (auto bgFe = FindChildByName(g_playerGrid, L"Island_TransportBackground")) {
-        if (auto bg = bgFe.try_as<Border>()) {
-            if (!IsTransparentMaterial()) {
-                bg.Background(DynamicTransportBackgroundBrush());
-            }
-        }
+    if (auto base = FindChildByName(g_playerGrid, L"Island_TransportBase")) {
+        ApplyCompactSurface(base.as<Border>(),g_taskbarWnd);
     }
     ApplyDynamicTransportWashTransition();
     if (auto tintFe = FindChildByName(g_playerGrid, L"Island_TransportTint")) {
@@ -21116,13 +23126,6 @@ void UpdateThemeVisuals() {
             artist.Foreground(secondaryTextBrush);
         }
     }
-    if (g_compactTextLeftFade) {
-        g_compactTextLeftFade.Background(CompactTextEdgeFadeBrush(true));
-    }
-    if (g_compactTextRightFade) {
-        g_compactTextRightFade.Background(CompactTextEdgeFadeBrush(false));
-    }
-
     if (auto strokeFe = FindChildByName(g_playerGrid, L"Island_ArtStroke")) {
         if (auto stroke = strokeFe.try_as<Border>()) {
             ConfigureCompactAlbumArtStroke(stroke);
@@ -21277,7 +23280,743 @@ void UpdateRuntimeLayout(HWND hwnd,
     g_layout.progressMarginLeft = Clamp(8.0 * scale, 4.0, 10.0);
 }
 
+void SaveMenuSources(MediaSources const& sources) {
+    std::wstring data;
+    for (auto const& id : sources) {
+        if (id.empty() || id.find_first_of(L";\r\n") != std::wstring::npos) {
+            Wh_Log(L"Unsupported source ID");
+            return;
+        }
+        if (!data.empty()) data += L';';
+        data += id;
+    }
+    if (data.size() >= 32768 || !Wh_SetStringValue(kBlockedSourcesKey, data.c_str())) {
+        Wh_Log(L"Could not save blocked media sources");
+        return;
+    }
+    {
+        std::lock_guard lock(g_settingsMutex);
+        g_settings.blockedMediaSources = CombinedSources(g_settings.manualBlockedSources, sources);
+    }
+    g_mediaSessionListChanged = true;
+    RequestMediaRefresh();
+}
+
+struct SourceIdentity {
+    std::wstring name;
+    imaging::WriteableBitmap icon{nullptr};
+};
+
+SourceIdentity ResolveSourceIdentity(std::wstring const& id) {
+    SourceIdentity result;
+    winrt::com_ptr<IShellItem2> item;
+    if (id.find_first_of(L"\\/:")==std::wstring::npos) {
+        auto path = L"shell:AppsFolder\\" + id;
+        SHCreateItemFromParsingName(path.c_str(),nullptr,IID_PPV_ARGS(item.put()));
+    }
+    bool registered = !!item;
+    std::wstring file;
+    if (!item) {
+        // Never resolve an arbitrary path supplied by a session or by the user.
+        // Obtain the executable from a window with the same application ID.
+        SourceWindowSearch search{id,{},GetForegroundWindow()};
+        EnumWindows(MatchSourceWindow,reinterpret_cast<LPARAM>(&search));
+        if (search.best) {
+            DWORD pid=0;
+            GetWindowThreadProcessId(search.best,&pid);
+            HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
+            if (process) {
+                std::unique_ptr<wchar_t[]> buffer(new (std::nothrow) wchar_t[32768]);
+                auto path = buffer.get();
+                DWORD length=32768;
+                bool found=path && QueryFullProcessImageNameW(process,0,path,&length);
+                CloseHandle(process);
+                if (found && !PathIsUNCW(path) && PathGetDriveNumberW(path)>=0) {
+                    file=path;
+                    SHCreateItemFromParsingName(path,nullptr,IID_PPV_ARGS(item.put()));
+                }
+            }
+        }
+    }
+    if (item) {
+        PWSTR name=nullptr;
+        if (registered) item->GetDisplayName(SIGDN_NORMALDISPLAY,&name);
+        else item->GetString(PKEY_FileDescription,&name);
+        if (name) { result.name=name; CoTaskMemFree(name); }
+        auto factory=item.try_as<IShellItemImageFactory>();
+        HBITMAP bitmap{};
+        if (factory && SUCCEEDED(factory->GetImage({48,48},SIIGBF_ICONONLY,&bitmap))) {
+            struct BitmapOwner { HBITMAP h; ~BitmapOwner(){ DeleteObject(h); } } owner{bitmap};
+            BITMAP bm{};
+            if (GetObjectW(bitmap,sizeof(bm),&bm) && bm.bmWidth>0 && bm.bmHeight>0) {
+                imaging::WriteableBitmap icon(bm.bmWidth,bm.bmHeight);
+                winrt::com_ptr<IBufferByteAccess> access;
+                winrt::check_hresult(winrt::get_unknown(icon.PixelBuffer())->QueryInterface(
+                    kIID_IBufferByteAccess,access.put_void()));
+                BYTE* pixels=nullptr;
+                winrt::check_hresult(access->Buffer(&pixels));
+                BITMAPINFO info{};
+                info.bmiHeader={sizeof(BITMAPINFOHEADER),bm.bmWidth,-bm.bmHeight,1,32,BI_RGB};
+                HDC dc=GetDC(nullptr);
+                int lines=GetDIBits(dc,bitmap,0,bm.bmHeight,pixels,&info,DIB_RGB_COLORS);
+                ReleaseDC(nullptr,dc);
+                if (lines==bm.bmHeight) { icon.Invalidate(); result.icon=icon; }
+            }
+        }
+    }
+    auto leaf=std::wstring(PathFindFileNameW(file.empty()?id.c_str():file.c_str()));
+    if (!_wcsicmp(id.c_str(),L"AppleInc.AppleMusicWin_nzyj5cx40ttqa!App") ||
+        !_wcsicmp(leaf.c_str(),L"AppleMusic.exe")) result.name=L"Apple Music";
+    if (result.name.empty() || result.name==id) {
+        if (!_wcsicmp(leaf.c_str(),L"msedge.exe")) result.name=L"Microsoft Edge";
+        else if (!_wcsicmp(leaf.c_str(),L"chrome.exe")) result.name=L"Google Chrome";
+        else if (!_wcsicmp(leaf.c_str(),L"firefox.exe")) result.name=L"Firefox";
+        else if (!_wcsicmp(leaf.c_str(),L"cloudmusic.exe")) result.name=L"网易云音乐";
+        else {
+            if (!_wcsicmp(PathFindExtensionW(leaf.c_str()),L".exe")) leaf.resize(leaf.size()-4);
+            result.name=leaf.empty()?id:leaf;
+        }
+    }
+    return result;
+}
+
+
+// Start at the row next to the island. Compress the stagger toward a
+// three-button span and attenuate the rebound after the first three rows.
+double SourceRowOffset(SideExpansionMotion const& motion, double rank) {
+    double extra = std::max(0., rank-2.);
+    double distance = std::min(rank,2.) + extra/(extra+2.);
+    double gain = .65 / std::sqrt(1. + .4*extra);
+    return gain * SideButtonLaunchOffset(motion.rawReveal, motion.reveal,
+                                         distance, motion.openingChain);
+}
+
+struct SourceMenuRow {
+    TranslateTransform slide;
+    Border tile;
+    Border light;
+    UIElement::PointerMoved_revoker moved;
+    imaging::WriteableBitmap field{nullptr};
+    double lightAmount=0., pointerX=0., pointerY=0.;
+    bool lightDirty=false;
+    winrt::Windows::UI::Color lightColor{};
+    winrt::Windows::UI::Color blockedAccent{};
+
+    winrt::Windows::UI::Color RowAccent() const {
+        auto neutral=dark ? Color(255,255,255,255) : Color(255,25,29,36);
+        if (!IsTransparentMaterial() || !g_settings.compactIslandTint) return neutral;
+        return LerpColor(DynamicTransportAccentColor(),neutral,dark ? .22 : .32);
+    }
+
+    void UpdateBlockedAccent() {
+        auto color=RowAccent();
+        bool tinted=IsTransparentMaterial() && g_settings.compactIslandTint;
+        if (blocked && SameColor(color,blockedAccent)) return;
+        blockedAccent=blocked ? color : Color(0,0,0,0);
+        auto fill=color;
+        fill.A=blocked ? (tinted ? (dark ? 48 : 36) : 15) : 0;
+        tile.Background(Brush(fill));
+        if (blocked && !tinted)
+            color=dark ? Color(255,166,169,176) : Color(255,103,106,112);
+        mark.Background(Brush(blocked ? color : Color(0,0,0,0)));
+        if (blocked) minus.Background(Brush(PerceivedLuma(color)>140
+            ? Color(255,25,28,33) : Color(255,255,255,255)));
+    }
+
+    void Track(input::PointerRoutedEventArgs const& e) {
+        auto p=e.GetCurrentPoint(tile).Position();
+        pointerX=p.X; pointerY=p.Y;
+        lightDirty=true;
+    }
+
+    void UpdateLight(double dt) {
+        if (!g_settings.interactionLighting) return;
+        double target=hover ? 1. : 0.;
+        if (lightAmount==0. && !hover) return;
+        if (lightAmount!=target) {
+            lightAmount+=(target-lightAmount)*(1.-std::exp(-dt*(hover?26.:18.)));
+            if (std::abs(target-lightAmount)<.003) lightAmount=target;
+            light.Opacity(SmoothStep(lightAmount));
+        }
+        if (!hover || tile.ActualWidth()<=0) return;
+        // Match the player's radial falloff. A single rounded Border masks
+        // both the soft body and the brighter rim, outside the pressed body.
+        auto color=RowAccent();
+        if (!lightDirty && SameColor(color,lightColor)) return;
+        lightColor=color;
+        lightDirty=false;
+        constexpr int w=160,h=36;
+        if (!field) {
+            field=imaging::WriteableBitmap(w,h);
+            mediax::ImageBrush brush;
+            brush.ImageSource(field);
+            brush.Stretch(mediax::Stretch::Fill);
+            light.Background(brush);
+        }
+        winrt::com_ptr<IBufferByteAccess> access;
+        auto buffer=field.PixelBuffer();
+        winrt::check_hresult(winrt::get_unknown(buffer)->QueryInterface(kIID_IBufferByteAccess,access.put_void()));
+        BYTE* data=nullptr;
+        winrt::check_hresult(access->Buffer(&data));
+        double width=tile.ActualWidth();
+        double radius=std::min(width*.5,18.);
+        for (int y=0;y<h;++y) for (int x=0;x<w;++x) {
+            double u=(x+.5)*width/w, v=y+.5;
+            double dx=std::max(0.,std::abs(u-width*.5)-(width*.5-radius));
+            double edge=radius-std::hypot(dx,v-18.);
+            double rim=1.-SmoothStep(Clamp(edge/1.5,0.,1.));
+            double falloff=PopupBackgroundPointerFalloff(std::hypot(u-pointerX,v-pointerY)*1.75);
+            double a=(dark ? 39.:31.)*falloff + 96.*rim*falloff;
+            auto p=data+4*(y*w+x);
+            p[0]=BYTE(std::lround(color.B*a/255.));
+            p[1]=BYTE(std::lround(color.G*a/255.));
+            p[2]=BYTE(std::lround(color.R*a/255.));
+            p[3]=BYTE(std::lround(a));
+        }
+        field.Invalidate();
+    }
+    FrameworkElement icon{nullptr};
+    uint32_t activePointer=0;
+    Border mark;
+    Border minus;
+    TextBlock label{nullptr};
+    Border strike;
+    ScaleTransform sweep;
+    DynamicTransportButtonMotion press;
+    UIElement::PointerPressed_revoker pressed;
+    UIElement::PointerReleased_revoker released;
+    UIElement::PointerCanceled_revoker canceled;
+    UIElement::PointerCaptureLost_revoker lost;
+    double strikeProgress=0, grayProgress=0;
+    bool animating=false, pressing=false;
+    UIElement::PointerEntered_revoker entered;
+    UIElement::PointerExited_revoker exited;
+    bool hover=false, blocked=false, dark=false;
+
+    void Paint() {
+        UpdateBlockedAccent();
+        auto gray = dark ? Color(255,166,169,176) : Color(255,103,106,112);
+        mark.BorderThickness(blocked ? Thickness{} : Thickness{1,1,1,1});
+        minus.Opacity(blocked ? 1. : 0.);
+        auto normal=dark ? Color(255,246,247,250) : Color(255,25,28,33);
+        auto inkBrush=Brush(LerpColor(normal,gray,grayProgress));
+        label.Foreground(inkBrush);
+        strike.Background(inkBrush);
+        sweep.ScaleX(strikeProgress);
+        if (icon) icon.Opacity(1. - .55 * grayProgress);
+    }
+
+    void Toggle() {
+        blocked=!blocked;
+        animating=true;
+        Paint();
+    }
+
+    void FinishPointer(uint32_t id,double x,double y,bool canceled) {
+        if (!press.pressStarted || id!=activePointer) return;
+        bool inside=!canceled && x>=0 && y>=0 && x<tile.ActualWidth() && y<tile.ActualHeight();
+        Release(!inside);
+        if (inside) Toggle();
+    }
+
+    void Press() {
+        pressing=true;
+        press.pressStarted=true;
+        press.releasePending=false;
+        press.scaleTarget=.94;
+    }
+
+    void Release(bool canceledPress=false) {
+        if (!press.pressStarted) return;
+        press.pressStarted=false;
+        press.releasePending=!canceledPress;
+        if (canceledPress) press.scaleTarget=1.;
+    }
+
+    void Advance(double dt,double speed) {
+        if (pressing && StepDynamicTransportButtonMotion(press,dt,speed))
+            pressing=press.pressStarted || press.releasePending;
+        UpdateLight(dt*speed);
+        if (!animating) {
+            if (blocked) UpdateBlockedAccent();
+            return;
+        }
+        double step=dt*speed;
+        if (blocked) {
+            if (strikeProgress<1.) strikeProgress=std::min(1.,strikeProgress+step/.115);
+            else grayProgress=std::min(1.,grayProgress+step/.075);
+            animating=grayProgress<1.;
+        } else {
+            grayProgress=std::max(0.,grayProgress-step/.07);
+            strikeProgress=std::max(0.,strikeProgress-step/.095);
+            animating=grayProgress>0. || strikeProgress>0.;
+        }
+        Paint();
+    }
+};
+
+struct SourceMenu {
+    HWND window=nullptr, child=nullptr;
+    hosting::DesktopWindowXamlSource host{nullptr};
+    mediax::CompositionTarget::Rendering_revoker tick;
+    Border card{nullptr};
+    Grid clipHost{nullptr}, surface{nullptr};
+    TranslateTransform translation{nullptr};
+    RECT lastAnchor{};
+    double overlap=0, travel=0;
+    int popupW=0,popupH=0;
+    bool positioned=false, launch=true;
+    TranslateTransform heading{nullptr};
+    controls::ScrollViewer scroll{nullptr};
+    double velocity=0;
+    std::chrono::steady_clock::time_point last{};
+    StackPanel list{nullptr};
+    FrameworkElement content{nullptr}, washClip{nullptr};
+    MediaSources sources, initial;
+    std::vector<std::unique_ptr<SourceMenuRow>> rows;
+    bool dark=false, disc=false, closing=false, ready=false, cancel=false;
+    bool leftDown=false, rightDown=true;
+    double progress=0, fullWidth=0, height=0;
+    bool Chinese() const { return PRIMARYLANGID(GetUserDefaultUILanguage())==LANG_CHINESE; }
+
+    TextBlock Label(std::wstring const& value, double size) {
+        TextBlock text;
+        text.Text(value);
+        text.FontSize(size);
+        text.FontFamily(mediax::FontFamily(L"Segoe UI Variable Text"));
+        text.Foreground(Brush(dark ? Color(255,246,247,250) : Color(255,25,28,33)));
+        text.VerticalAlignment(VerticalAlignment::Center);
+        text.TextTrimming(xaml::TextTrimming::CharacterEllipsis);
+        return text;
+    }
+
+    void AddRow(std::wstring const& id) {
+        auto& row=*rows.emplace_back(std::make_unique<SourceMenuRow>());
+        row.dark=dark;
+        row.blocked=FindSource(initial,id)!=initial.end();
+        row.tile.CornerRadius({18,18,18,18});
+        row.tile.Height(36);
+        row.tile.Margin({0,1,0,1});
+        Grid body;
+        row.press.element=body;
+        row.press.scale=ScaleTransform();
+        row.press.translate=TranslateTransform();
+        TransformGroup transforms;
+        transforms.Children().Append(row.press.scale);
+        transforms.Children().Append(row.press.translate);
+        transforms.Children().Append(row.slide);
+        body.RenderTransformOrigin({.5f,.5f});
+        body.RenderTransform(transforms);
+        row.strikeProgress=row.grayProgress=row.blocked ? 1. : 0.;
+        auto identity=ResolveSourceIdentity(id);
+        if (identity.icon) {
+            Image icon;
+            icon.Source(identity.icon);
+            icon.Width(20); icon.Height(20);
+            icon.HorizontalAlignment(HorizontalAlignment::Left);
+            icon.Margin({8,0,0,0});
+            row.icon=icon;
+            body.Children().Append(icon);
+        } else {
+            auto glyph=Label(L"\uE8D6",16);
+            glyph.FontFamily(mediax::FontFamily(L"Segoe Fluent Icons"));
+            glyph.Margin({10,0,0,0});
+            row.icon=glyph;
+            body.Children().Append(glyph);
+        }
+        auto title=Label(identity.name,12);
+        row.label=title;
+        Grid name;
+        name.Margin({35,0,27,0});
+        name.HorizontalAlignment(HorizontalAlignment::Left);
+        name.VerticalAlignment(VerticalAlignment::Center);
+        name.Children().Append(title);
+        row.strike.Height(1.3);
+        row.strike.VerticalAlignment(VerticalAlignment::Center);
+        row.strike.RenderTransformOrigin({0,.5f});
+        row.strike.RenderTransform(row.sweep);
+        row.strike.IsHitTestVisible(false);
+        name.Children().Append(row.strike);
+        body.Children().Append(name);
+        row.mark.Width(15); row.mark.Height(15);
+        row.mark.Margin({0,0,7,0});
+        row.mark.HorizontalAlignment(HorizontalAlignment::Right);
+        row.mark.CornerRadius({7.5,7.5,7.5,7.5});
+        row.mark.BorderBrush(Brush(dark ? Color(110,255,255,255) : Color(100,0,0,0)));
+        row.minus.Width(9);
+        row.minus.Height(2);
+        row.minus.CornerRadius({1,1,1,1});
+        row.minus.Background(Brush(dark ? Color(255,31,33,38) : Color(255,255,255,255)));
+        row.minus.HorizontalAlignment(HorizontalAlignment::Center);
+        row.minus.VerticalAlignment(VerticalAlignment::Center);
+        row.mark.Child(row.minus);
+        body.Children().Append(row.mark);
+        Grid rowLayers;
+        row.light.IsHitTestVisible(false);
+        row.light.CornerRadius(row.tile.CornerRadius());
+        row.light.Opacity(0.);
+        rowLayers.Children().Append(row.light);
+        rowLayers.Children().Append(body);
+        row.tile.Child(rowLayers);
+        row.moved=row.tile.PointerMoved(winrt::auto_revoke,[&row](auto const&,input::PointerRoutedEventArgs const& e) {
+            row.Track(e);
+        });
+        row.pressed=row.tile.PointerPressed(winrt::auto_revoke,[&row](auto const&,input::PointerRoutedEventArgs const& e) {
+            if (row.press.pressStarted || !e.GetCurrentPoint(row.tile).Properties().IsLeftButtonPressed()) return;
+            row.activePointer=e.Pointer().PointerId();
+            row.Press();
+            row.tile.CapturePointer(e.Pointer());
+            e.Handled(true);
+        });
+        row.released=row.tile.PointerReleased(winrt::auto_revoke,[&row](auto const&,input::PointerRoutedEventArgs const& e) {
+            if (!row.press.pressStarted || row.activePointer!=e.Pointer().PointerId()) return;
+            auto pos=e.GetCurrentPoint(row.tile).Position();
+            row.FinishPointer(e.Pointer().PointerId(),pos.X,pos.Y,false);
+            row.tile.ReleasePointerCapture(e.Pointer());
+            e.Handled(true);
+        });
+        auto cancelPress=[&row](auto const&,input::PointerRoutedEventArgs const& e) {
+            row.FinishPointer(e.Pointer().PointerId(),0,0,true);
+        };
+        row.canceled=row.tile.PointerCanceled(winrt::auto_revoke,cancelPress);
+        row.lost=row.tile.PointerCaptureLost(winrt::auto_revoke,cancelPress);
+        row.entered=row.tile.PointerEntered(winrt::auto_revoke,[&row](auto const&,input::PointerRoutedEventArgs const& e) {
+            row.hover=true; row.Track(e);
+        });
+        row.exited=row.tile.PointerExited(winrt::auto_revoke,[&row](auto const&, auto const&) {
+            row.hover=false; row.Release(true);
+        });
+        row.Paint();
+        list.Children().Append(row.tile);
+    }
+
+    void Build(RECT anchor) {
+        dark=CompactUsesLightForeground();
+        MONITORINFO monitor{sizeof(monitor)};
+        GetMonitorInfoW(MonitorFromRect(&anchor,MONITOR_DEFAULTTONEAREST),&monitor);
+        double scale=PopupDpiScale(g_taskbarWnd);
+        auto& work=monitor.rcWork;
+        double room=(g_taskbarEdge==TaskbarEdge::Top ? work.bottom-anchor.bottom :
+                     g_taskbarEdge==TaskbarEdge::Bottom ? anchor.top-work.top :
+                     work.bottom-work.top)/scale-18.;
+        double view=std::min(std::max(38.,room-40.),38.*std::max<size_t>(1,sources.size()));
+        height=view+40.;
+        window=CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,
+            L"STATIC",L"",WS_POPUP|WS_CLIPCHILDREN,anchor.left,anchor.top,
+            int(fullWidth*scale),int(height*scale),g_taskbarWnd,nullptr,ModInstance(),nullptr);
+        if (!window) winrt::throw_last_error();
+        host=hosting::DesktopWindowXamlSource();
+        auto native=host.as<IDesktopWindowXamlSourceNative>();
+        winrt::check_hresult(native->AttachToWindow(window));
+        winrt::check_hresult(native->get_WindowHandle(&child));
+        card=Border();
+        clipHost=Grid();
+        surface=Grid();
+        translation=TranslateTransform();
+        surface.RenderTransform(translation);
+        SetPopupDwmAttributes(window,kDwmCornerDoNotRound,kDwmBackdropNone,false);
+        double radius=g_layout.cornerRadius;
+        card.CornerRadius({radius,radius,radius,radius});
+        card.BorderThickness({1,1,1,1});
+        card.BorderBrush(IslandBorderBrush());
+        bool vertical=IsVerticalTaskbar();
+        bool forward=g_taskbarEdge==TaskbarEdge::Top || g_taskbarEdge==TaskbarEdge::Left;
+        overlap=g_layout.compactHeight*.5;
+        travel=vertical ? fullWidth : height;
+        // The menu slides as a rigid sheet. Reserve overshoot and both
+        // antialiased edges up front. No text layout changes during motion.
+        constexpr double pad=2., headroom=12.;
+        popupW=int(std::ceil((fullWidth+(vertical ? overlap+headroom : 2*pad))*scale));
+        popupH=int(std::ceil((height+(vertical ? 2*pad : overlap+headroom))*scale));
+        // Push the two island-side corners past the host clip, including
+        // during spring overshoot. The acrylic, tint and border share this
+        // surface, so only the main island's cutout defines the seam.
+        double extension=radius+headroom;
+        double inset=overlap+extension;
+        surface.Width(fullWidth+(vertical ? inset : 0));
+        surface.Height(height+(vertical ? 0 : inset));
+        surface.HorizontalAlignment(vertical && !forward ? HorizontalAlignment::Right :
+                                                          HorizontalAlignment::Left);
+        surface.VerticalAlignment(!vertical && !forward ? VerticalAlignment::Bottom :
+                                                         VerticalAlignment::Top);
+        surface.Margin(vertical
+            ? Thickness{forward ? -extension : 0,pad,forward ? 0 : -extension,0}
+            : Thickness{pad,forward ? -extension : 0,0,forward ? 0 : -extension});
+        card.Padding({vertical && forward ? inset : 0,!vertical && forward ? inset : 0,
+                      vertical && !forward ? inset : 0,!vertical && !forward ? inset : 0});
+        Border background;
+        background.CornerRadius(card.CornerRadius());
+        // The detached XAML host can clear to black even with an empty
+        // visual tree. Reuse the taskbar sample once, before showing it.
+        if (!IsDarkModeApprox() && !IslandAcrylic()) {
+            auto base = dark ? Color(255,36,37,41) : Color(255,240,241,244);
+            double luma = 0.;
+            SampleCompactBackdropLuma(luma, &base);
+            Border taskbarBase;
+            taskbarBase.CornerRadius(card.CornerRadius());
+            taskbarBase.Background(Brush(base));
+            taskbarBase.Opacity(CompactSurfaceOpacity());
+            taskbarBase.IsHitTestVisible(false);
+            surface.Children().Append(taskbarBase);
+        }
+        ApplyCompactSurface(background,window);
+        surface.Children().Append(background);
+        if (IsTransparentMaterial() && g_settings.compactIslandTint && g_compactMainTintBrush) {
+            Border tint;
+            tint.CornerRadius(card.CornerRadius());
+            tint.Background(g_compactMainTintBrush);
+            tint.Opacity(DesiredCompactMainTintOpacity());
+            surface.Children().Append(tint);
+        }
+        card.Background(Brush(Color(0,0,0,0)));
+        surface.Children().Append(card);
+        clipHost.Children().Append(surface);
+        StackPanel stack;
+        stack.Margin({5,0,5,0});
+        auto caption=Label(Chinese()?L"屏蔽媒体源":L"Block sources",11);
+        caption.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+        caption.Opacity(.72);
+        caption.Margin({9,9,4,6});
+        caption.Height(17);
+        heading=TranslateTransform();
+        caption.RenderTransform(heading);
+        stack.Children().Append(caption);
+        scroll=controls::ScrollViewer();
+        scroll.Height(view);
+        scroll.HorizontalScrollMode(controls::ScrollMode::Disabled);
+        scroll.VerticalScrollBarVisibility(controls::ScrollBarVisibility::Auto);
+        list=StackPanel();
+        for (auto const& id : sources) AddRow(id);
+        if (sources.empty()) {
+            auto empty=Label(Chinese()?L"暂无媒体源":L"No media sources",12);
+            empty.Margin({8,8,0,0});
+            list.Children().Append(empty);
+        }
+        scroll.Content(list);
+        stack.Children().Append(scroll);
+        card.Child(stack);
+        host.Content(clipHost);
+        SetWindowPos(child,nullptr,0,0,popupW,popupH,SWP_NOZORDER|SWP_SHOWWINDOW|SWP_NOACTIVATE);
+        clipHost.UpdateLayout();
+    }
+
+
+    void Stretch(double amount) {
+        if (!disc || !g_dynamicMainIsland || !g_playerGrid) return;
+        double width=LerpDouble(g_layout.compactWidth,fullWidth,amount);
+        double margin=LerpDouble(g_layout.contentMarginX,
+            Clamp(g_layout.compactHeight*.25,6.,12.),amount);
+        g_sourceDiscExtra=width-g_layout.compactWidth;
+        g_dynamicMainIsland.Width(width);
+        // Preserve the shrinking transport reservation during a simultaneous disc stretch.
+        if (g_dynamicCompactRenderingHooked) ApplyDynamicCompactVisuals();
+        else g_playerGrid.Width(width);
+        if (content) content.Margin({margin,g_layout.contentMarginY,margin,g_layout.contentMarginY});
+        if (washClip) ApplyMainWashCompositionClip(washClip,width,g_layout.compactHeight,g_layout.cornerRadius);
+        if (g_compactTextHost) {
+            g_compactTextHost.Visibility(amount>0 ? Visibility::Visible : Visibility::Collapsed);
+            g_compactTextHost.Opacity(amount>0 ? SmoothStep(Clamp((amount-.25)/.75,0.,1.)) : 1.);
+        }
+        if (g_compactGlassProjection) g_compactGlassProjection.Visibility(
+            amount>.05 ? Visibility::Collapsed : Visibility::Visible);
+        UpdateIslandPlacement(false,false);
+        if (amount>0) RefreshCompactTextHostClip(false);
+    }
+
+    void Dispose() noexcept {
+        tick.revoke();
+        try { if (g_sourceDiscExtra>0) Stretch(0); } catch (...) {}
+        g_sourceDiscExtra=0;
+        if (window) ShowWindow(window,SW_HIDE);
+        rows.clear();
+        list=nullptr;
+        card=nullptr;
+        washClip=nullptr;
+        content=nullptr;
+        translation=nullptr;
+        heading=nullptr;
+        scroll=nullptr;
+        surface=nullptr;
+        ClearDynamicTransportCompositionClip(clipHost);
+        clipHost=nullptr;
+        try { if (host) {host.Content(nullptr); host.Close();} } catch (...) {}
+        host=nullptr;
+        if (window) DestroyWindow(window);
+        window=nullptr;
+        g_sourceMenuOpen=false;
+    }
+
+    void Frame() {
+        if (!g_playerGrid || !g_dynamicMainIsland || g_unloading || g_expanded) {
+            Dispose(); return;
+        }
+        POINT mouse{};
+        GetCursorPos(&mouse);
+        bool left=GetAsyncKeyState(VK_LBUTTON)<0, right=GetAsyncKeyState(VK_RBUTTON)<0;
+        RECT bounds{};
+        if (window) GetWindowRect(window,&bounds);
+        if ((left&&!leftDown&&(!PtInRect(&bounds,mouse)||PtInRect(&lastAnchor,mouse))) || (right&&!rightDown))
+            closing=true;
+        leftDown=left; rightDown=right;
+        if (GetAsyncKeyState(VK_ESCAPE)<0) cancel=closing=true;
+        if (!ready) {
+            if (closing) { Dispose(); return; }
+            RECT anchor{};
+            if (!GetElementScreenRect(g_dynamicMainIsland,anchor)) { Dispose(); return; }
+            Build(anchor);
+            ready=true;
+            last=std::chrono::steady_clock::now();
+            return;
+        }
+        auto now=std::chrono::steady_clock::now();
+        double dt=Clamp(std::chrono::duration<double>(now-last).count(),.001,.033);
+        last=now;
+        double old=progress;
+        double target=closing ? 0. : 1.;
+        double speed=Clamp(g_settings.animationSpeed,.25,2.5);
+        for (auto const& row : rows) row->Advance(dt,speed);
+        bool settled=StepIslandReveal(dt,speed,target,progress,velocity,launch);
+        auto motion=CalculateSideExpansionMotion(progress,target,launch,velocity);
+        if (closing && (settled || progress<=0)) {
+            MediaSources after=initial;
+            for (size_t i=0;i<rows.size();++i) {
+                auto it=FindSource(after,sources[i]);
+                if (rows[i]->blocked && it==after.end()) after.push_back(sources[i]);
+                else if (!rows[i]->blocked && it!=after.end()) after.erase(it);
+            }
+            Dispose();
+            if (!cancel && initial != after) SaveMenuSources(after);
+            return;
+        }
+
+        double stretch=SmoothStep(Clamp(progress*1.32,0.,1.));
+        if (disc && progress!=old) Stretch(stretch);
+        RECT anchor{};
+        if (!GetElementScreenRect(g_dynamicMainIsland,anchor)) { Dispose(); return; }
+        if (!positioned || !EqualRect(&lastAnchor,&anchor)) {
+            Place(anchor);
+        }
+        bool vertical=IsVerticalTaskbar();
+        bool forward=g_taskbarEdge==TaskbarEdge::Top || g_taskbarEdge==TaskbarEdge::Left;
+        // Use the transport island's held launch and its normal spring return.
+        // Limit only the rebound travel so long menus stay behind the seam.
+        double amount=Clamp(motion.easedReveal,0.,1.);
+        double shift=(travel+overlap)*(1.-amount) -
+            std::min(8.,std::max(0.,motion.easedReveal-1.)*travel);
+        if (forward) shift=-shift;
+        if (vertical) translation.X(shift); else translation.Y(shift);
+        if (progress!=old || !settled) {
+            auto bounce=[&](TranslateTransform const& transform,double rank) {
+                double delta=(forward?1.:-1.)*SourceRowOffset(motion,rank);
+                if (vertical) transform.X(delta); else transform.Y(delta);
+            };
+            // Off-screen entries must not add delays to the visible rows.
+            auto first=std::min(rows.size(),size_t(std::max(0.,scroll.VerticalOffset()/38.)));
+            auto end=std::min(rows.size(),first+size_t(std::ceil(scroll.Height()/38.)));
+            for (size_t i=first;i<end;++i)
+                bounce(rows[i]->slide,forward ? i-first+1 : end-1-i);
+            bounce(heading,forward ? 0 : end-first);
+            if (settled) {
+                for (auto const& row : rows) { row->slide.X(0); row->slide.Y(0); }
+            }
+        }
+        surface.Opacity(motion.chainVisibility);
+        card.IsHitTestVisible(progress>.9 && !closing);
+        if (amount>.001 && !IsWindowVisible(window)) ShowWindow(window,SW_SHOWNOACTIVATE);
+    }
+
+    void Place(RECT const& anchor) {
+        bool vertical=IsVerticalTaskbar();
+        double scale=PopupDpiScale(g_taskbarWnd);
+        int cx=(anchor.left+anchor.right)/2, cy=(anchor.top+anchor.bottom)/2;
+        int x=vertical ? (g_taskbarEdge==TaskbarEdge::Left ? cx : cx-popupW) :
+            (disc ? (DynamicTransportExpandsRight() ? anchor.left-int(std::lround(2*scale)) :
+                     anchor.right+int(std::lround(2*scale))-popupW) : cx-popupW/2);
+        int y=vertical ? cy-popupH/2 : g_taskbarEdge==TaskbarEdge::Top ? cy : cy-popupH;
+        if (vertical) {
+            MONITORINFO mi{sizeof(mi)};
+            GetMonitorInfoW(MonitorFromRect(&anchor,MONITOR_DEFAULTTONEAREST),&mi);
+            y=std::clamp<LONG>(y,mi.rcWork.top,std::max(mi.rcWork.top,mi.rcWork.bottom-popupH));
+        }
+        // Both islands use the same D2D difference geometry. The desktop host
+        // ends at the main island centre, and the cutout tracks its actual
+        // screen bounds (including hover scale and the disc stretch).
+        float r=float(std::min(g_layout.cornerRadius,
+            std::min(anchor.right-anchor.left,anchor.bottom-anchor.top)*.5/scale));
+        float guard=.18f/float(scale);
+        D2D1_ROUNDED_RECT capsule{
+            D2D1::RectF(float((anchor.left-x)/scale)+guard,float((anchor.top-y)/scale)+guard,
+                        float((anchor.right-x)/scale)-guard,float((anchor.bottom-y)/scale)-guard),
+            r-guard,r-guard};
+        auto outer=D2D1::RectF(0,0,float(popupW/scale),float(popupH/scale));
+        if (disc && anchor.right-anchor.left < fullWidth*scale-1) {
+            outer.left=std::max(0.f,capsule.rect.left-1);
+            outer.right=std::min(outer.right,capsule.rect.right+1);
+        }
+        if (!ApplyIslandExclusion(clipHost,outer,capsule)) winrt::throw_hresult(E_FAIL);
+        // Keep input on the exposed part of the taskbar. The slightly smaller
+        // native hole leaves antialiasing to the composition clip above.
+        HRGN region=CreateRectRgn(0,0,popupW,popupH);
+        int d=std::max(2,int(std::lround(r*scale*2))-4);
+        HRGN hole=CreateRoundRectRgn(anchor.left-x+2,anchor.top-y+2,
+                                     anchor.right-x-1,anchor.bottom-y-1,d,d);
+        if (region && hole && CombineRgn(region,region,hole,RGN_DIFF)!=ERROR &&
+            SetWindowRgn(window,region,FALSE)) region=nullptr;
+        if (hole) DeleteObject(hole);
+        if (region) DeleteObject(region);
+        SetWindowPos(window,HWND_TOPMOST,x,y,popupW,popupH,SWP_NOACTIVATE);
+        lastAnchor=anchor;
+        positioned=true;
+    }
+};
+[[clang::no_destroy]] std::optional<SourceMenu> g_sourceMenu;
+
+void DestroySourceMenu() noexcept {
+    if (g_sourceMenu) g_sourceMenu->Dispose();
+    g_sourceMenu.reset();
+}
+
+void ShowMediaSourceMenu() {
+    if (g_sourceMenuOpen && g_sourceMenu) {g_sourceMenu->closing=true; return;}
+    if (g_unloading || g_expanded || g_popupClosing || !g_playerGrid) return;
+    auto& menu=g_sourceMenu.emplace();
+    menu.initial = ReadMenuSources();
+    {
+        std::lock_guard lock(g_settingsMutex);
+        menu.sources = CombinedSources(g_availableSources, menu.initial);
+        // Manual rules are edited in Settings. Don't offer toggles that cannot take effect.
+        std::erase_if(menu.sources, [](auto const& id) {
+            auto const& manual = g_settings.manualBlockedSources;
+            return FindSource(manual, id) != manual.end();
+        });
+    }
+    menu.disc=UseCircularSideArtwork() && !IsVerticalTaskbar();
+    menu.fullWidth=HideCompactTrackInfo() ?
+        (g_settings.autoSizeToTaskbar ? Clamp(g_layout.compactHeight*4.2,112.,220.) :
+         double(g_settings.compactWidth)) : g_layout.compactWidth;
+    if (menu.disc) {
+        menu.content=FindChildByName(g_playerGrid,L"Island_Content");
+        menu.washClip=FindChildByName(g_playerGrid,L"Island_MainWashClip");
+    }
+    g_sideHoverExitPending=false;
+    g_sideHoverRequirePointerMove=GetCursorPos(&g_sideHoverExitCursor)!=FALSE;
+    StartHoverRenderLoop(1.);
+    if (IsDynamicCompactMode()) StartDynamicCompactRenderLoop(0.);
+    menu.tick=mediax::CompositionTarget::Rendering(winrt::auto_revoke,[](auto const&,auto const&) noexcept {
+        if (!g_sourceMenu || !g_sourceMenuOpen) return;
+        try { g_sourceMenu->Frame(); }
+        catch (winrt::hresult_error const& e) {
+            Wh_Log(L"Source menu error: %08X",unsigned(e.code().value));
+            DestroySourceMenu();
+        } catch (...) { DestroySourceMenu(); }
+        if (!g_sourceMenuOpen) g_sourceMenu.reset();
+    });
+    g_sourceMenuOpen=true;
+}
+
 Grid BuildIslandGrid() {
+    ClearDynamicTransportCompositionClip(g_playbackLamp);
+    g_playbackLamp = nullptr;
     ResetDiscArtwork();
     g_sideWashArtwork.reset();g_mainWashArtwork.reset();
     CancelSideTrackFade();
@@ -21317,6 +24056,13 @@ Grid BuildIslandGrid() {
     Grid wrapper;
     wrapper.UseLayoutRounding(false);
     wrapper.Name(L"IslandMedia_Wrapper");
+    g_islandPointerHandlers.sourceMenu = wrapper.RightTapped(winrt::auto_revoke,
+        [](auto const&, input::RightTappedRoutedEventArgs const& e) noexcept {
+            try {
+                e.Handled(true);
+                ShowMediaSourceMenu();
+            } catch (...) { Wh_Log(L"Media source menu failed"); }
+        });
     wrapper.Tag(winrt::box_value(winrt::hstring(L"IslandMediaControls")));
     double initialMainWidth = g_layout.compactWidth;
     double initialWrapperWidth = initialMainWidth;
@@ -21373,6 +24119,7 @@ Grid BuildIslandGrid() {
 
     Border mainOcclusion;
     mainOcclusion.Name(L"Island_MainTransportOcclusion");
+    if (!ShowMainExpansionFill()) mainOcclusion.Visibility(Visibility::Collapsed);
     mainOcclusion.CornerRadius({g_layout.cornerRadius, g_layout.cornerRadius,
                                 g_layout.cornerRadius, g_layout.cornerRadius});
     mainOcclusion.Background(DynamicMainOcclusionBrush());
@@ -21387,16 +24134,14 @@ Grid BuildIslandGrid() {
     mainOcclusionGlowScale.ScaleX(0.76);
     mainOcclusionGlowScale.ScaleY(1.0);
     mainOcclusion.RenderTransform(mainOcclusionGlowScale);
-    g_dynamicMainOcclusion = IsDynamicCompactMode() ? mainOcclusion : nullptr;
+    g_dynamicMainOcclusion = IsDynamicCompactMode() && IsTransparentMaterial() ? mainOcclusion : nullptr;
     g_dynamicMainOcclusionGlowScale =
         IsDynamicCompactMode() ? mainOcclusionGlowScale : nullptr;
 
     Border background;
     background.Name(L"Island_Background");
     background.CornerRadius({g_layout.cornerRadius, g_layout.cornerRadius, g_layout.cornerRadius, g_layout.cornerRadius});
-    background.Background(IsTransparentMaterial()
-                              ? Brush(Color(0x00, 0x00, 0x00, 0x00))
-                              : IslandBackgroundBrush());
+    ApplyCompactSurface(background,g_taskbarWnd);
     background.BorderBrush(IslandBorderBrush());
     background.BorderThickness({0, 0, 0, 0});
     background.IsHitTestVisible(false);
@@ -21417,7 +24162,7 @@ Grid BuildIslandGrid() {
     mainTintLayer.CornerRadius({g_layout.cornerRadius, g_layout.cornerRadius,
                                 g_layout.cornerRadius, g_layout.cornerRadius});
     mainTintLayer.IsHitTestVisible(false);
-    mainTintLayer.BorderThickness({1.25, 1.25, 1.25, 1.25});
+    mainTintLayer.BorderThickness(IsTransparentBorderlessMaterial() ? Thickness{} : Thickness{1.25, 1.25, 1.25, 1.25});
     mainTintLayer.BackgroundSizing(controls::BackgroundSizing::InnerBorderEdge);
     controls::Canvas::SetZIndex(mainTintLayer, 0);
     if (IsTransparentMaterial()) {
@@ -21435,6 +24180,7 @@ Grid BuildIslandGrid() {
 
     Border mainWashHost;
     mainWashHost.Name(L"Island_MainAlbumWashHost");
+    if (!ShowMainExpansionFill()) mainWashHost.Visibility(Visibility::Collapsed);
     mainWashHost.CornerRadius({g_layout.cornerRadius, g_layout.cornerRadius,
                                g_layout.cornerRadius, g_layout.cornerRadius});
     mainWashHost.Background(SideMainGlowBrush());
@@ -21466,10 +24212,12 @@ Grid BuildIslandGrid() {
                                g_layout.cornerRadius, g_layout.cornerRadius});
     mainEdgeGlow.Background(Brush(Color(0x00, 0x00, 0x00, 0x00)));
     mainEdgeGlow.BorderBrush(DynamicMainEdgeGlowBrush());
-    mainEdgeGlow.BorderThickness({0.90, 0.72, 0.24, 0.88});
+    // Match the base stroke pixel for pixel. Fractional seam widths round
+    // to zero at 100% scaling, losing the strongest part of the gradient.
+    mainEdgeGlow.BorderThickness(mainOutline.BorderThickness());
     mainEdgeGlow.Opacity(0.0);
     mainEdgeGlow.IsHitTestVisible(false);
-    controls::Canvas::SetZIndex(mainEdgeGlow, 1);
+    controls::Canvas::SetZIndex(mainEdgeGlow, 5);
     mainEdgeGlow.RenderTransformOrigin(
         {DynamicTransportExpandsRight() ? 1.0f : 0.0f, 0.5f});
     ScaleTransform mainEdgeGlowRevealScale;
@@ -21577,6 +24325,9 @@ Grid BuildIslandGrid() {
         artHost.Children().Append(g_discVisualHost);
     }
 
+    g_sideCoverShadow = nullptr;
+    g_coverReveal = 0.;
+    g_sideCoverHighlight = nullptr;
     Border artStroke;
     artStroke.Name(L"Island_ArtStroke");
     ConfigureCompactAlbumArtStroke(artStroke);
@@ -21586,6 +24337,26 @@ Grid BuildIslandGrid() {
     g_compactAlbumArtImage = artImage;
     g_compactAlbumArtFade = artFade;
 
+    if (IsDynamicCompactMode() && !UseCircularSideArtwork()) {
+        Image shadow;
+        shadow.Name(L"Island_SideCoverShadow");
+        shadow.IsHitTestVisible(false);
+        shadow.Opacity(0.);
+        shadow.HorizontalAlignment(HorizontalAlignment::Center);
+        shadow.VerticalAlignment(VerticalAlignment::Center);
+        SizeSideCoverShadow(shadow);
+        controls::Grid::SetColumn(shadow, 0);
+        content.Children().Append(shadow);
+        g_sideCoverShadow = shadow;
+        Border highlight;
+        highlight.IsHitTestVisible(false);
+        highlight.CornerRadius(artStroke.CornerRadius());
+        highlight.BorderThickness(artStroke.BorderThickness());
+        highlight.BorderBrush(Brush(Color(48,255,255,255)));
+        highlight.Opacity(0.);
+        artShell.Children().Append(highlight);
+        g_sideCoverHighlight = highlight;
+    }
     controls::Grid::SetColumn(art, 0);
     content.Children().Append(art);
 
@@ -21595,7 +24366,7 @@ Grid BuildIslandGrid() {
     // Cache only the text subtree: live glow changes must not invalidate its
     // glyph rasterization on every fractional hover-scale frame.
     textHost.UseLayoutRounding(false);
-    textHost.CacheMode(mediax::BitmapCache());
+    if (!g_settings.scrollLongTitles) textHost.CacheMode(mediax::BitmapCache());
     textHost.VerticalAlignment(VerticalAlignment::Center);
     textHost.Margin({g_layout.textMarginX, 0, g_layout.textMarginX, 0});
     controls::Grid::SetColumn(textHost, 1);
@@ -21654,28 +24425,10 @@ Grid BuildIslandGrid() {
     g_compactLastTitle.clear();
     g_compactLastArtist.clear();
     g_compactLastTextMediaHash = UINT64_MAX;
-    textStack.Children().Append(title);
+    g_compactScroll.emplace().previewAtRest=true;
+    textStack.Children().Append(g_compactScroll->Wrap(title, textHost));
     textStack.Children().Append(artist);
     textHost.Children().Append(textStack);
-
-    Border leftTextFade;
-    leftTextFade.Name(L"Island_TextLeftFade");
-    leftTextFade.HorizontalAlignment(HorizontalAlignment::Left);
-    leftTextFade.VerticalAlignment(VerticalAlignment::Stretch);
-    leftTextFade.IsHitTestVisible(false);
-    leftTextFade.Opacity(0.0);
-    controls::Canvas::SetZIndex(leftTextFade, 10);
-    Border rightTextFade;
-    rightTextFade.Name(L"Island_TextRightFade");
-    rightTextFade.HorizontalAlignment(HorizontalAlignment::Right);
-    rightTextFade.VerticalAlignment(VerticalAlignment::Stretch);
-    rightTextFade.IsHitTestVisible(false);
-    rightTextFade.Opacity(0.0);
-    controls::Canvas::SetZIndex(rightTextFade, 10);
-    g_compactTextLeftFade = leftTextFade;
-    g_compactTextRightFade = rightTextFade;
-    textHost.Children().Append(leftTextFade);
-    textHost.Children().Append(rightTextFade);
 
     content.Children().Append(textHost);
 
@@ -21767,11 +24520,23 @@ Grid BuildIslandGrid() {
         g_compactGlassProjection.VerticalAlignment(VerticalAlignment::Center);
         g_compactGlassProjection.RenderTransformOrigin({0.5, 0.5});
     }
-    controls::Canvas::SetZIndex(g_compactGlassProjection, UseRingProjection() ? 3 : -2);
     UpdateGlassProjection(g_compactGlassProjection, DynamicTransportAccentColor());
-    mainIsland.Children().Append(g_compactGlassProjection);
-    mainIsland.Children().Append(mainTintLayer);
+    Grid lamp;
+    g_playbackLamp = lamp;
+    lamp.UseLayoutRounding(false);
+    lamp.IsHitTestVisible(false);
+    controls::Canvas::SetZIndex(lamp, -2);
+    lamp.Children().Append(g_compactGlassProjection);
+    ClipPlaybackLamp(lamp, initialMainWidth, g_layout.compactHeight);
+    mainIsland.Children().Append(lamp);
     mainIsland.Children().Append(background);
+    g_compactHoverLayer = Border();
+    g_compactHoverLayer.CornerRadius(background.CornerRadius());
+    g_compactHoverLayer.IsHitTestVisible(false);
+    ResetHoverFill();
+    SetHoverFillBrush();
+    mainIsland.Children().Append(g_compactHoverLayer);
+    mainIsland.Children().Append(mainTintLayer);
     if (IsDynamicCompactMode()) {
         Grid mainWashClip;
         mainWashClip.Name(L"Island_MainWashClip");
@@ -21901,7 +24666,7 @@ Grid BuildIslandGrid() {
                 DesiredDynamicTransportTintOpacity());
             g_dynamicTransportTintBrush = transportTintBrush;
         } else {
-            transportBackground.Background(DynamicTransportBackgroundBrush());
+            transportBackground.Background(Brush(Color(0,0,0,0)));
             transportBackground.Opacity(1.0);
             g_dynamicTransportTintBrush = nullptr;
         }
@@ -21911,6 +24676,14 @@ Grid BuildIslandGrid() {
         Grid sideTrackBase;
         transportSurface.Children().Append(sideTrackBase);
         g_sideTrackBase = sideTrackBase;
+        // The main-island cutout hides the inner end of this capsule.
+        // Keep the shared material behind the independently fading artwork.
+        Border transportBase;
+        transportBase.Name(L"Island_TransportBase");
+        transportBase.IsHitTestVisible(false);
+        transportBase.CornerRadius(background.CornerRadius());
+        ApplyCompactSurface(transportBase,g_taskbarWnd);
+        sideTrackBase.Children().Append(transportBase);
         sideTrackBase.Children().Append(transportBackground);
 
         Border transportWashHost;
@@ -21941,6 +24714,7 @@ Grid BuildIslandGrid() {
         transportTint.Name(L"Island_TransportTint");
         transportTint.CornerRadius(transportCorners);
         transportTint.Background(DynamicTransportWashTintBrush());
+        transportTint.Opacity(CompactSurfaceOpacity());
         transportTint.IsHitTestVisible(false);
         sideTrackBase.Children().Append(transportTint);
 
@@ -22048,16 +24822,18 @@ Grid BuildIslandGrid() {
         }
 
         ApplyDynamicMainIslandShadow();
+        BindArtworkWindowControl(wrapper, artHost, g_islandPointerHandlers.artwork);
 
         g_islandPointerHandlers.entered = wrapper.PointerEntered(winrt::auto_revoke, [](auto const&, auto const&) {
             POINT cursor{};
+            if (g_playerHandoffHidden || g_sourceMenuOpen) return;
             if (g_sideHoverRequirePointerMove && GetCursorPos(&cursor) &&
                 std::abs(cursor.x - g_sideHoverExitCursor.x) < 2 &&
                 std::abs(cursor.y - g_sideHoverExitCursor.y) < 2) return;
             g_sideHoverExitPending = false;
             g_sideHoverRequirePointerMove = false;
             StartDynamicCompactRenderLoop(1.0);
-            StartHoverRenderLoop(g_settings.hoverScale);
+            StartHoverRenderLoop(g_settings.hoverScale, true);
         });
         g_islandPointerHandlers.exited = wrapper.PointerExited(winrt::auto_revoke, [](auto const&, auto const&) {
             if (g_dynamicTransportTargetReveal <= 0.5) return;
@@ -22090,11 +24866,11 @@ Grid BuildIslandGrid() {
         g_dynamicTransportScale = nullptr;
         g_dynamicTransportTranslate = nullptr;
         g_islandPointerHandlers.entered = wrapper.PointerEntered(winrt::auto_revoke, [](auto const&, auto const&) {
-            if (g_popupClosing) return; // Landing spring owns the scale until input interrupts it.
-            StartHoverRenderLoop(g_settings.hoverScale);
+            if (g_expanded || g_popupClosing) return;
+            StartHoverRenderLoop(g_settings.hoverScale, true);
         });
         g_islandPointerHandlers.exited = wrapper.PointerExited(winrt::auto_revoke, [](auto const&, auto const&) {
-            if (g_popupClosing) return;
+            if (g_expanded || g_popupClosing) return;
             StartHoverRenderLoop(1.0);
         });
         // Keep the expanded-player trigger above the animated artwork and text.
@@ -22105,8 +24881,13 @@ Grid BuildIslandGrid() {
         controls::Canvas::SetZIndex(trigger, 100);
         wrapper.Children().Append(trigger);
         g_islandPointerHandlers.pressed = trigger.PointerPressed(winrt::auto_revoke, [](auto const& sender, input::PointerRoutedEventArgs const& e) {
+            // Keep the taskbar's XAML input subtree registered across popups.
+            // The popup owns input until its landing reveals the island again.
+            if (g_expanded && !g_popupClosing) return;
+            if (g_popupClosing && !PopupMainCanInterrupt(g_playerGrid.Opacity())) return;
             auto source = sender.template try_as<UIElement>();
             auto point = e.GetCurrentPoint(source);
+            if (g_sourceMenuOpen) return;
             if (point.Properties().IsLeftButtonPressed()) {
                 InterruptPopupCloseForInput();
                 e.Handled(true);
@@ -22221,6 +25002,13 @@ bool WindowCoversTaskbarMonitor(HWND window, HWND taskbar) {
     GetClassNameW(window, className, ARRAYSIZE(className));
     if (!wcscmp(className, L"Progman") || !wcscmp(className, L"WorkerW") ||
         !wcscmp(className, L"Shell_TrayWnd") || !wcscmp(className, L"Shell_SecondaryTrayWnd")) return false;
+    // Taskbar thumbnail buttons can activate a monitor-sized XAML host.
+    // Only its small preview is visible. Keep checking other fullscreen apps.
+    if (!wcscmp(className, L"XamlExplorerHostIslandWindow")) {
+        DWORD owner = 0;
+        GetWindowThreadProcessId(window, &owner);
+        if (owner == GetCurrentProcessId()) return false;
+    }
     DWORD cloaked = 0;
     if (SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) return false;
     HMONITOR monitor = MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST);
@@ -22242,6 +25030,23 @@ void RefreshIslandEnvironmentVisibility() {
     HWND taskbar = g_taskbarWnd.load();
     if (!taskbar) return;
     HWND foreground = GetForegroundWindow();
+    bool wasHidden = g_playerHandoffHidden;
+    bool wasActive = g_playerHandoffActivated;
+    if (g_playerHandoffHidden) {
+        HWND player = g_playerHandoffWindow.load();
+        bool active = player && foreground && IsWindowVisible(player) && !IsIconic(player) &&
+            GetAncestor(foreground,GA_ROOTOWNER) == GetAncestor(player,GA_ROOTOWNER);
+        if (active) g_playerHandoffActivated = true;
+        else if ((g_playerHandoffActivated || GetTickCount64()-g_playerHandoffStarted > 700) &&
+                 !(player && IsIconic(player) && g_playerHandoffActivated))
+            g_playerHandoffHidden = false;
+    }
+    if (wasHidden && !g_playerHandoffHidden && !g_expanded) {
+        StopPlayerTrayMotion();
+        RestoreDockEdgeReservation();
+    } else if (!wasActive && g_playerHandoffActivated && !g_expanded) {
+        AnimatePlayerTray(false, GetTickCount());
+    }
     WatchFullscreenLocation(foreground);
     bool suppressed = !IsWindowVisible(taskbar) ||
         WindowCoversTaskbarMonitor(foreground, taskbar);
@@ -22260,9 +25065,10 @@ void RefreshIslandEnvironmentVisibility() {
     SyncIslandPlacementVisibility();
 }
 
-void CALLBACK OnTaskbarForegroundChanged(HWINEVENTHOOK, DWORD, HWND,
+void CALLBACK OnTaskbarForegroundChanged(HWINEVENTHOOK, DWORD, HWND window,
                                           LONG, LONG, DWORD, DWORD) {
     if (g_unloading || !g_playerGrid) return;
+    if (window && !IsArtworkInputWindow(window)) g_lastArtworkForeground = window;
     try { RefreshIslandEnvironmentVisibility(); } catch (...) {}
 }
 
@@ -22277,6 +25083,10 @@ void CALLBACK OnTaskbarLayoutTimer(HWND, UINT, UINT_PTR timerId, DWORD) {
             return;
         }
 
+        if (g_closingPopupFromArtwork && g_expandedPopup &&
+            GetTickCount64()-g_playerHandoffStarted > 700)
+            FinishCloseExpandedPopup(g_expandedPopup);
+        RefreshArtworkOrigins();
         RefreshIslandEnvironmentVisibility();
         RepairExpandedPopupStateIfHidden();
         auto playback = SnapshotMediaProgress();
@@ -22285,7 +25095,7 @@ void CALLBACK OnTaskbarLayoutTimer(HWND, UINT, UINT_PTR timerId, DWORD) {
             EnsureExpandedPopup();
         SetDiscPlaying(playback.hasSession && playback.isPlaying);
         SetCompactProjectionPlaying(playback.hasSession && playback.isPlaying);
-        PaintPlaybackGlyph(g_playbackGlyphTransition.Resolve(playback.isPlaying, std::chrono::steady_clock::now()));
+        PaintPlaybackGlyph(ResolvePlaybackGlyph());
         if (g_compactProgress && !g_expanded) {
             UpdateCompactProgressFromSnapshot();
         }
@@ -22466,6 +25276,11 @@ void StartTaskbarLayoutMonitor(FrameworkElement const& root,
         return;
     }
     g_taskbarLayoutTimerWindow = hwnd;
+    HWND foreground = GetForegroundWindow();
+    if (!IsArtworkInputWindow(foreground)) g_lastArtworkForeground = foreground;
+    if (g_settings.artworkWindowControl && !g_artworkMinimizeEvents)
+        g_artworkMinimizeEvents = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND,
+            nullptr, OnArtworkMinimizeEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
     g_taskbarForegroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND,
         EVENT_SYSTEM_FOREGROUND, nullptr, OnTaskbarForegroundChanged,
         0, 0, WINEVENT_OUTOFCONTEXT);
@@ -22555,8 +25370,9 @@ void UpdatePlayerContents() {
          compactArtist != g_compactLastArtist ||
          (compactTextMediaHash != 0 && compactTextMediaHash != g_compactLastTextMediaHash));
 
-    if (g_compactTitleText) {
+    if (g_compactTitleText && g_compactTitleText.Text() != winrt::hstring(compactTitle)) {
         g_compactTitleText.Text(winrt::hstring(compactTitle));
+        if (g_compactScroll) g_compactScroll->Restart();
     }
     if (g_compactArtistText) {
         g_compactArtistText.Text(winrt::hstring(compactArtist));
@@ -22569,8 +25385,7 @@ void UpdatePlayerContents() {
     g_compactLastTitle = compactTitle;
     g_compactLastArtist = compactArtist;
     g_compactLastTextMediaHash = compactTextMediaHash;
-    bool glyphPlaying = g_playbackGlyphTransition.Resolve(state.isPlaying, std::chrono::steady_clock::now());
-    PaintPlaybackGlyph(glyphPlaying);
+    PaintPlaybackGlyph(ResolvePlaybackGlyph());
     if (g_compactProgress) {
         UpdateCompactProgressFromSnapshot();
     }
@@ -22787,7 +25602,10 @@ void UpdatePlayerContents() {
             } else {
                 g_popupTextTransitionActive = false;
             }
-            if (g_popupXamlTitle && g_popupXamlTitle.Text()!=nextPopupTitle) g_popupXamlTitle.Text(nextPopupTitle);
+            if (g_popupXamlTitle && g_popupXamlTitle.Text()!=nextPopupTitle) {
+                g_popupXamlTitle.Text(nextPopupTitle);
+                if (g_popupScroll) g_popupScroll->Restart();
+            }
             if (g_popupXamlArtist && g_popupXamlArtist.Text()!=nextPopupArtist) g_popupXamlArtist.Text(nextPopupArtist);
             if (!canAnimatePopupText && !g_popupTextTransitionActive) {
                 if (g_popupXamlTitleTranslate) g_popupXamlTitleTranslate.X(0.0);
@@ -22796,14 +25614,6 @@ void UpdatePlayerContents() {
                 if (g_popupXamlOutgoingArtist) g_popupXamlOutgoingArtist.Opacity(0.0);
             }
             UpdatePopupLiveProgressFromSnapshot();
-            if (g_popupXamlControls) {
-                for (auto const& child : g_popupXamlControls.Children()) {
-                    if (auto buttonSurface = child.try_as<Border>()) {
-                        UpdatePopupTransportButtonGlyph(buttonSurface, glyphPlaying);
-                    }
-                }
-            }
-
             uint64_t popupHash = preparedArtwork
                                      ? (preparedArtwork->displayHash != 0
                                             ? preparedArtwork->displayHash
@@ -22814,7 +25624,7 @@ void UpdatePlayerContents() {
             bool useBackdropCover = PopupBackdropCoverEffectEnabled();
             bool popupArtworkChanged =
                 popupHash != g_popupXamlThumbnailHash ||
-                g_popupXamlThumbnailMaterial != g_settings.material ||
+                g_popupXamlThumbnailMaterial != PlayerMaterial() ||
                 g_popupXamlThumbnailCompact != g_settings.compact ||
                 useBackdropCover != g_popupXamlBackdropCoverEnabled ||
                 (preparedArtwork&&preparedArtwork->popupReady&&g_popupLiquidWashCurrent!=preparedArtwork);
@@ -22831,6 +25641,8 @@ void UpdatePlayerContents() {
                         g_popupXamlRoot && g_expandedPopup &&
                         IsWindowVisible(g_expandedPopup);
                     try {
+                        if (g_settings.artworkWindowControl && g_expanded)
+                            PlayerRestorePreview::PrepareWash(preparedArtwork);
                         auto nextArt=makeBitmap(preparedArtwork->popupArtBitmap);
                         auto nextBackdrop=makeBitmap(g_settings.compact||g_taskbarAtTop?
                             preparedArtwork->popupBackdropTopBitmap:preparedArtwork->popupBackdropBitmap);
@@ -22887,7 +25699,7 @@ void UpdatePlayerContents() {
                             }
                         }
                         g_popupXamlThumbnailHash = popupHash;
-                        g_popupXamlThumbnailMaterial = g_settings.material;
+                        g_popupXamlThumbnailMaterial = PlayerMaterial();
                         g_popupXamlThumbnailCompact = g_settings.compact;
                         g_popupXamlBackdropCoverEnabled = useBackdropCover;
                     } catch (...) {
@@ -22929,6 +25741,17 @@ void UpdatePlayerContents() {
 }
 
 void RemoveIslandOsResourcesNoexcept() noexcept {
+    DestroySourceMenu();
+    RestoreTaskbarBackdrop();
+    ClearDynamicTransportCompositionClip(g_playbackLamp);
+    g_playbackLamp = nullptr;
+    g_compactScroll.reset();
+    g_popupScroll.reset();
+    g_traySizeChanged.revoke();
+    g_popupControls.clear();
+    g_popupArtworkTaps = {};
+    ResetArtworkWindowControl();
+    g_islandControls.clear();
     g_islandPointerHandlers = {};
     StopFullscreenLocationWatch();
     if (g_taskbarForegroundHook) {
@@ -22991,6 +25814,14 @@ void RemoveIslandOsResourcesNoexcept() noexcept {
 }
 
 void RemoveIslandGridImpl() {
+    DestroySourceMenu();
+    RestoreTaskbarBackdrop();
+    ClearDynamicTransportCompositionClip(g_playbackLamp);
+    g_playbackLamp = nullptr;
+    g_compactScroll.reset();
+    g_popupScroll.reset();
+    ResetArtworkWindowControl();
+    g_islandControls.clear();
     g_islandPointerHandlers = {};
     RevokeTransportLayoutHandlers();
     g_dockReservationSuspended=false; // Teardown must not re-create a suspended slot.
@@ -23042,6 +25873,7 @@ void RemoveIslandGridImpl() {
         bestEffort([] { ResetCompactIslandPressMotion(); });
         g_dynamicMainIsland = nullptr;
         g_compactMainTintLayer = nullptr;
+        g_compactHoverLayer = nullptr;
         g_dynamicTransportTintLayer = nullptr;
         g_compactMainTintBrush = nullptr;
         g_dynamicTransportTintBrush = nullptr;
@@ -23049,6 +25881,8 @@ void RemoveIslandGridImpl() {
         g_dynamicMainOcclusion = nullptr;
         g_dynamicMainOcclusionGlowScale = nullptr;
         g_dynamicMainWashHost = nullptr;
+        g_sideCoverShadow = nullptr;
+        g_sideCoverHighlight = nullptr;
         g_dynamicMainWash = nullptr;
         g_dynamicMainWashRevealScale = nullptr;
         g_dynamicMainEdgeGlow = nullptr;
@@ -23068,9 +25902,8 @@ void RemoveIslandGridImpl() {
         g_dynamicTransportLaunchPhase = false;
         g_compactTitleText = nullptr;
         g_compactArtistText = nullptr;
+        g_compactScroll.reset();
         g_compactTextHost = nullptr;
-        g_compactTextLeftFade = nullptr;
-        g_compactTextRightFade = nullptr;
         g_compactOutgoingTitleText = nullptr;
         g_compactOutgoingArtistText = nullptr;
         g_compactTitleTranslate = nullptr;
@@ -23085,7 +25918,7 @@ void RemoveIslandGridImpl() {
         g_dynamicTransportWashFade = nullptr;
         g_sideTrackBase = nullptr;
         g_compactProgress = nullptr;
-        g_compactTextEdgeFadeActive = false;
+        g_compactTextSliding = false;
         g_compactTextInitialized = false;
         g_compactLastTitle.clear();
         g_compactLastArtist.clear();
@@ -23131,6 +25964,7 @@ void RemoveIslandGridImpl() {
     bestEffort([] { ResetCompactIslandPressMotion(); });
     g_dynamicMainIsland = nullptr;
     g_compactMainTintLayer = nullptr;
+    g_compactHoverLayer = nullptr;
     g_dynamicTransportTintLayer = nullptr;
     g_compactMainTintBrush = nullptr;
     g_dynamicTransportTintBrush = nullptr;
@@ -23138,6 +25972,8 @@ void RemoveIslandGridImpl() {
     g_dynamicMainOcclusion = nullptr;
     g_dynamicMainOcclusionGlowScale = nullptr;
     g_dynamicMainWashHost = nullptr;
+    g_sideCoverShadow = nullptr;
+    g_sideCoverHighlight = nullptr;
     g_dynamicMainWash = nullptr;
     g_dynamicMainWashRevealScale = nullptr;
     g_dynamicMainEdgeGlow = nullptr;
@@ -23157,9 +25993,8 @@ void RemoveIslandGridImpl() {
     g_dynamicTransportLaunchPhase = false;
     g_compactTitleText = nullptr;
     g_compactArtistText = nullptr;
+    g_compactScroll.reset();
     g_compactTextHost = nullptr;
-    g_compactTextLeftFade = nullptr;
-    g_compactTextRightFade = nullptr;
     g_compactOutgoingTitleText = nullptr;
     g_compactOutgoingArtistText = nullptr;
     g_compactTitleTranslate = nullptr;
@@ -23174,7 +26009,7 @@ void RemoveIslandGridImpl() {
     g_dynamicTransportWashFade = nullptr;
     g_sideTrackBase = nullptr;
     g_compactProgress = nullptr;
-    g_compactTextEdgeFadeActive = false;
+    g_compactTextSliding = false;
     g_compactTextInitialized = false;
     g_compactLastTitle.clear();
     g_compactLastArtist.clear();
@@ -23282,7 +26117,8 @@ bool InjectIslandGrid() {
     }
 }
 
-bool ApplyPendingSettings() {
+bool ApplyPendingSettings(bool& changed) {
+    changed = false;
     std::optional<Settings> settings;
     {
         std::lock_guard lock(g_pendingSettingsMutex);
@@ -23292,10 +26128,29 @@ bool ApplyPendingSettings() {
         return false;
     }
 
+    // The menu may have saved since the engine queued this settings snapshot.
+    settings->blockedMediaSources = CombinedSources(settings->manualBlockedSources, ReadMenuSources());
     Settings normalized = *settings;
     bool visualOnlyChange = false;
     {
-        std::lock_guard settingsLock(g_settingsMutex);
+        std::unique_lock settingsLock(g_settingsMutex);
+        if (*settings == g_settings) return false;
+        changed = true;
+        // A list-only edit changes session selection, not the XAML tree.
+        if (settings->blockedMediaSources != g_settings.blockedMediaSources ||
+            settings->manualBlockedSources != g_settings.manualBlockedSources) {
+            normalized.manualBlockedSources = g_settings.manualBlockedSources;
+            normalized.blockedMediaSources=g_settings.blockedMediaSources;
+            g_mediaSessionListChanged=true;
+            if (normalized==g_settings) {
+                g_settings.manualBlockedSources = std::move(settings->manualBlockedSources);
+                g_settings.blockedMediaSources=std::move(settings->blockedMediaSources);
+                changed=false;
+                settingsLock.unlock();
+                RequestMediaRefresh();
+                return false;
+            }
+        }
         normalized.compactIslandTint = g_settings.compactIslandTint;
         normalized.feedbackLighting = g_settings.feedbackLighting;
         visualOnlyChange =
@@ -23313,18 +26168,19 @@ bool ApplyPendingSettings() {
     return visualOnlyChange;
 }
 
-void ApplyPendingSettingsAndInject() {
+void ApplyPendingSettingsAndInject(bool force = false) {
     if (!IsModActive()) {
         return;
     }
-    bool visualOnlyChange = ApplyPendingSettings();
+    bool changed;
+    bool visualOnlyChange = ApplyPendingSettings(changed);
+    // A repeated notification (including a dispatch retry) owns no new tree.
+    if (!force && !changed && g_playerGrid && g_islandPlacementHost) return;
     if (visualOnlyChange && g_playerGrid) {
         g_themeVisualsValid = false;
         UpdateThemeVisuals();
         RetargetCompactTintTransition(true);
         if (!g_settings.feedbackLighting) {
-            StopDynamicMainGlowBreathing();
-            g_dynamicMainGlowRevealProgress = 0.0;
             g_compactProjectionReveal = 0.0;
             if (g_compactGlassProjection) g_compactGlassProjection.Opacity((0.0) * MainTrackGlowEnvelope());
             g_popupCometPlaybackPhase = 0.0;
@@ -23340,6 +26196,7 @@ void ApplyPendingSettingsAndInject() {
         return;
     }
     InjectIslandGrid();
+    RequestMediaRefresh();
 }
 
 void ApplySettingsOnTaskbarThread() {
@@ -23384,7 +26241,7 @@ void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
         StartMediaThread();
         RunFromWindowThread(
             g_taskbarWnd,
-            [](void*) { ApplyPendingSettingsAndInject(); },
+            [](void*) { ApplyPendingSettingsAndInject(true); },
             nullptr);
     }
 }
@@ -23396,6 +26253,8 @@ bool HookTaskbarSymbols() {
     }
 
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
+        {{L"protected: void __cdecl CTaskBand::_HandleGetMinRect(struct HWND__ *,struct tagPOINTS *)"},
+         &g_taskbandMinRectOriginal, TaskbandMinRectHook, true},
         {{L"const CTaskBand::`vftable'{for `ITaskListWndSite'}"},
          &CTaskBand_ITaskListWndSite_vftable},
         {{L"public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const "},
