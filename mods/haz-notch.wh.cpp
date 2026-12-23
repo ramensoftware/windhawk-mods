@@ -3,12 +3,12 @@
 // @name            Haz-Notch
 // @description     A living notch at the top of the screen: music, file shelf, clipboard history, tasks, pomodoro, Bluetooth, hardware monitor and robot eyes, in real glass
 // @description:id  Notch hidup di tepi atas layar: musik, shelf file, riwayat clipboard, tugas, pomodoro, waktu sholat, Bluetooth, monitor hardware dan mata robot, dengan kaca sungguhan
-// @version         2.2.0
+// @version         1.0
 // @author          Levelup iD
 // @github          https://github.com/miualhazmi-hub
 // @homepage        https://github.com/miualhazmi-hub/Haz-Notch
 // @include         windhawk.exe
-// @compilerOptions -ld3d11 -ldxgi -ldcomp -ld2d1 -ldwrite -ldxguid -lwindowscodecs -lole32 -loleaut32 -luuid -lshcore -lshell32 -lshlwapi -lgdi32 -luser32 -ladvapi32 -ldwmapi -lurlmon -lruntimeobject -lpdh -liphlpapi -lpowrprof -lsetupapi -lwtsapi32
+// @compilerOptions -ld3d11 -ldxgi -ldcomp -ld2d1 -ldwrite -ldxguid -lwindowscodecs -lole32 -loleaut32 -luuid -lshcore -lshell32 -lshlwapi -lgdi32 -luser32 -ladvapi32 -ldwmapi -lurlmon -lruntimeobject -lpdh -lpowrprof -lwtsapi32 -lcrypt32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -24,8 +24,9 @@ smoothly into music controls, a file shelf, tasks, Bluetooth and a hardware moni
 ## Pages
 - **Music**: album art, title, progress (click to seek), previous / play / next. Works with any app
   that appears in the Windows media controls. The equalizer moves with the sound that is playing.
-- **Shelf & clipboard**: drop files, or images straight from a browser, onto the notch, then drag them
-  out into another folder or app. Next to it is a text clipboard history; click an entry to copy it again.
+- **Shelf & clipboard**: drop files, or images straight from a browser, onto the notch, then drag
+  copies of them out into another folder or app (an item leaves the shelf once it
+  is dropped). Next to it is a text clipboard history; click an entry to copy it again.
 - **Tasks & pomodoro**: today's tasks (type "Meeting 13:30" to get a reminder) and a focus timer.
 - **Bluetooth**: your paired devices with their status and battery. Audio devices can be connected and
   disconnected from the notch, and a short notification appears when a device connects or drops.
@@ -52,7 +53,8 @@ It does not wave during music, a pomodoro or full screen apps.
 
 ## Using it
 - Point at the notch to open it. Click the icons at its top left, or scroll, to change pages.
-- The icon at its top right opens quick settings that apply instantly.
+- The icon at its top right opens quick settings that apply instantly. They replace the same settings in
+  Windhawk until you change those there.
 - Over full screen apps the notch can stay, shrink to a thin line, or hide. Exclusive full screen games
   cannot be covered by any window, including this one.
 - The interface is available in English and Indonesian.
@@ -60,10 +62,22 @@ It does not wave during music, a pomodoro or full screen apps.
 ## Good to know
 - **Screenshots**: the glass materials read the screen behind the notch, so the notch is left out of
   screenshots and recordings. Set *Glass source* to *Wallpaper only* if you want it to be visible.
-- **Privacy**: nothing is sent anywhere and there is no telemetry. The only network access is
-  downloading an image when you drag one from a web page onto the shelf. Clipboard entries that a password
-  manager marks as private are skipped, and the history is not kept after a restart unless you turn that on.
+- **Network**: when you drop a link or a web image on the shelf, the notch downloads whatever that `http` or
+  `https` address points to (a picture, a page or any other file) and keeps it in the shelf, marked as
+  downloaded from the internet. Nothing else goes online, and there is no telemetry. Turn off *Download
+  dropped links* to block this; files and images that the browser hands over itself still work.
+- **Your data**: tasks, the shelf and its copies of web files are kept in Windhawk's storage for this mod,
+  separately for each Windows account, and are deleted when you remove the mod. The clipboard history is not
+  kept after a restart unless you turn that on; it is then encrypted for your account. Entries that a
+  password manager marks as private are skipped.
 - The notch runs in its own process, not inside explorer.exe, so it also works with other shells.
+
+## How it differs from similar mods
+[Dynamic Island for Windows](https://windhawk.net/mods/dynamic-island-for-windows) and
+[Mac Island & Dock](https://windhawk.net/mods/mac-island-dock) also put an island at the top of the screen, and both
+do much more: weather, lyrics, notifications, a dock. Choose Haz-Notch for its glass, which bends the live screen
+behind it on the graphics card, for a shelf that takes images straight from web pages, and for prayer times.
+The glass has a cost: it uses the GPU, and it keeps the notch out of screenshots.
 
 ## Credits
 - The glass optics follow [Rusty Files](https://github.com/gelenmedya/rustyfiles) (HyperGlass) and
@@ -195,6 +209,11 @@ It does not wave during music, a pomodoro or full screen apps.
   $name:id: Halaman (urutan)
   $description: Reorder the pages or remove those you do not use. Values - music, shelf, tasks, bluetooth, hw (hardware monitor), prayer (Islamic prayer times).
   $description:id: Urutkan halaman, hapus yang tidak dipakai. Nilai - music, shelf, tasks, bluetooth, hw (hardware), prayer (waktu sholat).
+- shelfDownloads: true
+  $name: Download dropped links
+  $name:id: Unduh tautan yang dijatuhkan
+  $description: When a link or web image is dropped on the shelf, download what it points to. Off - only files and images that the browser hands over itself are accepted.
+  $description:id: Saat tautan atau gambar web dijatuhkan ke shelf, unduh isinya. Mati - hanya file dan gambar yang diberikan langsung oleh browser yang diterima.
 - hello: hello
   $name: Greeting when the PC starts
   $name:id: Sapaan saat PC menyala
@@ -437,7 +456,6 @@ It does not wave during music, a pomodoro or full screen apps.
 #include <dcomp.h>
 #include <dwmapi.h>
 #include <dwrite.h>
-#include <tlhelp32.h>
 #include <urlmon.h>
 #include <dxgi1_3.h>
 #include <endpointvolume.h>
@@ -454,8 +472,9 @@ It does not wave during music, a pomodoro or full screen apps.
 #include <pdh.h>
 #include <pdhmsg.h>
 #include <powrprof.h>
+#include <sddl.h>
+#include <wincrypt.h>
 #include <devicetopology.h>
-#include <propvarutil.h>
 #include <wtsapi32.h>
 #include <windows.graphics.capture.interop.h>
 
@@ -477,7 +496,6 @@ It does not wave during music, a pomodoro or full screen apps.
 #include <cmath>
 #include <cstdint>
 #include <deque>
-#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -700,6 +718,7 @@ struct Settings {
     bool autoNext = false, sound = true;
     // clipboard
     bool clipEnabled = true, clipRemember = false;
+    bool shelfDownloads = true;
     int clipMax = 20;
 };
 static Settings g_set;
@@ -716,7 +735,7 @@ static std::wstring SStr(PCWSTR name) {
     auto it = g_ui.find(name);
     if (it != g_ui.end()) return it->second.value;
     PCWSTR v = Wh_GetStringSetting(name);
-    std::wstring s = v ? v : L"";
+    std::wstring s = v;
     Wh_FreeStringSetting(v);
     return s;
 }
@@ -791,7 +810,7 @@ static void LoadSettings() {
     std::vector<int> pages;
     for (int i = 0; i < 8; i++) {
         PCWSTR raw = Wh_GetStringSetting(L"pages[%d]", i);
-        std::wstring p = raw ? raw : L"";
+        std::wstring p = raw;
         Wh_FreeStringSetting(raw);
         for (auto& c : p) c = towlower(c);
         int id = p == L"music"    ? P_MUSIC
@@ -859,23 +878,66 @@ static void LoadSettings() {
     s.clipEnabled = Wh_GetIntSetting(L"clipboard.enabled") != 0;
     s.clipMax = std::clamp(posInt(L"clipboard.maxItems", 20), 4, 100);
     s.clipRemember = Wh_GetIntSetting(L"clipboard.remember") != 0;
+    s.shelfDownloads = Wh_GetIntSetting(L"shelfDownloads") != 0;
     g_set = std::move(s);
 }
 
-// Persistent mod storage (tasks, shelf, clipboard)
+// Persistent mod storage. Windhawk keeps it per PC, so names and folders carry the user's SID.
+static const std::wstring& UserSid() {
+    static const std::wstring sid = [] {
+        std::wstring s;
+        HANDLE tok = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
+            alignas(TOKEN_USER) BYTE buf[256];
+            DWORD n = 0;
+            PWSTR str = nullptr;
+            if (GetTokenInformation(tok, TokenUser, buf, sizeof(buf), &n) &&
+                ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf)->User.Sid, &str)) {
+                s = str;
+                LocalFree(str);
+            }
+            CloseHandle(tok);
+        }
+        return s;
+    }();
+    return sid;
+}
+static std::wstring UserKey(PCWSTR name) {
+    return std::wstring(name) + L"_" + UserSid();
+}
+// The user's own folder in the mod's storage (removed with the mod). Other accounts can't open it.
+static const std::wstring& UserDir() {
+    static const std::wstring dir = [] {
+        wchar_t base[MAX_PATH];
+        if (UserSid().empty() || !Wh_GetModStoragePath(base, ARRAYSIZE(base))) return std::wstring();
+        SHCreateDirectoryExW(nullptr, base, nullptr);
+        std::wstring d = std::wstring(base) + L"\\" + UserSid();
+        std::wstring sddl = L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + UserSid() + L")";
+        SECURITY_ATTRIBUTES sa{sizeof(sa)};
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1,
+                                                                  &sa.lpSecurityDescriptor, nullptr))
+            return std::wstring();
+        bool ok = CreateDirectoryW(d.c_str(), &sa) || GetLastError() == ERROR_ALREADY_EXISTS;
+        LocalFree(sa.lpSecurityDescriptor);
+        return ok ? d : std::wstring();
+    }();
+    return dir;
+}
 static std::wstring LoadValue(PCWSTR name) {
     std::vector<wchar_t> buf(1 << 16);
-    size_t n = Wh_GetStringValue(name, buf.data(), buf.size());
+    size_t n = Wh_GetStringValue(UserKey(name).c_str(), buf.data(), buf.size());
     std::wstring s(buf.data(), std::min(n, wcslen(buf.data())));
     std::replace(s.begin(), s.end(), L'\xE00A', L'\n');
     std::replace(s.begin(), s.end(), L'\xE00D', L'\r');
     return s;
 }
-// Portable Windhawk keeps values in an .ini file, where a line break would end the value
+// Portable Windhawk keeps values in an .ini file, where a line break would end the value and
+// anything over 32767 characters is damaged
+static const size_t VALUE_MAX = 32000;
 static void SaveValue(PCWSTR name, std::wstring s) {
     std::replace(s.begin(), s.end(), L'\n', L'\xE00A');
     std::replace(s.begin(), s.end(), L'\r', L'\xE00D');
-    Wh_SetStringValue(name, s.c_str());
+    Wh_SetStringValue(UserKey(name).c_str(), s.c_str());
 }
 static std::vector<std::wstring> Split(const std::wstring& s, wchar_t sep);
 
@@ -886,15 +948,15 @@ static bool UiIsInt(const std::wstring& k) {
 static std::wstring RawSetting(const std::wstring& k) {
     if (UiIsInt(k)) return std::to_wstring(Wh_GetIntSetting(k.c_str()));
     PCWSTR v = Wh_GetStringSetting(k.c_str());
-    std::wstring s = v ? v : L"";
+    std::wstring s = v;
     Wh_FreeStringSetting(v);
     return s;
 }
 static void SaveUi() {
     std::wstring s;
     for (auto& [k, o] : g_ui) s += k + L"\x1f" + o.value + L"\x1f" + o.base + L"\x1e";
-    if (s.empty()) Wh_DeleteValue(L"ui");
-    else Wh_SetStringValue(L"ui", s.c_str());
+    if (s.empty()) Wh_DeleteValue(UserKey(L"ui").c_str());
+    else SaveValue(L"ui", s);
 }
 static void LoadUi() {
     g_ui.clear();
@@ -1328,6 +1390,7 @@ namespace WDE = winrt::Windows::Devices::Enumeration;
 namespace WRA = winrt::Windows::Devices::Radios;
 namespace WGC = winrt::Windows::Graphics::Capture;
 static const UINT WM_APP_SYS = WM_APP + 4;  // new snapshot / alerts from the system thread
+static const UINT WM_APP_BTSETTINGS = WM_APP + 7;  // open Windows' Bluetooth settings
 static const UINT WM_APP_CAPEND = WM_APP + 6;  // the captured monitor went away
 static const UINT WM_APP_CAP = WM_APP + 5;  // a captured screen frame is waiting
 
@@ -1812,7 +1875,7 @@ static DWORD WINAPI SysThreadProc(void*) {
                             busyDevConnect = connect;
                             busyDevUntil = now + 15;
                         } else {
-                            ShellExecuteW(nullptr, nullptr, L"ms-settings:bluetooth", nullptr, nullptr, SW_SHOWNORMAL);
+                            if (HWND h = g_hwnd) PostMessageW(h, WM_APP_BTSETTINGS, 0, 0);
                         }
                     }
                 } catch (...) {
@@ -1963,6 +2026,12 @@ struct Gfx {
 };
 static Gfx g;
 
+// also decides which font draws Chinese, Japanese and Korean titles
+static PCWSTR UserLocale() {
+    static wchar_t name[LOCALE_NAME_MAX_LENGTH];
+    if (!name[0] && !GetUserDefaultLocaleName(name, ARRAYSIZE(name))) wcscpy_s(name, L"en-US");
+    return name;
+}
 static std::map<int, Com<IDWriteTextFormat>> g_fmt;
 static IDWriteTextFormat* Fmt(float size, int weight) {
     int key = (int)lround(size * 10) * 1000 + weight;
@@ -1970,7 +2039,7 @@ static IDWriteTextFormat* Fmt(float size, int weight) {
     if (it != g_fmt.end()) return it->second.Get();
     Com<IDWriteTextFormat> f;
     g.dw->CreateTextFormat(g.family.c_str(), nullptr, (DWRITE_FONT_WEIGHT)weight, DWRITE_FONT_STYLE_NORMAL,
-                           DWRITE_FONT_STRETCH_NORMAL, size, L"id-ID", f.Put());
+                           DWRITE_FONT_STRETCH_NORMAL, size, UserLocale(), f.Put());
     if (!f) return nullptr;
     f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     Com<IDWriteInlineObject> sign;
@@ -2464,10 +2533,12 @@ static void SaveTasks() {
         std::wstring tx = t.text;
         std::replace(tx.begin(), tx.end(), L'\n', L' ');
         std::replace(tx.begin(), tx.end(), L'|', L'/');
-        s += std::wstring(t.done ? L"1" : L"0") + L"|" + std::to_wstring(t.hm) + L"|" + tx + L"\n";
+        std::wstring one = std::wstring(t.done ? L"1" : L"0") + L"|" + std::to_wstring(t.hm) + L"|" + tx + L"\n";
+        if (s.size() + one.size() > VALUE_MAX) break;
+        s += one;
     }
     SaveValue(L"tasks", s);
-    Wh_SetIntValue(L"taskDay", A.taskDay);
+    Wh_SetIntValue(UserKey(L"taskDay").c_str(), A.taskDay);
 }
 static int TodayKey() {
     SYSTEMTIME st;
@@ -2485,7 +2556,7 @@ static void LoadTasks() {
         t.text = line.substr(f[0].size() + f[1].size() + 2);
         A.tasks.push_back(t);
     }
-    A.taskDay = Wh_GetIntValue(L"taskDay", 0);
+    A.taskDay = Wh_GetIntValue(UserKey(L"taskDay").c_str(), 0);
 }
 static void NewDayTasks() {
     int k = TodayKey();
@@ -2498,7 +2569,10 @@ static void NewDayTasks() {
 }
 static void SaveShelf() {
     std::wstring s;
-    for (auto& p : A.shelf) s += p + L"\n";
+    for (auto& p : A.shelf) {
+        if (s.size() + p.size() + 1 > VALUE_MAX) break;
+        s += p + L"\n";
+    }
     SaveValue(L"shelf", s);
 }
 static void LoadShelf() {
@@ -2513,18 +2587,52 @@ static double UnixNow() {
     return u.QuadPart / 1e7 - 11644473600.0;
 }
 static const size_t CLIP_MAX_LEN = 20000;
+// The history lives in a file, encrypted for the user (DPAPI)
+static std::wstring ClipFile() {
+    return UserDir().empty() ? L"" : UserDir() + L"\\clips.dat";
+}
+static void ForgetClips() {
+    if (std::wstring f = ClipFile(); !f.empty()) DeleteFileW(f.c_str());
+}
 static void SaveClips() {
-    if (!g_set.clipRemember) {
-        Wh_DeleteValue(L"clips");
+    if (!g_set.clipRemember || A.clips.empty()) {
+        ForgetClips();
         return;
     }
-    std::wstring s;
-    for (auto& c : A.clips) {  // newest first; the oldest are dropped when the storage is full
-        std::wstring one = std::to_wstring((long long)c.t) + L"\x1f" + c.v + L"\x1e";
-        if (s.size() + one.size() > 60000) break;
-        s += one;
+    std::wstring file = ClipFile(), s;
+    if (file.empty()) return;
+    for (auto& c : A.clips) s += std::to_wstring((long long)c.t) + L"\x1f" + c.v + L"\x1e";
+    DATA_BLOB in{(DWORD)(s.size() * sizeof(wchar_t)), (BYTE*)s.data()}, out{};
+    if (!CryptProtectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return;
+    // written next to the old file first, so that a crash can't leave half a file
+    std::wstring tmp = file + L".new";
+    HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+        DWORD w = 0;
+        bool ok = WriteFile(f, out.pbData, out.cbData, &w, nullptr) && w == out.cbData;
+        CloseHandle(f);
+        if (!ok || !MoveFileExW(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) DeleteFileW(tmp.c_str());
     }
-    SaveValue(L"clips", s);
+    LocalFree(out.pbData);
+}
+static std::wstring ReadClipFile() {
+    std::wstring file = ClipFile(), s;
+    if (file.empty()) return s;
+    HANDLE f = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return s;
+    LARGE_INTEGER size{};
+    GetFileSizeEx(f, &size);
+    std::vector<BYTE> buf((size_t)std::clamp<LONGLONG>(size.QuadPart, 0, 16 << 20));
+    DWORD n = 0;
+    bool ok = !buf.empty() && ReadFile(f, buf.data(), (DWORD)buf.size(), &n, nullptr) && n == buf.size();
+    CloseHandle(f);
+    DATA_BLOB in{n, buf.data()}, out{};
+    if (ok && CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+        s.assign((const wchar_t*)out.pbData, out.cbData / sizeof(wchar_t));
+        SecureZeroMemory(out.pbData, out.cbData);
+        LocalFree(out.pbData);
+    }
+    return s;
 }
 static int ClipType(const std::wstring& v) {
     if (v.rfind(L"http://", 0) == 0 || v.rfind(L"https://", 0) == 0 || v.rfind(L"www.", 0) == 0) return 1;
@@ -2534,7 +2642,7 @@ static int ClipType(const std::wstring& v) {
 static void LoadClips() {
     A.clips.clear();
     if (!g_set.clipRemember) return;
-    for (auto& rec : Split(LoadValue(L"clips"), L'\x1e')) {
+    for (auto& rec : Split(ReadClipFile(), L'\x1e')) {
         size_t p = rec.find(L'\x1f');
         if (p == std::wstring::npos) continue;
         std::wstring v = rec.substr(p + 1);
@@ -2596,17 +2704,11 @@ static void AddShelf(const std::wstring& p) {
 }
 
 // Things dropped from a browser (images, virtual files, links) have no file on disk; the shelf
-// keeps its own copy in %LOCALAPPDATA%\HazNotch\Shelf. Only files in this folder are ever deleted.
+// keeps its own copy in the mod's storage. Only files in this folder are ever deleted.
 static std::wstring ShelfDir() {
-    static std::wstring dir;
-    if (dir.empty()) {
-        PWSTR la = nullptr;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &la))) {
-            dir = std::wstring(la) + L"\\HazNotch\\Shelf";
-            CoTaskMemFree(la);
-        }
-    }
-    if (!dir.empty()) SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
+    if (UserDir().empty()) return L"";
+    std::wstring dir = UserDir() + L"\\shelf";
+    CreateDirectoryW(dir.c_str(), nullptr);  // inherits the permissions of the user's folder
     return dir;
 }
 static bool InDir(const std::wstring& path, const std::wstring& dir) {
@@ -2698,6 +2800,22 @@ static std::wstring FixImageExt(const std::wstring& path) {
     std::wstring dir = path.substr(0, slash), name = path.substr(slash + 1);
     if (!ext.empty() && ext.size() <= 6) name = name.substr(0, name.size() - ext.size());  // ".php", ".aspx", ...
     std::wstring np = UniquePath(dir, name + sniff);
+    return MoveFileW(path.c_str(), np.c_str()) ? np : path;
+}
+// a link to a page is saved as that page's HTML, often under a name without an extension
+static std::wstring FixPageExt(const std::wstring& path) {
+    std::wstring ext = PathFindExtensionW(path.c_str());
+    if (!_wcsicmp(ext.c_str(), L".html") || !_wcsicmp(ext.c_str(), L".htm")) return path;
+    char b[512]{};
+    DWORD n = 0;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return path;
+    ReadFile(f, b, sizeof(b) - 1, &n, nullptr);
+    CloseHandle(f);
+    for (char& c : b) c = (char)tolower((unsigned char)c);
+    if (!strstr(b, "<!doctype html") && !strstr(b, "<html")) return path;
+    size_t slash = path.rfind(L'\\');
+    std::wstring np = UniquePath(path.substr(0, slash), path.substr(slash + 1) + L".html");
     return MoveFileW(path.c_str(), np.c_str()) ? np : path;
 }
 static bool WriteBytes(const std::wstring& path, const void* data, size_t n) {
@@ -2811,12 +2929,12 @@ static DWORD WINAPI DownloadThread(void* p) {
     std::wstring tmp = UniquePath(dir, NameFromUrl(*url));
     HRESULT hr = URLDownloadToFileW(nullptr, url->c_str(), tmp.c_str(), 0, nullptr);
     if (FAILED(hr)) {
-        Wh_Log(L"Haz-Notch: download failed (0x%08X)", (unsigned)hr);
+        Wh_Log(L"Download failed (0x%08X)", (unsigned)hr);
         DeleteFileW(tmp.c_str());
         return 0;
     }
     MarkFromInternet(tmp);
-    auto* done = new std::wstring(FixImageExt(tmp));
+    auto* done = new std::wstring(FixPageExt(FixImageExt(tmp)));
     HWND h = g_hwnd;
     if (!h || !PostMessageW(h, WM_APP_SHELFADD, 0, (LPARAM)done)) {
         DeleteFileW(done->c_str());
@@ -4537,10 +4655,10 @@ static bool GlassPipeline() {
     // capture frames arrive on another thread: serialize access to the device
     Com<ID3D10Multithread> mt;
     if (SUCCEEDED(g.d3d->QueryInterface(IID_PPV_ARGS(mt.Put())))) mt->SetMultithreadProtected(TRUE);
-    HMODULE dc = LoadLibraryW(L"d3dcompiler_47.dll");
+    HMODULE dc = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     auto compile = dc ? (D3DCompile_t)GetProcAddress(dc, "D3DCompile") : nullptr;
     if (!compile) {
-        Wh_Log(L"Haz-Notch: d3dcompiler_47.dll not available, glass uses the simple blur");
+        Wh_Log(L"D3dcompiler_47.dll not available, glass uses the simple blur");
         return false;
     }
     Com<ID3DBlob> vsb, psb, err;
@@ -4548,7 +4666,7 @@ static bool GlassPipeline() {
                        D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, vsb.Put(), err.Put())) ||
         FAILED(compile(kGlassHlsl, sizeof(kGlassHlsl) - 1, "glass", nullptr, nullptr, "PS", "ps_4_0",
                        D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, psb.Put(), err.Put()))) {
-        if (err) Wh_Log(L"Haz-Notch: shader: %S", (const char*)err->GetBufferPointer());
+        if (err) Wh_Log(L"Shader: %S", (const char*)err->GetBufferPointer());
         return false;
     }
     if (FAILED(g.d3d->CreateVertexShader(vsb->GetBufferPointer(), vsb->GetBufferSize(), nullptr, g_gl.vs.Put())) ||
@@ -4675,7 +4793,7 @@ static bool CapStart() {
         try {
             g_cap.session.IsBorderRequired(false);
         } catch (...) {  // Windows would frame the whole monitor in yellow
-            Wh_Log(L"Haz-Notch: borderless capture unavailable, glass uses the wallpaper");
+            Wh_Log(L"Borderless capture unavailable, glass uses the wallpaper");
             CapStop();
             g_cap.failed = g_cap.never = true;
             return false;
@@ -4697,7 +4815,7 @@ static bool CapStart() {
         g_cap.fresh = true;
         return true;
     } catch (...) {
-        Wh_Log(L"Haz-Notch: screen capture unavailable, glass uses the wallpaper");
+        Wh_Log(L"Screen capture unavailable, glass uses the wallpaper");
         CapStop();
         g_cap.failed = true;
         return false;
@@ -5654,7 +5772,7 @@ static void KeepOnTop(double now) {
     if (now < A.raiseBackoffUntil) return;
     if (++A.raiseCount > 6) {
         A.raiseBackoffUntil = now + 30;  // another overlay keeps re-asserting itself: stop the tug of war
-        Wh_Log(L"Haz-Notch: another topmost window keeps covering the notch, backing off");
+        Wh_Log(L"Another topmost window keeps covering the notch, backing off");
         return;
     }
     raise();
@@ -5669,7 +5787,7 @@ static void UpdateAffinity() {
     if (SetWindowDisplayAffinity(A.hwnd, want ? 0x11 /* WDA_EXCLUDEFROMCAPTURE */ : WDA_NONE)) {
         g_cap.excluded = want;
     } else if (want) {
-        Wh_Log(L"Haz-Notch: cannot exclude the notch from capture (%lu), glass uses the wallpaper", GetLastError());
+        Wh_Log(L"Cannot exclude the notch from capture (%lu), glass uses the wallpaper", GetLastError());
         g_cap.failed = true;
     }
     if (!g_cap.excluded) CapStop();
@@ -5963,8 +6081,10 @@ static std::wstring GetTextFormat(IDataObject* d, UINT cf) {
     ReleaseStgMedium(&sm);
     return out;
 }
-static bool IsWebUrl(const std::wstring& u) {
-    return u.rfind(L"http://", 0) == 0 || u.rfind(L"https://", 0) == 0 || u.rfind(L"data:image/", 0) == 0;
+// data: links carry the image themselves; the others need a download, which can be turned off
+static bool CanFetch(const std::wstring& u) {
+    if (u.rfind(L"data:image/", 0) == 0) return true;
+    return g_set.shelfDownloads && (u.rfind(L"http://", 0) == 0 || u.rfind(L"https://", 0) == 0);
 }
 static std::wstring HtmlDecode(std::wstring s) {
     static const std::pair<const wchar_t*, const wchar_t*> ents[] = {{L"&amp;", L"&"}, {L"&quot;", L"\""},
@@ -6007,19 +6127,18 @@ static std::wstring ImgSrcFromHtml(IDataObject* d) {
 }
 static std::wstring DroppedUrl(IDataObject* d) {
     std::wstring u = ImgSrcFromHtml(d);
-    if (IsWebUrl(u)) return u;
+    if (CanFetch(u)) return u;
     u = GetTextFormat(d, g_cfUrl);
-    if (IsWebUrl(u)) return u;
+    if (CanFetch(u)) return u;
     u = GetTextFormat(d, CF_UNICODETEXT);
     while (!u.empty() && iswspace(u.back())) u.pop_back();
     while (!u.empty() && iswspace(u.front())) u.erase(0, 1);
-    return IsWebUrl(u) && u.find_first_of(L" \r\n\t") == std::wstring::npos ? u : L"";
+    return CanFetch(u) && u.find_first_of(L" \r\n\t") == std::wstring::npos ? u : L"";
 }
 static bool CanTakeDrop(IDataObject* d) {
     if (!d || !PageEnabled(P_SHELF)) return false;
     InitDropFormats();
-    return HasFormat(d, CF_HDROP) || HasFormat(d, g_cfDesc) || HasFormat(d, g_cfUrl) || HasFormat(d, g_cfHtml) ||
-           !DroppedUrl(d).empty();
+    return HasFormat(d, CF_HDROP) || HasFormat(d, g_cfDesc) || !DroppedUrl(d).empty();
 }
 // files a browser put in %TEMP% for the drag disappear when it exits: keep a copy instead
 static std::wstring KeepDroppedFile(const std::wstring& path) {
@@ -6199,8 +6318,8 @@ static void StartDragOut(int i) {
     A.pressing = false;
     ReleaseCapture();
     SetTimer(A.hwnd, 2, 16, nullptr);  // keep animating during the modal drag loop
-    DWORD eff = DROPEFFECT_NONE;
-    HRESULT hr = SHDoDragDrop(A.hwnd, data.Get(), nullptr, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK, &eff);
+    DWORD eff = DROPEFFECT_NONE;  // never a move: the file may be the user's only copy
+    HRESULT hr = SHDoDragDrop(A.hwnd, data.Get(), nullptr, DROPEFFECT_COPY | DROPEFFECT_LINK, &eff);
     KillTimer(A.hwnd, 2);
     if (hr == DRAGDROP_S_DROP && eff != DROPEFFECT_NONE) {
         auto p = std::find(A.shelf.begin(), A.shelf.end(), path);
@@ -6369,6 +6488,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             A.dirty = true;
             return 0;
         }
+        case WM_APP_BTSETTINGS:
+            ShellExecuteW(nullptr, nullptr, L"ms-settings:bluetooth", nullptr, nullptr, SW_SHOWNORMAL);
+            return 0;
         case WM_APP_SYS: {
             std::vector<SysAlert> al;
             {
@@ -6412,10 +6534,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             A.phLast = -1;  // a new city is not a prayer time that was just reached
             if (!g_set.clipEnabled) {
                 A.clips.clear();
-                Wh_DeleteValue(L"clips");
+                ForgetClips();
             }
             if (!g_set.pages.empty() && !PageEnabled(A.page)) A.page = g_set.pages[0];
-            if (!g_set.clipRemember) Wh_DeleteValue(L"clips");
+            SaveClips();  // writes the file, or removes it when the history is no longer kept
             if (old.focus != g_set.focus || old.shortBreak != g_set.shortBreak || old.longBreak != g_set.longBreak ||
                 old.rounds != g_set.rounds) {
                 A.pRun = false;
@@ -6442,6 +6564,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyWindow(hwnd);
             return 0;
         case WM_DESTROY:
+            RemoveClipboardFormatListener(hwnd);
+            RevokeDragDrop(hwnd);
             PostQuitMessage(0);
             return 0;
     }
@@ -6573,8 +6697,6 @@ static void InitState() {
     g_cfIgnore = RegisterClipboardFormatW(L"Clipboard Viewer Ignore");
 }
 
-#ifndef HAZ_HARNESS
-
 static HANDLE g_thread = nullptr;
 static DWORD g_threadId = 0;
 
@@ -6601,14 +6723,13 @@ static void BootHello() {
     if (!in) in = now100 - GetTickCount64() * 10000;
     if (now100 > in + 20ull * 60 * 10000000) return;
     int key = (int)(in / 600000000 % 2000000000ull);
-    if (abs(Wh_GetIntValue(L"helloBoot", 0) - key) <= 1) return;
-    Wh_SetIntValue(L"helloBoot", key);
+    if (abs(Wh_GetIntValue(UserKey(L"helloBoot").c_str(), 0) - key) <= 1) return;
+    Wh_SetIntValue(UserKey(L"helloBoot").c_str(), key);
     A.helloBootAt = Now() + 1.2;
 }
 
 static DWORD WINAPI ThreadProc(void*) {
     // single instance is guaranteed by the tool-mod mutex in Wh_ModInit
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HRESULT ole = OleInitialize(nullptr);
     if (InitFactories()) {
         LoadSettings();
@@ -6649,31 +6770,22 @@ static DWORD WINAPI ThreadProc(void*) {
                 g_hwnd = nullptr;
                 g_stop = true;
                 if (g_mediaWake) SetEvent(g_mediaWake);
-                if (g_mediaThread) {
-                    WaitForSingleObject(g_mediaThread, 8000);
-                    CloseHandle(g_mediaThread);
-                    g_mediaThread = nullptr;
-                }
-                if (g_mediaWake) {
-                    CloseHandle(g_mediaWake);
-                    g_mediaWake = nullptr;
-                }
                 if (g_sysWake) SetEvent(g_sysWake);
-                if (g_sysThread) {
-                    WaitForSingleObject(g_sysThread, 8000);
-                    CloseHandle(g_sysThread);
-                    g_sysThread = nullptr;
+                HANDLE workers[2];
+                DWORD count = 0;
+                for (HANDLE h : {g_mediaThread, g_sysThread})
+                    if (h) workers[count++] = h;
+                if (count && WaitForMultipleObjects(count, workers, TRUE, 3000) != WAIT_OBJECT_0) {
+                    // a worker is stuck in another process (media app, Bluetooth). Everything is saved
+                    // already, so end here instead of releasing objects that it still uses.
+                    TerminateProcess(GetCurrentProcess(), 0);
                 }
-                if (g_sysWake) {
-                    CloseHandle(g_sysWake);
-                    g_sysWake = nullptr;
-                }
-                if (IsWindow(A.hwnd)) {
-                    RemoveClipboardFormatListener(A.hwnd);
-                    RevokeDragDrop(A.hwnd);
+                for (HANDLE* h : {&g_mediaThread, &g_sysThread, &g_mediaWake, &g_sysWake}) {
+                    if (*h) CloseHandle(*h);
+                    *h = nullptr;
                 }
             } else {
-                Wh_Log(L"Haz-Notch: graphics init failed");
+                Wh_Log(L"Graphics init failed");
             }
             if (IsWindow(A.hwnd)) DestroyWindow(A.hwnd);
             A.hwnd = nullptr;
@@ -6700,7 +6812,7 @@ static DWORD WINAPI ThreadProc(void*) {
 }
 
 BOOL WhTool_ModInit() {
-    Wh_Log(L"Haz-Notch init");
+    Wh_Log(L"Init");
     g_stop = false;
     g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, &g_threadId);
     return g_thread != nullptr;
@@ -6715,179 +6827,189 @@ void WhTool_ModUninit() {
     if (HWND h = g_hwnd) PostMessageW(h, WM_CLOSE, 0, 0);
     if (g_threadId) PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
     if (g_thread) {
-        WaitForSingleObject(g_thread, 15000);
+        // everything is saved as it changes, so a stuck thread (a drag in progress, for example) costs nothing
+        if (WaitForSingleObject(g_thread, 5000) != WAIT_OBJECT_0) TerminateProcess(GetCurrentProcess(), 0);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
-    Wh_Log(L"Haz-Notch uninit");
+    Wh_Log(L"Uninit");
 }
 
-// ===========================================================================
-// Windhawk tool mod: the notch runs in its own dedicated windhawk.exe process instead of inside
-// explorer.exe, so it keeps working with a debloated or replaced Explorer / shell and survives
-// Explorer restarts. Standard pattern from
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
-// ===========================================================================
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
-static bool g_isToolModProcessLauncher = false;
-static HANDLE g_toolModProcessMutex = nullptr;
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
 
-static void WINAPI EntryPoint_Hook() {
-    ExitThread(0);  // the tool process's own main() never runs; our thread keeps it alive
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
 }
 
 BOOL Wh_ModInit() {
     DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) return FALSE;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
 
-    bool isExcluded = false, isToolModProcess = false, isCurrentToolModProcess = false;
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
     int argc;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) return FALSE;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
     for (int i = 1; i < argc; i++) {
-        if (!wcscmp(argv[i], L"-service") || !wcscmp(argv[i], L"-service-start") ||
-            !wcscmp(argv[i], L"-service-stop")) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
             isExcluded = true;
             break;
         }
     }
+
     for (int i = 1; i < argc - 1; i++) {
-        if (!wcscmp(argv[i], L"-tool-mod")) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
             isToolModProcess = true;
-            isCurrentToolModProcess = !wcscmp(argv[i + 1], WH_MOD_ID);
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
             break;
         }
     }
+
     LocalFree(argv);
-    if (isExcluded) return FALSE;
+
+    if (isExcluded) {
+        return FALSE;
+    }
 
     if (isCurrentToolModProcess) {
-        // One notch at a time. After an update or a Windhawk restart the previous one may still be
-        // closing, so wait for it. What counts is that the mutex exists, not who owns it: the thread
-        // that creates it ends in EntryPoint_Hook while the notch keeps running.
-        for (int i = 0;; i++) {
-            g_toolModProcessMutex = CreateMutexW(nullptr, FALSE, L"windhawk-tool-mod_" WH_MOD_ID);
-            if (!g_toolModProcessMutex) ExitProcess(1);
-            if (GetLastError() != ERROR_ALREADY_EXISTS) break;
-            CloseHandle(g_toolModProcessMutex);
-            if (i >= 50) {
-                Wh_Log(L"Haz-Notch already running");
-                ExitProcess(1);
-            }
-            Sleep(200);
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
         }
-        if (!WhTool_ModInit()) ExitProcess(1);
-        auto* dos = (IMAGE_DOS_HEADER*)GetModuleHandleW(nullptr);
-        auto* nt = (IMAGE_NT_HEADERS*)((BYTE*)dos + dos->e_lfanew);
-        Wh_SetFunctionHook((BYTE*)dos + nt->OptionalHeader.AddressOfEntryPoint, (void*)EntryPoint_Hook, nullptr);
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
-    if (isToolModProcess) return FALSE;
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
-static bool IsElevated(HANDLE process) {
-    HANDLE tok = nullptr;
-    if (!OpenProcessToken(process, TOKEN_QUERY, &tok)) return true;  // unknown: assume the worst
-    TOKEN_ELEVATION e{};
-    DWORD n = 0;
-    bool elevated = GetTokenInformation(tok, TokenElevation, &e, sizeof(e), &n) && e.TokenIsElevated;
-    CloseHandle(tok);
-    return elevated;
-}
-
-// When the launcher runs in an elevated windhawk.exe (Windhawk's own window starts as admin), the
-// notch must not inherit that: an elevated window cannot receive drag-and-drop from Explorer or
-// other normal apps (UIPI), so the Shelf would stop working. Find a non-elevated process of this
-// session to act as the parent - the child then inherits its normal user token.
-static HANDLE FindNormalParent() {
-    DWORD session = 0, self = GetCurrentProcessId();
-    ProcessIdToSessionId(self, &session);
-    DWORD shellPid = 0;
-    if (HWND sh = GetShellWindow()) GetWindowThreadProcessId(sh, &shellPid);
-    HANDLE best = nullptr;
-    int bestRank = 99;
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return nullptr;
-    PROCESSENTRY32W pe{sizeof(pe)};
-    for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
-        if (pe.th32ProcessID == self) continue;
-        // preference: Windhawk's tray, then the shell (any shell, not only Explorer), then sihost
-        int rank = !_wcsicmp(pe.szExeFile, L"windhawk.exe") ? 0 : pe.th32ProcessID == shellPid ? 1
-                   : !_wcsicmp(pe.szExeFile, L"sihost.exe") ? 2 : 99;
-        if (rank >= bestRank) continue;
-        DWORD ps = 0;
-        if (!ProcessIdToSessionId(pe.th32ProcessID, &ps) || ps != session) continue;
-        HANDLE h = OpenProcess(PROCESS_CREATE_PROCESS | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
-        if (!h) continue;
-        if (IsElevated(h)) {
-            CloseHandle(h);
-            continue;
-        }
-        if (best) CloseHandle(best);
-        best = h;
-        bestRank = rank;
-    }
-    CloseHandle(snap);
-    return best;
-}
-
 void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) return;
-    WCHAR path[MAX_PATH];
-    DWORD n = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    if (n == 0 || n == ARRAYSIZE(path)) return;
-    WCHAR cmd[MAX_PATH + 64];
-    swprintf_s(cmd, L"\"%s\" -tool-mod \"%s\"", path, WH_MOD_ID);
-    HMODULE k = GetModuleHandleW(L"kernelbase.dll");
-    if (!k) k = GetModuleHandleW(L"kernel32.dll");
-    if (!k) return;
-    using CreateProcessInternalW_t = BOOL(WINAPI*)(HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES,
-                                                   LPSECURITY_ATTRIBUTES, WINBOOL, DWORD, LPVOID, LPCWSTR,
-                                                   LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-    auto create = (CreateProcessInternalW_t)GetProcAddress(k, "CreateProcessInternalW");
-    if (!create) return;
-    STARTUPINFOEXW si{};
-    si.StartupInfo.cb = sizeof(si);
-    si.StartupInfo.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    DWORD flags = NORMAL_PRIORITY_CLASS;
-    HANDLE parent = IsElevated(GetCurrentProcess()) ? FindNormalParent() : nullptr;
-    std::vector<BYTE> attrBuf;
-    if (parent) {
-        SIZE_T sz = 0;
-        InitializeProcThreadAttributeList(nullptr, 1, 0, &sz);
-        attrBuf.resize(sz);
-        auto* list = (LPPROC_THREAD_ATTRIBUTE_LIST)attrBuf.data();
-        if (InitializeProcThreadAttributeList(list, 1, 0, &sz) &&
-            UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_PARENT_PROCESS, &parent, sizeof(parent), nullptr,
-                                      nullptr)) {
-            si.StartupInfo.cb = sizeof(STARTUPINFOEXW);
-            si.lpAttributeList = list;
-            flags |= EXTENDED_STARTUPINFO_PRESENT;
-        }
-    }
-    PROCESS_INFORMATION pi;
-    BOOL ok = create(nullptr, path, cmd, nullptr, nullptr, FALSE, flags, nullptr, nullptr, &si.StartupInfo, &pi,
-                     nullptr);
-    if (si.lpAttributeList) DeleteProcThreadAttributeList(si.lpAttributeList);
-    if (parent) CloseHandle(parent);
-    if (!ok) {
-        Wh_Log(L"Haz-Notch: could not start the notch process (%lu)", GetLastError());
+    if (!g_isToolModProcessLauncher) {
         return;
     }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    if (!g_isToolModProcessLauncher) WhTool_ModSettingsChanged();
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (g_isToolModProcessLauncher) return;
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
     WhTool_ModUninit();
     ExitProcess(0);
 }
-
-#endif  // HAZ_HARNESS
