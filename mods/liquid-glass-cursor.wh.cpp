@@ -5,24 +5,7 @@
 // @version         1.0.0
 // @author          DongYoung
 // @github https://github.com/dongyoung-1124
-// @include         *
 // @include         windhawk.exe
-// @exclude         lsass.exe
-// @exclude         csrss.exe
-// @exclude         winlogon.exe
-// @exclude         wininit.exe
-// @exclude         services.exe
-// @exclude         svchost.exe
-// @exclude         smss.exe
-// @exclude         dwm.exe
-// @exclude         fontdrvhost.exe
-// @exclude         LogonUI.exe
-// @exclude         consent.exe
-// @exclude         MsMpEng.exe
-// @exclude         SecurityHealthService.exe
-// @exclude         windhawk-ui.exe
-// @exclude         windhawk-service.exe
-// @exclude         windhawk-engine.exe
 // @compilerOptions -lgdi32 -luser32 -luuid -lruntimeobject -lole32 -loleaut32 -lshell32
 // ==/WindhawkMod==
 
@@ -51,18 +34,20 @@ Bring the fluid, responsive feel of Apple's Liquid Glass to Windows with a highl
 - Direct3D 11 GPU-accelerated optical shading with automatic CPU shading fallback
 - Adaptive refresh rate with support for up to 240 FPS updates
 - Native Windows cursor rendering, intended for screen recording and sharing; recorder methods may differ
-- Per-application exclusions for compatibility; app-specific cursor replacement is opt-in
+- Per-application exclusions for compatibility; the renderer runs in a dedicated Windhawk tool process
 
 ## Controls
 - Set an optional live-sizing shortcut under Cursor shape & states.
 - Configure or clear the pause/resume shortcut in the same section.
 - Empty shortcuts are disabled. An unavailable shortcut is not replaced automatically.
-- The public defaults leave global shortcuts, app-specific cursor replacement and expanded resize hit areas disabled. The glass appearance is unchanged.
+- The public defaults leave global shortcuts and expanded resize hit areas disabled. The glass appearance is unchanged.
 
 ## Notes
 Screen pixels are sampled locally for the glass effect.
 Performance and compatibility may vary by system and application. Earlier build footage recorded with OBS Windows Graphics Capture showed live glass styling; desktop recording with NVIDIA capture showed horizontal cursor artifacts. Capture compatibility is not guaranteed. Remove or disable other system cursor replacement tools before enabling this mod. This mod is experimental. Native cursor images are restored on normal shutdown; if a host is forcibly terminated, restarting the mod or reapplying the Windows cursor scheme restores the cursor.
-The optional application-cursor bridge and extended resize area can be disabled for compatibility.
+Standard Windows cursor roles are styled by this mod. App-specific custom cursor remapping, including Chromium autoscroll artwork, is an independent opt-in companion mod prepared for separate submission; it is not bundled or yet published as part of this submission. The main mod does not inject into ordinary applications. Without the companion, custom application cursors are left alone. The outer resize area can be disabled for compatibility.
+
+Windhawk 1.7.3 uses a best-effort launcher recovery watcher; if the launcher is not alive or when using a newer dedicated host, immediate restoration after a forced termination is not guaranteed. The next renderer startup repairs leftover session cursor replacements.
 
 Developed by **DongYoung**.
 */
@@ -85,7 +70,7 @@ Developed by **DongYoung**.
       $description: Leave empty to disable. Letter or digit combinations require Ctrl or Win. If Windows or another app reserves the chosen shortcut, it is not registered.
     - pauseHotkey: ""
       $name: Pause or resume shortcut
-      $description: Optional global shortcut. Leave empty to disable. Letters and digits require Ctrl or Win. Choose a different shortcut from live sizing.
+      $description: Optional global shortcut. Leave empty to disable. Letters and digits require Ctrl or Win. Choose a different shortcut from live sizing. Clearing or invalidating the shortcut while paused resumes the cursor.
     - liveResizeLabel: true
       $name: Show live size label
       $description: Displays the current glass diameter in physical pixels during live adjustment.
@@ -113,9 +98,6 @@ Developed by **DongYoung**.
     - allCursorStates: true
       $name: Automatic cursor states
       $description: Procedurally generate all recognized standard cursor roles without using the Windows cursor artwork.
-    - replaceAppCustom: false
-      $name: App-specific custom pointers as circles
-      $description: Replace app-specific visible cursors across ordinary desktop apps, preserving text, resize and hidden states. System-critical processes and Windhawk exclusions are respected.
   $name: "01. Cursor shape & states"
 - hotspot:
     - markerEnabled: true
@@ -441,6 +423,7 @@ Developed by **DongYoung**.
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
+#include <cstddef>
 
 namespace glass {
 using U32 = std::uint32_t;
@@ -618,8 +601,6 @@ static std::vector<std::wstring> parseExclusions(const std::wstring& input) {
     flush();
     return out;
 }
-// Fingerprints of the 11 Chromium autoscroll cursor group images, compared
-// after normalizing visible alpha/light-dark pixels. No app icon art is drawn.
 static bool parseHexColor(std::wstring text, int& r, int& g, int& b) {
     while (!text.empty() && std::iswspace(text.front()))
         text.erase(text.begin());
@@ -678,39 +659,6 @@ static std::vector<RGB> parseRingPalette(const std::wstring& text) {
     if (!push() || out.size() < 2)
         return defaultRingPalette();
     return out;
-}
-static bool panningFingerprint(uint32_t hash) {
-    constexpr std::array<uint32_t, 11> known = {
-        0x25B5E325u, 0x5B9DD9D5u, 0x783CF125u, 0x1C66E4CDu,
-        0xC2B8D9EDu, 0x266EDC52u, 0x89759FCCu, 0xFA4AC8EDu,
-        0xA5ABB39Eu, 0x8B32D618u, 0xCDE2BCBDu};
-    return std::find(known.begin(), known.end(), hash) != known.end();
-}
-static uint32_t cursorFingerprint(const U32* pixels, int w, int h) {
-    if (!pixels || w < 16 || h < 16 || w > 128 || h > 128)
-        return 0;
-    uint32_t hash = 2166136261u;
-    for (int y = 0; y < 32; y++)
-        for (int x = 0; x < 32; x++) {
-            auto px = pixels[std::min(h - 1, (2 * y + 1) * h / 64) * w +
-                             std::min(w - 1, (2 * x + 1) * w / 64)];
-            uint32_t code =
-                (px >> 24) < 32 ? 0u : ((px & 0xffffffu) > 0xaaaaaau ? 2u : 1u);
-            hash = (hash ^ code) * 16777619u;
-        }
-    return hash;
-}
-// A wheel action alone is never a toggle. It only establishes a short
-// context in which an actual changed panning-compatible cursor can be identified.
-static bool middleModeChange(uint32_t now,
-                             uint32_t stamp,
-                             uint32_t app,
-                             uint32_t target,
-                             uint32_t root,
-                             bool changed,
-                             bool compatible) {
-    return stamp != 0 && app != 0 && (app == target || app == root) &&
-           uint32_t(now - stamp) <= 650u && changed && compatible;
 }
 static bool panningState(bool carrierVisible,
                          uint32_t owner,
@@ -1982,42 +1930,61 @@ std::atomic<bool> clickAnimation{true}, motionEffects{true},
     wheelAnimation{true}, reverseWheelDirection{true}, autoRefreshRate{true},
     allCursorStates{true}, adaptiveMaterial{true}, balancedPreset{true};
 HANDLE stopEvent = nullptr, worker = nullptr;
+// IPC ABI shared with the separately installable Application Cursor Bridge.
+// Names change when the struct layout or protocol changes; old versions
+// cannot mistake a new mapping for their older layout.
 constexpr wchar_t kRendererActiveEvent[] =
-    L"Local\\DongYoung.LiquidGlass.Native.Active.v2";
-HANDLE rendererActiveEvent = nullptr;
-
-// The active event can remain signalled if an app holds it after the renderer
-// exits. Check the actual renderer thread and its creation time as well.
+    L"Local\\DongYoung.LiquidGlass.Native.Active.v3";
 constexpr wchar_t kRendererStatusMapping[] =
-    L"Local\\DongYoung.LiquidGlass.Native.RendererStatus.v1";
-constexpr wchar_t kRecoveryMutex[] =
-    L"Local\\DongYoung.LiquidGlass.Native.Recovery.v1";
+    L"Local\\DongYoung.LiquidGlass.Native.RendererStatus.v2";
+constexpr wchar_t kPanningMapping[] =
+    L"Local\\DongYoung.LiquidGlass.Native.Panning.v4";
 struct RendererStatus {
     volatile LONG ownerPid = 0, ownerTid = 0;
     volatile LONG startedLow = 0, startedHigh = 0;
     volatile LONG dirtyCursors = 0;
+    volatile LONG allStates = 0;
 };
+struct PanningShared {
+    volatile LONG owner = 0;
+    volatile LONG middleTick = 0;
+    volatile LONG middlePid = 0;
+    volatile LONG middleRootPid = 0;
+};
+static_assert(sizeof(LONG) == 4);
+static_assert(sizeof(RendererStatus) == 24 && alignof(RendererStatus) == 4);
+static_assert(offsetof(RendererStatus, ownerPid) == 0 &&
+              offsetof(RendererStatus, ownerTid) == 4 &&
+              offsetof(RendererStatus, startedLow) == 8 &&
+              offsetof(RendererStatus, startedHigh) == 12 &&
+              offsetof(RendererStatus, dirtyCursors) == 16 &&
+              offsetof(RendererStatus, allStates) == 20);
+static_assert(sizeof(PanningShared) == 16 && alignof(PanningShared) == 4);
+static_assert(offsetof(PanningShared, owner) == 0 &&
+              offsetof(PanningShared, middleTick) == 4 &&
+              offsetof(PanningShared, middlePid) == 8 &&
+              offsetof(PanningShared, middleRootPid) == 12);
+constexpr std::array<DWORD, 16> kNativeRoleIds = {
+    32512u, 32513u, 32514u, 32515u, 32516u, 32642u, 32643u, 32644u,
+    32645u, 32646u, 32648u, 32649u, 32650u, 32651u, 32671u, 32672u};
+constexpr int kPanningCarrierRole = 4;  // OCR_UP
+HANDLE rendererActiveEvent = nullptr;
+constexpr wchar_t kRecoveryMutex[] =
+    L"Local\\DongYoung.LiquidGlass.Native.Recovery.v1";
 RendererStatus* rendererStatus = nullptr;
 HANDLE rendererStatusMapping = nullptr;
 HANDLE recoveryMutex = nullptr;
-std::mutex rendererLinkMutex;
-HANDLE appRendererThread = nullptr;
-DWORD appRendererTid = 0;
-FILETIME appRendererStarted{};
 std::atomic<bool> localRendererOwnsGate{false};
 
 static LONG readShared(volatile LONG* value) {
     return InterlockedCompareExchange(value, 0, 0);
 }
-static bool mapRendererStatus(bool create) {
+static bool mapRendererStatus() {
     if (rendererStatus)
         return true;
     HANDLE mapping =
-        create ? CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr,
-                                    PAGE_READWRITE, 0, sizeof(RendererStatus),
-                                    kRendererStatusMapping)
-               : OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE,
-                                  kRendererStatusMapping);
+        CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
+                           sizeof(RendererStatus), kRendererStatusMapping);
     if (!mapping)
         return false;
     auto* ptr = static_cast<RendererStatus*>(MapViewOfFile(
@@ -2031,12 +1998,6 @@ static bool mapRendererStatus(bool create) {
     return true;
 }
 static void closeRendererStatus() {
-    std::lock_guard<std::mutex> lock(rendererLinkMutex);
-    if (appRendererThread) {
-        CloseHandle(appRendererThread);
-        appRendererThread = nullptr;
-    }
-    appRendererTid = 0;
     if (rendererStatus) {
         UnmapViewOfFile(rendererStatus);
         rendererStatus = nullptr;
@@ -2079,6 +2040,8 @@ struct CursorRecoveryOwner {
             return false;
         }
         markCursorSchemeDirty(false);
+        InterlockedExchange(&rendererStatus->allStates,
+                            allCursorStates.load() ? 1 : 0);
         InterlockedExchange(&rendererStatus->ownerTid,
                             LONG(GetCurrentThreadId()));
         ready = true;
@@ -2093,26 +2056,14 @@ struct CursorRecoveryOwner {
         ReleaseMutex(recoveryMutex);
     }
 };
-constexpr wchar_t kPanningMapping[] =
-    L"Local\\DongYoung.LiquidGlass.Native.Panning.v3";
-struct PanningShared {
-    volatile LONG owner = 0;
-    volatile LONG middleTick = 0;
-    volatile LONG middlePid = 0;
-    volatile LONG middleRootPid = 0;
-};
 HANDLE panningMapping = nullptr;
 std::atomic<PanningShared*> panningOwner{nullptr};
-std::mutex panningMutex;
-bool appMode = false;
-std::atomic<bool> appDisabled{false}, hasExclusions{false};
+std::atomic<bool> hasExclusions{false};
 std::mutex exclusionMutex;
 std::vector<std::wstring> excludedPrograms;
 std::atomic<uint64_t> exclusionsRevision{0};
-std::atomic<bool> replaceAppCustom{false}, statePreSync{true};
+std::atomic<bool> statePreSync{true};
 std::atomic<int> stateSyncMs{45};
-std::atomic<HANDLE> appRendererEvent{nullptr};
-std::atomic<ULONGLONG> appEventRetry{0};
 std::atomic<int> wheelDelta{0};
 constexpr int kHotkey = 0x5141, kLiveHotkey = 0x5142, kLiveEscape = 0x5143,
               kLiveHome = 0x5144;
@@ -2204,17 +2155,8 @@ struct Surface {
         return true;
     }
 };
-static std::wstring ownProcessPath() {
-    std::wstring p(32768, L'\0');
-    DWORD n = GetModuleFileNameW(nullptr, p.data(), DWORD(p.size()));
-    if (!n || n >= p.size())
-        return {};
-    p.resize(n);
-    return p;
-}
 static void loadCompatibilitySettings() {
     resizeHitExtra = std::max(0, Wh_GetIntSetting(L"resize.resizeHitExtra"));
-    replaceAppCustom = Wh_GetIntSetting(L"shape.replaceAppCustom") != 0;
     allCursorStates = Wh_GetIntSetting(L"shape.allCursorStates") != 0;
     PCWSTR setting = Wh_GetStringSetting(L"application.excludedPrograms");
     auto next = glass::parseExclusions(setting ? setting : L"");
@@ -2224,8 +2166,6 @@ static void loadCompatibilitySettings() {
         std::lock_guard<std::mutex> lock(exclusionMutex);
         excludedPrograms = std::move(next);
         hasExclusions = !excludedPrograms.empty();
-        appDisabled =
-            glass::programExcluded(excludedPrograms, ownProcessPath());
         exclusionsRevision.fetch_add(1, std::memory_order_release);
     }
 }
@@ -2345,7 +2285,6 @@ static void loadSettings() {
     movementLight =
         std::clamp(Wh_GetIntSetting(L"glass.lighting.movementLight"), 0, 100);
     allCursorStates = Wh_GetIntSetting(L"shape.allCursorStates") != 0;
-    replaceAppCustom = Wh_GetIntSetting(L"shape.replaceAppCustom") != 0;
     transitionMs =
         std::clamp(Wh_GetIntSetting(L"animation.transitionMs"), 0, 600);
     statePreSync = Wh_GetIntSetting(L"performance.statePreSync") != 0;
@@ -3274,9 +3213,8 @@ struct GpuOptics {
 
 // Only compare native role handles. Never read their cursor artwork.
 struct RoleBank {
-    static constexpr std::array<DWORD, glass::RoleCount> ids = {
-        32512u, 32513u, 32514u, 32515u, 32516u, 32642u, 32643u, 32644u,
-        32645u, 32646u, 32648u, 32649u, 32650u, 32651u, 32671u, 32672u};
+    static constexpr auto ids = kNativeRoleIds;
+    static_assert(ids.size() == glass::RoleCount);
     std::array<bool, glass::RoleCount> valid{};
     void init() {
         for (int i = 0; i < glass::RoleCount; i++)
@@ -3294,110 +3232,28 @@ struct RoleBank {
         return -1;  // Nonstandard application-specific cursor: leave it alone.
     }
 };
-// Ordinary desktop programs may use custom HCURSORs. Remap visible artwork
-// in the app's own UI process while leaving input and standard roles untouched.
-// Skip system/engine exclusions, service sessions and Chromium child processes.
-using SetCursorFn = HCURSOR(WINAPI*)(HCURSOR);
-SetCursorFn originalSetCursor = nullptr;
-static bool rendererIsActive() {
-    HANDLE h = appRendererEvent.load(std::memory_order_acquire);
-    if (!h) {
-        ULONGLONG now = GetTickCount64(),
-                  retry = appEventRetry.load(std::memory_order_relaxed);
-        if (now < retry || !appEventRetry.compare_exchange_strong(
-                               retry, now + 500, std::memory_order_relaxed))
-            return false;
-        HANDLE opened = OpenEventW(SYNCHRONIZE, FALSE, kRendererActiveEvent);
-        if (!opened)
-            return false;
-        HANDLE expected = nullptr;
-        if (!appRendererEvent.compare_exchange_strong(
-                expected, opened, std::memory_order_release,
-                std::memory_order_relaxed)) {
-            CloseHandle(opened);
-            h = expected;
-        } else
-            h = opened;
-    }
-    if (!h || WaitForSingleObject(h, 0) != WAIT_OBJECT_0)
-        return false;
-    std::unique_lock<std::mutex> lock(rendererLinkMutex, std::try_to_lock);
-    if (!lock.owns_lock() || !mapRendererStatus(false))
-        return false;
-    const DWORD tid = DWORD(readShared(&rendererStatus->ownerTid));
-    const DWORD pid = DWORD(readShared(&rendererStatus->ownerPid));
-    const FILETIME started{DWORD(readShared(&rendererStatus->startedLow)),
-                           DWORD(readShared(&rendererStatus->startedHigh))};
-    if (!tid || !pid || tid != DWORD(readShared(&rendererStatus->ownerTid)))
-        return false;
-    if (appRendererThread &&
-        (appRendererTid != tid ||
-         CompareFileTime(&appRendererStarted, &started) != 0 ||
-         WaitForSingleObject(appRendererThread, 0) != WAIT_TIMEOUT)) {
-        CloseHandle(appRendererThread);
-        appRendererThread = nullptr;
-    }
-    if (!appRendererThread) {
-        HANDLE thread = OpenThread(
-            SYNCHRONIZE | THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
-        if (!thread)
-            return false;
-        FILETIME actual{}, exited{}, kernel{}, user{};
-        if (GetProcessIdOfThread(thread) != pid ||
-            !GetThreadTimes(thread, &actual, &exited, &kernel, &user) ||
-            CompareFileTime(&actual, &started) != 0 ||
-            WaitForSingleObject(thread, 0) != WAIT_TIMEOUT) {
-            CloseHandle(thread);
-            return false;
-        }
-        appRendererThread = thread;
-        appRendererTid = tid;
-        appRendererStarted = started;
-    }
-    return WaitForSingleObject(h, 0) == WAIT_OBJECT_0 &&
-           WaitForSingleObject(appRendererThread, 0) == WAIT_TIMEOUT &&
-           tid == DWORD(readShared(&rendererStatus->ownerTid));
-}
-static PanningShared* acquirePanningOwner(bool create) {
-    auto ptr = panningOwner.load(std::memory_order_acquire);
-    if (ptr)
-        return ptr;
-    std::lock_guard<std::mutex> lock(panningMutex);
-    ptr = panningOwner.load(std::memory_order_relaxed);
-    if (ptr)
-        return ptr;
-    HANDLE h = create ? CreateFileMappingW(
-                            INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
-                            sizeof(PanningShared), kPanningMapping)
-                      : OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE,
-                                         kPanningMapping);
+// Only the renderer creates the panning mapping. The optional companion
+// opens it, and the low-level input worker reads it after initialization.
+static void initializePanningShared() {
+    HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
+                                  0, sizeof(PanningShared), kPanningMapping);
     if (!h)
-        return nullptr;
-    ptr = static_cast<PanningShared*>(MapViewOfFile(
+        return;
+    auto* ptr = static_cast<PanningShared*>(MapViewOfFile(
         h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(PanningShared)));
     if (!ptr) {
         CloseHandle(h);
-        return nullptr;
+        return;
     }
+    InterlockedExchange(&ptr->owner, 0);
+    InterlockedExchange(&ptr->middleTick, 0);
+    InterlockedExchange(&ptr->middlePid, 0);
+    InterlockedExchange(&ptr->middleRootPid, 0);
     panningMapping = h;
     panningOwner.store(ptr, std::memory_order_release);
-    if (create) {
-        InterlockedExchange(&ptr->owner, 0);
-        InterlockedExchange(&ptr->middleTick, 0);
-        InterlockedExchange(&ptr->middlePid, 0);
-        InterlockedExchange(&ptr->middleRootPid, 0);
-    }
-    return ptr;
-}
-static void clearAppPanning() {
-    auto ptr = panningOwner.load(std::memory_order_acquire);
-    if (ptr)
-        InterlockedCompareExchange(&ptr->owner, 0,
-                                   static_cast<LONG>(GetCurrentProcessId()));
 }
 static void closePanning() {
-    clearAppPanning();
-    auto ptr = panningOwner.exchange(nullptr);
+    auto* ptr = panningOwner.exchange(nullptr);
     if (ptr)
         UnmapViewOfFile(ptr);
     if (panningMapping) {
@@ -3405,8 +3261,6 @@ static void closePanning() {
         panningMapping = nullptr;
     }
 }
-constexpr int kPanningCarrierRole =
-    4;  // OCR_UP: reused only while actual app panning is signaled.
 static bool isPanningMode(int active, POINT pt) {
     if (active != kPanningCarrierRole)
         return false;
@@ -3434,90 +3288,6 @@ static bool isPanningMode(int active, POINT pt) {
     return glass::panningState(true, static_cast<uint32_t>(owner), pid, rootPid,
                                capturePid);
 }
-enum class CustomCursorKind { Other, Centered, Hidden, Panning };
-static CustomCursorKind classifyCustomCursor(HCURSOR cursor) {
-    // Most non-system cursor handles repeat. Cache the classification for a
-    // short time only, so a destroyed/reused handle can't stay classified.
-    thread_local HCURSOR previous = nullptr;
-    thread_local ULONGLONG checked = 0;
-    thread_local CustomCursorKind cached = CustomCursorKind::Other;
-    ULONGLONG now = GetTickCount64();
-    if (cursor == previous && now - checked < 250)
-        return cached;
-    previous = cursor;
-    checked = now;
-    cached = CustomCursorKind::Other;
-    ICONINFOEXW info = {};
-    info.cbSize = sizeof(info);
-    if (!GetIconInfoExW(cursor, &info))
-        return cached;
-    BITMAP bm = {};
-    HBITMAP src = info.hbmColor ? info.hbmColor : info.hbmMask;
-    if (src && GetObjectW(src, sizeof(bm), &bm)) {
-        int h = info.hbmColor ? bm.bmHeight : bm.bmHeight / 2;
-        if (bm.bmWidth <= 1 && h <= 1)
-            cached = CustomCursorKind::Hidden;
-        else {
-            if (std::abs(float(info.xHotspot) - float(bm.bmWidth) * .5f) <=
-                    bm.bmWidth * .25f &&
-                std::abs(float(info.yHotspot) - float(h) * .5f) <= h * .25f)
-                cached = CustomCursorKind::Centered;
-            const auto module = glass::normalizeProgram(info.szModName);
-            auto pos = module.find_last_of(L'\\');
-            const auto name =
-                pos == std::wstring::npos ? module : module.substr(pos + 1);
-            // IDs verified in the installed Chrome resource groups (50116-50126).
-            // Unknown Chromium/Electron versions can match the artwork signature.
-            if (name == L"chrome.dll" && info.wResID >= 50116 &&
-                info.wResID <= 50126)
-                cached = CustomCursorKind::Panning;
-            else if (info.hbmColor && bm.bmWidth >= 16 && bm.bmWidth <= 128 &&
-                     h >= 16 && h <= 128) {
-                BITMAPINFO bi = {};
-                bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-                bi.bmiHeader.biWidth = bm.bmWidth;
-                bi.bmiHeader.biHeight = h;
-                bi.bmiHeader.biPlanes = 1;
-                bi.bmiHeader.biBitCount = 32;
-                bi.bmiHeader.biCompression = BI_RGB;
-                std::vector<glass::U32> pixels(size_t(bm.bmWidth) * h);
-                HDC dc = GetDC(nullptr);
-                if (dc &&
-                    GetDIBits(dc, info.hbmColor, 0, h, pixels.data(), &bi,
-                              DIB_RGB_COLORS) == h &&
-                    glass::panningFingerprint(
-                        glass::cursorFingerprint(pixels.data(), bm.bmWidth, h)))
-                    cached = CustomCursorKind::Panning;
-                if (dc)
-                    ReleaseDC(nullptr, dc);
-            }
-        }
-    }
-    if (info.hbmColor)
-        DeleteObject(info.hbmColor);
-    if (info.hbmMask)
-        DeleteObject(info.hbmMask);
-    return cached;
-}
-static bool ownPanning(PanningShared* ptr) {
-    return ptr && InterlockedCompareExchange(&ptr->owner, 0, 0) ==
-                      static_cast<LONG>(GetCurrentProcessId());
-}
-static bool recentMiddleTransition(PanningShared* ptr,
-                                   bool changed,
-                                   bool compatible) {
-    if (!ptr)
-        return false;
-    DWORD tick =
-        static_cast<DWORD>(InterlockedCompareExchange(&ptr->middleTick, 0, 0));
-    DWORD app = GetCurrentProcessId();
-    DWORD pid =
-        static_cast<DWORD>(InterlockedCompareExchange(&ptr->middlePid, 0, 0));
-    DWORD root = static_cast<DWORD>(
-        InterlockedCompareExchange(&ptr->middleRootPid, 0, 0));
-    return glass::middleModeChange(GetTickCount(), tick, app, pid, root,
-                                   changed, compatible);
-}
 static void noteMiddleRequest(POINT pt) {
     auto ptr = panningOwner.load(std::memory_order_acquire);
     if (!ptr)
@@ -3533,126 +3303,6 @@ static void noteMiddleRequest(POINT pt) {
     InterlockedExchange(&ptr->middlePid, static_cast<LONG>(pid));
     InterlockedExchange(&ptr->middleRootPid, static_cast<LONG>(rootPid));
     InterlockedExchange(&ptr->middleTick, static_cast<LONG>(GetTickCount()));
-}
-static HCURSOR WINAPI browserSetCursor(HCURSOR cursor) {
-    thread_local HCURSOR previousRequest = nullptr, beforeMode = nullptr;
-    const HCURSOR previous = previousRequest;
-    previousRequest = cursor;
-    if (!cursor || appDisabled.load(std::memory_order_relaxed) ||
-        !replaceAppCustom.load(std::memory_order_relaxed) ||
-        !rendererIsActive()) {
-        clearAppPanning();
-        beforeMode = nullptr;
-        return originalSetCursor(cursor);
-    }
-    HCURSOR arrow = LoadCursorW(nullptr, IDC_ARROW);
-    if (!arrow || cursor == arrow) {
-        clearAppPanning();
-        beforeMode = nullptr;
-        return originalSetCursor(cursor);
-    }
-    PanningShared* ptr = panningOwner.load(std::memory_order_acquire);
-    const bool changed = previous && cursor != previous;
-    const bool states = allCursorStates.load();
-    auto mapPanning = [&]() -> HCURSOR {
-        HCURSOR carrier = LoadCursorW(
-            nullptr, MAKEINTRESOURCEW(RoleBank::ids[kPanningCarrierRole]));
-        if (!ptr)
-            ptr = acquirePanningOwner(false);
-        if (carrier && ptr && states) {
-            if (!ownPanning(ptr))
-                beforeMode = previous;
-            InterlockedExchange(&ptr->owner,
-                                static_cast<LONG>(GetCurrentProcessId()));
-            return originalSetCursor(carrier);
-        }
-        clearAppPanning();
-        return originalSetCursor(arrow);
-    };
-    for (DWORD id : RoleBank::ids) {
-        HCURSOR standard = LoadCursorW(nullptr, MAKEINTRESOURCEW(id));
-        if (standard && cursor == standard) {
-            // Existing carrier is an actual active panning request.
-            if (states && id == RoleBank::ids[kPanningCarrierRole] &&
-                ownPanning(ptr))
-                return originalSetCursor(cursor);
-            // Some desktop apps use a standard move/cross cursor for panning.
-            // Only recognize it after the *actual handle changes* in the same
-            // targeted app shortly after a middle-button request.
-            bool compatible = id == 32646u || id == 32515u || id == 32516u;
-            if (states && compatible) {
-                if (!ptr)
-                    ptr = acquirePanningOwner(false);
-                if (cursor != beforeMode &&
-                    (ownPanning(ptr) ||
-                     recentMiddleTransition(ptr, changed, true)))
-                    return mapPanning();
-            }
-            clearAppPanning();
-            beforeMode = nullptr;
-            return originalSetCursor(cursor);
-        }
-    }
-    CustomCursorKind kind = classifyCustomCursor(cursor);
-    if (states && kind == CustomCursorKind::Panning)
-        return mapPanning();
-    // Fallback for other applications with a different centered autoscroll
-    // image: the observed cursor change starts the mode; return to its prior
-    // handle (or a standard/hidden cursor) ends it. No button-count latch.
-    if (states && kind == CustomCursorKind::Centered) {
-        if (!ptr)
-            ptr = acquirePanningOwner(false);
-        if (cursor != beforeMode &&
-            (ownPanning(ptr) || recentMiddleTransition(ptr, changed, true)))
-            return mapPanning();
-    }
-    clearAppPanning();
-    beforeMode = nullptr;
-    if (kind == CustomCursorKind::Hidden)
-        return originalSetCursor(cursor);
-    return originalSetCursor(arrow);
-}
-static bool desktopUIProcess() {
-    if (!GetModuleHandleW(L"user32.dll"))
-        return false;
-    // Limit the bridge to desktop GUI executables, not console helpers or
-    // service/session hosts. Native standard cursors still work system-wide.
-    auto image = reinterpret_cast<const BYTE*>(GetModuleHandleW(nullptr));
-    if (!image)
-        return false;
-    auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0 ||
-        dos->e_lfanew > 0x100000)
-        return false;
-    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(image + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE ||
-        nt->OptionalHeader.Subsystem != IMAGE_SUBSYSTEM_WINDOWS_GUI)
-        return false;
-    DWORD ownSession = 0;
-    if (!ProcessIdToSessionId(GetCurrentProcessId(), &ownSession) ||
-        !ownSession)
-        return false;
-    // A Chromium/Electron renderer, GPU or utility process doesn't need the
-    // UI activation hook. Preserve the browser's process and sandbox model.
-    return !std::wcsstr(GetCommandLineW(), L"--type=");
-}
-static bool initAppBridge() {
-    if (!desktopUIProcess())
-        return false;
-    loadCompatibilitySettings();
-    if (appDisabled.load() || !replaceAppCustom.load())
-        return false;  // No hook when disabled or excluded.
-    HMODULE user = GetModuleHandleW(L"user32.dll");
-    auto target = user ? GetProcAddress(user, "SetCursor") : nullptr;
-    if (!target)
-        return false;
-    if (!Wh_SetFunctionHook(reinterpret_cast<void*>(target),
-                            reinterpret_cast<void*>(browserSetCursor),
-                            reinterpret_cast<void**>(&originalSetCursor)))
-        return false;
-    appMode = true;
-    Wh_Log(L"Glass: desktop app custom-cursor bridge ready.");
-    return true;
 }
 struct ExternalResizeTarget {
     HWND hwnd = nullptr, under = nullptr;
@@ -4955,7 +4605,7 @@ DWORD WINAPI run(LPVOID) {
         return 0;
     }
     toolModules = &modules;
-    acquirePanningOwner(true);
+    initializePanningShared();
     struct WheelThreadLifetime {
         HANDLE thread =
             CreateThread(nullptr, 0, wheelThreadProc, nullptr, 0, nullptr);
@@ -5033,9 +4683,14 @@ DWORD WINAPI run(LPVOID) {
     while (WaitForSingleObject(stopEvent, 0) == WAIT_TIMEOUT) {
         // Free the previous sizing binding first if its combination is becoming
         // the new pause binding, so swapping the shortcuts works correctly.
-        if (pauseRequested != pauseHotkey.load())
+        const bool pauseBindingChanged = pauseRequested != pauseHotkey.load();
+        if (pauseBindingChanged)
             liveSizing.unbind();
         syncPauseBinding();
+        if (paused && pauseBindingChanged && !pauseRegistered) {
+            paused = false;
+            Wh_Log(L"Glass: pause shortcut removed or unavailable; resuming.");
+        }
         bool liveToggle = false, liveCancel = false, liveHome = false;
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
@@ -5292,6 +4947,9 @@ DWORD WINAPI run(LPVOID) {
                                  materialState.settled()) &&
                                 presenter.previewCurrentSynced &&
                                 presenter.roleQueue.pending == 0};
+                if (rendererStatus)
+                    InterlockedExchange(&rendererStatus->allStates,
+                                        lastAllStates ? 1 : 0);
                 if (rendererActiveEvent)
                     SetEvent(rendererActiveEvent);
                 if (outer.hwnd) {
@@ -5328,11 +4986,10 @@ DWORD WINAPI run(LPVOID) {
 }
 }
 
-// Dedicated Windhawk tool callbacks. The application bridge uses only the
-// normal callbacks below and never starts rendering, capture or input threads.
+// Dedicated Windhawk tool callbacks; no application injection path.
 BOOL WhTool_ModInit() {
     loadSettings();
-    if (!mapRendererStatus(true))
+    if (!mapRendererStatus())
         return FALSE;
     recoveryMutex = CreateMutexW(nullptr, FALSE, kRecoveryMutex);
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -5446,18 +5103,6 @@ void WINAPI EntryPoint_Hook() {
 }
 
 BOOL Wh_ModInit() {
-    const std::wstring path = ownProcessPath();
-    const auto slash = path.find_last_of(L'\\');
-    const wchar_t* name =
-        path.c_str() + (slash == std::wstring::npos ? 0 : slash + 1);
-    if (_wcsicmp(name, L"windhawk.exe") &&
-        _wcsicmp(name, L"windhawk-mod.exe")) {
-        // All non-tool processes take only the lightweight, opt-in bridge.
-        if (!_wcsicmp(name, L"windhawk-mod-uiaccess.exe") ||
-            !_wcsicmp(name, L"windhawk-mod-elevated.exe"))
-            return FALSE;
-        return initAppBridge() ? TRUE : FALSE;
-    }
     DWORD sessionId;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
         sessionId == 0) {
@@ -5587,7 +5232,7 @@ void Wh_ModAfterInit() {
     };
     // Hold the status mapping open across child termination so the watchdog
     // can read the dirty flag even when no application bridge is loaded.
-    const bool canWatch = mapRendererStatus(true);
+    const bool canWatch = mapRendererStatus();
     if (canWatch) {
         recoveryMutex = CreateMutexW(nullptr, FALSE, kRecoveryMutex);
         g_recoveryWatchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -5616,29 +5261,12 @@ void Wh_ModAfterInit() {
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
     if (reload)
         *reload = FALSE;
-    if (appMode) {
-        loadCompatibilitySettings();
-        if (appDisabled.load() || !replaceAppCustom.load()) {
-            clearAppPanning();
-            if (reload)
-                *reload = TRUE;
-        }
-        return TRUE;
-    }
     if (!g_isToolModProcessLauncher)
         WhTool_ModSettingsChanged();
     return TRUE;
 }
 
 void Wh_ModUninit() {
-    if (appMode) {
-        closePanning();
-        HANDLE h = appRendererEvent.exchange(nullptr);
-        if (h)
-            CloseHandle(h);
-        closeRendererStatus();
-        return;
-    }
     if (g_isToolModProcessLauncher) {
         if (g_recoveryWatchStop)
             SetEvent(g_recoveryWatchStop);
