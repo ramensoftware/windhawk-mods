@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.5
+// @version         2.6
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -1459,10 +1459,6 @@ void DestroyOverlayWindow(OverlayWindow& overlay) {
 struct TaskbarZone {
     HMONITOR monitor;
     RECT rect;
-    // The taskbar is already on screen (revealed). The overlay only has to keep
-    // out of the way while the taskbar is still hidden, otherwise the border of
-    // a fullscreen window would vanish every time the taskbar is used.
-    bool revealed;
 };
 bool g_taskbarAutoHide = false;
 ULONGLONG g_taskbarAutoHideCheckedAt = 0;
@@ -1491,20 +1487,8 @@ void RefreshTaskbarZones() {
         while ((taskbar = FindWindowExW(nullptr, taskbar, cls, nullptr)) != nullptr) {
             RECT tr;
             if (!GetWindowRect(taskbar, &tr)) continue;
-            HMONITOR taskbarMonitor = MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST);
-            bool revealed = false;
-            MONITORINFO mi{sizeof(mi)};
-            if (taskbarMonitor && GetMonitorInfoW(taskbarMonitor, &mi)) {
-                RECT visible;
-                if (IntersectRect(&visible, &tr, &mi.rcMonitor)) {
-                    // A hidden taskbar leaves only a thin sliver on screen.
-                    LONG thickness =
-                        std::min(visible.right - visible.left, visible.bottom - visible.top);
-                    revealed = thickness > 12;
-                }
-            }
             InflateRect(&tr, hotZone, hotZone);
-            g_taskbarZones.push_back({taskbarMonitor, tr, revealed});
+            g_taskbarZones.push_back({MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), tr});
         }
     }
 }
@@ -1516,7 +1500,7 @@ bool ShouldYieldToAutoHideTaskbar(const RECT& overlayRect) {
     RefreshTaskbarZones();
     if (!PtInRect(&overlayRect, g_taskbarCursor)) return false;
     for (const auto& zone : g_taskbarZones) {
-        if (!zone.revealed && PtInRect(&zone.rect, g_taskbarCursor)) {
+        if (PtInRect(&zone.rect, g_taskbarCursor)) {
             return true;
         }
     }
