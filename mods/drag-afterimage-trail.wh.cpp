@@ -13,7 +13,7 @@
 // @exclude         StartMenuExperienceHost.exe
 // @exclude         SearchHost.exe
 // @exclude         Windhawk.exe
-// @compilerOptions -lgdi32 -luser32 -lshell32 -lshcore -lwinmm
+// @compilerOptions -lgdi32 -luser32 -lshcore -lwinmm
 // @license         MIT
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
@@ -31,6 +31,8 @@ matching the Pointer Afterimage Motion Blur trail.
 
 ## Credits
 Created by NovaTweaking: https://linktr.ee/NovaTweaking
+Rendering approach adapted from Pointer Afterimage Motion Blur by sidlikesgrapess:
+https://github.com/sidlikesgrapess/CursorMotionBlur
 */
 // ==/WindhawkModReadme==
 
@@ -45,8 +47,8 @@ Created by NovaTweaking: https://linktr.ee/NovaTweaking
 - hideWhenFast: true
   $name: Hide the real dragged item when moving very fast
   $description: >-
-    Swaps the system drag image for an invisible one while you move fast, and
-    restores your drag image afterwards.
+    Hides the real drag image while you move fast, and shows it again when you
+    slow down or stop.
 - hideSpeed: 30
   $name: Hide above speed (cm/s)
   $description: >-
@@ -100,11 +102,13 @@ static std::atomic<HWND> g_dragHwnd{nullptr};
 static HANDLE g_wake, g_ready, g_thread;
 static std::atomic<bool> g_stop{false};
 static std::atomic<bool> g_started{false};
+static std::atomic<bool> g_overlayReady{false};
 static INIT_ONCE g_initOnce = INIT_ONCE_STATIC_INIT;
 static LARGE_INTEGER g_freq, g_start;
 
 static std::atomic<int> g_gap{FRAME_GAP_MS};
 static HMONITOR g_mon;
+static double g_pxPerCm;  // protected by g_gate
 
 // One process renders the trail for a drag; it keeps doing so after the drag image is handed
 // over to another app, even one Windhawk doesn't inject into.
@@ -305,18 +309,23 @@ static UINT32* CopyCrop(HDC hdcSrc, int w, int h, int* outW, int* outH, int* out
                 }
             }
             int topW = topMaxX >= topMinX ? topMaxX - topMinX + 1 : 0;
-            bool hasBottom = false;
-            for (int y = firstBlank + 1; y <= maxY && !hasBottom; y++) {
+            int botMinX = INT_MAX, botMaxX = -1;
+            for (int y = firstBlank + 1; y <= maxY; y++) {
                 const UINT32* row = bits + (topDown ? y : bh - 1 - y) * stride;
                 for (int x = minX; x <= maxX; x++) {
                     if ((row[x] >> 24) != 0) {
-                        hasBottom = true;
-                        break;
+                        if (x < botMinX) botMinX = x;
+                        if (x > botMaxX) botMaxX = x;
                     }
                 }
             }
-            // An icon-sized block on top and a short label block below it.
-            if (hasBottom && topW >= 8 && topH >= 8 && topW <= 160 && topH <= 160 && botH <= topH && botH <= 48) {
+            int botW = botMaxX >= botMinX ? botMaxX - botMinX + 1 : 0;
+            // An icon-like block on top and a centered, text-like label block below it.
+            bool labelLayout = botW > 0 && topW >= 8 && topH >= 8 && topW <= 160 && topH <= 160 &&
+                               topW * 2 >= topH && topH * 2 >= topW && botH <= topH && botH <= 48 &&
+                               botW * 10 >= topW * 6 &&
+                               abs((topMinX + topMaxX) - (botMinX + botMaxX)) <= topW / 2;
+            if (labelLayout) {
                 maxY = firstBlank - 1;
                 minX = INT_MAX;
                 maxX = -1;
@@ -478,6 +487,16 @@ static bool RecordInternal(HWND hwnd, HDC hdcSrc, int x, int y, const SIZE* size
         g_histN -= drop;
     }
 
+    // Render at half the refresh rate of the monitor under the drag, like the pointer trail.
+    HMONITOR mon = MonitorFromPoint(POINT{x, y}, MONITOR_DEFAULTTONEAREST);
+    if (newSession || mon != g_mon) {
+        g_mon = mon;
+        g_pxPerCm = PxPerCmAt(POINT{x, y});
+        int hz = RefreshRate(mon);
+        int gap = 500 / hz;
+        g_gap.store(gap > 3 ? gap : 3, std::memory_order_relaxed);
+    }
+
     // Speed over the trail window and over the last few ms, like the pointer trail.
     double path = 0, recentPath = 0, speed = 0, recentSpeed = 0;
     int j = g_histN - 1;
@@ -507,7 +526,7 @@ static bool RecordInternal(HWND hwnd, HDC hdcSrc, int x, int y, const SIZE* size
         }
     } else if (dt >= 8) {
         // Same speed rule as the pointer trail: hide above the set speed, restore once slow for a moment.
-        double hidePx = hideSpeed * PxPerCmAt(POINT{x, y});
+        double hidePx = hideSpeed * g_pxPerCm;
         if (speed > hidePx) {
             g_hideWanted = true;
             g_lastFast = now;
@@ -517,15 +536,6 @@ static bool RecordInternal(HWND hwnd, HDC hdcSrc, int x, int y, const SIZE* size
     }
     if (g_hideWanted && now - g_lastMove > HIDE_STOP_MS) g_hideWanted = false;
     hideNow = g_hideWanted;
-
-    // Render at half the refresh rate of the monitor under the drag, like the pointer trail.
-    HMONITOR mon = MonitorFromPoint(POINT{x, y}, MONITOR_DEFAULTTONEAREST);
-    if (newSession || mon != g_mon) {
-        g_mon = mon;
-        int hz = RefreshRate(mon);
-        int gap = 500 / hz;
-        g_gap.store(gap > 3 ? gap : 3, std::memory_order_relaxed);
-    }
 
     if (g_sprite && g_spriteW > 0 && g_spriteH > 0 && (size_t)g_spriteW * g_spriteH <= 4u * 1024 * 1024) {
         if (g_dragHwnd.load(std::memory_order_relaxed) != hwnd)
@@ -658,29 +668,42 @@ static void ShowTarget(bool show) {
 }
 
 static bool g_wasSyncHidden;
+static HWND g_hiddenGlobal[16];
+static int g_hiddenGlobalN;
 
-static void SetGlobalDragVisible(bool show) {
+// Remembers only the drag windows this process hid, so a window its owner hid on purpose is never shown.
+static void HideGlobalDragWindows() {
     HWND h = nullptr;
     while ((h = FindWindowExW(nullptr, h, L"SysDragImage", nullptr)) != nullptr) {
-        if (!IsWindow(h)) continue;
-        if (show) {
-            if (!IsWindowVisible(h)) ShowWindowAsync(h, SW_SHOWNA);
-            if (g_overlay) {
-                SetWindowPos(h, g_overlay, 0, 0, 0, 0,
-                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
-            }
-        } else if (IsWindowVisible(h)) {
-            ShowWindowAsync(h, SW_HIDE);
-        }
+        if (!IsWindow(h) || !IsWindowVisible(h)) continue;
+        ShowWindowAsync(h, SW_HIDE);
+        bool known = false;
+        for (int i = 0; i < g_hiddenGlobalN; i++) known |= g_hiddenGlobal[i] == h;
+        if (!known && g_hiddenGlobalN < (int)ARRAYSIZE(g_hiddenGlobal)) g_hiddenGlobal[g_hiddenGlobalN++] = h;
     }
 }
 
+static void RestoreGlobalDragWindows() {
+    for (int i = 0; i < g_hiddenGlobalN; i++) {
+        HWND h = g_hiddenGlobal[i];
+        if (!IsWindow(h) || IsWindowVisible(h)) continue;
+        if (g_overlay) {
+            SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS |
+                             SWP_SHOWWINDOW);
+        } else {
+            ShowWindowAsync(h, SW_SHOWNA);
+        }
+    }
+    g_hiddenGlobalN = 0;
+}
+
 static void RaiseVisibleDragWindows() {
-    if (!g_overlay) return;
+    // Put the real drag image above the overlay so the live item stays crisp.
     HWND h = nullptr;
     while ((h = FindWindowExW(nullptr, h, L"SysDragImage", nullptr)) != nullptr) {
         if (IsWindow(h) && IsWindowVisible(h)) {
-            SetWindowPos(h, g_overlay, 0, 0, 0, 0,
+            SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
         }
     }
@@ -692,8 +715,8 @@ static void RestoreHiddenDrag() {
     g_hiddenDrag = nullptr;
     if (!IsWindow(h)) return;
     if (g_overlay) {
-        // Show it again and keep it above the fading copies.
-        SetWindowPos(h, g_overlay, 0, 0, 0, 0,
+        // Show it again above the fading copies.
+        SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0,
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS | SWP_SHOWWINDOW);
     } else {
         ShowWindowAsync(h, SW_SHOWNA);
@@ -723,12 +746,12 @@ static void SyncHide() {
             g_hiddenDrag = nullptr;
         }
         // The drag image may now live in another app, whose updates also re-show it.
-        SetGlobalDragVisible(false);
+        HideGlobalDragWindows();
         g_wasSyncHidden = true;
     } else {
         RestoreHiddenDrag();
         if (g_wasSyncHidden) {
-            SetGlobalDragVisible(true);
+            RestoreGlobalDragWindows();
             g_wasSyncHidden = false;
         }
     }
@@ -788,11 +811,10 @@ static void EndSession() {
         g_ownerEvent = nullptr;
     }
     Hide();
-    if (wasOwner) {
-        RestoreHiddenDrag();
-        SetGlobalDragVisible(true);
-        g_wasSyncHidden = false;
-    }
+    // The owner hides or destroys the drag image at the drop; never show anything here.
+    g_hiddenDrag = nullptr;
+    g_hiddenGlobalN = 0;
+    g_wasSyncHidden = false;
 }
 
 // 5-tap-like separable smoothing (1-2-1 horizontally then vertically) that takes the
@@ -865,10 +887,14 @@ static bool Paint(int sw, int sh, const Copy* c, int n, int x, int y, int w, int
     }
     SmoothInk(ox, oy, w, h);
     SmoothInk(ox, oy, w, h);
-    // Keep the item itself crisp at its current position on top of the softened trail.
+    // While the real drag image is hidden, keep a crisp copy at its current position.
+    bool showCrisp;
+    EnterCriticalSection(&g_gate);
+    showCrisp = g_hideWanted;
+    LeaveCriticalSection(&g_gate);
     int peak = (int)(g_opacity.load(std::memory_order_relaxed) / 100.0 * 255.0 + 0.5);
     int lx = at.x - g_win.left, ly = at.y - g_win.top;
-    if (peak > 0 && lx >= 0 && ly >= 0 && lx + g_picW <= g_win.right - g_win.left &&
+    if (showCrisp && peak > 0 && lx >= 0 && ly >= 0 && lx + g_picW <= g_win.right - g_win.left &&
         ly + g_picH <= g_win.bottom - g_win.top && lx + g_picW <= g_canvasW && ly + g_picH <= g_canvasH) {
         Blend(peak, lx, ly);
     }
@@ -1006,12 +1032,22 @@ static LRESULT CALLBACK OverlayProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 static DWORD WINAPI RenderThread(void*) {
-    HINSTANCE inst = GetModuleHandleW(nullptr);
+    HINSTANCE inst = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (LPCWSTR)&OverlayProc, &inst)) {
+        Wh_Log(L"Could not get the mod module");
+        SetEvent(g_ready);
+        return 0;
+    }
     WNDCLASSW wc = {};
     wc.lpfnWndProc = OverlayProc;
     wc.hInstance = inst;
     wc.lpszClassName = L"DragAfterimageTrailOverlay";
-    RegisterClassW(&wc);
+    if (!RegisterClassW(&wc)) {
+        Wh_Log(L"RegisterClassW failed: %u", GetLastError());
+        SetEvent(g_ready);
+        return 0;
+    }
     g_overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
                                 wc.lpszClassName, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, inst, nullptr);
     g_memDc = CreateCompatibleDC(nullptr);
@@ -1021,9 +1057,11 @@ static DWORD WINAPI RenderThread(void*) {
         g_overlay = nullptr;
         if (g_memDc) DeleteDC(g_memDc);
         g_memDc = nullptr;
+        UnregisterClassW(wc.lpszClassName, inst);
         SetEvent(g_ready);
         return 0;
     }
+    g_overlayReady.store(true, std::memory_order_release);
     SetEvent(g_ready);
 
     LONGLONG lastDraw = -1000;
@@ -1055,7 +1093,8 @@ static DWORD WINAPI RenderThread(void*) {
             lastAliveCheck = now;
             // A drag ends when the mouse button comes up. Don't depend on the drag window:
             // some apps don't keep one around, and screenshots can briefly disturb it.
-            if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0) {
+            // Checking both buttons covers swapped buttons and Explorer's right-button drags.
+            if (((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) == 0) {
                 EndSession();
                 ownerSession = false;
             }
@@ -1143,6 +1182,8 @@ static BOOL CALLBACK StartOnce(PINIT_ONCE, PVOID, PVOID*) {
     g_sessionActive = false;
     g_wasSyncHidden = false;
     g_mon = nullptr;
+    g_pxPerCm = 0;
+    g_overlayReady.store(false, std::memory_order_relaxed);
     g_gap.store(FRAME_GAP_MS, std::memory_order_relaxed);
     g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -1150,7 +1191,7 @@ static BOOL CALLBACK StartOnce(PINIT_ONCE, PVOID, PVOID*) {
     g_thread = CreateThread(nullptr, 0, RenderThread, nullptr, 0, nullptr);
     if (!g_thread) return TRUE;
     WaitForSingleObject(g_ready, 5000);
-    g_started.store(true, std::memory_order_release);
+    g_started.store(g_overlayReady.load(std::memory_order_acquire), std::memory_order_release);
     return TRUE;
 }
 
@@ -1205,7 +1246,7 @@ void Wh_ModUninit() {
     g_started.store(false, std::memory_order_release);
     if (g_wake) SetEvent(g_wake);
     if (g_thread) {
-        WaitForSingleObject(g_thread, 5000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
