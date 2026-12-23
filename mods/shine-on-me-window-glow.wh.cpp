@@ -694,7 +694,23 @@ static HWINEVENTHOOK g_foregroundHook = nullptr;
 static HWINEVENTHOOK g_showHook = nullptr;
 static UINT g_updateIntervalMs = 16;
 static int g_glowExtent = 24;
+static int g_baseGlowExtent = 24;
+static UINT g_lastDpi = 0;
+
+using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
+
+static UINT GetWindowDpiCompat(HWND hwnd) {
+    static auto getDpiForWindow = reinterpret_cast<GetDpiForWindowFn>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+
+    if (!getDpiForWindow)
+        return 96;
+
+    UINT dpi = getDpiForWindow(hwnd);
+    return dpi != 0 ? dpi : 96;
+}
 static float g_cornerRadius = 8.0f;
+static float g_baseCornerRadius = 8.0f;
 static int g_intensity = 100;
 static int g_glowStyle = 2; // 0 = soft, 1 = balanced, 2 = neon
 static int g_softness = 7;
@@ -1085,12 +1101,13 @@ static void LoadSettings() {
     }
     g_animationSpeed=std::clamp(Wh_GetIntSetting(L"AnimationSpeed"),10,100);
     g_intensity=std::clamp(Wh_GetIntSetting(L"Intensity"),0,200);
-    g_glowExtent=std::clamp(Wh_GetIntSetting(L"GlowSize"),8,60);
+    g_baseGlowExtent=std::clamp(Wh_GetIntSetting(L"GlowSize"),8,60);
     g_softness=std::clamp(Wh_GetIntSetting(L"Softness"),2,20);
     g_opacity=std::clamp(Wh_GetIntSetting(L"Opacity"),10,100);
-    g_cornerRadius=static_cast<float>(std::clamp(Wh_GetIntSetting(L"CornerRadius"),0,32));
+    g_baseCornerRadius=static_cast<float>(std::clamp(Wh_GetIntSetting(L"CornerRadius"),0,32));
     g_updateIntervalMs=static_cast<UINT>(std::clamp(Wh_GetIntSetting(L"UpdateInterval"),16,100));
     g_showWhenMaximized = Wh_GetIntSetting(L"ShowWhenMaximized") != 0;
+    g_lastDpi = 0;
 }
 
 static void HideOverlay() {
@@ -1483,6 +1500,15 @@ static void UpdateGlow() {
         }
     }
     target = root;
+
+    UINT targetDpi = GetWindowDpiCompat(target);
+
+    const bool dpiChanged = (targetDpi != g_lastDpi);
+    g_lastDpi = targetDpi;
+
+    g_glowExtent = std::max(1, MulDiv(g_baseGlowExtent, targetDpi, 96));
+    g_cornerRadius = g_baseCornerRadius * targetDpi / 96.0f;
+
     if (IsExcludedWindow(target) || IsFullScreenWindow(target)) {
         HideOverlay();
         return;
@@ -1516,7 +1542,7 @@ static void UpdateGlow() {
     // While the user is dragging/resizing, do not regenerate the expensive
     // per-pixel glow bitmap on every 16 ms timer tick. Move the cached layered
     // window directly; rebuild only if the actual dimensions changed.
-    if (g_isMovingOrSizing && g_isShown && target == g_lastTarget &&
+    if (!dpiChanged && g_isMovingOrSizing && g_isShown && target == g_lastTarget &&
         g_hasLastRect && maximized == g_lastWasMaximized) {
         const int width = rect.right - rect.left;
         const int height = rect.bottom - rect.top;
