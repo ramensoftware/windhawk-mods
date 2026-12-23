@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              lock-screen-video-player
 // @name            Lock Screen Video Player
-// @description     Hardware-accelerated 60 FPS video wallpaper player + HTC Sense Flip Clock, media controls, and 3D Weather/Telemetry HUD for Windows 11 Lock Screen
+// @description     Hardware-accelerated 60 FPS video wallpaper player, HTC Sense Flip Clock, 3D Weather HUD — compatible with Lock Screen Clock Styler
 // @version         1.0.0
 // @author          C0dmax
 // @github          https://github.com/C0dmax
@@ -14,6 +14,8 @@
 // ==WindhawkModReadme==
 /*
 # Lock Screen Video Player
+
+> **Full Compatibility with [Lock Screen Clock Styler](https://windhawk.net/mods/lock-screen-clock-styler):** The video layer renders strictly underneath `LockApp.exe`'s XAML clock & widget layer, automatically hiding our built-in Flip Clock when `Lock Screen Clock Styler` is active so you can enjoy 60 FPS video + Weather HUD alongside your custom clocks with zero overlap.
 
 All-in-one **Windows 11 Lock Screen Video Player** with an integrated **HTC Sense / Frutiger Aero** thick-glass Flip Clock, interactive media controls, and 3D Weather & System Telemetry HUD — completely standalone with zero external scripts.
 
@@ -29,12 +31,15 @@ All-in-one **Windows 11 Lock Screen Video Player** with an integrated **HTC Sens
   - **Minimal Player Bar:** compact bottom capsule (`Prev / Play / Next`, seek bar, timer, mute & volume) that auto-dims after 3s of mouse inactivity and wakes on movement.
   - **Clean Ambient:** pure full-screen video wallpaper with all UI hidden and audio muted.
 - **HTC Sense Flip Clock & Media Controls:** animated flip-digit tiles, native locale date, keyboard layout & `CAPS` lock indicators, clickable seek bar, volume slider, and media buttons directly on the lock screen.
-- **3D Weather & Live Glass Effects:** when **Full HUD** and **Show HTC Weather & Telemetry HUD** are enabled, auto-downloads 3D HTC Sense weather icons (`raw.githubusercontent.com/iamBiB/lovelace-htc-flipclock-weather`), fetches live weather & 4-hour forecast via Open-Meteo (on startup, on settings change, and every 15 minutes while the lock screen is visible; if **Weather location** is empty, resolves approximate coordinates via `http://ip-api.com/json/?fields=lat,lon,city` over plain HTTP), adapts day/night glass tint, and animates raindrops, lightning, snow, wind, and stars on the glass. In **Minimal Player Bar** or **Clean Ambient** modes (or when Weather HUD is disabled), zero network or GPU telemetry requests are made.
+- **3D Weather & Live Glass Effects:** when **Full HUD** and **Show HTC Weather & Telemetry HUD** are enabled, auto-downloads 3D HTC Sense weather icons (`raw.githubusercontent.com/iamBiB/lovelace-htc-flipclock-weather`), fetches live weather & 4-hour forecast via Open-Meteo (on startup, on settings change, and every 15 minutes while the lock screen is visible; if **Weather location** is empty, resolves approximate coordinates via `http://ip-api.com/json/?fields=lat,lon,city` over plain HTTP), adapts day/night glass tint, and animates raindrops, lightning, snow, wind, and stars on the glass (left-click the weather icon to replay the current weather effect, or right-click to preview all 10 weather scenes with an 8s auto-revert). In **Minimal Player Bar** or **Clean Ambient** modes (or when Weather HUD is disabled), zero network or GPU telemetry requests are made.
 - **PC Telemetry & Flexible Layout:** live GPU load/temp, RAM usage, battery status, and network pills. Independently toggle Video, Clock, or Weather HUD, swap Left/Right corners, or move widgets to the Top.
 - **Diagnostic Logging:** optional rolling log (disabled by default, max 2 MB) saved inside the mod storage folder (`Logs\lsvp_debug.log`) for easy bug reporting.
 
 ## Why a Unified Mod?
 While separate mods exist for lock screen video wallpapers or clock styles alone, **Lock Screen Video Player** is built as a single integrated media-HUD experience inside `LockApp.exe`: the video player, interactive on-screen seek/playlist controls, per-video resume, HTC Sense Flip Clock, 3D Weather with live glass animations, and system telemetry share one unified visual language, adaptive day/night glass tint, and `Full HUD / Minimal Player Bar / Clean Ambient` mode switcher.
+
+## Compatibility
+- **[Lock Screen Clock Styler](https://windhawk.net/mods/lock-screen-clock-styler):** Our video layer (`ZIndex = 0`) sits strictly below `WindhawkMacosGlassClockContainer` (`ZIndex = 15`) and all `LockApp.exe` XAML widgets. By default (`Lock Screen Clock Styler compatibility = Auto`), our built-in HTC Flip Clock hides automatically whenever `Lock Screen Clock Styler` is active — or you can set it to **Always** (background-only / Styler mode) or **Off** in mod settings.
 
 ## Setup
 1. Open Explorer or `Win + R` and navigate to:
@@ -75,6 +80,13 @@ While separate mods exist for lock screen video wallpapers or clock styles alone
 - showClock: true
   $name: Show HTC Flip Clock & Media Controls
   $description: Display the volumetric HTC Sense Flip Clock and player controls.
+- clockStylerCompat: auto
+  $name: Lock Screen Clock Styler compatibility
+  $description: Automatically hide the built-in HTC Flip Clock (keeping video + Weather HUD) when Lock Screen Clock Styler is active, or force Background/Styler mode.
+  $options:
+  - auto: Auto-detect Lock Screen Clock Styler (Recommended)
+  - always: Always hide built-in Flip Clock (Background / Styler mode)
+  - off: Off (Keep built-in Flip Clock)
 - showHud: true
   $name: Show HTC Weather & Telemetry HUD
   $description: Display 3D weather, hourly forecast, rain alert, and GPU/RAM/Battery/Network pills.
@@ -163,6 +175,8 @@ While separate mods exist for lock screen video wallpapers or clock styles alone
 #include <atomic>
 #include <cwchar>
 #include <mutex>
+#include <optional>
+#include <sddl.h>
 #include <string>
 #include <vector>
 #include <cstdarg>
@@ -201,7 +215,11 @@ std::atomic<bool> g_isLockProcess{false};
 
 // Accessed only on LockApp's UI thread
 [[clang::no_destroy]] wuxc::MediaPlayerElement g_mediaElement{nullptr};
+[[clang::no_destroy]] wuxc::Border g_videoBlackBg{nullptr};
+[[clang::no_destroy]] wuxc::Border g_videoFadeOverlay{nullptr};
 [[clang::no_destroy]] wmp::MediaPlayer g_mediaPlayer{nullptr};
+[[clang::no_destroy]] wuxma::Storyboard g_videoFadeSb{nullptr};
+std::atomic<bool> g_videoFadeInPending{false};
 winrt::event_token g_mediaOpenedToken{};
 winrt::event_token g_mediaFailedToken{};
 winrt::event_token g_mediaEndedToken{};
@@ -209,6 +227,7 @@ ULONGLONG g_lastPosSaveTick = 0;
 std::mutex g_seekMutex;
 int64_t g_pendingSeekTicks = 0;
 std::wstring g_pendingSeekPath;
+std::wstring g_activeMediaPath;
 std::atomic<bool> g_mediaOpenedOk{false};
 std::wstring g_loadedPath;
 std::wstring g_lastVideoPathSetting;
@@ -240,9 +259,49 @@ struct SavedPanelBg {
     winrt::weak_ref<wuxc::Panel> panel;
     wuxm::Brush origBg{nullptr};
 };
-[[clang::no_destroy]] std::vector<SavedOpacity> g_savedOpacities;
-[[clang::no_destroy]] std::vector<SavedVisibility> g_savedVisibilities;
-[[clang::no_destroy]] std::vector<SavedPanelBg> g_savedPanelBgs;
+std::vector<SavedOpacity> g_savedOpacities;
+std::vector<SavedVisibility> g_savedVisibilities;
+[[clang::no_destroy]] std::optional<std::vector<SavedPanelBg>> g_savedPanelBgs;
+
+const std::wstring& GetUserSidSuffix() {
+    static std::wstring s_suffix;
+    static bool s_init = false;
+    if (!s_init) {
+        s_init = true;
+        HANDLE hTok = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hTok)) {
+            DWORD len = 0;
+            GetTokenInformation(hTok, TokenUser, nullptr, 0, &len);
+            if (len > 0) {
+                std::vector<BYTE> buf(len);
+                if (GetTokenInformation(hTok, TokenUser, buf.data(), len, &len)) {
+                    auto* tu = reinterpret_cast<TOKEN_USER*>(buf.data());
+                    LPWSTR sidStr = nullptr;
+                    if (ConvertSidToStringSidW(tu->User.Sid, &sidStr) && sidStr) {
+                        s_suffix = L"_";
+                        s_suffix += sidStr;
+                        LocalFree(sidStr);
+                    }
+                }
+            }
+            CloseHandle(hTok);
+        }
+    }
+    return s_suffix;
+}
+
+std::wstring UserScopedFile(const wchar_t* stem, const wchar_t* ext) {
+    std::wstring res = stem;
+    res += GetUserSidSuffix();
+    res += ext;
+    return res;
+}
+
+std::wstring UserScopedVal(const wchar_t* name) {
+    std::wstring res = name;
+    res += GetUserSidSuffix();
+    return res;
+}
 
 void LoadSettings() {
     auto rawPath = WindhawkUtils::StringSetting::make(L"videoPath");
@@ -261,14 +320,18 @@ void LoadSettings() {
     bool remPos = Wh_GetIntSetting(L"rememberPosPerVideo") != 0;
 
     int muteInt = mute ? 1 : 0;
-    if (Wh_GetIntValue(L"lsvp_cfg_mute", -1) != muteInt) {
-        Wh_SetIntValue(L"lsvp_cfg_mute", muteInt);
-        Wh_SetIntValue(L"lsvp_mute", muteInt);
+    std::wstring cfgMuteKey = UserScopedVal(L"lsvp_cfg_mute");
+    std::wstring muteKey = UserScopedVal(L"lsvp_mute");
+    if (Wh_GetIntValue(cfgMuteKey.c_str(), -1) != muteInt) {
+        Wh_SetIntValue(cfgMuteKey.c_str(), muteInt);
+        Wh_SetIntValue(muteKey.c_str(), muteInt);
         g_applyMuteFromSettings.store(true, std::memory_order_release);
     }
-    if (Wh_GetIntValue(L"lsvp_cfg_volume", -1) != vol) {
-        Wh_SetIntValue(L"lsvp_cfg_volume", vol);
-        Wh_SetIntValue(L"lsvp_volume", vol);
+    std::wstring cfgVolKey = UserScopedVal(L"lsvp_cfg_volume");
+    std::wstring volKey = UserScopedVal(L"lsvp_volume");
+    if (Wh_GetIntValue(cfgVolKey.c_str(), -1) != vol) {
+        Wh_SetIntValue(cfgVolKey.c_str(), vol);
+        Wh_SetIntValue(volKey.c_str(), vol);
         g_applyVolFromSettings.store(true, std::memory_order_release);
     }
 
@@ -445,7 +508,7 @@ std::string ReadWholeTextFileUtf8(const std::wstring& fpath) {
 
 void SavePerVideoPosition(const std::wstring& path, int64_t ticks) {
     if (path.empty()) return;
-    std::wstring dbPath = GetModStorageFile(L"video_positions.txt");
+    std::wstring dbPath = GetModStorageFile(UserScopedFile(L"video_positions", L".txt").c_str());
     if (dbPath.empty()) return;
 
     int u8len = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr, 0, nullptr, nullptr);
@@ -495,7 +558,7 @@ void SavePerVideoPosition(const std::wstring& path, int64_t ticks) {
 
 int64_t LoadPerVideoPosition(const std::wstring& path) {
     if (path.empty()) return 0;
-    std::wstring dbPath = GetModStorageFile(L"video_positions.txt");
+    std::wstring dbPath = GetModStorageFile(UserScopedFile(L"video_positions", L".txt").c_str());
     std::string raw = ReadWholeTextFileUtf8(dbPath);
     if (raw.empty()) return 0;
 
@@ -529,7 +592,7 @@ void SaveVideoPosition() {
         int64_t ticks = g_mediaPlayer.PlaybackSession().Position().count();
         if (ticks < 0) ticks = 0;
         SavePerVideoPosition(g_loadedPath, ticks);
-        std::wstring posPath = GetModStorageFile(L"last_video.txt");
+        std::wstring posPath = GetModStorageFile(UserScopedFile(L"last_video", L".txt").c_str());
         if (posPath.empty()) return;
         std::string payload;
         int u8len = WideCharToMultiByte(CP_UTF8, 0, g_loadedPath.c_str(), -1, nullptr, 0, nullptr, nullptr);
@@ -552,7 +615,7 @@ void SaveVideoPosition() {
 int64_t LoadSavedVideoPosition(const std::wstring& path) {
     int64_t perVid = LoadPerVideoPosition(path);
     if (perVid > 0) return perVid;
-    std::wstring posPath = GetModStorageFile(L"last_video.txt");
+    std::wstring posPath = GetModStorageFile(UserScopedFile(L"last_video", L".txt").c_str());
     if (posPath.empty()) return 0;
     HANDLE hFile = CreateFileW(posPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) return 0;
@@ -580,7 +643,7 @@ int64_t LoadSavedVideoPosition(const std::wstring& path) {
 }
 
 std::wstring LoadSavedLastVideoPath() {
-    std::wstring posPath = GetModStorageFile(L"last_video.txt");
+    std::wstring posPath = GetModStorageFile(UserScopedFile(L"last_video", L".txt").c_str());
     if (posPath.empty()) return L"";
     HANDLE hFile = CreateFileW(posPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) return L"";
@@ -702,11 +765,12 @@ void HideStaticWallpaperImages(wux::DependencyObject const& node, int depth) {
                 }
             } else if (auto panel = node.try_as<wuxc::Panel>()) {
                 if (panel.Background() && panel.Background().try_as<wuxm::ImageBrush>()) {
+                    if (!g_savedPanelBgs) g_savedPanelBgs.emplace();
                     bool tracked = false;
-                    for (const auto& s : g_savedPanelBgs) {
+                    for (const auto& s : *g_savedPanelBgs) {
                         if (auto g = s.panel.get(); g && g == panel) { tracked = true; break; }
                     }
-                    if (!tracked) g_savedPanelBgs.push_back({winrt::make_weak(panel), panel.Background()});
+                    if (!tracked) g_savedPanelBgs->push_back({winrt::make_weak(panel), panel.Background()});
                     panel.Background(wuxm::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));
                 }
             }
@@ -803,12 +867,16 @@ void EnsureVideoAttached(wux::UIElement const& content) {
             g_mediaPlayer.AutoPlay(true);
             g_mediaOpenedToken = g_mediaPlayer.MediaOpened([](wmp::MediaPlayer const& sender, winrt::Windows::Foundation::IInspectable const&) {
                 g_mediaOpenedOk.store(true, std::memory_order_release);
+                g_videoFadeInPending.store(true, std::memory_order_release);
                 AppLog(L"PLAYER", L"MediaOpened OK");
                 int64_t seekTicks = 0;
                 {
                     std::lock_guard<std::mutex> lock(g_seekMutex);
-                    seekTicks = g_pendingSeekTicks;
+                    if (!g_pendingSeekPath.empty() && _wcsicmp(g_pendingSeekPath.c_str(), g_activeMediaPath.c_str()) == 0) {
+                        seekTicks = g_pendingSeekTicks;
+                    }
                     g_pendingSeekTicks = 0;
+                    g_pendingSeekPath.clear();
                 }
                 if (seekTicks > 0) {
                     try {
@@ -840,16 +908,69 @@ void EnsureVideoAttached(wux::UIElement const& content) {
             g_mediaElement.IsHitTestVisible(false);
             g_mediaElement.AreTransportControlsEnabled(false);
             g_mediaElement.SetMediaPlayer(g_mediaPlayer);
+            wuxc::Canvas::SetZIndex(g_mediaElement, 0);
+        }
+
+        if (!g_videoBlackBg) {
+            g_videoBlackBg = wuxc::Border();
+            g_videoBlackBg.Name(L"WindhawkLockVideoBlackBg");
+            g_videoBlackBg.Background(wuxm::SolidColorBrush(winrt::Windows::UI::ColorHelper::FromArgb(0xFF, 0x00, 0x00, 0x00)));
+            g_videoBlackBg.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+            g_videoBlackBg.VerticalAlignment(wux::VerticalAlignment::Stretch);
+            g_videoBlackBg.IsHitTestVisible(false);
+            wuxc::Canvas::SetZIndex(g_videoBlackBg, 0);
+        }
+        if (!g_videoFadeOverlay) {
+            g_videoFadeOverlay = wuxc::Border();
+            g_videoFadeOverlay.Name(L"WindhawkLockVideoFade");
+            g_videoFadeOverlay.Background(wuxm::SolidColorBrush(winrt::Windows::UI::ColorHelper::FromArgb(0xFF, 0x00, 0x00, 0x00)));
+            g_videoFadeOverlay.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+            g_videoFadeOverlay.VerticalAlignment(wux::VerticalAlignment::Stretch);
+            g_videoFadeOverlay.IsHitTestVisible(false);
+            g_videoFadeOverlay.Opacity(0.0);
+            wuxc::Canvas::SetZIndex(g_videoFadeOverlay, 0);
+        }
+
+        auto animateVideoOpacity = [](double targetOverlayOp, int durMs) {
+            if (!g_videoFadeOverlay) return;
+            try {
+                if (g_videoFadeSb) {
+                    g_videoFadeSb.Stop();
+                    g_videoFadeSb = nullptr;
+                }
+                double fromOp = g_videoFadeOverlay.Opacity();
+                wuxma::DoubleAnimation anim;
+                anim.From(fromOp);
+                anim.To(targetOverlayOp);
+                anim.Duration(wux::DurationHelper::FromTimeSpan(wf::TimeSpan{static_cast<int64_t>(durMs) * 10000LL}));
+                wuxma::SineEase ease;
+                ease.EasingMode(wuxma::EasingMode::EaseInOut);
+                anim.EasingFunction(ease);
+                wuxma::Storyboard sb;
+                wuxma::Storyboard::SetTarget(anim, g_videoFadeOverlay);
+                wuxma::Storyboard::SetTargetProperty(anim, L"Opacity");
+                sb.Children().Append(anim);
+                g_videoFadeSb = sb;
+                sb.Begin();
+            } catch (...) {}
+        };
+
+        if (g_videoFadeInPending.exchange(false, std::memory_order_acq_rel)) {
+            animateVideoOpacity(0.0, 280);
         }
 
         auto loadVideo = [&](const std::wstring& targetPath, bool restoreSavedPos) {
             if (_wcsicmp(g_failedOpenPath.c_str(), targetPath.c_str()) == 0) {
                 return;
             }
+            if (!g_loadedPath.empty() && _wcsicmp(g_loadedPath.c_str(), targetPath.c_str()) != 0) {
+                animateVideoOpacity(1.0, 140);
+            }
             {
                 std::lock_guard<std::mutex> lock(g_seekMutex);
                 g_pendingSeekPath = targetPath;
                 g_pendingSeekTicks = restoreSavedPos ? LoadSavedVideoPosition(targetPath) : 0;
+                g_activeMediaPath = targetPath;
             }
             g_mediaOpenedOk.store(false, std::memory_order_release);
             std::wstring msAppData = TryConvertLocalStateToMsAppData(targetPath);
@@ -869,6 +990,9 @@ void EnsureVideoAttached(wux::UIElement const& content) {
                     g_failedOpenPath.clear();
                     AppLog(L"PLAYER", L"Loaded via stream: %s", targetPath.c_str());
                 } else {
+                    std::lock_guard<std::mutex> lock(g_seekMutex);
+                    g_pendingSeekTicks = 0;
+                    g_pendingSeekPath.clear();
                     g_failedOpenPath = targetPath;
                 }
             }
@@ -876,14 +1000,14 @@ void EnsureVideoAttached(wux::UIElement const& content) {
 
         bool dirty = g_settingsDirty.exchange(false, std::memory_order_acq_rel);
         if (dirty || g_loadedPath.empty()) {
-            g_failedOpenPath.clear();
+            if (dirty) g_failedOpenPath.clear();
             bool applyMute = g_applyMuteFromSettings.exchange(false, std::memory_order_acq_rel);
             bool applyVol = g_applyVolFromSettings.exchange(false, std::memory_order_acq_rel);
             if (!g_liveAudioInit || applyMute) {
-                g_liveMute = Wh_GetIntValue(L"lsvp_mute", mute ? 1 : 0) != 0;
+                g_liveMute = Wh_GetIntValue(UserScopedVal(L"lsvp_mute").c_str(), mute ? 1 : 0) != 0;
             }
             if (!g_liveAudioInit || applyVol) {
-                g_liveVolume = Wh_GetIntValue(L"lsvp_volume", volume);
+                g_liveVolume = Wh_GetIntValue(UserScopedVal(L"lsvp_volume").c_str(), volume);
                 if (g_liveVolume < 0) g_liveVolume = 0;
                 if (g_liveVolume > 100) g_liveVolume = 100;
             }
@@ -1026,7 +1150,14 @@ void EnsureVideoAttached(wux::UIElement const& content) {
                             }
                         }
                     }
+                    if (g_videoBlackBg && !wuxm::VisualTreeHelper::GetParent(g_videoBlackBg)) {
+                        children.InsertAt(insertIdx, g_videoBlackBg);
+                        insertIdx++;
+                    }
                     children.InsertAt(insertIdx, g_mediaElement);
+                    if (g_videoFadeOverlay && !wuxm::VisualTreeHelper::GetParent(g_videoFadeOverlay)) {
+                        children.InsertAt(insertIdx + 1, g_videoFadeOverlay);
+                    }
                     Wh_Log(L"Attached MediaPlayerElement at LockRootGrid[%u / %u]", insertIdx, children.Size());
                 }
             }
@@ -1072,7 +1203,8 @@ bool g_showHud = true;
 bool g_swapWidgets = false;
 bool g_topWidgets = false;
 std::wstring g_hudMode = L"full";
-std::atomic<bool> g_htcSettingsDirty{true};
+std::wstring g_clockStylerCompat = L"auto";
+bool g_clockStylerDetected = false;
 [[clang::no_destroy]] wuxc::Border g_minimalBar{nullptr};
 [[clang::no_destroy]] wuxc::Button g_minPrevBtn{nullptr};
 [[clang::no_destroy]] wuxc::Button g_minPlayBtn{nullptr};
@@ -1102,7 +1234,6 @@ bool g_minSyncingUi = false;
 [[clang::no_destroy]] wuxc::Border g_clockProgressFill{nullptr};
 [[clang::no_destroy]] wuxc::Border g_clockVolumeFill{nullptr};
 [[clang::no_destroy]] wuxs::Ellipse g_clockVolumeThumb{nullptr};
-[[clang::no_destroy]] wuxc::TextBlock g_clockTimeTb{nullptr};
 bool g_lastMuteUi = false;
 bool g_muteUiInit = false;
 bool g_lastPausedUi = false;
@@ -1119,7 +1250,7 @@ struct FlipTileParts {
     wuxma::Storyboard flipSb{nullptr};
     std::wstring currentText;
 };
-[[clang::no_destroy]] std::vector<FlipTileParts> g_clockFlipTiles;
+[[clang::no_destroy]] std::optional<std::vector<FlipTileParts>> g_clockFlipTiles;
 std::atomic<int> g_lastMinute{-1};
 int64_t g_lastDurSec = 0;
 ULONGLONG g_lastMediaTick = 0;
@@ -1130,19 +1261,20 @@ ULONGLONG g_lastMediaTick = 0;
 [[clang::no_destroy]] wuxma::Storyboard g_hudWeatherSb{nullptr};
 ULONGLONG g_lastAutoWeatherTick = 0;
 ULONGLONG g_hudFirstSeenTick = 0;
-bool g_lockWinWasVisible = false;
 int g_hudTempC = 15;
 int g_hudWindKmh = 5;
 std::wstring g_hudRealRainText;
 [[clang::no_destroy]] wuxc::Image g_hudHeroIcon{nullptr};
+[[clang::no_destroy]] wuxc::Image g_hudRainIcon{nullptr};
+std::wstring g_hudRainIconName;
 std::wstring g_hudHeroIconName;
-[[clang::no_destroy]] std::vector<wuxc::Image> g_hudHourIcons;
+[[clang::no_destroy]] std::optional<std::vector<wuxc::Image>> g_hudHourIcons;
 std::vector<std::wstring> g_hudHourIconNames;
-[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudHourTimes;
-[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudHourTemps;
-[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudHourProbs;
-[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudTelemetryTexts;
-[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudLines;
+[[clang::no_destroy]] std::optional<std::vector<wuxc::TextBlock>> g_hudHourTimes;
+[[clang::no_destroy]] std::optional<std::vector<wuxc::TextBlock>> g_hudHourTemps;
+[[clang::no_destroy]] std::optional<std::vector<wuxc::TextBlock>> g_hudHourProbs;
+[[clang::no_destroy]] std::optional<std::vector<wuxc::TextBlock>> g_hudTelemetryTexts;
+[[clang::no_destroy]] std::optional<std::vector<wuxc::TextBlock>> g_hudLines;
 ULONGLONG g_lastHudTick = 0;
 int g_sunriseMin = 6 * 60 + 15;
 int g_sunsetMin = 18 * 60 + 30;
@@ -1167,6 +1299,10 @@ void LoadHtcSettings() {
     if (modeStr != L"full" && modeStr != L"minimal" && modeStr != L"clean") modeStr = L"full";
     bool clean = (modeStr == L"clean");
 
+    auto compatSetting = WindhawkUtils::StringSetting::make(L"clockStylerCompat");
+    std::wstring compatStr = (*compatSetting.get()) ? compatSetting.get() : L"auto";
+    if (compatStr != L"auto" && compatStr != L"always" && compatStr != L"off") compatStr = L"auto";
+
     {
         std::lock_guard<std::mutex> lock(g_htcSettingsMutex);
         g_showClock = showClock;
@@ -1176,10 +1312,10 @@ void LoadHtcSettings() {
         g_swapWidgets = swapW;
         g_topWidgets = topW;
         g_hudMode = std::move(modeStr);
+        g_clockStylerCompat = std::move(compatStr);
     }
     g_cleanNoSound.store(clean, std::memory_order_relaxed);
     g_lastMinute.store(-1, std::memory_order_relaxed);
-    g_htcSettingsDirty.store(true, std::memory_order_release);
 }
 
 void HideDefaultClockAndWidgets(wux::DependencyObject const& node, int depth, bool hide) {
@@ -1187,7 +1323,9 @@ void HideDefaultClockAndWidgets(wux::DependencyObject const& node, int depth, bo
     wux::Visibility targetVis = hide ? wux::Visibility::Collapsed : wux::Visibility::Visible;
     if (auto fe = node.try_as<wux::FrameworkElement>()) {
         std::wstring name = fe.Name().c_str();
-        if (name == kClockCardName || name == kHudCardName || name == L"WindhawkLockVideoBg") {
+        if (name == kClockCardName || name == kHudCardName || name == L"WindhawkLockVideoBg" ||
+            name == L"WindhawkLockVideoBlackBg" || name == L"WindhawkLockVideoFade" ||
+            name == L"WindhawkMacosGlassClockContainer") {
             return;
         }
         if (name == L"LockScreenClock" ||
@@ -1217,7 +1355,6 @@ void HideDefaultClockAndWidgets(wux::DependencyObject const& node, int depth, bo
             name == L"LockScreenWidgets" ||
             name == L"AlarmPanel" ||
             name == L"WidgetsPanel" ||
-            name == L"WindhawkMacosGlassClockContainer" ||
             name.find(L"Media") != std::wstring::npos ||
             name.find(L"Smtc") != std::wstring::npos)) {
             if (fe.Visibility() != wux::Visibility::Collapsed) {
@@ -1477,13 +1614,13 @@ std::wstring ReadPlayingVideoTitle() {
 
 bool ReadLocalMuteState() {
     if (g_liveAudioInit) return g_liveMute;
-    return Wh_GetIntValue(L"lsvp_mute", Wh_GetIntSetting(L"mute") != 0 ? 1 : 0) != 0;
+    return Wh_GetIntValue(UserScopedVal(L"lsvp_mute").c_str(), Wh_GetIntSetting(L"mute") != 0 ? 1 : 0) != 0;
 }
 
 void WriteLocalMuteState(bool muted) {
     g_liveMute = muted;
     g_liveAudioInit = true;
-    Wh_SetIntValue(L"lsvp_mute", muted ? 1 : 0);
+    Wh_SetIntValue(UserScopedVal(L"lsvp_mute").c_str(), muted ? 1 : 0);
     if (g_mediaPlayer) {
         try {
             g_mediaPlayer.IsMuted(g_cleanNoSound.load(std::memory_order_relaxed) ? true : muted);
@@ -1496,7 +1633,7 @@ void WriteLocalVolumeState(int vol) {
     if (vol > 100) vol = 100;
     g_liveVolume = vol;
     g_liveAudioInit = true;
-    Wh_SetIntValue(L"lsvp_volume", vol);
+    Wh_SetIntValue(UserScopedVal(L"lsvp_volume").c_str(), vol);
     if (g_mediaPlayer) {
         try { g_mediaPlayer.Volume(static_cast<double>(vol) / 100.0); } catch (...) {}
     }
@@ -1504,7 +1641,7 @@ void WriteLocalVolumeState(int vol) {
 
 int ReadLocalVolumeState() {
     if (g_liveAudioInit) return g_liveVolume;
-    int v = Wh_GetIntValue(L"lsvp_volume", Wh_GetIntSetting(L"volume"));
+    int v = Wh_GetIntValue(UserScopedVal(L"lsvp_volume").c_str(), Wh_GetIntSetting(L"volume"));
     if (v < 0) v = 0;
     if (v > 100) v = 100;
     return v;
@@ -1607,8 +1744,8 @@ std::wstring FormatMediaDuration(int64_t sec) {
 }
 
 void TriggerFlipAnimation(size_t tileIdx, const std::wstring& newD) {
-    if (tileIdx >= g_clockFlipTiles.size()) return;
-    FlipTileParts& parts = g_clockFlipTiles[tileIdx];
+    if (!g_clockFlipTiles || tileIdx >= g_clockFlipTiles->size()) return;
+    FlipTileParts& parts = (*g_clockFlipTiles)[tileIdx];
     if (!parts.topTb || !parts.botTb || !parts.flapGrid || !parts.flapProj) return;
     std::wstring oldD = parts.currentText;
     parts.currentText = newD;
@@ -1683,13 +1820,13 @@ void TriggerFlipAnimation(size_t tileIdx, const std::wstring& newD) {
                 sb2.Completed([parts, tileIdx, newD](winrt::Windows::Foundation::IInspectable const&, winrt::Windows::Foundation::IInspectable const&) {
                     parts.botTb.Text(newD);
                     parts.flapGrid.Visibility(wux::Visibility::Collapsed);
-                    if (tileIdx < g_clockFlipTiles.size()) g_clockFlipTiles[tileIdx].flipSb = nullptr;
+                    if (g_clockFlipTiles && tileIdx < g_clockFlipTiles->size()) (*g_clockFlipTiles)[tileIdx].flipSb = nullptr;
                 });
-                if (tileIdx < g_clockFlipTiles.size()) g_clockFlipTiles[tileIdx].flipSb = sb2;
+                if (g_clockFlipTiles && tileIdx < g_clockFlipTiles->size()) (*g_clockFlipTiles)[tileIdx].flipSb = sb2;
                 sb2.Begin();
             } catch (...) {}
         });
-        if (tileIdx < g_clockFlipTiles.size()) g_clockFlipTiles[tileIdx].flipSb = sb1;
+        if (g_clockFlipTiles && tileIdx < g_clockFlipTiles->size()) (*g_clockFlipTiles)[tileIdx].flipSb = sb1;
         sb1.Begin();
     } catch (...) {
         parts.topTb.Text(newD);
@@ -1779,6 +1916,19 @@ int ParseFirstInt(const std::wstring& s) {
 }
 
 int ParseWindKmh(const std::wstring& s) {
+    size_t bullet = s.find(L"\u2022");
+    if (bullet != std::wstring::npos) {
+        size_t i = bullet + 1;
+        while (i < s.size() && (s[i] < L'0' || s[i] > L'9')) i++;
+        if (i < s.size()) {
+            int val = 0;
+            while (i < s.size() && s[i] >= L'0' && s[i] <= L'9') {
+                val = val * 10 + (s[i] - L'0');
+                i++;
+            }
+            return val;
+        }
+    }
     size_t pos = s.find(L"km/h");
     if (pos == std::wstring::npos) pos = s.find(L"\u043A\u043C/\u0447");
     if (pos == std::wstring::npos) return 0;
@@ -1821,9 +1971,17 @@ void TriggerWeatherEffect(const std::wstring& iconName, bool isPulse = false, bo
                           bool windOverlay = false, bool coldOverlay = false, bool hotOverlay = false) {
     if (!g_hudAnimCanvas) return;
     try {
+        if (g_videoFadeSb) {
+            g_videoFadeSb.Stop();
+            g_videoFadeSb = nullptr;
+        }
+        g_videoFadeInPending.store(false, std::memory_order_relaxed);
         if (g_hudWeatherSb) {
             g_hudWeatherSb.Stop();
             g_hudWeatherSb = nullptr;
+        }
+        if (g_hudHeroIcon) {
+            g_hudHeroIcon.RenderTransform(nullptr);
         }
         g_hudAnimCanvas.Children().Clear();
 
@@ -2058,17 +2216,12 @@ void TriggerWeatherEffect(const std::wstring& iconName, bool isPulse = false, bo
 
             wuxma::DoubleAnimation sf;
             sf.From(0.0); sf.To(0.16); sf.AutoReverse(true);
+            wuxma::SineEase se; se.EasingMode(wuxma::EasingMode::EaseInOut);
+            sf.EasingFunction(se);
             sf.Duration(wux::DurationHelper::FromTimeSpan(wf::TimeSpan{37500000LL}));
             wuxma::Storyboard::SetTarget(sf, sunnyOverlay);
             wuxma::Storyboard::SetTargetProperty(sf, L"Opacity");
             sb.Children().Append(sf);
-
-            wuxma::PointAnimation sp1;
-            sp1.From(wf::Point{0.0f, 1.0f}); sp1.To(wf::Point{0.45f, 0.65f}); sp1.AutoReverse(true);
-            sp1.Duration(wux::DurationHelper::FromTimeSpan(wf::TimeSpan{37500000LL}));
-            wuxma::Storyboard::SetTarget(sp1, sg);
-            wuxma::Storyboard::SetTargetProperty(sp1, L"StartPoint");
-            sb.Children().Append(sp1);
         } else if (mode == L"scene:windy") {
             for (int s = 0; s < 3; s++) {
                 float baseY = static_cast<float>(55 + s * 65);
@@ -2471,24 +2624,51 @@ void TriggerWeatherEffect(const std::wstring& iconName, bool isPulse = false, bo
 
         if (windOverlay && mode != L"scene:windy") {
             for (int s = 0; s < 2; s++) {
-                wuxm::PointCollection wPts;
                 float baseY = static_cast<float>(70 + s * 95);
-                wPts.Append(wf::Point{0.0f, baseY});
-                wPts.Append(wf::Point{140.0f, baseY - 12.0f});
-                wPts.Append(wf::Point{280.0f, baseY + 10.0f});
-                wPts.Append(wf::Point{410.0f, baseY - 4.0f});
-                wuxs::Polyline wLine;
-                wLine.Points(wPts);
-                wLine.Stroke(wuxm::SolidColorBrush(winrt::Windows::UI::ColorHelper::FromArgb(0x50, 0xE2, 0xE8, 0xF0)));
-                wLine.StrokeThickness(1.6);
+                wuxm::PathGeometry pg;
+                wuxm::PathFigure pf;
+                pf.StartPoint(wf::Point{0.0f, baseY});
+                pf.IsClosed(false);
+                wuxm::BezierSegment bz1;
+                bz1.Point1(wf::Point{75.0f, baseY - 22.0f});
+                bz1.Point2(wf::Point{145.0f, baseY + 20.0f});
+                bz1.Point3(wf::Point{215.0f, baseY - 4.0f});
+                wuxm::BezierSegment bz2;
+                bz2.Point1(wf::Point{285.0f, baseY - 24.0f});
+                bz2.Point2(wf::Point{355.0f, baseY + 18.0f});
+                bz2.Point3(wf::Point{420.0f, baseY - 6.0f});
+                pf.Segments().Append(bz1);
+                pf.Segments().Append(bz2);
+                pg.Figures().Append(pf);
+
+                wuxm::LinearGradientBrush windStroke;
+                windStroke.StartPoint(wf::Point{0.0f, 0.5f});
+                windStroke.EndPoint(wf::Point{1.0f, 0.5f});
+                wuxm::GradientStop ws0; ws0.Color(winrt::Windows::UI::ColorHelper::FromArgb(0x00, 0xE2, 0xE8, 0xF0)); ws0.Offset(0.0);
+                wuxm::GradientStop ws1; ws1.Color(winrt::Windows::UI::ColorHelper::FromArgb(0x60, 0xE2, 0xE8, 0xF0)); ws1.Offset(0.18);
+                wuxm::GradientStop ws2; ws2.Color(winrt::Windows::UI::ColorHelper::FromArgb(0x90, 0xF8, 0xFA, 0xFC)); ws2.Offset(0.5);
+                wuxm::GradientStop ws3; ws3.Color(winrt::Windows::UI::ColorHelper::FromArgb(0x60, 0xE2, 0xE8, 0xF0)); ws3.Offset(0.82);
+                wuxm::GradientStop ws4; ws4.Color(winrt::Windows::UI::ColorHelper::FromArgb(0x00, 0xE2, 0xE8, 0xF0)); ws4.Offset(1.0);
+                windStroke.GradientStops().Append(ws0);
+                windStroke.GradientStops().Append(ws1);
+                windStroke.GradientStops().Append(ws2);
+                windStroke.GradientStops().Append(ws3);
+                windStroke.GradientStops().Append(ws4);
+
+                wuxs::Path wLine;
+                wLine.Data(pg);
+                wLine.Stroke(windStroke);
+                wLine.StrokeThickness(1.8);
+                wLine.StrokeStartLineCap(wuxm::PenLineCap::Round);
+                wLine.StrokeEndLineCap(wuxm::PenLineCap::Round);
                 wLine.Opacity(0.0);
-                wuxc::Canvas::SetLeft(wLine, -220.0);
+                wuxc::Canvas::SetLeft(wLine, -260.0);
                 g_hudAnimCanvas.Children().Append(wLine);
 
                 wuxma::DoubleAnimation wx;
-                wx.From(-220.0); wx.To(380.0);
+                wx.From(-260.0); wx.To(380.0);
                 wx.BeginTime(wf::TimeSpan{static_cast<int64_t>(s * 12000000LL)});
-                wx.Duration(wux::DurationHelper::FromTimeSpan(wf::TimeSpan{28000000LL}));
+                wx.Duration(wux::DurationHelper::FromTimeSpan(wf::TimeSpan{30000000LL}));
                 wuxma::Storyboard::SetTarget(wx, wLine);
                 wuxma::Storyboard::SetTargetProperty(wx, L"(Canvas.Left)");
                 sb.Children().Append(wx);
@@ -2496,7 +2676,7 @@ void TriggerWeatherEffect(const std::wstring& iconName, bool isPulse = false, bo
                 wuxma::DoubleAnimation wo;
                 wo.From(0.0); wo.To(0.75); wo.AutoReverse(true);
                 wo.BeginTime(wf::TimeSpan{static_cast<int64_t>(s * 12000000LL)});
-                wo.Duration(wux::DurationHelper::FromTimeSpan(wf::TimeSpan{14000000LL}));
+                wo.Duration(wux::DurationHelper::FromTimeSpan(wf::TimeSpan{15000000LL}));
                 wuxma::Storyboard::SetTarget(wo, wLine);
                 wuxma::Storyboard::SetTargetProperty(wo, L"Opacity");
                 sb.Children().Append(wo);
@@ -2550,7 +2730,7 @@ void UpdateClockValues(const std::wstring& dateLang, const std::wstring& footerT
     int curMinKey = st.wDay * 1440 + st.wHour * 60 + st.wMinute;
     if (curMinKey != g_lastMinute) {
         g_lastMinute = curMinKey;
-        if (g_clockFlipTiles.size() == 4) {
+        if (g_clockFlipTiles && g_clockFlipTiles->size() == 4) {
             wchar_t vals[4]{
                 static_cast<wchar_t>(L'0' + (st.wHour / 10)),
                 static_cast<wchar_t>(L'0' + (st.wHour % 10)),
@@ -2559,7 +2739,7 @@ void UpdateClockValues(const std::wstring& dateLang, const std::wstring& footerT
             };
             for (int i = 0; i < 4; i++) {
                 wchar_t d[2]{vals[i], 0};
-                if (g_clockFlipTiles[i].currentText != d) {
+                if ((*g_clockFlipTiles)[i].currentText != d) {
                     TriggerFlipAnimation(i, d);
                 }
             }
@@ -2712,7 +2892,7 @@ void EnsureClockAttached(wux::UIElement const& content, bool showClock, bool swa
         digitsRow.HorizontalAlignment(wux::HorizontalAlignment::Center);
         digitsRow.Spacing(8);
 
-        g_clockFlipTiles.clear();
+        g_clockFlipTiles.emplace();
         FlipTileParts p0, p1, p2, p3;
         digitsRow.Children().Append(BuildHtcFlipDigitTile(p0));
         digitsRow.Children().Append(BuildHtcFlipDigitTile(p1));
@@ -2729,7 +2909,7 @@ void EnsureClockAttached(wux::UIElement const& content, bool showClock, bool swa
 
         digitsRow.Children().Append(BuildHtcFlipDigitTile(p2));
         digitsRow.Children().Append(BuildHtcFlipDigitTile(p3));
-        g_clockFlipTiles = {p0, p1, p2, p3};
+        *g_clockFlipTiles = {p0, p1, p2, p3};
         sp.Children().Append(digitsRow);
 
         g_clockFooterTb = wuxc::TextBlock();
@@ -2823,23 +3003,29 @@ void EnsureClockAttached(wux::UIElement const& content, bool showClock, bool swa
             }
         };
         static bool s_draggingSeek = false;
-        progressHit.PointerPressed([progressHit, seekFromX](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const& e) {
-            s_draggingSeek = true;
-            progressHit.CapturePointer(e.Pointer());
-            seekFromX(e.GetCurrentPoint(progressHit).Position().X, true);
-            e.Handled(true);
+        progressHit.PointerPressed([seekFromX](winrt::Windows::Foundation::IInspectable const& sender, wuxi::PointerRoutedEventArgs const& e) {
+            if (auto g = sender.try_as<wuxc::Grid>()) {
+                s_draggingSeek = true;
+                g.CapturePointer(e.Pointer());
+                seekFromX(e.GetCurrentPoint(g).Position().X, true);
+                e.Handled(true);
+            }
         });
-        progressHit.PointerMoved([progressHit, seekFromX](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const& e) {
+        progressHit.PointerMoved([seekFromX](winrt::Windows::Foundation::IInspectable const& sender, wuxi::PointerRoutedEventArgs const& e) {
             if (!s_draggingSeek) return;
-            seekFromX(e.GetCurrentPoint(progressHit).Position().X, false);
-            e.Handled(true);
+            if (auto g = sender.try_as<wuxc::Grid>()) {
+                seekFromX(e.GetCurrentPoint(g).Position().X, false);
+                e.Handled(true);
+            }
         });
-        progressHit.PointerReleased([progressHit, seekFromX](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const& e) {
+        progressHit.PointerReleased([seekFromX](winrt::Windows::Foundation::IInspectable const& sender, wuxi::PointerRoutedEventArgs const& e) {
             if (!s_draggingSeek) return;
             s_draggingSeek = false;
-            seekFromX(e.GetCurrentPoint(progressHit).Position().X, true);
-            progressHit.ReleasePointerCapture(e.Pointer());
-            e.Handled(true);
+            if (auto g = sender.try_as<wuxc::Grid>()) {
+                seekFromX(e.GetCurrentPoint(g).Position().X, true);
+                g.ReleasePointerCapture(e.Pointer());
+                e.Handled(true);
+            }
         });
         progressHit.PointerCaptureLost([](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const&) {
             s_draggingSeek = false;
@@ -2864,11 +3050,11 @@ void EnsureClockAttached(wux::UIElement const& content, bool showClock, bool swa
             b.Opacity(0.65);
             b.IsTabStop(false);
             b.VerticalAlignment(wux::VerticalAlignment::Center);
-            b.PointerEntered([b](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const&) {
-                b.Opacity(1.0);
+            b.PointerEntered([](winrt::Windows::Foundation::IInspectable const& sender, wuxi::PointerRoutedEventArgs const&) {
+                if (auto btn = sender.try_as<wuxc::Button>()) btn.Opacity(1.0);
             });
-            b.PointerExited([b](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const&) {
-                b.Opacity(0.65);
+            b.PointerExited([](winrt::Windows::Foundation::IInspectable const& sender, wuxi::PointerRoutedEventArgs const&) {
+                if (auto btn = sender.try_as<wuxc::Button>()) btn.Opacity(0.65);
             });
         };
 
@@ -2969,23 +3155,29 @@ void EnsureClockAttached(wux::UIElement const& content, bool showClock, bool swa
             }
         };
         static bool s_draggingVol = false;
-        volumeHit.PointerPressed([volumeHit, setVolumeFromX](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const& e) {
-            s_draggingVol = true;
-            volumeHit.CapturePointer(e.Pointer());
-            setVolumeFromX(e.GetCurrentPoint(volumeHit).Position().X);
-            e.Handled(true);
+        volumeHit.PointerPressed([setVolumeFromX](winrt::Windows::Foundation::IInspectable const& sender, wuxi::PointerRoutedEventArgs const& e) {
+            if (auto g = sender.try_as<wuxc::Grid>()) {
+                s_draggingVol = true;
+                g.CapturePointer(e.Pointer());
+                setVolumeFromX(e.GetCurrentPoint(g).Position().X);
+                e.Handled(true);
+            }
         });
-        volumeHit.PointerMoved([volumeHit, setVolumeFromX](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const& e) {
+        volumeHit.PointerMoved([setVolumeFromX](winrt::Windows::Foundation::IInspectable const& sender, wuxi::PointerRoutedEventArgs const& e) {
             if (!s_draggingVol) return;
-            setVolumeFromX(e.GetCurrentPoint(volumeHit).Position().X);
-            e.Handled(true);
+            if (auto g = sender.try_as<wuxc::Grid>()) {
+                setVolumeFromX(e.GetCurrentPoint(g).Position().X);
+                e.Handled(true);
+            }
         });
-        volumeHit.PointerReleased([volumeHit, setVolumeFromX](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const& e) {
+        volumeHit.PointerReleased([setVolumeFromX](winrt::Windows::Foundation::IInspectable const& sender, wuxi::PointerRoutedEventArgs const& e) {
             if (!s_draggingVol) return;
             s_draggingVol = false;
-            setVolumeFromX(e.GetCurrentPoint(volumeHit).Position().X);
-            volumeHit.ReleasePointerCapture(e.Pointer());
-            e.Handled(true);
+            if (auto g = sender.try_as<wuxc::Grid>()) {
+                setVolumeFromX(e.GetCurrentPoint(g).Position().X);
+                g.ReleasePointerCapture(e.Pointer());
+                e.Handled(true);
+            }
         });
         volumeHit.PointerCaptureLost([](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const&) {
             s_draggingVol = false;
@@ -3018,6 +3210,7 @@ void EnsureClockAttached(wux::UIElement const& content, bool showClock, bool swa
     g_clockBorder.VerticalAlignment(topWidgets ? wux::VerticalAlignment::Top : wux::VerticalAlignment::Bottom);
     g_clockBorder.Margin(wux::Thickness{swapWidgets ? 0.0 : 32.0, topWidgets ? 32.0 : 0.0, swapWidgets ? 32.0 : 0.0, topWidgets ? 0.0 : 32.0});
     g_clockBorder.Visibility(wux::Visibility::Visible);
+    wuxc::Canvas::SetZIndex(g_clockBorder, 20);
     UpdateClockValues(dateLang, footerText);
 }
 
@@ -3042,7 +3235,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
         sp.Padding(wux::Thickness{18, 12, 18, 12});
         sp.Spacing(2);
         sp.VerticalAlignment(wux::VerticalAlignment::Center);
-        g_hudLines.clear();
+        g_hudLines.emplace();
 
         // 1. Top Hero Row: [HTC PNG Weather Icon] [HTC Flip-Card Temp] [City+Desc / Feels+Wind]
         wuxc::StackPanel heroRow;
@@ -3078,9 +3271,10 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
                     }
                     TriggerWeatherEffect(g_hudHeroIconName, false, false, g_hudWindKmh > 20, g_hudTempC <= 2, g_hudTempC >= 30);
                 }
+                e.Handled(true);
             } catch (...) {}
         });
-        iconBox.RightTapped([](winrt::Windows::Foundation::IInspectable const&, wuxi::RightTappedRoutedEventArgs const&) {
+        iconBox.RightTapped([](winrt::Windows::Foundation::IInspectable const&, wuxi::RightTappedRoutedEventArgs const& e) {
             try {
                 struct PreviewCase {
                     const wchar_t* scene;
@@ -3126,6 +3320,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
                 }
                 g_weatherPreviewTimer.Stop();
                 g_weatherPreviewTimer.Start();
+                e.Handled(true);
             } catch (...) {}
         });
 
@@ -3209,11 +3404,11 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
             hourGrid.ColumnDefinitions().Append(cd);
         }
 
-        g_hudHourIcons.clear();
+        g_hudHourIcons.emplace();
         g_hudHourIconNames.assign(4, L"");
-        g_hudHourTimes.clear();
-        g_hudHourTemps.clear();
-        g_hudHourProbs.clear();
+        g_hudHourTimes.emplace();
+        g_hudHourTemps.emplace();
+        g_hudHourProbs.emplace();
 
         for (int i = 0; i < 4; i++) {
             wuxc::Border cap;
@@ -3269,10 +3464,10 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
             wuxc::Grid::SetColumn(cap, i);
             hourGrid.Children().Append(cap);
 
-            g_hudHourIcons.push_back(hIcon);
-            g_hudHourTimes.push_back(hTime);
-            g_hudHourTemps.push_back(hTemp);
-            g_hudHourProbs.push_back(hProb);
+            g_hudHourIcons->push_back(hIcon);
+            g_hudHourTimes->push_back(hTime);
+            g_hudHourTemps->push_back(hTemp);
+            g_hudHourProbs->push_back(hProb);
         }
         sp.Children().Append(hourGrid);
 
@@ -3291,12 +3486,12 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
         rainRow.Spacing(7);
         rainRow.VerticalAlignment(wux::VerticalAlignment::Center);
 
-        wuxc::Image rainIcon;
-        rainIcon.Width(20.0);
-        rainIcon.Height(20.0);
-        rainIcon.Stretch(wuxm::Stretch::Uniform);
-        rainIcon.VerticalAlignment(wux::VerticalAlignment::Center);
-        if (auto b = LoadBitmapFromModStorage(L"pouring.png")) rainIcon.Source(b);
+        g_hudRainIcon = wuxc::Image();
+        g_hudRainIcon.Width(20.0);
+        g_hudRainIcon.Height(20.0);
+        g_hudRainIcon.Stretch(wuxm::Stretch::Uniform);
+        g_hudRainIcon.VerticalAlignment(wux::VerticalAlignment::Center);
+        if (auto b = LoadBitmapFromModStorage(L"pouring.png")) g_hudRainIcon.Source(b);
 
         wuxc::TextBlock tbRain;
         tbRain.FontFamily(wuxm::FontFamily(L"Segoe UI"));
@@ -3304,7 +3499,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
         tbRain.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
         tbRain.Foreground(wuxm::SolidColorBrush(winrt::Windows::UI::ColorHelper::FromArgb(0xFF, 0xE0, 0xF2, 0xFE)));
         tbRain.VerticalAlignment(wux::VerticalAlignment::Center);
-        rainRow.Children().Append(rainIcon);
+        rainRow.Children().Append(g_hudRainIcon);
         rainRow.Children().Append(tbRain);
         rainPill.Child(rainRow);
         sp.Children().Append(rainPill);
@@ -3325,8 +3520,8 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
             winrt::Windows::UI::ColorHelper::FromArgb(0xFF, 0xFB, 0xBF, 0x24), // Battery: #FBBF24
             winrt::Windows::UI::ColorHelper::FromArgb(0xFF, 0x2E, 0xE5, 0x9D), // Network: #2EE59D
         };
-        g_hudTelemetryTexts.clear();
-        g_hudLines.clear();
+        g_hudTelemetryTexts.emplace();
+        g_hudLines.emplace();
         for (int i = 0; i < 4; i++) {
             wuxc::Border pill;
             pill.CornerRadius(wux::CornerRadius{10, 10, 10, 10});
@@ -3358,11 +3553,11 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
             pill.Child(psp);
             wuxc::Grid::SetColumn(pill, i * 2);
             telGrid.Children().Append(pill);
-            g_hudTelemetryTexts.push_back(ttb);
+            g_hudTelemetryTexts->push_back(ttb);
         }
         sp.Children().Append(telGrid);
 
-        g_hudLines = {tbTemp, tbCity, tbFeels, tbRain};
+        *g_hudLines = {tbTemp, tbCity, tbFeels, tbRain};
         rootGrid.Children().Append(sp);
 
         g_hudAnimCanvas = wuxc::Canvas();
@@ -3386,11 +3581,12 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
     g_hudBorder.VerticalAlignment(topWidgets ? wux::VerticalAlignment::Top : wux::VerticalAlignment::Bottom);
     g_hudBorder.Margin(wux::Thickness{swapWidgets ? 32.0 : 0.0, topWidgets ? 32.0 : 0.0, swapWidgets ? 0.0 : 32.0, topWidgets ? 0.0 : 32.0});
     g_hudBorder.Visibility(wux::Visibility::Visible);
+    wuxc::Canvas::SetZIndex(g_hudBorder, 20);
 
     ULONGLONG nowHud = GetTickCount64();
     if (nowHud - g_lastHudTick >= 2000 || g_lastHudTick == 0) {
         g_lastHudTick = nowHud;
-        std::wstring hudPath = GetModStorageFile(L"hud.txt");
+        std::wstring hudPath = GetModStorageFile(UserScopedFile(L"hud", L".txt").c_str());
         HANDLE hFile = hudPath.empty() ? INVALID_HANDLE_VALUE : CreateFileW(hudPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (hFile != INVALID_HANDLE_VALUE) {
@@ -3417,15 +3613,24 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
                         g_hudTempC = ParseFirstInt(lines[1]);
                         g_hudWindKmh = ParseWindKmh(lines[3]);
                         {
-                            std::wstring rainText = lines[8];
+                            std::wstring rainRaw = lines[8];
+                            auto bar = rainRaw.find(L'|');
+                            if (bar != std::wstring::npos) {
+                                std::wstring alertIcon = rainRaw.substr(0, bar);
+                                if (!alertIcon.empty() && g_hudRainIcon && g_hudRainIconName != alertIcon) {
+                                    g_hudRainIconName = alertIcon;
+                                    if (auto b = LoadBitmapFromModStorage(alertIcon)) g_hudRainIcon.Source(b);
+                                }
+                                rainRaw = rainRaw.substr(bar + 1);
+                            }
                             size_t pos = 0;
-                            while (pos < rainText.size() && !iswalnum(rainText[pos]) && rainText[pos] < 0x0400) {
+                            while (pos < rainRaw.size() && !iswalnum(rainRaw[pos]) && rainRaw[pos] < 0x0400) {
                                 pos++;
                             }
-                            if (pos > 0 && pos < rainText.size()) {
-                                rainText = rainText.substr(pos);
+                            if (pos > 0 && pos < rainRaw.size()) {
+                                rainRaw = rainRaw.substr(pos);
                             }
-                            g_hudRealRainText = rainText;
+                            g_hudRealRainText = rainRaw;
                         }
                         if (g_hudFirstSeenTick == 0) g_hudFirstSeenTick = nowHud;
                         std::wstring prevIcon = g_hudHeroIconName;
@@ -3434,7 +3639,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
                             g_hudHeroIconName = lines[0];
                             if (auto b = LoadBitmapFromModStorage(lines[0])) g_hudHeroIcon.Source(b);
                         }
-                        g_hudLines[3].Text(g_hudRealRainText);
+                        if (g_hudLines && g_hudLines->size() >= 4) (*g_hudLines)[3].Text(g_hudRealRainText);
                         if (!g_hudHeroIconName.empty() && (nowHud - g_hudFirstSeenTick >= 600)) {
                             if (iconChanged || g_lastAutoWeatherTick == 0) {
                                 g_lastAutoWeatherTick = nowHud;
@@ -3445,26 +3650,32 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
                                 TriggerWeatherEffect(g_hudHeroIconName, true, false, g_hudWindKmh > 20, g_hudTempC <= 2, g_hudTempC >= 30);
                             }
                         }
-                        g_hudLines[0].Text(lines[1]);
-                        g_hudLines[1].Text(lines[2]);
-                        g_hudLines[2].Text(lines[3]);
+                        if (g_hudLines && g_hudLines->size() >= 4) {
+                            (*g_hudLines)[0].Text(lines[1]);
+                            (*g_hudLines)[1].Text(lines[2]);
+                            (*g_hudLines)[2].Text(lines[3]);
+                        }
 
-                        for (size_t h = 0; h < 4; h++) {
-                            const std::wstring& row = lines[4 + h];
-                            size_t p1 = row.find(L'|');
-                            size_t p2 = (p1 != std::wstring::npos) ? row.find(L'|', p1 + 1) : std::wstring::npos;
-                            size_t p3 = (p2 != std::wstring::npos) ? row.find(L'|', p2 + 1) : std::wstring::npos;
-                            if (p1 != std::wstring::npos && p2 != std::wstring::npos && p3 != std::wstring::npos) {
-                                std::wstring ic = row.substr(0, p1);
-                                if (!ic.empty() && g_hudHourIconNames[h] != ic) {
-                                    g_hudHourIconNames[h] = ic;
-                                    if (auto b = LoadBitmapFromModStorage(ic)) g_hudHourIcons[h].Source(b);
+                        if (g_hudHourIcons && g_hudHourTimes && g_hudHourTemps && g_hudHourProbs &&
+                            g_hudHourIcons->size() >= 4 && g_hudHourTimes->size() >= 4 &&
+                            g_hudHourTemps->size() >= 4 && g_hudHourProbs->size() >= 4) {
+                            for (size_t h = 0; h < 4; h++) {
+                                const std::wstring& row = lines[4 + h];
+                                size_t p1 = row.find(L'|');
+                                size_t p2 = (p1 != std::wstring::npos) ? row.find(L'|', p1 + 1) : std::wstring::npos;
+                                size_t p3 = (p2 != std::wstring::npos) ? row.find(L'|', p2 + 1) : std::wstring::npos;
+                                if (p1 != std::wstring::npos && p2 != std::wstring::npos && p3 != std::wstring::npos) {
+                                    std::wstring ic = row.substr(0, p1);
+                                    if (!ic.empty() && g_hudHourIconNames[h] != ic) {
+                                        g_hudHourIconNames[h] = ic;
+                                        if (auto b = LoadBitmapFromModStorage(ic)) (*g_hudHourIcons)[h].Source(b);
+                                    }
+                                    (*g_hudHourTimes)[h].Text(row.substr(p1 + 1, p2 - p1 - 1));
+                                    (*g_hudHourTemps)[h].Text(row.substr(p2 + 1, p3 - p2 - 1));
+                                    std::wstring prob = row.substr(p3 + 1);
+                                    (*g_hudHourProbs)[h].Text(prob);
+                                    (*g_hudHourProbs)[h].Visibility(prob.empty() ? wux::Visibility::Collapsed : wux::Visibility::Visible);
                                 }
-                                g_hudHourTimes[h].Text(row.substr(p1 + 1, p2 - p1 - 1));
-                                g_hudHourTemps[h].Text(row.substr(p2 + 1, p3 - p2 - 1));
-                                std::wstring prob = row.substr(p3 + 1);
-                                g_hudHourProbs[h].Text(prob);
-                                g_hudHourProbs[h].Visibility(prob.empty() ? wux::Visibility::Collapsed : wux::Visibility::Visible);
                             }
                         }
 
@@ -3473,7 +3684,9 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
                         for (size_t t = 0; t < 4 && ts <= tel.size(); t++) {
                             size_t te = tel.find(L'|', ts);
                             if (te == std::wstring::npos) te = tel.size();
-                            g_hudTelemetryTexts[t].Text(tel.substr(ts, te - ts));
+                            if (g_hudTelemetryTexts && t < g_hudTelemetryTexts->size()) {
+                                (*g_hudTelemetryTexts)[t].Text(tel.substr(ts, te - ts));
+                            }
                             if (te == tel.size()) break;
                             ts = te + 1;
                         }
@@ -3635,6 +3848,7 @@ void EnsureMinimalBarAttached(wux::UIElement const& content, bool showMinimal) {
         }
     }
     g_minimalBar.Visibility(wux::Visibility::Visible);
+    wuxc::Canvas::SetZIndex(g_minimalBar, 20);
 
     // Auto-dim after 3s of mouse inactivity
     POINT pt{};
@@ -3679,9 +3893,27 @@ void EnsureMinimalBarAttached(wux::UIElement const& content, bool showMinimal) {
     g_minSyncingUi = false;
 }
 
+bool SyncClockStylerLayer(wux::UIElement const& content) {
+    try {
+        if (auto root = FindRootPanel(content, 0)) {
+            auto children = root.Children();
+            for (uint32_t i = 0; i < children.Size(); i++) {
+                if (auto fe = children.GetAt(i).try_as<wux::FrameworkElement>()) {
+                    if (fe.Name() == L"WindhawkMacosGlassClockContainer" &&
+                        fe.Visibility() == wux::Visibility::Visible) {
+                        wuxc::Canvas::SetZIndex(fe, 15);
+                        return true;
+                    }
+                }
+            }
+        }
+    } catch (...) {}
+    return false;
+}
+
 void UpdateLockScreenWidgets(wux::UIElement const& content) {
     bool showClock = true, showHud = true, swapW = false, topW = false;
-    std::wstring dateLang, footer, hudMode;
+    std::wstring dateLang, footer, hudMode, compatMode;
     {
         std::lock_guard<std::mutex> lock(g_htcSettingsMutex);
         showClock = g_showClock;
@@ -3691,13 +3923,16 @@ void UpdateLockScreenWidgets(wux::UIElement const& content) {
         swapW = g_swapWidgets;
         topW = g_topWidgets;
         hudMode = g_hudMode;
+        compatMode = g_clockStylerCompat;
     }
 
     try {
         HideDefaultClockAndWidgets(content, 0, true);
+        g_clockStylerDetected = SyncClockStylerLayer(content);
+        bool hideBuiltInClock = (compatMode == L"always") || (compatMode == L"auto" && g_clockStylerDetected);
         bool fullMode = (hudMode == L"full");
         bool minimalMode = (hudMode == L"minimal");
-        EnsureClockAttached(content, fullMode && showClock, swapW, topW, dateLang, footer);
+        EnsureClockAttached(content, fullMode && showClock && !hideBuiltInClock, swapW, topW, dateLang, footer);
         EnsureHudAttached(content, fullMode && showHud, swapW, topW);
         EnsureMinimalBarAttached(content, minimalMode);
         UpdateAdaptiveGlassTint(false);
@@ -3706,7 +3941,7 @@ void UpdateLockScreenWidgets(wux::UIElement const& content) {
     } catch (...) {}
 }
 
-namespace ExplorerHudDaemon {
+namespace ToolHudDaemon {
 
 HANDLE g_stop = nullptr;
 HANDLE g_thread = nullptr;
@@ -4108,36 +4343,84 @@ void FetchWeatherLines(std::vector<std::string>& weatherLines, std::string& sunL
     char nowIso[32]{};
     snprintf(nowIso, sizeof(nowIso), "%04d-%02d-%02dT%02d:%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
 
+    const auto& lp = GetLangPack(langCode);
     std::vector<std::string> slots;
     std::string rainAlert;
+    std::string alertIcon = "pouring.png";
+    std::string fogTime, frostTime;
+    int frostTemp = 0;
+    bool hasFog = false, hasFrost = false;
+    int futureIdx = 0;
     for (size_t i = 0; i < times.size() && i < temps.size() && i < probs.size() && i < codes.size(); i++) {
         if (times[i] <= nowIso) continue;
         std::string hhmm = (times[i].size() >= 16) ? times[i].substr(11, 5) : "00:00";
         int hr = atoi(hhmm.c_str());
         int p = static_cast<int>(probs[i] + 0.5);
         int t = static_cast<int>(temps[i] + (temps[i] >= 0 ? 0.5 : -0.5));
+        int wc = static_cast<int>(codes[i]);
         if (slots.size() < 4) {
             char sb[96]{};
             if (p >= 20) {
-                snprintf(sb, sizeof(sb), "%s|%s|%d\xC2\xB0|%d%%", WmoToIcon(static_cast<int>(codes[i]), hr).c_str(), hhmm.c_str(), t, p);
+                snprintf(sb, sizeof(sb), "%s|%s|%d\xC2\xB0|%d%%", WmoToIcon(wc, hr).c_str(), hhmm.c_str(), t, p);
             } else {
-                snprintf(sb, sizeof(sb), "%s|%s|%d\xC2\xB0|", WmoToIcon(static_cast<int>(codes[i]), hr).c_str(), hhmm.c_str(), t);
+                snprintf(sb, sizeof(sb), "%s|%s|%d\xC2\xB0|", WmoToIcon(wc, hr).c_str(), hhmm.c_str(), t);
             }
             slots.push_back(sb);
         }
         if (rainAlert.empty() && p >= 40) {
-            char rb[128]{};
-            snprintf(rb, sizeof(rb), GetLangPack(langCode).rainAtFmt, hhmm.c_str(), p);
+            char rb[160]{};
+            if (wc == 96 || wc == 99) {
+                alertIcon = "hail.png";
+                snprintf(rb, sizeof(rb), (langCode == "ru") ? "\xD0\x93\xD1\x80\xD0\xB0\xD0\xB4 \xD0\xB2 %s (%d%%)" : "Hail expected at %s (%d%%)", hhmm.c_str(), p);
+            } else if (wc >= 95) {
+                alertIcon = "thunder.png";
+                snprintf(rb, sizeof(rb), "%s: %s (%d%%)", lp.wmo[8], hhmm.c_str(), p);
+            } else if ((wc >= 71 && wc <= 77) || wc == 85 || wc == 86) {
+                alertIcon = "snowy.png";
+                snprintf(rb, sizeof(rb), "%s: %s (%d%%)", lp.wmo[7], hhmm.c_str(), p);
+            } else {
+                alertIcon = "pouring.png";
+                snprintf(rb, sizeof(rb), lp.rainAtFmt, hhmm.c_str(), p);
+            }
             rainAlert = rb;
         }
+        if (futureIdx < 12) {
+            if (!hasFog && (wc == 45 || wc == 48)) { hasFog = true; fogTime = hhmm; }
+            if (!hasFrost && t <= 0) { hasFrost = true; frostTime = hhmm; frostTemp = t; }
+        }
+        futureIdx++;
         if (slots.size() >= 4 && !rainAlert.empty()) break;
     }
     while (slots.size() < 4) slots.push_back("na.png|--:--|--\xC2\xB0|");
     if (rainAlert.empty()) {
-        rainAlert = GetLangPack(langCode).noRain;
+        char rb[160]{};
+        if (hasFog) {
+            alertIcon = "fog.png";
+            snprintf(rb, sizeof(rb), "%s: %s", lp.wmo[4], fogTime.c_str());
+            rainAlert = rb;
+        } else if (hasFrost || temp <= 0.0) {
+            alertIcon = "snowy.png";
+            int ft = hasFrost ? frostTemp : static_cast<int>(temp + (temp >= 0 ? 0.5 : -0.5));
+            if (hasFrost) {
+                snprintf(rb, sizeof(rb), (langCode == "ru") ? "\xD0\x97\xD0\xB0\xD0\xBC\xD0\xBE\xD1\x80\xD0\xBE\xD0\xB7\xD0\xBA\xD0\xB8 %d\xC2\xB0 (%s)" : "Frost %d\xC2\xB0 at %s", ft, frostTime.c_str());
+            } else {
+                snprintf(rb, sizeof(rb), (langCode == "ru") ? "\xD0\x9C\xD0\xBE\xD1\x80\xD0\xBE\xD0\xB7 %d\xC2\xB0" : "Freezing %d\xC2\xB0", ft);
+            }
+            rainAlert = rb;
+        } else if (wind >= 35.0) {
+            alertIcon = "partlycloudy.png";
+            snprintf(rb, sizeof(rb), "%s %d %s", lp.wind, static_cast<int>(wind + 0.5), lp.kmh);
+            rainAlert = rb;
+        } else if (temp >= 30.0) {
+            alertIcon = "sunny.png";
+            snprintf(rb, sizeof(rb), "%s %d\xC2\xB0", lp.feels, static_cast<int>(feels + 0.5));
+            rainAlert = rb;
+        } else {
+            alertIcon = "pouring.png";
+            rainAlert = lp.noRain;
+        }
     }
-
-    const auto& lp = GetLangPack(langCode);
+    rainAlert = alertIcon + "|" + rainAlert;
     char l1[32]{}, l2[128]{}, l3[128]{};
     snprintf(l1, sizeof(l1), "%d\xC2\xB0", static_cast<int>(temp + (temp >= 0 ? 0.5 : -0.5)));
     snprintf(l2, sizeof(l2), "%s  \xE2\x80\xA2  %s", city.c_str(), WmoToDesc(static_cast<int>(wcode), langCode).c_str());
@@ -4171,7 +4454,7 @@ DWORD WINAPI DaemonThreadProc(LPVOID) {
 
     std::string sunLine = "06:15|18:30";
     ULONGLONG lastWeatherTick = 0;
-    std::wstring lockFlagPath = GetModStorageFile(L"lock_visible");
+    std::wstring lockFlagPath = GetModStorageFile(UserScopedFile(L"lock_visible", L"").c_str());
 
     do {
         if (WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) break;
@@ -4185,7 +4468,7 @@ DWORD WINAPI DaemonThreadProc(LPVOID) {
         }
 
         if (lockFlagPath.empty()) {
-            lockFlagPath = GetModStorageFile(L"lock_visible");
+            lockFlagPath = GetModStorageFile(UserScopedFile(L"lock_visible", L"").c_str());
         }
         bool lockVisible = (!lockFlagPath.empty() && GetFileAttributesW(lockFlagPath.c_str()) != INVALID_FILE_ATTRIBUTES);
         bool initialRun = (lastWeatherTick == 0);
@@ -4213,7 +4496,7 @@ DWORD WINAPI DaemonThreadProc(LPVOID) {
         }
 
         ULONGLONG now = GetTickCount64();
-        std::wstring dst = GetModStorageFile(L"hud.txt");
+        std::wstring dst = GetModStorageFile(UserScopedFile(L"hud", L".txt").c_str());
         bool hudMissing = (!dst.empty() && GetFileAttributesW(dst.c_str()) == INVALID_FILE_ATTRIBUTES);
         bool needWrite = lockVisible || initialRun || hudMissing || g_dirty.load();
         if (g_dirty.exchange(false) || initialRun || (now - lastWeatherTick) >= 900000ULL) {
@@ -4226,7 +4509,7 @@ DWORD WINAPI DaemonThreadProc(LPVOID) {
             std::string out;
             for (const auto& s : weatherLines) { out += s; out.push_back('\n'); }
             out += telemetry + "\n" + sunLine;
-            std::wstring tmp = GetModStorageFile(L"hud.txt.tmp");
+            std::wstring tmp = GetModStorageFile(UserScopedFile(L"hud", L".txt.tmp").c_str());
             if (!tmp.empty() && !dst.empty()) {
                 HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
                 if (h != INVALID_HANDLE_VALUE) {
@@ -4243,7 +4526,7 @@ DWORD WINAPI DaemonThreadProc(LPVOID) {
     return 0;
 }
 
-} // namespace ExplorerHudDaemon
+} // namespace ToolHudDaemon
 
 
 
@@ -4312,6 +4595,11 @@ static void WINAPI TeardownOnUiThread(PVOID) {
         UnhookWindowsHookEx(hook);
     }
     try {
+        if (g_videoFadeSb) {
+            g_videoFadeSb.Stop();
+            g_videoFadeSb = nullptr;
+        }
+        g_videoFadeInPending.store(false, std::memory_order_relaxed);
         if (g_hudWeatherSb) {
             g_hudWeatherSb.Stop();
             g_hudWeatherSb = nullptr;
@@ -4320,16 +4608,18 @@ static void WINAPI TeardownOnUiThread(PVOID) {
             g_hudAnimCanvas.Children().Clear();
             g_hudAnimCanvas = nullptr;
         }
-        for (auto& t : g_clockFlipTiles) {
-            if (t.flipSb) { try { t.flipSb.Stop(); } catch (...) {} t.flipSb = nullptr; }
-            t.topTb = nullptr;
-            t.botTb = nullptr;
-            t.flapGrid = nullptr;
-            t.flapTb = nullptr;
-            t.flapProj = nullptr;
-            t.foldShadow = nullptr;
+        if (g_clockFlipTiles) {
+            for (auto& t : *g_clockFlipTiles) {
+                if (t.flipSb) { try { t.flipSb.Stop(); } catch (...) {} t.flipSb = nullptr; }
+                t.topTb = nullptr;
+                t.botTb = nullptr;
+                t.flapGrid = nullptr;
+                t.flapTb = nullptr;
+                t.flapProj = nullptr;
+                t.foldShadow = nullptr;
+            }
+            g_clockFlipTiles.reset();
         }
-        g_clockFlipTiles.clear();
         if (g_mediaPlayer) {
             if (g_mediaOpenedToken.value) { g_mediaPlayer.MediaOpened(g_mediaOpenedToken); g_mediaOpenedToken = {}; }
             if (g_mediaFailedToken.value) { g_mediaPlayer.MediaFailed(g_mediaFailedToken); g_mediaFailedToken = {}; }
@@ -4338,6 +4628,14 @@ static void WINAPI TeardownOnUiThread(PVOID) {
             g_mediaPlayer.Source(nullptr);
             g_mediaPlayer.Close();
             g_mediaPlayer = nullptr;
+        }
+        if (g_videoBlackBg) {
+            RemoveFromParentPanel(g_videoBlackBg);
+            g_videoBlackBg = nullptr;
+        }
+        if (g_videoFadeOverlay) {
+            RemoveFromParentPanel(g_videoFadeOverlay);
+            g_videoFadeOverlay = nullptr;
         }
         if (g_mediaElement) {
             g_mediaElement.SetMediaPlayer(nullptr);
@@ -4355,10 +4653,12 @@ static void WINAPI TeardownOnUiThread(PVOID) {
             if (auto el = s.elem.get()) { try { el.Visibility(s.origVis); } catch (...) {} }
         }
         g_savedVisibilities.clear();
-        for (const auto& s : g_savedPanelBgs) {
-            if (auto p = s.panel.get()) { try { p.Background(s.origBg); } catch (...) {} }
+        if (g_savedPanelBgs) {
+            for (const auto& s : *g_savedPanelBgs) {
+                if (auto p = s.panel.get()) { try { p.Background(s.origBg); } catch (...) {} }
+            }
+            g_savedPanelBgs.reset();
         }
-        g_savedPanelBgs.clear();
 
         g_minimalBar = nullptr;
         g_minPrevBtn = nullptr; g_minPlayBtn = nullptr; g_minNextBtn = nullptr; g_minMuteBtn = nullptr;
@@ -4367,21 +4667,21 @@ static void WINAPI TeardownOnUiThread(PVOID) {
         g_clockDateTb = nullptr; g_clockCapsBadge = nullptr; g_clockCapsTb = nullptr;
         g_clockFooterTb = nullptr; g_clockMediaPill = nullptr; g_clockMediaTb = nullptr;
         g_clockPrevBtn = nullptr; g_clockPlayBtn = nullptr; g_clockMuteBtn = nullptr; g_clockNextBtn = nullptr;
-        g_clockProgressFill = nullptr; g_clockVolumeFill = nullptr; g_clockVolumeThumb = nullptr; g_clockTimeTb = nullptr;
-        g_hudBorder = nullptr; g_hudHeroIcon = nullptr;
+        g_clockProgressFill = nullptr; g_clockVolumeFill = nullptr; g_clockVolumeThumb = nullptr;
+        g_hudBorder = nullptr; g_hudHeroIcon = nullptr; g_hudRainIcon = nullptr; g_hudRainIconName.clear();
         if (g_weatherPreviewTimer) { g_weatherPreviewTimer.Stop(); g_weatherPreviewTimer = nullptr; }
         g_weatherPreviewIdx = -1; g_forceNightTint = false;
-        g_hudHourIcons.clear();
-        g_hudHourTimes.clear();
-        g_hudHourTemps.clear();
-        g_hudHourProbs.clear();
-        g_hudTelemetryTexts.clear();
-        g_hudLines.clear();
+        g_hudHourIcons.reset();
+        g_hudHourTimes.reset();
+        g_hudHourTemps.reset();
+        g_hudHourProbs.reset();
+        g_hudTelemetryTexts.reset();
+        g_hudLines.reset();
     } catch (...) {}
 }
 
 void SetLockVisibleFlag(bool visible) {
-    std::wstring flagPath = GetModStorageFile(L"lock_visible");
+    std::wstring flagPath = GetModStorageFile(UserScopedFile(L"lock_visible", L"").c_str());
     if (flagPath.empty()) return;
     if (visible) {
         HANDLE h = CreateFileW(flagPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
@@ -4465,30 +4765,30 @@ void WINAPI EntryPoint_Hook() {
 }
 
 BOOL WhTool_ModInit() {
-    ExplorerHudDaemon::g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!ExplorerHudDaemon::g_stop) return FALSE;
-    ExplorerHudDaemon::g_thread = CreateThread(nullptr, 0, ExplorerHudDaemon::DaemonThreadProc, nullptr, 0, nullptr);
-    return ExplorerHudDaemon::g_thread != nullptr;
+    ToolHudDaemon::g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ToolHudDaemon::g_stop) return FALSE;
+    ToolHudDaemon::g_thread = CreateThread(nullptr, 0, ToolHudDaemon::DaemonThreadProc, nullptr, 0, nullptr);
+    return ToolHudDaemon::g_thread != nullptr;
 }
 
 void WhTool_ModSettingsChanged() {
     g_debugLogEnabled.store(Wh_GetIntSetting(L"debugLog") != 0, std::memory_order_relaxed);
-    ExplorerHudDaemon::g_dirty.store(true);
+    ToolHudDaemon::g_dirty.store(true);
 }
 
 void WhTool_ModUninit() {
-    if (ExplorerHudDaemon::g_stop) SetEvent(ExplorerHudDaemon::g_stop);
-    if (HINTERNET hs = ExplorerHudDaemon::g_activeHttpSession.exchange(nullptr, std::memory_order_acq_rel)) {
+    if (ToolHudDaemon::g_stop) SetEvent(ToolHudDaemon::g_stop);
+    if (HINTERNET hs = ToolHudDaemon::g_activeHttpSession.exchange(nullptr, std::memory_order_acq_rel)) {
         WinHttpCloseHandle(hs);
     }
-    if (ExplorerHudDaemon::g_thread) {
-        WaitForSingleObject(ExplorerHudDaemon::g_thread, INFINITE);
-        CloseHandle(ExplorerHudDaemon::g_thread);
-        ExplorerHudDaemon::g_thread = nullptr;
+    if (ToolHudDaemon::g_thread) {
+        WaitForSingleObject(ToolHudDaemon::g_thread, INFINITE);
+        CloseHandle(ToolHudDaemon::g_thread);
+        ToolHudDaemon::g_thread = nullptr;
     }
-    if (ExplorerHudDaemon::g_stop) {
-        CloseHandle(ExplorerHudDaemon::g_stop);
-        ExplorerHudDaemon::g_stop = nullptr;
+    if (ToolHudDaemon::g_stop) {
+        CloseHandle(ToolHudDaemon::g_stop);
+        ToolHudDaemon::g_stop = nullptr;
     }
 }
 
