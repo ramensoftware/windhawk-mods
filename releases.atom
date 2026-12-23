@@ -2,12 +2,183 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-23T12:02:15.000Z</updated>
+    <updated>2026-12-23T15:02:31.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Dialog Modernizer 1.0]]></title>
+        <id>https://windhawk.net/mods/dialog-modernizer#d438983475b8393be2f219951be06b401eb19bcd</id>
+        <link href="https://windhawk.net/mods/dialog-modernizer"/>
+        <updated>2026-12-23T15:02:31.000Z</updated>
+        <content type="html"><![CDATA[<h1>Dialog Modernizer</h1>
+<p>Replaces the classic dialogs that still show up all over Windows with new
+versions built entirely in WinUI 3, with Mica, rounded corners, light and
+dark themes, Fluent icons and the same animations WinUI apps have.</p>
+<p>Nothing changes in how things work. The app gets the same answers the
+classic dialog would give, and where the classic dialog does the real work
+(Properties, Folder Options, file operations, wizards), it still runs hidden
+behind the new one. Your files, settings and apps behave exactly as before.
+Whenever something isn't supported, you simply get the classic dialog.</p>
+<h2>What's modernized</h2>
+<h3>Message boxes and task dialogs</h3>
+<ul>
+<li>Message boxes and task dialogs from any app, with their icons, sounds,
+buttons, command links, options, expandable details and progress bars.</li>
+<li>Apps that update their dialog while it's open (progress, changing texts,
+multiple pages) keep working as usual.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/TaskDialog.png" alt="A task dialog"></p>
+<h3>Pickers</h3>
+<ul>
+<li><strong>Color</strong>: laid out like Paint's &quot;Edit colors&quot;.</li>
+<li><strong>Font</strong>: the classic font, style and size lists, with each font shown in
+its own typeface.</li>
+<li><strong>Change Icon</strong>: the file's icons in a grid, also from shortcut properties
+and folder customization.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Seletores.png" alt="The color, font and Change Icon dialogs"></p>
+<h3>Find and Replace</h3>
+<ul>
+<li>The Find and Replace dialogs apps open, and Registry Editor's Find, as a
+bar like Notepad's at the top of the app's window, following it. The
+replace row slides open when you need it.</li>
+</ul>
+<h3>About Windows</h3>
+<ul>
+<li><code>winver</code> and the About boxes of Notepad, Registry Editor and other apps,
+with an animated Windows 11 logo in your accent color. The license opens as
+a second page.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Sobre.png" alt="About Windows"></p>
+<h3>File Explorer</h3>
+<ul>
+<li><strong>Confirmations</strong>: deleting files, read-only or system files, with the
+item's thumbnail and details.</li>
+<li><strong>Copy, move and delete progress</strong>: each operation with its folders, pause
+and cancel, progress on the taskbar, a speed chart, name conflicts and
+errors. When it finishes, an animated checkmark says it's done. Installing
+fonts shows the same window.</li>
+<li><strong>Folder Options</strong>: in the style of Settings, with its sections in a
+navigation pane, a search for any option, groups that expand, switches for
+on/off options and radio buttons for choices.</li>
+<li><strong>Choose Details</strong>: every column on the left with search, the shown ones on
+the right to reorder by dragging, and each one's width.</li>
+<li><strong>Recycle Bin properties</strong>: its locations, their size options and the
+delete confirmation, in the Folder Options style.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Explorador%20de%20Arquivos.png" alt="Folder Options, copy progress and the Recycle Bin's properties"></p>
+<h3>Properties</h3>
+<ul>
+<li>The properties of files, folders, shortcuts and drives, and those of other
+programs, such as Task Manager, Device Manager and Control Panel's Sound,
+Mouse, Keyboard, Date and Time and Internet Options. The pages sit in a
+navigation pane as compact cards, and their pictures (the clock, the mouse
+pointers, the sound level meters) are drawn in WinUI.</li>
+<li>The pages' own right-click menus, such as the one Sound disables a device
+with, open as WinUI menus.</li>
+<li>Change Icon, Advanced Sharing, the Security page's permissions and a
+signature's details open inside the page instead of another window.</li>
+<li>A shortcut's Advanced properties (Run as administrator), Advanced
+Attributes, Remove Properties, and the compatibility settings for all
+users and for high DPI.</li>
+<li>A page the mod can't read shows a notice with a button that opens just
+that page classic.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Propriedades.png" alt="A folder's and a drive's properties"></p>
+<h3>Wizards</h3>
+<ul>
+<li><strong>Create Shortcut</strong>.</li>
+<li><strong>Compress and extract options</strong> for ZIP and other archives.</li>
+<li><strong>Bluetooth File Transfer</strong>: sending and receiving files, with a
+checkmark when it's done.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Extrair%20arquivos.png" alt="Extracting an archive"></p>
+<h3>Run</h3>
+<ul>
+<li>The classic Run box apps open (like Task Manager's &quot;Run new task&quot;) in the
+style of Windows' new Run: one bar with the command's icon, Browse, the
+administrator option and your Run history as you type.</li>
+</ul>
+<h3>File picker (preview, off by default)</h3>
+<ul>
+<li>A new WinUI Open and Save window with navigation, a details list, a
+breadcrumb address bar, search, and the app's own options.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Abrir%20arquivo.png" alt="The Open window"></p>
+<h2>Good to know</h2>
+<ul>
+<li>While a dialog like a message box is open, the app behind it dims, as WinUI
+apps do.</li>
+<li>Drop-down lists, menus and flyouts use Desktop Acrylic.</li>
+<li>Properties, Folder Options, the wizards and the file picker have a clock
+button in their footer that brings back the classic dialog. A setting
+hides it.</li>
+</ul>
+<h2>Windhawk 1.7.3 and 2.0</h2>
+<p>The dialogs run in a process of their own, which depends on the version:</p>
+<ul>
+<li><strong>Windhawk 2.0</strong> runs it as <code>windhawk-mod.exe</code>.</li>
+<li><strong>Windhawk 1.7.3</strong> has no such process: the mod starts its own copy of
+Windows' <code>shellhost.exe</code>, or Windhawk's 32-bit tool process if ShellHost
+can't start (that one needs the x86 Windows App SDK runtime).</li>
+</ul>
+<p>It runs without administrator rights, like most apps. An app running as
+administrator only talks to a dialog process that does too: the first one
+that needs a dialog starts a separate copy of <code>shellhost.exe</code>, which runs as
+administrator like the app, without a UAC prompt, and serves all the
+administrator apps of your session until the mod is turned off. That way
+their dialogs (like Task Manager's &quot;Run new task&quot;) stay attached to the app
+and in front of it.</p>
+<p>A minute after the last dialog closes, the process gives back the memory it
+isn't using.</p>
+<p>Otherwise the dialogs look and work the same. If the process an app needs
+can't run, that app shows the classic dialogs.</p>
+<h2>When you'll still see the classic dialog</h2>
+<ul>
+<li>The app customizes the color or font dialog with its own template, or asks
+for the font dialog's Apply button.</li>
+<li>The app hooks the dialog and &quot;Also modernize customized dialogs&quot; is off.</li>
+<li>The app can't reach the dialog process (sandboxed or low integrity apps),
+or that process isn't running.</li>
+<li>Message boxes from services, task-modal ones, ones with a timeout, a
+language or a custom icon, and task dialogs with more than four buttons in
+their footer (command links don't count).</li>
+<li>Controls and layouts the mod doesn't recognize.</li>
+</ul>
+<h2>Requirements</h2>
+<ul>
+<li>Windows 11.</li>
+<li>The Windows App SDK runtime (1.4 or later; 1.5 or later for Folder
+Options) must match the process that hosts the dialogs. The fallback
+32-bit <code>windhawk.exe</code> tool process needs the x86 runtime even on
+64-bit Windows.</li>
+</ul>
+<h2>Other mods</h2>
+<ul>
+<li><a href="https://windhawk.net/mods/better-dialogs">Better Dialogs</a> replaces message
+boxes, the color and font dialogs and the legacy file and folder pickers in
+its own way. Turn off the dialogs you want from one of the two mods, or the
+first one to hook a dialog wins.</li>
+<li><a href="https://windhawk.net/mods/modern-run-dialog-ui">Modern Run Dialog UI</a>
+replaces Run with its own window, with themes and custom commands. With it
+on, turn off &quot;Run&quot; here.</li>
+<li><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a> restyles
+the classic dialogs in place instead of replacing them, so it covers the
+dialogs this mod leaves classic. Both can be on.</li>
+</ul>
+<h2>Credits</h2>
+<ul>
+<li>Design ideas by <a href="https://github.com/IviriusMain">IviriusMain</a>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Darter Fast Copy 1.0.0]]></title>
         <id>https://windhawk.net/mods/darter-fast-copy#08b554a1562d988f7e9a3ceaf6e7d07ba6182145</id>
@@ -1410,169 +1581,6 @@ is currently showing, so it works with any cursor set.</p>
         <author>
             <name>Deepma1ya</name>
             <uri>https://github.com/Deepma1ya</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[iOS-style Tinted Icons 0.1]]></title>
-        <id>https://windhawk.net/mods/ios-tinted-icons#a94747b55ff2331412d578cfa2dfaa945c396ebe</id>
-        <link href="https://windhawk.net/mods/ios-tinted-icons"/>
-        <updated>2026-12-19T19:04:59.000Z</updated>
-        <content type="html"><![CDATA[<h1>iOS-style Tinted Icons</h1>
-<p>Brings the iOS 18 <strong>Tinted</strong> home screen look to Windows: icons on the desktop,
-the taskbar and in File Explorer are recolored into one palette, while their
-shape, shading and transparency stay intact. No files are changed; the mod
-only recolors icons in memory.</p>
-<p><img src="https://raw.githubusercontent.com/gesteral/ios-tinted-icons/main/examples.jpg" alt="Examples"></p>
-<h2>Settings</h2>
-<p><strong>Style</strong> – how icons are painted:</p>
-<table>
-<thead>
-<tr>
-<th>Style</th>
-<th>Look</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Soft</td>
-<td>light and dark parts of the icon are mapped onto the palette. Works with any icon (recommended)</td>
-</tr>
-<tr>
-<td>Pastel</td>
-<td>the same, lighter and softer</td>
-</tr>
-<tr>
-<td>Dark</td>
-<td>deep, low-key colors, like iOS dark icons</td>
-</tr>
-<tr>
-<td>iOS tinted</td>
-<td>icons with a solid background tile get a dark tile and a colored symbol, others fall back to Soft</td>
-</tr>
-<tr>
-<td>Off</td>
-<td>app icons keep their colors (use it if you only want colored folders)</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Palette</strong> – 13 color themes, plus <strong>Windows accent</strong> (follows Settings →
-Personalization → Colors) and <strong>Custom</strong> (built around <em>Custom color</em>).</p>
-<p><strong>Custom color</strong> – one <code>#RRGGBB</code> color, used by the Custom palette and by
-Custom folders. The mod builds the shadows and highlights around it.</p>
-<p><strong>Brightness</strong> – shift the result darker (negative) or lighter (positive).</p>
-<p><strong>Folders</strong> – yellow Windows folders can follow the icon palette, keep their
-original color or get their own: black, white, graphite, blue, green, red,
-pink, purple, orange, accent or custom. Folders that show a preview of their
-content are recolored too; the preview inside keeps its colors.</p>
-<p><strong>Tint tray icons</strong> – also paint the icons next to the clock (off by default).</p>
-<h2>Examples</h2>
-<table>
-<thead>
-<tr>
-<th>Look</th>
-<th>Style</th>
-<th>Palette</th>
-<th>Folders</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Calm blue desktop</td>
-<td>Soft</td>
-<td>Ice</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Pink</td>
-<td>Soft</td>
-<td>Sakura</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Light and airy</td>
-<td>Pastel</td>
-<td>Lavender</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Night mode</td>
-<td>Dark</td>
-<td>Aurora</td>
-<td>Black</td>
-</tr>
-<tr>
-<td>Neon</td>
-<td>Soft</td>
-<td>Cyber</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Closest to iOS 18</td>
-<td>iOS tinted</td>
-<td>Midnight</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Black and white</td>
-<td>Soft</td>
-<td>Graphite</td>
-<td>Black</td>
-</tr>
-<tr>
-<td>Luxury</td>
-<td>Soft</td>
-<td>Gold</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Matches your Windows color</td>
-<td>Soft</td>
-<td>Windows accent</td>
-<td>Windows accent</td>
-</tr>
-<tr>
-<td>Only black folders, apps untouched</td>
-<td>Off</td>
-<td>–</td>
-<td>Black</td>
-</tr>
-<tr>
-<td>Only colored folders</td>
-<td>Off</td>
-<td>–</td>
-<td>Custom (pick a color)</td>
-</tr>
-</tbody>
-</table>
-<h2>Tips</h2>
-<ul>
-<li>Desktop and File Explorer icons update right away. Taskbar buttons of apps
-that are already running keep the old look until the app is restarted;
-restart Explorer (Task Manager → Windows Explorer → Restart) to refresh
-everything at once.</li>
-<li><strong>After disabling the mod</strong> Explorer rebuilds its icons. Taskbar buttons and
-tray icons of apps that are already running keep their colors until the app
-sends its icon again; restart Explorer (Task Manager → Windows Explorer →
-Restart) to get every original icon back at once.</li>
-<li>Turning <em>Tint tray icons</em> on or off, or changing the palette while it is on,
-asks apps to re-add their tray icons.</li>
-<li><strong>Open/Save dialogs of other apps</strong> run inside those apps. To recolor
-folders there too, add the apps on the mod's <em>Advanced</em> tab → <em>Custom process
-inclusion list</em> (for example <code>chrome.exe</code>, <code>firefox.exe</code>, <code>Telegram.exe</code>). In
-other apps the mod only paints folders, never the app's own icons.</li>
-<li>Icons that are already gray (for example custom dark icons) are left as they
-are. Wide, mostly yellow app icons and image thumbnails (for example a yellow
-logo with a transparent background) may be treated as folders.</li>
-</ul>
-<h2>How it works</h2>
-<p>Everything inside Explorer that turns an icon into pixels (image lists, the
-taskbar) first asks <code>GetIconInfo</code> for a copy of the icon bitmaps; folder
-previews come from the thumbnail cache. The mod recolors those copies and
-remembers which ones are already recolored, so nothing is painted twice.</p>
-]]></content>
-        <author>
-            <name>gesteral</name>
-            <uri>https://github.com/gesteral</uri>
         </author>
     </entry>
 </feed>

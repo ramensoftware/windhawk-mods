@@ -5972,6 +5972,33 @@
         "version": "1.8.1"
       }
     },
+    "dialog-modernizer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798038151000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798038151000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "DanIsOnGit",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -ldwmapi -luser32 -ladvapi32 -lshell32 -lgdi32 -ldwrite -lcomctl32 -loleacc",
+        "description": "Replaces Windows' classic dialogs with new versions built entirely in WinUI 3",
+        "github": "https://github.com/DanIsOnGit",
+        "include": [
+          "*",
+          "windhawk.exe",
+          "windhawk-mod.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Dialog Modernizer",
+        "version": "1.0"
+      }
+    },
     "disable-acrylic-snap-preview": {
       "details": {
         "defaultSorting": 1456,

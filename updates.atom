@@ -2,12 +2,183 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-23T13:04:31.000Z</updated>
+    <updated>2026-12-23T15:02:31.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Dialog Modernizer 1.0]]></title>
+        <id>https://windhawk.net/mods/dialog-modernizer#d438983475b8393be2f219951be06b401eb19bcd</id>
+        <link href="https://windhawk.net/mods/dialog-modernizer"/>
+        <updated>2026-12-23T15:02:31.000Z</updated>
+        <content type="html"><![CDATA[<h1>Dialog Modernizer</h1>
+<p>Replaces the classic dialogs that still show up all over Windows with new
+versions built entirely in WinUI 3, with Mica, rounded corners, light and
+dark themes, Fluent icons and the same animations WinUI apps have.</p>
+<p>Nothing changes in how things work. The app gets the same answers the
+classic dialog would give, and where the classic dialog does the real work
+(Properties, Folder Options, file operations, wizards), it still runs hidden
+behind the new one. Your files, settings and apps behave exactly as before.
+Whenever something isn't supported, you simply get the classic dialog.</p>
+<h2>What's modernized</h2>
+<h3>Message boxes and task dialogs</h3>
+<ul>
+<li>Message boxes and task dialogs from any app, with their icons, sounds,
+buttons, command links, options, expandable details and progress bars.</li>
+<li>Apps that update their dialog while it's open (progress, changing texts,
+multiple pages) keep working as usual.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/TaskDialog.png" alt="A task dialog"></p>
+<h3>Pickers</h3>
+<ul>
+<li><strong>Color</strong>: laid out like Paint's &quot;Edit colors&quot;.</li>
+<li><strong>Font</strong>: the classic font, style and size lists, with each font shown in
+its own typeface.</li>
+<li><strong>Change Icon</strong>: the file's icons in a grid, also from shortcut properties
+and folder customization.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Seletores.png" alt="The color, font and Change Icon dialogs"></p>
+<h3>Find and Replace</h3>
+<ul>
+<li>The Find and Replace dialogs apps open, and Registry Editor's Find, as a
+bar like Notepad's at the top of the app's window, following it. The
+replace row slides open when you need it.</li>
+</ul>
+<h3>About Windows</h3>
+<ul>
+<li><code>winver</code> and the About boxes of Notepad, Registry Editor and other apps,
+with an animated Windows 11 logo in your accent color. The license opens as
+a second page.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Sobre.png" alt="About Windows"></p>
+<h3>File Explorer</h3>
+<ul>
+<li><strong>Confirmations</strong>: deleting files, read-only or system files, with the
+item's thumbnail and details.</li>
+<li><strong>Copy, move and delete progress</strong>: each operation with its folders, pause
+and cancel, progress on the taskbar, a speed chart, name conflicts and
+errors. When it finishes, an animated checkmark says it's done. Installing
+fonts shows the same window.</li>
+<li><strong>Folder Options</strong>: in the style of Settings, with its sections in a
+navigation pane, a search for any option, groups that expand, switches for
+on/off options and radio buttons for choices.</li>
+<li><strong>Choose Details</strong>: every column on the left with search, the shown ones on
+the right to reorder by dragging, and each one's width.</li>
+<li><strong>Recycle Bin properties</strong>: its locations, their size options and the
+delete confirmation, in the Folder Options style.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Explorador%20de%20Arquivos.png" alt="Folder Options, copy progress and the Recycle Bin's properties"></p>
+<h3>Properties</h3>
+<ul>
+<li>The properties of files, folders, shortcuts and drives, and those of other
+programs, such as Task Manager, Device Manager and Control Panel's Sound,
+Mouse, Keyboard, Date and Time and Internet Options. The pages sit in a
+navigation pane as compact cards, and their pictures (the clock, the mouse
+pointers, the sound level meters) are drawn in WinUI.</li>
+<li>The pages' own right-click menus, such as the one Sound disables a device
+with, open as WinUI menus.</li>
+<li>Change Icon, Advanced Sharing, the Security page's permissions and a
+signature's details open inside the page instead of another window.</li>
+<li>A shortcut's Advanced properties (Run as administrator), Advanced
+Attributes, Remove Properties, and the compatibility settings for all
+users and for high DPI.</li>
+<li>A page the mod can't read shows a notice with a button that opens just
+that page classic.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Propriedades.png" alt="A folder's and a drive's properties"></p>
+<h3>Wizards</h3>
+<ul>
+<li><strong>Create Shortcut</strong>.</li>
+<li><strong>Compress and extract options</strong> for ZIP and other archives.</li>
+<li><strong>Bluetooth File Transfer</strong>: sending and receiving files, with a
+checkmark when it's done.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Extrair%20arquivos.png" alt="Extracting an archive"></p>
+<h3>Run</h3>
+<ul>
+<li>The classic Run box apps open (like Task Manager's &quot;Run new task&quot;) in the
+style of Windows' new Run: one bar with the command's icon, Browse, the
+administrator option and your Run history as you type.</li>
+</ul>
+<h3>File picker (preview, off by default)</h3>
+<ul>
+<li>A new WinUI Open and Save window with navigation, a details list, a
+breadcrumb address bar, search, and the app's own options.</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Abrir%20arquivo.png" alt="The Open window"></p>
+<h2>Good to know</h2>
+<ul>
+<li>While a dialog like a message box is open, the app behind it dims, as WinUI
+apps do.</li>
+<li>Drop-down lists, menus and flyouts use Desktop Acrylic.</li>
+<li>Properties, Folder Options, the wizards and the file picker have a clock
+button in their footer that brings back the classic dialog. A setting
+hides it.</li>
+</ul>
+<h2>Windhawk 1.7.3 and 2.0</h2>
+<p>The dialogs run in a process of their own, which depends on the version:</p>
+<ul>
+<li><strong>Windhawk 2.0</strong> runs it as <code>windhawk-mod.exe</code>.</li>
+<li><strong>Windhawk 1.7.3</strong> has no such process: the mod starts its own copy of
+Windows' <code>shellhost.exe</code>, or Windhawk's 32-bit tool process if ShellHost
+can't start (that one needs the x86 Windows App SDK runtime).</li>
+</ul>
+<p>It runs without administrator rights, like most apps. An app running as
+administrator only talks to a dialog process that does too: the first one
+that needs a dialog starts a separate copy of <code>shellhost.exe</code>, which runs as
+administrator like the app, without a UAC prompt, and serves all the
+administrator apps of your session until the mod is turned off. That way
+their dialogs (like Task Manager's &quot;Run new task&quot;) stay attached to the app
+and in front of it.</p>
+<p>A minute after the last dialog closes, the process gives back the memory it
+isn't using.</p>
+<p>Otherwise the dialogs look and work the same. If the process an app needs
+can't run, that app shows the classic dialogs.</p>
+<h2>When you'll still see the classic dialog</h2>
+<ul>
+<li>The app customizes the color or font dialog with its own template, or asks
+for the font dialog's Apply button.</li>
+<li>The app hooks the dialog and &quot;Also modernize customized dialogs&quot; is off.</li>
+<li>The app can't reach the dialog process (sandboxed or low integrity apps),
+or that process isn't running.</li>
+<li>Message boxes from services, task-modal ones, ones with a timeout, a
+language or a custom icon, and task dialogs with more than four buttons in
+their footer (command links don't count).</li>
+<li>Controls and layouts the mod doesn't recognize.</li>
+</ul>
+<h2>Requirements</h2>
+<ul>
+<li>Windows 11.</li>
+<li>The Windows App SDK runtime (1.4 or later; 1.5 or later for Folder
+Options) must match the process that hosts the dialogs. The fallback
+32-bit <code>windhawk.exe</code> tool process needs the x86 runtime even on
+64-bit Windows.</li>
+</ul>
+<h2>Other mods</h2>
+<ul>
+<li><a href="https://windhawk.net/mods/better-dialogs">Better Dialogs</a> replaces message
+boxes, the color and font dialogs and the legacy file and folder pickers in
+its own way. Turn off the dialogs you want from one of the two mods, or the
+first one to hook a dialog wins.</li>
+<li><a href="https://windhawk.net/mods/modern-run-dialog-ui">Modern Run Dialog UI</a>
+replaces Run with its own window, with themes and custom commands. With it
+on, turn off &quot;Run&quot; here.</li>
+<li><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a> restyles
+the classic dialogs in place instead of replacing them, so it covers the
+dialogs this mod leaves classic. Both can be on.</li>
+</ul>
+<h2>Credits</h2>
+<ul>
+<li>Design ideas by <a href="https://github.com/IviriusMain">IviriusMain</a>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanIsOnGit</name>
+            <uri>https://github.com/DanIsOnGit</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Desktop Clock & Weather 1.1.1]]></title>
         <id>https://windhawk.net/mods/desktop-clock-weather#e4a4c4d9ab2d196fbbefd4642ba4dff5d6bedc7c</id>
@@ -981,28 +1152,6 @@ Start-Process &quot;$env:windir\SystemApps\Microsoft.Windows.StartMenuExperience
         <author>
             <name>jayll1303</name>
             <uri>https://github.com/jayll1303</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Redirect Settings to Control Panel 10.0.37]]></title>
-        <id>https://windhawk.net/mods/settings-to-control-panel#86c695a5848c050d5b52cab8ddf97f1021014738</id>
-        <link href="https://windhawk.net/mods/settings-to-control-panel"/>
-        <updated>2026-12-22T17:04:16.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed <code>ms-settings:</code> links typed in Win+R not being redirected on Windows 11</li>
-<li>Added redirection for &quot;Personalize&quot; in the desktop right-click menu</li>
-<li>Added redirection for &quot;Display settings&quot; in the desktop right-click menu</li>
-<li>Added background preloading of Control Panel files</li>
-<li>Added redirection for <code>ms-settings:devices</code> (Devices and Printers)</li>
-<li>Improved how Personalization and Display pages are opened</li>
-<li>Improved setting descriptions</li>
-<li>Improved stability of the shell32 and COM hooks</li>
-<li>Retired the experimental COM-activation option from the settings</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
         </author>
     </entry>
 </feed>
