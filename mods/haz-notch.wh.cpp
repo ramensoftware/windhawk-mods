@@ -6561,7 +6561,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_CLOSE:
-            DestroyWindow(hwnd);
+            // only the mod itself may close the notch, not Alt+F4
+            if (g_stop) DestroyWindow(hwnd);
             return 0;
         case WM_DESTROY:
             RemoveClipboardFormatListener(hwnd);
