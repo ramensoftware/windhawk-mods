@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.8
+// @version         2.9
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -546,7 +546,7 @@
   $description:de-DE: Farbe, die verwendet wird, wenn der Stil für das inaktive Fenster auf Einfarbig steht.
   $description:it-IT: Colore usato quando lo stile della finestra inattiva è impostato su colore unico.
   $description:es-ES: Color que se usa cuando el estilo de la ventana inactiva es color sólido.
-- inactiveColor1: "#c8c8c8"
+- inactiveColor1: "#dedede"
   $name: Inactive Custom Color 1
   $name:pt-PT: Cor personalizada 1 da janela inativa
   $name:pt-BR: Cor personalizada 1 da janela inativa
@@ -555,7 +555,7 @@
   $name:de-DE: Eigene Farbe 1 (inaktives Fenster)
   $name:it-IT: Colore personalizzato 1 della finestra inattiva
   $name:es-ES: Color personalizado 1 de la ventana inactiva
-- inactiveColor2: "#7d7d7d"
+- inactiveColor2: "#7f7f7f"
   $name: Inactive Custom Color 2
   $name:pt-PT: Cor personalizada 2 da janela inativa
   $name:pt-BR: Cor personalizada 2 da janela inativa
@@ -564,7 +564,7 @@
   $name:de-DE: Eigene Farbe 2 (inaktives Fenster)
   $name:it-IT: Colore personalizzato 2 della finestra inattiva
   $name:es-ES: Color personalizado 2 de la ventana inactiva
-- inactiveColor3: "#323232"
+- inactiveColor3: "#222222"
   $name: Inactive Custom Color 3
   $name:pt-PT: Cor personalizada 3 da janela inativa
   $name:pt-BR: Cor personalizada 3 da janela inativa
@@ -2541,11 +2541,11 @@ void LoadSettings() {
     g_settings.inactiveBorderColor =
         ParseHexColor(GetStringSetting(L"inactiveBorderColor").c_str(), 0x6e6e6e);
     g_settings.inactiveColor1 =
-        ParseHexColor(GetStringSetting(L"inactiveColor1").c_str(), 0xc8c8c8);
+        ParseHexColor(GetStringSetting(L"inactiveColor1").c_str(), 0xdedede);
     g_settings.inactiveColor2 =
-        ParseHexColor(GetStringSetting(L"inactiveColor2").c_str(), 0x7d7d7d);
+        ParseHexColor(GetStringSetting(L"inactiveColor2").c_str(), 0x7f7f7f);
     g_settings.inactiveColor3 =
-        ParseHexColor(GetStringSetting(L"inactiveColor3").c_str(), 0x323232);
+        ParseHexColor(GetStringSetting(L"inactiveColor3").c_str(), 0x222222);
     g_settings.glowPulse = Wh_GetIntSetting(L"glowPulse") != 0;
     g_settings.glowPulseSpeedMs = Wh_GetIntSetting(L"glowPulseSpeedMs");
     g_settings.activeOpacity = Wh_GetIntSetting(L"activeOpacity");
