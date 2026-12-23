@@ -117,7 +117,6 @@ std::atomic<bool> g_taskbarViewHooked{false};
 [[clang::no_destroy]] wuxs::Ellipse        g_badgeDot{nullptr};
 [[clang::no_destroy]] wuxc::TextBlock      g_badgeText{nullptr};
 [[clang::no_destroy]] wuxc::Panel          g_parentPanel{nullptr};
-[[clang::no_destroy]] wuc::CoreDispatcher  g_dispatcher{nullptr};
 [[clang::no_destroy]] wux::DispatcherTimer g_timer{nullptr};
 
 int  g_insertedGridCol = -1;
@@ -373,7 +372,6 @@ void RemoveBadgeOnUiThread() {
     g_badgeDot        = nullptr;
     g_badgeText       = nullptr;
     g_parentPanel     = nullptr;
-    g_dispatcher      = nullptr;
     g_badgeAttached.store(false);
 }
 
@@ -523,7 +521,6 @@ void InjectBadgeIntoTrayPanel(const wuxc::Panel& trayPanel, const wux::Framework
         g_badgeDot        = dot;
         g_badgeText       = txt;
         g_insertedGridCol = insertedCol;
-        g_dispatcher      = pill.Dispatcher();
         g_badgeAttached.store(true);
 
         Wh_Log(L"Taskbar badge attached into SystemTrayFrameGrid (gridCol=%d)", insertedCol);
@@ -612,6 +609,7 @@ HRESULT WINAPI SystemTrayFrame_ArrangeOverride_Hook(void* pThis, wf::Size finalS
     return ret;
 }
 
+// produce<> thunk: pThis is the IFrameworkElementOverrides interface pointer.
 using DateTimeIconContent_OnApplyTemplate_t = HRESULT(WINAPI*)(void* pThis);
 DateTimeIconContent_OnApplyTemplate_t DateTimeIconContent_OnApplyTemplate_Original = nullptr;
 
@@ -621,6 +619,17 @@ HRESULT WINAPI DateTimeIconContent_OnApplyTemplate_Hook(void* pThis) {
         TryAttachFromClockElement(pThis);
     }
     return ret;
+}
+
+// Implementation method: pThis is the C++ object; its IUnknown is the second pointer.
+using DateTimeIconContentImpl_OnApplyTemplate_t = void(WINAPI*)(void* pThis);
+DateTimeIconContentImpl_OnApplyTemplate_t DateTimeIconContentImpl_OnApplyTemplate_Original = nullptr;
+
+void WINAPI DateTimeIconContentImpl_OnApplyTemplate_Hook(void* pThis) {
+    DateTimeIconContentImpl_OnApplyTemplate_Original(pThis);
+    if (!g_shuttingDown.load() && !g_badgeAttached.load() && pThis) {
+        TryAttachFromClockElement(reinterpret_cast<IUnknown**>(pThis)[1]);
+    }
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE hModule, PCWSTR moduleLabel) {
@@ -647,10 +656,17 @@ bool HookTaskbarViewDllSymbols(HMODULE hModule, PCWSTR moduleLabel) {
         {
             {
                 LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::DateTimeIconContent,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::OnApplyTemplate(void))",
-                LR"(public: void __cdecl winrt::SystemTray::implementation::DateTimeIconContent::OnApplyTemplate(void))",
             },
             &DateTimeIconContent_OnApplyTemplate_Original,
             DateTimeIconContent_OnApplyTemplate_Hook,
+            true,
+        },
+        {
+            {
+                LR"(public: void __cdecl winrt::SystemTray::implementation::DateTimeIconContent::OnApplyTemplate(void))",
+            },
+            &DateTimeIconContentImpl_OnApplyTemplate_Original,
+            DateTimeIconContentImpl_OnApplyTemplate_Hook,
             true,
         },
     };
@@ -660,15 +676,17 @@ bool HookTaskbarViewDllSymbols(HMODULE hModule, PCWSTR moduleLabel) {
         return false;
     }
 
-    Wh_Log(L"Hooked %s: Measure=%d Arrange=%d DateTime=%d",
+    Wh_Log(L"Hooked %s: Measure=%d Arrange=%d DateTime=%d DateTimeImpl=%d",
            moduleLabel ? moduleLabel : L"(module)",
            SystemTrayFrame_MeasureOverride_Original != nullptr ? 1 : 0,
            SystemTrayFrame_ArrangeOverride_Original != nullptr ? 1 : 0,
-           DateTimeIconContent_OnApplyTemplate_Original != nullptr ? 1 : 0);
+           DateTimeIconContent_OnApplyTemplate_Original != nullptr ? 1 : 0,
+           DateTimeIconContentImpl_OnApplyTemplate_Original != nullptr ? 1 : 0);
 
     if (!SystemTrayFrame_MeasureOverride_Original &&
         !SystemTrayFrame_ArrangeOverride_Original &&
-        !DateTimeIconContent_OnApplyTemplate_Original) {
+        !DateTimeIconContent_OnApplyTemplate_Original &&
+        !DateTimeIconContentImpl_OnApplyTemplate_Original) {
         g_taskbarViewHooked.store(false);
         return false;
     }
@@ -681,18 +699,18 @@ LoadLibraryExW_t LoadLibraryExW_Original = nullptr;
 
 HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
     HMODULE hMod = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
-    if (hMod && lpLibFileName && !g_taskbarViewHooked.load()) {
-        if (wcsstr(lpLibFileName, L"SystemTray.dll") != nullptr) {
-            if (HookTaskbarViewDllSymbols(hMod, L"SystemTray.dll")) {
-                Wh_ApplyHookOperations();
-            }
-        } else if (wcsstr(lpLibFileName, L"ExplorerExtensions.dll") != nullptr) {
-            if (HookTaskbarViewDllSymbols(hMod, L"ExplorerExtensions.dll")) {
-                Wh_ApplyHookOperations();
-            }
-        } else if (wcsstr(lpLibFileName, L"Taskbar.View.dll") != nullptr) {
-            if (HookTaskbarViewDllSymbols(hMod, L"Taskbar.View.dll")) {
-                Wh_ApplyHookOperations();
+    if (hMod && !g_taskbarViewHooked.load()) {
+        const wchar_t* candidateDlls[] = {
+            L"SystemTray.dll",
+            L"ExplorerExtensions.dll",
+            L"Taskbar.View.dll",
+        };
+        for (const wchar_t* dllName : candidateDlls) {
+            if (hMod == GetModuleHandleW(dllName)) {
+                if (HookTaskbarViewDllSymbols(hMod, dllName)) {
+                    Wh_ApplyHookOperations();
+                }
+                break;
             }
         }
     }
@@ -989,9 +1007,13 @@ void TryAttachFromTaskbarThread() {
 
 void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
     TrayUI_StartTaskbar_Original(pThis);
-    if (!g_shuttingDown.load() && !g_badgeAttached.load()) {
-        TryAttachFromTaskbarThread();
+    if (g_shuttingDown.load()) return;
+    if (g_badgeAttached.load()) {
+        // The taskbar was rebuilt; the old badge went away with the old tree.
+        g_trayAddedRevoker.reset();
+        RemoveBadgeOnUiThread();
     }
+    TryAttachFromTaskbarThread();
 }
 
 bool HookTaskbarDllSymbols() {
@@ -1095,10 +1117,15 @@ BOOL Wh_ModInit() {
         }
     }
     if (!hooked) {
-        Wh_SetFunctionHook(
-            reinterpret_cast<void*>(LoadLibraryExW),
-            reinterpret_cast<void*>(LoadLibraryExW_Hook),
-            reinterpret_cast<void**>(&LoadLibraryExW_Original));
+        HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
+        if (kernelBase) {
+            auto pLoadLibraryExW = reinterpret_cast<decltype(&LoadLibraryExW)>(
+                GetProcAddress(kernelBase, "LoadLibraryExW"));
+            if (pLoadLibraryExW) {
+                WindhawkUtils::SetFunctionHook(
+                    pLoadLibraryExW, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
+            }
+        }
     }
 
     return TRUE;
@@ -1130,13 +1157,6 @@ void Wh_ModSettingsChanged() {
                 RefreshBadgeOnUiThread();
             },
             nullptr);
-    } else if (g_dispatcher && g_badgeAttached.load()) {
-        try {
-            g_dispatcher.RunAsync(wuc::CoreDispatcherPriority::Normal, []() {
-                RefreshBadgeOnUiThread();
-            });
-        } catch (...) {
-        }
     }
 }
 
@@ -1157,20 +1177,4 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     g_shuttingDown.store(true);
-
-    if (g_dispatcher && g_badgeAttached.load()) {
-        HANDLE hDone = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        try {
-            g_dispatcher.RunAsync(wuc::CoreDispatcherPriority::High, [hDone]() {
-                g_trayAddedRevoker.reset();
-                RemoveBadgeOnUiThread();
-                if (hDone) SetEvent(hDone);
-            });
-            if (hDone) {
-                WaitForSingleObject(hDone, 1500);
-            }
-        } catch (...) {
-        }
-        if (hDone) CloseHandle(hDone);
-    }
 }
