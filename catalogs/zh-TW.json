@@ -5792,6 +5792,30 @@
         "version": "1.0.0"
       }
     },
+    "desktop-power-menu": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798023888000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798023888000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "J.vps",
+        "compilerOptions": "-lgdiplus -lgdi32 -lpowrprof -lshlwapi -lshell32 -ladvapi32 -lole32",
+        "description": "Hold the middle mouse button on the desktop to open an animated power menu",
+        "github": "https://github.com/JotaVPS",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Desktop Power Menu",
+        "version": "1.0"
+      }
+    },
     "desktop-rect-select": {
       "details": {
         "defaultSorting": 9720,
@@ -12470,6 +12494,30 @@
         "version": "1.0.1"
       }
     },
+    "liquid-glass-context-menu": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798023876000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798023876000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "neel0012-r",
+        "compilerOptions": "-lgdi32 -lgdiplus -luser32 -lshell32 -ladvapi32 -lole32 -ld2d1 -ldwrite",
+        "description": "Replaces classic Explorer right-click menus with Liquid Glass or Frosted Glass, a smooth refracting hover pill, crisp DirectWrite text, and Windows 11 icons.",
+        "github": "https://github.com/neel0012-r",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Liquid Glass Context Menu",
+        "version": "1.0.0"
+      }
+    },
     "live-update-for-windows-widget": {
       "details": {
         "defaultSorting": 1730,
@@ -16261,6 +16309,34 @@
         "version": "1.2"
       }
     },
+    "per-app-themes": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798023871000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798023871000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "TomberWolf",
+        "compilerOptions": "-luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid",
+        "description": "Individual look for every app: corner radius, light or dark theme, title bar with its own color, and a matching taskbar while the app is focused",
+        "github": "https://github.com/TomberWolf",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Per-App Themes",
+        "version": "1.0.0"
+      }
+    },
     "per-app-titlebar-buttons": {
       "details": {
         "defaultSorting": 300,
@@ -16980,6 +17056,34 @@
         ],
         "name": "PWA Tray Center",
         "version": "0.5.790"
+      }
+    },
+    "qr-code-generator": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798023882000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798023882000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "DpakB",
+        "compilerOptions": "-luser32 -lgdi32 -lshell32 -lole32 -ladvapi32 -lcomctl32 -lgdiplus -ld2d1 -ldwrite -lcomdlg32 -ldwmapi -lshcore",
+        "description": "Turn anything you copy, or type, into a crisp QR code with a native flyout, live preview, copying, and saving as PNG, JPG, SVG and more.",
+        "donateUrl": "https://buymeacoffee.com/dpakb",
+        "github": "https://github.com/DeepakBalaraman",
+        "homepage": "https://dpakb.com",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "QR Code Generator",
+        "twitter": "https://twitter.com/dpakb_",
+        "version": "1.0.0"
       }
     },
     "quick-accent": {

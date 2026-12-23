@@ -279,7 +279,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
-        "updated": 1797243055422,
+        "updated": 1798024141869,
         "users": 3
       },
       "metadata": {
@@ -293,12 +293,12 @@
         ],
         "license": "MIT",
         "name": "Animated Gradient Window Borders",
-        "version": "2.0"
+        "version": "2.19"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8129",
       "source": {
-        "sha256": "b259b7d345fa53b6ca7b9b162cca3a573739eeb898d47a97b9d794c349e936b1",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/02fe5cbcb9f0db54046fcf5c05b91dda98758dfb/mods/animated-gradient-borders.wh.cpp"
+        "sha256": "40a0ef812abb5b86cfd1a63a166dfee5289a8b3bcdead44151cc20399179a02e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/12eb13d94f13a808f5a033f2d9a5cf43dfad000b/mods/animated-gradient-borders.wh.cpp"
       }
     },
     "app-groups": {
@@ -370,7 +370,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797243055422,
+        "updated": 1798024141869,
         "users": 1
       },
       "metadata": {
@@ -389,8 +389,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8130",
       "source": {
-        "sha256": "4e6e19e83174c3b32e4c43fa7958aebef93183fb915490cc1699cee42b4a568d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8024a4f62c9fefca2cf2910d82fc4ced43ba6d32/mods/aura-cursor-fluid-trail.wh.cpp"
+        "sha256": "d0ce81c74802985b69b5b949eb2f4d0103f3660ccb00a114dad022b565de110c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/21facad037748b4a1d7aa8892a6619d07ad5edbc/mods/aura-cursor-fluid-trail.wh.cpp"
       }
     },
     "batteryhub-custom-taskbar-integration": {
@@ -1035,34 +1035,6 @@
       "source": {
         "sha256": "ef9390349a2def27b3e9d084eba06e8a63dbb74c3aee9e9ba39c6d57da3e7125",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0bae7616c4bb65dd5cc1bff45e45138caa630649/mods/desktop-media-glass-mod.wh.cpp"
-      }
-    },
-    "desktop-power-menu": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1797858415158,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797858415158,
-        "users": 2
-      },
-      "metadata": {
-        "author": "J.vps",
-        "compilerOptions": "-lgdiplus -lgdi32 -lpowrprof -lshlwapi -lshell32 -ladvapi32 -lole32",
-        "description": "Hold the middle mouse button on the desktop to open an animated power menu",
-        "github": "https://github.com/JotaVPS",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Desktop Power Menu",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9013",
-      "source": {
-        "sha256": "b164492c59e5192d619581a8340589dea86c6f10f77f265f8e5f30f397620ddf",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d753c391d6cb852a1ddb242fc58fd645e2e84291/mods/desktop-power-menu.wh.cpp"
       }
     },
     "desktop-refresh-no-flash": {
@@ -2130,34 +2102,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c9c0c38976a6e4a80c17e66ff6fe92cf6695e8b2/mods/lagoon-island-for-windows.wh.cpp"
       }
     },
-    "liquid-glass-context-menu": {
-      "details": {
-        "defaultSorting": 100,
-        "published": 1797761158411,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 2],
-        "ratingUsers": 2,
-        "trendingSorting": 0,
-        "updated": 1797761158411,
-        "users": 10
-      },
-      "metadata": {
-        "author": "neel0012-r",
-        "compilerOptions": "-lgdi32 -lgdiplus -luser32 -lshell32 -ladvapi32 -lole32 -ld2d1 -ldwrite",
-        "description": "Replaces classic Explorer right-click menus with Liquid Glass or Frosted Glass, a smooth refracting hover pill, crisp DirectWrite text, and Windows 11 icons.",
-        "github": "https://github.com/neel0012-r",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Liquid Glass Context Menu",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8978",
-      "source": {
-        "sha256": "9b842ca085db213983e017f736d1b619037f86dd494be7dd908bd96a94a79756",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9faacaff93e987e9ce1867f5a750850fcf5d522e/mods/liquid-glass-context-menu.wh.cpp"
-      }
-    },
     "lock-screen-all-monitors": {
       "details": {
         "defaultSorting": 0,
@@ -2855,38 +2799,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
       }
     },
-    "per-app-themes": {
-      "details": {
-        "defaultSorting": 27,
-        "published": 1797651667990,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797651667990,
-        "users": 3
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "TomberWolf",
-        "compilerOptions": "-luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid",
-        "description": "Individual look for every app: corner radius, light or dark theme, title bar with its own color, and a matching taskbar while the app is focused",
-        "github": "https://github.com/TomberWolf",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Per-App Themes",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8795",
-      "source": {
-        "sha256": "38ae2b166bfecf7df570eca7ebf3ffd4c03cd3fc5d277f71ec7613f206c9b568",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/29a44e97334c20c9287324a54f24ba47c4ac725f/mods/per-app-themes.wh.cpp"
-      }
-    },
     "petrel-english-default-font": {
       "details": {
         "defaultSorting": 0,
@@ -3009,38 +2921,6 @@
       "source": {
         "sha256": "ddc53d120464449a8ec050a5797be3bb2c3baaf65322add7f55c0d7b267f4c84",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8ef57ff641b9e9c598e3bc0242dd748d5ddaa5a0/mods/psychons-hyprland-windows.wh.cpp"
-      }
-    },
-    "qr-code-generator": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1797858415158,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797858415158,
-        "users": 2
-      },
-      "metadata": {
-        "author": "DpakB",
-        "compilerOptions": "-luser32 -lgdi32 -lshell32 -lole32 -ladvapi32 -lcomctl32 -lgdiplus -ld2d1 -ldwrite -lcomdlg32 -ldwmapi -lshcore",
-        "description": "Turn anything you copy, or type, into a crisp QR code with a native flyout, live preview, copying, and saving as PNG, JPG, SVG and more.",
-        "donateUrl": "https://buymeacoffee.com/dpakb",
-        "github": "https://github.com/DeepakBalaraman",
-        "homepage": "https://dpakb.com",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "QR Code Generator",
-        "twitter": "https://twitter.com/dpakb_",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9011",
-      "source": {
-        "sha256": "9e0254236229490537482dc9f43c42efc8fa19ab4a826276462edbbfd338993e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f2f54a035fa6bd206d574739e880de21317368d/mods/qr-code-generator.wh.cpp"
       }
     },
     "quick-launch": {
