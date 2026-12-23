@@ -40,7 +40,7 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
   - **Custom XAML**: Supply any valid XAML brush (e.g., `<SolidColorBrush Color="#CC202020" />`). Leaving it empty falls back to the system background.
 - **Click-Through Empty Space**: Empty areas around and beneath the floating bar pass mouse clicks through to windows underneath and automatically update when layout or tray width changes.
 - **Tray & Quick Settings Alignment**: Automatically keeps the system tray positioned inside the right edge of the floating bar, including the Windows 11 25H2 layout where the tray is hosted inside `TaskbarFrame`. Quick Settings is aligned with the right edge of the bar without visible jumping on Windows 11 24H2 and later, where it is hosted as `ControlCenterWindow` in `ShellHost.exe`.
-- **Popups & Window Animations**: Anchors tray overflow flyouts above the tray chevron, positions taskbar XAML context menus near the pointer, and redirects taskbar minimize/restore animations to the corresponding buttons on the floating bar.
+- **Popups & Window Animations**: Anchors tray overflow flyouts above the tray chevron, aligns app Jump Lists above the clicked or focused taskbar button, keeps taskbar XAML context menus fixed near the clicked point, and redirects taskbar minimize/restore animations to the corresponding buttons on the floating bar.
 
 ### Notes & Compatibility
 
@@ -72,7 +72,7 @@ Contact email: chaochenzhudian@gmail.com
   - **自定义 XAML**：支持填入任意合法 XAML 画刷（示例：`<SolidColorBrush Color="#CC202020" />`），留空时跟随系统背景。
 - **空白区域点击穿透**：悬浮条两侧及底部间隙的透明区域支持鼠标点击穿透，并在布局或托盘宽度变化时自动同步可点击区域。
 - **托盘与面板跟随对齐**：自动将系统托盘保持在悬浮条右端，并兼容 Windows 11 25H2 将托盘放入 `TaskbarFrame` 的布局；在 Windows 11 24H2 及更高版本中，让由 `ShellHost.exe` 托管的快速设置面板（`ControlCenterWindow`）对齐悬浮条右端且打开时无明显跳动。
-- **弹出菜单与窗口动画**：将托盘溢出面板锚定在托盘折叠箭头上方，让任务栏 XAML 右键菜单位于鼠标附近，并将任务栏最小化/恢复动画重定向到悬浮条上的对应任务栏按钮。
+- **弹出菜单与窗口动画**：将托盘溢出面板锚定在托盘折叠箭头上方，将应用右键跳转列表对齐到对应任务栏按钮上方，让任务栏 XAML 右键菜单固定在点击位置附近，并将任务栏最小化/恢复动画重定向到悬浮条上的对应任务栏按钮。
 
 ### 注意事项与兼容性
 
@@ -382,7 +382,9 @@ struct SavedVerticalLayout {
 
 struct SavedMultiWindowHighlight {
     winrt::weak_ref<FrameworkElement> element;
+    bool hadLocalOpacity = false;
     double opacity = 1.0;
+    bool hadLocalVisibility = false;
     Visibility visibility{Visibility::Visible};
     bool compositionVisible = true;
     int64_t opacityToken = 0;
@@ -504,11 +506,14 @@ struct ContextMenuRequestSnapshot {
     POINT point{};
     ULONGLONG tick = 0;
     uint64_t seq = 0;
+    DWORD threadId = 0;
     bool valid = false;
+    bool consumed = false;
 };
 
+constexpr ULONGLONG kContextMenuRequestFreshnessMs = 1500;
 std::mutex g_popupAnchorMutex;
-[[clang::no_destroy]] std::vector<LockedPopupAnchor> g_lockedPopupAnchors;
+std::vector<LockedPopupAnchor> g_lockedPopupAnchors;
 ContextMenuRequestSnapshot g_lastContextMenuRequest{};
 
 HWINEVENTHOOK g_controlCenterWinEventHook = nullptr;
@@ -665,12 +670,31 @@ void RecordTaskbarContextMenuRequest() {
     g_lastContextMenuRequest.point = clickPt;
     g_lastContextMenuRequest.tick = GetTickCount64();
     ++g_lastContextMenuRequest.seq;
+    g_lastContextMenuRequest.threadId = GetCurrentThreadId();
     g_lastContextMenuRequest.valid = true;
+    g_lastContextMenuRequest.consumed = false;
 }
 
 ContextMenuRequestSnapshot GetRecentContextMenuRequestSnapshot() {
     std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
     return g_lastContextMenuRequest;
+}
+
+bool IsFreshContextMenuRequest(ContextMenuRequestSnapshot const& req,
+                               DWORD threadId) {
+    return req.valid && !req.consumed && threadId != 0 &&
+           req.threadId == threadId &&
+           (GetTickCount64() - req.tick) <= kContextMenuRequestFreshnessMs;
+}
+
+void PruneDeadPopupAnchorsLocked() {
+    g_lockedPopupAnchors.erase(
+        std::remove_if(g_lockedPopupAnchors.begin(),
+                       g_lockedPopupAnchors.end(),
+                       [](LockedPopupAnchor const& entry) {
+                           return !IsWindow(entry.hwnd);
+                       }),
+        g_lockedPopupAnchors.end());
 }
 
 void ClearLockedPopupAnchor(HWND hWnd) {
@@ -688,6 +712,7 @@ void ClearLockedPopupAnchor(HWND hWnd) {
 void ClearAllLockedPopupAnchors() {
     std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
     g_lockedPopupAnchors.clear();
+    g_lockedPopupAnchors.shrink_to_fit();
     g_lastContextMenuRequest = {};
 }
 
@@ -696,13 +721,7 @@ bool TryGetLockedPopupAnchor(HWND hWnd,
                              HMONITOR& outMonitor,
                              uint64_t& outSeq) {
     std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
-    g_lockedPopupAnchors.erase(
-        std::remove_if(g_lockedPopupAnchors.begin(),
-                       g_lockedPopupAnchors.end(),
-                       [](LockedPopupAnchor const& entry) {
-                           return !IsWindow(entry.hwnd);
-                       }),
-        g_lockedPopupAnchors.end());
+    PruneDeadPopupAnchorsLocked();
     for (auto const& entry : g_lockedPopupAnchors) {
         if (entry.hwnd == hWnd) {
             outAnchorX = entry.anchorX;
@@ -717,15 +736,14 @@ bool TryGetLockedPopupAnchor(HWND hWnd,
 void SetLockedPopupAnchor(HWND hWnd,
                           int anchorX,
                           HMONITOR monitor,
-                          uint64_t seq) {
+                          uint64_t seq,
+                          bool consumeRequest = false) {
     std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
-    g_lockedPopupAnchors.erase(
-        std::remove_if(g_lockedPopupAnchors.begin(),
-                       g_lockedPopupAnchors.end(),
-                       [](LockedPopupAnchor const& entry) {
-                           return !IsWindow(entry.hwnd);
-                       }),
-        g_lockedPopupAnchors.end());
+    PruneDeadPopupAnchorsLocked();
+    if (consumeRequest && g_lastContextMenuRequest.valid &&
+        g_lastContextMenuRequest.seq == seq) {
+        g_lastContextMenuRequest.consumed = true;
+    }
     for (auto& entry : g_lockedPopupAnchors) {
         if (entry.hwnd == hWnd) {
             entry.anchorX = anchorX;
@@ -1100,6 +1118,12 @@ void CollectTaskButtons(
     }
 }
 
+bool TryGetElementScreenRect(FrameworkElement const& element,
+                             UIElement const& contentElement,
+                             POINT islandOrigin,
+                             double scale,
+                             RECT& outRect);
+
 bool FindCurrentTaskButtonRect(
     HWND taskbarWnd,
     HWND targetWindow,
@@ -1272,39 +1296,10 @@ bool FindCurrentTaskButtonRect(
                         continue;
                     }
 
-                    const double width = button.ActualWidth();
-                    const double height = button.ActualHeight();
-                    if (width <= 0 || height <= 0) {
-                        continue;
-                    }
-                    winrt::Windows::Foundation::Rect bounds{};
-                    try {
-                        bounds = button.TransformToVisual(nullptr)
-                                     .TransformBounds(
-                                         {0.0f, 0.0f,
-                                          static_cast<float>(width),
-                                          static_cast<float>(height)});
-                    } catch (...) {
-                        bounds = button.TransformToVisual(contentElement)
-                                     .TransformBounds(
-                                         {0.0f, 0.0f,
-                                          static_cast<float>(width),
-                                          static_cast<float>(height)});
-                    }
-                    RECT candidate{
-                        islandOrigin.x +
-                            static_cast<int>(std::lround(bounds.X * scale)),
-                        islandOrigin.y +
-                            static_cast<int>(std::lround(bounds.Y * scale)),
-                        islandOrigin.x +
-                            static_cast<int>(std::lround(
-                                (bounds.X + bounds.Width) * scale)),
-                        islandOrigin.y +
-                            static_cast<int>(std::lround(
-                                (bounds.Y + bounds.Height) * scale)),
-                    };
-                    if (candidate.right > candidate.left &&
-                        candidate.bottom > candidate.top) {
+                    RECT candidate{};
+                    if (TryGetElementScreenRect(button, contentElement,
+                                                islandOrigin, scale,
+                                                candidate)) {
                         bestRect = candidate;
                         bestScore = matchScore;
                     }
@@ -1420,6 +1415,9 @@ void CorrectShellHookMinRect(
             return;
         }
 
+        // Recent Windows 11 shell builds pack the two corners into the first
+        // two LONGs (left/top and right/bottom) and leave the remaining RECT
+        // empty.
         const bool packed =
             info->rect.right == 0 && info->rect.bottom == 0;
         RECT hintRect{};
@@ -1703,19 +1701,15 @@ HRESULT WINAPI CTaskListWnd_ComputeJumpViewPosition_Hook(
 
     POINT clickPt{};
     HWND taskbarWnd = nullptr;
-    if (TryGetTaskbarClickPoint(clickPt, &taskbarWnd)) {
-        int buttonCenterX = 0;
-        if (TryFindTaskButtonCenterXAtPoint(taskbarWnd, clickPt,
-                                            buttonCenterX)) {
-            point->X = static_cast<float>(buttonCenterX);
-        } else {
-            point->X = static_cast<float>(clickPt.x);
-        }
-    } else {
-        int focusedCenterX = 0;
-        if (TryFindFocusedTaskButtonCenterX(focusedCenterX)) {
-            point->X = static_cast<float>(focusedCenterX);
-        }
+    const bool hasClickPt = TryGetTaskbarClickPoint(clickPt, &taskbarWnd);
+    int buttonCenterX = 0;
+    if (hasClickPt &&
+        TryFindTaskButtonCenterXAtPoint(taskbarWnd, clickPt, buttonCenterX)) {
+        point->X = static_cast<float>(buttonCenterX);
+    } else if (TryFindFocusedTaskButtonCenterX(buttonCenterX)) {
+        point->X = static_cast<float>(buttonCenterX);
+    } else if (hasClickPt) {
+        point->X = static_cast<float>(clickPt.x);
     }
 
     return ret;
@@ -1836,11 +1830,12 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                 const bool hasLockedAnchor = TryGetLockedPopupAnchor(
                     hWnd, lockedAnchorX, lockedMonitor, lockedSeq);
 
+                const DWORD popupThreadId =
+                    GetWindowThreadProcessId(hWnd, nullptr);
                 const ContextMenuRequestSnapshot menuReq =
                     GetRecentContextMenuRequestSnapshot();
                 const bool hasFreshMenuReq =
-                    menuReq.valid &&
-                    (GetTickCount64() - menuReq.tick) <= 1500;
+                    IsFreshContextMenuRequest(menuReq, popupThreadId);
                 const bool hasNewMenuReq =
                     hasFreshMenuReq &&
                     (!hasLockedAnchor || menuReq.seq != lockedSeq);
@@ -1863,7 +1858,8 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                     }
                 } else if ((!wasVisible || isShowing || hasNewMenuReq) &&
                            (hasFreshMenuReq ||
-                            HasOpenContextMenuPopupOnCurrentThread())) {
+                            (popupThreadId == GetCurrentThreadId() &&
+                             HasOpenContextMenuPopupOnCurrentThread()))) {
                     POINT anchorPt{};
                     bool hasAnchorPt = false;
                     uint64_t anchorSeq = 0;
@@ -1879,7 +1875,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                         HMONITOR monitor = MonitorFromPoint(
                             anchorPt, MONITOR_DEFAULTTONEAREST);
                         SetLockedPopupAnchor(hWnd, anchorPt.x, monitor,
-                                             anchorSeq);
+                                             anchorSeq, hasFreshMenuReq);
                         if (popupWidth > 0) {
                             X = ClampPopupLeftToMonitor(anchorPt.x, popupWidth,
                                                         monitor);
@@ -2821,8 +2817,19 @@ void HideMultiWindowHighlight(AppliedTaskbarState& record,
         SavedMultiWindowHighlight saved;
         saved.element = winrt::make_weak(element);
         try {
-            saved.opacity = element.Opacity();
-            saved.visibility = element.Visibility();
+            auto unsetValue = DependencyProperty::UnsetValue();
+            saved.hadLocalOpacity =
+                element.ReadLocalValue(UIElement::OpacityProperty()) !=
+                unsetValue;
+            if (saved.hadLocalOpacity) {
+                saved.opacity = element.Opacity();
+            }
+            saved.hadLocalVisibility =
+                element.ReadLocalValue(UIElement::VisibilityProperty()) !=
+                unsetValue;
+            if (saved.hadLocalVisibility) {
+                saved.visibility = element.Visibility();
+            }
             saved.compositionVisible =
                 ElementCompositionPreview::GetElementVisual(element)
                     .IsVisible();
@@ -2896,19 +2903,28 @@ void HideMultiWindowHighlight(AppliedTaskbarState& record,
     }
 }
 
-winrt::hstring GetTaskButtonAutomationName(FrameworkElement const& button) {
+winrt::Windows::UI::Xaml::Automation::Peers::AutomationPeer
+GetTaskButtonAutomationPeer(FrameworkElement const& button) {
     try {
-        winrt::hstring name = AutomationProperties::GetName(button);
-        if (!name.empty()) {
-            return name;
-        }
         auto peer = winrt::Windows::UI::Xaml::Automation::Peers::
             FrameworkElementAutomationPeer::FromElement(button);
         if (!peer) {
             peer = winrt::Windows::UI::Xaml::Automation::Peers::
                 FrameworkElementAutomationPeer::CreatePeerForElement(button);
         }
-        if (peer) {
+        return peer;
+    } catch (...) {
+    }
+    return nullptr;
+}
+
+winrt::hstring GetTaskButtonAutomationName(FrameworkElement const& button) {
+    try {
+        winrt::hstring name = AutomationProperties::GetName(button);
+        if (!name.empty()) {
+            return name;
+        }
+        if (auto peer = GetTaskButtonAutomationPeer(button)) {
             return peer.GetName();
         }
     } catch (...) {
@@ -2922,13 +2938,7 @@ winrt::hstring GetTaskButtonAutomationId(FrameworkElement const& button) {
         if (!id.empty()) {
             return id;
         }
-        auto peer = winrt::Windows::UI::Xaml::Automation::Peers::
-            FrameworkElementAutomationPeer::FromElement(button);
-        if (!peer) {
-            peer = winrt::Windows::UI::Xaml::Automation::Peers::
-                FrameworkElementAutomationPeer::CreatePeerForElement(button);
-        }
-        if (peer) {
+        if (auto peer = GetTaskButtonAutomationPeer(button)) {
             return peer.GetAutomationId();
         }
     } catch (...) {
@@ -3161,8 +3171,16 @@ void RestoreMultiWindowHighlights(
                 }
                 ElementCompositionPreview::GetElementVisual(element)
                     .IsVisible(saved.compositionVisible);
-                element.Opacity(saved.opacity);
-                element.Visibility(saved.visibility);
+                if (saved.hadLocalOpacity) {
+                    element.Opacity(saved.opacity);
+                } else {
+                    element.ClearValue(UIElement::OpacityProperty());
+                }
+                if (saved.hadLocalVisibility) {
+                    element.Visibility(saved.visibility);
+                } else {
+                    element.ClearValue(UIElement::VisibilityProperty());
+                }
             } catch (...) {
             }
         }
@@ -4761,31 +4779,13 @@ bool TryComputeChevronCenterX(FrameworkElement const& trayElement,
             return false;
         }
 
-        const double width = chevron.ActualWidth();
-        const double height = chevron.ActualHeight();
-        if (width <= 0 || height <= 0) {
+        RECT chevronRect{};
+        if (!TryGetElementScreenRect(chevron, contentElement, islandOrigin,
+                                     scale, chevronRect)) {
             return false;
         }
 
-        winrt::Windows::Foundation::Rect bounds{};
-        try {
-            bounds = chevron.TransformToVisual(nullptr).TransformBounds(
-                {0.0f, 0.0f, static_cast<float>(width),
-                 static_cast<float>(height)});
-        } catch (...) {
-            if (!contentElement) {
-                return false;
-            }
-            bounds = chevron.TransformToVisual(contentElement)
-                         .TransformBounds({0.0f, 0.0f,
-                                           static_cast<float>(width),
-                                           static_cast<float>(height)});
-        }
-
-        outCenterX =
-            islandOrigin.x +
-            static_cast<int>(std::lround((bounds.X + bounds.Width / 2.0) *
-                                         scale));
+        outCenterX = (chevronRect.left + chevronRect.right) / 2;
         return true;
     } catch (...) {
         return false;
@@ -4955,7 +4955,7 @@ void PositionTaskbarPopupWindow(HWND overflowWnd) {
     const ContextMenuRequestSnapshot menuReq =
         GetRecentContextMenuRequestSnapshot();
     const bool hasFreshMenuReq =
-        menuReq.valid && (GetTickCount64() - menuReq.tick) <= 1500;
+        IsFreshContextMenuRequest(menuReq, windowThreadId);
 
     if (!TryGetLockedPopupAnchor(overflowWnd, anchorX, monitor, lockedSeq)) {
         if (!hasFreshMenuReq) {
@@ -4963,11 +4963,11 @@ void PositionTaskbarPopupWindow(HWND overflowWnd) {
         }
         anchorX = menuReq.point.x;
         monitor = MonitorFromPoint(menuReq.point, MONITOR_DEFAULTTONEAREST);
-        SetLockedPopupAnchor(overflowWnd, anchorX, monitor, menuReq.seq);
+        SetLockedPopupAnchor(overflowWnd, anchorX, monitor, menuReq.seq, true);
     } else if (hasFreshMenuReq && menuReq.seq != lockedSeq) {
         anchorX = menuReq.point.x;
         monitor = MonitorFromPoint(menuReq.point, MONITOR_DEFAULTTONEAREST);
-        SetLockedPopupAnchor(overflowWnd, anchorX, monitor, menuReq.seq);
+        SetLockedPopupAnchor(overflowWnd, anchorX, monitor, menuReq.seq, true);
     }
 
     const int targetLeft =
@@ -4995,8 +4995,17 @@ void CALLBACK TaskbarPopupShown(HWINEVENTHOOK hook,
     (void)threadId;
     (void)time;
 
-    if (g_unloading || event != EVENT_OBJECT_SHOW ||
-        idObject != OBJID_WINDOW || idChild != 0 || !hWnd) {
+    if (g_unloading || idObject != OBJID_WINDOW || idChild != CHILDID_SELF ||
+        !hWnd) {
+        return;
+    }
+
+    if (event == EVENT_OBJECT_HIDE) {
+        ClearLockedPopupAnchor(hWnd);
+        return;
+    }
+
+    if (event != EVENT_OBJECT_SHOW) {
         return;
     }
 
@@ -5078,7 +5087,7 @@ DWORD WINAPI ControlCenterHookThreadProc(LPVOID) {
                         ControlCenterLocationChanged, 0, 0,
                         WINEVENT_OUTOFCONTEXT);
     g_taskbarPopupShowHook =
-        SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr,
+        SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, nullptr,
                         TaskbarPopupShown, 0, 0, WINEVENT_OUTOFCONTEXT);
     if (!g_controlCenterWinEventHook || !g_taskbarPopupShowHook) {
         if (g_controlCenterWinEventHook) {
@@ -7928,6 +7937,23 @@ void __cdecl ShowTaskbarSettingsContextMenu_Hook(void const* anchor,
     ShowTaskbarSettingsContextMenu_Original(anchor, settings, args, param4);
 }
 
+using ShowTaskbarSettingsContextMenuNoSettings_t =
+    void(__cdecl*)(void const* anchor, void const* args, uint64_t param3);
+ShowTaskbarSettingsContextMenuNoSettings_t
+    ShowTaskbarSettingsContextMenuNoSettings_Original;
+void __cdecl ShowTaskbarSettingsContextMenuNoSettings_Hook(
+    void const* anchor,
+    void const* args,
+    uint64_t param3) {
+    HookScope hookScope;
+
+    if (!g_unloading) {
+        RecordTaskbarContextMenuRequest();
+    }
+
+    ShowTaskbarSettingsContextMenuNoSettings_Original(anchor, args, param3);
+}
+
 using TaskListButton_OnApplyTemplate_t = int(WINAPI*)(void* pThis);
 TaskListButton_OnApplyTemplate_t TaskListButton_OnApplyTemplate_Original;
 int WINAPI TaskListButton_OnApplyTemplate_Hook(void* pThis) {
@@ -8049,6 +8075,14 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             },
             &ShowTaskbarSettingsContextMenu_Original,
             ShowTaskbarSettingsContextMenu_Hook,
+            true,
+        },
+        {
+            {
+                LR"(void __cdecl winrt::Taskbar::implementation::ContextMenus::ShowTaskbarSettingsContextMenu(struct winrt::Windows::UI::Xaml::FrameworkElement const &,struct winrt::Windows::UI::Xaml::Input::ContextRequestedEventArgs const &,unsigned __int64))",
+            },
+            &ShowTaskbarSettingsContextMenuNoSettings_Original,
+            ShowTaskbarSettingsContextMenuNoSettings_Hook,
             true,
         },
         {
