@@ -861,6 +861,8 @@ artwork. Aura Cursor combines a continuously animated, role-aware neon pointer
 with trails, click effects and ready-made color palettes in one mod, so the
 pointer and the effects always share the same colors.
 
+Credits: splitting the work into a tool process plus a small band window in Explorer follows the design of the Simple Cursor Trail mod (MIT license).
+
 New in 2.15: the mod is now a Windhawk tool mod. It runs in its own
 windhawk.exe process, so it no longer loads inside other programs; Explorer only
 hosts one small window. Exiting from the tray, disabling the mod or killing the
@@ -925,6 +927,8 @@ cursor. O Aura Cursor junta num só mod um ponteiro neon animado, que muda
 conforme a função, com rastos, efeitos de clique e paletas de cores prontas,
 por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
 
+Créditos: a divisão em processo próprio mais uma pequena janela no Explorer segue o desenho do mod Simple Cursor Trail (licença MIT).
+
 Novo na 2.15: o mod passou a ser um "tool mod" do Windhawk. Corre no seu
 próprio processo windhawk.exe e já não é carregado dentro de outros programas;
 o Explorer apenas aloja uma pequena janela. Sair pela bandeja, desativar o mod
@@ -975,6 +979,8 @@ rastros atrás do cursor do sistema, e o Mouse Cursor Themes troca a imagem do
 cursor. O Aura Cursor junta num só mod um ponteiro neon animado, que muda
 conforme a função, com rastros, efeitos de clique e paletas de cores prontas,
 por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
+
+Créditos: a divisão em processo próprio mais uma pequena janela no Explorer segue o desenho do mod Simple Cursor Trail (licença MIT).
 
 Novo na 2.15: o mod passou a ser um "tool mod" do Windhawk. Corre no seu
 próprio processo windhawk.exe e já não é carregado dentro de outros programas;
@@ -1031,6 +1037,8 @@ Différence avec des mods similaires : Aura Cursor réunit dans un seul mod un
 pointeur néon animé, adapté à chaque rôle, avec des traînées, des effets de
 clic et des palettes prêtes à l'emploi.
 
+Crédits : la séparation en un processus dédié et une petite fenêtre dans Explorer s'inspire du mod Simple Cursor Trail (licence MIT).
+
 Nouveautés 2.15 : le mod est désormais un tool mod Windhawk. Il s'exécute dans
 son propre processus windhawk.exe ; Explorer n'héberge qu'une petite fenêtre.
 Quitter depuis la barre, désactiver le mod ou arrêter le processus restaure
@@ -1082,6 +1090,8 @@ Unterschied zu ähnlichen Mods: Aura Cursor vereint einen animierten, an die
 jeweilige Rolle angepassten Neonzeiger mit Spuren, Klickeffekten und fertigen
 Farbpaletten in einem Mod.
 
+Danksagung: Die Aufteilung in einen eigenen Prozess und ein kleines Fenster in Explorer folgt dem Design des Mods Simple Cursor Trail (MIT-Lizenz).
+
 Neu in 2.15: Der Mod ist jetzt ein Windhawk-Tool-Mod und läuft in einem
 eigenen windhawk.exe-Prozess; Explorer hostet nur ein kleines Fenster. Beenden
 über das Tray-Symbol, Deaktivieren oder Beenden des Prozesses stellt immer
@@ -1131,6 +1141,8 @@ oppure esci e accedi di nuovo.
 Differenza rispetto a mod simili: Aura Cursor riunisce in un solo mod un
 puntatore neon animato, adatto a ogni ruolo, con scie, effetti di clic e
 tavolozze pronte.
+
+Crediti: la divisione in un processo dedicato e una piccola finestra in Explorer segue il design del mod Simple Cursor Trail (licenza MIT).
 
 Novità 2.15: il mod è ora un tool mod di Windhawk e gira nel proprio processo
 windhawk.exe; Explorer ospita solo una piccola finestra. Uscire dalla barra,
@@ -1182,6 +1194,8 @@ Diferencia con mods similares: Aura Cursor reúne en un solo mod un puntero de
 neón animado, adaptado a cada rol, con rastros, efectos de clic y paletas
 listas para usar.
 
+Créditos: la división en un proceso propio y una pequeña ventana en Explorer sigue el diseño del mod Simple Cursor Trail (licencia MIT).
+
 Novedades 2.15: el mod ahora es un tool mod de Windhawk y se ejecuta en su
 propio proceso windhawk.exe; Explorer solo aloja una pequeña ventana. Salir
 desde la bandeja, desactivar el mod o terminar el proceso restaura siempre tus
@@ -1205,7 +1219,6 @@ automática a pantalla completa.
 #include <array>
 #include <cmath>
 #include <cstdint>
-#include <string>
 #include <vector>
 
 namespace {
@@ -3803,8 +3816,32 @@ void EnsureNativeCursorsHidden(const Settings& settings) {
     if (++strikes < 2 || now - lastFix < 3000) return;
     strikes = 0;
     lastFix = now;
+
+    // Do not fight other software that keeps setting the cursors: after a few
+    // re-hides in a short time, stop trying for a while.
+    static DWORD windowStart = 0;
+    static int windowCount = 0;
+    static DWORD pausedUntil = 0;
+    if (pausedUntil && static_cast<LONG>(now - pausedUntil) < 0) return;
+    if (!windowStart || now - windowStart > 60000) {
+        windowStart = now;
+        windowCount = 0;
+    }
+    if (++windowCount > 4) {
+        Wh_Log(L"System cursors keep being restored by something else; "
+               L"pausing re-hide for 5 minutes");
+        pausedUntil = now + 300000;
+        windowStart = 0;
+        return;
+    }
+
     Wh_Log(L"System cursors were restored by Windows; hiding them again");
-    ApplyCustomPointer(settings);
+    // The installed cursors are the real ones: take fresh copies and hide them
+    // directly, without reloading the scheme or broadcasting a change.
+    AcquireSRWLockExclusive(&g_cursorSchemeLock);
+    g_nativeCursorHidden = false;
+    HideNativeSystemCursors();
+    ReleaseSRWLockExclusive(&g_cursorSchemeLock);
 }
 
 void Tick() {
@@ -4286,8 +4323,6 @@ DWORD WINAPI BandThread(void*) {
         HINSTANCE, LPVOID, DWORD);
     auto createWindowInBand = reinterpret_cast<CreateWindowInBand_t>(
         GetProcAddress(GetModuleHandleW(L"user32.dll"), "CreateWindowInBand"));
-    // Highest first: the on-screen keyboard and Magnifier controls live in
-    // the system-tools / UIAccess bands.
     // Band 2 (UIAccess) is where the on-screen keyboard and the Magnifier
     // controls live; it sits above the other bands that Explorer may use.
     constexpr DWORD bands[] = {2, 16, 15};
@@ -4534,7 +4569,7 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    if (g_isExplorer || !g_isToolModProcessLauncher) {
+    if (!g_isToolModProcessLauncher) {
         return;
     }
 
