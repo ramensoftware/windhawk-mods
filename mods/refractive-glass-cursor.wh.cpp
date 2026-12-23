@@ -14,6 +14,11 @@
 /*
 # Refractive Glass Cursor
 
+![The glass cursor over text, code and a wallpaper](https://raw.githubusercontent.com/janu832/windhawk-mods/refractive-glass-cursor-images/refractive-glass-cursor.gif)
+
+*Rendered with the mod's own shader and physics, since the glass can't be
+recorded from the screen.*
+
 Turns the Windows cursor into a piece of liquid glass. It isn't a replaced
 cursor image: the mod captures the desktop on the GPU, and a shader refracts
 whatever is really behind the cursor.
@@ -47,11 +52,30 @@ pointer never disappears:
 * The glass is drawn by the desktop compositor rather than by the hardware
   cursor layer, so it's about 1-2 frames behind a fast mouse. The **Lens** style
   keeps the normal cursor on top, for aiming without a delay.
-* The glass isn't visible in screenshots and recordings. It has to be excluded
-  from screen capture, or it would refract itself.
+* The glass isn't visible in screenshots, recordings and shared screens. It has
+  to be excluded from screen capture, or it would refract itself. The normal
+  cursor is hidden meanwhile, so they may show no cursor at all. Turn the mod off
+  or use the **Lens** style if others need to see where you point.
+* The mod captures the screen with Desktop Duplication, which Windows allows for
+  only a few apps at a time (four by default). If a recording or remote desktop
+  tool can't start its capture, turn the mod off while you use it.
 * Don't use it together with other mods which hide or draw the cursor.
 * If the mod's process is killed and the cursor doesn't come back, disable and
   enable the mod.
+
+## Similar mods
+
+* **Liquid Glass Style Cursor** draws its glass into the Windows cursor itself.
+  Its cursor has no delay and is meant to be visible in recordings, but its size
+  is limited by what Windows allows for a cursor. It's a round lens that turns
+  into bars and rings. This mod draws an overlay instead, which is a little
+  behind the mouse and can't be recorded, but can have any size and draw outside
+  of the cursor. That's what the motion blur needs. It also keeps the usual
+  outlines, such as the arrow and the hand.
+* **Animated Dynamic Cursor** swings and stretches the image of your own cursor.
+  It doesn't look at what's behind the cursor, so there's no glass.
+* **Pointer Afterimage Motion Blur** adds a blur to your own cursor. Here, the
+  blur is a streak of glass which refracts the screen.
 
 ## Credits
 
@@ -238,7 +262,9 @@ Blur](https://github.com/sidlikesgrapess/CursorMotionBlur) by sidlikesgrapess
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <memory>
 #include <vector>
 
@@ -900,9 +926,9 @@ class GlassPainter {
    public:
     HRESULT Init(ID3D11Device* device) {
         m_device = device;
-        ComPtr<ID3DBlob> vs, ps;
-        HRESULT hr = Compile("VsMain", "vs_5_0", &vs);
-        if (SUCCEEDED(hr)) hr = Compile("PsMain", "ps_5_0", &ps);
+        static ComPtr<ID3DBlob> vs, ps;
+        HRESULT hr = Compile("VsMain", "vs_5_0", vs);
+        if (SUCCEEDED(hr)) hr = Compile("PsMain", "ps_5_0", ps);
         if (SUCCEEDED(hr)) {
             hr = device->CreateVertexShader(vs->GetBufferPointer(),
                                             vs->GetBufferSize(), nullptr, &m_vs);
@@ -978,11 +1004,18 @@ class GlassPainter {
     }
 
    private:
-    static HRESULT Compile(const char* entry, const char* target, ID3DBlob** out) {
+    // `blob` is kept, as the bytecode is the same for all graphics cards.
+    static HRESULT Compile(const char* entry,
+                           const char* target,
+                           ComPtr<ID3DBlob>& blob) {
+        if (blob) {
+            return S_OK;
+        }
         ComPtr<ID3DBlob> errors;
-        HRESULT hr = D3DCompile(kShader, sizeof(kShader) - 1, nullptr, nullptr,
-                                nullptr, entry, target,
-                                D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, out, &errors);
+        HRESULT hr =
+            D3DCompile(kShader, sizeof(kShader) - 1, nullptr, nullptr, nullptr,
+                       entry, target, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0,
+                       blob.ReleaseAndGetAddressOf(), &errors);
         if (FAILED(hr)) {
             Wh_Log(L"%S: 0x%08X %S", entry, hr,
                    errors ? (const char*)errors->GetBufferPointer() : "");
@@ -993,7 +1026,12 @@ class GlassPainter {
     ID3D11ShaderResourceView* ShapeView(Shape shape) {
         auto& view = m_shapes[(int)shape];
         if (!view) {
-            auto texels = BakeShape(shape);
+            // Kept for when the graphics card or the monitors change.
+            static std::vector<ShapeTexel> baked[(int)Shape::Count];
+            auto& texels = baked[(int)shape];
+            if (texels.empty()) {
+                texels = BakeShape(shape);
+            }
             D3D11_TEXTURE2D_DESC td{};
             td.Width = td.Height = kShapeTex;
             td.MipLevels = td.ArraySize = 1;
@@ -1339,6 +1377,13 @@ class SystemCursor {
         }
     }
 
+    // From any thread, if the one which hides it doesn't respond.
+    static void ForceShow() {
+        if (s_show) {
+            s_show(TRUE);
+        }
+    }
+
     // Keeps trying if it fails, since it can while a secure desktop is shown.
     bool SetHidden(bool hidden) {
         if (hidden != m_hidden && s_show && s_show(!hidden)) {
@@ -1370,20 +1415,28 @@ static Shape ShapeForCursor(HCURSOR cursor, Style style) {
         return Shape::Lens;
     }
 
+    // Their handles never change either.
     static const struct {
-        PCWSTR id;
+        HCURSOR handle;
         Shape shape;
     } kCursors[] = {
-        {IDC_ARROW, Shape::Arrow},       {IDC_HAND, Shape::Hand},
-        {IDC_IBEAM, Shape::IBeam},       {IDC_CROSS, Shape::Cross},
-        {IDC_SIZENS, Shape::SizeNS},     {IDC_SIZEWE, Shape::SizeWE},
-        {IDC_SIZENWSE, Shape::SizeNWSE}, {IDC_SIZENESW, Shape::SizeNESW},
-        {IDC_SIZEALL, Shape::SizeAll},   {IDC_NO, Shape::No},
-        {IDC_WAIT, Shape::Wait},         {IDC_APPSTARTING, Shape::AppStarting},
-        {IDC_HELP, Shape::Help},         {IDC_UPARROW, Shape::UpArrow},
+        {LoadCursorW(nullptr, IDC_ARROW), Shape::Arrow},
+        {LoadCursorW(nullptr, IDC_HAND), Shape::Hand},
+        {LoadCursorW(nullptr, IDC_IBEAM), Shape::IBeam},
+        {LoadCursorW(nullptr, IDC_CROSS), Shape::Cross},
+        {LoadCursorW(nullptr, IDC_SIZENS), Shape::SizeNS},
+        {LoadCursorW(nullptr, IDC_SIZEWE), Shape::SizeWE},
+        {LoadCursorW(nullptr, IDC_SIZENWSE), Shape::SizeNWSE},
+        {LoadCursorW(nullptr, IDC_SIZENESW), Shape::SizeNESW},
+        {LoadCursorW(nullptr, IDC_SIZEALL), Shape::SizeAll},
+        {LoadCursorW(nullptr, IDC_NO), Shape::No},
+        {LoadCursorW(nullptr, IDC_WAIT), Shape::Wait},
+        {LoadCursorW(nullptr, IDC_APPSTARTING), Shape::AppStarting},
+        {LoadCursorW(nullptr, IDC_HELP), Shape::Help},
+        {LoadCursorW(nullptr, IDC_UPARROW), Shape::UpArrow},
     };
     for (const auto& c : kCursors) {
-        if (LoadCursorW(nullptr, c.id) != cursor) {
+        if (c.handle != cursor) {
             continue;
         }
         if (c.shape == Shape::Arrow && style == Style::Classic) {
@@ -1998,8 +2051,19 @@ class Overlay {
             if (result != WAIT_FAILED) {
                 return;
             }
-        } else if (SUCCEEDED(DwmFlush())) {
-            return;
+        } else {
+            // It isn't documented to wait if there's nothing to compose.
+            LARGE_INTEGER before, after;
+            QueryPerformanceCounter(&before);
+            HRESULT hr = DwmFlush();
+            QueryPerformanceCounter(&after);
+            if (SUCCEEDED(hr)) {
+                if ((after.QuadPart - before.QuadPart) * 2000 <
+                    m_frequency.QuadPart) {
+                    Sleep(3);
+                }
+                return;
+            }
         }
         Sleep(16);
     }
@@ -2086,6 +2150,8 @@ class Overlay {
         if (now < m_rendererRetryAt) {
             return false;
         }
+        // Starting takes a moment, and there's no glass meanwhile.
+        m_systemCursor.SetHidden(false);
         m_renderer = nullptr;
         auto renderer = std::make_unique<Renderer>();
         HRESULT hr = renderer->Init(m_window, monitor);
@@ -2340,7 +2406,10 @@ void WhTool_ModSettingsChanged() {
 void WhTool_ModUninit() {
     Wh_Log(L">");
     SetEvent(g_exitEvent);
-    WaitForSingleObject(g_thread, 5000);
+    if (WaitForSingleObject(g_thread, 5000) != WAIT_OBJECT_0) {
+        Wh_Log(L"The overlay thread doesn't respond");
+        SystemCursor::ForceShow();
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
