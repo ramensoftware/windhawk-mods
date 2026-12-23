@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.11
+// @version         2.12
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -738,7 +738,7 @@
   $description:de-DE: Zeichnet nie einen Rahmen um Vollbildfenster wie Spiele oder Videos, damit diese nicht beeinflusst werden.
   $description:it-IT: Non disegna mai un bordo attorno alle finestre a schermo intero, come giochi o video, per non influenzarle.
   $description:es-ES: Nunca dibuja un borde alrededor de las ventanas a pantalla completa, como juegos o vídeos, para no afectarlas.
-- excludedProcesses: [seelen-ui.exe, zebar.exe, komorebi-bar.exe, keyviz.exe]
+- excludedProcesses: [seelen-ui.exe, zebar.exe, komorebi-bar.exe, keyviz.exe, magnify.exe]
   $name: Excluded Programs
   $name:pt-PT: Programas excluídos
   $name:pt-BR: Programas excluídos
@@ -1230,18 +1230,22 @@ bool IsWindowIgnored(HWND hwnd) {
     // The frame of a UWP app is a regular application window, but its styles
     // can look like those of a transient popup, so the popup checks below must
     // not apply to it.
-    const bool isUwpFrame = className == L"ApplicationFrameWindow";
+    // UWP application frames and the on-screen keyboard are tool-like popups that
+    // still deserve a border.
+    const bool isAlwaysEligible =
+        className == L"ApplicationFrameWindow" || className == L"OSKMainClass";
 
     // Ignore transient owned popups while retaining borderless fullscreen apps.
-    if (GetWindow(hwnd, GW_OWNER) && !isFullscreen() && !isUwpFrame) {
+    if (GetWindow(hwnd, GW_OWNER) && !isFullscreen() && !isAlwaysEligible) {
         return true;
     }
 
-    if ((exStyle & WS_EX_NOACTIVATE) && !isFullscreen() && !isUwpFrame) {
+    if ((exStyle & WS_EX_NOACTIVATE) && !isFullscreen() && !isAlwaysEligible) {
         return true;
     }
 
-    if ((style & WS_POPUP) && !(exStyle & WS_EX_APPWINDOW) && !isFullscreen() && !isUwpFrame) {
+    if ((style & WS_POPUP) && !(exStyle & WS_EX_APPWINDOW) && !isFullscreen() &&
+        !isAlwaysEligible) {
         return true;
     }
 
