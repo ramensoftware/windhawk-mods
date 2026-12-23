@@ -1671,7 +1671,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798000475124,
+        "updated": 1798047047470,
         "users": 0
       },
       "metadata": {
@@ -1688,8 +1688,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9074",
       "source": {
-        "sha256": "70a0e9b4fa190abba62111af02ac31358b0a007bd9dc0d9bbfe9e77d8d7e06e3",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e076dacf893abb963f1dc18fb348fda316f5e75/mods/explorer-touchpad-back-forward.wh.cpp"
+        "sha256": "29aae3565f3ade2a2698bb67cb3009c40802fdff59fd8f3b9aa46d96d7cd8138",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5dc8bf383811e15c38a5e425c25b0d296ff92d3c/mods/explorer-touchpad-back-forward.wh.cpp"
       }
     },
     "file-dialog-explorer-folders": {
@@ -2769,7 +2769,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798013077179,
+        "updated": 1798047047470,
         "users": 0
       },
       "metadata": {
@@ -2787,8 +2787,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9052",
       "source": {
-        "sha256": "966be6aed3529cc752fb81d30b3ab00672549432d708eb632fc174585bc3e46a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/88312f37e517e8e4c1006561be6a859984fe8601/mods/petrel-english-default-font.wh.cpp"
+        "sha256": "db0459c84ee2cceb94b9e74386715630375bd3ff3de8b02241403fea57dff134",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5c270b88eaa73ccbeff82af8a097a275667e77c0/mods/petrel-english-default-font.wh.cpp"
       }
     },
     "pinyin-default-chinese-on-switch": {

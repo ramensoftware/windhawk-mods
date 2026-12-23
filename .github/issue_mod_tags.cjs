@@ -14,8 +14,8 @@
 // repository otherwise.
 //
 // Loaded by actions/github-script from the issue_mod_tags and issue_commands
-// workflows. The issue is changed with the workflow token, the project with
-// PROJECT_TOKEN.
+// workflows, and by review_issues.cjs for its helpers. The issue is changed
+// with the workflow token, the project with PROJECT_TOKEN.
 
 const childProcess = require('node:child_process');
 const fs = require('node:fs');
@@ -757,6 +757,18 @@ function modAuthorMarker(mod) {
 }
 
 /**
+ * A link to the mod's page, with the mod's name as the text.
+ *
+ * @param {CatalogMod} mod
+ * @returns {string}
+ */
+function modLink(mod) {
+  // Some mod names have brackets, which would end the link text.
+  const linkText = mod.name.replace(/[\\[\]]/g, '\\$&');
+  return `[${linkText}](https://windhawk.net/mods/${mod.id})`;
+}
+
+/**
  * The comment for the mod's author on an issue about the mod.
  *
  * @param {CatalogMod} mod
@@ -765,11 +777,9 @@ function modAuthorMarker(mod) {
  * @returns {string}
  */
 function modAuthorComment(mod, login, mention) {
-  // Some mod names have brackets, which would end the link text.
-  const linkText = mod.name.replace(/[\\[\]]/g, '\\$&');
   const author = mention ? `@${login}` : `[${login}](https://github.com/${login})`;
   return (
-    `Mod: [${linkText}](https://windhawk.net/mods/${mod.id})\n` +
+    `Mod: ${modLink(mod)}\n` +
     `Mod author: ${author}\n\n` +
     'The mod author can manage this issue by commenting with these commands, ' +
     `each on a line of its own:\n\n${COMMANDS_TABLE}`
@@ -777,17 +787,17 @@ function modAuthorComment(mod, login, mention) {
 }
 
 /**
- * Creates the mod's label if the repository doesn't have it yet, and adds it.
+ * Creates the mod's label if the repository doesn't have it yet.
  *
  * @param {object} params
  * @param {Github} params.github
  * @param {Core} params.core
  * @param {string} params.owner
  * @param {string} params.repo
- * @param {number} params.issueNumber
  * @param {CatalogMod} params.mod
+ * @returns {Promise<string>} The label's name.
  */
-async function addModLabel({ github, core, owner, repo, issueNumber, mod }) {
+async function createModLabel({ github, core, owner, repo, mod }) {
   const name = labelName(mod);
   const description = name.endsWith(TRUNCATION_MARK) ? `${mod.name} (${mod.id})` : mod.name;
   try {
@@ -806,6 +816,22 @@ async function addModLabel({ github, core, owner, repo, issueNumber, mod }) {
     }
   }
 
+  return name;
+}
+
+/**
+ * Creates the mod's label if the repository doesn't have it yet, and adds it.
+ *
+ * @param {object} params
+ * @param {Github} params.github
+ * @param {Core} params.core
+ * @param {string} params.owner
+ * @param {string} params.repo
+ * @param {number} params.issueNumber
+ * @param {CatalogMod} params.mod
+ */
+async function addModLabel({ github, core, owner, repo, issueNumber, mod }) {
+  const name = await createModLabel({ github, core, owner, repo, mod });
   await github.rest.issues.addLabels({ owner, repo, issue_number: issueNumber, labels: [name] });
   core.info(`Added ${name} to issue #${issueNumber}`);
 }
@@ -1386,4 +1412,11 @@ async function runCommands({ github, core, owner, repo, issueNumber, comment, co
 module.exports = {
   handleIssueEvent,
   handleComment,
+  OWN_MODS_AUTHOR,
+  fetchJson,
+  loadCatalog,
+  createModLabel,
+  modAuthorLogin,
+  modLink,
+  modAuthorComment,
 };

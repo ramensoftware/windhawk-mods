@@ -48,7 +48,8 @@ type FileChange = {
 };
 
 // A row of the update server's reviews/get_all.php: approved reviews only,
-// in ascending id. A reply is a review whose parentId names another.
+// in ascending id. A reply is a review whose parentId names another. Reviews
+// marked as issues are left out, and .github/review_issues.cjs posts them.
 type PublicReview = {
     id: number;
     modId: string;
