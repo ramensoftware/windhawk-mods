@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.14
+// @version         2.15
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -1215,6 +1215,18 @@ void GetProcessFlags(DWORD pid, bool& excluded, bool& systemTool) {
     g_processCache[pid] = {excluded, systemTool, g_settingsGeneration, now};
 }
 
+// Z-order band of a window (undocumented user32 export, diagnostics only).
+// Windows with UI access, such as the on-screen keyboard, live in a higher band
+// than normal windows, and a window of this process cannot be placed above them.
+DWORD GetBandForLog(HWND hwnd) {
+    using GetWindowBand_t = BOOL(WINAPI*)(HWND, PDWORD);
+    static auto fn = reinterpret_cast<GetWindowBand_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetWindowBand"));
+    DWORD band = 0;
+    if (fn) fn(hwnd, &band);
+    return band;
+}
+
 bool IsWindowIgnored(HWND hwnd) {
     if (!hwnd || hwnd == g_overlayWnd || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return true;
 
@@ -1264,8 +1276,8 @@ bool IsWindowIgnored(HWND hwnd) {
             lastLogged = hwnd;
             wchar_t cls[64] = {};
             GetClassNameW(hwnd, cls, 64);
-            Wh_Log(L"System tool window: class %s, style %08X, ex style %08X", cls, (unsigned)style,
-                   (unsigned)exStyle);
+            Wh_Log(L"System tool window: class %s, style %08X, ex style %08X, band %u", cls,
+                   (unsigned)style, (unsigned)exStyle, (unsigned)GetBandForLog(hwnd));
         }
         return false;
     }
@@ -1744,11 +1756,21 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
                        !overlayAboveTarget || !IsWindowVisible(overlay.overlayWnd);
 
     if (needsUpdate) {
-        if (SetWindowPos(overlay.overlayWnd, insertAfter, x, y, w, h,
-                         SWP_NOACTIVATE | SWP_SHOWWINDOW)) {
+        bool placed = SetWindowPos(overlay.overlayWnd, insertAfter, x, y, w, h,
+                                   SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        DWORD placeError = placed ? 0 : GetLastError();
+        if (placed) {
             overlay.bounds = desiredBounds;
             overlay.zOrderAnchor = insertAfter;
             overlay.hasBounds = true;
+        }
+        DWORD targetBand = GetBandForLog(targetWnd);
+        static HWND lastBandLog = nullptr;
+        if (targetBand > 1 && lastBandLog != targetWnd) {
+            lastBandLog = targetWnd;
+            Wh_Log(L"Overlay for window in band %u: placed %d, overlay band %u, error %lu",
+                   (unsigned)targetBand, (int)placed, (unsigned)GetBandForLog(overlay.overlayWnd),
+                   placeError);
         }
     }
 }
