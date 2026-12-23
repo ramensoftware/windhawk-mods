@@ -537,6 +537,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/70005db526603312d5b38ac5eb954823fd81a295/mods/center-all-windows.wh.cpp"
       }
     },
+    "chatgpt-monitor-work-area": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798027642503,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798027642503,
+        "users": 0
+      },
+      "metadata": {
+        "author": "ZDAVanO",
+        "compilerOptions": "-luser32",
+        "description": "Keep maximized ChatGPT windows inside the work area after monitor changes.",
+        "github": "https://github.com/ZDAVanO",
+        "include": [
+          "ChatGPT.exe"
+        ],
+        "name": "ChatGPT Monitor Work Area Fix",
+        "version": "1.1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9105",
+      "source": {
+        "sha256": "c4d7f38fbf4005617cc480fc3793323b35bf124009d7291fe6ac3a81a10c67d0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e00b2705ef3e735653641e74f4dc0b09d455faf9/mods/chatgpt-monitor-work-area.wh.cpp"
+      }
+    },
     "classic-charging-animation": {
       "details": {
         "defaultSorting": 54,
@@ -594,37 +622,6 @@
       "source": {
         "sha256": "fae88b78db1522728297a5182d6566079c819991aed8a881630b4c233e3dee9b",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7aa1dc9b79a297545a87a61eeb71297d68d786ca/mods/claude-code-usage.wh.cpp"
-      }
-    },
-    "claude-rethought": {
-      "details": {
-        "defaultSorting": 27,
-        "published": 1797858415158,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797923544150,
-        "users": 3
-      },
-      "metadata": {
-        "architecture": [
-          "amd64"
-        ],
-        "author": "stephenrblake",
-        "description": "A warmer redesign of the Claude app, with optional glass throughout",
-        "github": "https://github.com/stephenrblake",
-        "include": [
-          "*\\WindowsApps\\Claude_*\\app\\claude.exe"
-        ],
-        "license": "MIT",
-        "name": "Claude, Rethought",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9010",
-      "source": {
-        "sha256": "7ea23d7180e054c71d1974199ab491abfff777ab0d76b8b916c950382d33c6d4",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/53065015cd0d33ec03d23c275c7e8f28faeda5cc/mods/claude-rethought.wh.cpp"
       }
     },
     "claude-usage-monitor": {
@@ -811,38 +808,6 @@
       "source": {
         "sha256": "f39e18a59e2cae4765c31f950a699318737013d05d27925a5b6ba60127a42ac0",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/08a7c6b9a612290254af7423384c9a34441b8271/mods/custom-device-volume-osd.wh.cpp"
-      }
-    },
-    "darter-fast-copy": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1797916681241,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797916681241,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Cukkoo",
-        "compilerOptions": "-lole32 -luuid -lshell32",
-        "description": "Faster Explorer copies: many files at once and a pipelined engine for big files, ported from the Darter copy tool",
-        "github": "https://github.com/Cukkoo12",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Darter Fast Copy",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9043",
-      "source": {
-        "sha256": "c3e4d9595083bc358cfc6735424941917aeb85195bc09af935a2b606eb730789",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e7bb054662edd5a612d4c5bc593cb260a168243/mods/darter-fast-copy.wh.cpp"
       }
     },
     "desktop-app-groups-plus": {
@@ -2359,7 +2324,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797858415158,
+        "updated": 1798027642503,
         "users": 1
       },
       "metadata": {
@@ -2375,8 +2340,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8897",
       "source": {
-        "sha256": "ce1da5923d922bd4d79d16695a01d789bc5ada253e1a242c77906686790abd31",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c90d91d733e30178c6de163fd2e5587d0d047da5/mods/mic-volume-setter.wh.cpp"
+        "sha256": "bed3d57b2b982de33ff5f27672b08d81c627c8a88982f2d9f8996e0381b4a039",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/13736563847d294b5433e972387569739f6187a9/mods/mic-volume-setter.wh.cpp"
       }
     },
     "minimal-pattern-wallpapers": {
@@ -3182,7 +3147,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797858415158,
+        "updated": 1798027642503,
         "users": 1
       },
       "metadata": {
@@ -3194,12 +3159,12 @@
           "windhawk.exe"
         ],
         "name": "Sonar Manager",
-        "version": "1.0"
+        "version": "1.1"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8896",
       "source": {
-        "sha256": "ca4cbeaa2e6d084b27e863fef7ae73c05ecc28e7731004d9dcfa94f71fbc91c2",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/114cbb2c14de577434faa7bd2e7dfb6de3e25f09/mods/sonar-manager.wh.cpp"
+        "sha256": "6094776c89dc8618670c8d58cc56d58603804c5f4bbbcfa02886978b3bd0979b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/961cd7bf8bb7b455b2c219249732afd69a338696/mods/sonar-manager.wh.cpp"
       }
     },
     "spotlight-run": {
@@ -3520,37 +3485,6 @@
       "source": {
         "sha256": "fcb2728c22132c28805b93d65dc4a6ae81288d790db3dd9b111d626fb53322ac",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/92a146a1dfa6d6d580839ce32be520fbaf7bceee/mods/taskbar-extra-scroll-actions.wh.cpp"
-      }
-    },
-    "taskbar-icon-pop-up-animation": {
-      "details": {
-        "defaultSorting": 40,
-        "published": 1797858415158,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 3],
-        "ratingUsers": 3,
-        "trendingSorting": 0,
-        "updated": 1797916681241,
-        "users": 4
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "VibeHurt",
-        "compilerOptions": "-ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lversion",
-        "description": "Live taskbar button magnification on multiple monitors",
-        "github": "https://github.com/VibeHurt",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Taskbar Icon Pop-Up Animation",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9004",
-      "source": {
-        "sha256": "332812b9c79649db43c28525469937609f7ae4fe46bafe25cee764f9a5e946cc",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1daa944600f24f27df03546643f3d8f3ed9ed351/mods/taskbar-icon-pop-up-animation.wh.cpp"
       }
     },
     "taskbar-iphone-duo-status": {

@@ -3898,6 +3898,33 @@
         "version": "1.1.0"
       }
     },
+    "claude-rethought": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798027330000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798027330000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "stephenrblake",
+        "description": "A warmer redesign of the Claude app, with optional glass throughout",
+        "github": "https://github.com/stephenrblake",
+        "include": [
+          "*\\WindowsApps\\Claude_*\\app\\claude.exe"
+        ],
+        "license": "MIT",
+        "name": "Claude, Rethought",
+        "version": "1.0"
+      }
+    },
     "click-on-empty-explorer": {
       "details": {
         "defaultSorting": 4410,
@@ -5231,6 +5258,34 @@
         ],
         "name": "Fix browser and Teams text colors in dark mode",
         "version": "1.0"
+      }
+    },
+    "darter-fast-copy": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798027335000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798027335000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Cukkoo",
+        "compilerOptions": "-lole32 -luuid -lshell32",
+        "description": "Faster Explorer copies: many files at once and a pipelined engine for big files, ported from the Darter copy tool",
+        "github": "https://github.com/Cukkoo12",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Darter Fast Copy",
+        "version": "1.0.0"
       }
     },
     "deepseek-balance-tray": {
@@ -21972,6 +22027,33 @@
         "license": "GPL-3.0-only",
         "name": "Taskbar Icon Lock",
         "version": "1.0.1"
+      }
+    },
+    "taskbar-icon-pop-up-animation": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798027325000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798027325000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "VibeHurt",
+        "compilerOptions": "-ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lversion",
+        "description": "Live taskbar button magnification on multiple monitors",
+        "github": "https://github.com/VibeHurt",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar Icon Pop-Up Animation",
+        "version": "1.0.0"
       }
     },
     "taskbar-icon-separators": {
