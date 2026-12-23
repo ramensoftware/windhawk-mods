@@ -3,7 +3,7 @@
 // @name            Lumen Dock
 // @description     Swap the Windows taskbar for a light, floating dock with your apps, music, quick controls and messages in one place.
 // @description:pt  Troca a barra de tarefas do Windows por uma dock flutuante e leve, com as tuas apps, a música, os controlos rápidos e as mensagens num só sítio.
-// @version         0.0.2
+// @version         0.1.0
 // @author          strikerRx
 // @github          https://github.com/JohnnyCSilva
 // @include         explorer.exe
@@ -91,14 +91,13 @@ The Windows taskbar stays out of sight, even when the Start menu opens, and come
 
 The dock runs in its own Windhawk tool process, so a problem there never affects Explorer: the taskbar simply comes back.
 
-Lumen was inspired by Mac Island & Dock, but it doesn't recreate macOS and has no island at the top of the screen: everything lives in the bar at the bottom, next to your apps.
+Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an island at the top of the screen and a dock, and it can also run as a dock alone, without the island. The two overlap there: both can replace the taskbar with a floating dock and offer a clock, quick controls, notifications, media and tray icons. In Lumen the widgets sit inside the bottom bar itself, next to your apps (a clock, quick controls, music, a calendar and the weather), you choose which ones show and in what order by dragging them, and the bar has its own set of themes. If you want the macOS look or the island, use Mac Island & Dock.
 
 ## Privacy and what Lumen changes
 
 - **Notifications.** Sender photos and banners require notification access, which you grant from the dock. Lumen reads the picture reference for displayed notifications from the local Windows notification database in read-only mode. Pictures load locally; if none is available, Lumen shows the app icon or initial.
 - **WhatsApp photos (off by default).** With "Load WhatsApp contact photos from the internet" on, the photo of a notification from the official WhatsApp app is requested over HTTPS from *.whatsapp.net (the address WhatsApp put in the notification), through your system proxy, each time that notification is drawn.
-- **Windows banners (off by default).** With "Hide Windows' own banners for apps" on, Lumen turns off "Show notification banners" for non-system apps in Windows Settings, so only Lumen's banner shows. The original values are kept in the mod's storage and put back when the option is turned off, the dock closes or the mod is disabled. If both Lumen processes are killed, or the mod is removed while Explorer is not running, the banners may stay off: turn them on again in Settings > System > Notifications.
-- **Moving Windows banners off the screen (off by default).** With "Move Windows' banners off the screen" on, while Lumen shows a banner, the Windows banner for the same notification is moved off the screen. No setting is changed, so nothing stays behind if Lumen stops.
+- **Moving Windows banners off the screen (on by default).** With "Move Windows' banners off the screen" on, while Lumen shows a banner, the Windows banner for the same notification is moved off the screen. No setting is changed, so nothing stays behind if Lumen stops. If you prefer, turn off "Show notification banners" for each app in Settings > System > Notifications: the notifications still reach Lumen, which shows its own.
 - **Calendar (off by default).** The iCal link you paste is kept in the mod's storage and never written to the log. With the calendar widget on, Lumen reads that link over HTTPS (or HTTP if the link says so), through your system proxy, following the redirects the server sends, when the dock starts, when you open the calendar and about every 30 minutes (every 5 minutes while a read keeps failing). Remove the link from the calendar panel.
 - **Weather (off by default).** With the weather widget on, the city you type is sent to geocoding-api.open-meteo.com once to find its coordinates (kept in the mod's storage), and those coordinates are sent to api.open-meteo.com over HTTPS, through your system proxy, when the dock starts, when you open the weather and about every 30 minutes (every 5 minutes while a read keeps failing).
 */
@@ -237,32 +236,15 @@ Lumen was inspired by Mac Island & Dock, but it doesn't recreate macOS and has n
     teclado e as teclas do microfone e da câmara, por isso esses também deixam de aparecer.
     Continua como sempre em ecrã inteiro, com o widget de controlos escondido e com a Lumen
     desligada.
-- hideWindowsBanners: false
-  $name: Hide Windows' own banners for apps
-  $name:pt: Esconder as faixas do Windows das apps
-  $description: >-
-    Off by default. When on, Lumen turns off "Show notification banners" for every non-system
-    app in Windows Settings (HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings),
-    so only Lumen's banner shows. The originals are saved in the mod's storage and put back when
-    this is turned off, the dock closes or the mod is disabled. If both Lumen processes are
-    killed, or the mod is removed while Explorer is not running, the banners may stay off: turn
-    them on again in Settings > System > Notifications.
-  $description:pt: >-
-    Desligado por defeito. Ligado, a Lumen desliga "Mostrar faixas de notificação" em todas as
-    apps que não são do sistema, nas Definições do Windows, para só aparecer o aviso da Lumen. Os
-    valores originais ficam guardados no mod e são repostos quando isto se desliga, quando a dock
-    fecha ou quando o mod é desativado. Se os dois processos da Lumen forem terminados à força,
-    ou o mod for removido com o Explorer fechado, as faixas podem ficar desligadas: volta a ligá-las
-    em Definições > Sistema > Notificações.
-- moveWindowsBanners: false
+- moveWindowsBanners: true
   $name: Move Windows' banners off the screen
   $name:pt: Tirar as faixas do Windows do ecrã
   $description: >-
-    Off by default. While Lumen shows a banner, the Windows banner for the same notification is
+    On by default. While Lumen shows a banner, the Windows banner for the same notification is
     moved off the screen. No setting is changed: the notification still reaches the notification
     center, and the next banner shows in its usual place when Lumen is off.
   $description:pt: >-
-    Desligado por defeito. Enquanto a Lumen mostra um aviso, a faixa do Windows da mesma
+    Ligado por defeito. Enquanto a Lumen mostra um aviso, a faixa do Windows da mesma
     notificação é movida para fora do ecrã. Nenhuma definição é alterada: a notificação continua a
     chegar ao centro de notificações, e com a Lumen desligada a faixa seguinte aparece no sítio de
     sempre.
@@ -446,6 +428,12 @@ Lumen was inspired by Mac Island & Dock, but it doesn't recreate macOS and has n
 // Logos of Store apps (the shell cannot draw them in a 32-bit process).
 #include <winrt/Windows.Management.Deployment.h>
 #include <winrt/Windows.ApplicationModel.Core.h>
+// The glass themes' own blur (Windows.UI.Composition in the glass window).
+#include <winrt/Windows.System.h>
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Composition.Desktop.h>
+#include <windows.ui.composition.interop.h>
+#include <dispatcherqueue.h>
 #include <thread>
 
 namespace {
@@ -514,8 +502,8 @@ struct Settings {
     bool secondsRing;
     bool showDay;
     bool flipClock;  // the clock's "Flip" style (24 h cards)
-    bool animations, showBanners, hideWindowsPopup, hideWindowsBanners,
-        moveWindowsBanners, whatsAppPhotos;
+    bool animations, showBanners, hideWindowsPopup, moveWindowsBanners,
+        whatsAppPhotos;
     bool albumAccent;
     bool popupAccent;
     bool hidden[5];  // clock, controls, music, calendar, weather
@@ -655,8 +643,6 @@ void LoadSettings() {
     g_settings.animations = Wh_GetIntSetting(L"animations") != 0;
     g_settings.showBanners = Wh_GetIntSetting(L"showBanners") != 0;
     g_settings.hideWindowsPopup = Wh_GetIntSetting(L"hideWindowsPopup") != 0;
-    g_settings.hideWindowsBanners =
-        Wh_GetIntSetting(L"hideWindowsBanners") != 0;
     g_settings.moveWindowsBanners =
         Wh_GetIntSetting(L"moveWindowsBanners") != 0;
     g_settings.whatsAppPhotos = Wh_GetIntSetting(L"whatsAppPhotos") != 0;
@@ -934,10 +920,11 @@ bool IsKnownBuild(DWORD build) {
 // Explorer part
 // ---------------------------------------------------------------------------------------------
 
-// Optional (setting hideWindowsBanners, off by default): turn off Windows' own
-// banners for non-system apps while Lumen shows its own. The original value
-// (including absence) is kept in the mod's Windhawk storage, one numbered slot
-// per app, across a crash or mod upgrade.
+// Earlier versions (up to 0.0.2) could turn off Windows' own banners for
+// non-system apps, keeping the original values in the mod's Windhawk storage,
+// one numbered slot per app. That option is gone (moveWindowsBanners changes no
+// setting); what is left puts any value it changed back, at dock start and
+// from Explorer when the dock ends.
 namespace banners {
 constexpr PCWSTR kSettings =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings";
@@ -1046,68 +1033,6 @@ void Restore() {
         if (!PutBack(settings.handle, s.app, s.old))
             left.push_back(s);
     StoreSaved(left);
-}
-void HideKnown() {
-    Key settings;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kSettings, 0, KEY_ENUMERATE_SUB_KEYS,
-                      &settings.handle) != ERROR_SUCCESS) {
-        Wh_Log(
-            L"Notifications: cannot read banner settings; leaving Windows "
-            L"banners on");
-        return;
-    }
-    auto saved = LoadSaved();
-    auto known = [&](PCWSTR app) {
-        return std::any_of(saved.begin(), saved.end(), [&](const Saved& s) {
-            return !_wcsicmp(s.app, app);
-        });
-    };
-    WCHAR name[256];
-    for (DWORD i = 0; RegEnumKeyW(settings.handle, i, name, ARRAYSIZE(name)) ==
-                      ERROR_SUCCESS;
-         ++i) {
-        if (SystemSender(name) || known(name))
-            continue;
-        Key app;
-        if (RegOpenKeyExW(settings.handle, name, 0,
-                          KEY_QUERY_VALUE | KEY_SET_VALUE,
-                          &app.handle) != ERROR_SUCCESS)
-            continue;
-        DWORD enabled = 1;
-        if (Read(app.handle, L"Enabled", enabled) == ERROR_SUCCESS &&
-            enabled == 0)
-            continue;
-        Saved s{};
-        LONG status = Read(app.handle, L"ShowBanner", s.old.value);
-        if (status == ERROR_SUCCESS) {
-            if (!s.old.value)
-                continue;
-            s.old.present = 1;
-        } else if (status != ERROR_FILE_NOT_FOUND)
-            continue;
-        wcsncpy_s(s.app, name, _TRUNCATE);
-        // Saved first: a value is only changed once its original is safe in
-        // storage.
-        saved.push_back(s);
-        if (!Wh_SetBinaryValue(SlotName(int(saved.size()) - 1).c_str(), &s,
-                               sizeof(s)) ||
-            !Wh_SetIntValue(kCount, int(saved.size()))) {
-            saved.pop_back();
-            StoreSaved(saved);
-            Wh_Log(
-                L"Notifications: cannot save banner settings; leaving Windows "
-                L"banners on");
-            return;
-        }
-        DWORD off = 0;
-        if (RegSetValueExW(app.handle, L"ShowBanner", 0, REG_DWORD,
-                           reinterpret_cast<const BYTE*>(&off),
-                           sizeof(off)) != ERROR_SUCCESS) {
-            saved.pop_back();
-            StoreSaved(saved);
-            Wh_Log(L"Notifications: Windows kept an app banner enabled");
-        }
-    }
 }
 }  // namespace banners
 
@@ -2059,7 +1984,10 @@ struct Theme {
     D2D1_COLOR_F shadow;
     float shadowStrength;  // 1 = the Black theme's shadow
     bool noBar;            // Clear: only the tiles, each with its own shadow
-    bool glass;            // the desktop shows blurred through the bar
+    bool glass;  // the desktop blurred behind the bar; tiles like app icons on
+                 // glass (lighter top, fading rim)
+    bool lightPlates =
+        false;  // glass: the apps' icon tiles are light, not dark
 };
 
 // Text, panels, menus and controls.
@@ -2093,34 +2021,41 @@ constexpr Theme kWhite = {
     false,
     false,
 };
-// Glass: DWM blurs the desktop behind the bar and the panels; they only add a
-// light tint and a fine border. Dark: near-black icon tiles. Clear: milky,
-// see-through tiles.
+// Glass: the macOS-style dock, as one bar or as cards ("Cards" setting).
+// Behind each, the desktop blurred (its own window, cut to the rounded shapes);
+// on it a tint with a soft gradient and a fine light rim. The apps and the
+// widgets sit on macOS-style tiles (DrawIconPlate). Dark: a dark tint, dark
+// tiles, no shadows. Clear: smoked glass with a soft shadow and see-through
+// tiles.
 constexpr Theme kGlassDark = {
-    Rgba(16, 18, 24, 0.36f),
-    Rgba(255, 255, 255, 0.16f),
-    Rgba(255, 255, 255, 0.16f),
-    Rgba(8, 8, 10, 0.58f),
-    Rgba(34, 36, 42, 0.62f),
-    Rgba(255, 255, 255, 0.12f),
+    Rgba(24, 24, 28, 0.5f),  // a dark frosted bar, like the macOS dock
+    Rgba(255, 255, 255, 0.14f),
+    Rgba(255, 255, 255, 0.22f),
+    Rgba(10, 10, 12, 0.9f),
+    Rgba(30, 30, 34, 0.92f),
+    Rgba(255, 255, 255, 0.13f),
     Rgba(255, 255, 255, 0.08f),
     Rgba(0, 0, 0),
-    0.7f,
+    0.0f,
     false,
     true,
 };
 constexpr Theme kGlassClear = {
-    Rgba(40, 44, 52, 0.16f),
-    Rgba(255, 255, 255, 0.28f),
-    Rgba(255, 255, 255, 0.32f),
+    Rgba(28,
+         28,
+         36,
+         0.34f),  // smoked glass: darker than the desktop, see-through
+    Rgba(255, 255, 255, 0.20f),
+    Rgba(255, 255, 255, 0.30f),
     Rgba(255, 255, 255, 0.12f),
     Rgba(255, 255, 255, 0.22f),
     Rgba(255, 255, 255, 0.30f),
     Rgba(255, 255, 255, 0.30f),
     Rgba(0, 0, 0),
-    0.5f,
+    0.8f,  // a soft shadow round the bar and the panels
     false,
     true,
+    true,  // light icon tiles
 };
 constexpr Theme kClearDark = {
     // clear + widget style black
@@ -2163,19 +2098,21 @@ constexpr Palette kLightInk = {
     Rgba(0, 0, 0, 0.085f),  Rgba(0, 0, 0, 0.045f),   Rgba(0, 0, 0, 0.05f),
     Rgba(255, 255, 255),    Rgba(0, 0, 0, 0.09f),    Rgba(255, 255, 255),
 };
-// Glass panels are blurred too, so their card is only a tint.
+// Glass panels are blurred too (their own glass window), so their card is a
+// dark tint.
 constexpr Palette kGlassDarkInk = {
     Rgba(255, 255, 255),        Rgba(255, 255, 255, 0.72f),
     Rgba(255, 255, 255, 0.48f), Rgba(255, 255, 255, 0.16f),
     Rgba(255, 255, 255, 0.08f), Rgba(255, 255, 255, 0.10f),
-    Rgba(16, 18, 24, 0.48f),    Rgba(255, 255, 255, 0.14f),
+    Rgba(10, 10, 14, 0.6f),     Rgba(255, 255, 255, 0.14f),
     Rgba(255, 255, 255),
 };
+// Glass clear: smoked glass (a dark, see-through tint) with white ink.
 constexpr Palette kGlassClearInk = {
     Rgba(255, 255, 255),        Rgba(255, 255, 255, 0.8f),
     Rgba(255, 255, 255, 0.56f), Rgba(255, 255, 255, 0.22f),
     Rgba(255, 255, 255, 0.12f), Rgba(255, 255, 255, 0.14f),
-    Rgba(40, 44, 52, 0.26f),    Rgba(255, 255, 255, 0.26f),
+    Rgba(24, 24, 32, 0.40f),    Rgba(255, 255, 255, 0.26f),
     Rgba(255, 255, 255),
 };
 
@@ -2251,8 +2188,14 @@ struct Surface {
 // blurring the owner itself showed a second, square pane. Moved only when its
 // owner moves; nothing runs while nothing changes.
 constexpr wchar_t kGlassClass[] = L"Lumen.Glass";
+namespace wuc = winrt::Windows::UI::Composition;
 struct GlassShape {
     HWND back = nullptr;
+    // Lumen's own blur: the backdrop Windows gives (blurred) in a visual cut
+    // to the rounded shape, with smooth corners. Null when the window uses
+    // the older DWM blur instead.
+    wuc::Desktop::DesktopWindowTarget target{nullptr};
+    wuc::ContainerVisual root{nullptr};
     SIZE size{};  // the full shape (the window may be cropped while the dock
                   // slides)
     int radius = 0;
@@ -2279,11 +2222,150 @@ bool SetAccentBlur(HWND wnd, bool on) {
                          sizeof(accent)};  // 19 = WCA_ACCENT_POLICY
     return set(wnd, &data) != FALSE;
 }
+// The compositor of the dock thread (every glass window lives there), with
+// the dispatcher queue it needs on the thread. Made on first use; if Windows
+// refuses, the glass falls back to the DWM blur for the rest of the run.
+winrt::Windows::System::DispatcherQueueController g_compositionQueue{nullptr};
+wuc::Compositor g_compositor{nullptr};
+bool g_compositionFailed = false;
+bool EnsureCompositor() {
+    if (g_compositor)
+        return true;
+    if (g_compositionFailed)
+        return false;
+    g_compositionFailed = true;
+    try {
+        if (!winrt::Windows::System::DispatcherQueue::GetForCurrentThread()) {
+            using Create = HRESULT(WINAPI*)(DispatcherQueueOptions,
+                                            PDISPATCHERQUEUECONTROLLER*);
+            HMODULE messaging = LoadLibraryW(L"CoreMessaging.dll");
+            auto create =
+                messaging ? reinterpret_cast<Create>(GetProcAddress(
+                                messaging, "CreateDispatcherQueueController"))
+                          : nullptr;
+            if (!create) {
+                Wh_Log(L"Glass: no dispatcher queue here; using the DWM blur");
+                return false;
+            }
+            DispatcherQueueOptions options{
+                sizeof(options), DQTYPE_THREAD_CURRENT, DQTAT_COM_NONE};
+            const HRESULT hr =
+                create(options, reinterpret_cast<PDISPATCHERQUEUECONTROLLER*>(
+                                    winrt::put_abi(g_compositionQueue)));
+            if (FAILED(hr)) {
+                Wh_Log(
+                    L"Glass: CreateDispatcherQueueController failed "
+                    L"(0x%08lX); using the DWM blur",
+                    hr);
+                return false;
+            }
+        }
+        g_compositor = wuc::Compositor();
+        g_compositor.CreateHostBackdropBrush();  // Windows 10 1809 and later
+    } catch (const winrt::hresult_error& e) {
+        Wh_Log(
+            L"Glass: Windows.UI.Composition unavailable (0x%08lX); using "
+            L"the DWM blur",
+            static_cast<long>(e.code()));
+        g_compositor = nullptr;
+        return false;
+    } catch (...) {
+        g_compositor = nullptr;
+        return false;
+    }
+    g_compositionFailed = false;
+    return true;
+}
+void ReleaseCompositor() {
+    g_compositor = nullptr;
+    g_compositionQueue = nullptr;
+}
+// The glass window with a composition target (no layered bitmap: the visuals
+// are all it shows). False, with nothing left behind, if any step fails.
+// The Windows SDK's ICompositorDesktopInterop
+// (windows.ui.composition.interop.h), which Windhawk's MinGW headers leave out.
+struct ICompositorDesktopInterop : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE
+    CreateDesktopWindowTarget(HWND window, BOOL topmost, void** target) = 0;
+    virtual HRESULT STDMETHODCALLTYPE EnsureOnThread(DWORD thread) = 0;
+};
+constexpr GUID kDesktopInteropId = {
+    0x29e691fa,
+    0x4567,
+    0x4dca,
+    {0xb3, 0x19, 0xd0, 0xf2, 0x07, 0xeb, 0x68, 0x07}};
+constexpr DWORD kNoRedirectionBitmap = 0x00200000;  // WS_EX_NOREDIRECTIONBITMAP
+bool ComposeGlass(GlassShape& glass) {
+    if (!EnsureCompositor())
+        return false;
+    HWND back = CreateWindowExW(kNoRedirectionBitmap | WS_EX_TOOLWINDOW |
+                                    WS_EX_TOPMOST | WS_EX_NOACTIVATE,
+                                kGlassClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr,
+                                nullptr, ThisModule(), nullptr);
+    if (!back) {
+        Wh_Log(L"Glass: CreateWindowEx failed (%lu)", GetLastError());
+        return false;
+    }
+    // Windows 11 shows the host backdrop only when the window asks for it
+    // (DWMWA_USE_HOSTBACKDROPBRUSH); Windows 10 does not know the attribute.
+    BOOL use = TRUE;
+    DwmSetWindowAttribute(back, 17, &use, sizeof(use));
+    try {
+        winrt::com_ptr<ICompositorDesktopInterop> interop;
+        winrt::check_hresult(
+            static_cast<::IUnknown*>(winrt::get_abi(g_compositor))
+                ->QueryInterface(kDesktopInteropId, interop.put_void()));
+        winrt::check_hresult(interop->CreateDesktopWindowTarget(
+            back, FALSE, winrt::put_abi(glass.target)));
+        glass.root = g_compositor.CreateContainerVisual();
+        glass.target.Root(glass.root);
+    } catch (...) {
+        Wh_Log(L"Glass: no composition target (0x%08lX); using the DWM blur",
+               static_cast<long>(winrt::to_hresult()));
+        glass.root = nullptr;
+        glass.target = nullptr;
+        DestroyWindow(back);
+        return false;
+    }
+    glass.back = back;
+    return true;
+}
+// The rounded shapes of the composed glass, in its window's pixels: each a
+// visual filled with the blurred backdrop and clipped with smooth corners.
+bool ShapeComposedGlass(GlassShape& glass,
+                        const std::vector<RECT>& shapes,
+                        float radius) {
+    try {
+        auto children = glass.root.Children();
+        children.RemoveAll();
+        for (const RECT& r : shapes) {
+            const float w = float(r.right - r.left),
+                        h = float(r.bottom - r.top);
+            auto sprite = g_compositor.CreateSpriteVisual();
+            sprite.Brush(g_compositor.CreateHostBackdropBrush());
+            sprite.Offset({float(r.left), float(r.top), 0});
+            sprite.Size({w, h});
+            auto shape = g_compositor.CreateRoundedRectangleGeometry();
+            shape.Size({w, h});
+            const float corner = std::min(radius, std::min(w, h) / 2);
+            shape.CornerRadius({corner, corner});
+            sprite.Clip(g_compositor.CreateGeometricClip(shape));
+            children.InsertAtTop(sprite);
+        }
+        return true;
+    } catch (...) {
+        Wh_Log(L"Glass: could not shape the blur (0x%08lX)",
+               static_cast<long>(winrt::to_hresult()));
+        return false;
+    }
+}
 void HideGlass(GlassShape& glass) {
     if (glass.back && IsWindowVisible(glass.back))
         ShowWindow(glass.back, SW_HIDE);
 }
 void DropGlass(GlassShape& glass) {
+    glass.root = nullptr;
+    glass.target = nullptr;
     if (glass.back)
         DestroyWindow(glass.back);
     glass = {};
@@ -2314,7 +2396,7 @@ void SetGlass(HWND owner,
             return;
         at = {wr.left, wr.top};
     }
-    if (!glass.back) {
+    if (!glass.back && !ComposeGlass(glass)) {
         glass.back =
             CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST |
                                 WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
@@ -2340,17 +2422,36 @@ void SetGlass(HWND owner,
     if (w != glass.size.cx || h != glass.size.cy || radius != glass.radius ||
         !sameParts) {
         // One pixel inside the shape: the owner's anti-aliased edge covers the
-        // region's steps.
+        // region's steps. The composed glass has smooth corners of its own:
+        // its region (only for the mouse, around the corners) goes one pixel
+        // outside them instead.
+        const bool composed = glass.root != nullptr;
+        if (composed) {
+            std::vector<RECT> shapes;
+            if (parts.empty())
+                shapes.push_back({0, 0, w, h});
+            for (const RECT& p : parts)
+                shapes.push_back({p.left - rect.left, p.top - rect.top,
+                                  p.right - rect.left, p.bottom - rect.top});
+            if (!ShapeComposedGlass(glass, shapes, float(radius))) {
+                HideGlass(glass);
+                return;
+            }
+        }
         const int r = std::max(0, radius - 1);
+        const int in = composed ? 0 : 1, out = composed ? 1 : 0;
         HRGN region = nullptr;
-        if (parts.empty())
+        if (parts.empty() && composed)
+            region = CreateRoundRectRgn(0, 0, w + 1, h + 1, 2 * r, 2 * r);
+        else if (parts.empty())
             region = CreateRoundRectRgn(1, 1, w, h, 2 * r, 2 * r);
         else
             for (const RECT& p :
                  parts) {  // in the owner's coordinates, like rect
                 HRGN one = CreateRoundRectRgn(
-                    p.left - rect.left + 1, p.top - rect.top + 1,
-                    p.right - rect.left, p.bottom - rect.top, 2 * r, 2 * r);
+                    p.left - rect.left + in, p.top - rect.top + in,
+                    p.right - rect.left + out, p.bottom - rect.top + out, 2 * r,
+                    2 * r);
                 if (!one) {
                     if (region)
                         DeleteObject(region);
@@ -2377,7 +2478,10 @@ void SetGlass(HWND owner,
     }
     const BYTE alpha = BYTE(std::lround(255 * std::clamp(opacity, 0.f, 1.f)));
     if (alpha != glass.alpha) {
-        SetLayeredWindowAttributes(glass.back, 0, alpha, LWA_ALPHA);
+        if (glass.root)
+            glass.root.Opacity(alpha / 255.f);
+        else
+            SetLayeredWindowAttributes(glass.back, 0, alpha, LWA_ALPHA);
         glass.alpha = alpha;
     }
     const int shownH = std::min(h, visibleH - int(rect.top));
@@ -2406,7 +2510,7 @@ struct DockScreen {
     bool registered = false, reserving = false, dirty = true,
          fullscreen = false;
     bool visible = false;
-    GlassShape glass;  // DWM blur behind the bar (Glass themes)
+    GlassShape glass;  // DWM blur behind the bar or each card (Glass themes)
 };
 DockScreen g_primary;
 std::vector<std::unique_ptr<DockScreen>> g_more;
@@ -3969,22 +4073,45 @@ int StartSlots() {
     return g_settings.showStart ? 1 : 0;
 }
 
-// The Start button's mark: four rounded squares in the accent colour, fading to
-// the corner.
+D2D1_COLOR_F Mix(const D2D1_COLOR_F& a, const D2D1_COLOR_F& b, float t);
+
+// The Start button's mark: four panes in the accent colour, lit as one piece
+// of glass: one gradient across all four, light at the top left and deep at
+// the bottom right, each pane with a fine light edge along its top.
 void DrawStartMark(D2D1_POINT_2F c, float size) {
-    const float gap = size * 0.08f;
+    const float gap = std::max(1.0f, std::round(size * 0.07f));
     const float t = (size - gap) / 2;
     const float left = std::round(c.x - size / 2);
     const float top = std::round(c.y - size / 2);
-    const float fade[2][2] = {{1.0f, 0.81f}, {0.81f, 0.62f}};
-    D2D1_COLOR_F accent = AccentColour();
+    const D2D1_COLOR_F accent = AccentColour();
+    const D2D1_GRADIENT_STOP stops[] = {
+        {0, Mix(Rgba(255, 255, 255), accent, .45f)},
+        {.5f, accent},
+        {1, Mix(Rgba(0, 0, 0), accent, .28f)}};
+    winrt::com_ptr<ID2D1GradientStopCollection> collection;
+    winrt::com_ptr<ID2D1LinearGradientBrush> brush;
+    const bool shaded = SUCCEEDED(g_rt->CreateGradientStopCollection(
+                            stops, 3, collection.put())) &&
+                        SUCCEEDED(g_rt->CreateLinearGradientBrush(
+                            D2D1::LinearGradientBrushProperties(
+                                D2D1::Point2F(left, top),
+                                D2D1::Point2F(left + size, top + size)),
+                            collection.get(), brush.put()));
+    const float radius = t * 0.2f;
     for (int row = 0; row < 2; ++row) {
         for (int col = 0; col < 2; ++col) {
-            D2D1_COLOR_F colour = accent;
-            colour.a = fade[row][col];
-            float x = left + col * (t + gap);
-            float y = top + row * (t + gap);
-            FillRounded(D2D1::RectF(x, y, x + t, y + t), t * 0.28f, colour);
+            const float x = left + col * (t + gap);
+            const float y = top + row * (t + gap);
+            const D2D1_RECT_F pane = D2D1::RectF(x, y, x + t, y + t);
+            if (shaded)
+                g_rt->FillRoundedRectangle(
+                    D2D1::RoundedRect(pane, radius, radius), brush.get());
+            else
+                FillRounded(pane, radius, accent);
+            g_brush->SetColor(Rgba(255, 255, 255, .35f));
+            g_rt->DrawLine(D2D1::Point2F(x + radius, y + .75f),
+                           D2D1::Point2F(x + t - radius, y + .75f), g_brush,
+                           1.0f);
         }
     }
 }
@@ -4070,6 +4197,61 @@ void DrawGlassTile(const D2D1_RECT_F& r,
 }
 
 void DrawTileShadow(const D2D1_RECT_F& tile, const Theme& t);
+// Glass themes: the tile behind an app's icon or a widget, macOS style.
+// Glass dark: a dark tile, lighter at the top, as if lit from above, with a
+// fine highlight along the top, soft shading along the bottom and a small
+// shadow under it. Glass clear ("light"): a pane of see-through glass, a
+// little darker towards the bottom, with a bright rim, lit from the top left.
+// Under the pointer it turns a little lighter.
+void DrawIconPlate(const D2D1_RECT_F& p, float radius, bool light, bool hover) {
+    const float s = Geo().scale;
+    for (int i = 0; i < 3 && !light; ++i) {
+        const float grow = (i + 1) * .8f * s;
+        FillRounded({p.left - grow * .5f, p.top + 1.5f * s - grow * .2f,
+                     p.right + grow * .5f, p.bottom + 1.5f * s + grow},
+                    radius + grow,
+                    Rgba(0, 0, 0, (light ? .07f : .12f) / (i + 1)));
+    }
+    const float lift = hover ? .08f : 0;
+    const D2D1_GRADIENT_STOP fill[] = {
+        {0, light   ? Rgba(255, 255, 255, .17f + lift)
+            : hover ? Rgba(78, 78, 84)
+                    : Rgba(62, 62, 67)},
+        {1, light   ? Rgba(24, 24, 32, .14f + lift)
+            : hover ? Rgba(42, 42, 46)
+                    : Rgba(30, 30, 33)}};
+    const D2D1_GRADIENT_STOP rim[] = {
+        {0, Rgba(255, 255, 255, light ? .75f : .30f)},
+        {.45f, Rgba(255, 255, 255, light ? .18f : .05f)},
+        {1, light ? Rgba(255, 255, 255, .40f) : Rgba(0, 0, 0, .30f)}};
+    const auto props = D2D1::LinearGradientBrushProperties(
+        D2D1::Point2F(p.left, p.top), D2D1::Point2F(p.left, p.bottom));
+    // The clear glass's rim catches the light from the top left.
+    const auto rimProps = light ? D2D1::LinearGradientBrushProperties(
+                                      D2D1::Point2F(p.left, p.top),
+                                      D2D1::Point2F(p.right, p.bottom))
+                                : props;
+    winrt::com_ptr<ID2D1GradientStopCollection> stops;
+    winrt::com_ptr<ID2D1LinearGradientBrush> brush;
+    if (SUCCEEDED(g_rt->CreateGradientStopCollection(fill, 2, stops.put())) &&
+        SUCCEEDED(
+            g_rt->CreateLinearGradientBrush(props, stops.get(), brush.put())))
+        g_rt->FillRoundedRectangle(D2D1::RoundedRect(p, radius, radius),
+                                   brush.get());
+    else
+        FillRounded(p, radius, fill[1].color);
+    stops = nullptr;
+    brush = nullptr;
+    const D2D1_RECT_F in{p.left + .5f, p.top + .5f, p.right - .5f,
+                         p.bottom - .5f};
+    if (SUCCEEDED(g_rt->CreateGradientStopCollection(rim, 3, stops.put())) &&
+        SUCCEEDED(g_rt->CreateLinearGradientBrush(rimProps, stops.get(),
+                                                  brush.put())))
+        g_rt->DrawRoundedRectangle(
+            D2D1::RoundedRect(in, radius - .5f, radius - .5f), brush.get(),
+            1.0f);
+}
+
 void DrawAppSlots(const Theme& t) {
     const float s = Geo().scale;
     for (size_t i = 0; i < Geo().apps.size(); ++i) {
@@ -4078,7 +4260,7 @@ void DrawAppSlots(const Theme& t) {
         const bool hovered = static_cast<int>(i) == g_hoverApp;
         DrawTileShadow(r, t);
         if (t.glass) {
-            DrawGlassTile(r, hovered ? t.tileHover : t.tile, t.tileLine);
+            DrawIconPlate(r, Geo().tileRadius, t.lightPlates, hovered);
         } else {
             FillRounded(r, Geo().tileRadius, hovered ? t.tileHover : t.tile);
             StrokeRounded(r, Geo().tileRadius, t.tileLine);
@@ -5321,7 +5503,7 @@ void DrawMusicTile(const D2D1_RECT_F& r, const D2D1_COLOR_F& accent) {
 // Clear themes: each tile casts its own small shadow ("0 6px 18px" in CSS,
 // lighter).
 void DrawTileShadow(const D2D1_RECT_F& tile, const Theme& t) {
-    if (!t.noBar)
+    if (!t.noBar || t.shadowStrength <= 0)
         return;
     const float s = Geo().scale;
     constexpr int kLayers = 4;
@@ -5336,10 +5518,75 @@ void DrawTileShadow(const D2D1_RECT_F& tile, const Theme& t) {
     }
 }
 
+// A rounded shape filled or outlined with a gradient from top to bottom.
+// Falls back to the last colour if Direct2D refuses the brush.
+void GradientRounded(const D2D1_RECT_F& rect,
+                     float radius,
+                     const D2D1_GRADIENT_STOP* stops,
+                     UINT count,
+                     bool outline) {
+    winrt::com_ptr<ID2D1GradientStopCollection> collection;
+    winrt::com_ptr<ID2D1LinearGradientBrush> brush;
+    const auto props = D2D1::LinearGradientBrushProperties(
+        D2D1::Point2F(rect.left, rect.top),
+        D2D1::Point2F(rect.left, rect.bottom));
+    if (FAILED(g_rt->CreateGradientStopCollection(stops, count,
+                                                  collection.put())) ||
+        FAILED(g_rt->CreateLinearGradientBrush(props, collection.get(),
+                                               brush.put()))) {
+        if (outline)
+            StrokeRounded(rect, radius, stops[count - 1].color);
+        else
+            FillRounded(rect, radius, stops[count - 1].color);
+        return;
+    }
+    const auto shape = D2D1::RoundedRect(rect, radius, radius);
+    if (outline)
+        g_rt->DrawRoundedRectangle(shape, brush.get(), 1.0f);
+    else
+        g_rt->FillRoundedRectangle(shape, brush.get());
+}
+
+// The glass bar, macOS style: the tint a little lighter at the top and the
+// bottom than in the middle (a soft glow inside both edges), a fine light line
+// along the top and the bottom, and only a faint line down the sides.
+void DrawGlassBar(const D2D1_RECT_F& bar, float r, const Theme& t) {
+    const bool light =
+        t.bar.r > .5f;  // a light bar (none of the glass themes now)
+    D2D1_COLOR_F mid = t.bar, edge = Mix(Rgba(255, 255, 255), t.bar, .12f);
+    edge.a = t.bar.a + (light ? .10f : .06f);
+    const D2D1_GRADIENT_STOP fill[] = {
+        {0, edge}, {.28f, mid}, {.72f, mid}, {1, edge}};
+    GradientRounded(bar, r, fill, 4, false);
+    const float top = light ? .75f : .30f, side = light ? .22f : .07f,
+                bottom = light ? .45f : .16f;
+    const float edgeStop =
+        std::clamp(r / std::max(1.f, bar.bottom - bar.top), .05f, .45f);
+    const D2D1_GRADIENT_STOP rim[] = {{0, Rgba(255, 255, 255, top)},
+                                      {edgeStop, Rgba(255, 255, 255, side)},
+                                      {1 - edgeStop, Rgba(255, 255, 255, side)},
+                                      {1, Rgba(255, 255, 255, bottom)}};
+    GradientRounded(
+        {bar.left + .5f, bar.top + .5f, bar.right - .5f, bar.bottom - .5f},
+        r - .5f, rim, 4, true);
+}
+
 void DrawDockBase(const Theme& t) {
     const float s = Geo().scale;
     const D2D1_RECT_F& bar = Geo().bar;
     const float r = Geo().barRadius;
+
+    // With auto-hide, the gap under the bar belongs to the dock for the mouse
+    // (invisible, alpha 1): otherwise a pointer resting there "leaves" the
+    // dock, it slides away, catches the pointer on the way down and comes
+    // back up, again and again.
+    if (g_settings.autoHide)
+        g_rt->FillRectangle(D2D1::RectF(bar.left, bar.bottom - r, bar.right,
+                                        static_cast<float>(Geo().winH)),
+                            [&] {
+                                g_brush->SetColor(Rgba(0, 0, 0, 1.0f / 255));
+                                return g_brush;
+                            }());
 
     if (t.noBar) {
         // Invisible, but the gaps between the tiles still belong to the dock
@@ -5366,8 +5613,9 @@ void DrawDockBase(const Theme& t) {
 
     // Soft shadow under each card ("0 10px 28px" in CSS), built from a few
     // widening layers. Only outside the cards: glass stays as clear as its
-    // tint, and one card's shadow does not darken the next one.
-    {
+    // tint, and one card's shadow does not darken the next one. None on glass
+    // (shadowStrength 0): nothing darkens the desktop round or between them.
+    if (t.shadowStrength > 0) {
         std::vector<D2D1_RECT_F> shapes =
             cards.empty() ? std::vector<D2D1_RECT_F>{bar} : cards;
         OutsideOnly outside(shapes, r, t.glass || several);
@@ -5387,6 +5635,10 @@ void DrawDockBase(const Theme& t) {
     }
 
     each([&](const D2D1_RECT_F& card) {
+        if (t.glass) {
+            DrawGlassBar(card, r, t);
+            return;
+        }
         FillRounded(card, r, t.bar);
         StrokeRounded(card, r, t.barLine);
         // Top sheen, inset by the corner radius.
@@ -5897,7 +6149,10 @@ void DrawTile(int i, const Theme& t) {
         accent = album;
     }
     DrawTileShadow(tile, t);
-    if (t.glass) {
+    if (t.glass && !(i == kTileMusic && AlbumColour(&album))) {
+        // The same tile as the apps' (the album colour keeps its tinted one).
+        DrawIconPlate(tile, Geo().tileRadius, t.lightPlates, i == g_hoverTile);
+    } else if (t.glass) {
         DrawGlassTile(tile, fill, line);
     } else {
         FillRounded(tile, Geo().tileRadius, fill);
@@ -6020,8 +6275,9 @@ bool PaintDockSurface(const RECT* dirty, const std::vector<int>& tiles) {
     return false;
 }
 
-// Glass themes: the desktop shows blurred through the bar (see SetGlass).
-// Follows the slide.
+// Glass themes: the desktop shows blurred through the bar, or through each
+// card ("Cards" setting): the blur's window is cut to their rounded shapes,
+// under the dock. Follows the slide.
 void ApplyGlass(DockScreen& screen) {
     const Geometry& g = screen.geo;
     const int slide = std::clamp(int(std::lround(g_slide * g.winH)), 0,
@@ -9436,15 +9692,13 @@ void Enable(bool on) {
 }
 }  // namespace winbanner
 
-bool g_replacingBanners = false;
-void SyncBanners(bool ready, bool changed = false) {
-    // Windows' own banners go off only when the user asked for it
-    // (hideWindowsBanners), or move off the screen while Lumen shows its own
-    // (moveWindowsBanners).
-    bool active =
-        ready && g_settings.showBanners && NoticesEnabled() &&
-        (g_settings.hideWindowsBanners || g_settings.moveWindowsBanners) &&
-        (g_polling || g_alertToken.value || g_alertSignal) && !g_exitWorker;
+void SyncBanners(bool ready) {
+    // While Lumen shows its own banner, Windows' banner for the same
+    // notification moves off the screen (moveWindowsBanners, on by default).
+    bool active = ready && g_settings.showBanners && NoticesEnabled() &&
+                  g_settings.moveWindowsBanners &&
+                  (g_polling || g_alertToken.value || g_alertSignal) &&
+                  !g_exitWorker;
     if (active) {
         try {
             active =
@@ -9453,14 +9707,7 @@ void SyncBanners(bool ready, bool changed = false) {
             active = false;
         }
     }
-    winbanner::Enable(active && g_settings.moveWindowsBanners);
-    active = active && g_settings.hideWindowsBanners;
-    if (active) {
-        if (!g_replacingBanners || changed)
-            banners::HideKnown();
-    } else if (g_replacingBanners)
-        banners::Restore();
-    g_replacingBanners = active;
+    winbanner::Enable(active);
 }
 
 bool CanShowBanner() {
@@ -9558,7 +9805,7 @@ bool UpdateNotices(const Model& data, bool history) {
         g_hasNotices = !g_notices.empty();
         Redraw();
     }
-    SyncBanners(true, changed);
+    SyncBanners(true);
     if (history || !g_settings.showBanners || g_fullscreen)
         g_waiting.clear();
     std::erase_if(g_waiting, [&](auto& r) {
@@ -13301,9 +13548,9 @@ bool PaintPanelSurface(const PanelFrame& f) {
         g_banner
             ? 16 * s
             : std::fmin(16.0f * (g_settings.radius / 18.0f) * s, f.cardW / 2);
-    g_panelCard = card;
-    g_panelRadius = radius;
     for (int attempt = 0; attempt < 2; ++attempt) {
+        g_panelCard = card;
+        g_panelRadius = radius;
         if (!EnsureSurface(g_panelSurface, f.winW, f.winH) ||
             !EnsureRenderTarget()) {
             return false;
@@ -13318,8 +13565,10 @@ bool PaintPanelSurface(const PanelFrame& f) {
         g_rt->BeginDraw();
         g_rt->SetTransform(D2D1::Matrix3x2F::Identity());
         g_rt->Clear(D2D1::ColorF(0, 0, 0, 0));
-        {
-            OutsideOnly outside(card, radius, g_theme.glass);
+        // A soft shadow round the card, except on Glass dark: there, as on the
+        // dock's tiles, nothing darkens the desktop round it.
+        if (!g_theme.glass || g_theme.shadowStrength > 0) {
+            OutsideOnly outside(card, radius, false);
             constexpr int kLayers = 8;
             for (int i = 0; i < kLayers; ++i) {
                 const float grow = (i + 1) * 2.4f * s;
@@ -13555,8 +13804,9 @@ void ShowFeedback(Feedback kind, int value, const String& device) {
     g_rt->Clear(D2D1::ColorF(0, 0, 0, 0));
     float l = 16 * s, t = 12 * s, cy = t + 22 * s, cx = l + 26 * s;
     h.pill = {l, t, l + w, t + 44 * s};
-    {
-        OutsideOnly outside(h.pill, 22 * s, g_theme.glass);
+    // A soft shadow round the pill, except on Glass dark (as on its dock).
+    if (!g_theme.glass || g_theme.shadowStrength > 0) {
+        OutsideOnly outside(h.pill, 22 * s, false);
         for (int i = 1; i <= 7; ++i) {
             float d = i * 1.6f * s;
             FillRounded({l - d, t + 4 * s - d, l + w + d, t + 48 * s + d},
@@ -16206,6 +16456,63 @@ void ShowAppMenu(const DockApp& app, POINT at, DWORD trayPid) {
     }
 }
 
+// The Start button's right-click menu: the main entries of Windows' own
+// (Win+X), in the dock's menu, opening above the button.
+struct StartEntry {
+    PCWSTR en, pt;
+    PCWSTR target;  // opened with the shell; null: keys or a session action
+    WORD keys[2];   // with the Windows key
+    UINT session;   // SessionKind
+    bool lineAfter, danger;
+};
+constexpr StartEntry kStartMenu[] = {
+    {L"Installed apps", L"Aplicações instaladas", L"ms-settings:appsfeatures"},
+    {L"Power options", L"Opções de energia", L"ms-settings:powersleep"},
+    {L"System", L"Sistema", L"ms-settings:about"},
+    {L"Device Manager", L"Gestor de dispositivos", L"devmgmt.msc"},
+    {L"Network connections", L"Ligações de rede", L"ms-settings:network"},
+    {L"Disk Management", L"Gestão de discos", L"diskmgmt.msc", {}, 0, true},
+    {L"Terminal", L"Terminal", L"wt.exe"},
+    {L"Task Manager", L"Gestor de tarefas", L"taskmgr.exe"},
+    {L"Settings", L"Definições", L"ms-settings:"},
+    {L"File Explorer", L"Explorador de ficheiros", L"explorer.exe"},
+    {L"Search", L"Pesquisar", nullptr, {'S'}},
+    {L"Run", L"Executar", nullptr, {'R'}, 0, true},
+    {L"Lock", L"Bloquear", nullptr, {}, 1},
+    {L"Sign out", L"Terminar sessão", nullptr, {}, 3},
+    {L"Restart", L"Reiniciar", nullptr, {}, 4, false, true},
+    {L"Shut down", L"Encerrar", nullptr, {}, 5, false, true},
+};
+void RunSession(UINT kind);
+void ShowStartMenu(POINT at) {
+    std::vector<lmenu::Item> menu;
+    for (UINT i = 0; i < ARRAYSIZE(kStartMenu); ++i) {
+        const StartEntry& e = kStartMenu[i];
+        menu.push_back({i + 1, Tr(e.en, e.pt), false, e.danger});
+        if (e.lineAfter)
+            menu.push_back({0, L"", true});
+    }
+    const UINT command = lmenu::Track(nullptr, std::move(menu), at, true);
+    if (g_settings.autoHide)
+        SetTimer(g_wnd.load(), kTimerHide, kHideDelayMs, nullptr);
+    if (!command || command > ARRAYSIZE(kStartMenu))
+        return;
+    const StartEntry& e = kStartMenu[command - 1];
+    if (e.session) {
+        RunSession(e.session);
+    } else if (e.keys[0]) {
+        PressKeys({VK_LWIN, e.keys[0]});
+    } else if (e.target) {
+        const auto done = reinterpret_cast<INT_PTR>(ShellExecuteW(
+            nullptr, L"open", e.target, nullptr, nullptr, SW_SHOWNORMAL));
+        if (done <= 32 && !wcscmp(e.target, L"wt.exe"))
+            ShellExecuteW(nullptr, L"open", L"powershell.exe", nullptr, nullptr,
+                          SW_SHOWNORMAL);  // no Windows Terminal
+        else if (done <= 32)
+            Wh_Log(L"Start menu: could not open %s (%d)", e.target, int(done));
+    }
+}
+
 int AppAt(int x, int y) {
     for (size_t i = 0; i < Geo().apps.size(); ++i) {
         const D2D1_RECT_F& r = Geo().apps[i];
@@ -16224,7 +16531,11 @@ void OnAppClick(int slot, UINT button) {
         if (button == WM_LBUTTONUP) {
             PressKeys({VK_LWIN});
         } else if (button == WM_RBUTTONUP) {
-            PressKeys({VK_LWIN, 'X'});  // Windows' own quick menu
+            const D2D1_RECT_F& r = Geo().apps[slot];
+            const POINT pos = CurrentWindowPos();
+            ShowStartMenu(
+                POINT{pos.x + static_cast<LONG>((r.left + r.right) / 2),
+                      pos.y + static_cast<LONG>(Geo().bar.top) - 4});
         }
         return;
     }
@@ -17165,6 +17476,7 @@ DWORD WINAPI DockThread(void*) {
         }
     }
     ReleaseDrawing();
+    ReleaseCompositor();
     HINSTANCE instance = ThisModule();
     UnregisterClassW(kMirrorClass, instance);
     UnregisterClassW(kDockClass, instance);
