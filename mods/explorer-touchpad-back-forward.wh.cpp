@@ -1512,7 +1512,15 @@ private:
         RenderOverlayFrame(1.0f, 1.0f, useProgressAlpha);
         m_overlayVisible = true;
         EnsureTimerRunning();
-        ShowWindow(m_overlayHwnd, SW_SHOWNOACTIVATE);
+        // Re-insert into the topmost Z-order band on every show. Long-lived hidden
+        // WS_EX_TOPMOST tool windows can be visually demoted behind normal windows by
+        // Windows 11 DWM after fullscreen, lock/unlock, sleep/wake, or display changes;
+        // toggling NOTOPMOST -> TOPMOST while still hidden forces DWM to refresh Z-order
+        // without flicker or focus stealing.
+        SetWindowPos(m_overlayHwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
+        SetWindowPos(m_overlayHwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
     void HideOverlay() {
