@@ -18,6 +18,8 @@ playback device volumes. For playback devices (speakers/headphones), see
 [Safe Device Volume Presets](https://windhawk.net/mods/audio-hardware-volume-preset);
 the two mods can be installed side by side without interfering.
 
+![Mic Volume Setter — how it works](https://raw.githubusercontent.com/Axsayber/windhawk-mods/main/mods/images/mic-volume-setter-how-it-works.png)
+
 - **Microphones list** — add as many entries as you need; each one names a
   recording device (its ID works too) and sets that device's volume. On
   Windhawk 2.0+ all detected microphones are also offered as a dropdown; on
