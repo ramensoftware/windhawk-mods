@@ -14,7 +14,6 @@
 // @include         windhawk.exe
 // @compilerOptions -DWIN32_LEAN_AND_MEAN -ldwmapi -lgdi32 -luser32 -lshell32
 // ==/WindhawkMod==
-
 // ==WindhawkModSettings==
 /*
 - ColorPreset: cyan
