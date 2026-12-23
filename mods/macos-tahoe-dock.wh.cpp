@@ -10493,44 +10493,58 @@ const LpKind kLpKinds[] = {
     {L"Productivity",
      L"word|excel|powerpoint|outlook|notepad|calendar|to do|onenote|teams|office|sticky|claude|"
      L"chatgpt|codex|copilot|reminders|notes|stickies|textedit|contacts|journal|"
-     L"voice memos|weather|freeform|tips"},
+     L"voice memos|weather|freeform|tips|mail|access|news|onedrive|power automate|"
+     L"chrome|edge|brave|safari|firefox|opera"},
     {L"Creativity",
      L"canva|capcut|photo|photos|preview|photo booth|paint|clipchamp|adobe|premiere|after effects|obs|blender|figma|"
-     L"camera|audacity|snip|snipping"},
+     L"camera|audacity|snip|snipping|scratch"},
     {L"Developer Tools",
-     L"code|terminal|git|python|powershell|command prompt|visual studio|qoder|orca|freebuff|script editor|"
-     L"antigravity|node|developer|roblox studio|wsl|kali|deepai|ubuntu|idle"},
-    {L"Entertainment", L"spotify|music|netflix|media|vlc|movies|tv|youtube|video|quicktime|quicktime player"},
+     L"terminal|remote terminal|powershell|command prompt|wsl|kali|ubuntu|git|python|idle|node|"
+     L"visual studio|code|qoder|orca|freebuff|script editor|antigravity|developer|roblox studio|deepai|dev home"},
+    {L"Entertainment", L"spotify|music|netflix|media|vlc|movies|tv|youtube|video|quicktime|quicktime player|loklok"},
     {L"Social",
      L"whatsapp|discord|telegram|instagram|facebook|tiktok|zoom|messenger|phone link"},
-    {L"Games", L"roblox|game|games|xbox|steam|epic|minecraft|solitaire|valorant|chess"},
+    {L"Games", L"roblox|game|games|xbox|steam|epic|minecraft|solitaire|valorant|chess|bluestacks|tlauncher|"
+     L"super bear adventure"},
     {L"Utilities",
      L"windhawk|fan|fancontrol|virtualbox|avast|settings|calculator|clock|recorder|magnifier|"
      L"narrator|keyboard|security|driver|amd|cleanup|defragment|registry|finder|activity monitor|"
      L"digital color meter|system information|disk utility|console|screenshot|grapher|font book|"
      L"image capture|print center|audio midi setup|colorsync utility|voiceover utility|"
-     L"bluetooth file exchange|screen sharing"},
+     L"bluetooth file exchange|screen sharing|command palette|powertoys|control panel|file explorer|"
+     L"event viewer|services|task manager|task scheduler|computer management|performance monitor|"
+     L"resource monitor|system configuration|windows tools|windows backup|recovery drive|"
+     L"memory diagnostic|iscsi|odbc|run|quick assist|defender|rav|vpn|voice access|live captions|"
+     L"winrar|winrust|zippex|character map|espanso|qbittorrent|get help|get started|feedback hub|"
+     L"vision assist|store"},
     {L"Other", L""},
 };
 
-// The first kind with a whole word in the app's name (both lowercase).
-int LpKindOf(std::wstring const& name) {
-    for (int i = 1; i + 1 < (int)ARRAYSIZE(kLpKinds); i++) {
+// The first kind with a whole word in the app's name (both lowercase), times
+// 256, plus that word's place in the list: apps of one sort (the terminals,
+// the Pythons) sort next to each other. The narrow kinds go first, so
+// "Terminal Preview" is a developer tool and "Voice access" a utility, not
+// Creativity ("preview") or Productivity ("access").
+int LpRank(std::wstring const& name) {
+    static const int kOrder[] = {3, 6, 5, 4, 7, 1, 2};  // Dev, Games, Social, Entertainment, Utilities, Productivity, Creativity.
+    for (int i : kOrder) {
         std::wstring const words = kLpKinds[i].words;
-        for (size_t a = 0; a < words.size();) {
+        int n = 0;
+        for (size_t a = 0; a < words.size(); n++) {
             const size_t b = std::min(words.find(L'|', a), words.size());
             const std::wstring w = words.substr(a, b - a);
             for (size_t p = name.find(w); p != std::wstring::npos; p = name.find(w, p + 1)) {
                 if ((p == 0 || !iswalnum(name[p - 1])) &&
                     (p + w.size() == name.size() || !iswalnum(name[p + w.size()]))) {
-                    return i;
+                    return i * 256 + n;
                 }
             }
             a = b + 1;
         }
     }
-    return (int)ARRAYSIZE(kLpKinds) - 1;
+    return ((int)ARRAYSIZE(kLpKinds) - 1) * 256;
 }
+int LpKindOf(std::wstring const& name) { return LpRank(name) / 256; }
 
 struct OverWin {
     HWND hwnd = nullptr;
@@ -10651,6 +10665,12 @@ void LpFilter() {
             continue;
         }
         g_over.shown.push_back(i);
+    }
+    if (lq.empty()) {
+        // Kind by kind (the order of the pills), and one sort of app together.
+        std::stable_sort(g_over.shown.begin(), g_over.shown.end(), [](int a, int b) {
+            return LpRank(g_spot.apps[a].lower) < LpRank(g_spot.apps[b].lower);
+        });
     }
     const int per = kLpCols * kLpRows;
     const int pages = std::max(1, ((int)g_over.shown.size() + per - 1) / per);
