@@ -2,7 +2,7 @@
 // @id              drag-afterimage-trail
 // @name            Drag Afterimage Trail
 // @description     Leaves a fading afterimage trail behind icons and other drag images, matching the pointer afterimage trail
-// @version         0.3.0
+// @version         0.3.1
 // @author          NovaTweaking
 // @github          https://github.com/yassenrf
 // @homepage        https://linktr.ee/NovaTweaking
@@ -275,6 +275,68 @@ static UINT32* CopyCrop(HDC hdcSrc, int w, int h, int* outW, int* outH, int* out
         free(fallback);
         return nullptr;
     }
+
+    // Desktop and Explorer drag images include the item's text label under the icon.
+    // Trailing that text turns into a striped ribbon, so keep just the icon block.
+    if (maxY > minY) {
+        int firstBlank = -1;
+        for (int y = minY; y <= maxY && firstBlank < 0; y++) {
+            const UINT32* row = bits + (topDown ? y : bh - 1 - y) * stride;
+            bool any = false;
+            for (int x = minX; x <= maxX; x++) {
+                if ((row[x] >> 24) != 0) {
+                    any = true;
+                    break;
+                }
+            }
+            if (!any) firstBlank = y;
+        }
+        if (firstBlank > minY && firstBlank < maxY) {
+            int topH = firstBlank - minY;
+            int botH = maxY - firstBlank + 1;
+            int topMinX = INT_MAX, topMaxX = -1;
+            for (int y = minY; y < firstBlank; y++) {
+                const UINT32* row = bits + (topDown ? y : bh - 1 - y) * stride;
+                for (int x = minX; x <= maxX; x++) {
+                    if ((row[x] >> 24) != 0) {
+                        if (x < topMinX) topMinX = x;
+                        if (x > topMaxX) topMaxX = x;
+                    }
+                }
+            }
+            int topW = topMaxX >= topMinX ? topMaxX - topMinX + 1 : 0;
+            bool hasBottom = false;
+            for (int y = firstBlank + 1; y <= maxY && !hasBottom; y++) {
+                const UINT32* row = bits + (topDown ? y : bh - 1 - y) * stride;
+                for (int x = minX; x <= maxX; x++) {
+                    if ((row[x] >> 24) != 0) {
+                        hasBottom = true;
+                        break;
+                    }
+                }
+            }
+            // An icon-sized block on top and a short label block below it.
+            if (hasBottom && topW >= 8 && topH >= 8 && topW <= 160 && topH <= 160 && botH <= topH && botH <= 48) {
+                maxY = firstBlank - 1;
+                minX = INT_MAX;
+                maxX = -1;
+                for (int y = minY; y <= maxY; y++) {
+                    const UINT32* row = bits + (topDown ? y : bh - 1 - y) * stride;
+                    for (int x = 0; x < cw; x++) {
+                        if ((row[x] >> 24) != 0) {
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                        }
+                    }
+                }
+                if (maxX < minX) {
+                    free(fallback);
+                    return nullptr;
+                }
+            }
+        }
+    }
+
     int ow = maxX - minX + 1, oh = maxY - minY + 1;
     UINT32* out = (UINT32*)malloc((size_t)ow * oh * 4);
     if (out) {
@@ -547,6 +609,8 @@ static UINT32* g_pic;
 static int* g_span;
 static int g_picCap;
 static int g_picW, g_picH;
+static UINT32* g_blur;
+static int g_blurCap;
 static bool g_shown;
 static HWND g_placed;
 static RECT g_win, g_inked;
@@ -731,6 +795,47 @@ static void EndSession() {
     }
 }
 
+// 5-tap-like separable smoothing (1-2-1 horizontally then vertically) that takes the
+// one-pixel hatching out of repeated thin edges without softening the whole trail much.
+static inline UINT32 Smooth3(UINT32 a, UINT32 b, UINT32 c) {
+    UINT32 lo = (a & 0x00FF00FF) + (((b & 0x00FF00FF) << 1) & 0x01FE01FE) + (c & 0x00FF00FF);
+    UINT32 hi = ((a >> 8) & 0x00FF00FF) + ((((b >> 8) & 0x00FF00FF) << 1) & 0x01FE01FE) +
+                ((c >> 8) & 0x00FF00FF);
+    return ((lo >> 2) & 0x00FF00FF) | (((hi >> 2) & 0x00FF00FF) << 8);
+}
+
+static void SmoothInk(int ox, int oy, int w, int h) {
+    if (!g_bits || w < 3 || h < 3 || ox < 0 || oy < 0 || ox + w > g_canvasW || oy + h > g_canvasH) return;
+    size_t n = (size_t)w * h;
+    if ((int)n > g_blurCap) {
+        UINT32* nb = (UINT32*)malloc(n * 4);
+        if (!nb) return;
+        free(g_blur);
+        g_blur = nb;
+        g_blurCap = (int)n;
+    }
+    if (!g_blur) return;
+    for (int y = 0; y < h; y++) {
+        const UINT32* row = g_bits + (size_t)(oy + y) * g_canvasW + ox;
+        UINT32* dst = g_blur + (size_t)y * w;
+        for (int x = 0; x < w; x++) {
+            UINT32 l = x > 0 ? row[x - 1] : 0;
+            UINT32 c = row[x];
+            UINT32 r = x + 1 < w ? row[x + 1] : 0;
+            dst[x] = Smooth3(l, c, r);
+        }
+    }
+    for (int y = 0; y < h; y++) {
+        const UINT32* up = y > 0 ? g_blur + (size_t)(y - 1) * w : nullptr;
+        const UINT32* mid = g_blur + (size_t)y * w;
+        const UINT32* dn = y + 1 < h ? g_blur + (size_t)(y + 1) * w : nullptr;
+        UINT32* row = g_bits + (size_t)(oy + y) * g_canvasW + ox;
+        for (int x = 0; x < w; x++) {
+            row[x] = Smooth3(up ? up[x] : 0, mid[x], dn ? dn[x] : 0);
+        }
+    }
+}
+
 static bool Paint(int sw, int sh, const Copy* c, int n, int x, int y, int w, int h, POINT at) {
     RECT box = {x, y, x + w, y + h};
     bool fits = g_dib && g_placed == g_overlay && box.left >= g_win.left && box.top >= g_win.top &&
@@ -749,6 +854,7 @@ static bool Paint(int sw, int sh, const Copy* c, int n, int x, int y, int w, int
         if (!g_dib) return false;
         g_win = win;
     }
+    RECT inked = g_inked;
     Wipe();
     int ox = x - g_win.left, oy = y - g_win.top;
     for (int i = 0; i < n; i++) {
@@ -757,8 +863,17 @@ static bool Paint(int sw, int sh, const Copy* c, int n, int x, int y, int w, int
             Blend(a, c[i].x + ox, c[i].y + oy);
         }
     }
+    SmoothInk(ox, oy, w, h);
+    SmoothInk(ox, oy, w, h);
+    // Keep the item itself crisp at its current position on top of the softened trail.
+    int peak = (int)(g_opacity.load(std::memory_order_relaxed) / 100.0 * 255.0 + 0.5);
+    int lx = at.x - g_win.left, ly = at.y - g_win.top;
+    if (peak > 0 && lx >= 0 && ly >= 0 && lx + g_picW <= g_win.right - g_win.left &&
+        ly + g_picH <= g_win.bottom - g_win.top && lx + g_picW <= g_canvasW && ly + g_picH <= g_canvasH) {
+        Blend(peak, lx, ly);
+    }
     RECT ink = {ox, oy, ox + w, oy + h}, dirty;
-    UnionRect(&dirty, &g_inked, &ink);
+    UnionRect(&dirty, &inked, &ink);
     g_inked = ink;
     bool ok = Update(full ? nullptr : &dirty);
     if (!ok) {
@@ -873,11 +988,16 @@ static bool Render() {
         }
     }
     if (!n) return Hide();
+    int latestX = pts[np - 1].x + sx, latestY = pts[np - 1].y + sy;
+    if (latestX < minX) minX = latestX;
+    if (latestY < minY) minY = latestY;
+    if (latestX + sw > maxX) maxX = latestX + sw;
+    if (latestY + sh > maxY) maxY = latestY + sh;
     for (int i = 0; i < n; i++) {
         copies[i].x -= minX;
         copies[i].y -= minY;
     }
-    POINT at = {pts[np - 1].x + sx, pts[np - 1].y + sy};
+    POINT at = {latestX, latestY};
     return Draw(sw, sh, copies, n, minX, minY, maxX - minX, maxY - minY, at);
 }
 
@@ -1004,6 +1124,9 @@ static DWORD WINAPI RenderThread(void*) {
     g_pic = nullptr;
     free(g_span);
     g_span = nullptr;
+    free(g_blur);
+    g_blur = nullptr;
+    g_blurCap = 0;
     return 0;
 }
 
