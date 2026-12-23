@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.8.5
+// @version         1.8.6
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -41,7 +41,12 @@ applied after the selected theme but before user control styles, in
 both the classic and redesigned Start layouts, so explicit user
 control styles always win. The upstream daily theme-statistics
 request is disabled by default in this fork and only runs if the user
-enables `ramSubmitThemeStats`.
+enables `ramSubmitThemeStats`; turning it off stops the timer
+immediately, without restarting Start. The Ram background, footer and
+search-bar rules apply only with the TranslucentStartMenu theme; other
+themes keep their own background, footer and search bar. Note: some
+upstream themes reference remote images, which are downloaded from the
+network when such a theme or style is used.
 
 **Disable the original Windows 11 Start Menu Styler before enabling
 this fork: the two mods must not run together.**
@@ -63,7 +68,12 @@ originale prima di attivare questo fork: le due mod non devono
 funzionare insieme.** Le regole di layout sono applicate dopo il tema
 ma prima dei Control styles dell'utente, che hanno sempre precedenza.
 La richiesta giornaliera di statistiche sul tema dell'originale e
-disattivata di default (`ramSubmitThemeStats`).
+disattivata di default (`ramSubmitThemeStats`); spegnendola il timer si
+ferma subito, senza riavviare Start. Le regole Ram di sfondo, footer e
+barra di ricerca valgono solo con il tema TranslucentStartMenu; gli
+altri temi mantengono sfondo, footer e barra propri. Nota: alcuni temi
+dell'originale usano immagini remote, scaricate dalla rete quando quel
+tema o stile viene usato.
 
 # Windows 11 Start Menu Styler (upstream)
 
@@ -21330,6 +21340,14 @@ const Theme* GetSelectedTheme(bool useNewLayoutVariant) {
 // default, while explicit user control styles always take precedence.
 // Multiple classic/redesigned targets are intentional fallbacks for
 // Insider builds.
+bool RamIsTranslucentStartMenuTheme() {
+    PCWSTR themeName = Wh_GetStringSetting(L"theme");
+    bool result = themeName &&
+                  wcscmp(themeName, L"TranslucentStartMenu") == 0;
+    Wh_FreeStringSetting(themeName);
+    return result;
+}
+
 void RamAddFixedLayoutRules() {
     if (!Wh_GetIntSetting(L"ramFixedLayout")) {
         Wh_Log(L"Ram fixed layout disabled in settings");
@@ -21396,8 +21414,12 @@ void RamAddFixedLayoutRules() {
         L"Grid#AnimationRoot > Grid#MainMenu",
         fixedSize);
 
+    // Background, footer and search-bar rules below are specific to
+    // TranslucentStartMenu; other themes keep their own.
+    bool translucentTheme = RamIsTranslucentStartMenuTheme();
+
     int searchWidth = Wh_GetIntSetting(L"ramSearchWidth");
-    if (searchWidth != 0) {
+    if (translucentTheme && searchWidth != 0) {
         if (searchWidth < 240) searchWidth = 240;
         if (searchWidth > width - 40) searchWidth = width - 40;
         std::wstring searchWidthValue = std::to_wstring(searchWidth);
@@ -21414,6 +21436,8 @@ void RamAddFixedLayoutRules() {
 
     // Footer: keep the navigation pane inside the fixed width so the user
     // folder icons and the power button stay fully visible.
+    // TranslucentStartMenu only, like background and search bar.
+    if (translucentTheme) {
     AddElementCustomizationRules(
         L"StartDocked.NavigationPaneView, "
         L"StartDocked.NavigationPaneView > Grid#RootPanel, "
@@ -21428,6 +21452,7 @@ void RamAddFixedLayoutRules() {
         L"StartDocked.AppListView#NavigationPanePlacesListView",
         {L"Visibility=Visible", L"HorizontalAlignment=Right",
          L"Margin=0"});
+    }
 
     // Classic Start fallbacks.
     AddElementCustomizationRules(L"StartDocked.StartSizingFrame",
@@ -21478,6 +21503,10 @@ void RamAddFixedLayoutRules() {
 
     // Transparency setting: re-apply the main acrylic borders with the
     // configured alpha while keeping the TranslucentStartMenu blur.
+    // TranslucentStartMenu only.
+    if (!translucentTheme) {
+        return;
+    }
     WCHAR tint[16];
     swprintf_s(tint, L"#%02X323232", transparency);
     std::vector<std::wstring> acrylicStyles = {
@@ -22183,7 +22212,12 @@ std::optional<bool> IsOsFeatureEnabled(UINT32 featureId) {
 
 PTP_TIMER g_statsTimer;
 
+void StopStatsTimer();
+
 bool StartStatsTimer() {
+    if (g_statsTimer) {
+        return true;
+    }
     // Fork change: the upstream daily theme-statistics request is
     // opt-in only and disabled by default.
     if (!Wh_GetIntSetting(L"ramSubmitThemeStats")) {
@@ -22227,6 +22261,14 @@ bool StartStatsTimer() {
     g_statsTimer = CreateThreadpoolTimer(
         [](PTP_CALLBACK_INSTANCE, PVOID, PTP_TIMER) {
             Wh_Log(L">");
+
+            // Re-check at fire time: turning the setting off stops the
+            // timer immediately, and a callback already queued must not
+            // submit after opt-out.
+            if (!Wh_GetIntSetting(L"ramSubmitThemeStats")) {
+                Wh_Log(L"Theme stats skipped (ramSubmitThemeStats off)");
+                return;
+            }
 
             string_setting_unique_ptr themeName(Wh_GetStringSetting(L"theme"));
             if (!*themeName.get()) {
@@ -22556,6 +22598,16 @@ void Wh_ModUninit() {
 
 void Wh_ModSettingsChanged() {
     Wh_Log(L">");
+
+    // Apply the stats opt-in/opt-out immediately, without restarting
+    // Start: off stops the timer now, on starts it if not running.
+    if (g_target == Target::StartMenu) {
+        if (Wh_GetIntSetting(L"ramSubmitThemeStats")) {
+            StartStatsTimer();
+        } else {
+            StopStatsTimer();
+        }
+    }
 
     auto oldLayout = g_disableNewStartMenuLayout;
     auto newLayout = GetDisableNewStartMenuLayout(g_windowsDefaultIsNewLayout);
