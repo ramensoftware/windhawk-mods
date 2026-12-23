@@ -1,3 +1,11 @@
+## 1.0.50 ([Dec 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1fbedb9379a4009319b22ee059a92db2a412608f/mods/island-media-controls.wh.cpp))
+
+* Right-click the island to block or allow media sources without stopping playback. Click outside to save or press Esc to cancel.
+* Choose separate island and expanded player materials, adjust Acrylic blur and customize playback, pointer and expansion lighting.
+* Scroll overflowing titles and use artwork clicks to bring the playing app forward, minimize it or restore it.
+* Improve play/pause feedback during rapid clicks and delayed playback updates.
+* Group settings by function and put release highlights and a lighter preview gallery at the top of the details page.
+
 ## 1.0.15 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3d7d6a6ca2283485f39fa3a917046c239ef1edd9/mods/island-media-controls.wh.cpp))
 
 - Add an Acrylic live desktop blur slider. Its default preserves the original blur; static and fallback capture use a fixed blur.

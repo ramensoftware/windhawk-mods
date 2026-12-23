@@ -2,12 +2,84 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-23T08:01:12.000Z</updated>
+    <updated>2026-12-23T10:04:34.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Window Edge Auto-Hide 1.1.1]]></title>
+        <id>https://windhawk.net/mods/window-edge-autohide#1be8018c699148ce8db795c2f513176c0cc01dba</id>
+        <link href="https://windhawk.net/mods/window-edge-autohide"/>
+        <updated>2026-12-23T10:04:34.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>A dock hotkey now works while an app's own frameless window is in front of its main window, such as a page in the Ardia browser.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Molko</name>
+            <uri>https://github.com/roeseth</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Tray Icon Toggle 1.1]]></title>
+        <id>https://windhawk.net/mods/tray-icon-toggle#5b33f5bb0cef5fb1311eb774606da7d56f0c7dd5</id>
+        <link href="https://windhawk.net/mods/tray-icon-toggle"/>
+        <updated>2026-12-23T10:04:29.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Right-click the hidden icons arrow (<code>^</code>) to open the menu and the app list together. Right-clicking an empty spot in the menu still works.</li>
+<li>Icons are now recognized by their executable instead of by name, so hiding an app no longer hides another one with a similar name (Windows 11 24H2 and newer).</li>
+<li>Apps that share a file name, such as WhatsApp and WhatsApp Beta, now have separate switches.</li>
+<li>The &quot;Safely Remove Hardware&quot; and Bluetooth icons can be hidden too (Windows 11 24H2 and newer).</li>
+<li>The list opens in the right place when the taskbar is at the top or on the sides, and gets shorter to fit small screens.</li>
+<li>Turning an app on or off no longer makes the other icons blink.</li>
+<li>Fixed the mod sometimes staying inactive until Explorer was restarted.</li>
+<li>The mod's description is now translated into 14 languages.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Leandro Ribeiro</name>
+            <uri>https://github.com/leandroribeir0</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Desktop Calendar 1.2]]></title>
+        <id>https://windhawk.net/mods/desktop-calendar#aa1cf4f014727fda5b09f54160eb6e346f340cb7</id>
+        <link href="https://windhawk.net/mods/desktop-calendar"/>
+        <updated>2026-12-23T10:04:24.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add scrollable event details to Compact/Week/Day agendas, preserving full imported notes, location, URL and occurrence times through recurrence overrides and explicit clearing.</li>
+<li>Add a saved Automatic/English/Español/Français selector below Theme, with localized labels, dates, settings and help while preserving imported content and the first weekday.</li>
+<li>Add a sixth Notes tab with a native multiline editor, per-Windows-user UTF-8 files, verified user-only permissions, flushed atomic replacement, autosave, manual save, load/save error protection and read-only locking; notes do not create or synchronize events.</li>
+<li>Add independent background colors and opacity controls for tabs, weekends, calendar/day/month-card surfaces and the event agenda, plus overall calendar opacity including Notes.</li>
+<li>Improve hover/cursor feedback and use centered, unfilled date rings; ordinary date numbers retain their theme color while rings use the accent, with holiday coloring where appropriate.</li>
+<li>Keep the viewed-period caption aligned with Today/navigation/Lock below the six tabs, fit narrow/high-DPI layouts and order related settings consecutively without changing existing keys.</li>
+</ul>
+]]></content>
+        <author>
+            <name>SharkIT-sys</name>
+            <uri>https://github.com/SharkIT-sys</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Island Media Controls 1.0.50]]></title>
+        <id>https://windhawk.net/mods/island-media-controls#1fbedb9379a4009319b22ee059a92db2a412608f</id>
+        <link href="https://windhawk.net/mods/island-media-controls"/>
+        <updated>2026-12-23T10:04:19.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Right-click the island to block or allow media sources without stopping playback. Click outside to save or press Esc to cancel.</li>
+<li>Choose separate island and expanded player materials, adjust Acrylic blur and customize playback, pointer and expansion lighting.</li>
+<li>Scroll overflowing titles and use artwork clicks to bring the playing app forward, minimize it or restore it.</li>
+<li>Improve play/pause feedback during rapid clicks and delayed playback updates.</li>
+<li>Group settings by function and put release highlights and a lighter preview gallery at the top of the details page.</li>
+</ul>
+]]></content>
+        <author>
+            <name>usho</name>
+            <uri>https://github.com/usho-lear</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Bring Here 1.1]]></title>
         <id>https://windhawk.net/mods/taskbar-bring-here#07f773e205711934308259152ef821961a2f7229</id>
@@ -534,68 +606,6 @@ Document List.</p>
         <author>
             <name>DpakB</name>
             <uri>https://github.com/DeepakBalaraman</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Dynamic Island for Windows 1.5.1]]></title>
-        <id>https://windhawk.net/mods/dynamic-island-for-windows#ee06fda5b03314a188706b9c97cd7f338486c151</id>
-        <link href="https://windhawk.net/mods/dynamic-island-for-windows"/>
-        <updated>2026-12-22T07:04:31.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed memory growth when Weather, Air Quality or Transfers stayed open. Thanks to <a href="https://github.com/devcode90/Dynamic-Island-for-Windows/pull/241">youraverageguy-123</a> for the fix.</li>
-<li>Fixed microphone clicks during animated redraws. Click the dot on the collapsed island or the fully expanded clock to toggle the default Windows recording device. Drag away before releasing to cancel. Hovering elsewhere expands the island without an extra delay.</li>
-<li>Improved wrapping for long Weather and Air Quality descriptions and clarified that the Clock character menu requires the illustrated clock.</li>
-<li>Added switches under <strong>Modules &amp; Features</strong> for the illustrated clock, calendar tab and weather on the collapsed island. Turn off the illustration for a centered time and date. Existing Weather and Transfers preferences are preserved.</li>
-<li>Fixed dashboard controls shifting when a blocked media source had a pinned Lyrics tab.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Himanshu</name>
-            <uri>https://github.com/devcode90</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Icons Proximity Reveal 1.0.4]]></title>
-        <id>https://windhawk.net/mods/desktop-icons-proximity#79caee9b172865f296ceab15dea8387f4f6fa733</id>
-        <link href="https://windhawk.net/mods/desktop-icons-proximity"/>
-        <updated>2026-12-22T07:04:25.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix whitelist not being respected after restarting Windows (#8909).</li>
-</ul>
-]]></content>
-        <author>
-            <name>CTabdul15</name>
-            <uri>https://github.com/CTabdul15</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[CEF/Spotify Tweaks 2.1]]></title>
-        <id>https://windhawk.net/mods/cef-titlebar-enabler-universal#bea9a2ea56ab583323efff69d4d9c6fee67d78f7</id>
-        <link href="https://windhawk.net/mods/cef-titlebar-enabler-universal"/>
-        <updated>2026-12-22T07:04:20.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add support for Spotify 1.3.10-1.3.14 (CEF 158)</li>
-<li>Add support for running multiple instances of Spotify in multiple user accounts/sessions</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ingan121</name>
-            <uri>https://github.com/Ingan121</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Mawaqit Prayer Clock 0.9.2]]></title>
-        <id>https://windhawk.net/mods/windhawk-mawaqit#b96b481a9224ce41b7d0867754b2f04865fa43f7</id>
-        <link href="https://windhawk.net/mods/windhawk-mawaqit"/>
-        <updated>2026-12-21T17:04:13.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix taskbar pill placement on secondary monitors (KB5135566).</li>
-<li>List taskbar positions from left to right in both settings menus.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HHeitlager</name>
-            <uri>https://github.com/hheitlager</uri>
         </author>
     </entry>
 </feed>

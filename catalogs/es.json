@@ -5383,23 +5383,23 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796742305000,
+        "updated": 1798020264000,
         "users": 36
       },
       "metadata": {
         "author": "SharkIT-sys",
-        "compilerOptions": "-lgdi32 -luser32 -lwinhttp -lshell32",
-        "description": "Calendarios, tiempo y doce temas visuales en tu escritorio",
+        "compilerOptions": "-lgdi32 -luser32 -lwinhttp -lshell32 -ladvapi32 -lcomctl32",
+        "description": "Calendarios, notas locales, tiempo y doce temas visuales",
         "github": "https://github.com/SharkIT-sys",
         "include": [
           "windhawk.exe"
         ],
         "license": "MIT",
         "name": "Calendario de escritorio",
-        "version": "1.1"
+        "version": "1.2"
       },
       "metadataEnglish": {
-        "description": "Desktop calendars, weather and twelve visual themes",
+        "description": "Desktop calendars, local notes, weather and twelve themes",
         "name": "Desktop Calendar"
       }
     },
@@ -11900,7 +11900,7 @@
         "ratingUsers": 818,
         "reviews": 1,
         "trendingSorting": 0.9741977740152094,
-        "updated": 1796198481000,
+        "updated": 1798020259000,
         "users": 38561
       },
       "metadata": {
@@ -11908,7 +11908,7 @@
           "x86-64"
         ],
         "author": "usho",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lwindowsapp -luuid -luser32 -lgdi32 -lmsimg32 -lshlwapi -lwindowscodecs -ldwmapi -ld3d11 -ld2d1 -ldcomp -lcomctl32",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lwindowsapp -luuid -luser32 -lgdi32 -lmsimg32 -lshlwapi -lwindowscodecs -ldwmapi -ld3d11 -ld2d1 -ldcomp -lcomctl32 -lshell32 -ladvapi32",
         "description": "Dynamic island-like media controls for the Windows 11 taskbar.",
         "github": "https://github.com/usho-lear",
         "include": [
@@ -11916,7 +11916,7 @@
         ],
         "license": "MIT",
         "name": "Island Media Controls",
-        "version": "1.0.15"
+        "version": "1.0.50"
       }
     },
     "isretailready-false": {
@@ -24801,7 +24801,7 @@
         "ratingUsers": 31,
         "reviews": 0,
         "trendingSorting": 40.2259313187985,
-        "updated": 1797346839000,
+        "updated": 1798020269000,
         "users": 464
       },
       "metadata": {
@@ -24810,7 +24810,7 @@
         ],
         "author": "Leandro Ribeiro",
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lgdiplus -ldwmapi -lshlwapi -lshell32 -lcomctl32 -luxtheme -lshcore",
-        "description": "Right-click the empty area of the \"Show hidden icons\" flyout to choose which tray icons it shows",
+        "description": "Haz clic derecho en la flecha de iconos ocultos (^) para elegir qué iconos de la bandeja muestra su menú",
         "github": "https://github.com/leandroribeir0",
         "homepage": "https://leandroribeiro.dev/",
         "include": [
@@ -24818,7 +24818,10 @@
         ],
         "license": "GPL-3.0-only",
         "name": "Tray Icon Toggle",
-        "version": "1.0"
+        "version": "1.1"
+      },
+      "metadataEnglish": {
+        "description": "Right-click the hidden icons arrow (^) to choose which tray icons its menu shows"
       }
     },
     "tray-overflow-hotkey": {
@@ -27633,7 +27636,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 1, 5],
         "ratingUsers": 6,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 6.785037026295802,
         "updated": 1797163511000,
         "users": 109
@@ -28154,7 +28157,7 @@
         "rating": 9,
         "ratingBreakdown": [0, 1, 0, 0, 8],
         "ratingUsers": 9,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 13.9,
         "updated": 1797710502000,
         "users": 139
@@ -28319,7 +28322,7 @@
         "ratingUsers": 6,
         "reviews": 0,
         "trendingSorting": 0.5863466651429662,
-        "updated": 1797170603000,
+        "updated": 1798020274000,
         "users": 104
       },
       "metadata": {
@@ -28331,7 +28334,7 @@
           "windhawk.exe"
         ],
         "name": "Window Edge Auto-Hide",
-        "version": "1.1.0"
+        "version": "1.1.1"
       }
     },
     "window-geometry-memory": {

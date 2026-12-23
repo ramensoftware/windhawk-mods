@@ -95,14 +95,14 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797824839276,
+        "updated": 1798020647747,
         "users": 2
       },
       "metadata": {
         "architecture": [
           "x86-64"
         ],
-        "author": "Stephen Blake",
+        "author": "stephenrblake",
         "compilerOptions": "-ld2d1 -ldwmapi -lpsapi -lole32 -loleaut32 -lruntimeobject -lshlwapi -lcoremessaging",
         "description": "Glass for desktop and File Explorer context menus, compatible with File Explorer Styler",
         "github": "https://github.com/stephenrblake",
@@ -116,8 +116,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8889",
       "source": {
-        "sha256": "b16d8d0095928f723e3a982abdc9e4d5b9ed43516abb299e4635c80c49bb9085",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1bdd50a0b19ab9fc80f60779475e3af0ffea7622/mods/aero-explorer-menus.wh.cpp"
+        "sha256": "513eeae02f75878aa2f42deb22ef1a7b019d813cdbcd0b31456ecd970773137b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e37e8a4fe2b113c04e064b239d12627696a78984/mods/aero-explorer-menus.wh.cpp"
       }
     },
     "alembiq-dice-roll": {
