@@ -29,9 +29,11 @@ without modifying underlying item names, sorting, renaming, or tooltips.
   folder's size, which takes no time and no extra disk activity.
 - **Without Everything (background scan):** the mod adds up the folder's files
   itself, on a background thread so Explorer never freezes. Very large folders
-  are scanned for a limited time (1.5 s by default). If the scan stops early,
-  the size is shown with a `>` prefix (e.g. `>12.4 GB`), meaning "at least
-  this much".
+  are scanned for a limited time (1.5 s by default). If the scan stops early
+  or encounters an inaccessible subfolder (access denied), the size is shown
+  with a `>` prefix (e.g. `>12.4 GB`), meaning "at least this much". Folders
+  containing admin-only subfolders (such as `C:\Windows` or some profile
+  folders) therefore keep the `>` prefix unless Everything provides the size.
 
 By default the mod uses Everything when available and the background scan
 otherwise. You can force either one with the **Size source** setting.
@@ -63,7 +65,7 @@ otherwise. You can force either one with the **Size source** setting.
     double-counting.
   - Skips network paths by default.
   - Enforces configurable depth, entry count, and timeout caps on manual scans
-    (partial results are prefixed with `>`).
+    (partial or access-denied results are prefixed with `>`).
   - Adapts automatically to light and dark themes and per-monitor DPI.
 
 ## Requirements
