@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              bt-battery-monitor-bthenum
-// @name            BT Battery Monitor (Fixed)
+// @name            BT Battery Monitor
 // @description     Shows Bluetooth device battery levels in the system tray (supports BTHENUM, separate icons for up to 3 devices, fast connect/disconnect)
-// @version         1.1.1
+// @version         1.1.2
 // @author          Tequila
 // @github          https://github.com/thelernerone
 // @include         windhawk.exe
@@ -12,9 +12,33 @@
 
 // ==WindhawkModReadme==
 /*
-# BT Battery Monitor (Fixed)
+# BT Battery Monitor
 
-Shows Bluetooth device battery levels in the system tray, with support for devices that report their battery status under the `BTHENUM` path instead of `MEDIA` (e.g., UGREEN Dots headphones).
+Shows Bluetooth device battery levels in the system tray.
+
+This mod is based on the original
+[BT Battery Monitor](https://windhawk.net/mods/bt-battery-monitor) mod by
+BlackPaw21. It differs from the original in that it also supports devices
+that report their battery status under the `BTHENUM` path instead of
+`MEDIA` (e.g., UGREEN Dots headphones), shows a separate tray icon for
+each connected device, and detects connect/disconnect events immediately.
+
+## Usage
+
+* Each connected device (up to 3) gets its own tray icon, with a tooltip
+  showing the device name and battery percentage. With more than 3
+  connected devices, a single combined icon shows the lowest percentage.
+* When no device is connected, a placeholder icon remains in the tray so
+  the settings stay reachable.
+* Left-click a tray icon to rescan immediately.
+* Right-click a tray icon for the menu: device list, **Rescan Now**,
+  **Bluetooth Settings**, **Mod Settings...** and **Open Windhawk**.
+* All settings are in the tray menu under **Mod Settings...** — the
+  Windhawk settings tab for this mod is empty. There you can set the
+  polling interval, the low-battery warning threshold, and custom icons
+  per device type.
+* When a device's battery drops below the warning threshold, its tray
+  icon flashes red and black.
 */
 // ==/WindhawkModReadme==
 
@@ -769,9 +793,52 @@ static void UpdateTrayIcon() {
     int threshold = g_warningThreshold.load();
     bool flashState = (GetTickCount64() / 1000) % 2 == 0;
 
-    // 0 devices — remove all tray icons
+    // 0 devices — keep one placeholder icon so the settings stay reachable
     if (devCount == 0) {
-        RemoveAllTrayIcons(hwnd);
+        const UINT PLACEHOLDER_ID = 999;
+
+        for (auto it = g_trayEntries.begin(); it != g_trayEntries.end(); ) {
+            if (it->id != PLACEHOLDER_ID) {
+                NOTIFYICONDATAW nid = {sizeof(nid)};
+                nid.hWnd = hwnd;
+                nid.uID = it->id;
+                Shell_NotifyIconW(NIM_DELETE, &nid);
+                it = g_trayEntries.erase(it);
+            } else {
+                ++it;
+            }
+        }
+
+        HICON hIcon = g_hIconDisconnected;
+        const WCHAR* tip = L"No connected devices";
+
+        NOTIFYICONDATAW nid = {sizeof(nid)};
+        nid.hWnd = hwnd;
+        nid.uID = PLACEHOLDER_ID;
+        nid.uCallbackMessage = WM_TRAY_CALLBACK;
+        nid.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_SHOWTIP;
+        nid.hIcon = hIcon;
+        lstrcpynW(nid.szTip, tip, ARRAYSIZE(nid.szTip));
+
+        if (g_trayEntries.empty()) {
+            if (!Shell_NotifyIconW(NIM_ADD, &nid)) {
+                Shell_NotifyIconW(NIM_DELETE, &nid);
+                Shell_NotifyIconW(NIM_ADD, &nid);
+            }
+            nid.uVersion = NOTIFYICON_VERSION_4;
+            Shell_NotifyIconW(NIM_SETVERSION, &nid);
+
+            TrayEntry entry;
+            entry.id = PLACEHOLDER_ID;
+            memset(entry.address, 0, 6);
+            lstrcpynW(entry.lastTip, tip, ARRAYSIZE(entry.lastTip));
+            entry.lastIcon = hIcon;
+            g_trayEntries.push_back(entry);
+        } else if (wcscmp(tip, g_trayEntries[0].lastTip) != 0 || hIcon != g_trayEntries[0].lastIcon) {
+            lstrcpynW(g_trayEntries[0].lastTip, tip, ARRAYSIZE(g_trayEntries[0].lastTip));
+            g_trayEntries[0].lastIcon = hIcon;
+            Shell_NotifyIconW(NIM_MODIFY, &nid);
+        }
         return;
     }
 
@@ -1731,65 +1798,181 @@ void WhTool_ModUninit() {
     DestroyIcons();
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
-void WINAPI EntryPoint_Hook() { ExitThread(0); }
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
 
 BOOL Wh_ModInit() {
     DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) return FALSE;
-    bool isExcluded = false, isToolModProcess = false, isCurrentToolModProcess = false;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
     int argc;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
-    if (!argv) return FALSE;
-    for (int i = 1; i < argc; i++) {
-        if (wcscmp(argv[i], L"-service") == 0 || wcscmp(argv[i], L"-service-start") == 0 || wcscmp(argv[i], L"-service-stop") == 0) {
-            isExcluded = true; break;
-        }
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
     }
-    for (int i = 1; i < argc - 1; i++) {
-        if (wcscmp(argv[i], L"-tool-mod") == 0) {
-            isToolModProcess = true;
-            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) isCurrentToolModProcess = true;
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
             break;
         }
     }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
     LocalFree(argv);
-    if (isExcluded) return FALSE;
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
     if (isCurrentToolModProcess) {
-        g_toolModProcessMutex = CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-        if (!g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) ExitProcess(1);
-        if (!WhTool_ModInit()) ExitProcess(1);
-        IMAGE_DOS_HEADER* dosHeader = (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
-        IMAGE_NT_HEADERS* ntHeaders = (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
-        Wh_SetFunctionHook((BYTE*)dosHeader + ntHeaders->OptionalHeader.AddressOfEntryPoint, (void*)EntryPoint_Hook, nullptr);
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
-    if (isToolModProcess) return FALSE;
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) return;
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
     WCHAR currentProcessPath[MAX_PATH];
-    DWORD len = GetModuleFileName(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath));
-    if (len == 0 || len == ARRAYSIZE(currentProcessPath)) return;
-    WCHAR commandLine[MAX_PATH + 2 + (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
-    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID);
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
     HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
-    if (!kernelModule) kernelModule = GetModuleHandle(L"kernel32.dll");
-    if (!kernelModule) return;
-    using CreateProcessInternalW_t = BOOL(WINAPI*)(HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, WINBOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-    auto pCreateProcessInternalW = (CreateProcessInternalW_t)GetProcAddress(kernelModule, "CreateProcessInternalW");
-    if (!pCreateProcessInternalW) return;
-    STARTUPINFO si{ .cb = sizeof(STARTUPINFO), .dwFlags = STARTF_FORCEOFFFEEDBACK };
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
     PROCESS_INFORMATION pi;
-    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine, nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi, nullptr)) return;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 }
 
-void Wh_ModSettingsChanged() { if (!g_isToolModProcessLauncher) WhTool_ModSettingsChanged(); }
-void Wh_ModUninit() { if (!g_isToolModProcessLauncher) { WhTool_ModUninit(); ExitProcess(0); } }
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
+}
