@@ -133,7 +133,7 @@ otherwise. You can force either one with the **Size source** setting.
 - rightPadding: 8
   $name: Right padding (px at 96 DPI)
   $description: Margin from the right edge of the navigation pane (applies to both display styles).
-- cacheTtlSeconds: 60
+- cacheTtlSeconds: 120
   $name: Cache TTL (seconds)
   $description: How long cached folder and drive sizes remain fresh before being re-queried.
 - minFolderSizeToShowKB: 0
@@ -218,7 +218,7 @@ struct Settings {
     bool useMutedColor = true;
     bool reservePinSpace = true;
     int rightPadding = 8;
-    int cacheTtlSeconds = 60;
+    int cacheTtlSeconds = 120;
     uint64_t minFolderSizeBytes = 0;
     bool scanNetworkPaths = false;
     int maxManualScanDepth = 12;
