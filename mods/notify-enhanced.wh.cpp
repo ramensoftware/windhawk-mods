@@ -909,10 +909,12 @@ void CallSetWindowPosSafe(HWND hWnd, int x, int y, UINT extraFlags = 0) {
     }
 }
 
-void ApplyToastGhostStyle(HWND hWnd, bool suppress) {
+// Returns true if the window was ghosted by the mod and is now restored
+// (or when suppressing). Only modifies styles inside ShellExperienceHost.
+bool ApplyToastGhostStyle(HWND hWnd, bool suppress) {
     if (g_target != TargetProcess::ShellExperienceHost || !hWnd ||
         !IsWindow(hWnd)) {
-        return;
+        return false;
     }
     LONG_PTR ex = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
     if (suppress) {
@@ -927,13 +929,14 @@ void ApplyToastGhostStyle(HWND hWnd, bool suppress) {
         // Alpha = 0 + WS_EX_TRANSPARENT ensures zero 1-frame flash and zero
         // mouse hover hit-testing even if DWM momentarily uncloaks the CoreWindow.
         SetLayeredWindowAttributes(hWnd, 0, 0, LWA_ALPHA);
+        return true;
     } else {
         LONG_PTR added = 0;
         {
             std::lock_guard<std::mutex> lock(g_toastWndsMutex);
             auto it = g_addedExStyles.find(hWnd);
             if (it == g_addedExStyles.end()) {
-                return;
+                return false;
             }
             added = it->second;
             g_addedExStyles.erase(it);
@@ -942,18 +945,25 @@ void ApplyToastGhostStyle(HWND hWnd, bool suppress) {
         if (added) {
             SetWindowLongPtrW(hWnd, GWL_EXSTYLE, ex & ~added);
         }
+        return true;
+    }
+}
+
+// Undoes the mod's ghosting and cloak, wherever the window is now.
+void UnghostToastWindow(HWND hWnd) {
+    if (ApplyToastGhostStyle(hWnd, false)) {
+        ApplyCloak(hWnd, false);
     }
 }
 
 void RestoreToastPositionIfOffscreen(HWND hWnd) {
+    UnghostToastWindow(hWnd);
     int restoreX = g_bannerLastX.load();
     int restoreY = g_bannerLastY.load();
     if (restoreX == INT_MIN) return;
     RECT rc{};
     int offX = OffscreenX();
     if (GetWindowRect(hWnd, &rc) && rc.left >= offX - 500) {
-        ApplyToastGhostStyle(hWnd, false);
-        ApplyCloak(hWnd, false);
         int y = (restoreY != INT_MIN) ? restoreY : rc.top;
         CallSetWindowPosSafe(hWnd, restoreX, y);
     }
@@ -1131,17 +1141,18 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
             Y = offY;
             uFlags &= ~SWP_SHOWWINDOW;
             uFlags |= SWP_HIDEWINDOW | SWP_NOACTIVATE;
-        } else if (uFlags & SWP_NOMOVE) {
-            int restoreX = g_bannerLastX.load();
-            int restoreY = g_bannerLastY.load();
-            RECT rc{};
-            if (restoreX != INT_MIN && GetWindowRect(hWnd, &rc) &&
-                rc.left >= OffscreenX() - 500) {
-                ApplyToastGhostStyle(hWnd, false);
-                ApplyCloak(hWnd, false);
-                X = restoreX;
-                Y = (restoreY != INT_MIN) ? restoreY : rc.top;
-                uFlags &= ~SWP_NOMOVE;
+        } else {
+            UnghostToastWindow(hWnd);
+            if (uFlags & SWP_NOMOVE) {
+                int restoreX = g_bannerLastX.load();
+                int restoreY = g_bannerLastY.load();
+                RECT rc{};
+                if (restoreX != INT_MIN && GetWindowRect(hWnd, &rc) &&
+                    rc.left >= OffscreenX() - 500) {
+                    X = restoreX;
+                    Y = (restoreY != INT_MIN) ? restoreY : rc.top;
+                    uFlags &= ~SWP_NOMOVE;
+                }
             }
         }
     }
@@ -1156,27 +1167,30 @@ HDWP WINAPI DeferWindowPos_Hook(HDWP hWinPosInfo,
                                 int cx,
                                 int cy,
                                 UINT uFlags) {
-    if ((uFlags & SWP_HIDEWINDOW) == 0 &&
-        IsTrackedOrToastWindow(hWnd) && ShouldHideBannerNow()) {
-        ApplyCloak(hWnd, true);
-        ApplyToastGhostStyle(hWnd, true);
-        int offX = OffscreenX();
-        int offY = OffscreenY();
-        if (uFlags & SWP_NOMOVE) {
-            RECT rc{};
-            if (GetWindowRect(hWnd, &rc) && rc.left < offX - 500) {
-                g_bannerLastX.store(rc.left);
-                g_bannerLastY.store(rc.top);
+    if ((uFlags & SWP_HIDEWINDOW) == 0 && IsTrackedOrToastWindow(hWnd)) {
+        if (ShouldHideBannerNow()) {
+            ApplyCloak(hWnd, true);
+            ApplyToastGhostStyle(hWnd, true);
+            int offX = OffscreenX();
+            int offY = OffscreenY();
+            if (uFlags & SWP_NOMOVE) {
+                RECT rc{};
+                if (GetWindowRect(hWnd, &rc) && rc.left < offX - 500) {
+                    g_bannerLastX.store(rc.left);
+                    g_bannerLastY.store(rc.top);
+                }
+                uFlags &= ~SWP_NOMOVE;
+            } else if (x < offX - 500) {
+                g_bannerLastX.store(x);
+                g_bannerLastY.store(y);
             }
-            uFlags &= ~SWP_NOMOVE;
-        } else if (x < offX - 500) {
-            g_bannerLastX.store(x);
-            g_bannerLastY.store(y);
+            x = offX;
+            y = offY;
+            uFlags &= ~SWP_SHOWWINDOW;
+            uFlags |= SWP_HIDEWINDOW | SWP_NOACTIVATE;
+        } else {
+            UnghostToastWindow(hWnd);
         }
-        x = offX;
-        y = offY;
-        uFlags &= ~SWP_SHOWWINDOW;
-        uFlags |= SWP_HIDEWINDOW | SWP_NOACTIVATE;
     }
     return DeferWindowPos_Original(hWinPosInfo, hWnd, hWndInsertAfter, x, y,
                                    cx, cy, uFlags);
@@ -1188,17 +1202,21 @@ BOOL WINAPI MoveWindow_Hook(HWND hWnd,
                             int nWidth,
                             int nHeight,
                             BOOL bRepaint) {
-    if (IsTrackedOrToastWindow(hWnd) && ShouldHideBannerNow()) {
-        ApplyCloak(hWnd, true);
-        ApplyToastGhostStyle(hWnd, true);
-        int offX = OffscreenX();
-        int offY = OffscreenY();
-        if (X < offX - 500) {
-            g_bannerLastX.store(X);
-            g_bannerLastY.store(Y);
+    if (IsTrackedOrToastWindow(hWnd)) {
+        if (ShouldHideBannerNow()) {
+            ApplyCloak(hWnd, true);
+            ApplyToastGhostStyle(hWnd, true);
+            int offX = OffscreenX();
+            int offY = OffscreenY();
+            if (X < offX - 500) {
+                g_bannerLastX.store(X);
+                g_bannerLastY.store(Y);
+            }
+            X = offX;
+            Y = offY;
+        } else {
+            UnghostToastWindow(hWnd);
         }
-        X = offX;
-        Y = offY;
     }
     return MoveWindow_Original(hWnd, X, Y, nWidth, nHeight, bRepaint);
 }
@@ -1469,9 +1487,7 @@ void UpdateMarkerWindowState() {
     if (muteNativeSound) {
         state += L"+mute";
     }
-    static std::mutex s_markerMutex;
     static std::wstring s_lastMarkerState;
-    std::lock_guard<std::mutex> lock(s_markerMutex);
     if (state != s_lastMarkerState) {
         s_lastMarkerState = state;
         SetWindowTextW(marker, state.c_str());
