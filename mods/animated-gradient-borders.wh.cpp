@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.7
+// @version         2.8
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -2200,6 +2200,10 @@ bool IsShellFocusWindow(HWND hwnd) {
         L"XamlExplorerHostIslandWindow",
         L"Xaml_WindowedPopupClass",
         L"Windows.UI.Core.CoreWindow",
+        L"ForegroundStaging",
+        L"MultitaskingViewFrame",
+        L"TaskSwitcherWnd",
+        L"Shell_InputSwitchTopLevelWindow",
     };
     bool result = false;
     for (const wchar_t* cls : classes) {
@@ -2207,6 +2211,26 @@ bool IsShellFocusWindow(HWND hwnd) {
             result = true;
             break;
         }
+    }
+    if (!result) {
+        // Any other window of the shell process (explorer.exe) counts as well,
+        // for example a taskbar flyout with a class that is not listed. The
+        // caller still treats a window that has its own border (such as a
+        // folder window) as a real window.
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        HANDLE process = pid ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) : nullptr;
+        if (process) {
+            wchar_t path[MAX_PATH] = {};
+            DWORD size = MAX_PATH;
+            if (QueryFullProcessImageNameW(process, 0, path, &size)) {
+                const wchar_t* name = wcsrchr(path, L'\\');
+                name = name ? name + 1 : path;
+                result = _wcsicmp(name, L"explorer.exe") == 0;
+            }
+            CloseHandle(process);
+        }
+        Wh_Log(L"Focus moved to window class %s (shell window: %d)", className, result ? 1 : 0);
     }
     cachedWnd = hwnd;
     cachedResult = result;
@@ -2247,7 +2271,16 @@ void RenderAllOverlays() {
         // While the taskbar or Start menu has the focus, the window that was
         // active before keeps its "active" look. It changes only when another
         // window is focused.
-        if (foregroundWnd && !IsShellFocusWindow(foregroundWnd)) {
+        bool foregroundHasOverlay = false;
+        if (foregroundWnd) {
+            for (const auto& o : *g_overlays) {
+                if (o.targetWnd == foregroundWnd) {
+                    foregroundHasOverlay = true;
+                    break;
+                }
+            }
+        }
+        if (foregroundWnd && (foregroundHasOverlay || !IsShellFocusWindow(foregroundWnd))) {
             g_lastActiveWnd = foregroundWnd;
         } else if (g_lastActiveWnd && IsWindow(g_lastActiveWnd)) {
             foregroundWnd = g_lastActiveWnd;
