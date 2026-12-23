@@ -6220,8 +6220,8 @@ static void OnHWheel(int delta) {
 // to low-level mouse hooks, so the touchpad is read directly: the HID report
 // carries the position of every finger. The swipe direction is the real finger
 // direction and does not depend on the "scroll direction" setting of Windows.
-typedef LONG WH_NTSTATUS;
-#define WH_HIDP_OK ((WH_NTSTATUS)0x00110000)
+typedef LONG CC_NTSTATUS;
+#define CC_HIDP_OK ((CC_NTSTATUS)0x00110000)
 struct WhHidCaps {
     USHORT Usage, UsagePage, InLen, OutLen, FeatLen, Reserved[17], NLink,
         NInBtn, NInVal, NInIdx, NOutBtn, NOutVal, NOutIdx, NFeatBtn, NFeatVal,
@@ -6248,12 +6248,12 @@ struct WhHidValCaps {
         } NotRange;
     };
 };
-typedef WH_NTSTATUS(WINAPI* PFN_HidGetCaps)(PVOID, WhHidCaps*);
-typedef WH_NTSTATUS(WINAPI* PFN_HidGetValueCaps)(int,
+typedef CC_NTSTATUS(WINAPI* PFN_HidGetCaps)(PVOID, WhHidCaps*);
+typedef CC_NTSTATUS(WINAPI* PFN_HidGetValueCaps)(int,
                                                  WhHidValCaps*,
                                                  PUSHORT,
                                                  PVOID);
-typedef WH_NTSTATUS(WINAPI* PFN_HidGetUsageValue)(int,
+typedef CC_NTSTATUS(WINAPI* PFN_HidGetUsageValue)(int,
                                                   USHORT,
                                                   USHORT,
                                                   USHORT,
@@ -6261,7 +6261,7 @@ typedef WH_NTSTATUS(WINAPI* PFN_HidGetUsageValue)(int,
                                                   PVOID,
                                                   PCHAR,
                                                   ULONG);
-typedef WH_NTSTATUS(WINAPI* PFN_HidGetUsages)(int,
+typedef CC_NTSTATUS(WINAPI* PFN_HidGetUsages)(int,
                                               USHORT,
                                               USHORT,
                                               PUSHORT,
@@ -6317,14 +6317,14 @@ static PtpDev* GetPtp(HANDLE dev) {
         (UINT)-1)
         return nullptr;
     WhHidCaps caps = {};
-    if (pHidGetCaps(d.pre.data(), &caps) != WH_HIDP_OK ||
+    if (pHidGetCaps(d.pre.data(), &caps) != CC_HIDP_OK ||
         caps.UsagePage != 0x0D || caps.Usage != 0x05)
         return nullptr;
     USHORT cnt = caps.NInVal;
     if (!cnt)
         return nullptr;
     std::vector<WhHidValCaps> vc(cnt);
-    if (pHidGetValueCaps(0, vc.data(), &cnt, d.pre.data()) != WH_HIDP_OK)
+    if (pHidGetValueCaps(0, vc.data(), &cnt, d.pre.data()) != CC_HIDP_OK)
         return nullptr;
     int reportId =
         -1;  // the report that carries the contact count is the touch report
@@ -6496,7 +6496,7 @@ static void OnRawInput(HRAWINPUT hri) {
         PCHAR rep = (PCHAR)(ri->data.hid.bRawData + (size_t)i * rsz);
         ULONG cc = 0;
         if (pHidGetUsageValue(0, 0x0D, 0, 0x54, &cc, d->pre.data(), rep, rsz) !=
-            WH_HIDP_OK)
+            CC_HIDP_OK)
             continue;
         if (cc > 0) {
             remaining = (int)cc;
@@ -6513,17 +6513,17 @@ static void OnRawInput(HRAWINPUT hri) {
             USHORT link = d->links[k];
             ULONG x = 0, y = 0;
             if (pHidGetUsageValue(0, 0x01, link, 0x30, &x, d->pre.data(), rep,
-                                  rsz) != WH_HIDP_OK)
+                                  rsz) != CC_HIDP_OK)
                 continue;
             if (pHidGetUsageValue(0, 0x01, link, 0x31, &y, d->pre.data(), rep,
-                                  rsz) != WH_HIDP_OK)
+                                  rsz) != CC_HIDP_OK)
                 continue;
             USHORT us[16];
             ULONG ul = 16;
             bool tip = true;  // if the tip switch cannot be read, trust the
                               // contact count
             if (pHidGetUsages(0, 0x0D, link, us, &ul, d->pre.data(), rep,
-                              rsz) == WH_HIDP_OK) {
+                              rsz) == CC_HIDP_OK) {
                 tip = false;
                 for (ULONG q = 0; q < ul; q++)
                     if (us[q] == 0x42)
