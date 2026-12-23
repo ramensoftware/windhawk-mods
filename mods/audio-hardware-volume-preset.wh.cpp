@@ -7,7 +7,7 @@
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/Windows-Hardware-Volume-Preset
 // @include         windhawk.exe
-// @compilerOptions -lole32 -lshell32 -luser32 -lgdi32 -ldwmapi -lgdiplus
+// @compilerOptions -lole32 -lshell32 -luser32 -lgdi32 -lgdiplus
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -61,7 +61,11 @@ devices in the background, copy suggested keywords (such as `AirPods`, `Sony`,
 - **Zero Idle CPU Usage:** Runs as a lightweight background tool mod driven by
 Windows Core Audio notifications (`IMMNotificationClient`).
 
-![Safe Audio & Headphone Volume Guard overview](https://raw.githubusercontent.com/Dev-StudioCode/Windows-Hardware-Volume-Preset/master/assets/hero-banner.png)
+![Actual Mini-HUD notification pills in Dark and Light themes](https://raw.githubusercontent.com/Dev-StudioCode/Windows-Hardware-Volume-Preset/master/assets/hud-preview.png)
+
+*Workflow overview (illustration):*
+
+![Illustration of volume guard workflow](https://raw.githubusercontent.com/Dev-StudioCode/Windows-Hardware-Volume-Preset/master/assets/hero-banner.png)
 
 **Note:** Volume presets are also applied when switching the default audio
 output between already-connected devices. The first matching custom rule wins,
@@ -94,7 +98,7 @@ so place more specific rules before general ones.
 
 - maxVolumeLimit: 100
   $name: 'Max Volume Safety Limit (%)'
-  $description: 'Maximum volume ceiling (0-100) enforced on connect. Takes priority over Minimum Volume if set lower, and does not restrict manual changes afterward.'
+  $description: 'Maximum volume ceiling (0-100) enforced on connect. Manual changes afterward are only restricted when Lock Max Volume Ceiling in real time is enabled.'
 
 - liveCeilingLock: false
   $name: 'Lock Max Volume Ceiling in real time'
@@ -144,7 +148,6 @@ so place more specific rules before general ones.
 // ==/WindhawkModSettings==
 
 #include <initguid.h>
-#include <dwmapi.h>
 #include <endpointvolume.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <mmdeviceapi.h>
@@ -243,7 +246,6 @@ static constexpr WCHAR kHudWindowClass[] = L"SafeAudioVolumeGuardHudWnd";
 static SRWLOCK g_hudLock = SRWLOCK_INIT;
 static HWND g_hudHwnd = NULL;
 static HANDLE g_hHudThread = NULL;
-static HANDLE g_hHudReadyEvent = NULL;
 
 // Debouncing state to prevent rapid duplicate events from Windows (worker thread only)
 static std::wstring g_lastDeviceId;
@@ -396,7 +398,6 @@ struct HudWindowState {
   int phase; // 0=hidden, 1=fade-in, 2=hold, 3=fade-out
   ULONGLONG phaseStartTick;
   int holdMs;
-  BYTE currentAlpha;
 };
 
 static bool IsWindowsLightTheme() {
@@ -405,7 +406,14 @@ static bool IsWindowsLightTheme() {
   LSTATUS st = RegGetValueW(
       HKEY_CURRENT_USER,
       L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-      L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &value, &size);
+      L"SystemUsesLightTheme", RRF_RT_REG_DWORD, NULL, &value, &size);
+  if (st != ERROR_SUCCESS) {
+    size = sizeof(value);
+    st = RegGetValueW(
+        HKEY_CURRENT_USER,
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &value, &size);
+  }
   return (st == ERROR_SUCCESS && value == 1);
 }
 
@@ -421,10 +429,17 @@ static void AddRoundedRectPath(Gdiplus::GraphicsPath &path, Gdiplus::REAL x,
   path.CloseFigure();
 }
 
-static HBITMAP RenderHudPillBitmap(const HudToastPayload &payload, SIZE *outSize,
-                                   POINT *outPos) {
+static HBITMAP RenderHudPillBitmap(HWND hwnd, const HudToastPayload &payload,
+                                   SIZE *outSize, POINT *outPos) {
   HDC screenDC = GetDC(NULL);
-  int dpi = screenDC ? GetDeviceCaps(screenDC, LOGPIXELSX) : 96;
+  using GetDpiForWindow_t = UINT(WINAPI *)(HWND);
+  static GetDpiForWindow_t pGetDpiForWindow =
+      (GetDpiForWindow_t)(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"),
+                                                "GetDpiForWindow");
+  int dpi = (hwnd && pGetDpiForWindow) ? (int)pGetDpiForWindow(hwnd) : 0;
+  if (dpi <= 0 && screenDC) {
+    dpi = GetDeviceCaps(screenDC, LOGPIXELSX);
+  }
   if (dpi <= 0) {
     dpi = 96;
   }
@@ -543,10 +558,10 @@ static HBITMAP RenderHudPillBitmap(const HudToastPayload &payload, SIZE *outSize
     Gdiplus::REAL textW = (Gdiplus::REAL)(width - MulDiv(36, dpi, 96));
 
     Gdiplus::FontFamily fontFamily(L"Segoe UI");
-    Gdiplus::Font titlePtFont(&fontFamily, 10.5f, Gdiplus::FontStyleBold,
-                              Gdiplus::UnitPoint);
-    Gdiplus::Font subPtFont(&fontFamily, 9.2f, Gdiplus::FontStyleRegular,
-                            Gdiplus::UnitPoint);
+    Gdiplus::Font titlePtFont(&fontFamily, (Gdiplus::REAL)dpi * 10.5f / 72.0f,
+                              Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::Font subPtFont(&fontFamily, (Gdiplus::REAL)dpi * 9.2f / 72.0f,
+                            Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
 
     Gdiplus::StringFormat fmt;
     fmt.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
@@ -594,7 +609,6 @@ static void ApplyHudFrame(HWND hwnd, HudWindowState *state, BYTE alpha) {
   if (screenDC) {
     ReleaseDC(NULL, screenDC);
   }
-  state->currentAlpha = alpha;
 }
 
 static LRESULT CALLBACK HudWndProc(HWND hwnd, UINT msg, WPARAM wParam,
@@ -606,9 +620,6 @@ static LRESULT CALLBACK HudWndProc(HWND hwnd, UINT msg, WPARAM wParam,
   case WM_CREATE: {
     state = new HudWindowState{};
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)state);
-    DWM_WINDOW_CORNER_PREFERENCE pref = DWMWCP_ROUND;
-    DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &pref,
-                          sizeof(pref));
     return 0;
   }
 
@@ -619,12 +630,13 @@ static LRESULT CALLBACK HudWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
 
     if (state) {
+      KillTimer(hwnd, kHudAnimTimerId);
       if (state->hBitmap) {
         DeleteObject(state->hBitmap);
         state->hBitmap = NULL;
       }
-      state->hBitmap =
-          RenderHudPillBitmap(*payload, &state->bmpSize, &state->dstPos);
+      state->hBitmap = RenderHudPillBitmap(hwnd, *payload, &state->bmpSize,
+                                           &state->dstPos);
       state->holdMs = std::clamp(payload->durationMs, 500, 5000);
       if (state->hBitmap) {
         state->phase = 1;
@@ -647,20 +659,22 @@ static LRESULT CALLBACK HudWndProc(HWND hwnd, UINT msg, WPARAM wParam,
 
     ULONGLONG elapsed = GetTickCount64() - state->phaseStartTick;
     if (state->phase == 1) {
-      // Fade in over 150ms
+      // Fade in over 150ms, then switch to a one-shot hold timer
       if (elapsed >= 150) {
+        KillTimer(hwnd, kHudAnimTimerId);
         ApplyHudFrame(hwnd, state, 255);
         state->phase = 2;
         state->phaseStartTick = GetTickCount64();
+        SetTimer(hwnd, kHudAnimTimerId, (UINT)state->holdMs, NULL);
       } else {
         BYTE a = (BYTE)std::clamp((int)(elapsed * 255 / 150), 25, 255);
         ApplyHudFrame(hwnd, state, a);
       }
     } else if (state->phase == 2) {
-      if (elapsed >= (ULONGLONG)state->holdMs) {
-        state->phase = 3;
-        state->phaseStartTick = GetTickCount64();
-      }
+      KillTimer(hwnd, kHudAnimTimerId);
+      state->phase = 3;
+      state->phaseStartTick = GetTickCount64();
+      SetTimer(hwnd, kHudAnimTimerId, 16, NULL);
     } else if (state->phase == 3) {
       // Fade out over 250ms
       if (elapsed >= 250) {
@@ -697,14 +711,15 @@ static LRESULT CALLBACK HudWndProc(HWND hwnd, UINT msg, WPARAM wParam,
   }
 }
 
-static DWORD WINAPI HudThreadProc(LPVOID /*lpParam*/) {
+static DWORD WINAPI HudThreadProc(LPVOID lpParam) {
+  HANDLE hReadyEvent = (HANDLE)lpParam;
   Gdiplus::GdiplusStartupInput gdipInput;
   ULONG_PTR gdipToken = 0;
   Gdiplus::Status st = Gdiplus::GdiplusStartup(&gdipToken, &gdipInput, nullptr);
   if (st != Gdiplus::Ok) {
     Wh_Log(L"GdiplusStartup failed: %d", (int)st);
-    if (g_hHudReadyEvent) {
-      SetEvent(g_hHudReadyEvent);
+    if (hReadyEvent) {
+      SetEvent(hReadyEvent);
     }
     return 1;
   }
@@ -729,8 +744,8 @@ static DWORD WINAPI HudThreadProc(LPVOID /*lpParam*/) {
   g_hudHwnd = hwnd;
   ReleaseSRWLockExclusive(&g_hudLock);
 
-  if (g_hHudReadyEvent) {
-    SetEvent(g_hHudReadyEvent);
+  if (hReadyEvent) {
+    SetEvent(hReadyEvent);
   }
 
   if (hwnd) {
@@ -753,14 +768,14 @@ static DWORD WINAPI HudThreadProc(LPVOID /*lpParam*/) {
 }
 
 static void StartHudThread() {
-  g_hHudReadyEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
-  g_hHudThread = CreateThread(NULL, 0, HudThreadProc, NULL, 0, NULL);
-  if (g_hHudThread && g_hHudReadyEvent) {
-    WaitForSingleObject(g_hHudReadyEvent, 2000);
+  HANDLE hReadyEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
+  g_hHudThread =
+      CreateThread(NULL, 0, HudThreadProc, (LPVOID)hReadyEvent, 0, NULL);
+  if (g_hHudThread && hReadyEvent) {
+    WaitForSingleObject(hReadyEvent, INFINITE);
   }
-  if (g_hHudReadyEvent) {
-    CloseHandle(g_hHudReadyEvent);
-    g_hHudReadyEvent = NULL;
+  if (hReadyEvent) {
+    CloseHandle(hReadyEvent);
   }
 }
 
@@ -1192,7 +1207,8 @@ static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
 
     int finalTarget = -1;
     bool shouldApply = false;
-    bool wasClamped = false;
+    bool hitMinFloor = false;
+    bool hitMaxCeiling = false;
 
     if (ruleTarget >= 0 || applyAll) {
       if (ruleTarget >= 0) {
@@ -1209,8 +1225,12 @@ static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
       if (clampedTarget != finalTarget) {
         Wh_Log(L"  -> Clamped target volume %d%% to safety limits [%d%%, %d%%] -> %d%%",
                finalTarget, minLimit, maxLimit, clampedTarget);
+        if (clampedTarget == maxLimit && finalTarget > maxLimit) {
+          hitMaxCeiling = true;
+        } else if (clampedTarget == minLimit && finalTarget < minLimit) {
+          hitMinFloor = true;
+        }
         finalTarget = clampedTarget;
-        wasClamped = true;
       }
       shouldApply = true;
     } else if (beforeVol >= 0) {
@@ -1219,7 +1239,11 @@ static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
       if (clampedCurrent != beforeVol) {
         finalTarget = clampedCurrent;
         shouldApply = true;
-        wasClamped = true;
+        if (clampedCurrent == maxLimit && beforeVol > maxLimit) {
+          hitMaxCeiling = true;
+        } else if (clampedCurrent == minLimit && beforeVol < minLimit) {
+          hitMinFloor = true;
+        }
         Wh_Log(L"  -> Current volume %d%% outside safety limits [%d%%, %d%%] -> %d%%",
                beforeVol, minLimit, maxLimit, finalTarget);
       } else {
@@ -1240,16 +1264,18 @@ static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
 
         std::wstring hudSub;
         HudAccent accent = HudAccent::PresetBlue;
-        if (beforeVol >= 0 && beforeVol > finalTarget) {
-          hudSub = L"Clamped " + std::to_wstring(beforeVol) + L"% -> " +
-                   std::to_wstring(finalTarget) + L"%";
+        std::wstring prefix = L"Preset \u00B7 ";
+        if (hitMaxCeiling) {
+          prefix = L"Max limit \u00B7 ";
           accent = HudAccent::LimitAmber;
-        } else if (beforeVol >= 0 && beforeVol < finalTarget) {
-          hudSub = L"Raised " + std::to_wstring(beforeVol) + L"% -> " +
-                   std::to_wstring(finalTarget) +
-                   (wasClamped || !applyAll ? L"% (Min Floor)" : L"%");
+        } else if (hitMinFloor) {
+          prefix = L"Min floor \u00B7 ";
+        }
+        if (beforeVol >= 0 && beforeVol != finalTarget) {
+          hudSub = prefix + std::to_wstring(beforeVol) + L"% -> " +
+                   std::to_wstring(finalTarget) + L"%";
         } else {
-          hudSub = L"Preset applied · " + std::to_wstring(finalTarget) + L"%";
+          hudSub = prefix + std::to_wstring(finalTarget) + L"%";
         }
         if (beforeVol != finalTarget || ruleTarget >= 0) {
           ShowHudNotification(szFriendlyName, hudSub, accent);
@@ -1628,8 +1654,11 @@ static void HandleDefaultChanged(const AudioEvent &ev) {
   }
 
   if (ev.deviceId.empty()) {
+    if (!g_trackedDefaultIds[roleIdx].empty() &&
+        !IsEndpointActive(g_trackedDefaultIds[roleIdx].c_str())) {
+      g_preferredDisconnectedIds[roleIdx] = g_trackedDefaultIds[roleIdx];
+    }
     g_trackedDefaultIds[roleIdx].clear();
-    g_preferredDisconnectedIds[roleIdx].clear();
     if (ev.role == eMultimedia) {
       DetachCeilingMonitor();
     }
@@ -1657,38 +1686,37 @@ static void HandleDefaultChanged(const AudioEvent &ev) {
   preventSwitch = g_preventOutputAutoSwitch;
   ReleaseSRWLockShared(&g_lock);
 
-  if (preventSwitch) {
+  const std::wstring &prevId = g_trackedDefaultIds[roleIdx];
+  if (ev.deviceId == g_preferredDisconnectedIds[roleIdx]) {
+    g_preferredDisconnectedIds[roleIdx].clear();
+  } else if (preventSwitch && !prevId.empty()) {
     PruneRecentActivations(now);
     auto it = g_recentActivatedTicks.find(ev.deviceId);
     bool isRecentConnect =
         (it != g_recentActivatedTicks.end() &&
          (now - it->second) <= kAutoSwitchWindowMs);
 
-    const std::wstring &prevId = g_trackedDefaultIds[roleIdx];
-    if (isRecentConnect && !prevId.empty()) {
-      if (ev.deviceId == g_preferredDisconnectedIds[roleIdx]) {
-        g_preferredDisconnectedIds[roleIdx].clear();
-      } else if (IsEndpointActive(prevId.c_str())) {
-        if (SetDefaultAudioEndpoint(prevId.c_str(), ev.role)) {
-          g_selfRevertTicks[roleIdx] = now;
-          Wh_Log(L"  -> Prevented auto-switch for role=%d: restored previous default \"%s\"",
-                 roleIdx, prevId.c_str());
-          if (g_lastBlockedHudTick == 0 ||
-              (now - g_lastBlockedHudTick) >= 1500) {
-            g_lastBlockedHudTick = now;
-            std::wstring devName = GetDeviceFriendlyName(ev.deviceId.c_str());
-            ShowHudNotification(L"Kept Current Output",
-                                L"Blocked switch to " + devName,
-                                HudAccent::LockGreen);
-          }
-          return;
+    if (isRecentConnect && IsEndpointActive(prevId.c_str())) {
+      if (SetDefaultAudioEndpoint(prevId.c_str(), ev.role)) {
+        g_selfRevertTicks[roleIdx] = now;
+        Wh_Log(L"  -> Prevented auto-switch for role=%d: restored previous default \"%s\"",
+               roleIdx, prevId.c_str());
+        if (g_lastBlockedHudTick == 0 ||
+            (now - g_lastBlockedHudTick) >= 1500) {
+          g_lastBlockedHudTick = now;
+          std::wstring devName = GetDeviceFriendlyName(ev.deviceId.c_str());
+          ShowHudNotification(L"Kept Current Output",
+                              L"Blocked switch to " + devName,
+                              HudAccent::LockGreen);
         }
-      } else {
-        g_preferredDisconnectedIds[roleIdx] = prevId;
+        return;
       }
     }
   }
 
+  if (!prevId.empty() && !IsEndpointActive(prevId.c_str())) {
+    g_preferredDisconnectedIds[roleIdx] = prevId;
+  }
   g_trackedDefaultIds[roleIdx] = ev.deviceId;
   ApplyVolumeToDevice(ev.deviceId.c_str());
   if (ev.role == eMultimedia) {
