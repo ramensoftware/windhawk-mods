@@ -29,7 +29,7 @@
 // @description:vi  Mở thư mục dưới dạng tab trong cửa sổ File Explorer Windows 11 hiện có và chuyển sang tab đang mở thay vì tạo bản sao.
 // @description:zh-CN 在现有的 Windows 11 文件资源管理器窗口中以标签页打开文件夹，并聚焦已打开的标签页而不是重复创建。
 // @description:zh-TW 在現有的 Windows 11 檔案總管視窗中以分頁開啟資料夾，並聚焦已開啟的分頁而非重複建立。
-// @version         1.6.3
+// @version         1.7.1
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @include         explorer.exe
@@ -1136,6 +1136,63 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $description:vi: "Chuyển sang tab đã mở khi nhấp chuột giữa thay vì mở tab trùng."
   $description:zh-CN: "中键点击时切换到已打开的标签页，而不是打开重复标签页。"
   $description:zh-TW: "中鍵點擊時切換到已開啟的分頁，而不是開啟重複分頁。"
+- middleClickUseNativeExplorer: false
+  $name: Use native Windows middle-click in Explorer (smoother)
+  $name:ar: "استخدام النقر الأوسط الأصلي في المستكشف (أكثر سلاسة)"
+  $name:cs: "Použít nativní střední klik v Průzkumníku (plynulejší)"
+  $name:da: "Brug Windows' eget midterklik i Stifinder (glattere)"
+  $name:de: "Nativen Windows-Mittelklick im Explorer nutzen (flüssiger)"
+  $name:el: "Χρήση εγγενούς μεσαίου κλικ των Windows (πιο ομαλό)"
+  $name:es: "Usar clic central nativo de Windows en el Explorador (más fluido)"
+  $name:fr: "Utiliser le clic molette natif de Windows (plus fluide)"
+  $name:hi: "एक्सप्लोरर में नेटिव Windows मध्य-क्लिक उपयोग करें (स्मूथ)"
+  $name:hr: "Koristi izvorni Windows srednji klik u Istraživaču (glađe)"
+  $name:hu: "Natív Windows középső kattintás a Fájlkezelőben (gördülékenyebb)"
+  $name:id: "Gunakan klik tengah asli Windows di Explorer (lebih mulus)"
+  $name:it: "Usa clic centrale nativo di Windows in Esplora file (più fluido)"
+  $name:ja: "エクスプローラー内で Windows 標準の中クリックを使用（滑らか）"
+  $name:ko: "탐색기에서 Windows 기본 가운데 클릭 사용 (더 부드러움)"
+  $name:nl: "Gebruik native Windows-middelklik in Verkenner (vloeiender)"
+  $name:pl: "Używaj natywnego środkowego kliku Windows w Eksploratorze (płynniej)"
+  $name:pt-BR: "Usar clique do meio nativo do Windows no Explorador (mais fluido)"
+  $name:ro: "Folosește clic mijloc nativ Windows în Explorer (mai fluent)"
+  $name:ru: "Использовать родной средний клик Windows в Проводнике (плавнее)"
+  $name:sv: "Använd inbyggt Windows-mittenklick i Utforskaren (smidigare)"
+  $name:ta: "உலாவியில் Windows இயல்புநிலை நடுக் கிளிக்கைப் பயன்படுத்து (மென்மையானது)"
+  $name:th: "ใช้การคลิกกลางแบบเดิมของ Windows ใน Explorer (ลื่นไหลกว่า)"
+  $name:tr: "Gezgin içinde Windows yerel orta tıkını kullan (daha akıcı)"
+  $name:uk: "Використовувати рідний середній клік Windows у Провіднику (плавніше)"
+  $name:vi: "Dùng nhấp chuột giữa gốc của Windows trong Explorer (mượt hơn)"
+  $name:zh-CN: "在资源管理器中使用 Windows 原生中键点击（更流畅）"
+  $name:zh-TW: "在檔案總管中使用 Windows 原生中鍵點擊（更流暢）"
+  $description: Lets Windows 11 handle middle-clicks inside Explorer directly for a smoother transition with no Home tab flash. Switches focus to the newly opened tab; desktop middle-clicks still use the mod if enabled.
+  $description:ar: "يترك لنظام Windows 11 معالجة النقر الأوسط داخل المستكشف مباشرةً لأداء أكثر سلاسة بدون وميض الرئيسية. ينتقل إلى التبويب الجديد."
+  $description:cs: "Ponechá střední klik v Průzkumníku přímo na Windows 11 pro plynulejší otevření bez probliknutí Domovské stránky. Přepne na novou kartu."
+  $description:da: "Lader Windows 11 håndtere midterklik direkte for en glattere åbning uden Start-blink. Skifter til den nye fane."
+  $description:de: "Lässt Windows 11 Mittelklicks im Explorer direkt ausführen – flüssiger und ohne kurzes Startseite-Aufblitzen. Wechselt zum neuen Tab."
+  $description:el: "Αφήνει τα Windows 11 να χειρίζονται το μεσαίο κλικ για πιο ομαλό άνοιγμα χωρίς αναλαμπή Αρχικής. Μεταβαίνει στη νέα καρτέλα."
+  $description:es: "Permite que Windows 11 gestione el clic central en el Explorador para una apertura más fluida sin destello de Inicio. Cambia a la nueva pestaña."
+  $description:fr: "Laisse Windows 11 gérer le clic molette directement pour un rendu plus fluide sans flash d'Accueil. Bascule vers le nouvel onglet."
+  $description:hi: "अधिक स्मूथ अनुभव और होम टैब फ़्लैश के बिना Windows 11 को सीधे मध्य-क्लिक संभालने देता है। नए टैब पर स्विच करता है।"
+  $description:hr: "Prepustite sustavu Windows 11 izravno upravljanje srednjim klikom za glađe otvaranje bez bljeska Početne. Prebacuje na novu karticu."
+  $description:hu: "A Windows 11 közvetlenül kezeli a középső kattintást a gördülékenyebb megnyitásért, Kezdőlap felvillanás nélkül. Átvált az új lapra."
+  $description:id: "Biarkan Windows 11 menangani klik tengah langsung agar lebih mulus tanpa kilatan Beranda. Beralih ke tab baru."
+  $description:it: "Lascia che Windows 11 gestisca direttamente il clic centrale per un'apertura più fluida senza flash di Home. Passa alla nuova scheda."
+  $description:ja: "Windows 11 標準の中クリックでホーム画面の一瞬表示なく滑らかに開きます。新しいタブへ切り替わります。"
+  $description:ko: "Windows 11 기본 가운데 클릭을 사용해 홈 탭 깜빡임 없이 더 부드럽게 엽니다. 새 탭으로 전환됩니다."
+  $description:nl: "Laat Windows 11 middelklikken direct afhandelen voor een vloeiendere overgang zonder startpagina-flits. Schakelt naar het nieuwe tabblad."
+  $description:pl: "Pozwala Windows 11 bezpośrednio obsługiwać środkowy klik – płynniej i bez mignięcia strony głównej. Przełącza na nową kartę."
+  $description:pt-BR: "Deixa o Windows 11 lidar diretamente com o clique do meio para uma abertura mais fluida sem flash de Início. Alterna para a nova aba."
+  $description:ro: "Lasă Windows 11 să gestioneze direct clicul mijloc pentru o deschidere mai fluentă fără flash Pornire. Comută la fila nouă."
+  $description:ru: "Передаёт средний клик самому Windows 11 — плавнее и без мелькания «Главной». Переключает на новую вкладку."
+  $description:sv: "Låter Windows 11 hantera mittenklick direkt för en smidigare öppning utan Start-blink. Växlar till den nya fliken."
+  $description:ta: "முகப்பு தாவல் மின்னல் இல்லாமல் மென்மையாகத் திறக்க Windows 11 நேரடியாகக் கையாளும். புதிய தாவலுக்கு மாறும்."
+  $description:th: "ให้ Windows 11 จัดการคลิกกลางโดยตรงเพื่อความลื่นไหลยิ่งขึ้นโดยไม่มีหน้าแรกกะพริบ และจะสลับไปยังแท็บใหม่"
+  $description:tr: "Daha akıcı bir açılış ve Giriş sekmesi parlaması olmaması için Gezgin içindeki orta tıkları doğrudan Windows 11'e bırakır. Açılan yeni sekmeye geçer; masaüstü orta tıkları açıksa modda kalır."
+  $description:uk: "Передає середній клік самому Windows 11 — плавніше та без блимання «Головної». Перемикає на нову вкладку."
+  $description:vi: "Để Windows 11 xử lý trực tiếp nhấp chuột giữa để mượt hơn và không nháy Trang chủ. Chuyển sang tab mới mở."
+  $description:zh-CN: "让 Windows 11 直接处理资源管理器内的中键点击，过渡更流畅且无主页闪烁，但会切换到新打开的标签页。"
+  $description:zh-TW: "讓 Windows 11 直接處理檔案總管內的中鍵點擊，過渡更流暢且無首頁閃爍，但會切換到新開啟的分頁。"
 - pollIntervalMs: 10
   $name: New tab poll interval (ms)
   $name:ar: "الفاصل الزمني لفحص علامة التبويب الجديدة (مللي ثانية)"
@@ -1165,34 +1222,34 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $name:vi: "Khoảng thời gian kiểm tra tab mới (ms)"
   $name:zh-CN: "新标签页轮询间隔 (ms)"
   $name:zh-TW: "新分頁輪詢間隔 (ms)"
-  $description: How often to check for the newly created tab (clamped between 1 and 200 ms).
-  $description:ar: "معدل التحقق من علامة التبويب الجديدة (مقيد بين 1 و200 مللي ثانية)."
-  $description:cs: "Jak často kontrolovat nově vytvořenou kartu (omezeno na 1 až 200 ms)."
-  $description:da: "Hvor ofte der kontrolleres for den nyoprettede fane (begrænset mellem 1 og 200 ms)."
-  $description:de: "Wie oft auf den neu erstellten Tab geprüft wird (begrenzt auf 1 bis 200 ms)."
-  $description:el: "Πόσο συχνά γίνεται έλεγχος για τη νέα καρτέλα (όριο 1 έως 200 ms)."
-  $description:es: "Con qué frecuencia comprobar la pestaña recién creada (limitado entre 1 y 200 ms)."
-  $description:fr: "Fréquence de vérification du nouvel onglet (limitée entre 1 et 200 ms)."
-  $description:hi: "नए बने टैब की कितनी बार जाँच की जाए (1 और 200 ms के बीच सीमित)।"
-  $description:hr: "Koliko često provjeravati novostvorenu karticu (ograničeno između 1 i 200 ms)."
-  $description:hu: "Milyen gyakran ellenőrizze az újonnan létrehozott lapot (1 és 200 ms közé korlátozva)."
-  $description:id: "Seberapa sering memeriksa tab yang baru dibuat (dibatasi antara 1 dan 200 ms)."
-  $description:it: "Frequenza di controllo della nuova scheda creata (limitata tra 1 e 200 ms)."
-  $description:ja: "新しく作成されたタブを確認する頻度（1〜200 ms の範囲に制限）。"
-  $description:ko: "새로 생성된 탭을 확인하는 주기(1~200 ms로 제한)."
-  $description:nl: "Hoe vaak wordt gecontroleerd op het nieuwe tabblad (beperkt tussen 1 en 200 ms)."
-  $description:pl: "Jak często sprawdzać nowo utworzoną kartę (zakres od 1 do 200 ms)."
-  $description:pt-BR: "Com que frequência verificar a nova aba criada (limitado entre 1 e 200 ms)."
-  $description:ro: "Cât de des se verifică fila nou creată (limitat între 1 și 200 ms)."
-  $description:ru: "Как часто проверять появление новой вкладки (от 1 до 200 мс)."
-  $description:sv: "Hur ofta den nyskapade fliken kontrolleras (begränsat mellan 1 och 200 ms)."
-  $description:ta: "புதிய தாவல் உருவானதா என எவ்வளவு அடிக்கடி சரிபார்க்க வேண்டும் (1 முதல் 200 ms வரை)."
-  $description:th: "ความถี่ในการตรวจสอบแท็บที่สร้างใหม่ (จำกัดระหว่าง 1 ถึง 200 ms)"
-  $description:tr: "Yeni oluşturulan sekmenin ne sıklıkla kontrol edileceği (1 ile 200 ms arasında sınırlandırılır)."
-  $description:uk: "Як часто перевіряти появу нової вкладки (від 1 до 200 мс)."
-  $description:vi: "Tần suất kiểm tra tab vừa tạo (giới hạn từ 1 đến 200 ms)."
-  $description:zh-CN: "检查新创建标签页的频率（限制在 1 到 200 ms 之间）。"
-  $description:zh-TW: "檢查新建立分頁的頻率（限制在 1 到 200 ms 之間）。"
+  $description: How often to check for the newly created tab (1-200 ms). On slower PCs or high CPU load, raise to 20-30 ms to reduce CPU overhead.
+  $description:ar: "معدل التحقق من علامة التبويب الجديدة (1-200 مللي ثانية). على الأجهزة الأبطأ أو المعالجات المشغولة ارفعه إلى 20-30 مللي ثانية لتقليل الحمل."
+  $description:cs: "Jak často kontrolovat novou kartu (1-200 ms). Na pomalejších PC nebo při zátěži CPU zvyšte na 20-30 ms pro nižší zátěž."
+  $description:da: "Hvor ofte der kontrolleres for ny fane (1-200 ms). På langsommere pc'er eller høj CPU-belastning kan 20-30 ms reducere belastningen."
+  $description:de: "Prüfintervall für neue Tabs (1-200 ms). Auf langsameren PCs oder bei hoher CPU-Last auf 20-30 ms erhöhen, um CPU-Last zu senken."
+  $description:el: "Συχνότητα ελέγχου νέας καρτέλας (1-200 ms). Σε πιο αργούς υπολογιστές αυξήστε σε 20-30 ms για λιγότερη χρήση CPU."
+  $description:es: "Frecuencia de comprobación de nueva pestaña (1-200 ms). En PCs lentos o con CPU saturada, súbelo a 20-30 ms para reducir carga."
+  $description:fr: "Fréquence de vérification du nouvel onglet (1-200 ms). Sur un PC lent ou CPU chargé, augmentez à 20-30 ms."
+  $description:hi: "नए टैब की जाँच आवृत्ति (1-200 ms)। धीमे PC या अधिक CPU लोड पर लोड घटाने के लिए 20-30 ms करें।"
+  $description:hr: "Učestalost provjere nove kartice (1-200 ms). Na sporijim računalima povećajte na 20-30 ms za manje opterećenje CPU-a."
+  $description:hu: "Új lap ellenőrzési gyakorisága (1-200 ms). Lassabb PC-n vagy nagy CPU-terhelésnél növelje 20-30 ms-ra."
+  $description:id: "Seberapa sering memeriksa tab baru (1-200 ms). Di PC lambat atau beban CPU tinggi, naikkan ke 20-30 ms."
+  $description:it: "Frequenza controllo nuova scheda (1-200 ms). Su PC lenti o CPU occupata aumenta a 20-30 ms per ridurre il carico."
+  $description:ja: "新しいタブの確認頻度 (1-200 ms)。低速 PC や高 CPU 負荷時は負荷軽減のため 20-30 ms に上げてください。"
+  $description:ko: "새 탭 확인 주기 (1-200 ms). 느린 PC나 높은 CPU 부하에서는 20-30 ms로 올려 부하를 줄이세요."
+  $description:nl: "Controle-interval nieuw tabblad (1-200 ms). Verhoog op tragere pc's of hoge CPU-belasting naar 20-30 ms."
+  $description:pl: "Interwał sprawdzania nowej karty (1-200 ms). Na wolniejszych PC lub przy obciążonym CPU zwiększ do 20-30 ms."
+  $description:pt-BR: "Frequência de verificação da nova aba (1-200 ms). Em PCs lentos ou CPU sobrecarregada, aumente para 20-30 ms."
+  $description:ro: "Frecvența de verificare a filei noi (1-200 ms). Pe PC-uri lente sau CPU încărcat, mărește la 20-30 ms."
+  $description:ru: "Интервал проверки новой вкладки (1-200 мс). На слабых ПК или при высокой нагрузке ЦП увеличьте до 20-30 мс."
+  $description:sv: "Kontrollintervall för ny flik (1-200 ms). På långsammare datorer eller hög CPU-belastning, höj till 20-30 ms."
+  $description:ta: "புதிய தாவல் சோதனை இடைவெளி (1-200 ms). மெதுவான PC-களில் CPU சுமையைக் குறைக்க 20-30 ms ஆக உயர்த்தவும்."
+  $description:th: "ความถี่ตรวจแท็บใหม่ (1-200 ms) บนคอมพิวเตอร์ช้าหรือ CPU ทำงานหนัก ควรเพิ่มเป็น 20-30 ms"
+  $description:tr: "Yeni sekmenin ne sıklıkla kontrol edileceği (1-200 ms). Yavaş işlemci/PC veya yüksek CPU yükünde yükü azaltmak için 20-30 ms yapabilirsiniz."
+  $description:uk: "Інтервал перевірки нової вкладки (1-200 мс). На слабких ПК або при навантаженні ЦП збільште до 20-30 мс."
+  $description:vi: "Tần suất kiểm tra tab mới (1-200 ms). Trên máy chậm hoặc CPU cao, tăng lên 20-30 ms để giảm tải."
+  $description:zh-CN: "检查新标签页的频率（1-200 ms）。在较慢的电脑或高 CPU 负载下，可提高至 20-30 ms 以降低开销。"
+  $description:zh-TW: "檢查新分頁的頻率（1-200 ms）。在較慢的電腦或高 CPU 負載下，可提高至 20-30 ms 以降低開銷。"
 - pollTimeoutMs: 1500
   $name: New tab poll timeout (ms)
   $name:ar: "مهلة انتظار علامة التبويب الجديدة (مللي ثانية)"
@@ -1222,34 +1279,34 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $name:vi: "Thời gian chờ tab mới (ms)"
   $name:zh-CN: "新标签页轮询超时 (ms)"
   $name:zh-TW: "新分頁輪詢逾時 (ms)"
-  $description: Maximum time to wait for the newly created tab to register (clamped between 100 and 5000 ms).
-  $description:ar: "الحد الأقصى للانتظار حتى يتم تسجيل علامة التبويب الجديدة (مقيد بين 100 و5000 مللي ثانية)."
-  $description:cs: "Maximální doba čekání na registraci nové karty (omezeno na 100 až 5000 ms)."
-  $description:da: "Maksimal ventetid på at den nyoprettede fane registreres (begrænset mellem 100 og 5000 ms)."
-  $description:de: "Maximale Wartezeit auf die Registrierung des neuen Tabs (begrenzt auf 100 bis 5000 ms)."
-  $description:el: "Μέγιστος χρόνος αναμονής εγγραφής της νέας καρτέλας (όριο 100 έως 5000 ms)."
-  $description:es: "Tiempo máximo de espera para que se registre la nueva pestaña (limitado entre 100 y 5000 ms)."
-  $description:fr: "Temps maximal d'attente pour l'enregistrement du nouvel onglet (limité entre 100 et 5000 ms)."
-  $description:hi: "नए टैब के पंजीकृत होने की अधिकतम प्रतीक्षा (100 और 5000 ms के बीच सीमित)।"
-  $description:hr: "Najdulje vrijeme čekanja da se nova kartica registrira (ograničeno između 100 i 5000 ms)."
-  $description:hu: "Maximális várakozási idő az új lap regisztrálására (100 és 5000 ms közé korlátozva)."
-  $description:id: "Waktu tunggu maksimum agar tab baru terdaftar (dibatasi antara 100 dan 5000 ms)."
-  $description:it: "Tempo massimo di attesa per la registrazione della nuova scheda (limitato tra 100 e 5000 ms)."
-  $description:ja: "新しく作成されたタブが登録されるまでの最大待機時間（100〜5000 ms の範囲に制限）。"
-  $description:ko: "새로 생성된 탭이 등록될 때까지 대기하는 최대 시간(100~5000 ms로 제한)."
-  $description:nl: "Maximale wachttijd tot het nieuwe tabblad is geregistreerd (beperkt tussen 100 en 5000 ms)."
-  $description:pl: "Maksymalny czas oczekiwania na rejestrację nowej karty (zakres od 100 do 5000 ms)."
-  $description:pt-BR: "Tempo máximo de espera para o registro da nova aba (limitado entre 100 e 5000 ms)."
-  $description:ro: "Timpul maxim de așteptare pentru înregistrarea filei noi (limitat între 100 și 5000 ms)."
-  $description:ru: "Максимальное время ожидания регистрации новой вкладки (от 100 до 5000 мс)."
-  $description:sv: "Maximal väntetid för att den nya fliken ska registreras (begränsat mellan 100 och 5000 ms)."
-  $description:ta: "புதிய தாவல் பதிவு செய்யப்படக் காத்திருக்கும் அதிகபட்ச நேரம் (100 முதல் 5000 ms வரை)."
-  $description:th: "เวลารอสูงสุดเพื่อให้แท็บที่สร้างใหม่ลงทะเบียน (จำกัดระหว่าง 100 ถึง 5000 ms)"
-  $description:tr: "Yeni oluşturulan sekmenin kaydedilmesi için maksimum bekleme süresi (100 ile 5000 ms arasında sınırlandırılır)."
-  $description:uk: "Максимальний час очікування реєстрації нової вкладки (від 100 до 5000 мс)."
-  $description:vi: "Thời gian chờ tối đa để tab mới được đăng ký (giới hạn từ 100 đến 5000 ms)."
-  $description:zh-CN: "等待新创建标签页注册的最长时间（限制在 100 到 5000 ms 之间）。"
-  $description:zh-TW: "等待新建立分頁註冊的最長時間（限制在 100 到 5000 ms 之間）。"
+  $description: Max wait for the new tab to register (100-5000 ms). For slower CPUs or older PCs, raise to 2500-3500 ms if tabs open as empty Home tabs.
+  $description:ar: "الحد الأقصى لانتظار تسجيل التبويب الجديد (100-5000 مللي ثانية). للأجهزة أو المعالجات الأبطأ ارفعه إلى 2500-3500 إذا فُتح التبويب فارغاً."
+  $description:cs: "Max. čekání na registraci nové karty (100-5000 ms). U pomalejších CPU nebo starších PC zvyšte na 2500-3500 ms."
+  $description:da: "Maks. ventetid på registrering af ny fane (100-5000 ms). På langsommere CPU'er eller ældre pc'er, hæv til 2500-3500 ms."
+  $description:de: "Max. Wartezeit auf Registrierung des neuen Tabs (100-5000 ms). Bei langsameren CPUs/älteren PCs auf 2500-3500 ms erhöhen."
+  $description:el: "Μέγιστη αναμονή εγγραφής νέας καρτέλας (100-5000 ms). Σε πιο αργές CPU αυξήστε σε 2500-3500 ms."
+  $description:es: "Espera máxima para registrar la nueva pestaña (100-5000 ms). En CPU lentas o PCs antiguos sube a 2500-3500 ms."
+  $description:fr: "Attente max pour enregistrer le nouvel onglet (100-5000 ms). Sur un CPU lent ou ancien PC, montez à 2500-3500 ms."
+  $description:hi: "नए टैब के पंजीकरण की अधिकतम प्रतीक्षा (100-5000 ms)। धीमे CPU या पुराने PC पर 2500-3500 ms बढ़ाएँ।"
+  $description:hr: "Najdulje čekanje registracije nove kartice (100-5000 ms). Na sporijim CPU-ima povećajte na 2500-3500 ms."
+  $description:hu: "Max. várakozás az új lap regisztrálására (100-5000 ms). Lassabb CPU/régebbi PC esetén emelje 2500-3500 ms-ra."
+  $description:id: "Waktu tunggu maks agar tab baru terdaftar (100-5000 ms). Di CPU lambat atau PC lama, naikkan ke 2500-3500 ms."
+  $description:it: "Attesa max per registrare la nuova scheda (100-5000 ms). Su CPU lente o PC datati aumenta a 2500-3500 ms."
+  $description:ja: "新しいタブの登録待ち最大時間 (100-5000 ms)。低速 CPU や古い PC でホームのままになる場合は 2500-3500 ms に上げてください。"
+  $description:ko: "새 탭 등록 최대 대기 시간 (100-5000 ms). 느린 CPU나 구형 PC에서 홈 탭으로 멈추면 2500-3500 ms로 올리세요."
+  $description:nl: "Max. wachttijd voor registratie nieuw tabblad (100-5000 ms). Verhoog op tragere CPU's/oudere pc's naar 2500-3500 ms."
+  $description:pl: "Maks. czas rejestracji nowej karty (100-5000 ms). Na wolniejszych CPU lub starszych PC zwiększ do 2500-3500 ms."
+  $description:pt-BR: "Espera máx para registrar a nova aba (100-5000 ms). Em CPUs lentas ou PCs antigos, aumente para 2500-3500 ms."
+  $description:ro: "Așteptare max pentru înregistrarea filei noi (100-5000 ms). Pe CPU lente sau PC-uri vechi, mărește la 2500-3500 ms."
+  $description:ru: "Макс. ожидание регистрации новой вкладки (100-5000 мс). На слабых ЦП или старых ПК увеличьте до 2500-3500 мс."
+  $description:sv: "Max väntetid för ny flik (100-5000 ms). På långsammare CPU eller äldre datorer, höj till 2500-3500 ms."
+  $description:ta: "புதிய தாவல் பதிவாகக் காத்திருக்கும் அதிகபட்ச நேரம் (100-5000 ms). மெதுவான CPU/PC-களில் 2500-3500 ms ஆக உயர்த்தவும்."
+  $description:th: "เวลารอแท็บใหม่ลงทะเบียนสูงสุด (100-5000 ms) บน CPU ช้าหรือ PC เก่าให้เพิ่มเป็น 2500-3500 ms"
+  $description:tr: "Yeni sekmenin kaydedilmesi için maksimum bekleme (100-5000 ms). Yavaş işlemci veya eski PC'lerde sekme boş Giriş olarak kalıyorsa 2500-3500 ms yapın."
+  $description:uk: "Макс. очікування реєстрації нової вкладки (100-5000 мс). На слабких ЦП або старих ПК збільште до 2500-3500 мс."
+  $description:vi: "Chờ tối đa để tab mới đăng ký (100-5000 ms). Trên CPU yếu hoặc PC cũ, tăng lên 2500-3500 ms."
+  $description:zh-CN: "等待新标签页注册的最长时间（100-5000 ms）。在较慢的 CPU 或旧电脑上，若停在主页可提高至 2500-3500 ms。"
+  $description:zh-TW: "等待新分頁註冊的最長時間（100-5000 ms）。在較慢的 CPU 或舊電腦上，若停在首頁可提高至 2500-3500 ms。"
 - busyWaitMs: 40
   $name: Pre-navigation wait (ms)
   $name:ar: "الانتظار قبل التنقل (مللي ثانية)"
@@ -1279,34 +1336,34 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $name:vi: "Chờ trước khi điều hướng (ms)"
   $name:zh-CN: "导航前等待时间 (ms)"
   $name:zh-TW: "導覽前等待時間 (ms)"
-  $description: Maximum time to wait for the new tab's initial Home load before navigating (clamped between 0 and 500 ms).
-  $description:ar: "الحد الأقصى للانتظار لتحميل الصفحة الرئيسية الأولية لعلامة التبويب الجديدة قبل التنقل (مقيد بين 0 و500 مللي ثانية)."
-  $description:cs: "Maximální doba čekání na úvodní načtení Domovské stránky nové karty před navigací (omezeno na 0 až 500 ms)."
-  $description:da: "Maksimal ventetid på ny fanes indledende Start-indlæsning før navigation (begrænset mellem 0 og 500 ms)."
-  $description:de: "Maximale Wartezeit auf das initiale Laden der Startseite im neuen Tab (begrenzt auf 0 bis 500 ms)."
-  $description:el: "Μέγιστος χρόνος αναμονής για την αρχική φόρτωση της Αρχικής σελίδας πριν από την πλοήγηση (όριο 0 έως 500 ms)."
-  $description:es: "Tiempo máximo de espera de la carga inicial de Inicio en la nueva pestaña antes de navegar (limitado entre 0 y 500 ms)."
-  $description:fr: "Attente maximale du chargement initial de l'Accueil dans le nouvel onglet avant navigation (limitée entre 0 et 500 ms)."
-  $description:hi: "नेविगेट करने से पहले नए टैब के शुरुआती होम लोड की अधिकतम प्रतीक्षा (0 और 500 ms के बीच सीमित)।"
-  $description:hr: "Najdulje čekanje na početno učitavanje Početne stranice nove kartice prije navigacije (ograničeno između 0 i 500 ms)."
-  $description:hu: "Maximális várakozás az új lap Kezdőlapjának kezdeti betöltésére navigáció előtt (0 és 500 ms közé korlátozva)."
-  $description:id: "Waktu tunggu maksimum untuk pemuatan awal Beranda pada tab baru sebelum navigasi (dibatasi antara 0 dan 500 ms)."
-  $description:it: "Attesa massima per il caricamento iniziale della pagina Home nella nuova scheda (limitata tra 0 e 500 ms)."
-  $description:ja: "移動前に新しいタブの初期ホーム画面読み込みを待つ最大時間（0〜500 ms の範囲に制限）。"
-  $description:ko: "이동하기 전에 새 탭의 초기 홈 로드를 기다리는 최대 시간(0~500 ms로 제한)."
-  $description:nl: "Maximale wachttijd voor het laden van de startpagina in het nieuwe tabblad (beperkt tussen 0 en 500 ms)."
-  $description:pl: "Maksymalny czas oczekiwania na wstępne wczytanie strony głównej nowej karty (zakres od 0 do 500 ms)."
-  $description:pt-BR: "Tempo máximo de espera pelo carregamento inicial da página Início antes de navegar (limitado entre 0 e 500 ms)."
-  $description:ro: "Timpul maxim de așteptare pentru încărcarea inițială a paginii Pornire (limitat între 0 și 500 ms)."
-  $description:ru: "Максимальное время ожидания начальной загрузки «Главной» в новой вкладке (от 0 до 500 мс)."
-  $description:sv: "Maximal väntetid för den nya flikens första Start-laddning före navigering (begränsat mellan 0 och 500 ms)."
-  $description:ta: "வழிசெலுத்தும் முன் புதிய தாவலின் தொடக்க முகப்பு ஏற்றத்திற்குக் காத்திருக்கும் அதிகபட்ச நேரம் (0 முதல் 500 ms வரை)."
-  $description:th: "เวลารอสูงสุดสำหรับการโหลดหน้าแรกเริ่มต้นของแท็บใหม่ก่อนนำทาง (จำกัดระหว่าง 0 ถึง 500 ms)"
-  $description:tr: "Gezinmeden önce yeni sekmenin ilk Giriş yüklemesi için maksimum bekleme süresi (0 ile 500 ms arasında sınırlandırılır)."
-  $description:uk: "Максимальний час очікування початкового завантаження «Головної» в новій вкладці (від 0 до 500 мс)."
-  $description:vi: "Thời gian chờ tối đa cho lần tải Trang chủ ban đầu của tab mới trước khi điều hướng (giới hạn từ 0 đến 500 ms)."
-  $description:zh-CN: "导航前等待新标签页初始主页加载的最长时间（限制在 0 到 500 ms 之间）。"
-  $description:zh-TW: "導覽前等待新分頁初始首頁載入的最長時間（限制在 0 到 500 ms 之間）。"
+  $description: Max wait for the new tab's initial Home load before navigating (0-500 ms). Increase to 100-150 ms on slower PCs/CPUs if navigation gets skipped.
+  $description:ar: "الحد الأقصى لانتظار تحميل الرئيسية قبل التنقل (0-500 مللي ثانية). ارفعه إلى 100-150 على الأجهزة الأبطأ إن لم ينتقل التبويب."
+  $description:cs: "Max. čekání na úvodní načtení Domovské stránky (0-500 ms). Na pomalejších PC/CPU zvyšte na 100-150 ms."
+  $description:da: "Maks. ventetid på indledende Start-indlæsning (0-500 ms). Hæv til 100-150 ms på langsommere pc'er/CPU'er."
+  $description:de: "Max. Wartezeit auf das Laden der Startseite vor Navigation (0-500 ms). Bei langsameren PCs/CPUs auf 100-150 ms erhöhen."
+  $description:el: "Μέγιστη αναμονή φόρτωσης Αρχικής πριν από την πλοήγηση (0-500 ms). Σε πιο αργές CPU αυξήστε σε 100-150 ms."
+  $description:es: "Espera máx de la carga inicial de Inicio (0-500 ms). En PCs/CPU lentos sube a 100-150 ms si falla la navegación."
+  $description:fr: "Attente max du chargement initial de l'Accueil (0-500 ms). Sur un PC/CPU lent, montez à 100-150 ms."
+  $description:hi: "नेविगेशन से पहले होम लोड की अधिकतम प्रतीक्षा (0-500 ms)। धीमे PC/CPU पर 100-150 ms बढ़ाएँ।"
+  $description:hr: "Najdulje čekanje početnog učitavanja prije navigacije (0-500 ms). Na sporijim PC/CPU povećajte na 100-150 ms."
+  $description:hu: "Max. várakozás a Kezdőlap betöltésére navigáció előtt (0-500 ms). Lassabb PC/CPU esetén emelje 100-150 ms-ra."
+  $description:id: "Waktu tunggu maks pemuatan awal Beranda (0-500 ms). Naikkan ke 100-150 ms di PC/CPU lambat jika navigasi terlewat."
+  $description:it: "Attesa max per il caricamento iniziale Home (0-500 ms). Su PC/CPU lenti aumenta a 100-150 ms se la navigazione fallisce."
+  $description:ja: "移動前の初期ホーム読み込み最大待機 (0-500 ms)。低速 PC/CPU で移動がスキップされる場合は 100-150 ms に上げてください。"
+  $description:ko: "이동 전 초기 홈 로드 최대 대기 (0-500 ms). 느린 PC/CPU에서 이동이 건너뛰어지면 100-150 ms로 올리세요."
+  $description:nl: "Max. wachttijd voor laden startpagina vóór navigatie (0-500 ms). Verhoog op tragere pc's/CPU's naar 100-150 ms."
+  $description:pl: "Maks. czas wczytania strony głównej przed nawigacją (0-500 ms). Na wolniejszych PC/CPU zwiększ do 100-150 ms."
+  $description:pt-BR: "Espera máx do carregamento inicial antes de navegar (0-500 ms). Em PCs/CPUs lentos, aumente para 100-150 ms."
+  $description:ro: "Așteptare max pentru încărcarea inițială (0-500 ms). Pe PC/CPU lente mărește la 100-150 ms dacă navigarea este ratată."
+  $description:ru: "Макс. ожидание загрузки «Главной» перед переходом (0-500 мс). На слабых ПК/ЦП увеличьте до 100-150 мс."
+  $description:sv: "Max väntetid för Start-laddning före navigering (0-500 ms). Höj till 100-150 ms på långsammare datorer/CPU."
+  $description:ta: "வழிசெலுத்தும் முன் முகப்பு ஏற்றத்திற்கான அதிகபட்ச நேரம் (0-500 ms). மெதுவான PC/CPU-களில் 100-150 ms ஆக உயர்த்தவும்."
+  $description:th: "เวลารอโหลดหน้าแรกก่อนนำทางสูงสุด (0-500 ms) บน PC/CPU ช้าควรเพิ่มเป็น 100-150 ms"
+  $description:tr: "Gezinmeden önce yeni sekmenin ilk Giriş yüklemesi için maksimum bekleme (0-500 ms). Yavaş işlemci/PC'lerde yönlendirme atlanıyorsa 100-150 ms yapın."
+  $description:uk: "Макс. очікування завантаження «Головної» перед переходом (0-500 мс). На слабких ПК/ЦП збільште до 100-150 мс."
+  $description:vi: "Chờ tối đa tải Trang chủ ban đầu trước khi điều hướng (0-500 ms). Trên PC/CPU yếu tăng lên 100-150 ms."
+  $description:zh-CN: "导航前等待初始主页加载的最长时间（0-500 ms）。在较慢的电脑/CPU 上，若跳转失败可提高至 100-150 ms。"
+  $description:zh-TW: "導覽前等待初始首頁載入的最長時間（0-500 ms）。在較慢的電腦/CPU 上，若跳轉失敗可提高至 100-150 ms。"
 - captureExternalWindows: false
   $name: Capture external Explorer windows (beta)
   $name:ar: "التقاط نوافذ المستكشف الخارجية (تجريبي)"
@@ -1364,6 +1421,375 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $description:vi: "Chuyển hướng cửa sổ File Explorer mới mở từ dock hoặc trình khởi chạy bên ngoài thành tab trong cửa sổ hiện có. Có thể gây nháy cửa sổ ngắn."
   $description:zh-CN: "将从 Dock 或外部启动器新打开的文件资源管理器窗口重定向到现有窗口的标签页中。可能会导致窗口短暂闪烁。"
   $description:zh-TW: "將從 Dock 或外部啟動器新開啟的檔案總管視窗重新導向至現有視窗的分頁中。可能會導致視窗短暫閃爍。"
+- deduplicateAcrossWindows: false
+  $name: Deduplicate across all Explorer windows
+  $name:ar: "منع التكرار عبر جميع نوافذ المستكشف"
+  $name:cs: "Zabránit duplikátům napříč všemi okny Průzkumníka"
+  $name:da: "Undgå dubletter på tværs af alle Stifinder-vinduer"
+  $name:de: "Doppelte Tabs fensterübergreifend vermeiden"
+  $name:el: "Αποτροπή διπλότυπων σε όλα τα παράθυρα Εξερεύνησης"
+  $name:es: "Evitar duplicados en todas las ventanas del Explorador"
+  $name:fr: "Éviter les doublons dans toutes les fenêtres"
+  $name:hi: "सभी एक्सप्लोरर विंडो में डुप्लिकेट रोकें"
+  $name:hr: "Spriječi duplikate u svim prozorima Istraživača"
+  $name:hu: "Duplikáció elkerülése minden Fájlkezelő ablakban"
+  $name:id: "Cegah duplikat di semua jendela Explorer"
+  $name:it: "Evita duplicati in tutte le finestre di Esplora file"
+  $name:ja: "すべてのエクスプローラー ウィンドウで重複を防ぐ"
+  $name:ko: "모든 탐색기 창에서 중복 탭 방지"
+  $name:nl: "Voorkom duplicaten in alle Verkenner-vensters"
+  $name:pl: "Unikaj duplikatów we wszystkich oknach Eksploratora"
+  $name:pt-BR: "Evitar duplicatas em todas as janelas do Explorador"
+  $name:ro: "Evită duplicatele în toate ferestrele Explorer"
+  $name:ru: "Предотвращать дубликаты во всех окнах Проводника"
+  $name:sv: "Undvik dubbletter i alla Utforskaren-fönster"
+  $name:ta: "அனைத்து கோப்பு உலாவி சாளரங்களிலும் நகல்களைத் தவிர்க்கவும்"
+  $name:th: "ป้องกันแท็บซ้ำข้ามทุกหน้าต่าง Explorer"
+  $name:tr: "Tüm Gezgin pencerelerinde sekme tekrarını önle"
+  $name:uk: "Запобігати дублікатам у всіх вікнах Провідника"
+  $name:vi: "Tránh trùng lặp trên mọi cửa sổ Explorer"
+  $name:zh-CN: "跨所有资源管理器窗口避免重复标签页"
+  $name:zh-TW: "跨所有檔案總管視窗避免重複分頁"
+  $description: Search all open File Explorer windows for an existing tab and bring that window forward instead of opening a duplicate.
+  $description:ar: "البحث في جميع نوافذ المستكشف المفتوحة عن تبويب موجود وتقديمه للأمام بدلاً من فتح نسخة مكررة."
+  $description:cs: "Hledá existující kartu ve všech otevřených oknech Průzkumníka a přenese dané okno do popředí místo otevření duplikátu."
+  $description:da: "Søg i alle åbne Stifinder-vinduer efter en eksisterende fane og bring det vindue frem i stedet for at åbne en kopi."
+  $description:de: "Sucht in allen offenen Explorer-Fenstern nach einem vorhandenen Tab und holt dieses Fenster nach vorn."
+  $description:el: "Αναζητά σε όλα τα ανοιχτά παράθυρα για υπάρχουσα καρτέλα και φέρνει το παράθυρο μπροστά αντί για διπλότυπο."
+  $description:es: "Busca en todas las ventanas abiertas una pestaña existente y trae esa ventana al frente en lugar de duplicarla."
+  $description:fr: "Recherche un onglet existant dans toutes les fenêtres ouvertes et met cette fenêtre au premier plan."
+  $description:hi: "मौजूदा टैब के लिए सभी खुली एक्सप्लोरर विंडो खोजता है और डुप्लिकेट खोलने के बजाय उस विंडो को सामने लाता है।"
+  $description:hr: "Pretražuje sve otvorene prozore Istraživača za postojeću karticu i stavlja taj prozor u prvi plan."
+  $description:hu: "Minden megnyitott ablakban keresi a meglévő lapot, és azt az ablakot hozza előre duplikálás helyett."
+  $description:id: "Mencari tab yang sudah ada di semua jendela Explorer terbuka dan menampilkan jendela itu."
+  $description:it: "Cerca una scheda esistente in tutte le finestre aperte di Esplora file e porta quella finestra in primo piano."
+  $description:ja: "開いているすべてのエクスプローラー ウィンドウから既存タブを検索し、そのウィンドウを前面に出します。"
+  $description:ko: "열려 있는 모든 탐색기 창에서 기존 탭을 찾아 중복 대신 해당 창을 앞으로 가져옵니다."
+  $description:nl: "Zoekt in alle open Verkenner-vensters naar een bestaand tabblad en brengt dat venster naar voren."
+  $description:pl: "Szuka istniejącej karty we wszystkich otwartych oknach i przenosi to okno na wierzch zamiast otwierać duplikat."
+  $description:pt-BR: "Procura uma aba existente em todas as janelas abertas e traz essa janela para a frente em vez de duplicar."
+  $description:ro: "Caută o filă existentă în toate ferestrele deschise și aduce acea fereastră în față."
+  $description:ru: "Ищет существующую вкладку во всех открытых окнах и выводит нужное окно на передний план."
+  $description:sv: "Söker i alla öppna Utforskaren-fönster efter en befintlig flik och tar fram det fönstret."
+  $description:ta: "திறந்திருக்கும் அனைத்து சாளரங்களிலும் தேடி, நகலுக்குப் பதிலாக அந்தச் சாளரத்தை முன்னால் கொண்டு வரும்."
+  $description:th: "ค้นหาแท็บที่เปิดอยู่แล้วในทุกหน้าต่าง Explorer และดึงหน้าต่างนั้นมาด้านหน้า"
+  $description:tr: "Açık olan tüm Dosya Gezgini pencerelerinde aynı klasörü arar; kopya açmak yerine o pencereyi öne getirir."
+  $description:uk: "Шукає наявну вкладку у всіх відкритих вікнах та виводить потрібне вікно на передній план."
+  $description:vi: "Tìm tab đã mở trên tất cả cửa sổ Explorer và đưa cửa sổ đó lên trước thay vì mở trùng."
+  $description:zh-CN: "在所有打开的资源管理器窗口中查找现有标签页并置前该窗口，避免重复打开。"
+  $description:zh-TW: "在所有開啟的檔案總管視窗中尋找現有分頁並將該視窗移至最前，避免重複開啟。"
+- preferSameMonitor: false
+  $name: Prefer window on the same monitor
+  $name:ar: "تفضيل النافذة على نفس الشاشة"
+  $name:cs: "Upřednostnit okno na stejném monitoru"
+  $name:da: "Foretræk vindue på samme skærm"
+  $name:de: "Fenster auf demselben Monitor bevorzugen"
+  $name:el: "Προτίμηση παραθύρου στην ίδια οθόνη"
+  $name:es: "Preferir ventana en el mismo monitor"
+  $name:fr: "Préférer la fenêtre sur le même écran"
+  $name:hi: "उसी मॉनिटर की विंडो को प्राथमिकता दें"
+  $name:hr: "Preferiraj prozor na istom monitoru"
+  $name:hu: "Azonos monitoron lévő ablak előnyben részesítése"
+  $name:id: "Utamakan jendela di monitor yang sama"
+  $name:it: "Preferisci la finestra sullo stesso monitor"
+  $name:ja: "同じモニターのウィンドウを優先"
+  $name:ko: "같은 모니터의 창 우선"
+  $name:nl: "Voorkeur voor venster op hetzelfde scherm"
+  $name:pl: "Preferuj okno na tym samym monitorze"
+  $name:pt-BR: "Preferir janela no mesmo monitor"
+  $name:ro: "Preferă fereastra pe același monitor"
+  $name:ru: "Предпочитать окно на том же мониторе"
+  $name:sv: "Föredra fönster på samma skärm"
+  $name:ta: "அதே திரையில் உள்ள சாளரத்தை விரும்பு"
+  $name:th: "เลือกหน้าต่างบนจอภาพเดียวกันก่อน"
+  $name:tr: "Aynı monitördeki pencereyi tercih et"
+  $name:uk: "Віддавати перевагу вікну на тому самому моніторі"
+  $name:vi: "Ưu tiên cửa sổ trên cùng màn hình"
+  $name:zh-CN: "优先使用同一显示器上的窗口"
+  $name:zh-TW: "優先使用同一顯示器上的視窗"
+  $description: For multi-monitor setups, open new tabs in an Explorer window on the same monitor as the click.
+  $description:ar: "لإعدادات الشاشات المتعددة، افتح التبويبات الجديدة في نافذة المستكشف على نفس شاشة النقر."
+  $description:cs: "Pro více monitorů otevírá nové karty v okně Průzkumníka na stejném monitoru jako kliknutí."
+  $description:da: "Til opsætninger med flere skærme åbnes nye faner i et Stifinder-vindue på samme skærm som klikket."
+  $description:de: "Öffnet bei mehreren Monitoren neue Tabs in einem Explorer-Fenster auf demselben Bildschirm wie der Klick."
+  $description:el: "Για πολλαπλές οθόνες, ανοίγει νέες καρτέλες σε παράθυρο της ίδιας οθόνης με το κλικ."
+  $description:es: "En configuraciones multimonitor, abre pestañas en una ventana del Explorador del mismo monitor que el clic."
+  $description:fr: "Pour le multi-écrans, ouvre les nouveaux onglets dans une fenêtre située sur le même écran que le clic."
+  $description:hi: "मल्टी-मॉनिटर सेटअप के लिए, क्लिक वाले मॉनिटर की एक्सप्लोरर विंडो में नया टैब खोलता है।"
+  $description:hr: "Za više monitora otvara nove kartice u prozoru Istraživača na istom monitoru kao klik."
+  $description:hu: "Többmonitoros rendszernél a kattintás monitorján lévő Fájlkezelő ablakban nyitja az új lapot."
+  $description:id: "Untuk multi-monitor, buka tab baru di jendela Explorer pada monitor yang sama dengan klik."
+  $description:it: "Con più monitor, apre le nuove schede in una finestra di Esplora file sullo stesso monitor del clic."
+  $description:ja: "マルチモニター環境で、クリックしたのと同じモニターにあるウィンドウに新しいタブを開きます。"
+  $description:ko: "다중 모니터 환경에서 클릭한 위치와 같은 모니터에 있는 탐색기 창에 새 탭을 엽니다."
+  $description:nl: "Opent bij meerdere schermen nieuwe tabbladen in een Verkenner-venster op hetzelfde scherm als de klik."
+  $description:pl: "W konfiguracji wielomonitorowej otwiera nowe karty w oknie na tym samym monitorze co kliknięcie."
+  $description:pt-BR: "Para múltiplos monitores, abre novas abas na janela do Explorador do mesmo monitor do clique."
+  $description:ro: "Pentru mai multe monitoare, deschide file noi în fereastra Explorer de pe același monitor."
+  $description:ru: "Для нескольких мониторов открывает новые вкладки в окне Проводника на том же экране."
+  $description:sv: "För flera skärmar öppnas nya flikar i ett Utforskaren-fönster på samma skärm som klicket."
+  $description:ta: "பல திரை அமைப்பில், கிளிக் செய்த அதே திரையில் உள்ள சாளரத்தில் புதிய தாவலைத் திறக்கும்."
+  $description:th: "สำหรับหลายจอภาพ จะเปิดแท็บใหม่ในหน้าต่าง Explorer บนจอเดียวกับที่คลิก"
+  $description:tr: "Çoklu ekran kullananlarda yeni sekmeyi tıklamanın yapıldığı monitördeki Gezgin penceresinde açar."
+  $description:uk: "Для кількох моніторів відкриває нові вкладки у вікні Провідника на тому самому екрані."
+  $description:vi: "Với nhiều màn hình, mở tab mới trong cửa sổ Explorer trên cùng màn hình nơi nhấp chuột."
+  $description:zh-CN: "在多显示器环境下，于点击所在显示器的资源管理器窗口中打开新标签页。"
+  $description:zh-TW: "在多顯示器環境下，於點擊所在顯示器的檔案總管視窗中開啟新分頁。"
+- pathFilterMode: exclude
+  $name: Path filter mode
+  $name:ar: "وضع تصفية المسارات"
+  $name:cs: "Režim filtrování cest"
+  $name:da: "Stifiltertilstand"
+  $name:de: "Pfadfiltermodus"
+  $name:el: "Λειτουργία φίλτρου διαδρομών"
+  $name:es: "Modo de filtro de rutas"
+  $name:fr: "Mode de filtre des chemins"
+  $name:hi: "पथ फ़िल्टर मोड"
+  $name:hr: "Način filtriranja putanja"
+  $name:hu: "Elérési út szűrési mód"
+  $name:id: "Mode filter jalur"
+  $name:it: "Modalità filtro percorsi"
+  $name:ja: "パス フィルター モード"
+  $name:ko: "경로 필터 모드"
+  $name:nl: "Padfiltermodus"
+  $name:pl: "Tryb filtrowania ścieżek"
+  $name:pt-BR: "Modo de filtro de caminhos"
+  $name:ro: "Mod filtrare căi"
+  $name:ru: "Режим фильтрации путей"
+  $name:sv: "Sökvägsfilterläge"
+  $name:ta: "பாதை வடிகட்டி முறை"
+  $name:th: "โหมดตัวกรองเส้นทาง"
+  $name:tr: "Yol filtreleme modu"
+  $name:uk: "Режим фільтрації шляхів"
+  $name:vi: "Chế độ lọc đường dẫn"
+  $name:zh-CN: "路径筛选模式"
+  $name:zh-TW: "路徑篩選模式"
+  $description: Choose whether the path list below excludes folders (blacklist) or includes only those folders (whitelist).
+  $description:ar: "اختر ما إذا كانت القائمة أدناه تستبعد المجلدات أو تشملها فقط."
+  $description:cs: "Zvolte, zda seznam níže složky vylučuje (černá listina), nebo povoluje pouze je (bílá listina)."
+  $description:da: "Vælg om listen nedenfor udelukker mapper (sortliste) eller kun tillader dem (hvidliste)."
+  $description:de: "Wählen Sie, ob die Liste unten Ordner ausschließt (Blacklist) oder nur diese erlaubt (Whitelist)."
+  $description:el: "Επιλέξτε αν η λίστα παρακάτω εξαιρεί φακέλους ή επιτρέπει μόνο αυτούς."
+  $description:es: "Elige si la lista siguiente excluye carpetas (lista negra) o solo permite esas (lista blanca)."
+  $description:fr: "Choisissez si la liste ci-dessous exclut les dossiers ou autorise uniquement ceux-ci."
+  $description:hi: "चुनें कि नीचे दी गई सूची फ़ोल्डरों को बाहर रखती है या केवल उन्हें ही अनुमति देती है।"
+  $description:hr: "Odaberite isključuje li popis ispod mape ili dopušta samo te mape."
+  $description:hu: "Válassza ki, hogy az alábbi lista kizárja-e a mappákat, vagy csak azokat engedélyezi-e."
+  $description:id: "Pilih apakah daftar di bawah mengecualikan folder atau hanya mengizinkan folder tersebut."
+  $description:it: "Scegli se l'elenco seguente esclude le cartelle o include solo quelle indicate."
+  $description:ja: "下のリストを除外リスト（ブラックリスト）として使うか、対象リスト（ホワイトリスト）として使うか選びます。"
+  $description:ko: "아래 경로 목록을 제외 목록으로 쓸지 허용 목록으로 쓸지 선택합니다."
+  $description:nl: "Kies of de lijst hieronder mappen uitsluit of juist alleen die mappen opent in tabbladen."
+  $description:pl: "Wybierz, czy poniższa lista wyklucza foldery, czy zezwala tylko na nie."
+  $description:pt-BR: "Escolha se a lista abaixo exclui pastas ou permite apenas essas pastas."
+  $description:ro: "Alegeți dacă lista de mai jos exclude folderele sau le include doar pe acestea."
+  $description:ru: "Выберите, исключает ли список ниже папки (чёрный список) или разрешает только их (белый список)."
+  $description:sv: "Välj om listan nedan exkluderar mappar eller endast tillåter dem."
+  $description:ta: "கீழே உள்ள பட்டியல் கோப்புறைகளைத் தவிர்க்குமா அல்லது அவற்றை மட்டும் அனுமதிக்குமா எனத் தேர்ந்தெடுக்கவும்."
+  $description:th: "เลือกว่าจะใช้รายการด้านล่างเป็นรายการยกเว้นหรือรายการที่อนุญาตเท่านั้น"
+  $description:tr: "Aşağıdaki yol listesinin hariç tutma (kara liste) mı yoksa yalnızca izin verme (beyaz liste) olarak mı çalışacağını seçin."
+  $description:uk: "Виберіть, чи список нижче виключає теки (чорний список), чи дозволяє лише їх (білий список)."
+  $description:vi: "Chọn xem danh sách bên dưới loại trừ thư mục hay chỉ cho phép các thư mục đó."
+  $description:zh-CN: "选择下方路径列表是用于排除文件夹（黑名单）还是仅允许这些文件夹（白名单）。"
+  $description:zh-TW: "選擇下方路徑清單是用於排除資料夾（黑名單）還是僅允許這些資料夾（白名單）。"
+  $options:
+    - exclude: Exclude listed paths (blacklist)
+    - include: Only include listed paths (whitelist)
+  $options:ar:
+    - exclude: "استبعاد المسارات المدرجة (القائمة السوداء)"
+    - include: "تضمين المسارات المدرجة فقط (القائمة البيضاء)"
+  $options:cs:
+    - exclude: "Vyloučit uvedené cesty (černá listina)"
+    - include: "Pouze uvedené cesty (bílá listina)"
+  $options:da:
+    - exclude: "Udeluk anførte stier (sortliste)"
+    - include: "Inkludér kun anførte stier (hvidliste)"
+  $options:de:
+    - exclude: "Aufgelistete Pfade ausschließen (Blacklist)"
+    - include: "Nur aufgelistete Pfade einschließen (Whitelist)"
+  $options:el:
+    - exclude: "Εξαίρεση διαδρομών (μαύρη λίστα)"
+    - include: "Μόνο οι διαδρομές της λίστας (λευκή λίστα)"
+  $options:es:
+    - exclude: "Excluir rutas de la lista (lista negra)"
+    - include: "Solo incluir rutas de la lista (lista blanca)"
+  $options:fr:
+    - exclude: "Exclure les chemins listés (liste noire)"
+    - include: "Inclure uniquement les chemins listés (liste blanche)"
+  $options:hi:
+    - exclude: "सूचीबद्ध पथ बाहर रखें (ब्लैकलिस्ट)"
+    - include: "केवल सूचीबद्ध पथ शामिल करें (व्हाइटलिस्ट)"
+  $options:hr:
+    - exclude: "Isključi navedene putanje (crna lista)"
+    - include: "Uključi samo navedene putanje (bijela lista)"
+  $options:hu:
+    - exclude: "Listázott útvonalak kizárása (feketelista)"
+    - include: "Csak listázott útvonalak (fehérlista)"
+  $options:id:
+    - exclude: "Kecualikan jalur terdaftar (daftar hitam)"
+    - include: "Hanya sertakan jalur terdaftar (daftar putih)"
+  $options:it:
+    - exclude: "Escludi i percorsi elencati (blacklist)"
+    - include: "Includi solo i percorsi elencati (whitelist)"
+  $options:ja:
+    - exclude: "リストのパスを除外（ブラックリスト）"
+    - include: "リストのパスのみ対象（ホワイトリスト）"
+  $options:ko:
+    - exclude: "목록 경로 제외 (블랙리스트)"
+    - include: "목록 경로만 포함 (화이트리스트)"
+  $options:nl:
+    - exclude: "Vermelde paden uitsluiten (zwarte lijst)"
+    - include: "Alleen vermelde paden opnemen (witte lijst)"
+  $options:pl:
+    - exclude: "Wyklucz podane ścieżki (czarna lista)"
+    - include: "Uwzględnij tylko podane ścieżki (biała lista)"
+  $options:pt-BR:
+    - exclude: "Excluir caminhos listados (lista negra)"
+    - include: "Incluir apenas caminhos listados (lista branca)"
+  $options:ro:
+    - exclude: "Exclude căile listate (listă neagră)"
+    - include: "Include doar căile listate (listă albă)"
+  $options:ru:
+    - exclude: "Исключать указанные пути (чёрный список)"
+    - include: "Только указанные пути (белый список)"
+  $options:sv:
+    - exclude: "Exkludera listade sökvägar (svartlista)"
+    - include: "Inkludera endast listade sökvägar (vitlista)"
+  $options:ta:
+    - exclude: "பட்டியலிட்ட பாதைகளைத் தவிர்க்கவும் (கருப்பு பட்டியல்)"
+    - include: "பட்டியலிட்ட பாதைகளை மட்டும் சேர்க்கவும் (வெள்ளை பட்டியல்)"
+  $options:th:
+    - exclude: "ยกเว้นเส้นทางในรายการ (บัญชีดำ)"
+    - include: "รวมเฉพาะเส้นทางในรายการ (บัญชีขาว)"
+  $options:tr:
+    - exclude: "Listedeki yolları hariç tut (kara liste)"
+    - include: "Yalnızca listedeki yolları dahil et (beyaz liste)"
+  $options:uk:
+    - exclude: "Виключати вказані шляхи (чорний список)"
+    - include: "Лише вказані шляхи (білий список)"
+  $options:vi:
+    - exclude: "Loại trừ đường dẫn trong danh sách (danh sách đen)"
+    - include: "Chỉ bao gồm đường dẫn trong danh sách (danh sách trắng)"
+  $options:zh-CN:
+    - exclude: "排除列表中的路径（黑名单）"
+    - include: "仅包含列表中的路径（白名单）"
+  $options:zh-TW:
+    - exclude: "排除清單中的路徑（黑名單）"
+    - include: "僅包含清單中的路徑（白名單）"
+- openZipAsTab: false
+  $name: Open .zip archives in tabs
+  $name:ar: "فتح أرشيفات zip في علامات تبويب"
+  $name:cs: "Otevírat archivy .zip na kartách"
+  $name:da: "Åbn .zip-arkiver i faner"
+  $name:de: ".zip-Archive in Tabs öffnen"
+  $name:el: "Άνοιγμα αρχείων .zip σε καρτέλες"
+  $name:es: "Abrir archivos .zip en pestañas"
+  $name:fr: "Ouvrir les archives .zip dans des onglets"
+  $name:hi: ".zip आर्काइव टैब में खोलें"
+  $name:hr: "Otvaraj .zip arhive u karticama"
+  $name:hu: ".zip archívumok megnyitása lapon"
+  $name:id: "Buka arsip .zip di tab"
+  $name:it: "Apri gli archivi .zip nelle schede"
+  $name:ja: ".zip アーカイブをタブで開く"
+  $name:ko: ".zip 압축 파일을 탭에서 열기"
+  $name:nl: ".zip-archieven in tabbladen openen"
+  $name:pl: "Otwieraj archiwa .zip na kartach"
+  $name:pt-BR: "Abrir arquivos .zip em abas"
+  $name:ro: "Deschide arhivele .zip în file"
+  $name:ru: "Открывать архивы .zip во вкладках"
+  $name:sv: "Öppna .zip-arkiv i flikar"
+  $name:ta: ".zip கோப்புகளைத் தாவல்களில் திறக்கவும்"
+  $name:th: "เปิดไฟล์ .zip ในแท็บ"
+  $name:tr: ".zip arşivlerini sekmede aç"
+  $name:uk: "Відкривати архіви .zip у вкладках"
+  $name:vi: "Mở tệp nén .zip trong tab"
+  $name:zh-CN: "在标签页中打开 .zip 压缩包"
+  $name:zh-TW: "在分頁中開啟 .zip 壓縮檔"
+  $description: Treat .zip files like folders so Explorer opens them inside a tab.
+  $description:ar: "التعامل مع ملفات zip كمجلدات لفتحها داخل علامة تبويب."
+  $description:cs: "Zachází se soubory .zip jako se složkami a otevírá je na kartě."
+  $description:da: "Behandl .zip-filer som mapper, så Stifinder åbner dem i en fane."
+  $description:de: "Behandelt .zip-Dateien wie Ordner, sodass sie im Tab geöffnet werden."
+  $description:el: "Χειρίζεται τα αρχεία .zip ως φακέλους ώστε να ανοίγουν σε καρτέλα."
+  $description:es: "Trata los archivos .zip como carpetas para abrirlos en una pestaña."
+  $description:fr: "Traite les fichiers .zip comme des dossiers pour les ouvrir dans un onglet."
+  $description:hi: ".zip फ़ाइलों को फ़ोल्डर की तरह टैब के अंदर खोलता है।"
+  $description:hr: "Tretira .zip datoteke kao mape kako bi se otvarale u kartici."
+  $description:hu: "A .zip fájlokat mappaként kezeli, hogy lapon nyíljanak meg."
+  $description:id: "Perlakukan file .zip seperti folder agar terbuka di dalam tab."
+  $description:it: "Tratta i file .zip come cartelle per aprirli in una scheda."
+  $description:ja: ".zip ファイルをフォルダーとして扱い、タブ内で開きます。"
+  $description:ko: ".zip 파일을 폴더처럼 취급해 탭 안에서 엽니다."
+  $description:nl: "Behandelt .zip-bestanden als mappen zodat ze in een tabblad openen."
+  $description:pl: "Traktuje pliki .zip jak foldery, otwierając je na karcie."
+  $description:pt-BR: "Trata arquivos .zip como pastas para abri-los dentro de uma aba."
+  $description:ro: "Tratează fișierele .zip ca foldere pentru a le deschide într-o filă."
+  $description:ru: "Открывает файлы .zip как папки внутри вкладки Проводника."
+  $description:sv: "Behandlar .zip-filer som mappar så att de öppnas i en flik."
+  $description:ta: ".zip கோப்புகளைக் கோப்புறைகளாகக் கருதி தாவலில் திறக்கும்."
+  $description:th: "จัดการไฟล์ .zip เหมือนโฟลเดอร์เพื่อเปิดภายในแท็บ"
+  $description:tr: ".zip dosyalarını klasör gibi işleyip sekme içinde açar."
+  $description:uk: "Відкриває файли .zip як теки всередині вкладки Провідника."
+  $description:vi: "Xử lý tệp .zip như thư mục để mở bên trong tab."
+  $description:zh-CN: "将 .zip 文件视为文件夹，在标签页内打开。"
+  $description:zh-TW: "將 .zip 檔案視為資料夾，在分頁內開啟。"
+- ctrlBypassDeduplicate: false
+  $name: Hold Ctrl to bypass deduplication
+  $name:ar: "الضغط على Ctrl لتخطي منع التكرار"
+  $name:cs: "Podržením Ctrl přeskočit deduplikaci"
+  $name:da: "Hold Ctrl nede for at ignorere dubletkontrol"
+  $name:de: "Strg gedrückt halten, um Duplikate zu erlauben"
+  $name:el: "Κρατήστε Ctrl για παράκαμψη ελέγχου διπλότυπων"
+  $name:es: "Mantener Ctrl para omitir la deduplicación"
+  $name:fr: "Maintenir Ctrl pour autoriser un onglet en double"
+  $name:hi: "डुप्लिकेट की अनुमति देने के लिए Ctrl दबाए रखें"
+  $name:hr: "Drži Ctrl za preskakanje deduplikacije"
+  $name:hu: "Ctrl lenyomásával duplikátum engedélyezése"
+  $name:id: "Tahan Ctrl untuk melewati deduplikasi"
+  $name:it: "Tieni premuto Ctrl per consentire duplicati"
+  $name:ja: "Ctrl を押しながらで重複チェックをスキップ"
+  $name:ko: "Ctrl을 눌러 중복 방지 건너뛰기"
+  $name:nl: "Houd Ctrl ingedrukt om duplicaten toe te staan"
+  $name:pl: "Przytrzymaj Ctrl, aby pominąć deduplikację"
+  $name:pt-BR: "Segurar Ctrl para ignorar deduplicação"
+  $name:ro: "Ține apăsat Ctrl pentru a permite duplicate"
+  $name:ru: "Удерживать Ctrl, чтобы разрешить дубликат"
+  $name:sv: "Håll Ctrl nedtryckt för att tillåta dubbletter"
+  $name:ta: "நகலைத் தவிர்க்க Ctrl-ஐ அழுத்திப் பிடிக்கவும்"
+  $name:th: "กด Ctrl ค้างเพื่อข้ามการตรวจแท็บซ้ำ"
+  $name:tr: "Ctrl basılıyken tekilleştirmeyi atla"
+  $name:uk: "Утримувати Ctrl, щоб дозволити дублікат"
+  $name:vi: "Giữ Ctrl để bỏ qua chống trùng lặp"
+  $name:zh-CN: "按住 Ctrl 跳过重复标签页检查"
+  $name:zh-TW: "按住 Ctrl 略過重複分頁檢查"
+  $description: Holding Ctrl while double-clicking or middle-clicking forces opening a fresh tab copy even if already open.
+  $description:ar: "الضغط على Ctrl أثناء النقر المزدوج أو الأوسط يفتح نسخة تبويب جديدة حتى لو كانت مفتوحة."
+  $description:cs: "Podržením Ctrl při dvojkliku nebo středním kliku otevře novou kopii karty i když je již otevřená."
+  $description:da: "Holder du Ctrl nede ved dobbeltklik eller midterklik, åbnes en ny fane selvom mappen er åben."
+  $description:de: "Mit gedrückter Strg-Taste wird trotz bereits offenem Tab eine neue Kopie geöffnet."
+  $description:el: "Κρατώντας Ctrl σε διπλό ή μεσαίο κλικ ανοίγει νέα καρτέλα ακόμα κι αν υπάρχει ήδη."
+  $description:es: "Al mantener Ctrl durante doble clic o clic central se abre una nueva pestaña aunque ya esté abierta."
+  $description:fr: "Maintenir Ctrl lors d'un double-clic ou clic molette ouvre un nouvel onglet même s'il existe déjà."
+  $description:hi: "डबल-क्लिक या मध्य-क्लिक करते समय Ctrl दबाए रखने पर पहले से खुले होने के बावजूद नया टैब खुलता है।"
+  $description:hr: "Držanjem Ctrl pri dvokliku ili srednjem kliku otvara novu kopiju kartice čak i ako je već otvorena."
+  $description:hu: "Ctrl lenyomásával dupla vagy középső kattintáskor új lapnyitást kényszerít."
+  $description:id: "Menahan Ctrl saat klik ganda atau klik tengah membuka salinan tab baru meski sudah terbuka."
+  $description:it: "Tenendo premuto Ctrl durante doppio clic o clic centrale apre comunque una nuova scheda."
+  $description:ja: "ダブルクリックまたは中クリック時に Ctrl を押していると、既に開いていても新しいタブを開きます。"
+  $description:ko: "더블 클릭 또는 가운데 클릭 시 Ctrl을 누르고 있으면 이미 열려 있어도 새 탭으로 엽니다."
+  $description:nl: "Door Ctrl ingedrukt te houden wordt altijd een nieuw tabblad geopend, ook als het al open staat."
+  $description:pl: "Przytrzymanie Ctrl przy podwójnym lub środkowym kliku otwiera nową kartę mimo istniejącej."
+  $description:pt-BR: "Segurar Ctrl no clique duplo ou do meio força abrir uma nova aba mesmo se já estiver aberta."
+  $description:ro: "Menținerea Ctrl la dublu clic sau clic mijloc deschide o filă nouă chiar dacă există deja."
+  $description:ru: "Удерживание Ctrl при двойном или среднем клике открывает новую копию вкладки даже если она уже открыта."
+  $description:sv: "Att hålla Ctrl vid dubbelklick eller mittenklick tvingar fram en ny flik även om den redan är öppen."
+  $description:ta: "இரட்டை அல்லது நடுக் கிளிக் செய்யும்போது Ctrl அழுத்திப் பிடித்தால் புதிய தாவலாகத் திறக்கும்."
+  $description:th: "กด Ctrl ค้างขณะดับเบิลคลิกหรือคลิกกลางเพื่อเปิดแท็บใหม่แม้เปิดอยู่แล้ว"
+  $description:tr: "Çift veya orta tık sırasında Ctrl basılı tutulduğunda sekme zaten açık olsa bile yeni kopya sekme açar."
+  $description:uk: "Утримування Ctrl під час подвійного або середнього кліку відкриває нову копію вкладки."
+  $description:vi: "Giữ Ctrl khi nhấp đúp hoặc nhấp giữa sẽ mở bản sao tab mới dù đã mở."
+  $description:zh-CN: "双击或中键点击时按住 Ctrl，即使文件夹已打开也会强制打开新标签页。"
+  $description:zh-TW: "雙擊或中鍵點擊時按住 Ctrl，即使資料夾已開啟也會強制開啟新分頁。"
 - enableLogging: false
   $name: Enable debug logging
   $name:ar: "تمكين تسجيل التصحيح"
@@ -1456,10 +1882,16 @@ struct ModSettings {
     bool middleClickOpenInBackground = true;
     bool middleClickCaptureDesktop = false;
     bool middleClickDeduplicate = true;
+    bool middleClickUseNativeExplorer = false;
     int pollIntervalMs = 10;
     int pollTimeoutMs = 1500;
     int busyWaitMs = 40;
     bool captureExternalWindows = false;
+    bool deduplicateAcrossWindows = false;
+    bool preferSameMonitor = false;
+    std::wstring pathFilterMode = L"exclude";
+    bool openZipAsTab = false;
+    bool ctrlBypassDeduplicate = false;
     bool enableLogging = false;
 };
 
@@ -1474,9 +1906,14 @@ static std::atomic<bool> g_swallowNextMButtonUp{false};
 static std::atomic<bool> g_captureDesktop{true};
 static std::atomic<bool> g_middleClickNewTab{false};
 static std::atomic<bool> g_middleClickCaptureDesktop{false};
+static std::atomic<bool> g_middleClickUseNativeExplorer{false};
 static std::atomic<bool> g_shiftOpensNewWindow{true};
 static std::atomic<bool> g_captureExternalWindows{false};
+static std::atomic<bool> g_openZipAsTab{false};
+static std::atomic<bool> g_ctrlBypassDeduplicate{false};
 static std::atomic<DWORD> g_allowNewWindowUntilTick{0};
+static std::atomic<DWORD> g_lastLButtonUpTick{0};
+static std::atomic<bool> g_lButtonDown{false};
 
 static std::mutex g_handledExternalMutex;
 static std::unordered_set<HWND> g_handledExternalHwnds;
@@ -1537,13 +1974,24 @@ static bool IsVirtualShellFolder(const std::wstring& path) {
     return (lower.rfind(L"::{", 0) == 0 || lower.rfind(L"shell:", 0) == 0);
 }
 
+static bool IsZipFile(const std::wstring& path) {
+    if (path.size() < 4) return false;
+    return ToLower(path.substr(path.size() - 4)) == L".zip";
+}
+
 static bool IsFolderOrVirtualShellFolder(const std::wstring& path) {
     if (path.empty()) return false;
     if (IsVirtualShellFolder(path)) {
         return true;
     }
     DWORD attr = GetFileAttributesW(path.c_str());
-    return (attr != INVALID_FILE_ATTRIBUTES) && ((attr & FILE_ATTRIBUTE_DIRECTORY) != 0);
+    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        return true;
+    }
+    if (g_openZipAsTab.load() && attr != INVALID_FILE_ATTRIBUTES && IsZipFile(path)) {
+        return true;
+    }
+    return false;
 }
 
 static bool IsShortcutFile(const std::wstring& path) {
@@ -1680,22 +2128,48 @@ static void LoadSettings() {
     s.middleClickOpenInBackground = Wh_GetIntSetting(L"middleClickOpenInBackground") != 0;
     s.middleClickCaptureDesktop = Wh_GetIntSetting(L"middleClickCaptureDesktop") != 0;
     s.middleClickDeduplicate = Wh_GetIntSetting(L"middleClickDeduplicate") != 0;
+    s.middleClickUseNativeExplorer = Wh_GetIntSetting(L"middleClickUseNativeExplorer") != 0;
 
     s.pollIntervalMs = std::clamp(Wh_GetIntSetting(L"pollIntervalMs"), 1, 200);
     s.pollTimeoutMs = std::clamp(Wh_GetIntSetting(L"pollTimeoutMs"), 100, 5000);
     s.busyWaitMs = std::clamp(Wh_GetIntSetting(L"busyWaitMs"), 0, 500);
     s.captureExternalWindows = Wh_GetIntSetting(L"captureExternalWindows") != 0;
+    s.deduplicateAcrossWindows = Wh_GetIntSetting(L"deduplicateAcrossWindows") != 0;
+    s.preferSameMonitor = Wh_GetIntSetting(L"preferSameMonitor") != 0;
+
+    PCWSTR filterMode = Wh_GetStringSetting(L"pathFilterMode");
+    if (filterMode && *filterMode) {
+        s.pathFilterMode = ToLower(filterMode);
+    }
+    Wh_FreeStringSetting(filterMode);
+    if (s.pathFilterMode != L"include") {
+        s.pathFilterMode = L"exclude";
+    }
+
+    s.openZipAsTab = Wh_GetIntSetting(L"openZipAsTab") != 0;
+    s.ctrlBypassDeduplicate = Wh_GetIntSetting(L"ctrlBypassDeduplicate") != 0;
     s.enableLogging = Wh_GetIntSetting(L"enableLogging") != 0;
 
     g_captureDesktop.store(s.captureDesktop);
     g_middleClickNewTab.store(s.middleClickNewTab);
     g_middleClickCaptureDesktop.store(s.middleClickCaptureDesktop);
+    g_middleClickUseNativeExplorer.store(s.middleClickUseNativeExplorer);
     g_shiftOpensNewWindow.store(s.shiftOpensNewWindow);
     g_captureExternalWindows.store(s.captureExternalWindows);
+    g_openZipAsTab.store(s.openZipAsTab);
+    g_ctrlBypassDeduplicate.store(s.ctrlBypassDeduplicate);
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         g_settings = std::move(s);
     }
+}
+
+static bool IsPathBlockedByFilter(const std::wstring& normalizedPath, const ModSettings& settings) {
+    bool matches = IsPathExcluded(normalizedPath, settings.excludedPaths, settings.excludeSubfolders);
+    if (settings.pathFilterMode == L"include") {
+        return !matches;
+    }
+    return matches;
 }
 
 static ModSettings GetSettings() {
@@ -2000,12 +2474,26 @@ static std::wstring GetItemNameAtPoint(IUIAutomation* pUia, POINT pt) {
 
 static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows, const std::wstring& targetMode,
                                     HWND clickedRootHwnd, bool isDesktopClick,
-                                    HWND excludeHwnd = NULL) {
+                                    HWND excludeHwnd = NULL,
+                                    bool preferSameMonitor = false,
+                                    bool hasRefPt = false,
+                                    POINT refPt = {0, 0}) {
     long count = 0;
     if (FAILED(pShellWindows->get_Count(&count))) return NULL;
 
     HWND firstHwnd = NULL;
+    HWND firstSameMonitorHwnd = NULL;
+    HMONITOR targetMonitor = NULL;
+    if (preferSameMonitor) {
+        if (hasRefPt) {
+            targetMonitor = MonitorFromPoint(refPt, MONITOR_DEFAULTTONEAREST);
+        } else if (clickedRootHwnd) {
+            targetMonitor = MonitorFromWindow(clickedRootHwnd, MONITOR_DEFAULTTONEAREST);
+        }
+    }
+
     std::unordered_set<HWND> explorerHwnds;
+    std::unordered_set<HWND> sameMonitorHwnds;
 
     for (long i = 0; i < count; i++) {
         VARIANT idx;
@@ -2031,13 +2519,25 @@ static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows, const std::wst
                             }
                             if (!firstHwnd) {
                                 firstHwnd = candidate;
-                                if (targetMode == L"first") {
+                                if (targetMode == L"first" && !preferSameMonitor) {
                                     pBrowser->Release();
                                     pDisp->Release();
                                     return firstHwnd;
                                 }
                             }
                             explorerHwnds.insert(candidate);
+                            if (targetMonitor &&
+                                MonitorFromWindow(candidate, MONITOR_DEFAULTTONEAREST) == targetMonitor) {
+                                if (!firstSameMonitorHwnd) {
+                                    firstSameMonitorHwnd = candidate;
+                                    if (targetMode == L"first") {
+                                        pBrowser->Release();
+                                        pDisp->Release();
+                                        return firstSameMonitorHwnd;
+                                    }
+                                }
+                                sameMonitorHwnds.insert(candidate);
+                            }
                         }
                     }
                 }
@@ -2049,18 +2549,21 @@ static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows, const std::wst
 
     if (explorerHwnds.empty()) return NULL;
 
+    const auto& pool = (preferSameMonitor && !sameMonitorHwnds.empty()) ? sameMonitorHwnds : explorerHwnds;
+    HWND fallback = (preferSameMonitor && firstSameMonitorHwnd) ? firstSameMonitorHwnd : firstHwnd;
+
     if (targetMode == L"lastactive") {
-        if (!isDesktopClick && clickedRootHwnd && explorerHwnds.find(clickedRootHwnd) != explorerHwnds.end()) {
+        if (!isDesktopClick && clickedRootHwnd && pool.find(clickedRootHwnd) != pool.end()) {
             return clickedRootHwnd;
         }
         for (HWND w = GetTopWindow(NULL); w != NULL; w = GetWindow(w, GW_HWNDNEXT)) {
-            if (explorerHwnds.find(w) != explorerHwnds.end()) {
+            if (pool.find(w) != pool.end()) {
                 return w;
             }
         }
     }
 
-    return firstHwnd;
+    return fallback;
 }
 
 static bool InvokeNewTabButton(IUIAutomation* pUia, HWND mainHwnd) {
@@ -2322,6 +2825,58 @@ static bool SwitchToExistingTab(IShellWindows* pShellWindows, IUIAutomation* pUi
     return SelectTabByNameOrIndex(pUia, mainHwnd, matchingIndex, matchingLocationName, rawTargetPath);
 }
 
+static void ForceForegroundWindow(HWND targetHwnd);
+
+static HWND SwitchToExistingTabAcrossWindows(IShellWindows* pShellWindows, IUIAutomation* pUia,
+                                             HWND excludeHwnd,
+                                             const std::wstring& normalizedTarget,
+                                             const std::wstring& rawTargetPath,
+                                             bool focusWindow) {
+    long count = 0;
+    if (FAILED(pShellWindows->get_Count(&count))) return NULL;
+
+    std::vector<HWND> windows;
+    for (long i = 0; i < count; i++) {
+        VARIANT idx;
+        VariantInit(&idx);
+        idx.vt = VT_I4;
+        idx.lVal = i;
+        IDispatch* pDisp = NULL;
+        if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
+            IWebBrowser2* pBrowser = NULL;
+            if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
+                BSTR fullName = NULL;
+                if (SUCCEEDED(pBrowser->get_FullName(&fullName)) && fullName) {
+                    std::wstring fn = ToLower(BstrToWstring(fullName));
+                    SysFreeString(fullName);
+                    if (fn.size() >= 12 && fn.compare(fn.size() - 12, 12, L"explorer.exe") == 0) {
+                        SHANDLE_PTR hwnd = 0;
+                        if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && hwnd != 0) {
+                            HWND candidate = reinterpret_cast<HWND>(hwnd);
+                            if (candidate != excludeHwnd &&
+                                std::find(windows.begin(), windows.end(), candidate) == windows.end()) {
+                                windows.push_back(candidate);
+                            }
+                        }
+                    }
+                }
+                pBrowser->Release();
+            }
+            pDisp->Release();
+        }
+    }
+
+    for (HWND w : windows) {
+        if (SwitchToExistingTab(pShellWindows, pUia, w, normalizedTarget, rawTargetPath)) {
+            if (focusWindow) {
+                ForceForegroundWindow(w);
+            }
+            return w;
+        }
+    }
+    return NULL;
+}
+
 static bool ReuseOpenHomeTab(IShellWindows* pShellWindows, IUIAutomation* pUia, HWND mainHwnd,
                              const std::wstring& navTarget, bool switchToTab, bool enableLogging) {
     int tabIdx = 0;
@@ -2543,7 +3098,10 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
                                     bool isDesktopClick, const std::wstring& rawInputPath,
                                     bool isMiddleClick, bool shiftHeld,
                                     IWebBrowser2* pClickedBrowser,
-                                    HWND excludeHwnd = NULL) {
+                                    HWND excludeHwnd = NULL,
+                                    bool ctrlHeld = false,
+                                    bool hasRefPt = false,
+                                    POINT refPt = {0, 0}) {
     std::wstring rawTargetPath = rawInputPath;
     if (IsShortcutFile(rawInputPath)) {
         std::wstring resolved = ResolveShortcutTarget(rawInputPath);
@@ -2592,15 +3150,18 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         return;
     }
 
-    if (IsPathExcluded(normalizedTarget, settings.excludedPaths, settings.excludeSubfolders)) {
+    if (IsPathBlockedByFilter(normalizedTarget, settings)) {
         if (settings.enableLogging) {
-            Wh_Log(L"Opening excluded path in new window: %s", rawTargetPath.c_str());
+            Wh_Log(L"Path blocked by filter (mode=%s); opening in new window: %s",
+                   settings.pathFilterMode.c_str(), rawTargetPath.c_str());
         }
         LaunchNewExplorerWindow(pShellWindows, navTarget, focusNewWindow, settings);
         return;
     }
 
-    HWND mainHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, clickedRootHwnd, isDesktopClick, excludeHwnd);
+    HWND mainHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, clickedRootHwnd,
+                                            isDesktopClick, excludeHwnd, settings.preferSameMonitor,
+                                            hasRefPt, refPt);
     if (!mainHwnd) {
         if (settings.enableLogging) {
             Wh_Log(L"No existing Explorer window found; opening new window.");
@@ -2610,10 +3171,26 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
     }
 
     if (settings.enableLogging) {
-        Wh_Log(L"Target Explorer HWND: %p (mode=%s, middle=%d)", mainHwnd, settings.targetWindow.c_str(), isMiddleClick ? 1 : 0);
+        Wh_Log(L"Target Explorer HWND: %p (mode=%s, middle=%d, sameMon=%d)",
+               mainHwnd, settings.targetWindow.c_str(), isMiddleClick ? 1 : 0,
+               settings.preferSameMonitor ? 1 : 0);
     }
 
-    bool deduplicate = isMiddleClick ? settings.middleClickDeduplicate : settings.deduplicateTabs;
+    bool bypassDedup = ctrlHeld && settings.ctrlBypassDeduplicate;
+    bool deduplicate = !bypassDedup && (isMiddleClick ? settings.middleClickDeduplicate : settings.deduplicateTabs);
+
+    if (deduplicate && settings.deduplicateAcrossWindows) {
+        HWND matchedWin = SwitchToExistingTabAcrossWindows(pShellWindows, pUia, excludeHwnd,
+                                                           normalizedTarget, rawTargetPath,
+                                                           settings.focusWindow && !openInBackground);
+        if (matchedWin) {
+            if (settings.enableLogging) {
+                Wh_Log(L"Switched to existing tab across windows (hwnd=%p) for: %s",
+                       matchedWin, normalizedTarget.c_str());
+            }
+            return;
+        }
+    }
 
     if (settings.focusWindow && !openInBackground) {
         ShowWindow(mainHwnd, SW_RESTORE);
@@ -2621,7 +3198,8 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         Sleep(15);
     }
 
-    if (deduplicate && SwitchToExistingTab(pShellWindows, pUia, mainHwnd, normalizedTarget, rawTargetPath)) {
+    if (deduplicate && !settings.deduplicateAcrossWindows &&
+        SwitchToExistingTab(pShellWindows, pUia, mainHwnd, normalizedTarget, rawTargetPath)) {
         if (settings.enableLogging) {
             Wh_Log(L"Switched to existing tab for: %s", normalizedTarget.c_str());
         }
@@ -2770,7 +3348,8 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
     if (pPrevSelectedTab) pPrevSelectedTab->Release();
 }
 
-static void ProcessDoubleClick(HWND clickedRootHwnd, HWND clickedHwnd, bool isDesktopClick, bool shiftHeld) {
+static void ProcessDoubleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT clickPt,
+                               bool isDesktopClick, bool shiftHeld, bool ctrlHeld) {
     ModSettings settings = GetSettings();
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
@@ -2798,11 +3377,13 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, HWND clickedHwnd, bool isDe
             }
         } else if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, IID_IUIAutomation, (void**)&pUia)) && pUia) {
             if (settings.enableLogging) {
-                Wh_Log(L"Double-click target: %s (desktop=%d, shift=%d)",
-                       rawTargetPath.c_str(), isDesktopClick ? 1 : 0, shiftHeld ? 1 : 0);
+                Wh_Log(L"Double-click target: %s (desktop=%d, shift=%d, ctrl=%d)",
+                       rawTargetPath.c_str(), isDesktopClick ? 1 : 0,
+                       shiftHeld ? 1 : 0, ctrlHeld ? 1 : 0);
             }
             OpenFolderInTabOrWindow(pShellWindows, pUia, settings, clickedRootHwnd, isDesktopClick,
-                                    rawTargetPath, false, shiftHeld, pClickedBrowser);
+                                    rawTargetPath, false, shiftHeld, pClickedBrowser,
+                                    NULL, ctrlHeld, true, clickPt);
             pUia->Release();
         }
 
@@ -2817,7 +3398,8 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, HWND clickedHwnd, bool isDe
     g_isHandling.store(false);
 }
 
-static void ProcessMiddleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT clickPt, bool isDesktopClick) {
+static void ProcessMiddleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT clickPt,
+                               bool isDesktopClick, bool ctrlHeld) {
     ModSettings settings = GetSettings();
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
@@ -2839,10 +3421,12 @@ static void ProcessMiddleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT cli
                     if (!rawTargetPath.empty() &&
                         (IsFolderOrVirtualShellFolder(rawTargetPath) || IsShortcutFile(rawTargetPath))) {
                         if (settings.enableLogging) {
-                            Wh_Log(L"Middle-click target: %s (desktop=%d)", rawTargetPath.c_str(), isDesktopClick ? 1 : 0);
+                            Wh_Log(L"Middle-click target: %s (desktop=%d, ctrl=%d)",
+                                   rawTargetPath.c_str(), isDesktopClick ? 1 : 0, ctrlHeld ? 1 : 0);
                         }
                         OpenFolderInTabOrWindow(pShellWindows, pUia, settings, clickedRootHwnd, isDesktopClick,
-                                                rawTargetPath, true, false, NULL);
+                                                rawTargetPath, true, false, NULL,
+                                                NULL, ctrlHeld, true, clickPt);
                     }
                 }
                 pShellWindows->Release();
@@ -2857,8 +3441,15 @@ static void ProcessMiddleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT cli
 }
 
 static LRESULT CALLBACK MouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode >= 0 && wParam == WM_MBUTTONUP && g_swallowNextMButtonUp.exchange(false)) {
-        return 1;
+    if (nCode >= 0) {
+        if (wParam == WM_LBUTTONDOWN) {
+            g_lButtonDown.store(true);
+        } else if (wParam == WM_LBUTTONUP) {
+            g_lButtonDown.store(false);
+            g_lastLButtonUpTick.store(GetTickCount());
+        } else if (wParam == WM_MBUTTONUP && g_swallowNextMButtonUp.exchange(false)) {
+            return 1;
+        }
     }
     if (nCode >= 0 && !g_isHandling.load()) {
         MSLLHOOKSTRUCT* pStruct = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
@@ -2871,10 +3462,14 @@ static LRESULT CALLBACK MouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
                 std::wstring rootCls = GetWindowClassNameStr(rootHwnd);
                 if (rootCls == L"CabinetWClass" || rootCls == L"Progman" || rootCls == L"WorkerW") {
                     bool isDesktopClick = (rootCls == L"Progman" || rootCls == L"WorkerW");
+                    if (!isDesktopClick && g_middleClickUseNativeExplorer.load()) {
+                        return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
+                    }
                     if (!isDesktopClick || g_middleClickCaptureDesktop.load()) {
+                        bool ctrlHeld = g_ctrlBypassDeduplicate.load() && ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
                         g_isHandling.store(true);
                         g_swallowNextMButtonUp.store(true);
-                        std::thread(ProcessMiddleClick, rootHwnd, hwnd, pStruct->pt, isDesktopClick).detach();
+                        std::thread(ProcessMiddleClick, rootHwnd, hwnd, pStruct->pt, isDesktopClick, ctrlHeld).detach();
                         return 1;
                     }
                 }
@@ -2900,8 +3495,9 @@ static LRESULT CALLBACK MouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
                             return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
                         }
                         bool shiftHeld = g_shiftOpensNewWindow.load() && ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
+                        bool ctrlHeld = g_ctrlBypassDeduplicate.load() && ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
                         g_isHandling.store(true);
-                        std::thread(ProcessDoubleClick, rootHwnd, hwnd, isDesktopClick, shiftHeld).detach();
+                        std::thread(ProcessDoubleClick, rootHwnd, hwnd, pStruct->pt, isDesktopClick, shiftHeld, ctrlHeld).detach();
                         return 1;
                     }
                 }
@@ -2935,13 +3531,22 @@ static void RestoreExternalWindow(HWND hwnd, bool focusWindow) {
 static void ProcessExternalExplorerWindow(HWND newHwnd) {
     ModSettings settings = GetSettings();
     bool shiftHeld = settings.shiftOpensNewWindow && ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
+    DWORD nowTick = GetTickCount();
+    DWORD lastUp = g_lastLButtonUpTick.load();
+    bool looksLikeDraggedTab = g_lButtonDown.load() || (lastUp != 0 && (nowTick - lastUp) < 350);
 
-    if (shiftHeld) {
+    if (shiftHeld || looksLikeDraggedTab) {
+        if (settings.enableLogging && looksLikeDraggedTab) {
+            Wh_Log(L"Ignoring probable dragged-tab Explorer window %p", newHwnd);
+        }
         RestoreExternalWindow(newHwnd, settings.focusWindow);
         std::lock_guard<std::mutex> lock(g_handledExternalMutex);
         g_handledExternalHwnds.erase(newHwnd);
         return;
     }
+
+    POINT cursorPt = {0, 0};
+    bool hasCursorPt = GetCursorPos(&cursorPt) != 0;
 
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     bool redirected = false;
@@ -2953,9 +3558,9 @@ static void ProcessExternalExplorerWindow(HWND newHwnd) {
         int tabsInNewWindow = 0;
         bool foundWindow = false;
 
-        const int stepMs = 5;
-        const int maxAttempts = 160; // max 800 ms
-        for (int attempt = 0; attempt < maxAttempts && IsWindow(newHwnd); attempt++) {
+        int elapsedMs = 0;
+        int attempt = 0;
+        while (elapsedMs < 800 && IsWindow(newHwnd)) {
             tabsInNewWindow = 0;
             foundWindow = false;
             rawTargetPath.clear();
@@ -3006,18 +3611,22 @@ static void ProcessExternalExplorerWindow(HWND newHwnd) {
             if (foundWindow && (tabsInNewWindow > 1 || isHome || !rawTargetPath.empty())) {
                 break;
             }
+            int stepMs = (attempt < 30) ? 3 : 10;
             Sleep(stepMs);
+            elapsedMs += stepMs;
+            attempt++;
         }
 
         if (foundWindow && tabsInNewWindow == 1 && !isHome && !rawTargetPath.empty()) {
             bool isVirtual = IsVirtualShellFolder(rawTargetPath);
             std::wstring normalizedTarget = NormalizePath(rawTargetPath);
-            HWND targetHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, NULL, true, newHwnd);
+            HWND targetHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, NULL, true,
+                                                      newHwnd, settings.preferSameMonitor, hasCursorPt, cursorPt);
 
             bool shouldRedirect = targetHwnd != NULL &&
                                   IsFolderOrVirtualShellFolder(rawTargetPath) &&
                                   (!isVirtual || settings.includeVirtualFolders) &&
-                                  !IsPathExcluded(normalizedTarget, settings.excludedPaths, settings.excludeSubfolders);
+                                  !IsPathBlockedByFilter(normalizedTarget, settings);
 
             if (shouldRedirect && settings.maxTabsPerWindow > 0) {
                 int targetTabs = 0;
@@ -3057,7 +3666,8 @@ static void ProcessExternalExplorerWindow(HWND newHwnd) {
                     PostMessageW(newHwnd, WM_CLOSE, 0, 0);
                     redirected = true;
                     OpenFolderInTabOrWindow(pShellWindows, pUia, settings, NULL, true,
-                                            rawTargetPath, false, false, NULL, newHwnd);
+                                            rawTargetPath, false, false, NULL, newHwnd,
+                                            false, hasCursorPt, cursorPt);
                     pUia->Release();
                 }
             }
