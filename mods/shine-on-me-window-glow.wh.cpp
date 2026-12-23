@@ -684,6 +684,7 @@ Etkin pencereyi taşırken deneysel Duman, Parçacık, Enerji veya Ateş efektle
 #include <cstdint>
 #include <cstdlib>
 #include <cwchar>
+#include <vector>
 
 static constexpr wchar_t kWindowClass[] = L"WindhawkWindowGlowOverlay_01";
 static constexpr UINT_PTR kUpdateTimer = 1;
@@ -728,6 +729,263 @@ static bool g_isMovingOrSizing = false;
 static HWND g_pendingGeometryTarget = nullptr;
 static RECT g_pendingGeometryRect{};
 static unsigned g_pendingGeometryStableCount = 0;
+
+// Reuse the layered-window DIB between animation frames. The overlay thread is
+// the sole owner of these GDI objects, so no cross-thread synchronization is
+// required. The bitmap is recreated only when the target dimensions change.
+static HDC g_cachedMemoryDc = nullptr;
+static HBITMAP g_cachedBitmap = nullptr;
+static HGDIOBJ g_cachedOldBitmap = nullptr;
+static uint32_t* g_cachedPixels = nullptr;
+static int g_cachedBitmapWidth = 0;
+static int g_cachedBitmapHeight = 0;
+
+static void DestroyBitmapCache() {
+    if (g_cachedMemoryDc && g_cachedOldBitmap)
+        SelectObject(g_cachedMemoryDc, g_cachedOldBitmap);
+    if (g_cachedBitmap)
+        DeleteObject(g_cachedBitmap);
+    if (g_cachedMemoryDc)
+        DeleteDC(g_cachedMemoryDc);
+    g_cachedMemoryDc = nullptr;
+    g_cachedBitmap = nullptr;
+    g_cachedOldBitmap = nullptr;
+    g_cachedPixels = nullptr;
+    g_cachedBitmapWidth = 0;
+    g_cachedBitmapHeight = 0;
+}
+
+static bool EnsureBitmapCache(int width, int height) {
+    if (g_cachedMemoryDc && g_cachedBitmap && g_cachedPixels &&
+        g_cachedBitmapWidth == width && g_cachedBitmapHeight == height) {
+        return true;
+    }
+
+    DestroyBitmapCache();
+    HDC screenDc = GetDC(nullptr);
+    if (!screenDc)
+        return false;
+
+    HDC memoryDc = CreateCompatibleDC(screenDc);
+    if (!memoryDc) {
+        ReleaseDC(nullptr, screenDc);
+        return false;
+    }
+
+    BITMAPINFO bmi{};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = width;
+    bmi.bmiHeader.biHeight = -height;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bitmap = CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS,
+                                      &bits, nullptr, 0);
+    ReleaseDC(nullptr, screenDc);
+    if (!bitmap || !bits) {
+        if (bitmap)
+            DeleteObject(bitmap);
+        DeleteDC(memoryDc);
+        return false;
+    }
+
+    HGDIOBJ oldBitmap = SelectObject(memoryDc, bitmap);
+    if (!oldBitmap || oldBitmap == HGDI_ERROR) {
+        DeleteObject(bitmap);
+        DeleteDC(memoryDc);
+        return false;
+    }
+
+    g_cachedMemoryDc = memoryDc;
+    g_cachedBitmap = bitmap;
+    g_cachedOldBitmap = oldBitmap;
+    g_cachedPixels = static_cast<uint32_t*>(bits);
+    g_cachedBitmapWidth = width;
+    g_cachedBitmapHeight = height;
+    return true;
+}
+
+// Cache geometry-dependent pixel data separately from the animated colors.
+// Only pixels inside the glow band are stored, keeping memory proportional to
+// the window perimeter rather than the full window area.
+struct GlowPixelGeometry {
+    uint32_t pixelIndex;
+    float distance;
+    float mainWeight;
+    float along;
+};
+
+static std::vector<GlowPixelGeometry> g_glowGeometry;
+static bool g_glowGeometryValid = false;
+static int g_geometryWidth = 0;
+static int g_geometryHeight = 0;
+static int g_geometryTargetWidth = 0;
+static int g_geometryTargetHeight = 0;
+static int g_geometryGlowExtent = 0;
+static int g_geometrySoftness = 0;
+static float g_geometryCornerRadius = 0.0f;
+static bool g_geometryBottomOnly = false;
+static bool g_geometryDualColor = false;
+static float g_geometryPerimeter = 0.0f;
+
+static void DestroyGlowGeometryCache() {
+    g_glowGeometry.clear();
+    g_glowGeometry.shrink_to_fit();
+    g_glowGeometryValid = false;
+    g_geometryWidth = 0;
+    g_geometryHeight = 0;
+    g_geometryTargetWidth = 0;
+    g_geometryTargetHeight = 0;
+    g_geometryGlowExtent = 0;
+    g_geometrySoftness = 0;
+    g_geometryCornerRadius = 0.0f;
+    g_geometryBottomOnly = false;
+    g_geometryDualColor = false;
+    g_geometryPerimeter = 0.0f;
+}
+
+static bool EnsureGlowGeometryCache(int width, int height,
+                                    int targetWidth, int targetHeight,
+                                    bool bottomOnly) {
+    const float halfW = targetWidth * 0.5f;
+    const float halfH = targetHeight * 0.5f;
+    const float radius = std::min(g_cornerRadius, std::min(halfW, halfH));
+    const bool dualColor = g_dualColor && !bottomOnly;
+
+    if (g_glowGeometryValid && g_geometryWidth == width &&
+        g_geometryHeight == height &&
+        g_geometryTargetWidth == targetWidth &&
+        g_geometryTargetHeight == targetHeight &&
+        g_geometryGlowExtent == g_glowExtent &&
+        g_geometrySoftness == g_softness &&
+        g_geometryCornerRadius == radius &&
+        g_geometryBottomOnly == bottomOnly &&
+        g_geometryDualColor == dualColor) {
+        return true;
+    }
+
+    std::vector<GlowPixelGeometry> geometry;
+    const float w = static_cast<float>(targetWidth);
+    const float h = static_cast<float>(targetHeight);
+    const float r = std::min(radius, std::min(w * 0.5f, h * 0.5f));
+    const float sigma = std::max(
+        18.0f, std::max(static_cast<float>(g_glowExtent) * 1.35f,
+                        static_cast<float>(g_softness) * 4.0f));
+    const float invTwoSigmaSq = 0.5f / (sigma * sigma);
+    const float perimeter = 2.0f * (w + h);
+
+    auto pointSegmentDistance = [](float x, float y,
+                                   float x1, float y1,
+                                   float x2, float y2) {
+        const float vx = x2 - x1;
+        const float vy = y2 - y1;
+        const float lengthSq = vx * vx + vy * vy;
+        const float t = lengthSq > 0.001f
+            ? std::clamp(((x - x1) * vx + (y - y1) * vy) /
+                         lengthSq, 0.0f, 1.0f)
+            : 0.0f;
+        const float dx = x - (x1 + t * vx);
+        const float dy = y - (y1 + t * vy);
+        return sqrtf(dx * dx + dy * dy);
+    };
+
+    // The glow occupies a narrow band around the window. Reserve a conservative
+    // perimeter-based estimate, but let vector grow if a rounded corner needs it.
+    const size_t reserveCount = static_cast<size_t>(std::max(0, 2 * g_glowExtent)) *
+        static_cast<size_t>(std::max(0, 2 * (targetWidth + targetHeight) +
+                                      8 * g_glowExtent));
+    if (reserveCount <= 8u * 1024u * 1024u)
+        geometry.reserve(reserveCount);
+
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const float px = static_cast<float>(x - g_glowExtent) + 0.5f;
+            const float py = static_cast<float>(y - g_glowExtent) + 0.5f;
+            float sd = 0.0f;
+            if (bottomOnly) {
+                const float innerBand = static_cast<float>(g_glowExtent);
+                if (px < 0.0f || px >= w ||
+                    py < h - innerBand || py >= h)
+                    continue;
+                sd = h - py;
+            } else {
+                const float qx = fabsf(px - halfW) - (halfW - radius);
+                const float qy = fabsf(py - halfH) - (halfH - radius);
+                const float ox = std::max(qx, 0.0f);
+                const float oy = std::max(qy, 0.0f);
+                sd = sqrtf(ox * ox + oy * oy) +
+                     std::min(std::max(qx, qy), 0.0f) - radius;
+                if (sd < 0.0f)
+                    continue;
+            }
+            if (sd >= static_cast<float>(g_glowExtent))
+                continue;
+
+            float mainWeight = 0.0f;
+            float along = 0.0f;
+            if (dualColor) {
+                const float dTop = pointSegmentDistance(px, py, r, 0.0f, w - r, 0.0f);
+                const float dRight = pointSegmentDistance(px, py, w, r, w, h - r);
+                const float dBottom = pointSegmentDistance(px, py, w - r, h, r, h);
+                const float dLeft = pointSegmentDistance(px, py, 0.0f, h - r, 0.0f, r);
+
+                const float wt = expf(-(dTop * dTop) * invTwoSigmaSq);
+                const float wr = expf(-(dRight * dRight) * invTwoSigmaSq);
+                const float wb = expf(-(dBottom * dBottom) * invTwoSigmaSq);
+                const float wl = expf(-(dLeft * dLeft) * invTwoSigmaSq);
+                const float totalWeight = std::max(0.0001f, wt + wr + wb + wl);
+                mainWeight = (wl + wb) / totalWeight;
+
+                const float cloud =
+                    0.55f * sinf((px + py) * 0.010f + sinf((px - py) * 0.004f)) +
+                    0.30f * sinf(px * 0.006f - py * 0.008f + 1.7f) +
+                    0.15f * sinf((px + py) * 0.003f + 3.1f);
+                mainWeight = std::clamp(mainWeight + 0.035f * cloud, 0.0f, 1.0f);
+
+                const float sTop = std::clamp(px, r, w - r);
+                const float sRight = w + std::clamp(py, r, h - r);
+                const float sBottom = w + h + (w - std::clamp(px, r, w - r));
+                const float sLeft = 2.0f * w + h + (h - std::clamp(py, r, h - r));
+                const float angles[4] = {
+                    sTop / perimeter * 6.28318530718f,
+                    sRight / perimeter * 6.28318530718f,
+                    sBottom / perimeter * 6.28318530718f,
+                    sLeft / perimeter * 6.28318530718f
+                };
+                const float weights[4] = {wt, wr, wb, wl};
+                float sumSin = 0.0f;
+                float sumCos = 0.0f;
+                for (int i = 0; i < 4; ++i) {
+                    sumSin += sinf(angles[i]) * weights[i];
+                    sumCos += cosf(angles[i]) * weights[i];
+                }
+                float angle = atan2f(sumSin, sumCos);
+                if (angle < 0.0f)
+                    angle += 6.28318530718f;
+                along = angle / 6.28318530718f * perimeter;
+            }
+
+            const size_t pixelIndex = static_cast<size_t>(y) * width + x;
+            geometry.push_back({static_cast<uint32_t>(pixelIndex), sd,
+                                mainWeight, along});
+        }
+    }
+
+    g_glowGeometry.swap(geometry);
+    g_geometryWidth = width;
+    g_geometryHeight = height;
+    g_geometryTargetWidth = targetWidth;
+    g_geometryTargetHeight = targetHeight;
+    g_geometryGlowExtent = g_glowExtent;
+    g_geometrySoftness = g_softness;
+    g_geometryCornerRadius = radius;
+    g_geometryBottomOnly = bottomOnly;
+    g_geometryDualColor = dualColor;
+    g_geometryPerimeter = perimeter;
+    g_glowGeometryValid = true;
+    return true;
+}
 
 static bool ParseHexColor(PCWSTR text, BYTE* red, BYTE* green, BYTE* blue) {
     if (!text) return false;
@@ -1072,191 +1330,75 @@ static bool PaintOverlay(const RECT& target, bool bottomOnly) {
     if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
         return false;
 
+    if (!EnsureBitmapCache(width, height) ||
+        !EnsureGlowGeometryCache(width, height, targetWidth, targetHeight,
+                                 bottomOnly))
+        return false;
+
     HDC screenDc = GetDC(nullptr);
     if (!screenDc)
         return false;
-    HDC memoryDc = CreateCompatibleDC(screenDc);
-    if (!memoryDc) {
-        ReleaseDC(nullptr, screenDc);
-        return false;
-    }
-
-    BITMAPINFO bmi{};
-    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bmi.bmiHeader.biWidth = width;
-    bmi.bmiHeader.biHeight = -height; // Top-down DIB.
-    bmi.bmiHeader.biPlanes = 1;
-    bmi.bmiHeader.biBitCount = 32;
-    bmi.bmiHeader.biCompression = BI_RGB;
-    void* bits = nullptr;
-    HBITMAP bitmap = CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!bitmap || !bits) {
-        if (bitmap) DeleteObject(bitmap);
-        DeleteDC(memoryDc);
-        ReleaseDC(nullptr, screenDc);
-        return false;
-    }
-
-    HGDIOBJ oldBitmap = SelectObject(memoryDc, bitmap);
-    auto* pixels = static_cast<uint32_t*>(bits);
+    HDC memoryDc = g_cachedMemoryDc;
+    auto* pixels = g_cachedPixels;
     std::fill(pixels, pixels + static_cast<size_t>(width) * height, 0u);
 
-    const float halfW = targetWidth * 0.5f;
-    const float halfH = targetHeight * 0.5f;
-    const float radius = std::min(g_cornerRadius, std::min(halfW, halfH));
+    const bool dualColor = g_dualColor && !bottomOnly;
+    const float perimeter = g_geometryPerimeter;
+    const float flow = g_animationMode == 2
+        ? 0.5f + 0.5f * sinf(g_currentAnimationPhase) : 0.0f;
+    const float head = g_animationMode == 8 && perimeter > 0.0f
+        ? fmodf((g_currentAnimationPhase / 6.28318530718f) * perimeter,
+                perimeter)
+        : 0.0f;
 
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            const float px = static_cast<float>(x - g_glowExtent) + 0.5f;
-            const float py = static_cast<float>(y - g_glowExtent) + 0.5f;
-            float sd = 0.0f;
-            if (bottomOnly) {
-                // For maximized windows, place the glow just INSIDE the lower
-                // edge. The outside strip can be clipped or covered by the
-                // taskbar/work-area boundary (notably for File Explorer).
-                // A narrow inward strip remains visible consistently across
-                // ordinary maximized desktop windows.
-                const float innerBand = static_cast<float>(g_glowExtent);
-                if (px < 0.0f || px >= static_cast<float>(targetWidth) ||
-                    py < static_cast<float>(targetHeight) - innerBand ||
-                    py >= static_cast<float>(targetHeight))
-                    continue;
-                sd = static_cast<float>(targetHeight) - py;
-            } else {
-                const float qx = fabsf(px - halfW) - (halfW - radius);
-                const float qy = fabsf(py - halfH) - (halfH - radius);
-                const float ox = std::max(qx, 0.0f);
-                const float oy = std::max(qy, 0.0f);
-                sd = sqrtf(ox * ox + oy * oy) + std::min(std::max(qx, qy), 0.0f) - radius;
-                if (sd < 0.0f) // Keep the glow outside the window only.
-                    continue;
+    for (const GlowPixelGeometry& geometry : g_glowGeometry) {
+        const BYTE a = GlowAlpha(geometry.distance);
+        if (!a)
+            continue;
+
+        BYTE cr = g_red, cg = g_green, cb = g_blue;
+        if (dualColor) {
+            float mainWeight = geometry.mainWeight;
+            if (g_animationMode == 2) {
+                mainWeight = mainWeight * (1.0f - flow) +
+                             (1.0f - mainWeight) * flow;
             }
-            const BYTE a = GlowAlpha(sd);
-            if (!a) continue;
 
-            // UpdateLayeredWindow with AC_SRC_ALPHA requires premultiplied BGRA.
-            BYTE cr=g_red,cg=g_green,cb=g_blue;
-            if (g_dualColor && !bottomOnly) {
-                // Compute a continuous influence field from all four straight
-                // edge segments. Unlike nearest-edge selection, these weights
-                // do not switch abruptly at a corner.
-                const float w = static_cast<float>(targetWidth);
-                const float h = static_cast<float>(targetHeight);
-                const float r = std::min(radius, std::min(w * 0.5f, h * 0.5f));
+            cr = static_cast<BYTE>(g_red * mainWeight + g_red2 * (1.0f - mainWeight));
+            cg = static_cast<BYTE>(g_green * mainWeight + g_green2 * (1.0f - mainWeight));
+            cb = static_cast<BYTE>(g_blue * mainWeight + g_blue2 * (1.0f - mainWeight));
 
-                auto pointSegmentDistance = [](float x, float y,
-                                               float x1, float y1,
-                                               float x2, float y2) {
-                    const float vx = x2 - x1;
-                    const float vy = y2 - y1;
-                    const float lengthSq = vx * vx + vy * vy;
-                    const float t = lengthSq > 0.001f
-                        ? std::clamp(((x - x1) * vx + (y - y1) * vy) /
-                                     lengthSq, 0.0f, 1.0f)
-                        : 0.0f;
-                    const float dx = x - (x1 + t * vx);
-                    const float dy = y - (y1 + t * vy);
-                    return sqrtf(dx * dx + dy * dy);
-                };
-
-                // Broad Gaussian feathering makes adjacent edge colors overlap
-                // like colored haze. The scale follows glow size and softness,
-                // so the blend remains smooth with every Glow Style.
-                const float sigma = std::max(
-                    18.0f, std::max(static_cast<float>(g_glowExtent) * 1.35f,
-                                    static_cast<float>(g_softness) * 4.0f));
-                const float dTop = pointSegmentDistance(px, py, r, 0.0f, w - r, 0.0f);
-                const float dRight = pointSegmentDistance(px, py, w, r, w, h - r);
-                const float dBottom = pointSegmentDistance(px, py, w - r, h, r, h);
-                const float dLeft = pointSegmentDistance(px, py, 0.0f, h - r, 0.0f, r);
-
-                const float invTwoSigmaSq = 0.5f / (sigma * sigma);
-                const float wt = expf(-(dTop * dTop) * invTwoSigmaSq);
-                const float wr = expf(-(dRight * dRight) * invTwoSigmaSq);
-                const float wb = expf(-(dBottom * dBottom) * invTwoSigmaSq);
-                const float wl = expf(-(dLeft * dLeft) * invTwoSigmaSq);
-                const float totalWeight = std::max(0.0001f, wt + wr + wb + wl);
-
-                // Main color: left + bottom. Second color: top + right.
-                float mainWeight = (wl + wb) / totalWeight;
-
-                // A very low-amplitude, low-frequency haze variation keeps the
-                // junction organic without introducing a visible seam or band.
-                const float cloud =
-                    0.55f * sinf((px + py) * 0.010f + sinf((px - py) * 0.004f)) +
-                    0.30f * sinf(px * 0.006f - py * 0.008f + 1.7f) +
-                    0.15f * sinf((px + py) * 0.003f + 3.1f);
-                const float haze = 0.035f * cloud;
-                mainWeight = std::clamp(mainWeight + haze, 0.0f, 1.0f);
-
-                if (g_animationMode == 2) {
-                    const float flow = 0.5f + 0.5f * sinf(g_currentAnimationPhase);
-                    mainWeight = mainWeight * (1.0f - flow) +
-                                 (1.0f - mainWeight) * flow;
+            if (g_animationMode == 3) {
+                HsvToRgb(g_currentAnimationPhase / 6.28318530718f,
+                         &cr, &cg, &cb);
+            } else if (g_animationMode == 4 || g_animationMode == 5) {
+                float hue = geometry.along / std::max(1.0f, perimeter);
+                hue += g_currentAnimationPhase / 6.28318530718f;
+                if (g_animationMode == 5) {
+                    hue += 0.12f * sinf(
+                        (geometry.along / std::max(1.0f, perimeter)) *
+                        6.28318530718f * 3.0f - g_currentAnimationPhase);
                 }
-
-                cr = static_cast<BYTE>(g_red * mainWeight + g_red2 * (1.0f - mainWeight));
-                cg = static_cast<BYTE>(g_green * mainWeight + g_green2 * (1.0f - mainWeight));
-                cb = static_cast<BYTE>(g_blue * mainWeight + g_blue2 * (1.0f - mainWeight));
-
-                // Smoothly interpolate the perimeter coordinate as well. This
-                // prevents rainbow/comet animations from jumping at corners.
-                const float perimeter = 2.0f * (w + h);
-                const float sTop = std::clamp(px, r, w - r);
-                const float sRight = w + std::clamp(py, r, h - r);
-                const float sBottom = w + h + (w - std::clamp(px, r, w - r));
-                const float sLeft = 2.0f * w + h + (h - std::clamp(py, r, h - r));
-
-                const float angles[4] = {
-                    sTop / perimeter * 6.28318530718f,
-                    sRight / perimeter * 6.28318530718f,
-                    sBottom / perimeter * 6.28318530718f,
-                    sLeft / perimeter * 6.28318530718f
-                };
-                const float weights[4] = {wt, wr, wb, wl};
-                float sumSin = 0.0f;
-                float sumCos = 0.0f;
-                for (int i = 0; i < 4; ++i) {
-                    sumSin += sinf(angles[i]) * weights[i];
-                    sumCos += cosf(angles[i]) * weights[i];
-                }
-                float angle = atan2f(sumSin, sumCos);
-                if (angle < 0.0f)
-                    angle += 6.28318530718f;
-                const float along = angle / 6.28318530718f * perimeter;
-
-                if (g_animationMode == 3) {
-                    HsvToRgb(g_currentAnimationPhase / 6.28318530718f, &cr, &cg, &cb);
-                } else if (g_animationMode == 4 || g_animationMode == 5) {
-                    float hue = along / std::max(1.0f, perimeter);
-                    hue += g_currentAnimationPhase / 6.28318530718f;
-                    if (g_animationMode == 5) {
-                        hue += 0.12f * sinf(
-                            (along / std::max(1.0f, perimeter)) *
-                            6.28318530718f * 3.0f - g_currentAnimationPhase);
-                    }
-                    HsvToRgb(hue, &cr, &cg, &cb);
-                } else if (g_animationMode == 8) {
-                    const float head = fmodf(
-                        (g_currentAnimationPhase / 6.28318530718f) * perimeter,
-                        perimeter);
-                    const float delta = fabsf(along - head);
-                    const float wrapped = std::min(delta, perimeter - delta);
-                    const float tail = std::clamp(
-                        1.0f - wrapped / std::max(1.0f, perimeter * 0.16f),
-                        0.0f, 1.0f);
-                    const float mix = tail * tail;
-                    cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
-                    cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
-                    cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
-                }
+                HsvToRgb(hue, &cr, &cg, &cb);
+            } else if (g_animationMode == 8) {
+                const float delta = fabsf(geometry.along - head);
+                const float wrapped = std::min(delta, perimeter - delta);
+                const float tail = std::clamp(
+                    1.0f - wrapped / std::max(1.0f, perimeter * 0.16f),
+                    0.0f, 1.0f);
+                const float mix = tail * tail;
+                cr = static_cast<BYTE>(cr * (1.0f - mix) + 255.0f * mix);
+                cg = static_cast<BYTE>(cg * (1.0f - mix) + 255.0f * mix);
+                cb = static_cast<BYTE>(cb * (1.0f - mix) + 255.0f * mix);
             }
-            const BYTE r=static_cast<BYTE>((static_cast<unsigned>(cr)*a+127)/255);
-            const BYTE g=static_cast<BYTE>((static_cast<unsigned>(cg)*a+127)/255);
-            const BYTE b=static_cast<BYTE>((static_cast<unsigned>(cb)*a+127)/255);
-            pixels[static_cast<size_t>(y)*width+x]=(static_cast<uint32_t>(a)<<24)|
-                (static_cast<uint32_t>(r)<<16)|(static_cast<uint32_t>(g)<<8)|b;
         }
+
+        const BYTE r = static_cast<BYTE>((static_cast<unsigned>(cr) * a + 127) / 255);
+        const BYTE g = static_cast<BYTE>((static_cast<unsigned>(cg) * a + 127) / 255);
+        const BYTE b = static_cast<BYTE>((static_cast<unsigned>(cb) * a + 127) / 255);
+        pixels[geometry.pixelIndex] = (static_cast<uint32_t>(a) << 24) |
+            (static_cast<uint32_t>(r) << 16) |
+            (static_cast<uint32_t>(g) << 8) | b;
     }
 
     POINT destination{target.left - g_glowExtent, target.top - g_glowExtent};
@@ -1266,13 +1408,41 @@ static bool PaintOverlay(const RECT& target, bool bottomOnly) {
     const BOOL ok = UpdateLayeredWindow(g_overlay, screenDc, &destination, &size,
                                         memoryDc, &source, 0, &blend, ULW_ALPHA);
 
-    SelectObject(memoryDc, oldBitmap);
-    DeleteObject(bitmap);
-    DeleteDC(memoryDc);
     ReleaseDC(nullptr, screenDc);
     return ok != FALSE;
 }
 
+// Exclude borderless/full-screen windows that cover the entire monitor. A
+// normal maximized window keeps its caption style and is not filtered here.
+static bool IsFullScreenWindow(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd))
+        return false;
+
+    RECT windowRect{};
+    if (!GetWindowRect(hwnd, &windowRect))
+        return false;
+
+    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    if (!monitor)
+        return false;
+
+    MONITORINFO monitorInfo{};
+    monitorInfo.cbSize = sizeof(monitorInfo);
+    if (!GetMonitorInfoW(monitor, &monitorInfo))
+        return false;
+
+    // A captioned maximized desktop window is not treated as full-screen.
+    const LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+    if (style & WS_CAPTION)
+        return false;
+
+    constexpr LONG tolerance = 2;
+    const RECT& monitorRect = monitorInfo.rcMonitor;
+    return windowRect.left <= monitorRect.left + tolerance &&
+           windowRect.top <= monitorRect.top + tolerance &&
+           windowRect.right >= monitorRect.right - tolerance &&
+           windowRect.bottom >= monitorRect.bottom - tolerance;
+}
 
 static void UpdateGlow() {
     if (!g_overlay) return;
@@ -1313,7 +1483,7 @@ static void UpdateGlow() {
         }
     }
     target = root;
-    if (IsExcludedWindow(target)) {
+    if (IsExcludedWindow(target) || IsFullScreenWindow(target)) {
         HideOverlay();
         return;
     }
@@ -1441,15 +1611,38 @@ static DWORD WINAPI OverlayThreadProc(void*) {
     // Ensure this thread has a message queue before the creator can post WM_QUIT.
     MSG msg{};
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-    HINSTANCE instance = GetModuleHandleW(nullptr);
+    HMODULE instance = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&OverlayWndProc),
+                            &instance)) {
+        if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
+        return 1;
+    }
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = OverlayWndProc;
     wc.hInstance = instance;
     wc.lpszClassName = kWindowClass;
-    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-        if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
-        return 1;
+    const ATOM windowClassAtom = RegisterClassExW(&wc);
+    const bool registeredWindowClass = windowClassAtom != 0;
+    if (!registeredWindowClass) {
+        const DWORD error = GetLastError();
+        if (error != ERROR_CLASS_ALREADY_EXISTS) {
+            if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
+            return 1;
+        }
+
+        // Reuse an existing registration only if it belongs to this module
+        // and points to this exact window procedure. Never unregister a class
+        // that this thread did not register.
+        WNDCLASSEXW existing{};
+        existing.cbSize = sizeof(existing);
+        if (!GetClassInfoExW(instance, kWindowClass, &existing) ||
+            existing.lpfnWndProc != OverlayWndProc) {
+            if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
+            return 1;
+        }
     }
 
     g_overlay = CreateWindowExW(
@@ -1457,7 +1650,8 @@ static DWORD WINAPI OverlayThreadProc(void*) {
         kWindowClass, L"Shine On Me - Window Glow", WS_POPUP,
         0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
     if (!g_overlay) {
-        UnregisterClassW(kWindowClass, instance);
+        if (registeredWindowClass)
+            UnregisterClassW(kWindowClass, instance);
         if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
         return 1;
     }
@@ -1507,7 +1701,10 @@ static DWORD WINAPI OverlayThreadProc(void*) {
         DestroyWindow(g_overlay);
         g_overlay = nullptr;
     }
-    UnregisterClassW(kWindowClass, instance);
+    DestroyBitmapCache();
+    DestroyGlowGeometryCache();
+    if (registeredWindowClass)
+        UnregisterClassW(kWindowClass, instance);
     return 0;
 }
 
