@@ -2,7 +2,7 @@
 // @id              explorer-smart-tabs
 // @name            Explorer Smart Tabs
 // @description     Opens folders as tabs in an existing Windows 11 File Explorer window and focuses already-open tabs instead of creating duplicates.
-// @version         1.3.4
+// @version         1.4.0
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @include         explorer.exe
@@ -207,6 +207,60 @@ static bool IsFolderOrVirtualShellFolder(const std::wstring& path) {
     }
     DWORD attr = GetFileAttributesW(path.c_str());
     return (attr != INVALID_FILE_ATTRIBUTES) && ((attr & FILE_ATTRIBUTE_DIRECTORY) != 0);
+}
+
+static bool IsShortcutFile(const std::wstring& path) {
+    if (path.size() < 4) return false;
+    return ToLower(path.substr(path.size() - 4)) == L".lnk";
+}
+
+static std::wstring ResolveShortcutTarget(const std::wstring& lnkPath) {
+    if (!IsShortcutFile(lnkPath)) return L"";
+
+    IShellLinkW* pShellLink = NULL;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER,
+                                IID_IShellLinkW, (void**)&pShellLink)) || !pShellLink) {
+        return L"";
+    }
+
+    std::wstring resolved;
+    IPersistFile* pPersistFile = NULL;
+    if (SUCCEEDED(pShellLink->QueryInterface(IID_IPersistFile, (void**)&pPersistFile)) && pPersistFile) {
+        if (SUCCEEDED(pPersistFile->Load(lnkPath.c_str(), STGM_READ))) {
+            wchar_t targetBuf[MAX_PATH * 4] = {};
+            if (SUCCEEDED(pShellLink->GetPath(targetBuf, static_cast<int>(std::size(targetBuf)), NULL, SLGP_RAWPATH)) &&
+                targetBuf[0] != L'\0') {
+                resolved = targetBuf;
+            } else if (SUCCEEDED(pShellLink->GetPath(targetBuf, static_cast<int>(std::size(targetBuf)), NULL, SLGP_UNCPRIORITY)) &&
+                       targetBuf[0] != L'\0') {
+                resolved = targetBuf;
+            }
+
+            if (resolved.empty()) {
+                PIDLIST_ABSOLUTE pidl = NULL;
+                if (SUCCEEDED(pShellLink->GetIDList(&pidl)) && pidl) {
+                    PWSTR parsingName = NULL;
+                    if (SUCCEEDED(SHGetNameFromIDList(pidl, SIGDN_DESKTOPABSOLUTEPARSING, &parsingName)) && parsingName) {
+                        resolved = parsingName;
+                        CoTaskMemFree(parsingName);
+                    }
+                    CoTaskMemFree(pidl);
+                }
+            }
+        }
+        pPersistFile->Release();
+    }
+    pShellLink->Release();
+
+    if (!resolved.empty() && resolved.find(L'%') != std::wstring::npos) {
+        wchar_t expanded[MAX_PATH * 4] = {};
+        DWORD len = ExpandEnvironmentStringsW(resolved.c_str(), expanded, static_cast<DWORD>(std::size(expanded)));
+        if (len > 0 && len < std::size(expanded)) {
+            resolved = expanded;
+        }
+    }
+
+    return resolved;
 }
 
 static bool IsPathExcluded(const std::wstring& normalizedPath,
@@ -1140,9 +1194,25 @@ static void LaunchNewExplorerWindow(IShellWindows* pShellWindows, const std::wst
 
 static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation* pUia,
                                     const ModSettings& settings, HWND clickedRootHwnd,
-                                    bool isDesktopClick, const std::wstring& rawTargetPath,
+                                    bool isDesktopClick, const std::wstring& rawInputPath,
                                     bool isMiddleClick, bool shiftHeld,
                                     IWebBrowser2* pClickedBrowser) {
+    std::wstring rawTargetPath = rawInputPath;
+    if (IsShortcutFile(rawInputPath)) {
+        std::wstring resolved = ResolveShortcutTarget(rawInputPath);
+        if (!resolved.empty() && IsFolderOrVirtualShellFolder(resolved)) {
+            if (settings.enableLogging) {
+                Wh_Log(L"Resolved shortcut: %s -> %s", rawInputPath.c_str(), resolved.c_str());
+            }
+            rawTargetPath = resolved;
+        } else {
+            if (!isMiddleClick) {
+                ShellExecuteW(NULL, L"open", rawInputPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
+            }
+            return;
+        }
+    }
+
     bool isVirtual = IsVirtualShellFolder(rawTargetPath);
     std::wstring navTarget = ConvertToNavigableTarget(rawTargetPath);
     std::wstring normalizedTarget = NormalizePath(rawTargetPath);
@@ -1418,7 +1488,8 @@ static void ProcessMiddleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT cli
                     std::wstring rawTargetPath = GetItemPathByNameFromWebBrowser(pSourceBrowser, itemName);
                     pSourceBrowser->Release();
 
-                    if (!rawTargetPath.empty() && IsFolderOrVirtualShellFolder(rawTargetPath)) {
+                    if (!rawTargetPath.empty() &&
+                        (IsFolderOrVirtualShellFolder(rawTargetPath) || IsShortcutFile(rawTargetPath))) {
                         if (settings.enableLogging) {
                             Wh_Log(L"Middle-click target: %s (desktop=%d)", rawTargetPath.c_str(), isDesktopClick ? 1 : 0);
                         }
