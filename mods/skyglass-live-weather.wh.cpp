@@ -6061,8 +6061,7 @@ struct TaskbarState {
 
     winrt::event_token renderingToken{};
     bool rendering = false;
-    DispatcherTimer timer{nullptr};
-    int timerFps = 0;
+    int fps = 0;
     double lastFrame = 0, lastTick = 0;
     uint32_t seenVersion = ~0u;  // "nothing seen yet": even version 0 shows "Loading…"
     WeatherData data;
@@ -6086,7 +6085,6 @@ struct TaskbarState {
     bool capShown = true;
     bool loggedVertical = false;
     winrt::event_token deviceReplacedToken{};
-    double nextFrame = 0;
     bool paused = false;
     bool saver = false;      // energy saver: the sky behind the icons stands still (redrawn every 2 s), only the capsule is animated
     double lastSaverSky = 0; // ms of the last sky redraw in energy saver
@@ -6388,7 +6386,9 @@ static bool TaskbarSlidAway(HWND taskbar) {
     return vis.bottom - vis.top < 6;
 }
 
-// Timer rate comes from settings; "auto" = 60 fps on AC power, 30 on battery.
+static std::atomic<int> g_paceFps{2};  // the highest rate among the taskbars
+
+// Frame rate comes from settings; "auto" = 60 fps on AC power, 30 on battery.
 // Windows energy saver: the sky behind the icons stands still (it stays as the
 // backing of the text on the taskbar), only the capsule animates. Taskbar not visible (screen off or covered by a fullscreen window):
 // no drawing, two checks per second.
@@ -6431,13 +6431,12 @@ static void SyncTimer() {
         LOG(L"taskbar %s %s", paused ? L"hidden, animation paused:" : L"visible, animation resumed", paused ? (g_displayOff ? L"display off" : cls) : L"");
     }
     if (paused) fps = 2;
-    if (s.timer && s.timerFps != fps) {
+    if (s.fps != fps) {
         if (!paused) LOG(L"taskbar animation %d fps (%s)", fps, battery ? L"battery" : L"power");
-        s.timerFps = fps;
-        // The Windows timer fires in 15.6 ms steps and rounds the interval up:
-        // 16 ms becomes 31 (32 fps), 33 ms becomes 47 (21 fps). So we tick
-        // twice as often as needed and draw only once 0.6 of the period has passed (OnRendering).
-        s.timer.Interval(std::chrono::milliseconds(std::max(1, 500 / fps)));
+        s.fps = fps;
+        int most = 2;
+        for (auto& b : g_bars) most = std::max(most, b->fps);
+        g_paceFps = most;
     }
 }
 
@@ -6497,10 +6496,7 @@ static int g_frameCount = 0;
 static void OnRendering() {
     auto& s = *g_tb;
     if (!s.injected || g_unloading) return;
-    if (!IsWindow(s.taskbar)) {  // monitor unplugged: EnsureInjected cleans up
-        s.timer.Stop();
-        return;
-    }
+    if (!IsWindow(s.taskbar)) return;  // monitor unplugged: EnsureInjected cleans up
     double now = MonoMs();
     if (now - s.lastVisCheck > 500) {
         s.lastVisCheck = now;
@@ -6510,16 +6506,13 @@ static void OnRendering() {
     if (g_frameCount < 3)
         LOG(L"frame %d: cap %.0fx%.0f@%.2f sky %.0fx%.0f data %d", g_frameCount, s.cap.w, s.cap.h, s.cap.scale, s.sky.w, s.sky.h, (int)s.data.valid);
     g_frameCount++;
-    // Scheduled frames: the next one comes exactly one period after the scheduled time,
-    // not the actual one, so the average rate is accurate at any timer granularity.
-    double period = 1000.0 / std::max(1, s.timerFps);
-    if (now + 2 < s.nextFrame) return;
-    s.nextFrame = now - s.nextFrame > period ? now + period : s.nextFrame + period;
     double dt = std::min(0.05, (now - s.lastFrame) / 1000.0);
     if (s.lastFrame == 0) dt = 1 / 30.0;
     s.lastFrame = now;
-    static double perfMs = 0;
-    static int perfFrames = 0, perfGrad = 0;
+    static double perfMs = 0, perfStart = 0;
+    static int perfFrames = 0, perfGrad = 0, perfLate = 0;
+    if (!perfFrames) perfStart = now;
+    if (dt * s.fps > 1.45) perfLate++;
     LARGE_INTEGER q0, q1, qf;
     QueryPerformanceCounter(&q0);
     int gr0 = g_gradientCount.load();
@@ -6533,9 +6526,9 @@ static void OnRendering() {
             perfMs += (q1.QuadPart - q0.QuadPart) * 1000.0 / qf.QuadPart;
             perfGrad += g_gradientCount.load() - gr0;
             if (++perfFrames == 300) {
-                if (g_perfLog) LOG(L"taskbar perf: %.2f ms, gradients %.1f per frame", perfMs / 300, perfGrad / 300.0);
+                if (g_perfLog) LOG(L"taskbar perf: %.1f fps, late frames %d of 300, %.2f ms, gradients %.1f per frame", 300000 / (MonoMs() - perfStart), perfLate, perfMs / 300, perfGrad / 300.0);
                 perfMs = 0;
-                perfFrames = perfGrad = 0;
+                perfFrames = perfGrad = perfLate = 0;
             }
         }
     } perfLog{q0, gr0};
@@ -6749,10 +6742,6 @@ static void RemoveInjected() {
         Media::CompositionTarget::Rendering(s.renderingToken);
         s.rendering = false;
     }
-    if (s.timer) {
-        s.timer.Stop();
-        s.timer = nullptr;
-    }
     // Re-injection creates a new graphics device: drop the old handler (also on unload).
     if (s.graphics && s.deviceReplacedToken) s.graphics.RenderingDeviceReplaced(s.deviceReplacedToken);
     s.deviceReplacedToken = {};
@@ -6904,21 +6893,70 @@ static void EnsureBar(HWND taskbar) {
     s.seenVersion = ~0u;
     s.lastSkyCalc = 0;
     s.lastLightCalc = 0;
-    // Frames come from a dispatcher timer at the rate from settings. Not CompositionTarget::Rendering:
-    // subscribing to it makes the taskbar XAML run at the display refresh rate
-    // (up to 240 Hz), while we draw via Composition and don't need XAML frames.
-    if (!s.timer) {
-        s.timer = DispatcherTimer();
-        s.timerFps = 0;
-        s.timer.Interval(std::chrono::milliseconds(33));
-        // An exception from a XAML handler crashes Explorer (stowed exception).
-        s.timer.Tick([bar](auto&&, auto&&) { Guard(L"tick", [&] { ForBar(bar, OnRendering); }); });
-        s.timer.Start();
-        SyncTimer();  // the actual rate, from settings and power source
-    }
+    s.fps = 0;
+    SyncTimer();  // the rate, from settings and power source
     s.injected = true;
     ClearStage();
     LOG(L"injected into %s taskbar (sky behind icons: %d)", IsSecondary(taskbar) ? L"another monitor's" : L"the main", (int)(bool)s.sky.anchor);
+}
+
+// Frame clock of all taskbars. A XAML timer fires in steps of 15.6 ms, so at 60 fps
+// every fourth frame came late and moving things jerked. A high-resolution timer on
+// its own thread posts "draw" to a message window on the taskbar thread instead.
+// Not CompositionTarget::Rendering: subscribing to it makes the taskbar XAML run at the
+// display refresh rate (up to 300 Hz), while we draw via Composition and don't need XAML frames.
+static const wchar_t kPaceClass[] = L"SkyglassFrameClock";
+static std::atomic<HWND> g_paceWindow{nullptr};  // lives on the taskbar thread
+static std::atomic<bool> g_pacePosted{false};    // a busy taskbar gets one message, not a queue of them
+static HANDLE g_paceStop = nullptr;
+[[clang::no_destroy]] static std::thread g_paceThread;
+
+static LRESULT CALLBACK PaceProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m != WM_APP) return DefWindowProcW(h, m, w, l);
+    g_pacePosted = false;
+    // An exception from here would crash Explorer.
+    Guard(L"tick", [] {
+        std::vector<TaskbarState*> bars;
+        for (auto& b : g_bars) bars.push_back(b.get());
+        for (auto* b : bars) ForBar(b, [] { Guard(L"tick", OnRendering); });
+    });
+    return 0;
+}
+
+static void PaceThread() {
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /*CREATE_WAITABLE_TIMER_HIGH_RESOLUTION*/, TIMER_ALL_ACCESS);
+    if (!timer) timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
+    HANDLE waits[] = {g_paceStop, timer};
+    double next = MonoMs();
+    for (;;) {
+        // Each frame is one period after the scheduled time of the last one, so delays don't add up.
+        double now = MonoMs();
+        next = std::max(next + 1000.0 / g_paceFps, now + 1);
+        LARGE_INTEGER due;
+        due.QuadPart = -(LONGLONG)((next - now) * 10000);
+        SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+        if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) break;
+        if (!g_pacePosted.exchange(true) && !PostMessageW(g_paceWindow, WM_APP, 0, 0)) g_pacePosted = false;
+    }
+    CloseHandle(timer);
+}
+
+static HMODULE ModInstance() {
+    HMODULE mod = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&PaceProc, &mod);
+    return mod;
+}
+
+// Taskbar thread.
+static void EnsurePaceWindow() {
+    if (IsWindow(g_paceWindow)) return;
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = PaceProc;
+    wc.hInstance = ModInstance();
+    wc.lpszClassName = kPaceClass;
+    RegisterClassW(&wc);
+    g_pacePosted = false;
+    g_paceWindow = CreateWindowExW(0, kPaceClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
 }
 
 // Every taskbar there is now gets the weather; the state of vanished ones is dropped. Taskbar thread.
@@ -6933,6 +6971,7 @@ static void EnsureInjected() {
         ForBar(bar, RemoveInjected);
         g_bars.erase(g_bars.begin() + i);
     }
+    EnsurePaceWindow();
     for (HWND h : found) {
         TaskbarState* bar = nullptr;
         for (auto& b : g_bars)
@@ -6968,6 +7007,10 @@ static void InjectorThread() {
                 WatchDisplayState(true);
             }
             RunOnWindowThread(tb, [] { Guard(L"EnsureInjected", [] { EnsureInjected(); }); });
+            if (g_paceWindow && !g_paceThread.joinable()) {
+                g_paceStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+                g_paceThread = std::thread(PaceThread);
+            }
         }
         std::unique_lock lk(g_injectorWakeMutex);
         g_injectorWake.wait_for(lk, std::chrono::seconds(3), [] { return g_injectorStop.load(); });
@@ -6986,13 +7029,22 @@ static void StopInjector() {
     }
     g_injectorWake.notify_all();
     if (g_injectorThread.joinable()) g_injectorThread.join();
+    if (g_paceThread.joinable()) {
+        SetEvent(g_paceStop);
+        g_paceThread.join();
+        CloseHandle(g_paceStop);
+        g_paceStop = nullptr;
+    }
     if (HWND tb = FindTaskbarWindow()) {
         // Everything created on the taskbar thread is released there too: during
         // DLL unload, destructors run under the loader lock, and releasing
         // composition objects from there hangs the Windhawk engine.
-        // If that didn't get through (taskbar busy), retry: a timer left
-        // ticking into an unloaded DLL is guaranteed to crash Explorer.
+        // If that didn't get through (taskbar busy), retry: a window left
+        // calling into an unloaded DLL is guaranteed to crash Explorer.
         auto release = [] {
+            // Goes together with its posted messages.
+            if (HWND w = g_paceWindow.exchange(nullptr)) DestroyWindow(w);
+            UnregisterClassW(kPaceClass, ModInstance());
             for (auto& b : g_bars) ForBar(b.get(), [] { Guard(L"RemoveInjected", [] { RemoveInjected(); }); });
             Guard(L"release", [] {
                 g_bars.clear();  // everything else, here on the taskbar thread
