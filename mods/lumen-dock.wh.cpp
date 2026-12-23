@@ -59,8 +59,8 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
 - **WhatsApp photos (off by default).** With "Load WhatsApp contact photos from the internet" on, the photo of a notification from the official WhatsApp app is requested over HTTPS from *.whatsapp.net (the address WhatsApp put in the notification), through your system proxy, each time that notification is drawn.
 - **Windows banners (off by default).** With "Hide Windows' own banners for apps" on, Lumen turns off "Show notification banners" for non-system apps in Windows Settings, so only Lumen's banner shows. The original values are kept in the mod's storage and put back when the option is turned off, the dock closes or the mod is disabled. If both Lumen processes are killed, or the mod is removed while Explorer is not running, the banners may stay off: turn them on again in Settings > System > Notifications.
 - **Moving Windows banners off the screen (off by default).** With "Move Windows' banners off the screen" on, while Lumen shows a banner, the Windows banner for the same notification is moved off the screen. No setting is changed, so nothing stays behind if Lumen stops.
-- **Calendar (off by default).** The iCal link you paste is kept in the mod's storage and never written to the log. With the calendar widget on, Lumen reads that link over HTTPS (or HTTP if the link says so), through your system proxy, when the dock starts, when you open the calendar and about every 30 minutes. Remove the link from the calendar panel.
-- **Weather (off by default).** With the weather widget on, the city you type is sent to geocoding-api.open-meteo.com once to find its coordinates (kept in the mod's storage), and those coordinates are sent to api.open-meteo.com over HTTPS, through your system proxy, when the dock starts, when you open the weather and about every 30 minutes.
+- **Calendar (off by default).** The iCal link you paste is kept in the mod's storage and never written to the log. With the calendar widget on, Lumen reads that link over HTTPS (or HTTP if the link says so), through your system proxy, following the redirects the server sends, when the dock starts, when you open the calendar and about every 30 minutes (every 5 minutes while a read keeps failing). Remove the link from the calendar panel.
+- **Weather (off by default).** With the weather widget on, the city you type is sent to geocoding-api.open-meteo.com once to find its coordinates (kept in the mod's storage), and those coordinates are sent to api.open-meteo.com over HTTPS, through your system proxy, when the dock starts, when you open the weather and about every 30 minutes (every 5 minutes while a read keeps failing).
 */
 // ==/WindhawkModReadme==
 
@@ -6803,7 +6803,7 @@ int g_monthOffset = 0;
 bool g_seeking = false;
 float g_seekFrac = 0;
 D2D1_RECT_F
-    g_seekTrack{};  // where the seek bar's thumb travels (window coordinates)
+g_seekTrack{};  // where the seek bar's thumb travels (window coordinates)
 std::vector<PanelHitRect> g_panelHits;
 
 void AddHit(const D2D1_RECT_F& rect, int id) {
@@ -11652,12 +11652,17 @@ void Start() {
     job.release();
 }
 
-// The city's coordinates from the last search:
-// "city\nname\nlatitude\nlongitude".
+// The city's coordinates from the last search: city, name, latitude and
+// longitude, split by U+001F (portable Windhawk keeps its storage in an INI
+// file, which can't hold line breaks). 0.0.1 split them by line breaks: still
+// read, so a place kept then isn't looked up again.
+constexpr wchar_t kPlaceSep = L'\x1f';
 void LoadPlace() {
     wchar_t buffer[1024] = L"";
     Wh_GetStringValue(kPlaceValue, buffer, ARRAYSIZE(buffer));
-    auto parts = cal::Split(buffer, L'\n');
+    auto parts = cal::Split(buffer, kPlaceSep);
+    if (parts.size() != 4)
+        parts = cal::Split(buffer, L'\n');
     g_place = {};
     if (parts.size() == 4 && parts[0] == g_settings.weatherCity &&
         !parts[1].empty()) {
@@ -11669,10 +11674,12 @@ void LoadPlace() {
     }
 }
 void SavePlace() {
-    wchar_t text[1024];
-    swprintf_s(text, L"%s\n%s\n%.5f\n%.5f", g_place.query.c_str(),
-               g_place.name.c_str(), g_place.lat, g_place.lon);
-    if (!Wh_SetStringValue(kPlaceValue, text))
+    wchar_t lat[32], lon[32];
+    swprintf_s(lat, L"%.5f", g_place.lat);
+    swprintf_s(lon, L"%.5f", g_place.lon);
+    std::wstring text = g_place.query + kPlaceSep + g_place.name + kPlaceSep +
+                        lat + kPlaceSep + lon;
+    if (!Wh_SetStringValue(kPlaceValue, text.c_str()))
         Wh_Log(L"Weather: could not keep the city's coordinates");
 }
 
