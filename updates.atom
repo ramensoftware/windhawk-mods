@@ -2,12 +2,58 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-23T15:02:31.000Z</updated>
+    <updated>2026-12-23T19:04:10.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Refined Quick Settings, Sound & Separate Tray Icons 1.0.0]]></title>
+        <id>https://windhawk.net/mods/refined-quick-settings-and-sound#639ad9627325dc2864cea9b20cc9c1d244bb54c8</id>
+        <link href="https://windhawk.net/mods/refined-quick-settings-and-sound"/>
+        <updated>2026-12-23T19:04:10.000Z</updated>
+        <content type="html"><![CDATA[<h3>What's new</h3>
+<ul>
+<li>Open Sound, Bluetooth devices, available networks and Quick Settings from separate tray buttons. The active button stays highlighted. Click it again to close its panel. On devices with a battery, its button opens power settings.</li>
+<li>Drag tray buttons to reorder them. Release to save or press Esc to cancel.</li>
+<li>Hide the media widget above Quick Settings while playback continues.</li>
+</ul>
+<h3>What's changed</h3>
+<ul>
+<li>Opening Sound from the tray uses a single slide-up animation. Navigation inside Quick Settings keeps the usual horizontal transition.</li>
+<li>Sound loads audio devices as the panel opens and defers loading app controls while the mixer is collapsed.</li>
+<li>The speaker icon stays centered across volume levels in Quick Settings, Sound and the tray.</li>
+<li>Display settings appears beside the brightness slider or in the Settings row when the slider has no display button. Four additional shortcuts are customizable.</li>
+<li>The defaults now include separate tray buttons, middle-click to mute, three rows of pill-shaped tiles, rounded Sound selectors and a hidden media widget. Ethernet uses its Windows icon by default.</li>
+</ul>
+<h3>What's fixed</h3>
+<ul>
+<li>Quick Settings could briefly show two rows of tiles on first open before applying the configured row count.</li>
+<li>Sound could jump in height while opening.</li>
+<li>Repeatedly opening Sound could leave old device menus in memory.</li>
+</ul>
+]]></content>
+        <author>
+            <name>HeyOkay</name>
+            <uri>https://github.com/HeyOkay</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Outlook Refined 0.12.4]]></title>
+        <id>https://windhawk.net/mods/outlook-refined#3f7d59ce62d9ea2d75943eae80fa49c701a36e02</id>
+        <link href="https://windhawk.net/mods/outlook-refined"/>
+        <updated>2026-12-23T19:04:05.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>18 skins for the new Outlook, the same as in Skins for Office, recoloring the whole window. Pick one from the new Skins tab on the ribbon, or with the new Skin setting. Each skin has a light and a dark version that follows Outlook's own mode, and the skin reaches the Settings and popped-out compose windows.</li>
+<li>Outlook's Moved to and Deleted notices are no longer cut off by the reading pane.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Dialog Modernizer 1.0]]></title>
         <id>https://windhawk.net/mods/dialog-modernizer#d438983475b8393be2f219951be06b401eb19bcd</id>
@@ -1107,51 +1153,6 @@ Start-Process &quot;$env:windir\SystemApps\Microsoft.Windows.StartMenuExperience
         <author>
             <name>akilluminati47</name>
             <uri>https://github.com/akilluminati47</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Command Bar 1.4.0]]></title>
-        <id>https://windhawk.net/mods/explorer-command-bar#5333b4646a24c7ddc30130e513700a8f338b820d</id>
-        <link href="https://windhawk.net/mods/explorer-command-bar"/>
-        <updated>2026-12-22T19:02:28.000Z</updated>
-        <content type="html"><![CDATA[<h3>New</h3>
-<ul>
-<li>Place your own buttons and menus, and the settings item, between File Explorer's built-in buttons, by dragging them in the settings window preview or in the Built-in button order setting, e.g. <code>new, item1 | cut, copy, paste, rename, share, delete | sort, view</code></li>
-<li>Internal commands: <code>internal:ViewExtraLargeIcons</code>, <code>internal:ViewLargeIcons</code>, <code>internal:ViewMediumIcons</code> and <code>internal:ViewSmallIcons</code>, with File Explorer's own icons</li>
-</ul>
-<h3>Changed</h3>
-<ul>
-<li>Move left / Move right in the settings window move items among the built-in buttons too</li>
-<li>Reset order puts your items back after the built-in buttons</li>
-<li>The settings window preview no longer resizes when the command bar doesn't fit</li>
-<li>Readme and setting descriptions updated with the new features</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>Dragging a built-in button such as New back before the separator next to it in the settings window</li>
-<li>An item placed after View no longer moves after the built-in buttons when other items are reordered in the settings window</li>
-<li>An empty item no longer shifts which items are placed among the built-in buttons</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanRotaru</name>
-            <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Win+V Panel Tweaks 1.6.0]]></title>
-        <id>https://windhawk.net/mods/winv-panel-tweaks#7501fad701f00a4375c5f3387e65e603329f20da</id>
-        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
-        <updated>2026-12-22T18:00:57.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New &quot;Panel position&quot; setting: &quot;Center of the screen&quot; opens the panel in the middle of the screen, like a command palette, instead of next to the text cursor.</li>
-<li>With &quot;Scale content with the panel&quot; off, the content keeps its normal scale from the first time the panel opens, not only after the next resize.</li>
-<li>When all five other tabs are hidden, the tab row is hidden too while Clipboard is shown, so the list moves up. Win+. still opens Emoji and shows the row.</li>
-</ul>
-]]></content>
-        <author>
-            <name>jayll1303</name>
-            <uri>https://github.com/jayll1303</uri>
         </author>
     </entry>
 </feed>

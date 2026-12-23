@@ -1,3 +1,25 @@
+## 1.0.0 ([Dec 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/639ad9627325dc2864cea9b20cc9c1d244bb54c8/mods/refined-quick-settings-and-sound.wh.cpp))
+
+### What's new
+
+* Open Sound, Bluetooth devices, available networks and Quick Settings from separate tray buttons. The active button stays highlighted. Click it again to close its panel. On devices with a battery, its button opens power settings.
+* Drag tray buttons to reorder them. Release to save or press Esc to cancel.
+* Hide the media widget above Quick Settings while playback continues.
+
+### What's changed
+
+* Opening Sound from the tray uses a single slide-up animation. Navigation inside Quick Settings keeps the usual horizontal transition.
+* Sound loads audio devices as the panel opens and defers loading app controls while the mixer is collapsed.
+* The speaker icon stays centered across volume levels in Quick Settings, Sound and the tray.
+* Display settings appears beside the brightness slider or in the Settings row when the slider has no display button. Four additional shortcuts are customizable.
+* The defaults now include separate tray buttons, middle-click to mute, three rows of pill-shaped tiles, rounded Sound selectors and a hidden media widget. Ethernet uses its Windows icon by default.
+
+### What's fixed
+
+* Quick Settings could briefly show two rows of tiles on first open before applying the configured row count.
+* Sound could jump in height while opening.
+* Repeatedly opening Sound could leave old device menus in memory.
+
 ## 0.9.13 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9571117e2fec50ccaaa10d6ad6d2a4641d6a0a25/mods/refined-quick-settings-and-sound.wh.cpp))
 
 * Add configurable Quick Settings shortcuts, tile rows, and pill-shaped tiles and Sound selectors.

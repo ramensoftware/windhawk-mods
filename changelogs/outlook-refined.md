@@ -1,3 +1,8 @@
+## 0.12.4 ([Dec 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3f7d59ce62d9ea2d75943eae80fa49c701a36e02/mods/outlook-refined.wh.cpp))
+
+* 18 skins for the new Outlook, the same as in Skins for Office, recoloring the whole window. Pick one from the new Skins tab on the ribbon, or with the new Skin setting. Each skin has a light and a dark version that follows Outlook's own mode, and the skin reaches the Settings and popped-out compose windows.
+* Outlook's Moved to and Deleted notices are no longer cut off by the reading pane.
+
 ## 0.10.0 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5e9dbbe49db55251a0e896cf78b6468999abca2a/mods/outlook-refined.wh.cpp))
 
 * Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message; where the organization blocks moving items between accounts, the new message gets the recipients, subject and text written so far. New setting: Switch From in place.

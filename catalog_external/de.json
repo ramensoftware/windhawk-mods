@@ -1642,6 +1642,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
       }
     },
+    "explorer-nav-pane-folder-sizes": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798052964627,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798052964627,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "NadafMM",
+        "compilerOptions": "-lole32 -lshell32 -lcomctl32 -lgdi32 -luser32",
+        "description": "Shows folder sizes and drive space in File Explorer's navigation pane. Uses the Everything search app for instant sizes if installed, otherwise scans folders in the background.",
+        "github": "https://github.com/NadafMM",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer Navigation Pane Folder Sizes",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8994",
+      "source": {
+        "sha256": "65fcf87dbebdd4f1d75030a4f4240337009b4ee9b11199be9e27af664792aba0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d7249804f047ad7dd474c2df051c53097e2df1b2/mods/explorer-nav-pane-folder-sizes.wh.cpp"
+      }
+    },
     "explorer-status-bar-file-info": {
       "details": {
         "defaultSorting": 36,
@@ -3318,6 +3350,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/970bf3716cfc4d65fe9fc71c66781a17b8662b4a/mods/start-shutdown-timers.wh.cpp"
       }
     },
+    "startup-process-manager-taskbar-badge": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798052964627,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798052964627,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "caotu2005",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32",
+        "description": "Companion Windows 11 taskbar badge for Startup Process Manager. Displays live running process count and total RAM beside the clock with a native WinUI 3 right-click menu.",
+        "github": "https://github.com/caotu2005",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Startup Process Manager — Taskbar Badge",
+        "version": "2.0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9113",
+      "source": {
+        "sha256": "d15da6f5a4736f5ab0ae19696a2009839ef3e4b3dbb3762497c3ff48c0467f71",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d20179fdb1c78990829bd3f1c65dab00dcc233ca/mods/startup-process-manager-taskbar-badge.wh.cpp"
+      }
+    },
     "swipe-for-10start": {
       "details": {
         "defaultSorting": 0,
@@ -4067,7 +4130,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1797789995788,
+        "updated": 1798052964627,
         "users": 4
       },
       "metadata": {
@@ -4084,12 +4147,12 @@
         ],
         "license": "MIT",
         "name": "Tray Order Lock",
-        "version": "0.4.2"
+        "version": "0.4.3"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8760",
       "source": {
-        "sha256": "75a3cb1fe10380095259ff0e59ba2afbfe5216c5c840c0aeef9fc63aa2eb179d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/63a770358cd43289b0daa15b4acee34328190493/mods/tray-order-lock.wh.cpp"
+        "sha256": "e4d9bcd53d927b189baf556f9df6bd2f8ca478c9048f3f12ff712eb5e5fee982",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ac9fd49ee8a232fffaff9a25e9557430f7d9db4d/mods/tray-order-lock.wh.cpp"
       }
     },
     "ultimate-minimize-animation": {

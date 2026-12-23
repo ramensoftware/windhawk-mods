@@ -5115,7 +5115,7 @@
         "rating": 9,
         "ratingBreakdown": [16, 9, 7, 26, 211],
         "ratingUsers": 269,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": -1.5277172159024246,
         "updated": 1792602093000,
         "users": 24955
@@ -16070,7 +16070,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797494539000,
+        "updated": 1798052645000,
         "users": 69
       },
       "metadata": {
@@ -16079,7 +16079,7 @@
         ],
         "author": "Analytic Endeavors",
         "compilerOptions": "-lole32 -loleaut32 -lurlmon -lbcrypt",
-        "description": "Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, and a print layout",
+        "description": "Restyles new Outlook: 18 skins, favorites groups, per-account compose buttons, folder colors, a resizable pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, print layout",
         "github": "https://github.com/ae-reid-havens",
         "homepage": "https://analyticendeavors.com/",
         "include": [
@@ -16087,7 +16087,7 @@
         ],
         "license": "MIT",
         "name": "Outlook Refined",
-        "version": "0.10.0"
+        "version": "0.12.4"
       }
     },
     "overhaulded-alt-tab": {
@@ -17655,7 +17655,7 @@
         "ratingUsers": 57,
         "reviews": 0,
         "trendingSorting": 0.3790195825959332,
-        "updated": 1796410969000,
+        "updated": 1798052650000,
         "users": 1683
       },
       "metadata": {
@@ -17663,8 +17663,8 @@
           "x86-64"
         ],
         "author": "HeyOkay",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lcomctl32 -lole32 -loleaut32 -lruntimeobject -liphlpapi -lshlwapi -lshell32 -lpowrprof -luuid",
-        "description": "Más opciones para la configuración rápida y acceso directo a los ajustes de sonido",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lcomctl32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -liphlpapi -lshlwapi -lshell32 -lpowrprof -luuid",
+        "description": "Personaliza la configuración rápida y el mezclador de volumen. Abre Sonido, Bluetooth y las redes desde iconos independientes que puedes reordenar.",
         "github": "https://github.com/HeyOkay",
         "homepage": "https://github.com/HeyOkay/Refined-Quick-Settings-and-Sound",
         "include": [
@@ -17672,11 +17672,11 @@
           "ShellHost.exe"
         ],
         "license": "GPL-3.0-only",
-        "name": "Refined Quick Settings and Sound",
-        "version": "0.9.13"
+        "name": "Refined Quick Settings, Sound & Separate Tray Icons",
+        "version": "1.0.0"
       },
       "metadataEnglish": {
-        "description": "More options for Quick Settings and direct access to sound settings"
+        "description": "Customize Quick Settings and the volume mixer. Open Sound, Bluetooth and networks from separate, reorderable tray icons."
       }
     },
     "regedit-auto-trim-whitespace-on-navigation-bar": {
