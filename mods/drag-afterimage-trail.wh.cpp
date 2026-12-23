@@ -22,12 +22,15 @@
 Leaves a fading afterimage trail behind icons and files while they are dragged,
 matching the Pointer Afterimage Motion Blur trail.
 
+![Drag Afterimage Trail preview](https://raw.githubusercontent.com/yassenrf/windhawk-mod-previews/main/drag-afterimage-trail.png)
+
 ## Features
 - Captures the real drag picture and draws fading copies along its recent path.
 - Works across the desktop, File Explorer, RustyFiles and any other app that
   uses the Windows drag image helper (Discord, browsers, etc.).
-- Optionally hides the real dragged item during very fast movement so only the
-  trail shows, then restores it when you slow down or stop.
+- Optionally hides the real dragged item during very fast movement and shows
+  the trail with a crisp copy of the item in its place, then restores the real
+  item when you slow down or stop.
 
 ## Credits
 Created by NovaTweaking: https://linktr.ee/NovaTweaking
