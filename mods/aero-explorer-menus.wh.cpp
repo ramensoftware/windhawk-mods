@@ -3,7 +3,7 @@
 // @name            Aero Explorer Menus
 // @description     Glass for desktop and File Explorer context menus, compatible with File Explorer Styler
 // @version         1.0
-// @author          Stephen Blake
+// @author          stephenrblake
 // @github          https://github.com/stephenrblake
 // @homepage        https://github.com/stephenrblake/translucent-win11-context-menus
 // @license         GPL-3.0-only
