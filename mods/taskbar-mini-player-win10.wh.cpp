@@ -32,8 +32,9 @@ The settings menu offers granular control, allowing you to adjust the size of in
 
 More features and updates will be added in the future (provided I’m not feeling too lazy!). If you encounter any bugs or issues, please report them to the mod's creator.
 
-## Why a separate mod
-This player was created exclusively for Windows 10 and works only on this OS, whereas other similar projects with overlapping features were built on Windows 11 and only ran on Windows 10 through workarounds with visual interface bugs. The player and all its elements are designed in the native Windows 10 style, unlike others that use the rounded capsule style of Windows 11. Combined with its unique expanded flyout menu, per-app volume slider, source switcher, and deep layout customization, this is a standalone, independent modification rather than a patch to another mod.
+### Why a separate mod
+This player was built exclusively for Windows 10 with a native Windows 10 acrylic aesthetic, sharp-cornered controls, and light/dark theme contrast adaptation. Compared to existing inline media widgets, it focuses on an interactive expanded flyout menu with a multi-session source picker and pinning, shuffle and repeat synchronization, a dedicated vertical per-app volume slider, a blurred album art background, 21 equalizer presets, 13 button styles, and customizable element ordering—making its architecture and UI model distinct enough to stand as a separate mod.
+
 
 
 Enjoy!
