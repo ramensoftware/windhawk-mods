@@ -1,13 +1,13 @@
 // ==WindhawkMod==
 // @id              taskbar-shortcut-drawers
 // @name            Taskbar Shortcut Drawers
-// @description     Horizontal in-taskbar shortcut folders for Windows 11 (all monitors) with multi-open slide drawers, drag-and-drop reordering/grouping, stacked live thumbnail previews, notification badges, and optional custom taskbar blur.
+// @description     Horizontal in-taskbar shortcut folders for Windows 11 (all monitors) with multi-open slide drawers, drag-and-drop reordering/grouping, stacked live thumbnail previews, and notification badges.
 // @version         1.0.0
 // @author          1nsaint
 // @github          https://github.com/1nsaint
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -luuid -lruntimeobject -lwindowsapp -lshell32 -lgdi32 -luser32 -ld2d1 -lwindowscodecs -ldwmapi
+// @compilerOptions -lole32 -luuid -lruntimeobject -lwindowsapp -lshell32 -lgdi32 -luser32 -ld2d1 -lwindowscodecs -ldwmapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -17,6 +17,8 @@
 Adds horizontal, slide-out shortcut folders directly inside the Windows 11
 taskbar on all monitors (primary and secondary). Grouped pinned apps are
 hidden from the main taskbar row and live cleanly inside their drawers.
+
+![Taskbar Shortcut Drawers](https://raw.githubusercontent.com/1nsaint/windhawk-mods/assets/taskbar-screenshot.png)
 
 ## Features
 - **Multi-open horizontal drawers**: Click any folder button to smoothly slide
@@ -43,9 +45,21 @@ hidden from the main taskbar row and live cleanly inside their drawers.
   `builtin:games`, `builtin:3d`, `builtin:windows`, `builtin:folder`, or
   `builtin:tools`, or point `Icon` to any custom `.svg`, `.png`, `.jpg`, or
   `.ico` file. (Built-in outline SVGs are based on Tabler Icons, MIT license.)
-- **Optional custom frosted taskbar glass**: Enable **Clearer frosted taskbar**
-  in Settings for an adjustable Gaussian blur radius and subtle dark tint
-  across all monitors.
+
+## How this differs from similar mods
+- **Taskbar Stacks – App Folders** opens a vertical popup panel above the
+  taskbar and focuses on the primary taskbar. **Taskbar Shortcut Drawers**
+  expands folders horizontally inline inside the taskbar itself, supports
+  multiple drawers open simultaneously, runs across all monitors (primary and
+  secondary), propagates notification badges to closed folders, and provides a
+  live DWM thumbnail preview strip for multi-window apps.
+- **Taskbar Folder Menus** opens filesystem folder contents as popup menus
+  rather than grouping pinned taskbar apps into inline drawers.
+
+## Notes
+- Pinned shortcuts are matched to native taskbar buttons primarily by
+  AppUserModelID and target executable path (locale-independent), with a
+  display-name fallback that works best on English Windows.
 */
 // ==/WindhawkModReadme==
 
@@ -57,15 +71,6 @@ hidden from the main taskbar row and live cleanly inside their drawers.
 - slideMs: 180
   $name: Slide duration
   $description: How long the drawer takes to slide open or closed, in milliseconds.
-- clearTaskbar: false
-  $name: Clearer frosted taskbar
-  $description: "Optional: replaces Windows 11's heavy dark taskbar background with a lighter, adjustable frosted glass across all monitors."
-- taskbarBlur: 8
-  $name: Taskbar blur radius
-  $description: Gaussian blur strength for the frosted taskbar glass (0 = crystal clear, 8 = light frost, 30 = heavy Acrylic).
-- taskbarDarkness: 8
-  $name: Taskbar darkness (%)
-  $description: Subtle dark tint over the frosted taskbar glass (0 = crystal clear, 80 = dark).
 - groups:
   - - name: Apps
       $name: Name
@@ -76,27 +81,6 @@ hidden from the main taskbar row and live cleanly inside their drawers.
       - '%APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\File Explorer.lnk'
       $name: Shortcuts
       $description: "Paths to pinned .lnk files or shell:AppsFolder\\<AppUserModelId> entries. You can also drag any pinned taskbar icon directly onto a folder."
-  - - name: Web
-      $name: Name
-    - icon: 'builtin:web'
-      $name: Icon
-    - shortcuts:
-      - ''
-      $name: Shortcuts
-  - - name: Code
-      $name: Name
-    - icon: 'builtin:code'
-      $name: Icon
-    - shortcuts:
-      - ''
-      $name: Shortcuts
-  - - name: Games
-      $name: Name
-    - icon: 'builtin:games'
-      $name: Icon
-    - shortcuts:
-      - ''
-      $name: Shortcuts
   $name: Groups
 */
 // ==/WindhawkModSettings==
@@ -111,10 +95,10 @@ hidden from the main taskbar row and live cleanly inside their drawers.
 #include <windows.h>
 #include <windowsx.h>
 #include <d2d1_3.h>
-#include <d2d1effects.h>
 #include <d2d1svg.h>
 #include <dwmapi.h>
 #include <objbase.h>
+#include <propkey.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -126,6 +110,7 @@ hidden from the main taskbar row and live cleanly inside their drawers.
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -133,20 +118,15 @@ hidden from the main taskbar row and live cleanly inside their drawers.
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
-#include <winrt/Windows.Graphics.Effects.h>
-#include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
-#include <winrt/Windows.UI.Xaml.Automation.Peers.h>
-#include <winrt/Windows.UI.Xaml.Automation.Provider.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
-#include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.h>
 
 using namespace winrt;
@@ -158,27 +138,13 @@ using namespace winrt::Windows::UI::Xaml::Input;
 using namespace winrt::Windows::UI::Xaml::Media;
 using namespace winrt::Windows::UI::Xaml::Media::Imaging;
 
-struct ITaskbarGraphicsEffectD2D1Interop : ::IUnknown {
-    STDMETHOD(GetEffectId)(GUID* id) PURE;
-    STDMETHOD(GetNamedPropertyMapping)(LPCWSTR name, UINT* index, uint32_t* mapping) PURE;
-    STDMETHOD(GetPropertyCount)(UINT* count) PURE;
-    STDMETHOD(GetProperty)(UINT index, void** value) PURE;
-    STDMETHOD(GetSource)(UINT index, void** source) PURE;
-    STDMETHOD(GetSourceCount)(UINT* count) PURE;
-};
-
-template <>
-inline constexpr winrt::guid winrt::impl::guid_v<ITaskbarGraphicsEffectD2D1Interop>{
-    0x2FC57384, 0xA068, 0x44D7, {0xA3, 0x31, 0x30, 0x98, 0x2F, 0xCF, 0x71, 0x77}};
-
 namespace {
 
 constexpr wchar_t kHostName[] = L"WindhawkTaskbarShortcutDrawers";
 constexpr wchar_t kUngroupBarName[] = L"WindhawkTaskbarShortcutUngroupBar";
 constexpr wchar_t kDragGhostName[] = L"WindhawkTaskbarShortcutDragGhost";
-constexpr wchar_t kGlassTintName[] = L"WindhawkTaskbarClearGlassTint";
 constexpr wchar_t kMetricsName[] = L"WindhawkTaskbarSystemInfo";
-constexpr wchar_t kFlyoutClassName[] = L"WindhawkDrawerThumbFlyout_130";
+constexpr wchar_t kFlyoutClassName[] = L"WindhawkTaskbarDrawerThumbFlyout";
 
 struct ShortcutItem {
     std::wstring path;
@@ -196,9 +162,6 @@ struct GroupItem {
 struct Settings {
     int iconSize = 32;
     int slideMs = 180;
-    bool clearTaskbar = true;
-    int taskbarBlur = 8;
-    int taskbarDarkness = 8;
     std::vector<GroupItem> groups;
 };
 
@@ -228,7 +191,6 @@ struct BadgeUi {
 
 struct ButtonEvents {
     Border element{nullptr};
-    winrt::event_token tapped{};
     winrt::event_token pressed{};
     winrt::event_token moved{};
     winrt::event_token released{};
@@ -285,11 +247,6 @@ struct FrameLoadedSub {
     winrt::event_token token{};
 };
 
-enum class LayoutMode {
-    AnchorRightMargin,
-    UniformButtonMargin,
-};
-
 enum class DragKind {
     None,
     ExternalTaskButton,
@@ -314,23 +271,7 @@ struct TaskbarDrawerInstance {
     Border ungroupIndicator{nullptr};
     Border dragGhost{nullptr};
     Image dragGhostImage{nullptr};
-    FrameworkElement bgFill{nullptr};
-    Brush origBgFillBrush{nullptr};
-    Brush appliedBgBlurBrush{nullptr};
-    Border glassTint{nullptr};
-    double origBgFillOpacity = 1.0;
-    bool glassApplied = false;
-    int appliedGlassBlur = -1;
-    int appliedGlassDarkness = -1;
-    int glassRefreshTicks = 0;
-    FrameworkElement anchorButton{nullptr};
-    Thickness anchorBaseMargin{};
-    bool haveAnchorBaseMargin = false;
-    double lastAnchorGap = 0;
     double lastMetricsWidth = 0;
-    LayoutMode layoutMode = LayoutMode::UniformButtonMargin;
-    int anchorVerifyTicks = 0;
-    bool anchorVerified = false;
 
     std::vector<DrawerUi> drawers;
     std::vector<std::wstring> openGroupNames;
@@ -345,11 +286,9 @@ struct TaskbarDrawerInstance {
     winrt::event_token syncTickToken{};
     winrt::event_token extDragTickToken{};
 
-    PointerEventHandler pressHandler{nullptr};
-    PointerEventHandler moveHandler{nullptr};
-    PointerEventHandler releaseHandler{nullptr};
-    PointerEventHandler captureLostHandler{nullptr};
-    PointerEventHandler canceledHandler{nullptr};
+    IInspectable pressHandler{nullptr};
+    IInspectable moveHandler{nullptr};
+    IInspectable releaseHandler{nullptr};
     bool handlersAttached = false;
 
     bool pointerDown = false;
@@ -384,7 +323,6 @@ struct FlyoutCard {
     HWND targetHwnd = nullptr;
     std::wstring title;
     HICON icon = nullptr;
-    bool ownsIcon = false;
     HTHUMBNAIL thumb = nullptr;
     RECT cardRect{};
     RECT closeRect{};
@@ -404,13 +342,13 @@ struct ThumbnailFlyoutState {
     double dpiScale = 1.0;
 };
 
-[[clang::no_destroy]] Settings g_settings;
+Settings g_settings;
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_taskbarViewHookAttempted{false};
 
-[[clang::no_destroy]] std::vector<std::unique_ptr<TaskbarDrawerInstance>> g_instances;
-[[clang::no_destroy]] std::vector<FrameLoadedSub> g_frameLoadedSubs;
-[[clang::no_destroy]] ThumbnailFlyoutState g_flyout;
+[[clang::no_destroy]] std::optional<std::vector<std::unique_ptr<TaskbarDrawerInstance>>> g_instances;
+[[clang::no_destroy]] std::optional<std::vector<FrameLoadedSub>> g_frameLoadedSubs;
+ThumbnailFlyoutState g_flyout;
 
 bool BuildUi(TaskbarDrawerInstance& inst, Grid root);
 void ToggleGroup(TaskbarDrawerInstance& inst, size_t groupIndex);
@@ -498,6 +436,8 @@ std::wstring ExtractAppsFolderAppId(std::wstring const& path) {
 
 std::wstring ResolveShellDisplayName(std::wstring const& path) {
     if (path.empty()) return L"";
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool uninit = SUCCEEDED(com);
     std::wstring result;
     IShellItem* item = nullptr;
     if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr,
@@ -510,7 +450,49 @@ std::wstring ResolveShellDisplayName(std::wstring const& path) {
         }
         item->Release();
     }
+    if (uninit) CoUninitialize();
     return result;
+}
+
+std::wstring ResolveShortcutAppId(std::wstring const& path) {
+    std::wstring appsFolderId = ExtractAppsFolderAppId(path);
+    if (!appsFolderId.empty()) return appsFolderId;
+    if (path.size() < 4 || _wcsicmp(path.c_str() + path.size() - 4, L".lnk") != 0) {
+        return L"";
+    }
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool uninit = SUCCEEDED(com);
+    std::wstring appId;
+    IShellLinkW* link = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_IShellLinkW, reinterpret_cast<void**>(&link))) &&
+        link) {
+        IPersistFile* file = nullptr;
+        if (SUCCEEDED(link->QueryInterface(IID_IPersistFile,
+                                           reinterpret_cast<void**>(&file))) &&
+            file) {
+            if (SUCCEEDED(file->Load(path.c_str(), STGM_READ))) {
+                IPropertyStore* store = nullptr;
+                if (SUCCEEDED(link->QueryInterface(IID_IPropertyStore,
+                                                   reinterpret_cast<void**>(&store))) &&
+                    store) {
+                    PROPVARIANT pv;
+                    PropVariantInit(&pv);
+                    if (SUCCEEDED(store->GetValue(PKEY_AppUserModel_ID, &pv))) {
+                        if (pv.vt == VT_LPWSTR && pv.pwszVal && pv.pwszVal[0]) {
+                            appId = TrimCopy(ToLowerCopy(pv.pwszVal));
+                        }
+                        PropVariantClear(&pv);
+                    }
+                    store->Release();
+                }
+            }
+            file->Release();
+        }
+        link->Release();
+    }
+    if (uninit) CoUninitialize();
+    return appId;
 }
 
 std::wstring ShortcutLabel(std::wstring const& path) {
@@ -655,6 +637,17 @@ bool ButtonMatchesShortcut(std::wstring const& buttonName,
         normalizedAutoId == shortcut.appId) {
         return true;
     }
+    if (!shortcut.targetExe.empty() && !normalizedAutoId.empty() &&
+        shortcut.targetExe != L"update.exe" &&
+        shortcut.targetExe != L"chrome_proxy.exe" &&
+        shortcut.targetExe != L"launcher.exe") {
+        std::wstring suffix = L"\\" + shortcut.targetExe;
+        if (normalizedAutoId.size() >= suffix.size() &&
+            normalizedAutoId.compare(normalizedAutoId.size() - suffix.size(),
+                                     suffix.size(), suffix) == 0) {
+            return true;
+        }
+    }
     return NameMatchesShortcut(buttonName, shortcut.label);
 }
 
@@ -793,9 +786,6 @@ bool ShortcutMatchesIdentity(ShortcutItem const& item,
 void LoadSettings() {
     g_settings.iconSize = std::clamp(Wh_GetIntSetting(L"iconSize"), 20, 44);
     g_settings.slideMs = std::clamp(Wh_GetIntSetting(L"slideMs"), 0, 600);
-    g_settings.clearTaskbar = Wh_GetIntSetting(L"clearTaskbar") != 0;
-    g_settings.taskbarBlur = std::clamp(Wh_GetIntSetting(L"taskbarBlur"), 0, 30);
-    g_settings.taskbarDarkness = std::clamp(Wh_GetIntSetting(L"taskbarDarkness"), 0, 80);
     g_settings.groups.clear();
 
     for (int groupIndex = 0; groupIndex < 16; groupIndex++) {
@@ -813,7 +803,7 @@ void LoadSettings() {
                     .c_str()));
             if (path.empty()) break;
             group.shortcuts.push_back({path, ShortcutLabel(path),
-                                       ExtractAppsFolderAppId(path),
+                                       ResolveShortcutAppId(path),
                                        ResolveShortcutExe(path)});
         }
         g_settings.groups.push_back(std::move(group));
@@ -822,7 +812,7 @@ void LoadSettings() {
     // Apply dropped / cross-folder moved shortcuts from LocalStorage
     for (auto const& drop : ReadAllDrops()) {
         std::wstring path = ExpandPath(drop.path);
-        std::wstring appId = ExtractAppsFolderAppId(path);
+        std::wstring appId = ResolveShortcutAppId(path);
         std::wstring targetExe = ResolveShortcutExe(path);
         for (auto& group : g_settings.groups) {
             auto& shortcuts = group.shortcuts;
@@ -920,7 +910,7 @@ std::vector<AppWindowInfo> EnumerateTaskbarEligibleWindows() {
                 return TRUE;
             }
             wchar_t titleBuf[256]{};
-            if (GetWindowTextW(hwnd, titleBuf, ARRAYSIZE(titleBuf)) <= 0) return TRUE;
+            if (InternalGetWindowText(hwnd, titleBuf, ARRAYSIZE(titleBuf)) <= 0) return TRUE;
             wchar_t clsBuf[128]{};
             GetClassNameW(hwnd, clsBuf, ARRAYSIZE(clsBuf));
             if (_wcsicmp(clsBuf, kFlyoutClassName) == 0 ||
@@ -1075,12 +1065,7 @@ std::vector<AppWindowInfo> CollectWindowsForShortcut(
 // Native Windows 11 Live DWM Thumbnail Preview Flyout
 // ============================================================================
 
-HICON GetWindowSmallIcon(HWND target, bool& outOwns) {
-    outOwns = false;
-    HICON icon = reinterpret_cast<HICON>(SendMessageTimeoutW(
-        target, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG, 50, nullptr)
-                                             ? 0
-                                             : 0);
+HICON GetWindowSmallIcon(HWND target) {
     DWORD_PTR res = 0;
     if (SendMessageTimeoutW(target, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG, 50, &res) && res) {
         return reinterpret_cast<HICON>(res);
@@ -1091,7 +1076,7 @@ HICON GetWindowSmallIcon(HWND target, bool& outOwns) {
     if (SendMessageTimeoutW(target, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG, 50, &res) && res) {
         return reinterpret_cast<HICON>(res);
     }
-    icon = reinterpret_cast<HICON>(GetClassLongPtrW(target, GCLP_HICONSM));
+    HICON icon = reinterpret_cast<HICON>(GetClassLongPtrW(target, GCLP_HICONSM));
     if (!icon) icon = reinterpret_cast<HICON>(GetClassLongPtrW(target, GCLP_HICON));
     return icon;
 }
@@ -1101,10 +1086,6 @@ void ClearFlyoutCards() {
         if (c.thumb) {
             DwmUnregisterThumbnail(c.thumb);
             c.thumb = nullptr;
-        }
-        if (c.ownsIcon && c.icon) {
-            DestroyIcon(c.icon);
-            c.icon = nullptr;
         }
     }
     g_flyout.cards.clear();
@@ -1123,7 +1104,7 @@ void HideFlyout() {
 void FocusTargetWindow(HWND target) {
     if (!target || !IsWindow(target)) return;
     if (IsIconic(target)) {
-        ShowWindow(target, SW_RESTORE);
+        ShowWindowAsync(target, SW_RESTORE);
     }
     SetForegroundWindow(target);
 }
@@ -1294,9 +1275,18 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+HMODULE GetModModuleHandle() {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&FlyoutWndProc), &module);
+    return module;
+}
+
 bool EnsureFlyoutWindow() {
     if (g_flyout.hwnd && IsWindow(g_flyout.hwnd)) return true;
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
+    HMODULE hInst = GetModModuleHandle();
+    if (!hInst) return false;
     if (!g_flyout.classRegistered) {
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof(wc);
@@ -1305,9 +1295,10 @@ bool EnsureFlyoutWindow() {
         wc.hInstance = hInst;
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         wc.lpszClassName = kFlyoutClassName;
-        if (RegisterClassExW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
-            g_flyout.classRegistered = true;
+        if (!RegisterClassExW(&wc)) {
+            return false;
         }
+        g_flyout.classRegistered = true;
     }
     g_flyout.hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
@@ -1344,7 +1335,9 @@ void DestroyFlyoutWindow() {
         g_flyout.closeFont = nullptr;
     }
     if (g_flyout.classRegistered) {
-        UnregisterClassW(kFlyoutClassName, GetModuleHandleW(nullptr));
+        if (HMODULE hInst = GetModModuleHandle()) {
+            UnregisterClassW(kFlyoutClassName, hInst);
+        }
         g_flyout.classRegistered = false;
     }
 }
@@ -1428,7 +1421,7 @@ void ShowThumbnailFlyout(TaskbarDrawerInstance const& inst,
         FlyoutCard card;
         card.targetHwnd = w.hwnd;
         card.title = w.title;
-        card.icon = GetWindowSmallIcon(w.hwnd, card.ownsIcon);
+        card.icon = GetWindowSmallIcon(w.hwnd);
 
         int cx = outerPad + i * (cardW + cardGap);
         int cy = outerPad;
@@ -2313,7 +2306,7 @@ void ActivateShortcutItem(TaskbarDrawerInstance const& inst,
         HideFlyout();
         HWND target = matched[0].hwnd;
         if (GetForegroundWindow() == target && !IsIconic(target)) {
-            ShowWindow(target, SW_MINIMIZE);
+            ShowWindowAsync(target, SW_MINIMIZE);
         } else {
             FocusTargetWindow(target);
         }
@@ -2418,18 +2411,6 @@ void RestoreShiftedButtons(TaskbarDrawerInstance& inst) {
         }
     }
     inst.shiftedButtons.clear();
-}
-
-void RestoreAnchorMargin(TaskbarDrawerInstance& inst) {
-    if (inst.anchorButton && inst.haveAnchorBaseMargin) {
-        try {
-            inst.anchorButton.Margin(inst.anchorBaseMargin);
-        } catch (...) {
-        }
-    }
-    inst.anchorButton = nullptr;
-    inst.haveAnchorBaseMargin = false;
-    inst.lastAnchorGap = 0;
 }
 
 bool AlreadyHidden(TaskbarDrawerInstance const& inst, FrameworkElement const& button) {
@@ -2944,7 +2925,7 @@ double ComputeRightBoundary(TaskbarDrawerInstance const& inst) {
         }
         auto name = child.Name();
         if (name == kMetricsName || name == kHostName || name == kUngroupBarName ||
-            name == kDragGhostName || name == kGlassTintName) {
+            name == kDragGhostName) {
             continue;
         }
         if (winrt::get_class_name(child) == L"Taskbar.TaskbarBackground") continue;
@@ -2954,18 +2935,12 @@ double ComputeRightBoundary(TaskbarDrawerInstance const& inst) {
     return bound;
 }
 
-void ApplyLayout(TaskbarDrawerInstance& inst, bool allowModeCheck) {
+void ApplyLayout(TaskbarDrawerInstance& inst, bool /*allowModeCheck*/) {
     if (!inst.root || !inst.host || inst.pointerDown) return;
     if (!inst.repeater) {
         inst.repeater = FindDirectChildByName(inst.root, L"TaskbarFrameRepeater");
     }
     if (!inst.repeater) return;
-
-    auto repMargin = inst.repeater.Margin();
-    if (repMargin.Left > 50.0) {
-        repMargin.Left = 0;
-        inst.repeater.Margin(repMargin);
-    }
 
     auto anchor = FindAnchorSystemButton(inst);
     double systemRight = anchor ? ElementRight(inst.root, anchor) : 96.0;
@@ -3025,49 +3000,7 @@ void ApplyLayout(TaskbarDrawerInstance& inst, bool allowModeCheck) {
         wantedButtonsLeft = std::min(wantedButtonsLeft, maxLeft);
     }
 
-    if (inst.layoutMode == LayoutMode::AnchorRightMargin && anchor) {
-        if (inst.anchorButton != anchor) {
-            RestoreAnchorMargin(inst);
-            inst.anchorButton = anchor;
-            inst.anchorBaseMargin = anchor.Margin();
-            inst.haveAnchorBaseMargin = true;
-            inst.anchorVerifyTicks = 0;
-            inst.anchorVerified = false;
-        }
-
-        double wantedGap = std::max(0.0, wantedButtonsLeft - systemRight);
-        auto currentMargin = anchor.Margin();
-        double targetRight = inst.anchorBaseMargin.Right + wantedGap;
-        if (std::abs(currentMargin.Right - targetRight) > 0.5) {
-            currentMargin.Left = inst.anchorBaseMargin.Left;
-            currentMargin.Top = inst.anchorBaseMargin.Top;
-            currentMargin.Right = targetRight;
-            currentMargin.Bottom = inst.anchorBaseMargin.Bottom;
-            anchor.Margin(currentMargin);
-            inst.lastAnchorGap = wantedGap;
-        }
-
-        if (allowModeCheck && !inst.anchorVerified && wantedGap > 40.0 &&
-            !visibleButtons.empty()) {
-            inst.anchorVerifyTicks++;
-            if (inst.anchorVerifyTicks >= 2) {
-                double firstUntransformed = 1e9;
-                for (auto const& btn : visibleButtons) {
-                    double x = ElementLeft(inst.root, btn) - GetTranslateX(btn);
-                    firstUntransformed = std::min(firstUntransformed, x);
-                }
-                if (firstUntransformed < systemRight + wantedGap * 0.6) {
-                    RestoreAnchorMargin(inst);
-                    inst.layoutMode = LayoutMode::UniformButtonMargin;
-                } else {
-                    inst.anchorVerified = true;
-                }
-            }
-        }
-    }
-
-    if ((inst.layoutMode == LayoutMode::UniformButtonMargin || !anchor) &&
-        !visibleButtons.empty()) {
+    if (!visibleButtons.empty()) {
         double firstSlotX = 1e9;
         for (auto const& btn : visibleButtons) {
             auto const& base = GetOrRecordBaseMargin(inst, btn);
@@ -3097,283 +3030,6 @@ void ApplyLayout(TaskbarDrawerInstance& inst, bool allowModeCheck) {
     }
 }
 
-// ============================================================================
-// Lightweight custom Gaussian Blur Composition Brush (adjustable blur radius)
-// ============================================================================
-
-struct TaskbarGaussianBlurEffect
-    : winrt::implements<TaskbarGaussianBlurEffect,
-                        winrt::Windows::Graphics::Effects::IGraphicsEffect,
-                        winrt::Windows::Graphics::Effects::IGraphicsEffectSource,
-                        ITaskbarGraphicsEffectD2D1Interop> {
-    winrt::Windows::Graphics::Effects::IGraphicsEffectSource Source{nullptr};
-    float BlurAmount = 8.0f;
-    winrt::hstring m_name = L"TaskbarGaussianBlur";
-
-    winrt::hstring Name() { return m_name; }
-    void Name(winrt::hstring const& value) { m_name = value; }
-
-    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
-        if (!id) return E_INVALIDARG;
-        *id = CLSID_D2D1GaussianBlur;
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
-        LPCWSTR name, UINT* index, uint32_t* mapping) noexcept override {
-        if (!name || !index || !mapping) return E_INVALIDARG;
-        std::wstring_view sv(name);
-        if (sv == L"BlurAmount") {
-            *index = D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION;
-            *mapping = 1 /* DIRECT */;
-            return S_OK;
-        }
-        if (sv == L"Optimization") {
-            *index = D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION;
-            *mapping = 1 /* DIRECT */;
-            return S_OK;
-        }
-        if (sv == L"BorderMode") {
-            *index = D2D1_GAUSSIANBLUR_PROP_BORDER_MODE;
-            *mapping = 1 /* DIRECT */;
-            return S_OK;
-        }
-        return E_INVALIDARG;
-    }
-    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = 3;
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, void** value) noexcept override try {
-        if (!value) return E_INVALIDARG;
-        switch (index) {
-            case D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION: {
-                auto pv = PropertyValue::CreateSingle(BlurAmount).as<IPropertyValue>();
-                winrt::copy_to_abi(pv, *value);
-                return S_OK;
-            }
-            case D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION: {
-                auto pv = PropertyValue::CreateUInt32(1 /* BALANCED */).as<IPropertyValue>();
-                winrt::copy_to_abi(pv, *value);
-                return S_OK;
-            }
-            case D2D1_GAUSSIANBLUR_PROP_BORDER_MODE: {
-                auto pv = PropertyValue::CreateUInt32(
-                              static_cast<uint32_t>(D2D1_BORDER_MODE_SOFT))
-                              .as<IPropertyValue>();
-                winrt::copy_to_abi(pv, *value);
-                return S_OK;
-            }
-            default:
-                return E_BOUNDS;
-        }
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-    HRESULT STDMETHODCALLTYPE GetSource(UINT index, void** source) noexcept override {
-        if (!source) return E_INVALIDARG;
-        if (index != 0) return E_BOUNDS;
-        winrt::copy_to_abi(Source, *source);
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = 1;
-        return S_OK;
-    }
-};
-
-struct SimpleTaskbarBlurBrush
-    : winrt::Windows::UI::Xaml::Media::XamlCompositionBrushBaseT<SimpleTaskbarBlurBrush> {
-    winrt::Windows::UI::Composition::Compositor m_compositor{nullptr};
-    float m_blurAmount = 8.0f;
-
-    SimpleTaskbarBlurBrush(UIElement const& element, float blurAmount)
-        : m_compositor(winrt::Windows::UI::Xaml::Hosting::ElementCompositionPreview::
-                           GetElementVisual(element)
-                               .Compositor()),
-          m_blurAmount(blurAmount) {}
-
-    void OnConnected() {
-        if (!m_compositor || CompositionBrush()) return;
-        try {
-            auto backdrop = m_compositor.CreateHostBackdropBrush();
-            if (m_blurAmount <= 0.1f) {
-                CompositionBrush(backdrop);
-                return;
-            }
-            auto blur = winrt::make_self<TaskbarGaussianBlurEffect>();
-            blur->Source = winrt::Windows::UI::Composition::CompositionEffectSourceParameter(L"backdrop");
-            blur->BlurAmount = m_blurAmount;
-            auto factory = m_compositor.CreateEffectFactory(*blur);
-            auto brush = factory.CreateBrush();
-            brush.SetSourceParameter(L"backdrop", backdrop);
-            CompositionBrush(brush);
-        } catch (...) {
-        }
-    }
-
-    void OnDisconnected() {
-        try {
-            if (auto brush = CompositionBrush()) {
-                brush.Close();
-                CompositionBrush(nullptr);
-            }
-        } catch (...) {
-        }
-    }
-};
-
-struct ACCENT_POLICY_TB {
-    int AccentState;
-    int AccentFlags;
-    int GradientColor;
-    int AnimationId;
-};
-
-struct WINDOWCOMPOSITIONATTRIBDATA_TB {
-    int Attrib;
-    PVOID pvData;
-    SIZE_T cbData;
-};
-
-void SetTaskbarAccent(HWND hwnd, int state, int color) {
-    if (!hwnd || !IsWindow(hwnd)) return;
-    using SetWCA_t = BOOL(WINAPI*)(HWND, WINDOWCOMPOSITIONATTRIBDATA_TB*);
-    static SetWCA_t fn = nullptr;
-    if (!fn) {
-        if (HMODULE u32 = GetModuleHandleW(L"user32.dll")) {
-            fn = reinterpret_cast<SetWCA_t>(
-                GetProcAddress(u32, "SetWindowCompositionAttribute"));
-        }
-    }
-    if (!fn) return;
-    ACCENT_POLICY_TB policy{state, state != 0 ? 2 : 0, color, 0};
-    WINDOWCOMPOSITIONATTRIBDATA_TB data{19 /* WCA_ACCENT_POLICY */, &policy, sizeof(policy)};
-    fn(hwnd, &data);
-}
-
-void RestoreTaskbarGlass(TaskbarDrawerInstance& inst) {
-    if (inst.bgFill && inst.glassApplied) {
-        try {
-            if (auto rect = inst.bgFill.try_as<Shapes::Rectangle>()) {
-                if (inst.origBgFillBrush) rect.Fill(inst.origBgFillBrush);
-            }
-            inst.bgFill.Opacity(inst.origBgFillOpacity);
-        } catch (...) {
-        }
-    }
-    if (inst.glassTint && inst.root) {
-        try {
-            uint32_t idx = 0;
-            if (inst.root.Children().IndexOf(inst.glassTint, idx)) {
-                inst.root.Children().RemoveAt(idx);
-            }
-        } catch (...) {
-        }
-    }
-    if (inst.glassApplied) {
-        SetTaskbarAccent(inst.hwnd, 2 /* ACCENT_ENABLE_TRANSPARENTGRADIENT */, 0x00000000);
-    }
-    inst.bgFill = nullptr;
-    inst.origBgFillBrush = nullptr;
-    inst.appliedBgBlurBrush = nullptr;
-    inst.glassTint = nullptr;
-    inst.glassApplied = false;
-    inst.appliedGlassBlur = -1;
-    inst.appliedGlassDarkness = -1;
-    inst.glassRefreshTicks = 0;
-}
-
-void ApplyTaskbarGlass(TaskbarDrawerInstance& inst) {
-    if (!inst.root) return;
-    if (!g_settings.clearTaskbar) {
-        if (inst.glassApplied) RestoreTaskbarGlass(inst);
-        return;
-    }
-
-    if (!inst.bgFill) {
-        FrameworkElement tbBg{nullptr};
-        int count = VisualTreeHelper::GetChildrenCount(inst.root);
-        for (int i = 0; i < count; i++) {
-            auto child = VisualTreeHelper::GetChild(inst.root, i).try_as<FrameworkElement>();
-            if (child && winrt::get_class_name(child) == L"Taskbar.TaskbarBackground") {
-                tbBg = child;
-                break;
-            }
-        }
-        if (tbBg) {
-            inst.bgFill = FindChildRecursive(tbBg, [](FrameworkElement const& el) {
-                return el.Name() == L"BackgroundFill";
-            });
-            if (inst.bgFill) {
-                if (auto rect = inst.bgFill.try_as<Shapes::Rectangle>()) {
-                    inst.origBgFillBrush = rect.Fill();
-                }
-                inst.origBgFillOpacity = inst.bgFill.Opacity();
-            }
-        }
-    }
-    if (!inst.bgFill) return;
-
-    bool needBrush = !inst.glassApplied ||
-                     inst.appliedGlassBlur != g_settings.taskbarBlur ||
-                     inst.appliedGlassDarkness != g_settings.taskbarDarkness;
-    // Also detect if Windows reset BackgroundFill.Fill on boot, wake, or theme change
-    if (!needBrush && inst.appliedBgBlurBrush) {
-        try {
-            if (auto rect = inst.bgFill.try_as<Shapes::Rectangle>()) {
-                if (rect.Fill() != inst.appliedBgBlurBrush) needBrush = true;
-            }
-        } catch (...) {
-        }
-    }
-
-    // Periodically reinforce transparent WCA backdrop (~every 2s) so Windows boot/wake never strips it
-    inst.glassRefreshTicks++;
-    if (needBrush || (inst.glassRefreshTicks % 7) == 0) {
-        SetTaskbarAccent(inst.hwnd, 2 /* ACCENT_ENABLE_TRANSPARENTGRADIENT */, 0x00000000);
-    }
-
-    if (!needBrush) return;
-
-    try {
-        auto blurBrush = winrt::make<SimpleTaskbarBlurBrush>(
-            inst.root, static_cast<float>(g_settings.taskbarBlur));
-        if (auto rect = inst.bgFill.try_as<Shapes::Rectangle>()) {
-            rect.Fill(blurBrush);
-        }
-        inst.bgFill.Opacity(1.0);
-        inst.appliedBgBlurBrush = blurBrush;
-
-        BYTE alpha = static_cast<BYTE>(
-            std::clamp((g_settings.taskbarDarkness * 255 + 50) / 100, 0, 210));
-        if (!inst.glassTint) {
-            Border tint;
-            tint.Name(kGlassTintName);
-            tint.IsHitTestVisible(false);
-            tint.HorizontalAlignment(HorizontalAlignment::Stretch);
-            tint.VerticalAlignment(VerticalAlignment::Stretch);
-            tint.BorderThickness({0, 1, 0, 0});
-            tint.BorderBrush(SolidColorBrush(Windows::UI::Color{24, 255, 255, 255}));
-            Canvas::SetZIndex(tint, -1);
-            int cols = static_cast<int>(inst.root.ColumnDefinitions().Size());
-            if (cols > 1) {
-                Grid::SetColumn(tint, 0);
-                Grid::SetColumnSpan(tint, cols);
-            }
-            inst.root.Children().InsertAt(0, tint);
-            inst.glassTint = tint;
-        }
-        inst.glassTint.Background(SolidColorBrush(Windows::UI::Color{alpha, 16, 16, 20}));
-
-        inst.glassApplied = true;
-        inst.appliedGlassBlur = g_settings.taskbarBlur;
-        inst.appliedGlassDarkness = g_settings.taskbarDarkness;
-    } catch (...) {
-    }
-}
-
 void SyncTaskbar(TaskbarDrawerInstance& inst) {
     if (g_unloading || inst.syncing || !inst.root || !inst.host) return;
     if (inst.pointerDown && inst.dragKind != DragKind::ExternalTaskButton &&
@@ -3383,7 +3039,6 @@ void SyncTaskbar(TaskbarDrawerInstance& inst) {
     if (inst.pointerDown) return;
     inst.syncing = true;
     try {
-        ApplyTaskbarGlass(inst);
         CollapseAndSyncAlerts(inst);
         ApplyLayout(inst, true);
     } catch (...) {
@@ -3607,7 +3262,6 @@ void OpenGroup(TaskbarDrawerInstance& inst, size_t groupIndex) {
 void RevokeButtonEvents(ButtonEvents& ev) {
     if (!ev.element) return;
     try {
-        if (ev.tapped.value) ev.element.Tapped(ev.tapped);
         if (ev.pressed.value) ev.element.PointerPressed(ev.pressed);
         if (ev.moved.value) ev.element.PointerMoved(ev.moved);
         if (ev.released.value) ev.element.PointerReleased(ev.released);
@@ -3617,7 +3271,6 @@ void RevokeButtonEvents(ButtonEvents& ev) {
         if (ev.exited.value) ev.element.PointerExited(ev.exited);
     } catch (...) {
     }
-    ev.tapped = {};
     ev.pressed = {};
     ev.moved = {};
     ev.released = {};
@@ -4070,36 +3723,26 @@ void RemoveUi(TaskbarDrawerInstance& inst) {
     }
     inst.drawers.clear();
 
-    RestoreTaskbarGlass(inst);
     RestoreHiddenButtons(inst);
     RestoreShiftedButtons(inst);
-    RestoreAnchorMargin(inst);
 
     if (inst.root && inst.handlersAttached) {
         try {
             if (inst.pressHandler)
                 inst.root.RemoveHandler(UIElement::PointerPressedEvent(),
-                                        box_value(inst.pressHandler));
+                                        inst.pressHandler);
             if (inst.moveHandler)
                 inst.root.RemoveHandler(UIElement::PointerMovedEvent(),
-                                        box_value(inst.moveHandler));
+                                        inst.moveHandler);
             if (inst.releaseHandler)
                 inst.root.RemoveHandler(UIElement::PointerReleasedEvent(),
-                                        box_value(inst.releaseHandler));
-            if (inst.captureLostHandler)
-                inst.root.RemoveHandler(UIElement::PointerCaptureLostEvent(),
-                                        box_value(inst.captureLostHandler));
-            if (inst.canceledHandler)
-                inst.root.RemoveHandler(UIElement::PointerCanceledEvent(),
-                                        box_value(inst.canceledHandler));
+                                        inst.releaseHandler);
         } catch (...) {
         }
     }
     inst.pressHandler = nullptr;
     inst.moveHandler = nullptr;
     inst.releaseHandler = nullptr;
-    inst.captureLostHandler = nullptr;
-    inst.canceledHandler = nullptr;
     inst.handlersAttached = false;
 
     ResetDragState(inst);
@@ -4111,8 +3754,7 @@ void RemoveUi(TaskbarDrawerInstance& inst) {
                 auto element = children.GetAt(i).try_as<FrameworkElement>();
                 if (element && (element.Name() == kHostName ||
                                 element.Name() == kUngroupBarName ||
-                                element.Name() == kDragGhostName ||
-                                element.Name() == kGlassTintName)) {
+                                element.Name() == kDragGhostName)) {
                     children.RemoveAt(i);
                     continue;
                 }
@@ -4128,22 +3770,32 @@ void RemoveUi(TaskbarDrawerInstance& inst) {
     inst.host = nullptr;
     inst.repeater = nullptr;
     inst.root = nullptr;
-    inst.layoutMode = LayoutMode::UniformButtonMargin;
-    inst.anchorVerifyTicks = 0;
-    inst.anchorVerified = false;
 }
 
-void RevokeFrameLoadedSubsAndFlyout(void*) {
-    DestroyFlyoutWindow();
-    for (auto& sub : g_frameLoadedSubs) {
-        try {
-            if (sub.frame && sub.token.value) sub.frame.Loaded(sub.token);
-        } catch (...) {
+void UninitAllOnUiThread(void*) {
+    if (g_instances) {
+        for (auto& inst : *g_instances) {
+            if (inst) {
+                try {
+                    RemoveUi(*inst);
+                } catch (...) {
+                }
+            }
         }
-        sub.frame = nullptr;
-        sub.token = {};
+        g_instances.reset();
     }
-    g_frameLoadedSubs.clear();
+    DestroyFlyoutWindow();
+    if (g_frameLoadedSubs) {
+        for (auto& sub : *g_frameLoadedSubs) {
+            try {
+                if (sub.frame && sub.token.value) sub.frame.Loaded(sub.token);
+            } catch (...) {
+            }
+            sub.frame = nullptr;
+            sub.token = {};
+        }
+        g_frameLoadedSubs.reset();
+    }
 }
 
 bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
@@ -4479,7 +4131,7 @@ bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
 
     ApplyDrawerTargets(inst, true);
 
-    inst.pressHandler = PointerEventHandler(
+    inst.pressHandler = box_value(PointerEventHandler(
         [instPtr](IInspectable const&, PointerRoutedEventArgs const& args) {
             if (g_unloading || !instPtr->root) return;
             if (instPtr->dragKind != DragKind::None) return;
@@ -4504,8 +4156,8 @@ bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
                 }
             } catch (...) {
             }
-        });
-    inst.moveHandler = PointerEventHandler(
+        }));
+    inst.moveHandler = box_value(PointerEventHandler(
         [instPtr](IInspectable const&, PointerRoutedEventArgs const& args) {
             if (!instPtr->pointerDown || !instPtr->root ||
                 instPtr->dragKind != DragKind::ExternalTaskButton) {
@@ -4523,8 +4175,8 @@ bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
                 }
             } catch (...) {
             }
-        });
-    inst.releaseHandler = PointerEventHandler(
+        }));
+    inst.releaseHandler = box_value(PointerEventHandler(
         [instPtr](IInspectable const&, PointerRoutedEventArgs const& args) {
             if (g_unloading || !instPtr->root) {
                 ResetDragState(*instPtr);
@@ -4540,19 +4192,11 @@ bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
             } catch (...) {
                 CancelDrag(*instPtr);
             }
-        });
-    // Native TaskListButton fires PointerCaptureLost/PointerCanceled when starting
-    // its own WinUI reorder drag, so let extDragTimer + VK_LBUTTON own external drag completion.
-    auto endPointer = PointerEventHandler(
-        [](IInspectable const&, PointerRoutedEventArgs const&) {});
-    inst.captureLostHandler = endPointer;
-    inst.canceledHandler = endPointer;
+        }));
 
-    root.AddHandler(UIElement::PointerPressedEvent(), box_value(inst.pressHandler), true);
-    root.AddHandler(UIElement::PointerMovedEvent(), box_value(inst.moveHandler), true);
-    root.AddHandler(UIElement::PointerReleasedEvent(), box_value(inst.releaseHandler), true);
-    root.AddHandler(UIElement::PointerCaptureLostEvent(), box_value(inst.captureLostHandler), true);
-    root.AddHandler(UIElement::PointerCanceledEvent(), box_value(inst.canceledHandler), true);
+    root.AddHandler(UIElement::PointerPressedEvent(), inst.pressHandler, true);
+    root.AddHandler(UIElement::PointerMovedEvent(), inst.moveHandler, true);
+    root.AddHandler(UIElement::PointerReleasedEvent(), inst.releaseHandler, true);
     inst.handlersAttached = true;
 
     SyncTaskbar(inst);
@@ -4615,13 +4259,29 @@ XamlRoot GetTaskbarXamlRoot(HWND taskbarWindow, bool isSecondary) {
     if (!sharedPtr[0] || !sharedPtr[1]) return nullptr;
 
     size_t elementOffset = 0;
-    const BYTE* code = reinterpret_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
-    if (code[0] == 0x48 && code[1] == 0x83 && code[2] == 0xEC && code[4] == 0x48 &&
-        code[5] == 0x83 && code[6] == 0xC1 && code[7] <= 0x7F) {
-        elementOffset = code[7];
-    } else {
-        return nullptr;
+#if defined(_M_X64)
+    {
+        const BYTE* code = reinterpret_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
+        if (code[0] == 0x48 && code[1] == 0x83 && code[2] == 0xEC && code[4] == 0x48 &&
+            code[5] == 0x83 && code[6] == 0xC1 && code[7] <= 0x7F) {
+            elementOffset = code[7];
+        } else {
+            return nullptr;
+        }
     }
+#elif defined(_M_ARM64)
+    {
+        const DWORD* p = reinterpret_cast<const DWORD*>(TaskbarHost_FrameHeight_Original);
+        if (p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+            p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+            elementOffset = (p[3] >> 12) & 0xFF;
+        } else {
+            return nullptr;
+        }
+    }
+#else
+#error "Unsupported architecture"
+#endif
 
     auto* elementUnknown =
         *reinterpret_cast<::IUnknown**>(static_cast<BYTE*>(sharedPtr[0]) + elementOffset);
@@ -4716,47 +4376,71 @@ std::vector<TaskbarTarget> EnumerateTaskbars() {
 }
 
 TaskbarDrawerInstance* FindOrCreateInstance(HWND hwnd, bool isSecondary) {
-    for (auto& inst : g_instances) {
+    if (!g_instances) g_instances.emplace();
+    for (auto& inst : *g_instances) {
         if (inst->hwnd == hwnd) return inst.get();
     }
     auto created = std::make_unique<TaskbarDrawerInstance>();
     created->hwnd = hwnd;
     created->isSecondary = isSecondary;
     auto* ptr = created.get();
-    g_instances.push_back(std::move(created));
+    g_instances->push_back(std::move(created));
     return ptr;
 }
 
-void InjectTargetOnThread(void* ctx) {
-    auto* target = reinterpret_cast<TaskbarTarget*>(ctx);
-    if (!target || !target->hwnd || !IsWindow(target->hwnd) || g_unloading) return;
-    try {
-        if (auto root = FindRootGrid(target->hwnd, target->isSecondary)) {
-            auto* inst = FindOrCreateInstance(target->hwnd, target->isSecondary);
-            BuildUi(*inst, root);
-        } else {
-            Wh_Log(L"%s taskbar RootGrid not ready (%p)",
-                   target->isSecondary ? L"Secondary" : L"Primary", target->hwnd);
-        }
-    } catch (...) {
-        Wh_Log(L"Shortcut drawer injection failed: %08X",
-               static_cast<unsigned>(winrt::to_hresult()));
+void ApplyTargetsOnUiThread(void* ctx) {
+    if (g_unloading) return;
+    bool reloadSettings = ctx != nullptr;
+    if (reloadSettings) {
+        LoadSettings();
     }
-}
+    auto targets = EnumerateTaskbars();
 
-void RemoveInstanceOnThread(void* ctx) {
-    auto* inst = reinterpret_cast<TaskbarDrawerInstance*>(ctx);
-    if (!inst) return;
-    try {
-        RemoveUi(*inst);
-    } catch (...) {
+    // Clean up and erase stale instances for disconnected/destroyed taskbars.
+    if (g_instances) {
+        for (auto it = g_instances->begin(); it != g_instances->end();) {
+            bool alive = false;
+            for (auto const& t : targets) {
+                if (t.hwnd == (*it)->hwnd) {
+                    alive = true;
+                    break;
+                }
+            }
+            if (!alive) {
+                try {
+                    RemoveUi(**it);
+                } catch (...) {
+                }
+                it = g_instances->erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+
+    for (auto const& target : targets) {
+        if (!target.hwnd || !IsWindow(target.hwnd) || g_unloading) continue;
+        try {
+            if (auto root = FindRootGrid(target.hwnd, target.isSecondary)) {
+                auto* inst = FindOrCreateInstance(target.hwnd, target.isSecondary);
+                BuildUi(*inst, root);
+            } else {
+                Wh_Log(L"%s taskbar RootGrid not ready (%p)",
+                       target.isSecondary ? L"Secondary" : L"Primary", target.hwnd);
+            }
+        } catch (...) {
+            Wh_Log(L"Shortcut drawer injection failed: %08X",
+                   static_cast<unsigned>(winrt::to_hresult()));
+        }
     }
 }
 
 void ApplyToAllTaskbars() {
     auto targets = EnumerateTaskbars();
-    for (auto& target : targets) {
-        RunOnWindowThread(target.hwnd, InjectTargetOnThread, &target);
+    if (!targets.empty()) {
+        RunOnWindowThread(targets.front().hwnd, ApplyTargetsOnUiThread, nullptr);
+    } else if (HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+        RunOnWindowThread(primary, ApplyTargetsOnUiThread, nullptr);
     }
 }
 
@@ -4796,7 +4480,8 @@ void* WINAPI TaskbarFrame_Constructor_Hook(void* pThis) {
             auto token = frame.Loaded([](IInspectable const&, RoutedEventArgs const&) {
                 if (!g_unloading) ApplyToAllTaskbars();
             });
-            g_frameLoadedSubs.push_back({frame, token});
+            if (!g_frameLoadedSubs) g_frameLoadedSubs.emplace();
+            g_frameLoadedSubs->push_back({frame, token});
         }
     } catch (...) {
     }
@@ -4807,7 +4492,7 @@ bool HookTaskbarView(HMODULE module) {
     if (!module || g_taskbarViewHookAttempted.exchange(true)) {
         return TaskbarFrame_Constructor_Original != nullptr;
     }
-    // Taskbar.View.dll
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {{
         {LR"(public: __cdecl winrt::Taskbar::implementation::TaskbarFrame::TaskbarFrame(void))"},
         &TaskbarFrame_Constructor_Original,
@@ -4874,8 +4559,11 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    LoadSettings();
-    ApplyToAllTaskbars();
+    if (HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+        RunOnWindowThread(primary, ApplyTargetsOnUiThread, reinterpret_cast<void*>(1));
+    } else {
+        LoadSettings();
+    }
 }
 
 void Wh_ModBeforeUninit() {
@@ -4883,13 +4571,7 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    for (auto& inst : g_instances) {
-        if (inst->hwnd && IsWindow(inst->hwnd)) {
-            RunOnWindowThread(inst->hwnd, RemoveInstanceOnThread, inst.get());
-        }
-    }
     if (HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr)) {
-        RunOnWindowThread(primary, RevokeFrameLoadedSubsAndFlyout, nullptr);
+        RunOnWindowThread(primary, UninitAllOnUiThread, nullptr);
     }
-    g_instances.clear();
 }
