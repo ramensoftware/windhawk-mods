@@ -29,7 +29,7 @@
 // @description:vi  Mở thư mục dưới dạng tab trong cửa sổ File Explorer Windows 11 hiện có và chuyển sang tab đang mở thay vì tạo bản sao.
 // @description:zh-CN 在现有的 Windows 11 文件资源管理器窗口中以标签页打开文件夹，并聚焦已打开的标签页而不是重复创建。
 // @description:zh-TW 在現有的 Windows 11 檔案總管視窗中以分頁開啟資料夾，並聚焦已開啟的分頁而非重複建立。
-// @version         1.5.0
+// @version         1.6.3
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @include         explorer.exe
@@ -1307,6 +1307,63 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $description:vi: "Thời gian chờ tối đa cho lần tải Trang chủ ban đầu của tab mới trước khi điều hướng (giới hạn từ 0 đến 500 ms)."
   $description:zh-CN: "导航前等待新标签页初始主页加载的最长时间（限制在 0 到 500 ms 之间）。"
   $description:zh-TW: "導覽前等待新分頁初始首頁載入的最長時間（限制在 0 到 500 ms 之間）。"
+- captureExternalWindows: false
+  $name: Capture external Explorer windows (beta)
+  $name:ar: "التقاط نوافذ المستكشف الخارجية (تجريبي)"
+  $name:cs: "Zachytávat externí okna Průzkumníka (beta)"
+  $name:da: "Opfang eksterne Stifinder-vinduer (beta)"
+  $name:de: "Externe Explorer-Fenster abfangen (Beta)"
+  $name:el: "Καταγραφή εξωτερικών παραθύρων Εξερεύνησης (beta)"
+  $name:es: "Capturar ventanas externas del Explorador (beta)"
+  $name:fr: "Capturer les fenêtres externes de l'Explorateur (bêta)"
+  $name:hi: "बाहरी एक्सप्लोरर विंडो कैप्चर करें (बीटा)"
+  $name:hr: "Hvataj vanjske prozore Istraživača (beta)"
+  $name:hu: "Külső Fájlkezelő ablakok elfogása (béta)"
+  $name:id: "Tangkap jendela Explorer eksternal (beta)"
+  $name:it: "Cattura finestre esterne di Esplora file (beta)"
+  $name:ja: "外部のエクスプローラー ウィンドウを検出 (ベータ)"
+  $name:ko: "외부 탐색기 창 가로채기 (베타)"
+  $name:nl: "Externe Verkenner-vensters opvangen (bèta)"
+  $name:pl: "Przechwytuj zewnętrzne okna Eksploratora (beta)"
+  $name:pt-BR: "Capturar janelas externas do Explorador (beta)"
+  $name:ro: "Capturează ferestrele externe Explorer (beta)"
+  $name:ru: "Перехватывать внешние окна Проводника (бета)"
+  $name:sv: "Fånga externa Utforskaren-fönster (beta)"
+  $name:ta: "வெளிப்புற கோப்பு உலாவி சாளரங்களைக் கைப்பற்று (பீட்டா)"
+  $name:th: "ดักจับหน้าต่าง Explorer ภายนอก (เบต้า)"
+  $name:tr: "Harici Gezgin pencerelerini yakala (beta)"
+  $name:uk: "Перехоплювати зовнішні вікна Провідника (бета)"
+  $name:vi: "Bắt cửa sổ Explorer bên ngoài (beta)"
+  $name:zh-CN: "捕获外部资源管理器窗口（测试版）"
+  $name:zh-TW: "擷取外部檔案總管視窗（測試版）"
+  $description: Redirect newly opened File Explorer windows from docks or external launchers into tabs in an existing window. May cause a brief window flash.
+  $description:ar: "إعادة توجيه نوافذ مستكشف الملفات المفتوحة من أشرطة Dock أو المشغلات الخارجية إلى علامات تبويب في نافذة موجودة. قد يسبب وميضاً سريعاً للنافذة."
+  $description:cs: "Přesměruje nově otevřená okna Průzkumníka z docků nebo externích spouštěčů do karet v existujícím okně. Může způsobit krátké probliknutí okna."
+  $description:da: "Omdiriger nyåbnede Stifinder-vinduer fra docks eller eksterne launchers til faner i et eksisterende vindue. Kan give et kort vinduesblink."
+  $description:de: "Leitet neu geöffnete Explorer-Fenster von Docks oder externen Startern als Tabs in ein vorhandenes Fenster um. Kann ein kurzes Aufblitzen des Fensters verursachen."
+  $description:el: "Ανακατευθύνει νέα παράθυρα Εξερεύνησης από docks ή εξωτερικές εφαρμογές σε καρτέλες υπάρχοντος παραθύρου. Μπορεί να προκαλέσει στιγμιαίο τρεμόπαιγμα."
+  $description:es: "Redirige ventanas nuevas del Explorador abiertas desde docks o lanzadores externos a pestañas en una ventana existente. Puede causar un breve destello."
+  $description:fr: "Redirige les nouvelles fenêtres de l'Explorateur ouvertes depuis un dock ou un lanceur externe vers des onglets d'une fenêtre existante. Peut provoquer un bref flash."
+  $description:hi: "डॉक या बाहरी लॉन्चर से खुली नई फ़ाइल एक्सप्लोरर विंडो को मौजूदा विंडो के टैब में रीडायरेक्ट करता है। इससे विंडो थोड़ी देर के लिए चमक सकती है।"
+  $description:hr: "Preusmjerava novo otvorene prozore Istraživača iz dockova ili vanjskih pokretača u kartice postojećeg prozora. Može uzrokovati kratko bljeskanje."
+  $description:hu: "A dockokból vagy külső indítókból nyitott új Fájlkezelő ablakokat egy meglévő ablak lapjaira irányítja át. Rövid felvillanást okozhat."
+  $description:id: "Mengalihkan jendela File Explorer baru dari dock atau peluncur eksternal ke tab di jendela yang sudah ada. Mungkin menyebabkan kilatan jendela singkat."
+  $description:it: "Reindirizza le nuove finestre di Esplora file aperte da dock o launcher esterni in schede di una finestra esistente. Può causare un breve sfarfallio."
+  $description:ja: "ドックや外部ランチャーから新しく開かれたエクスプローラー ウィンドウを既存ウィンドウのタブへ移動します。一瞬ウィンドウがちらつく場合があります。"
+  $description:ko: "독이나 외부 런처에서 새로 열린 파일 탐색기 창을 기존 창의 탭으로 전환합니다. 창이 잠깐 깜빡일 수 있습니다."
+  $description:nl: "Leidt nieuw geopende Verkenner-vensters vanuit docks of externe launchers om naar tabbladen in een bestaand venster. Kan kort flitsen."
+  $description:pl: "Przekierowuje nowo otwarte okna Eksploratora z docków lub zewnętrznych programów do kart w istniejącym oknie. Może powodować krótkie mignięcie."
+  $description:pt-BR: "Redireciona novas janelas do Explorador abertas por docks ou iniciadores externos para abas em uma janela existente. Pode causar um breve piscar."
+  $description:ro: "Redirecționează ferestrele noi Explorer deschise din dock-uri sau lansatoare externe în filele unei ferestre existente. Poate provoca o scurtă sclipire."
+  $description:ru: "Перенаправляет новые окна Проводника, открытые из доков или сторонних программ, во вкладки существующего окна. Может вызывать краткое мигание окна."
+  $description:sv: "Omdirigerar nyöppnade Utforskaren-fönster från dockor eller externa startprogram till flikar i ett befintligt fönster. Kan orsaka en kort blinkning."
+  $description:ta: "டாக்குகள் அல்லது வெளிப்புற செயலிகளிலிருந்து திறக்கப்படும் புதிய கோப்பு உலாவி சாளரங்களை ஏற்கனவே உள்ள சாளரத்தின் தாவல்களாக மாற்றும். சுருக்கமான மின்னல் ஏற்படலாம்."
+  $description:th: "เปลี่ยนเส้นทางหน้าต่าง File Explorer ที่เปิดใหม่จาก dock หรือโปรแกรมภายนอกไปยังแท็บในหน้าต่างที่มีอยู่ อาจมีการกะพริบของหน้าต่างสั้นๆ"
+  $description:tr: "Dock veya harici başlatıcılardan yeni açılan Dosya Gezgini pencerelerini mevcut penceredeki sekmelere yönlendirir. Pencerede kısa bir parlama olabilir."
+  $description:uk: "Переспрямовує нові вікна Провідника, відкриті з доків або сторонніх програм, у вкладки наявного вікна. Може спричиняти коротке миготіння вікна."
+  $description:vi: "Chuyển hướng cửa sổ File Explorer mới mở từ dock hoặc trình khởi chạy bên ngoài thành tab trong cửa sổ hiện có. Có thể gây nháy cửa sổ ngắn."
+  $description:zh-CN: "将从 Dock 或外部启动器新打开的文件资源管理器窗口重定向到现有窗口的标签页中。可能会导致窗口短暂闪烁。"
+  $description:zh-TW: "將從 Dock 或外部啟動器新開啟的檔案總管視窗重新導向至現有視窗的分頁中。可能會導致視窗短暫閃爍。"
 - enableLogging: false
   $name: Enable debug logging
   $name:ar: "تمكين تسجيل التصحيح"
@@ -1402,18 +1459,28 @@ struct ModSettings {
     int pollIntervalMs = 10;
     int pollTimeoutMs = 1500;
     int busyWaitMs = 40;
+    bool captureExternalWindows = false;
     bool enableLogging = false;
 };
 
 static HHOOK g_mouseHook = NULL;
 static DWORD g_hookThreadId = 0;
 static HANDLE g_hookThread = NULL;
+static DWORD g_winEventThreadId = 0;
+static HANDLE g_winEventThread = NULL;
+static std::mutex g_winEventLifecycleMutex;
 static std::atomic<bool> g_isHandling{false};
 static std::atomic<bool> g_swallowNextMButtonUp{false};
 static std::atomic<bool> g_captureDesktop{true};
 static std::atomic<bool> g_middleClickNewTab{false};
 static std::atomic<bool> g_middleClickCaptureDesktop{false};
 static std::atomic<bool> g_shiftOpensNewWindow{true};
+static std::atomic<bool> g_captureExternalWindows{false};
+static std::atomic<DWORD> g_allowNewWindowUntilTick{0};
+
+static std::mutex g_handledExternalMutex;
+static std::unordered_set<HWND> g_handledExternalHwnds;
+static std::unordered_set<HWND> g_knownExplorerHwnds;
 
 static std::mutex g_settingsMutex;
 static ModSettings g_settings;
@@ -1617,12 +1684,14 @@ static void LoadSettings() {
     s.pollIntervalMs = std::clamp(Wh_GetIntSetting(L"pollIntervalMs"), 1, 200);
     s.pollTimeoutMs = std::clamp(Wh_GetIntSetting(L"pollTimeoutMs"), 100, 5000);
     s.busyWaitMs = std::clamp(Wh_GetIntSetting(L"busyWaitMs"), 0, 500);
+    s.captureExternalWindows = Wh_GetIntSetting(L"captureExternalWindows") != 0;
     s.enableLogging = Wh_GetIntSetting(L"enableLogging") != 0;
 
     g_captureDesktop.store(s.captureDesktop);
     g_middleClickNewTab.store(s.middleClickNewTab);
     g_middleClickCaptureDesktop.store(s.middleClickCaptureDesktop);
     g_shiftOpensNewWindow.store(s.shiftOpensNewWindow);
+    g_captureExternalWindows.store(s.captureExternalWindows);
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         g_settings = std::move(s);
@@ -1930,7 +1999,8 @@ static std::wstring GetItemNameAtPoint(IUIAutomation* pUia, POINT pt) {
 }
 
 static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows, const std::wstring& targetMode,
-                                    HWND clickedRootHwnd, bool isDesktopClick) {
+                                    HWND clickedRootHwnd, bool isDesktopClick,
+                                    HWND excludeHwnd = NULL) {
     long count = 0;
     if (FAILED(pShellWindows->get_Count(&count))) return NULL;
 
@@ -1954,6 +2024,11 @@ static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows, const std::wst
                         SHANDLE_PTR hwnd = 0;
                         if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && hwnd != 0) {
                             HWND candidate = reinterpret_cast<HWND>(hwnd);
+                            if (excludeHwnd && candidate == excludeHwnd) {
+                                pBrowser->Release();
+                                pDisp->Release();
+                                continue;
+                            }
                             if (!firstHwnd) {
                                 firstHwnd = candidate;
                                 if (targetMode == L"first") {
@@ -2416,6 +2491,7 @@ static void LaunchNewExplorerWindow(IShellWindows* pShellWindows, const std::wst
     if (focusNewWindow) {
         AllowSetForegroundWindow(ASFW_ANY);
     }
+    g_allowNewWindowUntilTick.store(GetTickCount() + 2500);
     ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
 
     if (!focusNewWindow || !pShellWindows) return;
@@ -2466,7 +2542,8 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
                                     const ModSettings& settings, HWND clickedRootHwnd,
                                     bool isDesktopClick, const std::wstring& rawInputPath,
                                     bool isMiddleClick, bool shiftHeld,
-                                    IWebBrowser2* pClickedBrowser) {
+                                    IWebBrowser2* pClickedBrowser,
+                                    HWND excludeHwnd = NULL) {
     std::wstring rawTargetPath = rawInputPath;
     if (IsShortcutFile(rawInputPath)) {
         std::wstring resolved = ResolveShortcutTarget(rawInputPath);
@@ -2523,7 +2600,7 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         return;
     }
 
-    HWND mainHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, clickedRootHwnd, isDesktopClick);
+    HWND mainHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, clickedRootHwnd, isDesktopClick, excludeHwnd);
     if (!mainHwnd) {
         if (settings.enableLogging) {
             Wh_Log(L"No existing Explorer window found; opening new window.");
@@ -2599,6 +2676,7 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         if (settings.enableLogging) {
             Wh_Log(L"Max tabs reached (%d >= %d); opening in new window.", beforeCount, settings.maxTabsPerWindow);
         }
+        g_allowNewWindowUntilTick.store(GetTickCount() + 2500);
         ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
         return;
     }
@@ -2613,6 +2691,7 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         if (settings.enableLogging) {
             Wh_Log(L"Failed to invoke New Tab button; falling back to new window.");
         }
+        g_allowNewWindowUntilTick.store(GetTickCount() + 2500);
         ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
         return;
     }
@@ -2835,6 +2914,273 @@ static LRESULT CALLBACK MouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
 }
 
+static bool HasOtherExplorerWindow(HWND excludeHwnd) {
+    HWND w = NULL;
+    while ((w = FindWindowExW(NULL, w, L"CabinetWClass", NULL)) != NULL) {
+        if (w != excludeHwnd && IsWindowVisible(w)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void RestoreExternalWindow(HWND hwnd, bool focusWindow) {
+    if (!IsWindow(hwnd)) return;
+    ShowWindow(hwnd, SW_SHOW);
+    if (focusWindow) {
+        ForceForegroundWindow(hwnd);
+    }
+}
+
+static void ProcessExternalExplorerWindow(HWND newHwnd) {
+    ModSettings settings = GetSettings();
+    bool shiftHeld = settings.shiftOpensNewWindow && ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
+
+    if (shiftHeld) {
+        RestoreExternalWindow(newHwnd, settings.focusWindow);
+        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
+        g_handledExternalHwnds.erase(newHwnd);
+        return;
+    }
+
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    bool redirected = false;
+
+    IShellWindows* pShellWindows = NULL;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, NULL, CLSCTX_ALL, IID_IShellWindows, (void**)&pShellWindows)) && pShellWindows) {
+        std::wstring rawTargetPath;
+        bool isHome = false;
+        int tabsInNewWindow = 0;
+        bool foundWindow = false;
+
+        const int stepMs = 5;
+        const int maxAttempts = 160; // max 800 ms
+        for (int attempt = 0; attempt < maxAttempts && IsWindow(newHwnd); attempt++) {
+            tabsInNewWindow = 0;
+            foundWindow = false;
+            rawTargetPath.clear();
+            isHome = false;
+
+            long count = 0;
+            if (SUCCEEDED(pShellWindows->get_Count(&count))) {
+                for (long i = 0; i < count; i++) {
+                    VARIANT idx;
+                    VariantInit(&idx);
+                    idx.vt = VT_I4;
+                    idx.lVal = i;
+                    IDispatch* pDisp = NULL;
+                    if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
+                        IWebBrowser2* pBrowser = NULL;
+                        if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
+                            SHANDLE_PTR hwnd = 0;
+                            if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == newHwnd) {
+                                foundWindow = true;
+                                tabsInNewWindow++;
+                                if (tabsInNewWindow == 1) {
+                                    if (IsHomeTab(pBrowser)) {
+                                        isHome = true;
+                                    } else {
+                                        std::wstring selfPath = GetSelfPathFromWebBrowser(pBrowser);
+                                        if (!selfPath.empty()) {
+                                            rawTargetPath = selfPath;
+                                        } else {
+                                            BSTR locUrl = NULL;
+                                            if (SUCCEEDED(pBrowser->get_LocationURL(&locUrl)) && locUrl) {
+                                                std::wstring url = BstrToWstring(locUrl);
+                                                SysFreeString(locUrl);
+                                                if (!url.empty()) {
+                                                    rawTargetPath = url;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            pBrowser->Release();
+                        }
+                        pDisp->Release();
+                    }
+                }
+            }
+
+            if (foundWindow && (tabsInNewWindow > 1 || isHome || !rawTargetPath.empty())) {
+                break;
+            }
+            Sleep(stepMs);
+        }
+
+        if (foundWindow && tabsInNewWindow == 1 && !isHome && !rawTargetPath.empty()) {
+            bool isVirtual = IsVirtualShellFolder(rawTargetPath);
+            std::wstring normalizedTarget = NormalizePath(rawTargetPath);
+            HWND targetHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, NULL, true, newHwnd);
+
+            bool shouldRedirect = targetHwnd != NULL &&
+                                  IsFolderOrVirtualShellFolder(rawTargetPath) &&
+                                  (!isVirtual || settings.includeVirtualFolders) &&
+                                  !IsPathExcluded(normalizedTarget, settings.excludedPaths, settings.excludeSubfolders);
+
+            if (shouldRedirect && settings.maxTabsPerWindow > 0) {
+                int targetTabs = 0;
+                long count = 0;
+                if (SUCCEEDED(pShellWindows->get_Count(&count))) {
+                    for (long i = 0; i < count; i++) {
+                        VARIANT idx;
+                        VariantInit(&idx);
+                        idx.vt = VT_I4;
+                        idx.lVal = i;
+                        IDispatch* pDisp = NULL;
+                        if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
+                            IWebBrowser2* pBrowser = NULL;
+                            if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
+                                SHANDLE_PTR hwnd = 0;
+                                if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == targetHwnd) {
+                                    targetTabs++;
+                                }
+                                pBrowser->Release();
+                            }
+                            pDisp->Release();
+                        }
+                    }
+                }
+                if (targetTabs >= settings.maxTabsPerWindow) {
+                    shouldRedirect = false;
+                }
+            }
+
+            if (shouldRedirect) {
+                IUIAutomation* pUia = NULL;
+                if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, IID_IUIAutomation, (void**)&pUia)) && pUia) {
+                    if (settings.enableLogging) {
+                        Wh_Log(L"Redirecting external Explorer window %p (%s) into tab on %p",
+                               newHwnd, rawTargetPath.c_str(), targetHwnd);
+                    }
+                    PostMessageW(newHwnd, WM_CLOSE, 0, 0);
+                    redirected = true;
+                    OpenFolderInTabOrWindow(pShellWindows, pUia, settings, NULL, true,
+                                            rawTargetPath, false, false, NULL, newHwnd);
+                    pUia->Release();
+                }
+            }
+        }
+        pShellWindows->Release();
+    }
+
+    if (!redirected) {
+        RestoreExternalWindow(newHwnd, settings.focusWindow);
+    }
+
+    CoUninitialize();
+    Sleep(80);
+    {
+        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
+        g_handledExternalHwnds.erase(newHwnd);
+    }
+}
+
+static void SeedKnownExplorerWindows() {
+    std::lock_guard<std::mutex> lock(g_handledExternalMutex);
+    g_knownExplorerHwnds.clear();
+    HWND w = NULL;
+    while ((w = FindWindowExW(NULL, w, L"CabinetWClass", NULL)) != NULL) {
+        g_knownExplorerHwnds.insert(w);
+    }
+}
+
+static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
+                                  LONG idObject, LONG idChild, DWORD, DWORD) {
+    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) {
+        return;
+    }
+    if (event == EVENT_OBJECT_DESTROY) {
+        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
+        g_knownExplorerHwnds.erase(hwnd);
+        g_handledExternalHwnds.erase(hwnd);
+        return;
+    }
+    if (event != EVENT_OBJECT_SHOW || !g_captureExternalWindows.load()) {
+        return;
+    }
+    if (GetWindowClassNameStr(hwnd) != L"CabinetWClass") {
+        return;
+    }
+    if (GetAncestor(hwnd, GA_ROOT) != hwnd) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
+        if (g_knownExplorerHwnds.find(hwnd) != g_knownExplorerHwnds.end() ||
+            g_handledExternalHwnds.find(hwnd) != g_handledExternalHwnds.end()) {
+            return;
+        }
+        g_knownExplorerHwnds.insert(hwnd);
+    }
+    if (g_isHandling.load()) {
+        return;
+    }
+    DWORD allowUntil = g_allowNewWindowUntilTick.load();
+    if (allowUntil != 0 && static_cast<LONG>(GetTickCount() - allowUntil) < 0) {
+        return;
+    }
+    if (!HasOtherExplorerWindow(hwnd)) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
+        g_handledExternalHwnds.insert(hwnd);
+    }
+
+    ShowWindowAsync(hwnd, SW_HIDE);
+    std::thread(ProcessExternalExplorerWindow, hwnd).detach();
+}
+
+static DWORD WINAPI WinEventThreadProc(LPVOID) {
+    SeedKnownExplorerWindows();
+    HWINEVENTHOOK hDestroyShowHook = SetWinEventHook(
+        EVENT_OBJECT_DESTROY, EVENT_OBJECT_SHOW, NULL,
+        WinEventProc, 0, 0,
+        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    if (hDestroyShowHook) {
+        UnhookWinEvent(hDestroyShowHook);
+    }
+    std::lock_guard<std::mutex> lock(g_handledExternalMutex);
+    g_knownExplorerHwnds.clear();
+    return 0;
+}
+
+static void SyncWinEventThread() {
+    std::lock_guard<std::mutex> lock(g_winEventLifecycleMutex);
+    bool shouldRun = g_captureExternalWindows.load();
+    if (shouldRun && !g_winEventThread) {
+        g_winEventThread = CreateThread(NULL, 0, WinEventThreadProc, NULL, 0, &g_winEventThreadId);
+    } else if (!shouldRun && g_winEventThread) {
+        if (g_winEventThreadId != 0) {
+            PostThreadMessageW(g_winEventThreadId, WM_QUIT, 0, 0);
+        }
+        WaitForSingleObject(g_winEventThread, 3000);
+        CloseHandle(g_winEventThread);
+        g_winEventThread = NULL;
+        g_winEventThreadId = 0;
+    }
+}
+
+static void StopWinEventThread() {
+    std::lock_guard<std::mutex> lock(g_winEventLifecycleMutex);
+    if (g_winEventThread) {
+        if (g_winEventThreadId != 0) {
+            PostThreadMessageW(g_winEventThreadId, WM_QUIT, 0, 0);
+        }
+        WaitForSingleObject(g_winEventThread, 3000);
+        CloseHandle(g_winEventThread);
+        g_winEventThread = NULL;
+        g_winEventThreadId = 0;
+    }
+}
+
 static DWORD WINAPI HookThreadProc(LPVOID) {
     g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc, GetModuleHandleW(NULL), 0);
     MSG msg;
@@ -2852,14 +3198,17 @@ static DWORD WINAPI HookThreadProc(LPVOID) {
 BOOL Wh_ModInit() {
     LoadSettings();
     g_hookThread = CreateThread(NULL, 0, HookThreadProc, NULL, 0, &g_hookThreadId);
+    SyncWinEventThread();
     return g_hookThread != NULL;
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    SyncWinEventThread();
 }
 
 void Wh_ModUninit() {
+    StopWinEventThread();
     if (g_hookThreadId != 0) {
         PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
     }
