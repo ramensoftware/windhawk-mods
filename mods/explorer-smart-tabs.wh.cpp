@@ -4258,7 +4258,7 @@ static bool InstallExplorerFrameHooks(bool shellService) {
     if (!module)
         return false;
 
-    WindhawkUtils::SYMBOL_HOOK shellHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
         {{L"public: virtual long __cdecl CSDWindows::FindWindowSW(struct "
           L"tagVARIANT *,struct tagVARIANT *,int,long *,int,struct IDispatch * "
           L"*)"},
@@ -4306,8 +4306,8 @@ static bool InstallExplorerFrameHooks(bool shellService) {
          nullptr,
          true},
     };
-    const size_t count = shellService ? 1 : std::size(shellHooks);
-    if (!WindhawkUtils::HookSymbols(module, shellHooks, count))
+    const size_t count = shellService ? 1 : std::size(explorerFrameDllHooks);
+    if (!WindhawkUtils::HookSymbols(module, explorerFrameDllHooks, count))
         return false;
     if (!shellService && (!FrameCommand_Original || !FrameTabOrder_Original ||
                           !FrameBrowserTab_Original))
