@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.12
+// @version         2.13
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -723,6 +723,21 @@
   $description:de-DE: Blendet sich die Taskleiste automatisch aus, wird der Rahmen eines Fensters am Bildschirmrand verborgen, solange der Mauszeiger an der Stelle steht, die die Taskleiste einblendet. Ausschalten, um den Rahmen nie zu verbergen; probieren Sie es, wenn ein anderer Fensterverwaltungs-Mod die Taskleiste gleich nach dem Einblenden wieder verschwinden lässt.
   $description:it-IT: Quando la barra delle applicazioni si nasconde automaticamente, il bordo di una finestra che arriva al bordo dello schermo viene nascosto mentre il cursore è nel punto che fa apparire la barra. Disattiva per non nascondere mai il bordo; prova se un altro mod di gestione delle finestre fa sparire la barra subito dopo che appare.
   $description:es-ES: Cuando la barra de tareas se oculta automáticamente, el borde de una ventana que llega al borde de la pantalla se oculta mientras el cursor está en el punto que muestra la barra. Desactívalo para no ocultar nunca el borde; pruébalo si otro mod de gestión de ventanas hace que la barra desaparezca justo después de aparecer.
+- showOnSystemTools: true
+  $name: Show Border on System Tools
+  $name:pt-PT: Mostrar contorno nas ferramentas do sistema
+  $name:pt-BR: Mostrar borda nas ferramentas do sistema
+  $name:fr-FR: Afficher la bordure sur les outils système
+  $name:de-DE: Rahmen bei Systemwerkzeugen anzeigen
+  $name:it-IT: Mostra il bordo sugli strumenti di sistema
+  $name:es-ES: Mostrar borde en las herramientas del sistema
+  $description: Draws the border around the on-screen keyboard, the Magnifier toolbar and Task Manager. Turn off to leave them without a border, for example because the Magnifier enlarges the borders on screen.
+  $description:pt-PT: Desenha o contorno no teclado virtual, na barra da Lupa e no Gestor de Tarefas. Desliga para os deixar sem contorno, por exemplo porque a Lupa amplia os contornos no ecrã.
+  $description:pt-BR: Desenha a borda no teclado virtual, na barra da Lupa e no Gerenciador de Tarefas. Desligue para deixá-los sem borda, por exemplo porque a Lupa amplia as bordas na tela.
+  $description:fr-FR: Dessine la bordure autour du clavier visuel, de la barre de la Loupe et du Gestionnaire des tâches. Désactivez pour les laisser sans bordure, par exemple parce que la Loupe agrandit les bordures à l'écran.
+  $description:de-DE: Zeichnet den Rahmen um die Bildschirmtastatur, die Lupen-Leiste und den Task-Manager. Ausschalten, um sie ohne Rahmen zu lassen, etwa weil die Bildschirmlupe die Rahmen vergrößert.
+  $description:it-IT: Disegna il bordo attorno alla tastiera su schermo, alla barra della Lente di ingrandimento e a Gestione attività. Disattiva per lasciarli senza bordo, ad esempio perché la Lente ingrandisce i bordi sullo schermo.
+  $description:es-ES: Dibuja el borde alrededor del teclado en pantalla, la barra de la Lupa y el Administrador de tareas. Desactívalo para dejarlos sin borde, por ejemplo porque la Lupa agranda los bordes en la pantalla.
 - skipFullscreen: false
   $name: Skip Fullscreen Windows
   $name:pt-PT: Ignorar janelas em ecrã inteiro
@@ -738,7 +753,7 @@
   $description:de-DE: Zeichnet nie einen Rahmen um Vollbildfenster wie Spiele oder Videos, damit diese nicht beeinflusst werden.
   $description:it-IT: Non disegna mai un bordo attorno alle finestre a schermo intero, come giochi o video, per non influenzarle.
   $description:es-ES: Nunca dibuja un borde alrededor de las ventanas a pantalla completa, como juegos o vídeos, para no afectarlas.
-- excludedProcesses: [seelen-ui.exe, zebar.exe, komorebi-bar.exe, keyviz.exe, magnify.exe]
+- excludedProcesses: [seelen-ui.exe, zebar.exe, komorebi-bar.exe, keyviz.exe]
   $name: Excluded Programs
   $name:pt-PT: Programas excluídos
   $name:pt-BR: Programas excluídos
@@ -945,6 +960,7 @@ struct {
     bool showOnMaximized;
     bool keepFocusOnShell;
     bool taskbarYield;
+    bool showOnSystemTools;
     std::vector<std::wstring> excludedProcesses;
 } g_settings;
 
@@ -1232,8 +1248,12 @@ bool IsWindowIgnored(HWND hwnd) {
     // not apply to it.
     // UWP application frames and the on-screen keyboard are tool-like popups that
     // still deserve a border.
-    const bool isAlwaysEligible =
-        className == L"ApplicationFrameWindow" || className == L"OSKMainClass";
+    // The system tools below (on-screen keyboard, Magnifier toolbar, Task Manager)
+    // are covered by the "Show Border on System Tools" setting.
+    const bool isSystemTool = className == L"OSKMainClass" || className == L"MagUIClass" ||
+                              className == L"TaskManagerWindow";
+    if (isSystemTool && !g_settings.showOnSystemTools) return true;
+    const bool isAlwaysEligible = className == L"ApplicationFrameWindow" || isSystemTool;
 
     // Ignore transient owned popups while retaining borderless fullscreen apps.
     if (GetWindow(hwnd, GW_OWNER) && !isFullscreen() && !isAlwaysEligible) {
@@ -2571,6 +2591,7 @@ void LoadSettings() {
     g_settings.showOnMaximized = Wh_GetIntSetting(L"showOnMaximized") != 0;
     g_settings.keepFocusOnShell = Wh_GetIntSetting(L"keepFocusOnShell") != 0;
     g_settings.taskbarYield = Wh_GetIntSetting(L"taskbarYield") != 0;
+    g_settings.showOnSystemTools = Wh_GetIntSetting(L"showOnSystemTools") != 0;
     g_settings.excludedProcesses.clear();
     for (int i = 0; i < 256; i++) {
         PCWSTR rawName = Wh_GetStringSetting(L"excludedProcesses[%d]", i);
