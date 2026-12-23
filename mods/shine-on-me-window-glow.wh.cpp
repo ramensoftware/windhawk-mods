@@ -588,7 +588,11 @@
 /*
 # Shine On Me - Window Glow
 
-**Version: 1.1.4**
+![Shine On Me - Window Glow Demo](https://i.imgur.com/LbbOPhB.gif)
+
+![Shine On Me - Window Glow Screenshot 1](https://i.imgur.com/MICJtcO.png)
+
+![Shine On Me - Window Glow Screenshot 2](https://i.imgur.com/GtCiD16.png)
 
 A customizable active-window glow with rounded-corner-aware two-color edges and broad, diffuse smoke-like color transitions,
 manual HEX input, and optional animation.
@@ -624,8 +628,6 @@ the glow bitmap on every movement event.
 
 # Shine On Me - Window Glow (Türkçe)
 
-**Sürüm: 1.1.2 (deneysel sürükleme efektli sürüm)**
-
 Etkin pencerenin çevresine; yuvarlatılmış köşeleri takip eden, iki renkli kenarlara,
 geniş ve dağınık sis benzeri renk geçişlerine, manuel HEX renk girişine ve isteğe
 bağlı animasyonlara sahip, özelleştirilebilir bir ışık efekti ekler.
@@ -652,9 +654,6 @@ Işık efekti ayrı ve tıklamaları geçiren bir katmanda çizilir; etkin pence
 etkinleştirmez ve pencereye gönderilen tıklamaları engellemez. Pencere taşınırken
 her hareket olayında ışık bitmap'ini yeniden oluşturmak yerine, önbelleğe alınmış
 katmanın konumu doğrudan güncellenir.
-
-## Sürükleme izi (deneysel)
-Etkin pencereyi taşırken deneysel Duman, Parçacık, Enerji veya Ateş efektlerinden birini seçebilirsiniz. İz, seçili glow renklerini kullanır ve yaklaşık 500 ms içinde kaybolur. Kapatmak için Kapalı seçeneğini kullanın.
 
 ## Notlar
 
