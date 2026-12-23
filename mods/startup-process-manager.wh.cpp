@@ -7,7 +7,7 @@
 // @author          caotu2005
 // @github          https://github.com/caotu2005
 // @include         windhawk.exe
-// @compilerOptions -ladvapi32 -ld2d1 -ldwrite -ldwmapi -lgdi32 -lgdiplus -liphlpapi -lshell32 -lpsapi -lshlwapi -lole32
+// @compilerOptions -ladvapi32 -lcrypt32 -ld2d1 -ldwrite -ldwmapi -lgdi32 -lgdiplus -liphlpapi -lshell32 -lpsapi -lshlwapi -lole32 -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -43,8 +43,10 @@ A lightweight Windhawk tool mod for managing and auto-starting background proces
 #include <objidl.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <shobjidl.h>
 #include <psapi.h>
 #include <sddl.h>
+#include <wincrypt.h>
 
 #include <algorithm>
 #include <atomic>
@@ -169,9 +171,11 @@ constexpr int IDC_CHK_OPENBROWSER     = 5009;
 constexpr int IDC_BTN_SAVE            = 5010;
 constexpr int IDC_BTN_CANCEL          = 5011;
 constexpr int IDC_BTN_ADD_CMD         = 5012;
+constexpr int IDC_BTN_BROWSE_WORKDIR  = 5013;
 constexpr int kMaxProfileCommands     = 8;
 constexpr int IDC_EDIT_CMD_BASE       = 5100;
 constexpr int IDC_BTN_DEL_CMD_BASE    = 5200;
+constexpr int IDC_BTN_BROWSE_CMD_BASE = 5300;
 constexpr int IDC_LOG_EDIT            = 5020;
 constexpr int IDC_LOG_BTN_COPY        = 5021;
 constexpr int IDC_LOG_BTN_CLEAR       = 5022;
@@ -556,8 +560,40 @@ const wchar_t* ThemeModeDisplayName(ThemeMode m, bool resolvedDark) {
 }
 
 // ============================================================================
-// Windhawk Storage & Settings (Single Source of Truth)
+// Windhawk Storage & Settings (Per-User SID Isolation + DPAPI Profile Blob)
 // ============================================================================
+std::wstring GetCurrentUserSid() {
+    static const std::wstring sid = []() -> std::wstring {
+        HANDLE hToken = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {
+            return L"";
+        }
+        DWORD len = 0;
+        GetTokenInformation(hToken, TokenUser, nullptr, 0, &len);
+        std::wstring result;
+        if (len > 0) {
+            std::vector<BYTE> buf(len, 0);
+            if (GetTokenInformation(hToken, TokenUser, buf.data(), len, &len)) {
+                auto* tu = reinterpret_cast<TOKEN_USER*>(buf.data());
+                LPWSTR sidStr = nullptr;
+                if (ConvertSidToStringSidW(tu->User.Sid, &sidStr) && sidStr) {
+                    result = sidStr;
+                    LocalFree(sidStr);
+                }
+            }
+        }
+        CloseHandle(hToken);
+        return result;
+    }();
+    return sid;
+}
+
+std::wstring UserStorageKey(const wchar_t* name) {
+    const std::wstring& sid = GetCurrentUserSid();
+    if (sid.empty() || !name) return L"";
+    return L"User_" + sid + L"_" + name;
+}
+
 std::wstring GetModStorageDir() {
     wchar_t path[MAX_PATH] = {};
     size_t len = Wh_GetModStoragePath(path, ARRAYSIZE(path));
@@ -568,7 +604,29 @@ std::wstring GetModStorageDir() {
     return std::wstring(path);
 }
 
+std::wstring GetUserProfilesBlobPath() {
+    std::wstring sid = GetCurrentUserSid();
+    std::wstring dir = GetModStorageDir();
+    if (sid.empty() || dir.empty()) return L"";
+    if (dir.back() != L'\\') dir.push_back(L'\\');
+    return dir + L"profiles_" + sid + L".dpapi";
+}
+
+std::wstring GetUserRunnerTempDir() {
+    wchar_t tempPath[MAX_PATH] = {};
+    DWORD len = GetTempPathW(ARRAYSIZE(tempPath), tempPath);
+    if (len == 0 || len >= ARRAYSIZE(tempPath)) {
+        return L"";
+    }
+    std::wstring dir(tempPath, len);
+    if (!dir.empty() && dir.back() != L'\\') dir.push_back(L'\\');
+    dir += L"WindhawkStartupManager";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir;
+}
+
 std::wstring ReadStorageStr(const std::wstring& key, const wchar_t* defVal) {
+    if (key.empty()) return defVal ? std::wstring(defVal) : L"";
     wchar_t buf[4096] = {};
     size_t len = Wh_GetStringValue(key.c_str(), buf, ARRAYSIZE(buf));
     if (len == 0) {
@@ -577,95 +635,263 @@ std::wstring ReadStorageStr(const std::wstring& key, const wchar_t* defVal) {
     return std::wstring(buf);
 }
 
-void SaveProfilesLocked() {
-    Wh_SetIntValue(L"ProfileCount", static_cast<int>(g_profiles.size()));
-    for (size_t i = 0; i < g_profiles.size(); ++i) {
-        std::wstring prefix = L"Profile" + std::to_wstring(i) + L"_";
-        const auto& p = g_profiles[i];
-        Wh_SetStringValue((prefix + L"Id").c_str(), p.id.c_str());
-        Wh_SetStringValue((prefix + L"Name").c_str(), p.name.c_str());
-        Wh_SetStringValue((prefix + L"WorkingDir").c_str(), p.workingDir.c_str());
-        Wh_SetIntValue((prefix + L"CommandCount").c_str(), static_cast<int>(p.commands.size()));
-        for (size_t c = 0; c < p.commands.size(); ++c) {
-            std::wstring cKey = prefix + L"Command" + std::to_wstring(c);
-            Wh_SetStringValue(cKey.c_str(), p.commands[c].c_str());
+int ReadStorageInt(const std::wstring& key, int defVal) {
+    if (key.empty()) return defVal;
+    return Wh_GetIntValue(key.c_str(), defVal);
+}
+
+constexpr uint32_t kProfilesBlobMagic   = 0x5753504D; // 'WSPM'
+constexpr uint32_t kProfilesBlobVersion = 1;
+
+void AppendU32(std::vector<BYTE>& out, uint32_t v) {
+    out.push_back(static_cast<BYTE>(v & 0xFF));
+    out.push_back(static_cast<BYTE>((v >> 8) & 0xFF));
+    out.push_back(static_cast<BYTE>((v >> 16) & 0xFF));
+    out.push_back(static_cast<BYTE>((v >> 24) & 0xFF));
+}
+
+void AppendI32(std::vector<BYTE>& out, int32_t v) {
+    AppendU32(out, static_cast<uint32_t>(v));
+}
+
+void AppendWString(std::vector<BYTE>& out, const std::wstring& s) {
+    uint32_t chars = static_cast<uint32_t>(s.size());
+    AppendU32(out, chars);
+    if (chars > 0) {
+        const BYTE* p = reinterpret_cast<const BYTE*>(s.data());
+        out.insert(out.end(), p, p + chars * sizeof(wchar_t));
+    }
+}
+
+bool ReadU32(const BYTE* data, size_t size, size_t& off, uint32_t& out) {
+    if (off + 4 > size) return false;
+    out = static_cast<uint32_t>(data[off]) |
+          (static_cast<uint32_t>(data[off + 1]) << 8) |
+          (static_cast<uint32_t>(data[off + 2]) << 16) |
+          (static_cast<uint32_t>(data[off + 3]) << 24);
+    off += 4;
+    return true;
+}
+
+bool ReadI32(const BYTE* data, size_t size, size_t& off, int32_t& out) {
+    uint32_t u = 0;
+    if (!ReadU32(data, size, off, u)) return false;
+    out = static_cast<int32_t>(u);
+    return true;
+}
+
+bool ReadWString(const BYTE* data, size_t size, size_t& off, std::wstring& out) {
+    uint32_t chars = 0;
+    if (!ReadU32(data, size, off, chars)) return false;
+    if (chars > 65536) return false;
+    size_t bytes = static_cast<size_t>(chars) * sizeof(wchar_t);
+    if (off + bytes > size) return false;
+    out.assign(reinterpret_cast<const wchar_t*>(data + off), chars);
+    off += bytes;
+    return true;
+}
+
+std::vector<BYTE> SerializeProfilesBlobLocked() {
+    std::vector<BYTE> buf;
+    buf.reserve(512);
+    AppendU32(buf, kProfilesBlobMagic);
+    AppendU32(buf, kProfilesBlobVersion);
+    AppendU32(buf, static_cast<uint32_t>(g_profiles.size()));
+    for (const auto& p : g_profiles) {
+        AppendWString(buf, p.id);
+        AppendWString(buf, p.name);
+        AppendWString(buf, p.workingDir);
+        uint32_t cmdCount = static_cast<uint32_t>(min<size_t>(p.commands.size(), kMaxProfileCommands));
+        AppendU32(buf, cmdCount);
+        for (uint32_t c = 0; c < cmdCount; ++c) {
+            AppendWString(buf, p.commands[c]);
         }
-        Wh_SetIntValue((prefix + L"LocalhostPort").c_str(), p.localhostPort);
-        Wh_SetIntValue((prefix + L"RamLimitMb").c_str(), p.ramLimitMb);
-        Wh_SetIntValue((prefix + L"AutoStart").c_str(), p.autoStart ? 1 : 0);
-        Wh_SetIntValue((prefix + L"EcoMode").c_str(), p.ecoMode ? 1 : 0);
-        Wh_SetIntValue((prefix + L"OpenBrowser").c_str(), p.openBrowser ? 1 : 0);
+        AppendI32(buf, p.localhostPort);
+        AppendI32(buf, p.ramLimitMb);
+        BYTE flags = (p.autoStart ? 1 : 0) | (p.ecoMode ? 2 : 0) | (p.openBrowser ? 4 : 0);
+        buf.push_back(flags);
+    }
+    return buf;
+}
+
+bool DeserializeProfilesBlob(const BYTE* data, size_t size, std::vector<ProcessProfile>& outProfiles) {
+    size_t off = 0;
+    uint32_t magic = 0, version = 0, count = 0;
+    if (!ReadU32(data, size, off, magic) || magic != kProfilesBlobMagic) return false;
+    if (!ReadU32(data, size, off, version) || version != kProfilesBlobVersion) return false;
+    if (!ReadU32(data, size, off, count) || count > 256) return false;
+
+    std::vector<ProcessProfile> parsed;
+    parsed.reserve(count);
+    for (uint32_t i = 0; i < count; ++i) {
+        ProcessProfile p;
+        if (!ReadWString(data, size, off, p.id)) return false;
+        if (!ReadWString(data, size, off, p.name)) return false;
+        if (!ReadWString(data, size, off, p.workingDir)) return false;
+
+        uint32_t cmdCount = 0;
+        if (!ReadU32(data, size, off, cmdCount) || cmdCount > static_cast<uint32_t>(kMaxProfileCommands)) {
+            return false;
+        }
+        p.commands.clear();
+        for (uint32_t c = 0; c < cmdCount; ++c) {
+            std::wstring cmd;
+            if (!ReadWString(data, size, off, cmd)) return false;
+            if (!cmd.empty()) p.commands.push_back(std::move(cmd));
+        }
+        if (p.commands.empty()) p.commands.push_back(L"");
+
+        int32_t port = 0, ram = 0;
+        if (!ReadI32(data, size, off, port) || !ReadI32(data, size, off, ram)) return false;
+        if (off + 1 > size) return false;
+        BYTE flags = data[off++];
+
+        p.localhostPort = port;
+        p.ramLimitMb    = ram;
+        p.autoStart     = (flags & 1) != 0;
+        p.ecoMode       = (flags & 2) != 0;
+        p.openBrowser   = (flags & 4) != 0;
+        p.statusText    = Loc(L"Stopped", L"Đã dừng");
+        parsed.push_back(std::move(p));
+    }
+    if (off != size) return false;
+    outProfiles = std::move(parsed);
+    return true;
+}
+
+void SaveProfilesLocked() {
+    std::wstring blobPath = GetUserProfilesBlobPath();
+    const std::wstring& sid = GetCurrentUserSid();
+    if (blobPath.empty() || sid.empty()) return;
+
+    std::vector<BYTE> plain = SerializeProfilesBlobLocked();
+    DATA_BLOB inBlob{};
+    inBlob.pbData = plain.data();
+    inBlob.cbData = static_cast<DWORD>(plain.size());
+
+    DATA_BLOB entropy{};
+    entropy.pbData = reinterpret_cast<BYTE*>(const_cast<wchar_t*>(sid.data()));
+    entropy.cbData = static_cast<DWORD>(sid.size() * sizeof(wchar_t));
+
+    DATA_BLOB outBlob{};
+    if (!CryptProtectData(
+            &inBlob, L"WindhawkStartupProcessManager_Profiles_v1",
+            &entropy, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &outBlob)) {
+        Wh_Log(L"CryptProtectData failed: %lu", GetLastError());
+        return;
+    }
+
+    std::wstring tmpPath = blobPath + L".tmp";
+    HANDLE hFile = CreateFileW(tmpPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    bool wrote = false;
+    if (hFile != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        wrote = WriteFile(hFile, outBlob.pbData, outBlob.cbData, &written, nullptr) != FALSE &&
+                written == outBlob.cbData;
+        CloseHandle(hFile);
+    }
+    LocalFree(outBlob.pbData);
+
+    if (wrote) {
+        if (!MoveFileExW(tmpPath.c_str(), blobPath.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            DeleteFileW(tmpPath.c_str());
+        }
+    } else {
+        DeleteFileW(tmpPath.c_str());
     }
 }
 
 void SaveGlobalConfigLocked() {
-    Wh_SetIntValue(L"Cfg_AutoStartAtLogin",      g_config.autoStartAtLogin ? 1 : 0);
-    Wh_SetStringValue(L"Cfg_ThemeMode",          ThemeModeToString(g_config.themeMode));
-    Wh_SetStringValue(L"Cfg_HotkeyPreset",       GetHotkeySpec(g_config.hotkeyPreset).id);
-    Wh_SetIntValue(L"Cfg_BootDelaySeconds",      g_config.bootDelaySeconds);
-    Wh_SetIntValue(L"Cfg_AutoTrimRam",           g_config.autoTrimRam ? 1 : 0);
-    Wh_SetIntValue(L"Cfg_TrimIntervalSeconds",   g_config.trimIntervalSeconds);
-    Wh_SetIntValue(L"Cfg_AutoOpenBrowser",       g_config.autoOpenBrowser ? 1 : 0);
-    Wh_SetIntValue(L"Cfg_StopProcessesOnUnload", g_config.stopProcessesOnUnload ? 1 : 0);
+    if (GetCurrentUserSid().empty()) return;
+    Wh_SetIntValue(UserStorageKey(L"Cfg_AutoStartAtLogin").c_str(),      g_config.autoStartAtLogin ? 1 : 0);
+    Wh_SetStringValue(UserStorageKey(L"Cfg_ThemeMode").c_str(),          ThemeModeToString(g_config.themeMode));
+    Wh_SetStringValue(UserStorageKey(L"Cfg_HotkeyPreset").c_str(),       GetHotkeySpec(g_config.hotkeyPreset).id);
+    Wh_SetIntValue(UserStorageKey(L"Cfg_BootDelaySeconds").c_str(),      g_config.bootDelaySeconds);
+    Wh_SetIntValue(UserStorageKey(L"Cfg_AutoTrimRam").c_str(),           g_config.autoTrimRam ? 1 : 0);
+    Wh_SetIntValue(UserStorageKey(L"Cfg_TrimIntervalSeconds").c_str(),   g_config.trimIntervalSeconds);
+    Wh_SetIntValue(UserStorageKey(L"Cfg_AutoOpenBrowser").c_str(),       g_config.autoOpenBrowser ? 1 : 0);
+    Wh_SetIntValue(UserStorageKey(L"Cfg_StopProcessesOnUnload").c_str(), g_config.stopProcessesOnUnload ? 1 : 0);
 }
 
 void LoadGlobalConfigLocked(AppConfig& cfg) {
-    cfg.autoStartAtLogin      = Wh_GetIntValue(L"Cfg_AutoStartAtLogin", 0) != 0;
-    cfg.themeMode             = ParseThemeMode(ReadStorageStr(L"Cfg_ThemeMode", L"system"));
-    cfg.hotkeyPreset          = ParseHotkeyPreset(ReadStorageStr(L"Cfg_HotkeyPreset", L"alt_m"));
-    cfg.bootDelaySeconds      = max(0, Wh_GetIntValue(L"Cfg_BootDelaySeconds", 5));
-    cfg.autoTrimRam           = Wh_GetIntValue(L"Cfg_AutoTrimRam", 1) != 0;
-    cfg.trimIntervalSeconds   = max(15, Wh_GetIntValue(L"Cfg_TrimIntervalSeconds", 60));
-    cfg.autoOpenBrowser       = Wh_GetIntValue(L"Cfg_AutoOpenBrowser", 1) != 0;
-    cfg.stopProcessesOnUnload = Wh_GetIntValue(L"Cfg_StopProcessesOnUnload", 1) != 0;
+    cfg.autoStartAtLogin      = ReadStorageInt(UserStorageKey(L"Cfg_AutoStartAtLogin"), 0) != 0;
+    cfg.themeMode             = ParseThemeMode(ReadStorageStr(UserStorageKey(L"Cfg_ThemeMode"), L"system"));
+    cfg.hotkeyPreset          = ParseHotkeyPreset(ReadStorageStr(UserStorageKey(L"Cfg_HotkeyPreset"), L"alt_m"));
+    cfg.bootDelaySeconds      = max(0, ReadStorageInt(UserStorageKey(L"Cfg_BootDelaySeconds"), 5));
+    cfg.autoTrimRam           = ReadStorageInt(UserStorageKey(L"Cfg_AutoTrimRam"), 1) != 0;
+    cfg.trimIntervalSeconds   = max(15, ReadStorageInt(UserStorageKey(L"Cfg_TrimIntervalSeconds"), 60));
+    cfg.autoOpenBrowser       = ReadStorageInt(UserStorageKey(L"Cfg_AutoOpenBrowser"), 1) != 0;
+    cfg.stopProcessesOnUnload = ReadStorageInt(UserStorageKey(L"Cfg_StopProcessesOnUnload"), 1) != 0;
 }
 
 void LoadProfilesLocked() {
-    int count = Wh_GetIntValue(L"ProfileCount", -1);
-    if (count < 0) {
-        g_profiles.clear();
-        ProcessProfile sample;
-        sample.id            = L"sample-service";
-        sample.name          = Loc(L"Sample Process", L"Tiến trình mẫu");
-        sample.workingDir    = L"";
-        sample.commands      = { L"" };
-        sample.localhostPort = 0;
-        sample.ramLimitMb    = 0;
-        sample.autoStart     = false;
-        sample.ecoMode       = false;
-        sample.openBrowser   = false;
-        sample.statusText    = Loc(L"Stopped", L"Đã dừng");
-        g_profiles.push_back(std::move(sample));
-        SaveProfilesLocked();
+    g_profiles.clear();
+    std::wstring blobPath = GetUserProfilesBlobPath();
+    const std::wstring& sid = GetCurrentUserSid();
+    if (blobPath.empty() || sid.empty()) return;
+
+    HANDLE hFile = CreateFileW(blobPath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        if (GetLastError() == ERROR_FILE_NOT_FOUND) {
+            ProcessProfile sample;
+            sample.id            = L"sample-service";
+            sample.name          = Loc(L"Sample Process", L"Tiến trình mẫu");
+            sample.workingDir    = L"";
+            sample.commands      = { L"" };
+            sample.localhostPort = 0;
+            sample.ramLimitMb    = 0;
+            sample.autoStart     = false;
+            sample.ecoMode       = false;
+            sample.openBrowser   = false;
+            sample.statusText    = Loc(L"Stopped", L"Đã dừng");
+            g_profiles.push_back(std::move(sample));
+            SaveProfilesLocked();
+        }
         return;
     }
 
-    g_profiles.clear();
-    for (int i = 0; i < count; ++i) {
-        std::wstring prefix = L"Profile" + std::to_wstring(i) + L"_";
-        ProcessProfile p;
-        std::wstring defId = L"prof-" + std::to_wstring(i);
-        p.id         = ReadStorageStr(prefix + L"Id", defId.c_str());
-        p.name       = ReadStorageStr(prefix + L"Name", Loc(L"Untitled Process", L"Tiến trình mới"));
-        p.workingDir = ReadStorageStr(prefix + L"WorkingDir", L"");
-        int cmdCount = Wh_GetIntValue((prefix + L"CommandCount").c_str(), 0);
-        p.commands.clear();
-        if (cmdCount > 0) {
-            int clamped = min(cmdCount, kMaxProfileCommands);
-            for (int c = 0; c < clamped; ++c) {
-                std::wstring val = ReadStorageStr(prefix + L"Command" + std::to_wstring(c), L"");
-                if (!val.empty()) p.commands.push_back(val);
-            }
+    LARGE_INTEGER fileSize{};
+    std::vector<BYTE> cipher;
+    if (GetFileSizeEx(hFile, &fileSize) && fileSize.QuadPart > 0 && fileSize.QuadPart <= 4 * 1024 * 1024) {
+        cipher.resize(static_cast<size_t>(fileSize.QuadPart));
+        DWORD bytesRead = 0;
+        if (!ReadFile(hFile, cipher.data(), static_cast<DWORD>(cipher.size()), &bytesRead, nullptr) ||
+            bytesRead != cipher.size()) {
+            cipher.clear();
         }
-        if (p.commands.empty()) p.commands.push_back(L"");
-        p.localhostPort = Wh_GetIntValue((prefix + L"LocalhostPort").c_str(), 0);
-        p.ramLimitMb    = Wh_GetIntValue((prefix + L"RamLimitMb").c_str(), 0);
-        p.autoStart     = Wh_GetIntValue((prefix + L"AutoStart").c_str(), 1) != 0;
-        p.ecoMode       = Wh_GetIntValue((prefix + L"EcoMode").c_str(), 0) != 0;
-        p.openBrowser   = Wh_GetIntValue((prefix + L"OpenBrowser").c_str(), 1) != 0;
-        p.statusText    = Loc(L"Stopped", L"Đã dừng");
-        g_profiles.push_back(std::move(p));
     }
+    CloseHandle(hFile);
+
+    if (cipher.empty()) {
+        Wh_Log(L"Failed to read profiles blob");
+        return;
+    }
+
+    DATA_BLOB inBlob{};
+    inBlob.pbData = cipher.data();
+    inBlob.cbData = static_cast<DWORD>(cipher.size());
+
+    DATA_BLOB entropy{};
+    entropy.pbData = reinterpret_cast<BYTE*>(const_cast<wchar_t*>(sid.data()));
+    entropy.cbData = static_cast<DWORD>(sid.size() * sizeof(wchar_t));
+
+    DATA_BLOB plainBlob{};
+    if (!CryptUnprotectData(&inBlob, nullptr, &entropy, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &plainBlob)) {
+        Wh_Log(L"CryptUnprotectData rejected profiles blob (error %lu); refusing to load untrusted profiles", GetLastError());
+        return;
+    }
+
+    std::vector<ProcessProfile> loaded;
+    if (DeserializeProfilesBlob(plainBlob.pbData, plainBlob.cbData, loaded)) {
+        g_profiles = std::move(loaded);
+    } else {
+        Wh_Log(L"Profiles blob failed validation");
+    }
+
+    SecureZeroMemory(plainBlob.pbData, plainBlob.cbData);
+    LocalFree(plainBlob.pbData);
 }
 
 void LoadAllStateLocked() {
@@ -1047,16 +1273,18 @@ std::wstring ResolveNativeShellExecutable(bool usePowerShell) {
 
 bool WriteSequentialRunnerScript(const ProcessProfile& p, const std::vector<std::wstring>& activeCmds,
                                  bool usePowerShell, std::wstring& outScriptPath) {
-    std::wstring storageDir = GetModStorageDir();
-    if (storageDir.empty()) return false;
-    if (storageDir.back() != L'\\') storageDir.push_back(L'\\');
+    // Runner scripts are executed by cmd.exe / powershell.exe, so they must live in a
+    // user-private folder (%TEMP%) rather than machine-wide Windhawk mod storage.
+    std::wstring scriptDir = GetUserRunnerTempDir();
+    if (scriptDir.empty()) return false;
+    if (scriptDir.back() != L'\\') scriptDir.push_back(L'\\');
 
     std::wstring safeId = SanitizeProfileTempId(p.id);
     std::wstring stamp  = std::to_wstring(GetTickCount64());
     std::string payload;
 
     if (usePowerShell) {
-        outScriptPath = storageDir + L"run_" + safeId + L"_" + stamp + L".ps1";
+        outScriptPath = scriptDir + L"run_" + safeId + L"_" + stamp + L".ps1";
         std::wstring script =
             L"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n"
             L"$OutputEncoding = [System.Text.Encoding]::UTF8\r\n";
@@ -1070,7 +1298,7 @@ bool WriteSequentialRunnerScript(const ProcessProfile& p, const std::vector<std:
         }
         payload = "\xEF\xBB\xBF" + WideToUtf8(script);
     } else {
-        outScriptPath = storageDir + L"run_" + safeId + L"_" + stamp + L".cmd";
+        outScriptPath = scriptDir + L"run_" + safeId + L"_" + stamp + L".cmd";
         std::wstring script = L"@echo off\r\nchcp 65001 >nul\r\n";
         for (size_t i = 0; i < activeCmds.size(); ++i) {
             if (activeCmds.size() > 1) {
@@ -1169,23 +1397,18 @@ void ReapFinishedPipeReaders() {
     }
 }
 
-void ShutdownAllPipeReaders(bool cancelIoForKeepAlive) {
+void ShutdownAllPipeReaders() {
     std::vector<PipeReaderEntry*> readers;
     {
         std::lock_guard<std::mutex> lock(g_readersMutex);
         readers.swap(g_pipeReaders);
     }
     for (PipeReaderEntry* e : readers) {
-        if (cancelIoForKeepAlive) {
-            e->cancelRequested.store(true);
-            if (e->hThread) {
+        e->cancelRequested.store(true);
+        if (e->hThread) {
+            while (WaitForSingleObject(e->hThread, 100) == WAIT_TIMEOUT) {
                 CancelSynchronousIo(e->hThread);
             }
-        }
-    }
-    for (PipeReaderEntry* e : readers) {
-        if (e->hThread) {
-            WaitForSingleObject(e->hThread, INFINITE);
             CloseHandle(e->hThread);
         }
         delete e;
@@ -1216,8 +1439,8 @@ bool StartProfileLocked(ProcessProfile& p) {
     if (!WriteSequentialRunnerScript(p, activeCmds, usePowerShell, scriptPath)) {
         p.statusText = Loc(L"Error: Could not write runner script", L"Lỗi: Không tạo được kịch bản tạm");
         ResetProfileLog(p.id, Loc(
-            L"[Startup Manager] Error: Could not write temporary runner script in mod storage.\n",
-            L"[Startup Manager] Lỗi: Không thể ghi tệp kịch bản tạm trong thư mục lưu trữ mod.\n"));
+            L"[Startup Manager] Error: Could not write temporary runner script in user temp directory.\n",
+            L"[Startup Manager] Lỗi: Không thể ghi tệp kịch bản tạm trong thư mục %TEMP% của người dùng.\n"));
         return false;
     }
 
@@ -1360,7 +1583,21 @@ bool StartProfileLocked(ProcessProfile& p) {
         return false;
     }
 
-    AssignProcessToJobObject(hJob, pi.hProcess);
+    if (!AssignProcessToJobObject(hJob, pi.hProcess)) {
+        DWORD err = GetLastError();
+        TerminateProcess(pi.hProcess, 1);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        if (hReadPipe) CloseHandle(hReadPipe);
+        CloseHandle(hJob);
+        DeleteFileW(scriptPath.c_str());
+        p.statusText = std::wstring(Loc(L"Job assignment error (Code ", L"Lỗi gắn Job Object (Mã ")) + std::to_wstring(err) + L")";
+        AppendProfileLogText(p.id,
+            std::wstring(Loc(L"[Startup Manager] AssignProcessToJobObject failed (Win32 error: ",
+                             L"[Startup Manager] AssignProcessToJobObject thất bại (Mã lỗi Win32: ")) +
+            std::to_wstring(err) + L")\n");
+        return false;
+    }
     ApplyEcoModeToProcess(pi.hProcess, p.ecoMode);
     ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
@@ -1723,6 +1960,122 @@ int CalcEditDialogClientHeightDip(size_t cmdCount) {
     return baseY + 230;
 }
 
+bool BrowseForFolderModern(HWND owner, const std::wstring& initialDir, std::wstring& outPath) {
+    IFileOpenDialog* pDlg = nullptr;
+    HRESULT hr = CoCreateInstance(
+        CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+        IID_PPV_ARGS(&pDlg));
+    if (FAILED(hr) || !pDlg) return false;
+
+    DWORD opts = 0;
+    if (SUCCEEDED(pDlg->GetOptions(&opts))) {
+        pDlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    }
+    pDlg->SetTitle(Loc(L"Select Working Directory", L"Chọn thư mục làm việc"));
+
+    std::wstring trimmedInit = TrimWhitespace(initialDir);
+    if (!trimmedInit.empty() && GetFileAttributesW(trimmedInit.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        IShellItem* pInitItem = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(trimmedInit.c_str(), nullptr, IID_PPV_ARGS(&pInitItem))) && pInitItem) {
+            pDlg->SetFolder(pInitItem);
+            pInitItem->Release();
+        }
+    }
+
+    bool picked = false;
+    if (SUCCEEDED(pDlg->Show(owner))) {
+        IShellItem* pResult = nullptr;
+        if (SUCCEEDED(pDlg->GetResult(&pResult)) && pResult) {
+            PWSTR pszPath = nullptr;
+            if (SUCCEEDED(pResult->GetDisplayName(SIGDN_FILESYSPATH, &pszPath)) && pszPath) {
+                outPath = pszPath;
+                CoTaskMemFree(pszPath);
+                picked = true;
+            }
+            pResult->Release();
+        }
+    }
+    pDlg->Release();
+    return picked;
+}
+
+bool BrowseForCommandFileModern(HWND owner, const std::wstring& workDir,
+                                std::wstring& outCmd, std::wstring& outParentDir) {
+    IFileOpenDialog* pDlg = nullptr;
+    HRESULT hr = CoCreateInstance(
+        CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+        IID_PPV_ARGS(&pDlg));
+    if (FAILED(hr) || !pDlg) return false;
+
+    DWORD opts = 0;
+    if (SUCCEEDED(pDlg->GetOptions(&opts))) {
+        pDlg->SetOptions(opts | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+    }
+    pDlg->SetTitle(Loc(L"Select Executable or Script", L"Chọn tệp chương trình hoặc kịch bản"));
+
+    COMDLG_FILTERSPEC filters[] = {
+        { Loc(L"Programs & Scripts (*.exe;*.bat;*.cmd;*.ps1;*.py;*.js)",
+              L"Chương trình & Kịch bản (*.exe;*.bat;*.cmd;*.ps1;*.py;*.js)"),
+          L"*.exe;*.bat;*.cmd;*.ps1;*.py;*.js;*.mjs;*.vbs;*.com" },
+        { Loc(L"All Files (*.*)", L"Tất cả tệp (*.*)"), L"*.*" },
+    };
+    pDlg->SetFileTypes(ARRAYSIZE(filters), filters);
+    pDlg->SetFileTypeIndex(1);
+
+    std::wstring trimmedDir = TrimWhitespace(workDir);
+    if (!trimmedDir.empty() && GetFileAttributesW(trimmedDir.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        IShellItem* pInitItem = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(trimmedDir.c_str(), nullptr, IID_PPV_ARGS(&pInitItem))) && pInitItem) {
+            pDlg->SetFolder(pInitItem);
+            pInitItem->Release();
+        }
+    }
+
+    bool picked = false;
+    if (SUCCEEDED(pDlg->Show(owner))) {
+        IShellItem* pResult = nullptr;
+        if (SUCCEEDED(pDlg->GetResult(&pResult)) && pResult) {
+            PWSTR pszPath = nullptr;
+            if (SUCCEEDED(pResult->GetDisplayName(SIGDN_FILESYSPATH, &pszPath)) && pszPath) {
+                std::wstring fullPath = pszPath;
+                CoTaskMemFree(pszPath);
+
+                size_t slashPos = fullPath.find_last_of(L"\\/");
+                if (slashPos != std::wstring::npos) {
+                    outParentDir = fullPath.substr(0, slashPos);
+                }
+
+                // Use a clean relative path if the file is inside the configured Working Directory
+                std::wstring displayPath = fullPath;
+                if (!trimmedDir.empty()) {
+                    std::wstring base = trimmedDir;
+                    while (!base.empty() && (base.back() == L'\\' || base.back() == L'/')) base.pop_back();
+                    if (fullPath.size() > base.size() + 1 &&
+                        _wcsnicmp(fullPath.c_str(), base.c_str(), base.size()) == 0 &&
+                        (fullPath[base.size()] == L'\\' || fullPath[base.size()] == L'/')) {
+                        displayPath = fullPath.substr(base.size() + 1);
+                    }
+                }
+
+                bool hasSpace = (displayPath.find(L' ') != std::wstring::npos);
+                std::wstring quoted = hasSpace ? (L"\"" + displayPath + L"\"") : displayPath;
+
+                if (EndsWithNoCase(fullPath, L".py")) {
+                    outCmd = L"python " + quoted;
+                } else if (EndsWithNoCase(fullPath, L".js") || EndsWithNoCase(fullPath, L".mjs")) {
+                    outCmd = L"node " + quoted;
+                } else {
+                    outCmd = quoted;
+                }
+                picked = true;
+            }
+            pResult->Release();
+        }
+    }
+    pDlg->Release();
+    return picked;
+}
+
 void RebuildEditDialogControls(HWND hwnd, EditDialogData* data, int focusCtrlId = 0) {
     if (!hwnd || !data) return;
 
@@ -1787,7 +2140,11 @@ void RebuildEditDialogControls(HWND hwnd, EditDialogData* data, int focusCtrlId 
     makeWinUI3Edit(IDC_EDIT_NAME, data->draftName, kLeft, 38, kFullW);
 
     makeLabel(Loc(L"Working Directory:", L"Thư mục làm việc (Working Directory):"), kLeft, 82, kFullW, 20);
-    makeWinUI3Edit(IDC_EDIT_WORKDIR, data->draftWorkDir, kLeft, 104, kFullW);
+    makeWinUI3Edit(IDC_EDIT_WORKDIR, data->draftWorkDir, kLeft, 104, kFullW - 96);
+    CreateWindowW(L"BUTTON", Loc(L"Browse...", L"Chọn..."),
+                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+                  ScaleDpi(kLeft + kFullW - 88, dpi), ScaleDpi(104, dpi), ScaleDpi(88, dpi), ScaleDpi(kBoxH, dpi),
+                  hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_BROWSE_WORKDIR)), nullptr, nullptr);
 
     makeLabel(Loc(L"Commands (run sequentially, next starts after previous exits):",
                   L"Lệnh thực thi (chạy tuần tự, xong lệnh trên mới chạy lệnh tiếp):"),
@@ -1807,9 +2164,17 @@ void RebuildEditDialogControls(HWND hwnd, EditDialogData* data, int focusCtrlId 
         swprintf(numBuf, 16, L"%d.", i + 1);
         makeLabel(numBuf, kLeft, rowY + 8, 22, 20);
 
-        int editX = kLeft + 24;
-        int editW = showDel ? (kFullW - 24 - 40) : (kFullW - 24);
+        int editX   = kLeft + 24;
+        int browseW = showDel ? 72 : 88;
+        int delGap  = showDel ? 40 : 0;
+        int browseX = kLeft + kFullW - delGap - browseW;
+        int editW   = browseX - editX - 8;
         makeWinUI3Edit(IDC_EDIT_CMD_BASE + i, data->draftCommands[static_cast<size_t>(i)], editX, rowY, editW);
+
+        CreateWindowW(L"BUTTON", Loc(L"Browse...", L"Chọn..."),
+                      WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+                      ScaleDpi(browseX, dpi), ScaleDpi(rowY, dpi), ScaleDpi(browseW, dpi), ScaleDpi(kBoxH, dpi),
+                      hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_BROWSE_CMD_BASE + i)), nullptr, nullptr);
 
         if (showDel) {
             CreateWindowW(L"BUTTON", L"×", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
@@ -1940,6 +2305,8 @@ LRESULT CALLBACK EditDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             }
             if (dis->CtlID == IDC_BTN_CANCEL ||
                 dis->CtlID == IDC_BTN_ADD_CMD ||
+                dis->CtlID == IDC_BTN_BROWSE_WORKDIR ||
+                (dis->CtlID >= IDC_BTN_BROWSE_CMD_BASE && dis->CtlID < IDC_BTN_BROWSE_CMD_BASE + kMaxProfileCommands) ||
                 (dis->CtlID >= IDC_BTN_DEL_CMD_BASE && dis->CtlID < IDC_BTN_DEL_CMD_BASE + kMaxProfileCommands)) {
                 DrawThemedOwnerButton(dis, data->pal, false, data->hFontBody, dpi);
                 return TRUE;
@@ -2019,12 +2386,44 @@ LRESULT CALLBACK EditDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 InvalidateRect(GetDlgItem(hwnd, id), nullptr, FALSE);
                 return 0;
             }
+            if (id == IDC_BTN_BROWSE_WORKDIR) {
+                SyncEditDialogDrafts(hwnd, data);
+                std::wstring picked;
+                if (BrowseForFolderModern(hwnd, data->draftWorkDir, picked)) {
+                    data->draftWorkDir = picked;
+                    if (HWND hEd = GetDlgItem(hwnd, IDC_EDIT_WORKDIR)) {
+                        SetWindowTextW(hEd, picked.c_str());
+                    }
+                }
+                return 0;
+            }
             if (id == IDC_BTN_ADD_CMD) {
                 if (static_cast<int>(data->draftCommands.size()) < kMaxProfileCommands) {
                     SyncEditDialogDrafts(hwnd, data);
                     data->draftCommands.push_back(L"");
                     int newIdx = static_cast<int>(data->draftCommands.size()) - 1;
                     RebuildEditDialogControls(hwnd, data, IDC_EDIT_CMD_BASE + newIdx);
+                }
+                return 0;
+            }
+            if (id >= IDC_BTN_BROWSE_CMD_BASE && id < IDC_BTN_BROWSE_CMD_BASE + kMaxProfileCommands) {
+                int idx = id - IDC_BTN_BROWSE_CMD_BASE;
+                if (idx >= 0 && idx < static_cast<int>(data->draftCommands.size())) {
+                    SyncEditDialogDrafts(hwnd, data);
+                    std::wstring pickedCmd;
+                    std::wstring pickedParentDir;
+                    if (BrowseForCommandFileModern(hwnd, data->draftWorkDir, pickedCmd, pickedParentDir)) {
+                        data->draftCommands[static_cast<size_t>(idx)] = pickedCmd;
+                        if (HWND hEd = GetDlgItem(hwnd, IDC_EDIT_CMD_BASE + idx)) {
+                            SetWindowTextW(hEd, pickedCmd.c_str());
+                        }
+                        if (TrimWhitespace(data->draftWorkDir).empty() && !pickedParentDir.empty()) {
+                            data->draftWorkDir = pickedParentDir;
+                            if (HWND hWd = GetDlgItem(hwnd, IDC_EDIT_WORKDIR)) {
+                                SetWindowTextW(hWd, pickedParentDir.c_str());
+                            }
+                        }
+                    }
                 }
                 return 0;
             }
@@ -3212,8 +3611,8 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
             drawActionCard(
                 L"\xE8E5",
                 Loc(L"Open mod storage folder", L"Mở thư mục dữ liệu"),
-                Loc(L"View Windhawk mod storage directory for temporary runner scripts",
-                    L"Xem thư mục lưu trữ của mod trên máy"),
+                Loc(L"View Windhawk mod storage directory for encrypted per-user profiles",
+                    L"Xem thư mục lưu trữ hồ sơ đã mã hóa của mod trên máy"),
                 Loc(L"Open folder", L"Mở thư mục"),
                 false,
                 HitActionType::OpenStorageFolder);
@@ -4058,14 +4457,11 @@ void WhTool_ModUninit() {
 
     if (stopAll) {
         StopAllProfiles();
-        ShutdownAllPipeReaders(false);
     } else {
-        {
-            std::lock_guard<std::mutex> lock(g_stateMutex);
-            DetachAllJobsKeepRunningLocked();
-        }
-        ShutdownAllPipeReaders(true);
+        std::lock_guard<std::mutex> lock(g_stateMutex);
+        DetachAllJobsKeepRunningLocked();
     }
+    ShutdownAllPipeReaders();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
