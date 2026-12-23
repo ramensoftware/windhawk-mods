@@ -23,11 +23,9 @@ In addition to the standard playback controls, this menu includes options for tr
 Both the mini-player and the expanded menu support dark and light themes, with text designed for optimal readability—ensuring nothing blends into the background.
 
 Dark theme
-
 ![Example](https://raw.githubusercontent.com/Xander1969/windhawk-mods/assets/dark.png)
 
 Light theme
-
 ![Example](https://raw.githubusercontent.com/Xander1969/windhawk-mods/assets/light.png)
 
 The settings menu offers granular control, allowing you to adjust the size of individual elements, the overall color scheme, and the position and dimensions of both the mini-player and the expanded menu.
