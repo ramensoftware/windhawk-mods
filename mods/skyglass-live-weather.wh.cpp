@@ -4691,12 +4691,11 @@ class SkyScene {
         if (volCover < 0.03 && volMid < 0.03 && !Wet()) return EnsureCloudGpu(gfx);
         double open = (1 - Solid(std::max(volCover, volMid * 0.85))) * (1 - w.fog), part = Clamp01(std::max(volCover, volMid) * 3);
         if (!band && lightPos.y < H + 20) volRays = Wet() ? 0 : open * part;
-        // An integrated GPU gets fewer pixels and fewer updates.
+        // An integrated GPU gets fewer pixels and at most 30 updates per second.
         float px = (gfx.weak ? 3.f : 2.f) / dpr;  // clouds are soft: full resolution would be wasted
-        // The panel's clouds move under the mouse: there every frame counts.
-        double every = gfx.weak ? (hand ? 0.03 : 0.064) : band ? 0.032 : 0;
+        double every = gfx.weak ? 0.025 : 0;  // between one frame and two: a threshold of exactly two would sometimes wait for a third
         if (volWait > every || vol.fresh || !vol.bmp) {
-            double steps = gfx.weak ? 1 : std::clamp(volWait / 0.033, 0.1, 1.5);  // the same smoothing at any rate
+            double steps = std::clamp(volWait / 0.033, 0.1, 1.5);  // the same smoothing at any rate
             volWait = 0;
             auto t = Tones(false);
             RGBf far_ = BackgroundAt(H * 0.55);
@@ -6900,13 +6899,14 @@ static void EnsureBar(HWND taskbar) {
     LOG(L"injected into %s taskbar (sky behind icons: %d)", IsSecondary(taskbar) ? L"another monitor's" : L"the main", (int)(bool)s.sky.anchor);
 }
 
-// Frame clock of all taskbars. A XAML timer fires in steps of 15.6 ms, so at 60 fps
+// Frame clock of all taskbars (and of the lock screen in its process). A XAML timer fires in steps of 15.6 ms, so at 60 fps
 // every fourth frame came late and moving things jerked. A high-resolution timer on
-// its own thread posts "draw" to a message window on the taskbar thread instead.
+// its own thread posts "draw" to a message window on the XAML thread instead.
 // Not CompositionTarget::Rendering: subscribing to it makes the taskbar XAML run at the
 // display refresh rate (up to 300 Hz), while we draw via Composition and don't need XAML frames.
 static const wchar_t kPaceClass[] = L"SkyglassFrameClock";
-static std::atomic<HWND> g_paceWindow{nullptr};  // lives on the taskbar thread
+static std::atomic<HWND> g_paceWindow{nullptr};  // lives on the XAML thread
+static void (*g_paceTick)() = nullptr;           // draws a frame, on that thread
 static std::atomic<bool> g_pacePosted{false};    // a busy taskbar gets one message, not a queue of them
 static HANDLE g_paceStop = nullptr;
 [[clang::no_destroy]] static std::thread g_paceThread;
@@ -6914,13 +6914,14 @@ static HANDLE g_paceStop = nullptr;
 static LRESULT CALLBACK PaceProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m != WM_APP) return DefWindowProcW(h, m, w, l);
     g_pacePosted = false;
-    // An exception from here would crash Explorer.
-    Guard(L"tick", [] {
-        std::vector<TaskbarState*> bars;
-        for (auto& b : g_bars) bars.push_back(b.get());
-        for (auto* b : bars) ForBar(b, [] { Guard(L"tick", OnRendering); });
-    });
+    if (!g_unloading) Guard(L"tick", g_paceTick);  // an exception from here would crash the process
     return 0;
+}
+
+static void TaskbarTick() {
+    std::vector<TaskbarState*> bars;
+    for (auto& b : g_bars) bars.push_back(b.get());
+    for (auto* b : bars) ForBar(b, [] { Guard(L"tick", OnRendering); });
 }
 
 static void PaceThread() {
@@ -6947,9 +6948,31 @@ static HMODULE ModInstance() {
     return mod;
 }
 
-// Taskbar thread.
-static void EnsurePaceWindow() {
+static void StartPace() {
+    if (!g_paceWindow || g_paceThread.joinable()) return;
+    g_paceStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_paceThread = std::thread(PaceThread);
+}
+
+// Any thread: the clock only posts, it never waits for the XAML thread.
+static void StopPace() {
+    if (!g_paceThread.joinable()) return;
+    SetEvent(g_paceStop);
+    g_paceThread.join();
+    CloseHandle(g_paceStop);
+    g_paceStop = nullptr;
+}
+
+// XAML thread. The window goes together with its posted messages.
+static void DestroyPaceWindow() {
+    if (HWND w = g_paceWindow.exchange(nullptr)) DestroyWindow(w);
+    UnregisterClassW(kPaceClass, ModInstance());
+}
+
+// XAML thread.
+static void EnsurePaceWindow(void (*tick)()) {
     if (IsWindow(g_paceWindow)) return;
+    g_paceTick = tick;
     WNDCLASSW wc{};
     wc.lpfnWndProc = PaceProc;
     wc.hInstance = ModInstance();
@@ -6971,7 +6994,7 @@ static void EnsureInjected() {
         ForBar(bar, RemoveInjected);
         g_bars.erase(g_bars.begin() + i);
     }
-    EnsurePaceWindow();
+    EnsurePaceWindow(TaskbarTick);
     for (HWND h : found) {
         TaskbarState* bar = nullptr;
         for (auto& b : g_bars)
@@ -7007,10 +7030,7 @@ static void InjectorThread() {
                 WatchDisplayState(true);
             }
             RunOnWindowThread(tb, [] { Guard(L"EnsureInjected", [] { EnsureInjected(); }); });
-            if (g_paceWindow && !g_paceThread.joinable()) {
-                g_paceStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-                g_paceThread = std::thread(PaceThread);
-            }
+            StartPace();
         }
         std::unique_lock lk(g_injectorWakeMutex);
         g_injectorWake.wait_for(lk, std::chrono::seconds(3), [] { return g_injectorStop.load(); });
@@ -7029,12 +7049,7 @@ static void StopInjector() {
     }
     g_injectorWake.notify_all();
     if (g_injectorThread.joinable()) g_injectorThread.join();
-    if (g_paceThread.joinable()) {
-        SetEvent(g_paceStop);
-        g_paceThread.join();
-        CloseHandle(g_paceStop);
-        g_paceStop = nullptr;
-    }
+    StopPace();
     if (HWND tb = FindTaskbarWindow()) {
         // Everything created on the taskbar thread is released there too: during
         // DLL unload, destructors run under the loader lock, and releasing
@@ -7042,9 +7057,7 @@ static void StopInjector() {
         // If that didn't get through (taskbar busy), retry: a window left
         // calling into an unloaded DLL is guaranteed to crash Explorer.
         auto release = [] {
-            // Goes together with its posted messages.
-            if (HWND w = g_paceWindow.exchange(nullptr)) DestroyWindow(w);
-            UnregisterClassW(kPaceClass, ModInstance());
+            DestroyPaceWindow();
             for (auto& b : g_bars) ForBar(b.get(), [] { Guard(L"RemoveInjected", [] { RemoveInjected(); }); });
             Guard(L"release", [] {
                 g_bars.clear();  // everything else, here on the taskbar thread
@@ -9514,11 +9527,12 @@ static constexpr float kLockH = kHeroH + kGap + kHourCardH;
     wuc::CompositionGraphicsDevice graphics{nullptr};
     wuc::CompositionDrawingSurface surface{nullptr};
     wuc::SpriteVisual visual{nullptr};
-    DispatcherTimer timer{nullptr};
     winrt::Windows::UI::Core::CoreWindow window{nullptr};
     winrt::event_token visibility{};
     std::vector<std::pair<FrameworkElement, Visibility>> hidden;  // the Windows widgets and how they were
     double lastScan = 0, lastRead = 0;
+    int frames = 0, late = 0;  // since the lock screen appeared
+    double since = 0;
     bool dumped = false;
     FILETIME read{};  // which weather.json is shown
 } g_lock;
@@ -9674,6 +9688,8 @@ static void LockFrame() {
     }
     if (!s.card || g_displayOff) return;
     double dt = p.lastFrame ? std::clamp((nowMs - p.lastFrame) / 1000, 0.0, 0.05) : 1 / 30.0;
+    if (p.lastFrame && (nowMs - p.lastFrame) * g_paceFps > 1450) s.late++;
+    if (!s.frames++) s.since = nowMs;
     p.lastFrame = nowMs;
     PanelSkyTick(nowMs);
     PanelApplyData(nowMs / 1000, false);
@@ -9697,18 +9713,19 @@ static void LockFrame() {
 static void LockVisible(bool on) {
     auto& s = g_lock;
     if (!on) {  // unlocked or the screen is off: nothing runs
-        if (s.timer) s.timer.Stop();
+        StopPace();
+        if (s.frames > 60) LOG(L"lock screen: %.1f fps, late frames %d of %d", (s.frames - 1) * 1000 / std::max(1.0, g_pn.lastFrame - s.since), s.late, s.frames);
+        s.frames = s.late = 0;
         return;
     }
     LoadSettings();  // they may have changed while the process was suspended
-    if (!s.timer) {
-        s.timer = DispatcherTimer();
-        s.timer.Interval(std::chrono::milliseconds(33));
-        s.timer.Tick([](auto&&, auto&&) { Guard(L"lock frame", [] { if (!g_unloading) LockFrame(); }); });
-    }
+    SYSTEM_POWER_STATUS ps{};
+    int fps = CurrentSettings().frameRate;
+    g_paceFps = fps ? fps : GetSystemPowerStatus(&ps) && ps.ACLineStatus == 0 ? 30 : 60;
+    EnsurePaceWindow(LockFrame);
     s.lastScan = s.lastRead = 0;
     g_pn.lastFrame = 0;
-    s.timer.Start();
+    StartPace();
 }
 
 static void LockStart() {
@@ -9726,7 +9743,8 @@ static void LockStart() {
 
 static void LockEnd() {
     auto& s = g_lock;
-    if (s.timer) s.timer.Stop();
+    StopPace();
+    DestroyPaceWindow();
     if (s.window) Guard(L"lock end", [&] { s.window.VisibilityChanged(s.visibility); });
     LockDetach();
     s = LockState{};
