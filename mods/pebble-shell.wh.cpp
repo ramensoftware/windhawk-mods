@@ -64,8 +64,16 @@ bar and follow its layout and scale, independent of the Windows taskbar.
 - By default, Pebble Shell replaces the Windows Start menu. Win, Ctrl+Esc and
   opening Start bring up the workspace overview and app search instead.
   Turn off **Replace the Windows Start menu** in Shortcuts to restore Start.
-  Win+N opens notifications, Win+Backspace the session screen and Win+K the
-  list of all shortcuts. Every other shortcut starts empty: add the ones you want in Settings > Shortcuts.
+- These shortcuts are taken over by default. Each has a switch or a field in
+  Settings, and turning it off gives the keys back to Windows:
+  - **Win**, **Ctrl+Esc**: overview and app search
+  - **Win+N**: notifications, **Win+Backspace**: session screen, **Win+K**: all shortcuts
+  - **Win+R**: the Run panel, **Win+.**: the emoji panel
+  - **Alt+Tab**: the shell's switcher, in the look of Windows'
+  - **Win + left or right drag**: move or resize the window under the pointer
+- The shortcuts for windows and workspaces start empty: add the ones you want in Settings > Shortcuts.
+- The Run panel keeps its own history in the mod's storage. It also shows what
+  Windows' Run dialog remembers, but never changes that list.
 - The shell follows Windows' language: English, German, French, Turkish,
   Chinese, Japanese, Korean, Spanish, Italian, Russian, Hindi or Portuguese.
   Pick another one in Settings > Appearance.
@@ -75,11 +83,23 @@ bar and follow its layout and scale, independent of the Windows taskbar.
 - Older windows follow the theme as well: message boxes, right-click menus, Open
   and Save, Control Panel, Registry Editor, Notepad. For this the mod is loaded
   into every program, except games in the folders of their stores. Each kind has
-  a switch under System, and single programs can be left out.
+  a switch under System. With all four off, the mod stays out of other programs.
+  A kind that is turned on again reaches programs that are open now when they
+  are started again. Single programs can be left out with **Programs whose older windows
+  and menus are left alone** (start the program again afterwards) or in the mod's Advanced tab in Windhawk.
   Turn off other mods that darken menus, Notepad or Registry Editor.
-- Explorer uses native drawing and WinUI diagnostics on supported builds.
-  The command bar row is hidden. Other Explorer styling
-  tools can conflict with these options.
+- In File Explorer the command bar row is hidden and right-click opens the classic
+  menu instead of the Windows 11 one. Holding Ctrl opens the compact one. Both have switches.
+- The headers of File Explorer and Task Manager are styled through XAML
+  diagnostics, which only one tool per program can use. Turn off Pebble's File
+  Explorer and Task Manager styles if you use Windows 11 File Explorer Styler,
+  UWPSpy or TranslucentTB's Explorer features, or the other way round.
+- Search also finds files by name. For this the shell lists the names in your user
+  folder and on the other fixed drives, not on the Windows drive, in memory only.
+  **Find files in the search** turns it off.
+- While the bar hides the Windows taskbar, the work area of the display is
+  enlarged for maximized windows. It is put back when the taskbar returns, when
+  the mod is turned off and after a crash.
 - Open Bar to dock the shell on any edge. Auto-hide can reveal one section
   or the whole bar. Choose overlay or move windows. Native maximized and
   full-screen windows keep their Windows placement.
@@ -127,6 +147,12 @@ its provider. Turn off AI usage indicators in Settings to stop these checks.
   in memory, including overlapping content. Both effects can be disabled.
 - Night light temporarily adjusts the display gamma ramps. Turn it off
   to restore the calibration captured before the adjustment.
+- Do not disturb mutes "System sounds" in the volume mixer while it is on, and
+  the apps you list under **Apps silenced by do not disturb** (none by default).
+  Windows remembers mixer mutes. They are undone when do not disturb ends, when
+  the mod is turned off and at its next start after a crash. An app that was
+  closed while muted is undone when it runs again, so turn do not disturb off
+  before you remove the mod.
 
 ## Credits
 
@@ -411,7 +437,7 @@ Licensed under GPL-3.0.
 - dndSilence: true
   $name: Do not disturb silences notification sounds
   $name:tr: Rahatsız etmeyin bildirim seslerini de kapatır
-  $description: The shell's do not disturb (middle click on the notification button) is not Windows' own. With this off, Windows may still play notification sounds.
+  $description: The shell's do not disturb (middle click on the notification button) is not Windows' own. It mutes "System sounds" in the volume mixer until it is turned off. With this off, Windows may still play notification sounds.
 - timeFormat: "HH:mm"
   $name: Time format
   $name:tr: Saat biçimi
@@ -818,11 +844,11 @@ Licensed under GPL-3.0.
   $name:tr: Kısayollar
   $description: Choose an action for each shortcut. For example, use Win+Q to close a window, Win+1 to switch to workspace 1 or Win+Shift+1 to move a window there. Empty rows are ignored.
   $description:tr: Win+Q → Pencereyi kapat. Win+1 → 1. alana git. Win+Shift+1 → Pencereyi 1. alana taşı ve git. Her satır için görevi alttan seçin. Boş satırlar kısayol oluşturmaz.
-- quietApps: "Discord, WhatsApp, Telegram, Slack, Teams, Signal, Messenger"
+- quietApps: ""
   $name: Apps silenced by do not disturb
   $name:tr: Rahatsız Etme'nin susturduğu uygulamalar
-  $description: "These apps play their own notification sounds, which Windows cannot silence. Calls, videos and voice messages keep their sound. Names separated by commas."
-  $description:tr: "Bu uygulamalar bildirim sesini kendisi çalar, Windows susturamaz. Aramaların, videoların ve sesli mesajların sesi açık kalır. Adları virgülle ayırın."
+  $description: "Empty by default. For apps that play their own notification sounds, for example: Discord, WhatsApp, Telegram, Slack, Teams, Signal, Messenger. They are muted in the volume mixer while do not disturb is on. Calls, videos and voice messages keep their sound. Windows remembers a mixer mute: turn do not disturb off before you remove the mod."
+  $description:tr: "Varsayılan olarak boş. Bildirim sesini kendisi çalan uygulamalar için, örneğin: Discord, WhatsApp, Telegram, Slack, Teams, Signal, Messenger. Rahatsız Etme açıkken ses karıştırıcısında kapatılırlar. Aramaların, videoların ve sesli mesajların sesi açık kalır. Windows bu ayarı hatırlar: modu kaldırmadan önce Rahatsız Etme'yi kapatın."
 - runPanel: true
   $name: Pebble's Run panel (Win+R)
   $name:tr: Pebble Çalıştır paneli (Win+R)
@@ -1189,6 +1215,7 @@ Licensed under GPL-3.0.
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -1263,6 +1290,7 @@ inline size_t Wh_GetStringValue(PCWSTR key,PWSTR buf,size_t n){
     wcscpy_s(buf,n,i->second.c_str());return i->second.size();
 }
 inline BOOL Wh_SetStringValue(PCWSTR key,PCWSTR value){testStore[key]=value;return TRUE;}
+inline BOOL Wh_DeleteValue(PCWSTR key){return testStore.erase(key)!=0;}
 // The name is joined so that the symbol cache tool does not take this stand-in for a table.
 #define TEST_JOIN(a, b) a##b
 namespace WindhawkUtils {
@@ -3821,14 +3849,13 @@ struct Gfx {
 [[clang::no_destroy]] Gfx G;
 
 std::vector<uint8_t> Base64(const char* s) {
-    static int8_t map[256];
-    static bool ready = false;
-    if (!ready) {
-        memset(map, -1, sizeof(map));
+    static constexpr auto map = [] {
+        std::array<int8_t, 256> m{};
+        m.fill(-1);
         const char* a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        for (int i = 0; i < 64; i++) map[(uint8_t)a[i]] = (int8_t)i;
-        ready = true;
-    }
+        for (int i = 0; i < 64; i++) m[(uint8_t)a[i]] = (int8_t)i;
+        return m;
+    }();
     std::vector<uint8_t> out;
     unsigned v = 0;
     int bits = 0;
@@ -4617,6 +4644,28 @@ void RefreshMonitors() {
     std::stable_sort(g_mons.begin(), g_mons.end(), [](const Mon& a, const Mon& b) {
         return a.rc.left != b.rc.left ? a.rc.left < b.rc.left : a.rc.top < b.rc.top;
     });
+}
+#endif
+
+#if PEBBLE_SHELL
+// Whether the displays are no longer the ones in a list. Windows announces changes, but a display that wakes up slowly
+// (at sign-in, after standby) can come between two announcements.
+template <class List, class Of>
+bool DisplaysDiffer(const List& known, Of of) {
+    std::vector<std::pair<HMONITOR, RECT>> now;
+    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR hm, HDC, LPRECT, LPARAM out) CALLBACK -> BOOL {
+        MONITORINFO mi{sizeof(mi)};  // the same source as the lists it is compared with
+        if (GetMonitorInfoW(hm, &mi)) ((std::vector<std::pair<HMONITOR, RECT>>*)out)->push_back({hm, mi.rcMonitor});
+        return TRUE;
+    }, (LPARAM)&now);
+    if (now.empty()) return false;  // all of them asleep: keep what was there
+    if (now.size() != known.size()) return true;
+    for (auto& [hm, rc] : now)
+        if (std::none_of(known.begin(), known.end(), [&](auto& k) {
+                std::pair<HMONITOR, RECT> was = of(k);
+                return was.first == hm && EqualRect(&was.second, &rc);
+            })) return true;
+    return false;
 }
 #endif
 
@@ -5869,8 +5918,6 @@ bool PollTiling() {
     if (w && (!GetWindowThreadProcessId(w, &pid) || pid != GetCurrentProcessId())) w = nullptr;
     if (w != g_tiling.wnd) {
         g_tiling.wnd = w;
-
-
         g_tiling.monMap.clear();
     }
     bool ok = false;
@@ -5878,20 +5925,20 @@ bool PollTiling() {
     LRESULT n = Ask(0, height, C.hideTaskbar ? 1 : 0, &ok);
     std::vector<Ws> list;
     if (ok && n > 0 && n < 256) {
-        if (g_tiling.monMap.empty()) {
-            // Tiling 1.11.6 answers monitor origins; older versions use the same sort order.
-            LRESULT mc = Ask(12, 0);
-            for (int m = 0; m < (mc > 0 && mc < 32 ? mc : (int)g_mons.size()); m++) {
-                LRESULT o = mc > 0 ? Ask(11, m) : -1;
-                int found = m < (int)g_mons.size() ? m : 0;
-                if (o != -1 && mc > 0) {
-                    short x = (short)LOWORD(o), y = (short)HIWORD(o);
-                    for (size_t q = 0; q < g_mons.size(); q++)
-                        if (g_mons[q].rc.left == x && g_mons[q].rc.top == y) found = (int)q;
-                }
-                g_tiling.monMap.push_back(found);
+        // Asked every time: a display can appear or go after the first answer, and both sides notice at different moments.
+        std::vector<int> map;
+        LRESULT mc = Ask(12, 0);
+        for (int m = 0; m < (mc > 0 && mc < 32 ? mc : (int)g_mons.size()); m++) {
+            LRESULT o = mc > 0 ? Ask(11, m) : -1;
+            int found = m < (int)g_mons.size() ? m : 0;
+            if (o != -1 && mc > 0) {
+                short x = (short)LOWORD(o), y = (short)HIWORD(o);
+                for (size_t q = 0; q < g_mons.size(); q++)
+                    if (g_mons[q].rc.left == x && g_mons[q].rc.top == y) found = (int)q;
             }
+            map.push_back(found);
         }
+        if (!bridgeTimedOut) g_tiling.monMap = std::move(map);
         for (int i = 0; i < n; i++) {
             Ws s;
             s.idx = i;
@@ -5961,7 +6008,8 @@ void LoadTrayPins() {
 void SaveTrayPins() {
     std::wstring all;
     for (auto& key : trayPins) all += key + L"\x1e";
-    if (all.size() < 65535) Wh_SetStringValue(L"trayPins", all.c_str());
+    // Longer values do not come back whole.
+    if (all.size() < 32767) Wh_SetStringValue(L"trayPins", all.c_str());
 }
 void MatchTrayPins(std::vector<TrayItem>& items) {
     for (auto& key : trayPins) {
@@ -6286,7 +6334,7 @@ bool SwitchInputs() {
     }
     if (!mute) ids.clear();
     std::wstring all;
-    for (auto& id:ids) all+=id+L"\n";
+    for (auto& id:ids) all+=id+L"\x1e";
     Wh_SetStringValue(L"micMutedHere",all.c_str());  // a restart in between must not leave them muted
     return InputsMuted()==mute;
 }
@@ -7600,7 +7648,6 @@ void MuteSystemSounds(bool mute) {
     UINT n = 0;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en))) ||
         FAILED(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devices)) || FAILED(devices->GetCount(&n))) return;
-    bool changed = false;
     for (UINT i = 0; i < n; i++) {
         ComPtr<IMMDevice> d;
         ComPtr<IAudioSessionManager2> manager;
@@ -7617,10 +7664,13 @@ void MuteSystemSounds(bool mute) {
             if (FAILED(sessions->GetSession(k, &control)) || FAILED(control.As(&session)) ||
                 session->IsSystemSoundsSession() != S_OK || FAILED(control.As(&volume)) ||
                 FAILED(volume->GetMute(&now)) || !!now == mute) continue;
-            changed |= SUCCEEDED(volume->SetMute(mute, nullptr));
+            if (mute && !ours) {  // noted first: Windows remembers a mute, a crash must not leave it
+                Wh_SetStringValue(L"dndMuted", L"1");
+                ours = true;
+            }
+            volume->SetMute(mute, nullptr);
         }
     }
-    if (mute && changed) Wh_SetStringValue(L"dndMuted", L"1");
     if (!mute) Wh_SetStringValue(L"dndMuted", L"");
 }
 #ifndef WP_TEST
@@ -7682,7 +7732,7 @@ class QuietApps {
     }
     void Save() {
         std::wstring all;
-        for (auto& id : owed) all += id + L"\n";
+        for (auto& id : owed) all += id + L"\x1e";
         Wh_SetStringValue(L"dndApps", all.size() < 30000 ? all.c_str() : L"");
     }
     template <class F> static void Sessions(IAudioSessionManager2* manager, F each) {
@@ -7702,7 +7752,7 @@ public:
         if (!Wh_GetStringValue(L"dndApps", buf.data(), buf.size())) return;
         std::wstring all(buf.data());
         for (size_t a = 0, b; a < all.size(); a = b + 1) {
-            b = std::min(all.find(L'\n', a), all.size());
+            b = std::min(all.find_first_of(L"\n\x1e", a), all.size());
             if (b > a) owed.insert(all.substr(a, b - a));
         }
     }
@@ -7751,7 +7801,7 @@ public:
         DWORD front = 0;
         GetWindowThreadProcessId(GetForegroundWindow(), &front);
         std::wstring frontName = front ? Chain(front) : L"";
-        bool changed = false;
+        std::set<std::wstring> undone;  // two running copies of a program share an id: forgotten after all were visited
         std::map<std::wstring, std::pair<ULONGLONG, ULONGLONG>> heard;
         for (auto& [key, dev] : devices) Sessions(dev.manager.Get(), [&](IAudioSessionControl2* s) {
             if (s->IsSystemSoundsSession() == S_OK) return;
@@ -7777,12 +7827,15 @@ public:
             ComPtr<ISimpleAudioVolume> volume;
             BOOL muted = FALSE;
             if (FAILED(s->QueryInterface(IID_PPV_ARGS(&volume))) || FAILED(volume->GetMute(&muted))) return;
-            if (want && !muted) { if (SUCCEEDED(volume->SetMute(TRUE, nullptr)) && owed.insert(id).second) changed = true; }
-            else if (!want && muted && owed.count(id)) volume->SetMute(FALSE, nullptr);
-            if (!on && owed.erase(id)) changed = true;
+            if (want && !muted) {
+                if (owed.insert(id).second) Save();  // noted before it is done
+                volume->SetMute(TRUE, nullptr);
+            } else if (!want && muted && owed.count(id)) volume->SetMute(FALSE, nullptr);
+            if (!on && owed.count(id)) undone.insert(id);
         });
         sound.swap(heard);
-        if (changed) Save();
+        for (auto& id : undone) owed.erase(id);
+        if (!undone.empty()) Save();
     }
     void Close() {
         for (auto& [key, dev] : devices) dev.manager->UnregisterSessionNotification(dev.watch.Get());
@@ -7830,7 +7883,11 @@ void StartQuiet() {
 }
 void StopQuiet() {
     if (g_quietStop) SetEvent(g_quietStop);
-    if (g_quietThread) { WaitForSingleObject(g_quietThread, 5000); CloseHandle(g_quietThread); g_quietThread = nullptr; }
+    if (g_quietThread) {  // it still has mutes to undo: no limit in time
+        WaitForSingleObject(g_quietThread, INFINITE);
+        CloseHandle(g_quietThread);
+        g_quietThread = nullptr;
+    }
 }
 #endif
 void ApplyDndSound() {
@@ -9838,7 +9895,7 @@ void RecoverWorkAreas() {
             if (GetMonitorInfoW(MonitorFromRect(&ours, MONITOR_DEFAULTTONEAREST), &mi) && EqualRect(&mi.rcWork, &ours))
                 SystemParametersInfoW(SPI_SETWORKAREA, 0, &native, 0);
         }
-        line = wcschr(line, L'\n');
+        line = wcspbrk(line, L"\n\x1e");
         if (line) line++;
     }
     SetThreadDpiAwarenessContext(before);
@@ -10061,7 +10118,7 @@ std::vector<AppKey> LoadAppKeys() {
     if (!Wh_GetStringValue(L"appKeys", buf.data(), buf.size())) return list;
     std::wstring all(buf.data());
     for (size_t a = 0, b; a < all.size(); a = b + 1) {
-        b = std::min(all.find(L'\n', a), all.size());
+        b = std::min(all.find_first_of(L"\n\x1e", a), all.size());
         std::wstring line = all.substr(a, b - a);
         size_t one = line.find(L'\t'), two = one == std::wstring::npos ? one : line.find(L'\t', one + 1);
         if (two != std::wstring::npos && two > one + 1) list.push_back({line.substr(0, one), line.substr(one + 1, two - one - 1), line.substr(two + 1)});
@@ -10070,7 +10127,7 @@ std::vector<AppKey> LoadAppKeys() {
 }
 void SaveAppKeys(const std::vector<AppKey>& list) {
     std::wstring all;
-    for (auto& k : list) all += k.combo + L"\t" + k.app + L"\t" + k.name + L"\n";
+    for (auto& k : list) all += k.combo + L"\t" + k.app + L"\t" + k.name + L"\x1e";
     Wh_SetStringValue(L"appKeys", all.c_str());
 }
 // The same keys, whatever the order and case they were written in.
@@ -10605,6 +10662,7 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     QUERY_USER_NOTIFICATION_STATE state{};  // nothing can be drawn over a game that owns the display: Windows switches there
                     g_altAway = SUCCEEDED(SHQueryUserNotificationState(&state)) && state == QUNS_RUNNING_D3D_FULL_SCREEN;
                 }
+                if (DisplaysDiffer(g_mons, [](const Mon& m) { return std::pair(m.hm, m.rc); })) SetTimer(h, TIMER_REBUILD, 300, nullptr);
                 if (++heartbeat % 2 == 0) RequestRefresh(WindowsChanged | SoundChanged);
                 OnAudioSwitch(3, 0);  // the open device list follows changes made in Windows
                 OptionsTick(heartbeat);
@@ -14520,8 +14578,20 @@ struct RunState {
 constexpr float kRunW = 560, kRunPill = 54, kRunRow = 38, kRunPad = 14;
 constexpr int kRunRows = 6;
 
-std::vector<std::wstring> RunHistory() {
+std::vector<std::wstring> OwnRuns() {
     std::vector<std::wstring> list;
+    std::vector<wchar_t> buf(32768);
+    if (!Wh_GetStringValue(L"runHistory", buf.data(), buf.size())) return list;
+    std::wstring all(buf.data());
+    for (size_t a = 0, b; a < all.size(); a = b + 1) {
+        b = std::min(all.find(L'\x1e', a), all.size());
+        if (b > a) list.push_back(all.substr(a, b - a));
+    }
+    return list;
+}
+// What was started here, then what Windows' own dialog remembers. That list is only read.
+std::vector<std::wstring> RunHistory() {
+    std::vector<std::wstring> list = OwnRuns();
     HKEY key;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RunMRU", 0, KEY_READ, &key)) return list;
     wchar_t order[64]{};
@@ -14533,28 +14603,19 @@ std::vector<std::wstring> RunHistory() {
             if (RegQueryValueExW(key, name, nullptr, nullptr, (BYTE*)text, &size)) continue;
             std::wstring s = text;
             if (s.size() > 2 && s.ends_with(L"\\1")) s.resize(s.size() - 2);
-            if (!s.empty()) list.push_back(s);
+            if (!s.empty() && std::none_of(list.begin(), list.end(), [&](auto& known) { return !_wcsicmp(known.c_str(), s.c_str()); })) list.push_back(s);
         }
     RegCloseKey(key);
     return list;
 }
-// Same format as Windows' dialog: letters a-z, the newest first in MRUList.
 void RememberRun(const std::wstring& text) {
-    auto list = RunHistory();
+    auto list = OwnRuns();
     std::erase_if(list, [&](const std::wstring& s) { return !_wcsicmp(s.c_str(), text.c_str()); });
     list.insert(list.begin(), text);
     if (list.size() > 26) list.resize(26);
-    HKEY key;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RunMRU", 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr)) return;
-    std::wstring order;
-    for (size_t i = 0; i < list.size(); i++) {
-        wchar_t name[2]{wchar_t(L'a' + i), 0};
-        std::wstring value = list[i] + L"\\1";
-        RegSetValueExW(key, name, 0, REG_SZ, (const BYTE*)value.c_str(), DWORD((value.size() + 1) * sizeof(wchar_t)));
-        order += name;
-    }
-    RegSetValueExW(key, L"MRUList", 0, REG_SZ, (const BYTE*)order.c_str(), DWORD((order.size() + 1) * sizeof(wchar_t)));
-    RegCloseKey(key);
+    std::wstring all;
+    for (auto& s : list) if (all.size() + s.size() < 32000) all += s + L"\x1e";
+    Wh_SetStringValue(L"runHistory", all.c_str());
 }
 // "program arguments", "\"C:\\a b\\c.exe\" arguments", a folder, a document or an address.
 void SplitRun(const std::wstring& typed, std::wstring& file, std::wstring& args) {
@@ -17116,7 +17177,10 @@ bool ImportProfile(const std::string& bytes,bool commit){
         Wh_GetStringValue(k.c_str(),buf.data(),buf.size());
         old[k]=buf.data();
         if(!Wh_SetStringValue(k.c_str(),v.c_str())){
-            for(auto& [key,value]:old)Wh_SetStringValue(key.c_str(),value.c_str());
+            for(auto& [key,value]:old){
+                if(value.empty())Wh_DeleteValue(key.c_str());
+                else Wh_SetStringValue(key.c_str(),value.c_str());
+            }
             return false;
         }
     }
@@ -18301,7 +18365,7 @@ void ToggleEmoji(int mon) {
         if (Wh_GetStringValue(L"emojiRecent", buf.data(), buf.size())) {
             std::wstring all = buf.data();
             for (size_t a = 0, b; a < all.size(); a = b + 1) {
-                b = std::min(all.find(L'\n', a), all.size());
+                b = std::min(all.find_first_of(L"\n\x1e", a), all.size());
                 if (b > a) EM.recent.push_back(all.substr(a, b - a));
             }
         }
@@ -18349,7 +18413,7 @@ void ChooseEmoji(const std::wstring& text, bool more) {
     EM.recent.insert(EM.recent.begin(), text);
     if (EM.recent.size() > 40) EM.recent.resize(40);
     std::wstring all;
-    for (auto& r : EM.recent) all += r + L"\n";
+    for (auto& r : EM.recent) all += r + L"\x1e";
     Wh_SetStringValue(L"emojiRecent", all.c_str());
     if (more) return;  // with Shift: collected, typed with the last one
     EM.open = false;
@@ -18976,7 +19040,7 @@ void UiMain() {
         if (Wh_GetStringValue(L"micMutedHere", buf.data(), buf.size())) {
             std::wstring all(buf.data());
             for (size_t a = 0, b; a < all.size(); a = b + 1) {
-                b = std::min(all.find(L'\n', a), all.size());
+                b = std::min(all.find_first_of(L"\n\x1e", a), all.size());
                 if (b > a) g_audio.mutedHere.push_back(all.substr(a, b - a));
             }
         }
@@ -19044,11 +19108,11 @@ void UiMain() {
     DropMiniThumb();
     miniTasks.clear();
     for (auto& icon:aiIcon) icon.Reset();
+    AltHide();
     while (!g_surfaces.empty()) DestroySurface(g_surfaces.back().get());
     g_ms.clear();
     g_iconCache.clear();
     CloseAppMenu();
-    AltHide();
     g_overviewShot.Reset();
     g_twinShot.Reset();
     g_sessionShot.Reset();
@@ -19062,6 +19126,9 @@ void UiMain() {
     g_audio = {};
     DestroyWindow(g_msgWnd);
     g_msgWnd = nullptr;
+#ifndef WP_TEST
+    PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"PebbleShell.Classic.Refresh"), 0, 0);  // older windows take their own colors back
+#endif
     UnregisterClassW(kClass, inst);
     logoShape.Reset();logoJoin.Reset();
     if(wc.hIcon)DestroyIcon(wc.hIcon);
@@ -19154,6 +19221,150 @@ void WINAPI EntryPoint_Hook() {
 
 #include <windhawk_utils.h>
 
+// Leaving a program while one of its windows is open. A window procedure of ours can stand below a message loop (a
+// button that opened a question), or an object of ours can still be in use. Both normally end at once. When they do
+// not, the module stays mapped until the program ends: a little memory instead of a crash.
+// A new window first appears where its program remembers it, possibly on another display, and could only be moved once
+// it is there. Where this mod is in the program, it asks the window manager for the place before the first frame.
+constexpr UINT WM_WHERE = WM_APP + 177;
+constexpr wchar_t kWhereAt[] = L"Pebble.WhereAt", kWhereSize[] = L"Pebble.WhereSize";
+bool OpenInPlace(HWND h, WINDOWPOS* p) {
+    if (!p || !(p->flags & SWP_SHOWWINDOW) || IsWindowVisible(h) || GetWindow(h, GW_OWNER) ||
+        (GetWindowLongW(h, GWL_STYLE) & (WS_MAXIMIZE | WS_MINIMIZE | WS_CHILD))) return false;
+    HWND manager = FindWindowW(L"PebbleShellTiling", nullptr);
+    DWORD_PTR known = 0;
+    if (!manager || !SendMessageTimeoutW(manager, WM_WHERE, (WPARAM)h, 0, SMTO_ABORTIFHUNG, 80, &known) || !known) return false;
+    const DWORD at = (DWORD)(UINT_PTR)RemovePropW(h, kWhereAt), size = (DWORD)(UINT_PTR)RemovePropW(h, kWhereSize);
+    if (!size) return false;
+    p->x = (short)LOWORD(at);
+    p->y = (short)HIWORD(at);
+    p->cx = LOWORD(size);
+    p->cy = HIWORD(size);
+    p->flags &= ~(SWP_NOMOVE | SWP_NOSIZE);
+    return true;
+}
+
+namespace PebbleStay {
+std::atomic<int> frames{0};
+bool ended = false;
+struct Frame {
+    Frame() { frames++; }
+    ~Frame() { frames--; }
+};
+bool Busy() { return frames > 0 || winrt::get_module_lock() > 0; }
+void BeforeLeaving() {
+    ended = true;
+    for (int i = 0; i < 50 && Busy(); i++) Sleep(20);
+    if (!Busy()) return;
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&frames), &self);
+    Wh_Log(L"Still in use here: %d procedures, %u objects", frames.load(), unsigned(winrt::get_module_lock()));
+}
+// Ends a thread of ours without a limit in time, answering the messages it may be sending to this one.
+void Join(HANDLE& thread) {
+    if (!thread) return;
+    while (MsgWaitForMultipleObjectsEx(1, &thread, INFINITE, QS_SENDMESSAGE, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 + 1) {
+        MSG m;
+        PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+    }
+    CloseHandle(thread);
+    thread = nullptr;
+}
+// Window procedures of ours, noted so that all of them can be taken back.
+using Procedure = WindhawkUtils::WH_SUBCLASSPROC;
+std::mutex lock;
+std::set<std::pair<HWND, Procedure>> dressed;
+std::atomic<int> dressedCount{0};
+std::atomic<bool> leaving{false};
+void Forget(HWND h, Procedure p) {
+    std::lock_guard g(lock);
+    dressed.erase({h, p});
+    dressedCount = int(dressed.size());
+}
+bool Dress(HWND h, Procedure p, DWORD_PTR data = 0) {
+    {
+        std::lock_guard g(lock);
+        if (leaving) return false;
+        dressed.insert({h, p});
+        dressedCount = int(dressed.size());
+    }
+    if (WindhawkUtils::SetWindowSubclassFromAnyThread(h, p, data)) return true;
+    Forget(h, p);
+    return false;
+}
+void Undress(HWND h, Procedure p) {
+    Forget(h, p);
+    WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, p);
+}
+// Menus and dialogs are met by a message hook on their thread while they open. The hooked functions that open them run
+// a message loop until they close, so those only arm the thread and jump on to the original (a tail call): no code of
+// this mod waits under the loop when the mod is turned off. The hook goes away by itself once the window is open.
+struct ThreadHook {
+    HHOOK hook = nullptr;
+    ULONGLONG since = 0;
+    bool seen = false;
+};
+std::set<HHOOK> threadHooks;  // under lock
+bool Arm(ThreadHook& t, HOOKPROC proc) {
+    t.since = GetTickCount64();
+    t.seen = false;
+    if (t.hook) return true;
+    std::lock_guard g(lock);
+    if (leaving) return false;
+    t.hook = SetWindowsHookExW(WH_CALLWNDPROC, proc, nullptr, GetCurrentThreadId());
+    if (t.hook) threadHooks.insert(t.hook);
+    return t.hook != nullptr;
+}
+void Disarm(ThreadHook& t) {
+    HHOOK h = std::exchange(t.hook, nullptr);
+    if (!h) return;
+    std::lock_guard g(lock);
+    if (threadHooks.erase(h)) UnhookWindowsHookEx(h);
+}
+bool InMenu() {
+    GUITHREADINFO info{sizeof(info)};
+    return GetGUIThreadInfo(GetCurrentThreadId(), &info) && (info.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_SYSTEMMENUMODE));
+}
+// One that is still being filled may have asked a question first: its turn is next.
+bool AnotherDialogWaits(HWND shown) {
+    struct Look { HWND but; bool more; } look{shown, false};
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM p) CALLBACK -> BOOL {
+        auto& l = *(Look*)p;
+        wchar_t cls[16]{};
+        l.more = h != l.but && !IsWindowVisible(h) && GetClassNameW(h, cls, 16) && !wcscmp(cls, L"#32770");
+        return !l.more;
+    }, (LPARAM)&look);
+    return look.more;
+}
+// The menu has closed again, or never opened.
+bool MenuOver(const ThreadHook& t) { return (t.seen || GetTickCount64() - t.since > 2000) && !InMenu(); }
+void Leave() {
+    std::lock_guard g(lock);
+    leaving = true;
+    for (HHOOK h : threadHooks) UnhookWindowsHookEx(h);
+    threadHooks.clear();
+}
+void UndressAll() {
+    std::set<std::pair<HWND, Procedure>> all;
+    {
+        std::lock_guard g(lock);
+        all.swap(dressed);
+        dressedCount = 0;
+    }
+    for (auto& [h, p] : all) WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, p);
+}
+}
+// A registered message that costs nothing in programs that never use it.
+struct SharedMessage {
+    PCWSTR name;
+    mutable std::atomic<UINT> id{0};
+    operator UINT() const {
+        UINT v = id;
+        if (!v) id = v = RegisterWindowMessageW(name);
+        return v;
+    }
+};
+
 // File Explorer is dressed by two parts of this mod, and both want some of the same functions. The wishes are collected
 // and each function is hooked once: the last part that asked is called first, its original is the part before it.
 namespace PebbleHooks {
@@ -19163,7 +19374,10 @@ int count = 0;
 bool done = false;
 bool Set(void* target, void* detour, void** original) {
     if (done) return Wh_SetFunctionHook(target, detour, original) != FALSE;
-    if (count == 96) return false;
+    if (count == 96) {
+        Wh_Log(L"Too many hooks");
+        return false;
+    }
     *original = target;  // until the hooks are applied, as Windhawk does it
     list[count++] = {target, detour, original};
     return true;
@@ -19180,7 +19394,7 @@ void Commit() {
             *list[k].original = list[outer].detour;
             outer = k;
         }
-        Wh_SetFunctionHook(list[i].target, list[outer].detour, list[i].original);
+        if (!Wh_SetFunctionHook(list[i].target, list[outer].detour, list[i].original)) Wh_Log(L"Hook %d failed", i);
     }
 }
 template <class T> bool Hook(T* target, std::type_identity_t<T>* detour, T** original) {
@@ -19950,8 +20164,8 @@ struct Colors{
 
 #if !defined(WP_TEST) && !defined(WP_STANDALONE)
 
-const UINT Refresh=RegisterWindowMessageW(L"PebbleShell.Files.Refresh.v2");
-const UINT Restore=RegisterWindowMessageW(L"PebbleShell.Files.Restore.v2");
+const SharedMessage Refresh{L"PebbleShell.Files.Refresh.v2"};
+const SharedMessage Restore{L"PebbleShell.Files.Restore.v2"};
 std::atomic<bool> stopping{},contrast{},motion{true};
 bool settingsProcess=false;  // ... or in Windows' Settings app
 bool taskProcess=false;  // this copy runs in Task Manager, which has a switch of its own
@@ -20162,6 +20376,7 @@ std::atomic<const Look*> styled{nullptr};  // the look while Explorer windows ar
 std::mutex threadLock;
 std::set<DWORD> styledThreads;  // threads that own a styled Explorer window
 bool OnStyledThread(){std::lock_guard g(threadLock);return styledThreads.contains(GetCurrentThreadId());}
+void ForgetThread(){std::lock_guard g(threadLock);styledThreads.erase(GetCurrentThreadId());}  // Windows gives its number to others
 // The copy, move and delete window lives on a thread of its own and has its own switch.
 thread_local int copyDepth=0;
 std::atomic<const Look*> copyLook{};
@@ -20169,7 +20384,7 @@ thread_local int dialogDepth=0;            // painting a question or a warning
 std::atomic<bool> copyOn{},dialogsOn{};
 const Look* CopyHere(){return copyDepth>0 && !stopping && !contrast && (dialogDepth>0?dialogsOn:copyOn)?copyLook.load():nullptr;}
 bool CopyPart(const Look& l,HTHEME t,HDC dc,int part,int state,const RECT& r,const RECT* clip);
-const Look* LookHere(){return copyDepth>0?CopyHere():painting?painting:(OnStyledThread()?styled.load():nullptr);}
+const Look* LookHere(){return copyDepth>0?CopyHere():painting?painting:styled.load() && OnStyledThread()?styled.load():nullptr;}
 const Look* MenuLook();
 bool PaintMenu(const Look& l,HDC dc,int part,int state,const RECT& r,const RECT* clip);
 bool PaintMenuPart(HTHEME t,HDC dc,int part,int state,LPCRECT r,LPCRECT clip){
@@ -20328,7 +20543,6 @@ void LoadSwapColors(){
 // theme parts it is painted with are replaced, and entries without a picture get a glyph in the palette's accent.
 std::atomic<bool> menuOn{};
 thread_local int menuDpi=96;
-thread_local int menuDepth=0;  // TrackPopupMenu calls running on this thread
 const Look* MenuLook(){return menuOn && !stopping?styled.load():nullptr;}
 int MenuScale(int v){return MulDiv(v,menuDpi,96);}
 DWORD MenuBack(const Look& l){return l.sidebar;}
@@ -20475,8 +20689,9 @@ void PaintMenuEdge(HWND h,HDC dc,const Look& l){
     RoundFill(dc,w,0,MenuBack(l),nullptr);
     RestoreDC(dc,saved);
 }
-LRESULT CALLBACK MenuWindow(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
-    if(msg==WM_NCDESTROY){RemoveWindowSubclass(h,MenuWindow,0x50464d);return DefSubclassProc(h,msg,wp,lp);}
+LRESULT CALLBACK MenuWindow(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
+    if(msg==WM_NCDESTROY){PebbleStay::Forget(h,MenuWindow);return DefSubclassProc(h,msg,wp,lp);}
     const Look* l=MenuLook();
     if(l && msg==WM_ERASEBKGND){
         RECT c;GetClientRect(h,&c);
@@ -20490,24 +20705,29 @@ LRESULT CALLBACK MenuWindow(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_P
     return r;
 }
 void DressMenuWindow(HWND h,const Look& l){
-    DWORD_PTR known;
-    static auto subclassed=(decltype(&GetWindowSubclass))(void*)GetProcAddress(GetModuleHandleW(L"comctl32.dll"),"GetWindowSubclass");  // version 5 has none, and then the mod would not load
-    if(!(subclassed && subclassed(h,MenuWindow,0x50464d,&known)) && !SetWindowSubclass(h,MenuWindow,0x50464d,0))return;
+    if(!PebbleStay::Dress(h,MenuWindow))return;  // again on a popup that has it: no change
     int round=2;  // DWMWCP_ROUND
     COLORREF edge=WinColor(Mix(MenuBack(l),l.ink,l.dark?.16f:.18f));
     DwmSetWindowAttribute(h,33,&round,sizeof(round));
     DwmSetWindowAttribute(h,34,&edge,sizeof(edge));
 }
 // Popups are created inside TrackPopupMenu; this sees each of them before it paints.
+thread_local PebbleStay::ThreadHook menuHook;
+thread_local HWND menuOwner=nullptr;  // draws the entries
+void MenuEnd();
 LRESULT CALLBACK MenuMessages(int code,WPARAM wp,LPARAM lp){
-    if(code==HC_ACTION){
+    PebbleStay::Frame here;
+    if(code==HC_ACTION && !stopping){
         auto m=(const CWPSTRUCT*)lp;
-        if(m->message==WM_NCCALCSIZE||m->message==WM_WINDOWPOSCHANGING||m->message==WM_SHOWWINDOW)
-            if(const Look* l=MenuLook();l && Class(m->hwnd,L"#32768"))DressMenuWindow(m->hwnd,*l);
+        const bool popup=(m->message==WM_NCCALCSIZE||m->message==WM_WINDOWPOSCHANGING||m->message==WM_SHOWWINDOW) && Class(m->hwnd,L"#32768");
+        if(const Look* l=popup?MenuLook():nullptr){DressMenuWindow(m->hwnd,*l);menuHook.seen=true;}
+        else if(!popup && PebbleStay::MenuOver(menuHook))MenuEnd();
     }
     return CallNextHookEx(nullptr,code,wp,lp);
 }
-LRESULT CALLBACK MenuOwner(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
+LRESULT CALLBACK MenuOwner(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
+    if(msg==WM_NCDESTROY){PebbleStay::Forget(h,MenuOwner);return DefSubclassProc(h,msg,wp,lp);}
     if(msg==WM_MEASUREITEM && wp==0 && MenuLook()){
         LRESULT r=DefSubclassProc(h,msg,wp,lp);
         auto m=(MEASUREITEMSTRUCT*)lp;
@@ -20581,28 +20801,22 @@ LRESULT CALLBACK MenuOwner(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PT
     }
     return DefSubclassProc(h,msg,wp,lp);
 }
-BOOL CALLBACK UndressMenu(HWND h,LPARAM){if(Class(h,L"#32768"))RemoveWindowSubclass(h,MenuWindow,0x50464d);return TRUE;}
-struct MenuSession{
-    HWND owner=nullptr;
-    HHOOK hook=nullptr;
-    MenuSession(HWND h){
-        if(!MenuLook())return;
-        menuDpi=WindowDpi(h);
-        bool first=!menuDepth++;
-        if(first)hook=SetWindowsHookExW(WH_CALLWNDPROC,MenuMessages,nullptr,GetCurrentThreadId());
-        if(first && h && GetWindowThreadProcessId(h,nullptr)==GetCurrentThreadId() && SetWindowSubclass(h,MenuOwner,0x50464d,0))owner=h;
-        counted=true;
-    }
-    bool counted=false;
-    ~MenuSession(){
-        if(counted)menuDepth--;
-        if(hook)UnhookWindowsHookEx(hook);
-        if(owner)RemoveWindowSubclass(owner,MenuOwner,0x50464d);
-        if(hook)EnumThreadWindows(GetCurrentThreadId(),UndressMenu,0);
-    }
-};
+BOOL CALLBACK UndressMenu(HWND h,LPARAM){if(Class(h,L"#32768"))PebbleStay::Undress(h,MenuWindow);return TRUE;}
+void MenuEnd(){
+    PebbleStay::Disarm(menuHook);
+    if(HWND h=std::exchange(menuOwner,nullptr))PebbleStay::Undress(h,MenuOwner);
+    EnumThreadWindows(GetCurrentThreadId(),UndressMenu,0);
+}
+void ArmMenu(HWND h){
+    if(!MenuLook())return;
+    if(menuHook.hook && !PebbleStay::InMenu())MenuEnd();  // left from the one before
+    const bool first=!menuHook.hook;
+    menuDpi=WindowDpi(h);
+    if(!PebbleStay::Arm(menuHook,MenuMessages)||!first)return;
+    if(h && GetWindowThreadProcessId(h,nullptr)==GetCurrentThreadId() && PebbleStay::Dress(h,MenuOwner))menuOwner=h;
+}
 decltype(&TrackPopupMenuEx) trackEx0;
-BOOL WINAPI TrackEx(HMENU m,UINT f,int x,int y,HWND h,LPTPMPARAMS p){MenuSession s(h);return trackEx0(m,f,x,y,h,p);}
+BOOL WINAPI TrackEx(HMENU m,UINT f,int x,int y,HWND h,LPTPMPARAMS p){ArmMenu(h);[[clang::musttail]] return trackEx0(m,f,x,y,h,p);}
 // Explorer asks a presenter for the compact Windows 11 menu. Without one it opens the classic menu right away.
 // Holding Ctrl still opens the compact one.
 constexpr GUID presenterService{0xb306c5b1,0xb4f2,0x473c,{0xb6,0xff,0x70,0x1b,0x24,0x6c,0xe2,0xd2}};
@@ -20642,18 +20856,24 @@ struct Slot{IImageList* list;int size,index;HICON original;};
 auto& slots=*new std::vector<Slot>;
 std::mutex artLock;
 auto& artBitmaps=*new std::map<std::pair<int,int>,HBITMAP>;  // {choice, width}, kept for the process
-struct SharedArt:winrt::implements<SharedArt,ISharedBitmap>{
-    HBITMAP bitmap;SIZE size;
-    SharedArt(HBITMAP b,SIZE s):bitmap(b),size(s){}
-    HRESULT STDMETHODCALLTYPE GetSharedBitmap(HBITMAP* out) noexcept override{*out=bitmap;return S_OK;}
-    HRESULT STDMETHODCALLTYPE GetSize(SIZE* out) noexcept override{*out=size;return S_OK;}
-    HRESULT STDMETHODCALLTYPE GetFormat(WTS_ALPHATYPE* out) noexcept override{*out=WTSAT_ARGB;return S_OK;}
-    HRESULT STDMETHODCALLTYPE InitializeBitmap(HBITMAP,WTS_ALPHATYPE) noexcept override{return E_NOTIMPL;}
-    HRESULT STDMETHODCALLTYPE Detach(HBITMAP* out) noexcept override{
-        *out=(HBITMAP)CopyImage(bitmap,IMAGE_BITMAP,0,0,LR_CREATEDIBSECTION);
-        return *out?S_OK:E_OUTOFMEMORY;
-    }
-};
+// Windows' own kind of shared picture, so Explorer can keep it for as long as it likes. It owns the copy it is given.
+HRESULT ShareArt(HBITMAP from,ISharedBitmap** out){
+    static auto get=[]{
+        HMODULE m=LoadLibraryExW(L"thumbcache.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return m?(HRESULT(WINAPI*)(REFCLSID,REFIID,void**))(void*)GetProcAddress(m,"DllGetClassObject"):nullptr;
+    }();
+    winrt::com_ptr<IClassFactory> factory;
+    winrt::com_ptr<ISharedBitmap> made;
+    if(!get)return E_FAIL;
+    HRESULT hr=get(__uuidof(SharedBitmap),IID_PPV_ARGS(factory.put()));
+    if(SUCCEEDED(hr))hr=factory->CreateInstance(nullptr,IID_PPV_ARGS(made.put()));
+    if(FAILED(hr))return hr;
+    auto copy=(HBITMAP)CopyImage(from,IMAGE_BITMAP,0,0,LR_CREATEDIBSECTION);
+    if(!copy)return E_OUTOFMEMORY;
+    if(hr=made->InitializeBitmap(copy,WTSAT_ARGB);FAILED(hr)){DeleteObject(copy);return hr;}
+    *out=made.detach();
+    return S_OK;
+}
 bool DefaultFolder(IShellItem* item){
     SFGAOF a=0;
     if(!item||stockFolder<0||FAILED(item->GetAttributes(SFGAO_FOLDER|SFGAO_STREAM,&a))||(a&(SFGAO_FOLDER|SFGAO_STREAM))!=SFGAO_FOLDER)return false;
@@ -20672,15 +20892,14 @@ HRESULT STDMETHODCALLTYPE Thumbnail(IThumbnailCache* self,IShellItem* item,UINT 
     int choice=artChoice;
     if(choice>=0 && !stopping && out && size>=16 && size<=2560 && DefaultFolder(item)){
         int w=int(size);
-        HBITMAP bitmap=nullptr;
+        bool given=false;
         {
             std::lock_guard g(artLock);
             auto& slot=artBitmaps[{choice,w}];
             if(!slot)slot=FolderBitmap(choice,w,w,.9);
-            bitmap=slot;
+            given=slot && SUCCEEDED(ShareArt(slot,out));
         }
-        if(bitmap){
-            *out=winrt::make<SharedArt>(bitmap,SIZE{w,w}).detach();
+        if(given){
             if(cached)*cached=WTS_DEFAULT;
             if(id){memset(id,0x50,sizeof(*id));reinterpret_cast<BYTE*>(id)[0]=BYTE(choice+1);}
             return S_OK;
@@ -20740,6 +20959,14 @@ void ShowArt(int choice){
         if(icon)DestroyIcon(icon);
     }
     EnumWindows(RefreshViews,0);
+}
+void DropArt(){  // after the pictures of Windows are back
+    ShowArt(-1);
+    for(auto& s:slots)DestroyIcon(s.original);
+    slots.clear();
+    std::lock_guard g(artLock);
+    for(auto& [key,bitmap]:artBitmaps)if(bitmap)DeleteObject(bitmap);
+    artBitmaps.clear();
 }
 
 // ---- WinUI header ---------------------------------------------------------------------------------------
@@ -21076,7 +21303,7 @@ void ReleaseWindow(){
     for(auto& [h,n]:nodes)try{n->clear();}catch(...){}
     nodes.clear();
     caps=Caps{};
-    fresh.clear();
+    std::vector<InstanceHandle>().swap(fresh);
     threadDiag=nullptr;
 }
 void StyleFresh(const Look* l,bool last){
@@ -21166,33 +21393,40 @@ struct Listener:winrt::implements<Listener,IVisualTreeServiceCallback2>{
     HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle,VisualElementState,LPCWSTR) noexcept override{return S_OK;}
 };
 std::mutex siteLock;
-auto& site=*new winrt::com_ptr<IUnknown>;  // never destroyed, see caps
+auto& holder=*new winrt::com_ptr<IObjectWithSite>;  // never destroyed, see caps
 auto& service=*new winrt::com_ptr<IVisualTreeService>;
 auto& listener=*new winrt::com_ptr<Listener>;
-std::atomic<bool> advising{},ready{true};
+std::atomic<bool> advising{};
+HANDLE adviseThread=nullptr;  // under siteLock
 void advise();
-struct Client:winrt::implements<Client,IObjectWithSite>{
-    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* s) noexcept override{
-        {
-            std::lock_guard guard(siteLock);
-            if(stopping)return E_ABORT;
-            site.copy_from(s);
-        }
-        // InitializeXamlDiagnosticsEx loaded this module once more. That reference is kept: XAML diagnostics holds
-        // this object until the process ends, so the code it calls must stay mapped after the mod unloads.
-        if(s && ready)advise();
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetSite(REFIID id,void** out) noexcept override{
-        std::lock_guard guard(siteLock);
-        return site?site->QueryInterface(id,out):E_FAIL;
-    }
-};
+// XAML diagnostics keeps the object it asks for until the process ends. It gets one of Windows' own (it opens Control
+// Panel pages and does nothing here but keep a site), so nothing of this module is held once the mod is gone.
+winrt::com_ptr<IObjectWithSite> NewHolder(){
+    constexpr GUID openControlPanel{0x06622d85,0x6856,0x4460,{0x8d,0xe1,0xa8,0x19,0x21,0xb4,0x1c,0x4b}};
+    winrt::com_ptr<IObjectWithSite> made;
+    HMODULE shell=GetModuleHandleW(L"shell32.dll");
+    using Get=HRESULT(WINAPI*)(REFCLSID,REFIID,void**);
+    auto get=shell?(Get)(void*)GetProcAddress(shell,"DllGetClassObject"):nullptr;
+    winrt::com_ptr<IClassFactory> factory;
+    if(get && SUCCEEDED(get(openControlPanel,IID_PPV_ARGS(factory.put()))))factory->CreateInstance(nullptr,IID_PPV_ARGS(made.put()));
+    return made;
+}
 constexpr GUID clientId{0x314ac011,0x1324,0x42de,{0xad,0x7a,0xb7,0x39,0x27,0x3b,0x51,0x06}};
 struct Factory:winrt::implements<Factory,IClassFactory>{
     HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer,REFIID id,void** out) noexcept override{
         if(outer)return CLASS_E_NOAGGREGATION;
-        try{return winrt::make_self<Client>()->QueryInterface(id,out);}catch(...){return winrt::to_hresult();}
+        // InitializeXamlDiagnosticsEx loaded this module once more. Windhawk holds a reference of its own.
+        HMODULE self{};
+        if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,reinterpret_cast<LPCWSTR>(&siteLock),&self))FreeLibrary(self);
+        {
+            std::lock_guard guard(siteLock);
+            if(stopping)return E_ABORT;
+            if(!holder)holder=NewHolder();
+            if(!holder)return E_FAIL;
+            if(HRESULT hr=holder->QueryInterface(id,out);FAILED(hr))return hr;
+        }
+        advise();
+        return S_OK;
     }
     HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override{return S_OK;}
 };
@@ -21209,32 +21443,42 @@ extern "C" __declspec(dllexport) HRESULT WINAPI PebbleClassFactory(REFCLSID cls,
 }
 // AdviseVisualTreeChange can hang when it runs on a XAML thread, so it always gets a thread of its own.
 DWORD WINAPI AdviseThread(LPVOID){
-        winrt::init_apartment(winrt::apartment_type::multi_threaded);
-        try{
-            winrt::com_ptr<IUnknown> current;
-            {std::lock_guard guard(siteLock);current=site;}
-            if(current && !stopping){
-                auto s=current.as<IVisualTreeService>();
-                auto cb=winrt::make_self<Listener>();
-                cb->diag=current.as<IXamlDiagnostics>();
-                HRESULT hr=s->AdviseVisualTreeChange(cb.get());
-                if(SUCCEEDED(hr)){std::lock_guard guard(siteLock);service=s;listener=cb;}
-                PF_LOG(L"Explorer header: advise %08lX",(unsigned long)hr);
-            }
-        }catch(...){}
-        winrt::uninit_apartment();
-        return 0;
+    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    try{
+        winrt::com_ptr<IVisualTreeService> s;
+        for(int i=0;i<1000 && !stopping && !s;i++){  // the site comes right after the object was made
+            winrt::com_ptr<IObjectWithSite> from;
+            {std::lock_guard guard(siteLock);from=holder;}
+            if(!from||FAILED(from->GetSite(IID_PPV_ARGS(s.put()))))Sleep(i<200?1:20);
+        }
+        if(s && !stopping){
+            auto cb=winrt::make_self<Listener>();
+            cb->diag=s.as<IXamlDiagnostics>();
+            HRESULT hr=s->AdviseVisualTreeChange(cb.get());
+            if(SUCCEEDED(hr)){std::lock_guard guard(siteLock);service=s;listener=cb;}
+            PF_LOG(L"Explorer header: advise %08lX",(unsigned long)hr);
+        }
+    }catch(...){}
+    winrt::uninit_apartment();
+    advising=false;
+    return 0;
 }
 void advise(){
     if(advising.exchange(true))return;
-    HANDLE t=CreateThread(nullptr,0,AdviseThread,nullptr,0,nullptr);
-    if(t)CloseHandle(t);else advising=false;
+    std::lock_guard guard(siteLock);
+    if(adviseThread){WaitForSingleObject(adviseThread,INFINITE);CloseHandle(adviseThread);adviseThread=nullptr;}  // it said it was done
+    if(!stopping)adviseThread=CreateThread(nullptr,0,AdviseThread,nullptr,0,nullptr);
+    if(!adviseThread)advising=false;
 }
 std::atomic<bool> requested{};
 void connect(){
     if(stopping)return;
-    {std::lock_guard guard(siteLock);if(site){if(!service)advise();return;}}
-    if(requested)return;
+    if(requested){
+        bool again;
+        {std::lock_guard guard(siteLock);again=holder && !service;}
+        if(again)advise();
+        return;
+    }
     // Explorer's WinUI runs from the Windows App SDK: InitializeXamlDiagnosticsEx lives in FrameworkUdk there.
     using Start=decltype(&InitializeXamlDiagnosticsEx);
     Start start=nullptr;
@@ -21247,7 +21491,7 @@ void connect(){
     HMODULE self{};
     wchar_t path[MAX_PATH]{};
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        reinterpret_cast<LPCWSTR>(&Refresh),&self)||!GetModuleFileNameW(self,path,ARRAYSIZE(path)))return;
+        reinterpret_cast<LPCWSTR>(&siteLock),&self)||!GetModuleFileNameW(self,path,ARRAYSIZE(path)))return;
     if(requested.exchange(true))return;
     HRESULT hr=E_FAIL;
     for(int j=1;j<=10000 && !stopping;j++){
@@ -21259,8 +21503,11 @@ void connect(){
     PF_LOG(L"Explorer header: diagnostics %08lX",(unsigned long)hr);
 }
 void disconnect(){
+    HANDLE thread;
+    {std::lock_guard guard(siteLock);thread=std::exchange(adviseThread,nullptr);}
+    PebbleStay::Join(thread);
     winrt::com_ptr<IVisualTreeService> s;winrt::com_ptr<Listener> l;
-    {std::lock_guard guard(siteLock);s=service;l=listener;service=nullptr;listener=nullptr;site=nullptr;}
+    {std::lock_guard guard(siteLock);s=service;l=listener;service=nullptr;listener=nullptr;holder=nullptr;}
     if(s && l)s->UnadviseVisualTreeChange(l.get());
 }
 
@@ -21377,6 +21624,7 @@ HRESULT WINAPI SetAttr(HWND h,DWORD id,LPCVOID v,DWORD n){
 std::mutex fieldLock;
 std::set<HWND> fieldParents;
 LRESULT CALLBACK FieldColors(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
     if(msg==WM_NCDESTROY){std::lock_guard g(fieldLock);fieldParents.erase(h);}
     LRESULT r=DefSubclassProc(h,msg,wp,lp);
     const Look* l=msg==WM_CTLCOLOREDIT && !stopping && !contrast?styled.load():nullptr;
@@ -21388,6 +21636,7 @@ LRESULT CALLBACK FieldColors(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
 }
 // The field is made somewhere else and moved to its place, so its parent is looked up when it is about to be seen.
 LRESULT CALLBACK FieldSelf(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
     if(msg==WM_NCDESTROY){std::lock_guard g(fieldLock);fieldParents.erase(h);}
     else if(!stopping && (msg==WM_PAINT||msg==WM_ERASEBKGND||msg==WM_SETFOCUS)){
         HWND p=GetParent(h);
@@ -21400,6 +21649,7 @@ LRESULT CALLBACK FieldSelf(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
     return DefSubclassProc(h,msg,wp,lp);
 }
 LRESULT CALLBACK Procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
     std::shared_ptr<Window> w;
     {
         std::lock_guard lock(windowsLock);
@@ -21412,6 +21662,7 @@ LRESULT CALLBACK Procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
     if(w && msg==WM_DESTROY && w->type==Part::Frame){
         for(UINT_PTR t:{kCapsTimer,kFreshTimer,kThemeTimer})KillTimer(h,t);
         ReleaseWindow();
+        ForgetThread();
         w->on=false;
     }
     if(!w || msg==WM_NCDESTROY||(windowGone && msg==Refresh))return DefSubclassProc(h,msg,wp,lp);
@@ -21433,6 +21684,7 @@ LRESULT CALLBACK Procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
         bool on=msg==Refresh && !stopping && !contrast && ReadLook(l);
         bool same=on==w->on && (!on || !memcmp(&l,&w->look,sizeof(Look)));
         w->refresh(on?&l:nullptr);
+        if(stopping && w->type==Part::Frame && !windowGone)ReleaseWindow();  // everything XAML gave this thread
         if((w->type==Part::View||w->type==Part::Shell) && !same && !(w->born && std::exchange(w->born,false) && on)){
             // DirectUI reads theme colors again on the next layout.
             SendMessageW(h,WM_THEMECHANGED,0,0);
@@ -21440,6 +21692,7 @@ LRESULT CALLBACK Procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
         }
         return 0;
     }
+    if(w->type==Part::Frame && msg==WM_WINDOWPOSCHANGING && !stopping)OpenInPlace(h,(WINDOWPOS*)lp);
     if(w->type==Part::Frame && (msg==WM_DPICHANGED||msg==WM_SETTINGCHANGE||msg==WM_THEMECHANGED)){
         LRESULT res=DefSubclassProc(h,msg,wp,lp);
         SetTimer(h,kThemeTimer,msg==WM_DPICHANGED?10:150,nullptr);  // these messages come in bursts
@@ -21786,6 +22039,7 @@ void CopyDialogs(const Look* l){
 // The desktop's Explorer creates this window once, hides it and uses it again for every later operation. One that is
 // already there joins with its first message.
 LRESULT CALLBACK CopyProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
     if(copyDepth==0 && msg!=WM_NCDESTROY && !stopping){
         copyDepth=1;threadDpi=WindowDpi(h);
         PF_LOG(L"existing copy window joined");
@@ -21835,6 +22089,7 @@ HBRUSH ViewBrush(DWORD color){
     return b;
 }
 LRESULT CALLBACK DialogProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR root){
+    PebbleStay::Frame here;
     if(msg==WM_NCDESTROY){std::lock_guard g(copyLock);dialogWindows.erase(h);return DefSubclassProc(h,msg,wp,lp);}
     struct Scope{Scope(HWND h){copyDepth++;dialogDepth++;threadDpi=WindowDpi(h);}~Scope(){copyDepth--;dialogDepth--;}};
     switch(msg){
@@ -21872,22 +22127,44 @@ void DialogAdopt(HWND h,bool root){
     {std::lock_guard g(copyLock);if(!dialogWindows.insert(h).second)return;}
     WindhawkUtils::SetWindowSubclassFromAnyThread(h,DialogProcedure,root);
 }
-// Called on the dialog's own thread, before it paints for the first time.
-void CALLBACK DialogShown(HWINEVENTHOOK,DWORD,HWND h,LONG object,LONG child,DWORD,DWORD){
-    if(stopping||!dialogsOn||!h||object!=OBJID_WINDOW||child!=CHILDID_SELF||GetWindowThreadProcessId(h,nullptr)!=GetCurrentThreadId()||!IsNotice(h))return;
+// On the dialog's own thread, before it paints for the first time.
+void DialogShown(HWND h){
+    if(!dialogsOn||!IsNotice(h))return;
     DialogAdopt(h,true);
     EnumChildWindows(h,[](HWND c,LPARAM)CALLBACK->BOOL{DialogAdopt(c,false);return TRUE;},0);
     PF_LOG(L"dialog %p",h);
     SendMessageW(h,Refresh,0,0);
 }
-HWINEVENTHOOK dialogHook=nullptr;
-void DialogsWatch(bool on){  // both on the same thread
-    if(on && !dialogHook){
-        HMODULE self{};
-        if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,reinterpret_cast<LPCWSTR>(&DialogShown),&self))
-            dialogHook=SetWinEventHook(EVENT_OBJECT_SHOW,EVENT_OBJECT_SHOW,self,DialogShown,GetCurrentProcessId(),0,WINEVENT_INCONTEXT);
-        PF_LOG(L"dialog hook %d",dialogHook!=nullptr);
-    }else if(!on && dialogHook){UnhookWinEvent(dialogHook);dialogHook=nullptr;}
+// A window event hook of this module would be simpler, but Windows then keeps the module in the process for as long as
+// it likes, also after the mod was turned off. The functions that open dialogs prepare their thread instead.
+thread_local PebbleStay::ThreadHook dialogHook;
+LRESULT CALLBACK DialogMessages(int code,WPARAM wp,LPARAM lp){
+    PebbleStay::Frame here;
+    if(code==HC_ACTION && !stopping){
+        auto m=(const CWPSTRUCT*)lp;
+        if(m->message==WM_SHOWWINDOW && m->wParam && Class(m->hwnd,L"#32770")){
+            DialogShown(m->hwnd);
+            if(!PebbleStay::AnotherDialogWaits(m->hwnd))PebbleStay::Disarm(dialogHook);
+        }else if(GetTickCount64()-dialogHook.since>5000)PebbleStay::Disarm(dialogHook);
+    }
+    return CallNextHookEx(nullptr,code,wp,lp);
+}
+void ArmDialogs(){if(!stopping && dialogsOn && copyLook.load())PebbleStay::Arm(dialogHook,DialogMessages);}
+using Modal_t=INT_PTR(WINAPI*)(HINSTANCE,LPCDLGTEMPLATEW,HWND,DLGPROC,LPARAM,DWORD);
+using Modeless_t=HWND(WINAPI*)(HINSTANCE,LPCDLGTEMPLATEW,HWND,DLGPROC,LPARAM,DWORD);
+using Soft_t=int(WINAPI*)(void*);
+Modal_t modal0;
+Modeless_t modeless0;
+Soft_t soft0;
+INT_PTR WINAPI Modal(HINSTANCE i,LPCDLGTEMPLATEW t,HWND p,DLGPROC f,LPARAM l,DWORD k){ArmDialogs();[[clang::musttail]] return modal0(i,t,p,f,l,k);}
+HWND WINAPI Modeless(HINSTANCE i,LPCDLGTEMPLATEW t,HWND p,DLGPROC f,LPARAM l,DWORD k){ArmDialogs();[[clang::musttail]] return modeless0(i,t,p,f,l,k);}
+int WINAPI Soft(void* p){ArmDialogs();[[clang::musttail]] return soft0(p);}
+void HookDialogs(){
+    HMODULE user=GetModuleHandleW(L"user32.dll");
+    auto find=[&](const char* name){return (void*)GetProcAddress(user,name);};
+    if(auto f=(Modal_t)find("DialogBoxIndirectParamAorW"))PF_HOOK(f,Modal,&modal0);
+    if(auto f=(Modeless_t)find("CreateDialogIndirectParamAorW"))PF_HOOK(f,Modeless,&modeless0);
+    if(auto f=(Soft_t)find("SoftModalMessageBox"))PF_HOOK(f,Soft,&soft0);
 }
 void CopySync(const Colors* c,bool attach,int parts){
     if(attach)EnumWindows([](HWND h,LPARAM)CALLBACK->BOOL{
@@ -22000,6 +22277,7 @@ void init(){
     CopyInit();
     PF_HOOK(DwmSetWindowAttribute,SetAttr,&setAttr0);
     hookMenus();
+    HookDialogs();
     hookHeaderSize();
     sync(false);
 }
@@ -22055,10 +22333,8 @@ void sync(bool attach){
 }
 HANDLE filesStop=nullptr,filesThread=nullptr;
 DWORD WINAPI FilesThread(LPVOID){
-    DialogsWatch(true);
     sync(true);
     while(WaitForSingleObject(filesStop,1000)==WAIT_TIMEOUT)sync(true);
-    DialogsWatch(false);
     return 0;
 }
 // Every Explorer process gets this: folder windows often run in their own process, apart from the taskbar.
@@ -22070,12 +22346,7 @@ void start(){
 void shutdown(){
     stopping=true;
     if(filesStop)SetEvent(filesStop);
-    if(filesThread){
-        while(MsgWaitForMultipleObjects(1,&filesThread,FALSE,5000,QS_SENDMESSAGE)==WAIT_OBJECT_0+1){
-            MSG m;PeekMessageW(&m,nullptr,0,0,PM_NOREMOVE|PM_QS_SENDMESSAGE);
-        }
-        CloseHandle(filesThread);filesThread=nullptr;
-    }
+    PebbleStay::Join(filesThread);
     if(filesStop){CloseHandle(filesStop);filesStop=nullptr;}
     CopyShutdown();
     styled=nullptr;
@@ -22109,7 +22380,7 @@ void shutdown(){
     menuOn=false;
     FlushMenus();
     artChoice=-1;
-    ShowArt(-1);
+    DropArt();
 }
 #endif
 } // namespace PebbleFiles
@@ -22186,7 +22457,7 @@ void ColorResources(const Look* l){
     PF_LOG(L"Task Manager: %d resources",found);
 }
 // The strip with the page title and the commands takes its brush from a dictionary inside each page.
-const UINT TaskStrip=RegisterWindowMessageW(L"PebbleShell.Tasks.Strip.v1");
+const SharedMessage TaskStrip{L"PebbleShell.Tasks.Strip.v1"};
 std::mutex freshLock;
 auto& fresh=*new std::vector<InstanceHandle>;  // grids that arrived before their page was put together
 auto& freshDiag=*new winrt::com_ptr<IXamlDiagnostics>;
@@ -22205,7 +22476,7 @@ void PaintStrips(const Look* l){
     });
 }
 void StripNotice(IXamlDiagnostics* diag,const ParentChildRelation&,const VisualElement& v,bool added){
-    if(!added||!v.Type||wcscmp(v.Type,L"Windows.UI.Xaml.Controls.Grid"))return;
+    if(stopping||!added||!v.Type||wcscmp(v.Type,L"Windows.UI.Xaml.Controls.Grid"))return;
     std::lock_guard g(freshLock);
     freshDiag.copy_from(diag);
     fresh.push_back(v.Handle);
@@ -22229,7 +22500,7 @@ void TakeStrips(){
     }catch(...){}
     PF_LOG(L"grids %zu strips %zu",list.size(),strips.size());
 }
-const UINT TaskRefresh=RegisterWindowMessageW(L"PebbleShell.Tasks.Refresh.v1");
+const SharedMessage TaskRefresh{L"PebbleShell.Tasks.Refresh.v1"};
 std::atomic<bool> colored{};     // the application object existed and its brushes were set
 std::atomic<int> backdrop{int(DWMSBT_MAINWINDOW)};  // what Task Manager itself asked for
 decltype(&DwmSetWindowAttribute) taskAttr0;
@@ -22259,7 +22530,7 @@ void TaskApply(HWND h,const Look* l){
     RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_FRAME|RDW_ALLCHILDREN);
 }
 // Transparent mode. Task Manager usually runs as administrator, where the shell cannot reach its window.
-const UINT TaskGlass=RegisterWindowMessageW(L"PebbleShell.Tasks.Glass.v1");
+const SharedMessage TaskGlass{L"PebbleShell.Tasks.Glass.v1"};
 std::atomic<DWORD> glass{};  // focused percent | others << 8, 0 = off
 bool glassOurs=false;
 void PaintGlass(HWND h,bool front){
@@ -22275,21 +22546,30 @@ void PaintGlass(HWND h,bool front){
         glassOurs=false;
     }
 }
+void TaskForget(){
+    strips.clear();
+    savedBrushes.clear();
+    std::lock_guard g(freshLock);
+    fresh.clear();
+    freshDiag=nullptr;
+}
 LRESULT CALLBACK TaskProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    if(msg==TaskRefresh){const Look* now=stopping?nullptr:styled.load();Look l;if(now)l=*now;if(now||taskOn)TaskApply(h,now?&l:nullptr);return 0;}
+    PebbleStay::Frame here;
+    if(msg==TaskRefresh){
+        const Look* now=stopping?nullptr:styled.load();
+        Look l;
+        if(now)l=*now;
+        if(now||taskOn)TaskApply(h,now?&l:nullptr);
+        if(stopping)TaskForget();
+        return 0;
+    }
     if(msg==TaskGlass){PaintGlass(h,GetForegroundWindow()==h);return 0;}
     if(msg==WM_ACTIVATE)PaintGlass(h,LOWORD(wp)!=WA_INACTIVE);
     if(msg==TaskStrip){if(!windowGone)TakeStrips();PaintStrips(taskOn && !stopping?styled.load():nullptr);return 0;}
     if(msg==WM_DESTROY){
         windowGone=true;
         taskOn=false;
-        strips.clear();
-        savedBrushes.clear();
-        {
-            std::lock_guard g(freshLock);
-            fresh.clear();
-            freshDiag=nullptr;
-        }
+        TaskForget();
     }
     return DefSubclassProc(h,msg,wp,lp);
 }
@@ -22310,7 +22590,7 @@ HWND WINAPI TaskCreate(DWORD ex,LPCWSTR cls,LPCWSTR name,DWORD style,int x,int y
 using CreateInBand_t=HWND(WINAPI*)(DWORD,LPCWSTR,LPCWSTR,DWORD,int,int,int,int,HWND,HMENU,HINSTANCE,LPVOID,DWORD);
 CreateInBand_t taskBand0;
 HWND WINAPI TaskBand(DWORD ex,LPCWSTR cls,LPCWSTR name,DWORD style,int x,int y,int w,int h,HWND parent,HMENU menu,HINSTANCE inst,LPVOID param,DWORD band){
-    bool top=!stopping && !mainWindow && !parent;
+    bool top=!stopping && !mainWindow && !parent && UINT_PTR(cls)>0xffff && !_wcsicmp(cls,L"TaskManagerWindow");
     if(top){std::lock_guard g(threadLock);styledThreads.insert(GetCurrentThreadId());}
     HWND made=taskBand0(ex,cls,name,style,x,y,w,h,parent,menu,inst,param,band);
     if(top && made && !mainWindow && Class(made,L"TaskManagerWindow")){Adopt(made);PF_LOG(L"window adopted at creation, band");PostMessageW(made,TaskRefresh,0,0);}
@@ -22412,16 +22692,17 @@ void TaskInit(){
 void TaskRestore(){
     stopping=true;
     styled=nullptr;PublishLook(nullptr);
+    disconnect();
     if(mainWindow && IsWindow(mainWindow)){
         SendMessageTimeoutW(mainWindow,TaskRefresh,0,0,SMTO_ABORTIFHUNG,3000,nullptr);
         SendMessageTimeoutW(mainWindow,TaskGlass,0,0,SMTO_ABORTIFHUNG,2000,nullptr);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(mainWindow,TaskProcedure);
     }
-    disconnect();
 }
 HANDLE taskThread=nullptr,taskStop=nullptr;
 DWORD WINAPI TaskThread(LPVOID){
-    do TaskSync();while(WaitForSingleObject(taskStop,mainWindow && colored?1000:100)==WAIT_TIMEOUT);
+    // Often while the window comes up in its colors; a switched off theme has nothing to hurry for.
+    do TaskSync();while(WaitForSingleObject(taskStop,mainWindow && (colored||!Current().flags)?1000:100)==WAIT_TIMEOUT);
     return 0;
 }
 void TaskStart(){
@@ -22431,7 +22712,7 @@ void TaskStart(){
 void TaskShutdown(){
     stopping=true;
     if(taskStop)SetEvent(taskStop);
-    if(taskThread){WaitForSingleObject(taskThread,5000);CloseHandle(taskThread);taskThread=nullptr;}
+    PebbleStay::Join(taskThread);
     if(taskStop){CloseHandle(taskStop);taskStop=nullptr;}
     TaskRestore();
 }
@@ -22450,7 +22731,7 @@ UX::Controls::Border Sheet(UX::Controls::Grid const& grid){
     for(auto c:grid.Children())if(auto b=c.try_as<UX::Controls::Border>();b && b.Name()==L"PebbleSheet")return b;
     return nullptr;
 }
-const UINT SettingsRefresh=RegisterWindowMessageW(L"PebbleShell.Settings.Refresh.v1");
+const SharedMessage SettingsRefresh{L"PebbleShell.Settings.Refresh.v1"};
 HWND FindCore(){
     HWND found=nullptr;
     auto ours=[](HWND h){DWORD p=0;GetWindowThreadProcessId(h,&p);return p==GetCurrentProcessId() && Class(h,L"Windows.UI.Core.CoreWindow");};
@@ -22518,11 +22799,13 @@ bool SettingsApply(const Look* l){
 }
 std::atomic<bool> settingsDone{};
 LRESULT CALLBACK SettingsProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
     if(msg==SettingsRefresh){
         Look l;const Look* now=stopping?nullptr:styled.load();
         if(now)l=*now;
         if(wp==1 && (!now||!settingsOn||!Faded(l)))return 0;  // only a look
         settingsDone=SettingsApply(now?&l:nullptr);
+        if(stopping){ColorResources(nullptr);ground=nullptr;}  // also when its page was not found
         return 0;
     }
     if(msg==WM_NCDESTROY||msg==WM_DESTROY){savedBrushes.clear();ground=nullptr;settingsOn=false;core=nullptr;}
@@ -22553,7 +22836,8 @@ void SettingsSync(){
 }
 HANDLE settingsThread=nullptr,settingsStop=nullptr;
 DWORD WINAPI SettingsThread(LPVOID){
-    do SettingsSync();while(WaitForSingleObject(settingsStop,settingsDone?1000:60)==WAIT_TIMEOUT);
+    int tries=0;
+    do SettingsSync();while(WaitForSingleObject(settingsStop,settingsDone?1000:tries++<100?60:500)==WAIT_TIMEOUT);
     return 0;
 }
 void SettingsStart(){
@@ -22564,7 +22848,7 @@ void SettingsStart(){
 void SettingsShutdown(){
     stopping=true;
     if(settingsStop)SetEvent(settingsStop);
-    if(settingsThread){WaitForSingleObject(settingsThread,5000);CloseHandle(settingsThread);settingsThread=nullptr;}
+    PebbleStay::Join(settingsThread);
     if(settingsStop){CloseHandle(settingsStop);settingsStop=nullptr;}
     if(HWND h=core;h && IsWindow(h)){
         SendMessageTimeoutW(h,SettingsRefresh,0,0,SMTO_ABORTIFHUNG,3000,nullptr);
@@ -26547,7 +26831,11 @@ void CardsUninit() {
         DWORD shellPid = 0;
         GetWindowThreadProcessId(GetShellWindow(), &shellPid);
         if (shellPid == GetCurrentProcessId()) RecoverLostShell();
-        if (sqliteModule) { FreeLibrary(sqliteModule); sqliteModule = nullptr; }
+        if (sqliteModule) {
+            FreeLibrary(sqliteModule);
+            sqliteModule = nullptr;
+            g_sqlite = {};  // its functions are gone
+        }
     }
 }
 
@@ -26801,6 +27089,10 @@ struct Node {
     Curve animCurve{};
     RECT pendingBase{};
     double pendingUntil=0;
+    ULONG_PTR probe=0;        // the question sent along with the last step
+    bool answered=true;       // its program is taking messages again
+    bool owed=false;          // a step was left out because it was still busy
+    RECT owedRect{};
     RECT animFrom{},animTo{};
     double animStart=0,animNext=0,animDuration=0;
     bool entering=false;
@@ -26829,6 +27121,9 @@ struct Node {
     DWORD visTick = 0;
     bool maximized = false;
     DWORD launchTick = 0;
+    int settled = 0;          // how often it was put back while its program was still starting
+    RECT strayFrom{};         // its place, when it was found out of it
+    int strays = 0;
     COLORREF border = kColorDefault;
 };
 
@@ -26924,9 +27219,9 @@ struct ScratchSlot {
     bool after{},hasRect{};
 } pad;
 std::vector<HWND> g_ignored;
-// Windows managed once and let go while still alive (hidden by their app, or a late hide during quick switches).
-// When one comes back it stays on its own display: only new windows open where the pointer is.
-std::set<HWND> g_seen;
+// Windows let go while still alive, and when. One that is back at once (a late hide during quick switches) stays on its
+// own display. After a while it was opened again, from the tray for example, and opens where the pointer is.
+std::map<HWND, ULONGLONG> g_seen;
 Workspace* g_lastWs = nullptr;
 Workspace* g_recentWs = nullptr;
 Workspace* g_focusCheckWs = nullptr;
@@ -27570,6 +27865,20 @@ Workspace* FreeWorkspaceFor(Monitor* m, Workspace* exclude) {
     }
 }
 
+// What a display shows when it is new or came back: what it showed before it went, else a workspace with windows that
+// belongs to it, else a free one.
+std::map<std::wstring, std::wstring> shownBefore;  // display -> workspace, only while the display is away
+Workspace* WorkspaceToShow(Monitor* m, Workspace* exclude) {
+    if (auto it = shownBefore.find(m->device); it != shownBefore.end()) {
+        Workspace* w = FindWs(it->second);
+        shownBefore.erase(it);
+        if (w && w != exclude && !IsDisplayed(w) && (w->mon == m || w->bind < 0 || w->bind == MonIndex(m))) return w;
+    }
+    for (auto& w : g_wss)
+        if (w.get() != exclude && w->mon == m && !IsDisplayed(w.get()) && HasWindows(w.get())) return w.get();
+    return FreeWorkspaceFor(m, exclude);
+}
+
 Monitor* MonFromHmon(HMONITOR hm) {
     for (auto& m : g_mons)
         if (m->h == hm) return m.get();
@@ -27671,6 +27980,7 @@ RECT VisibleRect(HWND h) {
 }
 
 // Fullscreen owned by an app must never enter our fullscreen/tile machinery.
+std::wstring TitleOf(HWND h);
 struct PendingWindow {
     HWND hwnd;
     DWORD pid;
@@ -27726,9 +28036,14 @@ void QueueWindow(HWND h,bool fullscreen) {
     }
     POINT pt{};
     GetCursorPos(&pt);
-    pendingWindows.push_back({h,pid,pt,fullscreen?0:GetTickCount64()+60,fullscreen});  // short: until then it sits where the app put it
-    if (g_hwnd && pendingWindows.size()==1)
-        SetTimer(g_hwnd,TIMER_ADMISSION,15,nullptr);
+    // An ordinary window is taken at once: until then it sits where the app put it. One without a frame may be on its way
+    // to fullscreen, one without a title may not be finished.
+    constexpr LONG frame=WS_CAPTION|WS_THICKFRAME;
+    const bool plain=!fullscreen && (GetWindowLongW(h,GWL_STYLE)&frame)==frame && !TitleOf(h).empty();
+    pendingWindows.push_back({h,pid,pt,fullscreen?0:GetTickCount64()+(plain?0:60),fullscreen});
+    if (!g_hwnd) return;
+    if (pendingWindows.size()==1) SetTimer(g_hwnd,TIMER_ADMISSION,15,nullptr);
+    if (plain) PostMessageW(g_hwnd,WM_TIMER,TIMER_ADMISSION,0);
 }
 
 bool LeaveFullscreenAlone(HWND h) {
@@ -27782,6 +28097,11 @@ void ReturnMaximized(Node* n) {
     SetWindowPos(n->hwnd,nullptr,frame.left,frame.top,RW(frame),RH(frame),SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_ASYNCWINDOWPOS);
 }
 double FrameNow();
+// While something moves, a window gets its next step only after its program has taken the last one. A program that needs
+// longer than a frame to draw itself would otherwise collect steps and go on moving long after the mouse was let go.
+void CALLBACK StepAnswered(HWND h,UINT,ULONG_PTR probe,LRESULT) {
+    if (Node* n=FindNode(h); n && n->probe==probe) n->answered=true;
+}
 void PlaceNow(HWND h, const RECT& r,bool intermediate=false) {
     if (h && (h==g_msHwnd || NativeFullscreen(h))) return;
     if (S.floatAll && (IsIconic(h) || IsZoomed(h))) {
@@ -27800,8 +28120,15 @@ void PlaceNow(HWND h, const RECT& r,bool intermediate=false) {
         EqualRect(&raw,&node->pendingBase);
     // Skip stale samples while the other UI thread is still applying the last one.
     // Always deliver the final target, even if an older request is still pending.
-    if(intermediate && waiting && FrameNow()<node->pendingUntil) return;
-    if(node) node->pendingUntil=0;
+    if(intermediate && waiting && (FrameNow()<node->pendingUntil || !node->answered)) {
+        node->owed=true;
+        node->owedRect=r;
+        return;
+    }
+    if(node) {
+        node->pendingUntil=0;
+        node->owed=false;
+    }
     if (!waiting && IsWindowVisible(h) && !IsZoomed(h) && EqualRect(&current,&r)) return;
     if (intermediate && node && GetWindowRect(h,&node->pendingBase))
         node->pendingUntil=FrameNow()+80;
@@ -27820,6 +28147,15 @@ void PlaceNow(HWND h, const RECT& r,bool intermediate=false) {
     HMONITOR target = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST);
     if (before != target)  // second pass after per-monitor DPI change
         SetWindowPos(h, nullptr, x, y, w, hh, f);
+    if (intermediate && node) {
+        static ULONG_PTR last=0;
+        node->probe=++last;
+        node->answered=!SendMessageCallbackW(h,WM_NULL,0,0,StepAnswered,node->probe);
+    }
+}
+// The pointer rests, but a busy program has not been told its latest place yet.
+void SendOwed() {
+    for (Node* n:g_wins) if (n->owed && !n->hiddenByWm && !n->animStart) PlaceNow(n->hwnd,n->owedRect,true);
 }
 
 constexpr UINT_PTR TIMER_EXITFX=12;
@@ -27835,6 +28171,7 @@ double NextFrame(double due,double now,double period) {
     return due+(1+std::floor(std::max(0.,now-due)/period))*period;
 }
 bool movingFrames=false;
+bool liveDrag=false;  // a frame of a drag that is still going on: more will follow
 int motionMs=0;
 const Curve* motionCurve=nullptr;
 int motionDepth=0;
@@ -27872,7 +28209,7 @@ void MoveWin(HWND h,const RECT& r) {
             return;
         }
     }
-    PlaceNow(h,r);
+    PlaceNow(h,r,liveDrag);
 }
 void TickMotion(bool finish=false) {
     bool busy=false;
@@ -28366,8 +28703,10 @@ void Arrange(Workspace* ws,RECT r,int gap) {
 }
 void FitMaximized(Node* n);
 void LayoutWs(Workspace* ws) {
-    SyncTaskbar();
-    RequestRefresh(WindowsChanged);
+    if (!liveDrag) {  // the last frame of a drag does this once
+        SyncTaskbar();
+        RequestRefresh(WindowsChanged);
+    }
     if (!IsDisplayed(ws)) return;
     // A floating or minimized leaf must never consume a layout slot.
     for (auto* n:g_wins)
@@ -28472,8 +28811,24 @@ void ForceForeground(HWND h) {
     SetForegroundWindow(h);
 }
 
+// The workspace the user is changing to. Windows brings some other window to the front when the one in front is hidden,
+// often one on another display. That is not a choice of the user's.
+struct { Workspace* ws=nullptr; ULONGLONG until=0; } switching;
+ULONGLONG deskAsked=0;  // when the desktop was brought to the front from here
+void FocusDesk() {
+    HWND desk=GetShellWindow();
+    if (!desk) return;
+    deskAsked=GetTickCount64();
+    ForceForeground(desk);
+}
+// Before the windows of a workspace are hidden: with none of them in front, Windows has nobody to look for.
+void LetGo(Workspace* ws) {
+    Node* n=FindNode(GetForegroundWindow());
+    if (n && n->ws==ws && !n->hiddenByWm) FocusDesk();
+}
 void FocusNode(Node* n) {
     if (!n) return;
+    if (n->ws != switching.ws) switching.ws = nullptr;  // asked for, so not Windows' own pick
     if (!IsDisplayed(n->ws)) {
         Workspace* cur = FocusedWs();
         Monitor* t = n->ws->mon ? n->ws->mon
@@ -28503,7 +28858,7 @@ void FocusWsContent(Workspace* ws) {
             FocusNode(n);
             return;
         }
-    if (HWND desk = GetShellWindow()) ForceForeground(desk);
+    FocusDesk();
     if (S.cursorFollowsFocus && ws->mon) {
         RECT w = ws->mon->work;
         SetCursorPos((w.left + w.right) / 2, (w.top + w.bottom) / 2);
@@ -28532,14 +28887,90 @@ void FocusCheck() {
 // Slide only disposable images, never move, reshape or cloak an app HWND.
 constexpr UINT_PTR TIMER_DRAG=8,TIMER_NATIVE=9;
 double dragDue=0,nativeDue=0;
+// Pictures of windows on hidden workspaces wait here in full size for the next slide. Packed they take a small part of
+// that. Nothing is lost, and opening one takes a millisecond or two: pixels as they are, one pixel repeated, or a
+// stretch equal to the row above.
+std::vector<uint32_t> PackPixels(const uint32_t* px,size_t w,size_t h) {
+    const size_t n=w*h, limit=n/2;  // not worth it above half the size
+    constexpr uint32_t repeat=1u<<30, above=2u<<30;
+    std::vector<uint32_t> out;
+    out.reserve(limit+16);
+    size_t plain=0;
+    auto flush=[&](size_t end) {
+        if (end>plain) {
+            out.push_back(uint32_t(end-plain));
+            out.insert(out.end(),px+plain,px+end);
+        }
+    };
+    for (size_t i=0;i<n;) {
+        size_t up=0,same=1;
+        if (i>=w) while (i+up<n && px[i+up]==px[i+up-w]) ++up;
+        if (up<8) while (i+same<n && px[i+same]==px[i]) ++same;
+        if (up<4 && same<4) { ++i; continue; }
+        flush(i);
+        if (up>=same) { out.push_back(above|uint32_t(up)); i+=up; }
+        else { out.push_back(repeat|uint32_t(same)); out.push_back(px[i]); i+=same; }
+        plain=i;
+        if (out.size()>limit) return {};
+    }
+    if (out.size()+n-plain>limit) return {};
+    flush(n);
+    out.shrink_to_fit();
+    return out;
+}
+std::vector<uint32_t> UnpackPixels(const std::vector<uint32_t>& in,size_t w,size_t h) {
+    std::vector<uint32_t> out(w*h);
+    size_t at=0;
+    for (size_t i=0;i<in.size();) {
+        uint32_t kind=in[i]>>30;
+        size_t count=in[i++]&0x3fffffff;
+        if (kind==0) { memcpy(&out[at],&in[i],count*4); i+=count; }
+        else if (kind==1) std::fill_n(&out[at],count,in[i++]);
+        else for (size_t left=count,to=at;left;) {
+            size_t part=std::min(left,w);
+            memcpy(&out[to],&out[to-w],part*4);
+            to+=part; left-=part;
+        }
+        at+=count;
+    }
+    return out;
+}
+
 size_t previewBytes=0;
 struct Preview {
+    std::vector<uint32_t> packed;  // instead of the bitmap
+    bool packTried{};
     size_t bytes{};
     HBITMAP bitmap{};
     void* pixels{};
     RECT rect{};
     std::shared_ptr<PreviewPixels> thumbnail;
     ~Preview() { if (bitmap) DeleteObject(bitmap); previewBytes-=bytes; }
+    void MakeThumbnail() {
+        const int w=rect.right-rect.left, h=rect.bottom-rect.top;
+        if (thumbnail || !pixels || w<=0 || h<=0) return;
+        auto small = std::make_shared<PreviewPixels>(320 * 180);
+        for (int y = 0; y < 180; ++y) {
+            auto row = (DWORD*)pixels + (y * h / 180) * w;
+            for (int x = 0; x < 320; ++x)
+                (*small)[y * 320 + x] = row[x * w / 320] | 0xff000000;
+        }
+        thumbnail = std::move(small);
+    }
+    // Returns whether there was anything to do.
+    bool Pack() {
+        if (packTried || !pixels) return false;
+        packTried=true;
+        try {
+            packed=PackPixels((const uint32_t*)pixels,rect.right-rect.left,rect.bottom-rect.top);
+        } catch (const std::bad_alloc&) {}
+        if (packed.empty()) return true;
+        MakeThumbnail();  // the overview asks for it
+        DeleteObject(bitmap);
+        bitmap=nullptr;
+        pixels=nullptr;
+        return true;
+    }
 };
 using Microsoft::WRL::ComPtr;
 struct Compositor {
@@ -28547,7 +28978,22 @@ struct Compositor {
     ComPtr<ID3D11DeviceContext> context;
     ComPtr<IDCompositionDevice> comp;
 
+    ULONGLONG used = 0;
+    int trims = 0;  // still to do since then
+
+    // The driver keeps tens of megabytes of what a slide sent it, until it is asked for them while nothing moves.
+    // The first call only makes it finish what it was doing; the second one returns the memory every time.
+    void Trim() {
+        ComPtr<IDXGIDevice3> dxgi;
+        if (!comp || !trims || GetTickCount64() - used < 5000 || FAILED(device.As(&dxgi))) return;
+        --trims;
+        context->ClearState();
+        context->Flush();
+        dxgi->Trim();
+    }
     bool Init() {
+        used = GetTickCount64();
+        trims = 2;
         if (comp) return true;
         ComPtr<IDXGIDevice> dxgi;
         return SUCCEEDED(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,
@@ -28590,6 +29036,12 @@ bool SmoothCurve(IDCompositionAnimation* a,float from,float to,int ms,double per
 
 bool UploadPreview(Preview& p,ComPtr<IDCompositionVisual>& visual) {
     int w=RW(p.rect),h=RH(p.rect);
+    std::vector<uint32_t> opened;
+    if (!p.pixels) try {
+        opened=UnpackPixels(p.packed,w,h);
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
     ComPtr<IDCompositionSurface> surface;
 
     if (FAILED(gpu.comp->CreateSurface(w,h,DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -28603,7 +29055,7 @@ bool UploadPreview(Preview& p,ComPtr<IDCompositionVisual>& visual) {
     if (ok) {
         UINT x=offset.x,y=offset.y;
         D3D11_BOX box{x,y,0,x+UINT(w),y+UINT(h),1};
-        gpu.context->UpdateSubresource(tex.Get(),0,&box,p.pixels,w*4,0);
+        gpu.context->UpdateSubresource(tex.Get(),0,&box,p.pixels?p.pixels:opened.data(),w*4,0);
     }
     tex.Reset();
     dx.Reset();
@@ -28886,6 +29338,7 @@ void ShowWsOn(Workspace* ws, Monitor* m, bool animate) {
     if (ws->root->children.empty() && ws->layout == Layout::Tree)
         ws->root->axis = AxisFor(m);
     if (old) {
+        LetGo(old);
         for (Node* n:g_wins) if (n->ws==old) HideNode(n);
         if (!HasWindows(old)) old->mon=nullptr;
     }
@@ -28903,7 +29356,7 @@ void ShowWsOn(Workspace* ws, Monitor* m, bool animate) {
         for (Node* n:g_wins)
             if (n->ws==ws && n->state==State::Floating)
                 MoveWin(n->hwnd,n->floatRect);
-    if (moved && !prev->active) ShowWsOn(FreeWorkspaceFor(prev, ws), prev);
+    if (moved && !prev->active) ShowWsOn(WorkspaceToShow(prev, ws), prev);
 }
 
 void CmdFocusWorkspace(Workspace* ws) {
@@ -28916,6 +29369,7 @@ void CmdFocusWorkspace(Workspace* ws) {
         else
             return;
     }
+    switching={ws,GetTickCount64()+S.slideMs+400};
     if (!IsDisplayed(ws)) {
         Monitor* t = ws->mon;
         if (!t) {
@@ -29135,6 +29589,32 @@ double TileDistance(RECT r, POINT pt) {
     return dx*dx+dy*dy;
 }
 
+// Which slot of a preset layout a new window at this point gets.
+size_t SlotFor(Workspace* ws, POINT pt, RECT* place=nullptr) {
+    // Predict the slots with one extra leaf. Hidden stand-ins never move HWNDs.
+    Workspace preview;
+    Node split;
+    preview.root = &split;
+    preview.mon = ws->mon;
+    preview.layout = ws->layout;
+    preview.masterRatio = ws->masterRatio;
+    std::vector<Node> slots(ws->root->children.size()+1);
+    for (auto& leaf : slots) {
+        leaf.ws = &preview;
+        leaf.hiddenByWm = true;
+        split.children.push_back(&leaf);
+    }
+    RECT bounds = ws->mon->work;
+    int gap = MulDiv(S.outerGap,ws->mon->dpi,96);
+    InflateRect(&bounds,-gap,-gap);
+    LayoutAuto(&preview,bounds,MulDiv(S.innerGap,ws->mon->dpi,96));
+    size_t best = 0;
+    for (size_t i=1;i<slots.size();++i)
+        if (TileDistance(slots[i].rect,pt) < TileDistance(slots[best].rect,pt))
+            best = i;
+    if (place) *place = slots[best].rect;
+    return best;
+}
 void InsertAtPointer(Workspace* ws, Node* n, POINT pt) {
     Node* root = ws->root;
     n->state = State::Tiling;
@@ -29143,28 +29623,7 @@ void InsertAtPointer(Workspace* ws, Node* n, POINT pt) {
         return;
     }
     if (IsAutoLayout(ws)) {
-        // Predict the slots with one extra leaf. Hidden stand-ins never move HWNDs.
-        Workspace preview;
-        Node split;
-        preview.root = &split;
-        preview.mon = ws->mon;
-        preview.layout = ws->layout;
-        preview.masterRatio = ws->masterRatio;
-        std::vector<Node> slots(root->children.size()+1);
-        for (auto& leaf : slots) {
-            leaf.ws = &preview;
-            leaf.hiddenByWm = true;
-            split.children.push_back(&leaf);
-        }
-        RECT bounds = ws->mon->work;
-        int gap = MulDiv(S.outerGap,ws->mon->dpi,96);
-        InflateRect(&bounds,-gap,-gap);
-        LayoutAuto(&preview,bounds,MulDiv(S.innerGap,ws->mon->dpi,96));
-        size_t best = 0;
-        for (size_t i=1;i<slots.size();++i)
-            if (TileDistance(slots[i].rect,pt) < TileDistance(slots[best].rect,pt))
-                best = i;
-        InsertChild(root,n,best);
+        InsertChild(root,n,SlotFor(ws,pt));
         return;
     }
     std::vector<Node*> leaves;
@@ -29198,6 +29657,58 @@ void InsertAtPointer(Workspace* ws, Node* n, POINT pt) {
         n->size = ref->size *= .5;
         parent->children.insert(parent->children.begin()+idx+after,n);
     } else InsertChild(parent,n,idx+after);
+}
+
+// About where InsertAtPointer will put a window. Its real place follows as soon as it is there.
+RECT PlaceAtPointer(Workspace* ws, POINT pt) {
+    RECT area = ws->mon->work;
+    int outer = MulDiv(S.outerGap,ws->mon->dpi,96), inner = MulDiv(S.innerGap,ws->mon->dpi,96);
+    InflateRect(&area,-outer,-outer);
+    if (ws->root->children.empty()) return area;
+    RECT r{};
+    if (IsAutoLayout(ws)) { SlotFor(ws,pt,&r); return r; }
+    std::vector<Node*> leaves;
+    CollectLeaves(ws->root,leaves);
+    if (leaves.empty()) return area;
+    Node* ref = *std::min_element(leaves.begin(),leaves.end(),[&](Node* a,Node* b){
+        return TileDistance(a->rect,pt) < TileDistance(b->rect,pt);
+    });
+    r = ref->rect;
+    double x = (2.0*pt.x-r.left-r.right)/std::max(1,RW(r)), y = (2.0*pt.y-r.top-r.bottom)/std::max(1,RH(r));
+    const bool tree = ws->layout == Layout::Tree;
+    const bool wide = tree ? std::abs(x) >= std::abs(y) : ref->parent->axis == Axis::H, after = (wide ? x : y) >= 0;
+    if (!tree) {  // a row or a column with one more in it
+        const int count = (int)leaves.size()+1, at = (int)(std::find(leaves.begin(),leaves.end(),ref)-leaves.begin())+after;
+        const int each = ((wide ? RW(area) : RH(area))-inner*(count-1))/count;
+        r = area;
+        (wide ? r.left : r.top) += at*(each+inner);
+        (wide ? r.right : r.bottom) = (wide ? r.left : r.top)+each;
+        return r;
+    }
+    const int half = ((wide ? RW(r) : RH(r))-inner)/2;
+    if (after) (wide ? r.left : r.top) = (wide ? r.right : r.bottom)-half;
+    else (wide ? r.right : r.bottom) = (wide ? r.left : r.top)+half;
+    return r;
+}
+// A program with this mod in it asks where its new window will go (OpenInPlace).
+bool AnswerWhere(HWND h) {
+    if (g_paused || g_exited || S.floatAll || !IsWindow(h) || FindNode(h)) return false;
+    const std::wstring proc = ProcName(h), cls = ClassOf(h), title = TitleOf(h);
+    if (S.homes.count(Lower(StripExe(proc)))) return false;
+    for (auto& rule : S.rules) if (RuleMatch(rule,proc,cls,title)) return false;
+    POINT pt{};
+    GetCursorPos(&pt);
+    Monitor* m = MonFromPt(pt);
+    if (!m || !m->active || !m->active->mon) return false;
+    RECT to = PlaceAtPointer(m->active,pt), frame = WindowFrame(h,to);
+    if (EqualRect(&to,&frame) && (GetWindowLongW(h,GWL_STYLE)&WS_THICKFRAME)) {
+        // DWM knows no frame yet: the usual invisible border.
+        const int edge = GetSystemMetricsForDpi(SM_CXFRAME,m->dpi)+GetSystemMetricsForDpi(SM_CXPADDEDBORDER,m->dpi)-1;
+        frame.left -= edge; frame.right += edge; frame.bottom += edge;
+    }
+    if (RW(frame) < 50 || RH(frame) < 50) return false;
+    return SetPropW(h,kWhereAt,(HANDLE)(UINT_PTR)(DWORD)MAKELONG(frame.left,frame.top)) &&
+           SetPropW(h,kWhereSize,(HANDLE)(UINT_PTR)(DWORD)MAKELONG(RW(frame),RH(frame)));
 }
 
 // A window that leaves and returns again and again would reorder the others every time: it floats instead.
@@ -29252,7 +29763,7 @@ bool TryManage(HWND h, bool startup, const POINT* launchPoint=nullptr) {
     if (S.floatAll) centerOnOpen = false;  // floating mode: Windows decides where and how big
     POINT pointer{};
     bool atPointer = !startup && (launchPoint || GetCursorPos(&pointer));
-    if (g_seen.count(h)) atPointer = false;
+    if (auto it = g_seen.find(h); it != g_seen.end() && GetTickCount64() - it->second < 2500) atPointer = false;
     if (launchPoint) pointer=*launchPoint;
     Workspace* ws = nullptr;
     if (HWND owner = GetWindow(h, GW_OWNER))
@@ -29307,7 +29818,8 @@ bool TryManage(HWND h, bool startup, const POINT* launchPoint=nullptr) {
         n->state = State::Floating;
         if (IsZoomed(h) && !startup && S.openAtPointer && MonFromHwnd(h) != ws->mon) {
             WINDOWPLACEMENT p{sizeof(p)};
-            if (GetWindowPlacement(h, &p)) {
+            DWORD_PTR answer{};  // setting a placement waits for the program, so it has to be answering
+            if (SendMessageTimeoutW(h, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 50, &answer) && GetWindowPlacement(h, &p)) {
                 RECT& r = p.rcNormalPosition;
                 const RECT& to = ws->mon->work;
                 int w = std::min(RW(r), RW(to)), hh = std::min(RH(r), RH(to)), x = to.left + (RW(to) - w) / 2, y = to.top + (RH(to) - hh) / 2;
@@ -29324,8 +29836,8 @@ bool TryManage(HWND h, bool startup, const POINT* launchPoint=nullptr) {
             needMove = true;
         }
     } else {
+        if (!startup) n->launchTick = GetTickCount();
         if (atPointer) {
-            n->launchTick = GetTickCount();
             InsertAtPointer(ws,n,pointer);
         }
         else InsertTiling(ws,n);
@@ -29397,7 +29909,7 @@ void AdmitWindows() {
 
 void Unmanage(HWND h) {
     Node* n = FindNode(h);
-    if (n && IsWindow(h)) g_seen.insert(h);
+    if (n && IsWindow(h)) g_seen[h] = GetTickCount64();
     if (n) StopDrag(true);
     if (n && slide.outgoing) { EndSlide(); n=FindNode(h); }
     if(n) LimitRunningMotion();
@@ -29494,7 +30006,7 @@ void Sweep() {
                                    [](HWND h) { return !IsWindow(h); }),
                     g_ignored.end());
     std::erase_if(visits, [](auto& v) { return !IsWindow(v.first); });
-    for (auto it = g_seen.begin(); it != g_seen.end();) it = IsWindow(*it) ? std::next(it) : g_seen.erase(it);
+    for (auto it = g_seen.begin(); it != g_seen.end();) it = IsWindow(it->first) ? std::next(it) : g_seen.erase(it);
 }
 
 // ============================================================================
@@ -30059,6 +30571,7 @@ void RebindWorkspaces() {
 // their windows to the visible workspace on the same display.
 void SyncWorkspaceLists() {
     if (g_mons.empty()) return;
+    switching={};
     auto previous=std::move(g_wss);
     g_wss.clear();
     for (auto& c:S.workspaces) {
@@ -30555,7 +31068,7 @@ void SaveAreas() {
     std::wstring all;
     for (auto& [name,a]:areas) {
         for (const RECT* r:{&a.ours,&a.native})
-            all+=std::to_wstring(r->left)+L","+std::to_wstring(r->top)+L","+std::to_wstring(r->right)+L","+std::to_wstring(r->bottom)+(r==&a.ours?L">":L"\n");
+            all+=std::to_wstring(r->left)+L","+std::to_wstring(r->top)+L","+std::to_wstring(r->right)+L","+std::to_wstring(r->bottom)+(r==&a.ours?L">":L"\x1e");
     }
     Wh_SetStringValue(::kAreas,all.c_str());
 }
@@ -30580,8 +31093,9 @@ void SyncAreas() {
         if (IsRectEmpty(&want) || !GetMonitorInfoW(m->h,&mi) || EqualRect(&mi.rcWork,&want)) continue;
         // Something else may want its own area too: do not argue forever.
         if (GetTickCount64()-areaSince>60000) { areaSince=GetTickCount64(); areaTries=0; }
-        if (++areaTries>12) continue;
         auto it=areas.find(m->device);
+        const bool ours=it!=areas.end() && EqualRect(&mi.rcWork,&it->second.ours);  // only the bar moved
+        if (!ours && ++areaTries>12) continue;
         Area next{mi.rcMonitor,it==areas.end()?mi.rcWork:it->second.native,want};
         areas[m->device]=next;
         SaveAreas();  // before the change: it can always be undone
@@ -30636,6 +31150,7 @@ void RefreshMonitors() {
         }
     for (auto& m : g_mons) {
         if (m->alive) continue;
+        if (m->active) shownBefore[m->device] = m->active->name;
         for (auto& w : g_wss) {
             if (w->mon != m.get()) continue;
             w->mon = nullptr;
@@ -30657,7 +31172,7 @@ void RefreshMonitors() {
     for (auto& m : g_mons)
         if (!m->active || m->active->mon != m.get()) {
             m->active = nullptr;
-            ShowWsOn(FreeWorkspaceFor(m.get(), nullptr), m.get());
+            ShowWsOn(WorkspaceToShow(m.get(), nullptr), m.get());
         }
     SyncAreas();
     if (!g_exited) RedrawAll();
@@ -30691,9 +31206,21 @@ void OnForeground(HWND h) {
     Node* n = FindNode(h);
     if (!n && TryManage(h, false)) n = FindNode(h);
     if (n && !n->hiddenByWm && IsDisplayed(n->ws)) {
+        HWND front = GetForegroundWindow();
+        if (front && front != h) { UpdateBorders(); return; }  // old news: another window is in front by now
+        const auto now = GetTickCount64();
+        auto held = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
+        if (switching.ws && now < switching.until && n->ws != switching.ws && IsDisplayed(switching.ws) &&
+            !(n->launchTick && GetTickCount() - n->launchTick < 1000) &&
+            !held(VK_LBUTTON) && !held(VK_RBUTTON) && !held(VK_MBUTTON) && !held(VK_MENU)) {
+            // Windows' own pick. During a slide the workspace gets the focus when its windows are there.
+            if (!slide.outgoing) FocusWsContent(std::exchange(switching.ws, nullptr));
+            UpdateBorders();
+            return;
+        }
         TouchFocus(n);
         g_lastWs = n->ws;
-    } else if (!slide.outgoing && !n && h && IsShellWnd(h)) {
+    } else if (!slide.outgoing && !n && h && IsShellWnd(h) && GetTickCount64() - deskAsked > 500) {
         POINT pt;
         GetCursorPos(&pt);
         if (Monitor* m = MonFromPt(pt)) g_lastWs = m->active;
@@ -30734,6 +31261,7 @@ void MaximizedInstead(Node* n) {
     }
     FitMaximized(n);
 }
+HWND DraggedWindow();
 void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND h, LONG idObj,
                            LONG idChild, DWORD, DWORD) {
     if (!h || idObj != OBJID_WINDOW || idChild != CHILDID_SELF) return;
@@ -30953,7 +31481,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND h, LONG idObj,
                 RememberNormalFloat(n);
             }
             if (z && n->state == State::Tiling && n->launchTick &&
-                GetTickCount()-n->launchTick < 500) {
+                GetTickCount()-n->launchTick < 1500) {
                 SetTimer(g_hwnd,TIMER_RELAYOUT,100,nullptr);
                 break;
             }
@@ -30973,6 +31501,15 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND h, LONG idObj,
             }
             if (z) FitMaximized(n);
             else { n->filled = false; n->fitTries = 0; }
+            // A program that has just started may still set the size it remembers.
+            if (!z && n->state == State::Tiling && n->launchTick && GetTickCount() - n->launchTick < 5000 && h != g_msHwnd &&
+                h != DraggedWindow() && !n->animStart && !IsIconic(h) && n->settled < 12) {
+                RECT at = VisibleRect(h);
+                if (!EqualRect(&at, &n->rect)) {
+                    n->settled++;
+                    SetTimer(g_hwnd, TIMER_RELAYOUT, 30, nullptr);
+                }
+            }
             break;
         }
     }
@@ -31375,7 +31912,16 @@ void CheckTileBounds() {
         if(steady && size.cy>1 && size.cy<n->minH) n->minH=size.cy;
         bool wide=size.cx>RW(n->rect)+4 && size.cx>n->minW;
         bool tall=size.cy>RH(n->rect)+4 && size.cy>n->minH;
-        if(!wide && !tall){n->misses=0;continue;}
+        if(!wide && !tall) {
+            n->misses=0;
+            // Smaller than its tile, or beside it. Some programs only take certain sizes: a few tries, then it may stay.
+            if(!EqualRect(&n->strayFrom,&n->rect)) { n->strayFrom=n->rect; n->strays=0; }
+            const bool off=abs(live.left-n->rect.left)>4 || abs(live.top-n->rect.top)>4 ||
+                           abs(live.right-n->rect.right)>4 || abs(live.bottom-n->rect.bottom)>4;
+            if(!off) n->strays=0;
+            else if(steady && n->strays<3) { ++n->strays; PlaceNow(n->hwnd,n->rect); }
+            continue;
+        }
         if(++n->misses==3)PlaceNow(n->hwnd,n->rect);
         if(n->misses<6)continue;
         // A busy app has not got to our request yet: its old size is not its smallest one.
@@ -31476,6 +32022,7 @@ struct MouseDrag {
     bool swapHint{},reflowDone{};
     Grip grip;
 } drag;
+HWND DraggedWindow() { return drag.hwnd; }
 
 // Build a temporary tree without the held leaf. Never detach the original:
 // ratios, grid dividers and nested splits survive a cancelled drop.
@@ -31695,9 +32242,25 @@ DropPlan PlanDrop(Node* held,POINT pt) {
         return plan;
     }
     plan.zone=plan.target->rect;
-    if(dst->layout!=Layout::Tree) return plan;
+    const bool fixed=dst->layout!=Layout::Tree;
+    if(fixed && local) return plan;
     double x=(2.*pt.x-tile.left-tile.right)/RW(tile);
     double y=(2.*pt.y-tile.top-tile.bottom)/RH(tile);
+    if(fixed) {
+        // From another display it joins the tiles there. Only on the middle of a tile the two change places.
+        if(dst->layout==Layout::Monocle) { plan.edge=Dir::Right; return plan; }
+        if(std::max(std::abs(x),std::abs(y))<.25) return plan;
+        bool wide=dst->layout==Layout::Columns || (dst->layout!=Layout::Rows && std::abs(x)>=std::abs(y));
+        plan.zone=tile;
+        if(wide) {
+            plan.edge=x<0?Dir::Left:Dir::Right;
+            (x<0?plan.zone.right:plan.zone.left)=tile.left+RW(tile)/2;
+        } else {
+            plan.edge=y<0?Dir::Up:Dir::Down;
+            (y<0?plan.zone.bottom:plan.zone.top)=tile.top+RH(tile)/2;
+        }
+        return plan;
+    }
     if(std::max(std::abs(x),std::abs(y))<.5) return plan;
     bool horizontal=std::abs(x)>=std::abs(y);
     int gap=MulDiv(S.innerGap,m->dpi,96);
@@ -31742,12 +32305,15 @@ void CommitDrop(Node* n,DropPlan plan) {
         Node* p=t->parent;
         bool horizontal=plan.edge==Dir::Left || plan.edge==Dir::Right;
         bool first=plan.edge==Dir::Left || plan.edge==Dir::Up;
-        Node* pair=NewSplit(horizontal?Axis::H:Axis::V);
-        pair->size=t->size;
-        pair->parent=p;
-        p->children[IndexOf(p,t)]=pair;
-        InsertChild(pair,t,0);
-        InsertChild(pair,n,first?0:1);
+        if(dst->layout!=Layout::Tree) InsertChild(p,n,IndexOf(p,t)+(first?0:1));
+        else {
+            Node* pair=NewSplit(horizontal?Axis::H:Axis::V);
+            pair->size=t->size;
+            pair->parent=p;
+            p->children[IndexOf(p,t)]=pair;
+            InsertChild(pair,t,0);
+            InsertChild(pair,n,first?0:1);
+        }
         Normalize(dst->root);
     }
     TouchFocus(n);
@@ -31853,6 +32419,10 @@ LRESULT CALLBACK MouseProc(int code, WPARAM msg, LPARAM lp) {
         return 1;
     }
     if (msg==WM_RBUTTONDOWN) skipSoloRelease=false;
+    if (hkDrag && (msg==WM_LBUTTONDOWN || msg==WM_RBUTTONDOWN || msg==WM_MBUTTONDOWN)) {  // its release was missed
+        hkDrag = false;
+        PostMessageW(g_hwnd, WM_DRAG_END, 0, MAKELPARAM((short)e->pt.x, (short)e->pt.y));
+    }
     if (hkDrag && msg == (hkResize ? WM_RBUTTONUP : WM_LBUTTONUP)) {
         hkDrag = false;
         maskDragWin();
@@ -31953,6 +32523,10 @@ void DragFrame(bool begin) {
         return;
     }
     drag.pending = false;
+    struct Live {
+        Live(bool on) { liveDrag=on; }
+        ~Live() { liveDrag=false; }
+    } live(!drag.ending);
     RECT r = drag.rect;
     POINT pt = drag.pt;
     if (drag.ending && !drag.resize && NearGrabPoint(pt)) {
@@ -32195,6 +32769,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_DRAG_FRAME: DragFrame(wp != 0); return 0;
+        case WM_WHERE: return AnswerWhere((HWND)wp);
         case WM_APP+176: {  // chosen in the switcher
             HWND to=(HWND)wp;
             if (!IsWindow(to)) return 0;
@@ -32270,18 +32845,10 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if(n->preview)rc=n->preview->rect;
             if(wp==8)return MAKELONG(rc.left,rc.top);
             if(wp==9)return MAKELONG(RW(rc),RH(rc));
-            if(wp==10 && n->preview && n->preview->pixels) {
+            if(wp==10 && n->preview && (n->preview->pixels || n->preview->thumbnail)) {
                 auto& p=*n->preview;
-                if (!p.thumbnail) {
-                    if (RW(rc) <= 0 || RH(rc) <= 0) return 0;
-                    auto pixels = std::make_shared<PreviewPixels>(320 * 180);
-                    for (int y = 0; y < 180; ++y) {
-                        auto row = (DWORD*)p.pixels + (y * RH(rc) / 180) * RW(rc);
-                        for (int x = 0; x < 320; ++x)
-                            (*pixels)[y * 320 + x] = row[x * RW(rc) / 320] | 0xff000000;
-                    }
-                    p.thumbnail = std::move(pixels);
-                }
+                p.MakeThumbnail();
+                if (!p.thumbnail) return 0;
                 std::lock_guard lock(previewLock);
                 previewSource = n->hwnd;
                 previewResult = p.thumbnail;
@@ -32370,7 +32937,10 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                         if (!drag.pending) GetCursorPos(&drag.pt);
                         if (drag.pt.x!=drag.last.x || drag.pt.y!=drag.last.y)
                             DragFrame(false);
-                        else drag.pending=false;
+                        else {
+                            drag.pending=false;
+                            SendOwed();
+                        }
                     }
                     break;
                 case TIMER_BADGE:
@@ -32384,8 +32954,15 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     UpdateBadges();
                     break;
                 case TIMER_SWEEP:
-
                     if (!g_paused) Sweep();
+                    if (!drag.hwnd && !g_msHwnd && !slide.outgoing &&
+                        ::DisplaysDiffer(g_mons,[](auto& m) { return std::pair(m->h,m->rc); }))
+                        SetTimer(h, TIMER_MONITORS, 400, nullptr);
+                    if (!slide.outgoing && !closeFx.pic) {
+                        gpu.Trim();
+                        if (!drag.hwnd && !movingFrames)
+                            for (auto* n:g_wins) if (n->preview && n->preview->Pack()) break;  // one at a time
+                    }
                     RebuildKeyTable();
                     break;
                 case TIMER_FFC:
@@ -32455,6 +33032,7 @@ DWORD WINAPI WmThread(LPVOID) {
     g_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP,
                              0, 0, 0, 0, nullptr, nullptr, wc.hInstance,
                              nullptr);
+    ChangeWindowMessageFilterEx(g_hwnd, WM_WHERE, MSGFLT_ALLOW, nullptr);
 
     WNDCLASSW badgeWc{};
     badgeWc.lpfnWndProc = BadgeProc;
@@ -32815,7 +33393,7 @@ void Start(){
 }
 void Stop(){
     if(stop)SetEvent(stop);
-    if(thread){WaitForSingleObject(thread,10000);CloseHandle(thread);thread=nullptr;threadId=0;}
+    if(thread){WaitForSingleObject(thread,INFINITE);CloseHandle(thread);thread=nullptr;threadId=0;}
     if(stop){CloseHandle(stop);stop=nullptr;}
 }
 // Called by Explorer when the shell is gone without having cleaned up.
@@ -32858,9 +33436,9 @@ bool registry=false;                    // Registry Editor, with a layout of its
 bool explorer=false;                    // File Explorer: only the old Control Panel windows and dialogs with fields in it
 bool skip=false;
 std::atomic<bool> menusOn{},dialogsOn{},filesOn{},toolsOn{};
-int chosen=15;
-void Apply(int shell){int on=chosen&shell;menusOn=on&1;dialogsOn=on&2;filesOn=on&4;toolsOn=on&8;}
-const UINT Refresh=RegisterWindowMessageW(L"PebbleShell.Classic.Refresh");
+int installed=0;                       // the kinds this process has hooks for
+void Apply(int shell){int on=installed&shell;menusOn=on&1;dialogsOn=on&2;filesOn=on&4;toolsOn=on&8;}
+const SharedMessage Refresh{L"PebbleShell.Classic.Refresh"};
 
 COLORREF Win(DWORD v){return RGB((v>>16)&0xFF,(v>>8)&0xFF,v&0xFF);}
 DWORD FromWin(COLORREF c){return (DWORD(GetRValue(c))<<16)|(DWORD(GetGValue(c))<<8)|GetBValue(c);}
@@ -32918,6 +33496,8 @@ struct Scope{
 };
 const Look* Here(){return !raw && !stopping && (depth>0||(tool&&toolsOn))?Current():nullptr;}
 const Look* MenuLook(){return menusOn && !explorer && !stopping?Current():nullptr;}
+// The first question of the busy hooks: without anything to paint they pass on at once.
+bool Idle(){return stopping||!(depth>0||(tool&&toolsOn)||(menusOn&&!explorer));}
 int Px(int v){return MulDiv(v,dpiHere,96);}
 
 decltype(&GetSysColor) sysColor0;
@@ -33070,7 +33650,7 @@ bool FromControls(void* caller){
     return is=leaf && !_wcsicmp(leaf+1,L"comctl32.dll");
 }
 COLORREF WINAPI BackColor(HDC dc,COLORREF c){
-    if(raw||FromControls(__builtin_return_address(0)))return backColor0(dc,c);
+    if(raw||!Here()||FromControls(__builtin_return_address(0)))return backColor0(dc,c);
     if(const Look* l=Here()){if((c>>24)==2)c&=0xffffff;Asked(dc).back=c;if(c!=Win(l->view) && Plain(c))c=Win(l->view);}
     return backColor0(dc,c);
 }
@@ -33406,8 +33986,9 @@ bool PaintMenu(const Look& l,HDC dc,int part,int state,const RECT& r,const RECT*
     }
     return false;
 }
-LRESULT CALLBACK MenuWindow(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
-    if(msg==WM_NCDESTROY){RemoveWindowSubclass(h,MenuWindow,0x50434d);return DefSubclassProc(h,msg,wp,lp);}
+LRESULT CALLBACK MenuWindow(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
+    if(msg==WM_NCDESTROY){PebbleStay::Forget(h,MenuWindow);return DefSubclassProc(h,msg,wp,lp);}
     const Look* l=MenuLook();
     if(l && msg==WM_ERASEBKGND){RECT c;GetClientRect(h,&c);FillBox((HDC)wp,c,l->sidebar);return 1;}
     LRESULT r=DefSubclassProc(h,msg,wp,lp);
@@ -33430,7 +34011,7 @@ void DressMenu(HWND h){
     const Look* l=MenuLook();
     if(!l)return;
     menuDpi=GetDpiForWindow(h);if(!menuDpi)menuDpi=96;
-    if(!SetWindowSubclass(h,MenuWindow,0x50434d,0))return;  // again on a popup that has it: no change
+    if(!PebbleStay::Dress(h,MenuWindow))return;  // again on a popup that has it: no change
     int round=2;
     COLORREF edge=Win(Mix(l->sidebar,l->ink,l->dark?.16f:.18f));
     DwmSetWindowAttribute(h,33,&round,sizeof(round));
@@ -33443,7 +34024,7 @@ decltype(&DrawThemeText) text0;
 decltype(&DrawThemeTextEx) textEx0;
 decltype(&GetThemeColor) color0;
 bool Part(HTHEME t,HDC dc,int part,int state,const RECT* r,const RECT* clip){
-    if(!t||!dc||!r)return false;
+    if(!t||!dc||!r||Idle())return false;
     const Look* m=MenuLook();
     const Look* l=Here();
     if(!m && !l)return false;
@@ -33470,7 +34051,7 @@ HRESULT WINAPI BgEx(HTHEME t,HDC dc,int part,int state,LPCRECT r,const DTBGOPTS*
     return bgEx0(t,dc,part,state,r,o);
 }
 bool TextInk(HTHEME t,int part,int state,DWORD* out){
-    if(!t)return false;
+    if(!t||Idle())return false;
     Kind k=KindOf(t);
     if(k==Kind::Menu){
         if(part==BarItem){const Look* l=Here();if(!l)return false;*out=state>=4?Mix(l->view,l->ink,.45f):l->ink;return true;}
@@ -33519,7 +34100,7 @@ HRESULT WINAPI ThemeText(HTHEME t,HDC dc,int part,int state,LPCWSTR s,int n,DWOR
 }
 HRESULT WINAPI ThemeColor(HTHEME t,int part,int state,int prop,COLORREF* out){
     HRESULT hr=color0(t,part,state,prop,out);
-    if(!t||!out)return hr;
+    if(!t||!out||Idle())return hr;
     if(const Look* m=MenuLook();m && SUCCEEDED(hr) && KindOf(t)==Kind::Menu){
         if(prop==TMT_FILLCOLOR)*out=Win(m->sidebar);
         else if(prop==3821||prop==TMT_BORDERCOLOR)*out=Win(Mix(m->sidebar,m->ink,m->dark?.16f:.18f));
@@ -33540,11 +34121,22 @@ HRESULT WINAPI ThemeColor(HTHEME t,int part,int state,int prop,COLORREF* out){
 }
 
 decltype(&DrawFocusRect) focus0;
+thread_local HWND focusOn=nullptr;thread_local RECT focusAt{};  // the last frame, until its window is painted again
 BOOL WINAPI Focus(HDC dc,const RECT* r){  // the dotted frame
     const Look* l=r?Here():nullptr;
     if(!l)return focus0(dc,r);
     HWND w=WindowFromDC(dc);
     if(w && Class(w,L"Button") && (GetWindowLongW(w,GWL_STYLE)&BS_TYPEMASK)<=BS_DEFPUSHBUTTON)return TRUE;  // its own frame says it
+    // Windows' own frame is inverted, so controls draw it a second time to take it away. Ours is painted over instead.
+    if(w && focusOn==w && EqualRect(&focusAt,r)){
+        focusOn=nullptr;
+        RECT area=*r;
+        LPtoDP(dc,(POINT*)&area,2);
+        InflateRect(&area,1,1);
+        InvalidateRect(w,&area,TRUE);
+        return TRUE;
+    }
+    focusOn=w;focusAt=*r;
     RECT b=*r;b.right--;b.bottom--;
     Round(dc,b,float(Px(4)),kNone,nullptr,Mix(l->view,l->accent,.55f));
     return TRUE;
@@ -33594,9 +34186,10 @@ void Dress(HWND h,const Look* l){
         SendMessageW(h,set,MCSC_TRAILINGTEXT,l?Win(l->muted):sysColor0(COLOR_GRAYTEXT));
     }else if(Class(h,L"RICHEDIT50W")||Class(h,L"RichEdit20W")){
         SendMessageW(h,WM_USER+67,0,l?Win(l->view):sysColor0(COLOR_WINDOW));  // EM_SETBKGNDCOLOR
-        if(l){
+        {
             struct{UINT size;DWORD mask,effects;LONG height,offset;COLORREF color;BYTE charset,pitch;WCHAR face[LF_FACESIZE];} f{};  // CHARFORMATW
-            f.size=sizeof(f);f.mask=0x40000000;f.color=Win(l->ink);
+            f.size=sizeof(f);f.mask=0x40000000;  // CFM_COLOR
+            if(l)f.color=Win(l->ink);else f.effects=0x40000000;  // CFE_AUTOCOLOR
             SendMessageW(h,WM_USER+68,4,(LPARAM)&f);  // EM_SETCHARFORMAT, all of it
         }
     }
@@ -33635,14 +34228,17 @@ bool MessageBoxWindow(HWND h){  // it paints its two bands inside user32
     HMODULE m=nullptr;
     return p && GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,p,&m) && m==GetModuleHandleW(L"user32.dll");
 }
+void SyncMode();
 void RefreshAll(HWND root){
     const Look* l=stopping?nullptr:Current(true);
+    SyncMode();
     Frame(root,l);
     EnumChildWindows(root,[](HWND c,LPARAM p)CALLBACK->BOOL{Dress(c,(const Look*)p);return TRUE;},(LPARAM)l);
     RedrawWindow(root,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_FRAME|RDW_ALLCHILDREN);
 }
 LRESULT CALLBACK Adopted(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR kind){  // kind: 0 a control, 1 a dialog, 2 a message box
-    if(msg==WM_NCDESTROY){RemovePropW(h,kMark);return DefSubclassProc(h,msg,wp,lp);}
+    PebbleStay::Frame here;
+    if(msg==WM_NCDESTROY){PebbleStay::Forget(h,Adopted);RemovePropW(h,kMark);return DefSubclassProc(h,msg,wp,lp);}
     if(msg==Refresh){if(kind && !(GetWindowLongW(h,GWL_STYLE)&WS_CHILD))RefreshAll(h);return 0;}
     if(!Paints(msg)||stopping)return DefSubclassProc(h,msg,wp,lp);
     Scope scope(h);
@@ -33710,7 +34306,7 @@ LRESULT CALLBACK Adopted(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR kind){  /
 }
 void Adopt(HWND h,DWORD_PTR kind){
     if(GetPropW(h,kMark)||!SetPropW(h,kMark,HANDLE(1)))return;
-    WindhawkUtils::SetWindowSubclassFromAnyThread(h,Adopted,kind);
+    if(!PebbleStay::Dress(h,Adopted,kind))RemovePropW(h,kMark);
 }
 // Only dialogs made of Windows' own controls: a program that draws its own look knows better.
 struct Census{bool known=true,files=false,plain=true;int count=0;};
@@ -33789,11 +34385,13 @@ BOOL WINAPI Stretch(HDC dc,int x,int y,int w,int h,HDC from,int fx,int fy,int fw
 }
 // DirectUser answers for its windows before any subclass: there the painting itself is the sign.
 decltype(&BeginPaint) begin0;decltype(&EndPaint) end0;
-thread_local std::vector<HWND> painting;
+thread_local HWND painting[16]{};
+thread_local int paintingCount=0;
 HDC WINAPI Begin(HWND h,LPPAINTSTRUCT p){
     HDC dc=begin0(h,p);
-    if(dc && !stopping && !depth && !raw && !tool && GetPropW(GetAncestor(h,GA_ROOT),kMark)){
-        painting.push_back(h);
+    if(h==focusOn)focusOn=nullptr;
+    if(dc && !stopping && PebbleStay::dressedCount>0 && !depth && !raw && !tool && paintingCount<16 && GetPropW(GetAncestor(h,GA_ROOT),kMark)){
+        painting[paintingCount++]=h;
         depth++;
         dpiHere=GetDpiForWindow(h);
         if(!dpiHere)dpiHere=96;
@@ -33801,32 +34399,30 @@ HDC WINAPI Begin(HWND h,LPPAINTSTRUCT p){
     return dc;
 }
 BOOL WINAPI End(HWND h,const PAINTSTRUCT* p){
-    if(!painting.empty() && painting.back()==h){painting.pop_back();depth--;}
+    if(paintingCount && painting[paintingCount-1]==h){paintingCount--;depth--;}
     return end0(h,p);
 }
 
 // ---- menus: every popup is met before it paints -------------------------------------------------------------------
-thread_local int menuDepth=0;
+thread_local PebbleStay::ThreadHook menuHook,dialogHook;
 LRESULT CALLBACK MenuMessages(int code,WPARAM wp,LPARAM lp){
-    if(code==HC_ACTION){
+    PebbleStay::Frame here;
+    if(code==HC_ACTION && !stopping){
         auto m=(const CWPSTRUCT*)lp;
-        if((m->message==WM_NCCALCSIZE||m->message==WM_WINDOWPOSCHANGING||m->message==WM_SHOWWINDOW) && Class(m->hwnd,L"#32768"))DressMenu(m->hwnd);
+        if((m->message==WM_NCCALCSIZE||m->message==WM_WINDOWPOSCHANGING||m->message==WM_SHOWWINDOW) && Class(m->hwnd,L"#32768")){DressMenu(m->hwnd);menuHook.seen=true;}
+        else if(PebbleStay::MenuOver(menuHook))PebbleStay::Disarm(menuHook);
     }
     return CallNextHookEx(nullptr,code,wp,lp);
 }
-struct MenuSession{
-    HHOOK hook=nullptr;
-    MenuSession(HWND h){
-        if(menuDepth++||!MenuLook())return;
-        menuDpi=h?GetDpiForWindow(h):0;if(!menuDpi)menuDpi=96;
-        hook=SetWindowsHookExW(WH_CALLWNDPROC,MenuMessages,nullptr,GetCurrentThreadId());
-    }
-    ~MenuSession(){menuDepth--;if(hook)UnhookWindowsHookEx(hook);}
-};
+void ArmMenu(HWND h){
+    if(!MenuLook())return;
+    menuDpi=h?GetDpiForWindow(h):0;if(!menuDpi)menuDpi=96;
+    PebbleStay::Arm(menuHook,MenuMessages);
+}
 decltype(&TrackPopupMenuEx) trackEx0;
 decltype(&TrackPopupMenu) track0;
-BOOL WINAPI TrackEx(HMENU m,UINT f,int x,int y,HWND h,LPTPMPARAMS p){MenuSession s(h);return trackEx0(m,f,x,y,h,p);}
-BOOL WINAPI Track(HMENU m,UINT f,int x,int y,int n,HWND h,const RECT* r){MenuSession s(h);return track0(m,f,x,y,n,h,r);}
+BOOL WINAPI TrackEx(HMENU m,UINT f,int x,int y,HWND h,LPTPMPARAMS p){ArmMenu(h);[[clang::musttail]] return trackEx0(m,f,x,y,h,p);}
+BOOL WINAPI Track(HMENU m,UINT f,int x,int y,int n,HWND h,const RECT* r){ArmMenu(h);[[clang::musttail]] return track0(m,f,x,y,n,h,r);}
 
 // ---- default window procedures: backgrounds, colors and the menu bar of the older tools --------------------------------
 bool ReadyRegistry(HWND h);
@@ -33854,55 +34450,53 @@ void MenuLine(HWND h,const Look& l){  // the light line between a menu bar and t
 template<Proc* orig> LRESULT WINAPI Def(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     if(!stopping){
         const bool opens=msg==WM_SYSCOMMAND && ((wp&0xfff0)==SC_MOUSEMENU||(wp&0xfff0)==SC_KEYMENU)||msg==WM_NCRBUTTONUP;
-        if(opens && MenuLook()){MenuSession s(h);return (*orig)(h,msg,wp,lp);}
-        if(tool)if(const Look* l=Here()){
+        if(opens)ArmMenu(h);
+        else if(msg>=0xC000 && msg==Refresh){Current(true);SyncMode();}  // the shell came, went or changed between light and dark
+        if(tool && !opens)if(const Look* l=Here()){
             if(msg==WM_ERASEBKGND && Erase(h,(HDC)wp,*l))return 1;
             if(IsColorMessage(msg))return ColorAnswer(*l,msg,wp,lp,(*orig)(h,msg,wp,lp));
             if(msg==WM_NCPAINT||msg==WM_NCACTIVATE){LRESULT r=(*orig)(h,msg,wp,lp);MenuLine(h,*l);return r;}
             if(msg==Refresh && !(GetWindowLongW(h,GWL_STYLE)&WS_CHILD)){if(registry && ReadyRegistry(h))return 0;RefreshAll(h);return 0;}
         }
     }
-    return (*orig)(h,msg,wp,lp);
+    [[clang::musttail]] return (*orig)(h,msg,wp,lp);
 }
 
 // Dialogs never reach the exported default procedure. They are met between their creation and their first paint.
-thread_local HHOOK dialogHook=nullptr;
 LRESULT CALLBACK DialogMessages(int code,WPARAM wp,LPARAM lp){
-    if(code==HC_ACTION){
+    PebbleStay::Frame here;
+    if(code==HC_ACTION && !stopping){
         auto m=(const CWPSTRUCT*)lp;
-        if(m->message==WM_SHOWWINDOW && m->wParam && DialogLike(m->hwnd))AdoptDialog(m->hwnd);
-        else if(m->message==WM_INITMENUPOPUP && menuDepth==0 && MenuLook())menuDpi=GetDpiForWindow(m->hwnd);
+        if(m->message==WM_SHOWWINDOW && m->wParam && DialogLike(m->hwnd)){
+            AdoptDialog(m->hwnd);
+            if(!PebbleStay::AnotherDialogWaits(m->hwnd))PebbleStay::Disarm(dialogHook);
+        }else if(GetTickCount64()-dialogHook.since>5000)PebbleStay::Disarm(dialogHook);
     }
     return CallNextHookEx(nullptr,code,wp,lp);
 }
-struct DialogSession{
-    bool mine=false;
-    DialogSession(){
-        if(dialogHook||stopping||!(dialogsOn||filesOn||tool)||!Current())return;
-        dialogHook=SetWindowsHookExW(WH_CALLWNDPROC,DialogMessages,nullptr,GetCurrentThreadId());
-        mine=dialogHook!=nullptr;
-    }
-    ~DialogSession(){if(mine){UnhookWindowsHookEx(dialogHook);dialogHook=nullptr;}}
-};
+void ArmDialogs(){if(!stopping && (dialogsOn||filesOn||tool) && Current())PebbleStay::Arm(dialogHook,DialogMessages);}
 using ModalBox=INT_PTR(WINAPI*)(HINSTANCE,LPCDLGTEMPLATEW,HWND,DLGPROC,LPARAM,DWORD);
 using Modeless=HWND(WINAPI*)(HINSTANCE,LPCDLGTEMPLATEW,HWND,DLGPROC,LPARAM,DWORD);
 using SoftBox=int(WINAPI*)(void*);
 ModalBox modal0;Modeless modeless0;SoftBox soft0;
-INT_PTR WINAPI Modal(HINSTANCE i,LPCDLGTEMPLATEW t,HWND p,DLGPROC f,LPARAM l,DWORD k){DialogSession s;return modal0(i,t,p,f,l,k);}
+INT_PTR WINAPI Modal(HINSTANCE i,LPCDLGTEMPLATEW t,HWND p,DLGPROC f,LPARAM l,DWORD k){ArmDialogs();[[clang::musttail]] return modal0(i,t,p,f,l,k);}
 HWND WINAPI ModelessBox(HINSTANCE i,LPCDLGTEMPLATEW t,HWND p,DLGPROC f,LPARAM l,DWORD k){
-    DialogSession s;
+    PebbleStay::Frame here;
+    const bool mine=!dialogHook.hook;
+    ArmDialogs();
     HWND h=modeless0(i,t,p,f,l,k);
+    if(mine)PebbleStay::Disarm(dialogHook);
     if(h && !stopping)AdoptDialog(h);  // a page of a property window may be shown later, without a message
     return h;
 }
-int WINAPI Soft(void* p){DialogSession s;return soft0(p);}
+int WINAPI Soft(void* p){ArmDialogs();[[clang::musttail]] return soft0(p);}
 using TimeoutW=int(WINAPI*)(HWND,LPCWSTR,LPCWSTR,UINT,WORD,DWORD);
 using TimeoutA=int(WINAPI*)(HWND,LPCSTR,LPCSTR,UINT,WORD,DWORD);
 TimeoutW boxW0;TimeoutA boxA0;decltype(&MessageBoxIndirectW) boxIW0;decltype(&MessageBoxIndirectA) boxIA0;
-int WINAPI BoxW(HWND h,LPCWSTR t,LPCWSTR c,UINT k,WORD g,DWORD ms){DialogSession s;return boxW0(h,t,c,k,g,ms);}
-int WINAPI BoxA(HWND h,LPCSTR t,LPCSTR c,UINT k,WORD g,DWORD ms){DialogSession s;return boxA0(h,t,c,k,g,ms);}
-int WINAPI BoxIW(const MSGBOXPARAMSW* p){DialogSession s;return boxIW0(p);}
-int WINAPI BoxIA(const MSGBOXPARAMSA* p){DialogSession s;return boxIA0(p);}
+int WINAPI BoxW(HWND h,LPCWSTR t,LPCWSTR c,UINT k,WORD g,DWORD ms){ArmDialogs();[[clang::musttail]] return boxW0(h,t,c,k,g,ms);}
+int WINAPI BoxA(HWND h,LPCSTR t,LPCSTR c,UINT k,WORD g,DWORD ms){ArmDialogs();[[clang::musttail]] return boxA0(h,t,c,k,g,ms);}
+int WINAPI BoxIW(const MSGBOXPARAMSW* p){ArmDialogs();[[clang::musttail]] return boxIW0(p);}
+int WINAPI BoxIA(const MSGBOXPARAMSA* p){ArmDialogs();[[clang::musttail]] return boxIA0(p);}
 decltype(&CreateWindowExW) create0;
 decltype(&CreateWindowExA) createA0;
 // Control Panel still uses the frame of Windows 7. Folder windows have a WinUI bridge and belong to Pebble Shell.
@@ -33922,7 +34516,7 @@ namespace Reg{
 enum{Back,Forward,Up,New,Stars,Find,Again,Buttons};
 const wchar_t* const signs[]={L"\uE72B",L"\uE72A",L"\uE74A",L"\uE710",L"\uE734",L"\uE721",L"\uE72C"};
 constexpr UINT_PTR kId=0x50435245;
-const UINT Settle=RegisterWindowMessageW(L"PebbleShell.Classic.Settle");
+const SharedMessage Settle{L"PebbleShell.Classic.Settle"};
 struct Crumb{RECT r;int up;};
 struct State{
     HWND main=nullptr,tree=nullptr,list=nullptr,edit=nullptr,head=nullptr,tip=nullptr;
@@ -34348,6 +34942,7 @@ void Dressed(const Look& l){  // after a change of the palette or the display
     RedrawWindow(s.main,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_FRAME|RDW_ALLCHILDREN);
 }
 LRESULT CALLBACK Inner(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
     if(Ours()){
         if(h==s.head){
             if(msg==HDM_LAYOUT){
@@ -34486,6 +35081,7 @@ struct Still{
     }
 };
 LRESULT CALLBACK Main(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
+    PebbleStay::Frame here;
     if(msg==WM_NCDESTROY){WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,Main);s={};return DefSubclassProc(h,msg,wp,lp);}
     if(msg==Refresh){
         const Look* l=stopping?nullptr:Current(true);
@@ -34579,6 +35175,12 @@ void Meet(HWND h){  // the window is complete, with everything in it
 }
 } // namespace Reg
 bool ReadyRegistry(HWND h){Reg::Meet(h);return Reg::s.main==h;}
+void LeaveRegistry(){
+    HWND h=Reg::s.main;
+    if(!h)return;
+    SendMessageW(h,Refresh,0,0);  // takes its own look back
+    WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,Reg::Main);
+}
 
 void Created(HWND h){
     if(explorer && h && toolsOn && !stopping && Current()){
@@ -34598,11 +35200,13 @@ void Created(HWND h){
     else{Frame(h,l);if(Class(h,L"tooltips_class32"))Dress(h,l);Reg::Meet(h);}
 }
 HWND WINAPI CreateW(DWORD ex,LPCWSTR c,LPCWSTR t,DWORD st,int x,int y,int w,int hh,HWND p,HMENU m,HINSTANCE i,LPVOID d){
+    PebbleStay::Frame here;
     HWND h=create0(ex,c,t,st,x,y,w,hh,p,m,i,d);
     Created(h);
     return h;
 }
 HWND WINAPI CreateA(DWORD ex,LPCSTR c,LPCSTR t,DWORD st,int x,int y,int w,int hh,HWND p,HMENU m,HINSTANCE i,LPVOID d){
+    PebbleStay::Frame here;
     HWND h=createA0(ex,c,t,st,x,y,w,hh,p,m,i,d);
     Created(h);
     return h;
@@ -34622,30 +35226,68 @@ bool IsTool(const std::wstring& exe){
                 L"perfmon.exe",L"resmon.exe",L"eudcedit.exe",L"odbcad32.exe",L"colorcpl.exe",L"systempropertiesadvanced.exe",L"systempropertiescomputername.exe",
                 L"systempropertieshardware.exe",L"systempropertiesperformance.exe",L"systempropertiesprotection.exe",L"systempropertiesremote.exe",L"systempropertiesdataexecutionprevention.exe",
                 L"useraccountcontrolsettings.exe",L"netplwiz.exe",L"fontview.exe",L"hdwwiz.exe",L"optionalfeatures.exe",L"printui.exe",L"deviceproperties.exe",L"dxdiag.exe",
-                L"mstsc.exe",L"mblctr.exe",L"credwiz.exe",L"devicepairingwizard.exe",L"wscript.exe",L"dccw.exe",L"cttune.exe",L"iexpress.exe",L"mdsched.exe",L"rstrui.exe",L"psr.exe",L"wiaacmgr.exe",L"dialer.exe",L"presentationsettings.exe"})
+                L"mblctr.exe",L"credwiz.exe",L"devicepairingwizard.exe",L"wscript.exe",L"dccw.exe",L"cttune.exe",L"iexpress.exe",L"mdsched.exe",L"rstrui.exe",L"psr.exe",L"wiaacmgr.exe",L"dialer.exe",L"presentationsettings.exe"})
         if(exe==t)return true;
     return false;
+}
+// The four switches as they are now: Windhawk's settings, or what the shell's own panel put over them (see Override).
+int Switches(){
+    std::vector<wchar_t> buf(32768);
+    std::wstring all;
+    if(Wh_GetStringValue(L"settingsPanel",buf.data(),buf.size()))all=buf.data();
+    int on=0,bit=1;
+    for(PCWSTR name:{L"oldMenus",L"oldDialogs",L"oldFiles",L"oldTools"}){
+        const int plain=Wh_GetIntSetting(name);
+        bool value=plain!=0;
+        const std::wstring key=std::wstring(name)+L"\t";
+        size_t at=all.starts_with(key)?0:all.find(L"\x1e"+key);
+        if(at!=all.npos){
+            at+=key.size()+(at||!all.starts_with(key)?1:0);
+            const size_t mid=all.find(L'\t',at),end=std::min(all.find(L'\x1e',at),all.size());
+            if(mid<end && all.substr(mid+1,end-mid-1)==std::to_wstring(plain))value=_wtoi(all.c_str()+at)!=0;
+        }
+        if(value)on|=bit;
+        bit<<=1;
+    }
+    return on;
+}
+// The kinds that mean something in this program.
+int Wanted(bool menusOnly){
+    int on=Switches();
+    if(menusOnly)return on&1;
+    if(explorer)return on&~1;     // Pebble Shell's own part has the menus there
+    return tool?on:on&~8;
 }
 void ReadSettings(){
     Apply(15);
     if(GetModuleHandleW(L"user32.dll"))Current(true);
 }
 using AppMode=int(WINAPI*)(int);
-AppMode setMode=nullptr;
 using Flush=void(WINAPI*)();
-void ApplyMode(){  // Windows' own dark parts are the base where nothing is painted by us
-    HMODULE ux=GetModuleHandleW(L"uxtheme.dll");
-    if(!ux||explorer)return;  // File Explorer has its own mode and Pebble Shell reads its colors
+// Windows' own dark parts are the base where nothing is painted by us. The mode the program chose is put back when the
+// shell or the mod goes away, unless the program chose another one since.
+void SyncMode(){
+    static std::mutex lock;
+    static int before=0,ours=0;
+    HMODULE ux=explorer?nullptr:GetModuleHandleW(L"uxtheme.dll");  // File Explorer has its own mode and Pebble Shell reads its colors
+    auto set=ux?(AppMode)(void*)GetProcAddress(ux,MAKEINTRESOURCEA(135)):nullptr;
+    if(!set)return;
     const Look* l=stopping?nullptr:Current();
-    setMode=(AppMode)(void*)GetProcAddress(ux,MAKEINTRESOURCEA(135));
-    if(setMode && l && !explorer && (menusOn||filesOn||tool))setMode(l->dark?2:3);  // force dark, force light
-    if(auto f=(Flush)(void*)GetProcAddress(ux,MAKEINTRESOURCEA(136)))f();
+    const int want=l && (menusOn||filesOn||tool)?(l->dark?2:3):0;  // force dark, force light
+    std::lock_guard g(lock);
+    if(want==ours)return;
+    if(want){
+        int was=set(want);
+        if(!ours)before=was;
+    }else if(int now=set(before);now!=ours)set(now);
+    ours=want;
+    if(auto flush=(Flush)(void*)GetProcAddress(ux,MAKEINTRESOURCEA(136)))flush();
 }
 template<class T> void Hook(HMODULE m,const char* name,T detour,T* orig){
     bool ok=false;
     if(auto p=m?(T)(void*)GetProcAddress(m,name):nullptr)ok=PebbleHooks::Hook(p,detour,orig);
 }
-bool Start(){
+bool Start(bool menusOnly){
     DWORD session=0;
     if(ProcessIdToSessionId(GetCurrentProcessId(),&session) && !session)return false;
     // Programs without windows, and the helpers of browsers, have nothing to paint.
@@ -34669,36 +35311,55 @@ bool Start(){
     tool=IsTool(exe);
     explorer=exe==L"explorer.exe";
     registry=exe==L"regedit.exe";
+    installed=Wanted(menusOnly);
+    if(!installed)return false;
+    const bool menus=installed&1,paint=installed&14;  // each kind brings only the hooks it needs
     ReadSettings();
     HMODULE user=LoadLibraryExW(L"user32.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32),gdi=LoadLibraryExW(L"gdi32.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32),
             ux=LoadLibraryExW(L"uxtheme.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
-    Hook(user,"GetSysColor",SysColor,&sysColor0);
-    Hook(user,"GetSysColorBrush",SysBrush,&sysBrush0);
-    Hook(user,"FillRect",Fill,&fill0);
-    Hook(user,"DrawFocusRect",Focus,&focus0);
-    Hook(user,"DrawEdge",Edge,&edge0);
-    Hook(user,"BeginPaint",Begin,&begin0);Hook(user,"EndPaint",End,&end0);
-    Hook(gdi,"SetTextColor",TextColor,&textColor0);
-    Hook(gdi,"GdiGradientFill",Grad,&gradient0);
-    Hook(gdi,"StretchBlt",Stretch,&stretch0);
-    Hook(gdi,"BitBlt",Blt,&blt0);
-    Hook(gdi,"ExtTextOutW",Out,&out0);Hook(user,"DrawTextW",Draw,&draw0);Hook(user,"DrawTextExW",DrawEx,&drawEx0);
-    Hook(gdi,"SetBkColor",BackColor,&backColor0);
+    // These are the way to the originals as well, so they stand even where only the menus are painted.
+    sysColor0=GetSysColor;sysBrush0=GetSysColorBrush;fill0=FillRect;textColor0=SetTextColor;backColor0=SetBkColor;draw0=DrawTextW;
+    if(paint){
+        Hook(user,"GetSysColor",SysColor,&sysColor0);
+        Hook(user,"GetSysColorBrush",SysBrush,&sysBrush0);
+        Hook(user,"FillRect",Fill,&fill0);
+        Hook(user,"DrawFocusRect",Focus,&focus0);
+        Hook(user,"DrawEdge",Edge,&edge0);
+        Hook(user,"BeginPaint",Begin,&begin0);
+        Hook(user,"EndPaint",End,&end0);
+        Hook(user,"DrawTextW",Draw,&draw0);
+        Hook(user,"DrawTextExW",DrawEx,&drawEx0);
+        Hook(gdi,"SetTextColor",TextColor,&textColor0);
+        Hook(gdi,"SetBkColor",BackColor,&backColor0);
+        Hook(gdi,"GdiGradientFill",Grad,&gradient0);
+        Hook(gdi,"StretchBlt",Stretch,&stretch0);
+        Hook(gdi,"BitBlt",Blt,&blt0);
+        Hook(gdi,"ExtTextOutW",Out,&out0);
+        Hook(user,"DialogBoxIndirectParamAorW",Modal,&modal0);
+        Hook(user,"CreateDialogIndirectParamAorW",ModelessBox,&modeless0);
+        Hook(user,"SoftModalMessageBox",Soft,&soft0);
+        Hook(user,"MessageBoxTimeoutW",BoxW,&boxW0);
+        Hook(user,"MessageBoxTimeoutA",BoxA,&boxA0);
+        Hook(user,"MessageBoxIndirectW",BoxIW,&boxIW0);
+        Hook(user,"MessageBoxIndirectA",BoxIA,&boxIA0);
+    }
     Hook(ux,"DrawThemeBackground",Bg,&bg0);
     Hook(ux,"DrawThemeBackgroundEx",BgEx,&bgEx0);
     Hook(ux,"DrawThemeText",ThemeText,&text0);
     Hook(ux,"DrawThemeTextEx",TextEx,&textEx0);
     Hook(ux,"GetThemeColor",ThemeColor,&color0);
-    Hook(user,"TrackPopupMenuEx",TrackEx,&trackEx0);
-    Hook(user,"TrackPopupMenu",Track,&track0);
-    Hook(user,"DefWindowProcW",(Proc)Def<&defW0>,&defW0);
-    Hook(user,"DefWindowProcA",(Proc)Def<&defA0>,&defA0);
-    Hook(user,"DialogBoxIndirectParamAorW",Modal,&modal0);
-    Hook(user,"CreateDialogIndirectParamAorW",ModelessBox,&modeless0);
-    Hook(user,"SoftModalMessageBox",Soft,&soft0);
-    Hook(user,"MessageBoxTimeoutW",BoxW,&boxW0);Hook(user,"MessageBoxTimeoutA",BoxA,&boxA0);
-    Hook(user,"MessageBoxIndirectW",BoxIW,&boxIW0);Hook(user,"MessageBoxIndirectA",BoxIA,&boxIA0);
-    if(tool||explorer){Hook(user,"CreateWindowExW",CreateW,&create0);Hook(user,"CreateWindowExA",CreateA,&createA0);}
+    if(menus){
+        Hook(user,"TrackPopupMenuEx",TrackEx,&trackEx0);
+        Hook(user,"TrackPopupMenu",Track,&track0);
+    }
+    if(menus||(tool && (installed&8))){
+        Hook(user,"DefWindowProcW",(Proc)Def<&defW0>,&defW0);
+        Hook(user,"DefWindowProcA",(Proc)Def<&defA0>,&defA0);
+    }
+    if((tool||explorer) && (installed&8)){
+        Hook(user,"CreateWindowExW",CreateW,&create0);
+        Hook(user,"CreateWindowExA",CreateA,&createA0);
+    }
     return true;
 }
 BOOL CALLBACK EachWindow(HWND h,LPARAM leave){
@@ -34706,15 +35367,7 @@ BOOL CALLBACK EachWindow(HWND h,LPARAM leave){
     GetWindowThreadProcessId(h,&pid);
     if(pid!=GetCurrentProcessId())return TRUE;
     if(leave){
-        auto drop=[](HWND c,LPARAM)CALLBACK->BOOL{
-            if(GetPropW(c,kMark)){
-                WindhawkUtils::RemoveWindowSubclassFromAnyThread(c,Adopted);
-                RemovePropW(c,kMark);
-            }
-            return TRUE;
-        };
-        if(GetPropW(h,kMark)){SendMessageTimeoutW(h,Refresh,0,0,SMTO_ABORTIFHUNG,1000,nullptr);EnumChildWindows(h,drop,0);drop(h,0);}
-        else if(tool)SendMessageTimeoutW(h,Refresh,0,0,SMTO_ABORTIFHUNG,1000,nullptr);
+        if(GetPropW(h,kMark)||tool)SendMessageTimeoutW(h,Refresh,0,0,SMTO_ABORTIFHUNG,1000,nullptr);
     }else if(registry && !Reg::s.main && Class(h,L"RegEdit_RegEdit")){Reg::Meet(h);if(!Reg::s.main)PostMessageW(h,Refresh,0,0);}  // it was open before us, or is being made
     else if(GetPropW(h,kMark)||tool && !DialogLike(h))PostMessageW(h,Refresh,0,0);
     else if(explorer && toolsOn && OldFrame(h) && Current())AdoptFrame(h);
@@ -34722,27 +35375,53 @@ BOOL CALLBACK EachWindow(HWND h,LPARAM leave){
     return TRUE;
 }
 }  // namespace
-bool on=false;
-void Init(){on=Start();}
-void AfterInit(){if(on){ApplyMode();EnumWindows(EachWindow,0);}}
-void SettingsChanged(){if(on){ReadSettings();ApplyMode();EnumWindows(EachWindow,0);}}
-void BeforeUninit(){if(on){stopping=true;EnumWindows(EachWindow,1);}}
+bool on=false,onlyMenus=false;
+void Init(bool menusOnly=false){onlyMenus=menusOnly;on=Start(menusOnly);}
+void AfterInit(){if(on){SyncMode();EnumWindows(EachWindow,0);}}
+// Returns whether the switches ask for other hooks than there are: the mod is loaded again then.
+bool SettingsChanged(){
+    if(!on)return false;
+    if(Wanted(onlyMenus)!=installed)return true;
+    ReadSettings();
+    SyncMode();
+    EnumWindows(EachWindow,0);
+    return false;
+}
+void BeforeUninit(){
+    if(!on)return;
+    stopping=true;
+    SyncMode();
+    if(registry)LeaveRegistry();
+    EnumWindows(EachWindow,1);  // every window takes its own colors back
+    std::vector<HWND> marked;
+    {std::lock_guard g(PebbleStay::lock);for(auto& [h,proc]:PebbleStay::dressed)if(proc==Adopted)marked.push_back(h);}
+    for(HWND h:marked){PebbleStay::Undress(h,Adopted);RemovePropW(h,kMark);}
+}
 }  // namespace PebbleClassic
 
 static bool g_cardHost=false;
 static bool g_guest=false;  // a program that only its older windows and menus are dressed in
 
 void Wh_ModBeforeUninit() {
+    PebbleStay::Leave();
     PebbleClassic::BeforeUninit();
+    PebbleStay::UndressAll();
 #if PEBBLE_HOST
     if (g_cardHost) WPCards::CardsBeforeUninit();
 #endif
 }
 BOOL Wh_ModInit() {
+    // Started again in a copy of the module that was still in use after an earlier run: its state is that of a mod
+    // that has ended, so it stays out until the program is started again.
+    if (PebbleStay::ended) {
+        Wh_Log(L"An earlier run is still loaded in this program");
+        return FALSE;
+    }
     WCHAR module[MAX_PATH]{};
     if (!GetModuleFileNameW(nullptr,module,MAX_PATH)) return FALSE;
-    if (_wcsicmp(PathFindFileNameW(module),L"windhawk.exe")!=0) {
-        PCWSTR leaf=PathFindFileNameW(module);
+    PCWSTR leaf=PathFindFileNameW(module);
+    // Windhawk 2.0 has a program of its own for mods that run this way.
+    if (_wcsicmp(leaf,L"windhawk.exe")!=0 && _wcsicmp(leaf,L"windhawk-mod.exe")!=0) {
         bool own=false;  // these have parts of their own above
         for (auto name : {L"Taskmgr.exe", L"SystemSettings.exe", L"ShellExperienceHost.exe"}) own=own||!_wcsicmp(leaf,name);
         if (!own) PebbleClassic::Init();
@@ -34822,12 +35501,9 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
 
-    PebbleClassic::Init();
-    PebbleHooks::Commit();  // Windhawk's own menu, and those of other mods that run this way
-    if (isToolModProcess) {
-        g_guest = true;
-        return PebbleClassic::on;
-    }
+    if (isToolModProcess) return FALSE;  // another mod's own process
+    PebbleClassic::Init(true);  // the menu of Windhawk's icon follows the theme, nothing else in here
+    PebbleHooks::Commit();
 
     g_isToolModProcessLauncher = true;
     return TRUE;
@@ -34890,27 +35566,37 @@ void Wh_ModAfterInit() {
     CloseHandle(pi.hThread);
 }
 
-void Wh_ModSettingsChanged() {
-    PebbleClassic::SettingsChanged();
-    if (g_guest) return;
-
-#if PEBBLE_HOST
-    if (g_cardHost) return WPCards::CardsSettingsChanged();
-#endif
-    if (g_isToolModProcessLauncher) {
-        return;
+BOOL Wh_ModSettingsChanged(BOOL* bReload) {
+    const bool other = PebbleClassic::SettingsChanged();
+    if (g_guest) {
+        *bReload = other;
+        return TRUE;
     }
-
+#if PEBBLE_HOST
+    if (g_cardHost) {
+        WPCards::CardsSettingsChanged();
+        return TRUE;
+    }
+#endif
+    if (g_isToolModProcessLauncher) return TRUE;
 #if (PEBBLE_SHELL)
     WhTool_ModSettingsChanged();
 #endif
+    return TRUE;
 }
 
 void Wh_ModUninit() {
-    if (g_guest) return;
+    if (g_guest) {
+        PebbleStay::BeforeLeaving();
+        return;
+    }
 
 #if PEBBLE_HOST
-    if (g_cardHost) return WPCards::CardsUninit();
+    if (g_cardHost) {
+        WPCards::CardsUninit();
+        PebbleStay::BeforeLeaving();
+        return;
+    }
 #endif
     if (g_isToolModProcessLauncher) {
         return;
@@ -34920,635 +35606,6 @@ void Wh_ModUninit() {
     WhTool_ModUninit();
 #endif
     ExitProcess(0);
-}
-
-#elif defined(WP_STANDALONE)
-
-int wmain(int argc, wchar_t** argv) {
-    int seconds = argc > 1 ? _wtoi(argv[1]) : 8;
-    g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    HANDLE t = CreateThread(nullptr, 0, UiThread, nullptr, 0, nullptr);
-    DWORD r = WaitForSingleObject(t, seconds * 1000);
-    DIAG(L"ui thread %ls\n", r == WAIT_OBJECT_0 ? L"ended early" : L"was running");
-    SetEvent(g_stop);
-    WaitForSingleObject(t, 10000);
-    DIAG(L"stopped\n");
-    return 0;
-}
-
-#else  // WP_TEST: render every surface kind to PNG files with sample data
-#ifdef WP_TEST_DLL
-
-namespace PebbleFiles {
-struct Colors{
-    DWORD bg{},ink{},accent{},hover{};
-    int flags{},art=-1;
-    bool operator==(const Colors&)const=default;
-};
-
-}
-#endif
-
-
-static void SavePng(Surface& s, const wchar_t* path) {
-    D2D1_BITMAP_PROPERTIES1 bp{{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, s.dpi, s.dpi,
-                               D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, nullptr};
-    ComPtr<ID2D1Bitmap1> cpu;
-    if (FAILED(G.dc->CreateBitmap({UINT(s.pw), UINT(s.ph)}, nullptr, 0, &bp, &cpu))) return;
-    cpu->CopyFromBitmap(nullptr, s.target.Get(), nullptr);
-    D2D1_MAPPED_RECT mr;
-    if (FAILED(cpu->Map(D2D1_MAP_OPTIONS_READ, &mr))) return;
-    ComPtr<IWICStream> st;
-    ComPtr<IWICBitmapEncoder> enc;
-    ComPtr<IWICBitmapFrameEncode> fr;
-    G.wic->CreateStream(&st);
-    st->InitializeFromFilename(path, GENERIC_WRITE);
-    G.wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc);
-    enc->Initialize(st.Get(), WICBitmapEncoderNoCache);
-    enc->CreateNewFrame(&fr, nullptr);
-    fr->Initialize(nullptr);
-    fr->SetSize(s.pw, s.ph);
-    WICPixelFormatGUID f = GUID_WICPixelFormat32bppPBGRA;
-    fr->SetPixelFormat(&f);
-    fr->WritePixels(s.ph, mr.pitch, mr.pitch * s.ph, mr.bits);
-    fr->Commit();
-    enc->Commit();
-    cpu->Unmap();
-}
-
-// Paint a background and the surface over it so transparency is visible.
-static void Shot(Surface& s, const wchar_t* path, Col bg) {
-    Resize(s, s.pw, s.ph);
-    for (int i = 0; i < 2; i++) {  // second pass settles hover/layout state
-        g_cur = &s;
-        G.dc->SetTarget(s.target.Get());
-        G.dc->SetDpi(s.dpi, s.dpi);
-        G.dc->BeginDraw();
-        G.dc->Clear(bg.d2d());
-        DrawSurface(s);
-        G.dc->EndDraw();
-        G.dc->SetTarget(nullptr);
-    }
-    SavePng(s, path);
-}
-
-#ifdef WP_TEST_DLL
-extern "C" __declspec(dllexport) int ProbeQuota(){
-    AgyPoll q;
-    if(!q.start())return -int(GetLastError())-10000;
-    if(WaitForSingleObject(q.process,15000)!=WAIT_OBJECT_0)return -2;
-    DWORD code=0;
-    GetExitCodeProcess(q.process,&code);
-    if(code)return -100-int(code);
-    AiUsage u{};
-    q.step(u);
-    return (u.left[0]>=0?1:0)|(u.left[1]>=0?2:0);
-}
-extern "C" __declspec(dllexport) int CheckUsage() {
-    int flags=aiMask.load()<<8;
-    try {
-        auto a=LocalCodexUsage(), b=LocalClaudeUsage();
-        AgyPoll q;
-        AiUsage c;
-        if (aiMask.load()&(1u<<AiGravity)) while (!q.step(c)) Sleep(50);
-        for (int i=0;i<2;++i) {
-            if (a.left[i]>=0) flags|=1<<i;
-            if (b.left[i]>=0) flags|=4<<i;
-            if (c.left[i]>=0) flags|=16<<i;
-        }
-    } catch (...) {return -1;}
-    return flags;
-}
-extern "C" __declspec(dllexport) int CheckMiniFilter() {
-    HWND h=CreateWindowExW(WS_EX_NOACTIVATE,L"STATIC",L"",WS_POPUP,0,0,120,80,nullptr,nullptr,nullptr,nullptr);
-    if (!h) return -1;
-    ShowWindow(h,SW_SHOWMINNOACTIVE);
-    DwmFlush();
-    int result=MiniCandidate(h)?1:0;
-    SetWindowLongPtrW(h,GWL_EXSTYLE,WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW);
-    if (!MiniCandidate(h)) result|=2;
-    SetWindowLongPtrW(h,GWL_EXSTYLE,WS_EX_NOACTIVATE);
-    ShowWindowAsync(h,SW_HIDE);
-    MSG msg;
-    while (PeekMessageW(&msg,h,0,0,PM_REMOVE)) DispatchMessageW(&msg);
-    if (IsIconic(h) && !IsWindowVisible(h) && !MiniCandidate(h)) result|=4;
-    DestroyWindow(h);
-    return result;
-}
-// Use children of a hidden owner to exercise Win32 restore without touching user windows.
-extern "C" __declspec(dllexport) int CheckRestore() {
-    HWND parent=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"STATIC",L"",WS_POPUP,
-        0,0,1200,800,nullptr,nullptr,nullptr,nullptr);
-    if (!parent) return -1;
-    int passed=0;
-    for (int i=0;i<3;++i) {
-        HWND h=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_CAPTION|WS_THICKFRAME|WS_MAXIMIZEBOX|WS_MINIMIZEBOX,
-            12+i*3,15+i*4,i?512:1160,i?370:775,parent,nullptr,nullptr,nullptr);
-        if (!h) continue;
-        RECT before{},after{};
-        GetWindowRect(h,&before);
-        if (i==2) ShowWindow(h,SW_SHOWMAXIMIZED);
-        ShowWindow(h,SW_SHOWMINNOACTIVE);
-        bool minimized=IsIconic(h);
-        ShowWindow(h,FloatRestoreCommand(h));
-        GetWindowRect(h,&after);
-        if (minimized && !IsIconic(h) && (i==2?IsZoomed(h):EqualRect(&before,&after))) passed|=1<<i;
-    }
-    DestroyWindow(parent);
-    return passed;
-}
-extern "C" __declspec(dllexport) int RunPreview(const wchar_t* dir) {
-    wchar_t* argv[]={nullptr,const_cast<wchar_t*>(dir)};
-    int argc=2;
-#else
-int wmain(int argc, wchar_t** argv) {
-#endif
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    std::wstring out = argc > 1 ? argv[1] : L".";
-    for (int i = 2; i + 1 < argc; i += 2) g_testSettings[argv[i]] = argv[i + 1];
-    g_noAnimations = true;
-    LoadConfig();
-    if (!InitGfx()) return 1;
-    RefreshMonitors();
-    g_mons.resize(1);
-    g_mons[0].rc = {0, 0, 1920, 1080};
-    g_mons[0].dpi = 96;
-    ApplyTheme();
-    g_barRects.assign(1, {});
-    // sample data
-    PollStats();
-    PollStats();
-    g_stats.hasBattery = true;
-    g_stats.battery = 92;
-    g_stats.charging = true;
-    g_audio.volume = 0.6f;
-    S.now = {2026, 4, 6, 11, 23, 47, 0, 0};
-    S.activeApp = L"GNOME Tweaks";
-    S.activeTitle = L"org.gnome.tweaks";
-    S.activeWnd = nullptr;
-    S.hasMedia = true;
-    S.playing = true;
-    S.title = L"Deep Deeper";
-    S.artist = L"EastNewSound";
-    S.position = 181;
-    S.duration = 264;
-    S.mediaRead = NowMs();
-    S.bluetooth = 1;
-    S.wlan = true;
-    S.online = true;
-    S.network = L"home";
-    S.brightness = 69;
-    int64_t nowT = (int64_t)time(nullptr);
-    S.notes = {{1, L"Discord", L"Test notification with body image", L"This notification should contain your user account picture", L"", nowT - 18 * 60},
-               {2, L"Shell", L"Music Recognized", L"iro ha niohe do chirinuru wo", L"", nowT - 32 * 60},
-               {3, L"Shell", L"Music Recognized", L"Panda Panda - szklarnia", L"", nowT - 40 * 60},
-               {4, L"Settings", L"Upscale?", L"Image resolution (2588x752) is lower than screen resolution (1920x1080)", L"", nowT - 86400 - 60}};
-    S.access = 1;
-    SB.expanded[L"Settings"] = true;
-    g_tiling.ws.clear();
-    int ids[] = {1, 2, 3, 4, 5, 6, 7};
-    int counts[] = {1, 2, 0, 1, 0, 0, 3};
-    for (int i = 0; i < 7; i++) {
-        Ws w;
-        w.idx = i;
-        w.id = ids[i];
-        w.count = counts[i];
-        w.shown = i == 1;
-        g_tiling.ws.push_back(w);
-    }
-    auto shoot = [&](Kind k, int w, int h, const wchar_t* name, Col bg, float mx = -1, float my = -1) {
-        Surface s;
-        s.kind = k;
-        s.mon = 0;
-        s.dpi=96*(k==Kind::Bar?BarScale():(k==Kind::Sidebar || k==Kind::Osd)?PanelScale():1.f);
-        s.pw = w;
-        s.ph = h;
-        s.shown = true;
-        if (mx >= 0) { s.in.inside = true; s.in.x = mx; s.in.y = my; }
-        if (std::wstring(name)==L"drag-layout.png" || std::wstring(name)==L"drop-layout.png") {
-            s.in.px=570; s.in.py=429;
-            s.in.click=std::wstring(name)==L"drop-layout.png";
-            s.in.down=!s.in.click;
-            s.in.cx=mx; s.in.cy=my;
-        }
-        if (std::wstring(name)==L"same-column.png") {
-            s.in.px=570; s.in.py=345;
-            s.in.click=true; s.in.cx=mx; s.in.cy=my;
-        }
-        if (std::wstring(name)==L"media-toggle.png" || std::wstring(name)==L"advanced-click.png" ||
-            std::wstring(name)==L"welcome-click.png") {
-            s.in.click=true; s.in.cx=mx; s.in.cy=my;
-        }
-        if (std::wstring(name).ends_with(L"-scroll.png")) s.in.wheel=-3;
-        if (std::wstring(name)==L"devices-click.png") { s.in.px=s.in.x=s.in.cx=200; s.in.py=s.in.y=s.in.cy=265; s.in.click=true; s.in.inside=true; }
-        if (std::wstring(name)==L"note-drag.png") { s.in.px=300; s.in.py=345; s.in.x=s.in.cx=140; s.in.y=s.in.cy=348; s.in.down=true; }
-        if (std::wstring(name)==L"todo-swipe.png" || std::wstring(name)==L"todo-release.png") {
-            s.in.px=275; s.in.py=745;
-            s.in.x=s.in.cx=145; s.in.y=s.in.cy=745;
-            s.in.click=std::wstring(name)==L"todo-release.png";
-            s.in.down=!s.in.click;
-        }
-        Resize(s, w, h);
-        Shot(s, (out + L"\\" + name).c_str(), bg);
-        ReleaseTarget(s);
-    };
-    Col wall = Hex(L"#3a2f45");
-    {
-        for (auto file : {L"notepad.exe",L"calc.exe",L"mspaint.exe",L"cmd.exe"}) {
-            auto path=std::wstring(L"C:\\Windows\\System32\\")+file;
-            miniTasks.push_back({nullptr,0,++miniNext,L"Not Defteri",L"Proje notları.txt",ShellItemIcon(path)});
-        }
-        miniMode=true;
-        DetectAiApps();
-        for (int i=0;i<AiCount;++i) {
-            S.usage[i].left[0]=i==2?-1:68-i*19;
-            S.usage[i].left[1]=80-i*23;
-            S.usage[i].sampled=time(nullptr);
-        }
-        miniPopup=miniTasks.front().id;
-        shoot(Kind::Bar,1920,(int)(Hb()+BarMargin()*2),L"floating-bar.png",wall,76,20);
-#ifdef WP_TEST_DLL
-        auto media=g_barRects[0].media;
-        for (int click=0;click<4;++click) {
-            C.hoverMedia=click<2;
-            auto before=g_cmds.size();
-            g_shared.hasMedia=true;
-            shoot(Kind::Bar,1920,(int)(Hb()+BarMargin()*2),L"media-toggle.png",wall,
-                  (media.left+media.right)/2,(media.top+media.bottom)/2);
-            if (g_cmds.size()!=before+1 || S.popPinned ||
-                S.hoverKind!=(C.hoverMedia ? PopKind::Media : PopKind::None) ||
-                g_shared.playing!=(click%2==0)) return 23;
-        }
-        C.hoverMedia=true;
-        g_cmds.clear(); // no real player commands
-#endif
-        shoot(Kind::Bar,1366,(int)(Hb()+BarMargin()*2),L"floating-compact.png",wall);
-        auto allApps=aiMask.load();
-        aiMask=allApps&~(1u<<AiClaude);
-        shoot(Kind::Bar,1920,(int)(Hb()+BarMargin()*2),L"floating-two.png",wall);
-        aiMask=allApps;
-        S.popKind=PopKind::AiUsagePanel;
-        for (int i=0;i<AiCount;++i) if (aiMask.load()&(1u<<i)) {
-            aiPopup=i;
-            shoot(Kind::Popup,276,188,Fmt(L"ai-%d.png",i).c_str(),wall);
-            if (i==0) {
-                auto saved=S.usage[i].sampled;
-                for (int seconds : {300,7200,0}) {
-                    S.usage[i].sampled=seconds?time(nullptr)-seconds:0;
-                    shoot(Kind::Popup,276,188,Fmt(L"age-%d.png",seconds).c_str(),wall);
-                }
-                S.usage[i].sampled=saved;
-            }
-        }
-        S.popKind=PopKind::TaskPreview;
-        shoot(Kind::Popup,340,244,L"floating-preview.png",wall);
-        S.popKind=PopKind::TaskMenu;
-        shoot(Kind::Popup,274,285,L"floating-menu.png",wall,100,120);
-        S.popKind=PopKind::None;
-        S.hoverKind=PopKind::None;
-        for (auto& term:Terminals()) {
-            if (!ShellItemIcon(term.icon,32) && term.icon!=term.path) ShellItemIcon(term.path,32);
-        }
-        SS.open=true;
-        SS.welcome=true;
-        shoot(Kind::Settings,980,700,L"welcome.png",wall);
-        shoot(Kind::Settings,980,700,L"welcome-click.png",wall,342,620);
-        if (SS.welcome || !SS.open) return 32;
-        SS.advanced=false;
-        SS.page=1;
-        shoot(Kind::Settings,980,700,L"simple.png",wall);
-        SS.page=0;
-        shoot(Kind::Settings,980,700,L"quick.png",wall);
-        SS.page=int(SimplePages().size())-1;
-        shoot(Kind::Settings,980,700,L"shortcuts.png",wall);
-        shoot(Kind::Settings,980,700,L"advanced-click.png",wall,122,138);
-        if (!SS.advanced) return 31;
-        SS.page=4;
-        shoot(Kind::Settings,980,700,L"workspaces.png",wall);
-        SS.page=1;SS.tab=3;
-        shoot(Kind::Settings,980,700,L"layout.png",wall);
-        shoot(Kind::Settings,980,700,L"drag-layout.png",wall,350,340);
-        shoot(Kind::Settings,980,700,L"drop-layout.png",wall,350,340);
-        if (barOrder.zone[0].empty() || barOrder.zone[0].front()!=BMusic) return 22;
-        barOrder=DefaultOrder();
-        shoot(Kind::Settings,980,700,L"same-column.png",wall,570,468);
-        if (barOrder.zone[1][2]!=BAi) return 24;
-        barOrder=DefaultOrder();
-        SS.tab=2;
-        shoot(Kind::Settings,980,860,L"buttons.png",wall);
-        SS.tab=0;
-        SS.open=false;
-        auto oldOrder=barOrder;
-        MovePart(barOrder,BMusic,0,0);
-        MovePart(barOrder,BTools,2,0);
-        MovePart(barOrder,BClock,1,0);
-        if (!(DecodeOrder(EncodeOrder(barOrder))==barOrder)) return 21;
-        shoot(Kind::Bar,1920,(int)(Hb()+BarMargin()*2),L"reordered.png",wall);
-        barOrder=oldOrder;
-#ifdef WP_TEST_DLL
-        auto saved=C;
-        auto backup=ExportProfile();
-        if(!ImportProfile(backup,false))return 61;
-        if(ImportProfile(R"({"format":"pebble-shell/1","autoHideBar":"2"})",false))return 62;
-        if(ImportProfile(R"({"format":"pebble-shell/1","barOrder":"AAAA"})",false))return 63;
-        C.barStyle=L"hug";C.autoHide=C.parts=C.push=true;
-        SS.open=true;SS.page=1;
-        for(auto e:{L"top",L"left",L"right",L"bottom"}){
-            C.edge=e;
-            for(int px:{24,40,96}){
-                RECT m{-1920,-200,0,880};
-                RECT inside=Interior(m,Dock(),px);
-                RECT br=BarBounds(m,Dock(),px,px),overlap{};
-                if(IntersectRect(&overlap,&br,&inside))return 64;
-                int count=0;
-                for(int c=0;c<4;c++)if(Joined(Dock(),c)){
-                    ++count;
-                    if(Vertical()?(c%2!=int(e==std::wstring_view(L"right"))):(c/2!=int(e==std::wstring_view(L"bottom"))))return 65;
-                }
-                if(count!=2)return 66;
-            }
-            {
-                auto old=g_mons[0];
-                g_mons[0].rc={0,0,1280,800};
-                C.screenCorners=false;C.barHeight=40;C.barScale=100;
-                Surface b{},corner[4]{},canvas{},side{},pop{};
-                b.kind=Kind::Bar;
-                MonSurfaces parts{};parts.bar=&b;
-                for(int c=0;c<4;c++){corner[c].kind=Kind::Corner;corner[c].mon=c;parts.corners[c]=&corner[c];}
-                g_ms.push_back(parts);
-                C.autoHide=false;
-                PlaceAt({500,450},1000);
-                if(!b.shown || !RenderSurface(b))return 70;
-                RECT inner=Interior(g_mons[0].rc,Dock(),40);
-                for(int c=0;c<4;c++){
-                    if(corner[c].shown!=Joined(Dock(),c))return 71;
-                    if(corner[c].shown && (!RenderSurface(corner[c]) ||
-                        (c%2?corner[c].rc.right!=inner.right:corner[c].rc.left!=inner.left) ||
-                        (c>=2?corner[c].rc.bottom!=inner.bottom:corner[c].rc.top!=inner.top)))return 72;
-                }
-                if(!Resize(canvas,1280,800))return 73;
-                G.dc->SetTarget(canvas.target.Get());G.dc->SetDpi(96,96);G.dc->BeginDraw();
-                G.dc->Clear(Hex(L"#756683").d2d());
-                auto compose=[](Surface& s){
-                    if(s.shown)G.dc->DrawBitmap(s.target.Get(),D2D1::RectF(float(s.rc.left),float(s.rc.top),float(s.rc.right),float(s.rc.bottom)));
-                };
-                compose(b);for(auto& c:corner)compose(c);
-                if(FAILED(G.dc->EndDraw()))return 74;
-                G.dc->SetTarget(nullptr);
-                SavePng(canvas,(out+Fmt(L"\\joined-%s.png",e)).c_str());
-                auto oldSide=g_sidebar,oldPop=g_popup;
-                g_sidebar=&side;g_popup=&pop;
-                S.sidebarMon=S.popMon=0;S.popKind=PopKind::Clock;
-                S.popAnchor=R(300,0,60,40);PlacePopup();PlaceSidebar();
-                RECT overlap{};
-                if(!side.shown || !pop.shown || IntersectRect(&overlap,&side.rc,&b.rc) ||
-                   IntersectRect(&overlap,&pop.rc,&b.rc))return 75;
-                g_sidebar=oldSide;g_popup=oldPop;S.popKind=PopKind::None;
-                C.autoHide=true;
-                double tick=1200;
-                for(int part:{0,1,2}){
-                    int along=part==0?2:part==1?(b.cuts[0]+b.cuts[1])/2:Vertical()?798:1278;
-                    POINT pt=Vertical()?POINT{Dock()==2?0L:1279L,along}:POINT{along,Dock()==0?0L:799L};
-                    for(int f=0;f<6;f++)PlaceAt(pt,tick+=40);
-                    if(!b.shown || b.zone!=part || b.extent!=40 || b.hi<=b.lo)return 76;
-                    for(int c=0;c<4;c++)if(corner[c].shown!=(Joined(Dock(),c) && (Vertical()?c/2:c%2)*2==part))return 77;
-                    for(int f=0;f<15;f++)PlaceAt({500,450},tick+=40);
-                    if(b.shown)return 78;
-                    for(auto& c:corner)if(c.shown)return 79;
-                }
-                g_ms.clear();g_mons[0]=old;
-            }
-            shoot(Kind::Bar,Vertical()?40:1600,Vertical()?1080:40,Fmt(L"hug-%s.png",e).c_str(),wall);
-        }
-        shoot(Kind::Settings,980,700,L"bar-options.png",wall);
-        SS.page=int(Navigation(true).size())-2;
-        shoot(Kind::Settings,980,700,L"profiles.png",wall);
-        SS.page=7;
-        shoot(Kind::Settings,980,700,L"explorer.png",wall);
-        int testIndex=0;
-        for(auto palette:{L"amoled",L"crimson",L"forest",L"monochrome",L"ocean",L"orchid",L"rose",L"sunset",L"teal"}){
-            if(FolderChoice(palette,true)!=testIndex)return 91;
-            HICON h=FolderArt(testIndex++,48);
-            if(!h)return 92;
-            DestroyIcon(h);
-        }
-        if(FolderChoice(L"ocean",false)!=-1)return 93;
-        SS.page=1;SS.open=false;C=saved;
-        if(!ImportProfile(R"({"format":"pebble-shell/1","monitorRows":"5","preferredLayout.1":"2","barEdge":"right","autoHideBar":"1","barOrder":"A|BCDEFGH|IJ"})",true) ||
-           MonitorRows()!=5)return 80;
-        if(SavedLayout(L"1")!=2)return 83;
-        if(!C.autoHide || Dock()!=3)return 84;
-        if(ImportProfile(R"({"format":"pebble-shell/1","barEdge":"left","action":"run"})",true) || Dock()!=3)return 81;
-        if(!ImportProfile(backup,true) || C.edge!=saved.edge || MonitorRows()!=1 || SavedLayout(L"1")!=0)return 82;
-        C=saved;
-        for (int pct:{100,90,80,70}) {
-            C.barScale=pct;
-            C.panelScale=pct;
-            C.popupScale=100;
-            C.barHeight=40;
-            if (BarPixels(96)!=pct*40/100 || BarPixels(144)!=pct*60/100) return 31;
-            shoot(Kind::Bar,1366,BarPixels(96),Fmt(L"bar-%d.png",pct).c_str(),wall);
-            S.popKind=PopKind::AiUsagePanel;
-            aiPopup=0;
-            shoot(Kind::Popup,int(std::lround(276*PopupZoom())),int(std::lround(188*PopupZoom())),
-                  Fmt(L"panel-%d.png",pct).c_str(),wall);
-            S.popKind=PopKind::None;
-            S.sidebarOpen=true;
-            shoot(Kind::Sidebar,int(std::ceil((C.sidebarWidth+16)*PanelScale())),int(1040*PanelScale()),
-                  Fmt(L"sidebar-%d.png",pct).c_str(),wall);
-            S.sidebarOpen=false;
-        }
-        SS.open=true; SS.page=1;
-        C.barScale=90; C.panelScale=80;
-        shoot(Kind::Settings,980,700,L"scales.png",wall);
-        SS.open=false; C=saved;
-        for (int height:{28,52,64}) {
-            C.barHeight=height;
-            shoot(Kind::Bar,1366,BarPixels(96),Fmt(L"height-%d.png",height).c_str(),wall);
-        }
-        C=saved;
-#endif
-        miniTasks.clear();
-        shoot(Kind::Bar,1920,(int)(Hb()+BarMargin()*2),L"floating-empty.png",wall);
-        miniMode=false;
-    }
-#ifdef WP_TEST_DLL
-    return 0;
-#endif
-    shoot(Kind::Bar, 1920, (int)(Hb() + BarMargin() * 2), L"bar.png", wall);
-    {  // every bar button, a running stopwatch by the clock and do not disturb on
-        SB.swRunning = true;
-        SB.swStart = NowMs() - 754000;
-        g_dnd = true;
-        shoot(Kind::Bar, 1920, (int)(Hb() + BarMargin() * 2), L"bar-tools.png", wall);
-        SB.swRunning = false;
-        g_dnd = false;
-    }
-    auto original = C;
-    for (auto style : {L"transparent",L"simplePills",L"pills"}) {
-        C.barStyle=style;
-        shoot(Kind::Bar,1920,(int)Hb(),Fmt(L"%s.png",style).c_str(),wall);
-    }
-    C.showPicker=C.showScreenshot=false;
-    shoot(Kind::Bar,1920,(int)Hb(),L"theme-only.png",wall);
-    C=original;
-    {  // a second monitor with the simple bar
-        auto mons = g_mons;
-        g_mons.resize(2, g_mons[0]);
-        C.mainMonitor = L"2";
-        C.secondaryBar = L"simple";
-        shoot(Kind::Bar, 1920, (int)(Hb() + BarMargin() * 2), L"bar-simple.png", wall);
-        g_mons = mons;
-        C = original;
-    }
-    for (int c = 0; c < 4; c++) {
-        Surface cs;
-        cs.kind = Kind::Corner;
-        cs.mon = c;
-        cs.dpi = 96;
-        cs.pw = cs.ph = 23;
-        cs.shown = true;
-        Resize(cs, 23, 23);
-        Shot(cs, (out + Fmt(L"\\corner%d.png", c)).c_str(), Hex(L"#ff00ff"));
-        ReleaseTarget(cs);
-    }
-    S.popKind = PopKind::Resources;
-    shoot(Kind::Popup, (int)PopupSize(S.popKind).width + 20, (int)PopupSize(S.popKind).height + 20, L"popup-resources.png", wall);
-    S.popKind = PopKind::Media;
-    shoot(Kind::Popup, 460, 180, L"popup-media.png", wall);
-    S.popKind = PopKind::Clock;
-    shoot(Kind::Popup, 280, 116, L"popup-clock.png", wall);
-    S.popKind = PopKind::Clipboard;
-    g_clips.clear();
-    for (auto t : {L"git commit -m \"bar buttons\"", L"https://github.com/end-4/dots-hyprland", L"Pinned: the address for the meeting, Friday 14:00, second floor", L"Merhaba, akşam görüşelim mi?"}) {
-        ClipItem c;
-        c.id = ++g_clipSeq;
-        c.text = t;
-        g_clips.push_back(c);
-    }
-    g_clips[2].pinned = true;
-    shoot(Kind::Popup, (int)PopupSize(S.popKind).width + 20, (int)PopupSize(S.popKind).height + 20, L"popup-clipboard.png", wall);
-    g_clips.clear();
-    S.popKind = PopKind::Calculator;
-    CP.expr = L"128*3-24/4";
-    shoot(Kind::Popup, (int)PopupSize(S.popKind).width + 20, (int)PopupSize(S.popKind).height + 20, L"popup-calc.png", wall);
-    CP = {};
-    g_osdKind = 0;
-    g_osdUntil = NowMs() + 100000;
-    shoot(Kind::Osd, 200, 70, L"osd.png", wall);
-    S.sidebarOpen = true;
-    S.sidebarMon = 0;
-    shoot(Kind::Sidebar, 480, 1040, L"sidebar.png", wall);
-    {  // volume at 100 % (one icon only) and the output device list
-        float vol = g_audio.volume;
-        g_audio.volume = 1;
-        SB.devicesOpen = true;
-        SB.devices = {{L"a", L"Speakers (Realtek(R) Audio)", true}, {L"b", L"Headphones (WH-1000XM4)", false}};
-        shoot(Kind::Sidebar, 480, 1040, L"sidebar-devices.png", wall);
-        g_osdKind = 0;
-        shoot(Kind::Sidebar, 480, 1040, L"devices-click.png", wall);
-        fwprintf(stderr, L"DEVCLICK osdKind=%d text=%ls\n", g_osdKind, g_osdText.c_str());
-        SB.devicesOpen = false;
-        SnapAnim(Key("sb-devices"), 0);
-        SB.devices.clear();
-        g_audio.volume = vol;
-    }
-    {  // a notification dragged 160 px to the left: it follows and fades
-        shoot(Kind::Sidebar, 480, 1040, L"note-drag.png", wall);
-    }
-    SB.clearing = S.notes;
-    SB.clearStart = NowMs()-195;
-    shoot(Kind::Sidebar,480,1040,L"clear-slide.png",wall);
-    SB.clearing.clear();
-    SB.tab = 1;
-    g_todos = {{L"Short task"}, {L"With a sufficiently long task, this text should wrap over three lines before showing the arrow. More detail follows here so the last part stays hidden until the row expands."}};
-    shoot(Kind::Sidebar, 480, 1040, L"todo.png", wall);
-    g_todos.back().expanded = true;
-    shoot(Kind::Sidebar, 480, 1040, L"todo-open.png", wall);
-    if (argc <= 2) {
-        shoot(Kind::Sidebar,480,1040,L"todo-swipe.png",wall);
-        shoot(Kind::Sidebar,480,1040,L"todo-release.png",wall);
-        if (g_todos.size()!=1 || g_todos.front().text==L"Short task") return 13;
-        for(int j=0;j<15;j++) g_todos.push_back({Fmt(L"Task %d",j+1)});
-        shoot(Kind::Sidebar,480,1040,L"todo-scroll.png",wall,215,780);
-        if (SB.taskScroll[0]<=0) return 15;
-        for(int j=0;j<15;j++) S.notes.push_back({uint32_t(80+j),Fmt(L"Item %d",j+1),L"Reminder",L"Sample",L"",nowT});
-        shoot(Kind::Sidebar,480,1040,L"notes-scroll.png",wall,215,430);
-        if (SB.scroll<=0) return 16;
-    }
-    {
-        HICON hi = LoadIconW(nullptr, IDI_APPLICATION), hw = LoadIconW(nullptr, IDI_WARNING), hq = LoadIconW(nullptr, IDI_INFORMATION);
-        g_tray = {{nullptr, 1, 0, 4, hi}, {nullptr, 2, 0, 4, hw}, {nullptr, 3, 0, 4, hq}, {nullptr, 4, 0, 4, hi}};
-        // Exercise a real drag release, then simulate a restart with a new icon ID.
-        Surface drag{};
-        drag.dpi=96; drag.ph=40; drag.traySplit=100;
-        g_tray[0].identity=L"sample|1";
-        drag.trayHits.push_back({R(40,5,26,26),g_tray[0].identity});
-        drag.in.px=50; drag.in.py=18; drag.in.cx=120; drag.in.cy=18; drag.in.click=true;
-        HandleTrayDrag(drag);
-        if (trayPins.size()!=1 || drag.in.click) return 11;
-        g_tray[0].identity=L"sample|27";
-        g_tray[0].pin.clear();
-        MatchTrayPins(g_tray);
-        if (g_tray[0].pin!=L"sample|1") return 12;
-        auto previousStyle = C.barStyle;
-        C.barStyle = L"pills";
-        g_tray[1].identity = g_tray[1].pin = L"second|2";
-        trayPins.push_back(g_tray[1].pin);
-        shoot(Kind::Bar,1920,(int)Hb(),L"modern-tray.png",wall);
-        trayPins.pop_back();
-        g_tray[1].pin.clear();
-        C.barStyle = previousStyle;
-        shoot(Kind::Bar, 1920, (int)(Hb()+BarMargin()*2), L"bar-pinned.png",wall);
-        g_trayOpen = true;
-        shoot(Kind::Bar, 1920, (int)(Hb() + BarMargin() * 2), L"bar-tray.png", wall);
-        g_trayOpen = false;
-        drag.trayHits.push_back({R(110,5,26,26),g_tray[0].identity});
-        drag.in.px=120; drag.in.cx=50; drag.in.click=true;
-        HandleTrayDrag(drag);
-        if (!trayPins.empty() || !g_tray[0].pin.empty()) return 14;
-        g_ov = {{0, 1, false, {}}, {1, 2, true, {{nullptr, {0, 0, 960, 1080}}, {nullptr, {960, 0, 1920, 1080}}}}, {2, 3, false, {{nullptr, {100, 100, 1820, 980}}}}, {3, 4, false, {}}, {4, 5, false, {}}, {5, 6, false, {}}, {6, 7, false, {}}};
-    }
-    S.overviewOpen = true;
-    S.overviewMon = 0;
-    shoot(Kind::Overview, 1920, 1080, L"overview.png", wall);
-    OV.query=L"test";
-    for (int j=1;j<=30;j++) g_apps.push_back({Fmt(L"Test %d",j),L"",L"test"});
-    shoot(Kind::Overview,1280,720,L"search-scroll.png",wall,620,88);
-    if (OV.first!=9 || OV.selected!=9) return 17;
-    {  // the search field with part of its text selected (shared text editor)
-        OV.query = L"visual studio";
-        auto& e = EditOf(OV.query);
-        e.anchor = 0;
-        e.caret = 6;
-        e.changed = NowMs();
-        shoot(Kind::Overview, 1280, 720, L"search-select.png", wall);
-        AM.items = {{1, L"Aç", L"open"}, {2, L"Yönetici olarak çalıştır", L"runas"}, {3, L"Dosya konumunu aç", L"openfilelocation"}, {4, L"Başlangıca sabitle", L"pintostartscreen"}, {5, L"Kaldır", L"uninstall"}};
-        AM.open = true;
-        AM.at = {560, 150};
-        shoot(Kind::Overview, 1280, 720, L"search-menu.png", wall);
-        CloseAppMenu();
-        OV.query = L"test";
-    }
-    S.sessionOpen = true;
-    shoot(Kind::Session, 1920, 1080, L"session.png", wall);
-    SS.open = true;
-    for (int pg = 0; pg < 3; pg++) {
-        SS.page = pg;
-        shoot(Kind::Settings, 980, pg ? 1800 : 700, Fmt(L"settings%d.png", pg).c_str(), wall);  // Bar and Interface in full
-    }
-    for (auto [k, v] : std::initializer_list<std::pair<const wchar_t*, const wchar_t*>>{
-             {L"shortcuts[0].combo", L"Win+Q"}, {L"shortcuts[0].action", L"close"}, {L"shortcuts[1].combo", L"Win+H"},
-             {L"shortcuts[1].action", L"focus-left"}, {L"shortcuts[2].combo", L"Win+L"}, {L"shortcuts[2].action", L"focus-right"},
-             {L"shortcuts[3].combo", L"Win+1"}, {L"shortcuts[3].action", L"focus-workspace"}, {L"innerGap", L"10"},
-             {L"outerGap", L"10"}, {L"focusBorders", L"1"}, {L"activeBorderColor", L"#8dbcff"}, {L"fullscreenMode", L"autoHide"}})
-        g_testSettings[k] = v;
-    for (int pg = 3; pg < 5; pg++) {  // Tiling, Shortcuts
-        SS.page = pg;
-        shoot(Kind::Settings, 980, 1500, Fmt(L"settings%d.png", pg).c_str(), wall);
-    }
-    return 0;
 }
 
 #endif
