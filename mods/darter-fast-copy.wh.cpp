@@ -29,6 +29,7 @@ Explorer copies one file at a time. This mod copies like Darter does:
   Windows cache and its space is reserved up front. The block size and the
   number of readers follow the disks (SSD or hard disk, one disk or two).
 - Explorer's normal copy window is used, with the speed graph, Pause and Cancel.
+  On Windows 10 it is the simpler progress window, without the graph.
   Pause takes effect within a block (8 to 64 MB) on big files, and when the
   current file is done on smaller ones.
 
@@ -2005,11 +2006,42 @@ class StatusSink : public IUnknown {
 
 using CreateDataProvider_t = HRESULT(STDMETHODCALLTYPE*)(REFIID, void**);
 
+// The threads of the copy windows, which close a little after their copies.
+// Wh_ModUninit waits for them: they run this module's code.
+SRWLOCK g_windowThreadsLock = SRWLOCK_INIT;
+std::vector<HANDLE> g_windowThreads;
+
+void WaitForWindowThreads() {
+    std::vector<HANDLE> threads;
+    {
+        SrwGuard g(&g_windowThreadsLock);
+        threads.swap(g_windowThreads);
+    }
+    for (HANDLE t : threads) {
+        WaitForSingleObject(t, INFINITE);
+        CloseHandle(t);
+    }
+}
+
+bool IsWindows11() {
+    static const bool is = [] {
+        auto get = (LONG(WINAPI*)(OSVERSIONINFOW*))GetProcAddress(
+            GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
+        OSVERSIONINFOW v = {};
+        v.dwOSVersionInfoSize = sizeof(v);
+        return get && get(&v) == 0 &&
+               (v.dwMajorVersion > 10 || (v.dwMajorVersion == 10 && v.dwBuildNumber >= 22000));
+    }();
+    return is;
+}
+
 class ModernWindow : public CopyWindow {
    public:
-    // False where this Windows has no such window, or where another mod asks
-    // for the old one (that is the function such mods hook).
+    // Only on Windows 11: the interfaces are undocumented and were not tried
+    // on Windows 10. Also false where this Windows has no such window, or where
+    // another mod asks for the old one (that is the function such mods hook).
     static bool Available() {
+        if (!IsWindows11()) return false;
         HMODULE shell = GetModuleHandleW(L"shell32.dll");
         if (!shell || !GetProcAddress(shell, "SHELL32_CreateDefaultOperationDataProvider"))
             return false;
@@ -2024,7 +2056,8 @@ class ModernWindow : public CopyWindow {
         link_->from = ParentOf(items.front().src);
         link_->to = items.front().destFolder;
         link_->quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        link_->failed = !link_->quit || !StartWindow(link_);
+        // Only ever set: the thread may have set it by now.
+        if (!link_->quit || !StartWindow(link_)) link_->failed = true;
     }
     // The window fades out by itself; the copy does not wait for that.
     ~ModernWindow() override {
@@ -2074,44 +2107,33 @@ class ModernWindow : public CopyWindow {
     }
 
     // The window has its own thread, like Explorer's: it stays responsive
-    // whatever the copying thread is busy with. The thread keeps this module
-    // loaded until it is done, also when the mod is turned off meanwhile.
-    struct Start {
-        std::shared_ptr<Link> link;
-        HMODULE module = nullptr;
-    };
+    // whatever the copying thread is busy with.
     static bool StartWindow(const std::shared_ptr<Link>& link) {
-        auto start = std::make_unique<Start>();
-        start->link = link;
-        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                                reinterpret_cast<PCWSTR>(&Thread), &start->module))
-            return false;
-        HMODULE module = start->module;
-        HANDLE t = CreateThread(nullptr, 0, Thread, start.get(), CREATE_SUSPENDED, nullptr);
-        if (!t) {
-            FreeLibrary(module);
-            return false;
-        }
-        start.release();  // the thread's now
+        auto arg = std::make_unique<std::shared_ptr<Link>>(link);
+        HANDLE t = CreateThread(nullptr, 0, Thread, arg.get(), CREATE_SUSPENDED, nullptr);
+        if (!t) return false;
+        arg.release();  // the thread's now
         // Ahead of the workers, or it opens late and stutters on a busy machine.
         SetThreadPriority(t, THREAD_PRIORITY_ABOVE_NORMAL);
         ResumeThread(t);
-        CloseHandle(t);
+        SrwGuard g(&g_windowThreadsLock);
+        std::erase_if(g_windowThreads, [](HANDLE h) {
+            if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+            CloseHandle(h);  // ended
+            return true;
+        });
+        g_windowThreads.push_back(t);
         return true;
     }
     static DWORD WINAPI Thread(void* p) {
-        HMODULE module;
-        {
-            std::unique_ptr<Start> start(static_cast<Start*>(p));
-            module = start->module;
-            if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
-                Tile(*start->link).Main();
-                CoUninitialize();
-            } else {
-                start->link->failed = true;
-            }
+        std::unique_ptr<std::shared_ptr<Link>> link(static_cast<std::shared_ptr<Link>*>(p));
+        if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+            Tile(**link).Main();
+            CoUninitialize();
+        } else {
+            (*link)->failed = true;
         }
-        FreeLibraryAndExitThread(module, 0);
+        return 0;
     }
 
     // The window's side. Only used on its thread.
@@ -2168,6 +2190,8 @@ class ModernWindow : public CopyWindow {
                 hr = CoCreateInstance(kStatusService, nullptr, CLSCTX_INPROC_SERVER,
                                       kIOperationStatusService, (void**)&service_);
             if (SUCCEEDED(hr))
+                // The second argument is the operation's FOF_ flags, which
+                // Windows' own copy passes on from SetOperationFlags.
                 hr = service_->RegisterOperationTile(link_.owner, FOF_NOCONFIRMMKDIR, 0, 0,
                                                      reader_, kIOperationStatusTile,
                                                      (void**)&tile_);
@@ -2680,6 +2704,8 @@ void Wh_ModBeforeUninit() {
 void Wh_ModUninit() {
     // A running file operation finishes first: it returns into this module.
     while (g_inHook > 0) Sleep(100);
+    // Every copy has ended, so each copy window has been told to close.
+    WaitForWindowThreads();
     SrwGuard g(&g_lock);
     for (auto& p : g_ops) ReleaseSinks(p.second);
     g_ops.clear();
