@@ -2044,6 +2044,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c9c0c38976a6e4a80c17e66ff6fe92cf6695e8b2/mods/lagoon-island-for-windows.wh.cpp"
       }
     },
+    "liquid-glass-cursor": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798031372617,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798031372617,
+        "users": 0
+      },
+      "metadata": {
+        "author": "DongYoung",
+        "compilerOptions": "-lgdi32 -luser32 -luuid -lruntimeobject -lole32 -loleaut32 -lshell32",
+        "description": "Native Liquid Glass with an iPhone-inspired outline, ring-only loading and smooth link sizing.",
+        "github": "https://github.com/dongyoung-1124",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Liquid Glass Style Cursor",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9077",
+      "source": {
+        "sha256": "a34e30a49c98e3438a485d5a6ed26c03526cc94852e80f359c206736d99014d2",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b35f9db7a0ab30d1516e2f1b1e8abc981a3b3606/mods/liquid-glass-cursor.wh.cpp"
+      }
+    },
     "lock-screen-all-monitors": {
       "details": {
         "defaultSorting": 0,
@@ -4130,7 +4158,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797271807951,
+        "updated": 1798031372617,
         "users": 2
       },
       "metadata": {
@@ -4147,12 +4175,12 @@
         ],
         "license": "MIT",
         "name": "Vision Glass Taskbar Player",
-        "version": "3.2.0"
+        "version": "3.3.0"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8750",
       "source": {
-        "sha256": "1dd9fcfdd4f9973dce8b855e72c85012d8b2eea6189b9b17589e0c6e6616be00",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3805bb5f95d2f07baf01989cbb426286c69c0caf/mods/vision-glass-taskbar-player.wh.cpp"
+        "sha256": "4d3a4b137fdea3d843e8d8498d588ad9ededfd29fc8ea554b12bd86327180071",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6b09831757ae7d29e443fbe49838393031ffdf90/mods/vision-glass-taskbar-player.wh.cpp"
       }
     },
     "wallpaper-manager": {

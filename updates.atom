@@ -2,12 +2,28 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-23T12:02:15.000Z</updated>
+    <updated>2026-12-23T13:04:31.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Desktop Clock & Weather 1.1.1]]></title>
+        <id>https://windhawk.net/mods/desktop-clock-weather#e4a4c4d9ab2d196fbbefd4642ba4dff5d6bedc7c</id>
+        <link href="https://windhawk.net/mods/desktop-clock-weather"/>
+        <updated>2026-12-23T13:04:31.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The widget is now displayed on Windows 11 24H2 and later.</li>
+<li>&quot;Adjust font color to wallpaper&quot; now takes the background panel into account.</li>
+<li>Updated screenshots in the README.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DineroOne</name>
+            <uri>https://github.com/DineroOne</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Darter Fast Copy 1.0.0]]></title>
         <id>https://windhawk.net/mods/darter-fast-copy#08b554a1562d988f7e9a3ceaf6e7d07ba6182145</id>
@@ -987,23 +1003,6 @@ Start-Process &quot;$env:windir\SystemApps\Microsoft.Windows.StartMenuExperience
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Floating Taskbar 2.2.1]]></title>
-        <id>https://windhawk.net/mods/floating-taskbar#07b9458e6f64782f7150d9d00c9b244da45ace56</id>
-        <link href="https://windhawk.net/mods/floating-taskbar"/>
-        <updated>2026-12-22T17:04:11.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Improve minimize and restore animation target matching using AppUserModelID, process executable identity, and sanitized title matching, and fix monitor lookup when restoring minimized windows.</li>
-<li>Keep the system tray overflow flyout anchored above the tray chevron when tray apps exit or the flyout resizes.</li>
-<li>Hide taskbar app button highlight boxes while preserving system tray hover highlights.</li>
-<li>Fix re-entrancy, mutex deadlock risks, unload race conditions, mixed-DPI hover radius calculation, and hot-path hook overhead.</li>
-</ul>
-]]></content>
-        <author>
-            <name>chaochenzhudian</name>
-            <uri>https://github.com/chaochenzhudian</uri>
         </author>
     </entry>
 </feed>

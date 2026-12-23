@@ -5438,12 +5438,12 @@
         "ratingUsers": 13,
         "reviews": 0,
         "trendingSorting": 1.9492228537881038,
-        "updated": 1795802613000,
+        "updated": 1798031071000,
         "users": 150
       },
       "metadata": {
         "author": "DineroOne",
-        "compilerOptions": "-lgdi32 -lgdiplus -lwinhttp -luser32 -ladvapi32",
+        "compilerOptions": "-lgdi32 -lgdiplus -lwinhttp -luser32 -ladvapi32 -ld3d11 -ldcomp",
         "description": "Time, weekday, date and weekly weather on the desktop - behind icons, not clickable",
         "github": "https://github.com/DineroOne",
         "include": [
@@ -5451,7 +5451,7 @@
         ],
         "license": "MIT",
         "name": "Desktop Clock & Weather",
-        "version": "1.0.8"
+        "version": "1.1.1"
       }
     },
     "desktop-disk-icon": {
