@@ -29,13 +29,27 @@ DPI), without changing the Windows display language, system locale, or registry.
 
 ## Tested Environment
 - **OS**: Windows 11 26H2 (Simplified Chinese)
-- **App**: Petrel 2020
+- **App**: Petrel 2022
 
 ## Usage
 1. Enable this mod (works **out of the box** — no settings changes required).
 2. Fully close and restart **Petrel** so `.NET` / Win32 picks up the new default
    font at startup (restarting Petrel is also required after changing settings
    or disabling the mod).
+
+## Before & After
+
+### Dialog panel (`Import multiple well paths`)
+
+| Before (SimSun 9pt) | After (Microsoft Sans Serif 8pt) |
+| --- | --- |
+| ![Before - Dialog panel](https://raw.githubusercontent.com/mengwangjingan/petrel-english-default-font/main/images/before-dialog.png) | ![After - Dialog panel](https://raw.githubusercontent.com/mengwangjingan/petrel-english-default-font/main/images/after-dialog.png) |
+
+### Sidebar panels (`Input` / `Models`)
+
+| Before (SimSun 9pt) | After (Microsoft Sans Serif 8pt) |
+| --- | --- |
+| ![Before - Sidebar panels](https://raw.githubusercontent.com/mengwangjingan/petrel-english-default-font/main/images/before-panel.png) | ![After - Sidebar panels](https://raw.githubusercontent.com/mengwangjingan/petrel-english-default-font/main/images/after-panel.png) |
 
 ---
 
@@ -45,9 +59,11 @@ DPI), without changing the Windows display language, system locale, or registry.
 
 本模组**仅针对 `Petrel.exe` 单进程**拦截 `GetStockObject(DEFAULT_GUI_FONT)` 与 `DeleteObject`，将默认 GUI 字体替换为英文版 Windows 标准字体（**Microsoft Sans Serif 8pt**，并按系统缩放比例自动适配 100% / 125% / 150% / 200% DPI），无需切换 Windows 显示语言、无需安装英文语言包，也无需修改注册表或系统区域设置。
 
+上方 **Before & After** 展示了导入对话框和侧边栏的效果对比，左图为启用前，右图为启用后。
+
 ## 测试环境
 - **操作系统**：Windows 11 26H2（简体中文）
-- **软件版本**：Petrel 2020
+- **软件版本**：Petrel 2022
 
 ## 使用说明
 1. 启用本模组即可，**开箱即用，无需修改任何默认配置参数**。
