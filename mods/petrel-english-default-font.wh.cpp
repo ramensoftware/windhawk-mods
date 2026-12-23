@@ -34,7 +34,8 @@ DPI), without changing the Windows display language, system locale, or registry.
 ## Usage
 1. Enable this mod (works **out of the box** — no settings changes required).
 2. Fully close and restart **Petrel** so `.NET` / Win32 picks up the new default
-   font at startup.
+   font at startup (restarting Petrel is also required after changing settings
+   or disabling the mod).
 
 ---
 
@@ -50,7 +51,7 @@ DPI), without changing the Windows display language, system locale, or registry.
 
 ## 使用说明
 1. 启用本模组即可，**开箱即用，无需修改任何默认配置参数**。
-2. **完全退出并重新启动 Petrel** 后生效。
+2. **完全退出并重新启动 Petrel** 后生效（修改设置或停用模组后同样需要重启 Petrel）。
 */
 // ==/WindhawkModReadme==
 
@@ -64,20 +65,21 @@ DPI), without changing the Windows display language, system locale, or registry.
 - fontSizePt: 8
   $name: Font size (pt)
   $name:zh-CN: 字号（pt）
-  $description: "English Windows default is 8 (-11px at 96 DPI / 8.25pt in .NET, -21px at 192 DPI). Set to 0 to keep the original height."
-  $description:zh-CN: "英文版 Windows 默认值为 8（96 DPI 下为 -11px / .NET 中为 8.25pt，192 DPI 下为 -21px）。填 0 表示保留系统原始高度。"
+  $description: "Scales relative to the 9pt Simplified Chinese Windows stock font (8 gives -11px at 96 DPI / 8.25pt in .NET, -21px at 192 DPI; on non-9pt locales such as English 8pt, a value of 8 scales slightly smaller). Set to 0 to keep the original height."
+  $description:zh-CN: "基于简体中文 Windows 默认的 9pt 宋体按比例换算（默认 8 对应英文 Windows 标准：96 DPI 下 -11px / .NET 中 8.25pt，192 DPI 下 -21px；在非 9pt 系统区域下会略微偏小）。填 0 表示保留系统原始高度。"
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <windhawk_utils.h>
 #include <atomic>
 #include <cwchar>
 #include <mutex>
 #include <string>
 #include <vector>
 
-using GetStockObject_t = HGDIOBJ(WINAPI*)(int);
-using DeleteObject_t = BOOL(WINAPI*)(HGDIOBJ);
+using GetStockObject_t = decltype(&GetStockObject);
+using DeleteObject_t = decltype(&DeleteObject);
 
 static GetStockObject_t pOrig_GetStockObject_Gdi32 = nullptr;
 static GetStockObject_t pOrig_GetStockObject_Full = nullptr;
@@ -93,13 +95,9 @@ static std::atomic<int> g_cachedOrigHeight{0};
 static std::atomic<bool> g_hasRetiredFonts{false};
 
 static void LoadSettings() {
-    std::wstring name = L"Microsoft Sans Serif";
-    if (PCWSTR raw = Wh_GetStringSetting(L"fontName")) {
-        if (raw[0]) {
-            name = raw;
-        }
-        Wh_FreeStringSetting(raw);
-    }
+    WindhawkUtils::StringSetting raw =
+        WindhawkUtils::StringSetting::make(L"fontName");
+    std::wstring name = *raw.get() ? raw.get() : L"Microsoft Sans Serif";
     int sizePt = Wh_GetIntSetting(L"fontSizePt");
 
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -200,16 +198,29 @@ BOOL Wh_ModInit() {
     HMODULE hGdi32 = GetModuleHandleW(L"gdi32.dll");
     HMODULE hFull = GetModuleHandleW(L"gdi32full.dll");
 
-    void* pGdi32 = hGdi32 ? (void*)GetProcAddress(hGdi32, "GetStockObject") : nullptr;
-    void* pFull = hFull ? (void*)GetProcAddress(hFull, "GetStockObject") : nullptr;
-    if (pGdi32) {
-        Wh_SetFunctionHook(pGdi32, (void*)Hook_GetStockObject_Gdi32, (void**)&pOrig_GetStockObject_Gdi32);
+    auto pGdi32 = hGdi32 ? reinterpret_cast<GetStockObject_t>(
+                               GetProcAddress(hGdi32, "GetStockObject"))
+                         : nullptr;
+    auto pFull = hFull ? reinterpret_cast<GetStockObject_t>(
+                             GetProcAddress(hFull, "GetStockObject"))
+                       : nullptr;
+    auto pDel = hGdi32 ? reinterpret_cast<DeleteObject_t>(
+                             GetProcAddress(hGdi32, "DeleteObject"))
+                       : nullptr;
+
+    if (!pGdi32 || !WindhawkUtils::SetFunctionHook(
+                       pGdi32, Hook_GetStockObject_Gdi32,
+                       &pOrig_GetStockObject_Gdi32)) {
+        Wh_Log(L"Failed to hook gdi32!GetStockObject");
     }
-    if (pFull && pFull != pGdi32) {
-        Wh_SetFunctionHook(pFull, (void*)Hook_GetStockObject_Full, (void**)&pOrig_GetStockObject_Full);
+    if (pFull && pFull != pGdi32 &&
+        !WindhawkUtils::SetFunctionHook(pFull, Hook_GetStockObject_Full,
+                                        &pOrig_GetStockObject_Full)) {
+        Wh_Log(L"Failed to hook gdi32full!GetStockObject");
     }
-    if (void* pDel = hGdi32 ? (void*)GetProcAddress(hGdi32, "DeleteObject") : nullptr) {
-        Wh_SetFunctionHook(pDel, (void*)Hook_DeleteObject, (void**)&pOrig_DeleteObject);
+    if (!pDel || !WindhawkUtils::SetFunctionHook(pDel, Hook_DeleteObject,
+                                                 &pOrig_DeleteObject)) {
+        Wh_Log(L"Failed to hook gdi32!DeleteObject");
     }
     return TRUE;
 }
@@ -221,14 +232,16 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
-    DeleteObject_t delFn = pOrig_DeleteObject ? pOrig_DeleteObject : DeleteObject;
+    std::vector<HFONT> retired;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        retired.swap(g_retiredFonts);
+        g_hasRetiredFonts.store(false, std::memory_order_release);
+    }
     if (HFONT cur = g_customFont.exchange(nullptr, std::memory_order_acq_rel)) {
-        delFn(cur);
+        DeleteObject(cur);
     }
-    std::lock_guard<std::mutex> lock(g_mutex);
-    for (HFONT old : g_retiredFonts) {
-        delFn(old);
+    for (HFONT old : retired) {
+        DeleteObject(old);
     }
-    g_retiredFonts.clear();
-    g_hasRetiredFonts.store(false, std::memory_order_release);
 }
