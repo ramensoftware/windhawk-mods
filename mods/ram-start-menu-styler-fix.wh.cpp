@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix (larghezza fissa)
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.8.2
+// @version         1.8.3
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -549,6 +549,11 @@ from the **TranslucentTB** project.
   $name:it-IT: Ram larghezza Start (px)
   $description: Fixed Start width in XAML pixels. Recommended 650 for 6 columns.
   $description:it-IT: Larghezza Start fissa in pixel XAML. Consigliati 650 per 6 colonne.
+- ramStartHeight: 720
+  $name: Ram Start height (px, 0 = auto)
+  $name:it-IT: Ram altezza Start (px, 0 = automatica)
+  $description: Fixed Start height in XAML pixels, removes empty space below pinned apps. 0 leaves the Windows height.
+  $description:it-IT: Altezza Start fissa in pixel XAML, rimuove lo spazio vuoto sotto le app ancorate. 0 lascia l'altezza di Windows.
 - ramPinnedColumns: 6
   $name: Ram pinned columns
   $name:it-IT: Ram colonne ancorate
@@ -21340,9 +21345,13 @@ void RamAddFixedLayoutRules() {
 
     bool hideCompanion = Wh_GetIntSetting(L"ramHideCompanion") != 0;
 
-    Wh_Log(L"Ram fixed layout: width=%d columns=%d transparency=%d "
+    int height = Wh_GetIntSetting(L"ramStartHeight");
+    if (height != 0 && height < 560) height = 560;
+    if (height > 1000) height = 1000;
+
+    Wh_Log(L"Ram fixed layout: width=%d height=%d columns=%d transparency=%d "
            L"hideCompanion=%d redesigned=%d",
-           width, columns, transparency, hideCompanion ? 1 : 0,
+           width, height, columns, transparency, hideCompanion ? 1 : 0,
            g_isRedesignedStartMenu ? 1 : 0);
 
     std::wstring widthValue = std::to_wstring(width);
@@ -21356,17 +21365,48 @@ void RamAddFixedLayoutRules() {
         L"MaxWidth=" + widthValue,
     };
 
+    std::vector<std::wstring> fixedSize = fixedWidth;
+    if (height != 0) {
+        std::wstring heightValue = std::to_wstring(height);
+        fixedSize.push_back(L"Height=" + heightValue);
+        fixedSize.push_back(L"MinHeight=" + heightValue);
+        fixedSize.push_back(L"MaxHeight=" + heightValue);
+    }
+    std::vector<std::wstring> fitWidth = {
+        L"MaxWidth=" + widthValue,
+        L"HorizontalAlignment=Stretch",
+        L"Margin=0",
+    };
+
     // Redesigned Start (24H2 and later, including Insider 26300).
-    AddElementCustomizationRules(L"Grid#MainMenu", fixedWidth);
+    // Only the outer frame gets the fixed size: forcing the width on the
+    // inner content grids pushed the footer (user folders, power button)
+    // past the right edge, where it was clipped (fixed in 1.8.3).
+    AddElementCustomizationRules(L"Grid#MainMenu", fixedSize);
     AddElementCustomizationRules(L"Grid#FrameRoot", fixedMinMaxWidth);
     AddElementCustomizationRules(
-        L"Grid#MainMenu > Grid#MainContent", fixedWidth);
-    AddElementCustomizationRules(
-        L"Grid#MainMenu > Grid#MainContent > Grid", fixedWidth);
+        L"Grid#MainMenu > Grid#MainContent", fitWidth);
     AddElementCustomizationRules(
         L"StartMenu.StartBlendedFlexFrame > Grid#FrameRoot > "
         L"Grid#AnimationRoot > Grid#MainMenu",
-        fixedWidth);
+        fixedSize);
+
+    // Footer: keep the navigation pane inside the fixed width so the user
+    // folder icons and the power button stay fully visible.
+    AddElementCustomizationRules(
+        L"StartDocked.NavigationPaneView, "
+        L"StartDocked.NavigationPaneView > Grid#RootPanel, "
+        L"StartDocked.NavigationPaneView#NavigationPane > Grid#RootPanel",
+        fitWidth);
+    AddElementCustomizationRules(
+        L"StartDocked.PowerOptionsView, "
+        L"StartDocked.PowerOptionsView#PowerButton",
+        {L"Visibility=Visible", L"HorizontalAlignment=Right",
+         L"Margin=0,0,16,0"});
+    AddElementCustomizationRules(
+        L"StartDocked.AppListView#NavigationPanePlacesListView",
+        {L"Visibility=Visible", L"HorizontalAlignment=Right",
+         L"Margin=0"});
 
     // Classic Start fallbacks.
     AddElementCustomizationRules(L"StartDocked.StartSizingFrame",
