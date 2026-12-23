@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.13
+// @version         2.14
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -1170,42 +1170,49 @@ bool IsFullscreenWindow(HWND hwnd) {
 // (and dropped when the settings change).
 struct ProcessCacheEntry {
     bool excluded;
+    bool systemTool;
     uint32_t generation;
     ULONGLONG checkedAt;
 };
 std::unordered_map<DWORD, ProcessCacheEntry> g_processCache;
 
-bool IsProcessExcluded(DWORD pid) {
+// Looks the process up by its executable name: whether the user excluded it,
+// and whether it is one of the system tools covered by the "Show Border on
+// System Tools" setting. Executable names are cheap to match and, unlike window
+// class names, do not change between Windows versions. The answer is cached.
+void GetProcessFlags(DWORD pid, bool& excluded, bool& systemTool) {
     const ULONGLONG now = GetTickCount64();
     auto it = g_processCache.find(pid);
     if (it != g_processCache.end() && it->second.generation == g_settingsGeneration &&
         now - it->second.checkedAt < 30000) {
-        return it->second.excluded;
+        excluded = it->second.excluded;
+        systemTool = it->second.systemTool;
+        return;
     }
 
-    bool excluded = false;
-    if (!g_settings.excludedProcesses.empty()) {
-        HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-        if (hProc) {
-            std::wstring procPath(MAX_PATH, L'\0');
-            DWORD size = MAX_PATH;
-            if (QueryFullProcessImageNameW(hProc, 0, procPath.data(), &size)) {
-                procPath.resize(size);
-                size_t slash = procPath.find_last_of(L"\\/");
-                std::wstring exeName =
-                    slash == std::wstring::npos ? procPath : procPath.substr(slash + 1);
-                CharLowerBuffW(exeName.data(), (DWORD)exeName.size());
-                excluded = std::find(g_settings.excludedProcesses.begin(),
-                                     g_settings.excludedProcesses.end(),
-                                     exeName) != g_settings.excludedProcesses.end();
-            }
-            CloseHandle(hProc);
+    excluded = false;
+    systemTool = false;
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (hProc) {
+        std::wstring procPath(MAX_PATH, L'\0');
+        DWORD size = MAX_PATH;
+        if (QueryFullProcessImageNameW(hProc, 0, procPath.data(), &size)) {
+            procPath.resize(size);
+            size_t slash = procPath.find_last_of(L"\\/");
+            std::wstring exeName =
+                slash == std::wstring::npos ? procPath : procPath.substr(slash + 1);
+            CharLowerBuffW(exeName.data(), (DWORD)exeName.size());
+            excluded =
+                std::find(g_settings.excludedProcesses.begin(), g_settings.excludedProcesses.end(),
+                          exeName) != g_settings.excludedProcesses.end();
+            systemTool =
+                exeName == L"osk.exe" || exeName == L"magnify.exe" || exeName == L"taskmgr.exe";
         }
+        CloseHandle(hProc);
     }
 
     if (g_processCache.size() > 1024) g_processCache.clear();
-    g_processCache[pid] = {excluded, g_settingsGeneration, now};
-    return excluded;
+    g_processCache[pid] = {excluded, systemTool, g_settingsGeneration, now};
 }
 
 bool IsWindowIgnored(HWND hwnd) {
@@ -1235,6 +1242,34 @@ bool IsWindowIgnored(HWND hwnd) {
 
     LONG style = GetWindowLongW(hwnd, GWL_STYLE);
     LONG exStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    bool processExcluded = false;
+    bool systemToolProcess = false;
+    if (pid != 0) GetProcessFlags(pid, processExcluded, systemToolProcess);
+    if (processExcluded) return true;
+    if (systemToolProcess) {
+        // The on-screen keyboard, the Magnifier toolbar and Task Manager use
+        // popup, tool-window and no-activate styles that would normally make the
+        // mod skip them.
+        if (!g_settings.showOnSystemTools || (style & WS_CHILD) || isFullscreen()) return true;
+        RECT toolRect;
+        if (!GetWindowRect(hwnd, &toolRect) || toolRect.right - toolRect.left < 60 ||
+            toolRect.bottom - toolRect.top < 40) {
+            return true;
+        }
+        static HWND lastLogged = nullptr;
+        if (lastLogged != hwnd) {
+            lastLogged = hwnd;
+            wchar_t cls[64] = {};
+            GetClassNameW(hwnd, cls, 64);
+            Wh_Log(L"System tool window: class %s, style %08X, ex style %08X", cls, (unsigned)style,
+                   (unsigned)exStyle);
+        }
+        return false;
+    }
+
     if ((exStyle & WS_EX_TOOLWINDOW) || (style & WS_CHILD)) {
         return true;
     }
@@ -1284,12 +1319,6 @@ bool IsWindowIgnored(HWND hwnd) {
     // Picture-in-picture windows are recognised by their exact title, so that
     // for example a page whose title merely contains these words keeps its border.
     if (title == L"Picture-in-Picture" || title == L"Picture in picture") {
-        return true;
-    }
-
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    if (pid != 0 && IsProcessExcluded(pid)) {
         return true;
     }
 
