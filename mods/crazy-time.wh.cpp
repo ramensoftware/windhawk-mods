@@ -4,7 +4,7 @@
 // @name:pt-BR      Crazy Time
 // @description     Schedule shutdown, sleep or hibernate from a tray icon, with warnings and weekly repeats.
 // @description:pt-BR Agende desligar, suspender ou hibernar pelo ícone da barra, com avisos e repetição semanal.
-// @version         0.7.0
+// @version         0.7.1
 // @author          caikx11
 // @github          https://github.com/caikx11
 // @license         MIT
@@ -34,7 +34,8 @@ notification area. Português abaixo.
 - Schedule an action **by duration** (1 minute to 7 days), at a **date and time**,
   or **repeating on chosen weekdays**.
 - Keep several schedules at once: edit, pause, cancel one occurrence,
-  postpone it by 10 minutes, or delete.
+  add more time (10 min, 30 min, 1 h or 2 h), or delete. Adding a schedule never
+  replaces an existing one, so you are asked to confirm when another is active.
 - Countdown warnings at 30, 15, 10, 5 and 1 minute, with optional sound.
 - Schedules at the same instant are detected and refused.
 - Optional per-schedule "force apps to close" (shutdown only), off by default,
@@ -1213,7 +1214,11 @@ inline constexpr auto edit = L"Editar";
 inline constexpr auto pause = L"Pausar";
 inline constexpr auto resume = L"Reativar";
 inline constexpr auto erase = L"Excluir";
-inline constexpr auto postpone = L"Adiar 10 min";
+inline constexpr auto postpone = L"Mais tempo…";
+inline constexpr const wchar_t* more_time_items[] = {L"+ 10 minutos", L"+ 30 minutos", L"+ 1 hora", L"+ 2 horas"};
+inline constexpr auto add_extra_title = L"Já existe um agendamento ativo";
+inline constexpr auto add_extra_prefix = L"Próximo agendamento ativo: ";
+inline constexpr auto add_extra_suffix = L"\n\nEste novo será ADICIONAL: o anterior continua valendo e também será executado.\n\nPara somar tempo ao anterior, cancele e use \"Mais tempo…\".\n\nAdicionar mesmo assim?";
 inline constexpr auto action_column = L"Ação";
 inline constexpr auto id_column = L"Nº";
 inline constexpr auto state_conflict = L"Conflito";
@@ -1328,7 +1333,11 @@ inline constexpr auto edit = L"Edit";
 inline constexpr auto pause = L"Pause";
 inline constexpr auto resume = L"Resume";
 inline constexpr auto erase = L"Delete";
-inline constexpr auto postpone = L"Postpone 10 min";
+inline constexpr auto postpone = L"More time…";
+inline constexpr const wchar_t* more_time_items[] = {L"+ 10 minutes", L"+ 30 minutes", L"+ 1 hour", L"+ 2 hours"};
+inline constexpr auto add_extra_title = L"A schedule is already active";
+inline constexpr auto add_extra_prefix = L"Next active schedule: ";
+inline constexpr auto add_extra_suffix = L"\n\nThis new one will be ADDITIONAL: the existing one stays and will also run.\n\nTo add time to the existing one, cancel this and use \"More time…\".\n\nAdd anyway?";
 inline constexpr auto action_column = L"Action";
 inline constexpr auto id_column = L"No.";
 inline constexpr auto state_conflict = L"Conflict";
@@ -2039,6 +2048,7 @@ class Panel {
     std::wstring list_signature_;
     std::wstring conflict_signature_;
     bool rebuilding_list_ = false;
+    bool reveal_selected_ = false; // scroll the list to the selected row after the next rebuild
     std::unordered_set<std::uint64_t> warned_;
     WarningTracker warnings_;
     NOTIFYICONDATAW tray_{};
@@ -2532,10 +2542,19 @@ class Panel {
                 std::to_wstring(record.due_utc_ms) + L":" + std::to_wstring(static_cast<int>(record.state)) +
                 (record.paused ? L"p:" : L"a:") + std::to_wstring(record.conflict_with) + L";";
         }
-        if (signature == list_signature_) return;
+        if (signature == list_signature_) {
+            if (reveal_selected_) {
+                for (size_t row = 0; row < displayed_ids_.size(); ++row)
+                    if (displayed_ids_[row] == selected_id_) { ListView_EnsureVisible(list_, static_cast<int>(row), FALSE); break; }
+                reveal_selected_ = false;
+            }
+            return;
+        }
         list_signature_ = signature;
         if (!selected_record()) selected_id_ = book_.list().empty() ? 0 : book_.list().front().id;
         rebuilding_list_ = true;
+        // Rebuilding resets the list's scroll position; remember it to put it back.
+        const int previous_top = ListView_GetTopIndex(list_);
         SendMessageW(list_, WM_SETREDRAW, FALSE, 0);
         ListView_DeleteAllItems(list_);
         displayed_ids_.clear();
@@ -2557,6 +2576,20 @@ class Panel {
             ListView_SetItemText(list_, row, 4, rule.data());
             if (record.id == selected_id_) ListView_SetItemState(list_, row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
         }
+        if (const int count = ListView_GetItemCount(list_); count > 0) {
+            int target = 0;
+            if (reveal_selected_) {
+                // A schedule was just added or edited: make sure its row can be seen.
+                for (int row = 0; row < count; ++row)
+                    if (displayed_ids_[static_cast<size_t>(row)] == selected_id_) { target = row; break; }
+            } else {
+                // Passive refresh: keep the row that was at the top of the visible area.
+                const int per_page = (std::max)(1, ListView_GetCountPerPage(list_));
+                target = (std::min)(count - 1, (std::max)(0, previous_top) + per_page - 1);
+            }
+            ListView_EnsureVisible(list_, target, FALSE);
+        }
+        reveal_selected_ = false;
         SendMessageW(list_, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(list_, nullptr, TRUE);
         rebuilding_list_ = false;
@@ -2667,6 +2700,42 @@ class Panel {
         if (!shutdown) set_force_on(false);
         EnableWindow(force_, shutdown);
     }
+    // A new schedule never replaces an existing one; make that explicit before adding another.
+    bool confirm_additional_schedule() {
+        const ScheduleRecord* next = nullptr;
+        for (const auto& record : book_.list())
+            if (record.state == OccurrenceState::Scheduled && !record.paused && !record.conflict_with &&
+                (!next || effective_due_utc_ms(record) < effective_due_utc_ms(*next))) next = &record;
+        if (!next) return true;
+        const int action = static_cast<int>(next->action);
+        const std::wstring message = std::wstring(get_text(locale_, text::add_extra_prefix, text_en::add_extra_prefix)) +
+            get_text(locale_, text::actions[action], text_en::actions[action]) + L" · " +
+            local_time_at(effective_due_utc_ms(*next), locale_) +
+            get_text(locale_, text::add_extra_suffix, text_en::add_extra_suffix);
+        return MessageBoxW(window_, message.c_str(), get_text(locale_, text::add_extra_title, text_en::add_extra_title),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
+    }
+    // "More time": add 10 min / 30 min / 1 h / 2 h to the selected schedule's current occurrence.
+    void add_time_menu(std::uint64_t selected, std::uint64_t occurrence) {
+        static constexpr unsigned minutes[] = {10, 30, 60, 120};
+        HMENU menu = CreatePopupMenu();
+        if (!menu) return;
+        for (size_t i = 0; i < std::size(minutes); ++i)
+            AppendMenuW(menu, MF_STRING, static_cast<UINT_PTR>(i + 1), get_text(locale_, text::more_time_items[i], text_en::more_time_items[i]));
+        RECT anchor{};
+        GetWindowRect(postpone_, &anchor);
+        SetForegroundWindow(window_);
+        const int chosen = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_BOTTOMALIGN,
+            anchor.left, anchor.top, 0, window_, nullptr);
+        DestroyMenu(menu);
+        PostMessageW(window_, WM_NULL, 0, 0);
+        if (chosen < 1 || chosen > static_cast<int>(std::size(minutes))) return;
+        const auto now = clock_sample();
+        if (book_.postpone(selected, minutes[chosen - 1], now)) {
+            // Only warnings still ahead of the new deadline may fire again.
+            warnings_.reopen_ahead_of(occurrence, book_.remaining_ms(selected, now));
+        }
+    }
     void confirm_force() {
         set_force_on(!force_on_);  // owner-drawn: toggle by hand
         if (!force_on_) return;
@@ -2691,6 +2760,7 @@ class Panel {
                 set_text(error_, get_text(locale_, text::power_unavailable, text_en::power_unavailable));
                 return;
             }
+            if (!editing && !confirm_additional_schedule()) return;
             switch (selected_kind()) {
                 case ScheduleKind::Duration: ok = editing ? book_.edit(editing_id_, action, duration_text(), now) :
                     book_.create(action, duration_text(), now); break;
@@ -2701,6 +2771,7 @@ class Panel {
             }
             if (ok) {
                 selected_id_ = editing ? editing_id_ : book_.list().back().id;
+                reveal_selected_ = true;
                 ok = book_.set_force_shutdown(selected_id_, force_checked());
                 editing_id_ = 0;
             }
@@ -2733,13 +2804,8 @@ class Panel {
             if (const auto* record = selected_record()) {
                 const auto selected = record->id;
                 const auto occurrence = record->occurrence_id;
-                if (id == postpone_id) {
-                    const auto now = clock_sample();
-                    if (book_.postpone(selected, 10, now)) {
-                        // Only warnings still ahead of the new deadline may fire again.
-                        warnings_.reopen_ahead_of(occurrence, book_.remaining_ms(selected, now));
-                    }
-                } else if (id == pause_id) book_.set_paused(selected, !record->paused, clock_sample());
+                if (id == postpone_id) add_time_menu(selected, occurrence);
+                else if (id == pause_id) book_.set_paused(selected, !record->paused, clock_sample());
                 else if (id == erase_id) {
                     if (book_.erase(selected) && editing_id_ == selected) editing_id_ = 0;
                 } else book_.cancel(selected);
