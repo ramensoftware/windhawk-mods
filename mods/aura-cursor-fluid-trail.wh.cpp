@@ -1205,6 +1205,7 @@ automática a pantalla completa.
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace {
@@ -3231,12 +3232,16 @@ HWND SelectDrawWindow() {
             SetWindowShown(g_drawWindow, false);
         }
         g_drawWindow = target;
+        Wh_Log(L"Drawing into %s", target == g_overlay
+                                        ? L"the own fallback overlay"
+                                        : L"the Explorer band window");
     }
     return target;
 }
 
 void MarkBandFailed() {
-    Wh_Log(L"Drawing into the Explorer band window failed; using own overlay");
+    Wh_Log(L"Drawing into the Explorer band window failed (error %lu); using own overlay",
+           GetLastError());
     g_bandFailed = true;
     g_bandFailedTick = GetTickCount();
     SetWindowShown(g_bandWindow, false);
@@ -4283,7 +4288,9 @@ DWORD WINAPI BandThread(void*) {
         GetProcAddress(GetModuleHandleW(L"user32.dll"), "CreateWindowInBand"));
     // Highest first: the on-screen keyboard and Magnifier controls live in
     // the system-tools / UIAccess bands.
-    constexpr DWORD bands[] = {16, 15, 2};
+    // Band 2 (UIAccess) is where the on-screen keyboard and the Magnifier
+    // controls live; it sits above the other bands that Explorer may use.
+    constexpr DWORD bands[] = {2, 16, 15};
     for (DWORD band : bands) {
         if (!createWindowInBand) break;
         g_explorerBand = createWindowInBand(
