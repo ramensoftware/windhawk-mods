@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.11
+// @version         1.0.12
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -3718,30 +3718,108 @@ std::wstring ReadGroupIniValue(const std::wstring& folderPath, PCWSTR section,
     return value.data();
 }
 
+// Extracts the file path from an IconResource/DefaultIcon value such as
+// `C:\path\icon.ico,0`, `"C:\path, with comma\icon.ico",0` or
+// `C:\Windows\system32\imageres.dll,-3`. A comma in a folder or user name
+// must not cut the path short.
+std::wstring IconPathFromResourceValue(const std::wstring& resource) {
+    size_t start = resource.find_first_not_of(L" \t");
+    if (start == std::wstring::npos) {
+        return L"";
+    }
+    size_t end = resource.find_last_not_of(L" \t");
+    std::wstring text = resource.substr(start, end - start + 1);
+    if (text.size() >= 2 && text.front() == L'"') {
+        size_t closing = text.find(L'"', 1);
+        if (closing != std::wstring::npos) {
+            return text.substr(1, closing - 1);
+        }
+    }
+    size_t comma = text.find_last_of(L',');
+    if (comma != std::wstring::npos) {
+        std::wstring suffix = text.substr(comma + 1);
+        size_t s = suffix.find_first_not_of(L" \t");
+        bool numeric = s != std::wstring::npos;
+        if (numeric && (suffix[s] == L'-' || suffix[s] == L'+')) {
+            s++;
+        }
+        if (numeric && s < suffix.size()) {
+            for (size_t i = s; i < suffix.size() && numeric; i++) {
+                if (suffix[i] < L'0' || suffix[i] > L'9') {
+                    if (suffix[i] != L' ' && suffix[i] != L'\t') {
+                        numeric = false;
+                    }
+                }
+            }
+        } else {
+            numeric = false;
+        }
+        if (numeric) {
+            text.resize(comma);
+        }
+    }
+    while (!text.empty() && (text.back() == L' ' || text.back() == L'\t')) {
+        text.pop_back();
+    }
+    return text;
+}
+
+// Formats a file path and icon index for DefaultIcon / IconResource. Paths
+// containing a comma are quoted so the comma isn't taken for the separator.
+std::wstring FormatIconResourceValue(const std::wstring& path, int index) {
+    std::wstring result = path;
+    if (result.find(L',') != std::wstring::npos) {
+        result = L"\"" + result + L"\"";
+    }
+    result += L",";
+    result += std::to_wstring(index);
+    return result;
+}
+
 // Makes sure a group's desktop.ini is stored as Unicode, so app names in any
 // alphabet (Japanese, Greek...) survive being saved in it. Windows decides by
 // the first two bytes: 0xFF 0xFE (a "byte order mark") means Unicode.
 // Otherwise it uses the older one-byte-per-letter format, which garbles
 // letters outside your PC's language. So: create the file with the mark, or
-// convert an existing old-format file.
-void EnsureUnicodeGroupIni(const std::wstring& folderPath) {
+// convert an existing old-format file. Returns false without touching the
+// file if an existing desktop.ini can't be read safely.
+bool EnsureUnicodeGroupIni(const std::wstring& folderPath) {
     std::wstring iniPath = folderPath + L"\\desktop.ini";
     std::vector<char> oldBytes;
 
-    HANDLE file = CreateFileW(iniPath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                              OPEN_EXISTING, 0, nullptr);
+    HANDLE file = CreateFileW(iniPath.c_str(), GENERIC_READ,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                              nullptr, OPEN_EXISTING, 0, nullptr);
     if (file != INVALID_HANDLE_VALUE) {
         LARGE_INTEGER size = {};
-        GetFileSizeEx(file, &size);
-        if (size.QuadPart > 0 && size.QuadPart < 1024 * 1024) {
+        bool readOk = GetFileSizeEx(file, &size) != FALSE;
+        if (readOk && (size.QuadPart < 0 || size.QuadPart >= 8 * 1024 * 1024)) {
+            Wh_Log(L"desktop.ini is too large to convert safely: \"%s\"", folderPath.c_str());
+            readOk = false;
+        }
+        if (readOk && size.QuadPart > 0) {
             oldBytes.resize((size_t)size.QuadPart);
             DWORD read = 0;
-            ReadFile(file, oldBytes.data(), (DWORD)oldBytes.size(), &read, nullptr);
-            oldBytes.resize(read);
+            if (!ReadFile(file, oldBytes.data(), (DWORD)oldBytes.size(), &read, nullptr) ||
+                read != oldBytes.size()) {
+                Wh_Log(L"Couldn't read desktop.ini for \"%s\" (error %u)", folderPath.c_str(),
+                       (unsigned)GetLastError());
+                readOk = false;
+            }
         }
         CloseHandle(file);
+        if (!readOk) {
+            return false;
+        }
         if (oldBytes.size() >= 2 && (BYTE)oldBytes[0] == 0xFF && (BYTE)oldBytes[1] == 0xFE) {
-            return;  // Already Unicode.
+            return true;  // Already Unicode.
+        }
+    } else {
+        DWORD error = GetLastError();
+        if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) {
+            Wh_Log(L"Couldn't open desktop.ini for \"%s\" (error %u)", folderPath.c_str(),
+                   (unsigned)error);
+            return false;
         }
     }
 
@@ -3750,6 +3828,10 @@ void EnsureUnicodeGroupIni(const std::wstring& folderPath) {
     if (!oldBytes.empty()) {
         int length = MultiByteToWideChar(CP_ACP, 0, oldBytes.data(), (int)oldBytes.size(),
                                          nullptr, 0);
+        if (length <= 0) {
+            Wh_Log(L"Couldn't decode desktop.ini for \"%s\"", folderPath.c_str());
+            return false;
+        }
         text.resize(length);
         MultiByteToWideChar(CP_ACP, 0, oldBytes.data(), (int)oldBytes.size(), text.data(),
                             length);
@@ -3759,24 +3841,37 @@ void EnsureUnicodeGroupIni(const std::wstring& folderPath) {
     SetFileAttributesW(iniPath.c_str(), FILE_ATTRIBUTE_NORMAL);
     file = CreateFileW(iniPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                        FILE_ATTRIBUTE_NORMAL, nullptr);
+    bool writtenOk = false;
     if (file != INVALID_HANDLE_VALUE) {
+        DWORD bytes = (DWORD)(text.size() * sizeof(WCHAR));
         DWORD written = 0;
-        WriteFile(file, text.data(), (DWORD)(text.size() * sizeof(WCHAR)), &written, nullptr);
+        writtenOk = WriteFile(file, text.data(), bytes, &written, nullptr) && written == bytes;
+        if (!writtenOk) {
+            Wh_Log(L"Couldn't write desktop.ini for \"%s\" (error %u)", folderPath.c_str(),
+                   (unsigned)GetLastError());
+        }
         CloseHandle(file);
+    } else {
+        Wh_Log(L"Couldn't create desktop.ini for \"%s\" (error %u)", folderPath.c_str(),
+               (unsigned)GetLastError());
     }
     SetFileAttributesW(iniPath.c_str(), FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM);
+    return writtenOk;
 }
 
 // Windows won't let programs overwrite hidden system files, so the hidden
 // and system flags come off while we write, and go back on afterwards.
-void WriteGroupIniValue(const std::wstring& folderPath, PCWSTR section,
+bool WriteGroupIniValue(const std::wstring& folderPath, PCWSTR section,
                         PCWSTR key, PCWSTR value) {
     std::wstring iniPath = folderPath + L"\\desktop.ini";
-    EnsureUnicodeGroupIni(folderPath);
+    if (!EnsureUnicodeGroupIni(folderPath)) {
+        return false;
+    }
     SetFileAttributesW(iniPath.c_str(), FILE_ATTRIBUTE_NORMAL);
-    WritePrivateProfileStringW(section, key, value, iniPath.c_str());
+    BOOL ok = WritePrivateProfileStringW(section, key, value, iniPath.c_str());
     WritePrivateProfileStringW(nullptr, nullptr, nullptr, iniPath.c_str());  // Save now.
     SetFileAttributesW(iniPath.c_str(), FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM);
+    return ok != FALSE;
 }
 
 // Lists the names in a group's [DesktopAppGroups] section (none if it has
@@ -4345,16 +4440,40 @@ void MoveGroupData(const std::wstring& folderPath, const std::wstring& id, bool 
             }
             values = group->second;
         }
+        // Windows' profile/INI APIs read values back in at most 32K characters.
+        // Keep longer values (for example the Order of a group with >1500
+        // items) in Windhawk's storage instead of truncating them in desktop.ini.
+        constexpr size_t kMaxIniValueLength = 30000;
+        GroupValues retained;
         for (const auto& value : values) {
-            WriteGroupIniValue(folderPath, kGroupIniSection, value.first.c_str(),
-                               value.second.c_str());
+            if (value.second.size() >= kMaxIniValueLength) {
+                retained[value.first] = value.second;
+                continue;
+            }
+            bool written = WriteGroupIniValue(folderPath, kGroupIniSection,
+                                              value.first.c_str(), value.second.c_str());
+            std::wstring readBack =
+                ReadGroupIniValue(folderPath, kGroupIniSection, value.first.c_str());
+            if (!written || readBack != value.second) {
+                retained[value.first] = value.second;
+            }
         }
-        if (ReadGroupIniNames(folderPath).size() < values.size()) {
+        if (retained.size() == values.size()) {
             Wh_Log(L"Couldn't move the data for \"%s\" into its folder", folderPath.c_str());
             return;
         }
-        ForgetStoredGroup(id);
-        Wh_Log(L"Moved the data for \"%s\" into its desktop.ini", folderPath.c_str());
+        if (retained.empty()) {
+            ForgetStoredGroup(id);
+            Wh_Log(L"Moved the data for \"%s\" into its desktop.ini", folderPath.c_str());
+        } else {
+            // Keep only the values that couldn't round-trip through desktop.ini.
+            std::lock_guard<std::mutex> lock(g_storageLock);
+            g_groupData[id] = retained;
+            DeleteStoredGroup(id);
+            SaveStoredGroup(id);
+            Wh_Log(L"Moved the data for \"%s\" into its desktop.ini (kept %d long value(s) in storage)",
+                   folderPath.c_str(), (int)retained.size());
+        }
     } else {
         std::vector<std::wstring> names = ReadGroupIniNames(folderPath);
         if (names.empty()) {
@@ -4434,9 +4553,38 @@ void WriteGroupValue(const std::wstring& folderPath, PCWSTR name, PCWSTR value) 
     bool isGroup = markingAsGroup || IsGroupFolder(folderPath);
     MoveGroupData(folderPath, id, isGroup);
     switch (PlaceForData(id, isGroup)) {
-        case DataPlace::Folder:
-            WriteGroupIniValue(folderPath, kGroupIniSection, name, value);
+        case DataPlace::Folder: {
+            const size_t kMaxIniValueLength = 30000;
+            std::wstring expected = value ? value : L"";
+            bool fitsInIni = value && expected.size() < kMaxIniValueLength;
+            bool written = false;
+            if (value) {
+                if (fitsInIni) {
+                    written = WriteGroupIniValue(folderPath, kGroupIniSection, name, value);
+                    if (written) {
+                        written = ReadGroupIniValue(folderPath, kGroupIniSection, name) ==
+                                  expected;
+                    }
+                }
+            } else {
+                written = WriteGroupIniValue(folderPath, kGroupIniSection, name, nullptr);
+                if (written) {
+                    written = ReadGroupIniValue(folderPath, kGroupIniSection, name).empty();
+                }
+            }
+            // Values too long for a Windows INI value (or ones desktop.ini
+            // refuses) stay in Windhawk's storage; ReadGroupValue checks
+            // storage first, so they keep working. Remove any stale stored copy
+            // once the value has safely been written to desktop.ini.
+            if (written) {
+                if (!id.empty()) {
+                    SetStoredGroupValue(id, name, nullptr);
+                }
+            } else if (value && !id.empty()) {
+                SetStoredGroupValue(id, name, value);
+            }
             break;
+        }
         case DataPlace::Storage:
             SetStoredGroupValue(id, name, value);
             break;
@@ -5799,7 +5947,7 @@ bool GroupHasIcon(const std::wstring& folderPath) {
     }
     std::wstring resource = ReadGroupIniValue(folderPath, L".ShellClassInfo",
                                               L"IconResource");
-    std::wstring iconPath = resource.substr(0, resource.find(L','));
+    std::wstring iconPath = IconPathFromResourceValue(resource);
     if (iconPath.empty()) {
         return false;
     }
@@ -6120,19 +6268,13 @@ bool IsModGuid(const WCHAR* name) {
 // group-icon-*.ico if present, otherwise the standard folder icon.
 std::wstring NamespaceIconForGroup(const std::wstring& folderPath) {
     std::wstring resource = ReadGroupIniValue(folderPath, L".ShellClassInfo", L"IconResource");
-    std::wstring iconPath = resource.substr(0, resource.find(L','));
-    while (!iconPath.empty() && (iconPath.front() == L' ' || iconPath.front() == L'"')) {
-        iconPath.erase(iconPath.begin());
-    }
-    while (!iconPath.empty() && (iconPath.back() == L' ' || iconPath.back() == L'"')) {
-        iconPath.pop_back();
-    }
+    std::wstring iconPath = IconPathFromResourceValue(resource);
     if (!iconPath.empty()) {
         if (PathIsRelativeW(iconPath.c_str())) {
             iconPath = folderPath + L"\\" + iconPath;
         }
         if (GetFileAttributesW(iconPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-            return iconPath + L",0";
+            return FormatIconResourceValue(iconPath, 0);
         }
     }
     WCHAR windowsDir[MAX_PATH];
@@ -6334,7 +6476,17 @@ std::vector<std::wstring> ListModGuidsInSubKeys(HKEY root, const std::wstring& s
 const WCHAR kFxStorageTrackingName[] = L"ExplorerNamespace";
 
 std::vector<std::wstring> ReadTrackedGuids() {
-    std::wstring text = LoadStoredText(kFxStorageTrackingName);
+    std::wstring text;
+    {
+        std::lock_guard<std::mutex> lock(g_storageLock);
+        bool found = false;
+        std::wstring name = UserValueName(kFxStorageTrackingName);
+        text = ReadLongStoredText(name, &found);
+        if (!found) {
+            // 1.0.10/1.0.11 kept the list as one plain value.
+            text = ReadStoredText(name);
+        }
+    }
     std::vector<std::wstring> guids;
     for (size_t start = 0; start < text.size();) {
         size_t end = text.find(L'|', start);
@@ -6358,20 +6510,43 @@ void WriteTrackedGuids(const std::vector<std::wstring>& guids) {
         }
         text += guid;
     }
+    std::lock_guard<std::mutex> lock(g_storageLock);
+    std::wstring name = UserValueName(kFxStorageTrackingName);
     if (text.empty()) {
-        DeleteStoredValue(kFxStorageTrackingName);
+        DeleteLongStoredText(name);
+        Wh_DeleteValue(name.c_str());
+    } else if (WriteLongStoredText(name, text)) {
+        // The plain 1.0.11 value is superseded by the long (piece) value.
+        Wh_DeleteValue(name.c_str());
     } else {
-        StoreText(kFxStorageTrackingName, text.c_str());
+        Wh_Log(L"Couldn't save the Explorer namespace tracking list");
     }
 }
 
 bool IsTargetFolderInGroupsRoot(const std::wstring& folderPath) {
     std::wstring root = LowerW(GetGroupsRootPath());
-    if (root.empty() || folderPath.size() <= root.size() + 1) {
+    while (!root.empty() && (root.back() == L'\\' || root.back() == L'/')) {
+        root.pop_back();
+    }
+    if (root.empty()) {
         return false;
     }
     std::wstring target = LowerW(folderPath);
-    return target.compare(0, root.size(), root) == 0 && target[root.size()] == L'\\';
+    while (!target.empty() && (target.back() == L'\\' || target.back() == L'/')) {
+        target.pop_back();
+    }
+    if (target.size() <= root.size() + 1 ||
+        target.compare(0, root.size(), root) != 0 || target[root.size()] != L'\\') {
+        return false;
+    }
+    std::wstring rest = target.substr(root.size() + 1);
+    // Must be exactly one folder directly under the groups root: reject "..",
+    // ".", embedded separators and drive/stream tricks.
+    if (rest.empty() || rest == L"." || rest == L".." ||
+        rest.find_first_of(L"\\/:") != std::wstring::npos) {
+        return false;
+    }
+    return true;
 }
 
 // True if the CLSID key exists and its TargetFolderPath points into the mod's
@@ -7320,6 +7495,19 @@ bool GroupPathIsBusy(const std::wstring& folderPath) {
     return false;
 }
 
+// Marks the path busy if it isn't already; returns false when another thread
+// is already working on it.
+bool TrySetGroupPathBusy(const std::wstring& folderPath) {
+    std::lock_guard<std::mutex> lock(g_busyGroupsLock);
+    for (const std::wstring& path : g_busyGroups) {
+        if (_wcsicmp(path.c_str(), folderPath.c_str()) == 0) {
+            return false;
+        }
+    }
+    g_busyGroups.insert(folderPath);
+    return true;
+}
+
 void SetGroupPathBusy(const std::wstring& folderPath, bool busy) {
     std::lock_guard<std::mutex> lock(g_busyGroupsLock);
     if (busy) {
@@ -7337,10 +7525,21 @@ void SetGroupPathBusy(const std::wstring& folderPath, bool busy) {
 
 struct GroupBusyScope {
     std::wstring path;
-    explicit GroupBusyScope(const std::wstring& folderPath) : path(folderPath) {
-        SetGroupPathBusy(path, true);
+    bool acquired = false;
+    explicit GroupBusyScope(const std::wstring& folderPath, bool tryAcquire = true)
+        : path(folderPath) {
+        if (tryAcquire) {
+            acquired = TrySetGroupPathBusy(path);
+        } else {
+            SetGroupPathBusy(path, true);
+            acquired = true;
+        }
     }
-    ~GroupBusyScope() { SetGroupPathBusy(path, false); }
+    ~GroupBusyScope() {
+        if (acquired) {
+            SetGroupPathBusy(path, false);
+        }
+    }
 };
 
 // "Dissolve group" from the tile menu: moves every item in the group back to
@@ -7352,6 +7551,10 @@ void DissolveGroupToDesktop(std::wstring folderPath) {
         return;
     }
     GroupBusyScope busy(folderPath);
+    if (!busy.acquired) {
+        Wh_Log(L"Group \"%s\" is busy; not dissolving it now", folderPath.c_str());
+        return;
+    }
     std::vector<GroupEntry> entries = ListGroupFiles(folderPath);
     std::wstring desktopPath = GetDesktopFolderPath();
     if (desktopPath.empty()) {
@@ -7453,8 +7656,17 @@ void DissolveGroupToDesktop(std::wstring folderPath) {
 // Looks at a group after it changed: remove it if it's down to one app,
 // otherwise make sure its icon is up to date.
 void CheckGroup(const std::wstring& folderPath) {
-    if (!IsGroupFolder(folderPath) || GroupPathIsBusy(folderPath)) {
+    if (!IsGroupFolder(folderPath)) {
         return;  // Not a group, no longer exists, or busy dissolving from its menu.
+    }
+    // Serialize the whole check with menu dissolve/delete on the same group
+    // (and with another check), instead of only testing busy at the start.
+    GroupBusyScope busy(folderPath, true);
+    if (!busy.acquired) {
+        return;
+    }
+    if (!IsGroupFolder(folderPath)) {
+        return;
     }
     // Make sure its data is where the setting says (it may have just been
     // changed, or the group may be from an older version of the mod).
@@ -9167,9 +9379,13 @@ void StartRename(HWND window) {
     }
 
     // Size the box to one line of title text, centred in the title area.
+    // Use the popup's full layout width: while the opening animation runs the
+    // client rect is still only the icon-sized starting rect, which would give
+    // the edit box a zero/negative width.
     RECT client;
     GetClientRect(window, &client);
-    RECT titleRect = PopupTitleRect(client.right);
+    int layoutWidth = g_popup.layoutSize.cx > 0 ? g_popup.layoutSize.cx : client.right;
+    RECT titleRect = PopupTitleRect(layoutWidth);
     HDC dc = GetDC(window);
     HGDIOBJ previousFont = SelectObject(dc, g_popup.titleFont);
     TEXTMETRICW metrics = {};
@@ -11838,7 +12054,7 @@ void RecomputeSearchMatches() {
     ResizeSearchWindow();
 }
 
-void LaunchSearchPath(const std::wstring& path, bool isGroup) {
+void LaunchSearchPath(std::wstring path, bool isGroup) {
     if (HWND window = g_search.window) {
         DestroyWindow(window);
     }
@@ -11856,7 +12072,7 @@ void LaunchSearchPath(const std::wstring& path, bool isGroup) {
     }
 }
 
-void OpenSearchLocationPath(const std::wstring& path, bool isGroup) {
+void OpenSearchLocationPath(std::wstring path, bool isGroup) {
     if (HWND window = g_search.window) {
         DestroyWindow(window);
     }
@@ -11884,7 +12100,7 @@ void LaunchSearchHit(int index) {
     if (index < 0 || index >= (int)g_search.matches.size()) {
         return;
     }
-    const SearchHit& hit = g_search.index[g_search.matches[index]];
+    const SearchHit hit = g_search.index[g_search.matches[index]];
     LaunchSearchPath(hit.path, hit.isGroup);
 }
 
@@ -11892,7 +12108,7 @@ void OpenSearchHitLocation(int index) {
     if (index < 0 || index >= (int)g_search.matches.size()) {
         return;
     }
-    const SearchHit& hit = g_search.index[g_search.matches[index]];
+    const SearchHit hit = g_search.index[g_search.matches[index]];
     OpenSearchLocationPath(hit.path, hit.isGroup);
 }
 
@@ -12602,7 +12818,7 @@ TileSettings ReadTileSettings(const std::wstring& folderPath) {
     s.smartAlign = GetGroupSetting(folderPath, kSettingSmartAlign) != 0;
     s.raiseOnUse = GetGroupSetting(folderPath, kSettingRaiseOnUse) != 0;
     s.iconScale = std::clamp(GetGroupSetting(folderPath, kSettingTileIconScale), 0, 2);
-    s.labelColor = GetGroupSetting(folderPath, kSettingTileLabelColor);
+    s.labelColor = ResolveTint(GetGroupSetting(folderPath, kSettingTileLabelColor));
     s.customIconPath = ReadGroupValue(folderPath, L"TileIconPath");
     return s;
 }
@@ -13970,6 +14186,54 @@ bool IsValidTileLayoutsText(const std::wstring& text) {
     return true;
 }
 
+// Backup INI section names are encoded so a group name containing '[' or ']'
+// can't end the section header early (Windows truncates a section name at the
+// first ']'). Existing plain names decode unchanged.
+std::wstring EncodeBackupSectionName(const std::wstring& name) {
+    std::wstring encoded = L"Group:";
+    for (WCHAR ch : name) {
+        if (ch == L'%') {
+            encoded += L"%25";
+        } else if (ch == L'[') {
+            encoded += L"%5B";
+        } else if (ch == L']') {
+            encoded += L"%5D";
+        } else {
+            encoded += ch;
+        }
+    }
+    return encoded;
+}
+
+std::wstring DecodeBackupGroupName(const std::wstring& encoded) {
+    auto hex = [](WCHAR ch) -> int {
+        if (ch >= L'0' && ch <= L'9') {
+            return ch - L'0';
+        }
+        if (ch >= L'a' && ch <= L'f') {
+            return ch - L'a' + 10;
+        }
+        if (ch >= L'A' && ch <= L'F') {
+            return ch - L'A' + 10;
+        }
+        return -1;
+    };
+    std::wstring name;
+    for (size_t i = 0; i < encoded.size();) {
+        if (encoded[i] == L'%' && i + 2 < encoded.size()) {
+            int hi = hex(encoded[i + 1]);
+            int lo = hex(encoded[i + 2]);
+            if (hi >= 0 && lo >= 0) {
+                name += (WCHAR)((hi << 4) | lo);
+                i += 3;
+                continue;
+            }
+        }
+        name += encoded[i++];
+    }
+    return name;
+}
+
 bool IsSafeBackupGroupName(const std::wstring& name) {
     if (name.empty() || name == L"." || name == L"..") {
         return false;
@@ -14056,7 +14320,7 @@ bool CreateBackupInParent(HWND owner, const std::wstring& parent, PCWSTR namePre
     if (!groupsRoot.empty()) {
         for (const std::wstring& name : FindAllGroups(groupsRoot)) {
             std::wstring folderPath = groupsRoot + L"\\" + name;
-            std::wstring section = L"Group:" + name;
+            std::wstring section = EncodeBackupSectionName(name);
             for (int id = 0; id < kGroupSettingCount; id++) {
                 int value;
                 if (GetGroupOwnSetting(folderPath, (GroupSettingId)id, &value)) {
@@ -14262,7 +14526,7 @@ void ImportGroupsAndSettings(HWND owner) {
         if (sectionName.compare(0, prefix.size(), prefix) != 0) {
             continue;
         }
-        std::wstring name = sectionName.substr(prefix.size());
+        std::wstring name = DecodeBackupGroupName(sectionName.substr(prefix.size()));
         if (!IsSafeBackupGroupName(name)) {
             anyFailed = true;
             Wh_Log(L"Import: skipping unsafe group name \"%s\"", name.c_str());
@@ -15780,8 +16044,17 @@ void SyncGroupTiles() {
                 tile->tileH = tileH;
                 tile->width = width;
                 tile->height = height;
-                int x = centerX - width / 2;
-                int y = centerY - tileH / 2;
+                int x, y;
+                if (haveLayoutPos) {
+                    // Restore the saved top-left exactly. Going through the
+                    // old centre would shift the tile whenever the new DPI
+                    // gives it a different size.
+                    x = layoutPos.x;
+                    y = layoutPos.y;
+                } else {
+                    x = centerX - width / 2;
+                    y = centerY - tileH / 2;
+                }
                 RECT rect = {x, y, x + width, y + height};
                 ClampTilePosition(rect, &x, &y);
                 POINT client = {x, y};
@@ -16378,8 +16651,8 @@ BOOL Wh_ModInit() {
     g_userPrefix = CurrentUserPrefix();
     LoadRecentApps();
     LoadAllGroupsSettings();
-    ApplyDesktopIconPresetIfChanged();
     LoadStoredGroups();
+    ApplyDesktopIconPresetIfChanged();
     RegisterPlacementMessages();
 
     // Remember which DLL we are, for registering the popup's window class.
