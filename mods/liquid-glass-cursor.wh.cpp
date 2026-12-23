@@ -6,6 +6,7 @@
 // @author          DongYoung
 // @github https://github.com/dongyoung-1124
 // @include         *
+// @include         windhawk.exe
 // @exclude         lsass.exe
 // @exclude         csrss.exe
 // @exclude         winlogon.exe
@@ -19,16 +20,17 @@
 // @exclude         consent.exe
 // @exclude         MsMpEng.exe
 // @exclude         SecurityHealthService.exe
-// @exclude         windhawk.exe
 // @exclude         windhawk-ui.exe
 // @exclude         windhawk-service.exe
 // @exclude         windhawk-engine.exe
-// @compilerOptions -lgdi32 -luser32 -ld3d11 -ldxgi -luuid -lruntimeobject -lole32 -loleaut32 -ldwmapi
+// @compilerOptions -lgdi32 -luser32 -luuid -lruntimeobject -lole32 -loleaut32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Liquid Glass Cursor
+
+![Liquid Glass Cursor demonstration recorded in OBS](https://raw.githubusercontent.com/dongyoung-1124/liquid-glass-cursor/main/liquid-glass-cursor-preview.gif)
 
 Bring the fluid, responsive feel of Apple's Liquid Glass to Windows with a highly customizable native cursor.
 
@@ -43,21 +45,24 @@ Bring the fluid, responsive feel of Apple's Liquid Glass to Windows with a highl
 - Physics-inspired movement, drag and click animations
 - Responsive scroll effects and spring-based morphing
 - Interactive cursor resizing with a customizable shortcut
-- Extended outer window-resize hit areas
+- Optional extended outer window-resize hit areas (off by default)
 
 ## Performance & Compatibility
-- Direct3D 11 GPU-accelerated optical rendering with automatic CPU fallback
+- Direct3D 11 GPU-accelerated optical shading with automatic CPU shading fallback
 - Adaptive refresh rate with support for up to 240 FPS updates
-- Native Windows cursor rendering, designed to support screen recording and sharing
-- Per-application exclusions for compatibility
+- Native Windows cursor rendering, intended for screen recording and sharing; recorder methods may differ
+- Per-application exclusions for compatibility; app-specific cursor replacement is opt-in
 
 ## Controls
-- Ctrl + Shift + F: Adjust cursor size
-- Ctrl + Shift + F12: Pause or resume
+- Set an optional live-sizing shortcut under Cursor shape & states.
+- Configure or clear the pause/resume shortcut in the same section.
+- Empty shortcuts are disabled. An unavailable shortcut is not replaced automatically.
+- The public defaults leave global shortcuts, app-specific cursor replacement and expanded resize hit areas disabled. The glass appearance is unchanged.
 
 ## Notes
 Screen pixels are sampled locally for the glass effect.
-Performance and compatibility may vary by system and application. This mod is experimental.
+Performance and compatibility may vary by system and application. Earlier build footage recorded with OBS Windows Graphics Capture showed live glass styling; desktop recording with NVIDIA capture showed horizontal cursor artifacts. Capture compatibility is not guaranteed. Remove or disable other system cursor replacement tools before enabling this mod. This mod is experimental. Native cursor images are restored on normal shutdown; if a host is forcibly terminated, restarting the mod or reapplying the Windows cursor scheme restores the cursor.
+The optional application-cursor bridge and extended resize area can be disabled for compatibility.
 
 Developed by **DongYoung**.
 */
@@ -75,9 +80,12 @@ Developed by **DongYoung**.
     - liveResizeEnabled: true
       $name: Live cursor sizing
       $description: Resize the glass cursor anywhere using a customizable shortcut, except excluded applications.
-    - liveResizeHotkey: "Ctrl+Shift+F"
+    - liveResizeHotkey: ""
       $name: Live sizing shortcut
-      $description: Use Win, Ctrl, Shift, Alt with letters, digits, function keys or navigation keys. Example Ctrl+Alt+F. If another app or Windows reserves the combination, Ctrl+Shift+F11 is the fallback.
+      $description: Leave empty to disable. Letter or digit combinations require Ctrl or Win. If Windows or another app reserves the chosen shortcut, it is not registered.
+    - pauseHotkey: ""
+      $name: Pause or resume shortcut
+      $description: Optional global shortcut. Leave empty to disable. Letters and digits require Ctrl or Win. Choose a different shortcut from live sizing.
     - liveResizeLabel: true
       $name: Show live size label
       $description: Displays the current glass diameter in physical pixels during live adjustment.
@@ -105,7 +113,7 @@ Developed by **DongYoung**.
     - allCursorStates: true
       $name: Automatic cursor states
       $description: Procedurally generate all recognized standard cursor roles without using the Windows cursor artwork.
-    - replaceAppCustom: true
+    - replaceAppCustom: false
       $name: App-specific custom pointers as circles
       $description: Replace app-specific visible cursors across ordinary desktop apps, preserving text, resize and hidden states. System-critical processes and Windhawk exclusions are respected.
   $name: "01. Cursor shape & states"
@@ -163,7 +171,7 @@ Developed by **DongYoung**.
     - moveCorner: 100
       $name: Move cross corner roundness (%)
       $description: 0 square corners, 100 round ends.
-    - resizeHitExtra: 50
+    - resizeHitExtra: 0
       $name: Outer window resize hit area (px)
       $description: Extra DPI-scaled pixels outside the active resizable window, in empty desktop space only. 0 disables. Original window interior and other windows remain unchanged.
   $name: "03. Resize & move"
@@ -236,7 +244,7 @@ Developed by **DongYoung**.
           $description: A clear center, edge lensing, and background-responsive reflections.
         - balancedPreset: true
           $name: Balanced adaptive preset
-          $description: Use tuned refraction, Fresnel and specular values. Inner refraction, glass blur and chromatic controls remain adjustable.
+          $description: When Adaptive beveled glass is on, this overrides Refraction strength, Refraction edge power, Highlight, White tint, Fresnel strength/width/power, Specular strength/sharpness and Rim darkening. Turn only this preset off for manual control; inner refraction, surface curvature, blur and chromatic controls remain independent.
         - adaptiveStrength: 100
           $name: Adaptive contrast (%)
           $description: 0 to 100. Reflections and shadows respond to surrounding brightness.
@@ -424,7 +432,6 @@ Developed by **DongYoung**.
 */
 // ==/WindhawkModSettings==
 
-
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -462,8 +469,6 @@ static float effectiveBaseDiameter(int diameter, int percent) {
         double(std::max(1, diameter)) * double(std::max(1, percent)) / 100., 1.,
         252.));
 }
-constexpr uint32_t defaultLiveHotkey = (6u << 16) | 0x7Au;
-constexpr uint32_t fallbackLiveHotkey = (6u << 16) | 0x7Au;  // Ctrl+Shift+F11
 static uint32_t parseLiveHotkey(std::wstring value) {
     unsigned mods = 0, key = 0;
     size_t start = 0;
@@ -536,10 +541,11 @@ static uint32_t parseLiveHotkey(std::wstring value) {
             break;
         start = end + 1;
     }
-    // A bare letter/digit would intercept normal typing globally. Bare
-    // function keys are allowed, and the existing pause shortcut is reserved.
+    // Never intercept ordinary typing globally, including Shift+letter.
+    const bool isLetterOrDigit =
+        (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9');
     if (!key || (!mods && (key < 0x70 || key > 0x87)) ||
-        (mods == 6 && key == 0x7B))
+        (isLetterOrDigit && !(mods & (2u | 8u))))
         return 0;
     return (mods << 16) | key;
 }
@@ -825,10 +831,11 @@ static float luminance(RGB c) {
     return clamp01((.2126f * c.r + .7152f * c.g + .0722f * c.b) / 255.f);
 }
 struct AdaptiveState {
-    float value = .5f;
+    float value = .5f, target = .5f;
     bool initialized = false;
-    void update(float target, float dt) {
-        target = clamp01(target);
+    bool settled() const { return !initialized || value == target; }
+    void update(float next, float dt) {
+        target = clamp01(next);
         if (!initialized) {
             value = target;
             initialized = true;
@@ -836,6 +843,8 @@ struct AdaptiveState {
         }
         value += (target - value) *
                  (1.f - std::exp(-std::clamp(dt, 0.f, .1f) * 10.f));
+        if (std::abs(value - target) < .0002f)
+            value = target;
     }
 };
 static float broadWarp(float r, const Params& p) {
@@ -1385,6 +1394,43 @@ struct CornerMix {
         return clamp01(t);
     }
 };
+// Only static, fully settled cursor geometry can reuse its installed image.
+// Outside resize targets intentionally stay out of this path so the input
+// hook's matching displayed-target record is refreshed while hovering.
+static bool opticsCanIdle(bool pressed,
+                          bool liveResize,
+                          bool outsideTarget,
+                          bool outsideDrag,
+                          bool animatedRing,
+                          const RoleMix& role,
+                          const CornerMix& corner,
+                          const ClickSpring& click,
+                          const MotionSpring& motion,
+                          const WheelSpring& wheel) {
+    return !pressed && !liveResize && !outsideTarget && !outsideDrag &&
+           !animatedRing && role.active >= 0 && role.progress >= 1.f &&
+           corner.progress >= 1.f && click.scale == 1.f && click.vel == 0.f &&
+           motion.x == 0.f && motion.y == 0.f && motion.vx == 0.f &&
+           motion.vy == 0.f && wheel.value == 0.f && wheel.velocity == 0.f;
+}
+static bool outlineAnimates(const RoleMix& role,
+                            bool ringEnabled,
+                            bool loadingOnly,
+                            bool visible,
+                            bool gradient,
+                            int blend,
+                            int rotationSpeed,
+                            int flowAmount,
+                            int flowSpeed,
+                            int loadingSpeed) {
+    const bool busy =
+        role.weights[WaitRole] > .0001f || role.weights[AppStartRole] > .0001f;
+    const bool outline = visible && (loadingOnly ? busy : ringEnabled);
+    return outline &&
+           ((busy && loadingSpeed > 0) ||
+            (gradient && blend > 0 &&
+             (rotationSpeed > 0 || (flowAmount > 0 && flowSpeed > 0))));
+}
 struct ResizeStyle {
     bool enabled = true;
     float width = .30f, length = 1.15f, corner = 1.f, moveWidth = .30f,
@@ -1717,14 +1763,14 @@ struct RolePreviewSync {
             return true;
         if (!enabled)
             return false;
-        bool morph = m.progress < .9999f;
+        bool morph = m.progress < 1.f;
         return m.active != lastRole || (lastMorph && !morph) ||
                (shape != lastShape &&
                 now - lastSync >= uint64_t(std::clamp(interval, 16, 120)));
     }
     void commit(const RoleMix& m, uint64_t shape, uint64_t now, bool synced) {
         lastRole = m.active;
-        lastMorph = m.progress < .9999f;
+        lastMorph = m.progress < 1.f;
         if (synced) {
             lastShape = shape;
             lastSync = now;
@@ -1881,6 +1927,8 @@ static U32 scalePremul(U32 p, float coverage) {
 #define NOMINMAX
 #include <windows.h>
 #include <commctrl.h>
+#include <shellapi.h>
+#include <uiautomationclient.h>
 #include <cwchar>
 #include <atomic>
 #include <mutex>
@@ -1895,11 +1943,11 @@ static U32 scalePremul(U32 p, float coverage) {
 
 namespace {
 std::atomic<int> diameter{32}, refraction{45}, glassBlur{15}, highlight{65},
-    tint{8}, opacity{95}, refreshRate{60}, whiteThreshold{75}, baseSize{100},
-    pressDepth{16}, springSpeed{26}, rebound{60}, dragStrength{45},
-    dragSpeed{18}, dragElasticity{55}, pressBounce{55}, wheelStrength{65},
-    wheelSpeed{24}, wheelElasticity{50}, nativeMaxFPS{60}, transitionMs{165},
-    loadingSpeed{100}, adaptiveStrength{80}, bevelWidth{22}, movementLight{40};
+    tint{8}, opacity{95}, refreshRate{60}, baseSize{100}, pressDepth{16},
+    springSpeed{26}, rebound{60}, dragStrength{45}, dragSpeed{18},
+    dragElasticity{55}, pressBounce{55}, wheelStrength{65}, wheelSpeed{24},
+    wheelElasticity{50}, nativeMaxFPS{60}, transitionMs{165}, loadingSpeed{100},
+    adaptiveStrength{80}, bevelWidth{22}, movementLight{40};
 std::atomic<int> ringWidth{20}, ringRed{76}, ringGreen{208}, ringBlue{100},
     ringOpacity{95}, ringLoadingTrack{22}, ringLoadingArc{35}, linkScale{115},
     textWidth{18}, textHeight{100}, textCorner{100};
@@ -1918,7 +1966,7 @@ std::atomic<int> ringAdaptiveAmount{75}, edgeGlowStrength{18},
 std::mutex ringPaletteMutex;
 std::vector<glass::RGB> ringPalette = glass::defaultRingPalette();
 std::atomic<bool> resizeEnabled{true};
-std::atomic<int> resizeHitExtra{6};
+std::atomic<int> resizeHitExtra{0};
 std::atomic<bool> cornerResizeShape{true};
 std::atomic<int> cornerArmWidth{18}, cornerArmLength{85};
 std::atomic<int> resizeWidth{30}, resizeLength{115}, resizeCorner{100},
@@ -1930,17 +1978,123 @@ std::atomic<int> edgeLightTop{65}, edgeLightBottom{40}, edgeLightWidth{2};
 std::atomic<int> fresnelStrength{16}, fresnelWidth{35}, fresnelPower{2},
     specularStrength{48}, specularPower{3}, lightAngle{237}, rimShadow{11},
     refractionFalloff{2}, dispersion{0}, blurRadius{2}, chromaticBlur{3};
-std::atomic<bool> hideSystemCursor{true}, onlyArrow{false},
-    useCursorShape{false}, clickAnimation{true}, taskbarFallback{true},
-    motionEffects{true}, wheelAnimation{true}, reverseWheelDirection{true},
-    autoRefreshRate{true}, allCursorStates{true}, adaptiveMaterial{true},
-    balancedPreset{true};
-HANDLE stopEvent = nullptr, worker = nullptr, wheelWorker = nullptr;
+std::atomic<bool> clickAnimation{true}, motionEffects{true},
+    wheelAnimation{true}, reverseWheelDirection{true}, autoRefreshRate{true},
+    allCursorStates{true}, adaptiveMaterial{true}, balancedPreset{true};
+HANDLE stopEvent = nullptr, worker = nullptr;
 constexpr wchar_t kRendererActiveEvent[] =
-    L"Local\\DongYoung.LiquidGlass.Native.Active.v1";
+    L"Local\\DongYoung.LiquidGlass.Native.Active.v2";
 HANDLE rendererActiveEvent = nullptr;
+
+// The active event can remain signalled if an app holds it after the renderer
+// exits. Check the actual renderer thread and its creation time as well.
+constexpr wchar_t kRendererStatusMapping[] =
+    L"Local\\DongYoung.LiquidGlass.Native.RendererStatus.v1";
+constexpr wchar_t kRecoveryMutex[] =
+    L"Local\\DongYoung.LiquidGlass.Native.Recovery.v1";
+struct RendererStatus {
+    volatile LONG ownerPid = 0, ownerTid = 0;
+    volatile LONG startedLow = 0, startedHigh = 0;
+    volatile LONG dirtyCursors = 0;
+};
+RendererStatus* rendererStatus = nullptr;
+HANDLE rendererStatusMapping = nullptr;
+HANDLE recoveryMutex = nullptr;
+std::mutex rendererLinkMutex;
+HANDLE appRendererThread = nullptr;
+DWORD appRendererTid = 0;
+FILETIME appRendererStarted{};
+std::atomic<bool> localRendererOwnsGate{false};
+
+static LONG readShared(volatile LONG* value) {
+    return InterlockedCompareExchange(value, 0, 0);
+}
+static bool mapRendererStatus(bool create) {
+    if (rendererStatus)
+        return true;
+    HANDLE mapping =
+        create ? CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr,
+                                    PAGE_READWRITE, 0, sizeof(RendererStatus),
+                                    kRendererStatusMapping)
+               : OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE,
+                                  kRendererStatusMapping);
+    if (!mapping)
+        return false;
+    auto* ptr = static_cast<RendererStatus*>(MapViewOfFile(
+        mapping, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(RendererStatus)));
+    if (!ptr) {
+        CloseHandle(mapping);
+        return false;
+    }
+    rendererStatus = ptr;
+    rendererStatusMapping = mapping;
+    return true;
+}
+static void closeRendererStatus() {
+    std::lock_guard<std::mutex> lock(rendererLinkMutex);
+    if (appRendererThread) {
+        CloseHandle(appRendererThread);
+        appRendererThread = nullptr;
+    }
+    appRendererTid = 0;
+    if (rendererStatus) {
+        UnmapViewOfFile(rendererStatus);
+        rendererStatus = nullptr;
+    }
+    if (rendererStatusMapping) {
+        CloseHandle(rendererStatusMapping);
+        rendererStatusMapping = nullptr;
+    }
+}
+static void markCursorSchemeDirty(bool dirty) {
+    if (rendererStatus)
+        InterlockedExchange(&rendererStatus->dirtyCursors, dirty ? 1 : 0);
+}
+struct CursorRecoveryOwner {
+    bool acquired = false, ready = false;
+    bool begin() {
+        if (!rendererStatus || !recoveryMutex)
+            return false;
+        const DWORD result = WaitForSingleObject(recoveryMutex, 2000);
+        if (result != WAIT_OBJECT_0 && result != WAIT_ABANDONED)
+            return false;
+        acquired = true;
+        localRendererOwnsGate = true;
+        ResetEvent(rendererActiveEvent);
+        FILETIME started{}, ended{}, kernel{}, user{};
+        if (!GetThreadTimes(GetCurrentThread(), &started, &ended, &kernel,
+                            &user))
+            return false;
+        InterlockedExchange(&rendererStatus->ownerTid, 0);
+        InterlockedExchange(&rendererStatus->ownerPid,
+                            LONG(GetCurrentProcessId()));
+        InterlockedExchange(&rendererStatus->startedLow,
+                            LONG(started.dwLowDateTime));
+        InterlockedExchange(&rendererStatus->startedHigh,
+                            LONG(started.dwHighDateTime));
+        // Repair any leftover session-wide replacement from an earlier host.
+        if (!SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0)) {
+            Wh_Log(
+                L"Glass: could not restore the Windows cursor scheme at startup.");
+            return false;
+        }
+        markCursorSchemeDirty(false);
+        InterlockedExchange(&rendererStatus->ownerTid,
+                            LONG(GetCurrentThreadId()));
+        ready = true;
+        return true;
+    }
+    ~CursorRecoveryOwner() {
+        if (!acquired)
+            return;
+        ResetEvent(rendererActiveEvent);
+        InterlockedExchange(&rendererStatus->ownerTid, 0);
+        localRendererOwnsGate = false;
+        ReleaseMutex(recoveryMutex);
+    }
+};
 constexpr wchar_t kPanningMapping[] =
-    L"Local\\DongYoung.LiquidGlass.Native.Panning.v2";
+    L"Local\\DongYoung.LiquidGlass.Native.Panning.v3";
 struct PanningShared {
     volatile LONG owner = 0;
     volatile LONG middleTick = 0;
@@ -1955,7 +2109,7 @@ std::atomic<bool> appDisabled{false}, hasExclusions{false};
 std::mutex exclusionMutex;
 std::vector<std::wstring> excludedPrograms;
 std::atomic<uint64_t> exclusionsRevision{0};
-std::atomic<bool> replaceAppCustom{true}, statePreSync{true};
+std::atomic<bool> replaceAppCustom{false}, statePreSync{true};
 std::atomic<int> stateSyncMs{45};
 std::atomic<HANDLE> appRendererEvent{nullptr};
 std::atomic<ULONGLONG> appEventRetry{0};
@@ -1966,7 +2120,8 @@ std::atomic<int> liveOverride{0}, liveSensitivity{100}, liveSnapStep{2},
     liveSizeCommand{0};
 std::atomic<bool> liveEnabled{true}, liveRemember{true}, liveShowSize{true},
     liveActive{false}, liveSwallowLeftUp{false}, liveSwallowRightUp{false};
-std::atomic<uint32_t> liveHotkey{glass::defaultLiveHotkey};
+std::atomic<uint32_t> liveHotkey{0}, pauseHotkey{0};
+std::atomic<uint64_t> settingsRevision{0};
 std::atomic<uint64_t> liveBaseRevision{0};
 constexpr wchar_t kLiveSizeStorage[] = L"LiveCursorSizeV1";
 static float currentBaseDiameter() {
@@ -1982,13 +2137,21 @@ static void loadLiveShortcutSettings() {
     liveSensitivity =
         std::clamp(Wh_GetIntSetting(L"shape.liveResizeSensitivity"), 25, 400);
     liveSnapStep = std::clamp(Wh_GetIntSetting(L"shape.liveResizeStep"), 1, 32);
-    PCWSTR key = Wh_GetStringSetting(L"shape.liveResizeHotkey");
-    uint32_t parsed = key ? glass::parseLiveHotkey(key) : 0;
-    if (key)
-        Wh_FreeStringSetting(key);
-    if (!parsed)
-        Wh_Log(L"Glass live size: invalid shortcut. Using Ctrl+Shift+F11.");
-    liveHotkey = parsed ? parsed : glass::fallbackLiveHotkey;
+    auto readShortcut = [](PCWSTR setting) {
+        PCWSTR key = Wh_GetStringSetting(setting);
+        uint32_t parsed = key ? glass::parseLiveHotkey(key) : 0;
+        if (key && *key && !parsed)
+            Wh_Log(L"Glass: invalid shortcut for %s; left disabled.", setting);
+        if (key)
+            Wh_FreeStringSetting(key);
+        return parsed;
+    };
+    const auto pause = readShortcut(L"shape.pauseHotkey");
+    const auto live = readShortcut(L"shape.liveResizeHotkey");
+    pauseHotkey = pause;
+    liveHotkey = live == pause ? 0 : live;
+    if (live && live == pause)
+        Wh_Log(L"Glass: sizing and pause shortcuts conflict; sizing disabled.");
 }
 static void loadLiveSettings() {
     static bool initialized = false;
@@ -2039,50 +2202,6 @@ struct Surface {
         h = height;
         ++generation;
         return true;
-    }
-};
-using MagInitFn = BOOL(WINAPI*)();
-using MagShowFn = BOOL(WINAPI*)(BOOL);
-struct CursorVisibility {
-    HMODULE dll = nullptr;
-    MagInitFn initialize = nullptr, uninitialize = nullptr;
-    MagShowFn show = nullptr;
-    bool ready = false, hidden = false;
-    void init() {
-        dll = LoadLibraryExW(L"Magnification.dll", nullptr,
-                             LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!dll)
-            return;
-        initialize =
-            reinterpret_cast<MagInitFn>(GetProcAddress(dll, "MagInitialize"));
-        uninitialize =
-            reinterpret_cast<MagInitFn>(GetProcAddress(dll, "MagUninitialize"));
-        show = reinterpret_cast<MagShowFn>(
-            GetProcAddress(dll, "MagShowSystemCursor"));
-        ready = initialize && uninitialize && show && initialize();
-    }
-    void restore() {
-        if (hidden && show && show(TRUE))
-            hidden = false;
-    }
-    bool hide() {
-        if (hidden)
-            return true;
-        if (!ready || !show(FALSE)) {
-            // Best-effort recovery, even if a call failed partway through.
-            if (ready)
-                show(TRUE);
-            return false;
-        }
-        hidden = true;
-        return true;
-    }
-    ~CursorVisibility() {
-        restore();
-        if (ready)
-            uninitialize();
-        if (dll)
-            FreeLibrary(dll);
     }
 };
 static std::wstring ownProcessPath() {
@@ -2321,7 +2440,6 @@ static void loadSettings() {
         Wh_GetIntSetting(L"animation.motion.dragElasticity"), 0, 100);
     pressBounce =
         std::clamp(Wh_GetIntSetting(L"animation.click.pressBounce"), 0, 100);
-    taskbarFallback = Wh_GetIntSetting(L"taskbarFallback") != 0;
     baseSize = std::max(1, Wh_GetIntSetting(L"shape.baseSize"));
     pressDepth =
         std::clamp(Wh_GetIntSetting(L"animation.click.pressDepth"), 0, 40);
@@ -2329,8 +2447,6 @@ static void loadSettings() {
         std::clamp(Wh_GetIntSetting(L"animation.click.springSpeed"), 8, 60);
     rebound = std::clamp(Wh_GetIntSetting(L"animation.click.rebound"), 0, 100);
     clickAnimation = Wh_GetIntSetting(L"animation.click.clickAnimation") != 0;
-    whiteThreshold = std::clamp(Wh_GetIntSetting(L"whiteThreshold"), 0, 95);
-    useCursorShape = Wh_GetIntSetting(L"useCursorShape") != 0;
     diameter = std::max(1, Wh_GetIntSetting(L"shape.diameter"));
     loadLiveSettings();
     refraction =
@@ -2342,8 +2458,7 @@ static void loadSettings() {
     opacity = std::clamp(Wh_GetIntSetting(L"glass.material.opacity"), 10, 100);
     refreshRate =
         std::clamp(Wh_GetIntSetting(L"performance.refreshRate"), 30, 480);
-    hideSystemCursor = Wh_GetIntSetting(L"hideSystemCursor") != 0;
-    onlyArrow = Wh_GetIntSetting(L"onlyArrow") != 0;
+    settingsRevision.fetch_add(1, std::memory_order_release);
 }
 template <class T>
 void release(T*& obj) {
@@ -2376,6 +2491,33 @@ static constexpr GUID kDxgiAccess = {
     0x3df2,
     0x4ee3,
     {0xb8, 0xd1, 0x86, 0x95, 0xf4, 0x57, 0xd3, 0xc1}};
+// Keep D3D11 and DWM out of the import table of the desktop cursor bridge.
+struct ToolModules {
+    HMODULE d3d = nullptr, dwm = nullptr;
+    decltype(&::D3D11CreateDevice) createDevice = nullptr;
+    decltype(&::DwmGetWindowAttribute) getWindowAttribute = nullptr;
+    bool init() {
+        d3d =
+            LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        dwm = LoadLibraryExW(L"dwmapi.dll", nullptr,
+                             LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (d3d)
+            createDevice = reinterpret_cast<decltype(createDevice)>(
+                GetProcAddress(d3d, "D3D11CreateDevice"));
+        if (dwm)
+            getWindowAttribute = reinterpret_cast<decltype(getWindowAttribute)>(
+                GetProcAddress(dwm, "DwmGetWindowAttribute"));
+        return createDevice != nullptr;
+    }
+    ~ToolModules() {
+        if (dwm)
+            FreeLibrary(dwm);
+        if (d3d)
+            FreeLibrary(d3d);
+    }
+};
+ToolModules* toolModules = nullptr;
+
 struct Apartment {
     bool ready = false;
     Apartment() {
@@ -2468,7 +2610,7 @@ struct DesktopCapture {
             if (!GetMonitorInfoW(mon, &mi))
                 return false;
             rect = mi.rcMonitor;
-            winrt::check_hresult(D3D11CreateDevice(
+            winrt::check_hresult(toolModules->createDevice(
                 nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
                 D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
                 dev.put(), nullptr, ctx.put()));
@@ -2477,9 +2619,8 @@ struct DesktopCapture {
                 mt->SetMultithreadProtected(TRUE);
             auto dxgiDevice = dev.as<IDXGIDevice>();
             using CreateRT = HRESULT(WINAPI*)(IDXGIDevice*, void**);
-            auto createRT = reinterpret_cast<CreateRT>(
-                GetProcAddress(GetModuleHandleW(L"d3d11.dll"),
-                               "CreateDirect3D11DeviceFromDXGIDevice"));
+            auto createRT = reinterpret_cast<CreateRT>(GetProcAddress(
+                toolModules->d3d, "CreateDirect3D11DeviceFromDXGIDevice"));
             if (!createRT)
                 winrt::throw_hresult(E_NOINTERFACE);
             winrt::Windows::Foundation::IInspectable wrapped{nullptr};
@@ -3178,7 +3319,44 @@ static bool rendererIsActive() {
         } else
             h = opened;
     }
-    return h && WaitForSingleObject(h, 0) == WAIT_OBJECT_0;
+    if (!h || WaitForSingleObject(h, 0) != WAIT_OBJECT_0)
+        return false;
+    std::unique_lock<std::mutex> lock(rendererLinkMutex, std::try_to_lock);
+    if (!lock.owns_lock() || !mapRendererStatus(false))
+        return false;
+    const DWORD tid = DWORD(readShared(&rendererStatus->ownerTid));
+    const DWORD pid = DWORD(readShared(&rendererStatus->ownerPid));
+    const FILETIME started{DWORD(readShared(&rendererStatus->startedLow)),
+                           DWORD(readShared(&rendererStatus->startedHigh))};
+    if (!tid || !pid || tid != DWORD(readShared(&rendererStatus->ownerTid)))
+        return false;
+    if (appRendererThread &&
+        (appRendererTid != tid ||
+         CompareFileTime(&appRendererStarted, &started) != 0 ||
+         WaitForSingleObject(appRendererThread, 0) != WAIT_TIMEOUT)) {
+        CloseHandle(appRendererThread);
+        appRendererThread = nullptr;
+    }
+    if (!appRendererThread) {
+        HANDLE thread = OpenThread(
+            SYNCHRONIZE | THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
+        if (!thread)
+            return false;
+        FILETIME actual{}, exited{}, kernel{}, user{};
+        if (GetProcessIdOfThread(thread) != pid ||
+            !GetThreadTimes(thread, &actual, &exited, &kernel, &user) ||
+            CompareFileTime(&actual, &started) != 0 ||
+            WaitForSingleObject(thread, 0) != WAIT_TIMEOUT) {
+            CloseHandle(thread);
+            return false;
+        }
+        appRendererThread = thread;
+        appRendererTid = tid;
+        appRendererStarted = started;
+    }
+    return WaitForSingleObject(h, 0) == WAIT_OBJECT_0 &&
+           WaitForSingleObject(appRendererThread, 0) == WAIT_TIMEOUT &&
+           tid == DWORD(readShared(&rendererStatus->ownerTid));
 }
 static PanningShared* acquirePanningOwner(bool create) {
     auto ptr = panningOwner.load(std::memory_order_acquire);
@@ -3450,14 +3628,9 @@ static bool desktopUIProcess() {
     if (nt->Signature != IMAGE_NT_SIGNATURE ||
         nt->OptionalHeader.Subsystem != IMAGE_SUBSYSTEM_WINDOWS_GUI)
         return false;
-    DWORD ownSession = 0, shellSession = 0, shellPid = 0;
-    HWND shell = GetShellWindow();
-    if (shell)
-        GetWindowThreadProcessId(shell, &shellPid);
-    if (!shellPid ||
-        !ProcessIdToSessionId(GetCurrentProcessId(), &ownSession) ||
-        !ownSession || !ProcessIdToSessionId(shellPid, &shellSession) ||
-        ownSession != shellSession)
+    DWORD ownSession = 0;
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &ownSession) ||
+        !ownSession)
         return false;
     // A Chromium/Electron renderer, GPU or utility process doesn't need the
     // UI activation hook. Preserve the browser's process and sandbox model.
@@ -3467,8 +3640,8 @@ static bool initAppBridge() {
     if (!desktopUIProcess())
         return false;
     loadCompatibilitySettings();
-    if (appDisabled.load())
-        return false;  // No cursor hook at all in explicitly excluded apps.
+    if (appDisabled.load() || !replaceAppCustom.load())
+        return false;  // No hook when disabled or excluded.
     HMODULE user = GetModuleHandleW(L"user32.dll");
     auto target = user ? GetProcAddress(user, "SetCursor") : nullptr;
     if (!target)
@@ -3526,39 +3699,100 @@ static bool outerTargetAllowed(HWND hwnd) {
     cache = {pid, rev, now, allow};
     return allow;
 }
-static bool emptyDesktopSpace(HWND under, POINT pt) {
-    if (!under || under == GetDesktopWindow())
+// UI Automation marshals cross-process calls. Never pass a locally allocated
+// LVM_HITTEST buffer to Explorer. Unknown/failed hit tests deny the extension.
+struct DesktopHitTest {
+    winrt::com_ptr<IUIAutomation2> automation;
+    winrt::com_ptr<IUIAutomationCacheRequest> request;
+    HWND previousWindow = nullptr;
+    POINT previousPoint{};
+    uint64_t checked = 0, retryAfter = 0;
+    bool empty = false;
+
+    bool init() {
+        if (automation && request)
+            return true;
+        if (GetTickCount64() < retryAfter)
+            return false;
+        retryAfter = GetTickCount64() + 2000;
+        constexpr GUID clsid = {
+            0xe22ad333,
+            0xb25f,
+            0x460c,
+            {0x83, 0xd0, 0x05, 0x81, 0x10, 0x73, 0x95, 0xc9}};
+        winrt::com_ptr<IUIAutomation2> next;
+        winrt::com_ptr<IUIAutomationCacheRequest> cache;
+        if (FAILED(CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER,
+                                    __uuidof(IUIAutomation2),
+                                    next.put_void())) ||
+            FAILED(next->put_ConnectionTimeout(75)) ||
+            FAILED(next->put_TransactionTimeout(75)) ||
+            FAILED(next->CreateCacheRequest(cache.put())) ||
+            FAILED(cache->AddProperty(UIA_ControlTypePropertyId)) ||
+            FAILED(cache->AddProperty(UIA_NativeWindowHandlePropertyId)) ||
+            FAILED(cache->AddProperty(UIA_ProcessIdPropertyId)))
+            return false;
+        automation = std::move(next);
+        request = std::move(cache);
         return true;
-    HWND root = GetAncestor(under, GA_ROOT);
-    wchar_t rootClass[64] = {}, cls[64] = {};
-    if (!root || !GetClassNameW(root, rootClass, 64) ||
-        !GetClassNameW(under, cls, 64))
-        return false;
-    const bool desktop = root == GetShellWindow() ||
-                         !lstrcmpW(rootClass, L"Progman") ||
-                         !lstrcmpW(rootClass, L"WorkerW");
-    if (!desktop)
-        return false;
-    if (!lstrcmpW(cls, L"SysListView32")) {
-        // The desktop list view is normally in this Explorer process. Never
-        // send a pointer to a cross-process list-view control.
+    }
+
+    bool isEmptyListView(HWND under, POINT pt) {
+        const uint64_t now = GetTickCount64();
+        if (previousWindow == under && previousPoint.x == pt.x &&
+            previousPoint.y == pt.y && now - checked <= 30)
+            return empty;
+        previousWindow = under;
+        previousPoint = pt;
+        checked = now;
+        empty = false;
+        if (!init())
+            return false;
+        winrt::com_ptr<IUIAutomationElement> element;
+        if (FAILED(automation->ElementFromPointBuildCache(pt, request.get(),
+                                                          element.put())) ||
+            !element)
+            return false;
+        CONTROLTYPEID type = 0;
+        UIA_HWND elementWindow = nullptr;
+        int elementPid = 0;
         DWORD pid = 0;
         GetWindowThreadProcessId(under, &pid);
-        if (pid != GetCurrentProcessId())
+        if (FAILED(element->get_CachedControlType(&type)) ||
+            FAILED(element->get_CachedNativeWindowHandle(&elementWindow)) ||
+            FAILED(element->get_CachedProcessId(&elementPid)))
             return false;
-        LVHITTESTINFO hit = {};
-        hit.pt = pt;
-        if (!ScreenToClient(under, &hit.pt))
-            return false;
-        // This is called only on the rendering thread, not in the low-level
-        // input hook; a synchronous same-process hit test keeps the pointer valid.
-        return SendMessageW(under, LVM_HITTEST, 0,
-                            reinterpret_cast<LPARAM>(&hit)) < 0;
+        // A desktop icon is a list item, not the list view itself.
+        empty = type == UIA_ListControlTypeId &&
+                reinterpret_cast<HWND>(elementWindow) == under && pid &&
+                DWORD(elementPid) == pid;
+        checked = GetTickCount64();
+        return empty;
     }
-    return !lstrcmpW(cls, L"Progman") || !lstrcmpW(cls, L"WorkerW") ||
-           !lstrcmpW(cls, L"SHELLDLL_DefView");
-}
-static ExternalResizeTarget externalTargetAt(POINT pt) {
+
+    bool at(HWND under, POINT pt) {
+        if (under == GetDesktopWindow())
+            return true;
+        if (!under)
+            return false;
+        HWND root = GetAncestor(under, GA_ROOT);
+        wchar_t rootClass[64] = {}, cls[64] = {};
+        if (!root || !GetClassNameW(root, rootClass, 64) ||
+            !GetClassNameW(under, cls, 64))
+            return false;
+        const bool desktop = root == GetShellWindow() ||
+                             !lstrcmpW(rootClass, L"Progman") ||
+                             !lstrcmpW(rootClass, L"WorkerW");
+        if (!desktop)
+            return false;
+        if (!lstrcmpW(cls, L"SysListView32"))
+            return isEmptyListView(under, pt);
+        // Only a known bare desktop host, not an arbitrary child window.
+        return !lstrcmpW(cls, L"Progman") || !lstrcmpW(cls, L"WorkerW");
+    }
+};
+static ExternalResizeTarget externalTargetAt(POINT pt,
+                                             DesktopHitTest& desktopHit) {
     ExternalResizeTarget out;
     const int extra = resizeHitExtra.load();
     if (extra <= 0)
@@ -3596,7 +3830,7 @@ static ExternalResizeTarget externalTargetAt(POINT pt) {
     if (z == glass::ResizeZone::None || !outerTargetAllowed(hwnd))
         return out;
     HWND under = WindowFromPoint(pt);
-    if (!emptyDesktopSpace(under, pt))
+    if (!desktopHit.at(under, pt))
         return out;
     out.hwnd = hwnd;
     out.under = under;
@@ -3768,7 +4002,7 @@ struct NativePresenter {
     glass::U32* colorBits = nullptr;
     unsigned char* maskBits = nullptr;
     int w = 0, h = 0, stride = 0;
-    bool changed = false;
+    bool changed = false, previewCurrentSynced = false;
     std::array<uint64_t, glass::RoleCount> lastHashes{};
     glass::RolePreviewSync preview;
     glass::RoleSyncQueue roleQueue;
@@ -3789,11 +4023,14 @@ struct NativePresenter {
         w = h = stride = 0;
     }
     void restore() {
-        if (changed) {
+        if (changed ||
+            (rendererStatus && readShared(&rendererStatus->dirtyCursors))) {
             if (SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0)) {
                 changed = false;
+                markCursorSchemeDirty(false);
                 lastHashes.fill(0);
                 preview.reset();
+                previewCurrentSynced = false;
                 roleQueue.reset();
                 transientRoles = 0;
             } else
@@ -3899,8 +4136,13 @@ struct NativePresenter {
             // expensive color and mask bitmaps only once for this frame.
             HCURSOR cursor =
                 reinterpret_cast<HCURSOR>(CreateIconIndirect(&icon));
-            if (!cursor || !SetSystemCursor(cursor, RoleBank::ids[role]))
+            if (!cursor)
                 return false;
+            markCursorSchemeDirty(true);
+            if (!SetSystemCursor(cursor, RoleBank::ids[role])) {
+                DestroyCursor(cursor);
+                return false;
+            }
             changed = true;
             lastHashes[role] = hash;
             return true;
@@ -4346,6 +4588,9 @@ bool render(NativePresenter& presenter,
                            showLiveLabel))
         return false;
     presenter.preview.commit(roleMix, signature, now, sync);
+    presenter.previewCurrentSynced = !allCursorStates.load() ||
+                                     !statePreSync.load() ||
+                                     presenter.preview.lastShape == signature;
     return true;
 }
 // The input hook leaves ordinary clicks and all movement untouched. Only a
@@ -4383,8 +4628,10 @@ LRESULT CALLBACK wheelProc(int code, WPARAM wp, LPARAM lp) {
         if (!(e->flags & LLMHF_INJECTED) && resizeHitExtra.load() > 0) {
             ExternalResizeTarget hit;
             {
-                std::lock_guard<std::mutex> lock(externalResizeMutex);
-                hit = externalHover;
+                std::unique_lock<std::mutex> lock(externalResizeMutex,
+                                                  std::try_to_lock);
+                if (lock.owns_lock())
+                    hit = externalHover;
             }
             // Do not consume a click unless its resize cursor was just shown
             // at this point and the target window is still the active window.
@@ -4481,11 +4728,12 @@ static ResizeTarget resizeTargetForWindow(HWND hwnd, POINT pt, int role) {
         return out;
     RECT visible = bounds;
     RECT dwm = {};
-    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &dwm,
-                                        sizeof(dwm))) &&
+    if (toolModules && toolModules->getWindowAttribute &&
+        SUCCEEDED(toolModules->getWindowAttribute(
+            hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &dwm, sizeof(dwm))) &&
         dwm.right > dwm.left && dwm.bottom > dwm.top)
         visible = dwm;
-    // The visible edge is a better magnetic target than the invisible DWM border.
+    // Use the visible border for identifying which corner the resize cursor represents.
     int l = std::clamp<int>(visible.left + 1, bounds.left, bounds.right - 1);
     int r = std::clamp<int>(visible.right - 2, bounds.left, bounds.right - 1);
     int t = std::clamp<int>(visible.top + 1, bounds.top, bounds.bottom - 1);
@@ -4638,12 +4886,6 @@ struct LiveSizing {
                                   packed & 0xffff) != FALSE;
         };
         registered = bind(want);
-        if (!registered && want != glass::fallbackLiveHotkey) {
-            registered = bind(glass::fallbackLiveHotkey);
-            if (registered)
-                Wh_Log(
-                    L"Glass live size: shortcut in use; Ctrl+Shift+F11 registered instead.");
-        }
         if (!registered)
             Wh_Log(L"Glass live size: shortcut unavailable.");
     }
@@ -4697,22 +4939,58 @@ struct LiveSizing {
     }
 };
 DWORD WINAPI run(LPVOID) {
+    CursorRecoveryOwner owner;
+    if (!owner.begin()) {
+        Wh_Log(L"Glass: renderer ownership or cursor recovery unavailable.");
+        return 0;
+    }
     Apartment apartment;
     if (!apartment.ready) {
         Wh_Log(L"Glass: Windows Runtime unavailable");
         return 0;
     }
-    // Thread-local DPI context; do not change Explorer's process-wide settings.
+    ToolModules modules;
+    if (!modules.init()) {
+        Wh_Log(L"Glass: D3D11 unavailable; retaining Windows cursor.");
+        return 0;
+    }
+    toolModules = &modules;
+    acquirePanningOwner(true);
+    struct WheelThreadLifetime {
+        HANDLE thread =
+            CreateThread(nullptr, 0, wheelThreadProc, nullptr, 0, nullptr);
+        ~WheelThreadLifetime() {
+            if (thread) {
+                SetEvent(stopEvent);
+                WaitForSingleObject(thread, INFINITE);
+                CloseHandle(thread);
+            }
+        }
+    } wheelThread;
+    if (!wheelThread.thread)
+        Wh_Log(
+            L"Glass: wheel input thread failed; remaining effects available");
+    // Thread-local DPI context; do not change process-wide settings.
     auto setDpi = reinterpret_cast<HANDLE(WINAPI*)(HANDLE)>(GetProcAddress(
         GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext"));
     HANDLE oldDpi = setDpi ? setDpi(reinterpret_cast<HANDLE>(-4)) : nullptr;
     // No visual overlay window and no global capture-exclusion flag in native mode.
     // Optional pause shortcut registered on this thread; no keyboard hook.
-    BOOL hotkey = RegisterHotKey(
-        nullptr, kHotkey, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_F12);
-    if (!hotkey)
-        Wh_Log(
-            L"Glass: pause shortcut unavailable; disable the mod to restore.");
+    uint32_t pauseRequested = 0;
+    bool pauseRegistered = false;
+    auto syncPauseBinding = [&] {
+        const uint32_t want = pauseHotkey.load();
+        if (want == pauseRequested)
+            return;
+        if (pauseRegistered)
+            UnregisterHotKey(nullptr, kHotkey);
+        pauseRequested = want;
+        pauseRegistered =
+            want && RegisterHotKey(nullptr, kHotkey,
+                                   (want >> 16) | MOD_NOREPEAT, want & 0xffff);
+        if (want && !pauseRegistered)
+            Wh_Log(L"Glass: configured pause shortcut unavailable.");
+    };
     NativePresenter presenter;
     LiveSizing liveSizing;
     Surface input, output;
@@ -4730,6 +5008,7 @@ DWORD WINAPI run(LPVOID) {
     glass::WheelSpring wheel;
     glass::ScrollPress scrollPress;
     AppExclusion appExclusion;
+    DesktopHitTest desktopHit;
     RefreshMonitor refresh;
     Pacer pacer;
     POINT oldPt = {};
@@ -4737,25 +5016,39 @@ DWORD WINAPI run(LPVOID) {
     LARGE_INTEGER freq = {}, last = {};
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&last);
+    struct RenderedState {
+        POINT point{};
+        HWND foreground = nullptr;
+        RECT foregroundBounds{};
+        HMONITOR monitor = nullptr;
+        int active = -1, effective = -1, corner = -1, fps = 0;
+        uint64_t serial = 0, settings = 0;
+        bool atRest = false;
+    } rendered;
     bool paused = false, loggedFailure = false,
          lastAllStates = allCursorStates.load(), wasExcluded = false,
          wasPaused = false;
-    if (rendererActiveEvent)
-        SetEvent(rendererActiveEvent);
     Wh_Log(
-        L"Glass native: automatic roles and transitions; Ctrl+Shift+F12 restores or resumes.");
+        L"Glass native: automatic roles and transitions; pause shortcut is configurable.");
     while (WaitForSingleObject(stopEvent, 0) == WAIT_TIMEOUT) {
+        // Free the previous sizing binding first if its combination is becoming
+        // the new pause binding, so swapping the shortcuts works correctly.
+        if (pauseRequested != pauseHotkey.load())
+            liveSizing.unbind();
+        syncPauseBinding();
         bool liveToggle = false, liveCancel = false, liveHome = false;
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
-            if (m.message == WM_HOTKEY && m.wParam == kHotkey) {
+            if (m.message == WM_HOTKEY && m.wParam == kHotkey &&
+                pauseRegistered) {
                 paused = !paused;
                 if (!paused) {
                     presenter.restore();
                     bank.init();
                     roleMix.reset();
                 }
-            } else if (m.message == WM_HOTKEY && m.wParam == kLiveHotkey)
+            } else if (m.message == WM_HOTKEY && m.wParam == kLiveHotkey &&
+                       liveSizing.registered)
                 liveToggle = true;
             else if (m.message == WM_HOTKEY && m.wParam == kLiveEscape)
                 liveCancel = true;
@@ -4772,6 +5065,7 @@ DWORD WINAPI run(LPVOID) {
             presenter.restore();
             bank.init();
             roleMix.reset();
+            rendered = {};
             lastAllStates = allCursorStates.load();
         }
         POINT pt = {};
@@ -4792,8 +5086,7 @@ DWORD WINAPI run(LPVOID) {
             scrollPress.reset();
             cornerMix.reset();
             havePt = false;
-            if (!paused && !excluded && rendererActiveEvent)
-                SetEvent(rendererActiveEvent);
+            rendered = {};
             wasExcluded = excluded;
             wasPaused = paused;
         }
@@ -4841,7 +5134,7 @@ DWORD WINAPI run(LPVOID) {
         const int dragRole = externalDragRole.load();
         if (!resizingLive && eligible && gotPoint && activeRole == 0 &&
             dragRole < 0 && !(GetAsyncKeyState(VK_LBUTTON) & 0x8000))
-            outer = externalTargetAt(pt);
+            outer = externalTargetAt(pt, desktopHit);
         // Keep the real native role as the bitmap destination. Only the
         // rendered geometry changes while hovering outside the window.
         const int effectiveRole =
@@ -4919,15 +5212,56 @@ DWORD WINAPI run(LPVOID) {
         glass::MotionSpring combined = wheel.combine(motion);
         const int targetFPS =
             std::min(refresh.fps(pt, gotPoint), nativeMaxFPS.load());
+        const uint64_t revision =
+            settingsRevision.load(std::memory_order_acquire);
+        const HMONITOR currentMonitor =
+            gotPoint ? MonitorFromPoint(pt, MONITOR_DEFAULTTONULL) : nullptr;
+        const HWND foreground = GetForegroundWindow();
+        RECT foregroundBounds{};
+        if (foreground)
+            GetWindowRect(foreground, &foregroundBounds);
+        const bool animatedRing = glass::outlineAnimates(
+            roleMix, cursorRing.load(), ringLoadingOnly.load(),
+            ringOpacity.load() > 0 ||
+                (ringGlowStrength.load() > 0 && ringGlowRadius.load() > 0),
+            ringGradient.load(), ringGradientBlend.load(),
+            ringGradientSpeed.load(), ringFlowAmount.load(),
+            ringFlowSpeed.load(), loadingSpeed.load());
+        const bool opticsAtRest = glass::opticsCanIdle(
+            pressed, resizingLive, outer.hwnd != nullptr, dragRole >= 0,
+            animatedRing, roleMix, cornerMix, spring, motion, wheel);
         if (paused || excluded) {
+            rendered = {};
             if (rendererActiveEvent)
                 ResetEvent(rendererActiveEvent);
             presenter.restore();
             capture.reset();
         } else if (eligible && gotPoint) {
+            // Poll capture metadata, not the expensive optics or cursor bitmap.
+            // Do not skip a final morph frame, pending role synchronization, or
+            // a valid outer resize target whose click record must stay fresh.
+            const bool unchanged =
+                opticsAtRest && rendered.atRest && presenter.changed &&
+                presenter.roleQueue.pending == 0 && pt.x == rendered.point.x &&
+                pt.y == rendered.point.y && foreground == rendered.foreground &&
+                EqualRect(&foregroundBounds, &rendered.foregroundBounds) &&
+                currentMonitor && currentMonitor == rendered.monitor &&
+                capture.monitor == currentMonitor && capture.haveFrame &&
+                activeRole == rendered.active &&
+                effectiveRole == rendered.effective &&
+                targetCorner == rendered.corner && targetFPS == rendered.fps &&
+                revision == rendered.settings &&
+                ((!adaptiveMaterial.load() && !ringAdaptiveGlow.load()) ||
+                 materialState.settled());
+            if (unchanged && capture.update() &&
+                capture.frameSerial == rendered.serial) {
+                pacer.wait(now, freq, targetFPS);
+                continue;
+            }
             if (!render(presenter, input, output, capture, gpu, bank, roleMix,
                         cornerMix, activeRole, pt, spring.scale, combined,
                         runningTime, dt, materialState, targetFPS)) {
+                rendered = {};
                 // A transient capture failure must not flash the original cursor.
                 if (GetTickCount64() - lastGood > 250) {
                     if (rendererActiveEvent)
@@ -4942,15 +5276,40 @@ DWORD WINAPI run(LPVOID) {
             } else {
                 loggedFailure = false;
                 lastGood = GetTickCount64();
+                rendered = {pt,
+                            foreground,
+                            foregroundBounds,
+                            currentMonitor,
+                            activeRole,
+                            effectiveRole,
+                            targetCorner,
+                            targetFPS,
+                            capture.frameSerial,
+                            revision,
+                            opticsAtRest &&
+                                ((!adaptiveMaterial.load() &&
+                                  !ringAdaptiveGlow.load()) ||
+                                 materialState.settled()) &&
+                                presenter.previewCurrentSynced &&
+                                presenter.roleQueue.pending == 0};
                 if (rendererActiveEvent)
                     SetEvent(rendererActiveEvent);
                 if (outer.hwnd) {
-                    // Publish only after the matching native cursor image is installed.
-                    outer.tick = GetTickCount64();
+                    // Publish only after the matching image is installed and
+                    // never give a slow render's stale hit test a fresh timestamp.
                     std::lock_guard<std::mutex> lock(externalResizeMutex);
-                    externalHover = outer;
+                    externalHover = GetTickCount64() - outer.tick <= 100
+                                        ? outer
+                                        : ExternalResizeTarget{};
                 }
             }
+        } else {
+            // Hidden/unsupported cursor: no full-rate work and no stale resize.
+            rendered = {};
+        }
+        if (paused || excluded || !eligible || !gotPoint) {
+            MsgWaitForMultipleObjects(1, &stopEvent, FALSE, 35, QS_ALLINPUT);
+            continue;
         }
         // A monitor-local frame-rate target accounts for rendering time rather than
         // adding a fixed sleep after every capture.
@@ -4961,7 +5320,7 @@ DWORD WINAPI run(LPVOID) {
     presenter.restore();
     liveSizing.finish(false);
     liveSizing.unbind();
-    if (hotkey)
+    if (pauseRegistered)
         UnregisterHotKey(nullptr, kHotkey);
     if (oldDpi)
         setDpi(oldDpi);
@@ -4969,70 +5328,46 @@ DWORD WINAPI run(LPVOID) {
 }
 }
 
-BOOL Wh_ModInit() {
-    HWND shell = GetShellWindow();
-    DWORD pid = 0;
-    if (shell)
-        GetWindowThreadProcessId(shell, &pid);
-    if (pid != GetCurrentProcessId())
-        return initAppBridge() ? TRUE : FALSE;
+// Dedicated Windhawk tool callbacks. The application bridge uses only the
+// normal callbacks below and never starts rendering, capture or input threads.
+BOOL WhTool_ModInit() {
     loadSettings();
-    stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!stopEvent)
+    if (!mapRendererStatus(true))
         return FALSE;
+    recoveryMutex = CreateMutexW(nullptr, FALSE, kRecoveryMutex);
+    stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     rendererActiveEvent =
         CreateEventW(nullptr, TRUE, FALSE, kRendererActiveEvent);
-    if (rendererActiveEvent)
-        ResetEvent(rendererActiveEvent);
-    acquirePanningOwner(true);
-    worker = CreateThread(nullptr, 0, run, nullptr, 0, nullptr);
-    if (!worker) {
-        closePanning();
-        if (rendererActiveEvent) {
+    if (!recoveryMutex || !stopEvent || !rendererActiveEvent) {
+        if (recoveryMutex)
+            CloseHandle(recoveryMutex);
+        if (stopEvent)
+            CloseHandle(stopEvent);
+        if (rendererActiveEvent)
             CloseHandle(rendererActiveEvent);
-            rendererActiveEvent = nullptr;
-        }
-        CloseHandle(stopEvent);
-        stopEvent = nullptr;
+        recoveryMutex = stopEvent = rendererActiveEvent = nullptr;
+        closeRendererStatus();
         return FALSE;
     }
-    wheelWorker =
-        CreateThread(nullptr, 0, wheelThreadProc, nullptr, 0, nullptr);
-    if (!wheelWorker)
-        Wh_Log(
-            L"Glass: wheel input thread failed; remaining effects available");
-    return TRUE;
-}
-BOOL Wh_ModSettingsChanged(BOOL* reload) {
-    if (reload)
-        *reload = FALSE;
-    if (appMode) {
-        loadCompatibilitySettings();
-        if (appDisabled.load()) {
-            clearAppPanning();
-            return FALSE;
-        }
-    } else
-        loadSettings();
-    return TRUE;
-}
-void Wh_ModUninit() {
-    if (appMode) {
-        closePanning();
-        HANDLE h = appRendererEvent.exchange(nullptr);
-        if (h)
-            CloseHandle(h);
-        return;
+    worker = CreateThread(nullptr, 0, run, nullptr, 0, nullptr);
+    if (!worker) {
+        CloseHandle(rendererActiveEvent);
+        CloseHandle(stopEvent);
+        CloseHandle(recoveryMutex);
+        rendererActiveEvent = stopEvent = recoveryMutex = nullptr;
+        closeRendererStatus();
+        return FALSE;
     }
-    if (rendererActiveEvent)
+    return TRUE;
+}
+void WhTool_ModSettingsChanged() {
+    loadSettings();
+}
+void WhTool_ModUninit() {
+    if (rendererActiveEvent && localRendererOwnsGate.load())
         ResetEvent(rendererActiveEvent);
     if (stopEvent)
         SetEvent(stopEvent);
-    if (wheelWorker) {
-        WaitForSingleObject(wheelWorker, INFINITE);
-        CloseHandle(wheelWorker);
-        wheelWorker = nullptr;
-    }
     if (worker) {
         WaitForSingleObject(worker, INFINITE);
         CloseHandle(worker);
@@ -5046,9 +5381,282 @@ void Wh_ModUninit() {
         CloseHandle(rendererActiveEvent);
         rendererActiveEvent = nullptr;
     }
-    HANDLE appEvent = appRendererEvent.exchange(nullptr);
-    if (appEvent)
-        CloseHandle(appEvent);
+    if (recoveryMutex) {
+        CloseHandle(recoveryMutex);
+        recoveryMutex = nullptr;
+    }
+    closeRendererStatus();
     closePanning();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+HANDLE g_recoveryWatchStop, g_recoveryWatchThread, g_watchedProcess;
+DWORD g_watchedPid = 0;
+
+// On stable Windhawk the launching process can repair a dead renderer without
+// relaunching it. Native 2.x hosting may not go through this legacy launcher;
+// startup repair and bridge liveness checks work with either host.
+DWORD WINAPI RecoveryWatchThread(LPVOID) {
+    HANDLE handles[] = {g_recoveryWatchStop, g_watchedProcess};
+    if (WaitForMultipleObjects(2, handles, FALSE, INFINITE) !=
+        WAIT_OBJECT_0 + 1)
+        return 0;
+    if (!rendererStatus || !recoveryMutex)
+        return 0;
+    const DWORD result = WaitForSingleObject(recoveryMutex, 0);
+    if (result != WAIT_OBJECT_0 && result != WAIT_ABANDONED)
+        return 0;  // A successor renderer owns the cursor scheme.
+    if (DWORD(readShared(&rendererStatus->ownerPid)) == g_watchedPid &&
+        readShared(&rendererStatus->dirtyCursors)) {
+        HANDLE active =
+            OpenEventW(EVENT_MODIFY_STATE, FALSE, kRendererActiveEvent);
+        if (active) {
+            ResetEvent(active);
+            CloseHandle(active);
+        }
+        InterlockedExchange(&rendererStatus->ownerTid, 0);
+        if (SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0))
+            markCursorSchemeDirty(false);
+        else
+            Wh_Log(
+                L"Glass: crash recovery could not restore the cursor scheme.");
+    }
+    ReleaseMutex(recoveryMutex);
+    return 0;
+}
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    const std::wstring path = ownProcessPath();
+    const auto slash = path.find_last_of(L'\\');
+    const wchar_t* name =
+        path.c_str() + (slash == std::wstring::npos ? 0 : slash + 1);
+    if (_wcsicmp(name, L"windhawk.exe") &&
+        _wcsicmp(name, L"windhawk-mod.exe")) {
+        // All non-tool processes take only the lightweight, opt-in bridge.
+        if (!_wcsicmp(name, L"windhawk-mod-uiaccess.exe") ||
+            !_wcsicmp(name, L"windhawk-mod-elevated.exe"))
+            return FALSE;
+        return initAppBridge() ? TRUE : FALSE;
+    }
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    // Hold the status mapping open across child termination so the watchdog
+    // can read the dirty flag even when no application bridge is loaded.
+    const bool canWatch = mapRendererStatus(true);
+    if (canWatch) {
+        recoveryMutex = CreateMutexW(nullptr, FALSE, kRecoveryMutex);
+        g_recoveryWatchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    }
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hThread);
+    if (recoveryMutex && g_recoveryWatchStop) {
+        g_watchedProcess = pi.hProcess;
+        g_watchedPid = pi.dwProcessId;
+        g_recoveryWatchThread =
+            CreateThread(nullptr, 0, RecoveryWatchThread, nullptr, 0, nullptr);
+        if (g_recoveryWatchThread)
+            return;
+        g_watchedProcess = nullptr;
+    }
+    CloseHandle(pi.hProcess);
+}
+
+BOOL Wh_ModSettingsChanged(BOOL* reload) {
+    if (reload)
+        *reload = FALSE;
+    if (appMode) {
+        loadCompatibilitySettings();
+        if (appDisabled.load() || !replaceAppCustom.load()) {
+            clearAppPanning();
+            if (reload)
+                *reload = TRUE;
+        }
+        return TRUE;
+    }
+    if (!g_isToolModProcessLauncher)
+        WhTool_ModSettingsChanged();
+    return TRUE;
+}
+
+void Wh_ModUninit() {
+    if (appMode) {
+        closePanning();
+        HANDLE h = appRendererEvent.exchange(nullptr);
+        if (h)
+            CloseHandle(h);
+        closeRendererStatus();
+        return;
+    }
+    if (g_isToolModProcessLauncher) {
+        if (g_recoveryWatchStop)
+            SetEvent(g_recoveryWatchStop);
+        if (g_recoveryWatchThread) {
+            WaitForSingleObject(g_recoveryWatchThread, INFINITE);
+            CloseHandle(g_recoveryWatchThread);
+        }
+        if (g_watchedProcess)
+            CloseHandle(g_watchedProcess);
+        if (g_recoveryWatchStop)
+            CloseHandle(g_recoveryWatchStop);
+        if (recoveryMutex)
+            CloseHandle(recoveryMutex);
+        closeRendererStatus();
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
 #endif
