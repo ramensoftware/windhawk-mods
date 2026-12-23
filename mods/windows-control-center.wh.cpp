@@ -7,7 +7,7 @@
 // @author          itzderix
 // @github          https://github.com/itzderix
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -liphlpapi -ldxva2 -lshell32 -ladvapi32 -lcrypt32 -luser32 -lmsimg32 -lwlanapi -lhid -lcfgmgr32 -lpowrprof -lshlwapi -lruntimeobject -lwbemuuid
+// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -liphlpapi -ldxva2 -lshell32 -ladvapi32 -luser32 -lmsimg32 -lwlanapi -lhid -lcfgmgr32 -lpowrprof -lshlwapi -lruntimeobject -lwbemuuid
 // ==/WindhawkMod==
 
 // clang-format off
@@ -57,14 +57,12 @@ top, plus play / pause / next / previous.
 * With Adaptive icons on, icons turn dark over bright areas.
 
 ## What this mod changes on your system
-Some tiles change Windows settings when you click them, and these stay changed
-after the mod is disabled:
+Some tiles change Windows settings when you click them. Do Not Disturb, Game
+Mode, dark mode, night light and brightness values written into a power plan are restored when the mod is disabled or its process ends (or
+on the next start). Other changes stay:
 
 * Do Not Disturb, Game Mode and dark mode (registry values).
 * Night light, by editing its undocumented CloudStore `Data` value.
-* Performance: turning it on activates the High performance power plan (or the
-  "best performance" power mode where that plan does not exist). Turning it off
-  restores the previously active plan / mode, or Balanced if it is unknown.
 * Automatic brightness (written into the current power plan).
 * Brightness. If the normal brightness call fails, the value is written into the
   current power plan.
@@ -136,7 +134,7 @@ buffer into the Explorer process.
 - blurStrength: 4
   $name: Background blur strength (0-10)
   $description: Also adjustable with the range slider in edit mode (the slider value is reset when you change settings here).
-- tintOpacity: 90
+- tintOpacity: 0
   $name: Background dark tint (0-255)
   $description: Lower values make the whole panel more see-through. Also adjustable with the range slider in edit mode.
 - showNetworkSpeed: true
@@ -173,7 +171,6 @@ buffer into the Explorer process.
 #include <tlhelp32.h>
 #include <uiautomation.h>
 #include <wincodec.h>
-#include <wincrypt.h>
 #include <windowsx.h>
 #include <wlanapi.h>
 #include <cfgmgr32.h>
@@ -207,7 +204,7 @@ using namespace Gdiplus;
 
 // ---------------------------------------------------------------- settings
 struct Settings {
-    int trigger = 30, dir = 0, cols = 6, blur = 4, tint = 90,
+    int trigger = 30, dir = 0, cols = 6, blur = 4, tint = 0,
         radius = 50, tile = 150, openMode = 0;
     int shadow = 3, refr = 6, liveHz = 2, tpZone = 0;
     bool h24 = false, hideToast = false, hideCC = false, noCapture = false,
@@ -321,7 +318,6 @@ static const Def DEFS[] = {
     {L"calculator", L"Calculator", L"ms-settings:", K_ACTION, 1, 1},
     {L"gamemode", L"Game Mode", L"ms-settings:gaming-gamemode", K_TOGGLE, 1, 1},
     {L"camera", L"Camera / QR", L"ms-settings:privacy-webcam", K_ACTION, 1, 1},
-    {L"power", L"Performance", L"ms-settings:powersleep", K_TOGGLE, 1, 1},
     {L"cast", L"Cast", L"ms-settings:connecteddevices", K_ACTION, 1, 1},
     {L"nightlight", L"Night light", L"ms-settings:nightlight", K_TOGGLE, 1, 1},
     {L"darkmode", L"Dark mode", L"ms-settings:colors", K_TOGGLE, 1, 1},
@@ -362,7 +358,7 @@ static Look OnLookLight(const std::wstring& id) {
         return {Color(238, 255, 159, 10), white};  // amber
     if (id == L"hotspot" || id == L"gamemode")
         return {Color(238, 48, 209, 88), white};  // green
-    if (id == L"power" || id == L"airplane" || id == L"dnd" ||
+    if (id == L"airplane" || id == L"dnd" ||
         id == L"nightlight")                          // yellow
         return {whiteTile, Color(255, 255, 196, 0)};  // white tile, yellow icon
     return {Color(238, 10, 132, 255), white};
@@ -491,7 +487,7 @@ static const wchar_t* DEFAULT_LAYOUT =
     L"brightness:1x2;"
     L"grp_audio:2x1[dnd,mic];grp_display:2x1[darkmode,nightlight];bluetooth:"
     L"1x1;flashlight:1x1;"
-    L"grp_power:2x2[shutdown,restart,sleep,lock];power:1x1;"
+    L"grp_power:2x2[shutdown,restart,sleep,lock];"
     L"grp_tools:2x2[clipboard,calculator,snip,camera];gamemode:1x1;phonelink:"
     L"1x1;"
     L"settings:1x1;nearby:1x1;cast:1x1;captions:1x1;voicetyping:1x1";
@@ -1014,8 +1010,6 @@ enum {
     J_SSID = 1,
     J_RADIOS,
     J_RADIOSET,
-    J_POWER_Q,
-    J_POWER_SET,
     J_BRIGHT_Q,
     J_HOTSPOT,
     J_AIRPLANE,
@@ -1053,6 +1047,8 @@ static void Job(int kind, std::function<std::wstring()> fn) {
         std::wstring out;
         try {
             out = fn();
+        } catch (winrt::hresult_error const& e) {
+            Wh_Log(L"job %d failed: 0x%08X", kind, (unsigned)e.code().value);
         } catch (...) {
             Wh_Log(L"job %d failed", kind);
         }
@@ -1100,8 +1096,8 @@ static void StopWorker() {
 
 template <typename T>
 static auto Await(T const& op, int ms = 5000) {
-    if (op.wait_for(std::chrono::milliseconds(ms)) !=
-        winrt::Windows::Foundation::AsyncStatus::Completed) {
+    if (op.wait_for(std::chrono::milliseconds(ms)) ==
+        winrt::Windows::Foundation::AsyncStatus::Started) {
         op.Cancel();
         throw winrt::hresult_error(HRESULT_FROM_WIN32(ERROR_TIMEOUT));
     }
@@ -1210,19 +1206,70 @@ static WNO::NetworkOperatorTetheringManager Tethering() {
         throw winrt::hresult_error(E_FAIL);
     return WNO::NetworkOperatorTetheringManager::CreateFromConnectionProfile(p);
 }
+// Wi-Fi radio through the WLAN API (does not depend on the WinRT radio calls)
+// set: -1 query, 0 off, 1 on. Returns -1 on failure, else 0 = off, 1 = on.
+static int WlanRadio(int set) {
+    HANDLE h = nullptr;
+    DWORD ver = 0;
+    if (WlanOpenHandle(2, nullptr, &ver, &h) != ERROR_SUCCESS)
+        return -1;
+    int result = -1;
+    bool failed = false;
+    PWLAN_INTERFACE_INFO_LIST ifs = nullptr;
+    if (WlanEnumInterfaces(h, nullptr, &ifs) == ERROR_SUCCESS) {
+        for (DWORD i = 0; i < ifs->dwNumberOfItems; i++) {
+            const GUID* id = &ifs->InterfaceInfo[i].InterfaceGuid;
+            WLAN_RADIO_STATE* rs = nullptr;
+            DWORD sz = 0;
+            if (WlanQueryInterface(h, id, wlan_intf_opcode_radio_state, nullptr,
+                                   &sz, (PVOID*)&rs, nullptr) != ERROR_SUCCESS)
+                continue;
+            if (result < 0)
+                result = 0;
+            for (DWORD k = 0; k < rs->dwNumberOfPhys; k++) {
+                WLAN_PHY_RADIO_STATE st = rs->PhyRadioState[k];
+                if (set >= 0) {
+                    st.dot11SoftwareRadioState =
+                        set ? dot11_radio_state_on : dot11_radio_state_off;
+                    DWORD e = WlanSetInterface(h, id,
+                                               wlan_intf_opcode_radio_state,
+                                               sizeof st, &st, nullptr);
+                    if (e != ERROR_SUCCESS) {
+                        Wh_Log(L"WlanSetInterface failed: %u", e);
+                        failed = true;
+                    }
+                }
+                if (st.dot11SoftwareRadioState == dot11_radio_state_on &&
+                    st.dot11HardwareRadioState != dot11_radio_state_off)
+                    result = 1;
+            }
+            WlanFreeMemory(rs);
+        }
+        WlanFreeMemory(ifs);
+    }
+    WlanCloseHandle(h, nullptr);
+    return failed ? -1 : result;
+}
 static void QueryRadios() {
     Job(J_RADIOS, [] {
         std::wstring out;
-        Await(WDR::Radio::RequestAccessAsync());
-        for (auto const& r : Await(WDR::Radio::GetRadiosAsync())) {
-            const wchar_t* k =
-                r.Kind() == WDR::RadioKind::WiFi        ? L"WiFi"
-                : r.Kind() == WDR::RadioKind::Bluetooth ? L"Bluetooth"
-                                                        : nullptr;
-            if (k)
-                out += std::wstring(L"RADIO:") + k + L"=" +
-                       (r.State() == WDR::RadioState::On ? L"On" : L"Off") +
-                       L"\n";
+        int wifi = WlanRadio(-1);
+        if (wifi >= 0)
+            out += wifi ? L"RADIO:WiFi=On\n" : L"RADIO:WiFi=Off\n";
+        try {
+            Await(WDR::Radio::RequestAccessAsync());
+            for (auto const& r : Await(WDR::Radio::GetRadiosAsync())) {
+                const wchar_t* k =
+                    r.Kind() == WDR::RadioKind::WiFi && wifi < 0 ? L"WiFi"
+                    : r.Kind() == WDR::RadioKind::Bluetooth      ? L"Bluetooth"
+                                                                 : nullptr;
+                if (k)
+                    out += std::wstring(L"RADIO:") + k + L"=" +
+                           (r.State() == WDR::RadioState::On ? L"On" : L"Off") +
+                           L"\n";
+            }
+        } catch (...) {
+            Wh_Log(L"WinRT radio query failed");
         }
         try {
             out += Tethering().TetheringOperationalState() ==
@@ -1238,6 +1285,8 @@ static void SetRadio(const wchar_t* kind,
                      bool on) {  // kind: WiFi, Bluetooth or All
     std::wstring k = kind;
     Job(J_RADIOSET, [k, on] {
+        if (k != L"Bluetooth" && WlanRadio(on ? 1 : 0) >= 0 && k == L"WiFi")
+            return std::wstring();
         Await(WDR::Radio::RequestAccessAsync());
         for (auto const& r : Await(WDR::Radio::GetRadiosAsync())) {
             if (k == L"All" ||
@@ -1262,12 +1311,6 @@ static void ToggleHotspot() {
 }
 
 // power plan ------------------------------------------------------------
-static const GUID P_HIGH = {0x8c5e7fda, 0xe8bf, 0x4a96,
-    {0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8c, 0x63, 0x5c}};
-static const GUID P_BALANCED = {0x381b4222, 0xf694, 0x41f0,
-    {0x96, 0x85, 0xff, 0x5b, 0xb2, 0x60, 0xdf, 0x2e}};
-static const GUID P_MAXOVERLAY = {0xded574b5, 0x45a0, 0x4f42,
-    {0x87, 0x37, 0x46, 0x34, 0x5c, 0x09, 0xc2, 0x38}};
 static const GUID P_VIDEO = {0x7516b95f, 0xf776, 0x4464,
     {0x8c, 0x53, 0x06, 0x16, 0x7f, 0x40, 0xcc, 0x99}};
 static const GUID P_BRIGHTNESS = {0xaded5e82, 0xb909, 0x4619,
@@ -1283,74 +1326,128 @@ static bool ActiveScheme(GUID* g) {
     LocalFree(p);
     return true;
 }
-// "power mode" overlays (no public header), used when there is no High
-// performance plan
-typedef DWORD(WINAPI* PFN_OverlayGet)(GUID*);
-typedef DWORD(WINAPI* PFN_OverlaySet)(GUID);  // by value
-static FARPROC PowrProc(const char* name) {
-    HMODULE m = GetModuleHandleW(L"powrprof.dll");  // loaded: we link to it
-    return m ? GetProcAddress(m, name) : nullptr;
+// ---- original values ----------------------------------------------------
+// Saved in mod storage before the first change, so they survive a killed
+// process. Restored on unload, by the launcher when the tool process dies, and
+// on the next start.
+static const wchar_t* K_GAMEBAR = L"Software\\Microsoft\\GameBar";
+struct RegOrig {
+    const wchar_t *tag, *key, *name;
+};
+static std::vector<RegOrig> RegOrigs() {
+    return {{L"o_dnd", K_NOTIF, L"NOC_GLOBAL_SETTING_TOASTS_ENABLED"},
+            {L"o_game", K_GAMEBAR, L"AutoGameModeEnabled"},
+            {L"o_apps", K_THEME, L"AppsUseLightTheme"},
+            {L"o_sys", K_THEME, L"SystemUsesLightTheme"}};
 }
-static bool GetOverlay(GUID* g) {
-    auto f = (PFN_OverlayGet)(void*)PowrProc("PowerGetEffectiveOverlayScheme");
-    return f && f(g) == ERROR_SUCCESS;
+static int SGet(const std::wstring& n) {
+    return Wh_GetIntValue(UKey(n.c_str()).c_str(), 0);
 }
-static bool SetOverlay(const GUID& g) {
-    auto f = (PFN_OverlaySet)(void*)PowrProc("PowerSetActiveOverlayScheme");
-    return f && f(g) == ERROR_SUCCESS;
+static void SSet(const std::wstring& n, int v) {
+    Wh_SetIntValue(UKey(n.c_str()).c_str(), v);
 }
-static void SaveGuid(const wchar_t* name, const GUID& g) {
-    wchar_t s[40] = {};
-    StringFromGUID2(g, s, 40);
-    Wh_SetStringValue(UKey(name).c_str(), s);
+static void SDel(const std::wstring& n) {
+    Wh_DeleteValue(UKey(n.c_str()).c_str());
 }
-static bool LoadGuid(const wchar_t* name, GUID* g) {
-    wchar_t s[40] = {};
-    Wh_GetStringValue(UKey(name).c_str(), s, 39);
-    return s[0] && SUCCEEDED(CLSIDFromString(s, g));
+static void BackupReg(const wchar_t* tag) {
+    for (auto& r : RegOrigs()) {
+        std::wstring t = r.tag;
+        if (t != tag || SGet(t))
+            continue;
+        DWORD v = 0, sz = 4;
+        LONG res = RegGetValueW(HKEY_CURRENT_USER, r.key, r.name,
+                                RRF_RT_REG_DWORD, nullptr, &v, &sz);
+        if (res != ERROR_SUCCESS && res != ERROR_FILE_NOT_FOUND)
+            return;
+        SSet(t + L"_v", (int)v);
+        SSet(t, res == ERROR_SUCCESS ? 1 : 2);  // 2 = did not exist
+    }
 }
-static std::wstring PowerState() {
-    GUID s = {}, o = {};
-    bool on = (ActiveScheme(&s) && s == P_HIGH) ||
-              (GetOverlay(&o) && o == P_MAXOVERLAY);
-    return on ? L"1" : L"0";
+static void BackupNightLight() {
+    std::vector<BYTE> d;
+    if (!SGet(L"o_night") && NLRead(d))
+        SSet(L"o_night", NLIsOn() ? 2 : 1);
 }
-static void QueryPower() {
-    Job(J_POWER_Q, PowerState);
+static std::wstring OrigSchemes() {
+    wchar_t buf[2048] = {};
+    Wh_GetStringValue(UKey(L"o_schemes").c_str(), buf, 2047);
+    return buf;
 }
-static void SetPerformance(bool on) {
-    Job(J_POWER_SET, [on] {
-        GUID cur = {};
-        if (on) {
-            if (ActiveScheme(&cur) && cur != P_HIGH)
-                SaveGuid(L"prevScheme", cur);
-            if (PowerSetActiveScheme(nullptr, &P_HIGH) != ERROR_SUCCESS) {
-                GUID o = {};
-                if (GetOverlay(&o) && o != P_MAXOVERLAY)
-                    SaveGuid(L"prevOverlay", o);
-                SetOverlay(P_MAXOVERLAY);
-            }
-        } else {
-            GUID o = {};
-            if (GetOverlay(&o) && o == P_MAXOVERLAY) {
-                GUID prev = {};  // all zeros = balanced
-                LoadGuid(L"prevOverlay", &prev);
-                SetOverlay(prev);
-            }
-            if (ActiveScheme(&cur) && cur == P_HIGH) {
-                GUID prev = {};
-                if (!LoadGuid(L"prevScheme", &prev) ||
-                    PowerSetActiveScheme(nullptr, &prev) != ERROR_SUCCESS)
-                    PowerSetActiveScheme(nullptr, &P_BALANCED);
-            }
+static void BackupVideo(const GUID& scheme, const GUID& setting) {
+    wchar_t s[40] = {}, p[40] = {};
+    StringFromGUID2(scheme, s, 40);
+    StringFromGUID2(setting, p, 40);
+    std::wstring pair = std::wstring(s) + p;
+    if (SGet(pair))
+        return;
+    DWORD ac = 0, dc = 0;
+    if (PowerReadACValueIndex(nullptr, &scheme, &P_VIDEO, &setting, &ac) !=
+            ERROR_SUCCESS ||
+        PowerReadDCValueIndex(nullptr, &scheme, &P_VIDEO, &setting, &dc) !=
+            ERROR_SUCCESS)
+        return;
+    SSet(pair + L"_ac", (int)ac);
+    SSet(pair + L"_dc", (int)dc);
+    SSet(pair, 1);
+    Wh_SetStringValue(UKey(L"o_schemes").c_str(),
+                      (OrigSchemes() + pair + L";").c_str());
+}
+static void RestoreOriginals() {
+    bool theme = false;
+    for (auto& r : RegOrigs()) {
+        std::wstring t = r.tag;
+        int state = SGet(t);
+        if (!state)
+            continue;
+        if (state == 1)
+            RegSetDwordV(HKEY_CURRENT_USER, r.key, r.name, SGet(t + L"_v"));
+        else
+            RegDeleteKeyValueW(HKEY_CURRENT_USER, r.key, r.name);
+        theme = theme || r.key == K_THEME;
+        SDel(t);
+        SDel(t + L"_v");
+    }
+    if (theme) {
+        DWORD_PTR res;
+        SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0,
+                            (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 200,
+                            &res);
+    }
+    if (int n = SGet(L"o_night")) {
+        if (NLIsOn() != (n == 2))
+            NLToggle();
+        SDel(L"o_night");
+    }
+    // brightness values first, so reactivating a plan below applies them
+    std::wstring list = OrigSchemes();
+    size_t pos = 0, end;
+    while ((end = list.find(L';', pos)) != std::wstring::npos) {
+        std::wstring pair = list.substr(pos, end - pos);
+        pos = end + 1;
+        GUID scheme = {}, setting = {}, active = {};
+        if (pair.size() == 76 &&
+            SUCCEEDED(CLSIDFromString(pair.substr(0, 38).c_str(), &scheme)) &&
+            SUCCEEDED(CLSIDFromString(pair.substr(38).c_str(), &setting)) &&
+            SGet(pair)) {
+            PowerWriteACValueIndex(nullptr, &scheme, &P_VIDEO, &setting,
+                                   SGet(pair + L"_ac"));
+            PowerWriteDCValueIndex(nullptr, &scheme, &P_VIDEO, &setting,
+                                   SGet(pair + L"_dc"));
+            if (ActiveScheme(&active) && active == scheme)
+                PowerSetActiveScheme(nullptr, &scheme);
         }
-        return std::wstring();
-    });
+        SDel(pair);
+        SDel(pair + L"_ac");
+        SDel(pair + L"_dc");
+    }
+    SDel(L"o_schemes");
 }
+
 static void WriteVideoSetting(const GUID& setting, DWORD v) {
     GUID s = {};
     if (!ActiveScheme(&s))
         return;
+    BackupVideo(s, setting);
     PowerWriteACValueIndex(nullptr, &s, &P_VIDEO, &setting, v);
     PowerWriteDCValueIndex(nullptr, &s, &P_VIDEO, &setting, v);
     PowerSetActiveScheme(nullptr, &s);
@@ -2121,7 +2218,6 @@ static void RefreshStates() {
     QueryNetProfile();
     QueryRadios();
     QueryAutoBright();
-    QueryPower();
 }
 
 static void Render();
@@ -2586,6 +2682,10 @@ static std::wstring
     g_iconTried;  // app whose icon was already looked up (a failed lookup is
                   // not repeated)
 static void SetAppList(const std::wstring& out);
+// Windows needs a few seconds to switch the radio: ignore old readings that
+// contradict the last click during that time
+static bool g_wifiWant;
+static DWORD g_wifiClick;  // 0 = no click pending
 static void OnJobDone(int kind, const std::wstring& out) {
     switch (kind) {
         case J_SSID:
@@ -2611,8 +2711,11 @@ static void OnJobDone(int kind, const std::wstring& out) {
                     size_t eq = line.find(L'=');
                     std::wstring k = line.substr(6, eq - 6),
                                  v = line.substr(eq + 1);
-                    if (k == L"WiFi")
-                        g_state[L"wifi"] = v == L"On";
+                    if (k == L"WiFi") {
+                        if (!g_wifiClick || (v == L"On") == g_wifiWant ||
+                            GetTickCount() - g_wifiClick > 8000)
+                            g_state[L"wifi"] = v == L"On";
+                    }
                     else if (k == L"Bluetooth")
                         g_state[L"bluetooth"] = v == L"On";
                 } else if (line.compare(0, 8, L"HOTSPOT=") == 0) {
@@ -2670,16 +2773,6 @@ static void OnJobDone(int kind, const std::wstring& out) {
         case J_RADIOSET:
         case J_HOTSPOT:
             QueryRadios();
-            break;
-        case J_POWER_Q:
-            g_state[L"power"] = out == L"1";
-            break;
-        case J_POWER_SET:
-            QueryPower();
-            g_brTries = 4;  // the power mode changes the screen brightness:
-                            // re-read it a few times so the slider follows
-            if (g_hwnd)
-                SetTimer(g_hwnd, T_BR, 1200, nullptr);
             break;
         case J_APPLAUNCH: {
             size_t p = out.find(L"APPID=");
@@ -2925,13 +3018,18 @@ static void Activate(const std::wstring& id) {
     StartIconAnim(id);
     if (id == L"wifi") {
         Toggle(L"wifi");
-        SetRadio(L"WiFi", St(L"wifi"));
+        g_wifiWant = St(L"wifi") != 0;
+        g_wifiClick = GetTickCount() | 1;
+        SetRadio(L"WiFi", g_wifiWant);
+        SetTimer(g_hwnd, T_REQ, 8500, nullptr);  // then show the real state
+        SetTimer(g_hwnd, T_WIFI, 4000, nullptr);
     } else if (id == L"bluetooth") {
         Toggle(L"bluetooth");
         SetRadio(L"Bluetooth", St(L"bluetooth"));
     } else if (id == L"airplane") {
         Toggle(L"airplane");
         bool ap = St(L"airplane");
+        g_wifiClick = 0;
         g_state[L"wifi"] = !ap;
         g_state[L"bluetooth"] =
             !ap;  // optimistic, corrected after the radios are re-read
@@ -2949,14 +3047,18 @@ static void Activate(const std::wstring& id) {
         AudioSetMute(eCapture, St(L"mic"));
     } else if (id == L"dnd") {
         Toggle(L"dnd");
+        BackupReg(L"o_dnd");
         RegSetDwordV(HKEY_CURRENT_USER, K_NOTIF,
                      L"NOC_GLOBAL_SETTING_TOASTS_ENABLED", St(L"dnd") ? 0 : 1);
     } else if (id == L"gamemode") {
         Toggle(L"gamemode");
+        BackupReg(L"o_game");
         RegSetDwordV(HKEY_CURRENT_USER, L"Software\\Microsoft\\GameBar",
                      L"AutoGameModeEnabled", St(L"gamemode"));
     } else if (id == L"darkmode") {
         Toggle(L"darkmode");
+        BackupReg(L"o_apps");
+        BackupReg(L"o_sys");
         DWORD light = St(L"darkmode") ? 0 : 1;
         RegSetDwordV(HKEY_CURRENT_USER, K_THEME, L"AppsUseLightTheme", light);
         RegSetDwordV(HKEY_CURRENT_USER, K_THEME, L"SystemUsesLightTheme",
@@ -2966,15 +3068,13 @@ static void Activate(const std::wstring& id) {
                             (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 200,
                             &r);
     } else if (id == L"nightlight") {
+        BackupNightLight();
         if (NLToggle())
             g_state[L"nightlight"] = NLIsOn();
         else {
             HideOverlay(true);
             Open(L"ms-settings:nightlight");
         }  // no night light data yet: open its settings
-    } else if (id == L"power") {
-        Toggle(L"power");
-        SetPerformance(St(L"power") != 0);
     } else if (id == L"flashlight") {
         // the control center closes and the full-screen white window takes over
         // (FinishHide shows it)
@@ -3843,12 +3943,6 @@ static void DrawIconRaw(Graphics& g,
         fillStroke(body, 0.1f);
         dot(0.f, 0.29f, 0.25f);    // lens centre
         dot(0.7f, -0.14f, 0.07f);  // flash
-    } else if (id == L"power") {
-        PointF pts[] = {{0.2f, -1.0f}, {-0.6f, 0.1f},  {-0.05f, 0.1f},
-                        {-0.2f, 1.0f}, {0.6f, -0.15f}, {0.05f, -0.15f}};
-        GraphicsPath p;
-        p.AddPolygon(pts, 6);
-        fillStroke(p);
     } else if (id == L"shutdown") {
         // power symbol: an open ring with a bar through the gap
         g.DrawArc(&pen, -0.78f, -0.68f, 1.56f, 1.56f, -50.f, 280.f);
@@ -4902,19 +4996,48 @@ static void SetAppList(const std::wstring& out) {
         pos = e + 1;
     }
 }
+static std::map<std::wstring, DWORD> g_iconMiss;  // failed lookups, retried
 static Bitmap* NotifIcon(const std::wstring& app) {
     if (app.empty() || app == L"Notification")
         return nullptr;
     auto it = g_appIcons.find(app);
     if (it != g_appIcons.end())
         return it->second;
-    auto id = g_appIds.find(LowerW(app));
-    if (id == g_appIds.end()) {
-        RequestAppList();  // the bell is shown until the list arrives
+    auto miss = g_iconMiss.find(app);
+    if (miss != g_iconMiss.end() && GetTickCount() - miss->second < 10000)
         return nullptr;
+    std::wstring key = LowerW(app), appId;
+    auto id = g_appIds.find(key);
+    if (id != g_appIds.end())
+        appId = id->second;
+    else if (key.size() >= 4) {  // partial name, only if exactly one app fits
+        int hits = 0;
+        for (auto& a : g_appIds)
+            if (a.first.size() >= 4 &&
+                (a.first.find(key) != std::wstring::npos ||
+                 key.find(a.first) != std::wstring::npos)) {
+                appId = a.second;
+                hits++;
+            }
+        if (hits != 1)
+            appId.clear();
     }
-    Bitmap* b = ShellIconBitmap(L"shell:AppsFolder\\" + id->second);
-    g_appIcons[app] = b;
+    Bitmap* b = nullptr;
+    if (!appId.empty())
+        b = ShellIconBitmap(L"shell:AppsFolder\\\\" + appId);
+    if (!b) {  // icon of a running program with that name
+        std::wstring exe = ExeForApp(app);
+        if (!exe.empty())
+            b = ShellIconBitmap(exe);
+    }
+    if (b) {
+        g_appIcons[app] = b;
+        g_iconMiss.erase(app);
+    } else {
+        g_iconMiss[app] = GetTickCount();
+        RequestAppList();
+        Wh_Log(L"no icon for notification app: %s", app.c_str());
+    }
     return b;
 }
 
@@ -7562,6 +7685,7 @@ static DWORD WINAPI CaptureToast(LPVOID p) {
     delete (ToastJob*)p;
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     std::vector<std::wstring> texts;
+    std::wstring sender;
     for (int attempt = 0; attempt < 3 && texts.empty() && !g_quit; attempt++) {
         Sleep(attempt == 0 ? 350 : 400);
         IUIAutomation* ui = nullptr;
@@ -7594,6 +7718,12 @@ static DWORD WINAPI CaptureToast(LPVOID p) {
                     if (ct == UIA_TextControlTypeId &&
                         SUCCEEDED(e->get_CurrentName(&name)) && name) {
                         std::wstring s = name;
+                        BSTR aid = nullptr;
+                        if (SUCCEEDED(e->get_CurrentAutomationId(&aid)) && aid) {
+                            if (!wcscmp(aid, L"SenderName"))
+                                sender = s;
+                            SysFreeString(aid);
+                        }
                         if (!s.empty() && std::find(texts.begin(), texts.end(),
                                                     s) == texts.end())
                             texts.push_back(s);
@@ -7628,6 +7758,10 @@ static DWORD WINAPI CaptureToast(LPVOID p) {
         } else {
             n->app = L"Notification";
             n->title = texts[0];
+        }
+        if (!sender.empty() && n->app != sender) {
+            if (n->app == L"Notification")
+                n->app = sender;
         }
         if (!PostMessageW(g_hwnd, WM_APP_NOTIF, 0, (LPARAM)n))
             delete n;
@@ -7835,6 +7969,7 @@ static DWORD WINAPI UIThread(LPVOID) {
 }
 
 BOOL WhTool_ModInit() {
+    RestoreOriginals();  // left over from a crash or forced shutdown
     LoadSettings();
     g_thread = CreateThread(nullptr, 0, UIThread, nullptr, 0, nullptr);
     return g_thread != nullptr;
@@ -7854,6 +7989,7 @@ void WhTool_ModUninit() {
         WaitForSingleObject(g_thread, 4000);
         CloseHandle(g_thread);
     }
+    RestoreOriginals();
 }
 
 void WhTool_ModSettingsChanged() {
@@ -7963,6 +8099,22 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
+// The launcher process outlives the tool process: it restores the original
+// values when the tool process ends for any reason, including being killed.
+static HANDLE g_watchThread, g_watchStop, g_toolProcess;
+static DWORD WINAPI WatchProc(LPVOID) {
+    HANDLE w[2] = {g_toolProcess, g_watchStop};
+    if (WaitForMultipleObjects(2, w, FALSE, INFINITE) == WAIT_OBJECT_0 + 1)
+        WaitForSingleObject(g_toolProcess, 10000);  // let it unload first
+    // skip if a tool process is still running
+    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE,
+                              L"windhawk-tool-mod_" WH_MOD_ID))
+        CloseHandle(m);
+    else
+        RestoreOriginals();
+    return 0;
+}
+
 void Wh_ModAfterInit() {
     if (!g_isToolModProcessLauncher) {
         return;
@@ -8020,8 +8172,11 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
+    g_toolProcess = pi.hProcess;
+    g_watchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (g_watchStop)
+        g_watchThread = CreateThread(nullptr, 0, WatchProc, nullptr, 0, nullptr);
 }
 
 void Wh_ModSettingsChanged() {
@@ -8034,6 +8189,15 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
+        if (g_watchThread) {
+            SetEvent(g_watchStop);
+            WaitForSingleObject(g_watchThread, INFINITE);
+            CloseHandle(g_watchThread);
+        }
+        if (g_watchStop)
+            CloseHandle(g_watchStop);
+        if (g_toolProcess)
+            CloseHandle(g_toolProcess);
         return;
     }
 
