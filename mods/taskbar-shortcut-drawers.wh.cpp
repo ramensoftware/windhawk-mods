@@ -122,8 +122,6 @@ hidden from the main taskbar row and live cleanly inside their drawers.
 #include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
-#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
-#include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
@@ -243,7 +241,7 @@ struct ShiftedButton {
 };
 
 struct FrameLoadedSub {
-    FrameworkElement frame{nullptr};
+    winrt::weak_ref<FrameworkElement> frame;
     winrt::event_token token{};
 };
 
@@ -304,7 +302,6 @@ struct TaskbarDrawerInstance {
     std::wstring dragAutoId;
     UIElement dragCapturedEl{nullptr};
     bool dragPointerCaptured = false;
-    uint64_t suppressTapUntilMs = 0;
     double dragHostLeft = 0;
     double dragHostRight = 0;
     std::vector<double> dragSlotLefts;
@@ -347,10 +344,11 @@ std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_taskbarViewHookAttempted{false};
 
 [[clang::no_destroy]] std::optional<std::vector<std::unique_ptr<TaskbarDrawerInstance>>> g_instances;
-[[clang::no_destroy]] std::optional<std::vector<FrameLoadedSub>> g_frameLoadedSubs;
+std::vector<FrameLoadedSub> g_frameLoadedSubs;
 ThumbnailFlyoutState g_flyout;
 
 bool BuildUi(TaskbarDrawerInstance& inst, Grid root);
+void RemoveUi(TaskbarDrawerInstance& inst);
 void ToggleGroup(TaskbarDrawerInstance& inst, size_t groupIndex);
 void OpenGroup(TaskbarDrawerInstance& inst, size_t groupIndex);
 void UpdateCategoryHighlights(TaskbarDrawerInstance& inst);
@@ -1015,7 +1013,8 @@ bool WindowMatchesShortcut(AppWindowInfo const& win, ShortcutItem const& shortcu
             return win.exe.find(L"minecraft") != std::wstring::npos ||
                    titleLower.find(L"minecraft") != std::wstring::npos;
         }
-        if (!labelLower.empty() && titleLower.find(labelLower) != std::wstring::npos) {
+        if (shortcut.targetExe.empty() && !labelLower.empty() &&
+            titleLower.find(labelLower) != std::wstring::npos) {
             return true;
         }
     }
@@ -2935,7 +2934,7 @@ double ComputeRightBoundary(TaskbarDrawerInstance const& inst) {
     return bound;
 }
 
-void ApplyLayout(TaskbarDrawerInstance& inst, bool /*allowModeCheck*/) {
+void ApplyLayout(TaskbarDrawerInstance& inst) {
     if (!inst.root || !inst.host || inst.pointerDown) return;
     if (!inst.repeater) {
         inst.repeater = FindDirectChildByName(inst.root, L"TaskbarFrameRepeater");
@@ -3032,6 +3031,10 @@ void ApplyLayout(TaskbarDrawerInstance& inst, bool /*allowModeCheck*/) {
 
 void SyncTaskbar(TaskbarDrawerInstance& inst) {
     if (g_unloading || inst.syncing || !inst.root || !inst.host) return;
+    if (!inst.hwnd || !IsWindow(inst.hwnd)) {
+        RemoveUi(inst);
+        return;
+    }
     if (inst.pointerDown && inst.dragKind != DragKind::ExternalTaskButton &&
         (GetAsyncKeyState(VK_LBUTTON) & 0x8000) == 0) {
         CancelDrag(inst);
@@ -3040,7 +3043,7 @@ void SyncTaskbar(TaskbarDrawerInstance& inst) {
     inst.syncing = true;
     try {
         CollapseAndSyncAlerts(inst);
-        ApplyLayout(inst, true);
+        ApplyLayout(inst);
     } catch (...) {
         Wh_Log(L"Shortcut drawer sync failed: %08X",
                static_cast<unsigned>(winrt::to_hresult()));
@@ -3086,7 +3089,7 @@ void TickSlide(TaskbarDrawerInstance& inst) {
         }
         ApplyClipWidth(drawer, drawer.currentWidth);
     }
-    ApplyLayout(inst, false);
+    ApplyLayout(inst);
     if (!moving && inst.slideTimer) inst.slideTimer.Stop();
 }
 
@@ -3229,7 +3232,7 @@ void ApplyDrawerTargets(TaskbarDrawerInstance& inst, bool immediate) {
     }
     UpdateCategoryHighlights(inst);
     if (immediate || g_settings.slideMs <= 0) {
-        ApplyLayout(inst, false);
+        ApplyLayout(inst);
         return;
     }
     if (!inst.slideTimer) {
@@ -3785,17 +3788,15 @@ void UninitAllOnUiThread(void*) {
         g_instances.reset();
     }
     DestroyFlyoutWindow();
-    if (g_frameLoadedSubs) {
-        for (auto& sub : *g_frameLoadedSubs) {
-            try {
-                if (sub.frame && sub.token.value) sub.frame.Loaded(sub.token);
-            } catch (...) {
+    for (auto& sub : g_frameLoadedSubs) {
+        try {
+            if (auto frame = sub.frame.get(); frame && sub.token.value) {
+                frame.Loaded(sub.token);
             }
-            sub.frame = nullptr;
-            sub.token = {};
+        } catch (...) {
         }
-        g_frameLoadedSubs.reset();
     }
+    g_frameLoadedSubs.clear();
 }
 
 bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
@@ -4439,8 +4440,6 @@ void ApplyToAllTaskbars() {
     auto targets = EnumerateTaskbars();
     if (!targets.empty()) {
         RunOnWindowThread(targets.front().hwnd, ApplyTargetsOnUiThread, nullptr);
-    } else if (HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr)) {
-        RunOnWindowThread(primary, ApplyTargetsOnUiThread, nullptr);
     }
 }
 
@@ -4480,8 +4479,7 @@ void* WINAPI TaskbarFrame_Constructor_Hook(void* pThis) {
             auto token = frame.Loaded([](IInspectable const&, RoutedEventArgs const&) {
                 if (!g_unloading) ApplyToAllTaskbars();
             });
-            if (!g_frameLoadedSubs) g_frameLoadedSubs.emplace();
-            g_frameLoadedSubs->push_back({frame, token});
+            g_frameLoadedSubs.push_back({winrt::make_weak(frame), token});
         }
     } catch (...) {
     }
@@ -4559,8 +4557,10 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    if (HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr)) {
-        RunOnWindowThread(primary, ApplyTargetsOnUiThread, reinterpret_cast<void*>(1));
+    auto targets = EnumerateTaskbars();
+    if (!targets.empty()) {
+        RunOnWindowThread(targets.front().hwnd, ApplyTargetsOnUiThread,
+                          reinterpret_cast<void*>(1));
     } else {
         LoadSettings();
     }
@@ -4571,7 +4571,8 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    if (HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr)) {
-        RunOnWindowThread(primary, UninitAllOnUiThread, nullptr);
+    auto targets = EnumerateTaskbars();
+    if (!targets.empty()) {
+        RunOnWindowThread(targets.front().hwnd, UninitAllOnUiThread, nullptr);
     }
 }
