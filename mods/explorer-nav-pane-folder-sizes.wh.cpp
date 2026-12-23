@@ -129,10 +129,10 @@ otherwise. You can force either one with the **Size source** setting.
   $description: Blend the size label color toward the background for a subtler appearance.
 - reservePinSpace: true
   $name: Leave space for Quick Access pins
-  $description: Keep right-aligned size labels clear of the Quick Access pin icon on pinned items.
+  $description: Keep size labels clear of the Quick Access pin icon on pinned items (applies to both display styles).
 - rightPadding: 8
   $name: Right padding (px at 96 DPI)
-  $description: Margin from the right edge of the navigation pane when right-aligned.
+  $description: Margin from the right edge of the navigation pane (applies to both display styles).
 - cacheTtlSeconds: 60
   $name: Cache TTL (seconds)
   $description: How long cached folder and drive sizes remain fresh before being re-queried.
@@ -163,9 +163,9 @@ otherwise. You can force either one with the **Size source** setting.
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <condition_variable>
 #include <cstdint>
+#include <cstring>
 #include <deque>
 #include <limits>
 #include <memory>
@@ -236,7 +236,7 @@ std::shared_ptr<const Settings> CurrentSettings() {
 
 std::wstring ReadStringSetting(PCWSTR name, PCWSTR fallback) {
     auto raw = WindhawkUtils::StringSetting::make(name);
-    if (!raw || !raw.get()[0]) {
+    if (!raw.get()[0]) {
         return fallback;
     }
     return raw.get();
@@ -710,8 +710,6 @@ DWORD WINAPI Everything14ReceiverThread(void*) {
         return 1;
     }
 
-    ChangeWindowMessageFilterEx(wnd, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
-
     {
         std::lock_guard lock(g_ev14CopyDataMutex);
         g_ev14ReplyEvent = replyEvent;
@@ -898,6 +896,14 @@ struct CacheEntry {
     ULONGLONG updatedTick = 0;
 };
 
+struct DisplayEntry {
+    EntryState state = EntryState::Pending;
+    uint64_t sizeBytes = 0;   // Folder size, or used bytes for drives.
+    uint64_t totalBytes = 0;  // Drive total capacity (0 for folders).
+    bool isDrive = false;
+    bool isPartial = false;
+};
+
 struct WorkItem {
     std::wstring key;
     std::wstring path;
@@ -909,6 +915,7 @@ std::mutex g_cacheMutex;
 std::unordered_map<std::wstring, CacheEntry> g_cache;
 std::deque<WorkItem> g_queue;
 std::unordered_set<std::wstring> g_queuedKeys;
+uint64_t g_cacheGeneration = 0;
 std::condition_variable g_queueCv;
 HANDLE g_workerThread = nullptr;
 std::atomic<bool> g_stopWorker = false;
@@ -917,8 +924,41 @@ std::mutex g_treesMutex;
 std::unordered_set<HWND> g_knownTrees;
 
 constexpr size_t kMaxCacheEntries = 4096;
+constexpr size_t kMaxQueueSize = 256;
 // When the cache is full, evict down to this size so eviction runs rarely.
 constexpr size_t kCacheEvictTarget = kMaxCacheEntries * 3 / 4;
+
+DisplayEntry ToDisplayEntry(const CacheEntry& entry) {
+    return {
+        entry.state,
+        entry.sizeBytes,
+        entry.totalBytes,
+        entry.isDrive,
+        entry.isPartial,
+    };
+}
+
+// Keeps the work queue bounded by dropping the oldest queued items (at the
+// back, since newly painted rows are pushed to the front). Any Pending cache
+// entry for a dropped item is removed so a later paint will re-queue it.
+// Caller must hold g_cacheMutex.
+void EnqueueWorkItemLocked(WorkItem item) {
+    if (g_queuedKeys.contains(item.key)) {
+        return;
+    }
+    while (g_queue.size() >= kMaxQueueSize) {
+        WorkItem dropped = std::move(g_queue.back());
+        g_queue.pop_back();
+        g_queuedKeys.erase(dropped.key);
+        auto it = g_cache.find(dropped.key);
+        if (it != g_cache.end() && it->second.state == EntryState::Pending) {
+            g_cache.erase(it);
+        }
+    }
+    g_queuedKeys.insert(item.key);
+    g_queue.push_front(std::move(item));
+    g_queueCv.notify_one();
+}
 
 // Evicts expired entries first, then the least recently updated ones, until
 // the cache is at kCacheEvictTarget. Pending entries are kept: their scan is
@@ -1202,6 +1242,9 @@ ScanResult ScanFolderManually(const std::wstring& rootPath, const Settings& sett
             pattern.c_str(), FindExInfoBasic, &ffd,
             FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
         if (hFind == INVALID_HANDLE_VALUE) {
+            if (GetLastError() == ERROR_ACCESS_DENIED) {
+                out.directChildren[current.childIdx].complete = false;
+            }
             continue;
         }
 
@@ -1305,6 +1348,7 @@ void InvalidateAllKnownTrees() {
 void ClearCacheAndRepaint() {
     {
         std::lock_guard lock(g_cacheMutex);
+        ++g_cacheGeneration;
         g_cache.clear();
         g_queue.clear();
         g_queuedKeys.clear();
@@ -1312,15 +1356,7 @@ void ClearCacheAndRepaint() {
     InvalidateAllKnownTrees();
 }
 
-void NotifyTreeReady(HWND tree) {
-    if (tree && IsWindow(tree)) {
-        InvalidateRect(tree, nullptr, FALSE);
-        return;
-    }
-    InvalidateAllKnownTrees();
-}
-
-std::optional<CacheEntry> LookupOrEnqueue(
+std::optional<DisplayEntry> LookupOrEnqueue(
     const std::wstring& normalizedPath,
     bool isDrive,
     HWND tree,
@@ -1343,22 +1379,16 @@ std::optional<CacheEntry> LookupOrEnqueue(
             it->second.state != EntryState::Pending &&
             (now - it->second.updatedTick) >= ttlMs;
         if (!expired) {
-            return it->second;
+            return ToDisplayEntry(it->second);
         }
         // Re-queue expired item while returning stale value if Ready.
-        CacheEntry stale = it->second;
+        const DisplayEntry stale = ToDisplayEntry(it->second);
         it->second.updatedTick = now;  // Avoid re-queue storm while pending.
-        if (!g_queuedKeys.contains(key)) {
-            g_queuedKeys.insert(key);
-            g_queue.push_front({key, normalizedPath, isDrive, tree});
-            g_queueCv.notify_one();
-        }
+        EnqueueWorkItemLocked({key, normalizedPath, isDrive, tree});
         if (stale.state == EntryState::Ready) {
             return stale;
         }
-        CacheEntry pending{};
-        pending.state = EntryState::Pending;
-        return pending;
+        return DisplayEntry{EntryState::Pending};
     }
 
     // Bound memory over long Explorer sessions without discarding everything
@@ -1373,18 +1403,17 @@ std::optional<CacheEntry> LookupOrEnqueue(
     pending.updatedTick = now;
     g_cache.emplace(key, pending);
 
-    if (!g_queuedKeys.contains(key)) {
-        g_queuedKeys.insert(key);
-        g_queue.push_front({key, normalizedPath, isDrive, tree});
-        g_queueCv.notify_one();
-    }
+    EnqueueWorkItemLocked({key, normalizedPath, isDrive, tree});
 
-    return pending;
+    return ToDisplayEntry(pending);
 }
 
 DWORD WINAPI WorkerThreadProc(void*) {
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+
     while (true) {
         WorkItem item;
+        uint64_t generation = 0;
         {
             std::unique_lock lock(g_cacheMutex);
             g_queueCv.wait(lock, [] {
@@ -1396,12 +1425,21 @@ DWORD WINAPI WorkerThreadProc(void*) {
             item = std::move(g_queue.front());
             g_queue.pop_front();
             g_queuedKeys.erase(item.key);
+            generation = g_cacheGeneration;
+
+            // Skip work queued for a window that was closed or hidden before we
+            // reached it; drop its Pending entry so a later paint re-queues it.
+            if (!item.targetTree || !IsWindow(item.targetTree) ||
+                !IsWindowVisible(item.targetTree)) {
+                auto it = g_cache.find(item.key);
+                if (it != g_cache.end() && it->second.state == EntryState::Pending) {
+                    g_cache.erase(it);
+                }
+                continue;
+            }
         }
 
         const auto settings = CurrentSettings();
-        if (!settings) {
-            continue;
-        }
 
         CacheEntry result{};
         result.isDrive = item.isDrive;
@@ -1471,22 +1509,30 @@ DWORD WINAPI WorkerThreadProc(void*) {
             break;
         }
 
+        bool stored = false;
         result.updatedTick = GetTickCount64();
         {
             std::lock_guard lock(g_cacheMutex);
-            // Fold in any cached direct children (including partial ones that
-            // finished while this folder was being scanned).
-            ApplyRollUpLocked(result);
-            g_cache[item.key] = std::move(result);
-            // Propagate improved size upward to any cached partial ancestors.
-            if (!item.isDrive) {
-                RollUpAncestorsLocked(item.key);
+            // Drop results computed before a cache-clearing settings change.
+            if (generation == g_cacheGeneration) {
+                // Fold in any cached direct children (including partial ones that
+                // finished while this folder was being scanned).
+                ApplyRollUpLocked(result);
+                g_cache[item.key] = std::move(result);
+                // Propagate improved size upward to any cached partial ancestors.
+                if (!item.isDrive) {
+                    RollUpAncestorsLocked(item.key);
+                }
+                stored = true;
             }
         }
 
-        NotifyTreeReady(item.targetTree);
+        if (stored) {
+            InvalidateAllKnownTrees();
+        }
     }
 
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
     return 0;
 }
 
@@ -1646,7 +1692,7 @@ void StopWorker() {
 // Label formatting & Explorer CNscTree drawing
 // ---------------------------------------------------------------------------
 
-std::wstring FormatEntryLabel(const CacheEntry& entry, const Settings& settings) {
+std::wstring FormatEntryLabel(const DisplayEntry& entry, const Settings& settings) {
     if (entry.state == EntryState::Pending) {
         return settings.showScanningIndicator ? L"…" : std::wstring{};
     }
@@ -1700,9 +1746,6 @@ void PaintFolderSizeOnRow(void* control, NMCUSTOMDRAW* draw) {
     }
 
     const auto settings = CurrentSettings();
-    if (!settings) {
-        return;
-    }
 
     RegisterTreeWindow(tree);
 
@@ -2000,7 +2043,6 @@ void Wh_ModSettingsChanged() {
     const auto newSettings = LoadSettings();
 
     const bool shouldClearCache =
-        !oldSettings ||
         oldSettings->sizeSource != newSettings->sizeSource ||
         oldSettings->scanNetworkPaths != newSettings->scanNetworkPaths ||
         oldSettings->maxManualScanDepth != newSettings->maxManualScanDepth ||
