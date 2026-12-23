@@ -3,12 +3,12 @@
 // @name            Lumen Dock
 // @description     Swap the Windows taskbar for a light, floating dock with your apps, music, quick controls and messages in one place.
 // @description:pt  Troca a barra de tarefas do Windows por uma dock flutuante e leve, com as tuas apps, a música, os controlos rápidos e as mensagens num só sítio.
-// @version         0.0.1
+// @version         0.0.2
 // @author          strikerRx
 // @github          https://github.com/JohnnyCSilva
 // @include         explorer.exe
 // @include         windhawk.exe
-// @compilerOptions -ld2d1 -ldwrite -ldwmapi -lshell32 -lole32 -loleaut32 -lgdi32 -luser32 -lwindowscodecs -luuid -lruntimeobject -ladvapi32 -lwbemuuid -lwlanapi -ldxva2 -lpowrprof -lwinhttp
+// @compilerOptions -ld2d1 -ldwrite -ldwmapi -lshell32 -lole32 -loleaut32 -lgdi32 -luser32 -lwindowscodecs -luuid -lruntimeobject -ladvapi32 -lwbemuuid -lwlanapi -ldxva2 -lpowrprof -lwinhttp -liphlpapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -23,13 +23,27 @@ A calm, floating dock that takes the place of the Windows taskbar. Your apps, yo
 
 ![Music panel](https://i.imgur.com/ziWv9dc.png)
 
+![Command Center](https://i.imgur.com/CT58g9A.png)
+
+![Weather panel](https://i.imgur.com/6GOQP0l.png)
+
+Other ways to set up the bar:
+
+![The dock in another layout](https://i.imgur.com/jtVVEkl.png)
+
+![The dock in another layout](https://i.imgur.com/vuk0x0x.png)
+
+![The dock in another layout](https://i.imgur.com/ExbLNIr.png)
+
 - **Switch windows.** Hover over a running app to see live previews of its windows, then click one to bring it forward, even when minimized. Each dot is a window; the active one becomes a short bar.
 - **Right-click, the Lumen way.** App menus match the dock's style and work with the keyboard too.
 - **Hidden icons, without the taskbar.** Open background apps from a tidy grid. Right-click an icon for the app's own menu, with Exit and everything else, just like the Windows tray. For apps that added their icon before Lumen was turned on, the app's own menu works once the app updates its icon or after Explorer restarts; until then Lumen shows its own menu.
-- **Stay in control.** Change volume and brightness, switch audio outputs, check Wi-Fi, Bluetooth and battery. Volume and brightness keys show only Lumen's indicator, never two at once.
+- **Stay in control.** Pick the Command Center's buttons (Wi-Fi, Bluetooth, Quiet, Screen on, Screenshot, Settings, Task Manager, File Explorer, and the Ethernet cable on PCs with one: with both connected, the Wi-Fi network shows as a backup) and where its power button goes, and show the battery as its percentage instead of its icon. Change volume and brightness, switch audio outputs, check Wi-Fi, Bluetooth and battery. Volume and brightness keys show only Lumen's indicator, never two at once.
 - **See who's writing.** New messages appear above the dock. Hover to open the app or clear the notification. When you bring an app to the front, its notifications are cleared from the Windows notification center too, as if you had read them.
 - **Keep the music close.** Choose a compact player or click the cover for full playback controls.
-- **Make it yours.** Six themes (dark, light, two glass styles and two without a bar), every monitor or just one, pinned apps, auto-hide, and right-click a widget to hide it or drag it into place.
+- **Today at a glance (off by default).** Turn on the calendar widget (right-click any widget on the dock to open Customize) and paste your calendar's iCal link (Google, Outlook or iCloud): it shows the day and the next event of today with a countdown, and a click lists the whole day.
+- **The weather (off by default).** Turn it on in Customize (right-click a widget), type your city once in the settings and pick a large, compact or mini tile, with or without the colour of the sky behind it; a click shows now and the next days.
+- **Make it yours.** Six themes (dark, light, two glass styles and two without a bar), every monitor or just one, pinned apps, a full-width bar (apps and widgets centred, left, right or apart), one bar or separate cards for the apps and the widgets, auto-hide (always, all but on the desktop, or only behind maximised windows), and right-click any widget on the dock to open Customize: show or hide each widget and drag it into place.
 
 The Windows taskbar stays out of sight, even when the Start menu opens, and comes back as soon as you turn the mod off. Lumen does not change your taskbar settings: while it runs, Explorer is told the taskbar auto-hides so the space is free. If that hook cannot be set up, the taskbar is still hidden but maximized windows keep clear of its old strip. Disable other taskbar replacements before enabling Lumen.
 
@@ -37,13 +51,16 @@ The dock runs in its own Windhawk tool process, so a problem there never affects
 
 ## How Lumen differs from Mac Island & Dock
 
-Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an island at the top of the screen and a dock, and it can also run as a dock alone, without the island. The two overlap there: both can replace the taskbar with a floating dock and offer a clock, quick controls, notifications, media and tray icons. In Lumen the widgets sit inside the bottom bar itself, next to your apps (for now a clock, quick controls and music, with more planned), you choose which ones show and in what order by dragging them, and the bar has its own set of themes. If you want the macOS look or the island, use Mac Island & Dock.
+Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an island at the top of the screen and a dock, and it can also run as a dock alone, without the island. The two overlap there: both can replace the taskbar with a floating dock and offer a clock, quick controls, notifications, media and tray icons. In Lumen the widgets sit inside the bottom bar itself, next to your apps (a clock, quick controls, music, a calendar and the weather), you choose which ones show and in what order by dragging them, and the bar has its own set of themes. If you want the macOS look or the island, use Mac Island & Dock.
 
 ## Privacy and what Lumen changes
 
 - **Notifications.** Sender photos and banners require notification access, which you grant from the dock. Lumen reads the picture reference for displayed notifications from the local Windows notification database in read-only mode. Pictures load locally; if none is available, Lumen shows the app icon or initial.
 - **WhatsApp photos (off by default).** With "Load WhatsApp contact photos from the internet" on, the photo of a notification from the official WhatsApp app is requested over HTTPS from *.whatsapp.net (the address WhatsApp put in the notification), through your system proxy, each time that notification is drawn.
 - **Windows banners (off by default).** With "Hide Windows' own banners for apps" on, Lumen turns off "Show notification banners" for non-system apps in Windows Settings, so only Lumen's banner shows. The original values are kept in the mod's storage and put back when the option is turned off, the dock closes or the mod is disabled. If both Lumen processes are killed, or the mod is removed while Explorer is not running, the banners may stay off: turn them on again in Settings > System > Notifications.
+- **Moving Windows banners off the screen (off by default).** With "Move Windows' banners off the screen" on, while Lumen shows a banner, the Windows banner for the same notification is moved off the screen. No setting is changed, so nothing stays behind if Lumen stops.
+- **Calendar (off by default).** The iCal link you paste is kept in the mod's storage and never written to the log. With the calendar widget on, Lumen reads that link over HTTPS (or HTTP if the link says so), through your system proxy, when the dock starts, when you open the calendar and about every 30 minutes. Remove the link from the calendar panel.
+- **Weather (off by default).** With the weather widget on, the city you type is sent to geocoding-api.open-meteo.com once to find its coordinates (kept in the mod's storage), and those coordinates are sent to api.open-meteo.com over HTTPS, through your system proxy, when the dock starts, when you open the weather and about every 30 minutes.
 */
 // ==/WindhawkModReadme==
 
@@ -73,6 +90,52 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
   $name: Corner radius (px)
 - autoHide: true
   $name: Hide the dock until the mouse reaches the bottom edge
+- hideMode: always
+  $name: When auto-hide hides the dock
+  $name:pt: Quando a ocultação automática esconde a dock
+  $description: Only while auto-hide is on.
+  $description:pt: Só com a ocultação automática ligada.
+  $options:
+  - always: Always
+  - desktop: Always, but show it while the desktop is in view
+  - maximized: Only while a maximised window is on its screen
+  $options:pt:
+  - always: Sempre
+  - desktop: Sempre, mas mostrar quando se vê o ambiente de trabalho
+  - maximized: Só quando há uma janela maximizada no ecrã
+- fullWidth: false
+  $name: Full width
+  $name:pt: Largura total
+  $description: The bar spans the whole screen, with the same gap at the sides as at the bottom. Apps and widgets sit where Alignment says.
+  $description:pt: A barra ocupa o ecrã todo, com a mesma distância aos lados que em baixo. As apps e os widgets ficam onde disseres em Alinhamento.
+- alignment: center
+  $name: Alignment (full width)
+  $name:pt: Alinhamento (largura total)
+  $description: Where the apps and widgets sit in a full-width bar.
+  $description:pt: Onde ficam as apps e os widgets na barra de largura total.
+  $options:
+  - center: Centre
+  - left: Left
+  - right: Right
+  - justify: Apps on the left, widgets on the right
+  $options:pt:
+  - center: Ao centro
+  - left: À esquerda
+  - right: À direita
+  - justify: Apps à esquerda, widgets à direita
+- cards: one
+  $name: Cards
+  $name:pt: Cartões
+  $description: Without full width, the bar can split into separate cards.
+  $description:pt: Sem a largura total, a barra pode separar-se em vários cartões.
+  $options:
+  - one: One bar
+  - split: Two cards, the apps and the widgets
+  - each: The apps, and each widget in its own card
+  $options:pt:
+  - one: Uma só barra
+  - split: Dois cartões, as apps e os widgets
+  - each: As apps, e cada widget no seu cartão
 - reserveSpace: true
   $name: Reserve the dock's space
   $description: Maximised windows stop above the dock. Only while auto-hide is off.
@@ -151,6 +214,18 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
     fecha ou quando o mod é desativado. Se os dois processos da Lumen forem terminados à força,
     ou o mod for removido com o Explorer fechado, as faixas podem ficar desligadas: volta a ligá-las
     em Definições > Sistema > Notificações.
+- moveWindowsBanners: false
+  $name: Move Windows' banners off the screen
+  $name:pt: Tirar as faixas do Windows do ecrã
+  $description: >-
+    Off by default. While Lumen shows a banner, the Windows banner for the same notification is
+    moved off the screen. No setting is changed: the notification still reaches the notification
+    center, and the next banner shows in its usual place when Lumen is off.
+  $description:pt: >-
+    Desligado por defeito. Enquanto a Lumen mostra um aviso, a faixa do Windows da mesma
+    notificação é movida para fora do ecrã. Nenhuma definição é alterada: a notificação continua a
+    chegar ao centro de notificações, e com a Lumen desligada a faixa seguinte aparece no sítio de
+    sempre.
 - whatsAppPhotos: false
   $name: Load WhatsApp contact photos from the internet
   $name:pt: Carregar as fotos dos contactos do WhatsApp da internet
@@ -162,47 +237,28 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
     Desligado por defeito. Ligado, a foto de uma notificação do WhatsApp é pedida por HTTPS a
     *.whatsapp.net (o endereço que o WhatsApp pôs na notificação), pelo proxy do sistema, sempre
     que essa notificação é desenhada. Desligado: aparece o ícone da app.
-- hideClock: false
-  $name: Hide the clock
-  $name:pt: Esconder relógio
-- hideControls: false
-  $name: Hide the controls
-  $name:pt: Esconder controlos
-- hideMusic: false
-  $name: Hide the music
-  $name:pt: Esconder música
-- widgetOrder: clock,controls,music
-  $name: Widget order
-  $name:pt: Ordem dos widgets
-  $options:
-  - clock,controls,music: Clock · Controls · Music
-  - clock,music,controls: Clock · Music · Controls
-  - controls,clock,music: Controls · Clock · Music
-  - controls,music,clock: Controls · Music · Clock
-  - music,clock,controls: Music · Clock · Controls
-  - music,controls,clock: Music · Controls · Clock
-  $options:pt:
-  - clock,controls,music: Relógio · Controlos · Música
-  - clock,music,controls: Relógio · Música · Controlos
-  - controls,clock,music: Controlos · Relógio · Música
-  - controls,music,clock: Controlos · Música · Relógio
-  - music,clock,controls: Música · Relógio · Controlos
-  - music,controls,clock: Música · Controlos · Relógio
-- controlOrder: commandCenter,volume,battery,notifications,tray
-  $name: Control buttons
-  $name:pt: Botões dos controlos
-  $description: >-
-    The buttons in the order you want, separated by commas. Leave out the ones you don't want:
-    commandCenter, volume, battery, notifications, tray
-  $description:pt: >-
-    Escreve os botões pela ordem desejada, separados por vírgulas. Omite os que não queres:
-    commandCenter, volume, battery, notifications, tray
 - clock:
+  - style: digital
+    $name: Style
+    $name:pt: Estilo
+    $description: Flip shows each digit on its own card, always in 24 h. With the seconds ring on, the seconds get two cards instead of the ring.
+    $description:pt: Flip mostra cada algarismo no seu cartão, sempre em 24 h. Com o anel de segundos ligado, os segundos ganham dois cartões em vez do anel.
+    $options:
+    - digital: Digital
+    - flip: Flip
   - secondsRing: true
     $name: Seconds ring
   - showDay: false
     $name: Show the day
   $name: Clock
+  $name:pt: Relógio
+  $description: >-
+    To show or hide the widgets (clock, controls, music, calendar, weather) and change their order,
+    right-click a widget on the dock: it opens Customize. The calendar and the weather start hidden.
+  $description:pt: >-
+    Para mostrar ou esconder os widgets (relógio, controlos, música, calendário, tempo) e mudar a
+    ordem, clica com o botão direito num widget da dock: abre o Personalizar. O calendário e o
+    tempo começam escondidos.
 - music:
   - format: normal
     $name: Format
@@ -216,6 +272,36 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
   - albumAccent: true
     $name: Tint the tile with the album colour
   $name: Music
+- weather:
+  - city: ""
+    $name: City
+    $name:pt: Cidade
+    $description: For example Lisbon, or Porto, Portugal. Looked up once on Open-Meteo.
+    $description:pt: Por exemplo Lisboa, ou Porto, Portugal. Procurada uma vez no Open-Meteo.
+  - format: large
+    $name: Format
+    $name:pt: Formato
+    $options:
+    - large: Large
+    - compact: Compact
+    - mini: Mini
+    $options:pt:
+    - large: Grande
+    - compact: Compacto
+    - mini: Mini
+  - background: true
+    $name: Sky background
+    $name:pt: Fundo com o céu
+    $description: The colour of the sky behind the widget. When off, the dock's own tile.
+    $description:pt: A cor do céu atrás do widget. Quando desligado, o fundo normal da dock.
+  - unit: celsius
+    $name: Unit
+    $name:pt: Unidade
+    $options:
+    - celsius: Celsius
+    - fahrenheit: Fahrenheit
+  $name: Weather
+  $name:pt: Tempo
 */
 // ==/WindhawkModSettings==
 
@@ -254,6 +340,15 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
 #include <roapi.h>
 #include <wbemidl.h>
 #include <wlanapi.h>
+// The cable's status: iphlpapi declares the interface table only after ws2ipdef, which needs
+// winsock2. Windhawk includes windows.h first; MinGW's does not pull in the old winsock.h, so
+// winsock2's reminder about the order does not apply.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-W#warnings"
+#include <winsock2.h>
+#pragma clang diagnostic pop
+#include <ws2ipdef.h>
+#include <iphlpapi.h>
 #include <winhttp.h>
 #include <winrt/Windows.Data.Xml.Dom.h>
 #include <powrprof.h>
@@ -276,7 +371,9 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
 #include <cstdint>
 #include <cwchar>
 #include <initializer_list>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -286,6 +383,7 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Media.Control.h>
 #include <winrt/Windows.Storage.Streams.h>
 // Logos of Store apps (the shell cannot draw them in a 32-bit process).
@@ -331,14 +429,22 @@ struct Settings {
     int distance;
     int radius;
     bool autoHide;
+    enum HideMode { HideAlways, HideButDesktop, HideMaximized } hideMode = HideAlways;
+    bool fullWidth;
+    enum Align { AlignCenter, AlignLeft, AlignRight, AlignJustify } align = AlignCenter;  // full width
+    enum Cards { CardsOne, CardsSplit, CardsEach } cards = CardsOne;  // without full width
     bool reserveSpace;
     bool allMonitors;
     bool secondsRing;
     bool showDay;
-    bool animations,showBanners,hideWindowsPopup,hideWindowsBanners,whatsAppPhotos;
+    bool flipClock;  // the clock's "Flip" style (24 h cards)
+    bool animations,showBanners,hideWindowsPopup,hideWindowsBanners,moveWindowsBanners,whatsAppPhotos;
     bool albumAccent;
     bool popupAccent;
-    bool hidden[3];
+    bool hidden[5];  // clock, controls, music, calendar, weather
+    std::wstring weatherCity;
+    enum WeatherFormat { WeatherLarge, WeatherCompact, WeatherMini } weatherFormat = WeatherLarge;
+    bool weatherBackground = true, fahrenheit = false;
     enum Format { Normal, Compact, Mini } format;
     std::vector<int> widgets;
     std::vector<int> controls;
@@ -413,7 +519,9 @@ std::vector<int> ReadOrder(PCWSTR key, std::initializer_list<PCWSTR> names, bool
 }
 
 void LoadSettings() {
-    g_settings.widgets = ReadOrder(L"widgetOrder", {L"clock", L"controls", L"music"}, true);
+    // No longer in the settings (the editor chooses them): read so an order set there before
+    // carries over into the editor's record the first time.
+    g_settings.widgets = ReadOrder(L"widgetOrder", {L"clock", L"controls", L"music", L"calendar", L"weather"}, true);
     g_settings.controls = ReadOrder(L"controlOrder",
         {L"commandCenter", L"volume", L"battery", L"notifications", L"tray"}, false);
     g_settings.tileSize = ClampInt(Wh_GetIntSetting(L"tileSize"), 24, 120);
@@ -422,17 +530,44 @@ void LoadSettings() {
     g_settings.distance = ClampInt(Wh_GetIntSetting(L"distance"), 0, 60);
     g_settings.radius = ClampInt(Wh_GetIntSetting(L"radius"), 0, 40);
     g_settings.autoHide = Wh_GetIntSetting(L"autoHide") != 0;
+    {
+        const auto mode = WindhawkUtils::StringSetting::make(L"hideMode");
+        g_settings.hideMode = !_wcsicmp(mode, L"desktop") ? Settings::HideButDesktop :
+                              !_wcsicmp(mode, L"maximized") ? Settings::HideMaximized : Settings::HideAlways;
+    }
+    g_settings.fullWidth = Wh_GetIntSetting(L"fullWidth") != 0;
+    {
+        const auto align = WindhawkUtils::StringSetting::make(L"alignment");
+        g_settings.align = !_wcsicmp(align, L"left") ? Settings::AlignLeft :
+                           !_wcsicmp(align, L"right") ? Settings::AlignRight :
+                           !_wcsicmp(align, L"justify") ? Settings::AlignJustify : Settings::AlignCenter;
+        const auto cards = WindhawkUtils::StringSetting::make(L"cards");
+        g_settings.cards = !_wcsicmp(cards, L"split") ? Settings::CardsSplit :
+                           !_wcsicmp(cards, L"each") ? Settings::CardsEach : Settings::CardsOne;
+    }
     g_settings.reserveSpace = Wh_GetIntSetting(L"reserveSpace") != 0;
     g_settings.secondsRing = Wh_GetIntSetting(L"clock.secondsRing") != 0;
     g_settings.showDay = Wh_GetIntSetting(L"clock.showDay") != 0;
+    g_settings.flipClock = !_wcsicmp(WindhawkUtils::StringSetting::make(L"clock.style"), L"flip");
     g_settings.animations=Wh_GetIntSetting(L"animations")!=0;
     g_settings.showBanners=Wh_GetIntSetting(L"showBanners")!=0;
     g_settings.hideWindowsPopup=Wh_GetIntSetting(L"hideWindowsPopup")!=0;
     g_settings.hideWindowsBanners=Wh_GetIntSetting(L"hideWindowsBanners")!=0;
+    g_settings.moveWindowsBanners=Wh_GetIntSetting(L"moveWindowsBanners")!=0;
     g_settings.whatsAppPhotos=Wh_GetIntSetting(L"whatsAppPhotos")!=0;
-    g_settings.hidden[0] = Wh_GetIntSetting(L"hideClock") != 0;
-    g_settings.hidden[1] = Wh_GetIntSetting(L"hideControls") != 0;
-    g_settings.hidden[2] = Wh_GetIntSetting(L"hideMusic") != 0;
+    // Shown or hidden only in the editor (right-click a widget). These are the defaults it starts
+    // from and goes back to: the calendar and the weather hidden.
+    for (int i = 0; i < 5; ++i) g_settings.hidden[i] = i >= 3;
+    {
+        std::wstring city = WindhawkUtils::StringSetting::make(L"weather.city").get();
+        const size_t a = city.find_first_not_of(L" \t"), b = city.find_last_not_of(L" \t");
+        g_settings.weatherCity = a == std::wstring::npos ? L"" : city.substr(a, b - a + 1);
+        const auto look = WindhawkUtils::StringSetting::make(L"weather.format");
+        g_settings.weatherFormat = !_wcsicmp(look, L"compact") ? Settings::WeatherCompact :
+                                   !_wcsicmp(look, L"mini") ? Settings::WeatherMini : Settings::WeatherLarge;
+        g_settings.weatherBackground = Wh_GetIntSetting(L"weather.background") != 0;
+        g_settings.fahrenheit = !_wcsicmp(WindhawkUtils::StringSetting::make(L"weather.unit"), L"fahrenheit");
+    }
     g_settings.popupAccent = Wh_GetIntSetting(L"music.popupAccent") != 0;
     const auto format = WindhawkUtils::StringSetting::make(L"music.format");
     g_settings.format = !_wcsicmp(format, L"compact") ? Settings::Compact :
@@ -1702,7 +1837,8 @@ struct Geometry {
     int winW = 0;
     int winH = 0;
     POINT shown{};               // window top-left when fully shown
-    D2D1_RECT_F bar{};           // in window coordinates
+    D2D1_RECT_F bar{};           // in window coordinates: every card together
+    std::vector<D2D1_RECT_F> cards;  // what is drawn: the bar, or the apps and widgets apart
     float barRadius = 0;
     float tileRadius = 0;
     std::vector<D2D1_RECT_F> tiles;  // the widget tiles, in window coordinates
@@ -1757,6 +1893,7 @@ struct GlassShape {
     HWND back = nullptr;
     SIZE size{};    // the full shape (the window may be cropped while the dock slides)
     int radius = 0;
+    std::vector<RECT> parts;  // several rounded shapes in it (the dock's cards), or none
     BYTE alpha = 255;
 };
 bool SetAccentBlur(HWND wnd, bool on) {
@@ -1781,7 +1918,8 @@ void DropGlass(GlassShape& glass) {
 // at `origin` on screen (its window position if left out), and `visibleH` crops the glass to
 // the owner's visible height (the dock while it slides). Hides it when `on` is false.
 void SetGlass(HWND owner, GlassShape& glass, bool on, RECT rect = {}, int radius = 0,
-              const POINT* origin = nullptr, float opacity = 1, int visibleH = INT_MAX) {
+              const POINT* origin = nullptr, float opacity = 1, int visibleH = INT_MAX,
+              const std::vector<RECT>& parts = {}) {
     if (!owner || !on || IsRectEmpty(&rect) || opacity <= 0) {
         HideGlass(glass);
         return;
@@ -1808,10 +1946,29 @@ void SetGlass(HWND owner, GlassShape& glass, bool on, RECT rect = {}, int radius
         }
     }
     const int w = rect.right - rect.left, h = rect.bottom - rect.top;
-    if (w != glass.size.cx || h != glass.size.cy || radius != glass.radius) {
+    const bool sameParts = parts.size() == glass.parts.size() &&
+        std::equal(parts.begin(), parts.end(), glass.parts.begin(),
+                   [](const RECT& a, const RECT& b) { return EqualRect(&a, &b) != FALSE; });
+    if (w != glass.size.cx || h != glass.size.cy || radius != glass.radius || !sameParts) {
         // One pixel inside the shape: the owner's anti-aliased edge covers the region's steps.
         const int r = std::max(0, radius - 1);
-        HRGN region = CreateRoundRectRgn(1, 1, w, h, 2 * r, 2 * r);
+        HRGN region = nullptr;
+        if (parts.empty()) region = CreateRoundRectRgn(1, 1, w, h, 2 * r, 2 * r);
+        else for (const RECT& p : parts) {  // in the owner's coordinates, like rect
+            HRGN one = CreateRoundRectRgn(p.left - rect.left + 1, p.top - rect.top + 1, p.right - rect.left,
+                                          p.bottom - rect.top, 2 * r, 2 * r);
+            if (!one) {
+                if (region) DeleteObject(region);
+                region = nullptr;
+                break;
+            }
+            if (!region) region = one;
+            else {
+                CombineRgn(region, region, one, RGN_OR);
+                DeleteObject(one);
+            }
+        }
+        glass.parts = parts;
         if (!region || !SetWindowRgn(glass.back, region, FALSE)) {
             if (region) DeleteObject(region);
             Wh_Log(L"Glass: SetWindowRgn failed (%lu)", GetLastError());
@@ -1876,16 +2033,34 @@ void SafeRelease(T*& p) {
     }
 }
 
-// Widths of the three tiles in DIPs for a tile height h.
+namespace cal { bool Wide(); }
+
+// The clock's "Flip" cards in DIPs for a tile height h: as tall as the control buttons.
+struct FlipLayout { float inset, cardW, cardH, gap, middle; };
+FlipLayout FlipLayoutDip(float h) {
+    const float inset = std::round(0.12f * h);
+    // The space between pairs holds the ":" (two dots, no card).
+    return {inset, std::round(0.52f * h), h - 2 * inset, std::round(0.05f * h), std::round(0.2f * h)};
+}
+float FlipWidthDip(float h) {
+    const FlipLayout f = FlipLayoutDip(h);
+    const int count = g_settings.secondsRing ? 6 : 4;
+    return 2 * f.inset + count * f.cardW + (count / 2) * f.gap + (count / 2 - 1) * f.middle;
+}
+
+// Widths of the tiles in DIPs for a tile height h. The calendar is square until it shows an event.
 std::vector<float> TileWidthsDip(float h) {
-    float clock = std::round(1.5f * h);  // 75 px at h = 50
+    float clock = g_settings.flipClock ? FlipWidthDip(h) : std::round(1.5f * h);  // 75 px at h = 50
     float inset = std::round(0.12f * h);
     float button = h - 2 * inset;
     float gap = std::round(0.08f * h);
     float controls = h + (g_settings.controls.size() - 1) * (button + gap);
     float music = (g_settings.format == Settings::Mini ? 1 :
                    g_settings.format == Settings::Compact ? 3 : 4) * h;
-    return {clock, controls, music};
+    float calendar = cal::Wide() ? std::round(4.2f * h) : h;
+    float weather = g_settings.weatherFormat == Settings::WeatherMini ? h :
+                    std::round((g_settings.weatherFormat == Settings::WeatherLarge ? 3.6f : 2.5f) * h);
+    return {clock, controls, music, calendar, weather};
 }
 
 // ---- Apps (part of the bar itself: Start, pinned apps, open apps) ----
@@ -2547,7 +2722,15 @@ void MeasureDock(Geometry& g) {
     }
 
     if (!visible && slots) appsWDip -= gap;
-    float barWDip = 2 * pad + appsWDip + gap * std::max(0, visible - 1);
+    // Cards: one bar; the apps and the widgets apart; or the apps and each widget apart. A
+    // full-width bar is always one. Where a card ends and the next begins: the padding of both
+    // and a wider gap, instead of the usual one.
+    const int cards = g_settings.fullWidth ? Settings::CardsOne : g_settings.cards;
+    const float apart = 2 * pad + std::max(2 * gap, 6.0f) - gap;
+    const bool appsApart = cards != Settings::CardsOne && slots > 0 && visible > 0;
+    const bool widgetsApart = cards == Settings::CardsEach;
+    float barWDip = 2 * pad + appsWDip + gap * std::max(0, visible - 1) + (appsApart ? apart : 0) +
+                    (widgetsApart ? apart * std::max(0, visible - 1) : 0);
     for (int id : g_settings.widgets) {
         if (!g_settings.hidden[id]) barWDip += widths[id];
     }
@@ -2557,11 +2740,27 @@ void MeasureDock(Geometry& g) {
     if (available>0) g.scale=std::min(g.scale,float(available)/(barWDip+36.f));
     const float s=g.scale;
     const float barHDip = h + 2 * pad;
-    const int barW = static_cast<int>(std::lround(barWDip * s));
+    const int contentW = static_cast<int>(std::lround(barWDip * s));
+    int barW = contentW;
     const int barH = static_cast<int>(std::lround(barHDip * s));
-    const int side = static_cast<int>(std::lround(18 * s));    // room for the soft shadow
+    int side = static_cast<int>(std::lround(18 * s));    // room for the soft shadow
     const int top = static_cast<int>(std::lround(2 * s));
     const int bottom = static_cast<int>(std::lround(g_settings.distance * s));
+    // Full width: the bar spans the screen with the bottom's gap at each side (the window is the
+    // screen's width, so the shadow only shows where the gap leaves room). The free room goes
+    // before the apps (centre: half; right: all) or, justified, between the apps and the widgets.
+    float appsShift = 0, widgetsShift = 0;
+    if (g_settings.fullWidth && available > 2 * bottom + contentW) {
+        side = bottom;
+        barW = static_cast<int>(available) - 2 * bottom;
+        const float room = static_cast<float>(barW - contentW);
+        switch (g_settings.align) {
+            case Settings::AlignLeft: break;
+            case Settings::AlignRight: appsShift = room; break;
+            case Settings::AlignJustify: widgetsShift = room; break;
+            default: appsShift = std::round(room / 2); break;
+        }
+    }
 
     g.winW = barW + 2 * side;
     g.winH = top + barH + bottom;
@@ -2574,7 +2773,8 @@ void MeasureDock(Geometry& g) {
     g.tiles.clear();
     g.apps.clear();
     g.dividerX = -1;
-    float x = g.bar.left + pad * s;
+    g.cards.clear();
+    float x = g.bar.left + appsShift + pad * s;
     const float y = g.bar.top + pad * s;
     for (int i = 0; i < slots; ++i) {
         if (divider && i == firstOpen) {
@@ -2585,14 +2785,36 @@ void MeasureDock(Geometry& g) {
                                      std::round(y + h * s)));
         x += (h + gap) * s;
     }
+    if (appsApart) {
+        g.cards.push_back(D2D1::RectF(g.bar.left, g.bar.top, g.apps.back().right + std::round(pad * s),
+                                      g.bar.bottom));
+        x += apart * s;
+    }
+    x += widgetsShift;
     // Keep stable IDs for hit testing, panel placement and partial repaints.
     g.tiles.resize(widths.size());
+    float first = -1;
     for (int id : g_settings.widgets) {
         if (g_settings.hidden[id]) continue;
+        if (widgetsApart && first >= 0) x += apart * s;
         const float w = widths[id];
         g.tiles[id] = D2D1::RectF(std::round(x), std::round(y), std::round(x + w * s),
                                   std::round(y + h * s));
+        if (first < 0) first = g.tiles[id].left;
+        if (widgetsApart) {
+            g.cards.push_back(D2D1::RectF(g.tiles[id].left - std::round(pad * s), g.bar.top,
+                                          g.tiles[id].right + std::round(pad * s), g.bar.bottom));
+        }
         x += (w + gap) * s;
+    }
+    if (appsApart && !widgetsApart && first >= 0) {
+        g.cards.push_back(D2D1::RectF(first - std::round(pad * s), g.bar.top, g.bar.right, g.bar.bottom));
+    }
+    if (g.cards.empty()) g.cards.push_back(g.bar);
+    else {
+        // Rounding may leave the last card a pixel short or long of the bar: they end together.
+        g.cards.front().left = g.bar.left;
+        g.cards.back().right = g.bar.right;
     }
 }
 
@@ -2833,9 +3055,40 @@ struct OutsideOnly {
         if (shape) shape->Release();
         if (all) all->Release();
     }
+    // Outside several shapes that do not overlap (the dock's cards): a big rectangle with the
+    // shapes in it, filled alternately, is everything but them.
+    ID2D1GeometryGroup* group = nullptr;
+    OutsideOnly(const std::vector<D2D1_RECT_F>& shapes, float radius, bool active) {
+        if (!active || !g_d2d || shapes.empty()) return;
+        std::vector<ID2D1Geometry*> parts;
+        D2D1_RECT_F big = shapes.front();
+        for (const auto& r : shapes) {
+            big = {std::fmin(big.left, r.left), std::fmin(big.top, r.top),
+                   std::fmax(big.right, r.right), std::fmax(big.bottom, r.bottom)};
+        }
+        ID2D1RectangleGeometry* all = nullptr;
+        bool ok = SUCCEEDED(g_d2d->CreateRectangleGeometry(
+            {big.left - 2000, big.top - 2000, big.right + 2000, big.bottom + 2000}, &all));
+        if (ok) parts.push_back(all);
+        for (const auto& r : shapes) {
+            ID2D1RoundedRectangleGeometry* shape = nullptr;
+            if (!ok || FAILED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(r, radius, radius), &shape))) {
+                ok = false;
+                break;
+            }
+            parts.push_back(shape);
+        }
+        if (ok && SUCCEEDED(g_d2d->CreateGeometryGroup(D2D1_FILL_MODE_ALTERNATE, parts.data(),
+                                                        UINT32(parts.size()), &group))) {
+            g_rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), group), nullptr);
+            pushed = true;
+        }
+        for (auto* part : parts) part->Release();
+    }
     ~OutsideOnly() {
         if (pushed) g_rt->PopLayer();
         if (mask) mask->Release();
+        if (group) group->Release();
     }
     OutsideOnly(const OutsideOnly&) = delete;
     OutsideOnly& operator=(const OutsideOnly&) = delete;
@@ -3305,6 +3558,9 @@ D2D1_COLOR_F Mix(const D2D1_COLOR_F& a, const D2D1_COLOR_F& b, float t) {
 constexpr int kTileClock = 0;
 constexpr int kTileControls = 1;
 constexpr int kTileMusic = 2;
+constexpr int kTileCalendar = 3;
+constexpr int kTileWeather = 4;
+constexpr int kWidgets = 5;
 
 // The few words on screen follow the language of Windows (Portuguese or English).
 bool g_pt = false;
@@ -3758,7 +4014,47 @@ std::vector<Tick> RingTicks(float width, float height, float m, float r, float l
     return ticks;
 }
 
+// The "Flip" style: one card per digit, like the control buttons (same inset and colour),
+// always 24 h. With the seconds on, two more cards show them instead of the ring.
+void DrawFlipClock(const D2D1_RECT_F& r) {
+    const float s = Geo().scale;
+    const FlipLayout f = FlipLayoutDip(static_cast<float>(g_settings.tileSize));
+    const int count = g_settings.secondsRing ? 6 : 4;
+    const float cardW = f.cardW * s, cardH = f.cardH * s, gap = f.gap * s, middle = f.middle * s;
+    const float total = count * cardW + (count / 2) * gap + (count / 2 - 1) * middle;
+    float x = std::round((r.left + r.right - total) / 2);
+    const float top = std::round((r.top + r.bottom - cardH) / 2);
+    const float radius = std::round(f.cardW * 0.3f) * s;  // from the card's own width
+    wchar_t digits[7];
+    swprintf_s(digits, L"%02u%02u%02u", unsigned(g_now.wHour), unsigned(g_now.wMinute),
+               unsigned(g_now.wSecond));
+    Text digit;
+    for (int i = 0; i < count; ++i) {
+        FillRounded(D2D1::RectF(x, top, x + cardW, top + cardH), radius, kInput);
+        // The clock's own font (500). Centred on the digit's ink, not its line: digits stand on
+        // the baseline and reach the cap height (0.7 of the size in Segoe UI).
+        const float px = std::round(cardH * 0.56f);
+        MakeText(digit, std::wstring(1, digits[i]), px, 500, 0, kTabular);
+        const float baseline = top + cardH / 2 + 0.35f * px;
+        PaintText(digit, std::round(x + (cardW - digit.width) / 2), std::round(baseline - digit.baseline), kFg);
+        if (i % 2 && i + 1 < count) {
+            // ":" between hours and minutes, and minutes and seconds: two dots on the digits'
+            // middle (their ink is centred on the card), nothing around them.
+            const float cx = x + cardW + middle / 2, cy = top + cardH / 2;
+            const float dot = std::fmax(1.0f, std::round(cardH * 0.045f * 2) / 2);
+            const float apart = px * 0.2f;
+            for (float dy : {-apart, apart})
+                FillRounded(D2D1::RectF(cx - dot, cy + dy - dot, cx + dot, cy + dy + dot), dot, kDim);
+        }
+        x += cardW + (i % 2 ? middle : gap);
+    }
+}
+
 void DrawClockTile(const D2D1_RECT_F& r) {
+    if (g_settings.flipClock) {
+        DrawFlipClock(r);  // no ring: the seconds are cards of their own
+        return;
+    }
     const float s = Geo().scale;
     const float size = static_cast<float>(g_settings.tileSize);  // the tile height in DIPs
     const D2D1_COLOR_F accent = AccentColour();
@@ -4288,27 +4584,44 @@ void DrawDockBase(const Theme& t) {
         return;
     }
 
-    // Soft shadow under the bar ("0 10px 28px" in CSS), built from a few widening layers.
-    // Glass: only outside the bar, so the glass stays as clear as its tint.
+    // One bar, or the cards ("Cards" setting). Between cards the gap still belongs to the dock
+    // for the mouse, so moving from one card to the next does not count as leaving.
+    static const std::vector<D2D1_RECT_F> none;
+    const auto& cards = Geo().cards.empty() ? none : Geo().cards;
+    const bool several = cards.size() > 1;
+    if (several) FillRounded(bar, r, Rgba(0, 0, 0, 1.0f / 255));
+    const auto each = [&](auto&& draw) {
+        if (cards.empty()) draw(bar);
+        else for (const auto& card : cards) draw(card);
+    };
+
+    // Soft shadow under each card ("0 10px 28px" in CSS), built from a few widening layers.
+    // Only outside the cards: glass stays as clear as its tint, and one card's shadow does not
+    // darken the next one.
     {
-        OutsideOnly outside(bar, r, t.glass);
+        std::vector<D2D1_RECT_F> shapes = cards.empty() ? std::vector<D2D1_RECT_F>{bar} : cards;
+        OutsideOnly outside(shapes, r, t.glass || several);
         constexpr int kLayers = 8;
-        for (int i = 0; i < kLayers; ++i) {
-            float grow = (i + 1) * 2.2f * s;
-            D2D1_RECT_F rect = D2D1::RectF(bar.left - grow * 0.6f, bar.top + 4 * s - grow * 0.3f,
-                                           bar.right + grow * 0.6f, bar.bottom + 4 * s + grow);
-            D2D1_COLOR_F c = t.shadow;
-            c.a = 0.12f * t.shadowStrength * (1.0f - static_cast<float>(i) / kLayers);
-            FillRounded(rect, r + grow, c);
-        }
+        each([&](const D2D1_RECT_F& card) {
+            for (int i = 0; i < kLayers; ++i) {
+                float grow = (i + 1) * 2.2f * s;
+                D2D1_RECT_F rect = D2D1::RectF(card.left - grow * 0.6f, card.top + 4 * s - grow * 0.3f,
+                                               card.right + grow * 0.6f, card.bottom + 4 * s + grow);
+                D2D1_COLOR_F c = t.shadow;
+                c.a = 0.12f * t.shadowStrength * (1.0f - static_cast<float>(i) / kLayers);
+                FillRounded(rect, r + grow, c);
+            }
+        });
     }
 
-    FillRounded(bar, r, t.bar);
-    StrokeRounded(bar, r, t.barLine);
-    // Top sheen, inset by the corner radius.
-    g_brush->SetColor(t.barHighlight);
-    g_rt->DrawLine(D2D1::Point2F(bar.left + r, bar.top + 1.5f),
-                   D2D1::Point2F(bar.right - r, bar.top + 1.5f), g_brush, 1.0f);
+    each([&](const D2D1_RECT_F& card) {
+        FillRounded(card, r, t.bar);
+        StrokeRounded(card, r, t.barLine);
+        // Top sheen, inset by the corner radius.
+        g_brush->SetColor(t.barHighlight);
+        g_rt->DrawLine(D2D1::Point2F(card.left + r, card.top + 1.5f),
+                       D2D1::Point2F(card.right - r, card.top + 1.5f), g_brush, 1.0f);
+    });
 }
 
 // Controls. COM callbacks only post messages. The dock thread owns all UI and audio state.
@@ -4414,7 +4727,7 @@ void ReadPower() {
 bool HasBattery() { return g_powerValid && !(g_power.BatteryFlag & 128); }
 bool ChargeKnown() { return HasBattery() && g_power.BatteryLifePercent <= 100; }
 void HookVolumeKeys(bool on);
-void RedrawTiles(bool clock,bool music,bool controls);
+void RedrawTiles(bool clock,bool music,bool controls=false,bool calendar=false);
 void StartControls() {
     g_lastLight=-1;
     g_lightNotify=RegisterPowerSettingNotification(g_wnd.load(),&kDisplayLight,DEVICE_NOTIFY_WINDOW_HANDLE);
@@ -4612,6 +4925,40 @@ void ControlGlyph(int id, D2D1_POINT_2F c, float size, D2D1_COLOR_F colour) {
             break;
     }
 }
+// The battery button: its icon, or the percentage (with a bolt while charging), both inside the
+// button's usual outline that fills with the charge.
+enum BatteryLook { BatteryIcon,BatteryNumber };
+int g_batteryLook=BatteryIcon;
+
+// The battery as its percentage in place of the icon, with a bolt in front while it charges.
+void DrawBatteryNumber(const D2D1_RECT_F& r,const D2D1_COLOR_F& colour) {
+    const int p=g_power.BatteryLifePercent;
+    const float cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;
+    const float d=std::min(r.right-r.left,r.bottom-r.top)*.4f;
+    const bool charging=(g_power.BatteryFlag&8) || g_power.ACLineStatus==1;
+    Text number;
+    MakeText(number,std::to_wstring(p),std::round(d*(p>=100?.62f:.74f)),700,0,kTabular);
+    const float bolt=charging?d*.42f:0;
+    const float x=cx-(number.width+bolt)/2;
+    if (charging) {
+        winrt::com_ptr<ID2D1PathGeometry> path;
+        winrt::com_ptr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(g_d2d->CreatePathGeometry(path.put())) && SUCCEEDED(path->Open(sink.put()))) {
+            const float h=d*.62f,top=cy-h/2;
+            auto pt=[&](float u,float v){ return D2D1::Point2F(x+u*bolt,top+v*h); };
+            sink->BeginFigure(pt(.62f,0),D2D1_FIGURE_BEGIN_FILLED);
+            const D2D1_POINT_2F points[]={pt(.05f,.58f),pt(.45f,.58f),pt(.32f,1),pt(.92f,.4f),pt(.52f,.4f)};
+            sink->AddLines(points,ARRAYSIZE(points));
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            if (SUCCEEDED(sink->Close())) {
+                g_brush->SetColor(kFg);
+                g_rt->FillGeometry(path.get(),g_brush);
+            }
+        }
+    }
+    PaintText(number,x+bolt,InLine(cy-d,2*d,number),kFg);
+}
+
 bool g_hasNotices=false;
 void DrawControls(D2D1_COLOR_F accent) {
     float h = g_settings.tileSize * Geo().scale;
@@ -4629,6 +4976,10 @@ void DrawControls(D2D1_COLOR_F accent) {
             auto colour=g_power.ACLineStatus==1 || p>30 ? Rgba(48,209,88) :
                         p>15 ? Rgba(255,159,10) : Rgba(255,69,58);
             ProgressOutline(r,radius,p*.01f,colour);
+            if (g_batteryLook==BatteryNumber) {
+                DrawBatteryNumber(r,colour);
+                continue;
+            }
         }
         ControlGlyph(id,{(r.left+r.right)/2,(r.top+r.bottom)/2},.36f*h,fg);
         if (id==NoticesButton && g_hasNotices) {
@@ -4637,6 +4988,9 @@ void DrawControls(D2D1_COLOR_F accent) {
         }
     }
 }
+
+namespace cal { void DrawTile(const D2D1_RECT_F&); }
+namespace wx { void DrawTile(const D2D1_RECT_F&); }
 
 void DrawTile(int i, const Theme& t) {
     if (g_settings.hidden[i]) return;
@@ -4670,6 +5024,12 @@ void DrawTile(int i, const Theme& t) {
             break;
         case kTileMusic:
             DrawMusicTile(tile, accent);
+            break;
+        case kTileCalendar:
+            cal::DrawTile(tile);
+            break;
+        case kTileWeather:
+            wx::DrawTile(tile);
             break;
     }
 }
@@ -4706,7 +5066,7 @@ struct DrawingScreen {
 };
 
 // Draws the whole dock into the DIB. `dirty` = only that part (the tiles listed), else all.
-bool PaintDockSurface(const RECT* dirty, std::initializer_list<int> tiles) {
+bool PaintDockSurface(const RECT* dirty, const std::vector<int>& tiles) {
     for (int attempt = 0; attempt < 2; ++attempt) {
         if (!EnsureSurface(g_view->image, Geo().winW, Geo().winH) || !EnsureRenderTarget()) {
             return false;
@@ -4761,8 +5121,10 @@ void ApplyGlass(DockScreen& screen) {
     const Geometry& g = screen.geo;
     const int slide = std::clamp(int(std::lround(g_slide * g.winH)), 0, std::max(0, g.winH - 1));
     const POINT at{g.shown.x, g.shown.y + slide};
+    std::vector<RECT> parts;  // separate cards: the glass only under each one
+    if (g.cards.size() > 1) for (const auto& card : g.cards) parts.push_back(GlassRect(card));
     SetGlass(screen.wnd, screen.glass, g_theme.glass && screen.visible && IsWindowVisible(screen.wnd),
-             GlassRect(g.bar), int(std::lround(g.barRadius)), &at, 1, g.winH - slide);
+             GlassRect(g.bar), int(std::lround(g.barRadius)), &at, 1, g.winH - slide, parts);
 }
 void PresentDock() {
     POINT src{};
@@ -4799,13 +5161,14 @@ void Redraw() {
 }
 
 // Redraw the clock/music on a tick, or just the controls for audio, power and hover events.
-void RedrawTilesOnScreen(bool clock, bool music, bool controls) {
+void RedrawTilesOnScreen(bool clock, bool music, bool controls, bool calendar) {
+    calendar &= !g_settings.hidden[kTileCalendar] && Geo().tiles.size() > kTileCalendar;
     controls &= !g_settings.hidden[kTileControls];
     clock &= !g_settings.hidden[kTileClock];
     music &= !g_settings.hidden[kTileMusic];
     HWND wnd = g_view->wnd;
     if (!g_view->visible) {g_view->dirty=true;return;}
-    if ((!clock && !music && !controls) || !wnd || !g_haveGeo || Geo().tiles.size() <= kTileMusic) {
+    if ((!clock && !music && !controls && !calendar) || !wnd || !g_haveGeo || Geo().tiles.size() <= kTileMusic) {
         return;
     }
     if (!DockShown() || g_view->dirty || !g_view->image.dib || g_view->image.w != Geo().winW ||
@@ -4814,10 +5177,12 @@ void RedrawTilesOnScreen(bool clock, bool music, bool controls) {
         return;
     }
     RECT dirty{LONG_MAX, LONG_MAX, LONG_MIN, LONG_MIN};
-    for (int i : {kTileClock, kTileMusic, kTileControls}) {
-        if ((i == kTileClock && !clock) || (i == kTileMusic && !music) || (i == kTileControls && !controls)) {
-            continue;
-        }
+    std::vector<int> tiles;
+    if (controls) tiles.push_back(kTileControls);
+    if (clock) tiles.push_back(kTileClock);
+    if (music) tiles.push_back(kTileMusic);
+    if (calendar) tiles.push_back(kTileCalendar);
+    for (int i : tiles) {
         const D2D1_RECT_F& r = Geo().tiles[i];
         dirty.left = std::min(dirty.left, static_cast<LONG>(std::floor(r.left)) - 1);
         dirty.top = std::min(dirty.top, static_cast<LONG>(std::floor(r.top)) - 1);
@@ -4831,11 +5196,7 @@ void RedrawTilesOnScreen(bool clock, bool music, bool controls) {
     if (dirty.right <= dirty.left || dirty.bottom <= dirty.top) {
         return;
     }
-    const bool ok = controls ? PaintDockSurface(&dirty, {kTileControls})
-                    : clock && music ? PaintDockSurface(&dirty, {kTileClock, kTileMusic})
-                    : clock        ? PaintDockSurface(&dirty, {kTileClock})
-                                   : PaintDockSurface(&dirty, {kTileMusic});
-    if (!ok) {
+    if (!PaintDockSurface(&dirty, tiles)) {
         return;
     }
     POINT src{0, 0};
@@ -4855,10 +5216,10 @@ void RedrawTilesOnScreen(bool clock, bool music, bool controls) {
         RedrawOne();
     }
 }
-void RedrawTiles(bool clock,bool music,bool controls=false) {
+void RedrawTiles(bool clock,bool music,bool controls,bool calendar) {
     ForScreens([&](DockScreen& screen){
         DrawingScreen bind(screen);
-        RedrawTilesOnScreen(clock,music,controls);
+        RedrawTilesOnScreen(clock,music,controls,calendar);
     });
 }
 
@@ -5492,7 +5853,7 @@ void StopMusic() {
 
 // ---- Panels (one at a time, above its tile; closes when something else comes to the front) ----
 
-enum class PanelKind { None, Clock, Music, Controls };
+enum class PanelKind { None, Clock, Music, Controls, Calendar, Weather };
 
 constexpr wchar_t kPanelClass[] = L"Lumen.Panel";
 constexpr UINT_PTR kTimerTick = 6;
@@ -5506,6 +5867,7 @@ enum PanelHit {
     kHitPlay,
     kHitNext,
     kHitSeek,
+    kHitClockSettings,
     kHitOther = 100,  // + index in g_music.others
 };
 
@@ -5572,14 +5934,14 @@ float PaintHeader(bool draw, float left, float top, float width, IconId icon,
     return 14 * s + row + 10 * s;
 }
 
-// The clock's card: time with seconds, date, week and day of the year, the month.
+// The clock's card, in the Command Center's style: the time with seconds and the date, a round
+// button for Windows' date and time settings, then the month in a card of its own.
 float PaintClockPanel(bool draw, float left, float top, float width) {
     const float s = Geo().scale;
     const D2D1_COLOR_F accent = AccentColour();
-    float y = top + PaintHeader(draw, left, top, width, kIconCalendar,
-                                Tr(L"Day Clock", L"Relógio"), DateText(g_now, DATE_LONGDATE));
     const float x0 = left + 16 * s;
     const float innerW = width - 32 * s;
+    float y = top + 16 * s;
 
     // 14:05:09 - the seconds smaller and dimmer, on the same baseline.
     std::wstring period;
@@ -5589,10 +5951,12 @@ float PaintClockPanel(bool draw, float left, float top, float width) {
     if (!period.empty()) {
         MakeText(ampm, period, 14 * s, 600, 0);
     }
+    const D2D1_RECT_F settings = D2D1::RectF(x0 + innerW - 30 * s, y + 4 * s, x0 + innerW, y + 34 * s);
+    AddHit(settings, kHitClockSettings);
     if (draw) {
-        const float mainY = InLine(y, 34 * s, main);
+        const float mainY = InLine(y, 38 * s, main);
         const float baseline = mainY + main.baseline;
-        float x = x0;
+        float x = x0 + 2 * s;
         PaintText(main, x, mainY, kFg);
         x += main.width + 4 * s;
         PaintText(seconds, x, baseline - seconds.baseline, kDim);
@@ -5600,19 +5964,36 @@ float PaintClockPanel(bool draw, float left, float top, float width) {
         if (!period.empty()) {
             PaintText(ampm, x, baseline - ampm.baseline, kDim);
         }
+        FillRounded(settings, 15 * s, g_panelHover == kHitClockSettings ? Alpha(kFg, .13f) : kInput);
+        WCHAR gear = 0xE713;
+        winrt::com_ptr<IDWriteTextFormat> symbols;
+        if (g_dwrite && SUCCEEDED(g_dwrite->CreateTextFormat(L"Segoe Fluent Icons", nullptr,
+                DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                15 * s, L"", symbols.put()))) {
+            symbols->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            symbols->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            g_brush->SetColor(kFg);
+            g_rt->DrawText(&gear, 1, symbols.get(), settings, g_brush);
+        }
     }
-    y += 34 * s + 4 * s;
+    y += 38 * s;
+    // The date, then the week and the day of the year.
+    std::wstring date = DateText(g_now, DATE_LONGDATE);
+    if (!date.empty()) date[0] = towupper(date[0]);
     WCHAR week[64];
     swprintf_s(week, Tr(L"Week %d · Day %d", L"Semana %d · Dia %d"), IsoWeek(g_now),
                DayOfYear(g_now));
-    Text weekText;
-    MakeText(weekText, week, 12 * s, 400, innerW);
+    Text dateText, weekText;
+    MakeText(dateText, date, 12.5f * s, 600, innerW - 4 * s);
+    MakeText(weekText, week, 11.5f * s, 400, innerW - 4 * s);
     if (draw) {
-        PaintText(weekText, x0, InLine(y, 18 * s, weekText), kDim);
+        PaintText(dateText, x0 + 2 * s, InLine(y, 20 * s, dateText), kFg);
+        PaintText(weekText, x0 + 2 * s, InLine(y + 20 * s, 18 * s, weekText), kDim);
     }
-    y += 18 * s + 12 * s;
+    y += 38 * s + 12 * s;
 
-    // The month: Monday first, today marked, arrows move between months.
+    // The month: Monday first, today marked; the round arrows move between months and a click
+    // on its name comes back to this one.
     int year = g_now.wYear;
     int month = g_now.wMonth - 1 + g_monthOffset;  // 0-based, may run over
     year += month >= 0 ? month / 12 : -((11 - month) / 12);
@@ -5621,69 +6002,67 @@ float PaintClockPanel(bool draw, float left, float top, float width) {
     const int days = DaysInMonth(year, month);
     const int rows = (lead + days + 6) / 7;
     const bool thisMonth = year == g_now.wYear && month == g_now.wMonth;
-    const float pad = 10 * s;
+    const float pad = 12 * s;
     const float button = 28 * s;
-    const float cell = 28 * s;
-    const float rowGap = 2 * s;
-    const float weekdayRow = 20 * s;
-    const float boxH = pad + button + 6 * s + weekdayRow + rows * (cell + rowGap) + pad;
+    const float cell = 30 * s;
+    const float weekdayRow = 22 * s;
+    const float boxH = pad + button + 8 * s + weekdayRow + rows * cell + pad - 4 * s;
     const D2D1_RECT_F box = D2D1::RectF(x0, y, x0 + innerW, y + boxH);
-    const D2D1_RECT_F prev = D2D1::RectF(box.left + pad, y + pad, box.left + pad + button,
-                                         y + pad + button);
     const D2D1_RECT_F next = D2D1::RectF(box.right - pad - button, y + pad, box.right - pad,
                                          y + pad + button);
-    const D2D1_RECT_F label = D2D1::RectF(prev.right + 4 * s, prev.top, next.left - 4 * s,
-                                          prev.bottom);
+    const D2D1_RECT_F prev = D2D1::RectF(next.left - 6 * s - button, next.top, next.left - 6 * s,
+                                         next.bottom);
+    const D2D1_RECT_F label = D2D1::RectF(box.left + pad, prev.top, prev.left - 8 * s, prev.bottom);
     AddHit(prev, kHitPrevMonth);
     AddHit(next, kHitNextMonth);
     AddHit(label, kHitMonthLabel);
     if (draw) {
-        FillRounded(box, 12 * s, kInput);
+        FillRounded(box, 14 * s, kInput);
         for (const auto& [rect, id, glyph] :
              {std::tuple{prev, static_cast<int>(kHitPrevMonth), kIconChevronLeft},
               std::tuple{next, static_cast<int>(kHitNextMonth), kIconChevronRight}}) {
             const bool hover = g_panelHover == id;
-            if (hover) {
-                FillRounded(rect, 8 * s, kHoverFill);
-            }
+            FillRounded(rect, button / 2, Alpha(kFg, hover ? .13f : .06f));
             DrawGlyph(glyph, D2D1::Point2F((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2),
-                      16 * s, hover ? kFg : kDim);
+                      14 * s, hover ? kFg : kDim);
         }
         SYSTEMTIME first{};
         first.wYear = static_cast<WORD>(year);
         first.wMonth = static_cast<WORD>(month);
         first.wDay = 1;
+        std::wstring name = DateText(first, DATE_YEARMONTH);
+        if (!name.empty()) name[0] = towupper(name[0]);
         Text monthText;
-        MakeText(monthText, DateText(first, DATE_YEARMONTH), 13 * s, 500, label.right - label.left);
-        PaintText(monthText, std::round((label.left + label.right - monthText.width) / 2),
-                  InLine(label.top, button, monthText), kFg);
+        MakeText(monthText, name, 13 * s, 600, label.right - label.left);
+        PaintText(monthText, label.left + 2 * s, InLine(label.top, button, monthText),
+                  g_panelHover == kHitMonthLabel && !thisMonth ? accent : kFg);
 
         const float colW = (innerW - 2 * pad) / 7;
-        float rowTop = y + pad + button + 6 * s;
+        float rowTop = y + pad + button + 8 * s;
         for (int i = 0; i < 7; ++i) {
             Text d;
-            MakeText(d, LocaleText(LOCALE_SSHORTESTDAYNAME1 + i), 10.5f * s, 400, colW);
+            MakeText(d, LocaleText(LOCALE_SSHORTESTDAYNAME1 + i), 10.5f * s, 600, colW);
             const float cx = box.left + pad + colW * i + colW / 2;
             PaintText(d, std::round(cx - d.width / 2), InLine(rowTop, weekdayRow - 4 * s, d),
-                      kFaint);
+                      i >= 5 ? kFaint : kDim);
         }
-        rowTop += weekdayRow + rowGap;
+        rowTop += weekdayRow;
         for (int day = 1; day <= days; ++day) {
             const int index = lead + day - 1;
             const float cx = box.left + pad + colW * (index % 7) + colW / 2;
-            const float cy = rowTop + (index / 7) * (cell + rowGap) + cell / 2;
+            const float cy = rowTop + (index / 7) * cell + cell / 2;
             const bool today = thisMonth && day == g_now.wDay;
             if (today) {
                 g_brush->SetColor(accent);
-                g_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 12 * s, 12 * s), g_brush);
+                g_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 13 * s, 13 * s), g_brush);
             }
             Text d;
-            MakeText(d, std::to_wstring(day), 11.5f * s, today ? 600 : 400, 0, kTabular);
+            MakeText(d, std::to_wstring(day), 12 * s, today ? 600 : 400, 0, kTabular);
             PaintText(d, std::round(cx - d.width / 2), InLine(cy - 12 * s, 24 * s, d),
-                      today ? kOnAccent : kFg);
+                      today ? kOnAccent : index % 7 >= 5 ? kDim : kFg);
         }
     }
-    y += boxH + 14 * s;
+    y += boxH + 16 * s;
     return y - top;
 }
 
@@ -5732,10 +6111,10 @@ float PaintMusicPanel(bool draw, float left, float top, float width) {
         return y - top;
     }
 
-    // Cover with a soft shadow, and the player's logo in its corner.
+    // Cover as wide as the card, with a soft shadow, and the player's logo in its corner.
     y += 4 * s;
-    const float coverPx = std::round(196 * s);
-    const float coverLeft = std::round(cx - coverPx / 2);
+    const float coverPx = std::round(innerW);
+    const float coverLeft = std::round(x0);
     const D2D1_RECT_F cover = D2D1::RectF(coverLeft, std::round(y), coverLeft + coverPx,
                                           std::round(y) + coverPx);
     if (draw) {
@@ -5958,7 +6337,7 @@ namespace alerts = winrt::Windows::UI::Notifications;
 using Listener = alerts::Management::UserNotificationListener;
 using Access = alerts::Management::UserNotificationListenerAccessStatus;
 using String = std::wstring;
-enum class Page { Home, Wifi, Bluetooth, Outputs, Power, Notices, Tray, Editor };
+enum class Page { Home, Wifi, Bluetooth, Outputs, Power, Notices, Tray, Editor, Session };
 Page g_page = Page::Home;
 constexpr int EditorButton=5;
 constexpr UINT kWmWork=WM_APP+14, kWmAlerts=WM_APP+15;
@@ -5978,6 +6357,8 @@ struct Model {
     std::vector<Entry> rows;
     String info;
     int wifi=-1, bluetooth=-1, brightness=-1;
+    int wired=-1;               // cable: -1 no wired adapter, 0 unplugged, 1 connected
+    bool wiredRoute=false;      // the internet goes through the cable (Wi-Fi, if on, is a backup)
     bool consent=false,noticesReady=false,external=false;
     int quiet=-1;
 };
@@ -6236,7 +6617,34 @@ void ReadWifi(Model& m, bool change, bool enable) {
         m.wifi=std::max(m.wifi,int(on));
     }
 }
+// The cable: real wired adapters only (not virtual switches, filters or Bluetooth), and whether
+// Windows sends internet traffic through a cable right now. With both plugged in, Windows
+// prefers the cable and Wi-Fi stays connected as a backup. Asking for the route to 1.1.1.1
+// sends nothing over the network.
+void ReadWired(Model& m) {
+    MIB_IF_TABLE2* table=nullptr;
+    if (DWORD error=GetIfTable2(&table)) {
+        Wh_Log(L"Controls: GetIfTable2 failed (%lu); no cable status",error);
+        return;
+    }
+    std::unique_ptr<MIB_IF_TABLE2,void(*)(MIB_IF_TABLE2*)> hold(table,[](MIB_IF_TABLE2* t){FreeMibTable(t);});
+    DWORD route=0;
+    const bool routed=GetBestInterface(0x01010101,&route)==NO_ERROR;
+    bool routeWired=false;
+    for (ULONG i=0;i<table->NumEntries;++i) {
+        const MIB_IF_ROW2& row=table->Table[i];
+        // A Hyper-V switch puts a virtual adapter on top of the cable: it carries the route then.
+        if (routed && row.InterfaceIndex==route) routeWired=row.Type==IF_TYPE_ETHERNET_CSMACD;
+        if (row.Type!=IF_TYPE_ETHERNET_CSMACD || !row.InterfaceAndOperStatusFlags.HardwareInterface ||
+            row.InterfaceAndOperStatusFlags.FilterInterface || row.PhysicalMediumType!=NdisPhysicalMedium802_3)
+            continue;
+        const bool up=row.OperStatus==IfOperStatusUp && row.MediaConnectState==MediaConnectStateConnected;
+        m.wired=std::max(m.wired,int(up));
+    }
+    m.wiredRoute=m.wired==1 && routeWired;
+}
 void ReadRadios(Model& m, int change=-1, bool enable=false) {
+    ReadWired(m);
     ReadWifi(m,change==0,enable);
     using namespace radios;
     for (auto r:Radio::GetRadiosAsync().get()) {
@@ -6306,6 +6714,8 @@ void Networks(Model& m,const Entry& action) {
             // Windows lists a network once per profile and once without: one row for each name.
             Entry row{name,L"",net.strProfileName,active,1,id};
             row.signal=int(net.wlanSignalQuality);
+            if (active && m.wiredRoute) row.detail=Tr(L"Backup: the internet goes through the cable",
+                                                      L"Em reserva: a internet vai pelo cabo");
             auto same=std::find_if(m.rows.begin(),m.rows.end(),[&](auto& e){return e.name==name;});
             if (same==m.rows.end()) m.rows.push_back(std::move(row));
             else if (!same->active && (active || (same->key.empty() && !row.key.empty()))) *same=std::move(row);
@@ -6384,6 +6794,137 @@ void RequestAlerts() {
         g_model.info=Tr(L"Windows denied notification access",L"Windows não autorizou a leitura");
     }
 }
+// Windows' notification database, read only: never written or copied. winsqlite3 is __stdcall
+// on 32-bit Windows (WINAPI); on 64-bit the attribute changes nothing.
+namespace wpn {
+struct Db;
+struct Statement;
+struct Sqlite {
+    HMODULE module=LoadLibraryExW(L"winsqlite3.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+    int (WINAPI* open)(const char*,Db**,int,const char*)=nullptr;
+    int (WINAPI* close)(Db*)=nullptr;
+    int (WINAPI* prepare)(Db*,const char*,int,Statement**,const char**)=nullptr;
+    int (WINAPI* bind)(Statement*,int,int64_t)=nullptr;
+    int (WINAPI* step)(Statement*)=nullptr;
+    const void* (WINAPI* blob)(Statement*,int)=nullptr;
+    int (WINAPI* size)(Statement*,int)=nullptr;
+    int64_t (WINAPI* integer)(Statement*,int)=nullptr;
+    int (WINAPI* done)(Statement*)=nullptr;
+    Db* db=nullptr;
+    explicit Sqlite(const String& path) {
+        if (!module || path.empty()) return;
+        bool ok=true;
+        auto get=[&](auto& function,const char* name) {
+            function=reinterpret_cast<std::remove_reference_t<decltype(function)>>(GetProcAddress(module,name));
+            ok=ok && function;
+        };
+        get(open,"sqlite3_open_v2"); get(close,"sqlite3_close"); get(prepare,"sqlite3_prepare_v2");
+        get(bind,"sqlite3_bind_int64"); get(step,"sqlite3_step"); get(blob,"sqlite3_column_blob");
+        get(size,"sqlite3_column_bytes"); get(integer,"sqlite3_column_int64"); get(done,"sqlite3_finalize");
+        if (!ok) return;
+        if (open(winrt::to_string(path).c_str(),&db,1 /* SQLITE_OPEN_READONLY */,nullptr) && db) {
+            close(db);
+            db=nullptr;
+        }
+    }
+    ~Sqlite() { if (db) close(db); if (module) FreeLibrary(module); }
+    Sqlite(const Sqlite&)=delete;
+    Sqlite& operator=(const Sqlite&)=delete;
+    // Runs one query (with ?1 bound to arg when given) and calls row for each row.
+    template <class Row> bool Query(const char* sql,const int64_t* arg,Row row) {
+        Statement* stmt=nullptr;
+        if (!db || prepare(db,sql,-1,&stmt,nullptr) || !stmt) return false;
+        std::unique_ptr<Statement,decltype(done)> guard(stmt,done);
+        if (arg && bind(stmt,1,*arg)) return false;
+        while (step(stmt)==100 /* SQLITE_ROW */) row(stmt);
+        return true;
+    }
+    String Text(Statement* stmt,int column,int limit=1024) {
+        auto bytes=static_cast<const char*>(blob(stmt,column));
+        int n=size(stmt,column);
+        return bytes && n>0 && n<=limit ? String(winrt::to_hstring(std::string_view(bytes,n))) : String();
+    }
+};
+String Path() {
+    PWSTR raw=nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&raw))) return {};
+    String path=String(raw)+L"\\Microsoft\\Windows\\Notifications\\wpndatabase.db";
+    CoTaskMemFree(raw);
+    return path;
+}
+// The sender (AppUserModelID) of one notification, or of all when id is null.
+using Senders=std::unordered_map<UINT,String>;
+Senders ReadSenders(const UINT* id) {
+    Senders senders;
+    Sqlite sql(Path());
+    const int64_t arg=id?*id:0;
+    const bool ok=sql.Query(id ? "SELECT n.Id,h.PrimaryId FROM Notification n JOIN NotificationHandler h "
+                                 "ON h.RecordId=n.HandlerId WHERE n.Id=?1"
+                               : "SELECT n.Id,h.PrimaryId FROM Notification n JOIN NotificationHandler h "
+                                 "ON h.RecordId=n.HandlerId",
+                            id?&arg:nullptr,[&](Statement* stmt) {
+        if (auto app=sql.Text(stmt,1); !app.empty()) senders[UINT(sql.integer(stmt,0))]=std::move(app);
+    });
+    if (!ok) Wh_Log(L"Notifications: cannot read the senders from Windows' database");
+    return senders;
+}
+// An app's name from its AppUserModelID, as the Start menu shows it. Worker threads only.
+String SenderName(const String& app) {
+    static std::mutex lock;
+    static std::unordered_map<String,String> names;
+    {
+        std::lock_guard guard(lock);
+        if (auto known=names.find(app); known!=names.end()) return known->second;
+    }
+    String name;
+    IShellItem* item=nullptr;
+    if (SUCCEEDED(SHCreateItemInKnownFolder(kAppsFolder,0,app.c_str(),IID_PPV_ARGS(&item)))) {
+        PWSTR text=nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY,&text))) {
+            name=text;
+            CoTaskMemFree(text);
+        }
+        item->Release();
+    }
+    if (name.empty()) name=FileStem(app);
+    std::lock_guard guard(lock);
+    return names[app]=name;
+}
+// Who sent a notification. The listener says it in 64-bit processes; in the 32-bit dock
+// (Windhawk 1.7.3) AppInfo fails with E_NOTIMPL, so it comes from the database instead.
+// cache holds every sender, read once on the first miss.
+bool SenderOf(const alerts::UserNotification& n,String& key,String* name,std::optional<Senders>* cache) {
+    try {
+        auto info=n.AppInfo();
+        key=info.AppUserModelId().c_str();
+        if (name) *name=info.DisplayInfo().DisplayName().c_str();
+        if (!key.empty()) return true;
+    } catch (...) {}
+    const UINT id=n.Id();
+    Senders single;
+    const Senders* senders=&single;
+    if (cache) {
+        if (!*cache) *cache=ReadSenders(nullptr);
+        senders=&**cache;
+    } else single=ReadSenders(&id);
+    auto found=senders->find(id);
+    if (found==senders->end() && cache) {
+        // Newer than the cached list, or not committed yet (the change event can come first).
+        single=ReadSenders(&id);
+        if (single.empty() && FileTimeNow()-n.CreationTime().time_since_epoch().count()<100000000) {
+            Sleep(220);
+            single=ReadSenders(&id);
+        }
+        senders=&single;
+        found=single.find(id);
+    }
+    if (found==senders->end()) return false;
+    key=found->second;
+    if (name) *name=SenderName(key);
+    return true;
+}
+} // namespace wpn
+
 void ReadNotices(Model& m,const std::vector<Entry>& dismiss) {
     auto listener=Listener::Current();
     auto status=listener.GetAccessStatus();
@@ -6393,12 +6934,14 @@ void ReadNotices(Model& m,const std::vector<Entry>& dismiss) {
                          Tr(L"Windows denied access",L"Sem acesso às notificações do Windows");
         return;
     }
+    std::optional<wpn::Senders> senders;
     // Only IDs the user has seen; never clear new arrivals during a group dismissal.
     for (auto& e:dismiss) {
         try {
             auto current=listener.GetNotification(e.id);
+            String key;
             if (current && current.CreationTime().time_since_epoch().count()==e.created &&
-                e.key==current.AppInfo().AppUserModelId().c_str()) listener.RemoveNotification(e.id);
+                wpn::SenderOf(current,key,nullptr,&senders) && e.key==key) listener.RemoveNotification(e.id);
         } catch (...) { m.info=Tr(L"Some items could not be cleared",L"Alguns avisos não foram removidos"); }
     }
     auto all=listener.GetNotificationsAsync(alerts::NotificationKinds::Toast).get();
@@ -6410,9 +6953,7 @@ void ReadNotices(Model& m,const std::vector<Entry>& dismiss) {
         Entry row;
         row.id=n.Id();
         row.created=n.CreationTime().time_since_epoch().count();
-        row.key=n.AppInfo().AppUserModelId().c_str();
-        row.name=n.AppInfo().DisplayInfo().DisplayName().c_str();
-        if (banners::SystemSender(row.key.c_str())) continue;
+        if (!wpn::SenderOf(n,row.key,&row.name,&senders) || banners::SystemSender(row.key.c_str())) continue;
         if (row.name.empty()) row.name=row.key;
         auto binding=n.Notification().Visual().GetBinding(alerts::KnownNotificationBindings::ToastGeneric());
         if (!binding) continue;
@@ -6480,36 +7021,13 @@ String LocalRoot() {
 // The public listener supplies IDs and text, but omits appLogoOverride.
 // Only look up the single visible notification. No writes or database copies.
 String Payload(const String& path,UINT id) {
-    if (path.empty()) return {};
-    struct Library {
-        HMODULE module=LoadLibraryExW(L"winsqlite3.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
-        ~Library(){if (module) FreeLibrary(module);}
-    } lib;
-    if (!lib.module) return {};
-    struct Db;
-    struct Statement;
-    auto address=[&](const char* name){return GetProcAddress(lib.module,name);};
-    auto open=reinterpret_cast<int(*)(const char*,Db**,int,const char*)>(address("sqlite3_open_v2"));
-    auto close=reinterpret_cast<int(*)(Db*)>(address("sqlite3_close"));
-    auto prepare=reinterpret_cast<int(*)(Db*,const char*,int,Statement**,const char**)>(address("sqlite3_prepare_v2"));
-    auto bind=reinterpret_cast<int(*)(Statement*,int,int64_t)>(address("sqlite3_bind_int64"));
-    auto step=reinterpret_cast<int(*)(Statement*)>(address("sqlite3_step"));
-    auto blob=reinterpret_cast<const void*(*)(Statement*,int)>(address("sqlite3_column_blob"));
-    auto size=reinterpret_cast<int(*)(Statement*,int)>(address("sqlite3_column_bytes"));
-    auto done=reinterpret_cast<int(*)(Statement*)>(address("sqlite3_finalize"));
-    if (!open || !close || !prepare || !bind || !step || !blob || !size || !done) return {};
-    Db* db=nullptr;
-    int status=open(winrt::to_string(path).c_str(),&db,1 /* SQLITE_OPEN_READONLY */,nullptr);
-    if (!db) return {};
-    std::unique_ptr<Db,decltype(close)> guard(db,close);
-    Statement* stmt=nullptr;
-    if (status || prepare(db,"SELECT Payload FROM Notification WHERE Id=?1",-1,&stmt,nullptr)) return {};
-    std::unique_ptr<Statement,decltype(done)> query(stmt,done);
-    if (bind(stmt,1,id) || step(stmt)!=100) return {};
-    auto bytes=static_cast<const char*>(blob(stmt,0));
-    int n=size(stmt,0);
-    if (!bytes || n<=0 || n>int(kLimit)) return {};
-    return String(winrt::to_hstring(std::string_view(bytes,n)));
+    wpn::Sqlite sql(path);
+    String xml;
+    const int64_t arg=id;
+    sql.Query("SELECT Payload FROM Notification WHERE Id=?1",&arg,[&](wpn::Statement* stmt) {
+        if (xml.empty()) xml=sql.Text(stmt,0,int(kLimit));
+    });
+    return xml;
 }
 
 String PhotoPath(const String& uri,const String& app,const String& root) {
@@ -6618,8 +7136,9 @@ std::vector<BYTE> Load(const NoticeId& n) {
     auto listener=Listener::Current();
     if (listener.GetAccessStatus()!=Access::Allowed) return {};
     auto current=listener.GetNotification(n.id);
+    String sender;
     if (!current || current.CreationTime().time_since_epoch().count()!=n.created ||
-        n.key!=current.AppInfo().AppUserModelId().c_str()) return {};
+        !wpn::SenderOf(current,sender,nullptr,nullptr) || n.key!=sender) return {};
     auto root=LocalRoot();
     if (root.empty()) return {};
     const auto path=root+L"\\Microsoft\\Windows\\Notifications\\wpndatabase.db";
@@ -6631,9 +7150,8 @@ std::vector<BYTE> Load(const NoticeId& n) {
         xml=Payload(path,n.id);
     }
     if (xml.empty()) return {};
-    bool officialWhatsApp=false;
-    try { officialWhatsApp=SameText(current.AppInfo().PackageFamilyName().c_str(),L"5319275A.WhatsAppDesktop_cv1g1gvanyjgm"); }
-    catch (...) {}
+    // The package family is the AppUserModelID before its '!'.
+    const bool officialWhatsApp=SameText(sender.substr(0,sender.find(L'!')),L"5319275A.WhatsAppDesktop_cv1g1gvanyjgm");
     auto bytes=Extract(xml,n.key,root,officialWhatsApp);
     if (bytes.size()<12 || (memcmp(bytes.data(),"\x89PNG\r\n\x1a\n",8) &&
         memcmp(bytes.data(),"\xff\xd8",2) &&
@@ -6975,16 +7493,37 @@ bool g_keepAwake = false;
 D2D1_RECT_F g_levelTrack{};
 // An explicit local edit wins over Windhawk defaults until the corresponding settings change.
 struct LayoutChoice {
-    int order[3], buttons[5], count, mask;
+    int order[kWidgets], buttons[5], count, mask;
 };
 struct LayoutRecord { LayoutChoice base,chosen; };
-constexpr PCWSTR kLayoutValue=L"Layout.v1";
+// Kept in the mod's storage. The order of the widgets and of the control buttons is chosen only in
+// the editor; Windhawk's settings still say which widgets are hidden, and a change there wins.
+constexpr PCWSTR kLayoutValue=L"Layout.v3";
+// Older records had fewer widgets: three (Layout.v1) and four (Layout.v2). Read once into v3,
+// with the new widgets last, shown or hidden as the settings say.
+template <int N> struct OldLayout { struct { int order[N],buttons[5],count,mask; } base,chosen; };
+template <int N> bool ReadOldLayout(PCWSTR key,LayoutRecord& out) {
+    OldLayout<N> old{};
+    if (Wh_GetBinaryValue(key,&old,sizeof(old))!=sizeof(old)) return false;
+    Wh_DeleteValue(key);
+    auto grow=[](const auto& from) {
+        LayoutChoice to{};
+        for (int i=0;i<kWidgets;++i) to.order[i]=i<N?from.order[i]:i;
+        std::copy(from.buttons,from.buttons+5,to.buttons);
+        to.count=from.count;
+        to.mask=from.mask;
+        for (int i=N;i<kWidgets;++i) if (g_settings.hidden[i]) to.mask|=1<<i;
+        return to;
+    };
+    out={grow(old.base),grow(old.chosen)};
+    return true;
+}
 LayoutChoice g_base{},g_edit{};
 int g_dragRow=-1,g_insert=-1;
 bool g_dragMoved=false;
 LayoutChoice CaptureLayout() {
     LayoutChoice result{};
-    for (int i=0;i<3;++i) {
+    for (int i=0;i<kWidgets;++i) {
         result.order[i]=g_settings.widgets[i];
         if (g_settings.hidden[i]) result.mask|=1<<i;
     }
@@ -6995,24 +7534,55 @@ LayoutChoice CaptureLayout() {
     return result;
 }
 bool LayoutValid(LayoutChoice choice) {
-    std::sort(choice.order,choice.order+3);
+    std::sort(choice.order,choice.order+kWidgets);
     std::sort(choice.buttons,choice.buttons+5);
-    for (int i=0;i<3;++i) if (choice.order[i]!=i) return false;
+    for (int i=0;i<kWidgets;++i) if (choice.order[i]!=i) return false;
     for (int i=0;i<5;++i) if (choice.buttons[i]!=i) return false;
-    return choice.count>0 && choice.count<=5 && choice.mask>=0 && choice.mask<=7;
+    return choice.count>0 && choice.count<=5 && choice.mask>=0 && choice.mask<(1<<kWidgets);
+}
+// The Command Center's round buttons (shown ones in this order) and where its power button goes.
+// Chosen in the editor and kept in the mod's storage.
+enum CenterItem { CenterWifi,CenterBluetooth,CenterQuiet,CenterScreen,CenterSnip,CenterSettings,
+                  CenterTasks,CenterFiles,CenterCable,kCenterItems };
+enum CenterPower { PowerSmall,PowerLarge,PowerHidden };
+struct CenterChoice { int mask=0b1111,power=PowerSmall; };
+constexpr PCWSTR kCenterValue=L"Center.v1";
+CenterChoice g_center;
+// The battery button's look (BatteryLook), chosen in the editor.
+constexpr PCWSTR kBatteryValue=L"Battery.v1";
+void LoadCenter() {
+    CenterChoice c;
+    if (Wh_GetBinaryValue(kCenterValue,&c,sizeof(c))==sizeof(c) && c.mask>=0 && c.mask<(1<<kCenterItems) &&
+        c.power>=PowerSmall && c.power<=PowerHidden) g_center=c;
+    else g_center={};
+    int look=BatteryIcon;
+    if (Wh_GetBinaryValue(kBatteryValue,&look,sizeof(look))!=sizeof(look) || look<BatteryIcon || look>BatteryNumber)
+        look=BatteryIcon;
+    g_batteryLook=look;
 }
 void RestoreLayout() {
     g_base=CaptureLayout();
+    LoadCenter();
     LayoutRecord record{};
-    if (Wh_GetBinaryValue(kLayoutValue,&record,sizeof(record))!=sizeof(record)) return;
-    if (memcmp(&record.base,&g_base,sizeof(g_base)) || !LayoutValid(record.chosen)) {
+    if (Wh_GetBinaryValue(kLayoutValue,&record,sizeof(record))!=sizeof(record)) {
+        // First run of this version: an older record, else the defaults.
+        if (!ReadOldLayout<4>(L"Layout.v2",record) && !ReadOldLayout<3>(L"Layout.v1",record))
+            record={g_base,g_base};
+        if (!LayoutValid(record.chosen) || !Wh_SetBinaryValue(kLayoutValue,&record,sizeof(record))) {
+            Wh_Log(L"Dock: could not keep the widgets' layout");
+            return;
+        }
+    }
+    if (!LayoutValid(record.chosen)) {
         Wh_DeleteValue(kLayoutValue);
         return;
     }
+    // What is shown is chosen only in the editor now: the record's choice stands as it is (the
+    // "Hide ..." settings that could override it are gone).
     auto& c=record.chosen;
-    g_settings.widgets.assign(c.order,c.order+3);
+    g_settings.widgets.assign(c.order,c.order+kWidgets);
     g_settings.controls.assign(c.buttons,c.buttons+c.count);
-    for (int i=0;i<3;++i) g_settings.hidden[i]=(c.mask&(1<<i))!=0;
+    for (int i=0;i<kWidgets;++i) g_settings.hidden[i]=(c.mask&(1<<i))!=0;
 }
 void MoveEntry(int* items,int from,int to) {
     if (from<to) std::rotate(items+from,items+from+1,items+to+1);
@@ -7021,9 +7591,18 @@ void MoveEntry(int* items,int from,int to) {
 enum ControlAction {
     LevelHit=30,MuteHit,SoundHit,PowerHit,WifiHit,BluetoothHit,AwakeHit,
     BrightHit,QuietHit,WifiToggle,BtToggle,BackHit,ReloadHit,ConsentHit,ClearHit,
-    PreviousHit,MoreHit,ResetHit,EditHit,NativeNoticesHit,
-    RowBase=200,RemoveBase=300,GroupBase=400,ToggleBase=500,DragBase=600
+    PreviousHit,MoreHit,ResetHit,EditHit,NativeNoticesHit,SessionHit,SnipHit,SettingsHit,TasksHit,FilesHit,CableHit,WindhawkHit,
+    RowBase=200,RemoveBase=300,GroupBase=400,ToggleBase=500,DragBase=600,CenterBase=700,PowerModeBase=720,BatteryLookBase=730
 };
+// The Command Center's shortcuts, in CenterItem order from CenterSnip: what each opens.
+struct CenterShortcut { int hit; PCWSTR en,pt,launch; WCHAR glyph; };
+constexpr CenterShortcut kCenterShortcuts[]={
+    {SnipHit,L"Screenshot",L"Captura",L"ms-screenclip:",0xE8C6},
+    {SettingsHit,L"Settings",L"Definições",L"ms-settings:",0xE713},
+    {TasksHit,L"Tasks",L"Tarefas",L"taskmgr.exe",0xE9D9},
+    {FilesHit,L"Files",L"Ficheiros",L"explorer.exe",0xE8B7},
+    {CableHit,L"Ethernet",L"Cabo",L"ms-settings:network-ethernet",0xE839}};
+static_assert(std::size(kCenterShortcuts)==kCenterItems-CenterSnip);
 void PressKeys(std::initializer_list<WORD> keys);
 constexpr UINT_PTR kRefreshDevices=19;
 bool g_alertBusy=false,g_alertAgain=false;
@@ -7051,15 +7630,137 @@ bool NoticesEnabled() {
     auto& buttons=g_settings.controls;
     return !g_settings.hidden[kTileControls] && std::find(buttons.begin(),buttons.end(),NoticesButton)!=buttons.end();
 }
+// Optional (setting moveWindowsBanners, off by default): while Lumen shows its own banner,
+// Windows' banner is moved off the screen from here. It is a CoreWindow of ShellExperienceHost
+// that Windows uncloaks for each banner; only one uncloaked within a few seconds of a Lumen
+// banner is touched, never one as tall as the screen (the notification center). Nothing is
+// saved: Windows puts the window back in its place for its next banner, also if the dock dies.
+namespace winbanner {
+constexpr DWORD kPairMs=4000;
+HWINEVENTHOOK g_cloakHook=nullptr,g_moveHook=nullptr;
+DWORD g_hostPid=0,g_otherPid=0;      // last ShellExperienceHost seen, last other process
+HWND g_following=nullptr;            // the banner moved off now: kept off while Windows animates it
+HWND g_candidate=nullptr;
+DWORD g_candidateAt=0,g_shownAt=0;
+bool g_shown=false,g_logged=false;
+
+bool IsHost(DWORD pid) {
+    if (!pid || pid==g_otherPid) return false;
+    if (pid==g_hostPid) return true;
+    WCHAR path[MAX_PATH];
+    DWORD size=ARRAYSIZE(path);
+    HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
+    bool host=false;
+    if (process) {
+        if (QueryFullProcessImageNameW(process,0,path,&size)) {
+            PCWSTR name=wcsrchr(path,L'\\');
+            host=!_wcsicmp(name?name+1:path,L"ShellExperienceHost.exe");
+        }
+        CloseHandle(process);
+    }
+    (host?g_hostPid:g_otherPid)=pid;
+    return host;
+}
+bool Tall(HWND hwnd,const RECT& r) {
+    MONITORINFO info{sizeof(info)};
+    if (!GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&info)) return true;
+    return (r.bottom-r.top)*5>(info.rcWork.bottom-info.rcWork.top)*3;  // over 60% of the screen
+}
+bool IsBanner(HWND hwnd) {
+    WCHAR cls[32];
+    DWORD pid=0;
+    RECT r;
+    if (GetClassNameW(hwnd,cls,ARRAYSIZE(cls))<=0 || wcscmp(cls,L"Windows.UI.Core.CoreWindow")) return false;
+    GetWindowThreadProcessId(hwnd,&pid);
+    return IsHost(pid) && GetWindowRect(hwnd,&r) && !Tall(hwnd,r);
+}
+bool Uncloaked(HWND hwnd) {
+    DWORD cloaked=1;
+    return IsWindow(hwnd) && IsWindowVisible(hwnd) &&
+           SUCCEEDED(DwmGetWindowAttribute(hwnd,DWMWA_CLOAKED,&cloaked,sizeof(cloaked))) && !cloaked;
+}
+void MoveOff(HWND hwnd) {
+    SetWindowPos(hwnd,nullptr,-32000,-32000,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_ASYNCWINDOWPOS);
+}
+void StopFollowing() {
+    g_following=nullptr;
+    if (g_moveHook) { UnhookWinEvent(g_moveHook); g_moveHook=nullptr; }
+}
+void CALLBACK OnEvent(HWINEVENTHOOK,DWORD event,HWND hwnd,LONG idObject,LONG idChild,DWORD,DWORD);
+// Windows animates the banner in after uncloaking it: every move it makes is undone at once.
+void Follow(HWND hwnd) {
+    DWORD pid=0;
+    GetWindowThreadProcessId(hwnd,&pid);
+    StopFollowing();
+    g_moveHook=SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE,EVENT_OBJECT_LOCATIONCHANGE,nullptr,OnEvent,
+                               pid,0,WINEVENT_OUTOFCONTEXT);
+    if (!g_moveHook) {
+        Wh_Log(L"Notifications: cannot follow Windows' banner (%lu); it stays on the screen",GetLastError());
+        return;
+    }
+    g_following=hwnd;
+    MoveOff(hwnd);
+    if (!g_logged) {
+        Wh_Log(L"Notifications: Windows' banner moved off the screen while Lumen shows its own");
+        g_logged=true;
+    }
+}
+void CALLBACK OnEvent(HWINEVENTHOOK,DWORD event,HWND hwnd,LONG idObject,LONG idChild,DWORD,DWORD) {
+    if (idObject!=OBJID_WINDOW || idChild!=CHILDID_SELF || !hwnd) return;
+    if (event==kEventCloaked) {
+        if (hwnd==g_following) StopFollowing();  // Windows hid it: its next banner starts in place
+        if (hwnd==g_candidate) g_candidate=nullptr;
+        return;
+    }
+    if (event==EVENT_OBJECT_LOCATIONCHANGE) {
+        RECT r;
+        if (hwnd!=g_following || !GetWindowRect(hwnd,&r) || r.left<=-30000) return;
+        if (Tall(hwnd,r)) StopFollowing();  // not a banner after all: left where Windows puts it
+        else MoveOff(hwnd);
+        return;
+    }
+    if (event!=kEventUncloaked || !IsBanner(hwnd)) return;
+    if (g_shown && GetTickCount()-g_shownAt<kPairMs) Follow(hwnd);
+    else { g_candidate=hwnd; g_candidateAt=GetTickCount(); }
+}
+// Lumen just showed a banner: Windows' one for the same notification comes close to it in time.
+void LumenShown() {
+    if (!g_cloakHook) return;
+    g_shown=true;
+    g_shownAt=GetTickCount();
+    HWND candidate=std::exchange(g_candidate,nullptr);
+    if (candidate && GetTickCount()-g_candidateAt<kPairMs && Uncloaked(candidate) && IsBanner(candidate))
+        Follow(candidate);
+}
+void Enable(bool on) {
+    if (on==(g_cloakHook!=nullptr)) return;
+    if (on) {
+        g_cloakHook=SetWinEventHook(kEventCloaked,kEventUncloaked,nullptr,OnEvent,0,0,
+                                    WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
+        if (!g_cloakHook) Wh_Log(L"Notifications: SetWinEventHook failed (%lu); Windows' banners stay",GetLastError());
+        return;
+    }
+    StopFollowing();
+    UnhookWinEvent(g_cloakHook);
+    g_cloakHook=nullptr;
+    g_candidate=nullptr;
+    g_shown=false;
+}
+} // namespace winbanner
+
 bool g_replacingBanners=false;
 void SyncBanners(bool ready,bool changed=false) {
-    // Windows' own banners go off only when the user asked for it (hideWindowsBanners).
-    bool active=ready && g_settings.showBanners && g_settings.hideWindowsBanners && NoticesEnabled() &&
+    // Windows' own banners go off only when the user asked for it (hideWindowsBanners), or move
+    // off the screen while Lumen shows its own (moveWindowsBanners).
+    bool active=ready && g_settings.showBanners && NoticesEnabled() &&
+                (g_settings.hideWindowsBanners || g_settings.moveWindowsBanners) &&
                 (g_polling || g_alertToken.value || g_alertSignal) && !g_exitWorker;
     if (active) {
         try {active=g_listener && g_listener.GetAccessStatus()==Access::Allowed;}
         catch (...) {active=false;}
     }
+    winbanner::Enable(active && g_settings.moveWindowsBanners);
+    active=active && g_settings.hideWindowsBanners;
     if (active) { if (!g_replacingBanners || changed) banners::HideKnown(); }
     else if (g_replacingBanners) banners::Restore();
     g_replacingBanners=active;
@@ -7103,6 +7804,7 @@ void ShowNextNotice() {
     g_waiting.pop_front();
     OpenPanel(PanelKind::Controls);
     if (g_panel!=PanelKind::Controls) {g_banner=false; g_model={};g_page=Page::Home;}
+    else winbanner::LumenShown();
 }
 bool UpdateNotices(const Model& data,bool history) {
     if (!NoticesEnabled()) return false;
@@ -7184,6 +7886,48 @@ void Plans(Model& m,const Entry& action) {
             m.rows.push_back({name,L"",L"",IsEqualGUID(selected,plan)!=0,1,plan});
     }
 }
+// The power button's list: what the Start menu's power button offers, plus lock and sign out.
+enum SessionKind : UINT { SessionLock=1,SessionSleep,SessionSignOut,SessionRestart,SessionShutDown };
+void SessionRows(Model& m) {
+    const std::pair<SessionKind,PCWSTR> items[]={
+        {SessionLock,Tr(L"Lock",L"Bloquear")},{SessionSleep,Tr(L"Sleep",L"Suspender")},
+        {SessionSignOut,Tr(L"Sign out",L"Terminar sessão")},{SessionRestart,Tr(L"Restart",L"Reiniciar")},
+        {SessionShutDown,Tr(L"Shut down",L"Encerrar")}};
+    for (auto& [kind,name]:items) {
+        Entry e;
+        e.name=name;
+        e.id=kind;
+        m.rows.push_back(std::move(e));
+    }
+}
+bool EnableShutdownPrivilege() {
+    HANDLE token=nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(),TOKEN_ADJUST_PRIVILEGES|TOKEN_QUERY,&token)) return false;
+    TOKEN_PRIVILEGES privileges{};
+    privileges.PrivilegeCount=1;
+    privileges.Privileges[0].Attributes=SE_PRIVILEGE_ENABLED;
+    bool ok=LookupPrivilegeValueW(nullptr,SE_SHUTDOWN_NAME,&privileges.Privileges[0].Luid) &&
+            AdjustTokenPrivileges(token,FALSE,&privileges,0,nullptr,nullptr) &&
+            GetLastError()==ERROR_SUCCESS;  // ERROR_NOT_ALL_ASSIGNED: the account may not shut down
+    CloseHandle(token);
+    return ok;
+}
+// On the worker thread: sleep only returns after the PC wakes up.
+void RunSession(UINT kind) {
+    constexpr DWORD reason=SHTDN_REASON_MAJOR_OTHER|SHTDN_REASON_MINOR_OTHER|SHTDN_REASON_FLAG_PLANNED;
+    BOOL ok=FALSE;
+    switch (kind) {
+        case SessionLock: ok=LockWorkStation(); break;
+        case SessionSleep: ok=SetSuspendState(FALSE,FALSE,FALSE); break;
+        case SessionSignOut: ok=ExitWindowsEx(EWX_LOGOFF,reason); break;
+        case SessionRestart: ok=EnableShutdownPrivilege() && ExitWindowsEx(EWX_REBOOT,reason); break;
+        // Hybrid: with fast startup on, like the Start menu's "Shut down".
+        case SessionShutDown:
+            ok=EnableShutdownPrivilege() && ExitWindowsEx(EWX_SHUTDOWN|EWX_POWEROFF|EWX_HYBRID_SHUTDOWN,reason);
+            break;
+    }
+    if (!ok) Wh_Log(L"Power: action %u failed (%lu)",kind,GetLastError());
+}
 int PageSize(Page p) {
     if (p==Page::Tray) return 20;
     return p==Page::Notices?4:p==Page::Outputs?4:6;
@@ -7195,7 +7939,8 @@ void LoadPage(Page page,Entry action={},int change=-1,int target=-1,
     unsigned epoch=++g_epoch;
     g_pending=page!=Page::Editor;
     bool external=g_model.external;
-    int wifi=g_model.wifi,bluetooth=g_model.bluetooth;
+    int wifi=g_model.wifi,bluetooth=g_model.bluetooth,wired=g_model.wired;
+    bool wiredRoute=g_model.wiredRoute;
     HMONITOR monitor=Geo().monitorHandle;
     if (!g_pending) return;
     g_model.info.clear();
@@ -7212,6 +7957,8 @@ void LoadPage(Page page,Entry action={},int change=-1,int target=-1,
                     if (change==2) {
                         m.wifi=wifi;
                         m.bluetooth=bluetooth;
+                        m.wired=wired;
+                        m.wiredRoute=wiredRoute;
                         int actual=external?ExternalLight(monitor,target):LaptopLight(target);
                         if (actual>=0) ReturnResult([target]{ShowFeedback(Feedback::Light,target);});
                         if (actual<0) m.info=Tr(L"Brightness change failed",L"Não foi possível alterar o brilho");
@@ -7228,6 +7975,7 @@ void LoadPage(Page page,Entry action={},int change=-1,int target=-1,
                 case Page::Notices: ReadNotices(m,dismiss); break;
                 case Page::Tray: ReadTray(m); break;
                 case Page::Power: Plans(m,action); break;
+                case Page::Session: SessionRows(m); break;
                 default:break;
             }
         } catch (const winrt::hresult_error& e) {
@@ -7270,9 +8018,9 @@ void SaveLayout(const LayoutChoice& choice) {
     RedrawPanel();
 }
 void ToggleEntry(int row) {
-    if (row<3) g_edit.mask^=1<<g_edit.order[row];
-    else if (row-3>=g_edit.count) MoveEntry(g_edit.buttons,row-3,g_edit.count++);
-    else if (g_edit.count>1) MoveEntry(g_edit.buttons,row-3,--g_edit.count);
+    if (row<kWidgets) g_edit.mask^=1<<g_edit.order[row];
+    else if (row-kWidgets>=g_edit.count) MoveEntry(g_edit.buttons,row-kWidgets,g_edit.count++);
+    else if (g_edit.count>1) MoveEntry(g_edit.buttons,row-kWidgets,--g_edit.count);
     else {
         g_model.info=Tr(L"Keep one button or hide Controls",L"Mantém um botão ou esconde os controlos");
         RedrawPanel();
@@ -7323,6 +8071,1734 @@ std::wstring BatteryText() {
     return text + Tr(L"On battery",L"Em bateria");
 }
 
+// ---- Reading a small file from the internet (calendar, weather) ----
+namespace net {
+
+// One GET of a whole small file over HTTPS or HTTP, through the system proxy, redirects followed.
+// The open request sits in slot so whoever stops the dock can cut a slow read short; error gets a
+// short reason for a panel. what names the feature in the log; the address itself is never logged.
+bool Get(const String& url,PCWSTR headers,std::string& body,String& error,
+         std::atomic<HINTERNET>& slot,const std::atomic<bool>& stop,size_t limit,PCWSTR what) {
+    std::vector<wchar_t> host(256),path(4096),extra(4096);
+    URL_COMPONENTS parts{};
+    parts.dwStructSize=sizeof(parts);
+    parts.lpszHostName=host.data();parts.dwHostNameLength=DWORD(host.size());
+    parts.lpszUrlPath=path.data();parts.dwUrlPathLength=DWORD(path.size());
+    parts.lpszExtraInfo=extra.data();parts.dwExtraInfoLength=DWORD(extra.size());
+    if (!WinHttpCrackUrl(url.c_str(),0,0,&parts) ||
+        (parts.nScheme!=INTERNET_SCHEME_HTTPS && parts.nScheme!=INTERNET_SCHEME_HTTP)) {
+        error=Tr(L"The link is not valid",L"O link não é válido");
+        return false;
+    }
+    const String resource=String(parts.lpszUrlPath,parts.dwUrlPathLength)+
+                          String(parts.lpszExtraInfo,parts.dwExtraInfoLength);
+    using Http=std::unique_ptr<void,decltype(&WinHttpCloseHandle)>;
+    Http session(WinHttpOpen(L"Lumen",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0),WinHttpCloseHandle);
+    if (!session || !WinHttpSetTimeouts(session.get(),5000,8000,10000,20000)) {
+        Wh_Log(L"%s: WinHttpOpen failed (%lu)",what,GetLastError());
+        error=Tr(L"No connection",L"Sem ligação");
+        return false;
+    }
+    Http connection(WinHttpConnect(session.get(),String(parts.lpszHostName,parts.dwHostNameLength).c_str(),
+                                   parts.nPort,0),WinHttpCloseHandle);
+    HINTERNET request=connection?WinHttpOpenRequest(connection.get(),L"GET",resource.c_str(),nullptr,
+        WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,
+        parts.nScheme==INTERNET_SCHEME_HTTPS?WINHTTP_FLAG_SECURE:0):nullptr;
+    if (!request) {
+        Wh_Log(L"%s: could not open the request (%lu)",what,GetLastError());
+        error=Tr(L"No connection",L"Sem ligação");
+        return false;
+    }
+    slot=request;
+    // Whoever takes the handle back closes it: this thread, or a stop that cuts the read short.
+    auto release=[&]{ if (slot.exchange(nullptr)) WinHttpCloseHandle(request); };
+    DWORD status=0,size=sizeof(status);
+    if (stop || !WinHttpSendRequest(request,headers,DWORD(-1),nullptr,0,0,0) ||
+        !WinHttpReceiveResponse(request,nullptr) ||
+        !WinHttpQueryHeaders(request,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,nullptr,&status,&size,nullptr)) {
+        Wh_Log(L"%s: the request failed (%lu)",what,GetLastError());
+        release();
+        error=Tr(L"No connection",L"Sem ligação");
+        return false;
+    }
+    if (status!=200) {
+        Wh_Log(L"%s: the server answered %lu",what,status);
+        release();
+        wchar_t text[64];
+        swprintf_s(text,Tr(L"The server answered %lu",L"O servidor respondeu %lu"),status);
+        error=text;
+        return false;
+    }
+    body.clear();
+    for (;;) {
+        char buffer[16384];
+        DWORD n=0;
+        if (stop || !WinHttpReadData(request,buffer,sizeof(buffer),&n)) {
+            Wh_Log(L"%s: reading stopped (%lu)",what,GetLastError());
+            release();
+            error=Tr(L"No connection",L"Sem ligação");
+            return false;
+        }
+        if (!n) break;
+        if (body.size()+n>limit) {
+            Wh_Log(L"%s: the answer is larger than %u KB",what,unsigned(limit>>10));
+            release();
+            error=Tr(L"The answer is too large",L"A resposta é grande demais");
+            return false;
+        }
+        body.append(buffer,n);
+    }
+    release();
+    return true;
+}
+
+// Percent-encodes text as UTF-8 for a query string.
+String Escape(const String& text) {
+    std::string utf8;
+    const int n=WideCharToMultiByte(CP_UTF8,0,text.c_str(),int(text.size()),nullptr,0,nullptr,nullptr);
+    if (n>0) {
+        utf8.resize(n);
+        WideCharToMultiByte(CP_UTF8,0,text.c_str(),int(text.size()),utf8.data(),n,nullptr,nullptr);
+    }
+    String out;
+    for (unsigned char c:utf8) {
+        if (isalnum(c) || c=='-' || c=='_' || c=='.' || c=='~') out+=wchar_t(c);
+        else {
+            wchar_t hex[4];
+            swprintf_s(hex,L"%%%02X",c);
+            out+=hex;
+        }
+    }
+    return out;
+}
+
+} // namespace net
+
+// ---- Calendar: today's events from an iCal link ----
+//
+// The link is a secret address: it stays in the mod's storage and never goes to the log. It is
+// read on a thread of its own when the dock starts, when the panel opens (after 5 minutes), at
+// most every 30 minutes on the minute tick and again at midnight. Only today's events are kept;
+// the countdown follows the clock's minute tick, so nothing runs on a timer of its own.
+namespace cal {
+
+struct Event { int64_t start=0,end=0; String title; bool allDay=false; };
+
+enum CalendarHit { kHitReload=900,kHitPaste,kHitRemove };
+constexpr PCWSTR kUrlValue=L"Calendar.url";
+constexpr ULONGLONG kRefreshMs=30*60*1000,kRetryMs=5*60*1000,kOpenMs=5*60*1000;
+constexpr size_t kMaxBytes=16u<<20;
+constexpr size_t kMaxEvents=200;
+constexpr int kDays=14;           // the panel lists what comes in these days
+
+String g_url;
+bool g_loaded=false;              // g_url read from storage
+bool g_loading=false;
+bool g_have=false;                // g_events come from a calendar read
+String g_error,g_info;
+std::vector<Event> g_events;      // today's, by start
+std::string g_body;               // the last calendar read: a new day needs no network
+SYSTEMTIME g_updated{};
+ULONGLONG g_tried=0;              // GetTickCount64 of the last read, 0 = never
+bool g_wide=false;                // the tile shows an event beside the day
+HANDLE g_thread=nullptr;
+bool g_again=false;
+std::atomic<HINTERNET> g_request{nullptr};
+std::atomic<bool> g_stop{false};
+
+// Days since 1970-01-01 for a date of the proleptic Gregorian calendar, and back.
+int64_t DaysFromCivil(int64_t y,int m,int d) {
+    y-=m<=2;
+    const int64_t era=(y>=0?y:y-399)/400;
+    const int64_t yoe=y-era*400;
+    const int64_t doy=(153*(m+(m>2?-3:9))+2)/5+d-1;
+    const int64_t doe=yoe*365+yoe/4-yoe/100+doy;
+    return era*146097+doe-719468;
+}
+void CivilFromDays(int64_t z,int& y,int& m,int& d) {
+    z+=719468;
+    const int64_t era=(z>=0?z:z-146096)/146097;
+    const int64_t doe=z-era*146097;
+    const int64_t yoe=(doe-doe/1460+doe/36524-doe/146096)/365;
+    const int64_t doy=doe-(365*yoe+yoe/4-yoe/100);
+    const int64_t mp=(5*doy+2)/153;
+    d=int(doy-(153*mp+2)/5+1);
+    m=int(mp<10?mp+3:mp-9);
+    y=int(yoe+era*400+(m<=2));
+}
+int Weekday(int64_t days) { return int(((days%7)+10)%7); }  // 0 = Monday
+int DaysInMonth(int y,int m) {
+    return int(DaysFromCivil(m==12?y+1:y,m==12?1:m+1,1)-DaysFromCivil(y,m,1));
+}
+int64_t FloorDiv(int64_t a,int64_t b) { return a/b-((a%b)<0); }
+
+int64_t NowSeconds() { return (FileTimeNow()-116444736000000000LL)/10000000; }
+
+// Local wall time (this PC's time zone) to UTC seconds.
+int64_t LocalToUtc(int64_t day,int sec) {
+    int y,m,d;
+    CivilFromDays(day,y,m,d);
+    SYSTEMTIME local{},utc{};
+    if (y<1601 || y>30000) return day*86400+sec;
+    local.wYear=WORD(y);local.wMonth=WORD(m);local.wDay=WORD(d);
+    local.wHour=WORD(sec/3600);local.wMinute=WORD(sec/60%60);local.wSecond=WORD(sec%60);
+    if (!TzSpecificLocalTimeToSystemTime(nullptr,&local,&utc)) return day*86400+sec;
+    return DaysFromCivil(utc.wYear,utc.wMonth,utc.wDay)*86400+utc.wHour*3600+utc.wMinute*60+utc.wSecond;
+}
+SYSTEMTIME ToLocal(int64_t utc) {
+    int y,m,d;
+    const int64_t day=FloorDiv(utc,86400);
+    const int sec=int(utc-day*86400);
+    CivilFromDays(day,y,m,d);
+    SYSTEMTIME u{},local{};
+    u.wYear=WORD(std::clamp(y,1601,30000));u.wMonth=WORD(m);u.wDay=WORD(d);
+    u.wHour=WORD(sec/3600);u.wMinute=WORD(sec/60%60);u.wSecond=WORD(sec%60);
+    if (!SystemTimeToTzSpecificLocalTime(nullptr,&u,&local)) return u;
+    return local;
+}
+
+// Named time zones (TZID) through the ICU that comes with Windows 10 1903 and later. Without it,
+// or for a zone it does not know, the time is read as this PC's local time.
+class Zones {
+    using Open=void*(__cdecl*)(const wchar_t*,int32_t,const char*,int,int*);
+    using Close=void(__cdecl*)(void*);
+    using Clear=void(__cdecl*)(void*);
+    using SetDateTime=void(__cdecl*)(void*,int32_t,int32_t,int32_t,int32_t,int32_t,int32_t,int*);
+    using GetMillis=double(__cdecl*)(const void*,int*);
+    using FromWindows=int32_t(__cdecl*)(const wchar_t*,int32_t,const char*,wchar_t*,int32_t,int*);
+    using Canonical=int32_t(__cdecl*)(const wchar_t*,int32_t,wchar_t*,int32_t,int8_t*,int*);
+    HMODULE icu_=nullptr;
+    Open open_=nullptr;
+    Close close_=nullptr;
+    Clear clear_=nullptr;
+    SetDateTime set_=nullptr;
+    GetMillis millis_=nullptr;
+    FromWindows windows_=nullptr;
+    Canonical canonical_=nullptr;
+    std::map<String,void*> calendars_;  // nullptr: not known, read as local time
+
+    void* Calendar(const String& tz) {
+        if (auto it=calendars_.find(tz);it!=calendars_.end()) return it->second;
+        void* calendar=nullptr;
+        if (icu_ && tz.size()<100) {
+            String id=tz;
+            wchar_t buffer[128];
+            int status=0;
+            // Outlook names zones the Windows way ("GMT Standard Time").
+            int32_t n=windows_(id.c_str(),int32_t(id.size()),nullptr,buffer,128,&status);
+            if (status<=0 && n>0 && n<128) id.assign(buffer,n);
+            status=0;
+            int8_t system=0;
+            n=canonical_(id.c_str(),int32_t(id.size()),buffer,128,&system,&status);
+            if (status<=0 && n>0 && n<128) {
+                status=0;
+                calendar=open_(buffer,n,"",1,&status);  // 1 = Gregorian
+                if (status>0 && calendar) {close_(calendar);calendar=nullptr;}
+            }
+        }
+        calendars_[tz]=calendar;
+        return calendar;
+    }
+public:
+    Zones() {
+        icu_=LoadLibraryExW(L"icu.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!icu_) return;
+        open_=reinterpret_cast<Open>(GetProcAddress(icu_,"ucal_open"));
+        close_=reinterpret_cast<Close>(GetProcAddress(icu_,"ucal_close"));
+        clear_=reinterpret_cast<Clear>(GetProcAddress(icu_,"ucal_clear"));
+        set_=reinterpret_cast<SetDateTime>(GetProcAddress(icu_,"ucal_setDateTime"));
+        millis_=reinterpret_cast<GetMillis>(GetProcAddress(icu_,"ucal_getMillis"));
+        windows_=reinterpret_cast<FromWindows>(GetProcAddress(icu_,"ucal_getTimeZoneIDForWindowsID"));
+        canonical_=reinterpret_cast<Canonical>(GetProcAddress(icu_,"ucal_getCanonicalTimeZoneID"));
+        if (!open_ || !close_ || !clear_ || !set_ || !millis_ || !windows_ || !canonical_) {
+            Wh_Log(L"Calendar: ICU is incomplete; time zones are read as local time");
+            FreeLibrary(icu_);
+            icu_=nullptr;
+        }
+    }
+    ~Zones() {
+        for (auto& [name,calendar]:calendars_) if (calendar) close_(calendar);
+        if (icu_) FreeLibrary(icu_);
+    }
+    Zones(const Zones&)=delete;
+    Zones& operator=(const Zones&)=delete;
+    int64_t ToUtc(int64_t day,int sec,const String& tz) {
+        void* calendar=tz.empty()?nullptr:Calendar(tz);
+        if (!calendar) return LocalToUtc(day,sec);
+        int y,m,d,status=0;
+        CivilFromDays(day,y,m,d);
+        clear_(calendar);
+        set_(calendar,y,m-1,d,sec/3600,sec/60%60,sec%60,&status);
+        const double ms=millis_(calendar,&status);
+        if (status>0) return LocalToUtc(day,sec);
+        return int64_t(std::floor(ms/1000));
+    }
+};
+
+// A DATE or DATE-TIME value: a day, and (not for a date) the seconds into it.
+struct When { int64_t day=0; int sec=0; bool date=false,utc=false,ok=false; String tz; };
+When ParseWhen(const String& value,const String& tz) {
+    When w;
+    auto digits=[&](size_t at,size_t n,int& out) {
+        if (at+n>value.size()) return false;
+        out=0;
+        for (size_t i=at;i<at+n;++i) {
+            if (value[i]<L'0' || value[i]>L'9') return false;
+            out=out*10+(value[i]-L'0');
+        }
+        return true;
+    };
+    int y,m,d,hh,mm,ss;
+    if (!digits(0,4,y) || !digits(4,2,m) || !digits(6,2,d) || m<1 || m>12 || d<1 || d>31) return w;
+    w.day=DaysFromCivil(y,m,d);
+    if (value.size()>=15 && (value[8]==L'T' || value[8]==L't') &&
+        digits(9,2,hh) && digits(11,2,mm) && digits(13,2,ss)) {
+        w.sec=std::min(hh,23)*3600+std::min(mm,59)*60+std::min(ss,59);
+        w.utc=value.size()>15 && (value[15]==L'Z' || value[15]==L'z');
+        if (!w.utc) w.tz=tz;
+    } else w.date=true;
+    w.ok=true;
+    return w;
+}
+// "PT1H30M", "P1D", "-P1W": seconds, or -1 when it is not a duration.
+int64_t ParseDuration(const String& value) {
+    int64_t total=0,n=0;
+    bool negative=false,any=false;
+    for (wchar_t c:value) {
+        if (c>=L'0' && c<=L'9') {n=n*10+(c-L'0');continue;}
+        switch (towupper(c)) {
+            case L'-': negative=true;break;
+            case L'W': total+=n*604800;any=true;break;
+            case L'D': total+=n*86400;any=true;break;
+            case L'H': total+=n*3600;any=true;break;
+            case L'M': total+=n*60;any=true;break;
+            case L'S': total+=n;any=true;break;
+            default: break;
+        }
+        n=0;
+    }
+    return any?(negative?-total:total):-1;
+}
+
+std::vector<String> Split(const String& value,wchar_t sep) {
+    std::vector<String> parts;
+    size_t pos=0;
+    for (;;) {
+        size_t end=value.find(sep,pos);
+        parts.push_back(value.substr(pos,end==String::npos?String::npos:end-pos));
+        if (end==String::npos) return parts;
+        pos=end+1;
+    }
+}
+bool Is(const String& a,PCWSTR b) { return !_wcsicmp(a.c_str(),b); }
+
+// The repeating rules calendars use: daily, weekly (on days), monthly and yearly (on a day of the
+// month, or the n-th weekday), with INTERVAL, COUNT, UNTIL, BYMONTH and BYSETPOS.
+struct Rule {
+    enum { None,Daily,Weekly,Monthly,Yearly,Other } freq=None;
+    int interval=1,count=0,wkst=0;
+    bool hasUntil=false;
+    When until;
+    std::vector<std::pair<int,int>> byDay;  // ordinal (0 = every), weekday (0 = Monday)
+    std::vector<int> byMonthDay,byMonth,bySetPos;
+};
+int DayCode(const String& code) {
+    static constexpr PCWSTR kCodes[]={L"MO",L"TU",L"WE",L"TH",L"FR",L"SA",L"SU"};
+    for (int i=0;i<7;++i) if (Is(code,kCodes[i])) return i;
+    return -1;
+}
+Rule ParseRule(const String& value) {
+    Rule r;
+    auto numbers=[](const String& list) {
+        std::vector<int> out;
+        for (auto& item:Split(list,L',')) if (!item.empty()) out.push_back(_wtoi(item.c_str()));
+        return out;
+    };
+    for (auto& part:Split(value,L';')) {
+        const size_t eq=part.find(L'=');
+        if (eq==String::npos) continue;
+        const String key=part.substr(0,eq),v=part.substr(eq+1);
+        if (Is(key,L"FREQ")) {
+            r.freq=Is(v,L"DAILY")?Rule::Daily:Is(v,L"WEEKLY")?Rule::Weekly:Is(v,L"MONTHLY")?Rule::Monthly:
+                   Is(v,L"YEARLY")?Rule::Yearly:Rule::Other;
+        } else if (Is(key,L"INTERVAL")) r.interval=std::clamp(_wtoi(v.c_str()),1,10000);
+        else if (Is(key,L"COUNT")) r.count=std::max(0,_wtoi(v.c_str()));
+        else if (Is(key,L"UNTIL")) {r.until=ParseWhen(v,L"");r.hasUntil=r.until.ok;}
+        else if (Is(key,L"WKST")) r.wkst=std::max(0,DayCode(v));
+        else if (Is(key,L"BYMONTHDAY")) r.byMonthDay=numbers(v);
+        else if (Is(key,L"BYMONTH")) r.byMonth=numbers(v);
+        else if (Is(key,L"BYSETPOS")) r.bySetPos=numbers(v);
+        else if (Is(key,L"BYDAY")) {
+            for (auto& item:Split(v,L',')) {
+                if (item.size()<2) continue;
+                const int day=DayCode(item.substr(item.size()-2));
+                if (day>=0) r.byDay.push_back({_wtoi(item.substr(0,item.size()-2).c_str()),day});
+            }
+        }
+    }
+    return r;
+}
+
+// The days of one month a monthly or yearly rule allows, in order.
+void MonthDays(const Rule& r,int y,int m,int day0,std::vector<int64_t>& out) {
+    const int n=DaysInMonth(y,m);
+    const int64_t first=DaysFromCivil(y,m,1);
+    std::vector<int64_t> days;
+    if (!r.byMonthDay.empty()) {
+        for (int md:r.byMonthDay) {
+            const int dd=md>0?md:n+md+1;
+            if (dd<1 || dd>n) continue;
+            const int64_t day=first+dd-1;
+            bool weekday=r.byDay.empty();
+            for (auto [ord,wd]:r.byDay) weekday|=Weekday(day)==wd;
+            if (weekday) days.push_back(day);
+        }
+    } else if (!r.byDay.empty()) {
+        for (auto [ord,wd]:r.byDay) {
+            std::vector<int64_t> all;
+            for (int i=0;i<n;++i) if (Weekday(first+i)==wd) all.push_back(first+i);
+            const int size=int(all.size());
+            if (!ord) days.insert(days.end(),all.begin(),all.end());
+            else if (ord>0 && ord<=size) days.push_back(all[ord-1]);
+            else if (ord<0 && -ord<=size) days.push_back(all[size+ord]);
+        }
+    } else if (day0<=n) days.push_back(first+day0-1);
+    std::sort(days.begin(),days.end());
+    days.erase(std::unique(days.begin(),days.end()),days.end());
+    out.insert(out.end(),days.begin(),days.end());
+}
+void SetPos(const Rule& r,std::vector<int64_t>& days) {
+    if (r.bySetPos.empty() || days.empty()) return;
+    std::sort(days.begin(),days.end());
+    std::vector<int64_t> picked;
+    const int size=int(days.size());
+    for (int pos:r.bySetPos) {
+        if (pos>0 && pos<=size) picked.push_back(days[pos-1]);
+        else if (pos<0 && -pos<=size) picked.push_back(days[size+pos]);
+    }
+    std::sort(picked.begin(),picked.end());
+    picked.erase(std::unique(picked.begin(),picked.end()),picked.end());
+    days.swap(picked);
+}
+// Period k of a rule that starts on day0: the days it allows (in order). Returns the first day
+// the period covers, to know when to stop.
+int64_t Candidates(const Rule& r,int64_t day0,int64_t k,std::vector<int64_t>& out) {
+    int y0,m0,d0;
+    CivilFromDays(day0,y0,m0,d0);
+    auto inMonth=[&](int64_t day) {
+        if (r.byMonth.empty()) return true;
+        int y,m,d;
+        CivilFromDays(day,y,m,d);
+        return std::find(r.byMonth.begin(),r.byMonth.end(),m)!=r.byMonth.end();
+    };
+    auto onWeekday=[&](int64_t day) {
+        if (r.byDay.empty()) return true;
+        for (auto [ord,wd]:r.byDay) if (Weekday(day)==wd) return true;
+        return false;
+    };
+    auto onMonthDay=[&](int64_t day) {
+        if (r.byMonthDay.empty()) return true;
+        int y,m,d;
+        CivilFromDays(day,y,m,d);
+        const int n=DaysInMonth(y,m);
+        for (int md:r.byMonthDay) if (md==d || n+md+1==d) return true;
+        return false;
+    };
+    switch (r.freq) {
+        case Rule::Daily: {
+            const int64_t day=day0+k*r.interval;
+            if (inMonth(day) && onWeekday(day) && onMonthDay(day)) out.push_back(day);
+            return day;
+        }
+        case Rule::Weekly: {
+            const int64_t start=day0-(Weekday(day0)-r.wkst+7)%7+k*7*r.interval;
+            for (int i=0;i<7;++i) {
+                const int64_t day=start+i;
+                const bool on=r.byDay.empty()?Weekday(day)==Weekday(day0):onWeekday(day);
+                if (on && inMonth(day)) out.push_back(day);
+            }
+            std::sort(out.begin(),out.end());
+            return start;
+        }
+        case Rule::Monthly: {
+            const int64_t index=int64_t(y0)*12+(m0-1)+k*r.interval;
+            const int y=int(index/12),m=int(index%12)+1;
+            const int64_t first=DaysFromCivil(y,m,1);
+            if (inMonth(first)) MonthDays(r,y,m,d0,out);
+            SetPos(r,out);
+            return first;
+        }
+        case Rule::Yearly: {
+            const int y=int(y0+k*r.interval);
+            if (r.byMonth.empty()) MonthDays(r,y,m0,d0,out);
+            else {
+                auto months=r.byMonth;
+                std::sort(months.begin(),months.end());
+                for (int m:months) if (m>=1 && m<=12) MonthDays(r,y,m,d0,out);
+            }
+            SetPos(r,out);
+            return DaysFromCivil(y,1,1);
+        }
+        default: return INT64_MAX;
+    }
+}
+
+struct Raw {
+    String uid,title;
+    When start,end,recurrence;
+    int64_t duration=-1;
+    Rule rule;
+    std::vector<When> exdates;
+    bool cancelled=false;
+};
+
+String Unescape(const String& value) {
+    String out;
+    out.reserve(value.size());
+    for (size_t i=0;i<value.size();++i) {
+        if (value[i]!=L'\\' || i+1==value.size()) {out+=value[i];continue;}
+        const wchar_t next=value[++i];
+        out+=next==L'n' || next==L'N'?L' ':next;
+    }
+    const size_t a=out.find_first_not_of(L" \t"),b=out.find_last_not_of(L" \t");
+    return a==String::npos?String():out.substr(a,b-a+1);
+}
+
+// Today's events (those that overlap [t0,t1), UTC seconds) of an iCalendar file.
+std::vector<Event> Expand(const std::string& body,int64_t t0,int64_t t1) {
+    String text;
+    if (!body.empty()) {
+        const int n=MultiByteToWideChar(CP_UTF8,0,body.data(),int(body.size()),nullptr,0);
+        if (n>0) {
+            text.resize(n);
+            MultiByteToWideChar(CP_UTF8,0,body.data(),int(body.size()),text.data(),n);
+        }
+    }
+    if (!text.empty() && text[0]==0xFEFF) text.erase(0,1);
+    // Long lines go on in lines that start with a space or a tab.
+    std::vector<String> lines;
+    for (size_t pos=0;pos<text.size();) {
+        size_t end=text.find(L'\n',pos);
+        if (end==String::npos) end=text.size();
+        String line=text.substr(pos,end-pos);
+        if (!line.empty() && line.back()==L'\r') line.pop_back();
+        if (!line.empty() && (line[0]==L' ' || line[0]==L'\t') && !lines.empty()) lines.back()+=line.substr(1);
+        else lines.push_back(std::move(line));
+        pos=end+1;
+    }
+    std::vector<Raw> raws;
+    Raw current;
+    int depth=0;  // 1 inside a VEVENT, more inside an alarm of one
+    for (const String& line:lines) {
+        // NAME;PARAM=a;PARAM="b:c":value
+        size_t colon=String::npos;
+        bool quoted=false;
+        for (size_t i=0;i<line.size();++i) {
+            if (line[i]==L'"') quoted=!quoted;
+            else if (line[i]==L':' && !quoted) {colon=i;break;}
+        }
+        if (colon==String::npos) continue;
+        const String head=line.substr(0,colon),value=line.substr(colon+1);
+        const auto fields=Split(head,L';');
+        const String& name=fields[0];
+        String tzid;
+        bool dateOnly=false;
+        for (size_t i=1;i<fields.size();++i) {
+            const size_t eq=fields[i].find(L'=');
+            if (eq==String::npos) continue;
+            String key=fields[i].substr(0,eq),v=fields[i].substr(eq+1);
+            if (v.size()>=2 && v.front()==L'"' && v.back()==L'"') v=v.substr(1,v.size()-2);
+            if (Is(key,L"TZID")) tzid=v;
+            else if (Is(key,L"VALUE")) dateOnly=Is(v,L"DATE");
+        }
+        if (Is(name,L"BEGIN")) {
+            if (depth) ++depth;
+            else if (Is(value,L"VEVENT")) {depth=1;current=Raw();}
+            continue;
+        }
+        if (Is(name,L"END")) {
+            if (depth==1 && Is(value,L"VEVENT")) {
+                depth=0;
+                if (raws.size()<100000) raws.push_back(std::move(current));
+            } else if (depth>1) --depth;
+            continue;
+        }
+        if (depth!=1) continue;
+        auto when=[&](){
+            When w=ParseWhen(value,tzid);
+            if (dateOnly && w.ok) {w.date=true;w.sec=0;w.utc=false;}
+            return w;
+        };
+        if (Is(name,L"UID")) current.uid=value;
+        else if (Is(name,L"SUMMARY")) current.title=Unescape(value);
+        else if (Is(name,L"DTSTART")) current.start=when();
+        else if (Is(name,L"DTEND")) current.end=when();
+        else if (Is(name,L"DURATION")) current.duration=ParseDuration(value);
+        else if (Is(name,L"RRULE")) current.rule=ParseRule(value);
+        else if (Is(name,L"RECURRENCE-ID")) current.recurrence=when();
+        else if (Is(name,L"STATUS")) current.cancelled=Is(value,L"CANCELLED");
+        else if (Is(name,L"EXDATE")) {
+            for (auto& item:Split(value,L',')) {
+                When w=ParseWhen(item,tzid);
+                if (dateOnly && w.ok) w.date=true;
+                if (w.ok) current.exdates.push_back(w);
+            }
+        }
+    }
+
+    Zones zones;
+    auto startUtc=[&](const When& w,int64_t day) {
+        if (w.date) return LocalToUtc(day,0);
+        if (w.utc) return day*86400+w.sec;
+        return zones.ToUtc(day,w.sec,w.tz);
+    };
+    // A changed or cancelled occurrence of a repeating event comes as an event of its own.
+    std::map<String,std::set<int64_t>> moved;
+    for (auto& e:raws) if (e.recurrence.ok) moved[e.uid].insert(startUtc(e.recurrence,e.recurrence.day));
+
+    std::vector<Event> out;
+    std::vector<int64_t> days;
+    for (const Raw& e:raws) {
+        if (!e.start.ok || out.size()>=kMaxEvents) continue;
+        const bool allDay=e.start.date;
+        const int64_t base=startUtc(e.start,e.start.day);
+        int64_t lengthSec=0,lengthDays=1;
+        if (allDay) {
+            if (e.end.ok && e.end.day>e.start.day) lengthDays=e.end.day-e.start.day;
+            else if (e.duration>=86400) lengthDays=e.duration/86400;
+        } else if (e.end.ok) lengthSec=std::max<int64_t>(0,startUtc(e.end,e.end.day)-base);
+        else if (e.duration>0) lengthSec=e.duration;
+        auto occurrence=[&](int64_t day,int64_t& s,int64_t& f) {
+            if (allDay) {s=LocalToUtc(day,0);f=LocalToUtc(day+lengthDays,0);}
+            else {s=startUtc(e.start,day);f=s+lengthSec;}
+        };
+        auto add=[&](int64_t s,int64_t f) {
+            if (e.cancelled || (f>s?s>=t1 || f<=t0:s<t0 || s>=t1)) return;
+            out.push_back({s,f,e.title.empty()?String(Tr(L"Busy",L"Ocupado")):e.title,allDay});
+        };
+        const Rule& r=e.rule;
+        if (r.freq==Rule::None || r.freq==Rule::Other || e.recurrence.ok) {
+            int64_t s,f;
+            occurrence(e.start.day,s,f);
+            add(s,f);
+            continue;
+        }
+        std::set<int64_t> skip,skipDays;
+        if (auto it=moved.find(e.uid);it!=moved.end()) skip=it->second;
+        for (auto& x:e.exdates) {
+            if (x.date) skipDays.insert(x.day);
+            else skip.insert(startUtc(x,x.day));
+        }
+        int64_t untilDay=INT64_MAX,untilUtc=INT64_MAX;
+        if (r.hasUntil) {
+            When u=r.until;
+            if (!u.utc && !u.date) u.tz=e.start.tz;
+            untilDay=u.day+1;
+            untilUtc=u.date?LocalToUtc(u.day+1,0)-1:startUtc(u,u.day);
+        }
+        const int64_t firstDay=FloorDiv(t0,86400)-2-lengthDays-lengthSec/86400;
+        const int64_t lastDay=FloorDiv(t1,86400)+2;
+        int counted=0;
+        bool done=false;
+        for (int64_t k=0;k<400000 && !done;++k) {
+            days.clear();
+            const int64_t period=Candidates(r,e.start.day,k,days);
+            if (period>lastDay || period>untilDay) break;
+            // The first occurrence is DTSTART itself, even when the rule would not pick it.
+            if (!k && !std::binary_search(days.begin(),days.end(),e.start.day))
+                days.insert(std::lower_bound(days.begin(),days.end(),e.start.day),e.start.day);
+            for (int64_t day:days) {
+                if (day<e.start.day) continue;
+                if (day>lastDay || day>untilDay || (r.count && ++counted>r.count)) {done=true;break;}
+                if (day<firstDay) continue;
+                int64_t s,f;
+                occurrence(day,s,f);
+                if (s>untilUtc) {done=true;break;}
+                if (!skip.count(s) && !skipDays.count(day)) add(s,f);
+            }
+        }
+    }
+    std::sort(out.begin(),out.end(),[](const Event& a,const Event& b) {
+        if (a.start!=b.start) return a.start<b.start;  // an all-day event starts at midnight
+        if (a.allDay!=b.allDay) return a.allDay;
+        return a.title<b.title;
+    });
+    out.erase(std::unique(out.begin(),out.end(),[](const Event& a,const Event& b) {
+        return a.start==b.start && a.end==b.end && a.title==b.title;
+    }),out.end());
+    return out;
+}
+
+// Reads the link (webcal:// is https://). Fills error with a short reason for the panel.
+bool Download(const String& link,std::string& body,String& error) {
+    String url=link;
+    if (!_wcsnicmp(url.c_str(),L"webcals://",10)) url=L"https://"+url.substr(10);
+    else if (!_wcsnicmp(url.c_str(),L"webcal://",9)) url=L"https://"+url.substr(9);
+    if (!net::Get(url,L"Accept: text/calendar, */*\r\n",body,error,g_request,g_stop,kMaxBytes,L"Calendar")) return false;
+    if (body.find("BEGIN:VCALENDAR")==std::string::npos) {
+        Wh_Log(L"Calendar: the link did not give a calendar");
+        error=Tr(L"The link is not an iCal calendar",L"O link não é um calendário iCal");
+        return false;
+    }
+    return true;
+}
+
+struct Job { String url; std::string body; int64_t t0=0,t1=0; bool download=false; };
+struct Result { String url,error; std::string body; std::vector<Event> events; bool ok=false,download=false; };
+void Done(Result& result);
+
+DWORD WINAPI Fetch(void* param) {
+    std::unique_ptr<Job> job(static_cast<Job*>(param));
+    auto result=std::make_shared<Result>();
+    result->url=job->url;
+    result->download=job->download;
+    if (job->download) result->ok=Download(job->url,result->body,result->error);
+    else {result->body=std::move(job->body);result->ok=true;}
+    if (result->ok) {
+        try {
+            result->events=Expand(result->body,job->t0,job->t1);
+        } catch (...) {
+            Wh_Log(L"Calendar: the calendar could not be read");
+            result->ok=false;
+            result->error=Tr(L"The calendar could not be read",L"Não foi possível ler o calendário");
+        }
+    }
+    if (!g_stop) ReturnResult([result]{ Done(*result); });
+    return 0;
+}
+
+void TodayWindow(int64_t& t0,int64_t& t1,int days=1) {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    const int64_t day=DaysFromCivil(st.wYear,st.wMonth,st.wDay);
+    t0=LocalToUtc(day,0);
+    t1=LocalToUtc(day+days,0);
+}
+
+// Reads the calendar again (download) or works out today's events from the last read.
+void Start(bool download) {
+    if (g_thread) {
+        if (WaitForSingleObject(g_thread,0)!=WAIT_OBJECT_0) {g_again|=download;return;}
+        CloseHandle(g_thread);
+        g_thread=nullptr;
+    }
+    if (g_url.empty() || g_stop) return;
+    auto job=std::make_unique<Job>();
+    job->url=g_url;
+    job->download=download || g_body.empty();
+    if (!job->download) job->body=g_body;
+    TodayWindow(job->t0,job->t1,kDays);
+    if (job->download) {g_tried=GetTickCount64();g_loading=true;}
+    g_thread=CreateThread(nullptr,0,Fetch,job.get(),0,nullptr);
+    if (!g_thread) {
+        Wh_Log(L"Calendar: CreateThread failed (%lu)",GetLastError());
+        g_loading=false;
+        return;
+    }
+    job.release();
+}
+
+void Load() {
+    if (g_loaded) return;
+    g_loaded=true;
+    g_stop=false;
+    wchar_t buffer[2048]=L"";
+    Wh_GetStringValue(kUrlValue,buffer,ARRAYSIZE(buffer));
+    g_url=buffer;
+}
+
+void Refresh(bool force) {
+    if (g_settings.hidden[kTileCalendar]) return;
+    Load();
+    if (g_url.empty()) return;
+    const ULONGLONG now=GetTickCount64();
+    if (!force && g_tried && now-g_tried<(g_error.empty()?kRefreshMs:kRetryMs)) return;
+    Start(true);
+}
+
+// The event the tile shows: today's first timed one not over yet, else one that lasts all day.
+const Event* Next(int64_t now) {
+    int64_t t0,t1;
+    TodayWindow(t0,t1);
+    const Event* allDay=nullptr;
+    for (const Event& e:g_events) {
+        if (e.start>=t1) break;  // by start: the rest is another day
+        if (e.allDay) {
+            if (!allDay && e.end>now) allDay=&e;
+            continue;
+        }
+        if (e.end>now || (e.end==e.start && e.start+60>now)) return &e;
+    }
+    return allDay;
+}
+
+// Wider when there is an event to show; then the dock is measured again.
+void Update(bool redraw) {
+    const bool wide=!g_settings.hidden[kTileCalendar] && Next(NowSeconds())!=nullptr;
+    if (wide!=g_wide) {
+        g_wide=wide;
+        Relayout(L"calendar");
+        return;
+    }
+    if (redraw && !g_settings.hidden[kTileCalendar]) RedrawTiles(false,false,false,true);
+}
+
+void Done(Result& result) {
+    if (g_thread && WaitForSingleObject(g_thread,1000)==WAIT_OBJECT_0) {
+        CloseHandle(g_thread);
+        g_thread=nullptr;
+    }
+    if (result.download) g_loading=false;
+    if (result.url==g_url) {
+        if (result.ok) {
+            g_events=std::move(result.events);
+            g_have=true;
+            g_error.clear();
+            if (result.download) {
+                g_body=std::move(result.body);
+                GetLocalTime(&g_updated);
+            }
+        } else g_error=result.error;
+        Update(true);
+    }
+    if (g_panel==PanelKind::Calendar) RedrawPanel();
+    if (g_again) {
+        g_again=false;
+        Start(true);
+    }
+}
+
+// Each minute while the dock shows: the countdown, a new day, and a read now and then.
+void OnMinute(bool newDay) {
+    if (g_settings.hidden[kTileCalendar]) return;
+    if (newDay && !g_body.empty()) Start(false);
+    Refresh(false);
+    Update(g_wide || newDay);
+}
+
+void Stop() {
+    g_stop=true;
+    if (HINTERNET request=g_request.exchange(nullptr)) WinHttpCloseHandle(request);
+    if (g_thread) {
+        if (WaitForSingleObject(g_thread,4000)!=WAIT_OBJECT_0) Wh_Log(L"Calendar: the read is still finishing");
+        CloseHandle(g_thread);
+        g_thread=nullptr;
+    }
+    g_loaded=false;
+}
+
+// After the mod's settings change: the tile may have been turned on or off.
+void OnSettings() {
+    if (g_settings.hidden[kTileCalendar]) {g_wide=false;return;}
+    Refresh(false);
+    g_wide=Next(NowSeconds())!=nullptr;
+}
+
+String ClockText(int64_t utc) {
+    const SYSTEMTIME local=ToLocal(utc);
+    std::wstring period;
+    String text=HourMinute(local,&period);
+    if (!period.empty()) text+=L" "+period;
+    return text;
+}
+String WhenText(const Event& e,int64_t now) {
+    if (e.allDay) return Tr(L"All day",L"Todo o dia");
+    if (e.start<=now) return String(Tr(L"Now · until ",L"Agora · até "))+ClockText(e.end);
+    const int64_t minutes=(e.start-now+59)/60;
+    String in=minutes<60?std::to_wstring(minutes)+L" min":
+              std::to_wstring(minutes/60)+L" h"+(minutes%60?L" "+std::to_wstring(minutes%60)+L" min":L"");
+    return ClockText(e.start)+L" · "+Tr(L"in ",L"daqui a ")+in;
+}
+
+void Symbol(WCHAR glyph,float cx,float cy,float px,const D2D1_COLOR_F& colour) {
+    winrt::com_ptr<IDWriteTextFormat> format;
+    if (!g_dwrite || FAILED(g_dwrite->CreateTextFormat(L"Segoe Fluent Icons",nullptr,DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,px,L"",format.put()))) return;
+    format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    g_brush->SetColor(colour);
+    g_rt->DrawText(&glyph,1,format.get(),D2D1::RectF(cx-px,cy-px,cx+px,cy+px),g_brush);
+}
+
+// The tile: the weekday in red over the day's number; beside it, when there is one, the next
+// event of today and when it starts.
+void DrawTile(const D2D1_RECT_F& r) {
+    const float h=r.bottom-r.top;
+    const int64_t now=NowSeconds();
+    const Event* next=g_wide?Next(now):nullptr;
+    D2D1_RECT_F box=r;
+    if (next) {
+        const float inset=std::round(h*0.1f);
+        box=D2D1::RectF(r.left+inset,r.top+inset,r.left+h-inset,r.bottom-inset);
+        FillRounded(box,std::fmax(2.0f,Geo().tileRadius-inset),Alpha(kFg,0.07f));
+    }
+    const float bh=box.bottom-box.top,cx=(box.left+box.right)/2;
+    WCHAR name[16]=L"";
+    GetDateFormatEx(LOCALE_NAME_USER_DEFAULT,0,&g_now,L"ddd",name,ARRAYSIZE(name),nullptr);
+    String weekday=Upper(name);
+    weekday.erase(std::remove(weekday.begin(),weekday.end(),L'.'),weekday.end());
+    if (weekday.size()>3) weekday.resize(3);
+    Text top,day;
+    MakeText(top,weekday,std::round(bh*0.2f),700,0);
+    MakeText(day,std::to_wstring(g_now.wDay),std::round(bh*0.42f),600,0,kTabular);
+    PaintText(top,cx-top.width/2,InLine(box.top+bh*0.1f,bh*0.3f,top),Rgba(255,69,58));
+    PaintText(day,cx-day.width/2,InLine(box.top+bh*0.36f,bh*0.54f,day),kFg);
+    if (!next) return;
+    const float x=box.right+std::round(h*0.16f),right=r.right-std::round(h*0.16f);
+    const float icon=std::round(h*0.24f);
+    Symbol(0xE787,x+icon/2,r.top+h*0.36f,icon,kDim);
+    Text title,when;
+    MakeText(title,next->title,std::round(h*0.26f),600,std::fmax(1.0f,right-x-icon-h*0.1f));
+    PaintText(title,x+icon+h*0.1f,InLine(r.top+h*0.2f,h*0.32f,title),kFg);
+    MakeText(when,WhenText(*next,now),std::round(h*0.21f),500,std::fmax(1.0f,right-x));
+    PaintText(when,x,InLine(r.top+h*0.52f,h*0.28f,when),kDim);
+}
+
+// Clicking the tile: the coming events, and the link (paste, change, remove).
+float PaintPanel(bool draw,float left,float top,float width) {
+    const float s=Geo().scale;
+    const float x=left+16*s,w=width-32*s;
+    float y=top+16*s;
+    const D2D1_COLOR_F accent=AccentColour();
+    auto label=[&](const String& text,float l,float t,float maxW,float lineH,float px,D2D1_COLOR_F colour,int weight=400) {
+        if (!draw) return;
+        Text layout;
+        MakeText(layout,text,px*s,weight,maxW);
+        PaintText(layout,l,InLine(t,lineH,layout),colour);
+    };
+    auto button=[&](int id,const String& text,float l,float t,float bw,bool primary) {
+        if (!draw) return;
+        auto rect=D2D1::RectF(l,t,l+bw,t+34*s);
+        AddHit(rect,id);
+        const bool hover=g_panelHover==id;
+        FillRounded(rect,12*s,primary?(hover?Mix(accent,kFg,0.15f):accent):hover?Alpha(kFg,.13f):kInput);
+        Text layout;
+        MakeText(layout,text,12*s,600,bw-16*s);
+        PaintText(layout,l+(bw-layout.width)/2,InLine(t,34*s,layout),primary?kOnAccent:kFg);
+    };
+    label(Tr(L"Upcoming",L"Próximos eventos"),x+2*s,y,w-44*s,22*s,15,kFg,600);
+    label(DateText(g_now,DATE_LONGDATE),x+2*s,y+22*s,w-44*s,18*s,11.5f,kDim);
+    if (!g_url.empty() && draw) {
+        auto rect=D2D1::RectF(x+w-30*s,y+5*s,x+w,y+35*s);
+        AddHit(rect,kHitReload);
+        FillRounded(rect,15*s,g_panelHover==kHitReload?Alpha(kFg,.13f):kInput);
+        Symbol(0xE72C,x+w-15*s,y+20*s,14*s,g_loading?kDim:kFg);
+    }
+    y+=52*s;
+    auto status=[&](const String& text,D2D1_COLOR_F colour) {
+        if (text.empty()) return;
+        label(text,x+2*s,y,w-4*s,20*s,11.5f,colour);
+        y+=26*s;
+    };
+    if (g_url.empty()) {
+        Text help;
+        MakeText(help,Tr(L"Copy your calendar's iCal link (Google, Outlook or iCloud) and paste it here to see today's events.",
+                         L"Copia o link iCal do teu calendário (Google, Outlook ou iCloud) e cola-o aqui para veres os eventos de hoje."),
+                 12*s,400,w-32*s,kWrap|kCentered);
+        const float cardH=48*s+help.height+16*s;
+        if (draw) {
+            FillRounded({x,y,x+w,y+cardH},14*s,kInput);
+            Symbol(0xE787,x+w/2,y+26*s,20*s,accent);
+            PaintText(help,x+16*s,y+48*s,kDim);
+        }
+        y+=cardH+10*s;
+        status(g_info,Rgba(255,105,97));
+        button(kHitPaste,Tr(L"Paste iCal link",L"Colar link iCal"),x,y,w,true);
+        y+=34*s;
+        return y+16*s-top;
+    }
+    const int64_t now=NowSeconds();
+    // What is going on or still to come, by day: a heading and a card for each day.
+    std::vector<const Event*> next;
+    for (const Event& e:g_events) if (e.end>now || (e.end==e.start && e.start+60>now)) next.push_back(&e);
+    constexpr size_t kShown=10;
+    const float rowH=46*s;
+    if (next.empty()) {
+        if (draw) FillRounded({x,y,x+w,y+56*s},14*s,kInput);
+        label(!g_have && g_loading?Tr(L"Reading the calendar…",L"A ler o calendário…"):
+              Tr(L"Nothing in the next 14 days",L"Nada nos próximos 14 dias"),x+16*s,y,w-32*s,56*s,12.5f,kDim);
+        y+=66*s;
+    }
+    int64_t today0,today1;
+    TodayWindow(today0,today1);
+    auto localDay=[](int64_t utc,SYSTEMTIME* out=nullptr) {
+        const SYSTEMTIME st=ToLocal(utc);
+        if (out) *out=st;
+        return DaysFromCivil(st.wYear,st.wMonth,st.wDay);
+    };
+    const int64_t today=localDay(today0);
+    auto dayOf=[&](const Event* e){ return localDay(std::max(e->start,today0)); };  // begun before today: today
+    for (size_t i=0;i<next.size() && i<kShown;) {
+        SYSTEMTIME st;
+        const int64_t day=localDay(std::max(next[i]->start,today0),&st);
+        size_t last=i+1;
+        while (last<next.size() && last<kShown && dayOf(next[last])==day) ++last;
+        String heading;
+        if (day==today) heading=Tr(L"Today",L"Hoje");
+        else if (day==today+1) heading=Tr(L"Tomorrow",L"Amanhã");
+        else {
+            WCHAR weekday[32]=L"";
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT,0,&st,L"dddd",weekday,ARRAYSIZE(weekday),nullptr);
+            // The language's own "29 de dezembro" (LOCALE_SMONTHDAY).
+            WCHAR format[80]=L"",monthDay[80]=L"";
+            GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT,0x78,format,ARRAYSIZE(format));
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT,0,&st,format[0]?format:nullptr,monthDay,ARRAYSIZE(monthDay),nullptr);
+            heading=String(weekday)+L", "+monthDay;
+            if (!heading.empty()) heading[0]=towupper(heading[0]);
+        }
+        label(heading,x+2*s,y,w-4*s,20*s,12,kDim,600);
+        y+=26*s;
+        const float cardH=(last-i)*rowH;
+        if (draw) FillRounded({x,y,x+w,y+cardH},14*s,kInput);
+        for (size_t k=i;k<last;++k) {
+            const Event& e=*next[k];
+            const float ry=y+(k-i)*rowH;
+            const bool live=e.start<=now;
+            if (k>i && draw) FillRounded({x+12*s,ry,x+w-12*s,ry+std::fmax(1.0f,s)},0,Alpha(kFg,.07f));
+            if (draw) FillRounded({x+12*s,ry+11*s,x+15*s,ry+rowH-11*s},1.5f*s,live?accent:Alpha(accent,.45f));
+            label(e.title,x+26*s,ry+5*s,w-40*s,20*s,12.5f,kFg,600);
+            String when=e.allDay?String(Tr(L"All day",L"Todo o dia")):
+                e.end>e.start?ClockText(e.start)+L" – "+ClockText(e.end):ClockText(e.start);
+            if (live && !e.allDay) when=String(Tr(L"Now · until ",L"Agora · até "))+ClockText(e.end);
+            label(when,x+26*s,ry+24*s,w-40*s,17*s,11,live?accent:kDim);
+        }
+        y+=cardH+10*s;
+        i=last;
+    }
+    if (next.size()>kShown) {
+        label(L"+"+std::to_wstring(next.size()-kShown)+Tr(L" more",L" mais"),x+2*s,y,w-4*s,20*s,11.5f,kDim);
+        y+=26*s;
+    }
+    if (!g_info.empty()) status(g_info,Rgba(255,105,97));
+    else if (!g_error.empty()) status(g_error,Rgba(255,105,97));
+    else if (g_loading) status(Tr(L"Updating…",L"A atualizar…"),kDim);
+    else if (g_have) {
+        std::wstring period;
+        String at=HourMinute(g_updated,&period);
+        if (!period.empty()) at+=L" "+period;
+        status(String(Tr(L"Updated at ",L"Atualizado às "))+at,kDim);
+    }
+    const float half=(w-8*s)/2;
+    button(kHitPaste,Tr(L"Change link",L"Trocar link"),x,y,half,false);
+    button(kHitRemove,Tr(L"Remove",L"Remover"),x+half+8*s,y,half,false);
+    y+=34*s;
+    return y+16*s-top;
+}
+
+// The link from the clipboard: an http(s) or webcal address, nothing else.
+void Paste() {
+    String text;
+    if (OpenClipboard(g_panelWnd)) {
+        if (HANDLE data=GetClipboardData(CF_UNICODETEXT)) {
+            if (auto p=static_cast<PCWSTR>(GlobalLock(data))) {
+                text.assign(p,wcsnlen(p,4096));
+                GlobalUnlock(data);
+            }
+        }
+        CloseClipboard();
+    }
+    const size_t a=text.find_first_not_of(L" \t\r\n\"'<"),b=text.find_last_not_of(L" \t\r\n\"'>");
+    text=a==String::npos?String():text.substr(a,b-a+1);
+    const bool scheme=!_wcsnicmp(text.c_str(),L"https://",8) || !_wcsnicmp(text.c_str(),L"http://",7) ||
+                      !_wcsnicmp(text.c_str(),L"webcal://",9) || !_wcsnicmp(text.c_str(),L"webcals://",10);
+    const bool clean=std::none_of(text.begin(),text.end(),[](wchar_t c){return c<=L' ';});
+    if (!scheme || !clean || text.size()>2000) {
+        g_info=Tr(L"Copy the iCal link first (https:// or webcal://)",
+                  L"Copia primeiro o link iCal (https:// ou webcal://)");
+        RedrawPanel();
+        return;
+    }
+    if (!Wh_SetStringValue(kUrlValue,text.c_str())) {
+        Wh_Log(L"Calendar: could not save the link");
+        g_info=Tr(L"Could not save the link",L"Não foi possível guardar o link");
+        RedrawPanel();
+        return;
+    }
+    g_url=text;
+    g_loaded=true;
+    g_body.clear();
+    g_events.clear();
+    g_have=false;
+    g_error.clear();
+    g_info.clear();
+    Start(true);
+    Update(true);
+    RedrawPanel();
+}
+
+void OnAction(int id) {
+    switch (id) {
+        case kHitReload:
+            g_info.clear();
+            Refresh(true);
+            RedrawPanel();
+            break;
+        case kHitPaste:
+            Paste();
+            break;
+        case kHitRemove:
+            Wh_DeleteValue(kUrlValue);
+            g_url.clear();
+            g_body.clear();
+            g_events.clear();
+            g_have=g_loading=false;
+            g_error.clear();
+            g_info.clear();
+            g_tried=0;
+            Update(true);
+            RedrawPanel();
+            break;
+    }
+}
+
+// Opening the panel reads the calendar again when the last read is a few minutes old.
+void OnOpen() {
+    g_info.clear();
+    Load();
+    if (!g_url.empty() && (!g_tried || GetTickCount64()-g_tried>kOpenMs)) Start(true);
+}
+
+bool Wide() { return g_wide && !g_settings.hidden[kTileCalendar]; }
+
+} // namespace cal
+
+// ---- Weather: the city chosen in the mod's settings, from Open-Meteo ----
+//
+// The city is looked up once (its coordinates are kept in the mod's storage), then the weather is
+// read on a thread of its own when the dock starts, when the panel opens (after 10 minutes) and
+// at most every 30 minutes on the clock's minute tick. Nothing is read while the widget is hidden.
+namespace wx {
+
+namespace json = winrt::Windows::Data::Json;
+
+struct Place { String query,name; double lat=0,lon=0; bool ok=false; };
+struct Day { int64_t day=0; int code=-1; double max=0,min=0; };
+struct Data { double temp=0; int code=-1; bool isDay=true; std::vector<Day> days; };
+
+enum WeatherHit { kHitReload=950 };
+constexpr PCWSTR kPlaceValue=L"Weather.place";
+constexpr ULONGLONG kRefreshMs=30*60*1000,kRetryMs=5*60*1000,kOpenMs=10*60*1000;
+constexpr size_t kMaxBytes=256u<<10;
+
+Place g_place;            // the city's coordinates, for g_settings.weatherCity
+Data g_data;
+bool g_have=false,g_loading=false,g_again=false;
+String g_error;
+SYSTEMTIME g_updated{};
+ULONGLONG g_tried=0;
+HANDLE g_thread=nullptr;
+std::atomic<HINTERNET> g_request{nullptr};
+std::atomic<bool> g_stop{false};
+
+bool Hidden() { return g_settings.hidden[kTileWeather]; }
+
+// What the sky is doing, from the WMO code Open-Meteo gives.
+enum Kind { Clear,Partly,Cloudy,Fog,Drizzle,Rain,Snow,Storm };
+Kind KindOf(int code) {
+    if (code<=1) return Clear;
+    if (code==2) return Partly;
+    if (code==45 || code==48) return Fog;
+    if (code>=51 && code<=57) return Drizzle;
+    if ((code>=61 && code<=67) || (code>=80 && code<=82)) return Rain;
+    if ((code>=71 && code<=77) || code==85 || code==86) return Snow;
+    if (code>=95) return Storm;
+    return Cloudy;
+}
+PCWSTR Describe(int code) {
+    switch (code) {
+        case 0: return Tr(L"Clear sky",L"Céu limpo");
+        case 1: return Tr(L"Mainly clear",L"Pouco nublado");
+        case 2: return Tr(L"Partly cloudy",L"Parcialmente nublado");
+        case 3: return Tr(L"Overcast",L"Nublado");
+        case 45: case 48: return Tr(L"Fog",L"Nevoeiro");
+        case 66: case 67: return Tr(L"Freezing rain",L"Chuva gelada");
+        case 80: case 81: case 82: return Tr(L"Showers",L"Aguaceiros");
+        case 96: case 99: return Tr(L"Thunderstorm with hail",L"Trovoada com granizo");
+    }
+    switch (KindOf(code)) {
+        case Drizzle: return Tr(L"Drizzle",L"Chuvisco");
+        case Rain: return Tr(L"Rain",L"Chuva");
+        case Snow: return Tr(L"Snow",L"Neve");
+        case Storm: return Tr(L"Thunderstorm",L"Trovoada");
+        default: return Tr(L"Cloudy",L"Nublado");
+    }
+}
+String Degrees(double value) { return std::to_wstring(std::lround(value))+L"°"; }
+
+// ---- Reading (on its own thread) ----
+
+String Utf8(const std::string& text) {
+    String out;
+    const int n=MultiByteToWideChar(CP_UTF8,0,text.data(),int(text.size()),nullptr,0);
+    if (n>0) {
+        out.resize(n);
+        MultiByteToWideChar(CP_UTF8,0,text.data(),int(text.size()),out.data(),n);
+    }
+    return out;
+}
+
+bool FindPlace(Place& place,String& error) {
+    std::string body;
+    const String url=String(L"https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=")+
+                     Tr(L"en",L"pt")+L"&name="+net::Escape(place.query);
+    if (!net::Get(url,WINHTTP_NO_ADDITIONAL_HEADERS,body,error,g_request,g_stop,kMaxBytes,L"Weather")) return false;
+    try {
+        auto root=json::JsonObject::Parse(Utf8(body));
+        if (root.HasKey(L"results")) {
+            auto results=root.GetNamedArray(L"results");
+            if (results.Size()) {
+                auto first=results.GetObjectAt(0);
+                place.name=first.GetNamedString(L"name",L"").c_str();
+                place.lat=first.GetNamedNumber(L"latitude");
+                place.lon=first.GetNamedNumber(L"longitude");
+                place.ok=!place.name.empty();
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Weather: the city search gave an answer that could not be read");
+    }
+    if (!place.ok) error=Tr(L"City not found",L"Cidade não encontrada");
+    return place.ok;
+}
+
+bool ReadWeather(const Place& place,bool fahrenheit,Data& data,String& error) {
+    wchar_t query[256];
+    swprintf_s(query,L"latitude=%.4f&longitude=%.4f",place.lat,place.lon);
+    std::string body;
+    const String url=String(L"https://api.open-meteo.com/v1/forecast?")+query+
+        L"&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min"
+        L"&timezone=auto&forecast_days=6"+(fahrenheit?L"&temperature_unit=fahrenheit":L"");
+    if (!net::Get(url,WINHTTP_NO_ADDITIONAL_HEADERS,body,error,g_request,g_stop,kMaxBytes,L"Weather")) return false;
+    try {
+        auto root=json::JsonObject::Parse(Utf8(body));
+        auto current=root.GetNamedObject(L"current");
+        data.temp=current.GetNamedNumber(L"temperature_2m");
+        data.code=int(current.GetNamedNumber(L"weather_code"));
+        data.isDay=current.GetNamedNumber(L"is_day",1)!=0;
+        auto daily=root.GetNamedObject(L"daily");
+        auto time=daily.GetNamedArray(L"time");
+        auto codes=daily.GetNamedArray(L"weather_code");
+        auto max=daily.GetNamedArray(L"temperature_2m_max");
+        auto min=daily.GetNamedArray(L"temperature_2m_min");
+        const uint32_t n=std::min({time.Size(),codes.Size(),max.Size(),min.Size()});
+        for (uint32_t i=0;i<n;++i) {
+            const String date=time.GetStringAt(i).c_str();
+            int y=0,m=0,d=0;
+            if (swscanf_s(date.c_str(),L"%d-%d-%d",&y,&m,&d)!=3) continue;
+            Day day;
+            day.day=cal::DaysFromCivil(y,m,d);
+            day.code=int(codes.GetNumberAt(i));
+            day.max=max.GetNumberAt(i);
+            day.min=min.GetNumberAt(i);
+            data.days.push_back(day);
+        }
+    } catch (...) {
+        Wh_Log(L"Weather: the forecast could not be read");
+        error=Tr(L"The forecast could not be read",L"Não foi possível ler a previsão");
+        return false;
+    }
+    return true;
+}
+
+struct Job { Place place; bool fahrenheit=false; };
+struct Result { Place place; Data data; String error; bool ok=false; };
+void Done(Result& result);
+
+DWORD WINAPI Fetch(void* param) {
+    std::unique_ptr<Job> job(static_cast<Job*>(param));
+    const HRESULT hr=RoInitialize(RO_INIT_MULTITHREADED);
+    auto result=std::make_shared<Result>();
+    result->place=job->place;
+    result->ok=(result->place.ok || FindPlace(result->place,result->error)) &&
+               ReadWeather(result->place,job->fahrenheit,result->data,result->error);
+    if (SUCCEEDED(hr)) RoUninitialize();
+    if (!g_stop) ReturnResult([result]{ Done(*result); });
+    return 0;
+}
+
+void Start() {
+    if (g_thread) {
+        if (WaitForSingleObject(g_thread,0)!=WAIT_OBJECT_0) {g_again=true;return;}
+        CloseHandle(g_thread);
+        g_thread=nullptr;
+    }
+    if (g_settings.weatherCity.empty() || g_stop) return;
+    auto job=std::make_unique<Job>();
+    job->place=g_place;
+    job->place.query=g_settings.weatherCity;
+    job->fahrenheit=g_settings.fahrenheit;
+    g_tried=GetTickCount64();
+    g_loading=true;
+    g_thread=CreateThread(nullptr,0,Fetch,job.get(),0,nullptr);
+    if (!g_thread) {
+        Wh_Log(L"Weather: CreateThread failed (%lu)",GetLastError());
+        g_loading=false;
+        return;
+    }
+    job.release();
+}
+
+// The city's coordinates from the last search: "city\nname\nlatitude\nlongitude".
+void LoadPlace() {
+    wchar_t buffer[1024]=L"";
+    Wh_GetStringValue(kPlaceValue,buffer,ARRAYSIZE(buffer));
+    auto parts=cal::Split(buffer,L'\n');
+    g_place={};
+    if (parts.size()==4 && parts[0]==g_settings.weatherCity && !parts[1].empty()) {
+        g_place.query=parts[0];
+        g_place.name=parts[1];
+        g_place.lat=_wtof(parts[2].c_str());
+        g_place.lon=_wtof(parts[3].c_str());
+        g_place.ok=true;
+    }
+}
+void SavePlace() {
+    wchar_t text[1024];
+    swprintf_s(text,L"%s\n%s\n%.5f\n%.5f",g_place.query.c_str(),g_place.name.c_str(),g_place.lat,g_place.lon);
+    if (!Wh_SetStringValue(kPlaceValue,text)) Wh_Log(L"Weather: could not keep the city's coordinates");
+}
+
+void Done(Result& result) {
+    if (g_thread && WaitForSingleObject(g_thread,1000)==WAIT_OBJECT_0) {
+        CloseHandle(g_thread);
+        g_thread=nullptr;
+    }
+    g_loading=false;
+    if (result.place.query==g_settings.weatherCity) {
+        if (result.place.ok && !g_place.ok) {
+            g_place=result.place;
+            SavePlace();
+        }
+        if (result.ok) {
+            g_data=std::move(result.data);
+            g_have=true;
+            g_error.clear();
+            GetLocalTime(&g_updated);
+        } else g_error=result.error;
+        if (!Hidden()) Redraw();
+    }
+    if (g_panel==PanelKind::Weather) RedrawPanel();
+    if (g_again) {
+        g_again=false;
+        Start();
+    }
+}
+
+void Refresh(bool force) {
+    if (Hidden() || g_settings.weatherCity.empty()) return;
+    const ULONGLONG now=GetTickCount64();
+    if (!force && g_tried && now-g_tried<(g_error.empty()?kRefreshMs:kRetryMs)) return;
+    Start();
+}
+
+// After the settings change: a new city (or unit) starts again from nothing.
+String g_lastCity;
+bool g_lastFahrenheit=false;
+void OnSettings() {
+    g_stop=false;
+    if (g_settings.weatherCity!=g_lastCity || g_settings.fahrenheit!=g_lastFahrenheit) {
+        g_lastCity=g_settings.weatherCity;
+        g_lastFahrenheit=g_settings.fahrenheit;
+        LoadPlace();
+        g_data={};
+        g_have=false;
+        g_error.clear();
+        g_tried=0;
+    }
+    Refresh(false);
+}
+void OnMinute() { Refresh(false); }
+void OnOpen() {
+    if (!g_tried || GetTickCount64()-g_tried>kOpenMs) Refresh(true);
+}
+
+void Stop() {
+    g_stop=true;
+    if (HINTERNET request=g_request.exchange(nullptr)) WinHttpCloseHandle(request);
+    if (g_thread) {
+        if (WaitForSingleObject(g_thread,4000)!=WAIT_OBJECT_0) Wh_Log(L"Weather: the read is still finishing");
+        CloseHandle(g_thread);
+        g_thread=nullptr;
+    }
+}
+
+// ---- Drawing ----
+
+const D2D1_COLOR_F kSun=Rgba(255,200,40),kRain=Rgba(90,200,250),kBolt=Rgba(255,214,10);
+
+void Circle(float x,float y,float r,const D2D1_COLOR_F& colour) {
+    g_brush->SetColor(colour);
+    g_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x,y),r,r),g_brush);
+}
+void Sun(float x,float y,float r) {
+    g_brush->SetColor(kSun);
+    for (int i=0;i<8;++i) {
+        const float a=i*3.14159265f/4,c=std::cos(a),s=std::sin(a);
+        g_rt->DrawLine(D2D1::Point2F(x+c*r*1.4f,y+s*r*1.4f),D2D1::Point2F(x+c*r*1.8f,y+s*r*1.8f),
+                       g_brush,std::fmax(1.0f,r*.22f),g_round);
+    }
+    Circle(x,y,r,kSun);
+}
+void Moon(float x,float y,float r) {
+    winrt::com_ptr<ID2D1EllipseGeometry> whole,bite;
+    winrt::com_ptr<ID2D1PathGeometry> path;
+    winrt::com_ptr<ID2D1GeometrySink> sink;
+    if (FAILED(g_d2d->CreateEllipseGeometry(D2D1::Ellipse(D2D1::Point2F(x,y),r,r),whole.put())) ||
+        FAILED(g_d2d->CreateEllipseGeometry(D2D1::Ellipse(D2D1::Point2F(x+r*.55f,y-r*.4f),r*.85f,r*.85f),bite.put())) ||
+        FAILED(g_d2d->CreatePathGeometry(path.put())) || FAILED(path->Open(sink.put())) ||
+        FAILED(whole->CombineWithGeometry(bite.get(),D2D1_COMBINE_MODE_EXCLUDE,nullptr,sink.get())) ||
+        FAILED(sink->Close())) {
+        Circle(x,y,r,Rgba(245,230,170));
+        return;
+    }
+    g_brush->SetColor(Rgba(245,230,170));
+    g_rt->FillGeometry(path.get(),g_brush);
+}
+// A cloud w wide, centred on (x, y).
+void Cloud(float x,float y,float w,const D2D1_COLOR_F& colour) {
+    y-=w*.03f;
+    FillRounded(D2D1::RectF(x-w*.46f,y-w*.02f,x+w*.46f,y+w*.22f),w*.12f,colour);
+    Circle(x-w*.21f,y+w*.02f,w*.2f,colour);
+    Circle(x+w*.05f,y-w*.08f,w*.27f,colour);
+    Circle(x+w*.3f,y+w*.04f,w*.17f,colour);
+}
+bool LightTheme() { return kFg.r+kFg.g+kFg.b<1.5f; }
+// The sky for a code in a box of side size, centred on (x, y).
+void Icon(int code,bool day,float x,float y,float size,bool onColour=false) {
+    const D2D1_COLOR_F white=!onColour && LightTheme()?Rgba(200,210,224):Rgba(242,246,252);
+    const D2D1_COLOR_F grey=!onColour && LightTheme()?Rgba(160,172,190):Rgba(205,214,228);
+    switch (const Kind kind=KindOf(code)) {
+        case Clear:
+            if (day) Sun(x,y,size*.24f);
+            else Moon(x,y,size*.32f);
+            return;
+        case Partly:
+            if (day) Sun(x+size*.16f,y-size*.14f,size*.18f);
+            else Moon(x+size*.16f,y-size*.14f,size*.22f);
+            Cloud(x-size*.06f,y+size*.12f,size*.72f,white);
+            return;
+        case Cloudy:
+            Cloud(x+size*.12f,y-size*.1f,size*.55f,grey);
+            Cloud(x-size*.04f,y+size*.08f,size*.8f,white);
+            return;
+        case Fog:
+            Cloud(x,y-size*.12f,size*.72f,white);
+            for (float dy:{.2f,.33f})
+                FillRounded(D2D1::RectF(x-size*.36f,y+size*(dy-.03f),x+size*.36f,y+size*(dy+.03f)),size*.03f,grey);
+            return;
+        default: {
+            Cloud(x,y-size*.14f,size*.76f,kind==Storm?grey:white);
+            const float top=y+size*.14f;
+            g_brush->SetColor(kind==Snow?white:kRain);
+            for (int i=-1;i<=1;++i) {
+                const float lx=x+i*size*.2f;
+                if (kind==Snow) Circle(lx,top+size*.1f,size*.05f,white);
+                else if (kind==Drizzle) Circle(lx,top+size*.1f,size*.035f,kRain);
+                else if (kind==Rain)
+                    g_rt->DrawLine(D2D1::Point2F(lx+size*.05f,top),D2D1::Point2F(lx-size*.03f,top+size*.2f),
+                                   g_brush,std::fmax(1.0f,size*.06f),g_round);
+            }
+            if (kind==Storm) {
+                winrt::com_ptr<ID2D1PathGeometry> bolt;
+                winrt::com_ptr<ID2D1GeometrySink> sink;
+                if (SUCCEEDED(g_d2d->CreatePathGeometry(bolt.put())) && SUCCEEDED(bolt->Open(sink.put()))) {
+                    auto p=[&](float u,float v){ return D2D1::Point2F(x+u*size,top+v*size); };
+                    sink->BeginFigure(p(.04f,-.04f),D2D1_FIGURE_BEGIN_FILLED);
+                    const D2D1_POINT_2F points[]={p(-.1f,.16f),p(0,.16f),p(-.06f,.32f),p(.12f,.08f),p(.02f,.08f),p(.08f,-.04f)};
+                    sink->AddLines(points,ARRAYSIZE(points));
+                    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                    if (SUCCEEDED(sink->Close())) {
+                        g_brush->SetColor(kBolt);
+                        g_rt->FillGeometry(bolt.get(),g_brush);
+                    }
+                }
+            }
+        }
+    }
+}
+
+String PlaceName() {
+    return g_place.ok?g_place.name:g_settings.weatherCity;
+}
+
+// The sky behind the tile (the "Sky background" setting): a gradient for day, night and clouds.
+void Sky(const D2D1_RECT_F& r,bool have) {
+    const Kind kind=have?KindOf(g_data.code):Cloudy;
+    const bool night=have && !g_data.isDay;
+    D2D1_COLOR_F top,bottom;
+    switch (kind) {
+        case Clear: case Partly:
+            if (night) {top=Rgba(12,22,48);bottom=Rgba(44,60,100);}
+            else {top=Rgba(36,118,214);bottom=Rgba(108,170,236);}
+            break;
+        case Storm: top=Rgba(38,43,56);bottom=Rgba(76,85,104); break;
+        case Drizzle: case Rain:
+            if (night) {top=Rgba(24,30,42);bottom=Rgba(52,62,80);}
+            else {top=Rgba(68,82,100);bottom=Rgba(112,128,148);}
+            break;
+        default:
+            if (night) {top=Rgba(28,36,50);bottom=Rgba(58,69,88);}
+            else {top=Rgba(96,116,140);bottom=Rgba(146,162,182);}
+    }
+    const float radius=Geo().tileRadius;
+    winrt::com_ptr<ID2D1GradientStopCollection> stops;
+    winrt::com_ptr<ID2D1LinearGradientBrush> brush;
+    const D2D1_GRADIENT_STOP points[]={{0,top},{1,bottom}};
+    if (SUCCEEDED(g_rt->CreateGradientStopCollection(points,2,stops.put())) &&
+        SUCCEEDED(g_rt->CreateLinearGradientBrush(
+            D2D1::LinearGradientBrushProperties(D2D1::Point2F(r.left,r.top),D2D1::Point2F(r.left,r.bottom)),
+            stops.get(),brush.put()))) {
+        g_rt->FillRoundedRectangle(D2D1::RoundedRect(r,radius,radius),brush.get());
+    } else FillRounded(r,radius,bottom);
+    if (g_hoverTile==kTileWeather) FillRounded(r,radius,Alpha(Rgba(255,255,255),.08f));
+}
+
+// Today's range as a gauge open at the bottom (270°): from the low on the left to the high on
+// the right, coloured cool to warm up to `at` (the temperature now) and grey after it.
+void Gauge(float cx,float cy,float radius,float thick,float at,bool sky) {
+    constexpr float kPi=3.14159265f,kFrom=.75f*kPi,kSweep=1.5f*kPi;
+    constexpr int kSteps=54;  // short pieces, each in its own colour (Direct2D has no conic gradient)
+    const D2D1_COLOR_F stops[]={Rgba(94,177,255),Rgba(48,209,88),Rgba(255,214,10),Rgba(255,159,10)};
+    auto colourAt=[&](float t) {
+        const float f=std::clamp(t,0.f,1.f)*(std::size(stops)-1);
+        const int i=std::min(int(f),int(std::size(stops))-2);
+        const float k=f-i;
+        const auto &a=stops[i],&b=stops[i+1];
+        return D2D1::ColorF(a.r+(b.r-a.r)*k,a.g+(b.g-a.g)*k,a.b+(b.b-a.b)*k,1);
+    };
+    auto point=[&](float t) {
+        const float angle=kFrom+kSweep*t;
+        return D2D1::Point2F(cx+radius*std::cos(angle),cy+radius*std::sin(angle));
+    };
+    const int lit=std::lround(std::clamp(at,0.f,1.f)*kSteps);
+    // The grey rest as one arc: its colour is see-through, so pieces would show where they overlap.
+    if (lit<kSteps) {
+        winrt::com_ptr<ID2D1PathGeometry> rest;
+        winrt::com_ptr<ID2D1GeometrySink> sink;
+        const float from=float(lit)/kSteps;
+        if (SUCCEEDED(g_d2d->CreatePathGeometry(rest.put())) && SUCCEEDED(rest->Open(sink.put()))) {
+            sink->BeginFigure(point(from),D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->AddArc(D2D1::ArcSegment(point(1),D2D1::SizeF(radius,radius),0,D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                                          kSweep*(1-from)>kPi?D2D1_ARC_SIZE_LARGE:D2D1_ARC_SIZE_SMALL));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            if (SUCCEEDED(sink->Close())) {
+                g_brush->SetColor(sky?Alpha(Rgba(255,255,255),.28f):kTrack);
+                g_rt->DrawGeometry(rest.get(),g_brush,thick,g_round);
+            }
+        }
+    }
+    for (int i=0;i<lit;++i) {
+        g_brush->SetColor(colourAt((i+.5f)/kSteps));
+        g_rt->DrawLine(point(float(i)/kSteps),point(float(i+1)/kSteps),g_brush,thick,g_round);
+    }
+}
+
+// Three formats, each with or without the sky behind it:
+// Mini (square, like the music's): the gauge of today's range with the icon and the temperature
+// inside. Compact: that gauge round the icon on the left; the temperature and the city on the
+// right. Large: the city over a big temperature on the left; the icon and today's low, a
+// cool-to-warm bar and the high on the right.
+void DrawTile(const D2D1_RECT_F& r) {
+    const float h=r.bottom-r.top,w=r.right-r.left;
+    const bool have=g_have && g_data.code>=0;
+    const bool sky=g_settings.weatherBackground;
+    if (sky) Sky(r,have);
+    const D2D1_COLOR_F ink=sky?Rgba(255,255,255):kFg;
+    const D2D1_COLOR_F soft=sky?Alpha(Rgba(255,255,255),.78f):kDim;
+    const int code=have?g_data.code:3;
+    const bool day=!have || g_data.isDay;
+    const String temp=have?Degrees(g_data.temp):L"--°";
+    const String place=g_settings.weatherCity.empty()?String(Tr(L"Choose a city",L"Escolhe a cidade")):PlaceName();
+    const bool range=have && !g_data.days.empty() && g_data.days[0].max-g_data.days[0].min>=1;
+    const float at=range?float(std::clamp((g_data.temp-g_data.days[0].min)/
+                                           (g_data.days[0].max-g_data.days[0].min),0.0,1.0)):0;
+    const float thick=std::fmax(2.0f,h*.065f);
+    // The left square of Compact and Large: the gauge round the icon, or a bigger icon alone.
+    auto badge=[&](float cx,float cy) {
+        if (!range) {Icon(code,day,cx,cy,h*.56f,sky);return;}
+        Gauge(cx,cy,h*.37f,thick,at,sky);
+        Icon(code,day,cx,cy-h*.02f,h*.36f,sky);
+    };
+    if (g_settings.weatherFormat==Settings::WeatherMini) {
+        // Without today's range, the icon and the number alone (the first Mini).
+        if (!range) {
+            Icon(code,day,r.left+w/2,r.top+h*.36f,h*.5f,sky);
+            Text degrees;
+            MakeText(degrees,temp,std::round(h*.27f),600,std::fmax(1.0f,w-h*.1f),kTabular);
+            PaintText(degrees,r.left+(w-degrees.width)/2,InLine(r.top+h*.6f,h*.32f,degrees),ink);
+            return;
+        }
+        // The gauge round the inside of the tile; inside, the icon and the number.
+        const float cx=r.left+w/2,cy=r.top+h*.5f,radius=h*.37f;
+        Gauge(cx,cy,radius,thick,at,sky);
+        Icon(code,day,cx,cy-h*.05f,h*.3f,sky);
+        Text degrees;
+        MakeText(degrees,temp,std::round(h*.19f),600,std::fmax(1.0f,radius*1.6f),kTabular);
+        PaintText(degrees,cx-degrees.width/2,InLine(cy+h*.13f,h*.22f,degrees),ink);
+        return;
+    }
+    if (g_settings.weatherFormat==Settings::WeatherCompact) {
+        // The gauge round the icon on the left; the temperature over the city, as one block
+        // centred on the tile, on the right.
+        const float cy=r.top+h*.5f;
+        badge(r.left+h*.5f,cy);
+        const float x=r.left+h*1.02f;  // the text starts just past the gauge
+        const float maxW=std::fmax(1.0f,r.right-h*.18f-x);
+        Text degrees,city;
+        MakeText(degrees,temp,std::round(h*.36f),600,maxW,kTabular);
+        MakeText(city,place,std::round(h*.18f),500,maxW);
+        const float top=cy-(h*.42f+h*.24f)/2;
+        PaintText(degrees,x,InLine(top,h*.42f,degrees),ink);
+        PaintText(city,x,InLine(top+h*.42f,h*.24f,city),soft);
+        return;
+    }
+    // Large (after a reference picture, 23 Dec 2026): the city over a big thin temperature on the
+    // left; the icon at the top right and, under it, today's low, a cool-to-warm bar and the high.
+    const float pad=h*.2f,right=r.right-pad;
+    const float iconSize=h*.38f;
+    Icon(code,day,right-iconSize/2,r.top+h*.3f,iconSize,sky);
+    float column=iconSize;
+    if (range) {
+        Text low,high;
+        MakeText(low,Degrees(g_data.days[0].min),std::round(h*.16f),600,0,kTabular);
+        MakeText(high,Degrees(g_data.days[0].max),std::round(h*.16f),600,0,kTabular);
+        const float mid=r.top+h*.74f,line=std::fmax(2.0f,std::round(h*.06f)),barW=std::round(h*.5f);
+        const float gapX=h*.08f,hx=right-high.width,bl=hx-gapX-barW,lx=bl-gapX-low.width;
+        PaintText(high,hx,InLine(mid-h*.13f,h*.26f,high),ink);
+        PaintText(low,lx,InLine(mid-h*.13f,h*.26f,low),ink);
+        const D2D1_RECT_F bar{bl,mid-line/2,bl+barW,mid+line/2};
+        winrt::com_ptr<ID2D1GradientStopCollection> stops;
+        winrt::com_ptr<ID2D1LinearGradientBrush> warm;
+        const D2D1_GRADIENT_STOP points[]={{0,Rgba(94,177,255)},{.55f,Rgba(255,214,10)},{1,Rgba(255,105,40)}};
+        if (SUCCEEDED(g_rt->CreateGradientStopCollection(points,3,stops.put())) &&
+            SUCCEEDED(g_rt->CreateLinearGradientBrush(
+                D2D1::LinearGradientBrushProperties(D2D1::Point2F(bar.left,mid),D2D1::Point2F(bar.right,mid)),
+                stops.get(),warm.put()))) {
+            g_rt->FillRoundedRectangle(D2D1::RoundedRect(bar,line/2,line/2),warm.get());
+        } else FillRounded(bar,line/2,soft);
+        column=std::fmax(column,right-lx);
+    }
+    const float x=r.left+pad,maxW=std::fmax(1.0f,right-column-h*.12f-x);
+    Text city,degrees;
+    MakeText(city,place,std::round(h*.19f),500,maxW);
+    MakeText(degrees,temp,std::round(h*.46f),300,maxW,kTabular);
+    PaintText(city,x,InLine(r.top+h*.08f,h*.3f,city),ink);
+    PaintText(degrees,x,InLine(r.top+h*.36f,h*.58f,degrees),ink);
+}
+
+// The panel: now, and the coming days.
+float PaintPanel(bool draw,float left,float top,float width) {
+    const float s=Geo().scale;
+    const float x=left+16*s,w=width-32*s;
+    float y=top+16*s;
+    auto label=[&](const String& text,float l,float t,float maxW,float lineH,float px,
+                   const D2D1_COLOR_F& colour,int weight=400,bool right=false) {
+        if (!draw) return;
+        Text layout;
+        MakeText(layout,text,px*s,weight,std::fmax(1.0f,maxW),kTabular);
+        PaintText(layout,right?l+maxW-layout.width:l,InLine(t,lineH,layout),colour);
+    };
+    const bool city=!g_settings.weatherCity.empty();
+    label(city?PlaceName():String(Tr(L"Weather",L"Tempo")),x+2*s,y,w-44*s,22*s,15,kFg,600);
+    String sub;
+    if (!g_error.empty()) sub=g_error;
+    else if (g_loading) sub=Tr(L"Updating…",L"A atualizar…");
+    else if (g_have) {
+        std::wstring period;
+        sub=String(Tr(L"Updated at ",L"Atualizado às "))+HourMinute(g_updated,&period);
+        if (!period.empty()) sub+=L" "+period;
+    }
+    label(sub,x+2*s,y+22*s,w-44*s,18*s,11.5f,g_error.empty()?kDim:Rgba(255,105,97));
+    if (city && draw) {
+        auto rect=D2D1::RectF(x+w-30*s,y+5*s,x+w,y+35*s);
+        AddHit(rect,kHitReload);
+        FillRounded(rect,15*s,g_panelHover==kHitReload?Alpha(kFg,.13f):kInput);
+        cal::Symbol(0xE72C,x+w-15*s,y+20*s,14*s,g_loading?kDim:kFg);
+    }
+    y+=52*s;
+    if (!city || !g_have) {
+        Text help;
+        MakeText(help,!city?Tr(L"Type your city in the mod's settings in Windhawk: Weather › City.",
+                               L"Escreve a tua cidade nas definições do mod no Windhawk: Tempo › Cidade."):
+                      g_loading?Tr(L"Reading the weather…",L"A ler o tempo…"):
+                      Tr(L"No weather yet. Try again with the round button.",L"Ainda sem tempo. Tenta de novo com o botão redondo."),
+                 12*s,400,w-32*s,kWrap|kCentered);
+        const float cardH=help.height+36*s;
+        if (draw) {
+            FillRounded({x,y,x+w,y+cardH},14*s,kInput);
+            PaintText(help,x+16*s,y+18*s,kDim);
+        }
+        return y+cardH+16*s-top;
+    }
+    // Now: the icon, the temperature, the sky in words, today's high and low.
+    const float nowH=84*s;
+    if (draw) {
+        FillRounded({x,y,x+w,y+nowH},14*s,kInput);
+        Icon(g_data.code,g_data.isDay,x+44*s,y+nowH/2,58*s);
+        Text degrees;
+        MakeText(degrees,Degrees(g_data.temp),34*s,300,0,kTabular);
+        PaintText(degrees,x+84*s,InLine(y,nowH,degrees),kFg);
+        const float tx=x+92*s+degrees.width,tw=x+w-14*s-tx;
+        label(Describe(g_data.code),tx,y+20*s,tw,22*s,12.5f,kFg,600);
+        if (!g_data.days.empty()) {
+            label(String(Tr(L"High ",L"Máx. "))+Degrees(g_data.days[0].max)+L" · "+Tr(L"Low ",L"Mín. ")+
+                  Degrees(g_data.days[0].min),tx,y+42*s,tw,20*s,11.5f,kDim);
+        }
+    }
+    y+=nowH+10*s;
+    if (g_data.days.empty()) return y+6*s-top;
+    label(Tr(L"Next days",L"Próximos dias"),x+2*s,y,w,20*s,12,kDim,600);
+    y+=26*s;
+    const float rowH=40*s;
+    const float cardH=rowH*g_data.days.size();
+    if (draw) FillRounded({x,y,x+w,y+cardH},14*s,kInput);
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    const int64_t today=cal::DaysFromCivil(now.wYear,now.wMonth,now.wDay);
+    for (size_t i=0;i<g_data.days.size();++i) {
+        const Day& d=g_data.days[i];
+        const float ry=y+i*rowH;
+        if (i && draw) FillRounded({x+12*s,ry,x+w-12*s,ry+std::fmax(1.0f,s)},0,Alpha(kFg,.07f));
+        String name;
+        if (d.day==today) name=Tr(L"Today",L"Hoje");
+        else if (d.day==today+1) name=Tr(L"Tomorrow",L"Amanhã");
+        else {
+            int yy,mm,dd;
+            cal::CivilFromDays(d.day,yy,mm,dd);
+            SYSTEMTIME st{};
+            st.wYear=WORD(yy);st.wMonth=WORD(mm);st.wDay=WORD(dd);
+            WCHAR weekday[32]=L"";
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT,0,&st,L"dddd",weekday,ARRAYSIZE(weekday),nullptr);
+            name=weekday;
+            if (!name.empty()) name[0]=towupper(name[0]);
+        }
+        label(name,x+14*s,ry,w*.45f,rowH,12.5f,kFg,d.day==today?600:400);
+        if (draw) Icon(d.code,true,x+w*.55f,ry+rowH/2,24*s);
+        label(Degrees(d.min),x+w-96*s,ry,40*s,rowH,12,kDim,400,true);
+        label(Degrees(d.max),x+w-52*s,ry,38*s,rowH,12,kFg,600,true);
+    }
+    y+=cardH;
+    return y+16*s-top;
+}
+
+void OnAction(int id) {
+    if (id==kHitReload) {
+        Refresh(true);
+        RedrawPanel();
+    }
+}
+
+} // namespace wx
+
+
+// How long ago a notification came, short: "now", "5 min", "2 h", "3 d".
+String NoticeAge(int64_t created) {
+    const int64_t minutes=(FileTimeNow()-created)/600000000LL;
+    if (minutes<1) return Tr(L"now",L"agora");
+    if (minutes<60) return std::to_wstring(minutes)+L" min";
+    if (minutes<24*60) return std::to_wstring(minutes/60)+L" h";
+    return std::to_wstring(minutes/(24*60))+L" d";
+}
 float PaintControls(bool draw,float left,float top,float width) {
     const float s=Geo().scale, x=left+16*s, w=width-32*s;
     float y=top+14*s;
@@ -7405,17 +9881,17 @@ float PaintControls(bool draw,float left,float top,float width) {
     if (g_page==Page::Tray) {
         const int slots=PageSize(Page::Tray);
         const int total=int(g_model.rows.size()),shown=std::min(slots,total-g_offset);
+        // The same header as the Command Center's: the title, and a round button to read them again.
         if (draw) {
-            FillRounded({x,y,x+28*s,y+28*s},8*s,Alpha(accent,.16f));
-            ControlGlyph(TrayButton,{x+14*s,y+14*s},15*s,accent);
-            auto refresh=D2D1::RectF(x+w-28*s,y,x+w,y+28*s);
+            auto refresh=D2D1::RectF(x+w-30*s,y,x+w,y+30*s);
             AddHit(refresh,ReloadHit);
-            FillRounded(refresh,8*s,g_panelHover==ReloadHit?kHoverFill:kInput);
-            symbol(0xE72C,x+w-14*s,y+14*s,14,kFg);
+            FillRounded(refresh,15*s,g_panelHover==ReloadHit?Alpha(kFg,.13f):kInput);
+            symbol(0xE72C,x+w-15*s,y+15*s,16,kFg);
         }
-        label(Tr(L"Tray icons",L"Ícones ocultos"),x+36*s,y,w-68*s,28*s,13,kFg,600);
-        y+=38*s;
+        label(Tr(L"Tray icons",L"Ícones ocultos"),x+2*s,y,w-40*s,30*s,15,kFg,600);
+        y+=42*s;
         float cell=w/5;
+        if (draw && shown>0) FillRounded({x,y,x+w,y+((shown+4)/5)*cell},14*s,kInput);
         for (int j=0;j<shown && draw;j++) {
             auto& item=g_model.rows[g_offset+j];
             float cx=x+(j%5+.5f)*cell,cy=y+(j/5+.5f)*cell;
@@ -7455,9 +9931,10 @@ float PaintControls(bool draw,float left,float top,float width) {
     }
     bool home=g_page==Page::Home, editor=g_page==Page::Editor, notes=g_page==Page::Notices;
     bool sub=g_control==CenterButton && !home;
-    PCWSTR title=editor?Tr(L"Widgets",L"Widgets"):notes?Tr(L"Notifications",L"Notificações"):
+    PCWSTR title=editor?Tr(L"Customize",L"Personalizar"):notes?Tr(L"Notifications",L"Notificações"):
         g_page==Page::Wifi?L"Wi-Fi":g_page==Page::Bluetooth?L"Bluetooth":
         g_page==Page::Power?Tr(L"Battery & power",L"Bateria e energia"):
+        g_page==Page::Session?Tr(L"Shut down or restart",L"Desligar ou reiniciar"):
         g_page==Page::Outputs?Tr(L"Audio output",L"Saída de som"):Tr(L"Command Center",L"Centro de Controlo");
     auto round=[&](int id,float l,WCHAR glyph) {  // a small round button in the header
         if (!draw) return;
@@ -7477,12 +9954,16 @@ float PaintControls(bool draw,float left,float top,float width) {
         FillRounded({x,y,x+30*s,y+30*s},15*s,g_panelHover==BackHit?Alpha(kFg,.13f):kInput);
         label(L"‹",x+10*s,y,19*s,27*s,21,kFg);
     }
-    label(title,x+(sub?40:2)*s,y,w-(sub?90:110)*s,30*s,15,kFg,600);
+    // Home's header: the title, then the battery, the power button and Edit on the right.
+    const bool percent=HasBattery() && ChargeKnown();
+    const float power=g_center.power==PowerSmall?36:0;  // the small power button, beside Edit
+    const float reserved=home?42+power+(g_powerValid?(percent?76:36):0):sub?90:110;
+    label(title,x+(sub?40:2)*s,y,w-reserved*s,30*s,15,kFg,600);
     if (home) {
         round(EditHit,x+w-30*s,0xE70F);
+        if (power) round(SessionHit,x+w-66*s,0xE7E8);
         if (draw && g_powerValid) {
-            const bool percent=HasBattery() && ChargeKnown();
-            auto r=D2D1::RectF(x+w-(percent?106:66)*s,y,x+w-36*s,y+30*s);
+            auto r=D2D1::RectF(x+w-(power+(percent?106:66))*s,y,x+w-(power+36)*s,y+30*s);
             AddHit(r,PowerHit);
             FillRounded(r,15*s,g_panelHover==PowerHit?Alpha(kFg,.13f):kInput);
             ControlGlyph(BatteryButton,{r.left+17*s,y+15*s},15*s,
@@ -7490,6 +9971,10 @@ float PaintControls(bool draw,float left,float top,float width) {
             if (percent) label(std::to_wstring(g_power.BatteryLifePercent)+L"%",r.left+31*s,y,38*s,30*s,12,kFg);
         }
     } else if (editor) round(ResetHit,x+w-30*s,0xE7A7);
+    else if (notes) {  // Windows' own panel, and clearing every notification
+        round(NativeNoticesHit,x+w-30*s,0xE8A7);
+        if (!g_model.rows.empty()) round(ClearHit,x+w-66*s,0xE74D);
+    }
     else if (radioPage && radio>=0 && draw) {
         AddHit({x+w-44*s,y,x+w,y+30*s},g_page==Page::Wifi?WifiToggle:BtToggle);
         toggle(x+w-2*s,y+15*s,radio==1);
@@ -7497,10 +9982,13 @@ float PaintControls(bool draw,float left,float top,float width) {
     y+=42*s;
     if (editor) {
         // Click shows or hides, dragging reorders; every change is applied and saved at once.
-        PCWSTR widgets[]={Tr(L"Clock",L"Relógio"),Tr(L"Controls",L"Controlos"),Tr(L"Music",L"Música")};
+        PCWSTR widgets[]={Tr(L"Clock",L"Relógio"),Tr(L"Controls",L"Controlos"),Tr(L"Music",L"Música"),
+            Tr(L"Calendar",L"Calendário"),Tr(L"Weather",L"Tempo")};
         PCWSTR controls[]={Tr(L"Command Center",L"Centro de Controlo"),L"Volume",Tr(L"Battery",L"Bateria"),
             Tr(L"Notifications",L"Notificações"),Tr(L"Tray icons",L"Ícones ocultos")};
-        for (int i=0;i<3;i++) {
+        label(L"Widgets",x+2*s,y,w,20*s,12,kDim,600);
+        y+=26*s;
+        for (int i=0;i<kWidgets;i++) {
             const int key=g_edit.order[i];
             const bool on=!(g_edit.mask&(1<<key));
             if (draw) {
@@ -7508,25 +9996,34 @@ float PaintControls(bool draw,float left,float top,float width) {
                 FillRounded(r,11*s,g_dragRow>=0 && g_insert==i?Alpha(accent,.28f):
                             g_panelHover==DragBase+i?kHoverFill:kInput);
                 AddHit(r,DragBase+i);
-                label(widgets[key],x+14*s,y,w-70*s,38*s,12.5f,on?kFg:kDim);
+                // The grip (two columns of three dots) says the row can be dragged.
+                const bool held=g_dragRow==i;
+                const auto grip=held || g_panelHover==DragBase+i?kDim:kFaint;
+                for (int col=0;col<2;++col) for (int dot=0;dot<3;++dot) {
+                    const float cx=x+13*s+col*5*s,cy=y+19*s+(dot-1)*5*s;
+                    FillRounded({cx-1.3f*s,cy-1.3f*s,cx+1.3f*s,cy+1.3f*s},1.3f*s,grip);
+                }
+                label(widgets[key],x+30*s,y,w-86*s,38*s,12.5f,on?kFg:kDim);
                 toggle(x+w-12*s,y+19*s,on);
             }
             y+=43*s;
         }
         y+=5*s;
+        label(Tr(L"Control buttons",L"Botões dos controlos"),x+2*s,y,w,20*s,12,kDim,600);
+        y+=26*s;
         const float cell=(w-32*s)/5;
         String hint=Tr(L"Click to show or hide · drag to reorder",L"Clica para mostrar · arrasta para ordenar");
-        if (g_panelHover==ResetHit) hint=Tr(L"Back to the mod's settings",L"Voltar às opções do mod");
+        if (g_panelHover==ResetHit) hint=Tr(L"Back to the defaults",L"Repor de origem");
         for (int i=0;i<5;i++) {
             const int key=g_edit.buttons[i];
             const bool on=i<g_edit.count;
-            const int id=(on?DragBase:ToggleBase)+3+i;
+            const int id=(on?DragBase:ToggleBase)+kWidgets+i;
             if (g_panelHover==id) hint=controls[key];
             if (!draw) continue;
             const float l=x+i*(cell+8*s);
             auto r=D2D1::RectF(l,y,l+cell,y+44*s);
             AddHit(r,id);
-            if (g_dragRow>=0 && g_insert==3+i) FillRounded(r,12*s,Alpha(accent,.45f));
+            if (g_dragRow>=0 && g_insert==kWidgets+i) FillRounded(r,12*s,Alpha(accent,.45f));
             else if (on) FillRounded(r,12*s,Alpha(accent,g_panelHover==id?.34f:.24f));
             else {
                 if (g_panelHover==id) FillRounded(r,12*s,kInput);
@@ -7534,25 +10031,90 @@ float PaintControls(bool draw,float left,float top,float width) {
             }
             ControlGlyph(key,{l+cell/2,y+22*s},18*s,on?kFg:kFaint);
         }
-        y+=50*s;
+        y+=56*s;
+        // The Command Center: a click shows or hides a round button; then where the power button goes.
+        label(Tr(L"Command Center",L"Centro de Controlo"),x+2*s,y,w,20*s,12,kDim,600);
+        y+=26*s;
+        constexpr WCHAR glyphs[kCenterItems]={0xE701,0xE702,0xE708,0xE7F4,0xE8C6,0xE713,0xE9D9,0xE8B7,0xE839};
+        PCWSTR names[kCenterItems]={L"Wi-Fi",L"Bluetooth",Tr(L"Quiet",L"Silêncio"),Tr(L"Screen on",L"Ecrã ligado"),
+            Tr(L"Screenshot",L"Captura de ecrã"),Tr(L"Settings",L"Definições"),
+            Tr(L"Task Manager",L"Gestor de Tarefas"),Tr(L"File Explorer",L"Explorador de Ficheiros"),
+            Tr(L"Ethernet cable (only on PCs with one)",L"Cabo de rede (só em PCs com cabo)")};
+        const float chip=(w-24*s)/4;
+        for (int i=0;i<kCenterItems;i++) {
+            const int id=CenterBase+i;
+            const bool on=(g_center.mask&(1<<i))!=0;
+            if (g_panelHover==id) hint=names[i];
+            if (!draw) continue;
+            const float l=x+(i%4)*(chip+8*s),t=y+(i/4)*50*s;
+            auto r=D2D1::RectF(l,t,l+chip,t+44*s);
+            AddHit(r,id);
+            if (on) FillRounded(r,12*s,Alpha(accent,g_panelHover==id?.34f:.24f));
+            else {
+                if (g_panelHover==id) FillRounded(r,12*s,kInput);
+                StrokeRounded(r,12*s,kTrack);
+            }
+            symbol(glyphs[i],l+chip/2,t+22*s,16,on?kFg:kFaint);
+        }
+        y+=((kCenterItems+3)/4)*50*s+6*s;
+        label(Tr(L"Power button",L"Botão de energia"),x+2*s,y,w,20*s,12,kDim,600);
+        y+=26*s;
+        // A choice of a few: the chosen one in the accent.
+        auto segments=[&](int base,std::initializer_list<PCWSTR> names,int chosen) {
+            const float seg=w/names.size();
+            if (draw) FillRounded({x,y,x+w,y+32*s},16*s,kInput);
+            int m=0;
+            for (PCWSTR name:names) {
+                const int id=base+m;
+                const float l=x+m*seg;
+                if (draw) {
+                    auto r=D2D1::RectF(l+3*s,y+3*s,l+seg-3*s,y+29*s);
+                    AddHit(r,id);
+                    if (chosen==m) FillRounded(r,13*s,accent);
+                    else if (g_panelHover==id) FillRounded(r,13*s,kHoverFill);
+                    Text text;
+                    MakeText(text,name,11*s,600,seg-10*s);
+                    PaintText(text,l+(seg-text.width)/2,InLine(y,32*s,text),chosen==m?kOnAccent:kFg);
+                }
+                ++m;
+            }
+            y+=42*s;
+        };
+        segments(PowerModeBase,{Tr(L"Small, at the top",L"Pequeno, no topo"),Tr(L"Large",L"Grande"),
+                 Tr(L"Hidden",L"Escondido")},g_center.power);
+        label(Tr(L"Battery",L"Bateria"),x+2*s,y,w,20*s,12,kDim,600);
+        y+=26*s;
+        segments(BatteryLookBase,{Tr(L"Icon",L"Ícone"),Tr(L"Percentage",L"Percentagem")},g_batteryLook);
         if (!g_model.info.empty()) hint=g_model.info;
         if (draw) {
             Text text;
             MakeText(text,hint,11.5f*s,500,w);
             PaintText(text,x+(w-text.width)/2,InLine(y,20*s,text),kDim);
         }
-        return y+30*s-top;
+        y+=30*s;
+        // The rest of the settings live in Windhawk: a plain text link, underlined on hover.
+        if (draw) {
+            const bool hover=g_panelHover==WindhawkHit;
+            Text link;
+            MakeText(link,Tr(L"Open Windhawk",L"Abrir Windhawk"),12*s,600,w);
+            const float l=x+(w-link.width)/2,t=InLine(y,22*s,link);
+            AddHit({l-8*s,y,l+link.width+8*s,y+24*s},WindhawkHit);
+            PaintText(link,l,t,hover?kFg:kDim);
+            if (hover) FillRounded({l,t+link.height+1*s,l+link.width,t+link.height+2*s},.5f*s,kFg);
+        }
+        return y+34*s-top;
     }
     if ((g_pending && !home && g_model.rows.empty()) || !g_model.info.empty()) {
         label(g_pending?Tr(L"Updating…",L"A atualizar…"):g_model.info,x,y,w,18*s,11.5f,kDim);
         y+=23*s;
     }
     if (home) {
-        const float col=w/4;
+        const float col=w/4,top0=y;
         // A round switch with its name under it. detail: what the name opens (0 = same as the circle).
+        // Four to a row, in the order the editor lists them.
         auto round4=[&](int i,int id,int detail,const String& name,int state,WCHAR glyph) {
             if (!draw) return;
-            const float cx=x+col*(i+.5f);
+            const float cx=x+col*(i%4+.5f),y=top0+(i/4)*80*s;
             const bool on=state==1;
             if (state>=0 || detail) AddHit({cx-23*s,y,cx+23*s,y+46*s},state>=0?id:detail);
             AddHit({cx-col/2,y+46*s,cx+col/2,y+70*s},detail?detail:id);
@@ -7566,11 +10128,26 @@ float PaintControls(bool draw,float left,float top,float width) {
             PaintText(text,l,InLine(y+48*s,20*s,text),colour);
             if (detail) label(L"›",l+text.width+3*s,y+47*s,9*s,19*s,13,colour);
         };
-        round4(0,WifiToggle,WifiHit,L"Wi-Fi",g_model.wifi,0xE701);
-        round4(1,BtToggle,BluetoothHit,L"Bluetooth",g_model.bluetooth,0xE702);
-        round4(2,QuietHit,0,Tr(L"Quiet",L"Silêncio"),g_model.quiet,0xE708);
-        round4(3,AwakeHit,0,Tr(L"Awake",L"Acordado"),g_keepAwake,0xE7E8);
-        y+=80*s;
+        int shown=0;
+        for (int item=0;item<kCenterItems;++item) {
+            if (!(g_center.mask&(1<<item))) continue;
+            switch (item) {
+                case CenterWifi: round4(shown++,WifiToggle,WifiHit,L"Wi-Fi",g_model.wifi,0xE701); break;
+                case CenterBluetooth: round4(shown++,BtToggle,BluetoothHit,L"Bluetooth",g_model.bluetooth,0xE702); break;
+                case CenterQuiet: round4(shown++,QuietHit,0,Tr(L"Quiet",L"Silêncio"),g_model.quiet,0xE708); break;
+                case CenterScreen: round4(shown++,AwakeHit,0,Tr(L"Screen on",L"Ecrã ligado"),g_keepAwake,0xE7F4); break;
+                case CenterCable:  // lit while plugged in; not shown on PCs without a wired adapter
+                    if (g_model.wired<0 && !g_pending) break;
+                    round4(shown++,CableHit,0,Tr(L"Ethernet",L"Cabo"),std::max(0,g_model.wired),0xE839);
+                    break;
+                default: {
+                    const auto& cut=kCenterShortcuts[item-CenterSnip];
+                    round4(shown++,cut.hit,0,Tr(cut.en,cut.pt),0,cut.glyph);
+                }
+            }
+        }
+        if (g_center.power==PowerLarge) round4(shown++,SessionHit,0,Tr(L"Power",L"Energia"),0,0xE7E8);
+        y+=((shown+3)/4)*80*s;
         // Volume and brightness: one card, one line each. No brightness line when it cannot change.
         const int b=g_model.brightness;
         const bool light=b>=0 || g_pending;
@@ -7606,7 +10183,7 @@ float PaintControls(bool draw,float left,float top,float width) {
         return y+16*s-top;
     }
     if (g_page==Page::Outputs) {
-        if (draw) FillRounded({x,y,x+w,y+(g_audioReady?65:34)*s},12*s,kInput);
+        if (draw) FillRounded({x,y,x+w,y+(g_audioReady?65:34)*s},14*s,kInput);
         y+=7*s;
         label(g_audioReady?g_outputName:Tr(L"No audio output",L"Sem saída de áudio"),x+12*s,y,w-78*s,20*s,12,kFg);
         if (g_audioReady) {
@@ -7629,83 +10206,128 @@ float PaintControls(bool draw,float left,float top,float width) {
         y+=35*s;
     }
     if (g_page==Page::Power) {
-        label(BatteryText(),x,y,w,22*s,13,kFg);
-        y+=27*s;
-        label(Tr(L"Power plans",L"Planos de energia"),x,y,w,22*s,12,kDim);
+        if (draw) {
+            FillRounded({x,y,x+w,y+40*s},14*s,kInput);
+            ControlGlyph(BatteryButton,{x+22*s,y+20*s},16*s,
+                         HasBattery() && (g_power.BatteryFlag&8)?Rgba(48,209,88):kFg);
+        }
+        label(BatteryText(),x+44*s,y,w-56*s,40*s,12.5f,kFg);
+        y+=50*s;
+        label(Tr(L"Power plans",L"Planos de energia"),x+2*s,y,w,20*s,12,kDim,600);
         y+=26*s;
     }
     int total=int(g_model.rows.size());
-    if (notes) {
-        bool dual=total || g_model.consent;
-        float half=(w-8*s)/2;
-        button(NativeNoticesHit,Tr(L"Windows panel",L"Painel do Windows"),x,y,dual?half:w);
-        if (dual) button(total?ClearHit:ConsentHit,total?Tr(L"Clear all",L"Limpar tudo"):
-            Tr(L"Allow access",L"Autorizar"),x+half+8*s,y,half);
+    if (notes && g_model.consent) {
+        button(ConsentHit,Tr(L"Allow access",L"Autorizar"),x,y,w);
         y+=46*s;
     }
     if (!total && !g_pending && g_model.info.empty()) {
-        label(notes?Tr(L"You're all caught up",L"Não há notificações novas"):
-              radioPage && radio==0?Tr(L"Turned off",L"Desligado"):
-              Tr(L"No items",L"Sem elementos"),x,y,w,28*s,13,kDim);
-        y+=32*s;
+        if (draw) FillRounded({x,y,x+w,y+(notes?64:40)*s},14*s,kInput);
+        if (notes) symbol(0xEA8F,x+w/2,y+20*s,16,kFaint);
+        Text text;
+        MakeText(text,notes?Tr(L"You're all caught up",L"Não há notificações novas"):
+                 radioPage && radio==0?Tr(L"Turned off",L"Desligado"):Tr(L"No items",L"Sem elementos"),12*s,500,w-24*s);
+        if (draw) PaintText(text,x+(w-text.width)/2,InLine(y+(notes?32:0)*s,(notes?28:40)*s,text),kDim);
+        y+=(notes?74:50)*s;
     }
-    int pageSize=PageSize(g_page);
-    for (int i=g_offset;i<std::min(total,g_offset+pageSize);++i) {
-        auto& item=g_model.rows[i];
-        int j=i-g_offset;
-        if (notes && (!j || item.key!=g_model.rows[i-1].key || item.name!=g_model.rows[i-1].name)) {
+    const int pageSize=PageSize(g_page),end=std::min(total,g_offset+pageSize);
+    auto separator=[&](float at) {
+        if (draw) FillRounded({x+12*s,at,x+w-12*s,at+std::max(1.0f,s)},0,Alpha(kFg,.07f));
+    };
+    if (notes) {
+        // One card per app: its icon, name and "Clear", then its notifications (newest first).
+        auto sameGroup=[&](int a,int b){
+            return g_model.rows[a].key==g_model.rows[b].key && g_model.rows[a].name==g_model.rows[b].name;
+        };
+        const float head=34*s,itemH=56*s;
+        for (int i=g_offset;i<end;) {
+            int last=i+1;
+            while (last<end && sameGroup(i,last)) ++last;
+            const auto& first=g_model.rows[i];
+            const int j0=i-g_offset;
+            const float cardH=head+(last-i)*itemH+4*s;
             if (draw) {
-                auto app=PlayerApp(item.key);
-                if (auto icon=IconFor(app,int(18*s)))
-                    g_rt->DrawBitmap(icon,{x,y+5*s,x+18*s,y+23*s});
-                else ControlGlyph(NoticesButton,{x+9*s,y+14*s},15*s,accent);
-                AddHit({x+w-54*s,y,x+w,y+28*s},GroupBase+j);
+                FillRounded({x,y,x+w,y+cardH},14*s,kInput);
+                auto app=PlayerApp(first.key);
+                if (auto icon=IconFor(app,int(16*s))) g_rt->DrawBitmap(icon,{x+12*s,y+9*s,x+28*s,y+25*s});
+                else ControlGlyph(NoticesButton,{x+20*s,y+17*s},14*s,accent);
+                AddHit({x+w-64*s,y,x+w,y+head},GroupBase+j0);
             }
-            label(item.name,x+24*s,y,w-80*s,28*s,12,kFg,600);
-            label(Tr(L"Clear",L"Limpar"),x+w-50*s,y,50*s,28*s,11,kDim);
-            y+=29*s;
-        }
-        float h=notes?54*s:item.detail.empty()?36*s:46*s;
-        if (draw) {
-            auto r=D2D1::RectF(x,y,x+w,y+h);
-            FillRounded(r,10*s,item.active?Alpha(accent,.2f):g_panelHover==RowBase+j?kHoverFill:kInput);
-            if (notes) {
-                AddHit({r.right-35*s,y,r.right,r.bottom},RemoveBase+j);
-                label(L"×",r.right-25*s,y,22*s,h,16,kDim);
-            }
-            AddHit(r,RowBase+j);
-            if (notes) {
+            label(first.name,x+36*s,y+2*s,w-110*s,head-2*s,12,kFg,600);
+            label(Tr(L"Clear",L"Limpar"),x+w-56*s,y+2*s,48*s,head-2*s,11.5f,
+                  g_panelHover==GroupBase+j0?kFg:kDim);
+            float iy=y+head;
+            for (int k=i;k<last;++k,iy+=itemH) {
+                const auto& item=g_model.rows[k];
+                const int j=k-g_offset;
+                const bool hover=g_panelHover==RowBase+j || g_panelHover==RemoveBase+j;
+                separator(iy);
+                if (!draw) continue;
+                auto r=D2D1::RectF(x+4*s,iy+3*s,x+w-4*s,iy+itemH-1*s);
+                if (hover) FillRounded(r,10*s,kHoverFill);
+                AddHit(r,RowBase+j);
+                const float inset=photos::Draw(item,x+12*s,iy+11*s,34*s,false)?42*s:0;
                 auto split=item.detail.find(L" · ");
-                float inset=photos::Draw(item,x+9*s,y+10*s,34*s,false)?43*s:0;
-                label(item.detail.substr(0,split),x+11*s+inset,y+4*s,w-49*s-inset,22*s,12,kFg,600);
-                if (split!=String::npos) label(item.detail.substr(split+3),x+11*s+inset,y+25*s,w-49*s-inset,21*s,11.5f,kDim);
-            } else {
+                const float tx=x+12*s+inset,tw=w-70*s-inset;
+                label(item.detail.substr(0,split),tx,iy+6*s,tw,22*s,12.5f,kFg,600);
+                if (split!=String::npos) label(item.detail.substr(split+3),tx,iy+28*s,w-24*s-inset,20*s,11.5f,kDim);
+                if (hover) {
+                    auto close=D2D1::RectF(x+w-36*s,iy+6*s,x+w-12*s,iy+30*s);
+                    AddHit(close,RemoveBase+j);
+                    FillRounded(close,12*s,g_panelHover==RemoveBase+j?Alpha(kFg,.13f):kInput);
+                    label(L"×",close.left+7*s,close.top,14*s,24*s,15,kFg);
+                } else {
+                    Text when;
+                    MakeText(when,NoticeAge(item.created),11*s,500,60*s);
+                    PaintText(when,x+w-12*s-when.width,InLine(iy+6*s,22*s,when),kFaint);
+                }
+            }
+            y+=cardH+8*s;
+            i=last;
+        }
+    } else if (end>g_offset) {
+        // One card, a line per item, like the Command Center's.
+        float cardH=0;
+        for (int i=g_offset;i<end;++i) cardH+=g_model.rows[i].detail.empty()?40*s:48*s;
+        if (draw) FillRounded({x,y,x+w,y+cardH},14*s,kInput);
+        for (int i=g_offset;i<end;++i) {
+            auto& item=g_model.rows[i];
+            const int j=i-g_offset;
+            const float h=item.detail.empty()?40*s:48*s;
+            if (j) separator(y);
+            if (draw) {
+                auto r=D2D1::RectF(x+4*s,y+3*s,x+w-4*s,y+h-3*s);
+                if (item.active) FillRounded(r,10*s,Alpha(accent,.2f));
+                else if (g_panelHover==RowBase+j) FillRounded(r,10*s,kHoverFill);
+                AddHit(r,RowBase+j);
                 // The network in use disconnects on click, one without a profile opens Settings.
                 const bool wifi=g_page==Page::Wifi,hover=g_panelHover==RowBase+j;
                 PCWSTR action=!wifi || !hover?nullptr:item.active?Tr(L"Disconnect",L"Desligar"):
                     item.key.empty()?Tr(L"Settings",L"Definições"):nullptr;
                 if (wifi) symbol(item.signal>=75?0xE701:item.signal>=50?0xE874:item.signal>=25?0xE873:0xE872,
-                                 x+20*s,y+h/2,16,item.active?accent:kFg);
+                                 x+22*s,y+h/2,16,item.active?accent:kFg);
                 if (action) {
                     Text text;
                     MakeText(text,action,11.5f*s,500,76*s);
-                    PaintText(text,x+w-12*s-text.width,InLine(y,h,text),kDim);
+                    PaintText(text,x+w-14*s-text.width,InLine(y,h,text),kDim);
                 }
-                else if (item.active) label(L"✓",x+w-26*s,y,22*s,h,14,accent);
-                label(item.name,x+(wifi?38:12)*s,item.detail.empty()?y:y+3*s,w-(wifi?118:42)*s,item.detail.empty()?h:22*s,12.5f,kFg);
-                if (!item.detail.empty()) label(item.detail,x+11*s,y+24*s,w-40*s,18*s,11,kDim);
+                else if (item.active) label(L"✓",x+w-28*s,y,22*s,h,14,accent);
+                const float tx=x+(wifi?42:14)*s;
+                label(item.name,tx,item.detail.empty()?y:y+4*s,w-(wifi?122:46)*s,item.detail.empty()?h:22*s,12.5f,kFg);
+                if (!item.detail.empty()) label(item.detail,tx,y+25*s,w-(wifi?82:42)*s,18*s,11,kDim);
             }
+            y+=h;
         }
-        y+=h+5*s;
+        y+=10*s;
     }
     if (total>pageSize) {
-        if (g_offset) button(PreviousHit,L"‹",x,y,48*s);
-        label(std::to_wstring(g_offset+1)+L" – "+std::to_wstring(std::min(total,g_offset+pageSize))+
-              L" / "+std::to_wstring(total),x+w/2-39*s,y,95*s,36*s,12,kDim);
-        if (g_offset+pageSize<total) button(MoreHit,L"›",x+w-48*s,y,48*s);
-        y+=39*s;
+        if (g_offset) round(PreviousHit,x,0xE76B);
+        label(std::to_wstring(g_offset+1)+L" – "+std::to_wstring(end)+L" / "+std::to_wstring(total),
+              x+w/2-47*s,y,95*s,30*s,12,kDim);
+        if (end<total) round(MoreHit,x+w-30*s,0xE76C);
+        y+=38*s;
     }
-    return y+12*s-top;
+    return y+8*s-top;
 }
 
 void DragLevel(int x) {
@@ -7716,6 +10338,8 @@ void DragLevel(int x) {
 float PaintPanelContent(bool draw, float left, float top, float width) {
     g_panelHits.clear();
     if (g_panel == PanelKind::Controls) return PaintControls(draw,left,top,width);
+    if (g_panel == PanelKind::Calendar) return cal::PaintPanel(draw, left, top, width);
+    if (g_panel == PanelKind::Weather) return wx::PaintPanel(draw, left, top, width);
     return g_panel == PanelKind::Clock ? PaintClockPanel(draw, left, top, width)
                                        : PaintMusicPanel(draw, left, top, width);
 }
@@ -7733,7 +10357,8 @@ struct PanelFrame {
 PanelFrame MeasurePanel() {
     const float s = Geo().scale;
     PanelFrame f;
-    int width = g_panel==PanelKind::Clock ? 300 : 320;
+    int width = g_panel==PanelKind::Clock || g_panel==PanelKind::Calendar || g_panel==PanelKind::Weather ? 300 :
+                g_panel==PanelKind::Music ? 280 : 320;  // the music's: the cover fills it
     if (g_panel==PanelKind::Controls)
         width = g_page==Page::Tray ? 242 : g_page==Page::Notices ? 360 : g_control==VolumeButton ? 330 : 320;
     if (g_banner) width=380;
@@ -8113,7 +10738,9 @@ void RedrawPanel() {
     }
     const float s = Geo().scale;
     const PanelFrame f = MeasurePanel();
-    auto tile = Geo().tiles[g_panel == PanelKind::Clock ? kTileClock : kTileMusic];
+    auto tile = Geo().tiles[g_panel == PanelKind::Clock ? kTileClock :
+                           g_panel == PanelKind::Calendar ? kTileCalendar :
+                           g_panel == PanelKind::Weather ? kTileWeather : kTileMusic];
     if (g_panel==PanelKind::Controls && g_page==Page::Editor) tile=Geo().bar;
     else if (g_panel==PanelKind::Controls) {
         auto& order=g_settings.controls;
@@ -8160,7 +10787,8 @@ void ScheduleTick() {
         return;
     }
     if (g_panel != PanelKind::Clock && g_panel != PanelKind::Music &&
-        (!DockShown() || (g_settings.hidden[kTileClock] && !WantsSeconds()))) {
+        (!DockShown() || (g_settings.hidden[kTileClock] && g_settings.hidden[kTileCalendar] &&
+         g_settings.hidden[kTileWeather] && !WantsSeconds()))) {
         KillTimer(wnd, kTimerTick);
         return;
     }
@@ -8181,6 +10809,9 @@ void OnTick() {
     if (DockShown()) {
         RedrawTiles(g_settings.secondsRing || minute, ProgressMoving() && g_settings.format != Settings::Compact);
     }
+    if (minute) cal::OnMinute(before.wDay != g_now.wDay);
+    if (minute && !g_settings.hidden[kTileWeather]) wx::OnMinute();
+    if (minute && g_panel == PanelKind::Calendar) RedrawPanel();
     if (g_panel == PanelKind::Clock || (g_panel == PanelKind::Music && (ProgressMoving() || minute))) {
         RedrawPanel();
     }
@@ -8224,6 +10855,8 @@ void ClosePanel() {
 }
 
 void OnPanelAction(int id) {
+    if (g_panel==PanelKind::Calendar) {cal::OnAction(id);return;}
+    if (g_panel==PanelKind::Weather) {wx::OnAction(id);return;}
     if (g_panel==PanelKind::Controls) {
         if (g_banner && (id==RemoveBase || id==BackHit) && !g_model.rows.empty()) {
             Entry item=g_model.rows.front();
@@ -8243,11 +10876,61 @@ void OnPanelAction(int id) {
             if (g_audioReady && FAILED(g_volume->SetMute(!g_muted,nullptr))) Wh_Log(L"Controls: mute failed");
             return;
         }
-        if (g_pending && id!=SoundHit && id!=PowerHit && id!=WifiHit && id!=BluetoothHit) return;
+        if (id==WindhawkHit) {  // the dock runs inside windhawk.exe: start it again to show its window
+            WCHAR path[MAX_PATH]{};
+            const DWORD n=GetModuleFileNameW(nullptr,path,ARRAYSIZE(path));
+            ClosePanel();
+            if (!n || n>=ARRAYSIZE(path)) {Wh_Log(L"Editor: Windhawk's path unavailable (%lu)",GetLastError());return;}
+            auto done=reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",path,nullptr,nullptr,SW_SHOWNORMAL));
+            if (done<=32) Wh_Log(L"Editor: could not open Windhawk (%ld)",long(done));
+            return;
+        }
+        if (id>=SnipHit && id<=CableHit) {  // a shortcut: opens its app and closes the panel
+            DockApp app;
+            app.launch=kCenterShortcuts[id-SnipHit].launch;
+            ClosePanel();
+            LaunchApp(app);
+            return;
+        }
+        if (g_pending && id!=SoundHit && id!=PowerHit && id!=SessionHit && id!=WifiHit && id!=BluetoothHit) return;
         if (g_page==Page::Editor) {
             g_model.info.clear();
-            if (id==ResetHit) {SaveLayout(LayoutChoice(g_base));return;}
-            if (id>=ToggleBase && id<ToggleBase+8) {ToggleEntry(id-ToggleBase);return;}
+            if (id==ResetHit) {
+                g_center={};
+                Wh_DeleteValue(kCenterValue);
+                g_batteryLook=BatteryIcon;
+                Wh_DeleteValue(kBatteryValue);
+                SaveLayout(LayoutChoice(g_base));
+                return;
+            }
+            if ((id>=CenterBase && id<CenterBase+int(kCenterItems)) || (id>=PowerModeBase && id<PowerModeBase+3)) {
+                CenterChoice choice=g_center;
+                if (id<PowerModeBase) choice.mask^=1<<(id-CenterBase);
+                else choice.power=id-PowerModeBase;
+                if (!Wh_SetBinaryValue(kCenterValue,&choice,sizeof(choice))) {
+                    g_model.info=Tr(L"Could not save the change",L"Não foi possível guardar a alteração");
+                    RedrawPanel();
+                    return;
+                }
+                g_center=choice;
+                // "Screen on" ends with its button, as it does when the Command Center goes.
+                if (g_keepAwake && !(g_center.mask&(1<<CenterScreen)) && SetThreadExecutionState(ES_CONTINUOUS))
+                    g_keepAwake=false;
+                RedrawPanel();
+                return;
+            }
+            if (id>=BatteryLookBase && id<=BatteryLookBase+int(BatteryNumber)) {
+                const int look=id-BatteryLookBase;
+                if (!Wh_SetBinaryValue(kBatteryValue,&look,sizeof(look))) {
+                    g_model.info=Tr(L"Could not save the change",L"Não foi possível guardar a alteração");
+                } else {
+                    g_batteryLook=look;
+                    RedrawTiles(false,false,true);
+                }
+                RedrawPanel();
+                return;
+            }
+            if (id>=ToggleBase && id<ToggleBase+kWidgets+5) {ToggleEntry(id-ToggleBase);return;}
             RedrawPanel();
             return;
         }
@@ -8263,6 +10946,11 @@ void OnPanelAction(int id) {
             if (index>=total) return;
             Entry e=g_model.rows[index];
             if (g_page==Page::Tray) { TrayClick(e,false); return; }
+            if (g_page==Page::Session) {
+                ClosePanel();
+                if (!Enqueue([kind=e.id]{ RunSession(kind); })) Wh_Log(L"Power: worker unavailable");
+                return;
+            }
             if (g_page==Page::Notices) {
                 if (id>=RemoveBase) {
                     std::vector<Entry> remove;
@@ -8296,6 +10984,7 @@ void OnPanelAction(int id) {
             case WifiToggle: RadioChange(0);return;
             case BtToggle: RadioChange(1);return;
             case PowerHit: Go(Page::Power);return;
+            case SessionHit: Go(Page::Session);return;
             case SoundHit: Go(Page::Outputs);return;
             case ReloadHit: LoadPage(g_page);break;
             case ClearHit: LoadPage(Page::Notices,{},-1,-1,g_model.rows);break;
@@ -8303,7 +10992,10 @@ void OnPanelAction(int id) {
             case AwakeHit:
                 if (SetThreadExecutionState(!g_keepAwake?ES_CONTINUOUS|ES_SYSTEM_REQUIRED|ES_DISPLAY_REQUIRED:ES_CONTINUOUS))
                     g_keepAwake=!g_keepAwake;
-                else g_model.info=Tr(L"Keep awake unavailable",L"Manter acordado indisponível");
+                else { g_model.info=Tr(L"Screen on unavailable",L"Ecrã ligado indisponível"); break; }
+                // Said once in words: the round button alone does not tell what it keeps on.
+                g_model.info=g_keepAwake?Tr(L"The PC and the screen stay on until you turn this off",
+                                            L"O PC e o ecrã não se desligam até desligares isto"):L"";
                 break;
             case QuietHit:
                 g_model.quiet=QuietHours(true);
@@ -8326,6 +11018,13 @@ void OnPanelAction(int id) {
             g_monthOffset = 0;
             RedrawPanel();
             return;
+        case kHitClockSettings: {  // Windows' date and time settings
+            DockApp settings;
+            settings.launch = L"ms-settings:dateandtime";
+            ClosePanel();
+            LaunchApp(settings);
+            return;
+        }
         case kHitPrev:
             SendMusicCommand({MusicAction::Previous});
             return;
@@ -8382,7 +11081,7 @@ LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (g_dragRow>=0) {
                 int row=PanelHitAt(x,GET_Y_LPARAM(lParam));
                 row-=row>=DragBase?DragBase:ToggleBase;
-                if (row>=0 && row<3+g_edit.count && (row<3)==(g_dragRow<3) && row!=g_insert) {
+                if (row>=0 && row<kWidgets+g_edit.count && (row<kWidgets)==(g_dragRow<kWidgets) && row!=g_insert) {
                     g_insert=row;
                     g_dragMoved=true;
                     RedrawPanel();
@@ -8430,7 +11129,7 @@ LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         case WM_LBUTTONDOWN: {
             const int id = PanelHitAt(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
-            if (g_panel==PanelKind::Controls && g_page==Page::Editor && id>=DragBase && id<DragBase+8) {
+            if (g_panel==PanelKind::Controls && g_page==Page::Editor && id>=DragBase && id<DragBase+kWidgets+5) {
                 g_insert=g_dragRow=id-DragBase;
                 g_dragMoved=false;
                 g_model.info.clear();
@@ -8481,8 +11180,8 @@ LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 ReleaseCapture();
                 if (!g_dragMoved) ToggleEntry(from);
                 else {
-                    if (from<3) MoveEntry(g_edit.order,from,to);
-                    else MoveEntry(g_edit.buttons,from-3,to-3);
+                    if (from<kWidgets) MoveEntry(g_edit.order,from,to);
+                    else MoveEntry(g_edit.buttons,from-kWidgets,to-kWidgets);
                     SaveLayout(g_edit);
                 }
                 return 0;
@@ -8944,6 +11643,16 @@ void OnTileClick(int tile, int part) {
         OpenPanel(PanelKind::Controls);
         return;
     }
+    if (tile == kTileWeather) {
+        if (g_panel != PanelKind::Weather) wx::OnOpen();
+        TogglePanel(PanelKind::Weather);
+        return;
+    }
+    if (tile == kTileCalendar) {
+        if (g_panel != PanelKind::Calendar) cal::OnOpen();
+        TogglePanel(PanelKind::Calendar);
+        return;
+    }
     if (tile == kTileClock) {
         TogglePanel(PanelKind::Clock);
     } else if (tile == kTileMusic) {
@@ -9066,12 +11775,14 @@ void OnAnimationFrame() {
     }
 }
 
+bool KeepShown();
 void OnHideTimer() {
     HWND wnd = g_wnd.load();
     KillTimer(wnd, kTimerHide);
     if (!g_settings.autoHide || g_fullscreen || g_panel != PanelKind::None || picker::slot>=0 || lmenu::Open()) {
         return;  // a panel or menu open: closing it sets the timer again
     }
+    if (KeepShown()) return;  // the auto-hide mode: nothing on this screen to make room for
     ULONGLONG now = GetTickCount64();
     if (now < g_heldUntil) {
         // Shown by the shortcut: come back when the hold ends.
@@ -9099,6 +11810,86 @@ void Reveal() {
         RefreshApps();  // before it slides in, so it comes up with the right apps
     }
     SlideTo(0.0f);
+}
+
+// ---- Auto-hide modes ----
+// "Show while the desktop is in view" and "only with a maximised window": the dock stays up
+// while its screen has nothing to make room for. Looked at after window events (settled for a
+// moment), never on a timer of its own.
+constexpr UINT_PTR kTimerKeep = 7;
+constexpr UINT kKeepSettleMs = 150;
+HWINEVENTHOOK g_keepHooks[3]{};
+
+bool KeepShown() {
+    if (!g_settings.autoHide || g_settings.hideMode == Settings::HideAlways || g_fullscreen ||
+        !g_haveGeo) {
+        return false;
+    }
+    struct Look { HMONITOR monitor; bool any = false, maximized = false; } look{g_view->geo.monitorHandle};
+    EnumWindows([](HWND window, LPARAM data) CALLBACK -> BOOL {
+        auto& l = *reinterpret_cast<Look*>(data);
+        if (IsIconic(window) || !ShowsOnTaskbar(window, nullptr) ||
+            MonitorFromWindow(window, MONITOR_DEFAULTTONULL) != l.monitor) {
+            return TRUE;
+        }
+        l.any = true;
+        l.maximized = IsZoomed(window) != FALSE;
+        return !l.maximized;
+    }, reinterpret_cast<LPARAM>(&look));
+    if (g_settings.hideMode == Settings::HideMaximized) return !look.maximized;
+    if (!look.any) return true;  // every window on this screen is minimised or closed
+    // The desktop itself clicked (it spans every screen: the pointer says which one).
+    HWND front = GetForegroundWindow();
+    WCHAR cls[16]{};
+    POINT pt{};
+    return front && GetClassNameW(front, cls, ARRAYSIZE(cls)) &&
+           (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")) && GetCursorPos(&pt) &&
+           MonitorFromPoint(pt, MONITOR_DEFAULTTONULL) == look.monitor;
+}
+
+// Up when there is nothing to make room for; otherwise away after the usual delay (unless the
+// pointer, a panel or the shortcut holds it).
+void CheckKeepShown() {
+    HWND wnd = g_wnd.load();
+    KillTimer(wnd, kTimerKeep);
+    if (!wnd || !g_settings.autoHide || g_settings.hideMode == Settings::HideAlways) return;
+    if (KeepShown()) {
+        if (g_slide > 0.001f || (g_animating && g_slideTo > 0.5f)) Reveal();
+    } else if (g_slide < 0.999f && !(g_animating && g_slideTo > 0.5f) && !CursorOverDock()) {
+        SetTimer(wnd, kTimerHide, kHideDelayMs, nullptr);
+    }
+}
+
+void CALLBACK OnKeepEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject, LONG idChild, DWORD,
+                          DWORD) {
+    // Location changes come for the pointer too: only whole top-level windows count.
+    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) return;
+    if (event != EVENT_OBJECT_DESTROY && GetAncestor(hwnd, GA_ROOT) != hwnd) return;
+    if (HWND wnd = g_wnd.load()) SetTimer(wnd, kTimerKeep, kKeepSettleMs, nullptr);
+}
+
+void UnhookKeepEvents() {
+    for (auto& hook : g_keepHooks) {
+        if (hook) UnhookWinEvent(hook);
+        hook = nullptr;
+    }
+}
+
+// Only with a mode that needs them: maximise and restore show up only as location changes.
+void HookKeepEvents() {
+    UnhookKeepEvents();
+    if (!g_settings.autoHide || g_settings.hideMode == Settings::HideAlways) return;
+    const DWORD ranges[3][2] = {{EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND},
+                                {EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE},
+                                {EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE}};
+    for (int i = 0; i < 3; ++i) {
+        g_keepHooks[i] = SetWinEventHook(ranges[i][0], ranges[i][1], nullptr, OnKeepEvent, 0, 0,
+                                         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        if (!g_keepHooks[i]) {
+            Wh_Log(L"Dock: SetWinEventHook %d failed (%lu); the auto-hide mode reacts late", i,
+                   GetLastError());
+        }
+    }
 }
 
 bool RouteDockInput(HWND hwnd,UINT msg);
@@ -9306,6 +12097,8 @@ void CALLBACK OnForegroundChanged(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD,
     picker::Hide();
     if (!g_banner) ClosePanel();
     CheckFullscreen();
+    if (g_settings.autoHide && g_settings.hideMode != Settings::HideAlways)
+        SetTimer(g_wnd.load(), kTimerKeep, kKeepSettleMs, nullptr);
     if (NoticesEnabled()) {
         auto hwnd=GetForegroundWindow();
         OnNoticeFocus(FrontIdentity(hwnd));
@@ -10053,6 +12846,8 @@ void ApplySettings(bool keepPanel) {
     LoadSettings();
     ApplyTheme();
     RestoreLayout();
+    cal::OnSettings();
+    wx::OnSettings();
     g_wheel = 0;
     KillTimer(g_wnd.load(),kSeenTimer);
     g_seenNotices.clear();
@@ -10091,6 +12886,7 @@ void ApplySettings(bool keepPanel) {
     g_heldUntil = 0;
     Relayout(L"settings");
     RegisterRevealHotkey();
+    HookKeepEvents();
     ScheduleTick();  // the seconds ring may have been turned on or off
     if (g_settings.autoHide) {
         SetTimer(wnd, kTimerHide, kFirstHideMs, nullptr);
@@ -10260,6 +13056,9 @@ LRESULT CALLBACK DockWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                     return 0;
                 case kTimerHide:
                     OnHideTimer();
+                    return 0;
+                case kTimerKeep:
+                    CheckKeepShown();
                     return 0;
                 case kTimerAnim:
                     OnAnimationFrame();
@@ -10454,6 +13253,7 @@ void Shutdown() {
         g_foregroundHook = nullptr;
     }
     UnhookWindowEvents();
+    UnhookKeepEvents();
     g_view=&g_primary;
     for (auto& s:g_more) DestroyMirror(*s);
     g_more.clear();
@@ -10463,6 +13263,8 @@ void Shutdown() {
     StopAlerts();
     WatchConnections(false);
     photos::Clear(true);
+    cal::Stop();
+    wx::Stop();
     StopWorker();
     StopControls();
     StopMusic();
@@ -10602,6 +13404,9 @@ bool CreateDock() {
 
     if (!g_settings.hidden[kTileControls]) StartControls();
     banners::Restore();
+    cal::Refresh(false);
+    cal::g_wide=false;
+    wx::OnSettings();
     if (NoticesEnabled()) {
         SetAlertPolling(true);
         WatchAlerts();
@@ -10611,6 +13416,7 @@ bool CreateDock() {
     WatchConnections(true);
     if (NoticesEnabled()) g_front=FrontIdentity(GetForegroundWindow());
     RegisterRevealHotkey();
+    HookKeepEvents();
     CheckFullscreen();
     SayHelloToExplorer();
     StartMusic();
