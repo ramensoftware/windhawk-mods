@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.3
+// @version         2.4
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -40,7 +40,7 @@
   $description:de-DE: Legt die Stärke des animierten Rahmens fest.
   $description:it-IT: Imposta lo spessore del bordo animato.
   $description:es-ES: Define el grosor del borde animado.
-- borderOffset: -2
+- borderOffset: 0
   $name: Border Offset (px)
   $name:pt-PT: Deslocamento do contorno (px)
   $name:pt-BR: Deslocamento da borda (px)
@@ -135,7 +135,7 @@
   - round: Redondeadas
   - small: Poco redondeadas
   - square: Cuadradas
-- strokeAlignment: inside
+- strokeAlignment: center
   $name: Stroke Alignment
   $name:pt-PT: Alinhamento do contorno
   $name:pt-BR: Alinhamento da borda
@@ -546,7 +546,7 @@
   $description:de-DE: Farbe, die verwendet wird, wenn der Stil für das inaktive Fenster auf Einfarbig steht.
   $description:it-IT: Colore usato quando lo stile della finestra inattiva è impostato su colore unico.
   $description:es-ES: Color que se usa cuando el estilo de la ventana inactiva es color sólido.
-- inactiveColor1: "#ff0000"
+- inactiveColor1: "#c8c8c8"
   $name: Inactive Custom Color 1
   $name:pt-PT: Cor personalizada 1 da janela inativa
   $name:pt-BR: Cor personalizada 1 da janela inativa
@@ -555,7 +555,7 @@
   $name:de-DE: Eigene Farbe 1 (inaktives Fenster)
   $name:it-IT: Colore personalizzato 1 della finestra inattiva
   $name:es-ES: Color personalizado 1 de la ventana inactiva
-- inactiveColor2: "#00ff00"
+- inactiveColor2: "#7d7d7d"
   $name: Inactive Custom Color 2
   $name:pt-PT: Cor personalizada 2 da janela inativa
   $name:pt-BR: Cor personalizada 2 da janela inativa
@@ -564,7 +564,7 @@
   $name:de-DE: Eigene Farbe 2 (inaktives Fenster)
   $name:it-IT: Colore personalizzato 2 della finestra inattiva
   $name:es-ES: Color personalizado 2 de la ventana inactiva
-- inactiveColor3: "#0000ff"
+- inactiveColor3: "#323232"
   $name: Inactive Custom Color 3
   $name:pt-PT: Cor personalizada 3 da janela inativa
   $name:pt-BR: Cor personalizada 3 da janela inativa
@@ -604,20 +604,35 @@
   $description:it-IT: Da 0 (invisibile) a 100 (completamente opaco).
   $description:es-ES: De 0 (invisible) a 100 (totalmente opaco).
 - animationReverse: false
-  $name: Reverse Animation Direction
-  $name:pt-PT: Inverter direção da animação
-  $name:pt-BR: Inverter direção da animação
-  $name:fr-FR: Inverser le sens de l'animation
-  $name:de-DE: Animationsrichtung umkehren
-  $name:it-IT: Inverti direzione animazione
-  $name:es-ES: Invertir dirección de la animación
-  $description: Makes the gradient rotate in the opposite direction.
-  $description:pt-PT: Faz o degradé rodar no sentido oposto.
-  $description:pt-BR: Faz o gradiente girar no sentido oposto.
-  $description:fr-FR: Fait tourner le dégradé dans le sens opposé.
-  $description:de-DE: Lässt den Farbverlauf in die entgegengesetzte Richtung rotieren.
-  $description:it-IT: Fa ruotare la sfumatura nella direzione opposta.
-  $description:es-ES: Hace que el degradado gire en sentido contrario.
+  $name: Reverse Direction (Active Window)
+  $name:pt-PT: Inverter direção (janela ativa)
+  $name:pt-BR: Inverter direção (janela ativa)
+  $name:fr-FR: Inverser le sens (fenêtre active)
+  $name:de-DE: Richtung umkehren (aktives Fenster)
+  $name:it-IT: Inverti direzione (finestra attiva)
+  $name:es-ES: Invertir dirección (ventana activa)
+  $description: By default the gradient rotates clockwise. Turn on to make it rotate counterclockwise on the active window.
+  $description:pt-PT: Por defeito o degradé roda no sentido dos ponteiros do relógio. Ativa para rodar no sentido contrário na janela ativa.
+  $description:pt-BR: Por padrão o gradiente gira no sentido horário. Ative para girar no sentido anti-horário na janela ativa.
+  $description:fr-FR: Par défaut, le dégradé tourne dans le sens horaire. Activez pour qu'il tourne dans le sens antihoraire sur la fenêtre active.
+  $description:de-DE: Standardmäßig dreht sich der Farbverlauf im Uhrzeigersinn. Einschalten, damit er sich beim aktiven Fenster gegen den Uhrzeigersinn dreht.
+  $description:it-IT: Per impostazione predefinita la sfumatura ruota in senso orario. Attiva per farla ruotare in senso antiorario sulla finestra attiva.
+  $description:es-ES: Por defecto el degradado gira en sentido horario. Actívalo para que gire en sentido antihorario en la ventana activa.
+- animationReverseInactive: false
+  $name: Reverse Direction (Inactive Windows)
+  $name:pt-PT: Inverter direção (janelas inativas)
+  $name:pt-BR: Inverter direção (janelas inativas)
+  $name:fr-FR: Inverser le sens (fenêtres inactives)
+  $name:de-DE: Richtung umkehren (inaktive Fenster)
+  $name:it-IT: Inverti direzione (finestre inattive)
+  $name:es-ES: Invertir dirección (ventanas inactivas)
+  $description: Same as above, for inactive windows. Only matters when inactive windows are animated.
+  $description:pt-PT: O mesmo, para as janelas inativas. Só tem efeito se as janelas inativas estiverem animadas.
+  $description:pt-BR: O mesmo, para as janelas inativas. Só tem efeito se as janelas inativas estiverem animadas.
+  $description:fr-FR: Identique, pour les fenêtres inactives. N'a d'effet que si les fenêtres inactives sont animées.
+  $description:de-DE: Dasselbe für inaktive Fenster. Wirkt nur, wenn inaktive Fenster animiert werden.
+  $description:it-IT: Lo stesso, per le finestre inattive. Ha effetto solo se le finestre inattive sono animate.
+  $description:es-ES: Lo mismo, para las ventanas inactivas. Solo importa si las ventanas inactivas están animadas.
 - animateActive: true
   $name: Animate Active Window
   $name:pt-PT: Animar a janela ativa
@@ -663,7 +678,7 @@
   $description:de-DE: Rahmen erscheinen sanft, wenn ein Fenster geöffnet wird oder zurückkehrt.
   $description:it-IT: I bordi compaiono gradualmente all'apertura o al ritorno di una finestra.
   $description:es-ES: Los bordes aparecen suavemente cuando una ventana se abre o vuelve.
-- showOnMaximized: false
+- showOnMaximized: true
   $name: Show Border on Maximized Windows
   $name:pt-PT: Mostrar contorno em janelas maximizadas
   $name:pt-BR: Mostrar borda em janelas maximizadas
@@ -905,6 +920,7 @@ struct {
     int activeOpacity;
     int inactiveOpacity;
     bool animationReverse;
+    bool animationReverseInactive;
     bool animateActive;
     bool animateInactive;
     bool keepInsideScreen;
@@ -925,7 +941,8 @@ HWND g_lastActiveWnd = nullptr;  // last window that was active, outside the she
 HANDLE g_workerThread = nullptr;
 DWORD g_workerThreadId = 0;
 std::atomic<bool> g_running{false};
-float g_currentAngle = 45.0f;
+float g_currentAngle = 45.0f;          // active windows
+float g_currentAngleInactive = 45.0f;  // inactive windows
 ULONGLONG g_lastTick = 0;
 // Timestamp of the frame being rendered; shared by everything in one tick.
 ULONGLONG g_frameTick = 0;
@@ -2181,10 +2198,15 @@ void RenderAllOverlays() {
     if (g_lastTick > 0 && g_settings.animationDurationMs > 0) {
         float deltaMs = (float)(now - g_lastTick);
         float degreesPerMs = 360.0f / (float)g_settings.animationDurationMs;
-        float direction = g_settings.animationReverse ? 1.0f : -1.0f;
-        g_currentAngle += direction * degreesPerMs * deltaMs;
-        while (g_currentAngle < 0.0f) g_currentAngle += 360.0f;
-        while (g_currentAngle >= 360.0f) g_currentAngle -= 360.0f;
+        // A positive angle step turns the gradient clockwise on the screen.
+        auto advance = [&](float& angle, bool reverse) {
+            float direction = reverse ? -1.0f : 1.0f;
+            angle += direction * degreesPerMs * deltaMs;
+            while (angle < 0.0f) angle += 360.0f;
+            while (angle >= 360.0f) angle -= 360.0f;
+        };
+        advance(g_currentAngle, g_settings.animationReverse);
+        advance(g_currentAngleInactive, g_settings.animationReverseInactive);
     }
     g_lastTick = now;
     g_frameTick = now;
@@ -2215,7 +2237,7 @@ void RenderAllOverlays() {
         UpdateOverlayPosition(overlay);
         bool isActive = overlay.targetWnd == foregroundWnd;
         const bool animated = isActive ? g_settings.animateActive : g_settings.animateInactive;
-        float angle = animated ? g_currentAngle : 45.0f;
+        float angle = animated ? (isActive ? g_currentAngle : g_currentAngleInactive) : 45.0f;
         if (RenderFrame(overlay, angle, isActive)) presented = true;
     }
     // Nothing changed since the last frame: skip the composition commit too.
@@ -2464,16 +2486,17 @@ void LoadSettings() {
     g_settings.inactiveBorderColor =
         ParseHexColor(GetStringSetting(L"inactiveBorderColor").c_str(), 0x6e6e6e);
     g_settings.inactiveColor1 =
-        ParseHexColor(GetStringSetting(L"inactiveColor1").c_str(), 0xff0000);
+        ParseHexColor(GetStringSetting(L"inactiveColor1").c_str(), 0xc8c8c8);
     g_settings.inactiveColor2 =
-        ParseHexColor(GetStringSetting(L"inactiveColor2").c_str(), 0x00ff00);
+        ParseHexColor(GetStringSetting(L"inactiveColor2").c_str(), 0x7d7d7d);
     g_settings.inactiveColor3 =
-        ParseHexColor(GetStringSetting(L"inactiveColor3").c_str(), 0x0000ff);
+        ParseHexColor(GetStringSetting(L"inactiveColor3").c_str(), 0x323232);
     g_settings.glowPulse = Wh_GetIntSetting(L"glowPulse") != 0;
     g_settings.glowPulseSpeedMs = Wh_GetIntSetting(L"glowPulseSpeedMs");
     g_settings.activeOpacity = Wh_GetIntSetting(L"activeOpacity");
     g_settings.inactiveOpacity = Wh_GetIntSetting(L"inactiveOpacity");
     g_settings.animationReverse = Wh_GetIntSetting(L"animationReverse") != 0;
+    g_settings.animationReverseInactive = Wh_GetIntSetting(L"animationReverseInactive") != 0;
     g_settings.animateActive = Wh_GetIntSetting(L"animateActive") != 0;
     g_settings.animateInactive = Wh_GetIntSetting(L"animateInactive") != 0;
     g_settings.keepInsideScreen = Wh_GetIntSetting(L"keepInsideScreen") != 0;
