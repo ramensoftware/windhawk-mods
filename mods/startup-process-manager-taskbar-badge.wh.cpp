@@ -62,6 +62,8 @@ Companion Windows 11 Explorer mod for **Startup Process Manager** (`startup-proc
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
+#include <optional>
 #include <string>
 
 using std::max;
@@ -624,11 +626,11 @@ HRESULT WINAPI DateTimeIconContent_OnApplyTemplate_Hook(void* pThis) {
 bool HookTaskbarViewDllSymbols(HMODULE hModule, PCWSTR moduleLabel) {
     if (!hModule || g_taskbarViewHooked.exchange(true)) return true;
 
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    // SystemTray.dll, ExplorerExtensions.dll, Taskbar.View.dll
+    WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
             {
                 LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))",
-                LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size * __ptr64) __ptr64)",
             },
             &SystemTrayFrame_MeasureOverride_Original,
             SystemTrayFrame_MeasureOverride_Hook,
@@ -637,7 +639,6 @@ bool HookTaskbarViewDllSymbols(HMODULE hModule, PCWSTR moduleLabel) {
         {
             {
                 LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::ArrangeOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))",
-                LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::SystemTrayFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::ArrangeOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size * __ptr64) __ptr64)",
             },
             &SystemTrayFrame_ArrangeOverride_Original,
             SystemTrayFrame_ArrangeOverride_Hook,
@@ -646,7 +647,6 @@ bool HookTaskbarViewDllSymbols(HMODULE hModule, PCWSTR moduleLabel) {
         {
             {
                 LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::DateTimeIconContent,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::OnApplyTemplate(void))",
-                LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::DateTimeIconContent,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::OnApplyTemplate(void) __ptr64)",
                 LR"(public: void __cdecl winrt::SystemTray::implementation::DateTimeIconContent::OnApplyTemplate(void))",
             },
             &DateTimeIconContent_OnApplyTemplate_Original,
@@ -655,7 +655,7 @@ bool HookTaskbarViewDllSymbols(HMODULE hModule, PCWSTR moduleLabel) {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(hModule, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(hModule, symbolHooks, ARRAYSIZE(symbolHooks))) {
         g_taskbarViewHooked.store(false);
         return false;
     }
@@ -703,37 +703,367 @@ void LoadSettings() {
     g_hideWhenIdle.store(Wh_GetIntSetting(L"hideWhenIdle") != 0);
 }
 
-void NudgeWindowMeasure(HWND hwnd) {
-    if (!hwnd || !IsWindow(hwnd)) return;
-    RECT rc{};
-    if (GetClientRect(hwnd, &rc) && rc.right > 0 && rc.bottom > 0) {
-        PostMessageW(hwnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(rc.right, rc.bottom));
+// ============================================================================
+// Direct Taskbar XAML Root Attachment (official Windhawk pattern: works
+// immediately on hot-reload without restarting explorer.exe, including Win11 26H2)
+// ============================================================================
+std::atomic<bool> g_taskbarDllHooked{false};
+
+void* CTaskBand_ITaskListWndSite_vftable = nullptr;
+using CTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void** result);
+CTaskBand_GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original = nullptr;
+void* TaskbarHost_FrameHeight_Original = nullptr;
+using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
+std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original = nullptr;
+using TrayUI_StartTaskbar_t = void(WINAPI*)(void* pThis);
+TrayUI_StartTaskbar_t TrayUI_StartTaskbar_Original = nullptr;
+
+// Only accessed on the taskbar UI thread; released in Wh_ModBeforeUninit.
+[[clang::no_destroy]] std::optional<wux::FrameworkElement::LayoutUpdated_revoker> g_trayAddedRevoker;
+
+HWND FindCurrentProcessTaskbarWnd() {
+    HWND hTaskbarWnd = nullptr;
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            DWORD dwProcessId = 0;
+            WCHAR className[32] = {};
+            if (GetWindowThreadProcessId(hWnd, &dwProcessId) &&
+                dwProcessId == GetCurrentProcessId() &&
+                GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
+                _wcsicmp(className, L"Shell_TrayWnd") == 0) {
+                *reinterpret_cast<HWND*>(lParam) = hWnd;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&hTaskbarWnd));
+    return hTaskbarWnd;
+}
+
+wux::FrameworkElement EnumChildElements(
+    const wux::FrameworkElement& element,
+    std::function<bool(wux::FrameworkElement)> enumCallback) {
+    int childrenCount = wuxm::VisualTreeHelper::GetChildrenCount(element);
+    for (int i = 0; i < childrenCount; ++i) {
+        auto child = wuxm::VisualTreeHelper::GetChild(element, i)
+                         .try_as<wux::FrameworkElement>();
+        if (!child) continue;
+        if (enumCallback(child)) {
+            return child;
+        }
+    }
+    return nullptr;
+}
+
+wux::FrameworkElement FindChildByName(const wux::FrameworkElement& element, PCWSTR name) {
+    return EnumChildElements(element, [name](wux::FrameworkElement child) {
+        return child.Name() == name;
+    });
+}
+
+wux::FrameworkElement FindChildByClassName(const wux::FrameworkElement& element, PCWSTR className) {
+    return EnumChildElements(element, [className](wux::FrameworkElement child) {
+        return winrt::get_class_name(child) == className;
+    });
+}
+
+// On Win11 26H2+ (Build 26300), the XAML root content is Taskbar.TaskbarFrame
+// and SystemTray.SystemTrayFrame is an item inside TaskbarFrameRepeater.
+wux::FrameworkElement FindSystemTrayFrame(const wux::FrameworkElement& xamlRootContent) {
+    if (!xamlRootContent) return nullptr;
+
+    if (winrt::get_class_name(xamlRootContent) != L"Taskbar.TaskbarFrame") {
+        return FindChildByClassName(xamlRootContent, L"SystemTray.SystemTrayFrame");
+    }
+
+    wux::FrameworkElement child = xamlRootContent;
+    if (!(child = FindChildByName(child, L"RootGrid")) ||
+        !(child = FindChildByName(child, L"TaskbarFrameRepeater"))) {
+        return nullptr;
+    }
+
+    wux::FrameworkElement systemTrayFrame = nullptr;
+    EnumChildElements(child, [&systemTrayFrame](wux::FrameworkElement item) {
+        if (winrt::get_class_name(item) != L"Taskbar.TaskbarExtensionElement") {
+            return false;
+        }
+        auto extensionElement = item.try_as<wuxc::ContentControl>();
+        auto content = extensionElement
+            ? extensionElement.Content().try_as<wux::FrameworkElement>()
+            : nullptr;
+        if (!content || winrt::get_class_name(content) != L"SystemTray.SystemTrayFrame") {
+            return false;
+        }
+        systemTrayFrame = content;
+        return true;
+    });
+    return systemTrayFrame;
+}
+
+wux::XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
+    if (!taskbarHostSharedPtr[0] && !taskbarHostSharedPtr[1]) {
+        return nullptr;
+    }
+
+    size_t taskbarElementIUnknownOffset = 0x10;
+#if defined(_M_X64)
+    {
+        // 48:83EC 28 | sub rsp,28
+        // 48:83C1 48 | add rcx,48
+        const BYTE* b = reinterpret_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
+        if (b && b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
+            b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
+            taskbarElementIUnknownOffset = b[7];
+        } else {
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight prologue");
+        }
+    }
+#elif defined(_M_ARM64)
+    {
+        const DWORD* p = reinterpret_cast<const DWORD*>(TaskbarHost_FrameHeight_Original);
+        if (p && p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+            p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+            taskbarElementIUnknownOffset = (p[3] >> 12) & 0xFF;
+        } else {
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight prologue");
+        }
+    }
+#endif
+
+    wux::XamlRoot result = nullptr;
+    if (taskbarHostSharedPtr[0]) {
+        auto* taskbarElementIUnknown = *reinterpret_cast<IUnknown**>(
+            reinterpret_cast<BYTE*>(taskbarHostSharedPtr[0]) + taskbarElementIUnknownOffset);
+        if (taskbarElementIUnknown) {
+            wux::FrameworkElement taskbarElement = nullptr;
+            if (SUCCEEDED(taskbarElementIUnknown->QueryInterface(
+                    winrt::guid_of<wux::FrameworkElement>(),
+                    winrt::put_abi(taskbarElement))) &&
+                taskbarElement) {
+                result = taskbarElement.XamlRoot();
+            }
+        }
+    }
+
+    if (taskbarHostSharedPtr[1] && std__Ref_count_base__Decref_Original) {
+        std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]);
+    }
+    return result;
+}
+
+wux::XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
+    if (!g_taskbarDllHooked.load() || !hTaskbarWnd) return nullptr;
+
+    HWND hTaskSwWnd = reinterpret_cast<HWND>(GetPropW(hTaskbarWnd, L"TaskbandHWND"));
+    if (!hTaskSwWnd) return nullptr;
+
+    void* taskBand = reinterpret_cast<void*>(GetWindowLongPtrW(hTaskSwWnd, 0));
+    if (!taskBand) return nullptr;
+
+    void* taskBandForTaskListWndSite = taskBand;
+    for (int i = 0; *reinterpret_cast<void**>(taskBandForTaskListWndSite) != CTaskBand_ITaskListWndSite_vftable; ++i) {
+        if (i == 20) return nullptr;
+        taskBandForTaskListWndSite = reinterpret_cast<void**>(taskBandForTaskListWndSite) + 1;
+    }
+
+    void* taskbarHostSharedPtr[2]{};
+    CTaskBand_GetTaskbarHost_Original(taskBandForTaskListWndSite, taskbarHostSharedPtr);
+    return XamlRootFromTaskbarHostSharedPtr(taskbarHostSharedPtr);
+}
+
+using RunFromWindowThreadProc_t = void(WINAPI*)(void* parameter);
+
+bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc, void* procParam) {
+    static const UINT runFromWindowThreadRegisteredMsg =
+        RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+
+    struct RUN_FROM_WINDOW_THREAD_PARAM {
+        RunFromWindowThreadProc_t proc;
+        void* procParam;
+    };
+
+    DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (dwThreadId == 0) return false;
+
+    if (dwThreadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
+    }
+
+    HHOOK hook = SetWindowsHookExW(
+        WH_CALLWNDPROC,
+        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (nCode == HC_ACTION) {
+                const CWPSTRUCT* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+                if (cwp->message == runFromWindowThreadRegisteredMsg) {
+                    auto* param = reinterpret_cast<RUN_FROM_WINDOW_THREAD_PARAM*>(cwp->lParam);
+                    param->proc(param->procParam);
+                }
+            }
+            return CallNextHookEx(nullptr, nCode, wParam, lParam);
+        },
+        nullptr,
+        dwThreadId);
+    if (!hook) return false;
+
+    RUN_FROM_WINDOW_THREAD_PARAM param{proc, procParam};
+    SendMessageW(hWnd, runFromWindowThreadRegisteredMsg, 0, reinterpret_cast<LPARAM>(&param));
+    UnhookWindowsHookEx(hook);
+    return true;
+}
+
+bool TryAttachFromXamlRoot(const wux::XamlRoot& xamlRoot) {
+    if (g_shuttingDown.load() || g_badgeAttached.load() || !xamlRoot) return false;
+    try {
+        auto xamlRootContent = xamlRoot.Content().try_as<wux::FrameworkElement>();
+        if (!xamlRootContent) return false;
+
+        auto systemTrayFrame = FindSystemTrayFrame(xamlRootContent);
+        if (!systemTrayFrame) {
+            return false;
+        }
+
+        auto gridFe = FindDescendantByName(systemTrayFrame, L"SystemTrayFrameGrid", 24);
+        if (!gridFe) {
+            Wh_Log(L"SystemTrayFrame found, waiting for SystemTrayFrameGrid");
+            return false;
+        }
+
+        if (auto panel = gridFe.try_as<wuxc::Panel>()) {
+            InjectBadgeIntoTrayPanel(panel, nullptr);
+            return g_badgeAttached.load();
+        }
+    } catch (...) {
+    }
+    return false;
+}
+
+void AttachWhenTrayAdded(const wux::XamlRoot& xamlRoot) {
+    if (g_shuttingDown.load() || g_badgeAttached.load() || !xamlRoot) return;
+    try {
+        auto taskbarFrame = xamlRoot.Content().try_as<wux::FrameworkElement>();
+        if (!taskbarFrame || winrt::get_class_name(taskbarFrame) != L"Taskbar.TaskbarFrame") {
+            return;
+        }
+        g_trayAddedRevoker.reset();
+        auto weakFrame = winrt::make_weak(taskbarFrame);
+        g_trayAddedRevoker = taskbarFrame.LayoutUpdated(
+            winrt::auto_revoke,
+            [weakFrame](wf::IInspectable const&, wf::IInspectable const&) {
+                if (g_shuttingDown.load() || g_badgeAttached.load()) {
+                    g_trayAddedRevoker.reset();
+                    return;
+                }
+                auto frame = weakFrame.get();
+                if (!frame) {
+                    g_trayAddedRevoker.reset();
+                    return;
+                }
+                try {
+                    if (TryAttachFromXamlRoot(frame.XamlRoot())) {
+                        g_trayAddedRevoker.reset();
+                    }
+                } catch (...) {
+                }
+            });
+    } catch (...) {
     }
 }
 
+void TryAttachFromTaskbarThread() {
+    if (g_shuttingDown.load() || g_badgeAttached.load()) return;
+
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (!hTaskbarWnd) return;
+
+    wux::XamlRoot xamlRoot = GetTaskbarXamlRoot(hTaskbarWnd);
+    if (!xamlRoot) {
+        Wh_Log(L"GetTaskbarXamlRoot returned null (will wait for SystemTray hook)");
+        return;
+    }
+
+    if (!TryAttachFromXamlRoot(xamlRoot)) {
+        AttachWhenTrayAdded(xamlRoot);
+    }
+}
+
+void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
+    TrayUI_StartTaskbar_Original(pThis);
+    if (!g_shuttingDown.load() && !g_badgeAttached.load()) {
+        TryAttachFromTaskbarThread();
+    }
+}
+
+bool HookTaskbarDllSymbols() {
+    HMODULE module = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) {
+        Wh_Log(L"Failed to load taskbar.dll");
+        return false;
+    }
+
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
+        {
+            {LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
+            &CTaskBand_ITaskListWndSite_vftable,
+        },
+        {
+            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
+            &CTaskBand_GetTaskbarHost_Original,
+        },
+        {
+            {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
+            &TaskbarHost_FrameHeight_Original,
+        },
+        {
+            {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
+            &std__Ref_count_base__Decref_Original,
+        },
+        {
+            {LR"(public: virtual void __cdecl TrayUI::StartTaskbar(void))"},
+            &TrayUI_StartTaskbar_Original,
+            TrayUI_StartTaskbar_Hook,
+        },
+    };
+
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
+        Wh_Log(L"taskbar.dll HookSymbols failed (falling back to SystemTray hooks)");
+        return false;
+    }
+
+    g_taskbarDllHooked.store(true);
+    Wh_Log(L"Hooked taskbar.dll successfully");
+    return true;
+}
+
+void NudgeWindowMeasure(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd)) return;
+    RECT rc{};
+    if (GetWindowRect(hwnd, &rc)) {
+        int w = rc.right - rc.left;
+        int h = rc.bottom - rc.top;
+        if (w > 4 && h > 4) {
+            constexpr UINT kFlags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+            SetWindowPos(hwnd, nullptr, 0, 0, w - 1, h, kFlags);
+            SetWindowPos(hwnd, nullptr, 0, 0, w, h, kFlags);
+        }
+    }
+}
+
+BOOL CALLBACK NudgeBridgeChildProc(HWND hChild, LPARAM) {
+    wchar_t cls[96] = {};
+    if (GetClassNameW(hChild, cls, ARRAYSIZE(cls)) > 0) {
+        if (wcscmp(cls, L"Windows.UI.Composition.DesktopWindowContentBridge") == 0 ||
+            wcscmp(cls, L"TrayNotifyWnd") == 0) {
+            NudgeWindowMeasure(hChild);
+        }
+    }
+    return TRUE;
+}
+
 void NudgeTaskbarLayout() {
-    HWND hTaskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    HWND hTaskbar = FindCurrentProcessTaskbarWnd();
     if (!hTaskbar) return;
-
-    DWORD_PTR res = 0;
-    SendMessageTimeoutW(
-        hTaskbar, WM_SETTINGCHANGE, 0,
-        reinterpret_cast<LPARAM>(L"TraySettings"),
-        SMTO_ABORTIFHUNG | SMTO_NORMAL, 500, &res);
-
-    // Trigger an immediate zero-resize MeasureOverride/ArrangeOverride pass on XAML Islands
-    // so the badge attaches right away after compiling or toggling the mod without waiting.
-    NudgeWindowMeasure(hTaskbar);
-
-    HWND hTrayNotify = FindWindowExW(hTaskbar, nullptr, L"TrayNotifyWnd", nullptr);
-    if (hTrayNotify) {
-        NudgeWindowMeasure(hTrayNotify);
-    }
-
-    HWND hChild = nullptr;
-    while ((hChild = FindWindowExW(hTaskbar, hChild, L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr)) != nullptr) {
-        NudgeWindowMeasure(hChild);
-    }
+    EnumChildWindows(hTaskbar, NudgeBridgeChildProc, 0);
 }
 
 } // namespace
@@ -742,11 +1072,15 @@ BOOL Wh_ModInit() {
     g_shuttingDown.store(false);
     g_badgeAttached.store(false);
     g_taskbarViewHooked.store(false);
+    g_taskbarDllHooked.store(false);
     g_loggedFirstSync = false;
     LoadSettings();
 
+    // Primary: hook taskbar.dll to attach immediately via TaskbarHost XamlRoot on hot-reload
+    HookTaskbarDllSymbols();
+
+    // Secondary fallback: hook SystemTray / Taskbar.View for builds with separate TrayNotifyWnd XAML island
     bool hooked = false;
-    // On Windows 11 26H2+ (Build 26300 / Taskbar.View.dll >= 2604), SystemTray lives in SystemTray.dll.
     const wchar_t* candidateDlls[] = {
         L"SystemTray.dll",
         L"ExplorerExtensions.dll",
@@ -771,6 +1105,16 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (hTaskbarWnd && g_taskbarDllHooked.load()) {
+        RunFromWindowThread(
+            hTaskbarWnd,
+            [](void*) {
+                TryAttachFromTaskbarThread();
+            },
+            nullptr);
+    }
+
     if (g_taskbarViewHooked.load() && !g_badgeAttached.load()) {
         NudgeTaskbarLayout();
     }
@@ -778,13 +1122,36 @@ void Wh_ModAfterInit() {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    if (g_dispatcher && g_badgeAttached.load()) {
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (hTaskbarWnd && g_badgeAttached.load()) {
+        RunFromWindowThread(
+            hTaskbarWnd,
+            [](void*) {
+                RefreshBadgeOnUiThread();
+            },
+            nullptr);
+    } else if (g_dispatcher && g_badgeAttached.load()) {
         try {
             g_dispatcher.RunAsync(wuc::CoreDispatcherPriority::Normal, []() {
                 RefreshBadgeOnUiThread();
             });
         } catch (...) {
         }
+    }
+}
+
+void Wh_ModBeforeUninit() {
+    g_shuttingDown.store(true);
+
+    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
+    if (hTaskbarWnd) {
+        RunFromWindowThread(
+            hTaskbarWnd,
+            [](void*) {
+                g_trayAddedRevoker.reset();
+                RemoveBadgeOnUiThread();
+            },
+            nullptr);
     }
 }
 
@@ -795,6 +1162,7 @@ void Wh_ModUninit() {
         HANDLE hDone = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         try {
             g_dispatcher.RunAsync(wuc::CoreDispatcherPriority::High, [hDone]() {
+                g_trayAddedRevoker.reset();
                 RemoveBadgeOnUiThread();
                 if (hDone) SetEvent(hDone);
             });
