@@ -596,7 +596,7 @@ public:
                     return fail(BookError::InvalidData);
                 }
                 const auto due = now.utc_ms + remaining;
-                if (record.due_utc_ms != due) {
+                if (moved_beyond_jitter(record.due_utc_ms, due)) {
                     record.due_utc_ms = due;
                     changed = true;
                 }
@@ -972,6 +972,13 @@ private:
         std::uint64_t due = 0, civil = 0;
         unsigned weekday_bit = 0, minute = 0;
     };
+    // The UTC clock and the monotonic clock are sampled separately, so their offset
+    // wobbles by a few milliseconds between samples. Smaller differences are noise,
+    // not a clock change, and must not be written to disk.
+    static constexpr std::uint64_t clock_jitter_ms = 1000;
+    static bool moved_beyond_jitter(std::uint64_t a, std::uint64_t b) {
+        return a > b + clock_jitter_ms || b > a + clock_jitter_ms;
+    }
     bool update_conflicts(ScheduleSnapshot& candidate, ClockSample now, bool& changed,
                           std::uint64_t replaced_id = 0) {
         last_now_ = now;
@@ -1001,7 +1008,8 @@ private:
                     }
                 }
                 // Update the record's due_utc_ms to the projected civil time for persistence across restarts
-                if (row.due_utc_ms != time.due) {
+                // (only for real clock changes: the conflict check above still uses the fresh value)
+                if (moved_beyond_jitter(row.due_utc_ms, time.due)) {
                     candidate.records[i].due_utc_ms = time.due;
                     changed = true;
                 }
@@ -2537,9 +2545,13 @@ class Panel {
     void sync_list() {
         std::wstring signature;
         for (const auto& record : book_.list()) {
+            // Only what the list shows: the due time is displayed to the minute, so it is rounded
+            // to the minute here (stored values may wobble by a few milliseconds).
             signature += std::to_wstring(record.id) + L":" + std::to_wstring(record.occurrence_id) + L":" +
-                std::to_wstring(record.due_utc_ms) + L":" + std::to_wstring(static_cast<int>(record.state)) +
-                (record.paused ? L"p:" : L"a:") + std::to_wstring(record.conflict_with) + L";";
+                std::to_wstring(effective_due_utc_ms(record) / 60000) + L":" + std::to_wstring(static_cast<int>(record.state)) +
+                (record.paused ? L"p:" : L"a:") + std::to_wstring(record.conflict_with) + L":" +
+                std::to_wstring(static_cast<int>(record.action)) + (record.force_shutdown ? L"f:" : L"n:") +
+                std::to_wstring(static_cast<int>(record.kind)) + L":" + std::to_wstring(record.minutes) + L";";
         }
         if (signature == list_signature_) {
             if (reveal_selected_) {
@@ -2751,7 +2763,6 @@ class Panel {
             SetWindowTextW(duration_, minutes.c_str()); SetFocus(duration_); SendMessageW(duration_, EM_SETSEL, 0, -1);
         } else if (id == schedule_id) {
             const bool editing = editing_id_ != 0;
-            const auto now = clock_sample();
             const auto action = selected_action();
             const auto civil = selected_civil();
             bool ok = false;
@@ -2760,6 +2771,9 @@ class Panel {
                 return;
             }
             if (!editing && !confirm_additional_schedule()) return;
+            // Read the clock only after the modal prompt: the time spent answering it must not
+            // be taken off the new schedule.
+            const auto now = clock_sample();
             switch (selected_kind()) {
                 case ScheduleKind::Duration: ok = editing ? book_.edit(editing_id_, action, duration_text(), now) :
                     book_.create(action, duration_text(), now); break;
