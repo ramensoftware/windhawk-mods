@@ -7,7 +7,7 @@
 // @author          itzderix
 // @github          https://github.com/itzderix
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -liphlpapi -ldxva2 -lshell32 -ladvapi32 -lcrypt32 -luser32 -lmsimg32 -lwlanapi
+// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -liphlpapi -ldxva2 -lshell32 -ladvapi32 -lcrypt32 -luser32 -lmsimg32 -lwlanapi -lhid -lcfgmgr32 -lpowrprof -lshlwapi -lruntimeobject -lwbemuuid
 // ==/WindhawkMod==
 
 // clang-format off
@@ -58,25 +58,35 @@ top, plus play / pause / next / previous.
 
 ## What this mod changes on your system
 Some tiles change Windows settings when you click them, and these stay changed
-after the mod is disabled: Do Not Disturb, Game Mode, dark mode and night light
-(registry values), performance mode and automatic brightness (`powercfg`),
-Wi-Fi, Bluetooth, airplane mode, hotspot, volume and brightness.
+after the mod is disabled:
+
+* Do Not Disturb, Game Mode and dark mode (registry values).
+* Night light, by editing its undocumented CloudStore `Data` value.
+* Performance: turning it on activates the High performance power plan (or the
+  "best performance" power mode where that plan does not exist). Turning it off
+  restores the previously active plan / mode, or Balanced if it is unknown.
+* Automatic brightness (written into the current power plan).
+* Brightness. If the normal brightness call fails, the value is written into the
+  current power plan.
+* Wi-Fi, Bluetooth, airplane mode, hotspot, volume and microphone.
 
 The mod uses a low-level mouse hook to detect scrolling at the top edge and
-desktop double-clicks, and runs hidden PowerShell scripts to read and control
-radios, brightness, network name and media details. To check for desktop icons,
-it writes a small temporary buffer into the Explorer process.
+desktop double-clicks. To check for desktop icons, it writes a small temporary
+buffer into the Explorer process.
 
 ## Limitations
 * Listing Wi-Fi networks may need Location to be turned on in Windows.
 * New Wi-Fi networks are added through Windows settings.
+* "Hide default Windows Quick Settings / Notification Center" may only work for
+  the Notification Center on an English Windows, because it is recognized by
+  its window title.
 
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- triggerHeight: 30
+- triggerHeight: 8
   $name: Trigger zone height (px)
   $description: How close to the top edge of the screen the cursor must be for a scroll or swipe to open the control center.
 - scrollDirection: any
@@ -166,7 +176,23 @@ it writes a small temporary buffer into the Explorer process.
 #include <wincrypt.h>
 #include <windowsx.h>
 #include <wlanapi.h>
+#include <cfgmgr32.h>
+#include <hidsdi.h>
+#include <powrprof.h>
+#include <shlwapi.h>
+#include <wbemidl.h>
+#undef GetCurrentTime
+#include <winrt/Windows.Devices.Radios.h>
+#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Media.Control.h>
+#include <winrt/Windows.Networking.Connectivity.h>
+#include <winrt/Windows.Networking.NetworkOperators.h>
+#include <winrt/Windows.Storage.Streams.h>
 #include <algorithm>
+#include <atomic>
+#include <deque>
+#include <functional>
 #include <cmath>
 #include <cstdint>
 #include <map>
@@ -191,9 +217,27 @@ struct Settings {
     int tileClear = 75;  // tile transparency in %
     std::wstring font = L"SF Pro Display";
 };
-[[clang::no_destroy]] static Settings S;
-static volatile bool g_fontDirty = true;
-static volatile bool g_cacheDirty = true;
+static Settings S;
+static bool g_fontDirty = true;
+static bool g_cacheDirty = true;
+// copies of the settings that the mouse-hook thread reads
+static std::atomic<int> h_trigger{8}, h_dir{0};
+static std::atomic<bool> h_tpSwipe{true}, h_tpInvert{false}, h_dtap{true};
+// values of the settings page, to detect which one the user changed
+static int g_setTint = -1, g_setBlur = -1;
+// stored values are per Windows user (mod storage is machine-wide)
+static std::wstring UKey(const wchar_t* name) {
+    wchar_t user[257] = {};
+    DWORD n = 257;
+    GetUserNameW(user, &n);
+    return std::wstring(name) + L"_" + user;
+}
+static int UGet(const wchar_t* name, int def) {
+    return Wh_GetIntValue(UKey(name).c_str(), Wh_GetIntValue(name, def));
+}
+static void USet(const wchar_t* name, int v) {
+    Wh_SetIntValue(UKey(name).c_str(), v);
+}
 
 static void LoadSettings() {
     S.trigger = max(1, Wh_GetIntSetting(L"triggerHeight"));
@@ -211,32 +255,37 @@ static void LoadSettings() {
     S.hideToast = Wh_GetIntSetting(L"hideDefaultNotifications") != 0;
     S.hideCC = Wh_GetIntSetting(L"hideDefaultControlCenter") != 0;
     PCWSTR d = Wh_GetStringSetting(L"scrollDirection");
-    S.dir = (d && !wcscmp(d, L"down")) ? 1 : (d && !wcscmp(d, L"up")) ? 2 : 0;
+    S.dir = !wcscmp(d, L"down") ? 1 : !wcscmp(d, L"up") ? 2 : 0;
     Wh_FreeStringSetting(d);
     PCWSTR op = Wh_GetStringSetting(L"openPanel");
-    S.openMode = (op && !wcscmp(op, L"rightControl"))  ? 1
-                 : (op && !wcscmp(op, L"leftControl")) ? 2
+    S.openMode = !wcscmp(op, L"rightControl")  ? 1
+                 : !wcscmp(op, L"leftControl") ? 2
                                                        : 0;
     Wh_FreeStringSetting(op);
     S.tpSwipe = Wh_GetIntSetting(L"touchpadSwipe") != 0;
     PCWSTR tz = Wh_GetStringSetting(L"touchpadZone");
-    S.tpZone = (tz && !wcscmp(tz, L"anywhere")) ? 1 : 0;
+    S.tpZone = !wcscmp(tz, L"anywhere") ? 1 : 0;
     Wh_FreeStringSetting(tz);
     S.tpInvert = Wh_GetIntSetting(L"touchpadInvert") != 0;
     S.netSpeed = Wh_GetIntSetting(L"showNetworkSpeed") != 0;
-    int ot = Wh_GetIntValue(L"uiTint", -1),
-        ob = Wh_GetIntValue(L"uiBlur", -1);  // set by the edit-mode sliders
+    g_setTint = S.tint;
+    g_setBlur = S.blur;
+    int ot = UGet(L"uiTint", -1),
+        ob = UGet(L"uiBlur", -1);  // set by the edit-mode sliders
     if (ot >= 0)
         S.tint = std::clamp(ot, 0, 255);
     if (ob >= 0)
         S.blur = std::clamp(ob, 0, 10);
-    S.merge =
-        Wh_GetIntValue(L"uiMerge", 0) != 0;  // edit-mode toggle, off by default
-    S.names = Wh_GetIntValue(L"uiNames", 0) != 0;
-    S.darkUI = Wh_GetIntValue(L"uiDark", 0) != 0;
-    S.adaptive = Wh_GetIntValue(L"uiAdaptive", 0) != 0;
-    S.tileClear = std::clamp(Wh_GetIntValue(L"uiTile", 75), 0,
-                             100);  // edit-mode toggle, off by default
+    S.merge = UGet(L"uiMerge", 0) != 0;  // edit-mode toggle, off by default
+    S.names = UGet(L"uiNames", 0) != 0;
+    S.darkUI = UGet(L"uiDark", 0) != 0;
+    S.adaptive = UGet(L"uiAdaptive", 0) != 0;
+    S.tileClear = std::clamp(UGet(L"uiTile", 75), 0, 100);
+    h_trigger = S.trigger;
+    h_dir = S.dir;
+    h_tpSwipe = S.tpSwipe;
+    h_tpInvert = S.tpInvert;
+    h_dtap = S.dtap;
     g_fontDirty = true;
     g_cacheDirty = true;
 }
@@ -339,7 +388,7 @@ struct Item {
     std::vector<std::wstring> m;
     std::vector<int> s;
 };  // s = slot of every member inside the group grid
-[[clang::no_destroy]] static std::vector<Item> g_items;
+static std::vector<Item> g_items;
 static bool IsGrp(const Item& it) {
     return !it.m.empty();
 }
@@ -588,7 +637,9 @@ static void ParseLayout(const wchar_t* s) {
 // "layout4": the key was bumped so that the new default order applies once
 static void LoadLayout() {
     wchar_t buf[4096] = {};
-    Wh_GetStringValue(L"layout4", buf, 4095);
+    Wh_GetStringValue(UKey(L"layout4").c_str(), buf, 4095);
+    if (!buf[0])  // layout saved by an earlier build
+        Wh_GetStringValue(L"layout4", buf, 4095);
     ParseLayout(buf[0] ? buf : DEFAULT_LAYOUT);
     if (g_items.empty())
         ParseLayout(DEFAULT_LAYOUT);
@@ -612,7 +663,7 @@ static void SaveLayout() {
             s += L']';
         }
     }
-    Wh_SetStringValue(L"layout4", s.c_str());
+    Wh_SetStringValue(UKey(L"layout4").c_str(), s.c_str());
 }
 
 // ---------------------------------------------------------------- state
@@ -626,20 +677,20 @@ struct Notif {
     bool clearing = false;  // part of "clear all"
     float lift = 0;         // glides up after a card above is removed
 };
-[[clang::no_destroy]] static std::vector<Notif> g_notifs;
+static std::vector<Notif> g_notifs;
 static uint32_t g_uidCounter;
 static uint32_t g_wsUid,
     g_gCard;  // card being swiped by the wheel / under the touchpad gesture
 static float g_wsAcc;
 static DWORD g_wsT;
 static bool g_wsDone;
-[[clang::no_destroy]] static std::map<std::wstring, int> g_state;
-[[clang::no_destroy]] static std::map<std::wstring, DWORD>
+static std::map<std::wstring, int> g_state;
+static std::map<std::wstring, DWORD>
     g_iconAnim;         // start tick of the pop animation of an icon
 static int g_brTries;
-[[clang::no_destroy]] static std::wstring
-    g_ssid;  // from "netsh wlan show interfaces"
-[[clang::no_destroy]] static std::wstring
+static std::wstring
+    g_ssid;  // from WlanQueryInterface
+static std::wstring
     g_profName;  // fallback: name of the connected Wi-Fi network profile (works
                  // without location access)
 static std::wstring WifiName() {
@@ -661,7 +712,7 @@ struct Media {
     bool has = false, playing = false;
     std::wstring title, artist, app, thumbPath, exePath;
 };
-[[clang::no_destroy]] static Media g_media;
+static Media g_media;
 static bool g_mediaBusy;
 static Bitmap* g_thumbImg;  // 256x256 square crop of the album art / app icon
 static Bitmap* g_thumbSpr;  // cached circular sprite
@@ -682,10 +733,12 @@ static HWND g_hwnd;
 static HANDLE g_thread;
 static HHOOK g_hook;
 static HWINEVENTHOOK g_evh[3];
-static volatile bool g_quit;
+static std::atomic<bool> g_quit;
 static ULONG_PTR g_gdiTok;
 
-static bool g_visible, g_edit, g_activated;
+static std::atomic<bool> g_visible;
+static bool g_edit, g_activated;
+static std::atomic<HMONITOR> g_monHandle;  // monitor the panel is on
 static int g_mode;                // 0 control, 1 notifications
 static float g_anim, g_animFrom;  // 0..1
 static int g_animTarget;
@@ -712,7 +765,7 @@ static bool
     g_hiding;  // guard: FinishHide must never run twice at the same time
 static DWORD g_flashTick;  // when the white window appeared (it ignores input
                            // for a moment)
-[[clang::no_destroy]] static std::vector<BYTE>
+static std::vector<BYTE>
     g_lum;  // brightness (0..255) of the backdrop, 1/8 size, used to pick dark
             // or light icons
 static int g_lumW, g_lumH;
@@ -734,8 +787,8 @@ static bool g_noHits;
 static bool g_rDrag;       // right button is held (rearranging tiles)
 static bool g_bgSlide;     // dragging one of the edit-mode background sliders
 static DWORD g_userTick;   // last mouse / touchpad input
-static DWORD g_closeTick;  // when the panel was last hidden
-[[clang::no_destroy]] static std::vector<uint32_t> g_raw8,
+static std::atomic<DWORD> g_closeTick;  // when the panel was last hidden
+static std::vector<uint32_t> g_raw8,
     g_raw4;  // raw desktop grabs (1/8 and 1/4 size)
 static int g_rawW8, g_rawH8, g_rawW4, g_rawH4;
 
@@ -745,7 +798,10 @@ enum {
     WM_APP_JOB,
     WM_APP_NOTIF,
     WM_APP_HWHEEL,
-    WM_APP_SETTINGS
+    WM_APP_SETTINGS,
+    WM_APP_CLICK,
+    WM_APP_SWIPE,
+    WM_APP_TOAST
 };
 enum {
     T_ANIM = 1,
@@ -802,7 +858,7 @@ struct Hit {
     int sub;
     int pos;
 };
-[[clang::no_destroy]] static std::vector<Hit> g_hits;
+static std::vector<Hit> g_hits;
 
 // icon pop animation (bounce when a tile is switched on or off)
 static void StartIconAnim(const std::wstring& id) {
@@ -945,334 +1001,670 @@ static void MediaKey(WORD vk) {
     SendInput(2, in, sizeof(INPUT));
 }
 
-static std::wstring RunCapture(const std::wstring& cmd, bool utf8 = false) {
-    SECURITY_ATTRIBUTES sa = {sizeof sa, nullptr, TRUE};
-    HANDLE rd, wr;
-    if (!CreatePipe(&rd, &wr, &sa, 0))
-        return L"";
-    SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
-    STARTUPINFOW si = {};
-    si.cb = sizeof si;
-    si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-    si.hStdOutput = wr;
-    si.hStdError = wr;
-    si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    PROCESS_INFORMATION pi = {};
-    std::wstring c = cmd;
-    BOOL ok = CreateProcessW(nullptr, &c[0], nullptr, nullptr, TRUE,
-                             CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
-    CloseHandle(wr);
-    std::string out;
-    if (ok) {
-        char buf[2048];
-        DWORD n;
-        while (ReadFile(rd, buf, sizeof buf, &n, nullptr) && n)
-            out.append(buf, n);
-        WaitForSingleObject(pi.hProcess, 15000);
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
-    }
-    CloseHandle(rd);
-    if (out.empty())
-        return L"";
-    UINT cp = utf8 ? CP_UTF8 : CP_OEMCP;
-    int len =
-        MultiByteToWideChar(cp, 0, out.data(), (int)out.size(), nullptr, 0);
-    std::wstring w(len, 0);
-    MultiByteToWideChar(cp, 0, out.data(), (int)out.size(), &w[0], len);
-    if (!w.empty() && w[0] == 0xFEFF)
-        w.erase(0, 1);
-    return w;
-}
-static std::wstring PowerShellPath() {
-    wchar_t win[MAX_PATH] = {};
-    GetSystemWindowsDirectoryW(win, MAX_PATH);
-    BOOL wow = FALSE;
-    IsWow64Process(GetCurrentProcess(), &wow);
-    return std::wstring(win) + (wow ? L"\\Sysnative" : L"\\System32") +
-           L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-}
-static std::wstring PSCmd(const std::wstring& script) {
-    DWORD n = 0;
-    CryptBinaryToStringW((const BYTE*)script.data(), (DWORD)(script.size() * 2),
-                         CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, nullptr,
-                         &n);
-    std::wstring b64(n, 0);
-    CryptBinaryToStringW((const BYTE*)script.data(), (DWORD)(script.size() * 2),
-                         CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, &b64[0],
-                         &n);
-    b64.resize(wcslen(b64.c_str()));
-    return L"\"" + PowerShellPath() +
-           L"\" -NoProfile -NonInteractive -ExecutionPolicy Bypass "
-           L"-WindowStyle Hidden -EncodedCommand " +
-           b64;
+static std::wstring SystemFile(const wchar_t* name) {
+    wchar_t dir[MAX_PATH] = {};
+    GetSystemDirectoryW(dir, MAX_PATH);
+    return std::wstring(dir) + L"\\" + name;
 }
 
 // Background jobs ------------------------------------------------------
+// One mod-owned thread (MTA) does everything that can block.  Results are posted
+// back to the UI thread as text.  Every asynchronous call has a time limit.
 enum {
-    J_NETSH = 1,
+    J_SSID = 1,
     J_RADIOS,
     J_RADIOSET,
     J_POWER_Q,
     J_POWER_SET,
     J_BRIGHT_Q,
-    J_BRIGHT_SET,
     J_HOTSPOT,
     J_AIRPLANE,
     J_MEDIA,
     J_APPLAUNCH,
     J_ABR_Q,
-    J_ABR_SET,
     J_NETPROF,
-    J_USAGE
+    J_USAGE,
+    J_AUDIOKIND,
+    J_BGAPPS,
+    J_APPLIST
 };
-struct Job {
-    int kind;
-    std::wstring cmd;
-    bool utf8;
-};
-static DWORD WINAPI JobProc(LPVOID p) {
-    Job* j = (Job*)p;
-    std::wstring out = RunCapture(j->cmd, j->utf8);
-    if (g_hwnd)
-        PostMessageW(g_hwnd, WM_APP_JOB, j->kind,
-                     (LPARAM) new std::wstring(out));
-    delete j;
+static SRWLOCK g_jobLock = SRWLOCK_INIT;
+static CONDITION_VARIABLE g_jobCv = CONDITION_VARIABLE_INIT;
+static std::deque<std::function<void()>> g_jobs;
+static bool g_jobStop;
+static HANDLE g_worker;
+
+static void Post(std::function<void()> fn) {
+    AcquireSRWLockExclusive(&g_jobLock);
+    g_jobs.push_back(std::move(fn));
+    ReleaseSRWLockExclusive(&g_jobLock);
+    WakeConditionVariable(&g_jobCv);
+}
+static void Reply(int kind, const std::wstring& out) {
+    if (!g_hwnd || g_quit)
+        return;
+    auto* s = new std::wstring(out);
+    if (!PostMessageW(g_hwnd, WM_APP_JOB, kind, (LPARAM)s))
+        delete s;
+}
+// runs fn on the worker; the reply is sent even when fn throws
+static void Job(int kind, std::function<std::wstring()> fn) {
+    Post([kind, fn] {
+        std::wstring out;
+        try {
+            out = fn();
+        } catch (...) {
+            Wh_Log(L"job %d failed", kind);
+        }
+        Reply(kind, out);
+    });
+}
+static DWORD WINAPI WorkerProc(LPVOID) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    for (;;) {
+        AcquireSRWLockExclusive(&g_jobLock);
+        while (g_jobs.empty() && !g_jobStop)
+            SleepConditionVariableSRW(&g_jobCv, &g_jobLock, INFINITE, 0);
+        if (g_jobStop) {
+            ReleaseSRWLockExclusive(&g_jobLock);
+            break;
+        }
+        std::function<void()> fn = std::move(g_jobs.front());
+        g_jobs.pop_front();
+        ReleaseSRWLockExclusive(&g_jobLock);
+        try {
+            fn();
+        } catch (...) {
+            Wh_Log(L"job failed");
+        }
+    }
+    CoUninitialize();
     return 0;
 }
-static void StartJob(int kind, const std::wstring& cmd, bool utf8 = false) {
-    HANDLE h =
-        CreateThread(nullptr, 0, JobProc, new Job{kind, cmd, utf8}, 0, nullptr);
-    if (h)
-        CloseHandle(h);
+static void StartWorker() {
+    g_jobStop = false;
+    g_worker = CreateThread(nullptr, 0, WorkerProc, nullptr, 0, nullptr);
+}
+static void StopWorker() {
+    if (!g_worker)
+        return;
+    AcquireSRWLockExclusive(&g_jobLock);
+    g_jobStop = true;
+    g_jobs.clear();
+    ReleaseSRWLockExclusive(&g_jobLock);
+    WakeAllConditionVariable(&g_jobCv);
+    WaitForSingleObject(g_worker, 2000);
+    CloseHandle(g_worker);
+    g_worker = nullptr;
 }
 
-static const wchar_t* PS_AWAIT =
-    LR"PS($ErrorActionPreference='SilentlyContinue'
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0]
-Function Await($op,$t){$n=$asTask.MakeGenericMethod($t);$x=$n.Invoke($null,@($op));$x.Wait(-1)|Out-Null;$x.Result}
-)PS";
-static const wchar_t* PS_RADIOS =
-    LR"PS([Windows.Devices.Radios.Radio,Windows.System.Devices,ContentType=WindowsRuntime]|Out-Null
-[Windows.Devices.Radios.RadioAccessStatus,Windows.System.Devices,ContentType=WindowsRuntime]|Out-Null
-Await ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus])|Out-Null
-$radios=Await ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
-)PS";
+template <typename T>
+static auto Await(T const& op, int ms = 5000) {
+    if (op.wait_for(std::chrono::milliseconds(ms)) !=
+        winrt::Windows::Foundation::AsyncStatus::Completed) {
+        op.Cancel();
+        throw winrt::hresult_error(HRESULT_FROM_WIN32(ERROR_TIMEOUT));
+    }
+    return op.GetResults();
+}
 
-static const wchar_t* PS_HOTSPOT_INIT =
-    LR"PS(
-[Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]|Out-Null
-[Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]|Out-Null
-$cp=[Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()
-$tm=[Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($cp)
-)PS";
+namespace WDR = winrt::Windows::Devices::Radios;
+namespace WNC = winrt::Windows::Networking::Connectivity;
+namespace WNO = winrt::Windows::Networking::NetworkOperators;
+namespace WMC = winrt::Windows::Media::Control;
+namespace WSS = winrt::Windows::Storage::Streams;
 
-// name of the connected Wi-Fi network (the network profile is named after the
-// SSID). Unlike netsh this keeps working on Windows 11 24H2+, where the SSID is
-// hidden from netsh unless location access is on.
-static const wchar_t* PS_NETPROF =
-    LR"PS([Console]::OutputEncoding=[System.Text.Encoding]::UTF8
-$ErrorActionPreference='SilentlyContinue'
-Get-NetConnectionProfile | ForEach-Object{
-$a=Get-NetAdapter -InterfaceIndex $_.InterfaceIndex
-$wifi=($a.PhysicalMediaType -like '*802.11*') -or
-($a.InterfaceAlias -match 'Wi-?Fi|WLAN|Wireless')
-if($a.Status -eq 'Up' -and $wifi){ ('NETPROF'+'='+$_.Name) }
-} | Select-Object -First 1
-)PS";
+// network names ---------------------------------------------------------
+static void QuerySsid() {
+    Job(J_SSID, [] {
+        std::wstring ssid;
+        HANDLE h = nullptr;
+        DWORD ver = 0;
+        if (WlanOpenHandle(2, nullptr, &ver, &h) != ERROR_SUCCESS)
+            return ssid;
+        PWLAN_INTERFACE_INFO_LIST ifs = nullptr;
+        if (WlanEnumInterfaces(h, nullptr, &ifs) == ERROR_SUCCESS) {
+            for (DWORD i = 0; i < ifs->dwNumberOfItems && ssid.empty(); i++) {
+                WLAN_CONNECTION_ATTRIBUTES* a = nullptr;
+                DWORD sz = 0;
+                if (WlanQueryInterface(
+                        h, &ifs->InterfaceInfo[i].InterfaceGuid,
+                        wlan_intf_opcode_current_connection, nullptr, &sz,
+                        (PVOID*)&a, nullptr) != ERROR_SUCCESS)
+                    continue;
+                if (a->isState == wlan_interface_state_connected) {
+                    const DOT11_SSID& s =
+                        a->wlanAssociationAttributes.dot11Ssid;
+                    wchar_t name[64] = {};
+                    MultiByteToWideChar(CP_UTF8, 0, (const char*)s.ucSSID,
+                                        s.uSSIDLength, name, 63);
+                    ssid = name;
+                }
+                WlanFreeMemory(a);
+            }
+            WlanFreeMemory(ifs);
+        }
+        WlanCloseHandle(h, nullptr);
+        return ssid;
+    });
+}
+// works without location access, unlike the SSID query above
+static void QueryNetProfile() {
+    Job(J_NETPROF, [] {
+        auto p = WNC::NetworkInformation::GetInternetConnectionProfile();
+        if (!p || !p.IsWlanConnectionProfile())
+            return std::wstring();
+        return std::wstring(p.ProfileName());
+    });
+}
+static void QueryUsage() {
+    Job(J_USAGE, [] {
+        std::wstring out;
+        auto p = WNC::NetworkInformation::GetInternetConnectionProfile();
+        if (!p)
+            return out;
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        st.wHour = st.wMinute = st.wSecond = st.wMilliseconds = 0;
+        SYSTEMTIME utc;
+        FILETIME midnight, nowFt;
+        TzSpecificLocalTimeToSystemTime(nullptr, &st, &utc);
+        SystemTimeToFileTime(&utc, &midnight);
+        GetSystemTimeAsFileTime(&nowFt);
+        auto ticks = [](FILETIME f) {
+            return (int64_t)(((uint64_t)f.dwHighDateTime << 32) |
+                             f.dwLowDateTime);
+        };
+        using winrt::Windows::Foundation::DateTime;
+        using winrt::Windows::Foundation::TimeSpan;
+        DateTime now{TimeSpan{ticks(nowFt)}};
+        const int64_t day = 864000000000LL;
+        struct {
+            const wchar_t* tag;
+            int64_t from;
+        } ranges[] = {{L"Today", ticks(midnight)},
+                      {L"Last 7 days", ticks(nowFt) - 7 * day},
+                      {L"Last 30 days", ticks(nowFt) - 30 * day}};
+        WNC::NetworkUsageStates states{WNC::TriStates::DoNotCare,
+                                       WNC::TriStates::DoNotCare};
+        for (auto& r : ranges) {
+            auto list = Await(p.GetNetworkUsageAsync(
+                DateTime{TimeSpan{r.from}}, now,
+                WNC::DataUsageGranularity::Total, states));
+            uint64_t rx = 0, tx = 0;
+            for (auto const& u : list) {
+                rx += u.BytesReceived();
+                tx += u.BytesSent();
+            }
+            out += L"U=" + std::wstring(r.tag) + L"|" + std::to_wstring(rx) +
+                   L"|" + std::to_wstring(tx) + L"\n";
+        }
+        return out;
+    });
+}
 
-// current media session (title, artist, thumbnail or app icon).
-// This is the Windows counterpart of the Android MediaSession metadata: every
-// player (Spotify, browsers, VLC ...) publishes its cover through the System
-// Media Transport Controls, and the cover is read from there. The thumbnail is
-// saved by Save-Thumb, which tries two independent ways to read the stream (a
-// .NET stream copy and a WinRT DataReader). The stream copy is tried FIRST and
-// does not depend on the reported stream size (some players report a size of 0
-// while the stream still holds data). Errors are reported (M_ERR=..., visible
-// in the Windhawk log) instead of being swallowed silently.
-static const wchar_t* PS_MEDIA =
-    LR"PS([Console]::OutputEncoding=[System.Text.Encoding]::UTF8
-[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]|Out-Null
-[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]|Out-Null
-[Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]|Out-Null
-[Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime]|Out-Null
-Remove-Item $tp -Force
-function Save-Thumb($ref,$path){
-$ErrorActionPreference='Stop'
-$rs=Await ($ref.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-if(-not $rs){throw 'openread returned nothing'}
-$e1=''
-$fs=$null
-try{
-$in=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($rs)
-$fs=[System.IO.File]::Create($path)
-$in.CopyTo($fs)
-$fs.Close()
-$fs=$null
-$in.Close()
-}catch{
-$e1=$_.Exception.Message
-if($fs){try{$fs.Close()}catch{}}
+// radios and hotspot ------------------------------------------------------
+static WNO::NetworkOperatorTetheringManager Tethering() {
+    auto p = WNC::NetworkInformation::GetInternetConnectionProfile();
+    if (!p)
+        throw winrt::hresult_error(E_FAIL);
+    return WNO::NetworkOperatorTetheringManager::CreateFromConnectionProfile(p);
 }
-if((Test-Path $path) -and ((Get-Item $path).Length -gt 0)){return}
-try{
-$size=[uint32]$rs.Size
-if($size -eq 0){throw 'thumbnail stream is empty'}
-$rd=New-Object Windows.Storage.Streams.DataReader($rs.GetInputStreamAt(0))
-Await ($rd.LoadAsync($size)) ([uint32])|Out-Null
-$buf=New-Object byte[] $size
-$rd.ReadBytes($buf)
-[System.IO.File]::WriteAllBytes($path,$buf)
-}catch{
-throw ('stream: '+$e1+' | reader: '+$_.Exception.Message)
+static void QueryRadios() {
+    Job(J_RADIOS, [] {
+        std::wstring out;
+        Await(WDR::Radio::RequestAccessAsync());
+        for (auto const& r : Await(WDR::Radio::GetRadiosAsync())) {
+            const wchar_t* k =
+                r.Kind() == WDR::RadioKind::WiFi        ? L"WiFi"
+                : r.Kind() == WDR::RadioKind::Bluetooth ? L"Bluetooth"
+                                                        : nullptr;
+            if (k)
+                out += std::wstring(L"RADIO:") + k + L"=" +
+                       (r.State() == WDR::RadioState::On ? L"On" : L"Off") +
+                       L"\n";
+        }
+        try {
+            out += Tethering().TetheringOperationalState() ==
+                           WNO::TetheringOperationalState::On
+                       ? L"HOTSPOT=1\n"
+                       : L"HOTSPOT=0\n";
+        } catch (...) {
+        }
+        return out;
+    });
 }
+static void SetRadio(const wchar_t* kind,
+                     bool on) {  // kind: WiFi, Bluetooth or All
+    std::wstring k = kind;
+    Job(J_RADIOSET, [k, on] {
+        Await(WDR::Radio::RequestAccessAsync());
+        for (auto const& r : Await(WDR::Radio::GetRadiosAsync())) {
+            if (k == L"All" ||
+                (k == L"WiFi" && r.Kind() == WDR::RadioKind::WiFi) ||
+                (k == L"Bluetooth" && r.Kind() == WDR::RadioKind::Bluetooth))
+                Await(r.SetStateAsync(on ? WDR::RadioState::On
+                                         : WDR::RadioState::Off));
+        }
+        return std::wstring();
+    });
 }
-$mgr=Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
-$s=$mgr.GetCurrentSession()
-if($s){
-$p=Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
-$st=[int]$s.GetPlaybackInfo().PlaybackStatus
-$id=[string]$s.SourceAppUserModelId
-'M_HAS=1'
-'M_PLAY='+[int]($st -eq 4)
-'M_TITLE='+(([string]$p.Title) -replace '[\r\n]+',' ')
-'M_ARTIST='+(([string]$p.Artist) -replace '[\r\n]+',' ')
-'M_APP='+$id
-if($p.Thumbnail){
-$ErrorActionPreference='Stop'
-try{Save-Thumb $p.Thumbnail $tp}catch{'M_ERR='+(($_.Exception.Message) -replace '[\r\n]+',' ')}
-$ErrorActionPreference='SilentlyContinue'
-}else{'M_NOTHUMB=1'}
-if((Test-Path $tp) -and ((Get-Item $tp).Length -gt 0)){'M_THUMB='+$tp}
-else{
-$n=[System.IO.Path]::GetFileNameWithoutExtension(($id -split '!')[0])
-$pr=Get-Process -Name $n | Where-Object {$_.Path} | Select-Object -First 1
-if($pr){'M_EXE='+$pr.Path}
+static void ToggleHotspot() {
+    Job(J_HOTSPOT, [] {
+        auto tm = Tethering();
+        if (tm.TetheringOperationalState() ==
+            WNO::TetheringOperationalState::On)
+            Await(tm.StopTetheringAsync(), 20000);
+        else
+            Await(tm.StartTetheringAsync(), 20000);
+        return std::wstring();
+    });
 }
-}
-)PS";
 
-// find the app a notification came from (by display name) and bring it to the
-// front
-static const wchar_t* PS_LAUNCH =
-    LR"PS([Console]::OutputEncoding=[System.Text.Encoding]::UTF8
-$a=Get-StartApps | Where-Object{$_.Name -eq $n} | Select-Object -First 1
-if(-not $a){$a=Get-StartApps | Where-Object{$_.Name -like "*$n*"} | Select-Object -First 1}
-if($a){'APPID='+$a.AppID}
-else{$p=Get-Process | Where-Object{$_.MainWindowHandle -ne 0 -and ($_.ProcessName -like "*$n*" -or $_.MainWindowTitle -like "*$n*")} | Select-Object -First 1
-if($p){'HWND='+$p.MainWindowHandle}}
-)PS";
+// power plan ------------------------------------------------------------
+static const GUID P_HIGH = {0x8c5e7fda, 0xe8bf, 0x4a96,
+    {0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8c, 0x63, 0x5c}};
+static const GUID P_BALANCED = {0x381b4222, 0xf694, 0x41f0,
+    {0x96, 0x85, 0xff, 0x5b, 0xb2, 0x60, 0xdf, 0x2e}};
+static const GUID P_MAXOVERLAY = {0xded574b5, 0x45a0, 0x4f42,
+    {0x87, 0x37, 0x46, 0x34, 0x5c, 0x09, 0xc2, 0x38}};
+static const GUID P_VIDEO = {0x7516b95f, 0xf776, 0x4464,
+    {0x8c, 0x53, 0x06, 0x16, 0x7f, 0x40, 0xcc, 0x99}};
+static const GUID P_BRIGHTNESS = {0xaded5e82, 0xb909, 0x4619,
+    {0x99, 0x49, 0xf5, 0xd7, 0x1d, 0xac, 0x0b, 0xcb}};
+static const GUID P_ADAPT = {0xfbd9aa66, 0x9553, 0x4097,
+    {0xba, 0x44, 0xed, 0x6e, 0x9d, 0x65, 0xea, 0xb8}};
+
+static bool ActiveScheme(GUID* g) {
+    GUID* p = nullptr;
+    if (PowerGetActiveScheme(nullptr, &p) != ERROR_SUCCESS || !p)
+        return false;
+    *g = *p;
+    LocalFree(p);
+    return true;
+}
+// "power mode" overlays (no public header), used when there is no High
+// performance plan
+typedef DWORD(WINAPI* PFN_OverlayGet)(GUID*);
+typedef DWORD(WINAPI* PFN_OverlaySet)(GUID);  // by value
+static FARPROC PowrProc(const char* name) {
+    HMODULE m = GetModuleHandleW(L"powrprof.dll");  // loaded: we link to it
+    return m ? GetProcAddress(m, name) : nullptr;
+}
+static bool GetOverlay(GUID* g) {
+    auto f = (PFN_OverlayGet)(void*)PowrProc("PowerGetEffectiveOverlayScheme");
+    return f && f(g) == ERROR_SUCCESS;
+}
+static bool SetOverlay(const GUID& g) {
+    auto f = (PFN_OverlaySet)(void*)PowrProc("PowerSetActiveOverlayScheme");
+    return f && f(g) == ERROR_SUCCESS;
+}
+static void SaveGuid(const wchar_t* name, const GUID& g) {
+    wchar_t s[40] = {};
+    StringFromGUID2(g, s, 40);
+    Wh_SetStringValue(UKey(name).c_str(), s);
+}
+static bool LoadGuid(const wchar_t* name, GUID* g) {
+    wchar_t s[40] = {};
+    Wh_GetStringValue(UKey(name).c_str(), s, 39);
+    return s[0] && SUCCEEDED(CLSIDFromString(s, g));
+}
+static std::wstring PowerState() {
+    GUID s = {}, o = {};
+    bool on = (ActiveScheme(&s) && s == P_HIGH) ||
+              (GetOverlay(&o) && o == P_MAXOVERLAY);
+    return on ? L"1" : L"0";
+}
+static void QueryPower() {
+    Job(J_POWER_Q, PowerState);
+}
+static void SetPerformance(bool on) {
+    Job(J_POWER_SET, [on] {
+        GUID cur = {};
+        if (on) {
+            if (ActiveScheme(&cur) && cur != P_HIGH)
+                SaveGuid(L"prevScheme", cur);
+            if (PowerSetActiveScheme(nullptr, &P_HIGH) != ERROR_SUCCESS) {
+                GUID o = {};
+                if (GetOverlay(&o) && o != P_MAXOVERLAY)
+                    SaveGuid(L"prevOverlay", o);
+                SetOverlay(P_MAXOVERLAY);
+            }
+        } else {
+            GUID o = {};
+            if (GetOverlay(&o) && o == P_MAXOVERLAY) {
+                GUID prev = {};  // all zeros = balanced
+                LoadGuid(L"prevOverlay", &prev);
+                SetOverlay(prev);
+            }
+            if (ActiveScheme(&cur) && cur == P_HIGH) {
+                GUID prev = {};
+                if (!LoadGuid(L"prevScheme", &prev) ||
+                    PowerSetActiveScheme(nullptr, &prev) != ERROR_SUCCESS)
+                    PowerSetActiveScheme(nullptr, &P_BALANCED);
+            }
+        }
+        return std::wstring();
+    });
+}
+static void WriteVideoSetting(const GUID& setting, DWORD v) {
+    GUID s = {};
+    if (!ActiveScheme(&s))
+        return;
+    PowerWriteACValueIndex(nullptr, &s, &P_VIDEO, &setting, v);
+    PowerWriteDCValueIndex(nullptr, &s, &P_VIDEO, &setting, v);
+    PowerSetActiveScheme(nullptr, &s);
+}
+// Automatic (adaptive) brightness: the "Change brightness automatically" power
+// setting
+static void QueryAutoBright() {
+    Job(J_ABR_Q, [] {
+        GUID s = {};
+        DWORD v = 0;
+        SYSTEM_POWER_STATUS ps = {};
+        GetSystemPowerStatus(&ps);
+        if (!ActiveScheme(&s) ||
+            (ps.ACLineStatus == 0
+                 ? PowerReadDCValueIndex(nullptr, &s, &P_VIDEO, &P_ADAPT, &v)
+                 : PowerReadACValueIndex(nullptr, &s, &P_VIDEO, &P_ADAPT,
+                                         &v)) != ERROR_SUCCESS)
+            return std::wstring();
+        return std::wstring(v ? L"1" : L"0");
+    });
+}
+static void SetAutoBright(bool on) {
+    Post([on] { WriteVideoSetting(P_ADAPT, on ? 1 : 0); });
+}
+
+// brightness: DDC/CI (external monitor), then WMI (laptop panel) ---------
+static bool DxBrightness(HMONITOR hm, int* val, bool set) {
+    DWORD n = 0;
+    if (!GetNumberOfPhysicalMonitorsFromHMONITOR(hm, &n) || !n)
+        return false;
+    std::vector<PHYSICAL_MONITOR> pm(n);
+    if (!GetPhysicalMonitorsFromHMONITOR(hm, n, pm.data()))
+        return false;
+    bool ok = false;
+    DWORD mn, cur, mx;
+    if (GetMonitorBrightness(pm[0].hPhysicalMonitor, &mn, &cur, &mx)) {
+        if (set)
+            ok = SetMonitorBrightness(pm[0].hPhysicalMonitor,
+                                      mn + (mx - mn) * (*val) / 100) != 0;
+        else {
+            *val = mx > mn ? (int)((cur - mn) * 100 / (mx - mn)) : 0;
+            ok = true;
+        }
+    }
+    DestroyPhysicalMonitors(n, pm.data());
+    return ok;
+}
+// reads (set < 0) or writes the panel brightness through WMI
+static bool WmiBrightness(int set, int* out) {
+    IWbemLocator* loc = nullptr;
+    IWbemServices* svc = nullptr;
+    IEnumWbemClassObject* en = nullptr;
+    IWbemClassObject *obj = nullptr, *cls = nullptr, *inSig = nullptr,
+                     *in = nullptr;
+    BSTR ns = SysAllocString(L"ROOT\\WMI");
+    BSTR wql = SysAllocString(L"WQL");
+    BSTR query = SysAllocString(
+        set < 0 ? L"SELECT * FROM WmiMonitorBrightness"
+                : L"SELECT * FROM WmiMonitorBrightnessMethods");
+    BSTR clsName = SysAllocString(L"WmiMonitorBrightnessMethods");
+    BSTR method = SysAllocString(L"WmiSetBrightness");
+    bool ok = false;
+    ULONG got = 0;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WbemLocator, nullptr,
+                                   CLSCTX_INPROC_SERVER, IID_IWbemLocator,
+                                   (void**)&loc)) &&
+        SUCCEEDED(loc->ConnectServer(ns, nullptr, nullptr, nullptr,
+                                     WBEM_FLAG_CONNECT_USE_MAX_WAIT, nullptr,
+                                     nullptr, &svc)) &&
+        SUCCEEDED(CoSetProxyBlanket(svc, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE,
+                                    nullptr, RPC_C_AUTHN_LEVEL_CALL,
+                                    RPC_C_IMP_LEVEL_IMPERSONATE, nullptr,
+                                    EOAC_NONE)) &&
+        SUCCEEDED(svc->ExecQuery(wql, query,
+                                 WBEM_FLAG_FORWARD_ONLY |
+                                     WBEM_FLAG_RETURN_IMMEDIATELY,
+                                 nullptr, &en)) &&
+        SUCCEEDED(en->Next(5000, 1, &obj, &got)) && got) {
+        VARIANT v;
+        VariantInit(&v);
+        if (set < 0) {
+            if (SUCCEEDED(
+                    obj->Get(L"CurrentBrightness", 0, &v, nullptr, nullptr))) {
+                *out = v.vt == VT_UI1 ? v.bVal : v.lVal;
+                ok = true;
+            }
+        } else if (SUCCEEDED(obj->Get(L"__PATH", 0, &v, nullptr, nullptr)) &&
+                   v.vt == VT_BSTR &&
+                   SUCCEEDED(svc->GetObject(clsName, 0, nullptr, &cls,
+                                            nullptr)) &&
+                   SUCCEEDED(cls->GetMethod(method, 0, &inSig, nullptr)) &&
+                   SUCCEEDED(inSig->SpawnInstance(0, &in))) {
+            VARIANT t, b;
+            VariantInit(&t);
+            VariantInit(&b);
+            t.vt = VT_I4;
+            t.lVal = 1;
+            b.vt = VT_UI1;
+            b.bVal = (BYTE)set;
+            in->Put(L"Timeout", 0, &t, 0);
+            in->Put(L"Brightness", 0, &b, 0);
+            ok = SUCCEEDED(svc->ExecMethod(v.bstrVal, method, 0, nullptr, in,
+                                           nullptr, nullptr));
+        }
+        VariantClear(&v);
+    }
+    for (IUnknown* u : {(IUnknown*)in, (IUnknown*)inSig, (IUnknown*)cls,
+                        (IUnknown*)obj, (IUnknown*)en, (IUnknown*)svc,
+                        (IUnknown*)loc})
+        if (u)
+            u->Release();
+    for (BSTR s : {ns, wql, query, clsName, method})
+        SysFreeString(s);
+    return ok;
+}
+static void QueryBrightness() {
+    HMONITOR hm = g_monHandle;
+    Job(J_BRIGHT_Q, [hm] {
+        int v = 0;
+        if (DxBrightness(hm, &v, false))
+            return L"DDC=" + std::to_wstring(v);
+        if (WmiBrightness(-1, &v))
+            return L"BRIGHT=" + std::to_wstring(v);
+        return std::wstring();
+    });
+}
+static void SetBrightness(int mode, int v) {
+    HMONITOR hm = g_monHandle;
+    Post([hm, mode, v] {
+        int x = v, dummy = 0;
+        if (mode == 2)
+            DxBrightness(hm, &x, true);
+        else if (!WmiBrightness(v, &dummy))
+            WriteVideoSetting(P_BRIGHTNESS, v);
+    });
+}
+
+// Installed apps (name, AppUserModelID) from the Start apps folder --------
+static std::vector<std::pair<std::wstring, std::wstring>> EnumApps() {
+    std::vector<std::pair<std::wstring, std::wstring>> apps;
+    IShellItem* folder = nullptr;
+    if (FAILED(SHCreateItemFromParsingName(L"shell:AppsFolder", nullptr,
+                                           IID_IShellItem, (void**)&folder)))
+        return apps;
+    IEnumShellItems* en = nullptr;
+    if (SUCCEEDED(folder->BindToHandler(nullptr, BHID_EnumItems,
+                                        IID_IEnumShellItems, (void**)&en))) {
+        IShellItem* item = nullptr;
+        while (!g_quit && en->Next(1, &item, nullptr) == S_OK) {
+            LPWSTR name = nullptr, id = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) &&
+                SUCCEEDED(
+                    item->GetDisplayName(SIGDN_PARENTRELATIVEPARSING, &id)))
+                apps.push_back({name, id});
+            CoTaskMemFree(name);
+            CoTaskMemFree(id);
+            item->Release();
+        }
+        en->Release();
+    }
+    folder->Release();
+    return apps;
+}
+static std::wstring ExeOfPid(DWORD pid) {
+    std::wstring r;
+    if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        wchar_t path[MAX_PATH] = {};
+        DWORD n = MAX_PATH;
+        if (QueryFullProcessImageNameW(p, 0, path, &n))
+            r = path;
+        CloseHandle(p);
+    }
+    return r;
+}
+struct FindApp {
+    std::wstring name;
+    HWND found;
+};
+static BOOL CALLBACK FindAppWindow(HWND h, LPARAM l) {
+    FindApp* f = (FindApp*)l;
+    if (!IsWindowVisible(h))
+        return TRUE;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    std::wstring exe = ExeOfPid(pid);
+    exe = exe.substr(exe.find_last_of(L'\\') + 1);
+    exe = exe.substr(0, exe.find_last_of(L'.'));
+    wchar_t title[256] = {};
+    GetWindowTextW(h, title, 256);
+    if (!_wcsicmp(exe.c_str(), f->name.c_str()) ||
+        !_wcsicmp(title, f->name.c_str())) {
+        f->found = h;
+        return FALSE;
+    }
+    return TRUE;
+}
+// find the app a notification came from (exact display name only) and bring it
+// to the front
 static void LaunchApp(const std::wstring& app) {
     if (app.empty() || app == L"Notification")
         return;
-    std::wstring n;
-    for (wchar_t ch : app) {
-        n += ch;
-        if (ch == L'\'' || (ch >= 0x2018 && ch <= 0x201B))
-            n += ch;  // double every kind of single quote
-    }
-    std::wstring s =
-        L"$ErrorActionPreference='SilentlyContinue'\n$n='" + n + L"'\n";
-    s += PS_LAUNCH;
-    StartJob(J_APPLAUNCH, PSCmd(s), true);
+    Job(J_APPLAUNCH, [app] {
+        for (auto& a : EnumApps())
+            if (!_wcsicmp(a.first.c_str(), app.c_str()))
+                return L"APPID=" + a.second;
+        FindApp f{app, nullptr};
+        EnumWindows(FindAppWindow, (LPARAM)&f);
+        if (f.found)
+            return L"HWND=" + std::to_wstring((INT_PTR)f.found);
+        return std::wstring();
+    });
 }
 
+// Now playing -------------------------------------------------------------
 // the cover art is kept in the mod's own storage folder
 static std::wstring ThumbPath() {
     wchar_t dir[MAX_PATH] = {};
     if (!Wh_GetModStoragePath(dir, MAX_PATH))
         return L"";
     SHCreateDirectoryExW(nullptr, dir, nullptr);
-    return std::wstring(dir) + L"\\thumb.bin";
+    return std::wstring(dir) + L"\\thumb_" + UKey(L"u") + L".bin";
 }
-
+static std::wstring OneLine(std::wstring s) {
+    for (auto& c : s)
+        if (c == L'\r' || c == L'\n')
+            c = L' ';
+    return s;
+}
+static bool SaveThumb(WSS::IRandomAccessStreamReference const& ref,
+                      const std::wstring& path) {
+    auto stream = Await(ref.OpenReadAsync());
+    WSS::DataReader reader(stream.GetInputStreamAt(0));
+    reader.InputStreamOptions(WSS::InputStreamOptions::Partial);
+    std::vector<uint8_t> data;
+    while (data.size() < 16u * 1024 * 1024) {
+        // some players report a size of 0, so read until nothing comes back
+        uint32_t n = Await(reader.LoadAsync(64 * 1024));
+        if (!n)
+            break;
+        size_t at = data.size();
+        data.resize(at + n);
+        reader.ReadBytes(
+            winrt::array_view<uint8_t>(data.data() + at, data.data() + at + n));
+    }
+    if (data.empty())
+        return false;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+                           CREATE_ALWAYS, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE)
+        return false;
+    DWORD w = 0;
+    bool ok = WriteFile(f, data.data(), (DWORD)data.size(), &w, nullptr) &&
+              w == data.size();
+    CloseHandle(f);
+    return ok;
+}
+static std::wstring ExeForApp(const std::wstring& id) {
+    std::wstring n = id.substr(0, id.find(L'!'));
+    n = n.substr(n.find_last_of(L'\\') + 1);
+    if (n.size() < 4 || _wcsicmp(n.c_str() + n.size() - 4, L".exe"))
+        n += L".exe";
+    std::wstring r;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE)
+        return r;
+    PROCESSENTRY32W e = {sizeof e};
+    for (BOOL ok = Process32FirstW(snap, &e); ok && r.empty();
+         ok = Process32NextW(snap, &e))
+        if (!_wcsicmp(e.szExeFile, n.c_str()))
+            r = ExeOfPid(e.th32ProcessID);
+    CloseHandle(snap);
+    return r;
+}
+static std::wstring ReadMedia(const std::wstring& tp) {
+    DeleteFileW(tp.c_str());
+    auto mgr = Await(
+        WMC::GlobalSystemMediaTransportControlsSessionManager::RequestAsync());
+    auto s = mgr.GetCurrentSession();
+    if (!s)
+        return L"";
+    auto p = Await(s.TryGetMediaPropertiesAsync());
+    bool playing =
+        s.GetPlaybackInfo().PlaybackStatus() ==
+        WMC::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+    std::wstring id(s.SourceAppUserModelId());
+    std::wstring out = L"M_HAS=1\n";
+    out += playing ? L"M_PLAY=1\n" : L"M_PLAY=0\n";
+    out += L"M_TITLE=" + OneLine(std::wstring(p.Title())) + L"\n";
+    out += L"M_ARTIST=" + OneLine(std::wstring(p.Artist())) + L"\n";
+    out += L"M_APP=" + id + L"\n";
+    bool thumb = false;
+    try {
+        if (p.Thumbnail())
+            thumb = SaveThumb(p.Thumbnail(), tp);
+        else
+            out += L"M_NOTHUMB=1\n";
+    } catch (...) {
+        out += L"M_ERR=thumbnail\n";
+    }
+    if (thumb)
+        out += L"M_THUMB=" + tp + L"\n";
+    else {
+        std::wstring exe = ExeForApp(id);
+        if (!exe.empty())
+            out += L"M_EXE=" + exe + L"\n";
+    }
+    return out;
+}
 static void StartMedia() {
     if (g_mediaBusy)
         return;
     g_mediaBusy = true;
-    std::wstring path;
-    for (wchar_t ch : ThumbPath()) {
-        path += ch;
-        if (ch == L'\'')
-            path += ch;
-    }
-    std::wstring s = L"$tp='" + path + L"'\n";
-    s += PS_AWAIT;
-    s += PS_MEDIA;
-    StartJob(J_MEDIA, PSCmd(s), true);
-}
-
-static void QueryRadios() {
-    std::wstring s = PS_AWAIT;
-    s += PS_RADIOS;
-    s += LR"PS(foreach($r in $radios){'RADIO:'+$r.Kind+'='+$r.State}
-try{)PS";
-    s += PS_HOTSPOT_INIT;
-    s += LR"PS('HOTSPOT='+[int]$tm.TetheringOperationalState}catch{}
-)PS";
-    StartJob(J_RADIOS, PSCmd(s));
-}
-static void QueryBrightness() {
-    StartJob(J_BRIGHT_Q,
-             PSCmd(L"try{$b=(Get-CimInstance -Namespace root/WMI -ClassName "
-                   L"WmiMonitorBrightness -ErrorAction Stop|Select-Object "
-                   L"-First 1).CurrentBrightness;"
-                   L"if($b -ne $null){'BRIGHT='+$b}}catch{}"));
-}
-static void SetBrightnessWmi(int v) {
-    std::wstring n = std::to_wstring(v);
-    const wchar_t* g = L"aded5e82-b909-4619-9949-f5d71dac0bcb";
-    std::wstring s =
-        L"$m=Get-CimInstance -Namespace root/WMI -ClassName "
-        L"WmiMonitorBrightnessMethods|Select-Object -First 1\n"
-        L"try{Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness "
-        L"-Arguments @{Timeout=[uint32]1;Brightness=[byte]" +
-        n +
-        L"} -ErrorAction Stop|Out-Null}catch{"
-        L"powercfg /setacvalueindex SCHEME_CURRENT SUB_VIDEO " +
-        g + L" " + n +
-        L";"
-        L"powercfg /setdcvalueindex SCHEME_CURRENT SUB_VIDEO " +
-        g + L" " + n +
-        L";"
-        L"powercfg /setactive SCHEME_CURRENT}";
-    StartJob(J_BRIGHT_SET, PSCmd(s));
-}
-static void SetRadio(const wchar_t* kind,
-                     bool on) {  // kind: WiFi, Bluetooth or All
-    std::wstring s = PS_AWAIT;
-    s += PS_RADIOS;
-    s += L"foreach($r in $radios){ if('" + std::wstring(kind) +
-         L"' -eq 'All' -or $r.Kind -eq '" + kind +
-         L"'){ Await ($r.SetStateAsync('" + (on ? L"On" : L"Off") +
-         L"')) ([Windows.Devices.Radios.RadioAccessStatus])|Out-Null } }";
-    StartJob(J_RADIOSET, PSCmd(s));
-}
-static void ToggleHotspot() {
-    std::wstring s = PS_AWAIT;
-    s += PS_HOTSPOT_INIT;
-    s +=
-        LR"PS(if($tm.TetheringOperationalState -eq 1){Await ($tm.StopTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])|Out-Null}else{Await ($tm.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])|Out-Null})PS";
-    StartJob(J_HOTSPOT, PSCmd(s));
-}
-
-// Automatic (adaptive) brightness: the "Change brightness automatically" power
-// setting
-static const wchar_t* GUID_ADAPT = L"fbd9aa66-9553-4097-ba44-ed6e9d65eab8";
-static void QueryAutoBright() {
-    StartJob(J_ABR_Q,
-             std::wstring(L"powercfg /query SCHEME_CURRENT SUB_VIDEO ") +
-                 GUID_ADAPT);
-}
-static void SetAutoBright(bool on) {
-    std::wstring n = on ? L"1" : L"0", g = GUID_ADAPT;
-    StartJob(J_ABR_SET,
-             L"cmd.exe /c powercfg /setacvalueindex SCHEME_CURRENT SUB_VIDEO " +
-                 g + L" " + n +
-                 L" & powercfg /setdcvalueindex SCHEME_CURRENT SUB_VIDEO " + g +
-                 L" " + n + L" & powercfg /setactive SCHEME_CURRENT");
+    std::wstring tp = ThumbPath();
+    Job(J_MEDIA, [tp] { return ReadMedia(tp); });
 }
 
 // Real airplane mode through the Windows Radio Management service ---------
@@ -1293,33 +1685,23 @@ struct IRadioMgr : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE SetSystemRadioState(int) = 0;
 };
 // param: -1 query only, 0 airplane off, 1 airplane on
-static DWORD WINAPI AirThread(LPVOID p) {
-    int set = (int)(INT_PTR)p;
-    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    std::wstring out = L"AP=FAIL";
-    IRadioMgr* rm = nullptr;
-    if (SUCCEEDED(CoCreateInstance(C_RadioMgr, nullptr, CLSCTX_ALL, I_RadioMgr,
-                                   (void**)&rm)) &&
-        rm) {
-        if (set >= 0)
-            rm->SetSystemRadioState(set ? 0
-                                        : 1);  // 0 = radios off = airplane on
-        int on = 1, r2 = 0, why = 0;
-        if (SUCCEEDED(rm->GetSystemRadioState(&on, &r2, &why)))
-            out = on ? L"AP=0" : L"AP=1";
-        rm->Release();
-    }
-    CoUninitialize();
-    if (g_hwnd)
-        PostMessageW(g_hwnd, WM_APP_JOB, J_AIRPLANE,
-                     (LPARAM) new std::wstring(out));
-    return 0;
-}
 static void StartAirplane(int set) {
-    HANDLE h =
-        CreateThread(nullptr, 0, AirThread, (LPVOID)(INT_PTR)set, 0, nullptr);
-    if (h)
-        CloseHandle(h);
+    Job(J_AIRPLANE, [set] {
+        std::wstring out = L"AP=FAIL";
+        IRadioMgr* rm = nullptr;
+        if (SUCCEEDED(CoCreateInstance(C_RadioMgr, nullptr, CLSCTX_ALL,
+                                       I_RadioMgr, (void**)&rm)) &&
+            rm) {
+            if (set >= 0)
+                rm->SetSystemRadioState(
+                    set ? 0 : 1);  // 0 = radios off = airplane on
+            int on = 1, r2 = 0, why = 0;
+            if (SUCCEEDED(rm->GetSystemRadioState(&on, &r2, &why)))
+                out = on ? L"AP=0" : L"AP=1";
+            rm->Release();
+        }
+        return out;
+    });
 }
 
 // Audio ---------------------------------------------------------------
@@ -1431,29 +1813,18 @@ static std::wstring PropStr(IPropertyStore* ps, const PROPERTYKEY& k) {
     PropVariantClear(&pv);
     return out;
 }
-typedef DWORD(WINAPI* PFN_CMLocate)(DWORD*, PWSTR, ULONG);
-typedef DWORD(WINAPI* PFN_CMParent)(DWORD*, DWORD, ULONG);
-typedef DWORD(WINAPI* PFN_CMDevId)(DWORD, PWSTR, ULONG, ULONG);
 static bool InstanceChainHasBth(const std::wstring& inst) {
-    static HMODULE cm = LoadLibraryW(L"cfgmgr32.dll");
-    if (!cm)
-        return false;
-    auto loc = (PFN_CMLocate)(void*)GetProcAddress(cm, "CM_Locate_DevNodeW");
-    auto par = (PFN_CMParent)(void*)GetProcAddress(cm, "CM_Get_Parent");
-    auto gid = (PFN_CMDevId)(void*)GetProcAddress(cm, "CM_Get_Device_IDW");
-    if (!loc || !par || !gid)
-        return false;
     std::wstring s = inst;
-    DWORD dn = 0;
-    if (loc(&dn, &s[0], 0) != 0)
+    DEVINST dn = 0;
+    if (CM_Locate_DevNodeW(&dn, &s[0], 0) != CR_SUCCESS)
         return false;
     for (int lvl = 0; lvl < 4; lvl++) {
         wchar_t id[400] = {};
-        if (gid(dn, id, 400, 0) == 0 &&
+        if (CM_Get_Device_IDW(dn, id, 400, 0) == CR_SUCCESS &&
             LowerW(id).find(L"bth") != std::wstring::npos)
             return true;
-        DWORD p = 0;
-        if (par(&p, dn, 0) != 0)
+        DEVINST p = 0;
+        if (CM_Get_Parent(&p, dn, 0) != CR_SUCCESS)
             break;
         dn = p;
     }
@@ -1468,53 +1839,32 @@ static const PROPERTYKEY PK_ContainerId = {
      0x4827,
      {0xb3, 0xab, 0xae, 0x9e, 0x1f, 0xae, 0xfc, 0x6c}},
     2};
-struct WhPropKey {
-    GUID fmtid;
-    ULONG pid;
-};
-static const WhPropKey DPK_Container = {
+static const DEVPROPKEY DPK_Container = {
     {0x8c7ed206,
      0x3f8a,
      0x4827,
      {0xb3, 0xab, 0xae, 0x9e, 0x1f, 0xae, 0xfc, 0x6c}},
     2};
-typedef DWORD(WINAPI* PFN_CMListSize)(ULONG*, PCWSTR, ULONG);
-typedef DWORD(WINAPI* PFN_CMList)(PCWSTR, WCHAR*, ULONG, ULONG);
-typedef DWORD(WINAPI* PFN_CMGetProp)(DWORD,
-                                     const WhPropKey*,
-                                     ULONG*,
-                                     PBYTE,
-                                     ULONG*,
-                                     ULONG);
 static bool ContainerIsBluetoothRaw(const GUID& cid) {
-    HMODULE cm = LoadLibraryW(L"cfgmgr32.dll");
-    if (!cm)
-        return false;
-    auto size = (PFN_CMListSize)(void*)GetProcAddress(
-        cm, "CM_Get_Device_ID_List_SizeW");
-    auto list = (PFN_CMList)(void*)GetProcAddress(cm, "CM_Get_Device_ID_ListW");
-    auto loc = (PFN_CMLocate)(void*)GetProcAddress(cm, "CM_Locate_DevNodeW");
-    auto prop =
-        (PFN_CMGetProp)(void*)GetProcAddress(cm, "CM_Get_DevNode_PropertyW");
-    if (!size || !list || !loc || !prop)
-        return false;
     const wchar_t* enums[] = {L"BTHENUM", L"BTHLE", L"BTHLEDEVICE",
                               L"BTHHFENUM"};
     for (const wchar_t* en : enums) {
         ULONG len = 0;
-        if (size(&len, en, 1 /*CM_GETIDLIST_FILTER_ENUMERATOR*/) != 0 ||
+        if (CM_Get_Device_ID_List_SizeW(&len, en, 1 /*ENUMERATOR*/) != CR_SUCCESS ||
             len < 2)
             continue;
         std::vector<wchar_t> buf(len + 2, 0);
-        if (list(en, buf.data(), len, 1) != 0)
+        if (CM_Get_Device_ID_ListW(en, buf.data(), len, 1) != CR_SUCCESS)
             continue;
         for (wchar_t* q = buf.data(); *q; q += wcslen(q) + 1) {
-            DWORD dn = 0;
-            if (loc(&dn, q, 0) != 0)
+            DEVINST dn = 0;
+            if (CM_Locate_DevNodeW(&dn, q, 0) != CR_SUCCESS)
                 continue;
             GUID g = {};
-            ULONG type = 0, sz = sizeof g;
-            if (prop(dn, &DPK_Container, &type, (PBYTE)&g, &sz, 0) == 0 &&
+            ULONG sz = sizeof g;
+            DEVPROPTYPE type = 0;
+            if (CM_Get_DevNode_PropertyW(dn, &DPK_Container, &type, (PBYTE)&g,
+                                         &sz, 0) == CR_SUCCESS &&
                 sz == sizeof g && memcmp(&g, &cid, sizeof g) == 0)
                 return true;
         }
@@ -1611,36 +1961,12 @@ static int AudioDeviceKind() {
     return kind;
 }
 
-// Brightness (external monitors via DDC/CI) ---------------------------
-static bool DxBrightness(int* val, bool set) {
-    HMONITOR hm = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
-    DWORD n = 0;
-    if (!GetNumberOfPhysicalMonitorsFromHMONITOR(hm, &n) || !n)
-        return false;
-    std::vector<PHYSICAL_MONITOR> pm(n);
-    if (!GetPhysicalMonitorsFromHMONITOR(hm, n, pm.data()))
-        return false;
-    bool ok = false;
-    DWORD mn, cur, mx;
-    if (GetMonitorBrightness(pm[0].hPhysicalMonitor, &mn, &cur, &mx)) {
-        if (set)
-            ok = SetMonitorBrightness(pm[0].hPhysicalMonitor,
-                                      mn + (mx - mn) * (*val) / 100) != 0;
-        else {
-            *val = mx > mn ? (int)((cur - mn) * 100 / (mx - mn)) : 0;
-            ok = true;
-        }
-    }
-    DestroyPhysicalMonitors(n, pm.data());
-    return ok;
-}
-
 // Network speed ---------------------------------------------------------
 static ULONG64 g_pIn, g_pOut;
 static ULONGLONG g_pTick;
 static DWORD g_pIdx;
 static double g_rx, g_tx;
-[[clang::no_destroy]] static std::wstring g_netLabel = L"Offline";
+static std::wstring g_netLabel = L"Offline";
 static int g_netType;
 static std::wstring Rate(double b) {
     wchar_t t[48];
@@ -1699,19 +2025,11 @@ static void UpdateNet() {
 // re-read the screen brightness (the power mode or the monitor can change it on
 // its own)
 static void RefreshBrightness() {
-    if (g_brightMode != 1) {
-        int b = 0;
-        if (DxBrightness(&b, false)) {
-            g_state[L"brightness"] = b;
-            g_brightMode = 2;
-        }
-    }
-    if (g_brightMode != 2)
-        QueryBrightness();
+    QueryBrightness();
 }
 
 // ---- apps running without a visible window (outside the Windows folder)
-[[clang::no_destroy]] static std::vector<std::wstring> g_bgApps;
+static std::vector<std::wstring> g_bgApps;
 static BOOL CALLBACK CollectWindowPids(HWND h, LPARAM l) {
     if (IsWindowVisible(h) && GetWindowTextLengthW(h)) {
         DWORD pid = 0;
@@ -1720,7 +2038,7 @@ static BOOL CALLBACK CollectWindowPids(HWND h, LPARAM l) {
     }
     return TRUE;
 }
-static void CountBackgroundApps() {
+static std::wstring CountBackgroundApps() {
     std::vector<DWORD> shown;
     EnumWindows(CollectWindowPids, (LPARAM)&shown);
     wchar_t win[MAX_PATH] = {};
@@ -1729,7 +2047,7 @@ static void CountBackgroundApps() {
     ProcessIdToSessionId(GetCurrentProcessId(), &mySession);
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE)
-        return;
+        return L"";
     std::vector<std::wstring> all, visible;
     PROCESSENTRY32W e = {sizeof e};
     for (BOOL ok = Process32FirstW(snap, &e); ok;
@@ -1756,10 +2074,15 @@ static void CountBackgroundApps() {
     CloseHandle(snap);
     std::sort(all.begin(), all.end());
     all.erase(std::unique(all.begin(), all.end()), all.end());
-    g_bgApps.clear();
+    std::wstring out;
     for (auto& a : all)
         if (std::find(visible.begin(), visible.end(), a) == visible.end())
-            g_bgApps.push_back(a);
+            out += a + L"\n";
+    return out;
+}
+
+static void QueryAudioKind() {
+    Job(J_AUDIOKIND, [] { return std::to_wstring(AudioDeviceKind()); });
 }
 
 // ---------------------------------------------------------------- state
@@ -1770,7 +2093,7 @@ static void RefreshStates() {
     AudioRead(eRender, &v, &m);
     g_state[L"volume"] = v;
     g_state[L"mute"] = m;
-    g_state[L"audiodev"] = AudioDeviceKind();
+    QueryAudioKind();
     if (v > 0 && !m)
         g_volPrev = v;
     AudioRead(eCapture, &v, &m);
@@ -1785,32 +2108,21 @@ static void RefreshStates() {
     g_state[L"nightlight"] = NLIsOn();
     g_state[L"flashlight"] = g_torch ? 1 : 0;
     UpdateNet();
-    CountBackgroundApps();
-    // expensive (spawns processes / talks to the monitor): at most every 15
+    Job(J_BGAPPS, CountBackgroundApps);
+    // slower queries: at most every 15
     // seconds
     DWORD now = GetTickCount();
     if (g_lastSlow && now - g_lastSlow < 15000)
         return;
     g_lastSlow = now;
-    if (g_brightMode != 1) {
-        int b = 0;
-        if (DxBrightness(&b, false)) {
-            g_state[L"brightness"] = b;
-            g_brightMode = 2;
-        }
-    }
-    if (g_brightMode != 2)
-        QueryBrightness();
+    QueryBrightness();
     StartAirplane(-1);
-    StartJob(J_NETSH, L"netsh wlan show interfaces");
-    StartJob(J_NETPROF, PSCmd(PS_NETPROF), true);
+    QuerySsid();
+    QueryNetProfile();
     QueryRadios();
     QueryAutoBright();
-    StartJob(J_POWER_Q, L"powercfg /getactivescheme");
+    QueryPower();
 }
-
-static const wchar_t* GUID_HIGH = L"8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
-static const wchar_t* GUID_BAL = L"381b4222-f694-41f0-9685-ff5bb260df2e";
 
 static void Render();
 static void HideOverlay(bool immediate);
@@ -1822,7 +2134,7 @@ struct SlAnim {
     float from, to;
     DWORD t0, dur;
 };
-[[clang::no_destroy]] static std::map<std::wstring, SlAnim> g_sl;
+static std::map<std::wstring, SlAnim> g_sl;
 static float SlCur(const SlAnim& a) {
     float t = std::clamp(
         (float)(GetTickCount() - a.t0) / (float)max(1u, (unsigned)a.dur), 0.f,
@@ -2015,39 +2327,8 @@ static unsigned FileHash(const std::wstring& path) {
     CloseHandle(f);
     return total ? (h | 1u) : 0;
 }
-// In-memory stream over a block of bytes. SHCreateMemStream is loaded at run
-// time (no shlwapi header or import library needed); when it is missing an
-// HGLOBAL based stream is used instead.
 static IStream* MakeMemStream(const BYTE* data, UINT sz) {
-    typedef IStream*(WINAPI * PFN_MemStream)(const BYTE*, UINT);
-    static PFN_MemStream fn = nullptr;
-    static bool tried = false;
-    if (!tried) {
-        tried = true;
-        HMODULE m = LoadLibraryW(L"shlwapi.dll");
-        if (m)
-            fn = (PFN_MemStream)(void*)GetProcAddress(m, "SHCreateMemStream");
-    }
-    if (fn) {
-        if (IStream* s = fn(data, sz))
-            return s;
-    }
-    HGLOBAL hg = GlobalAlloc(GMEM_MOVEABLE, sz);
-    if (!hg)
-        return nullptr;
-    void* p = GlobalLock(hg);
-    if (!p) {
-        GlobalFree(hg);
-        return nullptr;
-    }
-    memcpy(p, data, sz);
-    GlobalUnlock(hg);
-    IStream* st = nullptr;
-    if (FAILED(CreateStreamOnHGlobal(hg, TRUE, &st)) || !st) {
-        GlobalFree(hg);
-        return nullptr;
-    }
-    return st;
+    return SHCreateMemStream(data, sz);
 }
 // Fallback decoder: the Windows Imaging Component. GDI+ only knows BMP / GIF /
 // JPEG / PNG / TIFF, but players (browsers, YouTube Music, ...) sometimes
@@ -2267,20 +2548,6 @@ static void ShowWifiMenu() {
     if (h)
         WlanCloseHandle(h, nullptr);
 }
-static const wchar_t* PS_USAGE =
-    LR"PS([Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]|Out-Null
-[Windows.Networking.Connectivity.NetworkUsage,Windows.Networking.Connectivity,ContentType=WindowsRuntime]|Out-Null
-[Windows.Networking.Connectivity.NetworkUsageStates,Windows.Networking.Connectivity,ContentType=WindowsRuntime]|Out-Null
-$p=[Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()
-$now=[DateTimeOffset]::Now
-$st=New-Object Windows.Networking.Connectivity.NetworkUsageStates
-function U($from,$tag){
-$r=Await ($p.GetNetworkUsageAsync($from,$now,'Total',$st)) ([System.Collections.Generic.IReadOnlyList[Windows.Networking.Connectivity.NetworkUsage]])
-$rx=0;$tx=0;foreach($u in $r){$rx+=$u.BytesReceived;$tx+=$u.BytesSent}
-"U=$tag|$rx|$tx"
-}
-if($p){U ([DateTimeOffset](Get-Date).Date) 'Today';U $now.AddDays(-7) 'Last 7 days';U $now.AddDays(-30) 'Last 30 days'}
-)PS";
 static std::wstring Bytes(double b) {
     wchar_t t[32];
     if (b >= 1073741824.0)
@@ -2315,57 +2582,20 @@ static void ShowUsageMenu(const std::wstring& out) {
         Open(L"ms-settings:datausage");
     }
 }
-[[clang::no_destroy]] static std::wstring
+static std::wstring
     g_iconTried;  // app whose icon was already looked up (a failed lookup is
                   // not repeated)
+static void SetAppList(const std::wstring& out);
 static void OnJobDone(int kind, const std::wstring& out) {
     switch (kind) {
-        case J_NETSH: {
-            std::wstring ssid;
-            size_t pos = 0;
-            while (pos < out.size()) {
-                size_t e = out.find(L'\n', pos);
-                if (e == std::wstring::npos)
-                    e = out.size();
-                std::wstring line = out.substr(pos, e - pos);
-                pos = e + 1;
-                size_t a = line.find_first_not_of(L" \t");
-                if (a == std::wstring::npos)
-                    continue;
-                line = line.substr(a);
-                if (line.compare(0, 4, L"SSID") == 0 &&
-                    line.find(L':') != std::wstring::npos) {
-                    size_t c = line.find(L':');
-                    std::wstring v = line.substr(c + 1);
-                    size_t s = v.find_first_not_of(L" \t"),
-                           t = v.find_last_not_of(L" \t\r");
-                    if (s != std::wstring::npos)
-                        ssid = v.substr(s, t - s + 1);
-                    break;
-                }
-            }
-            g_ssid = ssid;
+        case J_SSID:
+            g_ssid = out;
             UpdateNet();
             break;
-        }
-        case J_NETPROF: {
-            std::wstring name;
-            size_t p = out.find(L"NETPROF=");
-            while (p != std::wstring::npos && p > 0 && out[p - 1] != L'\n')
-                p = out.find(L"NETPROF=", p + 1);  // real output lines only
-            if (p != std::wstring::npos) {
-                size_t e = out.find_first_of(L"\r\n", p);
-                name = out.substr(p + 8, e == std::wstring::npos
-                                             ? std::wstring::npos
-                                             : e - p - 8);
-                while (!name.empty() &&
-                       (name.back() == L' ' || name.back() == L'\t'))
-                    name.pop_back();
-            }
-            g_profName = name;
+        case J_NETPROF:
+            g_profName = out;
             UpdateNet();
             break;
-        }
         case J_RADIOS: {
             size_t pos = 0;
             while (pos < out.size()) {
@@ -2392,25 +2622,34 @@ static void OnJobDone(int kind, const std::wstring& out) {
             break;
         }
         case J_BRIGHT_Q: {
-            size_t p = out.find(L"BRIGHT=");
-            if (p != std::wstring::npos) {
-                g_brightMode = 1;
+            bool ddc = out.compare(0, 4, L"DDC=") == 0;
+            if (ddc || out.compare(0, 7, L"BRIGHT=") == 0) {
+                g_brightMode = ddc ? 2 : 1;
                 if (!g_sliderDrag)
                     g_state[L"brightness"] =
-                        std::clamp(_wtoi(out.c_str() + p + 7), 0, 100);
+                        std::clamp(_wtoi(out.c_str() + (ddc ? 4 : 7)), 0, 100);
             }
             break;
         }
-        case J_ABR_Q: {
-            // the last hex number of the powercfg output is the DC (battery)
-            // setting index
-            size_t p = out.rfind(L"0x");
-            if (p != std::wstring::npos)
-                g_state[L"autobright"] =
-                    wcstoul(out.c_str() + p + 2, nullptr, 16) != 0;
+        case J_ABR_Q:
+            if (!out.empty())
+                g_state[L"autobright"] = out == L"1";
+            break;
+        case J_AUDIOKIND:
+            if (!out.empty())
+                g_state[L"audiodev"] = _wtoi(out.c_str());
+            break;
+        case J_BGAPPS: {
+            g_bgApps.clear();
+            size_t pos = 0, e;
+            while ((e = out.find(L'\n', pos)) != std::wstring::npos) {
+                g_bgApps.push_back(out.substr(pos, e - pos));
+                pos = e + 1;
+            }
             break;
         }
-        case J_ABR_SET:
+        case J_APPLIST:
+            SetAppList(out);
             break;
         case J_USAGE:
             if (g_visible)
@@ -2433,10 +2672,10 @@ static void OnJobDone(int kind, const std::wstring& out) {
             QueryRadios();
             break;
         case J_POWER_Q:
-            g_state[L"power"] = out.find(L"8c5e7fda") != std::wstring::npos;
+            g_state[L"power"] = out == L"1";
             break;
         case J_POWER_SET:
-            StartJob(J_POWER_Q, L"powercfg /getactivescheme");
+            QueryPower();
             g_brTries = 4;  // the power mode changes the screen brightness:
                             // re-read it a few times so the slider follows
             if (g_hwnd)
@@ -2458,6 +2697,8 @@ static void OnJobDone(int kind, const std::wstring& out) {
                 if (IsWindow(hw)) {
                     if (IsIconic(hw))
                         ShowWindow(hw, SW_RESTORE);
+                    INPUT input{};  // allows to take the focus
+                    SendInput(1, &input, sizeof(INPUT));
                     SetForegroundWindow(hw);
                 }
             }
@@ -2517,7 +2758,7 @@ static void OnJobDone(int kind, const std::wstring& out) {
                                      // the title: look again shortly
                 unsigned hash = m.thumbPath.empty() ? 0 : FileHash(m.thumbPath);
                 {
-                    [[clang::no_destroy]] static std::wstring lastDiag;
+                    static std::wstring lastDiag;
                     std::wstring dg = diag + (hash ? L"thumbnail file ok"
                                                    : L"no thumbnail file");
                     if (dg != lastDiag) {
@@ -2677,13 +2918,7 @@ static void SleepPc() {
         }
         CloseHandle(token);
     }
-    typedef BOOLEAN(WINAPI * PFN_Suspend)(BOOLEAN, BOOLEAN, BOOLEAN);
-    HMODULE pp = LoadLibraryW(L"powrprof.dll");
-    if (!pp)
-        return;
-    if (auto f = (PFN_Suspend)(void*)GetProcAddress(pp, "SetSuspendState"))
-        f(FALSE, FALSE, FALSE);  // FALSE = sleep, not hibernate
-    FreeLibrary(pp);
+    SetSuspendState(FALSE, FALSE, FALSE);  // FALSE = sleep, not hibernate
 }
 
 static void Activate(const std::wstring& id) {
@@ -2739,8 +2974,7 @@ static void Activate(const std::wstring& id) {
         }  // no night light data yet: open its settings
     } else if (id == L"power") {
         Toggle(L"power");
-        StartJob(J_POWER_SET, std::wstring(L"powercfg /setactive ") +
-                                  (St(L"power") ? GUID_HIGH : GUID_BAL));
+        SetPerformance(St(L"power") != 0);
     } else if (id == L"flashlight") {
         // the control center closes and the full-screen white window takes over
         // (FinishHide shows it)
@@ -2767,7 +3001,7 @@ static void Activate(const std::wstring& id) {
         else if (id == L"nearby")
             Open(L"ms-settings:crossdevice");
         else if (id == L"calculator")
-            Open(L"calc.exe");
+            Open(SystemFile(L"calc.exe").c_str());
         else if (id == L"camera")
             Open(L"microsoft.windows.camera:");
         else if (id == L"snip")
@@ -2778,11 +3012,11 @@ static void Activate(const std::wstring& id) {
             SleepPc();
         else if (id == L"shutdown") {
             if (ConfirmPower(L"Shut down this PC?"))
-                ShellExecuteW(nullptr, L"open", L"shutdown.exe", L"/s /t 0",
+                ShellExecuteW(nullptr, L"open", SystemFile(L"shutdown.exe").c_str(), L"/s /t 0",
                               nullptr, SW_HIDE);
         } else if (id == L"restart") {
             if (ConfirmPower(L"Restart this PC?"))
-                ShellExecuteW(nullptr, L"open", L"shutdown.exe", L"/r /t 0",
+                ShellExecuteW(nullptr, L"open", SystemFile(L"shutdown.exe").c_str(), L"/r /t 0",
                               nullptr, SW_HIDE);
         }
     }
@@ -2790,7 +3024,7 @@ static void Activate(const std::wstring& id) {
 
 // ---------------------------------------------------------------- fonts
 enum { R_TXT = 0, R_BOLD = 1, R_LIGHT = 2 };
-[[clang::no_destroy]] static std::wstring g_fnText = L"Segoe UI",
+static std::wstring g_fnText = L"Segoe UI",
                                           g_fnLight = L"Segoe UI Light";
 static bool FontOK(const std::wstring& n) {
     FontFamily f(n.c_str());
@@ -2959,17 +3193,17 @@ static void AddHit(float x,
 // ---------------------------------------------------------------- sprite
 // caches Glass panes and icons are rendered once into premultiplied-alpha
 // bitmaps and then simply blitted.
-[[clang::no_destroy]] static std::map<std::tuple<int, int, int, ARGB, int, int>,
+static std::map<std::tuple<int, int, int, ARGB, int, int>,
                                       Bitmap*> g_glassCache;
-[[clang::no_destroy]] static std::map<std::tuple<std::wstring, int, ARGB, bool>,
+static std::map<std::tuple<std::wstring, int, ARGB, bool>,
                                       Bitmap*> g_iconCache;
 static float g_cacheSc;
-[[clang::no_destroy]] static std::vector<uint32_t>
+static std::vector<uint32_t>
     g_ref;  // lightly blurred, tinted desktop copy (1/4 size) used for
             // refraction and the see-through interior
 static int g_refW, g_refH;
 
-[[clang::no_destroy]] static std::vector<uint32_t> g_rawFull;
+static std::vector<uint32_t> g_rawFull;
 static void ClearGlass() {
     for (auto& kv : g_glassCache)
         delete kv.second;
@@ -3241,7 +3475,7 @@ static Bitmap* GlassSprite(int w,
 struct Pane {
     float x, y, w, h, r;
 };
-[[clang::no_destroy]] static std::vector<Pane> g_panes;
+static std::vector<Pane> g_panes;
 static size_t g_headerPanes;
 static POINT g_hover = {-10000, -10000};
 
@@ -4644,62 +4878,42 @@ static float NMax(float sc) {
 
 // icon of the app a notification came from, looked up by its name in the Start
 // apps list (cached)
-[[clang::no_destroy]] static std::map<std::wstring, Bitmap*> g_appIcons;
+static std::map<std::wstring, Bitmap*> g_appIcons;
+static std::map<std::wstring, std::wstring> g_appIds;  // name -> app id
+static DWORD g_appListTick;
+static void RequestAppList() {
+    if (g_appListTick && GetTickCount() - g_appListTick < 60000)
+        return;
+    g_appListTick = GetTickCount() | 1;
+    Job(J_APPLIST, [] {
+        std::wstring out;
+        for (auto& a : EnumApps())
+            out += a.first + L"\t" + a.second + L"\n";
+        return out;
+    });
+}
+static void SetAppList(const std::wstring& out) {
+    size_t pos = 0, e;
+    while ((e = out.find(L'\n', pos)) != std::wstring::npos) {
+        size_t t = out.find(L'\t', pos);
+        if (t != std::wstring::npos && t < e)
+            g_appIds[LowerW(out.substr(pos, t - pos))] =
+                out.substr(t + 1, e - t - 1);
+        pos = e + 1;
+    }
+}
 static Bitmap* NotifIcon(const std::wstring& app) {
     if (app.empty() || app == L"Notification")
         return nullptr;
     auto it = g_appIcons.find(app);
     if (it != g_appIcons.end())
         return it->second;
-    static const GUID I_Item = {
-        0x43826d1e,
-        0xe718,
-        0x42ee,
-        {0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe}};
-    static const GUID I_Enum = {
-        0x70629033,
-        0xe363,
-        0x4a28,
-        {0xa5, 0x67, 0x0d, 0xb7, 0x80, 0x06, 0xe6, 0xd7}};
-    static const GUID H_Enum = {
-        0x94f60519,
-        0x2850,
-        0x4924,
-        {0xaa, 0x5a, 0xd1, 0x5e, 0x84, 0x86, 0x80, 0x39}};
-    std::wstring want = LowerW(app), exact, partial;
-    IShellItem* folder = nullptr;
-    if (SUCCEEDED(SHCreateItemFromParsingName(L"shell:AppsFolder", nullptr,
-                                              I_Item, (void**)&folder)) &&
-        folder) {
-        IEnumShellItems* en = nullptr;
-        if (SUCCEEDED(
-                folder->BindToHandler(nullptr, H_Enum, I_Enum, (void**)&en)) &&
-            en) {
-            IShellItem* item = nullptr;
-            while (exact.empty() && en->Next(1, &item, nullptr) == S_OK) {
-                LPWSTR name = nullptr, id = nullptr;
-                if (SUCCEEDED(
-                        item->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) &&
-                    SUCCEEDED(item->GetDisplayName(SIGDN_PARENTRELATIVEPARSING,
-                                                   &id))) {
-                    std::wstring n = LowerW(name);
-                    if (n == want)
-                        exact = id;
-                    else if (partial.empty() &&
-                             n.find(want) != std::wstring::npos)
-                        partial = id;
-                }
-                CoTaskMemFree(name);
-                CoTaskMemFree(id);
-                item->Release();
-            }
-            en->Release();
-        }
-        folder->Release();
+    auto id = g_appIds.find(LowerW(app));
+    if (id == g_appIds.end()) {
+        RequestAppList();  // the bell is shown until the list arrives
+        return nullptr;
     }
-    std::wstring found = exact.empty() ? partial : exact;
-    Bitmap* b = found.empty() ? nullptr
-                              : ShellIconBitmap(L"shell:AppsFolder\\" + found);
+    Bitmap* b = ShellIconBitmap(L"shell:AppsFolder\\" + id->second);
     g_appIcons[app] = b;
     return b;
 }
@@ -5183,7 +5397,9 @@ static void GrabDesktop(HDC scr) {
     SelectObject(dc, old);
     DeleteDC(dc);
     DeleteObject(bmp);
-    {
+    if (S.blur != 0)
+        std::vector<uint32_t>().swap(g_rawFull);
+    else {  // the full-size copy is only used without blur
         void* fb;
         HDC fdc = CreateCompatibleDC(scr);
         HBITMAP fbmp = MakeDIB(scr, W, H, &fb);
@@ -5352,7 +5568,7 @@ static void LiveRefresh() {
         return;
     if (!g_iconAnim.empty() || GetTickCount() - g_userTick < 700)
         return;  // never capture while the user interacts
-    [[clang::no_destroy]] static std::vector<uint32_t> prev;
+    static std::vector<uint32_t> prev;
     HDC scr = GetDC(nullptr);
     GrabDesktop(scr);
     ReleaseDC(nullptr, scr);
@@ -5656,6 +5872,7 @@ static void ShowOverlay(POINT pt, int openDir) {
         MONITORINFO mi = {sizeof mi};
         GetMonitorInfoW(hm, &mi);
         g_mon = mi.rcMonitor;
+        g_monHandle = hm;
         W = g_mon.right - g_mon.left;
         H = g_mon.bottom - g_mon.top;
         BuildBackdrop();
@@ -5710,6 +5927,8 @@ static void ShowOverlay(POINT pt, int openDir) {
         g_visible = true;
         Render();
         ShowWindow(g_hwnd, SW_SHOWNA);
+        INPUT input{};  // allows to take the focus, so that Esc works
+        SendInput(1, &input, sizeof(INPUT));
         SetForegroundWindow(g_hwnd);
         SetFocus(g_hwnd);
         StartMedia();
@@ -5750,11 +5969,7 @@ static void FinishSlider() {
         return;
     const std::wstring& id = g_items[g_slIdx].id;
     if (id == L"brightness") {
-        if (g_brightMode == 2) {
-            int v = g_sliderVal;
-            DxBrightness(&v, true);
-        } else
-            SetBrightnessWmi(g_sliderVal);
+        SetBrightness(g_brightMode, g_sliderVal);
     }
 }
 static int HitTest(int x, int y) {
@@ -5851,9 +6066,7 @@ static void RightClick(const Hit& h) {
     if (id == L"wifi" || h.type == HIT_WIFITXT || h.type == HIT_NETNAME)
         ShowWifiMenu();
     else if (id == L"netspeed" || h.type == HIT_NETDATA) {
-        std::wstring sc = PS_AWAIT;
-        sc += PS_USAGE;
-        StartJob(J_USAGE, PSCmd(sc), true);
+        QueryUsage();
     }
 }
 static void OnClick(const Hit& h) {
@@ -5945,12 +6158,12 @@ static void OnClick(const Hit& h) {
             break;
         case HIT_NAMES:
             S.names = !S.names;
-            Wh_SetIntValue(L"uiNames",
+            USet(L"uiNames",
                            S.names ? 1 : 0);  // remembered, off by default
             break;
         case HIT_MERGE:
             S.merge = !S.merge;
-            Wh_SetIntValue(L"uiMerge",
+            USet(L"uiMerge",
                            S.merge ? 1 : 0);  // remembered, off by default
             g_mode = 0;
             g_escroll = 0;
@@ -5959,7 +6172,7 @@ static void OnClick(const Hit& h) {
         case HIT_ADAPT: {
             bool& v = h.type == HIT_DARKUI ? S.darkUI : S.adaptive;
             v = !v;
-            Wh_SetIntValue(h.type == HIT_DARKUI ? L"uiDark" : L"uiAdaptive",
+            USet(h.type == HIT_DARKUI ? L"uiDark" : L"uiAdaptive",
                            v ? 1 : 0);
             ApplyBackdrop();
             ClearGlass();
@@ -6066,8 +6279,8 @@ static int DownSign() {
 // Set once the precision touchpad has reported through raw input. The raw path
 // then owns all touchpad gestures, and wheel messages that come from the
 // touchpad (non-multiples of 120) are ignored.
-static bool g_ptpActive;
-static DWORD g_rawTick;
+static std::atomic<bool> g_ptpActive;
+static std::atomic<DWORD> g_rawTick;
 static bool FromTouchpad() {
     return g_ptpActive && GetTickCount() - g_rawTick < 1500;
 }
@@ -6220,78 +6433,6 @@ static void OnHWheel(int delta) {
 // to low-level mouse hooks, so the touchpad is read directly: the HID report
 // carries the position of every finger. The swipe direction is the real finger
 // direction and does not depend on the "scroll direction" setting of Windows.
-typedef LONG CC_NTSTATUS;
-#define CC_HIDP_OK ((CC_NTSTATUS)0x00110000)
-struct WhHidCaps {
-    USHORT Usage, UsagePage, InLen, OutLen, FeatLen, Reserved[17], NLink,
-        NInBtn, NInVal, NInIdx, NOutBtn, NOutVal, NOutIdx, NFeatBtn, NFeatVal,
-        NFeatIdx;
-};
-struct WhHidValCaps {
-    USHORT UsagePage;
-    UCHAR ReportID;
-    BOOLEAN IsAlias;
-    USHORT BitField, LinkCollection, LinkUsage, LinkUsagePage;
-    BOOLEAN IsRange, IsStringRange, IsDesignatorRange, IsAbsolute, HasNull;
-    UCHAR Reserved;
-    USHORT BitSize, ReportCount, Reserved2[5];
-    ULONG UnitsExp, Units;
-    LONG LogicalMin, LogicalMax, PhysicalMin, PhysicalMax;
-    union {
-        struct {
-            USHORT UsageMin, UsageMax, StringMin, StringMax, DesignatorMin,
-                DesignatorMax, DataIndexMin, DataIndexMax;
-        } Range;
-        struct {
-            USHORT Usage, Reserved1, StringIndex, Reserved2, DesignatorIndex,
-                Reserved3, DataIndex, Reserved4;
-        } NotRange;
-    };
-};
-typedef CC_NTSTATUS(WINAPI* PFN_HidGetCaps)(PVOID, WhHidCaps*);
-typedef CC_NTSTATUS(WINAPI* PFN_HidGetValueCaps)(int,
-                                                 WhHidValCaps*,
-                                                 PUSHORT,
-                                                 PVOID);
-typedef CC_NTSTATUS(WINAPI* PFN_HidGetUsageValue)(int,
-                                                  USHORT,
-                                                  USHORT,
-                                                  USHORT,
-                                                  PULONG,
-                                                  PVOID,
-                                                  PCHAR,
-                                                  ULONG);
-typedef CC_NTSTATUS(WINAPI* PFN_HidGetUsages)(int,
-                                              USHORT,
-                                              USHORT,
-                                              PUSHORT,
-                                              PULONG,
-                                              PVOID,
-                                              PCHAR,
-                                              ULONG);
-static HMODULE g_hid;
-static PFN_HidGetCaps pHidGetCaps;
-static PFN_HidGetValueCaps pHidGetValueCaps;
-static PFN_HidGetUsageValue pHidGetUsageValue;
-static PFN_HidGetUsages pHidGetUsages;
-static bool LoadHid() {
-    if (!g_hid) {
-        g_hid = LoadLibraryW(L"hid.dll");
-        if (!g_hid)
-            return false;
-        pHidGetCaps =
-            (PFN_HidGetCaps)(void*)GetProcAddress(g_hid, "HidP_GetCaps");
-        pHidGetValueCaps = (PFN_HidGetValueCaps)(void*)GetProcAddress(
-            g_hid, "HidP_GetValueCaps");
-        pHidGetUsageValue = (PFN_HidGetUsageValue)(void*)GetProcAddress(
-            g_hid, "HidP_GetUsageValue");
-        pHidGetUsages =
-            (PFN_HidGetUsages)(void*)GetProcAddress(g_hid, "HidP_GetUsages");
-    }
-    return pHidGetCaps && pHidGetValueCaps && pHidGetUsageValue &&
-           pHidGetUsages;
-}
-
 struct TPt {
     float x, y;
 };
@@ -6302,29 +6443,29 @@ struct PtpDev {
         links;             // link collection of every finger slot in the report
     float rx = 1, ry = 1;  // logical range of X and Y
 };
-[[clang::no_destroy]] static std::map<HANDLE, PtpDev> g_ptp;
+static std::map<HANDLE, PtpDev> g_ptp;
 static PtpDev* GetPtp(HANDLE dev) {
     auto it = g_ptp.find(dev);
     if (it != g_ptp.end())
         return it->second.ok ? &it->second : nullptr;
     PtpDev& d = g_ptp[dev];
     UINT n = 0;
-    if (!LoadHid() ||
-        GetRawInputDeviceInfoW(dev, RIDI_PREPARSEDDATA, nullptr, &n) != 0 || !n)
+    if (GetRawInputDeviceInfoW(dev, RIDI_PREPARSEDDATA, nullptr, &n) != 0 || !n)
         return nullptr;
     d.pre.resize(n);
     if (GetRawInputDeviceInfoW(dev, RIDI_PREPARSEDDATA, d.pre.data(), &n) ==
         (UINT)-1)
         return nullptr;
-    WhHidCaps caps = {};
-    if (pHidGetCaps(d.pre.data(), &caps) != CC_HIDP_OK ||
+    HIDP_CAPS caps = {};
+    PHIDP_PREPARSED_DATA pp = (PHIDP_PREPARSED_DATA)d.pre.data();
+    if (HidP_GetCaps(pp, &caps) != HIDP_STATUS_SUCCESS ||
         caps.UsagePage != 0x0D || caps.Usage != 0x05)
         return nullptr;
-    USHORT cnt = caps.NInVal;
+    USHORT cnt = caps.NumberInputValueCaps;
     if (!cnt)
         return nullptr;
-    std::vector<WhHidValCaps> vc(cnt);
-    if (pHidGetValueCaps(0, vc.data(), &cnt, d.pre.data()) != CC_HIDP_OK)
+    std::vector<HIDP_VALUE_CAPS> vc(cnt);
+    if (HidP_GetValueCaps(HidP_Input, vc.data(), &cnt, pp) != HIDP_STATUS_SUCCESS)
         return nullptr;
     int reportId =
         -1;  // the report that carries the contact count is the touch report
@@ -6337,7 +6478,7 @@ static PtpDev* GetPtp(HANDLE dev) {
     if (reportId < 0)
         return nullptr;
     for (USHORT i = 0; i < cnt; i++) {
-        const WhHidValCaps& v = vc[i];
+        const HIDP_VALUE_CAPS& v = vc[i];
         if (v.IsRange || v.UsagePage != 0x01 || v.ReportID != reportId)
             continue;
         if (v.NotRange.Usage == 0x30) {
@@ -6490,13 +6631,14 @@ static void OnRawInput(HRAWINPUT hri) {
     if (!d)
         return;
     static int remaining = 0;
-    [[clang::no_destroy]] static std::vector<TPt> frame;
+    static std::vector<TPt> frame;
     ULONG rsz = ri->data.hid.dwSizeHid;
     for (DWORD i = 0; i < ri->data.hid.dwCount; i++) {
         PCHAR rep = (PCHAR)(ri->data.hid.bRawData + (size_t)i * rsz);
         ULONG cc = 0;
-        if (pHidGetUsageValue(0, 0x0D, 0, 0x54, &cc, d->pre.data(), rep, rsz) !=
-            CC_HIDP_OK)
+        PHIDP_PREPARSED_DATA pp = (PHIDP_PREPARSED_DATA)d->pre.data();
+        if (HidP_GetUsageValue(HidP_Input, 0x0D, 0, 0x54, &cc, pp, rep, rsz) !=
+            HIDP_STATUS_SUCCESS)
             continue;
         if (cc > 0) {
             remaining = (int)cc;
@@ -6512,18 +6654,18 @@ static void OnRawInput(HRAWINPUT hri) {
         for (int k = 0; k < valid; k++) {
             USHORT link = d->links[k];
             ULONG x = 0, y = 0;
-            if (pHidGetUsageValue(0, 0x01, link, 0x30, &x, d->pre.data(), rep,
-                                  rsz) != CC_HIDP_OK)
+            if (HidP_GetUsageValue(HidP_Input, 0x01, link, 0x30, &x, pp, rep,
+                                   rsz) != HIDP_STATUS_SUCCESS)
                 continue;
-            if (pHidGetUsageValue(0, 0x01, link, 0x31, &y, d->pre.data(), rep,
-                                  rsz) != CC_HIDP_OK)
+            if (HidP_GetUsageValue(HidP_Input, 0x01, link, 0x31, &y, pp, rep,
+                                   rsz) != HIDP_STATUS_SUCCESS)
                 continue;
             USHORT us[16];
             ULONG ul = 16;
             bool tip = true;  // if the tip switch cannot be read, trust the
                               // contact count
-            if (pHidGetUsages(0, 0x0D, link, us, &ul, d->pre.data(), rep,
-                              rsz) == CC_HIDP_OK) {
+            if (HidP_GetUsages(HidP_Input, 0x0D, link, us, &ul, pp, rep,
+                               rsz) == HIDP_STATUS_SUCCESS) {
                 tip = false;
                 for (ULONG q = 0; q < ul; q++)
                     if (us[q] == 0x42)
@@ -6555,7 +6697,7 @@ struct Moved {
     RECT r;
     int kind;  // 1 toast, 2 shell flyout
 };
-[[clang::no_destroy]] static std::map<HWND, Moved> g_movedWindows;
+static std::map<HWND, Moved> g_movedWindows;
 
 static void OffScreen(HWND h, int kind) {
     RECT r;
@@ -6582,6 +6724,9 @@ static void RestoreOffScreen(bool toasts, bool flyouts) {
     }
 }
 
+static void UpdateLocationHook();
+static void OnDesktopClick(POINT pt, DWORD time);
+static bool IsBlankDesktop(POINT pt);
 static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_MOUSEMOVE || (m >= WM_LBUTTONDOWN && m <= WM_MOUSEHWHEEL) ||
         m == WM_APP_WHEEL || m == WM_APP_HWHEEL || m == WM_INPUT)
@@ -6597,10 +6742,37 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 OnWheel((short)w, POINT{GET_X_LPARAM(l), GET_Y_LPARAM(l)});
             return 0;
         case WM_APP_SETTINGS:
-            Wh_DeleteValue(L"uiTint");
-            Wh_DeleteValue(L"uiBlur");
+        {
+            // drop an edit-mode value only when its own setting changed
+            int tint = std::clamp(Wh_GetIntSetting(L"tintOpacity"), 0, 255);
+            int blur = std::clamp(Wh_GetIntSetting(L"blurStrength"), 0, 10);
+            if (tint != g_setTint) {
+                Wh_DeleteValue(UKey(L"uiTint").c_str());
+                Wh_DeleteValue(L"uiTint");
+            }
+            if (blur != g_setBlur) {
+                Wh_DeleteValue(UKey(L"uiBlur").c_str());
+                Wh_DeleteValue(L"uiBlur");
+            }
             LoadSettings();
             RestoreOffScreen(!S.hideToast, !S.hideCC);
+            UpdateLocationHook();
+            return 0;
+        }
+        case WM_APP_CLICK: {
+            POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            OnDesktopClick(p, (DWORD)w);
+            return 0;
+        }
+        case WM_APP_SWIPE: {
+            POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+            if (!g_visible && IsBlankDesktop(p))
+                ShowOverlay(p, w == 1 ? 1 : -1);
+            return 0;
+        }
+        case WM_APP_TOAST:  // a window was identified as a toast
+            if (S.hideToast && IsWindow((HWND)w))
+                OffScreen((HWND)w, 1);
             return 0;
         case WM_APP_HWHEEL:
             if (g_visible)
@@ -6673,7 +6845,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 {
                     static int n;
                     if (++n % 5 == 1)
-                        g_state[L"audiodev"] = AudioDeviceKind();
+                        QueryAudioKind();
                 }  // headphones can be plugged in while it is open
                 if (!g_down && !g_swActive)
                     Render();
@@ -6791,8 +6963,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                     Render();
             } else if (w == T_WIFI) {
                 KillTimer(h, T_WIFI);
-                StartJob(J_NETSH, L"netsh wlan show interfaces");
-                StartJob(J_NETPROF, PSCmd(PS_NETPROF), true);
+                QuerySsid();
+                QueryNetProfile();
             } else if (w == T_REQ) {
                 KillTimer(h, T_REQ);
                 QueryRadios();
@@ -7058,11 +7230,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (g_bgSlide) {
                 BgSliderFromX(p.x);
                 g_bgSlide = false;
-                Wh_SetIntValue(
+                USet(
                     L"uiTint",
                     S.tint);  // remembered until the mod settings are changed
-                Wh_SetIntValue(L"uiBlur", S.blur);
-                Wh_SetIntValue(L"uiTile", S.tileClear);
+                USet(L"uiBlur", S.blur);
+                USet(L"uiTile", S.tileClear);
                 return 0;
             }
             if (g_resizing) {
@@ -7263,32 +7435,51 @@ static bool IsBlankDesktop(POINT pt) {
         return false;
     wchar_t c[64] = {};
     GetClassNameW(wnd, c, 64);
-    if (!wcscmp(c, L"SysListView32")) {
-        static SRWLOCK lock = SRWLOCK_INIT;
-        AcquireSRWLockExclusive(&lock);
-        bool blank = IsBlankListPoint(wnd, pt);
-        ReleaseSRWLockExclusive(&lock);
-        return blank;
-    }
+    if (!wcscmp(c, L"SysListView32"))  // UI thread only
+        return IsBlankListPoint(wnd, pt);
     return true;
 }
 
-static int g_tpAcc;
-static DWORD g_tpTick, g_dtTick;
-static POINT g_dtPt;
-static bool g_dtBlank;
+static int g_tpAcc;      // hook thread
+static DWORD g_tpTick;   // hook thread
+static DWORD g_dtTick;   // UI thread
+static POINT g_dtPt;     // UI thread
+static bool g_dtBlank;   // UI thread
 
+// double-click on an empty part of the desktop (runs on the UI thread; `time`
+// is the time stamp of the mouse event)
+static void OnDesktopClick(POINT pt, DWORD time) {
+    if (!S.dtap || g_visible)
+        return;
+    int dx = abs(pt.x - g_dtPt.x), dy = abs(pt.y - g_dtPt.y);
+    if (g_dtBlank && time - g_dtTick <= GetDoubleClickTime() &&
+        dx <= GetSystemMetrics(SM_CXDOUBLECLK) &&
+        dy <= GetSystemMetrics(SM_CYDOUBLECLK)) {
+        g_dtTick = 0;
+        g_dtBlank = false;
+        ShowOverlay(pt, S.tpInvert ? -1 : 1);
+    } else {
+        g_dtBlank = IsBlankDesktop(pt);
+        g_dtTick = time;
+        g_dtPt = pt;
+    }
+}
+
+// nothing in here may block: it delays the mouse of the whole system
 static LRESULT CALLBACK MouseLL(int code, WPARAM w, LPARAM l) {
     if (code == HC_ACTION && g_hwnd) {
         MSLLHOOKSTRUCT* ms = (MSLLHOOKSTRUCT*)l;
+        LPARAM at = MAKELPARAM((short)ms->pt.x, (short)ms->pt.y);
         if (w == WM_MOUSEWHEEL || w == WM_MOUSEHWHEEL) {
             short delta = (short)HIWORD(ms->mouseData);
-            if (g_visible) {  // while open, all wheel / swipe input belongs to
+            HMONITOR hm = MonitorFromPoint(ms->pt, MONITOR_DEFAULTTONEAREST);
+            if (g_visible) {  // wheel input on the panel's monitor belongs to
                               // the panel
+                if (hm != g_monHandle)
+                    return CallNextHookEx(nullptr, code, w, l);
                 PostMessageW(g_hwnd,
                              w == WM_MOUSEWHEEL ? WM_APP_WHEEL : WM_APP_HWHEEL,
-                             (WPARAM)(unsigned short)delta,
-                             MAKELPARAM((short)ms->pt.x, (short)ms->pt.y));
+                             (WPARAM)(unsigned short)delta, at);
                 return 1;
             }
             bool cool =
@@ -7298,52 +7489,37 @@ static LRESULT CALLBACK MouseLL(int code, WPARAM w, LPARAM l) {
                 (delta % 120) != 0 &&
                 FromTouchpad();  // the raw touchpad path handles these
             if (w == WM_MOUSEWHEEL && !cool && !fromPad) {
-                HMONITOR hm =
-                    MonitorFromPoint(ms->pt, MONITOR_DEFAULTTONEAREST);
                 MONITORINFO mi = {sizeof mi};
+                int dir = h_dir;
                 if (GetMonitorInfoW(hm, &mi) &&
-                    ms->pt.y < mi.rcMonitor.top + S.trigger &&
-                    (S.dir == 0 || (S.dir == 1 && delta < 0) ||
-                     (S.dir == 2 && delta > 0))) {
-                    PostMessageW(g_hwnd, WM_APP_SHOW, delta > 0 ? 1 : 2,
-                                 MAKELPARAM((short)ms->pt.x, (short)ms->pt.y));
+                    ms->pt.y < mi.rcMonitor.top + h_trigger &&
+                    (dir == 0 || (dir == 1 && delta < 0) ||
+                     (dir == 2 && delta > 0))) {
+                    PostMessageW(g_hwnd, WM_APP_SHOW, delta > 0 ? 1 : 2, at);
                     return 1;
                 }
                 // touchpads that are not "precision" touchpads: two fingers
-                // swiping down on the empty desktop
-                if (S.tpSwipe && !g_ptpActive) {
+                // swiping down on the empty desktop. A mouse wheel sends whole
+                // notches (multiples of 120) and is ignored.
+                if (h_tpSwipe && !g_ptpActive && (delta % 120) != 0) {
                     DWORD now = GetTickCount();
                     if (now - g_tpTick > 400)
                         g_tpAcc = 0;
                     g_tpTick = now;
-                    int down = S.tpInvert ? -1 : 1;
+                    int down = h_tpInvert ? -1 : 1;
                     if ((delta > 0 ? 1 : -1) != down)
                         g_tpAcc = 0;
                     else
                         g_tpAcc += abs(delta);
-                    if (g_tpAcc >= 240 && IsBlankDesktop(ms->pt)) {
+                    if (g_tpAcc >= 240) {
                         g_tpAcc = 0;
-                        PostMessageW(
-                            g_hwnd, WM_APP_SHOW, down > 0 ? 1 : 2,
-                            MAKELPARAM((short)ms->pt.x, (short)ms->pt.y));
+                        PostMessageW(g_hwnd, WM_APP_SWIPE, down > 0 ? 1 : 2,
+                                     at);
                     }
                 }
             }
-        } else if (w == WM_LBUTTONDOWN && S.dtap && !g_visible) {
-            DWORD now = GetTickCount();
-            int dx = abs(ms->pt.x - g_dtPt.x), dy = abs(ms->pt.y - g_dtPt.y);
-            if (g_dtBlank && now - g_dtTick <= GetDoubleClickTime() &&
-                dx <= GetSystemMetrics(SM_CXDOUBLECLK) &&
-                dy <= GetSystemMetrics(SM_CYDOUBLECLK)) {
-                g_dtTick = 0;
-                g_dtBlank = false;
-                PostMessageW(g_hwnd, WM_APP_SHOW, S.tpInvert ? 2 : 1,
-                             MAKELPARAM((short)ms->pt.x, (short)ms->pt.y));
-            } else {
-                g_dtBlank = IsBlankDesktop(ms->pt);
-                g_dtTick = now;
-                g_dtPt = ms->pt;
-            }
+        } else if (w == WM_LBUTTONDOWN && h_dtap && !g_visible) {
+            PostMessageW(g_hwnd, WM_APP_CLICK, ms->time, at);
         }
     }
     return CallNextHookEx(nullptr, code, w, l);
@@ -7359,11 +7535,34 @@ static const GUID I_UIA = {0x30cbe57d,
                            0x452a,
                            {0xab, 0x13, 0x7a, 0xc5, 0xac, 0x48, 0x25, 0xee}};
 
+// The toast window is recognized by the XAML class of its content, which does
+// not depend on the display language.
+static IUIAutomationElement* FindToastView(IUIAutomation* ui,
+                                           IUIAutomationElement* root) {
+    VARIANT v;
+    v.vt = VT_BSTR;
+    v.bstrVal = SysAllocString(L"FlexibleToastView");
+    IUIAutomationCondition* cond = nullptr;
+    IUIAutomationElement* found = nullptr;
+    if (SUCCEEDED(ui->CreatePropertyCondition(UIA_ClassNamePropertyId, v,
+                                              &cond)) &&
+        cond) {
+        root->FindFirst(TreeScope_Subtree, cond, &found);
+        cond->Release();
+    }
+    VariantClear(&v);
+    return found;
+}
+struct ToastJob {
+    HWND hw;
+    bool englishTitle;  // the window title already says it is a toast
+};
 static DWORD WINAPI CaptureToast(LPVOID p) {
-    HWND hw = (HWND)p;
+    ToastJob job = *(ToastJob*)p;
+    delete (ToastJob*)p;
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     std::vector<std::wstring> texts;
-    for (int attempt = 0; attempt < 3 && texts.empty(); attempt++) {
+    for (int attempt = 0; attempt < 3 && texts.empty() && !g_quit; attempt++) {
         Sleep(attempt == 0 ? 350 : 400);
         IUIAutomation* ui = nullptr;
         if (FAILED(CoCreateInstance(C_UIA, nullptr, CLSCTX_INPROC_SERVER, I_UIA,
@@ -7371,12 +7570,17 @@ static DWORD WINAPI CaptureToast(LPVOID p) {
             !ui)
             break;
         IUIAutomationElement* root = nullptr;
-        if (SUCCEEDED(ui->ElementFromHandle(hw, &root)) && root) {
+        if (SUCCEEDED(ui->ElementFromHandle(job.hw, &root)) && root) {
+            IUIAutomationElement* toast = FindToastView(ui, root);
+            if (toast && g_hwnd)
+                PostMessageW(g_hwnd, WM_APP_TOAST, (WPARAM)job.hw, 0);
+            IUIAutomationElement* from =
+                toast ? toast : (job.englishTitle ? root : nullptr);
             IUIAutomationCondition* cond = nullptr;
             ui->CreateTrueCondition(&cond);
             IUIAutomationElementArray* arr = nullptr;
-            if (cond &&
-                SUCCEEDED(root->FindAll(TreeScope_Descendants, cond, &arr)) &&
+            if (from && cond &&
+                SUCCEEDED(from->FindAll(TreeScope_Descendants, cond, &arr)) &&
                 arr) {
                 int n = 0;
                 arr->get_Length(&n);
@@ -7402,12 +7606,14 @@ static DWORD WINAPI CaptureToast(LPVOID p) {
             }
             if (cond)
                 cond->Release();
+            if (toast)
+                toast->Release();
             root->Release();
         }
         ui->Release();
     }
     CoUninitialize();
-    if (!texts.empty() && g_hwnd) {
+    if (!texts.empty() && g_hwnd && !g_quit) {
         Notif* n = new Notif();
         GetLocalTime(&n->t);
         if (texts.size() >= 3) {
@@ -7423,12 +7629,26 @@ static DWORD WINAPI CaptureToast(LPVOID p) {
             n->app = L"Notification";
             n->title = texts[0];
         }
-        PostMessageW(g_hwnd, WM_APP_NOTIF, 0, (LPARAM)n);
+        if (!PostMessageW(g_hwnd, WM_APP_NOTIF, 0, (LPARAM)n))
+            delete n;
     }
     return 0;
 }
 
-static int Classify(HWND h, const wchar_t* cls) {  // 1 toast, 2 shell flyout
+// threads that read toasts; joined at unload (used on the UI thread only)
+static std::vector<HANDLE> g_toastThreads;
+static void ReapToastThreads(DWORD wait) {
+    for (size_t i = 0; i < g_toastThreads.size();) {
+        if (WaitForSingleObject(g_toastThreads[i], wait) == WAIT_OBJECT_0) {
+            CloseHandle(g_toastThreads[i]);
+            g_toastThreads.erase(g_toastThreads.begin() + i);
+        } else
+            i++;
+    }
+}
+
+// 1 toast, 2 shell flyout, 3 shell window that may be a toast
+static int Classify(HWND h, const wchar_t* cls) {
     if (!wcscmp(cls, L"ControlCenterWindow") ||
         !wcscmp(cls, L"NotificationCenterWindow"))
         return 2;
@@ -7442,6 +7662,12 @@ static int Classify(HWND h, const wchar_t* cls) {  // 1 toast, 2 shell flyout
             !wcscmp(t, L"Action center") || !wcscmp(t, L"Quick settings") ||
             !wcscmp(t, L"Quick Settings"))
             return 2;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        std::wstring exe = ExeOfPid(pid);
+        exe = exe.substr(exe.find_last_of(L'\\') + 1);
+        if (!_wcsicmp(exe.c_str(), L"ShellExperienceHost.exe"))
+            return 3;
     }
     return 0;
 }
@@ -7449,27 +7675,54 @@ static void CALLBACK
 WinEv(HWINEVENTHOOK, DWORD ev, HWND hw, LONG obj, LONG, DWORD, DWORD) {
     if (!hw || obj != OBJID_WINDOW || g_quit)
         return;
+    bool moved = ev == EVENT_OBJECT_LOCATIONCHANGE;
+    if (moved) {  // only keeps already hidden windows off-screen
+        auto it = g_movedWindows.find(hw);
+        if (it != g_movedWindows.end() &&
+            (it->second.kind == 1 ? S.hideToast : S.hideCC))
+            OffScreen(hw, it->second.kind);
+    }
     wchar_t cls[64];
     if (!GetClassNameW(hw, cls, 64))
         return;
     int k = Classify(hw, cls);
     if (!k)
         return;
-    if (k == 1) {
+    if (k == 2) {
+        if (S.hideCC)
+            OffScreen(hw, 2);
+        return;
+    }
+    if (!moved) {
         static DWORD lastTick;
         static HWND lastWnd;
-        if (ev != EVENT_OBJECT_LOCATIONCHANGE &&
-            (hw != lastWnd || GetTickCount() - lastTick > 1200)) {
+        if (hw != lastWnd || GetTickCount() - lastTick > 1200) {
             lastTick = GetTickCount();
             lastWnd = hw;
-            HANDLE t = CreateThread(nullptr, 0, CaptureToast, hw, 0, nullptr);
+            ReapToastThreads(0);
+            ToastJob* job = new ToastJob{hw, k == 1};
+            HANDLE t = CreateThread(nullptr, 0, CaptureToast, job, 0, nullptr);
             if (t)
-                CloseHandle(t);
+                g_toastThreads.push_back(t);
+            else
+                delete job;
         }
-        if (S.hideToast)
-            OffScreen(hw, 1);
-    } else if (S.hideCC)
-        OffScreen(hw, 2);
+    }
+    if (k == 1 && S.hideToast)
+        OffScreen(hw, 1);
+}
+
+// the global location hook is only needed while something is being hidden
+static void UpdateLocationHook() {
+    bool need = S.hideToast || S.hideCC;
+    if (need && !g_evh[2])
+        g_evh[2] = SetWinEventHook(
+            EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
+            WinEv, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    else if (!need && g_evh[2]) {
+        UnhookWinEvent(g_evh[2]);
+        g_evh[2] = nullptr;
+    }
 }
 
 // ---------------------------------------------------------------- thread /
@@ -7480,10 +7733,6 @@ static HANDLE g_hookThread;
 static DWORD g_hookThreadId;
 
 static DWORD WINAPI HookThread(LPVOID ready) {
-    typedef DPI_AWARENESS_CONTEXT(WINAPI * SetCtx)(DPI_AWARENESS_CONTEXT);
-    if (auto f = (SetCtx)GetProcAddress(GetModuleHandleW(L"user32.dll"),
-                                        "SetThreadDpiAwarenessContext"))
-        f(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     MSG msg;
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);  // create the queue
     g_hook =
@@ -7517,10 +7766,6 @@ static void StopHookThread() {
 }
 
 static DWORD WINAPI UIThread(LPVOID) {
-    typedef DPI_AWARENESS_CONTEXT(WINAPI * SetCtx)(DPI_AWARENESS_CONTEXT);
-    if (auto f = (SetCtx)GetProcAddress(GetModuleHandleW(L"user32.dll"),
-                                        "SetThreadDpiAwarenessContext"))
-        f(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     GdiplusStartupInput gi;
     GdiplusStartup(&g_gdiTok, &gi, nullptr);
@@ -7535,6 +7780,7 @@ static DWORD WINAPI UIThread(LPVOID) {
                              WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
                              wc.hInstance, nullptr);
     LoadLayout();
+    StartWorker();
     // precision touchpad: raw HID input, delivered even while another window
     // has the focus
     RAWINPUTDEVICE rid = {};
@@ -7550,9 +7796,7 @@ static DWORD WINAPI UIThread(LPVOID) {
     g_evh[1] = SetWinEventHook(EVENT_OBJECT_UNCLOAKED, EVENT_OBJECT_UNCLOAKED,
                                nullptr, WinEv, 0, 0,
                                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    g_evh[2] = SetWinEventHook(
-        EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
-        WinEv, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    UpdateLocationHook();
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
@@ -7562,9 +7806,13 @@ static DWORD WINAPI UIThread(LPVOID) {
     rid.hwndTarget = nullptr;
     RegisterRawInputDevices(&rid, 1, sizeof(rid));
     StopHookThread();
-    for (auto hk : g_evh)
-        if (hk)
+    for (auto& hk : g_evh)
+        if (hk) {
             UnhookWinEvent(hk);
+            hk = nullptr;
+        }
+    StopWorker();
+    ReapToastThreads(1000);
     RestoreOffScreen(true, true);
     if (g_flash)
         DestroyWindow(g_flash);
