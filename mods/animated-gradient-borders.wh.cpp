@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.18
+// @version         2.19
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -242,21 +242,114 @@
   - double: Doble
   - offset: Desplazada
   - variable: Ancho variable
+- animationType: rotate
+  $name: Border Animation
+  $name:pt-PT: Animação do contorno
+  $name:pt-BR: Animação da borda
+  $name:fr-FR: Animation du contour
+  $name:de-DE: Rahmenanimation
+  $name:it-IT: Animazione del bordo
+  $name:es-ES: Animación del borde
+  $options:
+  - rotate: Rotate
+  - sweep: Sweep (swings back and forth)
+  - slide: Flow (colors slide along)
+  - breathe: Breathe (fades in and out)
+  $options:pt-PT:
+  - rotate: Rotação
+  - sweep: Balanço (vai e vem)
+  - slide: Fluxo (as cores deslizam)
+  - breathe: Respirar (esbate e reaparece)
+  $options:pt-BR:
+  - rotate: Rotação
+  - sweep: Balanço (vai e vem)
+  - slide: Fluxo (as cores deslizam)
+  - breathe: Respirar (esmaece e reaparece)
+  $options:fr-FR:
+  - rotate: Rotation
+  - sweep: Balancement (va-et-vient)
+  - slide: Flux (les couleurs glissent)
+  - breathe: Respiration (fondu entrant et sortant)
+  $options:de-DE:
+  - rotate: Rotation
+  - sweep: Pendeln (hin und her)
+  - slide: Fluss (Farben gleiten entlang)
+  - breathe: Atmen (ein- und ausblenden)
+  $options:it-IT:
+  - rotate: Rotazione
+  - sweep: Oscillazione (avanti e indietro)
+  - slide: Flusso (i colori scorrono)
+  - breathe: Respiro (dissolvenza avanti e indietro)
+  $options:es-ES:
+  - rotate: Rotación
+  - sweep: Balanceo (de ida y vuelta)
+  - slide: Flujo (los colores se deslizan)
+  - breathe: Respiración (se desvanece y reaparece)
+  $description: Chooses how the border colors move. The speed and direction settings apply to every type.
+  $description:pt-PT: Escolhe como as cores do contorno se movem. A velocidade e o sentido aplicam-se a todos os tipos.
+  $description:pt-BR: Escolhe como as cores da borda se movem. A velocidade e o sentido valem para todos os tipos.
+  $description:fr-FR: Choisit le mouvement des couleurs du contour. La vitesse et le sens s'appliquent à tous les types.
+  $description:de-DE: Legt fest, wie sich die Rahmenfarben bewegen. Geschwindigkeit und Richtung gelten für alle Typen.
+  $description:it-IT: Sceglie come si muovono i colori del bordo. Velocità e direzione valgono per tutti i tipi.
+  $description:es-ES: Elige cómo se mueven los colores del borde. La velocidad y el sentido valen para todos los tipos.
+- dashAnimation: static
+  $name: Dash Animation
+  $name:pt-PT: Animação do tracejado
+  $name:pt-BR: Animação do tracejado
+  $name:fr-FR: Animation des tirets
+  $name:de-DE: Strichanimation
+  $name:it-IT: Animazione del tratteggio
+  $name:es-ES: Animación del trazo discontinuo
+  $options:
+  - static: Static
+  - march: March (dashes travel along the border)
+  - pulse: Pulse (spacing grows and shrinks)
+  $options:pt-PT:
+  - static: Estática
+  - march: Marcha (os traços percorrem o contorno)
+  - pulse: Pulsar (o espaço aumenta e diminui)
+  $options:pt-BR:
+  - static: Estática
+  - march: Marcha (os traços percorrem a borda)
+  - pulse: Pulsar (o espaço aumenta e diminui)
+  $options:fr-FR:
+  - static: Statique
+  - march: Défilement (les tirets parcourent le contour)
+  - pulse: Pulsation (l'espacement varie)
+  $options:de-DE:
+  - static: Statisch
+  - march: Lauf (Striche wandern am Rahmen entlang)
+  - pulse: Pulsieren (Abstand wächst und schrumpft)
+  $options:it-IT:
+  - static: Statica
+  - march: Marcia (i tratti percorrono il bordo)
+  - pulse: Pulsazione (la spaziatura cresce e cala)
+  $options:es-ES:
+  - static: Estática
+  - march: Marcha (los trazos recorren el borde)
+  - pulse: Pulso (el espacio crece y se reduce)
+  $description: Only used when the line style is dashed or dotted. Follows the animation speed and direction.
+  $description:pt-PT: Só se aplica quando o estilo da linha é tracejado ou pontilhado. Segue a velocidade e o sentido da animação.
+  $description:pt-BR: Só vale quando o estilo da linha é tracejado ou pontilhado. Segue a velocidade e o sentido da animação.
+  $description:fr-FR: Ne s'applique qu'avec un style de ligne tireté ou pointillé. Suit la vitesse et le sens de l'animation.
+  $description:de-DE: Gilt nur bei gestrichelter oder gepunkteter Linie. Folgt Geschwindigkeit und Richtung der Animation.
+  $description:it-IT: Vale solo con uno stile di linea tratteggiato o punteggiato. Segue velocità e direzione dell'animazione.
+  $description:es-ES: Solo se aplica con un estilo de línea discontinuo o punteado. Sigue la velocidad y el sentido de la animación.
 - animationDurationMs: 20000
-  $name: Gradient Rotation Duration (ms)
-  $name:pt-PT: Duração da rotação do degradé (ms)
-  $name:pt-BR: Duração da rotação do gradiente (ms)
-  $name:fr-FR: Durée de rotation du dégradé (ms)
-  $name:de-DE: Dauer der Farbverlaufsrotation (ms)
-  $name:it-IT: Durata della rotazione della sfumatura (ms)
-  $name:es-ES: Duración de rotación del degradado (ms)
-  $description: Sets the time for one complete gradient rotation.
-  $description:pt-PT: Define o tempo de uma rotação completa do degradé.
-  $description:pt-BR: Define o tempo de uma rotação completa do gradiente.
-  $description:fr-FR: Définit la durée d'une rotation complète du dégradé.
-  $description:de-DE: Legt die Dauer einer vollständigen Farbverlaufsrotation fest.
-  $description:it-IT: Imposta il tempo necessario per una rotazione completa della sfumatura.
-  $description:es-ES: Define el tiempo que tarda el degradado en completar una rotación.
+  $name: Animation Duration (ms)
+  $name:pt-PT: Duração da animação (ms)
+  $name:pt-BR: Duração da animação (ms)
+  $name:fr-FR: Durée de l'animation (ms)
+  $name:de-DE: Dauer der Animation (ms)
+  $name:it-IT: Durata dell'animazione (ms)
+  $name:es-ES: Duración de la animación (ms)
+  $description: Sets the time for one complete animation cycle.
+  $description:pt-PT: Define o tempo de um ciclo completo da animação.
+  $description:pt-BR: Define o tempo de um ciclo completo da animação.
+  $description:fr-FR: Définit la durée d'un cycle complet de l'animation.
+  $description:de-DE: Legt die Dauer eines vollständigen Animationszyklus fest.
+  $description:it-IT: Imposta la durata di un ciclo completo dell'animazione.
+  $description:es-ES: Define el tiempo de un ciclo completo de la animación.
 - fps: 60
   $name: Frame Rate (FPS)
   $name:pt-PT: Taxa de fotogramas (FPS)
@@ -932,6 +1025,8 @@ struct {
     int borderRadius;
     std::wstring strokeAlignment;
     std::wstring lineStyle;
+    std::wstring animationType;
+    std::wstring dashAnimation;
     int animationDurationMs;
     int fps;
     float glowBlur;
@@ -1046,6 +1141,10 @@ struct OverlayWindow {
 [[clang::no_destroy]] ComPtr<ID2D1Factory1> g_d2dFactory;
 [[clang::no_destroy]] ComPtr<ID2D1StrokeStyle> g_dashedStrokeStyle;
 [[clang::no_destroy]] ComPtr<ID2D1StrokeStyle> g_dottedStrokeStyle;
+// Stroke style for the animated dashes, rebuilt only when its look changes.
+[[clang::no_destroy]] ComPtr<ID2D1StrokeStyle> g_animatedDashStyle;
+int g_animatedDashKey = -1;
+float g_dashPhase = 0.0f;  // 0..1 position in the current animation cycle
 [[clang::no_destroy]] ComPtr<ID2D1Device> g_d2dDevice;
 [[clang::no_destroy]] ComPtr<ID2D1DeviceContext> g_d2dContext;
 [[clang::no_destroy]] ComPtr<IDXGIFactory2> g_dxgiFactory;
@@ -1912,6 +2011,56 @@ HRESULT DrawVariableWidthBorder(ID2D1RenderTarget* renderTarget, ID2D1Brush* bru
     return S_OK;
 }
 
+// True when the dashes or dots of the border are currently animated.
+bool IsDashAnimated() {
+    return (g_settings.lineStyle == L"dashed" || g_settings.lineStyle == L"dotted") &&
+           (g_settings.dashAnimation == L"march" || g_settings.dashAnimation == L"pulse");
+}
+
+// Returns the stroke style for a dashed or dotted line, animated when asked to.
+ID2D1StrokeStyle* GetDashStrokeStyle(bool dotted) {
+    ID2D1StrokeStyle* fixedStyle = dotted ? g_dottedStrokeStyle.Get() : g_dashedStrokeStyle.Get();
+    if (!IsDashAnimated() || !g_d2dFactory) return fixedStyle;
+
+    const bool pulse = g_settings.dashAnimation == L"pulse";
+    float pattern[2] = {dotted ? 0.0f : 2.0f, dotted ? 2.0f : 1.0f};
+    float offset = 0.0f;
+    int quantized;
+    if (pulse) {
+        float wave = sinf(g_dashPhase * 6.2831853f);
+        if (dotted) {
+            pattern[1] = 2.2f + wave;
+        } else {
+            pattern[0] = 2.0f + 0.9f * wave;
+        }
+        quantized = (int)lroundf((wave + 1.0f) * 16.0f);
+    } else {
+        // Whole pattern periods per cycle, so the loop is seamless.
+        const float period = pattern[0] + pattern[1];
+        const float travel = 60.0f * period * g_dashPhase;
+        offset = -fmodf(travel, period);
+        quantized = (int)lroundf(-offset / period * 64.0f);
+    }
+    const int key = (dotted ? 1 : 0) + (pulse ? 2 : 0) + quantized * 4 + 1;
+    if (g_animatedDashStyle && g_animatedDashKey == key) return g_animatedDashStyle.Get();
+
+    D2D1_STROKE_STYLE_PROPERTIES props = {};
+    props.startCap = D2D1_CAP_STYLE_ROUND;
+    props.endCap = D2D1_CAP_STYLE_ROUND;
+    props.dashCap = D2D1_CAP_STYLE_ROUND;
+    props.lineJoin = D2D1_LINE_JOIN_ROUND;
+    props.miterLimit = 10.0f;
+    props.dashStyle = D2D1_DASH_STYLE_CUSTOM;
+    props.dashOffset = offset;
+    ComPtr<ID2D1StrokeStyle> created;
+    if (FAILED(g_d2dFactory->CreateStrokeStyle(props, pattern, 2, &created)) || !created) {
+        return fixedStyle;
+    }
+    g_animatedDashStyle = created;
+    g_animatedDashKey = key;
+    return g_animatedDashStyle.Get();
+}
+
 HRESULT DrawStyledBorder(ID2D1RenderTarget* renderTarget, ID2D1Brush* brush,
                          const D2D1_ROUNDED_RECT& boundary) {
     float width = (float)g_settings.borderWidth * g_dpiScale;
@@ -1942,9 +2091,9 @@ HRESULT DrawStyledBorder(ID2D1RenderTarget* renderTarget, ID2D1Brush* brush,
     } else {
         ID2D1StrokeStyle* strokeStyle = nullptr;
         if (g_settings.lineStyle == L"dashed") {
-            strokeStyle = g_dashedStrokeStyle.Get();
+            strokeStyle = GetDashStrokeStyle(false);
         } else if (g_settings.lineStyle == L"dotted") {
-            strokeStyle = g_dottedStrokeStyle.Get();
+            strokeStyle = GetDashStrokeStyle(true);
         }
         renderTarget->DrawRoundedRectangle(OffsetRoundedRect(boundary, inwardOffset), brush, width,
                                            strokeStyle);
@@ -1997,7 +2146,8 @@ bool EnsureGradient(bool isActive, GradientCache& cache) {
         stops[i].color = colors[i];
     }
 
-    if (FAILED(g_d2dContext->CreateGradientStopCollection(stops, numColors, &cache.stops)) ||
+    if (FAILED(g_d2dContext->CreateGradientStopCollection(stops, numColors, D2D1_GAMMA_2_2,
+                                                          D2D1_EXTEND_MODE_MIRROR, &cache.stops)) ||
         !cache.stops) {
         return false;
     }
@@ -2124,6 +2274,26 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     opacityPercent = std::max(0, std::min(100, opacityPercent));
     float opacity = (opacityPercent / 100.0f) * fade;
 
+    // "angle" is the position in the animation cycle (0..360). Each animation
+    // type turns it into a different movement; a still border stays at 45.
+    const bool animated = isActive ? g_settings.animateActive : g_settings.animateInactive;
+    const float cycle = angle / 360.0f;
+    const float wave = sinf(cycle * 6.2831853f);
+    float gradientAngle = angle;
+    bool flowing = false;
+    if (!animated) {
+        gradientAngle = 45.0f;
+    } else if (g_settings.animationType == L"sweep") {
+        gradientAngle = 45.0f + 80.0f * wave;
+    } else if (g_settings.animationType == L"slide") {
+        gradientAngle = 45.0f;
+        flowing = true;
+    } else if (g_settings.animationType == L"breathe") {
+        gradientAngle = 45.0f;
+        opacity *= 0.3f + 0.7f * (0.5f + 0.5f * wave);
+    }
+    g_dashPhase = animated ? cycle : 0.0f;
+
     float pulseFactor = 1.0f;
     if (isActive && g_settings.glowBlur > 0.0f && g_settings.glowPulse &&
         g_settings.glowPulseSpeedMs > 0) {
@@ -2135,7 +2305,9 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     RenderKey key;
     key.width = width;
     key.height = height;
-    key.angle = gradient.angleDependent ? (int)lroundf(angle * 8.0f) : 0;
+    key.angle = (gradient.angleDependent || (animated && IsDashAnimated()))
+                    ? (int)lroundf(angle * 8.0f)
+                    : 0;
     key.active = isActive;
     key.opacity = (int)lroundf(opacity * 255.0f);
     key.pulse = (int)lroundf(pulseFactor * 255.0f);
@@ -2175,13 +2347,18 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     }
     g_d2dContext->SetTarget(targetBitmap.Get());
 
-    float rad = angle * (3.14159265f / 180.0f);
+    float rad = gradientAngle * (3.14159265f / 180.0f);
     float cx = width / 2.0f;
     float cy = height / 2.0f;
     float r = sqrtf(cx * cx + cy * cy);
+    // "Flow" moves the whole gradient along its axis. The gradient mirrors past
+    // its ends, so a shift of two axis lengths is exactly one seamless loop.
+    const float shift = flowing ? cycle * 4.0f * r : 0.0f;
+    const float dirX = cosf(rad);
+    const float dirY = sinf(rad);
     ID2D1LinearGradientBrush* brush = gradient.brush.Get();
-    brush->SetStartPoint({cx - cosf(rad) * r, cy - sinf(rad) * r});
-    brush->SetEndPoint({cx + cosf(rad) * r, cy + sinf(rad) * r});
+    brush->SetStartPoint({cx - dirX * r + dirX * shift, cy - dirY * r + dirY * shift});
+    brush->SetEndPoint({cx + dirX * r + dirX * shift, cy + dirY * r + dirY * shift});
     brush->SetOpacity(opacity);
 
     float glowMargin = (float)GetOverlayMargin();
@@ -2251,6 +2428,8 @@ void ReleaseGraphicsResources() {
     g_dcompDevice.Reset();
     g_d2dDevice.Reset();
     g_dashedStrokeStyle.Reset();
+    g_animatedDashStyle.Reset();
+    g_animatedDashKey = -1;
     g_dottedStrokeStyle.Reset();
     g_d2dFactory.Reset();
     g_dxgiFactory.Reset();
@@ -2664,6 +2843,8 @@ void LoadSettings() {
     g_settings.borderRadius = Wh_GetIntSetting(L"borderRadius");
     g_settings.strokeAlignment = GetStringSetting(L"strokeAlignment");
     g_settings.lineStyle = GetStringSetting(L"lineStyle");
+    g_settings.animationType = GetStringSetting(L"animationType");
+    g_settings.dashAnimation = GetStringSetting(L"dashAnimation");
     g_settings.animationDurationMs = Wh_GetIntSetting(L"animationDurationMs");
     g_settings.fps = Wh_GetIntSetting(L"fps");
     g_settings.glowBlur = (float)Wh_GetIntSetting(L"glowBlur");
