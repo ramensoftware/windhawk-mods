@@ -20879,6 +20879,34 @@
         "version": "1.13.0"
       }
     },
+    "taskbar-bring-here": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798012872000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798012872000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "limpompo",
+        "description": "Move an open window to the clicked taskbar's monitor with a double-click or a modified click",
+        "github": "https://github.com/limpompo",
+        "homepage": "https://github.com/limpompo/windhawk-mods-limpompo/tree/main/mods/taskbar-bring-here",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Bring Here",
+        "version": "1.1"
+      }
+    },
     "taskbar-button-click": {
       "details": {
         "defaultSorting": 683980,

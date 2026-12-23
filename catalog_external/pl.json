@@ -176,6 +176,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f2551eb282b0f3a400f8a0dee05238cc82ac93ad/mods/alembiq-weather-desktop-overlay.wh.cpp"
       }
     },
+    "alt-tab-proportional-thumbnails": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798013077179,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798013077179,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "LUCAS88TSOI",
+        "compilerOptions": "-ldwmapi -lshcore -lversion",
+        "description": "Scales every Alt+Tab thumbnail by the same factor, so large windows look large and small windows look small",
+        "github": "https://github.com/LUCAS88TSOI",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Alt+Tab Proportional Thumbnails",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9094",
+      "source": {
+        "sha256": "60c7f7eb8e2cce13ddc19a96fe11207d7dbfd674cc28e2eb6f13db8a4dbfe8e7",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d1a18f7778679739b500cb3039ee0ec296bc8897/mods/alt-tab-proportional-thumbnails.wh.cpp"
+      }
+    },
     "always-on-top-for-windows": {
       "details": {
         "defaultSorting": 36,
@@ -417,6 +449,35 @@
       "source": {
         "sha256": "11295c128639a6cc5022c1256d02c010e2c1094691d5f640df34dca3bd17d480",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/274788b3d3eb83e1c58ebd1efaae511451a02971/mods/blink-screenshot.wh.cpp"
+      }
+    },
+    "bt-battery-monitor-bthenum": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798013077179,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798013077179,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Tequila",
+        "compilerOptions": "-lbluetoothapis -lbthprops -lsetupapi -lcfgmgr32 -lgdi32 -luser32 -lshell32 -lole32 -luuid -lcomctl32 -lcomdlg32",
+        "description": "Shows Bluetooth device battery levels in the system tray (supports BTHENUM, separate icons for up to 3 devices, fast connect/disconnect)",
+        "github": "https://github.com/thelernerone",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "BT Battery Monitor (BTHENUM)",
+        "version": "1.1.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8835",
+      "source": {
+        "sha256": "a5af1646ebbe38038949c476259f1a782bdc02a2df9314fbc471b59f577dc099",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/79ca43fa0d76de0c7348e875b58885e8d563db55/mods/bt-battery-monitor-bthenum.wh.cpp"
       }
     },
     "bt-battery-taskbar-widget": {
@@ -2795,6 +2856,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/29a44e97334c20c9287324a54f24ba47c4ac725f/mods/per-app-themes.wh.cpp"
       }
     },
+    "petrel-english-default-font": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798013077179,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798013077179,
+        "users": 0
+      },
+      "metadata": {
+        "author": "mengwangjingan",
+        "compilerOptions": "-lgdi32",
+        "description": "Replaces the Chinese Windows default GUI font (SimSun 9pt) with Microsoft Sans Serif 8pt for Petrel only, fixing truncated panel labels.",
+        "github": "https://github.com/mengwangjingan",
+        "homepage": "https://github.com/mengwangjingan/petrel-english-default-font",
+        "include": [
+          "Petrel.exe"
+        ],
+        "license": "MIT",
+        "name": "Petrel English Default Font",
+        "version": "1.2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9052",
+      "source": {
+        "sha256": "966be6aed3529cc752fb81d30b3ab00672549432d708eb632fc174585bc3e46a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/88312f37e517e8e4c1006561be6a859984fe8601/mods/petrel-english-default-font.wh.cpp"
+      }
+    },
     "pinyin-default-chinese-on-switch": {
       "details": {
         "defaultSorting": 0,
@@ -3475,38 +3566,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/10467409bdc9c514819149ce7e797d5db31ce907/mods/taskbar-app-volume-mixer.wh.cpp"
       }
     },
-    "taskbar-bring-here": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1797941512227,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797941512227,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "limpompo",
-        "description": "Move an open window to the clicked taskbar's monitor with a double-click or a modified click",
-        "github": "https://github.com/limpompo",
-        "homepage": "https://github.com/limpompo/windhawk-mods-limpompo/tree/main/mods/taskbar-bring-here",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Taskbar Bring Here",
-        "version": "1.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9042",
-      "source": {
-        "sha256": "d84401df0bce0f59a692d9bb969bb343189dd659f84b067d0286737090af0da6",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/798ac311ede50e3d029fd264333aad9aa1454ba8/mods/taskbar-bring-here.wh.cpp"
-      }
-    },
     "taskbar-edge-color-match": {
       "details": {
         "defaultSorting": 9,
@@ -3780,6 +3839,37 @@
       "source": {
         "sha256": "40e77e6d9cce24e5ae625921abfe535ba6153937345aaff32fe5af40d219456a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e40f36041f56ab951827db79510ec782c463b686/mods/taskbar-resize-rows-nosymbols.wh.cpp"
+      }
+    },
+    "taskbar-shortcut-drawers": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798013077179,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798013077179,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "1nsaint",
+        "compilerOptions": "-lole32 -luuid -lruntimeobject -lwindowsapp -lshell32 -lgdi32 -luser32 -ld2d1 -lwindowscodecs -ldwmapi",
+        "description": "Horizontal in-taskbar shortcut folders for Windows 11 (all monitors) with multi-open slide drawers, drag-and-drop reordering/grouping, stacked live thumbnail previews, and notification badges.",
+        "github": "https://github.com/1nsaint",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar Shortcut Drawers",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9093",
+      "source": {
+        "sha256": "346af753280ad9d6971a1e3df0531cb508042536d2b442bf3034593a595ce77d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/81d07eff9a6d3f7c8f10565e600ebe1ca5734e48/mods/taskbar-shortcut-drawers.wh.cpp"
       }
     },
     "taskbar-system-monitor": {

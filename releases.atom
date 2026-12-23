@@ -2,12 +2,31 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-22T22:02:32.000Z</updated>
+    <updated>2026-12-23T08:01:12.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Bring Here 1.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-bring-here#07f773e205711934308259152ef821961a2f7229</id>
+        <link href="https://windhawk.net/mods/taskbar-bring-here"/>
+        <updated>2026-12-23T08:01:12.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Bring Here</h1>
+<p>Windows 11 x64, native taskbar. Show taskbar buttons on all displays.
+Double-click a running app on the destination taskbar. The first click runs
+immediately as usual. The second moves the window instead of toggling it.
+Ctrl+click and Shift+click are alternative triggers. On the same monitor
+and for pinned launchers without a window, Windows handles the click normally.
+Combined buttons are ignored by default. If enabled, the first window in
+taskbar order moves, even if a different window was used more recently.</p>
+]]></content>
+        <author>
+            <name>limpompo</name>
+            <uri>https://github.com/limpompo</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Double-Tap Caps Lock 1.0.0]]></title>
         <id>https://windhawk.net/mods/double-tap-caps-lock#10366d1d2d9742804b5424d96451671b1ba42248</id>
@@ -1583,159 +1602,6 @@ when it starts, which works for most apps; otherwise restart the app.</p>
         <author>
             <name>DanRotaru</name>
             <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Paprika 4 Browser Extensions 1.2.0]]></title>
-        <id>https://windhawk.net/mods/paprika-webview-extensions#d5f120b795f174227e730430d1f2d361156e9f19</id>
-        <link href="https://windhawk.net/mods/paprika-webview-extensions"/>
-        <updated>2026-12-17T15:03:53.000Z</updated>
-        <content type="html"><![CDATA[<h1>Paprika 4 Browser Extensions</h1>
-<p>Use Chromium browser extensions inside <a href="https://www.paprikaapp.com/">Paprika Recipe Manager 4's</a> built-in browser (without affecting other browsers on your system)</p>
-<blockquote>
-<p><strong>Note:</strong> Paprika 4 must be restarted to reflect new mod settings.</p>
-</blockquote>
-<p>Recipe sites are notorious for large ad banners, auto-playing videos, cookie pop-ups and paywalls that get in the way of browsing and clipping recipes.</p>
-<p>This mod allows Paprika 4 to load <code>.zip</code>, <code>.crx</code>, or unpacked extensions placed in a directory of your choice.</p>
-<p>Extension onboarding pages, options pages and toolbar popup UIs function normally and are accessible via context menus. They open in separate windows rather than overriding your open recipes.</p>
-<p>Manifest v2 extensions (such as the original uBlock Origin) are fully supported.</p>
-<p><img src="https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/preview.png" alt="Paprika built-in browser running with extensions enabled"></p>
-<hr>
-<h2>How to Use</h2>
-<ol>
-<li>
-<p><strong>Open your extensions folder</strong> (default: <code>%LocalAppData%\Paprika Browser Extensions</code>):</p>
-<p>In Paprika's built-in browser, use <code>Shift + Right-Click</code> (or <code>Ctrl + Shift + E</code>) → <strong>Extensions</strong> → <strong>Open Extensions Folder...</strong>.</p>
-<p><em>(Note: if desired, you can specify a custom folder in the mod's settings)</em></p>
-</li>
-<li>
-<p><strong>Drop extensions inside</strong> as <code>.zip</code> archives, <code>.crx</code> files, or unpacked folders.</p>
-</li>
-<li>
-<p><strong>Restart Paprika</strong> to load any newly added or removed extensions.</p>
-</li>
-</ol>
-<blockquote>
-<p><strong>Note:</strong> If you see popups like this that look like they're coming from Microsoft Edge:</p>
-<p><img src="https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/perms.png" alt="Edge WebView2 Extension Permission Request Dialog"></p>
-<p>You can safely click allow.</p>
-<p>Everything stays completely isolated inside Paprika's own separate browser profile - your desktop Microsoft Edge extensions, cookies, and settings remain untouched.</p>
-<p>The popup only looks like it comes from Microsoft Edge as Paprika 4 uses Microsoft Edge WebView2 to power its built-in web browser.</p>
-</blockquote>
-<hr>
-<h2>Accessing Extension Settings &amp; Menus</h2>
-<p>Paprika replaces the normal browser right-click menu with its own recipe tools (<em>Add Photo to Recipe</em>, <em>Copy Photo</em>, <em>Save Photo</em>). To keep both workflows accessible:</p>
-<ul>
-<li><strong>Right-Click:</strong> Opens Paprika's standard recipe menu as usual (to e.g, import site images)</li>
-<li><strong><code>Shift + Right-Click</code>:</strong> Opens the full browser context menu with an <strong>Extensions</strong> submenu at the bottom to open any extension's options page (or use extension right-click tools like uBlock Origin's element picker).</li>
-<li><strong><code>Ctrl + Shift + E</code>:</strong> Opens a quick popup menu anywhere in Paprika to jump straight to an extension's settings or open your extensions folder.</li>
-</ul>
-<p><em>(Note: you can flip the default click behavior in the mod's settings if you prefer normal right-click to open the browser menu.)</em></p>
-<blockquote>
-<p><strong>Note:</strong> Currently, if you try to access uBlock Origin's UI, you won't see the per-website popup menu with the power button allowing you to disable uBO for the current page. Instead, you'll only see the full uBO settings page.</p>
-<p>If you wish to exclude a site from uBO, you must add its domain to the &quot;Trusted sites&quot; tab on this options page, then click Apply changes.</p>
-<p>At this time, I felt that resolving this issue and supporting popup GUIs for problematic extensions would overcomplicate the mod's internals, as it would need to adapt to each extension's code. I might consider this in a future update if I receive enough requests.</p>
-</blockquote>
-<hr>
-<h2>Recommended Extensions</h2>
-<ul>
-<li><strong><a href="https://github.com/gorhill/ublock/releases/latest">uBlock Origin MV2</a></strong> <em>(download the <code>uBlock0_*.chromium.zip</code> release)</em>
-<ul>
-<li><strong>Why:</strong> Recipe blogs are among the heaviest ad-and-tracker pages on the web. Full uBlock Origin strips video overlays, sticky banners, and tracking scripts so pages load fast and Paprika's recipe clipper grabs clean text.</li>
-</ul>
-</li>
-<li><strong><a href="https://gitflic.ru/project/magnolia1234/bpc_uploads/blob?file=bypass-paywalls-chrome-clean-master.zip&amp;branch=main">Bypass Paywalls Clean</a></strong> <em>(click the download icon on the right - downloads the latest <code>.zip</code> Chromium release)</em>
-<ul>
-<li><strong>Why:</strong> Unlocks recipes and food articles behind metered or soft paywalls (such as NYT Cooking, Bon Appétit, Epicurious, and The Telegraph) so you can read and download them directly inside Paprika.</li>
-<li>Recommended to 1. Enable &quot;Check for rule updates at startup&quot; then 2. Go to bottom, 3. Select all sites, 4. Save.</li>
-<li>Also highly recommended to enable all custom site options and accept all permissions.</li>
-<li>There is little risk in doing so, since you won't be accessing anything other than recipe pages from within Paprika, and BPC is a well trusted extension in the community, but please do so at your own discretion.</li>
-</ul>
-</li>
-<li><strong><a href="https://github.com/cavi-au/Consent-O-Matic/releases/latest">Consent-O-Matic</a></strong> (download the <code>*unpacked-release-chromium.zip</code> file) <em>OR</em> <strong><a href="https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies/releases/latest">I still don't care about cookies</a></strong> (download the <code>ISDCAC-chrome-source.zip</code> file)
-<ul>
-<li><strong>Why:</strong> Automatically dismisses annoying cookie dialogs that add yet more barriers to sifting through thousands of meal prep recipes.</li>
-<li>Consent-O-Matic is known to be more lightweight than the latter extension.</li>
-</ul>
-</li>
-</ul>
-<hr>
-<h2>Mod settings</h2>
-<blockquote>
-<p><strong>Note:</strong> Paprika 4 must be restarted to reflect new mod settings.</p>
-</blockquote>
-<h3>Extensions Folder</h3>
-<p>Folder scanned for unpacked extensions, .zip, and .crx files. Defaults to <code>%LocalAppData%\Paprika Browser Extensions</code> (remains saved if the mod is uninstalled). Requires restarting Paprika.</p>
-<h3>Extra Extension Paths</h3>
-<p>Optional semicolon-separated list of additional unpacked folders, .zip files, or .crx files outside Extensions Folder. Requires restarting Paprika.</p>
-<h3>Excluded Extension IDs</h3>
-<p>Optional comma-separated extension IDs, folder names, archive names, or manifest names to skip and uninstall. Requires restarting Paprika.</p>
-<h3>Allow Legacy Manifest V2 Extensions</h3>
-<p>Appends --disable-features=ExtensionManifestV2Disabled to AdditionalBrowserArguments so Manifest V2 extensions load alongside Manifest V3 extensions on WebView2 v158+. Requires restarting Paprika.</p>
-<h3>Default Right-Click Menu</h3>
-<p>Choose which right-click menu opens normally in Paprika's browser; hold Shift while right-clicking to open the other menu. Takes effect immediately.</p>
-<hr>
-<h2>Uninstallation</h2>
-<p>To disable all extensions, you can simply quit Paprika and remove the mod.</p>
-<blockquote>
-<p><strong>Note:</strong> Your extension collection in <code>%LocalAppData%\Paprika Browser Extensions</code> (or your custom extensions folder) remains saved when you uninstall the mod, so you will not lose your downloaded extensions. The mod's internal extracted cache and state files in Windhawk's mod storage are removed automatically.</p>
-</blockquote>
-<p>Installed extension files will remain in Paprika's WebView2 profile directory, but no longer load at startup.</p>
-<p>If you would still like to remove all extension files from Paprika's profile (unnecessary), follow the below steps. This procedure allows the mod to perform its own cleanup.</p>
-<ol>
-<li>Ensure the mod is <strong>enabled</strong> (!)</li>
-<li>Open Paprika and navigate to the browser.</li>
-<li>Open your extensions folder via <code>Shift + Right-Click</code> (or <code>Ctrl + Shift + E</code>) → <strong>Extensions</strong> → <strong>Open Extensions Folder...</strong>.</li>
-<li>Quit Paprika.</li>
-<li>Empty the extensions folder you opened.</li>
-<li>Restart Paprika again and navigate to the browser.</li>
-<li>Quit Paprika.</li>
-<li>Remove the mod.</li>
-</ol>
-<hr>
-<h2>Technical Details</h2>
-<p>Loads unpacked folders, <code>.zip</code> archives, and <code>.crx</code> packages into Paprika Recipe Manager 4's
-embedded WebView2 browser using WebView2's official <code>ICoreWebView2Profile7::AddBrowserExtension</code>
-API, and lets you switch between Paprika's right-click menu and the native Edge WebView2
-right-click menu (with an <strong>Extensions ▸</strong> submenu).</p>
-<h3>How It Works Internally</h3>
-<ol>
-<li>
-<p><strong>Official WebView2 Extension API (No Chromium Internals)</strong></p>
-<ul>
-<li>Hooks <code>WebView2Loader.dll</code>'s <code>CreateCoreWebView2EnvironmentWithOptions</code> and <code>CreateCoreWebView2Environment</code> (including delayed <code>LoadLibraryExW</code> loads) to enable <code>ICoreWebView2EnvironmentOptions6::put_AreBrowserExtensionsEnabled(TRUE)</code> directly on Paprika's options object (avoiding retained mod-owned COM wrappers across unload) and optionally merge <code>--disable-features=ExtensionManifestV2Disabled</code> into <code>AdditionalBrowserArguments</code> without clobbering existing flags.</li>
-<li>Wraps the environment and controller completion handlers across all four WebView2 controller creation paths (<code>CreateCoreWebView2Controller</code>, <code>CreateCoreWebView2CompositionController</code>, and both <code>*WithOptions</code> variants) to reach <code>ICoreWebView2_13::get_Profile</code> → <code>ICoreWebView2Profile7</code>.</li>
-<li>Reconciles extensions through the official profile API: <code>GetBrowserExtensions</code> → <code>Remove</code> (for deleted or excluded extensions) → <code>AddBrowserExtension</code> (for new or updated ones).</li>
-</ul>
-</li>
-<li>
-<p><strong>Background Archive Extraction &amp; Stable Mod-Storage Cache</strong></p>
-<ul>
-<li>Unpacked folders load directly. <code>.zip</code> and <code>.crx</code> packages (CRX2/CRX3 header-parsed with a <code>PK\x03\x04</code> fallback) are extracted on a background worker thread using <code>%windir%\System32\tar.exe</code> into stable per-extension folders under Windhawk's dedicated mod storage (<code>Wh_GetModStoragePath</code>, <code>cache\&lt;SanitizedManifestName&gt;</code>), so Paprika's UI thread never freezes and archive updates keep the same path, extension ID, and saved settings/filter lists.</li>
-<li>Lightweight <code>archive_cache.tsv</code> and <code>installed.tsv</code> files in Windhawk's mod storage track archive signatures and <code>extension_id</code> → path + <code>manifest.json</code> signature, keeping unchanged extensions in place while cleanly uninstalling removed ones and pruning orphaned cache folders without following symlinks or junctions.</li>
-</ul>
-</li>
-<li>
-<p><strong>Standalone Extension Windows, Context Menu Switcher &amp; Safe Unloading</strong></p>
-<ul>
-<li>Opening an extension from the <strong>Extensions ▸</strong> submenu or <code>Ctrl + Shift + E</code>—as well as extension/onboarding navigations intercepted via <code>ICoreWebView2::add_NavigationStarting</code> and <code>ICoreWebView2::add_NewWindowRequested</code>—launches a dedicated resizable WebView2 popup window sharing Paprika's environment/profile so your open recipe page is never replaced.</li>
-<li>Wraps Paprika's <code>ICoreWebView2_11::add_ContextMenuRequested</code> handler in a COM proxy. When Paprika's menu is active, the event forwards untouched; when Edge's native menu is active (via setting or <code>Shift + Right-Click</code>), Paprika's handler is bypassed (<code>put_Handled(FALSE)</code>) and an <strong>Extensions ▸</strong> submenu is inserted via <code>ICoreWebView2Environment9::CreateContextMenuItem</code>.</li>
-<li><code>Ctrl + Shift + E</code> uses <code>WindhawkUtils::SetWindowSubclassFromAnyThread</code> on <code>HwndWrapper[Paprika...]</code> paired with <code>ICoreWebView2Controller::add_AcceleratorKeyPressed</code> (posting out of the WebView2 callback before calling <code>TrackPopupMenuEx</code> to avoid re-entrant modal loops).</li>
-<li>During <code>Wh_ModUninit</code>, a per-UI-thread <code>HWND_MESSAGE</code> cleanup window dismisses any open popup menu (<code>EndMenu</code>), destroys open extension popup windows, unregisters all WebView2 event callbacks (restoring Paprika's original handlers), releases all WebView2 COM references on their owning UI thread, and removes subclasses synchronously via <code>WindhawkUtils::RemoveWindowSubclassFromAnyThread</code>.</li>
-</ul>
-</li>
-</ol>
-<h3>Why This Approach Holds Up Across Paprika Updates</h3>
-<ul>
-<li><strong>No Paprika-specific offsets or patching:</strong> The mod never hooks <code>Paprika.dll</code> internals, WPF visual trees, or private Chromium symbols. As long as Paprika hosts WebView2, Paprika updates will not break it.</li>
-<li><strong>Immutable COM ABI:</strong> Every hooked interface (<code>ICoreWebView2Environment*</code>, <code>ICoreWebView2_11</code>, <code>ICoreWebView2_13</code>, <code>ICoreWebView2Profile7</code>) is a published, versioned Microsoft COM contract whose IIDs and vtable layouts remain stable across WebView2 Runtime updates.</li>
-<li><strong>Compile-time vtable verification:</strong> Every inline COM vtable slot is verified against <code>Microsoft.Web.WebView2.Core.dll</code> metadata and enforced with <code>static_assert(offsetof(...))</code>, preventing silent ABI mismatches without requiring external WebView2 SDK headers.</li>
-<li><strong>Zero external dependencies:</strong> Self-contained C++23 using only standard Windows/COM libraries (<code>ole32</code>, <code>shell32</code>, <code>comctl32</code>) and built-in <code>%windir%\System32\tar.exe</code>, compiling cleanly under Windhawk's Clang toolchain with zero warnings.</li>
-</ul>
-]]></content>
-        <author>
-            <name>sjain882</name>
-            <uri>https://github.com/sjain882</uri>
         </author>
     </entry>
 </feed>

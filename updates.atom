@@ -2,12 +2,31 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-22T22:02:32.000Z</updated>
+    <updated>2026-12-23T08:01:12.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Bring Here 1.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-bring-here#07f773e205711934308259152ef821961a2f7229</id>
+        <link href="https://windhawk.net/mods/taskbar-bring-here"/>
+        <updated>2026-12-23T08:01:12.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Bring Here</h1>
+<p>Windows 11 x64, native taskbar. Show taskbar buttons on all displays.
+Double-click a running app on the destination taskbar. The first click runs
+immediately as usual. The second moves the window instead of toggling it.
+Ctrl+click and Shift+click are alternative triggers. On the same monitor
+and for pinned launchers without a window, Windows handles the click normally.
+Combined buttons are ignored by default. If enabled, the first window in
+taskbar order moves, even if a different window was used more recently.</p>
+]]></content>
+        <author>
+            <name>limpompo</name>
+            <uri>https://github.com/limpompo</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Double-Tap Caps Lock 1.0.0]]></title>
         <id>https://windhawk.net/mods/double-tap-caps-lock#10366d1d2d9742804b5424d96451671b1ba42248</id>
@@ -572,23 +591,6 @@ Document List.</p>
         <content type="html"><![CDATA[<ul>
 <li>Fix taskbar pill placement on secondary monitors (KB5135566).</li>
 <li>List taskbar positions from left to right in both settings menus.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HHeitlager</name>
-            <uri>https://github.com/hheitlager</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Mawaqit Prayer Clock 0.9.1]]></title>
-        <id>https://windhawk.net/mods/windhawk-mawaqit#3f715a63d1fd768378cf1d28584edd99388e8cd1</id>
-        <link href="https://windhawk.net/mods/windhawk-mawaqit"/>
-        <updated>2026-12-21T15:00:30.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Restore pill placement on newer Windows 11 taskbar layouts (after update: KB5135566) and fix clipping of translated prayer statuses at automatic width. (Issue reported #8912)</li>
-<li>Preview changes live and save them directly to Windhawk.</li>
-<li>Improve popup Acrylic, soften past prayer rows, and align the pill’s clock icon.</li>
-<li>Register prayer alerts as Mawaqit Prayer Clock and expand the copyable diagnostics report.</li>
 </ul>
 ]]></content>
         <author>
