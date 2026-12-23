@@ -33,10 +33,8 @@ The settings menu offers granular control, allowing you to adjust the size of in
 More features and updates will be added in the future (provided I’m not feeling too lazy!). If you encounter any bugs or issues, please report them to the mod's creator.
 
 ## Why a separate mod
+This player was created exclusively for Windows 10 and works only on this OS, whereas other similar projects with overlapping features were built on Windows 11 and only ran on Windows 10 through workarounds with visual interface bugs. The player and all its elements are designed in the native Windows 10 style, unlike others that use the rounded capsule style of Windows 11. Combined with its unique expanded flyout menu, per-app volume slider, source switcher, and deep layout customization, this is a standalone, independent modification rather than a patch to another mod.
 
-The Taskbar Media Widget and Taskbar Music Lounge mods cover the basics. This mod is built around things they do not
-offer: an expanded menu (source picker that pins a player, shuffle and repeat, a per-app vertical volume slider, jump
-to the source app), a blurred album art background, many equalizer and button styles, and a configurable element order.
 
 Enjoy!
 */
