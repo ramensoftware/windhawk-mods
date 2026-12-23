@@ -2,7 +2,7 @@
 // @id              tray-order-lock
 // @name            Tray Order Lock
 // @description     Preserves Windows 11 notification-area icon ordering while allowing configurable manual reordering.
-// @version         0.4.2
+// @version         0.4.3
 // @author          Yusseter
 // @github          https://github.com/Yusseter
 // @homepage        https://github.com/Yusseter/tray-order-lock
@@ -18,6 +18,8 @@
 
 Keeps the order of the icons in the Windows 11 notification area overflow,
 the icons shown under the **Show hidden icons** arrow.
+
+![Tray Order Lock moving the Discord icon back to its place](https://raw.githubusercontent.com/Yusseter/tray-order-lock/eb58180b7bfed0cf025076dc4cab7e5a35d3ade8/docs/images/order-restore-demo.gif)
 
 ## Modes
 
@@ -40,7 +42,8 @@ Each Windows user has their own learned order. **New icon placement** decides
 whether new icons stay where Windows puts them or move to the end.
 
 The mod moves icons through Windows' own move function and never edits the
-tray order in the registry directly.
+tray order in the registry directly. Windows saves a restored order as it does
+after a manual drag, so the order stays after the mod is disabled.
 
 ## Diagnostic logs
 
@@ -94,7 +97,7 @@ all Windows users of the PC.
 
 namespace {
 
-constexpr wchar_t kPersistentDevelopmentLogBuild[] = L"0.4.2";
+constexpr wchar_t kPersistentDevelopmentLogBuild[] = L"0.4.3";
 
 std::mutex g_persistentDevelopmentLogMutex;
 HANDLE g_persistentDevelopmentLogFile = INVALID_HANDLE_VALUE;
@@ -1580,8 +1583,14 @@ bool FindGuidContinuityPredecessorFromRegistry(
 
         enumerationIndex++;
 
-        if (enumerationStatus != ERROR_SUCCESS) {
+        if (enumerationStatus == ERROR_MORE_DATA) {
             continue;
+        }
+
+        if (enumerationStatus != ERROR_SUCCESS) {
+            // An unread entry could be a second match.
+            ambiguous = true;
+            break;
         }
 
         if (subkeyNameLength >= ARRAYSIZE(subkeyName)) {
@@ -2245,6 +2254,7 @@ bool AnalyzeContinuityGroup(
                     ContinuityIdentityMatches(targetMetadata, candidate)) {
                     predecessorMatches++;
                     predecessorIdentity = entry.identity;
+                    analysis->metadataConfirmed = true;
                 }
             }
         }
@@ -2449,12 +2459,13 @@ std::vector<std::wstring> CollectRegistryLogicalKeys() {
         const LONG status = RegEnumKeyExW(settingsKey, index, name, &length,
                                           nullptr, nullptr, nullptr, nullptr);
 
-        if (status == ERROR_NO_MORE_ITEMS) {
-            break;
+        if (status == ERROR_MORE_DATA) {
+            continue;
         }
 
+        // A partial list is safe: keys of current tray icons are never trimmed.
         if (status != ERROR_SUCCESS) {
-            continue;
+            break;
         }
 
         const std::wstring key = BuildLogicalKey(wcstoull(name, nullptr, 10));
@@ -3121,6 +3132,21 @@ void LearnManualMove(const UIOrderSnapshot& after,
                manualContinuityGroup.identities.end();
     };
 
+    // A key that is neither learned nor live may be the new identity of a learned
+    // icon. Learning it here would lose that icon's place, so it waits for its
+    // own icon or the next start.
+    auto IsLearnedOrLive = [&](const LogicalSnapshotEntry& candidate) {
+        return std::find(canonicalForContinuity.begin(),
+                         canonicalForContinuity.end(),
+                         candidate.key) != canonicalForContinuity.end() ||
+               std::any_of(liveAfterManual.entries.begin(),
+                           liveAfterManual.entries.end(),
+                           [&](const LiveOverflowEntry& entry) {
+                               return entry.mapped &&
+                                      entry.logicalKey == candidate.key;
+                           });
+    };
+
     std::size_t movedIndex = logicalAfter.size();
 
     for (std::size_t index = 0; index < logicalAfter.size(); index++) {
@@ -3145,7 +3171,7 @@ void LearnManualMove(const UIOrderSnapshot& after,
         const LogicalSnapshotEntry& candidate = logicalAfter[index - 1];
 
         if (candidate.unique && !candidate.key.empty() &&
-            !IsManualContinuityAlias(candidate)) {
+            !IsManualContinuityAlias(candidate) && IsLearnedOrLive(candidate)) {
             precedingKey = candidate.key;
 
             break;
@@ -3157,7 +3183,7 @@ void LearnManualMove(const UIOrderSnapshot& after,
         const LogicalSnapshotEntry& candidate = logicalAfter[index];
 
         if (candidate.unique && !candidate.key.empty() &&
-            !IsManualContinuityAlias(candidate)) {
+            !IsManualContinuityAlias(candidate) && IsLearnedOrLive(candidate)) {
             followingKey = candidate.key;
 
             break;
@@ -3220,7 +3246,7 @@ void LearnManualMove(const UIOrderSnapshot& after,
             continue;
         }
 
-        if (ContainsCanonicalKeyLocked(entry.key)) {
+        if (ContainsCanonicalKeyLocked(entry.key) || !IsLearnedOrLive(entry)) {
             continue;
         }
 
@@ -4499,7 +4525,11 @@ void HandleNewIcon(void* manager,
 }
 void RecordRestoreObservationSkip(const wchar_t* reason,
                                   std::uint64_t windowsIdentity) {
-    if (windowsIdentity != 0) {
+    // The learned order cannot become active later in the session, so a retry for
+    // that reason would only repeat registry reads on every added icon.
+    if (windowsIdentity != 0 &&
+        std::wcscmp(reason, L"canonical-live-baseline-not-active-in-session") !=
+            0) {
         std::lock_guard<std::mutex> lock(g_restoreRetryMutex);
         if (std::find(g_restoreRetryIdentities.begin(),
                       g_restoreRetryIdentities.end(),
@@ -5794,6 +5824,12 @@ int __cdecl TaskbarModel_MoveNotificationAreaIcon_Hook(
         orderChanged ? 1 : 0);
 
     if (!SUCCEEDED(static_cast<HRESULT>(result)) || !orderChanged) {
+        return result;
+    }
+
+    // Only the overflow order is learned. Learning a move in the visible area
+    // would drop the trusted overflow order.
+    if (location != kOverflowLocation) {
         return result;
     }
 
