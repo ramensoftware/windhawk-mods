@@ -2049,7 +2049,6 @@ class Panel {
     std::wstring conflict_signature_;
     bool rebuilding_list_ = false;
     bool reveal_selected_ = false; // scroll the list to the selected row after the next rebuild
-    std::unordered_set<std::uint64_t> warned_;
     WarningTracker warnings_;
     NOTIFYICONDATAW tray_{};
     UINT taskbar_created_{};
@@ -3220,7 +3219,13 @@ public:
         if (icon_) DestroyIcon(icon_);
         if (big_icon_) DestroyIcon(big_icon_);
     }
+    // Tick quickly while the panel is visible; once hidden, one tick per second is
+    // enough (a scheduled action tolerates being 5 s late), which saves CPU.
+    void set_tick(bool visible) {
+        if (window_) SetTimer(window_, timer_id, visible ? 250 : 1000, nullptr);
+    }
     void show(bool activate) {
+        set_tick(true);
         ShowWindow(window_, activate ? SW_RESTORE : SW_SHOWNOACTIVATE);
         if (activate) { SetForegroundWindow(window_); SetFocus(selected_kind() == ScheduleKind::Duration ? duration_ : time_); }
     }
@@ -3301,6 +3306,7 @@ public:
         refresh();
         host_window.store(window_);
         if (show_on_start) show(true);
+        else set_tick(false);
         return true;
     }
     static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -3433,7 +3439,7 @@ public:
             case show_message: self->show(true); return 0;
             case WM_CONTEXTMENU: self->menu(); return 0;
             case stop_message: EndMenu(); DestroyWindow(window); return 0;
-            case WM_CLOSE: ShowWindow(window, SW_HIDE); return 0;
+            case WM_CLOSE: ShowWindow(window, SW_HIDE); self->set_tick(false); return 0;
             case WM_DESTROY:
                 KillTimer(window, timer_id);
                 self->book_.reconcile(clock_sample());
@@ -3517,7 +3523,9 @@ inline DWORD WINAPI ui_main(void*) {
             if (HWND prior = FindWindowW(window_class, nullptr)) PostMessageW(prior, show_message, 0, 0);
         CloseHandle(instance); SetEvent(ready_event); return 0;
     }
-    const auto prior_dpi = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    // windhawk.exe is already Per-Monitor-V2 aware; only the standalone preview needs this.
+    DPI_AWARENESS_CONTEXT prior_dpi = nullptr;
+    if (!dedicated_process) prior_dpi = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES | ICC_DATE_CLASSES};
     InitCommonControlsEx(&common);
     {
@@ -3534,7 +3542,7 @@ inline DWORD WINAPI ui_main(void*) {
                 if (message.message == WM_QUIT) { running = false; break; }
                 HWND window = host_window.load();
                 if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE && window) {
-                    ShowWindow(window, SW_HIDE); continue;
+                    PostMessageW(window, WM_CLOSE, 0, 0); continue; // hides the panel
                 }
                 if (message.message == WM_KEYDOWN && message.wParam == VK_RETURN && window) {
                     HWND focus = GetFocus();
