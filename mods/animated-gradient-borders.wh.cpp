@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.17
+// @version         2.18
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -2435,6 +2435,30 @@ void SyncOverlays() {
     EnumerateWindowsData data = {&eligibleWindows};
     EnumWindows(EnumerateEligibleWindows, reinterpret_cast<LPARAM>(&data));
     if (!g_running) return;
+
+    // Diagnostics: say once why the on-screen keyboard window is or is not used.
+    {
+        static HWND lastKeyboard = nullptr;
+        HWND keyboard = FindWindowW(L"OSKMainClass", nullptr);
+        if (keyboard && keyboard != lastKeyboard) {
+            lastKeyboard = keyboard;
+            BOOL cloaked = FALSE;
+            DwmGetWindowAttribute(keyboard, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+            RECT kr = {};
+            GetWindowRect(keyboard, &kr);
+            DWORD kpid = 0;
+            GetWindowThreadProcessId(keyboard, &kpid);
+            Wh_Log(
+                L"Keyboard window found: visible %d, iconic %d, cloaked %d, style %08X, ex style "
+                L"%08X, band %u, pid %lu, rect %ld,%ld,%ld,%ld, ignored %d, listed %d",
+                (int)IsWindowVisible(keyboard), (int)IsIconic(keyboard), (int)cloaked,
+                (unsigned)GetWindowLongW(keyboard, GWL_STYLE),
+                (unsigned)GetWindowLongW(keyboard, GWL_EXSTYLE), (unsigned)GetBandForLog(keyboard),
+                kpid, kr.left, kr.top, kr.right, kr.bottom, (int)IsWindowIgnored(keyboard),
+                (int)(std::find(eligibleWindows.begin(), eligibleWindows.end(), keyboard) !=
+                      eligibleWindows.end()));
+        }
+    }
 
     for (size_t i = 0; i < g_overlays->size();) {
         if (!g_running) return;
