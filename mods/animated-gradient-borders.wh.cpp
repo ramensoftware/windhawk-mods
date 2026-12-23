@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.16
+// @version         2.17
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -1227,6 +1227,14 @@ DWORD GetBandForLog(HWND hwnd) {
     return band;
 }
 
+// The on-screen keyboard is also recognised by its window class, in case its
+// process cannot be queried (it runs with more privileges than this mod).
+bool IsOnScreenKeyboardClass(HWND hwnd) {
+    wchar_t cls[32] = {};
+    GetClassNameW(hwnd, cls, 32);
+    return wcscmp(cls, L"OSKMainClass") == 0;
+}
+
 bool IsWindowIgnored(HWND hwnd) {
     if (!hwnd || hwnd == g_overlayWnd || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return true;
 
@@ -1261,6 +1269,10 @@ bool IsWindowIgnored(HWND hwnd) {
     bool systemToolProcess = false;
     if (pid != 0) GetProcessFlags(pid, processExcluded, systemToolProcess);
     if (processExcluded) return true;
+    if (!systemToolProcess && (exStyle & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST)) &&
+        IsOnScreenKeyboardClass(hwnd)) {
+        systemToolProcess = true;
+    }
     if (systemToolProcess) {
         // The on-screen keyboard, the Magnifier toolbar and Task Manager use
         // popup, tool-window and no-activate styles that would normally make the
@@ -1755,6 +1767,7 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
         GetWindowThreadProcessId(targetWnd, &targetPid);
         bool excluded = false, systemTool = false;
         if (targetPid != 0) GetProcessFlags(targetPid, excluded, systemTool);
+        if (!systemTool && IsOnScreenKeyboardClass(targetWnd)) systemTool = true;
         raiseOverlay =
             systemTool && (GetForegroundWindow() == targetWnd || g_lastActiveWnd == targetWnd);
         if (raiseOverlay) insertAfter = HWND_TOPMOST;
