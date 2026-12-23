@@ -1153,6 +1153,63 @@ Routes Windows 11 File Explorer folder openings into tabs inside an existing Exp
   $description:vi: "Giúp ứng dụng bên ngoài kích hoạt tab thư mục đang mở."
   $description:zh-CN: "帮助外部应用和「在文件夹中显示」请求激活已打开的文件夹标签页。如果纯查询意外切换标签页，可关闭此项。"
   $description:zh-TW: "協助外部應用程式與「在資料夾中顯示」請求啟用已開啟的資料夾分頁。若純查詢意外切換分頁，可關閉此項。"
+- doubleClickEmptyToGoUp: false
+  $name: Double-click empty space to go up
+  $name:ar: "النقر المزدوج على المساحة الفارغة للصعود للأعلى"
+  $name:cs: "Dvojklik na prázdné místo pro přechod o úroveň výš"
+  $name:da: "Dobbeltklik på tom plads for at gå op"
+  $name:de: "Doppelklick auf freie Fläche für übergeordneten Ordner"
+  $name:el: "Διπλό κλικ σε κενό χώρο για μετάβαση προς τα πάνω"
+  $name:es: "Doble clic en espacio vacío para subir"
+  $name:fr: "Double-clic dans l'espace vide pour remonter"
+  $name:hi: "ऊपर जाने के लिए खाली जगह पर डबल-क्लिक करें"
+  $name:hr: "Dvoklik na prazan prostor za razinu više"
+  $name:hu: "Dupla kattintás üres helyre a feljebb lépéshez"
+  $name:id: "Klik ganda area kosong untuk naik satu level"
+  $name:it: "Doppio clic sullo spazio vuoto per salire di livello"
+  $name:ja: "空白をダブルクリックして上の階層へ移動"
+  $name:ko: "빈 공간 더블 클릭으로 상위 폴더 이동"
+  $name:nl: "Dubbelklik op lege ruimte om omhoog te gaan"
+  $name:pl: "Dwuklik na puste miejsce, aby przejść wyżej"
+  $name:pt-BR: "Clique duplo no espaço vazio para subir"
+  $name:ro: "Dublu-clic pe spațiu gol pentru a urca un nivel"
+  $name:ru: "Двойной клик по пустому месту для перехода вверх"
+  $name:sv: "Dubbelklicka på tom yta för att gå uppåt"
+  $name:ta: "மேலே செல்ல வெற்று இடத்தில் இரட்டைக் கிளிக் செய்க"
+  $name:th: "ดับเบิลคลิกพื้นที่ว่างเพื่อขึ้นหนึ่งระดับ"
+  $name:tr: "Üst klasöre çıkmak için boş alana çift tıkla"
+  $name:uk: "Подвійний клік по порожньому місцю для переходу вгору"
+  $name:vi: "Nhấp đúp vào khoảng trống để lên thư mục cha"
+  $name:zh-CN: "双击空白处返回上级文件夹"
+  $name:zh-TW: "雙擊空白處返回上層資料夾"
+  $description: Navigate up one folder level when double-clicking empty space inside File Explorer.
+  $description:ar: "الانتقال إلى المجلد الأعلى عند النقر المزدوج على مساحة فارغة داخل مستكشف الملفات."
+  $description:cs: "Přejde o jednu úroveň složky výš při dvojkliku na prázdné místo v Průzkumníku."
+  $description:da: "Gå et mappeniveau op ved dobbeltklik på tom plads i Stifinder."
+  $description:de: "Wechselt eine Ordnerebene nach oben, wenn auf eine freie Fläche im Explorer doppelgeklickt wird."
+  $description:el: "Μεταβαίνει ένα επίπεδο φακέλου επάνω με διπλό κλικ σε κενό χώρο στην Εξερεύνηση."
+  $description:es: "Sube un nivel de carpeta al hacer doble clic en un espacio vacío del Explorador."
+  $description:fr: "Remonte d'un niveau de dossier lors d'un double-clic dans une zone vide de l'Explorateur."
+  $description:hi: "फ़ाइल एक्सप्लोरर के अंदर खाली जगह पर डबल-क्लिक करने पर एक फ़ोल्डर स्तर ऊपर जाएँ।"
+  $description:hr: "Prebacuje jednu razinu mape više pri dvokliku na prazan prostor u Istraživaču."
+  $description:hu: "Egy mappaszinttel feljebb lép, ha üres helyre duplán kattintasz a Fájlkezelőben."
+  $description:id: "Naik satu level folder saat mengklik ganda ruang kosong di dalam File Explorer."
+  $description:it: "Sale di un livello di cartella quando si fa doppio clic nello spazio vuoto in Esplora file."
+  $description:ja: "エクスプローラー内の空白部分をダブルクリックすると、1 つ上のフォルダーへ移動します。"
+  $description:ko: "파일 탐색기 내 빈 공간을 더블 클릭하면 한 단계 상위 폴더로 이동합니다."
+  $description:nl: "Ga één mapniveau omhoog bij dubbelklikken op lege ruimte in Verkenner."
+  $description:pl: "Przechodzi o jeden poziom wyżej po dwukrotnym kliknięciu pustego miejsca w Eksploratorze."
+  $description:pt-BR: "Sobe um nível de pasta ao clicar duas vezes no espaço vazio do Explorador."
+  $description:ro: "Urcă un nivel de folder la dublu-clic pe spațiu gol în Explorer."
+  $description:ru: "Переходит на один уровень вверх при двойном клике по пустому месту в Проводнике."
+  $description:sv: "Går upp en mappnivå vid dubbelklick på tom yta i Utforskaren."
+  $description:ta: "கோப்பு உலாவியின் வெற்று இடத்தில் இரட்டைக் கிளிக் செய்யும்போது ஒரு கோப்புறை நிலை மேலே செல்லும்."
+  $description:th: "ขึ้นไปหนึ่งระดับโฟลเดอร์เมื่อดับเบิลคลิกพื้นที่ว่างภายใน File Explorer"
+  $description:tr: "Dosya Gezgini içinde boş bir alana çift tıklandığında dizinde bir üst klasöre gider."
+  $description:uk: "Переходить на один рівень угору при подвійному кліку по порожньому місцю в Провіднику."
+  $description:vi: "Lên một cấp thư mục khi nhấp đúp vào khoảng trống bên trong File Explorer."
+  $description:zh-CN: "在文件资源管理器内双击空白处时返回上一级文件夹。"
+  $description:zh-TW: "在檔案總管內雙擊空白處時返回上層資料夾。"
 */
 // ==/WindhawkModSettings==
 
@@ -1205,6 +1262,7 @@ struct SmartTabsSettings {
     bool excludeSubfolders = false;
     bool activateNewTabs = true;
     bool activateShellLookups = true;
+    bool doubleClickEmptyToGoUp = false;
 };
 
 static std::mutex g_settingsMutex;
@@ -1214,6 +1272,7 @@ static std::atomic<bool> g_shiftOpensNewWindow{true};
 static std::atomic<bool> g_activateNewTabs{true};
 static std::atomic<bool> g_activateShellLookups{true};
 static std::atomic<bool> g_focusWindow{true};
+static std::atomic<bool> g_doubleClickEmptyToGoUp{false};
 
 static std::wstring ToLower(std::wstring s) {
     std::transform(s.begin(), s.end(), s.begin(),
@@ -1258,6 +1317,7 @@ static void LoadSettings() {
     next.excludeSubfolders = Wh_GetIntSetting(L"excludeSubfolders") != 0;
     next.activateNewTabs = Wh_GetIntSetting(L"activateNewTabs") != 0;
     next.activateShellLookups = Wh_GetIntSetting(L"activateShellLookups") != 0;
+    next.doubleClickEmptyToGoUp = Wh_GetIntSetting(L"doubleClickEmptyToGoUp") != 0;
 
     {
         auto target = WindhawkUtils::StringSetting::make(L"targetWindow");
@@ -1287,6 +1347,7 @@ static void LoadSettings() {
     g_activateNewTabs.store(next.activateNewTabs, std::memory_order_relaxed);
     g_activateShellLookups.store(next.activateShellLookups, std::memory_order_relaxed);
     g_focusWindow.store(next.focusWindow, std::memory_order_relaxed);
+    g_doubleClickEmptyToGoUp.store(next.doubleClickEmptyToGoUp, std::memory_order_relaxed);
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = std::move(next);
@@ -4317,6 +4378,89 @@ static bool InstallExplorerFrameHooks(bool shellService) {
     return true;
 }
 
+static LRESULT(WINAPI* g_nextDispatchMessage)(const MSG*) = nullptr;
+
+static bool IsEmptySpaceDoubleClickTarget(HWND hwnd) noexcept {
+    if (!hwnd || !IsWindow(hwnd))
+        return false;
+    wchar_t cls[64]{};
+    if (!GetClassNameW(hwnd, cls, static_cast<int>(std::size(cls))) ||
+        (wcscmp(cls, L"DirectUIHWND") != 0 &&
+         wcscmp(cls, L"SysListView32") != 0))
+        return false;
+    const HWND parent = GetParent(hwnd);
+    if (!parent ||
+        !GetClassNameW(parent, cls, static_cast<int>(std::size(cls))) ||
+        wcscmp(cls, L"SHELLDLL_DefView") != 0)
+        return false;
+    const HWND root = GetAncestor(hwnd, GA_ROOT);
+    if (!root ||
+        !GetClassNameW(root, cls, static_cast<int>(std::size(cls))) ||
+        wcscmp(cls, L"CabinetWClass") != 0)
+        return false;
+    return true;
+}
+
+static LRESULT WINAPI RouteDispatchMessage(const MSG* msg) {
+    struct LastClickState {
+        HWND hwnd = nullptr;
+        DWORD time = 0;
+        POINT pt{};
+    };
+    thread_local LastClickState lastClick{};
+
+    bool checkEmptyDblClick = false;
+    if (msg &&
+        (msg->message == WM_LBUTTONDOWN || msg->message == WM_LBUTTONDBLCLK) &&
+        g_doubleClickEmptyToGoUp.load(std::memory_order_relaxed) &&
+        !(GetKeyState(VK_CONTROL) & 0x8000) &&
+        !(GetKeyState(VK_SHIFT) & 0x8000) &&
+        !(GetKeyState(VK_MENU) & 0x8000) &&
+        IsEmptySpaceDoubleClickTarget(msg->hwnd)) {
+        if (msg->message == WM_LBUTTONDBLCLK) {
+            lastClick = {};
+            checkEmptyDblClick = true;
+        } else {
+            const DWORD now = msg->time ? msg->time : GetTickCount();
+            const DWORD elapsed = now - lastClick.time;
+            const int maxDx = std::max(1, GetSystemMetrics(SM_CXDOUBLECLK) / 2);
+            const int maxDy = std::max(1, GetSystemMetrics(SM_CYDOUBLECLK) / 2);
+            if (lastClick.hwnd == msg->hwnd && elapsed > 0 &&
+                elapsed <= GetDoubleClickTime() &&
+                std::abs(msg->pt.x - lastClick.pt.x) <= maxDx &&
+                std::abs(msg->pt.y - lastClick.pt.y) <= maxDy) {
+                lastClick = {};
+                checkEmptyDblClick = true;
+            } else {
+                lastClick = {msg->hwnd, now, msg->pt};
+            }
+        }
+    }
+
+    const HWND targetHwnd = checkEmptyDblClick ? msg->hwnd : nullptr;
+    const LRESULT result = g_nextDispatchMessage(msg);
+
+    if (checkEmptyDblClick && IsWindow(targetHwnd)) {
+        const HWND frame = GetAncestor(targetHwnd, GA_ROOT);
+        if (frame && IsWindow(frame)) {
+            est::ShellTabCatalog catalog;
+            auto loc = catalog.ReadFrameDestination(frame);
+            if (loc && loc->view && loc->browser &&
+                !est::IsHomeAddress(loc->address)) {
+                ComPtr<IFolderView> folderView;
+                int selected = -1;
+                if (SUCCEEDED(loc->view.As(&folderView)) &&
+                    folderView->ItemCount(SVGIO_SELECTION, &selected) == S_OK &&
+                    selected == 0) {
+                    (void)loc->browser->BrowseObject(
+                        nullptr, SBSP_PARENT | SBSP_SAMEBROWSER);
+                }
+            }
+        }
+    }
+    return result;
+}
+
 BOOL Wh_ModInit() {
     g_activateTabCommand =
         RegisterWindowMessageW(L"ExplorerSmartTabs.ActivateTab.v2");
@@ -4348,6 +4492,9 @@ BOOL Wh_ModInit() {
         return FALSE;
     if (!WindhawkUtils::SetFunctionHook(ShowWindow, RouteWindowVisibility,
                                         &g_nextVisibilityChange))
+        return FALSE;
+    if (!WindhawkUtils::SetFunctionHook(DispatchMessageW, RouteDispatchMessage,
+                                        &g_nextDispatchMessage))
         return FALSE;
     if (!StartRouter()) {
         StopRouter();
