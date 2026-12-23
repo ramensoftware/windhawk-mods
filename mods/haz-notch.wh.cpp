@@ -4,7 +4,7 @@
 // @description     A living notch at the top of the screen: music, file shelf, clipboard history, tasks, pomodoro, Bluetooth, hardware monitor and robot eyes, in real glass
 // @description:id  Notch hidup di tepi atas layar: musik, shelf file, riwayat clipboard, tugas, pomodoro, waktu sholat, Bluetooth, monitor hardware dan mata robot, dengan kaca sungguhan
 // @version         1.0
-// @author          Levelup iD
+// @author          Hazmi
 // @github          https://github.com/miualhazmi-hub
 // @homepage        https://github.com/miualhazmi-hub/Haz-Notch
 // @include         windhawk.exe
