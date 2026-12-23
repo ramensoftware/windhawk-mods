@@ -6387,6 +6387,14 @@ static bool TaskbarSlidAway(HWND taskbar) {
 
 static std::atomic<int> g_paceFps{2};  // the highest rate among the taskbars
 
+// Taskbar thread. A taskbar that doesn't draw doesn't count.
+static void UpdatePace() {
+    int most = 2;
+    for (auto& b : g_bars)
+        if (b->injected && IsWindow(b->taskbar)) most = std::max(most, b->fps);
+    g_paceFps = most;
+}
+
 // Frame rate comes from settings; "auto" = 60 fps on AC power, 30 on battery.
 // Windows energy saver: the sky behind the icons stands still (it stays as the
 // backing of the text on the taskbar), only the capsule animates. Taskbar not visible (screen off or covered by a fullscreen window):
@@ -6433,9 +6441,7 @@ static void SyncTimer() {
     if (s.fps != fps) {
         if (!paused) LOG(L"taskbar animation %d fps (%s)", fps, battery ? L"battery" : L"power");
         s.fps = fps;
-        int most = 2;
-        for (auto& b : g_bars) most = std::max(most, b->fps);
-        g_paceFps = most;
+        UpdatePace();
     }
 }
 
@@ -6762,6 +6768,7 @@ static void RemoveInjected() {
 
     s.injected = false;
     s.rootGrid = nullptr;
+    UpdatePace();
 }
 
 static bool CreateHost(SurfaceHost& h, const wchar_t* name) {
@@ -6895,6 +6902,7 @@ static void EnsureBar(HWND taskbar) {
     s.fps = 0;
     SyncTimer();  // the rate, from settings and power source
     s.injected = true;
+    UpdatePace();
     ClearStage();
     LOG(L"injected into %s taskbar (sky behind icons: %d)", IsSecondary(taskbar) ? L"another monitor's" : L"the main", (int)(bool)s.sky.anchor);
 }
@@ -6909,6 +6917,7 @@ static std::atomic<HWND> g_paceWindow{nullptr};  // lives on the XAML thread
 static void (*g_paceTick)() = nullptr;           // draws a frame, on that thread
 static std::atomic<bool> g_pacePosted{false};    // a busy taskbar gets one message, not a queue of them
 static HANDLE g_paceStop = nullptr;
+static ATOM g_paceClass = 0;
 [[clang::no_destroy]] static std::thread g_paceThread;
 
 static LRESULT CALLBACK PaceProc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -6966,20 +6975,28 @@ static void StopPace() {
 // XAML thread. The window goes together with its posted messages.
 static void DestroyPaceWindow() {
     if (HWND w = g_paceWindow.exchange(nullptr)) DestroyWindow(w);
-    UnregisterClassW(kPaceClass, ModInstance());
+    if (g_paceClass) UnregisterClassW(kPaceClass, ModInstance());
+    g_paceClass = 0;
 }
 
 // XAML thread.
 static void EnsurePaceWindow(void (*tick)()) {
     if (IsWindow(g_paceWindow)) return;
     g_paceTick = tick;
-    WNDCLASSW wc{};
-    wc.lpfnWndProc = PaceProc;
-    wc.hInstance = ModInstance();
-    wc.lpszClassName = kPaceClass;
-    RegisterClassW(&wc);
+    if (!g_paceClass) {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = PaceProc;
+        wc.hInstance = ModInstance();
+        wc.lpszClassName = kPaceClass;
+        g_paceClass = RegisterClassW(&wc);
+        // A class left by a copy that couldn't clean up calls into unloaded code: better no animation.
+        if (!g_paceClass) {
+            LOG(L"frame clock: RegisterClass failed %lu", GetLastError());
+            return;
+        }
+    }
     g_pacePosted = false;
-    g_paceWindow = CreateWindowExW(0, kPaceClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+    g_paceWindow = CreateWindowExW(0, kPaceClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, ModInstance(), nullptr);
 }
 
 // Every taskbar there is now gets the weather; the state of vanished ones is dropped. Taskbar thread.
@@ -6994,6 +7011,7 @@ static void EnsureInjected() {
         ForBar(bar, RemoveInjected);
         g_bars.erase(g_bars.begin() + i);
     }
+    UpdatePace();
     EnsurePaceWindow(TaskbarTick);
     for (HWND h : found) {
         TaskbarState* bar = nullptr;
