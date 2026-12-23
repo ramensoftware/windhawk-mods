@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              bt-battery-monitor-bthenum
 // @name            BT Battery Monitor (Fixed)
-// @description     Shows Bluetooth device battery levels in the system tray (supports BTHENUM)
-// @version         1.0.0
+// @description     Shows Bluetooth device battery levels in the system tray (supports BTHENUM, separate icons for up to 3 devices, fast connect/disconnect)
+// @version         1.1.1
 // @author          Tequila
 // @github          https://github.com/thelernerone
 // @include         windhawk.exe
@@ -57,11 +57,6 @@ static const DEVPROPKEY DEVPKEY_Bluetooth_IsConnected = { {0x2bd67d8b, 0x8beb, 0
 
 static const GUID GUID_BLUETOOTH_GATT_SERVICE_DEVICE_INTERFACE = {0x6E1BB058, 0x02B4, 0x4B0C, {0x9F, 0xDE, 0x6C, 0x9A, 0x04, 0xCE, 0xB7, 0x12}};
 static const GUID GUID_DEVINTERFACE_HID = {0x4d1e55b2, 0xf16f, 0x11cf, {0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30}};
-
-// Unique GUID for the forked mod so it never collides with the original
-static const GUID GUID_BTBAT_TRAY =
-    {0x7b1e9a3f, 0x2c5d, 0x4a8e, {0x9b, 0x6f, 0x1d, 0x3e, 0x5a, 0x7c, 0x8b, 0x4e}};
-
 static const GUID GUID_BTBAT_BTHPORT = {0x0850302A, 0xB344, 0x4fda, {0x9B, 0xE5, 0x22, 0x5C, 0x96, 0x69, 0x50, 0x20}};
 
 struct DeviceInfo {
@@ -71,6 +66,13 @@ struct DeviceInfo {
     bool connected = false;
     ULONG classOfDevice = 0;
     bool isKeyboard = false;
+};
+
+struct TrayEntry {
+    UINT id;
+    BYTE address[6] = {0};
+    WCHAR lastTip[128] = {};
+    HICON lastIcon = NULL;
 };
 
 static std::atomic<HWND> g_hwnd{nullptr};
@@ -98,8 +100,7 @@ static UINT g_taskbarCreatedMsg = 0;
 static std::atomic<LONG> g_refreshIntervalMs{10000};
 static std::atomic<int> g_warningThreshold{30};
 
-static WCHAR g_lastTip[128] = {};
-static HICON g_lastIcon = NULL;
+static std::vector<TrayEntry> g_trayEntries;
 
 static HANDLE g_guiThread = nullptr;
 static HWND g_dashboardHwnd = nullptr;
@@ -113,6 +114,21 @@ static HDEVNOTIFY g_hNotifyBthPort = nullptr;
 
 namespace BTBatGui {
     HANDLE LaunchDashboard(HWND hTrayHwnd);
+}
+
+static UINT GetTrayIdFromAddress(const BYTE addr[6]) {
+    UINT id = (addr[0] << 24) ^ (addr[1] << 16) ^ (addr[2] << 8) ^ addr[3] ^ (addr[4] << 12) ^ (addr[5] << 4);
+    return (id & 0x7FFFFFFF) + 1000;
+}
+
+static void RemoveAllTrayIcons(HWND hwnd) {
+    for (const auto& entry : g_trayEntries) {
+        NOTIFYICONDATAW nid = {sizeof(nid)};
+        nid.hWnd = hwnd;
+        nid.uID = entry.id;
+        Shell_NotifyIconW(NIM_DELETE, &nid);
+    }
+    g_trayEntries.clear();
 }
 
 static int GetIconIndex(PCWSTR s) {
@@ -299,8 +315,6 @@ static bool CreateIcons() {
     return true;
 }
 
-// Fixed battery scanner: scans ALL present devices (including BTHENUM),
-// does NOT require DEVPKEY_Bluetooth_DeviceAddress, and matches forward/reverse MAC or name.
 static void GetBatteryFromMediaClass(std::vector<DeviceInfo>& devices) {
     ULONG listSize = 0;
     CONFIGRET cr = CM_Get_Device_ID_List_SizeW(&listSize, NULL, CM_GETIDLIST_FILTER_PRESENT);
@@ -716,7 +730,7 @@ static unsigned int __stdcall ScannerProc(void*) {
             DWORD wait = WaitForMultipleObjects(2, events, FALSE, interval);
             if (wait == WAIT_OBJECT_0) break;
             if (wait == WAIT_OBJECT_0 + 1) {
-                if (WaitForSingleObject(g_shutdownEvent, 1000) == WAIT_OBJECT_0) break;
+                if (WaitForSingleObject(g_shutdownEvent, 100) == WAIT_OBJECT_0) break;
                 WaitForSingleObject(g_rescanEvent, 0);
             }
         } catch (const std::bad_alloc&) {
@@ -740,66 +754,164 @@ static void UpdateTrayIcon() {
     {   CsLock lock(g_devicesLock);
         currentDevices = g_devices;
     }
+
+    std::vector<DeviceInfo> connected;
     int lowest = -1;
-    int devCount = 0;
-    DeviceType singleType = DEVICE_UNKNOWN;
     for (const auto& d : currentDevices) {
         if (d.connected) {
-            devCount++;
-            DeviceType dt = GetDeviceType(d);
-            if (devCount == 1) singleType = dt;
+            connected.push_back(d);
             if (d.batteryPercent >= 0 && (lowest < 0 || d.batteryPercent < lowest))
                 lowest = d.batteryPercent;
         }
     }
 
-    NOTIFYICONDATAW nid = {sizeof(nid)};
-    nid.guidItem = GUID_BTBAT_TRAY;
-    nid.uFlags = NIF_ICON | NIF_TIP | NIF_GUID | NIF_SHOWTIP;
-
+    int devCount = (int)connected.size();
     int threshold = g_warningThreshold.load();
-    if (lowest >= 0 && lowest < threshold) {
-        bool flashState = (GetTickCount64() / 1000) % 2 == 0;
-        nid.hIcon = flashState ? g_hIconLowBatRed : g_hIconLowBatBlack;
-    } else if (devCount == 0) {
-        nid.hIcon = g_hIconDisconnected;
-    } else if (devCount == 1) {
-        switch (singleType) {
-            case DEVICE_KEYBOARD: nid.hIcon = g_hIconKeyboard; break;
-            case DEVICE_MOUSE: nid.hIcon = g_hIconMouse; break;
-            case DEVICE_HEADPHONES: nid.hIcon = g_hIconHeadphones; break;
-            case DEVICE_CONTROLLER: nid.hIcon = g_hIconController; break;
-            default: nid.hIcon = g_hIconHeadphones; break;
-        }
-    } else {
-        nid.hIcon = g_hIconMulti;
+    bool flashState = (GetTickCount64() / 1000) % 2 == 0;
+
+    // 0 devices — remove all tray icons
+    if (devCount == 0) {
+        RemoveAllTrayIcons(hwnd);
+        return;
     }
 
-    if (!nid.hIcon) nid.hIcon = g_hIconHeadphones ? g_hIconHeadphones : g_hIconDisconnected;
+    // More than 3 devices — show a single combined Multi icon
+    if (devCount > 3) {
+        const UINT MULTI_ID = 999;
 
-    if (devCount == 0) {
-        lstrcpynW(nid.szTip, L"No connected devices", ARRAYSIZE(nid.szTip));
-    } else if (devCount == 1) {
-        for (const auto& d : currentDevices) {
-            if (d.connected) {
-                if (d.batteryPercent >= 0)
-                    StringCchPrintfW(nid.szTip, ARRAYSIZE(nid.szTip), L"%s — %d%%", d.name.c_str(), d.batteryPercent);
-                else
-                    StringCchPrintfW(nid.szTip, ARRAYSIZE(nid.szTip), L"%s — ??", d.name.c_str());
+        for (auto it = g_trayEntries.begin(); it != g_trayEntries.end(); ) {
+            if (it->id != MULTI_ID) {
+                NOTIFYICONDATAW nid = {sizeof(nid)};
+                nid.hWnd = hwnd;
+                nid.uID = it->id;
+                Shell_NotifyIconW(NIM_DELETE, &nid);
+                it = g_trayEntries.erase(it);
+            } else {
+                ++it;
+            }
+        }
+
+        HICON hIcon = (lowest >= 0 && lowest < threshold)
+            ? (flashState ? g_hIconLowBatRed : g_hIconLowBatBlack)
+            : g_hIconMulti;
+        if (!hIcon) hIcon = g_hIconHeadphones ? g_hIconHeadphones : g_hIconDisconnected;
+
+        WCHAR tip[128] = {};
+        if (lowest >= 0)
+            StringCchPrintfW(tip, ARRAYSIZE(tip), L"%d devices \u2014 lowest %d%%", devCount, lowest);
+        else
+            StringCchPrintfW(tip, ARRAYSIZE(tip), L"%d devices", devCount);
+
+        NOTIFYICONDATAW nid = {sizeof(nid)};
+        nid.hWnd = hwnd;
+        nid.uID = MULTI_ID;
+        nid.uCallbackMessage = WM_TRAY_CALLBACK;
+        nid.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_SHOWTIP;
+        nid.hIcon = hIcon;
+        lstrcpynW(nid.szTip, tip, ARRAYSIZE(nid.szTip));
+
+        if (g_trayEntries.empty()) {
+            if (!Shell_NotifyIconW(NIM_ADD, &nid)) {
+                Shell_NotifyIconW(NIM_DELETE, &nid);
+                Shell_NotifyIconW(NIM_ADD, &nid);
+            }
+            nid.uVersion = NOTIFYICON_VERSION_4;
+            Shell_NotifyIconW(NIM_SETVERSION, &nid);
+
+            TrayEntry entry;
+            entry.id = MULTI_ID;
+            memset(entry.address, 0, 6);
+            lstrcpynW(entry.lastTip, tip, ARRAYSIZE(entry.lastTip));
+            entry.lastIcon = hIcon;
+            g_trayEntries.push_back(entry);
+        } else if (wcscmp(tip, g_trayEntries[0].lastTip) != 0 || hIcon != g_trayEntries[0].lastIcon) {
+            lstrcpynW(g_trayEntries[0].lastTip, tip, ARRAYSIZE(g_trayEntries[0].lastTip));
+            g_trayEntries[0].lastIcon = hIcon;
+            Shell_NotifyIconW(NIM_MODIFY, &nid);
+        }
+        return;
+    }
+
+    // 1 to 3 devices — show a separate icon for each connected device
+    for (auto it = g_trayEntries.begin(); it != g_trayEntries.end(); ) {
+        bool stillConnected = false;
+        if (it->id != 999) {
+            for (const auto& d : connected) {
+                if (memcmp(d.address, it->address, 6) == 0) {
+                    stillConnected = true;
+                    break;
+                }
+            }
+        }
+        if (!stillConnected) {
+            NOTIFYICONDATAW nid = {sizeof(nid)};
+            nid.hWnd = hwnd;
+            nid.uID = it->id;
+            Shell_NotifyIconW(NIM_DELETE, &nid);
+            it = g_trayEntries.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    for (const auto& d : connected) {
+        UINT uid = GetTrayIdFromAddress(d.address);
+
+        HICON hIcon = NULL;
+        if (d.batteryPercent >= 0 && d.batteryPercent < threshold) {
+            hIcon = flashState ? g_hIconLowBatRed : g_hIconLowBatBlack;
+        } else {
+            switch (GetDeviceType(d)) {
+                case DEVICE_KEYBOARD:   hIcon = g_hIconKeyboard; break;
+                case DEVICE_MOUSE:      hIcon = g_hIconMouse; break;
+                case DEVICE_HEADPHONES: hIcon = g_hIconHeadphones; break;
+                case DEVICE_CONTROLLER: hIcon = g_hIconController; break;
+                default:                hIcon = g_hIconHeadphones; break;
+            }
+        }
+        if (!hIcon) hIcon = g_hIconHeadphones ? g_hIconHeadphones : g_hIconDisconnected;
+
+        WCHAR tip[128] = {};
+        if (d.batteryPercent >= 0)
+            StringCchPrintfW(tip, ARRAYSIZE(tip), L"%s \u2014 %d%%", d.name.c_str(), d.batteryPercent);
+        else
+            StringCchPrintfW(tip, ARRAYSIZE(tip), L"%s \u2014 ??", d.name.c_str());
+
+        TrayEntry* existing = nullptr;
+        for (auto& e : g_trayEntries) {
+            if (e.id == uid) {
+                existing = &e;
                 break;
             }
         }
-    } else {
-        if (lowest >= 0)
-            StringCchPrintfW(nid.szTip, ARRAYSIZE(nid.szTip), L"%d devices — lowest %d%%", devCount, lowest);
-        else
-            StringCchPrintfW(nid.szTip, ARRAYSIZE(nid.szTip), L"%d devices", devCount);
-    }
 
-    if (wcscmp(nid.szTip, g_lastTip) != 0 || nid.hIcon != g_lastIcon) {
-        lstrcpynW(g_lastTip, nid.szTip, ARRAYSIZE(g_lastTip));
-        g_lastIcon = nid.hIcon;
-        Shell_NotifyIconW(NIM_MODIFY, &nid);
+        NOTIFYICONDATAW nid = {sizeof(nid)};
+        nid.hWnd = hwnd;
+        nid.uID = uid;
+        nid.uCallbackMessage = WM_TRAY_CALLBACK;
+        nid.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_SHOWTIP;
+        nid.hIcon = hIcon;
+        lstrcpynW(nid.szTip, tip, ARRAYSIZE(nid.szTip));
+
+        if (!existing) {
+            if (!Shell_NotifyIconW(NIM_ADD, &nid)) {
+                Shell_NotifyIconW(NIM_DELETE, &nid);
+                Shell_NotifyIconW(NIM_ADD, &nid);
+            }
+            nid.uVersion = NOTIFYICON_VERSION_4;
+            Shell_NotifyIconW(NIM_SETVERSION, &nid);
+
+            TrayEntry entry;
+            entry.id = uid;
+            memcpy(entry.address, d.address, 6);
+            lstrcpynW(entry.lastTip, tip, ARRAYSIZE(entry.lastTip));
+            entry.lastIcon = hIcon;
+            g_trayEntries.push_back(entry);
+        } else if (wcscmp(tip, existing->lastTip) != 0 || hIcon != existing->lastIcon) {
+            lstrcpynW(existing->lastTip, tip, ARRAYSIZE(existing->lastTip));
+            existing->lastIcon = hIcon;
+            Shell_NotifyIconW(NIM_MODIFY, &nid);
+        }
     }
 }
 
@@ -909,31 +1021,21 @@ static void ShowPopupMenu() {
 
 static LRESULT CALLBACK TrayWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (g_taskbarCreatedMsg != 0 && msg == g_taskbarCreatedMsg) {
-        NOTIFYICONDATAW nid = {sizeof(nid)};
-        nid.guidItem = GUID_BTBAT_TRAY;
-        nid.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_GUID | NIF_SHOWTIP;
-        nid.hWnd = hWnd;
-        nid.uCallbackMessage = WM_TRAY_CALLBACK;
-        nid.hIcon = g_hIconHeadphones ? g_hIconHeadphones : g_hIconDisconnected;
-        lstrcpynW(nid.szTip, L"BT Battery Monitor", ARRAYSIZE(nid.szTip));
-        if (!Shell_NotifyIconW(NIM_ADD, &nid)) {
-            Shell_NotifyIconW(NIM_DELETE, &nid);
-            Shell_NotifyIconW(NIM_ADD, &nid);
-        }
-        nid.uVersion = NOTIFYICON_VERSION_4;
-        Shell_NotifyIconW(NIM_SETVERSION, &nid);
+        g_trayEntries.clear();
         PostMessageW(hWnd, WM_UPDATE_DEVICES, 0, 0);
         return 0;
     }
 
     switch (msg) {
-        case WM_TRAY_CALLBACK:
-            if (lParam == WM_LBUTTONUP || lParam == NIN_SELECT) {
+        case WM_TRAY_CALLBACK: {
+            UINT uMsg = LOWORD(lParam);
+            if (uMsg == WM_LBUTTONUP || uMsg == NIN_SELECT) {
                 if (g_rescanEvent) SetEvent(g_rescanEvent);
-            } else if (lParam == WM_CONTEXTMENU) {
+            } else if (uMsg == WM_CONTEXTMENU || uMsg == WM_RBUTTONUP) {
                 ShowPopupMenu();
             }
             return 0;
+        }
 
         case WM_UPDATE_DEVICES:
             UpdateTrayIcon();
@@ -944,23 +1046,23 @@ static LRESULT CALLBACK TrayWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             return 0;
 
         case WM_DEVICECHANGE:
-            if (wParam == DBT_DEVICEARRIVAL || wParam == DBT_DEVICEREMOVECOMPLETE)
-                SetEvent(g_rescanEvent);
+            if (wParam == DBT_DEVICEARRIVAL ||
+                wParam == DBT_DEVICEREMOVECOMPLETE ||
+                wParam == DBT_DEVNODES_CHANGED ||
+                wParam == DBT_DEVICEQUERYREMOVE) {
+                if (g_rescanEvent) SetEvent(g_rescanEvent);
+            }
             return 0;
 
         case WM_RELOAD_ALL:
-            g_lastIcon = NULL;
-            g_lastTip[0] = L'\0';
+            RemoveAllTrayIcons(hWnd);
             CreateIcons();
             UpdateTrayIcon();
             return 0;
 
         case WM_DESTROY: {
             KillTimer(hWnd, 1);
-            NOTIFYICONDATAW nid = {sizeof(nid)};
-            nid.guidItem = GUID_BTBAT_TRAY;
-            nid.uFlags = NIF_GUID;
-            Shell_NotifyIconW(NIM_DELETE, &nid);
+            RemoveAllTrayIcons(hWnd);
             PostQuitMessage(0);
             return 0;
         }
@@ -1526,20 +1628,6 @@ static unsigned int __stdcall TrayThreadProc(void*) {
     }
 
     g_taskbarCreatedMsg = RegisterWindowMessageW(L"TaskbarCreated");
-
-    NOTIFYICONDATAW nid = {sizeof(nid)};
-    nid.guidItem = GUID_BTBAT_TRAY;
-    nid.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_GUID | NIF_SHOWTIP;
-    nid.hWnd = hWnd;
-    nid.uCallbackMessage = WM_TRAY_CALLBACK;
-    nid.hIcon = g_hIconHeadphones ? g_hIconHeadphones : g_hIconDisconnected;
-    lstrcpynW(nid.szTip, L"BT Battery Monitor", ARRAYSIZE(nid.szTip));
-    if (!Shell_NotifyIconW(NIM_ADD, &nid)) {
-        Shell_NotifyIconW(NIM_DELETE, &nid);
-        Shell_NotifyIconW(NIM_ADD, &nid);
-    }
-    nid.uVersion = NOTIFYICON_VERSION_4;
-    Shell_NotifyIconW(NIM_SETVERSION, &nid);
 
     DEV_BROADCAST_DEVICEINTERFACE_W filter = { sizeof(filter) };
     filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
