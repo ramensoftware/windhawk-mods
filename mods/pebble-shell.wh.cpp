@@ -40,6 +40,8 @@
 /*
 # Pebble Shell
 
+**Version: v1.0r59**
+
 Pebble Shell brings a customizable top bar, workspaces and a notification
 center to Windows. It includes its own window manager. Choose floating
 windows or automatic tiling in Settings.
@@ -71,6 +73,12 @@ bar and follow its layout and scale, independent of the Windows taskbar.
   - **Win+R**: the Run panel, **Win+.**: the emoji panel
   - **Alt+Tab**: the shell's switcher, in the look of Windows'
   - **Win + left or right drag**: move or resize the window under the pointer
+  - **Win+X**, **Win+Z** held down: move or resize the window under the pointer, without a mouse button
+  - **Win + mouse wheel**: the next or previous workspace of that display
+  - **Win+V**: the clipboard history, while the shell keeps one (its button under Bar turns it on or off)
+- While a program running as administrator is in front, Windows passes no keys to the shell, so none of its shortcuts work there.
+- Settings > Touchpad turns on swipes with three and four fingers on precision touchpads (off by default).
+  For the fingers used there Windows' own swipes are set to "Nothing", and put back when the gestures or the mod are turned off.
 - The shortcuts for windows and workspaces start empty: add the ones you want in Settings > Shortcuts.
 - The Run panel keeps its own history in the mod's storage. It also shows what
   Windows' Run dialog remembers, but never changes that list.
@@ -78,14 +86,14 @@ bar and follow its layout and scale, independent of the Windows taskbar.
   Chinese, Japanese, Korean, Spanish, Italian, Russian, Hindi or Portuguese.
   Pick another one in Settings > Appearance.
 - Type in Settings to search them. Choose Simple for everyday controls or Advanced for layout,
-  appearance and animation. Bar > Content controls each preview without
-  hiding its button or changing its click action.
+  appearance and animation. In Bar > Layout, drag the parts and quick buttons to
+  where they belong or off the bar. The eye on a part turns its preview on or off.
+  The simple bar of the other displays has a layout of its own.
 - Older windows follow the theme as well: message boxes, right-click menus, Open
   and Save, Control Panel, Registry Editor, Notepad. For this the mod is loaded
   into every program, except games in the folders of their stores. Each kind has
   a switch under System. With all four off, the mod stays out of other programs.
-  A kind that is turned on again reaches programs that are open now when they
-  are started again. Single programs can be left out with **Programs whose older windows
+  Turning a kind on or off reaches the programs that are open at once. Single programs can be left out with **Programs whose older windows
   and menus are left alone** (start the program again afterwards) or in the mod's Advanced tab in Windhawk.
   Turn off other mods that darken menus, Notepad or Registry Editor.
 - In File Explorer the command bar row is hidden and right-click opens the classic
@@ -111,7 +119,7 @@ bar and follow its layout and scale, independent of the Windows taskbar.
   It does not include tasks, clipboard contents, private messages or commands.
 - Antigravity quota checks use a temporary non-interactive Windows desktop
   for the installed agy CLI to keep its console probes off your screen.
-  Turn on **Don't ask Antigravity for its usage** in Bar > Content to opt out.
+  They run without a window and without the CLI's own updater.
 - Open Settings to rearrange bar items, adjust panel scale or restore the
   Windows taskbar, which is hidden by default.
 - Allow desktop apps to access notifications in Windows privacy settings
@@ -158,6 +166,8 @@ its provider. Turn off AI usage indicators in Settings to stop these checks.
 
 Created by moksha. Inspired by end-4's illogical impulse.
 Includes illogical winpulse Tiling and Material Symbols (Apache 2.0).
+Google Sans, Inter, Nunito and JetBrains Mono are included under the
+SIL Open Font License 1.1.
 Notification cards adapted from Compact Notifications 1.2 by Wheatlay,
 with detection techniques from Toast auto-dismiss by nikitor32 and
 Notifications placement by m417z.
@@ -166,7 +176,7 @@ These mods were studied while Pebble Shell was developed. Thank you to
 their authors:
 
 - DanIsOnGit: Registry Editor Modernizer, Task Manager Modernizer,
-  Win32 Modernizer, WinUI Context Menu Animation
+  Win32 Modernizer, WinUI Context Menu Animation (the idea of the menus' motion)
 - m417z: Classic context menu on Windows 11, Taskbar classic context menu,
   Windows 11 File Explorer Styler, Windows 11 Settings Styler
 - caliberda: Alt+Tab Flip 3D
@@ -235,8 +245,8 @@ Licensed under GPL-3.0.
 - fontFamily: "Segoe UI Variable Text"
   $name: Font
   $name:tr: Yazı tipi
-  $description: Google Sans Flex or Rubik look closest to illogical impulse when installed.
-  $description:tr: Yüklüyse Google Sans Flex veya Rubik, illogical impulse görünümüne en yakın sonucu verir.
+  $description: Google Sans, Inter, Nunito and JetBrains Mono come with the shell. Any installed font works too.
+  $description:tr: Google Sans, Inter, Nunito ve JetBrains Mono kabukla birlikte gelir. Yüklü olan başka bir yazı tipini de yazabilirsin.
 - explorerEnabled: true
   $name: Style File Explorer
 - copyWindow: true
@@ -274,8 +284,6 @@ Licensed under GPL-3.0.
   $name: Reveal each section separately when auto-hide is enabled
 - pushWindows: false
   $name: Move windows when revealing the bar
-- skipAgy: false
-  $name: Disable Antigravity quota queries
 - barStyle: hug
   $name: Bar style
   $name:tr: Bar stili
@@ -374,11 +382,11 @@ Licensed under GPL-3.0.
   - roman: Roma rakamları
   - dots: Yalnızca noktalar
 - showLeftSection: true
-  $name: Overview and title when taskbar is off
-  $name:tr: Görev çubuğu kapalıyken genel görünüm ve başlık
+  $name: Open apps, or the search button and window title
+  $name:tr: Açık uygulamalar ya da arama düğmesi ve pencere başlığı
 - floatingTaskbar: true
-  $name: Minimized windows taskbar (tiling and floating)
-  $name:tr: Küçültülmüş pencereler (döşeme ve serbest mod)
+  $name: That part shows the open apps (off - search button and title)
+  $name:tr: O bölüm açık uygulamaları göstersin (kapalı - arama ve başlık)
 - showAiUsage: true
   $name: AI usage indicators
   $name:tr: Yapay zekâ kullanım göstergeleri
@@ -578,6 +586,11 @@ Licensed under GPL-3.0.
 - searchShortcut: ""
   $name: Search shortcut (when separate)
   $name:tr: Arama kısayolu (ayrıyken)
+- clipboardShortcut: "Win+V"
+  $name: Clipboard history shortcut
+  $name:tr: Pano geçmişi kısayolu
+  $description: Opens the shell's own history. While that is turned off, or with an empty field, the keys stay with Windows.
+  $description:tr: Kabuğun kendi geçmişini açar. O kapalıyken ya da alan boşken tuşlar Windows'ta kalır.
 - sidebarShortcut: "Win+N"
   $name: Notification center shortcut
   $name:tr: Bildirim merkezi kısayolu
@@ -790,6 +803,7 @@ Licensed under GPL-3.0.
       - layout-master: Master and stack
       - layout-monocle: Monocle
       - layout-spiral: Spiral
+      - layout-dwindle: Dwindle
       - toggle-pause: Pause or resume
       - redraw: Rearrange windows
       - exit: Release all windows
@@ -837,6 +851,7 @@ Licensed under GPL-3.0.
       - layout-master: Ana pencere ve yığın
       - layout-monocle: Üst üste düzen
       - layout-spiral: Spiral düzen
+      - layout-dwindle: Dwindle düzeni
       - toggle-pause: Duraklat / devam et
       - redraw: Yeniden diz
       - exit: Tüm pencereleri serbest bırak
@@ -911,6 +926,16 @@ Licensed under GPL-3.0.
 - mouseResize: true
   $name: Resize windows with Win + right mouse button
   $name:tr: Pencereleri Win + sağ tuşla boyutlandır
+- moveKey: "Win+X"
+  $name: Keys that move the window under the pointer while they are held
+  $name:tr: Basılı tutulunca imlecin altındaki pencereyi taşıyan tuşlar
+  $description: Works like Win + left mouse button. Empty gives the keys back to Windows.
+  $description:tr: Win + sol tuş gibi çalışır. Boş bırakılırsa tuşlar Windows'a geri döner.
+- resizeKey: "Win+Z"
+  $name: Keys that resize the window under the pointer while they are held
+  $name:tr: Basılı tutulunca imlecin altındaki pencereyi boyutlandıran tuşlar
+  $description: Works like Win + right mouse button. Empty gives the keys back to Windows.
+  $description:tr: Win + sağ tuş gibi çalışır. Boş bırakılırsa tuşlar Windows'a geri döner.
 - innerGap: 10
   $name: Gap between windows (px)
   $name:tr: İç boşluk (px)
@@ -964,6 +989,7 @@ Licensed under GPL-3.0.
   - easeOut: Ease out
   - easeInOut: Ease in and out
   - linear: Linear
+  - spring: Spring
 - swapMs: 240
   $name: Swap duration (ms)
   $name:tr: Yer değiştirme (ms)
@@ -979,6 +1005,7 @@ Licensed under GPL-3.0.
   - easeOut: Ease out
   - easeInOut: Ease in and out
   - linear: Linear
+  - spring: Spring
 - fullMs: 260
   $name: Fullscreen duration (ms)
   $name:tr: Tam ekran (ms)
@@ -1008,6 +1035,7 @@ Licensed under GPL-3.0.
   - easeOut: Ease out
   - easeInOut: Ease in and out
   - linear: Linear
+  - spring: Spring
 - liftMs: 180
   $name: Drag reflow duration (ms)
   $name:tr: Sürüklerken boşluğu doldurma (ms)
@@ -1063,23 +1091,79 @@ Licensed under GPL-3.0.
   $name:tr: Çalışma alanı geçiş animasyonunu kapat
   $description: GPU transitions keep screen captures of visible window areas, including overlapping content, in memory until the workspace is shown again.
   $description:tr: Geçişlerde GPU kullanılır. Pencere alanlarının ekranda görünen hâli, üstteki içerik dâhil, çalışma alanına dönene kadar bellekte tutulur.
-- workspaceBadge: true
-  $name: Show workspace badges on the taskbar
-  $name:tr: Görev çubuğunda çalışma alanlarını göster
-  $description: Fallback when the top bar is unavailable. The active workspace is circled.
-  $description:tr: Aktif alanın numarası daire içinde gösterilir. Atanmamış boş alanlar ilk monitörde listelenir.
-- badgeX1: 160
-  $name: Monitor 1 • Left (px)
-  $name:tr: Monitör 1 • Soldan (px)
-- badgeY1: 5
-  $name: Monitor 1 • Top (px)
-  $name:tr: Monitör 1 • Üstten (px)
-- badgeX2: 70
-  $name: Monitor 2 • Left (px)
-  $name:tr: Monitör 2 • Soldan (px)
-- badgeY2: 5
-  $name: Monitor 2 • Top (px)
-  $name:tr: Monitör 2 • Üstten (px)
+- gestures: false
+  $name: Touchpad gestures
+  $name:tr: Dokunmatik yüzey hareketleri
+  $description: Swipes with three and four fingers on a precision touchpad.
+  $description:tr: Hassas dokunmatik yüzeyde üç ve dört parmakla kaydırma.
+- gestureWindows: true
+  $name: Turn off Windows' own swipes for the fingers used here
+  $name:tr: Burada kullanılan parmaklar için Windows'un kendi hareketlerini kapat
+- gestureReverse: false
+  $name: Reverse left and right
+  $name:tr: Sağı ve solu ters çevir
+- gesture3side: workspaces
+  $name: Three fingers, left and right
+  $name:tr: Üç parmak, sola ve sağa
+  $options:
+  - none: Off
+  - workspaces: Change the workspace
+  $options:tr:
+  - none: Kapalı
+  - workspaces: Çalışma alanını değiştir
+- gesture3up: workspaces
+  $name: Three fingers, up
+  $name:tr: Üç parmak, yukarı
+  $options:
+  - none: Off
+  - workspaces: Workspaces panel
+  - notifications: Notification panel
+  $options:tr:
+  - none: Kapalı
+  - workspaces: Çalışma alanları paneli
+  - notifications: Bildirim paneli
+- gesture3down: notifications
+  $name: Three fingers, down
+  $name:tr: Üç parmak, aşağı
+  $options:
+  - none: Off
+  - workspaces: Workspaces panel
+  - notifications: Notification panel
+  $options:tr:
+  - none: Kapalı
+  - workspaces: Çalışma alanları paneli
+  - notifications: Bildirim paneli
+- gesture4side: none
+  $name: Four fingers, left and right
+  $name:tr: Dört parmak, sola ve sağa
+  $options:
+  - none: Off
+  - workspaces: Change the workspace
+  $options:tr:
+  - none: Kapalı
+  - workspaces: Çalışma alanını değiştir
+- gesture4up: none
+  $name: Four fingers, up
+  $name:tr: Dört parmak, yukarı
+  $options:
+  - none: Off
+  - workspaces: Workspaces panel
+  - notifications: Notification panel
+  $options:tr:
+  - none: Kapalı
+  - workspaces: Çalışma alanları paneli
+  - notifications: Bildirim paneli
+- gesture4down: none
+  $name: Four fingers, down
+  $name:tr: Dört parmak, aşağı
+  $options:
+  - none: Off
+  - workspaces: Workspaces panel
+  - notifications: Notification panel
+  $options:tr:
+  - none: Kapalı
+  - workspaces: Çalışma alanları paneli
+  - notifications: Bildirim paneli
 - fullscreenMode: autoHide
   $name: Fullscreen behavior
   $name:tr: Tam ekran davranışı
@@ -1101,13 +1185,40 @@ Licensed under GPL-3.0.
 - focusFollowsCursor: false
   $name: Focus follows cursor
   $name:tr: Odak imleci takip etsin
+- borderStyle: thin
+  $name: Border thickness
+  $name:tr: Çerçeve kalınlığı
+  $options:
+  - thin: Thin (Windows' own)
+  - thick: Thick
+  $options:tr:
+  - thin: İnce (Windows'un kendi)
+  - thick: Kalın
+- borderWidth: 4
+  $name: Thickness of the thick border (px)
+  $name:tr: Kalın çerçevenin genişliği (px)
+- lockKeys: true
+  $name: Show Caps Lock, Num Lock and Scroll Lock when they change
+  $name:tr: Caps Lock, Num Lock ve Scroll Lock değişince göster
+- menuMotion: true
+  $name: Animate right-click menus
+  $name:tr: Sağ tık menüleri animasyonla açılsın
+  $description: Themed menus slide and fade in as in Windows 11's own apps. Turn off other mods that animate menus.
+  $description:tr: Temalı menüler Windows 11'in kendi uygulamalarındaki gibi kayarak ve belirerek açılır. Menülere animasyon ekleyen başka modları kapat.
+- wheelWorkspaces: true
+  $name: Win + mouse wheel changes the workspace
+  $name:tr: Win + fare tekerleği çalışma alanını değiştirsin
+- smoothResize: true
+  $name: Smooth window motion
+  $name:tr: Pürüzsüz pencere hareketi
+  $description: While windows are rearranged or resized, live pictures of them move, and the windows themselves are resized once underneath.
+  $description:tr: Pencereler dizilirken ya da boyutlanırken canlı görüntüleri hareket eder, kendileri altta bir kez boyutlanır.
+- floatsOnTop: true
+  $name: Keep floating windows above tiled ones
+  $name:tr: Yüzen pencereler döşenmişlerin üstünde kalsın
 - cursorFollowsFocus: false
   $name: Cursor follows focus
   $name:tr: İmleç odağı takip etsin
-- workspaceBackAndForth: false
-  $name: Workspace back-and-forth
-  $description: Selecting the current workspace returns to the previous one.
-  $description:tr: Açık olan workspace'e tekrar gitmek bir öncekine döndürür
 - floatNonResizable: true
   $name: Center fixed-size windows and dialogs
   $name:tr: Sabit boyutlu pencereleri ve diyalogları ortada aç
@@ -1185,6 +1296,7 @@ Licensed under GPL-3.0.
 #endif
 
 #include <windows.h>
+#include <hidsdi.h>
 #include <windowsx.h>
 #include <unknwn.h>
 #include <dwmapi.h>
@@ -2860,6 +2972,16 @@ bool KnownGame(const std::wstring& path, const wchar_t* cls, const std::wstring&
     }
     return games.contains(path);
 }
+// What the settings show: programs that count as games by themselves, and those seen running since the start.
+struct SeenGame { std::wstring path; bool found; };
+std::mutex seenLock;
+[[clang::no_destroy]] std::vector<SeenGame> seenGames;
+void NoteGame(const std::wstring& path, bool found) {
+    std::lock_guard guard(seenLock);
+    for (auto& g : seenGames) if (g.path == path) { g.found = found; return; }
+    if (seenGames.size() < 24) seenGames.push_back({path, found});
+}
+bool GameByItself(const std::wstring& path, const wchar_t* cls) { return KnownGame(path, cls, L"", L""); }
 bool IsGameWindow(HWND h) {
     DWORD pid = 0;
     GetWindowThreadProcessId(h, &pid);
@@ -2871,7 +2993,11 @@ bool IsGameWindow(HWND h) {
     CloseHandle(p);
     for (auto c = path; *c; c++) *c = (wchar_t)towlower(*c);
     GetClassNameW(h, cls, 64);
-    return KnownGame(path, cls, SettingOrEmpty(L"gameApps"), SettingOrEmpty(L"gameNever"));
+    const bool game = KnownGame(path, cls, SettingOrEmpty(L"gameApps"), SettingOrEmpty(L"gameNever"));
+#if PEBBLE_SHELL
+    if (game) NoteGame(path, GameByItself(path, cls));
+#endif
+    return game;
 }
 
 std::wstring Setting(const wchar_t* name, const wchar_t* def = L"") {
@@ -2985,9 +3111,9 @@ Height|Höhe|Hauteur|Yükseklik|高度|高さ|높이|Altura|Altezza|Высота
 Size of its content|Größe des Inhalts|Taille du contenu|İçindekilerin boyutu|内容大小|内容のサイズ|내용 크기|Tamaño del contenido|Dimensione del contenuto|Размер содержимого|सामग्री का आकार|Tamanho do conteúdo
 Taskbar and tray|Taskleiste und Infobereich|Barre des tâches et zone de notification|Görev çubuğu ve tepsi|任务栏和托盘|タスクバーとトレイ|작업 표시줄과 트레이|Barra de tareas y bandeja|Barra delle applicazioni e area di notifica|Панель задач и трей|टास्कबार और ट्रे|Barra de tarefas e bandeja
 Hide Windows' own taskbar|Windows-Taskleiste ausblenden|Masquer la barre des tâches de Windows|Windows'un görev çubuğunu gizle|隐藏 Windows 任务栏|Windows のタスクバーを隠す|Windows 작업 표시줄 숨기기|Ocultar la barra de tareas de Windows|Nascondi la barra di Windows|Скрыть панель задач Windows|Windows का टास्कबार छिपाएँ|Ocultar a barra de tarefas do Windows
-Hidden tray icons|Ausgeblendete Symbole|Icônes masquées|Gizli tepsi simgeleri|隐藏的托盘图标|隠れたトレイアイコン|숨겨진 트레이 아이콘|Iconos ocultos de la bandeja|Icone nascoste|Скрытые значки трея|छिपे ट्रे आइकन|Ícones ocultos da bandeja
+How the tray opens|So öffnet sich der Infobereich|Ouverture de la zone|Tepsi nasıl açılsın|托盘打开方式|トレイの開き方|트레이 여는 방식|Cómo se abre la bandeja|Come si apre l'area|Как открывается трей|ट्रे कैसे खुले|Como a bandeja abre
 Open as a panel|Als Bereich öffnen|S'ouvrent dans un panneau|Panel olarak açılsın|以面板打开|パネルで開く|패널로 열기|Se abren en un panel|Si aprono in un pannello|Открывать панелью|पैनल में खुलें|Abrem em um painel
-Slide out to the left|Nach links ausfahren|Glissent vers la gauche|Sola doğru açılsın|向左滑出|左へ引き出す|왼쪽으로 펼치기|Se despliegan a la izquierda|Scorrono a sinistra|Выезжать влево|बाईं ओर खुलें|Deslizam para a esquerda
+Slide out|Ausfahren|Se déploient dans la barre|Çubukta yana açılsın|在栏中展开|バーの中で引き出す|바에서 펼치기|Se despliegan en la barra|Scorrono nella barra|Выезжать на панели|बार में खुलें|Deslizam na barra
 Monitors|Monitore|Écrans|Monitörler|显示器|モニター|모니터|Monitores|Monitor|Мониторы|मॉनिटर|Monitores
 Main monitor (numbered left to right)|Hauptmonitor (von links nach rechts)|Écran principal (de gauche à droite)|Ana monitör (soldan sağa numaralı)|主显示器 (从左到右编号)|メインモニター (左から順)|주 모니터 (왼쪽부터 번호)|Monitor principal (de izquierda a derecha)|Monitor principale (da sinistra a destra)|Главный монитор (слева направо)|मुख्य मॉनिटर (बाएँ से दाएँ)|Monitor principal (da esquerda para a direita)
 Windows primary|Windows-Hauptmonitor|Principal de Windows|Windows'un ana ekranı|Windows 主显示器|Windows のメイン|Windows 주 모니터|El principal de Windows|Principale di Windows|Основной в Windows|Windows का मुख्य|Principal do Windows
@@ -2996,12 +3122,18 @@ Bar on the other monitors|Leiste auf den anderen Monitoren|Barre sur les autres 
 Full|Vollständig|Complète|Tam|完整|フル|전체|Completa|Completa|Полная|पूरा|Completa
 Shown on the bar|In der Leiste|Affiché dans la barre|Çubukta görünenler|栏上显示|バーに表示|바에 표시|Se muestra en la barra|Nella barra|Что на панели|बार पर दिखे|Mostrado na barra
 Open apps|Offene Apps|Applis ouvertes|Açık uygulamalar|打开的应用|開いているアプリ|열린 앱|Apps abiertas|App aperte|Открытые приложения|खुले ऐप|Apps abertos
-Search button and window title (without open apps)|Suchtaste und Fenstertitel (ohne offene Apps)|Bouton de recherche et titre (sans applis ouvertes)|Arama düğmesi ve pencere başlığı (açık uygulamalar yokken)|搜索按钮和窗口标题 (不显示应用时)|検索ボタンとタイトル (アプリ非表示時)|검색 버튼과 창 제목 (앱 숨김 시)|Botón de búsqueda y título (sin apps abiertas)|Pulsante di ricerca e titolo (senza app aperte)|Кнопка поиска и заголовок (без приложений)|खोज बटन और शीर्षक (खुले ऐप के बिना)|Botão de busca e título (sem apps abertos)
+Search button and window title|Suchtaste und Fenstertitel|Bouton de recherche et titre|Arama düğmesi ve pencere başlığı|搜索按钮和窗口标题|検索ボタンとウィンドウタイトル|검색 버튼과 창 제목|Botón de búsqueda y título|Pulsante di ricerca e titolo|Кнопка поиска и заголовок|खोज बटन और विंडो शीर्षक|Botão de busca e título
+Change|Wechseln|Changer|Değiştir|更改|変更|변경|Cambiar|Cambia|Сменить|बदलें|Trocar
 CPU, memory and swap|CPU, Speicher und Auslagerung|Processeur, mémoire et swap|İşlemci, bellek ve takas|CPU、内存和交换|CPU、メモリ、スワップ|CPU, 메모리, 스왑|CPU, memoria e intercambio|CPU, memoria e swap|ЦП, память и подкачка|CPU, मेमोरी और स्वैप|CPU, memória e swap
 Music|Musik|Musique|Müzik|音乐|音楽|음악|Música|Musica|Музыка|संगीत|Música
 Battery|Akku|Batterie|Pil|电池|バッテリー|배터리|Batería|Batteria|Батарея|बैटरी|Bateria
 AI usage|KI-Nutzung|Utilisation de l'IA|Yapay zeka kullanımı|AI 用量|AI 使用量|AI 사용량|Uso de IA|Uso dell'IA|Расход ИИ|AI उपयोग|Uso de IA
-Don't ask Antigravity for its usage|Antigravity nicht abfragen|Ne pas interroger Antigravity|Antigravity'ye kullanımını sorma|不查询 Antigravity 用量|Antigravity に問い合わせない|Antigravity 사용량 조회 안 함|No consultar a Antigravity|Non interrogare Antigravity|Не опрашивать Antigravity|Antigravity से उपयोग न पूछें|Não consultar o Antigravity
+Keep floating windows above tiled ones|Schwebende Fenster über gekachelten halten|Garder les fenêtres flottantes au-dessus des autres|Yüzen pencereler döşenmişlerin üstünde kalsın|让浮动窗口保持在平铺窗口之上|フローティングをタイルより前面に保つ|떠 있는 창을 타일 창 위에 유지|Mantener las ventanas flotantes sobre el mosaico|Tieni le finestre mobili sopra quelle affiancate|Держать плавающие окна над плиткой|फ़्लोटिंग विंडो को टाइल विंडो के ऊपर रखें|Manter janelas flutuantes acima das outras
+Tray icons|Symbole im Infobereich|Icônes de notification|Tepsi simgeleri|托盘图标|トレイアイコン|트레이 아이콘|Iconos de la bandeja|Icone di notifica|Значки трея|ट्रे आइकन|Ícones da bandeja
+Drag an icon to where it should be.|Ziehe ein Symbol dorthin, wo es sein soll.|Glissez une icône à l'endroit voulu.|Simgeyi olmasını istediğin yere sürükle.|将图标拖到想要的位置。|アイコンを置きたい場所へドラッグします。|아이콘을 원하는 곳으로 끌어다 놓으세요.|Arrastra un icono a donde quieras.|Trascina un'icona dove la vuoi.|Перетащите значок куда нужно.|आइकन को मनचाही जगह खींचें।|Arraste um ícone para onde quiser.
+Always on the bar|Immer in der Leiste|Toujours dans la barre|Hep çubukta|始终显示在栏上|常にバーに表示|항상 바에 표시|Siempre en la barra|Sempre sulla barra|Всегда на панели|हमेशा बार पर|Sempre na barra
+In the tray|Im Infobereich|Dans la zone de notif.|Tepside|在托盘中|トレイの中|트레이 안|En la bandeja|Nell'area di notifica|В трее|ट्रे में|Na bandeja
+Hidden|Ausgeblendet|Masquées|Gizli|隐藏|非表示|숨김|Ocultos|Nascoste|Скрытые|छिपे हुए|Ocultos
 How workspaces look|Darstellung der Arbeitsbereiche|Aspect des espaces|Çalışma alanlarının görünüşü|工作区样式|ワークスペースの見た目|작업 공간 모양|Aspecto de los espacios|Aspetto delle aree|Вид рабочих столов|कार्यस्थान कैसे दिखें|Aparência das áreas
 App icons|App-Symbole|Icônes d'applis|Uygulama simgeleri|应用图标|アプリアイコン|앱 아이콘|Iconos de apps|Icone delle app|Значки приложений|ऐप आइकन|Ícones de apps
 Numbers|Zahlen|Chiffres|Rakamlar|数字|数字|숫자|Números|Numeri|Цифры|अंक|Números
@@ -3069,13 +3201,6 @@ Together, on one screen|Zusammen auf einem Bildschirm|Ensemble, sur un seul écr
 Separately|Getrennt|Séparément|Ayrı ayrı|分开|別々に|따로|Por separado|Separatamente|Отдельно|अलग-अलग|Separadamente
 The Windows key opens|Die Windows-Taste öffnet|La touche Windows ouvre|Windows tuşu ne açsın|Windows 键打开|Windows キーで開くもの|Windows 키로 열기|La tecla Windows abre|Il tasto Windows apre|Клавиша Windows открывает|Windows कुंजी खोले|A tecla Windows abre
 Layout of each workspace and monitor|Anordnung je Arbeitsbereich und Monitor|Disposition de chaque espace et écran|Her çalışma alanı ve monitörün düzeni|各工作区和显示器的布局|ワークスペースとモニターごとのレイアウト|작업 공간 및 모니터별 레이아웃|Distribución de cada espacio y monitor|Disposizione di ogni area e monitor|Раскладка рабочих столов и мониторов|हर कार्यस्थान और मॉनिटर का लेआउट|Layout de cada área e monitor
-Switching|Wechseln|Changement|Geçiş|切换|切り替え|전환|Cambio|Passaggio|Переключение|बदलना|Troca
-Pressing a workspace's key again goes back|Erneutes Drücken der Taste geht zurück|Réappuyer sur la touche d'un espace revient en arrière|Aynı alanın tuşuna yeniden basınca geri dön|再次按工作区键返回|同じキーをもう一度押すと戻る|같은 키를 다시 누르면 돌아가기|Repetir la tecla de un espacio vuelve atrás|Ripremere il tasto di un'area torna indietro|Повторное нажатие возвращает назад|वही कुंजी दोबारा दबाने पर वापस जाएँ|Repetir a tecla de uma área volta à anterior
-Show the workspace number on the screen|Nummer des Arbeitsbereichs anzeigen|Afficher le numéro de l'espace à l'écran|Çalışma alanı numarasını ekranda göster|在屏幕上显示工作区编号|ワークスペース番号を画面に表示|작업 공간 번호를 화면에 표시|Mostrar el número del espacio en pantalla|Mostra il numero dell'area sullo schermo|Показывать номер рабочего стола|स्क्रीन पर कार्यस्थान संख्या दिखाएँ|Mostrar o número da área na tela
-Monitor 1, from the left (px)|Monitor 1, von links (px)|Écran 1, depuis la gauche (px)|Monitör 1, soldan (px)|显示器 1，距左侧 (px)|モニター 1、左から (px)|모니터 1, 왼쪽부터 (px)|Monitor 1, desde la izquierda (px)|Monitor 1, da sinistra (px)|Монитор 1, слева (px)|मॉनिटर 1, बाएँ से (px)|Monitor 1, da esquerda (px)
-Monitor 1, from the top (px)|Monitor 1, von oben (px)|Écran 1, depuis le haut (px)|Monitör 1, üstten (px)|显示器 1，距顶部 (px)|モニター 1、上から (px)|모니터 1, 위부터 (px)|Monitor 1, desde arriba (px)|Monitor 1, dall'alto (px)|Монитор 1, сверху (px)|मॉनिटर 1, ऊपर से (px)|Monitor 1, do topo (px)
-Monitor 2, from the left (px)|Monitor 2, von links (px)|Écran 2, depuis la gauche (px)|Monitör 2, soldan (px)|显示器 2，距左侧 (px)|モニター 2、左から (px)|모니터 2, 왼쪽부터 (px)|Monitor 2, desde la izquierda (px)|Monitor 2, da sinistra (px)|Монитор 2, слева (px)|मॉनिटर 2, बाएँ से (px)|Monitor 2, da esquerda (px)
-Monitor 2, from the top (px)|Monitor 2, von oben (px)|Écran 2, depuis le haut (px)|Monitör 2, üstten (px)|显示器 2，距顶部 (px)|モニター 2、上から (px)|모니터 2, 위부터 (px)|Monitor 2, desde arriba (px)|Monitor 2, dall'alto (px)|Монитор 2, сверху (px)|मॉनिटर 2, ऊपर से (px)|Monitor 2, do topo (px)
 Workspace layout|Anordnung der Arbeitsbereiche|Disposition des espaces|Çalışma alanı düzeni|工作区布局|ワークスペースのレイアウト|작업 공간 레이아웃|Distribución de espacios|Disposizione delle aree|Раскладка рабочих столов|कार्यस्थान लेआउट|Layout das áreas
 Choose a workspace, then pick its tiling pattern.|Arbeitsbereich wählen, dann das Kachelmuster.|Choisissez un espace, puis sa disposition.|Önce çalışma alanını, sonra dizilişini seç.|先选择工作区，再选择平铺方式。|ワークスペースを選び、並べ方を選択。|작업 공간을 고른 뒤 배치 방식을 선택하세요.|Elige un espacio y luego su distribución.|Scegli un'area, poi la disposizione.|Выберите рабочий стол, затем раскладку.|कार्यस्थान चुनें, फिर उसका पैटर्न।|Escolha uma área e depois o layout.
 Tree|Baum|Arbre|Ağaç|树形|ツリー|트리|Árbol|Albero|Дерево|वृक्ष|Árvore
@@ -3085,9 +3210,8 @@ Grid|Raster|Grille|Izgara|网格|グリッド|격자|Cuadrícula|Griglia|Сет�
 Master|Haupt|Principale|Ana pencere|主窗口|メイン|주 창|Principal|Principale|Главное|मुख्य|Principal
 Monocle|Einzeln|Seule|Tek pencere|单窗口|単独|단일 창|Única|Singola|Одно окно|एकल|Única
 Spiral|Spirale|Spirale|Sarmal|螺旋|らせん|나선|Espiral|Spirale|Спираль|सर्पिल|Espiral
+Dwindle|Dwindle|Dwindle|Dwindle|Dwindle|Dwindle|Dwindle|Dwindle|Dwindle|Dwindle|Dwindle|Dwindle
 Monitor assignments|Zuordnung zu Monitoren|Répartition sur les écrans|Monitörlere dağılım|显示器分配|モニターへの割り当て|모니터 할당|Reparto por monitor|Assegnazione ai monitor|Распределение по мониторам|मॉनिटर आवंटन|Distribuição por monitor
-Enter workspace numbers separated by commas, e.g. 1, 2, 3|Nummern mit Kommas trennen, z. B. 1, 2, 3|Numéros séparés par des virgules, ex. 1, 2, 3|Numaraları virgülle ayırarak yaz, örneğin 1, 2, 3|输入编号，用逗号分隔，例如 1, 2, 3|番号をカンマ区切りで入力 (例: 1, 2, 3)|번호를 쉼표로 구분해 입력 (예: 1, 2, 3)|Escribe los números separados por comas, p. ej. 1, 2, 3|Numeri separati da virgole, es. 1, 2, 3|Номера через запятую, напр. 1, 2, 3|अल्पविराम से अलग संख्याएँ लिखें, जैसे 1, 2, 3|Números separados por vírgulas, ex.: 1, 2, 3
-Clear the last monitor row before removing it|Letzte Monitorzeile zuerst leeren|Videz la dernière ligne avant de la supprimer|Kaldırmadan önce son monitör satırını boşalt|删除前请先清空最后一行|削除する前に最後の行を空にしてください|제거하기 전에 마지막 행을 비우세요|Vacía la última fila antes de quitarla|Svuota l'ultima riga prima di rimuoverla|Сначала очистите последнюю строку|हटाने से पहले अंतिम पंक्ति खाली करें|Esvazie a última linha antes de removê-la
 Use comma-separated workspace numbers|Nummern mit Kommas trennen|Utilisez des numéros séparés par des virgules|Numaraları virgülle ayır|请用逗号分隔工作区编号|番号はカンマで区切ってください|번호를 쉼표로 구분하세요|Usa números separados por comas|Usa numeri separati da virgole|Номера вводите через запятую|संख्याएँ अल्पविराम से अलग करें|Use números separados por vírgulas
 Pop-ups and do not disturb.|Pop-ups und Nicht stören.|Fenêtres et mode Ne pas déranger.|Açılan bildirimler ve rahatsız etme.|弹窗和勿扰。|ポップアップと応答不可。|팝업과 방해 금지.|Ventanas emergentes y no molestar.|Popup e non disturbare.|Всплывающие окна и «Не беспокоить».|पॉप-अप और परेशान न करें।|Pop-ups e não perturbe.
 Pop-ups|Pop-ups|Fenêtres de notification|Açılan bildirimler|弹窗|ポップアップ|팝업|Ventanas emergentes|Popup|Всплывающие окна|पॉप-अप|Pop-ups
@@ -3163,7 +3287,7 @@ Choose a location for your JSON file|Speicherort für die JSON-Datei wählen|Cho
 Choose a profile and confirm changes|Profil wählen und Änderungen bestätigen|Choisissez un profil et confirmez|Bir profil seç ve değişiklikleri onayla|选择配置并确认更改|プロファイルを選んで確認|프로필을 고르고 확인|Elige un perfil y confirma los cambios|Scegli un profilo e conferma|Выберите профиль и подтвердите|प्रोफ़ाइल चुनें और पुष्टि करें|Escolha um perfil e confirme
 Profiles include shell preferences, schedules, notification center buttons, bar order, workspace layouts and matching shortcuts. They exclude personal content and custom commands.|Profile enthalten Einstellungen, Zeitpläne, Tasten der Mitteilungszentrale, Leistenreihenfolge, Anordnungen und passende Kurzbefehle. Persönliche Inhalte und eigene Befehle sind nicht enthalten.|Les profils contiennent les préférences, horaires, boutons du centre de notifications, ordre de la barre, dispositions et raccourcis correspondants. Ni contenu personnel ni commandes.|Profilde kabuk ayarları, saat planları, bildirim merkezi düğmeleri, çubuk sırası, çalışma alanı düzenleri ve eşleşen kısayollar bulunur. Kişisel içerik ve özel komutlar bulunmaz.|配置包含偏好、时间计划、通知中心按钮、栏顺序、工作区布局和对应的快捷键，不含个人内容和自定义命令。|設定、スケジュール、通知センターのボタン、バーの並び、レイアウト、対応するショートカットを含みます。個人的な内容や独自コマンドは含みません。|설정, 일정, 알림 센터 버튼, 바 순서, 레이아웃, 해당 단축키가 포함됩니다. 개인 콘텐츠와 사용자 명령은 제외됩니다.|Incluye preferencias, horarios, botones del centro de avisos, orden de la barra, distribuciones y atajos equivalentes. No incluye contenido personal ni comandos propios.|Include preferenze, orari, pulsanti del centro notifiche, ordine della barra, disposizioni e scorciatoie corrispondenti. Esclude contenuti personali e comandi.|Профиль содержит настройки, расписания, кнопки центра уведомлений, порядок панели, раскладки и клавиши. Личных данных и своих команд в нём нет.|प्रोफ़ाइल में पसंद, समय-सारणी, सूचना केंद्र बटन, बार क्रम, लेआउट और मेल खाते शॉर्टकट होते हैं। निजी सामग्री और कस्टम कमांड नहीं।|Inclui preferências, horários, botões da central, ordem da barra, layouts e atalhos correspondentes. Não inclui conteúdo pessoal nem comandos.
 About Pebble Shell, open in Windhawk|Über Pebble Shell, in Windhawk öffnen|À propos de Pebble Shell, ouvrir dans Windhawk|Pebble Shell hakkında, Windhawk'ta aç|关于 Pebble Shell，在 Windhawk 中打开|Pebble Shell について、Windhawk で開く|Pebble Shell 정보, Windhawk에서 열기|Acerca de Pebble Shell, abrir en Windhawk|Informazioni su Pebble Shell, apri in Windhawk|О Pebble Shell, открыть в Windhawk|Pebble Shell के बारे में, Windhawk में खोलें|Sobre o Pebble Shell, abrir no Windhawk
-Version 1.0  ·  Windhawk tool mod|Version 1.0  ·  Windhawk-Mod|Version 1.0  ·  mod Windhawk|Sürüm 1.0  ·  Windhawk modu|版本 1.0  ·  Windhawk 模组|バージョン 1.0  ·  Windhawk Mod|버전 1.0  ·  Windhawk 모드|Versión 1.0  ·  mod de Windhawk|Versione 1.0  ·  mod di Windhawk|Версия 1.0  ·  мод Windhawk|संस्करण 1.0  ·  Windhawk मॉड|Versão 1.0  ·  mod do Windhawk
+Windhawk tool mod|Windhawk-Mod|mod Windhawk|Windhawk modu|Windhawk 模组|Windhawk Mod|Windhawk 모드|mod de Windhawk|mod di Windhawk|мод Windhawk|Windhawk मॉड|mod do Windhawk
 A Windows port of end-4's illogical impulse shell, drawn inside Windhawk.|Eine Windows-Umsetzung von end-4s Shell illogical impulse, gezeichnet in Windhawk.|Un portage Windows du shell illogical impulse d'end-4, dessiné dans Windhawk.|end-4'ün illogical impulse kabuğunun Windows uyarlaması, Windhawk içinde çiziliyor.|end-4 的 illogical impulse 的 Windows 移植版，在 Windhawk 中绘制。|end-4 の illogical impulse を Windows に移植し、Windhawk 内で描画しています。|end-4의 illogical impulse를 Windows로 옮긴 것으로 Windhawk 안에서 그려집니다.|Una adaptación para Windows del shell illogical impulse de end-4, dibujada en Windhawk.|Una versione per Windows della shell illogical impulse di end-4, disegnata in Windhawk.|Версия оболочки illogical impulse от end-4 для Windows, работающая внутри Windhawk.|end-4 के illogical impulse शेल का Windows संस्करण, Windhawk के भीतर।|Uma versão para Windows do shell illogical impulse, de end-4, desenhada no Windhawk.
 Changes made here are kept by the mod. If the same setting is later changed in Windhawk, Windhawk's value is used again.|Änderungen hier speichert die Mod. Wird dieselbe Einstellung später in Windhawk geändert, gilt wieder der Wert aus Windhawk.|Les changements faits ici sont gardés par le mod. Si le même réglage est ensuite modifié dans Windhawk, c'est cette valeur qui s'applique.|Burada yaptığın değişiklikleri mod saklar. Aynı ayar sonradan Windhawk'ta değişirse yine Windhawk'taki değer geçerli olur.|此处的更改由模组保存。如果之后在 Windhawk 中更改同一设置，则使用 Windhawk 的值。|ここでの変更は Mod が保存します。同じ設定を後で Windhawk で変えると、その値が使われます。|여기서 바꾼 내용은 모드가 저장합니다. 나중에 Windhawk에서 같은 설정을 바꾸면 그 값이 쓰입니다.|Los cambios de aquí los guarda el mod. Si luego cambias lo mismo en Windhawk, vale el valor de Windhawk.|Le modifiche fatte qui sono salvate dalla mod. Se poi cambi la stessa voce in Windhawk, vale quel valore.|Изменения отсюда хранит мод. Если позже изменить ту же настройку в Windhawk, будет действовать она.|यहाँ के बदलाव मॉड सहेजता है। वही सेटिंग बाद में Windhawk में बदलने पर Windhawk का मान लागू होगा।|O mod guarda as mudanças feitas aqui. Se a mesma opção mudar depois no Windhawk, vale o valor dele.
 Icons: Material Symbols (Apache License 2.0).|Symbole: Material Symbols (Apache License 2.0).|Icônes : Material Symbols (Apache License 2.0).|Simgeler: Material Symbols (Apache License 2.0).|图标：Material Symbols (Apache License 2.0)。|アイコン: Material Symbols (Apache License 2.0)。|아이콘: Material Symbols (Apache License 2.0).|Iconos: Material Symbols (Apache License 2.0).|Icone: Material Symbols (Apache License 2.0).|Значки: Material Symbols (Apache License 2.0).|आइकन: Material Symbols (Apache License 2.0)।|Ícones: Material Symbols (Apache License 2.0).
@@ -3485,7 +3609,67 @@ Apps with their own workspace|Apps mit eigenem Arbeitsbereich|Applis avec leur p
 Which workspace an app opens on|Arbeitsbereich, auf dem eine App öffnet|Espace où s'ouvre une appli|Uygulamanın açılacağı çalışma alanı|应用打开时所在的工作区|アプリを開くワークスペース|앱이 열리는 작업 공간|Espacio donde se abre una app|Area in cui si apre un'app|Стол, на котором открывается приложение|ऐप किस कार्यस्थान पर खुले|Área em que um app abre
 Go there when it opens|Beim Öffnen dorthin wechseln|Y aller à l'ouverture|Açılınca oraya geç|打开时切换过去|開いたらそこへ移動|열리면 그곳으로 이동|Ir allí al abrirse|Vai lì quando si apre|Переходить туда при открытии|खुलने पर वहाँ जाएँ|Ir para lá ao abrir
 Add an app that is open now:|Eine geöffnete App hinzufügen:|Ajouter une appli ouverte :|Şu an açık bir uygulamayı ekle:|添加当前打开的应用：|開いているアプリを追加：|열려 있는 앱 추가:|Añadir una app abierta:|Aggiungi un'app aperta:|Добавить открытое приложение:|अभी खुला ऐप जोड़ें:|Adicionar um app aberto:
-Open the app first, then choose it here.|Öffne zuerst die App und wähle sie dann hier.|Ouvrez d'abord l'appli, puis choisissez-la ici.|Önce uygulamayı aç, sonra buradan seç.|请先打开应用，再在此选择。|先にアプリを開いてから、ここで選びます。|먼저 앱을 연 다음 여기서 선택하세요.|Abre primero la app y luego elígela aquí.|Apri prima l'app, poi sceglila qui.|Сначала откройте приложение, затем выберите его здесь.|पहले ऐप खोलें, फिर उसे यहाँ चुनें।|Abra primeiro o app e depois escolha-o aqui.)TR";
+Open the app first, then choose it here.|Öffne zuerst die App und wähle sie dann hier.|Ouvrez d'abord l'appli, puis choisissez-la ici.|Önce uygulamayı aç, sonra buradan seç.|请先打开应用，再在此选择。|先にアプリを開いてから、ここで選びます。|먼저 앱을 연 다음 여기서 선택하세요.|Abre primero la app y luego elígela aquí.|Apri prima l'app, poi sceglila qui.|Сначала откройте приложение, затем выберите его здесь.|पहले ऐप खोलें, फिर उसे यहाँ चुनें।|Abra primeiro o app e depois escolha-o aqui.
+Layout|Aufbau|Disposition|Düzen|布局|配置|배치|Diseño|Disposizione|Макет|लेआउट|Layout
+Parts and buttons of the bar|Teile und Tasten der Leiste|Éléments et boutons de la barre|Çubuğun bölümleri ve düğmeleri|栏的部件和按钮|バーの部品とボタン|바의 항목과 버튼|Partes y botones de la barra|Parti e pulsanti della barra|Части и кнопки панели|बार के हिस्से और बटन|Partes e botões da barra
+Main bar|Hauptleiste|Barre principale|Ana çubuk|主栏|メインバー|기본 바|Barra principal|Barra principale|Главная панель|मुख्य बार|Barra principal
+Simple bar|Einfache Leiste|Barre simple|Basit çubuk|简单栏|シンプルバー|간단한 바|Barra simple|Barra semplice|Простая панель|सरल बार|Barra simples
+The other monitors show the full bar now.|Die anderen Bildschirme zeigen gerade die volle Leiste.|Les autres écrans affichent la barre complète.|Diğer monitörlerde şu an tam çubuk var.|其他显示器目前显示完整栏。|他のモニターは今フルバーです。|다른 모니터는 지금 전체 바입니다.|Los otros monitores muestran la barra completa.|Gli altri monitor mostrano la barra completa.|На других мониторах сейчас полная панель.|दूसरे मॉनिटर पर अभी पूरा बार है।|Os outros monitores mostram a barra completa.
+Use the simple bar|Einfache nutzen|Utiliser la simple|Basit çubuğu kullan|使用简单栏|シンプルを使う|간단한 바 사용|Usar la simple|Usa la semplice|Включить простую|सरल बार लगाएँ|Usar a simples
+Drag the parts to where they should be, or down to take them off the bar. The eye turns the preview that opens when you point at a part on or off.|Ziehe die Teile an ihren Platz oder nach unten, um sie von der Leiste zu nehmen. Das Auge schaltet die Vorschau beim Zeigen ein oder aus.|Glissez les éléments à leur place, ou vers le bas pour les retirer. L'œil active ou non l'aperçu au survol.|Bölümleri istediğin yere sürükle, çubuktan kaldırmak için aşağı bırak. Göz, üzerine gelince açılan önizlemeyi açar ya da kapatır.|将部件拖到所需位置，或拖到下方以从栏中移除。眼睛图标可开关指向时的预览。|部品を好きな場所へドラッグし、下に置くとバーから外れます。目のアイコンで、指したときのプレビューを切り替えます。|항목을 원하는 곳으로 끌거나 아래로 내려 바에서 빼세요. 눈 아이콘은 가리킬 때 열리는 미리보기를 켜고 끕니다.|Arrastra las partes a su sitio, o hacia abajo para quitarlas. El ojo activa o desactiva la vista previa al señalar.|Trascina le parti dove vuoi, o in basso per toglierle. L'occhio attiva o disattiva l'anteprima al passaggio.|Перетащите части на место или вниз, чтобы убрать их. Глаз включает и выключает просмотр при наведении.|हिस्सों को सही जगह खींचें, या हटाने के लिए नीचे लाएँ। आँख से पूर्वावलोकन चालू या बंद होता है।|Arraste as partes para o lugar certo, ou para baixo para tirá-las. O olho liga ou desliga a prévia ao apontar.
+Not on the bar|Nicht auf der Leiste|Hors de la barre|Çubukta değil|不在栏上|バーにない|바에 없음|Fuera de la barra|Fuori dalla barra|Не на панели|बार पर नहीं|Fora da barra
+On the bar|Auf der Leiste|Sur la barre|Çubukta|在栏上|バーにある|바에 있음|En la barra|Sulla barra|На панели|बार पर|Na barra
+Search and title|Suche und Titel|Recherche et titre|Arama ve başlık|搜索和标题|検索とタイトル|검색과 제목|Buscar y título|Cerca e titolo|Поиск и заголовок|खोज और शीर्षक|Busca e título
+Click a button or drag it.|Taste anklicken oder ziehen.|Cliquez ou glissez un bouton.|Düğmeye tıkla ya da sürükle.|点击或拖动按钮。|ボタンをクリックかドラッグ。|버튼을 클릭하거나 끄세요.|Haz clic o arrastra un botón.|Clicca o trascina un pulsante.|Нажмите или перетащите кнопку.|बटन पर क्लिक करें या खींचें।|Clique ou arraste um botão.
+Another installed font|Andere installierte Schrift|Autre police installée|Yüklü başka bir yazı tipi|其他已安装字体|ほかのインストール済みフォント|설치된 다른 글꼴|Otra fuente instalada|Altro font installato|Другой установленный шрифт|दूसरा इंस्टॉल फ़ॉन्ट|Outra fonte instalada
+Win + mouse wheel changes the workspace|Win + Mausrad wechselt den Arbeitsbereich|Win + molette change d'espace|Win + fare tekerleği çalışma alanını değiştirir|Win + 滚轮切换工作区|Win + ホイールでワークスペース切り替え|Win + 휠로 작업 공간 전환|Win + rueda cambia de espacio|Win + rotellina cambia area di lavoro|Win + колесо меняет рабочий стол|Win + माउस व्हील से कार्यस्थान बदलें|Win + roda muda de área
+Change the workspace|Arbeitsbereich wechseln|Changer d'espace|Çalışma alanını değiştir|切换工作区|ワークスペース切り替え|작업 공간 전환|Cambiar de espacio|Cambia area di lavoro|Сменить рабочий стол|कार्यस्थान बदलें|Mudar de área
+Mouse wheel|Mausrad|Molette|Tekerlek|滚轮|ホイール|휠|Rueda|Rotellina|Колесо|माउस व्हील|Roda
+Smooth window motion|Flüssige Fensterbewegung|Mouvement fluide des fenêtres|Pürüzsüz pencere hareketi|平滑的窗口动画|なめらかなウィンドウの動き|부드러운 창 움직임|Movimiento fluido de ventanas|Movimento fluido delle finestre|Плавное движение окон|विंडो की सहज गति|Movimento suave das janelas
+Motion when rearranging|Bewegung beim Anordnen|Mouvement lors du réagencement|Dizilirken hareket|重新排列时的动画|並べ替えの動き|재배치할 때 움직임|Movimiento al reordenar|Movimento nel riordino|Движение при перестановке|फिर से सजाते समय गति|Movimento ao reorganizar
+Standard|Standard|Standard|Standart|标准|標準|표준|Estándar|Standard|Обычное|मानक|Padrão
+Quick|Schnell|Rapide|Hızlı|快速|速い|빠르게|Rápido|Rapido|Быстрое|तेज़|Rápido
+Smooth|Weich|Doux|Yumuşak|柔和|やわらか|부드럽게|Suave|Morbido|Мягкое|कोमल|Suave
+Slow start|Langsamer Beginn|Début lent|Yavaş başlar|慢速开始|ゆっくり開始|느린 시작|Inicio lento|Inizio lento|Медленное начало|धीमी शुरुआत|Início lento
+Slow end|Langsames Ende|Fin lente|Yavaş biter|慢速结束|ゆっくり終了|느린 끝|Final lento|Fine lenta|Медленный конец|धीमा अंत|Fim lento
+Slow start and end|Beides langsam|Début et fin lents|Yavaş başlar ve biter|慢速开始和结束|開始と終了がゆっくり|느린 시작과 끝|Inicio y final lentos|Inizio e fine lenti|Медленно в начале и конце|शुरू और अंत धीमे|Início e fim lentos
+Even|Gleichmäßig|Régulier|Düz|匀速|一定|일정하게|Constante|Costante|Равномерное|एक समान|Constante
+Springy|Federnd|Élastique|Yaylı|弹性|バネ|탄력 있게|Elástico|Elastico|Пружинное|स्प्रिंग जैसा|Elástico
+Border thickness|Rahmenstärke|Épaisseur de la bordure|Kenarlık kalınlığı|边框粗细|枠の太さ|테두리 두께|Grosor del borde|Spessore del bordo|Толщина рамки|बॉर्डर की मोटाई|Espessura da borda
+Thin|Dünn|Fine|İnce|细|細い|얇게|Fino|Sottile|Тонкая|पतला|Fina
+Thick|Dick|Épaisse|Kalın|粗|太い|두껍게|Grueso|Spesso|Толстая|मोटा|Grossa
+Thickness of the thick border (px)|Stärke des dicken Rahmens (px)|Épaisseur de la bordure épaisse (px)|Kalın kenarlığın genişliği (px)|粗边框宽度 (px)|太い枠の幅 (px)|두꺼운 테두리 너비 (px)|Ancho del borde grueso (px)|Spessore del bordo spesso (px)|Ширина толстой рамки (px)|मोटे बॉर्डर की चौड़ाई (px)|Largura da borda grossa (px)
+Which apps are games|Welche Apps Spiele sind|Quelles applis sont des jeux|Hangi uygulamalar oyun|哪些应用是游戏|どのアプリがゲームか|게임으로 볼 앱|Qué apps son juegos|Quali app sono giochi|Какие приложения — игры|कौन से ऐप गेम हैं|Quais apps são jogos
+App|App|Appli|Uygulama|应用|アプリ|앱|App|App|Программа|ऐप|App
+Game|Spiel|Jeu|Oyun|游戏|ゲーム|게임|Juego|Gioco|Игра|गेम|Jogo
+chosen by you|von dir gewählt|choisi par vous|sen seçtin|由你选择|あなたが選択|직접 선택함|elegido por ti|scelto da te|выбрано вами|आपने चुना|escolhido por você
+found by itself|selbst erkannt|détecté tout seul|kendiliğinden bulundu|自动识别|自動で検出|자동으로 찾음|detectado solo|trovato da solo|найдено само|अपने आप मिला|detectado sozinho
+Open an app or a game and it shows up here. Each program counts on its own: a launcher can be arranged while its game is left alone.|Öffne eine App oder ein Spiel, dann erscheint es hier. Jedes Programm zählt für sich: Ein Launcher kann angeordnet werden, während sein Spiel in Ruhe gelassen wird.|Ouvrez une appli ou un jeu et il apparaît ici. Chaque programme compte séparément : un lanceur peut être agencé sans que son jeu soit touché.|Bir uygulama ya da oyun aç, burada görünür. Her program ayrı sayılır: oyunun istemcisi dizilirken oyunun kendisine dokunulmaz.|打开应用或游戏后会显示在这里。每个程序单独计算：启动器可以排列，而游戏本身不受影响。|アプリやゲームを開くとここに出ます。プログラムごとに数えるので、ランチャーは並べてもゲーム自体には触れません。|앱이나 게임을 열면 여기에 나타납니다. 프로그램마다 따로 봅니다. 런처는 정렬해도 게임은 건드리지 않습니다.|Abre una app o un juego y aparecerá aquí. Cada programa cuenta por separado: el lanzador se puede organizar sin tocar su juego.|Apri un'app o un gioco e comparirà qui. Ogni programma conta da sé: un launcher può essere disposto senza toccare il suo gioco.|Откройте приложение или игру, и они появятся здесь. Каждая программа считается отдельно: лаунчер можно расставлять, не трогая саму игру.|कोई ऐप या गेम खोलें, वह यहाँ दिखेगा। हर प्रोग्राम अलग गिना जाता है: लॉन्चर सजाया जा सकता है जबकि गेम को न छेड़ा जाए।|Abra um app ou jogo e ele aparece aqui. Cada programa conta à parte: o launcher pode ser organizado sem mexer no jogo.
+Fonts: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).|Schriften: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).|Polices : Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).|Yazı tipleri: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).|字体：Google Sans、Inter、Nunito、JetBrains Mono（SIL Open Font License 1.1）。|フォント: Google Sans、Inter、Nunito、JetBrains Mono (SIL Open Font License 1.1)。|글꼴: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).|Fuentes: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).|Font: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).|Шрифты: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).|फ़ॉन्ट: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).|Fontes: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).
+Touchpad|Touchpad|Pavé tactile|Touchpad|触摸板|タッチパッド|터치패드|Panel táctil|Touchpad|Тачпад|टचपैड|Touchpad
+Swipes with three and four fingers.|Wischen mit drei und vier Fingern.|Glissements à trois et quatre doigts.|Üç ve dört parmakla kaydırma.|三指和四指滑动。|3 本指と 4 本指のスワイプ。|세 손가락과 네 손가락 밀기.|Deslizar con tres y cuatro dedos.|Scorrimenti con tre e quattro dita.|Жесты тремя и четырьмя пальцами.|तीन और चार उँगलियों से स्वाइप।|Deslizar com três e quatro dedos.
+Touchpad gestures|Touchpad-Gesten|Gestes du pavé tactile|Touchpad hareketleri|触摸板手势|タッチパッドのジェスチャ|터치패드 제스처|Gestos del panel táctil|Gesti del touchpad|Жесты тачпада|टचपैड जेस्चर|Gestos do touchpad
+Reverse left and right|Links und rechts vertauschen|Inverser gauche et droite|Sağı ve solu ters çevir|左右反转|左右を反転|좌우 반전|Invertir izquierda y derecha|Inverti sinistra e destra|Поменять лево и право|बायाँ-दायाँ उलटें|Inverter esquerda e direita
+Turn off Windows' own swipes for these fingers|Windows' eigene Gesten dafür ausschalten|Désactiver les gestes de Windows pour ces doigts|Windows'un kendi hareketlerini bu parmaklar için kapat|关闭 Windows 自带的相应手势|同じ指数の Windows のジェスチャを切る|같은 손가락의 Windows 제스처 끄기|Desactivar los gestos de Windows para esos dedos|Disattiva i gesti di Windows per queste dita|Отключить такие жесты Windows|इन उँगलियों के Windows जेस्चर बंद करें|Desligar os gestos do Windows para esses dedos
+No precision touchpad was found on this computer.|Auf diesem Computer wurde kein Präzisionstouchpad gefunden.|Aucun pavé tactile de précision trouvé.|Bu bilgisayarda hassas touchpad bulunamadı.|未在此电脑上找到精确式触摸板。|高精度タッチパッドが見つかりません。|이 컴퓨터에 정밀 터치패드가 없습니다.|No se encontró un panel táctil de precisión.|Nessun touchpad di precisione trovato.|Точный тачпад не найден.|इस कंप्यूटर पर प्रिसिशन टचपैड नहीं मिला।|Nenhum touchpad de precisão encontrado.
+If Windows still answers a swipe as well, set it to "Nothing" in its touchpad settings.|Reagiert Windows auch noch, stelle die Geste in dessen Touchpad-Einstellungen auf „Nichts“.|Si Windows réagit encore, réglez ce geste sur « Rien » dans ses paramètres.|Windows da tepki vermeye devam ederse o hareketi touchpad ayarlarından "Hiçbir şey" yap.|如果 Windows 仍有反应，请在其触摸板设置中设为“无”。|Windows も反応する場合は、その設定で「なし」にしてください。|Windows도 반응하면 터치패드 설정에서 "없음"으로 바꾸세요.|Si Windows también responde, pon ese gesto en «Nada» en su configuración.|Se risponde anche Windows, imposta quel gesto su "Nessuna azione".|Если Windows тоже реагирует, выберите для жеста «Ничего» в её параметрах.|Windows भी प्रतिक्रिया दे तो उसकी टचपैड सेटिंग में "कुछ नहीं" चुनें।|Se o Windows ainda responder, escolha "Nada" nas configurações dele.
+Windows' touchpad settings|Touchpad-Einstellungen|Paramètres du pavé tactile|Windows touchpad ayarları|Windows 触摸板设置|Windows のタッチパッド設定|Windows 터치패드 설정|Panel táctil en Windows|Impostazioni touchpad|Параметры тачпада|Windows टचपैड सेटिंग|Touchpad no Windows
+Three fingers|Drei Finger|Trois doigts|Üç parmak|三指|3 本指|세 손가락|Tres dedos|Tre dita|Три пальца|तीन उँगलियाँ|Três dedos
+Four fingers|Vier Finger|Quatre doigts|Dört parmak|四指|4 本指|네 손가락|Cuatro dedos|Quattro dita|Четыре пальца|चार उँगलियाँ|Quatro dedos
+Left and right|Links und rechts|Gauche et droite|Sola ve sağa|左右|左右|좌우|Izquierda y derecha|Sinistra e destra|Влево и вправо|बाएँ और दाएँ|Esquerda e direita
+Up from below|Nach oben|Vers le haut|Aşağıdan yukarı|向上|上へ|위로|Hacia arriba|Verso l'alto|Вверх|नीचे से ऊपर|Para cima
+Down from above|Nach unten|Vers le bas|Yukarıdan aşağı|向下|下へ|아래로|Hacia abajo|Verso il basso|Вниз|ऊपर से नीचे|Para baixo
+Workspaces panel|Arbeitsbereiche|Panneau des espaces|Çalışma alanları paneli|工作区面板|ワークスペース画面|작업 공간 패널|Panel de espacios|Pannello aree di lavoro|Панель рабочих столов|कार्यस्थान पैनल|Painel de áreas
+Notification panel|Mitteilungen|Panneau de notifications|Bildirim paneli|通知面板|通知パネル|알림 패널|Panel de avisos|Pannello notifiche|Панель уведомлений|सूचना पैनल|Painel de notificações
+Add monitor|Monitor hinzufügen|Ajouter un écran|Monitör ekle|添加显示器|モニターを追加|모니터 추가|Añadir monitor|Aggiungi monitor|Добавить монитор|मॉनिटर जोड़ें|Adicionar monitor
++ gives a monitor the next free workspace. Drag a number to another monitor to move it there.|+ gibt einem Monitor den nächsten freien Arbeitsbereich. Ziehe eine Zahl auf einen anderen Monitor, um sie zu verschieben.|+ donne à un écran le prochain espace libre. Glissez un numéro vers un autre écran pour l'y déplacer.|+ monitöre sıradaki boş çalışma alanını ekler. Bir numarayı başka monitöre sürükleyerek oraya taşı.|+ 为显示器添加下一个空闲工作区。将数字拖到另一显示器即可移动。|+ で次の空き番号を追加します。番号を別のモニターへドラッグすると移動します。|+를 누르면 다음 빈 작업 공간이 추가됩니다. 번호를 다른 모니터로 끌면 옮겨집니다.|+ añade el siguiente espacio libre. Arrastra un número a otro monitor para moverlo.|+ aggiunge la prossima area libera. Trascina un numero su un altro monitor per spostarlo.|+ добавляет следующий свободный стол. Перетащите номер на другой монитор, чтобы перенести его.|+ मॉनिटर को अगला खाली कार्यस्थान देता है। नंबर को दूसरे मॉनिटर पर खींचकर ले जाएँ।|+ dá ao monitor a próxima área livre. Arraste um número para outro monitor para movê-lo.
+Right-click menus|Kontextmenüs|Menus contextuels|Sağ tık menüleri|右键菜单|右クリックメニュー|오른쪽 클릭 메뉴|Menús contextuales|Menu contestuali|Контекстные меню|राइट-क्लिक मेनू|Menus de contexto
+Slide and fade when they open|Beim Öffnen gleiten und einblenden|Glisser et apparaître à l'ouverture|Açılırken kayarak belirsin|打开时滑动并淡入|開くときにスライドとフェード|열릴 때 밀려 나오며 나타남|Deslizar y aparecer al abrirse|Scorrono e appaiono in apertura|Плавно выезжать при открытии|खुलते समय सरकें और उभरें|Deslizar e surgir ao abrir
+Lock keys|Feststelltasten|Touches de verrouillage|Kilit tuşları|锁定键|ロックキー|잠금 키|Teclas de bloqueo|Tasti di blocco|Клавиши Lock|लॉक कुंजियाँ|Teclas de bloqueio
+Show Caps, Num and Scroll Lock when they change|Caps, Num und Scroll Lock beim Umschalten anzeigen|Afficher Verr. Maj, Num et Défil au changement|Caps, Num ve Scroll Lock değişince göster|切换 Caps、Num、Scroll Lock 时显示|Caps/Num/Scroll Lock の切り替えを表示|Caps, Num, Scroll Lock 변경 시 표시|Mostrar Bloq Mayús, Num y Despl al cambiar|Mostra Bloc Maiusc, Num e Scorr al cambio|Показывать Caps, Num и Scroll Lock|Caps, Num, Scroll Lock बदलने पर दिखाएँ|Mostrar Caps, Num e Scroll Lock ao mudar
+Hold to move a window|Halten: Fenster verschieben|Maintenir : déplacer une fenêtre|Basılı tut: pencereyi taşı|按住移动窗口|押している間、移動|누르고 있으면 창 이동|Mantener: mover una ventana|Tieni premuto: sposta finestra|Удерживать: двигать окно|दबाए रखें: विंडो खिसकाएँ|Segurar: mover uma janela
+Hold to resize a window|Halten: Größe ändern|Maintenir : redimensionner|Basılı tut: boyutlandır|按住调整窗口大小|押している間、サイズ変更|누르고 있으면 크기 조절|Mantener: cambiar tamaño|Tieni premuto: ridimensiona|Удерживать: менять размер|दबाए रखें: आकार बदलें|Segurar: redimensionar
+Hold the keys and move the pointer, no mouse button is needed. While a program running as administrator is in front, Windows passes no keys to the shell.|Tasten halten und den Zeiger bewegen, ohne Maustaste. Ist ein Programm mit Administratorrechten vorn, gibt Windows keine Tasten an die Shell weiter.|Maintenez les touches et déplacez le pointeur, sans bouton de souris. Si un programme lancé en administrateur est au premier plan, Windows ne transmet pas les touches au shell.|Tuşları basılı tutup imleci hareket ettir, fare tuşu gerekmez. Yönetici olarak çalışan bir program öndeyken Windows tuşları kabuğa iletmez.|按住按键并移动指针，无需鼠标按键。以管理员身份运行的程序在前台时，Windows 不会把按键传给外壳。|キーを押したままポインターを動かします。マウスボタンは不要です。管理者として実行中のプログラムが前面にある間、Windows はキーをシェルに渡しません。|키를 누른 채 포인터를 움직이면 됩니다. 마우스 버튼은 필요 없습니다. 관리자 권한 프로그램이 앞에 있으면 Windows가 키를 셸에 전달하지 않습니다.|Mantén las teclas y mueve el puntero, sin botón del ratón. Si hay delante un programa ejecutado como administrador, Windows no pasa las teclas al shell.|Tieni premuti i tasti e muovi il puntatore, senza pulsanti del mouse. Se davanti c'è un programma avviato come amministratore, Windows non passa i tasti alla shell.|Удерживайте клавиши и двигайте указатель, кнопка мыши не нужна. Пока впереди программа, запущенная от администратора, Windows не передаёт клавиши оболочке.|कुंजियाँ दबाए रखें और पॉइंटर चलाएँ, माउस बटन की ज़रूरत नहीं। जब व्यवस्थापक के रूप में चल रहा प्रोग्राम आगे हो, Windows शेल को कुंजियाँ नहीं देता।|Segure as teclas e mova o ponteiro, sem botão do mouse. Com um programa executado como administrador na frente, o Windows não passa as teclas ao shell.)TR";
 const wchar_t* Tr(const wchar_t* english) {
     int lang = g_lang;
     if (!lang || !english || !*english) return english;
@@ -3827,6 +4011,2479 @@ void SnapAnim(uint64_t key, float v) { g_anims[key] = {v, v, NowMs(), 0, kStanda
 // Graphics devices, fonts, text
 // ============================================================================
 
+#if PEBBLE_SHELL
+// Text fonts to choose from, as WOFF2 with Latin, Turkish and Cyrillic letters (from Google Fonts). SIL Open Font License 1.1,
+// https://openfontlicense.org. Copyright 2025 The Google Sans Project Authors, 2020 The Inter Project Authors, 2014 The Nunito
+// Project Authors, 2020 The JetBrains Mono Project Authors.
+static const char kTextFont0[] =
+    "d09GMgABAAAAAM/MABUAAAACHVgAAM9WAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGYQIGoM9G4LNRhymMD9IVkFSh0oGYD9TVEFUgRQnGgCJOi88EQgKguJo"
+    "gpwtC40CADCCljIBNgIkA5oABCAFhxoHIAwHWyryce0AqjA9AACs+nvILCRptT+sysA5af2hTFVVVa8Jwd2rdgAIP/3iV7/53R/+9Je//eNf//nfXwXG7oZY"
+    "x/V8Qz3w/ubPnnvfAx5VeBQV8UkU0aghz9KwBrHVmNIEQVABFdGPKWhsLc2UH0sMljRsLdUkpDRSGkmXlIatpjz//3Ga3fdFtgwyyE7sJIoz6CQKeZislDJU"
+    "AMgAUIYoJRco07ILlAVygVzIgmdPsqAFF7TgBbX8/f/Prfq5ryiT4HFCCFAkBNFW0d2YS49v+8yqVdT/nJmW8iwr9nfyrMhHnOM6d9FOUTksggsLeWn5/v/v"
+    "1LrXkJ7zrtUMhNq0nRJRWE8vsdI47M5kGaRdlj7HRQ9Q0G7sAJtSt52Aw7K1v/u1Hz87PG3qvy5XSbuEihFDRIIccNzBwcEdxwUOkpTEibZNKukaqKey7u9X"
+    "ZknF5p02c6uEWUVnNZt52PA0p//GQos2BSJNLiF+URInJne5CHGSoFJDpe2c1rf+qlBxKgZV46+b15l4bSaVH/D0/0/SLr1Gu+sUTKq1QxGh0MhLq32wtmd/"
+    "ovbEz9m82SVUg1qoJNQM6iJpe2ZSMcmJ5SrhyNUU/GN/h2dnz6CXMIVV2/oAsLv7IDBYl2XbHux44OAE6mkP/02z7885hSRVSSqViC0Zm5J0Zzi5BPC7u+89"
+    "H8mTTB7z1/LX7hfBJRgnGafBdrfbQCIu+vl3s/5ciTkkIUAIeEXHuzOsSme8653dfSJenph9qfmM14e0lBAgEIF/b7MvgH8AoTuAJYkK7q6N//+2qnQz6k4O"
+    "5GJu7Uq9AgI/GkRkAhk+5vwf8b+yXv6p7cyuaVVFwwLnYudilSA+RfyMiMyCBhYg16aIS8yeDI/AliVXllM11kjWWKZsmWu4Ovr/VfVdAUKyKbr16etPKX3Y"
+    "VB3+Tqe0KWsyTOR9D6CJB4gxSMo2IVkO6Qq5ktYvspOgUDZY7AO32ii371qn9NbGbLWPU7Zka2XLyTAuORnz8zq1Vc8/v3JcANQRDoutwHzJdDfsOMr/fyuV"
+    "vlQF2AUGWSXrOzngpNMBgp1Dt8fk9hA3wu3ardsBD+t4P19T86pnrxxpSwsASonOUQFPAHzbnqT3R1b0ZfyTpPGfxa+gFByFdhTQSE4qGRZYRauEVtEu2l+2"
+    "G4+DE1Y5UIS7vegUnSKegA8ngsOVD7drj72Nvj639G72/vG+kzAsTdNnGiMV8UyNK0VhxFR65P03ov/fU97M+//vMOsZ61ljJRlJRkaSJOlnHOf2N6Y+z9m1"
+    "vdbShCDRV0KQKI4aYtOx8+8vw2XLPbxbJ1Zx6FE0QebwvCP7Pedi6+sLNhzJiCOZ8Pg8Qq5ssdbN/ntZas+A3ePkNa/Pe7Gpl7heTAnBWBayENIwGoSSvf5/"
+    "FwgIf6OmK7j488rz8lWfV15aptr8sqKgdk+eV16izQWFc4NaXVhRPFV3F00rD6q4qLxwuvKL5pQHNaq4ML9c+dOLS8vVa3pZQVDtS/JmBJRUkldRxpnSktIg"
+    "388onxfk3dlTy4o5WFFYEqS6ojhvKmsrSkuC3KlyvIAPLyA3Cv2XptvxAj682/s9bT/ev29q2P3uRx//77fUrZXz8f97ROmtnR//n6OKaXX4Of+bwxWS0MSh"
+    "EwJE4d9dveU48t38Jl9g6Lexyxm8dk/Jl3K+Yq95wO10U3M2wQPOpfUSVt56ML3Ys1X+5v9WMrM97uYPmXTcSn3zf44zot3p435MdmvNl/53K5mmFbf2X0NS"
+    "KdzvuXr47/h/jPAW/kUqn1FaBlscvgDica+nhWTQhP1fv+0jVDIlqswmMGZLY+6L+pOFIa7IF2rs4mhAhIebLfiIifCv98JuqykeURxZupljd2+QgnjMj5Iz"
+    "R9dBGHuAu9AU/Vbj46E/NfHcLxVRibiLXeb8Hs5j/ZFM0YpGilVbOKZ2an9MHdRxH2XpWqQu6vnW7a3sbl8N7OZoUHeohnVH6JbubSroTlFRd6qmdUtV1p2l"
+    "hd0lWtJdrpXdNVrbvV/3P/kRPXLMZtmsY04TJ+GY08PpwctA1/6eRdEil79Dausafms8feHK3//J44v1N22e2iIt/arM9h07XRPM/vNZf/r/uZ8Bn8apnpY5"
+    "uSMmKPspRtZkan5hWZHinmXEIXUyrqBwbp7inuhL3aLCGeXKfq4fx6VW6rOnlXPp6ea/t+awZ7xDY4dLp/kRWnn8SV9yH6fUz/kM7p9Xyp/3/tvQyuNP/aZL"
+    "FXmlJbxY8ez3L5lozrg4b6qyPwHWX8S9fcuEQgjPI+7GnbjFw+KKh78+tEZDbhoUALZh/xmGvqMw4rHVS2TB1NkVVP2OSsxEMSa9+xunF5aXUYUx776yZMbk"
+    "EoYNcv76OEQRLzXCcd7bYW1v20OuZzv8l2f4tr68dWfsqdjNMb9Hn4reHD2M7E+r1ONtjDhyNoUaIVRNSj6epSv6++sX+xZAROiFUUcjN0d84VlqXuLz1YMX"
+    "h2PagOz7pk90mAgicf/YQ79rb+gUhC7z5u3zpUO/q+bj7c9o7/d1Ydsad19g2yN0NMSO0LsfnTDx1A5LWqX4ab7y8cqG2QF78ZvsZXuZBMOwBXsrEZ9sW+wA"
+    "Pnx4ytp3gMI+v5W7y7bJTVE9gZW7Yz02nBz7NH4oGU6Hau21b8CdCT1vPjKh+rD2UUZ4J2B09/7I7nK/wo/JG3OxkIZzSvUqQnXW2TG7R+hCWro9wYOsNF9m"
+    "qPHJt8GI6wWhxuqcMlbV5uv/AUS0qrVVX6pRx3VCJ3VO522lrbLVtgajrdZrPVHaqI0kapM24dcTeoImelJPkqBqVROvLdpCnN7Ve5jqVIfpY32Mq8/1OTH6"
+    "Ul/iVb3qidUxHUP6ST8h/aJfkP7QHyTpT/2FT41qxNFxHcejEzqBo5M6iUendIowndZpwnVGZwjTWZ0lXOd0ngjral2Jtl7Wi0i72+7BbIEtwGyhLcS1JbYE"
+    "2TJbhmyFrUC20lbi2CpbhcdW22ocW2Nr8GCEq1rVeLRVW3H1pb7EdFzHkU7qJNI5ncexVbYK2RpbgxC113HivlfX7wQJJyX3M9bSzXqkld6JxqW554YubKq9"
+    "p3RIP1qtN4WdaS+oV4yd1R+rYWNcJ59CrKxxdaEmw/rajDXo8fnerk1DYspfq+q2U/Vnjm2qDdVbMWp+sqVZfapq/cOGM6quTVTUt5bSnVuYVxax2qhNtr/5"
+    "trKlLTx421yvP/WX3W331OYW2miDNuBvK0hGEsVXIBL3S9Au7SJWu7Ubfqp92odP+7Ufrw7owNtBD+kQETqsw0Tqdb2O6S29jTUdxCH8ZE1Yu4lHx11yzb/L"
+    "UdbSAoRZb+uNx/pZPzzWSuIuXJYWwqAXebRZmw1rnORtmSRs5CDJc3lHmZfocQ0hTMw6ukLLWQhPaz46Ve+88fGKM7qfT/ivysbH1+L0Ov/jEDGq0UF9oh/V"
+    "oJ/1q37T79bF+tliW2rLMaLZi8JoRhH5XxyuZ/QMpuf0HB46kUOkHjD2gkh80wPGNCsuWTeQMQorze/UqxrV4OigDuLqE32CV7/qd2RdrAtGkVwRH8f9Y2MT"
+    "rthzyYJt2+SCX4MLZ7/80IXHnvWdrs3WG/JovQ7rtM5a1/4ipSert1+WV3u1F0dv6A0cvaN3cMTiZKbGUz+cX09mn/utfQvPse/t+xogJ/9kNTqUcfWqk5un"
+    "iKQFeOlLNzqR8fNBhFdPqNo8Fmtxloi0gYqLpCdCFx6NQRZHgUzanzWyICzTK81E8bPscdLfpz0p72e2x/YhqybhbaBtvvfQLDm/5gIidZCDSvd6n8Kx83bR"
+    "Lj/HjhNzgqcrD5WnS2Q3FubGTfiIQdNiZ3fyouQ/pO5XI7xOR6eTk+UEnS5ON+R07CxY5kKKsWGkm+dpIpl9rdG9SMjp/i1ldJxJLpL/yqicHk65KZP9qiJy"
+    "mAu+NOk7gccow21sxdufW3icVCfNCTjpTmvk+DGy7CbQRjk4ExjLScWzhXKlp5REKCcbocXg7eKs6vhsym0fppaR9Os/e8TqBcUMq8nJHVjS986WqU29XX2S"
+    "k6G/vg5+2KZ0SswigVyI+3cECzA3TfObtz/GDEFwZwARS8PmFJJhTomyFjp9v1C3LgvENoQh2BEX3/fs1oS4LpgaPA+ie9a66FJMIgKH67JwOOVDCre63fvh"
+    "hcdtG9ZVmaQjzPlxzCIPF0+v6xs+vNAtsz3xCOpzKW8VmdsvO1S37rGYaQkK6ayvILT8IbcV29O3Hw9qse4RasyDcRhgdc4CSBfcTRo7M5ezglrGDp6X8+aG"
+    "dVWi3JZnvl/n2/pYLvBNdLDiM8ZLuoKz66rwVOwe+iRYkyOZhvaoe57GFWlbu6xRn+Z1lt0pCUwmqugCk2Gp2BDLzT70fBks4d2Nl4gtYxAm2oo1ln/HPUsD"
+    "jqb1MV2GTIU5L1oaS1SI4eWsqcMl6FiMnfLVmkN+tH2NFsVhDWrzKdqt5Jiw4de0te8kM40wiCXw+58hu1VMUeJ2MMzEWNcweNG4Kqg70mtIPZjbPA5j5yYH"
+    "jkEmNtneqnbnLKjHrJ03W1eqaSl4ldg4eJG5vXYXcG48PGNdgEM1dHKysh3fXcODE9ullpOGu+tF0sE20HamvS6TnPJWUTvwcjKFldd+VNSgwRjSyAFzo+XO"
+    "oX7rDIXdzBib1uWtSdrD2YeX1Cbp2vUfHHXhdiluhYp6uWAHjYIz1mGeBY6bgkuC3SGt0y0Zt4G/N+BS02e6VMjNq4bTWI/1KpzOCXdcu86M3lruunadTTcK"
+    "c1Y6mO127A5b1SB9a7ZvdVt4nbrmgcfytpqUranCYQz/oUNVeYk+L+pWmsAvMaxTV15Hmqypez5EgzqcsjetaJii8Fii55mTbwQhpZZqPBNPq/JhER9r/Efl"
+    "u9Bfp3Py12zpk3M/Ce4bPtcLeOI2xuKttDCpfJjUAk5WryHrOKWivs05HBeM1VybNY21K/oDMR3UeEk4fbSlcWawW/JrdejvGhRglTgaNtSenpv0WErtkxUw"
+    "eKlor+r53/f2mT7XF/pS9dOaof6YfUn9waWndFpndHb+9nl0UZeti3UdriYTnbw2IZuP1DJvNCOJ5GqiicfBj58OJJFEB9LJwKEDnUggi2tJoDOdSaALXelE"
+    "H/rQg0GMxmEc43C4jTyak08JYZRSSk/KmEELZjKTXsyigmjmUMlV3MUSXJaxHrGBDUSwkScR29mOj6epIYmd7CSJXeyiPXvYQ3v+x8qf2scRjjCA5zmKj1d5"
+    "7/Z/we/zPgOpow7xIZ/g41PqacLXfE88P/AH4fzJn0TxF40EOM5xruMEp4niDOfJ5IrCiVCEfMQrWtG0UoIS6KxkJdNaKUqhqdKURjO1Uisi1VqtiVQbtSFO"
+    "GWpLqjKVSVe1UzvS1V7tSVGWsohTUEGaqau6Eqke6kFv9VRPuquXehGnbGXTTX3Uhzj1VV86aoAGkqUc5XCNBmkQkcpVLl00WINppSEaQqSGaRhtNFzDuVYj"
+    "NBrTGI0hW2M1Hq8maALJul7X004TdTOmW3QLLXWrbsN0u27Hqzs0CVOe8vAqX/kkarIKiFWhCvFqiqaQoSIVkaZilWAqVSmJKlMZphmaQUvN1ExMszSLPipX"
+    "OV7N1myCmqM55Giu5tJflarENE/z6Ke7dQ+mKs0nVvdqIV4t0RK8WqqlJGuZljFIy7WSGK3WavpqjdZiuk/34dX9eogYrdM6EvWwHiZGj+pRTI/pMa7Vu3oP"
+    "/7yA/FNoajt/prazA/jJP1umtlPlZ7d14h2KZ0baxG66ycxy/TN9Ztns+6Ux+kJfTMARRrEzSnL0NohHVGi2bQwQjgiEI2JxpC7qIj5d1mV8E0/yTPSmoqcd"
+    "fCYet7bJSUfHvf8HyfO1+ywRBJqX0F4Ym5J3960PzY3C6018dw101qi475/C7nIF8Xb4wBtqssE9j3Os25snotMb7AOMMgakJce46rvuhysMnfaRQvsoOesw"
+    "dFZqz773aK3DfSTykvzfDb+8SPXU3VqmR7VeW/Wx9bCe1lfdMCIoMSCKEQ7DWOQAJfMswimRSWHk5VCKYE8yrkQSGUuS8SPFsSGFs96wmfiO9BCJxTaJdCPd"
+    "CD+x1VAkJoKxuJbW0TqotJE2QmUcSJvq6RAdQg0xSzJ7hpDoNsjHA1TNAAhTovWjDjoUBKAgQJGmT5F2T9G2DoEEzQf5mjsUBKD0AzfypPu2Em2mzQzh0ENs"
+    "R7IKhERd14qS29Og96npyoNh4k+M8L/jutuTq1GLKXCHTq35iATuaX4wDs+x9ZWt2bhfVzkjG1AO7P3pnBwMxjHtVw2315iz7a9KZ80SOHu6NZWUeQomP8MI"
+    "fMeaJWN3Twyy36tBmmd45ay4J7BrjXnO2RnOaCl57iV49l516thpzGuihFUoGiDJnzl1o6iqM/asIUuZ9QRqLiU0cWEG50j6OM9uChVC2+ie56K5ToXBUMrW"
+    "WjaArSYKmUXk56L6CDIs07e2mPuUFhcrayaDwF+n/Utq1PDSNNDP6FSp0eNLay3jNhiiqxShpudA29Ppftk1G3Huxe02pWwr9EnW1Bqp4R80Xzz2qkUpBGWc"
+    "fqZhpUUVYkp3fvPRObs8I8+5hN3F3ym1pf2afUNnPmbKl1sLrsjfxcPeaopKz8qhHGw1y/ntxvI88dyKiTNHTxeeS2vVbiuKZ4xGC2GllhauHOuSK1lvDdxY"
+    "ztiulDv1MoMKTrLLrUwuuDyNZ03rtoxadT5zDXkpvtUUnHJqAjWuc0kLi+OVpkOteoCUsaWkeBhdaZKpmDRmNagRN+Jpq0RQxlalQ26XEUdA3dQzJavRU3DA"
+    "Y2xHxWl5isi7vf00KvKNx5lcCvlUvOWhc6987TU4L+1LcdZ18GmX6VZJK9J8bPXBOQ3hC+VJxmVW/0Mn3wqFYvWLpVzwryjfObjQV5Y9NPIfzm9FdYatUuu8"
+    "qQF1dltTepxQL4n1fL49apdtnWzhoxlvd4W81MNJY5KF3gN3z/7YERzkpaM01HvkW1TWbMSW9sQV/ZiFLDT2iKINeEl3TfuQj1s7GVuBzjpCTHAc2Rr3krzX"
+    "CtBNVxl327473zx203BfYV665WJY4+USlzXpKaU2vGvV7L8N9r6f8Zdp+eNTMYw5DOdvhTwsNM+FgBVjCHnKrlGu78Uhs+le5KCgD5P/S57G0whCKzOp4QW8"
+    "hJA+ZnEUv8C70PE+PoChiVmcwln8HyPwDb7DrJdj/XbnEiOGeSSTjPnkIRULqJOWo5NW0iqsmJ0dfBWto01YTVtoJzbQHtqLbdRDvdihvbjkGBi2QsvzLQvY"
+    "i72QFD1t+Wd+GA9DwiN4BGPwKB6DpPHZpOAMzkCC0mcyjGfwDCT8FNb7IDWZwgt4EdIr1SYVvIzXIKVF47U/beXTfoAPIEGZ9OMszkJSAFEA4EEcE+GBAZkC"
+    "k8UejDupE1X6mvhwtEFEJF4fj8VFiAhBhYjaeDQeisfQDnFyJK2m1fCVhSbNNTHuYjWt19rQ2Bnnj1NNm2gTRtFm0t1MqrSdtsOnvlks0i7aBR/tpt3IvIyN"
+    "xJkoIjT5xWyTXjpIB+Gbj1LHS9qI6XEgwosQeV/btsNHqhwMhzap0Yf0IWrmqUigBSOo9Vo8gghSUGeDJCagCTrqoKMOo5HGaKSpUVuDYWQuuKHmF8uRZKGR"
+    "NoulxBV8BBGk4HQWOuqgX1InRIUolt3QQrJH7BUPIYB7cS9wyk/GcAZPIlSTCCEEDQkwsCianUU1SeGFggiSUFr6z4hvwPAtvkUM3+E7sBqGBm+kJUq2rV7E"
+    "SCUVXiLDEwlbz0WYzqMLINMZIvyQovB+F4PoEroUEl32BoqErVeB6Gq6GgKpEYQMHwTEI/rt3AyRbqFbQHQr3QqRbqPbQHQ73QGV5hFly6FSG0ESDNXQGR4I"
+    "IHi6Mm2BCB88SnipYDLbT14tyMgLCVXwRMIrHoNIx+k4LKQTdAIinaRTUIkMIoHC+cl6h818JSHPTkB6lwPus0sH9SDaBWpxoetbc5cWuX1h7Z4TcP87sxf/"
+    "TytETqhV92PDik9hVot1K15ZKhFzuA0PhnPPpYOxPpm8vNTN5+KRYYBlSKsOqXFxXwgYB7oZQ4Ale7DoOO6BDw/jUcRYrF996wHVc9biFL7H9xhFAgkY3fgp"
+    "3Q6psTmhCc2XmGBog+KWPFpbiulrSWg/itoMayeQwOIqGGnMByKpihNmUoEaZPVFIkNQdTOHEiramHicqto45EmZ/kp/RchADv2aGXgRhPdUglDaCssAZMgk"
+    "t2h4EYSXgmsz1vdgz43lmii/oIRRSURFQjAIEPLV3kHp6XSI4oZS3t5Y1PTXrhL3lcyvuxue3Zd9/d6L5p5hoeo0WXmyRIWmCzH3JsaYDC4aCwfhr5RQh2aY"
+    "aEErOjAGh3Ef7scDeBAP4TE8hWfwHJ7Hy3gFr6GIH8CJSCSJFJoorH6hqEYccl9+z1pB6nAQkcwjr6gjgftIkHOQSCIciUroRFVLHrqAESsHGBhYn92YQp1F"
+    "iXcwcZkEBiMmARcL4OBgJJEEZklk7Px6qI748/+RpHclA5pKbhbto9NXhehRv9rSXV1w6dnClDxHzlwD7mDwWpTgB/NM+NYYub+e3CnHg7CDF84Xchnoq5YX"
+    "uthqwMLKri9McXgcLlNIKU6gF7+WzX0ypy3B8fDxDnV47B8poQWj0YgmtKEdGUzHDMzELMzGHMzFEUpQkmrIoHpK0WWUn9mkVuqgCTSVVtNa2kX3LxU86Pv0"
+    "AX1IH9EAufQVu5xtZdvYDmHiuq5xGmkEhAXEYRAXeUiSF9PU1pmYoIiCt+1PVLuaXpddbIFKvv6CvMKCor0rwqRI+0RSwEMaM1BIKJAsEUjmf/KwfQ8Yz5M8"
+    "DhmPxmhQJoje+/TOFMf96T/06f1nmgMFczEXhCM4Am/3THJc8nXAFFwwmCwVRKAH6+/TB8B61t8qo4/oI6g0QAPwk0suJPqKvoLELmeXw5OxLwSB7WA7wF5V"
+    "LrS4S+nPsNqexHbEYVXpBPo4RSv3b8Rt63NesHJ8wPocWIfB9gf2nvQVBOyrlolV5Z7RF6Ia/A3GwRiqf4eV00Lssj6ffxjX/3hZ4+oOueczf+cpvUfVyvFK"
+    "YiPD8+VYBV5Jy825Mq4u+EVp5maYpIRfYV7OvnnE8Ju3Rme8eivxjaxC+euccr62bnXzAetJv5QCnBI3Vea9cFU/Z8Rx6p+n1Rp3U6mo7PO44VCDNF0bZrS1"
+    "/vtosxmd+lUuzQrrDsMEVqGnmnpoietrWJ/DsAop822YvwLK4m68k1iNX6xueTbvsXLnhZFX0FU6F2H/2YqH8PJ8KI1JbspbOS3lGn/qHMMWlcN3wodPWdWP"
+    "aaVov4bVzR9KzF37GchuSKwOE55IUcOaZzC+Z59XvEZW5OWsqJc2152y28hDzq+8zio+Fyjp8RwqK0vk/WLZKsxRG7ht7BvKnU4RjuVEhHPQSbm2OqtpkDaS"
+    "/ixt47wtK1lP7qlyTbA83HLAKmCw4nDGKOvQWeRZ9YHG9TSBi0PgK9XZ17/wMjJOshg3vaR5bUyaP+tVhYpKGEmP61+G0+KVK+ZCvRUFhXUP8up5ld0qq/Lr"
+    "IRhVmBTQ1nBV5a7lC0pU6DFEqBC1wY1Sj1eKkiI1vNt4eN4LoTThy7cVfbFEu2YU4uvkND/Vc6xy5ttdtHL85cS1Eo6tTuWGfM6+0lCt7nJY9zhGdi5US2CS"
+    "OHZNp7XzmpNeL0Pupurgm8ixOcI11IDzBpXkoaHNiNoP8+lV5VfmKTWsUVKIlQ1Ko0ngcpCMqfKSQ7m+NaWVo435knmjnktpJuzza6Lmr3Dtfo3TPmU9BeXa"
+    "KLybdrKFhnG6HuV4ZctFKhblXsArWVE+7u1kOdZJhunrv+o0K/JdY9ddjkJ5G9qrMUO1Z3G9diYtk/zaytEZ3KGQe+2dJG1Mwdk5DUw4PNrUtTllgJ5+E5VC"
+    "H1wZjXuZrA5cufYR8ZxJN8r7W7l+N6GiCCNBtIvQuZtWGutHgwJvXi2w6nOq0Gp2W59/wRil4qqq+DtdM6vI9YnCSF6tK/QhVYU+gsHyQKcY5EJqLX6Nv/x3"
+    "Ye28n0K7xGrs4s+sJ2sl6I/JfzWt6zGudpat/rXdrMjzVnfrZn1ItrVTDBP2+YZ5yF+c53ua7lAV5bvq47ILRau7d5JSsCq/+ioor/yVYZf6DD2gtihA8lQ+"
+    "Ldl73FOSOQhLKYSF/JrWq+rpqSJFVD+Fwx4/lcbW6udlVH3phLn0wmIbnLFQf0kpTD1T6H7xFf44a+VwBsVjfq9yJINp/W3Ox1ZCK/WLutqZjJDyZcp/oZgj"
+    "4ZyuVxYCha23dgazTChlJjX3zD/BxkGcBsc/KagT2HtnuNPja8573Ca5XCv1FdrWhXDfchQvo53BO16DEgZ+52Pab6VT5G6i21f71XozX1F3ab3exixzwiGu"
+    "CCucKrElZdV7sjlW4vAWrPExp21a6rq+M9bVAkH/iNR7gYxXyf2+aJhpXa8WyihVROv2XoHAY9YYUspYV+YjFxpfBS+fMeih/v/qWPV68WwF9i4ZfBSg6kup"
+    "lurgJ4S1P84gDadGaNRMzYhTC7WgitqoHdWUofFI0mSagnqaRhYaOlP6raxD20nbIuFrEwVoRwRtj/nYcQShKRH+pgpCCGEcYgiAUlSisZQCmvA9Hg8FDUDD"
+    "+zFomA7St6wKIxtB7LU8BcJFP4zvHlB0awvrPsjwNQXUIixXPpVo6v6N8GABZiEBwkxOTcAOkEdz5sEM/VkW0uu8B9P0KgnIJ8gII+0VSSKajnmPltmew8g4"
+    "z1ejOp5GSUYA9G2fhDlIYzJf9f6hmqk7H+1ZBHWw3IyWfhuwbhO2HLnf2QhMNPiO9ahHhxpNdnPkmObeqqQLhdsyhhTO0kG8FKQgQqSRBg+FKAKhZbuJSKc4"
+    "ZMI6BCNPEE4yGk7DEQCICEJBlHzBCQJF0hsYA4nG0lhECPeQREZqGxjqYoFm0Az4aSbNBLWEJzWaQ3OgMoQnvWSRBT2wg1g7FalP5/CfpzYiiQvseZdWX72D"
+    "ktl77/xGM4s0kKstnzV75Vr+61T2bRTN5eBUi/ZLHc73I74BFbOX27YUsiYlbu64bq5CranzlN4eYi5T+SMVqg2Sv2rBXM4L5oVYqLvM3pqQVlI6UQfJqUYr"
+    "NbTaoi6u6Ad7nYHXKnO26PVFnX1Hm7282NQNt1Zo5rl77LkSg5zpKeR2VY7b9jJM4ss7NZdjdc57Dmn6t1x1oSZL6Vb2w2eek9MtdqhXqw2H1o5S9DrjFBer"
+    "I41L/91gTVyT2CVrUiyODfrjQeJXqexc0UzSvSRvznkdZ2j2Ui5JpvJxKN820dtfJgz5VG/eNakp1SNu0EM7pNfjrHQ+xvazJsvbJOpOYuUuqNG72/iZNcqH"
+    "qQKjJkNfipfN5e4U165jrVU4qe9Lc8dMspo0PoBHuVmCX32KcsfMy9TvVVoeng7IodnrUs6ZCy/Y5nLT5hyC1DM9dCFcDXdjcl0FZnBTS2lrco2HJA6Yca5i"
+    "ehWnmmJ5107e55N1A0zlw7uup/WuhV/Y8xH5hRZaVRqoQkjtnQE1jtApQ90JgyHsz0+a9uQx8szNU2TCu6BdMQvPUfNKCNQcTry5v8d+Zm2dcZepodBn6rev"
+    "mBeqmmopwsQaL+XFLr5XWorkdoVlW6yhOYseJsytqXt0Gj/1cl5rpCBo24PSlckWuSrlcoIGJ5o6MM59JUDe6UM7t8Z7YkOQj8+ammzfONFVGdveWv5ZpZuM"
+    "Z5idt06b2V4ik62iLcN52xZtoqAQqzjLt2cNbZmzZtZnhNvE/esK9ZjOfDq6DZSlltKpklPMmeujppgTuiZNPSR6ik2PrHG7rKxx7POrKTrnZ0qL/VV6ajUe"
+    "kyHu6f92bsWfLDP1ifhhLEN1WZGrLFObOPpucM3lcpO4aoitZOzKy1wp4Apd9at/lNmlgbVd5weaT7hcRz5VTCVzZp0rxycbVnDy/MvEeTm2FrmycNF7BcrB"
+    "ixN2prGO10NYKJryYMZVSa5KaTB1zS4+FIOHZjLOSpsGdq5tBGvdxWm1918N1M8evFBzsJhwNGns0XY+4r6Gen4eZs6kuu3Kusze+M/ewXrGY6y6FM6sT/UJ"
+    "aKQMTKypvjRjZnF97vPal5pZXNrUfVQz5be6lhNht11e7Ou73szjkJ6bp6Zu1lXVpTfAmWTPguidUv1nM6U3LZ3lUm7+2lVf/alOpyVyAhtf46vhFHKFteO0"
+    "Pfc5X3phay+y0bT+XWjL/6iRTZTHDhU2kfAL410fn770pP82jbdaOk17pL4Ud808hX6x+G2ipDrBiVwP2JWb2Zq6U8/lwM5NDP6SD5k5lBg/o9HP5qAed0OC"
+    "cKEnvAI+VI65626g1/JnRZpxvxm5zfatUb2vSuTwrNakirU7ja6f1e7Dcu6ndB4O+KvSoWJqSZHodDyXMe1Nwedq8r0E4qgsEa21u8Tt1Umdtx4wL+xZnEr7"
+    "sgHTT2tTaXVHbVSCNV6p3Yn8JK5VVdKDctQGbrkr9nLVypsmdr3b2hpy6ekw1w1CJz8pslVm7FV2agkUxx9p656Fr0cH5p1QPxwYuo+AoMcNo49XlOrz/F1z"
+    "gj5fV714wsy2P7az2DY6TOtV85wrri51rVyVhibJCKMC7beTxiiMxTSMxjysRweO4hhuwKt4FTeNH7P/zWwGm4VbhLAQwe3scbXb+YZYFL+R4SBZ5ngk/PDj"
+    "+TAqQYqOxMIQUfqjeBYDw0UZj0IVGsZBYSSa7IY6MUsmJ6MRzWD9KxTuZiGGnULhO+vEcE0oTJL1otEYj6nAiDZffQqmYy4Y3WbWhYU/Do6Rbi5ajAvBcBEu"
+    "R/C2/jAGAk54MBXx+LR2guGXhQpiX1yFgrlQ4IMCHQp0DMdwKPBBwbzQR9hJFm5fXIEPGhQKkXfGvaiOn48U1HcfIh/5kcFESqINUANxFk0YYwdZmnPXn86l"
+    "gKRzbvzTLFotmo9xRNHb/1SDdERRDAAYNBudgGqRAKiTLBLNmIEFaJmcSX+iP2EMsk0PxjbZaMS3oQgmEpoQoTqUO5yHcahCPapQj1a0oxXtNBaTgNpoJakD"
+    "mYDayCWpYwAjGoGBhzRNJw2jYUh4NJ46bNJkM9ksyEgGNAkbDwpFUQ2oBnkJUdQigggiqEI9ql61XggLYTCiTY67QwouQp9NoUEFRyyAEHxbGVVIjRvQgHC4"
+    "kDdQKBIEkfi2E6Bh4tt6cAEueFEXuhCdekC6/8MPBSpExOBDHFIPFh3FUYRwDMdQHQsQihLZDFS5hIRT5Eg3n0J065dC3lP7GinuduOgUoT2z088+M4PKoeU"
+    "3XTl3L8QWrN3yl8JV3cf19h7HJT/qvxcHuRHUniinNcEedl6r7yTPa1bHt+O/2o90jfSj6WcdET6RuqSvhF/K/5YlKVvHu/4Y8ER/vrarwlPCjkpJ2bwnnPC"
+    "EWGvsLW99gNvFUzhiDBCqN0ICvJ7E/uBuexT9vuFaTvN3n9eKCjF74XKhcrPpW+U3WCY5CGTQAAN8MVOSiF8RA3vfwKGYzImwzx4C+aiCxkswnrMwE7sxI04"
+    "jMO46XIPcjNyuA+34DE8htvwJJ7D7VGKVkYmWhV1DrIOgxjEJvwBf8BmlFHGFozFla3YV6exbd4g7EDAOo2dc6ZgN7oi7empm9xLIQphX7yhno447McBHMQh"
+    "OtLt1j1Gs+l4hxudwGSkkziMdAotkU7jJFIvvmH3TtpGd/W/0d14hXQPUiHdG7EoF2km7yOH/o374wE9EgkmH2X1rB59Hvyuz7AD7DAez6J4OvzGz4FwR8rf"
+    "yvA0MlInni2Cnszw5C7xn7uOlF2RELfGR3hRSr27tlT9wn8A4ucwpMu0jGiZrnNE7xFBjqiUfjf8tDC/GNGiDYtxJa7BDa18aNZz3D9V/qF7AQuxZOm+LUgD"
+    "Q/Vua+1s7QFNyWwGth/pA8G6set3diN7Nrbr+p1TDDIvT7ez6BnAs3gONdlObs4UyH4m40+9NtTg/IxLDZlue3YSZLTrLhftgfefxlKCbhzV2IpteAo7sAt7"
+    "sBf7cAAHcQiH8cHSVz+NPibNeU2NZLpxOn4ZI5344CSdY0vnhzZLtWMLO7ayY6tGtpotrRk5CVr5WTrOzQ84NyPItr4fuplOfwbYim14CjuwC3uwF/twAAdx"
+    "CIfxwdJXT9c5gkvnhzbra+QkSDZ8+riEbanv463jz7FKnfgsnRzaQt6xlR1bNbLVsLQmuV5+Ara9soe1oe+sA+vnQgJUU939w9tJpd1JOFUErYL55FoUK/Bb"
+    "BWtDF+jBOvwWxccUsFf/nGyCOlEV7iQs6DcHFijdTEvtB2HaXLfVZW2okWY86xlUEzzZTsb8f2DyDJs4OT/0ih7kXnyPly8OfaofvZAylbu5+nHRzfqRj0ON"
+    "+pHPg6fvsBc36ml2ljyp37PvjQaVHRop12cT01SraSNNQaPPAevljn4YfOx3lJFlsFavZporc58fN2oCJu3HwDBTyzOiF8C7iOK2UKPo9g13YBLyUIoyzMAs"
+    "lGM2Kvh5HpyYg6LPGO9rzjI5iiTIijvqyNEJWbgWnZmiahq7KNtGxnoQueRxfzQmOROznV0S5tLcY8kAUyoqyKlxF0WSw4/3ZxCukamMe7GLm3GpWzfrUed5"
+    "4F1wUXvhF1KMCfanBz0Yp2GhU8aSfRaD27vNONnYZHRWvOoOvcU4m38xPme7p5LknNwRE5yqvPK8fGfm432VljlV+YVlRX9YZUVBZ8zkeeUl9mtB4dygvVlY"
+    "UTzVthcVzii3BUXTyoNOVVF54fTHb2xOedAmFRfmlztV04tLy63/9LKCoAVK8mYEnKrHgooydSotKQ0qakRNahxOk94fS3OypqI4b6pTNZDmfatV5ChgkfP5"
+    "m9KM5qTR8haEUXZfyskDH5TkkyXFo5A4aDH/9DaBsOsGTAjwxdDxIwM8P2I7tmnk6BHDhaM+61PGjYZjw8YPH1/dyUw8xig+1ehTjTrVyFP1nWr4LGHumsUv"
+    "yz/tECQcfbEMDXdmtU9hlggDs8TL4k1eYQPOwMHj4O9+1MDxQwIEx48bGCBJuWmsO5p6xbN4rKiLkzE8vNVWuyqf45Lpj+eqyXklFXq3oGxGqWqnlOdN1vaS"
+    "qUV52lxSNqdUj5fMmFyidRvWYjkW4m7MxUxMQwFux40YhxHIRX/0QhAdkIHA66WUzSktV/zMXyP5YH93ZnnhFDF7dlaQC4/335PGirI5pfyM7+mzVDP20JU+"
+    "p2WMbBd5Wf5BYX+j3kqxjmHuMQXq/u4BBXehM7ypkusoQtiOEs5nsOqNeKQbVplI3BCPWDRBXJgwTCr5AdFIQjK6RN0oOgJFqYsCpNOaDDJpX4mhLDl1tulP"
+    "rwc96RddHZ0bHRX1dNT9UZVRk6IyIhsj90ZWRvaNdH3f+l7zbfZt9q1+/VSVvtsjfg/bG7Y1bHHY3LAxcxRsxT/g/T16MVob3d7q8IDn0i+9znPUs8lzf9hc"
+    "z1GPuflWY0lqzbe8Bi+t4REWnFuFu4G9bzMz1CAYRV4qqAWQdxsYPXjKNhs+TN/rB+Hz9L6+Ga4164Tv7hk1c1ry7sFKLz7SN8moe0SvvcRBkevk/C0gfN+S"
+    "e9yflk/w8jI1zOR2RhB/9+g/FF7uJIofeJ8H+FB/sFF/cIBX2cirwng603ery3i/jr80dm0c7W8/TV8UjecRzquf9QM8ANUbvyhd0/EXnmEGt/Iyz1wPsnQe"
+    "ONKD6k9d/z0bN9JO67VhZMd+9UxbZ4aw+av7Qt/riv7VfwoZJjNzzB3O73fWxOItwfyWaEmWbCnW1JpZqrW07hhhjv9PQV/pO3z6QT8Qq3/0D3HmtRiaWCvr"
+    "RDMbaAPJvIIDaB1hCiqelUwhlwz8gfb6XvkwvlbEpDY4dzV6+rkOsI2N3MXX/MCHPOBqR9kPrKNwwvmMi/LfciwLqGQmxUziRsYwjBz60oMgHcggIOdt+lph"
+    "GAeE5rmyF7N5H3bJxdgm55FV87eljPhguFSRZLyBr6X38gGxvJfQ8i7+W97Gv8vV/KOWXrTrObaQTYBwu7FCmfORnDe5HfsSdiPx6q6OpDAvUhvmk33913Ei"
+    "mTqi5/WCXtRLelmv6Khe1Wv6Sl/rG32r7/SPeS3Mwi3CfBZpURZtMdbK0u0qa21tLMPaWqa1s/Z2tXWwjtbJBsLbRmi9tnbf1QesTnnwGF3RFWL1r3mIs1hr"
+    "RlNLtVTaVA6+YzKsu3WnrW0efl74dLyX+TdiEYemYdv4tpqeINit13PyXopLZ/XmD0XuQXBF9WHvFz/wOYH7iV/zvp0wWO39b27app2gN/UmvhOvescy/LbL"
+    "+wg+FbzokeNNOqoP8odY2MNaTvKVS3L1UlmE8x+4AU0laSdSPWe5oPNk0FaR98Rl/2ZOPlErSZuB2/FQAWT703yV+0AqL8ZtP8jjWPwsqpVcgNPOIAXPolqS"
+    "3HYJyX36WsAapV06TKFU7gn87GyvuhB/bZ6JNL/eAm/O27qFTsJtzQIWZ+EWB49viCNZX+tFbdZiTdMY9VBAPs7xI+/zPE/zGMu5kxImMYFhP+DarBduVvqV"
+    "oViMfIfDlU9lIr+jyv1ViUVXJyyqj2rxe4zCotmpFrPXNlh09iqWHHYKUNL9Ui2Fw1WDZiakWlQEng0FqqVoH54TEKmW4iLxnJAQL5XSl3tiUdADnhkkIDSI"
+    "cNm7kKxcDdYQLdJiyqs8LYtdoZVapdUkMp5JuV8P6EHKGM8EEeBxlawEpSlTIzRSYzRB12uibtCNukm36A7lq1DFmqpp1DeeKVVlXtZqqB6duq/uyuPISPuS"
+    "hn87xkNct7Kuh6GGED+OTWa72AGvqjmGTWI72H6AA/5cZrB0OwZua0hNCSZkfkwj2ao/TcktZ4B5jCeTohSjOLVSgqzBOH3O7EvPvuy8vDwVqHiIznw+8JCX"
+    "fOSnAAVJIJEkkkkhlTQKkU5hMijysHO3Pi/hITHiCERUQS6qpCqqphqqpTqqpwZqpCZqftDLPx+dxwVcxCVcxhVcxTVcxw3cxC3cxh3cxT3cx4MH/dzno73Y"
+    "h/04gIM4hMM4gqM4huM4gZM4hdM4g7M496D7fDauxhqsxTqsxwZsxCZsxhZsxTZsxw7sxC7sxp4rTq6s/ahEttqHgP+w3MEJOKEb+e7jz2JufINv8R2+xw/4"
+    "ET/hZ/yJX/ArfsPvWIY/8Bf+xj/4N+22WMNthKYmHn1HrBr99taHuOOshjvHXQQj/Z+vpjEeb+BNvIW38Q7exXt4Hx/gQ3yEj/EJPsVn+Bxf4MtDdKv8GB5H"
+    "m39PPoWn8QyexXN4Hi/gRbyElwdUSueyC3hQiKlObjSSuG1cQ9YzpmY06r2agyupU032rFUuVv1QuqlrcVvdVYZl5KOGUS7Pkiwd2vn1pqtZKNTkMIItVUCL"
+    "5Ayj/YEvAu2IpGCFKLqEWC2KPiDylM4RKORQObiRu+gRaMjbmUhnGJVX7iyZCFzdoVRKtaO9NJ1spDXTtnPn7p27OeVy+3I7q4PHnTVjceKT9rt1lXV4CpRK"
+    "Ht1oioeqU7YdaB9rDQdzhWJPqSDUVebzhhp0onYq4Dgxo8nKqnGpKS0Se8jXvBiKX47jtLQ1eEMUtHbtEilZbVcKJ/Ue3pja3Kz9Ya18RNTVZDLi48UaoZjX"
+    "8DMhH9EtTZdDamdLc+dsSZYtrckr5r1NRnOjt7qmobbm1k9+jNHcyIejiPU6XRwnEHCihmzbnNN2KBz2+1Mpf0DxWX3697esdu1Ms5t9fVAXkbdZFltCsr8T"
+    "znszEOgREIRQKBQKSJKZtmUPne1hSGpIylWvS4qLrEtFMinB5Zr5/EJtbLu5ipopTkavuJFPcZQih6Rw72zekduKHYjnSc5nc3Gxxh/0ext8DYIgKkoi0alT"
+    "NCoLsuCWZV4GybKWZE+mruhB0/SbURPeoqjdsaNpymlJVyVBTwgyB+fSyWRmvvMcONBxioVkMm/E+b7uofIgeeBgJzcRcLv5GEgBlL5Dhw4alCPczxhQTyXb"
+    "vL4jTdXM9u1OX9EULWFqbsNoaHDz7dtrmi7bspyjwUNmbBZU1LNhfdEL7d37DxiHiuqa2rr6hsam5hbe7fH6/IGgIEqyomohPWxEzGgs3pqw7KSTSmeyuXyh"
+    "WCq3ade+Q8dOnbv07NW7b7+Bg4cOGz5m7MRJk6fNmLeAcYzbdfvYClRzbzHX6z882rLQN1mam8CGcd9xlvXkw2UPN7Hv7jKuNkYO0XPgwJ7sf6ZFNtKKB0fI"
+    "cK7jFUWN4x7+OwfxD7COMaY5kdxu0GMn8/GdY1i4aOkjHM9YPPxfUXGFEtHgcQNy1BSbWpFXohY4jKA/Xcgklahv3Kk0JTkmcAnOhdic9sR9lWIvpm2SdW6Q"
+    "KUn37zhtQAlbtTrHQ2h+aGfsQSDqHuXoXTTx+pZbDIFFiaMocUT6+3Hd7d7vpAn0x4Ofa+hJFTUaoirdZ83tJreZe5Xby73OvcN9yF3vbnH3uC+4X7l/pG0K"
+    "+APNAmmBQCA9kBHICvQK1ASeD7zUymmV3uqh9Pj0IemT0gvbfBgKAQGy6MWT7NQw3WcpdpOL29xt7fZ2c9z73cfdanen+7xb7/6etimQEEgJpAYCgfQAIt0z"
+    "90ju/TkF5ZpebW8rLYL/BsK/Dvwb4Czy08vHPktOqiHt2N5jTx87dezIsQlwbNCx7GMp5I5++O+HT37Yz387vgB7vL2ZXFKMDQR7GqzGo74/ohPu9HVynFxn"
+    "iDPKGeOMGxrcoP1N5ZAzAgoNuWxd0Yc6py8UspbWVef1o47pc4vVe/pV7+rLoaa2JVmCJepjax3VUUST8K6v+tJpS3u60I0ev87yxBzEGMYxnhu4jXxKKWMm"
+    "s5ijn1WvX6yF/rBx3MVSlrFm+8CZVrONXezlAM/zAq/yPnV8yKfbEp7H/uQvjnOCM2qwbP1kzfWR/jVX/5nH+lh3G2s9FKlTlmo9bYL1tqaq1Rs23tKsmz61"
+    "6/W6onRab+stvaNPcDxEd+fp648kjjRSaE4qWd+49DzfCT85DCOXIYxiqDVhJEVMppAplDOWr1jA3VSxmPksYgkreYwHeZhHeI6neIZnWctR3uQ1anmXNyye"
+    "d/iZH2ngJ07yAb9u+YfovTjcQzgLiWE5TVhFPKuJZQWJ3EcS99OS/9OUh2jBowR4nGasozVPcBWbyOBJ2rCZdmwlky10ZifXUkMHnibIDq5hu9PESaAre+jO"
+    "PvbTk4P05jC9OES2zaIPR+jPiwzkZQbwEtfxCiN4m8G8znDeYjTvMYGPmMgnXM/H3Mhn3MKX3MwX3MTnTOI77uBbbucbSviDqfxKAceYzu8U8wvT+I0ZNDKb"
+    "U1Qwl7NUcp7/cY5bqSeP75WoJPVRE3VVF3VXD/V8v8gVqJdaqLnaqpOiFaNYxSlBfiUr5Rd+4lOVqXa6OureUVmwv2vUTb2VrWEaPgrxj43dEF+oKSpWUQTR"
+    "6Zdotio1T+M0XndqlMo1SxWao7m/ynkY/U8360YVaLriNXpUckXqp7vVX/dogKo0UPN1nRYoR/dqkBbuehz5cyfkjvyXOSYL2vdw0md90ZUu+ykYfxPVaxHb"
+    "r4b/BMEl6hsHBCpWQndRqUf/F1vsASpQPz9b/MsbXy+07kH/DYLdvyD4HJI49x0EyXc4bx00fs7QDkWbFGMcgU40vkYI42hyeZmC4qCEQypTQhqG5oz9XUFT"
+    "Q9hAnQRkccgwsOgI4IHEWAc9fWGYSlQTPdk6Ob35k5RBsHhddRb1eToFiaR1P85Ax4ay8RGnlwqVnUhSR2pNTA0B9daEZK0K3mHtdFpZUZnJq3dCUrGQhl9n"
+    "j7VqFZ5KmRSqSlhUr7Wyr8bhBPuarSUZNAxqKJJgPh3r5JRmb8vUti+DatY91zGoF0vFwmcYF7li+JLlpGqozgKnkMbEdThTb33DuczKgH4lORVMpGPY9MpC"
+    "6nCepA1sLJxKH6VU0lRCKls05o+GxtH6aovUswPN5MhR6geAz7YYVbtIHKnOvub8lIAYSAG4YpYkFgYnBPYsfJwZGNdaefaJCoUHu+EDKOLCWth4fpylv9KK"
+    "w2rmSaDicjFjF4JMMoQh4DarYkbeWIYnVzE/3ktLa30Y7yYEuSAcsjZZsz612pUtQBZCbl3VFfaoFoCLLuEB1w1XyPdiYmRcp84ZNutjq106gM/u9/RtL/AS"
+    "UlQFNiiGGIIAC7NE3EK3OtaXtgW57KQ+dSlAwmDHEOHKM9o9kvmE7SnTEclofkomtaR9kVoo0eaWLMbkkBwR4kSgPiNGZjIVeoDiO+u1XYQh4JwxgHMeY84n"
+    "ZkBqbY0ecIQAc5CAyA1vjQfHUt8odtYiURRF/jerfrbdsE+STWeZMRtl4Yfe+6wp82aPY1L6cJ1hLpwtHnHjc+QwRs4CmSynB/iBKcpE8WwT8c7N59Y697Cm"
+    "kaF4MgIBVYyn3S6cI6P1McFkItlQ9oGm9h1mY+mQMW4qV8woeShDMtlJIwHtfb5fMx+XAJJQD5FczZLbQx30MWtQmFwvkLhHEFCHBB6XBB43O/pYHOczpI8w"
+    "K7klM5sFzToLszcnspgXyVwaQn1wkTHX3ROoycjlcqjbtk1mNnuosn8xxwzLAi2bJdO+URW2LHJTMUezmEKmbaOeyzFGbqlC+yOtHTwuL0pQVMW1yr4AAYS1"
+    "bHuHB6UnL96L4gEoFs0TqXWTK63mRk4RQtXoJIc2M6sDpHbRBs3oJ9iPl6ADSX58e0fkpkfkOzvmFKyeNTDuIDd9TIqTXOwTKgoUWdMrH1yalcnSVYRPOsmM"
+    "oHsZ1sGwli1wlABaznJLCVhD6GgVQjT5dBDDYqTFHF6D8czoVJp5PaebXMoDP2YxVGBZ3CvqmpG9qKmWw6gq6gAhfFwMmA9Ysbn7p7vmFgeLhOACNsgvE3PM"
+    "mEmBlr13qjO7kq0C8ZNVh4yOK4pdAecgNdAjTsJHj6mBHm2jHb7rJ2Y9a9jOjtb7qI7amJe1+kmlVlZLTnJ8QnWkUi0j7PCgBI9x8SJMdU1OWFiMLRhKnx9L"
+    "TcZsT1C7StdR1nXsE/EEnuAwguk6oq6jpOv4IqufoylvRwpRDyMHy0NLeR8BDqhgz2OVInQVkGZFNJo5qHxpGcFDEfuopQUKPCi9HCwhr2rbcoRHLWbkjltF"
+    "UU37XdzIgLkJZAouzZ2A1bBLPa9jcn+uUDUndmEDKUgupTPOILwhbCj+IpfLnRYj2aw0xXu85divG8hIxk10+fkf11AkVONZsQSeF/ZBbAz5oDI0L5yGt4jP"
+    "p/dGZOHMqFj5EGFdSuO15UqQqfQHOJhTfy2Vd9hQ1gYjgXqSzDhoMdrMGy9Prdn8+5n6M3BDi/cT1Hpr6noOny+i67uRk6AquDRf7UjqUqvMyFi3KIuKlybH"
+    "0OlQvLN1yjPxGjEh14ZK3bowW/NSR+cPcPfie4vfRmbkDjMOahbzurJNEMJNKOpFMqsvnkC/olCp0ckBnYXwdFRTiuevbhGvsvtZQr1v7vTt0cXXCPte2Sz3"
+    "zzEjA9rsKS69rMlUqNciuQ4sOD/UePuCi7nLLC4a2wkjC+IhbnRKXICtOEjePoZNUNqBebHWJ6LLlL3EqY4pjAeeF7BnwdJnwWCpOKLS40D4MyEeJvT3TUyr"
+    "gB3PI/mTF4VBdaPSsmlQHYKP6Tvi0ZxPtVeiaAr2Pc3nsZkw3V+i0XJZQwq1Z4ISGzSzVwkm2wSS8rZXzPlkBJ92jTJjJgzagr9A2xJZXCVuEBYGZdWTvmqg"
+    "wczsHClk2zai5CLYvhMRktvDq3WQ0N+O1Nbe3hbkJ2htA9bOHMzJWgcXvOoEO+hxUIlEIevuWgc8fVfI1PEEzT+m1Fje1gorVJFczO3pHZTUDLnz7+3bxY3R"
+    "IuzsJHOq9MTTifI4mpppatJ6Wpu9QwmUaYXk7KnJIaRpsQec5PohetYaoPGjroC7rGxCxgoz8JkqpT0wK8xNblZGRmyEYMQCLD3tEii2jGnMqsUN5z3WY34G"
+    "k+qe6TpU6Bj0jMlVoAQ/fzIHqvJwTe8aF5gCsocuVq8aJXsRPNjntgYMBYFVnrTX4QKk++F6CPmRmzYVQRsakj+sn4AZudVVcWRyMTczMinQprO1qPLax2gA"
+    "qPNRGQPzoPzym5mdQ47b55hJiLkx0ToFi/NhfXYxXa2DHGOlQUg+erSL5/AqTMbLg5rWUZ6ypjrZ5PepA1O2GBsLImlh6+abmfGCnuim8I5nBy32TU4ys9Og"
+    "pXbCyDTNphzRJOqJI4z+9iSnBIB1zcNyHS3IyezRvXZVuWNOSEDCLtcx3rxa3uKwiPdZQ32xM35RMCzNGTYLWuokjGiazdnSTw7S6qZVXXkPZGh4wsaNWhly"
+    "ahW6fbiWeTFzLSc5FJRA1nzeWYt4LiJy33cd5TUI28+URKiTIscCEuoeZh6WX4rkaEKddSEHcP88rys5MogyUB2LTF41jQycV0wAwzcr0OYkh782WmwSk4F3"
+    "EuC3Bi0yD0q3zUzQNVhx7ysoARkSjoeBqW1Fx0HRi9yDe8lk7zXSLNVpEfA9N7zkZMYyaCukRyzbZocHxUYu++kFh47MjDTVaEYJOPrCgcBR2Vj13SSDgutV"
+    "al9xFkaQP5cSog4FCK6wiZgoDztk33nQPRXabWIJgIIf7+7NNxnQJt6SufYRj1rKC1Jk4a4VBgyZXPkiPtunyMZCpt21PBTmqZR/wluodyz49D7My2pNF1iR"
+    "PCfHEQSyYmO1/0RGRIOHw3h7nZ0E3VNjpkzvRTf1QYbksHQ/iLxxIh/5JgFwwb6ENt9s6MglgDqwducT0hUcfY162iYyu5G02AxjxnAPaBPUPdaJotbUATMr"
+    "RHNvyd3k0AZmo7d9viKzuxgC3zFjdQtRWenFjWwbRLxnQG5ZEeQifBZJr62li9M2hliTMRMrUYJDtrDm3kBqeTlWoGJmJfbEyI5K84NUZq5wiRIEoVP9ZIF+"
+    "n1FW21b8WgGRNNekqBJ45EJBK01G7nD/tLvciLx7zCM8bKVSJYXPRKPPY7li27ZAlNfDsqx4a/DaHuxKJMXayZQpMw8YlhcrU7f2rQBtYJYrETudLi0KDFM+"
+    "/lWjFbsatiyV0uFDuNpMIrHOCbDHopc0EFedDy8Lcqj4LJRMhoq7I6j3MWO85P6Xbx5Ps3HQwuGCQE9PTwGBauS2P/h8gswp1CeZYSDqpklmqLa9p4Ba8mVZ"
+    "lp2dcdBSMyoKhy4xuVWNucSWBy8mAtHwxncl9wUBkwUWA1oqoxpk/bBDByL2kbLn4XDJs2dkLkxfKV6/fZYYaHH1/pBtHzGKblHLAnquZ2RPVz/EpefJnJ0e"
+    "1vZKvD49ZRy0CVHBRw8Mr5YHI5HSQIANFUwvDbBkdG/YUt4Y4WRO9HFZyS0rLeo47JptrxUn03ZkiUyqRPmy9tR7AzFlLOJr3BXawUZpRgKqqM+LmXfD8IL3"
+    "pFKpvYXPDDX9CkcHAz7VA5xcMZe1M9iHoEvi6wJOeHq2iW4vcaQo8N0wAoua2X3xvWiQaC8ll3eU8XQ5el487Tuz5c7eF6A9f16g3mCu/ai9Sr8FL2jhWLVy"
+    "r0uhSnUQvdcWqA8lD4SSEa+s4wgoa+me8GcAjbFMosni0BCFiInG9vbEwgFyq+Z8pJQ/t6yOuxtzg+9ACamBx1F0Ri0XRYrgxUhQKLhcwB8qjHxU782X17f5"
+    "qL49X15/FspZ5bzfDVYcKUvJqNc1Xp6WWuX1irhLwV5hRL1/kqE5FcEAzUPQxvgrOA3+W+KIPCKop89YcjUBGRG0VxMExngYBUNcHmB5dUdcx5DyVJTgB3n/"
+    "Tvb3Dd85ubMXtBgzuvpeoh4MFvtEl8gPJwtFlMlclAulgquIKSWCP6YW84H4Wwe/ZPts2ZLd5BLVNX3yih6orqmyrcq+mqrKXslF91ZVVqO3ce0XySTyGVDc"
+    "YY1pXROLp89P5laLi50tGPhq4dypWanNLa+jPG+z1D65a3Q0gVHm9/BxK5MsNGdOY1zf2zbSm1sqKEiA/EddVKU8moI2UJyQ1J4P1Yl1+7KCNui5AsfS8YNq"
+    "wvwX2R4SnUcMaF9F9xbGmwr/LDXDWtRHTi/xa3RDUC0qTtWc534Yb2d3yV3vpLGxteQ2iwJN8+JHrP9Sq/dK28VKs9PNXgAF4Bvr9S73l7W2P3YNtmAzNkFL"
+    "M7ZAIzSJs1CHuwiVj16Jylj1tRhzu7vmmBEuYfb5XrO7OmfJjJQS3+J6JIdKrLaqMJmXd5Q1WuRppTJtZzVBwNxeHZG7meDM9Xt8D99HzpVYeH2FIuB9eI9g"
+    "GF2cmxmLW7Io4ZGJDRyQS1Xoy29TPU60ke/3HBvOdKid4KCBhR+296lg9Wb5Zf9kwSn8eWFb9hxRdq50GWfbF6qGl/vp2uQer1rKY+vYDu21XXw+TT5i+nP3"
+    "d8/lyljKA/7deFihQ/dGbLqiKmPJL52ycP5GTvXpfmpZXri3i407upyh8TqpARMb9j7tEuA2kRkqPvd8XLbVuu1Sld8EdyMAPZB3FnCyzSNmVPQ+xlQiDuG9"
+    "Fn7EZKawze/BNUwoqFuq8HWUx5M83klG8J0yCddN9cu7jubsS0y+4/O3j1TFjrXZyt303nexb7JYsPUFMucPXOqx5Agfb3hCVFW3TlBx4hBL6qQ4qCmq/yw6"
+    "jEnUp8jsBa2HGX2oh6pCvstSiPsEyT4UxIFVs0qfglRFNQSyD+2ESeslW2A8x/cZk/2oR6bInHgFWnj8OAmLBa23w5jcva2RnhKmZ0qliV2RmxQqJfOxPpTg"
+    "9+eu2nU6nPM0zM/f4F2C3dz25NEDBdxY3PjgSS+5i/mu4Lygo6SMXxkKIp1aeiRUTD0xmBBC+Mm/XxOfmysVtyWvr9XB+Z1bdJjZlQ0yifYmtuJ8nq9cvEw7"
+    "IY2EsqmiYj78zuOEW641VuBEoJc5hejJTMoDbuDTuClt05yrO1CC3yon+eEvzRrMVGmuSuj4aUCgQnJ4ZBeUS8MxcJ1DHvuNKQOuFg9K/sbrLXlZsNMRfr/j"
+    "3rLgjkejY9LklswvM0i+hPiqqOHuBP7XqdUBUGkCxfxaNKbLRl8G/RYGgLHXBEylWYooM8ROQZ6YfqZXEBLOoVcnGJrJXPrIokYe5oszPsb0WUofDhq38C13"
+    "FFBaAyFRLeEv01diNA9UWQeV1xP9cJzlrAZqypjMefnrGVQqVljBVO50wXSpX+sTxZ8Hldb/AKimrsTLInza0dTZtOCHxidIIOqsmnWyMSFyFlpi9eTa2lJx"
+    "kliAGMRNOTeA2OWLgVgm1vPyGRAb4Tvc/GslNVSiM2du7Y0hFQk96C+6KgyayVnYU+VY0L1MOKEtW2IUb7S/7+2ZtiORYh4Ip1LhgsLusYjcIoY+06mJkjn3"
+    "NhPUkjbgtNdmhZRnkXQ6Ulz0XV6l0b7eJVNWOKw2qpMkKSnnuj2UnE+yOBThXaxKqMiMI5Ynyn3WXkGyc+JyuQnKkcWLeh8oltSdH2A/8CEcukGeBwI9qavv"
+    "edr1sm0f+dA3aqVSxYEiL2Qw8YENKG5Yh+CzZ6H0jSIVC6QHvG1GgX7XodaPBlbVyKwz7vI735+y++UrTn7T5fcnuo8zGo3fPsZISzEh+62CzEpEVkw6MUrz"
+    "wFNIHvV5WN9GZpLOyc/nY8Ol9Ok5OnI50MqvQjLh3naalPf+hnAE8U2oorpFFi71N0dhCmxeQvJHSUWmK9N2Ybe8G/Lz5xvz5x+9KSp96Cp9+KboP28qOzdV"
+    "/G1TRWcl5EXml6vu7b9X9cXvXdP1d8veHK54Wvnpp5Wf3q2sqoSKDJ6pP3pWOXfqVNmQ6+pNcfHiBW/TiXP/vVVl7a5Ol5YOHd8V3Z/c/Yv/bN7yv7/uhS/y"
+    "K/5xtrX1zL8qKs/8s7X1H2crzjSUVpz4/9xXs7c/3F+mu4cJUGtqa6iB1QEKn2vfcu5Swt7BB3TudO++2uS+zs7k3n1zetdEB+JZBMtWV2PZLBIfAHRuN0Mo"
+    "CabXFV2cmN0MkZVZFu3/f9nNIddXptP2DdGofUM6vb6SpO+p/ODN7t+IaQp7uzxCaroxTNtNk21ym762JGjT1UQm0NVlsmIAxlCmFXW1Kw2AzrE5mZ95hpnm"
+    "z7E5QOfYHPiVE+ljZ9M0fxoaMmphfxX6O/sDae1stAI6xx79u6FgkQ0xHIB+2JvteX4eBOgcm7UzwFn89pyyt5TFOTZrZwCdy14MQRdD2Vz8YMEG6HoEvx6B"
+    "CjYcBHSuo80OFWw8wOaql8Shgo0jgM4xaShxLMLVRrr9tv7ITIsQ+05VZLyPGWAn8gclHJusOmJ0Kv0V3JKYZT/YzqHX2ZvbrOsjEev65rZ1dppeZ29us66P"
+    "RKzrm9vW2SPRyAoivDaRDA+sICLUSiI8kEyE164kwHYOvc7enLZuiESs65vb1tnp1KbQNyCzhwkpQ8yefnA67uoQwNHICiK8NpEMD6wgItRKIjyQTITXriTu"
+    "+zdaFQV07ic4bYHrPW64IW2BP2I+Ub4yic+f9IpydxbQOTYne5L5RPnKJD5/0ivKT5iP4LQFrve44Ya0BQbbOfQ6e3PauiGy4G8QW8peLvaqX54sQKmVS3C6"
+    "dO5nuNUC13ukpaFna8WeF+j3JD9lZZJeYXZnk4EUdD4ItYKZHHNaRbG8KL+oJobI0bINcrHALxV8fvYz9TcqcyXbZEKwWr0Z/V9EEC/bpBKNIHxNwPTRD3+j"
+    "vK2ioKlSGfEbqmaCb7ex28ozzBUGkJxIH46uiH3IHqyMf5k7aaOs2naQ/TDmXtGHg6LRkfoD42bh0Gz8tXH1Y0fAsfdH6lcXHYC+21NUPVT0HXRgVVH9eyPV"
+    "g2P/gMbvGgu4I20vziwqf6n1A+UkvrL8peIXZ6an7p34oRL8u4hdhI+0vKKCXlS13F7FAnnNasFC5njNasF6BuzitD/Z2vR0e0fj/v1NHcx6y9VAeEeNxBHs"
+    "8/oyTATL9mEE2q7xpMaiv7an9KWd7L49SfCz/Pkff9+//+ffn43da68CACzpAwCci/INbZsfamnd/FBHMlM3KfAdAGAfAOBuAIDZPuvFry+ACxw7q9KTBpud"
+    "bJI6hdufe5znYDCnMihG/nO9Sc5SdfTNq8MYAvr4T4RbEVIHVSpC3eObpiAwp1r5C7jAsbMqPWmw2ckmqVO4/bnHeQ4Sc6oOgoDo/MJwqTrQaNl0u97iIeei"
+    "jsXk+CLoXbwdAsQ9SkVIpq3yBoxJWqayBcyJoPB6TzgenocfEiNptyOkDqpUhFrtn6kmMKda+QtAOAqMqzgJhZkce6wAh04pMK4Cn+f39NO0p3+eP0KqSa02"
+    "6YS1CVKrVpNaXQKGdQlSC8Sc8GLcm6Ei3v7FeDgxPzKP5GlDeouG1OkSTocuSeo0VsqgCfPu6WHATI5/vt/TT9Oe/vl+vwLjKk5BBfgxNseEoZMKjMsj1aRW"
+    "l4BhXYLUqtPmTl3yqQ+4HF+v37vYH8J653k8Zr/0O/SgM0A5krKh0kCmUdnoZzoMWxoZ97IePxHVBlXKiMmkjARVag2hUlFmUg+h0r27a/LSXaCuu1kMayv8"
+    "89U4DJ8TWuhH+iMEnJ0fChve1tf8VbyBCu3JGDRKkzavgY0oCBVsHhCeGREU/UfA2XkhMuuFT7gTehNvKS33oppKBaHQsRjAzHFapohJHP+PClB+1ZtS2rzD"
+    "FP8v0maLsqmYHVpcY4TRuZhnKU17ls7FULjG2AcRzA0W6ZlvxZWasFrNwm51PKzSaMJqTdzl0sTDauDOsccK/JCl1lzpjZkU1Y4A6zAo7xEqvTpJWFEG3Hk2"
+    "r5zDNXFLjNwSYQlXBNx5Ng/Gni+OrWEWLZnIf0KCs7hFiH1XsMjNNXFLjNwSYQlXBMaeL46tYRYtmch/QoKzuEWIfQfcOTZnbp8nls+FGv56dcob54PQZACc"
+    "KHnpRHH6BHXnmTB0esI1gZ2xlm5PVrrmsPNqAnFH6K1KWU4YVPFZe+htq+xTIaGqyPi+Ya61WOvr59YGWEcIh23KvIhQ8Ka/5ZuNPN8F7cRHFzBVp8ZXvCRf"
+    "k+mM5ByqL4BmSBLN9AUoqi+IZsL+MUlSG9UYEi6XIRHVaLUMGRejyb7NRC868XoHhq/w10hByDVxzFxOVHzMa247DO9B//57ARpAXrbr1EmGbGp7w11zKlGo"
+    "wP/1o9P3pqNNOtvca+069Sh7sgCDYrWVrlzNayurGmHf0roiddUfnfq6wG/daRS1f4VI5uRf023+D253nqmCdt44VDHrgUdTfwSmSc6I/cpy8APHnhBvOh4W"
+    "uMIGg+6yZNbuGbZv7b90KLQWb1JoVJOzt1wkBJJRmfI4n68jiKmhqeGQVW/xz5GAivETv7wQ/en9ifJfSJn0Xkwkl0VKFbtOCE1BpwH2Ei4oAbn1jfU2nytl"
+    "sLA2eWbJvdCd8/l+rcfRlK4Ev3Pq6+c1eFkz6UfMGq9WRMj5bJ4JQQflyGxw9NPRObu23bFnW83no+CpR0arl943ZtV9yVVbxyzdmnh0NDHwEFjzEBg3Ii7c"
+    "crr14OxxQ5fqRxt3XYA+KWkZPD8eHHpb2jumOvXNg6kHjwz4B7XbMqnxjbZxlzi5U9dSezITgJxQt4upewl1u4UCXM7iB+/PgCVbt/VRPTQ/JvN+y8kpb3u2"
+    "rCq2eed0TKfAq+ojgGho8yn98kdDPvqNu//gmtXnA1OvJuYHJFSdIosaDSGSpbQFwy/+JSXnY44lFOVYOtcfMrOKdXcgHR+KRv1aTCEiDUZRGJNpNJhcEjaY"
+    "pWFMBuS5+Tkg4FAZP7YsEvVn+jGSzGD+LB3xLev3U3X6oE7OGAxymtDp1IRGRZsMciaoA59y1GGRBlUbzAjLN5YXUg9OFv1nq5ASxQHh40cCpQZLtcLMwOMi"
+    "KPTy/X0z/Nw7mnvKpuz+RqhKbuBKXgSAg7Q4bR1e1Nbe4kSQFqetHfXaOlqcHkJ8RYZrdTL/FbH4d5lfp5XhvwM69wDjUT4mW3y6gnd6sexT5rC9yeic43Y7"
+    "U01GO6Bzmxh7FvAGr8P2UnZy9/glztsvZquvs0NXhoLX/MrCJ6qK/1+yqAQUQoYaaSfUxm2F0mwamt3aDkk7DTXQ/LIoxLAMVB4FQo63QxkITyYkiZSfUAXK"
+    "RtQOJkKkoikEQ8120ulz1Gi2e8UdmGMO30606a1Ju8UcbYOuYXM8LrhhfuU62eHeKNgI9WNsjn2nYCO0JPDwqZCG7K09kL8zVgP1eaMQA6jx46f0xhaOmSCR"
+    "YEVr6uvfzrHZaXr3+I7pVZ3fADpXuPd7qSEL9nOmWh9jK/+cLCj6dNekyY3H9kMv7K+FmtEXm0AD5xZ7S96waHeQWc2yzIpd+KJFuwLRFXGWXr0zuOhW6i6T"
+    "PQW74Ia7LDU1SyyOBhdcmeozgaOaC1UzEHebEW7AfmYv6qVeXKizVJUM+tkcCA0O/Ztjs3SWzVZfB3SOzf6TZbP/ZNkc4A8OHc1NfzLmjg6BR0aym5Rv8L0i"
+    "XuHLyleYl+C0Ga5zoXA6bYPP58DR7FvMlOxabifPME8hN96/itPJbmYnT3TzusYx7xft5Enm8SmPZf8rN5nNBQu+0pcmVPAmvKT0RzE4bYJTMAyn0iYYqNJR"
+    "64bm1nUjpqdP1HTpjc1ngtOVlrQoGtDOJcK6nmiwVWTBe2yr3rjE2jv4LnqdrbnVereVWciA59O09e45n2BwJz9u//XIu6guytVaW8V0UDeXIHTzaKJVbPW0"
+    "aBuO/EqbGkqt4eNjw8Ho0igYeYQ9joBfYtPdzia9ox6/wB4LM4TXHCsZtBQ6vY+T+znUantjm3kjw1Sua2peZQlRq+0NbZb1kYh5fWPbavtWTm4j6hU4+lXU"
+    "CdmalCFK0eX1KrpCVJPSFsoSwYFkIrg2S4Dyha/Qj3hS4lw5KXPB9WmL81ounn1Q8VGhULoMEZ1dCJ2BU9BRJxjZxh613vFLbLoLbjY6F7fYWh2LW0yeSUxv"
+    "VZOxUIIIZYzPFpBUYWK18M1xPIuKZ/nIiPFinIu5WozOet/P7MVgnPTZYvXn6baeE1phqmswraImFhSuJ/XjiUBXTyWmT8nDYXUXGtDOpclWqVVLczHdgZHf"
+    "4rZOPkyvtTdpeCXG9am25XYwYfA6+l0m+W0Gvc4M/T1EXau//2VXf0TAGTvSOHak7o1N7H80vTETrKiZy85VNNVtMjY0GAaY9uqhp+KZ5U/GE0Pt7cmHn6zL"
+    "Uk1rcHRljEb71qBNTQMo2kfH0RUDOFBxyB4/fE97YMp8adW/FU1idEJf7XBxlXwXNvv6uPfZW82ns9BBKz5THp6HOHsJyrN0AUaSoYaWmlhDbUhLyFWkrTbV"
+    "DNz5myqfcJlU5ngbog7L1UoUFysfOdC6i39YwD/M/9j/Bm99RcVDPODOI9TNYVA6eNkyuTwwucH0cXqYvMwMrRtCL/3c+t5Ke2G0ZjYogM4XnrwJdX58Bboa"
+    "vwp9cqUTOnXzQiHU+SWAxsTHQF8A8AdHGpkaVLzgNYyl+Ar7FpHgbl2Misn/EEhzWkVYuOyH7j/JmcrKuMTgVcuXF0Gb9KhaZUBrJMCdZ8UFDdCsATbPigsa"
+    "oFkDwJ1nr0IXrqShGzd/KIQ6LwJoDMDGTzRGGbRgguTS2IThn0V5dvjTDyXj4iXhz4E73/5EAnoi0Zqv4ha0QHtg5x4YKmjhgnW/Z57sLFVPyc7m2Txw55/L"
+    "s8PQMPjoTPxM/gD1NAUcpx5lH1V+ncwoSUJUZzaL6kgio0wm+pUUTYefxon3mE6VKeao7mvqj3aqTFVOhynWoQILPxDg01XV7Q1Vw+xjJsRVKfXO/vUamwdf"
+    "DQ7tybPDfw+zw+RlXeThN4Yvh8mDK4ND+6efdP6pIXDf6HC/vEoirZLvox4x0UpNSK+Dc6OVpi/y4N/R4V45KpGi8iFquylySEUiB4c3U7ly0p38n9oceSv/"
+    "xqim/I8zqeaim0PDHxot2WpOULF5/sf8H0RzpUUSaZH0BHVOS8jUQb1OHSRkWiDMR7D+JXi4tieynOS5w3q7nFaY416vOUGr5E7K4ArztvcyteElOJa5hd+J"
+    "A5CnsMxinKztYbaTPBdpcCgiSnMCIF4jSyrkDlI/n+S9PT+SCi/Cvf1Xx/iLcfAjJ7Qw4MlQgET6F+BEqDeIZMKkJ9MbGOXk2bzsLPUq9dkudVijTbhc2kRY"
+    "o1aTGm3C5dImSA0ghnvkTVJJi3yQ2maMKjVhnU4TiiqNn+S3jt34krmzeMu74Hd8s0X4LAsVcyxab14zghgHm9vAOL2/PsZ0GPjy1OlPR1M7947Zs7f2i9HT"
+    "9MDZyA+P7dz/L4wnd3w3Gzl99ZQ34wXCYrzDZK9zY15zY6PF623UWViHWZ9aD5GtFX6Z217XZvovQb0mNIzIRQU7Zc4A6UbgKIF5o0EnzBAYuMixJkQGVCf+"
+    "E1V5GhPjdVPL71ApEcEPYcFPWyJcrS0i2SS3EaHeCk8hr5RTNtvywjWCV94eAgXQ5cKzN6Guw+ehA/ED0JHzXdC5m1cKoa4T/0D/xv+Fjv8DvruqTQoCMI6J"
+    "b904IULIgNOLU85uX5dIkFPYUZ9NHZX0jLhQTbRE4UkZTbUuQc+idwt+czQ53ZV1aRNw59iXoQstc5/Qx6OtH47WDW67Y8e29vRVp/q4c5M/mKWjRHYz3gE6"
+    "N+PBTDQaymz2dxDRLrO5xmYz1XSYGRp0mU21Npu5ptMMbnLmJObVBFgH8fbYySF/m2eDiC9pMY6zqHue2GBMsbNWb0g4wuxLpVsPTXewOn3c7jAmavVwyIIg"
+    "ZosDNUh8XDFh9iCgMePOyK+iTry01Te9Io77t9iR1Otx72Wrd3qZLa7T3os+Ua13hkyuO65EdWIvd3oURizOjuV0c2yujuNbiPiyNSDm71vgwkILgp6M3S7I"
+    "ggBBWuvAml3US1Qn/B/q5d9gVzDA44QW+JE+wmluPQqVHDPoDjEl1kbdbU6ViPxN2SN6xz6N93bp9LtmhHpxd1+QcPf1+glSHVJpGIdDw4RUajWp0jIOh5Yh"
+    "VeDEtKcvhqE2Js/mS1fNm8SZCwHXqZOszXROUW7ELZKobFp8rvgkb5Lk0dh9psnIlqehl597Xqw9+Q2k/xogHE+LPZCWbIhEJBsCbS02j6fVFmiTbIhEJBsC"
+    "6Va7O+qIUeq1VTH1QIxyOKoo9UCsSr22igKn2LtYFfLB/6w5oGaFXxwNzfnymwvqiFrw+16ZpKfIT1bEL3iIcj1WbzfVmjUS1hLcmHvPNiPQBgIMKODIa4RE"
+    "ZApCCSaFAmYZIpovlWa9QrkzahE/O0Mi/iUjkfI+S1PC3SYsrnO6U1pTApb/f/8O6F+E51Mjrub2SqDahZC3a3Ox0Njv52yLghKOtkEWinGQUPm/NOn0sXFM"
+    "I/H7ZBoJJoRZgbYvzfDLLiGLMK4KTjvhdh/q6uxyg5mcyqT8p/PCuNptbJzWpEF1AQv9FaY9bAy8hf4iWvxUWWWLHWnDjOIEgrAiY1Tjk8p8Go3c55OqVbhM"
+    "7lOrZT5cBgY5Yam5cf5nc78wNoNW5u2kjIw9zD4W3wemctAOm7MBVpZjxv/Gbt7dz7Oba+vMLlfKbK618/o3bR77n7ACU8JwQ7vNG5UjgnkKeTcikMu9gm65"
+    "Yp5XIEuZfUhlJe4ymnBXpeS3ZeAKB9MeNgbeQn8RLd5ebtXDa/W2egSxTp9ucWgLBV/+wopKLIpKzj1zMVqXKJY4+QJUIuGjTn6OxAnz0ZwcAeqEwdGYEtGy"
+    "C2RydhzRKpWolh2Xy9gFqJbKLE6j0dKKmYziNBotrRg0lVENwaqArgmQy3QZc9TRUXTCNhLhv0kkU/PxPU6FmNkrY00qOru7Z/Rlt3KTEayJ5eRJLxx9Yy2Z"
+    "2kyllFDJmUAH8Bk4ykMS6W8i7VT5wIWTUo3DIKW87V+QTOchuwFlu2ToL3OTPRVXNeeWDqyOQ+Htr18uaoBohTR6nJb18qOuSSdv6lalxnamZKrciJ6r3w8G"
+    "Y7xzejZjwLhV493C/vDixa8cH43nVCcx2Z4DBroborrpdDcV0oHywPr3VJXqyg17jH9rLxka9NPBmhj7ejWH+v93qd0kFrOXwZjKZBHnpGw4ReVUX08hD1Em"
+    "DZEp6ymUDZO2EVOIhEdkyj0CKRks8rO/uvjJh46vxrPbkpgc9zkO74COwxgwbtF4E9fRdVRIR892Q1Q3EOMjbWWmHc3Npu1t5ZFIW7lpe3OzaUdbWTgYi6+b"
+    "Mye+Lpb8uwlwFpx+U2JPPpI7CryF9RMdCIbNe8AdZLGUbhcquoT2BJibc/PK1ChWp84t0cu5Ma1zePa9XTt31YGKMODjRWVsXzDDFmA8jGC5AoSzkA+vcbKF"
+    "5pBWF7Bp1T5rLrdiQl2AuU+JxuRma5VSW6gTnTy2BkdrZqI5NkvVVC1grbP6nxSNRvNwj0s3h4AQL6sU5sXwNl/2s0jYJMUEfEwqgTFUKOPb2L44VzKtIcyj"
+    "jcnf/kdqrjdYpmCIZXqjFUjw2kLBL1+yYhKjsMap8NQuUXhQWdPY+w+aWQPzYBI/wHoOR5VWW8N0hyMkcgqFLrFY6HSKRCJMJHSKxUKXUwiO4z18oS+8IrIy"
+    "vFKYB9rCo4WiUHxjfENsIxDj0el6U6XB6iwm47q0AaVWXVyRa7OV56qLtcrcwACOjBVbDebKaXokJETYC/iCBQhbKETZCwT8BShbUMpdmMjh4hZwuQsIXA5x"
+    "IcDhUdmPxqgp/3bGwGoSSeBnPYejSptteoPDoYlxn2ZwC2VGYY1T4aldkkIWoyIhJpIIMVQoFjmFQkwiEmJOEegZ5/jwKAI6EyEUoqIQhFIhFBQ3ztNEfn1M"
+    "oaLQhKlgeXpa15E+0PkWhEIQCkEoBKHUuRAKUVEIQqkQCvrfglAIQiEIhSDU+Ms8TeTXxxQqCk2YCpanp3Ud6QPRj5ISf4v+lpzIuAWhEBWFIJQKoSDv89+S"
+    "CPZkwm/COgiFIBSCUAhCwaWP5JyEpkf5WQKq7IaOS7/f5WfuUyBhmdFcLFdGc0Vs+wO849DnFJHoFoRCVBSiqiD99j0vL6b5qI29ePYHTx+3sl8tf4Zk8SHZ"
+    "XS0v/X59gLlPgYRl+s7HynrqI4b0KwbjKymDke0/vrPBO92r8urJzTySoxEOd7u67U0wydHM4/vqV3nrx4P+uht5dTdmPqWmOKnEnffy2rP2AYGE2zcCt2+A"
+    "ewefhU9nf2SpUHUwB/LymAOqDkvFR3cXY2+JVoRCohXYW4tBaPZpzbszw/O0e2rFnl9AQr/SI4DdiiE6N5OIETN5tCEF7PYIlCSMyEvIGZKTIBxEVAzlJPCI"
+    "GKD3Y0Q4IWdIkQjhoHHyoZwEmIiRVO7cLWiahJYJavoR3QIVCPQvvYbNSJqBAU5/Uv+1pcCUiZkxYM7E7kVUEn/r9HJm3+2VexNGKRBKTe8FK9LT6i9NBTlk"
+    "tZfzcPJxPGEqWD4hrfPINEsxeKy5cuvKLfrGXRt3geka+oZdG3bRr9wCZ5/c99+/d99/HygOnksBrdrdgtg6vHm2jhaHW58PL/rGx8hxKjQCT05ORKvNiXhy"
+    "BBqvUuJlfLM+BpdVj2KjoKM0YzglwOYEkkcydiyxk3hcO2nJjoydKRYO25KyMwPOiszl2clLXqfDn3HtAgHX/hkMfwf/iPwOpKZzPCSHVOk6487eJrMjfFho"
+    "p3XzWdlbKl7fiArAWlipjJWrHY4CqcKx0MOIpr0r0uZZZYxnh1rSuQUajc+ggX12eYiM2huwBjCCd/aqS6pVc2JR1dzSqh61k+8nfcN3iCXqLHkhx+kRNHg9"
+    "gkanu5Cr4Jw7A2PcfOL1BGwttmYjthYDW0dj/S35GmlcGfG7+/tdwZsLYjunjt8+rWDXtPHbovGd08Zvn1Kwa9p4MGX0W1OtylRht5vKa5Umhas/ZVg0+B+b"
+    "898W0ZL+jW9jIgx0J8GxhdwP8/j8h4sFP2DXrc1yrNhqMVXUqk20zHQY9+GXrn9cfw9i/2CA52EcI9qzeXQHjNDzpGplUUmu2RiUyGzr/Yz3+jR8+2E6n47w"
+    "bHRUQHsyrFYOC8rXOGn7F98VqZJcEhf4I/5dZ9X8xwwcfs7jqq/aC18cx7ZhW9dh2zBwGO/sVZZUqubEC1XzS6t6lE6q/hU/HzljpMsL2U63oMnnFTQ4sUK2"
+    "YtLyJiHs5uQTrv+LrcXWHMDWYuBXzUHs4H9HsIMYMD3EDmLA1t5U+6SpVlr7pKn2CdA8xA5itz6HUIiKQlBjD1C7uhBowhT1Qoxu7DR26hR2GgOrXw3l/mJf"
+    "OvXB43hFgDuA4w4EZh2zgMPaWccss44FeAM43gDQdwWobThqW2DWoGXWM+w1DBzuuqu9KgBNwUFts7YdZ8vFDmL/LXwde/2/tYpdRu9D6l/PTiizKJuzEKGo"
+    "iU6zkZ6fyMyiHHz1/pMdbMy9OR0bIoKUVSMKZERR9MYY7vUxUD/OcXK5asFX8Dd+Huz/GoYv+GGe/2Liidj28Zl9UsxYx2CuZTBOMhmn0k5k72Uw92QfnRQ4"
+    "1fFoxfDwyPDKR0D9+owVGVjGCnJ74Iv3hodXPMIerQQ/9A8PByeTiWWCjXj/bH19vX6236+fXV9PUvlPTw2MhPMXGadONcwPhQzzpk1baMzPn08o/TNSzyy3"
+    "aZXw3F/+OvelWOJXSUtMJnVJTKWCnsz/FSdHEik3meS7z/LJiLy9IN4uR5B2eUFc0Y4gCvJnHOf5qX0MP177O/uATyQSv8tibRCLhPfDYBy+4mbTdUZOjscv"
+    "ltr9nhduOIwkUbmpcNbHe+s+ZtNz3DydXRLLRgU+Xa3HXQxrfe0We6tXwS90uX7DFx9k2XlKYcAvAezPgcRUrzCX2x3msnqFibklkF+UD1jfG2qErvyXAca2"
+    "mzYeX+/MVXDvOdgd1ztdcrxEYQloMHjwp2t0ypxDzHV58GaWXWTWR8vESo2Na2x/QeVu8nJ/+d6vMPNF0khxrkMflaqQhX5G9L8AT/0NH54xONleKjf4rayZ"
+    "GSAJb51iNk+xWs1Tppit1ilmMzxWDU2siu+YrG8rWIzOnx+umUGi32CxbtBJ59Yl/36HY1PlKxT5SpUikq9QKUm3iEoJbsgMYGXyWPjbeRTsqwr6cQb5gjPD"
+    "GE1QaqPU2ExZujU9NXOCHIz9+JXJOphgHTR9JeqDEpCt2cjWBKjv9IhTcEjgGAGbbnM3GzhcwyYud7GIyxH9z0ArotELabQeOq0XBLrf878HAt1r/Wt9T2f4"
+    "ZwD6o0BH4OuANCYFm25zN+f6JjGTG3hDV16rmhMMqWaX176hC2oKqF7VH9d1b12m0gN9LuzN4iLsrT6XX+Ak2qTf3hVGdRW02votQvfx3LhSEddoFPG4MleI"
+    "Mucf51yC2IupME/8BptFI323yCtUzbC3ymNxeavNLm+NxVrldlurPB6Tt9pt8tZ4vFUuY2J8xvmfDsa3m5awGl5hwz+K2NXzcN6S+aoFF4NkM4X4CzUEiC1E"
+    "PImcTiTfJ5PGTpBeksjPSelUoLUlvuztdc7eMlUvWF2n6i3DeoG+LrGuI6+uIzFSkRQEG+qO/kdiMKkikljXAa7UcdeP4zppz6nU5zQnd9wicDWP/nCIRt/7"
+    "kE5/eIpOO/PwCmE3gbCLkDVCIJwACdMJbyYf06dMzMjEBAwCmdiWss2TPJGVgAnwOGB6GyEiIH3JhKIeTmkW4StKuu5pR1qSvLIAHH5c1MMpzZpwa8PEdN3T"
+    "jrQkeXMh2PqIRdpN9NdNJPRmZPYRUpMmH2KXakL2jeN5URF1zW3wwZjOYpfSvGPHY5dOM0hDk5LRpe72djCeQ8m6n0W8m0U6Qcw6Ba7miRyMKRwn5TybdZCC"
+    "cgptDBBYQn+ow9MfRBzlDsC0Yw0YsN3VxbnHnly5Ykam8E0xpw7Ot2vDkDg42XTUJUedUi3/gVGs97h8iwoPj5y9JlG5lfD7YdpHzTNbnkmTTUWOIoB/5ljt"
+    "ACBLiPyBAIXUMlpuuQFqzeHOMLjJWfrx02WgMuoocoDNoIX2ukhKXpKjH65O01nsUlYdcBUedxwHp7S9u+kvroYvva8crgZibLvcaan2r1yZHW7/EaxasTLb"
+    "3/wtePUt0mqnXlBPQk+bUurByYyB1N+ys14QSM+yyKMkwvuDhCek5SMCKQw29Rmu/Z0s4i7r3gH4kjvo1sgEmFegzNIk5mv5eN6YUAK6Rd7ygrwN/g3cFIkA"
+    "iB5IESmIXUscHsaNvEB/ZQW3gkeDYC2jKcKoAB8nDIzuGgDp5kUx8kJw7ZEtUPUN+p65sjYFC7UtTuKhIn4PeDne5vfZk2K/iQWcicev5P9BArMHj8aOAsnn"
+    "I+ER8OE7Mr9U4pdKJX6/VCb3eZTvrXEKi8SSQqFgikQ8FXQljkbGnREOFtBeA7pi7fTxVn2ac35NHyUljkeEPzc8ZjB9qSCY1sM/4GA0hkYLb4O/2meF52r3"
+    "1tRq94TnzRwBXOem9vf/Gu3e8FyQ0u+LF3mGxKuYGHOVeMgbL/Q5/sXXXIgvXugdEu9kYIyd4iFPvMgHalz+hjUxey9oIgn3DZOX3tshvfPStPE2EsyVvLRC"
+    "pt3TMC+cQLA02qbBj1ITfyv8LdXYFO0Q2e9H7O/8yZUNKKSoegJ5H5rkaAtihoIcRThXIo9Jsy9xolINfARnBpcJByMR4WBw2cwxVyT4eXNz8HNXBOxup8xj"
+    "Al/rgak/WFaQNyRo4GCcBsFQXllBkOwl8b+W7JZqS3GlubLd4m/4JC94o99L4n8j3i3DfDifS7pb8jWf5CXnqx8U9S/9xD0DN8MNuvuTdf5kKej7dF5JTw+s"
+    "flKG1+iaVqglacb08RpvmV+7isZoScMp5eZEVmMxScOkWewRjiz8LQC9aCS79vBRcshu6Kff0XaKhw/Dx3ta/NZ5RcXWuS1+T5o/t7jIOu+Q7pDCrRPUORBB"
+    "rVunkHvIoWsRh6DOowMXbja4xLYj/Vr4m5Y4AtqO/J0zx+G7QBZtVooRyac+xuUbMaZcF5PI/CreNMq22dXJl6+CV/hB8BKvKuTakIf+bLxbpVYeFstcOqMq"
+    "oMqdKYYDIvF3v/sYF7eFGFJtCM7BZKIc5M3EiXq/WqkMFEpAtFtsZ80veS0UCHXTLt4YhwMv8IGOeKYrj/6Rz6DWIHalxoFoWNexKI/PwQKvkAflTqcurlQU"
+    "6AyagjIF+AcvD9JvrIIwgZAVPYXIkWctp+0S9d/b3hoEmeM/I6kCUklYo1XFi+Rmv4YPUSGCpKq8fqaKJJgQhPF3XHGb6EpWdpho1BHblqmo7A7NVja6q+E/"
+    "QyuarH7Z6QqoM0oWOWmTneSzFq83YyE4h8lBbyqZEVBdTp/caC1P+Fi/1cr6fX7Ob7Vyft9IxwUczzscb+H4M/BJxOb559VNl2AE1jeGjDlsSU+ZO1PrCrri"
+    "+sdPTGTM5inpJygX9d/5A0f5mRBBMCG/hw4RBB2CwUPF7rh/Zzbn39EdF8VuyN+Ry/p3viWC6qSC0zui0ekdVNDpIP8AAkPf6e67Xx4to0FOwmv/SYVSmU//"
+    "+cJY0wanjXb0SqUfPpac7PSnLE6RIMlchF7kHDwYYIoMY4fG5idG0ZLht2iZ1/mCzRkpL3dLDvIZk9FhNV8pEUu7OyKUV8WtjNNqDC/RjiRiJOFS0jZILi8N"
+    "jd2dWycr8vLhzz+DlMDAoabU1DD7vmB4MxoifCzlIZmo15ArSU2bMbVC+efYiy57GvdmnZ5soMxb0+CGgUNdYumJx8dTJtukONXol4PxQxH7u2/dqfvl6NR+"
+    "y8aQqsueIH3eTC0ZkL1UmCCpSq+XqiSJaBjup/G7nnpPnafOU38XLMqGVMEi2ENWKdABg4eW1Tl8qtPllv6uzZgjJruLT5rd7qTFxdlNpmha+3dScjl9ap3D"
+    "L3uiAbs9GvR4okG7PRpwj7FtMOKbbNZDuHED/CVif/etO3W/HJ36z21jiJjLniB93mwdEXBJpTseG0+bbKWxdKPSWVDwUlUEEQ37lJwWQVV1lDemLWmc2Tr5"
+    "T8GPekPeuB9+Zvvh/KtqwRYnd1VFRzUU6yxsKMG8X5iHyS/uA2S6Aw+NCK+lpqtFxwMrf62UIqOydfwSNJB777yOS5SKKN6g/y7/mSpJVb3B/8myXafv1Os7"
+    "9IaMXp+F2XNe9yTc50frO/RDdgw/NqR/9MHzsLoCkj4WE/4OD9eR/tMd95OvdcxrdWQMS3r7xlnMc3wWXl92QukZO3/qmOhccwJdIaArInPNY6LzphrVnhNi"
+    "jw6+Od3DU2xC7V0wX+1lyVvxyqKn2KTaO3+B2ssmniJ206Jm1WJLsaG6iWmk3e/IG2Wyb1hUZdZaGd1tGjOMFa/PN0R9dRyIRRAVN8JGYUg83qMYAgMiD+Wj"
+    "7aZxZAzThjmjymruaDs0m7NYkRJtPxTxw/179d0RRQwq1crrVcxfLz5/I7jyN4Iu3zSZb6rLFz+y+JDqQ4JrGuWdRoUnWz8MKPIfGnz7jysobQo8V1D+psCL"
+    "BWW78vzUGY0rKE0KjPtJsSrwTEHZqIAW/5m+W+pQFvbBFcpVgG2uHOy8AwW74PKUDGxku8qwvU8cOQ/oVRhakw6tQyXYDudjcbBcpg+DKw/vyjH4fx4MPMdu"
+    "AK2yyAxp5CDsQN3vKZufWS6NHM501A4Rx8phGjHlKkDWlYeawpxMQa1WGObIwm3Ac2UgMaUMOSExrro4VRbWElOuHHw8pQovCclZxA7EaLbyxuIR5GCOCRbP"
+    "WnyEchWK97TjivfLGDozPz5qmtUtqUOZ4m0BpyZwij8gS8V7K0v0yGc+Iz4Rh9qTXKaKUMZsyN0Z8ioyCCm1WRzNX4ih6mAuYMqVh9NzqHAQhGQJTiogMnnI"
+    "J5aAKVmA9zwMrhz0yhT0VQeGKgbeZPczoizsBkCyIlbhdjK8PxhDW4sgQ5bgffm5KZIDTLXjIRnBUDWjtJgTwUzsu/KgzBGDLSBk5tgRDFXFiDSkTdv+C7kZ"
+    "GnuW2CIBhxoUWyWSPcbJbWW25Laat1NuYHZgcIN/PRsgp4qtcLEVzFuF5Xbo+/N1mLqDCJvhYVmCrcZi5rbikLHiAuXM7Z4rB00yBc3o4hIhphV7rjw0yFko"
+    "GI+s0t7C0qmTUOHEhZyosBPjd5IrzZ14TmI5kfjMNgvb5jXlG6E6LeuBSXENoBUN9zB7SFeLZA5Y2DrfSUg58dmCXFMqB4iWG+BbGBUsclqgZTtcztMEwjg6"
+    "hydpytMgnJFoa8bgxLWVK418kMI8KF0sUq27/v8O29uQi5VFrkIVewNSJ+GCE3fZaTY4Macd8kXmijkuSiQWU3Bwl5h77apPxpATSOIDvRC5robwANhOSA8Y"
+    "wTH/Y+YxC9ueOvFNTqrkkBqYZyS2xwgYLEILy8K1gxPV0ZSp74Wj7AQbtjwCPIvc6lkWF3GJxGLesrADPScew/oI7/FNVs+Jx51iDWaOladODWgqVbIvR+aB"
+    "aULIhA33eNddBfcDuvTf12PZ6Dx1XBC+UNSXATa1CApYuDg4UYmmDN8LR1nMgJYrwLPIqmfpHI1rEWUgEl/8pY8hT+VkfrewQd+J8zoon/Bn3+SHpjwJLcG8"
+    "pTXxc68RLEsHW5Hl7aw9rglqFCM6BwlzJU15YgzM3Bwj4MBPH9ddqEQXm2gqWgURquNcGTN5yWPmXhgTD0C1EV2ObjHUBIVQIxe62ExTMWM6uMIslNciZXYv"
+    "ZPIADDCiyxFGPUj0LD8YLFZ3bkUmFdzK5UgkPx1B/7m6iBaDQYIhZNjgZ8siSsbQFbzMxrqgrLPaCBk/OAeH4AnfDbb9IUSPSS+UMahCQ84muDkBLfYX0XjM"
+    "0Q5oMceiEkdwJLpNxmC+YsSmitQ9UIzkhM0WB5LMmvB7dHBDVcO/ELlV3f/vc3GrdWh30SWHLJgkCwSrOlBwwaiWgBb750t4bBiOanFEYVnY0pSszJ10YCBM"
+    "JQ+XASTrF8w5mCRTI7FubPIMBv86wKAtabEewdsvSDlywvZbI6RH6hkhxLw39hUY3DoDpMkPl2FEGcornzdUai8d2lOsarGBIjkkcvGaPhXG0YXQHV1UBDws"
+    "4x4RefPA0JzSX/LY4OXx/I/2k4BIkvg5B5AL0k2H5KHG/y9qdUghyb0n917bfRTQ99v50Kda3E2LeyB3r23fUNoh27A6YrbTO3g3ahw8cga5slpsly9UDMZq"
+    "tVOG5exoIr2ZbcyFVhdwq+KC+BI39JRqcADvGvyli42OHL505heH/0FLn4yiXCOGymOg8kPtiXnQ9LeyWx5hCY+cKODgCFE9RPnd83EOFeACbQ/g5qg5bq5h"
+    "OqjUjukk7ZDK7EJ2eb5xN1LizkKsElKxId3MDOmHvkxCa41FYdZqh7zXelg30sNNlnfsuXBwxVRym6UtzbCOn9pztYNhsX3Aw9OGIpIrI1POQlERKDoU0zwU"
+    "m8njnqL4qoSUDPLSA+mNTE4N8qwkVrceo2eop9EfDRjU6MaajCajVCXfbh8ytXtJ6NddrarBC4SiuNpHh2t7kQvYDlPF9cU0rkdFYBLXi1Uif8Hr/gK+Qy/i"
+    "F9HLQ18C5Xn+0lL8En4JfYQ/Qh/jj/ln0fgz/BnaiXeiXYFdEtB563wvT+J5CYIu48voCr6CruKr+Cq6j++jB/gBeogf4oeoElciG9vIYJNnQiqsgwqrUuFe"
+    "Xjh7134CWqKAuEO6z6LoGdGAvEJkDAmDxyoLVElhNKoTr4NdFtXFdZHbdi+1PSBNwuBhibAbZeJMlBXIep06XX9kPsopGn/fdpbnlLZ72bKO3r9sj/31aPDx"
+    "EXM+0MncXNgqu3vVkzemLfnsimtQ8o1bnyDUNg8p5UT4JrQ/eUwdQW1TAbiw3msefWd4m06uQUwGtGzG5M7x4Y5p3qbBGr/N+jnhy+pJJ/L60vz9GRc/oc+e"
+    "xrFvRUOTywPqSSnqpBgI8XWxMz6kD4PEfjWl9ZmfLw83QrBXtC4kza8yrt99hKxh22sxJ0XGcrDttfG31hwbxE3TtGSkRb55BCHkQ3cT89QWDGXje5GcQXxB"
+    "fya/VViDIHYHzV8LSJrainiBxjDInluKle13kuzx9CGCaoZSzWVrMxc0kWUhWssOqtr6pClegflSoCPzzK3Sge2YBE3kCvQhxeRSiQsp6oQMwCP9xWMBqaBP"
+    "ojI61kRJlYlkaE+TyxEbYJviBeZL6WVL8V/m1tpUqI8xqiHu5Lp6kVFauHqyfh1qc04km0FEAR/OjXDJQzprVFLIvE41dUzMQZTIaWmqSRxLH9i5gVYtoENz"
+    "iKKx9wRAZvDveDxj5tyuRjltuoCpBKSEPhMgbqknfhO9Gf8waO4Bd+A/qSh6RWPonwwYe+jrDJqcXBTynLGNC1/Sb04CEsbr5rJJRSGD6GgipYi+VBohsTPi"
+    "b/UEPCYSb9OXolaazpFY3dIlec5Y7XCT9UhTAiFSAyMITuPXU9nT1iDO8KBx7DWRYHLlAIMQlez0ceSFLenFl4hPoC+WCY+UI6etyZU8BpsSCMG5ES5S7I4q"
+    "acHrcABK7EVrkyGWmIFerZDT1kM0ZiaYXPVjbhoT+SX/9iv1Q6dRrbfRR02gv4NJ1ajRP4Z4v9gxlroo9uIUVoowp1GjFoTM6jLZWHx+SQ0/ZfTTfGmUx0aQ"
+    "r9UIoxaNFT8c1Sm8oywqeZNqVcSoZaN5kqrGgJ+XRncR+ogxqmEMwqhBYNJUM1u9P6rYknx8Qe41FqgnRm6F+MSuMlrnDDKzOcvBMToy3LjXpiUwy3rX3thr"
+    "YzbyNW2KnRrmHf8YC/ucY7HOjR7WmNfRZLDVqLCcLa8W21XyXG9Uyl/ammBms1JYz850ogGgyTLNEohGY1ontaiWF5fUSMlSq6tG68QaQY4zBzYqLGdP6j1K"
+    "e5b1MNMqLdlUsbPamtnsENMwW61m4VRjyRBZ2ZKJ2CYLXaWE+ROMJWkYiZitQxS+ILYhQzYyJk+c1kgXDcjVWDhW/Nimuru+Eqb6d/tV0vZlSrmTf+Hn7+gO"
+    "/0amKeMWrDEPSzT2yFaMNGXwYw0mmddwy6QfZcrwLzWGmdeQbUhrYeCKWRiCvRyHkYB/RmPzPrbZKCEZExS7MwMHdyNT7sgdtIWKg7sxW+4wEW2hgvjYBS1n"
+    "dQMYMwKnT2ACGxM029KqZLQFmEof6lhoAU0gA0aa9XapUXi7uVkzJV929ciQsWIjo0JFE7X5OmXvw5DJELkDDx5+c0xADymXyxiGaIawGgbgeVaXl42kvyTj"
+    "MB+t5b7cMpCKK82CT868DAyhEz0wk1GyC8ORRSX90dvEM4EBtOcS6cdBp3ImChjE+/nSMH0HPilDeQ69TZRUZ3ZDE1/jw943RVvPJsuU8WesgUcsGc0cLJQy"
+    "+Zj/Y7B5vSV3OMKU8ResQYo8FrOuH0vlsXxOf2hrtcSSYcyBR8pkNP83sNvIAqbZjVpjZEjgmSAHplUNMZYD5SnVENGmoOWesZAKfecMMrk8Omogp62exoKP"
+    "NdHZvObuu6exeAwbkCqWTOR1LDTwU0OqsTBq0v01fHdfFt/BBkSLJcN5HZ2N5H2mx+IjMAX8PFxyNRynXFp1Dq+D9GZIA5BZa083R71dB4vbJ73w3IS6Oduu"
+    "RyaELnChsKU35QwOqdahFV02+aBu3/7j0yaP0JaQdb+kFmQ/TurtP/jfwpL3D996vOaN55Oe+a1Zaxxv/cY4xjv2f02rozYaIQtd0A8jMAEzMB8r8RZO4QGK"
+    "BRIqEZIgraSD9JJBMlXmy0rxynPyhnwgX8lPskfOSjk1nYxlKhszk53Zh8M4gbO4kCvp5TN8he9xOw/yD17mTT5WUFVUpEpUzVR3NVCNVpPVC+otdUxdUH+p"
+    "bHVb5akKrXV1HaP76Tn6Wb1HX9bX9UONh1+hLFA+qARUAaoFNYI6QT2hwVA6NB5aA22DDkCnoCvQPegl9BH6CSfCBKzBOeHCcC24LdwdHginwzPgRfAaeAu8"
+    "Bd4Cv4I/wT+RRARDWERFdCSCZEHiyCbkGnIPeYa8Q74h/1APbYJOQmeiB9ET6AX0BvoAfYF+QH9gCRiKZcZyYZ2x3thgLB0bj63DtmH7sCvYXewp9hb7iv3B"
+    "U3ASF3A/XgSvgzfBe+D98WH4aHwyvhBfiW/E7+I/iUQCI1giL1GUaE10JnoTg4l0Yjwxg1hALCfWEd9Ii6xCDiJnkgvJleRG8in5lvxK/qUgiqJKU1WoulQz"
+    "qj3Vg5pAzaAWUCuoDdQO6iB1krpI3aQeUu9AMiCACYqD8qA6qA86gB5gAIiDOIiDOIiDMWAqmA9Wgs1gLzgOLoLb4DF4A76CvzREA1qhTbohHadH06vpTfQ+"
+    "+gR9nn5Pf2MSGJzxmCZMd2Ygk87MYZYxR5jTzCXmJvOMect8YX6zMmuw5dlqbCd2MDuBncEuZ4+yzziYy8PV4Rpz47g93GHuFHeR+8w7fDl+AB/nx/BT+Nn8"
+    "Yn4f/4H/ITBCSCgnVBXqCFOEfcIp4ZJwU/gh/BcRkRaziC3E3uJgMV2cIy4RD4jXxefiO/G3lCRhkirpUkSqKTWQeknp0gxpgbReOi29lBE5l1xdricPk1fJ"
+    "G+Ud8n75uPxFkZRSSkWlptJQ6aSkKWOVKcps5bKKqEDNrLZSO6o91YHqJHW+ukxdq15X72u4xml5tabaKG27dsKH+QK+sr4evqG+zb53/gS/52/m7+vf6//i"
+    "/x1ICmABJiAHggE7kCGQPZAv0DTQKTAzcDZwP5gSzBIsGRwcXBM8HrwcSgrlC5UP9QqtCR3WEb2AXlwvp1fVG+qt9M56H320vlQ/or/SPxukYRv1jfHGdGO9"
+    "cdp4YLw0Phk/zUQTNWlTMoOmYxYzG5qjzZ3mcfOq+dB8a/60UizSkqyg5VhFrLpWU6ut1duKW1OsBdYKa4O13dpnHbWOWketD2Ev3DE8P3w4/Nxm7XJ2K7uj"
+    "3cPub6+xN9u77IP2Cfu8fd9+bf92Qk5mp7hT3Wnu9HHGOgudVc45547z0vng/HSTXMxlXNkNurabwc3u5nOLumXcym4dt7G70N3g7nPPunfct5Gikf6RsZHn"
+    "US1aJdoxmhodF50ZXR59GAvG6saaxAbHJsXmxlbEdsZOxR56KZ7rZfPKec29NG+Bt9xb52319niHPXu4W+JdiXcwHcwJi8L6sDXsDgfD8XA2XAY3wbPwJnwL"
+    "f6JEKB1iqAbqgcajRWgd2oUOo5foHfqJE+F02MQVcV3cEo/B8/FOfAN/J4BkI1VIBzKSLCZnyVvymyaj6Wg2atAqtDkdQOfTlXQTPU2/snSsGNOsM5vH1rI9"
+    "7Ag7w56xnzwrj3h13pFP4Nv4fn7DSGTkMzyjhjHYWGfsNc4YV427xlPjh5ne9MxyZl9zk3nSfGXltmyrl7Xeumo9spPZgV3DHmBvss84Mcd0yjktnOHOWmeb"
+    "c9756WZykVvG7e4ucje6B9wT7gX3pfvbS+0V9cp5Xby+3jTvuPfY++Kn9B2/pd/DH+6P96f7G/3T/j3/Y5A2sAMZ1A8mBGuCI8GdEIQlQj+sENYIG4S9winh"
+    "8vBg+CD8HyWN8kU1o67R2GhpdCH6IuJFepFd5BehqCuaijZivtgkzoir4p54Ln7KErKcbCb7yVXymnwm38vv8r/KpgxVRjVT7VVPNUjNVmfVS/VLp9dCd9QD"
+    "9UQ9Uy/Uu/VV/UH/LpmkZIaSJUraJXXJKgqAGEgKUucFIFl8fJIk8UmSxIPkIyaBGEgKiuQFYHj6P475J3vOrNndnP6hJVMbdjWZBLv4QPyjv/7rPwJXun51"
+    "petXHQAgYIGQAWAfSWAX7wOpA8ByNi1IL8hFXmTEv4pBLGjJ3/RlC2infYUtRiomAw9zGx/v7T19urcnijR6otcqFbNSMWu1vT2wh9vE4WGrhZXDw38DbmKx"
+    "m5uH0SuxpfAjd1xFKJ4plcvlUrVa55FUS040k1FYf7FY+IyyuyswT7ZvwAigijtCAGmCIEI/8FwfR/uaplGr2fji+fPntVrNkQV23e930sIHn6oCRREIQogI"
+    "imJYTrgdrBCtFnd2dooq7XWvWJIgAYfbAGIYhp0ohOD1F4eHh4fHI6AUWq1WOUcE/gGAgAXVE3NV9l9PWcUiOY9ZVmNndBtaT8lCKJnK5nK5bCq5a2rhcDgM"
+    "NXMX5PEBYSaGAeYzuWID9F8cHh6muDBBkqC8TmkI5BUiYEEWHEnKVqvt7tZqmUytBmq4zV5AyaAlLEnrHKiVmUqeFscCLf2RChiQhMz9syVsXpY8fYhbQiH6"
+    "FYlOuAI/P2mTZagOuA+SZhVZH41cipbTdbOVmiOzvH9/fEwQvCDee2gCzwIRt8kgBBB1Et761fPPDs1BvjifAcGptra5WWZvbkRRCdsEDIPgYA3ONVwsluu/"
+    "nTKMLgmlOBPfijWGFPKT4/HRKJ8HRdwhbizr5uNmR24cdgKKwJvU8jODB/jjpqk/SGVMIz3Wyf4HuTq0z6Ij12S+NQDxbTULaZiEUiaoclhuFCMqGhXdkLf1"
+    "6z8FswwT32i1WjERQxot9t8XDPmAult3Pbbx5ImT9ra3wRPcBnVM9SwSnBcw8BrQkwVPQDWZZax7zhlstQ66nXbbtGr1J74ndjaYYjB9BXdikdfTSAy/G0cQ"
+    "RAtJ6TvEQGhPMXrZ7GAwGeTBTmtnB+RxG/7Ij3TQ//nJJxh98sn/mROksikIPRxOh8Ns9n67ub0ddWPop37qpzro7//9v5+5nxoEeq94DgeiVTsPfL9U+RCk"
+    "0/lUPCKLqmmapgDC5fD6+q47vr28vLzseYySbuzu7oIYbhO6LhBtyp3PTAF1NNhs1Ov1bHx4M6QudHRyOzxYF7F6y+G7JxdZhlQmGc7PQFYURRY41r87PT29"
+    "81mjvLOzUzaAik2wDelml9LDELRaeQlMTg4PD08mQMq3dobhKrMFqeuZorvIiP86JiA1EjfK5ZOAUg1bhkDdcUaqPEihA788acsLUeG7JAq94fO//vxz16Uo"
+    "1/3887/+/GJWgUyjkesCF2MQdi7NRvFmE29dLzr26advZtVwj0DYyRhHSDJTuVwuZUrb1715k8nEYx83yOGO7s/Hvavz83Nd15nluHt8eHjYNHhk2QOp7BXq"
+    "MpnXQxY+1ug4m81GabC+f/36tSzLAgnc2Xi8E4YfSlFt8M0QOfeMcLigybHSyOZmmGEI7vQquqDJJXj65qQRimbLpVIpLnF6JhM34HQ6DcTo7u5kd3NzBTZx"
+    "x/Jm4+uzi9vbW9M05XDaf/2Lnlv4S7ItW5LB5hgUb6qkZwA24Xdz9EDnSAK2GjGNmt7d3U081/NDCCEkONkwzdhwOCeU6H7Evz+VSuYKGdu2E7EIsDE2EcMl"
+    "8q1Wq2gwwWQwHA7H88VsFXRMf3lzffqd73zntL+kBFESWJphWYrQUOsEsDP1j6YMg6M535yXJ2DtXCIMt7YwsbUFtvA+MRiAQwwOdwT+rWTmKsYLR5vX66X7"
+    "sJUTSxNIhNDOzk7d0eh5v99Pp9OJCMhijCAXwawaLx/olMdVWkZkquTSSZBNxU0LGqOJh6r9wxhG5Sj2Ak9ch0/MV5vKMkuKGF3nYLYlhGDXijsZuPdgv3jW"
+    "j3/lKz/+0Qw0f92WGz60LDu5LnO8LPdLzZlhKGoTFHGb+Hu/9Et/DxN/71d+5e91iH/87/7dPz4oMrwIxVdCo77ubDxdZyNQyy6e1J2vgWcYw40NTH7xBdjY"
+    "wPCLL+oJKVNq9UrgqZkYbm6Fvf6loWm24XvvYYhQZ41UgjZSraZonRzZVT45DG4xXSg8KxRACe+j1uEhRodG30UVVFIvGb4w4Fc+K2jlhe26v5xPurf39/ch"
+    "yauKC2iOt2zbvr+/vurOVHF9f99dUZFGo2EBB+NICFAYQAgpXkCjt2/fXnUDANsQLbB2fz9YAdvWwaR/fX29IBS7AyBg123pAmes+53Wi259tTu1s6aHidQo"
+    "OYD/byFEwLCdKPkdvru8vb31IBtJAJIXGCKkaLgIYLsRBhT16tXLN90lkiORiOBP789PgTuf+4Q/81RxdXt7OqxIBOzLcd5w+96NVwC1kWTK7UQQEOvRaMSy"
+    "5OL+7du3/ZCWU+Vy2TaQ31bn3TH475LnFPjhXFcTqVKzVa9D2GrVW81SKpGwk8mknRCpxWAwWFBiJFev13MRkMSY8HYWC5OKLPNk++2wxxOGoNHIyWB88tln"
+    "n52MgJJvpIVn2RHPEO04wfBcJNYbQjkyRlfKR2RyOIgZb/JmYjIIwGHCzmTg4Pyzzz47nQAx22g0slHoHaY5cPQxX23QHH5OXvEfakuOEGznISLCxbA/7vdt"
+    "ezzuDxehyrnj8djl1Fip1WqVYue3kQzD7NKSJC/LSicyHs88+ucVMOo7BnKOXIJf0sjxQT30Vncnp2/Ozt5cdlexZi3OcRyFyNXN6enpzQqJTqVSSUneNGQA"
+    "V/wO9QI/aBdVI8q7w9tL4PdPX974rg8KhQQXzs5fvHhxPg25RGFMsstV4KcvI1qW39sqge7/bopz4u52nIQPflFI4sl2lpGVaMyyLNO0rMlkvCDUZKlarTqK"
+    "SKznMV0GFv4k4Xci3Cm9gDJyyQeJRZaWPPyi9NUGaku1KzVSduHruaEtS2VZFLaTEHpeoVCwGGrV63VdQYg42ZDieMmwol9UnEA+pSjKcumrqVQqKbv3xy9e"
+    "vLjsBcS3yhreASn8Efzmq6qLLFgti8W4uOr1ere3s5Ag2imCCGe3t71eIpGwozI56/V6M1K+uP6LbNw2EGXa5XI5yi2XLs/zNEGxZBuphoENRefB7m7FoBZv"
+    "j46OzpeUUd49wPXoftGNrxaVx7BnJd4UZNuqFnKFYrG4WCygErG39zsflHCbSAkC20bQm2N2cnH02WefHV9da9Xhx79eZ92HgqklzhhXIIRKPLe5uZk7+PsR"
+    "wsuXN2OX4zh3fPOy8y4yiasBmzjsLi7BD1UsUovyiomYR4lolKoparosw/uZUrYpkSTDKwxsVGutUvJRTMFsCCZXVwMrpoBAm6As1qvwOg5QYnc66yZA2lSO"
+    "WKXZ9Le3gVh34n2lDiQeYdIDME0eyG/yXjdccgz28EG3yiIYc7hc7ge/dgAdPgQfowcJnaQQIgk+gB/ISQXCer211azVa+ViLp1N53K56XSKdCtbrVZd12WN"
+    "xIVOJsXZCUHgqTYiOKINEcTMXBUt/OrtGWYWp5dW9cV5gykGR6ucvF0vlYRyimA5lU0QCSu0oTvHzOTVm5KvLi7VmKbNBBS+4SvUkakYVzSGXK1Cl8Q5vU8o"
+    "Ed+8yXbUADTr9Xq9EK/bJRHWVzVjH9S2UXZJMwxDk3g0vLy8HCLBsEOmFQxgaJ7GKES32c4bG2SYPvFGx+DyG+0QoaLavVpXPg9wDcSdthV8pH/9hkRtQGHU"
+    "t1oFT19FMPdCb7LyXNddr1aro6OjV9eTBSGKIhPOBlenL9z5aDT3/SXxyNvxsnuVkBKT2vbtZO7FjFcT2wu1jfntZBTi1sjODwqh26y5eonMRqveao1vqtoE"
+    "IPIaakcW4/HwXazSQzWbtWY9HY/fZzyerjdrzaZIznu93pxMetZqtSMosswWagQ/HOf6fT1Obu/tklsa27Zeb9wnh1rcbneVSWj2U9JWdDpsWKZQt9WsN+tb"
+    "29sb1WJejPlOy38iR7S5MHz+/NWrV6dnZ6LbUgE74iLyi3IIv1Df0lj4MMFaOSp4o9FouOYEnqVpmmKlSNxOLV1WT2xubhaTTiqdTttRkMEYQKxpdqVSsWSB"
+    "WM/Gw5nrun5bhzAc3owivqrLioqqiTxLHAilKGMUeBSbI5TJM/jtDHt21LIsQza4iy3HK0aOxw3Wnc1mrJ5ptVoQQkbRIwnHcdL5YrFSTKfTaQekcTselvK9"
+    "JBUWzbqSNoT3Z5fPf+6rGUaLddCWEIIMS6DAW3lBEGLSS+0TYQB2ZC3ALwHDAIMdtUzvSaS6oU7KEDarsalb/qgmVT5YLBbFousuZssAlDCGtIAZudRoNArJ"
+    "ZIeYz+fugaJsjqg4RfOi3GOtq5jaWaIyEQkHi9iimibzoG+T48ETJ0+//wC8j9vw+77P1ILcbtMC8E4iQ+3G08Hjd8hMfA88xm34wQcYfuMbHfjP/3kLz+iD"
+    "x+hu9n1VVJe7+cIj/1Eqs7ViedTk7qFlYXh724aOgyFtBY//rYl33332lGNUWY7EInaeffrs0aP3aPDYKYCnGPk+gVlXEfhEIbHxFJPEeBJOMHz61EQraYGn"
+    "Iqoo09RGT8edhKFpPjZNYCZdcqenLU9zOQktGQBT1E0j57zdoS7hWReTviSBOv6Whf91YsqXJAvs4E/AfdX3JL7I35Ckgr6n7JCAaNLHXdgE343/y4bizQB3"
+    "ixA+D57gj8E9/fDkZ+YNKQqetPbwPAeeftV9KgwVBWzgb4H7g0QBvE9RxYy+54dh6C6mo+69FskUAlaQFz7LEwoe/9EaDO5v+wueDeeDwc3VKBDtXC6ngCjG"
+    "JATQD9oSQVPEqn93d3c39CmqA0MPR7rd4QpEozrvT+eju7u7kU8q0Q5I4WvPKMsxKAxDxHCiGolEVJEjlsPhcElwqj0j00UFkSoynFQT+1wKfnQ+n+DB/Ork"
+    "5ORqDvhE3r4bg8GuMWg9xI/vuNnc3RUpdz6fe4yY/Cr4SKZcLmciPCjjduQ736nX62lVZJbdbteyrFhEpOA3K8LVGFlDKD8KxE29h1sCKUvFeHDWsAnbC8cp"
+    "sJ7PZrNi0XFGo0ZjazLJ5XKV1hZw8D7dau00MyqH53OGyLZah4e+VtnZadH5ariu1s1ozvDjGrfiBc9/gxXFp0+/TL7//h98+KHw5adPRZF9Bj5MEhDJexhG"
+    "o3cCeTw5ECAEJA9+6Z24KfBkAEtlkyMWvV6PjApChLi7u3Mlq9gKXchLUsS27VS1Cj+WqZRtgBTGySCAZqZWqxVjCry/v9c0LRzdHB8fv7merMK2EAJIUSgg"
+    "FFFmiKUZu7ubu4OZqPAW7PPhhx/ezT/5J/+kXPXmvRc1OUqu2KNgb+/XHj8mHu3uDpbkMZZTpsouq4HHRxLCgi51nf+t5fX5+fm5YZydqaoqEN7yMhccRM18"
+    "aAkt16EPD8nQdf2DXnLmlYJ30akSVR+HUKUyn4vSqAPlkOzcEdlcwbkFm9vHsiSBoliBBwIbgiex5Lz56EkzCZq4zcJCsVKpFFLcLeIFMBJ1ocWXVUCzC+G7"
+    "f6XQk0mxKHirtu0j0UzE43EnLuiFra2trCIws5ubmzEB4riTXq893/chSZIo8H1v/erVzcpH0Xw+H0H++vZVB4CGnvcZtnLEbLZYYypbMZ9XKpWiYwqz2axc"
+    "BlW8D/vzNiIFBW7ZTFU3NzfzsY+qElgx9uVaINzZqddBHR/AVgvTpTUJ8rrIalWvD4e5HCiQqVia+ZGOOHAKEmCeLpFkdWxz04L0Q8a3ev/7b3fXiUocx0lR"
+    "J5MxCjsPHz7cKRgIgYd4X280GilZFMLJZJJMJmOayJEfS9yPQkgQ2NrbS5kyz/OymcpmI8XdR48e7RYj4BHeh0dH+OiMb3JbqNOob8lkRGRZVowkTVPPbz94"
+    "8GA7rzvO938/+EHcPnavT+BnajZE9+27fH16euo4YD3udrvjNeC4OdAcx9HA/P5enL0d0ixXRo+Qvu+P/dqIKGhf5ObmoVKxnYiINE2LkUQmoybqDx8+rCdU"
+    "8BB/BLud1QRyenNzE9X1aFRAgVJ12vCjtDZ3tX1IiuYEuTtaQUrJNLa3t+tphXJ7NwJDIIokILTtVMqzAb1myiz380/nfnE589hk9bW7knd1qLY9Xe9xfXiN"
+    "INgspRA0AfOpCBPOLl58+umnLy5mIa1a86Xrh2dMd35+eQnIEbuhY3lumM7XSbKRjgl00H11eHj4+WsAYYcKQ6PXMzptyHwgmUmchRSSD+9Sk/BY/dbWRlG3"
+    "S7Vabblchmx0c9bLkdk06vqa0HWujdzpCLN3J9/+9rdPbubBMIOftdfSVEkUBIHjJU2PxuLxuBXVe0Efi+WzGremDza2v+a05Oa77767mQQJjOkw8N3lyp/F"
+    "FmF4EKVntVarfPts8gWNDc8+tDFTURrVlM7zPCslmk3XtfPb77zzTtPBpPjuNtjEvGne3t5eXfWWK+9A/Pzzz0/uxp5oAtLg1SD8dE2ptW+X4dQ2Nzc3q45p"
+    "qaqqyAqPgiAIQpLT8q2HyqGDQUSTUqvxUJaodgSiVu5Zjqnj6+ffzjk6u6EFCWLjIJtqWkbeW7kTEO+P821iU7k2xHuIFVlkd3d7I5Zr7uzs2ERxzu7uLkKD"
+    "k8uSB+/NRpi+e/3tb3/79OYjWYvwHE3wvbYHTT94VNF5lQ8mkwlQHSdVrFdILWE7TjpXKBTSluJf0n0KIQQ4zTAmEzYPe66eFtbdk88PDw9fXd9xEtumEYFA"
+    "6IeNrOVJfahsrkFRir+bqlSWy729p/fJhGmADbyvFJehWq1/9G/+zT/qqLoZ+7z3cJcFiMbRDOKP/vqv/6hi+D5DabGoVhWBpsp/+hGsbNjpdDoZkdlVv99f"
+    "sbJZ2t7eLpkggzsZP0TIn4/mQRDMR/O161YqaW5+/eLzzz57fj3n05WOwaIUnA78wfZ/wArker32EEO4VDgbDjVNFiXLjsUMK5HKZ+2ELquqKnH84u3btws+"
+    "4mCj8Xn6D4UYIl5WFZkmOY6ncWR2c35+cX13f9NfLheTwWAwnMw9LFYq2vrsr/7qr45u13pzCO9DCmGh0mg2m1tbW9vqpZRiodlMmjzPm8lEwhAghGIEbOMD"
+    "HlGcp00P1u7Kw9pdIpFQWbBYLGRZJr3Z3V1KTEIdhMlkq+UQyYEnJ/1VS5INKagH2PtxxDEaLieTSamUy/l+sdhaLtPpdLbSAjm8T+XzlUJMwTCfP2Dz+ZMT"
+    "IVPLp43BbEuEW3ZJJChGoO1XYViDFLW7+0h58uTnHz2SHu3uUhRs3I58AKEqCHc+gJBNJhAA+Pn3X0skV2tQS0dFsFwuOUVVFcHzPEY2MnWW5zhBiWcymUK5"
+    "XMjlckkd5DC2kZbPZ5GPr7tKr9drnufRov/27dvbwdoPO3zgEwyNIC1xBC1MMGBeb7loKg/dlpndGXr27FkH/ft//+/bmpKdN6pPTD+sIHHHq9d/bHOT2HH1"
+    "VrUfWTlKUYlzEzZ3cowi3MlkuZoP725vbzXt/DwSiTDrFdBxmyWqlWq1WklHO9TJSTLsTV8RHtV6QbjtpPl339X1qFYzGpV6HbyX9PjsWYf5N//iXyD0L/7F"
+    "v0kI2w6blmDbPD+fFwrw/ANdH3zcs1mGkXgIhIUCa7V0SVC4lNQ76bQJo+KQ9bpaZdksI2AacX0NTmDMk1wMngpPrW2Vww/+ZqaF4caGbWfKjUajnLFtS6La"
+    "BqXEbIsLgsC04/lms5lPgAbu5ChKUHjgLubL5XK+cAGvCFQ0GlPA5OrqqrsASizaAQAC1niFhi46GHTXlGfG129zc9PRicFg4Dgghffp7ni1WjEappVIPp83"
+    "pY8MPea6XYfdlpjJgAw+gPm8lCSVrhbCjQ2O29vTtPfeA09xOzGZgrUCSkIA2TNY3Q3k86USKGR8y2jlrVa0dOVS1LZzxXqz2awXcxCCFlBVKayCJ1arla7r"
+    "qsgzxMcJ7FpE83kOzmYzyCmKGScLdOm4OZu1JytpvitJccBOC+z6XsFM5vu+D3z/957nvwKm1Eaapje9vr6eeghxoh6NRnWRu7m5jM3CjZhLukYERDujc7kH"
+    "5BO2y+woRe3scDKtoznLiibtDBvFZBRU8UdKIpEQ6WA4HPL5ZWn4Ub87M/SDwo7JQoKGgnx97/FMtFgsRmh+fXMp0z5NQGDbmgY0vO95x2k4YFtrx31Eug4q"
+    "GYWLNhUGU0GY8q53QFrTdFVWaaJajEnU/L7bnSHOLm9QospLqjYdt6tyBYFwYcQhQLriKffq+fPnF2OChlcMQmE6FTpmQgrKLa0JkYTjoeQcUy3knEQPTrZQ"
+    "rm9sbNRKsm53e7tg82EY8nZh4+mHH374dANsYEyMg9QOSYewA2MQSOP2J1t4x8JhmFh2Y2MjG7PthPknyQhG2NsLw/WsuMNu3WT16upqMF8zDDOdTieT+co/"
+    "IIi1O+87+PFh14vFYlLXeLRa+QHpLuZCTRTpWhgmmwUlTMxNAbU1Ei9IjlZ1KFMH9aynojil2CspqKbytKwzg3LqEKLgYSy2dNfzFt73im/ngw8wgAdmziQI"
+    "V9flA333o1aLpms10MIYxr/6sELwK/E2jMdVYHZJIWZbPeg04NfFti7RV/2vOlrWo4lkMpnJ57OpZDKZiMZitrIeDAZLRks1m81WWkP9fp9NgiSmw9CdDCDs"
+    "FP3F1KNJABEIgjAcS5JEjK/OXnz++ed3Hh+r1+tJBY3HHaBB3+lcuFwsFuvJtbceXF5eDoCSzSJWoMKAlCQpqnF2oVAwaWLUu1d4BvDJ9ohQPMfTEEgyOR91"
+    "z8/P+3NEkx3NnS2Xs+GUlOIFFuKz1BE6sKwUze91fFt/TqXpOwXYcgkBgF97/25nFM8FW1v1XDrO83ysmEiUUjrHcWYqW6lJeiSWyje2trZ2Hz5+/OjBgwfN"
+    "IniAsUPJVrFQHrX9KNSp5XJZKBTijDd6/fr1+ZUHUFuECAFSVHiOFziy7xqB0o/qrSA9X6YbWKb1wHOsJ/baUwn/2T8TFmeeYCKeYdhsxnRGTiuGU9nY2Cg7"
+    "EZWSuu4ELVZqNptlG2yAwfP8ACCC2LpA+GlzHI0Efv/s7E3PB6TmsB+dWfjeU8uImNMoMatJaL1eVyoVW+X86XSayy2X0/F6ufIDQCBiViDEDJ/b2NgoptOY"
+    "4X4eesFxOmg2m7dRsPBx88sOQYoPEsmqAnUKW7VSoZDLZbNZJ2ownudRQqzJFUWDTSBvMR6XRtaLxWJOZxigUtGJ0cnJye3UVyuK1pKSOSIMQ5zY2Chnc5kM"
+    "4WVhaNR6vSY4s7GxsZGc/7oSk95ifHKCLTqsCj6sKTTsrEq+kH8VyyYjBr0ti1unY7Gvfx18A5MQ+ssJthgTlK19ejBarRrk2J/3+WaBVv2YyKTVimSFpBVP"
+    "JCy7UK4p4SbLyhcVMjLiFyNpaj1dtuPz0ikzzExc/E2EMJtttTStXgdZ3KZPTsBEECal8HckiKNR+8H8/m6Ak8lRIPnTaTSqCYIU8WCeKvGigHUnguHV1dUQ"
+    "cLo5RXUoVQ1CQEBAckLgI4ZhGAqL3ddv3rx5c3nXX3tucClCIAxAo5GVwdijYObpGMhZgpiwKaL61t4eePyM43wqBrGH0doivwmPlZCEAKdB32q1qmlHPT82"
+    "S6VSJlOo12o5TVA4hggQS+U2iWXiUFwvOV1vNBqOrGC2UWk0Gq0tioA353mTRZu4/vTT/3ggzlpRES1iHUGLim4p1ljC0hUa1+e0Er9qWCmOPAk6DAJ/dNa2"
+    "tigc+lotJYD5OQvoxDkQUjWUXwO7Xgszt1IZH85Gf/WF+xHSsBMbDEOzgqLKfNDr9RaMahXqVYAYQZY1K5FI5Cv5XO3R17/ve75/dPmeMnPZbC6fScb49fDy"
+    "5dHR0enV1TIgUFsOVrOlHyxnQM1UK0QUIUdYjOvMSC0VkxjpRobjOB7Nx2PkwzJVaWyQNK8YlpPNZjMFYyiaz+eL2Ru8PEPRULWbzWZOpsO+fnslSaK96e3J"
+    "ixcvTi+vZ0u/La5XEAaut1wtlyucDGwhQngRxLbGy23bBlkMp6kO+e/+XSqlb0lHl0YBd+2WshozPjk5uV5RQjq3Gsly3MkkDdWNyTmOmTpHNYSgxteziNGr"
+    "u/Pz8+5MxOLp6fKHQhzHUiQKVf52FXmKohiGkQ2FI5cDLd3c2d179E7NSUQURZF4jvfuLy4uuh4fq1nSOy4GTNyJBiQtFZq1asFkhkjTJZ5lEUIYQRBipVxO"
+    "q+TqiBlrUkmVhRWKlmomWN2dvvoCwmg0YtlpHsDqaFOZvfj20REmj55fTILWwr5g7IhkWr4fKfyA5HieVyw7Xd7Y2Ghu7+1tNxuNRi1vR9kwDJmInWs9fPiw"
+    "mbVVkiR1u7C9vd3IggcL+xAZqwt8MASe3xZ8L/h1p7hBGAbtZKWS1el17/r6urem9WxFFMnJ+fHx8fkk5MQGw6/us1mmDOdnZ6fH9ytXTj8AgsTLkaiuKApD"
+    "sFJMDLoXFxf3vpiob29v1+LAxE3PICaD8WK1DsMQIhCK8Y0M/dB3pyefvXh14zhRxp+cv3z58u3YZ03HcmqpSi1kawVvpaUmnZDNg7fcvHCQQtoRZ1EdoiGw"
+    "tGJOuJzNZksIx8Rs245lqv4+ZXC3EgkZwXB8dXU1DiGSE1IdEwQZ8ovPfNDm8nLxkVhbEwRCMPQ9b7VaIVYwogsdelZ0TdN0XdNjmVJ5miDTGIYmCQRpd4l2"
+    "60cL32+LYU926PshJRmRCJrRjcFSCMaiIos2siAMEEII4kRw87JiZU33fYKXZFk2NPUy1zigOO2MnKTrOk+Gq7ycOSRwZ/3dnM2DoE0EiEAYhB9LbleeaULo"
+    "G9EoMBPXQjjx/p7jFvBlliNbJwydI/S9lU/SggYCnhdERRB5qaXU2WIiW68lA93RaDRatInhkCTaxMiz9kCR0/I8LApSsTAMFS0SS8RNQ/IFz5LBEhUdJUSj"
+    "UdGopKSZoic6ifF0FZyZjQkRCSEEmkaD9XA4XANaE3DIvp2yHnir6RhCWVY0Hch4n+LI1eDuDhN3/Zkugd9R96glN2HA6xYQUewVymTxq8YxlCWspwTTNHlK"
+    "1/CQknjiGwIE3OZCSBAAwhCE7XwI/h+k2CNgGAJV5UiwWq1CklMZBnq3jzYrDzJsqD7LgruajQbD2cKHNeIj7k8QBCqYz+chJZmmKW11+5IsUGAm2QADLwzD"
+    "Nklf6f22oKo0GO1PXgNabQk0pfuJ9WQ0Gk3WgJEuAcaE7ivWD3mya1c7/51Qq4lgenR0NAVirYMGro2+vFxfXBlGZx/9xWfzj2zyT8XKcjkdjSeLVe/1y5cv"
+    "b1xST9iTycL1IM2yrB7T9VhuY2d3V5I6+5FUwjR0XSfc5fj66Ojo7WAESaIte6vVOvAX80CI53K5XAK/Yb0Nx93+IBFj4er29evX1+PpgWX37OxsHlJqNDqa"
+    "rALILDjV6THbjmlhp9uN7eAUxZCRZK1WyxocnPZ6PVmW/cXt8fHxRX8YINSWIIJuuvkC3wsAyVKC+Ejz4/F1ItHt3uSi0Q68kDvkv/7XsnyhkWSFcDnq92MG"
+    "GU4VWYlnA5/SzV5XFFUtqqokxzMMQ8IO1iEEqpeULK3SQf/i4qI3Z9M+rKguSZLI0TCBXympBYP1ejGfz+ckXM8tO1/fefjk8VbOMlXRM31/AJelLqFgF4tF"
+    "W+jgjcAPCJbVsnEWXN/PAa+InKCPMEQE8n1QLjsisb57/fr13ZoQHX3koViTwe0Z/2I8FnpZJNrZZ0wp6J8ewYlfnFwP1/Bf8P13XdtONup2B/P5fOkDQvAj"
+    "WiSi3FhlYHl9fHx8vQRs3A4SLFjcYqEbsgCclU6nLa6DBYgQCgGpCqLtBkTIAU3DYUkPKpVsREC9M1JTJESyFcMQwaL/9vj4+G1/AUSjQ9nbbnLXb5//zZ//"
+    "8Z/+zfH13WAyn8/XgU+K0lNTIuuGtD+5fPXq1eXEZ8xMJmMynX01blDL0XQhDxscBn6AiHbcW69Xy+Xw9fUymzVpf8Lbf7Wc+LSZ7WgfUAZPWb5nAgMTC45d"
+    "BEgusE9YBiiwqAL37o4OKkcRLtBIMHk45qPMYtkJE4ElZSvbbDazliwkUJcaWkiFQRCI0XhurFq02WqCTaz114iJPHSJeiFpWbFErCnwICteaaoahi68eHE9"
+    "XNE0vRpevzgdbuArV3xa51zX5XS7Wq3aNWc5xzeuEUqLjxJj4AOoMQPNpzXVatDLD/NFDIv5ppCDH68wRK2trY3Y516dnLwCn3765nbcJsa3bz7tTfjlklXX"
+    "db0AeNN+vx8oVqZQxA4liEo0Ho8X64U8ysdU5sYnVRPlcjkB4tjIR8jdbwmNCxZXR0dHx5fXcx+2hTAIEM8hQLBcvm/gF34zQ7JAtquzwWI1Ho/T6XQqmXBK"
+    "9Xo9waP1fBaPR1UeTiYTyBuZTMYAcYwLEKFgPg/ganFy0u33u/eDBeQStVqtYMd5MgSfftqeahapw2XQuIHyrtEiCoMQYpRIPFcqlXJxUMFKvz9xASXrui5T"
+    "wJ30ewFatqIG9D3IkQyTSmWThWq1oBsLxUeWOR/ed7uIpDBHkajbvR+ev3nDQZHTa1R0qHQCU2yjsBsuSOEOEY3OZh0ilQqCkIB2A39zCzQ5XLMpP9javAfU"
+    "aeCm022UKZx+1QHGPympuCap923FKNgR5/E7lThuMv2WChiG+Patw2IYFvK+GBbVfAEU8L4eBCEEocum45vLvgdIPRnj4NqKFAF0p9OpC0GxWMjn84VC8Xus"
+    "tFhSJ4HXv7wBCIYgfoEpEgcXSM/9yJa+VY8/x3ukYFnJ/L+QkZfLjQ+l5JOWBWIYK6QUCVejbjcSURjYnXhtzUAezh1DQRSE65WZKpVKB9VyCH2zLNrvjce9"
+    "TDfzIZSjtpk+m05aVjL9cVc6URnE8L5WKpVS5modBghSzN3bly9fthVv0oWMEol0u6NVGJFCdyESzyG0tbW3F7A6pU28fFknGAkYeh4mWq3FrJNLpZcv5Zeo"
+    "QBXCdhQkbi3rtrPvAcZiIH6/qRRIg8QxYS3eyd+HzWa/OjayGgGUhSvgRzFsNJCn3G3w82haUpEoTG7VKu4WLRcz3DHobzfCG3hfnQzvX7/69I/+6I/+7G+O"
+    "Xh2/fPGyo5Q4wcBh7ggzkavuIRNsYOrws6Or23Gb9ea929vb+7s/4ven5IkmFbH71sZIUCptlUAZUxMgzXlKoOuYBFzAxP52yAkP5hLhtQ5cOv3hhwg1GuC7"
+    "MXAxdN0ky+1IkpY1g/uWqyGKHssuazVTYfY+QLhj7hDUR6QRzWE774fpFElaslAoJDWJWK2iCs/5vqoCE+eGw8FgOBoOh8PJZHBx/Dd/8zdfXA9XnHHfIZgM"
+    "+kPw5g3qsM+egkohSRICpCiKwNIIIUVTJUlSNQUh5PaQKSyaDwaDOWIVVuaHy1aAhsUlQ1MQBO56xTBkWyYZZrVyAwApmlku3bbmLh0nyoLV/fn5+f0KsFFL"
+    "E/6u/J2oRJMErFezMVMwjDc0kOWQ5hiCIGhRjtqp9GrlM0qc52ND5M1UKpVy7BjDJBIghR8PFVGCjCQKSxFkKloO+/3ZZLYOTXr09rGEg/7Fy5cvR0CMxmKW"
+    "TFqJ7YVBNxLpdpgVoqHxhGViARCvRc0kIyq6YaasfEk5ZepRRUhGDVcc3mFw47gKdN9h5XL44ovvHB0dvbiYQDl1++250UAhuEPozjUMt7/g2WamJpN4XFz1"
+    "+7puxuMQ0oKmydwOad91YVJZE06nSx8rr90QkrfXl7B3AJJZM1HMmk4u78IxsShJtk6HiZHW7VIJE5nMmgVzxSFYz8awj21HPYRgPb85mQI8hOwn+B5dYRQE"
+    "UcXXwKbPqhAGhhOPx9O1ra9/o1aD0HHuEL8yClc0TcNF/wK70rWV1bDXNyZ7OiHB1f391RqDdfvgt+iOeyHieV7wv15TygqyYVrjGRTM3PpHNMc7sCzXG6zv"
+    "LmMxU+UJIhJRiAYhm4qwCAGnSHzYtlG4uvO6lU4W6xBRNK1myvl8EBGJxMTKNFcdjWnJMOBZIZ1PoS8/eSJJe3ufuwRfxvtgjIlsKpWFdofgr9brv1JqRFNl"
+    "z/RW9rJQMYSfslsf3JydnpycnL65GYyni/Xl/WA09agpn4U3HY6G3dv1ZNTtiuLdAB1MExQReq7fiYTBRTFyz89GoZyp1Gq1eqNBYmalaaseRfU6dbVgXjMp"
+    "eI+9pxWviUKaPJvl86r9JWVmgjBT++SYfWDj+47Jf18DfH+HYR6ewHx4ImrUASri7YUoMZJKpSK/fsNAHNs9w+hdXAzmAcdxwXxwsVggXksmkxqPFnUIhOLx"
+    "uzpgw630k8n+ha5fQPr5pbTrpsuPE2a8MMfDzE3V4OnpVTg2B51cWAG6TUbvy4iEjvva16D9+2jyFgWWqTRbgvDm5koeiRwmyz/1oz/5w++Dj6nf+fJbVX3b"
+    "OYj88YR33oFBofKXf+d98D8wP/uTP/pTCWk2dk9y1w99n282QbZczmoPH2qRWl7AwZBZdaxcYTlRc9LZUgnCgP/etS6h0F8uHSdjAwfEZDIaMd03aTqfe7Qk"
+    "SZKimaYp8jy1ngDRYmw+Z28gPNbtZPKDD7aN+yzZ3CaSsRbfKAceHekXZ7Oco+rI0RRMU4BULQZETcPsifClKLT0+f4UIuy9OjcGabBybHgbeHbW6VZSVtEn"
+    "OiYmT6cKGJqQzMH5M0YAVzGq8EREkBRFkQRyzTDE40Y2wmWv11uGrGEYbIdfcNzSYkHlZKTCwPdct81bzXiMf2sDW7GYQKz7/f6aEGK6Tvm+zJNnPqU3BqKb"
+    "wdo2fPDbP/iD4HcwfXF8rB8fCz9EKMs3GYbrboItTP3l5aVt7x0cdf0PoG3/4A/+dqHbVMqyUqkq534AHzzY3HwAh9B/CfZqLrUFJC4sCvMIQPh/K4X//1hI"
+    "I/xMHwaQ5hVpoWFREILlcuVzUQF6qac7u7+8vWUF7c+Hq7roZwFF80ZiGZetmEJzYlQ0NJbw+peXl92FTy7lkEYkIOH/BiESdohbgt3/koA0z+MNRbFtW2cR"
+    "5Q7vbm5uAkDeIchpsVjMdigSpFJRFiy7l5eX90vAmqkO5scFmWB0bi2gpIiTwRZiFatUKhVLGywY3s+YbIRjOJZLpCJieDtV3draajkcGAvq+rI7mvttiyHG"
+    "w2vM5q2eLkAYr9QTvJhTOAK2ZQgBJBmu25v6pGiXMrAn670eeOpWA2zbdWUZOPi/gVdXYgX/VPaM8NYh0ahlIzIf5ZjRIiSYGIShFwnajVYLyaSde5pilRpe"
+    "XHusOJoH05WFDClohhG5vRsFVCSbjGY7+VpWl9ogjfFDQaUjseyCTZsK6S5G/dvBfLJe+3e3d8OFCxh+Jur7iuMpQMQNASxHdzdXZ2fdFUm3o6G/urt7++LF"
+    "i6uJT1MEXLuE50GOb9OqOLCPiK8uzFCUa7Ad+Ra6FmiIYGGmQwDh/0v8/WlBCB5Cia+4dIYFwYQOV1cJYmjNpIUuRVXnxbG9+JFII5pWTx7h/65S+tESnnFt"
+    "atzFMPFNpTWwRXEsvDiAUIdCPxbrUF8FQLjdnBjyPA+/4zAINoG+g3L4E4zudIhFhzQ6pwXE/50wSibeqU8GMHoUuiM3NkCrStZs4zc29tT+VwqZcozNwQWB"
+    "4wAHE2NZHn+MX1fWN+aW3fVqPhmPx3PXW7hBCF+f30/Wgeisq3C5ofn47uyV73suCH6oylUeOzQRic6Ojz7d3sBGJUfAb8IfXmgE5uyjuoMS1xShSJFR4uln"
+    "AZwtwhmNKv9MUSon5z72/8Qg8IfQcDBVwPcMAjbCJIjp4JuzMAERGSEIfu/CyzBP86czHMck/Sl6OEwMAgr2QcB/HRFBAYT/J/IU8QcoBPBb7A+BSqq5Dh4B"
+    "e9yq5+nZb1h95+nTpzsaF4Yhp8Xy+XysY93eTlwkSRJyJ7e/ZnSQwK+nEBXDMBSjqXq9nuoIb98OllCWZbgcvLWW44gY+f6DTsi/ac/9+pNWEuJ7mAtDYfvp"
+    "UyPr1DpwusDUYjodDEq7EcKw5mSNp0+3k1vzMKQoDD2CG28AS8EwtCyFQ6uVpilCh7Ae+iBpQRBojPzlgfBe2CZxkD2ikTQzi0VWI12CYBVFYTv2+URtNnwI"
+    "At+TJBqsJ5PJGtBSBdGoQJPURHCdItEwDCAraZomcjQmTNPUoPhkMhmPBoPBZLFwiTmhZQRJkjiKQsYK6Y5ewlDXO8RQ04YJVKKa7sTiPEEhcER4JrfQ9zt0"
+    "q5qMGyrbZhAtyLIkyR08YDqkXSxv9QQnKdF4cjG5hd1hDr+4uOkNZ16bCaygmkm8Nnia4JAwDCWRmeuRApLmRdcTRJFjZnetOKaDlTAkaVEUKehh/5EVxHCA"
+    "Q7+5IHYRiXBkkNMU23IdHcuMWJbGdjAREAi1OYIR1TjkxhJEKMqFvovNrrQFb83JKiJIkN85oulms5mGviYTKMXK5XJMgh1LkMd1YGl/NtN1jqXDMJmM8EBL"
+    "0PmFVBy5u6y/XPSnXRTXmbbF6PFMY2dnp5GJm4ZhmHEPfbkNalh58+ZqtASiMRtgWI6u3mDWW9mXE2bLiEOB/nRVq3l3pnlndXgQRC4HiskWN/zEjmqVmk++"
+    "8rWvfs9P/OQP//APf+/Xnuw1Mo7tVEq5lOM45bxpTiZIdjZCI2wiwQY/jA9Yy7JkVuBI1DYHb3Ru5fBSKuXd39+nrs9evHhxF6JP6hxtm2G2Qc2/TduUvKGq"
+    "DvcVEsV6HTzA4ojguU9W3omCrfsmE/6lJyUId3fATw4DIh1wiDVfxO5nJvAzohmytwCaA0beyJaTSqXiuqYahkrP+S417EijdcBIAjQfbBMBAZEEUpEHtbFB"
+    "gc08VR0OsVEjS/i+v5ovkw6CEXDMaMSyInwHkwEBPB/zF+V54UGzuO9ba4hlEgxLEnAQWa9XK55yUuxQso9xXASHevAjUMmHhocsTmMJHNAi9fsNaVUzmUy1"
+    "tffs2bM9sIut4XAVUrIsU+Fq+GugLnLsxtSy8Xg8W2s9fvy4JdO+79OyjTn2AQzp/n7qIlEUkTu9/9UEvVZyiUQiV9l4+PDhBu0LPAY/D82aTFxIq6pKQ3eS"
+    "BTIoWei+7xNS1EymUtlCniAg/B/95cDrMPDz/Dwn51JYJ/mgoxKCYGce5HhvDvhq3Ca/A+d7/rpbPXIMkwPJvMlEEERhSM9MWAfv43105ifJmMuAsBNPtRER"
+    "T4zTbrc7IwUtPZfZjAa6UikpgCmy3O7bKRCdksiIMLy8JMfy1gyzFlduLxerGdTyfAGSesQQnQSpvAmUwn29clytDB5gMMdgnsDTH4YpK6LrmXTCMkRRNKy4"
+    "k5YlK512EknHcWywi7ExsEbBFKE27qN0KRRKgLbYFpvNZrVSqWxu1tJgD2MoO5jNrLrQtrFFIrJvXBDEqnXcZN00ji8WSS/aOjCGzLGKo85qnWWAeF0MIPGM"
+    "2+v1XMbI5XIGW0F5Eqs0Hsmgk0kezC4uLmaAT5oBBklkIYSsOF2hGl0wBJaVNMuyNIklBSmK5KGDvGrEHLeXPJeVQAJrK0jLcuTJ6MTUZFlR5UlmqjRVDULo"
+    "9aaD9wsS/nLaO10NJAXDorwwUZ9a0cDn4NubT4tKJG7btpNyOGBi5/p6OHdJknTnw+tGKKTgUe4cyFB17dM++BKxBKbNMoJqWZYKLAx1A0NDbz38fJViI+AI"
+    "wxiyoqobOImMBpkkSYapa5FIhA3/ZCS7kp9OBjLW9RAfK4FF3uT+/r4/mbohbHtS6iFFwZCg6igXK0SFNrPkWYaXBUmKxRKWnUrZicO+qfFyPp9DRHACwbny"
+    "2rGihNquQkEQtqUwCDQtYllWRNOAjbXu/X232+31um9en991+7N1/DjSn+vk8AJDkiQj8I7jJJNJxwHJRNJdrmf97t356zfHtO127+9RVlZU2G1RiuZ5eqfj"
+    "lWjUSriwRdpx0iASVjRq6XGB5OMYYiiDce62tV6vN5otSF08BIEvKIZh9DJ83T7B8yx5ABE6iJIsz6vRRCKRiEWjsZ0uqoI03h8oNEXw/yOMZQQ5G/V6vbbg"
+    "zq3vF5jPXcBTTILnczmubj1owIRer5bAfsayZX4osE8YRq8X3JKbAF8mM5KKpKNYKhalRpiqxNqV8jAIDVDBGhO6kzHHfKnLu8F4PBqNDUtyOONVTo1Uj9mZ"
+    "YrlcrtaqUYheD6aeFzOKc2Roop7PO5NFpsvegzrdSqVS1uoAqVPs6W4JAZBBW2QESYsm+8UTcd1kFRC8sBp0R1FNEkRZFjuSaKoyVfXLkVZGEQW7ya5EZUeo"
+    "9i9pitBDSTab0SRCiKSlPM9Lgf8eAe6mY5MkRvnRp5HTLC/Lc5ImRzyV8fxfS9BlhmFk3c7lcjb4Ld3kKeUlFuIwXgYP48FKRa+sZAAIESJLVHQDffYzmFJN"
+    "M1QznTYFUQALiMHJJG6JlZFyUs5xXdfRG5rYiYfTzhhx0GlhJJFDl7Qwx7Ishy3PXT8UIx0ioZbQGYiM+s2K2aeqqfpbhVUWaYeCajpO1i/mmp91+n4lASMy"
+    "EMeaJrHAiOAItW4s/GuGpzFYMx3IfHmF6B0UGqTh/msfjI4ox8lGWqR0PbVjhjwKiA8cxzE1XAFnhDioEj1DewNW0rQ4BkZkDH2wDQKltp3L2d3PlpjT4wmD"
+    "JeirqvI8fcWWmJiQ5xPFUITaVAT1lEUiH+vEW1rKsiyFZ/Cw3+/3oh5kkj2gcHjY2d5cXl5e2Qi3t9rtLZmSGqxIWZZVDMvJRmFiQeFw/fLmdg9hzv+J8dQC"
+    "r+yb1uzhqFwh9I9//P9y+FISLv//j6yL1l4HNY3jy9Jp3wVlW3XN4SCUf9WQh3rKBG0WMMfWBF37FUkyJFEUrUyuWGs0GqNjozaUE7cuaqJuD1HJv+ZBoSXp"
+    "SfPpgrpWzVgfiAmWvuYVluVHIXhKwUEl5XLJUiilisXCm5iBOrgc94JdpynwIJ2c0HNOpG4NiZUJSqIg6ZZtS2vZQmlNyvi0xrKsluaryaHeMhxFFGWVhyiO"
+    "XGxlM4qHfBoWxzeMp8CyTicT1VBURsMBYgnDpFI2y8+/MYLb4tY67TCMTLGsQAgKw3ZnTQsSWVdVwfLkgloxhmieqtC0sOdG7IxT4nYCSGUONXpE5HleJF7M"
+    "MF4tF/gzRUJGRZC0Y4VbmpDVUw3MNdmGQjVNdde+6fp+uT6Wi3rZ90VHGnAKm0RRKqVyIPZ7YGNjYzuSWJZnOBanXN/3VYMmCIwDPBx/Yf3+WsJMt7FckUmn"
+    "M7sfGFuHemsp8H3fTWGWY3iWlaLtjY0NRVE44NRUKooSVuFUA3r5qLVaU9gSc3o8YbAErauIIBSLKxYw368kOQKlmcWjwJPz4Fot7HUtc811HKS6yOFBHMdR"
+    "N1LO/XKkPWlpTVVVJx9UR69X6h3euJSE/uyriVSjorbWm/BSGjfKF31Os5do06IiNLTymOElzXBVSXgGQ7Wa13mwZxbeAl7PV19mduh5jkshfmrWat4leuay"
+    "aBhv4SQdWRVPsLysRyeRhlTTihUYRkM53RdSz6+XivWpPXv25HJrH2G0ucSgVBtxRRbtrFKyOQLlDcNQeI5jOF2SDDef73o4vf2mTInBaLTiWXwcx7ItCCLq"
+    "drus7pYbhBX1lJMPgqAcBJS0NHCh3GqNIlbOlp+tx47Jdjodz/M0Gq+vr4c9QdYf6bKKxIkix7Cs3U2CEZDwUcNCLhpxvBOjY3VKFDmG4bpRBK77n/9kcLP9"
+    "ksohVK+kZbS5uQmyEZSTnufl80WvNvSGp+ZSF5FH1Lq+eVqC+FrFY8k02207bZqmoawCSLawGJ3UFUr0tR1R2lnfRrhYGD9001XVkWreyeTH2KZBtzg1cgM4"
+    "xp62OUoYygpuvSb0sG70e0p9z7ipDHtbIgoCS6BSSQuDjY2NgZCuvAzT20kmJbxm0K0rGBeLpVKxVIFyS7O0tJ9jL62tGcbaZnur2/XwdL4vrfmeoNesFSGE"
+    "09LZysjIyNjk5GjEJ55NyysosHRhXa150wrDMEpaLzjGZbuooMqyICua+pT7X5ekaoosyLIqUCiVHIV0u12iOCXLElAUq3A8EiKtYK9LJzO9/sZ//vy/TruT"
+    "PCkGjBlBUm23K9bD0CsTNU9M2u02iHa9XrdfS5bG0g5d/tf5hAawRDmOF1WhGmlZEfneygrvaLhUsvjB2tpan0+VbHobS36/E4Zhpw9UVBRFpBBjYk1nL22D"
+    "5ORyOUd6WSufLEDgmkDS3l1J4KOVlZWIFyQ3AVPHXr7cObPCBJ9C/3OOyggcl9a3trZ2esNkEK2d8ymX7SDT2ljf7PQRrx5L1zjBKoyMjBjGy5aq+bwfBIWs"
+    "I6He1ubKykoXVOWRrEJCvc52v9Nj00EQBNXCvZKxfmdt1dLZfkhzCtTtDtbhsRHGjGKtr/cQI2uapqfT1vdb45e1GphzvFqt5unczs7Oi69QGuNy0g7Iqmzc"
+    "Ki9KHC9yFENZqJuba9GeLTIZz3M3N9dftqSsrJhLMuZfWQHT/NOfOhNukZWSnfXlZV0hSTuAdYABSNryiqZJkqao5LEaefyylo8ptZjRG2tLuN1u7ySaYYSh"
+    "n806jpPWJUZhwn0fn2M8GvT6W1tbEcEo6XtZub8jNUZrWdM0dF1XRbpz+fLlHWoUCgXzZa0RRIDIRr5RDVyzn6z/8y/tjGMqiqJKHIuhXLa4eG0NacgoW5MS"
+    "U9/YPPuHn//uzJlrYKCU1N9c679syUhZ0T9++tu4ZvOvti/+/rvf/mcKT1WXdgcL2FlbWdlot9tbPWBlVVV1yzJCB6xY2L548eI2yJlMRoZO4xgIZLYPetqF"
+    "qMCxgipL4pUhUURFUQWOE6g35Qh5Bt/v93nDq9q2TAebm5sDKtt04QBj9MKFLSps/+0vfz+/vv7CHpLtLmCWyrLMUji2+xv/////N/qC4zjCy8aStFXee1Wh"
+    "20soG5UVz7GlrhoqA+Hl1StRpWKLQ//fHNGuWHJuP61P+/U9e/bUHT+N4FxrjMQss2ooNCZfv9a79+x2YLZlGJCtX89u76k0taU6vpl8zaYKzYaeKXLpH6lt"
+    "wLudgdNJRSIuaqX0P8NDmAqTrBb9CnQjA6ZbHrQZL98wTiLEP8t0z69NTE9Pz+6a9WAaiCSyorsU//VUHN2/f/8o7AcFsRFOUJlYxe6sA3MHcpvf3kxBVoXm"
+    "5qoR1J6HM7MzqdR7L5XdXSywVyfjpp31yrgYUM3w9sW1lG7/RbOFWj01xcZbJavWbMH/kXOuYRhurtRoNEowKom3xz2q0J1bF11B0SO1PKMVSKV/T56c3PEf"
+    "yXq0fZUefCBoEm5Ef+nsX2eWNzbX19ZTwGR9cZosXSiPze7Zs2fvvn1zHXrj/MXl3oBdtk/F9uckw7/pxj82SuPfWir5AwT+cIQ0tamB87vQyKt/0Edgn378"
+    "P9x88/rrrrvu+ub8sZMLCwsnj8E9SeKpU8eP3HnnnXfe8eXsd9555PipU/edftQr8cji4iO7/6LT98GTs4S77rrllrvuWlwsWWHG6m9NertOK3U+5b1wb4xc"
+    "eKDJyRdSWvT2mw7t3r1v7up98EU18+CDD56849arZ2Zmrr716OLi4lFYfJ6l5X2pIqIQzFRCqAgvD69Y2WzWYgioOopfg+8hV9TP56DYMq7EiJEe2mkmrSsi"
+    "R0kIAb4AY8s37xVYIpwCk7KasGQmSaNRT1GY9SkXqBsqIByXYaiEW+Zk0/M8U+ZISBThWjIYzuFYWplSBZBoZ4NisTg6PfrM5tzWBRR8I7xyuexBseXriqZK"
+    "ooCi+Js08ei8vFmKBoxIEUZ69URamc6sQLRShhOcTNbNB0FW13UoQnSts3klZDvqBYZB4ZXNaYkpVTmsD78xmKsVa7VasQbFlhZG/QEQyilbyzHQtAzCiyF+"
+    "kVnmBbMgaiU4dHVymkK8vKVwlMCgHyV0PmO62HJ01+JOJ+q2XaxyT8ITX6Lj49Wi3aPFy2EYQdILQ0Xh0EwCrmEuugyCCBOFYkF1XTeskotiErwazEePE1E0"
+    "nLzwbNvbneUYEGT9ua6rCnECCQLEdNsbQiQMCXGKEoa9BKIwDHkxUJrPT07m891GwwYk1UnKfMCjSFz5JFRPMc5PrqKE0pLrw9VSW+sHJhLA57idwhiFLJnP"
+    "KBJRWTxAlHEUjgzi52LL2Qi7UpvisnYUJuoQgG5ngDhBQ9qWMGSBI5CsAeSKIU14KS9oad/3PSJMV8yTcDNmofKlZtN//OscT+7aWP12Ex4JhgqiYC0Oe9GA"
+    "JIjoZsqwPS+t41qZAlUgefh8a06E+ne4fA5KdagKyw9/bGQRMsyX641Go16ObayQjzxGE8ww2OmoaBi5wjkONx7I6vVCzjBAbZVXf+xqCVurqxwHvQhxHHfm"
+    "zJmVK8NeFHejaBt/ZCZrNSUfDNo/dDx4b/T19mBARV0ogqA4VaS2P8MwOLwdRd046g2vrFzaPY7jUNQDjltd3Yqi9uqqIgyDgW3X67Zdt7SKEYPB6uo8Hj6s"
+    "CLmjXh3GhyFCMlKZPSNR8PNGfOMsHKzN/9L0tRUdVWGH29vdHuyEYfgr1K0eeeSellnJ6KqqqtrBuS+ufGIdfqU6qPO3yGAAfus7+OIl8kV0fHJS2YqYfqwv"
+    "CbUZG6tWXzbYLYEvn3yclmkYbnG+l/KY/O0vl5NXvJ8kgT3kSxEP4bh6XfnOq0ng92lPesnAcV/qHn6W/OuHD2oHt3lCLpko/PllX1lwxS7c9Z1BcjQx5Q+Q"
+    "PxYxcLSTHUg5uj6LyT9Ojg7fJn9gQZJchck1+AaYxx8EbXOFk68DixdgHv8Pxk38t2Ee/xw0B7+BYLlxGPeX1GD8UPw1mKcaEyDEnfQc625AcItDrU8SQIv9"
+    "EZvgst8zYP6uoGguXAaDLNLUD6j6DM8x2QvjuOgrD8NNmEc/H8/DPPd4DPJ33wT73vM+uOn6nwca+RwYp4ifADK+FcS7mYPGVZrkYJxcgmPYgrKpJ+/i2AVo"
+    "4lxaYKF6r0PuQDNzocdDBh+zKelvFpp4Jhng2eRf8HsYM3s13cly6D84wJ0Mq//r4Ic1f5ejUBeaScsIV5Y6mkyG5HHQxFPmXj4K5fHkck0UHrqMng7NR1hH"
+    "f4XME4hHoImeCJkHC56CuZtDfaCEA9aN/n63faB3cwEa64jroOMDYMJ3oIFvApv8DjL4E8bF6C66fG3ymvH0c09Dmzg+cW1863jyVEKfAz7i+FQC+hs0MILK"
+    "KOBXw/wYOA8KJQ//CQJNd0peAQJuQkFf1Y8V7Yswob/qr+mm6qMaIiMEtcDvBnETIWlo9PfZnw1N/COYJ2/D8T03fhdM9v5RsIkG8+RXMEG+rbeGf8E41bVx"
+    "EYZRELsENq1qsisf/xNsFAKPX4wbn6/UzNhnM45Iupbiz4CAXwsaOQbjo4nYju6CXagDTfSuTT5+LOT6u6+/AkHnwMdNaHJtdLEXfAAC/D5o4t39Vj3aR5A7"
+    "/d+QaaPAv4Rye/vBDEzgY9DEG9AkJRsLoIn+nmKfDH69gZQhIAI0WQLXoIwr4OoGdUL/riUD0aGJ/gXK027QR0DGBJr4MVK5DtFcoL/jJ2AO/QCyWiz8fyDo"
+    "QjLsPyyBd4DqhWgp9EsSH4I58niYIx+YS5zDN0EGvwPm1sTa8ENQ1mM9fpasz8tgGn0GdmEZxnEaangexpHM4jGoYQ3G8bhfpzGooaeAD5fBRqNgoybYCM1D"
+    "e5/eqI+qYKN9KyKmW7wAo3gB7sYLcCNwbXVJv6GDwC1lV5vSeMAnk6P4N3X4w9QRzFKwCnthFWbdtfDXyMYDXYQR9BtiV/cCuBN9HGp4CXw0Dhg4CQ/CqcRj"
+    "eAFEWId9oYZroUnYytPHsT46CPPTK+ircAitSV7euvYA/gOT6FWCPnIoLkHt2Dl0D9Q859A1MAufTxmisNN3/MyFxtcDG1DGp+F6nIM8fj7kcNFuyu2Qw2OQ"
+    "wRJU8RyoeAGurw86sGEOKjAFJ2N5PA6HNrIArsU+7MV74aA5FG3AXM1eSFizoSL6q2Av+i1IvTAHOQgNeiMqXqgHUn2/q76T2/TE6mPtg+NLyuiHUKezsE+6"
+    "miLXwRh5OuzGTzF1+BFUHIwRWt5I0RXg0HVQgBWYNwnoc+CTX0Mh3g/2QOCYk6LAQ/A+51z1rVMowiF4M7wR4/e5B73ahd7gl/j3oTfBIfS2UPFr0Ztgj/xj"
+    "GMcfhEsn08XqM1DEb4WbUAga/gbohyzbFd8Ms2Q/PIocgHdiD06jt8A9+Fa4BVvoZnwPGifvIHncxS+EbcBjDHW9Cejx8BzMwXPQu5IBehpU0PNGSfHjsICP"
+    "w6PJQXgfeswfL2b9RPQEeDoK0avRu9AE+hA0ei4CfwPTHdOBaXyhC8TBYVyDe9CfTT/ovXATei88gl4BPnqFqX7LJvyTP/qy4ckoJ5C7cRlOIA8Ouwk9+0HA"
+    "w/lKAXNlPw07yLANA/JKfBw7V3ZRc+yUXMGhYUQs8VE9kkM4NAV3oc5HF0x1z8cwgNraqhlcZAZPnuDCEzyVIgKkEx/5h6/gclOo908dkspPPOUlnvIfr6eB"
+    "Q5np5Yo9maAWQmFUJ2+qC6c0Pa/D+IW/X54e/srvMhtWE8mx/nwlckl/PuPFB1Qpigcpl/ESbYrkJyoDXSceYkoWOptgzjEXqeH1KYoZNdzH/G73Y+48lDKX"
+    "lJi4xx9Q7d9FyP4LCdm/iZD95qCah9eo1DR2mX3KNnz5QgZfSHIu5UVR0aZGUadGjpFzOnOmH2KlbCV8rTwfsPhmr6GSBwyIocPaxZl6LhHArRzY9ld4yQl0"
+    "ZS32kk2BZGMgRcRIEdoSSKkEmth6zGX92uXm2jUKDzcbdnNDeGje1s0K0ouNDGADv/bu0ZJJVKHBjVMo67rHtfwVbSQENURd5+qYHXLjqSI4yQ5FwVA2aoxJ"
+    "kxIUdYLERdEgjL+KJn5cUwyJYHmycbowkyVEMGcKRQsXKhRd9MlJ1o9VDNAnwTT81EoMxRRrVJbZ/2c2JdkiRbhluFW4ddwG3dOBS+B2Ry2PAQ5kTD77MZrp"
+    "o5tWgshkhGbaaCefZqYoZIixMJm/bydK6WaGdlIYpI+2q0+nnTa6GaefStrpppMuxkimjzGZNcIAzY/JMmPa8pZb8VFSXduDDOBEGd30086iYwwxSsyRHG0Y"
+    "ZIj4AB0x9liGZJJ+lHYCGGSETjKlrUE66aOdUppn4sFEZb2iPyW008k4s5oZoSKfMaN0rxoPJuxIBZL7M2KpJYhVOwihmVaiAv761I7TVcfpqpqTRzqeeXw9"
+    "eebjTZSjh7dRq5M6zhtimpHaNzgRIvEQwivLu2SDEixYxAiD9MBbF81IZpwxIZUlc7O86KR7suA4LQTQai/YTyCdqfTmiEZD9ugKo7xPQ++WZ5s4/U4Ln5HZ"
+    "BUfUVwAA";
+static const char kTextFont1[] =
+    "d09GMgABAAAAAPsUABUAAAACNNgAAPqaAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoRAG4LOPhzJBD9IVkFSj1Q/TVZBUl4GYD9TVEFUgU4nJgCJRi9sEQgK"
+    "gfpQgdRnC4ooADCDjBgBNgIkA5RMBCAFhi4HIAwHW1sbkoXqNdhxtE4AAHxzWw+rSFHrYVFI0lk9zFRVVVVVNSsh4Li27VVVAUDwo5/87Be/+s3v/vCnv/ir"
+    "v/m7f/inf/m3//iv//m/vwiMm/hY5/m273Gm+759pAApQDogJWU3BHSAaKmITgNALmCASGWPAqQrW2U/i4c1/Zm945QT/BCTYh4Ru4j/Rrzy05SKU/MoJE56"
+    "FYWIE1OiTtR5fv/8ls78jYiyYkRM2Ki8mdWIsSEOFVUqSsShYhBVuqVGjJNDxUicrf9rES51ZnUPCsMrgNj2HUBD2SGQgVU0yHbCX2AV6F1gFVgFQBeInALt"
+    "IhzZLW47wn7BBLqqVPWcrN49mA8ASTZ5iv5Tbv13z6EIoVKBCgRrMXmqDvnS/ce7d/O347bzlToyqlvTB88Tnfb+ZFOAWx/NtAfB9QHO3Peb/VeVeFV08sRl"
+    "3b72NHQY7p2YMCY0tZL5Jb+rKg088eH5bfYMsNENY2srVjoWDSqhoCAI9jdyGKNMygAMREA3e8gKnDkVe6KL9nY3tunyzqVXXub889v8i2t0c5Uuy/rwvrjN"
+    "AJV4jxJazCaevEc6xDkTLNbMesZSXTbbcegZbt+t/3f+iB7A08p5Ugc4KMSkU1oPOgzf3tYOYLtTtuUlDw/ziOZs9ihBTFOag7SNtYjHpOQQP1TTiBUiBD0s"
+    "VDWpvLiSNxP+j1/b3ztzZ96u7AL+xbUajGqway3MJGqNorSR/G0l2oSR31y0Sf0HC7NmBvBWT4QtaPFUHbS2uNWCFu9Wq15yD1E/z8/tz10UFUILCkbjDEJ5"
+    "bxsiYH34Yn7F+CbaoMx6d5sDFMHA/ogfJ9b4opjYWICICkhb5KfD3QO+bj/v7dvD7lrkOpPkOEuHhN21OuV36Dz/r36XQqf27W6oH6XoIBUfCUk6pEI5rhDS"
+    "Wu64c6zj3Na+H3i39f5nTEERAVEBUXGmbbVSUUMaXl3e5dlY1u26Ofl+69bIa9tY7qZtLVuOHWKHgG5QRHFMEOH//zbtzkwG9YlQgzIRouSUOhWxL9+siDGd"
+    "FZWaCDGkkQqULaSTZpJCILKBefY9bbqfA0LFSMVJnJB6kqH1y10gTlIzv+OI1s1pKmKU2L0j2rS5Q3sEsYcoIdaW1IQ0jZGqEKWizm2uYpbKVzUKFXMkIsrC"
+    "Q9Gm/2537y5JxWi/GL+qVMxITcHjQ0hFqZhREZX8uNan/ftfcYop7qkqSwQOMDOb3P+z+xkOCDeZZGb5kMmdLZCRrdI1OjN3rMrkamRVdXme/71+s3Pvnv7U"
+    "UKocBf0LF4pQOJW8PEpyJpSE/qjF/UfvQg4SIUeoVtQnijWK1oTBK/DA89/SV6rR5J2bWlErhFkKMmSrN6vydv5Y35LrrltXqpRWJKfpO01mCQt0WAWktMIc"
+    "FpQTgINQAhAsFVCW/5taUulKKeyOJSidX+koCcF53PozI8UaSX6W7Svy9urdNO9eMpK1L7L3Wq/evebdNG9KKWwBSu00vDQeAEN5qQCGkkAenv9/zV47L3ff"
+    "6WTyOSXKV9kS6f855VcQskbMvHmTbOblBSbJQmYJk+xnyK6YZFfkrEqRLKAiJldhqoBYaNS6uhWqrk7V6lZVqf69qWm7b/cDAhVJKFEpUAPR6eTYLvlP55Bi"
+    "0bgD/y5BYXc/eQZIBeAiLtmg4gJUAI/SEuDxmEylQDndOVAh0SnxPsgLS1JhQSqA5tkG7hzgnM50OtMhhMplCpXHVYituzaFyq1LF1XlzuPKfht+ZN54/fy9"
+    "z7IcYVmWVFIrc8FKkGkqIukQRNb/jf3/d5Yyu/kk3MPQ/TchISEh4YiIhDSbkF5Ec3/GXO9zVDdmtztKTgkREXCCu78mPK+omh5/GzfdyiIAHWHwDIGQVVVm"
+    "dQrLyiPbGnbjWz8yZ8/DdWPle2O3nOdRqimmECEiJA8yofbG7xwEB9rix7qEUoH4nzIWoHQR8n5ABfCgD7AT7cFxdBKn0Xn4z/8TgToE6oC6UBfUjSJRND2L"
+    "+lF/NJBGo7E0EU2hqWg6zUCzaA5KoESUTCkom7JRLuWhOqpHOj2HttF25KUPz/+H/q0jSAjkFE4ULEJQe9EedRSdUJyIQ6pQUT/RD80V89ACkYBSRcb5WaIS"
+    "f7O19DScaNoNwKnvfetLO2EYMgT+85FhGbYBY4zP5wv4YG4zj5mmaZm2KZmxt/6612RZlur32yvtY7Zl2zZsyZbtaHuMtFIyJVuCJEmypMhfyYZsypZsy5Bd"
+    "iqGYyi3FUmwFiqTIiqJaqq1CbfnUV67NLtNluySXa5A1xpomIwQCAgDxJGziTdyXNwG8GRIf4358gRewyYWYBIBA2vOvvv7Gm54N23Z79x46evzEuQsXr1w3"
+    "vvn+B595687d+w8eWk2//vaH3/7rn//+D5BwBodJzZq3bNVG7tg9Iio6rsdjTw4YOHrMjLkJ2eUVCAbh+73gIq6AhnexFGdBEIcw4Q8Zw4Bjd9CQMAiJcI4a"
+    "M2kW4tJqSvPRJas0Iw9d8lPKC9ElsvUBZrewuU2CyMsoLYR+M1u+xov4M447vn8GJeI/QTAEQuGIvRTTiOYQ4V6MAqI8EavxOJ6EfbZZW2xigvyD+/6KxvxA"
+    "uz1fbinf5dIrHs9o3RuxNPj3k9+A/fHlCkxfCN6Dz+/Kl/7q70WCZ/P0/eQNoJ9urGGK5AS9SvzGyvU8L+K9lcaT9Al8zn3jh7SlD8pTddeD8mn3WkY26PMI"
+    "b+lDUMB7/ZJZp0u+0rPP4KfO4EQt4M/Rp6FYl18nkJNe3R/xM++Vekveq4cuxSpyLSnXI3CeHpc2Zly2tf/+xF8dVbNhC3gg+hR/m1LSjGPLPiY5kMZhzX3g"
+    "OMGz/nkEvSPecBMwRGbo9iJmcB1M/ABcCcePJNxgCPxAw+d5y/Jw4tnU33N3u5RhOWG2TnLMcXMj7J803ruin7sdx+lL8IwVo1iLeGni2as1Ignt0TGS3u+s"
+    "a9kFfeneYMLPLn6gv4H4c124+31O81LdC7sY8wOPJ/DAh7JlgCAkyySmXPZEo0xOeoZ52GzGxkwh/kqvxQ815jtYB3k7BM/bJwvEV/R9vJTukalNOSTJA2WB"
+    "6wAm1urWaHfLcu/8HLExSUmHMhhS/HCdF9atQnk1+tiIYP8S7HXnshFRyy0FPYs8k6frvyd1l/3rrmIPI00kbyz3JStn19JS4kfZnPxHwMluFfavkEt7B5NQ"
+    "3t8CPvFTmVcA/WgvmMHE0W0WakJv3L22FHyUuFw/dcvd9VdROAq8Z6W4ZXV3OUFg4yRAKn1kKR6344Qkv5B9FHr1Livz8Xj/3RTfUknUH8BebWsh/2RSdBA3"
+    "wU03xb+kqoO/E2YPfqjaOViyVzwXBIeeaCoQCf6uEjRb6bG2VDgog7IQRg3wozm5/WhBuh8t6YWtohUtprVoTZtoN7qRd/Ijjj76QBBPn9MXUOkr2ouedIAO"
+    "4nE6QhfwJF2i6xhIBpkYTnfoZ0yi3+hvzKXAtBYkCQgnkkXw5EeGCPUjUzTzI0u0WAuyRTshI0d0mPzIE933EvkiRsSiQPQXg1AkxomJKBOzpw2jCg5Ea4AD"
+    "oZo+Qb9BEDT3DS8XmLlRn/pxz0Y0zaE5aE4JlAAHJVIi2lISJaELJVMyHqcUSkE4pVIqZEqndLSlDMpAD8qkTMTEwUcf7lIIWkbLQbSCVsBJK2kliPRwDudC"
+    "OI/zQM7nfGi5iIvgwcVcDAeXcimsXM7lhOpY9//FSq6Ejv/wHyTyX/4LDetZjwg2sAHkGq6Blmu5FuQGboCWG7kRZm7iJhi5mVtgYiMbYeZWboWR27gdBu7g"
+    "Lui5m3vhxn3cB3I/98OXB3gAfjzIg/DlIR6CH4/wOIQneBLkKZ6Clqd5GuQZnoXwHM+BvMgrEF5lM8hrvAYtr/M6yBu8CeEt3gZ5l3dh5z3eh4UP+ABaPuRD"
+    "hPARH0HHx3wMO5/wCSxsYQv8BQIEC4VIFhFBuGhEg1jRihZe4iZuCBS96BEmBjHAR0xigpeYxYwEcRd3RIuXeMMmvuKLIAmWYMRIkZSAUiplEOklvbQpZpeE"
+    "QzREgBX8wQ80EA8+ZkCqIaZ9H47maPjlAxjAYBqSb6TdlIQbqQYB3/ZDuIRLYEf7HlzGZbCb9j24gitgTz54tO/OX/gLDBkFBp/B90/YfjD1O8GUPQACFjCB"
+    "GSxgAqNP13Q3tNwLUwsIgmAIgmCTyTcl7UbCTabalCQb6QVvsIFAOLiDN9hAA2GQCG4QZTpyHhIgEGLBAZ4QCpHISwoRpQOwmTuIFLXRAcCTlZOr6aAWzydX"
+    "4yZ2f1z3usnV+BcL8R0moff0dhCeHMDBHM4RHMl/Wc8d3MldvMMW0YiP+ElQkG414qPOYaD405kSlOGNHI8q7J9WNKoIYeKv/kWARKlfB2yR6Ft9EMXikx5Q"
+    "TzQI0UTlIV5yupEodQ5WiTb1oYHP4vaM8B7ggHAQWgH8F3sJLYer8wOqOVrdRQBrgf7Nkj21MyAXRJiXHbJezQbYBLxSDkr8v2jda7hDNQwo5k5K31UPeg5G"
+    "d9yhtvX35U7Arrr3UH9gEu8j/Ul9CJ1u5ggqJ9pqwA42lFv5O+u4mD9wFuvYl+2rWpjLDDpmDZs17L5DehL4+/Uw1KFu1rCqlh92XYPZ+LiqBUQoFPvTGen1"
+    "j2YNF3Il67mRm3bqW993u5X7eJh3eHc3bZcP+YiP+UTM4pB46SVx21FV3KSms1FVcauaHtP1qfMQMaoHYlE779+7RjXwjpoOTzpVLQerSA5VtRymqjlc1XKE"
+    "quUoVcvRqpYrlYv1ysmNysVG5eI9NZ331XQ+Ui4+UdPZomqll3JBy5FqLOvVWG5UBWxUBSDrlQs6KFXLGjWdfymwSRXwnKrlHeUCWaOqoOVGtYybVDUb1TJu"
+    "VdXQsF41cKNqYKNqgJH1qooblR4W8WFE+MiLj6OIryPI1YjxXwhaHRGgWrwQKV6KFL+PAH+Cp/g7FPE1O0IZfBwBPhHOF2hejTTxvO2a/BmCfBI+PgUfn4aP"
+    "fP4NH4Sfj8LP3yHIV2NUFqG6O7K+r9bCx/Imw/q+WR2y5t6WPyur/EhxG5pGRWSHdax85uX3p15xs/9Q3Ye3FTe49bxVV9d1j8s8V2lldrkW9REvrnWf0cw1"
+    "D2Gee7wjzwXJYmrfr/8gpjex6M7pZfj11/DtRjWJpJ7nYa0QGuXf9LsK0uKEPF//wZROaRXZAiR9vM7g1hPw6iFuFSvdzPQjrnvGlH5OJzq62iXFV8LabnSF"
+    "T6Y/3OfXe4IiO0LpCjZGGYmdoNytsH64QojodhzUje5X893+rHsAYblMlILC23asaWah7OHykEKVvk7x6NyhLyGuzyArrjjbgD4Gtz6AmXoXz4r6esueHGhd"
+    "vYXG8GrlnOEzwadcBWNfpItUiViBaCgTA9yqy7XcD0+dyFElnqEyAJ2pRDR4NIJXJ3M21Ih9aZE5W0e+CB2MlL40tlZSvecNOTWJlN7ERe0begRx76ek6eDL"
+    "8Jt2n7qFOpE6doZ1aM6jFfIQ5VesHQhLBJ8bz32Uf9BWJBXW3fbL9VWalDpZFwbd8yeJ8ggpe0FBDlEPHPM/OtqE7EaytB4SOpKy9PpLZvC5M7GJ5C9zuSz9"
+    "mMZH9B1byPVLsrQeld1hsyS1NtSUxnEt/5FOcEPlPsuT8nPYYbLkotG5qYkb0fKAbFbV06pSVid87CyIQ86iWr5B4HNEkC81KatXPmoSLcBGCdQp7b7lRKC4"
+    "FjnkGBhuQlCixGFV2S0XLmuGUGlygVsfGAer5EAYqg7/JJ1aiXLZhSPaSg0rxI2vysVhLozIp0nkGmzETch31HL9J3KFYr1Z+4lwxvWOvofLD0qoNMGlwymV"
+    "ZDv6HHIe/Y3dspVyJVbxVgN3VvHQr6yvc0LhMMQtTgPVPZfbhO1f5e3XwUhMcIkjX19gxHuBc8i9Z+2Wf31dKt3ucQKc+GZASdmMISeO1TP82ug6CojvZZw7"
+    "A3DLRYK7FfYk5gG/dkfsccCeH12O5wAxpabd1jI1VGITGMJdOJ163ofH2aMvj3FqHS4eFNXqHI1ISSH01aKMrPOl4LXkcu3eIm01eTe3qWVs46ZQyBvV5IBQ"
+    "XVql+Et6cCTkkeu4zHZrzUMUVFJ5LRtaWnAvxLWbK+spS+5b6g9S5ZH4UUbyIQU720N0TbLBZevLAyJuozxQ7uDMHKECJqy1oZd+P5iAeEmKGz4elWvbklY+"
+    "04oUkla9hguUKpgH9xiypQQRbnsKcRPwkS8r+ViW8L7rwbihd+xaNk+WcSbP3mCrnbIAf3aDpZQwAcRlGUOJMnHyIa3b8eXpIkNziZfLpI7+1CEiczGkuAFm"
+    "yvT4xIys48ZrlGQi5UV5SMbWxjGGKPivZ6e5dTzb/i6fLMPlJoESHo3shAzErWAfET9KEggsCcuJixSMLiUbJf+ngPQmO1GI6SJabsQ8CRyUriQqLdbHqxsh"
+    "WYqIIBUR4+gZ7HG2s5awzdekIypnXSIOtYSw75dAWApwUbI6QkwvUwt9QuaREm+A2tfoLpR4Z1gXOjTnlK/oBYXw9uMEEVLhNlGolHaE16nR2r30iOwKaDAo"
+    "ZTrb/AMhofBFsn4vqlc/xnKeMVhysyLleGBNCqUsHwS0HLa0T6UtbR0nUd66YLg5Gs42i3U6foSlRbHn6pn6SPmlUcjW8EsdKhcGwZOAUVfRWGb1jnWx52qH"
+    "lyRyWyxSOiI972lMB00O8DC2KcJ54MQy3qYhs9M6cfQZ2qo8HVn3Ux1Ev35JHnvmEfS3ByzTy5e+oEOHwLoFWgx0ryTRpjPLW3jKf+z/zH+PDlKmGutXsKto"
+    "yxUrWukckW7VFMFdhgycuYpg4KzQUUvihy9Qicfkc5yWjnOWhuznwHmxjqu77NRwrAckGfsgNTKzHGcnBpZnnzUfDzNwVWXJ7HTvQ+G/yzP0GJ4BW49Cz+82"
+    "eAuw8U18Kcun3VTq47j5/b44nJIshM2PsFFzqOMtBNZJnMGJkCDCalZbz8FtIUNzqCRu3CT47cifEiZOllPaBu6pzu0Ax+2aeHXvE359gi2L7dIRNDEcMqdo"
+    "C40RNUfOjuyWE2l3emaVRIOulJjb8Uw2jGux2UfDJvU8+hOVDjh3iJvwo45D5mOuzwGQoxbAy9g3459wswy50pGSZYianSG4rhVJs3m20EwJY1zEzfuP+UfW"
+    "cMq1AzT8fmvOuwq3r98CaceMPhwhO148pa302sQHfp1KMpa8haG3dMq+NW/WF93Yv+pL1HHN+ZnWOfgxxQs52IZkIDtKnCXapj1ickiwlFVVJ/oWboEddGF3"
+    "y3C45SqJp1n2OD4B3UY4pCvL674Q0rkIlSa/W8TNK+EHwY51B/PcGssRTUAhYlcm7ZBTAS1r4LWba7YfIMKmI9gXuLd2dXX7VVg+D5XIVhoHv3kS1+RcY6Vq"
+    "LgfjM9i9Ve6GDvpz5a0yg0SD2wmH4aynlS6eDG/R7qmGQ7qhOAx6gdc8gcfMQ6iHQ+aeR/I8Dh4zty1JW9ZXxWPmNiNwrYoBDmvJ7XgmK7+1oON6ON+I9S24"
+    "ebLyK1DKDNJx01WSw1pW6sqDkv1TPI0sY0Ke8TnBgOz0UgJB1yyKY/iZgiM56GidpPbVyVT6XIedZ9bi77xK4yFLrwREpIfa8ftVJfrb1fU+fD31lmchh2Qg"
+    "+X5IOXDG1ece4hTLdZdCrBlIlNYm4wqnY+BMYjnWDLdMLxaZtqKPzRKtma/smuYEn7zyQ93FPhwSXinn6Cp1LYPbSnSsU/VkkJ5+h0QWb5PR/cQjOVTnytlV"
+    "hOVa3mOsu5kHMgjBka74g4BonzibwdVACGgivKMVVm5RwXsMvIk30f1bVEzv0HZ68w0GfFvf3u9pP53hVhTjttyDm3Av7sWF3If7spMH8FzuzGVcwRN5Pi/g"
+    "Kb2FM6f15tZ4psaz8nh2j/YzeU7Zuzy3X73GCzT2aLxC45Uar9Z4rcZeje/X+FEP9/ALD9v8VifrJW/tRr3kbf3n9/L2vRw6J/7YEkv4E6vUKudPrQWWm7+w"
+    "llu38H7K+P9psW59Bg2c1UpfyNPHEM27rvXpQCmgDoYapjNLThquyIh/5NSkTAyWDKT/Lc1Ii2Q/xSLD0pH0SF3q2GX43JoFh9c+TX2nBmGubs645WSQfN27"
+    "7WkPyYv/rVsQ221VRl5COhitxXWbUU4bP0rbOTYTB0mJGdxif9UhL6Fb3aZkAa/ylSYdCXnq+CpIBhJgupgljVi61bGiYxEfdLx4JhKJMF0ykoSE3ujldD7i"
+    "RxJjAlMXM4b4zuKTTAkjqXKkd05d+jvWcttkPCxoHJ2wCW6wwMp4A7yhhQ+iNkYjHlokIPXbpSEN3khHBohMZMMbOciL3XdGPrxRgCJEohhdQXRDf2gxEE5o"
+    "MRiDp60NwRBoMRQjQIzEy/DAOIyb/o7xmAQLJuP/MGImZsIfb2AWgvEm3oQnqvAO3PEuPoAvPsTX0OMbfPsOFEWu6EI0fsWv1/8Nf0HwNxp+Q6zCatiwBmsR"
+    "gnXYABs2YhNCsBmbYUMjGmHDVmxFCLZhG2zYjp1wYBcOTt8bDuE4NDiByxBcwVVo0IxmCK7hJjS4hQcw4yEe4miP8Aw6PEcLDCMHftwKgnoYaKABJhppQhDN"
+    "dEcALfSEiV70hR/96AfS//0sthbIQCQyiEHwZDCDUcAQhkwbQxmKRIYx7HThDIc/IxgBLSMZOe2LZvTGGMbAwljGbYxnPCxMYOLGJCYhkclMvn4KU6BlKlNb"
+    "Qd0D7feTCQuzmAVhNrNRxBzmQcN85iOKBSxAAAtZSP+4IpZAw1KWIoplrISGrdgKOrZmawjbsA00bMu2MLAd26GY7dkRGnZiJ+jYmZ1hYxd2QRS7sis07MZu"
+    "EHZnd2jYgz1gZk/2hLAXe6GEvdkbAt8PgteQBunJGc8gLxlDOaSrXKeUszgL4axiFcL5Nt9G+JgOVnZWPqzsrHyk5aWxDZKlSJYiWco6oXTRhXD+xt8Qzj/4"
+    "B8InrXilcJQHKx9WPuLFiBUvRoQwgawyZcmUxc7Kh5WdlZ2VDys7q1RJfOQKlTpM4lO+QNywh2SPdkj5wIaUDeJgZZ+HHo97kL/1gbDIIBkEEac4oZFhMhyU"
+    "kTLa/BljZAy0MlbGwiIvy8vwlHEyHu4yQSZAIxNlInQySaZAI1NlGkwyXWa8gUcrVMX8sjvcoZcrnsV/5ouj+SESekQhCsnSddVgJCMZujhEKw7DUQzvL4UP"
+    "ytAKASiDZk5DPxpdvMcY9WAQJWLUr4S8+BUEX6PEltmvnod5aIf5b3LSuxAqYIoFEUYxjGIYGUvMQzthpH274fviYQiOYowxxkBBTKyjnjQ60jALF8Y89KI/"
+    "/eH5fimxQDY/L8VHrkbdS/bbYyCMYxyyhWqMr0oUJ21K21kWvZzDHFjfWSUmWZJSwkpRKS6+hyuHsIIV0LHSECaUUjSHaw9hB3ZACjtOUotxjEXqG7C0gkRQ"
+    "ezlKlYhUmDIp0imFQ2OUSJR4V+IgpdsMm8BRG5tARSrlyZcnX578ZAyTkShRos4ikwA2gWwCZUmTLkuapBLf70bcYJnEyRKbchXKRyvYBI7aRm1sAnfZZrfQ"
+    "QoFcgVrLUCBXZiIH0aQVhh0kTwpgGyYzxsttpT1sI2XYkyFRo1osvvtGwPL2kfCR0TIa0UI16r/Lb4xienEyRKaAL/NdHLtxHrnum3HcY8zH0v8mSg/RvsXe"
+    "3R7zcoKb1f8wdofN2/qN3WGtni581dr6Fq1WHIJHqfmE+eCvt2GPeV0+vD06zOz42j28cp1HqemgaSePT7j6WStMaz7ejL+ftjtMab8daL39llFHD3j0X3vF"
+    "OJNYYYrbHGe8b7xvXne7zfsJjKuMfxrrjK8byz9u8uhvrDNGfH3GcMHw0/P9hgkLK7e0H75U7voWj/7aY9rZdsfHpzxK7Y6YLTVdw7ben4ag/MAJjpejm5GA"
+    "JFiQglTYi+F4lsFjvLkc5fBDJfqb9gBJ6qGR9INinQy8gXeQjc/wGYrwDepQLPCzPt/3m9FPzjNEyIdDsQcHMVK887JsD1/Dc+rxhujmI7ld/2OGMgKfMIpR"
+    "+JyxjMUXjGcKvpTPdb5nLvPxI1uxLWazA7tjvrAdfSl7sw+WcQAHYEUPs9mwjsM5HCtzVH7JTnHlpfyWkfJ7bskfOaT82Tfgr7yRf1J/+C8P8zD+S/HUJ3dW"
+    "pXVWJ3TWpHLWJfFwPe/wDjakbDYmaDYlZTanY7Ymoh1lZz8Iu5JvuEdGySjsT7hyoJ+Igyl1bkeRjWo12xyBz9QCcxC+VBPNvvhODWdrfN/5wY9+8rPZ5phr"
+    "nvkWqFFroUUWW2KpZZZboc5vfveHP/01XK+2mO048ZWTcMppZ5x1znkXXHTJ5drcMEuh1rrpWXs3Msj0OqPNTYMqwITxtbqZIEyskxrGiK+ZjQw09qXxqrtx"
+    "3GZxuhMdETS03OjoGRiZmLnPXzCJK+475tJ/BAv3HKvkw5cfB38BAgUJFiJUmHARIkVJkChJshSp0mXIkStPsRKlypSrUKmV1tpoq532Ouiok8666GqwoYYZ"
+    "boRxvvGtX/3tH//6T72Gbasu1+RitXXW22CzRtuya0J2wx577bPfAQcd0uSwI4465rgrrrrmuhtu1ocN/fgLECJMpGix4iRIlCxVjlx58/wdnBWLhGIlKdUp"
+    "U64ilUgbpN1/lqU9dNBx3tlzK3aZrGvtvhJnZ5jhRhpltAkmmZwpImS+3q7HBNVAHSaKq76p6nGfQUcOVj/gKePVdNyXlwfTq8EehqGpRJlIGlpudPQMjEzM"
+    "C3eZ8WmbCcLEOmk6Y/8uY74SL2pmIwPr2KehxcyTQTa/oaoRgFlYMXwQMmBzt+XsRcbbkMEgFYkkm4lZyDzsCropp1XaBQxfyKg9bMCjf6zwuPPE0/qsYava"
+    "6YDs+B+N0get9DUgsx9zYzJMkNXSOuttsFnjnduCOhEvk51Ux4sBS8nb3bhDVSGMO6Vd86a9kfa6tukCS1JPjha9DyMy4fBdFYkq/tj5yWzzNFhrnxNOOu2c"
+    "q5pdd6vebqRIcS2ZYMoSvyR9AN31ph928qy8A+g+hAmPEIJiPO488bQ+a9hKp9a4r5K+UZqJ49Ewu707Vu33ZnVnnfU22KzRNtvtqDtX7Cx7HdZ4PBuFTXXr"
+    "in3+Re+6E8bPbq5bLR9cg7V2Fgz9/yMD1qkPrVCf6Yrzr1sjPnid56fI1UuwUGq3gNNdh7cbMV6NxauY0JlYJzWMEV8zGxlYxy6hLXj3ImkvYpYIKySfRQC4"
+    "PyO72/dosZAc0p9T9bx+kvNL9qXwwqfYmr/bm8i285PZ5mmwdjplIlrhpNPOuarZdbfq7QlaKK4lTyIOz5u+BS+gpaqGQEJDy42O/qpmVYXHdL+ql2rAXXrz"
+    "4ZuCkbQ1/U8udsFdJRUxhulDBe9Sh5PF+xi81Xm7vtPIuDq+5T+PWgV48V3lwnP+CD+ZbZ4Ga+1zwkmnXdXsulv1diNFimvJdL59P2BaCz+ZbZ4Ga+1zwkmn"
+    "XdXsulv19gQtFNeSdp9pGsNtvp17r8pTUbNWqNQmyHuL+HUpTVxL96tCPsC8ZMo1t1//p8nxvDHP/Vpji/Gx5of2Gtc0B//V+LHRrdhjnLmv3GhflE/6KDxp"
+    "uGm4QBfuNtTtqNlKliHB4DDoDNA/1d82OAzQX3rsP6Nv0v960WJjS6P/ZvHZ2wewb6Z+xsjMU+pOGMt1Tbp1xmZDne53XdOjdbC1uoaxRbdUN0P/jW6SbpLb"
+    "Jbf5br0/+o5uxX/P0mhbwkD7XPtQex3HnqHtqpuk/1WTr5ukycK7TJ6aADmov8ScHGheeLusp6Ref2nuZyHI5krYWiZ+5tUkeZewbwUfll3YOgkYjCFIwnh8"
+    "gBTMxVy0Y8TTnvmedaB+Ezrx3H1X7Fj1W6zfHXuxDz1xGIfRGydxCn3wkCb046ozYZdtOI0BDMJ0Trq82kfiNQZ6OJMpTMUbLHLe5I/zFnM8fJtt2BbvsLN5"
+    "j4s9+vusYQ0+4EIuxIccaj5iT4/+MTdwEz5hI7fjM060fNUfwtdsSH7kO/MTozn8mbd5B7OZSw/jXIYyzuM4JmtlgAzEQq7RLT44EktkNNyKTzMev8gUmYbf"
+    "oGONquIuVZBK92CTSuUpVZsm38IDBcodhcodRcod1cqFL5ULC9QPSDQ7Ra/VolxQKpVW1XB18hf5R/3AXao79ygXm5STd1R1tlFSapFSIL3o+K4utIJNuWBX"
+    "5kHmSealzJssmixGWSxZHFm8sm5k3cl6KOtJ1oust7I+ZH3J+inrTzaQbJAyJ9kQ+jrjVTUmqGpMVNWYpKoxWbkwRbkwVbnwv6RyYbpyYYZy4RXlwqvKhdeU"
+    "C68rF/6vXJipnNiOzdiBzdiJzTQoJy3KSaty0qactCsnPZSTnsrJQExjsKplKKYxXDkZoVyMUpHzEEdohqM14DjUcIKGnKwhp2qGM7RFCjUjOzUUVzNSreul"
+    "RtfDdrY9uchMKMS452KIgVshJSWlH6JWXdSpi3p10aAZ+JqDRs1Bk+agWXOwS33sVh971Mde9dlfo8y2k45GqnA3Ty065HKcRlAova4Ua0ZKNEdKNScXtsg8"
+    "0u6d2qNWQzRoC3wN0Eiuqdb8MThAWzhYQynWFinRQEofwXw8gMVh6n8Mme69cn8NOUczzNcI8qgHd0E3lGqIMunKaxXXYlIDdnSdXGfXxXV13UYjNORon1ah"
+    "FPrShS7QOM7gPOc5b+DhotNP66uHRvXQpB6a1eNgjThCvQW9O6eqJ4XqiauelKgnU488JIYurVUfda7+u/rqolFdNKmLZnWZ1Ii2RmynETtqlCCu8z27aMSu"
+    "GrGbv1f4QX0P/q0h/9GQ/2rI/5YQgvweUqKulKor1RpJTdpo8VZ1wD4W6yzggB0ky5Cdpux0sjPIzlR2FtnZZOeoewqfVZfPqXsBuAtc8N4hYhymEdPq8zUN"
+    "+EYW0DCVv8Cvq3pVDSEawtIQxrCn+HWKa4iEhkhqCFtDtNMQ7TVEBw0xV0PM0xDzk66o3aS34Ha7PbW9Qw4O3JQHRvdrwMevPr9bhs8q+JxePW8TySZSf2Ls"
+    "a/YYRTAoz16Vy9Zryav1YLGrupXudeWV8PHr36NXGltAFpAFpHNrPFuAMwMpHBNXA0ghELaTYbMeNqiWR3f3IFiNC/C8NnxMEg8jF6apnkNabH0B6YF7JD2m"
+    "eWXB48jlL/oZ+qOUXNmucqTBslT3IZcFUKoeQq49nRYfnVrktrvxBHK5AKXqGeRCN6tKLXpVjkCao5HmVKQZgmUpxFBct39er2rEVvWRxGeayfjPlnWaiYTx"
+    "V7WFrZrRhuvx1axykVwJ1FgHdrOMr2b7kcuf1ff+g68VD32NeGo6rS7R0vZeQAvlXNjl4QSf0IjPuKTcRC/Eq/9/iL9pxDaN+Jdefx8/7bkwgxlcs4W/aQvb"
+    "wiDGLcxM7Jglyx/e0yvztbuhVZ+CNX/MizPV1kKN0/bNOS/32QESN96W8+N2wlGwDl9cMAgLVq1ZOQhj8tasGoReGKgyYaGsPBRDHIlCc3p4XUaszp07U1yX"
+    "02e3t2wqqYG/tay8FKdsr9q0BYUl5VtKcFTn195leZlXWoUjKn4rsaAGcdb0OBp+VD92Z0/PvPD9Lh2RgI326IjO6Iru6Ine6Iv+GAhnXN34MRgMxhAMxwiM"
+    "Gbpx6MahqSH/D/lwiD9kwiA4vzqvOVmn1sk6652ss8DJOgOcbOpPJ5t6zcmmbnCyKd/JpgrwmVOThkxIdUqhw0MdlnaY0KFDuyqZxKvY5y4OOstvdxKCUzCH"
+    "O+myiMUsYSnLWM4KVvJEnsRTWcuTeQrrWM9GNrGBPpu5i1WsZg09nsDd3MO93Mf9PMCDzPA0ns4zeCbP4jk8l+fxfF7AgBfyIl7MS3gpL+PlPJtX8EoI2nE9"
+    "dwC8ljehHW/hHejCiBF68WE+jN58ni+gD1/iK+jHVv6EgWzjIcyUGTKjwm3G+dF6buDGatT8vgu2vTn+z/MFvsSX+Qqv5XW8kTfxet7AWxjydt7BW3kbIz7M"
+    "Vr7Ft/kO3+V7O2Yn8cOzPuYnr97Gz/g5v+CX/Ipf752dxO/O+oE/lodkRo3lXu7kleHN3RgdhVH8zr7a1jnsTvHyP8JH+RhftvXJl8oyWS4rZKWsktWyRtZK"
+    "ruRJvhSIUYLt2d5LvZsxwYgPIVncfpYObOWn6Mg2tqGfzJY0+kfOn3g62S7xY+KNxP2JKxJ7EtMSgxLt4r/G347fH78mfmb8pPj6+KL4uHiv2P+xz2PjYt3M"
+    "/+Z78755ztxtrjD7zAlmq1lr5pghJmm1WR9aT1m3WoFVb223VlqT5Hd5Vx6T6yQjZZInc2SQGH7J53g7A9ZyPacxxSR+xrt4DNfhTFgQ+2v7axD3Qsy59tcg"
+    "gJGwYJla+xX7FRBXQEyt/QoI7aWb7bvtu6s94FveZtCN5x3LIGa5fZlml5hpWL+KYz4W7X26swYg55hFoF1BF9nH2ce5MfPHWXX9bugB2kfQIYJsv6kfckOE"
+    "HnJZCbsmdCH243MZTVhv2oKvNrbFY69IrapcNK36LbHYneJ5sRQ097eliV2E58UE0FzRbrJiTbgDeoFmX6suxVtdmNsuAxq/XLMUAY3PLI1DQONNRTcENJy9"
+    "bP5GQOMp9dsXzIdQrBYbt8E8AsVqsU7rzFUIaPh1YA4goPHtXhUCGh+JtwSv1m1OXBsXxHkL7+SM3pOPIcGX+TLa8zP+hA6bvvG+slQK0M+ips6y7MSCLPrq"
+    "zHYNvs23ZeUeGQZpu9pLH+JD3YNklCawbbe7hIuljrS8C029kH51tWdVC9YcabttnHbTk3Id+NbWbCb309Ly29HoV1fn6g99BWHrttu6hUsz23ar89wwBm4c"
+    "81z5hbbsDG3FVUusnKErs6GpQj2azvaFwyAMY1sydzWflTxuy7WfQvCUETdo4IYrz11/glhctMtKi71Ca+403eNjzWYN6qW9L3RB8dzwoGAxppBb7HdrzXLk"
+    "rYvTqr6rm383PsaJn0BMqdrfixgUG6jNzU6IjAk0EsmWHK0bp+mubo0JDPgQyaDHIFx01YLCGxzHafW57pP36olqGSROrJAJMgMrY0xzsofXe7N39/4Zouzp"
+    "5cctah8EJuSzv09/ZuID9uJA1NDJyVjOGi7GmsqOTkXGWTGS8Gq9ZCC2yzAZj/0J1w3o1jEckxH1ZUlT6Zv/FW6qnHrqoltAWzLUzKRCjWllSw6QVPXfHk5q"
+    "6E53OJKpXbYMubwrls26iJvPWWzEQcxiPVZhFkMsxizW4iscBr7Or5ifBpsANvT7w3qCpakcVgi+iEmwGPC6OWCeYNRNSyAwhqtWFyKituJj0w8b6M8sejFb"
+    "EpkqyZIm0ZL9uFDiZdhQusftWfMxc6V3lvJL4zDd04lZjV8jbVcd4VdLyqrt/aqadyHJ0E9DISVPnqATyIAgaFJHXy6li+eeYANXcfXBGy1NqpNsthd3l8Na"
+    "yHw2chYMLKQ7eqMzKpGPOPjG8KROukN4oUuHB76bIsNNhFYqPnz5PTU4hSZsh+ctZV77B3yGd/E6JmEUnLa/WGsUIxspiKHgoXSAhpd5+c0fS8f6GTLEHrp0"
+    "QfjD6ZjIkKHsCe3Ujbzw0RlyrGPCMY5xTMXkYbghDmHRUblLl0XWS9dLVxdS17lPKHtX6JGLNMQhAkHwhd1LA+nkj4EUYyAd1V4pksKlpEqX+61mezfCwCYe"
+    "43leljzJLw2nghKiJhm87trGtd18w2h6W1VaydPmG4pRV2Qg7B48mum2FiIrMlPU4LyuaC+RlQP2yFNNIcVyiJB0fiSGlUx53ozMXnnaxIZursmVZY8Y/KZZ"
+    "51rDrGGWrZZJlknmdfDl3UNEWB7mhslhZOgfuobWoWGoHsqGwiFnSB+ShtjBhwj/u//sX/r7/qo/7Q/67X6tX+xn+vF+qO/tO/rmvq6v7Ev6/D6rT+0T+uhe"
+    "3L/up3vvnrrb7qI77va6zW6lm++mutFuoOvu2rrGrqYr74q63C6jS+7iusgO7M+dgO//oV23s3bYdtp6W2qzbaINt77W2Vpafatqpa2gZbe0lthimun/+qt+"
+    "3BH4739ZT+p+3aqrdaFO17E6WHtqe22qtbWiFte8mllTanyNqiR/y3d5K4/lppyXo7JbNspymSuTZaT0l67SWhpKdSkrhSWnpJekElu8RPDv/Jlf8n2+yqf5"
+    "IG/ntbyYZ/J4Hsq9uSM357pcmUtyfs7KqTkhR2ehf+knvaendJsu0nHaS5tpJc2nqTSaBlJ3akuNqSaVp6KUmzJScopLkQnwT/yKr/EhXsezeBh34npcirNx"
+    "Ig7HvtgZW2J9rIqlsSDmxIyYEhNiTPQI8Df8hI/wEh7CTbgIJ+Eg7ISNsBIWwkyYCCNhIPSEjtASGkJNqAgloSDkhIyQEhJCbIgKBgAVIiDSCeGP+yPucKWH"
+    "BR7SqpKUEO+YeE1pKikpKSkpISEhISEhLi4uLi4uJiYmJiYmKioqKpohQzlHKr5pNZ0PksCxzjSSJEmSJAiCIAgcx3EcxzAMwzAURVG042OSJEmSJEmSJEmS"
+    "JEmSJEmSJEmSJEmSJEmSJEmCIAiCIAiCIAiCIAiCIAiCIAiCIAiCIAiCIAgcx3Ecx3Ecx3Ecx3Ecx3Ecx3Ecx3Ecx3Ecx3EMwzAMwzAMwzAMwzAMwzAMwzAM"
+    "wzAMwzAMwzAURVEURVEURVEURVEURVEURVEURVEURVEURVUcF5XeuBYX40wcj0OxN3bEJqzAPEzBWAxGT7RHUxxafO2f5Ut5X16VpyXl3i3eLS+UM+VEObIZ"
+    "7Sk7ypatebWAZZHny1QWT1JK6ctcJyYmKqpR0K/KAVRRJVWdEQxD0Y5VDMMwDMMwDEVRFEVRNA/Vv/cBxZJiVjGhGFn0L7oWrYuGBfknv+enfJsv8nEa7+T1"
+    "vJRn80Qezn25M7dwFRdwGksOZW92ZHPWxf/4Fa/iWTwKw924Gd1lAP/mj/yc7/JlPska3s0beTnP5ck8kvtzV27NNVzEGazmcPZlZ7ZkfQp+x7f4GG/ieTyK"
+    "B3E7rsXFOBh7Y2dsjXVYhlkylv/yZ37J9/kqn2byXt7MK3k+T+XRPJC7c1uu4xLO4gSOZH92ZWs2JPEnvseneBsv4nEY7sT1uBRn40Qcjn2xM7ZgFRZgGqox"
+    "EgPREx3REg1RkX9lf9mT84X4lBOEeEPG8lDuzR25iSs25T91juVg9mR7NmVt/Iuf8SXex6t4Gol7cTOuxPk4FUfjQOyObbEOSzALEzAS/dEVrdEQlD/le/lU"
+    "3pYX5XGpkXvlVrlWLpVz5VQ5Vg6Vmf28+vgh529f4qdvkhLiYlHdVV18Q4hlyJAWFPfpU0USOCbaz2kkSZIkQRAEQeA4juM4hmEYhqEoiqJe00SH0hsCE+3b"
+    "CIahaF0D35Mzcjltfx2f7CtuhXTfF9be3kJQ4QlPwZH1rkdx9KhymcNKb9Ja9gyXggVbTo2bUEmpf77E4Z75TsEROpq9qOJ1qYemIucpj9Te6Dk3S135XAxR"
+    "ts3aHnO01JEaDNG8bdb6pg1SW85H/LZt1nJ7KbWY4fhk26z5qK1UZImM17ZNmq7ln9KGi3jsSLPGk28LpaVsT7GhJ5/Rir12fn+heLc0Yyu2Zhu2ZTu2Zwd2"
+    "ZCd2Znf2YC/2ZDd2YVeLS0eHqEWxfvDmimBfzMEy755kV/yJH/Fn/cDHaCqt8DCuxvHYGUswFl2Bz/qzvCtPyt1ypZwuh8vuskWWySypZtennnkdbgHXA/I3"
+    "1elLhn5xPLrzMaVPlemqPGS+GOWpNQMoU49RztpugLLoMyq6jsOgLAeMGr6uVF9sz3RE9XATUcOoEdfHjQ0do0bWADe2tFilAvf1ae0aCRdckK/XCI3MugZd"
+    "wBILAo75omnIWKxCeHr6SjNWWIu16R4SdJmkpkdDnwEzDJmlZYrpahmpAoP/ANhsa9qmnGlr+3dEsvgv/hfdew/JyuekXpEBdRhQlUF/bJvhqjtm+JP0e4up"
+    "d/1YT/me5zuJAaGBE83AoJiyXr5j1F6gh2OZGbZd71S5lTp+rx6Ta/Jn+VcAZo+vuUxnbwt8lRVJPnW21wzDKSmS4G+N2tGB93mbv3bdzHA/r3F3m0twnkcu"
+    "OvkE8uED2HPmazBKh66CHAd5hEuHn+pvOD3SldmSFOU5NYd2TXCeQyT0fsrR4Zu5UR2Fo+P2cMk+NNHl0LB3R7ZCXt95RTcgeHArfDDtps3SzXsY+Q76gosu"
+    "tE8M19VPMkhRyDgQQ9yBAW09iQJ+HYGj7Qn1SQjJ+7zGnXwgPcizTRJ8hTeEHBBzrkU4N1BLjJtwSs9L8xJTvMMMl/IOX+TrOCetPMtT3MVdEiLNcW5EF9q4"
+    "RZp5U9p5Hv0IyTjPg2vYdxiLKCLBh9zDFi7jMFs4xWYu5wUMwuNr0cMzkmWW82yjQ8sY93ErY3z8HL3K2Ho8tEJKF5fvxmRnKcQa7cWPJM2SAFkWuG3GidL/"
+    "Fi5xiWMEJZzpFe6LKx3SgeG2kxThMMEBDwBc/XwZ1kovOqSPimVW2MtnHOMBdnOCHtcwx4sMMcRO9vMRexiwgyeZuDfLkpM8xhM3op1PGRn9lOCCiCEOkQAt"
+    "EvAeAvT5fR/KgAxiLAzrLsMyHKRkL3M7t/M2R3ic07wiJd6UZvSfiCI0NRO8xkHe4fRKZOQkF2c6N8bYUUmrtPIKd9h7Ol7GqHhweI57eZ6H1HjVTeVVqILK"
+    "qkIkUrwkhqiz0LJAjS9uvPLlD5ojg2oTfjbSX7GRHUb3H9d1etK87gsiFvRZ0G9x7yW5lw1Y/WV1ubXDNztsjtvSc2vE1m47Wu5ov8u2+/fubrv77+22N2lf"
+    "2X0V9lc50PWA7WDpQzUODTnc7kjgkcSjrY5FHw87Hnu80ommJ9qerHAq/lTrU53OvD6b72yDs33PvT1X83y+8y0u1rpsu3r7qr5W9jrXa9zMd9N2K+HWgNsF"
+    "bhe+3fPOkLsR91rfL/DA8qD0w1wPuz0q/Kj44zJPwp40TQ5IzpKcKyUoJTi1WHpQRlBGzszQzLDMEk/LPmvzrOuLCi/zv4l9k+fdwA8eH3p89P047JP65P0p"
+    "5vOALwO/fv3q+bXaT49fv/7w9/l/Tzxw/4tb7zq7uHn5PPYvHVg91iEuKmvF0mUaVyT3j1j6nbcP5Jr9kcTb01lnf8VM+xt+2d8ywv6b5zpEXHRBRulC0lwX"
+    "kkG6FIt1KWmgy0hdXZmJujLXdE2q61rapmsxVzcUq24oDXUj8upGslS3YKNuxVjdRirqDnTTnbitO/NQd2GP7sF13ZPuOpHiOpFbuj9L9UDG60H00kPppIdJ"
+    "Tz2cjXoEu/UITugpVNZzlYu+xlydynz9nlBylS3/Hd8bxbxx/JnIpkmcn8qx6ZyczZ4F7FnIg0UkL+bPYnauJG0Vo1czdT3T17NqI0u3snY7e7dzfjcHjrH6"
+    "FEsv8uoq4++y4h5THjPjCQuesOMJ25M5kcyJFCa/49AHafGLZLt9J7oJei2sRDxgiuK4+YOcoChMZKVAn769E7XWuk/f3n3I6GfrcMw8W/rZOvSzBnbp3HeM"
+    "bGvEcp9E75pXt7iVy3KhYTyTmVQba37jGrD47WLqGlPVCj/W/fLbGOko7cOq//3MeerVr1mfk5hxNxxP2n0eg5xS1NwusmKw0cp6m5qVQ+KGgfod4Tp/DlRi"
+    "Up/BUgQGdO7SVwSPsGvftj2kDIr5TGY4vWlHI6pRinzEE1CRkqqkbFFKKpLzpbBl7NfAQhZzYEF1dGAB1SQ1v3wrpMASN5M1oXnTHCM9Dxe/UnPTYb5NlRTF"
+    "oyZac/Rfk27XXMcFLw50ie8UPSN//jxr/Yl9jZeLN0VZfhjG5bKttA5lsOJFbooynK1SRUbIDBWqmhqtjTnGEmONscs4YjwyXkcsN/3MEDPCNM1oM97MYxYz"
+    "t5qHzWPmiShLVHTUnGif6CrRbaI7xp2Pu6HD8cKZ5KEYq9gu1WSGClJNDYyZxmJjtbHdOGw8NF5FLDd9zSAzzBpftOOh9jM7dJgkuYR2+WdemTAo43rGpvNk"
+    "bMm4nbE0Y0PGn4xF6Tsel0pflr48o2D6/XhpV9IWpQ1J65s8M3lT6q6DU/Xgm7ioUqDWPxKqzZYuFpslydLbMtAy2DL0MQHL4EmWpI8Y3dCkKiRr5Lzsk4Yq"
+    "q6yWc8V5vG+SLFfkiFyVA9XXAhU9lgeyrvYY1axDvXowlrgzSBsqTinKUokq1D0yOKUtHZt/ovViKMMYwUjGyiY5LJvlq3xWOZnIXOazjJXsYBf7OcplrnGD"
+    "e9wnmVe84S0f+ck/cRJncRV38ZUtclC2SqaslUbSRPZLYzkkWuWSn/JH7son+aFyy29JV6KUyo4Wu9xSeRTyV+6pBBWvssh6DKw4YEHhiBteBBFMCKHkJR/5"
+    "yaOaUJWGNKIx9aknqTSgN33oSz9GSSA/mMYkpjCLqcxkDgtYzRrWsoqTnOI0x6UAD0gng0xSSZE00gQRUfwXT+aJB05Mx5nJuDADbxbiwyJ8WYwfSwhghWrM"
+    "csJYRzjriWADkWzEZBPx7CaBPWRhL1nZR3YOk4NDFOAEBTlDIc5SmHMU4ZhqxiVKcIXSXFetKMdtynOHCtxVzblFRW5SjUdU5zE1eEJNHtKEpzTlGc14Tite"
+    "0o53tOc9HfhAJz7Rmc904Qtd+YqN3yRSD//NU/JPeSL/l6eIyTMoKSMuFTgSISEvQcsrsPIaeR1CeT1y8gbk5RNyQ/4q9+Q/0iXdmOZFTMpNWS4rZDVGMIo+"
+    "Xpa9vIEO8VCSFC+gWTrRglbZI/vQhnbZKmNyild4ldd4HZ3o4k10owf9GMAghjCMMYxjQt6MJViKZVghH8JKrMJq3sMarMN6bJDfY5P8Sd6CzQiwBQZbsR07"
+    "sBO7sQe7sB8HcFA+LB+RT/EODsnf5CvyVfkm9mKffJIPeB8ZbEMTlvMS78o6rJVRbOQtPuRtPkKvfBZTfCyn+QRfwBfxdZzCcS7nFq7mVoGIWCFXZyTFzdSQ"
+    "CyFvorxbKADGBQyViZ/a5sdkyeTHlIkX05L/KzcDediP2ZwLp6FAvg5gqZ2qEDx/Lumkll/tvPE+2ewvRJp7RIa3idj3iZh7J61NC5+/wNEYWPUYLZiY+hYv"
+    "eD5ipMDQZoN1YN3UoClMT6VBJNfIJLxNj6I9xo5INuYn/rE2sOMJtMZZWbe/OAzkr2guLUZs+RbGlj2Uz6x7B3RqS0RSQtNAuZEEUTFsRP5iCVjwJa5KLSis"
+    "CUR/NIaF76YiwkkEmtIZHnOIowXxJBfLNAoliqkReBQDuHPHPUDcMdeTYCGeutRiQtn2gO6n8vycnESNokxINCsR0PefiYJKsjMatywny/IQaxPRIZZXib3a"
+    "lEQih2eqvhaaEdMkrA09soLWRaNMK1pCXBI1XrrzyP+2J55exlrCYk2H4sBowFSKdfYYsJa1fp56tb67+0orZRytHJNSVoVa9+WV0QNGOU9ORieUM9ZiW1qs"
+    "VdbmTdG1tqimu918qq/DFgcyhwvWOVVfwQ4MBCroswUnTCk/oZQaCgX0KbDhyIiyStlCX6qnpdmovJtOKidwVcrPljIZFbiJMkoZVSgEBbfQp5RKocV9alA1"
+    "25TqtUEy6SgnSOTHjJ91iTNNXuXXiooph890+p0LhrQYpXx3EYIdqrT/3IVaW+t2zGqnvztwO6ztDqxVbhiqMFTrlVGmy3SZIHAd3w5LgR7FFXghxnG0VpeM"
+    "rxvDzwVNOspRys0UQ6vyHWGYIH/UtidtrTI5X63NuK1jyhi3eVQ73e2+22FMp8+UWjUHU5nUg7DGXlGxpSXprOFR2BgzM84N2u8TqsHESo24jjEmmbTWhKE1"
+    "sWrmlVtyw9awyKCFXjkVpZ+JD30URrwT9GOHNJ51Ld9xZ2gcidDlCAIfeyW2QYcYS66S9CKvrCv1+hGvWj307CTS4kVZOb0O21Qb6cPG0ou1msxVq4ek9nJa"
+    "fcFfbGC+XtcGAQQueKbKC7/+MeZ/8htvsVarHdb1er2uF6o/lLkf1bzFRqNx1KtWq9U0MfcT5cdHnvtXP5K5H/6yUtaRFwV8pd30KIZF2GyQpn5vXuSpIO6V"
+    "ddyqSCoooyFlHd1eqH9jnDxH8XCQ9Ny56lU0Go2DV71H+WeRx2OHVfrJ0bI6IO2W+uW31mq1Tv32RqPRHvllnZhvNBrd2Q9peaYrb6urTH6nLmSHXP1oxnQk"
+    "1Cl/PkD4D28Z732vt/gDxDzOVfXClytkNEoBqShk3TMdeY66d6UbjcZ45KkAK0s7oj+ih/WKJINoLYhK88Wob3FftMpVv5iZQoXg+Dz0Dq8/ro9sOMTcFu0N"
+    "0je867cXcql6uLAjR+p1zDcapQq+sOKqpbXa5sNfqmK39pLzDS8tl5CgrlFyTc/XtcbNw2ah+h6CimAHakUrv6TLQGnFGt5C7AvNiM111SzTwmH9BgUQmK4d"
+    "YRN4blggYi9Jkgfp+1mmfQ7R0PR3afoQf8fa142bxYgnCXKz5AqMkmX6QWupgR0IrVUPZQL7B3HeqmQ6y/6NSqgWW3uPm0kbJ4ECIX3DWjer1fED1tpbbO4l"
+    "qhzuqGwTAMhVyMOOtZbU6Okl4ocNraFcx8ynojsXNrJVfc27CEi4wF/HQulhzo5zxeM4o1uASoBTX8VRn0rDUTvvcr1jItDv5Ia4HkhfsQntLUAL2+o8z6pk"
+    "BPJ+4xSxDS1d1GJS9AGJlWqNyrxVfehH/p5CRaCBJqTqQZymb9BfPZqiSLNQXBmNOxntw5zslpg0UItCMYqhQMXz8KoH8Z8uww9+MZltYFjZKI48NaU3rXJF"
+    "uJJU5bAZ8oyPaW51jKU+MVRBrnKtTON18swyMF3tRVCgKnuiGPjFH5ocdA1gIw6r9chFvJonDFUA3DXdRYUgTqqhou7YonZBrNAr4ioDJ1Tyx0vhQ38SHVkE"
+    "qn3BN/td1PcEfxbH2eDM01U3ZGkOiFGRitvwudIgsv58u/MFsfYKz6CBRzjgn4tFLrSeixS5QnnWPdkXg5DS6pfMEDcVedX+pkqRS/WIL1oC2jMvqoc4/ddg"
+    "SJt9xZmstarLgVqyg6+ueY4LcoMQpTx96x8x5gQxp7iMgg1sQwhN6LPnKgMzCzXH0+pIJUtM+uqEVJM85zQ0DImX519bpvP02oZzlN/I+e1qowuyPT5BKEte"
+    "NAOeG1o25v1qAxzw8QktqcA6DtXSNiQNsQxL9X3/w9pkZjmUPe1DqCZ9hRhMJNfyO6l+6eZM+9A9AoRrsHYhbCTjwRzlS/MQCrNsaUhCxICfGn3s6ENtbm8S"
+    "CdbBy3l+Q9iMVaZBwkSJAk1Y2SKBIcWyQKvwEVQj3MNBIPaLpAvXMg28pZbYBIEa9gxJh53XIam1HbghjWMH1EMKeLRVdIpN2CHax9iB1ltXQu3aWtl3j0Ib"
+    "6L2XPWic+pNPSmppHKIHlTS7m+dcQwILgDo9+v2G4lZnAcVuxCSyuFpfh85RJXVVw5cQgUaJqlWX4oUIffxmiWv1bpZrSXKw5AnnOcczni9oSjnK07g7haGa"
+    "yU5gf8mKMoMS1qEyhVTlUd2sXE0G1xBIUa8QJ6gjRoXKokhmVAwiVXP+4mxHsX/9X4B6fUGwVC9vF6lEwfApvcqlvK8d6+BgZ22jnuCjxmmjypVNbEK3ypXK"
+    "OKv+5JgLQbdrXCxmsd/AJlMsTx0m/UFKm8omGVdFwQd/Acx4OCBPYQMLG3ckqDSPqWsKQ8SoyNyvUJeovAMtNNBCjevM3Ur7FUxjOBcT0lKF7fWv+8k4EbZB"
+    "jBLDpiozTh/T61cVwT7uwD5KA5sjWidNil6fBopqaaNaWtSvmqD+Wsd2S60UkUw6dadMmm4QYUQLELWr6zdUXjV8nhG7c69IHbnF9ODVGhIa44gxyIrTQR1q"
+    "llVjsBNWxcJ0q4jYsrWg4NQ+CgOF0IZxXjv1mATOFNtXub02NLr861GeshqRogxblPk88O/tBA5IH6jumKhZNNYaU3YsK219vWEuZA/5s9Bvxn4pTpJoD13a"
+    "GqZG1m8pYxsiHes9HAmiMXwRpBZyI4a2BoqKYv7BBhSfIsMZrmMempYc0rbLo2GwAPmi0JE5VX/9/wYMibW5Y+g0VcOi9l39doHMcKc7XlXiRxx2Wy0yFtD7"
+    "OiOUzhjbKWz5H9kwUdKzSsPwQB0OUaOs0/ShT0KJPKx3/vTTmu0Tmgp70qH0KS97WnvBp1zuXv6FfEJ5UgcyDB6yENaNClNM/FI5QrcLVyTLi91E35kFuO/1"
+    "xVEhPTc1ygvFLL+4v5TbnZ/MD6ZuCoeR7qjwGdlfLLxY560rZqm42gm3/FaWhCSNNa7PBZICFXciNuNZmOPD0sYcjuJSzpYeX9hyW85Byby8o+mMxxM9m/Jk"
+    "3EOB/cvhsgOQEI8uwUsP0UgL2xEKbF8Ol+2AxjYUQ9y7BC/dRdNrYYJbOhIOl7uhe2UuHcYVaKFE2oSuOI5zwc+5BcAMzGnJfpELPct7C+ef/+R15vKmiOLU"
+    "/Zf88+p08cP5HbHNvxJKvoHtXBtaONsscqErIlihH6LjgBe0yd3A77ujoR5scnfk9Adq6O35b++7Ixjqwds2ufuOkdPHgRq+0zsqod1pl51asb4Uwf2b+9fc"
+    "ckG3Bb272BBiLmqa/oQd5kkViti1z18iW+z5fKFW5EK9yIVWnnNTrIMUtSWoQVS2zrKft4mY8UkGx3d8estqeoLkku6VuRTF/8Pz//P6v7D6j+SozMDfD4QV"
+    "HpKnS63UTnZbD4XNwVwuJ33F8F9rn778GYoQ97uQfODlAyWnqEt++eLrfTUD2f97xfBrwR3+9+VSoiIp1IKzX///+1M7jaoWzJcUUM3SXP7k0G5k16xWEw7b"
+    "h+bGTINVkhbHxLA6/3OOfH5wbTfxR9v+r+Pn272pWY0BA3WhDgpvLnLpSEnIc8V/uM3161BT/OFCmHUQW/CgQ58SaiL/PkoSNPQ313wm4QBPfWrz5aLFHsc/"
+    "FWj6m+CHBSvlz+nvHAOlof5P8tUflsoNNtdZdv3nCWuMilwYYhMm0LWwCfvYBH+5kj7R+2RTmjr1WXlqOXPVlVVO9dnU87nbQ3kf1WopIAGpvmC7p8dEgYG9"
+    "Xenrzj6LfPa2IC5AcJM9Y1wrTv/1N4q/c8XCSsV//pXX376eIV779MxR/7H2XXf/eBHv9YGNOE0fu+unSZK82sFfXSDiTdH4/fC+yUv845OpKxBpgY6rpzqf"
+    "0Svv+IG1tIGddZI8eue/0vTdrj4R9xoRymf1Xnf2Pnz/VJ8Y9+xUn4QoKsKOg8QUUUy00cdsbYpfd3LCUcwVryIfJpSzE+X+L03fcOcnkwQqdMpHv/7uE5jN"
+    "vUrJ8al2/pskr7/rU2m6iJ9pr7nj2+ulvVYbA5sjYSSd73pgBzamvk29IBWqto8JeRZO9cnpIzhosEJVrtYvfjdJkms/G3CJh3t17yGsbWGrxCbbQqsGLB2s"
+    "7M3WAXs4/xSLk29lnPY7Ey4x39YsyS4B2DL49Dg7EG+bWKVSlszsPlMBY7ZIxl9qwI0nmNnJZ82qZmxt4+yAyfHZZjPW4+gWdN/P2cln/ei99PeKb2EXT2fw"
+    "6QkWtmYO8QkWdvG5DKJsO/ly2OwFmWyIPpSdjR3c0crOOt3EmmcQKbb89YswETOAD9EtylU9Tz5gYg/rNofdmWRZqWaOYHQC274wM67MJ3qFg+gLTwA4UaW9"
+    "AqxXrmyvA2g0enlJhEGjny2LARqcmF+oXPh/HqDBQiUaja5cWDghRqNX0Nr/xegF7f4F0tzRaWjxiRU0ulI7L/b/VqnSVGg0mpUGUB5PTa88saa7yBu8LTGk"
+    "X/bPee+bj/5jIxG5l4ft0f2rA6gdt0wZvYvfano13y33KgAsLsXvQ5y0RzOkAQYAMzl132dmjBamhQmKItDrEFiLhrjkc8WsnLGXeVcy9NBQszSdSBQ2ENPy"
+    "tARK1XEiJypdJlVHgz0/OM8HTvUxvl3rYwROz7PvYnpETAOSY3QkkbhFZKlfhGy5VgifN4rgyzJphNS/KJrEcyQa17OZYz3iu6FAmtebPPFdQ7HF+BgPfKwf"
+    "LOmteYEauUha/epS9LGx7dkmADMZAcwkYAONvQ8/nu09+8ty7/WPp7T3zn81vTUSEExxvhM0rWd8s6Zn+E3Plyxiz1UxR5H5N13xRHZeTE0gueapTAhfMIpg"
+    "z2vrRfNM5k1Zw6zu6IXps47rTwMDgJmMEoTECGAmow6hAynh7e1x7qDdStIOYCajJHySm48wT6c78tbvq0sUI6VO3sTlyJvq/I3+S7+tgn2XH4Rgs8Qny/lX"
+    "V/7kX1ZtuxEQv4n/zNHmyfufbPq1uMU/syHzJUYACxyVo1UgXH8eWHDP8OZ6cBYCX3uwvHke2ddcLww4AphplrYLFJtXmUsRTs7hu5p2SPwKHzs/pl1y8aKZ"
+    "fJg7qnerNhDWu5lXfRutL5iWVFIrPu+meWHcaLUPdbM13arbrGZXc4a/TH3rcYMSGSlI7cMJvSyLrGYt5f5UcCz4fI/5GzvaCsrLGCRoqVG6S0Le6BjcY/oe"
+    "ME/1t5Rbz1oUeeGEqX0RgkSPG5S366SNzbvMaqy6rembfalR6nBuls+76RUQDOoN39+m/+HNB0z3Mda+7WMETBmHpUsyEdy4IIIvyaSy5VpR7Xn7hS3XAsqN"
+    "g1qgdQ8jUX1R3G7unOmL/vxNX/TO6Zvuve6q54py85GhcvPnTSr3XkLN+rL3v6EVUcFTqbRg+Qvx0El9WomSgm6Mj0c3qMil+wEsCDx6dPvS847fI26fe942"
+    "15EZwr53ScGnLXjwBWfozOXGkqZwjCguAVOtJDg/4525mqVCDVBtPPdtrnTGWnDDipZe0I6Ky9ZiUkrJBEqC9BDZZSxkLOTO3GlR7dXVXFXLm9zqUQvWjH3B"
+    "eIk0TXWcXICLToMkKOi0/7zqQE1ybFNehejGj2xgCL2xtHgjW5u75qj8PEM0VV0puvn5KeWabk15sbG66mKzcqq51WMd9bt8Vl4+A8B9Antzeh8DWKARwALB"
+    "X25X4PXK7zuWjXfzId1wakXFUGqKLv+ucblD+b1lPYi3RI2O8TYRKf/um/bZZyQ7z/J9jw8mcH9jtuk64kbzeoJH6/ZOhxg3RMz2Tq/W9QRHZPMzxM/NSIJn"
+    "q0cnImYT7i/cOgJirPnmRqnptZPFlQ1JO5+5KPxdpAGmLScdf74CDnlzMQrPzG2vlo7sxh5NDUn63+O/kKTjabuxL44se9JcG72RhJeW5WcPxQfHrwW8CIk/"
+    "nGiEl4P4DM8w1ivflWAKqdn/FMmfHXV6F8ln5aVnGCsDVMsCLnyxIzRbFoKJSoJNmyfb9drXBVh8uhvHVKDCo5JgE+bJiF6wtJE5QM7uKEojlorCOzyibDLt"
+    "hQ7XAuC4vWm5e6Mp7GBcpOvAwcBsNWd4N+Ng0yYJmdFd82ak3d6XRpUeOKHJqo/CC8K7BiKcIcd422a0Fcs3LBJ9+EhUrh9Y3sgcJLP9P2F0sTxS706NpR13"
+    "KMAMKrKzs9UZUZqkbAG9vyMhOyzfJ5pEGNqxMZZfOUngVSzE8NXOqdtQ3jG8Ug06K6H/sLya+rSLOEuW+VNp6Ljq+KysuiicIDwVG5Keszeawg7GRboOHAzM"
+    "VnOGdzMwbZ7VzO1MT70zIobKPV7vBS66MasI2ORdzoNDAGYy+CF2hiWK8YWNT+Rl5iOjpRZPFDrtyUYWzljMw840FjJz5bm4KYEAP9fIBBfdmFUEbPIuBNkA"
+    "rHgGP7pWmuXW/l4pthgYFlu+V7bHKANKoukcV8LAnplgPA6VtOUAS8nDzrGKsFeVXNbBlK2E/cHEq/17XCIZvFKqOhCg3eRPFaUWoyNl5k/l8kIxPjxxK8Kv"
+    "vXn449vQoPM2XHIlgazNkTPxcwIBbkqem8tsLMTO8IpxRgULcN3Of60UmQ0M8GFvW9oTBg43VtOedhGz2i1oB4rC+2rTsrOVGURNUraAPtAZnxOa7xNFIgzu"
+    "3kjjiyfwwCur5PzXSpHZQD8f/qalI2HgZntCen9HfO6GsXzR5EfGlz+nJ1apMTFomvPB4I4nD3xpxNiYByAwC+ps7nS4CX30vMyYFhiOl+buUKeIcVFl+zNk"
+    "A+KGlXW7w+MqQwtkT0X8n4cHy/9bkssLKnHYpJ3rxob5qqqJV/TG/Bx5Mn6oohRnkOfkMhUFuHEWFz+syAAxZzWK+vpjqNke0nm1SszuS4Zmmm6PT1bJ1MUU"
+    "MTZCCv7s85C8a33zoz2NsAfVb+gXtNR4ZUVQ3J+EJw2yBqCBDBCweQKND4GTEW1qcqG3ziMaH08DOPUXHq+//cJyvXNhJIsLBDCTY7+nWLT+HHDpdOnBEwo0"
+    "0DD4E+GamFEiOUKoaD3jUr4BSTtZ3opJSO+hQZerfzKsldfmJhILjh8uxL8w/J/CZ6diOEexpQkLMuWhQYDY6MPlSQ0Xqj7XY15lG/sZ6sJ4fz94eJx/CScv"
+    "UFFf+44PSrHl8IDY4oOyXctWc7FXi05hjWoeu7qec3D2HICDoTHn5hBpbGvHCUE+ENgu5guvOm8gIyrwEPk1/DRyHhvaduNpvf4dp4GGBuy3xWpyspzTfxhn"
+    "/+5NEYXieaSrYKMbdzSUW4NM7fN3S5LQs4obMrGHKSTq+umgNq+W1pK0/OYZailXG55VtiH6fEA+M70gS5KEO54Qme7a69fmpW7lZhS1344DBpqwyHAzrVJ0"
+    "O5nbXyYQDTG9ESqHkZudJfnTN09KLukv8Rrq89kd6pqqviRCHuEgLzS3tqmE1SxhUoBPFtQZ2qm3MeCIR8Px6/A077ZpnI2X+lx7PaD/0BnaiSnoDO3U2xhw"
+    "xKPh+HV4mnfbNM7GS32uvR5scGD3JUOzituGyapadTFFhI2QpWrGoSHHDXu7jWJ1/+E26PIINRVHiaSSY+HVeTpD+oG/jm7t8pbXi/nZgaeONaVRmO47dzLd"
+    "UynHmk75m4M3mwzQrbVWnxzU4pbU0C2pqEXvnLXWW5sMEOhwQUHztaubM0/8s61n+9b2Y/9uOSldXahZ3Zxz9J+t3e7bO4//syWvdnXeBQWNqf50IQX0+Omd"
+    "Gf5Iun9vwDmXSNWfADNVDeq1WaaGZ/to0eqAMCgwDKfeT1M8e3i+QGoofnThL1QMqdEfneqPxjbui7n0F5Cf3tnlXZhgjyduIm9P3mTIurXW6pO798GW1NAt"
+    "qahF75zvW29uG4d5xEMc4X7yHqwDEMn89vraperxSl/kVrtiPbCVmhYAzLQAM5wTA+1LHudaSSnn+kuutlJXmdN4DM+lUvGljeicSkD7YBqhJhGg0+emEcsD"
+    "WaG/ep/R/jqnbK6mtvTW6/wO+iVq6zmllH9O2koFB2+FPBx4CO/RfwJgQeSPWPqJ1Qo0Om+f1v8r+3Mh3EsAFqRbnUSnoDUf10kO+Szad+9cF/4QhA3078Te"
+    "X03bkDYzd1fFZ3yFZz7O3N9mYfVC0VKgahky37n6Rx/qPgY+Cv3/w28Xnl8EGXp/XOyB3d12rZY/z7fTv9CCdlp6+dtKdl2nCxuO5gLzy3mRCbsYm8Pcb4o/"
+    "uzGLKiU+OD7vkbVvlzQnIGJqZHbRHfVqK55cVHecA/b8kP/Av0u79eZN7Vb/rgfVi35d2nc3za9rsXyIc3aZyXp45gzr4TLzLKf7mfNwPWMWswG82gjg1UAV"
+    "1PVFZqnp0n3jvQuzKjX/ZUwadib1yNtIm6B5Q2ZPiy5aeaQbN6Nq3j9KGs6f0KLoepnJu84jxiuFVJn6RHrZ8+hMwkzSoRWSxTyARa2Xj3rsoR/QAzusvP2W"
+    "ABY090yPvxNZTgDAfUK0d7XM/jOdK/kVt+sU5Z+snOpyZ//y3Jmh7u2po5PK5aHpZwDyZ1mMj9kMrT8+9sCudrtmmMXD19pDlnsP2FTumKMKa4/lYMeO1vuG"
+    "05fK0XJWDtPiPin3kNx7YT2iPAOSZXQkknhFZJlfhGxJJoTNLwjhSzJZhMyviEziOpKMSA7T0CO6i+EMvdE3VzUdM6U36EHgO7RWq81Ua/WIxd76OFI3Obr9"
+    "Wri/REXAVCfEYUTK8OLGy2cGVzgFD6TSgk9XSob+2yc1vSrULE2HM5HS5Ylow7wQBlakNOtrwb8bzVP6MT14g1xwGlKh7l8o0q1VnIG+npM2NjyvFcGM80L4"
+    "09oasiQwL4bIdsXfROYzR7WVn+BK5v2m9Yy1kdSNV27/chIcLa5N9NpVmODl7OvQ+rq+7MduTekP92sFsYJD9NgKJ/ekmkefP7xMJwgER3++dseyJHzBUPH/"
+    "q9rmnjx5Ov5SDoQebyhjnWxghg/nZpzob2CCVeRmb84tK/hbuBnFuaLoM/SBLDfVhzrZv8O+g76APtrAvn1YYhVmgdui9tHSjnEUx8usW21mI1KnEaOwrVEC"
+    "aR81o/xGI/eHdk3l32/UirOZihTiYHkZvr8+OSOrI5M+wisk97dkAA10b2LpfG1GMTsTibYuwZHK4hjxtRejuFkXshnpMThGeioju217NptGwHGis7eBfeGQ"
+    "znzKAIHAi5BTnxPQmb/7T8IPvZq8Ppjqxd140YbjPf5oqm91DBOM4X5Erue7OTqO7DcHmIWDM95PT71IeGl4GVf4Ynna23jwOecV/bXhNZ33Cvxuf2oKV1Rl"
+    "zpg6KIlKyBLmRFFl2bwIWUSqMJVMzIMYsVU0s/AhswSm7Eokk3WBFi+nZ/H5CU7WYmSVPC+FqZqlgq3jvg4eXr79kCHAwSMsoA9oIMN7luLd+7ktN9Dv8x53"
+    "PQHOOv9gjE9AuusITI788SdofKrZqd5qCv2Hgi8AmCwIMkw5To1DIMttwGGOg36hwWUZWsdZ6jLCtSIW4bZayHIeWCHhNquIcE1ddsodWPHGgRUP4FKuf1z8"
+    "JMeQI5IXn8wf9ovbpjvN2S5YdzVlZDbfe8gwpZnafuWB6JUA7FvESCaSUnpys6EL42mS55BhyidTnEeLExdkYoBZ2GJzXTP+P4xkPAmKvv3/6o7lFlBI5ILY"
+    "XIwOM/F48Ezb49GJbsgABb7XZ+sD3vO8vjvcqOrAUiqd5xrZv+dqMJGwP2XrQZZyAPXas7BzSh7rQNIWHCoYPzOwx5VA55REKwNi8v3yv/c77DwMaKA+yO+1"
+    "tl2r+XVQNvqUSlJ9Wn00du0flTA3JVmY3URsi3u9NNfVvXTr9dxOFPTpgT/vTUr+no39fh52HsQ+B1ayMmAlOzI/q38J3A5gphIAM+2+NH16sSF+NblxDyox"
+    "m2sqtnkddKs5aNrcUgHGEXMI4FOHr0Ox3evwdaCwdHcCKds8zbnforrg00/KmjgTSSU6J9bA5vVMiTA/lU86VGVGcb5sFro3MfZA6pZYm42leutdjJ3HL++W"
+    "CiSyPZ6a1qBWsL24438q52wB7LX3u7CFj6eD7FRjO09aek1fYk8kFbyAI5smbx6duOkycfPYJECFJPyu/y1PisMIKRSMQErIJXd3/+ckDvpnZcx7FRXM+89K"
+    "Buv0P+hB6LsbYaoJlAqV7hXafBDVjPccJGgms46yPdEV12SnYNfmT8GvSSswLI/0Q1WR3UT8AwJrzGWqm/HtWjfDZXqMfY8EME/YIQNXgge2e7Odai2E1jlN"
+    "h4nF8TXdpy+6hfS9H33PK7pfVZJ54zlvFPaRbu+ANYUMfAUL1oENt2TwMvgQvAy+8SMaXgYfgpfBi6cBzOTUfZ+ZMVqYFiYoikCvQ2AtGuKSzxWzcsZe5l3J"
+    "0ENDzdJ0IlHYQEzL0xIoVceJnKh0mVQdDaRI3Vdj/NiffxLQvxq/dOnrcT79p58q6F+N6S4VtinItnNGsn2borCwrYlsZ5wj27YpgP9TE4CZZgHM0zbXdjHs"
+    "O9BZ/90GakJh7YEKbHQEW3iUQheEhwliJyTldx4VSaWLRbzZ4phD7eprNXJsov2wHlQgm99kSkYsixdguNichv10SIXmYaEO5vPwg4xirAuTVOxmlsKsqMKy"
+    "SD6ngpKY6ZdwcZLW1v883VbzsDj/fJ654kzp6gDVrMrUuBYVbrv5aREo23F4073pmu/gII1fgLrbsiMJJGw7D6b4gHCebSTLMDC59NKUaDjbGMGW1wq5TaoU"
+    "ocshVjHqtvb3L5B8Mru7JHRg+rOaYDjrJNNSGXe+oMH67p0V2OclXY494FbMGb7PCq73PSqwmO6nm/rnaK8sTqkp16o77ZJ/BgNMxdL9O2DrqMn81lFjGP+k"
+    "0kXIG2TC1iQFr7lOIqdrwyXKYDRaym9tUIKHmzNXBvzTfbd/s2g10M9zfZZnvYqp2Mdt+YJZ0wuWWS6jat2AN8tu82ahA2rUejl32XTeLFs+fFyF7b36WV5L"
+    "Z3pDFKLlCoVmZ4JS5UwQmoVcWOuMSr/BxXbHlbLZsYV4JF+AR8YWstn0UsNuIJ9nuZ9uGpyDXluYVmND1R126b/nAozF0qpgxPrMbH7bUGOaGK884KcAF+mu"
+    "o4rA4QeskDrfo4LCG3TdBxJlCBojFjTXK5XyeqmwVangNddIgGse8eUgJvrpJ4Poi/NdXV+ex0U//YSJvhgkugpdtYj/9ZuIv6uusNBVh/jfvI74u2rBJ8cP"
+    "Hp//qw9M8V0FU9aQs8mPY78DfHsynpyBfpa1qUmuat6e7zIDldYS9OEKJT+2dV2Q8Gh+8za5alNT9kRZciaejLWu59NXJEHLLSqdJan/wuAF4LVjrev4sSuU"
+    "HwaZk7RWV37TdrlqU1PWZ2hKBr7+/T8t1iSdZTm0IolPb12PJeMgOROdyN7UJFc1bVsZljAILgwCEDuv6VmB+pImjVtXi0mjX7d3/L4NDo9XKfiQaPsOHgUK"
+    "zZQUUmO3vI96Ed7FTTEfSGiRpctcnaKikjaxxCGjh2qkqYc2v1bEsrQMJqPItEsg60go38e+qT/VHHtdXDgUmYC8hMHQW3D358dg9GfJ1xCCUCEEgSAYgagw"
+    "Am7lgNGfB8Hdn6dqfVQEgSAEpkIIDEEIAsy3/PeHN6eL6ZuiN8pwSVxURiGVTisIjs+eIrgx2YSeua1E997IyO1XY7knUiJ+QxLWZMv8JV4IQagQgkAQjEBU"
+    "GAGuI/5V4S3pIvrm6I0yXMKIyiyixtIKghOyJwtuTDaiZ28r0fKbmbln1VjuiZSIqI1w/Jocqb/ECyEwBCEIREUQCEJg8ELVEZOhYbHwM5wjJUIaq9EeHli0"
+    "Q9R/xvx8722QvFB6oTA4dKa1kcYqFsJHzrBwLSs6s/1dxW3jU/DJQjCNXn9wHEydO34Q4AsPjoOpc8cP1oNpdNBgT8aTM9DPsjZVhZn+/C+ZoqNr3kmwr74q"
+    "E79+hvG/+AY2Ph2mVDwZz11xIH/BR/SBqgJtOLZSyayb7ranlNoHbPKP6yrzRq/gZSlWRhc58VhTZIwsigmnrxjpMAq+6L78f8GpkzNzrnpSgy5cSg26fW9Z"
+    "5hXegRVl6x5tqfE51ncuPpqQisKUI6ieVolSJAJN4q7aRGVIW3Ea8ARm+lyBDF/YJ4cXtygXt0TOORzI8LkCGb6ZHe7FLvlCF/hknnEsub1P8d5uV7xv7x1T"
+    "GQ3PVR29yvd2u3Kio++5Cm/T3zGrRy3l6tE7Rn3ZPaN2tNyiHb1nXv1zoM7g8WKGaZ24x6vDhobirEadwTOEYdgbj1dnGPKCrXGLg6b+QQRN/QMspQ6AGY1H"
+    "wYxGcLOx90QvufWr7t5uMPNd0NQ/iKCpf4CQ8RGingBRfiMEIIDVb4SwAkCAPXOkTpHIKZWJHE6RVOYQiRwyqcjpEAHypMOHKdUSCiBPOiyhDB+mgFm2wwso"
+    "dxZQwIYACEEgCEEgCEEgCEHALw2OMcfY8P6x/WOA27B/bP/YsGPMMQZOTTPTSK/veRMVy2XexDuA6ZtOI72+M5yYuzx/OPEejfQaxH/MONtzlka6YaGR4AuO"
+    "J4qVSsfoeeCl95ztyaKR2OedowUr851PLtBIMPjkMVFFQOUDRBUBsO1LJ4I7l04E044RVQRUPkBUEYCX/qD3AaXJfd8N4geOnuw9CaKOl4TZII0uzBYRZtVq"
+    "NGG2CI0OxA8c6evt8wmpMEylwBwqlcOhUDkw5VcqzIEoMEylcmAKxOEAL73nbA/ND+4527N1/a+9v4LuWoALWipi2WwsmhvD/nzjnngZSdzppxe0VNI5CWU0"
+    "HmNX9MZNERwuKaXjIsAFzRUxbLY+mh+rfLphT7yUJOn0KxO02hkwE9vNZyyLWr+RxuaSkkD3BZJB0FIZw2Jhu3hx8K8bdsfJJJ0kXNhij2FxDFGcGNXEhgg2"
+    "H6gAtZ8WeNhNPw0IgiDADfsqomugaxVxzeQiu8ByOy+cHa77aJvWs03b/9kvgRO/gEs1AZH+ffGmJc4lzniLf19ApMM/ktwXb1niXOKMN5H7/CMB4z/ypQz0"
+    "R7iqfiiiboS7T/NLBvnSMfIlreYX7r66kYj6IbgK/VFLvgR6ZXqf3O2W+/R6uc/t9sn1mE/udst8er3M53b75Ppa3IOiHhxHPR4Uxx6iqAfHUc9D9JdTe//d"
+    "W/Gvd/HsNfA6CiuCBgl4m9fflbmXFAUHqxcW3Qb/f67X3L2nKcs5LVXrYSDScXuUctyOKbwyuVepkHu8MgXWa4tS3R7h6Ni6tq7V+3Rvz1PXTREUz96eh0IQ"
+    "HsreHsVDEBTP3p6HQhAeyt4exXPlFt8hTpL4oc+HH5LkIe7zHeIkiR/6fPghSR7iABV+8Lsk1+4kOen8JglKtiefS3Ymr3zt/ProU9g1GJAh5lqD9XjQYsW3"
+    "gg1WS6ChYctqaQgG6vENGAVBFEZAFIVgBINAFIFBFAOBrknzNMvQZbI3N10uR0P0Ia6wbzOOS2rVNbXNEvZ2YZa627JcoqF6k9t54q6Gimt7QkdGTIoJVQtC"
+    "w6rbH0RjrWFP6ULbGDyWgwP8MDXwUGfzEyNjzU8+1DEw8GBHy5NjIy1PPtjhX0TbdcioXg+PdehRU7sOGTPokdF2HeD8Knkn+fhvA4Xm/DysMF+SVygGon8/"
+    "/JFI3ho+eblXaexaXBmKJn7XmuvkcgsOCM3lzccx4r2+rv2pya433+snHgwveBM48eZDC1R/0oMquneUrlmKY7skuaG1/Yy1y6Cng0o5HJdC/uFoQq7icOnn"
+    "mtTSY/kihrhLv/jS1deSd+yUbgaKcxx4c7OjzaykgioFnJ9yjbDQ1gx1sfisM81y4YnC3zjajFrI5py5RRU590l9ssQoKsmUPvx8BvkrmsY1CYszZB/9B2TR"
+    "bi2/ZSvk3eHgqz7glHvUh0b88c/nmTQrTyqv49Gu7b53ejlw93hrTryIqm7CjezgmVP3zAHp5HkXwbS1HpHentQGKXUubhXYzrVofBqtm1NdYWZIZC5a+nWA"
+    "tKEtyLY5lzn6FqGkqcEUdrI9osuplVo6djnAsuDEmzcITrwJTIUEd9586cXdg0Bg9/CFF7f3gpMa1dLUjGpFo1GtTk+rFoE0d3n5ztWhj69v7/qB9s7oQgUL"
+    "q6xSwVXQH+DF01f8Pf0bY9aCLEO9t8be1hsmmwIWQ9CxSl2Nimw1ZFWz9IxKRC7RYoMYXcJDysfBstoC6ALHiI/AGnM3n91IlymsH4SZQ03NOvdNY0CDf0Rc"
+    "0fa4+Hlr+KuT//vJUl2gHBgN056nSa1lF0FJaRlbr+byzJg45u6uhSxm37NT0tR7T70vSyrQeKSSPq1O0z8hBxZDKs+kuQ38SyOb9Y9v4vWaPrauKUxAfC4E"
+    "YbXd7w/Pb6ILZD1iqVfvIa+eG+VjZj5HbxYUCvJvlbXVOIHBmgvhi5OM+ToCGAmxzLI0zSKwCJUx7w+9Imrk8OVOP91oGGDInTyu2D0YGpAyS1FIpGueZTX4"
+    "JSouwjBKuHyDhIEoudI2RMKCICGDzhAweIjNri4GQ5DSXKIcDK4691olh8tW7M2fqA0WDJSUi/QCoUlVq3IuSZsx+3BSr7L6lOtY8yMHW+sPFlThefxsQV2n"
+    "oJJoKC9T1oPCtsO+o/Z1c54Zjr3iortgdtMWbgvzs4fbwbXRuP0pwb351RsVc/JMPT+VKvPuHtmQ6FW/QomKM1F6JXmhUi/LrJzbyK/i35v3VJNe8avMCN8E"
+    "Mb9nMr9nMr9nMr+HvnTR454Dj8M3Nub3TOb3zNBG6Fva/ABk3lbR4SSqFwkVwV9wEmSnnahaIFRE9aKdIJ2KskG+qrpkSCWvHKpW8csHq/gfxD2wDqKyuSKy"
+    "v47+ilM5wtiRM27daI1I/2DGvPrjQR396dP0Q5fpz8DYtzWGu6cNEOz6kaI/8wgd4nQ/Pkx/hqLDrs9eWcVXYcdsFl2U+KEkJtmROo01q/Q1eVVJ69KkpMMy"
+    "K9ZOaKCBoihKq/VtZjsnHIN7HjpGhBGBDMyLMYhAIvzoQ6Nt0h6ijejzbUIDRVGUVuvbzHZOOAb3PHSMCCMCGZpz4NWcAwYBl8t7mOZ2u91a7XPPRk8CeB/K"
+    "nns27HpkpGVkHE695HHWgNepJi95TCMpU5H4delrI3qINunoQ/NEOBGIY14MX72ZwhYe2u4cdEywfZtaLUWBoRJiGqIMGPuYohOBdn6/arVuNwjsNK0mLSMt"
+    "Tatdc7c7/Lw1H4LHI3KQ3kGPB/Qf0rSajIyMNLK3gjXk53XWwCWPCZFeE8AlD6hk6Mb0WaxCwg7ZqLlBMNxnlmHPlmFtOQ5hqHqjFOYxnYNLnvGA90pVfq2S"
+    "cI9OXzBviE5cuAWUY52NoRfJbFyXTV/OhGPQ2f3PQhgRSOCx3lh8kyNM/zwpzd6iDZs+ILN1MXecPekccPT8Yw5HDImxnzBi8ZCK7QlDkVJn0fsN7N1flj72"
+    "ctnMy2UzPvgpZvaTuqtnyPepi2ve8KW5/Y8/NTy16Jsz0D4dcIGvzrtUM4yhGsX+eImztfOO54WGh+/Hb8425N4DcbkkeTtpiZ74w35u9Qe4nTzyc+d0nAYK"
+    "H3V7+7z48+TtpHnx9QV6hgz/f8ic05fcGt90ffqJuIbk9px+yz9D0eQdkiLQIC3Sh8TGNzHWOKu5Tb+Iz/wuzm3krOLr8U2JGKZBRjCVSMD1wOT5jfPjDwD/"
+    "N9/lF8A//5NZ58/xj2MJhSyWUMBiCbYjCV9Hzx0i9HEcqZDFlgo4XLh1bJZUCFF67Jagr4Ov+yY46LaVGyHKEL9248qNtwXBtbru6+AgSKz7R+2UKe37XIKm"
+    "BqEQbqXAtU9hc8ohJtYjMfJFGpFINGnkS6QGvmhSJILzNPAlUzyJlMuVSHggcR9fKZw4P2TYez2dft1eIu2zjt0NXX4tCnXTuNoEktu6FntIcdOMes8tEVXM"
+    "vs4K+iKe+jJebH+5KRNi4v1Zyhph76ShWiqFTtGkSMheZxsVw/NPAqG9Zyy3c8wwz3Q0V372qqMZDlRUyr0An4Gtwn4H2MD/srK0WHpAQwjGd7bvZBQ2sG+q"
+    "2VNUbxlsFIzvbNuJs1qL4f6C4eaSS+RQ8xdQsE8CPGS2pptHTt5545Gjd9124tQdD1xqvrHj24eMqye+sc99euTw3EffTZ0E9W7o+KQo/+Qk6fWQ3dZF9ZCy"
+    "thkl59YI/u5uslymcQ/jJVIzxyV+PyqkbSbZuni91jQqPTwgnyFuc5rdtU4BIeMqICW5qh6X2a96V299Re7E9I/+LLYx5b0euXGi7WKu7M+4F1Ma1Av7Rrit"
+    "+PEWdfFLQrKskyeYJx4l/9t7/Lx//nlIeODLGx6A4N6XHRWM8dLm90aFIwUjVSbAft3s6gABmBH6kA4hefAAyUG5JBs9R5pRylFsyA3sSC68RVpR2VYX/Q4D"
+    "YDTN42EUEDF7Ctu29Ztns7FEYECa0WCxCY8tkTjwwOOQQHLgI5KNFkgzvEkaIZvkwhHSCn8XmxjY09iq+Ay4hZ2LNhj+QR4ROpSjboS0IhdpwqJtFvrSFTiN"
+    "pI6Cazu3ndUk4JFdnuf/O5lLcrb0JBtSSfPWKMnbCie5W/gG1q3Vo9Cw6bs4cRMzF60wd1EiLH8jEkpEuTzhi17TdpQuAVfii6vEY0glC6ncjB1doVHBLBVh"
+    "fjf7S4wGoiiQ2DzYomMIycbCKlnoCyKvBbWDqpKD+sFrRTahLjPnbUDyUIjp+NXPIajkoP34SjaWBKQZDZFclEdaEWUXoB260qADo0Era+jystEhBpUstID3"
+    "WuBT0UfkPO6SZvhKTNEwKLbgbRbSc4Q+MUbqXPFUgB8YqMDNeKGRnelTaMC5DVHBWQekEc6QPPid5KJo0ooMlTb0LC+yAMWkljB7EpkCDyaL2KEcPYyo4IwE"
+    "rxFahIvIuQKTm7wWeE8sAN/Li7mkFa6a5h8ybsBRaJhxE2tyfv13CAK4QpP6JS4hpPIA/Edi8RglwspMHAFnK0KyeRhnkUGQXhyIh2CX1DxIXiQGr7D64NpO"
+    "KuZG/hA7qnYUYmlYys/pj6jgTKUIaDKPDIG7kwdWRrN6Lg+md8mBPV0Q+nV/5pEDcYBn2RFAyBC4TwbiJO96nAJHDkqMDmP17SDdv/UxpjyNa20g21HbFkvC"
+    "qlDZVH1EKhvrkRSTNiKD9ACyifbcIEQvOAZvFh7HbSDOUSCTA1m/D1zAt9LCu8gFiijudHkKY+GatyHWgBvW2o9sqbewgVexEZvtUpsMyEjGNnzYwZxYlhru"
+    "1jYdtqP1IzYJS7k4OyAiWLeQXRZgugxoOnbMcqT1oOwiXAXr++TZjCKgSWhlCORj5TphII2ojeAPPjgloYcVL+WMpSI6hC6VYBJvuJc1gisVnEuADMNyxcF4"
+    "uyFauMEb+GKHwb/iMK/fiRXAz2uXrOEoEv5zFxAATMvip15iGdg1dF78s30wioAmC4JthYEZ+oN+QyQBdRZOCGfjPWhOBuGIQ0G3FFpFij7ZUc6x7lgKPJ7Q"
+    "aT20Q+AkImykziYweaAZbHfbmcRxroetspYyEYLehCW0YBT6eOQQV+2NoT69MHoqvvKHxzd6Yzsik48qbMnGPvIxzKrGJHngIYzDK3StG4i9FJ1MqnokxVBw"
+    "9doE0vhHd4cSG2Ev9qpd4tiqj8q40sp4VCY0UvzLKxMHKZMqWJPL0/jO6avflXX1LRu6B6Uy71X9ltcEn09pSDNRIcunsSyYeE2QuK16EdZ2z2tlRwdl5yd7"
+    "W3WHTXYwKwiQgvXFFBWVjIEnQ8j4NM90kHi3uJN179ZH5f47eKA8fA+PePYczwFyIQ/yoQA9zhn4ETYWfEF3oTj8DQbe07c++e7rdxCNH9gP9XubeEQ4GwrO"
+    "wbk4D+WjOFEAejxPEkj8xNsN31ZPvv0adsBO2IV2n7eBewAgn0k8CdMTOIXSLAN9kYsDbzxfafs8DmpYftbwnsU5cA7O0aaA+43n0E9vou9/15n876oh9Rz2"
+    "VdbHIXmVOhLdYhrXHbwm8zEiD2dJ4sWJ/OaVynFmm4/1AG90Odgu3FwFyDKzDJN5WCXxN8PQ6D6Kxg/EQ5t4BMpGiSIHnCvyQPkoThSAHktJMqME2woWWGID"
+    "m7AZF8Nu2IKt2B17YE9c3PVbCnzK0rA56x2CluS1HcDmNfEe6xj4rR6WSdboOto4tmpAEx7mT9e3jcCDx/ZJ1hJGA62gNbSBttAO2kMH6AidoDN0kbpmwRtK"
+    "lC3jkNY8hkzfheqE1sx7R0dndiBe/3Vpo3v5WLgOvzEJeyISjM80wuWds26oWLEXW5SoYEVHbImluhw+5ho80Mwmb6wckU2VwwMRyBncPN4yFt6oRDrGByUJ"
+    "yoEZvhgdprsWte1MDIwOyYi2KmZT9GuXN3Xshjk/XXUwuuf7dpmA9u+/6w939au0oIyi1h8y3gdEFPyI+JoW8uv7twDd5+ciXfs1rf3DExduOMu017/3rLy8"
+    "k3/FJ1+uQsURTa7A0B/inE7Q305V1Aq+LtwEQPQ3Fmk8dVoi8XeHr20bqpfYJFwaUqqbLvkHq4FiiiiUddEeGZGxAPKpAKIXe42640WlfJECulQvii4zREEz"
+    "aSxSIrDsNbQUICubJQpRRLtOlSluuWZFO+HSu1XhUeTdAHBeUXFWmjm0C4ANwtJvR+mwjKmrMstqGL56M/P8mhqRUEL1wsPCtTth4boqUtc1i/L56yLKyPrr"
+    "Ip5TVoeyCR/dlCkiqu6qFlc2gmabLAWNiIwlJVewmRhoTNXzqoRspSOhdRb/+GL8P8bUfpf4R4IMJ1KG4YvRtFTRqolnVcXPqHmyBbqQ9oqsHOWikElsGvZ4"
+    "5Wg75vg2lDAiBWy+VP1MdBiE4EV4ainfRY7vSla9WFtNG3vbdOlWetwiCLYoVunEAszTZoQu5PnSTgmGLLK2oYZQVZqRlkm2yCc0slOUg+ppWT/bI2kvwTHy"
+    "TMgWrk3EMlmqqZtkahrsI4ksJXFZ9TKKClHQnF8ySAFgZbSrbtRDra0x320AmAGovHAp+qhlRLrqSgr1wwDJ9f4s6ySZ3vXNlBOfQqUdB0h7nrlQS7s+Jn2t"
+    "pF3/j89dZOl74bKc0k+qF26SvIg5IFQ5+CSq6ULlwEV9R5WDtcQwl4UUZSM/4dLjc5jfX+inkmL5+iJQGZHgp2w4wDZhkyzVSeXEJ2iV4spGHc0wqU+Ev68v"
+    "yl98goE6iwIoyjYMuzZ8X1gxEkai5FOUg8LLcLM79X7KRhvNgmlydkXSDjP0M56FrBzlNMOcxKbh76UcLEVMmUu/Z1vkWMbb2EIpxaLyTUoVraMuw7CrkUSW"
+    "zZGk5lG9aCw57mU0ZVsxOzaxJgs3U0Oou2R6CvbQosXtEA7AXxHjkg3TRRQQS7pUprDFwshWSRurYh4a1T5eb5Mxbt4UlUlOcvgsJaJEoZIbqUza2e8FwLea"
+    "YgdV9rRc7YK6STXd8ldNGudB80QhbNZFtDYJB0nuiHDBwSo1uCBOZeJF4Y5jgoLUwlt0EcWJQtuVP4cZKh7Xw01Yqz9gCqLIVMsN+/nTRed9hGqBVs/ZflkX"
+    "5iBVLsMqZgIVDVr7IkVpoMrOAUjXA7CKG9XcfVhNns1uIG08T94KMqAOzabxkJ6gWSqoaywA/9tYlkbx+TLUuxbkgFTwpyCqBWfxHc1gyUk1mEOzqUKNH2ny"
+    "dblh42AL7KY4/hjicC1t5haULLprWjoDbtBsISBd0KyGDLglMY7/bUynUWTXuDajBEIqGhRE1+As20gzeAf80Eaz6XQcXlKNXkAGZN8XX2EL9qU4Wg5xrA5t"
+    "5tvhAmiaSlnwUPuyKBkFY0HF0WM0B4UgM1orXoMeXHqwHmx0kOGwlm3kFXgrAEYRINP5I+AO7qSa4OKJrOuq+YNA3qx6oIrn7nDzvBIwBW6BU8XjVpn3D/1B"
+    "9kBkQ9xLtWS4lhS0yLyiZNb2PHlP8Ie1NJw6QD+Fuu54L9wghxDwCiVv/zrconDB/R9jOk0ju8a1mSYQzoKmVXQeXGwjhfAO+KGNwul0HF5SjV7Adci+nV9h"
+    "G/alrbQctrI69C/fDn1YMjsjHkFPthXbcN8EtpWtpc+fJbMMCY8kfEX6FrBEtlvRvChd8k2zCEFHL60PS2LpIg+CuDf7Q/ThOvPPLJ6CYQVfwDbSF1jOhuI+"
+    "OQTaCJq09Z4AcpJwIS/kT4tYeju9xV/SDpuRXt5v6CVK8K2SwW3RlSmRBYnKgd+gASzRRabPohCuwGj5l1iYeMwnJg71WiBCZPOJnSDAaHlfLPSY39pDvXba"
+    "0FAdDZpXX0TFY20WlIah1mZs3wtATBauWam6SPJNruCmiMYC/vo9daJN0Wx7I1J/0yxPWvhsYol2Et4rVNFN4KBruImEs1RNSz6sWrQxjytawaWE+CBp70Ld"
+    "lMcyKdYaFbSa3kw5YqmMp0qeLqXikOZqRJuxpuTfffPfa3WAvuCA6RAMq2ELbIMjcB5uoReG4ip8xzgrziqyuqw1C2fR7DA7y26xPPaK/eBmXpJX5415e96b"
+    "j+ROXsS/k4nsVI38aAitoE30Jx2kTLpO2fSCvgopvEQV0UC0ET2EU8SKBJEn3ggtS8pqsqFsJ/vKx/K10dMYbkw2FhpLTcI0xRRgWm56bHprUmaLuYy5hrmZ"
+    "uYt5gHms+YLZZc4t1rnYkmIf3dq49XAb5jbJ7ZnbZwtZbJbKlvqW1pYkS5rlquWh5Zm1lrWl1dc62DrBOtcaYY2xJll3Wo9Zi9wnuS90v+Nh8ijp4e3R1GOl"
+    "x2aPfz1SPdt49vAc5jlJDxldGYMZExnzGWsZuxnHmeOZP1iNWIdZl1gPWO9Yf9i12Bx2D/Yw9jT2V6AywAQgQAvoARdQDjQDugADgHHAbOAXmAt2BQdxKnOY"
+    "HIij5eg5AzlpbgVuPa6Im8Ut5Tq5Zdym3M7cgdw0dw53FXcn9xH3A/cfrz5PzFPzEF47Xh/eWN4s3jreHt4p3m1+kD+Nv0TAEEgEGgEqmCiYL1gr2CM4Jbgh"
+    "eCb4IqwkZAhFwhzhFOECUUURLgqIUqK2olui56Kv4spiphgSq8ULxC8keolHkpS0k6yR7JQch9QQAjmgKNQU6gwNhNLQHOi4tEiKSdPSWdJn0q+yKjK2DJLl"
+    "yhKyVrIesmGy47JHcpXcLZ8pvyp/qKirIBRhxTJlTSVP6VMOVZ5SflFVVjlVlGqK6m+GP+NwJpI5MvNPVuusnlnvs1XZy7L/5nBy4JyhORfVTnVH9Tz1OvVT"
+    "9Uf1X00dTZamRLNes09zRltZm6s1antrz2jval/nFucuzKuR583blm/JX57/sCBWsLGwXmHfwitFkaI1RWeKVcUri++W2EuulnwtHQ+z4ZZwGp4Nr4C3wofg"
+    "8/Ad+CX8TVdZV08n1uXqTDqXLqzbiUBIDlKCWBAPEkGSSEukCzIQGY/MQVYi25DDyAXkLvIK+Y5WQZmoBFWjOtSGhtHGaCd0IJpG56Cr0B3ocfQq+gT9pK+o"
+    "r6evp9+gf2oQG2YaOUavcYBxkfGwSW/aYB5sTptnm5ebN5v3m0+bb1oqWtpZ+lsmWLZYjlluW15avmNaTI/ZsSCWwLphY7HF2GbsMHYZe459x6vjhbgVD+NN"
+    "8O74UHwWvgk/hF/C/1rl1pB1sHWp9YL1ra2STW5ra5tM8Igk0YboRYwgphKLiPXEHuIkcZ14Qnwi/tvr2lV2nT1lH2bf56joaON46GQ5GzgvuSCXy9XPtdDd"
+    "yj3Cfcmj97g9wz2LPc+9Pm8v7xlfvs/rO+HP9/v8jf0D/Gv8N/3/SZBUkAWkmfSRNNmK7EEOIyeTC8n15F7yNHmTfB6oG1AE4IA30DAIhHJCpaF4qHmoc2hA"
+    "aGxofmhz6HjodpgTloRV4aLwpPDHCBixRRZFK0Tl0VB0cFl22YVyXnnD8tMUTGGUh4pSDahWVBeqHzWCmkjNohZTa6nt1HbqOHWVehwLxRrGOsUGx9KxvbF7"
+    "8Rbx0fHF8Y3x/fFz8VvxZ/FP8X90XZpPq2iYJugI3ZjuSA+kx9Lz6FX0DvprQpwwJOjEyMS1JDPpTk5PrkzuT95Ivk/lpMypRGp56lCDCg0iDdL28JX5K/9f"
+    "qQsxDxkfMisklIKXwLBAH9wAAQUA+oYO+KjzfykvSt7/7GylSBi3pOTlSziPVRJkiPThIfLzk8BjZIoMGfaC4uIFStT/kkb68I1btmm+h88BKUSDAtZBJ1qw"
+    "gIZIiGQoKMIqWpdLprOLKypKaTJTl8tQ5CDi8ShyUAkMC/SBfzgEblgMqwDO48MMGgsu2uGKVfEXoNJStwg8Xqcq3sUT1NqBCQWiNx0wEmRYap0gElyXSsEd"
+    "pkzU3gEDN9s0cSTl1sSLzzZUYUEFE8DvRW5o6HHpEsMkJTHMjRsCQT5FdnBLSt6/h4dYwZfLMzK8vNRqzJs7Fxb///9iJfT7k91wE25CMRTDZbisXwIX4SJL"
+    "JBpNQS0SCmmIgzgGtmIFTVaT1ezAwKdPabgElzBNDpADDDtWp4ttIgiCbSsbJRZ3fn366NGj91+ys3Pf8kf70YtqC42NMU3Tk6yNNZqJs/wpihL1aqACKw2M"
+    "rU2sOfX17S1VlW3N3dhMrVY/btEb6+HhkZmZWS20CJTL5UozrdZ54tyQkJDl/mLxvJCQkBA/Tz8KFKjivIRsIVvIFlb0k+80KEDB+vk2XkLCSTgJRxd+UqBg"
+    "wA4rDYxsh7jYCEUCocDA2oiDJXABLsAFg9UBU6C0tFQsFltWvE6WkE1kE9mkBIYF+sA9PMo+MFRgFQY7rLLBYgjN5bCWHj0bGxu9nhaEmgs/rwz5y8+mpTw1"
+    "Li7udlmLjd/ykJWfvzYpoBVjDl8AvX0K/v9ff7LZ7NHLJN8kCxScNaOg4KKEHEwzxtcU/f79e+hoK5UBt/d7Tk7Or0GuIx0UvIAmu8lBriYfTNwOSCAtySb3"
+    "4CQj3ecrNDlEwnmBK7b+PQ2GYczp6QJ9PQW3pybr/v1zPmQnWUoWJPXCWK9hqg8cfsUYbvq5CrHc9QEBK+YMrw2IQP/Dy7CcoBUzoKdkKDKbgWGYAZMAFPgF"
+    "ptD6CKwcGHYm21ENVovGdsJ/LjAZZqVjW1dZ2WVIhYSEzHIQNjQMtv4oLCws+aXRiMWrdbQitVp9pYw1aoVcLldwEJul+x3Fsa6rs8iVkf1kcWoWofeip6EB"
+    "9F2mTp06wppe7QuxtVpgYSzxRjRns+Vg9SmJp54iBYfoBn/roiqHOFvFAovaHkrnQAZicUaGRpOVpdF8+gTfbmeFT59OnRqhYmu1gYFLm4YCApY638cHrAJp"
+    "uzlzHjxoU+ULpxt86+IkWPlJG27HvkK92H+RAPscLcVKkSs2Ec3EXkHyTmiuoiHQ+G+nnBX2R4J6wRBwsagnFn/8qNF8+KDRQAdWcOXygoJ58xplY2/vjaRS"
+    "hfkz6WMDZGxMEzmRn9G/DiAwe6OaevVtbGwMBrrQ77q8DyGb/vYb0plzOS4u7tL7JlPv4OBJBQXZ2dkldbd3jufo67++xvJqhLjjVxQttIJ67SqF17tGjxmT"
+    "ljbaUV9loNdXPpukTs9imLuvr3efm0kE55/M33YeUmDeRnD2TzBqul6psQojm5tnzZo13Q5MMOYQnY7PV/AGOhpqa9/Gyci6D9cVznrL8ZbC0XET7rMuLCkJ"
+    "ChppwVF5Tqto112kgolXK40DNpEdjcTeRZ0iQ7DWnEKlV43G3z893d9fo4HmJBnKyFAiLy8V0moboS43Jmb16piYBuEMe47mzVOi1NTW4GyB5q1ugyE4w6Qr"
+    "bpKc7OBgZxcT4+aWlOTmFhMDbzD7skBweUlSyOnYhYWlpbRn6qH0dBqOw3G9wlRIZWA3Zi8Xi5cvOV7HXWANpY8FRQ4xQLVfvtluSIWxVeVGrJnFODL+nNF4"
+    "HFkfZwcUd/ENxvtTs7dj7yAj7E9UiX2J+rAOyAe7Gplgn6P52DFolCjD4DG+uJ3xQZ/AHzASpq1lM/4QLy8vrVZbzJ+2Zs2a/Pz8HqjFWNRbUVhY8TwyMvJ5"
+    "BUYVvSrOqP/fvHnT4TO4i0cNPHz4UAKR6QCs9TAZY675yClThgZLfueap/wUCnbGaLSFqr58bRdvYXK1+Vr7ZJgGPqa8spyv3ytq7CQkhOwhYcK/9i+iaxoN"
+    "v/AwRf5iKLIBc7fm5759/R4jc4GC1fisHyNZtor3119BXp6BzyRwBVIhHmm1stihHLj+ckWv99AIwXOGgjRMkWWcGp3FtNUY3UpXUPAcBdZjiqyCrnYntdYA"
+    "KoOyZh1m0GT2hbSZYRHo8dsgw/4FjKTn2qxYLE5OLi+HfqxAanWYni0aPVqp6L4EboEx9C8RSpWHrcjwhNuVG+jqO9xsfEFJRZvCI2FXCKAcM4CU7JG5MBIz"
+    "0LRJAochPjdILKbIOr3+wd7WhiYCA50tbRREO6an+/r6zpLR1EzJ/KUrlz+dfO70uSt3Ht9PS72dkpISeXIgJSIiJCPIn2wcG6uSkiVkDBERkVKG7NEQ6IC3"
+    "cALJ5TI4DV8QBzkhe2y9WmckgCI473oE0qEBmROP5JRCdnqTp0lm+/u6Og8b5TZVQhbAS3ipX1lZWVvf2NDe1d3R0iSFY6QCVKBg7wvfc2AWRIEaoiBmTZvM"
+    "uNBvpWSoFL1Ay6EJ4tDevTI4Ce0oBL1EpUqprknXTlzIFnZadnaqlOwkYh3RNWGprokAmU72su9lZ2ulZDWx17XomlRMVLKHQjAsGkQoFjNL1oeuX7dznxRw"
+    "agm1tVFwTT/2WNzVd3e0yVeuXAGXVZW9ecSbBJBwdPq0lOwiM4gTGaGUImtkCr8hHW3fLoVbQNAwNGRVWAWVWXTirWvXL2sSTp06FRaWuP2voLV7D7XlQDQc"
+    "k1Uy4IQVfmg78kMuCKAkuSwFSB8tQtuVfrrPunZiSRzJkKSn9kSoq9TlBqTTEVy6sACnSKNNsWOLOjrEBQlFD2EPHPrgYr1jx679B3eFh4fX1NQ4/LF2l9c+"
+    "+DG8uJPx8fE33mPup2qhUMhZjR98TCIj41NeXIuPj9+0adOo6lzNao0GJIOjcOQn3bs7FLETc1e7tre3961uuf6wHJbXQNu6DIN9aO/ulTJg4GwaIAf1Y5ub"
+    "1G+mvXj++HkOBVdZbeCCsRQNQcOAwK3vZ+B0+I1MkbVSSkYQJzKD7PrerYWTAOJN5h3WC4uPjz93KenG849v7mzfBbVan1c/M+pYUMEBwKyIiHAaMJxjJ4SB"
+    "E8Z+ulxdJRES+6rGOBJLXbvus7JeZLJkpQAXBMgF+cXfcVelDbxUiuxlmh9NEx2G+fBXTpyau4Q2NjairuaavIyMjLyaZlOvuXPnepk2f/g3Li4uMQvKMeYI"
+    "RNDTp+D29YCQD/Ta3uE42jqwDFoPzAu25ijLSlOR7mdOTs5PnchS7O/vL7YU1f8jIWvSOpx/6kVj923zdWPvGwuWu3hRevrQ2Q3bL9cVxXKHdzKyd7xJBOs9"
+    "uNMQCak7bs4uKL8tuWCpDdixRmgQ+wI5YpOQCfYLqsbeQb7YIGSGvY1mijLo4kNmPa8uXl7JyY12frEzPTwyf3Tnn2Vj49KlP77zn+1aXu7ahIYYzpfbLZtk"
+    "g6WwOiSo7RDdT+HvqL3PZmFBbW5yXFycJuePA6KUFD/iSTyJPbEnEiLRn57ZZDZDkWCMOYgFv3UK0d69EUuc4Od1tVqt3L5NRd+sqzAnJ6eo13rHjgn+MlDC"
+    "jZSl4MuGbd789u3mzfTdSUG0dq2E2StWwKT2e1A3CPiK7e06nLMNYLZ+S7wDyt1icANvnbVY3PjkwtdJ0hsePOhsEoxaqaC5W6OB51hpajTUdSz1xx+KuGKX"
+    "en1X6u+ISVRGWu3EkdQK1gx7J5Go+CYjIWGLeSzmVql8MaLhWGk0WJV9+1JiYqKbm5t5ZXaa8r6TGxpYCXue3qPWlQ7nlK6bE1r5n7DQhUyMhnaWo3dfrFyJ"
+    "IQ0aSLbgdd8sTx/0x2MUHExBEpvl4GBKgZqvqAeC2NKeuY6KChDyws/4vNnJyfAOK00N7J1HTaMo6u3bt98Fzl5rIiIiMOLzmeyYOtWOOcxLx0TkJJw9Lxjc"
+    "sNJI15D38NrNmzc9PT1t6vIeq/O1RIwMDBp3pwje3Zbv4KbVJGNt0HfRc9gGUb//Xb91W40cfTr+n/RvfVYuLi4TnXo5AmdnZ4Om8qzrZy+4jhRVfPnv7Nmz"
+    "FJHr4/vZzfUZFy5cSHoBb7Abi9VXW1z84WpUVFTi+191grGeXtR0Fwsei8Xi8DicCfv371873c6R++Njxr2kK6+q6ntZSs44/eLn7yhQ2h1aOnEEOz06Ovp2"
+    "/ufmbxkZGQUDdjPXbAtNukmcZVI4DLfhNtzm7AlYRh2iIRFieKGhoUtnghtmCwRms31BDWo4A1dVtqO4CVF6fo59eRnPbv77X1ZJm4LT8j45WSEly8lH0UHD"
+    "h+X8Sd7e82SuxkbOQhAoWePkw5t2K9mmlSWX8loQCmaPJoqsY1LJgGpFLgahxb+xu9FlD2s4FZ5YLJ4uS0jwI77Ej6wmYWQvef0JI6uJH3ryhCJ+nCQ2m51E"
+    "ET9RYWFPnaxTo9FAEmZQTYdCIG/p6upsa23qUhhFRUW9ah0aFBTUPFMulw/LUzlqtdoyyz17ptq4/71///7QyR1Tp3bknThxIq8DoaxflkESiIXYyCoDEsyg"
+    "zBoFRbbybzxsdJthCz0KiarADWzeXNvGq1ev/pCSFWRtNA2dK+BdsASHKyl0cEhOPn9+1Ch4g0GOkVyOQa5kFxYePEhDPCRhP38Of2KKrMZCj3yKP+hBTZjN"
+    "7cL8iYra/ZyMakTjwQ1kL70h1b9NzM3NVSrV1fzqXtfZs2c/evToaS7kYA6LhchvLGj+lMAwTMKnZsz+TRBLya0teqbVas/8olfZ1aZJyXZRkjLP1dXVvAfy"
+    "MIfHY+vbYzRxoQxOwD0yzifQwomYba/P5uVqhiXkYCjt5IEq2HCirP+WqBwbixqxt1A7thHNxE5EolJi5BzYXPEb0BRsIlosyoAxMOE/NmRlSJE9wsaWkpf5"
+    "6VdvDD9Kkf0MnMcKia5d10zmoAcPJMRX16xrV6PsfhkMwlY4CucglrNk7sIdlTR8Q0MYCoqwgkZukMH2HDduKg0ZyE0NDAv0YQsgkAMAcjCkyH5R3qec7A/F"
+    "RQW52UYUOSB68yL9/r03bzKePTGlyUGyXY9fWlpU+Ohh6j01xGCFhAwlk8hitjIhQSkhi8kkMhRLyFAyiSy+6lPSQ0rfN9mH5s7dQ8NJuKxCLf0+MAiRcBSO"
+    "wXGI5y5btT50J5eCV6LgZav+3iye7uHpnUNDDpRwmpbMmSul4DArTL6dglKGgndYIUEL0Fh4yV4yY8YSCbxEY9ECLEEL0Fh4yYaJVdK627pWljIhQUL26ap0"
+    "t7G7gmcQE0AiyLAcIBBCfmezhQ0NvRT50+DD4wfPHr/NyHydOkx1/DhF9opsn334+D77/sO0h+8ospEBjBn0ZhKmyCZ+5JnEtLTLZyMpsgmjEc+wMDwkeJ6H"
+    "R0DQynAVu2viRGMfJIQbcBX+hQQ4z6Vmek51+yyFDEiDNPjJL/ac4b9s9bZwKUTCaTgLHQwFXzGD5iVjoTxiMT1/vmRJhByjBwGYpY5SS8kusowsI9tZCrVa"
+    "BQwL9AERg4mvDCxnZ0OKbDLQ3njwpKufz/PVnDwJdzEDIZjfAmZSqclgC4YQFQuhfgn0wQ2I54WtDVs9c0yuBHLgK3xlGDKxDGgw33Gyz5o10gmOGDQqji8Y"
+    "hLvHQ6PZZ9iAPk+GCP0sMQK8YFnuDKysQpbMmDB8/KwFrq6PHtEkhIRyjv+rvaSiSDj73j0owIzw+qol/tJtYXv37sXCxYdP3X4SF61WSo2iqooiOwXqV7+q"
+    "C9NvNTcHQBIkIUvEgneHnfEY6hDAOTjHtJFMGVhKk+VkOzqXIiMbyZrat2w1EFyn4SqcQBuDZHAWEn6/lDYvcc8MPSgYFMaoNZcNk9GGfpRoATlEP1c9mwb0"
+    "zc3NG7MK+G2D5ubm5v0FGa/vnD9lzvnx7n1V2b3Y2FgTkyGCxorcgu7ofxFFtpOnOeWcOHbsWOJzeICHsli67tas+69Kf5RVtXVMoFbu3LkzbMOCUcIBFovV"
+    "8ItLY0t/f1ch68SJB3z/RQsDF8wLkDihvh+3TyjN37/LLS4uzn7y4MVjbVJSUtLDWsPpoTQcgdPc4mfX8qwXy+AIxAIDDDCmj+1hWdlp/7+2Gv+UmJgYWzxr"
+    "bevux4UYiIEY0rV1sBrXpdGIiclROV1TjaGmpcxof3Hz5s3EwrJ3L2sFpI7vPYa4FoUyNE77+293pemsL6Xfa6prJOPaC7f83UZxkuD9bUFgtUZ+gW1Fddhf"
+    "qAerQGql1MiFpjrDUtkg5KeSX54oarlEc7Gf0KDI3dAm4t/bV8MnKA64D8g4hCnvlbIW+/3tpo6MFatdruy7NqqN1+ZNpWUdQJ349Wvoe0ZWN0LHxru6upg/"
+    "YkJhHdMrmwktLS2tP1oc9UKdQn6+k/TOqGig8Ac3RlH5SG/dt4qamppZg83nz5/3Rkst1ErCwsJeF6Tm/iYJwMUDYqBOMUa4mL+Pevst6WasWLHChjFSFV1k"
+    "+FtsrT2H4zJW+f8rLkJDAArQo2aoUKn9R7VEIqmq7kI9CDfCh1hJ7Gc++za5vFd/LThPlL4K4hB/E3u1DM00e7/WDbUXJmbklxUPsjRUVFQsHI+XsPFg7rIa"
+    "/5yUlJT0saeEvioFsOG+0gHO4d/tjY2t0IWb0WjE5OQEScvMzGwx81NQUNAHmZoY2xAYGHja2+kAVwfDsJZnbOIqumqRusBgoKFppK2trV1uzPm7XJ6G0fGi"
+    "1PZD+xr838TEgFROa8XARjj/PwQW1b8qEqKSkiws4uKi4r9315S+S0xMfFc6MKNjb2+vPT3Q/Dk+Pv5jA3zBcRJie+KE0CAyshZBUXRyDJTpEBr6okkxd5uf"
+    "n99GXUXHq1DhSrgNKZABcfAEkiAJKSlZCYmQCE8gFl5DGkSoBhw7derUqctaXQnBwcHxnVoreSCAJ/AEngCO8oCHk+n0iREGQ0iSSukqArKWATo2Q+dADMRg"
+    "J+ZBazSXOEmcJE5ikXVgfY4NMUI+CkzIzW9eXFz0W5IIiRFsgiM5WDCIaOjp6WkggzNjkjfP5tsuWqA02PMxPDz8Y88gbcFC2/mxbySj0/AOn0+jsVjUWXnJ"
+    "1rXRvY5yXfNg7YAjtfFFZGRkxre86PcycxOaUEN/1hQhpdZZfbfjgZdOvkgr7GTM3c2DJ5BF1swT5d1z6b++Jscf87v0jytwcAqGkTEMIQSUocr4W0HBAg/i"
+    "cgc5Gksbpeju5OH/4wc3AKdcvuy/Z5EmJhQ+TiN45yCOYDiq6oYTRduXqBObh6w6oSCNQTDx7+wcwjf8IY9ZTLpDDSMG5kZGDx/q6Jjrj7XUdlEMDAywjtrS"
+    "F+Hh4UlFcFkYdGUYm0RRFKmNjBRqnDhhi0S7vOpQ6G7cedtcRdOLbJm8KxWLxeLGivT79/5PfPLkypXHjxNj7z6yI/ITExPzFHYHePAMsskYnqL7gIdT6PSZ"
+    "MdRAS0BSoUulQozBGJkoJ3ucs4a6yF2jW2Heibg5drLhy1YS4HkGourx2YQPn03sPgkcnMFnQ9KC+qDDActxjMuerzrUMflEZ21t7YcPBrt3LyGPdWXevXv3"
+    "7v8VY7rOHPaHrJoh+I3jZkosikIhQg+uqZnU8Ba4qHTMeQOYSJs+80ssFneBpsuu/Tt37pRIiAcP3g7p8jwhSBVgmgxChpva9PfXSbt3rjYHh7IWPTtLoWIC"
+    "wzrtIDMzO+y98NuQ5tPD9YvsjZlYY+uUwe/bUgcOmlkyNgVpYRvQb+xH5IXdjXSwH5AD9jPa0Qlr6TBwM/+7HYcB6CbnOQGrqM8wSfYsJ7vFVVVVNR1TQxMU"
+    "LS2thQsrw8Ledk+RF23fvn37KsOpmtfJyQsddf5wwSvq1JgMQRUKhZaF3kRBgZ0dfSDj1q1bGYqlkqFlvr6+f7n6uGnIRWrmy/7auXPnOnv9iZ9VYrF4+3ZH"
+    "DjyCR6wrXO2B5KCgoKCXo8bLDlxjQwi5tq6XDnNXuZxEkk3Lx6hhPl/FxKSpqWZ27aVLl1ZTpVZTqQKBIPxNRfWvcXkFgAWw6EU0x83NzVQ+XJWeXltV1dj4"
+    "4cMH+IzzWXNVCLlcrkS/cMnPz2/nGhGzqqqqbsbU/t9Lvsf3nvT4DSVMUyGVD3txPvrf214BMqtAHbWL9dzDIVH5otY+cCWFaC+0ycnx8XFJRmIQMI8SR7Gb"
+    "QUHh4VziFBlnPps4jPORf//Fb3l/DlwHqzhVLBY3ExaLfdnAJ104c/icB4RBRqTjw3Gcz9EG7DhOB6UMQC8H/Q1RuAidBt/ihwDgs5Y2/1HTNsz8UNffXIcd"
+    "vMBwqH4UA7bYNKxtqq19//79t+LadpKenh7WWVucVMPlF0POH1jDMak8Pex6eHh42Z9161h9Q0NDctL0yBSKolAbGYmTyEwacIgrxBVmdPW4xgY/P7+t+uNV"
+    "UWziihDTlX/78I0DURBicXal9lhiYmLUw//uvy/8IRaLG8vTH0QkJD19GhgYeJJro/gaHx//ZdZmHw+eQjZkQzY8QffCShzXYi3aamO38ezZs6s0x8YaO+Ry"
+    "+UCvTEdLQGLRpVKcvmq5Lly6tNN4siaCWy/2lBxVP6m9+ZJYcA5Bzm35CSs1g2TsD+SErUNbRQgshHWaztnHWn2XmJPzpaC0tHTDhg3a402ZcTCCwwYhzdgY"
+    "Q1FUoWyBU5Z6+/v7H9kk5JxZDL4WHsNjSIJouAHxkAxpuOpqk2tqash26zkggkQ+BOAgFqIjIz8F6MgQiiPZt5HTMwyAtFw7v8PIVv0QAHvhwvuPhdPqbVu2"
+    "7DhwcNuGDRvKyspQij+jdXUc4jJxmQ8jOF1JCYOHUY8fP379HSd971LKiY0+EruaGjshw0Fv4Pv3lkmqtKamxtOAs5P87uLHL3Jr699/QwBOHx2dQa5cCggI"
+    "OHYQJx00H73bPcbS6hcsqG8ME+S9ERInJYvEBmHKj2ACnCZQdroWOGWIAsoKmXGRUIYHIyUlRUnMj9sJFuBSWtGMIRkNY5cjDWwFomDlqAHbhFZgAxFN1AA0"
+    "nuYjrT8AoSA+6a8FCgIjWGCZZZ+U9Dy5ZBhFx6bt7aEKx9G00iEB1u9QmyaEUu6584gS6Oct0NraX02lpXAKx1ErZFygnn3UkC0LhexuMiup0iNy+xjgYyZl"
+    "oxCFB/NJLae8gQ1NBeG0gCpsm9aenHiHCdKABSxkkmJj71I4xDHCl8IvDaljhRziH2I7HwQ46hAXhyOG2iLEs0O0UrPh6E+ISngDoxDBL5/FSOYhDvRBFB/8"
+    "cTbhj/j54UhpqQh5sIQLnQ0guDUn8OeZpBITkJ4ESCUlq3hzZC0ap8o8/HmEzyYO8tmEG84HbyGfDff5bMQH50OxkD/aVTBHG0gWrTC2QmGfcBR+2GtgGwT/"
+    "frO2sHieGB//MjPr048f9ZLa6ipJVUFBwdq1axdRpqrevHnj7OysM173Ni4uDgZwgdroqEwhl8snOzuHpuVy+diIHKciVr6+vgedNXCq1MnX13f7MjsRUlKy"
+    "GUIgFu7BA3gMcfAc4uEpZML/kAof4Qt8hAIogjzIgzxyZ2enqdt+D7gDKZACKeTW1la1hWs8gM+7o0/ks+EmLlAtL++Ykslk42lpDTMymWx4RABPecRpYifp"
+    "5xzyOAOHUB5x8btzOovEl4uaiY1eJO1UWFZWtjdHbzUCorVXNWwcmGIXnDQYPR0bLiDLEhzGx2frlu1eTx6XpaWliNOqrRQbzIUQpQk56ItWXl7f+6e9pqaG"
+    "W/Ofr6RTVup9+YprIoQoTb27cXlUM3ouQg3JbStYYQA0Kmqnni3nqrnS+mB1eZ8/f86XDI4Z8ng8g9Eue/ayukGM44ZKDEwmQ1FUNoMxlCA0NKEBs9nr5+e3"
+    "xxprSAgVzjFQdNDZCgPnLXv37t3ibND6kKtD3Q9xifSw1WAbD6K76t2i0W3gJJ8HyAQCkgVMHWyPIUWa3Jv9lGLJQxTDPWy4XeDOcRB32QpO8oGULDLZgA7S"
+    "EIKiQha1dHIS8rBUStXumwyRarvtyagTm4dWYg+jOdgvyFX0w9DE82KMk1MfyEq8wtuAEfB+j2BhkZSkWCrHmxLhS8cTMJAln0ADbUoQSwqlW0mCJBslHvLU"
+    "QSUFkyZAlhBTRps6DHFcFvBf7LzKTXhI4KGREf7RWC3SpY7Ow1ghISCtBajIieAqCpHAlSdPFCCNcZEz+fjxldiPM1QgjdUiHcZjaU7t3XAUzYJix6XkVubf"
+    "/e+/sILWiowGg3vAoMpkcoVCAQhHj1VPDgwMPL56YfOgrrEpYz2Dp3AdLgEfrsppDUint+/x9YB7gn8E4IcLqGLxtEKhmB5ZSWwgdgj3Hv9DBMJNkQTOP7gt"
+    "CvDTBpKxbDQtaoHdcC5925YhJQODp89y2+Tm5ub0UYWmmZmZ6khbflJcvC6ruzX7/PyP7pfiF48ePXpRAlk4bkFMj/z4cOfOnc/9NEdn58UOpnoMFEVVdNQd"
+    "D548eZKjragqK/pW29o9IcLc9TqLSzgQDqGqBzfrVlVVdYz3ir98+VI9a76KCyJIhCdYa5/cdg8XoiAKopATqz1BCPfhJbyElxCK7obLuAaGaS9kr//b399/"
+    "ifpMzbf8nPIGqUKgPv2r7Ovn0NDQgh6m9dKlruylcxmYkI8CE8h5Dggga9nFGFxmhlabjP2BVDpVlAa1ixYbKgSfZb9MDw08/93McHJyMpzprX/74MGDYC5x"
+    "jDhG+CkLBAKBKLioKPgrnU5PZRO7VIqK8DcyY2NjpCM3NTUVUnE+amtMFzAoc/SpI6PykZ7e/imBRnBw8IduPW9v78rKyialpYcuXry4w0FESU1NLUEcNq6H"
+    "R/ANvsE3aId+6IchaIM2aINSeAGP1A8e9JivUCgs1h08uM7qT0dHh7rzFi6EQAiE8NnwGOejg+NyAYM09WuUpKasgUG/VMCFe3AP7jG3OWC5ubnOzs4azflP"
+    "uMQB4gBxALkZL+KjeQj0YQYg8AEAmmwlW1nd3e0SEkpCSSgr/soFKdlDNpL5ZDX3TOqX9nagyDzMoNBQhUHaBebMudOndDw9YXPhKyVtcVkLNbPhDRnhLYiB"
+    "Y5AAJyGBt5sez66pAQriMY75CuSzRYlM9FPqCuH379/G40UU9XuAvhItHGoWmh5nvN61a3uBrk6gqXucc3JjYnJhHyva3rJLgvpox2WgHvllY+taEDl0gXm6"
+    "eih3IJsa6G08DentGSUWeMwJw1aT3caN7FzUJpX+tvA8K1tDfn4z5k6HNszR6VgdxZifdffIkSMXU1KV7F+/dDolNz83KzMzs/PFSObt9BvTmZeXR7e7UuNV"
+    "lX/+3g57MGYZmegwku6QgoaMUzQKHK1kGRmNU1VPvq1dJFEjnkgCAbBddaH1leJ+WZfR9Pnz52dlZZXVVlQ02wcEBPj4uA/nd1dn3k1OTkpSKgSPXt6Ki4u7"
+    "+fIR5mT9d+rUKQXv5wdjYwsTgYIjMLEwNhbRnv3rQ8ULmm7fkp+fP+ssMgSXQVl7mxr0NlZWVra1CUbK/ALWHJKaLJGfZjIUXMYKNDRQBlG6nWZwESJR4FAM"
+    "YVI4BqfJxCoMh9M0TXmIJ06cKPagaFqYa6Pz1+7XvCO7djnJqLWUKkEoBC6VAjWTCjm0WwHIA/sc+WG70G7RYrCHMTkzGj/+fOHHz3kCkQFXkpICZVjBj9YU"
+    "NTQUaaLV6HEhBQ8FS/9cMGe+v4/3dxoeQwFDQRxWqHPXKY69zcdnGw2xcF4tMmFDZlx4Zsqm6synXzLTtFPvznQfbjtpuJBsLKlZ8qm4rg81dLDN7U9JcxYk"
+    "upu6bOKLrlyRkHm6L7qb+MrmucQ/f47u02VRStE6REMznEJr10rhJDSjKAcqdO0RBQmChfNl093GjBnRSEGUIMDXT+I9ydk2n4aX8FFUpWdqP3L8rDmL1myk"
+    "4HgXojcFBUe44es3b956AHxH8DeOiE15ofsuldKPhJMVZAlZQNyIG5lPlpAQiMsLziZobPFLEgAp+GeDPdDd00ORFRbP/7t1raW+5btn8vXr17zza9p6bz9I"
+    "/0iRtYzWX9az3TD/4pPqzs7qJxcx8ijC/LBAJ0NDp8AwFbvw3ft8CpIFIQsD5450Ge/ySwqpGPGXm1ZQ5jJ25Ki5f/gFUZDEUKDADFp8HfMDfG15PBvfAIzu"
+    "/I3595+2CYVtT+9XX9kZX0iyKWA6BL3k7fq/f60c0DOcPP5i4af8L3y+HpdK+efKo9J2nj6UYT7/VHxk3OXLvZgf/e/Hb98+Xo7GrPya/khBGdd10jTbzizO"
+    "SE9KuU+dNqVaBq/gB/yAbIhj/+E1CBScxWByHkVkNl00a5uEi8tMfix7B7eDi3sKMYv2dlQAbwCxoAPK/MgsffyqoxltmAxLVFmi28AEoewEz2JTGc0kRYlO"
+    "cIJxsfyhQ/39p069eNHMx2oI++pVeIsZ9vWDERGYvVIRGalCnZ1KoMiN7NbWZcvoC7ONWbIE5mIGFnfj1j2MhGE4LwE1HIWj5vCyaOXf3pZ+mKvZJGPLUYGo"
+    "FKYBlb7t6HPnRtdVZt5OTk6+86Gyrq6y13rs2LGW3ZV1oMFKiw9qjOF0d+m7uLikpKQ8+9lvNlkmkynBvrQOJ93Wkd5xXrEmjXfQjra2jqLS9PT0UpGjLRzE"
+    "Sotp06dPHqrXXfXr1681a9Yum6pX8fTu3buFByYwRBO6zvrF4tUCuVzNdpclVqXU0I25XGBQcfvDurVYfPeuRqOrfpWSkvKySqdhWXt4eFizNDqCHy5hRMSH"
+    "Dx8+5H1rHMCCqKioF2VIIpEoLdhTEwQHBvj6+vr/EUyBgqefwTBMhr5/BYV9W6bryXq+vb29ywgHCz6WwBGygBtsXk53hTt2xNKl5eVfv750AwN2YvZOiIhQ"
+    "054XDmFTlLv7XWAbYYosRYODFFnK0C2q8ryAJyz8g2Ts4GBsaWtrbWWfnv7585Il585RZBvX3//80WgVRSIYaMYMLzIy4dnnL5kYRUaq+JGRERGZt65fVQoK"
+    "C7t7Bwb7e3uk8ASeQCVUIpFIAqmQCnWork4GLyAHciEXihgKHmNGAomQCGfYu2dbDmIaEiFRJYVESCQhJIQ1aLKCggQlMCxgNEyVmD8aXnu7cIl3bMFscpC8"
+    "Iea6QTKXtJAVpJdscq34plgFHRgVFmLowmjBAhWNpqPpnLVru8rz/aECYpAl3EMv0Ud0Dc4iFziAWAyF/sEqMMJo+nQMQzC6cMEBhH9o30iHNkIKzzaLWesZ"
+    "R5GtvFj3HxqN3LYOKDMTQz9G3t4WnUlnZErgKTTAc5Q17orkZjpHgf744+eqHzyo1nRsHnModHAwcpwmm+XT2koDAww3Iz39WXYthuGY4UZGRj7o9B8CXUi+"
+    "eFFLQ5l8nSkWi1vqq35k7dwpEl08Glgh5O26TcVAwfmeh5IBT+EbooY4C7lF3WN4jm5jyaql8ypIt3oA6rAKNg2X2taW1/Z7SsFiE2eUOso/ZWY0ifPiNGuI"
+    "N+mLmCCuEEJwPvn69esR70pxD0UDwSDWEleQqCgucY2wVDTg6OevHdepGhpLXa0NqDJPRAlqoA4q4BVEYltcbRz/eCAAHVAO99Hzl4ANMpzvCZmQCZmQBs8g"
+    "COfATRBh+3zOndvCAT7cxNENC8jXKaRbcYB0LVsnVPT09FQmWltLX8XHx78qba3rGde0tbXVHO+pK3vyyvWibMGCBw8gB1/AYqmrwMjg6Ojo6OAIqKizWKGh"
+    "oZmDoLHm3Llz59ZowGBmqOrwsKpQkzVcW15eXjvMYlmv3rBhw2prFovVn8glAgiDnNjPYjn6cyEhuixUf8eEhIAAMMDVxscn5YDRlecxdAzkk+Pj3AI8KvCV"
+    "d82FtkQcnrLENpi7iw38YHHu1INnILKnUxv3+6xrjcg0LCwsHj58GNswpa6vrz3j5paWBu04tmKF83wmrsSQfv36tbr76PoVwWTFdEtbWnlCnh/KHI5lR2rq"
+    "+95Hj06fBn0c+/atqn0SVzLcdPDgQY6Wouxb8E6ExYHeyo+isP5aNq3/e3Fx+e96pSzeuaCguGG8lwk1d3d3e72oNwWR3nCe6+bNm7kuTysirlLrG0aXnT59"
+    "ZJGwGZY+ji1e7GBEx5U60p48eZLzG126eEd0ufh85dX/Jcl58eKFs7Ozs9G0JC87u6glKsrKysgoPR2qcaywsKRxAmdMKlmz2Ww7/ej3hSdx5ORFHC4Kla0c"
+    "1u7bt+/GjRsfenrkqzkgAAFyhceBSIik5ub24qcHC3DMyEiXOoYzyl+EBgcHJ/zoNzUKwyGMTRyw6q4StivBMgnNKT5eSys4eGamYQyjThCDiziyrgmGisyS"
+    "SDgQC7HIxARH8vWhqR0TqfaS37UZ3LQ7S+AG9NpfUGeHAcUgpIL1QtZ45YcPHyrGWEuWJCayrFauXLl8LqsQamrydGm+eXl52UUNA3KR0o0bNz5Lfuu6uLgI"
+    "VcTiw4f125Vcg8LutPa0NNSZLaK3Z4eEhMSWtuuDk5gnaxb1woULx9Y7W7BEXIMGNxyTctDFjOjr6xMiphKNB7CJ07Gy6jXspCESHziCcxKdfOZo+fv377+N"
+    "2KS+45kWPB5vmTEzH6pwKnX9MXTbqG67d+92pbTVgj56m67g4/JpcZsuLMT3SWaOJyTQPiYwVhWjJbyVvMOHy/LzCip7CGK1HW10dJRqu/rMmba21YePrY87"
+    "5PO7VhPAxPnksLCwbEIXJ/v6GukwsX1TlIwb9JKqHx/4fK7/p2HDHfW9Bk1FUzldBsuXL9fvzLl5c//+nEceNigxxFUsIWcKVGsmNZHoaxADZDXOVas93uAV"
+    "ukt5JjfgARtTU3dySksrL09Li+kuT7xz507Ct24WS1/jY5rejRoZGc2Z6Y6BZFzALClZvhz2XDqtRNyCW0hBwYfLoTL4tnGOg4ODWsNbPn/r1re3PYZ4PkCw"
+    "6LeDQMEFzMDA3l6gjh5EkDLAtxoewfRMwu9EPBeDOufAgQMcdfj5/N6dcBM9VCqFmS6jqfBMaam9fWCWhlRtK+PZ2dm6hCAsdbDon2BxsMc0s9RdViQSqe1n"
+    "r0BpZhqoFFj8+fNiIdlwIPd9YTUXXkIiCLBt9vPgJZc4Q3RYGjLXZktK8+fwivWjoqodM1zA3bZtm6d1EJnAHmKPH6UYnDzPa8+6dXuRZi3GNCYJ6ao9lHkS"
+    "Vwkf0uchIpAc++5dafeUQMlqb95LHu9lLunfzofhubW1Q0N122hzCut///7dUJjzPu7u3btx73PamYaGhsz2nGgecZbYR5Z5Gn0EqTi1YMmSAsW8uZwQZaHh"
+    "X778A5uRmrp3k5OJiYnTpr3HpXz1CbESonR8r9twZmbmsNvelcCH7wg1CsF34JvbPIGTvHJyvK47IVI2OmVB+66paVXd55iYmM+Sms7ORqbNm0vDbLjLJi4g"
+    "JiZsIpAPRTg+52LkcmiFKa2lkGObL7U0NVQWIVSqkA1BaHr69r5h+loFns5rCGHslMvVNCZqa2tH6SgHguAD0tTJhs+WbBR3QPzwqgRl1fTpubi4JCcnP8+s"
+    "6VeIEGVlfuvIhdBfwvBW6U3Dj2Oc/OXLggUewHY8aAE/N2EmyHGiIGDXd4UcWzmJmvq5BJjCeHksd1XAnmIOFEIhSV09GBgXOz2QOFTOoq+SysD+Kq8MRkAM"
+    "COh7vYE14ja6D2V6qVkZzLc0Nzffty83Ojpv1oB74uLFi/+4agznxj994bbMRJmmwZJLpdIpsgYo4biSqvXy/HwXl+Xg4+hwWEof6G49stLYa0dGkK6mQQFZ"
+    "NgMUGiaiEvKOb9++vXmzkXSNYk5Z/2kI5RJbiZ58o2qQyT2lPB/zU5Vv+fk1PROEqZub22IzZaDjuBJFRW3Firy8XLUrHjoxDf5D3bEiHhHAVxN7lHK7sKen"
+    "f0wuIFOpCgVBIA3OSnBvMT+AD/1bnPzDo6Jst9GRoW+ip6c3197Zed0JNvCNLxxf5bbVcKmTtuzPn+lZuv7GK1eurFWn/8mPjIwsIUATt7P/S2UQECqThlJV"
+    "VFTU5XV1amu2bUAGK/IagUJG7tx5PTjH/Zifn98uK2pL0h0h9LCJ/aq3tbWpfWKxuOL7r6KU52lp9z2IdYQ7ISJc1PAR92PHju1aajrxJSkpKXvUdB0PcIiG"
+    "aIiGm+hWcMeN+v/7agyI/A9Ie/v7+1nLPD13LOtIlqov4yyxslBHOBAEQczDyyz0JdHR0aVUQ6tdbAhqSMEclh1P3RGhWlGKo2NKCjTi8AfHqR4LHP4EIw1P"
+    "Z71F6ushmAmZKqszgnh8NR2H+NYFnIHr/iWDBnP/4OgZzbdbusJxobNzcXEDi61ak/H6dcLtuy8+FpeUlPzo6kcdvL29bWTt5S8iIiJeSaAdZ9FoNPnvFQYT"
+    "7a19oxMzCnyeyZqdO9fpdNfX13VPTk7KZOMTBO3hw3eds9qrjx49+pcZ5Vf6Q6GKjqJNLBaLv5fVTuqaztXT58JzSIRgg60uO874+V+64Od3we/fo0ePbl2s"
+    "LX0bERGR3sNaes0DkiEZkuE66gErcJyJatiY/Xya2khXUaOjuHrh4wcREffS6usr83NyciSTCpkcOHATbmKHTGeq73IV6TrsUQtqvBf3qsDdYfvvSDMLiymp"
+    "RCJp6+6XfP36teBHZ0qnipeX1zzVlBSm7b59+6ynUuAXLqTrmpnT0T/jMhqG4Go3b978Jldzc3P7+fMnc9EWf39/oWpJSc8cNze3eQqXg/v27VujNcCGcMpA"
+    "8ePHj4sHOBAO4cjoZy5xjbhGXEPe97AhnA+2uJCuNE2dmZQNj9BmpnA1f3//zUuUGhoaVFRUuvPj+Xy+kI8CE8L+8Jp+icQAZgV1OB+5cCEIWb1aE0Zx72+Y"
+    "fom4JJODNhh2Z/j4SCQpAsPDeKqzId+6tXp1ykdA9PTw1HRJMJps6mpoGJk5uLDdViUnR0UZG4eF3bK3r/z8+Smk4VRqSMjDj99L0nFSSAiV+u1gFy6kp6cK"
+    "ccqkbKKvoba4LjB/C2+RwUEu1EANJKNS6RnEJdltiOGz4S0OE574C+s83IOP8AYu4ZxZBDIxgcPE50NIAsGlgGIDT1iVFP1zYZZNHEd1urrWNrBsO6KFWKWo"
+    "ILyIdsLxSiTa1aXBJg6dmSp8md6fn78mn30uLjCQCMRc4hxRBV9R18nJtY9Il30blEGObIcpQgG3r5ihk5MubKjks6EC54Nm91yakc++T5+ghagxgmu/2+x7"
+    "hinaendCP/WouLm5IS0qKi2Ys7Mzpe1DdIyBPrmvpeJzZmbmp/T0hLS0tGwJfMVtFQoyk8n8ce/evfwO2sKFC+vr6wkT92PHjjliGIpiGKasrWvARDDFqHRS"
+    "rhBitpM/JY0cSIRYtb/MR5OSkiYWaWsvUiosLJw1X8+BZxBH+fmjCbX2OO0BoRAKoSBEz5+/yoWgF2GS7zrYZ4YcsWCfn98V7gCCeQRjlyPz+/fvpqam/aVx"
+    "XMI3/jBpRH/4UDqAYRhZMTopozA0VeYwELncA+YRyi8cHJY9d0wJWb2A6u5MMglIhBzCirC6zjZ+PKjhYEkJz70kwIBXPQF94hzFkGJIyEEMEUNZgZohI5K5"
+    "4bNbNcAl2ASP8MKm4uPigE344wKkvByHQRzh8UR6ZUnPN3GhADGAL0jNnivS8GBIgDg5+QFbEpKWJhp8Agn/L9S0qjRyg2WZ15ic7CbU5rBUDZKTHR0f3wl7"
+    "WVkNNTifEhIScvdZapoQu3Dhd+/4dZwy3Sup+V5e5proS0DiQZ5BAsRjJ91WwUmc74EoRoIQPTq3TVilloxO1nfis8LPE3yKB4bipSd8FXfy1MxxW0K3/RWo"
+    "gR5b6fNnLjc21sICOnFBBVc4tpWSF71AAiQc48p+ZJAc39K8kkJBkE0ELiqTdgX/QGAVzeAnch3xD+FDcDyTWHEhOIQP8Q8xSPxDnMaicnNzH/VbMv9RGuz5"
+    "fP/+/U/dg4O6gUf7h88mtuC4skbQAahMtlgVrvbgwYPkBsza59ChQ4d8nu45+UEwbYWRNInUaMUmRBdZhhz98yANfA05iixDdGEFogu/4SM8JzEf4Teii6w4"
+    "oSmkpoEbDnVixQoOogsL+Gxki8HQxkJKNcb1BKXDNmpRxl7b+Eizpxx7PUbR2sgGXOJ26kMsvGmnFYl2+kHn6bJhP8YiLNb+9FxafzvY2DU8XPet2dn5zRto"
+    "xEkODvRhnD5c4dL/pPIX29k6BGNHkD5LJn3/EXtCJjNdxH3zpnX1EQ/nww6cVFlZ3YDTG5R9fHxWemQXV1QGD2QloVnExWlp3bmDYV2HWNQCEnEcCQlZ1wRD"
+    "xQh0dnJOm70hvb0cKIIipARACTs6pwVB0Lv4OXc2w13osH8Be3BlaSe/fPbg4cOHD5+9vJPWXvaZmJj0vUyGDJyakpLysbxGPCBSVrukN4CZmdlBOvZe1zyM"
+    "TubxSV72R+xwleyVa2pqlO11wB+nHjhwYDvbYg4i4tZLdcmbF6o2NTW1eyvXDzateHLy8eM1xFZiB+FF8MhevYgdSG0tl/D+GN2BRZaXl0dyiB3EVj6b2IvD"
+    "YZx2mCbiF6GOuetOHoRxjz6MtNNVLOacosxprvptbW36rubABhHOJk6tm7aHcc0/YYOgxz0+QYTOOTuTlDgwtgdpqhbW0uXmklaMKypqmStXrmTWVlfXVufk"
+    "5FTXspednW1n5+1dUgISnM/af/YvlUWLFn369Kmuoe06STIZKph57JjBZFFR0aQBmWywrSafTtpmwOiDyDt3amp+kewvyukfDmOXs3Z/f//Zs2c3OmheJxWt"
+    "W1fEXXRv6OjMmZdk5zcjGndChGEvSyr/mJmZ/akseRkmCLmjiTbnfS55GxsdHR37Voej0LSM6sA73JJGMzGXvY/O+5YRGRn5opHqeEBDKi1X7lEvettvFEXl"
+    "s1QWi7ZsWUGBkGxJbSqrbGzasyJQOb3NxVZRmJKSUqiwddlyIpANQuW6sqIGquWqI6dOnTqy6nZwDjP0NvBwGoZpLtrj7+d/xY+NEkwOh23VpQynqxH7EISE"
+    "ht2KrxwSKB39c4eGVFULCTbDycxZWlikphYUFBU1j2B0Oh0baS7OSE1NfVPS3KHs5OTEbG8WJ+M4/uJngJ3zRlpeUrLcrFE6GV2OdEhnHTgwM8ObT1UoFNT5"
+    "vAMn2xQYVw/wqF/i4uK+UHmBPMiHX+TdVj4aCLtxIT17zZpsTUeZa+hiQ7DMqz8wMPhe/fjx4+rqrq4mbVNTU+2mB2wiENPRFkAujrNOnz7NNiaqqqqcnZ1t"
+    "jDVE2o16NoSjlZUrQkSpHwgzSImnr2+o2dbWpsyqgfR5SNcAG4rqoRDOJc7GgzMSK6esrKwyMzPza6UihMFgqG1nJ1g7dM6NiXFz45NFdurswbKCgmVCTcfO"
+    "Bl+L6qVK2quuqaHqM6+t0lYa/Jn3+UUMB97BO1J6utOh53AqVPfOeWGhIYLyEY2lD1N0t3qUnAgQMK74+zl3zh1SVR3KDw14FOAXjJWycn5+eKLzfYlJW5tJ"
+    "iKILmmZtbW0dpkih3vqPRKgi2AbHzx9rVdWSEufdThEuzlcdS0traxveY0e4oA7DZVbYxFmNEjMWbP3w/+PH1tbv36urr7MCJTif1GsFvThilYjTEjOYzAyT"
+    "S5dMhGzIp3hLgHLT+6xcomdkZm7dWlgIkeCN89HABvU3A2nAcBpm1dJiBS2EDkogyr2tgcH8ZU5mplroSH99SR7HU3P414fop6/Sf6AWjhoa43ru7u4FBQWN"
+    "Mg0NmQw68fl3goNTK8hUVC6XY5rzlm8SOZfaCi2pLv8QeweCg4NTavLz83/hJKfycidgdnRIhgaafgzrL3D/GzPUh2C5JRS7LTrlpPU06P8QT7/CJre1t6Pt"
+    "5eXl3N+Ukk3dYNzePjsLx3AuxPVRDMEM2JTcBBiGyTq+ZzzA4qygwa+zPeEBXIerEASREMf32G69IRZuYif2799gj5MkFhYSd3zYqMNSUlxcZnql2f8o8e9c"
+    "z9Bxwb+MTnPESRAxMvrAoSkAm7iG4+QpqK7+rRAgf6Y4HWVL/39jEzTktphDbCLMkeRxNnFaqKBMNxh9947gQR2I4SPcBRy1lbxjA844s1BBpWpprX3AFn0s"
+    "shp4enpZCRC6mgfuwH/wSAc1JtufDekIWn4P0lxa6Y7HIn8oNrELaW+H2N3EYexGUlLSDRx/4F2EGWGGZGSsIXYRjoQOoUcCOoSje2QIbW8H25JUmerqUVFR"
+    "73uUbPYEBASIKEoqShhDXadFZwo6QsYuExOvhSyZTMZy3uVZ59KUk6and/27Cp7DT6iFnxAHRyNLUISamAAbonBaZKSFhSVNnB1bppW/Sa8iylRzfkzY/SYO"
+    "sSai0P6gR6rl0Cot9DkThaNzJsYszDSx2erIZsNEK7J6lqQ212JkdHZ2lnhjZXYWpsESp7dyua05c+fmzPwbEDJVxkGvbqM6DKZ7ZIu4RroZpUQTYAxlGJ8U"
+    "gEzIWu7E1J4/h6m9jWm+asvmCzwogCliuUDzwubNvPnMLRu2bOaYa2trm3M279gCnn3jfVO0oasLjEU84iDhBdGYSKyYF+BpG1oG6/UMgpC+cQE2PamgUATA"
+    "arDVDQXyu+Wy5pPRyu2tHZl1VBMTk56O0YqOV//duHGDTVxG8Fg2MYf0////pXGInYQdn01cxFUG//13ENjd3d3yuUu3XL58WUBTt13s6Ll79245jlwNEGlv"
+    "2aBnMjTfWnngzZ07d+qU9ayV9ZZv3LjxNA+y4A8MQwIkkLdtGJqEszi5Iz29A54JSKSh0ggucTIeTECjU6TtQ7/SElEcKc6W4Og5BODozg4O3d0Y9vHjh+aa"
+    "iiMATnj39d0AyQnKy3GkvFw0NcfR59nYWFmxWCzWbHFO1THF7wEP9gbmSoZD9L9qMaSSr3ERERGxuZLfSoaGhkq/JUUJ4eHhCUWQhuMYmQryWYHmrBwoZAgJ"
+    "ed4C87YHBATsmActz0OESpssB8vLywcsNl3hwQeQEHYm/fKmhVh/fz+2cNM5o3r5xGD1KeILbIjHcRKKAiEkEwQgKHBCDkVjFxygKpg7ENMQC6kChwtsiKMV"
+    "dEFXcgbNAJVGoy9caAavcAESGMiGaKCKOPAaXlMlEolMhsEe+bmOD+GDCFUkZbraPWZ0+mZmanauy5Yts2ROdxdlZCxfboaNteZlZGS8L5I4Ub94SSMjoI3z"
+    "VWM+dDANTZfsDggI2Ou2aJE+WaDE0DMxNrV2wIODRZolJeS+bzk5OXWgs3iPr29S0qd+dc4lM09WBAQjB5Z7wDiMizEzPqzD+Wx4RPYy6St4+/R4le5TU/L1"
+    "1K9fG8YFlNnftd9z32ScJ02Phmhq4SSE/r5d0jqubDQv/Naz4vY/BtbW1vSWCgeHim6NRYsW6Y015sZFP5lvSums+5r6/PnzBzdvhkbGxMS8roJMHJ+LIHJ5"
+    "a3JwcPDzn/0UG3d397KysmbUYOHugICArSYkEkIImEytOSwUKLNjQ4MTsyLMVqWt7DsHEuCpduBfTqyaly9fFiusmUxr1Z7q6upuNXuPsxyIhIeUb8USsrXn"
+    "JS7EQAzEkPwOHrzMgwiIIWwhugmO4Tim6eztfbz7pj6FYQSxti7VaMnNzV24cKH+UGW6yOMgjJC4ij3JyqoYFDJGW9qkKEZR1tBmkebUKkRXfaqJiVtfn8aD"
+    "B90YE6qyMpMZHAwPcMT+Pa42TyGMkv7+vT2o1AaRm5qSNm6Ue+zuy+F/+J80NiaXc+ArfOXDORzJ2o5ziLXEWoqXl1cW9NsEOZ3w51glkikVjZuiWyklncfB"
+    "ZSG11uTmZM6b+/x5yt07UXGv/r8fDoWxWZCiqDv+Zao+Pjg4OFEyoeexdetWdxtTXDkgIC+vqrm5uWNgdHRqVoStUK/P/uLPzeIt5vmNK0yGf/78OW6x2us0"
+    "G3Dk+2sOfwxJ2nP+/LHVcANeQjIkwv8na7Mw9ACcxHHynMXe3nsucreyAv/R/l2mP1sUHx9/l00EQhrOOeH3zaisHFBXV9c2NDXTpoo3eiXQuwmzpKgV9PT0"
+    "ZNUfcl/facQv01HaKNKS++JhREQYmwgk4RExdz2WynlilRn8sqRhVKFQ9JVmJt5kE5cpeHjy12J1xBsxZY6R2mjBp0bBAgQlkZZfunTJsz4o6N7LL1++FFQ3"
+    "D/yB4OCnxc3TJkuXLp1PbSt9KgoWMlbOHakrLy9vnjFy3MGFUIiHJ1iZeNbRez0EQTIkQyJEQwykwhv4BBkQD/EQDyGMvdz5o7W1tVIT1y3XePD0yC6LRxqJ"
+    "HoIzOE5hmVhb6NAQAdZVkJX10KPvakBf5U+Tk3IynU5n6RjTZ+GgjkD5H0e1sZyYmJgMMajbHWHDf8IEtMAgc0rz1q83Mvr06RbU43z02sWLOBtwEUUcEiIW"
+    "HznChjQ+uOB8LvE3g+fhbOIkwHWI/f3m3odo6enpGVs6OlpraWmpyPvqCnNzc1/GxaW+z8rKyq3t+7Ng1apVNmjfj6TQ0NBXDX2EzZo1ayxn++pSbt26lfwT"
+    "gR84zkRnx6WD47JpTHkOHRXYkhhzWKRp2cSQdHwWhRs3kusHZk1dXFxMZwfqk28UFHSyTBbu8vf337XQhNVZIFRzNRksLy9vmiCRRsrLy38bue7jQQS8JpH/"
+    "IRcueELwY/QjMOQd+m5XjeavX7+267se4sHjgd4h4+jHXOdONjc3jxm77uHBDTzoNSME3QWXcZxJVqJRFNPTsonR6T8Kga1CNj0yIZueVlBoSmQ4e3afqyla"
+    "k5mZ+YNk6rr/rIOD/pj4YwSfz4/4KB4zcGA39Q3YZsmgooUwsogKe13RMTE9rVBhzoz80e+KJrfmFb4K45ZCa5qROeK6XkxdebazorDwbVRYWNj/RcscOiIw"
+    "O1scFBT02eLSpZObOByOq6O5NjYLyEjnMMt15XwoLW2YNll88MrFixcPrJhP/1UqxFx1OipqfAWPIVrjnKtJX0FBSW113qe3OeXl5d2q5usDefCo5A15T9l/"
+    "4yKDkars7OxGZVuvK6fSMOnaRjijiq+j6+LhcdRjIHgt3DLm0WjI9MTExHBP2ySKYOSp9h/inim5/MCBdQtm+6qiz+zqkB9UDjLYxkiUN6iVibmzmo6urq72"
+    "GrPdJZ8+fSrunFWx8/DwsFOZ7S979+5dWT9MN7wlKVwSb+rYbsolBebIf2jE9f+yRm6+zsfHZ+18eX10++BwWHS93GRP8FHfHpOMzpCEIk3uHidNoSXiXiJa"
+    "wPQkGIHJFVPW08vIiIw0NTXz8nKDaZyPhIUJT7xs5aSklSvPn4+Ojs7OLt4g3Whbwua3IlxIwShMK7/exUsUDHHfBEdctmCFKxUW4woEVVyroN5puRn1B8uF"
+    "UCKEB0IwYRjFHpvuhQNLKIIE4cQiQAsgLJZtu0u0EElIELYhQifJhlpgseHF4ojwh01cE8JTKe3U5XNALXnewwdPhYiJaIdwxJ5J0YT5IhHoLeluo0q29YYN"
+    "Pt7e3t6e1rKamg59jFgyaFIjs/a8ppjPhg0mg5JXhtaaDRucnYXW0pycN1kbl+srIcjxYwd8xrtau6UEMd1d/GrNXzyeurqhmREr9dnDh57Z2Z5C65iYyNu3"
+    "b9/OmTE1MJiv/ad3UKsxMJ3JgWKRMTE1ag7Zn28QE2NgIKQN+vj4rOnQW2SEc4hzhC/ldobDIiPSIK7SUdljmPUyNVVdXdFZVePti7f1gPRy8+aXwnxYTW9T"
+    "t7CysrIysbOjij+/efPmTWq6nZ3J98Us1NvS018e9rOYml5Skg7PSWl3a9e4z8HjxxFESX/5xqw3OTnEw4fPUllGZobq6jzPDWteFXdPEzzP7JzI6kHboaqi"
+    "oqKihs7OFqqHr6+v7/GDnZ0NUKxqyPbgwRMHeFBbVqyDQurgIMlokUPGnVwkPYfTjBbpdazx8fGB/f5o0fD1rqnqVKirp75MyzLsqeyA1JebfYSFBzvtRRUJ"
+    "wCid0bigPfBwIiCELz2PDvrMiUSiK82224rqIGiIhj1hOqTEIBDC1RmBrTCNYNxeUQUTVNobnwk6U65F0JpyTYL2T0NzdCy2ZGQYoCTX8nfjFAFvzCF80Qn1"
+    "CguIqmzAj/M6foWQvpMPPWCnGFh7ikHfC0PuFh1K0EguFkcq2vyio1LA91LS7k58WNhYiYrp7T9lx98Gmu2Etp6e3p+Wzg7leYaGhtKfeU9EIpEHcZUIJG4S"
+    "Vy30C6tHGQwGZbghN/b+/ftPo4Lr0m7fvv1SIiWxWNpWKbE5rY2jqDJcx3Et+YS0KutDdm6rkpHxqnPnzu1xNptvY66Bc+AuhJgec5uvx6RQKOrGcy3t5mms"
+    "t6VPtKSHh4dH3L93K6jR0IBubiPSUYy0isXiguRnmgZoV1eXiqX74QsXLpw/e5YNkXOa3kkGenp6ZLp2Lt7bt2/fs3e7twcEQwyJpV5bs0CXTkJRiyo3PEux"
+    "gJNdR36NwDGcJZcjVOrMUNt3BTFek37LAxNbE8QV8tP3+RW1DbhWw4tH6dnlUhqNNt3yvTI/821mu7bl6suefQUjgIdwD64j/v5suEHephBXtJsyUOtAN6NU"
+    "W+j27OWQKpvNVh0qj4mJKYdmHH7g5B8YVvsm3BGid+IAKfxNLSZEsFEOQGw2Zd8SVVXVJfvOa+WzYN8NPu54BWAMZ45NTKgt2env779zidqEcLAYlkaouTqk"
+    "PJXuJE9aARW1JLmlpXx8jiS0E2sWTE9PL1hzoimuP4Jy4BNUUPbfDrffdlO4WUuaQNEJtDQWjc7tEKAdudGndmkOxwH/BseytLTUZaq5OTs7m8raPtzkEBeI"
+    "QCOW0nRPW+m7V69efYiLeRYfH99JWbJkCaUz7969e3mQjavP+LB+9Y7rGmnZbjt79uwqdRJpYlKgQtUwXL7FxcF8ic8MhtW+CeceFOK+wFJ0/JQ0NjbO2Hjt"
+    "t0BiJ0M6WTbBXOr9z1p4Ii3Pga+QGCxLe9UHm5yyayGTyVy4iwfXIYWQXtSLycTpahbaaqp01d9Vr/j39MfEeexxYWEPIdCiU6Qd3R39Y0oWaiymx7D2HJAj"
+    "IiLiM1LZxDULkUgUnd9MduK5v3pbWNc8TmOxWGR9Y0NdXd36zODg4Mx6mZWVlewuXypq6oixNrOn/fePF7dv384amp1l0KNBZwY6ilIKqxpKU6lyufX6045I"
+    "DZ6STq+3lgvX9a3Uz4JaaIdWaCJKjmJ8rNttmVQPyIY8SAFc+dhfupOTk2r6KjQlJaXdPAjKbTCIsvsAKHCnWUpSSa9UOjms5bBxWieZc63fwg67uOggAq2J"
+    "P2qGeoYazEmJlMEYKksMi3uasiHGwAbYmWMamiTpbw5xkvDFBKGhoTcUXJk4if0GTYjGVa3NZ3sRhGq22Fq9r4MgKIZCSmJiQkLikdMjXSo3yKeVGnjySGJi"
+    "ItjjfJRMI+MUjE4DktocHBmfDE/IO14WO0NVFoula2n3OvVBcHBwzGuIjqy0dqjYLJlPQ9E+hYWNKUNEK/viqrfQqy9lq+AG3LyNslnoP7jBh/WjKNMVQKNj"
+    "OJlMo4BsWiQpgL7UWxBxgbiAPHv2YTh8iMapBIL8+29EBCEkpaVt3Wou5gYf2I+RFvQj/CwRpTnVyyCaPG/enz/z5o2cLKUmo3lNRRAIk+vrnz/XogzigNMi"
+    "DReQDKqChm/QdWKMqtdTmyp68iTFQ7c+PmvgSdGU2jXFTAwMBrLinxFTnhgYkMnwFW/dDkCdmVEgCIIs94YgKPhbF04vhGrCzoeHwIVSKIAg2vItjqmYmeGu"
+    "goeQ/0RXCKXIzIyfwieiKD4b4vD2L92LZJvZJvykGRobGxtrzpsn//ba23M4NmHePM3vixnSfiYkxEW+/iZPyM5OyGuztYAtsOEF8wC9tbq6urqpvr7V8Jin"
+    "hCcRfTy8UKqvb7p+Tiv9wMoRjSoTXidHjxm2suEFoqTEhhe5XEytY8gFyd8j7g1UiwV6enrzLdSkNdX9FAqlp6JWNm51zPf8TlNjR0tNTU1dXU3Lo9cuX2Yw"
+    "GBOTFF5AQICXhnRi5ld2bGxsdqN+148fP/pV0N+/OnQM1vr5+XmbqCOVSUlJDWpggpsThLqZzkx7Y59MJhupTw0K+zyqp6dn5rpp0/zZ2dk/k1LphFwu/8Qh"
+    "fAlfBwqlLunTp0/56aLPLO7u3bvddOQKtDv78ePHTz+2ei5QIu7e/djZ02t+5MgRHrOnLOGukGGqOd1cXl5e06Ox3Hsl3IJSGCXpFMFtrWNndxy+Fhh4ZeNq"
+    "jqW2traBHZu3a9/+/SPBEUgjTPvkrs3btm3bsmX30d27Dp04ceLIjjXuHm6eu5zBzB6AiL7lzBa2q6vryl0nAgw21XuxGjEx+jc9Obh7fn5ZXbd0XG2Rl5eX"
+    "z1qd5k8f62UyGSAzM139/f1tbVKayYIFC8ypVEtL5tz9+/e7jr5t7q1MT0//VD2MaS3bqLt///4tm/d3NHzL37nTU7338+OoqKiPv/pmHHYK+cZxfHQJe0/S"
+    "aYEQrpq0dZNfCBT4Srip4yKg1NaaGxSTZwrOgmqYpJTOnWR35WpLF5eXM2enaIsXl5fTZiYwWMu4kLSoomKRkLT427fFQrX6usMHf5O2rKirO3y4m9i8DFxw"
+    "ISlr1aosIenTqlWfhCwchwNjNqoVN/3q6ur61SSurf1ekp+fX/K9tnZsrsuKFXNHazNvmmpYYt58X25GT6ObladFDUvYxBVUMuzFVOXrib3KE8Rt41u3njeC"
+    "2dYzZ85sNYPG57f+mmhcrDIR807lXczEX4sbJ4ROXqtWLLKzt1u0YpXXhu0Hjv599MD2DV6rPXk8nudqL6+N27Zt2+h1au0m/01rT/mzDcxXmxuwVwMbbuH4"
+    "jVtzcDCiwXRbVVVV2zTQjBykKmpS6dsHqKk8dYMhvIgU3q/Ys2caGvD2em7BLVJLCxwnG3lWsf/+k8ngej+5kIvW1gIbIlfU0Nw5CL081F/pfRdCe3vBBDEZ"
+    "IpUKEBUVEZjznPYV83h9UXNzYCNkHNHUFCB9fTiKFPZyTxoaT55Ahr+lZW8U/lKOK1nPP4s+fjQwgFqcVOzuXiwkz58/MwNGOEk3PFw3IJsW/ONOCU6m9vCY"
+    "sJNhFRKUmRSoaWE4SMwMAv3pJNPFs0dO6/HEBI5YCEGZ8hp844jrTSMXqZI7r2GHaZiGgabitBDJ1I0k/gcnO4Gi1cOb/WRf57XKRD0mrZ2Dco3Z0zsy/8Tg"
+    "cww+xxF6fKLZ0TFUcijHIBcL3kVZW3cncSXZN5/wdHF2nPk1+UWeuQYNDmS84DwcLpFTSTPUi0AOg9y1ew7XWyrC1MibIF9YDmWT+zWctm2jTK44AKXfAEUe"
+    "5HI9cZiWQ45KjmzCEIlEyuPp+XQ45q/GAzgs8SYG4tnmXDCAab8rGAZIA9z3K92klPxTp07FGDAikai58fcUx8R7wxB/39AQccob0e7u7tFvfGnT60e+vJl1"
+    "Z0xNCWMzvv/++4xY4dQOSSWcVEUw3IUc7JDq8FeQ7So5Sg+H6jGiVrKmACadEiUrG6JmrIKFZ9NUQEA79XwBQvoFZw3JPIrAHYJqbBZCTVbQ2TZgjQaByhn4"
+    "ZO5Ki2dFDR4xWUmu913vuN4fsSoa+wUdGhpK+uPxEE/w+2G/8J3gUcPnOl6U/2z+9PS0UklkiEO5ovJyEJA72/Rguc8edUSGHdwEMggIE0JCcnKm4yJ9DYyP"
+    "CDk50IChMq3ubSoE2zxCkrs+AQdOGB//7rtkONETMrwThO++g0QMLsvhEGX7Nb4fm/+DOrdUMpSUBuNSbOzWLVu2xsZeggYMkTnkrk8IJGTeJh8ZbWxanLHx"
+    "+fP8Cxfynz/fCIkY9bL6Bz7bj39tuxwOsZSG/8GhQpSLMtl/cy4mu5bpc6e5jHDxIjRgDG/vM2emCs3v19SpW+WuJVCKs/fpdPDp2qdYv16xbx8kYkSz+eOP"
+    "a+SQT1Iao+MWR8vhNwiRnyFYIWcbuCiT9VgT3atQDlEmy9pLmq/Ee6pU7lpCblXX1bxvLoQy8O5b6exTU3adbu4lzdfbXBMih99I0Yvjoo1KOeQPF4AwiLz6"
+    "qoduzwcrKmjAKEElJUGb2to24bTa2i++WBNWamNGlPPHcuPiRAspIEUKS1vJOFqVySGM+CdP4jPq7tY69vHmzM6JqN6+XZ0h8IB3VFpgYEFBQEBh4cxBWfVZ"
+    "tSq6sjIap6nVH35oNmdkQCJG6diwoaN2z55avCFxuXOHy4WGwor4+AqXN9/U6SBxiXtravYOKsa4scvvlbPd7mXPDgtRa8O06hAcJd2JnaIrP/YOyXdQtZMn"
+    "ec3+3cJrC7+zOxFDsuIHb1c/NSYmhtpfefTo0covI4cGjPs4Lu7xDz9sWODW0dHhtmDDDxLxWNPVyqMnXG0aE+N++7YKf1Sr1aL+8e+++268PyEuIPgnsBMg"
+    "EeNmaDQZZ8/VWWxZGlItdefsNlly5hBzd0JmssxWnKQgwm4CQWnpOiSV5uUVQK/KhgZlyJUrIbr5eV1EygiJQ83NBw7EpISoZB8XdYjkDdHRG2JQwffPWqxA"
+    "ykcdc9aaCnWXlRd660Jxva7HLg52m9JePZ+8w0j1wxeT1ul65wNCWVNtpJKGKFW/J5UEtutb2cGCu7duld44m9PqQeHyS2cHRkdH+5FdYuPLl62dRC6L5ca0"
+    "DS84YFO5hr7emLh+/fqkLXjs0LBpisdluibs48aW1s1p6QppWFj4krWb3vhgf/IObs4x26SrpeELopat25RBCsw3xXZ99334vXuv+g9ZswfDvvoqM5JKpdpH"
+    "exobG3VT5f+TAwMDo1PSMjIyNiQkhEyr1eqKWwVHjx69WF4NIR7i0/ITBAgQh8NaU/Gia0QQeuvilYY2IyKNYE9pr+Q0hz6Lxm5fvny5sMXY2dlpqH2IyNPS"
+    "Xk+RsIVCX89w3G9owDDMc/Ngz4+Pd2lbN2/JfDV8YXjkqg0bt71H52eXz2Od+PXXX9+168MDBw7s3LlT4aqtrX1ScevGjRv3HrdxFKxh9iH4FCUVaGfzJCPn"
+    "3u0Xk9Ts5U+eOUpId3OmQO2TN5KYDYhgG6UefwYlPSUqKiKitNRGjU2Ija2uzqa0tIyOfvSROO1B9ZUrCkV18xuBNDZmQaMlYb/ZSGpqFqRiKuTnn9tsIIRA"
+    "FiMoPv7+/RYer6dn6DUNIGAkAqxqaVmFo5+npychRIQIRiQ9PfHTeqvkyHZMBWUYqQyK/fyKWyrgpyc9Ky5+xqIZQkXsIXbcLPvrMgfWHnn58tdeA5cLQzZt"
+    "ynYTiUSigYk1r42KfdfCSoxcW/v4MfD5GPLoEVUQCitz6BklNfFSeCZpVJNeMHB3QKBvAiemIseFvYQIzVOM/FQTAS/D4rKRxFQ5ZKPpsnQ5ZCOpiWucYhmQ"
+    "AdlwG7IhIzSXogqj/t6pyE91MtDJ4jBynEwHMt3UGLDqTZeN2pqHAiYmpOZmG/rvyefFctenyPnzctcnpILnJ/+F/zD+alHEptFBHrNY01NW1qMpZvIGRzdF"
+    "iFbjbCthxeJBOn0gcgXB+t3bi+LkgCN79sgBI8Uuevs7eB/jN/XWFAQGdLRtjvZbtMgvenNbR0BgQU1vEw4U0C0Xv/FKkBPik7Jr164UHzCVXbhwocwUu2LQ"
+    "4u5umrNbLBYHWHt73aPj4+NjWJWV+OHQc+cemECo2LVrl0IIpgfnSDYb6Y0LQmT7yoI4eyGD7RVZSMIjZkm47+PZZiF/wtzrYh6fddLYl47mVI/QZkdGOh3U"
+    "LDbV2etwDM8Yo5XPWjw8YBw7HMrnu5PBPmKO6o/YgeLBJ83N7ehQztk5J0oAjlromjQPaSQ+pB86mvjErDjWoX/RsTU5mDXk+MsoHWIFv/aetavXcf1BOajP"
+    "2v3BOiKZ+9f6gPGOBojJHSN+kOuzevv2/d98881WncEkhw4dyjl//oHpGPVHLSCNnfKDABdLpQKqc8bSbThxVuf0VmZmZiq9nbprhUOjEzNOqkCawxl4ePr3"
+    "338//XAABEmZn332WWaSAFeJpo0Gg6Gzb2Cg+tSpU3dNqN+6ffv2xfJ4PlKZTObLOOz52WeZSQIYePiL5UUHIRBhwmrtvq6Zrnphsdy/b7Xaj2ajoQEjNDXB"
+    "AywLSn4jCAQQiEEgjijel8NfpK2Baw8kJ9tqjZwQGfnhhxiSnIwRkpPhQywLEv6EZgyaM6cp7iD/iuTvpPAkEgmP4pzub29v7592chYrFIrFHKel/t69e/UW"
+    "mMfE61OTl0YEcKhUKicgYmlyqtE4I4iQ7/r44493ySMEM0bcn+wY6uvrG3KQPaTh4eFSD/K0vq6uTj9NFixVKBRLBcDGxLduPWrS9U04HI6JPl3To1tePLJF"
+    "V1Ny8uTJkhqdhczDQYUCE/YDAvsBYKmNyOZyuQPtbvMUHx8fn6EXtZdPc+ljOk235k5ubi6PJ2SM/d+NCIVCD4nM/daJEycewWNs8czM9Li1obKtw9BjHvJa"
+    "mJ6e/soyMc02OztrHXSJZmaCg6kzubkPbKGrYpYtXhiMjDTm4kt7uo0Wi6X9ZYehtbGxsXGAKlNusugbTayodakKhUKvb3/RIrDrm5ub662eXsHp6elLQIYt"
+    "ZjLJKMFF43qwOFw2a7i6urrP0qUboVKpNuucgEplMOxMuTyUSegxDVutI7NeYXIcVCgwIQUQSAEAfyt4CgQCT8RqqHn69GmNwWqXJiUl+dusvfeOHTt2twf0"
+    "mHh6es5pG5+YnZ0dH7c5HdOHDxfpbILV27ZtS+bbdEWHcX+Wc8RsNo84WeLIJUuWRIpZ1pq7d+9WW1mRaXv37k2LBF9MTKfT6XQqhUqlUqh0OoO+efMKAcOl"
+    "Ky8vb3MyBCs246BCgQkBgEAAAHhIJEVFpjmhUDhnUt+8eVMN9zGcERBIHDGUl5cbRsiBuEdHh0LBcnZ1dTlYQQqFIggyMZzR3T3HDkhMTAxiz3fjoEKBCQsA"
+    "gQUAwCspkUhu3rx5s/TqlZKSEolE4jI2lMBjDCJwlEolZSFkNkYKi9u+fXsczlu7tqsrMVGpkCvXKZXKjo524Eesg7cwUOOo3T6fhThGMJKhtri4uBIHFQpM"
+    "kAIC3sbfgQ/pAW+4QC4gQu76EJmb85lLQk2ODvnii385Kzs79S01lZWVNS36lZ2dKSkwjiFZWf/SCjegOfdsG1voTj9yYXBKkJGR8fZquxyO+e4OFwqFC5NW"
+    "xCzjcDi2/v/LbogCnL1PcnJy/i7UJrpiXB/yLpSWll7673BOUYjvfyT05isdHjKZjPZI7vqOHkurzs/Pr+WlQyOGJdjsRGNJTk5O7eSghR3XR2ET6BKBfWR4"
+    "YHBu1OFwTLqFrXjnnXdCkPnxl/d5kyP20XbDJNmNhKJz8y4YbFCzxuYYvgnvIWJ/ypzl/9Lf8QSuS32n/O30FeyxioqK1q7mCaOmvr5e2z/Yf+fPP/+8O+C+"
+    "PiYr94HJbdWqVeHBK3niBUuXLl0gEfjI9+7fvz89yuY+9OjM5eKyp2Vcf8XWtHWKpJU4GUU9F6xMeicJrD9ivn5jpS8NPflLOOAxfIlk/bva9a3rddcrrrUu"
+    "BU2VpyESiQPa5stW4Rmn/FdcobNM7P5iLfwJf8NB+BZ+hQuQByVwA/4hvbUtyRv9Sg6HyF8ppRx0st/Bfh3fdH1NKm5s7ZqiSjK8dy8//0wikel0KlyPFjJy"
+    "OGvXruk3+r35cFA4HDafL4APMApncvL+/QoOx8QNVvcqEArnPf2lUillrC1iL1rEGqvJy8vLv17bkxgOKFeEqiowYb6c+80WCtc7OCEhQcLhzJhMJhuDyRVH"
+    "LL1RWsrBBbOzfKZtdHSU7hOVmtrX5/T2jDVnd/pippfIL0tCWhqsxnwnk8N8SaNG7bNnz3omJigcDoc8NW4y6HrXKpWT4WggM9dRBguJxz927EGbTSKRTLRS"
+    "KK2jAoFgSvvw/AVvb/KAtrL4zJkzl4uKTh0/fryoBq5iCzgchmN0tPX69esaywjemdRqteMMaWJiopRGc46YTKbhOSIJnXPYpmYQNw4eJfOnjE28tS8mgG70"
+    "cfB1ikqVi8fHxz38l2ZsHRt18oOWvLJz586NSuXOPXv2pEXDXmzB5CTBJyRkqUKhCPNlTk9P02i0yb7/Hz58qLVa7XQOh8N0TkzPEwClMtDZSRxUKBiVDaUi"
+    "On77A37DfsIISiUo8Va63O35hwnvdjuPx7O1V1y4cOFh+4Snp+dEe9Xly5er4B7Gd7nsg/rW1tb2QZsrL69hkBIeHk4dbMjDvWXs4eFhlixh165dcTLO/Pw8"
+    "R7Zy48aNsZCKYV5ubE+RSOTJZkJcnIQ9393dPc/2j8Pl7JijR4lECofjrQ48UgtGDA1d0doCDKXSZpul091BimPWIfb0TPiJgCa0G1PmeXoSxTKZzH2mo6Ii"
+    "JIQyoS0vL3+sNvWf/78coasLZjCV4N4d3dAUNSQkBB0f12s0GtPo8ATV92JBQbZvezuCmEymWQeZy62v10/7RUdHLxdYU1JiYoCFqQQJvuyZIavVap0jENxF"
+    "IpEXAmOG5uXLl2eDCgUm7AYEdgJApL5/jsY8fbxMb+Pz+f1qKlU9xefzx1pvX8xzo093tDy+UVJSUpiff+7SpUvP4QEW4XKhRBRty8vLa+ib43K5lc+fdI9S"
+    "QkNDHXq9tlWj0XSYzUNDA8Mmk2XKhUfa5nrrXwT6kZ1D9fX1/09ZrVP9HR0d5slxL++mOnXfmM0rLCzMA0X5YWFh7sDHsFCKT1RUbEJCwuJgT7vdLpFIOK4J"
+    "o9HYZzbbOSKRyIdpB4obiyH0pmWDCgUmBAECQQDg4eYW0d1NKyjIzSWRUPTMGSjGWNLalpaEhMr6einQultasml9fb0REZTo6JQUjESlrl0LIow1IBaJXrwQ"
+    "i0QDYHcXibJBhQITUgGBVAAI1HRNE0i5J29pRphM5oC+8tF9OrGo6Or5s9du3iy8cP78+auVcBeTIojTNj39sri4uHWYERQUxCWOtLSEhTU1aV++fNkxMDhm"
+    "R/DAcMGMaSgudmGYiMFgyGLCI5fZTUqlt1QqXf/5J3vS0tJSV0ICJkVRd9miRRGLFi2SCj1mZmYMZf0iUX9/RYXRy8vLR+LnSUZxhz5+Rzrqpj7g8XhjDerK"
+    "ov/+sqPDrfevlOSdvpx3/nhL1nqL0eFwtNfdP3eqoLwBCrFwl4vOshvulx0X/2wzmc20RYsWTZSXlz979qxareMhHm3ffu12SqvVCpH6vdtZp0Wc7uR5Pgnq"
+    "IdUjq6Pt/1PDZsyYUrl49cpZbrd7qFnc2dmJ66niMZ6pNNgZplBqLMhTaqxWq3ogleqqra29HA53SCQSuc6CgdNpkWM8zycypM7JenFQgBEwMAKAVOF0ajQn"
+    "TvwKPsZLlhUVBQLO96RtPl88TlFVgBgv+bCjw2rteA+8OCjgFcDgZQAYyQ2oTCaTmcrPLzAYDPI+rvXyqVOnjhw8eOzkiRMnLjZzqKSkhOTqN23aFOQwmqYR"
+    "F9y2bVsA/MwIhAZSPNd2n4tx8bZIcygUao223ediXFsbx6cG0N69gVhKr9enYoG958/H0iK73S5Kx86zI/OMiOf5XiGTgUQigfR5tpHTp093jx49auLMmTNH"
+    "2fKIhw8fyvIqZsyY4c5TZjIZWV7ZmDFjnDCCYarFCplEppArZVqDkbJarZTBoJMp5XKpWKYQg90+yCTu6ekRmwbbKUpP9iYSiT7SQLHePFeuFvP/JQhFs3rL"
+    "zs0nAm29AwNITuJijclkyokFwg17vvvuu2M37zwg5NB1+8aFHTt2+GAbwxT3d7W3X/v333/Ppo1Gk06nU+VkHjT7g6ELxxt68yi4cCHAo8E0Tcv7ohfYMj3R"
+    "xfHj3A4p0dHScivRcO5iK8/zXHtS5qh2u91Vw3RkMv5fuE85uLq62gZ2xpnJKIc4HKVz5sxZNHfs2DKz2WxQimWa3CH2AhWOaRWZykq7Ua9JJBIiXUEl68VB"
+    "IU4vldl85Ypa7ffDXUZsOn3apL14URt9VHZ0FBd3d9vtYGHESZstyRcV8dhlyOfTas2XZp2zWM6Bi8ORTAK1RLqzk8ZHQw7H0aPrqRCBSdCuXajizp2K0L17"
+    "LheQ7J9kdsyYbNhqDeO1MPybKq1KRfanf/hxw4YN//7+QxpUsI9RS4m4v6XlnlgKiT6NRiVjtX5/IBgymGmaHmQ0hPx+6GfUpIjAMAxEpESlwDAg2ExN83VK"
+    "lUplyT95dOeGDRv2nIxWqkm1Z6RyrqUlcD9HKlFoIlYs2tzY2BiN2YY73ig2OCwmlYlIETztIU6SJI4Zt39N8zk2my2Hv3Ho0KEb0MrIMezutf3ffvvt/mt3"
+    "MVYxtUSpVJZMXfnOO++sBA98ysh7e43OqevWrZvqNPayl9e45I64EAQ8STqZTLM5qe53lmx/9sS13NxrOBF3FJzc7LajyegkdijqxarQcawZ7cBa0RHseLQN"
+    "a0c+LEL+Th2RHbqLtaDbWKqjkTRoXyf0x03ji3eoy2XIxi9duhTPGlxR+PLlWNZkdXmmsrHLcGcSkpQ8/BGJ5Mh20uDeRw/s96BxXg+qZsD5vhcveRE8wDAQ"
+    "fb86S9twro2ESDWUPAy+Nja+lDPjjnvHgHYf8swviL6CQ7DBWu4+XyQajUbD1/f9+B7Lsuz7P+072kqae3jf1nX+kRnoVbQdudFCVONFSCI3+AhagNyoAEmj"
+    "5ciK3Gi8M08ZXP1Y5EZlQjZXqAI7uHcC8qCJXo/wgBlfVma3DsUleF9fHy7Bh1rtZa2tPUPx8tmzZ5fjQ3talUoiA5G4b7rRROIRyBDKI0eCEFEVFRWpIhA8"
+    "8uEg7saJXb66np9clqJpmqYyXMvZs2fPtnD/G41Go+CBb0TvPrJs2bJlNbOAgW9gE5w1xboi52AjfAPriSeeeOKJabAevoF//5BJrz6byfz8tWvhXUb85587"
+    "ztXV3epeL+q+VVd3ZvufTHGsru7IX3/9dbCuLgYkqaNdrokrampqVkx0uYZryZqaWS6XVSQS5blcs2rMEhyY5eRgYhb/hLwbNRAuCmGhW0iTG0wKd4SLwjbh"
+    "h+v+SdguXBR8CLte4ZpwUTgxWfik5al76Yb82k/LoEIs9dEoiEAt7PfqXTbr7wDUQwRSmBobFNXVQDdEoCHcihuuvgEikMAUQUjncAEJMZfo5RQbn3BTK/mi"
+    "rQ8NmoQttr89ZjRhYqNs+DcYi1mo1YNmeD3oUUas1yO0XilLvAz8kx74Extm98AFb1S8mRH39VksJ52FrA2GV3yyzdccERRmjCA59FKCRP7tTbGnK4wJwqVj"
+    "D19jm4j1QCzxy9YVg1nIYyCP3YJX6wxDvtvNEvSzWAwHD3wJr7IExW2w2+yYY/36j4DTMMFlthFQ9Q4lh/HhYYEASzSUlzewRF3dX3+xRGF9fWEMLnC9yZkT"
+    "HWlAXc379wAh6QPU35NRFVfGb0dYM0XZKsaMGVOVny/iOC7sv3LlSjAa7ad4SKlQ3PvTk/fro9s9d+6dj7k+Bq2uvKlKr95mpcKlS3dfff369d21a6UiIiIs"
+    "VX19fc116/67pAAMBvj4mSfUtJO/5fVkOozGTVJY0hTim9HC6byoMlUpdMiREzvi1dPqY6pOPWgcdaJUakLh5CcnkB+FUxNKpU40jvpSA+LUe+oZbFecaNWr"
+    "Y22K8eDHv88eXjt//nzjxo0jQ/2L+kZ2McfN6RLsUHhkSnZk4Q2O4gCWYRoWsYljBGzHTwZZYMBPbGdjJtqxCDOxGNtwHEfxWtEaMuWRWbGWljy5XLjFKoqi"
+    "TeM43buXp+EoL/+uQjm38w5zRn2yd3fadt7hM/F6b6XTyqaCZlwe8jbzVF3mqTo2KzrQiiOMr2+/EpKB9DMzcpAnRyMPOYrn5TAPSWfOTHucBQ0eYpDAXKBO"
+    "tJm64JGMRzx1SSuRURIcbP/mTXvTpk2mmxNiwgeRg/3tqIOsPPan3eg6FTXDvapSpVUfunf/wF5omxEJrRJYM1YThbiEJcjEeuzCGdzHSzkeL3EfZ7DL2toM"
+    "K/GamRmPlmkSdkT/nCVjl0jfov6hkY0bNz5//vy1h8/+fjzowy53fdAqLZbGUXWyUwy1pn40gvqztCyBWlIpgiwQqBS1ZFlpdupPo6g3JZCdqtFYrbLVqng3"
+    "P484Td69e5eOHTsmiqLVEs7lekhbi8dwpoHuKdRil1DWDC1+0nZGt1d1GmdLpxUvYSizTN+Bx2uZx2vWQe/y0e9v1OjcOUeeC1I0BZFBjiYDBUFy8TRF9/iG"
+    "upl5SC45R62Znmun38ja6Z2whMtYMY/1sCgl9AfhyEO5sBpDUyiIkiiIpjhxlackmackXOW3gMaNmzwByYcvGmctrOfCYO1tXouwAkiCkkCpG+xXJvcKrNdW"
+    "VG1syyYU2yPhRIvWBb1ogmCDUnFeUScniMrErSl20dRCbVujJbJVlAOx7Skap7mDu3YaxzvI1hSxcuGZSsQ91LwvUirKzVnu18S9GmXKIGp+4VCDkZ5L9pL5"
+    "ntO3RN07KHtkFbGTHlEX7IRV8a0E8erhiqpwRkxCnTwuzHpFpA6wYj91qBxNE9GLmRa56peBdPOLFWj7Qf5FPslmifN6vQnxzMpMcGMhJCzHJhzBdTyWE/AY"
+    "13EEm7D8/1R+DZzCPxbMrEhQpGRkspI4iOnIwBTImIZ92ItTI42a6ERRTOnY0QYnsjEt5J8PylQlX7OspKyRDJKNQshBLWgwTaLhbMYcgTpSBTLIAhmoAnVk"
+    "c2bYaThNoGHUmZLIQSHmGOqIHCnbbW0WUozxlYoHhkU1DPrrj194vl1fa6UU6osWiuZDTg7Gq1fUVxRCA0iiXtSObBRBZjmBzBRBNmpHvUiioRRNxdSn6hUc"
+    "VKJZybETlXYHfrAMzMJMKLqOHVNEUUy6U8vEKezFPkyHC8qy2HRMw37pysVBIi8kuLEXOzAPCmaxkUMErMdHeCEWXnzEejZk5GTMK0zHbKzDfuyFWzHjFrSn"
+    "dYGZdv9Yu7pIbujNko3HxHlCdX//ev7is5yhMxqNRgRdasHO3DsTHtxHdJbRNWEy7corWbRofYzVQkJCzOZTS5fueaENb9G9e/fUoILHG6dlzAnxM/z9WfDv"
+    "zcOHD9/mPbTa5fkYAyz79oWHW/5tHsvhRnd8dnauoS346tTuxaB36en38ztKzMC4GbKxCIu0vavmP50rUBei1y14UVjFMU7gru6mkveuXXvyo1AfZrPZ6hpR"
+    "RpaLaopUNrds+eTJw0oTR3MoZfq2vfUzzm+e79TGnTsf49QZ1kL3yyQw4/KK4rks4brCGf6i4biBbSgbd5E0YThP9IMO+INW0Paqab3jXBgKDWxzKNog96u5"
+    "nKfRusuXD1tjNvA0QbMZ12UXV6fO8+cyizrtGov/yyOGFWeNsBALsZkxVcAJtptB4vFRdnFbtzocMjvgdiHWUD1comHDEycyvxyXLiUn44fMnYiKOjGNCw7u"
+    "0CFD2ffoujx6hMkyZz992j5teARmvoYzs5mnrpaCn29fvnr959//Px+eTtixIzIyMqJe3Tr+IZYGCYf856zbc+jY5k0b1q9btw4PZKeoFlA1ctAYbtnOnStE"
+    "mkCpVF0tUAR4kIMt2pGNTaYUAdNxpULHXsUMbYrJFNHHI3nADU+gdMs8Cyo2qHunLl3axYn2RHtDgabgER4VC2aUapmyvsaKerVMMrZQPuZhA5ZjOuaJmWmz"
+    "MT80pCL5KP+66BRZPHMwhumcn17vL2IW07AUFq+Iqlf9QMUohZuzenWGQH5qjuqVBdWrvqFwbsbq1ZkiCaRR36lew0IwResY83gyMx+KBwlCPoDERo6U2ciR"
+    "Lvb2rSxOHx88i7MP7MYvRY8uKb2rckng0qQIFRMYusHBQ8uXNx63sPFkhQbuVDRhmN3Q5QsQTzwrJZdy2nOhXfyBVo4LN23SxcYakvhMTABfhvHnH7djDP6u"
+    "5k2t9QAiUA+00zDdp4Da/rK/mnDT9tRwjMmq36GI7dMJ6UBUvU8p3aJ5HfO08nN0FoOSQ1TraIfiM6SBuGfBKYIP7dqn6NU8lOizYXh++FO5ZELUDh2d1LTt"
+    "HTXxKnED7UAMOx6cHzHDUBVNfiwFojraZeqyrxRVmUiv14vKPl24cOEToenfv7+GyEpNTc1iVP36+YAzJSXFCT79sn4Y3jC9SqXSD5s29uZnxG1aS3FJSYm4"
+    "ZcT48eMjGNXLl7lN0vbt20ubcl8SZ5/BhrxHTqlU6nx0us+qEJxmBMvYzXH//n1Hgzi9SCTSxy3eA/3iYDEjSEuzN6nCwsJUTXah/+3xnCY/MyQkPuXHDyOf"
+    "4ROEi8NxEUQnhmWyWv0NsPMFohNFJCQw/Jwcp1rtzMn5wzhOwjf++JESHxJiht9iTDY2kpghTQkJhneHgp2kv9XKdau1arVnTo6nmgZMjvciEP9yltbWJic/"
+    "+1WqVFosTz8x4sbG2uKcnHfnzp17l5NTXNPICEw9RdXVvXsbTePnzjUMDjCic7CcEf/5U0hKJB6+vr4eEglZUCUaPWg6q4XlJ0+r1fJ+Ws78alJHp6Glbmcs"
+    "w2y+eNItD588efKQ8TQYgtlFny7v27fv8qdCdrChoqKkMD87Ozu/sKSC4ZuXz50+ffrc5eY+sA52jJbNhB2wjmtesWjRohXmIbLVTbKaDONJUUKZUuWl0Wi8"
+    "VAqZkNJo1AoJRVEShXrPLap73n025Q7H22+VlZXfnv3Nu337yO4jR46cf8PQkidPnjgrQKvVOp1QWl5QyVo38tfQ9HNweMmRh+Ec7IPkE8tekA53Scp6BhkM"
+    "LfHw8HCX/dx2qauDJjeWcRh5aWrRAbZdf/36dfaPQTgGD8G95TV1Lp6HJ2MjHoIDcAc8iZFTVJmzpLoRCp9ZziUnJ+/fmVNGMbT096tXr27uigsfO3Zs7MDI"
+    "Tu30wWvlFOWja+0tAJkuzNC3b9/IcAGbYmgS3CB6aP5gC8sv/5f6a6eMlJSUqxQbG6GGvAeXLl16kAfqiFgulwWuhoYGF7C4Sd78aXnT5m+5Hfaz98N2ntm8"
+    "YMGCNWaz4QWYZWLVzHjyeGRzU2NNRUVFTWNTM8mTyYimZ3Q9XG0TIdvHT9qD0yU8PDMLZOPHuX9fIYOfiCYoau1jZi62nuzz8LdQa/+n2cbgZ1zE7d/BVuXD"
+    "93QyLEKrRazDR+AwSnqafJBQKu+E8znpWKwmPUG3vGAqe/TsKITVGoVDcI/Z5alHNPH9+1qCD1GQDX/pSMjelKSdhgNJX7Xzcea7F0+ffSts9g4sq8stKin6"
+    "/fL+AXAipZZs+vr167N72L/+NXF1Ol1wmzZtApk+e/mZX2XkUwe3ZBV9ef7y16vnf2q0A8bNNUMUUhY1elVXV1MajUYi55VSFFVts9kKmEftlaaXf+/zg0KN"
+    "3a5xaYawUOj+8C6SdO1foHhCJiSYEx2dnj7ByMyNG9ePw+JPSxttRKXHGCE+aLF+fyPoU580mUy94DTkpqM/zjIp371Dbu6R8YmJcXFxY8abIA5xDVartdRr"
+    "sAGYhGlARHVNEpev9ArsPv7x/Pz8/It9yVm4lN964ULkJvAK8u/cu3fvduz8Xobpx43hMNkhP9nQP3LZbIIuIaKkPInbUJrv+P7x49TNStqIlP0PHJgGpYgh"
+    "NmxYR04dcbIee9euqSBHzLSc5cFFw4a5OIC75SpgrzXioTg6TWU2noMn4pF4MPbD7fBEGh6hL47Cihstee7jlDzt49OeFInHi2IjRo8ebewf3rFtt9alkI84"
+    "FBXUKUiCBMrg25lcLoyEfgMIkh/bbLavz+6c3rt5c78XecaOxWOwCSfihNSEYNb2xsvxNDwB63GvF9sGaOT1TbwXtr+27MLKhuZmwlWT++02PzKiqzSJ4qta"
+    "hfQbNmzSpJlL+kASbBtqlrkFaN7iKRNnj+sKk4qYWB9d6OARg6M6+Xt7+wW10rXtFg9o6D3PjSKQeOhWE/Hwo9LwBCFJzo+s2QqLM+8eO3DgwJYNv3PWvhEi"
+    "8sLbDxdBIUIsha+3DFEKbRd9WFhY165EQ/dP+w7krvLLY32xFeQPwWNxPB76zNWEsS9MwwGkOn9yudUcufLhv+J/vjBxt2dcvnz5/2O7t8i82oZMYxjbRisR"
+    "u7vZwcchqY+ulbegOrd9WFSP7jUXRVQEkwuff/ky3JaOGunQnKqqVatgHsZjOSKAUEF9s3zMzKYj8WzE6vbyZTcGsWbOhJmI9aF9+w/5CgbjwRsMvvOBA2Eg"
+    "le8LXQYZGsVNH8tQJKSTQ2AOM92LdLSFFx6JQ8j77HWRTcqvY/3+Db/RYxwBomhR3gILWMDSfTJZOvrTs7HBiwyIHPXz6wt6q+Gh4+zSkXgVogILi+xvn5ZR"
+    "nKpAxq2hoaGitoVxamJiIkxBlEsc1CMsNDQ+mHI9LjUYABsMI9vP44wV96zms/5vFMxzLNmwUzc85prnkisu8hpO8y356kaD0982DspFrnlNiYqLfFDvRsg9"
+    "nEiiH2cddDl38Cq34/SE27f9O6xwPoXbt2j2Oy7lLnPqYIWzAm5HcbvBBK4k85FBOPDLGhDg/QiUgYsrzwNl5f4889m7gIdcbKd3YgO36CapwcX3Udwsx4ab"
+    "1zDvoP/SwxERVa3/7faIem42cLtlJ+hdIafPjwPvB2kWSPNp97i/egpl9QRs3giM3ENUH9o4zJbbqUeEb7fx+NAjh77qFq+WTbxLPOOJ+IRFDCSsnuBLCrYT"
+    "FkX6UjfPz9be0AsunJe6Bi7RtyZsgQfey8BH7VG+Oalr5B1dJr7UzYSUi/BlucuMD+JOVkgdscVhipOitqlbPYGvrWizMX4z1Uc0TJFPSsJQ536LUWWJu+ZX"
+    "bBBhLNVS6HKfyKrlmqxJFO9LKWMktbZTHah62/tS6tZi6TNHz8aSkOUKTFVzSWqMxmGuoqx6S++w2/kHDv1wL7qJzZhDD/1AMlufThg3O2fBYS7NMw+HhuIw"
+    "w50rHhHxBEckcSeYFPFvqKiVSPaZkLEdh1qKrxoL78GnBhGWvS+TqifkNXpSVX6gQ528LYA+e52OxchHWG2E89yGB8ptWHSm+dRh8zBqNmFjovKug+vmoufG"
+    "oj+IMN3kMwu28/1dxi5CKpEikBCVOKqHf9V9EtReks2kgd4cm2pOubjJpa0nq9JJ3WW6L1ZegG5qNyH1iR5qCA71PiHZMvWijNaLclcvys4EJkN3WAdTYBM/"
+    "9UmK3MSJ3Iy93CVOWkmFJM2uN9ayN8E2Vy+qNVJ57Ka7FMF2ATaI91fuLtvNqaAZLiYcErlBz4NPNGQO26jfsO/iEc+5Bp3g3i49pZ+x57qnuY0edkt6JrLr"
+    "J+gm7lFYLNUMkY892UFyFWPV39bkElVIw5wjsjHnchcP5+S2fQYjsXMHummvthGNCOXPMZ4RLaHFzM+WWXCxSxO1FNcuTfT6rIKXtlO2e7BffI7YYfGxsSj/"
+    "G98duQjkKwLyIHYlCOj52K83w2U2YYm6j10upL+cS3V5g0baJFrJnnRS50hQI+khEnHKYSTJcXi1Yb+SZEYaib+oL97ilOlwyf9pK74RlGlpJA5RW+o0ylYp"
+    "/6C7TEdQ/slg7TmDJFhBuzJl5LHucXcxDlPfiF0rZnpc5nUeRa3mkZjEEvmFZWISk9U2zSLPcUHkYsY/ijwsgclwwfWeqAJacJBID/3NeRyL2saxrEFdaM7T"
+    "KNTIGvRkxFadnkVEqo0Vl83uRnxeL8KHQ7+LRS38hZCxmQ0q1G2Trqta2eINiTsk1pDYKF/6U7/GRRIz6d+bV6R7b8PsqstjWlVkjNZaxGnpkhR96BP4QLMg"
+    "TQtNPYAT8hN/KR2ylEVuDqmZGJqL4tpGQmo3W9RR7DEvUJ4qsXkVIh8dZAmqiDx0ELVUsjAj5TiKSz/FXx2f+vTVzkkngDNCTMBF1D8wx/E0vspmMJuW/kR7"
+    "kvsup4/VxmZFGlHa4CJBeq1bkaSoVqdI8adWuEinFF+KDP7k1u7pKcUSRbufk86kqAgRTCwqioVQUTGi6NKieJl+rcTwYbIqspGRNkUlicBeVIrMVCkqTRSl"
+    "isrwO/96yypbNrXKva8yUHX0YCeReDqTQF2CdCYOP06KYSOJII2vyRyxLttKNH564KYacSzbSSw16UaQAJ1n3sRZlUur0acLsMpvQkNweVPE20C6e/ERdDXM"
+    "r6gZPvwk0BJ3Qi6PGiSJZMpR5GyoRJJwk4CHRBIIVpnMJU/GTWESCeClrv2wbgIUwq6CXlJmwQAtLMFk/K61VmwU/mcLeVAxyuNVtUEKUSrdq43SOCmKw1BU"
+    "adZGrk9bO9E0JJryZccxDHnU6rWa2Z1ArYNWihcZLIXVK6d3Y61CsiYESCQGN86cwaqk+IrU/uyTsZLXb3Ld6vtIwUFhnI2vFslZG08yRfwuF6zmO0WHZedd"
+    "/1rAP8WPfouWOmiNGgUAAA==";
+static const char kTextFont2[] =
+    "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"
+    "mt9rq6WrBds2ZlbL9ekXk1TJtgmLY+Z/zuwWajsr7WjNtUpRXuqmYh2dw7/ke8+Ca4VMIK+n0Tw6vxctK3ftmRs1Wmzl/HL1ZbTm4qqQcjLbR/WyT5pjcRov"
+    "OFfXEqX4tb5yn2ovum6xWjUpcKcf9tw+2fOwns7nWLCLeV6yvW+mRif8HthDh7u2eaEmc+h4H11dYiUhfTXil3tovCgVVWG6Okc5ThD1cnIoqG2HKGxJuT2q"
+    "fI22hrvlejyQk97PvFcPHi9a66zwjTgSnXvGQHBlzEqJsh3rqzKPT+w0Gv8nZL1OalZYGb+aWoJDsJWuUgssQCitbeN6eVRKOc5ctkxLe4j2uI2nbqz0HGVn"
+    "n1NT7ivobLCnwBlFT94b8u/egEJ+lbuSCJwRXvgVc+903nqZd9exWhSWs3ZsaWvMTzVLZJVwpdM6VrVS2aUan0093K2UaOuVZzv3eSQzQ0bi9vHKYvmWW7/G"
+    "aGHdETknXdZo5DxDiR6PEY5rZdNt43AieUh/as3NiityajhOzHCoZcsYY+gefv+ebYCNZ0lME2s0Uwj5zW9jbgve1P6ov2uaBkjp81J9lT8ko/YYOXPjvDM2"
+    "s9eF5pjx834gCRT8W7YfqcmX9BLRqNteumDpTK7PGfuaU8iWsubN5zUdeR7azADRmGyN6lt3ZItPLCSHnHVoFqZKe7J361tkrazSl+uUNRPooNCqnaI2jhTz"
+    "60PUslNFvcp27m8LePWTAiaYI6EZuO6EXI+++Qyt7nyq2qHSG1S9xzfzUXmSSsccGlJaN+ENaCdjaJINLbvXlP+5rAdPU0jnzDKQuo4RNMOfY9axEpucX+uf"
+    "xy/Ss2/ehR+a87vnEvnjqh4+td1odCmwD4ccSaoZX1V+3KMNh1rffHqpOuK0UBXuNis3Cp2ump/so2WlNtalBtG2i8sl6Hqt/OKkFD2mbAtUVtpvp0XqeyQO"
+    "yZ43lLYdbqgjK4mk2Ow5Ku3VXilbqI6WrEPn1xdpKvnKBXMT75dzmvRr6vkBSp95mMNHX+Xyhg05njzb+tyL8pzVLMiWSF5yn1N9Lt4IKIpPe5dUmXQ2ztwn"
+    "es/RMbfk/XGXcs5CRrD+4sxPk7Pq59Wxc2R4PKVZmpYOCp0yX8tzdv62t73Tk+bz0Depai6by369bU2w5qP90asN1Vpc6fBce9qau5HntH4aLVOMC+V6r6du"
+    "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";
+static const char kTextFont3[] =
+    "d09GMgABAAAAAJ84ABMAAAABcoQAAJ7LAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIqGx4cgZoGBmA/U1RBVIEgJx4AiQ4vTBEICoK0bIH0IAuJZAAwgd52"
+    "ATYCJAOTPAQgBYdGByAMB1sGTHEtCNg4AABUm4eIql4PF4XkpLWHmaqqql4TgrtX7QAQfvrFr37zuz/86S9/+8e//vO/vwiMm/hY5/mG5/9p0+77M6hWjKZi"
+    "pKdL1BgiLgWSFTefwqm12uCkKUzHTRyHZJlkSZZlybItWTIH63JKHk8mpUzGpRQ47xL7gDIpHKeUMuWIUnIpk3E7+XwKl0+BXPqLNv13S5TI7Bl7t3tIOIHU"
+    "hJpRM6emnqRi/KpQU+fb/0+b+ffe92bmjSHDIOuzRFaMFUuNVaPGqhPjcFJWnMZqTi31r6k6Nf6vGJ8Vp+L5lhWHAvkjfzbJyS6hb6MA3hXSvnu1/1vFkW1J"
+    "/mM1cdeY6OCcbAHc0IYeQMfW48cnIBn3/27+/0wC7VozScWgl2tmX76zdyA1yqlcf89725/wG35rQEX9uCXw4zu1p6YoxSUGl2BbZkmBgmOP0d4RJQeUjijt"
+    "kPDn63B42uY/Y8HWbt+VsYAzQBFaLoo7jxI4QPAJB2INs1blNhflMn6F/my3H73gR+X2a3jeTf9PpmKmiihLmVcEIzIVQbgXEEREjgiOW2fEAYorwzTRvphh"
+    "WzF9NmtqbE1NNWM6ky1mzN/YzP/sSFLt0K5lfh437b33Q4xAEjpVujkT8ZpPjJlpJybt7o4zY250xphqJxT+IJ6IE1ERbE2hy+T8o9O+v1elAhIgiigCgwuJ"
+    "48QxTjLFM3mtbOu/9IaQPdlW6+w/J/t2MnmbZOIUTyYVDMIgiiiiCJCQ9P+jm38fSRgJJIwwVRy4K9pilY45/GNvIf61l/3b9p9vh7XShb9aBRR2GYpIIPG/"
+    "VK3Sxkf37iNbXSWsxQygie48z0QXj+FZkwVAg+JIMHTdHMiu8VxnNLteS41fBCJn1hut5lx2dZFxLkjugvySJLn/31e12n/xAeqTsnxI2R5LE6XZoznypFRD"
+    "wT7ckGNN3Pf+h/A+HjD8AEXrg5TGIEWNQckBUFiB8szH/yD9EKihKAc5SxqNQ6QnZX2SDpDkAEojLz1Rljdoc5oUc1FNOWerLbcpt6hTqLbaM1215ZZTblNu"
+    "0aYAz0/2fb5zLyTbVoHhskzLImFwfxKyNthgg4Qgrsz9mPsObU0a20lERHiOzOen/lj8jDU/zNx1uO3XLYopKoUnIA+U+v43VNX7yHbH1vnUnkIvBBPygzHG"
+    "hGCqrq0s/Y1l9T5jeo4rtVZVZjdzZdLG2ErbNCGIiPB4onGP/49G0PDzaUFYVmz4Y9HOspNK78Vp8lpo8doY8IY51DucY7wTOcs7lwu9S7nBu4mbvFu527uX"
+    "B72HedZ7ibe99/jW+54fvJ/40/uHf2b/4789oonu2cTuOcXtecXvhSXsrZbV3lpZ722RLV6mZHrbZAcvW3K8QinyyqTMq5RKLy6G1yZtXqd0ey/Ly7Nvypv6"
+    "lzVEWHPi/OV/4iPffPvLb/+LyWYPBGdXyyl/+Suxs5zlSDzR0IEVPVvr///Pv9pDsDMjj6Fm/r2m5OguadzE0aoqOiLEGpsbIqztaKuPEP4BV3+2wjQ5UO9q"
+    "yxda8Oebx0eTu5AYH08tUDq10+g4+cn58SSxz240Xf9tRuZwt7tJZ36kZEKmfXrUl/+DYsKGGx8BQixiCctYSQZr2cBmomwlRg4FFFFKJQY11NNIC+100k0f"
+    "Q4wwxhSzbCfFAjuzK3uwD/txAAdxCIdzFMdwPCdyCqdzFudwPhdzGVdwFddwPTdxG3dwF/fyII/wGE/yDM/xAi/zGm/xLu/zIR/zGV/wDd/xI7/wO3/xryCa"
+    "mMUmTnGLTwISlsWyVFZIRDJkrayXjbJFMmWbxCRbciVfCqVYSqVcKiUuCamROmmQJmmRNumQLumRvjwgYaQaqUEmIvWV7ZWtlZHKcOXQio6KtsqhlUMrXBVM"
+    "5dDKoZVDy9eU15WHymFZd9nnZQ2lP5buLh1X6ip5WHK5pK4kVBIMtAf+LgmWBAORwHD/n/5TJUF/pd/hJ3xbfSu8SW+3d6E34g17w94szxtPjyfqqff0eHo8"
+    "Svc7d5N7kzvq7ucG7qg76vrQNd8dlW/Ip+QWWZIxWSFNk0LO+84bcouz1InLLWJcPCNOFiuFVuGIrBACgk1WyArHz46dDodDZV9nn1EeKg/Z7ttuDP/4Ktts"
+    "Wz/+Kb+Kj/Bh6w3rz3KLlbKquGXcbD7MQfbpx3+UD7NRdjI70PLSUm0JMH8zR5hSxiorzAfM2/2EmTYPoL+i19ALaYUpadppajJtMhWYsvwE1USt+/gFZA/Z"
+    "Ti4kI36CuEz8+BH72SpC/FeMceOPxtnGGmM//A3eiG/AG3AtnoNnGhoN8qc0GPSGbP1WfVTfT/cGb9BFdMMTvlr7p/aU/uA67RhNp+ZyeUhToyn9+MHYXawN"
+    "m4aF1J3qePnHx69Qz5Vb0B40Eft/NoYuQ2ej/YrfFO8u/rDYVUwVXS36uehEUVWRWPh74Rn/3ztRGCkcXvCuoJdeWLCsYIafyH+X/1BW5DfkR2SF6pbqZz+h"
+    "8qkYP5F3IW8fH85z5VF8WHlGuXuYFZX4/XIP5X6Vy+QW8Q/hIXxL+Kzw2nA4bA2dEdorpAd/Ch4UXCgJBgl8xz8Y2C8w4v/B/5J/zB/3veK7zRfzRcJW7z3e"
+    "i7wx72L+9z2PeW7xjHla3P+5P3Ef497JrVyfuE5y7eFa73I6z3Hu54w6/Y4HHJc5ch2L7Y/Zr7H32cttL9huso3YEtZfrG9Zj7CmrcutynKV5QRLqWWt+QHz"
+    "ZeYOc6HpC9Nzpn1MY/pP+iv6QfqMHtH+0v7SHtJu0W7RLtD20wq1qLZSfURVeagVIYoiXON/vS5pNNlHxlG4MUtysj4qqRd3FZSMyJi0f+yZDZh1uRSLj/gR"
+    "irXY0RBqZrH1uYykJSLLf1ksfaFlBUmJkT3murctphN4oM4A47zNR/q9dfoY400+jJeZo+vjZlO4fhG+FMRyZ2120tw6Mls/Fw/QzO8ePoNCVFLNz87H/eFe"
+    "TFymkiql0mpef5qJS1W/GlCDamhhEdULFNmsTKEW6rOXu+MfibLXrPCnk+7Vql8NRbqnHSUXq4X8ru4thy7+cJ1KYkRwJ4v4cTIRTccXRCKpEkuL8fkPnEMl"
+    "rAmrdjbeZ5PGH3Hu6URTC/K4d7TVA+RI/5NMDNFAPmvx+ocYd6ESMfWXp9Ga8cfCSkr1WThSxifGJ654KQk++hOM/dCM39R96j5vjKS9qzI+Udesek4tyKOH"
+    "fA9GTJZn0DCMnVS5lw/DcM+V/Vf2X/4f08u+y7C4/+vvKHuzx2T2AzQIw6yyrxOD7KK57HOyz8lPYnr2MXHEA83swvpkvpv6ET9L5f0j+lnuXN5XeV/l6zlb"
+    "3lv5E4+1N/KjO4iTTcY9qr5B4hOOevvxPURpMTISHw//r2sBD1I6euqcuJgJMGuIf6dOD6CrFBebmA9/vRSKaGzff0CKbPhY+IOhI+lIWr+kZ3PcR5x54mVx"
+    "stRGVeOO1l8KFj4avkQIUIBaX5vloJyeG0GWRRPnDrkKvo+lZxWNgu+y8swWo9iMOU+NpyavlrN5hq9MnD3kCvj00vMpjYCvVnlWiBEMhp56T731PiaJOzaO"
+    "+8fXbUAScGXn3C5PhwFvUnFX+TDI3SHXyrVa+YZN5w5RBIoj4tB3WKaUv3KHsJiSY2II65yTG+SG4qo+wbTKpmDJegOSiDUeyJ8HMs1l0mB4VYuyluzTcAS9"
+    "6d50VySUD4YcapAes3+yfxq5XHeDUoI9hXuqwuIMQ7os2WVUoTd2yM6AV0DaF7JhNmyl7TadDSLIJhb3pW/IaqEyeHAlVfEySNFQ8km+oTSDJ2IRVJOLITGB"
+    "86nlGyqB+wicidISC0fQ/ZX7K1csFl4C59MG5wlLraXWOO/aLtDZbKlCwgFN3IJzhbSoyA83rSyZ3A9ndcg8Z55b51CmM10IaxO3+k6JLAfywtWqnKncC6cy"
+    "FB+Lj60zk7OJdxF8k7cg/h6I3zESueEaCvHDksHDEXSJLtEVCuFuiLFrxDoG/A+vMWKD7QbFMeYe3L5NXIPQK81HSIb8qzJ/w2UIf4bmD80fWuEM083LEJYm"
+    "rvWFOK2KS07I4QsE7oRw6FKhRhgK3/BEw1WwTV6DMDkQBtJxEiB1w/GupFvDEZSuSlddu13gwk8QcJDiiNNNdJMaIcfeHTp+pNdRDF711+1AuvXBltvb1tQu"
+    "A2ni3/NwOwAa2npsPRYMMGPr4LkRpHtL3bKv24U8Rma2lGji4exVUgHnkdEdSllSls24IRPOJDUk7JRutTwydko66XJsk6K7BcdWzdFxOp7PlQn6Z2pgRjPl"
+    "LCBNCtfCcGWCwsLQOaqX6s0HMJ1KbJCofAEJpKtUkB4P0uNUM5khnkB6q6Q+JtoXvxO/U1SU00hvakhvoiJUxKSvEwanU+O4uB7Z3l2TxLi2D6btMj1IFERG"
+    "pYucgmnxvnScfAlTJExXpiutKaQT6ZmYtFVlk/kj/uR0MBvUgKFABHow0D/ExgKYdjXtqicjhGM27YJdAwBCrH4gfLMjh2ktcCP45xvSGtMaybpk7sZ3gpS0"
+    "NY/WaPjL424wbW7a3N0soLOmiSTsnoBaQ6Z2DHuyR82mJHrDERSgAF3RLtwAe2oDVUn8SvxqbI9tN0g5iGOJiD5NdsB2KOBEYj7p4FhX4/TdieEIOuY65iKG"
+    "ch1s8z+CfUeIhJhN1t0g+5DAubQe2pu6A+v8gG2xaUkDexJsY2kboDdBe5e9C8W/4ZqaVXxPPd/NdxsrrhFfv5qPF/pNOjbAdQdEO/+5q2bTQPxa8ivCCG+c"
+    "fZyYwdXgWhqIr/gQHzJck+2ARIwvxxS0FXIFZXRYtgZcLVdLRbDdt9xIjaFi3xa3xRXn4kWw1Aw4YmhhLEPHHZBTckrq+JkvANkG442A7WQ73XxWZ9k2YtyC"
+    "2SpblWLP8HwYtw7YnUMLY9ww7oTs5+znuKK7NeLRtWAMKAU2oN3NqXHZrEYpr8Z3tcuQ5z3MyADISqzkYNh+LyMKEJaa1tiCbMAzwRqBTWeziyL1+QQn0UQX"
+    "LH8HSL3BQ7kpf76/EKY0UOEI8i7e5Qql8FxYPm5ArIZUQ6qxLLN3QgTTP6aHIJyyYfKGQBJMyk1ySqV1BSCDJLV25EUbXAFw7gZwTh+raQ8D+wAE+8A+UuYK"
+    "JNtuiZQgxhaNmOutdKfmp8z1S1YFDYTVoYBvPtkeE2MfYPRggon2xZaZYYfZr6teNOYcYP6WQLczMBC6nTpcQrhTwJAjdZ9Sf59r5pqVbhnvD920Bn2Pbppu"
+    "mtGFbBnq2/0muS8svAogVB3zW20EdFqpb6a+4BxK/ynvCx24XL/CDG1vXz9b21MnsTZRP1Gsts0m9COpFQYLdQrjswDt9kC7XY9SH7AHoN0g9dmUtYfdym4V"
+    "L3kWtBMbtBN1nbpOox2uDE7oLlPL+7EaFt0puLiASriZDs0yJfWnmzGrYlWKOsEzoEk0aBLUd9R3RvO3MDhJfYzj+wbqYTE0TQFVrWmiNFhaQFVKzRpK9S2N"
+    "lkalmS1SWfVHUJimWlOdBXk1pAZoul+jvCBN5IJsDzRKjdJFGGE1qRLjwtkcS47CejkC8qsB1j60MGRs3Amx37HfcV2VBrVCIMetkuOw0h+A94BpBhnIsfOm"
+    "9B0+8zHzcQc70yje/dgjC0AKWYCNw8bFz7KMQYuVBjAlQbyMmMSshZn1HLBdYY98YgOoA1XABfAetYF7EBeIC+o3P5C9Topl35vYDSCxW73f0zejb35ufn4U"
+    "8SlA1G3f9ihoTpgTAFGfexSvF/xJVpBKRIiIulndnJyhUPuuKcQYYoy6cOSgqiacIO/vJVDyfh28gnnGIiGGjIfpS/HNIXNohmxN0D/2iH0gxdhJ7iNrqyG3"
+    "2jI0Xvabo0u1pxmc1fWxMBp6DvphDSt3q+jZHvoGfUN4xDNG9TCUIUmRqYYdEOtHqpCGh03kwVjQJ6Kjxn3CIovEYIyZuI9nx9BjFP6UPwaeaCB8eAJPGPxv"
+    "liHB+E2yK0JLoKxnsjSuEXXQC1PvDJ0zA/4POjWioA/R0vSUsXpxPbKzwsyTfuim1XFrHfwL06oZHEsCPX/vcgDxAfgAsTqHbccB54EgE0F2FoEEAySIBOkB"
+    "TKhFHBJD931TtilbIVp+Tx9iA2TAoyX6rkIPvCO5tTB2lV3Qw1d4cjQDtNYN5XXwP1CNMwZbEuh/Nm4H0KAtqhGAWGhQGBQWRG3CkLruV4Ja8J/JCxoH+pwh"
+    "JLoCwH/ZRqlOybeBTjbR5jD7PQHafg7I0Z4b6qK6prEO7hryQM3vgiAWoMlQM1cz16L37WyayaXjnmhiPtBDUveUErqyDnV34QmgsVDXpmuzaFS36y6wBDNU"
+    "lMixw3TcpgEN5qrVUAeIjgv6kIqHzH8DDZldgEcJaTvaznoSbILW45XuzxCdPO9TKIN1X9QYuo9srZT7AL8Hd1ZE7BMp3YuHzZGGztHXpFsdU3B2CZxdnF3o"
+    "DtKj1tlAY+i2n/4y/aVyluW34MwVoV1LjFMbGSqcDT98Na5y2sHGs5x2dvp1K6d9BJzvzyGettptiaEbSO+itAi/Di0cEXstV3La2mHz4kNfhb2wVbNofbk0"
+    "og5XkR4349Nm4Ap89oh2v9C3xuJG57Vmvb3krfW2tO6ymRr8rGQvLFgZUs9Dl+AfqXQXvwRr7D49WU+GFQq9/9DC1mon273vWUJiLs4NcRFZPskGuheYXbEO"
+    "4gJL3cfqqVdh/heyIAta8yPTWYEd202og8fS3cMM7zXD3uJ1OAffZJgrc++hk57F9/X39Z/xSkmof+zhA8FmDjQHekGM2cGY7dlpH9NOsGtCjkpxLTLMPHvN"
+    "PLR/HU7DFwdTy+mdh/QUvvXV+jpDayRhDIzvDcZ34zstaoynxmzPpn56/tLjYjgHlFwlYWyRSh86CWu8UlrxkzAmh0oNpYY1BjOplMRZ2U1s9sbvbBgVAqOC"
+    "YqfjsDQY+ST5Scd8K8FKUOQpPwbD3mDYyUVyMfU28Au/CfXf5IDRXxpD00lWEYh48TjiOYZDl1YUekbEtXoG6QYdgTkU+uyInNQeOjwwO2zzPfShwJHS6hxa"
+    "sZm1HtcDR7JFLg4t+VNqQYxeS69FJHJ0Gr24Mduz9OKkdVhFMZWOmQobiwTSwkBa6J5OB2DchzRWugfTft84bZzuuPcP39+TmtEgNXPXcdcxUhVj6PncpeFk"
+    "THKb13tz/S9cxgPJvqYecuwb2gujBtSs0uEPR8goahR1beF7IV5cUUc7fhcxwYgH7PWQ2ku++pHcphfQm+tfPyCOlGoB2g09olQv3w2x2T4Vy9MhVrtCBTV2"
+    "Xly3K5/lPDjRgCLrhpgaiKliKv0FvY4VohJDYV8vqZdUwku+E8LVCO1aYoQjI0PThCOt1IH/fTKlaPtnes9+8tsu7PNOTsgH/09egAGFs22FVI2hLfDWU/w/"
+    "fDP4txFHtMeAvxsR+0RK/uywiVXEN9rqJ9y2SvCLpasJbUTaY+WqxDeC7x+6Aq6A5TvohMtaXiasPvRWFpBiJzeTDVViA5HJhDkxKAZzxBnEgycbKRW2ZA74"
+    "smQR2oA0h2JhvgF4U8BWs9VrHF6qls0GbLTBU5/jd4pCfIWHZQtWKcB1WCVaB898g0senhpa63tGe0Yr5uFrwZIbsIMls2RDo7YD4Rga5Vr6GAKRf0s8jIcQ"
+    "tIFaUBz8cA4JGlmjEbp6Wg2PZOkOuxYAVkXX/1nXObocvhJ08gY6mU7mIyV1NzoQbHTgY771YnnuSzsAoh3o9b2h9YyhMS3vG6BFoeDmWGpIDC2HO6SowJct"
+    "UBg6whdP4Sr1MyCs+llL9TGbkXGzM0dEfbb70wdDF2gCVaAo+MGxxC0ZwOHn3764RDZwrt/A4TO3Ysn80WMB4SP4SFwWCvE2NVTT7rN2Fq+c1vDMrN4zwapB"
+    "G+KR35oHauck7tUsZEPTrCAUEFQU8BEV0SK4aoHfIZWPtHDFVdxVUcXdfCFQIg38ZCWiRIwStp2IH6iES5mi58CFo4MPBspIZSTNg/OiVbpJDM3f49zn3Cca"
+    "8XngEwZKcGhh8M/xnUjJp+RjlcP33w5oT573IpSsGBbvsxiaA2cFhTP4bOD5EbFPpMTjhy0OOndnN7R3xwFcTZKJNFN3JkPSHz4T2L9O2pGOLyXbninPRC1O"
+    "sAkS5DW0MLxKY8hdapgqTWqdoY0NaEgbS9OhVQFtJbVeNG2gBYprqDWDT4NW6TvQwlolrVIBft9aABC1tEAzcnqeC5ljSaSvFJaLX6Zk0ZQaO8CulinzwxFi"
+    "GSzDtatmPkVr5J/3ZKX0SOlhyFuL+KqFKc1qnKdi4fYWJBzIb+W3NBGssJVvSgxN8pnBDCUf4xNBBm6Qt8hbkt/u6buRDmCTlz42beKdSD1A8mQen587JgNC"
+    "pbqLr2oGVUA8AfHIDWg86FqQZCmXzcaFbOZQzrVgMhjHS2PoiKwlgz0UKES8tl/za0XbHdVpVTre5SJwr7Q/oz3o2l3Zb/A9CCRvtP8USEZLVzS8xr5f1jAQ"
+    "s9JunnPGP3c6+J9URPfixub1WGot9FQeLBfahS7Nw+D98F3Q564HG4PX//CvGerRHaenTiKLbFQLJ+k44jon7Xj4ZKuDTQ+OSlf0qFB/zwlaPhdlnO4AoUMz"
+    "IpMEev7eTwKJpEiK1e626WIF3Z5b1dQxaHHp607bdFXt+Da92Da/cQSQddrOKbTyG62ftfKpY6/vs/alknPbbuU5D1R/hwn7GWpxTS2q+ybdAoI/WzVnMbTZ"
+    "DxaCBaW2801QsxHatcSozSOjSbU58guugWhxWDUmMXRDP7hG2x1T2hDUfNdkgy2JUvOWsp7MZwCqK+KIdvsU4mJE6c3hdAw7xL2pUhyRx9UdZ8ELrsNsmtD6"
+    "SvE0pRB4Q4m7k8Bav2a/FLvTOq2zWPr2I1p8j05DrzwrPFsZzD+0QtzUhO801JcOIrL2NCvdXyOh7gzUncpFSiLggZqQyq9U7/vP+88rpcjroU68VZ2o5JTM"
+    "raI6zBhZ5TmBbxVUJ2K78gj6HteZbz9q3QcrNfa4EMVAuUa5plOz960StVio1vfH/DGlDOQ1ENmBEhpaGNE87kaKrMgUDyRR4SwQM6VPpgTsI8rq5AmIvoFV"
+    "skr3RG85oAj1mwlWCJu0ciVF8pAGRfyqifAxPKXcyli2AWed2M431DzvXJKQI9bTbqdbh2ZyMvQN1dFgeDYHVl+rL62F76K1bImhdb7vV9+vygK+Fp4rN3h/"
+    "9/4uPafwDNSdZtsbT1fbhbx5bz7rkoZUPH4yBPehgbf1kUAr4VsCb6rnTZFAq3u+qURY75IxhlYNfMOGCOWdylfCnbHeYbQw7rpxhXl7uvFN0DPrqM/9siaO"
+    "wz34WjnM26DlsF6A7Cr5zeGIrEesR1yRFr4crv81SD/yVXyVcR2z3Ugq8Fgip1bdLzsW4GoLjCK33KWsHEauZBfDiFmP5VHsV7GUrfoII8uKrJjF7J1kNLMP"
+    "OR90jYGlkVk4cIVdYVoM79PW5ZIYWuR77/TeqcyzfCHMHyO0a4kxCyOjCbNAYL4Bi362AmlYB3GYCmOgste1ZptcCwDzY7PKjnmrpojPb9wKZG7VXyjdh5kJ"
+    "IDNhJlyqp5UtsmRa49FsJgmleTljy7rbr5k45PGu+dZKHa77DE9rEsQcaFjjKzvMweq7l5+zbh1t0RBDHPcaFlL4P3FNzPV4DI+RL7Gz4VelJ4anW27xHdPO"
+    "hdHzVvcqZrHyo3lwt/Xcs7mRztP5F7eSu9Xd+p6Ztlic2Apzp4YrACn6/BsvD9I/Bu426A2Z36TshfG7M9dpepqerrDONZUqLgByvdNudUzpbEndvxuSL7JY"
+    "aI7v+t31u6KpfDb06IBGDC2MPnjU93JOD2frtm+AqDz6bgLuh+bWodt5SzudCVybFRaLmfMbvwLCD2E80N67EV8yaqbOc5c/qT133zZgeDeE3kVcRTz2uVg2"
+    "k+2+Up1vo62WtAlcs7deS1sAtxWYuLJSY8WB1j/Q+mNPmg6zPdXe5M80aNqKmTXvBhUn4dOgdjSoHVCCklEPmUOnfcVrwyvwazGK/k2n+urNrDbCzvdBVwAm"
+    "S2rWooU6boQNsOHFbWScNk7fptO2AjBFB0ZpSN5+7cK3xQp1xLUwGPpqglGdccSgK9iulX238cyp5sN9ulJtPsEnBnyiKNJEGAvAI1LkaIJvTDYmK9HOJ4CL"
+    "Bi5EVmQNO2mMTheN+JAdOjccHxns44B9zD6mcdAPWfaCxlDU1/N6XrFH+FVgrRHazUuWHiO+Os3Sz1yCOKk093TQsiqNoSugxxTryy8HC0QcUf4EmBwR+0RK"
+    "Ojls0QQWz2zBEzZUz5LeqddU9ZlakVd9FmUttdphLmy4EuV96xuXa8i5NTknb2o6BmgJK7dbDI0eaPEOcShn4aMgNw7kxkcLI6dGRhNyilfKC+DeyfPOhBGr"
+    "tfIYjaERujcZypXw4ZDtULZlu5S5bo70SqkIJydF/jpl/KohvbAmvSAVVDoUqEkrPWIxFPHVJeoSJbXyIZAaIrRriZFWjYzOIN0pcZ+s+GbL0JcGSuub00EC"
+    "0fEM3gGBntcXhlcckoSCnw75Z/wzB8B/vhiT+FvS32J835NOed6KPqSTMN++Gbcm9/1thxpYArOb+RKhzbA+QMSZraR3QDOvIrqm6HjtCyhvnctPCIDfnEd5"
+    "FKtJjPMnmcZZpxXwN4BNpM1rCx6tejiXZfyTWvbSATGKefrWKm3hKy2Ap99U5WblZl9/b99almaBgRJja8YmNs+JQ3fzRcLPFRa5GYvgF55KRekeYkLe1DQB"
+    "KsRUhHKLTGsbwhWiUOcy6sQ78fIH3xVeg0pAVMKdPZAYfUUlWg/WwET8R1lbP1BW6O6JOMxTpsi7I4g0L4seqg4IXej6AVqMlq2o7PBcui50ZM/pGAOxzGih"
+    "sHGC4OmNryacaIB4nCnSWensJDzr7aXgj02ALUpiWBhKVIgmuYRi50H732CuGmjwWDWP4700AJ4etVLGl/F2r8VkNFmEvUfwj2XtuAhNcvxpn0pt0Y/yDyJL"
+    "nq3cmll/Ry8HT1dFoknMErvWHWSbC3P6j/xoGbvltNCH9UcTeEIKvzdoHYGHorEYt2cp6/DbaalWkB/nGXPhmRHwONwJW2ENzDUpMXNi8BCgx0Ce5ZogLfro"
+    "54Agja5vK9Zi0RUBvn9BZsJM32aomTDKd6AgXg/GcSoNQvHj2vjanJEj1qGoweaxYywuMwoe3BT8WCDiUKRO4GNzsacV7VreYzWm37U/foT+AzX/aYFjVAO/"
+    "PZuFHDQYqpPwsWimUDbBPWegDhbARBhMMqf7ZrgZGkF3C9UzyvAF5qqvzuMxaSIpHF0AHrdBg6dW8Lq94DeY2MSiMKGrfKN+diHuLtGnKwPTDGxiS4YlpoR4"
+    "TPwRcDNe105ch9cRj0Eq1TbEKA0Qj27g1kETTML+US1L2jjahBL6rf0m4PivXlbET8f3MLXyU+CLm8EX8IVHMPxbBn+DYn0bcEw4Daa/Vhd4ZfKVon7nlBDy"
+    "CqHv/NFB4U7JG66BEwdlxH9mbf0BiYc3hsyhZ8W2mA6+C9GWP/aiWRMEYs+NT2fXbNVExygdQuB1TIWVMnmAaqC3DNP/B5zieLs1s6nUSvHwjOFMuASGYbSb"
+    "AFSY9GgDuuSB07/hHQA2/RV2+PfAqfiSnb9YAGDnfy9gPnp07y90mumAm3BAUgf1wvKNuqSXA92wdl3qWlPrU8sTWB7wzw3dURgI3YsTah71WGdDPbIJOd4O"
+    "QG/tiO8ChTktswNgpY6YHIVqY5Dq1EvYGcccEFDFxHEJoTku0OyQ3oP3tj084BsegYp663GUPcKqK7Jq4HzzXyYxiIIEFgyBsbAd/oZDcQfeRt1oPjd4V17G"
+    "q/gEPocv4kv5HfxZ/kvPRxzb6er0dBwn7FQ6EafK+ZvztvNu73Dvu8JWeGp4WXh1xccVX166BAAORKAKHoP2PlS1HjPxZqiTC3VJLts1uQ6urxvlHnefun2p"
+    "r6ZHpcenJ4ub0OB7vGZCu8qYNF9Z3sVsO5xLx2DDy6LT4f3mLVhd8y3eYK+n95M31Cv0Er2oHetg+8Ltr2y/rdGxpWhLhk1B/KA+/YyCTSR8WHNv86H5HQyz"
+    "rpttY22xLbXlthw8yNhyW80kbnM92uoG0kot0NO6SWt1QCf1jG7XHbpRmzRH92q2btZczZP3UWniWp2wc9gzhCjiyCDT8t1PbzW11NOK1nSkD/3oz2BGM4HZ"
+    "zGEe87lOd+sW3aN9esCM4Cbu5T4e4Qle5hXetII43q/4lp/5hb9ZzkpWsY5t7OQIRznOCc6YBL8MdJf26Bqt1gat0UZd1GkzXGe4oMe1V2fNKJ3XLk3TdDNS"
+    "+3VK15vRmspFPaGZmqFZug5fa4F6oA2/n54gwkklniSSKaeIEkqJpgPd6EQXetFVW+jJVCYymSksoC9buN1S3yHv5jbu4p4b/nme5Bme5WPe4wM+5FH+YiH/"
+    "8B9L+V9bWcI+drGHvZxkBafx+1r27/9uwZ87CeV+IniISB4mjAeI4TFieZw0XiCBp0jhOdJ5kUSeJpvXyOJVcnmDHF6ngLfJ5y2q+IwKPqGY96nkU8p4lxq+"
+    "pI6v+YYGvqOJH2jke1rwIy35iTb8Sjv+oC2/8xvt+ZMeLKYz/9KdRfRmGQNYzSDWMpA1DGE9w9nEMDYylA2Mw2MsOxjDdmZxmOkcYBK7mckhprGfGRxkLse4"
+    "hlNcy/Wc5UbOcwPn2MoINjOeZjkVCmUqQ9nKUa7SlK48BSpaSVziMle4KiMrH/nKT/4KUIxiFa84JShRKUpVsrKUrwKVqFRlKleVqlWrOtWrQY3qpM7qqi7q"
+    "pu7qpd7qqQEaqmGq0XBVqL/6aaAGabD6qK+GqEkd1UNSpYo0QsUaqUf1mB7Uw3pED+moDumwjminmhEQjkFEFx9ShWI1xh+vAvFBG3aHMQU9/2LF1xYs32qz"
+    "UyHyY0IbnWno6lXCHMPMXSiu+QrMN1DQBLV9IPACxP123J8bYq5OYlgH/34X1kY7xGDqzZkQC2vBAKzacWEbTb0a1YYWLhJYzHCgtIiZWli0NspRZTnKo05Y"
+    "kCPDwp0zxEUAbPQNtG2xCQYKatkKthMZ1DgPvfNtozJBhewJTlVc+pTkIKZpQYXloQ1hiVqJmtSIlWxxKC7BjCtphWsK2aLSp0Q1kCysajCZyjZXhEWMBXsr"
+    "b3CqFTlrNmuCC60cOoi4TLaZGPgEBhXWVOcOdaqa7szKhMPXdm3UBHIx0TfNVPGo1YNiF7WqaGhoDvexxJiDIuWK+BRbQlFmkJvoWcTJIBvdt06zSgnipnEU"
+    "GAyJ1hRt1ErTUcNfVCZoXFGbYZaVrSdnWKhyaMuVGzk2cNb6B0T4B4S7qICA9Kj04EA3u4bBEcGB2cEuODgiODLE1/mmRCZFhrrGdU0PDQkIDYgPDQsoiirK"
+    "Sgr0d/5R/pF5ITnxYXkwwzZq3GDbpEsZSUdKmWAopRRomGXTMNmolCY2JOzAzRWjgth8hzD8VBbL6fIypZBCmqbJDI9WYpJKxGmFUb1YTSKUypiMKCLWTpOB"
+    "ymRmaqoqWmMfd1o3JdJaoasXawnHnhAzRNbbsZq11fUTEyNTRM8m40oTIdsco8mCdNMXZIf8sIAQkIebfipARESJklxyoSMPAGk6N4cIkxpFjtwdOkfW4tgc"
+    "IMTJ8oAsksuZriDzdcjliD2kHuYbW0ciD0o87IAsNdhRtxXunXeZhxFY37F4XhFhVGsYmYymENeG9OzFyBWS8H3CDAwcjShugBghkIaIFGVRRrAuc9bCcZQk"
+    "PoHEahwnAgAKMqYszZyyvgGYqoy3FNM0V9imryJmnpgVT2gDUBfLzrKMIsxcI7mOqZUo5xiQx02O+JBZaVBawAJmaM10gKjBr8HELMA1VE2lotN2fL7D/Jri"
+    "kbFLOd9554AuY9brglA7QOrR3HettsbwlmvvP5B9ZV+Yh+b+M/vwa6/40hl7c9cLW79PbfbrZ3D7zdrgc2QF+4oDE9jADNiAQt9tDRpbs+1ucNvp3IT/u+vL"
+    "Mg9tux+2esaEjarf3PV64WCr37ft7h4KgNIF8nzQ3CDqtQ67vm8hZxYxfY0Uvzp99Rhcn1R8InNRANrFmN68OB00wQ5UOIzPBJs3NBP0F1tDLLHy1mUpEjJc"
+    "3Quosc4h0klrxnLoPHx2MXKY0AQK8eXsQsIsUtLbzJDrHsNhO04JGI7DHDJBYQpObdw4zFZ2vT4/+Yi6iEu6WCw+YlNiONA4xWFuzKk8nUPUlGVaksfv406g"
+    "CEwaG+0QLS5bVMuL8lEPd6lowYpatr9cz5hzZNjx4NKezJxHPX2OvDOguWdTE92FpOmFZjGHGYIWEYH7ICZlrddLsgf51moGz6cLpCyci71C4fEkXT5deFsW"
+    "CiiAW+nY6QZvWWrkUyj7gtPgcOAiBlEuLOXBQMWmhxK5DU0kRQnJJFIEboLmBpqD6c6i1KT3HuTSHwtMW5hDbVwz35ORHl19wfMSzCZk/rvP5rvrwU0cHw/q"
+    "88UnHG7gJm7MDg/DwOhorHnrra26gZpyIyN1vUND0QZ2Emxll2sHVmMqR1aQuZW63qWoYD3B8SxzxZjDtsb4m4EmdJpgKTFckRnT98jzHyRdVwSNkCJue5l3"
+    "B9y790T0K7cveFC02pRW2BGaTZB+dbme86vXmbOAwD3mzOkHSBO4XFt5gAaXrsjMaV6XIwD32GFMn+xQustzBBRmEPzsOdoDADk0o9rADdJOy/rIhN+F5Ezx"
+    "Ca7S8ovNk4o/+zMBPM8SOURIL8gj7lj252u5f+NlKVBJ/kyBsM7mMV12wrdy4sXxG7LoFNnLGJj/cm6YBR/nouq1tx+JOLF0M+sim7nNKeaioTvvPu4KEqcE"
+    "7wV+I4NJkufsoSBIus7t2w3k7cFohF7aaURFzzRp8Bqan2Z/U9enxCNKlAg053yNpIXBSPUEmJo6VqPrm7yT9NOcOQb3qMCgVNZpRQdAgsBUSwSbOGaWz0Xs"
+    "Y6LUzGj6fvltr/Oza6yItCIuIZLGyqZ8j8ptjekCSg7KbgvHVWS5+ovy3m/cqZI1IXISnG/oMMZjVFy6wD1Wb6JVIQ8QUToVC1QJDzwyKCEzUPVEa8N6ni8u"
+    "H+Ms/BYgHI7VM917mLM3efFtTJ/Ia+DUY5Q7oIq2uPsvpUhc15rMStW9Oo6V/FrqkzVpQhYiJF24+whCptc1mhkfO4A0t8uchgki6jv5TbFoKJ1UNPYp8Jgz"
+    "UME1HRkOWP3As8PbPCvD6/ttPvII4tnx+vxkzFkO00CJ3ERd71jU1ghKX3a/fETpz30fgzXCUk3JTsYOXzpV34E0lgPy9qI0epszNwGEdwvTt/nSMQfuvrTO"
+    "Bhq80uHdQxSTS70L4N75rtdR0yxoQAgyME0wjN4kMhg6s6p8sfiIY4YYCA1QHCbb96u7YZx1YNVJOtlGwqDjgTFrGadzWxiH/zLX96PNhpcZa3gqdbdyzBCV"
+    "gGzg1ghxLSjD47WTj7QmUQwXIsPTsQmk7t1YQ8dav8qZ65sPy23cIlPvHQA6K9HDL0d0lJ5EI8whDrGN6KYwjCP4dgspYKR6Smr1dAIIcSRAlvDZuI+99/Kp"
+    "LcyhGuTM5hPNZpx6lS0pbhiaTdCzovEbVQnOZjQxES1AnyQLbFo7GkqqedQKMSUpnTN/+FBbGkjy8WCN0c7s5I42JdCc2VMaMm7ypIKlVIoQdVXFItvaIdVP"
+    "AT+SqJ6mTwNLckmt0UlVaK+0SEeKE/7pUs3ot7obv81DtDvULgwaW+xUEe35QJ2Ebgm6NgodQUjCO/fjnL3K+Umn2YrS6rgRpUkltlIA7p0vQX5lsuaOjUWd"
+    "LtwxORmzVaqWn6U/k/JIWmJzyJv+GIYxjpoROnR8tH10PWBal0ef+ugTXwNDpGYeLBN7ffK7Ou1OiOjGBkfwZEleCRoMmK8ERDhgclNF73dyufZgx4Q56Hid"
+    "5QKyGH2F9575fcNvU8njd1/XufMoAIqE5fjmAHgSusQp3M2JDtWQF7wIUKcuoU8m7xpkHohsN+HSUogFVOTlI/sR2d1jFkr4tGwW0/m8lD9RDTCRFBWgwmlx"
+    "QqCSY4tQ3Ze10aJGbRECfgrcRUxCpUdaBA6sdBMN7OBTTaFrPJ0/fJMMTcp5DgobMEMuqnB6lTcctmsXNXdUSvo0N+DfDOixvIGsTalDDc7uQCmq92la4f3J"
+    "IGVU38tqOnVzKjsnesNXbYd60kHWL1rSJKdldnVUUyc5ma7/rmDocAWQqQt2JwNV5yUXHHKDherw9BneSenMdmBglxn+hYy9czU/0D6v/Rt3OieZcSRULLru"
+    "uY3fuNN81dsLlPalw9kdIJWCJBze2GG7Y1nMxnub6eqFpqS3gJhe5Mw8gDtnHMzKK6cSyGCLjJ7lpRY6HAfjqUPmzP5pgYJYtAUH+RLO0Wyn+DcokTfnBswU"
+    "wilLk1zdWJVU+dOnI3UzO5eelsqa3t+vjeQmJqTR2MfGorUDh4fPKEtMXdh6sqbv+LjeEjK3AorNpSjziYQTWUwEUkiN7rAiq4e7kt38d1KgOhRc8BVfRvCV"
+    "hcViXz268DUGQQftfEJNnkjvzsflRFGndNx4yAp0RkqIoZss83bEmdsPy0KRwSsoNXqLEx2PirFj4uGPHrPGfZ+sUgYq8VOlhFxi12GY0rEcLBvvCIdtAxXr"
+    "+JeZkoqFZQS3m1KSLWFQnK52RofsH7qxpB5S5RXUQ90e8O42c9wmNTAQ6cae/v46Sy/Dcp1LohoqsJLJ58lVWO3GcZvV4mKkf+H51XZTsgzLFYtPf7SUrMBK"
+    "1MYJ53g5r/CygeX2Stvp09cllk7icXHsHR1dEdwcjku5pKXUBKPE3Gnc4t3cS5qlXBIyVj8E5dHU/D9ZXkjE1OxupH/n6VZMQpcwFCYO+pnsyQsTWH4+8QsT"
+    "U9NEORis0BpCidddDmXi98POMqxU/MLTJ1wOFaISKoTE2cUIuoitaEJXyfev1oFRkKyBYmVCgtXEUPNK/C0ceZD7leXZsmsMr914Ey4Gj656VS7/bxPnpdL6"
+    "0yXgwylHsbCFtxLLc02JDvbnz/S27AzkNyeU63wJVghqMWumRf/0DnrPqe6RQcOpLC3EjCELQbJoVX3Y/bPJWmggQmNjUxlJ1J9uWr2mmTdtbYmKBVp61R6x"
+    "FmfnnLygHLqDue1aT/VBVyRnpFqxEv4UxvQe7urGHghxN68FLRH/hJbezjqJQt0eolAZGqkLy0u5pBx+x2rIGkYYiY3dvXbjze27MAIN+VJwa2XLS7lEuhR/"
+    "hlNy6gJ5l54WP6ncBqY3Y/Jna/YyZ95TP4rsOLhrUas1c/s8ps/dIu/GGXDP3kxioSDZvfuV/jTYIYysYVEffnG/HMoerRagKw+8VHk4MxyEQOFWaIhmI4Zq"
+    "b40kMULd/hHMUNeGhw9JOsHgkXiL6/8ZQDseXEBf7N+/ez8tYhKn4PNdu/alX3Y3VYBJowqTQ5t55wEcmbGu3MTZeMrHSXQsIy2UxKTQeqDlhfqZW3cFXF65"
+    "z1aQCrL7YKjrUJpdkxUoCXhUBCWKhAl06xC3mnlq1zaHDblflIYd10/v3u7sMEFFUDbdZiMWbF3lZt800ky9nDLDYsfj0+HYuXJtGCUALOgSI0aohB5M7AD4"
+    "3IojcyUpPJ1MUYsNf1Hcws+3Fc2sLD4VtfrM/MqlY8fp6BUneZrIJHoksdCEv8GI1xfrI/CftRJS7cC2bw/HrrXgyfnyHRHoz4PYiATnoTA0vH0cT9kVRLe5"
+    "r/V1dyGy1oSS5Q0c1LHb/HNrqNH6LBHA6DgcDq5tYVQFzuf3UJ00eaJVQWarozfnB1O3IJow+KTdC0oQsFlCmrNInd/coD18N1WGrWLmcHiZ+7IomBkGs4fM"
+    "eaeAuXeShw0rkxBvGICFs3jLgk4cw21m/7J25Lh+fn5QonBbullzKwkj1879e/HaRk4cQF+cL2ejR/fC5+fK1IkVBYAt2KFiBN6WUXwN6r0Mp6xohtlnN5ih"
+    "2ZZ+fhdjmC9cvB1j23Q8RQyEugbOWCM48cDoi/XrI1ZsCJUwG94U7Vq7FuwPzSwOM9uYTh6fIR/ibTMQj34D8aDBifaUm2fC+a/5IJjnP6s35BfTRMweqqQa"
+    "9c9MbWGHRNldpDbtc9KdAlsAGM0PH/JJ2dFNPLrsQzwCwN9D8yKgQ2VqWp8UIFkEknEYbwkJPkYkePubvDQ/3ElLyKkUNOpcmIMmbzkRMXw8fVI8g1AjKVPw"
+    "sGLhkMelwYD0HEP+1KI1mdxJ97SNPKrSoJ4tWzbp+PX0cYgrkpYL0hZnyETtNAeHoahI5gJVihNwHVjCrHInguycNKGZXiltsnrkPBQCSxCBBCo02JBzjQMG"
+    "0muFcVCunU4OREG3YTwYhZxqMAqxgwzOXpDAxgLS/YG+BeRDUFTJwuixoO0XhPSYRLCk1LM7Gh5NV9BMmINmg+Zc1JpugMSZ0SkWKTPjPHrYTLQiBFMpBIJP"
+    "dUWpj/JnaBAEulxhVNufrIOmT54jNDWKowg+rJcR1lKFQ2Yfw8EHrlu3hrq2ZVEFBYDAUydeH292e4Gstx+OFcZ3PMihUTCzU1Wi89B84s28JriPhrqOpanO"
+    "Uv7HDlFRSTyOg+bCknloPryxicRD2tHlx12zCjzJjj2Cb/2Qz40cEj5yCSd03nZEWiglgJHqTdOr6ZF16BUqfM8rMrced0KdhWaD7HaHgnMkze4xC83sLaQ3"
+    "3UEwZTrS7gA0ieoQ7FuLmc5Zotavc0+1XseYcDHJpEvYQZZB5mi6UmaHayRtVqoUBFuM1ttH2r4uDQB6ypTfVQlx7thx4obZd7r2nLlhAi7cefLqbij31q1H"
+    "U6liHBZg07EX2fPsf2EtBY4DTlTy2uXJoC0SJSFNUD6vCoRT52efTpbMOLKZHGUwx/XTp49rvzDWdolrp07dBESHBtsJdBwMPPKZxI7rtzNZOMRuPW/mzpMn"
+    "TwyQwmIj48HlfPT49u2jF0NvPeTBD+XYNoMQxbb2WcNsMbdlu/nXR0w47lhGT86eZCMWAYxs1R3YoSMlOxJguuYS8TIHlzWdETrEiXSrmRv/SUNJipkUjb42"
+    "F83uQE9xulE43+Sch17l81PTHce380R6gLUVc66+iOy7Q0gAXcKcktNd93L0KubgQjoC3aeH9ep59UOvz60OOlL5yM763P18oCi3puH/nOpcKD71bOnJZ7aC"
+    "c68KzjUJRyve/h9EY2OD6H/w1/UKsTQzzvK2e2vMy7DwF1G1teHXU/6n5fhfnzlNhz+uNa2FwybjjZ8yrpeFfTavEgae35kwR7UUZ3X2ZIwN+FXKy6c19SW2"
+    "ocLmb8Yua+gQq2s7uhqW9S2qFuvKyprqqhdDgZ8oF5UONnWJpQNykSgOFZcMNFnrG8WaGrGpvrteFGtqGsV6a2PJ4FAx3Lte0RY+KgRNLU4erOr5ff746OSm"
+    "wnLfs6JcVDrY1CVmf/9s//NT7ZPKKu3NKc2VyqSydmWMKnZ1iilNXZ2iCn593ZHdl/qSXwwTnrtN3e8zx2Uauk1wmrPrbL3+/lw49GL3PVys+BUTLVZuACux"
+    "nfvFH+64mFdKJAnN35hhEnq+8QDZNIfV8dO048yEeMB4QNz8ux6grcY68y7F/sxNlyX6euohywsUxQvsA3eLssn1/T0gnISlzafN8THpicGGW70JEXQl4ZBd"
+    "BHM+93Rc92R8ePBT6Uz2Or69O6eE+m932Te9yZBMNaFN1j2l0dTTHO1t5mX1kzondGhkACb7P2ifny6keuRHgsn+99vnpQWjKo6AH0dF2vCe/u/qj1Qw2f+B"
+    "nKgKr9wVfAnVBqvUBFDKGEmj5VCDNiLVSxptNQ5aK0ka2oMSDGEnCAa1kOvnfSQD8hZ9mulf9GnmWPY5T/AZWQlXJA9YOlG5Hz3JJcveO7Rsgkcm3vvFIfHQ"
+    "f/eKMs+EpYffk7kLb+g6dTcKg/+nBMLJb601emOUoY2xGr11j2rVHpQXcIIvQ/cAmIQjh5mYxlCJVfU01xweSz9soSmTmSFLD4Pzo433HEh/ajIb1xtiNMUY"
+    "onE9a63WG6IMxZbWCN1PfXwd5W04RfACivICQeG8DYSTn9DVekOEtDsT9JxDZON2Q49xy5CZ5S0oy5mHgFom1KtNldOhyU6yJI+bVMX0Y/Ece6anyYbqK6Il"
+    "dKyrEYSgkcJQC2XSFqnpV2pyhUx3ix0zVdZqwMuXTAPuLJz+lJDn78XwNEIXlrTkp6H7fp63NqAtjlCUIRY10KxYinFlOMZxWFH52Y82mijaMg0oZXREp5XI"
+    "cfsGAmNQC84SkNZEIlqGDWs0EcZOaqWIjrITpRy9/s+GbbSFA/9vHRe/Ece3ghbEsdLxDbIv/nk1+1+/b77rUtLYlbL6pvbqDJiBWTgcQzksA2bEG9vA4MDZ"
+    "CzOe2jArbVIaE9FoJDoDZhA4Y0ExhsiAGWh+ZeLFqcdE6s9y8MOj1yIrfnx2dshonBV6dvDHqseugRbftQrjopuIghnZBeUKdlEEX6Qot02fXlB+k3mRGLjW"
+    "gSsyHYapUzkUYRQg/42OFxqWt19Zi0A7srbzSs0L1W/0Naz8ci3icCjWrvoK/D/73fHIbuVDb86b98lDO5SRd8dngwAUiqziSSgU+UTwtyxYE3K6aoKB20y6"
+    "F8waOp+Bk/kuXzDaUu0fDCVm/oCFOSNPeUlt+S1FGmXxZ+CTSyb50HZ90bv+map/KpjDv9ncKiMEB4URosDb7ao/l2UtyQ6QghPLKz23OH3xfpnC6gzY93yQ"
+    "ULhyFnuzA6TbSSsWbFycvvjtRKZz8SpFQsjNyMGylzyQstWBOJfkYghwyKxegZybkYBJeCpl5dy5hGhjfTUt0dNSTUu7q5RmqRGKZktNFEeMEBQH1DImrjFI"
+    "9AhjiMQ1TLSrLjUI5ZTZjHIMcZDgWNRMlS6DqcGuOvD6JROfeWH67A5+5sieYt5vvKkysbZFOh2tafFZvTZi7tyUladgEiYy5pJeQeEykxwxQpCcuZTFT16g"
+    "UGZtMJnrWFYfl4xk9hvXm2aU/jZGwTMOT5+pLL78yX1WT6LE1f6kfgfFly6vL+XclNNNq5ZSnyoJp5umnW7wr2IMykYTameoqer2cKjJSQi2YisSgi3XpTUy"
+    "2CnMyGg1prVhYtiUog11Ucnr9r3ncUt4AyRwCcuGFMZO/t0hOYZffUynTx+h9JGYjt673hGqusJA01Zc/1stnGzt9uQxCpriCJzm6OwJoLsbucx782LqxFRa"
+    "0umyNegiUsALIMkDhPRclz03/s9odPkLP+VonCNwgqOzFw/6itVOA41aCf3+bjjZ2uYJYhZGqJFXCZ0p++8GBY3t4/eOnxJPRWmvXTgtns6dlh39WPz4ODg1"
+    "Kt5dWJfPp9RkzMDcHBuobpW6peqWAOvmsBmzE5UWOwx45fJGkhMSUZ+giHcb4SQcS8yR0y6e81XXhTrhcpSgjGaKoyQQEJ9df5uY/vbDIqDH1VbLpbhfHj8O"
+    "LfFm54hLlog52V7gH/WtI6wMfv8XIjWpuq+jDkST8GDjyU8aHprwaG7i5G9Nv4O+kjJFHqf+/mFxDrm0YvHdIqgZZweXPox8F8cgbibjSvGEwmINS5wvzCtW"
+    "FOrNLuqM7+zS57MWfbb0nHB22WdZWWNLz4EwAq8j9IMP7E78OCqShvf0lShGGc0ER0mQDBxSNFKjd81JTBScwF5PVNHo77OP1ktRdOdulKapvRRNM2Y9EkOD"
+    "ogeaqh5sumvO6ywj3oNPwI0xVnyEYFgM/ZSzxAjOWMGojHVV2G7YXQE2v2A/SJ+1sSCfdQXsIx/UIljuQndp4LhDMOcXbJyVDvYXZDtzMeQGguUuDgdZ4Yf+"
+    "3+pCwovlRbxqtEPvUBSsvnhz9DSpqvJozKxvaCb7/yylBmKKYktNNHoeSXOg4tbP4ecHTsqZ+OlRkulem9UXWxKtbhbPH/DGnwPfQ0jEWNuQUOKmLKrSCZ3B"
+    "+ubIEriAJqyW0v70YXzhJLO4dKYDhmlVocEiX/bVZdtUz/RygbdHPBLijtpOwMr/ChDd58jSNRdsU0PTPQ7BGauIg8ta+uSY9UxesXCmdr5MiooW6kVMW+gq"
+    "VwL6Tz1wQySqpxnRjHG8xWKlcVV5oZngDJb/TSaatmSC82hZOOi8x3PPskflFrC8rNzBsUfFo0fh0ffE91gSGxGB/wfHZkfnD2XlDo49Gv3odjVVHoU1R6ua"
+    "HkpPvsL1yi6lG3uhLNrRXi1BiSCtJjNlJSQoVXe1gy4xrTJzZ05KWlpqvK0tLkGJwmkLitHUW5cS3to1gPcQ+PFBRXig41RWCZW1u7ej6kEFWBFUeIybFPFZ"
+    "s9YrsE0V2CbF+u2flOZNzipFjWUFejA3t8+BrwDaZxY+MKWx+dbGi6a8i40ttyYemPr0gsae0caXBfN3g72j4N5RzzsvpdWu8cWeIMknPH2+6hnXAIS6AZW4"
+    "B5YOcCLofsGUNjyvMGehYYmWu6gxfFj47J70Iikvb5WmLr9u4Ys3ZS7IyhvNnVo09agaKB/Tf632qL/W679We9Rfm7J12Z5sXXa2LtuTrQNSckTE3hvgoalE"
+    "S9HPmuD7vQMEx+MExxEDoDV5q+geAq1JfzRwr3sIzN9+rejsPHZ2YMbEu3t38Nc8w5uHLVf/xl9IjwJnbg+YtqFvoFpqYAutTquynpX64ut6I22BogpnRVF7"
+    "ACyRWRvUWNAC/W4ct5aXWVA3z0KxErc5TGYBI3Cb1QwJU1Wt1ppYEa3UFpaXKz0zd/uLiytQ0hJrNgGYDB6Rp3rShPnvt/cng0cUqZ50Yd4H7UDvz1Ah5SA6"
+    "6d3+JBx6fuLWlE2elRVASh5LwqGvhsCTtscuZ8XX1z79T07Oe6c7a+MTr4GU+TxepdOGyW9ojVSlJ3g/T1TpNRL9DakNQx3B+/b8qfC8rPym4FJ0AHFfKvhG"
+    "+TKFgJMLnuEn6qTWjth1eB3lebTk8t4OmASfbR/ekoTbrm6D2xzvASblmn+kZ0QY6R7xJcEP24fvTnp3du/kd3bv9O5UXwX/rVx1OgmHvhqCydOrgJSEqr1M"
+    "3GCM0pQxFjcwe7w7UEHAMEFAd4AtQ8PiF6oEEzcYozRljMUNzHJvLSoIGCYIaC2gk35VQdXyupAu1FAbzi8vMGzTaw1bDQVFUtKfBFZPxsLXJqbPy1FhQtDP"
+    "9/NBvzC8a036y6DK1khG3Jj8UXm//FE5BgxJj2qfyqPC7AFfWX9ZwGcfrtlX84kdQ44o+pHDCAbUMiaq0Um0ndFFohqGkbTaCA0JgkVRiiEGPxY/XkNQLIoS"
+    "LAEprSRpQZ6Mjmq1EgUJkrWgFEus+Vj8eNB2NSyksX6X2khUS7OSRjePRr8CJA1o3d7qptz9///k8AbL/DERg/n4K4Xm408YwUaZq7IudNTt9iV9qHtLZai2"
+    "3APrQp0hWOd2KS8aO40XlX83JjAfIOk5joSdNESq9fRHSWjs3mbo37Q5fbPJyqMWtgykjYq84T39gpyLwSKjRXZlKt7WHrepAwyvi43WShEtVY7iLLXpl00U"
+    "wRKhX7opnEHRxT6hgFJW3d5Ze2Pjhp0rhuGw1ydBesZbU1w0G4y1xT2sJhrR0W4LztEeGucsFtzKrJ/eQEJ+qIg4uVKXlZrM+znUXiPCQ+WHS2xInq3kcPlI"
+    "4SS5/C/lCFiPbBc1bwdHGBOBR5F79vZrRUBeA5wTMhuuDcY/D/qG0avfbn0obRyU51aDjL4FbVOD0R8NPzl/0sV/rGib3JcFa64bbzhvGGuvg9kTg622u6LL"
+    "XytWa1oU+S7dQHlv8d/yBfSeHG3+vsro8Ra3W4v65CpWrflvXzqfTtKErSlQBSSkQpWtFpa9/04XUqHKVsOM9y+DagR+Kp38pAGsSNE/HTf7M4rlZSA8QdeD"
+    "wLefSf88pWJpk6BBgRMZLHvz7pySkhm72TcGkWCgKCWR2pQWS682R+PGrNRNqXuYAJAQ+PlXn0ME/vjVj0BCjiHw7a/eBv9fGXd/4x6/AtJGx2ItTdL+SGtj"
+    "dMwzFmtpjOyXWppiY64bhyw0i+/HaW4zSnH4fpxiUXBk/FdqorwOtNdW3QZv01kteOGFMzMgMmhvF4GXr16Gl4dT+D/p+UT4pPsTH7IYDfEmu5N8sjvpTS4Y"
+    "UolmiKCnNI7AS2cijWGvpykSPu09o28tKmrVnwHDl4c9X1zqxx7Y5+3f4/2ARvyXiirrw15vfbhSVVZkOF9Sct5QVDQH8SPAGshY8H5aWs3CcUwI+rlCbpi6"
+    "XVuRmgmg0ESHyhdy4VNPIb7xreO2cVwI+vl8PugXNs/ZOucNOy7fLs+Xb5fjC+9ILNphpxhfmV9vnfus59l8w/z1m9QRz5PF1i+7bmpgiXwp9/MY1PSXPBwd"
+    "nt6RihZHOAADtzhu8SRS6h0oaTQuNEKVAfz7aim0gHUyzhdx+kK/+hDftyGHSwzz9sqw6wtnZcTGIefUX6jPIYr96i/U+wE2/NYP1gDlbayKfI/AVwbWvdyQ"
+    "te/hfdrdKuVucH3UpyCsDD4dxSijmeCopdAiOaQADFxwXPAk5kBRfZ7B7KqUUZJWK9EHaG3ESBlnRKcLUyOUToroyHKUYKm83/IokiV//20ZSbDq582TBP+N"
+    "jj2jCPc1992yegkAmtaHGrqbq55RjAGlbN7lKmlDLK5nnJjgxClccGLrfYT+sCglaxFYtAgsykoBUHwBf35f7bnBFUNnRBAOf/DdsE5S4QxnoYQyEqbQ5lit"
+    "jmVijrwKBD1gd40+7BLBYhkTd9v8jQ3iVitOsGUWPcGyhAOO3Z0vboDPPDa1tqcjpieNkRo9OHLKvmPxHfH8J/N/ug+eAwWyyo4qmQva/zORBEuUEQRL5B16"
+    "GqbvWysWpP6S9bDabiBDIN5aU1bd0Q5UMn65pTTBm3ISHz2A1L7q0Crp7AIsaFLX8Xxpot7CuymXn+ddfopy+Xne5QcPp2+Z2wyfeDH0zzqglLHxYkMQpfmI"
+    "Ux4rHlOzBSVfGo1fleQXsxtiRW55mcRU9i6vdeM8YVAWceeixW6krJI0a7xVSpKsUmq8ZrIsJOZHizeorIVGngSPvurQlq+goax67h5uVJSXJSSxt1+58dQW"
+    "5qGV+VfG3u3oRv7bmdZCQ4GrHAUfb8/qWFPQSkL2stl7EcNszGpB9ZZUjB1lTPlP/lMUUFv0VjOaxN7DZb/PZq9hh+tys8+j09aVVTStxahGrWagROv1bB6J"
+    "LqbTxXRVsD5RHq9PFEfcas6VBHTsIHnE1O3i1d/Jid2PDEkqR3CFeHy784nG+QTQt+N2okh8bLvhOGw8ltQ8tHRFjurBlRSF4+97pem/CUkKoYpsiQi3kMkW"
+    "ergCqveLP49z24LidAqhMEmx5r9Z3jEFBOQWN/IOgtyJ5N4CHx2yyjc0yYFgD/cxi/WYi4yyWKPczr046I5/o0cqmHuYjKMMIuMog7mHCSYIpGGygTxMCu0l"
+    "G8i9215mPfLrFCwYI7asca8htsQ8owRSKIGUcPo4hRJEAb+dbiQ2o8TmRnUZXUSlauhEuppKE9HBw9tnxGiKQalMMWCNjkZDqTS+QKsQ4nZZnUv1gBJIoQTm"
+    "UDGj21gqjstHFTFZdskGF55pOqZMSNEO0pRL82/agl+kOp1UptNKZVqtTKrVgTN5RpHMckWKPkOYvwQYsiLotqwIw+jeb3XaEytDC7ILQleesOn+bhk1ZEfQ"
+    "bdkR8oBfmHHfopyTcotRJLec9CxL90tf5rkMMjg+B1bE9i3Hqjg+A8fXzvEZOD4HVsT2LceqOD4Dx9fO8cX6t7N97SDFQ5L0FJAkPaDXQ5L0FJAkPeDr+i2s"
+    "A3d2nFmefLDZ8xbJMZNnlzRaz1jEjfm2GVBXn4MuzrOJGy1nrJLGPPuMI5e02ZN8cPmZHQfugEcepR0RpLAJnZx8rApWYfkcQidHYLIjymVwmZBCIXTOQZNS"
+    "0Xkag2UOSuikUITLILB74DIhhULonIMaLJp5aFLqHJTQSaEIl8FlSjsiMHmEVi1a1cAWpAwPbnt6foX7Fu6DYIfn3zF/7QFeJkTRTliZsA8CFsyGQFlsHjeD"
+    "hH6jy3/vFsTeb5JDq7z8FCDhPv5y70femBqdct/5/s6Ptk0W8Iu8MX3zB9dR1IYOB7mRyOXGVOmt7+/+CHZEvjMXGg1U9i54gBfhAQ9CXsYHZvUu2LGzaGfA"
+    "DhDNhIfgbngIgsVMOAwLAAiwqm+8wRr3K+Q14hr+gb2HmY8CmI8CyVE9mLHXd8LOBlyXOFwZuwW2SN/Wg2rWQcM5eC7WP/ksXV0B2afTX0h+uzbgfZZv5jq8"
+    "PjrjGv5hjNY/CfJWB/8If+RXaJKY99SKnwkNbOZNuGgeqziCUsn3tvKFejaCRqscKoaDQa1M8DYApaeRv/IVcEXlFfBMD94D9J6eJhi5MBIeP4jkN1v7qvWg"
+    "KVPlPXjPJP65KoPja8K2sH0nsWFOL55/XN38r0wsS7aLt7C2ieYv2433jjkzalnKYt3gzv21tUG4fwFa90AESjA5Z5DLGeBwBjjcQbaAM8DlDHI4gxzuwMRL"
+    "iEAw19NdB7tKDy2CWM0xvObYKthdemgp1Hu6QaIoy7vW0JXW8KuBmdZQY9iP7jc9y7vOcCSt4benl03Ae5ujWKXkwfNTsA+K26Yrt3sHNEaRqeIKB/0WYf5K"
+    "MKyOottWR0mQyY3ZjbXav2j0veQE5IlXUirqUiok/83lXjnv5mALmMf1DYux6naob8De+wp6sL4tlf5k2qI88sin/jr24Cv6B/Nvma3pY/DJZDM0Lz3I4Zsc"
+    "0mR7fD7hILtVXzvvpCIdIXwS9Bmb8+VqCTJQ0NuKA9mC9j3TZHCDOn2b7MFYXAup3k2qL2rJeUbpMJmayOH09SbTBsrTuTTyuIR3JaMrtQkFFVKTqUKWsFyX"
+    "GJOXEbfNiR8XY0aTFktLSTJYjRrVfLavFmuktWbDI7qaRhXRiVpo/eA1G+VOs5QTR+n1uOybZvumA32sltakLmfxrk/ItEKkxae6WOjzHjBw1QA6/Q1DfX6O"
+    "VhUp7HSHKXzeyzBgvQz74Pk/YR9E7482+paJiuMEzGnHmVHjf5kTOjzEZzy+3bl6FFYManKYK7RHRXKEo6midbkZU+a3HlC6bFk3ZMB7U/A+TNzqDwh2I+HS"
+    "UZhTCKC9cBraCwF0Ho7WJ8yHpx7tUROdvWO4bCcvoLYpIOzLb+adAXu6YQ0Ug2nIgBidCOusjxgSx53mzX6432YzoBab483glLc182nmFtUWwxbVdt0Sc14y"
+    "70BA1Nra8BQhtJeZF32oajW0Kp7/j8XDUqhXrVKzm+5k/fL6oSYzM68qPKLKY7e/sGX8RohghP3ucPyQleXJC9fMZGTcttle/x4R4f/abgca7mEqglAPc7mn"
+    "BAgiOAWCvBvz/Nzlsxy4qDdz/pEbwmOCy8sy/DapNtr8istAOi4MGPmj4Vawi628Ist/42d+b8XePh79tNK06Nw8gVRj6AMaa2xNXjqW7kzH0nlW2f8uqvNi"
+    "4jMrcYdeFadKMmp4H2MfOz/GPuZp9MbEOL3KgVfGZ+bFgKp9EEIHhDDlf9pCsewtdaIst1Cs3ex4BV/ta9us0OoUCq1OsRmYnXVEHlmgvnovHlFIbAXRWm1B"
+    "tMS+oECMKeMS/pBFqG9dDtbGCljJnMY6eCsWlkOgXGQeN/9vh3ncTKsPfDaa1yboexga+mXfFkHes9FA8Cb/6kV48Wr21Yvw4lWw7112a2vrFtaW1rY2dlvb"
+    "llZJ6xZQjJjbzA8eqJx1g1fv7y6w74HHYO8UPAZBvTJoW7ImaFty0aPTQe2oFhp6Nto75uwd+zCAg7ToMBFiil/4OMpgGPjiIstPyhcDBoDOGJRGQwJXYRj7"
+    "kxi6jmpwGBIMRuWhQvL+dgNDtzfUw9sPgTXj1Gb7ic3p1bNWXItSfLaxbhbIOf0Ud6riUbVGgaqcuLPQVVEgRMN01rmz1jqXBHSBxT8+SfnxiXOuxmzUYBqz"
+    "UaMxGzWYxmxU6zEtpsMwHaYdt2rMRg2mMRs1GrNxbap12NdnUTAAC2MB4N/6RNX6ZEkMZZiG04co5F4aTuvVifZKcMleUfRaInGvQNwiwSUtYkELkdjSIKEc"
+    "oOH0/RTKEB2nDWe+F4cmyjAZmhgX/68Mk/27ljZIw2iDNNogDaMNgjf+JNXCgIMjfQdcrN8Yv7r6D9g+TQqgRZP8wTesjtv7dzcTLtUFpsCUwLrLhJL373bc"
+    "cr1GXiGAT2D86uo/YBuUBSxUkfxxf1I0LeDgSN8BF1jCeo28Qtwdt/fvbiZcblqaAlOWbrxEKHn/bsctIBBlt0LYmp0Dva0wO8cLoTcnG7Z6IRCIZDKZXCYH"
+    "+tOORoN+Q7YdR5vWJNlTPQkJntRjxjgaGzkYi+nTUtek6tOw2IORn4URkuYpuJbkSDlevKLc7nTX5RnMc6OiiqTVwoooXoNwjbABvCTYcrMsjTJ5coxrgmrk"
+    "xEYbISJPsEctM8tw+ttnI6gb7RSyKerT7wzv5NeMrGwvVmeaCvOtrO+ytt78+jWzkfcdmDk96SjPS4WW8lwH/AD/AH4AaHvk2Ui8vrFg/WN+uOJCJCeG/FaQ"
+    "flFGdoLClO70o+59R5ZSnpkfbq20EtCCyo2R4RIvwoh5khNkWJzuSExItqr8Lk0dl6R58OWLbY9uvcdmn0FMix/d3MxCukhA4EmtU2oqkncmayrqlKmWWqWm"
+    "InlnsqaiVpkqUuXEiByKnQqRPUeoUuUIRXbFToXIkROD2uP1aukGqV4dH69TSzEqoFABdQMVUCmAikl1aiDwpNYpNRXJO5M1FXXKVEutUlORXMBzWq1ykVez"
+    "O1G7+52cvP+UEOXk18m/iY39Ri5vvSCnPKdQnlPkoK5W7hTPFTvl75ZDZomlhU53WxglaeVxL4LDpAsyHvLopRJGGe9BBpXDC34BBJd1NiuG2aw6fboVw9Kt"
+    "enFUMF8QHMWbI+DPATOeHrwHzFxuwBtyhA14A5jxrD4Oj7/CXx2Hx1eDoGJHx6iZ+1VFEnISOcnBvmfuNyA0fzXrsPfNsvYk4FrPj9kfZZtl6KQH3WX/UTDV"
+    "wNXx5sWBpuJvNfS56bYlhsX8vshG3ncC1ndZA2mB8Ks9IVydy3SSEH+M5iuO1g2fQZBt1+ENnbCzHmjH2Wn4G8cJMJml9u6qjhPgDZB7bEsbN0ETKm8FYk22"
+    "ZEzpsTnNpp6WB9ZbVqUROFLvr8N1IL7NocN127HM1uG2WqetsnxoUZ5z2/bS3KHAdDC3u30EjrxJWyduL2VHnuw1OmFneyfsfHMdne/+7W6+hJnczX+/+3lG"
+    "OHJq/mD+nNEOgJ5CmUzD4rXepp/NoTqLzHlwDEd2Rv1T20Tw/8kvQ9cEM1oY+aM13zpi42ZjIGUUROVE07jM6F9/hD/+mv07KBqsX1cL2wOZsHT9NGpmTPmx"
+    "IJntpHPsqNxpsfTD4EyYlnF/To8MXeaS21m/PXApxMA0XAqBYda4oXQ9MJQ2NX9MXH/18sAgy92czQAwl1GnK+YuBTCbAXhOEhfyoTthoQvysVB9k0y486Ad"
+    "MNPefbLDWparuRhy1Va1lQudrmZHScExp8lwek/3Qfiw9JACeib99R3wUYMK1gz8mZWb6ojpBPr7bMzEO4pT6ZC6evu4Do/OgNgd+MSReS8L/Qpfzps4ml00"
+    "7iy6hBeN4xkfwSR3MtLtam7vW3fU4Wr+ZOzwch1qKxAvJenhm/kJ/jQ6s2OPXI6GTbmaIQy6qPogmG6NHcBlVeMZWgfXStZK+ydB3Dgbc4x8BjDnF6Ls/Zn9"
+    "k2Bd7RtcaDvbwY2Zx9abM6Sr3JzJLAQ3cZtkQnAjJr1jdMb1ivuqiiu135gBeYUFvEZB3FLJB6b+STADmbANXoR4jbmnfCZ86PgYXOM2GPVz+Z6Fgq50f/ax"
+    "g36VM5yqnbTbKp22WlyXU1YzFJhbun2bMw/U22WTU6QcnU/Mz0ebo2JoidK5bXuJciikzFbrjP+w2lbltNVWDBEFjo8+svOHAj2Na/G1YI534+VqsoHyPWMv"
+    "MRsWhF67eiqXWOR3xERKd6dMaxpXmr+cEOspX59jQ0h6hVT6yDarNrOtYVpcWisX5EeY3rCtB/bPh/ZqV5GXaTdnXLD8xozk0hsogaWzWF9oFzyvboPvDj7s"
+    "BVm6E3kg+OAZsTvKk40X7PRHNX7+j1ZRFH2RXfTFVR0/BITxMeEZ7R7LaAftGSeAKu0s9Vi2RJWWCI9jwR09l7u5ehwUOznxrOgeq78P0DQM1t9nEbo2Yl3L"
+    "iTb49WwQJKa3u5pdr7mv6wA7BNb+8kbpUKUB3q0p562pW1NOX5ulW1EhEr3tbz+e/GnYXgzdFwbSWfs+45x54O6cnSe6JrgTkadux90cA6vUaRrogTHuZl3X"
+    "N9xvIqvKr4RJZPaCkM8uhBO5XIV8ZIIYMjEij+JyyaSuJ8TQBirPwUswJCu55PldT0JCJsbkUQg3Sj4yERJ0b1c/d9XZl6Dl6w3rSF7yJZxBIKHrRtd88oV4"
+    "19UYH4o3uuYT4jsPYgVx+0sumXTuSQjZTEYIby8l5Mk5Epn72Mln28uyAs0HEBDbUyW8ffkYtyzSw6/hfRNlGP/BoqJB/9svqVPfKilj4embqA4nhO/Gexb/"
+    "m/IfBsXPohpalJXUiBKGyqGKRtAkdgy/tUVQSWFkhc8Lgg8YSRywSo59GTUWcXK03CTMismON5miJdyJzLHuz4PDjs+TifxCcM0CkyBTnKkz5Quw1C/OiuR/"
+    "cu0yyDr79Sqkf9e9oH2URka4CvnYflC65rsnGI0JPAeP6iURn3TtS0IhIkZUcJG54Rc+CwmY/z0yEp0c+S/TPCIYZH3PDY79vDMolHswaQrUoXdb1Bgh2+fA"
+    "8qQn16T9XQ/9e4cd2ePLs+9ddBy+XD2+rZdEutO5bpw9BV9CsPc9OpMezqLTWeF05t9iXSD4mdkx8zbVeZ0eL/i/TS5vUZUXJG3yeHPrvAHrXQZDXMJpR/Bp"
+    "sHpTizfD6y1Ot1gtYPamd092SYsXCP6TnGXFjJFveFFLIo1YlhUICuSYWiLB1PLl9bNTAY02i0qdRaMBUPt+uH3fysBFICgcC18WyJMmLp5+jTMLeA+YUTMg"
+    "/1xjnWxsmgTDU/ltrvK2P5XYIkA+LdrB9KCrsUwbnb5Ynk63gaBt/EXbIh1/cQpiMX+xod8KfnAbLpXwF6cedJW7mOt/T3coW7gw/a8mL7QdI7eHcggA5s8u"
+    "Dh8alQH/Ev/CRsu/FN0qsRyyS17UqJjdqHSef4lcJAfrpXbeUEGMRmVE/1L/Ev9C/6JGy3/T3RBZofqzKDWqmKsXqcRIvciPmT+/OB9iofAvovHz54t8IUvr"
+    "SlSyXK8gOX5A8bahUfqR/SuI3X6z1oAPjUWNl6ImslT451CnYpKpmBSUf5J/kpgUCCV/p7+bkpjBLWb44p8hZun9s8Qs92KWqVhAdKjLeSHuITeH6A7D3+3v"
+    "9nf7u/3dojvL/d3icD5xlMvio1TUjThOL47zXRyXJfKkAbFlh0ZJFv8E/6hGMU/FVOGfrKdAntcotkyjRKFRAsjR8opGsSXEJJWYCP8E/6gcjkYxD+VUefOA"
+    "pBD8E/zTIDohYpoF7Di2RAl8IGxbyXsWRetAjWKrikkqMQH+UTl2jWLe+6fKKXL2gOhk1CUUjv6QlwkRG/oX9iRaeCXEeJWRnm9y6LjnVcnKX8Q/047DqhKl"
+    "85ZsjHJAosVATDemSRW9SfL3il6I3sSI3mTQQYxTiamQU+QrjWJr7p+YD73UOxt4bwgVqFGi6p9Ql/5ZvBeIGPDeP+Af8A/4B/wD/gFK/smUxLd84geXxT+o"
+    "qBsxVy/m5j0VmN/kNpt0kAgayRxHwCaIBcc1Mk7hxHZqVdLFOq87KwIZDBInzg1AjpTbyHGyDbpv6MQIa33kWk7VK2mi5SpOE+Ta8ih5kuyqi22sr3DcEgVD"
+    "gOT6RpKAaMOAmZgHSRLhojBhXljoH+zQiFAHifB+fQJuQFEViyoeJk5regRJOGzB7CUQDzcfw2rDWxtEHJ6l43DqSv3+UW1tOA/SCIjE2aF/V8OJ6N+kQyQO"
+    "C32XJg/LAhYsLVR493s2HejnLWPBteztw0LRBvI+eWzPCaF9/C6JeE99wIjQV30EZ/uI4DsFGs+TEOc95I7gIKj3vKE61Gu4x6fqTraQ9Ez3Sb4HfJ+ZvC/h"
+    "56Pt+Ugn8sjE6NAjUTfae8DYsP3zDTs6ccQFwtyEurFXExOD45lCEym0DfGJt8QUH88ifbKaT/bcZSK/ADPBiZN/orbJoY+agcFTBvNEsPkJ0OdmROoJuEGa"
+    "iD2dDwMnfvfa6N+9bMIID8Ia6CDinAsSybYkjoB6QXuuTX8Qus75ogd5hYxRrz+QRD8FoIdKLob+gA7wB7e1+UOHFfy3csSip9AKPYBIRs4HoPcSkd5j+J5s"
+    "1tvNS3S/Pv7ld/ut1NyYt7duNfv/buhw4Oan4lnVX20+s+7NC4jJFxU/BCInDK6fBWV7Vv/2NA4WgiH8b+N00JY3B2H69PSgs5oxOSHM0xfLln2Z0Ye66Wk8"
+    "l8Q8yMyCLv/PN0D4qUj/ZOHLLpZFpTK5JaOVHrmQutZiMDRAzN1bX3axLDEhM1SVoHhWF26Qi3xQlxIFmafqLF+QfDCKG70qz8vA18Ew8yjcCKpobHzgQDa6"
+    "CcaETIwdlA6Swo3F5IP2pg6QjMX0GOpBrlefAxmqb45UkC0TDgqeKaIPTaYXBqBmobKYfZ2GbEgOMWGDRBa0sC3HRBFFTKLnvDUSGiSnuBwTssKZyBOzU1TV"
+    "avQc0ngUBsmGfMPJdNyY0kncjyGxyhyknxuzDMVkEj1HYUbhKQRE6DtldecGVSUffAodKrviJUqP9Ar5JnIjpCI0FnoXX8Kmb62sgKx3yUHuArrgX0N17AsV"
+    "ETFU6CNBE44cBkAFoPWhwrR6AXJBBv9KMjmQZMSoWu41gf+LckwUKDJxTRAAVfHWPddy7EE3oR6PotLgSskVMxFWapVBvhrRTA7iQ0ua1JYAtNqjlTCWWtgV"
+    "2xS5mAc+rQhrtrUYJKU5kR5xpwwiKblWyqmZvAIHKc04Pa4xAbLWGiKTkAJEc3+BC2YiasvNqCtnQ90Ic4TkRjBF3dWgC48ygcQ2gVyxaCVnbGjoYWdq1kPV"
+    "clPNQanxL2wqRk64jQJOwwO8MAr8bzzAx6MAJfAA7OY9cByshSd4CX9hEmzDyziSyeGlfCVuZU3DV3kuVodNect4LhaFTXnDeS62ocTwDJ6Lc8kXxrwDSOKL"
+    "8GWTKeTKO70DuE+uvNZQFWdQv/APTeYMqIpbqV8P4+6zg/fAGthK+DgPYiPyhVc3vBogelpPHsQ/txrcCN3IxigU4iubhqahjxJTwk0V/K82L0JafQ1gMZbB"
+    "czgSWsAAKkiVwwHUYnHoGUrHNVsAVXEa9QtXguZ4kxLzhkALYk1QNa0dtMAbzcHPkP68FjCFFmAOU8BDc3A+M+FaA1tdF9MWPEfP4Tyvg5N6X/kUVgNzWDZ4"
+    "WCWczzxwDbB11cWsPZ5jmbcpoB2Er1NEs+/rf/AMBaAYlIEKUA1qQ0PoCf1gCMyDbLgBd+AhFsXSGIktsQf2xdm4GjfidtyLh/EH/BX/xuP4DL9SaYqkqlSL"
+    "GlAH6kK9aDRNpOk0lxbTSlpHW+hfOkkP6Al9pTBTmMEKsuKsHKvFkthANpyNZZPZZraTnWYX2XWWw/zsKXvNPgpFhdJCgjBEWCj8JFwRbgn3hEeW/JailtKW"
+    "PpZBlhGW9Rav5YrlkeWFaBUdYiXRJdYVG4stxfZijJgkzhDniUvELeJJ8bz4UgJJlDTJIZWRKkjVpNpSL6m/NFQaLU2UpktzJa90RrokF5PbyP3lYfJY+ZB8"
+    "TP5F9isFlZbKUGWdskXZpRxQshSP8ofyn3JKtajV1Q7qJHWGOk9domaqh9Uf1F/Vf9RL6k31nvpYfaV+VL9b0VrdWtfaxBpvTbMOtA63jrUusq60rrdute6x"
+    "/m19qVk0q2ZqBbXiWjOtjTZYG6mN16Zqs7WF2nJtjfaX5rVJthq2brZ5tu22vbbDth9sT22vbR/tDe3N7e3sE+yL7Dvsf9pv6aTLeindqVfRa+r19aZ6a72j"
+    "PlafrM/UM3WP/ofu01/rH/VvOjd0I79R1ChtRBnDjDFGprHe2GUcMDzGFeOWcc/4blYzW5sdzTgzxRxkjjDHmVPMBeYyc7W50Txi/mgGzOcOcjgcZRx1Ha0d"
+    "PRzTHJsdxx3PHG8iCkY0j8hDcVAWVAYdwSywHdwFj2ESmArmg01hB9gNDoJz4WK4Eh6C31AylAZJ5KECqAHqgLqhQWgEGo/mosVoJbqArqH36D9OiQ2cEZfG"
+    "LfAQvAafx1fxH2IQj2QkOUhNMojMI8fJWfJdSabkU8orHZRpynLlgvJDTagWUduofdU56l71g5ZGK6BV0mppPbRx2l7tuvZJV/SCegm9tj5XP6Kf0a/ot/VH"
+    "+m8KaCHagfalo+gkOpcupWvpZrqXHqcX6XV6l76kP1gcS8EEC1g2VohVY41ZdzaVLWP72BMOuMFz80K8Pe/G+/FhfCyfzGfy+XwZX8v/CC5M4YuMIruoKLqI"
+    "3mKQGCn2iiORtBElUimyMHI+miJaIjo1esXwjVnGUeOd9GQGWVBWlM1kG9lfDpUT5Aw5Q56Qb01p1jUnmbvM51aMBSzVCq2KVgOrozXUmmlttE5a961ndhIb"
+    "2pZdxO5hn7PP2efsc/Y5+1zzdz0npVPcqeqscE46L1zgOm4GN5dbxh3jfvaGe0e9S95LX/EdP52f16/mt/QH+BP99f6RIHEgg+JB82BKsDc4HlwO3oYJwzAs"
+    "FTYJe4Yzwvnh0nBneDO8H35OlyxdmnRWun8Ir+98Yedv7fzrnf+083M7w4tfuPj3Lv7Xi9938Q8vmpc+dem/XvrRS+9denqpvwt2Y7sXdz+9+/d2/8nuf939"
+    "7t0f3H12+dLln7/8p5df7IG9b9z7qb1nxY8Xv6X434rfWfzB4k8Wf7n428U/K/518WlxtM/vJ/fz+9v7n97/4v7X7n/z/t/Z/0f75f0f2f+Z/V/Z/739d/ff"
+    "33+xP7kSviJd2bxy4creldeuvH3l7Y/dHou9lM8CwGuv1sSX7di6VDc9BLgoqxyyjQbguOqtv/jSX7xfVcwAPZmPjgb4zKvB2pMHH3zwgdoyXvUmk0m/O5ls"
+    "wasg3+2ObeiDsD9HmGAsFutuU94tbC8fVl8wTCrVPVmzGRVlZ7OVUiafPOH509MLF2TixQuwWDx5Ehx8xS+p9WYT+jKZTEoqFDJJSZIiuC15Rq1WMzxJAuN6"
+    "vW54kqL4PAQjCHwysXGKQOVgoVAQ/V6n0wkGg8is8+zZMwXwwSc+8s/ApX52dnamLyEVkSRVHYNANpvNBsBYVSUpQikyjtOMObfL4dXCNM8ePHjQmDHpy5cv"
+    "pxmGwg6DhH/xxO2ZJkAJggC2zfpDyXw+H+fAJc4NeK1EdJfLpbX0ZNo0V85qMRl1u1uR/wIu7tVIoxGO5wqFQiEXD2fCnq7ruhfOKAq+mhmcD5fpg4ODTc54"
+    "cevWrejAflnKeS4kajKMaZcjjjcOSCzP6jrDbG52/+hRyuTjxzxfr1+8eJj5eRG89UpM9Zqqqi5W5BjSNI0Cmt4eh2tDzhaSBcTTaU3juHy+G0kpkZ73/vvR"
+    "6KtXAcAXys5n4mZUhpGycZZY/d7e3gM3HKZSGZnXgN7tJNtsrq2dniaTp6dra0oZZrMKbLUaSBdRzjy6BAVB2cCezZP63KmmNRqaJorptCgqJXR39+FDGX34"
+    "cHc3cfD2KzE1G+q6jhDBFRsOh/1MOLwVxSPJKht4BefcS7ypafl8CAwqlcqFuIg+xed5BMNkCvAxQd2+LSMU5ikxYL69lrl6HN7jHnn79dGRJBkgMmw0CAIj"
+    "4rpeKOC4UoZvvKEF4oJKgFaOpBxLqvTFIfoCySTDmObeHscpJeQA3OKDN37GUtVqkKKga81mw1zOMIzRoN/nhoFAgOM4TikTBMIGWQRX/Dfvnnz04Ylpnjx5"
+    "8ujLN61hfZtBVRXn5sQwDEnSGNZ/nudN2MHn/v6//7cKduv//84v/2qa0ZvlEwyDm6rKYuUdVhIwWynR169fP5+4yBeHgnzN3/7PHwcKkGWEobE4eD4pSMfa"
+    "ikIqlUoJFBjXarXaBPgKi/uLSTKzBNucMTQOjqikqJQz8w/pZaWuwGcfjLw+FgLAv+mTZrPZ/JGbTCaTPuUIvm3ndvTh1DRNczrU+4O+rus4Hol0hq6/n00u"
+    "Wq1Wa0HGjsqVYgpJECTLzW3v28knT64vqQsX5BDxauZiMcPNtZMhtDmXLSojyjFaranjEzCFdaa5+mnn5eGdaQ7HDNqTYa9RhQKEKWBYuUsBl1k0s29E0h8W"
+    "BIEjC4XCQHv58mV7UFDKYY7jAhSYG4YBJEnygamqqoHBV2ZvdJuW5QB7PHZUN7YBFhAEQYjFJTB99uzZMwPwf6gVN45fKQHyEEdw3F655Yhr2zhJkaBYjOF2"
+    "5/j4uGPjsWKFsDeWWLM5sFlBEFJ54aWRzWYH7cZsNasouLeczg1dZtPnMRzHWf36gwcPFOHCt+6T86u53tLy+aA3rFQqZzo+qVQqjeGCikVfvOjOCVEUA2gf"
+    "F0UxRCjyFkYxTKo7eSvFer3Ws6fqcLryPM82zcbx8fFp3+Ii+fUM7zP3UCr1luXRZw1xHoT0VePyzuBzrrlardYaW8GgN3Z09M+XzxlDOO+9fPmyO5/NukvE"
+    "7/crJWSycMrUPQ1BEAg8rxzY3t5O+ZzhcMg9efLkbHIoGd3rcNlTd1ufwEA2e3bWtyAVlZJpMQbOVLQZXXhFDqAkw/MzVnf5zDQXTpm35yZDoqBQiDPtdpeJ"
+    "FDYgVCBV1TA4TpKUEv7++yZbODRtS0yTYU5dCqMLgg5O2+u13SEIPhyNRnmWldK57WKxWMicG3ypb8KbILciqtd9Ntv6zuTnqsXYKYXA4GtPSpEhGZAJzh74"
+    "Y5STYYA+1F7wdcNuavVqtToJ5zejgPcdkiT57RX86ooZLo7j3grHFcrgjorH1jLxMoLTjEwMXoeRfQzprgYWyvbDvVAsSOy+r6ZtBAgURV2zIuaVMpG//lVf"
+    "/Krr6+/YUeNerxtRDIUQQhRDprTnugBC4KyaXMpwXc/LXxDgV8rU/sFr2/nt1w725b+eHQp18y9uvWi+uPUXN1PYrz6mVwfbBIUBZ7H8MJQTPrItxwU4ek7n"
+    "7JxMvFa8+vrV4msygDLxwaOHxw8f3qsCclkBVdUvzJeg9cYT4Yp6WQcmMvE1n1sLrX3ua2QwObTWKtGm+RfLJU1/mmGUErI3AIkcG/Zel4ev/5dZtjr90Wjk"
+    "RavV6gAEcrlez0T9iUSiXn+mqi12Xq1WY7kLFy4kFTkAEYqmabv99OnTmqZNytBeyJxh4CjY2ooy8/kc8YtbCgBQvuA/v+y55i1N0/TxiUQ6nY4J6TS7nBvm"
+    "tQAn65tnkHcG318FRFAlRvn6/b6J0aHQdGpLV1W257kecMpkIBBArJGqKimva9wjtgNot9/vMyFRFEU+oKrq0EIDAUXmSAZAHMfZRY/8M6brszKOYDiOIWUf"
+    "xti2iQiCEGAYopx0V7a9coEgIKZt2x5gAgKOM66u6w6TwefZ+gB35IvpdKuVy2UuptNxcdcAx5WpY8jlrgunyJAIHAFGhmO7HFqaLAH29zOMWf8gGaJhMul9"
+    "xZI+Mu0t+hpstb/w/MlUrTby/PnkEfi9Ua2WSvrdkWMEF4Zxegzq+00yHEdprULPctW+g3/82gQdjSynfM6azXDSF0mn0yG6vvxHyPmxkJcoCc/atJa2u/JG"
+    "43G9Wk0kGo3HjYbmjaqJOfICdVcRUGSUYM1lGdpjGTBHfCCV0tCQ6jUZ+Ed79CKcd1VVrVVe1LoTczAx6v3Z7PmrJJ/NbvozkiTFWThRVbU7h349maUIDOMP"
+    "RoTNdfVB256Z9ITM0nIs6puAC6l0KuJnrl3LC7RlJBvjQv6aVbRawbY5Tmt34Fq1tUa1ev/V8+csW63er1YbXv95Mr/vDSSPg+Ls3C7DJfM7JMH58yIz1z76"
+    "6CNtzojnE/jqBZtaK6tC1TSt2fywUaulUs3mh82mJgAUBwv0rJsJmOYRR2YfXGzIwKgy/EU3lwq2CVJ0WBTFCo6NjiuVqB8FffpShJqgoOS0hVOOO59jnUyY"
+    "2NbWVoJhSIAtui9evGibGGGZ5xzgP7hfnfS73a7/clGEy95QfXpvCenI+JPJZAAd12qiEEtbdDAYZKlgsNlsTqE/mUx+WSG7n6PI9Fa83JZZc4u4EOeCFl1v"
+    "FeGU7snQiJqmGU4gLTUHjjekeYJRyptomhYVRZFNwH9nfr/Zef78eevoZZl3FtltViuXiRP8zVXTZjNN01yWZflhocGymMQu4F/6kmmqgzL18OHDDyum+aUv"
+    "WQ7wt1MXRqNXr2Qh7VGj0Txrtf8uWmfNRuNRo9pqq0pCfBY3glLiNzc3z2+Zts1htm0DfLYsw7muwFxI9l+6FMevjbMfT1xSBAIXWLSLU9JX0zJSMpFI1P2K"
+    "cvy5XE45guN5GZqGTOiv7t69WzeV//QcHgKX2YcTs5o0DF0fdd4Lx+HZhF69eu+eDK9ePSz4afcdfP0rYNOaGoZBslHIx+PxEBePN+fZijvj8djB/fF43I9l"
+    "EFalwEsamE5XKM3zPI2upgpIfAxkkn7bTjiHhm07UtKGC/H666/nA7dvy3CM7VSC4BsohNWRJ5ErkQ9BLgdKODwXyxwBwFpXgMNnT/ZKyUscp8gYmy7cuydj"
+    "hUtXrlw5fFcosFyegH/4op5zEm97eeIJca4DvuanZavd5rgIz0fCfCAQo8NhISqIotjr9aYOzvO8YRgrPBCNRpUyOh6vnDJu2futQhSRibl+enraM7dyL3qo"
+    "cg8w0mqlr1X/Q6IQx4fFDgfdEkGg087ZdPxZFygrmdxPJjNSElfICCFLpcQiKOpNQZREwpzxE++nVU3dBAj3EsPAjIGEaQCuR2yCf77OuC5KUouFgyCIs5hT"
+    "JOru7qapxdnDhw/PFlR6F0H5JppjhvP45+BHxPRYpnp8fKzCnPbg/463BBCFRYBjr1wERRHgls8HAgHUMjtN1E+Dn93dle2Q7ng8HrtksFNmQdvOOzoaXZkM"
+    "Zs9JcKpMmeid8BzHlNMtqGnFnddEBZL8BF9kGzITgHg8bsvddzweS6cvZnI5IYQCqZELyND2rDK2mDEUWoZ4QObMT7NT4WtdCr1eLidJuVzRel5ja2u9mMul"
+    "pR0jRpVHqnNC2IKHBUEpwfm8bC0S16tntVp/XK9rmtZDPKqaVq8/bjQSibe7AUwZBvAySjKzRRla40P/kMGjCorKbL3RiMUKiUQmt7m+vp4cQnfYTCbjAmGZ"
+    "8Ra6bqqe8D4D+Ht77II1eHnyTAhg1mqkadrIBN2XL1/25nP/RvK0OZjP8VAoRAPb9+7GrpQLrkuERFG65rcS9aOzyXAwnNlZCpl2Og0hPNd05wjj4/gADV0X"
+    "4KjCdcOwXQihbZoE5TfoJ2GYaU7QCva7erwySLWnjyVmP6tWq2njJR6h36aHGYaL72SUdFgWMVut1hTxPGTaarVGC4jYXI/BxC77LXM+W7qO4zgeBF45vL29"
+    "HWP8NiNw3LJfe/LkiTrQi5AMsZCyeFFMYDSjKiX4uFPGjo+PH52IEzaMUtBaNnQdWUDEhEm+5mdERoX8vXtH+L17eQ0OF1nUr1IKFD5ftB+J9M/BzLPzjVJu"
+    "avMCS9DzyvXAV5TaEKLjBZydFicmckQBW8kgNFr9ayoXgOPq2GR+gsd5jEzROxuAz1Qiga/RN+zf5cNXr+VpMGXkQA4Yi+MJixr4Uj9PJpU/l/WXYcYyYzCE"
+    "Zbyf6S8GKL0AELeO1c7yOFLGHKuaymWP4K1PvPXGW584eMctHbt0qnEAQRAUJxfM0nZc1/VG4rqBdtNvIbywUia+7asvrl/8qm+TiW/7qp38xa/5NoV4992H"
+    "Lx6++y6ykya0G51Nxzt0ZQjyLJqOv4TA9TwZbIKEzHzwxv7e/hsHEnr7x49OPjx5dAzSlfl7zUZuNnc9QDJqupBJy8fBf/xtB/sH3/aP33m7FV3/m8FAEN4W"
+    "hKS+8PDhWntGmIW/kjS9/rqum4AMC+ZSTqIMw5hz0zQdoOuAEQSBAbPf743eSFHIua7rU9u2y8BTOIggGIZZlgUwNhgM0t9RIbxllBKFkvoc0C6qSYNVeKHi"
+    "CmAMwzCYksRxPmI6g9M1zQiP5/PJiKnBHkAkmVcsPyiasbMzB8rAmBvm3VKUwZP4rNlszvCkUqZv3+Z5PsDSJCpT29vbcdJsNptVEMLsEIaB4zs767l9m0vA"
+    "d5OGcefO6QmHsDvGqOMMh6PRcOD3o+iXv/z66+svX+byo6HX6MXi5QvnzsuwWDwkisWHD7f3rihOBFY11oj7zIrYhsGysIvkEA2yvGmskrKQgPN5flvAkSGE"
+    "0UNDtM8uMshiMrm0E2fmzWbTZmybBYPBwGUzl88PpsAXjKbTaZGnKH8slUrFOEWOIQTDpBSrkn+laVoqlcIn9ePj495FM8ssQhMYemtEKKtdpetm5jjOzzLa"
+    "IQ3DmJhzcdq3/e2v/9TBRfjB7/+5P79lr+cArL2l4WybnI1Go1SqVju/fYH3KSWsWCym2gp6+3YbKe14IAJCWdi4VstmodfliPJdidrQtjBv5TiWWRUzibT6"
+    "wRx85tMf+/RnD+Cbqt0eDPrddrvd7g0Gg1AoHInH4/FoGM0zPV84JLGHPB+c9vv9/hT6lDKO0qxlu0e4a1ssjZbDhefPawOLjUQ2PBq5CGsNas+fSwecywpX"
+    "KtWeOdSCyOn5CDM7rVQIcQO3drfllAk6eVl4RwNshX306Owsm330yA/HUg7hwYH8Tjg8lWy1Oc6QdoxG8ThZH5I3tI2Q3VXuxQtNI0lV9bwXLyzL51MOYTwu"
+    "A63CIxiqWgd6d5olCRJvvPHtx+ESizwY+pIa62aXetagxSTDKJOBuh2xFA5land3VyTN09PTDK6sCjVNDufzpXz5h2xeKcEXL+SSUJTEDp4HLleSgAd6aE/S"
+    "s0YjUVTKBHfm9iCU6fX1dR76nF6vdyODz7mu2bbjQojm8/pKI7mudNs+f/58jMnrHYvWtaPnlRKWz+djrHyZ3UVGkr+MViosLdP5fF7KDEa6rivmxS09mSST"
+    "tp3P6/alwE4lk3m9/Ra0VBmKohw2e3VgLIkr+0wT5PP5bGaxME1TCtQ4D0JShXrAohCAhCRJEzzMABhzu3g0Jd7MxYlEsxnrEUyxsmQpt+i+dpR0MU1TjR1h"
+    "/lso1V0AMjKcT0VIRY4Rd/TcJc1mIkF/TV6V8RNB4wiJrdb+AICmKYcLhb293bWYtLVV0Hu9JR7b2ttTSvC992T0vffikTI0WjIxO717925VP8Raq8ijlM/n"
+    "EwRdFwSfz0ej+Atr4CjrPVUDjWxsbGxExk5vnMlEQX0+FiuHCNZcgWyW0CNWrVazIjqRpXDNfrXlix8PGU6nVZXfDKtqWNzc3EwoJVwfzadL7xDunuePj4/r"
+    "fYuHT63CiSIHdMY3Nk050KKughTA3WW1DYL83CQs12nWeEPAyIxa0jYCPAFZGcx7vV4kEqEivV5vDujIs3szYwLjWTk2Gwd8BCgWt8LtdnirGInoz+/fv/9c"
+    "N3PwDUZpa1iZpo6BKIKsW8pKSWkXi1Cvf1wdH0Mvx95BMPwwc+fOnRawbeh6nudYOA68vb0kbjXv379/ZuHJPU7AZ8ZHNhoDJxqNMnKMjcVi2EIyWtVqtWVI"
+    "0lD76jqUFAVZrVwZIkiI65USTCaTAgNt28Zx3J31W62WYpC/WAwTOz4+bQESWfDexGLR7Xa7nVjM73/0aH8/22xKmUxWKWF7e3v5sAz39g6Jvb0HD6LbVz96"
+    "zr+jGKqR8k8mfv+sx0lcb+L3Tya+tKJA25ahbR9CHJchjhviPRNwlwNdkvwutdA0zaRkCTfb7fbAxqjgWnZg2BTGxkZgJoQY/TqNUuQUz7JSm4j63L7klReC"
+    "s3795cuXL880zTykIbKa23QAx1FDfC3OzkKhEMfSz1OpwWBgTGZbybS9q9tx7js5vnf89BVB21BHPDZ8p5nrmSqTzQKJJjVXKwpNRI2Q3L6wk3bRsI+eEqsq"
+    "WPuzMdzCa+NLVqt+goDuypxPcrnRaGRMpiY3xEk/z/NTggyUvl1/lOLjUP35vdtw7r/5oOZwRkkzJcSEP+6XYSqlQFU9NPWAtwNEeaPS8Ui6I+BNKMFe6CyU"
+    "6GS+19MNONOVjwm9epoQiYxGaF9vovzK+Fe/4pUyiuLW6ghdWTha5i49fqxZePwSUr0llvb4sUlPV9XWdGGcPd9UNohMz1y9YZUSobXb7Y5hlvEQyR8U0oag"
+    "/wjMGwN00yBrtkMOw2SVMr6xsZEM0gb5DnJhdDabwWUT6vp0WrWEr/CQKygleOuWXAousZgp3xGEGIYByMPRq1evRvAhE08mkzxD2faXIrLeaDT66DabzS3b"
+    "XiWTCJ5cGwJdLjc3N4NYEhmfnp6ejpFkgooXAMTEDhdWDnScnhLowGDogBMhptMpzNRu87xlVaJ9wWAw6GMsi+fz9DJoZixpUARhZkEQwrzt1hnGD8a/CqGG"
+    "YZB4aZPwjJJ3bniEsL7R6cxfoI2NDc/b2NgQiHmns7EuGPFohJTcXCCg68QkqciEkwZSQIKCMYqKY1mBlyS1McnQJkhGKI5zpjPSjK4HAj34Zk4NY5H1kmbw"
+    "MfCGIScd+UeBYXK5dCaX80yjJn+kxhE0jDLwwikkoBc05RWJlW3bFFWrUZRt2w4RE2YKLBHSTuoLItzwUHhT56ymMAyO7AqKrxxQKIRW+ODZs2cDfBUqJMQh"
+    "u6ZmvTedTtFQKlWvx68mVTWZ39nZySU7hfXHY908ZOt1gKLPnz8/G8zRBL6wiewPLH3fhixc5xszTDaLgTenxIxQGiq0ydB4hugLl1BHc+75Yjy3sNtaFkAY"
+    "FWkwHw6HwWCQCg6HwzlAP3rIOEbR8/mKttxFmkTBhQtJ2jTp5AWGmbc+/PDD1jwJ54zt9TyVEOB5CgFdp7GWySgK89pbb7/52muvvfn2wbUbheBvJbehZbyY"
+    "KcMCBPfiJjkSTm6CHhPgX1tbWwu44sYK3Cgmrsg+55Rtu+XsBLirxxBw5Uoct9v37t1r23j8yqPawcpkBBIujGm229Optb7uebgvbHf3rz9AZbiF11OJbnfS"
+    "sMbdHH5zs9vW5wD3+7OfusDbPK+U/JfXueno9M6dO690fWyVSdf1zMEMKYNPumRIdzoYnD8fJYap7uqMsO3nk0kshmHBLcG1qnI92R/Z2dkJAmry6tUr9MkT"
+    "mSK0h2Bp4LmHrDI2GrfzWVYUXanLQVqt8zISjkbfkUuXHOyfavlsAPQ9n9sceKyU7XTi8Uw2n8kkxd2ds4rM85JU2JuWxPHR02wDw2R4755MTTkbwkVwHDkk"
+    "G67Fmrccdjqd0aiSDQqxREqMpdOCBDBOpxiAW2Oc+F18QZ+YlKmxMfP47dCBZXZnR/B6JycnPU/Y2UDUpO4/Yn1kjvMpJfT27Tt3ZPABr+E/mqUr83Dz8t3G"
+    "athoNIIZqRC1JqUG+0jDX9OWcadyenqqmYCJZTKZ/JuhZDab5aFjHyOp/47cO9i4U3n06FG1O8EYBMcpDFy8uBbCl2MwnRijued585ExGsPJEg9mLyptTK8N"
+    "9U7rrKXdjhxakArClw/y+WtWogMcS5IkgXieElpNhzOtCZKGCNQ3o8PIjlyhS2QugkEsdQQsEtG7jgwjkRSuVIxPJp69WCxcjOH5+dSeWJMM+eikpbKrPoZA"
+    "XHfW7/dnruuVCdexzEU4LBJ4o0eJtUcjhiFuARe7zI6nU58vGDSx1WKKHEdwnA6HwzSJua7r6LrnzWLT4iRaN/ydxEXb1vQuLsWJor2EFOsn2RPY1tbWWpzj"
+    "SBJFoeO4Lrq2xvM6IrhKiRbXkwy69Ii9oWTglhmCxmkimUqJoiiTotjRGmc9Uoai+O30XEH6IttIJHq92WwWDod7PZq+YFVBLx5vt9RGl/C8eNwDpsnI/rVF"
+    "q9W32/8F2yWyoDOfRyIM7GpdFxDCwXzOsqEQZy5pEwWkvHHk89wt8OFuNqJnGDJcujKC4mi1kMwqMYvBYLAAL/zotCJTrJBaX19PCSyfgWJoDHyrcsMRfAFL"
+    "0cVwOFwAMhgMkuCwbQVT1Z6xKKMLo6fKFM15+Vo4OoU8o6thYFKLuZQxXKCFOCxRp2BcBfjG5DlvaTxK9zCAsonvuhWZIRhc8sJhgCHK71UmYHt1tt1qJRJx"
+    "sHgzdSHj+LYoT4GSKkNVkmmc4bvcCG29w87q4VarHU8kbHMzdb7CmUoMrpRC+Xo9D3q90cyaADbEYjLq9RTHcIw5tcItKpXKnNM03BcRRTHiw/Gx05tVfzaz"
+    "MAxzpgotXLt2TQTtO3fuHGHWfGEL9ZNIWsMcIxvj0wzTFCUdlSQJ1QWBgKvVCiH5SCKRiPBYYQ8IcJrCdd0VvCrx2rVrQNcN01aw5dRAPABvPwQLNsNpWUBe"
+    "MPC6LCIV9q/5YBHTA/97Z4v84OnLztxeLTvPThaEqo1tx7HHI95f+QECQ7GAKC2pna0YhRF0bGs7bFBYGYMIdC0lNvX1RkvPW1mL+VIPZ6UwiWFEOFeQ+UIu"
+    "TGA4FZayYX05X1grOWAZum968ry38rxV7/mJAiDgqHtm0jOMUV/Xx11/JH8CHMeHBSEQnfSSKw+P+rxSIlUVx21bkmSYSCSOWu+tqjIBDPyyQJFvnF4q3Pj+"
+    "Fq9auThxSdYJKg5KTRTOmyViaNaS7ZlMLuZBu203D0tBCvWAY9ng5l+dDIHH77x9XSkck8kon3S1t5QJNv5hJ4NKKXj97R3eA8OTv7oJbMsBHkpl8A3mlqrF"
+    "rKW1znDTxEnWLE1rqQwDwrTfB6bAMJF8Pr8uAIZRgp5HBEJet16vp9PpiDee2uXQrVu3Tqq9medByITXLr/55ptetUnTBHpvOU8H2ms+QWCaUkJMiGIibYNh"
+    "p/4cp5iQlJD35ptvXl4LMxB63qxXPbl161Y5aE/H3kS+49br9a4XChBeCiFGmmncHaWU0Vu33B5yVNdS9Lyvgh4c3Lr1Dt+Xu4GqkqSWBz9DXzOu/MK5APn+"
+    "AsBNGdy028H3vI40zULh2TOGUb7r57yR66tjXyJV7gp317jvrrvK9xn33WNhFbnKFUf3jQ03p5SAdwi8G+3Ixp9Pn9PnWUU5ZnlImU+mmyzpNADecPmfCHY+"
+    "mxUKmy+ePWNZWimBd+U/oocMZOIDXc9k0uF1DmJPsBXGd5GcsXAHi83/PvZnyzHIjC1wh8f5O7/6q7/2q5b1y7/8a7+hHNL1ekx3ezqZ4DYKaymsVGTU7mLo"
+    "iWLvlFZ+/dcPYdu//Ku/8VsTG42DUmIc9qtO/MkP//AP/aBtf/8P/siP/cnKWN359T/+y3f/8k9+6+1ApVT8GTgkGjPgOVT8hjUx2nsN2268x2yLBebJl8pI"
+    "GrQBtl5MoR//c9v+8x8/BQPn9L3jQvSxQSQwLVOp1V4Zu2ytcdbqGhZAtTmlxtKWs8GZIihYUpUkZnmSWzASE0VR4Lgyabo6h3pH4x98S4XtiqrWVbV+CgwD"
+    "nHIuQ61XcNz2B5gcjnsFuzOcjeO86xP1FG5IlHFyQm9jQxFfI2okfzsUYjF1R4WKoB1UtdKPiorf7Q76DPi6x9TWpBeLjfqxmBa1KGle2tTHCkCJiY480D08"
+    "AnIIpOsJyjvf37IEPWjjpOZNeorvFN4YovCwphoGftTluq7ffXT/5fGDuws44/bsNTURhvFe5n73M9NrxWGr1QLx0SgQkXK5nBQJBFyTHQ6Hpuuifr+fcBTf"
+    "aA3BAISudxqIdGV6YINbLtsucqA3fThm8Naiw+g8sDqQBoe0Gxktn9esmtc76EgkQntLo9ebWhjHcZg17VVEsRJfBRfGCqtfluHgWEan1cSuDJnzMkQTSqmD"
+    "xlc3KZP5/OBsUaVyyOS4Ybsuw4kqw9mZjJrDeEaGfkmGTFKGNK8kTc7idelimoLAMIJgmtfouRlG180YxIMgBYmQaihyPMKIHP7eHkL+8T/+tx8HZXBYuHYt"
+    "kbh2rXMW9c7OztzoYOALp7LZbCrs862CdK+lp6sVZFkWsxVB2Nq8/jVfI0jf9m2SDYU1Hi0DT3lHUqg1410oS/JQT6YEERTpoet373308un9qyymYEMbRebn"
+    "PK/Bvv18acvJ9GcnozUEgT0rXmEOMRPwL8OczbN/v6/IsJEcLAUskbxUtkbMy1KBHyl6vTZle7vR+rqpam1bpOMM13W7ZL9WG9ZXjgc4jgqsv8mPCV9c1Yp0"
+    "ThEFL7msO1NIIVOlqt9fz4ug9dE7W1AbnpAt/JcTUrqqoL2zOwuyCpujyGsB2KPwr1+7FQe1VkKQwMKYTG0Mo0NBjvJqdXJe+lkeBGNW8gfFnG5+9FF1aJMd"
+    "XQWRYxhNNYdnZ2cTG8OANghzXK0vylGv1Wr1yJHlYRjmLV9qCXuVm1ueEodgtVwBQTg4OEiA1q1btxo2Ix0yTbHNXsKzxJEYil5rtWPrtRxZ0cC2EcXhS8Bh"
+    "ygNProEqBuFXeeJQc94M5DBSwDUn7ybl2TQtLxZtoqWpmMFHzxxOejiOQfk64a6d29x0NY1l8mA4Gc86M7h57jzpscx2yRYG12GKNV9PX+REetRPtKCXLdHS"
+    "cqQW2bQMvqqfN8Z9Ed7C7T+Qevh8bK3T/jwuGmOYhwuF3FRV+UYaiN2UF/h3Ze9Xlrh9cjazOeUxTCgTe/9ArkUCgSd4pcQW3SfvMSSGM3fuVpbMeycDgNRp"
+    "G1WXhNOpnFPX9hkgK/F4RcvltBv01BFwd1dOz1NGzL2D32p4dYzXIxpffQzjwaNmv/X4AVdQyqQT6Y4kCKECTuhHSCdhtyvntybrT8Npy2VLfJcdBwFdHqR3"
+    "HYGbRw6crUMH3zzGXddtNl0XRVGUokKZTMY/7Ux8hCyjfuG0TsyL+3tYxDKmNh4MUiQKD7MgXJS1xcJxlqP172jpGfzTyqzrOB5AcRy1Ha/sd+xJuSkIVqtV"
+    "bHhGCMUIsPT//EQvARlOJBJhUkEcxy37XcdGMQwCx1osIVQSKGYvbRcgOIElEmGqhERRnsC/GK44mw2bWj7vm82Wead1ZjPLot8kepb1OUlbluXgG+//0dw7"
+    "4oFyVUp+CCmGyVzZryzuNhdHvgfz/v3UvO5dIj2Z27uUZJlVb8O9f/+0v/SLXIJ/uOYlb96p1WrzeX4Vtc4C+LMbktpeAF9qxZ8mcEn5vHlblTYy/kVLBsXY"
+    "RzhMxKVRLsl5R1Wf3rlzR/3BMJnfXI507dq1c5IUpw/RLrY2E4bmxsAmmlb2rwaFAsfdTwA02gVhfEmqHPFsU9mYfrPgmgRdiNl9thYQfO0vgXdS1qh5enra"
+    "ngOcE1PN+sjxJRKJ9NpGoVBI0mVomkcl30FxTRCClGsaxmhRFhcDXX95fHz8fDD1aMOUyhYPDsAicOtCq+I35vwyulWg2879DSpJRbZeN816PZNhmExGYW0F"
+    "MHC86yplx4OQwk8wfvbgLI500leyfSQZ9RVnncV3hLrFvfpyAh+LKUkf5X6mXQT77tVCCVYkqaJpw/Hctm17Pu5rmsmFSITsfg2FdEqszgehY5bYHTx2Mmer"
+    "4QIuPsN48PBl7dXjBw4CcaFyhreWIow7lX55dyO7fvEypHWEQGW1iidv8TIAW4zPbKq7wBJ3cACqDBa1qZaCU9WwnuJsu9XKp6yvcxwuCDPxc+cGkIqMb1Sp"
+    "nDtHubYfQSbqC7k9XFrTtCkgWJbC0Xa8c0w2sGazhW1Dxu41fNyyIjMmBP3VO7Jln9HTNK2jDw3DsIlc8KfBmzdv4KorJqpc3n2fXs8ITy3LcSGGF5RD4uHJ"
+    "kydPTh4eIitk/GbmBajgeHcHF4JiWAbHaY6Po3uFRPLFYjEfkaHgKxO4j+d5BnG4KlxpwLRnL0ej0WhpO+uAGI4dQZFh0zRN49MWDRyfDbUGj+Pz+XyOT5dM"
+    "KkcAoUGqA66MIoDjZMQwDBlw3wM5TiZWli1lSHItgF9OzzZDqeGwu1TH7A0nlZhjrRvArUrTOoPReOFYStRyFuPRoDPuB6JMfWw+cbrJkEqEZIjHhOBn/p9I"
+    "nmKECUUikUhIUfyBAAmMbqPR6BqACMi8B4yRsVs6MgDyzu+hI3UksjKAMvDKwJMxCFiWkrFZ50uXMqRYUcL/XFy6sBjRr4xUiR66Odb1blvfzdzu6nrP1OPD"
+    "RXR0glB8k6UnTwFbJatgEAIPHiGOiyuQJcoUxQBvQw8cyikHH9Xm8uwUDKyvr8NolAKeOZ1O54AJRGuHf27Q+CSyPdcDIYoqb+ABIZ5ZX5/PXUZI5AuFwqWi"
+    "VfXFAqqDBfBhe8mmZ8z/TCgyKxQMWoo+fd4ZTa0yZxn9fvPFRx999KzaOGtWN2Vgyb5XoFAIrjpnHaOwVagLwtHAC7YGx9m2KCo/KDT42X133Ruqp7WYQHre"
+    "pNvtzj13UK/Xa/1+V61UKn3bDknpVmdu21g4HIYmGsnlcmuimEwHJ1PeaNj3DXWyZ5QvFI1GffhS+aocF0G4TCaTibDeaDiajsbTZr+WbU+WyjZcLvWrYq/o"
+    "C8iHOJYgiKDPR+MohnheNMpYs3G/3+1OIUbxIebhDfOXE3aMusfWQt5ky8yIdZdfQQnGtMpBy3wdk/rYZGh1g2OCQpjBlawfQM2Fj/mB8B1VshmGQQHDMOCC"
+    "7jZglB+EOP6jnGNbs1wx3BYD1sRPsoWvxglmZgDHlQXJmHTH8dylHJaramzHc5bIEnUd10Mx7IyCc52IjEukUl1XYUYX9scfAymU5RmQjaYLfPLEvr1dmtF8"
+    "nEIex3geBWXSHqdoWgrhr02mQUpTGATxEx5Gs4MooPA4pkwnjdIY1JG5TuzkSZZ1YSx78mR6/75T7r/TP/889P/QfLciu8ChiJv+M5vdv3O7OFVlxgqq+3Kx"
+    "WfFE7wcURZGtLS1lWdZcVd/UOmcORWmt9c3snAULFixfXZXVmJTErvDsaEeVGgxVtGQttKiwdTPrDLk6z4KHsvLTu9V9zaNauMXUs9KOfp/lJsvKymqampqa"
+    "asssFFFwlalmtNSmTCaGYdgyW11za6tUqjLbGlqdTueiZWUPu0xsfQoxHkgjm7lcsr6+VOfHTAfBRRw9HmrA7HQiWDERrdKgo2Vybux2oWoANUx7TzUMaQQJ"
+    "jqUOB+fGgxQ6HrBQlZSQAH1CpJG0T8g064YOZJJ2u8cz7CHYfvHH3K+ooTWcUH3aIvkRaIgYtMIbKpWym812e2jc7/ONh+3cY5QhAvMpOSYRsxP7uOUWjCkY"
+    "Ryin1QWxYuERTmH64o3F6lm2vt4/Ojw0NBqo5x5KCiwcp1y3w56hldGc1z95+47yqcPh0C8RH5C91d396ztu1sG5kc3WpRoaArP5C68oCratwSC3VKUo3a45"
+    "usHdsSibTbpO+2WzRjZL/2w/YzbHYt7B06Mjp7xD8WmeH0fdlOf5OPtxBiACo++Y0yUnSev7LEAusygi3EUeDsRisSiIIyf6+kZVsvx2SimKD1XX5mjMSHyB"
+    "5gpo7gDuWzmdS6C6BQLvGsDCgpISOaVIyVlLrKWtFYBTQnUuTHHRNj5tlUJjmvOc7WzYmkTBIDdDQiopB1DTrmDwwboRgkpyyDB3IK6tVMJORzDoitso0HzE"
+    "fX5xHJQctXFTKGhjNXQvaApNKbz3U56XOp8qxvPSaHKd9DA7eN2dNTbbw8U9K5QfX5TQi+Ma/LGPPvrwiSXi9Z1ann8hTGp7vh1VCrPqja93P0PPfPQMz3e/"
+    "7sNS4AuHMnlJBmXsKVFk+jWrzn8wFst4YrFpf3kbyzItLCsvJ4jIWldXdPDzn//4/Y9fvjqoyxBERpdozIguTQptL6A57x2LRWPBU/mllR9+3KHOr1x6hqRw"
+    "1KyEJlofY6YHoeIKXbK/9g4GAv/v/evxTnULQsloGBLFfjCG8uUyohvmrMDko/mlVZ3J5KqlG3xyY0N7sL6Uq0NxQLgI5Y3VpCoJonLp11j70pKkrcwV8A/q"
+    "WV1X3yMhiA3tGwii6pG63EAhHy2Fc1AxrKEqWZJPOjs6zjrbhZ9z1q6dTo5TlC3db4IN/cGQfRihi3wbgrjwvI5bDg2dHiNOJC7ASPb1neMs2nk2B9bp+oJ1"
+    "HV5ddVT/gD/3+9E5To5DVmtXTL/l5A/c30OayR4/ofdqeNiil7OVvWHFqpXrdzrt9qH4+glCgS+D05QpBUBTIcBvHT9gBq/sm8Wq6NET45O56ez4sf4sfjpw"
+    "JpfP586EQiGtVkthCBBlKMkSjdUsgTApW12vThDI3U+CyE/1ooLcJ9BL0s7LzjFn40tAgK8eJh3qxIljgZCibM3FK2y8HQ99w4QyGs5AI+e63olqJIrs4gkG"
+    "PQzj8RgtE0DmmeAyUcTgls/fN5EVJZh7HKk19LYF59hV0Ghv2Bae4yOw0KXMavV6vYNe7+BYhbgsZl1d7Y6Qg08WZ0ZLaJVchhf4/8AQkUQM8Hcmky+CVDpP"
+    "keCBKhdFoxnMEAwSRF1ticFSXVfDTEWjizx+PAeGo9FkUlRShw+PJJO+PE3TQjKZ9A0MDOz5LBmN8jRNkxjnNuUSPHMTBKGk1uEYOnnCb+J1Di+tPXiwHGu/"
+    "TgBeSCvleUxX6/t0b29rrGlobW8rl/E8uf5GZoLnXWo+EzRXTW6GP150EellgoabXuZlHOi+v2cTnA6rRccMeI+DJJwRI/SR1/VBEMThk/19Ddu0EJKW2hxw"
+    "ro4r82PNhc5xuioJglwJc1ZAH32yty3s8LhccMLlEJ5za6JRkoxGGxpIsqFBNdQLzcHqaLVAxZPYJVuyoKa0tGbBkkc6sZARBlwkRkgwgpiZH5VXMg82puFQ"
+    "eHfnuY0OZ0tfX/MKjkM2Gyc1FdhLBDFaoh/vcjdBtKyaSRAdlo5eLYDKo+tANUVNkDHzSHd/y6rqJnbJIqLhcS54KPfM7OshjWSP7/tp+aXvl+blNQBN784f"
+    "ZHL//OMZ9PT8hdrbaitq29o5RSyiZ/URA5IglwJhESSKIAoFjmZyoXEGX389Qdy6/ilTq5wch/U8wmORv0x3suc1dvuyjuV2+7WPKVzJkxKPGT/o8iz+LdNk"
+    "UlXOcjQ32pvqbGUso4B8Np1KJqIh/2mvx+PJZrNBnz/g84fPTAqEQsWoWZO1zu5YuGrj1q3g5LiyYbZag0SCoiiVWqfX63VqFUVRKrVOr9crcVdJNpNOp5Px"
+    "GeJLIvFk+oBzySiH4MOsGkIqp1Q6wxxMxk8fcmH0RlYlQ/nsZFOuNBYZD5weGhpy106l4qFAINvSAiDsSo0sfpIHN5ErFKQKqmnfL0MgNDVhuabLYbYwuG+c"
+    "jtbZbXMWLrVVLV0wb948p6O5obam2ma1VlbbrGaj0Wwx67U6vY4hZVKplMBRMZdO+KRT7pn5bH6NyzcSJqdUKhWjVqs1erO1osJaaq2wlpaW2+qbWmbO7NPT"
+    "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";
+struct TextFont { const wchar_t* name; const char* data; };
+constexpr TextFont kTextFonts[] = {{L"Google Sans", kTextFont0}, {L"Inter", kTextFont1}, {L"Nunito", kTextFont2}, {L"JetBrains Mono", kTextFont3}};
+#endif
 struct Gfx {
     ComPtr<ID3D11Device> d3d;
     ComPtr<IDXGIDevice> dxgi;
@@ -3840,6 +6497,11 @@ struct Gfx {
     ComPtr<ID2D1SolidColorBrush> brush;
     ComPtr<IDWriteFontCollection1> iconFonts[6];
     std::wstring iconFamily[6];
+#if PEBBLE_SHELL
+    ComPtr<IDWriteFontCollection1> textFonts[ARRAYSIZE(kTextFonts)];  // opened when they are first used
+    std::wstring textFamily[ARRAYSIZE(kTextFonts)];
+    bool textTried[ARRAYSIZE(kTextFonts)]{};
+#endif
     ComPtr<IDWriteInMemoryFontFileLoader> loader;
     std::map<std::tuple<std::wstring, int, int, int>, ComPtr<IDWriteTextFormat>> formats;
     std::wstring family = L"Segoe UI Variable Text";
@@ -3896,6 +6558,38 @@ void LoadIconFonts() {
     }
 }
 
+// One of the fonts that come with the shell, by its name; none for the fonts of the system.
+int OwnFont(const std::wstring& name) {
+    for (int i = 0; i < (int)ARRAYSIZE(kTextFonts); i++) {
+        if (_wcsicmp(name.c_str(), kTextFonts[i].name)) continue;
+        if (G.textTried[i]) return G.textFonts[i] ? i : -1;
+        G.textTried[i] = true;
+        auto bytes = Base64(kTextFonts[i].data);
+        ComPtr<IDWriteFontFileStream> open;
+        UINT64 size = 0;
+        const void* data = nullptr;
+        void* context = nullptr;
+        if (!G.loader || FAILED(G.dw->UnpackFontFile(DWRITE_CONTAINER_TYPE_WOFF2, bytes.data(), (UINT32)bytes.size(), &open)) ||
+            FAILED(open->GetFileSize(&size)) || FAILED(open->ReadFileFragment(&data, 0, size, &context))) return -1;
+        ComPtr<IDWriteFontFile> file;
+        HRESULT hr = G.loader->CreateInMemoryFontFileReference(G.dw.Get(), data, (UINT32)size, nullptr, &file);
+        open->ReleaseFileFragment(context);
+        ComPtr<IDWriteFontSetBuilder1> builder;
+        ComPtr<IDWriteFontSet> set;
+        ComPtr<IDWriteFontCollection1> fonts;
+        ComPtr<IDWriteFontFamily1> family;
+        ComPtr<IDWriteLocalizedStrings> names;
+        wchar_t text[128]{};
+        if (FAILED(hr) || FAILED(G.dw->CreateFontSetBuilder(&builder)) || FAILED(builder->AddFontFile(file.Get())) ||
+            FAILED(builder->CreateFontSet(&set)) || FAILED(G.dw->CreateFontCollectionFromFontSet(set.Get(), &fonts)) ||
+            FAILED(fonts->GetFontFamily(0, &family)) || FAILED(family->GetFamilyNames(&names)) || FAILED(names->GetString(0, text, 128))) return -1;
+        G.textFonts[i] = fonts;
+        G.textFamily[i] = text;
+        return i;
+    }
+    return -1;
+}
+
 bool InitGfx() {
     D3D_FEATURE_LEVEL fl;
     UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
@@ -3931,6 +6625,9 @@ IDWriteTextFormat* Format(float size, int weight, bool icon = false, bool fill =
     if (it != G.formats.end()) return it->second.Get();
     ComPtr<IDWriteTextFormat> f;
     IDWriteFontCollection* col = icon ? G.iconFonts[G.iconStyle * 2 + (fill ? 1 : 0)].Get() : nullptr;
+#if PEBBLE_SHELL
+    if (!icon) if (int own = OwnFont(fam); own >= 0) { col = G.textFonts[own].Get(); fam = G.textFamily[own]; }
+#endif
     HRESULT hr = G.dw->CreateTextFormat(fam.c_str(), col, (DWRITE_FONT_WEIGHT)weight, DWRITE_FONT_STYLE_NORMAL,
                                         DWRITE_FONT_STRETCH_NORMAL, size, L"en-us", &f);
     if (FAILED(hr) && !icon)
@@ -4391,7 +7088,7 @@ struct Config {
     bool iconFilled = false;
     std::wstring font = L"Segoe UI Variable Text";
     std::wstring edge=L"top";
-    bool autoHide=false, parts=false, push=false, skipAgy=false;
+    bool autoHide=false, parts=false, push=false;
     std::wstring barStyle = L"hug";
     int barHeight = 40;
     int barScale=100, panelScale=100;
@@ -4414,7 +7111,7 @@ struct Config {
     int oldWindows = 15;  // for the older windows: 1 menus, 2 dialogs, 4 Open and Save, 8 tools
     std::wstring fileFolders;
     bool altClose = true;
-    std::wstring overviewKey, sidebarKey, sessionKey;
+    std::wstring overviewKey, sidebarKey, sessionKey, clipKey;
     int nightKelvin = 4500, focusMin = 25, breakMin = 5;
     std::wstring notificationCorner = L"topRight";
     int popupScale = 100, sidebarWidth = 420, notificationSize = 100;
@@ -4428,7 +7125,13 @@ struct Config {
     int focusedOpacity=95,unfocusedOpacity=85;
     std::wstring opaqueApps;
     bool showAi = true;
+    bool menuMotion = true, lockKeys = true;
+    bool gestures = false, swipesAlone = true, swipesReverse = false;
+    std::wstring swipes[6];  // three fingers sideways, up, down, then four
 } C;
+// The release, also read by the installer and the app when they are built.
+constexpr wchar_t kRelease[] = L"v1.0r59";
+constexpr const wchar_t* kSwipeKeys[] = {L"gesture3side", L"gesture3up", L"gesture3down", L"gesture4side", L"gesture4up", L"gesture4down"};
 
 #if PEBBLE_SHELL
 // Windhawk stores numbers and switches as DWORD values; out-of-range numbers fall back to the default.
@@ -4492,7 +7195,6 @@ void LoadConfig() {
     c.autoHide=BoolSetting(L"autoHideBar",false);
     c.parts=BoolSetting(L"revealParts",false);
     c.push=BoolSetting(L"pushWindows",false);
-    c.skipAgy=BoolSetting(L"skipAgy",false);
     c.barStyle = Setting(L"barStyle", L"hug");
     c.barHeight = IntSetting(L"barHeight", 40, 28, 64);
     c.barScale=ScalePreset(L"barScale");
@@ -4507,6 +7209,7 @@ void LoadConfig() {
     c.showRandom = BoolSetting(L"showRandomTheme", true);
     c.showKeys = BoolSetting(L"showKeys", true);
     c.sheetKey = Trim(SettingOrEmpty(L"keysShortcut"));
+    c.clipKey = Trim(SettingOrEmpty(L"clipboardShortcut"));
     c.fileSearch = BoolSetting(L"fileSearch", true);
     c.emojiPanel = BoolSetting(L"emojiPanel", true);
     c.settingsApp = BoolSetting(L"settingsApp", true);
@@ -4565,6 +7268,12 @@ void LoadConfig() {
     c.notificationSize = IntSetting(L"notificationSize", 100, 50, 150);
     c.mainMonitor = Setting(L"mainMonitor", L"system");
     c.secondaryBar = Setting(L"secondaryBar", L"full");
+    c.gestures = BoolSetting(L"gestures", false);
+    c.menuMotion = BoolSetting(L"menuMotion", true);
+    c.lockKeys = BoolSetting(L"lockKeys", true);
+    c.swipesAlone = BoolSetting(L"gestureWindows", true);
+    c.swipesReverse = BoolSetting(L"gestureReverse", false);
+    for (int i = 0; i < 6; i++) c.swipes[i] = Setting(kSwipeKeys[i], L"none");
     C = c;
     G.family = C.font;
     G.iconStyle = C.iconStyle;
@@ -5987,32 +8696,40 @@ UINT TrayQueryMessage() {
     return id;
 }
 std::wstring ProcessPath(HWND);
+std::wstring AppName(const std::wstring& path);
 struct TrayItem {
     HWND hwnd;
     UINT id, msg, version;
     HICON icon;
-    std::wstring identity, pin;
+    std::wstring identity, pin, off;  // off: its key among the hidden ones
+    std::wstring name;
     mutable ComPtr<ID2D1Bitmap> bitmap;
 };
-std::vector<std::wstring> trayPins;
-void LoadTrayPins() {
+std::vector<std::wstring> trayPins, trayOff;
+void LoadTrayList(const wchar_t* name, std::vector<std::wstring>& list) {
     std::vector<wchar_t> buf(65536);
-    if (!Wh_GetStringValue(L"trayPins", buf.data(), buf.size())) return;
+    if (!Wh_GetStringValue(name, buf.data(), buf.size())) return;
     std::wstring all(buf.data());
     for (size_t start = 0, end; start < all.size(); start = end + 1) {
         end = all.find_first_of(L"\n\x1e", start);
         if (end == std::wstring::npos) end = all.size();
-        if (end > start) trayPins.push_back(all.substr(start, end - start));
+        if (end > start) list.push_back(all.substr(start, end - start));
     }
 }
-void SaveTrayPins() {
-    std::wstring all;
-    for (auto& key : trayPins) all += key + L"\x1e";
-    // Longer values do not come back whole.
-    if (all.size() < 32767) Wh_SetStringValue(L"trayPins", all.c_str());
+void LoadTrayPins() {
+    LoadTrayList(L"trayPins", trayPins);
+    LoadTrayList(L"trayHidden", trayOff);
 }
-void MatchTrayPins(std::vector<TrayItem>& items) {
-    for (auto& key : trayPins) {
+void SaveTrayPins() {
+    for (auto [name, list] : {std::pair{L"trayPins", &trayPins}, std::pair{L"trayHidden", &trayOff}}) {
+        std::wstring all;
+        for (auto& key : *list) all += key + L"\x1e";
+        // Longer values do not come back whole.
+        if (all.size() < 32767) Wh_SetStringValue(name, all.c_str());
+    }
+}
+void MatchTray(std::vector<TrayItem>& items, const std::vector<std::wstring>& keys, std::wstring TrayItem::*mark) {
+    for (auto& key : keys) {
         auto it = std::find_if(items.begin(), items.end(), [&](auto& t){return t.identity == key;});
         if (it == items.end()) {
             // Some programs regenerate their notification ID on every launch.
@@ -6021,17 +8738,19 @@ void MatchTrayPins(std::vector<TrayItem>& items) {
             if (std::count_if(items.begin(), items.end(), matches) != 1) continue;
             it = std::find_if(items.begin(), items.end(), matches);
         }
-        if (it->pin.empty()) it->pin = key;
+        if (((*it).*mark).empty()) (*it).*mark = key;
     }
 }
-std::vector<TrayItem> g_tray;
+std::vector<TrayItem> g_tray, g_trayAll;  // all: with the hidden ones, for the settings
 bool g_trayOpen = false;
+double trayEditUntil = 0;  // the settings show all icons
+void (*g_settingsRedraw)() = nullptr;
 
 void PollTray() {
     std::vector<TrayItem> list;
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     UINT query = TrayQueryMessage();
-    if (!tray || !query) { g_tray.clear(); return; }
+    if (!tray || !query) { g_tray.clear(); g_trayAll.clear(); return; }
     bool failed = false;
     auto ask = [&](UINT field, UINT index) {
         DWORD_PTR value = 0;
@@ -6048,28 +8767,57 @@ void PollTray() {
         if (!t.hwnd || t.hwnd == (HWND)-1 || !t.icon || !IsWindow(t.hwnd)) continue;
         auto path = Lower(ProcessPath(t.hwnd));
         if (!path.empty()) t.identity = path + L"|" + std::to_wstring(t.id);
-        for (auto& old : g_tray) {
-            if (old.hwnd == t.hwnd && old.id == t.id && old.icon == t.icon && old.identity == t.identity) {
-                t.bitmap = old.bitmap;
-                break;
-            }
+        for (auto* known : {&g_trayAll, &g_tray}) for (auto& old : *known) {
+            if (old.hwnd != t.hwnd || old.id != t.id || old.icon != t.icon || old.identity != t.identity) continue;
+            if (old.bitmap) t.bitmap = old.bitmap;
+            t.name = old.name;
         }
+        if (t.name.empty() && !path.empty()) t.name = AppName(path);
         list.push_back(std::move(t));
     }
     if (failed) return;
-    MatchTrayPins(list);
+    MatchTray(list, trayPins, &TrayItem::pin);
+    MatchTray(list, trayOff, &TrayItem::off);
+    g_trayAll = list;
+    std::erase_if(list, [](const TrayItem& t) { return !t.off.empty(); });
     g_tray = std::move(list);
+}
+// 0 always on the bar, 1 in the tray, 2 hidden.
+int TrayPlace(const TrayItem& t) { return !t.off.empty() ? 2 : !t.pin.empty() ? 0 : 1; }
+void MoveTrayIcon(const std::wstring& identity, int place, int at = -1) {
+    for (auto& t : g_trayAll) {
+        if (t.identity != identity || identity.empty()) continue;
+        if (!t.pin.empty()) std::erase(trayPins, t.pin);
+        if (!t.off.empty()) std::erase(trayOff, t.off);
+        t.pin.clear();
+        t.off.clear();
+        if (place == 0) {
+            trayPins.insert(at < 0 || at > (int)trayPins.size() ? trayPins.end() : trayPins.begin() + at, identity);
+            t.pin = identity;
+        }
+        if (place == 2) { trayOff.push_back(identity); t.off = identity; }
+        break;
+    }
+    g_tray = g_trayAll;
+    std::erase_if(g_tray, [](const TrayItem& t) { return !t.off.empty(); });
+    SaveTrayPins();
 }
 
 // Deliver a click the way the taskbar does (NOTIFYICON_VERSION_4 or the older form).
 void TrayClick(const TrayItem& t, bool right, POINT pt) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(t.hwnd, &pid);
-    AllowSetForegroundWindow(pid);
+    // Any program: Steam's menu, for one, belongs to another process than its icon, and closes at once when it can't get the focus.
+    AllowSetForegroundWindow(ASFW_ANY);
+    // Programs that ask Windows where their icon is get its place on this bar, not the one on the hidden taskbar.
+    if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+        DWORD_PTR done{};
+        const std::pair<UINT, LPARAM> told[] = {{30, (LPARAM)HandleToLong(t.hwnd)}, {31, (LPARAM)t.id}, {32, MAKELPARAM(pt.x - 12, pt.y - 12)}};
+        for (auto [field, value] : told) SendMessageTimeoutW(tray, TrayQueryMessage(), field, value, SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 35, &done);
+    }
     auto send = [&](UINT ev) {
         if (t.version >= 4) PostMessageW(t.hwnd, t.msg, MAKEWPARAM(pt.x, pt.y), MAKELPARAM(ev, t.id));
         else PostMessageW(t.hwnd, t.msg, t.id, ev);
     };
+    send(WM_MOUSEMOVE);
     if (right) {
         send(WM_RBUTTONDOWN);
         send(WM_RBUTTONUP);
@@ -6755,6 +9503,7 @@ AiUsage ParseAgy(const std::string& output) {
 struct AgyPoll {
     HANDLE process{}, reader{};
     HDESK quotaDesktop{};
+    HANDLE job{};  // ends everything the CLI started along with it
     ULONGLONG started{}, next{};
     std::string output;
     void stop() {
@@ -6762,6 +9511,7 @@ struct AgyPoll {
             if (WaitForSingleObject(process,0)==WAIT_TIMEOUT) TerminateProcess(process,1);
             CloseHandle(process);
         }
+        if (job) { CloseHandle(job); job=nullptr; }
         if(quotaDesktop){ CloseDesktop(quotaDesktop); quotaDesktop=nullptr; }
         if (reader) CloseHandle(reader);
         process=reader=nullptr;
@@ -6795,11 +9545,26 @@ struct AgyPoll {
         si.lpAttributeList=(LPPROC_THREAD_ATTRIBUTE_LIST)buf.data();
         HANDLE handles[]{writer,nul};
         std::wstring line=L"\""+exe+L"\" usage --json";
+        // Each start of the CLI may also start its updater, a program of its own that shows windows. Asking for the usage does not need it.
+        std::wstring env;
+        if (wchar_t* all=GetEnvironmentStringsW()) {
+            for (const wchar_t* e=all;*e;e+=wcslen(e)+1)
+                if (_wcsnicmp(e,L"AGY_CLI_DISABLE_AUTO_UPDATE=",28)) env.append(e,wcslen(e)+1);
+            FreeEnvironmentStringsW(all);
+        }
+        env+=L"AGY_CLI_DISABLE_AUTO_UPDATE=true";
+        env.append(2,L'\0');
+        job=CreateJobObjectW(nullptr,nullptr);
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
+        limit.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (job) SetInformationJobObject(job,JobObjectExtendedLimitInformation,&limit,sizeof(limit));
         if (nul!=INVALID_HANDLE_VALUE && InitializeProcThreadAttributeList(si.lpAttributeList,1,0,&bytes)) {
             if (UpdateProcThreadAttribute(si.lpAttributeList,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,handles,sizeof(handles),nullptr,nullptr)
-                && CreateProcessW(exe.c_str(),line.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW|EXTENDED_STARTUPINFO_PRESENT,
-                                  nullptr,exe.substr(0,exe.rfind(L'\\')).c_str(),&si.StartupInfo,&pi)) {
+                && CreateProcessW(exe.c_str(),line.data(),nullptr,nullptr,TRUE,CREATE_NO_WINDOW|CREATE_SUSPENDED|CREATE_UNICODE_ENVIRONMENT|EXTENDED_STARTUPINFO_PRESENT,
+                                  env.data(),exe.substr(0,exe.rfind(L'\\')).c_str(),&si.StartupInfo,&pi)) {
                 process=pi.hProcess;
+                if (job) AssignProcessToJobObject(job,process);
+                ResumeThread(pi.hThread);
                 CloseHandle(pi.hThread);
             }
             DeleteProcThreadAttributeList(si.lpAttributeList);
@@ -8039,7 +10804,7 @@ const wchar_t* NetworkIcon() {
     return S.wlan ? ic::wifi : ic::lan;
 }
 
-struct BarRects { D2D1_RECT_F resources{}, media{}, clock{}, battery{}, indicators{}, ws{}; };
+struct BarRects { D2D1_RECT_F resources{}, media{}, clock{}, battery{}, indicators{}, ws{}, clip{}; };
 std::vector<BarRects> g_barRects;
 
 void DrawWorkspaces(Surface& s, float x, float top, float h, std::vector<const Ws*>& list) {
@@ -8100,36 +10865,6 @@ void DrawWorkspaces(Surface& s, float x, float top, float h, std::vector<const W
 }
 
 void DirtyBars();
-void HandleTrayDrag(Surface& s) {
-    auto& in = s.in;
-    if (!in.down && !in.click) s.movingIcon.clear();
-    if ((in.down || in.click) && s.movingIcon.empty()) {
-        for (auto& hit : s.trayHits)
-            if (In(hit.box, in.px, in.py)) { s.movingIcon = hit.identity; break; }
-    }
-    s.trayHits.clear();
-    if (s.movingIcon.empty() || !in.click) return;
-    auto key = std::move(s.movingIcon);
-    s.movingIcon.clear();
-    if (std::abs(in.cx - in.px) < 6) return;
-    in.click = false;
-    if (in.cy < -20 || in.cy > (Vertical()?s.W():s.H()) + 20) return;
-    for (auto& item : g_tray) {
-        if (item.identity != key) continue;
-        if (item.pin.empty() && in.cx > s.traySplit) {
-            item.pin = key;
-            trayPins.push_back(key);
-        } else if (!item.pin.empty() && in.cx < s.traySplit) {
-            std::erase(trayPins, item.pin);
-            item.pin.clear();
-        } else return;
-        SaveTrayPins();
-        DirtyBars();
-        g_frameWanted = true;
-        return;
-    }
-}
-
 // Stable IDs are also used by the persisted left | middle | right order.
 enum BarPart { BTasks, BAi, BStats, BMusic, BSpaces, BClock, BTools, BPower, BTray, BStatus, BCount };
 struct BarOrder {
@@ -8138,6 +10873,45 @@ struct BarOrder {
 };
 BarOrder DefaultOrder() { return {{{BTasks},{BAi,BStats,BMusic,BSpaces,BClock,BTools,BPower},{BTray,BStatus}}}; }
 BarOrder barOrder=DefaultOrder();
+// The simple bar of the other displays has a layout of its own, with only the parts that are on it.
+BarOrder SimpleOrder() { return {{{},{BSpaces,BClock},{BStatus}}}; }
+BarOrder simpleOrder=SimpleOrder();
+unsigned barHidden=0;   // parts taken off the main bar that have no setting of their own, a bit each
+int simpleTools=-1;     // the simple bar's quick buttons, a bit each; -1: the main bar's
+struct QuickInfo { const wchar_t* key; const wchar_t* label; const wchar_t* icon; };
+constexpr QuickInfo kQuick[]={{L"showScreenshot",L"Screenshot",ic::screenshot_region},{L"showPicker",L"Color picker",ic::colorize},
+    {L"showClipboard",L"Clipboard history",ic::content_paste},{L"showCalculator",L"Calculator",ic::calculate},{L"showTerminal",L"Terminal",ic::terminal},
+    {L"showMic",L"Microphone",ic::mic},{L"showVolume",L"Volume",ic::volume_up},{L"showTheme",L"Dark / light",ic::light_mode},
+    {L"showRandomTheme",L"Change colors",ic::palette},{L"showKeys",L"Shortcut list",ic::keyboard}};
+constexpr int QuickCount=ARRAYSIZE(kQuick);
+bool OnMainBar(int part) {
+    switch (part) {
+        case BTasks: return C.showLeft;
+        case BAi: return C.showAi;
+        case BStats: return C.showResources;
+        case BMusic: return C.showMedia;
+        case BPower: return C.showBattery;
+    }
+    return !(barHidden>>part&1);
+}
+bool OnSimpleBar(int part) {
+    return std::any_of(simpleOrder.zone,simpleOrder.zone+3,[&](auto& z){return std::find(z.begin(),z.end(),part)!=z.end();});
+}
+bool PartOn(int part,int mon) { return SimpleBar(mon)?OnSimpleBar(part):OnMainBar(part); }
+bool AnyBar(int part) { return OnMainBar(part) || (C.secondaryBar==L"simple" && OnSimpleBar(part)); }
+unsigned MainTools() {
+    const bool on[QuickCount]={C.showScreenshot,C.showPicker,C.showClipboard,C.showCalculator,C.showTerminal,C.showMic,C.showVolume,C.showTheme,C.showRandom,C.showKeys};
+    unsigned bits=0;
+    for (int i=0;i<QuickCount;++i) bits|=unsigned(on[i])<<i;
+    return bits;
+}
+unsigned ToolsOn(bool simple) { return simple && simpleTools>=0?unsigned(simpleTools):MainTools(); }
+// The third of the bar a part is in: 0 left, 1 middle, 2 right (from the top on a bar at the side).
+int ZoneOf(int part,int mon=-1) {
+    auto& order=mon>=0 && SimpleBar(mon)?simpleOrder:barOrder;
+    for (int z=0;z<3;++z) for (int id:order.zone[z]) if (id==part) return z;
+    return 2;
+}
 #if PEBBLE_SHELL
 std::wstring EncodeOrder(const BarOrder& order) {
     std::wstring value;
@@ -8147,6 +10921,35 @@ std::wstring EncodeOrder(const BarOrder& order) {
     }
     return value;
 }
+// Any parts, each once.
+bool DecodeParts(const std::wstring& value,BarOrder& out) {
+    BarOrder result;
+    unsigned seen=0;
+    int z=0;
+    for (wchar_t ch:value) {
+        if (ch==L'|') { if (++z>2) return false; continue; }
+        const int part=ch-L'A';
+        if (part<0 || part>=BCount || (seen>>part&1)) return false;
+        seen|=1u<<part;
+        result.zone[z].push_back(part);
+    }
+    if (z!=2) return false;
+    out=result;
+    return true;
+}
+std::wstring BitText(unsigned bits) {
+    std::wstring s=L"+";  // never empty: nothing stored means the default
+    for (int i=0;i<26;++i) if (bits>>i&1) s+=wchar_t(L'A'+i);
+    return s;
+}
+bool BitsOf(const std::wstring& s,int count,unsigned& bits) {
+    if (s.empty() || s[0]!=L'+') return false;
+    unsigned b=0;
+    for (size_t i=1;i<s.size();++i) { if (s[i]<L'A' || s[i]>=L'A'+count) return false; b|=1u<<(s[i]-L'A'); }
+    bits=b;
+    return true;
+}
+constexpr unsigned kNoSetting=1u<<BSpaces|1u<<BClock|1u<<BTools|1u<<BTray|1u<<BStatus;
 BarOrder DecodeOrder(const std::wstring& value) {
     BarOrder result;
     bool seen[BCount]{};
@@ -8164,22 +10967,63 @@ BarOrder DecodeOrder(const std::wstring& value) {
 void LoadBarOrder() {
     wchar_t value[64]{};
     if (Wh_GetStringValue(L"barOrderV1",value,ARRAYSIZE(value))) barOrder=DecodeOrder(value);
+    simpleOrder=SimpleOrder(); barHidden=0; simpleTools=-1;
+    unsigned bits=0;
+    if (Wh_GetStringValue(L"simpleBarV1",value,ARRAYSIZE(value))) DecodeParts(value,simpleOrder);
+    if (Wh_GetStringValue(L"barHiddenV1",value,ARRAYSIZE(value)) && BitsOf(value,BCount,bits)) barHidden=bits&kNoSetting;
+    if (Wh_GetStringValue(L"simpleButtonsV1",value,ARRAYSIZE(value)) && BitsOf(value,QuickCount,bits)) simpleTools=int(bits);
+}
+bool SaveBarOrder() {
+    bool ok=Wh_SetStringValue(L"barOrderV1",EncodeOrder(barOrder).c_str())!=FALSE;
+    ok&=Wh_SetStringValue(L"simpleBarV1",EncodeOrder(simpleOrder).c_str())!=FALSE;
+    ok&=Wh_SetStringValue(L"barHiddenV1",BitText(barHidden).c_str())!=FALSE;
+    if (simpleTools>=0) ok&=Wh_SetStringValue(L"simpleButtonsV1",BitText(simpleTools).c_str())!=FALSE;
+    else Wh_DeleteValue(L"simpleButtonsV1");
+    return ok;
 }
 constexpr UINT WM_SAVE_BAR_ORDER=WM_APP+335;
+void BarChanged();
 void CommitBarOrder(const BarOrder& order) {
     if (barOrder==order) return;
     barOrder=order;
+    BarChanged();
+}
+void BarChanged() {
     if (g_msgWnd) PostMessageW(g_msgWnd,WM_SAVE_BAR_ORDER,0,0);
     DirtyBars();
     g_frameWanted=true;
 }
 #endif
+void HandleTrayDrag(Surface& s) {
+    auto& in = s.in;
+    if (!in.down && !in.click) s.movingIcon.clear();
+    if ((in.down || in.click) && s.movingIcon.empty()) {
+        for (auto& hit : s.trayHits)
+            if (In(hit.box, in.px, in.py)) { s.movingIcon = hit.identity; break; }
+    }
+    s.trayHits.clear();
+    if (s.movingIcon.empty() || !in.click) return;
+    auto key = std::move(s.movingIcon);
+    s.movingIcon.clear();
+    if (std::abs(in.cx - in.px) < 6) return;
+    in.click = false;
+    if (in.cy < -20 || in.cy > (Vertical()?s.W():s.H()) + 20) return;
+    for (auto& item : g_tray) {
+        if (item.identity != key) continue;
+        const bool pinSide = ZoneOf(BTray, s.mon) == 0 ? in.cx < s.traySplit : in.cx > s.traySplit;
+        if (pinSide != item.pin.empty()) return;
+        MoveTrayIcon(key, pinSide ? 0 : 1);
+        DirtyBars();
+        g_frameWanted = true;
+        return;
+    }
+}
+
+bool TrayDropsDown(int mon) { return C.trayPanel || ZoneOf(BTray, mon) == 1; }
 struct BarPlan {
     float boundary[2]{};
     float w[BCount]{}, x[BCount]{}, scale=1;
-    void arrange(float from,float to,bool simple,float shortClock,bool tasks) {
-        const BarOrder small={{{},{BSpaces,BClock},{BStatus}}};
-        auto& order=simple?small:barOrder;
+    void arrange(float from,float to,const BarOrder& order,float shortClock,bool tasks) {
         float available=std::max(1.f,to-from);
         constexpr float gap=6;
         int active=0;
@@ -8244,7 +11088,7 @@ MiniTask* MiniById(unsigned id) {
     return nullptr;
 }
 bool MiniEnabled() {
-    return C.floatingTaskbar;
+    return AnyBar(BTasks) && C.floatingTaskbar;
 }
 bool MiniCandidate(HWND h) {
     if (!IsIconic(h) || !IsWindowVisible(h) || IsOurWindow(h) || GetWindow(h,GW_OWNER) ||
@@ -8439,7 +11283,7 @@ void DrawMiniStrip(Surface& s,float x,float cy,int slots,unsigned& hot,D2D1_RECT
 ComPtr<ID2D1Bitmap> aiIcon[AiCount];
 #if PEBBLE_SHELL
 void DetectAiApps() {
-    if (!C.showAi) { aiMask=0; return; }
+    if (!AnyBar(BAi)) { aiMask=0; return; }
     std::wstring item[AiCount];
     ComPtr<IShellItem> folder;
     ComPtr<IEnumShellItems> items;
@@ -8476,7 +11320,6 @@ void DetectAiApps() {
     unsigned mask=0;
     for (int i=0;i<AiCount;++i) {
         aiIcon[i].Reset();
-        if (C.skipAgy && i==AiGravity) continue;
         if (item[i].empty()) continue;
         mask|=1u<<i;
         aiIcon[i]=ShellItemIcon(item[i],64);
@@ -8650,9 +11493,12 @@ void DrawBar(Surface& s) {
     }  // pills and transparent: no bar background
     float top = bar.top, h = Hb(), cy = top + h / 2;
     // Simple bar (a second monitor's choice): workspaces and clock in the middle, the notification button right.
-    bool simple = SimpleBar(s.mon);
-    bool showRes = C.showResources && !simple, showMed = C.showMedia && !simple;
-    bool bat = g_stats.hasBattery && C.showBattery && !simple;
+    // or what else was put on it.
+    const bool simple = SimpleBar(s.mon);
+    auto has = [&](int part) { return simple ? OnSimpleBar(part) : OnMainBar(part); };
+    const bool showRes = has(BStats), showMed = has(BMusic), showClock = has(BClock), showSpaces = has(BSpaces), showStatus = has(BStatus), showTray = has(BTray);
+    const bool bat = g_stats.hasBattery && has(BPower);
+    const unsigned tools = has(BTools) ? ToolsOn(simple) : 0;
     float gTop = top + 4, gH = h - 8;
 
     // ---------- center column ----------
@@ -8662,8 +11508,7 @@ void DrawBar(Surface& s) {
     std::sort(list.begin(), list.end(), [](const Ws* a, const Ws* b) { return a->id < b->id; });
     float wsW = std::max<size_t>(list.size(), 1) * 26.f + 8;
     // Intrinsic widths are resolved before any part is painted.
-    float utilW = simple ? 0.f : 30.f * (C.showScreenshot + C.showPicker + C.showTheme + C.showRandom + C.showKeys + C.showMic + C.showVolume +
-                                          C.showClipboard + C.showCalculator + C.showTerminal);
+    float utilW = 30.f * std::popcount(tools);
     // The clock and its optional timer travel together.
     std::wstring tmNow = FormatTime(C.timeFormat, S.now), dtNow = FormatTime(C.dateFormat, S.now);
     float clockNeed = TextW(tmNow, 17) + (dtNow.empty() ? 0.f : 8 + TextW(L"•", 15) + TextW(dtNow, 15)) + 30;
@@ -8693,9 +11538,9 @@ void DrawBar(Surface& s) {
     float iw = icons.size() * 19 + (icons.size() - 1) * 8.f + 20;
     BarPlan plan;
     int providers=0;
-    if (C.showAi && !simple) for (int i=0;i<AiCount;++i) if (aiMask.load()&(1u<<i)) ++providers;
+    if (has(BAi)) for (int i=0;i<AiCount;++i) if (aiMask.load()&(1u<<i)) ++providers;
     std::vector<const TrayItem*> pinned, hidden;
-    if (!simple) {
+    if (showTray) {
         for (auto& key:trayPins)
             for (auto& t:g_tray) if (t.pin==key) pinned.push_back(&t);
         for (auto& t:g_tray) if (t.pin.empty()) hidden.push_back(&t);
@@ -8704,17 +11549,17 @@ void DrawBar(Surface& s) {
     float open=Animate(Key("tray-open",s.mon),g_trayOpen?1.f:0.f,280,kEmphDecel);
     float full=hidden.size()*step;
     float batW=bat?48.f:0;
-    plan.w[BTasks]=simple?0:miniMode?(miniTasks.empty()?0:10+34.f*miniTasks.size()):C.showLeft?(Vertical()?46.f:254.f):0;
+    plan.w[BTasks]=!has(BTasks)?0:miniMode?(miniTasks.empty()?0:10+34.f*miniTasks.size()):Vertical()?46.f:254.f;
     plan.w[BAi]=AiStripWidth(providers);
     plan.w[BStats]=showRes?10+3*(ResourceWidth()+6):0;
     plan.w[BMusic]=showMed?(Vertical()?36:212):0;
-    plan.w[BSpaces]=wsW;
-    plan.w[BClock]=(Vertical()?54:clockNeed)+timerW;
+    plan.w[BSpaces]=showSpaces?wsW:0;
+    plan.w[BClock]=showClock?(Vertical()?54:clockNeed)+timerW:0;
     plan.w[BTools]=utilW?utilW+12:0;
     plan.w[BPower]=batW;
-    plan.w[BTray]=simple?0:30+step*pinned.size()+full*open;
-    plan.w[BStatus]=iw+8;
-    plan.arrange(bar.left+11,bar.right-11,simple,TextW(tmNow,17)+24+timerW,miniMode);
+    plan.w[BTray]=!showTray?0:30+step*pinned.size()+full*open;
+    plan.w[BStatus]=showStatus?iw+8:0;
+    plan.arrange(bar.left+11,bar.right-11,simple?simpleOrder:barOrder,TextW(tmNow,17)+24+timerW,miniMode);
     float wsX=plan.x[BSpaces];
     float sx=plan.scale;
     auto mapAnchor=[&](D2D1_RECT_F a){a.left*=sx; a.right*=sx;return a;};
@@ -8733,6 +11578,8 @@ void DrawBar(Surface& s) {
         rx += ResourceItem(rx, cy, ic::swap_horiz, g_stats.swap, g_stats.swap > 0.9f) + 6;
         rx += ResourceItem(rx, cy, ic::planner_review, g_stats.cpu, g_stats.cpu > 0.9f) + 6;
         br.resources = rg0;
+        if (Hover(rg0)) s.hand = true;
+        if (Clicked(rg0)) PostMessageW(g_msgWnd, WM_APP + 342, 4, 0);  // Task Manager
         x = lg.left;
     }
     br.media = {};
@@ -8758,6 +11605,8 @@ void DrawBar(Surface& s) {
     }
 
     // Workspaces
+    br.ws = br.clock = br.indicators = {};
+    if (showSpaces) {
     D2D1_RECT_F wg = R(wsX, gTop, wsW, gH);
     Group(wg);
     br.ws = wg;
@@ -8773,7 +11622,10 @@ void DrawBar(Surface& s) {
         int next = std::clamp(cur + (wh < 0 ? 1 : -1), 0, (int)list.size() - 1);
         if (!list.empty() && next != cur) FocusWorkspace(list[next]->idx);
     }
+    }
 
+    if (utilW) Group(R(plan.x[BTools],gTop,plan.w[BTools],gH));
+    if (showClock) {
     // Each part owns its own anchor. Shortcuts move as one pill.
     x = plan.x[BClock]+10;
     std::wstring tm = FormatTime(C.timeFormat, S.now), dt = FormatTime(C.dateFormat, S.now);
@@ -8783,7 +11635,6 @@ void DrawBar(Surface& s) {
     br.clock = R(plan.x[BClock],gTop,plan.w[BClock],gH);
     if (C.barStyle != L"transparent") Fill(br.clock, gH / 2, T.layer1);
     if (C.barStyle == L"pills") Stroke(br.clock, gH / 2, T.outlineVariant);
-    if (utilW) Group(R(plan.x[BTools],gTop,plan.w[BTools],gH));
     float avail = br.clock.right - x - 10;
     bool showDate = !dt.empty() && clockW + timerW <= avail;
     if (!showDate) clockW = tw;
@@ -8810,14 +11661,14 @@ void DrawBar(Surface& s) {
         if (Hover(pill)) s.hand = true;
         if (Clicked(pill)) OpenTimerPanel(s.mon);
     }
+    }
     x = plan.x[BTools]+6;
+    br.clip = {};
     if (utilW) {
         // screenshot, color picker, clipboard, calculator, terminal, microphone, volume, theme (each can be turned off)
         enum { Shot, Pick, Clip, Calc, Term, Mic, Vol, Theme, Random, Keys };
-        bool shown[] = {C.showScreenshot, C.showPicker, C.showClipboard, C.showCalculator, C.showTerminal,
-                        C.showMic, C.showVolume, C.showTheme, C.showRandom, C.showKeys};
         for (int id = 0; id < 10; id++) {
-            if (!shown[id]) continue;
+            if (!(tools>>id&1)) continue;
             D2D1_RECT_F r = R(x + 2, cy - 13, 26, 26);
             float bx = x + 15;
             // a button whose panel is open stays lit
@@ -8843,7 +11694,8 @@ void DrawBar(Surface& s) {
                     Icon(ic::colorize, bx, cy, 17, ink);
                     break;
                 case Clip:
-                    if (click) TogglePopup(PopKind::Clipboard, s.mon, mapAnchor(r));
+                    br.clip = mapAnchor(r);
+                    if (click) TogglePopup(PopKind::Clipboard, s.mon, br.clip);
                     Icon(ic::content_paste, bx, cy, 17, ink);
                     break;
                 case Calc:
@@ -8915,14 +11767,14 @@ void DrawBar(Surface& s) {
     float aiWidth=0;
     D2D1_RECT_F aiAnchor{};
     if (providers) aiAnchor=DrawAiStrip(plan.x[BAi]+plan.w[BAi],cy,plan.w[BAi],s.mon,hoveredAi,aiWidth);
-    if (miniMode && !simple) {
+    if (miniMode && has(BTasks)) {
         float x=plan.x[BTasks]+5;
         int slots=std::max(0,(int)((plan.w[BTasks]-10+.01f)/34));
         if (slots) {
             if (PillBar()) Group(R(x-5,gTop,slots*34.f+10,gH));
             DrawMiniStrip(s,x,cy,slots,hoveredTask,taskAnchor,sx);
         }
-    } else if (C.showLeft && !simple) {
+    } else if (has(BTasks)) {
     float lx=plan.x[BTasks]+10, endLeft=plan.x[BTasks]+plan.w[BTasks]+5;
     if (PillBar()) {
         // One pill around the left button and the window title.
@@ -8954,6 +11806,7 @@ void DrawBar(Surface& s) {
     }  // left section
 
     // ---------- right section: indicators ----------
+    if (showStatus) {
     float ix = plan.x[BStatus]+4;
     D2D1_RECT_F ir = R(ix, cy - 15, iw, 30);
     br.indicators = ir;
@@ -8979,13 +11832,16 @@ void DrawBar(Surface& s) {
         }
         px += 27;
     }
+    }
 
     // The tray reserves its animated width before adjacent parts are placed.
-    if (!simple) {
+    if (showTray) {
+        // Towards the middle of the bar: to the left from the right side, to the right from the left side.
+        const bool mirrored = ZoneOf(BTray, s.mon) == 0;
         float edge=plan.x[BTray]+plan.w[BTray];
-        auto arrow = R(edge - 30 - pinned.size()*step, cy - 15, 30, 30);
+        auto arrow = R(mirrored ? plan.x[BTray] + pinned.size()*step : edge - 30 - pinned.size()*step, cy - 15, 30, 30);
         s.traySplit = arrow.left + 15;
-        auto pill=D2D1_RECT_F{arrow.left-full*open,cy-15,edge,cy+15};
+        auto pill=mirrored ? D2D1_RECT_F{plan.x[BTray],cy-15,arrow.right+full*open,cy+15} : D2D1_RECT_F{arrow.left-full*open,cy-15,edge,cy+15};
         if (C.barStyle != L"transparent") Fill(pill,15,T.layer1);
 
         auto& in = s.in;
@@ -9010,12 +11866,12 @@ void DrawBar(Surface& s) {
             if (bmp) Image(bmp.Get(), R(x+4,cy-9,18,18),0,moving ? .25f : 1.f,false);
         };
         if (open > .001f && full) {
-            G.dc->PushAxisAlignedClip({pill.left,pill.top,arrow.left,pill.bottom},D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            G.dc->PushAxisAlignedClip(mirrored ? D2D1_RECT_F{arrow.right,pill.top,pill.right,pill.bottom} : D2D1_RECT_F{pill.left,pill.top,arrow.left,pill.bottom},D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
             for (size_t i=0; i<hidden.size(); ++i)
-                drawItem(*hidden[i],pill.left + 2 + i*step, g_trayOpen && open>.99f);
+                drawItem(*hidden[i],mirrored ? pill.right - full + i*step : pill.left + 2 + i*step, g_trayOpen && open>.99f);
             G.dc->PopAxisAlignedClip();
         }
-        for (size_t i=0; i<pinned.size(); ++i) drawItem(*pinned[i],arrow.right + i*step,true);
+        for (size_t i=0; i<pinned.size(); ++i) drawItem(*pinned[i],mirrored ? plan.x[BTray] + 2 + i*step : arrow.right + i*step,true);
         // Keep the Modern outline continuous around the arrow and pinned icons.
         bool modern = C.barStyle == L"pills";
         bool toggle;
@@ -9031,8 +11887,9 @@ void DrawBar(Surface& s) {
         } else {
             toggle = BarButton(arrow,15,g_trayOpen ? T.secondaryContainer : T.layer1,T.onLayer1);
         }
-        if (C.trayPanel) g_trayOpen = false;
-        if (toggle && C.trayPanel) {
+        const bool panel = TrayDropsDown(s.mon);
+        if (panel) g_trayOpen = false;
+        if (toggle && panel) {
             PollTray();
             TogglePopup(PopKind::Tray, s.mon, mapAnchor(arrow));
         } else if (toggle) {
@@ -9042,7 +11899,7 @@ void DrawBar(Surface& s) {
             DirtyBars();
         }
         const bool panelOpen = S.popKind == PopKind::Tray && !S.popClosing && S.popMon == s.mon;
-        Icon(C.trayPanel ? (panelOpen ? ic::expand_less : ic::expand_more) : g_trayOpen ? ic::chevron_right : ic::chevron_left,s.traySplit,cy,20,
+        Icon(panel ? (panelOpen ? ic::expand_less : ic::expand_more) : g_trayOpen != mirrored ? ic::chevron_right : ic::chevron_left,s.traySplit,cy,20,
              g_trayOpen ? T.onSecondaryContainer : T.onLayer1);
         if (ghost) {
             Circle(in.x,cy,14,T.primary);
@@ -9161,6 +12018,11 @@ void PopupRow(float x, float& y, float w, const wchar_t* icon, const std::wstrin
 }
 
 D2D1_SIZE_F OptionPopupSize();
+// In the middle there is no side to slide out to: the icons drop down under the arrow in one column (beside a bar at the side in one row).
+int TrayColumns(int n) {
+    if (C.trayPanel || ZoneOf(BTray, S.popMon) != 1) return std::clamp(n, 3, 5);
+    return Vertical() ? std::clamp(n, 1, 12) : (n + 11) / 12 + !n;
+}
 D2D1_SIZE_F PopupSize(PopKind k) {
     if (k == PopKind::Options) return OptionPopupSize();
     switch (k) {
@@ -9173,7 +12035,8 @@ D2D1_SIZE_F PopupSize(PopKind k) {
         case PopKind::Tray: {
             int n = 0;
             for (auto& t : g_tray) n += t.pin.empty();
-            int cols = std::clamp(n, 3, 5), rows = std::max(1, (n + cols - 1) / cols);
+            int cols = TrayColumns(n), rows = std::max(1, (n + cols - 1) / cols);
+            if (!n) return {164, 68};
             return {cols * 48.f + 20, rows * 48.f + 20};
         }
         case PopKind::TaskPreview: return {320, 224};
@@ -9284,7 +12147,7 @@ void DrawTrayPanel(D2D1_RECT_F box) {
         Text(L"No hidden icons", box, 13, T.subtext, 500, 1);
         return;
     }
-    int cols = std::clamp(n, 3, 5), i = 0;
+    int cols = TrayColumns(n), i = 0;
     float left = box.left + 10 + (n < cols ? (cols - n) * 24.f : 0.f);
     std::wstring pin;
     for (auto& t : g_tray) {
@@ -9305,9 +12168,7 @@ void DrawTrayPanel(D2D1_RECT_F box) {
         if (MiddleClicked(cell)) pin = t.identity;
     }
     if (!pin.empty()) {
-        for (auto& t : g_tray) if (t.identity == pin) t.pin = pin;
-        trayPins.push_back(pin);
-        SaveTrayPins();
+        MoveTrayIcon(pin, 0);
         DirtyBars();
     }
 }
@@ -9568,6 +12429,7 @@ std::set<HWND> captureOverlays;
 constexpr UINT WM_CAPTURE_OVERLAY = WM_APP + 365;
 constexpr UINT WM_REDIRECT_START = WM_APP + 366;
 constexpr UINT WM_SAVE_PREFERENCES = WM_APP + 367;
+constexpr UINT WM_LOCK_KEY = WM_APP + 369;
 bool IsStartHost(HWND h) {
     if (!h) return false;
     auto path = ProcessPath(h);
@@ -9823,6 +12685,7 @@ void PublishCardStyle() {
     PebbleGlass::Apply(C.transparentMode,C.focusedOpacity,C.unfocusedOpacity,C.opaqueApps);
 #endif
     put(L"WP.Tasks",C.taskManager?1:0);
+    put(L"WP.MenuMotion",C.menuMotion?1:0);
     put(L"WP.Classic",unsigned(C.oldWindows));
     put(L"WP.Settings",C.settingsApp?1:0);
     put(L"WP.Folder",FolderChoice(C.palette,C.folderIcons)+1);
@@ -10278,7 +13141,18 @@ bool AltTabKey(const KBDLLHOOKSTRUCT& k, bool down, HWND target) {
 
 void SetAltTab(bool on) { g_altOn = on; }
 std::wstring SheetKeys();
-Combo g_keys[7];  // overview, sidebar, session, Run, search, shortcut list, emoji
+std::wstring ClipKeys();
+Combo g_keys[8];  // overview, sidebar, session, Run, search, shortcut list, emoji, clipboard history
+void ReadPanelKeys() {
+    g_keys[0] = ParseCombo(C.overviewKey);
+    g_keys[1] = ParseCombo(C.sidebarKey);
+    g_keys[2] = ParseCombo(C.sessionKey);
+    g_keys[3] = ParseCombo(C.runPanel ? L"Win+R" : L"");
+    g_keys[4] = ParseCombo(C.splitSearch ? C.searchKey : L"");
+    g_keys[5] = ParseCombo(SheetKeys());
+    g_keys[6] = ParseCombo(C.emojiPanel ? L"Win+Period" : L"");
+    g_keys[7] = ParseCombo(ClipKeys());
+}
 bool g_overviewReady = true, g_sidebarReady = true, g_sessionReady = true;
 HHOOK g_kbHook, g_mouseHook;
 DWORD g_swallowVk = 0, g_winTap = 0, g_winHeld = 0;
@@ -10320,6 +13194,11 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
         bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
         if (RecordKeyEvent(*k, down, g_msgWnd)) return 1;
         if (AltTabKey(*k, down, g_msgWnd)) return 1;
+        if (const int lock = k->vkCode == VK_CAPITAL ? 0 : k->vkCode == VK_NUMLOCK ? 1 : k->vkCode == VK_SCROLL ? 2 : -1; lock >= 0) {
+            static bool held[3];  // a key that repeats changes nothing
+            if (down && !held[lock]) PostMessageW(g_msgWnd, WM_LOCK_KEY, lock, !(GetKeyState(k->vkCode) & 1));  // still the old state here
+            held[lock] = down;
+        }
         bool injected = (k->flags & LLKHF_INJECTED) != 0;
         if (injected && k->dwExtraInfo == kWinMaskTag &&
             (k->vkCode == 0xE8 || k->vkCode == VK_LCONTROL)) {
@@ -10379,8 +13258,8 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
             return 1;
         }
         if (down && !injected) {
-            bool ready[7] = {g_overviewReady, g_sidebarReady, g_sessionReady, true, g_overviewReady, g_overviewReady, true};
-            for (int i = 0; i < 7; i++) {
+            bool ready[8] = {g_overviewReady, g_sidebarReady, g_sessionReady, true, g_overviewReady, g_overviewReady, true, true};
+            for (int i = 0; i < 8; i++) {
                 const Combo& c = g_keys[i];
                 if (!ready[i] || !c.vk || c.vk != k->vkCode) continue;
                 bool win = Down(VK_LWIN) || Down(VK_RWIN);
@@ -10598,9 +13477,437 @@ void AltTimer();
 void ShowFiles();
 void ToggleEmoji(int mon);
 void TypeEmoji();
+void ToggleClipboard(int mon);
 void AltHide();
+// ============================================================================
+// Touchpad: swipes with three or four fingers. Windows gives them to nobody, so the contacts are read from the touchpad's own
+// reports (raw input of a precision touchpad), also while another program is in front.
+// ============================================================================
+
+struct Touch { int id; float x, y; };  // in widths of the touchpad
+enum Swipe { SwipeNone, SwipeLeft, SwipeRight, SwipeUp, SwipeDown };
+struct SwipeTracker {
+    enum Stage { Idle, Ready, Side, Done } stage = Idle;
+    std::vector<Touch> from;
+    size_t fingers = 0;
+    double since = 0;
+    float taken = 0;
+    // One frame: every finger that is down. Up and down count once for each time the hand is on the pad, sideways goes on
+    // for as long as the hand does.
+    Swipe Feed(const std::vector<Touch>& now, double ms) {
+        if (now.empty()) { *this = {}; return SwipeNone; }
+        if (stage == Done) return SwipeNone;
+        if (now.size() != fingers) {
+            const bool lifted = now.size() < fingers && fingers >= 3;  // what the others do while they leave means nothing
+            fingers = now.size();
+            from = now;
+            since = ms;
+            stage = lifted ? Done : Ready;
+            return SwipeNone;
+        }
+        if (fingers < 3 || fingers > 4) return SwipeNone;
+        if (stage == Ready && ms - since < 30) { from = now; return SwipeNone; }  // the fingers are still landing
+        float dx = 0, dy = 0;
+        std::vector<D2D1_POINT_2F> each;
+        for (auto& t : now) {
+            auto was = std::find_if(from.begin(), from.end(), [&](auto& f) { return f.id == t.id; });
+            if (was == from.end()) { from = now; since = ms; stage = Ready; taken = 0; return SwipeNone; }
+            each.push_back({t.x - was->x, t.y - was->y});
+            dx += each.back().x / fingers;
+            dy += each.back().y / fingers;
+        }
+        if (stage == Side) {
+            const float step = .2f;
+            if (std::abs(dx - taken) < step) return SwipeNone;
+            const bool right = dx > taken;
+            taken += right ? step : -step;
+            return right ? SwipeRight : SwipeLeft;
+        }
+        const bool side = std::abs(dx) > std::abs(dy) * 1.3f, upright = std::abs(dy) > std::abs(dx) * 1.3f;
+        const float way = side ? dx : dy;
+        if ((!side && !upright) || std::abs(way) < (side ? .11f : .09f)) return SwipeNone;
+        for (auto& e : each) if ((side ? e.x : e.y) * (way > 0 ? 1 : -1) < std::abs(way) * .35f) return SwipeNone;  // a pinch, or a finger that rests
+        if (side) {
+            stage = Side;
+            taken = dx;
+            return dx > 0 ? SwipeRight : SwipeLeft;
+        }
+        stage = Done;
+        return dy > 0 ? SwipeDown : SwipeUp;
+    }
+};
+
+struct HidCalls {
+    decltype(&HidP_GetCaps) caps = nullptr;
+    decltype(&HidP_GetValueCaps) values = nullptr;
+    decltype(&HidP_GetUsageValue) value = nullptr;
+    decltype(&HidP_GetUsages) usages = nullptr;
+    HidCalls() {
+        HMODULE m = LoadLibraryExW(L"hid.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!m) return;
+        caps = (decltype(caps))(void*)GetProcAddress(m, "HidP_GetCaps");
+        values = (decltype(values))(void*)GetProcAddress(m, "HidP_GetValueCaps");
+        value = (decltype(value))(void*)GetProcAddress(m, "HidP_GetUsageValue");
+        usages = (decltype(usages))(void*)GetProcAddress(m, "HidP_GetUsages");
+    }
+    bool ok() const { return caps && values && value && usages; }
+};
+const HidCalls& Hid() { static const HidCalls calls; return calls; }
+struct Touchpad {
+    std::vector<BYTE> parsed;
+    std::vector<USHORT> fingers;  // the collection of each finger in a report
+    LONG minX = 0, maxX = 0, minY = 0, maxY = 0;
+    float shape = .62f;           // height by width
+    size_t expected = 0, seen = 0;
+    std::vector<Touch> frame;
+    PHIDP_PREPARSED_DATA data() { return (PHIDP_PREPARSED_DATA)parsed.data(); }
+    bool Open(HANDLE device) {
+        UINT size = 0;
+        if (!Hid().ok() || GetRawInputDeviceInfoW(device, RIDI_PREPARSEDDATA, nullptr, &size) || !size) return false;
+        parsed.resize(size);
+        if (GetRawInputDeviceInfoW(device, RIDI_PREPARSEDDATA, parsed.data(), &size) == UINT(-1)) return false;
+        HIDP_CAPS caps{};
+        if (Hid().caps(data(), &caps) != HIDP_STATUS_SUCCESS || !caps.NumberInputValueCaps) return false;
+        std::vector<HIDP_VALUE_CAPS> all(caps.NumberInputValueCaps);
+        USHORT n = caps.NumberInputValueCaps;
+        if (Hid().values(HidP_Input, all.data(), &n, data()) != HIDP_STATUS_SUCCESS) return false;
+        LONG wide = 0, high = 0;
+        for (USHORT i = 0; i < n; i++) {
+            auto& v = all[i];
+            const USAGE usage = v.IsRange ? v.Range.UsageMin : v.NotRange.Usage;
+            if (v.UsagePage == 0x0D && usage == 0x51 && v.LinkCollection) fingers.push_back(v.LinkCollection);
+            if (v.UsagePage == 1 && usage == 0x30) { minX = v.LogicalMin; maxX = v.LogicalMax; wide = v.PhysicalMax - v.PhysicalMin; }
+            if (v.UsagePage == 1 && usage == 0x31) { minY = v.LogicalMin; maxY = v.LogicalMax; high = v.PhysicalMax - v.PhysicalMin; }
+        }
+        std::sort(fingers.begin(), fingers.end());
+        if (wide > 0 && high > 0) shape = std::clamp(float(high) / wide, .3f, 1.5f);
+        return !fingers.empty() && maxX > minX && maxY > minY;
+    }
+    // Returns whether a frame is complete: many touchpads spread one over several reports, and only the first says how many
+    // fingers there are.
+    bool Read(BYTE* report, ULONG length) {
+        ULONG count = 0;
+        if (Hid().value(HidP_Input, 0x0D, 0, 0x54, &count, data(), (PCHAR)report, length) != HIDP_STATUS_SUCCESS) return false;
+        if (count) { expected = count; seen = 0; frame.clear(); }
+        for (USHORT link : fingers) {
+            if (seen >= expected) break;
+            seen++;
+            USAGE down[16];
+            ULONG n = 16, x = 0, y = 0, id = 0;
+            if (Hid().usages(HidP_Input, 0x0D, link, down, &n, data(), (PCHAR)report, length) != HIDP_STATUS_SUCCESS) n = 0;
+            if (std::find(down, down + n, USAGE(0x42)) == down + n) continue;  // it has just left
+            if (Hid().value(HidP_Input, 1, link, 0x30, &x, data(), (PCHAR)report, length) != HIDP_STATUS_SUCCESS ||
+                Hid().value(HidP_Input, 1, link, 0x31, &y, data(), (PCHAR)report, length) != HIDP_STATUS_SUCCESS) continue;
+            Hid().value(HidP_Input, 0x0D, link, 0x51, &id, data(), (PCHAR)report, length);
+            frame.push_back({int(id), float(LONG(x) - minX) / (maxX - minX), float(LONG(y) - minY) / (maxY - minY) * shape});
+        }
+        return expected && seen >= expected;
+    }
+};
+[[clang::no_destroy]] std::map<HANDLE, Touchpad> touchpads;
+[[clang::no_destroy]] SwipeTracker swipe;
+bool TouchpadThere() {
+    static double at = -1e9;
+    static bool there = false;
+    if (NowMs() - at < 3000) return there;
+    at = NowMs();
+    UINT n = 0;
+    GetRawInputDeviceList(nullptr, &n, sizeof(RAWINPUTDEVICELIST));
+    std::vector<RAWINPUTDEVICELIST> all(n);
+    n = GetRawInputDeviceList(all.data(), &n, sizeof(RAWINPUTDEVICELIST));
+    there = false;
+    if (n != UINT(-1)) for (UINT i = 0; i < n && i < all.size(); i++) {
+        RID_DEVICE_INFO d{sizeof(d)};
+        UINT size = sizeof(d);
+        if (all[i].dwType == RIM_TYPEHID && GetRawInputDeviceInfoW(all[i].hDevice, RIDI_DEVICEINFO, &d, &size) != UINT(-1) &&
+            d.hid.usUsagePage == 0x0D && d.hid.usUsage == 5) there = true;
+    }
+    return there;
+}
+
+// Windows has gestures of its own for as many fingers. Both would act, so for as long as the shell's are in use Windows'
+// are set to "Nothing". What they were is kept, also over a crash, and comes back.
+// Explorer carries them out. It reads the choice when it starts and keeps it in memory: writing the registry alone changes
+// nothing until then. The Settings app tells it which value to read again, and so does this.
+constexpr const wchar_t* kWinSwipes[] = {L"ThreeFingerSlideEnabled", L"FourFingerSlideEnabled"};
+constexpr const wchar_t* kPadKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad";
+bool FingersUsed(int four) {
+    return std::any_of(C.swipes + four * 3, C.swipes + four * 3 + 3, [](auto& s) { return !s.empty() && s != L"none"; });
+}
+struct ExplorerChoices : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE ReadAgain(int id) = 0;
+    virtual HRESULT STDMETHODCALLTYPE Switch(int id, int* value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE Number(int id, int* value) = 0;
+};
+constexpr GUID kImmersiveShell{0xc2f03a33, 0x21f5, 0x47fa, {0xb4, 0xbb, 0x15, 0x63, 0x62, 0xa2, 0xf2, 0x39}};
+constexpr GUID kChoicesService{0x53660488, 0x8855, 0x460b, {0xa9, 0xab, 0x5c, 0xfc, 0x6b, 0x50, 0x12, 0xca}};
+constexpr GUID kChoicesId{0x4214f6fa, 0xeb36, 0x4e2f, {0x9c, 0xa2, 0x23, 0xfd, 0xc1, 0x83, 0x2d, 0xf7}};
+constexpr GUID kServiceProvider{0x6d5140c1, 0x7436, 0x11ce, {0x80, 0x34, 0x00, 0xaa, 0x00, 0x60, 0x09, 0xfa}};
+
+// Works on a thread of its own: the calls go to Explorer, which may be busy or gone.
+struct WindowsSwipes {
+    enum { Untouched = -2, NoValue = -1 };
+    std::atomic<bool> take[2]{};
+    std::atomic<int> holds[2]{-1, -1};  // what Explorer had in memory at the last look
+    std::atomic<int> told{0}, byHand{0};
+    std::atomic<long> answer{S_FALSE};
+    std::atomic<ULONGLONG> looked{0};
+    int kept[2] = {Untouched, Untouched};
+    HANDLE thread = nullptr, stop = nullptr, wake = nullptr;
+    DWORD id = 0;
+
+    static int Registry(int i) {
+        DWORD now = 0, size = sizeof(now);
+        return RegGetValueW(HKEY_CURRENT_USER, kPadKey, kWinSwipes[i], RRF_RT_REG_DWORD, nullptr, &now, &size) == ERROR_SUCCESS ? int(now) : NoValue;
+    }
+    void Load() {
+        wchar_t buf[64]{};
+        Wh_GetStringValue(L"windowsSwipes", buf, 64);
+        swscanf(buf, L"%d,%d", &kept[0], &kept[1]);
+    }
+    void Keep(int i, int value) {
+        kept[i] = value;
+        Wh_SetStringValue(L"windowsSwipes", Fmt(L"%d,%d", kept[0], kept[1]).c_str());
+    }
+    static void Write(int i, int value) {
+        const DWORD v = DWORD(value);
+        if (value == NoValue) RegDeleteKeyValueW(HKEY_CURRENT_USER, kPadKey, kWinSwipes[i]);
+        else RegSetKeyValueW(HKEY_CURRENT_USER, kPadKey, kWinSwipes[i], REG_DWORD, &v, sizeof(v));
+    }
+    // Returns whether Explorer agrees with the registry.
+    bool Tell(const bool (&ours)[2]) {
+        ComPtr<IServiceProvider> shell;
+        ComPtr<ExplorerChoices> choices;
+        HRESULT hr = CoCreateInstance(kImmersiveShell, nullptr, CLSCTX_LOCAL_SERVER | CLSCTX_NO_CODE_DOWNLOAD, kServiceProvider, (void**)shell.GetAddressOf());
+        if (SUCCEEDED(hr)) hr = shell->QueryService(kChoicesService, kChoicesId, (void**)choices.GetAddressOf());
+        bool agrees = SUCCEEDED(hr) && choices;
+        for (int i = 0; i < 2 && agrees; i++) {
+            const int id = 0x11 + i, chosen = Registry(i), want = chosen == NoValue ? i + 1 : chosen;
+            int has = -1;
+            hr = choices->Number(id, &has);
+            if (SUCCEEDED(hr) && ours[i] && has != want) {
+                hr = choices->ReadAgain(id);
+                told++;
+                if (SUCCEEDED(hr)) hr = choices->Number(id, &has);
+            }
+            if (SUCCEEDED(hr)) holds[i] = has;
+            agrees = SUCCEEDED(hr) && (!ours[i] || has == want);
+        }
+        answer = hr;
+        looked = GetTickCount64();
+        return agrees;
+    }
+    bool Pass(bool ending) {
+        bool ours[2];
+        for (int i = 0; i < 2; i++) {
+            const int now = Registry(i);
+            ours[i] = kept[i] != Untouched;
+            if (take[i] && !ending) {
+                if (now) {
+                    if (ours[i]) byHand++;  // chosen in Windows meanwhile: that is what comes back later
+                    Keep(i, now);           // before the change: it can always be undone
+                    Write(i, 0);
+                }
+                ours[i] = true;
+            } else if (ours[i]) {
+                if (!now) Write(i, kept[i]);  // otherwise somebody chose something else
+            }
+        }
+        const bool agrees = !(ours[0] || ours[1]) || Tell(ours);
+        for (int i = 0; i < 2; i++) if ((ending || (!take[i] && agrees)) && kept[i] != Untouched) Keep(i, Untouched);
+        return agrees;
+    }
+    void Run() {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        CoEnableCallCancellation(nullptr);
+        Load();
+        HKEY key = nullptr;
+        HANDLE changed = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        RegCreateKeyExW(HKEY_CURRENT_USER, kPadKey, 0, nullptr, 0, KEY_NOTIFY, nullptr, &key, nullptr);
+        int tries = 0;
+        for (;;) {
+            if (key && changed) RegNotifyChangeKeyValue(key, FALSE, REG_NOTIFY_CHANGE_LAST_SET, changed, TRUE);
+            const bool done = Pass(false);
+            tries = done ? 0 : tries + 1;  // Explorer is starting, or does not know this call
+            HANDLE waits[] = {stop, wake, changed};
+            const DWORD got = WaitForMultipleObjects(changed ? 3 : 2, waits, FALSE, done || tries > 40 ? INFINITE : 3000);
+            if (got == WAIT_OBJECT_0) break;
+            if (got == WAIT_OBJECT_0 + 1) tries = 0;
+        }
+        Pass(true);
+        if (key) RegCloseKey(key);
+        if (changed) CloseHandle(changed);
+        CoUninitialize();
+    }
+    void Sync(bool three, bool four) {
+        take[0] = three;
+        take[1] = four;
+        if (!thread) {
+            Load();
+            if (!three && !four && kept[0] == Untouched && kept[1] == Untouched) return;
+            if (!stop) stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            if (!wake) wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            if (stop && wake) thread = CreateThread(nullptr, 0, [](LPVOID p) WINAPI -> DWORD { ((WindowsSwipes*)p)->Run(); return 0; }, this, 0, &id);
+        } else SetEvent(wake);
+    }
+    void Look() { if (thread) SetEvent(wake); }
+    void End() {
+        if (thread) {
+            SetEvent(stop);
+            // The registry is put back first; only the call to Explorer can take long.
+            while (WaitForSingleObject(thread, 3000) == WAIT_TIMEOUT) CoCancelCall(id, 0);
+            CloseHandle(thread);
+            thread = nullptr;
+        }
+        for (HANDLE* h : {&stop, &wake}) if (*h) { CloseHandle(*h); *h = nullptr; }
+    }
+};
+[[clang::no_destroy]] WindowsSwipes windowsSwipes;
+void KeepWindowsSwipes(bool ending = false) {
+#ifndef WP_TEST
+    if (ending) return windowsSwipes.End();
+    const bool take = C.gestures && C.swipesAlone && TouchpadThere();
+    windowsSwipes.Sync(take && FingersUsed(0), take && FingersUsed(1));
+#endif
+}
+
+// For the problem report: the last swipes, what the shell did and what was in front a moment later.
+struct SwipeNote { SYSTEMTIME at; size_t fingers; Swipe way; int times; const wchar_t* did; const wchar_t* after; ULONGLONG tick; };
+[[clang::no_destroy]] std::vector<SwipeNote> swipeNotes;
+ULONGLONG padReports = 0;
+size_t padMost = 0;
+HWND swipeFront = nullptr;
+[[clang::no_destroy]] std::vector<BYTE> swipeDesktop;
+constexpr UINT_PTR TIMER_SWIPE = 45;
+std::vector<BYTE> WindowsDesktop() {  // the id of Windows' own virtual desktop
+    BYTE id[16]{};
+    DWORD size = sizeof(id);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VirtualDesktops", L"CurrentVirtualDesktop", RRF_RT_REG_BINARY, nullptr, id, &size) != ERROR_SUCCESS) return {};
+    return {id, id + size};
+}
+void NoteSwipe(size_t fingers, Swipe way, const wchar_t* did) {
+    const ULONGLONG now = GetTickCount64();
+    if (!swipeNotes.empty()) {
+        auto& last = swipeNotes.back();
+        if (last.fingers == fingers && last.way == way && now - last.tick < 1200) { last.times++; last.tick = now; return; }
+    }
+    if (swipeNotes.size() >= 12) swipeNotes.erase(swipeNotes.begin());
+    SwipeNote n{{}, fingers, way, 1, did, L"not looked at", now};
+    GetLocalTime(&n.at);
+    swipeNotes.push_back(n);
+    swipeFront = GetForegroundWindow();
+    swipeDesktop = WindowsDesktop();
+    if (g_msgWnd) SetTimer(g_msgWnd, TIMER_SWIPE, 900, nullptr);
+    windowsSwipes.Look();
+}
+const wchar_t* FrontKind(HWND h, HWND before) {
+    wchar_t cls[64]{};
+    if (h) GetClassNameW(h, cls, 64);
+    if (!h) return L"nothing in front";
+    if (IsOurWindow(h)) return L"a panel of the shell";
+    if (!wcscmp(cls, L"XamlExplorerHostIslandWindow") || !wcscmp(cls, L"MultitaskingViewFrame")) return L"WINDOWS' TASK VIEW or its window switcher";
+    if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")) return h == before ? L"the desktop, as before" : L"THE DESKTOP";
+    return h == before ? L"the same window" : L"another window";
+}
+void LookAfterSwipe() {
+    KillTimer(g_msgWnd, TIMER_SWIPE);
+    if (swipeNotes.empty()) return;
+    swipeNotes.back().after = swipeDesktop != WindowsDesktop() ? L"WINDOWS CHANGED ITS OWN DESKTOP" : FrontKind(GetForegroundWindow(), swipeFront);
+}
+std::wstring SwipeReport() {
+    std::wstring r;
+    auto line = [&](const std::wstring& s) { r += L"  " + s + L"\n"; };
+    line(std::wstring(TouchpadThere() ? L"Precision touchpad found" : L"No precision touchpad") + (C.gestures ? L", gestures on" : L", gestures off") + (C.swipesAlone ? L", Windows' own turned off meanwhile" : L", Windows' own left alone"));
+    line(Fmt(L"Read since the start: %llu touchpad reports, most fingers at once %u", padReports, unsigned(padMost)));
+    auto value = [](int v) { return v == WindowsSwipes::NoValue ? std::wstring(L"not set") : v == WindowsSwipes::Untouched ? std::wstring(L"untouched") : std::to_wstring(v); };
+    auto& w = windowsSwipes;
+    wchar_t buf[64]{};
+    int kept[2] = {-2, -2};
+    Wh_GetStringValue(L"windowsSwipes", buf, 64);
+    swscanf(buf, L"%d,%d", &kept[0], &kept[1]);
+    for (int i = 0; i < 2; i++)
+        line(std::wstring(i ? L"Four" : L"Three") + L" fingers: " + (FingersUsed(i) ? L"used by the shell" : L"not used") + L"; Windows' setting " + value(WindowsSwipes::Registry(i)) + L" (0 is Nothing), before " + value(kept[i]) +
+             L", Explorer goes by " + (w.looked ? value(w.holds[i]) : L"?"));
+    line(w.looked ? Fmt(L"Explorer answered 0x%08lX %llu s ago, told %d times, changed in Windows meanwhile %d times", (unsigned long)w.answer.load(), (GetTickCount64() - w.looked) / 1000, w.told.load(), w.byHand.load()) : std::wstring(L"Explorer was not asked"));
+    std::wstring more;
+    for (auto name : {L"ThreeFingerTapEnabled", L"FourFingerTapEnabled", L"ThreeFingerLeft", L"ThreeFingerRight", L"ThreeFingerUp", L"ThreeFingerDown", L"FourFingerLeft", L"FourFingerRight", L"FourFingerUp", L"FourFingerDown"}) {
+        DWORD v = 0, size = sizeof(v);
+        if (RegGetValueW(HKEY_CURRENT_USER, kPadKey, name, RRF_RT_REG_DWORD, nullptr, &v, &size) == ERROR_SUCCESS) more += L" " + std::wstring(name) + L"=" + std::to_wstring(v);
+    }
+    if (!more.empty()) line(L"Also set:" + more);
+    static const wchar_t* ways[] = {L"", L"left", L"right", L"up", L"down"};
+    if (swipeNotes.empty()) line(L"No swipe with three or four fingers was seen");
+    for (auto& n : swipeNotes)
+        line(Fmt(L"%02d:%02d:%02d  %u fingers %ls x%d -> %ls; then: %ls", n.at.wHour, n.at.wMinute, n.at.wSecond, unsigned(n.fingers), ways[n.way], n.times, n.did, n.after));
+    return r;
+}
+void SyncGestures() {
+    static bool on = false;
+    if (on != C.gestures && g_msgWnd) {
+        RAWINPUTDEVICE d{0x0D, 5, DWORD(C.gestures ? RIDEV_INPUTSINK | RIDEV_DEVNOTIFY : RIDEV_REMOVE), C.gestures ? g_msgWnd : nullptr};
+        if (RegisterRawInputDevices(&d, 1, sizeof(d))) on = C.gestures;
+        touchpads.clear();
+        swipe = {};
+    }
+    KeepWindowsSwipes();
+}
+void DoSwipe(size_t fingers, Swipe way) {
+    const int row = fingers == 4 ? 3 : 0, mon = MonUnderCursor();
+    if (way == SwipeLeft || way == SwipeRight) {
+        const bool acts = C.swipes[row] == L"workspaces" && g_tiling.wnd;
+        NoteSwipe(fingers, way, acts ? L"workspace" : L"nothing");
+        if (!acts) return;
+        POINT pt{};
+        GetCursorPos(&pt);
+        // Like paper under the fingers: to the left brings the next one.
+        const int by = (way == SwipeLeft) != C.swipesReverse ? 1 : -1;
+        PostMessageW(g_tiling.wnd, WM_APP + 90, (WPARAM)by, MAKELPARAM((short)pt.x, (short)pt.y));  // WM_WHEEL_WS
+        return;
+    }
+    const std::wstring& what = C.swipes[row + (way == SwipeUp ? 1 : 2)];
+    const bool panels = S.overviewOpen || S.sidebarOpen;
+    const bool closes = panels && (C.swipes[row + 1] != L"none" || C.swipes[row + 2] != L"none");
+    NoteSwipe(fingers, way, what == L"workspaces" ? L"workspaces panel" : what == L"notifications" ? L"notification panel" : closes ? L"closes the panel" : L"nothing");
+    if (what == L"workspaces") {
+        if (S.sidebarOpen) CloseSidebar();
+        ToggleOverview(mon, OvWorkspaces);
+    } else if (what == L"notifications") {
+        if (S.overviewOpen) CloseOverview();
+        ToggleSidebar(mon);
+    } else if (closes) {  // the other way closes what is open
+        CloseOverview();
+        CloseSidebar();
+    }
+}
+void OnRawInput(HRAWINPUT handle) {
+    UINT size = 0;
+    if (!C.gestures || GetRawInputData(handle, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER)) || size > 65536) return;
+    std::vector<BYTE> buf(size);
+    if (GetRawInputData(handle, RID_INPUT, buf.data(), &size, sizeof(RAWINPUTHEADER)) != buf.size()) return;
+    auto* raw = (RAWINPUT*)buf.data();
+    if (raw->header.dwType != RIM_TYPEHID || !raw->data.hid.dwSizeHid) return;
+    auto [it, fresh] = touchpads.try_emplace(raw->header.hDevice);
+    if (fresh && !it->second.Open(raw->header.hDevice)) it->second.fingers.clear();
+    auto& pad = it->second;
+    if (pad.fingers.empty()) return;
+    for (DWORD i = 0; i < raw->data.hid.dwCount; i++) {
+        if (!pad.Read(raw->data.hid.bRawData + i * raw->data.hid.dwSizeHid, raw->data.hid.dwSizeHid)) continue;
+        const size_t fingers = pad.frame.size();
+        padReports++;
+        padMost = std::max(padMost, fingers);
+        if (Swipe way = swipe.Feed(pad.frame, NowMs())) DoSwipe(fingers, way);
+    }
+}
+
+void ShowLockKey(int key, bool on);
 LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    static const UINT explorerStarted = RegisterWindowMessageW(L"TaskbarCreated");
+    if (msg == explorerStarted) windowsSwipes.Look();
     switch (msg) {
+        case WM_POWERBROADCAST: if (wp == PBT_APMRESUMEAUTOMATIC) windowsSwipes.Look(); break;
+        case WM_LOCK_KEY: ShowLockKey((int)wp, lp != 0); return 0;
+        case WM_INPUT: OnRawInput((HRAWINPUT)lp); break;  // Windows cleans up in DefWindowProc
+        case WM_INPUT_DEVICE_CHANGE: touchpads.clear(); swipe = {}; SyncGestures(); return 0;
         case WM_APP+368: TransferProfile(wp!=0); return 0;
         case WM_SAVE_PREFERENCES:
             if (wp) Wh_SetStringValue(L"welcomeSeen", L"2");
@@ -10627,6 +13934,7 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_TIMER:
             if (wp == 41) { AltTimer(); return 0; }  // TIMER_ALT
             if (wp == 43) { TypeEmoji(); return 0; }  // TIMER_EMOJI
+            if (wp == TIMER_SWIPE) { LookAfterSwipe(); return 0; }
             if (wp == TIMER_FAST) {
                 KillTimer(h, TIMER_FAST);
                 unsigned pending = refreshFlags.exchange(0);
@@ -10667,8 +13975,9 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 OnAudioSwitch(3, 0);  // the open device list follows changes made in Windows
                 OptionsTick(heartbeat);
                 PollStats();
-                if (g_trayOpen || S.popKind == PopKind::Tray || !trayPins.empty()) {
+                if (g_trayOpen || S.popKind == PopKind::Tray || !trayPins.empty() || NowMs() < trayEditUntil) {
                     PollTray();
+                    if (NowMs() < trayEditUntil && g_settingsRedraw) g_settingsRedraw();
                     if (S.popKind == PopKind::Tray && g_popup) { PlacePopup(); g_popup->dirty = true; }
                 }
                 static int checkApps=0;
@@ -10678,7 +13987,7 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 GetLocalTime(&t);
                 S.now = t;
                 DirtyBars();
-            } else if (wp == 40 || wp == 41) {  // clipboard history: read again, paste (TIMER_CLIP_*)
+            } else if (wp == 40 || wp == 46) {  // clipboard history: read again, paste (TIMER_CLIP_*)
                 OnClipTimer(wp);
             } else if (wp == TIMER_REBUILD) {
                 KillTimer(h, TIMER_REBUILD);
@@ -10714,13 +14023,7 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             SyncClipListener(C.showClipboard);
             PublishDnd();
             g_darkNow = C.theme != L"light";
-            g_keys[0] = ParseCombo(C.overviewKey);
-            g_keys[1] = ParseCombo(C.sidebarKey);
-            g_keys[2] = ParseCombo(C.sessionKey);
-            g_keys[3] = ParseCombo(C.runPanel ? L"Win+R" : L"");
-    g_keys[4] = ParseCombo(C.splitSearch ? C.searchKey : L"");
-    g_keys[5] = ParseCombo(SheetKeys());
-    g_keys[6] = ParseCombo(C.emojiPanel ? L"Win+Period" : L"");
+            ReadPanelKeys();
             RefreshTheme();
             SetTimer(h, TIMER_REBUILD, 10, nullptr);
             if (S.nightLight) ApplyNightLight(true);
@@ -10734,6 +14037,7 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == 2) OpenSession();
             if (wp == 3) ToggleRun(MonUnderCursor());
             if (wp == 6) ToggleEmoji(MonUnderCursor());
+            if (wp == 7) ToggleClipboard(MonUnderCursor());
             return 0;
         case WM_CLIPBOARDUPDATE:
             ReadClipboard();
@@ -10751,6 +14055,11 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_APP + 342:  // asked for while drawing: 1 dark or light, 2 another color scheme
             if (wp == 1) ToggleDarkMode();
             if (wp == 2) ChangePalette();
+            if (wp == 4) Launch(L"taskmgr.exe");
+            if (wp == 5) {  // the settings show the tray icons
+                PollTray();
+                if (g_settingsRedraw) g_settingsRedraw();
+            }
             if (wp == 3) {
                 C.transparentMode = !C.transparentMode;
                 SetOverride(L"transparentMode", C.transparentMode ? L"1" : L"0", true);
@@ -10771,8 +14080,9 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             LaunchTerminal();
             return 0;
         case WM_SAVE_BAR_ORDER:
-            if (!Wh_SetStringValue(L"barOrderV1",EncodeOrder(barOrder).c_str()))
+            if (!SaveBarOrder())
                 ShowMessage(L"Could not save bar layout",{});
+            if (S.sidebarOpen) PlaceSidebar();
             return 0;
         case WM_APP + 333:  // WM_AUDIO_SWITCH: a device switch or list asked for by drawing code
             OnAudioSwitch(wp, lp);
@@ -10870,7 +14180,9 @@ namespace {
 // ============================================================================
 
 Surface* g_osd;
-int g_osdKind = 0;  // 0 volume, 1 brightness, 2 message
+int g_osdKind = 0;  // 0 volume, 1 brightness, 2 message, 3 a lock key
+int g_lockKey = 0;  // 0 Caps Lock, 1 Num Lock, 2 Scroll Lock
+bool g_lockOn = false;
 double g_osdUntil = 0;
 std::wstring g_osdText;
 Col g_osdSwatch{0, 0, 0, 0};
@@ -10881,11 +14193,11 @@ void PlaceOsd() {
     if (mon >= (int)g_mons.size()) return;
     auto& m = g_mons[mon];
     float dpi=m.dpi*PanelScale(), sc=dpi/96.f;
-    float w=g_osdKind==2?std::max(200.f,TextW(g_osdText,15)+90):200.f;
-    LONG width=LONG(std::lround(w*sc));
+    float w=g_osdKind==3?144.f:g_osdKind==2?std::max(200.f,TextW(g_osdText,15)+90):200.f;
+    LONG width=LONG(std::lround(w*sc)),height=LONG(std::lround((g_osdKind==3?132:70)*sc));
     RECT area=Interior(m.rc,Dock(),BarPixels(m.dpi));
-    LONG x=area.left+(area.right-area.left-width)/2, y=Dock()==1?area.bottom-LONG(std::lround(70*sc)):area.top;
-    RECT r{x,y,x+width,y+LONG(std::lround(70*sc))};
+    LONG x=area.left+(area.right-area.left-width)/2, y=Dock()==1?area.bottom-height:area.top;
+    RECT r{x,y,x+width,y+height};
     g_osd->mon = mon;
     if (!g_osd->shown) SnapAnim(Key("osd"), 0);
     if (!g_osd->shown || !EqualRect(&g_osd->rc,&r) || g_osd->dpi!=dpi) Place(*g_osd,r,dpi);
@@ -10913,6 +14225,50 @@ void ShowMessageIcon(const std::wstring& text, const wchar_t* icon) {
     g_osdIcon = icon;
 }
 
+void ShowLockKey(int key, bool on) {
+    if (!C.lockKeys || key < 0 || key > 2) return;
+    g_lockKey = key;
+    g_lockOn = on;
+    g_osdKind = 3;
+    g_osdUntil = NowMs() + 1100;
+    PlaceOsd();
+}
+// A sign for each key: full and in the accent when it is on, an outline with a stroke through it when it is off.
+void LockSign(int key, bool on, float cx, float cy, float s) {
+    const Col ink = on ? T.primary : T.subtext, inside = on ? T.onPrimary : T.subtext;
+    constexpr float line = 2.4f;
+    auto shape = [&](std::initializer_list<D2D1_POINT_2F> points, Col c, bool full) {
+        ComPtr<ID2D1PathGeometry> g;
+        ComPtr<ID2D1GeometrySink> k;
+        if (FAILED(G.factory->CreatePathGeometry(&g)) || FAILED(g->Open(&k))) return;
+        auto at = [&](D2D1_POINT_2F p) { return D2D1::Point2F(cx + p.x * s, cy + p.y * s); };
+        k->BeginFigure(at(*points.begin()), full ? D2D1_FIGURE_BEGIN_FILLED : D2D1_FIGURE_BEGIN_HOLLOW);
+        for (auto p = points.begin() + 1; p != points.end(); ++p) k->AddLine(at(*p));
+        k->EndFigure(D2D1_FIGURE_END_CLOSED);
+        k->Close();
+        G.brush->SetColor(c.d2d());
+        if (full) G.dc->FillGeometry(g.Get(), G.brush.Get());
+        else G.dc->DrawGeometry(g.Get(), G.brush.Get(), line);
+    };
+    if (key == 0) {  // the arrow of a Caps Lock key
+        shape({{0, -1}, {.92f, -.08f}, {.42f, -.08f}, {.42f, .42f}, {-.42f, .42f}, {-.42f, -.08f}, {-.92f, -.08f}}, ink, on);
+        const auto foot = R(cx - .42f * s, cy + .66f * s, .84f * s, .3f * s);
+        if (on) Fill(foot, 2, ink); else Stroke(foot, 2, ink, line);
+    } else {
+        const auto box = key == 1 ? R(cx - .92f * s, cy - .92f * s, 1.84f * s, 1.84f * s) : R(cx - .66f * s, cy - s, 1.32f * s, 2 * s);
+        const float round = key == 1 ? .36f * s : .66f * s;
+        if (on) Fill(box, round, ink); else Stroke(box, round, ink, line);
+        if (key == 1) Text(L"1", box, s * 1.25f, inside, 700, 1);
+        else {  // up and down
+            shape({{0, -.66f}, {.34f, -.24f}, {-.34f, -.24f}}, inside, true);
+            shape({{0, .66f}, {.34f, .24f}, {-.34f, .24f}}, inside, true);
+        }
+    }
+    if (!on) {
+        Line(cx - 1.05f * s, cy + 1.05f * s, cx + 1.05f * s, cy - 1.05f * s, T.layer0, line * 3);
+        Line(cx - 1.05f * s, cy + 1.05f * s, cx + 1.05f * s, cy - 1.05f * s, ink, line);
+    }
+}
 void DrawOsd(Surface& s) {
     bool live = NowMs() < g_osdUntil;
     float t = Animate(Key("osd"), live ? 1.f : 0.f, live ? 250.f : 180.f, live ? kEmphDecel : kEmphAccel);
@@ -10927,11 +14283,15 @@ void DrawOsd(Surface& s) {
     G.dc->CreateLayer(&layer);
     G.dc->SetTransform(D2D1::Matrix3x2F::Translation(0, (1 - t) * -10));
     G.dc->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), t), layer.Get());
-    float rad = (box.bottom - box.top) / 2;
+    float rad = g_osdKind == 3 ? 26 : (box.bottom - box.top) / 2;
     Fill(box, rad, T.layer0);
     Stroke(box, rad, T.layer0Border);
     float cy = (box.top + box.bottom) / 2;
-    if (g_osdKind == 2) {
+    if (g_osdKind == 3) {
+        const wchar_t* names[] = {L"Caps Lock", L"Num Lock", L"Scroll Lock"};
+        LockSign(g_lockKey, g_lockOn, (box.left + box.right) / 2, box.top + 42, 21);
+        Text(names[g_lockKey], R(box.left, box.bottom - 36, box.right - box.left, 24), 15, g_lockOn ? T.onLayer0 : T.subtext, 600, 1);
+    } else if (g_osdKind == 2) {
         float x = box.left + 16;
         if (g_osdSwatch.a > 0) {
             Circle(x + 12, cy, 12, g_osdSwatch);
@@ -11336,6 +14696,10 @@ struct SidebarState {
     bool swRunning = false;
     double swStart = 0, swAcc = 0;
     double closingSince = 0;
+    int side = 2;                      // where it opens: 0 left, 1 middle, 2 right
+    bool wide = false;                 // in the middle: three columns beside each other
+    float leftH = 0;                   // what the first column needed last time
+    float shownH = 0;                  // height its window is cut to
 } SB;
 
 struct Todo {
@@ -11413,12 +14777,20 @@ void PlaceSidebar() {
     auto& m = g_mons[S.sidebarMon];
     float dpi=m.dpi*PanelScale();
     RECT area=Interior(m.rc,Dock(),BarPixels(m.dpi));
-    LONG width=std::min(area.right-area.left,LONG(std::ceil((C.sidebarWidth+16)*dpi/96.f)));
+    SB.side=Vertical() || !PartOn(BStatus,S.sidebarMon)?2:ZoneOf(BStatus,S.sidebarMon);
+    const float room=(area.right-area.left)*96.f/dpi;
+    SB.wide=SB.side==1 && room>=1060;
+    const float across=SB.wide?std::min(room,float(C.sidebarWidth)+840):C.sidebarWidth+16.f;
+    LONG width=std::min(area.right-area.left,LONG(std::ceil(across*dpi/96.f)));
     LONG height=LONG(std::lround((area.bottom-area.top)*PanelScale()));
-    LONG left=Dock()==2?area.left:area.right-width, top=Dock()==1?area.bottom-height:area.top;
+    LONG left=SB.side==1?area.left+(area.right-area.left-width)/2:Dock()==2 || SB.side==0?area.left:area.right-width, top=Dock()==1?area.bottom-height:area.top;
     RECT r{left,top,left+width,top+height};
     g_sidebar->mon = S.sidebarMon;
     if (!g_sidebar->shown || !EqualRect(&g_sidebar->rc,&r) || g_sidebar->dpi!=dpi) Place(*g_sidebar,r,dpi,true);
+    if (!SB.wide && SB.shownH) {
+        SetWindowRgn(g_sidebar->hwnd,nullptr,FALSE);
+        SB.shownH=0;
+    }
 }
 
 void ToggleSidebar(int mon) {
@@ -12801,7 +16173,7 @@ void DrawTimer(D2D1_RECT_F r) {
 
 void DrawBottomGroup(D2D1_RECT_F r) {
     Fill(r, 17, T.layer1);
-    if (SB.collapsed) {
+    if (SB.collapsed && !SB.wide) {
         D2D1_RECT_F b = R(r.left + 10, r.top + 10, 30, 30);
         if (Button(b, 15, Col{0, 0, 0, 0}, T.onLayer1)) SB.collapsed = false;
         Icon(ic::keyboard_arrow_up, b.left + 15, b.top + 15, 19, T.onLayer1);
@@ -12811,8 +16183,10 @@ void DrawBottomGroup(D2D1_RECT_F r) {
     }
     // collapse button and nav rail
     D2D1_RECT_F cb = R(r.left + 10, r.top + 10, 30, 30);
-    if (Button(cb, 15, Col{0, 0, 0, 0}, T.onLayer1)) SB.collapsed = true;
-    Icon(ic::keyboard_arrow_down, cb.left + 15, cb.top + 15, 19, T.onLayer1);
+    if (!SB.wide) {
+        if (Button(cb, 15, Col{0, 0, 0, 0}, T.onLayer1)) SB.collapsed = true;
+        Icon(ic::keyboard_arrow_down, cb.left + 15, cb.top + 15, 19, T.onLayer1);
+    }
     struct Tab { const wchar_t* icon; const wchar_t* name; } tabs[] = {{ic::calendar_month, L"Calendar"}, {ic::done_all, L"To Do"}, {ic::timer, L"Timer"}};
     float railW = 76, ty = (r.top + r.bottom) / 2 - 3 * 56 / 2.f + 10;
     for (int i = 0; i < 3; i++) {
@@ -12845,10 +16219,27 @@ void DrawSidebar(Surface& s) {
         return;
     }
     const float gap = 6, elev = 10, pad = 10;
-    float W = std::min(float(C.sidebarWidth),s.W()-16);
-    float slide = (1 - t) * (W + elev + gap);
-    G.dc->SetTransform(D2D1::Matrix3x2F::Translation(Dock()==1?0:Dock()==2?-slide:slide,Dock()==1?slide:0));
-    D2D1_RECT_F panel = R(elev, gap, W, s.H() - gap * 2);
+    const bool wide = SB.wide;
+    float W = wide ? s.W() - 20 : std::min(float(C.sidebarWidth),s.W()-16);
+    // Wide: as high as the calendar, or as the first column when it needs more.
+    const float headH = pad + 5 + 40 + pad;
+    const float columnH = wide ? std::min(Animate(Key("sb-wide"), std::max(350.f, SB.leftH), 260, kEmphDecel), s.H() - gap * 2 - headH - pad) : 0;
+    const float panelH = wide ? headH + columnH + pad : s.H() - gap * 2;
+    if (wide) {  // clicks beside a panel that is lower than its window go to what is there
+        const float shown = std::ceil(panelH + gap * 2 + 6);
+        if (std::abs(shown - SB.shownH) > .5f) {
+            SB.shownH = shown;
+#ifndef WP_TEST
+            const int cut = int(std::ceil(shown * s.S()));
+            HRGN part = Dock() == 1 ? CreateRectRgn(0, s.ph - cut, s.pw, s.ph) : CreateRectRgn(0, 0, s.pw, cut);
+            if (part && !SetWindowRgn(s.hwnd, part, FALSE)) DeleteObject(part);
+#endif
+        }
+    }
+    float slide = (1 - t) * ((SB.side == 1 ? panelH : W) + elev + gap);
+    if (SB.side == 1) G.dc->SetTransform(D2D1::Matrix3x2F::Translation(0, Dock() == 1 ? slide : -slide));
+    else G.dc->SetTransform(D2D1::Matrix3x2F::Translation(Dock()==1?0:Dock()==2 || SB.side==0?-slide:slide,Dock()==1?slide:0));
+    D2D1_RECT_F panel = R(elev, wide && Dock() == 1 ? s.H() - gap - panelH : gap, W, panelH);
     // shadow
     for (int i = 4; i >= 1; i--) Fill(R(panel.left - i, panel.top - i + 2, W + 2 * i, panel.bottom - panel.top + 2 * i), 19.f + i, T.shadow.alpha(0.05f));
     Fill(panel, 19, T.layer0);
@@ -12875,6 +16266,9 @@ void DrawSidebar(Surface& s) {
     SysButton(R(sys.left + 84, y, 40, 40), ic::settings, [] { CloseSidebar(); OpenSettings(); });
     SysButton(R(sys.left + 124, y, 40, 40), ic::power_settings_new, [] { CloseSidebar(); OpenSession(); });
     y += 40 + pad;
+    const float columnY = y, columnX = x;
+    const float side = 370;  // the calendar's column
+    if (wide) w = std::max(320.f, std::min(float(C.sidebarWidth) - 20, (w - side - pad * 2) * .55f));
 
     // ---- quick sliders
     bool hasBright = S.brightness >= 0;
@@ -13148,6 +16542,13 @@ void DrawSidebar(Surface& s) {
     }
 
     // ---- bottom widget group and notifications fill the rest
+    if (wide) {
+        const float rest = panel.right - pad - (columnX + w + pad);
+        SB.leftH = y - pad - columnY;
+        const auto notes = R(columnX + w + pad, columnY, rest - side - pad, columnH);
+        DrawNotifications(notes);
+        DrawBottomGroup(R(panel.right - pad - side, columnY, side, columnH));
+    } else {
     float bottomH = SB.collapsed ? 50.f : 350.f;
     float bh = Animate(Key("sb-bottom"), bottomH, 400, kExprDefault);
     D2D1_RECT_F bottom = R(x, panel.bottom - pad - bh, w, bh);
@@ -13155,6 +16556,7 @@ void DrawSidebar(Surface& s) {
     G.dc->PushAxisAlignedClip(bottom, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     DrawBottomGroup(bottom);
     G.dc->PopAxisAlignedClip();
+    }
 
     for (UINT k : s.in.keys)
         if (k == VK_ESCAPE) {
@@ -13628,7 +17030,7 @@ struct ClipItem {
 std::vector<ClipItem> g_clips;
 int g_clipSeq = 0;
 float g_clipScroll = 0;
-constexpr UINT_PTR TIMER_CLIP_RETRY = 40, TIMER_CLIP_PASTE = 41;
+constexpr UINT_PTR TIMER_CLIP_RETRY = 40, TIMER_CLIP_PASTE = 46;
 bool listeningForClips = false;
 void SyncClipListener(bool enable) {
     if (enable && !listeningForClips) listeningForClips = !!AddClipboardFormatListener(g_msgWnd);
@@ -13737,6 +17139,21 @@ void ClipPaste(int id) {
     S.popPinned = false;
     S.popClosing = true;
     SetTimer(g_msgWnd, TIMER_CLIP_PASTE, 60, nullptr);
+}
+
+// With its keys: under its button, or in the middle of a bar that has none.
+void ToggleClipboard(int mon) {
+    if (!C.showClipboard || mon < 0 || mon >= (int)g_mons.size()) return;
+    D2D1_RECT_F at = mon < (int)g_barRects.size() ? g_barRects[mon].clip : D2D1_RECT_F{};
+    if (at.right <= at.left) {
+        const RECT& m = g_mons[mon].rc;
+        at.left = at.right = (Vertical() ? m.bottom - m.top : m.right - m.left) / (g_mons[mon].dpi / 96.f) / BarScale() / 2;
+    }
+    if (S.sidebarOpen) CloseSidebar();
+    if (S.overviewOpen) CloseOverview();
+    const bool here = S.popKind == PopKind::Clipboard && S.popPinned && !S.popClosing;
+    if (here && S.popMon != mon) S.popPinned = false;  // open on another display: it comes over
+    TogglePopup(PopKind::Clipboard, mon, at);
 }
 
 void OnClipTimer(UINT_PTR id) {
@@ -15671,6 +19088,7 @@ struct CSection {
     int tab = 0;           // on the Bar page
     bool fold = false;     // closed until it is clicked
 };
+constexpr int kBySearch = 9;  // the tab of settings only the search shows
 struct CPage { const wchar_t* name; const wchar_t* icon; std::vector<CSection> sections; const wchar_t* hint = L""; };
 
 const std::vector<CPage>& Pages() {
@@ -15721,26 +19139,35 @@ const std::vector<CPage>& Pages() {
             }},
             {L"Taskbar and tray", ic::apps, {
                 {L"hideTaskbar", CT::Switch, L"Hide Windows' own taskbar", ic::picture_in_picture},
-                {L"trayPanel", CT::Switch, L"Hidden tray icons", ic::apps, {{L"1",L"Open as a panel"},{L"0",L"Slide out to the left"}}},
+                {L"tray:icons", CT::Custom, L"Tray icons", ic::apps},
+                {L"trayPanel", CT::Switch, L"How the tray opens", ic::apps, {{L"1",L"Open as a panel"},{L"0",L"Slide out"}}},
             }},
             {L"Monitors", ic::monitor, {
                 {L"mainMonitor", CT::Chips, L"Main monitor (numbered left to right)", nullptr, {{L"system",L"Windows primary"}, {L"1",L"Monitor 1"}, {L"2",L"Monitor 2"}, {L"3",L"Monitor 3"}}},
                 {L"secondaryBar", CT::Chips, L"Bar on the other monitors", nullptr, {{L"full",L"Full"}, {L"simple",L"Simple"}}},
             }},
-            {L"Shown on the bar", ic::widgets, {
-                {L"floatingTaskbar", CT::Switch, L"Open apps", ic::apps},
-                {L"showLeftSection", CT::Switch, L"Search button and window title (without open apps)", ic::auto_awesome},
-                {L"showResources", CT::Switch, L"CPU, memory and swap", ic::memory},
-                {L"showMedia", CT::Switch, L"Music", ic::music_note},
-                {L"showBattery", CT::Switch, L"Battery", ic::battery_full},
-                {L"showAiUsage", CT::Switch, L"AI usage", ic::auto_awesome},
-                {L"skipAgy",CT::Switch,L"Don't ask Antigravity for its usage",ic::auto_awesome},
+            {L"", nullptr, {
+                {L"bar:order", CT::Custom, L"Parts and buttons of the bar", ic::swap_horiz},
+            }, 1},
+            {L"Workspaces", ic::grid_view, {
                 {L"workspaceStyle", CT::Chips, L"How workspaces look", nullptr, {{L"icons", L"App icons"}, {L"numbers", L"Numbers"}, {L"roman", L"Roman"}, {L"dots", L"Dots"}}},
             }, 1},
             {L"Clock", ic::schedule, {
                 {L"timeFormat", CT::Text, L"Time", nullptr},
                 {L"dateFormat", CT::Text, L"Date", nullptr},
             }, 1},
+            {L"Quick buttons", ic::widgets, {
+                {L"terminal", CT::Terminal, L"Which terminal opens", nullptr},
+                {L"themeButton", CT::Chips, L"\"Change colors\" picks", nullptr, {{L"random", L"Random ones"}, {L"inOrder", L"The next ones in order"}}},
+            }, 1},
+            // kBySearch: chosen in the layout above, and found by the search as switches.
+            {L"Shown on the bar", ic::widgets, {
+                {L"showLeftSection", CT::Switch, L"Open apps", ic::apps},
+                {L"showResources", CT::Switch, L"CPU, memory and swap", ic::memory},
+                {L"showMedia", CT::Switch, L"Music", ic::music_note},
+                {L"showBattery", CT::Switch, L"Battery", ic::battery_full},
+                {L"showAiUsage", CT::Switch, L"AI usage", ic::auto_awesome},
+            }, kBySearch},
             {L"Preview when you point at", ic::info, {
                 {L"hoverTasks", CT::Switch, L"Windows of an app", ic::apps},
                 {L"hoverMedia", CT::Switch, L"Music", ic::music_note},
@@ -15748,24 +19175,19 @@ const std::vector<CPage>& Pages() {
                 {L"hoverResources", CT::Switch, L"CPU and memory", ic::memory},
                 {L"hoverBattery", CT::Switch, L"Battery", ic::widgets},
                 {L"hoverAi", CT::Switch, L"AI usage", ic::auto_awesome},
-            }, 1},
+            }, kBySearch},
             {L"Quick buttons", ic::widgets, {
                 {L"showScreenshot", CT::Switch, L"Screenshot", ic::screenshot_region},
                 {L"showPicker", CT::Switch, L"Color picker", ic::colorize},
                 {L"showClipboard", CT::Switch, L"Clipboard history", ic::content_paste},
                 {L"showCalculator", CT::Switch, L"Calculator", ic::calculate},
                 {L"showTerminal", CT::Switch, L"Terminal", ic::terminal},
-                {L"terminal", CT::Terminal, L"Which terminal opens", nullptr},
                 {L"showMic", CT::Switch, L"Microphone", ic::mic},
                 {L"showVolume", CT::Switch, L"Volume", ic::volume_up},
                 {L"showTheme", CT::Switch, L"Dark / light", ic::light_mode},
                 {L"showKeys", CT::Switch, L"Shortcut list", ic::keyboard},
                 {L"showRandomTheme", CT::Switch, L"Change colors", ic::palette},
-                {L"themeButton", CT::Chips, L"\"Change colors\" picks", nullptr, {{L"random", L"Random ones"}, {L"inOrder", L"The next ones in order"}}},
-            }, 2},
-            {L"", nullptr, {
-                {L"bar:order", CT::Custom, L"Order of the parts of the bar", ic::swap_horiz},
-            }, 3},
+            }, kBySearch},
         }, L"The strip at the edge of the screen and what is on it."},
         {L"Windows", ic::picture_in_picture, {
             {L"Arrangement", ic::grid_view, {
@@ -15778,14 +19200,16 @@ const std::vector<CPage>& Pages() {
             }},
             {L"Games", ic::auto_awesome, {
                 {L"leaveGames", CT::Switch, L"Leave games alone", ic::check_circle},
-                {L"gameApps", CT::Text, L"Also a game (game.exe, ...)", nullptr},
-                {L"gameNever", CT::Text, L"Not a game (app.exe, ...)", nullptr},
+                {L"games:apps", CT::Custom, L"Which apps are games", ic::apps},
                 {L"gameNote", CT::Note, L"Games are found by themselves. They are never arranged or resized, and the bar stays hidden while one fills the screen.", nullptr},
             }},
             {L"Focus", ic::check_circle, {
                 {L"focusBorders", CT::Switch, L"Border around the focused window", ic::check_circle},
                 {L"inactiveBorders", CT::Switch, L"Border around the others", ic::grid_view},
+                {L"borderStyle", CT::Chips, L"Border thickness", nullptr, {{L"thin", L"Thin"}, {L"thick", L"Thick"}}},
+                {L"borderWidth", CT::Spin, L"Thickness of the thick border (px)", ic::open_with, {}, 2, 16, 1},
                 {L"focusFollowsCursor", CT::Switch, L"Focus the window under the pointer", ic::open_with},
+                {L"floatsOnTop", CT::Switch, L"Keep floating windows above tiled ones", ic::picture_in_picture},
                 {L"cursorFollowsFocus", CT::Switch, L"Move the pointer to the focused window", ic::open_with},
             }},
             {L"While dragging", ic::open_with, {
@@ -15794,6 +19218,8 @@ const std::vector<CPage>& Pages() {
                 {L"dropRadius", CT::Spin, L"Corner radius (px)", ic::tune, {}, 1, 80, 1},
             }},
             {L"Animations", ic::auto_awesome, {
+                {L"smoothResize", CT::Switch, L"Smooth window motion", ic::auto_awesome},
+                {L"layoutCurve", CT::Chips, L"Motion when rearranging", nullptr, {{L"material", L"Standard"}, {L"quick", L"Quick"}, {L"smooth", L"Smooth"}, {L"easeIn", L"Slow start"}, {L"easeOut", L"Slow end"}, {L"easeInOut", L"Slow start and end"}, {L"linear", L"Even"}, {L"spring", L"Springy"}}},
                 {L"disableWindowAnimations", CT::Switch, L"No window animations", ic::auto_awesome},
                 {L"disableWorkspaceSlides", CT::Switch, L"No sliding between workspaces", ic::swap_horiz},
             }},
@@ -15841,14 +19267,6 @@ const std::vector<CPage>& Pages() {
                 {L"ws:apps", CT::Custom, L"Which workspace an app opens on", ic::apps},
                 {L"appWorkspaceFollow", CT::Switch, L"Go there when it opens", ic::swap_horiz},
             }},
-            {L"Switching", ic::swap_horiz, {
-                {L"workspaceBackAndForth", CT::Switch, L"Pressing a workspace's key again goes back", ic::swap_horiz},
-                {L"workspaceBadge", CT::Switch, L"Show the workspace number on the screen", ic::info},
-                {L"badgeX1", CT::Spin, L"Monitor 1, from the left (px)", ic::open_with, {}, 0, 4000, 5},
-                {L"badgeY1", CT::Spin, L"Monitor 1, from the top (px)", ic::open_with, {}, 0, 4000, 5},
-                {L"badgeX2", CT::Spin, L"Monitor 2, from the left (px)", ic::open_with, {}, 0, 4000, 5},
-                {L"badgeY2", CT::Spin, L"Monitor 2, from the top (px)", ic::open_with, {}, 0, 4000, 5},
-            }},
         }, L"The search and workspace screens, and the layout of each workspace."},
         {L"Notifications", ic::notifications, {
             {L"Pop-ups", ic::notifications_active, {
@@ -15870,14 +19288,22 @@ const std::vector<CPage>& Pages() {
                 {L"searchShortcut", CT::Key, L"Search", ic::search},
                 {L"sidebarShortcut", CT::Key, L"Notification center", ic::notifications},
                 {L"sessionShortcut", CT::Key, L"Session screen", ic::lock},
+                {L"clipboardShortcut", CT::Key, L"Clipboard history", ic::content_paste},
                 {L"keysShortcut", CT::Key, L"Shortcut list", ic::keyboard},
             }},
             {L"Apps", ic::apps, {
                 {L"keys:apps", CT::Keys, L"Shortcuts that open an app", nullptr},
             }},
+            {L"Lock keys", ic::lock, {
+                {L"lockKeys", CT::Switch, L"Show Caps, Num and Scroll Lock when they change", ic::keyboard},
+            }},
             {L"Mouse", ic::open_with, {
                 {L"mouseMove", CT::Switch, L"Win + left button drags a window", ic::open_with},
                 {L"mouseResize", CT::Switch, L"Win + right button resizes a window", ic::fullscreen},
+                {L"moveKey", CT::Key, L"Hold to move a window", ic::open_with},
+                {L"resizeKey", CT::Key, L"Hold to resize a window", ic::fullscreen},
+                {L"dragNote", CT::Note, L"Hold the keys and move the pointer, no mouse button is needed. While a program running as administrator is in front, Windows passes no keys to the shell.", nullptr},
+                {L"wheelWorkspaces", CT::Switch, L"Win + mouse wheel changes the workspace", ic::grid_view},
             }},
             {L"Run window", ic::terminal, {
                 {L"emojiPanel", CT::Switch, L"Replace Windows' emoji panel (Win+.)", ic::auto_awesome},
@@ -15909,6 +19335,24 @@ const std::vector<CPage>& Pages() {
                 {L"keys:tiling", CT::Keys, L"Tiling shortcuts", nullptr},
             }, 0, true},
         }, L"Click a field and press the keys."},
+        {L"Touchpad", ic::open_with, {
+            {L"", nullptr, {
+                {L"gestures", CT::Switch, L"Touchpad gestures", ic::open_with},
+                {L"gestureReverse", CT::Switch, L"Reverse left and right", ic::swap_horiz},
+                {L"gestureWindows", CT::Switch, L"Turn off Windows' own swipes for these fingers", ic::desktop_windows},
+                {L"gesture:state", CT::Custom, L"Windows' touchpad settings", ic::settings},
+            }},
+            {L"Three fingers", ic::open_with, {
+                {L"gesture3side", CT::Chips, L"Left and right", nullptr, {{L"none", L"Off"}, {L"workspaces", L"Change the workspace"}}},
+                {L"gesture3up", CT::Chips, L"Up from below", nullptr, {{L"none", L"Off"}, {L"workspaces", L"Workspaces panel"}, {L"notifications", L"Notification panel"}}},
+                {L"gesture3down", CT::Chips, L"Down from above", nullptr, {{L"none", L"Off"}, {L"workspaces", L"Workspaces panel"}, {L"notifications", L"Notification panel"}}},
+            }},
+            {L"Four fingers", ic::open_with, {
+                {L"gesture4side", CT::Chips, L"Left and right", nullptr, {{L"none", L"Off"}, {L"workspaces", L"Change the workspace"}}},
+                {L"gesture4up", CT::Chips, L"Up from below", nullptr, {{L"none", L"Off"}, {L"workspaces", L"Workspaces panel"}, {L"notifications", L"Notification panel"}}},
+                {L"gesture4down", CT::Chips, L"Down from above", nullptr, {{L"none", L"Off"}, {L"workspaces", L"Workspaces panel"}, {L"notifications", L"Notification panel"}}},
+            }},
+        }, L"Swipes with three and four fingers."},
         {L"System apps", ic::apps, {
             {L"", nullptr, {
                 {L"explorer:sample", CT::Custom, L"", ic::apps},
@@ -15918,6 +19362,9 @@ const std::vector<CPage>& Pages() {
                 {L"folderIcons",CT::Switch,L"Folder icons in the theme color",ic::widgets},
                 {L"classicMenu",CT::Switch,L"Classic right-click menu, themed",ic::checklist},
                 {L"explorerMotion",CT::Switch,L"Animate the header",ic::auto_awesome},
+            }},
+            {L"Right-click menus", ic::checklist, {
+                {L"menuMotion",CT::Switch,L"Slide and fade when they open",ic::auto_awesome},
             }},
             {L"Copying, questions and warnings", ic::checklist, {
                 {L"copyWindow",CT::Switch,L"Theme the copy and move window",ic::checklist},
@@ -16004,7 +19451,6 @@ std::wstring CurrentValue(const wchar_t* key) {
     if(k==L"autoHideBar")return b(C.autoHide);
     if(k==L"revealParts")return b(C.parts);
     if(k==L"pushWindows")return b(C.push);
-    if(k==L"skipAgy")return b(C.skipAgy);
     if (k == L"barStyle") return C.barStyle;
     if (k == L"barHeight") return i(C.barHeight);
     if (k == L"barScale") return L"pct"+i(C.barScale);
@@ -16024,6 +19470,7 @@ std::wstring CurrentValue(const wchar_t* key) {
     if (k == L"showRandomTheme") return b(C.showRandom);
     if (k == L"showKeys") return b(C.showKeys);
     if (k == L"keysShortcut") return C.sheetKey;
+    if (k == L"clipboardShortcut") return C.clipKey;
     if (k == L"fileSearch") return b(C.fileSearch);
     if (k == L"emojiPanel") return b(C.emojiPanel);
     if (k == L"settingsApp") return b(C.settingsApp);
@@ -16060,6 +19507,12 @@ std::wstring CurrentValue(const wchar_t* key) {
     if (k == L"notificationSize") return i(C.notificationSize);
     if (k == L"mainMonitor") return C.mainMonitor;
     if (k == L"secondaryBar") return C.secondaryBar;
+    if (k == L"gestures") return b(C.gestures);
+    if (k == L"menuMotion") return b(C.menuMotion);
+    if (k == L"lockKeys") return b(C.lockKeys);
+    if (k == L"gestureWindows") return b(C.swipesAlone);
+    if (k == L"gestureReverse") return b(C.swipesReverse);
+    for (int n = 0; n < 6; n++) if (k == kSwipeKeys[n]) return C.swipes[n];
     if (k == L"fontFamily") return C.font;
     if (k == L"frameRate") return i(C.frameRate);
     if (k == L"overviewShortcut") return C.overviewKey;
@@ -16074,18 +19527,14 @@ std::wstring CurrentValue(const wchar_t* key) {
     return TileValue(k);  // tiling's settings
 }
 
+void SyncGestures();
 void ApplyConfigChange() {
     LoadConfig();
+    SyncGestures();
     g_darkNow = C.theme != L"light";
     SyncClipListener(C.showClipboard);
     PublishDnd();  // dndSilence
-    g_keys[0] = ParseCombo(C.overviewKey);
-    g_keys[1] = ParseCombo(C.sidebarKey);
-    g_keys[2] = ParseCombo(C.sessionKey);
-    g_keys[3] = ParseCombo(C.runPanel ? L"Win+R" : L"");
-    g_keys[4] = ParseCombo(C.splitSearch ? C.searchKey : L"");
-    g_keys[5] = ParseCombo(SheetKeys());
-    g_keys[6] = ParseCombo(C.emojiPanel ? L"Win+Period" : L"");
+    ReadPanelKeys();
     RefreshTheme();
     if (S.nightLight) ApplyNightLight(true);
     SetTimer(g_msgWnd, TIMER_REBUILD, 10, nullptr);  // bar size and style
@@ -16108,7 +19557,9 @@ const std::vector<CPage>& SimplePages() {
         auto filtered = Pages();
         static const std::set<std::wstring_view> keep = {
             L"settingsApp",L"emojiPanel",L"oldMenus",L"oldDialogs",L"oldFiles",L"oldTools",L"fileSearch",L"fileNote",L"leaveGames",L"gameNote",L"openAtPointer",L"ws:apps",L"appWorkspaceFollow",L"altTab",L"altTabSize",L"altTabBackdrop",L"altTabWindows",L"altTabNote",L"language",L"barStyle",L"workspaceStyle",L"notificationCorner",L"previewCard",L"innerGap",L"outerGap",L"timeFormat",L"dateFormat",L"fontFamily",
-            L"barEdge",L"autoHideBar",L"revealParts",L"pushWindows",L"skipAgy",
+            L"lockKeys",L"menuMotion",L"gestures",L"gestureReverse",L"gestureWindows",L"gesture3side",L"gesture3up",L"gesture3down",L"gesture4side",L"gesture4up",L"gesture4down",
+            L"fullscreenMode",L"focusBorders",L"borderStyle",L"borderWidth",L"smoothResize",L"layoutCurve",L"wheelWorkspaces",L"secondaryBar",L"barHeight",L"floatsOnTop",
+            L"barEdge",L"autoHideBar",L"revealParts",L"pushWindows",
             L"explorerEnabled",L"folderIcons",L"classicMenu",L"explorerMotion",L"copyWindow",L"taskManager",
             L"transparentMode",L"focusedOpacity",L"unfocusedOpacity",L"runPanel",L"runPosition",L"trayPanel",L"explorerDialogs",L"quietApps",
             L"palette", L"theme", L"themeButton", L"nightLightKelvin", L"windowMode", L"hideTaskbar", L"mainMonitor",
@@ -16116,6 +19567,7 @@ const std::vector<CPage>& SimplePages() {
             L"showScreenshot", L"showPicker", L"showClipboard", L"showCalculator", L"showTerminal",
             L"terminal", L"showMic", L"showVolume", L"showTheme", L"showRandomTheme", L"showKeys", L"keysShortcut", L"showBattery",
             L"hoverMedia", L"hoverClock", L"hoverResources", L"hoverBattery", L"hoverAi", L"hoverTasks",
+            L"moveKey", L"resizeKey", L"dragNote", L"clipboardShortcut",
             L"mouseMove", L"mouseResize", L"dndSilence", L"dndNote", L"keys:apps", L"replaceStart", L"splitSearch", L"winKeyOpens", L"searchShortcut", L"overviewShortcut", L"sidebarShortcut", L"sessionShortcut"
         };
         for (auto& page : filtered) {
@@ -16142,9 +19594,9 @@ int MonitorRows(){
 }
 int SavedLayout(const std::wstring& name){
     wchar_t buf[8]{};
-    if(Wh_GetStringValue((L"preferredLayout."+name).c_str(),buf,8))return std::clamp(_wtoi(buf),0,6);
+    if(Wh_GetStringValue((L"preferredLayout."+name).c_str(),buf,8))return std::clamp(_wtoi(buf),0,7);
 #if !defined(WP_TEST) && !defined(WP_STANDALONE)
-    return std::clamp(int(Wh_GetIntValue((L"layout-"+name).c_str(),0)),0,6);
+    return std::clamp(int(Wh_GetIntValue((L"layout-"+name).c_str(),0)),0,7);
 #else
     return 0;
 #endif
@@ -16204,13 +19656,6 @@ void CommitEdit() {
         for (auto& sec : p.sections)
             for (auto& it : sec.items)
                 if (SS.editKey == it.key && SS.editText != CurrentValue(it.key)) Change(it, Trim(SS.editText));
-    if(SS.editKey.starts_with(L"monitors[") && Trim(SS.editText)!=TileValue(SS.editKey)){
-        auto row=Trim(SS.editText);
-        if(row.size()<=256 && row.find_first_not_of(L"0123456789, ")==row.npos){
-            SetOverride(SS.editKey.c_str(),row,false);
-            ApplyConfigChange();
-        }else ShowMessage(L"Use comma-separated workspace numbers");
-    }
     if (SS.editKey.starts_with(L"shortcuts[") && Trim(SS.editText) != TileValue(SS.editKey)) {
         SetOverride(SS.editKey.c_str(), Trim(SS.editText), false);
         ApplyConfigChange();
@@ -16380,10 +19825,9 @@ bool TileIntKey(const std::wstring& k) {
     static const std::set<std::wstring> keys = {
         L"innerGap", L"outerGap", L"squareDropHint", L"dropRadius", L"showDropHint", L"frameHz",
         L"closeMs", L"layoutMs", L"swapMs", L"fullMs", L"floatingMs", L"liftMs", L"slideMs",
-        L"fadeMs", L"disableWindowAnimations", L"disableWorkspaceSlides", L"workspaceBadge", L"badgeX1", L"badgeY1",
-        L"badgeX2", L"badgeY2", L"focusBorders", L"inactiveBorders", L"focusFollowsCursor", L"cursorFollowsFocus",
-        L"mouseMove", L"mouseResize",
-        L"workspaceBackAndForth", L"floatNonResizable", L"leaveGames", L"openAtPointer", L"appWorkspaceFollow"};
+        L"fadeMs", L"disableWindowAnimations", L"disableWorkspaceSlides", L"focusBorders", L"inactiveBorders", L"focusFollowsCursor", L"floatsOnTop", L"cursorFollowsFocus",
+        L"mouseMove", L"mouseResize", L"wheelWorkspaces", L"smoothResize", L"borderWidth",
+        L"floatNonResizable", L"leaveGames", L"openAtPointer", L"appWorkspaceFollow"};
     return keys.count(k) > 0;
 }
 std::wstring ReadTileValue(const std::wstring& k) {
@@ -16396,7 +19840,7 @@ std::wstring ReadTileValue(const std::wstring& k) {
     }
     // Tiling reads 0 (or a missing value) as its default for these: show that default.
     static const std::map<std::wstring, int> defaults = {
-        {L"dropRadius", 14}, {L"closeMs", 160}, {L"layoutMs", 240},
+        {L"borderWidth", 4}, {L"dropRadius", 14}, {L"closeMs", 160}, {L"layoutMs", 240},
         {L"swapMs", 240}, {L"fullMs", 260}, {L"floatingMs", 230}, {L"liftMs", 180}, {L"slideMs", 260}, {L"fadeMs", 90}};
     int v = Wh_GetIntSetting(k.c_str());
     if (auto it = defaults.find(k); it != defaults.end() && v <= 0) v = it->second;
@@ -16426,7 +19870,7 @@ const std::vector<KeyGroup>& KeyGroups() {
                          {L"move-workspace-up", L"Workspace to upper monitor"}, {L"move-workspace-down", L"Workspace to lower monitor"}}},
         {L"layouts", {{L"next-layout", L"Next layout"}, {L"layout-tiling", L"Tree"}, {L"layout-columns", L"Columns"}, {L"layout-rows", L"Rows"},
                       {L"layout-grid", L"Grid"}, {L"layout-master", L"Master and stack"}, {L"layout-monocle", L"Monocle"},
-                      {L"layout-spiral", L"Spiral"}, {L"toggle-tiling-direction", L"Split direction"}}},
+                      {L"layout-spiral", L"Spiral"}, {L"layout-dwindle", L"Dwindle"}, {L"toggle-tiling-direction", L"Split direction"}}},
         {L"scratchpad", {{L"scratch-send", L"Send to scratchpad"}, {L"scratch-toggle", L"Show / hide scratchpad"},
                          {L"scratch-restore", L"Restore from scratchpad"}}},
         {L"tiling", {{L"toggle-tiling", L"Tiling on/off"}, {L"toggle-pause", L"Pause / resume"}, {L"redraw", L"Re-tile"},
@@ -16503,6 +19947,9 @@ std::vector<KeyUse> KeyUses(const std::wstring& combo, const std::wstring& excep
     add(C.sidebarKey, L"sidebarShortcut", L"Notification center");
     add(C.sessionKey, L"sessionShortcut", L"Session screen");
     add(C.sheetKey, L"keysShortcut", L"Shortcut list");
+    if (C.showClipboard) add(C.clipKey, L"clipboardShortcut", L"Clipboard history");
+    add(Trim(TileValue(L"moveKey")), L"moveKey", L"Move a window");
+    add(Trim(TileValue(L"resizeKey")), L"resizeKey", L"Resize a window");
     if (C.runPanel) add(L"Win+R", L"", L"Run panel");
     if (C.emojiPanel) add(L"Win+Period", L"", L"Emoji panel");
     for (int i = 0, n = ShortcutCount(); i < n; i++) {
@@ -16608,6 +20055,13 @@ float DrawKeySetting(const CItem& it, float x, float y, float w) {
 bool KeysTaken(const std::wstring& combo) { return !KeyUses(combo, L"").empty(); }
 // Its default came later than some people's own shortcuts: theirs win.
 std::wstring SheetKeys() { return KeyUses(C.sheetKey, L"keysShortcut").empty() ? C.sheetKey : L""; }
+// With the shell's history off the keys are Windows' own.
+std::wstring ClipKeys() { return C.showClipboard && KeyUses(C.clipKey, L"clipboardShortcut").empty() ? C.clipKey : L""; }
+// The window manager decides the same way, see its settings.
+std::wstring DragKeys(const wchar_t* id) {
+    std::wstring keys = Trim(TileValue(id));
+    return KeyUses(keys, id).empty() ? keys : L"";
+}
 ComPtr<ID2D1Bitmap> AppKeyIcon(const std::wstring& app) {
     auto key = L"appkey:" + app;
     if (auto it = g_iconCache.find(key); it != g_iconCache.end()) return it->second;
@@ -16855,86 +20309,475 @@ void MovePart(BarOrder& order,int id,int zone,int at) {
     target.insert(target.begin()+std::clamp(at,0,(int)target.size()),id);
 }
 
-float DrawBarEditor(float x,float y,float w,D2D1_RECT_F panel) {
-    auto& in=In();
-    const wchar_t* columns[]={Vertical()?L"Top":L"Left side",L"Middle",Vertical()?L"Bottom":L"Right side"};
-    const wchar_t* labels[]={L"Taskbar / title",L"AI usage",L"Resources",L"Music",L"Workspaces",
-                             L"Clock & timer",L"Quick buttons",L"Battery",L"Tray",L"Status icons"};
-    const wchar_t* symbols[]={ic::apps,ic::auto_awesome,ic::memory,ic::music_note,ic::grid_view,ic::schedule,
-                              ic::widgets,ic::bolt,ic::chevron_left,ic::notifications};
-    float cw=(w-24)/3, top=y+72, step=42, height=step*int(BCount)+18;
-    auto cell=[&](int z,int i){return R(x+z*(cw+12)+6,top+6+i*step,cw-12,37);};
-    auto row=[&](D2D1_RECT_F r,int id,bool raised) {
-        auto fg=raised?T.onPrimaryContainer:T.onLayer1;
-        Fill(r,10,raised?T.primaryContainer:Hover(r)?T.layer3:T.layer2);
-        if (raised) Stroke(r,10,T.primary);
-        float mid=r.top+18.5f;
-        Icon(symbols[id],r.left+18,mid,17,raised?fg:T.primary);
-        Text(labels[id],R(r.left+33,r.top,r.right-r.left-57,37),13,fg,500);
-        for (int j=-1;j<=1;++j) for (int d=0;d<2;++d)
-            Circle(r.right-17+d*5,mid+j*5,1.25f,fg.alpha(.65f));
-    };
-    Text(L"Bar layout",R(x,y,w-104,28),21,T.onLayer1,600);
-    Text(Vertical()?L"Arrange items from top to bottom.":L"Drag between columns. Top to bottom becomes left to right.",R(x,y+30,w-94,23),13,T.subtext);
-    auto reset=R(x+w-82,y+6,82,34);
-    if (layoutDrag>=0) Fill(reset,17,T.secondaryContainer);
-    else if (Button(reset,17,T.secondaryContainer,T.onSecondaryContainer)) CommitBarOrder(DefaultOrder());
-    Text(L"Reset",reset,14,T.onSecondaryContainer,500,1);
-    top+=34;
-    if (!in.down && !in.click) layoutDrag=-1;
-    if (layoutDrag<0 && (in.down || in.click) && In(panel,in.px,in.py)) {
-        for (int z=0;z<3;++z) for (int i=0;i<(int)barOrder.zone[z].size();++i)
-            if (In(cell(z,i),in.px,in.py)) layoutDrag=barOrder.zone[z][i];
+void DrawEye(float cx, float cy, Col c, bool open) {
+    ComPtr<ID2D1PathGeometry> g;
+    ComPtr<ID2D1GeometrySink> k;
+    if (FAILED(G.factory->CreatePathGeometry(&g)) || FAILED(g->Open(&k))) return;
+    k->BeginFigure({cx - 7.5f, cy}, D2D1_FIGURE_BEGIN_HOLLOW);
+    k->AddQuadraticBezier({{cx, cy - 9}, {cx + 7.5f, cy}});
+    k->AddQuadraticBezier({{cx, cy + 9}, {cx - 7.5f, cy}});
+    k->EndFigure(D2D1_FIGURE_END_CLOSED);
+    k->Close();
+    G.brush->SetColor(c.d2d());
+    G.dc->DrawGeometry(g.Get(), G.brush.Get(), 1.5f);
+    Circle(cx, cy, 2.2f, c);
+    if (!open) Line(cx - 6, cy + 6, cx + 6, cy - 6, c, 1.6f);
+}
+// The bars as they are, to be put together by hand: parts in three columns, everything that is not on the bar below, and
+// the same for the quick buttons. Dragging does it, and a click takes a button or part there and back.
+int editBar=0;  // 1: the simple bar
+struct PartInfo { const wchar_t* label; const wchar_t* icon; const wchar_t* key; const wchar_t* hover; int home; };
+const PartInfo& PartOf(int id) {
+    static const PartInfo parts[]={
+        {L"Open apps",ic::apps,L"showLeftSection",L"hoverTasks",0},{L"AI usage",ic::auto_awesome,L"showAiUsage",L"hoverAi",1},
+        {L"Resources",ic::memory,L"showResources",L"hoverResources",1},{L"Music",ic::music_note,L"showMedia",L"hoverMedia",1},
+        {L"Workspaces",ic::grid_view,nullptr,nullptr,1},{L"Clock & timer",ic::schedule,nullptr,L"hoverClock",1},
+        {L"Quick buttons",ic::widgets,nullptr,nullptr,1},{L"Battery",ic::bolt,L"showBattery",L"hoverBattery",1},
+        {L"Tray",ic::chevron_left,nullptr,nullptr,2},{L"Status icons",ic::notifications,nullptr,nullptr,2}};
+    return parts[id];
+}
+unsigned ShownTools(bool simple);
+void SetTools(bool simple,unsigned bits);
+void SetParts(bool simple,const BarOrder& shown) {
+    if (simple) {
+        if (simpleOrder==shown) return;
+        simpleOrder=shown;
+        if (OnSimpleBar(BTools) && !ToolsOn(true)) simpleTools=(1<<QuickCount)-1;
+        BarChanged();
+        return;
     }
-    float mx=in.click?in.cx:in.x,my=in.click?in.cy:in.y;
-    int dst=-1,slot=-1;
-    BarOrder preview=barOrder;
-    if (layoutDrag>=0 && In(panel,mx,my)) {
-        for (int z=0;z<3;++z) if (In(R(x+z*(cw+12),top-34,cw,height+34),mx,my)) dst=z;
-        if (dst>=0) {
+    unsigned on=0;
+    BarOrder all=shown;
+    for (auto& z:shown.zone) for (int id:z) on|=1u<<id;
+    for (int z=0;z<3;++z) for (int id:barOrder.zone[z]) if (!(on>>id&1)) all.zone[z].push_back(id);  // keeps its side
+    bool settings=false;
+    unsigned hidden=0;
+    for (int id=0;id<BCount;++id) {
+        const bool want=on>>id&1;
+        if (auto key=PartOf(id).key) {
+            if (OnMainBar(id)!=want) { SetOverride(key,want?L"1":L"0",true); settings=true; }
+        } else if (!want) hidden|=1u<<id;
+    }
+    if (!(hidden>>BTools&1) && !MainTools()) SetTools(false,(1u<<QuickCount)-1);  // put on the bar with none left: all of them
+    const bool moved=barHidden!=hidden || !(barOrder==all);
+    barHidden=hidden;
+    barOrder=all;
+    if (moved) BarChanged();
+    if (settings) ApplyConfigChange();
+}
+BarOrder ShownParts(bool simple) {
+    if (simple) return simpleOrder;
+    BarOrder shown=barOrder;
+    for (auto& z:shown.zone) std::erase_if(z,[](int id){return !OnMainBar(id);});
+    return shown;
+}
+void SetTools(bool simple,unsigned bits) {
+    if (simple) {
+        simpleTools=int(bits);
+        BarChanged();
+        return;
+    }
+    const unsigned was=MainTools();
+    for (int i=0;i<QuickCount;++i) if ((was^bits)>>i&1) SetOverride(kQuick[i].key,bits>>i&1?L"1":L"0",true);
+    if (was!=bits) ApplyConfigChange();
+}
+unsigned ShownTools(bool simple) { return (simple?OnSimpleBar(BTools):OnMainBar(BTools))?ToolsOn(simple):0; }
+void SetTool(bool simple,int i,bool on) {
+    const bool place=simple?OnSimpleBar(BTools):OnMainBar(BTools);
+    const unsigned was=ShownTools(simple);
+    SetTools(simple,on?was|1u<<i:was&~(1u<<i));
+    if (on && !place) {  // the first one brings its place along
+        BarOrder o=ShownParts(simple);
+        MovePart(o,BTools,1,99);
+        SetParts(simple,o);
+    }
+}
+float DrawBarEditor(float x,float y,float w,D2D1_RECT_F panel) {
+    constexpr int kTool=100;
+    auto& in=In();
+    const float y0=y;
+    const bool simple=editBar==1;
+    const wchar_t* columns[]={Vertical()?L"Top":L"Left side",L"Middle",Vertical()?L"Bottom":L"Right side"};
+    if (!in.down && !in.click) layoutDrag=-1;
+    // which bar
+    const std::array bars{L"Main bar",L"Simple bar"};
+    float bx=x;
+    for (int i=0;i<2;++i) {
+        auto r=R(bx,y,TextW(bars[i],14,550)+32,36);
+        const bool sel=editBar==i;
+        const Col fg=sel?T.onPrimary:T.onLayer2;
+        if (layoutDrag>=0) Fill(r,18,sel?T.primary:T.layer2);
+        else if (Button(r,18,sel?T.primary:T.layer2,fg) && !sel) { editBar=i; g_frameWanted=true; }
+        Text(bars[i],r,14,fg,550,1);
+        bx=r.right+8;
+    }
+    auto reset=R(x+w-92,y+1,92,34);
+    if (layoutDrag>=0) Fill(reset,17,T.secondaryContainer);
+    else if (Button(reset,17,T.secondaryContainer,T.onSecondaryContainer)) {
+        if (simple) { simpleOrder=SimpleOrder(); simpleTools=-1; BarChanged(); }
+        else { barHidden=0; CommitBarOrder(DefaultOrder()); BarChanged(); }
+    }
+    Text(L"Reset",reset,14,T.onSecondaryContainer,500,1);
+    y+=46;
+    if (simple && C.secondaryBar!=L"simple") {
+        Fill(R(x,y,w,48),14,T.layer2);
+        Text(L"The other monitors show the full bar now.",R(x+16,y,w-210,48),13,T.onLayer2);
+        const std::wstring word=Tr(L"Use the simple bar");
+        const float uw=TextW(word,13,600)+28;
+        auto use=R(x+w-uw-8,y+7,uw,34);
+        if (Button(use,17,T.primary,T.onPrimary)) if (auto* it=FindItem(L"secondaryBar")) Change(*it,L"simple");
+        Text(word,use,13,T.onPrimary,600,1);
+        y+=58;
+    }
+    const std::wstring hint=Tr(L"Drag the parts to where they should be, or down to take them off the bar. The eye turns the preview that opens when you point at a part on or off.");
+    const float hh=TextH(hint,13,450,w-8);
+    Text(hint,R(x+4,y,w-8,hh+2),13,T.subtext,450,0,true);
+    y+=hh+10;
+
+    const BarOrder now=ShownParts(simple);
+    std::vector<int> pool,toolsOn,toolsOff;
+    for (int id=0;id<BCount;++id)
+        if (std::none_of(now.zone,now.zone+3,[&](auto& z){return std::find(z.begin(),z.end(),id)!=z.end();})) pool.push_back(id);
+    const unsigned tools=ShownTools(simple);
+    for (int i=0;i<QuickCount;++i) (tools>>i&1?toolsOn:toolsOff).push_back(kTool+i);
+    auto label=[&](int id)->const wchar_t* { return id>=kTool?kQuick[id-kTool].label:id==BTasks && !C.floatingTaskbar?L"Search and title":PartOf(id).label; };
+    auto symbol=[&](int id) { return id>=kTool?kQuick[id-kTool].icon:id==BTasks && !C.floatingTaskbar?ic::search:PartOf(id).icon; };
+    struct Place { int id; D2D1_RECT_F r; };
+    std::vector<Place> places;
+    const float cw=(w-24)/3,step=42;
+    size_t most=2;
+    for (auto& z:now.zone) most=std::max(most,z.size());
+    const float top=y+34,height=(most+1)*step+12;
+    auto cell=[&](int z,int i){return R(x+z*(cw+12)+6,top+6+i*step,cw-12,37);};
+    // chips one after another, on as many lines as they need
+    auto flow=[&](const std::vector<int>& ids,float fy) {
+        float fx=x+8,line=fy+7;
+        for (int id:ids) {
+            const float iw=std::min(w-16,TextW(label(id),13,500)+48);
+            if (fx>x+8 && fx+iw>x+w-8) { fx=x+8; line+=step; }
+            places.push_back({id,R(fx,line,iw,36)});
+            fx+=iw+6;
+        }
+        return line+step+2-fy;
+    };
+    for (int z=0;z<3;++z) for (int i=0;i<(int)now.zone[z].size();++i) places.push_back({now.zone[z][i],cell(z,i)});
+    const float poolY=top+height+34,poolH=flow(pool,poolY);
+    const float onY=poolY+poolH+72,onH=flow(toolsOn,onY);
+    const float offY=onY+onH+34,offH=flow(toolsOff,offY);
+    const D2D1_RECT_F boxes[]={R(x,top,cw,height),R(x+cw+12,top,cw,height),R(x+2*(cw+12),top,cw,height),R(x,poolY,w,poolH),R(x,onY,w,onH),R(x,offY,w,offH)};
+    // the small buttons at the end of a part on the bar
+    auto knobs=[&](int id,const D2D1_RECT_F& r) {
+        std::vector<std::pair<int,D2D1_RECT_F>> k;  // 1 preview, 2 open apps or search button
+        if (id>=kTool || std::find(pool.begin(),pool.end(),id)!=pool.end()) return k;
+        float at=r.right-32;
+        if (PartOf(id).hover && (id!=BTasks || C.floatingTaskbar)) { k.push_back({1,R(at,r.top+4,28,28)}); at-=29; }
+        if (id==BTasks) k.push_back({2,R(at,r.top+4,28,28)});
+        return k;
+    };
+    auto row=[&](const D2D1_RECT_F& r,int id,bool raised) {
+        const Col fg=raised?T.onPrimaryContainer:T.onLayer1;
+        const bool pill=id>=kTool || std::find(pool.begin(),pool.end(),id)!=pool.end();
+        const float round=pill?18.f:10.f;
+        Fill(r,round,raised?T.primaryContainer:Hover(r)?T.layer3:T.layer2);
+        if (raised) Stroke(r,round,T.primary);
+        const float mid=(r.top+r.bottom)/2;
+        auto k=knobs(id,r);
+        Icon(symbol(id),r.left+19,mid,17,raised?fg:T.primary);
+        Text(label(id),R(r.left+35,r.top,(k.empty()?r.right-6:k.back().second.left)-r.left-35,r.bottom-r.top),13,fg,500);
+        for (auto& [kind,at]:k) {
+            const bool over=!raised && Hover(at);
+            if (over) Fill(at,14,T.onLayer1.alpha(.1f));
+            const float mx=(at.left+at.right)/2;
+            if (kind==2) { Icon(ic::swap_horiz,mx,mid,17,fg); continue; }
+            const bool on=CurrentValue(PartOf(id).hover)==L"1";
+            DrawEye(mx,mid,on?(raised?fg:T.primary):fg.alpha(.45f),on);
+        }
+    };
+    // a press on a part
+    int click=0;
+    if (layoutDrag<0 && (in.down || in.click) && In(panel,in.px,in.py))
+        for (auto& p:places) {
+            if (!In(p.r,in.px,in.py)) continue;
+            bool small=false;
+            for (auto& [kind,at]:knobs(p.id,p.r)) if (In(at,in.px,in.py)) {
+                small=true;
+                if (in.click && In(at,in.cx,in.cy)) click=kind;
+            }
+            if (small) {
+                if (click==1) if (auto* it=FindItem(PartOf(p.id).hover)) Change(*it,CurrentValue(it->key)==L"1"?L"0":L"1");
+                if (click==2) { SetOverride(L"floatingTaskbar",C.floatingTaskbar?L"0":L"1",true); ApplyConfigChange(); }
+                if (in.click) in.click=false;
+                g_frameWanted=true;
+                break;
+            }
+            layoutDrag=p.id;
+            break;
+        }
+    const float mx=in.click?in.cx:in.x,my=in.click?in.cy:in.y;
+    const bool far_=std::abs(mx-in.px)+std::abs(my-in.py)>=6;
+    int dst=-1;
+    BarOrder preview=now;
+    if (layoutDrag>=0 && far_ && In(panel,mx,my)) {
+        const bool tool=layoutDrag>=kTool;
+        for (int b=tool?4:0;b<(tool?6:4);++b) {
+            auto r=boxes[b];
+            r.top-=30;
+            if (In(r,mx,my)) dst=b;
+        }
+        if (dst>=0 && dst<3) {
             auto& col=preview.zone[dst];
-            int count=(int)col.size();
-            slot=std::clamp((int)std::floor((my-top-6+step/2)/step),0,count);
+            int slot=std::clamp((int)std::floor((my-top-6+step/2)/step),0,(int)col.size());
             auto old=std::find(col.begin(),col.end(),layoutDrag);
             if (old!=col.end() && old-col.begin()<slot) --slot;
             MovePart(preview,layoutDrag,dst,slot);
-        }
+        } else if (dst==3) for (auto& z:preview.zone) std::erase(z,layoutDrag);
     }
+    // boxes
+    const wchar_t* names[]={columns[0],columns[1],columns[2],L"Not on the bar",L"On the bar",L"Not on the bar"};
+    Text(L"Quick buttons",R(x+2,onY-66,w,28),17,T.onLayer1,600);
+    Text(L"Click a button or drag it.",R(x+2,onY-66,w-6,28),13,T.subtext,450,2);
+    for (int b=0;b<6;++b) {
+        Fill(boxes[b],14,T.layer0);
+        Stroke(boxes[b],14,b==dst?T.primary:T.outlineVariant);
+        Text(names[b],R(boxes[b].left+4,boxes[b].top-31,boxes[b].right-boxes[b].left-8,26),14,b==dst?T.primary:T.onLayer1,600);
+    }
+    auto draw=[&](int id,const D2D1_RECT_F& r) {
+        if (id==layoutDrag && far_) {
+            Fill(r,10,T.primary.alpha(.14f));
+            Stroke(r,10,T.primary.alpha(.5f));
+            return;
+        }
+        if (Hover(r)) g_cur->hand=true;
+        row(r,id,false);
+    };
+    for (int z=0;z<3;++z) {
+        int k=0;
+        for (int id:preview.zone[z]) {
+            auto r=cell(z,k++);
+            if (id==layoutDrag) { draw(id,r); continue; }
+            const float yy=Animate(Key("order-y",id,editBar),r.top-top,150,kEmphDecel);
+            draw(id,R(r.left,top+yy,cw-12,37));
+        }
+        if (!k) Text(L"Drop here",R(boxes[z].left,top+12,cw,32),13,T.subtext,500,1);
+    }
+    for (auto& p:places) if (p.id>=kTool || std::find(pool.begin(),pool.end(),p.id)!=pool.end()) draw(p.id,p.r);
+    if (pool.empty()) Text(L"Drop here",boxes[3],13,T.subtext,500,1);
+    if (toolsOn.empty()) Text(L"Drop here",boxes[4],13,T.subtext,500,1);
+    if (toolsOff.empty()) Text(L"Drop here",boxes[5],13,T.subtext,500,1);
+    if (layoutDrag>=0) {
+        g_cur->hand=true;
+        const int id=layoutDrag;
+        const bool tool=id>=kTool,off=std::find(pool.begin(),pool.end(),id)!=pool.end();
+        if (in.click) {
+            layoutDrag=-1; in.click=false;
+            if (tool) {
+                const bool on=tools>>(id-kTool)&1;
+                if (!far_ || (dst==4 && !on) || (dst==5 && on)) SetTool(simple,id-kTool,!on);
+            } else if (!far_) {
+                if (off) { MovePart(preview,id,PartOf(id).home,99); SetParts(simple,preview); }
+            } else if (dst>=0) SetParts(simple,preview);
+        } else if (far_) {
+            if (my<panel.top+24) SS.scroll-=5;
+            if (my>panel.bottom-24) SS.scroll+=5;
+            const float gw=tool || off?TextW(label(id),13,500)+48:cw-12;
+            auto ghost=R(mx-gw/2,my-18,gw,37);
+            Fill(R(ghost.left,ghost.top+4,gw,37),10,T.shadow.alpha(.22f));
+            row(ghost,id,true);
+        }
+        g_frameWanted=true;
+    }
+    return offY+offH+14-y0;
+}
+// The fonts that come with the shell, each in itself, and a field for any other one.
+float DrawFontRow(const CItem& it,float x,float y,float w) {
+    const float y0=y;
+    Text(L"Font",R(x+4,y,w,22),13,T.subtext,500);
+    y+=26;
+    std::vector<const wchar_t*> names{L"Segoe UI Variable Text"};
+    for (auto& f:kTextFonts) names.push_back(f.name);
+    float cx=x;
+    for (auto name:names) {
+        const bool sel=!_wcsicmp(C.font.c_str(),name);
+        const std::wstring mine=G.family;
+        G.family=name;
+        const std::wstring text=name==names[0]?L"Segoe UI":name;
+        const float cw=TextW(text,16,500)+34;
+        if (cx+cw>x+w) { cx=x; y+=46; }
+        auto r=R(cx,y,cw,40);
+        const Col fg=sel?T.onPrimary:T.onLayer2;
+        const bool hit=Button(r,20,sel?T.primary:T.layer2,fg);
+        Text(text,r,16,fg,500,1);
+        G.family=mine;
+        if (hit && !sel) Change(it,name);
+        cx+=cw+6;
+    }
+    y+=54;
+    CItem other=it;
+    other.label=L"Another installed font";
+    y+=DrawTextRow(other,x,y,w);
+    return y-y0;
+}
+// Every program on its own: a launcher can be arranged while the game it starts is left alone.
+float DrawGameApps(float x,float y,float w) {
+    const float y0=y;
+    struct App { std::wstring exe,path,name; HWND h; bool found; };
+    static std::vector<App> apps;
+    static double readAt=0;
+    const std::wstring more=TileValue(L"gameApps"),never=TileValue(L"gameNever");
+    static std::wstring lists;
+    if (NowMs()-readAt>2000 || lists!=more+L"|"+never) {
+        readAt=NowMs();
+        lists=more+L"|"+never;
+        apps.clear();
+        auto add=[&](const std::wstring& path,HWND h,bool found) {
+            const std::wstring exe=Lower(path.substr(path.find_last_of(L'\\')+1));
+            if (exe.empty() || exe==L"applicationframehost.exe" || exe==L"explorer.exe") return;
+            for (auto& a:apps) if (a.exe==exe) { a.found|=found; if (!a.h) a.h=h; return; }
+            apps.push_back({exe,path,path.find(L'\\')==path.npos?exe:AppName(path),h,found});
+        };
+        std::vector<HWND> open;
+        EnumWindows([](HWND h,LPARAM p) CALLBACK -> BOOL { if (AltEligible(h)) ((std::vector<HWND>*)p)->push_back(h); return TRUE; },(LPARAM)&open);
+        for (HWND h:open) {
+            wchar_t cls[64]{};
+            GetClassNameW(h,cls,64);
+            const std::wstring path=ProcessPath(h);
+            if (!path.empty()) add(path,h,GameByItself(Lower(path),cls));
+        }
+        {
+            std::lock_guard guard(seenLock);
+            for (auto& g:seenGames) add(g.path,nullptr,g.found);
+        }
+        for (auto* list:{&more,&never}) for (size_t a=0,b;a<list->size();a=b+1) {
+            b=std::min(list->find_first_of(L",;",a),list->size());
+            std::wstring name=Lower(Trim(list->substr(a,b-a)));
+            if (!name.empty()) add(name.ends_with(L".exe")?name:name+L".exe",nullptr,false);
+        }
+        std::stable_sort(apps.begin(),apps.end(),[](auto& a,auto& b){return Lower(a.name)<Lower(b.name);});
+    }
+    Text(L"Which apps are games",R(x+4,y,w,24),15,T.onLayer1,600);
+    y+=28;
+    const std::wstring words[]={Tr(L"App"),Tr(L"Game")};
+    const float ww=std::max(TextW(words[0],13,600),TextW(words[1],13,600))+28;
+    for (auto& a:apps) {
+        const bool mine=GameList(more,a.exe),not_=GameList(never,a.exe),game=!not_ && (mine || a.found);
+        ComPtr<ID2D1Bitmap> icon;
+        if (a.h && IsWindow(a.h)) icon=WindowIcon(a.h);
+        if (icon) Image(icon.Get(),R(x+6,y+11,24,24),0,1,false);
+        else Icon(ic::apps,x+18,y+23,22,T.subtext);
+        Text(a.name,R(x+40,y+4,w-60-2*ww,20),15,T.onLayer1);
+        const std::wstring how=mine || not_?std::wstring(L" • ")+Tr(L"chosen by you"):a.found?std::wstring(L" • ")+Tr(L"found by itself"):L"";
+        Text(a.exe+how,R(x+40,y+23,w-60-2*ww,17),12,T.subtext);
+        auto track=R(x+w-2*ww-6,y+5,2*ww+6,36);
+        Fill(track,18,T.layer2);
+        for (int i=0;i<2;++i) {
+            auto r=R(track.left+2+i*(ww+2),track.top+2,ww,32);
+            const bool sel=game==(i==1);
+            const Col fg=sel?T.onPrimary:T.onLayer2;
+            if (Button(r,16,sel?T.primary:Col{0,0,0,0},fg) && !sel) {
+                auto without=[&](const std::wstring& list) {
+                    std::wstring out;
+                    for (size_t p=0,q;p<list.size();p=q+1) {
+                        q=std::min(list.find_first_of(L",;",p),list.size());
+                        const std::wstring name=Trim(list.substr(p,q-p));
+                        if (!name.empty() && !GameList(name,a.exe)) out+=(out.empty()?L"":L", ")+name;
+                    }
+                    return out;
+                };
+                std::wstring yes=without(more),no=without(never);
+                if ((i==1)!=a.found) { auto& list=i?yes:no; list+=(list.empty()?L"":L", ")+a.exe; }
+                SetOverride(L"gameApps",yes,false);
+                SetOverride(L"gameNever",no,false);
+                readAt=0;
+                ApplyConfigChange();
+                g_frameWanted=true;
+                return y+52-y0;
+            }
+            Text(words[i],r,13,fg,sel?600:500,1);
+        }
+        y+=48;
+    }
+    const wchar_t* note=L"Open an app or a game and it shows up here. Each program counts on its own: a launcher can be arranged while its game is left alone.";
+    const float nh=TextH(note,12,450,w-40);
+    Icon(ic::info,x+18,y+12,16,T.subtext);
+    Text(note,R(x+40,y+2,w-40,nh+4),12,T.subtext,450,0,true);
+    return y+nh+18-y0;
+}
+// Tray icons in three places. Dragging one moves it at once.
+std::wstring trayDrag;
+float DrawTrayEditor(float x,float y,float w,D2D1_RECT_F panel) {
+    if (NowMs()>=trayEditUntil) PostMessageW(g_msgWnd,WM_APP+342,5,0);  // read between frames
+    trayEditUntil=NowMs()+2500;
+    g_settingsRedraw=[]{ if (g_settings) g_settings->dirty=true; };
+    auto& in=In();
+    const wchar_t* columns[]={L"Always on the bar",L"In the tray",L"Hidden"};
+    std::vector<const TrayItem*> list[3];
+    for (auto& key:trayPins) for (auto& t:g_trayAll) if (t.pin==key && t.off.empty()) list[0].push_back(&t);
+    for (auto& t:g_trayAll) if (int place=TrayPlace(t); place && !t.identity.empty()) list[place].push_back(&t);
+    const float cw=(w-24)/3,step=42;
+    size_t rows=2;
+    for (auto& l:list) rows=std::max(rows,l.size());
+    const float top=y+84,height=rows*step+18;
+    auto cell=[&](int z,int i){return R(x+z*(cw+12)+6,top+6+i*step,cw-12,37);};
+    auto draw=[&](D2D1_RECT_F r,const TrayItem& t,bool raised) {
+        auto fg=raised?T.onPrimaryContainer:T.onLayer1;
+        Fill(r,10,raised?T.primaryContainer:Hover(r)?T.layer3:T.layer2);
+        if (raised) Stroke(r,10,T.primary);
+        if (!t.bitmap) t.bitmap=BitmapFromHicon(t.icon);
+        if (t.bitmap) Image(t.bitmap.Get(),R(r.left+9,r.top+9.5f,18,18),0,1.f,false);
+        Text(t.name,R(r.left+35,r.top,r.right-r.left-41,37),13,fg,500);
+    };
+    Text(L"Tray icons",R(x+4,y,w,24),15,T.onLayer1,600);
+    Text(L"Drag an icon to where it should be.",R(x+4,y+23,w,22),13,T.subtext);
+    if (!in.down && !in.click) trayDrag.clear();
+    if (trayDrag.empty() && (in.down || in.click) && In(panel,in.px,in.py))
+        for (int z=0;z<3;++z) for (int i=0;i<(int)list[z].size();++i) if (In(cell(z,i),in.px,in.py)) trayDrag=list[z][i]->identity;
+    const float mx=in.click?in.cx:in.x,my=in.click?in.cy:in.y;
+    int dst=-1;
+    if (!trayDrag.empty() && In(panel,mx,my))
+        for (int z=0;z<3;++z) if (In(R(x+z*(cw+12),top-34,cw,height+34),mx,my)) dst=z;
+    const TrayItem* held=nullptr;
     for (int z=0;z<3;++z) {
         auto box=R(x+z*(cw+12),top,cw,height);
         Fill(box,14,T.layer0);
         Stroke(box,14,z==dst?T.primary:T.outlineVariant);
-        Text(columns[z],R(box.left+4,top-35,cw-8,28),15,z==dst?T.primary:T.onLayer1,600);
-        int k=0;
-        for (int id:preview.zone[z]) {
-            auto r=cell(z,k++);
-            if (id==layoutDrag) {
+        Text(columns[z],R(box.left+4,top-31,cw-8,26),14,z==dst?T.primary:T.onLayer1,600);
+        for (int i=0;i<(int)list[z].size();++i) {
+            auto r=cell(z,i);
+            auto& t=*list[z][i];
+            if (Hover(r)) g_cur->hand=true;
+            if (t.identity==trayDrag) {
+                held=&t;
                 Fill(r,10,T.primary.alpha(.14f));
                 Stroke(r,10,T.primary.alpha(.5f));
-                continue;
-            }
-            float yy=Animate(Key("order-y",id),r.top-top,150,kEmphDecel);
-            r=R(r.left,top+yy,cw-12,37);
-            if (Hover(r)) g_cur->hand=true;
-            row(r,id,false);
+            } else draw(r,t,false);
         }
-        if (!k) Text(L"Drop here",R(box.left,top+12,cw,32),13,T.subtext,500,1);
+        if (list[z].empty()) Text(L"Drop here",R(box.left,top+12,cw,32),13,T.subtext,500,1);
     }
-    if (layoutDrag>=0) {
+    if (held) {
         g_cur->hand=true;
         if (in.click) {
-            if (dst>=0) CommitBarOrder(preview);
-            layoutDrag=-1; in.click=false;
+            int slot=std::clamp((int)std::floor((my-top-6+step/2)/step),0,(int)list[0].size()),at=-1;
+            if (dst==0) {  // before the icon that is there; pins of programs that are not running keep their place
+                while (slot<(int)list[0].size() && list[0][slot]==held) ++slot;
+                std::vector<std::wstring> rest=trayPins;
+                std::erase(rest,held->pin);
+                if (slot<(int)list[0].size()) at=int(std::find(rest.begin(),rest.end(),list[0][slot]->pin)-rest.begin());
+            }
+            const std::wstring moved=trayDrag;
+            const int was=TrayPlace(*held);
+            trayDrag.clear();
+            in.click=false;
+            if (dst>=0 && (dst!=was || !dst)) { MoveTrayIcon(moved,dst,at); DirtyBars(); }
         } else {
             if (my<panel.top+24) SS.scroll-=5;
             if (my>panel.bottom-24) SS.scroll+=5;
             auto ghost=R(mx-(cw-12)/2,my-18,cw-12,37);
             Fill(R(ghost.left,ghost.top+4,cw-12,37),10,T.shadow.alpha(.22f));
-            row(ghost,layoutDrag,true);
+            draw(ghost,*held,true);
         }
         g_frameWanted=true;
     }
-    return top+height-y;
+    return top+height+12-y;
 }
 void ChoiceCard(float x,float y,float w,const CItem& it){
     bool split=std::wstring_view(it.key)==L"revealParts";
@@ -16974,9 +20817,159 @@ void LayoutGlyph(int id,float x,float y,Col fg){
         case 4: tile(0,0,35,36);for(int j=0;j<3;j++)tile(38,j*13,19,10);break;
         case 5: tile(0,0,57,36);break;
         case 6: tile(0,0,23,36);tile(26,0,31,14);tile(43,17,14,19);tile(26,27,14,9);tile(26,17,14,7);break;
+        case 7: tile(0,0,27,17);tile(0,19,27,17);tile(30,0,27,17);tile(30,19,12,17);tile(45,19,12,17);break;
     }
 }
-float WorkspaceEditor(float x,float y,float w){
+// The workspaces of each monitor. A monitor without any gets the first free number, as the window manager does it.
+std::vector<std::vector<int>> MonitorRooms() {
+    std::vector<std::vector<int>> rooms(MonitorRows());
+    std::set<int> used;
+    for (size_t i = 0; i < rooms.size(); i++) {
+        const std::wstring row = TileValue(MonitorKey(int(i)));
+        for (size_t p = 0; p < row.size();) {
+            size_t q = std::min(row.find_first_not_of(L"0123456789", p), row.size());
+            if (q > p && q - p <= 9) if (int id = _wtoi(row.substr(p, q - p).c_str()); used.insert(id).second) rooms[i].push_back(id);
+            p = q + 1;
+        }
+    }
+    for (size_t i = 0; i < rooms.size() && i < g_mons.size(); i++) if (rooms[i].empty()) {
+        int id = 1;
+        while (used.contains(id)) id++;
+        used.insert(id);
+        rooms[i].push_back(id);
+    }
+    return rooms;
+}
+void SaveRooms(std::vector<std::vector<int>> rooms) {
+    const int before = MonitorRows();
+    for (int i = 0; i < std::max(before, int(rooms.size())); i++) {
+        std::wstring row;
+        if (i < (int)rooms.size()) {
+            std::sort(rooms[i].begin(), rooms[i].end());
+            for (int id : rooms[i]) row += (row.empty() ? L"" : L", ") + std::to_wstring(id);
+        }
+        if (row != TileValue(MonitorKey(i))) SetOverride(MonitorKey(i).c_str(), row, false);
+    }
+    monitorRows = std::clamp(int(rooms.size()), 1, 32);
+    Wh_SetStringValue(L"monitorRows", std::to_wstring(monitorRows).c_str());
+    ApplyConfigChange();
+    g_frameWanted = true;
+}
+int roomDrag = -1;  // the workspace being moved to another monitor
+float MonitorEditor(float x, float y, float w, D2D1_RECT_F panel) {
+    const float y0 = y;
+    auto& in = In();
+    auto rooms = MonitorRooms();
+    if (!in.down && !in.click) roomDrag = -1;
+    Text(L"Monitor assignments", R(x, y, w - 170, 38), 19, T.onLayer1, 600);
+    const std::wstring word = Tr(L"Add monitor");
+    const float bw = TextW(word, 14, 600) + 50;
+    auto add = R(x + w - bw, y, bw, 38);
+    if (Button(add, 19, T.secondaryContainer, T.onSecondaryContainer) && rooms.size() < 32) {
+        rooms.push_back({});
+        SaveRooms(rooms);
+    }
+    Icon(ic::add, add.left + 20, y + 19, 18, T.onSecondaryContainer);
+    Text(word, R(add.left + 34, y, bw - 40, 38), 14, T.onSecondaryContainer, 600);
+    y += 44;
+    const std::wstring hint = Tr(L"+ gives a monitor the next free workspace. Drag a number to another monitor to move it there.");
+    const float hh = TextH(hint, 13, 450, w - 4);
+    Text(hint, R(x, y, w - 4, hh + 2), 13, T.subtext, 450, 0, true);
+    y += hh + 12;
+    struct Chip { int id, room; D2D1_RECT_F r; };
+    std::vector<Chip> chips;
+    std::vector<D2D1_RECT_F> boxes, plus;
+    constexpr float cw = 74, step = 46;
+    for (size_t i = 0; i < rooms.size(); i++) {
+        float cx = x + 12, cy = y + 42;
+        for (int id : rooms[i]) {
+            if (cx + cw > x + w - 12) { cx = x + 12; cy += step; }
+            chips.push_back({id, int(i), R(cx, cy, cw, 38)});
+            cx += cw + 8;
+        }
+        if (cx + 40 > x + w - 12) { cx = x + 12; cy += step; }
+        plus.push_back(R(cx, cy, 40, 38));
+        boxes.push_back({x, y, x + w, cy + 50});
+        y = cy + 60;
+    }
+    auto cross = [](const D2D1_RECT_F& r) { return R(r.right - 31, r.top + 5, 28, 28); };
+    if (roomDrag < 0 && (in.down || in.click) && In(panel, in.px, in.py))
+        for (auto& c : chips) if (In(c.r, in.px, in.py) && !In(cross(c.r), in.px, in.py)) roomDrag = c.id;
+    const float mx = in.click ? in.cx : in.x, my = in.click ? in.cy : in.y;
+    const bool far_ = std::abs(mx - in.px) + std::abs(my - in.py) >= 6;
+    int dst = -1, src = -1;
+    for (auto& c : chips) if (c.id == roomDrag) src = c.room;
+    if (roomDrag >= 0 && far_ && In(panel, mx, my))
+        for (size_t i = 0; i < boxes.size(); i++) if (In(D2D1_RECT_F{x, boxes[i].top - 5, x + w, boxes[i].bottom + 5}, mx, my)) dst = int(i);
+    int gone = -1, more = -1, off = -1;
+    for (size_t i = 0; i < boxes.size(); i++) {
+        auto& b = boxes[i];
+        Fill(b, 14, T.layer0);
+        Stroke(b, 14, dst == int(i) ? T.primary : T.outlineVariant);
+        Icon(ic::monitor, x + 24, b.top + 22, 18, T.primary);
+        Text(Fmt(L"Monitor %d", int(i) + 1), R(x + 42, b.top + 6, w - 90, 32), 15, dst == int(i) ? T.primary : T.onLayer1, 600);
+        if (rooms.size() > 1) {
+            auto r = R(b.right - 40, b.top + 6, 32, 32);
+            if (Button(r, 16, Col{0, 0, 0, 0}, T.onLayer1)) off = int(i);
+            Icon(ic::close, r.left + 16, r.top + 16, 17, T.subtext);
+        }
+        if (Button(plus[i], 19, T.secondaryContainer, T.onSecondaryContainer)) more = int(i);
+        Icon(ic::add, plus[i].left + 20, plus[i].top + 19, 20, T.onSecondaryContainer);
+    }
+    auto draw = [&](const D2D1_RECT_F& r, int id, bool raised) {
+        const Col fg = raised ? T.onPrimaryContainer : T.onLayer2;
+        Fill(r, 19, raised ? T.primaryContainer : Hover(r) ? T.layer3 : T.layer2);
+        if (raised) Stroke(r, 19, T.primary);
+        Text(std::to_wstring(id), R(r.left + 8, r.top, 38, 38), 16, fg, 650, 1);
+        auto x_ = cross(r);
+        if (chips.size() > 1) {
+            if (!raised && Hover(x_)) Fill(x_, 14, T.onLayer1.alpha(.1f));
+            Icon(ic::close, (x_.left + x_.right) / 2, r.top + 19, 14, fg.alpha(.65f));
+        }
+    };
+    for (auto& c : chips) {
+        if (c.id == roomDrag && far_) { Fill(c.r, 19, T.primary.alpha(.14f)); Stroke(c.r, 19, T.primary.alpha(.5f)); continue; }
+        if (Hover(c.r)) g_cur->hand = true;
+        draw(c.r, c.id, false);
+        if (chips.size() > 1 && Clicked(cross(c.r))) gone = c.id;
+    }
+    if (roomDrag >= 0) {
+        g_cur->hand = true;
+        if (in.click) {
+            if (far_ && dst >= 0 && dst != src && src >= 0) {
+                std::erase(rooms[src], roomDrag);
+                rooms[dst].push_back(roomDrag);
+                SaveRooms(rooms);
+            }
+            roomDrag = -1;
+            in.click = false;
+        } else if (far_) {
+            if (my < panel.top + 24) SS.scroll -= 5;
+            if (my > panel.bottom - 24) SS.scroll += 5;
+            draw(R(mx - cw / 2, my - 19, cw, 38), roomDrag, true);
+        }
+        g_frameWanted = true;
+    }
+    if (more >= 0) {
+        std::set<int> used;
+        for (auto& r : rooms) used.insert(r.begin(), r.end());
+        int id = 1;
+        while (used.contains(id)) id++;
+        rooms[more].push_back(id);
+        SaveRooms(rooms);
+    } else if (gone >= 0) {
+        for (auto& r : rooms) std::erase(r, gone);
+        SaveRooms(rooms);
+    } else if (off >= 0) {  // its workspaces go to the monitor before it
+        auto left = rooms[off];
+        rooms.erase(rooms.begin() + off);
+        auto& to = rooms[std::max(0, off - 1)];
+        to.insert(to.end(), left.begin(), left.end());
+        SaveRooms(rooms);
+    }
+    return y - y0;
+}
+float WorkspaceEditor(float x,float y,float w,D2D1_RECT_F panel){
     float start=y;
     Text(L"Workspace layout",R(x,y,w,32),21,T.onLayer1,600);
     Text(L"Choose a workspace, then pick its tiling pattern.",R(x,y+34,w,24),14,T.subtext);
@@ -16994,11 +20987,11 @@ float WorkspaceEditor(float x,float y,float w){
         u+=width+6;
     }
     y+=52;
-    const wchar_t* names[]={L"Tree",L"Columns",L"Rows",L"Grid",L"Master",L"Monocle",L"Spiral"};
+    const wchar_t* names[]={L"Tree",L"Columns",L"Rows",L"Grid",L"Master",L"Monocle",L"Spiral",L"Dwindle"};
     auto name=std::to_wstring(SS.wsId);
     int current=SavedLayout(name),cols=w<430?3:4;
     float step=(w+8)/cols;
-    for(int i=0;i<7;i++){
+    for(int i=0;i<8;i++){
         auto cell=R(x+step*(i%cols),y+94*(i/cols),step-8,86);
         bool sel=i==current;auto fg=sel?T.onPrimaryContainer:T.onLayer1;
         if(Button(cell,15,sel?T.primaryContainer:T.layer2,fg)&&!sel){
@@ -17009,30 +21002,8 @@ float WorkspaceEditor(float x,float y,float w){
         LayoutGlyph(i,(cell.left+cell.right-57)/2,cell.top+13,sel?fg:T.primary);
         Text(names[i],R(cell.left,cell.top+54,step-8,24),14,fg,550,1);
     }
-    y+=94*((6/cols)+1)+18;
-    int n=MonitorRows();
-    Text(L"Monitor assignments",R(x,y,w-145,38),19,T.onLayer1,600);
-    for(int i=0;i<2;i++){
-        auto r=R(x+w-130+90*i,y,40,38);
-        if(Button(r,16,T.secondaryContainer,T.onSecondaryContainer)){
-            CommitEdit();
-            if(!i && n>1 && !TileValue(MonitorKey(n-1)).empty())
-                ShowMessage(L"Clear the last monitor row before removing it");
-            else {
-                monitorRows=std::clamp(n+(i?1:-1),1,32);
-                Wh_SetStringValue(L"monitorRows",std::to_wstring(monitorRows).c_str());
-                g_frameWanted=true;
-            }
-        }
-        Text(i?L"+":L"-",r,22,T.onSecondaryContainer,550,1);
-    }
-    Text(std::to_wstring(n),R(x+w-90,y,50,38),16,T.onLayer1,600,1);
-    Text(L"Enter workspace numbers separated by commas, e.g. 1, 2, 3",R(x,y+41,w,28),13,T.subtext);
-    y+=82;
-    for(int i=0;i<n;i++){
-        auto k=MonitorKey(i),label=Fmt(L"Monitor %d",i+1);
-        y+=DrawTextRow({k.c_str(),CT::Text,label.c_str(),nullptr},x,y,w);
-    }
+    y+=94*((7/cols)+1)+18;
+    y+=MonitorEditor(x,y,w,panel);
     return y-start;
 }
 float ProfileEditor(float x,float y,float w);
@@ -17065,6 +21036,8 @@ std::map<std::wstring,CItem> ProfileFields(){
     std::map<std::wstring,CItem> fields;
     for(auto& page:Pages())for(auto& section:page.sections)for(auto& it:section.items)
         if(it.type!=CT::Preview && it.type!=CT::Note && it.type!=CT::Keys && it.type!=CT::Custom)fields.emplace(it.key,it);
+    fields.emplace(L"floatingTaskbar",CItem{L"floatingTaskbar",CT::Switch,L"",nullptr});  // chosen with the button of showLeftSection
+    for(auto k:{L"gameApps",L"gameNever"})fields.emplace(k,CItem{k,CT::Text,L"",nullptr});  // chosen in the list of apps
     // Only change the bindings of known actions. Never accept commands from a profile.
     for(int i=0;i<ShortcutCount();i++){
         auto action=TileValue(ActionKey(i));
@@ -17091,6 +21064,9 @@ std::string ExportProfile(){
     };
     put(L"format",L"pebble-shell/1");
     put(L"barOrder",EncodeOrder(barOrder));
+    put(L"simpleBar",EncodeOrder(simpleOrder));
+    put(L"barHidden",BitText(barHidden));
+    if(simpleTools>=0)put(L"simpleButtons",BitText(simpleTools));
     put(L"monitorRows",std::to_wstring(MonitorRows()));
     put(L"advancedSettings",SS.advanced?L"1":L"0");
     put(L"nightLightSchedule",OP.night.on?L"1":L"0");
@@ -17126,13 +21102,20 @@ bool ImportProfile(const std::string& bytes,bool commit){
     std::map<std::wstring,Override> changes;
     for(auto&& entry:obj){
         std::wstring k(entry.Key()),v(entry.Value().GetString());
-        if(k==L"format"||k==L"folderArtwork"||k==L"explorerMode")continue;  // the last two are older settings
+        if(k==L"format"||k==L"folderArtwork"||k==L"explorerMode"||k==L"skipAgy"||k==L"workspaceBadge"||k==L"workspaceBackAndForth"||k.starts_with(L"badge"))continue;  // all but the first are older settings
         if(k==L"barOrder"){
             if(EncodeOrder(DecodeOrder(v))!=v)return false;
             local[L"barOrderV1"]=v;
+        }else if(k==L"simpleBar"){
+            if(BarOrder o;!DecodeParts(v,o))return false;
+            local[L"simpleBarV1"]=v;
+        }else if(k==L"barHidden"||k==L"simpleButtons"){
+            unsigned bits=0;
+            if(!BitsOf(v,k==L"barHidden"?int(BCount):QuickCount,bits))return false;
+            local[k==L"barHidden"?L"barHiddenV1":L"simpleButtonsV1"]=v;
         }else if(k==L"monitorRows" || k==L"advancedSettings" || k.starts_with(L"preferredLayout.")){
             if(k==L"monitorRows"?!Decimal(v,1,32):k==L"advancedSettings"?!Decimal(v,0,1):
-                (!Decimal(k.substr(16),0,999999999)||!Decimal(v,0,6)))return false;
+                (!Decimal(k.substr(16),0,999999999)||!Decimal(v,0,7)))return false;
             local[k]=v;
         }else if(k==L"nightLightSchedule"||k==L"darkThemeSchedule"||k==L"keepAwakeUnlimited"){
             if(!Decimal(v,0,1))return false;
@@ -17385,6 +21368,7 @@ std::vector<SheetCard> SheetCards() {
     add(shell, L"Session screen", C.sessionKey);
     if (C.emojiPanel) add(shell, L"Emoji panel", L"Win+Period");
     if (C.runPanel) add(shell, L"Run panel", L"Win+R");
+    add(shell, L"Clipboard history", ClipKeys());
     add(shell, L"This list", SheetKeys());
     cards.push_back(shell);
     LoadAppKeyPage();
@@ -17394,6 +21378,9 @@ std::vector<SheetCard> SheetCards() {
     SheetCard mouse{L"Mouse", ic::open_with, {}};
     if (TileValue(L"mouseMove") == L"1") mouse.rows.push_back({L"Move a window", {L"Win", Tr(L"Left drag")}});
     if (TileValue(L"mouseResize") == L"1") mouse.rows.push_back({L"Resize a window", {L"Win", Tr(L"Right drag")}});
+    add(mouse, L"Hold to move a window", DragKeys(L"moveKey"));
+    add(mouse, L"Hold to resize a window", DragKeys(L"resizeKey"));
+    if (TileValue(L"wheelWorkspaces") == L"1") mouse.rows.push_back({L"Change the workspace", {L"Win", Tr(L"Mouse wheel")}});
     cards.push_back(mouse);
     static const std::map<std::wstring, std::pair<const wchar_t*, const wchar_t*>> titles = {
         {L"windows", {L"Windows", ic::picture_in_picture}}, {L"focus", {L"Focus", ic::check_circle}}, {L"move", {L"Move windows", ic::open_with}},
@@ -17618,12 +21605,11 @@ const std::map<std::wstring_view, const wchar_t*>& SettingWords() {
         {L"barScale", L"çubuk boyut ölçek scale"},
         {L"hideTaskbar", L"windows görev çubuğu gizle taskbar"},
         {L"trayPanel", L"tepsi gizli simgeler tray icons"},
+        {L"tray:icons", L"tepsi simge ikon gizle sabitle sürükle hide pin tray"},
         {L"mainMonitor", L"monitör ekran ana display"},
         {L"secondaryBar", L"monitör ekran ikinci display"},
-        {L"floatingTaskbar", L"görev çubuğu taskbar uygulamalar"},
-        {L"showLeftSection", L"başlık arama title overview"},
+        {L"showLeftSection", L"görev çubuğu taskbar uygulamalar başlık arama search button window title düğmesi pencere"},
         {L"showAiUsage", L"yapay zeka kullanım claude codex chatgpt"},
-        {L"skipAgy", L"yapay zeka antigravity"},
         {L"showResources", L"işlemci bellek ram cpu kaynak"},
         {L"showMedia", L"müzik medya media"},
         {L"showBattery", L"pil batarya"},
@@ -17657,6 +21643,7 @@ const std::map<std::wstring_view, const wchar_t*>& SettingWords() {
         {L"focusBorders", L"kenarlık çerçeve odak border"},
         {L"inactiveBorders", L"kenarlık çerçeve border"},
         {L"focusFollowsCursor", L"odak imleç fare focus mouse"},
+        {L"floatsOnTop", L"yüzen üstte arkada kayboluyor setup kurulum floating on top"},
         {L"cursorFollowsFocus", L"odak imleç fare focus mouse"},
         {L"showDropHint", L"sürükle bırak önizleme drag drop view"},
         {L"squareDropHint", L"sürükle köşe drag drop"},
@@ -17674,13 +21661,7 @@ const std::map<std::wstring_view, const wchar_t*>& SettingWords() {
         {L"frameHz", L"animasyon kare hızı fps hz"},
         {L"splitSearch", L"arama çalışma alanı ayrı birleşik together separate overview"},
         {L"winKeyOpens", L"windows tuşu win arama"},
-        {L"ws:editor", L"çalışma alanı düzen monitör ızgara sütun satır tree columns rows grid master monocle spiral layout"},
-        {L"workspaceBackAndForth", L"çalışma alanı geri dön"},
-        {L"workspaceBadge", L"çalışma alanı numara rozet badge"},
-        {L"badgeX1", L"rozet badge konum"},
-        {L"badgeY1", L"rozet badge konum"},
-        {L"badgeX2", L"rozet badge konum"},
-        {L"badgeY2", L"rozet badge konum"},
+        {L"ws:editor", L"çalışma alanı düzen monitör ızgara sütun satır tree columns rows grid master monocle spiral dwindle layout"},
         {L"notificationCorner", L"bildirim konum köşe position"},
         {L"notificationSize", L"bildirim boyut"},
         {L"remoteAvatars", L"bildirim profil fotoğraf resim avatar"},
@@ -17697,6 +21678,9 @@ const std::map<std::wstring_view, const wchar_t*>& SettingWords() {
         {L"keys:apps", L"kısayol tuş uygulama aç program launch"},
         {L"mouseMove", L"fare taşı sürükle mouse drag"},
         {L"mouseResize", L"fare boyutlandır mouse"},
+        {L"moveKey", L"kısayol tuş pencere taşı sürükle win+x drag"},
+        {L"resizeKey", L"kısayol tuş pencere boyutlandır win+z"},
+        {L"clipboardShortcut", L"kısayol tuş pano geçmiş kopyala win+v"},
         {L"runPanel", L"çalıştır run win+r"},
         {L"emojiPanel", L"emoji sembol simge panel win+."},
         {L"oldMenus", L"sağ tık menü classic eski context menu"},
@@ -17740,8 +21724,15 @@ const std::map<std::wstring_view, const wchar_t*>& SettingWords() {
         {L"fileSearch", L"dosya klasör bul arama file folder"},
         {L"fileFolders", L"dosya klasör bul arama file folder"},
         {L"fileNote", L"dosya arama file"},
-        {L"gameApps", L"oyun game exe"},
-        {L"gameNever", L"oyun değil game"},
+        {L"lockKeys", L"caps lock num lock scroll lock kilit tuş gösterge büyük harf"},
+        {L"menuMotion", L"sağ tık menü animasyon context menu animation"},
+        {L"gestures", L"touchpad trackpad parmak hareket kaydırma swipe laptop dokunmatik"},
+        {L"games:apps", L"oyun game exe uygulama riot league"},
+        {L"borderStyle", L"kenarlık çerçeve kalın ince border thick"},
+        {L"borderWidth", L"kenarlık çerçeve kalınlık border"},
+        {L"smoothResize", L"pürüzsüz akıcı boyutlandırma animasyon smooth resize"},
+        {L"layoutCurve", L"yaylı hareket eğri animasyon spring bezier curve"},
+        {L"wheelWorkspaces", L"tekerlek fare çalışma alanı wheel scroll"},
         {L"gameNote", L"oyun game"},
         {L"openAtPointer", L"pencere imleç fare mouse monitör açıl"},
         {L"ws:apps", L"uygulama çalışma alanı workspace ata sabit"},
@@ -17770,13 +21761,16 @@ bool ItemUseful(const CItem& it) {
     if (k == L"classicMenu" || k == L"folderIcons" || k == L"explorerMotion" || k == L"explorer:sample") return C.explorerEnabled;
     if (k == L"focusedOpacity" || k == L"unfocusedOpacity" || k == L"opaqueApps") return C.transparentMode;
     if (k == L"runPosition") return C.runPanel;
-    if (k == L"gameApps" || k == L"gameNever" || k == L"gameNote") return TileValue(L"leaveGames") == L"1";
+    if (k == L"clipboardShortcut") return C.showClipboard;
+    if (k.starts_with(L"gesture") && k != L"gestures" && k != L"gesture:state") return C.gestures;
+    if (k == L"borderStyle") return TileValue(L"focusBorders") == L"1";
+    if (k == L"borderWidth") return TileValue(L"focusBorders") == L"1" && TileValue(L"borderStyle") == L"thick";
+    if (k == L"layoutCurve" || k == L"smoothResize") return TileValue(L"disableWindowAnimations") != L"1";
+    if (k == L"games:apps" || k == L"gameNote") return TileValue(L"leaveGames") == L"1";
     if (k == L"fileFolders" || k == L"fileNote") return C.fileSearch;
     if (k == L"appWorkspaceFollow") return !TileValue(L"appWorkspaces").empty();
     if (k.starts_with(L"altTab") && k != L"altTab") return C.altStyle != L"native";
-    if (k == L"skipAgy") return C.showAi;
     if (k == L"squareDropHint" || k == L"dropRadius") return TileValue(L"showDropHint") == L"1";
-    if (k.starts_with(L"badge")) return TileValue(L"workspaceBadge") == L"1";
     return true;
 }
 // ============================================================================
@@ -17832,6 +21826,7 @@ std::wstring ProblemReport() {
     SYSTEMTIME now;
     GetLocalTime(&now);
     line(Fmt(L"Made: %04d-%02d-%02d %02d:%02d", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute));
+    line(std::wstring(L"Version: ") + kRelease);
     line(L"Build: " __DATE__ L" " __TIME__ + std::wstring(sizeof(void*) == 8 ? L", 64-bit" : L", 32-bit"));
     std::wstring build = L"?", patch;
     DWORD ubr = 0, size = sizeof(ubr);
@@ -17873,6 +21868,7 @@ std::wstring ProblemReport() {
                 if (Lower(e.szExeFile) == other && seen.insert(other).second) line(std::wstring(L"Also running: ") + other);
         CloseHandle(snap);
     }
+    r += L"\nTouchpad:\n" + SwipeReport();
     r += L"\nCrashes of the last 7 days (UTC):\n" + ReportCrashes();
     r += L"\nSettings that are not the default choice:\n";
     LoadOverrides();
@@ -18542,10 +22538,10 @@ void DrawEmoji(Surface& s) {
 float AboutPage(float x, float y, float w) {
     Logo(x + 30, y + 40, 54, T.primary);
     Text(L"Pebble Shell", R(x + 70, y + 14, w - 70, 30), 22, T.onLayer1, 600);
-    Text(L"Version 1.0  ·  Windhawk tool mod", R(x + 70, y + 44, w - 70, 22), 15, T.subtext);
+    Text(std::wstring(kRelease) + L"  ·  " + Tr(L"Windhawk tool mod"), R(x + 70, y + 44, w - 70, 22), 15, T.subtext);
     std::wstring about = std::wstring(Tr(L"A Windows port of end-4's illogical impulse shell, drawn inside Windhawk.")) + L"\n\n" +
         Tr(L"Changes made here are kept by the mod. If the same setting is later changed in Windhawk, Windhawk's value is used again.") +
-        L"\n\n" + Tr(L"Icons: Material Symbols (Apache License 2.0).");
+        L"\n\n" + Tr(L"Icons: Material Symbols (Apache License 2.0).") + L"\n" + Tr(L"Fonts: Google Sans, Inter, Nunito, JetBrains Mono (SIL Open Font License 1.1).");
     float h = TextH(about, 15, 450, w);
     Text(about, R(x, y + 100, w, h + 4), 15, T.onLayer1, 450, 0, true);
     float at = y + 100 + h + 22;
@@ -18593,6 +22589,38 @@ float AltPicker(const CItem& it, float x, float y, float w) {
 // One setting with its control; returns its height.
 float DrawItem(const CItem& it, float cx, float y, float cw, D2D1_RECT_F panel) {
     std::wstring_view key = it.key;
+    if (key == L"tray:icons") return DrawTrayEditor(cx, y, cw, panel);
+    if (key == L"games:apps") return DrawGameApps(cx, y, cw);
+    if (key == L"gesture:state") {
+        const bool there = TouchpadThere();
+        if (there && !C.gestures) return 0;
+        const wchar_t* says = there ? L"If Windows still answers a swipe as well, set it to \"Nothing\" in its touchpad settings." : L"No precision touchpad was found on this computer.";
+        const float h = TextH(says, 13, 450, cw - 40);
+        Icon(ic::info, cx + 18, y + 14, 17, T.subtext);
+        Text(says, R(cx + 40, y + 4, cw - 40, h + 4), 13, T.subtext, 450, 0, true);
+        if (!there) return h + 18;
+        const std::wstring word = Tr(it.label);
+        auto b = R(cx + 40, y + h + 14, TextW(word, 14, 550) + 32, 36);
+        if (Button(b, 18, T.secondaryContainer, T.onSecondaryContainer)) Launch(L"ms-settings:devices-touchpad");
+        Text(word, b, 14, T.onSecondaryContainer, 550, 1);
+        return h + 62;
+    }
+    if (key == L"fontFamily") return DrawFontRow(it, cx, y, cw);
+    if (key == L"showLeftSection") {  // open apps, or the search button with the title: the button changes between them
+        static const CItem kind{L"floatingTaskbar", CT::Switch, L"", nullptr};
+        const std::wstring word = Tr(L"Change");
+        const float bw = TextW(word, 13, 600) + 28;
+        auto change = R(cx + cw - 74 - bw, y + 7, bw, 30);
+        const bool pressed = Clicked(change), apps = C.floatingTaskbar;
+        CItem shown = it;
+        shown.label = apps ? L"Open apps" : L"Search button and window title";
+        shown.icon = apps ? ic::apps : ic::search;
+        float h = DrawSwitchRow(shown, cx, y, cw);
+        Button(change, 15, T.secondaryContainer, T.onSecondaryContainer);
+        Text(word, change, 13, T.onSecondaryContainer, 600, 1);
+        if (pressed) Change(kind, apps ? L"0" : L"1");
+        return h;
+    }
     if (key == L"barEdge") { PositionCards(cx, y, cw, it); return 104; }
     if (key == L"revealParts" || key == L"pushWindows") { ChoiceCard(cx, y, cw, it); return 62; }
     if (key == L"altTab") return AltPicker(it, cx, y, cw);
@@ -18605,7 +22633,7 @@ float DrawItem(const CItem& it, float cx, float y, float cw, D2D1_RECT_F panel) 
         for (auto& id : ids) dynamic.opts.push_back({id.c_str(), id.c_str()});
         return DrawChipsRow(dynamic, cx, y, cw);
     }
-    if (key == L"ws:editor") return WorkspaceEditor(cx, y, cw);
+    if (key == L"ws:editor") return WorkspaceEditor(cx, y, cw, panel);
     if (key == L"ws:apps") return DrawAppHomes(cx, y, cw);
     if (key == L"bar:order") return DrawBarEditor(cx, y, cw, panel);
     if (key == L"backup") return ProfileEditor(cx, y, cw);
@@ -18663,9 +22691,9 @@ void GoToSection(const CPage& page, const CSection& section) {
     }
     if (at < 0) return;
     SS.page = at;
-    SS.tab = section.tab;
+    SS.tab = section.tab == kBySearch ? 1 : section.tab;
     SS.expanded = section.fold ? section.title : L"";
-    SS.jump = section.title;
+    SS.jump = section.tab == kBySearch ? L"" : section.title;
     SS.search.clear();
     SS.scroll = 0;
     SnapAnim(Key("set-scroll"), 0);
@@ -18842,7 +22870,7 @@ void DrawSettings(Surface& s) {
         if (page.hint[0]) Text(page.hint, R(cx, y + 30, cw, 22), 14, T.subtext);
         y += page.hint[0] ? 66 : 48;
         if (std::wstring_view(page.name) == L"Bar") {
-            const std::array labels{L"General", L"Content", L"Buttons", L"Order"};
+            const std::array labels{L"General", L"Layout"};
             float step = cw / labels.size();
             Fill(R(cx, y, cw, 46), 17, T.layer0);
             for (int i = 0; i < (int)labels.size(); i++) {
@@ -18963,6 +22991,11 @@ void UiMain() {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     LoadConfig();
+    // Two switches until r49: the open apps showed up also with the other one off.
+    if (wchar_t once[4]{}; !Wh_GetStringValue(L"leftPart", once, 4) || !once[0]) {
+        if (C.floatingTaskbar && !C.showLeft) { SetOverride(L"showLeftSection", L"1", true); LoadConfig(); }
+        Wh_SetStringValue(L"leftPart", L"1");
+    }
     DIAG(L"config loaded\n");
     if (!InitGfx()) {
         DIAG(L"InitGfx failed\n");
@@ -18995,17 +23028,12 @@ void UiMain() {
     // Top-level (not message-only) so that setting broadcasts arrive.
     g_msgWnd = CreateWindowExW(WS_EX_TOOLWINDOW, mc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     if (g_msgWnd) for (UINT m : {UINT(WM_APP + 319), UINT(WM_APP + 320), UINT(WM_COPYDATA)}) ChangeWindowMessageFilterEx(g_msgWnd, m, MSGFLT_ALLOW, nullptr);
-    g_keys[0] = ParseCombo(C.overviewKey);
+    SyncGestures();
     LoadBarOrder();
     for (auto& term:Terminals()) {
         if (!ShellItemIcon(term.icon,32) && term.icon!=term.path) ShellItemIcon(term.path,32);
     }
-    g_keys[1] = ParseCombo(C.sidebarKey);
-    g_keys[2] = ParseCombo(C.sessionKey);
-    g_keys[3] = ParseCombo(C.runPanel ? L"Win+R" : L"");
-    g_keys[4] = ParseCombo(C.splitSearch ? C.searchKey : L"");
-    g_keys[5] = ParseCombo(SheetKeys());
-    g_keys[6] = ParseCombo(C.emojiPanel ? L"Win+Period" : L"");
+    ReadPanelKeys();
     RefreshTheme();
     refreshTarget.store(g_msgWnd);
     OpenAudio();
@@ -19123,7 +23151,9 @@ void UiMain() {
     soundEvents.Reset();
     g_clips.clear();
     g_tray.clear();
+    g_trayAll.clear();
     g_audio = {};
+    KeepWindowsSwipes(true);
     DestroyWindow(g_msgWnd);
     g_msgWnd = nullptr;
 #ifndef WP_TEST
@@ -19244,22 +23274,15 @@ bool OpenInPlace(HWND h, WINDOWPOS* p) {
     return true;
 }
 
+// What this mod leaves running in other programs, and how all of it ends before the module goes. Code that is gone while
+// somebody still returns to it is a crash, so nothing may be left: windows get their own procedures back, threads are
+// joined, and whoever is inside of one of our functions at that moment is counted.
 namespace PebbleStay {
 std::atomic<int> frames{0};
-bool ended = false;
 struct Frame {
     Frame() { frames++; }
     ~Frame() { frames--; }
 };
-bool Busy() { return frames > 0 || winrt::get_module_lock() > 0; }
-void BeforeLeaving() {
-    ended = true;
-    for (int i = 0; i < 50 && Busy(); i++) Sleep(20);
-    if (!Busy()) return;
-    HMODULE self = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&frames), &self);
-    Wh_Log(L"Still in use here: %d procedures, %u objects", frames.load(), unsigned(winrt::get_module_lock()));
-}
 // Ends a thread of ours without a limit in time, answering the messages it may be sending to this one.
 void Join(HANDLE& thread) {
     if (!thread) return;
@@ -19271,15 +23294,84 @@ void Join(HANDLE& thread) {
     thread = nullptr;
 }
 // Window procedures of ours, noted so that all of them can be taken back.
-using Procedure = WindhawkUtils::WH_SUBCLASSPROC;
+// They are entered through one door (see Door). What one of them has nothing to do with is not passed on from inside of
+// it: it returns Pass(on), and the door goes on to the window's own procedure. That may open a dialog and come back an hour later.
+using Procedure = LRESULT (*)(HWND h, UINT msg, WPARAM& wp, LPARAM lp, DWORD_PTR data, bool& on);
+inline LRESULT Pass(bool& on) { on = true; return 0; }
 std::mutex lock;
 std::set<std::pair<HWND, Procedure>> dressed;
+std::set<std::pair<HWND, Procedure>> kept;  // their owners take these back themselves, with a last look at the window
 std::atomic<int> dressedCount{0};
-std::atomic<bool> leaving{false};
+std::atomic<bool> leaving{false}, gone{false};
 void Forget(HWND h, Procedure p) {
     std::lock_guard g(lock);
+    kept.erase({h, p});
     dressed.erase({h, p});
     dressedCount = int(dressed.size());
+}
+// Windhawk's helper calls the procedure from a wrapper of its own, whose frame waits under everything the window does. So
+// this is the helper once more, without that frame: the last step is a jump, and no code of the module is left on the
+// stack while the program's own procedure runs. In 32-bit programs the calling convention does not allow the jump. There
+// the frame is counted, and the module waits until the window's procedure has come back.
+struct SharedMessage {  // a registered message that costs nothing in programs that never use it
+    PCWSTR name;
+    mutable std::atomic<UINT> id{0};
+    operator UINT() const {
+        UINT v = id;
+        if (!v) id = v = RegisterWindowMessageW(name);
+        return v;
+    }
+};
+const SharedMessage DoorMessage{L"PebbleShell.Door"};  // wp: a Guest to let in, or 0; lp: the procedure that leaves
+struct Guest { UINT_PTR id; DWORD_PTR data; BOOL in; };
+LRESULT CALLBACK Door(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
+    const auto inside = [&](bool& on) -> LRESULT {
+        if (msg == WM_NCDESTROY) {
+            RemoveWindowSubclass(h, Door, id);
+            Forget(h, (Procedure)id);
+        } else if (msg == DoorMessage && !wp && UINT_PTR(lp) == id) {
+            RemoveWindowSubclass(h, Door, id);
+            return 0;
+        }
+        return ((Procedure)id)(h, msg, wp, lp, data, on);
+    };
+#ifdef _WIN64
+    {
+        Frame here;
+        bool on = false;
+        const LRESULT r = inside(on);
+        if (!on) return r;
+    }
+    [[clang::musttail]] return ((SUBCLASSPROC)(void*)DefSubclassProc)(h, msg, wp, lp, id, data);  // it does not look at the last two
+#else
+    Frame here;
+    bool on = false;
+    const LRESULT r = inside(on);
+    return on ? DefSubclassProc(h, msg, wp, lp) : r;
+#endif
+}
+LRESULT CALLBACK LetIn(int code, WPARAM wp, LPARAM lp) {
+    Frame here;
+    if (auto m = (const CWPSTRUCT*)lp; code == HC_ACTION && m->message == DoorMessage && m->wParam) {
+        auto& guest = *(Guest*)m->wParam;
+        guest.in = SetWindowSubclass(m->hwnd, Door, guest.id, guest.data);
+    }
+    return CallNextHookEx(nullptr, code, wp, lp);
+}
+bool Put(HWND h, Procedure p, DWORD_PTR data) {
+    const DWORD thread = GetWindowThreadProcessId(h, nullptr);
+    if (!thread) return false;
+    if (thread == GetCurrentThreadId()) return SetWindowSubclass(h, Door, UINT_PTR(p), data);
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, LetIn, nullptr, thread);
+    if (!hook) return false;
+    Guest guest{UINT_PTR(p), data, FALSE};
+    SendMessageW(h, DoorMessage, WPARAM(&guest), 0);
+    UnhookWindowsHookEx(hook);
+    return guest.in;
+}
+void Take(HWND h, Procedure p) {
+    if (GetWindowThreadProcessId(h, nullptr) == GetCurrentThreadId()) RemoveWindowSubclass(h, Door, UINT_PTR(p));
+    else SendMessageW(h, DoorMessage, 0, LPARAM(p));
 }
 bool Dress(HWND h, Procedure p, DWORD_PTR data = 0) {
     {
@@ -19288,13 +23380,23 @@ bool Dress(HWND h, Procedure p, DWORD_PTR data = 0) {
         dressed.insert({h, p});
         dressedCount = int(dressed.size());
     }
-    if (WindhawkUtils::SetWindowSubclassFromAnyThread(h, p, data)) return true;
+    if (Put(h, p, data)) return true;
     Forget(h, p);
     return false;
 }
 void Undress(HWND h, Procedure p) {
     Forget(h, p);
-    WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, p);
+    Take(h, p);
+}
+bool Keep(HWND h, Procedure p, DWORD_PTR data = 0) {
+    {
+        std::lock_guard g(lock);
+        if (gone) return false;
+        kept.insert({h, p});
+    }
+    if (Put(h, p, data)) return true;
+    Forget(h, p);
+    return false;
 }
 // Menus and dialogs are met by a message hook on their thread while they open. The hooked functions that open them run
 // a message loop until they close, so those only arm the thread and jump on to the original (a tail call): no code of
@@ -19303,11 +23405,12 @@ struct ThreadHook {
     HHOOK hook = nullptr;
     ULONGLONG since = 0;
     bool seen = false;
+    bool entered = false;  // the menu's loop has begun
 };
 std::set<HHOOK> threadHooks;  // under lock
 bool Arm(ThreadHook& t, HOOKPROC proc) {
     t.since = GetTickCount64();
-    t.seen = false;
+    t.seen = t.entered = false;
     if (t.hook) return true;
     std::lock_guard g(lock);
     if (leaving) return false;
@@ -19336,8 +23439,12 @@ bool AnotherDialogWaits(HWND shown) {
     }, (LPARAM)&look);
     return look.more;
 }
-// The menu has closed again, or never opened.
-bool MenuOver(const ThreadHook& t) { return (t.seen || GetTickCount64() - t.since > 2000) && !InMenu(); }
+// The menu has closed again, or never opened. Windows makes the popup first and enters the menu's loop after that: a message
+// that comes in between does not mean the menu is over.
+bool MenuOver(ThreadHook& t) {
+    if (InMenu()) { t.entered = true; return false; }
+    return t.entered || GetTickCount64() - t.since > 2000;
+}
 void Leave() {
     std::lock_guard g(lock);
     leaving = true;
@@ -19351,20 +23458,243 @@ void UndressAll() {
         all.swap(dressed);
         dressedCount = 0;
     }
-    for (auto& [h, p] : all) WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, p);
+    for (auto& [h, p] : all) Take(h, p);
 }
-}
-// A registered message that costs nothing in programs that never use it.
-struct SharedMessage {
-    PCWSTR name;
-    mutable std::atomic<UINT> id{0};
-    operator UINT() const {
-        UINT v = id;
-        if (!v) id = v = RegisterWindowMessageW(name);
-        return v;
+// The last thing before the module goes. Nothing of it is reachable any more: hooks and procedures are taken back, threads
+// have ended. Who is still inside is waited for, however long it takes. On 64 bit that is the time a window needs for a
+// paint; a 32-bit program may have a question open that its own window procedure waits for.
+void BeforeLeaving() {
+    std::set<std::pair<HWND, Procedure>> last;
+    {
+        std::lock_guard g(lock);
+        gone = true;
+        last.swap(kept);
     }
+    for (auto& [h, p] : last) Take(h, p);
+    while (frames > 0 || winrt::get_module_lock() > 0) Sleep(10);
+    Sleep(50);  // the way out behind the count, and drawing calls that are not counted: microseconds
+}
+}
+using PebbleStay::SharedMessage;
+// Menus open like those of Windows 11's own apps: they slide out of their edge and fade in, and fade out when they close.
+// Idea: WinUI Context Menu Animation by DanIsOnGit. Here DWM moves a live picture of the popup, while the popup itself is
+// in its place from the start, only kept off the screen by DWM. The menu's own loop goes on with the mouse and the keys. Its
+// style and transparency are left alone: Windows uses them for a fade of its own.
+namespace PebbleMotion {
+using Microsoft::WRL::ComPtr;
+struct Slide {
+    HWND menu = nullptr, host = nullptr;
+    HTHUMBNAIL thumb = nullptr;
+    ComPtr<IDCompositionDesktopDevice> desk;
+    ComPtr<IDCompositionDevice> device;
+    ComPtr<IDCompositionTarget> target;
+    ComPtr<IDCompositionVisual> root, frame, picture;
+    ULONGLONG start = 0;
+    bool still = false;  // the popup is on the screen again, under its picture
 };
-
+struct Ghost { HWND host = nullptr; HDC dc = nullptr; HBITMAP bitmap = nullptr; HGDIOBJ old = nullptr; SIZE size{}; ULONGLONG start = 0; };
+thread_local std::vector<std::unique_ptr<Slide>> slides;
+thread_local std::vector<std::unique_ptr<Ghost>> ghosts;
+constexpr PCWSTR kVeiled = L"Pebble.MenuMotion";
+constexpr double kOpenMs = 250, kFadeMs = 83;
+bool Wanted() {
+    BOOL effects = TRUE;
+    HWND shell = FindWindowW(L"PebbleShellMsg", nullptr);
+    return shell && UINT_PTR(GetPropW(shell, L"WP.MenuMotion")) == 2 && SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &effects, 0) && effects;
+}
+double Ease(double t) {  // cubic-bezier(0, 0, 0, 1)
+    if (t <= 0 || t >= 1) return std::clamp(t, 0., 1.);
+    const double s = std::cbrt(t);  // x = s^3 on this curve
+    return s * s * (3 - 2 * s);
+}
+bool Curve(IDCompositionAnimation* a, double from, double to, double ms, bool straight) {
+    const int steps = straight ? 1 : 40;
+    for (int i = 0; i < steps; i++) {
+        // Dense at the start, where it is fast.
+        auto at = [&](int k) { const double x = double(k) / steps; return straight ? x : x * x; };
+        const double t0 = at(i), t1 = at(i + 1), v0 = straight ? t0 : Ease(t0), v1 = straight ? t1 : Ease(t1);
+        if (FAILED(a->AddCubic(t0 * ms / 1000, float(from + (to - from) * v0), float((to - from) * (v1 - v0) / ((t1 - t0) * ms / 1000)), 0, 0))) return false;
+    }
+    return SUCCEEDED(a->End(ms / 1000, float(to)));
+}
+bool Veil(HWND h, BOOL on) { return SUCCEEDED(DwmSetWindowAttribute(h, 13, &on, sizeof(on))); }  // DWMWA_CLOAK
+void Unveil(HWND h) {
+    if (RemovePropW(h, kVeiled)) Veil(h, FALSE);
+}
+void Drop(Slide& s) {
+    if (s.root) s.root->RemoveAllVisuals();
+    if (s.device) s.device->Commit();
+    if (s.thumb) DwmUnregisterThumbnail(s.thumb);
+    if (s.host) DestroyWindow(s.host);
+}
+void Drop(Ghost& g) {
+    if (g.host) DestroyWindow(g.host);
+    SelectObject(g.dc, g.old);
+    DeleteObject(g.bitmap);
+    DeleteDC(g.dc);
+}
+void SlideTick(HWND host, bool now) {
+    for (auto it = slides.begin(); it != slides.end(); ++it) {
+        Slide& s = **it;
+        if (s.host != host) continue;
+        // The picture stands still: the popup comes back under it, and a moment later the picture goes.
+        if (!now && IsWindow(s.menu) && IsWindowVisible(s.menu)) {
+            if (GetTickCount64() - s.start < ULONGLONG(kOpenMs) + 10) return;
+            if (!s.still) { s.still = true; Unveil(s.menu); SetTimer(host, 1, 40, nullptr); return; }
+        }
+        auto done = std::move(*it);
+        slides.erase(it);
+        if (IsWindow(done->menu)) Unveil(done->menu);
+        Drop(*done);
+        return;
+    }
+}
+void GhostTick(HWND host, bool now);
+// The windows that show a slide or a fade. They end by themselves, or at once when the mod is turned off.
+const SharedMessage Finish{L"PebbleShell.MenuMotion.Finish"};
+LRESULT Host(HWND h, UINT msg, WPARAM&, LPARAM, DWORD_PTR ghost, bool& on) {
+    if (msg != WM_TIMER && msg != Finish) return PebbleStay::Pass(on);
+    if (ghost) GhostTick(h, msg != WM_TIMER);
+    else SlideTick(h, msg != WM_TIMER);
+    return 0;
+}
+void FinishAll() {
+    std::vector<HWND> hosts;
+    {
+        std::lock_guard g(PebbleStay::lock);
+        for (auto& [h, p] : PebbleStay::dressed) if (p == Host) hosts.push_back(h);
+    }
+    for (HWND h : hosts) SendMessageW(h, Finish, 0, 0);
+}
+// A popup that was just about to slide in must not stay off the screen.
+void UnveilAll() {
+    EnumWindows([](HWND h, LPARAM) CALLBACK -> BOOL {
+        DWORD pid = 0;
+        if (GetPropW(h, kVeiled) && GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId()) Unveil(h);
+        return TRUE;
+    }, 0);
+}
+void Before(HWND h) {
+    if (GetPropW(h, kVeiled) || !Wanted()) return;
+    if (SetPropW(h, kVeiled, HANDLE(1)) && !Veil(h, TRUE)) RemovePropW(h, kVeiled);
+}
+bool Build(Slide& s, HWND h, const RECT& r) {
+    using Make = HRESULT(WINAPI*)(HWND, HWND, DWORD, DWM_THUMBNAIL_PROPERTIES*, void*, void**, HTHUMBNAIL*);
+    static auto make = (Make)(void*)GetProcAddress(GetModuleHandleW(L"dwmapi.dll"), MAKEINTRESOURCEA(147));
+    const LONG w = r.right - r.left, high = r.bottom - r.top;
+    if (!make || w <= 0 || high <= 0 || FAILED(DCompositionCreateDevice3(nullptr, IID_PPV_ARGS(&s.desk))) || FAILED(s.desk.As(&s.device))) return false;
+    s.host = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOREDIRECTIONBITMAP, L"STATIC", L"", WS_POPUP,
+                             r.left, r.top, w, high, nullptr, nullptr, nullptr, nullptr);
+    if (!s.host) return false;
+    SetLayeredWindowAttributes(s.host, 0, 255, LWA_ALPHA);
+    auto* d = s.device.Get();
+    DWM_THUMBNAIL_PROPERTIES p{};
+    p.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE | DWM_TNP_VISIBLE | DWM_TNP_OPACITY | DWM_TNP_SOURCECLIENTAREAONLY | 0x4000000;
+    p.rcDestination = p.rcSource = {0, 0, w, high};
+    p.opacity = 255;
+    p.fVisible = TRUE;
+    ComPtr<IDCompositionRectangleClip> clip;
+    ComPtr<IDCompositionAnimation> move, fade, edge;
+    ComPtr<IDCompositionEffectGroup> effect;
+    if (FAILED(make(s.host, h, 2, &p, s.desk.Get(), (void**)s.picture.GetAddressOf(), &s.thumb)) || !s.picture ||
+        FAILED(d->CreateTargetForHwnd(s.host, TRUE, &s.target)) || FAILED(d->CreateVisual(&s.root)) || FAILED(d->CreateVisual(&s.frame)) ||
+        FAILED(d->CreateRectangleClip(&clip)) || FAILED(d->CreateAnimation(&move)) || FAILED(d->CreateAnimation(&fade)) || FAILED(d->CreateAnimation(&edge)) ||
+        FAILED(d->CreateEffectGroup(&effect))) return false;
+    // Down from its upper edge, or up from the lower one when there was only room for it above the pointer.
+    POINT pt{};
+    GetCursorPos(&pt);
+    const bool up = std::abs(pt.y - r.bottom) <= 12;
+    const double way = high * .5 * (up ? 1 : -1);
+    const float round = 8.f * GetDpiForWindow(h) / 96;
+    if (!Curve(move.Get(), way, 0, kOpenMs, false) || !Curve(fade.Get(), 0, 1, kFadeMs, true) || !Curve(edge.Get(), high * .5, up ? 0 : high, kOpenMs, false)) return false;
+    clip->SetLeft(0.f);
+    clip->SetRight(float(w));
+    if (up) { clip->SetTop(edge.Get()); clip->SetBottom(float(high)); }
+    else { clip->SetTop(0.f); clip->SetBottom(edge.Get()); }
+    clip->SetTopLeftRadiusX(round); clip->SetTopLeftRadiusY(round); clip->SetTopRightRadiusX(round); clip->SetTopRightRadiusY(round);
+    clip->SetBottomLeftRadiusX(round); clip->SetBottomLeftRadiusY(round); clip->SetBottomRightRadiusX(round); clip->SetBottomRightRadiusY(round);
+    s.picture->SetOffsetY(move.Get());
+    effect->SetOpacity(fade.Get());
+    s.frame->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
+    return SUCCEEDED(s.frame->SetClip(clip.Get())) && SUCCEEDED(s.frame->SetEffect(effect.Get())) && SUCCEEDED(s.frame->AddVisual(s.picture.Get(), TRUE, nullptr)) &&
+           SUCCEEDED(s.root->AddVisual(s.frame.Get(), TRUE, nullptr)) && SUCCEEDED(s.target->SetRoot(s.root.Get())) && SUCCEEDED(d->Commit());
+}
+void Shown(HWND h) {
+    if (!GetPropW(h, kVeiled) || std::any_of(slides.begin(), slides.end(), [h](auto& s) { return s->menu == h; })) return;
+    RECT r{};
+    GetWindowRect(h, &r);
+    auto s = std::make_unique<Slide>();
+    s->menu = h;
+    if (!Build(*s, h, r) || !PebbleStay::Dress(s->host, Host, 0) || !SetTimer(s->host, 1, 15, nullptr)) {
+        Drop(*s);
+        Unveil(h);
+        return;
+    }
+    s->start = GetTickCount64();
+    SetWindowPos(s->host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    slides.push_back(std::move(s));
+}
+void GhostTick(HWND host, bool now) {
+    for (auto it = ghosts.begin(); it != ghosts.end(); ++it) {
+        Ghost& g = **it;
+        if (g.host != host) continue;
+        const double left = 1 - double(GetTickCount64() - g.start) / kFadeMs;
+        POINT zero{};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, BYTE(std::clamp(left, 0., 1.) * 255), 0};
+        if (!now && left > 0 && UpdateLayeredWindow(host, nullptr, nullptr, &g.size, g.dc, &zero, 0, &blend, ULW_ALPHA)) return;
+        auto done = std::move(*it);
+        ghosts.erase(it);
+        Drop(*done);
+        return;
+    }
+}
+// It closes: what was there fades away in its place.
+void Closing(HWND h) {
+    bool opened = true;
+    for (auto it = slides.begin(); it != slides.end(); ++it) if ((*it)->menu == h) {
+        auto s = std::move(*it);
+        slides.erase(it);
+        opened = GetTickCount64() - s->start > 200;
+        Drop(*s);
+        break;
+    }
+    Unveil(h);
+    RECT r{};
+    if (!opened || !IsWindowVisible(h) || !Wanted() || !GetWindowRect(h, &r) || IsRectEmpty(&r)) return;
+    auto g = std::make_unique<Ghost>();
+    g->size = {r.right - r.left, r.bottom - r.top};
+    HDC screen = GetDC(nullptr);
+    g->dc = CreateCompatibleDC(screen);
+    g->bitmap = CreateCompatibleBitmap(screen, g->size.cx, g->size.cy);
+    g->old = SelectObject(g->dc, g->bitmap);
+    bool ok = BitBlt(g->dc, 0, 0, g->size.cx, g->size.cy, screen, r.left, r.top, SRCCOPY) != FALSE;
+    ReleaseDC(nullptr, screen);
+    if (ok) g->host = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED, L"STATIC", L"", WS_POPUP,
+                                      r.left, r.top, g->size.cx, g->size.cy, nullptr, nullptr, nullptr, nullptr);
+    POINT zero{};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, 0};
+    if (!g->host || !UpdateLayeredWindow(g->host, nullptr, nullptr, &g->size, g->dc, &zero, 0, &blend, ULW_ALPHA) || !PebbleStay::Dress(g->host, Host, 1) || !SetTimer(g->host, 1, 15, nullptr)) {
+        Drop(*g);
+        return;
+    }
+    g->start = GetTickCount64();
+    ShowWindow(g->host, SW_SHOWNOACTIVATE);
+    ghosts.push_back(std::move(g));
+}
+// Called with every message of a popup, before and after its own procedure.
+void Seen(HWND h, UINT msg, LPARAM lp, bool after) {
+    if (!after && msg == 0x1E5 && GetPropW(h, kVeiled)) {  // MN_SELECTITEM: it is in use. Never leave it hidden, whatever became of the picture.
+        auto it = std::find_if(slides.begin(), slides.end(), [h](auto& s) { return s->menu == h; });
+        if (it == slides.end() || GetTickCount64() - (*it)->start > 600) Unveil(h);
+    }
+    if (msg != WM_WINDOWPOSCHANGING && msg != WM_WINDOWPOSCHANGED) return;
+    const UINT flags = ((const WINDOWPOS*)lp)->flags;
+    if (msg == WM_WINDOWPOSCHANGING && !after) {
+        if (flags & SWP_SHOWWINDOW) Before(h);
+        else if (flags & SWP_HIDEWINDOW) Closing(h);
+    } else if (msg == WM_WINDOWPOSCHANGED && after && (flags & SWP_SHOWWINDOW)) Shown(h);
+}
+}
 // File Explorer is dressed by two parts of this mod, and both want some of the same functions. The wishes are collected
 // and each function is hooked once: the last part that asked is called first, its original is the part before it.
 namespace PebbleHooks {
@@ -20689,16 +25019,18 @@ void PaintMenuEdge(HWND h,HDC dc,const Look& l){
     RoundFill(dc,w,0,MenuBack(l),nullptr);
     RestoreDC(dc,saved);
 }
-LRESULT CALLBACK MenuWindow(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
-    if(msg==WM_NCDESTROY){PebbleStay::Forget(h,MenuWindow);return DefSubclassProc(h,msg,wp,lp);}
+LRESULT MenuWindow(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
+    if(msg==WM_NCDESTROY){return PebbleStay::Pass(on);}
     const Look* l=MenuLook();
     if(l && msg==WM_ERASEBKGND){
         RECT c;GetClientRect(h,&c);
         RoundFill((HDC)wp,c,0,MenuBack(*l),nullptr);
         return 1;
     }
+    if(l)PebbleMotion::Seen(h,msg,lp,false);
+    if(!l || msg!=WM_WINDOWPOSCHANGED && msg!=WM_NCPAINT && msg!=WM_PRINT)return PebbleStay::Pass(on);
     LRESULT r=DefSubclassProc(h,msg,wp,lp);
+    PebbleMotion::Seen(h,msg,lp,true);
     if(l && msg==WM_NCPAINT){
         if(HDC dc=GetWindowDC(h)){PaintMenuEdge(h,dc,*l);ReleaseDC(h,dc);}
     }else if(l && msg==WM_PRINT && (lp&PRF_NONCLIENT))PaintMenuEdge(h,(HDC)wp,*l);
@@ -20725,9 +25057,8 @@ LRESULT CALLBACK MenuMessages(int code,WPARAM wp,LPARAM lp){
     }
     return CallNextHookEx(nullptr,code,wp,lp);
 }
-LRESULT CALLBACK MenuOwner(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
-    if(msg==WM_NCDESTROY){PebbleStay::Forget(h,MenuOwner);return DefSubclassProc(h,msg,wp,lp);}
+LRESULT MenuOwner(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
+    if(msg==WM_NCDESTROY){return PebbleStay::Pass(on);}
     if(msg==WM_MEASUREITEM && wp==0 && MenuLook()){
         LRESULT r=DefSubclassProc(h,msg,wp,lp);
         auto m=(MEASUREITEMSTRUCT*)lp;
@@ -20799,7 +25130,7 @@ LRESULT CALLBACK MenuOwner(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
             return r;
         }
     }
-    return DefSubclassProc(h,msg,wp,lp);
+    return PebbleStay::Pass(on);
 }
 BOOL CALLBACK UndressMenu(HWND h,LPARAM){if(Class(h,L"#32768"))PebbleStay::Undress(h,MenuWindow);return TRUE;}
 void MenuEnd(){
@@ -20816,7 +25147,11 @@ void ArmMenu(HWND h){
     if(h && GetWindowThreadProcessId(h,nullptr)==GetCurrentThreadId() && PebbleStay::Dress(h,MenuOwner))menuOwner=h;
 }
 decltype(&TrackPopupMenuEx) trackEx0;
-BOOL WINAPI TrackEx(HMENU m,UINT f,int x,int y,HWND h,LPTPMPARAMS p){ArmMenu(h);[[clang::musttail]] return trackEx0(m,f,x,y,h,p);}
+BOOL WINAPI TrackEx(HMENU m,UINT f,int x,int y,HWND h,LPTPMPARAMS p){
+    ArmMenu(h);
+    if(MenuLook()&&PebbleMotion::Wanted())f|=TPM_NOANIMATION;
+    [[clang::musttail]] return trackEx0(m,f,x,y,h,p);
+}
 // Explorer asks a presenter for the compact Windows 11 menu. Without one it opens the classic menu right away.
 // Holding Ctrl still opens the compact one.
 constexpr GUID presenterService{0xb306c5b1,0xb4f2,0x473c,{0xb6,0xff,0x70,0x1b,0x24,0x6c,0xe2,0xd2}};
@@ -20825,10 +25160,13 @@ using QueryService_t=HRESULT(WINAPI*)(IUnknown*,REFGUID,REFIID,void**);
 QueryService_t queryService0;
 HRESULT WINAPI ServiceQuery(IUnknown* u,REFGUID service,REFIID id,void** out){
     if(IsEqualGUID(service,presenterService) && WantClassic()){if(out)*out=nullptr;return E_FAIL;}
-    return queryService0(u,service,id,out);
+    [[clang::musttail]] return queryService0(u,service,id,out);
 }
 TreeMenu_t treeMenu0;
-bool WINAPI TreeMenu(void* self,void* item){return WantClassic()?false:treeMenu0(self,item);}
+bool WINAPI TreeMenu(void* self,void* item){
+    if(WantClassic())return false;
+    [[clang::musttail]] return treeMenu0(self,item);
+}
 void FlushMenus(){
     // uxtheme keeps the menu colors it read once.
     using Flush=void(WINAPI*)();
@@ -20889,6 +25227,7 @@ bool DefaultFolder(IShellItem* item){
 using Thumbnail_t=HRESULT(STDMETHODCALLTYPE*)(IThumbnailCache*,IShellItem*,UINT,WTS_FLAGS,ISharedBitmap**,WTS_CACHEFLAGS*,WTS_THUMBNAILID*);
 Thumbnail_t thumbnail0;
 HRESULT STDMETHODCALLTYPE Thumbnail(IThumbnailCache* self,IShellItem* item,UINT size,WTS_FLAGS flags,ISharedBitmap** out,WTS_CACHEFLAGS* cached,WTS_THUMBNAILID* id){
+    PebbleStay::Frame here;
     int choice=artChoice;
     if(choice>=0 && !stopping && out && size>=16 && size<=2560 && DefaultFolder(item)){
         int w=int(size);
@@ -21623,33 +25962,29 @@ HRESULT WINAPI SetAttr(HWND h,DWORD id,LPCVOID v,DWORD n){
 // The field a name is typed in asks its parent for its colors, and gets those of Windows' own mode.
 std::mutex fieldLock;
 std::set<HWND> fieldParents;
-LRESULT CALLBACK FieldColors(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
+LRESULT FieldColors(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
     if(msg==WM_NCDESTROY){std::lock_guard g(fieldLock);fieldParents.erase(h);}
-    LRESULT r=DefSubclassProc(h,msg,wp,lp);
     const Look* l=msg==WM_CTLCOLOREDIT && !stopping && !contrast?styled.load():nullptr;
-    if(!l)return r;
+    if(!l)return PebbleStay::Pass(on);
     static HBRUSH brush=nullptr;static DWORD of=0;
     if(!brush||of!=l->view){if(brush)DeleteObject(brush);brush=CreateSolidBrush(WinColor(l->view));of=l->view;}
     SetTextColor((HDC)wp,WinColor(l->ink));SetBkColor((HDC)wp,WinColor(l->view));
     return (LRESULT)brush;
 }
 // The field is made somewhere else and moved to its place, so its parent is looked up when it is about to be seen.
-LRESULT CALLBACK FieldSelf(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
+LRESULT FieldSelf(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
     if(msg==WM_NCDESTROY){std::lock_guard g(fieldLock);fieldParents.erase(h);}
     else if(!stopping && (msg==WM_PAINT||msg==WM_ERASEBKGND||msg==WM_SETFOCUS)){
         HWND p=GetParent(h);
         if(p && Class(GetAncestor(h,GA_ROOT),L"CabinetWClass")){
             bool fresh;
             {std::lock_guard g(fieldLock);fresh=fieldParents.insert(p).second;}
-            if(fresh)WindhawkUtils::SetWindowSubclassFromAnyThread(p,FieldColors,0);
+            if(fresh)PebbleStay::Keep(p,FieldColors);
         }
     }
-    return DefSubclassProc(h,msg,wp,lp);
+    return PebbleStay::Pass(on);
 }
-LRESULT CALLBACK Procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
+LRESULT Procedure(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
     std::shared_ptr<Window> w;
     {
         std::lock_guard lock(windowsLock);
@@ -21665,7 +26000,7 @@ LRESULT CALLBACK Procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
         ForgetThread();
         w->on=false;
     }
-    if(!w || msg==WM_NCDESTROY||(windowGone && msg==Refresh))return DefSubclassProc(h,msg,wp,lp);
+    if(!w || msg==WM_NCDESTROY||(windowGone && msg==Refresh))return PebbleStay::Pass(on);
     if(msg==Refresh && wp==3 && w->type==Part::Frame){
         Look l;
         if(!stopping && !contrast && ReadLook(l))EnsureRoot(&l);
@@ -21694,9 +26029,8 @@ LRESULT CALLBACK Procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
     }
     if(w->type==Part::Frame && msg==WM_WINDOWPOSCHANGING && !stopping)OpenInPlace(h,(WINDOWPOS*)lp);
     if(w->type==Part::Frame && (msg==WM_DPICHANGED||msg==WM_SETTINGCHANGE||msg==WM_THEMECHANGED)){
-        LRESULT res=DefSubclassProc(h,msg,wp,lp);
         SetTimer(h,kThemeTimer,msg==WM_DPICHANGED?10:150,nullptr);  // these messages come in bursts
-        return res;
+        return PebbleStay::Pass(on);
     }
     if(w->type==Part::Caption && caps.panel && !stopping){
         HWND frame=GetAncestor(h,GA_ROOT);
@@ -21743,15 +26077,15 @@ LRESULT CALLBACK Procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
         if(msg==WM_SIZE||msg==WM_NCACTIVATE)PostMessageW(h,Refresh,3,0);
     }
     if(w->on && !stopping && !contrast && w->type!=Part::Frame){
-        if(msg==WM_PAINT||msg==WM_PRINTCLIENT||msg==WM_ERASEBKGND||(msg==WM_NOTIFY && w->type==Part::TreeHost)){
+        if(msg==WM_PAINT||msg==WM_PRINTCLIENT||msg==WM_ERASEBKGND||(msg==WM_NOTIFY && w->type==Part::TreeHost && lp && ((NMHDR*)lp)->code==NM_CUSTOMDRAW)){
             Look local=w->look;
             Scope guard(local,w->type,w->type==Part::TreeHost?FindWindowExW(h,nullptr,L"SysTreeView32",nullptr):h);
             LRESULT res=DefSubclassProc(h,msg,wp,lp);
-            if(msg==WM_NOTIFY && lp && ((NMHDR*)lp)->code==NM_CUSTOMDRAW && ((NMCUSTOMDRAW*)lp)->dwDrawStage==CDDS_ITEMPREPAINT)((NMTVCUSTOMDRAW*)lp)->clrText=WinColor(local.ink);
+            if(msg==WM_NOTIFY && ((NMCUSTOMDRAW*)lp)->dwDrawStage==CDDS_ITEMPREPAINT)((NMTVCUSTOMDRAW*)lp)->clrText=WinColor(local.ink);
             return res;
         }
     }
-    return DefSubclassProc(h,msg,wp,lp);
+    return PebbleStay::Pass(on);
 }
 void attach(HWND h,Part type,bool born=false){
     if(!h||stopping||IsHungAppWindow(h))return;
@@ -21764,7 +26098,7 @@ void attach(HWND h,Part type,bool born=false){
         fresh=!windows.contains(h);
         if(fresh){auto w=std::make_shared<Window>();w->h=h;w->type=type;w->born=born;windows[h]=w;}
     }
-    if(fresh && !WindhawkUtils::SetWindowSubclassFromAnyThread(h,Procedure,0)){
+    if(fresh && !PebbleStay::Keep(h,Procedure)){
         std::lock_guard guard(windowsLock);windows.erase(h);return;
     }
     if(type==Part::Frame){std::lock_guard g(threadLock);styledThreads.insert(GetWindowThreadProcessId(h,nullptr));}
@@ -22038,8 +26372,7 @@ void CopyDialogs(const Look* l){
 }
 // The desktop's Explorer creates this window once, hides it and uses it again for every later operation. One that is
 // already there joins with its first message.
-LRESULT CALLBACK CopyProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
+LRESULT CopyProcedure(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
     if(copyDepth==0 && msg!=WM_NCDESTROY && !stopping){
         copyDepth=1;threadDpi=WindowDpi(h);
         PF_LOG(L"existing copy window joined");
@@ -22055,16 +26388,14 @@ LRESULT CALLBACK CopyProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
     if(msg==WM_DPICHANGED)threadDpi=HIWORD(wp);
     if(msg==WM_NCDESTROY){
         {std::lock_guard g(copyLock);copyWindows.erase(h);}
-        LRESULT r=DefSubclassProc(h,msg,wp,lp);
         if(copyDepth>0)copyDepth--;
-        return r;
     }
-    return DefSubclassProc(h,msg,wp,lp);
+    return PebbleStay::Pass(on);
 }
 void CopyAdopt(HWND h){
     threadDpi=WindowDpi(h);
     {std::lock_guard g(copyLock);copyWindows.insert(h);}
-    WindhawkUtils::SetWindowSubclassFromAnyThread(h,CopyProcedure,0);
+    PebbleStay::Keep(h,CopyProcedure);
     CopyFrame(h,CopyHere());
     PF_LOG(L"copy window %p",h);
 }
@@ -22088,12 +26419,12 @@ HBRUSH ViewBrush(DWORD color){
     if(!b)b=CreateSolidBrush(WinColor(color));
     return b;
 }
-LRESULT CALLBACK DialogProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR root){
-    PebbleStay::Frame here;
-    if(msg==WM_NCDESTROY){std::lock_guard g(copyLock);dialogWindows.erase(h);return DefSubclassProc(h,msg,wp,lp);}
+LRESULT DialogProcedure(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR root,bool& on){
+    if(msg==WM_NCDESTROY){std::lock_guard g(copyLock);dialogWindows.erase(h);return PebbleStay::Pass(on);}
     struct Scope{Scope(HWND h){copyDepth++;dialogDepth++;threadDpi=WindowDpi(h);}~Scope(){copyDepth--;dialogDepth--;}};
     switch(msg){
         case WM_PAINT:case WM_PRINTCLIENT:case WM_PRINT:case WM_ERASEBKGND:case WM_NCPAINT:case WM_DRAWITEM:case WM_THEMECHANGED:case WM_TIMER:{
+            if(msg==WM_TIMER && root)break;  // the program's own
             Scope scope(h);
             if(const Look* l=root && (msg==WM_PAINT||msg==WM_ERASEBKGND) && PlainDialog(h)?CopyHere():nullptr){
                 RECT r;GetClientRect(h,&r);
@@ -22102,7 +26433,8 @@ LRESULT CALLBACK DialogProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR r
                 if(HDC dc=BeginPaint(h,&ps)){fill0(dc,&r,ViewBrush(l->view));EndPaint(h,&ps);}
                 return 0;
             }
-            return DefSubclassProc(h,msg,wp,lp);
+            const LRESULT r=DefSubclassProc(h,msg,wp,lp);
+            return r;
         }
         case WM_CTLCOLORDLG:case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:{
             Scope scope(h);
@@ -22121,11 +26453,11 @@ LRESULT CALLBACK DialogProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR r
         RedrawWindow(h,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_FRAME|RDW_ALLCHILDREN);
         return 0;
     }
-    return DefSubclassProc(h,msg,wp,lp);
+    return PebbleStay::Pass(on);
 }
 void DialogAdopt(HWND h,bool root){
     {std::lock_guard g(copyLock);if(!dialogWindows.insert(h).second)return;}
-    WindhawkUtils::SetWindowSubclassFromAnyThread(h,DialogProcedure,root);
+    PebbleStay::Keep(h,DialogProcedure,root);
 }
 // On the dialog's own thread, before it paints for the first time.
 void DialogShown(HWND h){
@@ -22171,7 +26503,7 @@ void CopySync(const Colors* c,bool attach,int parts){
         DWORD pid=0;
         if(Class(h,L"OperationStatusWindow") && GetWindowThreadProcessId(h,&pid) && pid==GetCurrentProcessId()){
             {std::lock_guard g(copyLock);if(!copyWindows.insert(h).second)return TRUE;}
-            WindhawkUtils::SetWindowSubclassFromAnyThread(h,CopyProcedure,0);
+            PebbleStay::Keep(h,CopyProcedure);
             PostMessageW(h,Refresh,0,0);
         }
         return TRUE;
@@ -22198,12 +26530,12 @@ void CopyShutdown(){
     {std::lock_guard g(copyLock);all.assign(copyWindows.begin(),copyWindows.end());copyWindows.clear();}
     for(HWND h:all){
         SendMessageTimeoutW(h,Restore,0,0,SMTO_ABORTIFHUNG,2000,nullptr);
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,CopyProcedure);
+        PebbleStay::Undress(h,CopyProcedure);
     }
     {std::lock_guard g(copyLock);all.assign(dialogWindows.begin(),dialogWindows.end());dialogWindows.clear();}
     for(HWND h:all){
         SendMessageTimeoutW(h,Restore,0,0,SMTO_ABORTIFHUNG,1000,nullptr);
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,DialogProcedure);
+        PebbleStay::Undress(h,DialogProcedure);
     }
 }
 void CopyInit(){
@@ -22223,6 +26555,7 @@ void CopyInit(){
 }
 decltype(&CreateWindowExW) create0;
 HWND WINAPI create(DWORD ex,LPCWSTR cls,LPCWSTR title,DWORD style,int x,int y,int w,int height,HWND parent,HMENU menu,HINSTANCE ins,LPVOID data){
+    PebbleStay::Frame here;
     bool copying=UINT_PTR(cls)>0xffff && !stopping && !_wcsicmp(cls,L"OperationStatusWindow");
     if(copying)copyDepth++;  // its colors are read while it is being built
     HWND h=create0(ex,cls,title,style,x,y,w,height,parent,menu,ins,data);
@@ -22236,7 +26569,7 @@ HWND WINAPI create(DWORD ex,LPCWSTR cls,LPCWSTR title,DWORD style,int x,int y,in
         HWND root=GetAncestor(h,GA_ROOT);
         if(parent && Class(h,L"Edit")){
             {std::lock_guard g(fieldLock);fieldParents.insert(h);}
-            WindhawkUtils::SetWindowSubclassFromAnyThread(h,FieldSelf,0);
+            PebbleStay::Keep(h,FieldSelf);
         }
         if(Class(root,L"CabinetWClass")){
             // Explorer builds the whole window inside this call for the root, so the first child gets here first.
@@ -22356,8 +26689,8 @@ void shutdown(){
     for(auto h:keys){
         DWORD pid=0;
         if(GetWindowThreadProcessId(h,&pid) && pid==GetCurrentProcessId()){
-            SendMessageTimeoutW(h,Restore,0,0,SMTO_ABORTIFHUNG,2000,nullptr);
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,Procedure);
+            SendMessageW(h,Restore,0,0);  // lets go of everything XAML gave its thread, so it has to arrive
+            PebbleStay::Undress(h,Procedure);
         }
     }
     {
@@ -22372,8 +26705,8 @@ void shutdown(){
             fieldParents.clear();
         }
         for(HWND h:all){
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,FieldColors);
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,FieldSelf);
+            PebbleStay::Undress(h,FieldColors);
+            PebbleStay::Undress(h,FieldSelf);
         }
     }
     disconnect();
@@ -22553,8 +26886,7 @@ void TaskForget(){
     fresh.clear();
     freshDiag=nullptr;
 }
-LRESULT CALLBACK TaskProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
+LRESULT TaskProcedure(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
     if(msg==TaskRefresh){
         const Look* now=stopping?nullptr:styled.load();
         Look l;
@@ -22571,16 +26903,17 @@ LRESULT CALLBACK TaskProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
         taskOn=false;
         TaskForget();
     }
-    return DefSubclassProc(h,msg,wp,lp);
+    return PebbleStay::Pass(on);
 }
 void Adopt(HWND h){
     mainWindow=h;uiThread=GetWindowThreadProcessId(h,nullptr);
     {std::lock_guard g(threadLock);styledThreads.insert(uiThread);}
-    WindhawkUtils::SetWindowSubclassFromAnyThread(h,TaskProcedure,0);
+    PebbleStay::Keep(h,TaskProcedure);
 }
 // The first frame already needs the colors: the lists read theirs while the window is being created.
 decltype(&CreateWindowExW) taskCreate0;
 HWND WINAPI TaskCreate(DWORD ex,LPCWSTR cls,LPCWSTR name,DWORD style,int x,int y,int w,int h,HWND parent,HMENU menu,HINSTANCE inst,LPVOID param){
+    PebbleStay::Frame here;
     bool top=!stopping && !mainWindow && UINT_PTR(cls)>0xffff && !_wcsicmp(cls,L"TaskManagerWindow");
     if(top){std::lock_guard g(threadLock);styledThreads.insert(GetCurrentThreadId());}
     HWND made=taskCreate0(ex,cls,name,style,x,y,w,h,parent,menu,inst,param);
@@ -22590,6 +26923,7 @@ HWND WINAPI TaskCreate(DWORD ex,LPCWSTR cls,LPCWSTR name,DWORD style,int x,int y
 using CreateInBand_t=HWND(WINAPI*)(DWORD,LPCWSTR,LPCWSTR,DWORD,int,int,int,int,HWND,HMENU,HINSTANCE,LPVOID,DWORD);
 CreateInBand_t taskBand0;
 HWND WINAPI TaskBand(DWORD ex,LPCWSTR cls,LPCWSTR name,DWORD style,int x,int y,int w,int h,HWND parent,HMENU menu,HINSTANCE inst,LPVOID param,DWORD band){
+    PebbleStay::Frame here;
     bool top=!stopping && !mainWindow && !parent && UINT_PTR(cls)>0xffff && !_wcsicmp(cls,L"TaskManagerWindow");
     if(top){std::lock_guard g(threadLock);styledThreads.insert(GetCurrentThreadId());}
     HWND made=taskBand0(ex,cls,name,style,x,y,w,h,parent,menu,inst,param,band);
@@ -22694,9 +27028,9 @@ void TaskRestore(){
     styled=nullptr;PublishLook(nullptr);
     disconnect();
     if(mainWindow && IsWindow(mainWindow)){
-        SendMessageTimeoutW(mainWindow,TaskRefresh,0,0,SMTO_ABORTIFHUNG,3000,nullptr);
+        SendMessageW(mainWindow,TaskRefresh,0,0);  // has to arrive, as in File Explorer
         SendMessageTimeoutW(mainWindow,TaskGlass,0,0,SMTO_ABORTIFHUNG,2000,nullptr);
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(mainWindow,TaskProcedure);
+        PebbleStay::Undress(mainWindow,TaskProcedure);
     }
 }
 HANDLE taskThread=nullptr,taskStop=nullptr;
@@ -22798,8 +27132,7 @@ bool SettingsApply(const Look* l){
     }catch(...){PF_LOG(L"Settings %08lX",(unsigned long)winrt::to_hresult());return false;}
 }
 std::atomic<bool> settingsDone{};
-LRESULT CALLBACK SettingsProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
+LRESULT SettingsProcedure(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
     if(msg==SettingsRefresh){
         Look l;const Look* now=stopping?nullptr:styled.load();
         if(now)l=*now;
@@ -22809,7 +27142,7 @@ LRESULT CALLBACK SettingsProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR
         return 0;
     }
     if(msg==WM_NCDESTROY||msg==WM_DESTROY){savedBrushes.clear();ground=nullptr;settingsOn=false;core=nullptr;}
-    return DefSubclassProc(h,msg,wp,lp);
+    return PebbleStay::Pass(on);
 }
 void SettingsSync(){
     static Look last{};static bool lastOn=false;static int again=0;
@@ -22827,7 +27160,7 @@ void SettingsSync(){
     }
     if(!core||!IsWindow(core)){
         core=FindCore();
-        if(core){WindhawkUtils::SetWindowSubclassFromAnyThread(core,SettingsProcedure,0);settingsDone=false;changed=true;again=0;PF_LOG(L"Settings window %p",core);}
+        if(core){PebbleStay::Keep(core,SettingsProcedure);settingsDone=false;changed=true;again=0;PF_LOG(L"Settings window %p",core);}
     }
     // Pages bring brushes of their own when they load for the first time.
     if(core && (changed||!settingsDone||(on && again<5)||(on && again%10==0)))PostMessageW(core,SettingsRefresh,0,0);
@@ -22851,8 +27184,8 @@ void SettingsShutdown(){
     PebbleStay::Join(settingsThread);
     if(settingsStop){CloseHandle(settingsStop);settingsStop=nullptr;}
     if(HWND h=core;h && IsWindow(h)){
-        SendMessageTimeoutW(h,SettingsRefresh,0,0,SMTO_ABORTIFHUNG,3000,nullptr);
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,SettingsProcedure);
+        SendMessageW(h,SettingsRefresh,0,0);  // has to arrive, as in File Explorer
+        PebbleStay::Undress(h,SettingsProcedure);
     }
 }
 } // namespace PebbleSettings
@@ -23057,7 +27390,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int
         }
         X = OffscreenX();
     }
-    return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+    [[clang::musttail]] return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 }
 
 // This process's banner window, if it has one (ShellExperienceHost).
@@ -26746,7 +31079,7 @@ HANDLE WINAPI CreateFileW_Hook(LPCWSTR name, DWORD access, DWORD share, LPSECURI
             return INVALID_HANDLE_VALUE;
         }
     }
-    return CreateFileW_Original(name, access, share, sa, disposition, flags, templateFile);
+    [[clang::musttail]] return CreateFileW_Original(name, access, share, sa, disposition, flags, templateFile);
 }
 
 #if PEBBLE_HOST
@@ -27039,7 +31372,9 @@ int TileInt(const wchar_t* name) {
 enum class Axis { H, V };
 enum class Dir { None, Left, Right, Up, Down };
 enum class State { Tiling, Floating, Fullscreen, Minimized };
-enum class Layout { Tree, Columns, Rows, Grid, Master, Monocle, Spiral };
+enum class Layout { Tree, Columns, Rows, Grid, Master, Monocle, Spiral, Dwindle };
+// Windows sit in splits inside splits. The other layouts are one plain list.
+bool Nested(Layout l) { return l == Layout::Tree || l == Layout::Dwindle; }
 
 constexpr UINT KM_ALT = 1, KM_CTRL = 2, KM_SHIFT = 4, KM_WIN = 8;
 constexpr DWORD kBorderAttr = 34;  // DWMWA_BORDER_COLOR
@@ -27076,6 +31411,7 @@ Curve ParseCurve(const std::wstring& name) {
     if(name==L"easeOut") return {0,0,.58,1};
     if(name==L"easeInOut") return {.42,0,.58,1};
     if(name==L"quick") return {.05,.7,.1,1};
+    if(name==L"spring") return {.2,1.25,.35,1.03};  // a little past the end and back
     return {};
 }
 
@@ -27095,9 +31431,12 @@ struct Node {
     RECT owedRect{};
     RECT animFrom{},animTo{};
     double animStart=0,animNext=0,animDuration=0;
+    bool glide=false, gliding=false;  // moved as a picture; that picture is up
+    bool opening=false;               // grows into its place
     bool entering=false;
     std::shared_ptr<Preview> preview;
     bool isSplit = false;
+    bool pair = false;        // a dwindle split: stays one, also inside a split of the same direction
     Node* parent = nullptr;
     std::vector<Node*> children;
     Axis axis = Axis::H;
@@ -27111,6 +31450,7 @@ struct Node {
     Workspace* ws = nullptr;
     RECT floatRect{};
     bool utilityDrag = false;
+    bool elevated = false;    // runs as administrator, this process does not: out of reach
     bool fixedSize = false;
     bool centerOnOpen = false;
     bool centerOnRestore = false;
@@ -27151,6 +31491,7 @@ struct Workspace {
     struct Divider { int at; double offset; };
     std::vector<Divider> cuts[2];
     size_t lastCount = 0;
+    bool pairFirst = false;   // grid of three: the two small ones are left (or on top), the tall one is on the other side
     bool stacked = false;     // side by side does not fit: rows for now
     double masterRatio = 0.55;
 };
@@ -27179,15 +31520,17 @@ struct Settings {
     bool squareDropHint=false;
     bool showDropHint=true, noMotion=false;
     bool noSlides = false;
-    bool badge = true;
-    int badgeX[2]{}, badgeY[2]{};
     bool padded = false;
     int innerGap = 10, outerGap = 10;
     bool borders = true, inactiveBorders = false;
     bool mouseMove = true, mouseResize = true;
-    bool focusFollowsCursor = false, cursorFollowsFocus = false;
+    Combo dragKeys[2]{};  // held down they are Win + left and Win + right button
+    bool focusFollowsCursor = false, cursorFollowsFocus = false, floatsOnTop = true;
+    std::wstring games;     // the lists of what is one and what is not, to see a change
+    int borderPx = 0;       // the thick border; 0: only Windows' own thin one
+    bool smooth = true, wheel = true;
     bool floatAll = false;  // windowMode: floating: every window keeps the place Windows gives it
-    bool backAndForth = false, floatNonResizable = true, leaveGames = true, openAtPointer = true, homeFollow = true;
+    bool floatNonResizable = true, leaveGames = true, openAtPointer = true, homeFollow = true;
     std::map<std::wstring, std::wstring> homes;  // app -> workspace
     std::vector<Binding> bindings;
     std::vector<Rule> rules;
@@ -27357,7 +31700,8 @@ Layout ParseLayout(const std::wstring& s) {
     if (l == L"grid") return Layout::Grid;
     if (l == L"master") return Layout::Master;
     if (l == L"monocle") return Layout::Monocle;
-    if (l == L"spiral" || l == L"dwindle") return Layout::Spiral;
+    if (l == L"spiral") return Layout::Spiral;
+    if (l == L"dwindle") return Layout::Dwindle;
     return Layout::Tree;
 }
 
@@ -27484,6 +31828,10 @@ static BOOL elevatedProcess(HANDLE p) {
     CloseHandle(token);
     return elevated;
 }
+bool SelfElevated() {
+    static const bool is = elevatedProcess(GetCurrentProcess());
+    return is;
+}
 // Counts each time Tiling acts on a Win shortcut or Win+mouse. The shell reads it from this window (GetPropW) to tell
 // a lone Win tap (opens its search) from Win used for something here, which its own hooks may never see.
 void NoteWinUse() {
@@ -27576,23 +31924,25 @@ void LoadSettings() {
     s.showDropHint=TileInt(L"showDropHint")!=0;
     s.noMotion=TileInt(L"disableWindowAnimations")!=0;
     s.noSlides = TileInt(L"disableWorkspaceSlides") != 0;
-    s.badge = TileInt(L"workspaceBadge") != 0;
-    s.badgeX[0] = TileInt(L"badgeX1");
-    s.badgeX[1] = TileInt(L"badgeX2");
-    s.badgeY[0] = TileInt(L"badgeY1");
-    s.badgeY[1] = TileInt(L"badgeY2");
     s.padded = GetStr(L"fullscreenMode") == L"padded";
     s.innerGap = std::clamp((int)TileInt(L"innerGap"), 0, 80);
     s.outerGap = std::clamp((int)TileInt(L"outerGap"), 0, 80);
     s.borders = TileInt(L"focusBorders") != 0;
     s.mouseMove = TileInt(L"mouseMove") != 0;
+    s.wheel = TileInt(L"wheelWorkspaces") != 0;
+    s.smooth = TileInt(L"smoothResize") != 0;
+    if (s.borders && GetStr(L"borderStyle") == L"thick") {
+        int px = TileInt(L"borderWidth");
+        s.borderPx = px > 0 ? std::clamp(px, 2, 16) : 4;
+    }
     s.mouseResize = TileInt(L"mouseResize") != 0;
     s.inactiveBorders = TileInt(L"inactiveBorders") != 0;
     s.focusFollowsCursor = TileInt(L"focusFollowsCursor") != 0;
     s.cursorFollowsFocus = TileInt(L"cursorFollowsFocus") != 0;
-    s.backAndForth = TileInt(L"workspaceBackAndForth") != 0;
+    s.floatsOnTop = TileInt(L"floatsOnTop") != 0;
     s.floatNonResizable = TileInt(L"floatNonResizable") != 0;
     s.leaveGames = TileInt(L"leaveGames") != 0;
+    s.games = GetStr(L"gameApps") + L"|" + GetStr(L"gameNever") + (s.leaveGames ? L"|1" : L"|0");
     s.openAtPointer = TileInt(L"openAtPointer") != 0;
     s.homeFollow = TileInt(L"appWorkspaceFollow") != 0;
     {
@@ -27618,6 +31968,23 @@ void LoadSettings() {
         auto action=Lower(Trim(GetStr(buf)));
         if (combo.empty() && action.empty()) break;
         AddShortcut(s,combo,action);
+    }
+    // Their defaults came later than some people's own shortcuts: theirs win.
+    {
+        auto same = [](const Combo& a, const Combo& b) { return a.vk == b.vk && a.mods == b.mods; };
+        std::vector<Combo> taken;
+        for (auto& b : s.bindings) taken.push_back(b.combo);
+        auto take = [&](const std::wstring& keys) { for (auto& c : ParseCombos(keys)) taken.push_back(c); };
+        for (auto name : {L"overviewShortcut", L"sidebarShortcut", L"sessionShortcut", L"keysShortcut"}) take(GetStr(name));
+        if (TileInt(L"splitSearch")) take(GetStr(L"searchShortcut"));
+        if (TileInt(L"showClipboard")) take(GetStr(L"clipboardShortcut"));
+        if (TileInt(L"runPanel")) take(L"Win+R");
+        if (TileInt(L"emojiPanel")) take(L"Win+Period");
+        for (int i = 0; i < 2; i++) {
+            auto keys = ParseCombos(GetStr(i ? L"resizeKey" : L"moveKey"));
+            if (!keys.empty() && std::none_of(taken.begin(), taken.end(), [&](auto& c) { return same(c, keys.front()); })) s.dragKeys[i] = keys.front();
+            if (s.dragKeys[i].vk) taken.push_back(s.dragKeys[i]);
+        }
     }
     for (int i = 0; i < 1000; i++) {
         Rule r;
@@ -27736,7 +32103,7 @@ void Normalize(Node* p) {
                 delete c;
                 continue;
             }
-            if (c->axis == p->axis) {
+            if (c->axis == p->axis && !c->pair) {
                 std::vector<Node*> kids = c->children;
                 double s = c->size;
                 p->children.erase(p->children.begin() + i);
@@ -28188,13 +32555,27 @@ bool CanAnimate(Node* n) {
         n->hwnd!=g_msHwnd && IsWindowVisible(n->hwnd) && !IsIconic(n->hwnd) &&
         !IsZoomed(n->hwnd) && !NativeFullscreen(n->hwnd);
 }
+bool SmoothMotion();
+RECT ShownRect(Node* n);
+bool GlideDrag(Node* n,const RECT& r);
+bool BuildGlides(double now);
+bool TickGlides(double now,bool finish);
+void DropGlides();
 void MoveWin(HWND h,const RECT& r) {
     Node* n=FindNode(h);
     if (n && n->animStart && EqualRect(&r,&n->animTo) && CanAnimate(n)) return;
     bool interrupted=n && n->animStart;
-    if (n) n->animStart=0;
-    if (motionDepth && !(n && n->entering) && CanAnimate(n)) {  // a window that just opened goes straight to its place
-        RECT from=VisibleRect(h);
+    const RECT shown=n?ShownRect(n):VisibleRect(h);
+    if (n) { n->animStart=0; n->glide=false; }
+    if (n && GlideDrag(n,r)) return;
+    const bool smooth=n && !liveDrag && SmoothMotion();
+    // A window that just opened goes straight to its place, or grows into it when only its picture has to.
+    if (motionDepth && !(n && n->entering && !smooth) && CanAnimate(n)) {
+        RECT from=shown;
+        if (n->entering) {
+            const int x=RW(r)*6/100,y=RH(r)*6/100;
+            from={r.left+x,r.top+y,r.right-x,r.bottom-y};
+        }
         if (!IsRectEmpty(&from) && !EqualRect(&from,&r) &&
             MonitorFromRect(&from,MONITOR_DEFAULTTONEAREST)==MonitorFromRect(&r,MONITOR_DEFAULTTONEAREST)) {
 
@@ -28205,6 +32586,12 @@ void MoveWin(HWND h,const RECT& r) {
             n->animCurve=motionCurve?*motionCurve:S.layoutCurve;
             if(interrupted) n->animDuration=std::min(n->animDuration,90.);
             n->animNext=n->animStart+std::min(Period(n->ws->mon),n->animDuration);
+            if (smooth) {
+                n->glide=true;
+                n->gliding=false;
+                n->opening=n->entering;
+                n->animNext=n->animStart;
+            }
             movingFrames=true;
             return;
         }
@@ -28214,7 +32601,19 @@ void MoveWin(HWND h,const RECT& r) {
 void TickMotion(bool finish=false) {
     bool busy=false;
     auto now=FrameNow();
-    for (Node* n:g_wins) if (n->animStart) {
+    if (!finish) BuildGlides(now);
+    for (Node* n:g_wins) if (n->animStart && n->glide) {
+        // The window itself has been in its place since the start.
+        if (!finish && CanAnimate(n) && now-n->animStart<n->animDuration) {
+            busy=true;
+            n->animNext=std::min(n->animStart+n->animDuration,NextFrame(n->animNext,now,Period(n->ws->mon)));
+            continue;
+        }
+        n->animStart=0;
+        n->glide=n->opening=false;
+        if (CanAnimate(n)) PlaceNow(n->hwnd,n->animTo);
+    }
+    for (Node* n:g_wins) if (n->animStart && !n->glide) {
         if (!finish && now<n->animNext) { busy=true; continue; }
         double x=std::max(0.,(now-n->animStart)/n->animDuration);
         if (!CanAnimate(n)) { n->animStart=0; continue; }
@@ -28236,14 +32635,14 @@ void TickMotion(bool finish=false) {
         PlaceNow(n->hwnd,{mix(a.left,b.left),mix(a.top,b.top),
                           mix(a.right,b.right),mix(a.bottom,b.bottom)},true);
     }
-    movingFrames=busy;
+    movingFrames=TickGlides(now,finish) || busy;
 }
 
 // An unrelated old transition must not keep running for seconds after input.
 void LimitRunningMotion() {
     if(!movingFrames) return;
     const double now=FrameNow();
-    for(auto* n:g_wins) if(n->animStart && n->animStart+n->animDuration>now+90) {
+    for(auto* n:g_wins) if(n->animStart && !n->glide && n->animStart+n->animDuration>now+90) {
         if(!CanAnimate(n)) {n->animStart=0;continue;}
         n->animFrom=VisibleRect(n->hwnd);
         n->animStart=now;
@@ -28503,6 +32902,25 @@ void LayoutAuto(Workspace* ws, RECT r, int g) {
     if (!n) return;
     switch (ws->layout) {
         case Layout::Grid: {
+            if (n == 3) {
+                // One tall window and two small ones. Which side has the two was decided where the third was put.
+                const bool wide = RW(r) >= RH(r);
+                for (int i = 0; i < 3; i++) {
+                    const bool lone = i == (ws->pairFirst ? 2 : 0);
+                    int s, e;
+                    RECT c = r;
+                    Slice(wide ? r.left : r.top, wide ? r.right : r.bottom, 2, g, lone == ws->pairFirst, s, e);
+                    (wide ? c.left : c.top) = s;
+                    (wide ? c.right : c.bottom) = e;
+                    if (!lone) {
+                        Slice(wide ? r.top : r.left, wide ? r.bottom : r.right, 2, g, ws->pairFirst ? i : i - 1, s, e);
+                        (wide ? c.top : c.left) = s;
+                        (wide ? c.bottom : c.right) = e;
+                    }
+                    PlaceLeaf(L[i], c);
+                }
+                break;
+            }
             int a = (int)std::ceil(std::sqrt((double)n));
             int b = (n + a - 1) / a;
             int cols = RW(r) >= RH(r) ? a : b;
@@ -28601,10 +33019,94 @@ void FlattenRoot(Workspace* ws) {
     ws->root->children = leaves;
 }
 
+// The area a node gets by the shares alone. Its rect may be older, or not there yet while the shell starts.
+RECT ShareOf(Node* n, Workspace* ws) {
+    RECT r{0, 0, 1600, 900};
+    if (!n->parent) {
+        if (!ws->mon) return r;
+        r = ws->mon->work;
+        const int outer = MulDiv(S.outerGap, ws->mon->dpi, 96);
+        InflateRect(&r, -outer, -outer);
+        return r;
+    }
+    Node* p = n->parent;
+    r = ShareOf(p, ws);
+    const bool h = p->axis == Axis::H;
+    const int gap = ws->mon ? MulDiv(S.innerGap, ws->mon->dpi, 96) : 0;
+    const double room = std::max(1, (h ? RW(r) : RH(r)) - gap * int(p->children.size() - 1));
+    double at = h ? r.left : r.top;
+    for (Node* c : p->children) {
+        const double part = room * c->size;
+        if (c == n) {
+            (h ? r.left : r.top) = LONG(std::lround(at));
+            (h ? r.right : r.bottom) = LONG(std::lround(at + part));
+            break;
+        }
+        at += part + gap;
+    }
+    return r;
+}
+// Dwindle: a new window takes half of one tile, beside it when that is wide, under it when it is tall. Nothing else moves.
+Axis DwindleAxis(Workspace* ws, Node* ref) {
+    const RECT r = ShareOf(ref, ws);
+    return RW(r) >= RH(r) ? Axis::H : Axis::V;
+}
+void DwindleSplit(Workspace* ws, Node* ref, Node* n, bool after) {
+    const Axis axis = DwindleAxis(ws, ref);
+    Node* p = ref->parent;
+    if (p->children.size() == 1) p->axis = axis;
+    else {
+        Node* pair = NewSplit(axis);
+        pair->pair = true;
+        pair->size = ref->size;
+        pair->parent = p;
+        p->children[IndexOf(p, ref)] = pair;
+        pair->children.push_back(ref);
+        ref->parent = pair;
+        p = pair;
+    }
+    ref->size = n->size = .5;
+    n->parent = p;
+    p->children.insert(p->children.begin() + IndexOf(p, ref) + after, n);
+}
+// The tile a new window shares: the one used last.
+Node* DwindleTarget(Workspace* ws, Node* n) {
+    for (Node* f : ws->focus) if (f != n && f->state == State::Tiling && f->parent) return f;
+    std::vector<Node*> leaves;
+    CollectLeaves(ws->root, leaves);
+    std::erase(leaves, n);
+    return leaves.empty() ? nullptr : leaves.back();
+}
+void DwindleInsert(Workspace* ws, Node* n, const POINT* at) {
+    Node* ref = DwindleTarget(ws, n);
+    n->state = State::Tiling;
+    if (!ref) { InsertChild(ws->root, n, 0); return; }
+    bool after = true;
+    const RECT r = ShareOf(ref, ws);
+    if (at && PtInRect(&r, *at)) after = DwindleAxis(ws, ref) == Axis::H ? 2 * at->x >= r.left + r.right : 2 * at->y >= r.top + r.bottom;
+    DwindleSplit(ws, ref, n, after);
+}
+void ForgetPairs(Node* n) {
+    n->pair = false;
+    for (Node* c : n->children) if (c->isSplit) ForgetPairs(c);
+}
+
 void ApplyLayout(Workspace* ws, Layout lay) {
     for (auto& cuts : ws->cuts) cuts.clear();
     ws->layout = lay;
-    if (lay != Layout::Tree) {
+    if (lay == Layout::Tree) {
+        ForgetPairs(ws->root);
+        Normalize(ws->root);
+    }
+    if (lay == Layout::Dwindle) {
+        FlattenRoot(ws);
+        auto leaves = std::exchange(ws->root->children, {});
+        for (Node* c : leaves) c->parent = nullptr;
+        for (size_t i = 0; i < leaves.size(); i++) {
+            if (i) DwindleSplit(ws, leaves[i - 1], leaves[i], true);
+            else InsertChild(ws->root, leaves[i], 0);
+        }
+    } else if (lay != Layout::Tree) {
         FlattenRoot(ws);
         for (Node* c : ws->root->children) c->size = 1.0;
         NormalizeSizes(ws->root);
@@ -28791,10 +33293,162 @@ DWORD ShellColor(const wchar_t* key, DWORD fallback) {
 }
 COLORREF FromRgb(DWORD c) { return RGB((c >> 16) & 255, (c >> 8) & 255, c & 255); }
 
-void UpdateBorders() {
-    RequestRefresh(WindowsChanged);
+// Windows' own border is one pixel wide and cannot be made wider. The thick one is a ring of its own around the window,
+// kept right above it: what lies over the window lies over its ring too. Clicks go through.
+constexpr wchar_t kBorderClass[] = L"PebbleBorder";
+struct Ring {
+    HWND target{}, window{};
+    RECT at{};
+    DWORD color = 0;
+    int px = 0;
+    bool over = false;
+};
+std::vector<Ring> rings;
+bool GlideUp(HMONITOR mon);
+bool PlatesUp(HMONITOR mon);
+bool DrawRing(Ring& g, const RECT& r, int px, int radius, DWORD rgb) {
+    const int w = RW(r), h = RH(r);
+    if (g.color == rgb && g.px == px && RW(g.at) == w && RH(g.at) == h) {
+        if (!EqualRect(&g.at, &r)) SetWindowPos(g.window, nullptr, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        g.at = r;
+        return true;
+    }
+    HDC dc = CreateCompatibleDC(nullptr);
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
+    DWORD* pixels = nullptr;
+    HBITMAP bmp = dc ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void**)&pixels, nullptr, 0) : nullptr;
+    bool ok = false;
+    if (bmp && pixels) {
+        auto old = SelectObject(dc, bmp);
+        const DWORD solid = 0xff000000 | rgb;
+        const int corner = std::min({w / 2, h / 2, radius + 1});
+        for (int y = 0; y < h; y++) {
+            DWORD* row = pixels + size_t(y) * w;
+            const bool edge = y < px || y >= h - px;
+            const int from = y < corner || y >= h - corner ? corner : 0;
+            if (edge) std::fill(row + from, row + w - from, solid);
+            else if (!from) { std::fill_n(row, px, solid); std::fill_n(row + w - px, px, solid); }
+        }
+        const double inner = std::max(0, radius - px);
+        for (int y = 0; y < corner; y++) for (int x = 0; x < corner; x++) {
+            auto cover = [&](double in, double rad) {  // how much of the pixel lies within the corner
+                const double dx = rad + in - x - .5, dy = rad + in - y - .5;
+                if (dx <= 0 || dy <= 0) return x >= in && y >= in ? 1. : 0.;
+                return std::clamp(rad + .5 - std::sqrt(dx * dx + dy * dy), 0., 1.);
+            };
+            const double a = std::max(0., cover(0, radius) - cover(px, inner));
+            DWORD c = DWORD(std::lround(a * 255)) << 24;
+            for (int shift = 0; shift < 24; shift += 8) c |= DWORD(std::lround(((rgb >> shift) & 255) * a)) << shift;
+            for (int yy : {y, h - 1 - y}) pixels[size_t(yy) * w + x] = pixels[size_t(yy) * w + w - 1 - x] = c;
+        }
+        POINT pos{r.left, r.top}, zero{};
+        SIZE size{w, h};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        ok = UpdateLayeredWindow(g.window, nullptr, &pos, &size, dc, &zero, 0, &blend, ULW_ALPHA) != FALSE;
+        SelectObject(dc, old);
+    }
+    if (bmp) DeleteObject(bmp);
+    if (dc) DeleteDC(dc);
+    if (ok) { g.at = r; g.color = rgb; g.px = px; }
+    return ok;
+}
+void DropBorders() {
+    for (auto& g : rings) if (g.window) DestroyWindow(g.window);
+    rings.clear();
+}
+void StackRing(Ring& g, bool over) {
+    if (over) {  // pictures of the windows are in front
+        if (!g.over) SetWindowPos(g.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        g.over = true;
+        return;
+    }
+    if (g.over) SetWindowPos(g.window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    g.over = false;
+    HWND above = GetWindow(g.target, GW_HWNDPREV);
+    if (above == g.window) return;
+    SetWindowPos(g.window, above ? above : HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+}
+bool PlaceRing(Ring& g, Node* n, DWORD rgb) {
+    Monitor* m = n->ws->mon;
+    if (PlatesUp(m->h)) { g.color = rgb; return false; }
+    const int px = std::max(1, MulDiv(S.borderPx, m->dpi, 96));
+    RECT r = ShownRect(n);
+    InflateRect(&r, px - 1, px - 1);  // one pixel on the window: no gap between them
+    IntersectRect(&r, &r, &m->rc);
+    if (RW(r) < 3 * px || RH(r) < 3 * px || !DrawRing(g, r, px, MulDiv(8, m->dpi, 96) + px - 1, rgb)) return false;
+    if (!IsWindowVisible(g.window)) ShowWindow(g.window, SW_SHOWNOACTIVATE);
+    StackRing(g, GlideUp(m->h) || (GetWindowLongW(n->hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST));
+    return true;
+}
+HWND FrontWindow();
+void SyncRings() {
+    if (!S.borderPx && rings.empty()) return;
     const DWORD accent = ShellColor(L"WP.Accent", 0x8dbcff), quiet = ShellColor(L"WP.Border", 0xa1a1a1);
-    HWND fg = GetForegroundWindow();
+    HWND fg = FrontWindow();
+    std::vector<std::pair<Node*, DWORD>> want;
+    if (S.borderPx && S.borders && !g_paused && !g_exited)
+        for (Node* n : g_wins)
+            if (n->ws && n->ws->mon && IsDisplayed(n->ws) && !n->hiddenByWm && (n->state == State::Tiling || n->state == State::Floating) &&
+                (n->hwnd == fg || S.inactiveBorders) && IsWindowVisible(n->hwnd) && !IsIconic(n->hwnd) && !IsZoomed(n->hwnd))
+                want.push_back({n, n->hwnd == fg ? accent : quiet});
+    std::vector<Ring> spare;
+    for (auto it = rings.begin(); it != rings.end();) {
+        if (std::any_of(want.begin(), want.end(), [&](auto& w) { return w.first->hwnd == it->target; })) { ++it; continue; }
+        spare.push_back(*it);
+        it = rings.erase(it);
+    }
+    static const bool ready = [] {
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = DefWindowProcW;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = kBorderClass;
+        return RegisterClassW(&wc) != 0;
+    }();
+    for (auto& [n, rgb] : want) {
+        auto it = std::find_if(rings.begin(), rings.end(), [&](auto& g) { return g.target == n->hwnd; });
+        if (it == rings.end()) {
+            Ring g;
+            if (!spare.empty()) { g = spare.back(); spare.pop_back(); }
+            else if (ready) g.window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kBorderClass, L"", WS_POPUP,
+                                                       0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+            if (!g.window) continue;
+            g.target = n->hwnd;
+            rings.push_back(g);
+            it = rings.end() - 1;
+        }
+        if (!PlaceRing(*it, n, rgb)) ShowWindow(it->window, SW_HIDE);
+    }
+    for (auto& g : spare) DestroyWindow(g.window);
+}
+void MoveRing(HWND h) {
+    for (auto& g : rings) if (g.target == h) {
+        Node* n = FindNode(h);
+        if (!n || n->hiddenByWm || IsZoomed(h) || IsIconic(h) || !n->ws->mon || !IsDisplayed(n->ws)) SyncRings();
+        else if (!PlaceRing(g, n, g.color)) ShowWindow(g.window, SW_HIDE);
+        return;
+    }
+}
+void MonitorBorders(HMONITOR mon) {
+    for (auto& g : rings) if (Node* n = FindNode(g.target); n && n->ws->mon && n->ws->mon->h == mon && !PlaceRing(g, n, g.color)) ShowWindow(g.window, SW_HIDE);
+}
+
+// The window that is about to get the focus: changing it takes a moment, and the border goes ahead.
+// from: what was in front when it was asked for.
+struct { HWND hwnd = nullptr, from = nullptr; ULONGLONG until = 0; int tries = 0; } frontSoon;
+constexpr UINT_PTR TIMER_FRONT = 13;
+HWND FrontWindow() { return frontSoon.hwnd && GetTickCount64() < frontSoon.until ? frontSoon.hwnd : GetForegroundWindow(); }
+void KeepFloatsAbove();
+void PaintBorders();
+void UpdateBorders() {
+    KeepFloatsAbove();
+    RequestRefresh(WindowsChanged);
+    PaintBorders();
+    KeepFloatsAbove();
+}
+void PaintBorders() {
+    const DWORD accent = ShellColor(L"WP.Accent", 0x8dbcff), quiet = ShellColor(L"WP.Border", 0xa1a1a1);
+    HWND fg = FrontWindow();
     for (Node* n : g_wins) {
         COLORREF c = kColorDefault;
         if (S.borders && !g_paused) {
@@ -28803,12 +33457,60 @@ void UpdateBorders() {
         }
         SetBorder(n, c);
     }
+    SyncRings();
+}
+
+// Windows brings a window to the front when it gets the focus, over a dialog or a setup window that lies on the tiles. The
+// tiles go back under the floating windows. Only tiles are moved: a setup that runs as administrator would not let itself be.
+bool Dragging();
+void KeepFloatsAbove() {
+    if (!S.floatsOnTop || S.floatAll || g_paused || Dragging()) return;
+    if (std::none_of(g_wins.begin(), g_wins.end(), [](Node* n) { return n->state == State::Floating && !n->hiddenByWm; })) return;
+    std::vector<HWND> order;
+    EnumWindows([](HWND h, LPARAM p) WINAPI -> BOOL { reinterpret_cast<std::vector<HWND>*>(p)->push_back(h); return TRUE; }, (LPARAM)&order);
+    for (auto& m : g_mons) {
+        std::vector<HWND> tiles, over;
+        HWND lowest = nullptr;
+        for (HWND h : order) {
+            Node* n = FindNode(h);
+            if (!n || n->ws != m->active || n->hiddenByWm || !IsWindowVisible(h) || IsIconic(h)) continue;
+            if (n->state == State::Tiling) tiles.push_back(h);
+            if (n->state != State::Floating || (GetWindowLongW(h, GWL_EXSTYLE) & WS_EX_TOPMOST)) continue;
+            // One that fills the display would hide the tiles for good.
+            const RECT r = VisibleRect(h);
+            if (IsZoomed(h) || (RW(r) >= RW(m->work) * 9 / 10 && RH(r) >= RH(m->work) * 9 / 10)) continue;
+            lowest = h;
+            over = tiles;
+        }
+        for (auto it = over.rbegin(); it != over.rend(); ++it)
+            SetWindowPos(*it, lowest, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+    }
 }
 
 void ForceForeground(HWND h) {
-    if (!h || GetForegroundWindow() == h) return;
+    const HWND now = GetForegroundWindow();
+    if (!h || now == h) return;
+    const Node* before = FindNode(now);
+    // With a program running as administrator in front Windows refuses: no border ahead then.
+    frontSoon = {h, now, before && before->elevated ? 0 : GetTickCount64() + 150, 0};
+    PaintBorders();
     SendMaskKey();  // gives this process the "last input" right
     SetForegroundWindow(h);
+    if (g_hwnd) SetTimer(g_hwnd, TIMER_FRONT, 60, nullptr);
+}
+// Did it come? If not it is asked for twice more, as long as nothing else came to the front. Then the border goes back.
+void FrontDue() {
+    const HWND h = frontSoon.hwnd, now = GetForegroundWindow();
+    if (h && now != h && (!now || now == frontSoon.from) && frontSoon.tries < 2 && IsWindowVisible(h)) {
+        frontSoon.tries++;
+        if (frontSoon.until) frontSoon.until = GetTickCount64() + 150;
+        SendMaskKey();
+        SetForegroundWindow(h);
+        return;
+    }
+    KillTimer(g_hwnd, TIMER_FRONT);
+    frontSoon.hwnd = nullptr;
+    if (h && now != h) PaintBorders();
 }
 
 // The workspace the user is changing to. Windows brings some other window to the front when the one in front is hidden,
@@ -29239,6 +33941,668 @@ bool FadePreview() {
         SUCCEEDED(gpu.comp->Commit());
 }
 
+// ---- Smooth motion. A program that has to draw itself anew at every step of an animation cannot keep up, and its window
+// shakes. Here only pictures move: DWM's own live ones (the panorama's), stretched by the compositor at the display's
+// rate over a live picture of the desktop. The windows themselves take their final size once, underneath, and their
+// pictures show it as soon as they have drawn it. Where any of this is missing, the windows move step by step as before.
+struct GlidePiece {
+    HWND hwnd{};
+    RECT from{},to{},crop{};
+    double start=0,ms=0;
+    Curve curve;
+    bool moving=false,opening=false;
+    ComPtr<IDCompositionVisual> visual,picture;  // the frame, and the live picture in it, never stretched
+    ComPtr<IDCompositionRectangleClip> frame;
+    // The thick border: a plain plate under the picture, a little larger. A window of its own would be a frame early or late.
+    ComPtr<IDCompositionVisual> plate;
+    ComPtr<IDCompositionRectangleClip> plateFrame;
+    int rim=0;
+    HTHUMBNAIL thumb{};
+    struct Old { ComPtr<IDCompositionVisual> picture; HTHUMBNAIL thumb; double until; };
+    // What the window looked like before it grew, continued to the right and downwards in the program's own colors. It lies
+    // over the live picture until the program has drawn the new part, which is black up to then. The same under the live
+    // picture fills the frame where that is larger than the window.
+    ComPtr<IDCompositionVisual> still,base;
+    SIZE asked{};         // the size the window was last given
+    double held=0,placed=0,sized=0,stepped=0;
+    std::vector<Old> olds;  // a new picture shows a frame or two late: the ones before stay under it that long
+    float radius=0;
+    RECT At(double now) const {
+        if (!moving || ms<=0) return to;
+        const double k=curve.sample((now-start)/ms);
+        auto mix=[k](LONG a,LONG b){return LONG(std::lround(a+(b-a)*k));};
+        return {mix(from.left,to.left),mix(from.top,to.top),mix(from.right,to.right),mix(from.bottom,to.bottom)};
+    }
+};
+struct Glide {
+    HMONITOR mon{};
+    RECT area{};
+    HWND host{};
+    ComPtr<IDCompositionTarget> target;
+    ComPtr<IDCompositionVisual> root,layer;  // layer: the desktop and the pictures on it
+    std::vector<HTHUMBNAIL> desk;
+    std::vector<GlidePiece> pieces;
+    bool live=false;      // follows a drag
+    bool plates=false;    // the borders are among the pictures
+    double last=0;        // that drag's end: the windows still take their last size
+    double settled=0,over=0;
+};
+struct GlideDevice {
+    ComPtr<ID3D11Device> device;
+    ComPtr<ID3D11DeviceContext> context;
+    ComPtr<IDCompositionDevice> comp;
+    ComPtr<IDCompositionDesktopDevice> desk;
+    bool failed=false;
+    bool Init() {
+        if (desk) return true;
+        if (failed) return false;
+        ComPtr<IDXGIDevice> dxgi;
+        failed=FAILED(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,D3D11_CREATE_DEVICE_BGRA_SUPPORT,nullptr,0,
+                D3D11_SDK_VERSION,device.ReleaseAndGetAddressOf(),nullptr,context.ReleaseAndGetAddressOf())) || FAILED(device.As(&dxgi)) ||
+            FAILED(DCompositionCreateDevice3(dxgi.Get(),IID_PPV_ARGS(desk.ReleaseAndGetAddressOf()))) || FAILED(desk.As(&comp));
+        if (failed) { comp.Reset(); desk.Reset(); context.Reset(); device.Reset(); }
+        return !failed;
+    }
+};
+[[clang::no_destroy]] GlideDevice glideGpu;
+[[clang::no_destroy]] std::vector<std::unique_ptr<Glide>> glides;
+double glideDue=0;
+using MakePicture=HRESULT(WINAPI*)(HWND,HWND,DWORD,DWM_THUMBNAIL_PROPERTIES*,void*,void**,HTHUMBNAIL*);
+MakePicture PictureMaker() {
+    static auto make=(MakePicture)(void*)GetProcAddress(GetModuleHandleW(L"dwmapi.dll"),MAKEINTRESOURCEA(147));
+    return make;
+}
+bool SmoothMotion() { return S.smooth && !S.noMotion && !slide.outgoing && PictureMaker() && !glideGpu.failed; }
+Glide* GlideOn(HMONITOR mon) {
+    for (auto& g:glides) if (g->mon==mon) return g.get();
+    return nullptr;
+}
+bool GlideUp(HMONITOR mon) { return GlideOn(mon)!=nullptr; }
+bool PlatesUp(HMONITOR mon) { auto* g=GlideOn(mon); return g && g->plates; }
+GlidePiece* PieceOf(HWND h) {
+    for (auto& g:glides) for (auto& p:g->pieces) if (p.hwnd==h) return &p;
+    return nullptr;
+}
+// Where a window seems to be: the place of its picture while that moves.
+RECT ShownRect(Node* n) {
+    if (n->gliding) if (auto* p=PieceOf(n->hwnd)) return p->At(FrameNow());
+    return VisibleRect(n->hwnd);
+}
+void DropPieces(Glide& g) {
+    if (g.root) g.root->RemoveAllVisuals();
+    for (auto& p:g.pieces) {
+        if (p.thumb) DwmUnregisterThumbnail(p.thumb);
+        for (auto& o:p.olds) DwmUnregisterThumbnail(o.thumb);
+    }
+    for (auto t:g.desk) DwmUnregisterThumbnail(t);
+    g.pieces.clear();
+    g.desk.clear();
+}
+void CloseGlide(Glide& g) {
+    for (auto& p:g.pieces) if (Node* n=FindNode(p.hwnd); n && n->state==State::Tiling && !n->hiddenByWm && g_hwnd) {
+        const RECT at=VisibleRect(p.hwnd);
+        if (!EqualRect(&at,&n->rect)) SetTimer(g_hwnd,TIMER_RELAYOUT,30,nullptr);
+    }
+    for (auto& p:g.pieces) if (Node* n=FindNode(p.hwnd)) n->gliding=false;
+    if (g.host) DestroyWindow(g.host);
+    g.host=nullptr;
+    DropPieces(g);
+    g.target.Reset();
+    g.layer.Reset();
+    g.root.Reset();
+}
+void CommitGlides();
+void DropGlides() {
+    if (glides.empty()) return;
+    for (auto& g:glides) CloseGlide(*g);
+    glides.clear();
+    glideDue=0;
+    if (glideGpu.comp) CommitGlides();
+    UpdateBorders();
+}
+RECT PictureCrop(HWND h) {  // without the invisible borders of the frame
+    RECT outer{},frame=VisibleRect(h);
+    GetWindowRect(h,&outer);
+    return {frame.left-outer.left,frame.top-outer.top,frame.right-outer.left,frame.bottom-outer.top};
+}
+// How much of a window is to be seen, 0 to 255. Its picture does not know: the overlays of graphics drivers and chat
+// programs lie over the whole display, invisible, and their pictures are plain black.
+BYTE SeenAlpha(HWND h) {
+    BYTE alpha=255;
+    DWORD how=0;
+    COLORREF key=0;
+    if (!(GetWindowLongW(h,GWL_EXSTYLE)&WS_EX_LAYERED) || !GetLayeredWindowAttributes(h,&key,&alpha,&how)) return 255;
+    if (how&LWA_COLORKEY) return 0;  // parts of it are cut out, which a picture cannot show
+    return how&LWA_ALPHA?alpha:255;
+}
+bool TakePicture(HWND host,HWND source,const RECT& crop,ComPtr<IDCompositionVisual>& picture,HTHUMBNAIL& thumb) {
+    DWM_THUMBNAIL_PROPERTIES tell{};
+    tell.dwFlags=DWM_TNP_RECTDESTINATION|DWM_TNP_RECTSOURCE|DWM_TNP_VISIBLE|DWM_TNP_OPACITY|DWM_TNP_SOURCECLIENTAREAONLY|0x4000000;
+    // Without the thin line at its right and lower edge, which would be in the middle of a frame that is larger.
+    tell.rcDestination={0,0,std::max(1,RW(crop)-1),std::max(1,RH(crop)-1)};
+    tell.rcSource={crop.left,crop.top,crop.left+tell.rcDestination.right,crop.top+tell.rcDestination.bottom};
+    tell.opacity=std::max<BYTE>(1,SeenAlpha(source));
+    tell.fVisible=TRUE;
+    return SUCCEEDED(PictureMaker()(host,source,2,&tell,glideGpu.desk.Get(),(void**)picture.ReleaseAndGetAddressOf(),&thumb)) && picture;
+}
+void AddPlate(Glide& g,GlidePiece& p,int px,DWORD rgb) {
+    auto* c=glideGpu.comp.Get();
+    ComPtr<IDCompositionSurface> surface;
+    ComPtr<IDXGISurface> dx;
+    ComPtr<ID3D11Texture2D> tex;
+    ComPtr<IDCompositionVisual> plate,color;
+    ComPtr<IDCompositionScaleTransform> large;
+    POINT o{};
+    constexpr int n=8;
+    if (px<2 || FAILED(c->CreateSurface(n,n,DXGI_FORMAT_B8G8R8A8_UNORM,DXGI_ALPHA_MODE_IGNORE,&surface)) ||
+        FAILED(surface->BeginDraw(nullptr,IID_PPV_ARGS(dx.GetAddressOf()),&o))) return;
+    if (SUCCEEDED(dx.As(&tex))) {
+        std::vector<uint32_t> fill(n*n,0xff000000|rgb);
+        D3D11_BOX box{UINT(o.x),UINT(o.y),0,UINT(o.x+n),UINT(o.y+n),1};
+        glideGpu.context->UpdateSubresource(tex.Get(),0,&box,fill.data(),n*4,0);
+    }
+    tex.Reset();
+    dx.Reset();
+    if (FAILED(surface->EndDraw()) || FAILED(c->CreateVisual(&plate)) || FAILED(c->CreateVisual(&color)) || FAILED(c->CreateScaleTransform(&large)) ||
+        FAILED(c->CreateRectangleClip(&p.plateFrame))) return;
+    large->SetScaleX(1024.f);
+    large->SetScaleY(1024.f);
+    color->SetTransform(large.Get());
+    color->SetContent(surface.Get());
+    color->SetBitmapInterpolationMode(DCOMPOSITION_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+    auto* f=p.plateFrame.Get();
+    const float r=p.radius>0?p.radius+px-1:0;
+    f->SetLeft(0.f); f->SetTop(0.f);
+    f->SetTopLeftRadiusX(r); f->SetTopLeftRadiusY(r); f->SetTopRightRadiusX(r); f->SetTopRightRadiusY(r);
+    f->SetBottomLeftRadiusX(r); f->SetBottomLeftRadiusY(r); f->SetBottomRightRadiusX(r); f->SetBottomRightRadiusY(r);
+    plate->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
+    plate->AddVisual(color.Get(),TRUE,nullptr);
+    plate->SetClip(f);
+    if (FAILED(g.layer->AddVisual(plate.Get(),FALSE,nullptr))) return;
+    p.plate=plate;
+    p.rim=px-1;
+}
+void PlacePlate(Glide& g,GlidePiece& p,const RECT& at) {
+    if (!p.plate) return;
+    p.plateFrame->SetRight(float(RW(at)+2*p.rim));
+    p.plateFrame->SetBottom(float(RH(at)+2*p.rim));
+    p.plate->SetOffsetX(float(at.left-p.rim-g.area.left));
+    p.plate->SetOffsetY(float(at.top-p.rim-g.area.top));
+}
+bool MakePiece(Glide& g,HWND source,const RECT& crop,SIZE size,GlidePiece& p) {
+    auto* c=glideGpu.comp.Get();
+    p.crop=crop;
+    if (!TakePicture(g.host,source,crop,p.picture,p.thumb)) return false;
+    if (FAILED(c->CreateVisual(&p.visual)) || FAILED(p.visual->AddVisual(p.picture.Get(),TRUE,nullptr)) || FAILED(c->CreateRectangleClip(&p.frame))) return false;
+    auto* f=p.frame.Get();
+    f->SetLeft(0.f); f->SetTop(0.f); f->SetRight(float(size.cx)); f->SetBottom(float(size.cy));
+    if (const float r=p.radius; r>0) {
+        f->SetTopLeftRadiusX(r); f->SetTopLeftRadiusY(r); f->SetTopRightRadiusX(r); f->SetTopRightRadiusY(r);
+        f->SetBottomLeftRadiusX(r); f->SetBottomLeftRadiusY(r); f->SetBottomRightRadiusX(r); f->SetBottomRightRadiusY(r);
+        p.visual->SetBorderMode(DCOMPOSITION_BORDER_MODE_SOFT);
+    }
+    if (FAILED(p.visual->SetClip(f))) return false;
+    for (auto& ring:rings) if (ring.target==source && S.borderPx && ring.window && SeenAlpha(source)==255) AddPlate(g,p,ring.px,ring.color);
+    return SUCCEEDED(g.layer->AddVisual(p.visual.Get(),FALSE,nullptr));  // above the ones before
+}
+// Its window has another size by now. A picture like this cannot be changed: another one takes its place.
+std::vector<HTHUMBNAIL> oldPictures;  // until the next commit
+bool FollowWindow(Glide& g,GlidePiece& p) {
+    const double now=FrameNow();
+    bool told=false;
+    while (!p.olds.empty() && p.olds.front().until<=now) {
+        p.visual->RemoveVisual(p.olds.front().picture.Get());
+        oldPictures.push_back(p.olds.front().thumb);
+        p.olds.erase(p.olds.begin());
+        told=true;
+    }
+    RECT crop=PictureCrop(p.hwnd);
+    if (EqualRect(&crop,&p.crop) || IsRectEmpty(&crop)) return told;
+    ComPtr<IDCompositionVisual> picture;
+    HTHUMBNAIL thumb{};
+    if (!TakePicture(g.host,p.hwnd,crop,picture,thumb)) return told;
+    if (FAILED(p.visual->AddVisual(picture.Get(),TRUE,p.picture.Get()))) { DwmUnregisterThumbnail(thumb); return told; }
+    p.olds.push_back({p.picture,p.thumb,now+50});
+    p.picture=picture;
+    p.thumb=thumb;
+    p.crop=crop;
+    return true;
+}
+void CommitGlides() {
+    glideGpu.comp->Commit();
+    for (auto t:oldPictures) DwmUnregisterThumbnail(t);
+    oldPictures.clear();
+}
+// The screen as it is, at the place of a window, and beyond that what each row and column mostly consists of: the title bar
+// and the page go on, without letters. The window's rounded corners and its border would be in the middle: they are filled too.
+bool TakeStill(const RECT& at,SIZE most,float radius,ComPtr<IDCompositionSurface>& surface) {
+    const int w=RW(at),h=RH(at),W=std::clamp(int(most.cx),w,8192),H=std::clamp(int(most.cy),h,8192);
+    if (w<16 || h<16 || w>8192 || h>8192) return false;
+    HDC screen=GetDC(nullptr),dc=screen?CreateCompatibleDC(screen):nullptr;
+    BITMAPINFO info{};
+    info.bmiHeader={sizeof(BITMAPINFOHEADER),W,-H,1,32,BI_RGB};
+    uint32_t* px=nullptr;
+    HBITMAP bmp=dc?CreateDIBSection(dc,&info,DIB_RGB_COLORS,(void**)&px,nullptr,0):nullptr;
+    bool ok=false;
+    if (bmp) {
+        auto old=SelectObject(dc,bmp);
+        ok=BitBlt(dc,0,0,w,h,screen,at.left,at.top,SRCCOPY)!=FALSE;
+        GdiFlush();
+        SelectObject(dc,old);
+    }
+    if (ok) {
+        auto mostly=[](auto pixel,int from,int to,int step,uint32_t otherwise) {  // majority vote
+            uint32_t best=0;
+            int votes=0,all=0,with=0;
+            for (int i=from;i<to;i+=step) { const uint32_t c=pixel(i); if (!votes) best=c; votes+=c==best?1:-1; }
+            for (int i=from;i<to;i+=step) { all++; with+=pixel(i)==best; }
+            return with*5>=all*3?best:otherwise;  // letters and pictures: like the row before
+        };
+        uint32_t last=mostly([&](int i){return px[size_t(h/4+i/64*3%(h/2))*W+w/4+i%64*(w/2)/64];},0,64*64,1,0xff202020);
+        const int round=int(std::ceil(radius));
+        for (int y=0;y<h;y++) {
+            uint32_t* row=px+size_t(y)*W;
+            const uint32_t c=last=mostly([&](int x){return row[x];},w/2,w-round-2,3,last);
+            const int end=y<round || y>=h-round?std::max(2,round):2;
+            std::fill(row+w-end,row+W,c);
+            if (y>=h-round) std::fill_n(row,round,mostly([&](int x){return row[x];},round,w/2,3,c));
+        }
+        std::vector<uint32_t> below(W);
+        for (int x=0;x<W;x++) below[x]=mostly([&](int y){return px[size_t(y)*W+x];},h*3/4,h-round-2,3,last);
+        for (int y=h-2;y<H;y++) memcpy(px+size_t(y)*W,below.data(),size_t(W)*4);
+    }
+    ComPtr<IDXGISurface> dx;
+    ComPtr<ID3D11Texture2D> tex;
+    POINT offset{};
+    ok=ok && SUCCEEDED(glideGpu.comp->CreateSurface(W,H,DXGI_FORMAT_B8G8R8A8_UNORM,DXGI_ALPHA_MODE_IGNORE,surface.ReleaseAndGetAddressOf())) &&
+        SUCCEEDED(surface->BeginDraw(nullptr,IID_PPV_ARGS(dx.GetAddressOf()),&offset));
+    if (ok) {
+        if (SUCCEEDED(dx.As(&tex))) {
+            D3D11_BOX box{UINT(offset.x),UINT(offset.y),0,UINT(offset.x+W),UINT(offset.y+H),1};
+            glideGpu.context->UpdateSubresource(tex.Get(),0,&box,px,W*4,0);
+        } else ok=false;
+        tex.Reset();
+        dx.Reset();
+        ok=SUCCEEDED(surface->EndDraw()) && ok;
+    }
+    if (bmp) DeleteObject(bmp);
+    if (dc) DeleteDC(dc);
+    if (screen) ReleaseDC(nullptr,screen);
+    return ok;
+}
+void DropStill(GlidePiece& p) {
+    if (p.still) p.visual->RemoveVisual(p.still.Get());
+    p.still.Reset();
+    p.held=p.placed=p.sized=0;
+}
+bool WearStill(GlidePiece& p,IDCompositionSurface* surface) {
+    DropStill(p);
+    auto* c=glideGpu.comp.Get();
+    ComPtr<IDCompositionVisual> over,under;
+    if (FAILED(c->CreateVisual(&over)) || FAILED(c->CreateVisual(&under)) || FAILED(over->SetContent(surface)) || FAILED(under->SetContent(surface)) ||
+        FAILED(p.visual->AddVisual(over.Get(),FALSE,nullptr))) return false;
+    if (p.base) p.visual->RemoveVisual(p.base.Get());
+    p.base.Reset();
+    if (SUCCEEDED(p.visual->AddVisual(under.Get(),TRUE,nullptr))) p.base=under;  // below all others
+    p.still=over;
+    p.held=FrameNow();
+    return true;
+}
+bool Grows(HWND h,const RECT& to) {
+    const RECT now=VisibleRect(h);
+    return RW(to)>RW(now)+1 || RH(to)>RH(now)+1;
+}
+// The program has got its new size and has had the time to draw it: over to the live picture.
+bool TickStill(GlidePiece& p,double now) {
+    if (!p.still) return false;
+    if (!p.placed) return false;
+    Node* n=FindNode(p.hwnd);
+    if (!p.sized && ((RW(p.crop)==p.asked.cx && RH(p.crop)==p.asked.cy && (!n || n->answered)) || now-p.placed>450)) p.sized=now;
+    if (!p.sized || now-p.sized<70) return false;
+    DropStill(p);  // at once: two texts over each other cannot be read
+    p.stepped=now;
+    return true;
+}
+// Gives a window its size underneath the pictures.
+void PlaceUnder(GlidePiece& p,Node* n,const RECT& to) {
+    if (p.still) p.placed=FrameNow();
+    p.asked={RW(to),RH(to)};
+    PlaceNow(n->hwnd,to);
+    static ULONG_PTR asked=1u<<30;
+    n->probe=++asked;
+    n->answered=!SendMessageCallbackW(n->hwnd,WM_NULL,0,0,StepAnswered,n->probe);
+}
+bool PlacePiece(Glide& g,GlidePiece& p,const RECT& at) {  // without a curve: a drag
+    p.to=at;
+    PlacePlate(g,p,at);
+    p.frame->SetRight(float(RW(at)));
+    p.frame->SetBottom(float(RH(at)));
+    p.visual->SetOffsetX(float(at.left-g.area.left));
+    p.visual->SetOffsetY(float(at.top-g.area.top));
+    return true;
+}
+bool RunPiece(Glide& g,GlidePiece& p,double period) {
+    auto* c=glideGpu.comp.Get();
+    if (!p.moving) {
+        PlacePlate(g,p,p.to);
+        p.visual->SetOffsetX(float(p.to.left-g.area.left));
+        p.visual->SetOffsetY(float(p.to.top-g.area.top));
+        return true;
+    }
+    auto run=[&](float from,float to,int ms,ComPtr<IDCompositionAnimation>& a) {
+        return SUCCEEDED(c->CreateAnimation(&a)) && SmoothCurve(a.Get(),from,to,ms,period,p.curve);
+    };
+    const int ms=std::max(1,int(p.ms));
+    ComPtr<IDCompositionAnimation> x,y,w,h,alpha;
+    if (!p.opening) {
+        if (!run(float(p.from.left-g.area.left),float(p.to.left-g.area.left),ms,x) || !run(float(p.from.top-g.area.top),float(p.to.top-g.area.top),ms,y) ||
+            !run(float(RW(p.from)),float(RW(p.to)),ms,w) || !run(float(RH(p.from)),float(RH(p.to)),ms,h)) return false;
+        p.visual->SetOffsetX(x.Get());
+        p.visual->SetOffsetY(y.Get());
+        p.frame->SetRight(w.Get());
+        p.frame->SetBottom(h.Get());
+        if (const float d=float(p.rim); p.plate) {
+            ComPtr<IDCompositionAnimation> px,py,pw,ph;
+            if (!run(float(p.from.left-g.area.left)-d,float(p.to.left-g.area.left)-d,ms,px) || !run(float(p.from.top-g.area.top)-d,float(p.to.top-g.area.top)-d,ms,py) ||
+                !run(float(RW(p.from))+2*d,float(RW(p.to))+2*d,ms,pw) || !run(float(RH(p.from))+2*d,float(RH(p.to))+2*d,ms,ph)) return false;
+            p.plate->SetOffsetX(px.Get());
+            p.plate->SetOffsetY(py.Get());
+            p.plateFrame->SetRight(pw.Get());
+            p.plateFrame->SetBottom(ph.Get());
+        }
+        return true;
+    }
+    // One that opens grows as a whole. Its border comes when it is there.
+    if (p.plate) { g.layer->RemoveVisual(p.plate.Get()); p.plate.Reset(); }
+    ComPtr<IDCompositionScaleTransform> scale;
+    if (!run(float(p.from.left-g.area.left),float(p.to.left-g.area.left),ms,x) || !run(float(p.from.top-g.area.top),float(p.to.top-g.area.top),ms,y) ||
+        !run(float(RW(p.from))/std::max(1,RW(p.to)),1,ms,w) || !run(float(RH(p.from))/std::max(1,RH(p.to)),1,ms,h) ||
+        FAILED(c->CreateScaleTransform(&scale))) return false;
+    scale->SetScaleX(w.Get());
+    scale->SetScaleY(h.Get());
+    p.visual->SetTransform(scale.Get());
+    p.visual->SetOffsetX(x.Get());
+    p.visual->SetOffsetY(y.Get());
+    ComPtr<IDCompositionEffectGroup> effect;
+    if (p.opening && SUCCEEDED(c->CreateAnimation(&alpha)) && SmoothCurve(alpha.Get(),0,1,std::max(1,ms*6/10),period,ParseCurve(L"easeOut")) &&
+        SUCCEEDED(c->CreateEffectGroup(&effect))) {
+        effect->SetOpacity(alpha.Get());
+        p.visual->SetEffect(effect.Get());
+    }
+    return true;
+}
+// Everything on the display's work area as pictures, from the desktop up. The ones that move start from where they seem to be.
+void ForgetGlide(HMONITOR mon);
+bool ComposeGlide(Monitor* m,double now,bool live) {
+    if (!glideGpu.Init()) return false;
+    // Into fullscreen, or where the bar was, a window goes past the work area.
+    RECT area=m->work;
+    for (Node* n:g_wins) if (n->animStart && n->glide && n->ws && n->ws->mon==m) {
+        UnionRect(&area,&area,&n->animFrom);
+        UnionRect(&area,&area,&n->animTo);
+    }
+    if (S.borderPx) InflateRect(&area,MulDiv(S.borderPx,m->dpi,96),MulDiv(S.borderPx,m->dpi,96));
+    IntersectRect(&area,&area,&m->rc);
+    Glide* g=GlideOn(m->h);
+    if (RECT both{}; g && (!UnionRect(&both,&area,&g->area) || !EqualRect(&both,&g->area))) {
+        ForgetGlide(m->h);
+        g=nullptr;
+    }
+    if (!g) {
+        glides.push_back(std::make_unique<Glide>());
+        g=glides.back().get();
+        g->mon=m->h;
+        g->area=area;
+        g->host=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_NOREDIRECTIONBITMAP|WS_EX_TRANSPARENT|WS_EX_LAYERED,
+            L"STATIC",L"",WS_POPUP,g->area.left,g->area.top,RW(g->area),RH(g->area),nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+        if (!g->host || FAILED(glideGpu.comp->CreateTargetForHwnd(g->host,TRUE,&g->target)) ||
+            FAILED(glideGpu.comp->CreateVisual(&g->root)) || FAILED(g->target->SetRoot(g->root.Get()))) return false;
+        SetLayeredWindowAttributes(g->host,0,255,LWA_ALPHA);
+    }
+    g->live=live;
+    g->settled=g->over=0;
+    struct Seen { const RECT& area; std::vector<HWND> desk,windows; } seen{g->area,{},{}};
+    EnumWindows([](HWND h,LPARAM p) WINAPI -> BOOL {
+        auto& s=*(Seen*)p;
+        RECT r{},both{};
+        DWORD cloaked=0;
+        if (!IsWindowVisible(h) || IsIconic(h) || !GetWindowRect(h,&r) || !IntersectRect(&both,&r,&s.area)) return TRUE;
+        DwmGetWindowAttribute(h,DWMWA_CLOAKED,&cloaked,sizeof(cloaked));
+        if (cloaked) return TRUE;
+        wchar_t cls[64]{};
+        GetClassNameW(h,cls,64);
+        if (!wcscmp(cls,L"Progman") || !wcscmp(cls,L"WorkerW")) { s.desk.push_back(h); return TRUE; }
+        if (!wcscmp(cls,kBorderClass) || !wcscmp(cls,L"PebbleSizeCursor") || h==closeFx.host || std::any_of(glides.begin(),glides.end(),[h](auto& g){return g->host==h;})) return TRUE;
+        if (!SeenAlpha(h) && !FindNode(h)) return TRUE;
+        s.windows.push_back(h);
+        return TRUE;
+    },(LPARAM)&seen);
+    if (seen.desk.empty() || seen.windows.size()>40) return false;
+    // The old pictures go only after the new ones are up: nothing may flash.
+    auto oldLayer=g->layer;
+    auto oldDesk=std::move(g->desk);
+    auto oldPieces=std::move(g->pieces);
+    g->pieces.clear();
+    g->desk.clear();
+    auto* c=glideGpu.comp.Get();
+    ComPtr<IDCompositionEffectGroup> veil;
+    // Pictures need a frame or two before there is anything on them. Until then this layer is as good as invisible.
+    bool ok=SUCCEEDED(c->CreateVisual(g->layer.ReleaseAndGetAddressOf())) && SUCCEEDED(c->CreateEffectGroup(&veil)) && SUCCEEDED(veil->SetOpacity(.004f)) &&
+        SUCCEEDED(g->layer->SetEffect(veil.Get())) && SUCCEEDED(g->root->AddVisual(g->layer.Get(),FALSE,nullptr));
+    for (auto it=seen.desk.rbegin();ok && it!=seen.desk.rend();++it) {
+        RECT r{};
+        GetWindowRect(*it,&r);
+        RECT part=g->area;
+        OffsetRect(&part,-r.left,-r.top);
+        GlidePiece p;
+        ok=MakePiece(*g,*it,part,{RW(part),RH(part)},p) && ok;
+        if (p.thumb) g->desk.push_back(p.thumb);
+    }
+    const double period=Period(m);
+    const float radius=8.f*m->dpi/96;
+    for (auto it=seen.windows.rbegin();ok && it!=seen.windows.rend();++it) {
+        GlidePiece p;
+        p.hwnd=*it;
+        p.crop=PictureCrop(p.hwnd);
+        p.to=p.from=VisibleRect(p.hwnd);
+        Node* n=FindNode(p.hwnd);
+        if (n && n->animStart && n->glide && n->ws->mon==m) {
+            p.moving=true;
+            p.opening=n->opening && !n->gliding;
+            p.curve=n->animCurve;
+            p.from=n->animFrom;
+            p.to=n->animTo;
+            p.ms=n->animDuration;
+        }
+        if (IsRectEmpty(&p.to) || IsRectEmpty(&p.crop)) continue;
+        const bool square=IsZoomed(p.hwnd) || (n && n->state==State::Fullscreen) || !(GetWindowLongW(p.hwnd,GWL_STYLE)&WS_CAPTION);
+        p.radius=square?0:radius;
+        if (!MakePiece(*g,p.hwnd,p.crop,{RW(p.to),RH(p.to)},p)) {
+            if (p.thumb) DwmUnregisterThumbnail(p.thumb);
+            if (p.moving) ok=false;
+            continue;  // a window that lets nobody take its picture
+        }
+        g->pieces.push_back(std::move(p));
+    }
+    if (ok) for (size_t i=0;i<g->pieces.size();i++) {
+        auto& p=g->pieces[i];
+        Node* n=FindNode(p.hwnd);
+        if (!n || p.opening || !(live?n->state==State::Tiling:p.moving)) continue;
+        RECT at=VisibleRect(p.hwnd);
+        for (auto& o:oldPieces) if (o.hwnd==p.hwnd) at=o.At(FrameNow());
+        if (!live && !Grows(p.hwnd,p.to) && RW(at)<=RW(p.crop) && RH(at)<=RH(p.crop)) continue;  // the old one is large enough all the way
+        RECT in{};
+        if (!IntersectRect(&in,&at,&m->rc) || !EqualRect(&in,&at)) continue;
+        bool free=true;  // nothing lies on it
+        for (size_t k=i+1;k<g->pieces.size();k++) if (RECT both{}; IntersectRect(&both,&at,&g->pieces[k].from)) free=false;
+        ComPtr<IDCompositionSurface> surface;
+        const SIZE most=live?SIZE{RW(g->area),RH(g->area)}:SIZE{std::max(RW(at),RW(p.to)),std::max(RH(at),RH(p.to))};
+        if (!free || !TakeStill(at,most,p.radius,surface) || !WearStill(p,surface.Get())) continue;
+        if (live) DropStill(p);  // only what lies under the live picture
+    }
+    auto show=[&] {
+        SetWindowPos(g->host,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_SHOWWINDOW);
+        if (closeFx.host) SetWindowPos(closeFx.host,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
+        for (auto& ring:rings) ring.over=false;  // and the borders over the pictures
+        MonitorBorders(m->h);
+    };
+    if (ok) {
+        c->Commit();
+        show();
+        for (int i=0;i<2;i++) DwmFlush();
+        now=FrameNow();
+    }
+    // Now they start, from where the old ones are at this moment.
+    for (auto& p:g->pieces) {
+        if (!ok) break;
+        Node* n=FindNode(p.hwnd);
+        if (p.moving && n) {
+            p.start=now;
+            for (auto& o:oldPieces) if (o.hwnd==p.hwnd && o.moving) p.from=o.At(now);  // on its way already
+            if (n->gliding) p.ms=std::max(50.,n->animStart+n->animDuration-now);     // and still to the same place
+            n->animFrom=p.from;
+            n->animStart=now;
+            n->animDuration=p.ms;
+            n->gliding=true;
+        }
+        ok=RunPiece(*g,p,period);
+        if (live && n) n->gliding=true;
+    }
+    if (oldLayer) g->root->RemoveVisual(oldLayer.Get());
+    ok=ok && SUCCEEDED(g->layer->SetEffect((IDCompositionEffect*)nullptr)) && SUCCEEDED(c->Commit());
+    if (ok) {
+        DwmFlush();  // up before anything underneath moves
+        g->plates=true;
+        MonitorBorders(m->h);
+    } else c->Commit();
+    for (auto& p:oldPieces) {
+        if (p.thumb) DwmUnregisterThumbnail(p.thumb);
+        for (auto& o:p.olds) DwmUnregisterThumbnail(o.thumb);
+    }
+    for (auto t:oldDesk) DwmUnregisterThumbnail(t);
+    return ok;
+}
+void ForgetGlide(HMONITOR mon) {
+    for (auto it=glides.begin();it!=glides.end();++it) if ((*it)->mon==mon) { CloseGlide(**it); glides.erase(it); return; }
+}
+bool BuildGlides(double now) {
+    bool any=false;
+    for (auto& m:g_mons) {
+        std::vector<Node*> fresh;
+        for (Node* n:g_wins) if (n->animStart && n->glide && !n->gliding && n->ws && n->ws->mon==m.get()) fresh.push_back(n);
+        if (fresh.empty()) continue;
+        any=true;
+        if (ComposeGlide(m.get(),now,false)) {
+            for (Node* n:fresh) if (n->gliding) if (auto* p=PieceOf(n->hwnd); p && (p->opening || Grows(n->hwnd,n->animTo) || (RW(p->crop)==RW(p->to) && RH(p->crop)==RH(p->to)))) PlaceUnder(*p,n,n->animTo);
+            for (Node* n:fresh) if (!n->gliding) { n->animStart=0; n->glide=n->opening=false; PlaceNow(n->hwnd,n->animTo); }
+            continue;
+        }
+        ForgetGlide(m->h);
+        for (Node* n:g_wins) if (n->animStart && n->glide && n->ws->mon==m.get()) {
+            n->glide=n->gliding=false;
+            if (n->opening) { n->opening=false; n->animStart=0; PlaceNow(n->hwnd,n->animTo); }
+            else { n->animFrom=VisibleRect(n->hwnd); n->animNext=now; }
+        }
+    }
+    return any;
+}
+// A window that has taken its new size fills its picture again. When all of them have, the pictures can go.
+bool StepUnder(Glide& g,GlidePiece& p,double now);
+bool TickGlides(double now,bool finish) {
+    glideDue=0;
+    bool dropped=false,told=false;
+    for (auto it=glides.begin();it!=glides.end();) {
+        Glide& g=**it;
+        if (g.live && !finish) {
+            for (auto& p:g.pieces) if (IsWindow(p.hwnd)) { told|=FollowWindow(g,p); told|=TickStill(p,now); told|=StepUnder(g,p,now); }
+            glideDue=now+8;
+            ++it;
+            continue;
+        }
+        bool busy=false,there=true;
+        for (auto& p:g.pieces) {
+            Node* n=FindNode(p.hwnd);
+            busy|=n && n->animStart && n->gliding;
+            if (!IsWindow(p.hwnd)) continue;
+            told|=FollowWindow(g,p);
+            told|=TickStill(p,now);
+            if (g.last) {
+                told|=StepUnder(g,p,now);
+                const RECT at=VisibleRect(p.hwnd);
+                busy|=n && n->state==State::Tiling && !EqualRect(&at,&p.to) && now-g.last<900;
+            }
+            busy|=p.still!=nullptr && now-p.held<1200;
+            if (p.moving) { RECT at=VisibleRect(p.hwnd); there&=EqualRect(&at,&p.to)!=FALSE; }
+        }
+        MonitorBorders(g.mon);
+        const double period=1000./60;
+        if (!busy && !g.over) g.over=now;
+        if (!busy && there && !g.settled) g.settled=now;
+        if (finish || (g.over && ((g.settled && now-g.settled>2*period) || now-g.over>220))) {
+            g.plates=false;
+            MonitorBorders(g.mon);  // the real borders are there again before the pictures go
+            CloseGlide(g);
+            it=glides.erase(it);
+            dropped=true;
+            continue;
+        }
+        glideDue=now+(busy?8:period);
+        ++it;
+    }
+    if (told && !dropped) CommitGlides();
+    if (dropped) {
+        CommitGlides();
+        UpdateBorders();
+    }
+    return glideDue>0;
+}
+// While the mouse moves a divider the pictures follow it at once, the windows as fast as they can.
+void StartDragGlide(Node* n) {
+    if (!SmoothMotion() || !n || n->state!=State::Tiling || !n->ws->mon) return;
+    TickMotion(true);
+    if (!ComposeGlide(n->ws->mon,FrameNow(),true)) ForgetGlide(n->ws->mon->h);
+    else { movingFrames=true; glideDue=FrameNow(); }  // the pictures also follow windows that are late
+}
+// During a drag the windows follow in steps: a step begins when the last one has been drawn. The frames do not wait.
+bool StepUnder(Glide& g,GlidePiece& p,double now) {
+    Node* n=FindNode(p.hwnd);
+    if (!n || n->state!=State::Tiling || !IsWindow(p.hwnd)) return false;
+    if (p.still) {
+        if (!p.placed && now-p.held>=35) PlaceUnder(p,n,p.to);  // the old look is up by now
+        return false;
+    }
+    const RECT real=VisibleRect(p.hwnd);
+    if (EqualRect(&real,&p.to) || now-p.stepped<(n->answered?25:200)) return false;
+    p.stepped=now;
+    if (!Grows(p.hwnd,p.to)) { PlaceUnder(p,n,p.to); p.placed=0; return false; }
+    ComPtr<IDCompositionSurface> surface;
+    if (TakeStill(p.to,{RW(g.area),RH(g.area)},p.radius,surface) && WearStill(p,surface.Get())) return true;
+    PlaceUnder(p,n,p.to);
+    p.placed=0;
+    return false;
+}
+bool GlideDrag(Node* n,const RECT& r) {
+    if (!n->gliding || !n->ws->mon) return false;
+    Glide* g=GlideOn(n->ws->mon->h);
+    auto* p=g && g->live?PieceOf(n->hwnd):nullptr;
+    return p && PlacePiece(*g,*p,r);
+}
+void CommitDragGlide() {
+    for (auto& g:glides) if (g->live) {
+        MonitorBorders(g->mon);
+        CommitGlides();
+    }
+}
+void EndDragGlide() {  // the windows take their last size, then the pictures go like after an animation
+    for (auto& g:glides) if (g->live) {
+        g->live=false;
+        g->last=FrameNow();
+        for (auto& p:g->pieces) { p.moving=true; p.from=p.to; p.ms=0; }
+        movingFrames=true;
+        glideDue=FrameNow();
+    }
+}
+
 double skipSlideUntil=0;
 void EndSlide() {
     if (!slide.outgoing) return;
@@ -29317,6 +34681,7 @@ void TickSlide() {
 void ShowWsOn(Workspace* ws, Monitor* m, bool animate) {
     ClearClose();
     StopDrag(true);
+    if (!glides.empty()) TickMotion(true);
     EndSlide();
     if (!ws || !m) return;
     for(auto* n:g_wins) if(n->animStart && n->ws==m->active) n->animStart=0;
@@ -29363,12 +34728,7 @@ void CmdFocusWorkspace(Workspace* ws) {
     EndSlide();
     if (!ws) return;
     Workspace* cur = FocusedWs();
-    if (ws == cur && IsDisplayed(ws) && HasWindows(ws)) {
-        if (S.backAndForth && g_recentWs && g_recentWs != ws)
-            ws = g_recentWs;
-        else
-            return;
-    }
+    if (ws == cur && IsDisplayed(ws) && HasWindows(ws)) return;
     switching={ws,GetTickCount64()+S.slideMs+400};
     if (!IsDisplayed(ws)) {
         Monitor* t = ws->mon;
@@ -29567,6 +34927,11 @@ void InsertTiling(Workspace* ws, Node* n) {
             ref = f;
             break;
         }
+    if (ws->layout == Layout::Dwindle) {
+        DwindleInsert(ws, n, nullptr);
+        return;
+    }
+    if (ref && ws->layout == Layout::Grid && ws->root->children.size() == 2) ws->pairFirst = IndexOf(ws->root, ref) == 0;
     if (ref)
         InsertChild(ref->parent, n, IndexOf(ref->parent, ref) + 1);
     else
@@ -29574,9 +34939,22 @@ void InsertTiling(Workspace* ws, Node* n) {
     n->state = State::Tiling;
 }
 
+bool GridWide(Workspace* ws) { return !ws->mon || RW(ws->mon->work) >= RH(ws->mon->work); }
 void DetachTiling(Node* n) {
     if (!n->parent) return;
     Node* p = n->parent;
+    if (n->ws && n->ws->layout == Layout::Grid && p == n->ws->root && p->children.size() == 4) {
+        // The one beside it takes the whole side. The other two stay where they are.
+        const auto was = p->children;
+        const int i = (int)IndexOf(p, n);
+        const bool wide = GridWide(n->ws);
+        auto cell = [&](int side, int k) { return was[wide ? k * 2 + side : side * 2 + k]; };
+        const int side = wide ? i % 2 : i / 2, k = wide ? i / 2 : i % 2;
+        n->ws->pairFirst = side == 1;
+        Node* lone = cell(side, 1 - k);
+        if (side) p->children = {cell(0, 0), cell(0, 1), lone, n};
+        else p->children = {lone, cell(1, 0), cell(1, 1), n};
+    }
     RemoveChild(n);
     CollapseUp(p);
     Normalize(n->ws->root);
@@ -29589,6 +34967,35 @@ double TileDistance(RECT r, POINT pt) {
     return dx*dx+dy*dy;
 }
 
+// The third and the fourth window of a grid go to the side they are put on. The windows they do not meet stay in place.
+struct GridOrder { std::vector<Node*> windows; bool pairFirst = false; };  // nullptr: the new one
+bool GridPlan(Workspace* ws, POINT pt, GridOrder& out) {
+    const auto& L = ws->root->children;
+    if (ws->layout != Layout::Grid || !ws->mon || (L.size() != 2 && L.size() != 3)) return false;
+    const RECT r = ws->mon->work;
+    const bool wide = GridWide(ws);
+    const bool there = wide ? 2 * pt.x >= r.left + r.right : 2 * pt.y >= r.top + r.bottom;    // which side
+    const bool second = wide ? 2 * pt.y >= r.top + r.bottom : 2 * pt.x >= r.left + r.right;  // first or second place there
+    if (L.size() == 2) {
+        Node *mate = L[there], *lone = L[!there], *a = second ? mate : nullptr, *b = second ? nullptr : mate;
+        out.pairFirst = !there;
+        if (there) out.windows = {lone, a, b};
+        else out.windows = {a, b, lone};
+        return true;
+    }
+    Node* cell[2][2]{};
+    const int pair = ws->pairFirst ? 0 : 1, single = 1 - pair;
+    cell[pair][0] = L[ws->pairFirst ? 0 : 1];
+    cell[pair][1] = L[ws->pairFirst ? 1 : 2];
+    Node* lone = L[ws->pairFirst ? 2 : 0];
+    if (there == (single == 1)) cell[single][!second] = lone;
+    else {
+        cell[single][second] = std::exchange(cell[pair][second], nullptr);
+        cell[single][!second] = lone;
+    }
+    for (int i = 0; i < 4; i++) out.windows.push_back(wide ? cell[i % 2][i / 2] : cell[i / 2][i % 2]);
+    return true;
+}
 // Which slot of a preset layout a new window at this point gets.
 size_t SlotFor(Workspace* ws, POINT pt, RECT* place=nullptr) {
     // Predict the slots with one extra leaf. Hidden stand-ins never move HWNDs.
@@ -29598,6 +35005,8 @@ size_t SlotFor(Workspace* ws, POINT pt, RECT* place=nullptr) {
     preview.mon = ws->mon;
     preview.layout = ws->layout;
     preview.masterRatio = ws->masterRatio;
+    GridOrder plan;
+    if (GridPlan(ws, pt, plan)) preview.pairFirst = plan.pairFirst;
     std::vector<Node> slots(ws->root->children.size()+1);
     for (auto& leaf : slots) {
         leaf.ws = &preview;
@@ -29609,7 +35018,8 @@ size_t SlotFor(Workspace* ws, POINT pt, RECT* place=nullptr) {
     InflateRect(&bounds,-gap,-gap);
     LayoutAuto(&preview,bounds,MulDiv(S.innerGap,ws->mon->dpi,96));
     size_t best = 0;
-    for (size_t i=1;i<slots.size();++i)
+    if (!plan.windows.empty()) best = std::find(plan.windows.begin(),plan.windows.end(),nullptr)-plan.windows.begin();
+    else for (size_t i=1;i<slots.size();++i)
         if (TileDistance(slots[i].rect,pt) < TileDistance(slots[best].rect,pt))
             best = i;
     if (place) *place = slots[best].rect;
@@ -29622,8 +35032,19 @@ void InsertAtPointer(Workspace* ws, Node* n, POINT pt) {
         InsertChild(root,n,0);
         return;
     }
+    if (GridOrder plan; GridPlan(ws,pt,plan)) {
+        InsertChild(root,n,0);
+        std::replace(plan.windows.begin(),plan.windows.end(),(Node*)nullptr,n);
+        root->children = plan.windows;
+        ws->pairFirst = plan.pairFirst;
+        return;
+    }
     if (IsAutoLayout(ws)) {
         InsertChild(root,n,SlotFor(ws,pt));
+        return;
+    }
+    if (ws->layout == Layout::Dwindle) {
+        DwindleInsert(ws,n,&pt);
         return;
     }
     std::vector<Node*> leaves;
@@ -29667,6 +35088,17 @@ RECT PlaceAtPointer(Workspace* ws, POINT pt) {
     if (ws->root->children.empty()) return area;
     RECT r{};
     if (IsAutoLayout(ws)) { SlotFor(ws,pt,&r); return r; }
+    if (ws->layout == Layout::Dwindle) {
+        Node* ref = DwindleTarget(ws,nullptr);
+        if (!ref) return area;
+        r = ShareOf(ref,ws);
+        const bool wide = DwindleAxis(ws,ref) == Axis::H;
+        const bool after = !PtInRect(&r,pt) || (wide ? 2*pt.x >= r.left+r.right : 2*pt.y >= r.top+r.bottom);
+        const int half = ((wide ? RW(r) : RH(r))-inner)/2;
+        if (after) (wide ? r.left : r.top) = (wide ? r.right : r.bottom)-half;
+        else (wide ? r.right : r.bottom) = (wide ? r.left : r.top)+half;
+        return r;
+    }
     std::vector<Node*> leaves;
     CollectLeaves(ws->root,leaves);
     if (leaves.empty()) return area;
@@ -29720,6 +35152,20 @@ bool Restless(HWND h) {
     if(now-v.since>8000) v={0,now};
     return ++v.count>4;
 }
+// Steam and others draw their menus in ordinary windows without a frame. One that opens at the pointer is a menu: taken for
+// an app window it would be moved to the middle of the display.
+bool OpenedAsMenu(HWND h) {
+    if (GetWindowLongW(h,GWL_STYLE)&(WS_THICKFRAME|WS_SYSMENU) || (GetWindowLongW(h,GWL_STYLE)&WS_CAPTION)==WS_CAPTION) return false;
+    POINT pt{};
+    RECT r{};
+    if (!GetCursorPos(&pt) || !GetWindowRect(h,&r)) return false;
+    Monitor* m=MonFromPt(pt);
+    if (!m || RW(r)*5>RW(m->rc)*2 || RH(r)*10>RH(m->rc)*9) return false;
+    const int slack=MulDiv(28,m->dpi,96);
+    RECT around=r;
+    InflateRect(&around,slack,slack);
+    return PtInRect(&around,pt) && std::min({abs(pt.x-r.left),abs(pt.x-r.right),abs(pt.y-r.top),abs(pt.y-r.bottom)})<=slack;
+}
 bool TryManage(HWND h, bool startup, const POINT* launchPoint=nullptr) {
     if (g_paused || FindNode(h)) return false;
     if (std::find(g_ignored.begin(), g_ignored.end(), h) != g_ignored.end())
@@ -29728,6 +35174,10 @@ bool TryManage(HWND h, bool startup, const POINT* launchPoint=nullptr) {
     if (S.leaveGames && IsWindowVisible(h) && IsGameWindow(h)) return false;
     if (LeaveFullscreenAlone(h)) return false;
     if (!ShouldManage(h, forceFloat)) return false;
+    if (!startup && !launchPoint && OpenedAsMenu(h)) {
+        g_ignored.push_back(h);
+        return false;
+    }
     if (!startup && !launchPoint && !GetWindow(h,GW_OWNER) && !forceFloat) {
         QueueWindow(h,false);
         return false;
@@ -29800,6 +35250,7 @@ bool TryManage(HWND h, bool startup, const POINT* launchPoint=nullptr) {
     }
     n->visTick = GetTickCount();
     n->utilityDrag=elevated || (utility && exe!=L"windhawk");
+    n->elevated=elevated && !SelfElevated();
     n->fixedSize=fixedSize;
     n->centerOnOpen=centerOnOpen;
     n->centerOnRestore=centerOnOpen && IsIconic(h);
@@ -30132,7 +35583,7 @@ void MoveNodeToWs(Node* n, Workspace* dst, Dir edge, bool keepPos) {
             root->axis = AxisFor(dst->mon);
         Axis ea = (edge == Dir::Left || edge == Dir::Right) ? Axis::H
                                                             : Axis::V;
-        if (edge != Dir::None && root->axis == ea)
+        if (edge != Dir::None && root->axis == ea && dst->layout != Layout::Dwindle)
             InsertChild(root, n,
                         (edge == Dir::Right || edge == Dir::Down)
                             ? 0
@@ -30485,6 +35936,12 @@ void CmdTilingDirection(Node* n, int mode /* -1 toggle, 0 H, 1 V */) {
         ApplyLayout(ws, to);
         return;
     }
+    if (ws->layout == Layout::Dwindle) {  // turns the split this window is in
+        if (!n || n->state != State::Tiling || !n->parent) return;
+        n->parent->axis = mode < 0 ? Flip(n->parent->axis) : (mode == 0 ? Axis::H : Axis::V);
+        LayoutWs(ws);
+        return;
+    }
     if (ws->layout != Layout::Tree) return;
     if (!n || n->state != State::Tiling || !n->parent) {
         ws->root->axis = mode < 0 ? Flip(ws->root->axis)
@@ -30655,12 +36112,25 @@ void ReloadConfig() {
     StopDrag(true);
     EndSlide();
     for (auto* n:g_wins) n->preview.reset();
+    const std::wstring games = S.games;
     LoadSettings();
     for(auto& w:g_wss){
         auto layout=Layout(::SavedLayout(w->name));
         if(w->layout!=layout)ApplyLayout(w.get(),layout);
     }
     SyncWorkspaceLists();
+    if (!g_paused) {
+        // Apps that became games, or are no longer ones, in the settings.
+        if (S.games != games) {
+            std::vector<HWND> gone;
+            if (S.leaveGames) for (Node* n : g_wins) if (IsGameWindow(n->hwnd)) gone.push_back(n->hwnd);
+            for (HWND h : gone) {
+                if (Node* n = FindNode(h); n && n->hiddenByWm) ShowNode(n);
+                Unmanage(h);
+            }
+            EnumWindows([](HWND h, LPARAM) WINAPI -> BOOL { if (IsWindowVisible(h) && !FindNode(h)) TryManage(h, false); return TRUE; }, 0);
+        }
+    }
     if (g_hwnd) {
         KillTimer(g_hwnd, TIMER_FFC);
         if (S.focusFollowsCursor) SetTimer(g_hwnd, TIMER_FFC, 100, nullptr);
@@ -30746,8 +36216,9 @@ void RestoreScratch() {
         if(sibling && sibling!=n && sibling->ws==dst && sibling->parent &&
            sibling->state==State::Tiling && dst->layout==pad.layout) {
             Node* p=sibling->parent;
-            if(dst->layout==Layout::Tree && p->axis!=pad.axis) {
+            if((dst->layout==Layout::Tree && p->axis!=pad.axis) || (dst->layout==Layout::Dwindle && p->children.size()>1)) {
                 Node* pair=NewSplit(pad.axis);
+                pair->pair=dst->layout==Layout::Dwindle;
                 pair->size=sibling->size;
                 pair->parent=p;
                 p->children[IndexOf(p,sibling)]=pair;
@@ -30969,7 +36440,7 @@ void ExecOne(const std::wstring& raw, Node* subj) {
             if (Lower(a) == L"--name" && t.size() > 2) a = t[2];
             to = ParseLayout(a);
         } else {
-            to = (Layout)(((int)ws->layout + 1) % 7);
+            to = (Layout)(((int)ws->layout + 1) % 8);
         }
         ApplyLayout(ws, to);
         ::StoreLayout(ws->name,int(to));
@@ -31203,6 +36674,7 @@ void InitWorld() {
 // ============================================================================
 
 void OnForeground(HWND h) {
+    if (h != frontSoon.hwnd) frontSoon.hwnd = nullptr;
     Node* n = FindNode(h);
     if (!n && TryManage(h, false)) n = FindNode(h);
     if (n && !n->hiddenByWm && IsDisplayed(n->ws)) {
@@ -31370,6 +36842,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND h, LONG idObj,
         case EVENT_SYSTEM_MOVESIZESTART:
             if (auto* moving=FindNode(h)) {
                 moving->checkCenterAt=0;
+                if (!glides.empty()) TickMotion(true);
                 if (auto* moving=FindNode(h)) moving->animStart=0;
                 g_msHwnd = h;
                 nativeLast = g_msStart = VisibleRect(h);
@@ -31459,6 +36932,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND h, LONG idObj,
         }
         case EVENT_OBJECT_LOCATIONCHANGE: {
             Node* n = FindNode(h);
+            if (n) MoveRing(h);
             if (!n && GetForegroundWindow()==h && !IsShellWnd(h))
                 TryManage(h,false);
             if (!n || n->hiddenByWm || n->state == State::Minimized) break;
@@ -31621,6 +37095,7 @@ void RunProgram(std::wstring v) {
 struct KeyEntry { DWORD vk; UINT mods; int index; bool focus, repeatOnce, panel, pause; };
 std::mutex g_keyLock;                          // g_keyTable, pendingFocus, lastWasFocus
 std::vector<KeyEntry> g_keyTable;
+Combo g_dragKeys[2]{};                         // g_keyLock as well
 bool FloatingModeAction(const std::wstring& a) {
     static const std::set<std::wstring> keep = {
         L"focus-workspace", L"move-to-workspace", L"send-to-workspace", L"next-workspace", L"prev-workspace",
@@ -31643,6 +37118,7 @@ void RebuildKeyTable() {
                      b.action == L"windowsland-panel", b.action == L"toggle-pause" || b.action == L"open-app"});
     }
     std::lock_guard<std::mutex> l(g_keyLock);
+    std::copy(S.dragKeys, S.dragKeys + 2, g_dragKeys);
     g_keyTable = std::move(t);
 }
 
@@ -31653,6 +37129,49 @@ std::vector<WorkspaceRequest> pendingFocus;
 bool lastWasFocus=false;
 DWORD panelHeld=0;
 std::vector<std::pair<DWORD, DWORD>> keyHeld;  // swallowed keys still down, with the time of their last key-down
+// The keys that act as Win + a mouse button. Down is button down, up is button up; both hooks run on this thread.
+extern std::atomic<bool> hkDrag, keyDrag;
+enum class Grab { None, Used, Begun };
+Grab GrabAt(POINT pt, bool resize, bool byKey);
+void LetGoAt(POINT pt);
+DWORD dragKey = 0, dragKeyAt = 0;  // the key that is down, and its last key-down
+bool DragKeyEvent(const KBDLLHOOKSTRUCT& k, bool down) {
+    const DWORD vk = k.vkCode;
+    POINT pt{};
+    if (dragKey == vk) {
+        // It repeats, also after Win was let go. After a longer gap it is a new press: its release went to another desktop.
+        const bool repeats = down && k.time - dragKeyAt < 1300;
+        dragKeyAt = k.time;
+        if (repeats) return true;
+        dragKey = 0;
+        if (keyDrag.exchange(false)) {
+            GetCursorPos(&pt);
+            LetGoAt(pt);
+        }
+        if (!down) return true;
+    }
+    if (!down || g_paused || IsModifierVk(vk)) return false;
+    const UINT mods = CurMods();
+    int which = -1;
+    {
+        std::lock_guard<std::mutex> l(g_keyLock);
+        for (int i = 0; i < 2; i++) if (g_dragKeys[i].vk == vk && g_dragKeys[i].mods == mods) which = i;
+    }
+    if (which < 0) return false;
+    // Taken in any case, also over the desktop: a key that is sometimes Windows' own would surprise.
+    if (mods & KM_WIN) NoteWinUse();
+    if (mods & (KM_ALT | KM_WIN)) SendMaskKey();
+    if (dragKey) {  // the other one is still down
+        auto held = std::find_if(keyHeld.begin(), keyHeld.end(), [vk](auto& p) { return p.first == vk; });
+        if (held == keyHeld.end()) keyHeld.push_back({vk, k.time});
+        return true;
+    }
+    dragKey = vk;
+    dragKeyAt = k.time;
+    GetCursorPos(&pt);
+    if (!hkDrag && GrabAt(pt, which == 1, true) == Grab::Begun) keyDrag = true;
+    return true;
+}
 LRESULT CALLBACK KbProc(int code, WPARAM wp, LPARAM lp) {
     if (code == HC_ACTION) {
         auto* k = reinterpret_cast<KBDLLHOOKSTRUCT*>(lp);
@@ -31660,6 +37179,7 @@ LRESULT CALLBACK KbProc(int code, WPARAM wp, LPARAM lp) {
         if (g_altOpen) return CallNextHookEx(nullptr, code, wp, lp);  // the keys are the switcher's now
         if (!(k->flags & LLKHF_INJECTED)) {
             DWORD vk = k->vkCode;
+            if (DragKeyEvent(*k, wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN)) return 1;
             auto held = std::find_if(keyHeld.begin(), keyHeld.end(), [vk](auto& p) { return p.first == vk; });
             if (wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN) {
                 if ((vk == VK_LWIN || vk == VK_RWIN) && !(GetAsyncKeyState(vk) & 0x8000))
@@ -31756,7 +37276,13 @@ void StopKbThread() {
 // Focus follows cursor
 // ============================================================================
 
+// Only a pointer that moves changes the focus. A window that just opened, or was chosen with Alt+Tab, keeps it while the
+// pointer rests, and for a moment longer: a hand on the mouse is never quite still.
 void FfcTick() {
+    static HWND front = nullptr, asked = nullptr;
+    static POINT from{};
+    static ULONGLONG since = 0;
+    static bool given = false;  // the front window was not chosen with the pointer
     if (g_paused || slide.outgoing || !S.focusFollowsCursor || NativeFullscreen(GetForegroundWindow())) return;
     if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) |
          GetAsyncKeyState(VK_MBUTTON)) &
@@ -31764,14 +37290,28 @@ void FfcTick() {
         return;
     POINT pt;
     GetCursorPos(&pt);
+    HWND fg = GetForegroundWindow();
+    if (fg != front) {
+        front = fg;
+        from = pt;
+        since = GetTickCount64();
+        given = fg != asked;
+    }
+    if (abs(pt.x - from.x) + abs(pt.y - from.y) < (given ? 24 : 1) || (given && GetTickCount64() - since < 400)) return;
     HWND h = WindowFromPoint(pt);
     if (!h) return;
     h = GetAncestor(h, GA_ROOT);
     Node* n = FindNode(h);
     if (!n || n->hiddenByWm || !IsDisplayed(n->ws)) return;
-    HWND fg = GetForegroundWindow();
-    if (fg == h || !FindNode(fg)) return;
+    if (fg == h) { given = false; from = pt; return; }
+    // Only from a window of ours or the desktop: menus, dialogs and panels keep the focus. A program running as administrator
+    // gets it with a click only. While it has it Windows sends no keys here, and nothing but a click takes it away again.
+    if (n->elevated || (!FindNode(fg) && fg != GetShellWindow() && ClassOf(fg) != L"WorkerW")) return;
+    asked = front = h;
+    from = pt;
+    given = false;
     ForceForeground(h);
+    KeepFloatsAbove();
 }
 
 // ============================================================================
@@ -31835,69 +37375,6 @@ void DragDivider(Node* n, bool vertical, bool nearEdge, int delta) {
 }
 
 constexpr UINT_PTR TIMER_BADGE = 6;
-constexpr wchar_t badgeClass[] = L"WindhawkGlazeWorkspaceBadge";
-struct Badge {
-    HWND window{};
-    std::wstring text;
-    int dpi{}, width{};
-} badges[2];
-
-LRESULT CALLBACK BadgeProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == WM_NCHITTEST) return HTTRANSPARENT;
-    if (msg != WM_PAINT) return DefWindowProcW(h,msg,wp,lp);
-    PAINTSTRUCT paint{};
-    HDC dc = BeginPaint(h,&paint);
-    RECT box{};
-    GetClientRect(h,&box);
-    HBRUSH bg = CreateSolidBrush(RGB(0,77,157));
-    FillRect(dc,&box,bg);
-    DeleteObject(bg);
-    auto* b = reinterpret_cast<Badge*>(GetWindowLongPtrW(h,GWLP_USERDATA));
-    if (b) {
-        HFONT font = CreateFontW(-MulDiv(17,b->dpi,96),0,0,0,FW_SEMIBOLD,
-            FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI Symbol");
-        auto old = SelectObject(dc,font);
-        SetBkMode(dc,TRANSPARENT);
-        int x = MulDiv(12,b->dpi,96);
-        bool active = false;
-        for (wchar_t ch : b->text) {
-            if (ch == 1 || ch == 2) { active = ch == 1; continue; }
-            SetTextColor(dc,active ? RGB(255,255,255) : RGB(235,245,255));
-            SIZE size{};
-            GetTextExtentPoint32W(dc,&ch,1,&size);
-            TextOutW(dc,x,(box.bottom-size.cy)/2,&ch,1);
-            x += size.cx;
-        }
-        SelectObject(dc,old);
-        DeleteObject(font);
-    }
-    EndPaint(h,&paint);
-    return 0;
-}
-
-std::wstring BadgeText(Monitor* m) {
-    std::wstring result;
-    int count = 0;
-    for (auto& item : g_wss) {
-        Workspace* w = item.get();
-        Monitor* owner = w->mon;
-        if (!owner && w->bind >= 0 && w->bind < (int)g_mons.size())
-            owner = g_mons[w->bind].get();
-        if (!owner) owner = g_mons.front().get();
-        if (owner != m) continue;
-        if (count++) result += L"   ";
-        if (m->active == w) {
-            result += L"\1";
-            if (w->name.size() == 1 && w->name[0] >= L'1' && w->name[0] <= L'9')
-                result += wchar_t(0x2780 + w->name[0] - L'1');
-            else
-                result += L"(" + w->name + L")";
-            result += L"\2";
-        } else result += w->name;
-    }
-    return result;
-}
-
 void CheckTileBounds() {
     if(g_msHwnd || g_paused || slide.outgoing || movingFrames)return;
     for(auto* n:g_wins) {
@@ -31932,76 +37409,6 @@ void CheckTileBounds() {
         n->misses=0;LayoutWs(n->ws);break;
     }
 }
-void UpdateBadges() {
-    HWND bars[2]{};
-    HWND fg=GetForegroundWindow();
-    HMONITOR game=NativeFullscreen(fg)?MonitorFromWindow(fg,MONITOR_DEFAULTTONULL):nullptr;
-    for (auto cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
-        HWND bar = nullptr;
-        while ((bar = FindWindowExW(nullptr,bar,cls,nullptr))) {
-            if (!IsWindowVisible(bar)) continue;
-            RECT r{};
-            if (!GetWindowRect(bar,&r)) continue;
-            for (int i=0; i<2 && i<(int)g_mons.size(); ++i) {
-                RECT visible{};
-                if (IntersectRect(&visible,&r,&g_mons[i]->rc) &&
-                    RH(visible) >= 20 && RW(visible) >= 40) bars[i] = bar;
-            }
-        }
-    }
-    for (int i=0;i<2;++i) {
-        auto& b = badges[i];
-        RECT r{};
-        if (dotsHeight || !S.badge || g_exited || !bars[i] || g_mons[i]->h==game || !GetWindowRect(bars[i],&r)) {
-            if (b.window && IsWindowVisible(b.window)) ShowWindow(b.window,SW_HIDE);
-            continue;
-        }
-        Monitor* m = g_mons[i].get();
-        if (!b.window) {
-            b.window = CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|
-                WS_EX_LAYERED|WS_EX_TRANSPARENT,badgeClass,L"",WS_POPUP,
-                0,0,0,0,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
-            if (!b.window) continue;
-            SetWindowLongPtrW(b.window,GWLP_USERDATA,(LONG_PTR)&b);
-            SetLayeredWindowAttributes(b.window,0,174,LWA_ALPHA);
-        }
-        auto label = BadgeText(m);
-        bool change = label != b.text || b.dpi != (int)m->dpi;
-        b.text = label;
-        b.dpi = m->dpi;
-        int height = std::min(RH(r),MulDiv(34,b.dpi,96));
-        if (change) {
-        int width = MulDiv(24,b.dpi,96);
-        HDC dc = GetDC(b.window);
-        HFONT f = CreateFontW(-MulDiv(17,b.dpi,96),0,0,0,FW_SEMIBOLD,
-            FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI Symbol");
-        auto old = SelectObject(dc,f);
-        for (wchar_t ch : label) if (ch > 2) {
-            SIZE size{};
-            GetTextExtentPoint32W(dc,&ch,1,&size);
-            width += size.cx;
-        }
-        SelectObject(dc,old);
-        DeleteObject(f);
-        ReleaseDC(b.window,dc);
-        b.width = width;
-        }
-        int width = std::min(b.width,RW(r));
-        int x = r.left + std::clamp(S.badgeX[i],0,RW(r)-width);
-        int y = r.top + std::clamp(S.badgeY[i],0,RH(r)-height);
-        RECT prev{};
-        GetWindowRect(b.window,&prev);
-        if (change || !IsWindowVisible(b.window) || prev.left != x || prev.top != y ||
-            RW(prev) != width || RH(prev) != height) {
-            SetWindowPos(b.window,HWND_TOPMOST,x,y,width,height,SWP_NOACTIVATE|SWP_SHOWWINDOW);
-            int corner = MulDiv(19,b.dpi,96);
-            HRGN region = CreateRoundRectRgn(0,0,width+1,height+1,corner,corner);
-            if (region && !SetWindowRgn(b.window,region,TRUE)) DeleteObject(region);
-            InvalidateRect(b.window,nullptr,FALSE);
-        }
-    }
-}
-
 constexpr UINT WM_DRAG_FRAME = WM_APP + 83;
 struct Reflow {
     HWND hwnd;
@@ -32021,8 +37428,10 @@ struct MouseDrag {
     RECT hintRect{};
     bool swapHint{},reflowDone{};
     Grip grip;
+    ULONGLONG keysLookedAt = 0;  // see WatchKeyDrag
 } drag;
 HWND DraggedWindow() { return drag.hwnd; }
+bool Dragging() { return drag.hwnd || g_msHwnd || slide.outgoing; }
 
 // Build a temporary tree without the held leaf. Never detach the original:
 // ratios, grid dividers and nested splits survive a cancelled drop.
@@ -32059,6 +37468,7 @@ void BeginLift(Node* n) {
     Workspace scratch;
     scratch.layout=n->ws->layout;
     scratch.masterRatio=n->ws->masterRatio;
+    scratch.pairFirst=n->ws->pairFirst;
     scratch.mon=n->ws->mon;
     std::vector<std::unique_ptr<Node>> nodes;
     scratch.root=CopyForLift(n->ws->root,n,scratch,nodes);
@@ -32242,7 +37652,7 @@ DropPlan PlanDrop(Node* held,POINT pt) {
         return plan;
     }
     plan.zone=plan.target->rect;
-    const bool fixed=dst->layout!=Layout::Tree;
+    const bool fixed=!Nested(dst->layout);
     if(fixed && local) return plan;
     double x=(2.*pt.x-tile.left-tile.right)/RW(tile);
     double y=(2.*pt.y-tile.top-tile.bottom)/RH(tile);
@@ -32305,9 +37715,17 @@ void CommitDrop(Node* n,DropPlan plan) {
         Node* p=t->parent;
         bool horizontal=plan.edge==Dir::Left || plan.edge==Dir::Right;
         bool first=plan.edge==Dir::Left || plan.edge==Dir::Up;
-        if(dst->layout!=Layout::Tree) InsertChild(p,n,IndexOf(p,t)+(first?0:1));
+        GridOrder grid;
+        POINT middle{(plan.zone.left+plan.zone.right)/2,(plan.zone.top+plan.zone.bottom)/2};
+        if(src!=dst && GridPlan(dst,middle,grid)) {
+            InsertChild(dst->root,n,0);
+            std::replace(grid.windows.begin(),grid.windows.end(),(Node*)nullptr,n);
+            dst->root->children=grid.windows;
+            dst->pairFirst=grid.pairFirst;
+        } else if(!Nested(dst->layout)) InsertChild(p,n,IndexOf(p,t)+(first?0:1));
         else {
             Node* pair=NewSplit(horizontal?Axis::H:Axis::V);
+            pair->pair=dst->layout==Layout::Dwindle;
             pair->size=t->size;
             pair->parent=p;
             p->children[IndexOf(p,t)]=pair;
@@ -32370,6 +37788,7 @@ void ShowSizeCursor(Grip g) {
 
 void StopDrag(bool restore) {
     HideSizeCursor();
+    EndDragGlide();
     if (drag.hint) ShowDrop({});
     if (!drag.hwnd) return;
     dragDue=0;
@@ -32390,11 +37809,13 @@ void StopDrag(bool restore) {
 // The mouse hook runs on its own thread (with the keyboard hook's, see KbThread): a low-level mouse hook holds back
 // every pointer move until it returns, so on the window manager's thread any busy moment (a slide sampling the
 // screen) stuttered the whole pointer. The hook decides only from a copy of the window list and posts the work.
-struct NodeSnap { HWND hwnd; bool floating, tiling, soleTile, utility, eligible, fixedFloat; };
+struct NodeSnap { HWND hwnd; bool floating, tiling, soleTile, utility, eligible, fixedFloat, elevated; };
 std::mutex g_snapLock;
 std::vector<NodeSnap> g_snap;
 std::atomic<bool> hkDrag{false}, hkResize{false}, skipSoloRelease{false};
-constexpr UINT WM_DRAG_BEGIN = WM_APP + 87, WM_DRAG_END = WM_APP + 88, WM_CORNER_CLICK = WM_APP + 89;
+std::atomic<bool> keyDrag{false};  // that drag is held by a key, not by a button
+constexpr UINT WM_DRAG_BEGIN = WM_APP + 87, WM_DRAG_END = WM_APP + 88, WM_CORNER_CLICK = WM_APP + 89, WM_WHEEL_WS = WM_APP + 90, WM_POINTER_MOVED = WM_APP + 91;
+std::atomic<bool> pointerMoved{false};  // told once until it is looked at
 void RebuildSnapshot() {
     std::vector<NodeSnap> s;
     s.reserve(g_wins.size());
@@ -32403,10 +37824,56 @@ void RebuildSnapshot() {
         s.push_back({n->hwnd, floating, tiling,
                      tiling && n->parent == n->ws->root && n->parent->children.size() == 1, n->utilityDrag,
                      !n->hiddenByWm && IsDisplayed(n->ws) && (floating || tiling || n->maximized),
-                     n->fixedSize && floating});
+                     n->fixedSize && floating, n->elevated});
     }
     std::lock_guard<std::mutex> l(g_snapLock);
     g_snap = std::move(s);
+}
+
+// Win + button, or a key in its place, went down here.
+Grab GrabAt(POINT pt, bool resize, bool byKey) {
+    HWND h = GetAncestor(WindowFromPoint(pt), GA_ROOT);
+    NodeSnap n{};
+    bool found = false;
+    {
+        std::lock_guard<std::mutex> l(g_snapLock);
+        for (auto& s : g_snap) if (s.hwnd == h) { n = s; found = true; break; }
+    }
+    if (!found || n.elevated) return Grab::None;
+    if (resize && n.soleTile) return Grab::Used;
+    // Elevated windows cannot be moved from explorer and no helper process is started.
+    if (!resize && n.utility) return Grab::None;
+    if (!n.eligible || (resize && (n.fixedFloat || (n.floating && IsZoomed(h))))) return Grab::None;
+    hkResize = resize;
+    keyDrag = byKey;
+    hkDrag = true;
+    PostMessageW(g_hwnd, WM_DRAG_BEGIN, (WPARAM)h, MAKELPARAM((short)pt.x, (short)pt.y));
+    return Grab::Begun;
+}
+void LetGoAt(POINT pt) {
+    if (hkDrag.exchange(false)) PostMessageW(g_hwnd, WM_DRAG_END, 0, MAKELPARAM((short)pt.x, (short)pt.y));
+}
+// A key's release never comes when the lock screen, a permission prompt or a program running as administrator took the
+// keyboard meanwhile. With any other window in front it does.
+bool KeysLost() {
+    HDESK input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    if (!input) return true;
+    CloseDesktop(input);
+    const HWND front = GetForegroundWindow();
+    if (!front) return false;
+    BOOL elevated = FALSE;
+    const std::wstring name = Lower(ProcName(front, nullptr, &elevated));
+    return name.empty() || name == L"lockapp.exe" || (elevated && !SelfElevated());
+}
+void WatchKeyDrag() {
+    if (!keyDrag || !drag.hwnd || drag.ending) return;
+    const ULONGLONG now = GetTickCount64();
+    if (now < drag.keysLookedAt + 250) return;
+    drag.keysLookedAt = now;
+    if (!KeysLost() || !keyDrag.exchange(false)) return;
+    POINT pt = drag.pt;
+    GetCursorPos(&pt);
+    LetGoAt(pt);
 }
 
 LRESULT CALLBACK MouseProc(int code, WPARAM msg, LPARAM lp) {
@@ -32420,37 +37887,43 @@ LRESULT CALLBACK MouseProc(int code, WPARAM msg, LPARAM lp) {
     }
     if (msg==WM_RBUTTONDOWN) skipSoloRelease=false;
     if (hkDrag && (msg==WM_LBUTTONDOWN || msg==WM_RBUTTONDOWN || msg==WM_MBUTTONDOWN)) {  // its release was missed
-        hkDrag = false;
-        PostMessageW(g_hwnd, WM_DRAG_END, 0, MAKELPARAM((short)e->pt.x, (short)e->pt.y));
+        keyDrag = false;
+        LetGoAt(e->pt);
     }
-    if (hkDrag && msg == (hkResize ? WM_RBUTTONUP : WM_LBUTTONUP)) {
+    if (hkDrag && !keyDrag && msg == (hkResize ? WM_RBUTTONUP : WM_LBUTTONUP)) {
         hkDrag = false;
         maskDragWin();
         PostMessageW(g_hwnd, WM_DRAG_END, 0, MAKELPARAM((short)e->pt.x, (short)e->pt.y));
         return 1;
     }
+    if (msg == WM_MOUSEMOVE) {
+        static DWORD told = 0;
+        if (S.focusFollowsCursor && !hkDrag && !g_paused && e->time - told >= 8 && !pointerMoved.exchange(true)) {
+            told = e->time;
+            PostMessageW(g_hwnd, WM_POINTER_MOVED, 0, 0);
+        }
+        return CallNextHookEx(nullptr,code,msg,lp);
+    }
+    if (msg == WM_MOUSEWHEEL && S.wheel && !g_paused && !hkDrag && !(e->flags & LLMHF_INJECTED) && CurMods() == KM_WIN) {
+        // Fine wheels and touchpads send parts of a notch.
+        static int turned = 0;
+        static DWORD last = 0;
+        const int step = (short)HIWORD(e->mouseData);
+        if (e->time - last > 400 || (turned < 0) != (step < 0)) turned = 0;
+        last = e->time;
+        turned += step;
+        if (int notches = turned / WHEEL_DELTA) {
+            turned %= WHEEL_DELTA;
+            maskDragWin();
+            PostMessageW(g_hwnd, WM_WHEEL_WS, (WPARAM)-notches, MAKELPARAM((short)e->pt.x, (short)e->pt.y));
+        }
+        return 1;
+    }
     if (!g_paused && !hkDrag && !(e->flags & LLMHF_INJECTED) &&
         ((msg == WM_LBUTTONDOWN && S.mouseMove) || (msg == WM_RBUTTONDOWN && S.mouseResize)) && CurMods() == KM_WIN) {
-        HWND h = GetAncestor(WindowFromPoint(e->pt), GA_ROOT);
-        NodeSnap n{};
-        bool found = false;
-        {
-            std::lock_guard<std::mutex> l(g_snapLock);
-            for (auto& s : g_snap) if (s.hwnd == h) { n = s; found = true; break; }
-        }
-        if (!found) return CallNextHookEx(nullptr,code,msg,lp);
-        if (msg==WM_RBUTTONDOWN && n.soleTile) {
-            skipSoloRelease=true;
+        if (Grab got = GrabAt(e->pt, msg == WM_RBUTTONDOWN, false); got != Grab::None) {
+            if (got == Grab::Used) skipSoloRelease = true;  // a tile on its own: nothing to resize
             maskDragWin();
-            return 1;
-        }
-        // Elevated windows cannot be moved from explorer and no helper process is started.
-        if (msg==WM_LBUTTONDOWN && n.utility) return CallNextHookEx(nullptr,code,msg,lp);
-        if (n.eligible && !(msg==WM_RBUTTONDOWN && (n.fixedFloat || (n.floating && IsZoomed(h))))) {
-            hkResize = msg == WM_RBUTTONDOWN;
-            hkDrag = true;
-            maskDragWin();
-            PostMessageW(g_hwnd, WM_DRAG_BEGIN, (WPARAM)h, MAKELPARAM((short)e->pt.x, (short)e->pt.y));
             return 1;
         }
     }
@@ -32492,9 +37965,26 @@ void OnCornerClick(POINT pt) {
     }
 }
 
+// Win + wheel, like the wheel on the bar's workspaces: down is the next one of the display under the pointer, without
+// going round.
+void WheelWorkspace(int by, POINT pt) {
+    Monitor* m = MonFromPt(pt);
+    if (!m || !by || g_paused || drag.hwnd || g_msHwnd) return;
+    std::vector<Workspace*> list;
+    int at = 0;
+    for (auto& w : g_wss) {
+        if (w->mon ? w->mon != m : (w->bind < 0 || w->bind >= (int)g_mons.size() || g_mons[w->bind].get() != m)) continue;
+        if (w.get() == m->active) at = (int)list.size();
+        list.push_back(w.get());
+    }
+    if (list.empty()) return;
+    int to = std::clamp(at + by, 0, (int)list.size() - 1);
+    if (list[to] != m->active) CmdFocusWorkspace(list[to]);
+}
+
 void DragFrame(bool begin) {
     Node* n = FindNode(drag.hwnd);
-    if (begin) { ClearClose(); LimitRunningMotion(); if(n) n->animStart=0; }
+    if (begin) { ClearClose(); if(!glides.empty()) TickMotion(true); LimitRunningMotion(); if(n) n->animStart=0; }
     if (begin) { EndSlide(); n=FindNode(drag.hwnd); if (n) n->checkCenterAt=0; }
     if (begin && n && n->maximized && n->state == State::Fullscreen) {
         drag.wasZoomed=true;
@@ -32518,6 +38008,7 @@ void DragFrame(bool begin) {
                 tall=n->rect.top>area.top || n->rect.bottom<area.bottom;
             }
             drag.grip=GripAt(drag.rect,drag.start,wide,tall);
+            StartDragGlide(n);
             ShowSizeCursor(drag.grip);
         }
         return;
@@ -32550,6 +38041,7 @@ void DragFrame(bool begin) {
         pull(false, grip.x, pt.x - drag.last.x);
         pull(true, grip.y, pt.y - drag.last.y);
         LayoutWs(n->ws);
+        CommitDragGlide();
 
     } else {
         if (!drag.resize) OffsetRect(&r,dx,dy);
@@ -32620,6 +38112,7 @@ std::mutex trayLock;
 std::atomic<HWND> trayWnd{nullptr};
 
 std::vector<TrayIcon> traySnapshot;
+struct { DWORD hwnd{}, id{}; LPARAM at{}; ULONGLONG until{}; } trayAsked;  // the icon last clicked on Pebble's bar, and where
 void TrayUpdate(DWORD op, const TrayNid32& n) {
     std::lock_guard<std::mutex> l(trayLock);
     bool byGuid=(n.uFlags & NIF_GUID) && n.cbSize>=offsetof(TrayNid32,hBalloonIcon);
@@ -32641,7 +38134,7 @@ void TrayUpdate(DWORD op, const TrayNid32& n) {
     if(op==NIM_SETVERSION) it->version=n.uVersion;
 }
 
-LRESULT CALLBACK TrayHookProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
+LRESULT TrayHookProc(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
     if (msg >= 0xC000 && msg == TrayQueryMessage()) {
         std::lock_guard lock(trayLock);
         if (wp == 20) {
@@ -32651,6 +38144,9 @@ LRESULT CALLBACK TrayHookProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
                 if (!t.hidden && t.icon && traySnapshot.size() < 64) traySnapshot.push_back(t);
             return traySnapshot.size();
         }
+        if (wp == 30) { trayAsked.hwnd = (DWORD)lp; return 1; }
+        if (wp == 31) { trayAsked.id = (DWORD)lp; return 1; }
+        if (wp == 32) { trayAsked.at = lp; trayAsked.until = GetTickCount64() + 5000; return 1; }
         if ((size_t)lp >= traySnapshot.size()) return 0;
         const auto& t = traySnapshot[lp];
         switch (wp) {
@@ -32663,7 +38159,7 @@ LRESULT CALLBACK TrayHookProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
         return 0;
     }
     if (msg == WM_NCDESTROY) {
-        // Windhawk removes the subclass on destruction. Retry when Explorer recreates the tray.
+        // The subclass goes with the window. Retry when Explorer recreates the tray.
         HWND expected = h;
         if (trayWnd.compare_exchange_strong(expected, nullptr)) {
             std::lock_guard<std::mutex> lock(trayLock);
@@ -32672,6 +38168,14 @@ LRESULT CALLBACK TrayHookProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
         }
     } else if (msg == WM_COPYDATA) {
         auto* cd=(COPYDATASTRUCT*)lp;
+        if(cd && cd->lpData && cd->dwData==3 && cd->cbData>=24) {  // Shell_NotifyIconGetRect: 1 asks for the corner, 2 for the size
+            auto* d=(const DWORD*)cd->lpData;
+            std::lock_guard<std::mutex> l(trayLock);
+            if(d[0]==0x34753423 && GetTickCount64()<trayAsked.until && d[4]==trayAsked.hwnd && d[5]==trayAsked.id) {
+                if(d[1]==1) return trayAsked.at;
+                if(d[1]==2) return MAKELRESULT(24,24);
+            }
+        }
         if(cd && cd->lpData && cd->dwData==1 && cd->cbData>=sizeof(DWORD)*2+sizeof(DWORD)*6) {
             auto* d=(TrayData32*)cd->lpData;
             if(d->dwSignature==0x34753423) {
@@ -32681,7 +38185,7 @@ LRESULT CALLBACK TrayHookProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR)
             }
         }
     }
-    return DefSubclassProc(h, msg, wp, lp);
+    return PebbleStay::Pass(on);
 }
 
 void TrayStart() {
@@ -32691,7 +38195,7 @@ void TrayStart() {
     if (!h || !GetWindowThreadProcessId(h, &pid) || pid != GetCurrentProcessId()) return;
     // Publish before installing so WM_NCDESTROY during installation can clear the handle.
     trayWnd.store(h);
-    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(h, TrayHookProc, 0)) {
+    if (!PebbleStay::Keep(h,TrayHookProc)) {
         trayWnd.store(nullptr);
         return;
     }
@@ -32706,7 +38210,7 @@ void TrayStop() {
     HWND h = trayWnd.exchange(nullptr);
     DWORD pid = 0;
     if (h && GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId())
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, TrayHookProc);
+        PebbleStay::Undress(h,TrayHookProc);
     std::lock_guard<std::mutex> l(trayLock);
     traySnapshot.clear();
     trayIcons.clear();
@@ -32751,6 +38255,16 @@ void SyncShellTrays() {
     if(hid && g_hwnd) SetTimer(g_hwnd,TIMER_MONITORS,80,nullptr);
 }
 
+// Whether a fullscreen window takes the bar's place. Another window that comes to the front brings the bar back: the
+// fullscreen one is still there, but behind it. Floating windows and dialogs may lie on it.
+bool CoversBar(Workspace* ws) {
+    if (S.padded) return false;
+    for (auto* n:ws->focus) {
+        if (n->state==State::Minimized || n->state==State::Floating || !IsWindow(n->hwnd)) continue;
+        return n->state==State::Fullscreen;
+    }
+    return false;
+}
 LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_APP+86: CaptureClose((HWND)wp); return 0;
@@ -32768,6 +38282,11 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         }
+        case WM_POINTER_MOVED:
+            pointerMoved = false;
+            if (!drag.hwnd) FfcTick();
+            return 0;
+        case WM_WHEEL_WS: WheelWorkspace((int)wp, {(short)LOWORD(lp), (short)HIWORD(lp)}); return 0;
         case WM_DRAG_FRAME: DragFrame(wp != 0); return 0;
         case WM_WHERE: return AnswerWhere((HWND)wp);
         case WM_APP+176: {  // chosen in the switcher
@@ -32835,8 +38354,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if(wp==6){
                 HWND fg=GetForegroundWindow();
                 if(ws->mon && NativeFullscreen(fg) && MonFromHwnd(fg)==ws->mon)return 1;
-                for(auto* n:ws->focus) if(n->state==State::Fullscreen && !S.padded)return 1;
-                return 0;
+                return CoversBar(ws);
             }
             if(j>=ws->focus.size())return 0;
             Node* n=ws->focus[j];
@@ -32932,6 +38450,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                         StopDrag(true);
                         break;
                     }
+                    WatchKeyDrag();
                     if (drag.hwnd && !drag.ending) {
                         ReflowFrame();
                         if (!drag.pending) GetCursorPos(&drag.pt);
@@ -32951,7 +38470,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     SyncShellTrays();
                     FinishOpeningDialogs();
                     if (!drag.hwnd) CheckTileBounds();
-                    UpdateBadges();
+                    SyncRings();  // something may have come between a window and its ring
                     break;
                 case TIMER_SWEEP:
                     if (!g_paused) Sweep();
@@ -32964,6 +38483,9 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                             for (auto* n:g_wins) if (n->preview && n->preview->Pack()) break;  // one at a time
                     }
                     RebuildKeyTable();
+                    break;
+                case TIMER_FRONT:
+                    FrontDue();
                     break;
                 case TIMER_FFC:
                     if (!drag.hwnd) FfcTick();
@@ -33016,6 +38538,7 @@ double PumpFrames() {
     auto take=[&](double v){if(v>0 && (!due || v<due)) due=v;};
     take(slide.due); take(nativeDue); take(dragDue);
     if(movingFrames) for(auto* n:g_wins) if(n->animStart) take(n->animNext);
+    if(movingFrames) take(glideDue);
     return due;
 }
 
@@ -33034,11 +38557,6 @@ DWORD WINAPI WmThread(LPVOID) {
                              nullptr);
     ChangeWindowMessageFilterEx(g_hwnd, WM_WHERE, MSGFLT_ALLOW, nullptr);
 
-    WNDCLASSW badgeWc{};
-    badgeWc.lpfnWndProc = BadgeProc;
-    badgeWc.hInstance = wc.hInstance;
-    badgeWc.lpszClassName = badgeClass;
-    RegisterClassW(&badgeWc);
     EnumWindows(RecoverWindow, 0);
     RecoverWorkAreas();
     InitWorld();
@@ -33101,14 +38619,14 @@ DWORD WINAPI WmThread(LPVOID) {
     for (auto hk : g_evHooks) UnhookWinEvent(hk);
     g_evHooks.clear();
     EndSlide();
+    DropGlides();
+    DropBorders();
     StopKbThread();
     UnmanageAll();
     RestoreTransitions(true);
     for (auto& w : g_wss) delete w->root;
     g_wss.clear();
     g_mons.clear();
-    for (auto& b : badges) if (b.window) DestroyWindow(b.window);
-    UnregisterClassW(badgeClass,wc.hInstance);
 
     RestoreShellTrays();
     RemovePropW(g_hwnd, L"WP.Mode");
@@ -33118,6 +38636,7 @@ DWORD WINAPI WmThread(LPVOID) {
     g_hwnd = nullptr;
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
     gpu={};
+    glideGpu={};
     CoUninitialize();
     return 0;
 }
@@ -33171,9 +38690,8 @@ void TilingSettingsChanged() {
 namespace PebbleGlass {
 constexpr wchar_t kMark[]=L"Pebble.Glass";  // 1: marked, 2: the layered style is ours
 constexpr UINT kApply=WM_APP+1;
-constexpr double kFadeMs=140;
 struct Options{bool on=false;int focused=95,others=85;std::vector<std::wstring> opaque;};
-struct Pane{bool ours=false;int alpha=255,from=255,to=255,losses=0;double start=0;};
+struct Pane{bool ours=false;int alpha=255,to=255,losses=0;};
 std::mutex optionsLock;
 Options wanted;
 Options now;                    // the thread's copy
@@ -33277,8 +38795,9 @@ void Aim(HWND h){
         it=panes.emplace(h,p).first;
     }
     Pane& p=it->second;
-    if(p.to==to && (p.alpha==to||p.start))return;
-    p.from=p.alpha;p.to=to;p.start=Clock();
+    if(p.to==to)return;
+    p.to=p.alpha=to;
+    SetAlpha(h,to);
 }
 void ReleaseAll(){
     for(auto& [h,p]:panes)if(IsWindow(h))Release(h,p.ours);
@@ -33297,8 +38816,8 @@ void Focus(HWND h){
     if(h==active)return;
     HWND old=active;
     active=h;
+    if(h)Aim(h);  // the one the user looks at first
     if(old && panes.contains(old))Aim(old);
-    if(h)Aim(h);
 }
 void Sweep(){
     if(!now.on)return;
@@ -33312,19 +38831,6 @@ void Sweep(){
     }
     Focus(GetForegroundWindow());
     EnumWindows([](HWND h,LPARAM)CALLBACK->BOOL{if(AppWindow(h))Aim(h);return WaitForSingleObject(stop,0)==WAIT_TIMEOUT;},0);
-}
-bool Step(){  // true while something still fades
-    bool busy=false;
-    double t=Clock();
-    for(auto& [h,p]:panes){
-        if(!p.start)continue;
-        double k=std::clamp((t-p.start)/kFadeMs,0.,1.);
-        k=1-(1-k)*(1-k);
-        int alpha=int(p.from+(p.to-p.from)*k+.5);
-        if(alpha!=p.alpha){p.alpha=alpha;SetAlpha(h,alpha);}
-        if(k>=1)p.start=0;else busy=true;
-    }
-    return busy;
 }
 // Waiting for an app to answer can deliver further events, so they are only noted here and handled by the loop.
 std::vector<std::pair<DWORD,HWND>> events;
@@ -33358,8 +38864,7 @@ DWORD WINAPI Run(LPVOID){
     apply();
     double swept=Clock();
     for(;;){
-        bool busy=Step();
-        DWORD wait=busy?8:now.on?1000:INFINITE;
+        DWORD wait=now.on?1000:INFINITE;
         if(events.empty() && MsgWaitForMultipleObjectsEx(1,&stop,wait,QS_ALLINPUT,MWMO_INPUTAVAILABLE)==WAIT_OBJECT_0)break;
         while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){
             if(!m.hwnd && m.message==kApply)apply();
@@ -33986,12 +39491,14 @@ bool PaintMenu(const Look& l,HDC dc,int part,int state,const RECT& r,const RECT*
     }
     return false;
 }
-LRESULT CALLBACK MenuWindow(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
-    if(msg==WM_NCDESTROY){PebbleStay::Forget(h,MenuWindow);return DefSubclassProc(h,msg,wp,lp);}
+LRESULT MenuWindow(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
+    if(msg==WM_NCDESTROY){return PebbleStay::Pass(on);}
     const Look* l=MenuLook();
     if(l && msg==WM_ERASEBKGND){RECT c;GetClientRect(h,&c);FillBox((HDC)wp,c,l->sidebar);return 1;}
+    if(l)PebbleMotion::Seen(h,msg,lp,false);
+    if(!l || msg!=WM_WINDOWPOSCHANGED && msg!=WM_NCPAINT && msg!=WM_PRINT)return PebbleStay::Pass(on);
     LRESULT r=DefSubclassProc(h,msg,wp,lp);
+    PebbleMotion::Seen(h,msg,lp,true);
     if(l && (msg==WM_NCPAINT||msg==WM_PRINT && (lp&PRF_NONCLIENT))){
         // The popup's edge never passes through the theme calls.
         if(HDC dc=msg==WM_PRINT?(HDC)wp:GetWindowDC(h)){
@@ -34236,11 +39743,11 @@ void RefreshAll(HWND root){
     EnumChildWindows(root,[](HWND c,LPARAM p)CALLBACK->BOOL{Dress(c,(const Look*)p);return TRUE;},(LPARAM)l);
     RedrawWindow(root,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_FRAME|RDW_ALLCHILDREN);
 }
-LRESULT CALLBACK Adopted(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR kind){  // kind: 0 a control, 1 a dialog, 2 a message box
-    PebbleStay::Frame here;
-    if(msg==WM_NCDESTROY){PebbleStay::Forget(h,Adopted);RemovePropW(h,kMark);return DefSubclassProc(h,msg,wp,lp);}
+LRESULT Adopted(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR kind,bool& on){  // kind: 0 a control, 1 a dialog, 2 a message box
+    if(msg==WM_NCDESTROY){RemovePropW(h,kMark);return PebbleStay::Pass(on);}
     if(msg==Refresh){if(kind && !(GetWindowLongW(h,GWL_STYLE)&WS_CHILD))RefreshAll(h);return 0;}
-    if(!Paints(msg)||stopping)return DefSubclassProc(h,msg,wp,lp);
+    // Outside of its drawing a dialog's own code runs, and may ask something: nothing of ours waits for that.
+    if(!Paints(msg)||stopping||msg==WM_NOTIFY && (!lp||((NMHDR*)lp)->code!=NM_CUSTOMDRAW)||msg==WM_TIMER && kind && kind<3)return PebbleStay::Pass(on);
     Scope scope(h);
     const Look* l=Here();
     if(l && kind==2 && (msg==WM_PAINT||msg==WM_ERASEBKGND)){
@@ -34421,8 +39928,16 @@ void ArmMenu(HWND h){
 }
 decltype(&TrackPopupMenuEx) trackEx0;
 decltype(&TrackPopupMenu) track0;
-BOOL WINAPI TrackEx(HMENU m,UINT f,int x,int y,HWND h,LPTPMPARAMS p){ArmMenu(h);[[clang::musttail]] return trackEx0(m,f,x,y,h,p);}
-BOOL WINAPI Track(HMENU m,UINT f,int x,int y,int n,HWND h,const RECT* r){ArmMenu(h);[[clang::musttail]] return track0(m,f,x,y,n,h,r);}
+BOOL WINAPI TrackEx(HMENU m,UINT f,int x,int y,HWND h,LPTPMPARAMS p){
+    ArmMenu(h);
+    if(MenuLook()&&PebbleMotion::Wanted())f|=TPM_NOANIMATION;
+    [[clang::musttail]] return trackEx0(m,f,x,y,h,p);
+}
+BOOL WINAPI Track(HMENU m,UINT f,int x,int y,int n,HWND h,const RECT* r){
+    ArmMenu(h);
+    if(MenuLook()&&PebbleMotion::Wanted())f|=TPM_NOANIMATION;
+    [[clang::musttail]] return track0(m,f,x,y,n,h,r);
+}
 
 // ---- default window procedures: backgrounds, colors and the menu bar of the older tools --------------------------------
 bool ReadyRegistry(HWND h);
@@ -34515,7 +40030,6 @@ void AdoptFrame(HWND root){
 namespace Reg{
 enum{Back,Forward,Up,New,Stars,Find,Again,Buttons};
 const wchar_t* const signs[]={L"\uE72B",L"\uE72A",L"\uE74A",L"\uE710",L"\uE734",L"\uE721",L"\uE72C"};
-constexpr UINT_PTR kId=0x50435245;
 const SharedMessage Settle{L"PebbleShell.Classic.Settle"};
 struct Crumb{RECT r;int up;};
 struct State{
@@ -34941,8 +40455,7 @@ void Dressed(const Look& l){  // after a change of the palette or the display
     Arrange();
     RedrawWindow(s.main,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_FRAME|RDW_ALLCHILDREN);
 }
-LRESULT CALLBACK Inner(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
+LRESULT Inner(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
     if(Ours()){
         if(h==s.head){
             if(msg==HDM_LAYOUT){
@@ -34954,7 +40467,7 @@ LRESULT CALLBACK Inner(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
                 }
                 return r;
             }
-            return DefSubclassProc(h,msg,wp,lp);
+            return PebbleStay::Pass(on);
         }
         if(msg==WM_WINDOWPOSCHANGING){
             auto p=(WINDOWPOS*)lp;
@@ -34988,7 +40501,7 @@ LRESULT CALLBACK Inner(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
             return r;
         }
         if(h==s.edit && (msg==WM_SETFOCUS||msg==WM_KILLFOCUS)){LRESULT r=DefSubclassProc(h,msg,wp,lp);Arrange();return r;}
-        if(h==s.edit && (msg==WM_CTLCOLOREDIT))return DefSubclassProc(h,msg,wp,lp);
+        if(h==s.edit && (msg==WM_CTLCOLOREDIT))return PebbleStay::Pass(on);
         if((msg==WM_XBUTTONUP) && (HIWORD(wp)==XBUTTON1||HIWORD(wp)==XBUTTON2)){Walk(HIWORD(wp)==XBUTTON1?-1:1);return TRUE;}
         // the rows end at the edge of the panel
         if(h==s.list && (msg==WM_HSCROLL||msg==WM_MOUSEHWHEEL||msg==WM_SIZE)){
@@ -34998,8 +40511,7 @@ LRESULT CALLBACK Inner(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
         }
         if(h==s.tree && msg==WM_SYSKEYDOWN && (wp==VK_LEFT||wp==VK_RIGHT||wp==VK_UP)){Press(wp==VK_LEFT?Back:wp==VK_RIGHT?Forward:Up);return 0;}
     }
-    if(msg==WM_NCDESTROY){WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,Inner);}
-    return DefSubclassProc(h,msg,wp,lp);
+    return PebbleStay::Pass(on);
 }
 void Attach(){
     const Look* l=Current();
@@ -35014,7 +40526,7 @@ void Attach(){
     s.native=r.right-r.left;
     s.split=std::max<int>(s.native,D(300));
     if(int kept=Wh_GetIntValue(L"registrySplit",0);kept>0)s.split=D(kept);
-    for(HWND h:{s.tree,s.list,s.edit,s.head})if(h)WindhawkUtils::SetWindowSubclassFromAnyThread(h,Inner,kId);
+    for(HWND h:{s.tree,s.list,s.edit,s.head})if(h)PebbleStay::Keep(h,Inner);
     for(HWND h:{s.tree,s.list,s.edit})Edge(h,false);
     s.wipe=3;
     SetWindowLongW(s.tree,GWL_STYLE,(s.treeStyle&~TVS_HASLINES)|TVS_FULLROWSELECT|TVS_TRACKSELECT);
@@ -35040,7 +40552,7 @@ void Attach(){
 void Detach(){
     if(!s.on)return;
     s.on=false;
-    for(HWND h:{s.tree,s.list,s.edit,s.head})if(h)WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,Inner);
+    for(HWND h:{s.tree,s.list,s.edit,s.head})if(h)PebbleStay::Undress(h,Inner);
     if(s.tip)DestroyWindow(s.tip);
     s.tip=nullptr;
     SetWindowLongW(s.tree,GWL_STYLE,(GetWindowLongW(s.tree,GWL_STYLE)&~(TVS_FULLROWSELECT|TVS_TRACKSELECT))|(s.treeStyle&TVS_HASLINES));
@@ -35080,9 +40592,8 @@ struct Still{
         RedrawWindow(s.main,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_FRAME|RDW_ALLCHILDREN);
     }
 };
-LRESULT CALLBACK Main(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
-    PebbleStay::Frame here;
-    if(msg==WM_NCDESTROY){WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,Main);s={};return DefSubclassProc(h,msg,wp,lp);}
+LRESULT Main(HWND h,UINT msg,WPARAM& wp,LPARAM lp,DWORD_PTR,bool& on){
+    if(msg==WM_NCDESTROY){s={};return PebbleStay::Pass(on);}
     if(msg==Refresh){
         const Look* l=stopping?nullptr:Current(true);
         const int dpi=GetDpiForWindow(h);
@@ -35095,7 +40606,10 @@ LRESULT CALLBACK Main(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
         return 0;
     }
     const Look* l=Ours();
-    if(!l)return DefSubclassProc(h,msg,wp,lp);
+    if(!l)return PebbleStay::Pass(on);
+    if(msg==Settle && wp==668){Arrange();return 0;}  // the address bar was switched
+    if(msg==Settle && wp==699){s.was=(HFONT)SendMessageW(s.tree,WM_GETFONT,0,0);if(s.was!=s.font){Still still;Dressed(*l);}return 0;}
+    if(msg==Settle && wp==(TVN_ENDLABELEDITW&0xffff)){Visited();return 0;}
     if(msg==Settle){Sideways();return 0;}
     Scope scope(h);
     const POINT p{GET_X_LPARAM(lp),GET_Y_LPARAM(lp)};
@@ -35150,26 +40664,29 @@ LRESULT CALLBACK Main(HWND h,UINT msg,WPARAM wp,LPARAM lp,DWORD_PTR){
         auto n=(NMHDR*)lp;
         if(n && n->hwndFrom==s.list && n->code==NM_CUSTOMDRAW){LRESULT r;if(DrawValue((NMLVCUSTOMDRAW*)lp,*l,&r))return r;}
         if(n && n->hwndFrom==s.tree && n->code==NM_CUSTOMDRAW){LRESULT r;if(DrawKey((NMTVCUSTOMDRAW*)lp,*l,&r))return r;}
-        if(n && n->hwndFrom==s.tree && (n->code==TVN_SELCHANGEDW||n->code==TVN_SELCHANGEDA||n->code==TVN_ENDLABELEDITW)){
+        if(n && n->hwndFrom==s.tree && (n->code==TVN_SELCHANGEDW||n->code==TVN_SELCHANGEDA)){
             LRESULT r=DefSubclassProc(h,msg,wp,lp);
             Visited();
             return r;
         }
+        if(n && n->hwndFrom==s.tree && n->code==TVN_ENDLABELEDITW){  // a name that is not possible brings up a question
+            PostMessageW(h,Settle,TVN_ENDLABELEDITW&0xffff,0);
+            break;
+        }
         break;}
     case WM_COMMAND:{
-        LRESULT r=DefSubclassProc(h,msg,wp,lp);
-        if(s.on && LOWORD(wp)==668)Arrange();  // the address bar was switched
-        else if(s.on && LOWORD(wp)==699){s.was=(HFONT)SendMessageW(s.tree,WM_GETFONT,0,0);if(s.was!=s.font){Still still;Dressed(*l);}}
-        return r;}
+        // A command may open a dialog, so what is to do afterwards comes with a message of its own.
+        if(s.on && (LOWORD(wp)==668||LOWORD(wp)==699))PostMessageW(h,Settle,LOWORD(wp),0);
+        break;}
     }
-    return DefSubclassProc(h,msg,wp,lp);
+    return PebbleStay::Pass(on);
 }
 void Meet(HWND h){  // the window is complete, with everything in it
     if(!registry||s.main||!Class(h,L"RegEdit_RegEdit"))return;
     HWND tree=FindWindowExW(h,nullptr,WC_TREEVIEWW,nullptr),list=FindWindowExW(h,nullptr,WC_LISTVIEWW,nullptr),edit=FindWindowExW(h,nullptr,L"Edit",nullptr);
     if(!tree||!list||!edit)return;
     s.main=h;s.tree=tree;s.list=list;s.edit=edit;s.head=(HWND)SendMessageW(list,LVM_GETHEADER,0,0);
-    if(!WindhawkUtils::SetWindowSubclassFromAnyThread(h,Main,kId)){s={};return;}
+    if(!PebbleStay::Keep(h,Main)){s={};return;}
     PostMessageW(h,Refresh,0,0);  // on its own thread, once it is ready
     SendMessageW(h,Refresh,0,0);
 }
@@ -35179,7 +40696,7 @@ void LeaveRegistry(){
     HWND h=Reg::s.main;
     if(!h)return;
     SendMessageW(h,Refresh,0,0);  // takes its own look back
-    WindhawkUtils::RemoveWindowSubclassFromAnyThread(h,Reg::Main);
+    PebbleStay::Undress(h,Reg::Main);
 }
 
 void Created(HWND h){
@@ -35404,19 +40921,15 @@ static bool g_guest=false;  // a program that only its older windows and menus a
 
 void Wh_ModBeforeUninit() {
     PebbleStay::Leave();
+    PebbleMotion::FinishAll();
     PebbleClassic::BeforeUninit();
     PebbleStay::UndressAll();
+    PebbleMotion::UnveilAll();
 #if PEBBLE_HOST
     if (g_cardHost) WPCards::CardsBeforeUninit();
 #endif
 }
 BOOL Wh_ModInit() {
-    // Started again in a copy of the module that was still in use after an earlier run: its state is that of a mod
-    // that has ended, so it stays out until the program is started again.
-    if (PebbleStay::ended) {
-        Wh_Log(L"An earlier run is still loaded in this program");
-        return FALSE;
-    }
     WCHAR module[MAX_PATH]{};
     if (!GetModuleFileNameW(nullptr,module,MAX_PATH)) return FALSE;
     PCWSTR leaf=PathFindFileNameW(module);
