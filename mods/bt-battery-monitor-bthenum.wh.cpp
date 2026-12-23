@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              bt-battery-monitor-bthenum
-// @name            BT Battery Monitor
+// @name            BT Battery Monitor (BTHENUM)
 // @description     Shows Bluetooth device battery levels in the system tray (supports BTHENUM, separate icons for up to 3 devices, fast connect/disconnect)
 // @version         1.1.2
 // @author          Tequila
@@ -12,7 +12,7 @@
 
 // ==WindhawkModReadme==
 /*
-# BT Battery Monitor
+# BT Battery Monitor (BTHENUM)
 
 Shows Bluetooth device battery levels in the system tray.
 
