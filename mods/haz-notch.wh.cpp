@@ -6699,18 +6699,18 @@ static DWORD WINAPI ThreadProc(void*) {
     return 0;
 }
 
-static BOOL WhTool_ModInit() {
+BOOL WhTool_ModInit() {
     Wh_Log(L"Haz-Notch init");
     g_stop = false;
     g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, &g_threadId);
     return g_thread != nullptr;
 }
 
-static void WhTool_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     if (HWND h = g_hwnd) PostMessageW(h, WM_APP_RELOAD, 0, 0);
 }
 
-static void WhTool_ModUninit() {
+void WhTool_ModUninit() {
     g_stop = true;
     if (HWND h = g_hwnd) PostMessageW(h, WM_CLOSE, 0, 0);
     if (g_threadId) PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
