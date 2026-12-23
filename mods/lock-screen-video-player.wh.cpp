@@ -1318,14 +1318,25 @@ void LoadHtcSettings() {
     g_lastMinute.store(-1, std::memory_order_relaxed);
 }
 
+bool IsOwnModElement(const std::wstring& name) {
+    return name == kClockCardName ||
+           name == kHudCardName ||
+           name == L"WindhawkLockVideoBg" ||
+           name == L"WindhawkLockVideoBlackBg" ||
+           name == L"WindhawkLockVideoFade" ||
+           name == L"WindhawkMinimalPlayerBar";
+}
+
+bool IsExternalWindhawkModElement(const std::wstring& name) {
+    return name.rfind(L"Windhawk", 0) == 0 && !IsOwnModElement(name);
+}
+
 void HideDefaultClockAndWidgets(wux::DependencyObject const& node, int depth, bool hide) {
     if (!node || depth > 24) return;
     wux::Visibility targetVis = hide ? wux::Visibility::Collapsed : wux::Visibility::Visible;
     if (auto fe = node.try_as<wux::FrameworkElement>()) {
         std::wstring name = fe.Name().c_str();
-        if (name == kClockCardName || name == kHudCardName || name == L"WindhawkLockVideoBg" ||
-            name == L"WindhawkLockVideoBlackBg" || name == L"WindhawkLockVideoFade" ||
-            name == L"WindhawkMacosGlassClockContainer") {
+        if (IsOwnModElement(name) || IsExternalWindhawkModElement(name)) {
             return;
         }
         if (name == L"LockScreenClock" ||
@@ -1971,11 +1982,6 @@ void TriggerWeatherEffect(const std::wstring& iconName, bool isPulse = false, bo
                           bool windOverlay = false, bool coldOverlay = false, bool hotOverlay = false) {
     if (!g_hudAnimCanvas) return;
     try {
-        if (g_videoFadeSb) {
-            g_videoFadeSb.Stop();
-            g_videoFadeSb = nullptr;
-        }
-        g_videoFadeInPending.store(false, std::memory_order_relaxed);
         if (g_hudWeatherSb) {
             g_hudWeatherSb.Stop();
             g_hudWeatherSb = nullptr;
@@ -3899,9 +3905,9 @@ bool SyncClockStylerLayer(wux::UIElement const& content) {
             auto children = root.Children();
             for (uint32_t i = 0; i < children.Size(); i++) {
                 if (auto fe = children.GetAt(i).try_as<wux::FrameworkElement>()) {
-                    if (fe.Name() == L"WindhawkMacosGlassClockContainer" &&
+                    std::wstring name = fe.Name().c_str();
+                    if (IsExternalWindhawkModElement(name) &&
                         fe.Visibility() == wux::Visibility::Visible) {
-                        wuxc::Canvas::SetZIndex(fe, 15);
                         return true;
                     }
                 }
