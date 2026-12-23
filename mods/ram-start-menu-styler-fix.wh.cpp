@@ -1,10 +1,10 @@
 // ==WindhawkMod==
 // @id              ram-start-menu-styler-fix
 // @name            Ram Start Menu Styler Fix
-// @name:it-IT      Ram Start Menu Styler Fix (larghezza fissa)
+// @name:it-IT      Ram Start Menu Styler Fix
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.8.3
+// @version         1.8.5
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -554,6 +554,11 @@ from the **TranslucentTB** project.
   $name:it-IT: Ram altezza Start (px, 0 = automatica)
   $description: Fixed Start height in XAML pixels, removes empty space below pinned apps. 0 leaves the Windows height.
   $description:it-IT: Altezza Start fissa in pixel XAML, rimuove lo spazio vuoto sotto le app ancorate. 0 lascia l'altezza di Windows.
+- ramSearchWidth: 420
+  $name: Ram search bar width (px, 0 = full width)
+  $name:it-IT: Ram larghezza barra di ricerca (px, 0 = tutta la larghezza)
+  $description: Width of the Start search bar, centered at the top. 0 keeps the Windows full width.
+  $description:it-IT: Larghezza della barra di ricerca di Start, centrata in alto. 0 mantiene tutta la larghezza di Windows.
 - ramPinnedColumns: 6
   $name: Ram pinned columns
   $name:it-IT: Ram colonne ancorate
@@ -21390,6 +21395,22 @@ void RamAddFixedLayoutRules() {
         L"StartMenu.StartBlendedFlexFrame > Grid#FrameRoot > "
         L"Grid#AnimationRoot > Grid#MainMenu",
         fixedSize);
+
+    int searchWidth = Wh_GetIntSetting(L"ramSearchWidth");
+    if (searchWidth != 0) {
+        if (searchWidth < 240) searchWidth = 240;
+        if (searchWidth > width - 40) searchWidth = width - 40;
+        std::wstring searchWidthValue = std::to_wstring(searchWidth);
+        AddElementCustomizationRules(
+            L"StartMenu.SearchBoxToggleButton, "
+            L"StartDocked.SearchBoxToggleButton#StartMenuSearchBox, "
+            L"StartDocked.SearchBoxToggleButton",
+            {L"Width=" + searchWidthValue,
+             L"MinWidth=" + searchWidthValue,
+             L"MaxWidth=" + searchWidthValue,
+             L"HorizontalAlignment=Center",
+             L"Margin=0,16,0,0"});
+    }
 
     // Footer: keep the navigation pane inside the fixed width so the user
     // folder icons and the power button stay fully visible.
