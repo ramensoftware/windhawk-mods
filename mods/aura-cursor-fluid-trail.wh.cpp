@@ -1215,6 +1215,7 @@ constexpr wchar_t kWindowClass[] = L"WindhawkAuraCursorFluidTrail";
 constexpr wchar_t kBandWindowClass[] = L"WindhawkAuraCursorFluidTrailBand";
 constexpr UINT kMsgBandWatch = WM_APP + 4;
 constexpr UINT_PTR kBandWatchTimerId = 1;
+constexpr UINT_PTR kBandKeepTopTimerId = 2;
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kRefreshCursorRolesMessage = WM_APP + 2;
 constexpr UINT_PTR kTimerId = 1;
@@ -3742,11 +3743,71 @@ void UpdateNativeCursorMode(const Settings& settings, POINT point) {
     SetTemporaryNativeCursors(target);
 }
 
+// True when the standard arrow is one of our invisible cursors (empty AND
+// mask set, empty XOR mask, no color bitmap).
+bool IsArrowCursorTransparent() {
+    HCURSOR arrow = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+    if (!arrow) return true;  // cannot tell; do not touch anything
+    ICONINFO info{};
+    if (!GetIconInfo(arrow, &info)) return true;
+    bool transparent = false;
+    if (!info.hbmColor && info.hbmMask) {
+        BITMAP bitmap{};
+        if (GetObjectW(info.hbmMask, sizeof(bitmap), &bitmap) &&
+            bitmap.bmWidth > 0 && bitmap.bmHeight > 0 &&
+            bitmap.bmWidth <= 256 && bitmap.bmHeight <= 512) {
+            const LONG bytes = bitmap.bmWidthBytes * bitmap.bmHeight;
+            std::vector<BYTE> bits(static_cast<size_t>(bytes));
+            if (GetBitmapBits(info.hbmMask, bytes, bits.data()) == bytes) {
+                const LONG half = bytes / 2;
+                transparent = true;
+                for (LONG i = 0; i < half && transparent; ++i) {
+                    if (bits[i] != 0xFF) transparent = false;
+                }
+                for (LONG i = half; i < bytes && transparent; ++i) {
+                    if (bits[i] != 0x00) transparent = false;
+                }
+            }
+        }
+    }
+    if (info.hbmMask) DeleteObject(info.hbmMask);
+    if (info.hbmColor) DeleteObject(info.hbmColor);
+    return transparent;
+}
+
+// Windows can reload the cursor scheme by itself (resume from sleep, unlock,
+// display or theme changes, or another program), which brings the real white
+// cursors back on top of ours. Detect that and hide them again.
+void EnsureNativeCursorsHidden(const Settings& settings) {
+    static DWORD lastCheck = 0;
+    static DWORD lastFix = 0;
+    static int strikes = 0;
+    const DWORD now = GetTickCount();
+    if (now - lastCheck < 500) return;
+    lastCheck = now;
+    if (!g_enabled || !settings.useAnimatedCursors || !g_nativeCursorHidden ||
+        g_nativeModeActive || g_fullscreenPaused) {
+        strikes = 0;
+        return;
+    }
+    if (IsArrowCursorTransparent()) {
+        strikes = 0;
+        return;
+    }
+    // Two checks in a row, and never more than once every few seconds.
+    if (++strikes < 2 || now - lastFix < 3000) return;
+    strikes = 0;
+    lastFix = now;
+    Wh_Log(L"System cursors were restored by Windows; hiding them again");
+    ApplyCustomPointer(settings);
+}
+
 void Tick() {
     const Settings settings = SnapshotSettings();
     POINT point{};
     if (!GetCursorPos(&point)) return;
     UpdateNativeCursorMode(settings, point);
+    EnsureNativeCursorsHidden(settings);
     if (g_fullscreenPaused) {
         g_trail.clear();
         g_clickAnimations.clear();
@@ -4151,6 +4212,16 @@ LRESULT CALLBACK BandProc(HWND hwnd, UINT message, WPARAM wParam,
         return 0;
     }
     case WM_TIMER:
+        if (wParam == kBandKeepTopTimerId) {
+            // Other topmost windows in the band (on-screen keyboard,
+            // Magnifier controls) can be raised above us; take the top back.
+            if (IsWindowVisible(hwnd)) {
+                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                             SWP_NOOWNERZORDER);
+            }
+            return 0;
+        }
         if (wParam != kBandWatchTimerId) break;
         if (g_watchedProcess &&
             WaitForSingleObject(g_watchedProcess, 0) == WAIT_OBJECT_0) {
@@ -4181,6 +4252,7 @@ LRESULT CALLBACK BandProc(HWND hwnd, UINT message, WPARAM wParam,
         return 0;
     case WM_DESTROY:
         KillTimer(hwnd, kBandWatchTimerId);
+        KillTimer(hwnd, kBandKeepTopTimerId);
         if (g_watchedProcess) {
             CloseHandle(g_watchedProcess);
             g_watchedProcess = nullptr;
@@ -4209,7 +4281,9 @@ DWORD WINAPI BandThread(void*) {
         HINSTANCE, LPVOID, DWORD);
     auto createWindowInBand = reinterpret_cast<CreateWindowInBand_t>(
         GetProcAddress(GetModuleHandleW(L"user32.dll"), "CreateWindowInBand"));
-    constexpr DWORD bands[] = {15, 16, 2};
+    // Highest first: the on-screen keyboard and Magnifier controls live in
+    // the system-tools / UIAccess bands.
+    constexpr DWORD bands[] = {16, 15, 2};
     for (DWORD band : bands) {
         if (!createWindowInBand) break;
         g_explorerBand = createWindowInBand(
@@ -4240,6 +4314,7 @@ DWORD WINAPI BandThread(void*) {
         FreeLibrary(dwmapi);
     }
 
+    SetTimer(g_explorerBand, kBandKeepTopTimerId, 250, nullptr);
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
