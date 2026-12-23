@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.6
+// @version         2.7
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -708,6 +708,21 @@
   $description:de-DE: Nutzen Sie Taskleiste, Startmenü oder Suche, behält das zuletzt aktive Fenster seinen aktiven Rahmen, statt inaktiv zu werden. Er wechselt erst, wenn Sie ein anderes Fenster fokussieren.
   $description:it-IT: Quando usi la barra delle applicazioni, il menu Start o la ricerca, la finestra in cui eri mantiene il bordo attivo invece di diventare inattiva. Cambia solo quando attivi un'altra finestra.
   $description:es-ES: Cuando usas la barra de tareas, el menú Inicio o la búsqueda, la ventana en la que estabas mantiene su borde activo en lugar de pasar a inactivo. Solo cambia cuando enfocas otra ventana.
+- taskbarYield: true
+  $name: Hide Border Near an Auto-Hide Taskbar
+  $name:pt-PT: Esconder o contorno junto a uma barra de tarefas oculta
+  $name:pt-BR: Esconder a borda perto de uma barra de tarefas oculta
+  $name:fr-FR: Masquer la bordure près d'une barre des tâches masquée
+  $name:de-DE: Rahmen an einer ausgeblendeten Taskleiste verbergen
+  $name:it-IT: Nascondi il bordo vicino a una barra delle applicazioni nascosta
+  $name:es-ES: Ocultar el borde junto a una barra de tareas oculta
+  $description: When the taskbar hides automatically, the border of a window that reaches the screen edge is hidden while the cursor is in the spot that reveals the taskbar, so the taskbar can appear. Turn off to never hide the border; try it if another window manager mod makes the taskbar vanish again right after it appears.
+  $description:pt-PT: Quando a barra de tarefas se oculta automaticamente, o contorno de uma janela que chega ao limite do ecrã é escondido enquanto o rato está no ponto que faz a barra aparecer, para ela poder surgir. Desliga para nunca esconder o contorno; experimenta se outro mod de gestão de janelas fizer a barra desaparecer logo a seguir a aparecer.
+  $description:pt-BR: Quando a barra de tarefas se oculta automaticamente, a borda de uma janela que chega à beira da tela é escondida enquanto o mouse está no ponto que faz a barra aparecer, para ela poder surgir. Desligue para nunca esconder a borda; experimente se outro mod de gerenciamento de janelas fizer a barra sumir logo depois de aparecer.
+  $description:fr-FR: Lorsque la barre des tâches se masque automatiquement, la bordure d'une fenêtre qui touche le bord de l'écran est masquée tant que le curseur est à l'endroit qui fait apparaître la barre. Désactivez pour ne jamais masquer la bordure ; essayez si un autre mod de gestion de fenêtres fait disparaître la barre juste après son apparition.
+  $description:de-DE: Blendet sich die Taskleiste automatisch aus, wird der Rahmen eines Fensters am Bildschirmrand verborgen, solange der Mauszeiger an der Stelle steht, die die Taskleiste einblendet. Ausschalten, um den Rahmen nie zu verbergen; probieren Sie es, wenn ein anderer Fensterverwaltungs-Mod die Taskleiste gleich nach dem Einblenden wieder verschwinden lässt.
+  $description:it-IT: Quando la barra delle applicazioni si nasconde automaticamente, il bordo di una finestra che arriva al bordo dello schermo viene nascosto mentre il cursore è nel punto che fa apparire la barra. Disattiva per non nascondere mai il bordo; prova se un altro mod di gestione delle finestre fa sparire la barra subito dopo che appare.
+  $description:es-ES: Cuando la barra de tareas se oculta automáticamente, el borde de una ventana que llega al borde de la pantalla se oculta mientras el cursor está en el punto que muestra la barra. Desactívalo para no ocultar nunca el borde; pruébalo si otro mod de gestión de ventanas hace que la barra desaparezca justo después de aparecer.
 - skipFullscreen: false
   $name: Skip Fullscreen Windows
   $name:pt-PT: Ignorar janelas em ecrã inteiro
@@ -929,6 +944,7 @@ struct {
     bool skipFullscreen;
     bool showOnMaximized;
     bool keepFocusOnShell;
+    bool taskbarYield;
     std::vector<std::wstring> excludedProcesses;
 } g_settings;
 
@@ -1359,6 +1375,9 @@ HRESULT CreateOverlayWindow(HWND targetWnd, OverlayWindow& overlay) {
         return HRESULT_FROM_WIN32(GetLastError());
     }
 
+    // Tells the shell that this window must not count as a fullscreen window, so
+    // it does not interfere with the auto-hide taskbar.
+    SetPropW(overlay.overlayWnd, L"NonRudeHWND", reinterpret_cast<HANDLE>(TRUE));
     if (!SetPropW(overlay.overlayWnd, g_overlayProperty, overlay.overlayWnd)) {
         HRESULT hr = HRESULT_FROM_WIN32(GetLastError());
         DestroyWindow(overlay.overlayWnd);
@@ -1399,6 +1418,7 @@ HRESULT CreateOverlayWindow(HWND targetWnd, OverlayWindow& overlay) {
         overlay.dcompVisual.Reset();
         overlay.swapChain.Reset();
         RemovePropW(overlay.overlayWnd, g_overlayProperty);
+        RemovePropW(overlay.overlayWnd, L"NonRudeHWND");
         DestroyWindow(overlay.overlayWnd);
         overlay.overlayWnd = nullptr;
     }
@@ -1438,6 +1458,7 @@ void DestroyOverlayWindow(OverlayWindow& overlay) {
     if (overlay.overlayWnd) {
         ShowWindow(overlay.overlayWnd, SW_HIDE);
         RemovePropW(overlay.overlayWnd, g_overlayProperty);
+        RemovePropW(overlay.overlayWnd, L"NonRudeHWND");
     }
     overlay.dcompTarget.Reset();
     overlay.dcompVisual.Reset();
@@ -1494,6 +1515,7 @@ void RefreshTaskbarZones() {
 }
 
 bool ShouldYieldToAutoHideTaskbar(const RECT& overlayRect) {
+    if (!g_settings.taskbarYield) return false;
     RefreshTaskbarAutoHide();
     if (!g_taskbarAutoHide) return false;
 
@@ -2511,6 +2533,7 @@ void LoadSettings() {
     g_settings.skipFullscreen = Wh_GetIntSetting(L"skipFullscreen") != 0;
     g_settings.showOnMaximized = Wh_GetIntSetting(L"showOnMaximized") != 0;
     g_settings.keepFocusOnShell = Wh_GetIntSetting(L"keepFocusOnShell") != 0;
+    g_settings.taskbarYield = Wh_GetIntSetting(L"taskbarYield") != 0;
     g_settings.excludedProcesses.clear();
     for (int i = 0; i < 256; i++) {
         PCWSTR rawName = Wh_GetStringSetting(L"excludedProcesses[%d]", i);
