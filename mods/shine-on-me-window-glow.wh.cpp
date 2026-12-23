@@ -8,11 +8,11 @@
 // @description:de-DE Shine On Me - Window Glow fügt dem aktiven Fenster einen anpassbaren Leuchteffekt mit zweifarbigen Rändern, weichen Farbverläufen an den Ecken, 40 Farbvorlagen und verschiedenen Animationen hinzu.
 // @name:ru-RU     Shine On Me - Window Glow
 // @description:ru-RU Shine On Me - Window Glow добавляет настраиваемое свечение активного окна с двухцветными границами, плавными цветовыми переходами в углах, 40 готовыми цветами и различными режимами анимации.
-// @version         1.1.4
+// @version         1.0
 // @author          DahaSakinOlamazdim
 // @github          https://github.com/DahaSakinOlamazdim
-// @include         explorer.exe
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -ldwmapi -lgdi32 -luser32
+// @include         windhawk.exe
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -ldwmapi -lgdi32 -luser32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModSettings==
@@ -672,6 +672,7 @@ Etkin pencereyi taşırken deneysel Duman, Parçacık, Enerji veya Ateş efektle
 
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
 #include <dwmapi.h>
 
 // DWMWA_EXTENDED_FRAME_BOUNDS is missing from some older MinGW headers.
@@ -713,6 +714,8 @@ static BYTE g_red2 = 255, g_green2 = 0, g_blue2 = 212;
 
 static HANDLE g_thread = nullptr;
 static DWORD g_threadId = 0;
+static HANDLE g_threadReadyEvent = nullptr;
+static BOOL g_threadStartSucceeded = FALSE;
 static HWND g_overlay = nullptr; // Owned and accessed only by the overlay thread.
 static HWND g_lastTarget = nullptr;
 static HWND g_dragTarget = nullptr;
@@ -1438,15 +1441,16 @@ static DWORD WINAPI OverlayThreadProc(void*) {
     // Ensure this thread has a message queue before the creator can post WM_QUIT.
     MSG msg{};
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-
     HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = OverlayWndProc;
     wc.hInstance = instance;
     wc.lpszClassName = kWindowClass;
-    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
         return 1;
+    }
 
     g_overlay = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
@@ -1454,17 +1458,16 @@ static DWORD WINAPI OverlayThreadProc(void*) {
         0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
     if (!g_overlay) {
         UnregisterClassW(kWindowClass, instance);
+        if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
         return 1;
     }
-
 
     // Polling is a fallback and drives animation. WinEvent location events
     // move the already-rendered overlay immediately during window dragging.
     const UINT timerInterval = (g_animationMode == 0 ? g_updateIntervalMs : std::min(g_updateIntervalMs, 16u));
     SetTimer(g_overlay,kUpdateTimer,timerInterval,nullptr);
-    // Do not use WINEVENT_SKIPOWNPROCESS here: this mod is injected into
-    // explorer.exe, and Explorer's own windows (including File Explorer) must
-    // generate move/location callbacks so their glow stays attached.
+    // The tool process observes desktop-wide window events. Do not filter out
+    // events from Explorer: File Explorer windows must stay synchronized too.
     g_locationHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
                                      nullptr, WindowEventProc, 0, 0,
                                      WINEVENT_OUTOFCONTEXT);
@@ -1477,6 +1480,8 @@ static DWORD WINAPI OverlayThreadProc(void*) {
     g_showHook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW,
                                  nullptr, WindowEventProc, 0, 0,
                                  WINEVENT_OUTOFCONTEXT);
+    g_threadStartSucceeded = TRUE;
+    if (g_threadReadyEvent) SetEvent(g_threadReadyEvent);
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
@@ -1506,22 +1511,47 @@ static DWORD WINAPI OverlayThreadProc(void*) {
     return 0;
 }
 
-BOOL Wh_ModInit() {
-    LoadSettings();
+// Start/stop the overlay worker inside the dedicated tool-mod process.
+// The overlay window and WinEvent hooks are owned by this thread.
+static BOOL StartOverlayThread() {
+    g_threadId = 0;
+    g_threadStartSucceeded = FALSE;
+    g_threadReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_threadReadyEvent) {
+        Wh_Log(L"Shine On Me - Window Glow: failed to create thread-ready event (error %u)", GetLastError());
+        return FALSE;
+    }
+
     g_thread = CreateThread(nullptr, 0, OverlayThreadProc, nullptr, 0, &g_threadId);
     if (!g_thread) {
         Wh_Log(L"Shine On Me - Window Glow: failed to start overlay thread (error %u)", GetLastError());
+        CloseHandle(g_threadReadyEvent);
+        g_threadReadyEvent = nullptr;
+        return FALSE;
+    }
+
+    // Ensure the worker has created its message queue before any shutdown
+    // request can be posted (otherwise PostThreadMessage may race and fail).
+    WaitForSingleObject(g_threadReadyEvent, INFINITE);
+    CloseHandle(g_threadReadyEvent);
+    g_threadReadyEvent = nullptr;
+    if (!g_threadStartSucceeded) {
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+        g_threadId = 0;
+        Wh_Log(L"Shine On Me - Window Glow: overlay window initialization failed");
         return FALSE;
     }
     return TRUE;
 }
 
-void Wh_ModUninit() {
+static void StopOverlayThread() {
     if (g_thread) {
         // The overlay thread owns its window; request shutdown through its message queue.
         if (g_threadId)
             PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_thread, 5000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
@@ -1532,7 +1562,173 @@ void Wh_ModUninit() {
     g_isShown = false;
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* bReload) {
-    *bReload = TRUE;
+BOOL WhTool_ModInit() {
+    Wh_Log(L"Shine On Me - Window Glow: tool process initializing");
+    LoadSettings();
+    return StartOverlayThread();
+}
+
+void WhTool_ModUninit() {
+    Wh_Log(L"Shine On Me - Window Glow: tool process shutting down");
+    StopOverlayThread();
+}
+
+void WhTool_ModSettingsChanged() {
+    Wh_Log(L"Shine On Me - Window Glow: settings changed");
+    // Recreate the worker so timer cadence and all rendering settings are
+    // applied consistently without leaving stale overlay state behind.
+    StopOverlayThread();
+    LoadSettings();
+    StartOverlayThread();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod bootstrap for Windhawk 1.7.3 and later.
+// The actual overlay runs in a dedicated windhawk.exe process rather than
+// being injected into explorer.exe. Keep this compatibility bootstrap for
+// Windhawk 1.7.x; Windhawk 2.0 recognizes the tool-mod target natively.
+
+static bool g_isToolModProcessLauncher = false;
+static HANDLE g_toolModProcessMutex = nullptr;
+
+static void WINAPI EntryPoint_Hook() {
+    Wh_Log(L"Shine On Me - Window Glow: tool process entry point reached");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId = 0;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed (error %u)", GetLastError());
+            ExitProcess(1);
+        }
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+        if (!WhTool_ModInit()) {
+            Wh_Log(L"WhTool_ModInit failed");
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader = (IMAGE_DOS_HEADER*)GetModuleHandleW(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders = (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
     return TRUE;
 }
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    DWORD pathLength = GetModuleFileNameW(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath));
+    if (pathLength == 0 || pathLength >= ARRAYSIZE(currentProcessPath)) {
+        Wh_Log(L"GetModuleFileNameW failed (error %u)", GetLastError());
+        return;
+    }
+
+    WCHAR commandLine[MAX_PATH + 128];
+    if (swprintf_s(commandLine, ARRAYSIZE(commandLine), L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID) < 0) {
+        Wh_Log(L"Failed to build tool-mod command line");
+        return;
+    }
+
+    HMODULE kernelModule = GetModuleHandleW(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandleW(L"kernel32.dll");
+    }
+    if (!kernelModule) {
+        Wh_Log(L"No kernelbase.dll/kernel32.dll module");
+        return;
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
+        WINBOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW,
+        LPPROCESS_INFORMATION, PHANDLE);
+    auto pCreateProcessInternalW = (CreateProcessInternalW_t)GetProcAddress(kernelModule, "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"CreateProcessInternalW not found");
+        return;
+    }
+
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    PROCESS_INFORMATION pi{};
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcessInternalW failed (error %u)", GetLastError());
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (!g_isToolModProcessLauncher) {
+        WhTool_ModSettingsChanged();
+    }
+}
+
+void Wh_ModUninit() {
+    if (!g_isToolModProcessLauncher) {
+        WhTool_ModUninit();
+        ExitProcess(0);
+    }
+}
+
