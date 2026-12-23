@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.10
+// @version         2.11
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -445,7 +445,7 @@
   $name:de-DE: Eigene Farbe 3
   $name:it-IT: Colore personalizzato 3
   $name:es-ES: Color personalizado 3
-- inactiveStyle: solid
+- inactiveStyle: custom
   $name: Inactive Window Color Style
   $name:pt-PT: Estilo de cor da janela inativa
   $name:pt-BR: Estilo de cor da janela inativa
