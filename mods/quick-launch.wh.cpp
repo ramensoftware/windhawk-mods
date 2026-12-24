@@ -120,14 +120,14 @@ the button widths no longer looks like them.
   ![Item names with Max width set to 60](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/08-max-width-60.png)
 - **Title › Show** shows, before the icons, the name File Explorer gives the
   directory; **Title › Text** replaces it, up to 20 characters.
-- **Font** sets the font of these texts; empty, that of the taskbar labels. To
-  match a mod such as Taskbar Labels, give the same font and size.
 - **Background color** fills the bar, as #RRGGBB or #AARRGGBB, such as
   #40FFFFFF. Empty by default: the taskbar shows through.
 
   ![A background color, with the Modern grippers](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/13-modern.png)
-- **Color**, **Weight** and **Italic**, in **Title** and **Item names**, style
-  each text. By default, the taskbar's text color, normal, not italic.
+- **Font family**, **Font size**, **Color**, **Weight** and **Italic**, in
+  **Title** and **Item names**, style each text. By default, the taskbar's
+  font, size and text color, normal, not italic. To match a mod such as
+  Taskbar Labels, give the names the same font and size.
 
   ![A title set to Apps, bold and blue](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/15-custom-title.png)
 
@@ -208,18 +208,6 @@ taskbar. Here, they are for looks only.
   $description: >-
     #RRGGBB or #AARRGGBB. Empty for none, as in Windows 98/XP: a color breaks
     that look.
-- Font:
-  - Family: ""
-    $name: Family
-    $description: >-
-      Such as Arial Narrow. Empty for the taskbar's font.
-  - Size: 0
-    $name: Size
-    $description: >-
-      In pixels. 0 for the taskbar's size (12).
-  $name: Font
-  $description: >-
-    Used by the title and the item names.
 - Title:
   - Show: false
     $name: Show
@@ -230,6 +218,14 @@ taskbar. Here, they are for looks only.
     $description: >-
       Up to 20 characters. Empty for Quick Launch, as in Windows 98/XP. Also
       names Edit bar, even with the title hidden.
+  - FontFamily: ""
+    $name: Font family
+    $description: >-
+      Such as Arial Narrow. Empty for the taskbar's font.
+  - FontSize: 0
+    $name: Font size
+    $description: >-
+      In pixels. 0 for the taskbar's size (12).
   - Color: ""
     $name: Color
     $description: >-
@@ -273,6 +269,14 @@ taskbar. Here, they are for looks only.
     $description: >-
       A button's width with its icon, in pixels. Windows 98/XP: 96. Longer
       names end with "...".
+  - FontFamily: ""
+    $name: Font family
+    $description: >-
+      Such as Arial Narrow. Empty for the taskbar's font.
+  - FontSize: 0
+    $name: Font size
+    $description: >-
+      In pixels. 0 for the taskbar's size (12).
   - Color: ""
     $name: Color
     $description: >-
@@ -636,7 +640,9 @@ struct BarOptions {
     bool sameWidth = true;  // the buttons with text, as wide as the widest
     int maxButtonWidth = kDefaultMaxButtonWidth;  // with text
     std::wstring title;  // empty if not shown
-    std::wstring textFont;  // empty for the default font
+    std::wstring titleFont;  // empty for the default font
+    int titleSize = kDefaultTextSize;
+    std::wstring textFont;  // of the item names, empty for the default font
     int textSize = kDefaultTextSize;
     // None if empty.
     std::optional<winrt::Windows::UI::Color> background;
@@ -725,8 +731,11 @@ static BarOptions LoadBarOptions() {
                options.maxButtonWidth, minWidth);
         options.maxButtonWidth = minWidth;
     }
-    options.textFont = LoadStringSetting(L"Font.Family");
-    if (int size = Wh_GetIntSetting(L"Font.Size"); size > 0)
+    options.titleFont = LoadStringSetting(L"Title.FontFamily");
+    if (int size = Wh_GetIntSetting(L"Title.FontSize"); size > 0)
+        options.titleSize = size;
+    options.textFont = LoadStringSetting(L"ItemNames.FontFamily");
+    if (int size = Wh_GetIntSetting(L"ItemNames.FontSize"); size > 0)
         options.textSize = size;
     options.background = LoadColorSetting(L"BackgroundColor");
     options.titleColor = LoadColorSetting(L"Title.Color");
@@ -1880,15 +1889,15 @@ static std::atomic<bool> g_jumpViewVertical;
 static std::atomic<HMONITOR> g_jumpViewMonitor;
 
 // Without a font in the settings, the default one of the taskbar is the one of
-// the labels of its buttons. The weight and italic are those of the title or
-// of the names of the items.
+// the labels of its buttons. The family, size, weight and italic are those of
+// the title or of the names of the items.
 static void ApplyFont(
-    TextBlock const& text, BarOptions const& options,
+    TextBlock const& text, std::wstring const& family, int size,
     std::optional<winrt::Windows::UI::Text::FontWeight> weight,
     bool italic) {
-    if (!options.textFont.empty())
-        text.FontFamily(FontFamily(options.textFont));
-    text.FontSize(options.textSize);
+    if (!family.empty())
+        text.FontFamily(FontFamily(family));
+    text.FontSize(size);
     if (weight)
         text.FontWeight(*weight);
     if (italic)
@@ -1976,7 +1985,8 @@ static Button CreateButton(Item const& item, BarOptions const& options,
                                                    buttonSize - kTextGap));
         text.TextTrimming(TextTrimming::CharacterEllipsis);
         text.VerticalAlignment(VerticalAlignment::Center);
-        ApplyFont(text, options, options.textWeight, options.textItalic);
+        ApplyFont(text, options.textFont, options.textSize, options.textWeight,
+                  options.textItalic);
         if (options.textColor)
             text.Foreground(SolidColorBrush(*options.textColor));
         StackPanel content;
@@ -2691,7 +2701,8 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
         }
         title.VerticalAlignment(VerticalAlignment::Center);
         title.IsHitTestVisible(false);
-        ApplyFont(title, options, options.titleWeight, options.titleItalic);
+        ApplyFont(title, options.titleFont, options.titleSize,
+                  options.titleWeight, options.titleItalic);
         if (options.titleColor)
             title.Foreground(SolidColorBrush(*options.titleColor));
     }
