@@ -1511,7 +1511,28 @@ public:
     TransferWindow& operator=(const TransferWindow&) = delete;
 };
 
+static constexpr PCWSTR spaceTag=L"ExplorerTabManager.Workspace.1";
+
+// Remember only windows observed during this launch. A host can exist for
+// several scans before Explorer creates its first native tab.
+struct LaunchBatch {
+    HWND host{};
+    ULONGLONG since{};
+    bool current(HWND h, ULONGLONG now) const {
+        return h && h==host && now-since<12000;
+    }
+    void observe(const std::vector<HWND>& frames, ULONGLONG now) {
+        if(!current(host,now) || std::find(frames.begin(),frames.end(),host)==frames.end())
+            host=nullptr;
+    }
+    static bool home(const std::wstring& path) {
+        // This PC is also a landing page, but never a duplicate Home launch.
+        return isLandingPage(path) && !equalPath(path,L"::{20d04fe0-3aea-1069-a2d8-08002b30309d}");
+    }
+};
 struct WindowRouter {
+    LaunchBatch launch;
+    bool starting(HWND frame) const { return frame && launch.host==frame; }
     struct Pending {
         HWND frame;
         ULONGLONG opened;
@@ -1520,6 +1541,8 @@ struct WindowRouter {
         ULONGLONG closingSince = 0;
         bool buttonRemoved = false;
         std::unique_ptr<TransferWindow> visual;
+        HWND startupHost{};
+        ULONGLONG processingSince{};
     };
     std::vector<Pending> pending;
     ComPtr<ITaskbarList> taskbar;
@@ -1535,6 +1558,7 @@ struct WindowRouter {
     void reset() {
         for (auto& item : pending) restoreButton(item);
         pending.clear();
+        launch={};
         taskbar.Reset();
     }
 
@@ -1545,6 +1569,7 @@ struct WindowRouter {
                              const std::vector<HWND>& strip, const Locations& snapshot,
                              std::unique_ptr<TransferWindow> preview) {
         const auto now = GetTickCount64();
+        launch.observe(frames,now);
         std::erase_if(pending, [&](const Pending& item) {
             return std::find(frames.begin(), frames.end(), item.frame) == frames.end();
         });
@@ -1557,17 +1582,27 @@ struct WindowRouter {
                              [frame](const Pending& item) { return frame == item.frame; }))
                 hosts.push_back(frame);
         }
+        // A loading host is not a closed host. Promoting the next queued
+        // frame on each tick turns one slow launch into many unrelated hosts.
+        if(hosts.empty() && launch.host) hosts.push_back(launch.host);
         // In a burst of launches keep the oldest surviving window as the host.
         if (hosts.empty() && !pending.empty()) {
             restoreButton(pending.front());
             hosts.push_back(pending.front().frame);
+            if(pending.front().startupHost) launch={hosts.front(),now};
             pending.erase(pending.begin());
         }
         for (auto it = frames.rbegin(); it != frames.rend(); ++it) {
             if (std::find(previous.begin(), previous.end(), *it) != previous.end()) continue;
-            if (hosts.empty()) hosts.push_back(*it);
+            if (hosts.empty()) {
+                hosts.push_back(*it);
+                if(!independent(*it) && !number(*it,spaceTag)) launch={*it,now};
+            }
             else {
                 auto& incoming = pending.emplace_back(Pending{*it, now, {}});
+                if(hosts.size()==1 && launch.current(hosts.front(),now) &&
+                   (cachedFrame!=hosts.front() || snapshot.empty() || now-launch.since<1500))
+                    incoming.startupHost=hosts.front();
                 if (std::any_of(hosts.begin(), hosts.end(), [](HWND host) {
                         return usableFrame(host) && tabCount(host) != 0;
                     }))
@@ -1596,7 +1631,11 @@ struct WindowRouter {
             auto& item = pending.front();
             HWND frame = item.frame;
             if (item.closingSince && now - item.closingSince < closeTimeoutMs) break;
-            if (item.closingSince || now - item.opened >= routeTimeoutMs || tabCount(frame) > 1) {
+            // Time spent behind another slow window is not a failed transfer.
+            if(!item.processingSince) item.processingSince=now;
+            const bool startup=item.startupHost && hosts.size()==1 && hosts.front()==item.startupHost;
+            if (item.closingSince || now-item.processingSince >= (startup ? 12000 : routeTimeoutMs) ||
+                tabCount(frame)>1 || independent(frame) || number(frame,spaceTag)) {
                 restoreButton(item);
                 hosts.push_back(frame);
                 pending.erase(pending.begin());
@@ -1622,6 +1661,20 @@ struct WindowRouter {
                 pending.erase(pending.begin());
                 continue;
             }
+            if(startup && LaunchBatch::home(path) && now-item.opened<12000) {
+                // Only coalesce a verified single Home into the live launch
+                // window. Never discard folders, This PC or separate windows.
+                auto host=item.startupHost;
+                if(host==frame || IsIconic(host) || !usableFrame(host) || !activeTab(host) ||
+                   !number(host,spaceTag) || independent(host)) break;
+                if(!sameSingleTab(frame,incoming) || independent(frame) || number(frame,spaceTag) ||
+                   GetWindow(frame,GW_OWNER) || !IsWindowEnabled(frame) || stopped(0)) break;
+                if(GetForegroundWindow()==frame) SetForegroundWindow(host);
+                if(sameSingleTab(frame,incoming) && !independent(frame) && !number(frame,spaceTag) &&
+                   PostMessageW(frame,WM_CLOSE,0,0)) item.closingSince=GetTickCount64();
+                break;
+            }
+            if(startup && (!activeTab(item.startupHost) || !number(item.startupHost,spaceTag))) break;
             if ((isFolderPath(path) || isLandingPage(path)) &&
                 routeFolder(windows, frame, incoming, hosts, cachedFrame, strip, snapshot)) {
                 item.closingSince = GetTickCount64();
@@ -1889,7 +1942,6 @@ static void loadTabSetting();
 
 // The property is owned by the Explorer HWND. It survives a tool reload,
  // and is automatically discarded by Windows when that window is destroyed.
-static constexpr PCWSTR spaceTag=L"ExplorerTabManager.Workspace.1";
 static thread_local unsigned linkWorkspace=UINT_MAX;
 static unsigned loadLinkWorkspace(const std::wstring& file) {
     DWORD unused{};
@@ -2422,6 +2474,9 @@ struct Session {
             clearWindow();
             restoreOnOpen = !multiple || frames.empty();
         }
+        // A failed burst can leave several Home frames, then just one.
+        // Keep the saved session armed until there is a unique host.
+        if(multiple && frames.size()==1 && !lastFrame && !pending.empty()) restoreOnOpen=true;
         multiple = frames.size() > 1;
         if (frames.size() != 1) return;
         HWND frame = frames.front();
@@ -2455,7 +2510,7 @@ struct Session {
                 if (onDemand) deferred.begin(pending, observed);
                 else deferred.sleeping=unavailableFolders(pending,observed);
             }
-            if (deferred.sleeping.empty() && pending.size() > 1 &&
+            if (deferred.sleeping.empty() && (pending.size()>1 || !isLandingPage(pending.front())) &&
                 observed.size() == 1 && isLandingPage(observed[0])) {
                 // Leave an already open Home window alone. Closing it does
                 // not replace the last complete session with a blank launch.
@@ -9268,7 +9323,8 @@ static void CALLBACK explorerEvent(HWINEVENTHOOK, DWORD event, HWND window,
         observedEvents->changed = true;
         if (openFoldersInTabs && !observedEvents->preview && frames.size() == 1 &&
             (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_OBJECT_CREATE) &&
-            !IsWindowVisible(window) && activeTab(frames.front()) && usableFrame(frames.front()))
+            !IsWindowVisible(window) && number(frames.front(),spaceTag) &&
+            activeTab(frames.front()) && usableFrame(frames.front()))
             observedEvents->preview = std::make_unique<TransferWindow>(window);
     } else if (event != EVENT_SYSTEM_FOREGROUND &&
                (hasClass(window, L"ShellTabWindowClass") || hasClass(window, L"SHELLDLL_DefView")) &&
@@ -9714,7 +9770,9 @@ static DWORD WINAPI run(void*) {
                     // Avoid scanning all existing tabs between observations of
                     // the incoming folder. Snapshot after the transfer instead.
                     if (router.pending.empty() || !session.lastFrame ||
-                        !activeTab(session.lastFrame)) {
+                        !activeTab(session.lastFrame) ||
+                        (hosts.size()==1 && router.starting(hosts.front()) &&
+                         (session.restoreOnOpen || session.snapshot.empty()))) {
                         std::erase_if(hosts, withoutTabs);
                         desks.update(windows.Get(), hosts);
                     }
@@ -11245,7 +11303,7 @@ struct FolderServer {
         HWND host = nullptr;
         for (HWND other = FindWindowExW(nullptr, nullptr, L"CabinetWClass", nullptr); other;
              other = FindWindowExW(nullptr, other, L"CabinetWClass", nullptr)) {
-            if (other != frame && !independent(other) && activeTab(other) && usableFrame(other)) {
+            if (other != frame && number(other,spaceTag) && !independent(other) && activeTab(other) && usableFrame(other)) {
                 host = other;
                 break;
             }
