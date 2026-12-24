@@ -399,6 +399,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
+    "better-volume-control": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798135559708,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798135559708,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Dmitry Kuzin",
+        "compilerOptions": "-lole32 -loleaut32 -luuid -lruntimeobject",
+        "description": "Adds custom volume step, mute, and device-cycling hotkeys.",
+        "github": "https://github.com/Dimass145",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Better Volume Control",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8987",
+      "source": {
+        "sha256": "4f1421bae616f18764a428bcbab260f3291e6f71a335593772137de01daa9c22",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/13908ac80491e070fb72ecc30fb85a689d7d3e7e/mods/better-volume-control.wh.cpp"
+      }
+    },
     "betterncm": {
       "details": {
         "defaultSorting": 0,
@@ -996,37 +1027,6 @@
       "source": {
         "sha256": "ef9390349a2def27b3e9d084eba06e8a63dbb74c3aee9e9ba39c6d57da3e7125",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0bae7616c4bb65dd5cc1bff45e45138caa630649/mods/desktop-media-glass-mod.wh.cpp"
-      }
-    },
-    "desktop-refresh-no-flash": {
-      "details": {
-        "defaultSorting": 36,
-        "published": 1797916681241,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797916681241,
-        "users": 4
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "akilluminati47",
-        "compilerOptions": "-lcomctl32 -lgdi32 -ldwmapi -lwtsapi32 -lshell32",
-        "description": "Crossfades the desktop icons when the desktop refreshes or Explorer reloads them, instead of flashing a blank/white frame. Requires Windows 11 version 24H2 or later",
-        "github": "https://github.com/akilluminati47",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Desktop Refresh Without Flash",
-        "version": "1.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8742",
-      "source": {
-        "sha256": "3a54630c927bfd8bac6c0fa93299cce9e3f9f5a36ea4d2957d8b9f2a36573764",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/712f7581eac064b057ff27299566f15e9ebbf3b2/mods/desktop-refresh-no-flash.wh.cpp"
       }
     },
     "desktop-shortcut-cleaner": {
@@ -4316,39 +4316,6 @@
       "source": {
         "sha256": "09706f5fb1eae47439d7654eb25f3d9642cb7f326c1bba5228f4443b7980cf7d",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0b03b474a5d315d73ce29291a2276e8010e10a28/mods/tray-mochi.wh.cpp"
-      }
-    },
-    "tray-order-lock": {
-      "details": {
-        "defaultSorting": 40,
-        "published": 1797344137502,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798052964627,
-        "users": 4
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Yusseter",
-        "compilerOptions": "-ladvapi32 -lole32 -lcomctl32",
-        "description": "Preserves Windows 11 notification-area icon ordering while allowing configurable manual reordering.",
-        "github": "https://github.com/Yusseter",
-        "homepage": "https://github.com/Yusseter/tray-order-lock",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Tray Order Lock",
-        "version": "0.4.3"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8760",
-      "source": {
-        "sha256": "e4d9bcd53d927b189baf556f9df6bd2f8ca478c9048f3f12ff712eb5e5fee982",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ac9fd49ee8a232fffaff9a25e9557430f7d9db4d/mods/tray-order-lock.wh.cpp"
       }
     },
     "ultimate-minimize-animation": {

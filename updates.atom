@@ -2,12 +2,95 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-24T16:02:18.000Z</updated>
+    <updated>2026-12-24T18:01:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Tray Order Lock 0.4.3]]></title>
+        <id>https://windhawk.net/mods/tray-order-lock#11b7aa8f4315b0dd4ae36b63a3ec5db22634fe6f</id>
+        <link href="https://windhawk.net/mods/tray-order-lock"/>
+        <updated>2026-12-24T18:01:04.000Z</updated>
+        <content type="html"><![CDATA[<h1>Tray Order Lock</h1>
+<p>Keeps the order of the icons in the Windows 11 notification area overflow,
+the icons shown under the <strong>Show hidden icons</strong> arrow.</p>
+<p><img src="https://raw.githubusercontent.com/Yusseter/tray-order-lock/eb58180b7bfed0cf025076dc4cab7e5a35d3ade8/docs/images/order-restore-demo.gif" alt="Tray Order Lock moving the Discord icon back to its place"></p>
+<h2>Modes</h2>
+<ul>
+<li><strong>Lock all reordering</strong> blocks every icon move, including your own drags.
+Icons that an app or Windows recreates in another place are not moved back.</li>
+<li><strong>Preserve order, allow manual changes</strong> lets you rearrange the icons and
+remembers the result. When an app, Windows or Explorer recreates a known icon
+in another place, the mod moves it back. An icon keeps its place when an app
+update or relaunch changes its identity, as long as the old and new icon can
+be matched without doubt.</li>
+</ul>
+<h2>Getting started with Preserve mode</h2>
+<ol>
+<li>Select <strong>Preserve order, allow manual changes</strong> and restart Explorer. Icons
+that existed before the mod was loaded are not tracked until then.</li>
+<li>Drag one icon in the overflow area. The mod learns the order from it.</li>
+<li>Restart Explorer once more. Restores are active from then on.</li>
+</ol>
+<p>Each Windows user has their own learned order. <strong>New icon placement</strong> decides
+whether new icons stay where Windows puts them or move to the end.</p>
+<p>The mod moves icons through Windows' own move function and never edits the
+tray order in the registry directly. Windows saves a restored order as it does
+after a manual drag, so the order stays after the mod is disabled.</p>
+<h2>Diagnostic logs</h2>
+<p><strong>Write diagnostic log files</strong> writes detailed tray events to the <code>Logs</code>
+folder in the mod's Windhawk storage folder. The files contain the executable
+paths and tooltips of tray icons and are pruned to 64 MB. Windhawk removes them
+together with the mod. In a regular Windhawk install, the folder is shared by
+all Windows users of the PC.</p>
+]]></content>
+        <author>
+            <name>Yusseter</name>
+            <uri>https://github.com/Yusseter</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Desktop Refresh Without Flash 1.1]]></title>
+        <id>https://windhawk.net/mods/desktop-refresh-no-flash#0434a1aee7c5fd10481b4d1660cb526afe03b4ae</id>
+        <link href="https://windhawk.net/mods/desktop-refresh-no-flash"/>
+        <updated>2026-12-24T18:00:58.000Z</updated>
+        <content type="html"><![CDATA[<h1>Desktop Refresh Without Flash</h1>
+<p>When the desktop refreshes (F5 or right-click &gt; Refresh), Explorer clears the
+icon list and fills it again, and for a few frames the icons disappear or the
+desktop flashes white. Explorer also reloads the icons' images by itself now
+and then (after signing in, or when a program changes file associations) and
+shows them half-loaded on the way.</p>
+<p><img src="https://raw.githubusercontent.com/akilluminati47/desktop-refresh-no-flash/main/demo.gif" alt="F5 on the desktop without the mod, then with it (half speed)"></p>
+<p><strong>Requires Windows 11 version 24H2 or later.</strong> The mod relies on the newer
+desktop layout, where the icons are drawn on a transparent layer of their own.
+On older versions it does nothing.</p>
+<p>This mod turns each of these into a crossfade:</p>
+<ul>
+<li>When a refresh starts, the mod takes a snapshot of the icons only, with
+their transparency, and shows it in place of the live icons. An animated or
+video wallpaper keeps playing behind it.</li>
+<li>Explorer refreshes the icon list out of sight.</li>
+<li>When the new icons are ready and have stopped changing, the snapshot fades
+into them. Icons that didn't change stay exactly as they were; only what
+changed fades.</li>
+<li>A refresh is caught however it starts: F5, the context menu, or another
+program that makes Explorer empty the icon list and fill it again.</li>
+<li>So are the image reloads: a few seconds after signing in (unlocking the
+PC), after a program changes file associations (installers do), after a
+display change, and after waking from sleep or from a turned-off screen.</li>
+<li>The icons stay clickable. Clicking or typing on the desktop during a
+crossfade shows the result as soon as the icons are stable.</li>
+<li>There is always a hard limit (&quot;Maximum hold&quot;), so the live icons always come
+back.</li>
+</ul>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.2.0]]></title>
         <id>https://windhawk.net/mods/skyglass-live-weather#bf8273712a81084398f409d4b06d64123e6f1b7f</id>
@@ -517,234 +600,6 @@ dialogs this mod leaves classic. Both can be on.</li>
         <author>
             <name>DineroOne</name>
             <uri>https://github.com/DineroOne</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Darter Fast Copy 1.0.0]]></title>
-        <id>https://windhawk.net/mods/darter-fast-copy#08b554a1562d988f7e9a3ceaf6e7d07ba6182145</id>
-        <link href="https://windhawk.net/mods/darter-fast-copy"/>
-        <updated>2026-12-23T12:02:15.000Z</updated>
-        <content type="html"><![CDATA[<h1>Darter Fast Copy</h1>
-<p>Makes copy and paste in File Explorer faster, with the engine of
-<a href="https://github.com/Cukkoo12/Darter">Darter</a>, a fast file copy tool for Windows,
-ported to C++. Nothing else needs to be installed.</p>
-<p>Explorer copies one file at a time. This mod copies like Darter does:</p>
-<ul>
-<li><strong>Many files at once.</strong> Up to 16 workers on SSDs (1 or 2 on hard disks), and
-copying starts while the folders are still being scanned. Folders with
-thousands of small files gain the most.</li>
-<li><strong>Big files (256 MB and up)</strong> go through Darter's own engine: reader threads
-fill large aligned blocks ahead of one writer, the target is written past the
-Windows cache and its space is reserved up front. The block size and the
-number of readers follow the disks (SSD or hard disk, one disk or two).</li>
-<li>The normal Windows copy window is used, with progress, Pause and Cancel.
-Pause takes effect within a block (8 to 64 MB) on big files, and when the
-current file is done on smaller ones.</li>
-</ul>
-<p>In one test (10,000 small files, 84 MB, from one NVMe SSD to another, Windows
-11), Explorer took 90 seconds and Explorer with this mod 5.8 seconds (median of
-3 and 4 runs). Results depend on the disks and on antivirus settings.</p>
-<h2>When the mod steps in</h2>
-<p>Only for a plain <strong>copy</strong> (Ctrl+C / Ctrl+V, Copy here, a drag to another drive)
-of files and folders between local NTFS, exFAT or FAT drives, when nothing at
-the destination has the same name. Everything else is left to Windows exactly
-as before:</p>
-<ul>
-<li>moves (cut and paste), deletes, renames</li>
-<li>any name conflict (so the Replace or Skip window still works as usual)</li>
-<li>a copy into the same folder (&quot;- Copy&quot; names)</li>
-<li>a single file under 256 MB (nothing to gain)</li>
-<li>zip folders, phones, libraries that are not folders, ReFS and Dev Drive
-(block cloning there is already instant), network shares unless turned on</li>
-</ul>
-<h2>Safety</h2>
-<ul>
-<li>Existing files are never overwritten.</li>
-<li>Big files are written under a temporary name and renamed when complete, so a
-half copy never has the real name. Cancel removes the temporary file.</li>
-<li>Anything Darter's engine cannot copy (a locked or protected file, a link, a
-cloud placeholder that is not on the disk, an access-denied folder) is
-handed to Windows' own copy at the end, with its usual messages and
-administrator prompt.</li>
-<li>Turning the mod off or updating it waits for running file operations to
-finish.</li>
-</ul>
-<h2>Differences from Windows' copy</h2>
-<ul>
-<li>Undo (Ctrl+Z) and Redo work as usual. To get the entry into Explorer's
-history, each copied file or folder at the top is briefly renamed before the
-copy window closes. The &quot;Undo with Ctrl+Z&quot; setting turns this off.</li>
-<li>A copy of more than 100 separately selected files and folders gets no Undo
-entry (a folder counts as one). Ctrl+Z then undoes the operation before it.</li>
-<li>If Explorer ends while the entry is being recorded, items can be left with a
-<code>.~dfc-undo</code> name; the mod renames them back the next time it loads.</li>
-<li>Folder attributes and times are copied too, after the files.</li>
-</ul>
-<h2>Source</h2>
-<p>Darter, the command-line and right-click tool:
-<a href="https://github.com/Cukkoo12/Darter">github.com/Cukkoo12/Darter</a></p>
-]]></content>
-        <author>
-            <name>Cukkoo</name>
-            <uri>https://github.com/Cukkoo12</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Claude, Rethought 1.0]]></title>
-        <id>https://windhawk.net/mods/claude-rethought#4e0a514e479f4df413617f3a700032ac7f7a1f96</id>
-        <link href="https://windhawk.net/mods/claude-rethought"/>
-        <updated>2026-12-23T12:02:10.000Z</updated>
-        <content type="html"><![CDATA[<h1>Claude, Rethought</h1>
-<table>
-<thead>
-<tr>
-<th style="text-align:center">Before</th>
-<th style="text-align:center">After</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/claude-rethought/main/screenshots/claude-original-dark.png"><img src="https://raw.githubusercontent.com/stephenrblake/claude-rethought/main/screenshots/claude-original-dark.png" alt="The original Claude app in dark mode, with plain dark gray panels"></a></td>
-<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/claude-rethought/c9e2ae6aa0a35559b58d3f754944d92654101b6a/screenshots/claude-rethought-glass-dark-2.webp"><img src="https://raw.githubusercontent.com/stephenrblake/claude-rethought/c9e2ae6aa0a35559b58d3f754944d92654101b6a/screenshots/claude-rethought-glass-dark-2.webp" alt="The Claude app in dark mode, showing Claude Code with a colorful wallpaper visible through the sidebar, the conversation and the message box, and a colored badge on each project"></a></td>
-</tr>
-</tbody>
-</table>
-<p>A redesign of the Claude app for Windows that looks more like Claude, with optional glass throughout. Unofficial, and not made by Anthropic.</p>
-<p>The mod has two halves, and you can use either one without the other:</p>
-<ul>
-<li><strong>The redesign</strong> brings Anthropic's typefaces, warm colors and a bit of character to the whole app.</li>
-<li><strong>Transparency</strong> lets your desktop show through the sidebar, chat, menus and dialogs.</li>
-</ul>
-<p>With <strong>Transparency</strong> off:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:center">Light</th>
-<th style="text-align:center">Dark</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/claude-rethought/738a29c0268e84046a306a534351da1c10036514/screenshots/claude-rethought-solid-light.png"><img src="https://raw.githubusercontent.com/stephenrblake/claude-rethought/738a29c0268e84046a306a534351da1c10036514/screenshots/claude-rethought-solid-light.png" alt="The Claude app in light mode, in solid cream and tan"></a></td>
-<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/claude-rethought/738a29c0268e84046a306a534351da1c10036514/screenshots/claude-rethought-solid-dark.png"><img src="https://raw.githubusercontent.com/stephenrblake/claude-rethought/738a29c0268e84046a306a534351da1c10036514/screenshots/claude-rethought-solid-dark.png" alt="The Claude app in dark mode, in solid warm brown-gray"></a></td>
-</tr>
-</tbody>
-</table>
-<h2>Getting started</h2>
-<ol>
-<li>In Windows Settings, turn on <strong>Transparency effects</strong>.</li>
-<li>Install the mod in <a href="https://windhawk.net/">Windhawk</a> and open Claude.</li>
-<li>If nothing changes, quit Claude fully, from the tray too, and reopen it.</li>
-</ol>
-<p>Saving settings updates open windows.</p>
-<ul>
-<li><strong>Just the redesign:</strong> turn off <strong>Transparency</strong>. Everything becomes solid, and the rest of the look stays.</li>
-<li><strong>More or less glass:</strong> change <strong>Sidebar opacity</strong> and <strong>Chat opacity</strong>. At 100, they're solid.</li>
-</ul>
-<h2>The redesign</h2>
-<h3>Title and Clawd</h3>
-<p>A large &quot;Claude&quot; or &quot;Claude Code&quot; heads the sidebar, beside the Claude starburst or Clawd, the Claude Code character. Switch between Chat and Code, and Clawd helps change the title. He might type it on his laptop, push it away or fetch a bulldozer.</p>
-<p>For something quieter, set <strong>Switching between Chat and Code</strong> to the quick slide: &quot;Code&quot; just slides out from under &quot;Claude&quot;, and back.</p>
-<p>You can also pick him up and drop him somewhere. He'll find his own way home.</p>
-<p>Choose the title's color, logo, cursor and animation speed. The animations stay off if Windows animation effects are off.</p>
-<h3>Type and color</h3>
-<ul>
-<li><strong>Anthropic Sans everywhere</strong> replaces the Windows system font.</li>
-<li><strong>Serif sidebar</strong>, <strong>Serif menus and dialogs</strong> and <strong>Serif headings in replies</strong> use Anthropic Serif, each with its own switch. Only the headings start on.</li>
-<li>The open chat's title is set in Anthropic Serif.</li>
-<li><strong>Color tone</strong> replaces plain white and gray with Anthropic's ivory and near-black, or something warmer: oat and brown-gray, or cream and cocoa. Each has a light and a dark version.
-When nothing is see-through, because Transparency or Windows' Transparency effects are off, it tunes the colors as a set, like Claude's earlier design: the sidebar a step darker than the chat, warm ink for the sidebar, replies and title, and warm borders and menus.</li>
-</ul>
-<p>The mod uses the fonts that come with the Claude app. For serif replies, choose the serif chat font in Claude's own settings.</p>
-<h3>Layout</h3>
-<ul>
-<li><strong>Empty title bar</strong> clears the top of the window, leaving the sidebar's buttons, a compact Chat and Code switch, and the window controls.</li>
-<li><strong>Raised chat panel</strong> sets the chat in its own panel with a rounded corner.</li>
-<li><strong>Refined sidebar</strong> and <strong>Refined menus</strong> adjust type, spacing and colors.</li>
-<li><strong>Plan usage in the title bar</strong> shows the usage from the sidebar's plan wheel and when it resets, read from what Claude already shows. A dot beside it turns from green to yellow to red as you use more. Click it for Claude's usage card. It needs the empty title bar.</li>
-<li><strong>Project sidebar</strong> gives each project in Code a color and a bigger heading, and marks its chats, on the left in bold when one needs you or has finished, and on the right while Claude or only its agents are working. The open chat's highlight is softer, in Chat too.</li>
-<li><strong>Compact mode</strong> tightens rows and gaps in the sidebar, menus and the floating session panel.</li>
-<li><strong>Thinking shimmer</strong> (off at first) brings back the light that sweeps across status text while Claude works.</li>
-<li><strong>No outlines</strong> replaces thin borders with soft shadows and faint fills.</li>
-<li><strong>Scrollbars</strong> can auto-hide, be larger, or both, and then have no arrows. Both is the default.</li>
-</ul>
-<p>All of these except <strong>Thinking shimmer</strong> start on. You can also change the sidebar's text size and the message box's corners.</p>
-<p>Chats opened in their own window get the same look.</p>
-<h2>Transparency</h2>
-<p><strong>Transparency</strong> is the main switch. While it's off, the settings below have no effect, except that <strong>Blur behind dialogs</strong> still chooses between a plain veil over the window and, at 0, Claude's own dark backdrop.</p>
-<p>With <strong>Transparency effects</strong> off in Windows, dialogs and menus are solid. So is everything else, unless <strong>Color tone</strong> is Claude's own. With <strong>Animation effects</strong> off, Clawd stays still.</p>
-<table>
-<thead>
-<tr>
-<th>Setting</th>
-<th>Starts at</th>
-<th>What it does</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Glass</td>
-<td>Claude's own</td>
-<td>Keeps the app's Mica, or uses Acrylic, Mica or Mica Alt</td>
-</tr>
-<tr>
-<td>Sidebar opacity</td>
-<td>50%</td>
-<td>0 is clear and 100 is solid</td>
-</tr>
-<tr>
-<td>Chat opacity</td>
-<td>70%</td>
-<td>Goes down to 40%</td>
-</tr>
-<tr>
-<td>Page opacity</td>
-<td>80%</td>
-<td>Library, Plugins and similar pages. In a split view they use Chat opacity</td>
-</tr>
-<tr>
-<td>Code opacity</td>
-<td>100%</td>
-<td>Files and code in the Code tab's side panels. Added over the chat's color, so never clearer than the chat</td>
-</tr>
-<tr>
-<td>Menu opacity</td>
-<td>55%</td>
-<td>Blurs what's behind. Needs <strong>Refined menus</strong></td>
-</tr>
-<tr>
-<td>Dialog opacity, with blur</td>
-<td>85%</td>
-<td>Only while the blur behind dialogs is on</td>
-</tr>
-<tr>
-<td>Message box opacity</td>
-<td>65%</td>
-<td>Goes down to 30%</td>
-</tr>
-<tr>
-<td>Blur behind dialogs</td>
-<td>8 px</td>
-<td>Blurs the window instead of darkening it. 0 keeps Claude's own dark backdrop</td>
-</tr>
-</tbody>
-</table>
-<p>Works well with <a href="https://github.com/Maplespe/DWMBlurGlass">DWMBlurGlass</a>. Leave <strong>Glass</strong> on Claude's own to use it.</p>
-<h2>Compatibility</h2>
-<p>Needs Windows 11 22H2 or later and the x64 Microsoft Store version of Claude.</p>
-<p>The mod changes how the app looks while it runs. It doesn't change the app's files. Permission requests keep their wording and buttons. With <strong>Transparency</strong> on, their card is a little see-through over a heavy blur, so what's behind never shows as words. A Claude update can break some of the styling until the mod catches up.</p>
-<h2>How it works</h2>
-<p>The mod runs inside Claude's main process. Once Claude has started, it:</p>
-<ul>
-<li>sets the window's glass and lets it show through,</li>
-<li>adds a style sheet to each page, and</li>
-<li>runs small scripts for the title, Clawd, the project sidebar and the usage indicator, kept apart from Claude's own scripts, except for one small lookup for the project sidebar that only reads.</li>
-</ul>
-<p>Your settings reach these over a local pipe that only Claude, running as you, can open. Nothing is downloaded and nothing is sent anywhere: the usage indicator only reads what Claude already shows on screen. To tell agents from replies, the project sidebar also reads whether each working chat is replying, is idle and has background work, from the data Claude has already loaded in its page. Turning the mod off or removing it undoes everything in the open windows.</p>
-]]></content>
-        <author>
-            <name>stephenrblake</name>
-            <uri>https://github.com/stephenrblake</uri>
         </author>
     </entry>
 </feed>

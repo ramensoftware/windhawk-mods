@@ -2,12 +2,95 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-23T20:00:48.000Z</updated>
+    <updated>2026-12-24T18:01:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Tray Order Lock 0.4.3]]></title>
+        <id>https://windhawk.net/mods/tray-order-lock#11b7aa8f4315b0dd4ae36b63a3ec5db22634fe6f</id>
+        <link href="https://windhawk.net/mods/tray-order-lock"/>
+        <updated>2026-12-24T18:01:04.000Z</updated>
+        <content type="html"><![CDATA[<h1>Tray Order Lock</h1>
+<p>Keeps the order of the icons in the Windows 11 notification area overflow,
+the icons shown under the <strong>Show hidden icons</strong> arrow.</p>
+<p><img src="https://raw.githubusercontent.com/Yusseter/tray-order-lock/eb58180b7bfed0cf025076dc4cab7e5a35d3ade8/docs/images/order-restore-demo.gif" alt="Tray Order Lock moving the Discord icon back to its place"></p>
+<h2>Modes</h2>
+<ul>
+<li><strong>Lock all reordering</strong> blocks every icon move, including your own drags.
+Icons that an app or Windows recreates in another place are not moved back.</li>
+<li><strong>Preserve order, allow manual changes</strong> lets you rearrange the icons and
+remembers the result. When an app, Windows or Explorer recreates a known icon
+in another place, the mod moves it back. An icon keeps its place when an app
+update or relaunch changes its identity, as long as the old and new icon can
+be matched without doubt.</li>
+</ul>
+<h2>Getting started with Preserve mode</h2>
+<ol>
+<li>Select <strong>Preserve order, allow manual changes</strong> and restart Explorer. Icons
+that existed before the mod was loaded are not tracked until then.</li>
+<li>Drag one icon in the overflow area. The mod learns the order from it.</li>
+<li>Restart Explorer once more. Restores are active from then on.</li>
+</ol>
+<p>Each Windows user has their own learned order. <strong>New icon placement</strong> decides
+whether new icons stay where Windows puts them or move to the end.</p>
+<p>The mod moves icons through Windows' own move function and never edits the
+tray order in the registry directly. Windows saves a restored order as it does
+after a manual drag, so the order stays after the mod is disabled.</p>
+<h2>Diagnostic logs</h2>
+<p><strong>Write diagnostic log files</strong> writes detailed tray events to the <code>Logs</code>
+folder in the mod's Windhawk storage folder. The files contain the executable
+paths and tooltips of tray icons and are pruned to 64 MB. Windhawk removes them
+together with the mod. In a regular Windhawk install, the folder is shared by
+all Windows users of the PC.</p>
+]]></content>
+        <author>
+            <name>Yusseter</name>
+            <uri>https://github.com/Yusseter</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Desktop Refresh Without Flash 1.1]]></title>
+        <id>https://windhawk.net/mods/desktop-refresh-no-flash#0434a1aee7c5fd10481b4d1660cb526afe03b4ae</id>
+        <link href="https://windhawk.net/mods/desktop-refresh-no-flash"/>
+        <updated>2026-12-24T18:00:58.000Z</updated>
+        <content type="html"><![CDATA[<h1>Desktop Refresh Without Flash</h1>
+<p>When the desktop refreshes (F5 or right-click &gt; Refresh), Explorer clears the
+icon list and fills it again, and for a few frames the icons disappear or the
+desktop flashes white. Explorer also reloads the icons' images by itself now
+and then (after signing in, or when a program changes file associations) and
+shows them half-loaded on the way.</p>
+<p><img src="https://raw.githubusercontent.com/akilluminati47/desktop-refresh-no-flash/main/demo.gif" alt="F5 on the desktop without the mod, then with it (half speed)"></p>
+<p><strong>Requires Windows 11 version 24H2 or later.</strong> The mod relies on the newer
+desktop layout, where the icons are drawn on a transparent layer of their own.
+On older versions it does nothing.</p>
+<p>This mod turns each of these into a crossfade:</p>
+<ul>
+<li>When a refresh starts, the mod takes a snapshot of the icons only, with
+their transparency, and shows it in place of the live icons. An animated or
+video wallpaper keeps playing behind it.</li>
+<li>Explorer refreshes the icon list out of sight.</li>
+<li>When the new icons are ready and have stopped changing, the snapshot fades
+into them. Icons that didn't change stay exactly as they were; only what
+changed fades.</li>
+<li>A refresh is caught however it starts: F5, the context menu, or another
+program that makes Explorer empty the icon list and fill it again.</li>
+<li>So are the image reloads: a few seconds after signing in (unlocking the
+PC), after a program changes file associations (installers do), after a
+display change, and after waking from sleep or from a turned-off screen.</li>
+<li>The icons stay clickable. Clicking or typing on the desktop during a
+crossfade shows the result as soon as the icons are stable.</li>
+<li>There is always a hard limit (&quot;Maximum hold&quot;), so the live icons always come
+back.</li>
+</ul>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[SAP Logon Taskbar Badges 0.4.2]]></title>
         <id>https://windhawk.net/mods/sap-logon-taskbar-badges#16bbe9ee9619bea901fcd766982a78ad05f59322</id>
@@ -1474,70 +1557,6 @@ paths. Only open workspaces you trust.</p>
         <author>
             <name>Maxxwell Quinn</name>
             <uri>https://github.com/MXXQN</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Restore Tray Icons on Explorer Restart 1.0.0]]></title>
-        <id>https://windhawk.net/mods/restore-tray-icons-on-explorer-restart#6e8a897fbe6ba04f103375351d20eb3c32164cde</id>
-        <link href="https://windhawk.net/mods/restore-tray-icons-on-explorer-restart"/>
-        <updated>2026-12-19T20:01:48.000Z</updated>
-        <content type="html"><![CDATA[<h1>Restore Tray Icons on Explorer Restart</h1>
-<p>Automatically restores system tray icons for apps that do not handle Windows'
-<code>TaskbarCreated</code> message when <code>explorer.exe</code> restarts — without closing or
-restarting those apps.</p>
-<h2>How to use</h2>
-<ol>
-<li>Open the <strong>Advanced</strong> tab of this mod.</li>
-<li>Add the executable names of apps that lose their tray icon (e.g.
-<code>nearby_share.exe</code>) to <strong>Custom process inclusion list</strong> and click <strong>Save</strong>.
-Only add apps that actually lose their tray icon after Explorer restarts.</li>
-<li>Restart that app once so this mod can record its tray icon; after that, its
-tray icon will automatically come back whenever <code>explorer.exe</code> restarts.</li>
-</ol>
-<hr>
-<h1>资源管理器重启后恢复托盘图标</h1>
-<p>当 <code>explorer.exe</code> 重启时，自动为未监听 <code>TaskbarCreated</code> 消息的软件原地恢复消失的系统托盘图标，无需关闭或重启软件。</p>
-<h2>使用方法</h2>
-<ol>
-<li>打开本插件的 <strong>高级</strong> 选项卡。</li>
-<li>在 <strong>自定义进程包含列表</strong> 中添加会丢失托盘图标的程序名（例如 <code>nearby_share.exe</code>），点击 <strong>保存</strong>。仅添加重启资源管理器后确实会丢图标的程序即可。</li>
-<li>首次启用后重启一次该程序以记录其托盘图标，此后每次资源管理器重启都会自动恢复图标。</li>
-</ol>
-]]></content>
-        <author>
-            <name>yzqb</name>
-            <uri>https://github.com/yzqb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Quick File Name 1.0.0]]></title>
-        <id>https://windhawk.net/mods/windhawk-quick-file-name#6578ffd1f7c7ca5cf3d8cc11374d98d16a6ecdbf</id>
-        <link href="https://windhawk.net/mods/windhawk-quick-file-name"/>
-        <updated>2026-12-19T20:01:42.000Z</updated>
-        <content type="html"><![CDATA[<h1>Quick File Name</h1>
-<p>Adds a native split button with a dice icon and preset dropdown arrow right next to the <strong>Save</strong> button in the Windows &quot;Save As&quot; dialog, preserving the original file extension.</p>
-<p><img src="https://raw.githubusercontent.com/Wapply/windhawk-quick-file-name/0852984833415c502b8368077f0f69f1587e6a5e/test.gif" alt="Quick File Name demo"></p>
-<h2>Supported Programs</h2>
-<p>By default, this mod applies to the following browsers:</p>
-<ul>
-<li>Zen Browser (<code>zen.exe</code>)</li>
-<li>Mozilla Firefox (<code>firefox.exe</code>)</li>
-<li>Google Chrome (<code>chrome.exe</code>)</li>
-<li>Microsoft Edge (<code>msedge.exe</code>)</li>
-<li>Brave (<code>brave.exe</code>)</li>
-</ul>
-<p>To enable it in other applications (such as Opera, Vivaldi, LibreWolf, Notepad, etc.), add their executable names to the <strong>Custom process inclusion list</strong> in the mod's <strong>Advanced</strong> tab in Windhawk.</p>
-<h2>Features</h2>
-<ul>
-<li><strong>Split button next to Save:</strong> Click the dice icon to generate a filename with the active preset, or click the dropdown arrow to switch presets or open the visual <strong>Preset Editor</strong>.</li>
-<li><strong>Visual horizontal block builder:</strong> Click <strong>Edit Presets...</strong> in the dropdown menu to stack compact horizontal blocks (<code>YYYY</code>, <code>MM</code>, <code>DD</code>, <code>ss</code>, <code>ID:6</code>, <code>Orig</code>, separators, etc.), drag them to reorder, resize random blocks from the <strong>Length</strong> row (or with the mouse wheel), and preview the result live.</li>
-<li><strong>Customizable button width:</strong> Adjust the width of the random split button directly from Settings.</li>
-<li><strong>Automatic mode:</strong> Enable <strong>Auto ID</strong> in Settings to automatically rename files using the active preset as soon as the &quot;Save As&quot; dialog opens.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Wapply</name>
-            <uri>https://github.com/Wapply</uri>
         </author>
     </entry>
 </feed>
