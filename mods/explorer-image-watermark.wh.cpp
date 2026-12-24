@@ -7,6 +7,7 @@
 // @version         1.0
 // @author          K3vin090
 // @github          https://github.com/K3vin090
+// @donateUrl       https://www.patreon.com/cw/K3VIN090
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lgdiplus -lmsimg32 -lcomctl32 -lole32 -lgdi32 -lshell32 -luuid
@@ -61,6 +62,10 @@ posición, márgenes, modo espejo y ajuste automático al tamaño de la ventana.
 Probado y funcionando en un PC sin efectos Glass con solo este mod, y también
 con Translucent Windows, DWMBlurGlass y ExplorerBlurMica.
 
+## Support
+Donations are welcome / Se aceptan donaciones:
+* [Ko-fi](https://ko-fi.com/k3vin79047)
+* [Patreon](https://www.patreon.com/cw/K3VIN090)
 ## Credits
 The drawing technique is based on
 [explorerTool](https://github.com/Maplespe/explorerTool) (MIT) by Maplespe.
@@ -90,7 +95,7 @@ The drawing technique is based on
       $name:es-ES: Opacidad (0-100)
     - size: 400
       $name: Maximum size in pixels
-      $name:es-ES: Tamaño en píxeles
+      $name:es-ES: Tamaño máximo en píxeles
     - position: bottomRight
       $name: Position
       $name:es-ES: Posición
@@ -480,7 +485,8 @@ static void Resolve(HWND hWnd) {
     if (v.rule != &rule) {
         v.rule = &rule;
         v.set.reset();
-        g_queue.push_back(hWnd);
+        if (std::find(g_queue.begin(), g_queue.end(), hWnd) == g_queue.end())
+            g_queue.push_back(hWnd);
         if (g_wake) SetEvent(g_wake);
         InvalidateRect(hWnd, nullptr, TRUE);
     }
@@ -751,6 +757,7 @@ BOOL Wh_ModInit() {
                                    &CreateCompatibleDC_orig);
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_hook,
                                    &CreateWindowExW_orig);
+    WindhawkUtils::SetFunctionHook(DeleteDC, DeleteDC_hook, &DeleteDC_orig);
     return TRUE;
 }
 
@@ -764,7 +771,6 @@ static BOOL CALLBACK EnumTop(HWND top, LPARAM) {
     DWORD pid = 0;
     GetWindowThreadProcessId(top, &pid);
     if (pid == GetCurrentProcessId()) EnumChildWindows(top, EnumChild, 0);
-    WindhawkUtils::SetFunctionHook(DeleteDC, DeleteDC_hook, &DeleteDC_orig);
     return TRUE;
 }
 
