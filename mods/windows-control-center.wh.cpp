@@ -164,8 +164,6 @@ buffer into the Explorer process.
 // clang-format on
 
 // clang-format off
-#include <winsock2.h>
-#include <ws2ipdef.h>
 #include <windows.h>
 #include <commctrl.h>
 #include <devicetopology.h>
@@ -2151,35 +2149,39 @@ static void UpdateNet() {
         g_netType = 0;
         return;
     }
-    MIB_IF_ROW2 row = {};
-    row.InterfaceIndex = idx;
-    if (GetIfEntry2(&row) != NO_ERROR)
+    MIB_IFROW row = {};
+    row.dwIndex = idx;
+    if (GetIfEntry(&row) != NO_ERROR)
         return;
     ULONGLONG now = GetTickCount64();
     if (idx == g_pIdx && g_pTick && now > g_pTick) {
         double dt = (now - g_pTick) / 1000.0;
-        g_rx = row.InOctets >= g_pIn ? (row.InOctets - g_pIn) / dt : 0;
-        g_tx = row.OutOctets >= g_pOut ? (row.OutOctets - g_pOut) / dt : 0;
+        g_rx = (DWORD)(row.dwInOctets - (DWORD)g_pIn) /
+               dt;  // 32-bit counters, wrap-safe
+        g_tx = (DWORD)(row.dwOutOctets - (DWORD)g_pOut) / dt;
     } else
         g_rx = g_tx = 0;
     g_pIdx = idx;
-    g_pIn = row.InOctets;
-    g_pOut = row.OutOctets;
+    g_pIn = row.dwInOctets;
+    g_pOut = row.dwOutOctets;
     g_pTick = now;
-    g_netType = row.Type;
-    if (row.Type == 71) {
+    g_netType = row.dwType;
+    if (row.dwType == 71) {
         std::wstring nm = WifiName();
         g_netLabel = nm.empty() ? L"Wi-Fi" : L"Wi-Fi \u2014 " + nm;
-    } else if (row.Type == 6) {
+    } else if (row.dwType == 6) {
         wchar_t t[64];
-        double sp = static_cast<double>(row.TransmitLinkSpeed);
+        double sp = row.dwSpeed;
         if (sp >= 1e9)
             swprintf(t, 64, L"Ethernet \u2014 %.0f Gbps", sp / 1e9);
         else
             swprintf(t, 64, L"Ethernet \u2014 %.0f Mbps", sp / 1e6);
         g_netLabel = t;
     } else {
-        g_netLabel = row.Description[0] ? row.Description : L"Network";
+        wchar_t d[MAXLEN_PHYSADDR + 1] = {};
+        MultiByteToWideChar(CP_ACP, 0, (const char*)row.bDescr, -1, d,
+                            MAXLEN_PHYSADDR);
+        g_netLabel = d[0] ? d : L"Network";
     }
 }
 
