@@ -183,7 +183,7 @@ so they're easy to reach even when they're far down the list. Click it again
 to show everything. "Clear all" is hidden while only pinned items are shown,
 since it never removes pinned items.
 
-![The Win+V panel with a Pinned button next to Clear all, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-panel-tweaks-pinned-button.png)
+![The Win+V panel with a Pinned button next to Clear all, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-pinned-button.png)
 
 Win+Alt+V opens the panel with only the pinned items shown; Win+V still opens
 it with everything. The shortcut can be changed or turned off in the settings.
