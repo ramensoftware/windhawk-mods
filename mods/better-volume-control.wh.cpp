@@ -785,6 +785,7 @@ namespace {
         }
 
         if (xamlMod && !g_stopping.load()) {
+            // Windows.UI.Xaml.dll
             WindhawkUtils::SYMBOL_HOOK windowsUiXamlDllHooks[] = {
                 {
                     {
