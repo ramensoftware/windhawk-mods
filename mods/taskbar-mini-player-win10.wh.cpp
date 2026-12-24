@@ -2,7 +2,7 @@
 // @id              taskbar-mini-player-win10
 // @name            Taskbar Mini Player
 // @description     A simple mini-player for the Windows 10 taskbar with an extended menu (for Windows 10 only)
-// @version         1.0.0
+// @version         1.2.2
 // @author          zikensky
 // @github          https://github.com/Xander1969
 // @include         explorer.exe
@@ -36,7 +36,9 @@ More features and updates will be added in the future (provided I’m not feelin
 
 ## Why a separate mod
 
-This player was built exclusively for Windows 10 with a native Windows 10 acrylic aesthetic, sharp-cornered controls, and light/dark theme contrast adaptation. Compared to existing inline media widgets, it focuses on an interactive expanded flyout menu with a multi-session source picker and pinning, shuffle and repeat synchronization, a dedicated vertical per-app volume slider, a blurred album art background with cross-fade animations, 21 equalizer presets, 13 button styles, and customizable element ordering—making its architecture and UI model distinct enough to stand as a separate mod.
+The Taskbar Media Widget and Taskbar Music Lounge mods cover the basics. This mod is built around things they do not
+offer: an expanded menu (source picker that pins a player, shuffle and repeat, a per-app vertical volume slider, jump
+to the source app), a blurred album art background, many equalizer and button styles, and a configurable element order.
 
 Enjoy!
 */
@@ -44,10 +46,10 @@ Enjoy!
 
 // ==WindhawkModSettings==
 /*
-- xOffset: 150
+- xOffset: 48
   $name: "[Player] X position (px)"
   $description: Offset from the left edge of the taskbar (or from the right edge if anchored right)
-- anchorRight: true
+- anchorRight: false
   $name: "[Player] Anchor X to the right edge"
 - yOffset: 0
   $name: "[Player] Y offset (px)"
@@ -297,6 +299,11 @@ Enjoy!
 - animMenu: true
   $name: "[Animation] Expanded menu animation"
   $description: The menu slides out from behind the taskbar like the Windows 10 Start menu
+- animMenuStyle: start
+  $name: "[Animation] Menu animation style"
+  $options:
+  - start: Start menu (rises from the taskbar and fades in, uses the menu speed)
+  - actioncenter: Action Center (slides in from the right, fixed Windows 10 timing)
 - animMenuSpeed: 50
   $name: "[Animation] Expanded menu animation speed (0-100)"
   $description: 0 = no animation, 1 = slowest, 100 = lightning fast. 65 = Start menu speed
@@ -326,22 +333,6 @@ Enjoy!
   $description: 0 = invisible, 100 = solid. Lower values let the acrylic show through
 - popupBgBlur: 50
   $name: "[Menu background] Blur strength (0-100)"
-- popupBgPlacement: fill
-  $name: "[Menu background] Album art placement"
-  $options:
-  - fill: Fill the whole menu (keeps proportions)
-  - stretch: Stretch to the menu size
-  - top: At the top, fading downwards
-  - right: On the right, fading to the left
-- popupBgZoom: 140
-  $name: "[Menu background] Album art zoom (%)"
-  $description: 50-300
-- popupBgPosX: 50
-  $name: "[Menu background] Album art horizontal position (0-100)"
-  $description: 50 = default. Moves the picture when it does not match the menu size
-- popupBgPosY: 50
-  $name: "[Menu background] Album art vertical position (0-100)"
-  $description: 50 = default
 - bgCrossfade: true
   $name: "[Animation] Background cross-fade on track change"
   $description: Applies to the player and the expanded menu backgrounds
@@ -453,9 +444,9 @@ struct Settings {
     int sliderThumb = 0;  // 0 on hover, 1 always, 2 never
     int animMenuSpeed = 65, animVolSpeed = 65, animThumbSpeed = 70;
     bool animMenu = true, animVol = true, animThumb = true;
-    // expanded menu background: mode 0 none, 1 cover, 2 tint; place 0 fill, 1 stretch, 2 top, 3 right
+    int animMenuStyle = 0;  // 0 Start menu, 1 Action Center
+    // expanded menu background: mode 0 none, 1 cover, 2 tint
     int popupBgMode = 1, popupBgBright = 50, popupBgDensity = 60, popupBgBlur = 75;
-    int popupBgPlace = 0, popupBgZoom = 100, popupBgPosX = 50, popupBgPosY = 50;
     bool bgCrossfade = true;
     int bgCrossfadeSpeed = 70;
     int thumbSize = 50;   // 0..100
@@ -722,6 +713,7 @@ static void LoadSettings() {
     S.sliderThumb = GOpt(L"sliderThumb", {L"hover", L"always", L"never"});
     S.thumbSize = GI(L"sliderThumbSize", 0, 100);
     S.animMenu = GB(L"animMenu");
+    S.animMenuStyle = GOpt(L"animMenuStyle", {L"start", L"actioncenter"});
     S.animMenuSpeed = GI(L"animMenuSpeed", 0, 100);
     S.animVol = GB(L"animVolumeSlider");
     S.animVolSpeed = GI(L"animVolumeSpeed", 0, 100);
@@ -731,10 +723,6 @@ static void LoadSettings() {
     S.popupBgBright = GI(L"popupBgBrightness", 0, 100);
     S.popupBgDensity = GI(L"popupBgDensity", 0, 100);
     S.popupBgBlur = GI(L"popupBgBlur", 0, 100);
-    S.popupBgPlace = GOpt(L"popupBgPlacement", {L"fill", L"stretch", L"top", L"right"});
-    S.popupBgZoom = GI(L"popupBgZoom", 50, 300);
-    S.popupBgPosX = GI(L"popupBgPosX", 0, 100);
-    S.popupBgPosY = GI(L"popupBgPosY", 0, 100);
     S.bgCrossfade = GB(L"bgCrossfade");
     S.bgCrossfadeSpeed = GI(L"bgCrossfadeSpeed", 0, 100);
     S.sliderShade = GI(L"sliderRestShade", 0, 100);
@@ -884,7 +872,7 @@ static void AddRoundRect(G::GraphicsPath& p, const G::RectF& r, float rad) {
 
 using DrawFn = void (*)(G::Graphics&, int, int);
 
-static void PaintLayered(HWND hwnd, int w, int h, POINT* dst, DrawFn fn) {
+static void PaintLayered(HWND hwnd, int w, int h, POINT* dst, DrawFn fn, BYTE alpha = 255) {
     if (!hwnd || w <= 0 || h <= 0) return;
 
     HDC screen = GetDC(nullptr);
@@ -910,7 +898,7 @@ static void PaintLayered(HWND hwnd, int w, int h, POINT* dst, DrawFn fn) {
         }
         POINT ptSrc{0, 0};
         SIZE sz{w, h};
-        BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        BLENDFUNCTION bf{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
         UpdateLayeredWindow(hwnd, screen, dst, &sz, mem, &ptSrc, 0, &bf, ULW_ALPHA);
         SelectObject(mem, old);
     }
@@ -1118,7 +1106,7 @@ static void BuildBackground(int w, int h, bool solid) {
     g_bg = std::move(big);
 }
 
-// Background of the expanded menu: blurred cover (or theme tint) placed according to the settings.
+// Background of the expanded menu: blurred cover (or theme tint) stretched to the size of the menu.
 static void BuildPopupBackground(int w, int h, bool light) {
     g_popupBg.reset();
     g_popupBgDirty = false;
@@ -1127,8 +1115,7 @@ static void BuildPopupBackground(int w, int h, bool light) {
     if (g_set.popupBgMode == 0 || (!tint && !g_cover) || w < 8 || h < 8) return;
 
     auto out = std::make_unique<G::Bitmap>(w, h, PixelFormat32bppPARGB);
-    float dx = 0, dy = 0, dw = (float)w, dh = (float)h;
-    const int place = tint ? 1 : g_set.popupBgPlace;
+    const float dw = (float)w, dh = (float)h;
     {
         G::Graphics g(out.get());
         g.SetInterpolationMode(G::InterpolationModeHighQualityBicubic);
@@ -1141,28 +1128,6 @@ static void BuildPopupBackground(int w, int h, bool light) {
                                       G::LinearGradientModeVertical);
             g.FillRectangle(&lg, 0.0f, 0.0f, dw, dh);
         } else {
-            const float zoom = g_set.popupBgZoom / 100.0f;
-            const float px = g_set.popupBgPosX / 100.0f, py = g_set.popupBgPosY / 100.0f;
-            if (place == 1) {  // stretch
-                dw = w * zoom;
-                dh = h * zoom;
-                dx = (w - dw) * px;
-                dy = (h - dh) * py;
-            } else {
-                const float side = (place == 0 ? (float)max(w, h) : (place == 2 ? (float)w : w * 0.75f)) * zoom;
-                dw = dh = side;
-                if (place == 0) {
-                    dx = (w - side) * px;
-                    dy = (h - side) * py;
-                } else if (place == 2) {
-                    dx = (w - side) * px;
-                    dy = (py - 0.5f) * side;
-                } else {
-                    dx = w - side + (px - 0.5f) * side;
-                    dy = (h - side) * py;
-                }
-            }
-
             // blur = shrink the cover to a few pixels and stretch it back
             const int CW = (int)g_cover->GetWidth();
             const int n = max(6, (int)(CW / (1.0f + g_set.popupBgBlur * 0.3f)));
@@ -1175,12 +1140,11 @@ static void BuildPopupBackground(int w, int h, bool light) {
             }
             G::ImageAttributes ia;
             ia.SetWrapMode(G::WrapModeTileFlipXY);
-            g.DrawImage(&smallBmp, G::Rect((int)floorf(dx), (int)floorf(dy), (int)ceilf(dw), (int)ceilf(dh)), 0, 0, n, n,
-                        G::UnitPixel, &ia);
+            g.DrawImage(&smallBmp, G::Rect(0, 0, w, h), 0, 0, n, n, G::UnitPixel, &ia);
         }
     }
 
-    // brightness, density and the soft edge of the "top" / "right" placements
+    // brightness and density
     G::BitmapData bd{};
     G::Rect all(0, 0, w, h);
     if (out->LockBits(&all, G::ImageLockModeRead | G::ImageLockModeWrite, PixelFormat32bppPARGB, &bd) != G::Ok) return;
@@ -1188,13 +1152,10 @@ static void BuildPopupBackground(int w, int h, bool light) {
     for (int y = 0; y < h; y++) {
         BYTE* row = (BYTE*)bd.Scan0 + (size_t)y * bd.Stride;
         for (int x = 0; x < w; x++) {
-            float a = density;
-            if (place == 2) a *= Smooth((dy + dh - y) / (dh * 0.5f));
-            if (place == 3) a *= Smooth((x - dx) / (dw * 0.5f));
             BYTE* p = row + x * 4;
             const float white = light ? p[3] * (1.0f - bright) : 0.0f;
-            for (int c = 0; c < 3; c++) p[c] = (BYTE)((p[c] * bright + white) * a);
-            p[3] = (BYTE)(p[3] * a);
+            for (int c = 0; c < 3; c++) p[c] = (BYTE)((p[c] * bright + white) * density);
+            p[3] = (BYTE)(p[3] * density);
         }
     }
     out->UnlockBits(&bd);
@@ -2824,11 +2785,21 @@ static DWORD g_fxLast = 0;                          // previous animation step
 static DWORD g_menuAnimStart = 0, g_volAnimStart = 0;  // 0 = not running
 static int g_menuX = 0, g_menuY = 0, g_menuW = 0, g_menuH = 0;  // final menu rectangle
 static int g_menuSlide = 0;                         // start offset from the final position (px)
+static bool g_menuClosing = false;                  // the menu is sliding back behind the taskbar
+static float g_closeFrom = 0;                       // where the closing started: 0 = fully open
+static BYTE g_menuAlpha = 255;                      // opacity of the menu while it fades in or out
+static BYTE g_closeAlpha = 255;                     // opacity at the moment the closing started
+static void PaintPopupSurface();
+static bool g_menuClipped = false;                  // the menu window currently has a clip region
 
 // Same curve (Windows 10 Start menu style) for the expanded menu and the volume slider, separate speeds.
 // Speed 1..100 -> 600..60 ms; 0 or a disabled toggle -> no animation
 static int AnimMs(bool on, int speed) { return (on && speed > 0) ? 600 - (speed - 1) * 540 / 99 : 0; }
-static int MenuAnimMs() { return AnimMs(g_set.animMenu, g_set.animMenuSpeed); }
+static bool ActionCenterStyle() { return g_set.animMenuStyle == 1; }
+static int MenuAnimMs() {
+    const int ms = AnimMs(g_set.animMenu, g_set.animMenuSpeed);  // 0 = animation off
+    return ms > 0 && ActionCenterStyle() ? 300 : ms;
+}
 static int VolAnimMs() { return AnimMs(g_set.animVol, g_set.animVolSpeed); }
 // the thumb is small, so its range is shorter: 400..40 ms
 static int ThumbAnimMs() {
@@ -2849,16 +2820,85 @@ static float AnimLeft(DWORD& start, int ms) {
 // Animated slider is drawn inside the menu; otherwise it is a separate acrylic window
 static bool VolInPopup() { return VolAnimMs() > 0; }
 
-// The menu comes out from behind the taskbar
+// value of a CSS-style cubic bezier timing curve at time t (0..1)
+static float Bezier(float t, float x1, float y1, float x2, float y2) {
+    auto at = [](float u, float a, float b) {
+        const float v = 1.0f - u;
+        return 3 * v * v * u * a + 3 * v * u * u * b + u * u * u;
+    };
+    float lo = 0, hi = 1;
+    for (int i = 0; i < 20; i++) {
+        const float mid = (lo + hi) / 2;
+        if (at(mid, x1, x2) < t) lo = mid;
+        else hi = mid;
+    }
+    return at((lo + hi) / 2, y1, y2);
+}
+
+// closing is quicker than opening: half the time for the Start style, 200 ms for Action Center
+static int MenuCloseMs() { return ActionCenterStyle() ? 200 : max(1, MenuAnimMs() / 2); }
+
+// Opacity of the whole menu. An acrylic window is made layered only while it fades, so its normal look is
+// untouched afterwards. (The non-acrylic window takes the value when it is painted.)
+static void SetMenuAlpha(BYTE alpha) {
+    g_menuAlpha = alpha;
+    if (!g_popup || !g_popupAcr) return;
+    const LONG_PTR ex = GetWindowLongPtrW(g_popup, GWL_EXSTYLE);
+    if (alpha < 255) {
+        if (!(ex & WS_EX_LAYERED)) SetWindowLongPtrW(g_popup, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+        SetLayeredWindowAttributes(g_popup, 0, alpha, LWA_ALPHA);
+    } else if (ex & WS_EX_LAYERED) {
+        SetWindowLongPtrW(g_popup, GWL_EXSTYLE, ex & ~(LONG_PTR)WS_EX_LAYERED);
+    }
+}
+
+// Windows 10 Start menu style: the menu rises a short way out of the taskbar while fading in, and sinks back
+// while fading out.
 static void ApplyMenuPos() {
     if (!g_popup) return;
-    const float left = AnimLeft(g_menuAnimStart, MenuAnimMs());
-    const int y = g_menuY + (int)std::lround(g_menuSlide * left);
-    SetWindowPos(g_popup, g_menuAnimStart ? g_tray : HWND_TOPMOST, g_menuX, y, g_menuW, g_menuH,
+    float off = 0;  // share of the slide distance still (opening) or already (closing) travelled away
+    float opacity = 1;
+    if (g_menuClosing) {
+        const float t = min(1.0f, (GetTickCount() - g_menuAnimStart) / (float)MenuCloseMs());
+        off = g_closeFrom + (1.0f - g_closeFrom) * Bezier(t, 0.7f, 0.0f, 1.0f, 0.5f);  // Fluent "accelerate"
+        opacity = ActionCenterStyle() ? 1.0f : g_closeAlpha / 255.0f * (1.0f - t);
+    } else if (g_menuAnimStart) {
+        const int ms = MenuAnimMs();
+        const float t = ms > 0 ? (GetTickCount() - g_menuAnimStart) / (float)ms : 1.0f;
+        if (t >= 1.0f) {
+            g_menuAnimStart = 0;
+        } else {
+            off = 1.0f - Bezier(t, 0.1f, 0.9f, 0.2f, 1.0f);  // Fluent "decelerate"
+            if (!ActionCenterStyle()) opacity = min(1.0f, t / 0.6f);  // opaque before the movement settles
+        }
+    }
+    const bool moving = g_menuClosing || g_menuAnimStart;
+    const BYTE alpha = (BYTE)std::lround(opacity * 255);
+    bool repaint = moving || alpha != g_menuAlpha;
+    SetMenuAlpha(alpha);
+    int x = g_menuX, y = g_menuY;
+    if (ActionCenterStyle()) {
+        // slides in from the right; whatever is past the final right edge is clipped away
+        const int shift = (int)std::lround(g_menuW * off);
+        x += shift;
+        if (moving) {
+            SetWindowRgn(g_popup, CreateRectRgn(0, 0, g_menuW - shift, g_menuH), FALSE);
+            g_menuClipped = true;
+        } else if (g_menuClipped) {
+            SetWindowRgn(g_popup, nullptr, TRUE);
+            g_menuClipped = false;
+            repaint = true;
+        }
+    } else {
+        y += (int)std::lround(g_menuSlide * off);
+    }
+    SetWindowPos(g_popup, moving && !ActionCenterStyle() ? g_tray : HWND_TOPMOST, x, y, g_menuW, g_menuH,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (repaint) PaintPopupSurface();
 }
 
 static double g_dragPos = 0;
+static int g_dragX = 0;  // cursor position the drag position was last computed from
 static unsigned g_popupTick = 0;
 
 // ---- per-app volume (WASAPI audio sessions matched by process name)
@@ -3007,6 +3047,19 @@ struct PopupLayout {
     float sepY = 0, itemsTop = 0, itemH = 0;
 };
 
+// exact width of a time label; all digits are measured as zeros so it doesn't jitter every second
+static float TimeLabelWidth(std::wstring t) {
+    for (auto& c : t)
+        if (c >= L'0' && c <= L'9') c = L'0';
+    G::Bitmap bmp(1, 1, PixelFormat32bppPARGB);
+    G::Graphics g(&bmp);
+    g.SetTextRenderingHint(G::TextRenderingHintAntiAlias);
+    G::Font font(L"Segoe UI", g_set.popupTimeSize * (float)g_scale, G::FontStyleRegular, G::UnitPixel);
+    G::RectF box;
+    g.MeasureString(t.c_str(), -1, &font, G::PointF(0, 0), G::StringFormat::GenericTypographic(), &box);
+    return ceilf(box.Width) + 1;
+}
+
 static PopupLayout ComputePopupLayout(int nItems) {
     const float s = (float)g_scale;
     PopupLayout P;
@@ -3030,11 +3083,19 @@ static PopupLayout ComputePopupLayout(int nItems) {
     P.appName = G::RectF(tx, ty + th + 1 * s + ah + 2 * s, tw, ph);
 
     const float py = headerH + 8 * s;
-    const float tmw = 38 * s * max(1.0f, g_set.popupTimeSize / 11.0f);
     const float rowH = max(20 * s, g_set.popupTimeSize * 1.8f * s);
-    P.timeL = G::RectF(pad, py, tmw, rowH);
-    P.timeR = G::RectF(P.W - pad - tmw, py, tmw, rowH);
-    P.track = G::RectF(pad + tmw + 2 * s, py, max(20 * s, P.W - 2 * pad - 2 * tmw - 4 * s), rowH);
+    // the times sit at a fixed distance from the menu edges; the track takes whatever is left between them
+    const float edge = 10 * s;
+    const bool hasDur = g_has && g_card.dur > 0;
+    // left: the shown (played or dragged-to) time, right: the full length
+    const float wl = TimeLabelWidth(hasDur ? FmtTime(g_drag == 1 ? g_dragPos : g_card.pos) : L"-:--");
+    const float wr = TimeLabelWidth(hasDur ? FmtTime(g_card.dur) : L"-:--");
+    const float gap = max(6 * s, g_set.thumbSize * 0.12f * s);  // just enough for the thumb
+    const float trackL = edge + wl + gap - 7 * s;                       // SliderSpan insets the line by 7
+    const float trackR = P.W - edge - wr - gap + 7 * s;
+    P.timeL = G::RectF(edge, py, wl, rowH);
+    P.timeR = G::RectF(P.W - edge - wr, py, wr, rowH);
+    P.track = G::RectF(trackL, py, max(20 * s, trackR - trackL), rowH);
 
     const float by = py + rowH + 6 * s;
     const float bs = 36 * s;
@@ -3448,10 +3509,11 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
     sfTrim.SetTrimming(G::StringTrimmingEllipsisCharacter);
     sfTrim.SetFormatFlags(G::StringFormatFlagsNoWrap);
     sfTrim.SetLineAlignment(G::StringAlignmentCenter);
-    G::StringFormat sfRight;
-    sfRight.SetAlignment(G::StringAlignmentFar);
-    sfRight.SetFormatFlags(G::StringFormatFlagsNoWrap);
-    sfRight.SetLineAlignment(G::StringAlignmentCenter);
+    G::StringFormat sfTimeL(G::StringFormat::GenericTypographic());
+    sfTimeL.SetFormatFlags(sfTimeL.GetFormatFlags() | G::StringFormatFlagsNoWrap);
+    sfTimeL.SetLineAlignment(G::StringAlignmentCenter);
+    G::StringFormat sfTimeR(&sfTimeL);
+    sfTimeR.SetAlignment(G::StringAlignmentFar);
     G::StringFormat sfCenter;
     sfCenter.SetAlignment(G::StringAlignmentCenter);
     sfCenter.SetLineAlignment(G::StringAlignmentCenter);
@@ -3498,8 +3560,8 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
         double shown = (g_drag == 1) ? g_dragPos : g_card.pos;
         std::wstring tl = hasDur ? FmtTime(shown) : L"-:--";
         std::wstring tr = hasDur ? FmtTime(g_card.dur) : L"-:--";
-        g.DrawString(tl.c_str(), -1, &fTime, P.timeL, &sfRight, &bAccentDim);
-        g.DrawString(tr.c_str(), -1, &fTime, P.timeR, &sfTrim, &bAccentDim);
+        g.DrawString(tl.c_str(), -1, &fTime, P.timeL, &sfTimeL, &bAccentDim);
+        g.DrawString(tr.c_str(), -1, &fTime, P.timeR, &sfTimeR, &bAccentDim);
         DrawSlider(g, P.track, hasDur ? shown / g_card.dur : 0, hasDur,
                    g_thumbProg, SliderRestColor(aR, aG, aB), accent);
 
@@ -3578,17 +3640,19 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
             g.SetClip(&tp);
             g.DrawImage(it.thumb.get(), tr);
             g.Restore(st);
-        } else {
+        } else if (i != 0) {  // the "Auto" row has no icon
             G::SolidBrush ph(cTrack);
             g.FillPath(&ph, &tp);
-            G::Font nf(i == 0 ? L"Segoe UI Semibold" : L"Segoe UI Symbol", 12 * s, G::FontStyleRegular, G::UnitPixel);
-            g.DrawString(i == 0 ? L"A" : L"\u266A", -1, &nf, tr, &sfCenter, &bText);
+            G::Font nf(L"Segoe UI Symbol", 12 * s, G::FontStyleRegular, G::UnitPixel);
+            g.DrawString(L"\u266A", -1, &nf, tr, &sfCenter, &bText);
         }
 
         float tx = r.X + 58 * s;
         float tw = max(0.f, r.X + r.Width - 30 * s - tx);
         if (i == 0) {
-            g.DrawString(Tr(L"Auto", L"Авто"), -1, &fList, G::RectF(tx, r.Y, tw, r.Height), &sfTrim, &bAccent);
+            // without an icon the word starts where the icons of the other rows do
+            g.DrawString(Tr(L"Auto", L"Авто"), -1, &fList, G::RectF(tr.X, r.Y, tx + tw - tr.X, r.Height), &sfTrim,
+                         &bAccent);
         } else {
             g.DrawString(it.appName.c_str(), -1, &fList, G::RectF(tx, r.Y, tw, r.Height), &sfTrim, &bAccent);
             std::wstring rest;
@@ -3633,7 +3697,7 @@ static void PaintVolWnd() {
 // Decides whether the toast / slider window is needed, places it above the speaker icon and repaints it.
 static void SyncVolWnd() {
     int want = 0;
-    if (g_popup && g_card.volOk) {
+    if (g_popup && g_card.volOk && !g_menuClosing) {
         if (g_volPopupOpen) want = VolInPopup() ? 0 : 2;
         else if (g_popupHover == A_VOLICON && g_volWheelUntil != 0 &&
                  (int)(g_volWheelUntil - GetTickCount()) > 0)
@@ -3676,14 +3740,19 @@ static void SyncVolWnd() {
     PaintVolWnd();
 }
 
-static void PaintPopup() {
+static void PaintPopupSurface() {
     if (!g_popup) return;
     RECT rc, wr;
     GetClientRect(g_popup, &rc);
     GetWindowRect(g_popup, &wr);
     POINT pos{wr.left, wr.top};
     if (g_popupAcr) PaintGdi(g_popup, rc.right, rc.bottom, DrawPopup);
-    else PaintLayered(g_popup, rc.right, rc.bottom, &pos, DrawPopup);
+    else PaintLayered(g_popup, rc.right, rc.bottom, &pos, DrawPopup, g_menuAlpha);
+}
+
+static void PaintPopup() {
+    if (!g_popup) return;
+    PaintPopupSurface();
     SyncVolWnd();
 }
 
@@ -3693,7 +3762,7 @@ static void ResizePopup() {
     int pw = (int)ceilf(P.W), ph = (int)ceilf(P.H);
     int x, y;
     PlacePopup(pw, ph, x, y);
-    g_menuSlide = g_menuSlide < 0 ? -ph : ph;
+    g_menuSlide = (g_menuSlide < 0 ? -ph : ph) * 35 / 100;
     g_menuX = x;
     g_menuY = y;
     g_menuW = pw;
@@ -3702,7 +3771,8 @@ static void ResizePopup() {
     g_volForce = true;  // keep the volume window above the popup
 }
 
-static void ClosePopup() {
+// removes the menu at once
+static void DestroyPopup() {
     HWND vw = g_volWnd;
     g_volWnd = nullptr;
     g_volMode = 0;
@@ -3714,13 +3784,40 @@ static void ClosePopup() {
     g_popupHover = -1;
     g_popupTracking = false;
     g_drag = 0;
-    g_popupClosedTick = GetTickCount();
+    if (!g_menuClosing) g_popupClosedTick = GetTickCount();  // otherwise set when the closing started
+    g_menuClosing = false;
+    g_menuAnimStart = 0;
+    g_menuAlpha = 255;
+    g_menuClipped = false;
     g_outsideSince = 0;
     ReleaseVolCtls();
     if (p) {
         SendCommand(Cmd::MenuClose);
         DestroyWindow(p);
     }
+}
+
+// closes the menu with the same slide it opened with
+static void ClosePopup() {
+    if (!g_popup || g_menuClosing) return;
+    if (MenuAnimMs() == 0) {
+        DestroyPopup();
+        return;
+    }
+    g_closeFrom = 0.0f;
+    if (g_menuAnimStart) {  // closed halfway through opening: continue from the current position
+        const float t = min(1.0f, (GetTickCount() - g_menuAnimStart) / (float)MenuAnimMs());
+        g_closeFrom = 1.0f - Bezier(t, 0.1f, 0.9f, 0.2f, 1.0f);
+    }
+    g_closeAlpha = g_menuAlpha;
+    g_menuClosing = true;
+    g_menuAnimStart = g_popupClosedTick = GetTickCount();
+    g_drag = 0;
+    g_popupHover = -1;
+    KillTimer(g_popup, TIMER_POPUP);
+    SyncVolWnd();  // hides the separate volume window
+    SendCommand(Cmd::MenuClose);
+    ApplyMenuPos();
 }
 
 static void RefreshVolume() {
@@ -3764,7 +3861,7 @@ static void ApplyMediaState() {
     ApplyVisibility();
     Render();
 
-    if (!g_popup) return;
+    if (!g_popup || g_menuClosing) return;
     const size_t before = g_items.size();
     g_items.resize(1);  // keep the "Auto" row
     for (auto& src : st->sources) g_items.push_back(std::move(src));
@@ -3792,7 +3889,10 @@ static void UpdateDrag(int px) {
     if (!g_popup) return;
     if (g_drag == 1) {
         PopupLayout P = ComputePopupLayout((int)g_items.size());
-        g_dragPos = SliderFrac(P.track, px) * g_card.dur;
+        if (px != g_dragX) {  // the track shifts when the label gains a digit; don't feed that back while resting
+            g_dragPos = SliderFrac(P.track, px) * g_card.dur;
+            g_dragX = px;
+        }
     } else if (g_drag == 3 && !VolInPopup() && g_volWnd) {  // slider in its own window
         POINT pt;
         GetCursorPos(&pt);
@@ -3833,6 +3933,12 @@ static void StepFx() {
     const int thumbMs = ThumbAnimMs();
     const float step = thumbMs > 0 ? (now - g_fxLast) / (float)thumbMs : 1.0f;
     g_fxLast = now;
+
+    if (g_menuClosing) {
+        ApplyMenuPos();
+        if (now - g_menuAnimStart >= (DWORD)MenuCloseMs()) DestroyPopup();
+        return;
+    }
 
     if (g_menuAnimStart) {
         ApplyMenuPos();
@@ -3911,6 +4017,8 @@ static LRESULT CALLBACK VolProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    // no input while the menu is sliding away
+    if (g_menuClosing && ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_MOUSELEAVE)) return 0;
     switch (msg) {
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
@@ -3982,8 +4090,10 @@ static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int px = (short)LOWORD(lp), py = (short)HIWORD(lp);
             int hit = PopupHit(px, py);
             if (hit == A_PROG && g_has && g_card.dur > 0 && g_card.canSeek) {
+                const PopupLayout P = ComputePopupLayout((int)g_items.size());
+                g_dragPos = SliderFrac(P.track, px) * g_card.dur;
+                g_dragX = px;
                 g_drag = 1;
-                UpdateDrag(px);
                 PaintPopup();
             } else if (hit == A_VOLPANEL && g_card.volOk) {
                 g_drag = 3;
@@ -4097,11 +4207,12 @@ static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 static void OpenPopup() {
-    if (g_popup) {
+    if (g_popup && !g_menuClosing) {
         ClosePopup();
         return;
     }
     if (GetTickCount() - g_popupClosedTick < 400) return;  // click that just closed it
+    DestroyPopup();  // a menu that is still sliding away
 
     if (g_items.empty()) g_items.emplace_back();  // "Auto"; the last known sources stay until refreshed
     g_popupLight = IsSystemLightTheme();
@@ -4124,13 +4235,17 @@ static void OpenPopup() {
     g_menuY = y;
     g_menuW = pw;
     g_menuH = ph;
-    g_menuSlide = y < trayRc.top ? ph : -ph;  // bottom taskbar: from below, top taskbar: from above
+    g_menuSlide = (y < trayRc.top ? ph : -ph) * 35 / 100;  // bottom taskbar: from below, top taskbar: from above
     g_thumbProg = g_thumbVol = 0;
     g_volAnimStart = 0;
     const bool anim = MenuAnimMs() > 0;
-    const int startY = anim ? y + g_menuSlide : y;
+    const bool center = ActionCenterStyle();
+    const int startX = anim && center ? x + pw : x;
+    const int startY = anim && !center ? y + g_menuSlide : y;
+    g_menuAlpha = anim && !center ? 0 : 255;
+    g_menuClipped = false;
 
-    g_popup = CreateAcrylicWindow(L"WhTaskbarMiniPlayerPopup", x, startY, pw, ph, g_popupAcr, g_popupLight);
+    g_popup = CreateAcrylicWindow(L"WhTaskbarMiniPlayerPopup", startX, startY, pw, ph, g_popupAcr, g_popupLight);
     if (!g_popup) {
         ReleaseVolCtls();
         return;
@@ -4205,7 +4320,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             ResetBgFade();
             g_bgDirty = true;
             g_popupBgDirty = true;
-            if (g_popup) ClosePopup();  // size, colors and acrylic of the menu are applied on the next open
+            if (g_popup) DestroyPopup();  // size, colors and acrylic of the menu are applied on the next open
             UpdateAnimation();
             ApplyVisibility();
             Reposition(true);
@@ -4340,7 +4455,7 @@ static void RunPlayer(HWND tray) {
         DispatchMessageW(&msg);
     }
 
-    ClosePopup();
+    DestroyPopup();
     if (IsWindow(hwnd)) DestroyWindow(hwnd);
     g_hwnd = nullptr;
     StopMedia();
@@ -4424,3 +4539,4 @@ void Wh_ModUninit() {
     }
     CloseEvents();
 }
+
