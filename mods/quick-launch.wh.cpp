@@ -142,7 +142,7 @@ taskbar. Here, they are for looks only.
   like an unlocked one, with a gripper on each side of the bar, or only before
   it next to the notification area. Modern, neither Windows 98 nor XP, draws
   the dots of Windows 11. Custom draws **Custom character**, in **Custom
-  font** if set; icon fonts such as Segoe Fluent Icons must be named.
+  font family** if set; icon fonts such as Segoe Fluent Icons must be named.
 
   ![A custom gripper character](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/17-custom-gripper.png)
 - **End spacing** is the gap after the icons, below them on a vertical taskbar:
@@ -159,12 +159,12 @@ taskbar. Here, they are for looks only.
   ![The menu of the chevron, with the hidden items](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/10-chevron-menu.png)
 
   ![On a vertical taskbar, the menu of the chevron opens below it](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/21-vertical-chevron-menu.png)
-- **Chevron** can draw a **Custom character**, in its **Custom font**, instead
-  of its arrows, and fill its button with **Background color** and **Hover
-  color**. Empty by default, as in Windows 98 and XP. **Menu min width** and
-  **Menu max width** bound the width of its menu, 210 and 250 pixels by
-  default; **Submenu min width** and **Submenu max width**, that of the
-  submenus of its folders, none and 250. All as in Windows 98 and XP.
+- **Chevron** can draw a **Custom character**, in its **Custom font family**,
+  instead of its arrows, and fill its button with **Background color** and
+  **Hover color**. Empty by default, as in Windows 98 and XP. **Menu min
+  width** and **Menu max width** bound the width of its menu, 210 and 250
+  pixels by default; **Submenu min width** and **Submenu max width**, that of
+  the submenus of its folders, none and 250. All as in Windows 98 and XP.
 
   ![A custom chevron character on a background color](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/11-custom-chevron.png)
 
@@ -321,10 +321,10 @@ taskbar. Here, they are for looks only.
     $name: Custom character
     $description: >-
       For the Custom style, such as | or a Segoe Fluent Icons glyph.
-  - CustomFont: ""
-    $name: Custom font
+  - CustomFontFamily: ""
+    $name: Custom font family
     $description: >-
-      Such as Segoe Fluent Icons. Empty for the default font.
+      Such as Segoe Fluent Icons. Empty for the taskbar's font.
   $name: Grippers
 - EditMenu:
   - Enabled: false
@@ -350,10 +350,10 @@ taskbar. Here, they are for looks only.
     $description: >-
       Instead of the arrows, such as > or a Segoe Fluent Icons glyph. Empty
       for the arrows of Windows 98/XP: a character breaks that look.
-  - CustomFont: ""
-    $name: Custom font
+  - CustomFontFamily: ""
+    $name: Custom font family
     $description: >-
-      Such as Segoe Fluent Icons. Empty for the default font.
+      Such as Segoe Fluent Icons. Empty for the taskbar's font.
   - BackgroundColor: ""
     $name: Background color
     $description: >-
@@ -745,7 +745,7 @@ static BarOptions LoadBarOptions() {
     options.chevronBackground = LoadColorSetting(L"Chevron.BackgroundColor");
     options.chevronHover = LoadColorSetting(L"Chevron.HoverColor");
     options.chevronText = LoadStringSetting(L"Chevron.Custom");
-    options.chevronFont = LoadStringSetting(L"Chevron.CustomFont");
+    options.chevronFont = LoadStringSetting(L"Chevron.CustomFontFamily");
     auto& widths = options.menuWidths;
     widths.min = std::max(Wh_GetIntSetting(L"Chevron.MenuMinWidth"), 0);
     widths.max = std::max(Wh_GetIntSetting(L"Chevron.MenuMaxWidth"), 0);
@@ -782,7 +782,7 @@ static BarOptions LoadBarOptions() {
             options.gripperStyle = value;
     }
     options.gripperText = LoadStringSetting(L"Grippers.Custom");
-    options.gripperFont = LoadStringSetting(L"Grippers.CustomFont");
+    options.gripperFont = LoadStringSetting(L"Grippers.CustomFontFamily");
     if (options.gripperStyle == GripperStyle::Custom &&
         options.gripperText.empty())
         options.gripperStyle = GripperStyle::None;
