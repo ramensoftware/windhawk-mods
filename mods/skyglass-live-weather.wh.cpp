@@ -30,7 +30,7 @@
 // @description:ko  작업 표시줄이 창밖 하늘로 바뀝니다. 낮과 밤, 비, 눈, 뇌우까지. 클릭하면 예보도 볼 수 있어요
 // @description:vi  Biến thanh tác vụ thành bầu trời ngoài cửa sổ: ngày và đêm, mưa, tuyết, dông bão, bấm vào để xem dự báo
 // @description:hu  A tálca a kinti égbolttá változik: nappal és éjszaka, eső, hó és vihar, kattintásra pedig előrejelzés
-// @version         1.2.0
+// @version         1.2.1
 // @author          EvZem
 // @github          https://github.com/EvZem1
 // @include         explorer.exe
@@ -872,6 +872,37 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   $description:ko: 잠금 화면에서 모든 Windows 위젯 대신 하늘과 시간별 예보를 표시합니다
   $description:vi: Hiện bầu trời và dự báo theo giờ trên màn hình khóa thay cho mọi tiện ích của Windows
   $description:hu: Az égboltot és az óránkénti előrejelzést mutatja a zárolási képernyőn az összes Windows-widget helyett
+- invertTouchpad: false
+  $name: Invert touchpad scrolling
+  $name:ru-RU: Обратная прокрутка тачпадом
+  $name:de: Touchpad-Bildlauf umkehren
+  $name:fr: Inverser le défilement du pavé tactile
+  $name:es: Invertir el desplazamiento del panel táctil
+  $name:pt: Inverter a rolagem do touchpad
+  $name:it: Inverti lo scorrimento del touchpad
+  $name:pl: Odwróć przewijanie touchpadem
+  $name:tr: Dokunmatik yüzey kaydırmasını ters çevir
+  $name:uk: Зворотне прокручування тачпадом
+  $name:zh-CN: 反转触摸板滚动方向
+  $name:ja: タッチパッドのスクロール方向を反転
+  $name:ko: 터치패드 스크롤 방향 반전
+  $name:vi: Đảo chiều cuộn bàn di chuột
+  $name:hu: Érintőpad görgetésének megfordítása
+  $description: Reverses the direction in which the touchpad scrolls the forecast. The mouse wheel is not affected
+  $description:ru-RU: Меняет направление, в котором тачпад прокручивает прогноз. На колёсико мыши не влияет
+  $description:de: Kehrt die Richtung um, in der das Touchpad die Vorhersage scrollt. Das Mausrad bleibt unverändert
+  $description:fr: Inverse le sens dans lequel le pavé tactile fait défiler les prévisions. La molette de la souris ne change pas
+  $description:es: Invierte la dirección en la que el panel táctil desplaza el pronóstico. La rueda del ratón no cambia
+  $description:pt: Inverte a direção em que o touchpad rola a previsão. A roda do mouse não muda
+  $description:it: Inverte la direzione in cui il touchpad scorre le previsioni. La rotellina del mouse non cambia
+  $description:pl: Odwraca kierunek przewijania prognozy touchpadem. Kółko myszy działa bez zmian
+  $description:tr: Dokunmatik yüzeyin tahmini kaydırma yönünü tersine çevirir. Fare tekerleği değişmez
+  $description:uk: Змінює напрямок, у якому тачпад прокручує прогноз. На коліщатко миші не впливає
+  $description:zh-CN: 反转触摸板滚动预报的方向，不影响鼠标滚轮
+  $description:ja: タッチパッドで予報をスクロールする方向を反転します。マウスホイールには影響しません
+  $description:ko: 터치패드로 예보를 스크롤하는 방향을 반대로 바꿉니다. 마우스 휠에는 영향을 주지 않습니다
+  $description:vi: Đảo chiều cuộn dự báo bằng bàn di chuột. Con lăn chuột không thay đổi
+  $description:hu: Megfordítja, merre görgeti az érintőpad az előrejelzést. Az egérgörgőre nincs hatással
 - capsuleOffset: 6
   $name: Capsule offset from the left edge (px)
   $name:ru-RU: Отступ капсулы от левого края (пикс.)
@@ -1155,6 +1186,7 @@ struct Settings {
     bool skyBehindIcons = true;
     bool allMonitors = false;
     bool lockScreen = false;
+    bool invertTouchpad = false;
     int capsuleOffset = 6;
     int frameRate = 0;  // 0 = auto, based on the power source
     bool debugLog = false;
@@ -1210,6 +1242,7 @@ static void LoadSettings() {
     s.skyBehindIcons = Wh_GetIntSetting(L"skyBehindIcons") != 0;
     s.allMonitors = Wh_GetIntSetting(L"allMonitors") != 0;
     s.lockScreen = Wh_GetIntSetting(L"lockScreen") != 0;
+    s.invertTouchpad = Wh_GetIntSetting(L"invertTouchpad") != 0;
     s.capsuleOffset = std::clamp(Wh_GetIntSetting(L"capsuleOffset"), 0, 400);
     // auto: 60 fps on AC power, 30 on battery; smooth: always 60; economy: always 30.
     auto fr = ReadStr(L"frameRateMode");
@@ -7988,7 +8021,7 @@ static ULONGLONG g_twoAt = 0;  // when two fingers were last seen on the pad
 static void LoadDirection() {
     DWORD v = 0xFFFFFFFF, size = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad", L"ScrollDirection", RRF_RT_REG_DWORD, nullptr, &v, &size);
-    g_natural = v != 0;
+    g_natural = (v != 0) != CurrentSettings().invertTouchpad;
 }
 
 static Device& GetDevice(HANDLE h) {
@@ -9542,13 +9575,16 @@ static constexpr float kLockH = kHeroH + kGap + kHourCardH;
 // Used on the lock screen's XAML thread only.
 [[clang::no_destroy]] static struct LockState {
     Controls::Grid card{nullptr};
+    Controls::Border glass{nullptr};  // the blurred wallpaper behind the hours
     wuc::CompositionGraphicsDevice graphics{nullptr};
     wuc::CompositionDrawingSurface surface{nullptr};
     wuc::SpriteVisual visual{nullptr};
     winrt::Windows::UI::Core::CoreWindow window{nullptr};
     winrt::event_token visibility{};
     std::vector<std::pair<FrameworkElement, Visibility>> hidden;  // the Windows widgets and how they were
-    double lastScan = 0, lastRead = 0;
+    double lastScan = 0, lastRead = 0, lastPlace = 0;
+    float bottom = 0, size = 0;  // the card's margin below and its scale, see LockPlace
+    int drawFps = 60;
     int frames = 0, late = 0;  // since the lock screen appeared
     double since = 0;
     bool dumped = false;
@@ -9592,9 +9628,46 @@ static void LockDetach() {
         }
     });
     s.card = nullptr;
+    s.glass = nullptr;
     s.visual = nullptr;
     s.surface = nullptr;
     s.graphics = nullptr;
+}
+
+// Top and bottom of an element inside the root; false if it is not on the screen.
+static bool LockSpan(FrameworkElement const& root, FrameworkElement const& e, float& top, float& bottom) {
+    if (!e || e.ActualHeight() < 8 || e.ActualWidth() < 8) return false;
+    for (DependencyObject o = e; o && !SameObj(o, root); o = Media::VisualTreeHelper::GetParent(o))
+        if (auto u = o.try_as<UIElement>(); u && u.Visibility() == Visibility::Collapsed) return false;
+    top = e.TransformToVisual(root).TransformPoint({0, 0}).Y;
+    bottom = top + (float)e.ActualHeight();
+    return true;
+}
+
+// The card stands at the bottom, above the system player when there is one. If it doesn't fit under
+// the clock then, it gets smaller.
+static void LockPlace() {
+    auto& s = g_lock;
+    auto root = Media::VisualTreeHelper::GetParent(s.card).try_as<FrameworkElement>();
+    if (!root) return;
+    auto named = [&](const wchar_t* n) { return FindChild(root, [&](FrameworkElement const& e) { return e.Name() == n; }); };
+    float h = (float)root.ActualHeight(), below = 72, clock = 0, top = 0, bottom = 0;
+    if (h < 8) return;
+    // The outer containers may be stretched over the whole screen: those say nothing about the player.
+    for (auto n : {L"MediaControlsContainer", L"MediaTransportControlsStackPanel", L"MediaTransportControls"})
+        if (LockSpan(root, named(n), top, bottom) && top > h / 2) below = std::max(below, h - top + kGap);
+    if (LockSpan(root, named(L"TimeAndDatePanel"), top, bottom) && bottom < h / 2) clock = bottom + kGap;
+    float size = std::clamp((h - below - clock) / kLockH, 0.6f, 1.f);
+    if (std::abs(below - s.bottom) < 0.5f && std::abs(size - s.size) < 0.005f) return;
+    s.bottom = below;
+    s.size = size;
+    s.card.Width(kInner * size);
+    s.card.Height(kLockH * size);
+    s.card.Margin(ThicknessHelper::FromLengths(0, 0, 0, below));
+    s.visual.Size({kInner * size, kLockH * size});
+    s.glass.Height(kHourCardH * size);
+    s.glass.CornerRadius(CornerRadiusHelper::FromUniformRadius(14 * size));
+    LOG(L"lock screen: card %.0f above the bottom, size %.2f", below, size);
 }
 
 // Finds the lock screen's root, puts the card there and hides the Windows widgets.
@@ -9648,22 +9721,37 @@ static bool LockAttach() {
     auto brush = compositor.CreateSurfaceBrush(s.surface);
     brush.Stretch(wuc::CompositionStretch::Fill);
     s.visual = compositor.CreateSpriteVisual();
-    s.visual.Size({kInner, kLockH});
+    s.visual.Size({kInner, kLockH});  // LockPlace corrects both sizes and the margin
     s.visual.Brush(brush);
-    s.visual.Opacity(0);
 
     s.card = Controls::Grid();
     s.card.Name(L"SkyglassLockCard");
     s.card.Width(kInner);
     s.card.Height(kLockH);
+    s.card.Margin(ThicknessHelper::FromLengths(0, 0, 0, 72));
     s.card.HorizontalAlignment(HorizontalAlignment::Center);
     s.card.VerticalAlignment(VerticalAlignment::Bottom);
-    s.card.Margin(ThicknessHelper::FromLengths(0, 0, 0, 72));
+    s.card.Opacity(0);
+    // The hours lie on the wallpaper, which can be any color: a dark blur keeps them readable. With
+    // the transparency effects off Windows shows the plain fallback color.
+    Media::AcrylicBrush blur;
+    blur.BackgroundSource(Media::AcrylicBackgroundSource::Backdrop);
+    blur.TintColor({255, 18, 24, 38});
+    blur.TintOpacity(0.5);
+    blur.FallbackColor({158, 18, 24, 38});
+    s.glass = Controls::Border();
+    s.glass.VerticalAlignment(VerticalAlignment::Bottom);
+    s.glass.Height(kHourCardH);
+    s.glass.CornerRadius(CornerRadiusHelper::FromUniformRadius(14));
+    s.glass.Background(blur);
+    s.card.Children().Append(s.glass);
     s.card.IsHitTestVisible(false);  // clicks and swipes still open the sign-in screen
     if (int n = root.ColumnDefinitions().Size(); n > 1) Controls::Grid::SetColumnSpan(s.card, n);
     if (int n = root.RowDefinitions().Size(); n > 1) Controls::Grid::SetRowSpan(s.card, n);
     Hosting::ElementCompositionPreview::SetElementChildVisual(s.card, s.visual);
     root.Children().Append(s.card);
+    s.bottom = s.size = 0;
+    s.lastPlace = 0;
     p.dark = true;
     p.seen = 0;
     p.lastFrame = 0;
@@ -9683,8 +9771,6 @@ static void DrawLockCard(ID2D1DeviceContext* dc, double now, double dt) {
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), rr.get()), nullptr);
     Guard(L"lock hero", [&] { DrawHeroContent(dc, now, dt); });
     dc->PopLayer();
-    // The hours lie on the wallpaper, which can be any color: a dark backing keeps them readable.
-    FillRound(dc, p.b.Get(dc, Col(18, 24, 38, 0.62)), D2D1::RectF(0, kHeroH + kGap, kInner, kLockH), 14);
     dc->SetTransform(D2D1::Matrix3x2F::Translation(-kPad, 0) * base);
     Guard(L"lock hours", [&] { DrawHourly(dc, PanelPalette(true), kHeroH + kGap, now, dt); });
     dc->SetTransform(base);
@@ -9704,7 +9790,12 @@ static void LockFrame() {
         if (!CurrentSettings().lockScreen || !LockHasWeather()) return LockDetach();
         if (!LockAttach()) return;
     }
+    g_paceFps = !s.card ? 15 : g_displayOff ? 2 : s.drawFps;  // nothing to draw: only look around
     if (!s.card || g_displayOff) return;
+    if (nowMs - s.lastPlace > 250 || nowMs < s.lastPlace) {  // music may start or stop at any time
+        s.lastPlace = nowMs;
+        Guard(L"lock place", [] { LockPlace(); });
+    }
     double dt = p.lastFrame ? std::clamp((nowMs - p.lastFrame) / 1000, 0.0, 0.05) : 1 / 30.0;
     if (p.lastFrame && (nowMs - p.lastFrame) * g_paceFps > 1450) s.late++;
     if (!s.frames++) s.since = nowMs;
@@ -9725,7 +9816,7 @@ static void LockFrame() {
     dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     if (p.b.Get(dc.get(), D2D1::ColorF(0, 0, 0, 0))) DrawLockCard(dc.get(), nowMs / 1000, dt);
     interop->EndDraw();
-    s.visual.Opacity((float)Smooth(Clamp01((nowMs / 1000 - p.openT) / 0.4)));
+    s.card.Opacity(Smooth(Clamp01((nowMs / 1000 - p.openT) / 0.4)));
 }
 
 static void LockVisible(bool on) {
@@ -9739,7 +9830,7 @@ static void LockVisible(bool on) {
     LoadSettings();  // they may have changed while the process was suspended
     SYSTEM_POWER_STATUS ps{};
     int fps = CurrentSettings().frameRate;
-    g_paceFps = fps ? fps : GetSystemPowerStatus(&ps) && ps.ACLineStatus == 0 ? 30 : 60;
+    g_paceFps = s.drawFps = fps ? fps : GetSystemPowerStatus(&ps) && ps.ACLineStatus == 0 ? 30 : 60;
     EnsurePaceWindow(LockFrame);
     s.lastScan = s.lastRead = 0;
     g_pn.lastFrame = 0;
