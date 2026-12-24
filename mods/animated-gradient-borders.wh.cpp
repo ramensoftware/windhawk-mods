@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.24
+// @version         2.25
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -163,6 +163,71 @@
     - double: Doble
     - offset: Desplazada
     - variable: Ancho variable
+  - windowCorners: unchanged
+    $name: Window Corners (Windows 11)
+    $name:pt-PT: Cantos das janelas (Windows 11)
+    $name:pt-BR: Cantos das janelas (Windows 11)
+    $name:fr-FR: Coins des fenêtres (Windows 11)
+    $name:de-DE: Fensterecken (Windows 11)
+    $name:it-IT: Angoli delle finestre (Windows 11)
+    $name:es-ES: Esquinas de las ventanas (Windows 11)
+    $description: Windows only lets you choose between these corner styles for windows, so a free radius is not possible. For another radius, use a mod such as Custom Window Corner Radius and set the same value in Border Corner Radius. This option sets the style of the windows themselves, and the border follows the same corners. The windows are restored when the mod is turned off. Needs Windows 11.
+    $description:pt-PT: O Windows só permite escolher entre estes estilos para os cantos das janelas, por isso não é possível um raio livre. Para outro raio, usa um mod como o Custom Window Corner Radius e define o mesmo valor em Raio dos cantos do contorno. Esta opção define o estilo das próprias janelas e o contorno acompanha os mesmos cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11.
+    $description:pt-BR: O Windows só permite escolher entre estes estilos para os cantos das janelas, então não é possível um raio livre. Para outro raio, use um mod como o Custom Window Corner Radius e defina o mesmo valor em Raio dos cantos da borda. Esta opção define o estilo das próprias janelas e a borda acompanha os mesmos cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11.
+    $description:fr-FR: Windows ne propose que ces styles pour les coins des fenêtres, un rayon libre n'est donc pas possible. Pour un autre rayon, utilisez un mod comme Custom Window Corner Radius et indiquez la même valeur dans Rayon des coins du contour. Cette option règle le style des fenêtres elles-mêmes et la bordure suit les mêmes coins. Les fenêtres sont rétablies lorsque le mod est désactivé. Nécessite Windows 11.
+    $description:de-DE: Windows erlaubt für Fensterecken nur diese Stile, ein freier Radius ist daher nicht möglich. Für einen anderen Radius nutze einen Mod wie Custom Window Corner Radius und trage denselben Wert bei Eckenradius des Rahmens ein. Diese Option legt den Stil der Fenster selbst fest, und der Rahmen folgt denselben Ecken. Beim Deaktivieren des Mods werden die Fenster zurückgesetzt. Erfordert Windows 11.
+    $description:it-IT: Windows consente solo questi stili per gli angoli delle finestre, quindi un raggio libero non è possibile. Per un altro raggio usa un mod come Custom Window Corner Radius e imposta lo stesso valore in Raggio degli angoli del bordo. Questa opzione imposta lo stile delle finestre stesse e il bordo segue gli stessi angoli. Le finestre vengono ripristinate quando il mod viene disattivato. Richiede Windows 11.
+    $description:es-ES: Windows solo permite elegir entre estos estilos para las esquinas de las ventanas, así que no es posible un radio libre. Para otro radio, usa un mod como Custom Window Corner Radius y pon el mismo valor en Radio de las esquinas del borde. Esta opción define el estilo de las propias ventanas y el borde sigue las mismas esquinas. Las ventanas se restauran cuando el mod se desactiva. Requiere Windows 11.
+    $options:
+    - unchanged: Leave as is
+    - round: Rounded
+    - small: Slightly rounded
+    - square: Square
+    $options:pt-PT:
+    - unchanged: Deixar como está
+    - round: Arredondados
+    - small: Pouco arredondados
+    - square: Retos
+    $options:pt-BR:
+    - unchanged: Deixar como está
+    - round: Arredondados
+    - small: Pouco arredondados
+    - square: Retos
+    $options:fr-FR:
+    - unchanged: Laisser tel quel
+    - round: Arrondis
+    - small: Légèrement arrondis
+    - square: Carrés
+    $options:de-DE:
+    - unchanged: Unverändert lassen
+    - round: Abgerundet
+    - small: Leicht abgerundet
+    - square: Eckig
+    $options:it-IT:
+    - unchanged: Lascia invariato
+    - round: Arrotondati
+    - small: Leggermente arrotondati
+    - square: Quadrati
+    $options:es-ES:
+    - unchanged: Dejar como está
+    - round: Redondeadas
+    - small: Poco redondeadas
+    - square: Cuadradas
+  - borderRadius: 8
+    $name: Border Corner Radius (px)
+    $name:pt-PT: Raio dos cantos do contorno (px)
+    $name:pt-BR: Raio dos cantos da borda (px)
+    $name:fr-FR: Rayon des coins du contour (px)
+    $name:de-DE: Eckenradius des Rahmens (px)
+    $name:it-IT: Raggio degli angoli del bordo (px)
+    $name:es-ES: Radio de las esquinas del borde (px)
+    $description: Roundness of the border corners, from 0 to 45. It is also the radius of the corner masks of fullscreen and maximized windows. It does not change the windows themselves. Use the same value as your windows, for example the one from the Custom Window Corner Radius mod. Windows 11 rounds windows by 8 px, or 4 px with Slightly rounded.
+    $description:pt-PT: Arredondamento dos cantos do contorno, de 0 a 45. É também o raio das máscaras dos cantos das janelas em ecrã inteiro e maximizadas. Não altera as próprias janelas. Usa o mesmo valor das tuas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
+    $description:pt-BR: Arredondamento dos cantos da borda, de 0 a 45. É também o raio das máscaras dos cantos das janelas em tela cheia e maximizadas. Não altera as próprias janelas. Use o mesmo valor das suas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
+    $description:fr-FR: Arrondi des coins de la bordure, de 0 à 45. C'est aussi le rayon des masques de coins des fenêtres en plein écran et agrandies. Cela ne modifie pas les fenêtres elles-mêmes. Utilisez la même valeur que vos fenêtres, par exemple celle du mod Custom Window Corner Radius. Windows 11 arrondit les fenêtres de 8 px, ou 4 px en Légèrement arrondis.
+    $description:de-DE: Rundung der Rahmenecken, von 0 bis 45. Das ist auch der Radius der Eckenmasken von Vollbild- und maximierten Fenstern. Die Fenster selbst ändern sich dadurch nicht. Verwende denselben Wert wie bei deinen Fenstern, zum Beispiel den aus dem Mod Custom Window Corner Radius. Windows 11 rundet Fenster mit 8 px, bei Leicht abgerundet mit 4 px.
+    $description:it-IT: Arrotondamento degli angoli del bordo, da 0 a 45. È anche il raggio delle maschere degli angoli delle finestre a schermo intero e ingrandite. Non modifica le finestre stesse. Usa lo stesso valore delle tue finestre, ad esempio quello del mod Custom Window Corner Radius. Windows 11 arrotonda le finestre di 8 px, o 4 px con Leggermente arrotondati.
+    $description:es-ES: Redondeo de las esquinas del borde, de 0 a 45. Es también el radio de las máscaras de las esquinas de las ventanas a pantalla completa y maximizadas. No cambia las propias ventanas. Usa el mismo valor que tus ventanas, por ejemplo el del mod Custom Window Corner Radius. Windows 11 redondea las ventanas con 8 px, o 4 px con Poco redondeadas.
   - keepInsideScreen: true
     $name: Keep Border Inside the Screen
     $name:pt-PT: Manter o contorno dentro do ecrã
@@ -230,79 +295,6 @@
   $name:de-DE: Rahmen
   $name:it-IT: Bordo
   $name:es-ES: Borde
-- corners:
-  - windowCorners: unchanged
-    $name: Window Corners (Windows 11)
-    $name:pt-PT: Cantos das janelas (Windows 11)
-    $name:pt-BR: Cantos das janelas (Windows 11)
-    $name:fr-FR: Coins des fenêtres (Windows 11)
-    $name:de-DE: Fensterecken (Windows 11)
-    $name:it-IT: Angoli delle finestre (Windows 11)
-    $name:es-ES: Esquinas de las ventanas (Windows 11)
-    $description: Also sets the corner style of the windows themselves, so no other mod is needed to round them. The border then follows the same corners. The windows are restored when the mod is turned off. Needs Windows 11. Windows only allows these four styles for window corners; for another radius, use a mod such as Custom Window Corner Radius and set the same value in Corner Radius.
-    $description:pt-PT: Define também o estilo dos cantos das próprias janelas, por isso não precisas de outro mod para os arredondar. O contorno acompanha esses cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11. O Windows só permite estes quatro estilos para os cantos das janelas; para outro raio, usa um mod como o Custom Window Corner Radius e define o mesmo valor em Raio dos cantos.
-    $description:pt-BR: Define também o estilo dos cantos das próprias janelas, então não precisa de outro mod para arredondá-los. A borda acompanha esses cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11. O Windows só permite estes quatro estilos para os cantos das janelas; para outro raio, use um mod como o Custom Window Corner Radius e defina o mesmo valor em Raio dos cantos.
-    $description:fr-FR: Définit aussi le style des coins des fenêtres elles-mêmes, sans autre mod pour les arrondir. La bordure suit ces coins. Les fenêtres sont rétablies lorsque le mod est désactivé. Nécessite Windows 11. Windows n'autorise que ces quatre styles pour les coins des fenêtres ; pour un autre rayon, utilisez un mod comme Custom Window Corner Radius et indiquez la même valeur dans Rayon des coins.
-    $description:de-DE: Legt auch den Eckenstil der Fenster selbst fest, sodass kein weiterer Mod zum Abrunden nötig ist. Der Rahmen folgt diesen Ecken. Beim Deaktivieren des Mods werden die Fenster zurückgesetzt. Erfordert Windows 11. Windows erlaubt für Fensterecken nur diese vier Stile; für einen anderen Radius nutze einen Mod wie Custom Window Corner Radius und trage denselben Wert bei Eckenradius ein.
-    $description:it-IT: Imposta anche lo stile degli angoli delle finestre stesse, senza bisogno di un altro mod per arrotondarli. Il bordo segue questi angoli. Le finestre vengono ripristinate quando il mod è disattivato. Richiede Windows 11. Windows consente solo questi quattro stili per gli angoli delle finestre; per un altro raggio usa un mod come Custom Window Corner Radius e imposta lo stesso valore in Raggio degli angoli.
-    $description:es-ES: Define también el estilo de las esquinas de las propias ventanas, sin necesidad de otro mod para redondearlas. El borde sigue esas esquinas. Las ventanas se restauran al desactivar el mod. Requiere Windows 11. Windows solo permite estos cuatro estilos para las esquinas de las ventanas; para otro radio, usa un mod como Custom Window Corner Radius y pon el mismo valor en Radio de las esquinas.
-    $options:
-    - unchanged: Leave as is
-    - round: Rounded
-    - small: Slightly rounded
-    - square: Square
-    $options:pt-PT:
-    - unchanged: Deixar como está
-    - round: Arredondados
-    - small: Pouco arredondados
-    - square: Retos
-    $options:pt-BR:
-    - unchanged: Deixar como está
-    - round: Arredondados
-    - small: Pouco arredondados
-    - square: Retos
-    $options:fr-FR:
-    - unchanged: Laisser tel quel
-    - round: Arrondis
-    - small: Légèrement arrondis
-    - square: Carrés
-    $options:de-DE:
-    - unchanged: Unverändert lassen
-    - round: Abgerundet
-    - small: Leicht abgerundet
-    - square: Eckig
-    $options:it-IT:
-    - unchanged: Lascia invariato
-    - round: Arrotondati
-    - small: Leggermente arrotondati
-    - square: Quadrati
-    $options:es-ES:
-    - unchanged: Dejar como está
-    - round: Redondeadas
-    - small: Poco redondeadas
-    - square: Cuadradas
-  - borderRadius: 8
-    $name: Corner Radius (px)
-    $name:pt-PT: Raio dos cantos (px)
-    $name:pt-BR: Raio dos cantos (px)
-    $name:fr-FR: Rayon des coins (px)
-    $name:de-DE: Eckenradius (px)
-    $name:it-IT: Raggio degli angoli (px)
-    $name:es-ES: Radio de las esquinas (px)
-    $description: Sets the roundness of the border corners. Values from 0 to 45 are accepted and always apply, except when Window Corners is Square. Use the same value as your windows, for example the one from the Custom Window Corner Radius mod. Windows 11 rounds windows by 8 px, or 4 px with Slightly rounded.
-    $description:pt-PT: Define o arredondamento dos cantos do contorno. Aceita valores de 0 a 45 e aplica-se sempre, exceto quando os cantos das janelas estão em Retos. Usa o mesmo valor das tuas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
-    $description:pt-BR: Define o arredondamento dos cantos da borda. Aceita valores de 0 a 45 e vale sempre, exceto quando os cantos das janelas estão em Retos. Use o mesmo valor das suas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
-    $description:fr-FR: Définit l'arrondi des coins de la bordure. Accepte de 0 à 45 et s'applique toujours, sauf si les coins des fenêtres sont sur Carrés. Utilisez la même valeur que vos fenêtres, par exemple celle du mod Custom Window Corner Radius. Windows 11 arrondit les fenêtres de 8 px, ou 4 px en Légèrement arrondis.
-    $description:de-DE: Legt die Rundung der Rahmenecken fest. Werte von 0 bis 45 sind möglich und gelten immer, außer bei Fensterecken Eckig. Verwende denselben Wert wie bei deinen Fenstern, zum Beispiel den aus dem Mod Custom Window Corner Radius. Windows 11 rundet Fenster mit 8 px, bei Leicht abgerundet mit 4 px.
-    $description:it-IT: Definisce l'arrotondamento degli angoli del bordo. Accetta valori da 0 a 45 e vale sempre, tranne quando gli angoli delle finestre sono su Quadrati. Usa lo stesso valore delle tue finestre, ad esempio quello del mod Custom Window Corner Radius. Windows 11 arrotonda le finestre di 8 px, o 4 px con Leggermente arrotondati.
-    $description:es-ES: Define el redondeo de las esquinas del borde. Acepta valores de 0 a 45 y se aplica siempre, salvo cuando las esquinas de las ventanas están en Cuadradas. Usa el mismo valor que tus ventanas, por ejemplo el del mod Custom Window Corner Radius. Windows 11 redondea las ventanas con 8 px, o 4 px con Poco redondeadas.
-  $name: Corners
-  $name:pt-PT: Cantos
-  $name:pt-BR: Cantos
-  $name:fr-FR: Coins
-  $name:de-DE: Ecken
-  $name:it-IT: Angoli
-  $name:es-ES: Esquinas
 - fullscreen:
   - roundScreenCorners: true
     $name: Round Corners of Fullscreen and Maximized Windows
@@ -312,13 +304,13 @@
     $name:de-DE: Ecken von Vollbild- und maximierten Fenstern abrunden
     $name:it-IT: Arrotonda gli angoli delle finestre a schermo intero e ingrandite
     $name:es-ES: Redondear las esquinas de ventanas a pantalla completa y maximizadas
-    $description: Windows cannot round a fullscreen or maximized window, so the mod covers the four corners of the active one with small black quarter-circle masks drawn on top, using the Corner Radius value (1 to 45), and the border follows them. The corners are really black pixels, so turn this off if you do not want that.
-    $description:pt-PT: O Windows não consegue arredondar uma janela em ecrã inteiro ou maximizada, por isso o mod tapa os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor do Raio dos cantos (1 a 45), e o contorno acompanha-as. Os cantos são mesmo pixels pretos; desliga se não quiseres isso.
-    $description:pt-BR: O Windows não consegue arredondar uma janela em tela cheia ou maximizada, então o mod cobre os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor do Raio dos cantos (1 a 45), e a borda as acompanha. Os cantos são pixels pretos de verdade; desligue se não quiser isso.
-    $description:fr-FR: Windows ne peut pas arrondir une fenêtre plein écran ou agrandie ; le mod recouvre donc les quatre coins de la fenêtre active avec de petits masques noirs en quart de cercle, dessinés par-dessus, avec la valeur du Rayon des coins (1 à 45), et la bordure les suit. Les coins sont de vrais pixels noirs ; désactivez l'option si vous ne le souhaitez pas.
-    $description:de-DE: Windows kann ein Vollbild- oder maximiertes Fenster nicht abrunden. Der Mod deckt daher die vier Ecken des aktiven Fensters mit kleinen schwarzen Viertelkreis-Masken ab, die oben aufliegen und den Wert von Eckenradius (1 bis 45) nutzen. Der Rahmen folgt ihnen. Die Ecken sind echte schwarze Pixel; schalte die Option aus, wenn du das nicht möchtest.
-    $description:it-IT: Windows non può arrotondare una finestra a schermo intero o ingrandita, quindi il mod copre i quattro angoli di quella attiva con piccole maschere nere a quarto di cerchio, disegnate sopra, con il valore di Raggio degli angoli (da 1 a 45), e il bordo le segue. Gli angoli sono veri pixel neri; disattiva l'opzione se non lo vuoi.
-    $description:es-ES: Windows no puede redondear una ventana a pantalla completa o maximizada, así que el mod cubre las cuatro esquinas de la activa con pequeñas máscaras negras en cuarto de círculo, dibujadas encima, con el valor de Radio de las esquinas (1 a 45), y el borde las sigue. Las esquinas son píxeles negros reales; desactiva la opción si no lo quieres.
+    $description: Windows cannot round a fullscreen or maximized window, so the mod covers the four corners of the active one with small black quarter-circle masks drawn on top, using the Border Corner Radius value, and the border follows them. The corners are really black pixels, so turn this off if you do not want that.
+    $description:pt-PT: O Windows não consegue arredondar uma janela em ecrã inteiro ou maximizada, por isso o mod tapa os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos do contorno, e o contorno acompanha-as. Os cantos são mesmo pixels pretos; desliga se não quiseres isso.
+    $description:pt-BR: O Windows não consegue arredondar uma janela em tela cheia ou maximizada, então o mod cobre os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos da borda, e a borda as acompanha. Os cantos são pixels pretos de verdade; desligue se não quiser isso.
+    $description:fr-FR: Windows ne peut pas arrondir une fenêtre plein écran ou agrandie ; le mod recouvre donc les quatre coins de la fenêtre active avec de petits masques noirs en quart de cercle, dessinés par-dessus, avec la valeur de Rayon des coins du contour, et la bordure les suit. Les coins sont de vrais pixels noirs ; désactivez l'option si vous ne le souhaitez pas.
+    $description:de-DE: Windows kann ein Vollbild- oder maximiertes Fenster nicht abrunden. Der Mod deckt daher die vier Ecken des aktiven Fensters mit kleinen schwarzen Viertelkreis-Masken ab, die oben aufliegen und den Wert von Eckenradius des Rahmens nutzen. Der Rahmen folgt ihnen. Die Ecken sind echte schwarze Pixel; schalte die Option aus, wenn du das nicht möchtest.
+    $description:it-IT: Windows non può arrotondare una finestra a schermo intero o ingrandita, quindi il mod copre i quattro angoli di quella attiva con piccole maschere nere a quarto di cerchio, disegnate sopra, con il valore di Raggio degli angoli del bordo, e il bordo le segue. Gli angoli sono veri pixel neri; disattiva l'opzione se non lo vuoi.
+    $description:es-ES: Windows no puede redondear una ventana a pantalla completa o maximizada, así que el mod cubre las cuatro esquinas de la activa con pequeñas máscaras negras en cuarto de círculo, dibujadas encima, con el valor de Radio de las esquinas del borde, y el borde las sigue. Las esquinas son píxeles negros reales; desactiva la opción si no lo quieres.
   - showOnMaximized: true
     $name: Show Border on Maximized Windows
     $name:pt-PT: Mostrar contorno em janelas maximizadas
@@ -849,6 +841,21 @@
     $description:de-DE: Rahmen erscheinen sanft, wenn ein Fenster geöffnet wird oder zurückkehrt.
     $description:it-IT: I bordi compaiono gradualmente all'apertura o al ritorno di una finestra.
     $description:es-ES: Los bordes aparecen suavemente cuando una ventana se abre o vuelve.
+  - respectReduceMotion: true
+    $name: Respect the Windows Animation Setting
+    $name:pt-PT: Respeitar a definição de animações do Windows
+    $name:pt-BR: Respeitar a configuração de animações do Windows
+    $name:fr-FR: Respecter le réglage d'animations de Windows
+    $name:de-DE: Windows-Animationseinstellung beachten
+    $name:it-IT: Rispetta l'impostazione animazioni di Windows
+    $name:es-ES: Respetar el ajuste de animaciones de Windows
+    $description: When Windows animation effects are turned off (Settings, Accessibility, Visual effects), borders and decorations stay still. This is kinder to people sensitive to motion and saves battery.
+    $description:pt-PT: Quando os efeitos de animação do Windows estão desligados (Definições, Acessibilidade, Efeitos visuais), os contornos e as decorações ficam parados. É mais confortável para quem é sensível ao movimento e poupa bateria.
+    $description:pt-BR: Quando os efeitos de animação do Windows estão desligados (Configurações, Acessibilidade, Efeitos visuais), as bordas e as decorações ficam paradas. É mais confortável para quem é sensível ao movimento e poupa bateria.
+    $description:fr-FR: Lorsque les effets d'animation de Windows sont désactivés (Paramètres, Accessibilité, Effets visuels), les contours et les décorations restent immobiles. C'est plus confortable pour les personnes sensibles au mouvement et cela économise la batterie.
+    $description:de-DE: Sind die Windows-Animationseffekte ausgeschaltet (Einstellungen, Barrierefreiheit, Visuelle Effekte), bleiben Rahmen und Dekoration stehen. Das ist angenehmer für bewegungsempfindliche Personen und spart Akku.
+    $description:it-IT: Quando gli effetti di animazione di Windows sono disattivati (Impostazioni, Accessibilità, Effetti visivi), bordi e decorazioni restano fermi. È più comodo per chi è sensibile al movimento e risparmia batteria.
+    $description:es-ES: Cuando los efectos de animación de Windows están desactivados (Configuración, Accesibilidad, Efectos visuales), los bordes y las decoraciones se quedan quietos. Es más cómodo para personas sensibles al movimiento y ahorra batería.
   $name: Border animation
   $name:pt-PT: Animação do contorno
   $name:pt-BR: Animação da borda
@@ -1101,7 +1108,7 @@ its edge, an option shows the border on maximized windows, the
 mod can round (or square) the corners of the windows themselves on Windows 11,
 the active border can be kept still for a calmer look, and the auto-hide taskbar
 now also appears under almost-maximized windows.
-New in 2.22: fullscreen and maximized windows get rounded corners (small masks drawn on top, with the Corner Radius value), and festive themes decorate the border with Christmas lights, snow, New Year sparkles, Halloween, hearts, Easter eggs or the four seasons, chosen by hand or by date.
+New in 2.22: fullscreen and maximized windows get rounded corners (small masks drawn on top, with the Corner Radius value), and festive themes decorate the border with Christmas lights, snow, New Year sparkles, Halloween, hearts, Easter eggs or the four seasons, chosen by hand or by date. Animations also stop when Windows animation effects are turned off.
 
 ## Português
 
@@ -1273,6 +1280,7 @@ struct {
     bool taskbarYield;
     bool showOnSystemTools;
     bool roundScreenCorners;
+    bool respectReduceMotion;
     std::wstring festiveSetting;  // what the user picked
     std::wstring festiveTheme;    // the theme being shown ("" for none)
     std::wstring baseGradientStyle;
@@ -1302,6 +1310,9 @@ uint32_t g_settingsGeneration = 1;
 float g_dpiScale = 1.0f;
 // Set when the GPU device was lost; the worker then recreates its resources.
 bool g_deviceLost = false;
+// True while Windows animation effects are off and the mod respects that.
+bool g_reduceMotion = false;
+ULONGLONG g_reduceMotionChecked = 0;
 ULONGLONG g_lastRecoveryAttempt = 0;
 
 // Describes everything that influences the pixels of one overlay. When the key
@@ -2905,7 +2916,7 @@ void DrawFestive(const D2D1_ROUNDED_RECT& rr, float opacity) {
     if (total <= 0.0f) return;
     const int count =
         std::clamp((int)(total / dpi / 1000.0f * (float)g_settings.festiveDensity), 6, 260);
-    const float seconds = (float)(g_frameTick % 3600000ULL) / 1000.0f;
+    const float seconds = g_reduceMotion ? 0.0f : (float)(g_frameTick % 3600000ULL) / 1000.0f;
     const float strokeHalf = std::max(0.0f, (float)g_settings.borderWidth) * dpi * 0.5f;
     const float scale = theme->scale > 0.0f ? theme->scale : 1.0f;
 
@@ -3069,7 +3080,8 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
 
     // "angle" is the position in the animation cycle (0..360). Each animation
     // type turns it into a different movement; a still border stays at 45.
-    const bool animated = isActive ? g_settings.animateActive : g_settings.animateInactive;
+    const bool animated =
+        (isActive ? g_settings.animateActive : g_settings.animateInactive) && !g_reduceMotion;
     const float cycle = angle / 360.0f;
     const float wave = sinf(cycle * 6.2831853f);
     float gradientAngle = angle;
@@ -3088,7 +3100,7 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     g_dashPhase = animated ? cycle : 0.0f;
 
     float pulseFactor = 1.0f;
-    if (isActive && g_settings.glowBlur > 0.0f && g_settings.glowPulse &&
+    if (isActive && g_settings.glowBlur > 0.0f && g_settings.glowPulse && !g_reduceMotion &&
         g_settings.glowPulseSpeedMs > 0) {
         float phase = (float)(g_frameTick % (ULONGLONG)g_settings.glowPulseSpeedMs) /
                       (float)g_settings.glowPulseSpeedMs;
@@ -3110,8 +3122,9 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     key.insetRight = overlay.insetRight;
     key.insetBottom = overlay.insetBottom;
     key.square = overlay.squareCorners;
-    key.fx =
-        (isActive && FindFestiveTheme(g_settings.festiveTheme)) ? (int)(g_frameTick >> 3) + 1 : 0;
+    key.fx = (isActive && FindFestiveTheme(g_settings.festiveTheme))
+                 ? (g_reduceMotion ? 1 : (int)(g_frameTick >> 3) + 1)
+                 : 0;
     key.generation = g_settingsGeneration;
     if (overlay.hasLastKey && overlay.lastKey == key) return false;
     overlay.hasLastKey = false;
@@ -3332,7 +3345,18 @@ void RenderAllOverlays() {
     if (!g_running) return;
 
     ULONGLONG now = GetTickCount64();
-    if (g_lastTick > 0 && g_settings.animationDurationMs > 0) {
+    // Look at the Windows animation setting once per second.
+    if (now - g_reduceMotionChecked >= 1000) {
+        g_reduceMotionChecked = now;
+        BOOL animationsOn = TRUE;
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animationsOn, 0);
+        const bool reduce = g_settings.respectReduceMotion && !animationsOn;
+        if (reduce != g_reduceMotion) {
+            g_reduceMotion = reduce;
+            g_settingsGeneration++;
+        }
+    }
+    if (g_lastTick > 0 && g_settings.animationDurationMs > 0 && !g_reduceMotion) {
         float deltaMs = (float)(now - g_lastTick);
         float degreesPerMs = 360.0f / (float)g_settings.animationDurationMs;
         // A positive angle step turns the gradient clockwise on the screen.
@@ -3393,7 +3417,8 @@ void RenderAllOverlays() {
         bool isActive = overlay.targetWnd == foregroundWnd;
         overlay.isForeground = isActive;
         UpdateOverlayPosition(overlay);
-        const bool animated = isActive ? g_settings.animateActive : g_settings.animateInactive;
+        const bool animated =
+            (isActive ? g_settings.animateActive : g_settings.animateInactive) && !g_reduceMotion;
         float angle = animated ? (isActive ? g_currentAngle : g_currentAngleInactive) : 45.0f;
         if (RenderFrame(overlay, angle, isActive)) presented = true;
     }
@@ -3651,7 +3676,7 @@ void LoadSettings() {
     g_settingsGeneration++;
     g_settings.borderWidth = Wh_GetIntSetting(L"border.borderWidth");
     g_settings.borderOffset = Wh_GetIntSetting(L"border.borderOffset");
-    g_settings.borderRadius = std::clamp((int)Wh_GetIntSetting(L"corners.borderRadius"), 0, 45);
+    g_settings.borderRadius = std::clamp((int)Wh_GetIntSetting(L"border.borderRadius"), 0, 45);
     g_settings.strokeAlignment = GetStringSetting(L"border.strokeAlignment");
     g_settings.lineStyle = GetStringSetting(L"border.lineStyle");
     g_settings.animationType = GetStringSetting(L"animation.animationType");
@@ -3689,13 +3714,14 @@ void LoadSettings() {
     g_settings.animateInactive = Wh_GetIntSetting(L"animation.animateInactive") != 0;
     g_settings.keepInsideScreen = Wh_GetIntSetting(L"border.keepInsideScreen") != 0;
     {
-        std::wstring corners = GetStringSetting(L"corners.windowCorners");
+        std::wstring corners = GetStringSetting(L"border.windowCorners");
         g_settings.windowCorners = corners == L"round"    ? 1
                                    : corners == L"small"  ? 2
                                    : corners == L"square" ? 3
                                                           : 0;
     }
     g_settings.fadeIn = Wh_GetIntSetting(L"animation.fadeIn") != 0;
+    g_settings.respectReduceMotion = Wh_GetIntSetting(L"animation.respectReduceMotion") != 0;
     g_settings.skipFullscreen = Wh_GetIntSetting(L"fullscreen.skipFullscreen") != 0;
     g_settings.showOnMaximized = Wh_GetIntSetting(L"fullscreen.showOnMaximized") != 0;
     g_settings.keepFocusOnShell = Wh_GetIntSetting(L"behavior.keepFocusOnShell") != 0;
