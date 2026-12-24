@@ -1192,12 +1192,15 @@ static int CursorWidth(HCURSOR cur) {
 }
 
 static HCURSOR LoadStandardPointer(UINT id, const wchar_t* regName, int size) {
-    WCHAR path[MAX_PATH];
-    DWORD len = sizeof(path);
+    WCHAR raw[MAX_PATH], path[MAX_PATH];
+    DWORD len = sizeof(raw);
     HANDLE loaded = nullptr;
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", regName, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, path, &len) ==
-            ERROR_SUCCESS && path[0]) {
-        loaded = LoadImageW(nullptr, path, IMAGE_CURSOR, size, size, LR_LOADFROMFILE);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", regName,
+                     RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND, nullptr, raw, &len) ==
+            ERROR_SUCCESS &&
+        raw[0]) {
+        const DWORD n = ExpandEnvironmentStringsW(raw, path, MAX_PATH);
+        if (n > 0 && n <= MAX_PATH) loaded = LoadImageW(nullptr, path, IMAGE_CURSOR, size, size, LR_LOADFROMFILE);
     }
     if (!loaded) loaded = LoadImageW(nullptr, MAKEINTRESOURCEW(id), IMAGE_CURSOR, size, size, 0);
     return (HCURSOR)loaded;
