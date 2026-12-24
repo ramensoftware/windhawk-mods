@@ -21,8 +21,8 @@ Windows Search sends web results, web searches and typed links to Microsoft
 Edge with Bing, even when another browser is your default.
 
 This mod opens those links in your default browser instead. Web searches use
-the default search engine of that browser. If you type a link in the Search
-box, the link opens directly instead of being searched for.
+the search engine of that browser when the mod can read it. If you type a link
+in the Search box, the link opens directly instead of being searched for.
 
 ## What gets redirected
 
@@ -41,16 +41,18 @@ Words and phrases that are not links still search the web as usual.
 
 ## Supported browsers
 
-The mod reads the default browser and the search engine of that browser from
-your PC. It supports:
+The mod reads the default browser from your PC. For Chromium-based browsers,
+it also reads the search engine of that browser:
 
 - Chromium-based browsers: Chrome, Helium, Edge, Brave, Vivaldi, Opera and
-  similar browsers.
-- Firefox.
+  similar browsers. Web searches use the browser's own default search engine.
+- Firefox: links open in Firefox, but the mod does not read the Firefox search
+  engine. Web searches use the fallback search engine from the settings.
 
 For other browsers, or when the search engine cannot be read, the fallback
 search engine from the settings is used. If Microsoft Edge is your default
-browser, web searches stay in Edge with Bing, and typed links open in Edge.
+browser, web searches stay in Edge with its search engine (usually Bing), and
+typed links open in Edge.
 
 ## Settings
 
@@ -76,8 +78,9 @@ start, uses the search engine of the default browser, opens all Edge links
 and opens typed links directly. It is based on "Start Search Bing Redirector"
 by takattowo (MIT).
 
-The mod reads the default browser from the registry and the search engine from
-the settings of the browser on your PC. It does not send data anywhere.
+The mod reads the default browser from the registry and, for Chromium-based
+browsers, the search engine from the browser settings on your PC. It does not
+send data anywhere.
 */
 // ==/WindhawkModReadme==
 
