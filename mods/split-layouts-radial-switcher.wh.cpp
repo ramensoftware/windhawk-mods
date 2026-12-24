@@ -50,6 +50,10 @@ Moving a window to a screen edge or corner also opens the bar and selects the
 matching zone: the left or right edge selects the left or right half, the top or
 bottom edge the top or bottom half, and a corner the matching quarter.
 
+With "Show the bar with the four layouts" turned off, the bar is never shown.
+The edges and corners of the screen still place a window in its half or
+quarter, with the preview, and everything else works as before.
+
 After the first window is placed, the next empty zone of the same layout shows
 your other open windows. Click one to place it there. The X on a window closes
 that window. Press Esc, click the X in the top right corner, click empty space
@@ -339,6 +343,12 @@ one in the accent color. A click closes the Start menu and switches to the
 window (and restores it when it is minimized). The window's title is its
 tooltip.
 
+With more than one screen, a small square with round corners in the top right
+corner of each icon shows the number of the screen the window is on, the number the
+screen has in Settings > System > Display. Each screen has its own color:
+blue for the first, orange for the second, pink for the third, and so on. A
+setting turns the badges off.
+
 A right click shows the window's menu, as its taskbar button has one: the
 tasks of the app's jump list (for a browser "New window" and "New InPrivate
 window", for example) and the groups the app adds to it, then "New window" for
@@ -412,8 +422,70 @@ while the option is on; Win+S still does.
 
 ## Show desktop
 The line with the time has a button before the battery level that hides all
-windows, like Win+D, and brings them back the next time. Before it is a button
-that opens Task Manager (a setting, on by default).
+windows, like Win+D, and brings them back the next time. Its icon is a
+crossed-out eye; a setting chooses another one. Before it is a button
+that opens Task Manager (a setting, on by default), and after that up to three
+buttons that each open a page of Settings: Display, Installed apps and Windows
+Update, unless the settings choose other pages or none.
+
+## Screen numbers
+With more than one screen (in "Extend" mode), the line has one more button,
+before the one for Task Manager: a screen with a 1 in it. A click shows on every screen its number, large, in a
+corner, for three seconds; a second click takes the numbers away at once. They
+are the numbers the open windows have on their icons, in the same colors. The Start menu stays
+open. A setting turns the button off.
+
+## Start menu on the screen with the pointer
+With more than one screen, the Start menu opens on the screen the mouse pointer
+is on: with the Windows key, a triple click or a click in the corner. The
+search that opens when you type in the Start menu shows there as well. A
+setting turns this off; the Start menu then opens on the main screen, as
+Windows opens it.
+
+## The screen with the pointer
+With more than one screen, a small circle in the top right corner marks the
+screen the mouse pointer is on, in the color the screen has on the icons of
+its windows, and moves with the pointer to the next
+screen. The number in it is the number of the screen. It takes no clicks: what
+is under it gets them. While an app fills the screen (a video, a game, a
+presentation) it is hidden. A setting turns it off.
+
+The backtick key (the one left of 1) puts the pointer on a screen: held with 1
+in the middle of screen 1, with 2 in the middle of screen 2, and so on up to
+9; pressed twice quickly, on the next screen. Alone, the key still types its
+character: a moment later, or right before the next key. With Ctrl, Shift, Alt
+or the Windows key it is the app's key, as it is with one screen. Two of its
+characters typed quickly one after the other move the pointer instead, so a
+setting chooses other keys (Ctrl + Alt with a number, or with the backtick key
+for the next screen) or none. Alt is the left Alt key there: the right one
+(AltGr) keeps typing its characters.
+
+With the setting "Keep the mouse pointer on its screen" (off by default), the
+pointer stops at the edges of its screen when the mouse is moved, and does not
+slip to the screen next to it. The keys above take it to another screen; a
+move with a mouse button held passes the edge as before, so windows and files
+can still be dragged across. Touch, a pen and programs that move the pointer
+themselves are not held back.
+
+## Windows back on their screen
+When a screen is disconnected (its cable, or the connection of a wireless or
+network display), Windows moves the windows that were on it to a screen that
+is left. The mod remembers for each window the screen it was on, and when
+that screen is connected again, a few seconds later, it moves the window back
+and maximizes it there; minimized windows stay minimized and come back there.
+A setting keeps the windows as they were instead of maximizing them, or turns
+this off. A window that was moved to another screen by hand while all screens
+were connected stays where it was put. What is remembered is lost when
+Explorer or the mod is restarted, and windows of apps that run as
+administrator are not moved.
+
+## Task View on one screen
+Windows opens Task View (Win+Tab) on every screen, each with its windows and
+the row of desktops. With the setting "Task View on every screen" off, it
+opens only on the screen the mouse pointer is on; the other screens keep
+showing their windows, and a click on one of them closes Task View. The
+windows of the other screens aren't offered in Task View then. Choosing a
+desktop still switches all screens, as Windows does.
 
 ## Where File Explorer opens
 A setting chooses the folder a new File Explorer window opens to, for all of
@@ -490,197 +562,341 @@ restarted. An app that doesn't answer it shows up after it is restarted.
 - splitLayouts: true
   $name: Split layouts
   $description: Show the layouts bar when a window is dragged to the top or the screen edges.
-- snapAssist: true
-  $name: Offer windows for the remaining zones
-- snapAssistSkipTaken: true
-  $name: Don't offer windows for a zone that already has a window
-  $description: >-
-    Placing a window next to a window that already fills the other zone doesn't
-    open the chooser for that zone. When off, the chooser opens for every other
-    zone of the layout.
-- snapAssistSameMonitor: false
-  $name: Offer only the windows of the same monitor
-  $description: >-
-    With several monitors, the remaining zones offer only the windows that are
-    on the monitor of the layout. When off, windows of all monitors are offered,
-    and a window chosen from another monitor is moved to the zone.
-- noEdgeSnap: true
-  $name: Turn off Windows edge snapping while dragging
-  $description: >-
-    Stops Windows from maximizing or snapping windows dragged to the screen
-    edges, and from showing its previews. Applies to the current session only
-    and is turned back on when this setting is off or the mod is disabled.
-- linkedResize: true
-  $name: Resize split windows together
-  $description: >-
-    Dragging the border between the windows of a split arrangement also resizes
-    the windows on the other side of it.
-- glueWindows: true
-  $name: Glue a window to a split window when their borders touch
-  $description: >-
-    Moving or resizing a window until its border touches the border of a window
-    that is in a zone places it in the empty zone next to that window.
+- split:
+  - layoutsBar: true
+    $name: Show the bar with the four layouts
+    $description: >-
+      The bar that appears at the top of the screen while a window is dragged
+      there or to a screen edge. When off, the bar is not shown; a window
+      dragged to a screen edge or corner is still placed in that half or
+      quarter, with the same preview.
+  - snapAssist: true
+    $name: Offer windows for the remaining zones
+  - snapAssistSkipTaken: true
+    $name: Don't offer windows for a zone that already has a window
+    $description: >-
+      Placing a window next to a window that already fills the other zone doesn't
+      open the chooser for that zone. When off, the chooser opens for every other
+      zone of the layout.
+  - snapAssistSameMonitor: false
+    $name: Offer only the windows of the same monitor
+    $description: >-
+      With several monitors, the remaining zones offer only the windows that are
+      on the monitor of the layout. When off, windows of all monitors are offered,
+      and a window chosen from another monitor is moved to the zone.
+  - noEdgeSnap: true
+    $name: Turn off Windows edge snapping while dragging
+    $description: >-
+      Stops Windows from maximizing or snapping windows dragged to the screen
+      edges, and from showing its previews. Applies to the current session only
+      and is turned back on when this setting is off or the mod is disabled.
+  - linkedResize: true
+    $name: Resize split windows together
+    $description: >-
+      Dragging the border between the windows of a split arrangement also resizes
+      the windows on the other side of it.
+  - glueWindows: true
+    $name: Glue a window to a split window when their borders touch
+    $description: >-
+      Moving or resizing a window until its border touches the border of a window
+      that is in a zone places it in the empty zone next to that window.
+  - syncScroll: enabled
+    $name: Scroll split windows together
+    $description: >-
+      Ctrl + mouse wheel scrolls all windows of a split arrangement at once;
+      Ctrl + Shift + mouse wheel scrolls them horizontally. Elsewhere Ctrl + mouse
+      wheel works as usual (for example, zoom). Without moving the pointer, the
+      scrolling is sent to the windows as messages, which some apps (Firefox,
+      Microsoft Store apps) ignore.
+    $options:
+    - enabled: Enabled
+    - messages: Enabled, without moving the pointer (works in fewer apps)
+    - disabled: Disabled
+  $name: Split layout options
 - radialSwitcher: true
   $name: Radial Alt+Tab
   $description: Replace the Alt+Tab switcher with the radial view.
-- groupSplitWindows: true
-  $name: Show split windows as one Alt+Tab item
-  $description: >-
-    Two or more windows in zones of the same layout share one place on the
-    wheel, also when other zones of the layout are still empty.
-- perMonitorAltTab: false
-  $name: Alt+Tab shows only the windows of the current monitor
-  $description: >-
-    With several monitors, the Alt+Tab view lists only the windows on the
-    monitor with the mouse pointer, so each monitor has its own Alt+Tab.
-- syncScroll: enabled
-  $name: Scroll split windows together
-  $description: >-
-    Ctrl + mouse wheel scrolls all windows of a split arrangement at once;
-    Ctrl + Shift + mouse wheel scrolls them horizontally. Elsewhere Ctrl + mouse
-    wheel works as usual (for example, zoom). Without moving the pointer, the
-    scrolling is sent to the windows as messages, which some apps (Firefox,
-    Microsoft Store apps) ignore.
-  $options:
-  - enabled: Enabled
-  - messages: Enabled, without moving the pointer (works in fewer apps)
-  - disabled: Disabled
-- forceClose: false
-  $name: Force-close windows that ask before closing
-  $description: >-
-    When a window closed with a right click asks a question, for example about
-    unsaved changes, end its app without asking. This ends the whole app: all
-    of its windows close and unsaved work is lost. File Explorer is never
-    forced, and neither is an app that doesn't open a standard question dialog
-    (one that is slow to close, shows a progress window or asks inside its own
-    window). When off, the Alt+Tab view closes and switches to the question.
-- openDelay: 150
-  $name: Delay before the Alt+Tab view opens (ms)
-  $description: >-
-    Releasing Alt before this delay switches to the previous window without
-    showing the view, like the default Alt+Tab. 0 opens the view immediately.
-- maxWindows: 12
-  $name: Maximum number of items on the wheel
-  $description: From 2 to 16. Larger values use 16.
+- altTab:
+  - groupSplitWindows: true
+    $name: Show split windows as one Alt+Tab item
+    $description: >-
+      Two or more windows in zones of the same layout share one place on the
+      wheel, also when other zones of the layout are still empty.
+  - perMonitorAltTab: false
+    $name: Alt+Tab shows only the windows of the current monitor
+    $description: >-
+      With several monitors, the Alt+Tab view lists only the windows on the
+      monitor with the mouse pointer, so each monitor has its own Alt+Tab.
+  - forceClose: false
+    $name: Force-close windows that ask before closing
+    $description: >-
+      When a window closed with a right click asks a question, for example about
+      unsaved changes, end its app without asking. This ends the whole app: all
+      of its windows close and unsaved work is lost. File Explorer is never
+      forced, and neither is an app that doesn't open a standard question dialog
+      (one that is slow to close, shows a progress window or asks inside its own
+      window). When off, the Alt+Tab view closes and switches to the question.
+  - openDelay: 150
+    $name: Delay before the Alt+Tab view opens (ms)
+    $description: >-
+      Releasing Alt before this delay switches to the previous window without
+      showing the view, like the default Alt+Tab. 0 opens the view immediately.
+  - maxWindows: 12
+    $name: Maximum number of items on the wheel
+    $description: From 2 to 16. Larger values use 16.
+  $name: Radial Alt+Tab options
 - startMenuHub: true
   $name: Start Menu Hub (the Start menu in place of the taskbar)
   $description: >-
     The whole Start menu part of the mod: everything from here down. Turned
     off, the taskbar and the Start menu are as Windows has them.
-- hideTaskbar: true
-  $name: Hide the taskbar completely
-  $description: >-
-    Turns on "Automatically hide the taskbar" in Windows and keeps the hidden
-    taskbar from showing. Put back when this option or the mod is turned off.
-- startAtEdge: true
-  $name: Open the Start menu at the screen edge
-  $description: >-
-    Used together with hiding the taskbar. The search window that follows the
-    Start menu when you type is moved the same way.
-- flyoutAtEdge: true
-  $name: Move the quick settings flyout to the screen edge
-- trayInStart: true
-  $name: Show the tray icons in the Start menu
-- trayShare: 50
-  $name: Height of the tray part (percent of the Start menu content)
-  $description: From 15 to 70.
-- quickControls: true
-  $name: Show the quick controls next to the tray icons
-  $description: >-
-    Wi-Fi, Bluetooth, brightness, volume, battery and buttons for other quick
-    settings, in two thirds of the width; the tray icons get one third.
-- systemButtons: true
-  $name: Show buttons for the notification center and the on-screen keyboard
-  $description: >-
-    With the quick controls off, also a button that opens the quick settings.
-    The keyboard button shows the touch keyboard of Windows (to type with the
-    mouse), or hides it.
-- showClock: true
-  $name: Show the time, the date and the battery in place of the Pinned title
-  $description: The "Show all" button of that line is hidden as well.
-- taskManagerButton: true
-  $name: Task Manager button on the line with the time
-  $description: Before the button that shows the desktop.
-- taskRow: true
-  $name: Show the open windows as a row above the pinned apps
-  $description: >-
-    A click switches to the window, a right click offers to minimize, maximize
-    or close it.
-- tripleClick: true
-  $name: Open the Start menu with a triple click of the left mouse button
-  $description: Without a taskbar there is no Start button to click.
-- tripleClickWhere: desktop
-  $name: Where the triple click opens the Start menu
-  $description: >-
-    Anywhere also opens it over apps, where a triple click often selects a
-    paragraph of text.
-  $options:
-  - desktop: On the desktop
-  - anywhere: Anywhere
-- cornerClick: true
-  $name: Open the Start menu with a click in the bottom right corner of the screen
-  $description: >-
-    Push the mouse pointer into the corner and click once. The click isn't
-    passed on to what is under it.
-- explorerOpens: windows
-  $name: File Explorer opens to
-  $description: >-
-    For all of Windows: the File Explorer icons, Win+E and every new File
-    Explorer window. As Windows sets it changes nothing. The previous choice
-    is put back when the mod is turned off.
-  $options:
-  - windows: As Windows sets it
-  - home: Home
-  - thisPC: This PC
-  - downloads: Downloads
-  - folder: The folder below
-- explorerFolder: ""
-  $name: Folder for File Explorer to open to
-  $description: >-
-    A full path, such as C:\Users\Name\Projects. Used when the option above is
-    "The folder below".
-- restartOnWinQ: true
-  $name: Win+Q restarts the app of the active window
-  $description: >-
-    After a question (Yes is the default). The app is closed as with its close
-    button (it may ask to save) and started again; an app that keeps running
-    in the tray is ended once its windows are closed, any other that keeps
-    running only after 20 seconds and another question. All its windows close
-    with it. Win+Q no longer opens the search then; Win+S still does.
-- restartAsk: true
-  $name: Ask before Win+Q restarts an app
-  $description: When off, the app is restarted right away, without the question.
-- closeOnAlt: true
-  $name: Close the Start menu when Alt is pressed
-  $description: So that Alt+Tab works from the open Start menu.
-- pinnedNames: false
-  $name: Show the names of the pinned apps
-  $description: >-
-    When off, only the icons are shown, in a tight grid like the tray icons.
-- pinnedIconScale: 60
-  $name: Size of the pinned app icons (percent)
-  $description: From 30 to 100. 100 leaves them as they are.
-- pinnedOnly: true
-  $name: Show only the pinned apps
-  $description: >-
-    Hides "All apps" and "Recommended". Takes effect after the Start menu
-    process is restarted.
-- powerButtons: true
-  $name: Replace the power button with one button for each action
-- powerShutdown: true
-  $name: Shut down button
-- powerRestart: true
-  $name: Restart button
-- powerSleep: true
-  $name: Sleep button
-- powerHibernate: false
-  $name: Hibernate button
-- powerSignOut: true
-  $name: Sign out button
-- powerLock: true
-  $name: Lock button
-- powerConfirm: false
-  $name: Ask before shutting down, restarting or signing out
+- taskbar:
+  - hideTaskbar: true
+    $name: Hide the taskbar completely
+    $description: >-
+      Turns on "Automatically hide the taskbar" in Windows and keeps the hidden
+      taskbar from showing. Put back when this option or the mod is turned off.
+  - startAtEdge: true
+    $name: Open the Start menu at the screen edge
+    $description: >-
+      Used together with hiding the taskbar. The search window that follows the
+      Start menu when you type is moved the same way.
+  - flyoutAtEdge: true
+    $name: Move the quick settings flyout to the screen edge
+  $name: Start Menu Hub - taskbar and screen edge
+- opening:
+  - tripleClick: true
+    $name: Open the Start menu with a triple click of the left mouse button
+    $description: Without a taskbar there is no Start button to click.
+  - tripleClickWhere: desktop
+    $name: Where the triple click opens the Start menu
+    $description: >-
+      Anywhere also opens it over apps, where a triple click often selects a
+      paragraph of text.
+    $options:
+    - desktop: On the desktop
+    - anywhere: Anywhere
+  - cornerClick: true
+    $name: Open the Start menu with a click in the bottom right corner of the screen
+    $description: >-
+      Push the mouse pointer into the corner and click once. The click isn't
+      passed on to what is under it.
+  - closeOnAlt: true
+    $name: Close the Start menu when Alt is pressed
+    $description: So that Alt+Tab works from the open Start menu.
+  $name: Start Menu Hub - opening and closing the Start menu
+- screens:
+  - startOnPointerScreen: true
+    $name: Open the Start menu on the screen the mouse pointer is on
+    $description: >-
+      With more than one screen: the Start menu and the search open on the
+      screen with the pointer, whichever way they are opened. Off: on the main
+      screen, as Windows opens them.
+  - pointerLight: true
+    $name: Light on the screen the mouse pointer is on
+    $description: >-
+      With more than one screen: a small circle in the color of the screen,
+      with its number, in the top right corner of the screen with the
+      pointer. Clicks go through it, and it is hidden while an app fills the
+      screen (a video, a game).
+  - pointerKeys: backtick
+    $name: Keys that put the mouse pointer in the middle of a screen
+    $description: >-
+      With more than one screen. The backtick key is the one left of 1. Held
+      with 1, it puts the pointer in the middle of screen 1, with 2 of screen
+      2, and so on up to 9; pressed twice quickly, it puts the pointer on the
+      next screen. Alone it still types its character, a moment later. If
+      that is in the way of your typing, choose Ctrl + Alt (the left Alt).
+    $options:
+    - backtick: Backtick + number, backtick twice for the next screen
+    - ctrlAlt: Ctrl + Alt + number, Ctrl + Alt + backtick for the next screen
+    - "off": None
+  - pointerStays: false
+    $name: Keep the mouse pointer on its screen
+    $description: >-
+      With more than one screen: moving the mouse does not take the pointer
+      over the edge of its screen to the next one. The keys above take it
+      there, and so does a move with a mouse button held, so a window can
+      still be dragged to another screen.
+  - restoreWindows: maximized
+    $name: Windows go back to their screen when it is connected again
+    $description: >-
+      When a screen is disconnected, Windows moves its windows to another
+      screen. With this, each window goes back to the screen it was on when
+      that screen is there again.
+    $options:
+    - maximized: Back to their screen, maximized
+    - asWere: Back to their screen, as they were
+    - "off": "Off"
+  - taskViewAllScreens: true
+    $name: Task View (Win+Tab) on every screen
+    $description: >-
+      As Windows shows it, with the desktops on each screen. Off: Task View
+      opens only on the screen the mouse pointer is on, and the other screens
+      stay as they are.
+  $name: Start Menu Hub - several screens
+- header:
+  - showClock: true
+    $name: Show the time, the date and the battery in place of the Pinned title
+    $description: The "Show all" button of that line is hidden as well.
+  - taskManagerButton: true
+    $name: Task Manager button on the line with the time
+    $description: Before the button that shows the desktop.
+  - settingsButton1: display
+    $name: First button for a page of Settings, on the line with the time
+    $description: After the Task Manager button. A click opens the page.
+    $options:
+    - none: None
+    - home: Settings
+    - display: Display
+    - sound: Sound
+    - bluetooth: Bluetooth and devices
+    - network: Network and internet
+    - mouse: Mouse
+    - personalization: Personalization
+    - apps: Installed apps
+    - notifications: Notifications
+    - storage: Storage
+    - update: Windows Update
+    - about: About this PC
+  - settingsButton2: apps
+    $name: Second button for a page of Settings
+    $options:
+    - none: None
+    - home: Settings
+    - display: Display
+    - sound: Sound
+    - bluetooth: Bluetooth and devices
+    - network: Network and internet
+    - mouse: Mouse
+    - personalization: Personalization
+    - apps: Installed apps
+    - notifications: Notifications
+    - storage: Storage
+    - update: Windows Update
+    - about: About this PC
+  - settingsButton3: update
+    $name: Third button for a page of Settings
+    $options:
+    - none: None
+    - home: Settings
+    - display: Display
+    - sound: Sound
+    - bluetooth: Bluetooth and devices
+    - network: Network and internet
+    - mouse: Mouse
+    - personalization: Personalization
+    - apps: Installed apps
+    - notifications: Notifications
+    - storage: Storage
+    - update: Windows Update
+    - about: About this PC
+  - desktopIcon: hide
+    $name: Icon of the button that hides all windows
+    $description: >-
+      The last button on the line with the time, which hides all windows and
+      brings them back, like Win+D.
+    $options:
+    - hide: Crossed-out eye
+    - shrink: Arrows pointing inward
+    - windows: Two windows
+    - desktop: Screen
+  - screenNumbersButton: true
+    $name: Button that shows the screens' numbers, on the line with the time
+    $description: >-
+      With more than one screen: a click shows on each screen its number for a
+      few seconds, the number the open windows have on their icons.
+  - taskRow: true
+    $name: Show the open windows as a row above the pinned apps
+    $description: >-
+      A click switches to the window, a right click offers to minimize, maximize
+      or close it.
+  - taskScreen: true
+    $name: Show the number of its screen on each open window
+    $description: >-
+      With more than one screen: a badge in the corner of the window's icon says
+      which screen the window is on. Each screen has its own color.
+  $name: Start Menu Hub - clock line and open windows
+- tray:
+  - trayInStart: true
+    $name: Show the tray icons in the Start menu
+  - trayShare: 50
+    $name: Height of the tray part (percent of the Start menu content)
+    $description: From 15 to 70.
+  - quickControls: true
+    $name: Show the quick controls next to the tray icons
+    $description: >-
+      Wi-Fi, Bluetooth, brightness, volume, battery and buttons for other quick
+      settings, in two thirds of the width; the tray icons get one third.
+  - systemButtons: true
+    $name: Show buttons for the notification center and the on-screen keyboard
+    $description: >-
+      With the quick controls off, also a button that opens the quick settings.
+      The keyboard button shows the touch keyboard of Windows (to type with the
+      mouse), or hides it.
+  $name: Start Menu Hub - tray icons and quick controls
+- pinned:
+  - pinnedOnly: true
+    $name: Show only the pinned apps
+    $description: >-
+      Hides "All apps" and "Recommended". Takes effect after the Start menu
+      process is restarted.
+  - pinnedNames: false
+    $name: Show the names of the pinned apps
+    $description: >-
+      When off, only the icons are shown, in a tight grid like the tray icons.
+  - pinnedIconScale: 60
+    $name: Size of the pinned app icons (percent)
+    $description: From 30 to 100. 100 leaves them as they are.
+  $name: Start Menu Hub - pinned apps
+- power:
+  - powerButtons: true
+    $name: Replace the power button with one button for each action
+  - powerShutdown: true
+    $name: Shut down button
+  - powerRestart: true
+    $name: Restart button
+  - powerSleep: true
+    $name: Sleep button
+  - powerHibernate: false
+    $name: Hibernate button
+  - powerSignOut: true
+    $name: Sign out button
+  - powerLock: true
+    $name: Lock button
+  - powerConfirm: false
+    $name: Ask before shutting down, restarting or signing out
+  $name: Start Menu Hub - power buttons
+- system:
+  - explorerOpens: windows
+    $name: File Explorer opens to
+    $description: >-
+      For all of Windows: the File Explorer icons, Win+E and every new File
+      Explorer window. As Windows sets it changes nothing. The previous choice
+      is put back when the mod is turned off.
+    $options:
+    - windows: As Windows sets it
+    - home: Home
+    - thisPC: This PC
+    - downloads: Downloads
+    - folder: The folder below
+  - explorerFolder: ""
+    $name: Folder for File Explorer to open to
+    $description: >-
+      A full path, such as C:\Users\Name\Projects. Used when the option above is
+      "The folder below".
+  - restartOnWinQ: true
+    $name: Win+Q restarts the app of the active window
+    $description: >-
+      After a question (Yes is the default). The app is closed as with its close
+      button (it may ask to save) and started again; an app that keeps running
+      in the tray is ended once its windows are closed, any other that keeps
+      running only after 20 seconds and another question. All its windows close
+      with it. Win+Q no longer opens the search then; Win+S still does.
+  - restartAsk: true
+    $name: Ask before Win+Q restarts an app
+    $description: When off, the app is restarted right away, without the question.
+  $name: Start Menu Hub - File Explorer and Win+Q
 */
 // ==/WindhawkModSettings==
 
@@ -1252,6 +1468,7 @@ constexpr int CORNER_ROUND = 2;
 
 struct {
     std::atomic<bool> enabled;
+    std::atomic<bool> showBar;
     std::atomic<bool> noEdgeSnap;
     std::atomic<bool> assist;
     std::atomic<bool> assistLocal;
@@ -1995,8 +2212,10 @@ void TrackFrame() {
         hl = 0;
         hz = v;
     }
-    bool show = bar && (hl >= 0 || (pt.y < by + bh + Sc(80) && pt.x > bx - Sc(100) &&
-                                    pt.x < bx + bw + Sc(100)));
+    // Without the bar (a setting), the edges and corners still choose a zone.
+    bool show = bar && settings.showBar &&
+                (hl >= 0 ||
+                 (pt.y < by + bh + Sc(80) && pt.x > bx - Sc(100) && pt.x < bx + bw + Sc(100)));
     for (int l = 0; show && l < NL; l++)
         for (int z = 0; z < g_layouts[l].n; z++) {
             RECT c = CellRect(l, z);
@@ -2240,12 +2459,13 @@ void SetDocking(bool off) {
 
 void LoadSettings() {
     settings.enabled = Wh_GetIntSetting(L"splitLayouts");
-    settings.assist = Wh_GetIntSetting(L"snapAssist");
-    settings.assistLocal = Wh_GetIntSetting(L"snapAssistSameMonitor");
-    settings.assistSkipTaken = Wh_GetIntSetting(L"snapAssistSkipTaken");
-    settings.noEdgeSnap = Wh_GetIntSetting(L"noEdgeSnap");
-    settings.link = Wh_GetIntSetting(L"linkedResize");
-    settings.glue = Wh_GetIntSetting(L"glueWindows");
+    settings.showBar = Wh_GetIntSetting(L"split.layoutsBar");
+    settings.assist = Wh_GetIntSetting(L"split.snapAssist");
+    settings.assistLocal = Wh_GetIntSetting(L"split.snapAssistSameMonitor");
+    settings.assistSkipTaken = Wh_GetIntSetting(L"split.snapAssistSkipTaken");
+    settings.noEdgeSnap = Wh_GetIntSetting(L"split.noEdgeSnap");
+    settings.link = Wh_GetIntSetting(L"split.linkedResize");
+    settings.glue = Wh_GetIntSetting(L"split.glueWindows");
     SetDocking(settings.enabled && settings.noEdgeSnap);
 }
 
@@ -3926,11 +4146,11 @@ DWORD WINAPI ThreadProc(LPVOID) {
 
 void LoadSettings() {
     settings.enabled = Wh_GetIntSetting(L"radialSwitcher");
-    settings.group = Wh_GetIntSetting(L"groupSplitWindows");
-    settings.force = Wh_GetIntSetting(L"forceClose");
-    settings.perMonitor = Wh_GetIntSetting(L"perMonitorAltTab");
-    int delay = Wh_GetIntSetting(L"openDelay");
-    int maxWindows = Wh_GetIntSetting(L"maxWindows");
+    settings.group = Wh_GetIntSetting(L"altTab.groupSplitWindows");
+    settings.force = Wh_GetIntSetting(L"altTab.forceClose");
+    settings.perMonitor = Wh_GetIntSetting(L"altTab.perMonitorAltTab");
+    int delay = Wh_GetIntSetting(L"altTab.openDelay");
+    int maxWindows = Wh_GetIntSetting(L"altTab.maxWindows");
     settings.delay = delay < 0 ? 0 : delay;
     settings.maxWindows = maxWindows < 2 ? 2 : maxWindows > MAXWIN ? MAXWIN : maxWindows;
 }
@@ -4307,7 +4527,7 @@ DWORD WINAPI ThreadProc(LPVOID) {
 }
 
 void LoadSettings() {
-    auto value = WindhawkUtils::StringSetting::make(L"syncScroll");
+    auto value = WindhawkUtils::StringSetting::make(L"split.syncScroll");
     g_mode = !lstrcmpW(value.get(), L"disabled")   ? MODE_OFF
              : !lstrcmpW(value.get(), L"messages") ? MODE_MESSAGES
                                                    : MODE_INPUT;
@@ -4645,6 +4865,9 @@ constexpr UINT32 ICON_ACTIVE = 1;
 // An app pinned to the taskbar that has no window open. Its key is this bit
 // and its place among the pinned apps, not a window.
 constexpr UINT32 ICON_PINNED = 2;
+// From this bit on: the number of the screen a window is on, when there are
+// several screens (0: not shown).
+constexpr int ICON_SCREEN_SHIFT = 8;
 constexpr UINT32 PINNED_KEY = 0x80000000;
 
 // The kinds of click. Those after CLICK_TASK are the commands of the menu of
@@ -4723,6 +4946,8 @@ enum Action {
     ACTION_SHOW_DESKTOP,
     ACTION_WIN_X,  // Win+X was pressed
     ACTION_TASK_MANAGER,
+    ACTION_SCREEN_NUMBERS,
+    ACTION_SETTINGS_PAGE,  // with the number of the page in SETTINGS_PAGES
     ACTION_RESTART_APP,  // Win+Q was pressed
     ACTION_KEYBOARD,     // the on-screen keyboard, opened or closed
     ACTION_COUNT,
@@ -4740,48 +4965,147 @@ struct {
     std::atomic<bool> hideTaskbar, startAtEdge, flyoutAtEdge, trayInStart, systemButtons;
     std::atomic<bool> pinnedOnly, powerButtons, powerConfirm, quickControls, showClock;
     std::atomic<bool> power[6];
-    std::atomic<bool> taskManagerButton;
+    std::atomic<bool> taskManagerButton, screenNumbersButton;
     std::atomic<bool> restartOnWinQ, restartAsk;
     std::atomic<int> trayShare, pinnedIconScale;
-    std::atomic<bool> pinnedNames, closeOnAlt, taskRow;
+    std::atomic<bool> pinnedNames, closeOnAlt, taskRow, taskScreen;
     std::atomic<int> tripleClick;  // 0: off, 1: on the desktop, 2: anywhere
     std::atomic<bool> cornerClick;
+    std::atomic<bool> taskViewOneScreen, pointerLight, startOnPointerScreen, pointerStays;
+    std::atomic<int> pointerKeys;     // one of KEYS_
+    std::atomic<int> pageButtons[3];  // the pages in SETTINGS_PAGES, 0: none
+    std::atomic<int> desktopIcon;     // the icon in DESKTOP_ICONS
+    std::atomic<int> restoreWindows;  // one of RESTORE_
 } settings;
+
+// The keys that put the pointer on a screen.
+enum { KEYS_NONE, KEYS_TICK, KEYS_CTRL_ALT };
+// The windows of a screen that is connected again.
+enum { RESTORE_OFF, RESTORE_MAXIMIZED, RESTORE_AS_WERE };
+
+// The color each screen has on the icons of its windows and on its large
+// number: a light, clear color, and a dark one of the same kind for the
+// number on it.
+struct ScreenColor {
+    BYTE r, g, b;
+    BYTE inkR, inkG, inkB;
+};
+constexpr ScreenColor SCREEN_COLORS[] = {
+    {92, 170, 255, 0, 32, 84},    // blue
+    {255, 165, 60, 84, 36, 0},    // orange
+    {240, 120, 200, 84, 0, 60},   // pink
+    {60, 205, 185, 0, 60, 54},    // teal
+    {245, 215, 50, 80, 62, 0},    // yellow
+    {255, 115, 100, 96, 10, 0},   // red
+    {170, 140, 255, 40, 16, 110}, // violet
+    {165, 215, 70, 40, 64, 0},    // lime
+    {205, 165, 125, 70, 40, 10},  // sand
+};
+constexpr ScreenColor ColorOfScreen(int number) {
+    return SCREEN_COLORS[(number > 0 ? number - 1 : 0) % std::size(SCREEN_COLORS)];
+}
+
+// The icons to choose from for the button that hides all windows.
+struct DesktopIcon {
+    PCWSTR id, glyph;
+};
+constexpr DesktopIcon DESKTOP_ICONS[] = {
+    {L"hide", L"\uED1A"},
+    {L"shrink", L"\uE73F"},
+    {L"windows", L"\uE7C4"},
+    {L"desktop", L"\uE7F4"},
+};
+
+// The pages of Settings that the buttons on the line with the time open: the
+// name in the settings, the address and the icon.
+struct SettingsPage {
+    PCWSTR id, uri, glyph;
+};
+constexpr SettingsPage SETTINGS_PAGES[] = {
+    {L"none", nullptr, nullptr},
+    {L"home", L"ms-settings:", L"\uE713"},
+    {L"display", L"ms-settings:display", L"\uE770"},
+    {L"sound", L"ms-settings:sound", L"\uE767"},
+    {L"bluetooth", L"ms-settings:bluetooth", L"\uE702"},
+    {L"network", L"ms-settings:network", L"\uE774"},
+    {L"mouse", L"ms-settings:mousetouchpad", L"\uE962"},
+    {L"personalization", L"ms-settings:personalization", L"\uE771"},
+    {L"apps", L"ms-settings:appsfeatures", L"\uE71D"},
+    {L"notifications", L"ms-settings:notifications", L"\uEA8F"},
+    {L"storage", L"ms-settings:storagesense", L"\uEDA2"},
+    {L"update", L"ms-settings:windowsupdate", L"\uE895"},
+    {L"about", L"ms-settings:about", L"\uE946"},
+};
 
 void LoadSettings() {
     // The whole Start menu part off: each of its features off, the pinned
     // apps as Windows shows them.
     bool on = Wh_GetIntSetting(L"startMenuHub");
-    settings.hideTaskbar = on && Wh_GetIntSetting(L"hideTaskbar");
-    settings.startAtEdge = on && Wh_GetIntSetting(L"startAtEdge");
-    settings.flyoutAtEdge = on && Wh_GetIntSetting(L"flyoutAtEdge");
-    settings.trayInStart = on && Wh_GetIntSetting(L"trayInStart");
-    settings.systemButtons = on && Wh_GetIntSetting(L"systemButtons");
-    settings.pinnedOnly = on && Wh_GetIntSetting(L"pinnedOnly");
-    settings.powerButtons = on && Wh_GetIntSetting(L"powerButtons");
-    settings.powerConfirm = Wh_GetIntSetting(L"powerConfirm");
-    settings.power[ACTION_SHUTDOWN] = Wh_GetIntSetting(L"powerShutdown");
-    settings.power[ACTION_RESTART] = Wh_GetIntSetting(L"powerRestart");
-    settings.power[ACTION_SLEEP] = Wh_GetIntSetting(L"powerSleep");
-    settings.power[ACTION_HIBERNATE] = Wh_GetIntSetting(L"powerHibernate");
-    settings.power[ACTION_SIGNOUT] = Wh_GetIntSetting(L"powerSignOut");
-    settings.power[ACTION_LOCK] = Wh_GetIntSetting(L"powerLock");
-    settings.taskManagerButton = on && Wh_GetIntSetting(L"taskManagerButton");
-    settings.restartOnWinQ = on && Wh_GetIntSetting(L"restartOnWinQ");
-    settings.restartAsk = Wh_GetIntSetting(L"restartAsk");
-    settings.quickControls = on && Wh_GetIntSetting(L"quickControls");
-    settings.showClock = on && Wh_GetIntSetting(L"showClock");
-    settings.pinnedNames = !on || Wh_GetIntSetting(L"pinnedNames");
-    settings.closeOnAlt = on && Wh_GetIntSetting(L"closeOnAlt");
-    settings.cornerClick = on && Wh_GetIntSetting(L"cornerClick");
-    PCWSTR where = Wh_GetStringSetting(L"tripleClickWhere");
+    settings.hideTaskbar = on && Wh_GetIntSetting(L"taskbar.hideTaskbar");
+    settings.startAtEdge = on && Wh_GetIntSetting(L"taskbar.startAtEdge");
+    settings.flyoutAtEdge = on && Wh_GetIntSetting(L"taskbar.flyoutAtEdge");
+    settings.trayInStart = on && Wh_GetIntSetting(L"tray.trayInStart");
+    settings.systemButtons = on && Wh_GetIntSetting(L"tray.systemButtons");
+    settings.pinnedOnly = on && Wh_GetIntSetting(L"pinned.pinnedOnly");
+    settings.powerButtons = on && Wh_GetIntSetting(L"power.powerButtons");
+    settings.powerConfirm = Wh_GetIntSetting(L"power.powerConfirm");
+    settings.power[ACTION_SHUTDOWN] = Wh_GetIntSetting(L"power.powerShutdown");
+    settings.power[ACTION_RESTART] = Wh_GetIntSetting(L"power.powerRestart");
+    settings.power[ACTION_SLEEP] = Wh_GetIntSetting(L"power.powerSleep");
+    settings.power[ACTION_HIBERNATE] = Wh_GetIntSetting(L"power.powerHibernate");
+    settings.power[ACTION_SIGNOUT] = Wh_GetIntSetting(L"power.powerSignOut");
+    settings.power[ACTION_LOCK] = Wh_GetIntSetting(L"power.powerLock");
+    settings.taskManagerButton = on && Wh_GetIntSetting(L"header.taskManagerButton");
+    settings.screenNumbersButton = on && Wh_GetIntSetting(L"header.screenNumbersButton");
+    settings.restartOnWinQ = on && Wh_GetIntSetting(L"system.restartOnWinQ");
+    settings.restartAsk = Wh_GetIntSetting(L"system.restartAsk");
+    settings.quickControls = on && Wh_GetIntSetting(L"tray.quickControls");
+    settings.showClock = on && Wh_GetIntSetting(L"header.showClock");
+    settings.pinnedNames = !on || Wh_GetIntSetting(L"pinned.pinnedNames");
+    settings.closeOnAlt = on && Wh_GetIntSetting(L"opening.closeOnAlt");
+    settings.cornerClick = on && Wh_GetIntSetting(L"opening.cornerClick");
+    settings.taskViewOneScreen = on && !Wh_GetIntSetting(L"screens.taskViewAllScreens");
+    settings.pointerLight = on && Wh_GetIntSetting(L"screens.pointerLight");
+    settings.startOnPointerScreen = on && Wh_GetIntSetting(L"screens.startOnPointerScreen");
+    settings.pointerStays = on && Wh_GetIntSetting(L"screens.pointerStays");
+    PCWSTR restore = Wh_GetStringSetting(L"screens.restoreWindows");
+    settings.restoreWindows = !on                               ? RESTORE_OFF
+                              : !lstrcmpW(restore, L"maximized") ? RESTORE_MAXIMIZED
+                              : !lstrcmpW(restore, L"asWere")    ? RESTORE_AS_WERE
+                                                                 : RESTORE_OFF;
+    Wh_FreeStringSetting(restore);
+    PCWSTR keys = Wh_GetStringSetting(L"screens.pointerKeys");
+    settings.pointerKeys = !on                           ? KEYS_NONE
+                           : !lstrcmpW(keys, L"backtick") ? KEYS_TICK
+                           : !lstrcmpW(keys, L"ctrlAlt")  ? KEYS_CTRL_ALT
+                                                          : KEYS_NONE;
+    Wh_FreeStringSetting(keys);
+    PCWSTR pageKeys[] = {L"header.settingsButton1", L"header.settingsButton2",
+                         L"header.settingsButton3"};
+    for (int i = 0; i < 3; i++) {
+        PCWSTR page = Wh_GetStringSetting(pageKeys[i]);
+        int found = 0;
+        for (int n = 1; n < (int)std::size(SETTINGS_PAGES); n++)
+            if (!lstrcmpW(page, SETTINGS_PAGES[n].id))
+                found = n;
+        settings.pageButtons[i] = on && settings.showClock ? found : 0;
+        Wh_FreeStringSetting(page);
+    }
+    PCWSTR where = Wh_GetStringSetting(L"opening.tripleClickWhere");
     settings.tripleClick =
-        !on || !Wh_GetIntSetting(L"tripleClick") ? 0 : !lstrcmpW(where, L"anywhere") ? 2 : 1;
+        !on || !Wh_GetIntSetting(L"opening.tripleClick") ? 0 : !lstrcmpW(where, L"anywhere") ? 2 : 1;
     Wh_FreeStringSetting(where);
-    settings.taskRow = on && Wh_GetIntSetting(L"taskRow");
-    int scale = Wh_GetIntSetting(L"pinnedIconScale");
+    settings.taskRow = on && Wh_GetIntSetting(L"header.taskRow");
+    settings.taskScreen = settings.taskRow && Wh_GetIntSetting(L"header.taskScreen");
+    PCWSTR desktopIcon = Wh_GetStringSetting(L"header.desktopIcon");
+    settings.desktopIcon = 0;
+    for (int i = 0; i < (int)std::size(DESKTOP_ICONS); i++)
+        if (!lstrcmpW(desktopIcon, DESKTOP_ICONS[i].id))
+            settings.desktopIcon = i;
+    Wh_FreeStringSetting(desktopIcon);
+    int scale = Wh_GetIntSetting(L"pinned.pinnedIconScale");
     settings.pinnedIconScale = !on ? 100 : scale < 30 ? 30 : scale > 100 ? 100 : scale;
-    int share = Wh_GetIntSetting(L"trayShare");
+    int share = Wh_GetIntSetting(L"tray.trayShare");
     settings.trayShare = share < 15 ? 15 : share > 70 ? 70 : share;
 }
 
@@ -4901,9 +5225,15 @@ struct TrayIcon {
 };
 
 constexpr UINT WM_APP_CHANGED = WM_APP + 1;
+// The pointer came to another screen: its place, x and y.
+constexpr UINT WM_APP_POINTER = WM_APP + 3;
+// The keys for the pointer to a screen were pressed: the screen's number, or
+// 0 for the next screen.
+constexpr UINT WM_APP_SCREEN_KEY = WM_APP + 4;
 constexpr UINT_PTR TIMER_TICK = 1, TIMER_PUSH = 2, TIMER_READD = 3, TIMER_STATE = 4;
 constexpr UINT_PTR TIMER_CLICK = 5, TIMER_MENU = 7, TIMER_NATIVE = 8, TIMER_DESKTOP = 9;
-constexpr UINT_PTR TIMER_WIN_X = 10, TIMER_KEYBOARD = 11;
+constexpr UINT_PTR TIMER_WIN_X = 10, TIMER_KEYBOARD = 11, TIMER_SCREENS = 12;
+constexpr UINT_PTR TIMER_TASK_VIEW = 13;
 
 HANDLE g_thread;
 DWORD g_threadId;
@@ -5421,6 +5751,328 @@ const std::wstring& TaskAppId(HWND hwnd) {
     return known.back().second;
 }
 
+// The display devices in the order in which Settings numbers the screens: by
+// graphics adapter, and on one adapter by the number of its output. The
+// devices' own numbers are in another order (and can be any: 1, 117, 118).
+std::vector<std::wstring> ScreenOrder(std::vector<std::wstring>* ids = nullptr) {
+    std::vector<std::wstring> names;
+    UINT32 pathCount = 0, modeCount = 0;
+    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS)
+        return names;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
+    if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount,
+                           modes.data(), nullptr) != ERROR_SUCCESS)
+        return names;
+    paths.resize(pathCount);
+    // The adapters stay in the order in which Windows gives them.
+    auto adapter = [&](const DISPLAYCONFIG_PATH_INFO& path) {
+        size_t i = 0;
+        while (memcmp(&paths[i].targetInfo.adapterId, &path.targetInfo.adapterId, sizeof(LUID)))
+            i++;
+        return i;
+    };
+    std::vector<std::pair<std::pair<size_t, UINT32>, size_t>> order;
+    for (size_t i = 0; i < paths.size(); i++)
+        order.push_back({{adapter(paths[i]), paths[i].targetInfo.id}, i});
+    std::sort(order.begin(), order.end());
+    for (const auto& entry : order) {
+        const DISPLAYCONFIG_PATH_INFO& path = paths[entry.second];
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        source.header.size = sizeof(source);
+        source.header.adapterId = path.sourceInfo.adapterId;
+        source.header.id = path.sourceInfo.id;
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS)
+            continue;
+        names.push_back(source.viewGdiDeviceName);
+        if (!ids)
+            continue;
+        // The path of the monitor's device, for telling the screen when it
+        // is connected again.
+        DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+        target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+        target.header.size = sizeof(target);
+        target.header.adapterId = path.targetInfo.adapterId;
+        target.header.id = path.targetInfo.id;
+        bool known = DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS;
+        ids->push_back(known ? target.monitorDevicePath : L"");
+    }
+    return names;
+}
+
+struct ScreenList {
+    std::vector<std::wstring> order;
+    std::vector<std::pair<int, HMONITOR>> screens;
+};
+
+BOOL CALLBACK ScreenEnumProc(HMONITOR monitor, HDC, LPRECT, LPARAM lp) {
+    auto* list = (ScreenList*)lp;
+    MONITORINFOEXW info{};
+    info.cbSize = sizeof(info);
+    // A device that isn't in the order comes after the others, by the number
+    // in its name.
+    int place = 100000;
+    if (GetMonitorInfoW(monitor, &info)) {
+        auto found = std::find(list->order.begin(), list->order.end(), info.szDevice);
+        if (found != list->order.end())
+            place = (int)(found - list->order.begin());
+        else if (const WCHAR* digits = wcspbrk(info.szDevice, L"0123456789"))
+            place += _wtoi(digits);
+    }
+    list->screens.emplace_back(place, monitor);
+    return TRUE;
+}
+
+// The screens in that order: the place of a screen in it, from 1, is its
+// number here.
+std::vector<std::pair<int, HMONITOR>> Screens() {
+    ScreenList list{ScreenOrder(), {}};
+    EnumDisplayMonitors(nullptr, nullptr, ScreenEnumProc, (LPARAM)&list);
+    std::sort(list.screens.begin(), list.screens.end());
+    return list.screens;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windows back on their screen. When a screen is disconnected, Windows moves
+// its windows to a screen that is left, and they stay there when the screen
+// is connected again. Here the screen of each window is remembered, and the
+// window is moved back when that screen is there again.
+
+// A screen as it is now. Its id is the path of its monitor device, which is
+// the same when the screen is connected again; its name (\\.\DISPLAY5) and
+// its handle are not.
+struct ScreenNow {
+    std::wstring id;
+    HMONITOR monitor;
+    RECT rect, work;
+};
+
+BOOL CALLBACK ScreenNowProc(HMONITOR monitor, HDC, LPRECT, LPARAM lp) {
+    MONITORINFOEXW info{};
+    info.cbSize = sizeof(info);
+    if (GetMonitorInfoW(monitor, &info))
+        ((std::vector<ScreenNow>*)lp)
+            ->push_back({info.szDevice, monitor, info.rcMonitor, info.rcWork});
+    return TRUE;
+}
+
+// The screens with their names, as they were at the last look, and with
+// their ids: the ids are asked for only when something changed.
+[[clang::no_destroy]] std::vector<ScreenNow> g_screensNamed, g_screensNow;
+
+const std::vector<ScreenNow>& ScreensNow() {
+    std::vector<ScreenNow> named;
+    EnumDisplayMonitors(nullptr, nullptr, ScreenNowProc, (LPARAM)&named);
+    bool same = named.size() == g_screensNamed.size();
+    for (size_t i = 0; same && i < named.size(); i++)
+        same = named[i].id == g_screensNamed[i].id &&
+               named[i].monitor == g_screensNamed[i].monitor &&
+               EqualRect(&named[i].rect, &g_screensNamed[i].rect) &&
+               EqualRect(&named[i].work, &g_screensNamed[i].work);
+    if (same)
+        return g_screensNow;
+    g_screensNamed = named;
+    std::vector<std::wstring> ids;
+    std::vector<std::wstring> names = ScreenOrder(&ids);
+    for (ScreenNow& screen : named)
+        for (size_t i = 0; i < names.size() && i < ids.size(); i++)
+            if (names[i] == screen.id && !ids[i].empty()) {
+                screen.id = ids[i];
+                break;
+            }
+    g_screensNow = std::move(named);
+    return g_screensNow;
+}
+
+struct WindowHome {
+    HWND hwnd;
+    std::wstring screen;  // the id of its screen
+    std::wstring seen;    // another screen it was seen on at the last look
+    RECT screenRect;      // where its screen was
+    RECT normal;          // its place when not maximized, from the screen's corner
+    bool maximized;
+};
+[[clang::no_destroy]] std::vector<WindowHome> g_homes;
+// The ids of the screens at the last look, and before they changed.
+[[clang::no_destroy]] std::vector<std::wstring> g_homeScreens, g_homeScreensBefore;
+// The screens changed: Windows is moving windows and putting the screens in
+// their places. Nothing is noted or moved until that is over.
+bool g_homeChanged;
+DWORD g_homeChangedAt;
+constexpr DWORD HOME_SETTLE_MS = 2500;
+
+// Screen coordinates from those of a window's placement, which leave out a
+// taskbar at the top or the left of the main screen.
+POINT PlacementOrigin() {
+    RECT area{};
+    SystemParametersInfo(SPI_GETWORKAREA, 0, &area, 0);
+    return {area.left, area.top};
+}
+
+// The screen a window is on (a minimized one: the screen it comes back to),
+// its place when not maximized, and whether it is maximized or comes back so.
+const ScreenNow* WindowPlace(HWND hwnd, const std::vector<ScreenNow>& screens, RECT* normal,
+                             bool* maximized) {
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    if (!GetWindowPlacement(hwnd, &placement))
+        return nullptr;
+    POINT origin = PlacementOrigin();
+    *normal = placement.rcNormalPosition;
+    OffsetRect(normal, origin.x, origin.y);
+    bool minimized = placement.showCmd == SW_SHOWMINIMIZED;
+    *maximized = minimized ? (placement.flags & WPF_RESTORETOMAXIMIZED) != 0
+                           : placement.showCmd == SW_SHOWMAXIMIZED;
+    // A window snapped to a side has another place than the one it goes
+    // back to: the place it is in counts.
+    if (placement.showCmd == SW_SHOWNORMAL)
+        GetWindowRect(hwnd, normal);
+    HMONITOR monitor = minimized ? MonitorFromRect(normal, MONITOR_DEFAULTTONEAREST)
+                                 : MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    for (const ScreenNow& screen : screens)
+        if (screen.monitor == monitor)
+            return &screen;
+    return nullptr;
+}
+
+// Moves a window to its screen: maximized there, or to the place it had.
+void MoveHome(const WindowHome& home, const ScreenNow& to, bool maximize) {
+    HWND hwnd = home.hwnd;
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    // An app that doesn't answer would keep Explorer waiting.
+    if (IsHungAppWindow(hwnd) || !GetWindowPlacement(hwnd, &placement))
+        return;
+    int width = std::min<int>(home.normal.right - home.normal.left, to.work.right - to.work.left);
+    int height = std::min<int>(home.normal.bottom - home.normal.top, to.work.bottom - to.work.top);
+    int x = std::clamp<int>(to.rect.left + home.normal.left, to.work.left, to.work.right - width);
+    int y = std::clamp<int>(to.rect.top + home.normal.top, to.work.top, to.work.bottom - height);
+    POINT origin = PlacementOrigin();
+    placement.rcNormalPosition = {x - origin.x, y - origin.y, x - origin.x + width,
+                                  y - origin.y + height};
+    placement.flags = 0;
+    if (placement.showCmd == SW_SHOWMINIMIZED) {
+        // It stays minimized, and comes back on its screen.
+        placement.showCmd = SW_SHOWMINNOACTIVE;
+        if (maximize)
+            placement.flags = WPF_RESTORETOMAXIMIZED;
+        SetWindowPlacement(hwnd, &placement);
+        return;
+    }
+    // A maximized window is taken off the screen it is on first: it would
+    // stay there.
+    if (placement.showCmd == SW_SHOWMAXIMIZED) {
+        placement.showCmd = SW_SHOWNOACTIVATE;
+        SetWindowPlacement(hwnd, &placement);
+    }
+    placement.showCmd = maximize ? SW_SHOWMAXIMIZED : SW_SHOWNOACTIVATE;
+    SetWindowPlacement(hwnd, &placement);
+}
+
+// After the screens changed: the windows whose screen is there again go
+// back to it.
+void RestoreHomes(const std::vector<ScreenNow>& screens, int mode) {
+    HWND active = GetForegroundWindow();
+    bool moved = false;
+    for (WindowHome& home : g_homes) {
+        if (!IsWindow(home.hwnd))
+            continue;
+        // Only a screen that was away: a window of a screen that stayed is
+        // where its user put it.
+        if (std::find(g_homeScreensBefore.begin(), g_homeScreensBefore.end(), home.screen) !=
+            g_homeScreensBefore.end())
+            continue;
+        const ScreenNow* to = nullptr;
+        for (const ScreenNow& screen : screens)
+            if (screen.id == home.screen)
+                to = &screen;
+        // A screen with another id in the very place of the window's screen
+        // is taken for it.
+        if (!to)
+            for (const ScreenNow& screen : screens)
+                if (EqualRect(&screen.rect, &home.screenRect) &&
+                    std::find(g_homeScreensBefore.begin(), g_homeScreensBefore.end(),
+                              screen.id) == g_homeScreensBefore.end()) {
+                    to = &screen;
+                    home.screen = screen.id;
+                }
+        RECT normal;
+        bool maximized;
+        const ScreenNow* now = to ? WindowPlace(home.hwnd, screens, &normal, &maximized) : nullptr;
+        if (!now || now->monitor == to->monitor)
+            continue;
+        MoveHome(home, *to, mode == RESTORE_MAXIMIZED || home.maximized);
+        moved = true;
+    }
+    // The window that was used stays the one that is used.
+    if (moved && active && GetForegroundWindow() != active)
+        SetForegroundWindow(active);
+}
+
+// Called now and then with the screens and the windows of the apps.
+void KeepWindowHomes(const std::vector<ScreenNow>& screens, const std::vector<HWND>& windows,
+                     DWORD now, int mode) {
+    std::vector<std::wstring> ids;
+    for (const ScreenNow& screen : screens)
+        ids.push_back(screen.id);
+    std::sort(ids.begin(), ids.end());
+    if (ids != g_homeScreens) {
+        // Several changes in a row count from the screens before the first.
+        if (!g_homeChanged)
+            g_homeScreensBefore = g_homeScreens;
+        g_homeChanged = !g_homeScreens.empty();
+        g_homeChangedAt = now;
+        g_homeScreens = ids;
+    }
+    if (g_homeChanged) {
+        if (now - g_homeChangedAt < HOME_SETTLE_MS)
+            return;
+        g_homeChanged = false;
+        RestoreHomes(screens, mode);
+    }
+    std::erase_if(g_homes, [](const WindowHome& home) { return !IsWindow(home.hwnd); });
+    for (HWND hwnd : windows) {
+        RECT normal;
+        bool maximized;
+        const ScreenNow* screen = WindowPlace(hwnd, screens, &normal, &maximized);
+        if (!screen)
+            continue;
+        OffsetRect(&normal, -screen->rect.left, -screen->rect.top);
+        auto home = std::find_if(g_homes.begin(), g_homes.end(),
+                                 [&](const WindowHome& h) { return h.hwnd == hwnd; });
+        if (home == g_homes.end()) {
+            g_homes.push_back({hwnd, screen->id, L"", screen->rect, normal, maximized});
+            continue;
+        }
+        if (home->screen != screen->id) {
+            // Its screen is away: the window is where Windows put it, and
+            // goes back.
+            if (!std::binary_search(ids.begin(), ids.end(), home->screen))
+                continue;
+            // On another screen while its own is there: it was moved, which
+            // counts once it is seen there a second time (Windows may be
+            // moving it off a screen that is about to go).
+            if (home->seen != screen->id) {
+                home->seen = screen->id;
+                continue;
+            }
+        }
+        home->screen = screen->id;
+        home->seen.clear();
+        home->screenRect = screen->rect;
+        home->normal = normal;
+        home->maximized = maximized;
+    }
+}
+
+void ForgetWindowHomes() {
+    g_homes.clear();
+    g_homeScreens.clear();
+    g_homeScreensBefore.clear();
+    g_homeChanged = false;
+}
+
 void SendTasks(bool always) {
     HWND client = g_client;
     if (!client || !IsWindow(client))
@@ -5428,6 +6080,23 @@ void SendTasks(bool always) {
     std::vector<HWND> now;
     if (settings.taskRow)
         EnumWindows(TaskEnumProc, (LPARAM)&now);
+    // The number of the screen a window is on. A minimized window counts for
+    // the screen it comes back to.
+    std::vector<std::pair<int, HMONITOR>> screens;
+    if (settings.taskScreen)
+        screens = Screens();
+    auto screenOf = [&](HWND hwnd) -> UINT32 {
+        if (screens.size() < 2)
+            return 0;
+        WINDOWPLACEMENT placement{sizeof(placement)};
+        HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        if (IsIconic(hwnd) && GetWindowPlacement(hwnd, &placement))
+            monitor = MonitorFromRect(&placement.rcNormalPosition, MONITOR_DEFAULTTONEAREST);
+        for (size_t i = 0; i < screens.size(); i++)
+            if (screens[i].second == monitor)
+                return (UINT32)i + 1;
+        return 0;
+    };
     std::erase_if(g_taskOrder, [&](HWND hwnd) {
         return std::find(now.begin(), now.end(), hwnd) == now.end();
     });
@@ -5459,6 +6128,7 @@ void SendTasks(bool always) {
         bool active;
         WCHAR title[128];
         UINT32 pinnedKey;  // for a pinned app without a window
+        UINT32 screen;
     };
     std::vector<Task> tasks;
     size_t signature = 1469598103934665603ull;
@@ -5470,9 +6140,11 @@ void SendTasks(bool always) {
         task.hwnd = hwnd;
         task.icon = TaskIcon(hwnd);
         task.active = hwnd == active;
+        task.screen = screenOf(hwnd);
         GetWindowText(hwnd, task.title, 128);
         mix((size_t)hwnd);
         mix(task.active);
+        mix(task.screen);
         mix((size_t)task.icon);
         for (const WCHAR* c = task.title; *c; c++)
             mix(*c);
@@ -5518,6 +6190,7 @@ void SendTasks(bool always) {
         wire[i].key =
             tasks[i].pinnedKey ? tasks[i].pinnedKey : (UINT32)(ULONG_PTR)tasks[i].hwnd;
         wire[i].flags = tasks[i].pinnedKey ? ICON_PINNED : tasks[i].active ? ICON_ACTIVE : 0;
+        wire[i].flags |= tasks[i].screen << ICON_SCREEN_SHIFT;
         memcpy(wire[i].tip, tasks[i].title, sizeof(wire[i].tip));
         if (tasks[i].icon)
             RenderIcon(tasks[i].icon, wire[i].px);
@@ -5650,6 +6323,125 @@ void StopAltTimer() {
     g_altTimer = 0;
 }
 
+// The backtick key, by its place on the keyboard (left of 1), so it is the
+// same key with every layout.
+constexpr DWORD TICK_SCAN = 0x29;
+// The mark of the keys this part types itself, which its hook lets through.
+constexpr ULONG_PTR POINTER_KEY_MARK = 0x53485054;
+// Two presses of the backtick key within this time are for the next screen.
+constexpr UINT TICK_TWICE_MS = 300;
+// The backtick key while it is down, its press kept from the apps: nothing
+// came of it yet, it moved the pointer, or it was typed after all.
+enum { TICK_UP, TICK_HELD, TICK_MOVED, TICK_TYPED };
+int g_tick;
+// Runs after a single press of the key: when it ends, the key is typed.
+UINT_PTR g_tickTimer;
+// The key whose press moved the pointer: its repeats and its release go with
+// the press.
+DWORD g_pointerKeyTaken;
+
+void StopTickTimer() {
+    if (g_tickTimer)
+        KillTimer(nullptr, g_tickTimer);
+    g_tickTimer = 0;
+}
+
+// Types the backtick key that was kept back, and after it the key that came
+// before its time was over, so that the two stay in their order.
+void TypeTick(const KBDLLHOOKSTRUCT* then) {
+    INPUT in[3]{};
+    UINT n = 0;
+    for (DWORD up : {(DWORD)0, (DWORD)KEYEVENTF_KEYUP}) {
+        in[n].type = INPUT_KEYBOARD;
+        in[n].ki.wScan = TICK_SCAN;
+        in[n].ki.dwFlags = KEYEVENTF_SCANCODE | up;
+        in[n].ki.dwExtraInfo = POINTER_KEY_MARK;
+        n++;
+    }
+    if (then) {
+        in[n].type = INPUT_KEYBOARD;
+        in[n].ki.wVk = (WORD)then->vkCode;
+        in[n].ki.wScan = (WORD)then->scanCode;
+        in[n].ki.dwFlags = then->flags & LLKHF_EXTENDED ? KEYEVENTF_EXTENDEDKEY : 0;
+        in[n].ki.dwExtraInfo = POINTER_KEY_MARK;
+        n++;
+    }
+    SendInput(n, in, sizeof(INPUT));
+}
+
+// The keys that put the pointer on a screen. True: the key is not passed on.
+bool PointerKey(int keys, const KBDLLHOOKSTRUCT* info, bool down) {
+    DWORD vk = info->vkCode;
+    if (info->dwExtraInfo == POINTER_KEY_MARK)
+        return false;
+    if (g_pointerKeyTaken && vk == g_pointerKeyTaken) {
+        if (!down)
+            g_pointerKeyTaken = 0;
+        return true;
+    }
+    auto held = [](int key) { return GetAsyncKeyState(key) < 0; };
+    bool tick = info->scanCode == TICK_SCAN && !(info->flags & LLKHF_EXTENDED);
+    int screens = GetSystemMetrics(SM_CMONITORS);
+    bool digit = vk >= '1' && vk <= '9' && (int)(vk - '0') <= screens;
+    auto move = [](WPARAM screen) {
+        if (HWND proxy = g_proxy)
+            PostMessage(proxy, WM_APP_SCREEN_KEY, screen, 0);
+    };
+    if (keys == KEYS_CTRL_ALT) {
+        // The left Alt only: the right one is AltGr on many keyboards
+        // (Windows reports it as Ctrl + Alt), which types characters.
+        bool wanted = held(VK_CONTROL) && held(VK_LMENU) && !held(VK_RMENU) && !held(VK_SHIFT) &&
+                      !held(VK_LWIN) && !held(VK_RWIN);
+        if (!down || !wanted || screens < 2 || !(digit || tick))
+            return false;
+        g_pointerKeyTaken = vk;
+        move(tick ? 0 : vk - '0');
+        return true;
+    }
+    if (tick) {
+        if (g_tick != TICK_UP) {
+            // Its repeats, and its release: after a press alone, the time
+            // for a second one begins.
+            if (!down) {
+                if (g_tick == TICK_HELD)
+                    g_tickTimer = SetTimer(nullptr, 0, TICK_TWICE_MS, nullptr);
+                g_tick = TICK_UP;
+            }
+            return true;
+        }
+        // With another key held it is the app's key.
+        if (!down || screens < 2 || held(VK_CONTROL) || held(VK_SHIFT) || held(VK_MENU) ||
+            held(VK_LWIN) || held(VK_RWIN))
+            return false;
+        g_tick = TICK_HELD;
+        if (g_tickTimer) {
+            // The second press.
+            StopTickTimer();
+            g_tick = TICK_MOVED;
+            move(0);
+        }
+        return true;
+    }
+    if (!down)
+        return false;
+    if (digit && (g_tick == TICK_HELD || g_tick == TICK_MOVED)) {
+        g_tick = TICK_MOVED;
+        g_pointerKeyTaken = vk;
+        move(vk - '0');
+        return true;
+    }
+    // Another key before the backtick key came to anything: the key is typed
+    // first, as it was pressed first.
+    if (g_tick == TICK_HELD || g_tickTimer) {
+        StopTickTimer();
+        if (g_tick == TICK_HELD)
+            g_tick = TICK_TYPED;
+        TypeTick(info);
+        return true;
+    }
+    return false;
+}
+
 // This press of Alt is dealt with: it closes the Start menu, or it doesn't.
 void SettleAlt(bool close) {
     g_altSettled = true;
@@ -5695,6 +6487,12 @@ LRESULT CALLBACK KeyHookProc(int code, WPARAM wp, LPARAM lp) {
             }
         }
     }
+    int keys = settings.pointerKeys;
+    if (keys != KEYS_TICK)
+        g_tick = TICK_UP;
+    if (code == HC_ACTION && keys &&
+        PointerKey(keys, (const KBDLLHOOKSTRUCT*)lp, wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN))
+        return 1;
     if (code == HC_ACTION && settings.closeOnAlt && g_altWatch) {
         DWORD vk = ((const KBDLLHOOKSTRUCT*)lp)->vkCode;
         bool press = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
@@ -5725,6 +6523,38 @@ LRESULT CALLBACK KeyHookProc(int code, WPARAM wp, LPARAM lp) {
 // A triple click of the left button opens the Start menu, which has no button
 // to click without a taskbar. Three presses, each within the time and the
 // distance of a double click from the one before.
+// The pointer kept on its screen: a move of the mouse that would take it from
+// where it is now to another screen ends at the edge instead. True, with
+// the place at the edge: the move is not passed on.
+bool StaysOnScreen(const MSLLHOOKSTRUCT* info, POINT now, POINT* to) {
+    // Not held back: the pointer moved by a program (the keys of this mod
+    // among them), and by touch or a pen, which Windows marks this way.
+    if (info->flags & (LLMHF_INJECTED | LLMHF_LOWER_IL_INJECTED))
+        return false;
+    if ((info->dwExtraInfo & 0xFFFFFF00) == 0xFF515700)
+        return false;
+    // The screen the pointer is on, looked up again only when the move
+    // leaves it.
+    static RECT screen;
+    if (PtInRect(&screen, now) && PtInRect(&screen, info->pt))
+        return false;
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (GetSystemMetrics(SM_CMONITORS) < 2 ||
+        !GetMonitorInfo(MonitorFromPoint(now, MONITOR_DEFAULTTONEAREST), &mi))
+        return false;
+    screen = mi.rcMonitor;
+    if (PtInRect(&screen, info->pt))
+        return false;
+    // With a button held something is dragged, maybe to the other screen.
+    if (GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0 ||
+        GetAsyncKeyState(VK_MBUTTON) < 0)
+        return false;
+    to->x = std::clamp(info->pt.x, screen.left, screen.right - 1);
+    to->y = std::clamp(info->pt.y, screen.top, screen.bottom - 1);
+    return true;
+}
+
 LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
     static DWORD lastTime;
     static POINT lastPoint;
@@ -5737,6 +6567,33 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
     if (code == HC_ACTION && wp == WM_LBUTTONUP && swallowUp) {
         swallowUp = false;
         return 1;
+    }
+    if (code == HC_ACTION && wp == WM_MOUSEMOVE && settings.pointerStays) {
+        POINT now, to;
+        if (GetCursorPos(&now) && StaysOnScreen((const MSLLHOOKSTRUCT*)lp, now, &to)) {
+            // Along the edge the pointer still moves.
+            if (to.x != now.x || to.y != now.y)
+                SetCursorPos(to.x, to.y);
+            return 1;
+        }
+    }
+    // For the light on the screen with the pointer and the Start menu that
+    // opens there: the Explorer thread is told when the pointer comes to
+    // another screen.
+    if (code == HC_ACTION && wp == WM_MOUSEMOVE &&
+        (settings.pointerLight || settings.startOnPointerScreen)) {
+        static RECT screen;
+        const auto* info = (const MSLLHOOKSTRUCT*)lp;
+        if (!PtInRect(&screen, info->pt)) {
+            RECT before = screen;
+            MONITORINFO mi{};
+            mi.cbSize = sizeof(mi);
+            if (GetMonitorInfo(MonitorFromPoint(info->pt, MONITOR_DEFAULTTONEAREST), &mi))
+                screen = mi.rcMonitor;
+            if (!EqualRect(&before, &screen))
+                if (HWND proxy = g_proxy)
+                    PostMessage(proxy, WM_APP_POINTER, Signed(info->pt.x), info->pt.y);
+        }
     }
     if (code == HC_ACTION && wp == WM_LBUTTONDOWN && settings.cornerClick && !g_startVisible) {
         const auto* info = (const MSLLHOOKSTRUCT*)lp;
@@ -5787,8 +6644,8 @@ DWORD WINAPI KeyThreadProc(LPVOID) {
     PostThreadMessage(GetCurrentThreadId(), WM_TIMER, syncTimer, 0);
     // The keyboard is watched while Alt or Win+X is.
     auto syncKeys = [&] {
-        bool want = g_isShell &&
-                    (g_altWatch || settings.hideTaskbar || g_keepHidden || settings.restartOnWinQ);
+        bool want = g_isShell && (g_altWatch || settings.hideTaskbar || g_keepHidden ||
+                                  settings.restartOnWinQ || settings.pointerKeys);
         if (want && !hook) {
             g_altDown = g_altSettled = false;
             g_keyTaken = 0;
@@ -5799,11 +6656,16 @@ DWORD WINAPI KeyThreadProc(LPVOID) {
             UnhookWindowsHookEx(hook);
             hook = nullptr;
             StopAltTimer();
+            StopTickTimer();
+            g_tick = TICK_UP;
+            g_pointerKeyTaken = 0;
         }
     };
     while (GetMessage(&msg, nullptr, 0, 0) > 0) {
         if (!msg.hwnd && msg.message == WM_TIMER && msg.wParam == syncTimer) {
-            bool want = g_isShell && (settings.tripleClick != 0 || settings.cornerClick);
+            bool want = g_isShell && (settings.tripleClick != 0 || settings.cornerClick ||
+                                      settings.pointerLight || settings.startOnPointerScreen ||
+                                      settings.pointerStays);
             if (want && !mouseHook) {
                 g_swallowUp = false;
                 mouseHook =
@@ -5813,6 +6675,12 @@ DWORD WINAPI KeyThreadProc(LPVOID) {
                 mouseHook = nullptr;
             }
             syncKeys();
+            continue;
+        }
+        if (!msg.hwnd && msg.message == WM_TIMER && g_tickTimer && msg.wParam == g_tickTimer) {
+            // The backtick key was pressed once: it is typed now.
+            StopTickTimer();
+            TypeTick(nullptr);
             continue;
         }
         if (!msg.hwnd && msg.message == WM_TIMER && g_altTimer && msg.wParam == g_altTimer) {
@@ -8465,6 +9333,255 @@ void ToggleTouchKeyboard() {
 // that lists them, as with the Start menu's own power button.
 bool g_desktopPending;
 
+// The numbers of the screens, each shown on its screen for a few seconds, as
+// "Identify" in Settings does. The windows take no input and no keyboard, so
+// the Start menu stays open.
+std::vector<HWND> g_screenNumbers;
+
+// A window that only shows a picture: over the other windows, without taking
+// input or the keyboard.
+HWND CreatePictureWindow() {
+    return CreateWindowEx(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW |
+                              WS_EX_NOACTIVATE,
+                          L"Static", nullptr, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, nullptr,
+                          nullptr);
+}
+
+// The picture, a square with transparency, as the whole of such a window.
+void SetPicture(HWND hwnd, POINT at, int side, HBITMAP picture) {
+    HDC screenDc = GetDC(nullptr);
+    if (HDC dc = picture ? CreateCompatibleDC(screenDc) : nullptr) {
+        HGDIOBJ before = SelectObject(dc, picture);
+        POINT from{0, 0};
+        SIZE size{side, side};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        UpdateLayeredWindow(hwnd, screenDc, &at, &size, dc, &from, 0, &blend, ULW_ALPHA);
+        SelectObject(dc, before);
+        DeleteDC(dc);
+    }
+    ReleaseDC(nullptr, screenDc);
+}
+
+void HideScreenNumbers() {
+    if (HWND proxy = g_proxy)
+        KillTimer(proxy, TIMER_SCREENS);
+    for (HWND hwnd : g_screenNumbers)
+        DestroyWindow(hwnd);
+    g_screenNumbers.clear();
+}
+
+void ShowScreenNumbers() {
+    // A second click takes them away.
+    bool shown = !g_screenNumbers.empty();
+    HideScreenNumbers();
+    ULONG_PTR token = 0;
+    Gdiplus::GdiplusStartupInput input;
+    if (shown || Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok)
+        return;
+    auto screens = Screens();
+    for (size_t i = 0; i < screens.size(); i++) {
+        MONITORINFO info{sizeof(info)};
+        UINT dpi = 96, dpiY = 96;
+        if (!GetMonitorInfo(screens[i].second, &info))
+            continue;
+        GetDpiForMonitor(screens[i].second, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
+        // In the top right corner: the Start menu, which is over all other
+        // windows, comes from the bottom, in the middle or on the left.
+        int side = MulDiv(128, dpi, 96), margin = MulDiv(28, dpi, 96);
+        RECT box{info.rcMonitor.right - margin - side, info.rcMonitor.top + margin,
+                 info.rcMonitor.right - margin, info.rcMonitor.top + margin + side};
+        HWND hwnd = CreatePictureWindow();
+        if (!hwnd)
+            continue;
+        // A dark rounded tile with the number in white, with a light edge so
+        // it shows on a dark window, too.
+        HBITMAP picture = nullptr;
+        {
+            using namespace Gdiplus;
+            Bitmap bitmap(side, side, PixelFormat32bppPARGB);
+            Graphics g(&bitmap);
+            g.SetSmoothingMode(SmoothingModeAntiAlias);
+            g.SetTextRenderingHint(TextRenderingHintAntiAlias);
+            float edge = side / 64.f, d = side * 0.36f, last = side - edge - d;
+            GraphicsPath tile;
+            tile.AddArc(edge, edge, d, d, 180, 90);
+            tile.AddArc(last, edge, d, d, 270, 90);
+            tile.AddArc(last, last, d, d, 0, 90);
+            tile.AddArc(edge, last, d, d, 90, 90);
+            tile.CloseFigure();
+            // In the color the screen has on the icons of its windows.
+            ScreenColor color = ColorOfScreen((int)i + 1);
+            SolidBrush fill(Color(246, color.r, color.g, color.b));
+            SolidBrush ink(Color(255, color.inkR, color.inkG, color.inkB));
+            Pen rim(Color(150, color.inkR, color.inkG, color.inkB), edge);
+            g.FillPath(&fill, &tile);
+            g.DrawPath(&rim, &tile);
+            FontFamily variable(L"Segoe UI Variable Display"), plain(L"Segoe UI");
+            Font font(variable.IsAvailable() ? &variable : &plain, side * 0.62f, FontStyleBold,
+                      UnitPixel);
+            StringFormat center;
+            center.SetAlignment(StringAlignmentCenter);
+            center.SetLineAlignment(StringAlignmentCenter);
+            WCHAR text[8];
+            swprintf_s(text, L"%d", (int)i + 1);
+            g.DrawString(text, -1, &font, RectF(0, 0, (float)side, (float)side), &center, &ink);
+            bitmap.GetHBITMAP(Color(0, 0, 0, 0), &picture);
+        }
+        SetPicture(hwnd, {box.left, box.top}, side, picture);
+        if (picture)
+            DeleteObject(picture);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        g_screenNumbers.push_back(hwnd);
+    }
+    Gdiplus::GdiplusShutdown(token);
+    if (!g_screenNumbers.empty())
+        SetTimer(g_proxy, TIMER_SCREENS, 3000, nullptr);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// The light on the screen with the pointer: a small green one in the top
+// right corner, with several screens. It takes no input.
+
+HWND g_light;
+HBITMAP g_lightPicture;
+// What the picture shows, and the screen whose number it is.
+int g_lightSide, g_lightNumber, g_lightScreens;
+HMONITOR g_lightScreen;
+
+// A circle in the color of the screen, with the number of the screen in the
+// dark color that goes with it, and a thin darker edge, so that it shows on
+// a light window too.
+HBITMAP DrawLight(int side, int number) {
+    ULONG_PTR token = 0;
+    Gdiplus::GdiplusStartupInput input;
+    if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok)
+        return nullptr;
+    HBITMAP picture = nullptr;
+    {
+        using namespace Gdiplus;
+        Bitmap bitmap(side, side, PixelFormat32bppPARGB);
+        Graphics g(&bitmap);
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
+        g.SetPixelOffsetMode(PixelOffsetModeHalf);
+        float edge = side / 18.f, d = side - edge;
+        ScreenColor color = ColorOfScreen(number);
+        SolidBrush fill(Color(255, color.r, color.g, color.b));
+        g.FillEllipse(&fill, edge / 2, edge / 2, d, d);
+        Pen rim(Color(255, (BYTE)(color.r * 7 / 10), (BYTE)(color.g * 7 / 10),
+                      (BYTE)(color.b * 7 / 10)),
+                edge);
+        g.DrawEllipse(&rim, edge / 2, edge / 2, d, d);
+        if (number > 0) {
+            // The digits as a shape, put by the middle of what is drawn of
+            // them: a line of text is not centered around its digits.
+            FontFamily variable(L"Segoe UI Variable Display"), plain(L"Segoe UI");
+            WCHAR text[8];
+            swprintf_s(text, L"%d", number);
+            // A format of its own: the ready-made ones of the GDI+ header
+            // are made once and kept, and after GdiplusShutdown below the
+            // kept one is gone, which crashed Explorer at the next drawing.
+            StringFormat format;
+            GraphicsPath digits;
+            digits.AddString(text, -1, variable.IsAvailable() ? &variable : &plain,
+                             FontStyleRegular, side * 0.72f, PointF(0, 0), &format);
+            RectF box;
+            digits.GetBounds(&box);
+            Matrix toMiddle;
+            toMiddle.Translate(side / 2.f - (box.X + box.Width / 2),
+                               side / 2.f - (box.Y + box.Height / 2));
+            digits.Transform(&toMiddle);
+            SolidBrush ink(Color(255, color.inkR, color.inkG, color.inkB));
+            g.FillPath(&ink, &digits);
+        }
+        bitmap.GetHBITMAP(Color(0, 0, 0, 0), &picture);
+    }
+    Gdiplus::GdiplusShutdown(token);
+    return picture;
+}
+
+// An app that fills the whole screen, as a video or a game does (a maximized
+// window is not that, also where it has the size of the screen).
+bool AppFillsScreen(HMONITOR screen) {
+    HWND active = GetForegroundWindow();
+    DWORD pid = 0;
+    RECT rect;
+    MONITORINFO info{sizeof(info)};
+    return active && GetWindowThreadProcessId(active, &pid) && pid != GetCurrentProcessId() &&
+           !IsZoomed(active) && GetWindowRect(active, &rect) && GetMonitorInfo(screen, &info) &&
+           EqualRect(&rect, &info.rcMonitor);
+}
+
+void RemovePointerLight() {
+    if (g_light)
+        DestroyWindow(g_light);
+    if (g_lightPicture)
+        DeleteObject(g_lightPicture);
+    g_light = nullptr;
+    g_lightPicture = nullptr;
+    g_lightSide = g_lightNumber = g_lightScreens = 0;
+    g_lightScreen = nullptr;
+}
+
+// Puts the light on the screen of this point, or of the pointer.
+void UpdatePointerLight(const POINT* at) {
+    POINT point;
+    if (at)
+        point = *at;
+    else
+        GetCursorPos(&point);
+    HMONITOR screen = MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info{sizeof(info)};
+    if (!settings.pointerLight || GetSystemMetrics(SM_CMONITORS) < 2) {
+        RemovePointerLight();
+        return;
+    }
+    if (!GetMonitorInfo(screen, &info) || AppFillsScreen(screen)) {
+        if (g_light && IsWindowVisible(g_light))
+            ShowWindow(g_light, SW_HIDE);
+        return;
+    }
+    UINT dpi = 96, dpiY = 96;
+    GetDpiForMonitor(screen, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
+    int side = MulDiv(16, dpi, 96), margin = MulDiv(1, dpi, 96);
+    POINT place{info.rcMonitor.right - margin - side, info.rcMonitor.top + margin};
+    if (!g_light)
+        g_light = CreatePictureWindow();
+    if (!g_light)
+        return;
+    // The number of the screen, looked up when the pointer comes to another
+    // screen or the screens change.
+    int screenCount = GetSystemMetrics(SM_CMONITORS), number = g_lightNumber;
+    if (screen != g_lightScreen || screenCount != g_lightScreens) {
+        number = 0;
+        auto screens = Screens();
+        for (size_t i = 0; i < screens.size(); i++)
+            if (screens[i].second == screen)
+                number = (int)i + 1;
+        g_lightScreen = screen;
+        g_lightScreens = screenCount;
+    }
+    bool drawn = side != g_lightSide || number != g_lightNumber || !g_lightPicture;
+    if (drawn) {
+        if (g_lightPicture)
+            DeleteObject(g_lightPicture);
+        g_lightPicture = DrawLight(side, number);
+        g_lightSide = side;
+        g_lightNumber = number;
+    }
+    RECT now{};
+    GetWindowRect(g_light, &now);
+    bool shown = IsWindowVisible(g_light);
+    if (!drawn && shown && now.left == place.x && now.top == place.y &&
+        now.right - now.left == side)
+        return;
+    SetPicture(g_light, place, side, g_lightPicture);
+    // Over the other windows that stay on top, too.
+    SetWindowPos(g_light, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void FollowPointerScreen(const POINT* at);
+
 void DoAction(int action, int value) {
     GetCursorPos(&g_actionPoint);
     bool asks = action == ACTION_SHUTDOWN || action == ACTION_RESTART ||
@@ -8607,6 +9724,7 @@ void DoAction(int action, int value) {
             CloseStartMenu();
             break;
         case ACTION_OPEN_START:
+            FollowPointerScreen(nullptr);
             CloseStartMenu(true);
             break;
         case ACTION_WIN_X:
@@ -8640,6 +9758,13 @@ void DoAction(int action, int value) {
             break;
         case ACTION_SETTINGS:
             ShellExecute(nullptr, L"open", L"ms-settings:", nullptr, nullptr, SW_SHOWNORMAL);
+            break;
+        case ACTION_SCREEN_NUMBERS:
+            ShowScreenNumbers();
+            break;
+        case ACTION_SETTINGS_PAGE:
+            if (value > 0 && value < (int)std::size(SETTINGS_PAGES))
+                OpenUri(SETTINGS_PAGES[value].uri);
             break;
         case ACTION_TASK_MANAGER:
             // Over the Start menu, which closes as it comes forward.
@@ -8844,6 +9969,131 @@ void RaiseSearch() {
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// The Start menu on the screen with the pointer. Windows opens the Start menu
+// and the search on the main screen. Their windows are there while they are
+// closed, too, and open where they are: they are put on the screen the
+// pointer is on before they open.
+
+struct Followed {
+    HWND hwnd;
+    RECT home;  // where Windows has it
+    RECT set;   // where it was last seen or put
+};
+Followed g_startFollowed, g_searchFollowed;
+
+// The place on another screen, in the units of each screen. A window that
+// fills its screen keeps its distances to the edges. Another one keeps its
+// size, as far as the screen has room for it, and its place from the middle
+// and the bottom of the screen.
+RECT PlaceOnScreen(const RECT& home, HMONITOR target, bool fills) {
+    HMONITOR from = MonitorFromRect(&home, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO a{sizeof(a)}, b{sizeof(b)};
+    if (from == target || !GetMonitorInfo(from, &a) || !GetMonitorInfo(target, &b))
+        return home;
+    UINT fromDpi = 96, toDpi = 96, unused = 96;
+    GetDpiForMonitor(from, MDT_EFFECTIVE_DPI, &fromDpi, &unused);
+    GetDpiForMonitor(target, MDT_EFFECTIVE_DPI, &toDpi, &unused);
+    auto scaled = [&](int value) { return MulDiv(value, toDpi, fromDpi); };
+    const RECT& s = a.rcMonitor;
+    const RECT& t = b.rcMonitor;
+    RECT place;
+    if (fills) {
+        place = {t.left + scaled(home.left - s.left), t.top + scaled(home.top - s.top),
+                 t.right - scaled(s.right - home.right), t.bottom - scaled(s.bottom - home.bottom)};
+    } else {
+        int width = std::min<int>(scaled(home.right - home.left), t.right - t.left);
+        int height = std::min<int>(scaled(home.bottom - home.top), t.bottom - t.top);
+        int fromMiddle = scaled((home.left + home.right - s.left - s.right) / 2);
+        int left = std::clamp<int>((t.left + t.right - width) / 2 + fromMiddle, t.left,
+                                   t.right - width);
+        int top = std::max<int>(t.bottom - scaled(s.bottom - home.bottom) - height, t.top);
+        place = {left, top, left + width, top + height};
+    }
+    return place.right - place.left < 100 || place.bottom - place.top < 100 ? home : place;
+}
+
+// Puts a closed window on this screen, or back on its own one without a
+// screen. Says whether nothing is left to do.
+bool Follow(Followed& item, HWND hwnd, HMONITOR target, bool fills) {
+    RECT now;
+    if (!hwnd || !GetWindowRect(hwnd, &now) || now.right - now.left < 100)
+        return true;
+    HMONITOR here = MonitorFromRect(&now, MONITOR_DEFAULTTONEAREST);
+    // New, or on another screen than the one it was put on: Windows placed
+    // it, and that is its own place.
+    if (item.hwnd != hwnd || here != MonitorFromRect(&item.set, MONITOR_DEFAULTTONEAREST)) {
+        item.hwnd = hwnd;
+        item.home = now;
+    }
+    item.set = now;
+    if (!target)
+        target = MonitorFromRect(&item.home, MONITOR_DEFAULTTONEAREST);
+    // On the screen it is wanted on, it is left as it is there.
+    if (here == target)
+        return true;
+    // Not while it is open.
+    DWORD cloaked = 0;
+    if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) || !cloaked)
+        return false;
+    RECT place = PlaceOnScreen(item.home, target, fills);
+    if (!SetWindowPos(hwnd, nullptr, place.left, place.top, place.right - place.left,
+                      place.bottom - place.top, SWP_NOZORDER | SWP_NOACTIVATE))
+        return false;
+    GetWindowRect(hwnd, &item.set);
+    return true;
+}
+
+// For the screen of this point, or of the pointer. With the option off, the
+// windows go back to their own screen.
+void FollowPointerScreen(const POINT* at) {
+    bool on = settings.startOnPointerScreen && GetSystemMetrics(SM_CMONITORS) > 1;
+    if (!on && !g_startFollowed.hwnd && !g_searchFollowed.hwnd)
+        return;
+    POINT point;
+    if (at)
+        point = *at;
+    else
+        GetCursorPos(&point);
+    HMONITOR target = on ? MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) : nullptr;
+    HWND search = nullptr;
+    RECT rect;
+    while ((search = FindWindowEx(nullptr, search, L"Windows.UI.Core.CoreWindow", nullptr)) !=
+           nullptr)
+        if (IsSearchWindow(search) && GetWindowRect(search, &rect) && rect.right - rect.left >= 100)
+            break;
+    bool startDone = Follow(g_startFollowed, StartWindow(), target, true);
+    bool searchDone = Follow(g_searchFollowed, search, target, false);
+    if (!on && startDone)
+        g_startFollowed = {};
+    if (!on && searchDone)
+        g_searchFollowed = {};
+}
+
+// The pointer to the middle of the screen with this number, or of the next
+// screen after the one it is on (0), for the keys.
+void PointerToScreen(int number) {
+    auto screens = Screens();
+    if (!number) {
+        POINT at{};
+        GetCursorPos(&at);
+        HMONITOR now = MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST);
+        number = 1;
+        for (size_t i = 0; i < screens.size(); i++)
+            if (screens[i].second == now)
+                number = (int)((i + 1) % screens.size()) + 1;
+    }
+    MONITORINFO info{sizeof(info)};
+    if (number < 1 || number > (int)screens.size() ||
+        !GetMonitorInfo(screens[number - 1].second, &info))
+        return;
+    POINT middle{(info.rcMonitor.left + info.rcMonitor.right) / 2,
+                 (info.rcMonitor.top + info.rcMonitor.bottom) / 2};
+    SetCursorPos(middle.x, middle.y);
+    UpdatePointerLight(&middle);
+    FollowPointerScreen(&middle);
+}
+
 // Finds the taskbars of this process (again after Explorer made new ones, for
 // example when a monitor was connected) and keeps them hidden.
 void Tick() {
@@ -8861,6 +10111,17 @@ void Tick() {
     if (!taskbar || pid != GetCurrentProcessId())
         return;
     g_isShell = true;
+    if (int mode = settings.restoreWindows) {
+        std::vector<HWND> windows;
+        EnumWindows(TaskEnumProc, (LPARAM)&windows);
+        KeepWindowHomes(ScreensNow(), windows, GetTickCount(), mode);
+    } else if (!g_homeScreens.empty()) {
+        ForgetWindowHomes();
+    }
+    // Also after a change of the screens or the settings, and for an app that
+    // now fills the screen.
+    UpdatePointerLight(nullptr);
+    FollowPointerScreen(nullptr);
     if (taskbar != g_taskbar) {
         g_taskbar = taskbar;
         g_subclassed.clear();
@@ -8904,6 +10165,82 @@ void Tick() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Task View on one screen. Windows opens Task View on every screen, as one
+// window of Explorer per screen, made anew each time. With the setting off,
+// the ones on the screens without the pointer are hidden as they show: those
+// screens stay as they are.
+
+const WCHAR COVER_CLASS[] = L"XamlExplorerHostIslandWindow";
+HWND g_taskViewKept;
+std::vector<HWND> g_taskViewHidden;
+
+// A visible window of Explorer of that kind that covers the whole of its
+// screen. The title is read without asking the window's thread.
+bool IsScreenCover(HWND hwnd, HMONITOR* monitor, WCHAR* title, int length) {
+    WCHAR cls[48] = L"";
+    DWORD pid = 0;
+    RECT rect;
+    MONITORINFO info{sizeof(info)};
+    if (!IsWindowVisible(hwnd) || !GetClassName(hwnd, cls, 48) || lstrcmpW(cls, COVER_CLASS) ||
+        !GetWindowThreadProcessId(hwnd, &pid) || pid != GetCurrentProcessId() ||
+        !GetWindowRect(hwnd, &rect))
+        return false;
+    *monitor = MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST);
+    if (!GetMonitorInfo(*monitor, &info) || !EqualRect(&rect, &info.rcMonitor))
+        return false;
+    title[0] = 0;
+    InternalGetWindowText(hwnd, title, length);
+    return true;
+}
+
+// Windows gives the keyboard to Task View's window on the main screen: when
+// that one is hidden, the one that is left gets it.
+void MoveTaskViewKeyboard() {
+    HWND active = GetForegroundWindow();
+    if (IsWindow(g_taskViewKept) && IsWindowVisible(g_taskViewKept) &&
+        std::find(g_taskViewHidden.begin(), g_taskViewHidden.end(), active) !=
+            g_taskViewHidden.end())
+        SetForegroundWindow(g_taskViewKept);
+}
+
+void TaskViewShown(HWND shown) {
+    HMONITOR monitor;
+    WCHAR title[64], other[64];
+    if (!settings.taskViewOneScreen || GetSystemMetrics(SM_CMONITORS) < 2 ||
+        !IsScreenCover(shown, &monitor, title, 64))
+        return;
+    // Task View is told from Explorer's other windows of this kind (Alt+Tab,
+    // the snap suggestions) by having one per screen, with the same title, in
+    // any language.
+    POINT pointer;
+    GetCursorPos(&pointer);
+    HMONITOR mine = MonitorFromPoint(pointer, MONITOR_DEFAULTTONEAREST);
+    HWND kept = nullptr, hwnd = nullptr;
+    std::vector<HWND> others;
+    while ((hwnd = FindWindowEx(nullptr, hwnd, COVER_CLASS, nullptr)) != nullptr) {
+        if (!IsScreenCover(hwnd, &monitor, other, 64) || lstrcmpW(other, title))
+            continue;
+        if (monitor == mine)
+            kept = hwnd;
+        else
+            others.push_back(hwnd);
+    }
+    if (!kept || others.empty())
+        return;
+    g_taskViewKept = kept;
+    for (HWND one : others)
+        if (std::find(g_taskViewHidden.begin(), g_taskViewHidden.end(), one) ==
+            g_taskViewHidden.end())
+            g_taskViewHidden.push_back(one);
+    MoveTaskViewKeyboard();
+    // Without waiting for the windows' thread.
+    for (HWND one : others)
+        ShowWindowAsync(one, SW_HIDE);
+    // Once more in a moment, in case Windows gives the keyboard only then.
+    SetTimer(g_proxy, TIMER_TASK_VIEW, 200, nullptr);
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // The quick settings flyout: it opens above the place of the taskbar. Moved
 // down so that it keeps only its usual distance to the screen edge.
 
@@ -8916,6 +10253,11 @@ void CALLBACK FlyoutEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObje
         return;
     if (event == EVENT_OBJECT_SHOW && g_menu.kind == MENU_OF_NATIVE)
         NativeMenuShown(hwnd);
+    if (!lstrcmpW(cls, COVER_CLASS)) {
+        if (event == EVENT_OBJECT_SHOW)
+            TaskViewShown(hwnd);
+        return;
+    }
     if (!lstrcmpW(cls, L"Windows.UI.Core.CoreWindow")) {
         LowerSearch(hwnd);
         return;
@@ -9053,6 +10395,17 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
             }
             return TRUE;
+        case WM_APP_POINTER:
+            if (g_isShell) {
+                POINT at{(int)wp, (int)lp};
+                UpdatePointerLight(&at);
+                FollowPointerScreen(&at);
+            }
+            return 0;
+        case WM_APP_SCREEN_KEY:
+            if (g_isShell)
+                PointerToScreen((int)wp);
+            return 0;
         case WM_APP_CHANGED:
             // Once for all the changes of a moment.
             SetTimer(hwnd, TIMER_PUSH, 300, nullptr);
@@ -9071,6 +10424,12 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (g_desktopPending && g_taskbar)
                     PostMessage(g_taskbar, WM_COMMAND, 407, 0);
                 g_desktopPending = false;
+            } else if (wp == TIMER_SCREENS) {
+                HideScreenNumbers();
+            } else if (wp == TIMER_TASK_VIEW) {
+                KillTimer(hwnd, TIMER_TASK_VIEW);
+                MoveTaskViewKeyboard();
+                g_taskViewHidden.clear();
             } else if (wp == TIMER_KEYBOARD) {
                 ToggleTouchKeyboard();
             } else if (wp == TIMER_WIN_X) {
@@ -9165,6 +10524,11 @@ DWORD WINAPI ThreadProc(LPVOID) {
         if (IsWindow(hwnd))
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, TaskbarSubclassProc);
     g_subclassed.clear();
+    HideScreenNumbers();
+    RemovePointerLight();
+    // The Start menu and the search back on their own screen.
+    settings.startOnPointerScreen = false;
+    FollowPointerScreen(nullptr);
     HWND proxy = g_proxy;
     g_proxy = nullptr;
     g_token = 0;
@@ -9258,7 +10622,7 @@ void ApplyExplorerStart(bool off) {
     int launchTo = 0;
     std::wstring folder;
     if (!off && Wh_GetIntSetting(L"startMenuHub")) {
-        PCWSTR opens = Wh_GetStringSetting(L"explorerOpens");
+        PCWSTR opens = Wh_GetStringSetting(L"system.explorerOpens");
         if (!lstrcmpW(opens, L"home"))
             launchTo = 2;
         else if (!lstrcmpW(opens, L"thisPC"))
@@ -9266,7 +10630,7 @@ void ApplyExplorerStart(bool off) {
         else if (!lstrcmpW(opens, L"downloads"))
             launchTo = 3;
         else if (!lstrcmpW(opens, L"folder")) {
-            PCWSTR path = Wh_GetStringSetting(L"explorerFolder");
+            PCWSTR path = Wh_GetStringSetting(L"system.explorerFolder");
             WCHAR expanded[MAX_PATH] = L"";
             if (ExpandEnvironmentStrings(path, expanded, MAX_PATH) && *expanded) {
                 folder = expanded;
@@ -9327,6 +10691,35 @@ namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxc = winrt::Windows::UI::Xaml::Controls;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
 namespace wuc = winrt::Windows::UI::Core;
+
+// The handlers on the mod's own elements and timers. The Start menu can keep
+// an element for a while after it was taken out (until it draws again, which
+// it doesn't while it is closed), and lets go of the element's handlers only
+// then. After the mod was unloaded that is a call into code that is gone,
+// which crashed the Start menu. So each handler is kept here with the means
+// to take it off its element, and all are taken off before the mod goes.
+struct KeptHandler {
+    winrt::weak_ref<winrt::Windows::Foundation::IInspectable> source;
+    std::shared_ptr<void> revoker;
+};
+[[clang::no_destroy]] std::vector<KeptHandler> g_handlers;
+size_t g_handlersCheck = 256;
+
+template <typename Revoker>
+void KeepHandler(const winrt::Windows::Foundation::IInspectable& source, Revoker&& revoker) {
+    // Now and then: the ones whose element is gone are forgotten.
+    if (g_handlers.size() >= g_handlersCheck) {
+        std::erase_if(g_handlers, [](const KeptHandler& kept) { return !kept.source.get(); });
+        g_handlersCheck = std::max<size_t>(256, g_handlers.size() * 2);
+    }
+    g_handlers.push_back({winrt::make_weak(source),
+                          std::make_shared<std::decay_t<Revoker>>(std::move(revoker))});
+}
+
+void RevokeHandlers() {
+    g_handlers.clear();
+    g_handlersCheck = 256;
+}
 
 struct Icon {
     UINT32 key;
@@ -9574,7 +10967,9 @@ wuxc::FontIcon MakeGlyph(const WCHAR* glyph) {
 
 wuxc::Button MakeActionButton(int action, const WCHAR* glyph) {
     wuxc::Button button = MakeButton(MakeGlyph(glyph), ActionName(action));
-    button.Click([action](auto&&, auto&&) { ToExplorer(g_msgAction, action, 0); });
+    KeepHandler(button, button.Click(winrt::auto_revoke, [action](auto&&, auto&&) {
+        ToExplorer(g_msgAction, action, 0);
+    }));
     return button;
 }
 
@@ -9960,7 +11355,9 @@ Tile MakeTile(int action, const WCHAR* glyph, int pageAction) {
     tile.button = MakeButton(tile.glyph, nullptr);
     tile.button.Width(pageAction < 0 ? 60 : 40);
     tile.button.Height(28);
-    tile.button.Click([action](auto&&, auto&&) { ToExplorer(g_msgAction, action, 0); });
+    KeepHandler(tile.button, tile.button.Click(winrt::auto_revoke, [action](auto&&, auto&&) {
+        ToExplorer(g_msgAction, action, 0);
+    }));
     wuxc::StackPanel parts;
     parts.Orientation(wuxc::Orientation::Horizontal);
     parts.Children().Append(tile.button);
@@ -9970,7 +11367,9 @@ Tile MakeTile(int action, const WCHAR* glyph, int pageAction) {
         wuxc::Button more = MakeButton(tile.arrow, nullptr);
         more.Width(20);
         more.Height(28);
-        more.Click([pageAction](auto&&, auto&&) { ToExplorer(g_msgAction, pageAction, 0); });
+        KeepHandler(more, more.Click(winrt::auto_revoke, [pageAction](auto&&, auto&&) {
+            ToExplorer(g_msgAction, pageAction, 0);
+        }));
         parts.Children().Append(more);
     }
     tile.back = wuxc::Border();
@@ -10040,14 +11439,15 @@ wuxc::Slider MakeSlider(int action) {
     slider.Maximum(100);
     slider.StepFrequency(1);
     slider.VerticalAlignment(wux::VerticalAlignment::Center);
-    slider.ValueChanged([action](auto&&, wuxc::Primitives::RangeBaseValueChangedEventArgs const& e) {
+    KeepHandler(slider, slider.ValueChanged(winrt::auto_revoke,
+                [action](auto&&, wuxc::Primitives::RangeBaseValueChangedEventArgs const& e) {
         if (g_updatingQuick)
             return;
         g_sliderMoved = GetTickCount();
         Guarded(L"a slider", [&] {
             ToExplorer(g_msgAction, action, (LPARAM)(int)(e.NewValue() + 0.5));
         });
-    });
+    }));
     return slider;
 }
 
@@ -10181,7 +11581,9 @@ wux::FrameworkElement BuildQuick() {
     mute.Width(26);
     mute.Height(26);
     mute.Margin({0, 0, 4, 0});
-    mute.Click([](auto&&, auto&&) { ToExplorer(g_msgAction, ACTION_TOGGLE_MUTE, 0); });
+    KeepHandler(mute, mute.Click(winrt::auto_revoke, [](auto&&, auto&&) {
+        ToExplorer(g_msgAction, ACTION_TOGGLE_MUTE, 0);
+    }));
     g_volumeSlider = MakeSlider(ACTION_SET_VOLUME);
     g_volumeRow = MakeSliderRow(mute, g_volumeSlider, nullptr);
 
@@ -10195,7 +11597,9 @@ wux::FrameworkElement BuildQuick() {
         button.Height(26);
         button.Margin({4, 0, 0, 0});
         button.VerticalAlignment(wux::VerticalAlignment::Center);
-        button.Click([action](auto&&, auto&&) { ToExplorer(g_msgAction, action, 0); });
+        KeepHandler(button, button.Click(winrt::auto_revoke, [action](auto&&, auto&&) {
+            ToExplorer(g_msgAction, action, 0);
+        }));
         return button;
     };
     wuxc::Button gear = side(L"\uE713", ACTION_SETTINGS);
@@ -10323,22 +11727,24 @@ wux::FrameworkElement MakeIconButton(const Icon& icon) {
     SetIconBackdrop(back, icon);
     UINT32 key = icon.key;
     // Explorer takes a second click soon after the first as a double click.
-    button.Click([key](auto&&, auto&&) { ToExplorer(g_msgClick, key, CLICK_LEFT); });
-    button.RightTapped(
+    KeepHandler(button, button.Click(winrt::auto_revoke, [key](auto&&, auto&&) {
+        ToExplorer(g_msgClick, key, CLICK_LEFT);
+    }));
+    KeepHandler(button, button.RightTapped(winrt::auto_revoke,
         [key](wf::IInspectable const& sender, wux::Input::RightTappedRoutedEventArgs const& e) {
             Guarded(L"a right click", [&] {
                 e.Handled(true);
                 SendRightClick(key, CLICK_RIGHT, sender.try_as<wux::FrameworkElement>());
             });
-        });
+        }));
     // Without this the Start menu shows its own menu ("Start settings").
-    button.ContextRequested(
+    KeepHandler(button, button.ContextRequested(winrt::auto_revoke,
         [key](wf::IInspectable const& sender, wux::Input::ContextRequestedEventArgs const& e) {
             Guarded(L"a right click", [&] {
                 e.Handled(true);
                 SendRightClick(key, CLICK_RIGHT, sender.try_as<wux::FrameworkElement>());
             });
-        });
+        }));
     return back;
 }
 
@@ -10446,9 +11852,10 @@ void ApplyTray(wux::FrameworkElement content) {
         wuxc::Border tray;
         tray.Child(columns);
         // The Start menu's own menu isn't for this part.
-        tray.ContextRequested([](auto&&, wux::Input::ContextRequestedEventArgs const& e) {
+        KeepHandler(tray, tray.ContextRequested(winrt::auto_revoke,
+                    [](auto&&, wux::Input::ContextRequestedEventArgs const& e) {
             e.Handled(true);
-        });
+        }));
         tray.VerticalAlignment(wux::VerticalAlignment::Bottom);
         tray.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
         tray.Padding({20, 8, 20, 10});
@@ -10487,7 +11894,10 @@ void ApplyTray(wux::FrameworkElement content) {
 [[clang::no_destroy]] std::vector<winrt::weak_ref<wux::UIElement>> g_hiddenTitles;
 double g_headerInset;
 int64_t g_showAllToken;
-bool g_showAllWasVisible, g_headerHasClock, g_headerHasTaskManager;
+bool g_showAllWasVisible, g_headerHasClock, g_headerHasTaskManager, g_headerHasScreens;
+int g_headerPages[3], g_headerDesktopIcon;
+// The button for the screens' numbers: there with more than one screen.
+[[clang::no_destroy]] wuxc::Button g_screensButton{nullptr};
 std::vector<Icon> g_tasks;
 [[clang::no_destroy]] wuxc::TextBlock g_dateText{nullptr};
 [[clang::no_destroy]] wuxc::FontIcon g_batteryGlyph{nullptr};
@@ -10522,7 +11932,17 @@ wuxc::Border MakeRule() {
     return rule;
 }
 
+void UpdateScreensButton() {
+    if (!g_screensButton)
+        return;
+    auto visibility = GetSystemMetrics(SM_CMONITORS) > 1 ? wux::Visibility::Visible
+                                                         : wux::Visibility::Collapsed;
+    if (g_screensButton.Visibility() != visibility)
+        g_screensButton.Visibility(visibility);
+}
+
 void UpdateClock() {
+    UpdateScreensButton();
     if (!g_clock)
         return;
     WCHAR time[64] = L"", date[64] = L"";
@@ -10598,6 +12018,35 @@ wuxc::Button MakeTaskButton(const Icon& task) {
     content.Height(36);
     content.Children().Append(picture);
     content.Children().Append(line);
+    // With several screens: the number of the window's screen, in the top
+    // right corner: a square with round corners in the color of the screen,
+    // with the number in a dark color of the same kind.
+    if (UINT32 screen = task.flags >> ICON_SCREEN_SHIFT) {
+        ScreenColor color = ColorOfScreen((int)screen);
+        wuxc::TextBlock number;
+        number.Text(std::to_wstring(screen));
+        number.FontSize(11);
+        // 600: semibold.
+        number.FontWeight(winrt::Windows::UI::Text::FontWeight{600});
+        number.Foreground(Argb(255, color.inkR, color.inkG, color.inkB));
+        // The line is as high as the digits and as wide as what is drawn of
+        // them, so the number is in the middle of the square, not the line.
+        number.TextLineBounds(wux::TextLineBounds::Tight);
+        number.OpticalMarginAlignment(wux::OpticalMarginAlignment::TrimSideBearings);
+        number.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        number.VerticalAlignment(wux::VerticalAlignment::Center);
+        wuxc::Border badge;
+        badge.Width(16);
+        badge.Height(16);
+        badge.CornerRadius({4, 4, 4, 4});
+        badge.Background(Argb(255, color.r, color.g, color.b));
+        badge.HorizontalAlignment(wux::HorizontalAlignment::Right);
+        badge.VerticalAlignment(wux::VerticalAlignment::Top);
+        badge.Margin({0, -2, -3, 0});
+        badge.IsHitTestVisible(false);
+        badge.Child(number);
+        content.Children().Append(badge);
+    }
 
     wuxc::Button button = MakeButton(content, task.tip.c_str());
     button.Width(36);
@@ -10605,23 +12054,25 @@ wuxc::Button MakeTaskButton(const Icon& task) {
     // A cell of the size of a cell of the pinned apps.
     button.Margin({2, 2, 2, 2});
     UINT32 key = task.key;
-    button.Click([key](auto&&, auto&&) { ToExplorer(g_msgClick, key, CLICK_TASK); });
+    KeepHandler(button, button.Click(winrt::auto_revoke, [key](auto&&, auto&&) {
+        ToExplorer(g_msgClick, key, CLICK_TASK);
+    }));
     // The menu of the window, as its taskbar button has one, in place of the
     // Start menu's own menu. Explorer puts it together.
-    button.RightTapped(
+    KeepHandler(button, button.RightTapped(winrt::auto_revoke,
         [key](wf::IInspectable const& sender, wux::Input::RightTappedRoutedEventArgs const& e) {
             Guarded(L"a right click", [&] {
                 e.Handled(true);
                 SendRightClick(key, CLICK_TASK_MENU, sender.try_as<wux::FrameworkElement>());
             });
-        });
-    button.ContextRequested(
+        }));
+    KeepHandler(button, button.ContextRequested(winrt::auto_revoke,
         [key](wf::IInspectable const& sender, wux::Input::ContextRequestedEventArgs const& e) {
             Guarded(L"a right click", [&] {
                 e.Handled(true);
                 SendRightClick(key, CLICK_TASK_MENU, sender.try_as<wux::FrameworkElement>());
             });
-        });
+        }));
     return button;
 }
 
@@ -10730,6 +12181,7 @@ void RemoveClock() {
     g_dateText = nullptr;
     g_batteryText = nullptr;
     g_batteryGlyph = nullptr;
+    g_screensButton = nullptr;
     g_headerLine = nullptr;
     g_headerRule = nullptr;
     g_taskRule = nullptr;
@@ -10770,7 +12222,12 @@ void ApplyClock(wux::FrameworkElement content) {
     bool on = (settings.showClock || settings.taskRow) && !g_unloading;
     if (g_header && (!on || !wuxm::VisualTreeHelper::GetParent(g_header) ||
                      g_headerHasClock != settings.showClock ||
-                     g_headerHasTaskManager != settings.taskManagerButton))
+                     g_headerHasTaskManager != settings.taskManagerButton ||
+                     g_headerHasScreens != settings.screenNumbersButton ||
+                     g_headerPages[0] != settings.pageButtons[0] ||
+                     g_headerPages[1] != settings.pageButtons[1] ||
+                     g_headerPages[2] != settings.pageButtons[2] ||
+                     g_headerDesktopIcon != settings.desktopIcon))
         RemoveClock();
     if (!on || g_header)
         return;
@@ -10783,6 +12240,10 @@ void ApplyClock(wux::FrameworkElement content) {
     g_headerInset = 0;
     g_headerHasClock = settings.showClock;
     g_headerHasTaskManager = settings.taskManagerButton;
+    g_headerHasScreens = settings.screenNumbersButton;
+    for (int i = 0; i < 3; i++)
+        g_headerPages[i] = settings.pageButtons[i];
+    g_headerDesktopIcon = settings.desktopIcon;
 
     wuxc::StackPanel header;
     // Across the whole line, whatever columns it has.
@@ -10834,20 +12295,43 @@ void ApplyClock(wux::FrameworkElement content) {
         g_batteryGlyph.IsHitTestVisible(false);
         g_batteryText = text(12, 0.85);
         // Small icon buttons before the battery, without tooltips: Task
-        // Manager, and all windows away, like Win+D.
-        auto smallButton = [](const WCHAR* glyph, int action) {
+        // Manager, pages of Settings, and all windows away, like Win+D.
+        auto smallButton = [](const WCHAR* glyph, int action, int value = 0) {
             wuxc::FontIcon icon = MakeGlyph(glyph);
             icon.FontSize(14);
             wuxc::Button button = MakeButton(icon, nullptr);
             button.Width(28);
             button.Height(24);
             button.VerticalAlignment(wux::VerticalAlignment::Center);
-            button.Click([action](auto&&, auto&&) { ToExplorer(g_msgAction, action, 0); });
+            KeepHandler(button, button.Click(winrt::auto_revoke,
+                [action, value](auto&&, auto&&) { ToExplorer(g_msgAction, action, value); }));
             return button;
         };
+        if (settings.screenNumbersButton) {
+            // A screen with a number in it.
+            g_screensButton = smallButton(L"\uE7F4", ACTION_SCREEN_NUMBERS);
+            wuxc::TextBlock one = text(8, 1);
+            one.Text(L"1");
+            one.FontWeight(winrt::Windows::UI::Text::FontWeight{700});
+            one.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            one.VerticalAlignment(wux::VerticalAlignment::Center);
+            one.Margin({0, -3, 0, 0});
+            one.IsHitTestVisible(false);
+            wuxc::Grid picture;
+            picture.Children().Append(g_screensButton.Content().as<wux::UIElement>());
+            picture.Children().Append(one);
+            g_screensButton.Content(picture);
+            right.Children().Append(g_screensButton);
+            UpdateScreensButton();
+        }
         if (settings.taskManagerButton)
             right.Children().Append(smallButton(L"\uE9D9", ACTION_TASK_MANAGER));
-        wuxc::Button desktop = smallButton(L"\uE7F4", ACTION_SHOW_DESKTOP);
+        for (int page : g_headerPages)
+            if (page)
+                right.Children().Append(
+                    smallButton(SETTINGS_PAGES[page].glyph, ACTION_SETTINGS_PAGE, page));
+        wuxc::Button desktop =
+            smallButton(DESKTOP_ICONS[g_headerDesktopIcon].glyph, ACTION_SHOW_DESKTOP);
         desktop.Margin({0, 0, 6, 0});
         right.Children().Append(desktop);
         g_batteryGlyph.VerticalAlignment(wux::VerticalAlignment::Center);
@@ -10872,21 +12356,21 @@ void ApplyClock(wux::FrameworkElement content) {
     g_header = header;
     g_taskItems = tasks;
     AlignHeader();
-    header.SizeChanged([](auto&&, auto&&) {
+    KeepHandler(header, header.SizeChanged(winrt::auto_revoke, [](auto&&, auto&&) {
         if (!g_unloading)
             Guarded(L"the header's layout", [] { HeaderResized(); });
-    });
+    }));
     FillTasks();
     UpdateClock();
     UpdateBattery();
     g_clockTimer = wux::DispatcherTimer();
     g_clockTimer.Interval(std::chrono::seconds(1));
-    g_clockTimer.Tick([](auto&&, auto&&) {
+    KeepHandler(g_clockTimer, g_clockTimer.Tick(winrt::auto_revoke, [](auto&&, auto&&) {
         Guarded(L"the clock", [] {
             UpdateClock();
             UpdateBattery();
         });
-    });
+    }));
     g_clockTimer.Start();
 }
 
@@ -11508,12 +12992,12 @@ void ApplyWithRetry() {
     if (!g_retryTimer) {
         g_retryTimer = wux::DispatcherTimer();
         g_retryTimer.Interval(std::chrono::milliseconds(250));
-        g_retryTimer.Tick([](auto&&, auto&&) {
+        KeepHandler(g_retryTimer, g_retryTimer.Tick(winrt::auto_revoke, [](auto&&, auto&&) {
             Guarded(L"applying again", [] {
                 if (g_unloading || Apply() || ++g_retries >= 12)
                     g_retryTimer.Stop();
             });
-        });
+        }));
     }
     g_retries = 0;
     g_retryTimer.Start();
@@ -11830,6 +13314,7 @@ void Uninit() {
         g_visibleToken = {};
         g_activatedToken = {};
     });
+    step(L"handlers", [] { RevokeHandlers(); });
     step(L"tray", [] { RemoveTray(); });
     step(L"power buttons", [] { RemovePower(); });
     step(L"header", [] { RemoveClock(); });
@@ -11863,6 +13348,7 @@ void Uninit() {
         g_volumeRow = nullptr;
         g_volumeGlyph = nullptr;
         g_batteryText = nullptr;
+        g_screensButton = nullptr;
         g_header = nullptr;
         g_taskItems = nullptr;
         g_tileGrid = nullptr;
@@ -12042,7 +13528,7 @@ void ModUninit() {
     // The last of it returns from the mod's code once the UI thread takes
     // the next message.
     if (hwnd && IsWindow(hwnd))
-        CallOnWindowThread(hwnd, [] {});
+        CallOnWindowThread(hwnd, [] { RevokeHandlers(); });
 }
 
 void SettingsChanged() {
