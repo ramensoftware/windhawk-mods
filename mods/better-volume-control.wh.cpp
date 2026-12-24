@@ -49,7 +49,7 @@ Some key combinations may not trigger if reserved by Windows or keyboard softwar
 ## Related Mods
 **Better Volume Control** is primarily designed around multi-device workflows—cycling playback devices via global hotkeys and showing the active device directly on the native Windows 11 volume flyout. Custom volume step, mute, and hold-repeat volume hotkeys are included as convenient extras so users can handle all basic audio controls in one mod without installing other mods or utilities.
 
-- **Volume Key Step** covers only the custom media key step. In this mod, it is including as a supporting option for completeness.
+- **Volume Key Step** covers only the custom media key step. In this mod, it is included as a supporting option for completeness.
 - **Volume Hotkeys & Audio Router** is a comprehensive tool mod built around per-application audio routing outside `explorer.exe`. **Better Volume Control** provides convenient multi-device control integrated directly into `explorer.exe`.
 - Switchers (**AudioSwap**, **Audio Output Device Switcher**, **Taskbar audio device switcher**, **Taskbar Audio Flipper**) do not support global hotkeys for cycling the active output device.
 
@@ -768,44 +768,48 @@ namespace {
         return hr;
     }
 
+    std::atomic<bool> g_xamlHooked{false};
 
+    bool HookXamlSymbols(HMODULE module) {
+        // Windows.UI.Xaml.dll
+        WindhawkUtils::SYMBOL_HOOK hooks[] = {
+            {
+                {
+                    LR"(public: virtual long __cdecl DirectUI::Slider::OnApplyTemplate(void))",
+                    LR"(protected: virtual long __cdecl DirectUI::Slider::OnApplyTemplate(void))",
+                },
+                &Slider_OnApplyTemplate_Orig,
+                Slider_OnApplyTemplate_Hook,
+                false,
+            },
+        };
+        if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+            Wh_Log(L"HookSymbols failed for Slider::OnApplyTemplate");
+            return false;
+        }
+        return true;
+    }
 
+    using LoadLibraryExW_t = decltype(&LoadLibraryExW);
+    LoadLibraryExW_t LoadLibraryExW_Original = nullptr;
 
+    HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
+        HMODULE module = LoadLibraryExW_Original(name, file, flags);
+        if (module && !g_xamlHooked.load() && !g_stopping.load() &&
+            module == GetModuleHandleW(L"Windows.UI.Xaml.dll") &&
+            !g_xamlHooked.exchange(true)) {
+            if (HookXamlSymbols(module)) {
+                Wh_ApplyHookOperations();
+            }
+        }
+        return module;
+    }
 
     void TapWorkerMain() {
         HRESULT hrCom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
         auto* watcher = new DeviceWatcher();
         watcher->Start();
-
-        HMODULE xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-        for (int i = 0; i < 40 && !xamlMod && !g_stopping.load(); ++i) {
-            Sleep(250);
-            xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-        }
-
-        if (xamlMod && !g_stopping.load()) {
-            // Windows.UI.Xaml.dll
-            WindhawkUtils::SYMBOL_HOOK hooks[] = {
-                {
-                    {
-                        LR"(public: virtual long __cdecl DirectUI::Slider::OnApplyTemplate(void))",
-                        LR"(protected: virtual long __cdecl DirectUI::Slider::OnApplyTemplate(void))",
-                    },
-                    &Slider_OnApplyTemplate_Orig,
-                    Slider_OnApplyTemplate_Hook,
-                    false,
-                },
-            };
-            if (WindhawkUtils::HookSymbols(xamlMod, hooks, ARRAYSIZE(hooks))) {
-                Wh_ApplyHookOperations();
-            } else {
-                Wh_Log(L"HookSymbols failed for Slider::OnApplyTemplate");
-            }
-        }
-
-
-
 
         while (!g_stopping.load()) {
             if (g_deviceRefreshNeeded.exchange(false)) {
@@ -1421,14 +1425,29 @@ namespace {
 
 BOOL Wh_ModInit() {
     g_stopping = false;
+    g_xamlHooked = false;
     g_deviceRefreshNeeded = true;
     LoadSettings();
     ReloadDeviceFiltersCache();
     ReloadDeviceAliasesCache();
 
+    if (HMODULE xaml = GetModuleHandleW(L"Windows.UI.Xaml.dll")) {
+        g_xamlHooked = true;
+        HookXamlSymbols(xaml);
+    } else if (HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll")) {
+        auto pLoadLibraryExW = reinterpret_cast<LoadLibraryExW_t>(
+            GetProcAddress(kernelBase, "LoadLibraryExW"));
+        if (pLoadLibraryExW) {
+            WindhawkUtils::SetFunctionHook(
+                reinterpret_cast<void*>(pLoadLibraryExW),
+                reinterpret_cast<void*>(LoadLibraryExW_Hook),
+                reinterpret_cast<void**>(&LoadLibraryExW_Original));
+        }
+    }
+
     g_actionThreadReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_hotkeyThreadReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    
+
     g_tapThread.emplace(TapWorkerMain);
     g_actionThread.emplace(ActionWorkerMain);
     g_hotkeyThread.emplace(HotkeyWorkerMain);
@@ -1445,6 +1464,19 @@ BOOL Wh_ModInit() {
     }
     return TRUE;
 }
+
+void Wh_ModAfterInit() {
+    if (!g_xamlHooked.load()) {
+        if (HMODULE xaml = GetModuleHandleW(L"Windows.UI.Xaml.dll")) {
+            if (!g_xamlHooked.exchange(true)) {
+                if (HookXamlSymbols(xaml)) {
+                    Wh_ApplyHookOperations();
+                }
+            }
+        }
+    }
+}
+
 
 void Wh_ModUninit() {
     g_stopping = true;
