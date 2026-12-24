@@ -8,7 +8,7 @@
 // @github          https://github.com/wasixgamer
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions-DWIN32_LEAN_AND_MEAN -lwtsapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -ldwmapi -ladvapi32 -luser32 -lshcore -lcomctl32 -lpdh -lpsapi -ldxgi -lwinhttp -ld2d1 -lshlwapi -luxtheme
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lwtsapi32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -ldwmapi -ladvapi32 -luser32 -lshcore -lcomctl32 -lpdh -lpsapi -ldxgi -lwinhttp -ld2d1 -lshlwapi -luxtheme
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -77661,7 +77661,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                 wuxc::StackPanel content;
                 content.Orientation(wuxc::Orientation::Horizontal);
                 content.Spacing(4);
-                content.VerticalAlignment(VerticalAlignment::Center);
+                content.VerticalAlignment(VerticalAlignment::Stretch);
                 content.HorizontalAlignment(HorizontalAlignment::Center);
 
                 // Exact original default resource glyph/vector icon sizes (no circular ring wrapper).
@@ -77682,19 +77682,13 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                     content.Children().Append(icon);
                 }
 
-                // 2-row Grid slot guarantees percentage text is dead-center over the full bar width.
+                // Single-cell overlay Grid: text stays vertically centered on the exact TopBar midline
+                // (matching Weather "8°C" and all other buttons), while the bar sits along the bottom edge.
                 wuxc::Grid metricSlot;
-                metricSlot.RowSpacing(2);
-                metricSlot.VerticalAlignment(VerticalAlignment::Center);
+                metricSlot.VerticalAlignment(VerticalAlignment::Stretch);
                 metricSlot.HorizontalAlignment(HorizontalAlignment::Center);
-                wuxc::RowDefinition mr0, mr1;
-                mr0.Height(GridLength{ 0, GridUnitType::Auto });
-                mr1.Height(GridLength{ 0, GridUnitType::Auto });
-                metricSlot.RowDefinitions().Append(mr0);
-                metricSlot.RowDefinitions().Append(mr1);
 
                 auto text = MakeText(nullptr, L"0%", 12);
-                text.TextLineBounds(winrt::Windows::UI::Xaml::TextLineBounds::Tight);
                 text.TextAlignment(TextAlignment::Center);
                 text.HorizontalAlignment(HorizontalAlignment::Center);
                 text.VerticalAlignment(VerticalAlignment::Center);
@@ -77713,7 +77707,6 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                     if (estW > 0.0) metricSlot.MinWidth(estW);
                 } catch (...) {}
 
-                wuxc::Grid::SetRow(text, 0);
                 metricSlot.Children().Append(text);
 
                 const bool isLtB = IsTopBarLightMode();
@@ -77728,8 +77721,8 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                 track.CornerRadius(CornerRadius{ 1.5, 1.5, 1.5, 1.5 });
                 track.Background(isLtB ? MakeBrush(0x22, 0x00, 0x00, 0x00) : MakeBrush(0x2E, 0xFF, 0xFF, 0xFF));
                 track.HorizontalAlignment(HorizontalAlignment::Stretch);
-                track.VerticalAlignment(VerticalAlignment::Center);
-                track.Margin(Thickness{ 0, 0, 0, 0 });
+                track.VerticalAlignment(VerticalAlignment::Bottom);
+                track.Margin(Thickness{ 0, 0, 0, 3 });
                 track.Visibility(g_settings.showResourceRings ? Visibility::Visible : Visibility::Collapsed);
                 track.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
 
@@ -77747,7 +77740,6 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                 track.Child(fill);
                 if (trackOut) *trackOut = track;
                 if (fillOut) *fillOut = fill;
-                wuxc::Grid::SetRow(track, 1);
                 metricSlot.Children().Append(track);
 
                 content.Children().Append(metricSlot);
