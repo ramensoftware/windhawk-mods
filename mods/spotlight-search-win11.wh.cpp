@@ -48,8 +48,8 @@ Slims the search bar down to a single row:
 
 - **Top-center positioning:** Centers Search horizontally with configurable
   **Top margin** and **Horizontal shift** so results expand downward. *(If you
-  already position Search with Shell Flyout Positions, disable Search
-  positioning in one of the two mods so they don't compete.)*
+  also use Shell Flyout Positions, leave its "New search experience" setting at
+  Windows default so the two mods don't compete.)*
 - **Search bar on top, results below:** Reverses the internal layout order so
   the input bar sits above the results list.
 - **Remove Bing & empty-query recommendations:** Strips "Search with Bing" web
