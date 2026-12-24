@@ -32,7 +32,7 @@ Native Windows 11 Search look and height, anchored at the top-center of the
 screen with the search box on top, results expanding downward, and Bing /
 empty-query recommendations removed.
 
-![Spotlight Normal](https://i.imgur.com/6tWbEDO_d.webp?maxwidth=760&fidelity=grand)
+![Spotlight Normal](https://i.imgur.com/6tWbEDO.png)
 
 ### 2. Spotlight Compact
 Slims the search bar down to a single row:
@@ -42,7 +42,7 @@ Slims the search bar down to a single row:
 - Automatically raises the bar slightly so it aligns cleanly where the Normal
   bar sits.
 
-![Spotlight Compact](https://i.imgur.com/eFiSU8Q_d.webp?maxwidth=760&fidelity=grand)
+![Spotlight Compact](https://i.imgur.com/eFiSU8Q.png)
 
 ## Features & Settings
 
