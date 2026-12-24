@@ -39,20 +39,14 @@ to a split, and Alt+Tab shows a split as one item. All of it uses the same
 detection of split windows, and each feature can be turned off in the settings.
 
 ## Split layouts
-Drag a window to the top center of the screen. A layouts bar appears with four
-layouts: top/bottom halves, left/right halves, half + two quarters and four
-quarters. The top half is lightly highlighted as a hint.
-Hover a zone to select it: a preview shows the area the window will be
-stretched to, and releasing the mouse places the window there. Releasing it
-without a selected zone leaves the window where it was dropped.
+Drag a window to a screen edge or corner: the left or right edge selects the
+left or right half, the top or bottom edge the top or bottom half, and a corner
+the matching quarter. A preview shows the area the window will be stretched
+to, and releasing the mouse places the window there.
 
-Moving a window to a screen edge or corner also opens the bar and selects the
-matching zone: the left or right edge selects the left or right half, the top or
-bottom edge the top or bottom half, and a corner the matching quarter.
-
-With "Show the bar with the four layouts" turned off, the bar is never shown.
-The edges and corners of the screen still place a window in its half or
-quarter, with the preview, and everything else works as before.
+The setting "Split layouts" is the switch for all of this part: turned off,
+nothing here is done (no placing at the edges, no offer of windows, no
+resizing, gluing or scrolling together), and windows snap as Windows has it.
 
 After the first window is placed, the next empty zone of the same layout shows
 your other open windows. Click one to place it there. The X on a window closes
@@ -69,19 +63,39 @@ With several monitors, the windows of all monitors are offered, and a window
 chosen from another monitor is moved to the zone. With "Split layouts: offer
 only the windows of the same monitor" enabled, only the windows that are on the monitor of the
 layout are offered; minimized windows count for the monitor they are restored
-to.
+to. When the offered windows are on more than one screen, each has the number
+of its screen before its title, in the color of that screen, and a line of
+that color along its top (the setting "Show the number of its screen on each
+open window" turns this off).
 
-With "Turn off Windows edge snapping while dragging" enabled, Windows doesn't
-maximize or snap windows dragged to the screen edges, and doesn't show its gray
-previews. The mod turns this off for the current session only, with
+While "Split layouts" is on, Windows doesn't maximize or snap windows dragged
+to the screen edges, and doesn't show its gray previews. The mod turns this
+off for the current session only, with
 `SystemParametersInfo(SPI_SETDOCKMOVING)` without saving it, and turns it back
-on when the setting is turned off or the mod is disabled. Nothing is written to
-the registry.
+on when "Split layouts" is turned off or the mod is disabled. Nothing is
+written to the registry.
 
-The built-in Windows snap layouts bar appears in the same place when a window
-is dragged to the top of the screen. To use only this mod's bar, turn off "Show
-snap layouts when I drag a window to the top of my screen" in Settings > System
-> Multitasking > Snap windows. The mod doesn't change this Windows setting.
+The built-in Windows snap layouts bar still appears when a window is dragged
+to the top of the screen. To hide it, turn off "Show snap layouts when I drag
+a window to the top of my screen" in Settings > System > Multitasking > Snap
+windows. The mod doesn't change this Windows setting.
+
+## Dragging a window as its icon
+While a window is dragged by its title bar with the mouse, the window itself
+isn't drawn: its icon, four times the size of the mouse pointer, follows the
+pointer in its place, and the window is shown again where it is let go. A
+window that is drawn anew for every step of the mouse is what makes dragging
+slow on a screen that is sent over a network, or on a computer that saves
+energy. The window still moves underneath, so the screen edges, the previews
+and gluing work as before, and Esc puts it back.
+
+Let go on another screen than the one it was on, the window is maximized
+there at once, unless it was placed in a zone or can't be maximized.
+
+For the time of the drag the window is made transparent (the layered window
+style), and it is put back as it was at the end. A window of a program that
+runs as administrator, or one that draws its own transparency, is dragged as
+usual. The setting "Drag windows as their icon" turns all of this off.
 
 ## Resizing split windows together
 Drag the border between the windows of a split arrangement, and the windows on
@@ -163,7 +177,7 @@ restored to. When the setting is off, all windows are listed.
   Store app whose own process can't be told apart is never ended.
   **Esc** cancels and leaves all windows as they are.
 
-The bar, the previews and the Alt+Tab view appear instantly, without animations.
+The previews and the Alt+Tab view appear instantly, without animations.
 Dragging feedback and the thumbstick are drawn once per screen refresh, in sync
 with the vertical blank of the monitor in use, whatever its refresh rate (for
 example 60, 144 or 240 Hz).
@@ -502,18 +516,21 @@ that is pressed with it. With Ctrl, Shift, Alt or the Windows key it is the
 app's key, as it is with one screen. A setting turns the keys off.
 
 Enter held with a number key sends the window in use to the screen with that
-number, maximized there. Enter alone still is Enter: it is typed when the key
-is let go, or right before another key that is pressed with it, and when it
-is held down it repeats as usual. With Ctrl, Shift, Alt or the Windows key it
-is not touched, and keys typed by programs don't count. A setting turns this
-off.
+number, maximized there. The window is there at once: for the moment of the
+move, the animation Windows has for maximizing a window is left out. Enter
+alone still is Enter: it is typed when the key is let go, or right before
+another key that is pressed with it, and when it is held down it repeats as
+usual. With Ctrl, Shift, Alt or the Windows key it is not touched, and keys
+typed by programs don't count. A setting turns this off.
 
 With the setting "Keep the mouse pointer on its screen" (off by default), the
 pointer stops at the edges of its screen when the mouse is moved, and does not
 slip to the screen next to it. The keys above take it to another screen; a
 move with a mouse button held passes the edge as before, so windows and files
 can still be dragged across. Touch, a pen and programs that move the pointer
-themselves are not held back.
+themselves are not held back. The setting has a second way of being on, in
+which the pointer also passes the edge while Alt is held; the Alt that let it
+pass doesn't open the menu of the window in use when it is let go.
 
 ## Windows back on their screen
 When a screen is disconnected (its cable, or the connection of a wireless or
@@ -616,15 +633,11 @@ restarted. An app that doesn't answer it shows up after it is restarted.
 /*
 - splitLayouts: true
   $name: Split layouts
-  $description: Show the layouts bar when a window is dragged to the top or the screen edges.
+  $description: >-
+    A window dragged to a screen edge or corner is placed in that half or
+    quarter, in place of the snapping of Windows, and the options below apply.
+    Turned off, all of them are off and windows snap as Windows has it.
 - split:
-  - layoutsBar: true
-    $name: Show the bar with the four layouts
-    $description: >-
-      The bar that appears at the top of the screen while a window is dragged
-      there or to a screen edge. When off, the bar is not shown; a window
-      dragged to a screen edge or corner is still placed in that half or
-      quarter, with the same preview.
   - snapAssist: true
     $name: Offer windows for the remaining zones
   - snapAssistSkipTaken: true
@@ -633,12 +646,6 @@ restarted. An app that doesn't answer it shows up after it is restarted.
       Placing a window next to a window that already fills the other zone doesn't
       open the chooser for that zone. When off, the chooser opens for every other
       zone of the layout.
-  - noEdgeSnap: true
-    $name: Turn off Windows edge snapping while dragging
-    $description: >-
-      Stops Windows from maximizing or snapping windows dragged to the screen
-      edges, and from showing its previews. Applies to the current session only
-      and is turned back on when this setting is off or the mod is disabled.
   - linkedResize: true
     $name: Resize split windows together
     $description: >-
@@ -662,6 +669,13 @@ restarted. An app that doesn't answer it shows up after it is restarted.
     - messages: Enabled, without moving the pointer (works in fewer apps)
     - disabled: Disabled
   $name: Split layout options
+- dragAsIcon: true
+  $name: Drag windows as their icon
+  $description: >-
+    While a window is dragged by its title bar, the window is not drawn: its
+    icon follows the mouse pointer in its place, which keeps dragging smooth,
+    and the window shows again where it is let go. Let go on another screen
+    than the one it was on, it is maximized there.
 - radialSwitcher: true
   $name: Radial Alt+Tab
   $description: Replace the Alt+Tab switcher with the radial view.
@@ -924,13 +938,18 @@ restarted. An app that doesn't answer it shows up after it is restarted.
       alone still is Enter: it is typed when the key is let go, or right
       before another key that is pressed with it. With Ctrl, Shift, Alt or
       the Windows key it is not touched.
-  - pointerStays: false
+  - keepPointer: "off"
     $name: Keep the mouse pointer on its screen
     $description: >-
       With more than one screen: moving the mouse does not take the pointer
       over the edge of its screen to the next one. The keys above take it
       there, and so does a move with a mouse button held, so a window can
-      still be dragged to another screen.
+      still be dragged to another screen. With the last choice, the pointer
+      also passes the edge while Alt is held.
+    $options:
+    - "off": "Off"
+    - always: "On"
+    - alt: On, and the pointer passes while Alt is held
   - restoreWindows: maximized
     $name: Windows go back to their screen when it is connected again
     $description: >-
@@ -958,9 +977,10 @@ restarted. An app that doesn't answer it shows up after it is restarted.
     $description: >-
       With more than one screen: a badge in the corner of the window's icon says
       which screen the window is on, in the row of open windows of the Start
-      menu and in the Alt+Tab view (when it lists the windows of all monitors).
-      Each screen has its own color. While all windows are on the same screen,
-      the badges are not shown.
+      menu and in the Alt+Tab view (when it lists the windows of all monitors),
+      and a badge before its title where a window is offered for the rest of
+      a split. Each screen has its own color. While all windows are on the
+      same screen, the badges are not shown.
   - perMonitorAltTab: false
     $name: Alt+Tab shows only the windows of the current monitor
     $description: >-
@@ -1088,6 +1108,30 @@ struct SlowStep {
         if (took >= limit)
             Wh_Log(L"Slow: %s took %u ms", what, took);
     }
+};
+
+////////////////////////////////////////////////////////////////////////////////
+// While one of these lives, Windows doesn't animate a window that is
+// maximized or restored: the window is where it goes at once. A window that
+// goes to another screen would be shown shrinking on one screen and growing
+// on the other, which takes its time and is slow on a screen that is sent
+// over a network. It lives for the moment of the move only: what the user
+// has set is put back, and is never saved anew.
+struct NoWindowAnimation {
+    ANIMATIONINFO was{sizeof(ANIMATIONINFO), 0};
+    bool changed = false;
+    NoWindowAnimation() {
+        if (!SystemParametersInfo(SPI_GETANIMATION, sizeof(was), &was, 0) || !was.iMinAnimate)
+            return;
+        ANIMATIONINFO off{sizeof(ANIMATIONINFO), 0};
+        changed = SystemParametersInfo(SPI_SETANIMATION, sizeof(off), &off, 0) != 0;
+    }
+    ~NoWindowAnimation() {
+        if (changed)
+            SystemParametersInfo(SPI_SETANIMATION, sizeof(was), &was, 0);
+    }
+    NoWindowAnimation(const NoWindowAnimation&) = delete;
+    NoWindowAnimation& operator=(const NoWindowAnimation&) = delete;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1331,6 +1375,20 @@ std::vector<std::pair<int, HMONITOR>> Screens() {
     }
     std::sort(screens.begin(), screens.end());
     return screens;
+}
+
+// The number a window's screen has among these; a minimized window counts
+// for the screen it comes back to. 0: none of them.
+int NumberOfScreen(HWND hwnd, const std::vector<std::pair<int, HMONITOR>>& screens) {
+    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    if (IsIconic(hwnd) && GetWindowPlacement(hwnd, &placement))
+        monitor = MonitorFromRect(&placement.rcNormalPosition, MONITOR_DEFAULTTONEAREST);
+    for (size_t at = 0; at < screens.size(); at++)
+        if (screens[at].second == monitor)
+            return (int)at + 1;
+    return 0;
 }
 
 }  // namespace displays
@@ -2002,6 +2060,12 @@ void RunMessageLoop(FrameClock& clock, Callback onFrame) {
 
 using common::MAXMEMBERS;
 
+namespace radial {
+// An app's icon, made for the caller, who destroys it. size: of the icon of
+// a program, in pixels.
+HICON MakeAppIcon(HWND hwnd, int size = 64);
+}  // namespace radial
+
 namespace split {
 
 using namespace common;
@@ -2012,8 +2076,8 @@ constexpr int CORNER_ROUND = 2;
 
 struct {
     std::atomic<bool> enabled;
-    std::atomic<bool> showBar;
-    std::atomic<bool> noEdgeSnap;
+    std::atomic<bool> dragIcon;
+    std::atomic<bool> screenBadges;
     std::atomic<bool> assist;
     std::atomic<bool> assistLocal;
     std::atomic<bool> assistSkipTaken;
@@ -2023,10 +2087,10 @@ struct {
 
 HANDLE g_thread;
 DWORD g_threadId;
-HWND g_bar, g_preview, g_chooser, g_hwnd;
+HWND g_preview, g_chooser, g_hwnd;
 BOOL g_oldDock = TRUE;
 bool g_dockChanged;
-HFONT g_font;
+HFONT g_font, g_badgeFont;
 RECT g_work;
 POINT g_start;
 UINT_PTR g_timer;
@@ -2037,24 +2101,13 @@ int g_count, g_hover = -1;
 DWORD g_shownAt;
 bool g_force;
 HWND g_used[MAXWIN], g_wins[MAXWIN];
+// The number of its screen for each window that is offered; 0: no badge.
+int g_screenOf[MAXWIN];
 HTHUMBNAIL g_thumbs[MAXWIN];
 RECT g_tiles[MAXWIN];
 
 int Sc(int v) {
     return MulDiv(v, g_dpi, 96);
-}
-
-RECT GroupRect(int i) {
-    int p = Sc(10), gw = Sc(96), gh = Sc(60), x = p + i * (gw + p);
-    return {x, p, x + gw, p + gh};
-}
-
-RECT CellRect(int l, int z) {
-    RECT g = GroupRect(l);
-    InflateRect(&g, -Sc(3), -Sc(3));
-    RECT c = ZoneIn(g, g_layouts[l].z[z]);
-    InflateRect(&c, -Sc(2), -Sc(2));
-    return c;
 }
 
 void Fill(HDC dc, RECT r, COLORREF c) {
@@ -2157,17 +2210,43 @@ BOOL CALLBACK EnumProc(HWND hwnd, LPARAM) {
     return g_count < MAXWIN;
 }
 
+// The number of its screen for each window that is offered, as on the icons
+// of the Alt+Tab view and of the Start menu: none while all of them are on
+// one screen.
+void NoteScreens() {
+    std::vector<std::pair<int, HMONITOR>> screens;
+    if (settings.screenBadges && GetSystemMetrics(SM_CMONITORS) > 1)
+        screens = displays::Screens();
+    int first = 0;
+    bool several = false;
+    for (int i = 0; i < g_count; i++) {
+        int number = screens.size() > 1 ? displays::NumberOfScreen(g_wins[i], screens) : 0;
+        g_screenOf[i] = number;
+        several |= first && number && number != first;
+        if (!first)
+            first = number;
+    }
+    if (!several)
+        for (int i = 0; i < g_count; i++)
+            g_screenOf[i] = 0;
+}
+
 void ShowChooser(RECT b) {
     HideChooser();
     EnumWindows(EnumProc, 0);
     if (!g_count)
         return;
+    NoteScreens();
 
     g_dpi = MonitorDpi(MonitorFromRect(&g_work, MONITOR_DEFAULTTONEAREST));
     if (g_font)
         DeleteObject(g_font);
     g_font = CreateFont(-Sc(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                         CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    if (g_badgeFont)
+        DeleteObject(g_badgeFont);
+    g_badgeFont = CreateFont(-Sc(18), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                             CLEARTYPE_QUALITY, 0, L"Segoe UI");
 
     int w = b.right - b.left, h = b.bottom - b.top, p = Sc(24), top = Sc(56);
     int cols = 1, tw = 0;
@@ -2295,16 +2374,24 @@ void DrawClose(HDC dc, RECT r, bool hot) {
     DeleteObject(pen);
 }
 
-void PaintBar(HDC dc, RECT rc) {
-    Fill(dc, rc, RGB(243, 243, 243));
-    for (int l = 0; l < NL; l++) {
-        Fill(dc, GroupRect(l), RGB(228, 228, 228));
-        for (int z = 0; z < g_layouts[l].n; z++)
-            Fill(dc, CellRect(l, z),
-                 l == g_hl && z == g_hz            ? RGB(0, 120, 215)
-                 : g_hl < 0 && l == 0 && z == 0 ? RGB(160, 200, 235)
-                                                   : RGB(200, 200, 200));
-    }
+// The number of a window's screen, before its title: a square in the color
+// of the screen, of the size of the button that closes the window, and the
+// number in a dark color of the same kind. The screen's color also lines the
+// top of the tile, so the windows of one screen are told at a glance.
+void DrawScreenBadge(HDC dc, RECT tile, int screen) {
+    displays::ScreenColor color = displays::ColorOfScreen(screen);
+    COLORREF light = RGB(color.r, color.g, color.b);
+    Fill(dc, {tile.left, tile.top, tile.right, tile.top + Sc(3)}, light);
+    int s = Sc(24), m = Sc(6);
+    RECT box{tile.left + m, tile.top + m, tile.left + m + s, tile.top + m + s};
+    Fill(dc, box, light);
+    WCHAR text[8];
+    swprintf_s(text, L"%d", screen);
+    HGDIOBJ oldFont = SelectObject(dc, g_badgeFont);
+    COLORREF oldColor = SetTextColor(dc, RGB(color.inkR, color.inkG, color.inkB));
+    DrawText(dc, text, -1, &box, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX);
+    SetTextColor(dc, oldColor);
+    SelectObject(dc, oldFont);
 }
 
 void PaintChooser(HDC dc, RECT rc) {
@@ -2317,9 +2404,11 @@ void PaintChooser(HDC dc, RECT rc) {
         WCHAR title[256] = L"";
         GetWindowText(g_wins[i], title, 256);
         RECT tr = g_tiles[i];
-        tr.left += Sc(10);
+        tr.left += g_screenOf[i] ? Sc(38) : Sc(10);
         tr.right -= Sc(36);
         tr.bottom = tr.top + Sc(36);
+        if (g_screenOf[i])
+            DrawScreenBadge(dc, g_tiles[i], g_screenOf[i]);
         DrawText(dc, title, -1, &tr, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
         DrawClose(dc, CloseRect(i), g_hover == MAXWIN + i);
     }
@@ -2334,10 +2423,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             HDC dc = BeginPaint(hwnd, &ps);
             RECT rc;
             GetClientRect(hwnd, &rc);
-            if (hwnd == g_bar)
-                PaintBar(dc, rc);
-            else
-                PaintChooser(dc, rc);
+            PaintChooser(dc, rc);
             EndPaint(hwnd, &ps);
             return 0;
         }
@@ -2421,8 +2507,8 @@ void CALLBACK ApplyProc(HWND, UINT, UINT_PTR, DWORD) {
         NextChooser();
 }
 
-RECT g_barRect, g_previewRect;
-bool g_barShown, g_previewShown;
+RECT g_previewRect;
+bool g_previewShown;
 
 void ShowAt(HWND hwnd, HWND after, RECT r, RECT& last, bool& shown) {
     if (shown && EqualRect(&r, &last))
@@ -2439,10 +2525,254 @@ void HideAt(HWND hwnd, bool& shown) {
     shown = false;
 }
 
+int GetUserInt(PCWSTR name, int def);
+void SetUserInt(PCWSTR name, int value);
+
+// Dragging a window as its icon: while a window is dragged by its title bar
+// with the mouse, it is not drawn, and its icon follows the pointer in its
+// place. A window that is drawn anew in another place for every frame is
+// what makes dragging slow on a screen that is sent over a network, or with
+// a graphics card that saves energy. The window isn't hidden, which would
+// end its dragging: it is made transparent, and still moves with the
+// pointer, so everything that goes by its place works as before.
+struct Hidden {
+    HWND hwnd;         // the window that isn't drawn (null: none)
+    bool madeLayered;  // it had no transparency of its own before
+    BYTE alpha;        // what it had, if it did
+    DWORD flags;
+    COLORREF key;
+};
+Hidden g_hidden;
+// This drag is one of a title bar, with the mouse; the window was asked to be
+// transparent (once for a drag); the screen the window was on.
+bool g_iconDrag, g_hideTried;
+HMONITOR g_startMon;
+// The window with the icon: whose it shows, its size and its place.
+HWND g_icon, g_iconOf;
+int g_iconSide;
+POINT g_iconAt;
+bool g_iconShown;
+// When the button was seen up while the drag was not told to be over.
+DWORD g_buttonUpAt;
+
+bool ButtonDown() {
+    return GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) < 0;
+}
+
+// False: the window can't be made transparent (it is of a program with more
+// rights, or it draws its own transparency), and is dragged as usual.
+bool HideDragged(HWND hwnd) {
+    // An app that doesn't answer would keep this thread waiting.
+    if (g_hidden.hwnd || IsHungAppWindow(hwnd))
+        return false;
+    Hidden hidden{};
+    hidden.hwnd = hwnd;
+    LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+    if (ex & WS_EX_LAYERED) {
+        if (!GetLayeredWindowAttributes(hwnd, &hidden.key, &hidden.alpha, &hidden.flags))
+            return false;
+    } else {
+        hidden.madeLayered = true;
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+        if (!(GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED))
+            return false;
+    }
+    if (!SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA)) {
+        if (hidden.madeLayered)
+            SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex);
+        return false;
+    }
+    g_hidden = hidden;
+    // Noted, so that the window is shown again by the next start if this
+    // program is ended in the middle of the drag.
+    SetUserInt(L"hiddenWindowWas", hidden.madeLayered ? -1 : hidden.alpha);
+    SetUserInt(L"hiddenWindow", (int)(LONG_PTR)hwnd);
+    return true;
+}
+
+void RestoreHidden(const Hidden& hidden) {
+    HWND hwnd = hidden.hwnd;
+    if (!IsWindow(hwnd))
+        return;
+    if (!hidden.madeLayered) {
+        SetLayeredWindowAttributes(hwnd, hidden.key, hidden.alpha, hidden.flags);
+        return;
+    }
+    // Seen again at once, also where the style can't be taken back.
+    SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+    SetWindowLongPtr(hwnd, GWL_EXSTYLE,
+                     GetWindowLongPtr(hwnd, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_LAYERED);
+    RedrawWindow(hwnd, nullptr, nullptr,
+                 RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+}
+
+void ShowDragged() {
+    if (!g_hidden.hwnd)
+        return;
+    RestoreHidden(g_hidden);
+    g_hidden = {};
+    SetUserInt(L"hiddenWindow", 0);
+}
+
+// At the start: a window that was left transparent is shown again.
+void RecoverHidden() {
+    Hidden hidden{};
+    hidden.hwnd = (HWND)(LONG_PTR)GetUserInt(L"hiddenWindow", 0);
+    if (!hidden.hwnd)
+        return;
+    int was = GetUserInt(L"hiddenWindowWas", -1);
+    hidden.madeLayered = was < 0;
+    hidden.alpha = (BYTE)(was < 0 ? 255 : was);
+    hidden.flags = LWA_ALPHA;
+    // Only a window that is as it was left: the number may be another
+    // window's by now.
+    COLORREF key;
+    BYTE alpha = 255;
+    DWORD flags = 0;
+    if (IsWindow(hidden.hwnd) && !IsHungAppWindow(hidden.hwnd) &&
+        GetLayeredWindowAttributes(hidden.hwnd, &key, &alpha, &flags) && (flags & LWA_ALPHA) &&
+        !alpha)
+        RestoreHidden(hidden);
+    SetUserInt(L"hiddenWindow", 0);
+}
+
+void HideDragIcon() {
+    if (g_iconShown && g_icon)
+        ShowWindow(g_icon, SW_HIDE);
+    g_iconShown = false;
+}
+
+// Draws the icon of a window into the window that follows the pointer.
+void DrawDragIcon(HWND of, int side, POINT at) {
+    HICON icon = radial::MakeAppIcon(of, side);
+    bool own = icon != nullptr;
+    DWORD_PTR got = 0;
+    if (!icon && SendMessageTimeout(of, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG, 20, &got))
+        icon = (HICON)got;
+    if (!icon)
+        icon = (HICON)GetClassLongPtr(of, GCLP_HICON);
+    if (!icon)
+        icon = LoadIcon(nullptr, IDI_APPLICATION);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = side;
+    bi.bmiHeader.biHeight = -side;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HDC screen = GetDC(nullptr);
+    HDC dc = CreateCompatibleDC(screen);
+    HBITMAP bitmap = dc ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    if (bitmap && bits) {
+        HGDIOBJ old = SelectObject(dc, bitmap);
+        DrawIconEx(dc, 0, 0, icon, side, side, 0, nullptr, DI_NORMAL);
+        GdiFlush();
+        // An icon without transparency of its own leaves none in the
+        // picture: what was drawn is opaque then.
+        DWORD* pixels = (DWORD*)bits;
+        bool anyAlpha = false;
+        for (int i = 0; i < side * side && !anyAlpha; i++)
+            anyAlpha = (pixels[i] >> 24) != 0;
+        for (int i = 0; !anyAlpha && i < side * side; i++)
+            if (pixels[i])
+                pixels[i] |= 0xFF000000;
+        POINT from{0, 0}, to{at.x - side / 2, at.y - side / 2};
+        SIZE size{side, side};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        UpdateLayeredWindow(g_icon, screen, &to, &size, dc, &from, 0, &blend, ULW_ALPHA);
+        SelectObject(dc, old);
+    }
+    if (bitmap)
+        DeleteObject(bitmap);
+    if (dc)
+        DeleteDC(dc);
+    ReleaseDC(nullptr, screen);
+    if (own)
+        DestroyIcon(icon);
+}
+
+// For each frame of a drag: the window is taken off the screen once it is
+// moved, and its icon is kept at the pointer.
+void DragIconFrame(POINT pt, bool dragged) {
+    if (!g_iconDrag)
+        return;
+    if (!g_hidden.hwnd) {
+        if (!dragged || g_hideTried)
+            return;
+        g_hideTried = true;
+        if (!HideDragged(g_hwnd))
+            return;
+    }
+    // The button is up and the end of the drag wasn't told (the app is
+    // busy): the window is shown again all the same.
+    if (ButtonDown()) {
+        g_buttonUpAt = 0;
+    } else if (!g_buttonUpAt) {
+        g_buttonUpAt = GetTickCount() | 1;
+    } else if (GetTickCount() - g_buttonUpAt > 700) {
+        g_iconDrag = false;
+        ShowDragged();
+        HideDragIcon();
+        return;
+    }
+    // Four times the size of the mouse pointer.
+    int side = 4 * Sc(32);
+    if (!g_iconShown || g_iconOf != g_hwnd || side != g_iconSide) {
+        DrawDragIcon(g_hwnd, side, pt);
+        g_iconOf = g_hwnd;
+        g_iconSide = side;
+        g_iconAt = pt;
+        ShowWindow(g_icon, SW_SHOWNOACTIVATE);
+        g_iconShown = true;
+    } else if (pt.x != g_iconAt.x || pt.y != g_iconAt.y) {
+        g_iconAt = pt;
+        SetWindowPos(g_icon, HWND_TOPMOST, pt.x - side / 2, pt.y - side / 2, 0, 0,
+                     SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
+
+// A window that was let go on another screen than the one it was on is
+// maximized there. Not one that wasn't moved after all (Esc), that Windows
+// has placed itself, or that can't be maximized.
+void MaximizeDropped(HWND hwnd, const MONITORINFO& mi) {
+    RECT frame{}, rect;
+    DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame));
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    if (EqualRect(&frame, &g_startFrame) || IsHungAppWindow(hwnd) || IsZoomed(hwnd) ||
+        !(GetWindowLongPtr(hwnd, GWL_STYLE) & WS_MAXIMIZEBOX) || !GetWindowRect(hwnd, &rect) ||
+        !GetWindowPlacement(hwnd, &placement))
+        return;
+    using Arranged = BOOL(WINAPI*)(HWND);
+    static Arranged arranged =
+        (Arranged)GetProcAddress(GetModuleHandle(L"user32.dll"), "IsWindowArranged");
+    if (arranged && arranged(hwnd))
+        return;
+    // The place it goes back to when it isn't maximized any more: where it
+    // was let go, inside this screen. A placement leaves out a taskbar at
+    // the top or the left of the main screen.
+    const RECT& work = mi.rcWork;
+    int width = std::min<int>(rect.right - rect.left, work.right - work.left);
+    int height = std::min<int>(rect.bottom - rect.top, work.bottom - work.top);
+    int x = std::clamp<int>(rect.left, work.left, work.right - width);
+    int y = std::clamp<int>(rect.top, work.top, work.bottom - height);
+    RECT area{};
+    if (!(GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW))
+        SystemParametersInfo(SPI_GETWORKAREA, 0, &area, 0);
+    placement.rcNormalPosition = {x - area.left, y - area.top, x - area.left + width,
+                                  y - area.top + height};
+    placement.flags = 0;
+    placement.showCmd = SW_SHOWMAXIMIZED;
+    NoWindowAnimation still;
+    SetWindowPlacement(hwnd, &placement);
+}
+
 void StopTracking() {
     g_frames.Stop();
     g_tracking = false;
-    HideAt(g_bar, g_barShown);
+    g_iconDrag = false;
+    ShowDragged();
+    HideDragIcon();
     HideAt(g_preview, g_previewShown);
 }
 
@@ -2723,13 +3053,11 @@ void TrackFrame() {
     g_dpi = MonitorDpi(mon);
     g_work = mi.rcWork;
 
-    RECT last = GroupRect(NL - 1);
-    int bw = last.right + Sc(10), bh = last.bottom + Sc(10);
-    int bx = (mi.rcMonitor.left + mi.rcMonitor.right - bw) / 2, by = mi.rcWork.top + Sc(8);
     int dx = pt.x - g_start.x, dy = pt.y - g_start.y, d = GetSystemMetrics(SM_CXDRAG);
-    // The layouts bar is for windows that are moved; gluing also for resizing.
-    bool bar = settings.enabled && !g_sizing;
-    bool moved = bar && dx * dx + dy * dy >= d * d;
+    // The edges are for windows that are moved; gluing also for resizing.
+    bool dragged = !g_sizing && dx * dx + dy * dy >= d * d;
+    bool moved = settings.enabled && dragged;
+    DragIconFrame(pt, dragged);
     RECT m = mi.rcMonitor;
     int e = Sc(6), corner = Sc(40);
     auto outer = [&](int ox, int oy) {
@@ -2756,31 +3084,8 @@ void TrackFrame() {
         hl = 0;
         hz = v;
     }
-    // Without the bar (a setting), the edges and corners still choose a zone.
-    bool show = bar && settings.showBar &&
-                (hl >= 0 ||
-                 (pt.y < by + bh + Sc(80) && pt.x > bx - Sc(100) && pt.x < bx + bw + Sc(100)));
-    for (int l = 0; show && l < NL; l++)
-        for (int z = 0; z < g_layouts[l].n; z++) {
-            RECT c = CellRect(l, z);
-            OffsetRect(&c, bx, by);
-            InflateRect(&c, Sc(2), Sc(2));
-            if (PtInRect(&c, pt)) {
-                hl = l;
-                hz = z;
-            }
-        }
-
-    if (show)
-        ShowAt(g_bar, HWND_TOPMOST, {bx, by, bx + bw, by + bh}, g_barRect, g_barShown);
-    else
-        HideAt(g_bar, g_barShown);
-
-    if (hl != g_hl || hz != g_hz) {
-        g_hl = hl;
-        g_hz = hz;
-        InvalidateRect(g_bar, nullptr, FALSE);
-    }
+    g_hl = hl;
+    g_hz = hz;
 
     g_glueOk = hl < 0 && settings.glue && FindGlue(&g_glueRect);
     if (hl >= 0)
@@ -2819,7 +3124,10 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             if (StartLink(hwnd))
                 return;
         }
-        if (!settings.glue && (sizing || !settings.enabled))
+        // A drag left over, whose end was never told.
+        ShowDragged();
+        HideDragIcon();
+        if (!settings.glue && (sizing || (!settings.enabled && !settings.dragIcon)))
             return;
         HideChooser();
         if (g_timer) {
@@ -2843,7 +3151,12 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
             g_others.n = n;
         }
         g_hl = g_hz = -1;
-        InvalidateRect(g_bar, nullptr, FALSE);
+        g_iconDrag = settings.dragIcon && !sizing && ButtonDown();
+        g_hideTried = false;
+        g_buttonUpAt = 0;
+        g_startMon = IsRectEmpty(&g_startFrame)
+                         ? MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
+                         : MonitorFromRect(&g_startFrame, MONITOR_DEFAULTTONEAREST);
         g_tracking = true;
         g_frames.Start(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST));
         return;
@@ -2858,17 +3171,25 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
     }
     if (!g_tracking || hwnd != g_hwnd)
         return;
-    StopTracking();
 
     MONITORINFO mi{sizeof(mi)};
-    if (!GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi))
+    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    if (!GetMonitorInfo(mon, &mi)) {
+        StopTracking();
         return;
+    }
     int dx = pt.x - g_start.x, dy = pt.y - g_start.y, d = GetSystemMetrics(SM_CXDRAG);
-    bool moved = settings.enabled && !g_sizing && dx * dx + dy * dy >= d * d;
+    bool dragged = !g_sizing && dx * dx + dy * dy >= d * d;
+    bool moved = settings.enabled && dragged;
     bool edge = moved && pt.y <= mi.rcMonitor.top + 1;
     g_force = moved && g_hl >= 0;
     g_glued = !g_force && g_glueOk;
-    if (!g_force && !edge && !g_glued)
+    bool placed = g_force || edge || g_glued;
+    // Let go on another screen: maximized there, before it is seen again.
+    if (!placed && g_iconDrag && dragged && mon != g_startMon)
+        MaximizeDropped(hwnd, mi);
+    StopTracking();
+    if (!placed)
         return;
 
     g_work = mi.rcWork;
@@ -2885,6 +3206,12 @@ DWORD WINAPI ThreadProc(LPVOID) {
                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                       (LPCWSTR)ThreadProc, &inst);
     HBRUSH brush = CreateSolidBrush(RGB(0, 120, 215));
+    WNDCLASS ic{0, DefWindowProc, 0, 0, inst,
+                nullptr, nullptr, nullptr, nullptr, L"SplitLayoutsDragIcon"};
+    RegisterClass(&ic);
+    g_icon = CreateWindowEx(
+        WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
+        ic.lpszClassName, nullptr, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     WNDCLASS pc{0, DefWindowProc, 0, 0, inst,
                 nullptr, nullptr, brush, nullptr, L"SplitLayoutsPreview"};
     WNDCLASS uc{0, WndProc, 0, 0, inst,
@@ -2897,17 +3224,12 @@ DWORD WINAPI ThreadProc(LPVOID) {
         pc.lpszClassName, nullptr, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     SetLayeredWindowAttributes(g_preview, 0, 80, LWA_ALPHA);
 
-    g_bar = CreateWindowEx(
-        WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
-        uc.lpszClassName, nullptr, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     g_chooser = CreateWindowEx(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, uc.lpszClassName, nullptr,
                                WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
-    SetLayeredWindowAttributes(g_bar, 0, 245, LWA_ALPHA);
     int round = CORNER_ROUND;
-    DwmSetWindowAttribute(g_bar, WINDOW_CORNER_PREFERENCE, &round, sizeof(round));
     DwmSetWindowAttribute(g_preview, WINDOW_CORNER_PREFERENCE, &round, sizeof(round));
     BOOL noAnim = TRUE;
-    HWND windows[] = {g_bar, g_preview, g_chooser};
+    HWND windows[] = {g_preview, g_chooser};
     for (HWND w : windows)
         DwmSetWindowAttribute(w, DWMWA_TRANSITIONS_FORCEDISABLED, &noAnim, sizeof(noAnim));
 
@@ -2927,19 +3249,27 @@ DWORD WINAPI ThreadProc(LPVOID) {
         KillTimer(nullptr, g_timer);
     g_timer = 0;
     g_tracking = false;
-    g_barShown = g_previewShown = false;
+    g_iconDrag = false;
+    ShowDragged();
+    g_previewShown = g_iconShown = false;
+    g_iconOf = nullptr;
     UnhookWinEvent(moveHook);
     UnhookWinEvent(fgHook);
     HideChooser();
     DestroyWindow(g_preview);
-    DestroyWindow(g_bar);
     DestroyWindow(g_chooser);
+    if (g_icon)
+        DestroyWindow(g_icon);
+    g_icon = nullptr;
+    UnregisterClass(ic.lpszClassName, inst);
     UnregisterClass(pc.lpszClassName, inst);
     UnregisterClass(uc.lpszClassName, inst);
     DeleteObject(brush);
     if (g_font)
         DeleteObject(g_font);
-    g_font = nullptr;
+    if (g_badgeFont)
+        DeleteObject(g_badgeFont);
+    g_font = g_badgeFont = nullptr;
     return 0;
 }
 
@@ -3002,20 +3332,25 @@ void SetDocking(bool off) {
 }
 
 void LoadSettings() {
-    settings.enabled = Wh_GetIntSetting(L"splitLayouts");
-    settings.showBar = Wh_GetIntSetting(L"split.layoutsBar");
+    // The switch of this part: without it, none of its options applies.
+    bool on = Wh_GetIntSetting(L"splitLayouts");
+    settings.enabled = on;
+    settings.dragIcon = Wh_GetIntSetting(L"dragAsIcon");
+    settings.screenBadges = Wh_GetIntSetting(L"screens.taskScreen");
     settings.assist = Wh_GetIntSetting(L"split.snapAssist");
     settings.assistLocal = Wh_GetIntSetting(L"screens.snapAssistSameMonitor");
     settings.assistSkipTaken = Wh_GetIntSetting(L"split.snapAssistSkipTaken");
-    settings.noEdgeSnap = Wh_GetIntSetting(L"split.noEdgeSnap");
-    settings.link = Wh_GetIntSetting(L"split.linkedResize");
-    settings.glue = Wh_GetIntSetting(L"split.glueWindows");
-    SetDocking(settings.enabled && settings.noEdgeSnap);
+    settings.link = on && Wh_GetIntSetting(L"split.linkedResize");
+    settings.glue = on && Wh_GetIntSetting(L"split.glueWindows");
+    // Windows' own snapping at the edges is off while this part places the
+    // windows there.
+    SetDocking(on);
 }
 
-// The thread serves the layouts bar, the resizing of split windows and gluing.
+// The thread serves the placing at the edges, the resizing of split windows,
+// gluing and the dragging of a window as its icon.
 bool Wanted() {
-    return settings.enabled || settings.link || settings.glue;
+    return settings.enabled || settings.dragIcon;
 }
 
 bool Start() {
@@ -3172,7 +3507,7 @@ const PROPERTYKEY AppIdKey = {
 // A picture with transparency made into an icon, which DrawIconEx draws. An
 // app's picture has an empty border around the logo: it is cut off, so that
 // the logo is as large as the icons of other windows.
-HICON IconFromBitmap(HBITMAP bitmap) {
+HICON IconFromBitmap(HBITMAP bitmap, int size) {
     BITMAP info{};
     if (!GetObject(bitmap, sizeof(info), &info) || info.bmWidth <= 0 || info.bmHeight <= 0)
         return nullptr;
@@ -3200,7 +3535,6 @@ HICON IconFromBitmap(HBITMAP bitmap) {
             }
     if (right >= left && bottom >= top) {
         using namespace Gdiplus;
-        const int size = 64;
         int bw = right - left + 1, bh = bottom - top + 1, side = bw > bh ? bw : bh;
         float k = (float)size / side;
         Bitmap source(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)pixels);
@@ -3257,7 +3591,7 @@ bool WindowAppId(HWND hwnd, WCHAR* id, UINT32 len) {
 }
 
 // A program's own icon, by the process that runs it.
-HICON ProgramIcon(DWORD pid) {
+HICON ProgramIcon(DWORD pid, int size) {
     WCHAR path[MAX_PATH] = L"";
     if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
         DWORD size = MAX_PATH;
@@ -3283,7 +3617,7 @@ HICON ProgramIcon(DWORD pid) {
     }
     // Large enough to stay sharp on the wheel.
     HICON large = nullptr;
-    if (SUCCEEDED(SHDefExtractIcon(path, 0, 0, &large, nullptr, 64)) && large)
+    if (SUCCEEDED(SHDefExtractIcon(path, 0, 0, &large, nullptr, size)) && large)
         return large;
     SHFILEINFO info{};
     if (SHGetFileInfo(path, 0, &info, sizeof(info), SHGFI_ICON | SHGFI_LARGEICON))
@@ -3312,7 +3646,7 @@ DWORD AppProcess(const WCHAR* id) {
     return 0;
 }
 
-HICON MakeAppIcon(HWND hwnd) {
+HICON MakeAppIcon(HWND hwnd, int size) {
     // COM, once for this thread.
     static thread_local bool com = (CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED), true);
     (void)com;
@@ -3333,8 +3667,10 @@ HICON MakeAppIcon(HWND hwnd) {
             // The app's picture, not its "icon": asked for the icon, Windows
             // gives a 32-bit program (as this one is) the picture of a plain
             // file for every app from the Store.
-            if (SUCCEEDED(factory->GetImage({128, 128}, SIIGBF_RESIZETOFIT, &bitmap)) && bitmap) {
-                icon = IconFromBitmap(bitmap);
+            int asked = size > 64 ? 256 : 128;
+            if (SUCCEEDED(factory->GetImage({asked, asked}, SIIGBF_RESIZETOFIT, &bitmap)) &&
+                bitmap) {
+                icon = IconFromBitmap(bitmap, size);
                 DeleteObject(bitmap);
             }
             factory->Release();
@@ -3355,7 +3691,7 @@ HICON MakeAppIcon(HWND hwnd) {
     } else {
         GetWindowThreadProcessId(hwnd, &pid);
     }
-    return pid ? ProgramIcon(pid) : nullptr;
+    return pid ? ProgramIcon(pid, size) : nullptr;
 }
 
 HICON AppIcon(HWND hwnd) {
@@ -3544,18 +3880,8 @@ void NoteScreens() {
     for (int i = 0; i < g_count; i++)
         for (int m = 0; m < g_items[i].n; m++) {
             int number = 0;
-            if (screens.size() > 1) {
-                HWND hwnd = g_items[i].w[m];
-                HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-                WINDOWPLACEMENT placement{};
-                placement.length = sizeof(placement);
-                if (IsIconic(hwnd) && GetWindowPlacement(hwnd, &placement))
-                    monitor = MonitorFromRect(&placement.rcNormalPosition,
-                                              MONITOR_DEFAULTTONEAREST);
-                for (size_t at = 0; at < screens.size(); at++)
-                    if (screens[at].second == monitor)
-                        number = (int)at + 1;
-            }
+            if (screens.size() > 1)
+                number = displays::NumberOfScreen(g_items[i].w[m], screens);
             g_items[i].screen[m] = number;
             several |= first && number && number != first;
             if (!first)
@@ -5250,7 +5576,9 @@ DWORD WINAPI ThreadProc(LPVOID) {
 
 void LoadSettings() {
     auto value = WindhawkUtils::StringSetting::make(L"split.syncScroll");
-    g_mode = !lstrcmpW(value.get(), L"disabled")   ? MODE_OFF
+    // Off with the switch of the split layouts.
+    g_mode = !Wh_GetIntSetting(L"splitLayouts") || !lstrcmpW(value.get(), L"disabled")
+                 ? MODE_OFF
              : !lstrcmpW(value.get(), L"messages") ? MODE_MESSAGES
                                                    : MODE_INPUT;
 }
@@ -5300,6 +5628,7 @@ void LoadSettings() {
 
 BOOL ToolInit() {
     split::RecoverDocking();
+    split::RecoverHidden();
     LoadSettings();
     Wh_Log(L"Started: split layouts %d, radial Alt+Tab %d, sync scroll %d", g_splitRunning,
            g_radialRunning, g_scrollRunning);
@@ -5700,7 +6029,8 @@ struct {
     std::atomic<bool> pinnedNames, closeOnAlt, taskRow, taskScreen;
     std::atomic<int> tripleClick;  // 0: off, 1: on the desktop, 2: anywhere
     std::atomic<bool> cornerClick;
-    std::atomic<bool> taskViewOneScreen, pointerLight, startOnPointerScreen, pointerStays;
+    std::atomic<bool> taskViewOneScreen, pointerLight, startOnPointerScreen;
+    std::atomic<int> pointerStays;    // one of STAYS_
     // The pointer goes to the screen the Start menu opened on.
     std::atomic<bool> pointerToStart;
     std::atomic<bool> pointerFollows;
@@ -5713,6 +6043,8 @@ struct {
 
 // The keys that put the pointer on a screen.
 enum { KEYS_NONE, KEYS_TICK };
+// The pointer stays on its screen: not, always, or unless Alt is held.
+enum { STAYS_OFF, STAYS_ALWAYS, STAYS_ALT };
 // The windows of a screen that is connected again.
 enum { RESTORE_OFF, RESTORE_MAXIMIZED, RESTORE_AS_WERE };
 
@@ -5783,7 +6115,12 @@ void LoadSettings() {
     settings.startOnPointerScreen = on && !lstrcmpW(startScreen, L"pointer");
     settings.pointerToStart = on && !lstrcmpW(startScreen, L"mainPointer");
     Wh_FreeStringSetting(startScreen);
-    settings.pointerStays = on && Wh_GetIntSetting(L"screens.pointerStays");
+    PCWSTR stays = Wh_GetStringSetting(L"screens.keepPointer");
+    settings.pointerStays = !on                           ? STAYS_OFF
+                            : !lstrcmpW(stays, L"always") ? STAYS_ALWAYS
+                            : !lstrcmpW(stays, L"alt")    ? STAYS_ALT
+                                                          : STAYS_OFF;
+    Wh_FreeStringSetting(stays);
     settings.pointerFollows = on && Wh_GetIntSetting(L"screens.pointerFollows");
     PCWSTR restore = Wh_GetStringSetting(L"screens.restoreWindows");
     settings.restoreWindows = !on                               ? RESTORE_OFF
@@ -6600,11 +6937,21 @@ void MoveHome(const WindowHome& home, const ScreenNow& to, bool maximize) {
         SetWindowPlacement(hwnd, &placement);
         return;
     }
+    // The window is there at once: it isn't shown shrinking on one screen
+    // and growing on the other.
+    NoWindowAnimation still;
     // A maximized window is taken off the screen it is on first: it would
-    // stay there.
+    // stay there. One that is maximized again fills the other screen for
+    // that step already, so it isn't seen small in between, and the app
+    // draws it at nearly its last size at once.
     if (placement.showCmd == SW_SHOWMAXIMIZED) {
+        RECT normal = placement.rcNormalPosition;
+        if (maximize)
+            placement.rcNormalPosition = {to.work.left - origin.x, to.work.top - origin.y,
+                                          to.work.right - origin.x, to.work.bottom - origin.y};
         placement.showCmd = SW_SHOWNOACTIVATE;
         SetWindowPlacement(hwnd, &placement);
+        placement.rcNormalPosition = normal;
     }
     placement.showCmd = maximize ? SW_SHOWMAXIMIZED : SW_SHOWNOACTIVATE;
     SetWindowPlacement(hwnd, &placement);
@@ -7320,6 +7667,20 @@ LRESULT CALLBACK KeyHookProc(int code, WPARAM wp, LPARAM lp) {
 // A triple click of the left button opens the Start menu, which has no button
 // to click without a taskbar. Three presses, each within the time and the
 // distance of a double click from the one before.
+// Alt let the pointer pass the edge of its screen. A press of Alt alone opens
+// the menu of the window in use when the key is let go: a key that does
+// nothing (0xE8 is unassigned) is pressed with it, so it wasn't alone.
+void AltPassedEdge() {
+    INPUT none[2]{};
+    for (int i = 0; i < 2; i++) {
+        none[i].type = INPUT_KEYBOARD;
+        none[i].ki.wVk = 0xE8;
+        none[i].ki.dwFlags = i ? KEYEVENTF_KEYUP : 0;
+        none[i].ki.dwExtraInfo = POINTER_KEY_MARK;
+    }
+    SendInput(2, none, sizeof(INPUT));
+}
+
 // The pointer kept on its screen: a move of the mouse that would take it from
 // where it is now to another screen ends at the edge instead. True, with
 // the place at the edge: the move is not passed on.
@@ -7347,6 +7708,11 @@ bool StaysOnScreen(const MSLLHOOKSTRUCT* info, POINT now, POINT* to) {
     if (GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0 ||
         GetAsyncKeyState(VK_MBUTTON) < 0)
         return false;
+    // With Alt held it passes, if that is chosen.
+    if (settings.pointerStays == STAYS_ALT && GetAsyncKeyState(VK_MENU) < 0) {
+        AltPassedEdge();
+        return false;
+    }
     to->x = std::clamp(info->pt.x, screen.left, screen.right - 1);
     to->y = std::clamp(info->pt.y, screen.top, screen.bottom - 1);
     return true;
@@ -7392,7 +7758,7 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
                 return 1;
         }
     }
-    if (code == HC_ACTION && wp == WM_MOUSEMOVE && settings.pointerStays) {
+    if (code == HC_ACTION && wp == WM_MOUSEMOVE && settings.pointerStays != STAYS_OFF) {
         POINT now, to;
         if (GetCursorPos(&now) && StaysOnScreen((const MSLLHOOKSTRUCT*)lp, now, &to)) {
             // Along the edge the pointer still moves.
@@ -7490,7 +7856,7 @@ DWORD WINAPI KeyThreadProc(LPVOID) {
     auto syncMouse = [&] {
         bool want = g_isShell &&
                     (settings.tripleClick != 0 || settings.cornerClick || settings.pointerLight ||
-                     settings.startOnPointerScreen || settings.pointerStays ||
+                     settings.startOnPointerScreen || settings.pointerStays != STAYS_OFF ||
                      settings.pointerKeys != KEYS_NONE || settings.pointerFollows ||
                      settings.pointerToStart ||
                      (settings.trayInStart && (g_startVisible || g_trayClickUntil)));
