@@ -7,7 +7,7 @@
 // @github          https://github.com/VibeHurt
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lversion -lshell32 -luuid -lgdi32 -lshlwapi -lwindowscodecs -ladvapi32 -ld2d1 -ld3d11 -ldwrite
+// @compilerOptions -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lversion -lshell32 -luuid -lgdi32 -ld2d1 -ld3d11 -ldwrite
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
@@ -55,8 +55,9 @@ size and choose motion without magnification or include the system tray.
 Both experimental options below are enabled by default and require
 **Enlarge icons**.
 
-- **High-resolution app icons** looks for matching 48 px artwork from
-  pinned shortcuts and running apps. Some icons may still look soft.
+- **High-resolution app icons** loads 48 px artwork by app ID on demand.
+  Windows may take a moment to supply an icon on first hover. If a button
+  has no usable app ID or artwork, it keeps its native icon.
 - **Sharp clock and language** uses DirectWrite for supported tray text
   and symbols, including the clock and date. Enable both system button
   and tray animations to see the effect.
@@ -106,7 +107,7 @@ Vibe-coded by [VibeHurt](https://github.com/VibeHurt) with OpenAI Codex.
 
 #include <windhawk_utils.h>
 #undef GetCurrentTime
-#include <wincodec.h>
+#include <deque>
 #include <d3d11.h>
 #include <d2d1_1.h>
 #include <dwrite.h>
@@ -114,11 +115,10 @@ Vibe-coded by [VibeHurt](https://github.com/VibeHurt) with OpenAI Codex.
 #include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.h>
 #include <memory>
-#include <appmodel.h>
+#include <winrt/Windows.UI.Xaml.Automation.h>
 #include <dwmapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
-#include <shlwapi.h>
 #include <array>
 #include <cstring>
 #include <cwchar>
@@ -172,85 +172,6 @@ std::atomic<bool> enlargeNotificationIcons{false};
 std::atomic<bool> trayTextHD{true};
 std::mutex windowLock;
 
-// Only the XAML thread that created the popup accesses the session.
-HANDLE wakeEvent{};
-std::atomic<bool> refreshRequested{};
-void RefreshApps() noexcept;
-ULONGLONG retryDue{}; // Only the icon worker touches the retry deadline.
-std::atomic<bool> useHD{true};
-void CALLBACK Activated(HWINEVENTHOOK, DWORD, HWND hwnd, LONG, LONG, DWORD, DWORD) {
-  if (!hwnd || !useHD || stopping) return;
-  DWORD pid{};
-  GetWindowThreadProcessId(hwnd,&pid);
-  static DWORD recent[64]{};
-  static unsigned cursor{};
-  if (!pid || std::find(std::begin(recent),std::end(recent),pid)!=std::end(recent)) return;
-  recent[cursor++ % 64]=pid;
-  refreshRequested=true;
-}
-void WatchApps() noexcept {
-  HWINEVENTHOOK hook{};
-  HWND listener{};
-  UINT shellMessage{};
-  bool listening=false, active=false;
-  ULONGLONG nextScan=0;
-  while (!stopping) {
-      const bool enabled=useHD.load();
-      if(enabled!=active) {
-        active=enabled;
-        if(active) {
-          hook=SetWinEventHook(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,
-              nullptr,Activated,0,0,WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS);
-          shellMessage=RegisterWindowMessageW(L"SHELLHOOK");
-          listener=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"STATIC",L"",
-              WS_POPUP,0,0,0,0,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
-          listening=listener && shellMessage && RegisterShellHookWindow(listener);
-          refreshRequested=true;
-          nextScan=0;
-        } else {
-          if (hook) UnhookWinEvent(hook);
-          hook=nullptr;
-          if (listening) DeregisterShellHookWindow(listener);
-          listening=false;
-          if (listener) DestroyWindow(listener);
-          listener=nullptr;
-          retryDue=0;
-          refreshRequested=false;
-        }
-      }
-      auto start=GetTickCount64();
-      if (retryDue && start>=retryDue) { retryDue=0; refreshRequested=true; }
-      DWORD delay=(!active || !refreshRequested) ? INFINITE : start>=nextScan ? 0 : DWORD(nextScan-start);
-      if (retryDue) delay=std::min(delay,DWORD(retryDue-start));
-      auto wake=MsgWaitForMultipleObjectsEx(1,&wakeEvent,delay,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
-      if (wake==WAIT_FAILED) break;
-      MSG msg{};
-      while (!stopping && PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) {
-        if (listening && msg.hwnd==listener && msg.message==shellMessage) {
-          if (useHD && msg.wParam==HSHELL_WINDOWCREATED) refreshRequested=true;
-          continue;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-      }
-      if (active && !stopping && GetTickCount64()>=nextScan && refreshRequested.exchange(false)) {
-        RefreshApps();
-        nextScan=GetTickCount64()+750;
-      }
-  }
-  if (listening) DeregisterShellHookWindow(listener);
-  if (listener) DestroyWindow(listener);
-  if (hook) UnhookWinEvent(hook);
-}
-struct Probe {
-  const wchar_t* reason = L"not-attempted";
-  int width{}, height{};
-  bool retry{};
-  unsigned retries{};
-  ULONGLONG sampleStart{};
-  size_t missedAt{SIZE_MAX};
-
-};
 struct IconPixels {
 
   static constexpr int side = 48;
@@ -289,347 +210,116 @@ bool ReadIcon(const wchar_t* path, IconPixels& out) {
     if (a > 128) ++covered;
     for (int j=0;j<3;++j) if (out.data[i+j] > a) out.data[i+j] = a;
   }
-  return covered > 96 && covered < n*n;
+  return covered > 96;
 }
-std::vector<IconPixels> PinnedIcons() {
-  wchar_t dir[MAX_PATH]{};
-  if (FAILED(SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr,
-                              SHGFP_TYPE_CURRENT, dir))) return {};
-  std::wstring folder = std::wstring(dir) +
-      L"\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\";
-  std::vector<IconPixels> result;
-  result.reserve(32);
-  WIN32_FIND_DATAW item{};
-  HANDLE search = FindFirstFileW((folder + L"*.lnk").c_str(), &item);
-  if (search == INVALID_HANDLE_VALUE) return {};
-  try {
-    do {
-      if (stopping || !useHD || result.size() >= 64) break;
-      if (item.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))
-        continue;
-      IconPixels icon;
-      if (ReadIcon((folder + item.cFileName).c_str(), icon)) {
+// The shell worker owns all path resolution and icon I/O. Only pixels cross threads.
+HANDLE wakeEvent{}, iconThread{};
+std::atomic<bool> useHD{true};
 
-        result.push_back(icon);
+std::wstring ParseButtonId(std::wstring_view value) {
+  constexpr std::wstring_view prefix=L"Appid: ";
+  if (!value.starts_with(prefix) || value.size()>2048 ||
+      value.find(L'\0')!=value.npos) return {};
+  return std::wstring(value.substr(prefix.size()));
+}
 
-      }
-    } while (FindNextFileW(search, &item));
-  } catch (...) {
-    FindClose(search);
-    throw;
+bool LoadAppIcon(const std::wstring& id, IconPixels& pixels) {
+  if (id.empty() || id.size()>2048 || id.find(L'\0')!=id.npos ||
+      id.find_first_of(L"/*?\"<>|")!=id.npos) return false;
+  std::wstring path;
+  if (id.size()>38 && id[0]==L'{' && id[38]==L'\\') {
+    GUID folder{};
+    if (FAILED(CLSIDFromString(id.substr(0,38).c_str(),&folder))) return false;
+    PWSTR raw=nullptr;
+    HRESULT result=SHGetKnownFolderPath(folder,KF_FLAG_DONT_VERIFY,nullptr,&raw);
+    std::unique_ptr<wchar_t,decltype(&CoTaskMemFree)> root(raw,CoTaskMemFree);
+    if (FAILED(result) || !raw) return false;
+    path=std::wstring(raw)+id.substr(38);
+  } else if (id.find_first_of(L"\\:")!=id.npos) {
+    path=id;
   }
-  FindClose(search);
-  return result;
-}
-using Signature = std::array<unsigned char, 8*8*4>;
-Signature Fingerprint(const unsigned char* pixels, int n) {
-  Signature result{};
-  for (int y=0; y<8; ++y) for (int x=0; x<8; ++x) {
-    int sum[4]{}, count=0;
-    for (int j=y*n/8; j<(y+1)*n/8; ++j)
-      for (int i=x*n/8; i<(x+1)*n/8; ++i) {
-        const auto* p = pixels + 4*(j*n+i);
-        for (int k=0; k<4; ++k) sum[k] += p[k];
-        ++count;
-      }
-    for (int k=0; k<4; ++k)
-      result[4*(y*8+x)+k] = static_cast<unsigned char>(sum[k]/count);
+  if (!path.empty()) {
+    if (path.size()<4 || path[1]!=L':' || path[2]!=L'\\' ||
+        !((path[0]>=L'A' && path[0]<=L'Z') || (path[0]>=L'a' && path[0]<=L'z')) ||
+        path.find(L':',2)!=path.npos || path.find(L"\\..\\")!=path.npos ||
+        path.ends_with(L"\\..") || path.ends_with(L"\\")) return false;
+    wchar_t drive[]={path[0],L':',L'\\',0};
+    auto type=GetDriveTypeW(drive);
+    if (type!=DRIVE_FIXED && type!=DRIVE_REMOVABLE && type!=DRIVE_RAMDISK) return false;
   }
-  return result;
-}
-int Difference(const Signature& a, const Signature& b) {
-  int error = 0;
-  for (size_t i=0; i<a.size(); ++i) error += std::abs(int(a[i])-int(b[i]));
-  return error;
+  if (ReadIcon((L"shell:AppsFolder\\"+id).c_str(),pixels)) return true;
+  return !path.empty() && ReadIcon(path.c_str(),pixels);
 }
 
-constexpr size_t maxIcons = 192;
-struct Candidate {
+enum class IconState { Pending, Ready, Missing };
+struct IconJob {
+  std::wstring id;
   IconPixels pixels;
-  Signature signature;
-  std::vector<Signature> small;
+  std::atomic<IconState> state{IconState::Pending};
+  ULONGLONG expires{};
 };
-using Artwork=std::vector<Candidate>;
-void AddIcon(Artwork& out, const IconPixels& icon, const Signature* small=nullptr) {
-  const auto sig=Fingerprint(icon.data.data(),48);
-  for(auto& prev:out) {
-    if(Difference(sig,prev.signature)>=4*256) continue;
-    if(small && prev.small.size()<8 &&
-       std::find(prev.small.begin(),prev.small.end(),*small)==prev.small.end())
-      prev.small.push_back(*small);
-    return;
-  }
-  if(out.size()>=maxIcons) return;
-  out.push_back({icon,sig,{}});
-  if(small) out.back().small.push_back(*small);
-}
-struct IconCatalog {
-  size_t version{};
-  Artwork icons;
-};
-std::mutex catalogLock;
-std::shared_ptr<const IconCatalog> catalog;
-std::atomic<size_t> publishedVersion{};
-std::atomic<bool> ready{false};
-HANDLE iconThread{};
-std::shared_ptr<const IconCatalog> CurrentCatalog() {
-  std::lock_guard guard(catalogLock);
-  return catalog;
-}
-// Only the worker builds a catalogue. Never overwrite a slot being used by XAML.
-void PublishCatalog(Artwork icons) {
-  auto old=CurrentCatalog();
-  if(old && old->icons.size()==icons.size() &&
-     std::equal(icons.begin(),icons.end(),old->icons.begin(),[](const auto& a,const auto& b){
-       return a.signature==b.signature && a.small==b.small && a.pixels.data==b.pixels.data;
-     })) return;
-  auto next=std::make_shared<IconCatalog>();
-  next->version=old ? old->version+1 : 1;
-  next->icons=std::move(icons);
-  std::lock_guard guard(catalogLock);
-  catalog=next;
-  publishedVersion.store(next->version,std::memory_order_release);
-}
-bool ReadPng(IWICImagingFactory* factory, const std::wstring& path, int side,
-             IconPixels& out) {
-  if (!factory || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
-    return false;
-  com_ptr<IWICBitmapDecoder> decoder;
-  com_ptr<IWICBitmapFrameDecode> frame;
-  com_ptr<IWICFormatConverter> convert;
-  UINT w{},h{};
-  if (FAILED(factory->CreateDecoderFromFilename(path.c_str(),nullptr,GENERIC_READ,
-          WICDecodeMetadataCacheOnLoad,decoder.put())) ||
-      FAILED(decoder->GetFrame(0,frame.put())) ||
-      FAILED(frame->GetSize(&w,&h)) || w!=UINT(side) || h!=w ||
-      FAILED(factory->CreateFormatConverter(convert.put())) ||
-      FAILED(convert->Initialize(frame.get(),GUID_WICPixelFormat32bppPBGRA,
-          WICBitmapDitherTypeNone,nullptr,0,WICBitmapPaletteTypeCustom)) ||
-      FAILED(convert->CopyPixels(nullptr,w*4,w*h*4,out.data.data()))) return false;
-  unsigned alpha = 0;
-  for (unsigned i=3;i<w*h*4;i+=4) alpha+=out.data[i];
-  return alpha > 256 && alpha < w*h*255;
-}
-// Read the package's app icon, not its document association icons. Accept
-// only simple relative asset names inside the local installation directory.
-bool PackageArt(IWICImagingFactory* factory, const std::wstring& folder, Artwork& out) {
-  if (!factory || folder.size()<3 || folder[1]!=L':' ||
-      GetDriveTypeW(folder.substr(0,3).c_str())!=DRIVE_FIXED) return false;
-  auto path = folder + L"\\AppxManifest.xml";
-  std::string xml(256*1024,'\0');
-  HANDLE file = CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,
-                            nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
-  if (file == INVALID_HANDLE_VALUE) return false;
-  DWORD bytes{};
-  BOOL ok = ReadFile(file,xml.data(),DWORD(xml.size()),&bytes,nullptr);
-  CloseHandle(file);
-  if (!ok) return false;
-  xml.resize(bytes);
-  constexpr std::string_view key = "Square44x44Logo=\"";
-  bool loaded=false;
-  size_t pos=0;
-  for(int index=0; index<6 && !stopping; ++index) {
-    auto start=xml.find(key,pos);
-    if (start==std::string::npos) break;
-    start+=key.size();
-    auto end=xml.find('"',start);
-    if (end==std::string::npos) break;
-    pos=end+1;
-    auto fileName=xml.substr(start,end-start);
-    if (fileName.size()<5 || fileName.size()>180 ||
-        fileName.find("..")!=std::string::npos ||
-        fileName.find_first_of(":*?<>|")!=std::string::npos ||
-        _stricmp(fileName.c_str()+fileName.size()-4,".png")) continue;
-    fileName.resize(fileName.size()-4);
-    std::replace(fileName.begin(),fileName.end(),'/','\\');
-    const auto base=folder+L"\\"+std::wstring(to_hstring(fileName))+L".targetsize-";
-    for (auto tail : {L"_altform-unplated.png",L".png",L"_altform-lightunplated.png"}) {
-      if (stopping || !useHD) return false;
-      IconPixels large,small;
-      if (!ReadPng(factory,base+L"48"+tail,48,large)) continue;
-      loaded=true;
+using Job = std::shared_ptr<IconJob>;
+std::mutex jobsLock;
+std::vector<Job> jobs;
+std::deque<Job> requests;
 
-      if (ReadPng(factory,base+L"24"+tail,24,small)) {
-        auto sig=Fingerprint(small.data.data(),24);
-        AddIcon(out,large,&sig);
-      } else AddIcon(out,large);
-    }
-  }
-  return loaded;
-}
-constexpr wchar_t packagesKey[] =
-    L"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages";
-std::wstring PackageFolder(const wchar_t* fullName) {
-  wchar_t folder[1024]{};
-  UINT32 length=1024;
-  if (GetPackagePathByFullName(fullName,&length,folder)==ERROR_SUCCESS) return folder;
-  DWORD bytes = sizeof(folder);
-  auto key = std::wstring(packagesKey)+L"\\"+fullName;
-  if (RegGetValueW(HKEY_CURRENT_USER,key.c_str(),L"PackageRootFolder",
-                   RRF_RT_REG_SZ,nullptr,folder,&bytes)!=ERROR_SUCCESS) return {};
-  return folder;
-}
-
-struct AppList {
-  std::vector<DWORD> processes;
-};
-BOOL CALLBACK CollectApp(HWND w, LPARAM param) {
-  if (!IsWindowVisible(w) || (GetWindowLongPtrW(w,GWL_EXSTYLE)&WS_EX_TOOLWINDOW)) return TRUE;
-  DWORD pid{};
-  GetWindowThreadProcessId(w,&pid);
-  auto& ids = reinterpret_cast<AppList*>(param)->processes;
-  // A hosted application can belong to the child window process.
-  if (!(GetWindowLongPtrW(w,GWL_STYLE)&WS_CHILD)) {
-    HWND child=FindWindowExW(w,nullptr,L"Windows.UI.Core.CoreWindow",nullptr);
-    DWORD appPid{};
-    if (child) GetWindowThreadProcessId(child,&appPid);
-    if (appPid && ids.size()<96 && std::find(ids.begin(),ids.end(),appPid)==ids.end())
-      ids.push_back(appPid);
-  }
-  if (pid && ids.size()<96 && std::find(ids.begin(),ids.end(),pid)==ids.end()) ids.push_back(pid);
-  return TRUE;
-}
-
-struct AppSource {
-  std::wstring key;
-  Artwork art;
-  ULONGLONG lastSeen{}, retry{};
-  unsigned failures{};
-  DWORD pid{};
-};
-struct IconWorker {
-  com_ptr<IWICImagingFactory> factory;
-  std::vector<AppSource> sources;
-  Artwork pins;
-  ULONGLONG readPinsAt{};
-};
-IconWorker* worker{}; // Accessed exclusively by InitIcons and its message loop.
-void RefreshApps() noexcept {
-  if (stopping || !useHD || !ready || !worker) return;
-  try {
-    auto& state=*worker;
-    const auto now=GetTickCount64();
-    retryDue=0;
-    if(now>=state.readPinsAt) {
-      Artwork pins;
-      for(const auto& icon:PinnedIcons()) AddIcon(pins,icon);
-      if(stopping || !useHD) return;
-      state.pins=std::move(pins);
-      state.readPinsAt=now+30000;
-    }
-    AppList list;
-    list.processes.reserve(96);
-    EnumWindows(CollectApp,reinterpret_cast<LPARAM>(&list));
-    auto& sources=state.sources;
-    if(!state.factory)
-      CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,
-                       IID_PPV_ARGS(state.factory.put()));
-    for(auto pid:list.processes) {
-      if(stopping || !useHD) return;
-      HANDLE h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
-      if(!h) continue;
-      wchar_t path[1024]{},package[512]{};
-      DWORD len=1024;
-      UINT32 plen=512;
-      BOOL pathRead=QueryFullProcessImageNameW(h,0,path,&len);
-      bool packaged=GetPackageFullName(h,&plen,package)==ERROR_SUCCESS;
-      CloseHandle(h);
-      if(!pathRead || len<7 || path[1]!=L':' || _wcsicmp(path+len-4,L".exe")) continue;
-      std::wstring exe(path,len);
-      const std::wstring key=packaged ? std::wstring(package) : exe;
-      auto it=std::find_if(sources.begin(),sources.end(),[&](const auto& x){
-        return !_wcsicmp(x.key.c_str(),key.c_str());
-      });
-      if(it==sources.end()) {
-        if(GetDriveTypeW(exe.substr(0,3).c_str())!=DRIVE_FIXED) continue;
-        if(sources.size()>=128)
-          sources.erase(std::min_element(sources.begin(),sources.end(),
-             [](const auto& x,const auto& y){return x.lastSeen<y.lastSeen;}));
-        sources.emplace_back();
-        it=sources.end()-1;
-        it->key=key;
-      }
-      if(it->lastSeen==now) continue;
-      it->lastSeen=now;
-      if(it->pid!=pid) { it->retry=0; it->failures=0; it->pid=pid; }
-      if(now>=it->retry) {
-        Artwork art;
-        bool loaded=packaged && PackageArt(state.factory.get(),PackageFolder(package),art);
-        if(!loaded && !stopping && useHD) {
-          IconPixels icon;
-          if(ReadIcon(path,icon)) {
-            AddIcon(art,icon);
-            loaded=true;
-          }
-        }
-        if(loaded) {
-          it->art=std::move(art);
-          it->failures=0;
-          it->retry=now+300000;
-        } else {
-          it->failures=std::min(4u,it->failures+1);
-          constexpr DWORD delays[]={750,1500,3000,60000};
-          it->retry=now+delays[it->failures-1];
-        }
-      }
-      if(it->failures && it->failures<4 && (!retryDue || it->retry<retryDue))
-        retryDue=it->retry;
-    }
-    if(stopping || !useHD) return;
-    // Keep pinned and visible apps first. Reuse recent closed apps only in spare slots.
-    std::stable_sort(sources.begin(),sources.end(),[](const auto& a,const auto& b){
-      return a.lastSeen>b.lastSeen;
+Job RequestIcon(const std::wstring& id, ULONGLONG now) {
+  if (id.empty() || !useHD || stopping || !wakeEvent) return {};
+  std::lock_guard guard(jobsLock);
+  std::erase_if(jobs,[now](const Job& j) {
+    return j->state.load()!=IconState::Pending && now>=j->expires;
+  });
+  for (const auto& j:jobs) if (j->id==id) return j;
+  if (requests.size()>=32) return {};
+  if (jobs.size()>=96) {
+    auto it=std::find_if(jobs.begin(),jobs.end(),[](const Job& j){
+      return j->state.load()!=IconState::Pending;
     });
-    Artwork out=state.pins;
-    out.reserve(maxIcons);
-    for(const auto& src:sources) {
-      if(stopping || !useHD) return;
-      if(out.size()>=maxIcons) break;
-      for(const auto& a:src.art) {
-        AddIcon(out,a.pixels);
-        for(const auto& sig:a.small) AddIcon(out,a.pixels,&sig);
-      }
-    }
-    PublishCatalog(std::move(out));
-  } catch (...) { Wh_Log(L"App icon refresh failed"); }
-}
-void RequestRefresh() {
-  if (!wakeEvent || !useHD) return;
-  static std::atomic<ULONGLONG> last{};
-  auto old=last.load(),now=GetTickCount64();
-  if (old && now-old < 2000) return;
-  if (last.compare_exchange_strong(old,now)) {
-    refreshRequested = true;
-    SetEvent(wakeEvent);
+    if(it==jobs.end()) return {};
+    jobs.erase(it);
   }
+  auto j=std::make_shared<IconJob>();
+  j->id=id;
+  jobs.push_back(j);
+  try { requests.push_back(j); } catch (...) { jobs.pop_back(); throw; }
+  SetEvent(wakeEvent);
+  return j;
 }
+
 DWORD WINAPI InitIcons(void*) {
   if (FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) return 0;
-  {
-    IconWorker state;
-    worker=&state;
-    ready=true;
-    refreshRequested=useHD.load();
-    WatchApps();
-    ready=false;
-    worker=nullptr;
+  while (!stopping) {
+    MSG m{};
+    while (!stopping && PeekMessageW(&m,nullptr,0,0,PM_REMOVE)) {
+      TranslateMessage(&m);
+      DispatchMessageW(&m);
+    }
+    if (stopping) break;
+    Job job;
+    {
+      std::lock_guard guard(jobsLock);
+      if (!useHD) { requests.clear(); jobs.clear(); }
+      if (!requests.empty()) {
+        job=requests.front();
+        requests.pop_front();
+      }
+    }
+    if (!job) {
+      if (MsgWaitForMultipleObjectsEx(1,&wakeEvent,INFINITE,QS_ALLINPUT,
+                                      MWMO_INPUTAVAILABLE)==WAIT_FAILED) break;
+      continue;
+    }
+    bool ok=false;
+    try { ok=useHD && !stopping && LoadAppIcon(job->id,job->pixels); }
+    catch (...) {}
+    job->expires=GetTickCount64()+(ok?300000:5000);
+    job->state.store(ok?IconState::Ready:IconState::Missing);
   }
   CoUninitialize();
   return 0;
 }
+
 using Writable = Media::Imaging::WriteableBitmap;
-struct Sample {
-  Media::Imaging::RenderTargetBitmap target{nullptr};
-  Windows::Foundation::IAsyncAction render{nullptr};
-  Windows::Foundation::IAsyncOperation<Windows::Storage::Streams::IBuffer> read{nullptr};
-  Controls::Image image{nullptr};
-  Media::ImageSource source{nullptr};
-  ULONGLONG started{};
-};
-struct KnownSource {
-  weak_ref<Media::ImageSource> source;
-  Signature signature;
-};
 struct IconOverride {
   Controls::Image image{nullptr};
   Media::ImageSource original{nullptr};
@@ -799,8 +489,15 @@ struct Button {
   Visual native{nullptr};
   Visual copy{nullptr};
   bool direct{}, app{};
-  Probe probe;
-  Sample sample;
+  Job job;
+  Controls::Image pendingImage{nullptr};
+  std::wstring appliedId;
+  Media::ImageSource pendingSource{nullptr};
+  void CancelIcon() noexcept {
+    job.reset();
+    pendingImage=nullptr;
+    pendingSource=nullptr;
+  }
   IconOverride hd;
   CompositionVisualSurface surface{nullptr};
   float originalOpacity{}, scale{1};
@@ -837,9 +534,7 @@ struct Session {
   std::vector<Button> scanBuffer;
   POINT rootOrigin{};
   RECT barRect{};
-  std::vector<KnownSource> known;
-  size_t bitmapVersion{};
-  std::vector<Writable> bitmaps;
+  std::vector<std::pair<std::weak_ptr<IconJob>,Writable>> bitmaps;
   bool directFailed{};
   int overlayDepth{};
   float dpi{};
@@ -898,10 +593,10 @@ void Restore(Button& b, Session& s) noexcept {
   b.trayText.reset();
   b.nextTextCheck=0;
   b.direct=false;
-  b.sample={};
+  b.CancelIcon();
+  b.appliedId.clear();
   // Release the source before the shell reuses the taskbar button.
   b.hd.Reset();
-  b.probe={};
   if (b.hidden) {
     try {
       if (b.app) SetAppOpacity(b.native, b.originalOpacity);
@@ -1163,191 +858,64 @@ Controls::Image FindIcon(DependencyObject const& element, int depth = 0,
   }
   return nullptr;
 }
-// Capture the icon alone while it is visible. Poll from the existing animation
-// timer so no asynchronous callback can outlive the mod.
-void BeginSample(Button& b, Session& s, ULONGLONG now) noexcept {
-  b.sample = {};
-  if (!b.app || !b.direct || !useHD) return;
+std::wstring ButtonId(const Button& b) {
+  auto value=Automation::AutomationProperties::GetAutomationId(b.owner);
+  return ParseButtonId(std::wstring_view(value));
+}
+
+// Keep XAML bitmaps on the owning thread. A worker result is usable only for
+// the same button, Image and source which initiated this hover.
+void StartIcon(Button& b, ULONGLONG now) noexcept {
   try {
-    auto image = FindIcon(b.content);
+    const auto id=ButtonId(b);
+    if (id.empty()) return;
+    auto image=FindIcon(b.content);
     if (!image) return;
-    auto source = image.Source();
+    auto source=image.Source();
     if (!source) return;
-    auto bitmap = source.try_as<Media::Imaging::BitmapImage>();
-    if (!bitmap || bitmap.PixelWidth() < 16 || bitmap.PixelWidth() >= 48 ||
-        bitmap.PixelWidth() != bitmap.PixelHeight()) return;
-    for (const auto& e : s.known)
-      if (e.source.get() == source) return;
-    Sample sample;
-    sample.image = image;
-    sample.source = source;
-    sample.started = now;
-    sample.target = Media::Imaging::RenderTargetBitmap();
-    sample.render = sample.target.RenderAsync(image,24,24);
-    b.sample = std::move(sample);
-  } catch (...) {
-    b.probe.reason=L"sample-error";
-  }
-}
-bool ReadSignature(Button& b, Session& s, Controls::Image const& image,
-                   Media::ImageSource const& source, Signature& sig) {
-  using Windows::Foundation::AsyncStatus;
-  auto& d = b.probe;
-  for (const auto& e : s.known) {
-    if (e.source.get() == source) { sig = e.signature; return true; }
-  }
-  auto& sample = b.sample;
-  if (!sample.render) { d.reason=L"sample-unavailable"; return false; }
-  if (image != sample.image || sample.source != source) {
-    d.reason=L"source-changed"; return false;
-  }
-  if (GetTickCount64()-sample.started > 400) {
-    d.reason=L"sample-timeout"; return false;
-  }
-  if (!sample.read) {
-    if (sample.render.Status() == AsyncStatus::Started) {
-      d.reason=L"render-pending"; d.retry=true; return false;
+    auto bitmap=source.try_as<Media::Imaging::BitmapSource>();
+    if (!bitmap || bitmap.PixelWidth()<16 || bitmap.PixelWidth()>=48 ||
+        bitmap.PixelWidth()!=bitmap.PixelHeight()) return;
+    b.job=RequestIcon(id,now);
+    if (b.job) {
+      b.pendingImage=image;
+      b.pendingSource=source;
     }
-    sample.render.GetResults();
-    sample.read = sample.target.GetPixelsAsync();
-  }
-  if (sample.read.Status() == AsyncStatus::Started) {
-    d.reason=L"pixels-pending"; d.retry=true; return false;
-  }
-  auto pixels = sample.read.GetResults();
-  int n = sample.target.PixelWidth();
-  if (n < 8 || n > 128 || n != sample.target.PixelHeight() ||
-      pixels.Length() < unsigned(n*n*4)) {
-    d.reason=L"sample-size"; return false;
-  }
-  sig = Fingerprint(pixels.data(),n);
-  int alpha=0;
-  for (size_t i=3;i<sig.size();i+=4) alpha+=sig[i];
-  if (alpha < 256) { d.reason=L"sample-blank"; return false; }
-  return true;
+  } catch (...) { b.CancelIcon(); }
 }
-void TryPinnedIcon(Button& b, Session& s) noexcept {
-  auto& d = b.probe;
-  d.width=d.height=0;
-  d.retry = false;
-  if (!b.app) return;
+
+void ApplyIcon(Button& b, Session& s) noexcept {
+  if (!b.job || b.job->state.load()==IconState::Pending) return;
+  auto job=std::move(b.job);
+  auto image=std::move(b.pendingImage);
+  auto source=std::move(b.pendingSource);
   try {
-    if (!useHD) { d.reason=L"HD-off"; return; }
-    if (!b.direct) {
-      d.reason=!magnify ? L"zoom-off" : s.directFailed ? L"direct-failed" : L"direct-off";
-      return;
-    }
-    if (!ready.load(std::memory_order_acquire)) { d.reason=L"cache-not-ready"; d.missedAt=0; return; }
-    auto snapshot=CurrentCatalog();
-    if (!snapshot || snapshot->icons.empty()) {
-      d.reason=L"cache-empty";
-      d.missedAt=snapshot ? snapshot->version : 0;
-      RequestRefresh();
-      return;
-    }
-    const auto& candidates=snapshot->icons;
-    auto image = FindIcon(b.content);
-    if (!image) { d.reason=L"no-named-image"; return; }
-
-    auto prop = Controls::Image::SourceProperty();
-    auto source = image.Source();
-    if (!source) { d.reason=L"empty-source"; return; }
-
-    if (auto size = source.try_as<Media::Imaging::BitmapSource>()) {
-      d.width = size.PixelWidth();
-      d.height = size.PixelHeight();
-    }
-    auto bitmap = source.try_as<Writable>();
-    if (!bitmap && !source.try_as<Media::Imaging::BitmapImage>()) {
-      d.reason=L"unsupported-source"; return;
-    }
-    int n = d.width;
-
-    if (n >= 48 && d.height >= 48) { d.reason=L"already-large"; return; }
-    if (n < 16 || n >= 48 || d.height != n) { d.reason=L"unsupported-size"; return; }
-    Signature sig{};
-    if (bitmap) {
-      auto pixels = bitmap.PixelBuffer();
-      if (pixels.Length() < unsigned(n*n*4)) { d.reason=L"short-buffer"; return; }
-      sig = Fingerprint(pixels.data(),n);
-    } else if (!ReadSignature(b,s,image,source,sig)) return;
-    if (!bitmap && b.sample.render) {
-      if (s.known.size() >= 24) {
-        std::erase_if(s.known,[](const auto& e){return !e.source.get();});
-        if (s.known.size() >= 24) s.known.erase(s.known.begin());
-      }
-      s.known.push_back({make_weak(source),sig});
-    }
-    int best = INT_MAX, second = INT_MAX;
-    size_t match = 0;
-    const size_t count=candidates.size();
-    for (size_t i=0; i<count; ++i) {
-      int score=Difference(sig,candidates[i].signature);
-      for(const auto& small:candidates[i].small)
-        score=std::min(score,Difference(sig,small));
-      if (score < best) { second = best; best = score; match = i; }
-      else if (score < second) second = score;
-    }
-
-    if (best > 12*256) { d.reason=L"no-match"; d.missedAt=snapshot->version; RequestRefresh(); return; }
-    if (second - best < 6*256) { d.reason=L"ambiguous"; return; }
-    if (image.GetBindingExpression(prop)) { d.reason=L"bound"; return; }
-    if (image.ReadLocalValue(prop) != source) { d.reason=L"not-local"; return; }
-    if (image.Stretch() == Media::Stretch::None) { d.reason=L"no-stretch"; return; }
-    if (!std::isfinite(image.Height()) && !std::isfinite(image.Width())) {
-      d.reason=L"auto-size"; return;
-    }
-    if(s.bitmapVersion!=snapshot->version) {
-      s.bitmaps.assign(count,Writable{nullptr});
-      s.bitmapVersion=snapshot->version;
-    }
-    auto& replacement = s.bitmaps[match];
+    if (!useHD || job->state!=IconState::Ready || !image || !image.IsLoaded() ||
+        ButtonId(b)!=job->id || FindIcon(b.content)!=image ||
+        image.Source()!=source) return;
+    auto prop=Controls::Image::SourceProperty();
+    if (image.GetBindingExpression(prop) || image.ReadLocalValue(prop)!=source ||
+        image.Stretch()==Media::Stretch::None ||
+        (!std::isfinite(image.Height()) && !std::isfinite(image.Width()))) return;
+    Writable replacement{nullptr};
+    for (const auto& item:s.bitmaps)
+      if (item.first.lock()==job) { replacement=item.second; break; }
     if (!replacement) {
-      Writable tmp(48,48);
-      auto bytes = tmp.PixelBuffer();
-      const auto& data = candidates[match].pixels.data;
-      if (bytes.Length() < data.size()) { d.reason=L"short-output"; return; }
-      std::memcpy(bytes.data(), data.data(), data.size());
-      tmp.Invalidate();
-      replacement = tmp;
+      replacement=Writable(48,48);
+      auto bytes=replacement.PixelBuffer();
+      const auto& data=job->pixels.data;
+      if (bytes.Length()<data.size()) return;
+      std::memcpy(bytes.data(),data.data(),data.size());
+      replacement.Invalidate();
+      if (s.bitmaps.size()>=48) s.bitmaps.erase(s.bitmaps.begin());
+      s.bitmaps.emplace_back(job,replacement);
     }
-    // Cache artwork, never a persistent override on a reusable XAML Image.
-    b.hd.Reset();
-    b.hd = {image, source, replacement};
+    b.appliedId=job->id;
+    b.hd={image,source,replacement};
     image.Source(replacement);
-    d.reason = L"HD-set";
-  } catch (...) {
+  } catch (...) { b.hd.Reset(); }
+}
 
-    d.reason = L"exception";
-    b.hd.Reset();
-  }
-}
-// A commit for the overlay does not complete a separate XAML RenderAsync.
-// Keep the source visible while the first read is in flight, without blocking
-// the UI thread or waiting for an app scan. Also handles re-entry mid-fade.
-bool PrepareIcon(Button& b, Session& s, ULONGLONG now) {
-  auto& p=b.probe;
-  if (!b.app || !b.direct || !useHD) return false;
-  if (!p.sampleStart) {
-    p.sampleStart=now;
-    BeginSample(b,s,now);
-  }
-  TryPinnedIcon(b,s);
-  const std::wstring_view why=p.reason;
-  const bool transient=why==L"sample-unavailable" || why==L"sample-blank" ||
-      why==L"source-changed" || why==L"empty-source" ||
-      (why==L"unsupported-size" && !p.width);
-  if (now-p.sampleStart < 60) {
-    if (p.retry) return true;
-    if (transient && !p.retries) {
-      ++p.retries;
-      BeginSample(b,s,now);
-      return true;
-    }
-  }
-  if (!p.retry && p.missedAt!=0) b.sample={};
-  return false;
-}
 bool DrawRun(TrayDevice& dev, ID2D1DeviceContext* dc, TrayRun const& r, float k) {
   auto family=r.family;
   UINT32 index{};
@@ -1522,6 +1090,12 @@ void Tick(Session& s) {
             return old.owner == b.owner && old.content == b.content;
           });
       if (it != s.buttons.end() && it->native == b.native) {
+        // Explorer may recycle the same XAML button during a long hover.
+        if (it->hd.image || it->job) {
+          try {
+            if (ButtonId(b)!=(it->job ? it->job->id : it->appliedId)) continue;
+          } catch (...) { continue; }
+        }
         const bool notification = b.notificationIcon;
         b = std::move(*it);
         b.notificationIcon = notification;
@@ -1681,28 +1255,19 @@ void Tick(Session& s) {
       Restore(b, s);
       continue;
     }
-    if (resting && !b.copy) {
-      if (b.probe.sampleStart) Restore(b,s);
-      continue;
-    }
+    if (resting && !b.copy) continue;
     if (resting) b.scale = 1;
     if (resting || b.scale != target || !b.copy || b.preparingSince ||
         !b.hidden)
       settled = false;
     const bool zoom = scaling && (!b.notificationIcon || scaleNotifications);
-    // Finish any bounded HD preparation before inserting the overlay.
-    // This keeps the original release handoff timing for application buttons.
     if (!b.copy) {
       b.direct = b.app && zoom && useHD && !s.directFailed;
-      if (b.direct && PrepareIcon(b,s,now)) {
-        b.scale=1;
-        continue;
-      }
+      if (b.direct) StartIcon(b,now);
       b.originalOpacity = b.native.Opacity();
       if (b.app) {
         auto animations = b.native.ImplicitAnimations();
         b.appOpacityAnimation = animations && animations.HasKey(L"Opacity");
-        Wh_Log(L"App implicit opacity: %d", int(b.appOpacityAnimation));
       }
       if (b.originalOpacity <= 0) { Restore(b,s); continue; }
       auto visual = ElementCompositionPreview::GetElementVisual(b.content);
@@ -1710,7 +1275,7 @@ void Tick(Session& s) {
         try {
           b.copy=s.compositor.CreateRedirectVisual(visual);
           b.direct=true;
-        } catch (...) { b.hd.Reset(); s.directFailed=true; b.direct=false; }
+        } catch (...) { b.CancelIcon(); b.hd.Reset(); s.directFailed=true; b.direct=false; }
       }
       if (!b.copy) {
         b.surface = s.compositor.CreateVisualSurface();
@@ -1736,6 +1301,7 @@ void Tick(Session& s) {
         return;
       }
     }
+    if (b.direct && !resting && b.job) ApplyIcon(b,s);
     // Stage the live visual at native size while the original is visible.
     if (b.preparingSince) b.scale = 1;
     const float imageScale = zoom ? b.scale : 1;
@@ -1804,17 +1370,6 @@ void Tick(Session& s) {
       else b.native.Opacity(0);
       if (!b.trayButton) b.copy.Opacity(b.originalOpacity);
     }
-    if (b.direct && b.hidden && !resting && useHD) {
-      if (b.probe.missedAt<publishedVersion.load(std::memory_order_acquire) && ready) {
-        b.probe.missedAt=SIZE_MAX;
-        b.probe.retry=true;
-        if (!b.sample.render) BeginSample(b,s,now);
-      }
-      if (b.probe.retry) {
-        TryPinnedIcon(b,s);
-        if (!b.probe.retry && b.probe.missedAt!=0) b.sample={};
-      }
-    }
   }
   // Keep checking live layout, but slow down when the wave is stationary.
   s.lastCursor = p;
@@ -1852,11 +1407,7 @@ LRESULT CALLBACK OverlayWndProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     if (wp & 1) {
       for (auto& b:session->buttons) if (b.app) Restore(b,*session);
       session->directFailed=false;
-      if (!useHD) {
-        session->known.clear();
-        session->bitmaps.clear();
-        session->bitmapVersion=0;
-      }
+      if (!useHD) session->bitmaps.clear();
     }
     if (wp & 2) {
       for (auto& b:session->buttons) {
