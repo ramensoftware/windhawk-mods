@@ -29,7 +29,7 @@
 // @description:vi  Mở thư mục dưới dạng tab trong cửa sổ File Explorer Windows 11 hiện có và chuyển sang tab đang mở thay vì tạo bản sao.
 // @description:zh-CN 在现有的 Windows 11 文件资源管理器窗口中以标签页打开文件夹，并聚焦已打开的标签页而不是重复创建。
 // @description:zh-TW 在現有的 Windows 11 檔案總管視窗中以分頁開啟資料夾，並聚焦已開啟的分頁而非重複建立。
-// @version         2.0.1
+// @version         2.0.2
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @license         MIT
@@ -1960,7 +1960,8 @@ class ShellTabCatalog {
     HWND ChooseRoutingHost(HWND excluded,
                            const SmartTabsSettings& settings,
                            HWND preferred = nullptr,
-                           HMONITOR preferredMonitor = nullptr) {
+                           HMONITOR preferredMonitor = nullptr,
+                           bool ignoreTabLimit = false) {
         if (excluded)
             excluded = GetAncestor(excluded, GA_ROOT);
         if (!preferred)
@@ -1981,7 +1982,7 @@ class ShellTabCatalog {
                                             L"ShellTabWindowClass", nullptr) ||
                 !inspected.insert(access.frame).second)
                 return false;
-            if (settings.maxTabsPerWindow > 0 &&
+            if (!ignoreTabLimit && settings.maxTabsPerWindow > 0 &&
                 CountTabsInFrame(access.frame) >= settings.maxTabsPerWindow)
                 return false;
             auto location = Inspect(access);
@@ -2006,15 +2007,9 @@ class ShellTabCatalog {
                     if (c.isPreferred) return c.frame;
                 return pool.front().frame;
             }
-            // "first": stable ordering by earliest window handle / top-level order.
-            HWND chosen = pool.front().frame;
-            for (const auto& c : pool) {
-                if (reinterpret_cast<uintptr_t>(c.frame) <
-                    reinterpret_cast<uintptr_t>(chosen)) {
-                    chosen = c.frame;
-                }
-            }
-            return chosen;
+            // "first": preserve IShellWindows enumeration order (creation order)
+            // rather than numeric HWND value, which reuses freed slots.
+            return pool.front().frame;
         };
 
         if (settings.preferSameMonitor && preferredMonitor) {
@@ -3879,13 +3874,22 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
 
     HWND primary = catalog.ChooseRoutingHost(source, settings,
                                              info->destinationHint,
-                                             info->preferredMonitor);
+                                             info->preferredMonitor,
+                                             /*ignoreTabLimit=*/false);
 
     const bool bypassDedup = info->ctrlHeld && settings.ctrlBypassDeduplicate;
     const bool doDedup = settings.deduplicateTabs && !bypassDedup;
-    const HWND dedupScope = settings.deduplicateAcrossWindows ? nullptr : primary;
+    HWND dedupScope = nullptr;
+    if (!settings.deduplicateAcrossWindows) {
+        dedupScope = primary ? primary
+                             : catalog.ChooseRoutingHost(
+                                   source, settings, info->destinationHint,
+                                   info->preferredMonitor,
+                                   /*ignoreTabLimit=*/true);
+    }
 
-    if (doDedup && (settings.deduplicateAcrossWindows || (primary && primary != source))) {
+    if (doDedup && (settings.deduplicateAcrossWindows ||
+                    (dedupScope && dedupScope != source))) {
         const auto match = catalog.FindFolder(folder.get(), source, dedupScope);
         if (match) {
             CompleteMerge(source, token, match->tab, match->browser.Get(),
@@ -4481,23 +4485,33 @@ static LRESULT WINAPI RouteDispatchMessage(const MSG* msg) {
     }
 
     const HWND targetHwnd = checkEmptyDblClick ? msg->hwnd : nullptr;
+    const HWND preFrame =
+        (targetHwnd && IsWindow(targetHwnd)) ? GetAncestor(targetHwnd, GA_ROOT) : nullptr;
+    est::OwnedPidl preFolder;
+    if (preFrame && IsWindow(preFrame)) {
+        est::ShellTabCatalog catalog;
+        if (auto preLoc = catalog.ReadFrameDestination(preFrame);
+            preLoc && preLoc->identity && !est::IsHomeAddress(preLoc->address)) {
+            preFolder = std::move(preLoc->identity);
+        }
+    }
+
     const LRESULT result = g_nextDispatchMessage(msg);
 
-    if (checkEmptyDblClick && IsWindow(targetHwnd)) {
-        const HWND frame = GetAncestor(targetHwnd, GA_ROOT);
-        if (frame && IsWindow(frame)) {
-            est::ShellTabCatalog catalog;
-            auto loc = catalog.ReadFrameDestination(frame);
-            if (loc && loc->view && loc->browser &&
-                !est::IsHomeAddress(loc->address)) {
-                ComPtr<IFolderView> folderView;
-                int selected = -1;
-                if (SUCCEEDED(loc->view.As(&folderView)) &&
-                    folderView->ItemCount(SVGIO_SELECTION, &selected) == S_OK &&
-                    selected == 0) {
-                    (void)loc->browser->BrowseObject(
-                        nullptr, SBSP_PARENT | SBSP_SAMEBROWSER);
-                }
+    if (checkEmptyDblClick && preFolder && IsWindow(targetHwnd) &&
+        IsWindow(preFrame)) {
+        est::ShellTabCatalog catalog;
+        auto loc = catalog.ReadFrameDestination(preFrame);
+        if (loc && loc->view && loc->browser && loc->identity &&
+            !est::IsHomeAddress(loc->address) &&
+            ILIsEqual(loc->identity.get(), preFolder.get())) {
+            ComPtr<IFolderView> folderView;
+            int selected = -1;
+            if (SUCCEEDED(loc->view.As(&folderView)) &&
+                folderView->ItemCount(SVGIO_SELECTION, &selected) == S_OK &&
+                selected == 0) {
+                (void)loc->browser->BrowseObject(
+                    nullptr, SBSP_PARENT | SBSP_SAMEBROWSER);
             }
         }
     }
