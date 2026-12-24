@@ -1,14 +1,14 @@
 // ==WindhawkMod==
 // @id              animated-dynamic-cursor
 // @name            Animated Dynamic Cursor
-// @description     Replaces the static mouse cursor with a physically simulated, animated cursor that swings, wobbles, squashes, bounces, shakes-to-find and cross-fades around its hotspot.
-// @version         1.9.1
+// @description     Replaces the static mouse cursor with a physically simulated, animated cursor that swings, wobbles, squashes and bounces around its hotspot, with optional playful extras
+// @version         1.17.0
 // @author          Deepma1ya
 // @github          https://github.com/Deepma1ya
 // @license         MIT
 // @include         windhawk.exe
 // @include         explorer.exe
-// @compilerOptions -ldwmapi -lgdi32 -luser32 -lshell32
+// @compilerOptions -ldwmapi -lgdi32 -luser32 -lshell32 -lshcore -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -44,7 +44,7 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
   spinner, crosshairs focus when held, and forbidden cursors shake "no" on click.
 * **Click recoil & scroll nudge** - left / right / middle clicks squash and kick
   the cursor; the scroll wheel gives any cursor a playful rotational nudge and
-  spin around the hotspot backed by both a self-healing mouse hook and Raw Input.
+  spin around the hotspot.
 * **Squash and stretch** - fast flicks stretch the cursor along the movement
   direction.
 * **Flicker-free with apps that swap cursors** - the mirrored cursor is
@@ -55,6 +55,46 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
 * **Shake to find** (off by default) - wiggle the mouse quickly back and forth and the cursor
   springs up to a big size so you can spot it, then eases back down. The hotspot
   never moves, and the gesture is ignored while any mouse button is held.
+* **Fun extras (all off by default)** - optional toys, each with its own switch:
+  * **Idle breathing and nap** - after a few seconds of stillness the cursor
+    breathes slowly, then settles into a sleepy tilt. Moving the mouse wakes it
+    with a little pop. The render loop goes back to sleep once it has settled.
+  * **Dizzy spin** - move the mouse in fast circles and the cursor winds up into a
+    wobbling spin, then unwinds with a jelly wobble when you stop.
+  * **Heavy drag** - while a button is held and you drag, the cursor leans and
+    stretches as if it were carrying something heavy, then bounces back on release.
+  * **Sparkles on clicks** - a few small, flat, solid confetti shapes (dots, rounded
+    stars, dashes and rings) pop out when you left-click or right-click.
+  * **Sparkles everywhere else** - the same confetti for everything except clicks:
+    when you slam the pointer hard into the edge of the screen, when the dizzy
+    spin ends and during the idle antics. Independent of the click
+    sparkles, so you can have either one, both or neither.
+  * **Idle antics** - when you leave the mouse alone the cursor starts playing near
+    the real pointer: it floats around, looks about, hops, twirls, plays peek-a-boo,
+    dances, orbits, stretches, zooms about and pokes at things. It can also turn
+    into a rocket and fly a figure of eight, race after a butterfly
+    or a little bird (which gets scared, flies a different random path every time
+    and, if you interrupt, flies off into the distance and fades away; the pointer
+    leans and flips in 3D as it chases), sneeze, blow bubbles, or curl up for a nap with
+    little Zs and a breathing sleep (with a gently twitching tail) until a bird or butterfly comes
+    to wake it (or you move the mouse). Touch the mouse and
+    it flies back to the real position in a little hurry; a click brings it back
+    almost instantly, so you never click where the cursor isn't. It plays for about
+    two minutes, then settles down until you use the mouse again. It animates every
+    frame while playing, so it uses more power than the still pointer.
+* **Pointer size** - the animated pointer follows Windows' own pointer size setting
+  (Settings > Accessibility > Mouse pointer and touch), on every monitor scaling.
+* **Hiding the real pointer** - by default the real pointer is hidden with the
+  Magnification API. On Windows builds where that API stops working (a second,
+  native pointer appears next to the animated one: Windows 11 build 26300 and
+  newer) the mod also swaps the standard Windows pointers (arrow, hand, text,
+  resize, move, busy, ...) for an invisible one while the animated pointer is
+  showing. The setting "Hiding the real pointer" can force that swap on every build
+  ("Always swap"), which also keeps screen sharing, streaming and recording tools
+  from drawing the real pointer on top of the animated one, or turn it off
+  ("Magnification API only"). Pointers that apps or games draw themselves are not
+  swapped. The normal pointers are put back whenever the animated pointer stops, on
+  unload, after a crash and if the mod's process is ended (see Troubleshooting).
 * **Jelly stop** - stopping abruptly after a fast flick makes the cursor squash
   along its direction of travel and wobble back like jelly.
 * **Press depth & double-click pulse** - the cursor sinks slightly while a button
@@ -66,14 +106,14 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
   small bounce.
 * **Low-power idle** - while the cursor is perfectly still the render loop
   blocks on an event and wakes instantly on any mouse input. A slow timeout
-  (about 7 checks per second) only catches cursor shape changes that happen
+  (a few checks per second) only catches cursor shape changes that happen
   without movement.
 
 ## How it works
 
 The mod runs as a Windhawk *tool mod* in its own `windhawk.exe` process: the
-input hooks, Raw Input, Magnification API and the physics / drawing loop all live
-there, so nothing here can hang or crash `explorer.exe`. The only thing that needs
+Raw Input mouse reader, the Magnification API and the physics / drawing loop all
+live there, so nothing here can hang or crash `explorer.exe`. The only thing that needs
 `explorer.exe` is creating a window in the UIAccess band (above Start, Search and
 the notification center), so inside `explorer.exe` the mod just creates that
 window and pumps its messages. The tool process draws into it. If that window
@@ -85,16 +125,43 @@ does not exist, the tool process falls back to its own topmost window.
   higher-privilege opaque window sits above the overlay band, the mod
   automatically restores the native cursor while hovering over it so your cursor
   never vanishes.
+* **Two pointers at once (a native one next to the animated one)** - on Windows 11
+  build 26300 and newer the Magnification API stops hiding the real pointer. The
+  default "Automatic" mode handles it by swapping the system pointers for an
+  invisible one; if you see it on another build, set "Hiding the real pointer" to
+  "Always swap the system pointers". (Diagnosed and first worked around by a user
+  in windhawk-mods issue #9054.)
+* **Pointer looks wrong or missing while the system pointers are swapped** - set
+  "Hiding the real pointer" to "Magnification API only", or disable the mod. The
+  normal pointers are restored automatically in every case the mod can detect; if
+  they are ever not,
+  open Settings > Bluetooth & devices > Mouse > Additional mouse settings >
+  Pointers and press Apply, or sign out and back in.
+* **Pointer size or cursor scheme changed but the cursor did not update** - the
+  mod caches the cursor images it captures. After changing the pointer size or
+  the cursor scheme in Windows Settings, if the animated cursor keeps its
+  previous appearance, disable and re-enable the mod in Windhawk to clear the
+  cache and reload the current pointer.
 * **Animation stops after the mod's process was ended** - the mod runs in its own
   `windhawk.exe -tool-mod` process. If that process is crashed or ended from Task
   Manager, Windows gives you the normal pointer back, but nothing restarts the
   animation. Disable and re-enable the mod in Windhawk to start it again.
+* **Good to know** - the animated cursor is a real window composited by the
+  desktop, so it can trail the hardware pointer by about a frame, and it shows up in
+  screenshots and recordings that normally leave the pointer out. (See
+  "Hiding the real pointer" for the opposite problem: capture tools drawing the
+  real pointer on top of it.)
 * **Other cursor mods** - this mod includes its own motion blur and shake-to-find.
   Do not run it together with Cursor Motion Blur, Pointer Afterimage Motion Blur,
   Shake to Find Cursor or the macOS magnifying cursor mod: two mods hiding the
   native pointer and drawing their own will fight each other.
 
 ## Credits
+
+The fix for the double pointer on Windows 11 build 26300 and newer is based on the
+diagnosis and the working approach (swapping the system pointers for an invisible
+one) shared by a user in
+[windhawk-mods issue #9054](https://github.com/ramensoftware/windhawk-mods/issues/9054).
 
 The demo recording uses the [Windows 11 Tail Cursor Concept](https://www.deviantart.com/jepricreations/art/Windows-11-Tail-Cursor-Concept-Free-962242647)
 by [jepriCreations](https://www.deviantart.com/jepricreations) (CC BY-NC-ND 3.0).
@@ -108,6 +175,37 @@ is currently showing, so it works with any cursor set.
 - shakeToFind: false
   $name: Shake to find
   $description: Quickly wiggling the mouse back and forth temporarily enlarges the cursor so it is easy to spot. The hotspot never moves.
+- idleNap: false
+  $name: Idle breathing and nap
+  $description: After the AFK time (see "Time until AFK animations start") the cursor breathes slowly, then settles into a sleepy tilt. Moving the mouse wakes it with a little pop.
+- dizzySpin: false
+  $name: Dizzy spin
+  $description: Moving the mouse in fast circles winds the cursor up into a wobbling spin. When you stop it unwinds with a jelly wobble. Ignored while a mouse button is held.
+- heavyDrag: false
+  $name: Heavy drag
+  $description: While a mouse button is held and you drag, the cursor leans and stretches as if carrying something heavy, then bounces back on release.
+- sparklePop: false
+  $name: Sparkles on clicks
+  $description: A few small, flat, solid confetti shapes (dots, rounded stars, dashes and rings) pop out when you left-click or right-click.
+- sparkleElsewhere: false
+  $name: Sparkles everywhere else
+  $description: The same confetti shapes for everything except clicks - when you slam the pointer hard into the edge of the screen, when the dizzy spin ends, and during the idle antics (twirls, landings, peek-a-boo, ta-da and so on). Works on its own, so you can have these without the click sparkles.
+- idleAntics: false
+  $name: Idle antics (playful)
+  $description: When you leave the mouse alone the cursor plays by itself close to the real pointer (floating, looking around, hopping, twirling, peek-a-boo, dancing, flying as a rocket, chasing a butterfly or a bird, napping with little Zs, sneezing, blowing bubbles and more). Touch the mouse and it flies back to the real position in a little hurry; a click brings it back almost instantly. It plays for about two minutes, then rests until you use the mouse again. It animates every frame while playing, so it uses a little more power than the still pointer.
+- anticsDistance: 70
+  $name: Idle antics - how far it wanders (pixels)
+  $description: How far from the real pointer the cursor goes while playing. Small values keep it close. (When it chases a bird or butterfly it needs more room and ranges about twice as far.)
+- afkDelay: 4
+  $name: Time until AFK animations start (seconds)
+  $description: How long the mouse must be left alone before the idle animations begin (the idle antics, and the idle breathing and nap).
+- pointerHiding: auto
+  $name: Hiding the real pointer
+  $description: How the real Windows pointer is hidden while the animated pointer is showing. Automatic uses the Magnification API and, on Windows builds where that API stops hiding the pointer (a second, native pointer appears next to the animated one - Windows 11 build 26300 and newer), also swaps the system pointers for an invisible one. "Always swap" does the swap on every Windows build and also hides the real pointer from screen sharing, streaming and recording tools, which otherwise draw it on top of the animated one. The swapped pointers are put back whenever the animated pointer stops, on unload, after a crash and if the mod's process is ended. Pointers that apps or games draw themselves are not swapped.
+  $options:
+  - auto: Automatic (recommended)
+  - magnification: Magnification API only
+  - swap: Always swap the system pointers
 - physicsStrength: 100
   $name: Physics strength (%)
   $description: How strongly mouse movement and acceleration swing the cursor body. 100 is the default, 0 disables swinging.
@@ -195,6 +293,9 @@ is currently showing, so it works with any cursor set.
 #include <windows.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <shellscalingapi.h>
+#include <sddl.h>
+#include <wtsapi32.h>
 
 #include <atomic>
 #include <cmath>
@@ -203,56 +304,9 @@ is currently showing, so it works with any cursor set.
 #include <cwchar>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
-
-#ifndef CURSOR_SUPPRESSED
-#define CURSOR_SUPPRESSED 0x00000002
-#endif
-
-#ifndef DWMWA_EXTENDED_FRAME_BOUNDS
-#define DWMWA_EXTENDED_FRAME_BOUNDS 9
-#endif
-
-#ifndef DWMWA_CLOAKED
-#define DWMWA_CLOAKED 14
-#endif
-
-#ifndef WS_EX_NOREDIRECTIONBITMAP
-#define WS_EX_NOREDIRECTIONBITMAP 0x00200000L
-#endif
-
-#ifndef RI_MOUSE_HWHEEL
-#define RI_MOUSE_HWHEEL 0x0800
-#endif
-
-#ifndef WM_WTSSESSION_CHANGE
-#define WM_WTSSESSION_CHANGE 0x02B1
-#endif
-
-#ifndef WTS_SESSION_UNLOCK
-#define WTS_SESSION_UNLOCK 0x8
-#endif
-
-#ifndef WTS_CONSOLE_CONNECT
-#define WTS_CONSOLE_CONNECT 0x1
-#endif
-
-#ifndef NOTIFY_FOR_THIS_SESSION
-#define NOTIFY_FOR_THIS_SESSION 0
-#endif
-
-#ifndef WM_POWERBROADCAST
-#define WM_POWERBROADCAST 0x0218
-#endif
-
-#ifndef PBT_APMRESUMEAUTOMATIC
-#define PBT_APMRESUMEAUTOMATIC 0x0012
-#endif
-
-#ifndef PBT_APMRESUMESUSPEND
-#define PBT_APMRESUMESUSPEND 0x0007
-#endif
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;  // this mod's module
 
@@ -303,12 +357,30 @@ constexpr size_t kCacheByteBudget = 48u * 1024u * 1024u;
 constexpr int kHistCap = 16;                     // cursor sample history length
 constexpr ULONGLONG kIdleAfterMs = 300;          // still for this long -> low-power idle
 constexpr DWORD kIdleWaitMs = 150;               // at rest: slow timeout, only catches shape changes without movement
+constexpr DWORD kIdleLongWaitMs = 250;           // the same after a couple of seconds of stillness (fewer wake-ups)
+constexpr ULONGLONG kIdleLongAfterMs = 2000;
 constexpr DWORD kInactiveWaitMs = 100;           // overlay inactive (pointer hidden, cooldown): wake-event timeout
 constexpr DWORD kPausedWaitMs = 250;             // paused for a fullscreen app: wake-event timeout
 constexpr double kInactiveMinPeriodSec = 0.016;  // never spin faster than ~60 Hz while inactive
 
+// Fun extras
+constexpr ULONGLONG kNapBreatheMs = 6000;        // it breathes this long, then settles into the sleepy tilt
+constexpr float kNapTilt = 0.20f;                // sleepy tilt (radians)
+constexpr DWORD kNapTickMs = 33;                 // render tick while only the breathing / nap settle runs
+constexpr int kMaxSparkles = 64;
+
+// Hide the real pointer from screen capture
+constexpr ULONGLONG kBlankDelayMs = 600;         // the overlay must have been up this long before the pointers are swapped
+constexpr ULONGLONG kBlankRetryMs = 30000;       // after a failed attempt, leave the pointers alone this long
+
+// Idle antics
+constexpr int kActCount = 17;
+constexpr ULONGLONG kAnticsMaxMs = 120000;       // plays this long, then settles down until the mouse is used again
+enum { AP_HOME = 0, AP_PLAY, AP_RETURN, AP_SETTLE };
+
 #define OVERLAY_CLASS L"AnimatedDynamicCursorOverlay"
 #define BAND_CLASS L"AnimatedDynamicCursorBand"
+#define INPUT_CLASS L"AnimatedDynamicCursorInput"
 #define WM_APP_WATCH (WM_APP + 2)  // to explorer's band window: wParam = tool process id to watch
 
 enum class CursorKind : uint8_t {
@@ -478,6 +550,15 @@ struct Settings {
     float stopJelly = 1.0f;
     bool shakeToFind = false;
     float shakeSize = 2.5f;
+    bool idleNap = false;
+    bool dizzySpin = false;
+    bool heavyDrag = false;
+    bool sparklePop = false;        // sparkles on left / right clicks
+    bool sparkleElsewhere = false;  // sparkles for everything else (dizzy spin end, idle antics)
+    int pointerHiding = 0;  // 0 automatic, 1 Magnification API only, 2 always swap the system pointers
+    bool idleAntics = false;
+    float anticsDist = 70.0f;
+    ULONGLONG afkDelayMs = 4000;
 };
 
 static int ReadInt(PCWSTR name, int lo, int hi) {
@@ -520,6 +601,18 @@ static void LoadSettings(Settings& s) {
     s.stopJelly = ReadInt(L"stopJelly", 0, 300) / 100.0f;
     s.shakeToFind = Wh_GetIntSetting(L"shakeToFind") != 0;
     s.shakeSize = ReadInt(L"shakeToFindSize", 150, 400) / 100.0f;
+    s.idleNap = Wh_GetIntSetting(L"idleNap") != 0;
+    s.dizzySpin = Wh_GetIntSetting(L"dizzySpin") != 0;
+    s.heavyDrag = Wh_GetIntSetting(L"heavyDrag") != 0;
+    s.sparklePop = Wh_GetIntSetting(L"sparklePop") != 0;
+    s.sparkleElsewhere = Wh_GetIntSetting(L"sparkleElsewhere") != 0;
+    if (PCWSTR mode = Wh_GetStringSetting(L"pointerHiding")) {
+        s.pointerHiding = !wcscmp(mode, L"swap") ? 2 : (!wcscmp(mode, L"magnification") ? 1 : 0);
+        Wh_FreeStringSetting(mode);
+    }
+    s.idleAntics = Wh_GetIntSetting(L"idleAntics") != 0;
+    s.anticsDist = (float)ReadInt(L"anticsDistance", 30, 160);
+    s.afkDelayMs = (ULONGLONG)ReadInt(L"afkDelay", 1, 600) * 1000;
 }
 
 // ---------------------------------------------------------------------------
@@ -536,7 +629,6 @@ static HANDLE g_renderThread = nullptr;
 static HANDLE g_inputThread = nullptr;
 static HANDLE g_inputReady = nullptr;
 static DWORD g_inputThreadId = 0;
-static HHOOK g_mouseHook = nullptr;
 static std::atomic<bool> g_displayDirty{false};
 static std::atomic<bool> g_themeDirty{false};
 
@@ -547,15 +639,6 @@ static std::atomic<bool> g_renderIdle{false};
 static inline void WakeRender() {
     if (g_renderIdle.load(std::memory_order_relaxed) && g_wakeEvent) SetEvent(g_wakeEvent);
 }
-
-static int g_diagBudget = 120;  // render thread only
-#define DIAG(...)                        \
-    do {                                 \
-        if (g_diagBudget > 0) {          \
-            --g_diagBudget;              \
-            Wh_Log(__VA_ARGS__);         \
-        }                                \
-    } while (0)
 
 // ---------------------------------------------------------------------------
 // Input events (producer: input thread, consumer: render thread)
@@ -591,118 +674,6 @@ static bool PopEvent(InputEvent& e) {
     return true;
 }
 
-// Input-thread-only state for WH_MOUSE_LL + Raw Input deduplication & auto-rehook
-struct SeenEvent {
-    uint8_t type = 0;
-    uint8_t button = 0;
-    int16_t delta = 0;
-    ULONGLONG tick = 0;
-    bool valid = false;
-};
-
-constexpr int kSeenCap = 16;
-static SeenEvent g_seenHook[kSeenCap];
-static SeenEvent g_seenRaw[kSeenCap];
-static int g_seenHookNext = 0;
-static int g_seenRawNext = 0;
-static int g_hookMissCount = 0;
-static ULONGLONG g_lastRehookMs = 0;
-static HINSTANCE g_inputHinst = nullptr;
-
-static bool ConsumeSeen(SeenEvent* buf, uint8_t type, uint8_t button, int16_t delta, ULONGLONG now) {
-    int bestIdx = -1;
-    ULONGLONG bestTick = ~0ULL;
-    for (int i = 0; i < kSeenCap; ++i) {
-        if (!buf[i].valid) continue;
-        if (now - buf[i].tick > 35) {
-            buf[i].valid = false;
-            continue;
-        }
-        if (buf[i].type == type && buf[i].button == button && buf[i].delta == delta) {
-            if (buf[i].tick < bestTick) {
-                bestTick = buf[i].tick;
-                bestIdx = i;
-            }
-        }
-    }
-    if (bestIdx >= 0) {
-        buf[bestIdx].valid = false;
-        return true;
-    }
-    return false;
-}
-
-static void RecordSeen(SeenEvent* buf, int& nextIdx, uint8_t type, uint8_t button, int16_t delta, ULONGLONG now) {
-    buf[nextIdx] = {type, button, delta, now, true};
-    nextIdx = (nextIdx + 1) & (kSeenCap - 1);
-}
-
-static LRESULT CALLBACK MouseLLProc(int nCode, WPARAM wParam, LPARAM lParam);
-
-static void ReinstallMouseHook(ULONGLONG now, bool force) {
-    if (!force && now - g_lastRehookMs < 2000) return;
-    g_lastRehookMs = now;
-    if (g_mouseHook) {
-        UnhookWindowsHookEx(g_mouseHook);
-        g_mouseHook = nullptr;
-    }
-    g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseLLProc, g_inputHinst, 0);
-    if (!g_mouseHook) {
-        g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseLLProc, GetModuleHandleW(nullptr), 0);
-    }
-    g_hookMissCount = 0;
-}
-
-static void EmitInputFromHook(uint8_t type, uint8_t button, int16_t delta) {
-    const ULONGLONG now = GetTickCount64();
-    g_hookMissCount = 0;
-    if (ConsumeSeen(g_seenRaw, type, button, delta, now)) return;
-    RecordSeen(g_seenHook, g_seenHookNext, type, button, delta, now);
-    PushEvent(type, button, delta);
-}
-
-static void EmitInputFromRaw(uint8_t type, uint8_t button, int16_t delta) {
-    const ULONGLONG now = GetTickCount64();
-    if (ConsumeSeen(g_seenHook, type, button, delta, now)) {
-        g_hookMissCount = 0;
-        return;
-    }
-    RecordSeen(g_seenRaw, g_seenRawNext, type, button, delta, now);
-    PushEvent(type, button, delta);
-    if (++g_hookMissCount >= 2) {
-        ReinstallMouseHook(now, false);
-    }
-}
-
-static LRESULT CALLBACK MouseLLProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION && lParam) {
-        const MSLLHOOKSTRUCT* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
-        switch (wParam) {
-            case WM_MOUSEMOVE: WakeRender(); break;
-            case WM_LBUTTONDOWN: EmitInputFromHook(EV_BTN_DOWN, 0, 0); break;
-            case WM_LBUTTONUP:   EmitInputFromHook(EV_BTN_UP, 0, 0); break;
-            case WM_RBUTTONDOWN: EmitInputFromHook(EV_BTN_DOWN, 1, 0); break;
-            case WM_RBUTTONUP:   EmitInputFromHook(EV_BTN_UP, 1, 0); break;
-            case WM_MBUTTONDOWN: EmitInputFromHook(EV_BTN_DOWN, 2, 0); break;
-            case WM_MBUTTONUP:   EmitInputFromHook(EV_BTN_UP, 2, 0); break;
-            case WM_XBUTTONDOWN: EmitInputFromHook(EV_BTN_DOWN, 3, 0); break;
-            case WM_XBUTTONUP:   EmitInputFromHook(EV_BTN_UP, 3, 0); break;
-            case WM_MOUSEWHEEL: {
-                const int16_t d = (int16_t)GET_WHEEL_DELTA_WPARAM(ms->mouseData);
-                if (d != 0) EmitInputFromHook(EV_WHEEL, 0, d);
-                break;
-            }
-            case WM_MOUSEHWHEEL: {
-                const int16_t d = (int16_t)GET_WHEEL_DELTA_WPARAM(ms->mouseData);
-                if (d != 0) EmitInputFromHook(EV_HWHEEL, 0, d);
-                break;
-            }
-            default: break;
-        }
-    }
-    return CallNextHookEx(nullptr, nCode, wParam, lParam);
-}
-
 static void UnregisterRawMouseInput() {
     RAWINPUTDEVICE rid = {};
     rid.usUsagePage = 0x01;
@@ -735,47 +706,36 @@ static LRESULT CALLBACK InputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                     if (ri->header.dwType == RIM_TYPEMOUSE) {
                         const USHORT flags = ri->data.mouse.usButtonFlags;
                         if (ri->data.mouse.lLastX != 0 || ri->data.mouse.lLastY != 0) WakeRender();
-                        if (flags & RI_MOUSE_LEFT_BUTTON_DOWN)   EmitInputFromRaw(EV_BTN_DOWN, 0, 0);
-                        if (flags & RI_MOUSE_LEFT_BUTTON_UP)     EmitInputFromRaw(EV_BTN_UP, 0, 0);
-                        if (flags & RI_MOUSE_RIGHT_BUTTON_DOWN)  EmitInputFromRaw(EV_BTN_DOWN, 1, 0);
-                        if (flags & RI_MOUSE_RIGHT_BUTTON_UP)    EmitInputFromRaw(EV_BTN_UP, 1, 0);
-                        if (flags & RI_MOUSE_MIDDLE_BUTTON_DOWN) EmitInputFromRaw(EV_BTN_DOWN, 2, 0);
-                        if (flags & RI_MOUSE_MIDDLE_BUTTON_UP)   EmitInputFromRaw(EV_BTN_UP, 2, 0);
+                        if (flags & RI_MOUSE_LEFT_BUTTON_DOWN)   PushEvent(EV_BTN_DOWN, 0, 0);
+                        if (flags & RI_MOUSE_LEFT_BUTTON_UP)     PushEvent(EV_BTN_UP, 0, 0);
+                        if (flags & RI_MOUSE_RIGHT_BUTTON_DOWN)  PushEvent(EV_BTN_DOWN, 1, 0);
+                        if (flags & RI_MOUSE_RIGHT_BUTTON_UP)    PushEvent(EV_BTN_UP, 1, 0);
+                        if (flags & RI_MOUSE_MIDDLE_BUTTON_DOWN) PushEvent(EV_BTN_DOWN, 2, 0);
+                        if (flags & RI_MOUSE_MIDDLE_BUTTON_UP)   PushEvent(EV_BTN_UP, 2, 0);
                         if (flags & (RI_MOUSE_BUTTON_4_DOWN | RI_MOUSE_BUTTON_5_DOWN)) {
-                            EmitInputFromRaw(EV_BTN_DOWN, 3, 0);
+                            PushEvent(EV_BTN_DOWN, 3, 0);
                         }
                         if (flags & (RI_MOUSE_BUTTON_4_UP | RI_MOUSE_BUTTON_5_UP)) {
-                            EmitInputFromRaw(EV_BTN_UP, 3, 0);
+                            PushEvent(EV_BTN_UP, 3, 0);
                         }
                         if (flags & RI_MOUSE_WHEEL) {
                             const int16_t d = (int16_t)ri->data.mouse.usButtonData;
-                            if (d != 0) EmitInputFromRaw(EV_WHEEL, 0, d);
+                            if (d != 0) PushEvent(EV_WHEEL, 0, d);
                         }
                         if (flags & RI_MOUSE_HWHEEL) {
                             const int16_t d = (int16_t)ri->data.mouse.usButtonData;
-                            if (d != 0) EmitInputFromRaw(EV_HWHEEL, 0, d);
+                            if (d != 0) PushEvent(EV_HWHEEL, 0, d);
                         }
                     }
                 }
             }
             return 0;
         }
-        case WM_POWERBROADCAST:
-            if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) {
-                RegisterRawMouseInput(hwnd);
-                ReinstallMouseHook(GetTickCount64(), true);
-            }
+        case WM_POWERBROADCAST:  // raw input registrations can be lost across suspend and across a session lock
+            if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) RegisterRawMouseInput(hwnd);
             return TRUE;
         case WM_WTSSESSION_CHANGE:
-            if (wParam == WTS_SESSION_UNLOCK || wParam == WTS_CONSOLE_CONNECT) {
-                RegisterRawMouseInput(hwnd);
-                ReinstallMouseHook(GetTickCount64(), true);
-            }
-            return 0;
-        case WM_TIMER:
-            if (wParam == 1 && !g_mouseHook) {
-                ReinstallMouseHook(GetTickCount64(), false);
-            }
+            if (wParam == WTS_SESSION_UNLOCK || wParam == WTS_CONSOLE_CONNECT) RegisterRawMouseInput(hwnd);
             return 0;
         default:
             break;
@@ -1060,7 +1020,7 @@ static bool DirectCapture(HBITMAP hbmColor, HBITMAP hbmMask, int cw, int ch, int
 }
 
 // quick = capture only the first frame and fill contentId (cheap; used to identify a handle).
-static bool BuildCursorImage(HCURSOR cur, CursorImage& img, bool quick = false) {
+static bool BuildCursorImageAt(HCURSOR cur, CursorImage& img, bool quick) {
     const ULONGLONG startMs = GetTickCount64();
 
     ICONINFO ii = {};
@@ -1174,6 +1134,111 @@ static bool BuildCursorImage(HCURSOR cur, CursorImage& img, bool quick = false) 
     return true;
 }
 
+// ---- the pointer size -------------------------------------------------------------------------------------------
+// Settings > Accessibility > Mouse pointer and touch can make the pointer bigger (registry CursorBaseSize: 32 px at size 1, 16 px
+// more per step, up to 256 px). The handles Windows hands out for the standard pointers can stay at the smallest size, so a
+// picture taken from them would never grow. The standard pointers are therefore loaded again at the real size, from the
+// user's own cursor scheme where it names a file. (Pointers that apps draw themselves are used as they are.)
+
+static int PointerBaseSize() {
+    DWORD size = 0, len = sizeof(size);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", L"CursorBaseSize", RRF_RT_REG_DWORD, nullptr, &size, &len) ==
+            ERROR_SUCCESS && size >= 32 && size <= 256)
+        return (int)size;
+    return 32;
+}
+
+// The size in pixels Windows draws the standard pointers at, on the monitor the pointer is on. Windows scales the pointer in
+// steps with the monitor's scaling (x1 up to 125%, x1.5 up to 175%, ...): SM_CXCURSOR for that DPI is the size-1 pointer.
+static int SystemPointerPx() {
+    POINT pt = {0, 0};
+    GetCursorPos(&pt);
+    UINT dpi = 96, dpiY = 96;
+    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    if (!mon || FAILED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dpi, &dpiY)) || dpi == 0) dpi = 96;
+    return ClampI(MulDiv(PointerBaseSize(), GetSystemMetricsForDpi(SM_CXCURSOR, dpi), 32), 16, 512);
+}
+
+static const struct { UINT id; const wchar_t* name; } kStdCursors[] = {
+    {32512, L"Arrow"},    {32513, L"IBeam"},    {32514, L"Wait"},     {32515, L"Crosshair"}, {32516, L"UpArrow"},
+    {32642, L"SizeNWSE"}, {32643, L"SizeNESW"}, {32644, L"SizeWE"},   {32645, L"SizeNS"},    {32646, L"SizeAll"},
+    {32648, L"No"},       {32649, L"Hand"},     {32650, L"AppStarting"}, {32651, L"Help"},   {32671, L"Pin"},
+    {32672, L"Person"}};
+
+struct SizedCursor {
+    HCURSOR src = nullptr;
+    int size = 0;
+    HCURSOR sized = nullptr;
+};
+static std::vector<SizedCursor> g_sizedCursors;  // render thread only
+
+static void ClearSizedCursors() {
+    for (auto& e : g_sizedCursors) {
+        if (e.sized) DestroyCursor(e.sized);
+    }
+    g_sizedCursors.clear();
+}
+
+static int CursorWidth(HCURSOR cur) {
+    ICONINFO ii = {};
+    if (!GetIconInfo(cur, &ii)) return 0;
+    BITMAP bm = {};
+    int w = 0;
+    if (ii.hbmColor && GetObjectW(ii.hbmColor, sizeof(bm), &bm)) w = bm.bmWidth;
+    else if (ii.hbmMask && GetObjectW(ii.hbmMask, sizeof(bm), &bm)) w = bm.bmWidth;
+    if (ii.hbmColor) DeleteObject(ii.hbmColor);
+    if (ii.hbmMask) DeleteObject(ii.hbmMask);
+    return w;
+}
+
+static HCURSOR LoadStandardPointer(UINT id, const wchar_t* regName, int size) {
+    WCHAR path[MAX_PATH];
+    DWORD len = sizeof(path);
+    HANDLE loaded = nullptr;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", regName, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, path, &len) ==
+            ERROR_SUCCESS && path[0]) {
+        loaded = LoadImageW(nullptr, path, IMAGE_CURSOR, size, size, LR_LOADFROMFILE);
+    }
+    if (!loaded) loaded = LoadImageW(nullptr, MAKEINTRESOURCEW(id), IMAGE_CURSOR, size, size, 0);
+    return (HCURSOR)loaded;
+}
+
+// The standard pointer `h` at the size the user chose, or nullptr if it is not a standard pointer, is already that big, or
+// cannot be loaded (then the handle itself is used). The result is kept for the next capture and freed with the cache.
+static HCURSOR StandardPointerAtSize(HCURSOR h, int curW) {
+    for (const auto& c : kStdCursors) {
+        if (LoadCursorW(nullptr, MAKEINTRESOURCEW(c.id)) != h) continue;
+        const int want = SystemPointerPx();
+        if (want <= curW + 1) return nullptr;
+        for (auto& e : g_sizedCursors) {
+            if (e.src != h) continue;
+            if (e.size != want || !e.sized) {
+                if (e.sized) DestroyCursor(e.sized);
+                e.sized = LoadStandardPointer(c.id, c.name, want);
+                e.size = want;
+            }
+            return e.sized;
+        }
+        SizedCursor made;
+        made.src = h;
+        made.size = want;
+        made.sized = LoadStandardPointer(c.id, c.name, want);
+        g_sizedCursors.push_back(made);
+        return made.sized;
+    }
+    return nullptr;
+}
+
+static bool BuildCursorImage(HCURSOR cur, CursorImage& img, bool quick = false) {
+    const int curW = CursorWidth(cur);
+    if (curW > 0) {
+        if (HCURSOR big = StandardPointerAtSize(cur, curW)) {
+            if (BuildCursorImageAt(big, img, quick)) return true;
+        }
+    }
+    return BuildCursorImageAt(cur, img, quick);
+}
+
 // ---------------------------------------------------------------------------
 // Bilinear sampling of premultiplied ARGB
 // ---------------------------------------------------------------------------
@@ -1209,8 +1274,46 @@ static inline uint32_t SampleBilinear(const uint32_t* p, int w, int h, float u, 
 }
 
 // ---------------------------------------------------------------------------
-// Dynamic APIs (Magnification, DPI, Z-Order Window Bands, WTS Session)
+// Magnification API (loaded on demand, and reloadable after a failure)
 // ---------------------------------------------------------------------------
+
+// True while the system pointers are swapped for the invisible one (read by the crash filter).
+static std::atomic<bool> g_blankActive{false};
+
+static void ReloadCursors() { SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0); }
+
+// The Windows build number (22621, 26100, ...), 0 if unknown.
+static DWORD g_osBuild = 0;
+static DWORD OsBuildNumber() {
+    using RtlGetVersion_t = LONG(WINAPI*)(PRTL_OSVERSIONINFOW);
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    auto fn = ntdll ? (RtlGetVersion_t)GetProcAddress(ntdll, "RtlGetVersion") : nullptr;
+    RTL_OSVERSIONINFOW vi = {};
+    vi.dwOSVersionInfoSize = sizeof(vi);
+    return (fn && fn(&vi) == 0) ? vi.dwBuildNumber : 0;
+}
+// From this build on the Magnification API stops hiding the real pointer (while still reporting success), so a second,
+// native pointer shows next to the animated one. See windhawk-mods issue #9054.
+constexpr DWORD kMagnificationBrokenBuild = 26300;
+
+// The same fact kept in the mod's storage: if the process is ended while the pointers are swapped, whoever
+// notices (the explorer.exe side, or the next start of the mod) knows to put them back, and otherwise leaves the
+// user's cursor scheme alone. Per user, as the storage is shared by everyone signed in on the machine.
+static WCHAR g_hiddenKey[256] = L"cursorsHidden";
+
+static void BuildHiddenKey() {
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return;
+    alignas(TOKEN_USER) BYTE buf[SECURITY_MAX_SID_SIZE + sizeof(TOKEN_USER)];
+    DWORD len;
+    LPWSTR sid;
+    if (GetTokenInformation(token, TokenUser, buf, sizeof(buf), &len) &&
+        ConvertSidToStringSidW(((TOKEN_USER*)buf)->User.Sid, &sid)) {
+        swprintf_s(g_hiddenKey, L"cursorsHidden_%s", sid);
+        LocalFree(sid);
+    }
+    CloseHandle(token);
+}
 
 // MagShowSystemCursor, published for the crash filter (null while Magnification is not loaded).
 static std::atomic<BOOL(WINAPI*)(BOOL)> g_magShowFn{nullptr};
@@ -1256,13 +1359,6 @@ struct MagApi {
         return Load();
     }
 };
-
-typedef HRESULT(WINAPI* PFN_SHQueryUserNotificationState)(int*);
-typedef void*(WINAPI* PFN_SetThreadDpiAwarenessContext)(void*);
-typedef HWND(WINAPI* PFN_CreateWindowInBand)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int,
-                                             HWND, HMENU, HINSTANCE, LPVOID, DWORD);
-typedef BOOL(WINAPI* PFN_WTSRegisterSessionNotification)(HWND, DWORD);
-typedef BOOL(WINAPI* PFN_WTSUnRegisterSessionNotification)(HWND);
 
 // ---------------------------------------------------------------------------
 // Overlay window procedure
@@ -1329,6 +1425,15 @@ static HWND FindBandWindow(HWND failed) {
 // The engine: overlay window, physics and rendering (lives on the render thread)
 // ---------------------------------------------------------------------------
 
+// One flat piece of a creature (bird, butterfly), in canvas pixels.
+struct CrPart {
+    int type = 0;  // 0 ellipse, 1 capsule (half-length a, radius b), 2 triangle (x[], y[])
+    float cx = 0.0f, cy = 0.0f, rot = 0.0f, a = 1.0f, b = 1.0f;
+    float x[3] = {0.0f, 0.0f, 0.0f}, y[3] = {0.0f, 0.0f, 0.0f};
+    uint8_t r = 255, g = 255, bl = 255;
+};
+enum { CR_NONE = 0, CR_ARRIVE, CR_HOVER, CR_COME, CR_FLEE, CR_LEAVE };
+
 class Engine {
 public:
     bool Init();
@@ -1375,6 +1480,43 @@ private:
                    float t);
     bool PresentOverlay(int ix, int iy, BYTE alpha);
     void FlushEvents();
+    float Rand01();
+    void SpawnSparkles(Vec2 origin, int count, float speed, bool ring, Vec2 dir = Vec2(), float spread = 0.0f);
+    struct Sparkle;
+    Sparkle* NewParticle();
+    void EmitParticle(Vec2 p, Vec2 v, int shape, float size, float life, uint8_t r, uint8_t g, uint8_t b, float spin,
+                      float grav, float dragK, float sway);
+    // creatures (a bird or a butterfly that the cursor chases, or that wakes it up)
+    void CrSpawn(int kind, int mode, Vec2 start, Vec2 home, Vec2 anchor, float rc);
+    void CrFlee();
+    Vec2 CrTrail(float delay) const;
+    void CrLeave();
+    void UpdateCreature(float dt, Vec2 cursorW);
+    void DrawCreature(int vix, int viy);
+    void FillPart(const CrPart& p, float alpha);
+    Vec2 ClampWorld(Vec2 anchor, Vec2 w) const;
+    void UpdateBlank(ULONGLONG nowMs);
+    void ApplyBlank(ULONGLONG nowMs);
+    void RestoreCursors();
+    struct AnticOut {
+        Vec2 tgt = {0.0f, 0.0f};  // where the cursor wants to be, relative to the real pointer (pixels)
+        float rot = 0.0f, scl = 1.0f, str = 0.0f;
+        float stiff = 1.0f;       // how eagerly it follows (1 = floaty)
+        float rotStiff = 0.0f;    // how eagerly the rotation follows (0 = the default)
+        float wag = 0.0f;         // tail wag amplitude (0..1): only the tail end sways, the tip and head stay put
+        float wagHz = 5.0f;       // how fast the tail wags
+        float jolt = 0.0f;        // quick direct rotation of the whole pointer (a rumble, a daze), not smoothed
+        float yaw = 0.0f, pitch = 0.0f;  // turn in 3D, towards / away from you (radians)
+        float tilt3d = 0.3f;      // how much it leans in 3D into its own motion
+    };
+    void StartAct();
+    void Flip(int axis, float dir, float dur);
+    void EvalAct(AnticOut& o, Vec2 virt, float R);
+    void Pop(float dip, float vel);
+    void Squash(Vec2 axis, float amt);
+    Vec2 ClampAntic(int ix, int iy, Vec2 off) const;
+    bool UpdateSparkles(float dt);
+    void DrawSparkles(int ix, int iy);
 
     double NowSec() const;
     void SleepSeconds(double sec);
@@ -1425,7 +1567,6 @@ private:
     int m_selfVanishStrikes = 0;
     int m_arrowBlankStrikes = 0;
     int m_presentFails = 0;
-    bool m_logRaster = false;
 
     LARGE_INTEGER m_freq = {};
     double m_lastT = 0.0;
@@ -1437,7 +1578,6 @@ private:
     bool m_paused = false;
     bool m_occluded = false;
     HWND m_lastBlocker = nullptr;
-    PFN_SHQueryUserNotificationState m_quns = nullptr;
 
     HCURSOR m_hArrow = nullptr, m_hIbeam = nullptr, m_hSizeNS = nullptr, m_hSizeWE = nullptr,
             m_hSizeNWSE = nullptr, m_hSizeNESW = nullptr, m_hSizeAll = nullptr,
@@ -1547,6 +1687,85 @@ private:
     ULONGLONG m_lastTurnMs = 0;
     bool m_shakeOn = false;
     float m_shakeS = 0.0f, m_shakeV = 0.0f;  // enlargement above 1.0x and its velocity
+
+    // --- fun extras ---
+    DWORD m_idleTimeoutMs = kIdleWaitMs;
+    ULONGLONG m_lastActivityMs = 0;
+    float m_breathAmp = 0.0f, m_breathPhase = 0.0f, m_napBlend = 0.0f;
+    bool m_napEngaged = false;
+    float m_dizzyA = 0.0f, m_dizzyW = 0.0f, m_dizzyPhase = 0.0f, m_dizzyDir = 1.0f;
+    bool m_dizzyOn = false;
+    float m_circAcc = 0.0f;
+    Vec2 m_cCenter, m_cRelPrev;
+    bool m_cInit = false, m_cRelValid = false;
+    ULONGLONG m_lastCircleMs = 0;
+    float m_dragBlend = 0.0f, m_dragLean = 0.0f, m_dragPeak = 0.0f;
+    bool m_dragActive = false;
+    Vec2 m_dragDir = {1.0f, 0.0f};
+    struct Sparkle {
+        float x = 0.0f, y = 0.0f, vx = 0.0f, vy = 0.0f;  // screen coordinates, so sparkles stay put while the cursor moves on
+        float life = 0.0f, maxLife = 1.0f;
+        float size = 2.0f;   // radius (dot, star, ring) or half-length (dash)
+        float thick = 1.1f;  // dash half-width
+        float rot = 0.0f, spin = 0.0f;
+        float grav = 220.0f, dragK = 2.0f;  // px/s^2 (negative floats up) and drag per second
+        float sway = 0.0f, phase = 0.0f;    // sideways drift (px/s)
+        uint8_t shape = 0;   // 0 dot, 1 rounded star, 2 dash, 3 ring, 4 heart, 5 letter Z
+        uint8_t r = 255, g = 255, b = 255;
+    };
+    Sparkle m_spark[kMaxSparkles];
+    bool m_hadSparkles = false;
+    uint32_t m_rng = 0x9E3779B9u;
+
+    // --- idle antics ---
+    int m_apPhase = AP_HOME;
+    Vec2 m_aOff = {0.0f, 0.0f}, m_aVel = {0.0f, 0.0f};  // where the cursor is relative to the real pointer, and how fast it moves
+    float m_aRot = 0.0f, m_aRotV = 0.0f, m_aScl = 1.0f, m_aSclV = 0.0f, m_aStr = 0.0f;
+    Vec2 m_aDir = {1.0f, 0.0f};
+    float m_aMotionStr = 0.0f, m_aTime = 0.0f;
+    int m_actId = -1;
+    float m_actT = 0.0f, m_actDur = 1.0f, m_actSgn = 1.0f, m_actAng = 0.0f;
+    uint32_t m_actFired = 0;
+    Vec2 m_actP0 = {1.0f, 0.0f}, m_actP1 = {-1.0f, 0.0f};
+    int m_bag[kActCount] = {};
+    int m_bagPos = kActCount;
+    bool m_retSnap = false;
+    float m_retDist = 0.0f;
+    Vec2 m_retDir = {1.0f, 0.0f};
+
+    // tail wag and 3D turning
+    float m_aWagAmp = 0.0f, m_aWagPhase = 0.0f;
+    float m_tailAmp = 0.0f, m_tailPhase = 0.0f, m_tailLen = 24.0f;  // read by the rasterizer
+    Vec2 m_tailDir = {0.5f, 0.85f};
+    float m_aYaw = 0.0f, m_aYawV = 0.0f, m_aPitch = 0.0f, m_aPitchV = 0.0f;
+    float m_yaw3 = 0.0f, m_pitch3 = 0.0f;                           // what is drawn: springs plus flips
+    float m_flipT[2] = {-1.0f, -1.0f}, m_flipDur[2] = {0.5f, 0.5f}, m_flipDir[2] = {1.0f, 1.0f}, m_flipAng[2] = {0.0f, 0.0f};
+    float m_leverAngle = -2.0f;  // from the pointer's body towards its tip (for pointing the tip forward)
+
+    // --- creature ---
+    bool m_crOn = false;
+    int m_crKind = 0, m_crMode = CR_NONE, m_crVar = 0;  // kind: 0 bird, 1 butterfly
+    float m_crT = 0.0f, m_crHeading = 0.0f, m_crSpeed = 0.0f, m_crAlpha = 0.0f, m_crScale = 1.0f, m_crPhase = 0.0f;
+    float m_crFace = 1.0f, m_crFaceS = 1.0f, m_crTilt = 0.0f, m_crAlert = 0.0f, m_crRc = 90.0f;
+    Vec2 m_crW = {0.0f, 0.0f}, m_crV = {0.0f, 0.0f}, m_crHome = {0.0f, 0.0f}, m_crAnchor = {0.0f, 0.0f};
+    Vec2 m_crTr[128];       // where the creature has been (for a chaser to follow)
+    float m_crTrT[128] = {};
+    int m_crTrHead = 0;
+    float m_crClock = 0.0f;
+    int m_crStyle = 0;                                   // flight style: 0 darter, 1 swooper, 2 flutterer, 3 looper
+    float m_crSeed = 0.0f, m_crNextDart = 0.0f, m_crDartOff = 0.0f, m_crBurst = 0.0f, m_crLoopT = 0.0f, m_crLoopDir = 1.0f;
+    bool m_crDartFlag = false;                           // set when it darts, so the chaser can react
+    float m_crEdgeHead = 0.0f, m_crEdgeT = 0.0f, m_crEdgeCool = 0.0f;  // the one fixed turn it makes at the edge of its area
+    float m_fxT[4] = {0.0f, 0.0f, 0.0f, 0.0f};           // timers for the chase's extra effects
+    int m_extraHalf = 0;
+    ULONGLONG m_extraStamp = 0;
+
+    // --- hiding the real pointer from screen capture ---
+    bool m_blankActive = false;                 // the system pointers are swapped for the invisible one
+    bool m_themePending = false;                // a settings change arrived while swapped: clear the cache afterwards
+    ULONGLONG m_blankSuppressUntil = 0;
+    ULONGLONG m_lastRestoreMs = 0;              // never swap again within a moment of restoring (no churn, whatever the cause)
+    std::unordered_set<HCURSOR> m_blanked;      // handles whose pictures were saved first; never re-read while swapped
 };
 
 // ---- timing ---------------------------------------------------------------
@@ -1645,12 +1864,6 @@ bool Engine::Init() {
 
     RefreshSysCursors();
 
-    HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
-    if (!shell32) shell32 = LoadLibraryW(L"shell32.dll");
-    if (shell32) {
-        m_quns = (PFN_SHQueryUserNotificationState)GetProcAddress(shell32, "SHQueryUserNotificationState");
-    }
-
     lstrcpynW(m_className, OVERLAY_CLASS, 64);
 
     WNDCLASSEXW wc = {};
@@ -1681,7 +1894,7 @@ bool Engine::Init() {
     m_memDc = CreateCompatibleDC(nullptr);
     if (!m_memDc) return false;
 
-    m_timer = CreateWaitableTimerExW(nullptr, nullptr, 0x00000002 /*HIGH_RESOLUTION*/, TIMER_ALL_ACCESS);
+    m_timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     if (!m_timer) m_timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
 
     const bool magLoaded = m_mag.Load();
@@ -1691,8 +1904,7 @@ bool Engine::Init() {
         Wh_Log(L"Magnification API unavailable at startup; will retry automatically.");
     }
 
-    DIAG(L"Init: hwnd=%llx band=%llx mag=%d",
-         (unsigned long long)(uintptr_t)m_hwnd, (unsigned long long)(uintptr_t)m_band, magLoaded ? 1 : 0);
+    Wh_Log(L"Overlay ready (band window: %d, Magnification: %d)", m_band ? 1 : 0, magLoaded ? 1 : 0);
 
     RefreshMonitors();
     SyncSettings();
@@ -1895,15 +2107,20 @@ void Engine::UpdatePaused() {
     bool p = false;
     if (m_S.disableInFullscreen) {
         p = IsFullscreenAppActive();
-        if (!p && m_quns) {
-            int state = 0;
-            if (SUCCEEDED(m_quns(&state)) && (state == 3 || state == 4)) p = true;
+        if (!p) {
+            QUERY_USER_NOTIFICATION_STATE state;
+            if (SUCCEEDED(SHQueryUserNotificationState(&state)) &&
+                (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE)) {
+                p = true;
+            }
         }
     }
     m_paused = p;
 }
 
 void Engine::ClearCursorCache() {
+    ClearSizedCursors();  // the user's pointer size or scheme may have changed
+    RestoreCursors();  // the saved pictures are about to go: the real pointers must be readable again first
     m_cache.clear();
     m_byContent.clear();
     m_curHandle = nullptr;
@@ -1919,7 +2136,20 @@ void Engine::ClearCursorCache() {
 void Engine::Periodic(ULONGLONG nowMs) {
     if (g_themeDirty.exchange(false)) {
         RefreshSysCursors();
-        ClearCursorCache();
+        if (m_blankActive) {
+            m_themePending = true;  // clearing the cache now would lose the pictures of the swapped pointers
+        } else {
+            ClearCursorCache();
+        }
+    }
+    UpdateBlank(nowMs);
+    // The blur / cross-fade scratch buffers are as big as the canvas: hand them back after a while at rest (they
+    // are re-created on demand).
+    if (!m_wasBlurred && !m_fadeImg && nowMs - m_lastMoveMs > 5000 &&
+        (m_tempBuf.capacity() || m_accumBuf.capacity() || m_fadeBuf.capacity())) {
+        std::vector<uint32_t>().swap(m_tempBuf);
+        std::vector<AccumPx>().swap(m_accumBuf);
+        std::vector<uint32_t>().swap(m_fadeBuf);
     }
     if (g_displayDirty.exchange(false) || nowMs - m_tMon > 1500) {
         RefreshMonitors();
@@ -2098,9 +2328,6 @@ CursorImagePtr Engine::BuildImage(HCURSOR cur) {
     if (!BuildCursorImage(cur, full, false)) return nullptr;
     CursorImagePtr sp = std::make_shared<CursorImage>(std::move(full));
     m_byContent[sp->contentId] = sp;
-    DIAG(L"Cursor built: handle=%llx size=%dx%d hot=%d,%d frames=%d blank=%d direct=%d",
-         (unsigned long long)(uintptr_t)cur, sp->w, sp->h, (int)sp->hx, (int)sp->hy,
-         (int)sp->frames.size(), sp->blank ? 1 : 0, sp->direct ? 1 : 0);
     return sp;
 }
 
@@ -2108,11 +2335,12 @@ CursorImagePtr Engine::GetCursorImage(HCURSOR cur, ULONGLONG now) {
     if (!cur) return nullptr;
     auto it = m_cache.find(cur);
     if (it == m_cache.end()) {
+        // A swapped pointer whose picture is gone from the cache can only be read after the real ones are back.
+        if (m_blankActive && m_blanked.count(cur)) RestoreCursors();
         CacheEntry e;
         e.builtTick = e.lastUse = e.retryTick = now;
         e.img = BuildImage(cur);
         e.fails = e.img ? 0 : 1;
-        if (!e.img) DIAG(L"Cursor capture failed (will retry): handle=%llx", (unsigned long long)(uintptr_t)cur);
         it = m_cache.emplace(cur, std::move(e)).first;
         CursorImagePtr result = it->second.img;
         TrimCache(cur, now);
@@ -2125,7 +2353,7 @@ CursorImagePtr Engine::GetCursorImage(HCURSOR cur, ULONGLONG now) {
         // A cheap first-frame re-check now and then. App cursors: a handle may be recycled for a different
         // picture. System cursors: SetSystemCursor (other cursor mods) swaps the picture but keeps the handle.
         const ULONGLONG revalMs = IsSystemCursor(cur) ? kSystemRevalidateMs : kCustomRevalidateMs;
-        if (now - e.builtTick > revalMs) {
+        if (now - e.builtTick > revalMs && !(m_blankActive && m_blanked.count(cur))) {
             e.builtTick = now;
             if (CursorImagePtr p = BuildImage(cur)) e.img = std::move(p);
         }
@@ -2142,6 +2370,86 @@ CursorImagePtr Engine::GetCursorImage(HCURSOR cur, ULONGLONG now) {
         }
     }
     return e.img;
+}
+
+// ---- hiding the real pointer from screen capture -------------------------------------------------
+// Screen capture tools draw the real pointer themselves, whether or not Magnification hides it on screen, so they
+// show it on top of the overlay. While the overlay is up (and this is switched on), the standard system pointers are
+// swapped for an invisible one: capture tools then draw nothing, and the overlay shows the picture saved before.
+// Pointers that apps draw themselves are left alone (the Magnification API still hides those).
+
+static const UINT kBlankIds[] = {32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645,
+                                 32646, 32648, 32649, 32650, 32651, 32671, 32672};
+
+// Puts the user's own pointers back. Safe to call at any time.
+void Engine::RestoreCursors() {
+    if (!m_blankActive) return;
+    ReloadCursors();
+    m_blankActive = false;
+    g_blankActive.store(false);
+    m_blanked.clear();
+    m_lastRestoreMs = GetTickCount64();
+    Wh_SetIntValue(g_hiddenKey, 0);
+    if (m_themePending) {
+        m_themePending = false;
+        g_themeDirty.store(true);
+    }
+}
+
+void Engine::ApplyBlank(ULONGLONG nowMs) {
+    // The pictures first: once swapped, a pointer can't be read any more (the handle stays, its picture changes).
+    std::vector<std::pair<UINT, HCURSOR>> todo;
+    for (UINT id : kBlankIds) {
+        HCURSOR h = LoadCursorW(nullptr, MAKEINTRESOURCEW(id));
+        if (!h) continue;
+        CursorImagePtr img = GetCursorImage(h, nowMs);
+        if (img && !img->blank && !img->frames.empty()) todo.emplace_back(id, h);
+    }
+    if (todo.empty()) {
+        m_blankSuppressUntil = nowMs + kBlankRetryMs;
+        Wh_Log(L"No system pointer could be saved; leaving the pointers alone");
+        return;
+    }
+
+    BYTE andMask[128], xorMask[128];
+    memset(andMask, 0xFF, sizeof(andMask));
+    memset(xorMask, 0, sizeof(xorMask));
+
+    // Flag first, so that if this process is ended half-way the pointers are still put back.
+    Wh_SetIntValue(g_hiddenKey, 1);
+    m_blankActive = true;
+    g_blankActive.store(true);
+    for (const auto& t : todo) {
+        HCURSOR c = CreateCursor(nullptr, 0, 0, 32, 32, andMask, xorMask);
+        if (c && !SetSystemCursor(c, t.first)) DestroyCursor(c);  // on success the system owns it
+    }
+
+    // The pictures were saved under these handles; if Windows handed out different ones, the saved pictures
+    // would not match what is on screen. Back out and do not try again for a while.
+    for (const auto& t : todo) {
+        if (LoadCursorW(nullptr, MAKEINTRESOURCEW(t.first)) != t.second) {
+            Wh_Log(L"System pointer handle changed after swapping; giving up on hiding the real pointer");
+            RestoreCursors();
+            m_blankSuppressUntil = nowMs + 10 * kBlankRetryMs;
+            return;
+        }
+    }
+    for (const auto& t : todo) m_blanked.insert(t.second);
+}
+
+// Swaps when the overlay has been up a moment (so brief flickers cause no churn), and puts the pointers back as
+// soon as any condition no longer holds. Without the band window there is no watcher in explorer.exe to restore
+// them if this process is ended, so it never swaps then.
+void Engine::UpdateBlank(ULONGLONG nowMs) {
+    const bool bandOk = m_band && m_target == m_band && m_bandWatched == m_band;
+    const bool swapWanted = m_S.pointerHiding == 2 || (m_S.pointerHiding == 0 && g_osBuild >= kMagnificationBrokenBuild);
+    const bool allowed = swapWanted && m_nativeHidden && bandOk;
+    if (m_blankActive && !allowed) {
+        RestoreCursors();
+    } else if (!m_blankActive && allowed && nowMs - m_hiddenAtMs >= kBlankDelayMs &&
+               nowMs - m_lastRestoreMs >= 2000 && nowMs >= m_blankSuppressUntil) {
+        ApplyBlank(nowMs);
+    }
 }
 
 // ---- canvas / rendering ------------------------------------------------------
@@ -2220,10 +2528,13 @@ size_t Engine::RasterizeToBuffer(uint32_t* dst, const CursorImage& img, const st
     }
     const float cx = (float)half + offset.x;
     const float cy = (float)half + offset.y;
-    int x0 = ClampI((int)floorf(cx + minX) - 1, 0, size - 1);
-    int x1 = ClampI((int)ceilf(cx + 1.0f + maxX) + 1, 0, size - 1);
-    int y0 = ClampI((int)floorf(cy + minY) - 1, 0, size - 1);
-    int y1 = ClampI((int)ceilf(cy + 1.0f + maxY) + 1, 0, size - 1);
+    // the tail bend moves pixels sideways by at most m_tailAmp
+    const bool tailOn = fabsf(m_tailAmp) > 0.02f;
+    const float tailPad = tailOn ? fabsf(m_tailAmp) * Len({A.a, A.c}) + 2.0f : 0.0f;
+    int x0 = ClampI((int)floorf(cx + minX - tailPad) - 1, 0, size - 1);
+    int x1 = ClampI((int)ceilf(cx + 1.0f + maxX + tailPad) + 1, 0, size - 1);
+    int y0 = ClampI((int)floorf(cy + minY - tailPad) - 1, 0, size - 1);
+    int y1 = ClampI((int)ceilf(cy + 1.0f + maxY + tailPad) + 1, 0, size - 1);
 
     int tMinX = size, tMinY = size, tMaxX = -1, tMaxY = -1;
     size_t visiblePx = 0;
@@ -2233,8 +2544,23 @@ size_t Engine::RasterizeToBuffer(uint32_t* dst, const CursorImage& img, const st
         uint32_t* row = dst + (size_t)y * size;
         for (int x = x0; x <= x1; ++x) {
             const float dx = (float)(x - half) - offset.x;
-            const float u = Hx + Ai.a * dx + Ai.b * dy - 0.5f;
-            const float v = Hy + Ai.c * dx + Ai.d * dy - 0.5f;
+            float sx = Ai.a * dx + Ai.b * dy;  // where this pixel comes from, relative to the hotspot
+            float sy = Ai.c * dx + Ai.d * dy;
+            if (tailOn) {
+                // Tail wag: past the first quarter of the pointer's length the picture is shifted sideways by a
+                // travelling wave that grows towards the end. The tip and the head do not move at all.
+                const float along = sx * m_tailDir.x + sy * m_tailDir.y;
+                const float g = (along - 0.25f * m_tailLen) / (0.75f * m_tailLen);
+                if (g > 0.0f) {
+                    const float gg = fminf(g, 1.4f);
+                    const float perp = -sx * m_tailDir.y + sy * m_tailDir.x;
+                    const float p2 = perp - m_tailAmp * gg * gg * sinf(m_tailPhase - 1.7f * gg);
+                    sx = along * m_tailDir.x - p2 * m_tailDir.y;
+                    sy = along * m_tailDir.y + p2 * m_tailDir.x;
+                }
+            }
+            const float u = Hx + sx - 0.5f;
+            const float v = Hy + sy - 0.5f;
             if (u <= -1.0f || v <= -1.0f || u >= (float)img.w || v >= (float)img.h) continue;
             const uint32_t sample = SampleBilinear(px, img.w, img.h, u, v);
             if (!sample) continue;
@@ -2545,6 +2871,7 @@ void Engine::BlendFade(const CursorImage& old, const std::vector<uint32_t>& src,
 
 bool Engine::SetNativeHidden(bool hide) {
     if (hide == m_nativeHidden) return true;
+    if (!hide) RestoreCursors();  // the real pointer comes back: it must not be the invisible one
     if (!m_mag.initialized || !m_mag.show) return !hide;
     const BOOL ok = m_mag.show(hide ? FALSE : TRUE);
     if (ok) {
@@ -2552,7 +2879,6 @@ bool Engine::SetNativeHidden(bool hide) {
         if (hide) m_hiddenAtMs = GetTickCount64();
         return true;
     }
-    DIAG(L"MagShowSystemCursor(%d) failed, error %lu", hide ? 0 : 1, GetLastError());
     return false;
 }
 
@@ -2586,6 +2912,29 @@ void Engine::ResetDynamics() {
     m_turnHead = 0;
     m_shakeOn = false;
     m_shakeS = m_shakeV = 0.0f;
+    m_breathAmp = m_breathPhase = m_napBlend = 0.0f;
+    m_napEngaged = false;
+    m_dizzyA = m_dizzyW = 0.0f;
+    m_dizzyOn = false;
+    m_circAcc = 0.0f;
+    m_cRelValid = false;
+    m_dragBlend = m_dragLean = m_dragPeak = 0.0f;
+    m_dragActive = false;
+    for (int i = 0; i < kMaxSparkles; ++i) m_spark[i].life = 0.0f;
+    m_hadSparkles = false;
+    m_apPhase = AP_HOME;
+    m_aOff = {0.0f, 0.0f};
+    m_aVel = {0.0f, 0.0f};
+    m_aRot = m_aRotV = m_aSclV = m_aStr = m_aMotionStr = 0.0f;
+    m_aScl = 1.0f;
+    m_aWagAmp = 0.0f;
+    m_tailAmp = 0.0f;
+    m_aYaw = m_aYawV = m_aPitch = m_aPitchV = m_yaw3 = m_pitch3 = 0.0f;
+    m_flipT[0] = m_flipT[1] = -1.0f;
+    m_flipAng[0] = m_flipAng[1] = 0.0f;
+    m_actId = -1;
+    m_crOn = false;
+    m_crMode = CR_NONE;
     m_fadeImg.reset();
     m_appearing = false;
     for (int i = 0; i < 4; ++i) m_contact[i] = false;
@@ -2625,7 +2974,7 @@ void Engine::Deactivate() {
 }
 
 void Engine::EnterCooldown(ULONGLONG nowMs, ULONGLONG durationMs, bool reloadMag, const wchar_t* reason) {
-    DIAG(L"Temporary pause (%llu ms): %ls", (unsigned long long)durationMs, reason);
+    Wh_Log(L"Pausing for %llu ms: %ls", (unsigned long long)durationMs, reason);
     Deactivate();
     m_cooldownUntilMs = nowMs + durationMs;
     if (reloadMag) m_needMagReload = true;
@@ -2692,10 +3041,1129 @@ void Engine::ApplyButtonEvent(bool down, uint8_t button, CursorKind kind, bool s
     m_clickV = ClampF(m_clickV, -28.0f, 28.0f);
 }
 
+// ---- sparkles -----------------------------------------------------------------------
+
+float Engine::Rand01() {
+    m_rng ^= m_rng << 13;
+    m_rng ^= m_rng >> 17;
+    m_rng ^= m_rng << 5;
+    return (float)(m_rng & 0xFFFFFFu) / 16777216.0f;
+}
+
+// Particles are flat, solid, single-colour shapes - round dots, rounded four-point stars, short rounded dashes
+// (confetti), small rings, hearts and the letter Z. They pop in with a little overshoot and shrink away; they never
+// fade.
+static inline Vec2 DirOf(float a) { return {cosf(a), sinf(a)}; }
+
+// Source-over of one flat colour with coverage `a` (0..255) onto a premultiplied ARGB pixel.
+static inline void BlendOver(uint32_t& d, uint32_t a, uint32_t r, uint32_t g, uint32_t b) {
+    const uint32_t inv = 255u - a;
+    const uint32_t oa = a + (d >> 24) * inv / 255u;
+    const uint32_t orr = r * a / 255u + ((d >> 16) & 255u) * inv / 255u;
+    const uint32_t og = g * a / 255u + ((d >> 8) & 255u) * inv / 255u;
+    const uint32_t ob = b * a / 255u + (d & 255u) * inv / 255u;
+    d = (MinU32(oa, 255u) << 24) | (MinU32(orr, 255u) << 16) | (MinU32(og, 255u) << 8) | MinU32(ob, 255u);
+}
+
+static inline float EaseOutBack(float u) {
+    u = ClampF(u, 0.0f, 1.0f);
+    const float c1 = 1.70158f, c3 = c1 + 1.0f, v = u - 1.0f;
+    return 1.0f + c3 * v * v * v + c1 * v * v;
+}
+
+Engine::Sparkle* Engine::NewParticle() {
+    int slot = -1;
+    float lowest = 1e9f;
+    for (int k = 0; k < kMaxSparkles; ++k) {
+        if (m_spark[k].life <= 0.0f) {
+            slot = k;
+            break;
+        }
+        if (m_spark[k].life < lowest) {
+            lowest = m_spark[k].life;
+            slot = k;
+        }
+    }
+    if (slot < 0) return nullptr;
+    m_spark[slot] = Sparkle();
+    m_spark[slot].phase = Rand01() * 6.2831853f;
+    return &m_spark[slot];
+}
+
+void Engine::EmitParticle(Vec2 pos, Vec2 v, int shape, float size, float life, uint8_t r, uint8_t g, uint8_t b,
+                          float spin, float grav, float dragK, float sway) {
+    Sparkle* p = NewParticle();
+    if (!p) return;
+    p->x = pos.x;
+    p->y = pos.y;
+    p->vx = v.x;
+    p->vy = v.y;
+    p->shape = (uint8_t)shape;
+    p->size = size;
+    p->maxLife = p->life = life;
+    p->r = r;
+    p->g = g;
+    p->b = b;
+    p->spin = spin;
+    p->rot = (shape == 5) ? (Rand01() - 0.5f) * 0.5f : Rand01() * 6.2831853f;
+    p->grav = grav;
+    p->dragK = dragK;
+    p->sway = sway;
+}
+
+void Engine::SpawnSparkles(Vec2 origin, int count, float speed, bool ring, Vec2 dir, float spread) {
+    static const uint8_t kPalette[6][3] = {{255, 107, 129}, {255, 196, 46}, {46, 214, 166},
+                                           {66, 170, 255}, {152, 118, 255}, {255, 150, 60}};
+    // star, dot, dash, star, dot, ring, dash, dot: any small burst has variety
+    static const uint8_t kShapes[8] = {1, 0, 2, 1, 0, 3, 2, 0};
+    count = count * 2 / 3;  // keep it minimal
+    if (count < 1) count = 1;
+    const bool directed = Len(dir) > 0.01f;
+    const float dirAng = directed ? atan2f(dir.y, dir.x) : 0.0f;
+    const int off = ClampI((int)(Rand01() * 8.0f), 0, 7);
+    for (int i = 0; i < count; ++i) {
+        Sparkle* p = NewParticle();
+        if (!p) return;
+        float ang;
+        if (directed) {
+            ang = dirAng + (Rand01() * 2.0f - 1.0f) * spread;
+        } else if (ring) {
+            ang = ((float)i + Rand01() * 0.6f) * (2.0f * kPi / (float)count);
+        } else {
+            ang = Rand01() * 2.0f * kPi;
+        }
+        const float spd = (ring ? 150.0f + Rand01() * 90.0f : 110.0f + Rand01() * 190.0f) * speed;
+        p->shape = kShapes[(off + i) & 7];
+        p->x = origin.x;
+        p->y = origin.y;
+        p->vx = cosf(ang) * spd;
+        p->vy = sinf(ang) * spd - (directed ? 0.0f : 60.0f);  // a little upward kick
+        p->maxLife = p->life = 0.55f + Rand01() * 0.35f;
+        switch (p->shape) {
+            case 0: p->size = 1.7f + Rand01() * 1.3f; break;   // dot radius
+            case 1: p->size = 3.4f + Rand01() * 2.0f; break;   // star radius
+            case 2: p->size = 2.6f + Rand01() * 1.8f; break;   // dash half-length
+            default: p->size = 2.4f + Rand01() * 1.4f; break;  // ring radius
+        }
+        p->thick = 1.0f + Rand01() * 0.35f;
+        p->rot = Rand01() * 2.0f * kPi;
+        p->spin = (Rand01() < 0.5f ? -1.0f : 1.0f) * (5.0f + Rand01() * 6.0f);
+        const uint8_t* col = kPalette[ClampI((int)(Rand01() * 6.0f), 0, 5)];
+        p->r = col[0];
+        p->g = col[1];
+        p->b = col[2];
+    }
+}
+
+// Moves the particles; returns true while any is alive.
+bool Engine::UpdateSparkles(float dt) {
+    bool alive = false;
+    for (int k = 0; k < kMaxSparkles; ++k) {
+        Sparkle& p = m_spark[k];
+        if (p.life <= 0.0f) continue;
+        p.life -= dt;
+        if (p.life <= 0.0f) {
+            p.life = 0.0f;
+            continue;
+        }
+        const float age = p.maxLife - p.life;
+        const float drag = expf(-p.dragK * dt);
+        p.x += p.vx * dt + (p.sway != 0.0f ? sinf(age * 4.5f + p.phase) * p.sway * dt : 0.0f);
+        p.y += p.vy * dt;
+        p.vy += p.grav * dt;
+        p.vx *= drag;
+        p.vy *= drag;
+        p.rot += p.spin * dt;
+        alive = true;
+    }
+    return alive;
+}
+
+// Draws the particles over what is already on the canvas. Each shape is a plain inside / outside test, sampled
+// 4x4 per pixel, so the edges are smooth and the inside is always fully solid. The canvas is centred on the
+// cursor, so a particle at screen position p sits at canvas position p - cursor + half.
+void Engine::DrawSparkles(int ix, int iy) {
+    const int size = m_canvasSize;
+    const int half = size / 2;
+    for (int k = 0; k < kMaxSparkles; ++k) {
+        const Sparkle& p = m_spark[k];
+        if (p.life <= 0.0f) continue;
+        const float age = p.maxLife - p.life;
+        const float f = age / p.maxLife;
+        // pops in with a little overshoot, then shrinks away over the last third of its life
+        const float sc = EaseOutBack(age / 0.12f) * (f > 0.62f ? 1.0f - Smooth01((f - 0.62f) / 0.38f) : 1.0f);
+        if (sc < 0.04f) continue;
+
+        float R = p.size * sc, hl = 0.0f, w = 0.0f, rot = p.rot, bound = R;
+        if (p.shape == 1) R *= 1.0f + 0.10f * sinf(age * 14.0f + (float)k);  // a gentle pulse
+        if (p.shape == 2) {
+            const float spd = sqrtf(p.vx * p.vx + p.vy * p.vy);
+            if (spd > 8.0f) rot = atan2f(p.vy, p.vx);                         // lines follow their flight...
+            hl = p.size * (0.85f + 0.9f * fminf(spd / 320.0f, 1.0f)) * sc;    // ...and stretch with speed
+            w = fmaxf(p.thick * sc, 0.45f);
+            bound = hl + w;
+        } else if (p.shape == 4) {
+            bound = R * 1.3f;
+        } else if (p.shape == 5) {
+            bound = R * 1.5f;
+        }
+        const float cx = p.x - (float)ix + (float)half;
+        const float cy = p.y - (float)iy + (float)half;
+        if (cx < -bound - 2.0f || cy < -bound - 2.0f || cx > (float)size + bound + 2.0f || cy > (float)size + bound + 2.0f) continue;
+        const int x0 = ClampI((int)floorf(cx - bound - 1.0f), 0, size - 1);
+        const int x1 = ClampI((int)ceilf(cx + bound + 1.0f), 0, size - 1);
+        const int y0 = ClampI((int)floorf(cy - bound - 1.0f), 0, size - 1);
+        const int y1 = ClampI((int)ceilf(cy + bound + 1.0f), 0, size - 1);
+        const float ca = cosf(rot), sa = sinf(rot);
+        const float R2 = R * R, hole2 = (0.55f * R) * (0.55f * R);
+        const float ia2 = 1.0f / (R * R), ib2 = 1.0f / ((0.34f * R) * (0.34f * R));  // star: two crossed thin ellipses
+        const float w2 = w * w;
+        const float hs = R / 1.25f;                // heart unit
+        const float zw2 = (0.30f * R) * (0.30f * R);  // letter Z stroke
+        if (p.shape == 0 || p.shape == 3) {
+            // Dots and rings: the edge is a plain distance, so one sample per pixel gives the exact coverage.
+            const float hole = 0.55f * R;
+            for (int y = y0; y <= y1; ++y) {
+                uint32_t* row = m_bits + (size_t)y * size;
+                const float dy = (float)y + 0.5f - cy;
+                for (int x = x0; x <= x1; ++x) {
+                    const float dx = (float)x + 0.5f - cx;
+                    const float d = sqrtf(dx * dx + dy * dy);
+                    float cov = ClampF(R + 0.5f - d, 0.0f, 1.0f);
+                    if (p.shape == 3) cov = fminf(cov, ClampF(d - hole + 0.5f, 0.0f, 1.0f));
+                    const uint32_t a = (uint32_t)(cov * 255.0f + 0.5f);
+                    if (a != 0) BlendOver(row[x], a, p.r, p.g, p.b);
+                }
+            }
+            continue;
+        }
+        for (int y = y0; y <= y1; ++y) {
+            uint32_t* row = m_bits + (size_t)y * size;
+            for (int x = x0; x <= x1; ++x) {
+                int n = 0;
+                for (int sy = 0; sy < 4; ++sy) {
+                    for (int sx = 0; sx < 4; ++sx) {
+                        const float px = (float)x + ((float)sx + 0.5f) * 0.25f - cx;
+                        const float py = (float)y + ((float)sy + 0.5f) * 0.25f - cy;
+                        const float lx = ca * px + sa * py;
+                        const float ly = -sa * px + ca * py;
+                        bool in;
+                        switch (p.shape) {
+                            case 0: in = lx * lx + ly * ly < R2; break;
+                            case 1: in = (lx * lx * ia2 + ly * ly * ib2 < 1.0f) || (ly * ly * ia2 + lx * lx * ib2 < 1.0f); break;
+                            case 2: {
+                                const float dx = fmaxf(fabsf(lx) - hl, 0.0f);
+                                in = dx * dx + ly * ly < w2;
+                                break;
+                            }
+                            case 4: {  // heart: (x^2 + y^2 - 1)^3 - x^2 y^3 < 0
+                                const float hx = lx / hs, hy = -ly / hs + 0.08f;
+                                const float q = hx * hx + hy * hy - 1.0f;
+                                in = q * q * q - hx * hx * hy * hy * hy < 0.0f;
+                                break;
+                            }
+                            case 5: {  // letter Z: two bars and a diagonal, all with rounded ends
+                                float best = 1e9f;
+                                const float segs[3][4] = {{-R, -R, R, -R}, {R, -R, -R, R}, {-R, R, R, R}};
+                                for (int sgi = 0; sgi < 3; ++sgi) {
+                                    const float ax = segs[sgi][0], ay = segs[sgi][1];
+                                    const float vx = segs[sgi][2] - ax, vy = segs[sgi][3] - ay;
+                                    const float tt = ClampF(((lx - ax) * vx + (ly - ay) * vy) / (vx * vx + vy * vy), 0.0f, 1.0f);
+                                    const float ddx = lx - (ax + vx * tt), ddy = ly - (ay + vy * tt);
+                                    best = fminf(best, ddx * ddx + ddy * ddy);
+                                }
+                                in = best < zw2;
+                                break;
+                            }
+                            default: {
+                                const float d2 = lx * lx + ly * ly;
+                                in = d2 < R2 && d2 > hole2;
+                                break;
+                            }
+                        }
+                        n += in ? 1 : 0;
+                    }
+                }
+                if (n == 0) continue;
+                BlendOver(row[x], (uint32_t)(n * 255 / 16), p.r, p.g, p.b);
+            }
+        }
+    }
+}
+
+// ---- creatures: a little bird or butterfly --------------------------------------------------------------
+// They live in screen coordinates (so they stay put while the cursor moves), steer with a limited turn rate (so
+// every path is smooth) and, when sent away, shrink and fade as if they had flown off into the distance.
+
+// The pointer as a flat card turned in 3D: foreshortened along each axis (a negative scale is its mirrored back),
+// with a little shear so a turned card looks as if it had depth. Applied round the hotspot.
+static inline Mat2 Turn3D(float yaw, float pitch) {
+    auto keep = [](float c) { return fabsf(c) < 0.07f ? (c < 0.0f ? -0.07f : 0.07f) : c; };  // never fully edge-on
+    return {keep(cosf(yaw)), 0.12f * sinf(pitch), 0.12f * sinf(yaw), keep(cosf(pitch))};
+}
+
+// Smooth random numbers: value noise in one dimension.
+static inline float Hash01(int n) {
+    uint32_t x = (uint32_t)n * 747796405u + 2891336453u;
+    x = ((x >> ((x >> 28) + 4u)) ^ x) * 277803737u;
+    x = (x >> 22) ^ x;
+    return (float)(x & 0xFFFFFFu) / 16777216.0f;
+}
+static inline float VNoise(float x) {
+    const float f = floorf(x);
+    const int i = (int)f;
+    const float u = x - f, w = u * u * (3.0f - 2.0f * u);
+    return Hash01(i) + (Hash01(i + 1) - Hash01(i)) * w;
+}
+
+static inline float WrapPi(float a) {
+    while (a > kPi) a -= 2.0f * kPi;
+    while (a < -kPi) a += 2.0f * kPi;
+    return a;
+}
+
+Vec2 Engine::ClampWorld(Vec2 anchor, Vec2 w) const {
+    return anchor + ClampAntic((int)anchor.x, (int)anchor.y, w - anchor);
+}
+
+// mode: CR_ARRIVE (flies in and settles at `home`) or CR_COME (flies in slowly towards a `home` that is updated
+// every frame).
+void Engine::CrSpawn(int kind, int mode, Vec2 start, Vec2 home, Vec2 anchor, float rc) {
+    m_crOn = true;
+    m_crKind = kind;
+    m_crVar = ClampI((int)(Rand01() * 3.0f), 0, 2);
+    m_crMode = mode;
+    m_crT = 0.0f;
+    m_crW = start;
+    m_crV = {0.0f, 0.0f};
+    m_crHome = home;
+    m_crAnchor = anchor;
+    m_crRc = rc;
+    m_crAlpha = 0.0f;
+    m_crScale = 0.3f;
+    m_crHeading = atan2f(home.y - start.y, home.x - start.x);
+    m_crSpeed = 0.0f;
+    m_crPhase = Rand01() * 6.2831853f;
+    m_crFace = (home.x >= start.x) ? 1.0f : -1.0f;
+    m_crFaceS = m_crFace;
+    m_crTilt = 0.0f;
+    m_crAlert = 0.0f;
+}
+
+// Where the creature was `delay` seconds ago: a chaser that heads for this point runs along its path, behind it.
+Vec2 Engine::CrTrail(float delay) const {
+    const float want = m_crClock - delay;
+    int i = m_crTrHead;
+    for (int k = 0; k < 127; ++k) {
+        const int j = (i - 1) & 127;
+        if (m_crTrT[j] <= want) {
+            const float span = m_crTrT[i] - m_crTrT[j];
+            const float u = span > 1e-6f ? (want - m_crTrT[j]) / span : 0.0f;
+            return m_crTr[j] + (m_crTr[i] - m_crTr[j]) * u;
+        }
+        i = j;
+    }
+    return m_crTr[(m_crTrHead + 1) & 127];
+}
+
+void Engine::CrFlee() {
+    if (!m_crOn || m_crMode == CR_LEAVE) return;
+    for (int i = 0; i < 128; ++i) {  // start the trail at where it is now
+        m_crTr[i] = m_crW;
+        m_crTrT[i] = m_crClock - (float)(128 - i) * 0.007f;
+    }
+    m_crTrHead = 127;
+    m_crMode = CR_FLEE;
+    m_crT = 0.0f;
+    m_crAlert = 0.7f;  // the "!"
+    m_crSpeed = 60.0f;
+    m_crStyle = ClampI((int)(Rand01() * 4.0f), 0, 3);  // a different kind of flight every time
+    m_crSeed = Rand01() * 20.0f;
+    m_crNextDart = 0.0f;
+    m_crDartOff = 0.0f;
+    m_crBurst = 0.6f;
+    m_crLoopT = 0.0f;
+    m_crDartFlag = false;
+    m_crEdgeT = m_crEdgeCool = 0.0f;
+}
+
+// Sent away: it flies off, shrinking and fading, so it looks like it has gone far.
+void Engine::CrLeave() {
+    if (!m_crOn || m_crMode == CR_LEAVE) return;
+    if (m_crMode != CR_FLEE) m_crHeading = atan2f(m_crV.y, m_crV.x);
+    if (Len(m_crV) < 5.0f) m_crHeading = -0.5f * kPi + (Rand01() - 0.5f);
+    m_crMode = CR_LEAVE;
+    m_crT = 0.0f;
+    m_crSpeed = fmaxf(Len(m_crV), 70.0f);
+}
+
+void Engine::UpdateCreature(float dt, Vec2 cursorW) {
+    if (!m_crOn) return;
+    m_crT += dt;
+    const bool bird = m_crKind == 0;
+    const bool flee = m_crMode == CR_FLEE;
+    m_crPhase += dt * 2.0f * kPi * ((bird ? 9.0f : 5.5f) + (flee || m_crMode == CR_LEAVE ? (bird ? 3.0f : 2.5f) : 0.0f));
+    if (m_crPhase > 200.0f) m_crPhase -= 200.0f * (float)(int)(m_crPhase / 200.0f);
+    if (m_crAlert > 0.0f) m_crAlert -= dt;
+
+    auto spring = [&](Vec2 target, float w, float z) {
+        const int n = ClampI((int)ceilf(dt / 0.004f), 1, 25);
+        const float h = dt / (float)n;
+        for (int i = 0; i < n; ++i) {
+            m_crV = m_crV + ((target - m_crW) * (w * w) - m_crV * (2.0f * z * w)) * h;
+            m_crW = m_crW + m_crV * h;
+        }
+    };
+
+    switch (m_crMode) {
+        case CR_ARRIVE: {
+            spring(m_crHome, 3.6f, 0.9f);
+            m_crAlpha = Smooth01(m_crT / 0.5f);
+            m_crScale = 0.35f + 0.65f * Smooth01(m_crT / 0.9f);
+            if (m_crT > 1.0f) m_crMode = CR_HOVER;
+            break;
+        }
+        case CR_COME: {
+            spring(m_crHome, 2.6f, 0.9f);
+            m_crAlpha = Smooth01(m_crT / 0.7f);
+            m_crScale = 0.35f + 0.65f * Smooth01(m_crT / 1.2f);
+            break;
+        }
+        case CR_HOVER: {
+            Vec2 wob = bird ? Vec2{sinf(1.3f * m_crT) * 3.0f, sinf(2.1f * m_crT) * 2.5f}
+                            : Vec2{cosf(0.9f * m_crT) * 11.0f, sinf(1.7f * m_crT) * 5.0f + sinf(0.9f * m_crT) * 6.0f};
+            spring(m_crHome + wob, 5.0f, 0.8f);
+            m_crAlpha = 1.0f;
+            m_crScale = 1.0f;
+            break;
+        }
+        case CR_FLEE: {
+            // Runs from the cursor along a path that is never the same twice. Each chase picks one of four flight
+            // styles, all steered by smooth random numbers, so it darts, swoops, flutters or loops about instead of
+            // going round in circles; the turn rate is limited, so every path is smooth.
+            const Vec2 away = m_crW - cursorW;
+            const float dist = Len(away);
+            const float awayAng = dist > 1.0f ? atan2f(away.y, away.x) : m_crHeading;
+            const float T = m_crT;
+            const float close = 1.0f - Smooth01((dist - 30.0f) / 70.0f);  // 1 when the cursor is right behind it
+            float rate = 0.0f, maxTurn = 4.5f, speedMul = 1.0f;  // rate: how fast it wants to turn (rad/s)
+            bool looping = false;
+            switch (m_crStyle) {
+                case 0:  // darter: straight dashes, then a sudden turn to a new heading
+                    if (T >= m_crNextDart) {
+                        m_crDartOff = m_crHeading + (Rand01() < 0.5f ? -1.0f : 1.0f) * (0.8f + Rand01() * 1.6f);  // an absolute heading
+                        m_crNextDart = T + 0.35f + Rand01() * 0.55f;
+                        m_crBurst = 0.7f;
+                        m_crDartFlag = true;
+                    }
+                    rate = 9.0f * WrapPi(m_crDartOff - m_crHeading);
+                    maxTurn = 8.5f;
+                    break;
+                case 1:  // swooper: S-shaped arcs whose curvature keeps changing sign
+                    rate = 2.8f * sinf(1.9f * T + m_crSeed) + 1.5f * sinf(3.3f * T + 2.0f * m_crSeed);
+                    break;
+                case 2:  // flutterer: wobbly, never straight for long, with surges and lulls
+                    rate = 5.0f * (VNoise(T * 2.1f + m_crSeed) * 2.0f - 1.0f) + 1.2f * sinf(5.1f * T + m_crSeed);
+                    maxTurn = 6.0f;
+                    speedMul = 0.8f + 0.5f * VNoise(T * 1.6f + m_crSeed * 1.3f);
+                    break;
+                default:  // looper: swoops, and now and then throws in a tight loop
+                    rate = 2.4f * sinf(1.7f * T + m_crSeed) + 1.4f * sinf(2.9f * T + 3.0f * m_crSeed);
+                    if (m_crLoopT > 0.0f) {
+                        m_crLoopT -= dt;
+                        looping = true;
+                    } else if (Rand01() < dt * 0.4f) {
+                        m_crLoopT = 0.5f;
+                        m_crLoopDir = Rand01() < 0.5f ? -1.0f : 1.0f;
+                    }
+                    break;
+            }
+            // it bolts away when the cursor is close behind or ahead of it...
+            rate += 2.2f * close * WrapPi(awayAng - m_crHeading);
+            // ...and at the edge of its area it makes one decisive turn to a fresh heading pointing back inside, with
+            // some scatter, then flies free again. (Steering continuously at the middle instead makes it spiral round
+            // it in a circle; one fixed target does not.)
+            const Vec2 toA = m_crAnchor - m_crW;
+            const float dA = Len(toA);
+            const Vec2 pred = m_crW + DirOf(m_crHeading) * (m_crSpeed * 0.3f);
+            m_crEdgeCool -= dt;
+            if (m_crEdgeT > 0.0f) {
+                m_crEdgeT -= dt;
+                const float err = WrapPi(m_crEdgeHead - m_crHeading);
+                rate = 9.0f * err;
+                maxTurn = 9.0f;
+                looping = false;
+                if (fabsf(err) < 0.12f) m_crEdgeT = 0.0f;
+            } else if (dA > 1.0f && ((m_crEdgeCool <= 0.0f && Len(pred - m_crAnchor) > 0.85f * m_crRc) || dA > m_crRc)) {
+                m_crEdgeHead = atan2f(toA.y, toA.x) + (Rand01() - 0.5f) * 1.5f;
+                m_crEdgeT = 0.8f;
+                m_crEdgeCool = 0.7f;
+            }
+            if (looping) {
+                m_crHeading += m_crLoopDir * 7.5f * dt;
+            } else {
+                m_crHeading += ClampF(rate, -maxTurn, maxTurn) * dt;
+            }
+            m_crBurst = fmaxf(0.0f, m_crBurst - dt * 1.6f);
+            const float targetSpeed = (bird ? 185.0f : 145.0f) * speedMul * (1.0f + 0.55f * m_crBurst) + close * 50.0f;
+            m_crSpeed += (targetSpeed - m_crSpeed) * (1.0f - expf(-dt / 0.18f));
+            m_crV = DirOf(m_crHeading) * m_crSpeed;
+            if (!bird) m_crV = m_crV + Vec2{-sinf(m_crHeading), cosf(m_crHeading)} * (sinf(m_crPhase * 0.5f) * 22.0f);
+            m_crW = ClampWorld(m_crAnchor, m_crW + m_crV * dt);
+            {   // a soft wall: never much further out than its area
+                const Vec2 fromA = m_crW - m_crAnchor;
+                const float dd = Len(fromA);
+                if (dd > m_crRc * 1.05f) {  // (it should never get here) turn it round rather than let it slide
+                    m_crW = m_crAnchor + fromA * (m_crRc * 1.05f / dd);
+                    m_crHeading = atan2f(-fromA.y, -fromA.x);
+                }
+            }
+            m_crAlpha = 1.0f;
+            m_crScale = 1.0f;
+            break;
+        }
+        case CR_LEAVE: {
+            m_crSpeed += (270.0f - m_crSpeed) * (1.0f - expf(-dt / 0.4f));
+            m_crV = DirOf(m_crHeading) * m_crSpeed;
+            if (!bird) m_crV.y -= 30.0f;  // butterflies drift up
+            m_crW = m_crW + m_crV * dt;
+            m_crScale = 1.0f - 0.78f * Smooth01(m_crT / 1.1f);
+            m_crAlpha = 1.0f - Smooth01((m_crT - 0.3f) / 0.8f);
+            if (m_crT > 1.2f) {
+                m_crOn = false;
+                m_crMode = CR_NONE;
+            }
+            break;
+        }
+        default: m_crOn = false; break;
+    }
+
+    // facing turns smoothly (it squashes through the middle), and it tilts into its climb or sideways motion
+    if (m_crV.x > 8.0f) m_crFace = 1.0f;
+    else if (m_crV.x < -8.0f) m_crFace = -1.0f;
+    m_crFaceS += (m_crFace - m_crFaceS) * (1.0f - expf(-dt / 0.07f));
+    const float tiltT = bird ? ClampF(m_crV.y / 250.0f, -1.0f, 1.0f) * 0.35f : ClampF(m_crV.x / 260.0f, -1.0f, 1.0f) * 0.35f;
+    m_crTilt += (tiltT - m_crTilt) * (1.0f - expf(-dt / 0.12f));
+
+    m_crClock += dt;
+    m_crTrHead = (m_crTrHead + 1) & 127;
+    m_crTr[m_crTrHead] = m_crW;
+    m_crTrT[m_crTrHead] = m_crClock;
+}
+
+// Flat solid piece, sampled 4x4 per pixel; `alpha` is only below 1 while a creature fades into the distance.
+void Engine::FillPart(const CrPart& p, float alpha) {
+    const int size = m_canvasSize;
+    float bx0, bx1, by0, by1;
+    if (p.type == 2) {
+        bx0 = fminf(p.x[0], fminf(p.x[1], p.x[2]));
+        bx1 = fmaxf(p.x[0], fmaxf(p.x[1], p.x[2]));
+        by0 = fminf(p.y[0], fminf(p.y[1], p.y[2]));
+        by1 = fmaxf(p.y[0], fmaxf(p.y[1], p.y[2]));
+    } else {
+        const float B = p.type == 1 ? p.a + p.b : fmaxf(p.a, p.b);
+        bx0 = p.cx - B;
+        bx1 = p.cx + B;
+        by0 = p.cy - B;
+        by1 = p.cy + B;
+    }
+    if (bx1 < 0.0f || by1 < 0.0f || bx0 > (float)size || by0 > (float)size) return;
+    const int x0 = ClampI((int)floorf(bx0 - 1.0f), 0, size - 1), x1 = ClampI((int)ceilf(bx1 + 1.0f), 0, size - 1);
+    const int y0 = ClampI((int)floorf(by0 - 1.0f), 0, size - 1), y1 = ClampI((int)ceilf(by1 + 1.0f), 0, size - 1);
+    const float ca = cosf(p.rot), sa = sinf(p.rot);
+    const float ia2 = 1.0f / (p.a * p.a), ib2 = 1.0f / (p.b * p.b), b2 = p.b * p.b;
+    for (int y = y0; y <= y1; ++y) {
+        uint32_t* row = m_bits + (size_t)y * size;
+        for (int x = x0; x <= x1; ++x) {
+            int n = 0;
+            for (int sy = 0; sy < 4; ++sy) {
+                for (int sx = 0; sx < 4; ++sx) {
+                    const float qx = (float)x + ((float)sx + 0.5f) * 0.25f;
+                    const float qy = (float)y + ((float)sy + 0.5f) * 0.25f;
+                    bool in;
+                    if (p.type == 2) {
+                        const float d1 = (qx - p.x[1]) * (p.y[0] - p.y[1]) - (p.x[0] - p.x[1]) * (qy - p.y[1]);
+                        const float d2 = (qx - p.x[2]) * (p.y[1] - p.y[2]) - (p.x[1] - p.x[2]) * (qy - p.y[2]);
+                        const float d3 = (qx - p.x[0]) * (p.y[2] - p.y[0]) - (p.x[2] - p.x[0]) * (qy - p.y[0]);
+                        const bool neg = d1 < 0.0f || d2 < 0.0f || d3 < 0.0f;
+                        const bool pos = d1 > 0.0f || d2 > 0.0f || d3 > 0.0f;
+                        in = !(neg && pos);
+                    } else {
+                        const float px = qx - p.cx, py = qy - p.cy;
+                        const float lx = ca * px + sa * py;
+                        const float ly = -sa * px + ca * py;
+                        if (p.type == 0) {
+                            in = lx * lx * ia2 + ly * ly * ib2 < 1.0f;
+                        } else {
+                            const float dx = fmaxf(fabsf(lx) - p.a, 0.0f);
+                            in = dx * dx + ly * ly < b2;
+                        }
+                    }
+                    n += in ? 1 : 0;
+                }
+            }
+            if (n == 0) continue;
+            const uint32_t a = (uint32_t)((float)n * 255.0f / 16.0f * alpha + 0.5f);
+            if (a == 0) continue;
+            BlendOver(row[x], a, p.r, p.g, p.bl);
+        }
+    }
+}
+
+void Engine::DrawCreature(int vix, int viy) {
+    if (!m_crOn) return;
+    const float alpha = ClampF(m_crAlpha, 0.0f, 1.0f);
+    const float sc = m_crScale * 1.2f;
+    if (alpha < 0.02f || sc < 0.05f) return;
+    const int half = m_canvasSize / 2;
+    const float bx = m_crW.x - (float)vix + (float)half;
+    const float by = m_crW.y - (float)viy + (float)half;
+    const float fx = m_crFaceS;
+    const float tilt = m_crTilt * (fx >= 0.0f ? 1.0f : -1.0f);
+    const float ct = cosf(tilt), st = sinf(tilt);
+    const bool bird = m_crKind == 0;
+    const float flap = sinf(m_crPhase);
+    const float bob = bird ? -1.1f * fabsf(flap) : 1.6f * sinf(m_crPhase * 0.5f);
+    auto at = [&](float lx, float ly, float& ox, float& oy) {
+        const float mx = lx * fx * sc, my = (ly + bob) * sc;
+        ox = bx + ct * mx - st * my;
+        oy = by + st * mx + ct * my;
+    };
+    auto fill = [&](int type, float lx, float ly, float rotL, float a, float b, const uint8_t* c) {
+        CrPart p;
+        p.type = type;
+        at(lx, ly, p.cx, p.cy);
+        p.rot = tilt + (fx >= 0.0f ? rotL : -rotL);
+        p.a = fmaxf(a * sc, 0.2f);
+        p.b = fmaxf(b * sc, 0.2f);
+        p.r = c[0];
+        p.g = c[1];
+        p.bl = c[2];
+        FillPart(p, alpha);
+    };
+    auto tri = [&](float x1, float y1, float x2, float y2, float x3, float y3, const uint8_t* c) {
+        CrPart p;
+        p.type = 2;
+        at(x1, y1, p.x[0], p.y[0]);
+        at(x2, y2, p.x[1], p.y[1]);
+        at(x3, y3, p.x[2], p.y[2]);
+        p.r = c[0];
+        p.g = c[1];
+        p.bl = c[2];
+        FillPart(p, alpha);
+    };
+
+    if (bird) {
+        static const uint8_t kBody[3][3] = {{66, 170, 255}, {255, 208, 70}, {255, 120, 130}};
+        static const uint8_t kWing[3][3] = {{34, 128, 235}, {255, 168, 40}, {232, 76, 100}};
+        static const uint8_t kBeak[3] = {255, 140, 50}, kEye[3] = {40, 40, 56}, kWhite[3] = {255, 255, 255};
+        static const uint8_t kBlush[3] = {255, 140, 150}, kAlert[3] = {255, 80, 90};
+        const uint8_t* body = kBody[m_crVar];
+        const uint8_t* wing = kWing[m_crVar];
+        tri(-5.0f, 0.0f, -10.2f, -2.4f, -9.6f, 3.0f, wing);                       // tail
+        fill(0, 0.0f, 0.0f, 0.0f, 6.4f, 5.7f, body);                              // body
+        fill(0, -1.2f, 0.9f + 0.9f * flap, -0.35f - 0.95f * flap, 4.3f, 2.5f, wing);  // flapping wing
+        tri(5.4f, -0.9f, 9.6f, 0.5f, 5.4f, 2.0f, kBeak);                          // beak
+        fill(0, 1.3f, 2.1f, 0.0f, 1.35f, 1.35f, kBlush);                          // cheek
+        const bool scared = m_crMode == CR_FLEE || m_crAlert > 0.0f;
+        if (scared) {
+            fill(0, 2.7f, -1.7f, 0.0f, 2.2f, 2.2f, kWhite);                       // wide eye
+            fill(0, 3.0f, -1.6f, 0.0f, 1.1f, 1.1f, kEye);
+        } else {
+            fill(0, 2.7f, -1.7f, 0.0f, 1.2f, 1.2f, kEye);
+            fill(0, 3.1f, -2.1f, 0.0f, 0.45f, 0.45f, kWhite);
+        }
+        if (m_crAlert > 0.0f) {                                                    // "!"
+            fill(1, 0.0f, -14.0f, 1.5707963f, 2.6f, 1.1f, kAlert);
+            fill(0, 0.0f, -9.4f, 0.0f, 1.2f, 1.2f, kAlert);
+        }
+    } else {
+        static const uint8_t kUp[3][3] = {{255, 128, 170}, {66, 170, 255}, {152, 118, 255}};
+        static const uint8_t kLow[3][3] = {{255, 196, 46}, {46, 214, 166}, {255, 150, 60}};
+        static const uint8_t kBodyC[3] = {70, 60, 100}, kAlert[3] = {255, 80, 90};
+        const float fl = 0.40f + 0.60f * fabsf(cosf(m_crPhase));  // wings open and close
+        for (int side = -1; side <= 1; side += 2) {
+            const float sd = (float)side;
+            fill(0, sd * 3.4f * fl, 2.8f, 0.45f * sd, 3.8f * fl, 3.0f, kLow[m_crVar]);
+            fill(0, sd * 4.6f * fl, -2.6f, -0.5f * sd, 5.4f * fl, 4.0f, kUp[m_crVar]);
+        }
+        fill(1, 0.0f, 0.6f, 1.5707963f, 3.6f, 1.25f, kBodyC);   // body
+        fill(0, 0.0f, -4.5f, 0.0f, 1.6f, 1.6f, kBodyC);        // head
+        for (int side = -1; side <= 1; side += 2) {              // antennae
+            const float sd = (float)side;
+            fill(1, sd * 1.7f, -7.4f, -1.1f * sd, 2.2f, 0.42f, kBodyC);
+        }
+        if (m_crAlert > 0.0f) {
+            fill(1, 0.0f, -15.0f, 1.5707963f, 2.6f, 1.1f, kAlert);
+            fill(0, 0.0f, -10.4f, 0.0f, 1.2f, 1.2f, kAlert);
+        }
+    }
+}
+
+// ---- idle antics ---------------------------------------------------------------------
+// When the mouse has been left alone, the cursor plays near the real pointer. Every motion is a spring chasing a
+// target, so everything glides, overshoots a little and settles. Eleven different acts play from a shuffled bag, so
+// all of them come round before any repeats. The moment the mouse is touched the cursor flies back to the real
+// pointer in a hurry; a click snaps it back almost at once, because the click lands on the real pointer.
+
+static const float kActDur[kActCount] = {4.2f, 3.8f, 2.6f, 2.2f, 4.0f, 2.8f, 4.0f, 3.4f, 3.2f, 3.6f, 3.2f,
+                                         5.6f, 8.2f, 8.2f, 13.0f, 3.8f, 4.6f};
+
+
+// Smooth 0 -> 1 -> 0 window: rises over `ramp` seconds from `a`, falls over `ramp` seconds from `b`.
+static inline float Window(float t, float a, float b, float ramp) {
+    return Smooth01((t - a) / ramp) * (1.0f - Smooth01((t - b) / ramp));
+}
+
+// A quick full turn of the pointer in 3D (axis 0: round its vertical axis, 1: round its horizontal axis).
+void Engine::Flip(int axis, float dir, float dur) {
+    if (m_rapidSwitch || axis < 0 || axis > 1 || m_flipT[axis] >= 0.0f) return;
+    m_flipT[axis] = 0.0f;
+    m_flipDur[axis] = dur;
+    m_flipDir[axis] = dir < 0.0f ? -1.0f : 1.0f;
+}
+
+void Engine::Pop(float dip, float vel) {
+    if (m_rapidSwitch) return;
+    m_popX = ClampF(m_popX - dip, -0.45f, 0.90f);
+    m_popV = ClampF(m_popV + vel, -35.0f, 35.0f);
+}
+
+// Positive `amt` squashes along `axis` (and it bounces back); negative stretches.
+void Engine::Squash(Vec2 axis, float amt) {
+    if (m_rapidSwitch) return;
+    m_morphAxis = axis;
+    m_morphV = ClampF(m_morphV - amt, -35.0f, 35.0f);
+}
+
+// Keeps the cursor on the monitor the real pointer is on (and never pushes it away from a pointer at the edge).
+Vec2 Engine::ClampAntic(int ix, int iy, Vec2 off) const {
+    const float margin = 20.0f;
+    for (size_t i = 0; i < m_monitors.size(); ++i) {
+        const RECT& r = m_monitors[i];
+        if (ix < r.left || ix >= r.right || iy < r.top || iy >= r.bottom) continue;
+        off.x = ClampF(off.x, fminf(0.0f, (float)(r.left - ix) + margin), fmaxf(0.0f, (float)(r.right - ix) - margin));
+        off.y = ClampF(off.y, fminf(0.0f, (float)(r.top - iy) + margin), fmaxf(0.0f, (float)(r.bottom - iy) - margin));
+        break;
+    }
+    return off;
+}
+
+void Engine::StartAct() {
+    if (m_crOn && m_crMode != CR_LEAVE) CrLeave();
+    m_fxT[0] = m_fxT[1] = m_fxT[2] = m_fxT[3] = 0.0f;
+    if (m_bagPos >= kActCount) {
+        for (int i = 0; i < kActCount; ++i) m_bag[i] = i;
+        for (int i = kActCount - 1; i > 0; --i) {
+            const int j = ClampI((int)(Rand01() * (float)(i + 1)), 0, i);
+            const int tmp = m_bag[i];
+            m_bag[i] = m_bag[j];
+            m_bag[j] = tmp;
+        }
+        if (m_bag[0] == m_actId) {  // never the same act twice in a row
+            const int tmp = m_bag[0];
+            m_bag[0] = m_bag[1];
+            m_bag[1] = tmp;
+        }
+        m_bagPos = 0;
+    }
+    m_actId = m_bag[m_bagPos++];
+    m_actT = 0.0f;
+    m_actDur = kActDur[m_actId];
+    m_actFired = 0;
+    m_actSgn = Rand01() < 0.5f ? -1.0f : 1.0f;
+    m_actAng = Rand01() * 2.0f * kPi;
+    m_actP0 = DirOf(m_actAng);
+    m_actP1 = DirOf(m_actAng + m_actSgn * (2.0f + Rand01() * 0.8f));
+}
+
+// Where the current act wants the cursor at time m_actT. `virt` is where the cursor is on screen now (for sparkles).
+void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
+    const float t = m_actT;
+    const float sg = m_actSgn;
+    const bool spk = m_S.sparkleElsewhere;
+    auto once = [&](int bit, bool cond) {
+        if (!cond || (m_actFired & (1u << bit))) return false;
+        m_actFired |= 1u << bit;
+        return true;
+    };
+    switch (m_actId) {
+        case 0: {  // float: a lazy figure of eight
+            o.tgt = Vec2{sinf(0.9f * t + m_actAng), 0.7f * sinf(1.3f * t + 2.1f * m_actAng)} * (R * 0.55f);
+            o.rot = 0.12f * sinf(1.1f * t + m_actAng);
+            o.scl = 1.0f + 0.02f * sinf(1.7f * t);
+            o.stiff = 0.7f;
+            o.wag = 0.25f;
+            o.wagHz = 2.0f;
+            break;
+        }
+        case 1: {  // look around: turns to one side, then the other, perking up at each
+            const float wA = Window(t, 0.2f, 1.4f, 0.35f), wB = Window(t, 1.8f, 3.0f, 0.35f);
+            o.tgt = (m_actP0 * wA + m_actP1 * wB) * (R * 0.30f);
+            o.rot = 0.40f * (m_actP0.x * wA + m_actP1.x * wB);
+            o.scl = 1.0f + 0.07f * (wA + wB);
+            o.yaw = 0.7f * (m_actP0.x * wA + m_actP1.x * wB);      // turns its head to look
+            o.pitch = -0.5f * (m_actP0.y * wA + m_actP1.y * wB);
+            if (once(0, t >= 0.2f)) Pop(0.06f, 1.4f);
+            if (once(1, t >= 1.8f)) Pop(0.06f, 1.4f);
+            break;
+        }
+        case 2: {  // hop: three hops, each a little lower, squashing on landing
+            const float T = 0.62f;
+            const int n = (int)floorf(t / T);
+            static const float hs[3] = {1.0f, 0.7f, 0.45f};
+            if (n < 3) {
+                const float u = t / T - (float)n;
+                o.tgt = Vec2{R * 0.04f * sinf(t * 2.7f), -ClampF(R * 0.30f, 12.0f, 34.0f) * hs[n] * 4.0f * u * (1.0f - u)};
+                o.rot = 0.14f * sg * (u - 0.5f);
+            }
+            o.stiff = 3.0f;
+            for (int k = 1; k <= 3; ++k) {
+                if (once(k, t >= (float)k * T)) {
+                    Squash({0.0f, 1.0f}, 2.6f - 0.5f * (float)k);
+                    if (k == 3 && spk) SpawnSparkles(virt, 5, 0.7f, true);
+                }
+            }
+            break;
+        }
+        case 3: {  // twirl: crouch, jump, spin all the way round, land
+            const float crouch = Smooth01(t / 0.28f) * (1.0f - Smooth01((t - 0.28f) / 0.12f));
+            const float air = (t > 0.3f && t < 1.3f) ? sinf(kPi * (t - 0.3f)) : 0.0f;
+            o.tgt = Vec2{0.0f, -R * 0.28f * air};
+            o.scl = 1.0f - 0.12f * crouch;
+            o.rot = sg * 2.0f * kPi * Smooth01((t - 0.3f) / 0.95f);
+            o.stiff = 2.4f;
+            if (once(5, t >= 0.35f)) Flip(0, sg, 0.8f);  // spins and flips in 3D at the same time
+            if (once(0, t >= 1.3f)) {
+                Squash({0.0f, 1.0f}, 3.0f);
+                Pop(0.08f, 2.0f);
+                if (spk) SpawnSparkles(virt, 10, 1.0f, true);
+            }
+            break;
+        }
+        case 4: {  // peek-a-boo: ducks away shyly, then peeks back
+            const float a = Window(t, 0.15f, 1.7f, 0.5f), p = Window(t, 1.9f, 3.0f, 0.3f);
+            o.tgt = Vec2{sg * R * 0.95f, R * 0.10f} * a + Vec2{sg * R * 0.45f, -R * 0.08f} * p;
+            o.scl = 1.0f - 0.22f * a + 0.10f * p;
+            o.rot = 0.45f * sg * a - 0.30f * sg * p;
+            o.stiff = 1.1f;
+            if (once(0, t >= 1.9f)) {
+                Pop(0.10f, 2.4f);
+                if (spk) SpawnSparkles(virt, 4, 0.7f, false);
+            }
+            break;
+        }
+        case 5: {  // dance: a happy shimmy, finishing with a ta-da
+            const float env = Smooth01(t / 0.25f) * (1.0f - Smooth01((t - 2.2f) / 0.4f));
+            o.rot = 0.34f * sinf(2.0f * kPi * 2.2f * t) * env;
+            o.scl = 1.0f + 0.05f * sinf(2.0f * kPi * 4.4f * t) * env;
+            o.tgt = Vec2{R * 0.10f * sinf(2.0f * kPi * 2.2f * t + 0.5f * kPi) * env, 0.0f};
+            o.stiff = 2.0f;
+            o.wag = 0.8f * env;
+            o.wagHz = 6.0f;
+            o.yaw = 0.35f * sinf(2.0f * kPi * 2.2f * t) * env;
+            if (once(0, t >= 2.3f)) {
+                Pop(0.14f, 3.0f);
+                if (spk) SpawnSparkles(virt, 8, 1.0f, true);
+            }
+            break;
+        }
+        case 6: {  // orbit: circles the real pointer, leaning into the turn
+            const float env = Smooth01(t / 0.5f) * (1.0f - Smooth01((t - 3.4f) / 0.6f));
+            const float a = m_actAng + sg * 2.14f * t;
+            o.tgt = DirOf(a) * (R * 0.62f * env);
+            o.rot = sg * 0.22f * env;
+            o.stiff = 1.5f;
+            break;
+        }
+        case 7: {  // stretch: rises on tiptoe, stretches, then shakes it out
+            const float w = Window(t, 0.3f, 1.8f, 0.7f);
+            const float shake = t > 2.2f ? 1.0f - ClampF((t - 2.2f) / 0.9f, 0.0f, 1.0f) : 0.0f;
+            o.str = 0.28f * w;
+            o.scl = 1.0f + 0.04f * w;
+            o.tgt = Vec2{0.0f, -R * 0.12f * w};
+            o.rot = -0.10f * w + 0.18f * sinf(2.0f * kPi * 3.0f * (t - 2.2f)) * shake;
+            if (once(0, t >= 2.0f)) Pop(0.05f, 1.0f);
+            break;
+        }
+        case 8: {  // zoomies: three quick dashes, stopping with a squish each time
+            const float a1 = m_actAng, a2 = m_actAng + sg * 2.5f, a3 = m_actAng + sg * 4.6f;
+            o.stiff = 4.5f;
+            o.tilt3d = 1.0f;
+            if (t < 0.5f) {
+                o.scl = 1.0f - 0.08f * Smooth01(t / 0.4f);  // winding up
+            } else if (t < 1.1f) {
+                o.tgt = DirOf(a1) * (R * 0.95f);
+            } else if (t < 1.7f) {
+                o.tgt = DirOf(a2) * (R * 0.85f);
+            } else if (t < 2.3f) {
+                o.tgt = DirOf(a3) * (R * 0.70f);
+            } else {
+                o.tgt = DirOf(a1) * (R * 0.15f);
+                o.stiff = 1.5f;
+            }
+            const float starts[3] = {0.5f, 1.1f, 1.7f};
+            const float angs[3] = {a1, a2, a3};
+            for (int k = 0; k < 3; ++k) {
+                if (once(k, t >= starts[k])) Squash(DirOf(angs[k]), -2.2f);  // stretches into the dash
+                if (once(3 + k, t >= starts[k] + 0.35f)) {
+                    Squash(DirOf(angs[k]), 2.8f);                              // and squishes on arrival
+                    if (spk) SpawnSparkles(virt, 3, 0.6f, false);
+                }
+            }
+            break;
+        }
+        case 9: {  // curious poke: creeps up slowly, then pokes twice
+            const Vec2 d = DirOf(m_actAng);
+            float reach = 0.45f * Smooth01((t - 0.2f) / 1.2f);
+            if (t >= 1.6f && t < 1.85f) {
+                reach = 0.80f;
+            } else if (t >= 1.85f && t < 2.1f) {
+                reach = 0.45f;
+            } else if (t >= 2.1f && t < 2.35f) {
+                reach = 0.85f;
+            } else if (t >= 2.35f) {
+                reach = 0.30f * (1.0f - Smooth01((t - 2.35f) / 0.8f));
+            }
+            o.tgt = d * (R * reach);
+            o.rot = 0.12f * sinf(t * 7.0f) * (t < 1.6f ? Smooth01((t - 0.2f) / 0.6f) : 0.0f);
+            o.stiff = (t >= 1.6f && t < 2.4f) ? 4.0f : 1.0f;
+            if (once(0, t >= 1.6f)) Squash(d, -2.2f);
+            if (once(1, t >= 2.1f)) Squash(d, -2.2f);
+            if (once(2, t >= 2.7f)) {
+                Pop(0.08f, 1.8f);
+                if (spk) SpawnSparkles(virt, 4, 0.8f, false);
+            }
+            break;
+        }
+        case 11: {  // rocket: counts down, blasts off, flies a figure of eight trailing flames, lands
+            const float tLift = 0.9f, tLand = 4.3f;
+            float heading = -0.5f * kPi;  // up
+            o.rotStiff = 16.0f;
+            o.tilt3d = 0.0f;
+            if (t < tLift) {
+                const float k = Smooth01(t / tLift);
+                o.rot = (heading - m_leverAngle) * Smooth01(t / 0.4f);
+                o.jolt = 0.04f * k * sinf(2.0f * kPi * 18.0f * t);
+                o.scl = 1.0f - 0.05f * k;
+            } else if (t < tLand) {
+                const float u = (t - tLift) * (2.0f * kPi / 3.4f);
+                heading = atan2f(-cosf(u), 1.1f * cosf(2.0f * u));
+                o.tgt = Vec2{0.55f * sinf(2.0f * u), -sinf(u)} * (R * 0.9f * Smooth01((t - tLift) / 0.5f));
+                o.rot = heading - m_leverAngle;
+                o.rotStiff = 18.0f;
+                o.stiff = 3.4f;
+                if (once(0, true)) {  // lift-off
+                    Squash(DirOf(heading), -3.0f);
+                    Pop(0.05f, 1.5f);
+                }
+            } else {
+                o.stiff = 2.0f;
+                o.rotStiff = 10.0f;
+                if (once(1, true)) {
+                    Squash({0.0f, 1.0f}, 3.2f);
+                    Pop(0.08f, 2.0f);
+                    if (spk) SpawnSparkles(virt, 8, 1.0f, true);
+                }
+            }
+            break;
+        }
+        case 12:
+        case 13: {  // chase: spots a butterfly (12) or a bird (13), wiggles its tail, pounces and races after it
+            const int kind = (m_actId == 13) ? 0 : 1;
+            const Vec2 real = virt - m_aOff;
+            const float rc = ClampF(R * 2.0f, 90.0f, 220.0f);  // a chase needs room to run and to turn
+            const float tEnd = 6.0f;
+            if (once(0, true)) {
+                CrSpawn(kind, CR_ARRIVE, real + m_actP0 * (rc + 60.0f), real + DirOf(m_actAng + sg * 0.7f) * (rc * 0.55f), real, rc);
+            }
+            const Vec2 toC = m_crW - virt;
+            const float dC = Len(toC);
+            const Vec2 dirC = dC > 1.0f ? toC * (1.0f / dC) : Vec2{1.0f, 0.0f};
+            if (t < 1.0f) {
+                const float look = Smooth01((t - 0.5f) / 0.4f);
+                o.rot = 0.35f * dirC.x * look;
+                o.scl = 1.0f + 0.06f * look;
+                o.yaw = 0.5f * dirC.x * look;   // turns its head to look at it
+                o.pitch = -0.4f * dirC.y * look;
+                if (once(1, t >= 0.6f)) Pop(0.06f, 1.4f);
+            } else if (t < 1.75f) {  // crouches and wiggles its tail, getting ready to pounce
+                const float k = Smooth01((t - 1.0f) / 0.3f);
+                o.scl = 1.0f - 0.10f * k;
+                o.rot = 0.12f * dirC.x * k;
+                o.wag = 0.7f * Smooth01((t - 1.0f) / 0.4f);
+                o.wagHz = 4.5f;
+                o.tgt = dirC * (-3.0f * k);
+            } else if (t < tEnd) {  // the chase: it races after the scared creature, leaning and flipping in 3D
+                if (once(2, true)) {
+                    Squash(dirC, -3.0f);
+                    Pop(0.05f, 1.2f);
+                    CrFlee();
+                    for (int i = 0; i < 3; ++i) {  // a puff of dust from the pounce
+                        EmitParticle(virt, Vec2{(Rand01() - 0.5f) * 90.0f, (Rand01() - 0.5f) * 40.0f}, 0, 2.4f + Rand01() * 1.4f,
+                                     0.4f + Rand01() * 0.2f, 200, 206, 220, 0.0f, 20.0f, 3.0f, 0.0f);
+                    }
+                    if (spk) SpawnSparkles(virt, 5, 0.7f, false);
+                    m_fxT[1] = t + 1.2f;
+                    m_fxT[2] = t + 0.4f;
+                }
+                Vec2 chasePt = (m_crOn && m_crMode == CR_FLEE) ? CrTrail(0.13f) : (m_crOn ? m_crW : real);  // along its path, close behind
+                const Vec2 gapV = chasePt - m_crW;
+                const float gl = Len(gapV);
+                if (gl < 22.0f) {
+                    const Vec2 back = gl > 0.5f ? gapV * (1.0f / gl) : DirOf(m_crHeading + kPi);
+                    chasePt = m_crW + back * 22.0f;
+                }
+                o.tgt = (chasePt - real) + Vec2{0.0f, -3.2f * fabsf(sinf(2.0f * kPi * 3.2f * t))};
+                o.wag = 0.55f;
+                o.wagHz = 5.5f;
+                o.scl = 1.0f + 0.03f * sinf(2.0f * kPi * 6.4f * t);
+                o.stiff = 5.0f;
+                o.tilt3d = 1.0f;
+                // a flip when the creature makes a sudden turn, and now and then besides (at most one a second)
+                if (t >= m_fxT[2] && ((m_crDartFlag && Rand01() < 0.6f) || t >= m_fxT[1])) {
+                    Flip(Rand01() < 0.7f ? 0 : 1, Rand01() < 0.5f ? -1.0f : 1.0f, 0.5f);
+                    m_fxT[2] = t + 1.0f;
+                    m_fxT[1] = t + 1.8f + Rand01() * 1.6f;
+                }
+                m_crDartFlag = false;
+                const float sp = Len(m_aVel);
+                if (sp > 230.0f && t >= m_fxT[0]) {  // speed streaks behind it
+                    m_fxT[0] = t + 0.05f;
+                    const Vec2 dv = m_aVel * (1.0f / sp);
+                    EmitParticle(virt - dv * 12.0f + Vec2{(Rand01() - 0.5f) * 8.0f, (Rand01() - 0.5f) * 8.0f}, dv * -30.0f, 2, 3.2f,
+                                 0.22f + Rand01() * 0.08f, 120, 170, 255, 0.0f, 0.0f, 1.5f, 0.0f);
+                }
+                if (m_crOn && m_crMode == CR_FLEE && Len(m_crW - virt) < 36.0f && t >= m_fxT[3]) {  // a near miss
+                    m_fxT[3] = t + 0.14f;
+                    if (kind == 0) {  // a feather
+                        static const uint8_t kFeather[3][3] = {{66, 170, 255}, {255, 208, 70}, {255, 120, 130}};
+                        const uint8_t* c = kFeather[m_crVar];
+                        EmitParticle(m_crW, Vec2{(Rand01() - 0.5f) * 50.0f, -10.0f + Rand01() * 20.0f}, 2, 3.0f, 0.9f, c[0], c[1], c[2],
+                                     (Rand01() - 0.5f) * 6.0f, 40.0f, 1.2f, 14.0f);
+                    } else {  // pollen
+                        EmitParticle(m_crW, Vec2{(Rand01() - 0.5f) * 40.0f, (Rand01() - 0.5f) * 30.0f}, 0, 1.4f + Rand01() * 0.5f, 0.7f,
+                                     255, 226, 120, 0.0f, -10.0f, 1.0f, 8.0f);
+                    }
+                }
+            } else {  // it got away: the creature flies off into the distance, the cursor pants
+                if (once(3, true)) {
+                    CrLeave();
+                    m_actP1 = m_aOff;
+                }
+                const float tt = t - tEnd;
+                o.tgt = m_actP1;
+                o.scl = 1.0f + 0.05f * sinf(2.0f * kPi * 4.5f * tt) * expf(-tt / 1.6f);
+                o.rot = 0.14f * Smooth01(tt / 0.4f);
+                o.wag = 0.25f;
+                o.wagHz = 2.5f;
+                if (once(4, t >= tEnd + 0.2f)) {
+                    Pop(0.07f, 1.6f);
+                    if (spk) SpawnSparkles(virt, 4, 0.8f, false);
+                }
+            }
+            break;
+        }
+        case 14: {  // sleep: yawns, curls up and breathes, dreams (ZZZ, a twitching tail) until something wakes it
+            const Vec2 real = virt - m_aOff;
+            const float rc = ClampF(R * 0.9f, 45.0f, 120.0f);
+            const float breathe = sinf(2.0f * kPi * 0.32f * t);
+            const float wakeT = 10.0f;
+            const float fall = Smooth01((t - 1.2f) / 1.2f) * (1.0f - Smooth01((t - wakeT) / 0.2f));
+            const float yawn = Window(t, 0.1f, 0.9f, 0.4f);
+            o.str = 0.20f * yawn - 0.13f * fall + 0.025f * breathe * fall;
+            o.scl = 1.0f + 0.03f * yawn - 0.035f * fall + 0.03f * breathe * fall;
+            o.rot = 0.55f * fall + 0.03f * breathe * fall - 0.10f * yawn;
+            o.tgt = Vec2{0.0f, R * 0.06f * fall};
+            o.stiff = 0.9f;
+            const float dream = Window(t, 5.2f, 6.2f, 0.2f) + Window(t, 8.0f, 8.9f, 0.2f);
+            o.wag = 0.45f * dream * fall;
+            o.wagHz = 3.2f;
+            for (int i = 0; i < 4; ++i) {  // Z z Z z, drifting up and to the side
+                if (once(10 + i, t >= 2.8f + 1.5f * (float)i)) {
+                    EmitParticle(virt + Vec2{12.0f, -10.0f}, Vec2{14.0f, -26.0f}, 5, 3.0f + 0.9f * (float)(i % 3), 2.2f, 120, 170, 255,
+                                 0.4f, 0.0f, 0.5f, 10.0f);
+                }
+            }
+            // a bird or butterfly flies over to wake it
+            if (once(20, t >= 7.4f)) CrSpawn(sg > 0.0f ? 0 : 1, CR_COME, real + m_actP0 * (rc + 90.0f), real + Vec2{-24.0f, -30.0f}, real, rc);
+            if (m_crOn && m_crMode == CR_COME) m_crHome = virt + Vec2{-24.0f, -30.0f};
+            if (once(21, t >= wakeT)) {  // a peck: it wakes up with a start
+                Pop(0.16f, 4.0f);
+                Squash({0.0f, 1.0f}, -3.0f);
+                if (m_crOn) {
+                    m_crMode = CR_HOVER;
+                    m_crV.y -= 90.0f;  // the hop
+                }
+                for (int i = 0; i < 2; ++i) {
+                    EmitParticle(virt + Vec2{i ? 8.0f : -4.0f, -10.0f}, Vec2{i ? 18.0f : -14.0f, -48.0f}, 4, 3.6f + 0.9f * (float)i, 1.4f,
+                                 255, 107, 129, 0.0f, -12.0f, 0.8f, 8.0f);
+                }
+                if (spk) SpawnSparkles(virt, 8, 1.0f, true);
+            }
+            if (t > wakeT) {  // happy, gentle tail wag after waking
+                o.wag = 0.7f * Window(t, wakeT + 0.1f, wakeT + 1.6f, 0.15f);
+                o.wagHz = 5.0f;
+            }
+            if (once(22, t >= 11.8f)) CrLeave();
+            break;
+        }
+        case 15: {  // sneeze: a-a-a... CHOO!
+            const Vec2 d = DirOf(m_actAng);
+            const float build = Smooth01((t - 0.1f) / 1.1f) * (1.0f - Smooth01((t - 1.3f) / 0.08f));
+            o.rot = -0.30f * build + 0.45f * Window(t, 1.35f, 1.55f, 0.06f);
+            o.scl = 1.0f + 0.07f * build;
+            o.str = 0.20f * build;
+            if (once(0, t >= 0.45f)) Pop(0.04f, 1.0f);
+            if (once(1, t >= 0.9f)) Pop(0.05f, 1.2f);
+            if (once(2, t >= 1.35f)) {  // CHOO!
+                Squash(d, 3.2f);
+                Pop(0.14f, 3.0f);
+                for (int i = 0; i < 8; ++i) {
+                    const Vec2 v = DirOf(m_actAng + (Rand01() - 0.5f) * 0.9f) * (150.0f + Rand01() * 170.0f);
+                    EmitParticle(virt + d * 6.0f, v, i >= 6 ? 3 : 0, i >= 6 ? 2.6f : 1.5f + Rand01() * 1.3f, 0.5f + Rand01() * 0.3f,
+                                 140, 210, 255, 0.0f, 260.0f, 1.6f, 0.0f);
+                }
+            }
+            o.tgt = (t >= 1.35f) ? d * (-R * 0.35f * (1.0f - Smooth01((t - 1.5f) / 0.9f))) : Vec2{0.0f, 0.0f};
+            o.stiff = (t >= 1.35f && t < 1.8f) ? 5.0f : 1.0f;
+            o.jolt = (t > 1.6f && t < 2.8f) ? 0.10f * sinf(2.0f * kPi * 5.0f * (t - 1.6f)) * (1.0f - (t - 1.6f) / 1.2f) : 0.0f;
+            if (once(3, t >= 2.6f)) Pop(0.03f, 0.8f);  // a little sniff
+            break;
+        }
+        case 16: {  // blows bubbles
+            static const uint8_t kB[3][3] = {{120, 200, 255}, {255, 150, 200}, {110, 225, 180}};
+            const float inhale = Window(t, 0.2f, 0.75f, 0.2f);
+            o.scl = 1.0f + 0.08f * inhale;
+            o.rot = 0.10f * sinf(2.5f * t) + 0.10f * inhale;
+            o.tgt = Vec2{sinf(1.2f * t), 0.4f * sinf(1.7f * t)} * (R * 0.12f);
+            for (int i = 0; i < 5; ++i) {
+                if (once(i, t >= 0.8f + 0.5f * (float)i)) {
+                    Pop(0.06f, 1.2f);
+                    const uint8_t* c = kB[i % 3];
+                    EmitParticle(virt + Vec2{9.0f, -6.0f}, Vec2{18.0f + Rand01() * 20.0f, -32.0f - Rand01() * 22.0f}, 3, 4.5f + Rand01() * 3.5f,
+                                 2.0f + Rand01() * 0.6f, c[0], c[1], c[2], 0.0f, -8.0f, 0.7f, 12.0f);
+                }
+            }
+            break;
+        }
+        default: {  // calm sway: a quiet moment between the busy acts
+            o.tgt = Vec2{sinf(1.4f * t), 0.5f * sinf(0.9f * t)} * (R * 0.12f);
+            o.rot = 0.16f * sinf(1.4f * t + 0.5f);
+            o.scl = 1.0f + 0.03f * sinf(2.0f * kPi * 0.5f * t);
+            o.stiff = 0.8f;
+            o.wag = 0.3f;
+            o.wagHz = 2.2f;
+            break;
+        }
+    }
+}
+
 // ---- per frame -------------------------------------------------------------------
 
 void Engine::Frame(float dt, ULONGLONG nowMs) {
     m_idleHint = false;
+    m_idleTimeoutMs = kIdleWaitMs;
 
     if (m_cooldownUntilMs != 0) {
         if (nowMs < m_cooldownUntilMs) {
@@ -2714,7 +4182,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                 m_needMagReload = true;
                 return;
             }
-            DIAG(L"Magnification API reloaded and active.");
+            Wh_Log(L"Magnification API reloaded.");
         }
     }
 
@@ -2801,12 +4269,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         }
         if (occ) {
             m_occluded = true;
-            if (blocker != m_lastBlocker) {
-                m_lastBlocker = blocker;
-                wchar_t bcls[64] = {};
-                if (blocker) GetClassNameW(blocker, bcls, 64);
-                DIAG(L"Temporarily occluded by window class=%ls", bcls);
-            }
+            m_lastBlocker = blocker;
         } else {
             m_occluded = false;
             m_lastBlocker = nullptr;
@@ -2863,9 +4326,10 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         m_active = true;
         m_softHidden = false;
         ResetDynamics();
+        m_lastActivityMs = nowMs;
+        m_cInit = false;
         m_prevValid = false;
         m_forceRaster = true;
-        m_logRaster = true;
 
         // A cursor that changed while the overlay was away is not a "switch" worth animating.
         m_curImg.reset();
@@ -2894,6 +4358,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const Vec2 d0 = {r0.x / len0, r0.y / len0};
     const float rg = MaxF(7.0f, 0.28f * img->radius);
     const float L2 = len0 * len0 + rg * rg;
+    m_leverAngle = atan2f(-r0.y, -r0.x);  // from the body back towards the tip: the way the pointer "points"
 
     const float subtleKeep = (m_S.subtleText && IsSubtleCursor(useHandle))
                                  ? ClampF(1.0f - m_S.subtleReduction, 0.0f, 1.0f)
@@ -3128,6 +4593,11 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             if (contact && !m_contact[i] && !firstSample) {
                 const float vn = ClampF(MaxF(Dot(m_peakVel, n), MaxF(Dot(prevVelF, n), Dot(m_velF, n))),
                                         0.0f, 7000.0f);
+                if (vn > 1300.0f && m_S.sparkleElsewhere && live > 0.01f) {
+                    // slammed into the edge of the screen: a burst of confetti bounces back off it
+                    SpawnSparkles(pos, 6 + (int)ClampF((vn - 1300.0f) / 600.0f, 0.0f, 6.0f), 0.8f + ClampF(vn / 5000.0f, 0.0f, 0.9f),
+                                  false, n * -1.0f, 0.95f);
+                }
                 if (vn > 160.0f && edgeGain > 0.01f) {
                     const float imp = ClampF((vn - 120.0f) / 1400.0f, 0.18f, 1.55f) * edgeGain;
 
@@ -3168,6 +4638,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                         m_lastBtnEventMs[ev.button] = nowMs;
                     }
                     ApplyButtonEvent(true, ev.button, kind, special, live, clickGain);
+                    if (m_S.sparklePop && ev.button < 2 && live > 0.01f) SpawnSparkles(pos, 7, 1.0f, false);
                     break;
                 case EV_BTN_UP:
                     if (ev.button < 3) {
@@ -3227,6 +4698,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                 m_pollBtnDown[b] = isDown;
                 if (nowMs - m_lastBtnEventMs[b] > 45) {
                     ApplyButtonEvent(isDown, (uint8_t)b, kind, special, live, clickGain);
+                    if (isDown && m_S.sparklePop && b < 2 && live > 0.01f) SpawnSparkles(pos, 7, 1.0f, false);
                 }
             }
         }
@@ -3245,7 +4717,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float pressGain = ClampF(m_S.pressDepth * live, 0.0f, 2.0f);
 
     // ---- shake to find: quick back-and-forth wiggles make the cursor swell so it is easy to spot ----
-    if (m_S.shakeToFind) {
+    if (m_S.shakeToFind && !m_dizzyOn) {
         if (!firstSample) {
             const bool anyDown = m_pollBtnDown[0] || m_pollBtnDown[1] || m_pollBtnDown[2];
             if (anyDown) {
@@ -3278,6 +4750,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         }
     } else {
         m_shakeOn = false;
+        m_turnCount = 0;
     }
 
     // ---- jelly stop: an abrupt halt after a fast flick squashes along the travel direction ----
@@ -3312,6 +4785,369 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         } else {
             m_jellyArmed = false;
             m_jellyPeak = 0.0f;
+        }
+    }
+
+    // ---- fun extras (every one of these is opt-in) ----
+    float funAngle = 0.0f;       // extra visual rotation around the hotspot (the tip never moves)
+    float funScale = 1.0f;       // extra visual scale around the hotspot
+    float dragStretchE = 0.0f;   // extra stretch along the travel direction
+    float dragTorqueMul = 1.0f;  // heavier pendulum swing while dragging
+    bool funAnimating = false;   // dizzy spin, heavy drag or idle antics is changing the picture
+    int vix = ix, viy = iy;      // where the cursor is drawn (differs from the real pointer only during idle antics)
+    Vec2 aFrac = {0.0f, 0.0f};   // sub-pixel part of that, drawn by the rasterizer so slow floating stays smooth
+    bool napAnimating = false;   // only the breathing / nap settle is running (slow tick is enough)
+    const bool sparkAlive = UpdateSparkles(dt);
+    {
+        const bool anyDownNow = m_pollBtnDown[0] || m_pollBtnDown[1] || m_pollBtnDown[2];
+        const float spdNow = Len(m_velF);
+        bool activity = ix != m_lastIx || iy != m_lastIy || anyDownNow;
+        for (int b = 0; b < 3; ++b) {
+            if (m_lastBtnEventMs[b] != 0 && nowMs - m_lastBtnEventMs[b] < 300) activity = true;
+        }
+        if (m_lastScrollMs != 0 && nowMs - m_lastScrollMs < 300) activity = true;
+        if (activity) m_lastActivityMs = nowMs;
+
+        m_tailAmp = 0.0f;
+        m_yaw3 = m_pitch3 = 0.0f;
+
+        // -- idle antics: left alone, the cursor plays near the pointer; touch the mouse and it flies back --
+        bool anticsOwnsIdle = false;
+        if (m_S.idleAntics && live > 0.01f) {
+            const bool kindOk = kind == CursorKind::Normal || kind == CursorKind::Hand;
+            const ULONGLONG still = nowMs - m_lastActivityMs;
+            bool urgent = anyDownNow || (m_lastScrollMs != 0 && nowMs - m_lastScrollMs < 300);
+            for (int b = 0; b < 3; ++b) {
+                if (m_lastBtnEventMs[b] != 0 && nowMs - m_lastBtnEventMs[b] < 300) urgent = true;
+            }
+            const float R = m_S.anticsDist;
+            anticsOwnsIdle = kindOk && still < m_S.afkDelayMs + kAnticsMaxMs;
+
+            // transitions
+            if (activity || !kindOk) {
+                if (m_apPhase == AP_PLAY || m_apPhase == AP_SETTLE) {
+                    m_apPhase = AP_RETURN;
+                    if (m_crOn && m_crMode != CR_LEAVE) CrLeave();  // the creature flies off and fades
+                    if (m_actId == 14 && m_actT > 2.0f && m_actT < 10.0f) Pop(0.14f, 3.2f);  // startled awake
+                    m_retDist = Len(m_aOff);
+                    if (m_retDist > 8.0f) {
+                        m_retDir = m_aOff * (-1.0f / m_retDist);
+                        Squash(m_retDir, -2.4f * ClampF(m_retDist / R, 0.2f, 1.0f));  // stretches along the flight
+                        if (m_S.sparkleElsewhere) SpawnSparkles(pos + m_aOff, 3, 0.5f, false);
+                    }
+                }
+                if (m_apPhase == AP_RETURN) m_retSnap = urgent;
+            } else if (m_apPhase == AP_HOME && still >= m_S.afkDelayMs && still < m_S.afkDelayMs + kAnticsMaxMs) {
+                m_apPhase = AP_PLAY;
+                m_aTime = 0.0f;
+                StartAct();
+                Pop(0.05f, 1.2f);
+            } else if (m_apPhase == AP_PLAY && still >= m_S.afkDelayMs + kAnticsMaxMs) {
+                m_apPhase = AP_SETTLE;  // time for a rest
+                if (m_crOn && m_crMode != CR_LEAVE) CrLeave();
+            }
+
+            // targets and spring stiffness for this phase
+            AnticOut o;
+            float omega = 5.5f, zeta = 0.70f, rotW = 12.0f;
+            if (m_apPhase == AP_PLAY) {
+                m_aTime += dt;
+                if (m_actId < 0 || m_actT >= m_actDur) StartAct();
+                m_actT += dt;
+                EvalAct(o, pos + m_aOff, R);
+                // a gentle bob under everything, so it is never perfectly still
+                o.tgt = o.tgt + Vec2{sinf(1.7f * m_aTime + 1.0f), sinf(2.3f * m_aTime)} * (R * 0.04f);
+                o.rot += 0.03f * sinf(1.1f * m_aTime);
+                o.tgt = ClampAntic(ix, iy, o.tgt);
+                omega = 5.5f * o.stiff;
+                if (o.rotStiff > 0.0f) rotW = o.rotStiff;
+            } else if (m_apPhase == AP_RETURN) {
+                // in a hurry (a little overshoot), or nearly instantly when a button is involved
+                omega = m_retSnap ? 55.0f : 19.0f;
+                zeta = m_retSnap ? 1.0f : 0.55f;
+                rotW = m_retSnap ? 40.0f : 20.0f;
+            } else if (m_apPhase == AP_SETTLE) {
+                omega = 3.2f;
+                zeta = 1.0f;
+                rotW = 6.0f;
+            }
+
+            const bool engaged = m_apPhase != AP_HOME || m_aOff.x != 0.0f || m_aOff.y != 0.0f || m_aVel.x != 0.0f ||
+                                 m_aVel.y != 0.0f || m_aRot != 0.0f || m_aRotV != 0.0f || m_aScl != 1.0f ||
+                                 m_aSclV != 0.0f || m_aStr != 0.0f || m_aMotionStr != 0.0f || m_aWagAmp != 0.0f ||
+                                 m_aYaw != 0.0f || m_aYawV != 0.0f || m_aPitch != 0.0f || m_aPitchV != 0.0f ||
+                                 m_flipT[0] >= 0.0f || m_flipT[1] >= 0.0f;
+            if (engaged) {
+                const int n = ClampI((int)ceilf(dt / 0.004f), 1, 25);
+                const float h = dt / (float)n;
+                const float k = omega * omega, c = 2.0f * zeta * omega;
+                const float kr = rotW * rotW, cr = 2.0f * 0.7f * rotW;
+                const float ks = 14.0f * 14.0f, cs = 2.0f * 0.6f * 14.0f;
+                const float k3 = 13.0f * 13.0f, c3 = 2.0f * 0.65f * 13.0f;
+                // it leans in 3D into its own motion (and turns as the act asks)
+                const float yawT = o.yaw + ClampF(m_aVel.x / 500.0f, -1.0f, 1.0f) * 0.85f * o.tilt3d;
+                const float pitchT = o.pitch + ClampF(m_aVel.y / 500.0f, -1.0f, 1.0f) * 0.75f * o.tilt3d;
+                for (int i = 0; i < n; ++i) {
+                    m_aVel = m_aVel + ((o.tgt - m_aOff) * k - m_aVel * c) * h;
+                    m_aOff = m_aOff + m_aVel * h;
+                    m_aRotV += ((o.rot - m_aRot) * kr - m_aRotV * cr) * h;
+                    m_aRot += m_aRotV * h;
+                    m_aSclV += ((o.scl - m_aScl) * ks - m_aSclV * cs) * h;
+                    m_aScl += m_aSclV * h;
+                    m_aYawV += ((yawT - m_aYaw) * k3 - m_aYawV * c3) * h;
+                    m_aYaw += m_aYawV * h;
+                    m_aPitchV += ((pitchT - m_aPitch) * k3 - m_aPitchV * c3) * h;
+                    m_aPitch += m_aPitchV * h;
+                }
+                // a full turn is the same picture: when the target jumps back from 2*pi to 0, don't unwind
+                if (m_aRot - o.rot > kPi) m_aRot -= 2.0f * kPi;
+                else if (m_aRot - o.rot < -kPi) m_aRot += 2.0f * kPi;
+                m_aStr += (o.str - m_aStr) * (1.0f - expf(-dt / 0.12f));
+
+                // lean into the motion and stretch along it
+                const float sp = Len(m_aVel);
+                if (sp > 40.0f) {
+                    const float w = 1.0f - expf(-dt / 0.06f);
+                    const Vec2 nd = m_aDir * (1.0f - w) + m_aVel * (w / sp);
+                    const float nl = Len(nd);
+                    if (nl > 1e-4f) m_aDir = nd * (1.0f / nl);
+                }
+                m_aMotionStr += (0.32f * Smooth01((sp - 60.0f) / 600.0f) - m_aMotionStr) * (1.0f - expf(-dt / 0.08f));
+                funAngle += m_aRot + ClampF(m_aVel.x / 800.0f, -1.0f, 1.0f) * 0.26f + o.jolt;
+                funScale *= m_aScl;
+
+                // tail wag: a gentle wave along the tail only (the rasterizer bends the picture)
+                m_aWagAmp += (o.wag - m_aWagAmp) * (1.0f - expf(-dt / 0.15f));
+                m_aWagPhase += 2.0f * kPi * o.wagHz * dt;
+                if (m_aWagPhase > 2.0f * kPi) m_aWagPhase -= 2.0f * kPi * floorf(m_aWagPhase / (2.0f * kPi));
+                m_tailAmp = m_aWagAmp * 3.0f;
+                m_tailPhase = m_aWagPhase;
+
+                // quick 3D flips
+                for (int ax = 0; ax < 2; ++ax) {
+                    if (m_flipT[ax] < 0.0f) continue;
+                    m_flipT[ax] += dt;
+                    const float fu = m_flipT[ax] / m_flipDur[ax];
+                    if (fu >= 1.0f) {
+                        m_flipT[ax] = -1.0f;
+                        m_flipAng[ax] = 0.0f;
+                    } else {
+                        m_flipAng[ax] = m_flipDir[ax] * 2.0f * kPi * Smooth01(fu);
+                    }
+                }
+                m_yaw3 = m_aYaw + m_flipAng[0];
+                m_pitch3 = m_aPitch + m_flipAng[1];
+
+                // arrived
+                if ((m_apPhase == AP_RETURN || m_apPhase == AP_SETTLE) && Len(m_aOff) < 1.2f && Len(m_aVel) < 80.0f) {
+                    const bool hurried = m_apPhase == AP_RETURN && !m_retSnap && m_retDist > 24.0f;
+                    m_aOff = {0.0f, 0.0f};
+                    m_aVel = {0.0f, 0.0f};
+                    m_apPhase = AP_HOME;
+                    if (hurried) {  // skids to a stop on the pointer
+                        Squash(m_retDir, 2.4f);
+                        Pop(0.07f, 1.6f);
+                    }
+                }
+                if (m_apPhase == AP_HOME) {  // tidy up the tiny remainders
+                    if (fabsf(m_aRot) < 0.003f && fabsf(m_aRotV) < 0.05f) m_aRot = m_aRotV = 0.0f;
+                    if (fabsf(m_aScl - 1.0f) < 0.002f && fabsf(m_aSclV) < 0.05f) {
+                        m_aScl = 1.0f;
+                        m_aSclV = 0.0f;
+                    }
+                    if (m_aStr < 0.002f) m_aStr = 0.0f;
+                    if (m_aMotionStr < 0.002f) m_aMotionStr = 0.0f;
+                    if (m_aWagAmp < 0.004f) m_aWagAmp = 0.0f;
+                    if (fabsf(m_aYaw) < 0.003f && fabsf(m_aYawV) < 0.05f) m_aYaw = m_aYawV = 0.0f;
+                    if (fabsf(m_aPitch) < 0.003f && fabsf(m_aPitchV) < 0.05f) m_aPitch = m_aPitchV = 0.0f;
+                }
+                const Vec2 rounded = {floorf(m_aOff.x + 0.5f), floorf(m_aOff.y + 0.5f)};
+                vix = ix + (int)rounded.x;
+                viy = iy + (int)rounded.y;
+                aFrac = m_aOff - rounded;
+                funAnimating = true;
+            }
+        } else if (m_apPhase != AP_HOME || m_aOff.x != 0.0f || m_aOff.y != 0.0f || m_aRot != 0.0f || m_aScl != 1.0f ||
+                   m_aStr != 0.0f || m_aMotionStr != 0.0f || m_aWagAmp != 0.0f || m_aYaw != 0.0f || m_aPitch != 0.0f) {
+            m_apPhase = AP_HOME;
+            m_aOff = {0.0f, 0.0f};
+            m_aVel = {0.0f, 0.0f};
+            m_aRot = m_aRotV = m_aSclV = m_aStr = m_aMotionStr = 0.0f;
+            m_aScl = 1.0f;
+            m_aWagAmp = 0.0f;
+            m_aYaw = m_aYawV = m_aPitch = m_aPitchV = 0.0f;
+            m_flipT[0] = m_flipT[1] = -1.0f;
+            m_flipAng[0] = m_flipAng[1] = 0.0f;
+            m_forceRaster = true;
+        }
+
+        // creatures keep going after the act that called them (a bird flying away is never cut off), and only
+        // fly off if antics are switched off
+        if (!m_S.idleAntics && m_crOn && m_crMode != CR_LEAVE) CrLeave();
+        if (m_crOn) {
+            UpdateCreature(dt, pos + m_aOff);
+            funAnimating = true;
+        }
+
+        // -- idle breathing and nap --
+        if (m_S.idleNap && live > 0.01f) {
+            const ULONGLONG still = nowMs - m_lastActivityMs;
+            const bool tiltKind = kind == CursorKind::Normal || kind == CursorKind::Hand;
+            float breathTarget = 0.0f, napTarget = 0.0f;
+            if (!activity && !m_appearing && !anticsOwnsIdle && still >= m_S.afkDelayMs) {
+                if (still < m_S.afkDelayMs + kNapBreatheMs) {
+                    breathTarget = 1.0f;
+                } else if (tiltKind) {
+                    napTarget = 1.0f;
+                }
+            }
+            if (!activity && (m_breathAmp > 0.1f || m_napBlend > 0.1f)) m_napEngaged = true;
+            if (activity && m_napEngaged) {
+                // Perk up with a little pop (the same spring the appear animation uses).
+                m_napEngaged = false;
+                if (!m_rapidSwitch) {
+                    m_popX = ClampF(m_popX - 0.20f * live, -0.45f, 0.90f);
+                    m_popV = ClampF(m_popV + 3.4f * live, -35.0f, 35.0f);
+                }
+            }
+            const float tb = activity ? 0.12f : (breathTarget > m_breathAmp ? 1.0f : 0.5f);
+            const float tn = activity ? 0.12f : (napTarget > m_napBlend ? 0.7f : 0.45f);
+            m_breathAmp += (breathTarget - m_breathAmp) * (1.0f - expf(-dt / tb));
+            m_napBlend += (napTarget - m_napBlend) * (1.0f - expf(-dt / tn));
+            if (breathTarget == 0.0f && m_breathAmp < 0.004f) m_breathAmp = 0.0f;
+            if (napTarget == 0.0f && m_napBlend < 0.004f) m_napBlend = 0.0f;
+            if (napTarget == 1.0f && m_napBlend > 0.996f) m_napBlend = 1.0f;
+            if (m_breathAmp > 0.0f) {
+                m_breathPhase += dt * (2.0f * kPi / 3.4f);
+                if (m_breathPhase > 2.0f * kPi) m_breathPhase -= 2.0f * kPi;
+            } else {
+                m_breathPhase = 0.0f;
+            }
+            funScale *= 1.0f + 0.035f * m_breathAmp * sinf(m_breathPhase) - 0.03f * m_napBlend;
+            funAngle += m_napBlend * kNapTilt;
+            napAnimating = m_breathAmp > 0.0f || (m_napBlend > 0.0f && m_napBlend < 1.0f);
+        } else if (m_breathAmp != 0.0f || m_napBlend != 0.0f) {
+            m_breathAmp = m_napBlend = 0.0f;
+            m_napEngaged = false;
+            m_forceRaster = true;
+        }
+
+        // -- dizzy spin: fast circles wind the cursor up; stopping unwinds it with a jelly wobble --
+        if (m_S.dizzySpin && live > 0.01f) {
+            if (anyDownNow || firstSample) {
+                // Dragging or drawing is never a circle gesture.
+                m_circAcc = 0.0f;
+                m_cRelValid = false;
+                m_cInit = false;
+                if (m_dizzyOn) m_lastCircleMs = 0;
+            } else {
+                if (!m_cInit) {
+                    m_cCenter = pos;
+                    m_cInit = true;
+                    m_cRelValid = false;
+                }
+                m_cCenter = m_cCenter + (pos - m_cCenter) * (1.0f - expf(-dt / 0.30f));
+                const Vec2 rel = pos - m_cCenter;
+                float dth = 0.0f;
+                if (Len(rel) > 18.0f && spdNow > 450.0f) {
+                    if (m_cRelValid) {
+                        const float cr = m_cRelPrev.x * rel.y - m_cRelPrev.y * rel.x;
+                        const float dotv = Dot(m_cRelPrev, rel);
+                        dth = atan2f(cr, dotv);
+                        if (fabsf(dth) > 1.2f) dth = 0.0f;
+                    }
+                    m_cRelPrev = rel;
+                    m_cRelValid = true;
+                } else {
+                    m_cRelValid = false;
+                }
+                m_circAcc = ClampF(m_circAcc * expf(-dt / 0.9f) + dth, -40.0f, 40.0f);
+                if (fabsf(dth) > 4.0f * dt && (dth > 0.0f) == (m_circAcc > 0.0f)) m_lastCircleMs = nowMs;
+                if (!m_dizzyOn && fabsf(m_circAcc) > 6.5f) {
+                    m_dizzyOn = true;
+                    m_dizzyDir = m_circAcc > 0.0f ? 1.0f : -1.0f;
+                    m_lastCircleMs = nowMs;
+                }
+            }
+            if (m_dizzyOn && (anyDownNow || nowMs - m_lastCircleMs > 260)) {
+                m_dizzyOn = false;
+                m_circAcc = 0.0f;
+                m_cRelValid = false;
+                if (fabsf(m_dizzyW) > 4.0f) {
+                    if (!m_rapidSwitch) {
+                        m_morphAxis = {1.0f, 0.0f};
+                        m_morphV = ClampF(m_morphV - 3.0f * swSpd * live, -35.0f, 35.0f);
+                    }
+                    if (m_S.sparkleElsewhere) SpawnSparkles(pos, 12, 1.0f, true);
+                }
+            }
+
+            const float wMax = 13.0f * live;
+            if (m_dizzyOn) {
+                m_dizzyW += (m_dizzyDir * wMax - m_dizzyW) * (1.0f - expf(-dt / 0.35f));
+                m_dizzyA += m_dizzyW * dt;
+            } else if (fabsf(m_dizzyW) > 6.0f) {
+                m_dizzyW *= expf(-dt / 0.45f);
+                m_dizzyA += m_dizzyW * dt;
+            } else if (m_dizzyW != 0.0f || m_dizzyA != 0.0f) {
+                // Spring back upright with a jelly wobble.
+                const float kSpin = 90.0f;
+                const float cSpin = 2.0f * 0.35f * sqrtf(kSpin);
+                const int n = ClampI((int)ceilf(dt / 0.004f), 1, 25);
+                const float h = dt / (float)n;
+                for (int i = 0; i < n; ++i) {
+                    m_dizzyW += (-kSpin * m_dizzyA - cSpin * m_dizzyW) * h;
+                    m_dizzyA += m_dizzyW * h;
+                }
+                if (fabsf(m_dizzyA) < 0.002f && fabsf(m_dizzyW) < 0.05f) m_dizzyA = m_dizzyW = 0.0f;
+            }
+            while (m_dizzyA > kPi) m_dizzyA -= 2.0f * kPi;
+            while (m_dizzyA < -kPi) m_dizzyA += 2.0f * kPi;
+            m_dizzyPhase += dt * 11.0f;
+            if (m_dizzyPhase > 2.0f * kPi) m_dizzyPhase -= 2.0f * kPi;
+            funScale *= 1.0f + 0.06f * (fabsf(m_dizzyW) / 13.0f) * sinf(m_dizzyPhase);
+            funAngle += m_dizzyA;
+            if (m_dizzyOn || m_dizzyW != 0.0f || m_dizzyA != 0.0f) funAnimating = true;
+        } else if (m_dizzyOn || m_dizzyW != 0.0f || m_dizzyA != 0.0f) {
+            m_dizzyOn = false;
+            m_dizzyW = m_dizzyA = 0.0f;
+            m_circAcc = 0.0f;
+            m_forceRaster = true;
+        }
+
+        // -- heavy drag: lean and stretch while carrying something, bounce back on release --
+        if (m_S.heavyDrag && live > 0.01f) {
+            const bool dragKind = kind == CursorKind::Normal || kind == CursorKind::Hand || kind == CursorKind::SizeAll;
+            const bool btn = m_pollBtnDown[0] || m_pollBtnDown[1];
+            const float tgt = (btn && dragKind && !m_shakeOn) ? Smooth01((spdNow - 90.0f) / 700.0f) : 0.0f;
+            m_dragBlend += (tgt - m_dragBlend) * (1.0f - expf(-dt / (tgt > m_dragBlend ? 0.10f : 0.07f)));
+            if (tgt == 0.0f && m_dragBlend < 0.003f) m_dragBlend = 0.0f;
+            if (m_dragBlend > 0.3f) {
+                m_dragActive = true;
+                if (spdNow > 200.0f) m_dragDir = m_velF * (1.0f / spdNow);
+                m_dragPeak = MaxF(m_dragPeak, spdNow);
+            }
+            if (m_dragActive && !btn) {
+                const float strength = ClampF(m_dragPeak / 2000.0f, 0.3f, 1.0f) * live;
+                if (!m_rapidSwitch) {
+                    m_morphAxis = m_dragDir;
+                    m_morphV = ClampF(m_morphV - 3.4f * strength * swSpd, -35.0f, 35.0f);
+                }
+                m_clickV = ClampF(m_clickV + 2.5f * strength, -28.0f, 28.0f);
+                m_dragActive = false;
+                m_dragPeak = 0.0f;
+            }
+            const float leanTarget = ClampF(m_velF.x / 2500.0f, -1.0f, 1.0f) * 0.38f * m_dragBlend;
+            m_dragLean += (leanTarget - m_dragLean) * (1.0f - expf(-dt / 0.06f));
+            if (leanTarget == 0.0f && fabsf(m_dragLean) < 0.002f) m_dragLean = 0.0f;
+            funAngle += m_dragLean;
+            dragStretchE = 0.30f * m_dragBlend * Smooth01((spdNow - 90.0f) / 1200.0f) * live;
+            dragTorqueMul = 1.0f + 1.2f * m_dragBlend;
+            if (m_dragBlend != 0.0f || m_dragLean != 0.0f) funAnimating = true;
+        } else if (m_dragBlend != 0.0f || m_dragLean != 0.0f) {
+            m_dragBlend = m_dragLean = m_dragPeak = 0.0f;
+            m_dragActive = false;
+            m_forceRaster = true;
         }
     }
 
@@ -3375,7 +5211,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float zeta = ClampF(m_S.damping * dampMult, 0.03f, 2.5f);
     const float liveFactor = live;
     const float torqueGain = m_S.physicsStrength * liveFactor * kTorqueScale * torqueMult;
-    const float dragGain = m_S.physicsStrength * liveFactor * kDragScale * torqueMult;
+    const float dragGain = m_S.physicsStrength * liveFactor * kDragScale * torqueMult * dragTorqueMul;
     const bool allowWrap = m_S.unlimitedAngle && effAngleCap >= (kPi - 0.01f);
     const float baseMax = MinF(allowWrap ? kPi : m_S.maxAngleRad, effAngleCap);
     const float effMax = baseMax * live;
@@ -3590,9 +5426,10 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                 }
             }
 
-            const float absOmega = fabsf(m_omega);
+            const float omegaVis = m_omega + m_dizzyW;
+            const float absOmega = fabsf(omegaVis);
             if (absOmega > 2.5f) {
-                const float effOmega = (m_omega > 0.0f) ? (absOmega - 2.5f) : -(absOmega - 2.5f);
+                const float effOmega = (omegaVis > 0.0f) ? (absOmega - 2.5f) : -(absOmega - 2.5f);
                 const float maxAng = ClampF(0.55f * blurGain, 0.0f, 1.35f);
                 const float rawAng = effOmega * 0.022f * blurGain;
                 if (maxAng > 0.01f) {
@@ -3607,20 +5444,20 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     }
 
     // ---- deformation ----
-    const float stretchE = m_S.squashStretch * 0.42f * Smooth01((speed - 220.0f) / 3200.0f) * live;
+    const float stretchE = m_S.squashStretch * 0.42f * Smooth01((speed - 220.0f) / 3200.0f) * live + dragStretchE;
     const Vec2 u = speed > 1e-3f ? Vec2{m_velF.x / speed, m_velF.y / speed} : Vec2{1.0f, 0.0f};
     const float sa = ClampF(1.0f + stretchE, 0.45f, 1.85f);
     const float sp = 1.0f / sqrtf(sa);
     const float cc = ClampF(m_clickX, -0.45f, 0.55f);
     const float wx = ClampF(m_wallX, -0.35f, 0.48f);
     const float pressScale = 1.0f - 0.07f * m_press * pressGain;
-    const float uScale = ClampF(specUniformScale + m_popX, 0.50f, 1.95f) * pressScale * (1.0f + m_shakeS);
+    const float uScale = ClampF(specUniformScale + m_popX, 0.50f, 1.95f) * pressScale * (1.0f + m_shakeS) * funScale;
     const float morphAlong = ClampF(1.0f + m_morphX, 0.50f, 2.15f);
     const float morphPerp = 1.0f / powf(morphAlong, 0.58f);
     const float specAlong = ClampF(1.0f + m_specStretch, 0.75f, 1.65f);
     const float specPerp = 1.0f / sqrtf(specAlong);
 
-    Vec2 visualOffset = {m_bumpPos.x, m_bumpPos.y + m_floatY};
+    Vec2 visualOffset = {m_bumpPos.x + aFrac.x, m_bumpPos.y + m_floatY + aFrac.y};
     if (m_shakeAmp > 0.0f) {
         visualOffset.x += sinf(m_shakePhase) * m_shakeAmp;
     }
@@ -3638,7 +5475,9 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
 
     const bool waitPulseActive = (special && m_S.busyCursorSpin && kind == CursorKind::Wait && live > 0.01f);
     const bool blurNeedsUpdate = blurActive || m_wasBlurred;
-    const bool moving = m_theta != 0.0f || m_omega != 0.0f || m_clickX != 0.0f || m_clickV != 0.0f ||
+    const bool sparkNeedsUpdate = sparkAlive || m_hadSparkles;
+    m_hadSparkles = sparkAlive;
+    const bool movingOther = m_theta != 0.0f || m_omega != 0.0f || m_clickX != 0.0f || m_clickV != 0.0f ||
                         m_wallX != 0.0f || m_wallV != 0.0f || stretchE > 0.0005f ||
                         m_bumpPos.x != 0.0f || m_bumpPos.y != 0.0f || m_bumpVel.x != 0.0f ||
                         m_bumpVel.y != 0.0f || m_popX != 0.0f || m_popV != 0.0f ||
@@ -3647,14 +5486,33 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                         m_specStretch != 0.0f || m_shakeAmp != 0.0f ||
                         fabsf(specUniformScale - 1.0f) > 0.001f || waitPulseActive || blurNeedsUpdate ||
                         (m_press != 0.0f && m_press != 1.0f) || m_shakeOn || m_shakeS != 0.0f ||
-                        m_shakeV != 0.0f || fadeActive || m_appearing;
+                        m_shakeV != 0.0f || fadeActive || m_appearing ||
+                        funAnimating || sparkNeedsUpdate;
+    const bool moving = movingOther || napAnimating;
 
     // ---- canvas size (extra room for rebound bumps, stretched cursors, switch pops, motion blur and the
     //      shake-to-find swell; the big envelope is used only while shaking so normal frames stay cheap) ----
     const bool bigEnv = m_shakeOn || fabsf(m_shakeS) > 0.01f || fabsf(m_shakeV) > 0.1f;
     const float envMul = bigEnv ? MaxF(2.2f, shakeMaxFit * 1.25f + 0.3f) : 2.2f;
     int half = ((int)ceilf(imgRadius * envMul) + 38 + blurPad + switchPad + 15) / 16 * 16;
-    half = ClampI(half, 112, 384);
+    {
+        // room for a creature and for particles that have drifted away from the cursor (held a while, so the canvas
+        // is not re-created every frame)
+        float reach = 0.0f;
+        if (m_crOn) reach = Len(m_crW - Vec2{(float)vix, (float)viy}) + 30.0f;
+        for (int k = 0; k < kMaxSparkles; ++k) {
+            if (m_spark[k].life > 0.0f) reach = fmaxf(reach, Len(Vec2{m_spark[k].x - (float)vix, m_spark[k].y - (float)viy}) + 12.0f);
+        }
+        const int extra = (int)ceilf(reach / 16.0f) * 16;
+        if (extra >= m_extraHalf) {
+            m_extraHalf = extra;
+            m_extraStamp = nowMs;
+        } else if (nowMs - m_extraStamp > 2000) {
+            m_extraHalf = extra;
+        }
+        half = ClampI(half, 112, 512);  // (the biggest pointer sizes need the room)
+        half = ClampI(MaxI(half, m_extraHalf), 112, 512);
+    }
     const int canvas = half * 2;
     if (!EnsureCanvas(canvas)) {
         EnterCooldown(nowMs, 1000, false, L"failed to allocate DIB canvas");
@@ -3672,7 +5530,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     bool needPresent = needRaster || posChanged || !m_visible || alpha != m_lastAlpha;
 
     if (needRaster) {
-        const float c = cosf(m_theta), s = sinf(m_theta);
+        const float c = cosf(m_theta + funAngle), s = sinf(m_theta + funAngle);
         const Mat2 R = {c, -s, s, c};
         const Mat2 S_pop = {uScale, 0.0f, 0.0f, uScale};
         const Mat2 S_morph = AxisScale(m_morphAxis, morphAlong, morphPerp);
@@ -3680,12 +5538,20 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         const Mat2 C = AxisScale(d0, 1.0f - cc, 1.0f + 0.45f * cc);
         const Mat2 Wv = AxisScale(u, sa, sp);
         const Mat2 Ww = AxisScale(m_wallN, 1.0f - wx, 1.0f + 0.5f * wx);
-        const Mat2 A = Mul(Ww, Mul(Wv, Mul(R, Mul(C, Mul(S_spec, Mul(S_morph, S_pop))))));
+        const Mat2 S_ant = Mul(AxisScale({0.0f, 1.0f}, 1.0f + m_aStr, 1.0f / sqrtf(1.0f + m_aStr)),
+                               AxisScale(m_aDir, 1.0f + m_aMotionStr, 1.0f / sqrtf(1.0f + m_aMotionStr)));
+        const Mat2 S_3d = Turn3D(m_yaw3, m_pitch3);
+        const Mat2 A = Mul(Ww, Mul(S_ant, Mul(Wv, Mul(R, Mul(C, Mul(S_spec, Mul(S_morph, Mul(S_pop, S_3d))))))));
+        m_tailDir = d0;
+        m_tailLen = MaxF(len0 * 1.8f, 16.0f);
 
         size_t visiblePx = Rasterize(*img, img->frames[frameIdx], A, visualOffset,
                                      blurVec, blurDTheta, blurActive);
         if (fadeActive && m_fadeImg && visiblePx >= 2) {
+            const float tailKeep = m_tailAmp;  // the old picture fades out without the wag
+            m_tailAmp = 0.0f;
             BlendFade(*m_fadeImg, m_fadeImg->frames[m_fadeFrame], A, visualOffset, fadeT);
+            m_tailAmp = tailKeep;
         }
         if (visiblePx < 2) {
             ResetDynamics();
@@ -3693,15 +5559,11 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             visiblePx = Rasterize(*img, img->frames[frameIdx], {1.0f, 0.0f, 0.0f, 1.0f}, Vec2(),
                                   Vec2(), 0.0f, false);
         }
+        DrawCreature(vix, viy);
+        if (sparkAlive) DrawSparkles(vix, viy);
         m_wasBlurred = blurActive;
         m_lastVisiblePx = visiblePx;
         m_forceRaster = false;
-        if (m_logRaster) {
-            m_logRaster = false;
-            DIAG(L"Overlay active: canvas=%d visiblePx=%d image=%dx%d hot=%d,%d band=%lu direct=%d",
-                 m_canvasSize, (int)visiblePx, img->w, img->h, (int)img->hx, (int)img->hy,
-                 (m_target == m_band) ? 1UL : 0UL, img->direct ? 1 : 0);
-        }
     }
 
     if (m_lastVisiblePx < 2) {
@@ -3717,9 +5579,9 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     }
 
     if (needPresent) {
-        if (!PresentOverlay(ix, iy, alpha)) {
+        if (!PresentOverlay(vix, viy, alpha)) {
             const DWORD err = GetLastError();
-            DIAG(L"UpdateLayeredWindow failed, error %lu", err);
+            Wh_Log(L"UpdateLayeredWindow failed, error %lu", err);
             if (m_band && m_target == m_band && m_presentFails >= 2) {
                 // explorer's window cannot be drawn into: use our own window instead.
                 m_bandFailed = m_band;
@@ -3749,10 +5611,16 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
 
     // Low-power idle: nothing is moving, animating, pending or held, so let the render loop sleep until
     // the input thread wakes it (or the idle poll period elapses to catch cursor shape changes).
-    m_idleHint = m_S.idleSaver && m_visible && !moving && !posChanged && !frameChanged && !pending &&
+    m_idleHint = m_S.idleSaver && m_visible && !movingOther && !posChanged && !frameChanged && !pending &&
                  !m_appearing && !fadeActive && alpha == 255 &&
                  !m_occluded && m_graceStartMs == 0 && m_cooldownUntilMs == 0 &&
                  img->frames.size() <= 1 && nowMs - m_lastMoveMs >= kIdleAfterMs;
+    // Only the breathing / nap settle is running: a slow tick is plenty.
+    if (napAnimating) {
+        m_idleTimeoutMs = kNapTickMs;
+    } else if (m_idleHint && nowMs - m_lastMoveMs > kIdleLongAfterMs) {
+        m_idleTimeoutMs = kIdleLongWaitMs;
+    }
 }
 
 // ---- main loop --------------------------------------------------------------------
@@ -3779,7 +5647,7 @@ void Engine::Run() {
         Periodic(ms);
         Frame(dt, ms);
         if (m_idleHint) {
-            WaitForWork(kIdleWaitMs, true);
+            WaitForWork(m_idleTimeoutMs, true);
         } else {
             g_renderIdle.store(false, std::memory_order_relaxed);
             WaitNextFrame();
@@ -3791,6 +5659,8 @@ void Engine::Run() {
 void Engine::Shutdown() {
     if (m_down) return;
     m_down = true;
+
+    RestoreCursors();
 
     Deactivate();
     if (m_mag.initialized && m_mag.show) m_mag.show(TRUE);
@@ -3824,83 +5694,41 @@ void Engine::Shutdown() {
 // Threads
 // ---------------------------------------------------------------------------
 
+// Reads the mouse through Raw Input only (no system-wide hook): clicks and scrolling feed the physics, and every
+// movement wakes the render loop from its idle sleep. Button polling in the render loop covers anything Raw Input
+// does not deliver.
 static DWORD WINAPI InputThreadProc(LPVOID) {
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-
-    g_inputHinst = (HINSTANCE)&__ImageBase;
-
-    for (int i = 0; i < kSeenCap; ++i) {
-        g_seenHook[i].valid = false;
-        g_seenRaw[i].valid = false;
-    }
-    g_seenHookNext = 0;
-    g_seenRawNext = 0;
-    g_hookMissCount = 0;
-    g_lastRehookMs = 0;
-
-    wchar_t inCls[64] = {};
-    wsprintfW(inCls, L"WhPhysicsCursorInput_%08X_%08X", GetCurrentProcessId(), GetTickCount());
+    const HINSTANCE inst = (HINSTANCE)&__ImageBase;
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = InputWndProc;
-    wc.hInstance = g_inputHinst;
-    wc.lpszClassName = inCls;
-    ATOM atom = RegisterClassExW(&wc);
-
-    HWND inHwnd = nullptr;
-    if (atom) {
-        inHwnd = CreateWindowExW(0, inCls, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, g_inputHinst, nullptr);
-    }
+    wc.hInstance = inst;
+    wc.lpszClassName = INPUT_CLASS;
+    const ATOM atom = RegisterClassExW(&wc);
+    HWND inHwnd = atom ? CreateWindowExW(0, INPUT_CLASS, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, inst, nullptr) : nullptr;
 
     // Message-only windows get no WM_POWERBROADCAST broadcasts; ask for suspend/resume explicitly.
     HPOWERNOTIFY powerNotify = inHwnd ? RegisterSuspendResumeNotification(inHwnd, DEVICE_NOTIFY_WINDOW_HANDLE) : nullptr;
-
-    bool rawOk = false;
-    if (inHwnd) {
-        rawOk = RegisterRawMouseInput(inHwnd);
-        SetTimer(inHwnd, 1, 5000, nullptr);
-    }
-
-    HMODULE wtsMod = LoadLibraryExW(L"wtsapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    PFN_WTSRegisterSessionNotification wtsReg = nullptr;
-    PFN_WTSUnRegisterSessionNotification wtsUnreg = nullptr;
-    bool wtsRegistered = false;
-    if (wtsMod && inHwnd) {
-        wtsReg = (PFN_WTSRegisterSessionNotification)GetProcAddress(wtsMod, "WTSRegisterSessionNotification");
-        wtsUnreg = (PFN_WTSUnRegisterSessionNotification)GetProcAddress(wtsMod, "WTSUnRegisterSessionNotification");
-        if (wtsReg && wtsReg(inHwnd, NOTIFY_FOR_THIS_SESSION)) {
-            wtsRegistered = true;
-        }
-    }
-
-    ReinstallMouseHook(GetTickCount64(), true);
-    if (!g_mouseHook && !rawOk) {
-        Wh_Log(L"Both WH_MOUSE_LL and Raw Input failed (%lu); click and scroll reactions disabled.",
+    const bool wtsOk = inHwnd && WTSRegisterSessionNotification(inHwnd, NOTIFY_FOR_THIS_SESSION);
+    const bool rawOk = inHwnd && RegisterRawMouseInput(inHwnd);
+    if (!rawOk) {
+        Wh_Log(L"Raw Input registration failed (%lu): clicks are read by polling only and scrolling is not noticed.",
                GetLastError());
     }
 
     MSG msg;
-    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // creates this thread's message queue
     if (g_inputReady) SetEvent(g_inputReady);
-
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
 
-    if (g_mouseHook) {
-        UnhookWindowsHookEx(g_mouseHook);
-        g_mouseHook = nullptr;
-    }
     if (rawOk) UnregisterRawMouseInput();
     if (powerNotify) UnregisterSuspendResumeNotification(powerNotify);
-    if (inHwnd) {
-        KillTimer(inHwnd, 1);
-        if (wtsRegistered && wtsUnreg) wtsUnreg(inHwnd);
-        DestroyWindow(inHwnd);
-    }
-    if (wtsMod) FreeLibrary(wtsMod);
-    if (atom) UnregisterClassW(inCls, g_inputHinst);
+    if (wtsOk) WTSUnRegisterSessionNotification(inHwnd);
+    if (inHwnd) DestroyWindow(inHwnd);
+    if (atom) UnregisterClassW(INPUT_CLASS, inst);
     return 0;
 }
 
@@ -3910,6 +5738,7 @@ static LPTOP_LEVEL_EXCEPTION_FILTER g_prevFilter = nullptr;
 
 static LONG WINAPI CrashFilter(EXCEPTION_POINTERS* e) {
     if (auto show = g_magShowFn.load()) show(TRUE);
+    if (g_blankActive.load()) ReloadCursors();  // the stored flag stays set, so the next start checks again
     return g_prevFilter ? g_prevFilter(e) : EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -3924,11 +5753,6 @@ struct EngineGuard {
 };
 
 static DWORD WINAPI RenderThreadProc(LPVOID) {
-    HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    if (user32) {
-        auto setCtx = (PFN_SetThreadDpiAwarenessContext)GetProcAddress(user32, "SetThreadDpiAwarenessContext");
-        if (setCtx) setCtx((void*)(intptr_t)-4);  // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
-    }
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
 
     g_inputReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -3939,10 +5763,10 @@ static DWORD WINAPI RenderThreadProc(LPVOID) {
         Engine* engine = new Engine();
         EngineGuard guard = {engine};
         if (engine->Init()) {
-            Wh_Log(L"Physics Cursor running.");
+            Wh_Log(L"Animated Dynamic Cursor running.");
             engine->Run();
         } else {
-            Wh_Log(L"Physics Cursor failed to initialise.");
+            Wh_Log(L"Animated Dynamic Cursor failed to initialise.");
         }
     }
 
@@ -3973,6 +5797,13 @@ static DWORD WINAPI RenderThreadProc(LPVOID) {
 
 BOOL WhTool_ModInit() {
     Wh_Log(L"Init");
+    g_osBuild = OsBuildNumber();
+    BuildHiddenKey();
+    if (Wh_GetIntValue(g_hiddenKey, 0)) {  // an earlier run was ended while the real pointers were swapped
+        Wh_Log(L"Restoring the system pointers after an earlier run");
+        ReloadCursors();
+        Wh_SetIntValue(g_hiddenKey, 0);
+    }
     g_prevFilter = SetUnhandledExceptionFilter(CrashFilter);
     InitializeCriticalSection(&g_settingsCs);
     g_settingsCsReady = true;
@@ -3981,6 +5812,11 @@ BOOL WhTool_ModInit() {
         LoadSettings(s);
         g_shared = s;
     }
+    Wh_Log(L"Windows build %lu; the real pointer is hidden with %ls", g_osBuild,
+           g_shared.pointerHiding == 2 ? L"the Magnification API and swapped system pointers"
+           : g_shared.pointerHiding == 1 ? L"the Magnification API only"
+           : g_osBuild >= kMagnificationBrokenBuild ? L"the Magnification API and swapped system pointers (this build needs it)"
+                                                    : L"the Magnification API");
     g_settingsVer.store(0);
     g_ringHead.store(0);
     g_ringTail.store(0);
@@ -4034,6 +5870,11 @@ void WhTool_ModUninit() {
         DeleteCriticalSection(&g_settingsCs);
         g_settingsCsReady = false;
     }
+    if (g_blankActive.load()) {  // never leave the user with invisible pointers
+        ReloadCursors();
+        g_blankActive.store(false);
+        Wh_SetIntValue(g_hiddenKey, 0);
+    }
     SetUnhandledExceptionFilter(g_prevFilter);
 }
 
@@ -4078,6 +5919,11 @@ static DWORD WINAPI BandThread(void*) {
                 WAIT_OBJECT_0 &&
             watched) {
             ShowWindow(w, SW_HIDE);
+            if (Wh_GetIntValue(g_hiddenKey, 0)) {  // it was ended while the real pointers were swapped: put them back now
+                Wh_Log(L"The mod's process ended while hiding the pointers: restoring them");
+                ReloadCursors();
+                Wh_SetIntValue(g_hiddenKey, 0);
+            }
             CloseHandle(watched);
             watched = nullptr;
             continue;
@@ -4163,6 +6009,7 @@ BOOL Wh_ModInit() {
     if (name && !_wcsicmp(name + 1, L"explorer.exe")) {
         if (!IsShellExplorer()) return FALSE;
         g_isExplorer = true;
+        BuildHiddenKey();
         g_bandThread = CreateThread(nullptr, 0, BandThread, nullptr, 0, &g_bandThreadId);
         return g_bandThread != nullptr;
     }
