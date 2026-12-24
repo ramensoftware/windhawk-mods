@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.20
+// @version         2.21
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -78,13 +78,13 @@
   $name:de-DE: Eckenradius (px)
   $name:it-IT: Raggio degli angoli (px)
   $name:es-ES: Radio de las esquinas (px)
-  $description: Sets the roundness of the border corners. It applies when Window Corners is set to Leave as is, so use the same value as your windows, for example the one from the Custom Window Corner Radius mod. The other Window Corners choices use their own radius.
-  $description:pt-PT: Define o arredondamento dos cantos do contorno. Aplica-se quando os cantos das janelas estão em Deixar como está, por isso usa o mesmo valor das tuas janelas, por exemplo o do mod Custom Window Corner Radius. As outras opções de cantos usam o seu próprio raio.
-  $description:pt-BR: Define o arredondamento dos cantos da borda. Vale quando os cantos das janelas estão em Deixar como está, então use o mesmo valor das suas janelas, por exemplo o do mod Custom Window Corner Radius. As outras opções de cantos usam o próprio raio.
-  $description:fr-FR: Définit l'arrondi des coins de la bordure. S'applique lorsque les coins des fenêtres sont sur Laisser tel quel, donc utilisez la même valeur que vos fenêtres, par exemple celle du mod Custom Window Corner Radius. Les autres choix de coins utilisent leur propre rayon.
-  $description:de-DE: Legt die Rundung der Rahmenecken fest. Gilt, wenn die Fensterecken auf Unverändert lassen stehen. Verwende denselben Wert wie bei deinen Fenstern, zum Beispiel den aus dem Mod Custom Window Corner Radius. Die anderen Eckenoptionen nutzen ihren eigenen Radius.
-  $description:it-IT: Definisce l'arrotondamento degli angoli del bordo. Vale quando gli angoli delle finestre sono su Lascia invariato, quindi usa lo stesso valore delle tue finestre, ad esempio quello del mod Custom Window Corner Radius. Le altre opzioni usano il proprio raggio.
-  $description:es-ES: Define el redondeo de las esquinas del borde. Se aplica cuando las esquinas de las ventanas están en Dejar como está, así que usa el mismo valor que tus ventanas, por ejemplo el del mod Custom Window Corner Radius. Las otras opciones usan su propio radio.
+  $description: Sets the roundness of the border corners. Values from 0 to 45 are accepted and always apply, except when Window Corners is Square. Use the same value as your windows, for example the one from the Custom Window Corner Radius mod. Windows 11 rounds windows by 8 px, or 4 px with Slightly rounded.
+  $description:pt-PT: Define o arredondamento dos cantos do contorno. Aceita valores de 0 a 45 e aplica-se sempre, exceto quando os cantos das janelas estão em Retos. Usa o mesmo valor das tuas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
+  $description:pt-BR: Define o arredondamento dos cantos da borda. Aceita valores de 0 a 45 e vale sempre, exceto quando os cantos das janelas estão em Retos. Use o mesmo valor das suas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
+  $description:fr-FR: Définit l'arrondi des coins de la bordure. Accepte de 0 à 45 et s'applique toujours, sauf si les coins des fenêtres sont sur Carrés. Utilisez la même valeur que vos fenêtres, par exemple celle du mod Custom Window Corner Radius. Windows 11 arrondit les fenêtres de 8 px, ou 4 px en Légèrement arrondis.
+  $description:de-DE: Legt die Rundung der Rahmenecken fest. Werte von 0 bis 45 sind möglich und gelten immer, außer bei Fensterecken Eckig. Verwende denselben Wert wie bei deinen Fenstern, zum Beispiel den aus dem Mod Custom Window Corner Radius. Windows 11 rundet Fenster mit 8 px, bei Leicht abgerundet mit 4 px.
+  $description:it-IT: Definisce l'arrotondamento degli angoli del bordo. Accetta valori da 0 a 45 e vale sempre, tranne quando gli angoli delle finestre sono su Quadrati. Usa lo stesso valore delle tue finestre, ad esempio quello del mod Custom Window Corner Radius. Windows 11 arrotonda le finestre di 8 px, o 4 px con Leggermente arrotondati.
+  $description:es-ES: Define el redondeo de las esquinas del borde. Acepta valores de 0 a 45 y se aplica siempre, salvo cuando las esquinas de las ventanas están en Cuadradas. Usa el mismo valor que tus ventanas, por ejemplo el del mod Custom Window Corner Radius. Windows 11 redondea las ventanas con 8 px, o 4 px con Poco redondeadas.
 - windowCorners: unchanged
   $name: Window Corners (Windows 11)
   $name:pt-PT: Cantos das janelas (Windows 11)
@@ -1469,15 +1469,10 @@ int GetOverlayMargin();
 // corner style when the mod sets it, and is square on maximized windows.
 float GetEffectiveRadius(bool squareWindow) {
     if (squareWindow) return 0.0f;
-    switch (g_settings.windowCorners) {
-        case 1:
-            return 8.0f;
-        case 2:
-            return 4.0f;
-        case 3:
-            return 0.0f;
-    }
-    return (float)g_settings.borderRadius;
+    // "Square" windows have no rounding; every other mode uses the radius set
+    // by the user (1-45 px) so the border can match any window corner radius.
+    if (g_settings.windowCorners == 3) return 0.0f;
+    return (float)std::clamp(g_settings.borderRadius, 0, 45);
 }
 
 float GetStrokeExteriorMargin() {
@@ -2840,7 +2835,7 @@ void LoadSettings() {
     g_settingsGeneration++;
     g_settings.borderWidth = Wh_GetIntSetting(L"borderWidth");
     g_settings.borderOffset = Wh_GetIntSetting(L"borderOffset");
-    g_settings.borderRadius = Wh_GetIntSetting(L"borderRadius");
+    g_settings.borderRadius = std::clamp((int)Wh_GetIntSetting(L"borderRadius"), 0, 45);
     g_settings.strokeAlignment = GetStringSetting(L"strokeAlignment");
     g_settings.lineStyle = GetStringSetting(L"lineStyle");
     g_settings.animationType = GetStringSetting(L"animationType");
