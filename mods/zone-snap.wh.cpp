@@ -2,12 +2,12 @@
 // @id              zone-snap
 // @name            Zone Snap
 // @description     Drag a window onto a zone of a configurable layout and it snaps there, FancyZones style.
-// @version         0.1.0
+// @version         0.1.2
 // @author          Haddy18
 // @github          https://github.com/Haddy18
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -luser32
+// @compilerOptions -lgdi32 -luser32 -ldwmapi
 // ==/WindhawkMod==
 
 // Released under the MIT license.
@@ -153,6 +153,7 @@ it, and if that changes the window size mid-drag the mod cancels its overlay.
 #define NOMINMAX 1
 
 #include <windows.h>
+#include <dwmapi.h>
 #include <windhawk_api.h>
 
 #include <algorithm>
@@ -468,6 +469,8 @@ inline uint32_t Premultiplied(COLORREF color, int alpha) {
 class Overlay {
    public:
     bool EnsureWindow() {
+        if (hwnd_ && !IsWindow(hwnd_))
+            hwnd_ = nullptr;  // the window is gone: build a new one
         if (hwnd_)
             return true;
         WNDCLASSEXW wc = {sizeof(wc)};
@@ -480,6 +483,8 @@ class Overlay {
                 WS_EX_NOACTIVATE | WS_EX_TOPMOST,
             L"ZoneSnap_Overlay", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
             wc.hInstance, nullptr);
+        if (!hwnd_)
+            Wh_Log(L"overlay window failed: %d", (int)GetLastError());
         return hwnd_ != nullptr;
     }
 
@@ -490,39 +495,49 @@ class Overlay {
     void Show(const RECT& target,
               const std::vector<RECT>& zones,
               int hot) {
-        if (!EnsureWindow())
-            return;
         int width = target.right - target.left;
         int height = target.bottom - target.top;
         if (width <= 0 || height <= 0)
             return;
-        if (!EnsureSurface(width, height))
-            return;
+        // A display mode change can leave a layered window unusable (the
+        // system asks for layered windows to be re-created when it happens).
+        // If the update fails, build a fresh window and surface once.
+        for (int attempt = 0; attempt < 2; attempt++) {
+            if (!EnsureWindow())
+                return;
+            if (!EnsureSurface(width, height))
+                return;
 
-        memset(bits_, 0, (size_t)width * height * 4);
+            memset(bits_, 0, (size_t)width * height * 4);
 
-        int alpha = g_settings.opacity * 255 / 100;
-        int hotAlpha = std::min(255, alpha + 45);
-        uint32_t fill = Premultiplied(g_settings.color, alpha);
-        uint32_t hotFill = Premultiplied(g_settings.highlight, hotAlpha);
-        uint32_t border = Premultiplied(g_settings.highlight,
-                                        std::min(255, alpha + 70));
+            int alpha = g_settings.opacity * 255 / 100;
+            int hotAlpha = std::min(255, alpha + 45);
+            uint32_t fill = Premultiplied(g_settings.color, alpha);
+            uint32_t hotFill = Premultiplied(g_settings.highlight, hotAlpha);
+            uint32_t border = Premultiplied(g_settings.highlight,
+                                            std::min(255, alpha + 70));
 
-        for (size_t i = 0; i < zones.size(); i++) {
-            RECT r = zones[i];
-            OffsetRect(&r, -target.left, -target.top);
-            Fill(r, (int)i == hot ? hotFill : fill);
-            Frame(r, 1, border);
+            for (size_t i = 0; i < zones.size(); i++) {
+                RECT r = zones[i];
+                OffsetRect(&r, -target.left, -target.top);
+                Fill(r, (int)i == hot ? hotFill : fill);
+                Frame(r, 1, border);
+            }
+
+            POINT dst = {target.left, target.top};
+            POINT src = {0, 0};
+            SIZE size = {width, height};
+            BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+            if (UpdateLayeredWindow(hwnd_, nullptr, &dst, &size, dc_, &src, 0,
+                                    &blend, ULW_ALPHA)) {
+                SetWindowPos(hwnd_, HWND_TOPMOST, target.left, target.top,
+                             width, height,
+                             SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                return;
+            }
+            Wh_Log(L"UpdateLayeredWindow failed: %d", (int)GetLastError());
+            Reset();
         }
-
-        POINT dst = {target.left, target.top};
-        POINT src = {0, 0};
-        SIZE size = {width, height};
-        BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        UpdateLayeredWindow(hwnd_, nullptr, &dst, &size, dc_, &src, 0, &blend,
-                            ULW_ALPHA);
-        SetWindowPos(hwnd_, HWND_TOPMOST, target.left, target.top, width,
-                     height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
     void Hide() {
@@ -531,6 +546,15 @@ class Overlay {
         // The mod sits idle most of the time; a full-monitor surface is tens
         // of megabytes, and EnsureSurface builds it again on the next drag.
         DestroySurface();
+    }
+
+    // Drops the window and its surface; EnsureWindow builds them again.
+    void Reset() {
+        DestroySurface();
+        if (hwnd_) {
+            DestroyWindow(hwnd_);
+            hwnd_ = nullptr;
+        }
     }
 
    private:
@@ -624,6 +648,7 @@ Overlay g_overlay;
 const UINT kTimerDrag = 1;
 const UINT kMsgPlace = WM_APP + 1;
 const UINT kMsgReload = WM_APP + 2;
+const UINT kMsgDisplayChange = WM_APP + 3;
 
 struct DragState {
     bool active = false;
@@ -634,8 +659,10 @@ struct DragState {
     // monitor resizes the window without it being a resize.
     HMONITOR startMonitor = nullptr;
     RECT monitorRect = {};
+    RECT workRect = {};
     std::vector<RECT> zones;
     int hot = -1;
+    bool moved = false;
 };
 
 DragState g_drag;
@@ -644,6 +671,8 @@ DragState g_drag;
 HWND g_pendingHwnd = nullptr;
 RECT g_pendingZone = {};
 HWND g_msgWindow = nullptr;
+HWND g_displayWatcher = nullptr;
+HWINEVENTHOOK g_eventHook = nullptr;
 DWORD g_workerThreadId = 0;
 HANDLE g_workerThread = nullptr;
 
@@ -683,6 +712,25 @@ int ZoneAtPoint(const std::vector<RECT>& zones, POINT pt) {
     return -1;
 }
 
+// Windows positions a snapped window so that its visible frame (the DWM
+// extended frame bounds) touches the edge of the zone: the invisible resize
+// borders of a normal window hang outside it. Setting the window rect itself to
+// the zone leaves those invisible borders inside and shows up as padding, so
+// expand the target by the current invisible borders instead.
+RECT WindowRectForVisibleBounds(HWND hwnd, RECT bounds) {
+    RECT windowRect;
+    RECT frameBounds;
+    if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS,
+                                     &frameBounds, sizeof(frameBounds))) ||
+        !GetWindowRect(hwnd, &windowRect))
+        return bounds;
+    bounds.left -= frameBounds.left - windowRect.left;
+    bounds.top -= frameBounds.top - windowRect.top;
+    bounds.right += windowRect.right - frameBounds.right;
+    bounds.bottom += windowRect.bottom - frameBounds.bottom;
+    return bounds;
+}
+
 void PlaceWindow(HWND hwnd, const RECT& zone) {
     if (!IsWindow(hwnd))
         return;
@@ -690,8 +738,9 @@ void PlaceWindow(HWND hwnd, const RECT& zone) {
     // which also owns the overlay and the hotkeys.
     if (IsZoomed(hwnd))
         ShowWindowAsync(hwnd, SW_RESTORE);
-    SetWindowPos(hwnd, nullptr, zone.left, zone.top, zone.right - zone.left,
-                 zone.bottom - zone.top,
+    const RECT target = WindowRectForVisibleBounds(hwnd, zone);
+    SetWindowPos(hwnd, nullptr, target.left, target.top,
+                 target.right - target.left, target.bottom - target.top,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
                      SWP_ASYNCWINDOWPOS);
 }
@@ -706,8 +755,9 @@ void UpdateOverlay(POINT cursor) {
 
     bool recomputed = false;
     if (!EqualRect(&info.rcMonitor, &g_drag.monitorRect) ||
-        g_drag.zones.empty()) {
+        !EqualRect(&info.rcWork, &g_drag.workRect) || g_drag.zones.empty()) {
         g_drag.monitorRect = info.rcMonitor;
+        g_drag.workRect = info.rcWork;
         g_drag.zones = ComputeZones(ActiveLayout(), info.rcWork);
         g_drag.hot = -1;
         recomputed = true;
@@ -750,22 +800,45 @@ void EndDrag(bool snap) {
     g_drag = DragState();
 }
 
+void LogIgnoredDrag(HWND hwnd, PCWSTR reason) {
+    wchar_t cls[128] = L"";
+    if (hwnd)
+        GetClassNameW(hwnd, cls, 128);
+    Wh_Log(L"drag ignored (%s): class=%s hwnd=%p", reason,
+           cls[0] ? cls : L"?", hwnd);
+}
+
 bool IsSnappable(HWND hwnd) {
-    if (!hwnd || !IsWindowVisible(hwnd))
+    if (!hwnd)
         return false;
-    if (hwnd == g_overlay.Hwnd() || hwnd == g_msgWindow)
+    if (!IsWindowVisible(hwnd)) {
+        LogIgnoredDrag(hwnd, L"not visible");
         return false;
-    if (GetAncestor(hwnd, GA_ROOT) != hwnd)
+    }
+    if (hwnd == g_overlay.Hwnd() || hwnd == g_msgWindow ||
+        hwnd == g_displayWatcher)
         return false;
+    if (GetAncestor(hwnd, GA_ROOT) != hwnd) {
+        LogIgnoredDrag(hwnd, L"not a top-level window");
+        return false;
+    }
     LONG style = GetWindowLongW(hwnd, GWL_STYLE);
-    if (!(style & WS_VISIBLE) || (style & WS_CHILD))
+    if (!(style & WS_VISIBLE) || (style & WS_CHILD)) {
+        LogIgnoredDrag(hwnd, L"hidden or child style");
         return false;
-    if (GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)
+    }
+    if (GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) {
+        LogIgnoredDrag(hwnd, L"tool window");
         return false;
-    if (IsZoomed(hwnd))
+    }
+    if (IsZoomed(hwnd)) {
+        LogIgnoredDrag(hwnd, L"maximized");
         return false;
-    if (IsExcluded(hwnd))
+    }
+    if (IsExcluded(hwnd)) {
+        LogIgnoredDrag(hwnd, L"excluded app");
         return false;
+    }
 
     // Skip windows that fill the monitor: fullscreen apps and games.
     RECT rect;
@@ -773,8 +846,10 @@ bool IsSnappable(HWND hwnd) {
         return false;
     HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
     MONITORINFO info = {sizeof(info)};
-    if (GetMonitorInfoW(monitor, &info) && EqualRect(&rect, &info.rcMonitor))
+    if (GetMonitorInfoW(monitor, &info) && EqualRect(&rect, &info.rcMonitor)) {
+        LogIgnoredDrag(hwnd, L"fills the monitor");
         return false;
+    }
 
     return true;
 }
@@ -795,8 +870,10 @@ void OnMoveStart(HWND hwnd) {
     g_drag.canceled = false;
     g_drag.hwnd = hwnd;
     g_drag.hot = -1;
+    g_drag.moved = false;
     g_drag.zones.clear();
     g_drag.monitorRect = RECT{};
+    g_drag.workRect = RECT{};
     SetTimer(g_msgWindow, kTimerDrag, 30, nullptr);
 }
 
@@ -823,6 +900,9 @@ void OnTick() {
 
     RECT rect;
     if (GetWindowRect(g_drag.hwnd, &rect)) {
+        if (rect.left != g_drag.startRect.left ||
+            rect.top != g_drag.startRect.top)
+            g_drag.moved = true;
         bool resized =
             rect.right - rect.left != g_drag.startRect.right - g_drag.startRect.left ||
             rect.bottom - rect.top != g_drag.startRect.bottom - g_drag.startRect.top;
@@ -851,18 +931,33 @@ void OnTick() {
         return;
     }
 
+    // A child window (or an MDI document) can have its own move loop while
+    // the top-level window stays put: the zones only appear once the
+    // top-level window has really moved.
+    if (!g_drag.moved)
+        return;
+
     POINT cursor;
     if (GetCursorPos(&cursor))
         UpdateOverlay(cursor);
 }
 
-void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
-                           LONG idObject, LONG idChild, DWORD, DWORD) {
-    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF)
+void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG, LONG,
+                           DWORD, DWORD) {
+    if (event != EVENT_SYSTEM_MOVESIZESTART &&
+        event != EVENT_SYSTEM_MOVESIZEEND)
         return;
+    if (!hwnd)
+        return;
+    // Do not drop the event on idObject/idChild or on a child handle: File
+    // Explorer's Windows 11 frame can report a child window (or a non-window
+    // object) for the move; normalize to the top-level window instead.
+    HWND root = GetAncestor(hwnd, GA_ROOT);
+    if (root)
+        hwnd = root;
     if (event == EVENT_SYSTEM_MOVESIZESTART)
         OnMoveStart(hwnd);
-    else if (event == EVENT_SYSTEM_MOVESIZEEND)
+    else
         OnMoveEnd(hwnd);
 }
 
@@ -918,6 +1013,60 @@ void CycleLayout(int delta) {
     Wh_Log(L"active layout: %s", g_layouts[g_activeLayout].name.c_str());
 }
 
+void InstallEventHook() {
+    if (g_eventHook) {
+        UnhookWinEvent(g_eventHook);
+        g_eventHook = nullptr;
+    }
+    // WINEVENT_SKIPOWNPROCESS: the mod runs in its own process, so there is
+    // nothing of ours worth snapping. Explorer's windows are another process
+    // and still come through.
+    g_eventHook = SetWinEventHook(
+        EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr,
+        WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+    if (!g_eventHook)
+        Wh_Log(L"SetWinEventHook failed: %d", (int)GetLastError());
+}
+
+// A hidden top-level window, because WM_DISPLAYCHANGE is broadcast to
+// top-level windows only (the message-only window never receives it). After a
+// resolution, DPI or work-area change everything cached from the old mode is
+// dropped: the drag, the monitor geometry, the layered overlay window and the
+// event hook itself.
+LRESULT CALLBACK DisplayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_DISPLAYCHANGE ||
+        (msg == WM_SETTINGCHANGE && wParam == SPI_SETWORKAREA) ||
+        msg == WM_DPICHANGED) {
+        if (g_msgWindow)
+            PostMessageW(g_msgWindow, kMsgDisplayChange, 0, 0);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void CreateDisplayWatcher() {
+    WNDCLASSEXW wc = {sizeof(wc)};
+    wc.lpfnWndProc = DisplayProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"ZoneSnap_DisplayWatcher";
+    RegisterClassExW(&wc);  // ok if it already exists
+    g_displayWatcher = CreateWindowExW(
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, L"", WS_POPUP,
+        0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
+    if (!g_displayWatcher)
+        Wh_Log(L"display watcher failed: %d", (int)GetLastError());
+}
+
+void OnDisplayChange() {
+    Wh_Log(L"display change: resetting");
+    EndDrag(false);
+    g_pendingHwnd = nullptr;
+    // A layered window can stop painting after a mode change, and the hook can
+    // stop delivering events: rebuild both instead of waiting for a restart.
+    g_overlay.Reset();
+    InstallEventHook();
+}
+
 LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_TIMER:
@@ -948,6 +1097,9 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             LoadLayouts();
             RegisterHotkeys();
             return 0;
+        case kMsgDisplayChange:
+            OnDisplayChange();
+            return 0;
         default:
             return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
@@ -967,15 +1119,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
         return 1;
     }
 
-    // WINEVENT_SKIPOWNPROCESS: the mod runs in its own process, so there is
-    // nothing of ours worth snapping. Explorer's windows are another process
-    // and still come through.
-    HWINEVENTHOOK hook = SetWinEventHook(
-        EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr,
-        WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    if (!hook)
-        Wh_Log(L"SetWinEventHook failed: %d", (int)GetLastError());
-
+    CreateDisplayWatcher();
+    InstallEventHook();
     RegisterHotkeys();
 
     MSG msg;
@@ -984,10 +1129,16 @@ DWORD WINAPI WorkerThread(LPVOID) {
         DispatchMessageW(&msg);
     }
 
-    if (hook)
-        UnhookWinEvent(hook);
+    if (g_eventHook) {
+        UnhookWinEvent(g_eventHook);
+        g_eventHook = nullptr;
+    }
+    if (g_displayWatcher) {
+        DestroyWindow(g_displayWatcher);
+        g_displayWatcher = nullptr;
+    }
     UnregisterHotkeys();
-    g_overlay.Hide();
+    g_overlay.Reset();
     return 0;
 }
 
