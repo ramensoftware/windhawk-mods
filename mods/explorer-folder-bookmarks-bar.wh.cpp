@@ -2,7 +2,7 @@
 // @id              explorer-folder-bookmarks-bar
 // @name            Explorer Folder Bookmarks Bar
 // @description     Adds a folder bookmarks bar under the address bar of Windows 11 File Explorer.
-// @version         0.8.39
+// @version         0.8.40
 // @author          Maxim Fomin
 // @github          https://github.com/MaxITService
 // @include         explorer.exe
@@ -64,7 +64,8 @@ drives are always listed.
 ## Sort and back up bookmarks
 
 Right-click **+** and choose **Sort by name** to save the bookmarks in A–Z
-order. This sorts once. You can still drag bookmarks to rearrange them.
+order; folders with the same name are ordered by path. This sorts once. You
+can still drag bookmarks to rearrange them.
 
 Right-click **+** for **Save bookmarks…** and **Load bookmarks…** (JSON file).
 Loading replaces the current list; a file that fails validation changes
@@ -116,13 +117,13 @@ and check the Windhawk log.
   $description: Buttons with the same folder name also show their parent, for example projA\src and projB\src.
 - iconSize: 18
   $name: Folder icon size
-  $description: Bookmark and recent folder icons in XAML units (8–28, default 18).
+  $description: Bookmark and recent folder icons, in pixels at 100% scaling (8–28, default 18).
   #! $min: 8
   #! $max: 28
   #! $format: slider
 - fontSize: 14
   $name: Folder font size
-  $description: Bookmark and recent folder labels in XAML units (8–22, default 14).
+  $description: Bookmark and recent folder labels, in pixels at 100% scaling (8–22, default 14).
   #! $min: 8
   #! $max: 22
   #! $format: slider
@@ -699,12 +700,17 @@ std::wstring ReadStorageLocked() {
     return ReadValueLocked(g_bookmarksKey.c_str());
 }
 
-std::vector<std::wstring> SplitLines(const std::wstring& storage,
-                                     size_t limit) {
+// Separates the stored paths. It can't occur in a Windows path and, unlike a
+// line break, survives the INI file that portable Windhawk stores values in.
+constexpr wchar_t kEntrySeparator = L'|';
+
+// Lists saved by earlier versions are separated by line breaks.
+std::vector<std::wstring> SplitEntries(const std::wstring& storage,
+                                       size_t limit) {
     std::vector<std::wstring> lines;
     size_t pos = 0;
     while (pos < storage.size() && lines.size() < limit) {
-        size_t end = storage.find(L'\n', pos);
+        size_t end = storage.find_first_of(L"|\n", pos);
         if (end == std::wstring::npos) {
             end = storage.size();
         }
@@ -718,7 +724,7 @@ std::vector<std::wstring> SplitLines(const std::wstring& storage,
 
 std::vector<std::wstring> SplitPaths(const std::wstring& storage,
                                      size_t limit) {
-    auto paths = SplitLines(storage, limit);
+    auto paths = SplitEntries(storage, limit);
     for (auto& path : paths) {
         path = NormalizePath(std::move(path));
     }
@@ -730,11 +736,11 @@ std::vector<std::wstring> SplitBookmarks(const std::wstring& storage) {
     return SplitPaths(storage, kMaxBookmarks);
 }
 
-std::wstring JoinLines(const std::vector<std::wstring>& lines) {
+std::wstring JoinEntries(const std::vector<std::wstring>& lines) {
     std::wstring storage;
     for (const auto& line : lines) {
         if (!storage.empty()) {
-            storage += L'\n';
+            storage += kEntrySeparator;
         }
         storage += line;
     }
@@ -742,7 +748,7 @@ std::wstring JoinLines(const std::vector<std::wstring>& lines) {
 }
 
 bool SaveBookmarksLocked(const std::vector<std::wstring>& folders) {
-    std::wstring storage = JoinLines(folders);
+    std::wstring storage = JoinEntries(folders);
     const bool saved = storage.size() <= kMaxStorageChars &&
                        Wh_SetStringValue(g_bookmarksKey.c_str(), storage.c_str());
     if (saved) {
@@ -889,7 +895,7 @@ bool IsAbsoluteFolderPath(const std::wstring& path) {
                path.find(L'\\', 2) != std::wstring::npos;
     return (drive || unc) &&
            std::none_of(path.begin(), path.end(), [](wchar_t ch) {
-               return ch < 32;
+               return ch < 32 || ch == kEntrySeparator;
            });
 }
 
@@ -1076,12 +1082,15 @@ bool LoadBackup(const std::wstring& path) try {
     return false;
 }
 
-// What the user is told after adding bookmarks that could not all be added.
+// What the user is told after adding bookmarks that could not all be added,
+// or after a sort that changed nothing.
 enum class BookmarkNotice : unsigned {
     None,
     Full,
     Partial,
     AlreadyBookmarked,
+    AlreadySorted,
+    SortFailed,
 };
 
 // The outcome of adding folders to the bookmark list.
@@ -1107,7 +1116,7 @@ struct BookmarkChange {
 BookmarkChange AddBookmark(std::wstring path) {
     BookmarkChange change;
     path = NormalizePath(std::move(path));
-    if (path.empty() || path.find_first_of(L"\r\n") != std::wstring::npos) {
+    if (path.empty() || path.find_first_of(L"\r\n|") != std::wstring::npos) {
         return change;
     }
     std::lock_guard lock(g_storageMutex);
@@ -1261,36 +1270,45 @@ int CompareBookmarkNames(const std::wstring& a, const std::wstring& b) {
                            a.c_str(), -1, b.c_str(), -1, nullptr, nullptr, 0);
 }
 
-template <typename Compare = decltype(&CompareBookmarkNames)>
-bool SortBookmarksByName(Compare compare = CompareBookmarkNames) {
+// Sorts the stored bookmarks by folder name; folders with the same name are
+// ordered by path. The result says what to tell the user: None when the new
+// order was saved. A failed comparison or save leaves the stored order.
+BookmarkNotice SortBookmarksByName() {
     std::lock_guard lock(g_storageMutex);
     const auto folders = SplitBookmarks(ReadStorageLocked());
     auto sorted = folders;
-    // At most 32 entries. Stable insertion sort lets us stop immediately
-    // on a Windows comparison error without publishing a partial order.
-    for (size_t i = 1; i < sorted.size(); ++i) {
-        const auto name = ButtonLabel(sorted[i]);
-        for (size_t j = i; j > 0; --j) {
-            const auto previousName = ButtonLabel(sorted[j - 1]);
-            const int result = compare(name, previousName);
-            if (result == 0) {
-                const DWORD error = GetLastError();
-                Wh_Log(L"Sort by name cancelled: CompareStringEx failed (%lu)", error);
-                return false;
-            }
-            if (result != CSTR_LESS_THAN) {
-                break;
-            }
-            std::swap(sorted[j], sorted[j - 1]);
+    DWORD error = ERROR_SUCCESS;
+    bool failed = false;
+    auto compare = [&](const std::wstring& a, const std::wstring& b) {
+        if (failed) {
+            return 0;
         }
+        const int result = CompareBookmarkNames(a, b);
+        if (result == 0) {
+            error = GetLastError();
+            failed = true;
+        }
+        return result;
+    };
+    std::stable_sort(sorted.begin(), sorted.end(),
+                     [&](const auto& a, const auto& b) {
+                         int result = compare(ButtonLabel(a), ButtonLabel(b));
+                         if (result == CSTR_EQUAL) {
+                             result = compare(a, b);
+                         }
+                         return result == CSTR_LESS_THAN;
+                     });
+    if (failed) {
+        Wh_Log(L"Sort by name cancelled: CompareStringEx failed (%lu)", error);
+        return BookmarkNotice::SortFailed;
     }
     if (sorted == folders) {
         Wh_Log(L"Sort by name: %zu bookmarks already in order", folders.size());
-        return false;
+        return BookmarkNotice::AlreadySorted;
     }
     const bool saved = SaveBookmarksLocked(sorted);
     Wh_Log(L"Sort by name: %zu bookmarks, saved=%d", sorted.size(), saved);
-    return saved;
+    return saved ? BookmarkNotice::None : BookmarkNotice::SortFailed;
 }
 
 // A button label: the folder name, plus enough parent folders to tell it
@@ -1751,7 +1769,7 @@ WPARAM EncodeNotice(const BookmarkChange& change) {
 
 PendingNotice DecodeNotice(HWND frame, WPARAM value) {
     auto kind = static_cast<BookmarkNotice>(value & 0xFF);
-    if (kind > BookmarkNotice::AlreadyBookmarked) {
+    if (kind > BookmarkNotice::SortFailed) {
         kind = BookmarkNotice::None;
     }
     return {frame, kind, static_cast<unsigned>((value >> 8) & 0xFF),
@@ -1769,6 +1787,10 @@ std::wstring NoticeText(const PendingNotice& notice) {
                    limit + L")";
         case BookmarkNotice::AlreadyBookmarked:
             return L"Already bookmarked";
+        case BookmarkNotice::AlreadySorted:
+            return L"Already sorted by name";
+        case BookmarkNotice::SortFailed:
+            return L"Couldn't sort bookmarks";
         default:
             return {};
     }
@@ -2599,6 +2621,11 @@ muxc::TextBlock MakeFolderText(const std::wstring& text) {
 muxc::Button MakeFolderButton(const std::wstring& path, FolderStatus status,
                               const std::wstring& tooltip,
                               const FolderLabel& folderLabel = {}) {
+    // Text widths follow the font, so a label fits about as many characters
+    // at every font size.
+    const double textScale =
+        static_cast<double>(g_folderSizes.fontSize) / kDefaultFontSize;
+    const double labelWidth = 155 * textScale;
     muxc::Button button;
     muxc::StackPanel content;
     content.Orientation(muxc::Orientation::Horizontal);
@@ -2622,7 +2649,7 @@ muxc::Button MakeFolderButton(const std::wstring& path, FolderStatus status,
         parts.HorizontalAlignment(mux::HorizontalAlignment::Left);
         auto parentText = MakeFolderText(folderLabel.parent);
         auto nameText = MakeFolderText(L"\\" + name);
-        nameText.MaxWidth(110);
+        nameText.MaxWidth(110 * textScale);
         muxc::Grid::SetColumn(nameText, 1);
         parts.Children().Append(parentText);
         parts.Children().Append(nameText);
@@ -2630,15 +2657,16 @@ muxc::Button MakeFolderButton(const std::wstring& path, FolderStatus status,
     }
     label.VerticalAlignment(mux::VerticalAlignment::Center);
     label.Margin(mux::Thickness{8, 0, 0, 0});
-    label.MaxWidth(155);
+    label.MaxWidth(labelWidth);
     if (status == FolderStatus::Missing) {
         label.Opacity(0.7);
     }
     content.Children().Append(label);
     button.Content(content);
     button.Height(kButtonHeight);
-    // Keep the full label allowance even with a larger icon.
-    button.MaxWidth(208 + g_folderSizes.iconSize - kDefaultIconSize);
+    // 208 at the default sizes; the label keeps its full width at any size.
+    button.MaxWidth(53 + labelWidth + g_folderSizes.iconSize -
+                    kDefaultIconSize);
     button.Padding(mux::Thickness{12, 0, 12, 0});
     button.VerticalContentAlignment(mux::VerticalAlignment::Center);
     button.Margin(mux::Thickness{0, kButtonVerticalInset, 8,
@@ -3180,10 +3208,6 @@ void RefreshPanel(const muxc::StackPanel& panel) try {
     TrackClick(state->panelHandlers, saveItem, [backupPath, weakPanel](
                        const winrt::Windows::Foundation::IInspectable& sender,
                        const mux::RoutedEventArgs&) {
-        OperationScope operation;
-        if (!operation.active) {
-            return;
-        }
         auto panel = weakPanel.get();
         HWND window = panel ? ExplorerWindowForElement(panel) : nullptr;
         auto selectedPath = ChooseBackupPath(window, true, backupPath);
@@ -3209,10 +3233,6 @@ void RefreshPanel(const muxc::StackPanel& panel) try {
     TrackClick(state->panelHandlers, loadItem, [backupPath, weakPanel](
                        const winrt::Windows::Foundation::IInspectable& sender,
                        const mux::RoutedEventArgs&) {
-        OperationScope operation;
-        if (!operation.active) {
-            return;
-        }
         auto panel = weakPanel.get();
         HWND window = panel ? ExplorerWindowForElement(panel) : nullptr;
         auto selectedPath = ChooseBackupPath(window, false, backupPath);
@@ -3244,11 +3264,21 @@ void RefreshPanel(const muxc::StackPanel& panel) try {
     TrackClick(state->panelHandlers, sortItem, [weakPanel](
                    const winrt::Windows::Foundation::IInspectable&,
                    const mux::RoutedEventArgs&) {
-        OperationScope operation;
-        if (operation.active && SortBookmarksByName()) {
-            if (auto panel = weakPanel.get()) {
-                RefreshPanel(panel);
-            }
+        auto result = BookmarkNotice::SortFailed;
+        try {
+            result = SortBookmarksByName();
+        } catch (...) {
+            // For example, another Explorer process holds the storage.
+            Wh_Log(L"Sort by name failed: %08X", winrt::to_hresult().value);
+        }
+        auto panel = weakPanel.get();
+        if (!panel) {
+            return;
+        }
+        if (result == BookmarkNotice::None) {
+            RefreshPanel(panel);
+        } else {
+            ShowBookmarkNotice({IslandWindow(panel), result});
         }
     });
     backupMenu.Items().Append(sortItem);
