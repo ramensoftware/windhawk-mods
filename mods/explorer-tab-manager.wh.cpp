@@ -40,7 +40,7 @@ Explorer opens your active folder first and loads the other tabs in the backgrou
 ## Features
 
 - **Folder links.** Open folders in the same window. If a folder is already open, Explorer switches to its tab without moving it. You can exclude specific folders.
-- **Workspaces.** Press **Ctrl+Shift+Space** to create a workspace from your current tabs or start with Home and your pins. Keep projects open side by side. The last workspace you close comes back next time.
+- **Workspaces.** Press **Ctrl+Shift+Space** to create a workspace from your current tabs or start with Home and your pins. Keep projects open side by side. The last workspace you close comes back next time. Removing an open workspace keeps its tabs in a separate window. Keep at least one saved workspace.
 - **Pinned tabs.** Right-click a tab or press **Ctrl+Shift+P** to keep it on the left and protect it from accidental closure.
 - **Recently closed.** Press **Ctrl+Shift+T** to reopen a tab or window. Browse up to 200 entries across restarts. Clear today, the last 7 or 30 days, or the entire list.
 - **Recovery.** Preview up to five saved sessions and restore only the missing folders.
@@ -3483,7 +3483,7 @@ static std::vector<bool> recoveryGaps(const Locations& saved, Locations live) {
 }
 
 struct Choice {
-    enum Kind { Current, Closed, Pinned, Recover, Workspace, NewSpace, Sleeping, WakeAll,
+    enum Kind { Current, Closed, Pinned, Recover, Workspace, Sleeping, WakeAll,
                 Shortcut, NewWindow, PreviewTab, PinCurrent, OpenSpaces, KeyPage, Settings, Option, KeyRow, Remote } kind;
     std::wstring caption;
     std::wstring folder;
@@ -3492,8 +3492,7 @@ struct Choice {
     bool pinned = false;
     size_t count = 0;
     std::shared_ptr<RecoveryCopy> snapshot;
-    bool missing = false, wasActive = false, fresh = false;
-    ULONGLONG theme=0;
+    bool missing = false, wasActive = false;
 };
 
 // Both pickers use the same window chrome, theme, focus treatment and DPI metrics.
@@ -6105,12 +6104,13 @@ struct SpacePanel : PickerPanel {
     HWND add{}, copy{}, rename{}, remove{}, importButton{}, exportButton{};
     WorkspaceDialog dialog;
     unsigned pageSerial=0,colorPage=0;
+    std::function<Session*(unsigned)> findSession;
     PortableSpace liveCopy;
     unsigned lastId = UINT_MAX;
     SpaceList items;
     std::wstring file, error;
     unsigned active = 0, editing = UINT_MAX;
-    bool search = false, submitted = false;
+    bool search = false, submitted = false, opened = false;
     Choice result{};
     ~SpacePanel() { stopPreview(); destroy(container ? pageClass : className); }
     int hoverRow=-1;
@@ -6222,7 +6222,9 @@ struct SpacePanel : PickerPanel {
                   L"Remove workspace?", heading, ink);
             if (mode == Remove && item) {
                 label(dc, area(18,52,width-36,23), item->title, strong, ink);
-                label(dc, area(18,82,width-36,23), L"Only this saved tab set will be removed. Your files are safe.", body, muted);
+                label(dc, area(18,82,width-36,23), editing==active || spaceWindow(editing) ?
+                      L"The window and its tabs will stay open. Your files are safe." :
+                      L"Only the saved tab set will be removed. Your files are safe.", body, muted);
             } else {
                 std::wstring hint = L"Choose a name, color and icon for this workspace.";
                 if (mode == Import) hint = countLabel(dialog.item.paths.size()) +
@@ -6253,8 +6255,8 @@ struct SpacePanel : PickerPanel {
         bool live=here || (row && spaceWindow(row->id));
         EnableWindow(exportButton, row && row->count);
         EnableWindow(rename, !!row);
-        EnableWindow(remove, row && !live);
-        ShowWindow(remove, row && !live && items.size() > 1 ? SW_SHOWNA : SW_HIDE);
+        EnableWindow(remove, row && items.size()>1);
+        ShowWindow(remove, row && items.size() > 1 ? SW_SHOWNA : SW_HIDE);
         EnableWindow(accept,row && !here && row->count);
         ShowWindow(accept,row && !here ? SW_SHOWNA : SW_HIDE);
         SetWindowTextW(accept,live ? L"Show" : L"Open");
@@ -6403,13 +6405,6 @@ struct SpacePanel : PickerPanel {
         if (mode != Remove) {
             name = input();
             if (auto issue = titleError(items, name, editing)) return warn(issue);
-            if (mode == Create) {
-                result = {Choice::NewSpace, name, {}, {}, UINT_MAX};
-                result.fresh=fresh;
-                result.theme=draft;
-                submitted = true;
-                return dismiss();
-            }
         }
 
         // Renaming or removing a saved set never navigates Explorer. Refuse
@@ -6420,18 +6415,33 @@ struct SpacePanel : PickerPanel {
                 [](const Space& a, const Space& b) { return a.id == b.id && a.title == b.title && a.theme==b.theme; }))
             return warn(L"Workspaces changed. Reopen this window and try again.");
         auto updated = items;
-        if (mode == Import) {
+        if (mode == Import || mode == Create) {
+            // Commit before handing focus back to Explorer. Opening a window
+            // is asynchronous and must never determine whether the draft survives.
             unsigned slot = nextSpace(file, items);
-            if (slot == UINT_MAX || items.size() >= maxTabs || dialog.item.paths.empty())
+            if (slot == UINT_MAX || items.size() >= maxTabs)
                 return warn(L"Could not add a workspace.");
-            auto targetFile = workspaceFile(file, slot);
-            if (!missingFile(targetFile) ||
-                !verifiedWrite(targetFile, dialog.item.paths, dialog.item.slot))
-                return warn(L"Could not save the imported tabs.");
-            updated.push_back({slot, name, dialog.item.paths.size(),draft});
-            if (!writeSpaces(file, updated, editing==old && mode==Remove ? active : old)) {
+            PortableSpace data = mode==Import ? dialog.item : liveCopy;
+            if(mode==Create && fresh) {
+                data.paths={L"::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}"};
+                data.slot=0;
+            }
+            if(data.paths.empty() || data.slot>=data.paths.size())
+                return warn(L"Tabs are still loading. Try again.");
+            auto targetFile=workspaceFile(file,slot);
+            if(!missingFile(targetFile) || !verifiedWrite(targetFile,data.paths,data.slot))
+                return warn(L"Could not save the workspace tabs.");
+            updated.push_back({slot,name,data.paths.size(),draft});
+            if(!writeSpaces(file,updated,old)) {
                 DeleteFileW(targetFile.c_str());
                 return warn(L"Could not save the list of workspaces.");
+            }
+            if(mode==Create) {
+                items=std::move(updated);
+                result={Choice::Workspace,name,{},{},slot};
+                submitted=true;
+                stopPreview();
+                return dismiss();
             }
             dialog.item = {};
             items = std::move(updated);
@@ -6440,31 +6450,60 @@ struct SpacePanel : PickerPanel {
         auto target = std::find_if(updated.begin(), updated.end(),
                                     [&](const auto& item) { return item.id == editing; });
         if (target == updated.end()) return;
+        Session* retiring=nullptr;
+        HWND live=nullptr;
         if (mode == Remove) {
-            if (editing == active || spaceWindow(editing)) return;
+            if(items.size()<2) return warn(L"Keep at least one workspace.");
+            retiring=findSession ? findSession(editing) : nullptr;
+            live=spaceWindow(editing);
+            if(retiring && !live && retiring->lastFrame==owner && editing==active)
+                live=owner;
+            if((live && (!retiring || retiring->lastFrame!=live)) ||
+               (retiring && (!live || retiring->restoreOnOpen || retiring->multiple)) ||
+               (editing==active && !retiring))
+                return warn(L"Wait for this workspace to finish opening and try again.");
             updated.erase(target);
         } else {
             target->title = name;
             target->theme=draft;
         }
-        if (!writeSpaces(file, updated, editing==old && mode==Remove ? active : old)) return warn(L"Could not save workspaces. Please try again.");
+        const unsigned startup=mode==Remove && editing==old ?
+            (active!=editing && get(active) ? active : updated.front().id) : old;
+        if(live && !SetPropW(live,independentFrame,live))
+            return warn(L"Could not keep the window open. Workspace unchanged.");
+        auto rollback=[&] {
+            if(live) RemovePropW(live,independentFrame);
+        };
+        auto detach=[&] {
+            if(!retiring) return;
+            retiring->workspace=separateSpace;
+            mark(live,spaceTag,separateSpace+1);
+            if(active==editing) active=separateSpace;
+        };
+        if (!writeSpaces(file,updated,startup)) {
+            rollback();
+            return warn(L"Could not save workspaces. Please try again.");
+        }
         if (mode == Remove) {
             bool wasDefault=linkWorkspace==editing;
             if(wasDefault && !setLinkWorkspace(file,UINT_MAX)) {
-                if(!writeSpaces(file,items,old)) items=updated;
+                if(!writeSpaces(file,items,old)) {items=updated;detach();} else rollback();
                 return warn(L"Could not clear the default workspace. The saved copy was kept.");
             }
             auto oldFile = workspaceFile(file, editing);
             if (!DeleteFileW(oldFile.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) {
                 if (writeSpaces(file, items, old)) {
+                    rollback();
                     if(wasDefault && !setLinkWorkspace(file,editing))
                         return warn(L"Workspace kept. Please choose the default workspace again.");
                     return warn(L"Could not remove this workspace. Please try again.");
                 }
+                detach();
                 items = std::move(updated);
                 return page(Browse, active, L"Removed from the list. The saved copy is still on disk.");
             }
         }
+        detach();
         // The catalog notification will commit the preview on the Explorer thread.
         if(mode==Rename && editing==active) stopPreview(false);
         items = std::move(updated);
@@ -6560,7 +6599,7 @@ struct SpacePanel : PickerPanel {
         else if (control == add || control == copy) {fresh=control==add; page(Create);}
         else if (control == cancel) page(Browse, editing);
         else if (control == rename && get(id)) page(Rename, id);
-        else if (control == remove && get(id) && id != active) page(Remove, id);
+        else if (control == remove && get(id) && items.size()>1) page(Remove, id);
         else if (control == accept) apply();
     }
     bool key(const MSG& msg) {
@@ -6603,7 +6642,7 @@ struct SpacePanel : PickerPanel {
             if (change==EN_CHANGE && choosing) return findIcons();
             if(change==EN_CHANGE && !changing && (mode==Rename || mode==Create) && !(draft&compactBit)) preview();
             if (change == EN_CHANGE && mode == Browse) filter();
-            if (change == EN_CHANGE) error.clear();
+            if (change == EN_CHANGE && !changing) error.clear();
             InvalidateRect(window, nullptr, FALSE);
         } else if (child == list) {
             if (change == LBN_SELCHANGE) updateButtons();
@@ -6653,7 +6692,7 @@ struct SpacePanel : PickerPanel {
         file=storage;
         items=readSpaces(file,active);
         active=workspace;
-        if (items.empty() || !get(active)) {
+        if (items.empty() || (active!=separateSpace && !get(active))) {
             items.clear();
             problem = L"Workspace data is unavailable. Your saved tabs are unchanged.";
         }
@@ -8384,31 +8423,20 @@ static bool switchWorkspace(const Choice& choice, Session& session, TabJournal&,
     unsigned startup = 0;
     auto catalog = readSpaces(file,startup);
     if (catalog.empty()) return false;
-    bool create=choice.kind==Choice::NewSpace;
     unsigned next=choice.index;
-    if (create) {
-        if (catalog.size()>=maxTabs || titleError(catalog,choice.caption,UINT_MAX)) return false;
-        next=nextSpace(file,catalog);
-        if (next==UINT_MAX) return false;
-    } else {
-        if (std::none_of(catalog.begin(),catalog.end(),[&](const auto& item) {
-            return item.id==next && item.title==choice.caption;
-        })) return false;
-        if (auto target=spaceWindow(next)) {
-            if (!showHost(target)) return false;
-            SetForegroundWindow(target);
-            return true;
-        }
+    if (std::none_of(catalog.begin(),catalog.end(),[&](const auto& item) {
+        return item.id==next && item.title==choice.caption;
+    })) return false;
+    if (auto target=spaceWindow(next)) {
+        if (!showHost(target)) return false;
+        SetForegroundWindow(target);
+        return true;
     }
     auto full=session.deferred.complete(paths);
     if (!session.saveCurrent(full,selected)) return false;
     auto targetFile=workspaceFile(file,next);
     DWORD slot{};
-    Locations wanted;
-    if (create) {
-        if (choice.fresh) wanted={L"::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}"};
-        else {wanted=full; slot=selected;}
-    } else wanted=loadSession(targetFile.c_str(),slot);
+    auto wanted=loadSession(targetFile.c_str(),slot);
     if (wanted.empty() || slot>=wanted.size()) return false;
     for (auto& pin:missingFolders(session.pins,wanted)) wanted.push_back(pin);
     if (wanted.size()>maxTabs) return false;
@@ -8418,17 +8446,12 @@ static bool switchWorkspace(const Choice& choice, Session& session, TabJournal&,
     // normal session restore defer any unavailable folders.
     std::wstring launch=wanted[slot];
     FolderId id;
-    if (create || unavailableFolders({launch},paths).empty()) id=resolveFolder(launch,true);
-    if (!id && !create && tabShortcuts && isFolderPath(launch)) {
+    if (unavailableFolders({launch},paths).empty()) id=resolveFolder(launch,true);
+    if (!id && tabShortcuts && isFolderPath(launch)) {
         launch=L"::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}";
         id=resolveFolder(launch,true);
     }
     if (!id) return false;
-    if (create) {
-        if (!missingFile(targetFile) || !verifiedWrite(targetFile,wanted,slot)) return false;
-        catalog.push_back({next,choice.caption,0,choice.theme});
-        if (!writeSpaces(file,catalog,startup)) {DeleteFileW(targetFile.c_str());return false;}
-    }
     // Only attach to a newly created window with the requested first folder.
     // Never close, rearrange or navigate any tab in the originating window.
     std::vector<HWND> before;
@@ -9021,7 +9044,7 @@ static void tabCommand(UINT action, HWND frame, Session& session, TabJournal& jo
     }
     if (index >= tabs.size()) return;
     journal.observe(frame, order, paths, static_cast<DWORD>(index), GetTickCount64());
-    if (!action && picker.operation!=TabPicker::SwitchTo) {
+    if (!action && !submission && picker.operation!=TabPicker::SwitchTo) {
         if (picker.chosen<0 || static_cast<size_t>(picker.chosen)>=picker.rows.size()) return;
         const auto& target=picker.rows[picker.chosen];
         auto pos=std::find(order.begin(),order.end(),target.tab);
@@ -9156,18 +9179,14 @@ static void tabCommand(UINT action, HWND frame, Session& session, TabJournal& jo
     } else if (chosen.kind == Choice::Shortcut) {
         if (openFoldersInTabs && chosen.tab == current && equalPath(paths[index], chosen.folder) &&
             !makeShortcut(chosen.folder)) MessageBeep(MB_ICONWARNING);
-    } else if (chosen.kind == Choice::Workspace || chosen.kind == Choice::NewSpace) {
+    } else if (chosen.kind == Choice::Workspace) {
         bool ok=useWorkspaces && switchWorkspace(chosen,session,journal,windows,frame,
                                                   tabs,paths,static_cast<DWORD>(index));
-        if (!ok) MessageBeep(MB_ICONWARNING);
+        if(submission) submission->opened=ok;
+        if (!ok) return;
         if (submission && submission->container && picker.workspacePage) {
-            if (ok) {
-                picker.prepareWorkspaces(session,paths,static_cast<DWORD>(index));
-                submission->open(frame,session,submission->liveCopy.paths.size());
-            } else submission->warn(L"Could not open this workspace. Check its name and saved folders.");
-        } else if (!ok && frame==GetForegroundWindow()) {
-            picker.spaces.open(frame,session,tabCount(frame)+session.deferred.sleeping.size(),
-                               L"Could not open the workspace. Check the saved folders.");
+            picker.prepareWorkspaces(session,paths,static_cast<DWORD>(index));
+            submission->open(frame,session,submission->liveCopy.paths.size());
         }
     } else if (chosen.kind == Choice::WakeAll) {
         auto all = session.deferred.complete(paths);
@@ -9469,6 +9488,7 @@ static DWORD WINAPI run(void*) {
             for(auto& w:desks.others) if(w.state.workspace==id && w.state.lastFrame) return &w.state;
             return nullptr;
         };
+        picker.spaces.findSession=picker.workspacePane.findSession=picker.lookup;
         auto focusLinkTarget=[&] {
             if(!useWorkspaces || !openFoldersInTabs || linkWorkspace==UINT_MAX) return;
             auto target=picker.lookup(linkWorkspace);
@@ -9565,12 +9585,23 @@ static DWORD WINAPI run(void*) {
                 }
                 if (!editor->submitted) continue;
                 editor->submitted=false;
+                editor->opened=false;
                 if (editor->container && (!picker.workspacePage || !IsWindowVisible(editor->window))) continue;
                 desks.focus(editor->owner);
                 if (router.pending.empty() && usableFrame(editor->owner) && session.lastFrame==editor->owner) {
-                    SetForegroundWindow(editor->owner);
+                    // Foreground transfer to another input queue can finish
+                    // after SetForegroundWindow returns. Never force a second activation.
+                    if(GetForegroundWindow()!=editor->owner && SetForegroundWindow(editor->owner)) {
+                        auto until=GetTickCount64()+180;
+                        while(GetForegroundWindow()!=editor->owner &&
+                              GetTickCount64()<until && !stopped(8)) {}
+                    }
                     tabCommand(0,editor->owner,session,journal,picker,windows.Get(),editor);
-                } else if (editor->container) editor->warn(L"Wait for Explorer to finish loading and try again.");
+                }
+                if(!editor->opened && usableFrame(editor->owner)) {
+                    editor->page(SpacePanel::Browse,editor->result.index,
+                                 L"Workspace saved. Select it to try opening it again.");
+                }
                 due=0;
                 settleUntil=GetTickCount64()+1300;
             }
