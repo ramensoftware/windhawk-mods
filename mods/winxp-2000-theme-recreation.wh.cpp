@@ -3,7 +3,7 @@
 // @name            Windows XP/2000 Theme Recreation
 // @description     Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.
 // @version         1.5.12
-// @author          XP Basic Themer
+// @author          UrEgyptianAvgeek-YT
 // @github          https://github.com/UrEgyptianAvgeek-YT
 // @include         *
 // @include         windhawk.exe
@@ -35,7 +35,7 @@
 
 // ==WindhawkModReadme==
 /*
-# XP Basic Themer
+# Windows XP/2000 Theme Recreation
 
 Gives desktop windows non-DWM ("basic") frames in the Blue, Olive Green or Silver of
 [Luna10](https://www.deviantart.com/vaporvance/art/Luna10-for-Windows-10-1903-22H2-907548273),
