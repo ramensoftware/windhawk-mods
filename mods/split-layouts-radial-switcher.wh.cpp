@@ -145,6 +145,9 @@ restored to. When the setting is off, all windows are listed.
 - Keep holding Alt and the view opens. While it's open, the mouse cursor is
   hidden and doesn't move. Push the mouse toward a window to select it.
 - Release **Alt** to switch to the selected window. No click is needed.
+- With several screens, each icon has a badge with the number of the window's
+  screen, in the color of that screen. There are none while all windows are on
+  one screen, or when the view lists the windows of one monitor only.
 - Tab goes to the next window; Shift+Tab or Caps Lock goes back. The arrow keys
   and the mouse wheel also change the selection. Other keys don't reach the app
   while Alt+Tab is held, and Caps Lock doesn't switch on or off.
@@ -468,9 +471,10 @@ With several screens the radial Alt+Tab shows the windows of all of them
 (unless "Alt+Tab shows only the windows of the current monitor" is on). When
 the chosen window is on another screen than the mouse pointer, the window
 comes to the front there, the pointer is put in the middle of that screen,
-and a few rings spread from the pointer for a moment to show where it is. The
-setting "Alt+Tab: move the pointer to the screen of the chosen window" turns
-this off.
+and a few rings spread from the pointer for a moment to show where it is. A
+click on a window in the row of open windows of the Start menu does the same.
+The setting "Move the pointer to the screen of the chosen window" turns this
+off.
 
 ## Start menu on the screen with the pointer
 With more than one screen, the Start menu opens on the screen the mouse pointer
@@ -937,19 +941,22 @@ restarted. An app that doesn't answer it shows up after it is restarted.
     $name: Show the number of its screen on each open window
     $description: >-
       With more than one screen: a badge in the corner of the window's icon says
-      which screen the window is on. Each screen has its own color. While all
-      windows are on the same screen, the badges are not shown.
+      which screen the window is on, in the row of open windows of the Start
+      menu and in the Alt+Tab view (when it lists the windows of all monitors).
+      Each screen has its own color. While all windows are on the same screen,
+      the badges are not shown.
   - perMonitorAltTab: false
     $name: Alt+Tab shows only the windows of the current monitor
     $description: >-
       With several monitors, the Alt+Tab view lists only the windows on the
       monitor with the mouse pointer, so each monitor has its own Alt+Tab.
   - pointerFollows: true
-    $name: "Alt+Tab: move the pointer to the screen of the chosen window"
+    $name: Move the pointer to the screen of the chosen window
     $description: >-
-      When the window chosen with Alt+Tab is on another screen than the mouse
-      pointer, the pointer is put in the middle of that screen, and rings
-      spread from it for a moment, so that it is easy to find.
+      When the window chosen with Alt+Tab, or clicked in the row of open windows
+      of the Start menu, is on another screen than the mouse pointer, the
+      pointer is put in the middle of that screen, and rings spread from it for
+      a moment, so that it is easy to find.
   - snapAssistSameMonitor: false
     $name: "Split layouts: offer only the windows of the same monitor"
     $description: >-
@@ -960,7 +967,9 @@ restarted. An app that doesn't answer it shows up after it is restarted.
 */
 // ==/WindhawkModSettings==
 
+#include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <string>
 #include <vector>
 #include <appmodel.h>
@@ -1141,6 +1150,116 @@ int SeenCount() {
 }
 
 }  // namespace unseen
+
+////////////////////////////////////////////////////////////////////////////////
+// The numbers and the colors of the screens, the same in all parts.
+namespace displays {
+
+// The color each screen has on the icons of its windows and on its large
+// number: a light, clear color, and a dark one of the same kind for the
+// number on it.
+struct ScreenColor {
+    BYTE r, g, b;
+    BYTE inkR, inkG, inkB;
+};
+constexpr ScreenColor SCREEN_COLORS[] = {
+    {92, 170, 255, 0, 32, 84},    // blue
+    {255, 165, 60, 84, 36, 0},    // orange
+    {240, 120, 200, 84, 0, 60},   // pink
+    {60, 205, 185, 0, 60, 54},    // teal
+    {245, 215, 50, 80, 62, 0},    // yellow
+    {255, 115, 100, 96, 10, 0},   // red
+    {170, 140, 255, 40, 16, 110}, // violet
+    {165, 215, 70, 40, 64, 0},    // lime
+    {205, 165, 125, 70, 40, 10},  // sand
+};
+constexpr ScreenColor ColorOfScreen(int number) {
+    return SCREEN_COLORS[(number > 0 ? number - 1 : 0) % std::size(SCREEN_COLORS)];
+}
+
+// The display devices in the order in which Settings numbers the screens: by
+// graphics adapter, and on one adapter by the number of its output. The
+// devices' own numbers are in another order (and can be any: 1, 117, 118).
+std::vector<std::wstring> ScreenOrder(std::vector<std::wstring>* ids = nullptr) {
+    std::vector<std::wstring> names;
+    UINT32 pathCount = 0, modeCount = 0;
+    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS)
+        return names;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
+    if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount,
+                           modes.data(), nullptr) != ERROR_SUCCESS)
+        return names;
+    paths.resize(pathCount);
+    // The adapters stay in the order in which Windows gives them.
+    auto adapter = [&](const DISPLAYCONFIG_PATH_INFO& path) {
+        size_t i = 0;
+        while (memcmp(&paths[i].targetInfo.adapterId, &path.targetInfo.adapterId, sizeof(LUID)))
+            i++;
+        return i;
+    };
+    std::vector<std::pair<std::pair<size_t, UINT32>, size_t>> order;
+    for (size_t i = 0; i < paths.size(); i++)
+        order.push_back({{adapter(paths[i]), paths[i].targetInfo.id}, i});
+    std::sort(order.begin(), order.end());
+    for (const auto& entry : order) {
+        const DISPLAYCONFIG_PATH_INFO& path = paths[entry.second];
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        source.header.size = sizeof(source);
+        source.header.adapterId = path.sourceInfo.adapterId;
+        source.header.id = path.sourceInfo.id;
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS)
+            continue;
+        names.push_back(source.viewGdiDeviceName);
+        if (!ids)
+            continue;
+        // The path of the monitor's device, for telling the screen when it
+        // is connected again.
+        DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
+        target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+        target.header.size = sizeof(target);
+        target.header.adapterId = path.targetInfo.adapterId;
+        target.header.id = path.targetInfo.id;
+        bool known = DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS;
+        ids->push_back(known ? target.monitorDevicePath : L"");
+    }
+    return names;
+}
+
+struct ScreenList {
+    std::vector<std::wstring> order;
+    std::vector<std::pair<int, HMONITOR>> screens;
+};
+
+BOOL CALLBACK ScreenEnumProc(HMONITOR monitor, HDC, LPRECT, LPARAM lp) {
+    auto* list = (ScreenList*)lp;
+    MONITORINFOEXW info{};
+    info.cbSize = sizeof(info);
+    // A device that isn't in the order comes after the others, by the number
+    // in its name.
+    int place = 100000;
+    if (GetMonitorInfoW(monitor, &info)) {
+        auto found = std::find(list->order.begin(), list->order.end(), info.szDevice);
+        if (found != list->order.end())
+            place = (int)(found - list->order.begin());
+        else if (const WCHAR* digits = wcspbrk(info.szDevice, L"0123456789"))
+            place += _wtoi(digits);
+    }
+    list->screens.emplace_back(place, monitor);
+    return TRUE;
+}
+
+// The screens in that order: the place of a screen in it, from 1, is its
+// number here.
+std::vector<std::pair<int, HMONITOR>> Screens() {
+    ScreenList list{ScreenOrder(), {}};
+    EnumDisplayMonitors(nullptr, nullptr, ScreenEnumProc, (LPARAM)&list);
+    std::sort(list.screens.begin(), list.screens.end());
+    return list.screens;
+}
+
+}  // namespace displays
 
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
@@ -2674,6 +2793,7 @@ struct {
     std::atomic<bool> group;
     std::atomic<bool> force;
     std::atomic<bool> perMonitor;
+    std::atomic<bool> screenBadges;
     std::atomic<bool> pointerFollows;
     std::atomic<int> delay;
     std::atomic<int> maxWindows;
@@ -2684,6 +2804,8 @@ struct Item {
     HWND w[MAXMEMBERS];
     HICON icon[MAXMEMBERS];
     RECT r[MAXMEMBERS];
+    // The number of the window's screen for its badge; 0: no badge.
+    int screen[MAXMEMBERS];
 };
 
 HANDLE g_thread, g_hookThread;
@@ -3222,7 +3344,50 @@ void ItemTitle(int i, WCHAR* buf, int len) {
     }
 }
 
+// The number of its screen for each window, as on the icons of the open
+// windows in the Start menu: none while all windows are on one screen, or
+// when the view lists the windows of one monitor only. A minimized window
+// counts for the screen it comes back to.
+void NoteScreens() {
+    std::vector<std::pair<int, HMONITOR>> screens;
+    if (settings.screenBadges && !settings.perMonitor && GetSystemMetrics(SM_CMONITORS) > 1)
+        screens = displays::Screens();
+    int first = 0;
+    bool several = false;
+    for (int i = 0; i < g_count; i++)
+        for (int m = 0; m < g_items[i].n; m++) {
+            int number = 0;
+            if (screens.size() > 1) {
+                HWND hwnd = g_items[i].w[m];
+                HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                WINDOWPLACEMENT placement{};
+                placement.length = sizeof(placement);
+                if (IsIconic(hwnd) && GetWindowPlacement(hwnd, &placement))
+                    monitor = MonitorFromRect(&placement.rcNormalPosition,
+                                              MONITOR_DEFAULTTONEAREST);
+                for (size_t at = 0; at < screens.size(); at++)
+                    if (screens[at].second == monitor)
+                        number = (int)at + 1;
+            }
+            g_items[i].screen[m] = number;
+            several |= first && number && number != first;
+            if (!first)
+                first = number;
+        }
+    if (!several)
+        for (int i = 0; i < g_count; i++)
+            for (int m = 0; m < g_items[i].n; m++)
+                g_items[i].screen[m] = 0;
+}
+
+void BuildItemsOnly();
+
 void BuildItems() {
+    BuildItemsOnly();
+    NoteScreens();
+}
+
+void BuildItemsOnly() {
     HWND fg = GetAncestor(GetForegroundWindow(), GA_ROOTOWNER);
     for (int i = 1; i < g_rawCount; i++) {
         if (g_raw[i] != fg)
@@ -3526,6 +3691,39 @@ const WCHAR* FontName(const WCHAR* preferred, const WCHAR* fallback) {
 // it has on a dark background. It is a little smaller than the room it is
 // given, as the icons of apps leave some room around them, too.
 // clip: the only area to draw in, if given.
+// The number of a window's screen in the top right corner of its icon: a
+// square with round corners in the color of the screen, and the number in a
+// dark color of the same kind, its strokes in the middle of the square.
+void DrawScreenBadge(HDC dc, float x, float y, float size, int screen,
+                     const Gdiplus::Region* clip) {
+    using namespace Gdiplus;
+    Graphics g(dc);
+    if (clip)
+        g.SetClip(clip);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetPixelOffsetMode(PixelOffsetModeHalf);
+    displays::ScreenColor color = displays::ColorOfScreen(screen);
+    float side = roundf(fmaxf(Sc(13), size * 0.44f));
+    RectF box(roundf(x + size - side + Sc(3)), roundf(y - Sc(2)), side, side);
+    GraphicsPath square;
+    AddRoundRect(square, box, side / 4);
+    SolidBrush back(Color(255, color.r, color.g, color.b));
+    g.FillPath(&back, &square);
+    WCHAR text[8];
+    swprintf_s(text, L"%d", screen);
+    FontFamily family(L"Segoe UI");
+    GraphicsPath digits;
+    digits.AddString(text, -1, &family, FontStyleBold, side * 0.72f, PointF(0, 0), nullptr);
+    RectF ink;
+    digits.GetBounds(&ink);
+    Matrix move;
+    move.Translate(box.X + (box.Width - ink.Width) / 2 - ink.X,
+                   box.Y + (box.Height - ink.Height) / 2 - ink.Y);
+    digits.Transform(&move);
+    SolidBrush front(Color(255, color.inkR, color.inkG, color.inkB));
+    g.FillPath(&front, &digits);
+}
+
 void DrawDefaultIcon(HDC dc, float x, float y, float size,
                      const Gdiplus::Region* clip = nullptr) {
     using namespace Gdiplus;
@@ -3790,12 +3988,15 @@ void Paint(HDC dc, int w, int h, const Look& look, const RECT* clip, int n) {
         look.Place(k, it.n, s, at, number);
         for (int m = 0; m < it.n; m++) {
             float x = at.X + m * (s + Sc(4)), y = at.Y;
-            if (!hits(Around({x, y, s, s}, 2)))
+            // With the room its badge takes outside the icon.
+            if (!hits(Around({x, y, s, s}, (int)Sc(3) + 2)))
                 continue;
             if (it.icon[m])
                 DrawIconEx(dc, (int)x, (int)y, it.icon[m], (int)s, (int)s, 0, nullptr, DI_NORMAL);
             else
                 DrawDefaultIcon(dc, x, y, s, &region);
+            if (it.screen[m])
+                DrawScreenBadge(dc, x, y, s, it.screen[m], &region);
         }
     }
     const Item& sel = g_items[g_sel];
@@ -4443,6 +4644,7 @@ void LoadSettings() {
     settings.group = Wh_GetIntSetting(L"altTab.groupSplitWindows");
     settings.force = Wh_GetIntSetting(L"altTab.forceClose");
     settings.perMonitor = Wh_GetIntSetting(L"screens.perMonitorAltTab");
+    settings.screenBadges = Wh_GetIntSetting(L"screens.taskScreen");
     settings.pointerFollows = Wh_GetIntSetting(L"screens.pointerFollows");
     int delay = Wh_GetIntSetting(L"altTab.openDelay");
     int maxWindows = Wh_GetIntSetting(L"altTab.maxWindows");
@@ -5096,6 +5298,11 @@ void WhTool_ModUninit() {
 
 namespace hub {
 
+using displays::ColorOfScreen;
+using displays::ScreenColor;
+using displays::ScreenOrder;
+using displays::Screens;
+
 ////////////////////////////////////////////////////////////////////////////////
 // Shared by both processes.
 
@@ -5269,7 +5476,7 @@ struct {
     std::atomic<int> tripleClick;  // 0: off, 1: on the desktop, 2: anywhere
     std::atomic<bool> cornerClick;
     std::atomic<bool> taskViewOneScreen, pointerLight, startOnPointerScreen, pointerStays;
-    std::atomic<bool> pointerRings;
+    std::atomic<bool> pointerRings, pointerFollows;
     std::atomic<int> pointerKeys;     // one of KEYS_
     std::atomic<int> pageButtons[3];  // the pages in SETTINGS_PAGES, 0: none
     std::atomic<int> desktopIcon;     // the icon in DESKTOP_ICONS
@@ -5281,27 +5488,6 @@ enum { KEYS_NONE, KEYS_TICK };
 // The windows of a screen that is connected again.
 enum { RESTORE_OFF, RESTORE_MAXIMIZED, RESTORE_AS_WERE };
 
-// The color each screen has on the icons of its windows and on its large
-// number: a light, clear color, and a dark one of the same kind for the
-// number on it.
-struct ScreenColor {
-    BYTE r, g, b;
-    BYTE inkR, inkG, inkB;
-};
-constexpr ScreenColor SCREEN_COLORS[] = {
-    {92, 170, 255, 0, 32, 84},    // blue
-    {255, 165, 60, 84, 36, 0},    // orange
-    {240, 120, 200, 84, 0, 60},   // pink
-    {60, 205, 185, 0, 60, 54},    // teal
-    {245, 215, 50, 80, 62, 0},    // yellow
-    {255, 115, 100, 96, 10, 0},   // red
-    {170, 140, 255, 40, 16, 110}, // violet
-    {165, 215, 70, 40, 64, 0},    // lime
-    {205, 165, 125, 70, 40, 10},  // sand
-};
-constexpr ScreenColor ColorOfScreen(int number) {
-    return SCREEN_COLORS[(number > 0 ? number - 1 : 0) % std::size(SCREEN_COLORS)];
-}
 
 // The icons to choose from for the button that hides all windows.
 struct DesktopIcon {
@@ -5368,6 +5554,7 @@ void LoadSettings() {
     settings.startOnPointerScreen = on && Wh_GetIntSetting(L"screens.startOnPointerScreen");
     settings.pointerStays = on && Wh_GetIntSetting(L"screens.pointerStays");
     settings.pointerRings = on && Wh_GetIntSetting(L"screens.pointerRings");
+    settings.pointerFollows = on && Wh_GetIntSetting(L"screens.pointerFollows");
     PCWSTR restore = Wh_GetStringSetting(L"screens.restoreWindows");
     settings.restoreWindows = !on                               ? RESTORE_OFF
                               : !lstrcmpW(restore, L"maximized") ? RESTORE_MAXIMIZED
@@ -6051,87 +6238,6 @@ const std::wstring& TaskAppId(HWND hwnd) {
     return known.back().second;
 }
 
-// The display devices in the order in which Settings numbers the screens: by
-// graphics adapter, and on one adapter by the number of its output. The
-// devices' own numbers are in another order (and can be any: 1, 117, 118).
-std::vector<std::wstring> ScreenOrder(std::vector<std::wstring>* ids = nullptr) {
-    std::vector<std::wstring> names;
-    UINT32 pathCount = 0, modeCount = 0;
-    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS)
-        return names;
-    std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
-    std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
-    if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount,
-                           modes.data(), nullptr) != ERROR_SUCCESS)
-        return names;
-    paths.resize(pathCount);
-    // The adapters stay in the order in which Windows gives them.
-    auto adapter = [&](const DISPLAYCONFIG_PATH_INFO& path) {
-        size_t i = 0;
-        while (memcmp(&paths[i].targetInfo.adapterId, &path.targetInfo.adapterId, sizeof(LUID)))
-            i++;
-        return i;
-    };
-    std::vector<std::pair<std::pair<size_t, UINT32>, size_t>> order;
-    for (size_t i = 0; i < paths.size(); i++)
-        order.push_back({{adapter(paths[i]), paths[i].targetInfo.id}, i});
-    std::sort(order.begin(), order.end());
-    for (const auto& entry : order) {
-        const DISPLAYCONFIG_PATH_INFO& path = paths[entry.second];
-        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
-        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
-        source.header.size = sizeof(source);
-        source.header.adapterId = path.sourceInfo.adapterId;
-        source.header.id = path.sourceInfo.id;
-        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS)
-            continue;
-        names.push_back(source.viewGdiDeviceName);
-        if (!ids)
-            continue;
-        // The path of the monitor's device, for telling the screen when it
-        // is connected again.
-        DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
-        target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
-        target.header.size = sizeof(target);
-        target.header.adapterId = path.targetInfo.adapterId;
-        target.header.id = path.targetInfo.id;
-        bool known = DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS;
-        ids->push_back(known ? target.monitorDevicePath : L"");
-    }
-    return names;
-}
-
-struct ScreenList {
-    std::vector<std::wstring> order;
-    std::vector<std::pair<int, HMONITOR>> screens;
-};
-
-BOOL CALLBACK ScreenEnumProc(HMONITOR monitor, HDC, LPRECT, LPARAM lp) {
-    auto* list = (ScreenList*)lp;
-    MONITORINFOEXW info{};
-    info.cbSize = sizeof(info);
-    // A device that isn't in the order comes after the others, by the number
-    // in its name.
-    int place = 100000;
-    if (GetMonitorInfoW(monitor, &info)) {
-        auto found = std::find(list->order.begin(), list->order.end(), info.szDevice);
-        if (found != list->order.end())
-            place = (int)(found - list->order.begin());
-        else if (const WCHAR* digits = wcspbrk(info.szDevice, L"0123456789"))
-            place += _wtoi(digits);
-    }
-    list->screens.emplace_back(place, monitor);
-    return TRUE;
-}
-
-// The screens in that order: the place of a screen in it, from 1, is its
-// number here.
-std::vector<std::pair<int, HMONITOR>> Screens() {
-    ScreenList list{ScreenOrder(), {}};
-    EnumDisplayMonitors(nullptr, nullptr, ScreenEnumProc, (LPARAM)&list);
-    std::sort(list.screens.begin(), list.screens.end());
-    return list.screens;
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Windows back on their screen. When a screen is disconnected, Windows moves
@@ -7077,15 +7183,25 @@ void StopKeyThread() {
 // A minimized window is restored once, by the switch of Alt+Tab, which puts
 // it back as it was. Restored twice, the second restore finds it maximized or
 // snapped already and makes it a free window, at the size it had before.
+void PointerToWindowScreen(HMONITOR monitor);
+
 void ActivateTask(HWND hwnd) {
     if (!IsWindow(hwnd))
         return;
-    if (IsIconic(hwnd)) {
+    // The screen the window is on, or comes back to.
+    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    bool minimized = IsIconic(hwnd);
+    if (minimized && GetWindowPlacement(hwnd, &placement))
+        monitor = MonitorFromRect(&placement.rcNormalPosition, MONITOR_DEFAULTTONEAREST);
+    if (minimized) {
         AllowApps();
         SwitchToThisWindow(hwnd, TRUE);
-        return;
+    } else {
+        Activate(hwnd);
     }
-    Activate(hwnd);
+    PointerToWindowScreen(monitor);
 }
 
 // A command of the menu of a window in the row.
@@ -10561,6 +10677,23 @@ void PointerToScreen(int number) {
     FollowPointerScreen(&middle);
     if (settings.pointerRings)
         StartRings(middle, screens[number - 1].second);
+}
+
+// After a click on a window of the row: with the window on another screen
+// than the pointer, the pointer goes to the middle of that screen, as after
+// Alt+Tab. Not to a screen nobody can see.
+void PointerToWindowScreen(HMONITOR monitor) {
+    POINT at;
+    MONITORINFO info{sizeof(info)};
+    if (!settings.pointerFollows || !monitor || !GetCursorPos(&at) ||
+        monitor == MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST) ||
+        !GetMonitorInfo(monitor, &info) || unseen::Is(monitor))
+        return;
+    POINT middle{(info.rcMonitor.left + info.rcMonitor.right) / 2,
+                 (info.rcMonitor.top + info.rcMonitor.bottom) / 2};
+    SetCursorPos(middle.x, middle.y);
+    UpdatePointerLight(&middle);
+    StartRings(middle, monitor);
 }
 
 // Finds the taskbars of this process (again after Explorer made new ones, for
