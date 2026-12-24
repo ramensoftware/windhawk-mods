@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.25
+// @version         2.26
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -164,13 +164,13 @@
     - offset: Desplazada
     - variable: Ancho variable
   - windowCorners: unchanged
-    $name: Window Corners (Windows 11)
-    $name:pt-PT: Cantos das janelas (Windows 11)
-    $name:pt-BR: Cantos das janelas (Windows 11)
-    $name:fr-FR: Coins des fenêtres (Windows 11)
-    $name:de-DE: Fensterecken (Windows 11)
-    $name:it-IT: Angoli delle finestre (Windows 11)
-    $name:es-ES: Esquinas de las ventanas (Windows 11)
+    $name: Window Corners (Windows only offers these styles)
+    $name:pt-PT: Cantos das janelas (o Windows só permite estes estilos)
+    $name:pt-BR: Cantos das janelas (o Windows só permite estes estilos)
+    $name:fr-FR: Coins des fenêtres (Windows n'offre que ces styles)
+    $name:de-DE: Fensterecken (Windows bietet nur diese Stile)
+    $name:it-IT: Angoli delle finestre (Windows offre solo questi stili)
+    $name:es-ES: Esquinas de las ventanas (Windows solo ofrece estos estilos)
     $description: Windows only lets you choose between these corner styles for windows, so a free radius is not possible. For another radius, use a mod such as Custom Window Corner Radius and set the same value in Border Corner Radius. This option sets the style of the windows themselves, and the border follows the same corners. The windows are restored when the mod is turned off. Needs Windows 11.
     $description:pt-PT: O Windows só permite escolher entre estes estilos para os cantos das janelas, por isso não é possível um raio livre. Para outro raio, usa um mod como o Custom Window Corner Radius e define o mesmo valor em Raio dos cantos do contorno. Esta opção define o estilo das próprias janelas e o contorno acompanha os mesmos cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11.
     $description:pt-BR: O Windows só permite escolher entre estes estilos para os cantos das janelas, então não é possível um raio livre. Para outro raio, use um mod como o Custom Window Corner Radius e defina o mesmo valor em Raio dos cantos da borda. Esta opção define o estilo das próprias janelas e a borda acompanha os mesmos cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11.
@@ -327,13 +327,13 @@
     $description:it-IT: Disegna il bordo anche attorno alle finestre ingrandite. Viene disegnato appena all'interno della finestra, con angoli squadrati, quindi non viene mai tagliato dallo schermo o dalla barra delle applicazioni.
     $description:es-ES: Dibuja también el borde en las ventanas maximizadas. Se dibuja justo dentro de la ventana, con esquinas rectas, así que nunca queda cortado por la pantalla ni por la barra de tareas.
   - skipFullscreen: false
-    $name: Skip Fullscreen Windows
-    $name:pt-PT: Ignorar janelas em ecrã inteiro
-    $name:pt-BR: Ignorar janelas em tela cheia
-    $name:fr-FR: Ignorer les fenêtres en plein écran
-    $name:de-DE: Vollbildfenster überspringen
-    $name:it-IT: Ignora le finestre a schermo intero
-    $name:es-ES: Omitir ventanas a pantalla completa
+    $name: Skip Fullscreen Windows (exclusive fullscreen never shows borders)
+    $name:pt-PT: Ignorar janelas em ecrã inteiro (o ecrã inteiro exclusivo nunca mostra contornos)
+    $name:pt-BR: Ignorar janelas em tela cheia (a tela cheia exclusiva nunca mostra bordas)
+    $name:fr-FR: Ignorer les fenêtres en plein écran (le plein écran exclusif n'affiche jamais de bordure)
+    $name:de-DE: Vollbildfenster überspringen (exklusiver Vollbildmodus zeigt nie Rahmen)
+    $name:it-IT: Ignora le finestre a schermo intero (lo schermo intero esclusivo non mostra mai bordi)
+    $name:es-ES: Omitir ventanas a pantalla completa (la pantalla completa exclusiva nunca muestra bordes)
     $description: Never draw a border around fullscreen windows such as games or videos, so they are not affected at all.
     $description:pt-PT: Nunca desenha contorno em janelas em ecrã inteiro, como jogos ou vídeos, para que não sejam afetadas.
     $description:pt-BR: Nunca desenha borda em janelas em tela cheia, como jogos ou vídeos, para que não sejam afetadas.
@@ -1046,13 +1046,13 @@
     $description:it-IT: Quando la barra delle applicazioni si nasconde automaticamente, il bordo di una finestra che arriva al bordo dello schermo viene nascosto mentre il cursore è nel punto che fa apparire la barra. Disattiva per non nascondere mai il bordo; prova se un altro mod di gestione delle finestre fa sparire la barra subito dopo che appare.
     $description:es-ES: Cuando la barra de tareas se oculta automáticamente, el borde de una ventana que llega al borde de la pantalla se oculta mientras el cursor está en el punto que muestra la barra. Desactívalo para no ocultar nunca el borde; pruébalo si otro mod de gestión de ventanas hace que la barra desaparezca justo después de aparecer.
   - showOnSystemTools: true
-    $name: Show Border on System Tools
-    $name:pt-PT: Mostrar contorno nas ferramentas do sistema
-    $name:pt-BR: Mostrar borda nas ferramentas do sistema
-    $name:fr-FR: Afficher la bordure sur les outils système
-    $name:de-DE: Rahmen bei Systemwerkzeugen anzeigen
-    $name:it-IT: Mostra il bordo sugli strumenti di sistema
-    $name:es-ES: Mostrar borde en las herramientas del sistema
+    $name: Show Border on System Tools (not on the touch keyboard)
+    $name:pt-PT: Mostrar contorno nas ferramentas do sistema (não no teclado tátil)
+    $name:pt-BR: Mostrar borda nas ferramentas do sistema (não no teclado de toque)
+    $name:fr-FR: Afficher la bordure sur les outils système (pas sur le clavier tactile)
+    $name:de-DE: Rahmen bei Systemwerkzeugen anzeigen (nicht bei der Touch-Tastatur)
+    $name:it-IT: Mostra il bordo sugli strumenti di sistema (non sulla tastiera touch)
+    $name:es-ES: Mostrar borde en las herramientas del sistema (no en el teclado táctil)
     $description: Draws the border around the on-screen keyboard, the Magnifier toolbar and Task Manager. Turn off to leave them without a border, for example because the Magnifier enlarges the borders on screen.
     $description:pt-PT: Desenha o contorno no teclado virtual, na barra da Lupa e no Gestor de Tarefas. Desliga para os deixar sem contorno, por exemplo porque a Lupa amplia os contornos no ecrã.
     $description:pt-BR: Desenha a borda no teclado virtual, na barra da Lupa e no Gerenciador de Tarefas. Desligue para deixá-los sem borda, por exemplo porque a Lupa amplia as bordas na tela.
