@@ -11886,13 +11886,29 @@ FrameworkElement TilingIcon(double size = 20.0) {
         fig.IsClosed(true);
         fig.IsFilled(false);
         wuxm::LineSegment lTop; lTop.Point(wf::Point{ x1 - r, y0 }); fig.Segments().Append(lTop);
-        wuxm::ArcSegment aTR; aTR.Point(wf::Point{ x1, y0 + r }); aTR.Size(rs); aTR.SweepDirection(wuxm::SweepDirection::Clockwise); fig.Segments().Append(aTR);
+        wuxm::ArcSegment aTR;
+        aTR.Point(wf::Point{ x1, y0 + r });
+        aTR.Size(rs);
+        aTR.SweepDirection(wuxm::SweepDirection::Clockwise);
+        fig.Segments().Append(aTR);
         wuxm::LineSegment lRight; lRight.Point(wf::Point{ x1, y1 - r }); fig.Segments().Append(lRight);
-        wuxm::ArcSegment aBR; aBR.Point(wf::Point{ x1 - r, y1 }); aBR.Size(rs); aBR.SweepDirection(wuxm::SweepDirection::Clockwise); fig.Segments().Append(aBR);
+        wuxm::ArcSegment aBR;
+        aBR.Point(wf::Point{ x1 - r, y1 });
+        aBR.Size(rs);
+        aBR.SweepDirection(wuxm::SweepDirection::Clockwise);
+        fig.Segments().Append(aBR);
         wuxm::LineSegment lBot; lBot.Point(wf::Point{ x0 + r, y1 }); fig.Segments().Append(lBot);
-        wuxm::ArcSegment aBL; aBL.Point(wf::Point{ x0, y1 - r }); aBL.Size(rs); aBL.SweepDirection(wuxm::SweepDirection::Clockwise); fig.Segments().Append(aBL);
+        wuxm::ArcSegment aBL;
+        aBL.Point(wf::Point{ x0, y1 - r });
+        aBL.Size(rs);
+        aBL.SweepDirection(wuxm::SweepDirection::Clockwise);
+        fig.Segments().Append(aBL);
         wuxm::LineSegment lLeft; lLeft.Point(wf::Point{ x0, y0 + r }); fig.Segments().Append(lLeft);
-        wuxm::ArcSegment aTL; aTL.Point(wf::Point{ x0 + r, y0 }); aTL.Size(rs); aTL.SweepDirection(wuxm::SweepDirection::Clockwise); fig.Segments().Append(aTL);
+        wuxm::ArcSegment aTL;
+        aTL.Point(wf::Point{ x0 + r, y0 });
+        aTL.Size(rs);
+        aTL.SweepDirection(wuxm::SweepDirection::Clockwise);
+        fig.Segments().Append(aTL);
         geo.Figures().Append(fig);
     };
     addRoundRect(0.0,    0.0,  leftW,  inkH);
@@ -75089,7 +75105,6 @@ void PopulateTilingPanel() {
         switchWmBtn.BorderThickness(Thickness{ 1, 1, 1, 1 });
         switchWmBtn.Click([](auto&&, auto&&) {
             if (!g_settings.tilingBackend.empty()) g_lastSelectedTilingBackend = g_settings.tilingBackend;
-            thirdparty_wm::StopOthers(L"");
             topbar_settings_window::WriteStr(L"tilingBackend", L"");
             g_settings.tilingBackend.clear();
             tiling_manager::SyncHooks();
@@ -75648,7 +75663,6 @@ void PopulateTilingPanel() {
         chgBtn.HorizontalAlignment(HorizontalAlignment::Stretch);
         chgBtn.Click([](auto&&, auto&&) {
             if (!g_settings.tilingBackend.empty()) g_lastSelectedTilingBackend = g_settings.tilingBackend;
-            thirdparty_wm::StopOthers(L"");
             topbar_settings_window::WriteStr(L"tilingBackend", L"");
             g_settings.tilingBackend.clear();
             tiling_manager::SyncHooks();
@@ -77717,20 +77731,20 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                     if (pos != std::wstring::npos) trkName.replace(pos, 4, L"Track");
                     track.Name(trkName);
                 }
-                track.Height(3.0);
-                track.CornerRadius(CornerRadius{ 1.5, 1.5, 1.5, 1.5 });
+                track.Height(2.5);
+                track.CornerRadius(CornerRadius{ 1.25, 1.25, 1.25, 1.25 });
                 track.Background(isLtB ? MakeBrush(0x22, 0x00, 0x00, 0x00) : MakeBrush(0x2E, 0xFF, 0xFF, 0xFF));
                 track.HorizontalAlignment(HorizontalAlignment::Stretch);
                 track.VerticalAlignment(VerticalAlignment::Bottom);
-                track.Margin(Thickness{ 0, 0, 0, 3 });
+                track.Margin(Thickness{ 0, 0, 0, 0 });
                 track.Visibility(g_settings.showResourceRings ? Visibility::Visible : Visibility::Collapsed);
                 track.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
 
                 wuxc::Border fill;
                 if (barName && *barName) fill.Name(barName);
-                fill.Height(3.0);
+                fill.Height(2.5);
                 fill.Width(0.0);
-                fill.CornerRadius(CornerRadius{ 1.5, 1.5, 1.5, 1.5 });
+                fill.CornerRadius(CornerRadius{ 1.25, 1.25, 1.25, 1.25 });
                 const wui::Color initAcc = GetSystemAccentColor();
                 fill.Background(MakeBrush(0xFF, initAcc.R, initAcc.G, initAcc.B));
                 fill.HorizontalAlignment(HorizontalAlignment::Left);
