@@ -42,10 +42,10 @@ scroll bars, menu height, icon spacing and fonts).
 
 All four styles, the frame and the window contents, drawn by the mod:
 
-![Luna10 Blue](https://raw.githubusercontent.com/UrEgyptianAvgeek-YT/windhawk-mods/042e7594636747d0009fcdd5c50d2fb2c6dfcaa0/winxp-screenshots/luna10-blue.png)
-![Luna10 Olive Green](https://raw.githubusercontent.com/UrEgyptianAvgeek-YT/windhawk-mods/042e7594636747d0009fcdd5c50d2fb2c6dfcaa0/winxp-screenshots/luna10-olive.png)
-![Luna10 Silver](https://raw.githubusercontent.com/UrEgyptianAvgeek-YT/windhawk-mods/042e7594636747d0009fcdd5c50d2fb2c6dfcaa0/winxp-screenshots/luna10-silver.png)
-![Windows Classic](https://raw.githubusercontent.com/UrEgyptianAvgeek-YT/windhawk-mods/042e7594636747d0009fcdd5c50d2fb2c6dfcaa0/winxp-screenshots/classic.png)
+![Luna10 Blue](https://raw.githubusercontent.com/UrEgyptianAvgeek-YT/windhawk-mods/c7db74c178f77d3a92cd8d71381ba1916bd1ef5e/winxp-screenshots/luna10-blue.png)
+![Luna10 Olive Green](https://raw.githubusercontent.com/UrEgyptianAvgeek-YT/windhawk-mods/c7db74c178f77d3a92cd8d71381ba1916bd1ef5e/winxp-screenshots/luna10-olive.png)
+![Luna10 Silver](https://raw.githubusercontent.com/UrEgyptianAvgeek-YT/windhawk-mods/c7db74c178f77d3a92cd8d71381ba1916bd1ef5e/winxp-screenshots/luna10-silver.png)
+![Windows Classic](https://raw.githubusercontent.com/UrEgyptianAvgeek-YT/windhawk-mods/c7db74c178f77d3a92cd8d71381ba1916bd1ef5e/winxp-screenshots/classic.png)
 
 
 * **No files to supply and nothing is downloaded.** All colors, shapes and
