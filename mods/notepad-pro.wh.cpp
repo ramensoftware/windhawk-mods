@@ -1898,10 +1898,10 @@ static bool PosFromChar(HWND edit, LONG idx, POINT* out) {
 
 static bool RowStartsParagraph(HWND edit, LONG idx) {
     if (idx <= 0) return true;
-    WCHAR ch = 0;
-    TEXTRANGEW tr{{idx - 1, idx}, &ch};
+    WCHAR ch[2] = {};  // [keep] EM_GETTEXTRANGE also writes a NUL
+    TEXTRANGEW tr{{idx - 1, idx}, ch};
     LONG got = (LONG)SendMessageW(edit, EM_GETTEXTRANGE, 0, (LPARAM)&tr);
-    if (got == 1) return ch == L'\r' || ch == L'\n';
+    if (got == 1) return ch[0] == L'\r' || ch[0] == L'\n';
     LONG pv = (LONG)SendMessageW(edit, EM_LINEFROMCHAR, idx, 0);
     if (pv <= 0) return true;
     LONG pidx = (LONG)SendMessageW(edit, EM_LINEINDEX, pv - 1, 0);
@@ -7484,10 +7484,15 @@ static bool ReadDocText(EditorCtx* c, LONG len, std::wstring& out, bool lenient 
         totalLines = (LONG)SendMessageW(c->edit, EM_GETLINECOUNT, 0, 0);
         if (totalLines < 1) totalLines = 1;
     }
-    const size_t cap = big ? (size_t)len + (size_t)len / 8 + 4096
-                           : (size_t)std::max<LONG>(len, 0) + (size_t)totalLines + 8;
+    size_t cap = big ? (size_t)len + (size_t)len / 8 + 4096
+                     : (size_t)std::max<LONG>(len, 0) + (size_t)totalLines + 8;
     out.assign(cap, L'\0');
     LRESULT got = SendMessageW(c->edit, WM_GETTEXT, (WPARAM)cap, (LPARAM)&out[0]);
+    if (big && got + 8 >= (LRESULT)cap) {  // [keep] short lines: retry at the all-breaks worst case
+        cap = 2 * (size_t)len + 4096;
+        out.assign(cap, L'\0');
+        got = SendMessageW(c->edit, WM_GETTEXT, (WPARAM)cap, (LPARAM)&out[0]);
+    }
     if (got < 0) got = 0;
     out.resize(std::min<size_t>((size_t)got, cap - 1));
     out.resize(wcsnlen(out.c_str(), out.size() + 1));
@@ -19070,7 +19075,6 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         }
     }
     }
-        if (found >= 0 && have < n) have = n;
     if (found < 0) return false;
     if (trusted) c->baseOff = yPx - rows[(size_t)foundRow].y;
 
@@ -19080,6 +19084,7 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
     SendMessageW(c->edit, EM_GETSEL, (WPARAM)&selS, (LPARAM)&selE);
     if (selS != selE && docFound < (LONG)selE && docFound + have > (LONG)selS) return false;
     if (clsv.empty() || (size_t)found >= clsv.size()) return false;
+    have = std::min<LONG>(have, (LONG)clsv.size() - found);  // [keep] partial matches stay inside cls
 
     bool any = false;
     const bool defCustom = SynDefaultCustom(c->dark);
