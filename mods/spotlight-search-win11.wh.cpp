@@ -58,14 +58,22 @@ Slims the search bar down to a single row:
 - **Taskbar untouched:** Never modifies `explorer.exe` or hides the taskbar
   search pill - you can toggle that natively in Windows Taskbar Settings.
 
-## Credits
+## Credits & Related Mods
 
-- [Shell Flyout Positions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/shell-flyout-positions.wh.cpp)
-  by **m417z** (MIT License) - `shellhost.exe` window tracking and top-center
-  positioning approach.
-- [New Windows Search Extensions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/search-menu-extensions.wh.cpp)
-  by **TurtlesMaster1** (MIT License) - `PaletteCatalog` provider filtering
-  hooks and late-load restart pattern.
+Unlike [Shell Flyout Positions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/shell-flyout-positions.wh.cpp)
+(which repositions many different Windows shell flyouts) and
+[New Windows Search Extensions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/search-menu-extensions.wh.cpp)
+(which adds and manages extra search providers), this mod is built solely to
+turn the redesigned Windows 11 Search into a single cohesive macOS Spotlight
+launcher—combining top-center downward expansion, a reversed input-on-top
+layout, a single-row Compact bar, and Bing/zero-state removal.
+
+- **m417z** ([Shell Flyout Positions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/shell-flyout-positions.wh.cpp),
+  MIT License) - `shellhost.exe` window tracking and top-center positioning
+  approach.
+- **TurtlesMaster1** ([New Windows Search Extensions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/search-menu-extensions.wh.cpp),
+  MIT License) - `PaletteCatalog` provider filtering hooks and late-load
+  restart pattern.
 */
 // ==/WindhawkModReadme==
 
