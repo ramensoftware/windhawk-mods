@@ -109,6 +109,11 @@
   - auto: 自动
   - edge: 微软 Edge（免费，无需密钥）
   - llm: 兼容 OpenAI 的大模型
+- llmFallbackToEdge: true
+  $name: Allow LLM fallback to Edge
+  $name:zh-CN: 允许大模型翻译失败时回退到 Edge
+  $description: When enabled, failed LLM batches and missing segments are sent to edge.microsoft.com. Turn this off and select the LLM provider to prevent any text from being sent to edge.microsoft.com.
+  $description:zh-CN: 开启后，大模型整批翻译失败或漏译时，会将失败的批次或漏译的文本段发送到 edge.microsoft.com。关闭此项并将翻译服务设为大模型，可防止任何文本发送到 edge.microsoft.com。
 - llmBaseUrl: https://api.openai.com/v1
   $name: LLM base URL
   $name:zh-CN: 大模型 API 地址
@@ -191,13 +196,13 @@
 - batchSize: 20
   $name: Segments per batch
   $name:zh-CN: 每批文本段数
-  $description: Maximum text segments per translation request.
-  $description:zh-CN: 单次翻译请求的最大文本段数。
+  $description: Maximum segments per batch. Each HTTP request carries up to 10 segments for Edge or 12 for an LLM. Larger batches are split into sequential requests.
+  $description:zh-CN: 每批最多包含的文本段数。每次 HTTP 请求中，Edge 最多发送 10 段，大模型最多发送 12 段。超出时分成多个请求依次发送。
 - batchChars: 10000
   $name: Characters per batch
   $name:zh-CN: 每批字符数
-  $description: Maximum characters per translation request.
-  $description:zh-CN: 单次翻译请求的最大字符数。
+  $description: Maximum characters per batch. Each LLM HTTP request is limited to 6,000 characters. Larger batches are split into sequential requests.
+  $description:zh-CN: 每批最多包含的字符数。大模型每次 HTTP 请求最多发送 6,000 个字符，超出时分成多个请求依次发送。
 - batchIntervalMs: 400
   $name: Batch window (milliseconds)
   $name:zh-CN: 批处理间隔（毫秒）
@@ -226,8 +231,8 @@
 - clearCache: false
   $name: Clear cache when switched on
   $name:zh-CN: 开启本项时清除缓存
-  $description: Clears the translation cache on every off-to-on change, including while the UI is running; switch it off again to re-arm.
-  $description:zh-CN: 每次由关变开时清空翻译缓存（界面运行中同样生效）；再次关闭后方可重新触发。
+  $description: Turning this on clears the translation cache immediately. Switch it back off afterwards or the cache will be cleared again every time the Windhawk UI starts.
+  $description:zh-CN: 开启时立即清空翻译缓存。请在清空后关闭此项，否则每次启动 Windhawk 界面都会再次清空缓存。
 */
 // ==/WindhawkModSettings==
 
@@ -265,7 +270,7 @@ to store it in Windows Credential Manager.
 
     cmdkey /generic:windhawk-ui-translator /user:translator /pass
 
-The free Microsoft Edge endpoint needs no key and is the fallback; `auto` picks
+The free Microsoft Edge endpoint needs no key. By default, `auto` picks
 the LLM once a base URL and a key are configured. Google is not offered.
 
 ## Notes
@@ -281,9 +286,21 @@ the LLM once a base URL and a key are configured. Google is not offered.
 
 ## Privacy
 
-The mod sends text for translation to Microsoft Edge or your configured LLM.
-LLM requests include your glossary. Even when you select the LLM, failed
-requests or missing translations may send the affected text to Microsoft Edge.
+With the default settings (`provider: auto` and no API key), the mod starts
+sending text to `edge.microsoft.com` as soon as you enable it. No setup is
+required. Edge's built-in translator uses the undocumented internal endpoint
+`edge.microsoft.com/translate/translatetext`. Microsoft may change it or
+rate-limit requests without notice.
+
+LLM requests include your glossary. By default, if an LLM batch fails, the
+mod sends that batch and subsequent batches to Edge for the session. If the
+LLM omits individual segments, only those segments go to Edge.
+
+To block all requests to `edge.microsoft.com`, select `provider: llm` and
+turn off `llmFallbackToEdge`. Both the page and the native HTTP allowlist
+enforce this restriction. Untranslated segments keep their original text.
+Turning off fallback also applies when `auto` selects the LLM, but `auto`
+can still select Edge directly when no key is configured.
 
 When caching is enabled, translations are stored locally in plain text in the
 mod's storage directory. The mod never sends the API key to the page in settings
@@ -322,6 +339,7 @@ no telemetry.
 #include <vector>
 
 #include <windhawk_api.h>
+#include <windhawk_utils.h>
 
 // ---------------------------------------------------------------------------
 // Page-side JavaScript engine
@@ -465,6 +483,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
       // the page's <html lang> is static and never follows the app.
       uiLanguage: '',
       provider: 'auto',
+      llmFallbackToEdge: true,
       llmBaseUrl: '',
       llmModel: '',
       llmKeySource: 'none',
@@ -2334,15 +2353,20 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   function warnLlmOnce(why) {
     if (state.llmWarned) return;
     state.llmWarned = true;
-    log(
-      'llm: ' + why + '; falling back to Edge (Edge fallback)' +
-      (state.llmFallback ? ' for this session' : ' for these segments')
-    );
+    const action = state.settings.llmFallbackToEdge
+      ? 'falling back to Edge (Edge fallback)' + (state.llmFallback ? ' for this session' : ' for these segments')
+      : 'Edge fallback disabled, keeping original text';
+    log('llm: ' + why + '; ' + action);
   }
 
-  function disableLlm(why) {
-    state.llmFallback = true;
+  async function handleLlmFailure(entries, epoch, why, wholeBatch) {
+    if (wholeBatch && state.settings.llmFallbackToEdge) state.llmFallback = true;
     warnLlmOnce(why);
+    if (!state.settings.llmFallbackToEdge) {
+      for (const entry of entries) failEntry(entry);
+      return;
+    }
+    await runEdgeEntries(entries, epoch);
   }
 
   // A part's output, composing the cached tail for a reset label.
@@ -2528,18 +2552,13 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
             else missing.push(chunk[j]);
           }
           if (missing.length) {
-            // Valid ids keep their LLM text; the omitted ones go to Edge.
-            warnLlmOnce('reply omitted ' + missing.length + ' segment(s)');
-            await runEdgeEntries(missing, epoch);
+            await handleLlmFailure(missing, epoch, 'reply omitted ' + missing.length + ' segment(s)', false);
           }
           continue;
         }
-        // Network error, non-2xx, unparseable reply or no id matched: this
-        // batch goes to Edge and the rest of the session stays there.
-        disableLlm(result.why || 'request failed');
         state.stats.batchesFailed++;
         state.stats.errors++;
-        await runEdgeEntries(chunk, epoch);
+        await handleLlmFailure(chunk, epoch, result.why || 'request failed', true);
         continue;
       }
       await runEdgeEntries(chunk, epoch);
@@ -3613,6 +3632,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   function llmSettingsChanged(prev, next) {
     return (
       prev.provider !== next.provider ||
+      prev.llmFallbackToEdge !== next.llmFallbackToEdge ||
       prev.llmBaseUrl !== next.llmBaseUrl ||
       prev.llmModel !== next.llmModel ||
       prev.llmKeySource !== next.llmKeySource ||
@@ -3653,6 +3673,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     const prev = state.settings;
     const next = Object.assign(defaultSettings(), prev, raw);
     applyScopeSettings(raw, next);
+    next.llmFallbackToEdge = raw.llmFallbackToEdge !== false;
     next.hoverDelayMs = clamp(next.hoverDelayMs, 0, 2000);
     next.batchSize = clamp(next.batchSize, 1, 100);
     next.batchChars = clamp(next.batchChars, 200, 200000);
@@ -4194,6 +4215,7 @@ struct P1SettingsSnapshot {
     std::wstring targetLang;
     std::wstring uiLanguage;
     std::wstring provider;
+    bool llmFallbackToEdge = true;
     std::wstring llmBaseUrl;
     unsigned long long keyGeneration = 0;
     std::wstring llmModel;
@@ -4222,16 +4244,13 @@ struct P1SettingsSnapshot {
 static std::wstring P1ReadStringSetting(PCWSTR name,
                                         PCWSTR fallback,
                                         bool allowEmpty) {
-    PCWSTR value = Wh_GetStringSetting(name);
+    auto value = WindhawkUtils::StringSetting::make(name);
     std::wstring result;
     try {
         if (value) {
             result.assign(value);
         }
     } catch (...) {
-    }
-    if (value) {
-        Wh_FreeStringSetting(value);
     }
     if (result.empty() && !allowEmpty && fallback) {
         try {
@@ -4318,6 +4337,7 @@ static P1SettingsSnapshot P1ReadSettings() {
     s.targetLang = P1ReadStringSetting(L"targetLang", L"auto", false);
     s.uiLanguage = P1ReadWindhawkUiLanguage();
     s.provider = P1ReadStringSetting(L"provider", L"auto", false);
+    s.llmFallbackToEdge = Wh_GetIntSetting(L"llmFallbackToEdge") != 0;
     s.llmBaseUrl = P1ReadStringSetting(L"llmBaseUrl", L"", true);
     s.llmModel = P1ReadStringSetting(L"llmModel", L"", true);
     s.credentialTarget = P1ReadStringSetting(L"credentialTarget",
@@ -4331,14 +4351,13 @@ static P1SettingsSnapshot P1ReadSettings() {
     // and therefore reads back as an empty list.
     s.glossary.clear();
     for (int index = 0;; ++index) {
-        PCWSTR value = Wh_GetStringSetting(L"glossary[%d]", index);
+        auto value = WindhawkUtils::StringSetting::make(L"glossary[%d]", index);
         std::wstring entry;
         if (value) {
             try {
                 entry.assign(value);
             } catch (...) {
             }
-            Wh_FreeStringSetting(value);
         }
         if (entry.empty()) {
             break;
@@ -4461,6 +4480,7 @@ static std::wstring P1BuildSettingsJson(const P1SettingsSnapshot& s,
     appendString(L"targetLang", s.targetLang);
     appendString(L"uiLanguage", s.uiLanguage);
     appendString(L"provider", s.provider);
+    appendBool(L"llmFallbackToEdge", s.llmFallbackToEdge);
     appendString(L"llmBaseUrl", s.llmBaseUrl);
     appendString(L"llmModel", s.llmModel);
     appendString(L"llmKeySource", keySource);
@@ -4866,7 +4886,6 @@ static std::atomic<bool> g_p1DispatchClassRegistered{false};
 static std::atomic<bool> g_p1PageReady{false};
 static std::atomic<bool> g_p1SettingsDirty{false};
 static std::atomic<bool> g_p1PumpStop{false};
-static std::atomic<bool> g_p1WakeFailed{false};
 static std::atomic<bool> g_p1LogWakeFailure{false};
 static std::atomic<bool> g_p1LogInboundFull{false};
 static std::atomic<bool> g_p1LogInboundFailure{false};
@@ -4917,6 +4936,7 @@ static std::atomic<bool> g_p1LogUnknownKind{false};
 static std::atomic<bool> g_p1LogCachePutRejected{false};
 
 static std::atomic<unsigned long long> g_p1UiExtensionId{0};
+static std::mutex g_p1PagePostMutex;
 static FnWhUiExtensionPostMessage g_p1WhUiExtensionPostMessage = nullptr;
 static FnWhUiExtensionUnregister g_p1WhUiExtensionUnregister = nullptr;
 static HANDLE g_p1ExtensionThread = nullptr;
@@ -4927,6 +4947,10 @@ static void P1BlockUnload(const wchar_t* reason);
 
 // Hands a protocol message to the page through the UI extension port.
 static bool P1PostTextToPage(const std::wstring& text) {
+    std::lock_guard lock(g_p1PagePostMutex);
+    if (!P1IsRunning()) {
+        return false;
+    }
     FnWhUiExtensionPostMessage post = g_p1WhUiExtensionPostMessage;
     unsigned long long id = g_p1UiExtensionId.load(std::memory_order_acquire);
     if (!post || !id) {
@@ -4935,15 +4959,12 @@ static bool P1PostTextToPage(const std::wstring& text) {
     return post(id, text.c_str(), text.size()) != 0;
 }
 
-// The pump checks the retry flag after each message. Its timer also wakes it
-// if the queue became idle between a failed post and publication of the flag.
 static void P1WakeDispatch(UINT message) {
     HWND window = g_p1DispatchWindow.load();
     if (window && !PostMessageW(window, message, 0, 0)) {
         DWORD error = GetLastError();
-        g_p1WakeFailed.store(true);
         if (!g_p1LogWakeFailure.exchange(true)) {
-            Wh_Log(L"[p1] dispatch wakeup %u failed (%lu); retry pending",
+            Wh_Log(L"[p1] dispatch wakeup %u failed (%lu)",
                    message, error);
         }
     }
@@ -5044,10 +5065,7 @@ static HWND P1CreateDispatchWindow() {
 static DWORD WINAPI P1ExtensionPumpThreadProc(LPVOID param) {
     g_p1DispatchThreadId.store(GetCurrentThreadId());
     HWND window = P1CreateDispatchWindow();
-    bool ready = window && SetTimer(window, 1, 500, nullptr);
-    if (window && !ready) {
-        Wh_Log(L"[p1] dispatch timer failed (%lu)", GetLastError());
-    }
+    bool ready = window != nullptr;
     if (ready) {
         g_p1DispatchWindow.store(window);
     }
@@ -5068,10 +5086,6 @@ static DWORD WINAPI P1ExtensionPumpThreadProc(LPVOID param) {
         }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
-        if (g_p1WakeFailed.exchange(false) && P1IsRunning()) {
-            P1DispatchWndProc(window, kP1MsgSettingsChanged, 0, 0);
-            P1DispatchWndProc(window, kP1MsgExtensionMessage, 0, 0);
-        }
     }
     g_p1DispatchWindow.store(nullptr);
     {
@@ -5170,8 +5184,6 @@ static LRESULT CALLBACK P1DispatchWndProc(HWND hwnd,
                 return 0;
             case kP1MsgExtensionMessage:
                 P1DrainInbound();
-                return 0;
-            case WM_TIMER:
                 return 0;
         }
     } catch (...) {
@@ -5593,9 +5605,9 @@ static DWORD WINAPI P1HttpWorkerProc(void*) {
         g_p1HttpQueue.pop_front();
         ReleaseSRWLockExclusive(&g_p1HttpLock);
 
-        // Once Stopping was set no new request may be performed; a request
-        // that was already in flight runs to completion. Its WinHTTP timeouts
-        // are per phase, not a total deadline.
+        // Start no new requests while stopping. Between synchronous WinHTTP
+        // calls, remaining() checks Stopping and the overall request deadline
+        // and supplies the remaining time budget for subsequent calls.
         if (!request || !P1IsRunning()) {
             delete request;
             continue;
@@ -6517,6 +6529,9 @@ static bool P1IsAllowedHttpUrl(const std::wstring& url,
     // The host is case-insensitive; no explicit port; the path is exact and a
     // query must follow the path. P1ParseUrl already rejected fragments.
     if (P1EqualsNoCase(parts.host, L"edge.microsoft.com")) {
+        if (P1EqualsNoCase(settings.provider, L"llm") && !settings.llmFallbackToEdge) {
+            return false;
+        }
         if (parts.explicitPort) {
             return false;
         }
@@ -6864,16 +6879,13 @@ void Wh_ModBeforeUninit() {
         return;
     }
 
-    try {
-        if (!P1StopHttpWorkers()) {
-            P1BlockUnload(L"could not join HTTP workers");
-        }
-    } catch (...) {
-        P1BlockUnload(L"exception stopping HTTP workers");
+    unsigned long long extensionId;
+    {
+        // Wait for any post already in progress. New posts see Stopping under
+        // this lock. Release it before waiting for extension callbacks.
+        std::lock_guard lock(g_p1PagePostMutex);
+        extensionId = g_p1UiExtensionId.load(std::memory_order_acquire);
     }
-
-    unsigned long long extensionId =
-        g_p1UiExtensionId.exchange(0, std::memory_order_acq_rel);
     if (extensionId && g_p1WhUiExtensionUnregister) {
         // Closing the port raises `close` in the page, which restores the
         // translated DOM. WhUiExtensionUnregister waits until any running
@@ -6882,8 +6894,15 @@ void Wh_ModBeforeUninit() {
                extensionId);
         g_p1WhUiExtensionUnregister(extensionId);
     }
-    // An early callback may have republished the ID before unregister returned.
-    g_p1UiExtensionId.store(0);
+    g_p1UiExtensionId.store(0, std::memory_order_release);
+
+    try {
+        if (!P1StopHttpWorkers()) {
+            P1BlockUnload(L"could not join HTTP workers");
+        }
+    } catch (...) {
+        P1BlockUnload(L"exception stopping HTTP workers");
+    }
 
     // Drain remaining replies/messages and destroy the dispatch window.
     try {
