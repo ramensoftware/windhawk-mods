@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.23
+// @version         2.24
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -25,1007 +25,1056 @@
 
 // ==WindhawkModSettings==
 /*
-- borderWidth: 5
-  $name: Border Width (px)
-  $name:pt-PT: Largura do contorno (px)
-  $name:pt-BR: Largura da borda (px)
-  $name:fr-FR: Largeur du contour (px)
-  $name:de-DE: Rahmenbreite (px)
-  $name:it-IT: Spessore del bordo (px)
-  $name:es-ES: Ancho del borde (px)
-  $description: Sets the thickness of the animated border.
-  $description:pt-PT: Define a espessura do contorno animado.
-  $description:pt-BR: Define a espessura da borda animada.
-  $description:fr-FR: Définit l'épaisseur de la bordure animée.
-  $description:de-DE: Legt die Stärke des animierten Rahmens fest.
-  $description:it-IT: Imposta lo spessore del bordo animato.
-  $description:es-ES: Define el grosor del borde animado.
-- borderOffset: 0
-  $name: Border Offset (px)
-  $name:pt-PT: Deslocamento do contorno (px)
-  $name:pt-BR: Deslocamento da borda (px)
-  $name:fr-FR: Décalage du contour (px)
-  $name:de-DE: Rahmenversatz (px)
-  $name:it-IT: Scostamento del bordo (px)
-  $name:es-ES: Desplazamiento del borde (px)
-  $description: Positive values move the border outward; negative values move it inward.
-  $description:pt-PT: Valores positivos deslocam o contorno para fora; valores negativos deslocam-no para dentro.
-  $description:pt-BR: Valores positivos deslocam a borda para fora; valores negativos deslocam para dentro.
-  $description:fr-FR: Les valeurs positives déplacent la bordure vers l'extérieur ; les valeurs négatives vers l'intérieur.
-  $description:de-DE: Positive Werte verschieben den Rahmen nach außen, negative Werte nach innen.
-  $description:it-IT: I valori positivi spostano il bordo verso l'esterno, quelli negativi verso l'interno.
-  $description:es-ES: Los valores positivos desplazan el borde hacia fuera; los negativos, hacia dentro.
-- keepInsideScreen: true
-  $name: Keep Border Inside the Screen
-  $name:pt-PT: Manter o contorno dentro do ecrã
-  $name:pt-BR: Manter a borda dentro da tela
-  $name:fr-FR: Garder la bordure à l'intérieur de l'écran
-  $name:de-DE: Rahmen innerhalb des Bildschirms halten
-  $name:it-IT: Mantieni il bordo dentro lo schermo
-  $name:es-ES: Mantener el borde dentro de la pantalla
-  $description: When a window touches the edge of the screen, the border is drawn inward instead of being cut off by the edge. Edges shared with another monitor are not affected.
-  $description:pt-PT: Quando uma janela toca no limite do ecrã, o contorno é desenhado para dentro em vez de ficar cortado pelo limite. Os limites partilhados com outro monitor não são afetados.
-  $description:pt-BR: Quando uma janela encosta na borda da tela, a borda é desenhada para dentro em vez de ficar cortada pelo limite. Os limites compartilhados com outro monitor não são afetados.
-  $description:fr-FR: Lorsqu'une fenêtre touche le bord de l'écran, la bordure est dessinée vers l'intérieur au lieu d'être coupée par le bord. Les bords partagés avec un autre écran ne sont pas concernés.
-  $description:de-DE: Berührt ein Fenster den Bildschirmrand, wird der Rahmen nach innen gezeichnet, statt abgeschnitten zu werden. Ränder zu einem weiteren Monitor sind nicht betroffen.
-  $description:it-IT: Quando una finestra tocca il bordo dello schermo, il bordo viene disegnato verso l'interno invece di essere tagliato. I lati condivisi con un altro monitor non sono interessati.
-  $description:es-ES: Cuando una ventana toca el borde de la pantalla, el borde se dibuja hacia dentro en lugar de quedar cortado. Los bordes compartidos con otro monitor no se ven afectados.
-- borderRadius: 8
-  $name: Corner Radius (px)
-  $name:pt-PT: Raio dos cantos (px)
-  $name:pt-BR: Raio dos cantos (px)
-  $name:fr-FR: Rayon des coins (px)
-  $name:de-DE: Eckenradius (px)
-  $name:it-IT: Raggio degli angoli (px)
-  $name:es-ES: Radio de las esquinas (px)
-  $description: Sets the roundness of the border corners. Values from 0 to 45 are accepted and always apply, except when Window Corners is Square. Use the same value as your windows, for example the one from the Custom Window Corner Radius mod. Windows 11 rounds windows by 8 px, or 4 px with Slightly rounded.
-  $description:pt-PT: Define o arredondamento dos cantos do contorno. Aceita valores de 0 a 45 e aplica-se sempre, exceto quando os cantos das janelas estão em Retos. Usa o mesmo valor das tuas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
-  $description:pt-BR: Define o arredondamento dos cantos da borda. Aceita valores de 0 a 45 e vale sempre, exceto quando os cantos das janelas estão em Retos. Use o mesmo valor das suas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
-  $description:fr-FR: Définit l'arrondi des coins de la bordure. Accepte de 0 à 45 et s'applique toujours, sauf si les coins des fenêtres sont sur Carrés. Utilisez la même valeur que vos fenêtres, par exemple celle du mod Custom Window Corner Radius. Windows 11 arrondit les fenêtres de 8 px, ou 4 px en Légèrement arrondis.
-  $description:de-DE: Legt die Rundung der Rahmenecken fest. Werte von 0 bis 45 sind möglich und gelten immer, außer bei Fensterecken Eckig. Verwende denselben Wert wie bei deinen Fenstern, zum Beispiel den aus dem Mod Custom Window Corner Radius. Windows 11 rundet Fenster mit 8 px, bei Leicht abgerundet mit 4 px.
-  $description:it-IT: Definisce l'arrotondamento degli angoli del bordo. Accetta valori da 0 a 45 e vale sempre, tranne quando gli angoli delle finestre sono su Quadrati. Usa lo stesso valore delle tue finestre, ad esempio quello del mod Custom Window Corner Radius. Windows 11 arrotonda le finestre di 8 px, o 4 px con Leggermente arrotondati.
-  $description:es-ES: Define el redondeo de las esquinas del borde. Acepta valores de 0 a 45 y se aplica siempre, salvo cuando las esquinas de las ventanas están en Cuadradas. Usa el mismo valor que tus ventanas, por ejemplo el del mod Custom Window Corner Radius. Windows 11 redondea las ventanas con 8 px, o 4 px con Poco redondeadas.
-- roundScreenCorners: true
-  $name: Round Corners of Fullscreen and Maximized Windows
-  $name:pt-PT: Arredondar os cantos de janelas em ecrã inteiro e maximizadas
-  $name:pt-BR: Arredondar os cantos de janelas em tela cheia e maximizadas
-  $name:fr-FR: Arrondir les coins des fenêtres plein écran et agrandies
-  $name:de-DE: Ecken von Vollbild- und maximierten Fenstern abrunden
-  $name:it-IT: Arrotonda gli angoli delle finestre a schermo intero e ingrandite
-  $name:es-ES: Redondear las esquinas de ventanas a pantalla completa y maximizadas
-  $description: Windows cannot round a fullscreen or maximized window, so the mod covers the four corners of the active one with small black quarter-circle masks drawn on top, using the Corner Radius value (1 to 45), and the border follows them. The corners are really black pixels, so turn this off if you do not want that.
-  $description:pt-PT: O Windows não consegue arredondar uma janela em ecrã inteiro ou maximizada, por isso o mod tapa os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor do Raio dos cantos (1 a 45), e o contorno acompanha-as. Os cantos são mesmo pixels pretos; desliga se não quiseres isso.
-  $description:pt-BR: O Windows não consegue arredondar uma janela em tela cheia ou maximizada, então o mod cobre os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor do Raio dos cantos (1 a 45), e a borda as acompanha. Os cantos são pixels pretos de verdade; desligue se não quiser isso.
-  $description:fr-FR: Windows ne peut pas arrondir une fenêtre plein écran ou agrandie ; le mod recouvre donc les quatre coins de la fenêtre active avec de petits masques noirs en quart de cercle, dessinés par-dessus, avec la valeur du Rayon des coins (1 à 45), et la bordure les suit. Les coins sont de vrais pixels noirs ; désactivez l'option si vous ne le souhaitez pas.
-  $description:de-DE: Windows kann ein Vollbild- oder maximiertes Fenster nicht abrunden. Der Mod deckt daher die vier Ecken des aktiven Fensters mit kleinen schwarzen Viertelkreis-Masken ab, die oben aufliegen und den Wert von Eckenradius (1 bis 45) nutzen. Der Rahmen folgt ihnen. Die Ecken sind echte schwarze Pixel; schalte die Option aus, wenn du das nicht möchtest.
-  $description:it-IT: Windows non può arrotondare una finestra a schermo intero o ingrandita, quindi il mod copre i quattro angoli di quella attiva con piccole maschere nere a quarto di cerchio, disegnate sopra, con il valore di Raggio degli angoli (da 1 a 45), e il bordo le segue. Gli angoli sono veri pixel neri; disattiva l'opzione se non lo vuoi.
-  $description:es-ES: Windows no puede redondear una ventana a pantalla completa o maximizada, así que el mod cubre las cuatro esquinas de la activa con pequeñas máscaras negras en cuarto de círculo, dibujadas encima, con el valor de Radio de las esquinas (1 a 45), y el borde las sigue. Las esquinas son píxeles negros reales; desactiva la opción si no lo quieres.
-- festiveTheme: none
-  $name: Festive Theme
-  $name:pt-PT: Tema festivo
-  $name:pt-BR: Tema festivo
-  $name:fr-FR: Thème festif
-  $name:de-DE: Festliches Thema
-  $name:it-IT: Tema festivo
-  $name:es-ES: Tema festivo
-  $description: Adds seasonal decorations along the border of the active window, such as lights, snowflakes, sparkles, hearts or eggs, and can use matching colors. Automatic picks the holiday theme from today's date and shows nothing outside the holidays; the other automatic choice falls back to the current season (northern hemisphere).
-  $description:pt-PT: Adiciona decorações de época ao longo do contorno da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores a condizer. O automático escolhe o tema da festa pela data de hoje e não mostra nada fora das festas; a outra opção automática passa à estação do ano atual (hemisfério norte).
-  $description:pt-BR: Adiciona decorações de época ao longo da borda da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores combinando. O automático escolhe o tema da festa pela data de hoje e não mostra nada fora das festas; a outra opção automática passa à estação do ano atual (hemisfério norte).
-  $description:fr-FR: Ajoute des décorations de saison le long de la bordure de la fenêtre active (lumières, flocons, étincelles, cœurs ou œufs) et peut utiliser les couleurs assorties. Automatique choisit le thème selon la date du jour et n'affiche rien hors des périodes.
-  $description:de-DE: Fügt entlang des Rahmens des aktiven Fensters saisonale Dekoration hinzu, etwa Lichter, Schneeflocken, Funken, Herzen oder Eier, und kann passende Farben nutzen. Automatisch wählt das Thema nach dem heutigen Datum und zeigt außerhalb der Zeiträume nichts an.
-  $description:it-IT: Aggiunge decorazioni stagionali lungo il bordo della finestra attiva, come luci, fiocchi di neve, scintille, cuori o uova, e può usare colori abbinati. Automatico sceglie il tema in base alla data di oggi e non mostra nulla fuori stagione.
-  $description:es-ES: Añade decoraciones de temporada a lo largo del borde de la ventana activa, como luces, copos de nieve, destellos, corazones o huevos, y puede usar colores a juego. Automático elige el tema según la fecha de hoy y no muestra nada fuera de temporada.
-  $options:
-  - none: Off
-  - auto: Automatic (holidays by date)
-  - autoSeasons: Automatic (holidays, otherwise the season)
-  - christmas: Christmas lights
-  - snow: Snow
-  - newyear: New Year sparkles
-  - halloween: Halloween
-  - valentine: Valentine's hearts
-  - easter: Easter eggs
-  - spring: Spring blossoms
-  - summer: Summer sun
-  - autumn: Autumn leaves
-  - winter: Winter frost
-  $options:pt-PT:
-  - none: Desligado
-  - auto: Automático (festas pela data)
-  - autoSeasons: Automático (festas e, fora delas, a estação)
-  - christmas: Luzes de Natal
-  - snow: Neve
-  - newyear: Brilhos de Ano Novo
-  - halloween: Halloween
-  - valentine: Corações de São Valentim
-  - easter: Ovos de Páscoa
-  - spring: Flores da primavera
-  - summer: Sol de verão
-  - autumn: Folhas de outono
-  - winter: Gelo de inverno
-  $options:pt-BR:
-  - none: Desligado
-  - auto: Automático (festas pela data)
-  - autoSeasons: Automático (festas e, fora delas, a estação)
-  - christmas: Luzes de Natal
-  - snow: Neve
-  - newyear: Brilhos de Ano Novo
-  - halloween: Halloween
-  - valentine: Corações do Dia dos Namorados
-  - easter: Ovos de Páscoa
-  - spring: Flores da primavera
-  - summer: Sol de verão
-  - autumn: Folhas de outono
-  - winter: Gelo de inverno
-  $options:fr-FR:
-  - none: Désactivé
-  - auto: Automatique (fêtes selon la date)
-  - autoSeasons: Automatique (fêtes, sinon la saison)
-  - christmas: Lumières de Noël
-  - snow: Neige
-  - newyear: Étincelles du Nouvel An
-  - halloween: Halloween
-  - valentine: Cœurs de la Saint-Valentin
-  - easter: Œufs de Pâques
-  - spring: Fleurs de printemps
-  - summer: Soleil d'été
-  - autumn: Feuilles d'automne
-  - winter: Givre d'hiver
-  $options:de-DE:
-  - none: Aus
-  - auto: Automatisch (Feiertage nach Datum)
-  - autoSeasons: Automatisch (Feiertage, sonst Jahreszeit)
-  - christmas: Weihnachtslichter
-  - snow: Schnee
-  - newyear: Neujahrsfunken
-  - halloween: Halloween
-  - valentine: Valentinsherzen
-  - easter: Ostereier
-  - spring: Frühlingsblüten
-  - summer: Sommersonne
-  - autumn: Herbstblätter
-  - winter: Winterfrost
-  $options:it-IT:
-  - none: Disattivato
-  - auto: Automatico (feste in base alla data)
-  - autoSeasons: Automatico (feste, altrimenti la stagione)
-  - christmas: Luci di Natale
-  - snow: Neve
-  - newyear: Scintille di Capodanno
-  - halloween: Halloween
-  - valentine: Cuori di San Valentino
-  - easter: Uova di Pasqua
-  - spring: Fiori di primavera
-  - summer: Sole d'estate
-  - autumn: Foglie d'autunno
-  - winter: Brina d'inverno
-  $options:es-ES:
-  - none: Desactivado
-  - auto: Automático (fiestas por fecha)
-  - autoSeasons: Automático (fiestas y, si no, la estación)
-  - christmas: Luces de Navidad
-  - snow: Nieve
-  - newyear: Destellos de Año Nuevo
-  - halloween: Halloween
-  - valentine: Corazones de San Valentín
-  - easter: Huevos de Pascua
-  - spring: Flores de primavera
-  - summer: Sol de verano
-  - autumn: Hojas de otoño
-  - winter: Escarcha de invierno
-- festiveColors: true
-  $name: Use Theme Colors
-  $name:pt-PT: Usar as cores do tema
-  $name:pt-BR: Usar as cores do tema
-  $name:fr-FR: Utiliser les couleurs du thème
-  $name:de-DE: Themenfarben verwenden
-  $name:it-IT: Usa i colori del tema
-  $name:es-ES: Usar los colores del tema
-  $description: While a festive theme is showing, the active border uses the colors of that theme instead of your gradient.
-  $description:pt-PT: Enquanto um tema festivo estiver a aparecer, o contorno ativo usa as cores desse tema em vez do teu degradé.
-  $description:pt-BR: Enquanto um tema festivo estiver aparecendo, a borda ativa usa as cores desse tema em vez do seu gradiente.
-  $description:fr-FR: Tant qu'un thème festif est affiché, la bordure active utilise ses couleurs à la place de votre dégradé.
-  $description:de-DE: Solange ein festliches Thema angezeigt wird, nutzt der aktive Rahmen dessen Farben statt deines Verlaufs.
-  $description:it-IT: Finché è visibile un tema festivo, il bordo attivo usa i suoi colori al posto della tua sfumatura.
-  $description:es-ES: Mientras se muestra un tema festivo, el borde activo usa sus colores en lugar de tu degradado.
-- festiveDensity: 14
-  $name: Decoration Density
-  $name:pt-PT: Densidade das decorações
-  $name:pt-BR: Densidade das decorações
-  $name:fr-FR: Densité des décorations
-  $name:de-DE: Dichte der Dekoration
-  $name:it-IT: Densità delle decorazioni
-  $name:es-ES: Densidad de las decoraciones
-  $description: How many decorations appear for every 1000 px of border, from 2 to 60.
-  $description:pt-PT: Quantas decorações aparecem por cada 1000 px de contorno, de 2 a 60.
-  $description:pt-BR: Quantas decorações aparecem a cada 1000 px de borda, de 2 a 60.
-  $description:fr-FR: Nombre de décorations pour chaque tranche de 1000 px de bordure, de 2 à 60.
-  $description:de-DE: Wie viele Dekorationen pro 1000 px Rahmen erscheinen, von 2 bis 60.
-  $description:it-IT: Quante decorazioni compaiono ogni 1000 px di bordo, da 2 a 60.
-  $description:es-ES: Cuántas decoraciones aparecen por cada 1000 px de borde, de 2 a 60.
-- windowCorners: unchanged
-  $name: Window Corners (Windows 11)
-  $name:pt-PT: Cantos das janelas (Windows 11)
-  $name:pt-BR: Cantos das janelas (Windows 11)
-  $name:fr-FR: Coins des fenêtres (Windows 11)
-  $name:de-DE: Fensterecken (Windows 11)
-  $name:it-IT: Angoli delle finestre (Windows 11)
-  $name:es-ES: Esquinas de las ventanas (Windows 11)
-  $description: Also sets the corner style of the windows themselves, so no other mod is needed to round them. The border then follows the same corners. The windows are restored when the mod is turned off. Needs Windows 11.
-  $description:pt-PT: Define também o estilo dos cantos das próprias janelas, por isso não precisas de outro mod para os arredondar. O contorno acompanha esses cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11.
-  $description:pt-BR: Define também o estilo dos cantos das próprias janelas, então não precisa de outro mod para arredondá-los. A borda acompanha esses cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11.
-  $description:fr-FR: Définit aussi le style des coins des fenêtres elles-mêmes, sans autre mod pour les arrondir. La bordure suit ces coins. Les fenêtres sont rétablies lorsque le mod est désactivé. Nécessite Windows 11.
-  $description:de-DE: Legt auch den Eckenstil der Fenster selbst fest, sodass kein weiterer Mod zum Abrunden nötig ist. Der Rahmen folgt diesen Ecken. Beim Deaktivieren des Mods werden die Fenster zurückgesetzt. Erfordert Windows 11.
-  $description:it-IT: Imposta anche lo stile degli angoli delle finestre stesse, senza bisogno di un altro mod per arrotondarli. Il bordo segue questi angoli. Le finestre vengono ripristinate quando il mod è disattivato. Richiede Windows 11.
-  $description:es-ES: Define también el estilo de las esquinas de las propias ventanas, sin necesidad de otro mod para redondearlas. El borde sigue esas esquinas. Las ventanas se restauran al desactivar el mod. Requiere Windows 11.
-  $options:
-  - unchanged: Leave as is
-  - auto: Automatic (follows Corner Radius)
-  - round: Rounded
-  - small: Slightly rounded
-  - square: Square
-  $options:pt-PT:
-  - unchanged: Deixar como está
-  - auto: Automático (segue o Raio dos cantos)
-  - round: Arredondados
-  - small: Pouco arredondados
-  - square: Retos
-  $options:pt-BR:
-  - unchanged: Deixar como está
-  - auto: Automático (segue o Raio dos cantos)
-  - round: Arredondados
-  - small: Pouco arredondados
-  - square: Retos
-  $options:fr-FR:
-  - unchanged: Laisser tel quel
-  - auto: Automatique (suit le Rayon des coins)
-  - round: Arrondis
-  - small: Légèrement arrondis
-  - square: Carrés
-  $options:de-DE:
-  - unchanged: Unverändert lassen
-  - auto: Automatisch (folgt dem Eckenradius)
-  - round: Abgerundet
-  - small: Leicht abgerundet
-  - square: Eckig
-  $options:it-IT:
-  - unchanged: Lascia invariato
-  - auto: Automatico (segue il Raggio degli angoli)
-  - round: Arrotondati
-  - small: Leggermente arrotondati
-  - square: Quadrati
-  $options:es-ES:
-  - unchanged: Dejar como está
-  - auto: Automático (sigue el Radio de las esquinas)
-  - round: Redondeadas
-  - small: Poco redondeadas
-  - square: Cuadradas
-- strokeAlignment: center
-  $name: Stroke Alignment
-  $name:pt-PT: Alinhamento do contorno
-  $name:pt-BR: Alinhamento da borda
-  $options:
-  - center: Center
-  - inside: Inside
-  - outside: Outside
-  $options:pt-BR:
-  - center: Centralizado
-  - inside: Interno
-  - outside: Externo
-  $description: Choose whether the stroke is centered on, inside, or outside the window outline.
-  $description:pt-PT: Define se o contorno fica centrado, para dentro ou para fora do limite da janela.
-  $description:pt-BR: Define se a borda fica centralizada, para dentro ou para fora do limite da janela.
-  $name:fr-FR: Alignement du contour
-  $name:de-DE: Rahmenausrichtung
-  $name:it-IT: Allineamento del bordo
-  $name:es-ES: Alineación del borde
-  $description:fr-FR: Choisit si le contour est centré, à l'intérieur ou à l'extérieur du bord de la fenêtre.
-  $description:de-DE: Legt fest, ob der Rahmen zentriert, innen oder außen am Fensterrand liegt.
-  $description:it-IT: Sceglie se il bordo è centrato, all'interno o all'esterno del contorno della finestra.
-  $description:es-ES: Elige si el borde está centrado, por dentro o por fuera del contorno de la ventana.
-  $options:pt-PT:
-  - center: Centrado
-  - inside: Interior
-  - outside: Exterior
-  $options:fr-FR:
-  - center: Centré
-  - inside: Intérieur
-  - outside: Extérieur
-  $options:de-DE:
-  - center: Zentriert
-  - inside: Innen
-  - outside: Außen
-  $options:it-IT:
-  - center: Centrato
-  - inside: Interno
-  - outside: Esterno
-  $options:es-ES:
-  - center: Centrado
-  - inside: Interior
-  - outside: Exterior
-- lineStyle: solid
-  $name: Line Style
-  $name:pt-PT: Estilo da linha
-  $name:pt-BR: Estilo da linha
-  $options:
-  - solid: Solid
-  - dashed: Dashed
-  - dotted: Dotted
-  - double: Double
-  - offset: Offset Path
-  - variable: Variable Width
-  $options:pt-BR:
-  - solid: Sólida
-  - dashed: Tracejada
-  - dotted: Pontilhada
-  - double: Dupla
-  - offset: Deslocada
-  - variable: Largura variável
-  $description: Choose a solid, dashed, dotted, double, offset, or variable-width outline.
-  $description:pt-PT: Escolhe uma linha sólida, tracejada, pontilhada, dupla, deslocada ou de largura variável.
-  $description:pt-BR: Escolha uma borda sólida, tracejada, pontilhada, dupla, deslocada ou de largura variável.
-  $name:fr-FR: Style de ligne
-  $name:de-DE: Linienstil
-  $name:it-IT: Stile della linea
-  $name:es-ES: Estilo de línea
-  $description:fr-FR: Choisit un contour plein, tireté, pointillé, double, décalé ou à largeur variable.
-  $description:de-DE: Wählt eine durchgezogene, gestrichelte, gepunktete, doppelte, versetzte oder breitenvariable Linie.
-  $description:it-IT: Scegli un contorno continuo, tratteggiato, punteggiato, doppio, spostato o a larghezza variabile.
-  $description:es-ES: Elige un contorno sólido, discontinuo, punteado, doble, desplazado o de ancho variable.
-  $options:pt-PT:
-  - solid: Sólida
-  - dashed: Tracejada
-  - dotted: Pontilhada
-  - double: Dupla
-  - offset: Deslocada
-  - variable: Largura variável
-  $options:fr-FR:
-  - solid: Pleine
-  - dashed: Tiretée
-  - dotted: Pointillée
-  - double: Double
-  - offset: Décalée
-  - variable: Largeur variable
-  $options:de-DE:
-  - solid: Durchgezogen
-  - dashed: Gestrichelt
-  - dotted: Gepunktet
-  - double: Doppelt
-  - offset: Versetzt
-  - variable: Variable Breite
-  $options:it-IT:
-  - solid: Continua
-  - dashed: Tratteggiata
-  - dotted: Punteggiata
-  - double: Doppia
-  - offset: Spostata
-  - variable: Larghezza variabile
-  $options:es-ES:
-  - solid: Sólida
-  - dashed: Discontinua
-  - dotted: Punteada
-  - double: Doble
-  - offset: Desplazada
-  - variable: Ancho variable
-- animationType: rotate
-  $name: Border Animation
+- border:
+  - borderWidth: 5
+    $name: Border Width (px)
+    $name:pt-PT: Largura do contorno (px)
+    $name:pt-BR: Largura da borda (px)
+    $name:fr-FR: Largeur du contour (px)
+    $name:de-DE: Rahmenbreite (px)
+    $name:it-IT: Spessore del bordo (px)
+    $name:es-ES: Ancho del borde (px)
+    $description: Sets the thickness of the animated border.
+    $description:pt-PT: Define a espessura do contorno animado.
+    $description:pt-BR: Define a espessura da borda animada.
+    $description:fr-FR: Définit l'épaisseur de la bordure animée.
+    $description:de-DE: Legt die Stärke des animierten Rahmens fest.
+    $description:it-IT: Imposta lo spessore del bordo animato.
+    $description:es-ES: Define el grosor del borde animado.
+  - borderOffset: 0
+    $name: Border Offset (px)
+    $name:pt-PT: Deslocamento do contorno (px)
+    $name:pt-BR: Deslocamento da borda (px)
+    $name:fr-FR: Décalage du contour (px)
+    $name:de-DE: Rahmenversatz (px)
+    $name:it-IT: Scostamento del bordo (px)
+    $name:es-ES: Desplazamiento del borde (px)
+    $description: Positive values move the border outward; negative values move it inward.
+    $description:pt-PT: Valores positivos deslocam o contorno para fora; valores negativos deslocam-no para dentro.
+    $description:pt-BR: Valores positivos deslocam a borda para fora; valores negativos deslocam para dentro.
+    $description:fr-FR: Les valeurs positives déplacent la bordure vers l'extérieur ; les valeurs négatives vers l'intérieur.
+    $description:de-DE: Positive Werte verschieben den Rahmen nach außen, negative Werte nach innen.
+    $description:it-IT: I valori positivi spostano il bordo verso l'esterno, quelli negativi verso l'interno.
+    $description:es-ES: Los valores positivos desplazan el borde hacia fuera; los negativos, hacia dentro.
+  - strokeAlignment: center
+    $name: Stroke Alignment
+    $name:pt-PT: Alinhamento do contorno
+    $name:pt-BR: Alinhamento da borda
+    $options:
+    - center: Center
+    - inside: Inside
+    - outside: Outside
+    $options:pt-BR:
+    - center: Centralizado
+    - inside: Interno
+    - outside: Externo
+    $description: Choose whether the stroke is centered on, inside, or outside the window outline.
+    $description:pt-PT: Define se o contorno fica centrado, para dentro ou para fora do limite da janela.
+    $description:pt-BR: Define se a borda fica centralizada, para dentro ou para fora do limite da janela.
+    $name:fr-FR: Alignement du contour
+    $name:de-DE: Rahmenausrichtung
+    $name:it-IT: Allineamento del bordo
+    $name:es-ES: Alineación del borde
+    $description:fr-FR: Choisit si le contour est centré, à l'intérieur ou à l'extérieur du bord de la fenêtre.
+    $description:de-DE: Legt fest, ob der Rahmen zentriert, innen oder außen am Fensterrand liegt.
+    $description:it-IT: Sceglie se il bordo è centrato, all'interno o all'esterno del contorno della finestra.
+    $description:es-ES: Elige si el borde está centrado, por dentro o por fuera del contorno de la ventana.
+    $options:pt-PT:
+    - center: Centrado
+    - inside: Interior
+    - outside: Exterior
+    $options:fr-FR:
+    - center: Centré
+    - inside: Intérieur
+    - outside: Extérieur
+    $options:de-DE:
+    - center: Zentriert
+    - inside: Innen
+    - outside: Außen
+    $options:it-IT:
+    - center: Centrato
+    - inside: Interno
+    - outside: Esterno
+    $options:es-ES:
+    - center: Centrado
+    - inside: Interior
+    - outside: Exterior
+  - lineStyle: solid
+    $name: Line Style
+    $name:pt-PT: Estilo da linha
+    $name:pt-BR: Estilo da linha
+    $options:
+    - solid: Solid
+    - dashed: Dashed
+    - dotted: Dotted
+    - double: Double
+    - offset: Offset Path
+    - variable: Variable Width
+    $options:pt-BR:
+    - solid: Sólida
+    - dashed: Tracejada
+    - dotted: Pontilhada
+    - double: Dupla
+    - offset: Deslocada
+    - variable: Largura variável
+    $description: Choose a solid, dashed, dotted, double, offset, or variable-width outline.
+    $description:pt-PT: Escolhe uma linha sólida, tracejada, pontilhada, dupla, deslocada ou de largura variável.
+    $description:pt-BR: Escolha uma borda sólida, tracejada, pontilhada, dupla, deslocada ou de largura variável.
+    $name:fr-FR: Style de ligne
+    $name:de-DE: Linienstil
+    $name:it-IT: Stile della linea
+    $name:es-ES: Estilo de línea
+    $description:fr-FR: Choisit un contour plein, tireté, pointillé, double, décalé ou à largeur variable.
+    $description:de-DE: Wählt eine durchgezogene, gestrichelte, gepunktete, doppelte, versetzte oder breitenvariable Linie.
+    $description:it-IT: Scegli un contorno continuo, tratteggiato, punteggiato, doppio, spostato o a larghezza variabile.
+    $description:es-ES: Elige un contorno sólido, discontinuo, punteado, doble, desplazado o de ancho variable.
+    $options:pt-PT:
+    - solid: Sólida
+    - dashed: Tracejada
+    - dotted: Pontilhada
+    - double: Dupla
+    - offset: Deslocada
+    - variable: Largura variável
+    $options:fr-FR:
+    - solid: Pleine
+    - dashed: Tiretée
+    - dotted: Pointillée
+    - double: Double
+    - offset: Décalée
+    - variable: Largeur variable
+    $options:de-DE:
+    - solid: Durchgezogen
+    - dashed: Gestrichelt
+    - dotted: Gepunktet
+    - double: Doppelt
+    - offset: Versetzt
+    - variable: Variable Breite
+    $options:it-IT:
+    - solid: Continua
+    - dashed: Tratteggiata
+    - dotted: Punteggiata
+    - double: Doppia
+    - offset: Spostata
+    - variable: Larghezza variabile
+    $options:es-ES:
+    - solid: Sólida
+    - dashed: Discontinua
+    - dotted: Punteada
+    - double: Doble
+    - offset: Desplazada
+    - variable: Ancho variable
+  - keepInsideScreen: true
+    $name: Keep Border Inside the Screen
+    $name:pt-PT: Manter o contorno dentro do ecrã
+    $name:pt-BR: Manter a borda dentro da tela
+    $name:fr-FR: Garder la bordure à l'intérieur de l'écran
+    $name:de-DE: Rahmen innerhalb des Bildschirms halten
+    $name:it-IT: Mantieni il bordo dentro lo schermo
+    $name:es-ES: Mantener el borde dentro de la pantalla
+    $description: When a window touches the edge of the screen, the border is drawn inward instead of being cut off by the edge. Edges shared with another monitor are not affected.
+    $description:pt-PT: Quando uma janela toca no limite do ecrã, o contorno é desenhado para dentro em vez de ficar cortado pelo limite. Os limites partilhados com outro monitor não são afetados.
+    $description:pt-BR: Quando uma janela encosta na borda da tela, a borda é desenhada para dentro em vez de ficar cortada pelo limite. Os limites compartilhados com outro monitor não são afetados.
+    $description:fr-FR: Lorsqu'une fenêtre touche le bord de l'écran, la bordure est dessinée vers l'intérieur au lieu d'être coupée par le bord. Les bords partagés avec un autre écran ne sont pas concernés.
+    $description:de-DE: Berührt ein Fenster den Bildschirmrand, wird der Rahmen nach innen gezeichnet, statt abgeschnitten zu werden. Ränder zu einem weiteren Monitor sind nicht betroffen.
+    $description:it-IT: Quando una finestra tocca il bordo dello schermo, il bordo viene disegnato verso l'interno invece di essere tagliato. I lati condivisi con un altro monitor non sono interessati.
+    $description:es-ES: Cuando una ventana toca el borde de la pantalla, el borde se dibuja hacia dentro en lugar de quedar cortado. Los bordes compartidos con otro monitor no se ven afectados.
+  - glowBlur: 6
+    $name: Glow Blur
+    $name:pt-PT: Desfoque do brilho
+    $name:pt-BR: Desfoque do brilho
+    $name:fr-FR: Flou de la lueur
+    $name:de-DE: Weichzeichnung des Leuchteffekts
+    $name:it-IT: Sfocatura del bagliore
+    $name:es-ES: Desenfoque del resplandor
+    $description: Controls the softness of the glow; zero disables it.
+    $description:pt-PT: Controla a suavidade do brilho; zero desativa-o.
+    $description:pt-BR: Controla a suavidade do brilho; zero desativa o efeito.
+    $description:fr-FR: Contrôle la douceur de la lueur ; zéro la désactive.
+    $description:de-DE: Steuert die Weichheit des Leuchteffekts; null deaktiviert ihn.
+    $description:it-IT: Controlla la morbidezza del bagliore; zero lo disattiva.
+    $description:es-ES: Controla la suavidad del resplandor; cero lo desactiva.
+  - glowPulse: false
+    $name: Pulsing Glow
+    $name:pt-PT: Brilho pulsante
+    $name:pt-BR: Brilho pulsante
+    $name:fr-FR: Lueur pulsante
+    $name:de-DE: Pulsierender Leuchteffekt
+    $name:it-IT: Bagliore pulsante
+    $name:es-ES: Resplandor pulsante
+    $description: Makes the glow of the active window softly breathe. Requires Glow Blur above zero.
+    $description:pt-PT: Faz o brilho da janela ativa pulsar suavemente. Requer desfoque do brilho superior a zero.
+    $description:pt-BR: Faz o brilho da janela ativa pulsar suavemente. Requer desfoque do brilho maior que zero.
+    $description:fr-FR: Fait pulser doucement la lueur de la fenêtre active. Nécessite un flou de la lueur supérieur à zéro.
+    $description:de-DE: Lässt den Leuchteffekt des aktiven Fensters sanft pulsieren. Erfordert eine Weichzeichnung größer als null.
+    $description:it-IT: Fa pulsare dolcemente il bagliore della finestra attiva. Richiede una sfocatura del bagliore maggiore di zero.
+    $description:es-ES: Hace que el resplandor de la ventana activa pulse suavemente. Requiere un desenfoque del resplandor mayor que cero.
+  - glowPulseSpeedMs: 3000
+    $name: Pulse Period (ms)
+    $name:pt-PT: Período do pulso (ms)
+    $name:pt-BR: Período do pulso (ms)
+    $name:fr-FR: Période de pulsation (ms)
+    $name:de-DE: Pulsdauer (ms)
+    $name:it-IT: Periodo della pulsazione (ms)
+    $name:es-ES: Periodo del pulso (ms)
+    $description: Duration of one full pulse cycle.
+    $description:pt-PT: Duração de um ciclo completo de pulsação.
+    $description:pt-BR: Duração de um ciclo completo de pulsação.
+    $description:fr-FR: Durée d'un cycle de pulsation complet.
+    $description:de-DE: Dauer eines vollständigen Pulszyklus.
+    $description:it-IT: Durata di un ciclo completo di pulsazione.
+    $description:es-ES: Duración de un ciclo completo de pulsación.
+  $name: Border
+  $name:pt-PT: Contorno
+  $name:pt-BR: Borda
+  $name:fr-FR: Bordure
+  $name:de-DE: Rahmen
+  $name:it-IT: Bordo
+  $name:es-ES: Borde
+- corners:
+  - windowCorners: unchanged
+    $name: Window Corners (Windows 11)
+    $name:pt-PT: Cantos das janelas (Windows 11)
+    $name:pt-BR: Cantos das janelas (Windows 11)
+    $name:fr-FR: Coins des fenêtres (Windows 11)
+    $name:de-DE: Fensterecken (Windows 11)
+    $name:it-IT: Angoli delle finestre (Windows 11)
+    $name:es-ES: Esquinas de las ventanas (Windows 11)
+    $description: Also sets the corner style of the windows themselves, so no other mod is needed to round them. The border then follows the same corners. The windows are restored when the mod is turned off. Needs Windows 11. Windows only allows these four styles for window corners; for another radius, use a mod such as Custom Window Corner Radius and set the same value in Corner Radius.
+    $description:pt-PT: Define também o estilo dos cantos das próprias janelas, por isso não precisas de outro mod para os arredondar. O contorno acompanha esses cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11. O Windows só permite estes quatro estilos para os cantos das janelas; para outro raio, usa um mod como o Custom Window Corner Radius e define o mesmo valor em Raio dos cantos.
+    $description:pt-BR: Define também o estilo dos cantos das próprias janelas, então não precisa de outro mod para arredondá-los. A borda acompanha esses cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11. O Windows só permite estes quatro estilos para os cantos das janelas; para outro raio, use um mod como o Custom Window Corner Radius e defina o mesmo valor em Raio dos cantos.
+    $description:fr-FR: Définit aussi le style des coins des fenêtres elles-mêmes, sans autre mod pour les arrondir. La bordure suit ces coins. Les fenêtres sont rétablies lorsque le mod est désactivé. Nécessite Windows 11. Windows n'autorise que ces quatre styles pour les coins des fenêtres ; pour un autre rayon, utilisez un mod comme Custom Window Corner Radius et indiquez la même valeur dans Rayon des coins.
+    $description:de-DE: Legt auch den Eckenstil der Fenster selbst fest, sodass kein weiterer Mod zum Abrunden nötig ist. Der Rahmen folgt diesen Ecken. Beim Deaktivieren des Mods werden die Fenster zurückgesetzt. Erfordert Windows 11. Windows erlaubt für Fensterecken nur diese vier Stile; für einen anderen Radius nutze einen Mod wie Custom Window Corner Radius und trage denselben Wert bei Eckenradius ein.
+    $description:it-IT: Imposta anche lo stile degli angoli delle finestre stesse, senza bisogno di un altro mod per arrotondarli. Il bordo segue questi angoli. Le finestre vengono ripristinate quando il mod è disattivato. Richiede Windows 11. Windows consente solo questi quattro stili per gli angoli delle finestre; per un altro raggio usa un mod come Custom Window Corner Radius e imposta lo stesso valore in Raggio degli angoli.
+    $description:es-ES: Define también el estilo de las esquinas de las propias ventanas, sin necesidad de otro mod para redondearlas. El borde sigue esas esquinas. Las ventanas se restauran al desactivar el mod. Requiere Windows 11. Windows solo permite estos cuatro estilos para las esquinas de las ventanas; para otro radio, usa un mod como Custom Window Corner Radius y pon el mismo valor en Radio de las esquinas.
+    $options:
+    - unchanged: Leave as is
+    - round: Rounded
+    - small: Slightly rounded
+    - square: Square
+    $options:pt-PT:
+    - unchanged: Deixar como está
+    - round: Arredondados
+    - small: Pouco arredondados
+    - square: Retos
+    $options:pt-BR:
+    - unchanged: Deixar como está
+    - round: Arredondados
+    - small: Pouco arredondados
+    - square: Retos
+    $options:fr-FR:
+    - unchanged: Laisser tel quel
+    - round: Arrondis
+    - small: Légèrement arrondis
+    - square: Carrés
+    $options:de-DE:
+    - unchanged: Unverändert lassen
+    - round: Abgerundet
+    - small: Leicht abgerundet
+    - square: Eckig
+    $options:it-IT:
+    - unchanged: Lascia invariato
+    - round: Arrotondati
+    - small: Leggermente arrotondati
+    - square: Quadrati
+    $options:es-ES:
+    - unchanged: Dejar como está
+    - round: Redondeadas
+    - small: Poco redondeadas
+    - square: Cuadradas
+  - borderRadius: 8
+    $name: Corner Radius (px)
+    $name:pt-PT: Raio dos cantos (px)
+    $name:pt-BR: Raio dos cantos (px)
+    $name:fr-FR: Rayon des coins (px)
+    $name:de-DE: Eckenradius (px)
+    $name:it-IT: Raggio degli angoli (px)
+    $name:es-ES: Radio de las esquinas (px)
+    $description: Sets the roundness of the border corners. Values from 0 to 45 are accepted and always apply, except when Window Corners is Square. Use the same value as your windows, for example the one from the Custom Window Corner Radius mod. Windows 11 rounds windows by 8 px, or 4 px with Slightly rounded.
+    $description:pt-PT: Define o arredondamento dos cantos do contorno. Aceita valores de 0 a 45 e aplica-se sempre, exceto quando os cantos das janelas estão em Retos. Usa o mesmo valor das tuas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
+    $description:pt-BR: Define o arredondamento dos cantos da borda. Aceita valores de 0 a 45 e vale sempre, exceto quando os cantos das janelas estão em Retos. Use o mesmo valor das suas janelas, por exemplo o do mod Custom Window Corner Radius. O Windows 11 arredonda as janelas com 8 px, ou 4 px em Pouco arredondados.
+    $description:fr-FR: Définit l'arrondi des coins de la bordure. Accepte de 0 à 45 et s'applique toujours, sauf si les coins des fenêtres sont sur Carrés. Utilisez la même valeur que vos fenêtres, par exemple celle du mod Custom Window Corner Radius. Windows 11 arrondit les fenêtres de 8 px, ou 4 px en Légèrement arrondis.
+    $description:de-DE: Legt die Rundung der Rahmenecken fest. Werte von 0 bis 45 sind möglich und gelten immer, außer bei Fensterecken Eckig. Verwende denselben Wert wie bei deinen Fenstern, zum Beispiel den aus dem Mod Custom Window Corner Radius. Windows 11 rundet Fenster mit 8 px, bei Leicht abgerundet mit 4 px.
+    $description:it-IT: Definisce l'arrotondamento degli angoli del bordo. Accetta valori da 0 a 45 e vale sempre, tranne quando gli angoli delle finestre sono su Quadrati. Usa lo stesso valore delle tue finestre, ad esempio quello del mod Custom Window Corner Radius. Windows 11 arrotonda le finestre di 8 px, o 4 px con Leggermente arrotondati.
+    $description:es-ES: Define el redondeo de las esquinas del borde. Acepta valores de 0 a 45 y se aplica siempre, salvo cuando las esquinas de las ventanas están en Cuadradas. Usa el mismo valor que tus ventanas, por ejemplo el del mod Custom Window Corner Radius. Windows 11 redondea las ventanas con 8 px, o 4 px con Poco redondeadas.
+  $name: Corners
+  $name:pt-PT: Cantos
+  $name:pt-BR: Cantos
+  $name:fr-FR: Coins
+  $name:de-DE: Ecken
+  $name:it-IT: Angoli
+  $name:es-ES: Esquinas
+- fullscreen:
+  - roundScreenCorners: true
+    $name: Round Corners of Fullscreen and Maximized Windows
+    $name:pt-PT: Arredondar os cantos de janelas em ecrã inteiro e maximizadas
+    $name:pt-BR: Arredondar os cantos de janelas em tela cheia e maximizadas
+    $name:fr-FR: Arrondir les coins des fenêtres plein écran et agrandies
+    $name:de-DE: Ecken von Vollbild- und maximierten Fenstern abrunden
+    $name:it-IT: Arrotonda gli angoli delle finestre a schermo intero e ingrandite
+    $name:es-ES: Redondear las esquinas de ventanas a pantalla completa y maximizadas
+    $description: Windows cannot round a fullscreen or maximized window, so the mod covers the four corners of the active one with small black quarter-circle masks drawn on top, using the Corner Radius value (1 to 45), and the border follows them. The corners are really black pixels, so turn this off if you do not want that.
+    $description:pt-PT: O Windows não consegue arredondar uma janela em ecrã inteiro ou maximizada, por isso o mod tapa os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor do Raio dos cantos (1 a 45), e o contorno acompanha-as. Os cantos são mesmo pixels pretos; desliga se não quiseres isso.
+    $description:pt-BR: O Windows não consegue arredondar uma janela em tela cheia ou maximizada, então o mod cobre os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor do Raio dos cantos (1 a 45), e a borda as acompanha. Os cantos são pixels pretos de verdade; desligue se não quiser isso.
+    $description:fr-FR: Windows ne peut pas arrondir une fenêtre plein écran ou agrandie ; le mod recouvre donc les quatre coins de la fenêtre active avec de petits masques noirs en quart de cercle, dessinés par-dessus, avec la valeur du Rayon des coins (1 à 45), et la bordure les suit. Les coins sont de vrais pixels noirs ; désactivez l'option si vous ne le souhaitez pas.
+    $description:de-DE: Windows kann ein Vollbild- oder maximiertes Fenster nicht abrunden. Der Mod deckt daher die vier Ecken des aktiven Fensters mit kleinen schwarzen Viertelkreis-Masken ab, die oben aufliegen und den Wert von Eckenradius (1 bis 45) nutzen. Der Rahmen folgt ihnen. Die Ecken sind echte schwarze Pixel; schalte die Option aus, wenn du das nicht möchtest.
+    $description:it-IT: Windows non può arrotondare una finestra a schermo intero o ingrandita, quindi il mod copre i quattro angoli di quella attiva con piccole maschere nere a quarto di cerchio, disegnate sopra, con il valore di Raggio degli angoli (da 1 a 45), e il bordo le segue. Gli angoli sono veri pixel neri; disattiva l'opzione se non lo vuoi.
+    $description:es-ES: Windows no puede redondear una ventana a pantalla completa o maximizada, así que el mod cubre las cuatro esquinas de la activa con pequeñas máscaras negras en cuarto de círculo, dibujadas encima, con el valor de Radio de las esquinas (1 a 45), y el borde las sigue. Las esquinas son píxeles negros reales; desactiva la opción si no lo quieres.
+  - showOnMaximized: true
+    $name: Show Border on Maximized Windows
+    $name:pt-PT: Mostrar contorno em janelas maximizadas
+    $name:pt-BR: Mostrar borda em janelas maximizadas
+    $name:fr-FR: Afficher la bordure sur les fenêtres maximisées
+    $name:de-DE: Rahmen bei maximierten Fenstern anzeigen
+    $name:it-IT: Mostra il bordo sulle finestre ingrandite
+    $name:es-ES: Mostrar borde en ventanas maximizadas
+    $description: Also draws the border around maximized windows. It is drawn just inside the window, with square corners, so it is never cut off by the screen or the taskbar.
+    $description:pt-PT: Desenha também o contorno em janelas maximizadas. É desenhado logo por dentro da janela, com cantos retos, por isso nunca fica cortado pelo ecrã ou pela barra de tarefas.
+    $description:pt-BR: Desenha também a borda em janelas maximizadas. Ela é desenhada logo por dentro da janela, com cantos retos, então nunca fica cortada pela tela ou pela barra de tarefas.
+    $description:fr-FR: Dessine aussi la bordure autour des fenêtres maximisées. Elle est tracée juste à l'intérieur de la fenêtre, avec des coins carrés, et n'est donc jamais coupée par l'écran ou la barre des tâches.
+    $description:de-DE: Zeichnet den Rahmen auch bei maximierten Fenstern. Er liegt direkt innerhalb des Fensters mit eckigen Ecken und wird so nie von Bildschirm oder Taskleiste abgeschnitten.
+    $description:it-IT: Disegna il bordo anche attorno alle finestre ingrandite. Viene disegnato appena all'interno della finestra, con angoli squadrati, quindi non viene mai tagliato dallo schermo o dalla barra delle applicazioni.
+    $description:es-ES: Dibuja también el borde en las ventanas maximizadas. Se dibuja justo dentro de la ventana, con esquinas rectas, así que nunca queda cortado por la pantalla ni por la barra de tareas.
+  - skipFullscreen: false
+    $name: Skip Fullscreen Windows
+    $name:pt-PT: Ignorar janelas em ecrã inteiro
+    $name:pt-BR: Ignorar janelas em tela cheia
+    $name:fr-FR: Ignorer les fenêtres en plein écran
+    $name:de-DE: Vollbildfenster überspringen
+    $name:it-IT: Ignora le finestre a schermo intero
+    $name:es-ES: Omitir ventanas a pantalla completa
+    $description: Never draw a border around fullscreen windows such as games or videos, so they are not affected at all.
+    $description:pt-PT: Nunca desenha contorno em janelas em ecrã inteiro, como jogos ou vídeos, para que não sejam afetadas.
+    $description:pt-BR: Nunca desenha borda em janelas em tela cheia, como jogos ou vídeos, para que não sejam afetadas.
+    $description:fr-FR: Ne dessine jamais de contour autour des fenêtres en plein écran, comme les jeux ou les vidéos, pour ne pas les affecter.
+    $description:de-DE: Zeichnet nie einen Rahmen um Vollbildfenster wie Spiele oder Videos, damit diese nicht beeinflusst werden.
+    $description:it-IT: Non disegna mai un bordo attorno alle finestre a schermo intero, come giochi o video, per non influenzarle.
+    $description:es-ES: Nunca dibuja un borde alrededor de las ventanas a pantalla completa, como juegos o vídeos, para no afectarlas.
+  $name: Fullscreen and maximized windows
+  $name:pt-PT: Ecrã inteiro e janelas maximizadas
+  $name:pt-BR: Tela cheia e janelas maximizadas
+  $name:fr-FR: Plein écran et fenêtres agrandies
+  $name:de-DE: Vollbild und maximierte Fenster
+  $name:it-IT: Schermo intero e finestre ingrandite
+  $name:es-ES: Pantalla completa y ventanas maximizadas
+- colors:
+  - gradientStyle: rainbow
+    $name: Active Window Color Style
+    $name:pt-PT: Estilo de cor da janela ativa
+    $name:pt-BR: Estilo de cor da janela ativa
+    $name:fr-FR: Style de couleur de la fenêtre active
+    $name:de-DE: Farbstil für aktives Fenster
+    $name:it-IT: Stile colore della finestra attiva
+    $name:es-ES: Estilo de color de la ventana activa
+    $options:
+    - rainbow: Rainbow
+    - custom: Custom colors
+    - solid: Solid color
+    - sunset: Sunset
+    - ocean: Ocean
+    - aurora: Aurora
+    - neon: Neon
+    - fire: Fire
+    - candy: Candy
+    $options:pt-PT:
+    - rainbow: Degradé arco-íris
+    - custom: Degradé com cores personalizadas
+    - solid: Cor sólida
+    - sunset: Pôr do sol
+    - ocean: Oceano
+    - aurora: Aurora
+    - neon: Néon
+    - fire: Fogo
+    - candy: Algodão doce
+    $options:pt-BR:
+    - rainbow: Gradiente arco-íris
+    - custom: Gradiente com cores personalizadas
+    - solid: Cor sólida
+    - sunset: Pôr do sol
+    - ocean: Oceano
+    - aurora: Aurora
+    - neon: Neon
+    - fire: Fogo
+    - candy: Algodão-doce
+    $description: Choose a rainbow gradient, a ready-made color preset, your own three-color gradient, or a solid color.
+    $description:pt-PT: Escolhe um degradé arco-íris, uma predefinição de cores, um degradé com três cores personalizadas ou uma cor sólida.
+    $description:pt-BR: Escolha um gradiente arco-íris, uma predefinição de cores, um gradiente com três cores personalizadas ou uma cor sólida.
+    $options:fr-FR:
+    - rainbow: Arc-en-ciel
+    - custom: Couleurs personnalisées
+    - solid: Couleur unie
+    - sunset: Coucher de soleil
+    - ocean: Océan
+    - aurora: Aurore
+    - neon: Néon
+    - fire: Feu
+    - candy: Bonbon
+    $options:de-DE:
+    - rainbow: Regenbogen
+    - custom: Eigene Farben
+    - solid: Einfarbig
+    - sunset: Sonnenuntergang
+    - ocean: Ozean
+    - aurora: Aurora
+    - neon: Neon
+    - fire: Feuer
+    - candy: Zuckerwatte
+    $options:it-IT:
+    - rainbow: Arcobaleno
+    - custom: Colori personalizzati
+    - solid: Colore unico
+    - sunset: Tramonto
+    - ocean: Oceano
+    - aurora: Aurora
+    - neon: Neon
+    - fire: Fuoco
+    - candy: Caramella
+    $options:es-ES:
+    - rainbow: Arcoíris
+    - custom: Colores personalizados
+    - solid: Color sólido
+    - sunset: Atardecer
+    - ocean: Océano
+    - aurora: Aurora
+    - neon: Neón
+    - fire: Fuego
+    - candy: Algodón de azúcar
+    $description:fr-FR: Choisissez un dégradé arc-en-ciel, un préréglage de couleurs, votre propre dégradé à trois couleurs ou une couleur unie.
+    $description:de-DE: Wähle einen Regenbogen-Farbverlauf, eine Farbvorgabe, einen eigenen Dreifarbverlauf oder eine einfarbige Füllung.
+    $description:it-IT: Scegli una sfumatura arcobaleno, un preset di colori, una sfumatura personalizzata a tre colori o un colore unico.
+    $description:es-ES: Elige un degradado arcoíris, un preajuste de color, tu propio degradado de tres colores o un color sólido.
+  - activeSolidColor: "#ff0000"
+    $description: Color used when the active window style is set to solid color.
+    $name: Active Window Solid Color
+    $name:pt-PT: Cor sólida da janela ativa
+    $name:pt-BR: Cor sólida da janela ativa
+    $description:pt-BR: Cor usada na janela ativa quando o estilo estiver definido como cor sólida.
+    #! $format: colorRgb
+    $name:fr-FR: Couleur unie de la fenêtre active
+    $name:de-DE: Einfarbe für aktives Fenster
+    $name:it-IT: Colore unico della finestra attiva
+    $name:es-ES: Color sólido de la ventana activa
+    $description:pt-PT: Cor usada quando o estilo da janela ativa é cor sólida.
+    $description:fr-FR: Couleur utilisée lorsque le style de la fenêtre active est « couleur unie ».
+    $description:de-DE: Farbe, die verwendet wird, wenn der Stil für das aktive Fenster auf Einfarbig steht.
+    $description:it-IT: Colore usato quando lo stile della finestra attiva è impostato su colore unico.
+    $description:es-ES: Color que se usa cuando el estilo de la ventana activa es color sólido.
+  - activeColor1: "#ff0000"
+    $name: Custom Color 1
+    $name:pt-PT: Cor personalizada 1
+    $name:pt-BR: Cor personalizada 1
+    #! $format: colorRgb
+    $name:fr-FR: Couleur personnalisée 1
+    $name:de-DE: Eigene Farbe 1
+    $name:it-IT: Colore personalizzato 1
+    $name:es-ES: Color personalizado 1
+  - activeColor2: "#00ff00"
+    $name: Custom Color 2
+    $name:pt-PT: Cor personalizada 2
+    $name:pt-BR: Cor personalizada 2
+    #! $format: colorRgb
+    $name:fr-FR: Couleur personnalisée 2
+    $name:de-DE: Eigene Farbe 2
+    $name:it-IT: Colore personalizzato 2
+    $name:es-ES: Color personalizado 2
+  - activeColor3: "#0000ff"
+    $name: Custom Color 3
+    $name:pt-PT: Cor personalizada 3
+    $name:pt-BR: Cor personalizada 3
+    #! $format: colorRgb
+    $name:fr-FR: Couleur personnalisée 3
+    $name:de-DE: Eigene Farbe 3
+    $name:it-IT: Colore personalizzato 3
+    $name:es-ES: Color personalizado 3
+  - inactiveStyle: custom
+    $name: Inactive Window Color Style
+    $name:pt-PT: Estilo de cor da janela inativa
+    $name:pt-BR: Estilo de cor da janela inativa
+    $options:
+    - solid: Solid color
+    - rainbow: Rainbow gradient
+    - custom: Custom gradient
+    - sunset: Sunset
+    - ocean: Ocean
+    - aurora: Aurora
+    - neon: Neon
+    - fire: Fire
+    - candy: Candy
+    $options:pt-PT:
+    - solid: Cor sólida
+    - rainbow: Degradé arco-íris
+    - custom: Degradé personalizado
+    - sunset: Pôr do sol
+    - ocean: Oceano
+    - aurora: Aurora
+    - neon: Néon
+    - fire: Fogo
+    - candy: Algodão doce
+    $options:pt-BR:
+    - solid: Cor sólida
+    - rainbow: Gradiente arco-íris
+    - custom: Gradiente personalizado
+    - sunset: Pôr do sol
+    - ocean: Oceano
+    - aurora: Aurora
+    - neon: Neon
+    - fire: Fogo
+    - candy: Algodão-doce
+    $description: Choose a solid color, rainbow gradient, color preset, or custom three-color gradient for inactive windows.
+    $description:pt-PT: Escolhe uma cor sólida, um degradé arco-íris, uma predefinição de cores ou um degradé com três cores personalizadas para janelas inativas.
+    $description:pt-BR: Escolha uma cor sólida, um gradiente arco-íris, uma predefinição de cores ou um gradiente com três cores personalizadas para janelas inativas.
+    $options:fr-FR:
+    - solid: Couleur unie
+    - rainbow: Dégradé arc-en-ciel
+    - custom: Dégradé personnalisé
+    - sunset: Coucher de soleil
+    - ocean: Océan
+    - aurora: Aurore
+    - neon: Néon
+    - fire: Feu
+    - candy: Bonbon
+    $options:de-DE:
+    - solid: Einfarbig
+    - rainbow: Regenbogen-Farbverlauf
+    - custom: Eigener Farbverlauf
+    - sunset: Sonnenuntergang
+    - ocean: Ozean
+    - aurora: Aurora
+    - neon: Neon
+    - fire: Feuer
+    - candy: Zuckerwatte
+    $options:it-IT:
+    - solid: Colore unico
+    - rainbow: Sfumatura arcobaleno
+    - custom: Sfumatura personalizzata
+    - sunset: Tramonto
+    - ocean: Oceano
+    - aurora: Aurora
+    - neon: Neon
+    - fire: Fuoco
+    - candy: Caramella
+    $options:es-ES:
+    - solid: Color sólido
+    - rainbow: Degradado arcoíris
+    - custom: Degradado personalizado
+    - sunset: Atardecer
+    - ocean: Océano
+    - aurora: Aurora
+    - neon: Neón
+    - fire: Fuego
+    - candy: Algodón de azúcar
+    $name:fr-FR: Style de couleur de la fenêtre inactive
+    $name:de-DE: Farbstil für inaktives Fenster
+    $name:it-IT: Stile colore della finestra inattiva
+    $name:es-ES: Estilo de color de la ventana inactiva
+    $description:fr-FR: Choisissez une couleur unie, un dégradé arc-en-ciel, un préréglage ou un dégradé personnalisé à trois couleurs pour les fenêtres inactives.
+    $description:de-DE: Wähle für inaktive Fenster eine einfarbige Füllung, einen Regenbogen-Farbverlauf, eine Farbvorgabe oder einen eigenen Dreifarbverlauf.
+    $description:it-IT: Scegli un colore unico, una sfumatura arcobaleno, un preset di colori o una sfumatura personalizzata a tre colori per le finestre inattive.
+    $description:es-ES: Elige un color sólido, un degradado arcoíris, un preajuste de color o un degradado personalizado de tres colores para las ventanas inactivas.
+  - inactiveBorderColor: "#6e6e6e"
+    $description: Color used when the inactive window style is set to solid color.
+    $name: Inactive Window Solid Color
+    $name:pt-PT: Cor sólida da janela inativa
+    $name:pt-BR: Cor sólida da janela inativa
+    $description:pt-BR: Cor usada na janela inativa quando o estilo estiver definido como cor sólida.
+    #! $format: colorRgb
+    $name:fr-FR: Couleur unie de la fenêtre inactive
+    $name:de-DE: Einfarbe für inaktives Fenster
+    $name:it-IT: Colore unico della finestra inattiva
+    $name:es-ES: Color sólido de la ventana inactiva
+    $description:pt-PT: Cor usada quando o estilo da janela inativa é cor sólida.
+    $description:fr-FR: Couleur utilisée lorsque le style de la fenêtre inactive est « couleur unie ».
+    $description:de-DE: Farbe, die verwendet wird, wenn der Stil für das inaktive Fenster auf Einfarbig steht.
+    $description:it-IT: Colore usato quando lo stile della finestra inattiva è impostato su colore unico.
+    $description:es-ES: Color que se usa cuando el estilo de la ventana inactiva es color sólido.
+  - inactiveColor1: "#dedede"
+    $name: Inactive Custom Color 1
+    $name:pt-PT: Cor personalizada 1 da janela inativa
+    $name:pt-BR: Cor personalizada 1 da janela inativa
+    #! $format: colorRgb
+    $name:fr-FR: Couleur personnalisée 1 de la fenêtre inactive
+    $name:de-DE: Eigene Farbe 1 (inaktives Fenster)
+    $name:it-IT: Colore personalizzato 1 della finestra inattiva
+    $name:es-ES: Color personalizado 1 de la ventana inactiva
+  - inactiveColor2: "#7f7f7f"
+    $name: Inactive Custom Color 2
+    $name:pt-PT: Cor personalizada 2 da janela inativa
+    $name:pt-BR: Cor personalizada 2 da janela inativa
+    #! $format: colorRgb
+    $name:fr-FR: Couleur personnalisée 2 de la fenêtre inactive
+    $name:de-DE: Eigene Farbe 2 (inaktives Fenster)
+    $name:it-IT: Colore personalizzato 2 della finestra inattiva
+    $name:es-ES: Color personalizado 2 de la ventana inactiva
+  - inactiveColor3: "#222222"
+    $name: Inactive Custom Color 3
+    $name:pt-PT: Cor personalizada 3 da janela inativa
+    $name:pt-BR: Cor personalizada 3 da janela inativa
+    #! $format: colorRgb
+    $name:fr-FR: Couleur personnalisée 3 de la fenêtre inactive
+    $name:de-DE: Eigene Farbe 3 (inaktives Fenster)
+    $name:it-IT: Colore personalizzato 3 della finestra inattiva
+    $name:es-ES: Color personalizado 3 de la ventana inactiva
+  - activeOpacity: 100
+    $name: Active Border Opacity (%)
+    $name:pt-PT: Opacidade do contorno ativo (%)
+    $name:pt-BR: Opacidade da borda ativa (%)
+    $name:fr-FR: Opacité du contour actif (%)
+    $name:de-DE: Deckkraft des aktiven Rahmens (%)
+    $name:it-IT: Opacità del bordo attivo (%)
+    $name:es-ES: Opacidad del borde activo (%)
+    $description: From 0 (invisible) to 100 (fully opaque).
+    $description:pt-PT: De 0 (invisível) a 100 (totalmente opaco).
+    $description:pt-BR: De 0 (invisível) a 100 (totalmente opaco).
+    $description:fr-FR: De 0 (invisible) à 100 (totalement opaque).
+    $description:de-DE: Von 0 (unsichtbar) bis 100 (vollständig deckend).
+    $description:it-IT: Da 0 (invisibile) a 100 (completamente opaco).
+    $description:es-ES: De 0 (invisible) a 100 (totalmente opaco).
+  - inactiveOpacity: 100
+    $name: Inactive Border Opacity (%)
+    $name:pt-PT: Opacidade do contorno inativo (%)
+    $name:pt-BR: Opacidade da borda inativa (%)
+    $name:fr-FR: Opacité du contour inactif (%)
+    $name:de-DE: Deckkraft des inaktiven Rahmens (%)
+    $name:it-IT: Opacità del bordo inattivo (%)
+    $name:es-ES: Opacidad del borde inactivo (%)
+    $description: From 0 (invisible) to 100 (fully opaque).
+    $description:pt-PT: De 0 (invisível) a 100 (totalmente opaco).
+    $description:pt-BR: De 0 (invisível) a 100 (totalmente opaco).
+    $description:fr-FR: De 0 (invisible) à 100 (totalement opaque).
+    $description:de-DE: Von 0 (unsichtbar) bis 100 (vollständig deckend).
+    $description:it-IT: Da 0 (invisibile) a 100 (completamente opaco).
+    $description:es-ES: De 0 (invisible) a 100 (totalmente opaco).
+  $name: Colors and opacity
+  $name:pt-PT: Cores e opacidade
+  $name:pt-BR: Cores e opacidade
+  $name:fr-FR: Couleurs et opacité
+  $name:de-DE: Farben und Deckkraft
+  $name:it-IT: Colori e opacità
+  $name:es-ES: Colores y opacidad
+- animation:
+  - animationType: rotate
+    $name: Border Animation
+    $name:pt-PT: Animação do contorno
+    $name:pt-BR: Animação da borda
+    $name:fr-FR: Animation du contour
+    $name:de-DE: Rahmenanimation
+    $name:it-IT: Animazione del bordo
+    $name:es-ES: Animación del borde
+    $options:
+    - rotate: Rotate
+    - sweep: Sweep (swings back and forth)
+    - slide: Flow (colors slide along)
+    - breathe: Breathe (fades in and out)
+    $options:pt-PT:
+    - rotate: Rotação
+    - sweep: Balanço (vai e vem)
+    - slide: Fluxo (as cores deslizam)
+    - breathe: Respirar (esbate e reaparece)
+    $options:pt-BR:
+    - rotate: Rotação
+    - sweep: Balanço (vai e vem)
+    - slide: Fluxo (as cores deslizam)
+    - breathe: Respirar (esmaece e reaparece)
+    $options:fr-FR:
+    - rotate: Rotation
+    - sweep: Balancement (va-et-vient)
+    - slide: Flux (les couleurs glissent)
+    - breathe: Respiration (fondu entrant et sortant)
+    $options:de-DE:
+    - rotate: Rotation
+    - sweep: Pendeln (hin und her)
+    - slide: Fluss (Farben gleiten entlang)
+    - breathe: Atmen (ein- und ausblenden)
+    $options:it-IT:
+    - rotate: Rotazione
+    - sweep: Oscillazione (avanti e indietro)
+    - slide: Flusso (i colori scorrono)
+    - breathe: Respiro (dissolvenza avanti e indietro)
+    $options:es-ES:
+    - rotate: Rotación
+    - sweep: Balanceo (de ida y vuelta)
+    - slide: Flujo (los colores se deslizan)
+    - breathe: Respiración (se desvanece y reaparece)
+    $description: Chooses how the border colors move. The speed and direction settings apply to every type.
+    $description:pt-PT: Escolhe como as cores do contorno se movem. A velocidade e o sentido aplicam-se a todos os tipos.
+    $description:pt-BR: Escolhe como as cores da borda se movem. A velocidade e o sentido valem para todos os tipos.
+    $description:fr-FR: Choisit le mouvement des couleurs du contour. La vitesse et le sens s'appliquent à tous les types.
+    $description:de-DE: Legt fest, wie sich die Rahmenfarben bewegen. Geschwindigkeit und Richtung gelten für alle Typen.
+    $description:it-IT: Sceglie come si muovono i colori del bordo. Velocità e direzione valgono per tutti i tipi.
+    $description:es-ES: Elige cómo se mueven los colores del borde. La velocidad y el sentido valen para todos los tipos.
+  - dashAnimation: static
+    $name: Dash Animation
+    $name:pt-PT: Animação do tracejado
+    $name:pt-BR: Animação do tracejado
+    $name:fr-FR: Animation des tirets
+    $name:de-DE: Strichanimation
+    $name:it-IT: Animazione del tratteggio
+    $name:es-ES: Animación del trazo discontinuo
+    $options:
+    - static: Static
+    - march: March (dashes travel along the border)
+    - pulse: Pulse (spacing grows and shrinks)
+    $options:pt-PT:
+    - static: Estática
+    - march: Marcha (os traços percorrem o contorno)
+    - pulse: Pulsar (o espaço aumenta e diminui)
+    $options:pt-BR:
+    - static: Estática
+    - march: Marcha (os traços percorrem a borda)
+    - pulse: Pulsar (o espaço aumenta e diminui)
+    $options:fr-FR:
+    - static: Statique
+    - march: Défilement (les tirets parcourent le contour)
+    - pulse: Pulsation (l'espacement varie)
+    $options:de-DE:
+    - static: Statisch
+    - march: Lauf (Striche wandern am Rahmen entlang)
+    - pulse: Pulsieren (Abstand wächst und schrumpft)
+    $options:it-IT:
+    - static: Statica
+    - march: Marcia (i tratti percorrono il bordo)
+    - pulse: Pulsazione (la spaziatura cresce e cala)
+    $options:es-ES:
+    - static: Estática
+    - march: Marcha (los trazos recorren el borde)
+    - pulse: Pulso (el espacio crece y se reduce)
+    $description: Only used when the line style is dashed or dotted. Follows the animation speed and direction.
+    $description:pt-PT: Só se aplica quando o estilo da linha é tracejado ou pontilhado. Segue a velocidade e o sentido da animação.
+    $description:pt-BR: Só vale quando o estilo da linha é tracejado ou pontilhado. Segue a velocidade e o sentido da animação.
+    $description:fr-FR: Ne s'applique qu'avec un style de ligne tireté ou pointillé. Suit la vitesse et le sens de l'animation.
+    $description:de-DE: Gilt nur bei gestrichelter oder gepunkteter Linie. Folgt Geschwindigkeit und Richtung der Animation.
+    $description:it-IT: Vale solo con uno stile di linea tratteggiato o punteggiato. Segue velocità e direzione dell'animazione.
+    $description:es-ES: Solo se aplica con un estilo de línea discontinuo o punteado. Sigue la velocidad y el sentido de la animación.
+  - animationDurationMs: 20000
+    $name: Animation Duration (ms)
+    $name:pt-PT: Duração da animação (ms)
+    $name:pt-BR: Duração da animação (ms)
+    $name:fr-FR: Durée de l'animation (ms)
+    $name:de-DE: Dauer der Animation (ms)
+    $name:it-IT: Durata dell'animazione (ms)
+    $name:es-ES: Duración de la animación (ms)
+    $description: Sets the time for one complete animation cycle.
+    $description:pt-PT: Define o tempo de um ciclo completo da animação.
+    $description:pt-BR: Define o tempo de um ciclo completo da animação.
+    $description:fr-FR: Définit la durée d'un cycle complet de l'animation.
+    $description:de-DE: Legt die Dauer eines vollständigen Animationszyklus fest.
+    $description:it-IT: Imposta la durata di un ciclo completo dell'animazione.
+    $description:es-ES: Define el tiempo de un ciclo completo de la animación.
+  - fps: 60
+    $name: Frame Rate (FPS)
+    $name:pt-PT: Taxa de fotogramas (FPS)
+    $name:pt-BR: Taxa de quadros (FPS)
+    $name:fr-FR: Fréquence d'images (FPS)
+    $name:de-DE: Bildrate (FPS)
+    $name:it-IT: Frequenza dei fotogrammi (FPS)
+    $name:es-ES: Frecuencia de fotogramas (FPS)
+    $description: Sets how often the border is redrawn.
+    $description:pt-PT: Define a frequência com que o contorno é redesenhado.
+    $description:pt-BR: Define a frequência com que a borda é redesenhada.
+    $description:fr-FR: Définit la fréquence de redessin de la bordure.
+    $description:de-DE: Legt fest, wie oft der Rahmen neu gezeichnet wird.
+    $description:it-IT: Definisce la frequenza con cui il bordo viene ridisegnato.
+    $description:es-ES: Define la frecuencia con la que se vuelve a dibujar el borde.
+  - animationReverse: false
+    $name: Reverse Direction (Active Window)
+    $name:pt-PT: Inverter direção (janela ativa)
+    $name:pt-BR: Inverter direção (janela ativa)
+    $name:fr-FR: Inverser le sens (fenêtre active)
+    $name:de-DE: Richtung umkehren (aktives Fenster)
+    $name:it-IT: Inverti direzione (finestra attiva)
+    $name:es-ES: Invertir dirección (ventana activa)
+    $description: By default the gradient rotates clockwise. Turn on to make it rotate counterclockwise on the active window.
+    $description:pt-PT: Por defeito o degradé roda no sentido dos ponteiros do relógio. Ativa para rodar no sentido contrário na janela ativa.
+    $description:pt-BR: Por padrão o gradiente gira no sentido horário. Ative para girar no sentido anti-horário na janela ativa.
+    $description:fr-FR: Par défaut, le dégradé tourne dans le sens horaire. Activez pour qu'il tourne dans le sens antihoraire sur la fenêtre active.
+    $description:de-DE: Standardmäßig dreht sich der Farbverlauf im Uhrzeigersinn. Einschalten, damit er sich beim aktiven Fenster gegen den Uhrzeigersinn dreht.
+    $description:it-IT: Per impostazione predefinita la sfumatura ruota in senso orario. Attiva per farla ruotare in senso antiorario sulla finestra attiva.
+    $description:es-ES: Por defecto el degradado gira en sentido horario. Actívalo para que gire en sentido antihorario en la ventana activa.
+  - animationReverseInactive: false
+    $name: Reverse Direction (Inactive Windows)
+    $name:pt-PT: Inverter direção (janelas inativas)
+    $name:pt-BR: Inverter direção (janelas inativas)
+    $name:fr-FR: Inverser le sens (fenêtres inactives)
+    $name:de-DE: Richtung umkehren (inaktive Fenster)
+    $name:it-IT: Inverti direzione (finestre inattive)
+    $name:es-ES: Invertir dirección (ventanas inactivas)
+    $description: Same as above, for inactive windows. Only matters when inactive windows are animated.
+    $description:pt-PT: O mesmo, para as janelas inativas. Só tem efeito se as janelas inativas estiverem animadas.
+    $description:pt-BR: O mesmo, para as janelas inativas. Só tem efeito se as janelas inativas estiverem animadas.
+    $description:fr-FR: Identique, pour les fenêtres inactives. N'a d'effet que si les fenêtres inactives sont animées.
+    $description:de-DE: Dasselbe für inaktive Fenster. Wirkt nur, wenn inaktive Fenster animiert werden.
+    $description:it-IT: Lo stesso, per le finestre inattive. Ha effetto solo se le finestre inattive sono animate.
+    $description:es-ES: Lo mismo, para las ventanas inactivas. Solo importa si las ventanas inactivas están animadas.
+  - animateActive: true
+    $name: Animate Active Window
+    $name:pt-PT: Animar a janela ativa
+    $name:pt-BR: Animar a janela ativa
+    $name:fr-FR: Animer la fenêtre active
+    $name:de-DE: Aktives Fenster animieren
+    $name:it-IT: Anima la finestra attiva
+    $name:es-ES: Animar la ventana activa
+    $description: Turn off to keep the gradient of the active window still. A calmer look for working, and it uses less GPU.
+    $description:pt-PT: Desliga para manter o degradé da janela ativa parado. Um aspeto mais calmo para trabalhar, e gasta menos GPU.
+    $description:pt-BR: Desligue para manter o gradiente da janela ativa parado. Um visual mais calmo para trabalhar, e usa menos GPU.
+    $description:fr-FR: Désactivez pour garder le dégradé de la fenêtre active immobile. Un rendu plus calme pour travailler, et moins de GPU.
+    $description:de-DE: Ausschalten, damit der Farbverlauf des aktiven Fensters stillsteht. Ruhiger beim Arbeiten und schont die GPU.
+    $description:it-IT: Disattiva per tenere ferma la sfumatura della finestra attiva. Aspetto più calmo per lavorare e usa meno GPU.
+    $description:es-ES: Desactívalo para mantener quieto el degradado de la ventana activa. Un aspecto más tranquilo para trabajar y usa menos GPU.
+  - animateInactive: true
+    $name: Animate Inactive Windows
+    $name:pt-PT: Animar janelas inativas
+    $name:pt-BR: Animar janelas inativas
+    $name:fr-FR: Animer les fenêtres inactives
+    $name:de-DE: Inaktive Fenster animieren
+    $name:it-IT: Anima finestre inattive
+    $name:es-ES: Animar ventanas inactivas
+    $description: Turn off to freeze inactive borders and save GPU usage.
+    $description:pt-PT: Desativa para congelar os contornos inativos e poupar GPU.
+    $description:pt-BR: Desative para congelar as bordas inativas e economizar GPU.
+    $description:fr-FR: Désactivez pour figer les contours inactifs et économiser le GPU.
+    $description:de-DE: Ausschalten, um inaktive Rahmen einzufrieren und GPU-Last zu sparen.
+    $description:it-IT: Disattiva per bloccare i bordi inattivi e risparmiare GPU.
+    $description:es-ES: Desactívalo para congelar los bordes inactivos y ahorrar GPU.
+  - fadeIn: true
+    $name: Fade-in Effect
+    $name:pt-PT: Efeito de desvanecimento ao aparecer
+    $name:pt-BR: Efeito de surgimento gradual
+    $name:fr-FR: Effet d'apparition en fondu
+    $name:de-DE: Einblendeffekt
+    $name:it-IT: Effetto dissolvenza in entrata
+    $name:es-ES: Efecto de aparición gradual
+    $description: Borders appear smoothly when a window opens or returns.
+    $description:pt-PT: Os contornos surgem suavemente quando uma janela abre ou regressa.
+    $description:pt-BR: As bordas surgem suavemente quando uma janela abre ou volta.
+    $description:fr-FR: Les contours apparaissent en douceur à l'ouverture ou au retour d'une fenêtre.
+    $description:de-DE: Rahmen erscheinen sanft, wenn ein Fenster geöffnet wird oder zurückkehrt.
+    $description:it-IT: I bordi compaiono gradualmente all'apertura o al ritorno di una finestra.
+    $description:es-ES: Los bordes aparecen suavemente cuando una ventana se abre o vuelve.
+  $name: Border animation
   $name:pt-PT: Animação do contorno
   $name:pt-BR: Animação da borda
   $name:fr-FR: Animation du contour
   $name:de-DE: Rahmenanimation
   $name:it-IT: Animazione del bordo
   $name:es-ES: Animación del borde
-  $options:
-  - rotate: Rotate
-  - sweep: Sweep (swings back and forth)
-  - slide: Flow (colors slide along)
-  - breathe: Breathe (fades in and out)
-  $options:pt-PT:
-  - rotate: Rotação
-  - sweep: Balanço (vai e vem)
-  - slide: Fluxo (as cores deslizam)
-  - breathe: Respirar (esbate e reaparece)
-  $options:pt-BR:
-  - rotate: Rotação
-  - sweep: Balanço (vai e vem)
-  - slide: Fluxo (as cores deslizam)
-  - breathe: Respirar (esmaece e reaparece)
-  $options:fr-FR:
-  - rotate: Rotation
-  - sweep: Balancement (va-et-vient)
-  - slide: Flux (les couleurs glissent)
-  - breathe: Respiration (fondu entrant et sortant)
-  $options:de-DE:
-  - rotate: Rotation
-  - sweep: Pendeln (hin und her)
-  - slide: Fluss (Farben gleiten entlang)
-  - breathe: Atmen (ein- und ausblenden)
-  $options:it-IT:
-  - rotate: Rotazione
-  - sweep: Oscillazione (avanti e indietro)
-  - slide: Flusso (i colori scorrono)
-  - breathe: Respiro (dissolvenza avanti e indietro)
-  $options:es-ES:
-  - rotate: Rotación
-  - sweep: Balanceo (de ida y vuelta)
-  - slide: Flujo (los colores se deslizan)
-  - breathe: Respiración (se desvanece y reaparece)
-  $description: Chooses how the border colors move. The speed and direction settings apply to every type.
-  $description:pt-PT: Escolhe como as cores do contorno se movem. A velocidade e o sentido aplicam-se a todos os tipos.
-  $description:pt-BR: Escolhe como as cores da borda se movem. A velocidade e o sentido valem para todos os tipos.
-  $description:fr-FR: Choisit le mouvement des couleurs du contour. La vitesse et le sens s'appliquent à tous les types.
-  $description:de-DE: Legt fest, wie sich die Rahmenfarben bewegen. Geschwindigkeit und Richtung gelten für alle Typen.
-  $description:it-IT: Sceglie come si muovono i colori del bordo. Velocità e direzione valgono per tutti i tipi.
-  $description:es-ES: Elige cómo se mueven los colores del borde. La velocidad y el sentido valen para todos los tipos.
-- dashAnimation: static
-  $name: Dash Animation
-  $name:pt-PT: Animação do tracejado
-  $name:pt-BR: Animação do tracejado
-  $name:fr-FR: Animation des tirets
-  $name:de-DE: Strichanimation
-  $name:it-IT: Animazione del tratteggio
-  $name:es-ES: Animación del trazo discontinuo
-  $options:
-  - static: Static
-  - march: March (dashes travel along the border)
-  - pulse: Pulse (spacing grows and shrinks)
-  $options:pt-PT:
-  - static: Estática
-  - march: Marcha (os traços percorrem o contorno)
-  - pulse: Pulsar (o espaço aumenta e diminui)
-  $options:pt-BR:
-  - static: Estática
-  - march: Marcha (os traços percorrem a borda)
-  - pulse: Pulsar (o espaço aumenta e diminui)
-  $options:fr-FR:
-  - static: Statique
-  - march: Défilement (les tirets parcourent le contour)
-  - pulse: Pulsation (l'espacement varie)
-  $options:de-DE:
-  - static: Statisch
-  - march: Lauf (Striche wandern am Rahmen entlang)
-  - pulse: Pulsieren (Abstand wächst und schrumpft)
-  $options:it-IT:
-  - static: Statica
-  - march: Marcia (i tratti percorrono il bordo)
-  - pulse: Pulsazione (la spaziatura cresce e cala)
-  $options:es-ES:
-  - static: Estática
-  - march: Marcha (los trazos recorren el borde)
-  - pulse: Pulso (el espacio crece y se reduce)
-  $description: Only used when the line style is dashed or dotted. Follows the animation speed and direction.
-  $description:pt-PT: Só se aplica quando o estilo da linha é tracejado ou pontilhado. Segue a velocidade e o sentido da animação.
-  $description:pt-BR: Só vale quando o estilo da linha é tracejado ou pontilhado. Segue a velocidade e o sentido da animação.
-  $description:fr-FR: Ne s'applique qu'avec un style de ligne tireté ou pointillé. Suit la vitesse et le sens de l'animation.
-  $description:de-DE: Gilt nur bei gestrichelter oder gepunkteter Linie. Folgt Geschwindigkeit und Richtung der Animation.
-  $description:it-IT: Vale solo con uno stile di linea tratteggiato o punteggiato. Segue velocità e direzione dell'animazione.
-  $description:es-ES: Solo se aplica con un estilo de línea discontinuo o punteado. Sigue la velocidad y el sentido de la animación.
-- animationDurationMs: 20000
-  $name: Animation Duration (ms)
-  $name:pt-PT: Duração da animação (ms)
-  $name:pt-BR: Duração da animação (ms)
-  $name:fr-FR: Durée de l'animation (ms)
-  $name:de-DE: Dauer der Animation (ms)
-  $name:it-IT: Durata dell'animazione (ms)
-  $name:es-ES: Duración de la animación (ms)
-  $description: Sets the time for one complete animation cycle.
-  $description:pt-PT: Define o tempo de um ciclo completo da animação.
-  $description:pt-BR: Define o tempo de um ciclo completo da animação.
-  $description:fr-FR: Définit la durée d'un cycle complet de l'animation.
-  $description:de-DE: Legt die Dauer eines vollständigen Animationszyklus fest.
-  $description:it-IT: Imposta la durata di un ciclo completo dell'animazione.
-  $description:es-ES: Define el tiempo de un ciclo completo de la animación.
-- fps: 60
-  $name: Frame Rate (FPS)
-  $name:pt-PT: Taxa de fotogramas (FPS)
-  $name:pt-BR: Taxa de quadros (FPS)
-  $name:fr-FR: Fréquence d'images (FPS)
-  $name:de-DE: Bildrate (FPS)
-  $name:it-IT: Frequenza dei fotogrammi (FPS)
-  $name:es-ES: Frecuencia de fotogramas (FPS)
-  $description: Sets how often the border is redrawn.
-  $description:pt-PT: Define a frequência com que o contorno é redesenhado.
-  $description:pt-BR: Define a frequência com que a borda é redesenhada.
-  $description:fr-FR: Définit la fréquence de redessin de la bordure.
-  $description:de-DE: Legt fest, wie oft der Rahmen neu gezeichnet wird.
-  $description:it-IT: Definisce la frequenza con cui il bordo viene ridisegnato.
-  $description:es-ES: Define la frecuencia con la que se vuelve a dibujar el borde.
-- glowBlur: 6
-  $name: Glow Blur
-  $name:pt-PT: Desfoque do brilho
-  $name:pt-BR: Desfoque do brilho
-  $name:fr-FR: Flou de la lueur
-  $name:de-DE: Weichzeichnung des Leuchteffekts
-  $name:it-IT: Sfocatura del bagliore
-  $name:es-ES: Desenfoque del resplandor
-  $description: Controls the softness of the glow; zero disables it.
-  $description:pt-PT: Controla a suavidade do brilho; zero desativa-o.
-  $description:pt-BR: Controla a suavidade do brilho; zero desativa o efeito.
-  $description:fr-FR: Contrôle la douceur de la lueur ; zéro la désactive.
-  $description:de-DE: Steuert die Weichheit des Leuchteffekts; null deaktiviert ihn.
-  $description:it-IT: Controlla la morbidezza del bagliore; zero lo disattiva.
-  $description:es-ES: Controla la suavidad del resplandor; cero lo desactiva.
-- glowPulse: false
-  $name: Pulsing Glow
-  $name:pt-PT: Brilho pulsante
-  $name:pt-BR: Brilho pulsante
-  $name:fr-FR: Lueur pulsante
-  $name:de-DE: Pulsierender Leuchteffekt
-  $name:it-IT: Bagliore pulsante
-  $name:es-ES: Resplandor pulsante
-  $description: Makes the glow of the active window softly breathe. Requires Glow Blur above zero.
-  $description:pt-PT: Faz o brilho da janela ativa pulsar suavemente. Requer desfoque do brilho superior a zero.
-  $description:pt-BR: Faz o brilho da janela ativa pulsar suavemente. Requer desfoque do brilho maior que zero.
-  $description:fr-FR: Fait pulser doucement la lueur de la fenêtre active. Nécessite un flou de la lueur supérieur à zéro.
-  $description:de-DE: Lässt den Leuchteffekt des aktiven Fensters sanft pulsieren. Erfordert eine Weichzeichnung größer als null.
-  $description:it-IT: Fa pulsare dolcemente il bagliore della finestra attiva. Richiede una sfocatura del bagliore maggiore di zero.
-  $description:es-ES: Hace que el resplandor de la ventana activa pulse suavemente. Requiere un desenfoque del resplandor mayor que cero.
-- glowPulseSpeedMs: 3000
-  $name: Pulse Period (ms)
-  $name:pt-PT: Período do pulso (ms)
-  $name:pt-BR: Período do pulso (ms)
-  $name:fr-FR: Période de pulsation (ms)
-  $name:de-DE: Pulsdauer (ms)
-  $name:it-IT: Periodo della pulsazione (ms)
-  $name:es-ES: Periodo del pulso (ms)
-  $description: Duration of one full pulse cycle.
-  $description:pt-PT: Duração de um ciclo completo de pulsação.
-  $description:pt-BR: Duração de um ciclo completo de pulsação.
-  $description:fr-FR: Durée d'un cycle de pulsation complet.
-  $description:de-DE: Dauer eines vollständigen Pulszyklus.
-  $description:it-IT: Durata di un ciclo completo di pulsazione.
-  $description:es-ES: Duración de un ciclo completo de pulsación.
-- gradientStyle: rainbow
-  $name: Active Window Color Style
-  $name:pt-PT: Estilo de cor da janela ativa
-  $name:pt-BR: Estilo de cor da janela ativa
-  $name:fr-FR: Style de couleur de la fenêtre active
-  $name:de-DE: Farbstil für aktives Fenster
-  $name:it-IT: Stile colore della finestra attiva
-  $name:es-ES: Estilo de color de la ventana activa
-  $options:
-  - rainbow: Rainbow
-  - custom: Custom colors
-  - solid: Solid color
-  - sunset: Sunset
-  - ocean: Ocean
-  - aurora: Aurora
-  - neon: Neon
-  - fire: Fire
-  - candy: Candy
-  $options:pt-PT:
-  - rainbow: Degradé arco-íris
-  - custom: Degradé com cores personalizadas
-  - solid: Cor sólida
-  - sunset: Pôr do sol
-  - ocean: Oceano
-  - aurora: Aurora
-  - neon: Néon
-  - fire: Fogo
-  - candy: Algodão doce
-  $options:pt-BR:
-  - rainbow: Gradiente arco-íris
-  - custom: Gradiente com cores personalizadas
-  - solid: Cor sólida
-  - sunset: Pôr do sol
-  - ocean: Oceano
-  - aurora: Aurora
-  - neon: Neon
-  - fire: Fogo
-  - candy: Algodão-doce
-  $description: Choose a rainbow gradient, a ready-made color preset, your own three-color gradient, or a solid color.
-  $description:pt-PT: Escolhe um degradé arco-íris, uma predefinição de cores, um degradé com três cores personalizadas ou uma cor sólida.
-  $description:pt-BR: Escolha um gradiente arco-íris, uma predefinição de cores, um gradiente com três cores personalizadas ou uma cor sólida.
-  $options:fr-FR:
-  - rainbow: Arc-en-ciel
-  - custom: Couleurs personnalisées
-  - solid: Couleur unie
-  - sunset: Coucher de soleil
-  - ocean: Océan
-  - aurora: Aurore
-  - neon: Néon
-  - fire: Feu
-  - candy: Bonbon
-  $options:de-DE:
-  - rainbow: Regenbogen
-  - custom: Eigene Farben
-  - solid: Einfarbig
-  - sunset: Sonnenuntergang
-  - ocean: Ozean
-  - aurora: Aurora
-  - neon: Neon
-  - fire: Feuer
-  - candy: Zuckerwatte
-  $options:it-IT:
-  - rainbow: Arcobaleno
-  - custom: Colori personalizzati
-  - solid: Colore unico
-  - sunset: Tramonto
-  - ocean: Oceano
-  - aurora: Aurora
-  - neon: Neon
-  - fire: Fuoco
-  - candy: Caramella
-  $options:es-ES:
-  - rainbow: Arcoíris
-  - custom: Colores personalizados
-  - solid: Color sólido
-  - sunset: Atardecer
-  - ocean: Océano
-  - aurora: Aurora
-  - neon: Neón
-  - fire: Fuego
-  - candy: Algodón de azúcar
-  $description:fr-FR: Choisissez un dégradé arc-en-ciel, un préréglage de couleurs, votre propre dégradé à trois couleurs ou une couleur unie.
-  $description:de-DE: Wähle einen Regenbogen-Farbverlauf, eine Farbvorgabe, einen eigenen Dreifarbverlauf oder eine einfarbige Füllung.
-  $description:it-IT: Scegli una sfumatura arcobaleno, un preset di colori, una sfumatura personalizzata a tre colori o un colore unico.
-  $description:es-ES: Elige un degradado arcoíris, un preajuste de color, tu propio degradado de tres colores o un color sólido.
-- activeSolidColor: "#ff0000"
-  $description: Color used when the active window style is set to solid color.
-  $name: Active Window Solid Color
-  $name:pt-PT: Cor sólida da janela ativa
-  $name:pt-BR: Cor sólida da janela ativa
-  $description:pt-BR: Cor usada na janela ativa quando o estilo estiver definido como cor sólida.
-  #! $format: colorRgb
-  $name:fr-FR: Couleur unie de la fenêtre active
-  $name:de-DE: Einfarbe für aktives Fenster
-  $name:it-IT: Colore unico della finestra attiva
-  $name:es-ES: Color sólido de la ventana activa
-  $description:pt-PT: Cor usada quando o estilo da janela ativa é cor sólida.
-  $description:fr-FR: Couleur utilisée lorsque le style de la fenêtre active est « couleur unie ».
-  $description:de-DE: Farbe, die verwendet wird, wenn der Stil für das aktive Fenster auf Einfarbig steht.
-  $description:it-IT: Colore usato quando lo stile della finestra attiva è impostato su colore unico.
-  $description:es-ES: Color que se usa cuando el estilo de la ventana activa es color sólido.
-- activeColor1: "#ff0000"
-  $name: Custom Color 1
-  $name:pt-PT: Cor personalizada 1
-  $name:pt-BR: Cor personalizada 1
-  #! $format: colorRgb
-  $name:fr-FR: Couleur personnalisée 1
-  $name:de-DE: Eigene Farbe 1
-  $name:it-IT: Colore personalizzato 1
-  $name:es-ES: Color personalizado 1
-- activeColor2: "#00ff00"
-  $name: Custom Color 2
-  $name:pt-PT: Cor personalizada 2
-  $name:pt-BR: Cor personalizada 2
-  #! $format: colorRgb
-  $name:fr-FR: Couleur personnalisée 2
-  $name:de-DE: Eigene Farbe 2
-  $name:it-IT: Colore personalizzato 2
-  $name:es-ES: Color personalizado 2
-- activeColor3: "#0000ff"
-  $name: Custom Color 3
-  $name:pt-PT: Cor personalizada 3
-  $name:pt-BR: Cor personalizada 3
-  #! $format: colorRgb
-  $name:fr-FR: Couleur personnalisée 3
-  $name:de-DE: Eigene Farbe 3
-  $name:it-IT: Colore personalizzato 3
-  $name:es-ES: Color personalizado 3
-- inactiveStyle: custom
-  $name: Inactive Window Color Style
-  $name:pt-PT: Estilo de cor da janela inativa
-  $name:pt-BR: Estilo de cor da janela inativa
-  $options:
-  - solid: Solid color
-  - rainbow: Rainbow gradient
-  - custom: Custom gradient
-  - sunset: Sunset
-  - ocean: Ocean
-  - aurora: Aurora
-  - neon: Neon
-  - fire: Fire
-  - candy: Candy
-  $options:pt-PT:
-  - solid: Cor sólida
-  - rainbow: Degradé arco-íris
-  - custom: Degradé personalizado
-  - sunset: Pôr do sol
-  - ocean: Oceano
-  - aurora: Aurora
-  - neon: Néon
-  - fire: Fogo
-  - candy: Algodão doce
-  $options:pt-BR:
-  - solid: Cor sólida
-  - rainbow: Gradiente arco-íris
-  - custom: Gradiente personalizado
-  - sunset: Pôr do sol
-  - ocean: Oceano
-  - aurora: Aurora
-  - neon: Neon
-  - fire: Fogo
-  - candy: Algodão-doce
-  $description: Choose a solid color, rainbow gradient, color preset, or custom three-color gradient for inactive windows.
-  $description:pt-PT: Escolhe uma cor sólida, um degradé arco-íris, uma predefinição de cores ou um degradé com três cores personalizadas para janelas inativas.
-  $description:pt-BR: Escolha uma cor sólida, um gradiente arco-íris, uma predefinição de cores ou um gradiente com três cores personalizadas para janelas inativas.
-  $options:fr-FR:
-  - solid: Couleur unie
-  - rainbow: Dégradé arc-en-ciel
-  - custom: Dégradé personnalisé
-  - sunset: Coucher de soleil
-  - ocean: Océan
-  - aurora: Aurore
-  - neon: Néon
-  - fire: Feu
-  - candy: Bonbon
-  $options:de-DE:
-  - solid: Einfarbig
-  - rainbow: Regenbogen-Farbverlauf
-  - custom: Eigener Farbverlauf
-  - sunset: Sonnenuntergang
-  - ocean: Ozean
-  - aurora: Aurora
-  - neon: Neon
-  - fire: Feuer
-  - candy: Zuckerwatte
-  $options:it-IT:
-  - solid: Colore unico
-  - rainbow: Sfumatura arcobaleno
-  - custom: Sfumatura personalizzata
-  - sunset: Tramonto
-  - ocean: Oceano
-  - aurora: Aurora
-  - neon: Neon
-  - fire: Fuoco
-  - candy: Caramella
-  $options:es-ES:
-  - solid: Color sólido
-  - rainbow: Degradado arcoíris
-  - custom: Degradado personalizado
-  - sunset: Atardecer
-  - ocean: Océano
-  - aurora: Aurora
-  - neon: Neón
-  - fire: Fuego
-  - candy: Algodón de azúcar
-  $name:fr-FR: Style de couleur de la fenêtre inactive
-  $name:de-DE: Farbstil für inaktives Fenster
-  $name:it-IT: Stile colore della finestra inattiva
-  $name:es-ES: Estilo de color de la ventana inactiva
-  $description:fr-FR: Choisissez une couleur unie, un dégradé arc-en-ciel, un préréglage ou un dégradé personnalisé à trois couleurs pour les fenêtres inactives.
-  $description:de-DE: Wähle für inaktive Fenster eine einfarbige Füllung, einen Regenbogen-Farbverlauf, eine Farbvorgabe oder einen eigenen Dreifarbverlauf.
-  $description:it-IT: Scegli un colore unico, una sfumatura arcobaleno, un preset di colori o una sfumatura personalizzata a tre colori per le finestre inattive.
-  $description:es-ES: Elige un color sólido, un degradado arcoíris, un preajuste de color o un degradado personalizado de tres colores para las ventanas inactivas.
-- inactiveBorderColor: "#6e6e6e"
-  $description: Color used when the inactive window style is set to solid color.
-  $name: Inactive Window Solid Color
-  $name:pt-PT: Cor sólida da janela inativa
-  $name:pt-BR: Cor sólida da janela inativa
-  $description:pt-BR: Cor usada na janela inativa quando o estilo estiver definido como cor sólida.
-  #! $format: colorRgb
-  $name:fr-FR: Couleur unie de la fenêtre inactive
-  $name:de-DE: Einfarbe für inaktives Fenster
-  $name:it-IT: Colore unico della finestra inattiva
-  $name:es-ES: Color sólido de la ventana inactiva
-  $description:pt-PT: Cor usada quando o estilo da janela inativa é cor sólida.
-  $description:fr-FR: Couleur utilisée lorsque le style de la fenêtre inactive est « couleur unie ».
-  $description:de-DE: Farbe, die verwendet wird, wenn der Stil für das inaktive Fenster auf Einfarbig steht.
-  $description:it-IT: Colore usato quando lo stile della finestra inattiva è impostato su colore unico.
-  $description:es-ES: Color que se usa cuando el estilo de la ventana inactiva es color sólido.
-- inactiveColor1: "#dedede"
-  $name: Inactive Custom Color 1
-  $name:pt-PT: Cor personalizada 1 da janela inativa
-  $name:pt-BR: Cor personalizada 1 da janela inativa
-  #! $format: colorRgb
-  $name:fr-FR: Couleur personnalisée 1 de la fenêtre inactive
-  $name:de-DE: Eigene Farbe 1 (inaktives Fenster)
-  $name:it-IT: Colore personalizzato 1 della finestra inattiva
-  $name:es-ES: Color personalizado 1 de la ventana inactiva
-- inactiveColor2: "#7f7f7f"
-  $name: Inactive Custom Color 2
-  $name:pt-PT: Cor personalizada 2 da janela inativa
-  $name:pt-BR: Cor personalizada 2 da janela inativa
-  #! $format: colorRgb
-  $name:fr-FR: Couleur personnalisée 2 de la fenêtre inactive
-  $name:de-DE: Eigene Farbe 2 (inaktives Fenster)
-  $name:it-IT: Colore personalizzato 2 della finestra inattiva
-  $name:es-ES: Color personalizado 2 de la ventana inactiva
-- inactiveColor3: "#222222"
-  $name: Inactive Custom Color 3
-  $name:pt-PT: Cor personalizada 3 da janela inativa
-  $name:pt-BR: Cor personalizada 3 da janela inativa
-  #! $format: colorRgb
-  $name:fr-FR: Couleur personnalisée 3 de la fenêtre inactive
-  $name:de-DE: Eigene Farbe 3 (inaktives Fenster)
-  $name:it-IT: Colore personalizzato 3 della finestra inattiva
-  $name:es-ES: Color personalizado 3 de la ventana inactiva
-- activeOpacity: 100
-  $name: Active Border Opacity (%)
-  $name:pt-PT: Opacidade do contorno ativo (%)
-  $name:pt-BR: Opacidade da borda ativa (%)
-  $name:fr-FR: Opacité du contour actif (%)
-  $name:de-DE: Deckkraft des aktiven Rahmens (%)
-  $name:it-IT: Opacità del bordo attivo (%)
-  $name:es-ES: Opacidad del borde activo (%)
-  $description: From 0 (invisible) to 100 (fully opaque).
-  $description:pt-PT: De 0 (invisível) a 100 (totalmente opaco).
-  $description:pt-BR: De 0 (invisível) a 100 (totalmente opaco).
-  $description:fr-FR: De 0 (invisible) à 100 (totalement opaque).
-  $description:de-DE: Von 0 (unsichtbar) bis 100 (vollständig deckend).
-  $description:it-IT: Da 0 (invisibile) a 100 (completamente opaco).
-  $description:es-ES: De 0 (invisible) a 100 (totalmente opaco).
-- inactiveOpacity: 100
-  $name: Inactive Border Opacity (%)
-  $name:pt-PT: Opacidade do contorno inativo (%)
-  $name:pt-BR: Opacidade da borda inativa (%)
-  $name:fr-FR: Opacité du contour inactif (%)
-  $name:de-DE: Deckkraft des inaktiven Rahmens (%)
-  $name:it-IT: Opacità del bordo inattivo (%)
-  $name:es-ES: Opacidad del borde inactivo (%)
-  $description: From 0 (invisible) to 100 (fully opaque).
-  $description:pt-PT: De 0 (invisível) a 100 (totalmente opaco).
-  $description:pt-BR: De 0 (invisível) a 100 (totalmente opaco).
-  $description:fr-FR: De 0 (invisible) à 100 (totalement opaque).
-  $description:de-DE: Von 0 (unsichtbar) bis 100 (vollständig deckend).
-  $description:it-IT: Da 0 (invisibile) a 100 (completamente opaco).
-  $description:es-ES: De 0 (invisible) a 100 (totalmente opaco).
-- animationReverse: false
-  $name: Reverse Direction (Active Window)
-  $name:pt-PT: Inverter direção (janela ativa)
-  $name:pt-BR: Inverter direção (janela ativa)
-  $name:fr-FR: Inverser le sens (fenêtre active)
-  $name:de-DE: Richtung umkehren (aktives Fenster)
-  $name:it-IT: Inverti direzione (finestra attiva)
-  $name:es-ES: Invertir dirección (ventana activa)
-  $description: By default the gradient rotates clockwise. Turn on to make it rotate counterclockwise on the active window.
-  $description:pt-PT: Por defeito o degradé roda no sentido dos ponteiros do relógio. Ativa para rodar no sentido contrário na janela ativa.
-  $description:pt-BR: Por padrão o gradiente gira no sentido horário. Ative para girar no sentido anti-horário na janela ativa.
-  $description:fr-FR: Par défaut, le dégradé tourne dans le sens horaire. Activez pour qu'il tourne dans le sens antihoraire sur la fenêtre active.
-  $description:de-DE: Standardmäßig dreht sich der Farbverlauf im Uhrzeigersinn. Einschalten, damit er sich beim aktiven Fenster gegen den Uhrzeigersinn dreht.
-  $description:it-IT: Per impostazione predefinita la sfumatura ruota in senso orario. Attiva per farla ruotare in senso antiorario sulla finestra attiva.
-  $description:es-ES: Por defecto el degradado gira en sentido horario. Actívalo para que gire en sentido antihorario en la ventana activa.
-- animationReverseInactive: false
-  $name: Reverse Direction (Inactive Windows)
-  $name:pt-PT: Inverter direção (janelas inativas)
-  $name:pt-BR: Inverter direção (janelas inativas)
-  $name:fr-FR: Inverser le sens (fenêtres inactives)
-  $name:de-DE: Richtung umkehren (inaktive Fenster)
-  $name:it-IT: Inverti direzione (finestre inattive)
-  $name:es-ES: Invertir dirección (ventanas inactivas)
-  $description: Same as above, for inactive windows. Only matters when inactive windows are animated.
-  $description:pt-PT: O mesmo, para as janelas inativas. Só tem efeito se as janelas inativas estiverem animadas.
-  $description:pt-BR: O mesmo, para as janelas inativas. Só tem efeito se as janelas inativas estiverem animadas.
-  $description:fr-FR: Identique, pour les fenêtres inactives. N'a d'effet que si les fenêtres inactives sont animées.
-  $description:de-DE: Dasselbe für inaktive Fenster. Wirkt nur, wenn inaktive Fenster animiert werden.
-  $description:it-IT: Lo stesso, per le finestre inattive. Ha effetto solo se le finestre inattive sono animate.
-  $description:es-ES: Lo mismo, para las ventanas inactivas. Solo importa si las ventanas inactivas están animadas.
-- animateActive: true
-  $name: Animate Active Window
-  $name:pt-PT: Animar a janela ativa
-  $name:pt-BR: Animar a janela ativa
-  $name:fr-FR: Animer la fenêtre active
-  $name:de-DE: Aktives Fenster animieren
-  $name:it-IT: Anima la finestra attiva
-  $name:es-ES: Animar la ventana activa
-  $description: Turn off to keep the gradient of the active window still. A calmer look for working, and it uses less GPU.
-  $description:pt-PT: Desliga para manter o degradé da janela ativa parado. Um aspeto mais calmo para trabalhar, e gasta menos GPU.
-  $description:pt-BR: Desligue para manter o gradiente da janela ativa parado. Um visual mais calmo para trabalhar, e usa menos GPU.
-  $description:fr-FR: Désactivez pour garder le dégradé de la fenêtre active immobile. Un rendu plus calme pour travailler, et moins de GPU.
-  $description:de-DE: Ausschalten, damit der Farbverlauf des aktiven Fensters stillsteht. Ruhiger beim Arbeiten und schont die GPU.
-  $description:it-IT: Disattiva per tenere ferma la sfumatura della finestra attiva. Aspetto più calmo per lavorare e usa meno GPU.
-  $description:es-ES: Desactívalo para mantener quieto el degradado de la ventana activa. Un aspecto más tranquilo para trabajar y usa menos GPU.
-- animateInactive: true
-  $name: Animate Inactive Windows
-  $name:pt-PT: Animar janelas inativas
-  $name:pt-BR: Animar janelas inativas
-  $name:fr-FR: Animer les fenêtres inactives
-  $name:de-DE: Inaktive Fenster animieren
-  $name:it-IT: Anima finestre inattive
-  $name:es-ES: Animar ventanas inactivas
-  $description: Turn off to freeze inactive borders and save GPU usage.
-  $description:pt-PT: Desativa para congelar os contornos inativos e poupar GPU.
-  $description:pt-BR: Desative para congelar as bordas inativas e economizar GPU.
-  $description:fr-FR: Désactivez pour figer les contours inactifs et économiser le GPU.
-  $description:de-DE: Ausschalten, um inaktive Rahmen einzufrieren und GPU-Last zu sparen.
-  $description:it-IT: Disattiva per bloccare i bordi inattivi e risparmiare GPU.
-  $description:es-ES: Desactívalo para congelar los bordes inactivos y ahorrar GPU.
-- fadeIn: true
-  $name: Fade-in Effect
-  $name:pt-PT: Efeito de desvanecimento ao aparecer
-  $name:pt-BR: Efeito de surgimento gradual
-  $name:fr-FR: Effet d'apparition en fondu
-  $name:de-DE: Einblendeffekt
-  $name:it-IT: Effetto dissolvenza in entrata
-  $name:es-ES: Efecto de aparición gradual
-  $description: Borders appear smoothly when a window opens or returns.
-  $description:pt-PT: Os contornos surgem suavemente quando uma janela abre ou regressa.
-  $description:pt-BR: As bordas surgem suavemente quando uma janela abre ou volta.
-  $description:fr-FR: Les contours apparaissent en douceur à l'ouverture ou au retour d'une fenêtre.
-  $description:de-DE: Rahmen erscheinen sanft, wenn ein Fenster geöffnet wird oder zurückkehrt.
-  $description:it-IT: I bordi compaiono gradualmente all'apertura o al ritorno di una finestra.
-  $description:es-ES: Los bordes aparecen suavemente cuando una ventana se abre o vuelve.
-- showOnMaximized: true
-  $name: Show Border on Maximized Windows
-  $name:pt-PT: Mostrar contorno em janelas maximizadas
-  $name:pt-BR: Mostrar borda em janelas maximizadas
-  $name:fr-FR: Afficher la bordure sur les fenêtres maximisées
-  $name:de-DE: Rahmen bei maximierten Fenstern anzeigen
-  $name:it-IT: Mostra il bordo sulle finestre ingrandite
-  $name:es-ES: Mostrar borde en ventanas maximizadas
-  $description: Also draws the border around maximized windows. It is drawn just inside the window, with square corners, so it is never cut off by the screen or the taskbar.
-  $description:pt-PT: Desenha também o contorno em janelas maximizadas. É desenhado logo por dentro da janela, com cantos retos, por isso nunca fica cortado pelo ecrã ou pela barra de tarefas.
-  $description:pt-BR: Desenha também a borda em janelas maximizadas. Ela é desenhada logo por dentro da janela, com cantos retos, então nunca fica cortada pela tela ou pela barra de tarefas.
-  $description:fr-FR: Dessine aussi la bordure autour des fenêtres maximisées. Elle est tracée juste à l'intérieur de la fenêtre, avec des coins carrés, et n'est donc jamais coupée par l'écran ou la barre des tâches.
-  $description:de-DE: Zeichnet den Rahmen auch bei maximierten Fenstern. Er liegt direkt innerhalb des Fensters mit eckigen Ecken und wird so nie von Bildschirm oder Taskleiste abgeschnitten.
-  $description:it-IT: Disegna il bordo anche attorno alle finestre ingrandite. Viene disegnato appena all'interno della finestra, con angoli squadrati, quindi non viene mai tagliato dallo schermo o dalla barra delle applicazioni.
-  $description:es-ES: Dibuja también el borde en las ventanas maximizadas. Se dibuja justo dentro de la ventana, con esquinas rectas, así que nunca queda cortado por la pantalla ni por la barra de tareas.
-- keepFocusOnShell: true
-  $name: Keep Active Look While Using the Taskbar
-  $name:pt-PT: Manter o aspeto ativo ao usar a barra de tarefas
-  $name:pt-BR: Manter o visual ativo ao usar a barra de tarefas
-  $name:fr-FR: Garder l'aspect actif avec la barre des tâches
-  $name:de-DE: Aktiven Look bei Nutzung der Taskleiste beibehalten
-  $name:it-IT: Mantieni l'aspetto attivo usando la barra delle applicazioni
-  $name:es-ES: Mantener el aspecto activo al usar la barra de tareas
-  $description: When you use the taskbar, the Start menu or search, the window you were in keeps its active border instead of turning inactive. It changes only when you focus another window.
-  $description:pt-PT: Quando usas a barra de tarefas, o menu Iniciar ou a pesquisa, a janela em que estavas mantém o contorno ativo em vez de passar a inativo. Só muda quando focas outra janela.
-  $description:pt-BR: Quando você usa a barra de tarefas, o menu Iniciar ou a pesquisa, a janela em que estava mantém a borda ativa em vez de ficar inativa. Só muda quando você foca outra janela.
-  $description:fr-FR: Lorsque vous utilisez la barre des tâches, le menu Démarrer ou la recherche, la fenêtre où vous étiez garde sa bordure active au lieu de devenir inactive. Elle ne change que lorsque vous activez une autre fenêtre.
-  $description:de-DE: Nutzen Sie Taskleiste, Startmenü oder Suche, behält das zuletzt aktive Fenster seinen aktiven Rahmen, statt inaktiv zu werden. Er wechselt erst, wenn Sie ein anderes Fenster fokussieren.
-  $description:it-IT: Quando usi la barra delle applicazioni, il menu Start o la ricerca, la finestra in cui eri mantiene il bordo attivo invece di diventare inattiva. Cambia solo quando attivi un'altra finestra.
-  $description:es-ES: Cuando usas la barra de tareas, el menú Inicio o la búsqueda, la ventana en la que estabas mantiene su borde activo en lugar de pasar a inactivo. Solo cambia cuando enfocas otra ventana.
-- taskbarYield: false
-  $name: Hide Border Near an Auto-Hide Taskbar
-  $name:pt-PT: Esconder o contorno junto a uma barra de tarefas oculta
-  $name:pt-BR: Esconder a borda perto de uma barra de tarefas oculta
-  $name:fr-FR: Masquer la bordure près d'une barre des tâches masquée
-  $name:de-DE: Rahmen an einer ausgeblendeten Taskleiste verbergen
-  $name:it-IT: Nascondi il bordo vicino a una barra delle applicazioni nascosta
-  $name:es-ES: Ocultar el borde junto a una barra de tareas oculta
-  $description: When the taskbar hides automatically, the border of a window that reaches the screen edge is hidden while the cursor is in the spot that reveals the taskbar, so the taskbar can appear. Turn off to never hide the border; try it if another window manager mod makes the taskbar vanish again right after it appears.
-  $description:pt-PT: Quando a barra de tarefas se oculta automaticamente, o contorno de uma janela que chega ao limite do ecrã é escondido enquanto o rato está no ponto que faz a barra aparecer, para ela poder surgir. Desliga para nunca esconder o contorno; experimenta se outro mod de gestão de janelas fizer a barra desaparecer logo a seguir a aparecer.
-  $description:pt-BR: Quando a barra de tarefas se oculta automaticamente, a borda de uma janela que chega à beira da tela é escondida enquanto o mouse está no ponto que faz a barra aparecer, para ela poder surgir. Desligue para nunca esconder a borda; experimente se outro mod de gerenciamento de janelas fizer a barra sumir logo depois de aparecer.
-  $description:fr-FR: Lorsque la barre des tâches se masque automatiquement, la bordure d'une fenêtre qui touche le bord de l'écran est masquée tant que le curseur est à l'endroit qui fait apparaître la barre. Désactivez pour ne jamais masquer la bordure ; essayez si un autre mod de gestion de fenêtres fait disparaître la barre juste après son apparition.
-  $description:de-DE: Blendet sich die Taskleiste automatisch aus, wird der Rahmen eines Fensters am Bildschirmrand verborgen, solange der Mauszeiger an der Stelle steht, die die Taskleiste einblendet. Ausschalten, um den Rahmen nie zu verbergen; probieren Sie es, wenn ein anderer Fensterverwaltungs-Mod die Taskleiste gleich nach dem Einblenden wieder verschwinden lässt.
-  $description:it-IT: Quando la barra delle applicazioni si nasconde automaticamente, il bordo di una finestra che arriva al bordo dello schermo viene nascosto mentre il cursore è nel punto che fa apparire la barra. Disattiva per non nascondere mai il bordo; prova se un altro mod di gestione delle finestre fa sparire la barra subito dopo che appare.
-  $description:es-ES: Cuando la barra de tareas se oculta automáticamente, el borde de una ventana que llega al borde de la pantalla se oculta mientras el cursor está en el punto que muestra la barra. Desactívalo para no ocultar nunca el borde; pruébalo si otro mod de gestión de ventanas hace que la barra desaparezca justo después de aparecer.
-- showOnSystemTools: true
-  $name: Show Border on System Tools
-  $name:pt-PT: Mostrar contorno nas ferramentas do sistema
-  $name:pt-BR: Mostrar borda nas ferramentas do sistema
-  $name:fr-FR: Afficher la bordure sur les outils système
-  $name:de-DE: Rahmen bei Systemwerkzeugen anzeigen
-  $name:it-IT: Mostra il bordo sugli strumenti di sistema
-  $name:es-ES: Mostrar borde en las herramientas del sistema
-  $description: Draws the border around the on-screen keyboard, the Magnifier toolbar and Task Manager. Turn off to leave them without a border, for example because the Magnifier enlarges the borders on screen.
-  $description:pt-PT: Desenha o contorno no teclado virtual, na barra da Lupa e no Gestor de Tarefas. Desliga para os deixar sem contorno, por exemplo porque a Lupa amplia os contornos no ecrã.
-  $description:pt-BR: Desenha a borda no teclado virtual, na barra da Lupa e no Gerenciador de Tarefas. Desligue para deixá-los sem borda, por exemplo porque a Lupa amplia as bordas na tela.
-  $description:fr-FR: Dessine la bordure autour du clavier visuel, de la barre de la Loupe et du Gestionnaire des tâches. Désactivez pour les laisser sans bordure, par exemple parce que la Loupe agrandit les bordures à l'écran.
-  $description:de-DE: Zeichnet den Rahmen um die Bildschirmtastatur, die Lupen-Leiste und den Task-Manager. Ausschalten, um sie ohne Rahmen zu lassen, etwa weil die Bildschirmlupe die Rahmen vergrößert.
-  $description:it-IT: Disegna il bordo attorno alla tastiera su schermo, alla barra della Lente di ingrandimento e a Gestione attività. Disattiva per lasciarli senza bordo, ad esempio perché la Lente ingrandisce i bordi sullo schermo.
-  $description:es-ES: Dibuja el borde alrededor del teclado en pantalla, la barra de la Lupa y el Administrador de tareas. Desactívalo para dejarlos sin borde, por ejemplo porque la Lupa agranda los bordes en la pantalla.
-- skipFullscreen: false
-  $name: Skip Fullscreen Windows
-  $name:pt-PT: Ignorar janelas em ecrã inteiro
-  $name:pt-BR: Ignorar janelas em tela cheia
-  $name:fr-FR: Ignorer les fenêtres en plein écran
-  $name:de-DE: Vollbildfenster überspringen
-  $name:it-IT: Ignora le finestre a schermo intero
-  $name:es-ES: Omitir ventanas a pantalla completa
-  $description: Never draw a border around fullscreen windows such as games or videos, so they are not affected at all.
-  $description:pt-PT: Nunca desenha contorno em janelas em ecrã inteiro, como jogos ou vídeos, para que não sejam afetadas.
-  $description:pt-BR: Nunca desenha borda em janelas em tela cheia, como jogos ou vídeos, para que não sejam afetadas.
-  $description:fr-FR: Ne dessine jamais de contour autour des fenêtres en plein écran, comme les jeux ou les vidéos, pour ne pas les affecter.
-  $description:de-DE: Zeichnet nie einen Rahmen um Vollbildfenster wie Spiele oder Videos, damit diese nicht beeinflusst werden.
-  $description:it-IT: Non disegna mai un bordo attorno alle finestre a schermo intero, come giochi o video, per non influenzarle.
-  $description:es-ES: Nunca dibuja un borde alrededor de las ventanas a pantalla completa, como juegos o vídeos, para no afectarlas.
-- excludedProcesses: [seelen-ui.exe, zebar.exe, komorebi-bar.exe, keyviz.exe]
-  $name: Excluded Programs
-  $name:pt-PT: Programas excluídos
-  $name:pt-BR: Programas excluídos
-  $name:fr-FR: Programmes exclus
-  $name:de-DE: Ausgeschlossene Programme
-  $name:it-IT: Programmi esclusi
-  $name:es-ES: Programas excluidos
-  $description: Executable names, for example notepad.exe, that never receive a border. The defaults are desktop bars and overlays.
-  $description:pt-PT: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem contorno.
-  $description:pt-BR: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem borda.
-  $description:fr-FR: Noms d'exécutables, par exemple notepad.exe, qui n'ont jamais de contour.
-  $description:de-DE: Namen von ausführbaren Dateien, zum Beispiel notepad.exe, die nie einen Rahmen erhalten.
-  $description:it-IT: Nomi di eseguibili, ad esempio notepad.exe, che non ricevono mai un bordo.
-  $description:es-ES: Nombres de ejecutables, por ejemplo notepad.exe, que nunca reciben borde.
+- festive:
+  - festiveTheme: none
+    $name: Festive Theme
+    $name:pt-PT: Tema festivo
+    $name:pt-BR: Tema festivo
+    $name:fr-FR: Thème festif
+    $name:de-DE: Festliches Thema
+    $name:it-IT: Tema festivo
+    $name:es-ES: Tema festivo
+    $description: Adds seasonal decorations along the border of the active window, such as lights, snowflakes, sparkles, hearts or eggs, and can use matching colors. Automatic picks the holiday theme from today's date and shows nothing outside the holidays; the other automatic choice falls back to the current season (northern hemisphere).
+    $description:pt-PT: Adiciona decorações de época ao longo do contorno da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores a condizer. O automático escolhe o tema da festa pela data de hoje e não mostra nada fora das festas; a outra opção automática passa à estação do ano atual (hemisfério norte).
+    $description:pt-BR: Adiciona decorações de época ao longo da borda da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores combinando. O automático escolhe o tema da festa pela data de hoje e não mostra nada fora das festas; a outra opção automática passa à estação do ano atual (hemisfério norte).
+    $description:fr-FR: Ajoute des décorations de saison le long de la bordure de la fenêtre active (lumières, flocons, étincelles, cœurs ou œufs) et peut utiliser les couleurs assorties. Automatique choisit le thème selon la date du jour et n'affiche rien hors des périodes.
+    $description:de-DE: Fügt entlang des Rahmens des aktiven Fensters saisonale Dekoration hinzu, etwa Lichter, Schneeflocken, Funken, Herzen oder Eier, und kann passende Farben nutzen. Automatisch wählt das Thema nach dem heutigen Datum und zeigt außerhalb der Zeiträume nichts an.
+    $description:it-IT: Aggiunge decorazioni stagionali lungo il bordo della finestra attiva, come luci, fiocchi di neve, scintille, cuori o uova, e può usare colori abbinati. Automatico sceglie il tema in base alla data di oggi e non mostra nulla fuori stagione.
+    $description:es-ES: Añade decoraciones de temporada a lo largo del borde de la ventana activa, como luces, copos de nieve, destellos, corazones o huevos, y puede usar colores a juego. Automático elige el tema según la fecha de hoy y no muestra nada fuera de temporada.
+    $options:
+    - none: Off
+    - auto: Automatic (holidays by date)
+    - autoSeasons: Automatic (holidays, otherwise the season)
+    - christmas: Christmas lights
+    - snow: Snow
+    - newyear: New Year sparkles
+    - halloween: Halloween
+    - valentine: Valentine's hearts
+    - easter: Easter eggs
+    - spring: Spring blossoms
+    - summer: Summer sun
+    - autumn: Autumn leaves
+    - winter: Winter frost
+    $options:pt-PT:
+    - none: Desligado
+    - auto: Automático (festas pela data)
+    - autoSeasons: Automático (festas e, fora delas, a estação)
+    - christmas: Luzes de Natal
+    - snow: Neve
+    - newyear: Brilhos de Ano Novo
+    - halloween: Halloween
+    - valentine: Corações de São Valentim
+    - easter: Ovos de Páscoa
+    - spring: Flores da primavera
+    - summer: Sol de verão
+    - autumn: Folhas de outono
+    - winter: Gelo de inverno
+    $options:pt-BR:
+    - none: Desligado
+    - auto: Automático (festas pela data)
+    - autoSeasons: Automático (festas e, fora delas, a estação)
+    - christmas: Luzes de Natal
+    - snow: Neve
+    - newyear: Brilhos de Ano Novo
+    - halloween: Halloween
+    - valentine: Corações do Dia dos Namorados
+    - easter: Ovos de Páscoa
+    - spring: Flores da primavera
+    - summer: Sol de verão
+    - autumn: Folhas de outono
+    - winter: Gelo de inverno
+    $options:fr-FR:
+    - none: Désactivé
+    - auto: Automatique (fêtes selon la date)
+    - autoSeasons: Automatique (fêtes, sinon la saison)
+    - christmas: Lumières de Noël
+    - snow: Neige
+    - newyear: Étincelles du Nouvel An
+    - halloween: Halloween
+    - valentine: Cœurs de la Saint-Valentin
+    - easter: Œufs de Pâques
+    - spring: Fleurs de printemps
+    - summer: Soleil d'été
+    - autumn: Feuilles d'automne
+    - winter: Givre d'hiver
+    $options:de-DE:
+    - none: Aus
+    - auto: Automatisch (Feiertage nach Datum)
+    - autoSeasons: Automatisch (Feiertage, sonst Jahreszeit)
+    - christmas: Weihnachtslichter
+    - snow: Schnee
+    - newyear: Neujahrsfunken
+    - halloween: Halloween
+    - valentine: Valentinsherzen
+    - easter: Ostereier
+    - spring: Frühlingsblüten
+    - summer: Sommersonne
+    - autumn: Herbstblätter
+    - winter: Winterfrost
+    $options:it-IT:
+    - none: Disattivato
+    - auto: Automatico (feste in base alla data)
+    - autoSeasons: Automatico (feste, altrimenti la stagione)
+    - christmas: Luci di Natale
+    - snow: Neve
+    - newyear: Scintille di Capodanno
+    - halloween: Halloween
+    - valentine: Cuori di San Valentino
+    - easter: Uova di Pasqua
+    - spring: Fiori di primavera
+    - summer: Sole d'estate
+    - autumn: Foglie d'autunno
+    - winter: Brina d'inverno
+    $options:es-ES:
+    - none: Desactivado
+    - auto: Automático (fiestas por fecha)
+    - autoSeasons: Automático (fiestas y, si no, la estación)
+    - christmas: Luces de Navidad
+    - snow: Nieve
+    - newyear: Destellos de Año Nuevo
+    - halloween: Halloween
+    - valentine: Corazones de San Valentín
+    - easter: Huevos de Pascua
+    - spring: Flores de primavera
+    - summer: Sol de verano
+    - autumn: Hojas de otoño
+    - winter: Escarcha de invierno
+  - festiveColors: true
+    $name: Use Theme Colors
+    $name:pt-PT: Usar as cores do tema
+    $name:pt-BR: Usar as cores do tema
+    $name:fr-FR: Utiliser les couleurs du thème
+    $name:de-DE: Themenfarben verwenden
+    $name:it-IT: Usa i colori del tema
+    $name:es-ES: Usar los colores del tema
+    $description: While a festive theme is showing, the active border uses the colors of that theme instead of your gradient.
+    $description:pt-PT: Enquanto um tema festivo estiver a aparecer, o contorno ativo usa as cores desse tema em vez do teu degradé.
+    $description:pt-BR: Enquanto um tema festivo estiver aparecendo, a borda ativa usa as cores desse tema em vez do seu gradiente.
+    $description:fr-FR: Tant qu'un thème festif est affiché, la bordure active utilise ses couleurs à la place de votre dégradé.
+    $description:de-DE: Solange ein festliches Thema angezeigt wird, nutzt der aktive Rahmen dessen Farben statt deines Verlaufs.
+    $description:it-IT: Finché è visibile un tema festivo, il bordo attivo usa i suoi colori al posto della tua sfumatura.
+    $description:es-ES: Mientras se muestra un tema festivo, el borde activo usa sus colores en lugar de tu degradado.
+  - festiveDensity: 14
+    $name: Decoration Density
+    $name:pt-PT: Densidade das decorações
+    $name:pt-BR: Densidade das decorações
+    $name:fr-FR: Densité des décorations
+    $name:de-DE: Dichte der Dekoration
+    $name:it-IT: Densità delle decorazioni
+    $name:es-ES: Densidad de las decoraciones
+    $description: How many decorations appear for every 1000 px of border, from 2 to 60.
+    $description:pt-PT: Quantas decorações aparecem por cada 1000 px de contorno, de 2 a 60.
+    $description:pt-BR: Quantas decorações aparecem a cada 1000 px de borda, de 2 a 60.
+    $description:fr-FR: Nombre de décorations pour chaque tranche de 1000 px de bordure, de 2 à 60.
+    $description:de-DE: Wie viele Dekorationen pro 1000 px Rahmen erscheinen, von 2 bis 60.
+    $description:it-IT: Quante decorazioni compaiono ogni 1000 px di bordo, da 2 a 60.
+    $description:es-ES: Cuántas decoraciones aparecen por cada 1000 px de borde, de 2 a 60.
+  $name: Festive theme
+  $name:pt-PT: Tema festivo
+  $name:pt-BR: Tema festivo
+  $name:fr-FR: Thème festif
+  $name:de-DE: Festliches Thema
+  $name:it-IT: Tema festivo
+  $name:es-ES: Tema festivo
+- behavior:
+  - keepFocusOnShell: true
+    $name: Keep Active Look While Using the Taskbar
+    $name:pt-PT: Manter o aspeto ativo ao usar a barra de tarefas
+    $name:pt-BR: Manter o visual ativo ao usar a barra de tarefas
+    $name:fr-FR: Garder l'aspect actif avec la barre des tâches
+    $name:de-DE: Aktiven Look bei Nutzung der Taskleiste beibehalten
+    $name:it-IT: Mantieni l'aspetto attivo usando la barra delle applicazioni
+    $name:es-ES: Mantener el aspecto activo al usar la barra de tareas
+    $description: When you use the taskbar, the Start menu or search, the window you were in keeps its active border instead of turning inactive. It changes only when you focus another window.
+    $description:pt-PT: Quando usas a barra de tarefas, o menu Iniciar ou a pesquisa, a janela em que estavas mantém o contorno ativo em vez de passar a inativo. Só muda quando focas outra janela.
+    $description:pt-BR: Quando você usa a barra de tarefas, o menu Iniciar ou a pesquisa, a janela em que estava mantém a borda ativa em vez de ficar inativa. Só muda quando você foca outra janela.
+    $description:fr-FR: Lorsque vous utilisez la barre des tâches, le menu Démarrer ou la recherche, la fenêtre où vous étiez garde sa bordure active au lieu de devenir inactive. Elle ne change que lorsque vous activez une autre fenêtre.
+    $description:de-DE: Nutzen Sie Taskleiste, Startmenü oder Suche, behält das zuletzt aktive Fenster seinen aktiven Rahmen, statt inaktiv zu werden. Er wechselt erst, wenn Sie ein anderes Fenster fokussieren.
+    $description:it-IT: Quando usi la barra delle applicazioni, il menu Start o la ricerca, la finestra in cui eri mantiene il bordo attivo invece di diventare inattiva. Cambia solo quando attivi un'altra finestra.
+    $description:es-ES: Cuando usas la barra de tareas, el menú Inicio o la búsqueda, la ventana en la que estabas mantiene su borde activo en lugar de pasar a inactivo. Solo cambia cuando enfocas otra ventana.
+  - taskbarYield: false
+    $name: Hide Border Near an Auto-Hide Taskbar
+    $name:pt-PT: Esconder o contorno junto a uma barra de tarefas oculta
+    $name:pt-BR: Esconder a borda perto de uma barra de tarefas oculta
+    $name:fr-FR: Masquer la bordure près d'une barre des tâches masquée
+    $name:de-DE: Rahmen an einer ausgeblendeten Taskleiste verbergen
+    $name:it-IT: Nascondi il bordo vicino a una barra delle applicazioni nascosta
+    $name:es-ES: Ocultar el borde junto a una barra de tareas oculta
+    $description: When the taskbar hides automatically, the border of a window that reaches the screen edge is hidden while the cursor is in the spot that reveals the taskbar, so the taskbar can appear. Turn off to never hide the border; try it if another window manager mod makes the taskbar vanish again right after it appears.
+    $description:pt-PT: Quando a barra de tarefas se oculta automaticamente, o contorno de uma janela que chega ao limite do ecrã é escondido enquanto o rato está no ponto que faz a barra aparecer, para ela poder surgir. Desliga para nunca esconder o contorno; experimenta se outro mod de gestão de janelas fizer a barra desaparecer logo a seguir a aparecer.
+    $description:pt-BR: Quando a barra de tarefas se oculta automaticamente, a borda de uma janela que chega à beira da tela é escondida enquanto o mouse está no ponto que faz a barra aparecer, para ela poder surgir. Desligue para nunca esconder a borda; experimente se outro mod de gerenciamento de janelas fizer a barra sumir logo depois de aparecer.
+    $description:fr-FR: Lorsque la barre des tâches se masque automatiquement, la bordure d'une fenêtre qui touche le bord de l'écran est masquée tant que le curseur est à l'endroit qui fait apparaître la barre. Désactivez pour ne jamais masquer la bordure ; essayez si un autre mod de gestion de fenêtres fait disparaître la barre juste après son apparition.
+    $description:de-DE: Blendet sich die Taskleiste automatisch aus, wird der Rahmen eines Fensters am Bildschirmrand verborgen, solange der Mauszeiger an der Stelle steht, die die Taskleiste einblendet. Ausschalten, um den Rahmen nie zu verbergen; probieren Sie es, wenn ein anderer Fensterverwaltungs-Mod die Taskleiste gleich nach dem Einblenden wieder verschwinden lässt.
+    $description:it-IT: Quando la barra delle applicazioni si nasconde automaticamente, il bordo di una finestra che arriva al bordo dello schermo viene nascosto mentre il cursore è nel punto che fa apparire la barra. Disattiva per non nascondere mai il bordo; prova se un altro mod di gestione delle finestre fa sparire la barra subito dopo che appare.
+    $description:es-ES: Cuando la barra de tareas se oculta automáticamente, el borde de una ventana que llega al borde de la pantalla se oculta mientras el cursor está en el punto que muestra la barra. Desactívalo para no ocultar nunca el borde; pruébalo si otro mod de gestión de ventanas hace que la barra desaparezca justo después de aparecer.
+  - showOnSystemTools: true
+    $name: Show Border on System Tools
+    $name:pt-PT: Mostrar contorno nas ferramentas do sistema
+    $name:pt-BR: Mostrar borda nas ferramentas do sistema
+    $name:fr-FR: Afficher la bordure sur les outils système
+    $name:de-DE: Rahmen bei Systemwerkzeugen anzeigen
+    $name:it-IT: Mostra il bordo sugli strumenti di sistema
+    $name:es-ES: Mostrar borde en las herramientas del sistema
+    $description: Draws the border around the on-screen keyboard, the Magnifier toolbar and Task Manager. Turn off to leave them without a border, for example because the Magnifier enlarges the borders on screen.
+    $description:pt-PT: Desenha o contorno no teclado virtual, na barra da Lupa e no Gestor de Tarefas. Desliga para os deixar sem contorno, por exemplo porque a Lupa amplia os contornos no ecrã.
+    $description:pt-BR: Desenha a borda no teclado virtual, na barra da Lupa e no Gerenciador de Tarefas. Desligue para deixá-los sem borda, por exemplo porque a Lupa amplia as bordas na tela.
+    $description:fr-FR: Dessine la bordure autour du clavier visuel, de la barre de la Loupe et du Gestionnaire des tâches. Désactivez pour les laisser sans bordure, par exemple parce que la Loupe agrandit les bordures à l'écran.
+    $description:de-DE: Zeichnet den Rahmen um die Bildschirmtastatur, die Lupen-Leiste und den Task-Manager. Ausschalten, um sie ohne Rahmen zu lassen, etwa weil die Bildschirmlupe die Rahmen vergrößert.
+    $description:it-IT: Disegna il bordo attorno alla tastiera su schermo, alla barra della Lente di ingrandimento e a Gestione attività. Disattiva per lasciarli senza bordo, ad esempio perché la Lente ingrandisce i bordi sullo schermo.
+    $description:es-ES: Dibuja el borde alrededor del teclado en pantalla, la barra de la Lupa y el Administrador de tareas. Desactívalo para dejarlos sin borde, por ejemplo porque la Lupa agranda los bordes en la pantalla.
+  - excludedProcesses: [seelen-ui.exe, zebar.exe, komorebi-bar.exe, keyviz.exe]
+    $name: Excluded Programs
+    $name:pt-PT: Programas excluídos
+    $name:pt-BR: Programas excluídos
+    $name:fr-FR: Programmes exclus
+    $name:de-DE: Ausgeschlossene Programme
+    $name:it-IT: Programmi esclusi
+    $name:es-ES: Programas excluidos
+    $description: Executable names, for example notepad.exe, that never receive a border. The defaults are desktop bars and overlays.
+    $description:pt-PT: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem contorno.
+    $description:pt-BR: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem borda.
+    $description:fr-FR: Noms d'exécutables, par exemple notepad.exe, qui n'ont jamais de contour.
+    $description:de-DE: Namen von ausführbaren Dateien, zum Beispiel notepad.exe, die nie einen Rahmen erhalten.
+    $description:it-IT: Nomi di eseguibili, ad esempio notepad.exe, che non ricevono mai un bordo.
+    $description:es-ES: Nombres de ejecutables, por ejemplo notepad.exe, que nunca reciben borde.
+  $name: Behavior and exclusions
+  $name:pt-PT: Comportamento e exclusões
+  $name:pt-BR: Comportamento e exclusões
+  $name:fr-FR: Comportement et exclusions
+  $name:de-DE: Verhalten und Ausnahmen
+  $name:it-IT: Comportamento ed esclusioni
+  $name:es-ES: Comportamiento y exclusiones
 */
 // ==/WindhawkModSettings==
 
@@ -1052,7 +1101,7 @@ its edge, an option shows the border on maximized windows, the
 mod can round (or square) the corners of the windows themselves on Windows 11,
 the active border can be kept still for a calmer look, and the auto-hide taskbar
 now also appears under almost-maximized windows.
-New in 2.22: fullscreen and maximized windows get rounded corners (small masks drawn on top, with the Corner Radius value), and festive themes decorate the border with Christmas lights, snow, New Year sparkles, Halloween, hearts, Easter eggs or the four seasons, chosen by hand or by date. Window Corners also has an automatic mode that picks the closest Windows style to the Corner Radius.
+New in 2.22: fullscreen and maximized windows get rounded corners (small masks drawn on top, with the Corner Radius value), and festive themes decorate the border with Christmas lights, snow, New Year sparkles, Halloween, hearts, Easter eggs or the four seasons, chosen by hand or by date.
 
 ## Português
 
@@ -1072,7 +1121,7 @@ sobreposições do ambiente de trabalho.
 Inclui ainda predefinições de cor (Pôr do sol, Oceano, Aurora, Néon, Fogo e
 Algodão doce), brilho pulsante, opacidade, efeito de desvanecimento, animação
 inversível e lista de programas excluídos.
-Novo na 2.22: as janelas em ecrã inteiro e maximizadas ganham cantos arredondados (pequenas máscaras desenhadas por cima, com o valor do Raio dos cantos) e os temas festivos decoram o contorno com luzes de Natal, neve, brilhos de Ano Novo, Halloween, corações ou ovos de Páscoa ou as quatro estações, à escolha ou pela data. Os cantos das janelas têm ainda um modo automático que escolhe o estilo do Windows mais próximo do Raio dos cantos.
+Novo na 2.22: as janelas em ecrã inteiro e maximizadas ganham cantos arredondados (pequenas máscaras desenhadas por cima, com o valor do Raio dos cantos) e os temas festivos decoram o contorno com luzes de Natal, neve, brilhos de Ano Novo, Halloween, corações ou ovos de Páscoa ou as quatro estações, à escolha ou pela data.
 
 ## Português (Brasil)
 
@@ -1216,7 +1265,7 @@ struct {
     bool animateActive;
     bool animateInactive;
     bool keepInsideScreen;
-    int windowCorners;  // 0 unchanged, 1 round, 2 small, 3 square, 4 automatic
+    int windowCorners;  // 0 unchanged, 1 round, 2 small, 3 square
     bool fadeIn;
     bool skipFullscreen;
     bool showOnMaximized;
@@ -1953,11 +2002,6 @@ void ApplyWindowCorners(OverlayWindow& overlay) {
     }
     // DWMWCP_ROUND = 2, DWMWCP_DONOTROUND = 1, DWMWCP_ROUNDSMALL = 3
     int preference = g_settings.windowCorners == 1 ? 2 : g_settings.windowCorners == 2 ? 3 : 1;
-    if (g_settings.windowCorners == 4) {
-        // Automatic: the closest of the styles Windows offers to the Corner
-        // Radius (0 square, up to 6 small, more than that round).
-        preference = g_settings.borderRadius <= 0 ? 1 : g_settings.borderRadius <= 6 ? 3 : 2;
-    }
     if (SUCCEEDED(DwmSetWindowAttribute(overlay.targetWnd, DWMWA_WINDOW_CORNER_PREFERENCE,
                                         &preference, sizeof(preference)))) {
         overlay.cornersApplied = true;
@@ -3605,63 +3649,66 @@ DWORD WINAPI OverlayThreadProc(LPVOID) {
 
 void LoadSettings() {
     g_settingsGeneration++;
-    g_settings.borderWidth = Wh_GetIntSetting(L"borderWidth");
-    g_settings.borderOffset = Wh_GetIntSetting(L"borderOffset");
-    g_settings.borderRadius = std::clamp((int)Wh_GetIntSetting(L"borderRadius"), 0, 45);
-    g_settings.strokeAlignment = GetStringSetting(L"strokeAlignment");
-    g_settings.lineStyle = GetStringSetting(L"lineStyle");
-    g_settings.animationType = GetStringSetting(L"animationType");
-    g_settings.dashAnimation = GetStringSetting(L"dashAnimation");
-    g_settings.animationDurationMs = Wh_GetIntSetting(L"animationDurationMs");
-    g_settings.fps = Wh_GetIntSetting(L"fps");
-    g_settings.glowBlur = (float)Wh_GetIntSetting(L"glowBlur");
-    g_settings.gradientStyle = GetStringSetting(L"gradientStyle");
+    g_settings.borderWidth = Wh_GetIntSetting(L"border.borderWidth");
+    g_settings.borderOffset = Wh_GetIntSetting(L"border.borderOffset");
+    g_settings.borderRadius = std::clamp((int)Wh_GetIntSetting(L"corners.borderRadius"), 0, 45);
+    g_settings.strokeAlignment = GetStringSetting(L"border.strokeAlignment");
+    g_settings.lineStyle = GetStringSetting(L"border.lineStyle");
+    g_settings.animationType = GetStringSetting(L"animation.animationType");
+    g_settings.dashAnimation = GetStringSetting(L"animation.dashAnimation");
+    g_settings.animationDurationMs = Wh_GetIntSetting(L"animation.animationDurationMs");
+    g_settings.fps = Wh_GetIntSetting(L"animation.fps");
+    g_settings.glowBlur = (float)Wh_GetIntSetting(L"border.glowBlur");
+    g_settings.gradientStyle = GetStringSetting(L"colors.gradientStyle");
     g_settings.baseGradientStyle = g_settings.gradientStyle;
     g_settings.activeSolidColor =
-        ParseHexColor(GetStringSetting(L"activeSolidColor").c_str(), 0xff0000);
-    g_settings.activeColor1 = ParseHexColor(GetStringSetting(L"activeColor1").c_str(), 0xff0000);
-    g_settings.activeColor2 = ParseHexColor(GetStringSetting(L"activeColor2").c_str(), 0x00ff00);
-    g_settings.activeColor3 = ParseHexColor(GetStringSetting(L"activeColor3").c_str(), 0x0000ff);
-    g_settings.inactiveStyle = GetStringSetting(L"inactiveStyle");
+        ParseHexColor(GetStringSetting(L"colors.activeSolidColor").c_str(), 0xff0000);
+    g_settings.activeColor1 =
+        ParseHexColor(GetStringSetting(L"colors.activeColor1").c_str(), 0xff0000);
+    g_settings.activeColor2 =
+        ParseHexColor(GetStringSetting(L"colors.activeColor2").c_str(), 0x00ff00);
+    g_settings.activeColor3 =
+        ParseHexColor(GetStringSetting(L"colors.activeColor3").c_str(), 0x0000ff);
+    g_settings.inactiveStyle = GetStringSetting(L"colors.inactiveStyle");
     g_settings.inactiveBorderColor =
-        ParseHexColor(GetStringSetting(L"inactiveBorderColor").c_str(), 0x6e6e6e);
+        ParseHexColor(GetStringSetting(L"colors.inactiveBorderColor").c_str(), 0x6e6e6e);
     g_settings.inactiveColor1 =
-        ParseHexColor(GetStringSetting(L"inactiveColor1").c_str(), 0xdedede);
+        ParseHexColor(GetStringSetting(L"colors.inactiveColor1").c_str(), 0xdedede);
     g_settings.inactiveColor2 =
-        ParseHexColor(GetStringSetting(L"inactiveColor2").c_str(), 0x7f7f7f);
+        ParseHexColor(GetStringSetting(L"colors.inactiveColor2").c_str(), 0x7f7f7f);
     g_settings.inactiveColor3 =
-        ParseHexColor(GetStringSetting(L"inactiveColor3").c_str(), 0x222222);
-    g_settings.glowPulse = Wh_GetIntSetting(L"glowPulse") != 0;
-    g_settings.glowPulseSpeedMs = Wh_GetIntSetting(L"glowPulseSpeedMs");
-    g_settings.activeOpacity = Wh_GetIntSetting(L"activeOpacity");
-    g_settings.inactiveOpacity = Wh_GetIntSetting(L"inactiveOpacity");
-    g_settings.animationReverse = Wh_GetIntSetting(L"animationReverse") != 0;
-    g_settings.animationReverseInactive = Wh_GetIntSetting(L"animationReverseInactive") != 0;
-    g_settings.animateActive = Wh_GetIntSetting(L"animateActive") != 0;
-    g_settings.animateInactive = Wh_GetIntSetting(L"animateInactive") != 0;
-    g_settings.keepInsideScreen = Wh_GetIntSetting(L"keepInsideScreen") != 0;
+        ParseHexColor(GetStringSetting(L"colors.inactiveColor3").c_str(), 0x222222);
+    g_settings.glowPulse = Wh_GetIntSetting(L"border.glowPulse") != 0;
+    g_settings.glowPulseSpeedMs = Wh_GetIntSetting(L"border.glowPulseSpeedMs");
+    g_settings.activeOpacity = Wh_GetIntSetting(L"colors.activeOpacity");
+    g_settings.inactiveOpacity = Wh_GetIntSetting(L"colors.inactiveOpacity");
+    g_settings.animationReverse = Wh_GetIntSetting(L"animation.animationReverse") != 0;
+    g_settings.animationReverseInactive =
+        Wh_GetIntSetting(L"animation.animationReverseInactive") != 0;
+    g_settings.animateActive = Wh_GetIntSetting(L"animation.animateActive") != 0;
+    g_settings.animateInactive = Wh_GetIntSetting(L"animation.animateInactive") != 0;
+    g_settings.keepInsideScreen = Wh_GetIntSetting(L"border.keepInsideScreen") != 0;
     {
-        std::wstring corners = GetStringSetting(L"windowCorners");
+        std::wstring corners = GetStringSetting(L"corners.windowCorners");
         g_settings.windowCorners = corners == L"round"    ? 1
                                    : corners == L"small"  ? 2
                                    : corners == L"square" ? 3
-                                   : corners == L"auto"   ? 4
                                                           : 0;
     }
-    g_settings.fadeIn = Wh_GetIntSetting(L"fadeIn") != 0;
-    g_settings.skipFullscreen = Wh_GetIntSetting(L"skipFullscreen") != 0;
-    g_settings.showOnMaximized = Wh_GetIntSetting(L"showOnMaximized") != 0;
-    g_settings.keepFocusOnShell = Wh_GetIntSetting(L"keepFocusOnShell") != 0;
-    g_settings.taskbarYield = Wh_GetIntSetting(L"taskbarYield") != 0;
-    g_settings.showOnSystemTools = Wh_GetIntSetting(L"showOnSystemTools") != 0;
-    g_settings.roundScreenCorners = Wh_GetIntSetting(L"roundScreenCorners") != 0;
-    g_settings.festiveSetting = GetStringSetting(L"festiveTheme");
-    g_settings.festiveColors = Wh_GetIntSetting(L"festiveColors") != 0;
-    g_settings.festiveDensity = std::clamp((int)Wh_GetIntSetting(L"festiveDensity"), 2, 60);
+    g_settings.fadeIn = Wh_GetIntSetting(L"animation.fadeIn") != 0;
+    g_settings.skipFullscreen = Wh_GetIntSetting(L"fullscreen.skipFullscreen") != 0;
+    g_settings.showOnMaximized = Wh_GetIntSetting(L"fullscreen.showOnMaximized") != 0;
+    g_settings.keepFocusOnShell = Wh_GetIntSetting(L"behavior.keepFocusOnShell") != 0;
+    g_settings.taskbarYield = Wh_GetIntSetting(L"behavior.taskbarYield") != 0;
+    g_settings.showOnSystemTools = Wh_GetIntSetting(L"behavior.showOnSystemTools") != 0;
+    g_settings.roundScreenCorners = Wh_GetIntSetting(L"fullscreen.roundScreenCorners") != 0;
+    g_settings.festiveSetting = GetStringSetting(L"festive.festiveTheme");
+    g_settings.festiveColors = Wh_GetIntSetting(L"festive.festiveColors") != 0;
+    g_settings.festiveDensity = std::clamp((int)Wh_GetIntSetting(L"festive.festiveDensity"), 2, 60);
     ApplyFestiveTheme();
     g_settings.excludedProcesses.clear();
     for (int i = 0; i < 256; i++) {
-        PCWSTR rawName = Wh_GetStringSetting(L"excludedProcesses[%d]", i);
+        PCWSTR rawName = Wh_GetStringSetting(L"behavior.excludedProcesses[%d]", i);
         std::wstring name = rawName;
         Wh_FreeStringSetting(rawName);
         if (name.empty()) break;
