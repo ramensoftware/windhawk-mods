@@ -2,7 +2,7 @@
 // @id              tgisland-dynamic-island
 // @name            Dynamic Island for Windows 10 & 11 (TGIsland)
 // @description     TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.
-// @version         1.6.5
+// @version         1.6.6
 // @author          Tejash
 // @github          https://github.com/Tejash2649
 // @include         windhawk.exe
@@ -9120,12 +9120,12 @@ DWORD WINAPI RenderThreadProc(void*) {
             needsRender = true;
         }
         
-        // Idle dashboard clock changes once a minute
+        // Clock changes once a minute (Idle and Media pills both show the clock)
         static SYSTEMTIME prevTime = {};
-        if (primary.kind == IslandKind::Idle && !isHidden) {
+        if ((primary.kind == IslandKind::Idle || primary.kind == IslandKind::Media) && !isHidden) {
             SYSTEMTIME local = {};
             GetLocalTime(&local);
-            if (local.wMinute != prevTime.wMinute) {
+            if (local.wMinute != prevTime.wMinute || local.wHour != prevTime.wHour) {
                 needsRender = true;
                 prevTime = local;
             }
