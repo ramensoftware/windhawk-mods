@@ -92,9 +92,9 @@ T Down(WUX::DependencyObject const& from) {
     return nullptr;
 }
 
-// How deep Terminal's thread is in code of ours. It only lets go at zero: what is
+// How deep this thread is in code of ours. Terminal's only lets go at zero: what is
 // further up the stack still returns into this mod.
-int g_inside = 0;
+thread_local int g_inside = 0;
 struct Inside {
     Inside() { g_inside++; }
     ~Inside() { g_inside--; }
@@ -395,6 +395,7 @@ void Uncover() {
     if (g_cover) DestroyWindow(std::exchange(g_cover, nullptr));
 }
 void CALLBACK Covering(HWND, UINT, UINT_PTR, DWORD) {
+    Inside inside;
     const auto gone = GetTickCount64() - g_coverSince;
     if (g_cover && gone < CoverHolds) return;
     if (g_cover && gone < CoverHolds + CoverFades) {
@@ -471,13 +472,16 @@ public:
         if (m_post) DestroyWindow(std::exchange(m_post, nullptr));
         auto view = m_view.get();
         if (!view) return;
-        view.CanDragItems(m_couldDrag);
-        view.CanReorderItems(m_couldReorder);
-        Settle();
         if (m_pressed) view.RemoveHandler(WUX::UIElement::PointerPressedEvent(), m_pressed);
         if (m_movedTo) view.RemoveHandler(WUX::UIElement::PointerMovedEvent(), m_movedTo);
         if (m_released) view.RemoveHandler(WUX::UIElement::PointerReleasedEvent(), m_released);
         if (m_lost) view.RemoveHandler(WUX::UIElement::PointerCaptureLostEvent(), m_lost);
+        try {
+            Settle();
+        } catch (...) {
+        }
+        view.CanDragItems(m_couldDrag);
+        view.CanReorderItems(m_couldReorder);
     }
     HWND Post() const { return m_post; }
     HWND Window() const { return m_top; }
@@ -1047,7 +1051,7 @@ struct Waiting {
     winrt::weak_ref<WUX::FrameworkElement> tabs;
     winrt::event_token token;
 };
-[[clang::no_destroy]] std::vector<Waiting> g_waiting;
+std::vector<Waiting> g_waiting;
 void StopWaiting(WUX::FrameworkElement const& tabs) {
     std::erase_if(g_waiting, [&](auto& w) {
         auto t = w.tabs.get();
@@ -1094,16 +1098,19 @@ void Take(void* page, IInspectable const& sender) {
 using Event_t = void(WINAPI*)(void*, IInspectable const&, IInspectable const&);
 Event_t Selected_Original, Starting_Original;
 void WINAPI Selected_Hook(void* page, IInspectable const& sender, IInspectable const& args) {
+    Inside inside;
     Selected_Original(page, sender, args);
     Take(page, sender);
 }
 void WINAPI Starting_Hook(void* page, IInspectable const& sender, IInspectable const& args) {
+    Inside inside;
     Starting_Original(page, sender, args);
     Take(page, sender);
 }
 using Initialize_t = HRESULT(WINAPI*)(void*, HWND);
 Initialize_t Initialize_Original;
 HRESULT WINAPI Initialize_Hook(void* page, HWND window) {
+    Inside inside;
     std::erase_if(g_tops, [](auto& t) { return !IsWindow(t.second); });
     g_tops[page] = GetAncestor(window, GA_ROOT);
     return Initialize_Original(page, window);
@@ -1112,6 +1119,7 @@ HRESULT WINAPI Initialize_Hook(void* page, HWND window) {
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
 HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD style, int x, int y, int w, int h, HWND parent, HMENU menu, HINSTANCE inst, LPVOID param) {
+    Inside inside;
     HWND made = CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
     if (made && g_cloakNext && !parent && IsTerminalWindow(made)) {
         DWORD error = GetLastError();
@@ -1148,6 +1156,7 @@ bool HookTabs(HMODULE module) {
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 LoadLibraryExW_t LoadLibraryExW_Original;
 HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
+    Inside inside;
     HMODULE m = LoadLibraryExW_Original(name, file, flags);
     if (m && !g_hooked && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) && GetModuleHandleW(L"TerminalApp.dll") == m)
         if (HookTabs(m)) Wh_ApplyHookOperations();
@@ -1203,6 +1212,11 @@ void Wh_ModUninit() {
         if (GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId() && IsTerminalWindow(h)) ((std::vector<HWND>*)l)->push_back(h);
         return TRUE;
     }, (LPARAM)&windows);
+    // Terminal can go on without any window. Those for our messages are still there.
+    for (HWND h = nullptr; (h = FindWindowExW(HWND_MESSAGE, h, PostClass, nullptr));) {
+        DWORD pid = 0;
+        if (GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId()) windows.push_back(h);
+    }
     bool done = false;
     // All windows are of one thread, so any that is still there will do.
     for (HWND h : windows)
