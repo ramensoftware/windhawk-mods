@@ -106,9 +106,13 @@ display refresh rate** with **sub-pixel precision**.
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <unordered_map>
 #include <vector>
+
+EXTERN_C IMAGE_DOS_HEADER __ImageBase;
+#define HINST_THISMOD reinterpret_cast<HINSTANCE>(&__ImageBase)
 
 // -----------------------------------------------------------------------------
 // Windows 11 Per-Monitor Magnification Structures & API Signatures
@@ -159,7 +163,8 @@ using EdgePan_t = int(__cdecl*)(int currentOffset,
 
 constexpr UINT kMsgAnimTick = WM_APP + 0x41;
 constexpr UINT kMsgFlushAndDestroy = WM_APP + 0x42;
-constexpr UINT_PTR kFallbackTimerId = 0x51A7;
+constexpr UINT_PTR kWatchdogTimerId = 0x51A7;
+constexpr UINT kWatchdogIntervalMs = 50;
 constexpr PCWSTR kMsgWindowClass = L"WhMagnifierSmoothMotionMsgWnd";
 
 // -----------------------------------------------------------------------------
@@ -232,9 +237,13 @@ MagGetFullscreenTransformForMonitor_t
 MagUninitialize_t g_origMagUninitialize = nullptr;
 EdgePan_t g_origEdgePan = nullptr;
 
-std::mutex g_mutex;
-std::condition_variable g_cv;
-std::unordered_map<HMONITOR, MonitorAnimState> g_monitors;
+// Use [[clang::no_destroy]] for synchronization primitives, monitor state map,
+// and the pacer thread so process exit (where Windhawk does not call
+// Wh_ModBeforeUninit/Wh_ModUninit) never triggers std::terminate() or destroys
+// objects still referenced by the pacer thread during OS process teardown.
+[[clang::no_destroy]] std::mutex g_mutex;
+[[clang::no_destroy]] std::condition_variable g_cv;
+[[clang::no_destroy]] std::unordered_map<HMONITOR, MonitorAnimState> g_monitors;
 ModSettings g_settings;
 
 std::atomic<int> g_edgePanMarginPercent{15};
@@ -243,7 +252,7 @@ std::atomic<bool> g_removeEdgePanStepJump{true};
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_tickPosted{false};
 std::atomic<bool> g_fallbackPassthrough{false};
-std::thread g_vsyncThread;
+[[clang::no_destroy]] std::optional<std::thread> g_vsyncThread;
 
 // Message-only window owned by Magnify.exe's UI thread so all DWM magnification
 // syscalls execute strictly on the thread that owns the magnification context.
@@ -251,7 +260,7 @@ std::atomic<HWND> g_msgHwnd{nullptr};
 std::atomic<DWORD> g_uiThreadId{0};
 bool g_wndClassRegistered = false;
 double g_lastStepSec = 0.0;
-bool g_fallbackTimerActive = false;
+bool g_watchdogTimerActive = false;
 
 // Protected by g_mutex.
 POINT g_lastCursorPos = {0, 0};
@@ -482,13 +491,14 @@ void FlushAllPendingTargetsOnUIThread() {
         }
     }
 
-    if (g_fallbackTimerActive) {
+    if (g_watchdogTimerActive) {
         HWND hwnd = g_msgHwnd.load(std::memory_order_acquire);
         if (hwnd) {
-            KillTimer(hwnd, kFallbackTimerId);
+            KillTimer(hwnd, kWatchdogTimerId);
         }
-        g_fallbackTimerActive = false;
+        g_watchdogTimerActive = false;
     }
+    g_tickPosted.store(false, std::memory_order_release);
 
     CommitTransformsOnCurrentThread(batch);
 }
@@ -536,9 +546,9 @@ void StepAndCommitAnimationFrameOnUIThread(HWND hwnd) {
     }
 
     if (!stillAnimating) {
-        if (g_fallbackTimerActive) {
-            KillTimer(hwnd, kFallbackTimerId);
-            g_fallbackTimerActive = false;
+        if (g_watchdogTimerActive) {
+            KillTimer(hwnd, kWatchdogTimerId);
+            g_watchdogTimerActive = false;
         }
         g_lastStepSec = 0.0;
     }
@@ -560,9 +570,16 @@ LRESULT CALLBACK AnimMsgWndProc(HWND hwnd,
         return 0;
     }
 
-    if (msg == WM_TIMER && wParam == kFallbackTimerId) {
+    if (msg == WM_TIMER && wParam == kWatchdogTimerId) {
         if (!g_unloading.load(std::memory_order_acquire)) {
-            StepAndCommitAnimationFrameOnUIThread(hwnd);
+            // Watchdog only fires a fallback step if VSync ticks stalled
+            // (e.g., DwmFlush unavailable during RDP/driver reset), avoiding
+            // mid-frame timer jitter during normal VSync-paced operation.
+            double nowSec = GetNowSeconds();
+            if (g_lastStepSec <= 0.0 || (nowSec - g_lastStepSec) >= 0.045) {
+                g_tickPosted.store(false, std::memory_order_release);
+                StepAndCommitAnimationFrameOnUIThread(hwnd);
+            }
         }
         return 0;
     }
@@ -591,28 +608,32 @@ HWND EnsureMessageWindowOnCurrentThread() {
         if (g_uiThreadId.load(std::memory_order_acquire) == curTid) {
             return existing;
         }
-        // Magnify.exe switched UI threads; retire the previous window cleanly.
-        PostMessageW(existing, kMsgFlushAndDestroy, 0, 0);
+        // Magnify.exe switched UI threads; destroy the previous window
+        // synchronously so it cannot outlive the mod or leak its class.
+        SendMessageW(existing, kMsgFlushAndDestroy, 0, 0);
         g_msgHwnd.store(nullptr, std::memory_order_release);
+        g_tickPosted.store(false, std::memory_order_release);
     }
 
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
     if (!g_wndClassRegistered) {
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof(wc);
         wc.lpfnWndProc = AnimMsgWndProc;
-        wc.hInstance = hInst;
+        wc.hInstance = HINST_THISMOD;
         wc.lpszClassName = kMsgWindowClass;
-        if (RegisterClassExW(&wc) ||
-            GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
-            g_wndClassRegistered = true;
+        if (!RegisterClassExW(&wc)) {
+            Wh_Log(L"RegisterClassExW failed on tid=%lu err=%lu", curTid,
+                   GetLastError());
+            return nullptr;
         }
+        g_wndClassRegistered = true;
     }
 
     HWND hwnd = CreateWindowExW(0, kMsgWindowClass, L"", 0, 0, 0, 0, 0,
-                                HWND_MESSAGE, nullptr, hInst, nullptr);
+                                HWND_MESSAGE, nullptr, HINST_THISMOD, nullptr);
     if (hwnd) {
         g_uiThreadId.store(curTid, std::memory_order_release);
+        g_tickPosted.store(false, std::memory_order_release);
         g_msgHwnd.store(hwnd, std::memory_order_release);
         Wh_Log(L"Created UI-thread animation dispatch window 0x%p on tid=%lu",
                hwnd, curTid);
@@ -628,7 +649,6 @@ HWND EnsureMessageWindowOnCurrentThread() {
 // -----------------------------------------------------------------------------
 
 void VSyncPacerThreadProc() {
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
 
     while (!g_unloading.load(std::memory_order_acquire)) {
         {
@@ -690,15 +710,16 @@ void VSyncPacerThreadProc() {
 void StopPacerAndDestroyWindow() {
     g_unloading.store(true, std::memory_order_release);
     g_cv.notify_all();
-    if (g_vsyncThread.joinable()) {
-        g_vsyncThread.join();
+    if (g_vsyncThread && g_vsyncThread->joinable()) {
+        g_vsyncThread->join();
     }
+    g_vsyncThread.reset();
 
     HWND hwnd = g_msgHwnd.load(std::memory_order_acquire);
     if (hwnd && IsWindow(hwnd)) {
-        DWORD_PTR res = 0;
-        SendMessageTimeoutW(hwnd, kMsgFlushAndDestroy, 0, 0,
-                            SMTO_ABORTIFHUNG | SMTO_NORMAL, 1000, &res);
+        // Destroy synchronously on the UI thread before UnregisterClassW runs
+        // so the window and its WndProc cannot outlive the unloaded mod image.
+        SendMessageW(hwnd, kMsgFlushAndDestroy, 0, 0);
     }
 }
 
@@ -944,9 +965,9 @@ BOOL WINAPI Hook_SetMagnificationDesktopMonitorTransformList(
         if (g_lastStepSec <= 0.0) {
             g_lastStepSec = nowSec;
         }
-        if (!g_fallbackTimerActive) {
-            SetTimer(msgHwnd, kFallbackTimerId, 16, nullptr);
-            g_fallbackTimerActive = true;
+        if (!g_watchdogTimerActive) {
+            SetTimer(msgHwnd, kWatchdogTimerId, kWatchdogIntervalMs, nullptr);
+            g_watchdogTimerActive = true;
         }
         g_cv.notify_one();
         if (!g_tickPosted.exchange(true, std::memory_order_acq_rel)) {
@@ -973,18 +994,31 @@ BOOL WINAPI Hook_MagUninitialize() {
     return g_origMagUninitialize();
 }
 
+// Reimplementation verified against Windows 11 Build 26300
+// FullscreenMagnifier::EdgePan, which uses a hardcoded 15% margin
+// ((viewportSize * 15) / 100) and a minimum 6px step when 1 <= |delta| <= 5.
 int __cdecl Hook_EdgePan(int currentOffset,
                          int targetPos,
                          int monitorSize,
                          int viewportSize) {
+    int marginPct =
+        std::clamp(g_edgePanMarginPercent.load(std::memory_order_relaxed), 0,
+                   50);
+    bool removeStepJump =
+        g_removeEdgePanStepJump.load(std::memory_order_relaxed);
+
+    // When configured to stock Windows defaults, forward directly to the
+    // original implementation.
+    if (marginPct == 15 && !removeStepJump && g_origEdgePan) {
+        return g_origEdgePan(currentOffset, targetPos, monitorSize,
+                             viewportSize);
+    }
+
     if (viewportSize <= 0 || monitorSize <= viewportSize) {
         return 0;
     }
 
     int maxOffset = monitorSize - viewportSize;
-    int marginPct =
-        std::clamp(g_edgePanMarginPercent.load(std::memory_order_relaxed), 0,
-                   50);
     int margin = (viewportSize * marginPct) / 100;
 
     // Keep raw relative position unclamped before margin check so 0% gap
@@ -998,8 +1032,10 @@ int __cdecl Hook_EdgePan(int currentOffset,
         delta = rawRel - (viewportSize - margin);
     }
 
-    if (!g_removeEdgePanStepJump.load(std::memory_order_relaxed) &&
-        marginPct < 45) {
+    // Only apply Windows' 6px minimum step below 45% margin; near 50%
+    // (centered mode), forcing a 6px step overshoots past center and causes
+    // back-and-forth oscillation.
+    if (!removeStepJump && marginPct < 45) {
         if (delta >= 1 && delta <= 5) {
             delta = 6;
         } else if (delta <= -1 && delta >= -5) {
@@ -1081,7 +1117,8 @@ BOOL Wh_ModInit() {
 
     HMODULE hMag = GetModuleHandleW(L"Magnification.dll");
     if (!hMag) {
-        hMag = LoadLibraryW(L"Magnification.dll");
+        hMag = LoadLibraryExW(L"Magnification.dll", nullptr,
+                              LOAD_LIBRARY_SEARCH_SYSTEM32);
     }
     if (!hMag) {
         Wh_Log(L"Failed to load Magnification.dll");
@@ -1157,7 +1194,7 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    g_vsyncThread = std::thread(VSyncPacerThreadProc);
+    g_vsyncThread.emplace(VSyncPacerThreadProc);
     Wh_Log(L"VSync animation pacer thread started.");
 }
 
@@ -1171,7 +1208,7 @@ void Wh_ModUninit() {
     StopPacerAndDestroyWindow();
 
     if (g_wndClassRegistered) {
-        if (UnregisterClassW(kMsgWindowClass, GetModuleHandleW(nullptr))) {
+        if (UnregisterClassW(kMsgWindowClass, HINST_THISMOD)) {
             g_wndClassRegistered = false;
         }
     }
