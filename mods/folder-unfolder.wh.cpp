@@ -15,8 +15,12 @@
 /*
 # Folder / Unfolder
 
+![Folder / Unfolder banner](https://raw.githubusercontent.com/0rAX0/folder-unfolder/main/screenshots/banner.png)
+
 Two commands for the Windows 11 right-click menu in File Explorer and on the
 desktop. You don't need to click "Show more options".
+
+![Creating a folder from a selection and unpacking it](https://raw.githubusercontent.com/0rAX0/folder-unfolder/main/screenshots/demo.gif)
 
 ## Create folder with selection
 Select files or folders, right-click, and choose the command. They move into
