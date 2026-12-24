@@ -8,7 +8,7 @@
 // @include         explorer.exe
 // @architecture    x86-64
 // @license         GPL-3.0-only
-// @compilerOptions -lruntimeobject -lole32 -loleaut32 -lshlwapi -lshell32 -ladvapi32 -lgdi32 -ldwmapi -lcomctl32
+// @compilerOptions -lruntimeobject -lole32 -loleaut32 -lshell32 -lgdi32 -ldwmapi -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -28,8 +28,6 @@ in a web browser.
 * A window with **one tab** moves along with that tab, and can be dropped into another.
 * **Esc** puts a pulled-out tab back.
 
-The same for Windows Terminal: *Browser-Like Terminal Tabs*.
-
 ## Good to know
 
 * For Windows 11 with File Explorer tabs. Made and tested on 26H2 (build 26300).
@@ -43,10 +41,7 @@ The same for Windows Terminal: *Browser-Like Terminal Tabs*.
 
 #include <windhawk_utils.h>
 #undef GetCurrentTime
-#include <windows.h>
-#undef GetCurrentTime
 #include <shlobj.h>
-#include <shlwapi.h>
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <winrt/Windows.Foundation.h>
@@ -65,7 +60,6 @@ The same for Windows Terminal: *Browser-Like Terminal Tabs*.
 #include <atomic>
 #include <chrono>
 #include <cmath>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -99,6 +93,49 @@ T Down(MUX::DependencyObject const& from, PCWSTR name = nullptr) {
     }
     return nullptr;
 }
+
+// How deep this thread is in code of ours. A strip only lets go at zero: what is
+// further up the stack still returns into this mod.
+thread_local int g_inside = 0;
+struct Inside {
+    Inside() { g_inside++; }
+    ~Inside() { g_inside--; }
+};
+
+// Runs something on the thread of a window, and is back once it has run. False
+// when the window is gone.
+bool OnThreadOf(HWND window, void (*what)(void*), void* with) {
+    struct Job {
+        void (*what)(void*);
+        void* with;
+        bool ran;
+    } job{what, with, false};
+    static const UINT ask = RegisterWindowMessageW(L"Windhawk_OnThreadOf_" WH_MOD_ID);
+    const DWORD thread = GetWindowThreadProcessId(window, nullptr);
+    if (!thread || !ask) return false;
+    if (thread == GetCurrentThreadId()) {
+        what(with);
+        return true;
+    }
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, [](int code, WPARAM w, LPARAM l) -> LRESULT {
+        if (code == HC_ACTION && ((CWPSTRUCT*)l)->message == ask) {
+            auto* job = (Job*)((CWPSTRUCT*)l)->lParam;
+            job->what(job->with);
+            job->ran = true;
+        }
+        return CallNextHookEx(nullptr, code, w, l);
+    }, nullptr, thread);
+    if (!hook) return false;
+    SendMessageW(window, ask, 0, (LPARAM)&job);
+    UnhookWindowsHookEx(hook);
+    return job.ran;
+}
+bool IsFolderWindow(HWND h) {
+    WCHAR c[32];
+    return GetClassNameW(h, c, 32) && !_wcsicmp(c, L"CabinetWClass");
+}
+// The button that drags, also when the two are swapped.
+bool ButtonHeld() { return GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000; }
 
 // Between the strips of all windows, each of which has a window for messages.
 enum : UINT { Hover = WM_APP + 1, Leaves, Done, Ready, Show, Discard, Closing, Reused, Step, Dropped };
@@ -135,10 +172,19 @@ Order* ReadOrder(PCWSTR v) {
     if (swscanf_s(v, L"%d %d %llu %lld %lu", &cx, &cy, &when, &reply, &number) != 5 || GetTickCount64() - when >= 8000) return nullptr;
     return new Order{cx, cy, (HWND)(LONG_PTR)reply, number, false, GetTickCount64()};
 }
+// Mods share their storage between everyone signed in.
+PCWSTR NextWindow() {
+    static const std::wstring name = [] {
+        DWORD session = 0;
+        ProcessIdToSessionId(GetCurrentProcessId(), &session);
+        return L"NextWindow" + std::to_wstring(session);
+    }();
+    return name.c_str();
+}
 Order* TakeOrder() {
     WCHAR v[160];
-    if (!Wh_GetStringValue(L"NextWindow", v, ARRAYSIZE(v))) return nullptr;
-    Wh_DeleteValue(L"NextWindow");
+    if (g_unloading || !Wh_GetStringValue(NextWindow(), v, ARRAYSIZE(v))) return nullptr;
+    Wh_DeleteValue(NextWindow());
     return ReadOrder(v);
 }
 void Hide(HWND h, Order* order) {
@@ -153,36 +199,77 @@ void Hide(HWND h, Order* order) {
 HWND Spare() {
     HWND spare = nullptr;
     EnumWindows([](HWND h, LPARAM l) -> BOOL {
-        WCHAR c[32];
-        if (IsWindowVisible(h) || !GetClassNameW(h, c, 32) || _wcsicmp(c, L"CabinetWClass") || GetPropW(h, OrderProp)) return TRUE;
+        if (IsWindowVisible(h) || !IsFolderWindow(h) || GetPropW(h, OrderProp)) return TRUE;
         *(HWND*)l = h;
         return FALSE;
     }, (LPARAM)&spare);
     return spare;
 }
 
+// Keeps a spare window unseen when Explorer shows it for a held tab. On its thread.
+bool HideSpare(HWND h, Order* order) {
+    if (!order || g_unloading || IsWindowVisible(h) || GetPropW(h, OrderProp)) {
+        delete order;
+        return false;
+    }
+    Hide(h, order);
+    SetTimer(h, 0xFE6, 30, [](HWND h, UINT, UINT_PTR id, DWORD) {
+        const bool shown = IsWindowVisible(h);
+        if (!shown && GetPropW(h, OrderProp)) return;
+        KillTimer(h, id);
+        if (!shown) return;
+        Wh_DeleteValue(NextWindow());
+        // Without a strip yet, that looks for the order when it is attached.
+        if (HWND post = (HWND)GetPropW(h, StripProp)) PostMessageW(post, Reused, 0, 0);
+    });
+    return true;
+}
+
 // By the Explorer that is running: explorer.exe would start a process for each
-// window, which stays after it is closed. That is only for when a spare window
-// can't be told to stay hidden. On a thread of its own, since it can take
-// seconds and lets other messages in.
-std::atomic<int> g_opening{0};
+// window. On a thread of its own, since it can take seconds and lets other
+// messages in. The mod waits for these before it is unloaded.
+std::mutex g_openersLock;
+std::vector<HANDLE> g_openers;
 void OpenWindow(std::wstring path, std::wstring order, HWND from) {
-    g_opening++;
-    std::thread([=] {
+    struct Job {
+        std::wstring path, order;
+        HWND from;
+    };
+    auto* job = new Job{std::move(path), std::move(order), from};
+    HANDLE thread = CreateThread(nullptr, 0, [](void* p) -> DWORD {
+        std::unique_ptr<Job> job((Job*)p);
         const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        DWORD_PTR told = 1;
         if (HWND spare = Spare()) {
-            told = 0;
-            COPYDATASTRUCT c{2, (DWORD)order.size() * 2, (void*)order.data()};
-            if (HWND post = (HWND)GetPropW(spare, StripProp)) SendMessageTimeoutW(post, WM_COPYDATA, (WPARAM)from, (LPARAM)&c, SMTO_ABORTIFHUNG, 1000, &told);
+            DWORD_PTR told = 0;
+            COPYDATASTRUCT c{2, (DWORD)job->order.size() * 2, job->order.data()};
+            if (HWND post = (HWND)GetPropW(spare, StripProp)) {
+                SendMessageTimeoutW(post, WM_COPYDATA, (WPARAM)job->from, (LPARAM)&c, SMTO_ABORTIFHUNG, 1000, &told);
+            } else if (DWORD pid = 0; GetWindowThreadProcessId(spare, &pid) && pid == GetCurrentProcessId()) {
+                // From before the mod was turned on: it has no strip of ours.
+                struct Ask {
+                    HWND spare;
+                    PCWSTR order;
+                    bool ok;
+                } ask{spare, job->order.c_str(), false};
+                OnThreadOf(spare, [](void* p) {
+                    auto* a = (Ask*)p;
+                    a->ok = HideSpare(a->spare, ReadOrder(a->order));
+                }, &ask);
+                told = ask.ok;
+            }
+            Wh_Log(L"spare window %s", told ? L"told" : L"can't be told, so it shows early");
         }
-        Wh_Log(L"opening a window, spare %s", told == 1 ? L"told or none" : L"can't be told");
-        if (told) ShellExecuteW(nullptr, L"opennewwindow", path.c_str(), nullptr, nullptr, SW_SHOWNOACTIVATE);
-        else ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"\"" + path + (path.back() == L'\\' ? L"\\\"" : L"\"")).c_str(), nullptr, SW_SHOWNOACTIVATE);
+        if (!g_unloading) ShellExecuteW(nullptr, L"opennewwindow", job->path.c_str(), nullptr, nullptr, SW_SHOWNOACTIVATE);
         if (SUCCEEDED(com)) CoUninitialize();
-        Wh_Log(L"window asked for");
-        g_opening--;
-    }).detach();
+        return 0;
+    }, job, 0, nullptr);
+    if (!thread) {
+        delete job;
+        return;
+    }
+    std::lock_guard g(g_openersLock);
+    std::erase_if(g_openers, [](HANDLE h) { return WaitForSingleObject(h, 0) == WAIT_OBJECT_0 && CloseHandle(h); });
+    g_openers.push_back(thread);
 }
 
 // What is under the mouse while a tab is out of its strip: a picture of its
@@ -311,7 +398,6 @@ private:
         DeleteDC(dc);
         ReleaseDC(nullptr, screen);
         Shape();
-        const int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
         bool held = true;
         auto before = std::chrono::steady_clock::now();
         int frames = 0;
@@ -353,7 +439,7 @@ private:
             if (at.x != was.x || at.y != was.y) SetWindowPos(m_ghost, HWND_TOPMOST, at.x - M, at.y - M, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             was = at;
             bool escape = !wholeWindow && GetAsyncKeyState(VK_ESCAPE) & 0x8000;
-            if (escape || !(GetAsyncKeyState(button) & 0x8000)) {
+            if (escape || !ButtonHeld()) {
                 held = false;
                 Wh_Log(L"carried for %d frames, %d us each, slowest %d us", frames, (int)(total * 1000 / std::max(1, frames - 1)), (int)(worst * 1000));
                 spot = ((LONGLONG)at.y << 32) | (DWORD)at.x;
@@ -376,9 +462,14 @@ private:
 // it (a new tab opens at Home, is moved, and only then goes to the folder) isn't
 // seen, and then it fades away. It belongs to the window the tab came from.
 thread_local HWND g_cover = nullptr;
+thread_local UINT_PTR g_coverTimer = 0;
 thread_local ULONGLONG g_coverSince = 0, g_coverMade = 0;  // Since: the tab is in. 0 until then.
 constexpr ULONGLONG CoverHolds = 260, CoverFades = 140;
-void CALLBACK Covering(HWND, UINT, UINT_PTR id, DWORD) {
+void Uncover() {
+    if (g_coverTimer) KillTimer(nullptr, std::exchange(g_coverTimer, 0));
+    if (g_cover) DestroyWindow(std::exchange(g_cover, nullptr));
+}
+void CALLBACK Covering(HWND, UINT, UINT_PTR, DWORD) {
     const auto now = GetTickCount64();
     if (g_cover && !g_coverSince && now - g_coverMade < 6000) return;
     const auto gone = now - (g_coverSince ? g_coverSince : g_coverMade);
@@ -388,11 +479,10 @@ void CALLBACK Covering(HWND, UINT, UINT_PTR id, DWORD) {
         UpdateLayeredWindow(g_cover, nullptr, nullptr, nullptr, nullptr, nullptr, 0, &b, ULW_ALPHA);
         return;
     }
-    KillTimer(nullptr, id);
-    if (g_cover) DestroyWindow(std::exchange(g_cover, nullptr));
+    Uncover();
 }
 void Cover(HWND window) {
-    if (g_cover) DestroyWindow(std::exchange(g_cover, nullptr));
+    Uncover();
     RECT o;
     if (!GetWindowRect(window, &o)) return;
     SIZE size{o.right - o.left, o.bottom - o.top};
@@ -411,7 +501,7 @@ void Cover(HWND window) {
         DwmFlush();
         g_coverSince = 0;
         g_coverMade = GetTickCount64();
-        SetTimer(nullptr, 0, 10, Covering);
+        g_coverTimer = SetTimer(nullptr, 0, 10, Covering);
     }
     SelectObject(dc, old);
     DeleteObject(b);
@@ -421,6 +511,7 @@ void Cover(HWND window) {
 
 // Nothing of ours holds on to a tab while its window closes them all.
 LRESULT CALLBACK Watching(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR post) {
+    Inside inside;
     if (m == WM_CLOSE || (m == WM_SYSCOMMAND && (w & 0xFFF0) == SC_CLOSE)) SendMessageW((HWND)post, Closing, 0, 0);
     if (m == WM_NCDESTROY) RemoveWindowSubclass(h, Watching, 0xFE5);
     return DefSubclassProc(h, m, w, l);
@@ -432,23 +523,22 @@ public:
 
     void Attach() {
         auto view = View();
-        auto me = shared_from_this();
+        std::weak_ptr<Strip> weak = weak_from_this();
         m_couldDrag = view.CanDragTabs();
         m_couldReorder = view.CanReorderTabs();
         view.CanDragTabs(false);
         view.CanReorderTabs(false);
-        m_pressed = winrt::box_value(MUX::Input::PointerEventHandler([me](auto&&, auto const& a) { me->Safely([&] { me->Pressed(a); }); }));
-        m_movedTo = winrt::box_value(MUX::Input::PointerEventHandler([me](auto&&, auto const& a) { me->Safely([&] { me->Moved(a); }); }));
-        m_released = winrt::box_value(MUX::Input::PointerEventHandler([me](auto&&, auto const& a) { me->Safely([&] { me->Released(a); }); }));
-        m_lost = winrt::box_value(MUX::Input::PointerEventHandler([me](auto&&, auto const& a) { me->Safely([&] { me->Lost(a); }); }));
+        m_pressed = winrt::box_value(MUX::Input::PointerEventHandler([weak](auto&&, auto const& a) { if (auto me = weak.lock()) me->Safely([&] { me->Pressed(a); }); }));
+        m_movedTo = winrt::box_value(MUX::Input::PointerEventHandler([weak](auto&&, auto const& a) { if (auto me = weak.lock()) me->Safely([&] { me->Moved(a); }); }));
+        m_released = winrt::box_value(MUX::Input::PointerEventHandler([weak](auto&&, auto const& a) { if (auto me = weak.lock()) me->Safely([&] { me->Released(a); }); }));
+        m_lost = winrt::box_value(MUX::Input::PointerEventHandler([weak](auto&&, auto const& a) { if (auto me = weak.lock()) me->Safely([&] { me->Lost(a); }); }));
         view.AddHandler(MUX::UIElement::PointerPressedEvent(), m_pressed, true);
         view.AddHandler(MUX::UIElement::PointerMovedEvent(), m_movedTo, true);
         view.AddHandler(MUX::UIElement::PointerReleasedEvent(), m_released, true);
         view.AddHandler(MUX::UIElement::PointerCaptureLostEvent(), m_lost, true);
         m_top = nullptr;
         EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM l) -> BOOL {
-            WCHAR c[32];
-            if (!GetClassNameW(h, c, 32) || wcscmp(c, L"CabinetWClass")) return TRUE;
+            if (!IsFolderWindow(h)) return TRUE;
             *(HWND*)l = h;
             return FALSE;
         }, (LPARAM)&m_top);
@@ -457,7 +547,7 @@ public:
             SetPropW(m_top, StripProp, m_post);
             SetWindowSubclass(m_top, Watching, 0xFE5, (DWORD_PTR)m_post);
         }
-        m_unloaded = view.Unloaded([me](auto&&, auto&&) { me->Gone(); });
+        m_unloaded = view.Unloaded([weak](auto&&, auto&&) { if (auto me = weak.lock()) me->Gone(); });
         Arrive();
         Wh_Log(L"strip attached, could drag %d reorder %d, own source %d", m_couldDrag, m_couldReorder, view.TabItemsSource() != nullptr);
     }
@@ -505,21 +595,7 @@ public:
                 int at[2];
                 if (c->dwData == 2) {
                     // This is the spare window, and will be used for a held tab.
-                    auto* order = ReadOrder(std::wstring((PCWSTR)c->lpData, c->cbData / 2).c_str());
-                    if (order && !IsWindowVisible(m_top) && !GetPropW(m_top, OrderProp)) {
-                        Hide(m_top, order);
-                        SetTimer(m_top, 0xFE6, 30, [](HWND h, UINT, UINT_PTR id, DWORD) {
-                            const bool shown = IsWindowVisible(h);
-                            if (!shown && GetPropW(h, OrderProp)) return;
-                            KillTimer(h, id);
-                            if (!shown) return;
-                            Wh_DeleteValue(L"NextWindow");
-                            PostMessageW((HWND)GetPropW(h, StripProp), Reused, 0, 0);
-                        });
-                        answer = 1;
-                    } else {
-                        delete order;
-                    }
+                    answer = HideSpare(m_top, ReadOrder(std::wstring((PCWSTR)c->lpData, c->cbData / 2).c_str()));
                 } else if (c->cbData > sizeof at) {
                     memcpy(at, c->lpData, sizeof at);
                     Host(at[0], at[1]);
@@ -529,11 +605,10 @@ public:
         });
         return answer;
     }
+    // Both only on the thread of its window.
     bool Of(MUXC::TabView const& view) { return m_view.get() == view; }
-    auto Dispatcher() {
-        auto view = m_view.get();
-        return view ? view.DispatcherQueue() : nullptr;
-    }
+    bool Alive() { return m_view.get() != nullptr; }
+    DWORD Thread() const { return m_thread; }
 
 private:
     struct Slot {
@@ -555,6 +630,7 @@ private:
     }
 
     void Safely(auto f) {
+        Inside inside;
         try {
             f();
         } catch (winrt::hresult_error const& e) {
@@ -705,7 +781,7 @@ private:
         if (m_accept.empty() && !m_carry && !m_slots.empty() && Items(View()).Size() != m_slots.size()) return Settle();
         if (!m_accept.empty() || (m_wantsOut && m_dragging && !m_torn && !m_ending && Drawn())) return Soon();
         // A Hover that came late, for a tab that is long gone, leaves no gap.
-        if (!m_hosting || GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000) m_letGoAt = 0;
+        if (!m_hosting || ButtonHeld()) m_letGoAt = 0;
         else if (!m_letGoAt) m_letGoAt = GetTickCount64();
         else if (GetTickCount64() - m_letGoAt > 1000) Unhost();
         if (m_sent && GetTickCount64() - m_sent > 8000) return Answered(false);
@@ -762,7 +838,7 @@ private:
         m_down = nullptr;
     }
     void Lost(MUX::Input::PointerRoutedEventArgs const&) {
-        if (m_dragging && !m_ending && !m_torn && !(GetAsyncKeyState(VK_LBUTTON) & 0x8000)) End();
+        if (m_dragging && !m_ending && !m_torn && !ButtonHeld()) End();
     }
     void End() {
         m_ending = true;
@@ -962,7 +1038,7 @@ private:
         auto v = std::to_wstring(m_carry->size.cx) + L" " + std::to_wstring(m_carry->size.cy) + L" " + std::to_wstring(GetTickCount64()) + L" " +
                  std::to_wstring((LONGLONG)m_post) + L" " + std::to_wstring(m_launched);
         // Folder windows can be processes of their own, so it is handed over this way.
-        Wh_SetStringValue(L"NextWindow", v.c_str());
+        Wh_SetStringValue(NextWindow(), v.c_str());
         OpenWindow(m_path, v, m_post);
     }
     void ShowReady() {
@@ -1139,6 +1215,7 @@ private:
     }
 
     winrt::weak_ref<MUXC::TabView> m_view;
+    const DWORD m_thread = GetCurrentThreadId();
     IInspectable m_pressed{nullptr}, m_movedTo{nullptr}, m_released{nullptr}, m_lost{nullptr};
     MUXC::TabViewItem m_down{nullptr};
     winrt::Windows::Foundation::Point m_from{}, m_seen{};  // Pressed at, last seen at.
@@ -1168,7 +1245,7 @@ private:
 };
 
 std::mutex g_lock;
-std::vector<std::shared_ptr<Strip>> g_strips;
+[[clang::no_destroy]] std::vector<std::shared_ptr<Strip>> g_strips;  // XAML isn't touched when Explorer ends.
 void Strip::Gone() {
     auto me = shared_from_this();
     try {
@@ -1198,11 +1275,6 @@ HINSTANCE Self() {
     return m;
 }
 HWND Strip::MakePost() {
-    WNDCLASSW c{};
-    c.lpfnWndProc = OnPost;
-    c.hInstance = Self();
-    c.lpszClassName = PostClass;
-    RegisterClassW(&c);
     return CreateWindowExW(0, PostClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, Self(), nullptr);
 }
 
@@ -1214,9 +1286,8 @@ thread_local bool g_hiding = false;
 LRESULT CALLBACK Hiding(int code, WPARAM w, LPARAM l) {
     if (code == HC_ACTION && g_hiding) {
         HWND h = ((CWPSTRUCT*)l)->hwnd;
-        WCHAR c[32];
         BOOL on = TRUE;
-        if (GetClassNameW(h, c, 32) && !_wcsicmp(c, L"CabinetWClass") && !GetPropW(h, OrderProp) &&
+        if (IsFolderWindow(h) && !GetPropW(h, OrderProp) &&
             SUCCEEDED(DwmSetWindowAttribute(h, DWMWA_CLOAK, &on, sizeof on)))
             g_hiding = false;
     }
@@ -1244,15 +1315,17 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
 
 void Take(IInspectable const& sender) {
     if (g_unloading) return;
+    Inside inside;
     try {
         auto view = sender ? sender.try_as<MUXC::TabView>() : nullptr;
         if (!view) return;
         std::shared_ptr<Strip> strip;
         {
             std::lock_guard g(g_lock);
-            std::erase_if(g_strips, [](auto& s) { return !s->Dispatcher(); });
+            const DWORD here = GetCurrentThreadId();
+            std::erase_if(g_strips, [&](auto& s) { return s->Thread() == here && !s->Alive(); });
             for (auto& s : g_strips)
-                if (s->Of(view)) return;
+                if (s->Thread() == here && s->Of(view)) return;
             g_strips.push_back(strip = std::make_shared<Strip>(view));
         }
         strip->Attach();
@@ -1307,33 +1380,92 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
 }
 
 BOOL Wh_ModInit() {
+    WNDCLASSW c{};
+    c.lpfnWndProc = OnPost;
+    c.hInstance = Self();
+    c.lpszClassName = PostClass;
+    if (!RegisterClassW(&c)) {
+        Wh_Log(L"no window class: %lu", GetLastError());
+        return FALSE;
+    }
     if (HMODULE m = GetModuleHandleW(L"FileExplorerExtensions.dll")) HookTabs(m);
     auto load = (LoadLibraryExW_t)GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "LoadLibraryExW");
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original);
     WindhawkUtils::SetFunctionHook(load, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
     return TRUE;
 }
-void Wh_ModBeforeUninit() {
-    g_unloading = true;
-    for (int i = 0; i < 500 && g_opening; i++) Sleep(10);
-    std::vector<std::shared_ptr<Strip>> strips;
+void Wh_ModBeforeUninit() { g_unloading = true; }
+
+// Everything of ours on this thread lets go: strips, timers, stills, and windows
+// that wait unseen. False while code of ours is further up the stack.
+bool LetGoHere() {
+    if (g_inside) return false;
+    const DWORD here = GetCurrentThreadId();
+    std::vector<std::shared_ptr<Strip>> mine;
     {
         std::lock_guard g(g_lock);
-        strips.swap(g_strips);
+        for (auto& s : g_strips)
+            if (s->Thread() == here) mine.push_back(s);
+        std::erase_if(g_strips, [&](auto& s) { return s->Thread() == here; });
     }
-    // Each on the thread of its own window.
-    for (auto& s : strips) {
+    for (auto& s : mine) {
         try {
-            auto queue = s->Dispatcher();
-            if (!queue) continue;
-            HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-            if (queue.TryEnqueue([s, done] {
-                    try { s->Detach(); } catch (...) {}
-                    SetEvent(done);
-                })) WaitForSingleObject(done, 2000);
-            CloseHandle(done);
+            s->Detach();
         } catch (...) {
         }
+    }
+    Uncover();
+    EnumThreadWindows(here, [](HWND h, LPARAM) -> BOOL {
+        if (!IsFolderWindow(h)) return TRUE;
+        KillTimer(h, 0xFE6);
+        KillTimer(h, 0xFE7);
+        if (GetPropW(h, OrderProp)) {
+            // Made for a tab that is still where it was, so it isn't needed. A spare
+            // window that Explorer hasn't shown stays, as it was.
+            if (IsWindowVisible(h)) {
+                KillTimer(h, 0xFE8);
+                delete (Order*)RemovePropW(h, OrderProp);
+                PostMessageW(h, WM_CLOSE, 0, 0);
+            } else {
+                Unhide(h);
+            }
+        }
+        // Its only tab went to another window, so it was about to close.
+        if (KillTimer(h, 0xFE9)) PostMessageW(h, WM_CLOSE, 0, 0);
+        return TRUE;
+    }, 0);
+    return true;
+}
+// The hooks are gone by now, so nothing new begins. Nothing here is waited for by
+// a thread of Explorer, so these can wait as long as it takes.
+void Wh_ModUninit() {
+    std::vector<HANDLE> openers;
+    {
+        std::lock_guard g(g_openersLock);
+        openers.swap(g_openers);
+    }
+    for (HANDLE h : openers) {
+        WaitForSingleObject(h, INFINITE);
+        CloseHandle(h);
+    }
+    std::vector<HWND> windows;
+    EnumWindows([](HWND h, LPARAM l) -> BOOL {
+        DWORD pid = 0;
+        if (GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId() && IsFolderWindow(h)) ((std::vector<HWND>*)l)->push_back(h);
+        return TRUE;
+    }, (LPARAM)&windows);
+    {
+        std::lock_guard g(g_lock);
+        for (auto& s : g_strips)
+            if (s->Post()) windows.push_back(s->Post());
+    }
+    for (HWND h : windows) {
+        bool done = false;
+        while (!done && OnThreadOf(h, [](void* done) { *(bool*)done = LetGoHere(); }, &done) && !done) Sleep(20);
+    }
+    {
+        std::lock_guard g(g_lock);
+        std::vector<std::shared_ptr<Strip>>().swap(g_strips);
     }
     UnregisterClassW(PostClass, Self());
 }
