@@ -29,9 +29,9 @@ Your documents, workbooks and slides are not changed.
 Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
 our free community tools. If your team needs a hand with its data and reporting work, we'd like to hear from you.
 
-![The Skins tab in PowerPoint while the skin changes](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/hero-v1.webp)
+![The Skins tab in PowerPoint while the skin changes](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/hero-v2.webp)
 
-![The Skins tab](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/skins-tab-v1.webp)
+![The Skins tab](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/skins-tab-v2.webp)
 
 ## The Skins tab
 
