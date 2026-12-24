@@ -28,8 +28,6 @@ a web browser.
 * A window with **one tab** moves along with that tab, and can be dropped into another.
 * **Esc** puts a pulled-out tab back.
 
-The same for File Explorer: *Browser-Like Explorer Tabs*.
-
 ## Good to know
 
 * Made and tested on Windows Terminal 1.25 and Windows 11 26H2 (build 26300).
@@ -37,6 +35,8 @@ The same for File Explorer: *Browser-Like Explorer Tabs*.
   missing, the mod does nothing and the tabs drag as they always did.
 * **Turn it on or off while Terminal is closed** if something important runs in it.
   All Terminal windows are one program, so a crash would close every tab.
+* Made for tabs in the title bar, which is how Terminal comes.
+* A window that was open before the mod was turned on may need to be reopened.
 * While a tab is being carried you see a still picture of it.
 * Dragging a single tab doesn't snap its window to the side of the screen. The empty
   part of the title bar still does.
@@ -44,8 +44,6 @@ The same for File Explorer: *Browser-Like Explorer Tabs*.
 // ==/WindhawkModReadme==
 
 #include <windhawk_utils.h>
-#undef GetCurrentTime
-#include <windows.h>
 #undef GetCurrentTime
 #include <dwmapi.h>
 #include <winrt/Windows.Foundation.h>
@@ -63,13 +61,11 @@ The same for File Explorer: *Browser-Like Explorer Tabs*.
 #include <cmath>
 #include <map>
 #include <memory>
-#include <optional>
-#include <string>
 #include <thread>
 #include <vector>
 
-namespace MUX = winrt::Windows::UI::Xaml;
-namespace MUXC = MUX::Controls;
+namespace WUX = winrt::Windows::UI::Xaml;
+namespace WUXC = WUX::Controls;
 using winrt::Windows::Foundation::IInspectable;
 
 // How far before a drag begins, and before a tab leaves its strip.
@@ -78,28 +74,71 @@ constexpr double Start = 5, Leave = 22;
 std::atomic<bool> g_unloading = false;
 
 template <class T>
-T Up(MUX::DependencyObject from) {
+T Up(WUX::DependencyObject from) {
     while (from) {
         if (auto t = from.try_as<T>()) return t;
-        from = MUX::Media::VisualTreeHelper::GetParent(from);
+        from = WUX::Media::VisualTreeHelper::GetParent(from);
     }
     return nullptr;
 }
 template <class T>
-T Down(MUX::DependencyObject const& from, PCWSTR name = nullptr) {
-    int n = MUX::Media::VisualTreeHelper::GetChildrenCount(from);
+T Down(WUX::DependencyObject const& from) {
+    int n = WUX::Media::VisualTreeHelper::GetChildrenCount(from);
     for (int i = 0; i < n; i++) {
-        auto c = MUX::Media::VisualTreeHelper::GetChild(from, i);
-        if (auto t = c.try_as<T>(); t && (!name || t.template as<MUX::FrameworkElement>().Name() == name)) return t;
-        if (auto t = Down<T>(c, name)) return t;
+        auto c = WUX::Media::VisualTreeHelper::GetChild(from, i);
+        if (auto t = c.try_as<T>()) return t;
+        if (auto t = Down<T>(c)) return t;
     }
     return nullptr;
 }
 
+// How deep Terminal's thread is in code of ours. It only lets go at zero: what is
+// further up the stack still returns into this mod.
+int g_inside = 0;
+struct Inside {
+    Inside() { g_inside++; }
+    ~Inside() { g_inside--; }
+};
+
+// Runs something on the thread of a window, and is back once it has run. False
+// when the window is gone.
+bool OnThreadOf(HWND window, void (*what)(void*), void* with) {
+    struct Job {
+        void (*what)(void*);
+        void* with;
+        bool ran;
+    } job{what, with, false};
+    static const UINT ask = RegisterWindowMessageW(L"Windhawk_OnThreadOf_" WH_MOD_ID);
+    const DWORD thread = GetWindowThreadProcessId(window, nullptr);
+    if (!thread || !ask) return false;
+    if (thread == GetCurrentThreadId()) {
+        what(with);
+        return true;
+    }
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, [](int code, WPARAM w, LPARAM l) -> LRESULT {
+        if (code == HC_ACTION && ((CWPSTRUCT*)l)->message == ask) {
+            auto* job = (Job*)((CWPSTRUCT*)l)->lParam;
+            job->what(job->with);
+            job->ran = true;
+        }
+        return CallNextHookEx(nullptr, code, w, l);
+    }, nullptr, thread);
+    if (!hook) return false;
+    SendMessageW(window, ask, 0, (LPARAM)&job);
+    UnhookWindowsHookEx(hook);
+    return job.ran;
+}
+// The button that drags, also when the two are swapped.
+bool ButtonHeld() { return GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000; }
+
 // The strips have a window for messages each. All live on Terminal's one thread.
-enum : UINT { Hover = WM_APP + 1, Leaves, Quit, Join, Dropped };
+enum : UINT { Hover = WM_APP + 1, Leaves, Join, Dropped };
 constexpr wchar_t StripProp[] = L"TerminalBrowserTabs.Strip", BottomProp[] = L"TerminalBrowserTabs.Bottom", TopClass[] = L"CASCADIA_HOSTING_WINDOW_CLASS";
 constexpr int StripTall = 44;
+bool IsTerminalWindow(HWND h) {
+    WCHAR c[64];
+    return h && GetClassNameW(h, c, 64) && !wcscmp(c, TopClass);
+}
 void Cloak(HWND h, BOOL on) { DwmSetWindowAttribute(h, DWMWA_CLOAK, &on, sizeof on); }
 
 // ---- Terminal's own functions. Its objects are only ever passed on as they
@@ -141,7 +180,6 @@ public:
     SIZE size{};
     RECT tab{};    // In the picture.
     POINT grip{};  // Where the mouse holds the picture.
-    std::atomic<HWND> over{nullptr};  // The window whose strip it is over.
     std::atomic<LONGLONG> spot{0};  // Where it was let go.
 
     void Start() { m_thread = std::thread([this] { Run(); }); }
@@ -257,7 +295,6 @@ private:
         DeleteDC(dc);
         ReleaseDC(nullptr, screen);
         Shape();
-        const int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
         bool held = true;
         auto before = std::chrono::steady_clock::now();
         int frames = 0;
@@ -281,7 +318,7 @@ private:
                 if (wholeWindow && dock) SetWindowPos(own, nullptr, Away, Away, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
                 if (m_page) DestroyWindow(std::exchange(m_page, nullptr));
                 m_waited = 0;
-                over = m_dock = dock;
+                m_dock = dock;
                 Shape();
                 was.x = LONG_MIN;
             }
@@ -299,7 +336,7 @@ private:
             if (at.x != was.x || at.y != was.y) SetWindowPos(m_ghost, HWND_TOPMOST, at.x - M, at.y - M, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             was = at;
             bool escape = !wholeWindow && GetAsyncKeyState(VK_ESCAPE) & 0x8000;
-            if (escape || !(GetAsyncKeyState(button) & 0x8000)) {
+            if (escape || !ButtonHeld()) {
                 held = false;
                 Wh_Log(L"carried for %d frames, %d us each, slowest %d us", frames, (int)(total * 1000 / std::max(1, frames - 1)), (int)(worst * 1000));
                 spot = ((LONGLONG)at.y << 32) | (DWORD)at.x;
@@ -325,10 +362,13 @@ struct Arrival {
     std::unique_ptr<Carry> carry;
     ULONGLONG since = 0, seen = 0;
 };
-Arrival g_arrival;
+// Not taken down when Terminal ends: by then its thread and XAML are gone.
+[[clang::no_destroy]] Arrival g_arrival;
 bool g_cloakNext = false;
+UINT_PTR g_coverTimer = 0, g_arrivalTimer = 0;  // Ended when the mod is turned off.
 
-void CALLBACK Arriving(HWND, UINT, UINT_PTR id, DWORD) {
+void CALLBACK Arriving(HWND, UINT, UINT_PTR, DWORD) {
+    Inside inside;
     auto& a = g_arrival;
     const auto now = GetTickCount64();
     if (a.window && !a.seen && IsWindowVisible(a.window)) {
@@ -336,7 +376,7 @@ void CALLBACK Arriving(HWND, UINT, UINT_PTR id, DWORD) {
         SetForegroundWindow(a.window);
     }
     if (a.window && !(a.seen && now - a.seen > 250) && now - a.since < 3000) return;
-    KillTimer(nullptr, id);
+    KillTimer(nullptr, std::exchange(g_arrivalTimer, 0));
     if (a.window) {
         DwmFlush();
         Wh_Log(L"window shown after %llu ms", now - a.since);
@@ -348,10 +388,13 @@ void CALLBACK Arriving(HWND, UINT, UINT_PTR id, DWORD) {
 // there already. What Terminal does meanwhile (the tab comes in last, is moved,
 // and resizes what is in it) goes on behind it, and then it fades away.
 HWND g_cover = nullptr;
-UINT_PTR g_coverTimer = 0, g_arrivalTimer = 0;  // Ended when the mod is turned off.
 ULONGLONG g_coverSince = 0;
 constexpr ULONGLONG CoverHolds = 260, CoverFades = 140;
-void CALLBACK Covering(HWND, UINT, UINT_PTR id, DWORD) {
+void Uncover() {
+    if (g_coverTimer) KillTimer(nullptr, std::exchange(g_coverTimer, 0));
+    if (g_cover) DestroyWindow(std::exchange(g_cover, nullptr));
+}
+void CALLBACK Covering(HWND, UINT, UINT_PTR, DWORD) {
     const auto gone = GetTickCount64() - g_coverSince;
     if (g_cover && gone < CoverHolds) return;
     if (g_cover && gone < CoverHolds + CoverFades) {
@@ -359,11 +402,10 @@ void CALLBACK Covering(HWND, UINT, UINT_PTR id, DWORD) {
         UpdateLayeredWindow(g_cover, nullptr, nullptr, nullptr, nullptr, nullptr, 0, &b, ULW_ALPHA);
         return;
     }
-    KillTimer(nullptr, id);
-    if (g_cover) DestroyWindow(std::exchange(g_cover, nullptr));
+    Uncover();
 }
 void Cover(HWND window) {
-    if (g_cover) DestroyWindow(std::exchange(g_cover, nullptr));
+    Uncover();
     RECT o;
     if (!GetWindowRect(window, &o)) return;
     SIZE size{o.right - o.left, o.bottom - o.top};
@@ -381,7 +423,6 @@ void Cover(HWND window) {
         ShowWindow(g_cover, SW_SHOWNOACTIVATE);
         DwmFlush();
         g_coverSince = GetTickCount64();
-        if (g_coverTimer) KillTimer(nullptr, g_coverTimer);
         g_coverTimer = SetTimer(nullptr, 0, 10, Covering);
     }
     SelectObject(dc, old);
@@ -391,51 +432,52 @@ void Cover(HWND window) {
 }
 
 class Strip;
-std::vector<std::shared_ptr<Strip>> g_strips;  // Terminal's thread only.
+[[clang::no_destroy]] std::vector<std::shared_ptr<Strip>> g_strips;  // Terminal's thread only.
 std::shared_ptr<Strip> StripOf(HWND top);
 
 class Strip : public std::enable_shared_from_this<Strip> {
 public:
-    Strip(void* page, MUXC::ListView const& view) : m_page(page), m_view(view) {}
+    Strip(void* page, WUXC::ListView const& view) : m_page(page), m_view(view) {}
 
     void Attach() {
         auto view = View();
-        auto me = shared_from_this();
+        std::weak_ptr<Strip> weak = weak_from_this();
         m_couldDrag = view.CanDragItems();
         m_couldReorder = view.CanReorderItems();
         view.CanDragItems(false);
         view.CanReorderItems(false);
-        m_pressed = winrt::box_value(MUX::Input::PointerEventHandler([me](auto&&, auto const& a) { me->Safely([&] { me->Pressed(a); }); }));
-        m_movedTo = winrt::box_value(MUX::Input::PointerEventHandler([me](auto&&, auto const& a) { me->Safely([&] { me->Moved(a); }); }));
-        m_released = winrt::box_value(MUX::Input::PointerEventHandler([me](auto&&, auto const& a) { me->Safely([&] { me->Released(a); }); }));
-        m_lost = winrt::box_value(MUX::Input::PointerEventHandler([me](auto&&, auto const& a) { me->Safely([&] { me->Lost(a); }); }));
-        view.AddHandler(MUX::UIElement::PointerPressedEvent(), m_pressed, true);
-        view.AddHandler(MUX::UIElement::PointerMovedEvent(), m_movedTo, true);
-        view.AddHandler(MUX::UIElement::PointerReleasedEvent(), m_released, true);
-        view.AddHandler(MUX::UIElement::PointerCaptureLostEvent(), m_lost, true);
+        m_pressed = winrt::box_value(WUX::Input::PointerEventHandler([weak](auto&&, auto const& a) { if (auto me = weak.lock()) me->Safely([&] { me->Pressed(a); }); }));
+        m_movedTo = winrt::box_value(WUX::Input::PointerEventHandler([weak](auto&&, auto const& a) { if (auto me = weak.lock()) me->Safely([&] { me->Moved(a); }); }));
+        m_released = winrt::box_value(WUX::Input::PointerEventHandler([weak](auto&&, auto const& a) { if (auto me = weak.lock()) me->Safely([&] { me->Released(a); }); }));
+        m_lost = winrt::box_value(WUX::Input::PointerEventHandler([weak](auto&&, auto const& a) { if (auto me = weak.lock()) me->Safely([&] { me->Lost(a); }); }));
+        view.AddHandler(WUX::UIElement::PointerPressedEvent(), m_pressed, true);
+        view.AddHandler(WUX::UIElement::PointerMovedEvent(), m_movedTo, true);
+        view.AddHandler(WUX::UIElement::PointerReleasedEvent(), m_released, true);
+        view.AddHandler(WUX::UIElement::PointerCaptureLostEvent(), m_lost, true);
         m_post = MakePost();
         Top(TopOf(m_page));
         if (!m_top) {
             // Open before the mod was. A tab is chosen in the window in front.
-            WCHAR c[64];
-            DWORD pid = 0;
             HWND h = GetForegroundWindow();
-            if (h && GetWindowThreadProcessId(h, &pid) == GetCurrentThreadId() && GetClassNameW(h, c, 64) && !wcscmp(c, TopClass) && !GetPropW(h, StripProp)) Top(h);
+            if (IsTerminalWindow(h) && GetWindowThreadProcessId(h, nullptr) == GetCurrentThreadId() && !GetPropW(h, StripProp)) Top(h);
         }
         Wh_Log(L"strip attached, window %p, could drag %d reorder %d", m_top, m_couldDrag, m_couldReorder);
     }
     void Detach() {
-        if (m_top) RemovePropW(m_top, StripProp), RemovePropW(m_top, BottomProp);
+        // These don't need the strip, which may be gone already.
+        if (m_tick) WUX::Media::CompositionTarget::Rendering(std::exchange(m_tick, {}));
+        m_carry = nullptr;
+        if (m_top && GetPropW(m_top, StripProp) == m_post) RemovePropW(m_top, StripProp), RemovePropW(m_top, BottomProp);
         if (m_post) DestroyWindow(std::exchange(m_post, nullptr));
         auto view = m_view.get();
         if (!view) return;
-        Settle();
-        view.RemoveHandler(MUX::UIElement::PointerPressedEvent(), m_pressed);
-        view.RemoveHandler(MUX::UIElement::PointerMovedEvent(), m_movedTo);
-        view.RemoveHandler(MUX::UIElement::PointerReleasedEvent(), m_released);
-        view.RemoveHandler(MUX::UIElement::PointerCaptureLostEvent(), m_lost);
         view.CanDragItems(m_couldDrag);
         view.CanReorderItems(m_couldReorder);
+        Settle();
+        if (m_pressed) view.RemoveHandler(WUX::UIElement::PointerPressedEvent(), m_pressed);
+        if (m_movedTo) view.RemoveHandler(WUX::UIElement::PointerMovedEvent(), m_movedTo);
+        if (m_released) view.RemoveHandler(WUX::UIElement::PointerReleasedEvent(), m_released);
+        if (m_lost) view.RemoveHandler(WUX::UIElement::PointerCaptureLostEvent(), m_lost);
     }
     HWND Post() const { return m_post; }
     HWND Window() const { return m_top; }
@@ -452,7 +494,7 @@ public:
 
 private:
     struct Slot {
-        MUXC::ListViewItem item{nullptr};
+        WUXC::ListViewItem item{nullptr};
         double left = 0, width = 0, now = 0, want = 0;
     };
     void Top(HWND h) {
@@ -461,18 +503,19 @@ private:
     }
     // A window being closed still gets messages after its strip is gone. That is
     // caught in Safely, where a null pointer wouldn't be.
-    MUXC::ListView View() {
+    WUXC::ListView View() {
         auto view = m_view.get();
         if (!view || !view.XamlRoot()) throw winrt::hresult_error(E_ABORT, L"the strip is gone");
         return view;
     }
-    static double Scale(MUXC::ListView const& view) {
+    static double Scale(WUXC::ListView const& view) {
         auto root = view.XamlRoot();
         if (!root) throw winrt::hresult_error(E_ABORT, L"the strip is gone");
         return root.RasterizationScale();
     }
 
     void Safely(auto f) {
+        Inside inside;
         try {
             f();
         } catch (winrt::hresult_error const& e) {
@@ -484,29 +527,30 @@ private:
         }
     }
 
-    void Pressed(MUX::Input::PointerRoutedEventArgs const& a) {
+    void Pressed(WUX::Input::PointerRoutedEventArgs const& a) {
         if (g_unloading || m_held >= 0 || m_ending || m_carry || g_arrival.carry) return;
         auto view = View();
         auto point = a.GetCurrentPoint(view);
         if (!point.Properties().IsLeftButtonPressed()) return;
-        auto source = a.OriginalSource().try_as<MUX::DependencyObject>();
-        auto item = Up<MUXC::ListViewItem>(source);
-        if (!item || Up<MUXC::Primitives::ButtonBase>(source)) return;  // Its cross.
-        if (!m_top) {
-            // Open before the mod was: the mouse is on it now.
-            POINT at;
-            GetCursorPos(&at);
-            WCHAR c[64];
-            HWND h = GetAncestor(WindowFromPoint(at), GA_ROOT);
-            if (h && GetClassNameW(h, c, 64) && !wcscmp(c, TopClass)) Top(h);
-            if (!m_top) return;
+        auto source = a.OriginalSource().try_as<WUX::DependencyObject>();
+        auto item = Up<WUXC::ListViewItem>(source);
+        if (!item || Up<WUXC::Primitives::ButtonBase>(source)) return;  // Its cross.
+        // Of a window that was open before the mod was, which one it is was a guess.
+        // The mouse is on it now.
+        POINT at;
+        GetCursorPos(&at);
+        if (HWND h = GetAncestor(WindowFromPoint(at), GA_ROOT); h != m_top && IsTerminalWindow(h)) {
+            if (auto other = StripOf(h)) other->m_top = nullptr;
+            if (m_top && GetPropW(m_top, StripProp) == m_post) RemovePropW(m_top, StripProp), RemovePropW(m_top, BottomProp);
+            Top(h);
         }
+        if (!m_top) return;
         m_down = item;
         m_from = point.Position();
         m_dragging = false;
     }
 
-    void Begin(MUX::Input::PointerRoutedEventArgs const& a) {
+    void Begin(WUX::Input::PointerRoutedEventArgs const& a) {
         auto view = View();
         if (!Gather(view)) return;
         m_held = -1;
@@ -532,7 +576,7 @@ private:
         m_wantsOut = false;
         view.SelectedIndex(m_held);
         view.CapturePointer(a.Pointer());
-        MUXC::Canvas::SetZIndex(m_slots[m_held].item, 10);
+        WUXC::Canvas::SetZIndex(m_slots[m_held].item, 10);
         Tick();
         Wh_Log(L"drag begins: tab %d of %d", m_held, (int)m_slots.size());
     }
@@ -540,12 +584,12 @@ private:
     void Tick() {
         if (m_tick) return;
         m_last = std::chrono::steady_clock::now();
-        m_tick = MUX::Media::CompositionTarget::Rendering([me = shared_from_this()](auto&&, auto&&) { me->Safely([&] { me->Frame(); }); });
+        m_tick = WUX::Media::CompositionTarget::Rendering([me = shared_from_this()](auto&&, auto&&) { me->Safely([&] { me->Frame(); }); });
     }
-    bool Gather(MUXC::ListView const& view) {
+    bool Gather(WUXC::ListView const& view) {
         m_slots.clear();
         for (uint32_t i = 0; i < view.Items().Size(); i++) {
-            auto c = view.ContainerFromIndex(i).try_as<MUXC::ListViewItem>();
+            auto c = view.ContainerFromIndex(i).try_as<WUXC::ListViewItem>();
             if (!c) return false;
             Slot s;
             s.item = c;
@@ -558,7 +602,7 @@ private:
         return !m_slots.empty();
     }
 
-    void Moved(MUX::Input::PointerRoutedEventArgs const& a) {
+    void Moved(WUX::Input::PointerRoutedEventArgs const& a) {
         if (!m_down) return;
         auto view = View();
         auto p = a.GetCurrentPoint(view).Position();
@@ -620,7 +664,7 @@ private:
         CutUnderHeld();
         m_frames++;
         // A Hover that came late, for a tab that is long gone, leaves no gap.
-        if (!m_hosting || GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000) m_letGoAt = 0;
+        if (!m_hosting || ButtonHeld()) m_letGoAt = 0;
         else if (!m_letGoAt) m_letGoAt = GetTickCount64();
         else if (GetTickCount64() - m_letGoAt > 1000) Unhost();
         if (m_wantsOut && m_dragging && !m_torn && !m_ending && Drawn()) return TearOff(m_seen);
@@ -637,7 +681,7 @@ private:
         if (m_leaving && still) Settle();
     }
 
-    void Released(MUX::Input::PointerRoutedEventArgs const& a) {
+    void Released(WUX::Input::PointerRoutedEventArgs const& a) {
         if (m_dragging && !m_ending && !m_torn) {
             if (m_wantsOut) TearOff(m_seen);  // Let go before it was drawn: out all the same.
             else {
@@ -647,8 +691,8 @@ private:
         }
         m_down = nullptr;
     }
-    void Lost(MUX::Input::PointerRoutedEventArgs const&) {
-        if (m_dragging && !m_ending && !m_torn && !(GetAsyncKeyState(VK_LBUTTON) & 0x8000)) End();
+    void Lost(WUX::Input::PointerRoutedEventArgs const&) {
+        if (m_dragging && !m_ending && !m_torn && !ButtonHeld()) End();
     }
     void End() {
         m_ending = true;
@@ -683,20 +727,20 @@ private:
                 continue;
             }
             const double from = l <= a ? r - a : 0, to = l <= a ? s.width : l - a;
-            MUX::Media::RectangleGeometry seen;
+            WUX::Media::RectangleGeometry seen;
             seen.Rect({(float)from, -50, (float)std::max(0.0, to - from), 200});
             s.item.Clip(seen);
         }
     }
     void Settle() {
-        if (m_tick) MUX::Media::CompositionTarget::Rendering(std::exchange(m_tick, {}));
+        if (m_tick) WUX::Media::CompositionTarget::Rendering(std::exchange(m_tick, {}));
         for (auto& s : m_slots) {
             s.item.Translation({0, 0, 0});
             s.item.Opacity(1);
             s.item.Clip(nullptr);
-            MUXC::Canvas::SetZIndex(s.item, 0);
+            WUXC::Canvas::SetZIndex(s.item, 0);
         }
-        if (auto view = m_view.get()) view.ClearValue(MUX::FrameworkElement::WidthProperty());
+        if (auto view = m_view.get()) view.ClearValue(WUX::FrameworkElement::WidthProperty());
         m_slots.clear();
         m_held = m_to = -1;
         m_dragging = m_ending = m_torn = m_hosting = m_leaving = false;
@@ -848,7 +892,7 @@ private:
         else view.SelectedIndex(from);
     }
     // Hands the live tab over, in the steps of Terminal's _sendDraggedTabToWindow.
-    bool Give(MUXC::ListViewItem const& item, Strip* target, int index, std::unique_ptr<Carry> carry = nullptr) {
+    bool Give(WUXC::ListViewItem const& item, Strip* target, int index, std::unique_ptr<Carry> carry = nullptr) {
         auto held = item.as<IInspectable>();
         void *tab = nullptr, *impl = nullptr, *what = winrt::get_abi(held);
         TabByItem(m_page, &tab, &what);
@@ -949,9 +993,9 @@ private:
     HWND MakePost();
 
     void* m_page;
-    winrt::weak_ref<MUXC::ListView> m_view;
+    winrt::weak_ref<WUXC::ListView> m_view;
     IInspectable m_pressed{nullptr}, m_movedTo{nullptr}, m_released{nullptr}, m_lost{nullptr};
-    MUXC::ListViewItem m_down{nullptr}, m_item{nullptr};
+    WUXC::ListViewItem m_down{nullptr}, m_item{nullptr};
     winrt::Windows::Foundation::Point m_from{};
     winrt::Windows::Foundation::Point m_seen{};
     ULONGLONG m_openedAt = 0;  // When the held tab became the open one; 0 if it was.
@@ -975,15 +1019,6 @@ std::shared_ptr<Strip> StripOf(HWND top) {
 }
 
 LRESULT CALLBACK OnPost(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (m == Quit) {
-        if (g_coverTimer) KillTimer(nullptr, std::exchange(g_coverTimer, 0));
-        if (g_arrivalTimer) KillTimer(nullptr, std::exchange(g_arrivalTimer, 0));
-        for (auto& s : std::exchange(g_strips, {})) try { s->Detach(); } catch (...) {}
-        if (g_arrival.window) Cloak(g_arrival.window, FALSE);
-        g_arrival = {};
-        if (g_cover) DestroyWindow(std::exchange(g_cover, nullptr));
-        return 1;
-    }
     if (m == WM_TIMER) {
         KillTimer(h, w);
         m = Join;
@@ -1004,16 +1039,26 @@ HINSTANCE Self() {
     return m;
 }
 HWND Strip::MakePost() {
-    WNDCLASSW c{};
-    c.lpfnWndProc = OnPost;
-    c.hInstance = Self();
-    c.lpszClassName = PostClass;
-    RegisterClassW(&c);
     return CreateWindowExW(0, PostClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, Self(), nullptr);
+}
+
+// Tab strips that aren't laid out yet, as in a new window.
+struct Waiting {
+    winrt::weak_ref<WUX::FrameworkElement> tabs;
+    winrt::event_token token;
+};
+[[clang::no_destroy]] std::vector<Waiting> g_waiting;
+void StopWaiting(WUX::FrameworkElement const& tabs) {
+    std::erase_if(g_waiting, [&](auto& w) {
+        auto t = w.tabs.get();
+        if (t && t == tabs) t.Loaded(w.token);
+        return !t || t == tabs;
+    });
 }
 
 void Take(void* page, IInspectable const& sender) {
     if (g_unloading) return;
+    Inside inside;
     try {
         std::erase_if(g_strips, [](auto& s) {
             if (s->Alive()) return false;
@@ -1022,21 +1067,25 @@ void Take(void* page, IInspectable const& sender) {
         });
         for (auto& s : g_strips)
             if (s->Page() == page) return;
-        auto tabs = sender ? sender.try_as<MUX::FrameworkElement>() : nullptr;
+        auto tabs = sender ? sender.try_as<WUX::FrameworkElement>() : nullptr;
         if (!tabs) return;
-        auto list = Down<MUXC::ListView>(tabs);
+        auto list = Down<WUXC::ListView>(tabs);
         if (!list) {
-            // Not laid out yet, as in a new window.
-            auto token = std::make_shared<winrt::event_token>();
-            *token = tabs.Loaded([page, token](IInspectable const& s, auto&&) {
-                s.as<MUX::FrameworkElement>().Loaded(*token);
+            StopWaiting(tabs);
+            g_waiting.push_back({tabs, tabs.Loaded([page](IInspectable const& s, auto&&) {
+                StopWaiting(s.as<WUX::FrameworkElement>());
                 Take(page, s);
-            });
+            })});
             return;
         }
         auto strip = std::make_shared<Strip>(page, list);
+        try {
+            strip->Attach();
+        } catch (...) {
+            try { strip->Detach(); } catch (...) {}
+            throw;
+        }
         g_strips.push_back(strip);
-        strip->Attach();
     } catch (winrt::hresult_error const& e) {
         Wh_Log(L"can't attach: %08X %s", (unsigned)e.code(), e.message().c_str());
     }
@@ -1055,6 +1104,7 @@ void WINAPI Starting_Hook(void* page, IInspectable const& sender, IInspectable c
 using Initialize_t = HRESULT(WINAPI*)(void*, HWND);
 Initialize_t Initialize_Original;
 HRESULT WINAPI Initialize_Hook(void* page, HWND window) {
+    std::erase_if(g_tops, [](auto& t) { return !IsWindow(t.second); });
     g_tops[page] = GetAncestor(window, GA_ROOT);
     return Initialize_Original(page, window);
 }
@@ -1063,8 +1113,7 @@ using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
 HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD style, int x, int y, int w, int h, HWND parent, HMENU menu, HINSTANCE inst, LPVOID param) {
     HWND made = CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
-    WCHAR c[64];
-    if (made && g_cloakNext && !parent && GetClassNameW(made, c, 64) && !wcscmp(c, TopClass)) {
+    if (made && g_cloakNext && !parent && IsTerminalWindow(made)) {
         DWORD error = GetLastError();
         g_cloakNext = false;
         Cloak(made, TRUE);
@@ -1106,31 +1155,57 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
 }
 
 BOOL Wh_ModInit() {
+    WNDCLASSW c{};
+    c.lpfnWndProc = OnPost;
+    c.hInstance = Self();
+    c.lpszClassName = PostClass;
+    if (!RegisterClassW(&c)) return FALSE;
     if (HMODULE m = GetModuleHandleW(L"TerminalApp.dll"))
-        if (!HookTabs(m)) return FALSE;
+        if (!HookTabs(m)) {
+            UnregisterClassW(PostClass, Self());
+            return FALSE;
+        }
     auto load = (LoadLibraryExW_t)GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "LoadLibraryExW");
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original);
     WindhawkUtils::SetFunctionHook(load, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
     return TRUE;
 }
-void Wh_ModBeforeUninit() {
-    g_unloading = true;
-    // Any strip's message window will do: it lets go of all, on their own thread.
-    // Looked for by class, since a strip may not know its own window yet.
-    HWND post = nullptr;
-    for (HWND h = nullptr; !post && (h = FindWindowExW(HWND_MESSAGE, h, PostClass, nullptr));) {
+void Wh_ModBeforeUninit() { g_unloading = true; }
+
+// Everything of ours lets go. On Terminal's thread. False while code of ours is
+// further up the stack.
+bool LetGoAll() {
+    if (g_inside) return false;
+    for (auto& w : std::exchange(g_waiting, {})) {
+        try {
+            if (auto t = w.tabs.get()) t.Loaded(w.token);
+        } catch (...) {
+        }
+    }
+    for (auto& s : std::exchange(g_strips, {})) {
+        try {
+            s->Detach();
+        } catch (...) {
+        }
+    }
+    Uncover();
+    if (g_arrivalTimer) KillTimer(nullptr, std::exchange(g_arrivalTimer, 0));
+    if (g_arrival.window) Cloak(g_arrival.window, FALSE);
+    g_arrival = {};
+    return true;
+}
+// The hooks are gone by now, so nothing new begins. Terminal never waits for this
+// thread, so this can wait for it as long as it takes.
+void Wh_ModUninit() {
+    std::vector<HWND> windows;
+    EnumWindows([](HWND h, LPARAM l) -> BOOL {
         DWORD pid = 0;
-        GetWindowThreadProcessId(h, &pid);
-        if (pid == GetCurrentProcessId()) post = h;
-    }
-    DWORD_PTR done = 0;
-    if (post) SendMessageTimeoutW(post, Quit, 0, 0, SMTO_ABORTIFHUNG, 5000, &done);
-    if (post && !done) {
-        // Terminal still holds handlers of ours, so they have to stay.
-        HMODULE stay = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)&OnPost, &stay);
-        Wh_Log(L"couldn't let go, staying loaded");
-        return;
-    }
+        if (GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId() && IsTerminalWindow(h)) ((std::vector<HWND>*)l)->push_back(h);
+        return TRUE;
+    }, (LPARAM)&windows);
+    bool done = false;
+    // All windows are of one thread, so any that is still there will do.
+    for (HWND h : windows)
+        while (!done && OnThreadOf(h, [](void* done) { *(bool*)done = LetGoAll(); }, &done) && !done) Sleep(20);
     UnregisterClassW(PostClass, Self());
 }
