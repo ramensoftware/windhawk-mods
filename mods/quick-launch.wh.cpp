@@ -1870,6 +1870,15 @@ struct Bar {
 // thread, which RemoveBar takes care of.
 [[clang::no_destroy]] static std::optional<Bar> g_bar;
 
+// Explorer places the menu of a taskbar button (its jump list) from the
+// taskbar's frame, without the margin the bar adds before the buttons (see
+// SetGap): it would open where the button was without the bar. The hook of
+// CTaskListWnd::_ComputeJumpViewPosition moves it by that margin, in physical
+// pixels, on the bar's display only. Written on the taskbar's thread.
+static std::atomic<int> g_jumpViewOffset;  // 0 for none
+static std::atomic<bool> g_jumpViewVertical;
+static std::atomic<HMONITOR> g_jumpViewMonitor;
+
 // Without a font in the settings, the default one of the taskbar is the one of
 // the labels of its buttons. The weight and italic are those of the title or
 // of the names of the items.
@@ -2371,6 +2380,14 @@ static void SetGap(Bar& bar, double gap) {
     }
     bar.repeater.Margin(margin);
     bar.gap = gap;
+    // Next to the notification area, the margin follows the buttons, which
+    // keep their place.
+    g_jumpViewMonitor = MonitorFromWindow(bar.taskbar, MONITOR_DEFAULTTONEAREST);
+    g_jumpViewVertical = bar.vertical;
+    g_jumpViewOffset =
+        bar.right ? 0
+                  : static_cast<int>(std::lround(
+                        gap * bar.dpi / USER_DEFAULT_SCREEN_DPI));
 }
 
 // Runs on every layout pass of the taskbar, so it only writes what changed:
@@ -3091,6 +3108,26 @@ static void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
     SetEvent(g_reloadEvent);  // Explorer has just rebuilt the taskbar
 }
 
+using CTaskListWnd_ComputeJumpViewPosition_t =
+    HRESULT(WINAPI*)(void*, void*, int, winrt::Windows::Foundation::Point*,
+                     void*, void*);
+static CTaskListWnd_ComputeJumpViewPosition_t
+    CTaskListWnd_ComputeJumpViewPosition_Original;
+static HRESULT WINAPI CTaskListWnd_ComputeJumpViewPosition_Hook(
+    void* pThis, void* group, int param,
+    winrt::Windows::Foundation::Point* point, void* hAlign, void* vAlign) {
+    HRESULT hr = CTaskListWnd_ComputeJumpViewPosition_Original(
+        pThis, group, param, point, hAlign, vAlign);
+    int offset = g_jumpViewOffset;
+    if (FAILED(hr) || !point || !offset)
+        return hr;
+    POINT at{std::lround(point->X), std::lround(point->Y)};
+    if (MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST) != g_jumpViewMonitor)
+        return hr;  // another display's taskbar, without the bar
+    (g_jumpViewVertical ? point->Y : point->X) += static_cast<float>(offset);
+    return hr;
+}
+
 BOOL Wh_ModInit() {
     HMODULE module = LoadLibraryExW(L"taskbar.dll", nullptr,
                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -3110,6 +3147,11 @@ BOOL Wh_ModInit() {
         {{LR"(public: virtual void __cdecl TrayUI::StartTaskbar(void))"},
          &TrayUI_StartTaskbar_Original,
          TrayUI_StartTaskbar_Hook},
+        // Optional: without it, only the menus of the taskbar buttons are off.
+        {{LR"(protected: long __cdecl CTaskListWnd::_ComputeJumpViewPosition(struct ITaskBtnGroup *,int,struct Windows::Foundation::Point &,enum Windows::UI::Xaml::HorizontalAlignment &,enum Windows::UI::Xaml::VerticalAlignment &)const )"},
+         &CTaskListWnd_ComputeJumpViewPosition_Original,
+         CTaskListWnd_ComputeJumpViewPosition_Hook,
+         true},
     };
     if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks)))
         return FALSE;
