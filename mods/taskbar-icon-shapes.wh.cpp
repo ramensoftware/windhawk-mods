@@ -56,7 +56,7 @@ This makes the shape visible on icons with transparent edges.
 
 ## Notes
 
-- Windows 11 (x64) only.
+- Windows 11 only.
 - Search, Task view, Widgets, tray icons and the separators of the Taskbar Icon
   Separators mod are left untouched.
 - Round or irregular icons can leave gaps in some shapes: raise the icon zoom or
@@ -163,6 +163,7 @@ This makes the shape visible on icons with transparent edges.
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace winrt::Windows::UI::Xaml;
@@ -179,13 +180,24 @@ struct IGeometrySource2DInterop : ::IUnknown {
 __CRT_UUID_DECL(IGeometrySource2DInterop, 0x0657AF73, 0x53FD, 0x47CF, 0x84,
                 0xFF, 0xC8, 0x49, 0x2D, 0x2A, 0x80, 0xA3)
 
+// Composition keeps the geometry source of a path alive for as long as the
+// path lives. The count is waited on at unload so no release runs in the
+// unloaded mod.
+std::atomic<int> g_liveGeometrySources{0};
+
 struct GeometrySource
     : winrt::implements<GeometrySource,
                         winrt::Windows::Graphics::IGeometrySource2D,
                         IGeometrySource2DInterop> {
     winrt::com_ptr<ID2D1Geometry> geometry;
 
-    GeometrySource(winrt::com_ptr<ID2D1Geometry> const& g) : geometry(g) {}
+    GeometrySource(winrt::com_ptr<ID2D1Geometry> const& g) : geometry(g) {
+        g_liveGeometrySources.fetch_add(1);
+    }
+
+    ~GeometrySource() {
+        g_liveGeometrySources.fetch_sub(1);
+    }
 
     HRESULT STDMETHODCALLTYPE GetGeometry(ID2D1Geometry** value) noexcept
         override {
@@ -217,6 +229,8 @@ struct Content {
     winrt::weak_ref<FrameworkElement> element;
     Media::Transform originalTransform{nullptr};
     wf::Point originalOrigin{};
+    winrt::event_token sizeChangedToken{};
+    bool sizeChangedAttached = false;
 };
 
 // Visible (non-transparent) part of an icon, as fractions of its size.
@@ -234,12 +248,18 @@ struct IconState {
     float translateX = 0, translateY = 0;
     float originX = 0, originY = 0;
     std::shared_ptr<Measurement> measurement;
+    Media::Imaging::RenderTargetBitmap capture{nullptr};
+    wf::IAsyncAction render{nullptr};
+    wf::IAsyncOperation<winrt::Windows::Storage::Streams::IBuffer> readback{
+        nullptr};
+    winrt::weak_ref<FrameworkElement> captureElement;
+    float extraZoom = 1;
+    bool retry = false;
     void* measuredElement = nullptr;
     void* measuredSource = nullptr;
     int attempts = 0;
     bool hidIndicator = false;
     bool hidBackground = false;
-    bool seen = false;
 };
 
 // Outline of the selected shape, and the square which fits inside it.
@@ -249,14 +269,45 @@ float g_containCenterY;
 
 // Used only on the taskbar UI thread.
 std::map<void*, IconState>* g_states;
-[[clang::no_destroy]] DispatcherTimer g_timer{nullptr};
-winrt::event_token g_timerToken;
+[[clang::no_destroy]] DispatcherTimer g_captureTimer{nullptr};
+winrt::event_token g_captureTimerToken;
+bool g_captureTimerRunning;
 ID2D1Factory* g_d2dFactory;
 
 std::atomic<bool> g_started;
-std::atomic<int> g_pending;
+std::atomic<bool> g_unloading;
+std::atomic<bool> g_taskbarViewDllLoaded;
 HANDLE g_stopEvent;
 HANDLE g_thread;
+
+thread_local bool g_inStyling;
+
+struct StylingScope {
+    StylingScope() { g_inStyling = true; }
+    ~StylingScope() { g_inStyling = false; }
+};
+
+void PollCaptures();
+
+void StartCaptureTimer() {
+    if (!g_captureTimer) {
+        g_captureTimer = DispatcherTimer();
+        g_captureTimer.Interval(std::chrono::milliseconds(50));
+        g_captureTimerToken =
+            g_captureTimer.Tick([](auto&&, auto&&) { PollCaptures(); });
+    }
+    if (!g_captureTimerRunning) {
+        g_captureTimer.Start();
+        g_captureTimerRunning = true;
+    }
+}
+
+void StopCaptureTimer() {
+    if (g_captureTimer && g_captureTimerRunning) {
+        g_captureTimer.Stop();
+    }
+    g_captureTimerRunning = false;
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Shapes
@@ -702,10 +753,31 @@ void RemoveHost(Controls::Panel const& panel,
     weak = nullptr;
 }
 
+void CancelCapture(IconState& state) {
+    try {
+        if (state.render) {
+            state.render.Cancel();
+        }
+        if (state.readback) {
+            state.readback.Cancel();
+        }
+    } catch (...) {
+    }
+    state.render = nullptr;
+    state.readback = nullptr;
+    state.capture = nullptr;
+}
+
 void Restore(IconState& state) {
     try {
         for (auto& content : state.contents) {
             if (auto element = content.element.get()) {
+                if (content.sizeChangedAttached) {
+                    try {
+                        element.SizeChanged(content.sizeChangedToken);
+                    } catch (...) {
+                    }
+                }
                 Hosting::ElementCompositionPreview::GetElementVisual(element)
                     .Clip(nullptr);
                 element.RenderTransform(content.originalTransform);
@@ -723,6 +795,9 @@ void Restore(IconState& state) {
 // Restores the icon along with anything that was hidden for it.
 void Release(IconState& state) {
     Restore(state);
+    CancelCapture(state);
+    state.measurement = nullptr;
+    state.retry = false;
 
     try {
         if (auto panel = state.panel.get()) {
@@ -765,59 +840,115 @@ Controls::Border MakeHost(wuc::Compositor const& compositor,
     return host;
 }
 
-// Renders the icon off screen and finds the bounds of its opaque pixels.
-winrt::fire_and_forget Measure(FrameworkElement element,
-                               std::shared_ptr<Measurement> result) {
-    g_pending++;
-    try {
-        Media::Imaging::RenderTargetBitmap bitmap;
-        co_await bitmap.RenderAsync(element);
-        auto buffer = co_await bitmap.GetPixelsAsync();
-
-        int width = bitmap.PixelWidth();
-        int height = bitmap.PixelHeight();
-        if (width > 0 && height > 0 &&
-            buffer.Length() >= (uint32_t)width * height * 4) {
-            const uint8_t* pixels = buffer.data();
-            int left = width, top = height, right = -1, bottom = -1;
-            for (int y = 0; y < height; y++) {
-                for (int x = 0; x < width; x++) {
-                    // BGRA. Faint shadows don't count.
-                    if (pixels[(y * width + x) * 4 + 3] > 40) {
-                        left = std::min(left, x);
-                        right = std::max(right, x);
-                        top = std::min(top, y);
-                        bottom = std::max(bottom, y);
-                    }
-                }
-            }
-            if (right >= left && bottom >= top) {
-                result->x = (float)left / width;
-                result->y = (float)top / height;
-                result->width = (float)(right - left + 1) / width;
-                result->height = (float)(bottom - top + 1) / height;
-                result->found = true;
+// Polls the off-screen render and readback, and scans the finished pixels for
+// the bounds of the opaque part of the icon. Returns true while in flight.
+bool PollCapture(IconState& state) {
+    if (state.render) {
+        auto status = state.render.Status();
+        if (status == wf::AsyncStatus::Started) {
+            return true;
+        }
+        state.render = nullptr;
+        if (status == wf::AsyncStatus::Completed) {
+            try {
+                state.readback = state.capture.GetPixelsAsync();
+                return true;
+            } catch (...) {
+                Wh_Log(L"Measure error %08X", winrt::to_hresult());
             }
         }
+        state.capture = nullptr;
+        if (state.measurement) {
+            state.measurement->done = true;
+        }
+        return false;
+    }
+
+    if (state.readback) {
+        auto status = state.readback.Status();
+        if (status == wf::AsyncStatus::Started) {
+            return true;
+        }
+        auto finished = std::exchange(state.readback, nullptr);
+        if (status == wf::AsyncStatus::Completed) {
+            try {
+                auto buffer = finished.GetResults();
+                int width = state.capture.PixelWidth();
+                int height = state.capture.PixelHeight();
+                if (state.measurement && width > 0 && height > 0 &&
+                    buffer.Length() >= (uint32_t)width * height * 4) {
+                    const uint8_t* pixels = buffer.data();
+                    int left = width, top = height, right = -1, bottom = -1;
+                    for (int y = 0; y < height; y++) {
+                        for (int x = 0; x < width; x++) {
+                            // BGRA. Faint shadows don't count.
+                            if (pixels[(y * width + x) * 4 + 3] > 40) {
+                                left = std::min(left, x);
+                                right = std::max(right, x);
+                                top = std::min(top, y);
+                                bottom = std::max(bottom, y);
+                            }
+                        }
+                    }
+                    if (right >= left && bottom >= top) {
+                        state.measurement->x = (float)left / width;
+                        state.measurement->y = (float)top / height;
+                        state.measurement->width =
+                            (float)(right - left + 1) / width;
+                        state.measurement->height =
+                            (float)(bottom - top + 1) / height;
+                        state.measurement->found = true;
+                    }
+                }
+            } catch (...) {
+                Wh_Log(L"Measure error %08X", winrt::to_hresult());
+            }
+        }
+        state.capture = nullptr;
+        if (state.measurement) {
+            state.measurement->done = true;
+        }
+        return false;
+    }
+
+    return false;
+}
+
+void StartCapture(IconState& state,
+                  FrameworkElement const& element,
+                  float extraZoom) {
+    CancelCapture(state);
+    state.captureElement = winrt::make_weak(element);
+    state.extraZoom = extraZoom;
+    try {
+        state.capture = Media::Imaging::RenderTargetBitmap();
+        state.render = state.capture.RenderAsync(element);
+        StartCaptureTimer();
     } catch (...) {
         Wh_Log(L"Measure error %08X", winrt::to_hresult());
+        state.capture = nullptr;
+        state.render = nullptr;
+        if (state.measurement) {
+            state.measurement->done = true;
+        }
     }
-    result->done = true;
-    g_pending--;
 }
 
 void StyleIcon(Controls::Panel const& panel,
                std::vector<FrameworkElement> const& elements,
                float shapeSize,
                float extraZoom) {
+    if (!g_states || g_inStyling) {
+        return;
+    }
+    StylingScope stylingScope;
+
     void* key = winrt::get_abi(panel);
     auto& state = (*g_states)[key];
-    state.seen = true;
 
     if (state.panel.get() != panel) {
         Release(state);
         state = IconState{};
-        state.seen = true;
         state.panel = winrt::make_weak(panel);
     }
 
@@ -859,6 +990,8 @@ void StyleIcon(Controls::Panel const& panel,
 
         if (state.measuredElement != elementKey ||
             state.measuredSource != sourceKey) {
+            CancelCapture(state);
+            state.retry = false;
             state.measuredElement = elementKey;
             state.measuredSource = sourceKey;
             state.measurement = nullptr;
@@ -866,26 +999,36 @@ void StyleIcon(Controls::Panel const& panel,
         }
 
         // Retry if the image wasn't ready yet.
+        bool retry = false;
         if (state.measurement && state.measurement->done &&
             !state.measurement->found && state.attempts < 20) {
             state.measurement = nullptr;
+            retry = true;
         }
 
         if (!state.measurement) {
             if (!state.contents.empty()) {
-                // Measure on the next tick, once the icon is unstyled.
+                // Measure on the next poll, once the icon is unstyled.
                 Restore(state);
+                if (retry) {
+                    state.retry = true;
+                    state.captureElement = winrt::make_weak(first);
+                    state.extraZoom = extraZoom;
+                    StartCaptureTimer();
+                }
                 return;
             }
+            state.retry = false;
             state.attempts++;
             state.measurement = std::make_shared<Measurement>();
-            Measure(first, state.measurement);
+            StartCapture(state, first, extraZoom);
             return;
         }
 
         if (!state.measurement->done) {
             return;
         }
+        state.retry = false;
     }
 
     bool styled = !state.contents.empty() &&
@@ -991,6 +1134,25 @@ void StyleIcon(Controls::Panel const& panel,
         content.element = winrt::make_weak(element);
         content.originalTransform = element.RenderTransform();
         content.originalOrigin = element.RenderTransformOrigin();
+        content.sizeChangedToken = element.SizeChanged(
+            [weakPanel = winrt::make_weak(panel),
+             weakElement = winrt::make_weak(element), extraZoom](auto&&,
+                                                                 auto&&) {
+                if (g_unloading || g_inStyling) {
+                    return;
+                }
+                auto p = weakPanel.get();
+                auto e = weakElement.get();
+                if (!p || !e) {
+                    return;
+                }
+                try {
+                    StyleIcon(p, {e}, g_settings.shapeSize, extraZoom);
+                } catch (...) {
+                    Wh_Log(L"Styling error %08X", winrt::to_hresult());
+                }
+            });
+        content.sizeChangedAttached = true;
         state.contents.push_back(content);
 
         Media::CompositeTransform transform;
@@ -1033,6 +1195,50 @@ void StyleIcon(Controls::Panel const& panel,
                 .Offset({position.X - shapeSize / 2 - origin.X,
                          position.Y - shapeSize / 2 - origin.Y, 0});
         }
+    }
+}
+
+void PollCaptures() {
+    if (!g_states) {
+        StopCaptureTimer();
+        return;
+    }
+    bool any = false;
+    for (auto& [key, state] : *g_states) {
+        if (state.render || state.readback) {
+            bool work = PollCapture(state);
+            if (!work) {
+                if (auto panel = state.panel.get()) {
+                    if (auto element = state.captureElement.get()) {
+                        try {
+                            StyleIcon(panel, {element}, g_settings.shapeSize,
+                                      state.extraZoom);
+                        } catch (...) {
+                            Wh_Log(L"Styling error %08X",
+                                   winrt::to_hresult());
+                        }
+                    }
+                }
+            }
+        } else if (state.retry) {
+            state.retry = false;
+            if (auto panel = state.panel.get()) {
+                if (auto element = state.captureElement.get()) {
+                    try {
+                        StyleIcon(panel, {element}, g_settings.shapeSize,
+                                  state.extraZoom);
+                    } catch (...) {
+                        Wh_Log(L"Styling error %08X", winrt::to_hresult());
+                    }
+                }
+            }
+        }
+        if (state.render || state.readback || state.retry) {
+            any = true;
+        }
+    }
+    if (!any) {
+        StopCaptureTimer();
     }
 }
 
@@ -1129,8 +1335,10 @@ XamlRoot GetXamlRoot(HWND hTaskSwWnd,
         return nullptr;
     }
 
-    // sub rsp,28 ; add rcx,<offset>
     size_t offset = 0x10;
+#if defined(_M_X64)
+    // 48:83EC 28 | sub rsp,28
+    // 48:83C1 48 | add rcx,48
     const BYTE* b = (const BYTE*)TaskbarHost_FrameHeight_Original;
     if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
         b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
@@ -1138,6 +1346,18 @@ XamlRoot GetXamlRoot(HWND hTaskSwWnd,
     } else {
         Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
     }
+#elif defined(_M_ARM64)
+    // pacibsp ; stp fp, lr, [sp, #-0x10]! ; mov fp, sp ; ldr x8, [x0, #XX]!
+    const DWORD* p = (const DWORD*)TaskbarHost_FrameHeight_Original;
+    if (p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+        p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+        offset = (p[3] >> 12) & 0xFF;
+    } else {
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+    }
+#else
+#error "Unsupported architecture"
+#endif
 
     XamlRoot result{nullptr};
     auto* unknown = *(::IUnknown**)((BYTE*)sharedPtr[0] + offset);
@@ -1187,27 +1407,11 @@ BOOL CALLBACK StyleTaskbarWindow(HWND hWnd, LPARAM) {
     return TRUE;
 }
 
-void Tick() {
+void WalkTaskbars() {
     if (!g_states) {
         return;
     }
-
-    for (auto& [key, state] : *g_states) {
-        state.seen = false;
-    }
-
     EnumThreadWindows(GetCurrentThreadId(), StyleTaskbarWindow, 0);
-
-    // Restore and drop icons which are gone or no longer apply, such as a
-    // recycled app button that now holds a separator.
-    for (auto it = g_states->begin(); it != g_states->end();) {
-        if (!it->second.seen) {
-            Release(it->second);
-            it = g_states->erase(it);
-        } else {
-            ++it;
-        }
-    }
 }
 
 void RestoreAll() {
@@ -1218,6 +1422,7 @@ void RestoreAll() {
         Release(state);
     }
     g_states->clear();
+    StopCaptureTimer();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1270,7 +1475,7 @@ bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc) {
 }
 
 void StartOnUiThread() {
-    if (g_timer) {
+    if (g_states) {
         return;
     }
 
@@ -1280,23 +1485,20 @@ void StartOnUiThread() {
                 D2D1_FACTORY_TYPE_MULTI_THREADED, &g_d2dFactory));
         }
         g_states = new std::map<void*, IconState>();
-        g_timer = DispatcherTimer();
-        g_timer.Interval(std::chrono::milliseconds(250));
-        g_timerToken = g_timer.Tick([](auto&&, auto&&) { Tick(); });
-        g_timer.Start();
         g_started = true;
-        Tick();
+        WalkTaskbars();
     } catch (...) {
         Wh_Log(L"Start error %08X", winrt::to_hresult());
     }
 }
 
 void StopOnUiThread() {
-    if (g_timer) {
-        g_timer.Stop();
-        g_timer.Tick(g_timerToken);
-        g_timer = nullptr;
+    if (g_captureTimer) {
+        g_captureTimer.Stop();
+        g_captureTimer.Tick(g_captureTimerToken);
+        g_captureTimer = nullptr;
     }
+    g_captureTimerRunning = false;
     RestoreAll();
     delete g_states;
     g_states = nullptr;
@@ -1361,6 +1563,148 @@ void LoadSettings() {
         Wh_GetIntSetting(L"hideButtonBackground");
 }
 
+void ReleasePanel(Controls::Panel const& panel) {
+    if (!g_states) {
+        return;
+    }
+    auto it = g_states->find(winrt::get_abi(panel));
+    if (it != g_states->end()) {
+        Release(it->second);
+    }
+}
+
+void UpdateTaskListButtonFromNative(void* pThis) {
+    try {
+        void* taskListButtonIUnknownPtr = (void**)pThis + 3;
+        winrt::Windows::Foundation::IUnknown taskListButtonIUnknown;
+        winrt::copy_from_abi(taskListButtonIUnknown,
+                             taskListButtonIUnknownPtr);
+        auto button = taskListButtonIUnknown.as<FrameworkElement>();
+        if (!button) {
+            return;
+        }
+        if (IsSeparator(button)) {
+            if (auto icon = FindByName(button, L"Icon")) {
+                if (auto panel = Media::VisualTreeHelper::GetParent(icon)
+                                    .try_as<Controls::Panel>()) {
+                    ReleasePanel(panel);
+                }
+            }
+            return;
+        }
+        StyleButton(button, FindByName(button, L"Icon"));
+    } catch (...) {
+        Wh_Log(L"Styling error %08X", winrt::to_hresult());
+    }
+}
+
+void UpdateStartButtonFromNative(void* pThis) {
+    try {
+        FrameworkElement button{nullptr};
+        ((IUnknown**)pThis)[1]->QueryInterface(
+            winrt::guid_of<FrameworkElement>(), winrt::put_abi(button));
+        if (!button || !g_settings.startButton) {
+            return;
+        }
+        if (winrt::get_class_name(button) !=
+                L"Taskbar.ExperienceToggleButton" ||
+            Automation::AutomationProperties::GetAutomationId(button) !=
+                L"StartButton") {
+            return;
+        }
+        StyleButton(button, FindByName(button, L"Icon"),
+                    g_settings.startZoom);
+    } catch (...) {
+        Wh_Log(L"Styling error %08X", winrt::to_hresult());
+    }
+}
+
+using TaskListButton_UpdateVisualStates_t = void(WINAPI*)(void* pThis);
+TaskListButton_UpdateVisualStates_t
+    TaskListButton_UpdateVisualStates_Original;
+void WINAPI TaskListButton_UpdateVisualStates_Hook(void* pThis) {
+    TaskListButton_UpdateVisualStates_Original(pThis);
+    if (g_unloading || g_inStyling || !g_states) {
+        return;
+    }
+    UpdateTaskListButtonFromNative(pThis);
+}
+
+using TaskListButton_Icon_t = void(WINAPI*)(void* pThis,
+                                            LONG_PTR randomAccessStream);
+TaskListButton_Icon_t TaskListButton_Icon_Original;
+void WINAPI TaskListButton_Icon_Hook(void* pThis,
+                                      LONG_PTR randomAccessStream) {
+    TaskListButton_Icon_Original(pThis, randomAccessStream);
+    if (g_unloading || g_inStyling || !g_states) {
+        return;
+    }
+    UpdateTaskListButtonFromNative(pThis);
+}
+
+using ExperienceToggleButton_UpdateButtonPadding_t = void(WINAPI*)(void* pThis);
+ExperienceToggleButton_UpdateButtonPadding_t
+    ExperienceToggleButton_UpdateButtonPadding_Original;
+void WINAPI ExperienceToggleButton_UpdateButtonPadding_Hook(void* pThis) {
+    ExperienceToggleButton_UpdateButtonPadding_Original(pThis);
+    if (g_unloading || g_inStyling || !g_states) {
+        return;
+    }
+    UpdateStartButtonFromNative(pThis);
+}
+
+bool HookTaskbarViewDllSymbols(HMODULE module) {
+    // Taskbar.View.dll, ExplorerExtensions.dll
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"},
+            &TaskListButton_UpdateVisualStates_Original,
+            TaskListButton_UpdateVisualStates_Hook,
+        },
+        {
+            {LR"(public: void __cdecl winrt::Taskbar::implementation::TaskListButton::Icon(struct winrt::Windows::Storage::Streams::IRandomAccessStream))"},
+            &TaskListButton_Icon_Original,
+            TaskListButton_Icon_Hook,
+        },
+        {
+            {LR"(protected: virtual void __cdecl winrt::Taskbar::implementation::ExperienceToggleButton::UpdateButtonPadding(void))"},
+            &ExperienceToggleButton_UpdateButtonPadding_Original,
+            ExperienceToggleButton_UpdateButtonPadding_Hook,
+        },
+    };
+
+    if (!HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+        Wh_Log(L"HookSymbols failed");
+        return false;
+    }
+    return true;
+}
+
+HMODULE GetTaskbarViewModuleHandle() {
+    HMODULE module = GetModuleHandle(L"Taskbar.View.dll");
+    if (!module) {
+        module = GetModuleHandle(L"ExplorerExtensions.dll");
+    }
+    return module;
+}
+
+using LoadLibraryExW_t = decltype(&LoadLibraryExW);
+LoadLibraryExW_t LoadLibraryExW_Original;
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
+                                   HANDLE hFile,
+                                   DWORD dwFlags) {
+    HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
+    if (module && !g_unloading && !g_taskbarViewDllLoaded &&
+        GetTaskbarViewModuleHandle() == module &&
+        !g_taskbarViewDllLoaded.exchange(true)) {
+        Wh_Log(L"Loaded %s", lpLibFileName);
+        if (HookTaskbarViewDllSymbols(module)) {
+            Wh_ApplyHookOperations();
+        }
+    }
+    return module;
+}
+
 bool HookTaskbarDllSymbols() {
     HMODULE module =
         LoadLibraryEx(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -1401,7 +1745,24 @@ bool HookTaskbarDllSymbols() {
 
 BOOL Wh_ModInit() {
     LoadSettings();
-    return HookTaskbarDllSymbols();
+    if (!HookTaskbarDllSymbols()) {
+        return FALSE;
+    }
+
+    if (HMODULE taskbarViewModule = GetTaskbarViewModuleHandle()) {
+        g_taskbarViewDllLoaded = true;
+        if (!HookTaskbarViewDllSymbols(taskbarViewModule)) {
+            return FALSE;
+        }
+    } else {
+        HMODULE kernelBaseModule = GetModuleHandle(L"kernelbase.dll");
+        auto pLoadLibraryExW = (decltype(&LoadLibraryExW))GetProcAddress(
+            kernelBaseModule, "LoadLibraryExW");
+        WindhawkUtils::SetFunctionHook(pLoadLibraryExW, LoadLibraryExW_Hook,
+                                       &LoadLibraryExW_Original);
+    }
+
+    return TRUE;
 }
 
 void Wh_ModAfterInit() {
@@ -1410,6 +1771,7 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModUninit() {
+    g_unloading = true;
     if (g_thread) {
         SetEvent(g_stopEvent);
         WaitForSingleObject(g_thread, INFINITE);
@@ -1421,17 +1783,12 @@ void Wh_ModUninit() {
         RunFromWindowThread(hWnd, StopOnUiThread);
     }
 
-    // Let pending measurements finish before the mod's code is unloaded.
-    for (int i = 0; i < 300 && g_pending > 0; i++) {
+    // The geometry sources are objects of this DLL that composition holds for
+    // as long as a path lives, and the paths are released on the taskbar
+    // thread. Wait until the last one is gone.
+    while (g_liveGeometrySources.load() > 0) {
         Sleep(10);
     }
-    if (g_pending > 0) {
-        HMODULE module;
-        GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                              GET_MODULE_HANDLE_EX_FLAG_PIN,
-                          (LPCWSTR)&g_pending, &module);
-    }
-    Sleep(100);
 }
 
 void Wh_ModSettingsChanged() {
@@ -1439,7 +1796,7 @@ void Wh_ModSettingsChanged() {
         RunFromWindowThread(hWnd, [] {
             RestoreAll();
             LoadSettings();
-            Tick();
+            WalkTaskbars();
         });
     }
 }
