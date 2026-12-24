@@ -28,7 +28,7 @@ Press **Ctrl+Shift+A** to open Tab Manager. Search by folder name, path or works
 Right-click an unpinned tab and choose **Move to workspace** to send it to another workspace. Keep at least one tab in the original window.
 
 - Right-click a tab in Explorer or Tab Manager to open it side by side. Drag the shared edge to resize both windows. Pinned tabs and the last tab open as copies. Separate windows have their own temporary tabs and pins. Create a workspace with the current tabs to keep them.
-- In Settings, choose **Default workspace for links** to send folder links to this window while it is open. **Ctrl+Shift+click** a folder in the file list or a folder shortcut in Start to open it separately.
+- In Settings, choose **Default workspace for links** to send folder links to this window while it is open. **Ctrl+Shift+click** a folder in the file list or a folder shortcut in Start to open it separately. Turn off **Ctrl+Shift+click in Explorer** to keep range selection in the file list.
 - Turn on **Double-click to go up** to open the parent folder by double-clicking empty space in the file list.
 
 ## Faster startup
@@ -45,7 +45,7 @@ Explorer opens your active folder first and loads the other tabs in the backgrou
 - **Recently closed.** Press **Ctrl+Shift+T** to reopen a tab or window. Browse up to 200 entries across restarts. Clear today, the last 7 or 30 days, or the entire list.
 - **Recovery.** Preview up to five saved sessions and restore only the missing folders.
 - **Navigation.** Go back within a tab and remember your selection and scroll position. Press **Ctrl+Alt+N** to open a separate window.
-- **Tab actions.** Right-click a search result to pin or close a tab, open it in a separate window or create a desktop shortcut.
+- **Tab actions.** Right-click a search result to pin or close a tab, open it in a separate window or create a desktop shortcut. The shortcut stays on your desktop and opens the folder even if you remove the mod.
 
 ## Make it yours
 
@@ -111,7 +111,10 @@ Sessions stay local to your Windows account. Exported workspaces (`.etmw`), sett
   $description: Only applies to the selected tab when at least one other tab is open. Tab manager can override this default for your account.
 - doubleClickUp: false
   $name: Double-click to go up
-  $description: Double-click empty space in the file list to open the parent folder.
+  $description: Double-click empty space in the file list to open the parent folder. Tab manager can override this default for your account.
+- separateFileClick: true
+  $name: Ctrl+Shift+click in Explorer
+  $description: Open a folder separately when folder links open in tabs. Turn off for range selection. Tab manager can override this default for your account.
 - tabsAccountSid: ""
   $name: Limit single-window mode to one Windows account
   $description: Limits window grouping, Back history and the native tab strip buttons to this account. Leave empty for all enabled accounts.
@@ -181,7 +184,7 @@ static std::atomic<bool> openFoldersInTabs, autoSave, keepHistory, tabShortcuts,
 
 static std::atomic<bool> showPinIcon{true}, showTabManagerButton{true}, showWorkspacesButton{true};
 static std::atomic<bool> useWorkspaces, onDemand, rememberView, wheelSwitch, doubleClickClose;
-static std::atomic<bool> doubleClickUp;
+static std::atomic<bool> doubleClickUp, separateFileClick{true};
 
 // Remember failed writes so a later checkpoint can retry.
 static thread_local bool sessionWriteFailed{};
@@ -1785,6 +1788,7 @@ static constexpr Preference options[]={
     {L"rememberView",L"Remember folder views",L"Remember selection and scroll position."},
     {L"tabShortcuts",L"Tab action shortcuts",L"Enable pin, reopen and new window shortcuts."},
     {L"doubleClickUp",L"Double-click to go up",L"Double-click empty space in the file list."},
+    {L"separateFileClick",L"Ctrl+Shift+click in Explorer",L"Open folders separately. Turn off for range selection."},
 };
 static constexpr size_t optionCount=ARRAYSIZE(options);
 struct Preferences {
@@ -1848,8 +1852,8 @@ struct Preferences {
         size_t p=ARRAYSIZE(header)-1;
         for (size_t i=0;i<optionCount;++i) {
             auto key=std::wstring(options[i].key)+L"=";
-            if (i+1==optionCount && data.compare(p,key.size(),key)) {
-                candidate.value[i]=false; // Settings exported before 1.1.
+            if (i+2>=optionCount && data.compare(p,key.size(),key)) {
+                candidate.value[i]=i+1==optionCount; // Defaults for older exports.
                 continue;
             }
             if (data.compare(p,key.size(),key)) return false;
@@ -2751,8 +2755,57 @@ static bool separateKeys() {
            !(GetAsyncKeyState(VK_MENU)&0x8000);
 }
 static bool separateGesture() {
-    return GetTickCount64()<separateUntil.load() || separateKeys();
+    return GetTickCount64()<separateUntil.load();
 }
+// Shell launches can arrive after the keys have been released. Observe button
+// presses asynchronously, without intercepting other applications' input.
+struct ShellClicks {
+    HWND sink{};
+    static bool shellRoot(HWND root) {
+        if(hasClass(root,L"Progman") || hasClass(root,L"WorkerW") ||
+           hasClass(root,L"Shell_TrayWnd") || hasClass(root,L"Shell_SecondaryTrayWnd")) return true;
+        DWORD pid{};
+        GetWindowThreadProcessId(root,&pid);
+        wil::unique_handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid));
+        wchar_t path[MAX_PATH];
+        DWORD n=ARRAYSIZE(path);
+        if(!process || !QueryFullProcessImageNameW(process.get(),0,path,&n)) return false;
+        auto base=wcsrchr(path,L'\\');
+        return base && !_wcsicmp(base+1,L"StartMenuExperienceHost.exe");
+    }
+    void enable(bool on) {
+        if(on==!!sink) return;
+        RAWINPUTDEVICE dev{1,2,RIDEV_REMOVE,nullptr};
+        if(!on) {
+            RegisterRawInputDevices(&dev,1,sizeof(dev));
+            DestroyWindow(sink);
+            sink=nullptr;
+            separateUntil=0;
+            return;
+        }
+        // Never replace an existing mouse registration in the host.
+        UINT n=0;
+        if(GetRegisteredRawInputDevices(nullptr,&n,sizeof(dev))==UINT(-1)) return;
+        std::vector<RAWINPUTDEVICE> devices(n);
+        if(n && GetRegisteredRawInputDevices(devices.data(),&n,sizeof(dev))==UINT(-1)) return;
+        for(auto& d:devices) if(d.usUsagePage==1 && (d.usUsage==2 || !d.usUsage)) return;
+        auto w=CreateWindowExW(0,L"STATIC",nullptr,0,0,0,0,0,HWND_MESSAGE,nullptr,nullptr,nullptr);
+        if(!w) return;
+        dev={1,2,RIDEV_INPUTSINK,w};
+        if(RegisterRawInputDevices(&dev,1,sizeof(dev))) sink=w;
+        else DestroyWindow(w);
+    }
+    void read(const MSG& m) {
+        RAWINPUT raw{};
+        UINT n=sizeof(raw);
+        if(GetRawInputData(reinterpret_cast<HRAWINPUT>(m.lParam),RID_INPUT,&raw,&n,sizeof(RAWINPUTHEADER))==UINT(-1) ||
+           raw.header.dwType!=RIM_TYPEMOUSE || !(raw.data.mouse.usButtonFlags&RI_MOUSE_LEFT_BUTTON_DOWN)) return;
+        separateUntil=0;
+        if(openFoldersInTabs && separateKeys() && GetTickCount()-m.time<500 &&
+           shellRoot(GetAncestor(WindowFromPoint(m.pt),GA_ROOT))) separateUntil=GetTickCount64()+2500;
+    }
+    ~ShellClicks(){enable(false);}
+};
 struct ShortcutThread {
     DWORD owner;
     HWND frame{};
@@ -2760,11 +2813,11 @@ struct ShortcutThread {
     DWORD lastClick = 0, lastWheel = 0;
     POINT previousPoint{};
     static LRESULT CALLBACK mouseProc(int code, WPARAM msg, LPARAM data) {
-        if(code==HC_ACTION && self && openFoldersInTabs && msg==WM_LBUTTONDOWN) {
+        if(code==HC_ACTION && self && self->frame && openFoldersInTabs && separateFileClick && msg==WM_LBUTTONDOWN) {
             auto* click=reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
             if(separateKeys()) {
                 auto root=GetAncestor(WindowFromPoint(click->pt),GA_ROOT);
-                if(hasClass(root,L"CabinetWClass") && !GetPropW(root,excludedFrame)) {
+                if(root==self->frame && root==GetForegroundWindow() && !GetPropW(root,excludedFrame)) {
                     if(!self->lastClick || click->time-self->lastClick>GetDoubleClickTime() ||
                        abs(click->pt.x-self->previousPoint.x)>=GetSystemMetrics(SM_CXDOUBLECLK) ||
                        abs(click->pt.y-self->previousPoint.y)>=GetSystemMetrics(SM_CYDOUBLECLK))
@@ -2772,10 +2825,6 @@ struct ShortcutThread {
                                            MAKELPARAM(click->pt.x,click->pt.y));
                     self->lastClick=click->time;
                     self->previousPoint=click->pt;
-                } else if(!hasClass(root,L"CabinetWClass")) {
-                    // Start, desktop and third-party launchers can use different
-                    // root classes. Only the next shell launch consumes this.
-                    separateUntil=GetTickCount64()+2500;
                 }
                 return CallNextHookEx(nullptr,code,msg,data);
             }
@@ -2839,9 +2888,9 @@ struct ShortcutThread {
     void update() {
         HWND next = GetForegroundWindow();
         if (!hasClass(next, L"CabinetWClass") || GetPropW(next,excludedFrame) || !IsWindowEnabled(next) ||
-            !activeTab(next) || (!tabShortcuts && !recentSwitch && !useWorkspaces && !wheelSwitch && !doubleClickClose && !doubleClickUp)) next = nullptr;
+            !activeTab(next) || (!tabShortcuts && !recentSwitch && !useWorkspaces && !wheelSwitch && !doubleClickClose && !doubleClickUp && !(openFoldersInTabs && separateFileClick))) next = nullptr;
         const UINT wanted = (tabShortcuts ? 1U : 0U) | (recentSwitch ? 2U : 0U) |
-                            (useWorkspaces ? 4U : 0U) | (wheelSwitch ? 8U : 0U) | (doubleClickClose ? 16U : 0U) | (openFoldersInTabs ? 32U : 0U) | (doubleClickUp ? 64U : 0U);
+                            (useWorkspaces ? 4U : 0U) | (wheelSwitch ? 8U : 0U) | (doubleClickClose ? 16U : 0U) | (openFoldersInTabs && separateFileClick ? 32U : 0U) | (doubleClickUp ? 64U : 0U);
         auto keys=bindings();
         auto flags=wanted | (tabKeys ? 128U : 0U);
         if (frame == next && options == flags && registered==keys) return;
@@ -2849,7 +2898,7 @@ struct ShortcutThread {
         options = flags;
         registered=keys;
         frame = next;
-        if (openFoldersInTabs || (frame && (wheelSwitch || doubleClickClose || doubleClickUp)))
+        if (frame && ((openFoldersInTabs && separateFileClick) || wheelSwitch || doubleClickClose || doubleClickUp))
             mouse = SetWindowsHookExW(WH_MOUSE_LL, mouseProc, GetModuleHandleW(nullptr), 0);
         if (!frame) return;
         for (unsigned i=0;i<KeyCount;++i) {
@@ -2867,10 +2916,13 @@ struct ShortcutThread {
         auto hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
                                     nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT);
         if (!hook) return 0;
+        ShellClicks clicks;
         while (!stopped(0)) {
+            clicks.enable(openFoldersInTabs);
             self->update();
             MSG message;
             while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                if(message.message==WM_INPUT && message.hwnd==clicks.sink) clicks.read(message);
                 if (message.message == WM_HOTKEY) {
                     if (self->frame && self->frame == GetForegroundWindow())
                         PostThreadMessageW(self->owner, tabMessage, message.wParam,
@@ -3061,7 +3113,7 @@ struct DirectLinks {
         if (!reply) return false;
         DWORD pid = 0;
         if (GetWindowThreadProcessId(dest, &pid) && pid) AllowSetForegroundWindow(pid);
-        COPYDATASTRUCT packet{command.select ? selectItem : separateKeys() ? openDetached : openPath,
+        COPYDATASTRUCT packet{command.select ? selectItem : openPath,
                               static_cast<DWORD>(path.size() * sizeof(wchar_t)),
                               const_cast<PWSTR>(path.c_str())};
         DWORD_PTR result = 0;
@@ -3314,6 +3366,8 @@ static PortableSpace loadPortable(const std::wstring& file) {
 // Run the native file picker in its own STA. An open dialog must never
 // block autosave, Explorer link transfers, or the tool's message pump.
 struct WorkspaceDialog {
+    bool picking=false;
+    COLORREF color{},custom[16]{};
     HWND dialogParent{};
     wil::unique_handle thread;
     DWORD tid = 0;
@@ -3377,10 +3431,26 @@ struct WorkspaceDialog {
     static DWORD WINAPI run(void* context) {
         auto& task = *static_cast<WorkspaceDialog*>(context);
         if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
-            task.choose();
+            if(task.picking) {
+                CHOOSECOLORW c{sizeof(c)};
+                c.rgbResult=task.color;
+                c.lpCustColors=task.custom;
+                c.Flags=CC_FULLOPEN|CC_RGBINIT;
+                task.cancelled=!ChooseColorW(&c);
+                if(!task.cancelled) task.color=c.rgbResult;
+            } else task.choose();
             CoUninitialize();
         }
         return 0;
+    }
+    bool pick(HWND host,COLORREF initial) {
+        if(thread) return false;
+        owner=host;
+        picking=cancelled=true;
+        color=initial;
+        thread.reset(CreateThread(nullptr,0,run,this,0,&tid));
+        if(!thread) picking=false;
+        return !!thread;
     }
     bool start(HWND host, bool save, PortableSpace data, HWND parent=nullptr) {
         if (thread) return false;
@@ -5895,10 +5965,10 @@ struct SpacePanel : PickerPanel {
         auto query=input();
         matches.clear();offset=0;
         std::replace(query.begin(),query.end(),L'-',L' ');
-        if(!_wcsicmp(query.c_str(),L"weed") || !_wcsicmp(query.c_str(),L"marijuana") ||
-           !_wcsicmp(query.c_str(),L"hemp")) query=L"Cannabis";
+        bool leaf=!_wcsicmp(query.c_str(),L"Leaf") || !_wcsicmp(query.c_str(),L"Plant") ||
+                  !_wcsicmp(query.c_str(),L"Nature");
         for(auto& g:lucide)
-            if(query.empty() || FindStringOrdinal(FIND_FROMSTART,g.name,-1,query.c_str(),-1,TRUE)>=0)
+            if((leaf && g.code==leafIcon) || query.empty() || FindStringOrdinal(FIND_FROMSTART,g.name,-1,query.c_str(),-1,TRUE)>=0)
                 matches.push_back(&g);
         for(auto& g:gallery)
             if(query.empty() || FindStringOrdinal(FIND_FROMSTART,g.name,-1,query.c_str(),-1,TRUE)>=0)
@@ -6034,6 +6104,7 @@ struct SpacePanel : PickerPanel {
     bool fresh=false;
     HWND add{}, copy{}, rename{}, remove{}, importButton{}, exportButton{};
     WorkspaceDialog dialog;
+    unsigned pageSerial=0,colorPage=0;
     PortableSpace liveCopy;
     unsigned lastId = UINT_MAX;
     SpaceList items;
@@ -6272,6 +6343,7 @@ struct SpacePanel : PickerPanel {
     void page(Mode next, unsigned id = UINT_MAX, std::wstring problem = {}) {
         stopPreview();
         changing = true;
+        ++pageSerial;
         mode = next;
         choosing=false;
         hoverRow=-1;
@@ -6377,10 +6449,18 @@ struct SpacePanel : PickerPanel {
         }
         if (!writeSpaces(file, updated, editing==old && mode==Remove ? active : old)) return warn(L"Could not save workspaces. Please try again.");
         if (mode == Remove) {
+            bool wasDefault=linkWorkspace==editing;
+            if(wasDefault && !setLinkWorkspace(file,UINT_MAX)) {
+                if(!writeSpaces(file,items,old)) items=updated;
+                return warn(L"Could not clear the default workspace. The saved copy was kept.");
+            }
             auto oldFile = workspaceFile(file, editing);
             if (!DeleteFileW(oldFile.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) {
-                if (writeSpaces(file, items, old))
+                if (writeSpaces(file, items, old)) {
+                    if(wasDefault && !setLinkWorkspace(file,editing))
+                        return warn(L"Workspace kept. Please choose the default workspace again.");
                     return warn(L"Could not remove this workspace. Please try again.");
+                }
                 items = std::move(updated);
                 return page(Browse, active, L"Removed from the list. The saved copy is still on disk.");
             }
@@ -6411,6 +6491,16 @@ struct SpacePanel : PickerPanel {
     void finishTransfer(const Session& session) {
         if (!dialog.thread || WaitForSingleObject(dialog.thread.get(), 0) != WAIT_OBJECT_0) return;
         dialog.thread.reset();
+        if(dialog.picking) {
+            dialog.picking=false;
+            if(!dialog.cancelled && colorPage==pageSerial && IsWindowVisible(window) &&
+               useWorkspaces && usableFrame(dialog.owner) && session.workspace==active) {
+                draft=(draft&~colorMask)|tintBit|dialog.color;
+                preview();
+                refreshTheme();
+            }
+            return;
+        }
         if (container && !IsWindowVisible(window)) return;
         if (!useWorkspaces || !usableFrame(dialog.owner) || session.lastFrame != dialog.owner ||
             session.workspace != active || session.multiple || session.restoreOnOpen) return;
@@ -6457,14 +6547,9 @@ struct SpacePanel : PickerPanel {
         for(int i=0;i<16;i++) if(control==swatch[i]){
             COLORREF rgb=draft&0xffffff;
             if(i==15){
-                static thread_local COLORREF custom[16]{};
-                CHOOSECOLORW dialogColor{sizeof(CHOOSECOLORW)};
-                dialogColor.hwndOwner=window;
-                dialogColor.rgbResult=rgb;
-                dialogColor.lpCustColors=custom;
-                dialogColor.Flags=CC_FULLOPEN|CC_RGBINIT;
-                if(!ChooseColorW(&dialogColor)) return;
-                rgb=dialogColor.rgbResult;
+                colorPage=pageSerial;
+                if(!dialog.pick(owner,rgb)) warn(L"Could not open the color picker.");
+                return;
             } else rgb=colors[i];
             draft=(draft&~colorMask)|(i?tintBit|rgb:0);
             preview();
@@ -7308,7 +7393,7 @@ struct TabPicker : PickerPanel {
                 static constexpr PCWSTR icons[]={
                     L"\uE8F1",L"\uE8FD",L"\uE718",L"\uE962",L"\uE711",L"\uE8AB",
                     L"\uE8B7",L"\uE71B",L"\uE896",L"\uE74E",L"\uE81C",L"\uE7B3",
-                    L"\uE765",L"\uE74A",L"\uE8A7"
+                    L"\uE765",L"\uE74A",L"\uE7C9",L"\uE8A7"
                 };
                 static_assert(ARRAYSIZE(icons)==optionCount+1);
                 glyph=row.index==linkOption ? L"\uE71B" : row.index==workspaceNameOption ? L"\uE8D2" : icons[row.index];
@@ -8749,6 +8834,11 @@ struct SplitLayout {
 };
 thread_local SplitLayout SplitLayout::drag;
 
+static void splitWarning(PCWSTR reason) {
+    Wh_Log(L"Side by side: %s",reason);
+    MessageBeep(MB_ICONWARNING);
+}
+
 static bool splitFolder(IShellWindows* windows, HWND frame, const Tab& tab,
                         const std::wstring& clicked={},std::function<bool()>* verify=nullptr,
                         const Tab* launcher=nullptr) {
@@ -8756,8 +8846,7 @@ static bool splitFolder(IShellWindows* windows, HWND frame, const Tab& tab,
     const auto& requested=split ? tab.path : clicked;
     auto fail=[&](PCWSTR reason) {
         Wh_Log(L"Separate window: %s",reason);
-        if(!stopped(0)) MessageBoxW(frame,reason,split ? L"Open side by side" : L"Open in new window",
-                                     MB_OK|MB_ICONWARNING|MB_SETFOREGROUND);
+        if(!stopped(0)) MessageBeep(MB_ICONWARNING);
         return false;
     };
     auto folder=split ? folderId(tab.browser.Get()) : resolveFolder(requested,false);
@@ -8957,7 +9046,7 @@ static void tabCommand(UINT action, HWND frame, Session& session, TabJournal& jo
             if (close && keep && !split) return;
             if(split && keep) {
                 if(!sameStrip(frame,tabs) || !equalPath(location(tabs[targetIndex].browser.Get()),target.folder)) {
-                    MessageBoxW(frame,L"The tab changed. Please try again.",L"Open side by side",MB_ICONWARNING);
+                    splitWarning(L"The tab changed. Please try again.");
                     return;
                 }
                 // Keep the left side on the current folder for a background pin.
@@ -8967,8 +9056,7 @@ static void tabCommand(UINT action, HWND frame, Session& session, TabJournal& jo
             if (!activateTab(frame,target.tab,targetIndex,order.size()) ||
                 activeTab(frame)!=target.tab || GetForegroundWindow()!=frame ||
                 !equalPath(location(tabs[targetIndex].browser.Get()),target.folder)) {
-                if(split) MessageBoxW(frame,L"Explorer could not select the requested tab. Please try again.",
-                                      L"Open side by side",MB_ICONWARNING);
+                if(split) splitWarning(L"Explorer could not select the requested tab. Please try again.");
                 return;
             }
             if (!close) {
@@ -8978,16 +9066,14 @@ static void tabCommand(UINT action, HWND frame, Session& session, TabJournal& jo
             std::function<bool()> splitCheck;
             if(move || split) {
                 if(session.shrinkAt || session.restoreOnOpen || !sameStrip(frame,tabs)) {
-                    if(split) MessageBoxW(frame,L"Explorer is still updating its tabs. Please try again.",
-                                          L"Open side by side",MB_ICONWARNING);
+                    if(split) splitWarning(L"Explorer is still updating its tabs. Please try again.");
                     return;
                 }
                 bool delivered=move ? deliverFolder(windows,session,picker,target.folder) :
                                       splitFolder(windows,frame,tabs[targetIndex],{},&splitCheck);
                 if(!delivered || !sameStrip(frame,tabs) || activeTab(frame)!=target.tab ||
                    (split ? !splitCheck() : GetForegroundWindow()!=frame) || number(target.tab,pinMarked)) {
-                    if(split && delivered) MessageBoxW(frame,L"The tabs changed during the split. Both copies were kept.",
-                        L"Open side by side",MB_ICONWARNING);
+                    if(split && delivered) splitWarning(L"The tabs changed during the split. Both copies were kept.");
                     else if(!split) MessageBeep(MB_ICONWARNING);
                     return;
                 }
@@ -8997,8 +9083,7 @@ static void tabCommand(UINT action, HWND frame, Session& session, TabJournal& jo
             if (!closeSelectedTab(frame,target.tab,order.size(),splitCheck)) {
                 if (current!=target.tab && activeTab(frame)==target.tab)
                     activateTab(frame,current,index,order.size());
-                if(split) MessageBoxW(frame,L"The windows are side by side. Explorer could not close the original tab.",
-                                      L"Open side by side",MB_ICONWARNING);
+                if(split) splitWarning(L"The windows are side by side. Explorer could not close the original tab.");
                 else MessageBeep(MB_ICONWARNING);
                 return;
             }
@@ -9710,6 +9795,7 @@ static void loadTabSetting() {
     wheelSwitch=p.get(L"wheelSwitch");
     doubleClickClose=p.get(L"doubleClickClose");
     doubleClickUp=p.get(L"doubleClickUp");
+    separateFileClick=p.get(L"separateFileClick");
     recentSwitch=p.get(L"recentSwitch");
     openFoldersInTabs=p.get(L"openFoldersInTabs") && accountAllowed(L"tabsAccountSid");
 }
@@ -11120,7 +11206,7 @@ struct FolderServer {
         if (!ours(frame) || std::find(self->known.begin(), self->known.end(), frame) != self->known.end())
             return;
         self->known.push_back(frame);
-        if (!openFoldersInTabs || independent(frame) || separateKeys() || GetWindow(frame, GW_OWNER) || IsIconic(frame) ||
+        if (!openFoldersInTabs || independent(frame) || GetWindow(frame, GW_OWNER) || IsIconic(frame) ||
             (GetWindowLongPtrW(frame, GWL_EXSTYLE) & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) ||
             tabCount(frame) > 1) return;
         auto tool = FindWindowExW(HWND_MESSAGE, nullptr, DirectLinks::name, nullptr);
