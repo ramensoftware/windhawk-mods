@@ -11,7 +11,7 @@
 // @include         explorer.exe
 // @architecture    x86-64
 // @license         MIT
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lwindowsapp -lwinhttp -luser32 -lshell32 -lgdi32 -ladvapi32 -lws2_32 -liphlpapi -lcrypt32 -lbcrypt -lcomctl32 -lcomdlg32 -lxmllite -ld2d1 -ldwrite -ld3d11 -ldxgi -lwindowscodecs -ldwmapi -luxtheme -lkernel32
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lwindowsapp -lwinhttp -luser32 -lshell32 -lgdi32 -ladvapi32 -lws2_32 -liphlpapi -lcrypt32 -lbcrypt -lcomctl32 -lcomdlg32 -lxmllite -ld2d1 -ldwrite -ld3d11 -ldxgi -lwindowscodecs -ldwmapi -luxtheme -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -121,12 +121,14 @@ Cooldowns survive reloads; the flyout keeps the last reading and shows the next 
   for CLI updates; the CLI still does when you start it yourself. Automatic
   runs pause while a full-screen game or presentation is running; **Refresh**
   still runs it. After a failure the flyout says why (for example, that the
-  CLI needs you to sign in once). If it keeps failing, it is tried less often
-  until it works again. The CLI starts with your Antigravity CLI configuration;
-  it has no option to leave out your plugins or MCP servers.
+  CLI needs you to sign in once). If it keeps failing, or shows other quotas
+  than the running app, it is tried less often until that changes. The CLI
+  starts with your Antigravity CLI configuration; it has no option to leave out
+  your plugins or MCP servers.
 * When the Antigravity app's reading has no Gemini quota and the CLI can't fill
   it in, the flyout shows what the app reported, with "Gemini quota not
-  reported" and, if you need to do something in the CLI, what.
+  reported" and, if you need to do something in the CLI, what. It also says so
+  when the CLI may be signed in to another account.
 * Usage comes from undocumented endpoints that can change and stop working
   without notice. The author is not responsible for its accuracy.
 * Neither this mod nor its author is affiliated with Anthropic, OpenAI, Google,
@@ -224,6 +226,7 @@ Found a problem or have an idea?
 
 #include <windows.h>
 #include <sddl.h>
+#include <wtsapi32.h>
 #include <winternl.h>
 #include <shellapi.h>
 #include <commctrl.h>
@@ -719,6 +722,7 @@ enum class Str : int {
     StatusAntigravityCliTimeout,
     StatusAntigravityCliBadOutput,
     AntigravityGeminiNotReported,
+    AntigravityCliOtherAccount,
     SettingsGroupTaskbarTiles,
     SettingsGroupFlyout,
     SettingsGroupPreviewBackup,
@@ -1212,6 +1216,7 @@ static const PCWSTR kStringsEn[] = {
     /* StatusAntigravityCliTimeout */ L"The Antigravity CLI took too long to answer",
     /* StatusAntigravityCliBadOutput */ L"The Antigravity CLI gave an unexpected answer",
     /* AntigravityGeminiNotReported */ L"Gemini quota not reported",
+    /* AntigravityCliOtherAccount */ L"The Antigravity CLI shows different quotas: it may be signed in to another account",
     /* SettingsGroupTaskbarTiles */ L"Taskbar",
     /* SettingsGroupFlyout */ L"Flyout",
     /* SettingsGroupPreviewBackup */ L"Tools",
@@ -1704,6 +1709,7 @@ static const PCWSTR kStringsEs[] = {
     /* StatusAntigravityCliTimeout */ L"La CLI de Antigravity tardó demasiado en responder",
     /* StatusAntigravityCliBadOutput */ L"La CLI de Antigravity dio una respuesta inesperada",
     /* AntigravityGeminiNotReported */ L"Cuota de Gemini no informada",
+    /* AntigravityCliOtherAccount */ L"La CLI de Antigravity muestra otras cuotas: puede que use otra cuenta",
     /* SettingsGroupTaskbarTiles */ L"Barra de tareas",
     /* SettingsGroupFlyout */ L"Flyout",
     /* SettingsGroupPreviewBackup */ L"Herramientas",
@@ -2196,6 +2202,7 @@ static const PCWSTR kStringsZhHans[] = {
     /* StatusAntigravityCliTimeout */ L"Antigravity CLI 响应超时",
     /* StatusAntigravityCliBadOutput */ L"Antigravity CLI 返回了意外的结果",
     /* AntigravityGeminiNotReported */ L"未报告 Gemini 配额",
+    /* AntigravityCliOtherAccount */ L"Antigravity CLI 显示的配额不同：它可能登录了其他账户",
     /* SettingsGroupTaskbarTiles */ L"任务栏",
     /* SettingsGroupFlyout */ L"浮出面板",
     /* SettingsGroupPreviewBackup */ L"工具",
@@ -9179,6 +9186,8 @@ struct AgyCliState {
     bool haveSample = false;
     // The running app says something else: probably another sign-in.
     bool contradictedApp = false;
+    // It gave other values for the same quotas, instead of only leaving some out.
+    bool differedFromApp = false;
     // The account of this pass, and the polling interval.
     uint64_t identity = 0;
     ULONGLONG pollIntervalMs = ~0ULL;
@@ -10258,6 +10267,24 @@ static bool AgySampleRepeatsApp(const AccountData& sample, const AccountData& ap
     return true;
 }
 
+// Whether a CLI sample gives another value or window for a quota that the app shows too. One that only the app has
+// says nothing about the CLI's sign-in.
+static bool AgySampleDiffers(const AccountData& sample, const AccountData& app, bool rowsShown) {
+    auto differs = [](const WindowUsage& cli, const WindowUsage& live) {
+        if (cli.pct < 0 || live.pct < 0 || (cli.pct == 0 && live.pct == 0)) return false;
+        const bool otherWindow = cli.resetUnixMs && live.resetUnixMs && !IsSameQuotaWindow(cli, live);
+        return otherWindow || std::fabs(cli.pct - live.pct) > 5;
+    };
+    if (differs(sample.antigravityThirdParty5h, app.antigravityThirdParty5h) ||
+        differs(sample.antigravityThirdPartyWeek, app.antigravityThirdPartyWeek)) {
+        return true;
+    }
+    return rowsShown && std::any_of(app.antigravityOtherQuotas.begin(), app.antigravityOtherQuotas.end(), [&](const auto& row) {
+        return std::any_of(sample.antigravityOtherQuotas.begin(), sample.antigravityOtherQuotas.end(),
+                           [&](const auto& other) { return other.first == row.first && differs(other.second, row.second); });
+    });
+}
+
 // Decides what one Antigravity pass shows. `d` holds the app's result (a fresh reading, or the
 // previous one marked stale with the app's error); `prePass` is the reading before the pass. The CLI
 // is asked only when the account allows it and the app gave no reading or one without Gemini; `cli`
@@ -10391,6 +10418,12 @@ static ULONGLONG AgyIntervalMs(const AccountData& prePass, const AccountData& af
     return staleAppReading || staleSample ? 0 : pollIntervalMs;
 }
 
+// The polling interval of this pass. While the CLI contradicts the running app its readings can't be used, so it is
+// asked as seldom as one that keeps failing.
+static ULONGLONG AgyPassIntervalMs(const AgyCliState& state, bool appAnswered, ULONGLONG pollIntervalMs) {
+    return appAnswered && state.contradictedApp ? std::max(pollIntervalMs, kAgyBackoffMs) : pollIntervalMs;
+}
+
 // Notes whether the CLI's last reading contradicts the running app. Also after a pass without a run: the
 // app can come to repeat that reading, even when it is too old to be shown with the app's.
 static void UpdateAgyContradiction(AgyCliState* state, bool ran, bool appAnswered, bool rowsShown,
@@ -10399,7 +10432,17 @@ static void UpdateAgyContradiction(AgyCliState* state, bool ran, bool appAnswere
     const bool agrees = joined || (!ran && appAnswered && !HasAntigravityGemini(shown) && state->haveSample &&
                                    HasAntigravityGemini(state->sample) &&
                                    AgySampleRepeatsApp(state->sample, shown, rowsShown, 5));
-    if (ran || (agrees && !prePass.antigravityAppReading)) state->contradictedApp = appAnswered && !agrees;
+    if (!ran && (!agrees || prePass.antigravityAppReading)) return;
+    state->contradictedApp = appAnswered && !agrees;
+    state->differedFromApp = state->contradictedApp && state->haveSample && HasAntigravityGemini(state->sample) &&
+                             AgySampleDiffers(state->sample, shown, rowsShown);
+}
+
+// Says why the CLI's Gemini quota isn't shown with the running app's reading.
+static void ExplainAgyContradiction(const AgyCliState& state, bool appAnswered, AccountData* d) {
+    if (!appAnswered || !state.differedFromApp || HasAntigravityGemini(*d)) return;
+    d->extraLines += L"\n";
+    d->extraLines += Tr(Str::AntigravityCliOtherAccount);
 }
 
 // A reading's age is the time that passed since then, also when the system clock is corrected afterwards: its
@@ -10426,6 +10469,7 @@ static void FetchAntigravityLocalAccount(AccountData* d, uint64_t identity, bool
     if (g_unloading) return;
     const bool appAnswered = d->error.empty();
     g_agyCliState.identity = identity;
+    pollIntervalMs = AgyPassIntervalMs(g_agyCliState, appAnswered, pollIntervalMs);
     g_agyCliState.pollIntervalMs = pollIntervalMs;
     bool ran = false;
     ResolveAntigravityPass(prePass, d, cliUsage, [&] {
@@ -10447,6 +10491,7 @@ static void FetchAntigravityLocalAccount(AccountData* d, uint64_t identity, bool
     }, rowsShown);
     if (!cliUsage) return;
     UpdateAgyContradiction(&g_agyCliState, ran, appAnswered, rowsShown, prePass, *d);
+    ExplainAgyContradiction(g_agyCliState, appAnswered, d);
 }
 
 // A saved sign-in can only come back with a settings change (an account added under its old name),
@@ -10888,9 +10933,12 @@ static bool g_toastAumidParentCreated = false;
 // Storage is shared by every Windows user and the key is per user, so the name ends in the user's
 // SID. 1.0.4 used the bare name.
 static constexpr PCWSTR kToastAumidParentCreatedValue = L"toastAumidParentCreated";
+// When the Windows sign-in started in which the earlier toasts were last cleared. Also per user.
+static constexpr PCWSTR kToastsClearedSignInValue = L"toastsClearedSignIn";
 
-// Empty if the SID can't be read: then only this session knows that it created the parent.
-static std::wstring ToastAumidParentCreatedValueForUser() {
+// The name of a value in mod storage for the current user. Empty if the SID can't be read: then only
+// this session knows what the value would say.
+static std::wstring StorageValueNameForUser(PCWSTR value) {
     std::wstring name;
     HANDLE token = nullptr;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return name;
@@ -10899,7 +10947,7 @@ static std::wstring ToastAumidParentCreatedValueForUser() {
     PWSTR sid = nullptr;
     if (GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size) &&
         ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &sid)) {
-        name = std::wstring(kToastAumidParentCreatedValue) + L"_" + sid;
+        name = std::wstring(value) + L"_" + sid;
         LocalFree(sid);
     }
     CloseHandle(token);
@@ -10941,7 +10989,7 @@ static void RemoveToastAumidRegistration() {
     }
     // The parent goes too if the mod created it, in this session or an earlier one. RegDeleteKeyW
     // fails while another app has a registration under it, which leaves it (and the note) in place.
-    const std::wstring createdValue = ToastAumidParentCreatedValueForUser();
+    const std::wstring createdValue = StorageValueNameForUser(kToastAumidParentCreatedValue);
     if (g_toastAumidParentCreated || Wh_GetIntValue(kToastAumidParentCreatedValue, 0) ||
         (!createdValue.empty() && Wh_GetIntValue(createdValue.c_str(), 0))) {
         LONG parentRc = DeleteToastAumidParentIfEmpty();
@@ -11036,11 +11084,36 @@ static bool EnsureToastIconFile(std::wstring* path) {
 // Fetch-thread only.
 static bool g_clearEarlierToasts = false;
 
+// When the user signed in to this Windows session, as text. Empty if Windows doesn't say.
+static std::wstring WindowsSignInTime() {
+    PWSTR buffer = nullptr;
+    DWORD size = 0;
+    if (!WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSSessionInfo, &buffer, &size)) {
+        return {};
+    }
+    LONGLONG time = 0;
+    if (size >= sizeof(WTSINFOW)) time = reinterpret_cast<const WTSINFOW*>(buffer)->LogonTime.QuadPart;
+    WTSFreeMemory(buffer);
+    return time > 0 ? std::to_wstring(time) : std::wstring();
+}
+
+// Whether the earlier toasts were cleared since the user signed in: then this is only a mod reload.
+static bool EarlierToastsCleared() {
+    const std::wstring signIn = WindowsSignInTime();
+    const std::wstring name = StorageValueNameForUser(kToastsClearedSignInValue);
+    if (signIn.empty() || name.empty()) return false;
+    wchar_t cleared[32] = {};
+    Wh_GetStringValue(name.c_str(), cleared, ARRAYSIZE(cleared));
+    return signIn == cleared;
+}
+
 static void ClearToastsFromEarlierSession() {
     g_clearEarlierToasts = false;
     try {
         winrt::Windows::UI::Notifications::ToastNotificationManager::History().Clear(kToastAumid);
-        GlobalAddAtomW(kToastAumid);
+        const std::wstring signIn = WindowsSignInTime();
+        const std::wstring name = StorageValueNameForUser(kToastsClearedSignInValue);
+        if (!signIn.empty() && !name.empty()) Wh_SetStringValue(name.c_str(), signIn.c_str());
     } catch (winrt::hresult_error const& e) {
         Wh_Log(L"Clearing earlier toasts failed: 0x%08X", (unsigned)e.code().value);
     } catch (...) {
@@ -11073,14 +11146,13 @@ static bool EnsureToastAumidRegistered() {
         RegCloseKey(parent);
         if (disposition == REG_CREATED_NEW_KEY) {
             g_toastAumidParentCreated = true;
-            const std::wstring createdValue = ToastAumidParentCreatedValueForUser();
+            const std::wstring createdValue = StorageValueNameForUser(kToastAumidParentCreatedValue);
             if (!createdValue.empty()) Wh_SetIntValue(createdValue.c_str(), 1);
         }
         // REG_OPTION_VOLATILE is ignored for a key that already exists, so a key left by an
         // earlier session (possibly non-volatile) is removed first.
         RegDeleteTreeW(HKEY_CURRENT_USER, keyPath.c_str());
-        // Windows keeps a global atom until the user signs out: with it, this is only a mod reload.
-        g_clearEarlierToasts = !GlobalFindAtomW(kToastAumid);
+        g_clearEarlierToasts = !EarlierToastsCleared();
     }
     HKEY key = nullptr;
     rc = RegCreateKeyExW(HKEY_CURRENT_USER, keyPath.c_str(), 0, nullptr, REG_OPTION_VOLATILE,
