@@ -374,6 +374,31 @@ static std::string GetChromiumProfileName(const std::wstring& userData) {
     return "Default";
 }
 
+// Chromium stores built-in engines with its own placeholders, for example
+// "{google:baseURL}search?q={searchTerms}&{google:RLZ}". Expand the known
+// ones and drop the rest so the template is a usable URL.
+static std::wstring ResolveChromiumTemplate(std::wstring t) {
+    auto replaceAll = [&](std::wstring_view from, std::wstring_view to) {
+        for (size_t p; (p = t.find(from)) != std::wstring::npos;)
+            t.replace(p, from.size(), to);
+    };
+    replaceAll(L"{google:baseURL}", L"https://www.google.com/");
+    replaceAll(L"{inputEncoding}", L"UTF-8");
+    for (size_t p = 0; (p = t.find(L'{', p)) != std::wstring::npos;) {
+        size_t e = t.find(L'}', p);
+        if (e == std::wstring::npos)
+            break;
+        if (t.compare(p, e - p + 1, L"{searchTerms}") == 0) {
+            p = e + 1;
+            continue;
+        }
+        t.erase(p, e - p + 1);
+    }
+    return StartsWithI(t, L"https://") || StartsWithI(t, L"http://")
+               ? t
+               : std::wstring();
+}
+
 static std::wstring ParseChromiumPrefs(const std::string& prefs) {
     if (prefs.empty())
         return {};
@@ -400,7 +425,7 @@ static std::wstring ParseChromiumPrefs(const std::string& prefs) {
         if (!JsonFindStringValue(prefs, "url", dspd, windowEnd, url))
             return {};
     }
-    std::wstring wurl = Utf8ToWide(url);
+    std::wstring wurl = ResolveChromiumTemplate(Utf8ToWide(url));
     if (wurl.empty() || wurl.find(L"{searchTerms}") == std::wstring::npos)
         return {};
     return wurl;
@@ -411,23 +436,45 @@ static std::vector<std::wstring> ChromiumPrefCandidates(
     std::vector<std::wstring> files;
     std::wstring exeDir = DirName(exePath);
     std::vector<std::wstring> userDataDirs;
+    auto addDir = [&](const std::wstring& d) {
+        if (d.empty())
+            return;
+        for (const auto& e : userDataDirs) {
+            if (_wcsicmp(e.c_str(), d.c_str()) == 0)
+                return;
+        }
+        userDataDirs.push_back(d);
+    };
 
     if (!exeDir.empty()) {
+        wchar_t buf[MAX_PATH];
         std::wstring dirName = BaseName(exeDir);
         if (_wcsicmp(dirName.c_str(), L"Application") == 0) {
-            std::wstring parent = DirName(exeDir);
-            if (!parent.empty())
-                userDataDirs.push_back(parent + L"\\User Data");
+            // Typical Chromium layout: <Vendor>\<Product>\Application.
+            std::wstring productDir = DirName(exeDir);
+            if (!productDir.empty()) {
+                addDir(productDir + L"\\User Data");
+                // System-wide installs keep user data in %LOCALAPPDATA%.
+                std::wstring product = BaseName(productDir);
+                std::wstring vendor = BaseName(DirName(productDir));
+                if (GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH)) {
+                    std::wstring base = buf;
+                    if (!vendor.empty()) {
+                        addDir(base + L"\\" + vendor + L"\\" + product +
+                               L"\\User Data");
+                    }
+                    addDir(base + L"\\" + product + L"\\User Data");
+                }
+            }
+        } else {
+            addDir(exeDir + L"\\User Data");
+            if (GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH)) {
+                addDir(std::wstring(buf) + L"\\" + dirName + L"\\User Data");
+            }
+            if (GetEnvironmentVariableW(L"APPDATA", buf, MAX_PATH)) {
+                addDir(std::wstring(buf) + L"\\" + dirName + L"\\User Data");
+            }
         }
-        userDataDirs.push_back(exeDir + L"\\User Data");
-
-        wchar_t buf[MAX_PATH];
-        if (GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH))
-            userDataDirs.push_back(std::wstring(buf) + L"\\" + dirName +
-                                   L"\\User Data");
-        if (GetEnvironmentVariableW(L"APPDATA", buf, MAX_PATH))
-            userDataDirs.push_back(std::wstring(buf) + L"\\" + dirName +
-                                   L"\\User Data");
     }
 
     for (const auto& ud : userDataDirs) {
@@ -1057,7 +1104,8 @@ static std::wstring ShellTargetForEdge(const wchar_t* file,
     if (file && StartsWithI(std::wstring_view(file), L"microsoft-edge:")) {
         return TryRewriteActivationUrl(std::wstring_view(file));
     }
-    if (file && ContainsIA(file, L"msedge")) {
+    if (file && _wcsicmp(BaseName(file).c_str(), L"msedge.exe") == 0 &&
+        !ContainsIA(params, L"--app-id=")) {
         std::wstring url;
         if (!FindUrlInCmdLine(params, url))
             return {};
@@ -1115,9 +1163,15 @@ BOOL WINAPI ShellExecuteExW_Hook(SHELLEXECUTEINFOW* info) {
     SHELLEXECUTEINFOW copy = *info;
     copy.lpFile = target.c_str();
     copy.lpParameters = nullptr;
+    copy.fMask &=
+        ~(SEE_MASK_CLASSNAME | SEE_MASK_CLASSKEY | SEE_MASK_INVOKEIDLIST);
+    copy.lpIDList = nullptr;
     g_inHook = true;
     BOOL ok = ShellExecuteExW_Original(&copy);
     g_inHook = false;
+    info->hInstApp = copy.hInstApp;
+    if (info->fMask & SEE_MASK_NOCLOSEPROCESS)
+        info->hProcess = copy.hProcess;
     return ok;
 }
 
@@ -1191,6 +1245,15 @@ static std::wstring ReplaceInString(const std::wstring& s,
     return out;
 }
 
+// Matches only real Edge browser launches, not WebView2 or Edge web app
+// launchers (msedge_proxy.exe).
+static bool IsEdgeLaunch(LPCWSTR app, LPCWSTR cmdLine) {
+    std::wstring exe = (app && *app) ? std::wstring(app)
+                                     : ExtractExePath(cmdLine ? cmdLine : L"");
+    return _wcsicmp(BaseName(exe).c_str(), L"msedge.exe") == 0 &&
+           !ContainsIA(cmdLine, L"--app-id=");
+}
+
 BOOL WINAPI CreateProcessW_Hook(LPCWSTR lpApplicationName,
                                 LPWSTR lpCommandLine,
                                 LPSECURITY_ATTRIBUTES lpProcessAttributes,
@@ -1202,8 +1265,7 @@ BOOL WINAPI CreateProcessW_Hook(LPCWSTR lpApplicationName,
                                 LPSTARTUPINFOW lpStartupInfo,
                                 LPPROCESS_INFORMATION lpProcessInformation) {
     if (!g_inHook) {
-        bool isEdge = ContainsIA(lpApplicationName, L"msedge") ||
-                      ContainsIA(lpCommandLine, L"msedge") ||
+        bool isEdge = IsEdgeLaunch(lpApplicationName, lpCommandLine) ||
                       ContainsIA(lpCommandLine, L"microsoft-edge:");
         std::wstring url;
         if (isEdge && FindUrlInCmdLine(lpCommandLine, url)) {
@@ -1305,10 +1367,12 @@ BOOL Wh_ModInit() {
         }
     }
 
-    HMODULE hKernel32 = GetModuleHandleW(L"kernel32.dll");
-    if (hKernel32) {
+    // kernel32!CreateProcessW is a thin wrapper. System DLLs call
+    // kernelbase!CreateProcessW directly, so hook that copy.
+    HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
+    if (hKernelBase) {
         auto pCP =
-            (CreateProcessW_t)GetProcAddress(hKernel32, "CreateProcessW");
+            (CreateProcessW_t)GetProcAddress(hKernelBase, "CreateProcessW");
         if (pCP) {
             if (!WindhawkUtils::SetFunctionHook(pCP, CreateProcessW_Hook,
                                                 &CreateProcessW_Original)) {
