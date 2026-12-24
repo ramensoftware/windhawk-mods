@@ -4,6 +4,7 @@
 // @description     Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.
 // @version         1.5.12
 // @author          XP Basic Themer
+// @github          https://github.com/UrEgyptianAvgeek-YT
 // @include         *
 // @include         windhawk.exe
 // @include         consent.exe
@@ -29,8 +30,6 @@
 // @exclude         TextInputHost.exe
 // @exclude         LockApp.exe
 // @exclude         WerFault.exe
-// @architecture    x86
-// @architecture    x86-64
 // @compilerOptions -luser32 -lgdi32 -ladvapi32 -lshell32
 // ==/WindhawkMod==
 
