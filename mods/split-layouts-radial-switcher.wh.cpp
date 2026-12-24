@@ -468,7 +468,9 @@ open. A setting turns the button off.
 
 ## Alt+Tab to a window on another screen
 With several screens the radial Alt+Tab shows the windows of all of them
-(unless "Alt+Tab shows only the windows of the current monitor" is on). When
+(unless "Alt+Tab shows only the windows of the current monitor" is on), and
+opens on the main screen wherever the mouse pointer is; the setting "Screen
+the Alt+Tab view opens on" makes it open on the screen with the pointer. When
 the chosen window is on another screen than the mouse pointer, the window
 comes to the front there, the pointer is put in the middle of that screen,
 and a few rings spread from the pointer for a moment to show where it is. A
@@ -476,12 +478,14 @@ click on a window in the row of open windows of the Start menu does the same.
 The setting "Move the pointer to the screen of the chosen window" turns this
 off.
 
-## Start menu on the screen with the pointer
-With more than one screen, the Start menu opens on the screen the mouse pointer
-is on: with the Windows key, a triple click or a click in the corner. The
-search that opens when you type in the Start menu shows there as well. A
-setting turns this off; the Start menu then opens on the main screen, as
-Windows opens it.
+## The screen the Start menu opens on
+With more than one screen, the Start menu opens on the main screen, as Windows
+opens it, and the mouse pointer is put in the middle of the main screen if it
+is on another one: with the Windows key, a triple click or a click in the
+corner. The setting "Screen the Start menu opens on" has two more choices: the
+main screen with the pointer left where it is, and the screen the pointer is
+on. With the last one the search that opens when you type in the Start menu
+shows there as well.
 
 ## The screen with the pointer
 With more than one screen, a small circle in the top right corner marks the
@@ -880,12 +884,17 @@ restarted. An app that doesn't answer it shows up after it is restarted.
     $description: When off, the app is restarted right away, without the question.
   $name: Start Menu Hub - File Explorer and Win+Q
 - screens:
-  - startOnPointerScreen: true
-    $name: Open the Start menu on the screen the mouse pointer is on
+  - startScreen: mainPointer
+    $name: Screen the Start menu opens on
     $description: >-
-      With more than one screen: the Start menu and the search open on the
-      screen with the pointer, whichever way they are opened. Off: on the main
-      screen, as Windows opens them.
+      With more than one screen, whichever way the Start menu is opened. On
+      the main screen, as Windows opens it; on the main screen with the mouse
+      pointer put in the middle of that screen, if it is on another one; or
+      on the screen the pointer is on, with the search.
+    $options:
+    - mainPointer: The main screen, and the mouse pointer goes there
+    - main: The main screen
+    - pointer: The screen the mouse pointer is on
   - pointerLight: true
     $name: Light on the screen the mouse pointer is on
     $description: >-
@@ -950,6 +959,16 @@ restarted. An app that doesn't answer it shows up after it is restarted.
     $description: >-
       With several monitors, the Alt+Tab view lists only the windows on the
       monitor with the mouse pointer, so each monitor has its own Alt+Tab.
+  - altTabScreen: main
+    $name: Screen the Alt+Tab view opens on
+    $description: >-
+      With several screens, when the view lists the windows of all of them: on
+      the main screen, wherever the mouse pointer is, or on the screen the
+      pointer is on. A view that lists only the windows of the current monitor
+      opens on that monitor.
+    $options:
+    - main: The main screen
+    - pointer: The screen the mouse pointer is on
   - pointerFollows: true
     $name: Move the pointer to the screen of the chosen window
     $description: >-
@@ -966,6 +985,13 @@ restarted. An app that doesn't answer it shows up after it is restarted.
   $name: Several screens
 */
 // ==/WindhawkModSettings==
+
+// A declaration before the headers, for the editor of Windhawk only: its code
+// helper (clangd, a 32-bit program) keeps the headers that come before the
+// first declaration in a file of their own, and runs out of memory while
+// writing it for this many headers. With this line it reads them with the
+// rest of the code. The compiler is not affected.
+struct EditorHeadersWithTheCode;
 
 #include <algorithm>
 #include <atomic>
@@ -1042,6 +1068,21 @@ restarted. An app that doesn't answer it shows up after it is restarted.
 #include <winrt/Windows.UI.h>
 #include <winrt/base.h>
 #endif
+
+////////////////////////////////////////////////////////////////////////////////
+// A note in the log of the mod when a step took long, for finding what holds
+// the pointer or a view up. Nothing is written for a step of the usual length.
+struct SlowStep {
+    PCWSTR what;
+    DWORD limit, start;
+    explicit SlowStep(PCWSTR what, DWORD limit = 50)
+        : what(what), limit(limit), start(GetTickCount()) {}
+    ~SlowStep() {
+        DWORD took = GetTickCount() - start;
+        if (took >= limit)
+            Wh_Log(L"Slow: %s took %u ms", what, took);
+    }
+};
 
 ////////////////////////////////////////////////////////////////////////////////
 // Screens nobody can see. DeskCast, an app that shows the desktop on other
@@ -1227,36 +1268,63 @@ std::vector<std::wstring> ScreenOrder(std::vector<std::wstring>* ids = nullptr) 
     return names;
 }
 
-struct ScreenList {
-    std::vector<std::wstring> order;
-    std::vector<std::pair<int, HMONITOR>> screens;
+// A screen as Windows lists it at once, without a question to a display
+// driver.
+struct ScreenSeen {
+    HMONITOR monitor;
+    RECT rect;
+    std::wstring name;
+    bool operator==(const ScreenSeen& other) const {
+        return monitor == other.monitor && EqualRect(&rect, &other.rect) && name == other.name;
+    }
 };
 
 BOOL CALLBACK ScreenEnumProc(HMONITOR monitor, HDC, LPRECT, LPARAM lp) {
-    auto* list = (ScreenList*)lp;
+    auto* seen = (std::vector<ScreenSeen>*)lp;
     MONITORINFOEXW info{};
     info.cbSize = sizeof(info);
-    // A device that isn't in the order comes after the others, by the number
-    // in its name.
-    int place = 100000;
-    if (GetMonitorInfoW(monitor, &info)) {
-        auto found = std::find(list->order.begin(), list->order.end(), info.szDevice);
-        if (found != list->order.end())
-            place = (int)(found - list->order.begin());
-        else if (const WCHAR* digits = wcspbrk(info.szDevice, L"0123456789"))
-            place += _wtoi(digits);
-    }
-    list->screens.emplace_back(place, monitor);
+    if (!GetMonitorInfoW(monitor, &info))
+        info.szDevice[0] = 0;
+    seen->push_back({monitor, info.rcMonitor, info.szDevice});
     return TRUE;
 }
+
+// The order, and the screens it was asked for. It is asked for again only
+// after the screens changed: the question goes to the display drivers, and
+// the driver of a virtual screen can take long to answer. That is too long
+// for something needed with every press of a key that moves the pointer and
+// every time the view of the windows opens.
+SRWLOCK g_orderLock = SRWLOCK_INIT;
+[[clang::no_destroy]] std::vector<ScreenSeen> g_orderFor;
+[[clang::no_destroy]] std::vector<std::wstring> g_order;
 
 // The screens in that order: the place of a screen in it, from 1, is its
 // number here.
 std::vector<std::pair<int, HMONITOR>> Screens() {
-    ScreenList list{ScreenOrder(), {}};
-    EnumDisplayMonitors(nullptr, nullptr, ScreenEnumProc, (LPARAM)&list);
-    std::sort(list.screens.begin(), list.screens.end());
-    return list.screens;
+    std::vector<ScreenSeen> seen;
+    EnumDisplayMonitors(nullptr, nullptr, ScreenEnumProc, (LPARAM)&seen);
+    AcquireSRWLockExclusive(&g_orderLock);
+    if (g_order.empty() || !(seen == g_orderFor)) {
+        SlowStep slow(L"asking the display drivers for the order of the screens");
+        g_order = ScreenOrder();
+        g_orderFor = seen;
+    }
+    std::vector<std::wstring> order = g_order;
+    ReleaseSRWLockExclusive(&g_orderLock);
+    std::vector<std::pair<int, HMONITOR>> screens;
+    for (const ScreenSeen& screen : seen) {
+        // A device that isn't in the order comes after the others, by the
+        // number in its name.
+        int place = 100000;
+        auto found = std::find(order.begin(), order.end(), screen.name);
+        if (found != order.end())
+            place = (int)(found - order.begin());
+        else if (const WCHAR* digits = wcspbrk(screen.name.c_str(), L"0123456789"))
+            place += _wtoi(digits);
+        screens.emplace_back(place, screen.monitor);
+    }
+    std::sort(screens.begin(), screens.end());
+    return screens;
 }
 
 }  // namespace displays
@@ -1656,10 +1724,8 @@ int RefreshRate(HMONITOR mon) {
     return 60;
 }
 
-IDXGIOutput* FindOutput(HMONITOR mon) {
-    IDXGIFactory1* factory = nullptr;
-    if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&factory)))
-        return nullptr;
+// The output of a monitor among those of a factory.
+IDXGIOutput* FindOutput(IDXGIFactory1* factory, HMONITOR mon) {
     IDXGIOutput* found = nullptr;
     IDXGIAdapter1* adapter = nullptr;
     for (UINT a = 0; !found && SUCCEEDED(factory->EnumAdapters1(a, &adapter)); a++) {
@@ -1673,47 +1739,229 @@ IDXGIOutput* FindOutput(HMONITOR mon) {
         }
         adapter->Release();
     }
-    factory->Release();
     return found;
 }
 
 // Paces the frames of an animation with the vertical blank of one monitor, so
 // each screen refresh shows exactly one new frame at any refresh rate. Falls
 // back to the DWM composition clock, then to a plain sleep.
+//
+// Everything that asks the display drivers is done by a helper thread: the
+// output of the screen is looked up there, and its blank is waited for there,
+// with a limit. The screen of a display driver without real hardware (a
+// virtual screen) may report its blank late or never, and such drivers can
+// take long to list their outputs: both would hold the thread that draws and
+// handles the keys. A screen whose blank was late is paced by the clock of
+// the desktop for a while, longer each time it happens again.
 struct FrameClock {
-    IDXGIOutput* output = nullptr;
-    DWORD interval = 16;
+    std::atomic<DWORD> interval{16};
     int shortWaits = 0;
     bool active = false;
+    HMONITOR monitor = nullptr;
+    HANDLE thread = nullptr, ask = nullptr, done = nullptr;
+    std::atomic<bool> quit{false};
+    // The number of the helper that is listened to: one that a screen held
+    // past the end of the clock ends when it comes back.
+    std::atomic<DWORD> helper{0};
+    // What the helper is asked for: the output of this screen, with a number
+    // that goes up with every start of the clock, and a wait for its blank.
+    std::atomic<HMONITOR> wanted{nullptr};
+    std::atomic<DWORD> wantedTurn{0}, readyTurn{0};
+    std::atomic<bool> wantBlank{false}, blank{false};
+    DWORD turn = 0;
+    // A wait was asked for, and its end was not seen yet.
+    bool busy = false;
+    // When this thread was last let go on.
+    LARGE_INTEGER woke{};
+    // The screens whose blank was late or missing: when, and how often.
+    struct LateScreen {
+        HMONITOR monitor;
+        DWORD at;
+        int times;
+    };
+    LateScreen late[4]{};
 
-    void Create() {}
+    static DWORD WINAPI Helper(LPVOID param) {
+        auto* clock = (FrameClock*)param;
+        IDXGIFactory1* factory = nullptr;
+        IDXGIOutput* output = nullptr;
+        HMONITOR have = nullptr;
+        DWORD turn = 0, mine = clock->helper;
+        auto drop = [&] {
+            if (output)
+                output->Release();
+            if (factory)
+                factory->Release();
+            output = nullptr;
+            factory = nullptr;
+            have = nullptr;
+        };
+        for (;;) {
+            WaitForSingleObject(clock->ask, INFINITE);
+            if (clock->quit || clock->helper != mine)
+                break;
+            DWORD wantedTurn = clock->wantedTurn;
+            if (wantedTurn != turn) {
+                HMONITOR mon = clock->wanted;
+                // The outputs are listed again for another screen, and after
+                // the screens changed.
+                if (mon && (mon != have || !factory || !factory->IsCurrent())) {
+                    drop();
+                    if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&factory)))
+                        output = FindOutput(factory, mon);
+                    have = mon;
+                }
+                if (mon) {
+                    int rate = RefreshRate(mon);
+                    clock->interval = rate >= 1000 ? 1 : 1000 / rate;
+                }
+                turn = wantedTurn;
+                clock->readyTurn = turn;
+            }
+            if (clock->wantBlank.exchange(false)) {
+                bool wait = output && have == clock->wanted;
+                bool came = wait && SUCCEEDED(output->WaitForVBlank());
+                if (clock->quit || clock->helper != mine)
+                    break;
+                clock->blank = came;
+                SetEvent(clock->done);
+            }
+        }
+        drop();
+        return 0;
+    }
 
-    void Destroy() { Stop(); }
+    void Create() {
+        ask = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+        done = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+        quit = false;
+        busy = false;
+        helper++;
+        if (ask && done)
+            thread = CreateThread(nullptr, 0, Helper, this, 0, nullptr);
+    }
 
+    void Destroy() {
+        Stop();
+        if (!thread)
+            return;
+        quit = true;
+        SetEvent(ask);
+        // A helper that is still held by a screen is left behind with its
+        // events; the process of a tool mod ends after this.
+        if (WaitForSingleObject(thread, 1000) == WAIT_OBJECT_0) {
+            CloseHandle(ask);
+            CloseHandle(done);
+        }
+        CloseHandle(thread);
+        thread = ask = done = nullptr;
+    }
+
+    // Nothing here waits for a display driver: the helper is told the screen.
     void Start(HMONITOR mon) {
         Stop();
-        output = FindOutput(mon);
-        interval = 1000 / RefreshRate(mon);
-        if (interval < 1)
-            interval = 1;
+        monitor = mon;
         shortWaits = 0;
+        wanted = mon;
+        turn = ++wantedTurn;
+        if (thread)
+            SetEvent(ask);
+        QueryPerformanceCounter(&woke);
         active = true;
     }
 
-    void Stop() {
-        active = false;
-        if (output)
-            output->Release();
-        output = nullptr;
+    void Stop() { active = false; }
+
+    LateScreen* LateEntry(HMONITOR mon) {
+        for (LateScreen& entry : late)
+            if (entry.monitor == mon)
+                return &entry;
+        return nullptr;
+    }
+
+    // 2 seconds after the first time, twice as long after each next one, up
+    // to 10 minutes.
+    bool IsLate(HMONITOR mon) {
+        LateScreen* entry = LateEntry(mon);
+        if (!entry)
+            return false;
+        DWORD pause = entry->times >= 9 ? 600000 : (DWORD)2000 << (entry->times - 1);
+        return GetTickCount() - entry->at < (pause < 600000 ? pause : 600000);
+    }
+
+    void NoteLate(HMONITOR mon) {
+        DWORD now = GetTickCount();
+        LateScreen* entry = LateEntry(mon);
+        if (!entry) {
+            // In place of the one noted longest ago.
+            entry = &late[0];
+            for (LateScreen& other : late)
+                if (now - other.at > now - entry->at)
+                    entry = &other;
+            *entry = {mon, now, 0};
+        } else if (now - entry->at > 30 * 60 * 1000) {
+            // Long ago: as if for the first time.
+            entry->times = 0;
+        }
+        entry->at = now;
+        entry->times++;
+        if (entry->times == 1)
+            Wh_Log(L"A screen's blank was late or missing: paced by the desktop's clock");
+    }
+
+    // Waits for the blank of the screen, for a little more than two frames
+    // at most. False: there was none in that time, or the screen is not one
+    // to wait for.
+    bool WaitForBlank() {
+        if (!thread || !monitor)
+            return false;
+        // The end of a wait that took too long.
+        if (busy && WaitForSingleObject(done, 0) == WAIT_OBJECT_0)
+            busy = false;
+        if (busy || IsLate(monitor))
+            return false;
+        if (readyTurn != turn) {
+            // The output is still looked up.
+            SetEvent(ask);
+            return false;
+        }
+        wantBlank = true;
+        busy = true;
+        SetEvent(ask);
+        if (WaitForSingleObject(done, interval * 2 + 10) != WAIT_OBJECT_0) {
+            NoteLate(monitor);
+            return false;
+        }
+        busy = false;
+        if (!blank)
+            NoteLate(monitor);
+        return blank;
     }
 
     void Wait() {
+        SlowStep slow(L"waiting for the next frame", 150);
         LARGE_INTEGER t0, t1, freq;
-        QueryPerformanceCounter(&t0);
-        if (!(output && SUCCEEDED(output->WaitForVBlank())) && FAILED(DwmFlush()))
-            Sleep(interval);
-        QueryPerformanceCounter(&t1);
         QueryPerformanceFrequency(&freq);
+        QueryPerformanceCounter(&t0);
+        if (!WaitForBlank()) {
+            // The clock of the desktop follows the main screen, which may
+            // show more frames than this one: on until this screen is due.
+            DWORD every = interval;
+            for (int flushes = 0; flushes < 8; flushes++) {
+                LARGE_INTEGER before;
+                QueryPerformanceCounter(&before);
+                if (FAILED(DwmFlush())) {
+                    Sleep(every);
+                    break;
+                }
+                QueryPerformanceCounter(&t1);
+                bool atOnce = (t1.QuadPart - before.QuadPart) * 4000 < freq.QuadPart;
+                if (atOnce || (t1.QuadPart - woke.QuadPart) * 5000 >= freq.QuadPart * every * 3)
+                    break;
+            }
+        }
+        QueryPerformanceCounter(&t1);
+        woke = t1;
         // A display that is off or remote can report a blank right away; don't
         // let the loop spin then.
         bool isShort = (t1.QuadPart - t0.QuadPart) * 4000 < freq.QuadPart;
@@ -2793,6 +3041,8 @@ struct {
     std::atomic<bool> group;
     std::atomic<bool> force;
     std::atomic<bool> perMonitor;
+    // The view of all screens' windows opens on the main screen.
+    std::atomic<bool> onMainScreen;
     std::atomic<bool> screenBadges;
     std::atomic<bool> pointerFollows;
     std::atomic<int> delay;
@@ -2857,6 +3107,14 @@ RECT g_damage[MAXDAMAGE];
 int g_damageCount;
 bool g_swallowed[256], g_unhookPending;
 WPARAM g_upToSwallow;
+// For a moment after the view closed, the moves of the mouse are dropped.
+// Windows carries out a move it was already working on after the pointer was
+// put somewhere, from where the pointer was before: without this, such a
+// move takes the pointer back to the middle of the view, away from its old
+// place or from the screen of the chosen window.
+std::atomic<bool> g_holdMoves;
+// Where the pointer was put when the view closed.
+POINT g_putAt;
 
 float Sc(float v) {
     return v * g_dpi / 96.f;
@@ -3310,12 +3568,14 @@ void PointerFollows(HWND hwnd) {
     POINT middle{(mi.rcMonitor.left + mi.rcMonitor.right) / 2,
                  (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2};
     SetCursorPos(middle.x, middle.y);
+    g_putAt = middle;
     StartRipple(middle, monitor);
 }
 
 // Shows all windows of the item: the others are raised first, then the primary
 // one is activated. A timer checks afterwards that none of them stayed behind.
 void ActivateItem(const Item& it) {
+    SlowStep slow(L"showing the chosen window");
     if (settings.pointerFollows)
         PointerFollows(it.w[it.primary]);
     g_pendingCount = 0;
@@ -3593,9 +3853,15 @@ void Select(int sel) {
 }
 
 void Open() {
+    SlowStep slow(L"opening the view of the windows");
+    KillTimer(g_wnd, 5);
+    g_holdMoves = false;
     GetCursorPos(&g_savedPos);
-    HMONITOR mon =
-        g_listMon ? g_listMon : MonitorFromPoint(g_savedPos, MONITOR_DEFAULTTONEAREST);
+    // The monitor whose windows are listed; with those of all screens, the
+    // main screen or the one with the pointer.
+    HMONITOR mon = g_listMon               ? g_listMon
+                   : settings.onMainScreen ? MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY)
+                                           : MonitorFromPoint(g_savedPos, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfo(mon, &mi)) {
         mon = MonitorFromPoint(g_savedPos, MONITOR_DEFAULTTOPRIMARY);
@@ -3633,6 +3899,7 @@ void Open() {
 void Close() {
     if (!g_open)
         return;
+    g_holdMoves = true;
     g_open = false;
     g_frames.Stop();
     PostThreadMessage(g_hookThreadId, WM_APP_MOUSEHOOK, 0, 0);
@@ -3643,6 +3910,22 @@ void Close() {
     }
     ShowWindow(g_wnd, SW_HIDE);
     SetCursorPos(g_savedPos.x, g_savedPos.y);
+    g_putAt = g_savedPos;
+    SetTimer(g_wnd, 5, 30, nullptr);
+}
+
+// The end of that moment. A move that got through before the others were
+// dropped has put the pointer near the middle of the view: back to its place.
+void EndPointerHold() {
+    KillTimer(g_wnd, 5);
+    if (g_open)
+        return;
+    auto apart = [](POINT a, POINT b) { return std::max(abs(a.x - b.x), abs(a.y - b.y)); };
+    POINT now;
+    if (GetCursorPos(&now) && apart(now, g_putAt) > 2 * apart(now, g_center) + 64)
+        SetCursorPos(g_putAt.x, g_putAt.y);
+    g_holdMoves = false;
+    PostThreadMessage(g_hookThreadId, WM_APP_MOUSEHOOK, 0, 0);
 }
 
 void AddRoundRect(Gdiplus::GraphicsPath& p, Gdiplus::RectF r, float rad) {
@@ -4154,8 +4437,11 @@ LRESULT CALLBACK MouseProc(int code, WPARAM wp, LPARAM lp) {
             PostThreadMessage(GetCurrentThreadId(), WM_APP_MOUSEHOOK, 0, 0);
         return 1;
     }
-    if (!g_open)
+    if (!g_open) {
+        if (g_holdMoves && wp == WM_MOUSEMOVE)
+            return 1;
         return CallNextHookEx(nullptr, code, wp, lp);
+    }
     auto* m = (MSLLHOOKSTRUCT*)lp;
     if (wp == WM_MOUSEMOVE) {
         POINT cur;
@@ -4196,7 +4482,7 @@ DWORD WINAPI HookThreadProc(LPVOID) {
         g_unhookPending = false;
         if (msg.wParam && !mouse) {
             mouse = SetWindowsHookEx(WH_MOUSE_LL, MouseProc, g_inst, 0);
-        } else if (!msg.wParam && mouse && g_upToSwallow) {
+        } else if (!msg.wParam && mouse && (g_upToSwallow || g_holdMoves)) {
             g_unhookPending = true;
         } else if (!msg.wParam && mouse) {
             UnhookWindowsHookEx(mouse);
@@ -4444,6 +4730,7 @@ void Present(HDC dc, const RECT* parts, int n, bool stick) {
 // One frame: the thumbstick springs back, and what changed since the last
 // frame is drawn and copied to the screen.
 void OnFrame() {
+    SlowStep slow(L"drawing a frame of the view", 100);
     LARGE_INTEGER now, freq;
     QueryPerformanceCounter(&now);
     QueryPerformanceFrequency(&freq);
@@ -4473,8 +4760,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_APP_START:
             SendKey(VK_MASK, false);
             SendKey(VK_MASK, true);
-            ListWindows();
-            BuildItems();
+            {
+                SlowStep slow(L"listing the windows for the view");
+                ListWindows();
+                BuildItems();
+            }
             if (!g_count) {
                 g_session = false;
                 return 0;
@@ -4487,6 +4777,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 Open();
             return 0;
         case WM_TIMER:
+            if (wp == 5) {
+                EndPointerHold();
+                return 0;
+            }
             if (wp == 4) {
                 CheckClosing();
                 return 0;
@@ -4618,6 +4912,8 @@ DWORD WINAPI ThreadProc(LPVOID) {
     KillTimer(g_wnd, 1);
     KillTimer(g_wnd, 3);
     KillTimer(g_wnd, 4);
+    KillTimer(g_wnd, 5);
+    g_holdMoves = false;
     StopRipple();
     g_closingCount = 0;
     g_count = 0;
@@ -4644,6 +4940,9 @@ void LoadSettings() {
     settings.group = Wh_GetIntSetting(L"altTab.groupSplitWindows");
     settings.force = Wh_GetIntSetting(L"altTab.forceClose");
     settings.perMonitor = Wh_GetIntSetting(L"screens.perMonitorAltTab");
+    PCWSTR viewScreen = Wh_GetStringSetting(L"screens.altTabScreen");
+    settings.onMainScreen = lstrcmpW(viewScreen, L"pointer") != 0;
+    Wh_FreeStringSetting(viewScreen);
     settings.screenBadges = Wh_GetIntSetting(L"screens.taskScreen");
     settings.pointerFollows = Wh_GetIntSetting(L"screens.pointerFollows");
     int delay = Wh_GetIntSetting(L"altTab.openDelay");
@@ -5476,6 +5775,8 @@ struct {
     std::atomic<int> tripleClick;  // 0: off, 1: on the desktop, 2: anywhere
     std::atomic<bool> cornerClick;
     std::atomic<bool> taskViewOneScreen, pointerLight, startOnPointerScreen, pointerStays;
+    // The pointer goes to the screen the Start menu opened on.
+    std::atomic<bool> pointerToStart;
     std::atomic<bool> pointerRings, pointerFollows;
     std::atomic<int> pointerKeys;     // one of KEYS_
     std::atomic<int> pageButtons[3];  // the pages in SETTINGS_PAGES, 0: none
@@ -5551,7 +5852,10 @@ void LoadSettings() {
     settings.cornerClick = on && Wh_GetIntSetting(L"opening.cornerClick");
     settings.taskViewOneScreen = on && !Wh_GetIntSetting(L"screens.taskViewAllScreens");
     settings.pointerLight = on && Wh_GetIntSetting(L"screens.pointerLight");
-    settings.startOnPointerScreen = on && Wh_GetIntSetting(L"screens.startOnPointerScreen");
+    PCWSTR startScreen = Wh_GetStringSetting(L"screens.startScreen");
+    settings.startOnPointerScreen = on && !lstrcmpW(startScreen, L"pointer");
+    settings.pointerToStart = on && !lstrcmpW(startScreen, L"mainPointer");
+    Wh_FreeStringSetting(startScreen);
     settings.pointerStays = on && Wh_GetIntSetting(L"screens.pointerStays");
     settings.pointerRings = on && Wh_GetIntSetting(L"screens.pointerRings");
     settings.pointerFollows = on && Wh_GetIntSetting(L"screens.pointerFollows");
@@ -5720,7 +6024,7 @@ constexpr UINT WM_APP_TRAY_DOUBLE = WM_APP + 5;
 constexpr UINT_PTR TIMER_TICK = 1, TIMER_PUSH = 2, TIMER_READD = 3, TIMER_STATE = 4;
 constexpr UINT_PTR TIMER_CLICK = 5, TIMER_MENU = 7, TIMER_NATIVE = 8, TIMER_DESKTOP = 9;
 constexpr UINT_PTR TIMER_WIN_X = 10, TIMER_KEYBOARD = 11, TIMER_SCREENS = 12;
-constexpr UINT_PTR TIMER_TASK_VIEW = 13, TIMER_RINGS = 14;
+constexpr UINT_PTR TIMER_TASK_VIEW = 13, TIMER_RINGS = 14, TIMER_JUMP = 15;
 
 HANDLE g_thread;
 DWORD g_threadId;
@@ -6848,7 +7152,7 @@ bool PointerKey(const KBDLLHOOKSTRUCT* info, bool down) {
         g_tick = TICK_MOVED;
         g_pointerKeyTaken = vk;
         if (HWND proxy = g_proxy)
-            PostMessage(proxy, WM_APP_SCREEN_KEY, screen, 0);
+            PostMessage(proxy, WM_APP_SCREEN_KEY, screen, GetTickCount());
         return true;
     }
     // Another key before the backtick key came to anything: the key is typed
@@ -6879,6 +7183,11 @@ std::atomic<bool> g_altWatch;
 // Forgotten when a hook is set anew: its release may have been missed.
 DWORD g_keyTaken;
 bool g_swallowUp;
+// Until this time (0: not) the moves of the mouse are dropped: the pointer
+// was just put on a screen. Windows carries out a move it was already
+// working on after that, from where the pointer was before, which takes the
+// pointer back.
+std::atomic<DWORD> g_holdMovesUntil;
 // A click on a tray icon in the Start menu closes the Start menu. Until this
 // time (0: no such click), a second click at the same place is the second
 // click of a double click on the icon, whatever is at that place by then.
@@ -7010,6 +7319,15 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
             return 1;
         }
     }
+    if (code == HC_ACTION && wp == WM_MOUSEMOVE) {
+        const auto* info = (const MSLLHOOKSTRUCT*)lp;
+        DWORD until = g_holdMovesUntil;
+        if (until && !(info->flags & (LLMHF_INJECTED | LLMHF_LOWER_IL_INJECTED))) {
+            if ((int)(until - GetTickCount()) > 0)
+                return 1;
+            g_holdMovesUntil.compare_exchange_strong(until, 0);
+        }
+    }
     if (code == HC_ACTION && wp == WM_MOUSEMOVE && settings.pointerStays) {
         POINT now, to;
         if (GetCursorPos(&now) && StaysOnScreen((const MSLLHOOKSTRUCT*)lp, now, &to)) {
@@ -7108,6 +7426,8 @@ DWORD WINAPI KeyThreadProc(LPVOID) {
         bool want = g_isShell &&
                     (settings.tripleClick != 0 || settings.cornerClick || settings.pointerLight ||
                      settings.startOnPointerScreen || settings.pointerStays ||
+                     settings.pointerKeys != KEYS_NONE || settings.pointerFollows ||
+                     settings.pointerToStart ||
                      (settings.trayInStart && (g_startVisible || g_trayClickUntil)));
         if (want && !mouseHook) {
             g_swallowUp = false;
@@ -10642,9 +10962,33 @@ void StartRings(POINT at, HMONITOR monitor) {
     SetTimer(g_proxy, TIMER_RINGS, 16, nullptr);
 }
 
+// Puts the pointer somewhere so that it stays there: the moves of the mouse
+// are dropped for a moment, and the place is looked at once more.
+POINT g_jumpTo;
+
+void JumpPointer(POINT to) {
+    g_holdMovesUntil = (GetTickCount() + 50) | 1;
+    SetCursorPos(to.x, to.y);
+    g_jumpTo = to;
+    if (g_proxy)
+        SetTimer(g_proxy, TIMER_JUMP, 15, nullptr);
+}
+
+// A move that got through before the others were dropped has taken the
+// pointer back to another screen: put there again.
+void HoldJump() {
+    if (g_proxy)
+        KillTimer(g_proxy, TIMER_JUMP);
+    POINT now;
+    if (GetCursorPos(&now) && MonitorFromPoint(now, MONITOR_DEFAULTTONEAREST) !=
+                                  MonitorFromPoint(g_jumpTo, MONITOR_DEFAULTTONEAREST))
+        SetCursorPos(g_jumpTo.x, g_jumpTo.y);
+}
+
 // The pointer to the middle of the screen with this number, or of the screen
 // after or before the one it is on, for the keys.
 void PointerToScreen(int number) {
+    SlowStep slow(L"moving the pointer to a screen");
     auto screens = Screens();
     auto hidden = unseen::Names();
     if (number == (int)SCREEN_NEXT || number == (int)SCREEN_BEFORE) {
@@ -10672,28 +11016,48 @@ void PointerToScreen(int number) {
         return;
     POINT middle{(info.rcMonitor.left + info.rcMonitor.right) / 2,
                  (info.rcMonitor.top + info.rcMonitor.bottom) / 2};
-    SetCursorPos(middle.x, middle.y);
+    JumpPointer(middle);
     UpdatePointerLight(&middle);
     FollowPointerScreen(&middle);
     if (settings.pointerRings)
         StartRings(middle, screens[number - 1].second);
 }
 
-// After a click on a window of the row: with the window on another screen
-// than the pointer, the pointer goes to the middle of that screen, as after
-// Alt+Tab. Not to a screen nobody can see.
-void PointerToWindowScreen(HMONITOR monitor) {
+// The pointer to the middle of a screen, if it is on another one, with the
+// rings. Not to a screen nobody can see.
+void PointerToMiddle(HMONITOR monitor) {
     POINT at;
     MONITORINFO info{sizeof(info)};
-    if (!settings.pointerFollows || !monitor || !GetCursorPos(&at) ||
+    if (!monitor || !GetCursorPos(&at) ||
         monitor == MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST) ||
         !GetMonitorInfo(monitor, &info) || unseen::Is(monitor))
         return;
     POINT middle{(info.rcMonitor.left + info.rcMonitor.right) / 2,
                  (info.rcMonitor.top + info.rcMonitor.bottom) / 2};
-    SetCursorPos(middle.x, middle.y);
+    JumpPointer(middle);
     UpdatePointerLight(&middle);
     StartRings(middle, monitor);
+}
+
+// After a click on a window of the row: with the window on another screen
+// than the pointer, the pointer goes to the middle of that screen, as after
+// Alt+Tab.
+void PointerToWindowScreen(HMONITOR monitor) {
+    if (settings.pointerFollows)
+        PointerToMiddle(monitor);
+}
+
+// The Start menu opened: the pointer goes to the screen it is on, which is
+// the main screen unless Windows opened it elsewhere.
+void PointerToStartScreen() {
+    if (!settings.pointerToStart || GetSystemMetrics(SM_CMONITORS) < 2)
+        return;
+    SlowStep slow(L"moving the pointer to the Start menu's screen");
+    HWND start = StartWindow();
+    RECT rect;
+    PointerToMiddle(start && GetWindowRect(start, &rect) && rect.right - rect.left >= 100
+                        ? MonitorFromWindow(start, MONITOR_DEFAULTTOPRIMARY)
+                        : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY));
 }
 
 // Finds the taskbars of this process (again after Explorer made new ones, for
@@ -10935,8 +11299,11 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         SendMessageTimeout(client, WM_COPYDATA, (WPARAM)hwnd, (LPARAM)&cds, SMTO_ABORTIFHUNG,
                            1000, &result);
         g_client = client;
+        bool opened = lp != 0 && !g_startVisible;
         g_startVisible = lp != 0;
         WatchKeys(g_startVisible && settings.closeOnAlt);
+        if (opened)
+            PointerToStartScreen();
         if (g_startVisible) {
             Push();
             SendTasks(true);
@@ -11000,6 +11367,7 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         case WM_APP_POINTER:
             if (g_isShell) {
+                SlowStep slow(L"following the pointer to another screen");
                 POINT at{(int)wp, (int)lp};
                 UpdatePointerLight(&at);
                 FollowPointerScreen(&at);
@@ -11009,6 +11377,9 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             OnTrayDouble();
             return 0;
         case WM_APP_SCREEN_KEY:
+            // lp: when the key was pressed.
+            if (GetTickCount() - (DWORD)lp >= 50)
+                Wh_Log(L"Slow: a pointer key waited %u ms", GetTickCount() - (DWORD)lp);
             if (g_isShell)
                 PointerToScreen((int)wp);
             return 0;
@@ -11034,6 +11405,8 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 HideScreenNumbers();
             } else if (wp == TIMER_RINGS) {
                 DrawRings();
+            } else if (wp == TIMER_JUMP) {
+                HoldJump();
             } else if (wp == TIMER_TASK_VIEW) {
                 KillTimer(hwnd, TIMER_TASK_VIEW);
                 MoveTaskViewKeyboard();
