@@ -29,7 +29,7 @@
 // @description:vi  Mở thư mục dưới dạng tab trong cửa sổ File Explorer Windows 11 hiện có và chuyển sang tab đang mở thay vì tạo bản sao.
 // @description:zh-CN 在现有的 Windows 11 文件资源管理器窗口中以标签页打开文件夹，并聚焦已打开的标签页而不是重复创建。
 // @description:zh-TW 在現有的 Windows 11 檔案總管視窗中以分頁開啟資料夾，並聚焦已開啟的分頁而非重複建立。
-// @version         2.0.0
+// @version         2.0.1
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @license         MIT
@@ -42,30 +42,54 @@
 /*
 MIT License
 
+Copyright (c) ALMAS CP
+Copyright (c) Explorer Tab Router contributors
+Copyright (c) 2026 AFuatK
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 This mod adapts the in-process folder-routing architecture and Windows 11
 ExplorerFrame/shell32 symbol hooks from Explorer Tab Router (by afate123) and
 Explorer Single Window Tabs (by ALMAS CP), extended with Explorer Smart Tabs
 features (target window selection, same-monitor preference, Home tab reuse,
-path blacklist/whitelist filtering, max tabs per window, and Ctrl bypass).
+path blacklist/whitelist filtering, max tabs per window, Ctrl bypass, and
+double-click empty space to go up).
 */
 
 // ==WindhawkModReadme==
 /*
 # Explorer Smart Tabs
 
-Routes Windows 11 File Explorer folder openings into tabs inside an existing Explorer window using **native in-process symbol hooks** (`ExplorerFrame.dll` and `shell32.dll`) — no mouse input swallowing, no UI Automation `+` button clicks, and no polling for new tabs.
+Opens Windows 11 File Explorer folders as tabs inside an existing Explorer window and switches to already-open tabs instead of creating duplicates.
 
 ## Key Features
-* **Native in-process routing:** Intercepts folder-opening requests cleanly via `CreateWindowExW`, `ShowWindow`, `CExecuteFolder`, and `CExplorerFrame` hooks. Normal files, `.zip` archives, phones/cameras under **This PC**, multi-selection, `Alt`+double-click Properties, and middle-click all keep their 100% native Windows behavior.
-* **Smart tab deduplication (PIDL-based):** Matches open tabs by exact `ILIsEqual` PIDL identity (no display-name guessing) and switches directly on the frame thread via `CExplorerFrame::GetBrowserTabFromId`. Optionally search across **all** open Explorer windows (`deduplicateAcrossWindows`).
-* **Reuse open Home tab:** Directly navigates a single empty **Home** tab instead of creating another tab.
-* **Target window & multi-monitor support:** Choose the `first` or `lastActive` Explorer window, with an optional **same monitor** preference (`preferSameMonitor`).
-* **Path filtering, modifiers & limits:** Hold `Shift` to force a separate window, hold `Ctrl` (optional) to bypass deduplication, filter paths in **blacklist** (`exclude`) or **whitelist** (`include`) mode with optional subfolder matching, toggle virtual shell folders (`includeVirtualFolders`), and cap maximum tabs per window (`maxTabsPerWindow`).
-* **Preserves selection & explicit windows:** Keeps selected files when revealing items in a folder and respects **Open in new window** requests.
-* **Full Windhawk localization:** Mod description and all 16 settings are localized across all 28 languages supported by Windhawk.
+* **No Home tab flash & fewer stray windows:** Opens routed tabs directly at the target folder instead of flashing a Home tab first, keeps `Ctrl`-assisted merges in the same tab, re-reads the source window if you navigate quickly while it loads (e.g., Home → Quick Access), and avoids creating a duplicate tab when Home tab reuse is slow.
+* **Smart tab deduplication:** Matches open tabs by exact folder identity (never display-name guessing) and switches directly to the open tab. Optionally search across **all** open Explorer windows (`deduplicateAcrossWindows`).
+* **Native behavior preserved:** Runs in-process inside File Explorer—no mouse input swallowing or UI Automation clicking. Normal files, `.zip` archives, phones/cameras under **This PC**, multi-selection, `Alt`+double-click Properties, and middle-click keep their native Windows behavior.
+* **Reuse open Home tab:** Navigates a single empty **Home** tab directly instead of opening an extra tab.
+* **Double-click empty space to go up (optional):** Enable `doubleClickEmptyToGoUp` to go up one folder level when double-clicking empty space inside a File Explorer folder.
+* **Target window & multi-monitor routing:** Choose the `first` or `lastActive` Explorer window, with an optional **same monitor** preference (`preferSameMonitor`).
+* **Path filtering, modifiers & limits:** Hold `Shift` to force a separate window, hold `Ctrl` (optional) to bypass deduplication, filter paths in **exclude** or **include** mode (with optional subfolder matching), toggle virtual shell folders (`includeVirtualFolders`), and cap tabs per window (`maxTabsPerWindow`).
+* **Full Windhawk localization:** Mod description and all 17 settings are localized across all 28 languages supported by Windhawk.
 
 ## Relationship to Existing Mods & Compatibility
-* Built on the MIT-licensed routing approach from **Explorer Single Window Tabs** (by ALMAS CP) and **Explorer Tab Router** (by afate123), adding target-window choice, same-monitor routing, Home tab reuse, path blacklist/whitelist filtering, max tabs per window, and Ctrl deduplication bypass.
+* Built on the MIT-licensed routing approach from **Explorer Single Window Tabs** (by ALMAS CP) and **Explorer Tab Router** (by afate123), extending it with direct target-PIDL tab creation (no Home flash), `BrowseObject` `Ctrl`-safe navigation, duplicate/stray-window guards, target-window choice, same-monitor routing, Home tab reuse, path filtering, max tabs per window, Ctrl deduplication bypass, and double-click empty space to go up.
 * **Do not enable together** with *Explorer Tab Router* or *Explorer Single Window Tabs*, as they hook the same Explorer window-routing path.
 * Requires Windows 11 x64 with native File Explorer tabs. Uses internal shell symbols verified on load; future Windows updates may require symbol updates.
 */
@@ -1232,7 +1256,6 @@ Routes Windows 11 File Explorer folder openings into tabs inside an existing Exp
 #include <cwchar>
 #include <cwctype>
 #include <deque>
-#include <functional>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -1314,6 +1337,7 @@ static void LoadSettings() {
     next.includeVirtualFolders = Wh_GetIntSetting(L"includeVirtualFolders") != 0;
     next.maxTabsPerWindow = Wh_GetIntSetting(L"maxTabsPerWindow");
     if (next.maxTabsPerWindow < 0) next.maxTabsPerWindow = 0;
+    if (next.maxTabsPerWindow > 100) next.maxTabsPerWindow = 100;
     next.excludeSubfolders = Wh_GetIntSetting(L"excludeSubfolders") != 0;
     next.activateNewTabs = Wh_GetIntSetting(L"activateNewTabs") != 0;
     next.activateShellLookups = Wh_GetIntSetting(L"activateShellLookups") != 0;
@@ -3831,30 +3855,47 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
     if (ConsumeExplicitWindow(destination->identity.get()))
         return;
 
-    HWND primary = catalog.ChooseRoutingHost(source, settings,
-                                             info->destinationHint,
-                                             info->preferredMonitor);
-    if (!primary || primary == source)
-        return;
-
     est::OwnedPidl folder = std::move(destination->identity);
     if (!waitWithinDeadline(10))
         return;
     auto selection = CaptureSelection(catalog, source, folder.get());
-    if (!selection)
-        return;
+    if (!selection) {
+        // The source window may have navigated (e.g., Home -> Quick Access)
+        // while we read it. Re-read once before giving up and revealing it.
+        auto refreshed = catalog.ReadFrameDestination(source);
+        if (!refreshed ||
+            est::ClassifyShellDestination(refreshed->address) !=
+                est::DestinationKind::Folder ||
+            (est::IsVirtualShellAddress(refreshed->address) &&
+             !settings.includeVirtualFolders) ||
+            IsPathBlockedByFilter(refreshed->address, settings) ||
+            ConsumeExplicitWindow(refreshed->identity.get()))
+            return;
+        folder = std::move(refreshed->identity);
+        selection = CaptureSelection(catalog, source, folder.get());
+        if (!selection)
+            return;
+    }
+
+    HWND primary = catalog.ChooseRoutingHost(source, settings,
+                                             info->destinationHint,
+                                             info->preferredMonitor);
 
     const bool bypassDedup = info->ctrlHeld && settings.ctrlBypassDeduplicate;
     const bool doDedup = settings.deduplicateTabs && !bypassDedup;
     const HWND dedupScope = settings.deduplicateAcrossWindows ? nullptr : primary;
 
-    const auto match = doDedup ? catalog.FindFolder(folder.get(), source, dedupScope)
-                               : std::nullopt;
-    if (match) {
-        CompleteMerge(source, token, match->tab, match->browser.Get(),
-                      folder.get(), *selection, settings.focusWindow, deadline);
-        return;
+    if (doDedup && (settings.deduplicateAcrossWindows || (primary && primary != source))) {
+        const auto match = catalog.FindFolder(folder.get(), source, dedupScope);
+        if (match) {
+            CompleteMerge(source, token, match->tab, match->browser.Get(),
+                          folder.get(), *selection, settings.focusWindow, deadline);
+            return;
+        }
     }
+
+    if (!primary || primary == source)
+        return;
 
     if (!est::CanHostFrame(primary, source))
         primary = catalog.ChooseRoutingHost(source, settings, nullptr,
@@ -3881,8 +3922,10 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
                         CompleteMerge(source, token, homeLoc->tab,
                                       homeLoc->browser.Get(), folder.get(),
                                       *selection, settings.focusWindow, deadline);
-                        return;
                     }
+                    // Do not fall through and create a duplicate tab if the
+                    // Home tab navigation is already in flight on a slow path.
+                    return;
                 }
             }
         }
