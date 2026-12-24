@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.27
+// @version         2.28
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -304,13 +304,13 @@
     $name:de-DE: Ecken von Vollbild- und maximierten Fenstern abrunden (schwarze Ecken; bei Spielen ausschalten)
     $name:it-IT: Arrotonda gli angoli delle finestre a schermo intero e ingrandite (angoli neri; disattiva nei giochi)
     $name:es-ES: Redondear las esquinas de ventanas a pantalla completa y maximizadas (esquinas negras; desactiva en juegos)
-    $description: Windows cannot round a fullscreen or maximized window, so the mod covers the four corners of the active one with small black quarter-circle masks drawn on top, using the Border Corner Radius value, and the border follows them. The corners are really black pixels, so turn this off if you do not want that. The masks are small windows on top of everything in those corners, so they can add latency to games and videos in exclusive fullscreen. They stay clear of the taskbar.
-    $description:pt-PT: O Windows não consegue arredondar uma janela em ecrã inteiro ou maximizada, por isso o mod tapa os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos do contorno, e o contorno acompanha-as. Os cantos são mesmo pixels pretos; desliga se não quiseres isso. As máscaras são pequenas janelas por cima de tudo nesses cantos, por isso podem aumentar a latência em jogos e vídeos em ecrã inteiro exclusivo. Não cobrem a barra de tarefas.
-    $description:pt-BR: O Windows não consegue arredondar uma janela em tela cheia ou maximizada, então o mod cobre os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos da borda, e a borda as acompanha. Os cantos são pixels pretos de verdade; desligue se não quiser isso. As máscaras são pequenas janelas por cima de tudo nesses cantos, então podem aumentar a latência em jogos e vídeos em tela cheia exclusiva. Elas não cobrem a barra de tarefas.
-    $description:fr-FR: Windows ne peut pas arrondir une fenêtre plein écran ou agrandie ; le mod recouvre donc les quatre coins de la fenêtre active avec de petits masques noirs en quart de cercle, dessinés par-dessus, avec la valeur de Rayon des coins du contour, et la bordure les suit. Les coins sont de vrais pixels noirs ; désactivez l'option si vous ne le souhaitez pas. Les masques sont de petites fenêtres au-dessus de tout dans ces coins ; ils peuvent donc ajouter de la latence aux jeux et vidéos en plein écran exclusif. Ils ne recouvrent pas la barre des tâches.
-    $description:de-DE: Windows kann ein Vollbild- oder maximiertes Fenster nicht abrunden. Der Mod deckt daher die vier Ecken des aktiven Fensters mit kleinen schwarzen Viertelkreis-Masken ab, die oben aufliegen und den Wert von Eckenradius des Rahmens nutzen. Der Rahmen folgt ihnen. Die Ecken sind echte schwarze Pixel; schalte die Option aus, wenn du das nicht möchtest. Die Masken sind kleine Fenster über allem in diesen Ecken und können daher bei Spielen und Videos im exklusiven Vollbild Latenz hinzufügen. Die Taskleiste bleibt frei.
-    $description:it-IT: Windows non può arrotondare una finestra a schermo intero o ingrandita, quindi il mod copre i quattro angoli di quella attiva con piccole maschere nere a quarto di cerchio, disegnate sopra, con il valore di Raggio degli angoli del bordo, e il bordo le segue. Gli angoli sono veri pixel neri; disattiva l'opzione se non lo vuoi. Le maschere sono piccole finestre sopra a tutto in quegli angoli, quindi possono aggiungere latenza a giochi e video a schermo intero esclusivo. Non coprono la barra delle applicazioni.
-    $description:es-ES: Windows no puede redondear una ventana a pantalla completa o maximizada, así que el mod cubre las cuatro esquinas de la activa con pequeñas máscaras negras en cuarto de círculo, dibujadas encima, con el valor de Radio de las esquinas del borde, y el borde las sigue. Las esquinas son píxeles negros reales; desactiva la opción si no lo quieres. Las máscaras son pequeñas ventanas por encima de todo en esas esquinas, así que pueden añadir latencia a juegos y vídeos en pantalla completa exclusiva. No cubren la barra de tareas.
+    $description: Windows cannot round a fullscreen or maximized window, so the mod covers the four corners of the active one with small black quarter-circle masks drawn on top, using the Border Corner Radius value, and the border follows them. The corners are really black pixels, so turn this off if you do not want that. The masks are small windows on top of everything in those corners, so they can add latency to games and videos in borderless fullscreen. They stay clear of the taskbar.
+    $description:pt-PT: O Windows não consegue arredondar uma janela em ecrã inteiro ou maximizada, por isso o mod tapa os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos do contorno, e o contorno acompanha-as. Os cantos são mesmo pixels pretos; desliga se não quiseres isso. As máscaras são pequenas janelas por cima de tudo nesses cantos, por isso podem aumentar a latência em jogos e vídeos em ecrã inteiro sem margens. Não cobrem a barra de tarefas.
+    $description:pt-BR: O Windows não consegue arredondar uma janela em tela cheia ou maximizada, então o mod cobre os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos da borda, e a borda as acompanha. Os cantos são pixels pretos de verdade; desligue se não quiser isso. As máscaras são pequenas janelas por cima de tudo nesses cantos, então podem aumentar a latência em jogos e vídeos em tela cheia sem bordas. Elas não cobrem a barra de tarefas.
+    $description:fr-FR: Windows ne peut pas arrondir une fenêtre plein écran ou agrandie ; le mod recouvre donc les quatre coins de la fenêtre active avec de petits masques noirs en quart de cercle, dessinés par-dessus, avec la valeur de Rayon des coins du contour, et la bordure les suit. Les coins sont de vrais pixels noirs ; désactivez l'option si vous ne le souhaitez pas. Les masques sont de petites fenêtres au-dessus de tout dans ces coins ; ils peuvent donc ajouter de la latence aux jeux et vidéos en plein écran sans bordure. Ils ne recouvrent pas la barre des tâches.
+    $description:de-DE: Windows kann ein Vollbild- oder maximiertes Fenster nicht abrunden. Der Mod deckt daher die vier Ecken des aktiven Fensters mit kleinen schwarzen Viertelkreis-Masken ab, die oben aufliegen und den Wert von Eckenradius des Rahmens nutzen. Der Rahmen folgt ihnen. Die Ecken sind echte schwarze Pixel; schalte die Option aus, wenn du das nicht möchtest. Die Masken sind kleine Fenster über allem in diesen Ecken und können daher bei Spielen und Videos im randlosen Vollbild Latenz hinzufügen. Die Taskleiste bleibt frei.
+    $description:it-IT: Windows non può arrotondare una finestra a schermo intero o ingrandita, quindi il mod copre i quattro angoli di quella attiva con piccole maschere nere a quarto di cerchio, disegnate sopra, con il valore di Raggio degli angoli del bordo, e il bordo le segue. Gli angoli sono veri pixel neri; disattiva l'opzione se non lo vuoi. Le maschere sono piccole finestre sopra a tutto in quegli angoli, quindi possono aggiungere latenza a giochi e video a schermo intero senza bordi. Non coprono la barra delle applicazioni.
+    $description:es-ES: Windows no puede redondear una ventana a pantalla completa o maximizada, así que el mod cubre las cuatro esquinas de la activa con pequeñas máscaras negras en cuarto de círculo, dibujadas encima, con el valor de Radio de las esquinas del borde, y el borde las sigue. Las esquinas son píxeles negros reales; desactiva la opción si no lo quieres. Las máscaras son pequeñas ventanas por encima de todo en esas esquinas, así que pueden añadir latencia a juegos y vídeos en pantalla completa sin bordes. No cubren la barra de tareas.
   - showOnMaximized: true
     $name: Show Border on Maximized Windows
     $name:pt-PT: Mostrar contorno em janelas maximizadas
@@ -2136,12 +2136,17 @@ void DestroyCornerMasks(OverlayWindow& overlay) {
 
 // The visible areas of the taskbars (main and secondary), refreshed once per
 // second. An auto-hidden taskbar sits almost entirely off screen and is left out.
-const std::vector<RECT>& GetTaskbarRects() {
-    [[clang::no_destroy]] static std::vector<RECT> rects;
+struct TaskbarArea {
+    HWND wnd;
+    RECT rect;
+};
+
+const std::vector<TaskbarArea>& GetTaskbarAreas() {
+    static std::vector<TaskbarArea> areas;
     static ULONGLONG lastRefresh = 0;
-    if (lastRefresh != 0 && g_frameTick - lastRefresh < 1000) return rects;
+    if (lastRefresh != 0 && g_frameTick - lastRefresh < 1000) return areas;
     lastRefresh = g_frameTick;
-    rects.clear();
+    areas.clear();
     auto add = [&](HWND bar) {
         if (!bar || !IsWindowVisible(bar)) return;
         RECT barRect = {};
@@ -2153,8 +2158,9 @@ const std::vector<RECT>& GetTaskbarRects() {
             !IntersectRect(&shown, &barRect, &info.rcMonitor)) {
             return;
         }
-        if (shown.right - shown.left >= 10 && shown.bottom - shown.top >= 10)
-            rects.push_back(shown);
+        if (shown.right - shown.left >= 10 && shown.bottom - shown.top >= 10) {
+            areas.push_back({bar, shown});
+        }
     };
     add(FindWindowW(L"Shell_TrayWnd", nullptr));
     HWND secondary = nullptr;
@@ -2162,7 +2168,15 @@ const std::vector<RECT>& GetTaskbarRects() {
            nullptr) {
         add(secondary);
     }
-    return rects;
+    return areas;
+}
+
+// Whether `above` is in front of `window` in the z-order.
+bool IsInFrontOf(HWND above, HWND window) {
+    for (HWND wnd = GetWindow(window, GW_HWNDPREV); wnd; wnd = GetWindow(wnd, GW_HWNDPREV)) {
+        if (wnd == above) return true;
+    }
+    return false;
 }
 
 void UpdateCornerMasks(OverlayWindow& overlay) {
@@ -2188,9 +2202,13 @@ void UpdateCornerMasks(OverlayWindow& overlay) {
     for (int i = 0; i < 4; i++) {
         const RECT corner = {positions[i].x, positions[i].y, positions[i].x + radius,
                              positions[i].y + radius};
-        for (const RECT& bar : GetTaskbarRects()) {
+        for (const TaskbarArea& bar : GetTaskbarAreas()) {
             RECT overlap = {};
-            if (IntersectRect(&overlap, &corner, &bar)) blocked |= 1 << i;
+            // A taskbar that is behind the window (as under a fullscreen window) does not count.
+            if (IntersectRect(&overlap, &corner, &bar.rect) &&
+                IsInFrontOf(bar.wnd, overlay.targetWnd)) {
+                blocked |= 1 << i;
+            }
         }
     }
     bool changed = !overlay.cornersShown || overlay.cornerRadius != radius ||
