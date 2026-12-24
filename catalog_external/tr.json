@@ -1895,7 +1895,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797941512227,
+        "updated": 1798117875939,
         "users": 2
       },
       "metadata": {
@@ -1915,8 +1915,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8947",
       "source": {
-        "sha256": "d073a083d531d9b3d284b023ac9fe95f2793efac8f6deb917627082a8a7ebeba",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e0837a7c325786c8c85da6eb1535ddf24ce00ac3/mods/folder-unfolder.wh.cpp"
+        "sha256": "117f61a4ec9db4fc7c6713c4c54fbc6be0c86e68a0780c2fe2689d0201c6c43b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c6aa0077cb1fa8bc811da745008ea78030a165a3/mods/folder-unfolder.wh.cpp"
       }
     },
     "free-resize": {
@@ -3672,6 +3672,37 @@
       "source": {
         "sha256": "fcb2728c22132c28805b93d65dc4a6ae81288d790db3dd9b111d626fb53322ac",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/92a146a1dfa6d6d580839ce32be520fbaf7bceee/mods/taskbar-extra-scroll-actions.wh.cpp"
+      }
+    },
+    "taskbar-icon-shapes": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798117875939,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798117875939,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Abriham",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -ld2d1",
+        "description": "Crop app and Start icons on the taskbar into custom shapes with size, fit and background options",
+        "github": "https://github.com/abrihamdemisse",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar Icon Shapes",
+        "version": "2.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9206",
+      "source": {
+        "sha256": "21ede375c633306c93b3d251f6eafd1005840e0edef97caf41bfe892cc87b5ce",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/243537c24cf24b831f32b92328e0f1eedece8c50/mods/taskbar-icon-shapes.wh.cpp"
       }
     },
     "taskbar-iphone-duo-status": {

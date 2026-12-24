@@ -2413,7 +2413,7 @@
         "ratingUsers": 15,
         "reviews": 0,
         "trendingSorting": 9.014933197615926,
-        "updated": 1797318236000,
+        "updated": 1798117275000,
         "users": 745
       },
       "metadata": {
@@ -2430,7 +2430,7 @@
         ],
         "license": "MIT",
         "name": "Chrome Acrylic Titlebar",
-        "version": "1.2.0"
+        "version": "1.2.1"
       }
     },
     "chrome-clear-on-exit-keep-sites": {
@@ -2548,7 +2548,7 @@
         "ratingUsers": 9,
         "reviews": 0,
         "trendingSorting": 0.19945701568248528,
-        "updated": 1794621702000,
+        "updated": 1798117286000,
         "users": 142
       },
       "metadata": {
@@ -2563,7 +2563,7 @@
           "chrome.exe"
         ],
         "name": "Chrome Native UI Tweaks",
-        "version": "1.1"
+        "version": "1.2"
       }
     },
     "chrome-pip-alt-tab-window-hider": {
@@ -7925,7 +7925,7 @@
         "ratingUsers": 49,
         "reviews": 1,
         "trendingSorting": 1.4593896684885679,
-        "updated": 1795197905000,
+        "updated": 1798117281000,
         "users": 1136
       },
       "metadata": {
@@ -7942,7 +7942,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Explorer Fast Navigation",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "explorer-folder-bookmarks-bar": {

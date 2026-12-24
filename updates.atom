@@ -2,12 +2,58 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-24T11:02:48.000Z</updated>
+    <updated>2026-12-24T13:01:26.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Chrome Native UI Tweaks 1.2]]></title>
+        <id>https://windhawk.net/mods/chrome-native-ui-tweaks#00366c48126afbc6401fb3f5a989b12d4fdcffeb</id>
+        <link href="https://windhawk.net/mods/chrome-native-ui-tweaks"/>
+        <updated>2026-12-24T13:01:26.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the &quot;Hide close buttons&quot; and &quot;Icon/title spacing&quot; settings not working in Chrome 159.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dron007</name>
+            <uri>https://github.com/Dron007</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Fast Navigation 1.2.0]]></title>
+        <id>https://windhawk.net/mods/explorer-fast-navigation#5e6d0ee15c46e16bf3406752566209a350cccbe2</id>
+        <link href="https://windhawk.net/mods/explorer-fast-navigation"/>
+        <updated>2026-12-24T13:01:21.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Preload folder contents in the background on local mechanical hard drives while automatically skipping fast SSDs and local OneDrive/cloud folders</li>
+<li>Add a separate opt-in setting (off by default) to preload folders on network shares and mapped network drives</li>
+<li>Add an opt-in setting to reduce slowdowns when accessibility or automation tools monitor File Explorer</li>
+<li>Simplify setting descriptions and documentation for easier configuration</li>
+<li>General bug fixes and stability improvements</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.2.1]]></title>
+        <id>https://windhawk.net/mods/chrome-acrylic-titlebar#cbea13da6b34103e41184c3f3ff3bbff930d0076</id>
+        <link href="https://windhawk.net/mods/chrome-acrylic-titlebar"/>
+        <updated>2026-12-24T13:01:15.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix the tab, toolbar and tab strip button colors on Chrome 159 and Helium 0.23. These versions store Chrome's color names in a new format, so the mod couldn't find the colors: the active tab and the address bar stayed opaque, and separators showed between tabs.</li>
+</ul>
+]]></content>
+        <author>
+            <name>shiinamachi</name>
+            <uri>https://github.com/kentakang</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Better Volume Mixer 1.7.0]]></title>
         <id>https://windhawk.net/mods/better-volume-mixer#dfa84fba1a80c37c01a981a06a2425b43e67a784</id>
@@ -931,60 +977,6 @@ removed in the meantime, the changed value stays.</li>
         <author>
             <name>TomberWolf</name>
             <uri>https://github.com/TomberWolf</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Window Edge Auto-Hide 1.1.1]]></title>
-        <id>https://windhawk.net/mods/window-edge-autohide#1be8018c699148ce8db795c2f513176c0cc01dba</id>
-        <link href="https://windhawk.net/mods/window-edge-autohide"/>
-        <updated>2026-12-23T10:04:34.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>A dock hotkey now works while an app's own frameless window is in front of its main window, such as a page in the Ardia browser.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Molko</name>
-            <uri>https://github.com/roeseth</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray Icon Toggle 1.1]]></title>
-        <id>https://windhawk.net/mods/tray-icon-toggle#5b33f5bb0cef5fb1311eb774606da7d56f0c7dd5</id>
-        <link href="https://windhawk.net/mods/tray-icon-toggle"/>
-        <updated>2026-12-23T10:04:29.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Right-click the hidden icons arrow (<code>^</code>) to open the menu and the app list together. Right-clicking an empty spot in the menu still works.</li>
-<li>Icons are now recognized by their executable instead of by name, so hiding an app no longer hides another one with a similar name (Windows 11 24H2 and newer).</li>
-<li>Apps that share a file name, such as WhatsApp and WhatsApp Beta, now have separate switches.</li>
-<li>The &quot;Safely Remove Hardware&quot; and Bluetooth icons can be hidden too (Windows 11 24H2 and newer).</li>
-<li>The list opens in the right place when the taskbar is at the top or on the sides, and gets shorter to fit small screens.</li>
-<li>Turning an app on or off no longer makes the other icons blink.</li>
-<li>Fixed the mod sometimes staying inactive until Explorer was restarted.</li>
-<li>The mod's description is now translated into 14 languages.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Leandro Ribeiro</name>
-            <uri>https://github.com/leandroribeir0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Calendar 1.2]]></title>
-        <id>https://windhawk.net/mods/desktop-calendar#aa1cf4f014727fda5b09f54160eb6e346f340cb7</id>
-        <link href="https://windhawk.net/mods/desktop-calendar"/>
-        <updated>2026-12-23T10:04:24.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add scrollable event details to Compact/Week/Day agendas, preserving full imported notes, location, URL and occurrence times through recurrence overrides and explicit clearing.</li>
-<li>Add a saved Automatic/English/Español/Français selector below Theme, with localized labels, dates, settings and help while preserving imported content and the first weekday.</li>
-<li>Add a sixth Notes tab with a native multiline editor, per-Windows-user UTF-8 files, verified user-only permissions, flushed atomic replacement, autosave, manual save, load/save error protection and read-only locking; notes do not create or synchronize events.</li>
-<li>Add independent background colors and opacity controls for tabs, weekends, calendar/day/month-card surfaces and the event agenda, plus overall calendar opacity including Notes.</li>
-<li>Improve hover/cursor feedback and use centered, unfilled date rings; ordinary date numbers retain their theme color while rings use the accent, with holiday coloring where appropriate.</li>
-<li>Keep the viewed-period caption aligned with Today/navigation/Lock below the six tabs, fit narrow/high-DPI layouts and order related settings consecutively without changing existing keys.</li>
-</ul>
-]]></content>
-        <author>
-            <name>SharkIT-sys</name>
-            <uri>https://github.com/SharkIT-sys</uri>
         </author>
     </entry>
 </feed>
