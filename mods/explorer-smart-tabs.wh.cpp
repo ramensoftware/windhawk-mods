@@ -29,7 +29,7 @@
 // @description:vi  Mở thư mục dưới dạng tab trong cửa sổ File Explorer Windows 11 hiện có và chuyển sang tab đang mở thay vì tạo bản sao.
 // @description:zh-CN 在现有的 Windows 11 文件资源管理器窗口中以标签页打开文件夹，并聚焦已打开的标签页而不是重复创建。
 // @description:zh-TW 在現有的 Windows 11 檔案總管視窗中以分頁開啟資料夾，並聚焦已開啟的分頁而非重複建立。
-// @version         2.0.2
+// @version         2.0.3
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @license         MIT
@@ -79,7 +79,7 @@ double-click empty space to go up).
 Opens Windows 11 File Explorer folders as tabs inside an existing Explorer window and switches to already-open tabs instead of creating duplicates.
 
 ## Key Features
-* **No Home tab flash & fewer stray windows:** Opens routed tabs directly at the target folder instead of flashing a Home tab first, keeps `Ctrl`-assisted merges in the same tab, re-reads the source window if you navigate quickly while it loads (e.g., Home → Quick Access), and avoids creating a duplicate tab when Home tab reuse is slow.
+* **No Home tab flash & no phantom windows:** Opens routed tabs directly at the target folder instead of flashing a Home tab first, prevents Windows 11's hidden pre-warmed spare Explorer frames from being forced visible when Explorer never called `ShowWindow`, keeps `Ctrl`-assisted merges in the same tab, re-reads the source window if you navigate quickly while it loads (e.g., Home → Quick Access), and avoids creating a duplicate tab when Home tab reuse is slow.
 * **Smart tab deduplication:** Matches open tabs by exact folder identity (never display-name guessing) and switches directly to the open tab. Optionally search across **all** open Explorer windows (`deduplicateAcrossWindows`).
 * **Native behavior preserved:** Runs in-process inside File Explorer—no mouse input swallowing or UI Automation clicking. Normal files, `.zip` archives, phones/cameras under **This PC**, multi-selection, `Alt`+double-click Properties, and middle-click keep their native Windows behavior.
 * **Reuse open Home tab:** Navigates a single empty **Home** tab directly instead of opening an extra tab.
@@ -89,7 +89,7 @@ Opens Windows 11 File Explorer folders as tabs inside an existing Explorer windo
 * **Full Windhawk localization:** Mod description and all 17 settings are localized across all 28 languages supported by Windhawk.
 
 ## Relationship to Existing Mods & Compatibility
-* Built on the MIT-licensed routing approach from **Explorer Single Window Tabs** (by ALMAS CP) and **Explorer Tab Router** (by afate123), extending it with direct target-PIDL tab creation (no Home flash), `BrowseObject` `Ctrl`-safe navigation, duplicate/stray-window guards, target-window choice, same-monitor routing, Home tab reuse, path filtering, max tabs per window, Ctrl deduplication bypass, and double-click empty space to go up.
+* Built on the MIT-licensed routing approach from **Explorer Single Window Tabs** (by ALMAS CP) and **Explorer Tab Router** (by afate123), extending it with direct target-PIDL tab creation (no Home flash), `BrowseObject` `Ctrl`-safe navigation, a fix preventing hidden pre-warmed Explorer frames from being forced visible on timeout (`deferredShows.empty()`), duplicate/stray-window guards, target-window choice, same-monitor routing, Home tab reuse, path filtering, max tabs per window, Ctrl deduplication bypass, and double-click empty space to go up.
 * **Do not enable together** with *Explorer Tab Router* or *Explorer Single Window Tabs*, as they hook the same Explorer window-routing path.
 * Requires Windows 11 x64 with native File Explorer tabs. Uses internal shell symbols verified on load; future Windows updates may require symbol updates.
 */
@@ -3147,18 +3147,15 @@ class WindowPresentationStore final {
             (void)::RedrawWindow(entry->window, nullptr, nullptr,
                                  RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
             if (show) {
-                if (deferredShows.empty()) {
-                    if (HasToken(*entry))
-                        (void)::ShowWindow(entry->window, SW_SHOWNOACTIVATE);
-                } else {
+                if (!deferredShows.empty()) {
                     for (int command : deferredShows) {
                         if (!HasToken(*entry))
                             break;
                         (void)::ShowWindow(entry->window, command);
                     }
+                    if (foreground && HasToken(*entry))
+                        foreground->Replay(entry->window);
                 }
-                if (foreground && HasToken(*entry))
-                    foreground->Replay(entry->window);
             }
             (void)RemoveOwnedProperty(*entry);
         }
@@ -3801,21 +3798,28 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
     const ULONG_PTR token = info->lease;
     if (!g_presentations.Owns(source, token))
         return;
+    const wchar_t* abortReason = L"unspecified";
     struct RecoverPresentation {
         HWND source;
         ULONG_PTR token;
+        const wchar_t** reason;
         ~RecoverPresentation() {
-            if (g_presentations.Owns(source, token))
+            if (g_presentations.Owns(source, token)) {
+                Wh_Log(L"ExecuteMergeRequest: revealed unmerged source=%p reason=%s",
+                       source, *reason ? *reason : L"unknown");
                 (void)g_presentations.Reveal(source, token);
+            }
         }
-    } recovery{source, token};
+    } recovery{source, token, &abortReason};
 
     const SmartTabsSettings settings = GetSettings();
-    if (g_stop || !settings.mergeWindows)
+    if (g_stop || !settings.mergeWindows) {
+        abortReason = L"stopping_or_disabled";
         return;
+    }
 
     const ULONGLONG deadline =
-        info->deadline ? info->deadline : GetTickCount64() + 8000;
+        info->deadline ? info->deadline : GetTickCount64() + 15000;
     auto waitWithinDeadline = [&](DWORD delay) {
         const ULONGLONG now = GetTickCount64();
         return now < deadline && g_presentations.Owns(source, token) &&
@@ -3826,33 +3830,47 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
     est::ShellTabCatalog catalog;
     std::optional<est::FolderLocation> destination;
     const ULONGLONG sourceDeadline =
-        std::min(deadline, GetTickCount64() + 5000);
+        std::min(deadline, GetTickCount64() + 10000);
     DWORD sourceDelay = 50;
     while (!g_stop && GetTickCount64() < sourceDeadline &&
            g_presentations.Owns(source, token)) {
         destination = catalog.ReadFrameDestination(source);
         if (destination)
             break;
-        if (!waitWithinDeadline(sourceDelay))
+        if (!waitWithinDeadline(sourceDelay)) {
+            abortReason = L"wait_source_cancelled";
             return;
+        }
         sourceDelay = std::min<DWORD>(500, sourceDelay * 2);
     }
-    if (!destination)
+    if (!destination) {
+        abortReason = L"source_destination_timeout";
         return;
+    }
     if (est::ClassifyShellDestination(destination->address) !=
-        est::DestinationKind::Folder)
+        est::DestinationKind::Folder) {
+        abortReason = L"not_a_folder";
         return;
+    }
     if (est::IsVirtualShellAddress(destination->address) &&
-        !settings.includeVirtualFolders)
+        !settings.includeVirtualFolders) {
+        abortReason = L"virtual_folder_disabled";
         return;
-    if (IsPathBlockedByFilter(destination->address, settings))
+    }
+    if (IsPathBlockedByFilter(destination->address, settings)) {
+        abortReason = L"path_filtered";
         return;
-    if (ConsumeExplicitWindow(destination->identity.get()))
+    }
+    if (ConsumeExplicitWindow(destination->identity.get())) {
+        abortReason = L"explicit_new_window";
         return;
+    }
 
     est::OwnedPidl folder = std::move(destination->identity);
-    if (!waitWithinDeadline(10))
+    if (!waitWithinDeadline(10)) {
+        abortReason = L"wait_before_selection_cancelled";
         return;
+    }
     auto selection = CaptureSelection(catalog, source, folder.get());
     if (!selection) {
         // The source window may have navigated (e.g., Home -> Quick Access)
@@ -3864,12 +3882,16 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
             (est::IsVirtualShellAddress(refreshed->address) &&
              !settings.includeVirtualFolders) ||
             IsPathBlockedByFilter(refreshed->address, settings) ||
-            ConsumeExplicitWindow(refreshed->identity.get()))
+            ConsumeExplicitWindow(refreshed->identity.get())) {
+            abortReason = L"selection_refresh_rejected";
             return;
+        }
         folder = std::move(refreshed->identity);
         selection = CaptureSelection(catalog, source, folder.get());
-        if (!selection)
+        if (!selection) {
+            abortReason = L"selection_capture_failed";
             return;
+        }
     }
 
     HWND primary = catalog.ChooseRoutingHost(source, settings,
@@ -3898,14 +3920,18 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
         }
     }
 
-    if (!primary || primary == source)
+    if (!primary || primary == source) {
+        abortReason = L"no_routing_host";
         return;
+    }
 
     if (!est::CanHostFrame(primary, source))
         primary = catalog.ChooseRoutingHost(source, settings, nullptr,
                                             info->preferredMonitor);
-    if (!primary)
+    if (!primary) {
+        abortReason = L"host_became_invalid";
         return;
+    }
 
     // Optional Home tab reuse: navigate a single empty Home tab in-place.
     if (settings.reuseHomeTab && est::CountTabsInFrame(primary) == 1) {
@@ -3926,6 +3952,8 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
                         CompleteMerge(source, token, homeLoc->tab,
                                       homeLoc->browser.Get(), folder.get(),
                                       *selection, settings.focusWindow, deadline);
+                    } else {
+                        abortReason = L"reuse_home_timeout";
                     }
                     // Do not fall through and create a duplicate tab if the
                     // Home tab navigation is already in flight on a slow path.
