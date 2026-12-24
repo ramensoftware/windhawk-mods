@@ -547,16 +547,16 @@
   $description:ru-RU: "Если включено, у развёрнутых окон свечение отображается только вдоль нижнего края. По умолчанию: Вкл."
 - UpdateInterval: 16
   $name: Position update interval
-  $description: "Fallback polling interval; movement events reposition the frame immediately. Default: 16 ms."
+  $description: "Fallback polling interval when animation is off. Animated modes use a fixed 16 ms frame interval. Movement events reposition the frame immediately. Default: 16 ms."
   #! $min: 16
   #! $max: 100
   #! $format: slider
   $name:tr-TR: Konum güncelleme aralığı
-  $description:tr-TR: "Yedek denetim aralığı; hareket olayları çerçeveyi doğrudan yeniden konumlandırır. Varsayılan: 16 ms."
+  $description:tr-TR: "Animasyon kapalıyken kullanılan yedek denetim aralığıdır. Animasyonlu modlar sabit 16 ms kare aralığı kullanır. Pencere hareket olayları çerçeveyi doğrudan yeniden konumlandırır. Varsayılan: 16 ms."
   $name:de-DE: Positionsaktualisierungsintervall
-  $description:de-DE: "Ersatzintervall; Bewegungsereignisse positionieren den Rahmen direkt neu. Standard: 16 ms."
+  $description:de-DE: "Ersatzintervall bei deaktivierter Animation. Animierte Modi verwenden ein festes Bildintervall von 16 ms. Bewegungsereignisse positionieren den Rahmen direkt neu. Standard: 16 ms."
   $name:ru-RU: Интервал обновления положения
-  $description:ru-RU: "Резервный интервал опроса; события перемещения сразу меняют положение рамки. По умолчанию: 16 мс."
+  $description:ru-RU: "Резервный интервал опроса при выключенной анимации. Анимированные режимы используют фиксированный интервал кадра 16 мс. События перемещения сразу меняют положение рамки. По умолчанию: 16 мс."
 - CustomColor: "#00BEFF"
   $name: Main custom HEX color
   $description: "Used when Main color is set to Custom HEX color. Default: #00BEFF."
@@ -672,6 +672,7 @@ katmanın konumu doğrudan güncellenir.
 #include <windows.h>
 #include <shellapi.h>
 #include <dwmapi.h>
+#include <shellscalingapi.h>
 
 // DWMWA_EXTENDED_FRAME_BOUNDS is missing from some older MinGW headers.
 #ifndef DWMWA_EXTENDED_FRAME_BOUNDS
@@ -707,6 +708,29 @@ static UINT GetWindowDpiCompat(HWND hwnd) {
     UINT dpi = getDpiForWindow(hwnd);
     return dpi != 0 ? dpi : 96;
 }
+
+using GetDpiForMonitorFn = HRESULT(WINAPI*)(
+    HMONITOR, MONITOR_DPI_TYPE, UINT*, UINT*);
+
+static UINT GetMonitorDpiCompat(HWND hwnd) {
+    static HMODULE shcoreModule = LoadLibraryW(L"shcore.dll");
+    static auto getDpiForMonitor = shcoreModule
+        ? reinterpret_cast<GetDpiForMonitorFn>(
+              GetProcAddress(shcoreModule, "GetDpiForMonitor"))
+        : nullptr;
+
+    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    UINT dpiX = 96;
+    UINT dpiY = 96;
+    if (monitor && getDpiForMonitor &&
+        SUCCEEDED(getDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) &&
+        dpiX != 0) {
+        return dpiX;
+    }
+
+    // Compatibility fallback for systems where the monitor-DPI API is absent.
+    return GetWindowDpiCompat(hwnd);
+}
 static float g_cornerRadius = 8.0f;
 static float g_baseCornerRadius = 8.0f;
 static int g_intensity = 100;
@@ -719,6 +743,7 @@ static ULONGLONG g_nextRandomAnimationChange = 0;
 static uint32_t g_randomState = 0x6D2B79F5u;
 static int g_animationSpeed = 50;
 static float g_currentAnimationPhase = 0.0f;
+static int g_lastPaintedAnimationMode = -1;
 static bool g_dualColor = false;
 static bool g_showWhenMaximized = true;
 static bool g_lastWasMaximized = false;
@@ -815,6 +840,8 @@ static bool EnsureBitmapCache(int width, int height) {
     g_cachedBitmap = bitmap;
     g_cachedOldBitmap = oldBitmap;
     g_cachedPixels = static_cast<uint32_t*>(bits);
+    std::fill(g_cachedPixels,
+              g_cachedPixels + static_cast<size_t>(width) * height, 0u);
     g_cachedBitmapWidth = width;
     g_cachedBitmapHeight = height;
     return true;
@@ -826,9 +853,44 @@ static bool EnsureBitmapCache(int width, int height) {
 struct GlowPixelGeometry {
     uint32_t pixelIndex;
     float distance;
+    float distanceAlpha;
     float mainWeight;
     float along;
 };
+
+static float CalculateGlowDistanceAlpha(float distance) {
+    if (distance < 0.0f || distance >= static_cast<float>(g_glowExtent))
+        return 0.0f;
+
+    const float fade = static_cast<float>(std::max(1, g_softness));
+    float haze = 0.0f;
+    float rim = 0.0f;
+    if (g_glowStyle == 0) {
+        haze = 112.0f * expf(-distance / (fade * 1.45f));
+    } else if (g_glowStyle == 2) {
+        haze = 58.0f * expf(-distance / (fade * 0.9f));
+        const float rimWidth = std::max(1.0f, fade * 0.38f);
+        rim = distance < rimWidth
+                  ? 210.0f * (1.0f - distance / rimWidth)
+                  : 0.0f;
+    } else {
+        haze = 78.0f * expf(-distance / (fade * 1.15f));
+        const float rimWidth = std::max(1.0f, fade * 0.26f);
+        rim = distance < rimWidth
+                  ? 150.0f * (1.0f - distance / rimWidth)
+                  : 0.0f;
+    }
+
+    const float edgeStart = static_cast<float>(g_glowExtent) * 0.16f;
+    const float edgeT = std::clamp(
+        (distance - edgeStart) /
+            std::max(1.0f, static_cast<float>(g_glowExtent) - edgeStart),
+        0.0f, 1.0f);
+    const float smoothFade = edgeT * edgeT * edgeT *
+        (edgeT * (edgeT * 6.0f - 15.0f) + 10.0f);
+    const float edgeEnvelope = (1.0f - smoothFade) * (1.0f - smoothFade);
+    return std::max(haze, rim) * edgeEnvelope;
+}
 
 static std::vector<GlowPixelGeometry> g_glowGeometry;
 static bool g_glowGeometryValid = false;
@@ -838,6 +900,7 @@ static int g_geometryTargetWidth = 0;
 static int g_geometryTargetHeight = 0;
 static int g_geometryGlowExtent = 0;
 static int g_geometrySoftness = 0;
+static int g_geometryGlowStyle = -1;
 static float g_geometryCornerRadius = 0.0f;
 static bool g_geometryBottomOnly = false;
 static bool g_geometryDualColor = false;
@@ -853,6 +916,7 @@ static void DestroyGlowGeometryCache() {
     g_geometryTargetHeight = 0;
     g_geometryGlowExtent = 0;
     g_geometrySoftness = 0;
+    g_geometryGlowStyle = -1;
     g_geometryCornerRadius = 0.0f;
     g_geometryBottomOnly = false;
     g_geometryDualColor = false;
@@ -873,10 +937,23 @@ static bool EnsureGlowGeometryCache(int width, int height,
         g_geometryTargetHeight == targetHeight &&
         g_geometryGlowExtent == g_glowExtent &&
         g_geometrySoftness == g_softness &&
+        g_geometryGlowStyle == g_glowStyle &&
         g_geometryCornerRadius == radius &&
         g_geometryBottomOnly == bottomOnly &&
         g_geometryDualColor == dualColor) {
         return true;
+    }
+
+    // If only the geometry settings changed, clear the old band rather than
+    // clearing the full DIB. The window interior is already transparent.
+    if (g_glowGeometryValid && g_cachedPixels &&
+        g_geometryWidth == width && g_geometryHeight == height &&
+        g_cachedBitmapWidth == width && g_cachedBitmapHeight == height) {
+        const size_t pixelCount = static_cast<size_t>(width) * height;
+        for (const GlowPixelGeometry& oldPixel : g_glowGeometry) {
+            if (oldPixel.pixelIndex < pixelCount)
+                g_cachedPixels[oldPixel.pixelIndex] = 0;
+        }
     }
 
     std::vector<GlowPixelGeometry> geometry;
@@ -936,6 +1013,7 @@ static bool EnsureGlowGeometryCache(int width, int height,
             if (sd >= static_cast<float>(g_glowExtent))
                 continue;
 
+            const float distanceAlpha = CalculateGlowDistanceAlpha(sd);
             float mainWeight = 0.0f;
             float along = 0.0f;
             if (dualColor) {
@@ -982,7 +1060,7 @@ static bool EnsureGlowGeometryCache(int width, int height,
 
             const size_t pixelIndex = static_cast<size_t>(y) * width + x;
             geometry.push_back({static_cast<uint32_t>(pixelIndex), sd,
-                                mainWeight, along});
+                                distanceAlpha, mainWeight, along});
         }
     }
 
@@ -993,6 +1071,7 @@ static bool EnsureGlowGeometryCache(int width, int height,
     g_geometryTargetHeight = targetHeight;
     g_geometryGlowExtent = g_glowExtent;
     g_geometrySoftness = g_softness;
+    g_geometryGlowStyle = g_glowStyle;
     g_geometryCornerRadius = radius;
     g_geometryBottomOnly = bottomOnly;
     g_geometryDualColor = dualColor;
@@ -1049,6 +1128,7 @@ static void SetPalette(PCWSTR preset, bool secondary) {
 }
 
 static void LoadSettings() {
+    g_lastPaintedAnimationMode = -1;
     // Both edge colors are always active. For a single-color frame, the user
     // selects the same preset (or HEX value) in both color settings.
     g_dualColor = true;
@@ -1279,63 +1359,67 @@ static void HsvToRgb(float hue, BYTE* r, BYTE* g, BYTE* b) {
     *b=static_cast<BYTE>(bb*255.0f);
 }
 
-static BYTE GlowAlpha(float distance) {
-    if (distance < 0.0f || distance >= static_cast<float>(g_glowExtent) ||
-        g_intensity == 0)
+static bool IsUniformAlphaAnimation() {
+    return g_animationMode == 1 || g_animationMode == 6 ||
+           g_animationMode == 7 || g_animationMode == 9;
+}
+
+static float UniformAnimationPeak() {
+    return g_animationMode == 6 ? 1.30f : 1.0f;
+}
+
+static float UniformAnimationStrength() {
+    const float phase = g_currentAnimationPhase;
+    if (g_animationMode == 1) {
+        const float wave = 0.5f + 0.5f * sinf(phase);
+        return 0.58f + 0.42f * wave;
+    }
+    if (g_animationMode == 6) {
+        const float beat = powf(std::max(0.0f, sinf(phase)), 10.0f);
+        return 0.55f + 0.75f * beat;
+    }
+    if (g_animationMode == 7) {
+        return 0.78f + 0.22f *
+            (0.5f + 0.5f * sinf(phase * 2.7f));
+    }
+    if (g_animationMode == 9) {
+        const float flicker = 0.5f + 0.5f *
+            sinf(phase * 13.0f + sinf(phase * 3.1f));
+        return 0.72f + 0.28f * flicker;
+    }
+    return 1.0f;
+}
+
+static BYTE UniformAnimationConstantAlpha() {
+    const float peak = UniformAnimationPeak();
+    if (peak <= 0.0f)
         return 0;
 
-    float strength = (g_intensity / 100.0f) * (g_opacity / 100.0f);
-    const float wave = 0.5f + 0.5f * sinf(g_currentAnimationPhase);
-    if (g_animationMode == 1)
-        strength *= 0.58f + 0.42f * wave;
-    else if (g_animationMode == 10)
-        strength *= 0.58f + 0.42f * (0.5f + 0.5f * sinf(distance * 0.48f - g_currentAnimationPhase * 1.7f));
-    else if (g_animationMode == 6) {
-        const float beat = powf(std::max(0.0f, sinf(g_currentAnimationPhase)), 10.0f);
-        strength *= 0.55f + 0.75f * beat;
-    } else if (g_animationMode == 7) {
-        strength *= 0.78f + 0.22f * (0.5f + 0.5f * sinf(g_currentAnimationPhase * 2.7f));
-    } else if (g_animationMode == 9) {
-        const float flicker = 0.5f + 0.5f * sinf(g_currentAnimationPhase * 13.0f + sinf(g_currentAnimationPhase * 3.1f));
-        strength *= 0.72f + 0.28f * flicker;
+    const float normalized = std::clamp(
+        UniformAnimationStrength() / peak, 0.0f, 1.0f);
+    return static_cast<BYTE>(std::clamp(
+        static_cast<int>(normalized * 255.0f + 0.5f), 0, 255));
+}
+
+static BYTE GlowAlpha(const GlowPixelGeometry& geometry,
+                      float animationStrength) {
+    if (g_intensity == 0 || geometry.distanceAlpha <= 0.0f)
+        return 0;
+
+    float modeStrength = animationStrength;
+    if (g_animationMode == 10) {
+        modeStrength *= 0.58f + 0.42f *
+            (0.5f + 0.5f * sinf(
+                geometry.distance * 0.48f -
+                g_currentAnimationPhase * 1.7f));
     }
 
-    const float fade = static_cast<float>(std::max(1, g_softness));
-    float haze = 0.0f;
-    float rim = 0.0f;
-    if (g_glowStyle == 0) {
-        haze = 112.0f * expf(-distance / (fade * 1.45f));
-    } else if (g_glowStyle == 2) {
-        haze = 58.0f * expf(-distance / (fade * 0.9f));
-        const float rimWidth = std::max(1.0f, fade * 0.38f);
-        rim = distance < rimWidth
-                  ? 210.0f * (1.0f - distance / rimWidth)
-                  : 0.0f;
-    } else {
-        haze = 78.0f * expf(-distance / (fade * 1.15f));
-        const float rimWidth = std::max(1.0f, fade * 0.26f);
-        rim = distance < rimWidth
-                  ? 150.0f * (1.0f - distance / rimWidth)
-                  : 0.0f;
-    }
-
-    // Use a long, feathered falloff for every style. The fade begins close
-    // to the frame and approaches transparency gradually across most of the
-    // available glow radius, avoiding a visible outer contour/band.
-    const float edgeStart = static_cast<float>(g_glowExtent) * 0.16f;
-    const float edgeT = std::clamp(
-        (distance - edgeStart) /
-            std::max(1.0f, static_cast<float>(g_glowExtent) - edgeStart),
-        0.0f, 1.0f);
-    // Quintic smootherstep has zero first and second derivatives at both ends.
-    const float smoothFade = edgeT * edgeT * edgeT *
-        (edgeT * (edgeT * 6.0f - 15.0f) + 10.0f);
-    const float edgeEnvelope = (1.0f - smoothFade) *
-                               (1.0f - smoothFade);
-
-    const float alpha = std::max(haze, rim) * strength * edgeEnvelope;
+    const float strength =
+        (g_intensity / 100.0f) * (g_opacity / 100.0f);
+    const float alpha = geometry.distanceAlpha * strength * modeStrength;
     return static_cast<BYTE>(std::clamp(alpha, 0.0f, 255.0f));
 }
+
 static bool PaintOverlay(const RECT& target, bool bottomOnly) {
     const int targetWidth = target.right - target.left;
     const int targetHeight = target.bottom - target.top;
@@ -1350,12 +1434,17 @@ static bool PaintOverlay(const RECT& target, bool bottomOnly) {
                                  bottomOnly))
         return false;
 
+    const bool uniformAlphaMode = IsUniformAlphaAnimation();
+    const float renderAnimationStrength = uniformAlphaMode
+        ? UniformAnimationPeak() : 1.0f;
+    const BYTE sourceConstantAlpha = uniformAlphaMode
+        ? UniformAnimationConstantAlpha() : 255;
+
     HDC screenDc = GetDC(nullptr);
     if (!screenDc)
         return false;
     HDC memoryDc = g_cachedMemoryDc;
     auto* pixels = g_cachedPixels;
-    std::fill(pixels, pixels + static_cast<size_t>(width) * height, 0u);
 
     const bool dualColor = g_dualColor && !bottomOnly;
     const float perimeter = g_geometryPerimeter;
@@ -1367,9 +1456,11 @@ static bool PaintOverlay(const RECT& target, bool bottomOnly) {
         : 0.0f;
 
     for (const GlowPixelGeometry& geometry : g_glowGeometry) {
-        const BYTE a = GlowAlpha(geometry.distance);
-        if (!a)
+        const BYTE a = GlowAlpha(geometry, renderAnimationStrength);
+        if (!a) {
+            pixels[geometry.pixelIndex] = 0;
             continue;
+        }
 
         BYTE cr = g_red, cg = g_green, cb = g_blue;
         if (dualColor) {
@@ -1419,12 +1510,28 @@ static bool PaintOverlay(const RECT& target, bool bottomOnly) {
     POINT destination{target.left - g_glowExtent, target.top - g_glowExtent};
     SIZE size{width, height};
     POINT source{0, 0};
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, sourceConstantAlpha, AC_SRC_ALPHA};
     const BOOL ok = UpdateLayeredWindow(g_overlay, screenDc, &destination, &size,
                                         memoryDc, &source, 0, &blend, ULW_ALPHA);
 
     ReleaseDC(nullptr, screenDc);
+    if (ok)
+        g_lastPaintedAnimationMode = g_animationMode;
     return ok != FALSE;
+}
+
+static bool UpdateUniformOverlayAlpha() {
+    if (!g_overlay || !IsUniformAlphaAnimation())
+        return false;
+
+    BLENDFUNCTION blend{
+        AC_SRC_OVER, 0, UniformAnimationConstantAlpha(), AC_SRC_ALPHA
+    };
+
+    // With a NULL source DC, UpdateLayeredWindow updates only the blend
+    // attributes of the existing layered surface. dwFlags must therefore be 0.
+    return UpdateLayeredWindow(g_overlay, nullptr, nullptr, nullptr,
+                               nullptr, nullptr, 0, &blend, 0) != FALSE;
 }
 
 // Exclude borderless/full-screen windows that cover the entire monitor. A
@@ -1499,7 +1606,7 @@ static void UpdateGlow() {
     }
     target = root;
 
-    UINT targetDpi = GetWindowDpiCompat(target);
+    UINT targetDpi = GetMonitorDpiCompat(target);
 
     const bool dpiChanged = (targetDpi != g_lastDpi);
     g_lastDpi = targetDpi;
@@ -1556,6 +1663,45 @@ static void UpdateGlow() {
                          SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE |
                          SWP_NOOWNERZORDER | SWP_NOSENDCHANGING);
             g_lastRect = rect;
+            if (IsUniformAlphaAnimation() &&
+                g_lastPaintedAnimationMode == g_animationMode &&
+                !UpdateUniformOverlayAlpha()) {
+                if (!PaintOverlay(rect, maximized))
+                    HideOverlay();
+            }
+            return;
+        }
+    }
+
+    // Uniform-strength modes share one peak-strength bitmap. Move that cached
+    // surface when the target moves and update only SourceConstantAlpha per frame.
+    if (!dpiChanged && IsUniformAlphaAnimation() && g_isShown &&
+        g_hasLastRect && target == g_lastTarget &&
+        maximized == g_lastWasMaximized &&
+        g_lastPaintedAnimationMode == g_animationMode) {
+        const int width = rect.right - rect.left;
+        const int height = rect.bottom - rect.top;
+        const int oldWidth = g_lastRect.right - g_lastRect.left;
+        const int oldHeight = g_lastRect.bottom - g_lastRect.top;
+        if (width == oldWidth && height == oldHeight) {
+            if (!SameRect(rect, g_lastRect)) {
+                if (!SetWindowPos(g_overlay, nullptr,
+                                  rect.left - g_glowExtent,
+                                  rect.top - g_glowExtent, 0, 0,
+                                  SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE |
+                                  SWP_NOOWNERZORDER | SWP_NOSENDCHANGING)) {
+                    HideOverlay();
+                    return;
+                }
+                g_lastRect = rect;
+            }
+
+            if (!UpdateUniformOverlayAlpha()) {
+                if (!PaintOverlay(rect, maximized)) {
+                    HideOverlay();
+                    return;
+                }
+            }
             return;
         }
     }
@@ -1803,31 +1949,39 @@ void WhTool_ModSettingsChanged() {
     StartOverlayThread();
 }
 
-////////////////////////////////////////////////////////////////////////////////
-// Windhawk tool mod bootstrap for Windhawk 1.7.3 and later.
-// The actual overlay runs in a dedicated windhawk.exe process rather than
-// being injected into explorer.exe. Keep this compatibility bootstrap for
-// Windhawk 1.7.x; Windhawk 2.0 recognizes the tool-mod target natively.
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
-static bool g_isToolModProcessLauncher = false;
-static HANDLE g_toolModProcessMutex = nullptr;
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
 
-static void WINAPI EntryPoint_Hook() {
-    Wh_Log(L"Shine On Me - Window Glow: tool process entry point reached");
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
     ExitThread(0);
 }
 
 BOOL Wh_ModInit() {
-    DWORD sessionId = 0;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
 
     bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
         Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
@@ -1853,29 +2007,36 @@ BOOL Wh_ModInit() {
     }
 
     LocalFree(argv);
+
     if (isExcluded) {
         return FALSE;
     }
 
     if (isCurrentToolModProcess) {
-        g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
-            Wh_Log(L"CreateMutex failed (error %u)", GetLastError());
+            Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
+
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
             Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
+
         if (!WhTool_ModInit()) {
-            Wh_Log(L"WhTool_ModInit failed");
             ExitProcess(1);
         }
 
-        IMAGE_DOS_HEADER* dosHeader = (IMAGE_DOS_HEADER*)GetModuleHandleW(nullptr);
-        IMAGE_NT_HEADERS* ntHeaders = (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
         DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
         void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
         Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
@@ -1894,45 +2055,54 @@ void Wh_ModAfterInit() {
     }
 
     WCHAR currentProcessPath[MAX_PATH];
-    DWORD pathLength = GetModuleFileNameW(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath));
-    if (pathLength == 0 || pathLength >= ARRAYSIZE(currentProcessPath)) {
-        Wh_Log(L"GetModuleFileNameW failed (error %u)", GetLastError());
-        return;
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
     }
 
-    WCHAR commandLine[MAX_PATH + 128];
-    if (swprintf_s(commandLine, ARRAYSIZE(commandLine), L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID) < 0) {
-        Wh_Log(L"Failed to build tool-mod command line");
-        return;
-    }
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
 
-    HMODULE kernelModule = GetModuleHandleW(L"kernelbase.dll");
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
     if (!kernelModule) {
-        kernelModule = GetModuleHandleW(L"kernel32.dll");
-    }
-    if (!kernelModule) {
-        Wh_Log(L"No kernelbase.dll/kernel32.dll module");
-        return;
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
     }
 
     using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
-        WINBOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW,
-        LPPROCESS_INFORMATION, PHANDLE);
-    auto pCreateProcessInternalW = (CreateProcessInternalW_t)GetProcAddress(kernelModule, "CreateProcessInternalW");
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
     if (!pCreateProcessInternalW) {
-        Wh_Log(L"CreateProcessInternalW not found");
+        Wh_Log(L"No CreateProcessInternalW");
         return;
     }
 
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION pi{};
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                  nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
                                  nullptr, nullptr, &si, &pi, nullptr)) {
-        Wh_Log(L"CreateProcessInternalW failed (error %u)", GetLastError());
+        Wh_Log(L"CreateProcess failed");
         return;
     }
 
@@ -1941,15 +2111,18 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    if (!g_isToolModProcessLauncher) {
-        WhTool_ModSettingsChanged();
+    if (g_isToolModProcessLauncher) {
+        return;
     }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (!g_isToolModProcessLauncher) {
-        WhTool_ModUninit();
-        ExitProcess(0);
+    if (g_isToolModProcessLauncher) {
+        return;
     }
-}
 
+    WhTool_ModUninit();
+    ExitProcess(0);
+}
