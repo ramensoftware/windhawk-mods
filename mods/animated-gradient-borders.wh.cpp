@@ -14,13 +14,13 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.21
+// @version         2.22
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
 // @homepage        https://www.instagram.com/bitsyflicks/
 // @include         windhawk.exe
-// @compilerOptions -ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lshcore -lshell32 -luuid
+// @compilerOptions -ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lshcore -lshell32 -luuid -lgdi32
 // ==/WindhawkMod==
 
 // ==WindhawkModSettings==
@@ -85,6 +85,129 @@
   $description:de-DE: Legt die Rundung der Rahmenecken fest. Werte von 0 bis 45 sind möglich und gelten immer, außer bei Fensterecken Eckig. Verwende denselben Wert wie bei deinen Fenstern, zum Beispiel den aus dem Mod Custom Window Corner Radius. Windows 11 rundet Fenster mit 8 px, bei Leicht abgerundet mit 4 px.
   $description:it-IT: Definisce l'arrotondamento degli angoli del bordo. Accetta valori da 0 a 45 e vale sempre, tranne quando gli angoli delle finestre sono su Quadrati. Usa lo stesso valore delle tue finestre, ad esempio quello del mod Custom Window Corner Radius. Windows 11 arrotonda le finestre di 8 px, o 4 px con Leggermente arrotondati.
   $description:es-ES: Define el redondeo de las esquinas del borde. Acepta valores de 0 a 45 y se aplica siempre, salvo cuando las esquinas de las ventanas están en Cuadradas. Usa el mismo valor que tus ventanas, por ejemplo el del mod Custom Window Corner Radius. Windows 11 redondea las ventanas con 8 px, o 4 px con Poco redondeadas.
+- roundScreenCorners: true
+  $name: Round Corners of Fullscreen and Maximized Windows
+  $name:pt-PT: Arredondar os cantos de janelas em ecrã inteiro e maximizadas
+  $name:pt-BR: Arredondar os cantos de janelas em tela cheia e maximizadas
+  $name:fr-FR: Arrondir les coins des fenêtres plein écran et agrandies
+  $name:de-DE: Ecken von Vollbild- und maximierten Fenstern abrunden
+  $name:it-IT: Arrotonda gli angoli delle finestre a schermo intero e ingrandite
+  $name:es-ES: Redondear las esquinas de ventanas a pantalla completa y maximizadas
+  $description: Windows cannot round a fullscreen or maximized window, so the mod covers the four corners of the active one with small black quarter-circle masks drawn on top, using the Corner Radius value (1 to 45), and the border follows them. The corners are really black pixels, so turn this off if you do not want that.
+  $description:pt-PT: O Windows não consegue arredondar uma janela em ecrã inteiro ou maximizada, por isso o mod tapa os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor do Raio dos cantos (1 a 45), e o contorno acompanha-as. Os cantos são mesmo pixels pretos; desliga se não quiseres isso.
+  $description:pt-BR: O Windows não consegue arredondar uma janela em tela cheia ou maximizada, então o mod cobre os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor do Raio dos cantos (1 a 45), e a borda as acompanha. Os cantos são pixels pretos de verdade; desligue se não quiser isso.
+  $description:fr-FR: Windows ne peut pas arrondir une fenêtre plein écran ou agrandie ; le mod recouvre donc les quatre coins de la fenêtre active avec de petits masques noirs en quart de cercle, dessinés par-dessus, avec la valeur du Rayon des coins (1 à 45), et la bordure les suit. Les coins sont de vrais pixels noirs ; désactivez l'option si vous ne le souhaitez pas.
+  $description:de-DE: Windows kann ein Vollbild- oder maximiertes Fenster nicht abrunden. Der Mod deckt daher die vier Ecken des aktiven Fensters mit kleinen schwarzen Viertelkreis-Masken ab, die oben aufliegen und den Wert von Eckenradius (1 bis 45) nutzen. Der Rahmen folgt ihnen. Die Ecken sind echte schwarze Pixel; schalte die Option aus, wenn du das nicht möchtest.
+  $description:it-IT: Windows non può arrotondare una finestra a schermo intero o ingrandita, quindi il mod copre i quattro angoli di quella attiva con piccole maschere nere a quarto di cerchio, disegnate sopra, con il valore di Raggio degli angoli (da 1 a 45), e il bordo le segue. Gli angoli sono veri pixel neri; disattiva l'opzione se non lo vuoi.
+  $description:es-ES: Windows no puede redondear una ventana a pantalla completa o maximizada, así que el mod cubre las cuatro esquinas de la activa con pequeñas máscaras negras en cuarto de círculo, dibujadas encima, con el valor de Radio de las esquinas (1 a 45), y el borde las sigue. Las esquinas son píxeles negros reales; desactiva la opción si no lo quieres.
+- festiveTheme: none
+  $name: Festive Theme
+  $name:pt-PT: Tema festivo
+  $name:pt-BR: Tema festivo
+  $name:fr-FR: Thème festif
+  $name:de-DE: Festliches Thema
+  $name:it-IT: Tema festivo
+  $name:es-ES: Tema festivo
+  $description: Adds seasonal decorations along the border of the active window, such as lights, snowflakes, sparkles, hearts or eggs, and can use matching colors. Automatic picks the theme from today's date and shows nothing outside the seasons.
+  $description:pt-PT: Adiciona decorações de época ao longo do contorno da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores a condizer. O automático escolhe o tema pela data de hoje e não mostra nada fora das épocas.
+  $description:pt-BR: Adiciona decorações de época ao longo da borda da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores combinando. O automático escolhe o tema pela data de hoje e não mostra nada fora das épocas.
+  $description:fr-FR: Ajoute des décorations de saison le long de la bordure de la fenêtre active (lumières, flocons, étincelles, cœurs ou œufs) et peut utiliser les couleurs assorties. Automatique choisit le thème selon la date du jour et n'affiche rien hors des périodes.
+  $description:de-DE: Fügt entlang des Rahmens des aktiven Fensters saisonale Dekoration hinzu, etwa Lichter, Schneeflocken, Funken, Herzen oder Eier, und kann passende Farben nutzen. Automatisch wählt das Thema nach dem heutigen Datum und zeigt außerhalb der Zeiträume nichts an.
+  $description:it-IT: Aggiunge decorazioni stagionali lungo il bordo della finestra attiva, come luci, fiocchi di neve, scintille, cuori o uova, e può usare colori abbinati. Automatico sceglie il tema in base alla data di oggi e non mostra nulla fuori stagione.
+  $description:es-ES: Añade decoraciones de temporada a lo largo del borde de la ventana activa, como luces, copos de nieve, destellos, corazones o huevos, y puede usar colores a juego. Automático elige el tema según la fecha de hoy y no muestra nada fuera de temporada.
+  $options:
+  - none: Off
+  - auto: Automatic (by date)
+  - christmas: Christmas lights
+  - snow: Snow
+  - newyear: New Year sparkles
+  - halloween: Halloween
+  - valentine: Valentine's hearts
+  - easter: Easter eggs
+  $options:pt-PT:
+  - none: Desligado
+  - auto: Automático (pela data)
+  - christmas: Luzes de Natal
+  - snow: Neve
+  - newyear: Brilhos de Ano Novo
+  - halloween: Halloween
+  - valentine: Corações de São Valentim
+  - easter: Ovos de Páscoa
+  $options:pt-BR:
+  - none: Desligado
+  - auto: Automático (pela data)
+  - christmas: Luzes de Natal
+  - snow: Neve
+  - newyear: Brilhos de Ano Novo
+  - halloween: Halloween
+  - valentine: Corações do Dia dos Namorados
+  - easter: Ovos de Páscoa
+  $options:fr-FR:
+  - none: Désactivé
+  - auto: Automatique (selon la date)
+  - christmas: Lumières de Noël
+  - snow: Neige
+  - newyear: Étincelles du Nouvel An
+  - halloween: Halloween
+  - valentine: Cœurs de la Saint-Valentin
+  - easter: Œufs de Pâques
+  $options:de-DE:
+  - none: Aus
+  - auto: Automatisch (nach Datum)
+  - christmas: Weihnachtslichter
+  - snow: Schnee
+  - newyear: Neujahrsfunken
+  - halloween: Halloween
+  - valentine: Valentinsherzen
+  - easter: Ostereier
+  $options:it-IT:
+  - none: Disattivato
+  - auto: Automatico (in base alla data)
+  - christmas: Luci di Natale
+  - snow: Neve
+  - newyear: Scintille di Capodanno
+  - halloween: Halloween
+  - valentine: Cuori di San Valentino
+  - easter: Uova di Pasqua
+  $options:es-ES:
+  - none: Desactivado
+  - auto: Automático (por fecha)
+  - christmas: Luces de Navidad
+  - snow: Nieve
+  - newyear: Destellos de Año Nuevo
+  - halloween: Halloween
+  - valentine: Corazones de San Valentín
+  - easter: Huevos de Pascua
+- festiveColors: true
+  $name: Use Theme Colors
+  $name:pt-PT: Usar as cores do tema
+  $name:pt-BR: Usar as cores do tema
+  $name:fr-FR: Utiliser les couleurs du thème
+  $name:de-DE: Themenfarben verwenden
+  $name:it-IT: Usa i colori del tema
+  $name:es-ES: Usar los colores del tema
+  $description: While a festive theme is showing, the active border uses the colors of that theme instead of your gradient.
+  $description:pt-PT: Enquanto um tema festivo estiver a aparecer, o contorno ativo usa as cores desse tema em vez do teu degradé.
+  $description:pt-BR: Enquanto um tema festivo estiver aparecendo, a borda ativa usa as cores desse tema em vez do seu gradiente.
+  $description:fr-FR: Tant qu'un thème festif est affiché, la bordure active utilise ses couleurs à la place de votre dégradé.
+  $description:de-DE: Solange ein festliches Thema angezeigt wird, nutzt der aktive Rahmen dessen Farben statt deines Verlaufs.
+  $description:it-IT: Finché è visibile un tema festivo, il bordo attivo usa i suoi colori al posto della tua sfumatura.
+  $description:es-ES: Mientras se muestra un tema festivo, el borde activo usa sus colores en lugar de tu degradado.
+- festiveDensity: 14
+  $name: Decoration Density
+  $name:pt-PT: Densidade das decorações
+  $name:pt-BR: Densidade das decorações
+  $name:fr-FR: Densité des décorations
+  $name:de-DE: Dichte der Dekoration
+  $name:it-IT: Densità delle decorazioni
+  $name:es-ES: Densidad de las decoraciones
+  $description: How many decorations appear for every 1000 px of border, from 2 to 60.
+  $description:pt-PT: Quantas decorações aparecem por cada 1000 px de contorno, de 2 a 60.
+  $description:pt-BR: Quantas decorações aparecem a cada 1000 px de borda, de 2 a 60.
+  $description:fr-FR: Nombre de décorations pour chaque tranche de 1000 px de bordure, de 2 à 60.
+  $description:de-DE: Wie viele Dekorationen pro 1000 px Rahmen erscheinen, von 2 bis 60.
+  $description:it-IT: Quante decorazioni compaiono ogni 1000 px di bordo, da 2 a 60.
+  $description:es-ES: Cuántas decoraciones aparecen por cada 1000 px de borde, de 2 a 60.
 - windowCorners: unchanged
   $name: Window Corners (Windows 11)
   $name:pt-PT: Cantos das janelas (Windows 11)
@@ -887,6 +1010,7 @@ its edge, an option shows the border on maximized windows, the
 mod can round (or square) the corners of the windows themselves on Windows 11,
 the active border can be kept still for a calmer look, and the auto-hide taskbar
 now also appears under almost-maximized windows.
+New in 2.22: fullscreen and maximized windows get rounded corners (small masks drawn on top, with the Corner Radius value), and festive themes decorate the border with Christmas lights, snow, New Year sparkles, Halloween, hearts or Easter eggs, chosen by hand or by date.
 
 ## Português
 
@@ -906,6 +1030,7 @@ sobreposições do ambiente de trabalho.
 Inclui ainda predefinições de cor (Pôr do sol, Oceano, Aurora, Néon, Fogo e
 Algodão doce), brilho pulsante, opacidade, efeito de desvanecimento, animação
 inversível e lista de programas excluídos.
+Novo na 2.22: as janelas em ecrã inteiro e maximizadas ganham cantos arredondados (pequenas máscaras desenhadas por cima, com o valor do Raio dos cantos) e os temas festivos decoram o contorno com luzes de Natal, neve, brilhos de Ano Novo, Halloween, corações ou ovos de Páscoa, à escolha ou pela data.
 
 ## Português (Brasil)
 
@@ -1056,6 +1181,12 @@ struct {
     bool keepFocusOnShell;
     bool taskbarYield;
     bool showOnSystemTools;
+    bool roundScreenCorners;
+    std::wstring festiveSetting;  // what the user picked
+    std::wstring festiveTheme;    // the theme being shown ("" for none)
+    std::wstring baseGradientStyle;
+    bool festiveColors;
+    int festiveDensity;
     std::vector<std::wstring> excludedProcesses;
 } g_settings;
 
@@ -1097,6 +1228,7 @@ struct RenderKey {
     int insetRight = 0;
     int insetBottom = 0;
     bool square = false;
+    int fx = 0;
     uint32_t generation = 0;
 
     bool operator==(const RenderKey& other) const {
@@ -1104,7 +1236,7 @@ struct RenderKey {
                active == other.active && opacity == other.opacity && pulse == other.pulse &&
                dpi == other.dpi && insetLeft == other.insetLeft && insetTop == other.insetTop &&
                insetRight == other.insetRight && insetBottom == other.insetBottom &&
-               square == other.square && generation == other.generation;
+               square == other.square && fx == other.fx && generation == other.generation;
     }
 };
 
@@ -1129,6 +1261,15 @@ struct OverlayWindow {
     uint32_t cornersGeneration = 0;
     RenderKey lastKey;
     bool hasLastKey = false;
+    // Where the target window is, and whether it is the active one; used by
+    // the corner masks that round fullscreen and maximized windows.
+    RECT targetRect = {};
+    bool isForeground = false;
+    HWND cornerWnds[4] = {};
+    RECT cornerRect = {};
+    int cornerRadius = 0;
+    bool cornersShown = false;
+    ULONGLONG cornerRaised = 0;
     ComPtr<IDXGISwapChain1> swapChain;
     ComPtr<IDCompositionTarget> dcompTarget;
     ComPtr<IDCompositionVisual> dcompVisual;
@@ -1149,6 +1290,9 @@ float g_dashPhase = 0.0f;  // 0..1 position in the current animation cycle
 [[clang::no_destroy]] ComPtr<ID2D1DeviceContext> g_d2dContext;
 [[clang::no_destroy]] ComPtr<IDXGIFactory2> g_dxgiFactory;
 [[clang::no_destroy]] ComPtr<IDCompositionDevice> g_dcompDevice;
+[[clang::no_destroy]] ComPtr<ID2D1SolidColorBrush> g_festiveBrush;
+[[clang::no_destroy]] ComPtr<ID2D1PathGeometry> g_heartGeometry;
+[[clang::no_destroy]] ComPtr<ID2D1PathGeometry> g_starGeometry;
 
 // Cached drawing resources. They belong to g_d2dContext and are released by the
 // worker thread before the context itself.
@@ -1198,6 +1342,13 @@ const ColorPreset g_colorPresets[] = {
     {L"neon", 4, {0xff00ff, 0x00ffff, 0xfff200, 0xff00ff}},
     {L"fire", 4, {0xff0000, 0xff7a00, 0xffd000, 0xff0000}},
     {L"candy", 5, {0xff9ad5, 0xc4a1ff, 0x8fe3ff, 0xffd6a5, 0xff9ad5}},
+    // Used by the festive themes.
+    {L"christmas", 4, {0xd32f2f, 0x2e7d32, 0xffd54f, 0xd32f2f}},
+    {L"snow", 4, {0xe3f2fd, 0x90caf9, 0xffffff, 0xe3f2fd}},
+    {L"newyear", 4, {0xffd700, 0xc0c0c0, 0xff4fa3, 0xffd700}},
+    {L"halloween", 4, {0xff7a00, 0x6a1b9a, 0x39ff14, 0xff7a00}},
+    {L"valentine", 4, {0xff4d6d, 0xff85a1, 0xc9184a, 0xff4d6d}},
+    {L"easter", 5, {0xffb3de, 0xb8f2a0, 0xa0d8ff, 0xfff3a0, 0xffb3de}},
 };
 
 bool GetPresetColors(const std::wstring& name, D2D1_COLOR_F* out, int& count) {
@@ -1241,6 +1392,102 @@ std::wstring GetStringSetting(PCWSTR name) {
     std::wstring result = value;
     Wh_FreeStringSetting(value);
     return result;
+}
+
+// ---------------------------------------------------------------------------
+// Festive themes: seasonal decorations along the border of the active window.
+// ---------------------------------------------------------------------------
+enum FestiveShape { kShapeBulb, kShapeFlake, kShapeStar, kShapeHeart, kShapeEgg };
+
+struct FestiveTheme {
+    const wchar_t* name;
+    FestiveShape shape;
+    int colorCount;
+    uint32_t colors[6];
+    float speed;    // drift along the border, in dips per second (clockwise)
+    float twinkle;  // 0 = steady, 1 = fades fully in and out
+    float inward;   // 1 = decorations float inside the border instead of on it
+};
+
+const FestiveTheme g_festiveThemes[] = {
+    {L"christmas",
+     kShapeBulb,
+     5,
+     {0xe53935, 0x43a047, 0xffd54f, 0x42a5f5, 0xffffff},
+     0.0f,
+     0.55f,
+     0.0f},
+    {L"snow", kShapeFlake, 3, {0xffffff, 0xdbeeff, 0xbfe0ff}, 14.0f, 0.3f, 1.0f},
+    {L"newyear", kShapeStar, 4, {0xffd700, 0xffffff, 0xff7ab8, 0xc0c0c0}, 6.0f, 1.0f, 0.0f},
+    {L"halloween", kShapeBulb, 3, {0xff7a00, 0xa855f7, 0x7cfc00}, 0.0f, 0.9f, 0.0f},
+    {L"valentine", kShapeHeart, 3, {0xff4d6d, 0xff85a1, 0xffb3c1}, 5.0f, 0.4f, 0.0f},
+    {L"easter",
+     kShapeEgg,
+     5,
+     {0xff9ad5, 0xb8f2a0, 0x8fd3ff, 0xfff08a, 0xc9a9ff},
+     0.0f,
+     0.15f,
+     0.0f},
+};
+
+const FestiveTheme* FindFestiveTheme(const std::wstring& name) {
+    if (name.empty()) return nullptr;
+    for (const auto& theme : g_festiveThemes) {
+        if (name == theme.name) return &theme;
+    }
+    return nullptr;
+}
+
+// Days since a fixed origin, so that dates can be compared across month ends.
+long long DayNumber(int year, int month, int day) {
+    SYSTEMTIME st = {};
+    st.wYear = (WORD)year;
+    st.wMonth = (WORD)month;
+    st.wDay = (WORD)day;
+    FILETIME ft = {};
+    if (!SystemTimeToFileTime(&st, &ft)) return 0;
+    ULARGE_INTEGER value;
+    value.LowPart = ft.dwLowDateTime;
+    value.HighPart = ft.dwHighDateTime;
+    return (long long)(value.QuadPart / 864000000000ULL);
+}
+
+// Easter Sunday of a year in the Gregorian calendar (anonymous algorithm).
+long long EasterDayNumber(int year) {
+    int a = year % 19, b = year / 100, c = year % 100;
+    int d = b / 4, e = b % 4, f = (b + 8) / 25, g = (b - f + 1) / 3;
+    int h = (19 * a + b - d - g + 15) % 30;
+    int i = c / 4, k = c % 4;
+    int l = (32 + 2 * e + 2 * i - h - k) % 7;
+    int m = (a + 11 * h + 22 * l) / 451;
+    int month = (h + l - 7 * m + 114) / 31;
+    int day = ((h + l - 7 * m + 114) % 31) + 1;
+    return DayNumber(year, month, day);
+}
+
+// Turns the chosen setting into a theme name; "auto" follows the calendar.
+std::wstring ResolveFestiveTheme(const std::wstring& setting) {
+    if (setting != L"auto") return FindFestiveTheme(setting) ? setting : std::wstring();
+    SYSTEMTIME now = {};
+    GetLocalTime(&now);
+    const int md = now.wMonth * 100 + now.wDay;
+    if (md >= 1201 && md <= 1225) return L"christmas";
+    if (md >= 1226 || md <= 103) return L"newyear";
+    if (md >= 104 && md <= 120) return L"snow";
+    if (md >= 207 && md <= 214) return L"valentine";
+    if (md >= 1020 && md <= 1101) return L"halloween";
+    long long today = DayNumber(now.wYear, now.wMonth, now.wDay);
+    long long easter = EasterDayNumber(now.wYear);
+    if (today >= easter - 7 && today <= easter + 1) return L"easter";
+    return std::wstring();
+}
+
+// Picks the theme to show and, if wanted, makes its colors the active gradient.
+void ApplyFestiveTheme() {
+    g_settings.festiveTheme = ResolveFestiveTheme(g_settings.festiveSetting);
+    g_settings.gradientStyle = (g_settings.festiveColors && !g_settings.festiveTheme.empty())
+                                   ? g_settings.festiveTheme
+                                   : g_settings.baseGradientStyle;
 }
 
 bool IsFullscreenWindow(HWND hwnd) {
@@ -1467,8 +1714,15 @@ int GetOverlayMargin();
 
 // Corner radius (before DPI scaling) of the border: it follows the window
 // corner style when the mod sets it, and is square on maximized windows.
-float GetEffectiveRadius(bool squareWindow) {
-    if (squareWindow) return 0.0f;
+float GetEffectiveRadius(bool squareWindow, bool masked) {
+    if (squareWindow) {
+        // A fullscreen or maximized window is square. While its corners are cut
+        // by the masks (along an arc of the Corner Radius), the border runs
+        // along the same arc, with its outer edge on the window edge.
+        if (!masked || !g_settings.roundScreenCorners) return 0.0f;
+        const float edge = GetStrokeExteriorMargin() / g_dpiScale;
+        return std::max(0.0f, (float)std::clamp(g_settings.borderRadius, 0, 45) - edge);
+    }
     // "Square" windows have no rounding; every other mode uses the radius set
     // by the user (1-45 px) so the border can match any window corner radius.
     if (g_settings.windowCorners == 3) return 0.0f;
@@ -1492,8 +1746,11 @@ float GetStrokeExteriorMargin() {
 // part of the stroke that lies outside the window outline. Used for both the
 // overlay's size and where the border is drawn, so the two always agree.
 int GetOverlayMargin() {
+    // Decorations of a festive theme can stick out a little past the border.
+    const int decorations =
+        FindFestiveTheme(g_settings.festiveTheme) ? (int)ceilf(8.0f * g_dpiScale) : 0;
     return (int)(g_settings.glowBlur * g_dpiScale * 2.0f) + 2 +
-           (int)ceilf(GetStrokeExteriorMargin());
+           (int)ceilf(GetStrokeExteriorMargin()) + decorations;
 }
 
 HRESULT InitDirect2D() {
@@ -1632,7 +1889,136 @@ void ApplyWindowCorners(OverlayWindow& overlay) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Corner masks. Windows cannot round a fullscreen or maximized window, so four
+// small layered windows, each holding an antialiased black quarter-circle
+// cut-out, are kept on top of the corners of the active one.
+// ---------------------------------------------------------------------------
+
+// Builds the pixels of one corner mask (0 top-left, 1 top-right, 2 bottom-left,
+// 3 bottom-right): opaque black outside a circle that touches both inner edges
+// and transparent inside it, with a soft one pixel edge.
+HBITMAP CreateCornerBitmap(int size, int corner) {
+    BITMAPINFO info = {};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = size;
+    info.bmiHeader.biHeight = -size;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bitmap || !bits) return bitmap;
+    uint32_t* pixels = static_cast<uint32_t*>(bits);
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            const int mx = (corner & 1) ? size - 1 - x : x;
+            const int my = (corner & 2) ? size - 1 - y : y;
+            const float dx = (float)size - ((float)mx + 0.5f);
+            const float dy = (float)size - ((float)my + 0.5f);
+            const float inside =
+                std::clamp((float)size - sqrtf(dx * dx + dy * dy) + 0.5f, 0.0f, 1.0f);
+            const uint32_t alpha = (uint32_t)lroundf((1.0f - inside) * 255.0f);
+            pixels[y * size + x] = alpha << 24;  // premultiplied black
+        }
+    }
+    return bitmap;
+}
+
+void PaintCornerMask(HWND wnd, int size, int corner, POINT position) {
+    HBITMAP bitmap = CreateCornerBitmap(size, corner);
+    if (!bitmap) return;
+    HDC screen = GetDC(nullptr);
+    HDC memory = CreateCompatibleDC(screen);
+    HGDIOBJ previous = SelectObject(memory, bitmap);
+    SIZE extent = {size, size};
+    POINT source = {0, 0};
+    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(wnd, screen, &position, &extent, memory, &source, 0, &blend, ULW_ALPHA);
+    SelectObject(memory, previous);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+}
+
+void HideCornerMasks(OverlayWindow& overlay) {
+    if (!overlay.cornersShown) return;
+    for (HWND wnd : overlay.cornerWnds) {
+        if (wnd) ShowWindow(wnd, SW_HIDE);
+    }
+    overlay.cornersShown = false;
+}
+
+void DestroyCornerMasks(OverlayWindow& overlay) {
+    for (HWND& wnd : overlay.cornerWnds) {
+        if (!wnd) continue;
+        ShowWindow(wnd, SW_HIDE);
+        RemovePropW(wnd, g_overlayProperty);
+        RemovePropW(wnd, L"NonRudeHWND");
+        DestroyWindow(wnd);
+        wnd = nullptr;
+    }
+    overlay.cornersShown = false;
+    overlay.cornerRadius = 0;
+}
+
+void UpdateCornerMasks(OverlayWindow& overlay) {
+    int radius = 0;
+    if (g_settings.roundScreenCorners && overlay.hasBounds && overlay.squareCorners &&
+        overlay.isForeground && g_settings.borderRadius > 0) {
+        const RECT& r = overlay.targetRect;
+        radius = (int)lroundf((float)std::clamp(g_settings.borderRadius, 0, 45) * overlay.dpiScale);
+        radius = std::min(radius, (int)std::min(r.right - r.left, r.bottom - r.top) / 2);
+    }
+    if (radius < 1) {
+        HideCornerMasks(overlay);
+        return;
+    }
+
+    const RECT& r = overlay.targetRect;
+    const POINT positions[4] = {{r.left, r.top},
+                                {r.right - radius, r.top},
+                                {r.left, r.bottom - radius},
+                                {r.right - radius, r.bottom - radius}};
+    bool changed = !overlay.cornersShown || overlay.cornerRadius != radius ||
+                   !EqualRect(&overlay.cornerRect, &r);
+    for (int i = 0; i < 4; i++) {
+        if (overlay.cornerWnds[i]) continue;
+        overlay.cornerWnds[i] = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+            g_overlayClassName, L"", WS_POPUP, 0, 0, radius, radius, nullptr, nullptr,
+            g_modInstance, nullptr);
+        if (!overlay.cornerWnds[i]) continue;
+        SetPropW(overlay.cornerWnds[i], L"NonRudeHWND", reinterpret_cast<HANDLE>(TRUE));
+        SetPropW(overlay.cornerWnds[i], g_overlayProperty, overlay.cornerWnds[i]);
+        changed = true;
+    }
+
+    if (changed) {
+        for (int i = 0; i < 4; i++) {
+            HWND wnd = overlay.cornerWnds[i];
+            if (!wnd) continue;
+            PaintCornerMask(wnd, radius, i, positions[i]);
+            SetWindowPos(wnd, HWND_TOPMOST, positions[i].x, positions[i].y, radius, radius,
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+        overlay.cornerRadius = radius;
+        overlay.cornerRect = r;
+        overlay.cornersShown = true;
+        overlay.cornerRaised = g_frameTick;
+    } else if (g_frameTick - overlay.cornerRaised >= 1000) {
+        // Other topmost windows can end up above the masks; take the top again.
+        for (HWND wnd : overlay.cornerWnds) {
+            if (!wnd) continue;
+            SetWindowPos(wnd, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+        overlay.cornerRaised = g_frameTick;
+    }
+}
+
 void DestroyOverlayWindow(OverlayWindow& overlay) {
+    DestroyCornerMasks(overlay);
     RestoreWindowCorners(overlay);
     if (overlay.overlayWnd) {
         ShowWindow(overlay.overlayWnd, SW_HIDE);
@@ -1708,7 +2094,7 @@ bool ShouldYieldToAutoHideTaskbar(const RECT& overlayRect) {
     return false;
 }
 
-void UpdateOverlayPosition(OverlayWindow& overlay) {
+void UpdateOverlayPositionImpl(OverlayWindow& overlay) {
     HWND targetWnd = overlay.targetWnd;
     {
         UINT dpiX = 96, dpiY = 96;
@@ -1816,6 +2202,7 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
                                 rect.top <= monitorInfo.rcMonitor.top + 2 &&
                                 rect.right >= monitorInfo.rcMonitor.right - 2 &&
                                 rect.bottom >= monitorInfo.rcMonitor.bottom - 2);
+    overlay.targetRect = rect;
 
     int x = rect.left - offset - glowMargin;
     int y = rect.top - offset - glowMargin;
@@ -1904,6 +2291,11 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
                    placeError);
         }
     }
+}
+
+void UpdateOverlayPosition(OverlayWindow& overlay) {
+    UpdateOverlayPositionImpl(overlay);
+    UpdateCornerMasks(overlay);
 }
 
 void AddStrokeLinePoints(std::vector<std::pair<D2D1_POINT_2F, D2D1_POINT_2F>>& points,
@@ -2243,6 +2635,232 @@ void DrawGlowLayer(UINT width, UINT height, ID2D1Brush* brush, const D2D1_ROUNDE
 
 // Returns true when a new frame was presented, false when nothing had to be
 // drawn (unchanged since the last frame) or drawing failed.
+float Hash01(uint32_t n, uint32_t salt) {
+    uint32_t h = n * 747796405u + salt * 2891336453u + 12345u;
+    h = ((h >> ((h >> 28) + 4)) ^ h) * 277803737u;
+    h = (h >> 22) ^ h;
+    return (float)(h & 0xffffff) / 16777216.0f;
+}
+
+ID2D1Geometry* GetHeartGeometry() {
+    if (!g_heartGeometry && g_d2dFactory) {
+        ComPtr<ID2D1PathGeometry> geometry;
+        ComPtr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(&geometry)) &&
+            SUCCEEDED(geometry->Open(&sink))) {
+            sink->BeginFigure({0.0f, 0.9f}, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddBezier({{-0.2f, 0.7f}, {-1.0f, 0.2f}, {-1.0f, -0.3f}});
+            sink->AddBezier({{-1.0f, -0.8f}, {-0.2f, -1.0f}, {0.0f, -0.45f}});
+            sink->AddBezier({{0.2f, -1.0f}, {1.0f, -0.8f}, {1.0f, -0.3f}});
+            sink->AddBezier({{1.0f, 0.2f}, {0.2f, 0.7f}, {0.0f, 0.9f}});
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            if (SUCCEEDED(sink->Close())) g_heartGeometry = geometry;
+        }
+    }
+    return g_heartGeometry.Get();
+}
+
+ID2D1Geometry* GetStarGeometry() {
+    if (!g_starGeometry && g_d2dFactory) {
+        ComPtr<ID2D1PathGeometry> geometry;
+        ComPtr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(&geometry)) &&
+            SUCCEEDED(geometry->Open(&sink))) {
+            // A four-pointed sparkle: eight points alternating between two radii.
+            for (int k = 0; k < 8; k++) {
+                const float angle = (float)k * 0.78539816f;
+                const float radius = (k % 2 == 0) ? 1.0f : 0.26f;
+                const D2D1_POINT_2F point = {cosf(angle) * radius, sinf(angle) * radius};
+                if (k == 0) {
+                    sink->BeginFigure(point, D2D1_FIGURE_BEGIN_FILLED);
+                } else {
+                    sink->AddLine(point);
+                }
+            }
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            if (SUCCEEDED(sink->Close())) g_starGeometry = geometry;
+        }
+    }
+    return g_starGeometry.Get();
+}
+
+// A point of the rounded rectangle's outline, walking clockwise from the top
+// edge, with the outward direction there.
+void OutlinePoint(const D2D1_ROUNDED_RECT& rr, float r, float distance, float& x, float& y,
+                  float& nx, float& ny) {
+    const D2D1_RECT_F& rc = rr.rect;
+    const float sw = std::max(0.0f, rc.right - rc.left - 2.0f * r);
+    const float sh = std::max(0.0f, rc.bottom - rc.top - 2.0f * r);
+    const float arc = 1.5707963f * r;
+    auto onArc = [&](float cx, float cy, float startAngle, float along) {
+        const float angle = startAngle + (arc > 0.0f ? along / arc : 0.0f) * 1.5707963f;
+        nx = cosf(angle);
+        ny = sinf(angle);
+        x = cx + nx * r;
+        y = cy + ny * r;
+    };
+    float d = distance;
+    if (d < sw) {
+        x = rc.left + r + d;
+        y = rc.top;
+        nx = 0;
+        ny = -1;
+        return;
+    }
+    d -= sw;
+    if (d < arc) {
+        onArc(rc.right - r, rc.top + r, -1.5707963f, d);
+        return;
+    }
+    d -= arc;
+    if (d < sh) {
+        x = rc.right;
+        y = rc.top + r + d;
+        nx = 1;
+        ny = 0;
+        return;
+    }
+    d -= sh;
+    if (d < arc) {
+        onArc(rc.right - r, rc.bottom - r, 0.0f, d);
+        return;
+    }
+    d -= arc;
+    if (d < sw) {
+        x = rc.right - r - d;
+        y = rc.bottom;
+        nx = 0;
+        ny = 1;
+        return;
+    }
+    d -= sw;
+    if (d < arc) {
+        onArc(rc.left + r, rc.bottom - r, 1.5707963f, d);
+        return;
+    }
+    d -= arc;
+    if (d < sh) {
+        x = rc.left;
+        y = rc.bottom - r - d;
+        nx = -1;
+        ny = 0;
+        return;
+    }
+    d -= sh;
+    onArc(rc.left + r, rc.top + r, 3.1415927f, d);
+}
+
+// Draws the decorations of the current festive theme along the border.
+void DrawFestive(const D2D1_ROUNDED_RECT& rr, float opacity) {
+    const FestiveTheme* theme = FindFestiveTheme(g_settings.festiveTheme);
+    if (!theme || !g_d2dContext) return;
+    if (!g_festiveBrush && FAILED(g_d2dContext->CreateSolidColorBrush(
+                               D2D1::ColorF(1.0f, 1.0f, 1.0f), &g_festiveBrush))) {
+        return;
+    }
+    ID2D1SolidColorBrush* brush = g_festiveBrush.Get();
+    const float dpi = g_dpiScale;
+    const D2D1_RECT_F& rc = rr.rect;
+    const float width = rc.right - rc.left;
+    const float height = rc.bottom - rc.top;
+    if (width <= 0.0f || height <= 0.0f) return;
+    const float r = std::max(0.0f, std::min(rr.radiusX, std::min(width, height) / 2.0f));
+    const float total = 2.0f * std::max(0.0f, width - 2.0f * r) +
+                        2.0f * std::max(0.0f, height - 2.0f * r) + 6.2831853f * r;
+    if (total <= 0.0f) return;
+    const int count =
+        std::clamp((int)(total / dpi / 1000.0f * (float)g_settings.festiveDensity), 6, 260);
+    const float seconds = (float)(g_frameTick % 3600000ULL) / 1000.0f;
+    const float strokeHalf = std::max(0.0f, (float)g_settings.borderWidth) * dpi * 0.5f;
+
+    for (int i = 0; i < count; i++) {
+        const float seedSize = Hash01(i, 1);
+        const float seedPhase = Hash01(i, 2);
+        const float seedRate = 0.35f + Hash01(i, 3) * 0.9f;
+        const float seedBand = Hash01(i, 4);
+
+        float along =
+            ((float)i + 0.5f) / (float)count * total + (seedSize - 0.5f) * total / count * 0.5f;
+        along = fmodf(along + theme->speed * dpi * seconds, total);
+        if (along < 0.0f) along += total;
+        float x, y, nx, ny;
+        OutlinePoint(rr, r, along, x, y, nx, ny);
+
+        const float wave = 0.5f + 0.5f * sinf(6.2831853f * (seconds * seedRate + seedPhase));
+        const float alpha = (1.0f - theme->twinkle + theme->twinkle * wave) * opacity;
+        const uint32_t rgb = theme->colors[i % theme->colorCount];
+
+        float shift = 0.0f;  // along the outward direction
+        if (theme->inward > 0.0f) {
+            shift =
+                -(strokeHalf +
+                  (3.0f + 9.0f * seedBand + 2.0f * sinf(seconds * 0.9f + seedPhase * 6.28f)) * dpi);
+        }
+        const float cx = x + nx * shift;
+        const float cy = y + ny * shift;
+        const D2D1_POINT_2F center = {cx, cy};
+
+        switch (theme->shape) {
+            case kShapeBulb: {
+                const float size = (2.2f + 1.6f * seedSize) * dpi;
+                brush->SetColor(D2D1::ColorF(rgb, alpha * 0.18f));
+                g_d2dContext->FillEllipse(D2D1::Ellipse(center, size * 1.9f, size * 1.9f), brush);
+                brush->SetColor(D2D1::ColorF(rgb, alpha));
+                g_d2dContext->FillEllipse(D2D1::Ellipse(center, size, size), brush);
+                brush->SetColor(D2D1::ColorF(0xffffff, alpha * 0.8f));
+                g_d2dContext->FillEllipse(
+                    D2D1::Ellipse({cx - size * 0.3f, cy - size * 0.3f}, size * 0.3f, size * 0.3f),
+                    brush);
+                break;
+            }
+            case kShapeFlake: {
+                const float size = (3.0f + 2.5f * seedSize) * dpi;
+                const float spin = seconds * 0.6f + seedPhase * 6.28f;
+                brush->SetColor(D2D1::ColorF(rgb, alpha));
+                for (int k = 0; k < 3; k++) {
+                    const float angle = spin + (float)k * 1.0471976f;
+                    const float ax = cosf(angle) * size;
+                    const float ay = sinf(angle) * size;
+                    g_d2dContext->DrawLine({cx - ax, cy - ay}, {cx + ax, cy + ay}, brush,
+                                           std::max(1.0f, 0.9f * dpi));
+                }
+                g_d2dContext->FillEllipse(D2D1::Ellipse(center, size * 0.28f, size * 0.28f), brush);
+                break;
+            }
+            case kShapeStar:
+            case kShapeHeart: {
+                ID2D1Geometry* geometry =
+                    theme->shape == kShapeStar ? GetStarGeometry() : GetHeartGeometry();
+                if (!geometry) break;
+                const bool star = theme->shape == kShapeStar;
+                const float size = ((star ? 4.0f : 4.0f) + 3.0f * seedSize) * dpi *
+                                   (star ? 0.4f + 0.6f * wave : 1.0f);
+                const float tilt = star ? 0.0f : 18.0f * sinf(seconds * 0.8f + seedPhase * 6.28f);
+                g_d2dContext->SetTransform(D2D1::Matrix3x2F::Scale(size, size) *
+                                           D2D1::Matrix3x2F::Rotation(tilt) *
+                                           D2D1::Matrix3x2F::Translation(cx, cy));
+                brush->SetColor(D2D1::ColorF(rgb, alpha));
+                g_d2dContext->FillGeometry(geometry, brush);
+                g_d2dContext->SetTransform(D2D1::Matrix3x2F::Identity());
+                break;
+            }
+            case kShapeEgg: {
+                const float size = (3.6f + 1.6f * seedSize) * dpi;
+                g_d2dContext->SetTransform(
+                    D2D1::Matrix3x2F::Rotation(seedPhase * 40.0f - 20.0f, center));
+                brush->SetColor(D2D1::ColorF(rgb, alpha));
+                g_d2dContext->FillEllipse(D2D1::Ellipse(center, size * 0.72f, size), brush);
+                brush->SetColor(D2D1::ColorF(0xffffff, alpha * 0.6f));
+                g_d2dContext->DrawLine({cx - size * 0.7f, cy + size * 0.1f},
+                                       {cx + size * 0.7f, cy + size * 0.1f}, brush,
+                                       std::max(1.0f, size * 0.28f));
+                g_d2dContext->SetTransform(D2D1::Matrix3x2F::Identity());
+                break;
+            }
+        }
+    }
+}
+
 bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     if (!overlay.overlayWnd || !IsWindowVisible(overlay.overlayWnd) || !g_d2dContext ||
         !overlay.swapChain) {
@@ -2312,6 +2930,8 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     key.insetRight = overlay.insetRight;
     key.insetBottom = overlay.insetBottom;
     key.square = overlay.squareCorners;
+    key.fx =
+        (isActive && FindFestiveTheme(g_settings.festiveTheme)) ? (int)(g_frameTick >> 3) + 1 : 0;
     key.generation = g_settingsGeneration;
     if (overlay.hasLastKey && overlay.lastKey == key) return false;
     overlay.hasLastKey = false;
@@ -2357,7 +2977,7 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     brush->SetOpacity(opacity);
 
     float glowMargin = (float)GetOverlayMargin();
-    const float radius = GetEffectiveRadius(overlay.squareCorners) * g_dpiScale;
+    const float radius = GetEffectiveRadius(overlay.squareCorners, isActive) * g_dpiScale;
     D2D1_ROUNDED_RECT roundedRect =
         D2D1::RoundedRect(D2D1::RectF(glowMargin + overlay.insetLeft, glowMargin + overlay.insetTop,
                                       (float)width - glowMargin - overlay.insetRight,
@@ -2373,6 +2993,7 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     if (FAILED(borderResult)) {
         Wh_Log(L"Failed to draw styled border (HRESULT 0x%08X)", (unsigned int)borderResult);
     }
+    if (isActive) DrawFestive(roundedRect, opacity);
     HRESULT drawResult = g_d2dContext->EndDraw();
     g_d2dContext->SetTarget(nullptr);
     if (drawResult == (HRESULT)D2DERR_RECREATE_TARGET) g_deviceLost = true;
@@ -2412,6 +3033,9 @@ void ReleaseGraphicsResources() {
         cache.brush.Reset();
         cache.generation = 0;
     }
+    g_festiveBrush.Reset();
+    g_heartGeometry.Reset();
+    g_starGeometry.Reset();
     g_pulseEffect.Reset();
     g_blurEffect.Reset();
     g_glowTarget.Reset();
@@ -2572,11 +3196,22 @@ void RenderAllOverlays() {
             foregroundWnd = g_lastActiveWnd;
         }
     }
+    // The automatic theme follows the calendar; look again every few minutes.
+    {
+        static ULONGLONG lastFestiveCheck = 0;
+        if (g_settings.festiveSetting == L"auto" && now - lastFestiveCheck >= 300000) {
+            lastFestiveCheck = now;
+            const std::wstring before = g_settings.festiveTheme;
+            ApplyFestiveTheme();
+            if (before != g_settings.festiveTheme) g_settingsGeneration++;
+        }
+    }
     bool presented = false;
     for (auto& overlay : *g_overlays) {
         if (!g_running) return;
-        UpdateOverlayPosition(overlay);
         bool isActive = overlay.targetWnd == foregroundWnd;
+        overlay.isForeground = isActive;
+        UpdateOverlayPosition(overlay);
         const bool animated = isActive ? g_settings.animateActive : g_settings.animateInactive;
         float angle = animated ? (isActive ? g_currentAngle : g_currentAngleInactive) : 45.0f;
         if (RenderFrame(overlay, angle, isActive)) presented = true;
@@ -2844,6 +3479,7 @@ void LoadSettings() {
     g_settings.fps = Wh_GetIntSetting(L"fps");
     g_settings.glowBlur = (float)Wh_GetIntSetting(L"glowBlur");
     g_settings.gradientStyle = GetStringSetting(L"gradientStyle");
+    g_settings.baseGradientStyle = g_settings.gradientStyle;
     g_settings.activeSolidColor =
         ParseHexColor(GetStringSetting(L"activeSolidColor").c_str(), 0xff0000);
     g_settings.activeColor1 = ParseHexColor(GetStringSetting(L"activeColor1").c_str(), 0xff0000);
@@ -2880,6 +3516,11 @@ void LoadSettings() {
     g_settings.keepFocusOnShell = Wh_GetIntSetting(L"keepFocusOnShell") != 0;
     g_settings.taskbarYield = Wh_GetIntSetting(L"taskbarYield") != 0;
     g_settings.showOnSystemTools = Wh_GetIntSetting(L"showOnSystemTools") != 0;
+    g_settings.roundScreenCorners = Wh_GetIntSetting(L"roundScreenCorners") != 0;
+    g_settings.festiveSetting = GetStringSetting(L"festiveTheme");
+    g_settings.festiveColors = Wh_GetIntSetting(L"festiveColors") != 0;
+    g_settings.festiveDensity = std::clamp((int)Wh_GetIntSetting(L"festiveDensity"), 2, 60);
+    ApplyFestiveTheme();
     g_settings.excludedProcesses.clear();
     for (int i = 0; i < 256; i++) {
         PCWSTR rawName = Wh_GetStringSetting(L"excludedProcesses[%d]", i);
