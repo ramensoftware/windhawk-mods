@@ -18,6 +18,11 @@ Sometimes a screenshot taken with Snipping Tool can't be pasted: the paste is
 empty, or every app that uses the clipboard hangs until something unrelated
 happens, such as switching virtual desktops. This mod fixes that.
 
+![Without the mod the paste fails, with the mod it works](https://raw.githubusercontent.com/anis84dz/windhawk-mods/mod-images/snipping-tool-clipboard-fix.gif)
+
+The bug is random, so for this recording Snipping Tool was briefly paused while
+it opened the clipboard, both without and with the mod.
+
 ## What goes wrong
 
 After a capture, Snipping Tool calls `Clipboard.Flush`. While the clipboard is
