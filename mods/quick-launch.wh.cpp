@@ -191,14 +191,14 @@ taskbar. Here, they are for looks only.
 
 // ==WindhawkModSettings==
 /*
-- Position: left
+- Position: start
   $name: Position
   $description: >-
     Next to Start, as in Windows 98/XP. On a vertical taskbar, below Start or
     above the notification area.
   $options:
-  - left: Next to Start
-  - right: Next to the notification area
+  - start: Next to Start
+  - notificationArea: Next to the notification area
 - IconSize: 16
   $name: Icon size
   $description: >-
@@ -713,7 +713,7 @@ static BarOptions LoadBarOptions() {
     BarOptions options;
     if (int size = Wh_GetIntSetting(L"IconSize"); size > 0)
         options.iconSize = std::min(size, kMaxIconSize);
-    options.right = LoadStringSetting(L"Position") == L"right";
+    options.right = LoadStringSetting(L"Position") == L"notificationArea";
     options.showText = Wh_GetIntSetting(L"ItemNames.Show");
     options.sameWidth = LoadStringSetting(L"ItemNames.Width") != L"autosize";
     if (int width = Wh_GetIntSetting(L"ItemNames.MaxWidth"); width > 0)
