@@ -63,6 +63,12 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
     wobbling spin, then unwinds with a jelly wobble when you stop.
   * **Heavy drag** - while a button is held and you drag, the cursor leans and
     stretches as if it were carrying something heavy, then bounces back on release.
+  * **Hold to charge** - press and hold without moving and the cursor slowly
+    shrinks and tenses up like winding a spring. On release it springs out with
+    a pop and a small sparkle burst; a longer hold gives a bigger release.
+  * **Floating shadow** - a soft low-resolution blurred shadow under the cursor
+    that gives it depth. It drifts away and softens while you move fast, as if
+    the cursor is lifting off the screen, and tightens when you press down.
   * **Sparkles on clicks** - a few small, flat, solid confetti shapes (dots, rounded
     stars, dashes and rings) pop out when you left-click or right-click.
   * **Sparkles everywhere else** - the same confetti for everything except clicks:
@@ -75,7 +81,7 @@ Turns the Windows mouse pointer into a responsive physics toy while keeping it
     into a rocket and fly a figure of eight, race after a butterfly
     or a little bird (which gets scared, flies a different random path every time
     and, if you interrupt, flies off into the distance and fades away; the pointer
-    leans and flips in 3D as it chases), sneeze, blow bubbles, or curl up for a nap with
+    turns to point where it is going and wags its tail as it chases), sneeze, blow bubbles, or curl up for a nap with
     little Zs and a breathing sleep (with a gently twitching tail) until a bird or butterfly comes
     to wake it (or you move the mouse). Touch the mouse and
     it flies back to the real position in a little hurry; a click brings it back
@@ -137,11 +143,6 @@ does not exist, the tool process falls back to its own topmost window.
   they are ever not,
   open Settings > Bluetooth & devices > Mouse > Additional mouse settings >
   Pointers and press Apply, or sign out and back in.
-* **Pointer size or cursor scheme changed but the cursor did not update** - the
-  mod caches the cursor images it captures. After changing the pointer size or
-  the cursor scheme in Windows Settings, if the animated cursor keeps its
-  previous appearance, disable and re-enable the mod in Windhawk to clear the
-  cache and reload the current pointer.
 * **Animation stops after the mod's process was ended** - the mod runs in its own
   `windhawk.exe -tool-mod` process. If that process is crashed or ended from Task
   Manager, Windows gives you the normal pointer back, but nothing restarts the
@@ -184,6 +185,12 @@ is currently showing, so it works with any cursor set.
 - heavyDrag: false
   $name: Heavy drag
   $description: While a mouse button is held and you drag, the cursor leans and stretches as if carrying something heavy, then bounces back on release.
+- holdToCharge: false
+  $name: Hold to charge
+  $description: Press and hold a mouse button without moving and the cursor slowly shrinks and tenses up like winding a spring. Releasing springs it out with a pop and a small sparkle burst; a longer hold gives a bigger release.
+- floatingShadow: false
+  $name: Floating shadow
+  $description: Adds a soft shadow under the cursor that gives it depth. It drifts away and softens when moving fast, as if lifting off the screen, and tightens when you press down.
 - sparklePop: false
   $name: Sparkles on clicks
   $description: A few small, flat, solid confetti shapes (dots, rounded stars, dashes and rings) pop out when you left-click or right-click.
@@ -553,6 +560,8 @@ struct Settings {
     bool idleNap = false;
     bool dizzySpin = false;
     bool heavyDrag = false;
+    bool holdToCharge = false;
+    bool floatingShadow = false;
     bool sparklePop = false;        // sparkles on left / right clicks
     bool sparkleElsewhere = false;  // sparkles for everything else (dizzy spin end, idle antics)
     int pointerHiding = 0;  // 0 automatic, 1 Magnification API only, 2 always swap the system pointers
@@ -604,6 +613,8 @@ static void LoadSettings(Settings& s) {
     s.idleNap = Wh_GetIntSetting(L"idleNap") != 0;
     s.dizzySpin = Wh_GetIntSetting(L"dizzySpin") != 0;
     s.heavyDrag = Wh_GetIntSetting(L"heavyDrag") != 0;
+    s.holdToCharge = Wh_GetIntSetting(L"holdToCharge") != 0;
+    s.floatingShadow = Wh_GetIntSetting(L"floatingShadow") != 0;
     s.sparklePop = Wh_GetIntSetting(L"sparklePop") != 0;
     s.sparkleElsewhere = Wh_GetIntSetting(L"sparkleElsewhere") != 0;
     if (PCWSTR mode = Wh_GetStringSetting(L"pointerHiding")) {
@@ -1134,11 +1145,55 @@ static bool BuildCursorImageAt(HCURSOR cur, CursorImage& img, bool quick) {
     return true;
 }
 
-// ---- the pointer size -------------------------------------------------------------------------------------------
+// ---- DPI awareness & pointer size -------------------------------------------------------------------------------
+// Keep the tool process in Per-Monitor DPI Aware V2 so coordinates, monitor rects, UpdateLayeredWindow, and
+// SM_CXCURSOR match explorer.exe's band window and Windows' own scaling on every monitor.
+
+static void SetCurrentThreadPerMonitorDpiAware() {
+    using SetThreadDpiCtx_t = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    auto fn = user32 ? (SetThreadDpiCtx_t)GetProcAddress(user32, "SetThreadDpiAwarenessContext") : nullptr;
+    if (!fn) return;
+#ifdef DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+    if (fn(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) return;
+#endif
+    fn((DPI_AWARENESS_CONTEXT)-4);
+}
+
+static void EnablePerMonitorDpiAwareness() {
+    using SetProcDpiCtx_t = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    auto fn = user32 ? (SetProcDpiCtx_t)GetProcAddress(user32, "SetProcessDpiAwarenessContext") : nullptr;
+    if (fn) {
+#ifdef DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+        if (fn(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) return;
+#endif
+        if (fn((DPI_AWARENESS_CONTEXT)-4)) return;
+    }
+    SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE);
+}
+
+static UINT MonitorDpiAt(int x, int y) {
+    POINT pt = {x, y};
+    UINT dpi = 96, dpiY = 96;
+    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    if (!mon || FAILED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dpi, &dpiY)) || dpi == 0) {
+        dpi = 96;
+    }
+    return dpi;
+}
+
+static UINT MonitorDpiAtCursor() {
+    POINT pt = {0, 0};
+    GetCursorPos(&pt);
+    return MonitorDpiAt(pt.x, pt.y);
+}
+
 // Settings > Accessibility > Mouse pointer and touch can make the pointer bigger (registry CursorBaseSize: 32 px at size 1, 16 px
-// more per step, up to 256 px). The handles Windows hands out for the standard pointers can stay at the smallest size, so a
-// picture taken from them would never grow. The standard pointers are therefore loaded again at the real size, from the
-// user's own cursor scheme where it names a file. (Pointers that apps draw themselves are used as they are.)
+// more per step, up to 256 px). The handles Windows hands out for the standard pointers can stay at the smallest size (or the
+// previous monitor's size), so a picture taken from them would look too small or too big. The standard pointers are therefore
+// loaded again at the real size for the current monitor DPI, from the user's own cursor scheme where it names a file.
+// (Pointers that apps draw themselves are used as they are.)
 
 static int PointerBaseSize() {
     DWORD size = 0, len = sizeof(size);
@@ -1148,15 +1203,15 @@ static int PointerBaseSize() {
     return 32;
 }
 
-// The size in pixels Windows draws the standard pointers at, on the monitor the pointer is on. Windows scales the pointer in
-// steps with the monitor's scaling (x1 up to 125%, x1.5 up to 175%, ...): SM_CXCURSOR for that DPI is the size-1 pointer.
-static int SystemPointerPx() {
-    POINT pt = {0, 0};
-    GetCursorPos(&pt);
-    UINT dpi = 96, dpiY = 96;
-    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-    if (!mon || FAILED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dpi, &dpiY)) || dpi == 0) dpi = 96;
-    return ClampI(MulDiv(PointerBaseSize(), GetSystemMetricsForDpi(SM_CXCURSOR, dpi), 32), 16, 512);
+// The size in pixels Windows draws the standard pointers at for `dpi` and `baseSize`. Windows scales the pointer in
+// steps with the monitor's scaling (x1 at 100-125%, x1.5 at 150-175%, x2 at 200-250%, x3 at 300%): SM_CXCURSOR for
+// that DPI is the size-1 pointer.
+static int PointerPxForDpi(UINT dpi, int baseSize) {
+    if (dpi == 0) dpi = 96;
+    if (baseSize < 32) baseSize = 32;
+    int sm = GetSystemMetricsForDpi(SM_CXCURSOR, dpi);
+    if (sm <= 0) sm = MulDiv(32, (int)dpi, 96);
+    return ClampI(MulDiv(baseSize, sm, 32), 16, 512);
 }
 
 static const struct { UINT id; const wchar_t* name; } kStdCursors[] = {
@@ -1191,7 +1246,7 @@ static int CursorWidth(HCURSOR cur) {
     return w;
 }
 
-static HCURSOR LoadStandardPointer(UINT id, const wchar_t* regName, int size) {
+static HCURSOR LoadStandardPointer(UINT id, const wchar_t* regName, int size, bool fileOnly = false) {
     WCHAR raw[MAX_PATH], path[MAX_PATH];
     DWORD len = sizeof(raw);
     HANDLE loaded = nullptr;
@@ -1202,41 +1257,45 @@ static HCURSOR LoadStandardPointer(UINT id, const wchar_t* regName, int size) {
         const DWORD n = ExpandEnvironmentStringsW(raw, path, MAX_PATH);
         if (n > 0 && n <= MAX_PATH) loaded = LoadImageW(nullptr, path, IMAGE_CURSOR, size, size, LR_LOADFROMFILE);
     }
-    if (!loaded) loaded = LoadImageW(nullptr, MAKEINTRESOURCEW(id), IMAGE_CURSOR, size, size, 0);
+    if (!loaded && !fileOnly) loaded = LoadImageW(nullptr, MAKEINTRESOURCEW(id), IMAGE_CURSOR, size, size, 0);
     return (HCURSOR)loaded;
 }
 
-// The standard pointer `h` at the size the user chose, or nullptr if it is not a standard pointer, is already that big, or
-// cannot be loaded (then the handle itself is used). The result is kept for the next capture and freed with the cache.
-static HCURSOR StandardPointerAtSize(HCURSOR h, int curW) {
+// The standard pointer `h` at the exact requested pixel size `want` (both scaling up and scaling down), or nullptr if
+// it is not a standard pointer, already matches `want`, or cannot be loaded (then the handle itself is used).
+// Keyed by `(src, want)` so crossing mixed-DPI monitors never destroys/reloads cached handles.
+static HCURSOR StandardPointerAtSize(HCURSOR h, int curW, int want, bool fileOnly = false) {
     for (const auto& c : kStdCursors) {
         if (LoadCursorW(nullptr, MAKEINTRESOURCEW(c.id)) != h) continue;
-        const int want = SystemPointerPx();
-        if (want <= curW + 1) return nullptr;
+        if (!fileOnly && abs(want - curW) <= 1) return nullptr;
         for (auto& e : g_sizedCursors) {
-            if (e.src != h) continue;
-            if (e.size != want || !e.sized) {
-                if (e.sized) DestroyCursor(e.sized);
-                e.sized = LoadStandardPointer(c.id, c.name, want);
-                e.size = want;
-            }
+            if (e.src != h || e.size != want) continue;
+            if (!e.sized) e.sized = LoadStandardPointer(c.id, c.name, want, fileOnly);
             return e.sized;
         }
+        HCURSOR loaded = LoadStandardPointer(c.id, c.name, want, fileOnly);
+        if (!loaded) return nullptr;
         SizedCursor made;
         made.src = h;
         made.size = want;
-        made.sized = LoadStandardPointer(c.id, c.name, want);
+        made.sized = loaded;
         g_sizedCursors.push_back(made);
         return made.sized;
     }
     return nullptr;
 }
 
-static bool BuildCursorImage(HCURSOR cur, CursorImage& img, bool quick = false) {
+static bool BuildCursorImage(HCURSOR cur, CursorImage& img, bool quick = false, int targetPx = 0,
+                             bool fileOnly = false) {
+    if (targetPx <= 0) targetPx = PointerPxForDpi(MonitorDpiAtCursor(), PointerBaseSize());
     const int curW = CursorWidth(cur);
+    if (fileOnly) {
+        HCURSOR sized = StandardPointerAtSize(cur, curW, targetPx, true);
+        return sized ? BuildCursorImageAt(sized, img, quick) : false;
+    }
     if (curW > 0) {
-        if (HCURSOR big = StandardPointerAtSize(cur, curW)) {
-            if (BuildCursorImageAt(big, img, quick)) return true;
+        if (HCURSOR sized = StandardPointerAtSize(cur, curW, targetPx, false)) {
+            if (BuildCursorImageAt(sized, img, quick)) return true;
         }
     }
     return BuildCursorImageAt(cur, img, quick);
@@ -1374,8 +1433,6 @@ static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_DISPLAYCHANGE:
-            g_displayDirty.store(true);
-            break;
         case WM_DPICHANGED:
         case WM_SETTINGCHANGE:
             g_displayDirty.store(true);
@@ -1457,8 +1514,8 @@ private:
     bool IsOccludedAt(int ix, int iy, HWND* outBlocker = nullptr) const;
     void ClearCursorCache();
 
-    CursorImagePtr GetCursorImage(HCURSOR cur, ULONGLONG now);
-    CursorImagePtr BuildImage(HCURSOR cur);
+    CursorImagePtr GetCursorImage(HCURSOR cur, ULONGLONG now, int targetPx);
+    CursorImagePtr BuildImage(HCURSOR cur, int targetPx, bool fileOnly = false);
     CursorImagePtr FindByContent(const CursorImage& probe);
     void TrimCache(HCURSOR keep, ULONGLONG now);
 
@@ -1481,6 +1538,7 @@ private:
                      Vec2 blurVec, float blurDTheta, bool blurActive);
     void BlendFade(const CursorImage& old, const std::vector<uint32_t>& src, const Mat2& A, Vec2 offset,
                    float t);
+    void ApplyFloatingShadow();
     bool PresentOverlay(int ix, int iy, BYTE alpha);
     void FlushEvents();
     float Rand01();
@@ -1509,11 +1567,10 @@ private:
         float wag = 0.0f;         // tail wag amplitude (0..1): only the tail end sways, the tip and head stay put
         float wagHz = 5.0f;       // how fast the tail wags
         float jolt = 0.0f;        // quick direct rotation of the whole pointer (a rumble, a daze), not smoothed
-        float yaw = 0.0f, pitch = 0.0f;  // turn in 3D, towards / away from you (radians)
-        float tilt3d = 0.3f;      // how much it leans in 3D into its own motion
+        float faceMove = 0.0f;    // 0..1: how strongly the pointer tip aligns along its movement direction
+        bool wrapRot = false;     // shortest-arc wrapping toward o.rot
     };
     void StartAct();
-    void Flip(int axis, float dir, float dur);
     void EvalAct(AnticOut& o, Vec2 virt, float R);
     void Pop(float dip, float vel);
     void Squash(Vec2 axis, float amt);
@@ -1577,7 +1634,12 @@ private:
     HANDLE m_timer = nullptr;
 
     std::vector<RECT> m_monitors;
-    ULONGLONG m_tMon = 0, m_tSys = 0, m_tEnv = 0, m_tTop = 0, m_tOcc = 0;
+    ULONGLONG m_tMon = 0, m_tSys = 0, m_tEnv = 0, m_tTop = 0, m_tOcc = 0, m_tDpi = 0;
+    UINT m_lastDpi = 96;
+    float m_dpiScale = 1.0f;
+    int m_basePointerSize = 32;
+    int m_lastPointerPx = 0;
+    int m_lastStablePx = 0;
     bool m_paused = false;
     bool m_occluded = false;
     HWND m_lastBlocker = nullptr;
@@ -1587,7 +1649,19 @@ private:
             m_hHand = nullptr, m_hWait = nullptr, m_hAppStarting = nullptr,
             m_hCross = nullptr, m_hNo = nullptr, m_hHelp = nullptr;
 
-    std::unordered_map<HCURSOR, CacheEntry> m_cache;
+    struct CacheKey {
+        HCURSOR h = nullptr;
+        int px = 0;
+        bool operator==(const CacheKey& o) const { return h == o.h && px == o.px; }
+    };
+    struct CacheKeyHash {
+        size_t operator()(const CacheKey& k) const {
+            size_t x = (size_t)(uintptr_t)k.h;
+            x ^= (size_t)(uint32_t)k.px + 0x9e3779b97f4a7c15ULL + (x << 6) + (x >> 2);
+            return x;
+        }
+    };
+    std::unordered_map<CacheKey, CacheEntry, CacheKeyHash> m_cache;
     std::unordered_map<uint64_t, std::weak_ptr<CursorImage>> m_byContent;  // identical pixels -> one image
 
     // active tracking
@@ -1736,14 +1810,31 @@ private:
     float m_retDist = 0.0f;
     Vec2 m_retDir = {1.0f, 0.0f};
 
-    // tail wag and 3D turning
+    // tail wag and movement-aligned heading
     float m_aWagAmp = 0.0f, m_aWagPhase = 0.0f;
     float m_tailAmp = 0.0f, m_tailPhase = 0.0f, m_tailLen = 24.0f;  // read by the rasterizer
     Vec2 m_tailDir = {0.5f, 0.85f};
-    float m_aYaw = 0.0f, m_aYawV = 0.0f, m_aPitch = 0.0f, m_aPitchV = 0.0f;
-    float m_yaw3 = 0.0f, m_pitch3 = 0.0f;                           // what is drawn: springs plus flips
-    float m_flipT[2] = {-1.0f, -1.0f}, m_flipDur[2] = {0.5f, 0.5f}, m_flipDir[2] = {1.0f, 1.0f}, m_flipAng[2] = {0.0f, 0.0f};
+    Vec2 m_aMoveVel = {0.0f, 0.0f};
+    float m_aMoveAng = 0.0f;
+    bool m_aMoveAngValid = false;
     float m_leverAngle = -2.0f;  // from the pointer's body towards its tip (for pointing the tip forward)
+
+    // --- hold to charge ---
+    bool m_chargePressed = false;
+    bool m_chargeCancelled = false;
+    Vec2 m_chargeAnchor = {0.0f, 0.0f};
+    float m_chargeHeld = 0.0f;
+    float m_charge = 0.0f;
+    float m_chargePhase = 0.0f;
+
+    // --- floating shadow ---
+    float m_shLift = 0.0f;
+    Vec2 m_shLag = {0.0f, 0.0f};
+    Vec2 m_shOff = {2.5f, 4.0f};
+    float m_shSigma = 2.4f;
+    float m_shAlpha = 0.34f;
+    bool m_shWasOn = false;
+    std::vector<float> m_shSrc, m_shTmp, m_shDst;
 
     // --- creature ---
     bool m_crOn = false;
@@ -1765,7 +1856,6 @@ private:
 
     // --- hiding the real pointer from screen capture ---
     bool m_blankActive = false;                 // the system pointers are swapped for the invisible one
-    bool m_themePending = false;                // a settings change arrived while swapped: clear the cache afterwards
     ULONGLONG m_blankSuppressUntil = 0;
     ULONGLONG m_lastRestoreMs = 0;              // never swap again within a moment of restoring (no churn, whatever the cause)
     std::unordered_set<HCURSOR> m_blanked;      // handles whose pictures were saved first; never re-read while swapped
@@ -1910,6 +2000,15 @@ bool Engine::Init() {
     Wh_Log(L"Overlay ready (band window: %d, Magnification: %d)", m_band ? 1 : 0, magLoaded ? 1 : 0);
 
     RefreshMonitors();
+    m_basePointerSize = PointerBaseSize();
+    {
+        POINT initPt = {0, 0};
+        GetCursorPos(&initPt);
+        m_lastDpi = MonitorDpiAt(initPt.x, initPt.y);
+        m_dpiScale = ClampF((float)m_lastDpi / 96.0f, 0.5f, 4.0f);
+        m_lastPointerPx = PointerPxForDpi(m_lastDpi, m_basePointerSize);
+        m_lastStablePx = m_lastPointerPx;
+    }
     SyncSettings();
     m_lastT = NowSec();
     m_deadline = m_lastT;
@@ -2122,7 +2221,7 @@ void Engine::UpdatePaused() {
 }
 
 void Engine::ClearCursorCache() {
-    ClearSizedCursors();  // the user's pointer size or scheme may have changed
+    ClearSizedCursors();  // the user's pointer size, DPI or scheme may have changed
     RestoreCursors();  // the saved pictures are about to go: the real pointers must be readable again first
     m_cache.clear();
     m_byContent.clear();
@@ -2132,6 +2231,7 @@ void Engine::ClearCursorCache() {
     m_stableInit = false;
     m_stableKey = 0;
     m_stableHandle = nullptr;
+    m_lastStablePx = 0;
     m_histCount = 0;
     m_forceRaster = true;
 }
@@ -2139,20 +2239,32 @@ void Engine::ClearCursorCache() {
 void Engine::Periodic(ULONGLONG nowMs) {
     if (g_themeDirty.exchange(false)) {
         RefreshSysCursors();
-        if (m_blankActive) {
-            m_themePending = true;  // clearing the cache now would lose the pictures of the swapped pointers
-        } else {
+        m_basePointerSize = PointerBaseSize();
+        ClearCursorCache();
+        RefreshMonitors();
+        m_tMon = nowMs;
+    }
+    if (nowMs - m_tDpi > 1000) {
+        const int base = PointerBaseSize();
+        if (base != m_basePointerSize) {
+            m_basePointerSize = base;
             ClearCursorCache();
         }
+        m_tDpi = nowMs;
     }
     UpdateBlank(nowMs);
-    // The blur / cross-fade scratch buffers are as big as the canvas: hand them back after a while at rest (they
-    // are re-created on demand).
+    // The blur / cross-fade / shadow scratch buffers are hand-back candidates after a while at rest.
     if (!m_wasBlurred && !m_fadeImg && nowMs - m_lastMoveMs > 5000 &&
         (m_tempBuf.capacity() || m_accumBuf.capacity() || m_fadeBuf.capacity())) {
         std::vector<uint32_t>().swap(m_tempBuf);
         std::vector<AccumPx>().swap(m_accumBuf);
         std::vector<uint32_t>().swap(m_fadeBuf);
+    }
+    if ((!m_S.floatingShadow || nowMs - m_lastMoveMs > 5000) &&
+        (m_shSrc.capacity() || m_shTmp.capacity() || m_shDst.capacity())) {
+        std::vector<float>().swap(m_shSrc);
+        std::vector<float>().swap(m_shTmp);
+        std::vector<float>().swap(m_shDst);
     }
     if (g_displayDirty.exchange(false) || nowMs - m_tMon > 1500) {
         RefreshMonitors();
@@ -2287,8 +2399,8 @@ void Engine::TrimCache(HCURSOR keep, ULONGLONG now) {
     }
     if (m_cache.size() <= 64 && bytes <= kCacheByteBudget) return;
 
-    auto isProtected = [&](HCURSOR h) {
-        return h == keep || h == m_curHandle || h == m_stableHandle || IsSystemCursor(h);
+    auto isProtected = [&](const CacheKey& k) {
+        return k.h == keep || k.h == m_curHandle || k.h == m_stableHandle || IsSystemCursor(k.h);
     };
     for (auto it = m_cache.begin(); it != m_cache.end();) {
         if (!isProtected(it->first) && now - it->second.lastUse > 1500) {
@@ -2322,29 +2434,40 @@ CursorImagePtr Engine::FindByContent(const CursorImage& probe) {
 
 // Identify the handle by a cheap first-frame capture. If we already know that picture, reuse it;
 // only a genuinely new picture pays for the full (animated) capture.
-CursorImagePtr Engine::BuildImage(HCURSOR cur) {
+CursorImagePtr Engine::BuildImage(HCURSOR cur, int targetPx, bool fileOnly) {
     CursorImage probe;
-    if (!BuildCursorImage(cur, probe, true)) return nullptr;
+    if (!BuildCursorImage(cur, probe, true, targetPx, fileOnly)) return nullptr;
     if (CursorImagePtr sp = FindByContent(probe)) return sp;
 
     CursorImage full;
-    if (!BuildCursorImage(cur, full, false)) return nullptr;
+    if (!BuildCursorImage(cur, full, false, targetPx, fileOnly)) return nullptr;
     CursorImagePtr sp = std::make_shared<CursorImage>(std::move(full));
     m_byContent[sp->contentId] = sp;
     return sp;
 }
 
-CursorImagePtr Engine::GetCursorImage(HCURSOR cur, ULONGLONG now) {
+CursorImagePtr Engine::GetCursorImage(HCURSOR cur, ULONGLONG now, int targetPx) {
     if (!cur) return nullptr;
-    auto it = m_cache.find(cur);
+    if (targetPx <= 0) targetPx = PointerPxForDpi(MonitorDpiAtCursor(), m_basePointerSize);
+    const CacheKey key = {cur, targetPx};
+    auto it = m_cache.find(key);
     if (it == m_cache.end()) {
-        // A swapped pointer whose picture is gone from the cache can only be read after the real ones are back.
-        if (m_blankActive && m_blanked.count(cur)) RestoreCursors();
+        CursorImagePtr built;
+        if (m_blankActive && m_blanked.count(cur)) {
+            // Try loading from the scheme file first (unaffected by SetSystemCursor). Only restore if built-in.
+            built = BuildImage(cur, targetPx, true);
+            if (!built) {
+                RestoreCursors();
+                built = BuildImage(cur, targetPx, false);
+            }
+        } else {
+            built = BuildImage(cur, targetPx, false);
+        }
         CacheEntry e;
         e.builtTick = e.lastUse = e.retryTick = now;
-        e.img = BuildImage(cur);
+        e.img = built;
         e.fails = e.img ? 0 : 1;
-        it = m_cache.emplace(cur, std::move(e)).first;
+        it = m_cache.emplace(key, std::move(e)).first;
         CursorImagePtr result = it->second.img;
         TrimCache(cur, now);
         return result;
@@ -2358,13 +2481,14 @@ CursorImagePtr Engine::GetCursorImage(HCURSOR cur, ULONGLONG now) {
         const ULONGLONG revalMs = IsSystemCursor(cur) ? kSystemRevalidateMs : kCustomRevalidateMs;
         if (now - e.builtTick > revalMs && !(m_blankActive && m_blanked.count(cur))) {
             e.builtTick = now;
-            if (CursorImagePtr p = BuildImage(cur)) e.img = std::move(p);
+            if (CursorImagePtr p = BuildImage(cur, targetPx, false)) e.img = std::move(p);
         }
     } else if (now - e.retryTick >= RetryDelayMs(e.fails)) {
         // A failed capture is usually transient (the app destroyed or is still creating the cursor):
         // retry quickly at first, then back off.
         e.retryTick = now;
-        if (CursorImagePtr p = BuildImage(cur)) {
+        const bool swapped = m_blankActive && m_blanked.count(cur);
+        if (CursorImagePtr p = BuildImage(cur, targetPx, swapped)) {
             e.img = std::move(p);
             e.builtTick = now;
             e.fails = 0;
@@ -2393,20 +2517,35 @@ void Engine::RestoreCursors() {
     m_blanked.clear();
     m_lastRestoreMs = GetTickCount64();
     Wh_SetIntValue(g_hiddenKey, 0);
-    if (m_themePending) {
-        m_themePending = false;
-        g_themeDirty.store(true);
-    }
 }
 
 void Engine::ApplyBlank(ULONGLONG nowMs) {
+    // Capture standard pointers for every distinct monitor DPI so moving across monitors never needs to restore.
+    std::vector<int> pxList;
+    auto addPx = [&](int px) {
+        if (px <= 0) return;
+        for (int existing : pxList) {
+            if (existing == px) return;
+        }
+        pxList.push_back(px);
+    };
+    addPx(m_lastPointerPx > 0 ? m_lastPointerPx : PointerPxForDpi(MonitorDpiAtCursor(), m_basePointerSize));
+    for (const RECT& r : m_monitors) {
+        const UINT d = MonitorDpiAt((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        addPx(PointerPxForDpi(d, m_basePointerSize));
+    }
+
     // The pictures first: once swapped, a pointer can't be read any more (the handle stays, its picture changes).
     std::vector<std::pair<UINT, HCURSOR>> todo;
     for (UINT id : kBlankIds) {
         HCURSOR h = LoadCursorW(nullptr, MAKEINTRESOURCEW(id));
         if (!h) continue;
-        CursorImagePtr img = GetCursorImage(h, nowMs);
-        if (img && !img->blank && !img->frames.empty()) todo.emplace_back(id, h);
+        bool ok = false;
+        for (int px : pxList) {
+            CursorImagePtr img = GetCursorImage(h, nowMs, px);
+            if (img && !img->blank && !img->frames.empty()) ok = true;
+        }
+        if (ok) todo.emplace_back(id, h);
     }
     if (todo.empty()) {
         m_blankSuppressUntil = nowMs + kBlankRetryMs;
@@ -2592,8 +2731,9 @@ size_t Engine::RasterizeToBuffer(uint32_t* dst, const CursorImage& img, const st
 
 size_t Engine::Rasterize(const CursorImage& img, const std::vector<uint32_t>& src, const Mat2& Ain, Vec2 offset,
                          Vec2 blurVec, float blurDTheta, bool blurActive) {
-    offset.x = ClampF(offset.x, -48.0f, 48.0f);
-    offset.y = ClampF(offset.y, -48.0f, 48.0f);
+    const float maxOff = ClampF(48.0f * m_dpiScale, 48.0f, 160.0f);
+    offset.x = ClampF(offset.x, -maxOff, maxOff);
+    offset.y = ClampF(offset.y, -maxOff, maxOff);
 
     int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
     if (!blurActive) {
@@ -2825,8 +2965,9 @@ void Engine::BlendFade(const CursorImage& old, const std::vector<uint32_t>& src,
     const int size = m_canvasSize;
     const size_t total = (size_t)size * (size_t)size;
     if (m_fadeBuf.size() != total) m_fadeBuf.resize(total);
-    offset.x = ClampF(offset.x, -48.0f, 48.0f);
-    offset.y = ClampF(offset.y, -48.0f, 48.0f);
+    const float maxOff = ClampF(48.0f * m_dpiScale, 48.0f, 160.0f);
+    offset.x = ClampF(offset.x, -maxOff, maxOff);
+    offset.y = ClampF(offset.y, -maxOff, maxOff);
 
     int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
     RasterizeToBuffer(m_fadeBuf.data(), old, src, A, offset, x0, y0, x1, y1);
@@ -2840,6 +2981,10 @@ void Engine::BlendFade(const CursorImage& old, const std::vector<uint32_t>& src,
     y0 = ClampI(y0, 0, size - 1);
     x1 = ClampI(x1, 0, size - 1);
     y1 = ClampI(y1, 0, size - 1);
+    m_box[0] = x0;
+    m_box[1] = y0;
+    m_box[2] = x1;
+    m_box[3] = y1;
 
     const uint32_t tn = (uint32_t)ClampI((int)(t * 256.0f + 0.5f), 0, 256);
     const uint32_t to = 256u - tn;
@@ -2866,6 +3011,147 @@ void Engine::BlendFade(const CursorImage& old, const std::vector<uint32_t>& src,
 
             row[x] = (MinU32(na + oa, 255u) << 24) | (MinU32(nr + orr, 255u) << 16) |
                      (MinU32(ng + og, 255u) << 8) | MinU32(nb + ob, 255u);
+        }
+    }
+}
+
+// Cheap soft drop shadow drawn behind the already-rasterized cursor silhouette.
+// Downsamples only the tight alpha bounding box (keeping thin I-beams/crosshairs visible), runs a continuous
+// separable Gaussian blur on the small grid, and composites black shadow coverage under m_bits.
+void Engine::ApplyFloatingShadow() {
+    if (m_shAlpha <= 0.004f || m_box[2] < m_box[0] || m_box[3] < m_box[1]) return;
+    const int size = m_canvasSize;
+    const int bx0 = ClampI(m_box[0], 0, size - 1);
+    const int by0 = ClampI(m_box[1], 0, size - 1);
+    const int bx1 = ClampI(m_box[2], 0, size - 1);
+    const int by1 = ClampI(m_box[3], 0, size - 1);
+    const int bw = bx1 - bx0 + 1;
+    const int bh = by1 - by0 + 1;
+    if (bw <= 0 || bh <= 0) return;
+
+    const int ds = ClampI((int)ceilf(MaxF((float)bw, (float)bh) / 32.0f), 2, 12);
+    const float lowSig = ClampF(m_shSigma / (float)ds, 0.35f, 4.0f);
+    const int kRad = ClampI((int)ceilf(lowSig * 2.3f), 1, 8);
+    const int pad = kRad + 1;
+
+    const int gx0 = bx0 / ds - pad;
+    const int gy0 = by0 / ds - pad;
+    const int gx1 = bx1 / ds + pad;
+    const int gy1 = by1 / ds + pad;
+    const int lw = gx1 - gx0 + 1;
+    const int lh = gy1 - gy0 + 1;
+    if (lw <= 0 || lh <= 0 || lw > 128 || lh > 128) return;
+
+    const size_t nCells = (size_t)lw * (size_t)lh;
+    m_shSrc.assign(nCells, 0.0f);
+    m_shTmp.assign(nCells, 0.0f);
+    m_shDst.assign(nCells, 0.0f);
+
+    const int dsArea = ds * ds;
+    for (int cy = pad; cy < lh - pad; ++cy) {
+        const int sy0 = MaxI((gy0 + cy) * ds, by0);
+        const int sy1 = MinI((gy0 + cy + 1) * ds - 1, by1);
+        if (sy0 > sy1) continue;
+        for (int cx = pad; cx < lw - pad; ++cx) {
+            const int sx0 = MaxI((gx0 + cx) * ds, bx0);
+            const int sx1 = MinI((gx0 + cx + 1) * ds - 1, bx1);
+            if (sx0 > sx1) continue;
+            uint32_t sumA = 0, maxA = 0;
+            for (int y = sy0; y <= sy1; ++y) {
+                const uint32_t* row = m_bits + (size_t)y * size;
+                for (int x = sx0; x <= sx1; ++x) {
+                    const uint32_t a = row[x] >> 24;
+                    sumA += a;
+                    if (a > maxA) maxA = a;
+                }
+            }
+            if (maxA > 0) {
+                const float avgA = (float)sumA / (float)dsArea;
+                // Blend a little max alpha so 1px I-beams and crosshairs cast a clean delicate shadow.
+                const float cellA = (avgA * 0.75f + (float)maxA * 0.25f) * (1.0f / 255.0f);
+                m_shSrc[(size_t)cy * lw + cx] = cellA;
+            }
+        }
+    }
+
+    float kern[17];
+    const float inv2s2 = 1.0f / (2.0f * lowSig * lowSig);
+    float kSum = 0.0f;
+    for (int i = -kRad; i <= kRad; ++i) {
+        const float w = expf(-(float)(i * i) * inv2s2);
+        kern[i + kRad] = w;
+        kSum += w;
+    }
+    const float invKSum = 1.0f / kSum;
+    for (int i = 0; i <= 2 * kRad; ++i) kern[i] *= invKSum;
+
+    // Horizontal pass
+    for (int y = pad; y < lh - pad; ++y) {
+        const float* sRow = m_shSrc.data() + (size_t)y * lw;
+        float* tRow = m_shTmp.data() + (size_t)y * lw;
+        for (int x = 0; x < lw; ++x) {
+            float acc = 0.0f;
+            for (int k = -kRad; k <= kRad; ++k) {
+                const int ix = x + k;
+                if (ix >= 0 && ix < lw) acc += sRow[ix] * kern[k + kRad];
+            }
+            tRow[x] = acc;
+        }
+    }
+
+    // Vertical pass
+    for (int y = 0; y < lh; ++y) {
+        float* dRow = m_shDst.data() + (size_t)y * lw;
+        for (int x = 0; x < lw; ++x) {
+            float acc = 0.0f;
+            for (int k = -kRad; k <= kRad; ++k) {
+                const int iy = y + k;
+                if (iy >= 0 && iy < lh) acc += m_shTmp[(size_t)iy * lw + x] * kern[k + kRad];
+            }
+            dRow[x] = acc;
+        }
+    }
+
+    const int blurPadPx = (int)ceilf((float)pad * (float)ds) + 2;
+    const int dx0 = ClampI((int)floorf((float)bx0 + m_shOff.x) - blurPadPx, 0, size - 1);
+    const int dx1 = ClampI((int)ceilf((float)bx1 + m_shOff.x) + blurPadPx, 0, size - 1);
+    const int dy0 = ClampI((int)floorf((float)by0 + m_shOff.y) - blurPadPx, 0, size - 1);
+    const int dy1 = ClampI((int)ceilf((float)by1 + m_shOff.y) + blurPadPx, 0, size - 1);
+    const float invDs = 1.0f / (float)ds;
+    const float shScale = m_shAlpha * 255.0f;
+    const float maxU = (float)(lw - 1);
+    const float maxV = (float)(lh - 1);
+
+    for (int y = dy0; y <= dy1; ++y) {
+        const float v = ((float)y + 0.5f - m_shOff.y) * invDs - 0.5f - (float)gy0;
+        if (v < -1.0f || v > maxV + 1.0f) continue;
+        const int y0 = ClampI((int)floorf(v), 0, lh - 1);
+        const int y1 = MinI(y0 + 1, lh - 1);
+        const float fy = ClampF(v - (float)y0, 0.0f, 1.0f);
+        const float* r0 = m_shDst.data() + (size_t)y0 * lw;
+        const float* r1 = m_shDst.data() + (size_t)y1 * lw;
+        uint32_t* outRow = m_bits + (size_t)y * size;
+
+        for (int x = dx0; x <= dx1; ++x) {
+            const float u = ((float)x + 0.5f - m_shOff.x) * invDs - 0.5f - (float)gx0;
+            if (u < -1.0f || u > maxU + 1.0f) continue;
+            const int x0 = ClampI((int)floorf(u), 0, lw - 1);
+            const int x1 = MinI(x0 + 1, lw - 1);
+            const float fx = ClampF(u - (float)x0, 0.0f, 1.0f);
+
+            const float top = r0[x0] + (r0[x1] - r0[x0]) * fx;
+            const float bot = r1[x0] + (r1[x1] - r1[x0]) * fx;
+            const float cov = top + (bot - top) * fy;
+            if (cov <= 0.002f) continue;
+
+            const uint32_t sa = (uint32_t)ClampI((int)(cov * shScale + 0.5f), 0, 255);
+            if (sa == 0u) continue;
+            const uint32_t px = outRow[x];
+            const uint32_t fa = px >> 24;
+            if (fa == 255u) continue;
+            // Premultiplied black shadow behind cursor pixel leaves RGB unchanged.
+            const uint32_t outA = fa + (sa * (255u - fa) + 127u) / 255u;
+            outRow[x] = (MinU32(outA, 255u) << 24) | (px & 0x00FFFFFFu);
         }
     }
 }
@@ -2932,9 +3218,20 @@ void Engine::ResetDynamics() {
     m_aScl = 1.0f;
     m_aWagAmp = 0.0f;
     m_tailAmp = 0.0f;
-    m_aYaw = m_aYawV = m_aPitch = m_aPitchV = m_yaw3 = m_pitch3 = 0.0f;
-    m_flipT[0] = m_flipT[1] = -1.0f;
-    m_flipAng[0] = m_flipAng[1] = 0.0f;
+    m_aMoveVel = {0.0f, 0.0f};
+    m_aMoveAng = 0.0f;
+    m_aMoveAngValid = false;
+    m_chargePressed = false;
+    m_chargeCancelled = false;
+    m_chargeAnchor = {0.0f, 0.0f};
+    m_chargeHeld = 0.0f;
+    m_charge = 0.0f;
+    m_chargePhase = 0.0f;
+    m_shLift = 0.0f;
+    m_shLag = {0.0f, 0.0f};
+    m_shOff = {2.5f * m_dpiScale, 4.0f * m_dpiScale};
+    m_shSigma = 2.4f * m_dpiScale;
+    m_shAlpha = 0.34f;
     m_actId = -1;
     m_crOn = false;
     m_crMode = CR_NONE;
@@ -3097,21 +3394,23 @@ void Engine::EmitParticle(Vec2 pos, Vec2 v, int shape, float size, float life, u
                           float spin, float grav, float dragK, float sway) {
     Sparkle* p = NewParticle();
     if (!p) return;
+    const float ds = m_dpiScale;
     p->x = pos.x;
     p->y = pos.y;
-    p->vx = v.x;
-    p->vy = v.y;
+    p->vx = v.x * ds;
+    p->vy = v.y * ds;
     p->shape = (uint8_t)shape;
-    p->size = size;
+    p->size = size * ds;
+    p->thick = 1.1f * ds;
     p->maxLife = p->life = life;
     p->r = r;
     p->g = g;
     p->b = b;
     p->spin = spin;
     p->rot = (shape == 5) ? (Rand01() - 0.5f) * 0.5f : Rand01() * 6.2831853f;
-    p->grav = grav;
+    p->grav = grav * ds;
     p->dragK = dragK;
-    p->sway = sway;
+    p->sway = sway * ds;
 }
 
 void Engine::SpawnSparkles(Vec2 origin, int count, float speed, bool ring, Vec2 dir, float spread) {
@@ -3119,6 +3418,7 @@ void Engine::SpawnSparkles(Vec2 origin, int count, float speed, bool ring, Vec2 
                                            {66, 170, 255}, {152, 118, 255}, {255, 150, 60}};
     // star, dot, dash, star, dot, ring, dash, dot: any small burst has variety
     static const uint8_t kShapes[8] = {1, 0, 2, 1, 0, 3, 2, 0};
+    const float ds = m_dpiScale;
     count = count * 2 / 3;  // keep it minimal
     if (count < 1) count = 1;
     const bool directed = Len(dir) > 0.01f;
@@ -3135,20 +3435,21 @@ void Engine::SpawnSparkles(Vec2 origin, int count, float speed, bool ring, Vec2 
         } else {
             ang = Rand01() * 2.0f * kPi;
         }
-        const float spd = (ring ? 150.0f + Rand01() * 90.0f : 110.0f + Rand01() * 190.0f) * speed;
+        const float spd = (ring ? 150.0f + Rand01() * 90.0f : 110.0f + Rand01() * 190.0f) * speed * ds;
         p->shape = kShapes[(off + i) & 7];
         p->x = origin.x;
         p->y = origin.y;
         p->vx = cosf(ang) * spd;
-        p->vy = sinf(ang) * spd - (directed ? 0.0f : 60.0f);  // a little upward kick
+        p->vy = sinf(ang) * spd - (directed ? 0.0f : 60.0f * ds);  // a little upward kick
+        p->grav = 220.0f * ds;
         p->maxLife = p->life = 0.55f + Rand01() * 0.35f;
         switch (p->shape) {
-            case 0: p->size = 1.7f + Rand01() * 1.3f; break;   // dot radius
-            case 1: p->size = 3.4f + Rand01() * 2.0f; break;   // star radius
-            case 2: p->size = 2.6f + Rand01() * 1.8f; break;   // dash half-length
-            default: p->size = 2.4f + Rand01() * 1.4f; break;  // ring radius
+            case 0: p->size = (1.7f + Rand01() * 1.3f) * ds; break;   // dot radius
+            case 1: p->size = (3.4f + Rand01() * 2.0f) * ds; break;   // star radius
+            case 2: p->size = (2.6f + Rand01() * 1.8f) * ds; break;   // dash half-length
+            default: p->size = (2.4f + Rand01() * 1.4f) * ds; break;  // ring radius
         }
-        p->thick = 1.0f + Rand01() * 0.35f;
+        p->thick = (1.0f + Rand01() * 0.35f) * ds;
         p->rot = Rand01() * 2.0f * kPi;
         p->spin = (Rand01() < 0.5f ? -1.0f : 1.0f) * (5.0f + Rand01() * 6.0f);
         const uint8_t* col = kPalette[ClampI((int)(Rand01() * 6.0f), 0, 5)];
@@ -3298,13 +3599,6 @@ void Engine::DrawSparkles(int ix, int iy) {
 // They live in screen coordinates (so they stay put while the cursor moves), steer with a limited turn rate (so
 // every path is smooth) and, when sent away, shrink and fade as if they had flown off into the distance.
 
-// The pointer as a flat card turned in 3D: foreshortened along each axis (a negative scale is its mirrored back),
-// with a little shear so a turned card looks as if it had depth. Applied round the hotspot.
-static inline Mat2 Turn3D(float yaw, float pitch) {
-    auto keep = [](float c) { return fabsf(c) < 0.07f ? (c < 0.0f ? -0.07f : 0.07f) : c; };  // never fully edge-on
-    return {keep(cosf(yaw)), 0.12f * sinf(pitch), 0.12f * sinf(yaw), keep(cosf(pitch))};
-}
-
 // Smooth random numbers: value noise in one dimension.
 static inline float Hash01(int n) {
     uint32_t x = (uint32_t)n * 747796405u + 2891336453u;
@@ -3448,7 +3742,7 @@ void Engine::UpdateCreature(float dt, Vec2 cursorW) {
             const float dist = Len(away);
             const float awayAng = dist > 1.0f ? atan2f(away.y, away.x) : m_crHeading;
             const float T = m_crT;
-            const float close = 1.0f - Smooth01((dist - 30.0f) / 70.0f);  // 1 when the cursor is right behind it
+            const float close = 1.0f - Smooth01((dist - 30.0f * m_dpiScale) / (70.0f * m_dpiScale));  // 1 when the cursor is right behind it
             float rate = 0.0f, maxTurn = 4.5f, speedMul = 1.0f;  // rate: how fast it wants to turn (rad/s)
             bool looping = false;
             switch (m_crStyle) {
@@ -3508,10 +3802,10 @@ void Engine::UpdateCreature(float dt, Vec2 cursorW) {
                 m_crHeading += ClampF(rate, -maxTurn, maxTurn) * dt;
             }
             m_crBurst = fmaxf(0.0f, m_crBurst - dt * 1.6f);
-            const float targetSpeed = (bird ? 185.0f : 145.0f) * speedMul * (1.0f + 0.55f * m_crBurst) + close * 50.0f;
+            const float targetSpeed = ((bird ? 185.0f : 145.0f) * speedMul * (1.0f + 0.55f * m_crBurst) + close * 50.0f) * m_dpiScale;
             m_crSpeed += (targetSpeed - m_crSpeed) * (1.0f - expf(-dt / 0.18f));
             m_crV = DirOf(m_crHeading) * m_crSpeed;
-            if (!bird) m_crV = m_crV + Vec2{-sinf(m_crHeading), cosf(m_crHeading)} * (sinf(m_crPhase * 0.5f) * 22.0f);
+            if (!bird) m_crV = m_crV + Vec2{-sinf(m_crHeading), cosf(m_crHeading)} * (sinf(m_crPhase * 0.5f) * 22.0f * m_dpiScale);
             m_crW = ClampWorld(m_crAnchor, m_crW + m_crV * dt);
             {   // a soft wall: never much further out than its area
                 const Vec2 fromA = m_crW - m_crAnchor;
@@ -3526,9 +3820,9 @@ void Engine::UpdateCreature(float dt, Vec2 cursorW) {
             break;
         }
         case CR_LEAVE: {
-            m_crSpeed += (270.0f - m_crSpeed) * (1.0f - expf(-dt / 0.4f));
+            m_crSpeed += (270.0f * m_dpiScale - m_crSpeed) * (1.0f - expf(-dt / 0.4f));
             m_crV = DirOf(m_crHeading) * m_crSpeed;
-            if (!bird) m_crV.y -= 30.0f;  // butterflies drift up
+            if (!bird) m_crV.y -= 30.0f * m_dpiScale;  // butterflies drift up
             m_crW = m_crW + m_crV * dt;
             m_crScale = 1.0f - 0.78f * Smooth01(m_crT / 1.1f);
             m_crAlpha = 1.0f - Smooth01((m_crT - 0.3f) / 0.8f);
@@ -3616,7 +3910,7 @@ void Engine::FillPart(const CrPart& p, float alpha) {
 void Engine::DrawCreature(int vix, int viy) {
     if (!m_crOn) return;
     const float alpha = ClampF(m_crAlpha, 0.0f, 1.0f);
-    const float sc = m_crScale * 1.2f;
+    const float sc = m_crScale * 1.2f * m_dpiScale;
     if (alpha < 0.02f || sc < 0.05f) return;
     const int half = m_canvasSize / 2;
     const float bx = m_crW.x - (float)vix + (float)half;
@@ -3718,14 +4012,6 @@ static inline float Window(float t, float a, float b, float ramp) {
     return Smooth01((t - a) / ramp) * (1.0f - Smooth01((t - b) / ramp));
 }
 
-// A quick full turn of the pointer in 3D (axis 0: round its vertical axis, 1: round its horizontal axis).
-void Engine::Flip(int axis, float dir, float dur) {
-    if (m_rapidSwitch || axis < 0 || axis > 1 || m_flipT[axis] >= 0.0f) return;
-    m_flipT[axis] = 0.0f;
-    m_flipDur[axis] = dur;
-    m_flipDir[axis] = dir < 0.0f ? -1.0f : 1.0f;
-}
-
 void Engine::Pop(float dip, float vel) {
     if (m_rapidSwitch) return;
     m_popX = ClampF(m_popX - dip, -0.45f, 0.90f);
@@ -3741,7 +4027,7 @@ void Engine::Squash(Vec2 axis, float amt) {
 
 // Keeps the cursor on the monitor the real pointer is on (and never pushes it away from a pointer at the edge).
 Vec2 Engine::ClampAntic(int ix, int iy, Vec2 off) const {
-    const float margin = 20.0f;
+    const float margin = 20.0f * m_dpiScale;
     for (size_t i = 0; i < m_monitors.size(); ++i) {
         const RECT& r = m_monitors[i];
         if (ix < r.left || ix >= r.right || iy < r.top || iy >= r.bottom) continue;
@@ -3791,36 +4077,47 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
         return true;
     };
     switch (m_actId) {
-        case 0: {  // float: a lazy figure of eight
+        case 0: {  // float: a lazy figure of eight, nose leading along the glide
             o.tgt = Vec2{sinf(0.9f * t + m_actAng), 0.7f * sinf(1.3f * t + 2.1f * m_actAng)} * (R * 0.55f);
-            o.rot = 0.12f * sinf(1.1f * t + m_actAng);
+            o.rot = 0.0f;
             o.scl = 1.0f + 0.02f * sinf(1.7f * t);
             o.stiff = 0.7f;
+            o.rotStiff = 10.0f;
+            o.faceMove = 1.0f;
+            o.wrapRot = true;
             o.wag = 0.25f;
             o.wagHz = 2.0f;
             break;
         }
-        case 1: {  // look around: turns to one side, then the other, perking up at each
+        case 1: {  // look around: turns to one side, then the other, pointing where it looks and moves
             const float wA = Window(t, 0.2f, 1.4f, 0.35f), wB = Window(t, 1.8f, 3.0f, 0.35f);
-            o.tgt = (m_actP0 * wA + m_actP1 * wB) * (R * 0.30f);
-            o.rot = 0.40f * (m_actP0.x * wA + m_actP1.x * wB);
+            const Vec2 lookDir = m_actP0 * wA + m_actP1 * wB;
+            const float lookLen = Len(lookDir);
+            o.tgt = lookDir * (R * 0.30f);
+            if (lookLen > 0.08f) {
+                o.rot = WrapPi(atan2f(lookDir.y, lookDir.x) - m_leverAngle) * ClampF(lookLen, 0.0f, 1.0f);
+            }
             o.scl = 1.0f + 0.07f * (wA + wB);
-            o.yaw = 0.7f * (m_actP0.x * wA + m_actP1.x * wB);      // turns its head to look
-            o.pitch = -0.5f * (m_actP0.y * wA + m_actP1.y * wB);
+            o.rotStiff = 12.0f;
+            o.faceMove = 0.65f;
+            o.wrapRot = true;
             if (once(0, t >= 0.2f)) Pop(0.06f, 1.4f);
             if (once(1, t >= 1.8f)) Pop(0.06f, 1.4f);
             break;
         }
-        case 2: {  // hop: three hops, each a little lower, squashing on landing
+        case 2: {  // hop: three hops, each a little lower, pointing along the arc and squashing on landing
             const float T = 0.62f;
             const int n = (int)floorf(t / T);
             static const float hs[3] = {1.0f, 0.7f, 0.45f};
             if (n < 3) {
                 const float u = t / T - (float)n;
-                o.tgt = Vec2{R * 0.04f * sinf(t * 2.7f), -ClampF(R * 0.30f, 12.0f, 34.0f) * hs[n] * 4.0f * u * (1.0f - u)};
+                o.tgt = Vec2{R * 0.04f * sinf(t * 2.7f), -ClampF(R * 0.30f, 12.0f * m_dpiScale, 34.0f * m_dpiScale) * hs[n] * 4.0f * u * (1.0f - u)};
                 o.rot = 0.14f * sg * (u - 0.5f);
             }
             o.stiff = 3.0f;
+            o.rotStiff = 13.0f;
+            o.faceMove = 0.85f;
+            o.wrapRot = true;
             for (int k = 1; k <= 3; ++k) {
                 if (once(k, t >= (float)k * T)) {
                     Squash({0.0f, 1.0f}, 2.6f - 0.5f * (float)k);
@@ -3836,7 +4133,6 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             o.scl = 1.0f - 0.12f * crouch;
             o.rot = sg * 2.0f * kPi * Smooth01((t - 0.3f) / 0.95f);
             o.stiff = 2.4f;
-            if (once(5, t >= 0.35f)) Flip(0, sg, 0.8f);  // spins and flips in 3D at the same time
             if (once(0, t >= 1.3f)) {
                 Squash({0.0f, 1.0f}, 3.0f);
                 Pop(0.08f, 2.0f);
@@ -3844,12 +4140,15 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             }
             break;
         }
-        case 4: {  // peek-a-boo: ducks away shyly, then peeks back
+        case 4: {  // peek-a-boo: ducks away shyly, then peeks back, pointing as it darts
             const float a = Window(t, 0.15f, 1.7f, 0.5f), p = Window(t, 1.9f, 3.0f, 0.3f);
             o.tgt = Vec2{sg * R * 0.95f, R * 0.10f} * a + Vec2{sg * R * 0.45f, -R * 0.08f} * p;
             o.scl = 1.0f - 0.22f * a + 0.10f * p;
             o.rot = 0.45f * sg * a - 0.30f * sg * p;
             o.stiff = 1.1f;
+            o.rotStiff = 13.0f;
+            o.faceMove = 0.85f;
+            o.wrapRot = true;
             if (once(0, t >= 1.9f)) {
                 Pop(0.10f, 2.4f);
                 if (spk) SpawnSparkles(virt, 4, 0.7f, false);
@@ -3864,19 +4163,21 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             o.stiff = 2.0f;
             o.wag = 0.8f * env;
             o.wagHz = 6.0f;
-            o.yaw = 0.35f * sinf(2.0f * kPi * 2.2f * t) * env;
             if (once(0, t >= 2.3f)) {
                 Pop(0.14f, 3.0f);
                 if (spk) SpawnSparkles(virt, 8, 1.0f, true);
             }
             break;
         }
-        case 6: {  // orbit: circles the real pointer, leaning into the turn
+        case 6: {  // orbit: circles the real pointer nose-first along the tangent
             const float env = Smooth01(t / 0.5f) * (1.0f - Smooth01((t - 3.4f) / 0.6f));
             const float a = m_actAng + sg * 2.14f * t;
             o.tgt = DirOf(a) * (R * 0.62f * env);
-            o.rot = sg * 0.22f * env;
+            o.rot = 0.0f;
             o.stiff = 1.5f;
+            o.rotStiff = 15.0f;
+            o.faceMove = 1.0f;
+            o.wrapRot = true;
             break;
         }
         case 7: {  // stretch: rises on tiptoe, stretches, then shakes it out
@@ -3889,21 +4190,34 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             if (once(0, t >= 2.0f)) Pop(0.05f, 1.0f);
             break;
         }
-        case 8: {  // zoomies: three quick dashes, stopping with a squish each time
+        case 8: {  // zoomies: aims toward the first dash, then rockets nose-first through three dashes
             const float a1 = m_actAng, a2 = m_actAng + sg * 2.5f, a3 = m_actAng + sg * 4.6f;
             o.stiff = 4.5f;
-            o.tilt3d = 1.0f;
+            o.wrapRot = true;
             if (t < 0.5f) {
                 o.scl = 1.0f - 0.08f * Smooth01(t / 0.4f);  // winding up
+                o.rot = WrapPi(a1 - m_leverAngle) * Smooth01(t / 0.35f);
+                o.rotStiff = 14.0f;
             } else if (t < 1.1f) {
                 o.tgt = DirOf(a1) * (R * 0.95f);
+                o.rot = WrapPi(a1 - m_leverAngle);
+                o.rotStiff = 22.0f;
+                o.faceMove = 1.0f;
             } else if (t < 1.7f) {
                 o.tgt = DirOf(a2) * (R * 0.85f);
+                o.rot = WrapPi(a2 - m_leverAngle);
+                o.rotStiff = 22.0f;
+                o.faceMove = 1.0f;
             } else if (t < 2.3f) {
                 o.tgt = DirOf(a3) * (R * 0.70f);
+                o.rot = WrapPi(a3 - m_leverAngle);
+                o.rotStiff = 22.0f;
+                o.faceMove = 1.0f;
             } else {
                 o.tgt = DirOf(a1) * (R * 0.15f);
                 o.stiff = 1.5f;
+                o.rotStiff = 14.0f;
+                o.faceMove = 0.85f;
             }
             const float starts[3] = {0.5f, 1.1f, 1.7f};
             const float angs[3] = {a1, a2, a3};
@@ -3916,7 +4230,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             }
             break;
         }
-        case 9: {  // curious poke: creeps up slowly, then pokes twice
+        case 9: {  // curious poke: aims straight at its target while creeping up and poking, then turns back
             const Vec2 d = DirOf(m_actAng);
             float reach = 0.45f * Smooth01((t - 0.2f) / 1.2f);
             if (t >= 1.6f && t < 1.85f) {
@@ -3929,7 +4243,12 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 reach = 0.30f * (1.0f - Smooth01((t - 2.35f) / 0.8f));
             }
             o.tgt = d * (R * reach);
-            o.rot = 0.12f * sinf(t * 7.0f) * (t < 1.6f ? Smooth01((t - 0.2f) / 0.6f) : 0.0f);
+            const float aimEnv = Smooth01(t / 0.4f) * (1.0f - Smooth01((t - 2.6f) / 0.5f));
+            o.rot = WrapPi(m_actAng - m_leverAngle) * aimEnv +
+                    0.10f * sinf(t * 7.0f) * (t < 1.6f ? Smooth01((t - 0.2f) / 0.6f) : 0.0f);
+            o.rotStiff = 15.0f;
+            o.wrapRot = true;
+            o.faceMove = (t >= 2.35f) ? 0.9f : 0.0f;
             o.stiff = (t >= 1.6f && t < 2.4f) ? 4.0f : 1.0f;
             if (once(0, t >= 1.6f)) Squash(d, -2.2f);
             if (once(1, t >= 2.1f)) Squash(d, -2.2f);
@@ -3943,18 +4262,19 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             const float tLift = 0.9f, tLand = 4.3f;
             float heading = -0.5f * kPi;  // up
             o.rotStiff = 16.0f;
-            o.tilt3d = 0.0f;
+            o.wrapRot = true;
             if (t < tLift) {
                 const float k = Smooth01(t / tLift);
-                o.rot = (heading - m_leverAngle) * Smooth01(t / 0.4f);
+                o.rot = WrapPi(heading - m_leverAngle) * Smooth01(t / 0.4f);
                 o.jolt = 0.04f * k * sinf(2.0f * kPi * 18.0f * t);
                 o.scl = 1.0f - 0.05f * k;
             } else if (t < tLand) {
                 const float u = (t - tLift) * (2.0f * kPi / 3.4f);
                 heading = atan2f(-cosf(u), 1.1f * cosf(2.0f * u));
                 o.tgt = Vec2{0.55f * sinf(2.0f * u), -sinf(u)} * (R * 0.9f * Smooth01((t - tLift) / 0.5f));
-                o.rot = heading - m_leverAngle;
+                o.rot = WrapPi(heading - m_leverAngle);
                 o.rotStiff = 18.0f;
+                o.faceMove = 0.85f;
                 o.stiff = 3.4f;
                 if (once(0, true)) {  // lift-off
                     Squash(DirOf(heading), -3.0f);
@@ -3972,32 +4292,35 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             break;
         }
         case 12:
-        case 13: {  // chase: spots a butterfly (12) or a bird (13), wiggles its tail, pounces and races after it
+        case 13: {  // chase: spots a butterfly (12) or a bird (13), aims at it, wiggles its tail, pounces and races after it
             const int kind = (m_actId == 13) ? 0 : 1;
             const Vec2 real = virt - m_aOff;
-            const float rc = ClampF(R * 2.0f, 90.0f, 220.0f);  // a chase needs room to run and to turn
+            const float rc = ClampF(R * 2.0f, 90.0f * m_dpiScale, 220.0f * m_dpiScale);  // a chase needs room to run and to turn
             const float tEnd = 6.0f;
             if (once(0, true)) {
-                CrSpawn(kind, CR_ARRIVE, real + m_actP0 * (rc + 60.0f), real + DirOf(m_actAng + sg * 0.7f) * (rc * 0.55f), real, rc);
+                CrSpawn(kind, CR_ARRIVE, real + m_actP0 * (rc + 60.0f * m_dpiScale), real + DirOf(m_actAng + sg * 0.7f) * (rc * 0.55f), real, rc);
             }
             const Vec2 toC = m_crW - virt;
             const float dC = Len(toC);
             const Vec2 dirC = dC > 1.0f ? toC * (1.0f / dC) : Vec2{1.0f, 0.0f};
+            const float aimC = WrapPi(atan2f(dirC.y, dirC.x) - m_leverAngle);
             if (t < 1.0f) {
                 const float look = Smooth01((t - 0.5f) / 0.4f);
-                o.rot = 0.35f * dirC.x * look;
+                o.rot = aimC * look;
+                o.rotStiff = 12.0f;
+                o.wrapRot = true;
                 o.scl = 1.0f + 0.06f * look;
-                o.yaw = 0.5f * dirC.x * look;   // turns its head to look at it
-                o.pitch = -0.4f * dirC.y * look;
                 if (once(1, t >= 0.6f)) Pop(0.06f, 1.4f);
-            } else if (t < 1.75f) {  // crouches and wiggles its tail, getting ready to pounce
+            } else if (t < 1.75f) {  // crouches and wiggles its tail, locked onto the creature
                 const float k = Smooth01((t - 1.0f) / 0.3f);
                 o.scl = 1.0f - 0.10f * k;
-                o.rot = 0.12f * dirC.x * k;
+                o.rot = aimC;
+                o.rotStiff = 16.0f;
+                o.wrapRot = true;
                 o.wag = 0.7f * Smooth01((t - 1.0f) / 0.4f);
                 o.wagHz = 4.5f;
-                o.tgt = dirC * (-3.0f * k);
-            } else if (t < tEnd) {  // the chase: it races after the scared creature, leaning and flipping in 3D
+                o.tgt = dirC * (-3.0f * m_dpiScale * k);
+            } else if (t < tEnd) {  // the chase: points along its motion (and at the creature during brief turns), wagging its tail
                 if (once(2, true)) {
                     Squash(dirC, -3.0f);
                     Pop(0.05f, 1.2f);
@@ -4007,37 +4330,34 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                                      0.4f + Rand01() * 0.2f, 200, 206, 220, 0.0f, 20.0f, 3.0f, 0.0f);
                     }
                     if (spk) SpawnSparkles(virt, 5, 0.7f, false);
-                    m_fxT[1] = t + 1.2f;
-                    m_fxT[2] = t + 0.4f;
                 }
                 Vec2 chasePt = (m_crOn && m_crMode == CR_FLEE) ? CrTrail(0.13f) : (m_crOn ? m_crW : real);  // along its path, close behind
                 const Vec2 gapV = chasePt - m_crW;
                 const float gl = Len(gapV);
-                if (gl < 22.0f) {
+                const float minGap = 22.0f * m_dpiScale;
+                if (gl < minGap) {
                     const Vec2 back = gl > 0.5f ? gapV * (1.0f / gl) : DirOf(m_crHeading + kPi);
-                    chasePt = m_crW + back * 22.0f;
+                    chasePt = m_crW + back * minGap;
                 }
-                o.tgt = (chasePt - real) + Vec2{0.0f, -3.2f * fabsf(sinf(2.0f * kPi * 3.2f * t))};
+                o.tgt = (chasePt - real) + Vec2{0.0f, -3.2f * m_dpiScale * fabsf(sinf(2.0f * kPi * 3.2f * t))};
+                o.rot = aimC;
+                o.rotStiff = 20.0f;
+                o.faceMove = 1.0f;
+                o.wrapRot = true;
                 o.wag = 0.55f;
                 o.wagHz = 5.5f;
                 o.scl = 1.0f + 0.03f * sinf(2.0f * kPi * 6.4f * t);
                 o.stiff = 5.0f;
-                o.tilt3d = 1.0f;
-                // a flip when the creature makes a sudden turn, and now and then besides (at most one a second)
-                if (t >= m_fxT[2] && ((m_crDartFlag && Rand01() < 0.6f) || t >= m_fxT[1])) {
-                    Flip(Rand01() < 0.7f ? 0 : 1, Rand01() < 0.5f ? -1.0f : 1.0f, 0.5f);
-                    m_fxT[2] = t + 1.0f;
-                    m_fxT[1] = t + 1.8f + Rand01() * 1.6f;
-                }
                 m_crDartFlag = false;
                 const float sp = Len(m_aVel);
-                if (sp > 230.0f && t >= m_fxT[0]) {  // speed streaks behind it
+                if (sp > 230.0f * m_dpiScale && t >= m_fxT[0]) {  // speed streaks behind it
                     m_fxT[0] = t + 0.05f;
                     const Vec2 dv = m_aVel * (1.0f / sp);
-                    EmitParticle(virt - dv * 12.0f + Vec2{(Rand01() - 0.5f) * 8.0f, (Rand01() - 0.5f) * 8.0f}, dv * -30.0f, 2, 3.2f,
+                    EmitParticle(virt - dv * (12.0f * m_dpiScale) + Vec2{(Rand01() - 0.5f) * 8.0f * m_dpiScale, (Rand01() - 0.5f) * 8.0f * m_dpiScale},
+                                 dv * -30.0f, 2, 3.2f,
                                  0.22f + Rand01() * 0.08f, 120, 170, 255, 0.0f, 0.0f, 1.5f, 0.0f);
                 }
-                if (m_crOn && m_crMode == CR_FLEE && Len(m_crW - virt) < 36.0f && t >= m_fxT[3]) {  // a near miss
+                if (m_crOn && m_crMode == CR_FLEE && Len(m_crW - virt) < 36.0f * m_dpiScale && t >= m_fxT[3]) {  // a near miss
                     m_fxT[3] = t + 0.14f;
                     if (kind == 0) {  // a feather
                         static const uint8_t kFeather[3][3] = {{66, 170, 255}, {255, 208, 70}, {255, 120, 130}};
@@ -4058,6 +4378,8 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 o.tgt = m_actP1;
                 o.scl = 1.0f + 0.05f * sinf(2.0f * kPi * 4.5f * tt) * expf(-tt / 1.6f);
                 o.rot = 0.14f * Smooth01(tt / 0.4f);
+                o.rotStiff = 8.0f;
+                o.wrapRot = true;
                 o.wag = 0.25f;
                 o.wagHz = 2.5f;
                 if (once(4, t >= tEnd + 0.2f)) {
@@ -4069,7 +4391,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
         }
         case 14: {  // sleep: yawns, curls up and breathes, dreams (ZZZ, a twitching tail) until something wakes it
             const Vec2 real = virt - m_aOff;
-            const float rc = ClampF(R * 0.9f, 45.0f, 120.0f);
+            const float rc = ClampF(R * 0.9f, 45.0f * m_dpiScale, 120.0f * m_dpiScale);
             const float breathe = sinf(2.0f * kPi * 0.32f * t);
             const float wakeT = 10.0f;
             const float fall = Smooth01((t - 1.2f) / 1.2f) * (1.0f - Smooth01((t - wakeT) / 0.2f));
@@ -4077,6 +4399,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             o.str = 0.20f * yawn - 0.13f * fall + 0.025f * breathe * fall;
             o.scl = 1.0f + 0.03f * yawn - 0.035f * fall + 0.03f * breathe * fall;
             o.rot = 0.55f * fall + 0.03f * breathe * fall - 0.10f * yawn;
+            o.wrapRot = true;
             o.tgt = Vec2{0.0f, R * 0.06f * fall};
             o.stiff = 0.9f;
             const float dream = Window(t, 5.2f, 6.2f, 0.2f) + Window(t, 8.0f, 8.9f, 0.2f);
@@ -4084,22 +4407,22 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             o.wagHz = 3.2f;
             for (int i = 0; i < 4; ++i) {  // Z z Z z, drifting up and to the side
                 if (once(10 + i, t >= 2.8f + 1.5f * (float)i)) {
-                    EmitParticle(virt + Vec2{12.0f, -10.0f}, Vec2{14.0f, -26.0f}, 5, 3.0f + 0.9f * (float)(i % 3), 2.2f, 120, 170, 255,
+                    EmitParticle(virt + Vec2{12.0f * m_dpiScale, -10.0f * m_dpiScale}, Vec2{14.0f, -26.0f}, 5, 3.0f + 0.9f * (float)(i % 3), 2.2f, 120, 170, 255,
                                  0.4f, 0.0f, 0.5f, 10.0f);
                 }
             }
             // a bird or butterfly flies over to wake it
-            if (once(20, t >= 7.4f)) CrSpawn(sg > 0.0f ? 0 : 1, CR_COME, real + m_actP0 * (rc + 90.0f), real + Vec2{-24.0f, -30.0f}, real, rc);
-            if (m_crOn && m_crMode == CR_COME) m_crHome = virt + Vec2{-24.0f, -30.0f};
+            if (once(20, t >= 7.4f)) CrSpawn(sg > 0.0f ? 0 : 1, CR_COME, real + m_actP0 * (rc + 90.0f * m_dpiScale), real + Vec2{-24.0f * m_dpiScale, -30.0f * m_dpiScale}, real, rc);
+            if (m_crOn && m_crMode == CR_COME) m_crHome = virt + Vec2{-24.0f * m_dpiScale, -30.0f * m_dpiScale};
             if (once(21, t >= wakeT)) {  // a peck: it wakes up with a start
                 Pop(0.16f, 4.0f);
                 Squash({0.0f, 1.0f}, -3.0f);
                 if (m_crOn) {
                     m_crMode = CR_HOVER;
-                    m_crV.y -= 90.0f;  // the hop
+                    m_crV.y -= 90.0f * m_dpiScale;  // the hop
                 }
                 for (int i = 0; i < 2; ++i) {
-                    EmitParticle(virt + Vec2{i ? 8.0f : -4.0f, -10.0f}, Vec2{i ? 18.0f : -14.0f, -48.0f}, 4, 3.6f + 0.9f * (float)i, 1.4f,
+                    EmitParticle(virt + Vec2{(i ? 8.0f : -4.0f) * m_dpiScale, -10.0f * m_dpiScale}, Vec2{i ? 18.0f : -14.0f, -48.0f}, 4, 3.6f + 0.9f * (float)i, 1.4f,
                                  255, 107, 129, 0.0f, -12.0f, 0.8f, 8.0f);
                 }
                 if (spk) SpawnSparkles(virt, 8, 1.0f, true);
@@ -4124,7 +4447,7 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
                 Pop(0.14f, 3.0f);
                 for (int i = 0; i < 8; ++i) {
                     const Vec2 v = DirOf(m_actAng + (Rand01() - 0.5f) * 0.9f) * (150.0f + Rand01() * 170.0f);
-                    EmitParticle(virt + d * 6.0f, v, i >= 6 ? 3 : 0, i >= 6 ? 2.6f : 1.5f + Rand01() * 1.3f, 0.5f + Rand01() * 0.3f,
+                    EmitParticle(virt + d * (6.0f * m_dpiScale), v, i >= 6 ? 3 : 0, i >= 6 ? 2.6f : 1.5f + Rand01() * 1.3f, 0.5f + Rand01() * 0.3f,
                                  140, 210, 255, 0.0f, 260.0f, 1.6f, 0.0f);
                 }
             }
@@ -4139,12 +4462,15 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
             const float inhale = Window(t, 0.2f, 0.75f, 0.2f);
             o.scl = 1.0f + 0.08f * inhale;
             o.rot = 0.10f * sinf(2.5f * t) + 0.10f * inhale;
+            o.rotStiff = 8.0f;
+            o.faceMove = 0.6f;
+            o.wrapRot = true;
             o.tgt = Vec2{sinf(1.2f * t), 0.4f * sinf(1.7f * t)} * (R * 0.12f);
             for (int i = 0; i < 5; ++i) {
                 if (once(i, t >= 0.8f + 0.5f * (float)i)) {
                     Pop(0.06f, 1.2f);
                     const uint8_t* c = kB[i % 3];
-                    EmitParticle(virt + Vec2{9.0f, -6.0f}, Vec2{18.0f + Rand01() * 20.0f, -32.0f - Rand01() * 22.0f}, 3, 4.5f + Rand01() * 3.5f,
+                    EmitParticle(virt + Vec2{9.0f * m_dpiScale, -6.0f * m_dpiScale}, Vec2{18.0f + Rand01() * 20.0f, -32.0f - Rand01() * 22.0f}, 3, 4.5f + Rand01() * 3.5f,
                                  2.0f + Rand01() * 0.6f, c[0], c[1], c[2], 0.0f, -8.0f, 0.7f, 12.0f);
                 }
             }
@@ -4153,6 +4479,9 @@ void Engine::EvalAct(AnticOut& o, Vec2 virt, float R) {
         default: {  // calm sway: a quiet moment between the busy acts
             o.tgt = Vec2{sinf(1.4f * t), 0.5f * sinf(0.9f * t)} * (R * 0.12f);
             o.rot = 0.16f * sinf(1.4f * t + 0.5f);
+            o.rotStiff = 8.0f;
+            o.faceMove = 0.6f;
+            o.wrapRot = true;
             o.scl = 1.0f + 0.03f * sinf(2.0f * kPi * 0.5f * t);
             o.stiff = 0.8f;
             o.wag = 0.3f;
@@ -4221,17 +4550,39 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const int ix = pt.x;
     const int iy = pt.y;
 
+    // ---- live monitor DPI & Windows pointer size ----
+    if (!m_active || ix != m_lastIx || iy != m_lastIy || nowMs - m_tDpi > 250) {
+        const UINT curDpi = MonitorDpiAt(ix, iy);
+        if (curDpi != m_lastDpi) {
+            m_lastDpi = curDpi;
+            m_dpiScale = ClampF((float)curDpi / 96.0f, 0.5f, 4.0f);
+            RefreshMonitors();
+            m_tMon = nowMs;
+            m_forceRaster = true;
+        }
+    }
+    const int curWantPx = PointerPxForDpi(m_lastDpi, m_basePointerSize);
+    const bool dpiPxChanged = (m_lastPointerPx != 0 && curWantPx != m_lastPointerPx);
+    if (dpiPxChanged) {
+        m_lastPointerPx = curWantPx;
+        m_forceRaster = true;
+        m_fadeImg.reset();
+    }
+
     // ---- what is the system showing, after filtering out flicker? ----
-    // Cursors are keyed by picture (not handle), so apps that re-create the same cursor on every
-    // mouse move do not look like a change.
+    // Cursors are keyed by (picture, target DPI pixel size), so apps that re-create the same cursor on every
+    // mouse move do not look like a change, while moving across mixed-DPI monitors updates size immediately.
     const HCURSOR obsHandle = showing ? ci.hCursor : nullptr;
     uint64_t obsKey = 0;
     if (obsHandle) {
-        CursorImagePtr obsImg = GetCursorImage(obsHandle, nowMs);
+        CursorImagePtr obsImg = GetCursorImage(obsHandle, nowMs, curWantPx);
         obsKey = obsImg ? obsImg->contentId : (0x8000000000000000ULL ^ (uint64_t)(uintptr_t)obsHandle);
     }
+    const bool stablePxChanged = (m_lastStablePx != 0 && curWantPx != m_lastStablePx);
+    if (stablePxChanged) m_stableInit = false;  // bypass debounce when DPI size changes
     bool pending = false;
     const uint64_t stableKey = ResolveStable(nowMs, obsKey, obsHandle, pending);
+    m_lastStablePx = curWantPx;
     const HCURSOR stable = stableKey ? m_stableHandle : nullptr;
     if (!stable) {
         // Confirmed hidden: the debounce already waited out brief hide/show blips.
@@ -4287,7 +4638,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
 
     // ---- pick the image to draw ----
     HCURSOR useHandle = stable;
-    CursorImagePtr img = GetCursorImage(stable, nowMs);
+    CursorImagePtr img = GetCursorImage(stable, nowMs, curWantPx);
     if (!img) {
         // Not mirrorable (yet): a brand-new handle whose first capture failed, or a cursor DrawIconEx
         // cannot read. Keep the previous picture for a moment; if it stays unreadable give the real
@@ -4375,8 +4726,9 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const bool contentChanged = !m_curImg || img->contentId != m_curContentId;
     const bool cursorChanged = (useHandle != m_curHandle || img != m_curImg);
     // A "switch" is a logical change of what the cursor looks like or means. A new HCURSOR with identical
-    // pixels (apps that re-create their cursor on every mouse move) is deliberately not a switch.
-    const bool handleSwitched = (m_curImg != nullptr) && (contentChanged || kind != prevKind);
+    // pixels (apps that re-create their cursor on every mouse move) or a DPI resize is deliberately not a switch.
+    const bool dpiSizeSwap = dpiPxChanged || stablePxChanged;
+    const bool handleSwitched = (m_curImg != nullptr) && !dpiSizeSwap && (contentChanged || kind != prevKind);
     if (handleSwitched) {
         m_switchTimes[m_switchTimeHead] = nowMs;
         m_switchTimeHead = (m_switchTimeHead + 1) % kSwitchHistCap;
@@ -4796,7 +5148,9 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     float funScale = 1.0f;       // extra visual scale around the hotspot
     float dragStretchE = 0.0f;   // extra stretch along the travel direction
     float dragTorqueMul = 1.0f;  // heavier pendulum swing while dragging
-    bool funAnimating = false;   // dizzy spin, heavy drag or idle antics is changing the picture
+    float chargeSquash = 0.0f;   // axial compression while holding to charge
+    float chargeJitX = 0.0f, chargeJitY = 0.0f;
+    bool funAnimating = false;   // dizzy spin, heavy drag, hold-to-charge or idle antics is changing the picture
     int vix = ix, viy = iy;      // where the cursor is drawn (differs from the real pointer only during idle antics)
     Vec2 aFrac = {0.0f, 0.0f};   // sub-pixel part of that, drawn by the rasterizer so slow floating stays smooth
     bool napAnimating = false;   // only the breathing / nap settle is running (slow tick is enough)
@@ -4812,7 +5166,6 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         if (activity) m_lastActivityMs = nowMs;
 
         m_tailAmp = 0.0f;
-        m_yaw3 = m_pitch3 = 0.0f;
 
         // -- idle antics: left alone, the cursor plays near the pointer; touch the mouse and it flies back --
         bool anticsOwnsIdle = false;
@@ -4823,7 +5176,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             for (int b = 0; b < 3; ++b) {
                 if (m_lastBtnEventMs[b] != 0 && nowMs - m_lastBtnEventMs[b] < 300) urgent = true;
             }
-            const float R = m_S.anticsDist;
+            const float R = m_S.anticsDist * m_dpiScale;
             anticsOwnsIdle = kindOk && still < m_S.afkDelayMs + kAnticsMaxMs;
 
             // transitions
@@ -4833,7 +5186,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                     if (m_crOn && m_crMode != CR_LEAVE) CrLeave();  // the creature flies off and fades
                     if (m_actId == 14 && m_actT > 2.0f && m_actT < 10.0f) Pop(0.14f, 3.2f);  // startled awake
                     m_retDist = Len(m_aOff);
-                    if (m_retDist > 8.0f) {
+                    if (m_retDist > 8.0f * m_dpiScale) {
                         m_retDir = m_aOff * (-1.0f / m_retDist);
                         Squash(m_retDir, -2.4f * ClampF(m_retDist / R, 0.2f, 1.0f));  // stretches along the flight
                         if (m_S.sparkleElsewhere) SpawnSparkles(pos + m_aOff, 3, 0.5f, false);
@@ -4868,84 +5221,96 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                 // in a hurry (a little overshoot), or nearly instantly when a button is involved
                 omega = m_retSnap ? 55.0f : 19.0f;
                 zeta = m_retSnap ? 1.0f : 0.55f;
-                rotW = m_retSnap ? 40.0f : 20.0f;
+                rotW = m_retSnap ? 40.0f : 24.0f;
+                o.faceMove = m_retSnap ? 0.0f : 1.0f;
+                o.wrapRot = true;
             } else if (m_apPhase == AP_SETTLE) {
                 omega = 3.2f;
                 zeta = 1.0f;
-                rotW = 6.0f;
+                rotW = 7.0f;
+                o.faceMove = 0.5f;
+                o.wrapRot = true;
             }
 
             const bool engaged = m_apPhase != AP_HOME || m_aOff.x != 0.0f || m_aOff.y != 0.0f || m_aVel.x != 0.0f ||
                                  m_aVel.y != 0.0f || m_aRot != 0.0f || m_aRotV != 0.0f || m_aScl != 1.0f ||
-                                 m_aSclV != 0.0f || m_aStr != 0.0f || m_aMotionStr != 0.0f || m_aWagAmp != 0.0f ||
-                                 m_aYaw != 0.0f || m_aYawV != 0.0f || m_aPitch != 0.0f || m_aPitchV != 0.0f ||
-                                 m_flipT[0] >= 0.0f || m_flipT[1] >= 0.0f;
+                                 m_aSclV != 0.0f || m_aStr != 0.0f || m_aMotionStr != 0.0f || m_aWagAmp != 0.0f;
             if (engaged) {
+                // Smooth the velocity used for pointing so tiny bob/hop oscillations don't jitter the nose.
+                const float hAlpha = 1.0f - expf(-dt / 0.035f);
+                m_aMoveVel = m_aMoveVel + (m_aVel - m_aMoveVel) * hAlpha;
+                const float mvSpd = Len(m_aMoveVel);
+                const float vLo = (m_apPhase == AP_RETURN) ? (18.0f * m_dpiScale) : MaxF(10.0f * m_dpiScale, R * 0.14f);
+                const float vSpan = (m_apPhase == AP_RETURN) ? (55.0f * m_dpiScale) : MaxF(28.0f * m_dpiScale, R * 0.45f);
+                if (mvSpd > vLo * 0.6f) {
+                    const float tgtAng = atan2f(m_aMoveVel.y, m_aMoveVel.x);
+                    if (!m_aMoveAngValid) {
+                        m_aMoveAng = tgtAng;
+                        m_aMoveAngValid = true;
+                    } else {
+                        m_aMoveAng += WrapPi(tgtAng - m_aMoveAng) * (1.0f - expf(-dt / 0.030f));
+                    }
+                }
+                const float faceBlend = (m_aMoveAngValid && o.faceMove > 0.0f)
+                                            ? o.faceMove * Smooth01((mvSpd - vLo) / vSpan)
+                                            : 0.0f;
+                float rotTarget = o.rot;
+                if (o.wrapRot || faceBlend > 0.001f) {
+                    float rawT = o.rot;
+                    if (m_aMoveAngValid && faceBlend > 0.001f) {
+                        const float moveT = o.rot + WrapPi((m_aMoveAng - m_leverAngle) - o.rot);
+                        rawT = o.rot + (moveT - o.rot) * faceBlend;
+                    }
+                    rotTarget = m_aRot + WrapPi(rawT - m_aRot);
+                }
+
                 const int n = ClampI((int)ceilf(dt / 0.004f), 1, 25);
                 const float h = dt / (float)n;
                 const float k = omega * omega, c = 2.0f * zeta * omega;
-                const float kr = rotW * rotW, cr = 2.0f * 0.7f * rotW;
+                const float rotZeta = faceBlend > 0.15f ? 0.60f : 0.70f;
+                const float kr = rotW * rotW, cr = 2.0f * rotZeta * rotW;
                 const float ks = 14.0f * 14.0f, cs = 2.0f * 0.6f * 14.0f;
-                const float k3 = 13.0f * 13.0f, c3 = 2.0f * 0.65f * 13.0f;
-                // it leans in 3D into its own motion (and turns as the act asks)
-                const float yawT = o.yaw + ClampF(m_aVel.x / 500.0f, -1.0f, 1.0f) * 0.85f * o.tilt3d;
-                const float pitchT = o.pitch + ClampF(m_aVel.y / 500.0f, -1.0f, 1.0f) * 0.75f * o.tilt3d;
                 for (int i = 0; i < n; ++i) {
                     m_aVel = m_aVel + ((o.tgt - m_aOff) * k - m_aVel * c) * h;
                     m_aOff = m_aOff + m_aVel * h;
-                    m_aRotV += ((o.rot - m_aRot) * kr - m_aRotV * cr) * h;
+                    m_aRotV += ((rotTarget - m_aRot) * kr - m_aRotV * cr) * h;
                     m_aRot += m_aRotV * h;
                     m_aSclV += ((o.scl - m_aScl) * ks - m_aSclV * cs) * h;
                     m_aScl += m_aSclV * h;
-                    m_aYawV += ((yawT - m_aYaw) * k3 - m_aYawV * c3) * h;
-                    m_aYaw += m_aYawV * h;
-                    m_aPitchV += ((pitchT - m_aPitch) * k3 - m_aPitchV * c3) * h;
-                    m_aPitch += m_aPitchV * h;
                 }
-                // a full turn is the same picture: when the target jumps back from 2*pi to 0, don't unwind
-                if (m_aRot - o.rot > kPi) m_aRot -= 2.0f * kPi;
-                else if (m_aRot - o.rot < -kPi) m_aRot += 2.0f * kPi;
+                // a full turn is the same picture: when an unwrapped spin target jumps back from 2*pi to 0, don't unwind
+                if (!o.wrapRot && faceBlend <= 0.001f) {
+                    if (m_aRot - o.rot > kPi) m_aRot -= 2.0f * kPi;
+                    else if (m_aRot - o.rot < -kPi) m_aRot += 2.0f * kPi;
+                }
                 m_aStr += (o.str - m_aStr) * (1.0f - expf(-dt / 0.12f));
 
-                // lean into the motion and stretch along it
+                // stretch along the motion direction
                 const float sp = Len(m_aVel);
-                if (sp > 40.0f) {
+                if (sp > 40.0f * m_dpiScale) {
                     const float w = 1.0f - expf(-dt / 0.06f);
                     const Vec2 nd = m_aDir * (1.0f - w) + m_aVel * (w / sp);
                     const float nl = Len(nd);
                     if (nl > 1e-4f) m_aDir = nd * (1.0f / nl);
                 }
-                m_aMotionStr += (0.32f * Smooth01((sp - 60.0f) / 600.0f) - m_aMotionStr) * (1.0f - expf(-dt / 0.08f));
-                funAngle += m_aRot + ClampF(m_aVel.x / 800.0f, -1.0f, 1.0f) * 0.26f + o.jolt;
+                m_aMotionStr += (0.32f * Smooth01((sp - 60.0f * m_dpiScale) / (600.0f * m_dpiScale)) - m_aMotionStr) * (1.0f - expf(-dt / 0.08f));
+                funAngle += m_aRot + ClampF(m_aVel.x / (800.0f * m_dpiScale), -1.0f, 1.0f) * 0.26f * (1.0f - faceBlend) + o.jolt;
                 funScale *= m_aScl;
 
                 // tail wag: a gentle wave along the tail only (the rasterizer bends the picture)
                 m_aWagAmp += (o.wag - m_aWagAmp) * (1.0f - expf(-dt / 0.15f));
                 m_aWagPhase += 2.0f * kPi * o.wagHz * dt;
                 if (m_aWagPhase > 2.0f * kPi) m_aWagPhase -= 2.0f * kPi * floorf(m_aWagPhase / (2.0f * kPi));
-                m_tailAmp = m_aWagAmp * 3.0f;
+                m_tailAmp = m_aWagAmp * 3.0f * m_dpiScale;
                 m_tailPhase = m_aWagPhase;
 
-                // quick 3D flips
-                for (int ax = 0; ax < 2; ++ax) {
-                    if (m_flipT[ax] < 0.0f) continue;
-                    m_flipT[ax] += dt;
-                    const float fu = m_flipT[ax] / m_flipDur[ax];
-                    if (fu >= 1.0f) {
-                        m_flipT[ax] = -1.0f;
-                        m_flipAng[ax] = 0.0f;
-                    } else {
-                        m_flipAng[ax] = m_flipDir[ax] * 2.0f * kPi * Smooth01(fu);
-                    }
-                }
-                m_yaw3 = m_aYaw + m_flipAng[0];
-                m_pitch3 = m_aPitch + m_flipAng[1];
-
                 // arrived
-                if ((m_apPhase == AP_RETURN || m_apPhase == AP_SETTLE) && Len(m_aOff) < 1.2f && Len(m_aVel) < 80.0f) {
-                    const bool hurried = m_apPhase == AP_RETURN && !m_retSnap && m_retDist > 24.0f;
+                if ((m_apPhase == AP_RETURN || m_apPhase == AP_SETTLE) && Len(m_aOff) < 1.2f * m_dpiScale && Len(m_aVel) < 80.0f * m_dpiScale) {
+                    const bool hurried = m_apPhase == AP_RETURN && !m_retSnap && m_retDist > 24.0f * m_dpiScale;
                     m_aOff = {0.0f, 0.0f};
                     m_aVel = {0.0f, 0.0f};
+                    m_aMoveVel = {0.0f, 0.0f};
+                    m_aMoveAngValid = false;
                     m_apPhase = AP_HOME;
                     if (hurried) {  // skids to a stop on the pointer
                         Squash(m_retDir, 2.4f);
@@ -4953,6 +5318,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                     }
                 }
                 if (m_apPhase == AP_HOME) {  // tidy up the tiny remainders
+                    m_aRot = WrapPi(m_aRot);
                     if (fabsf(m_aRot) < 0.003f && fabsf(m_aRotV) < 0.05f) m_aRot = m_aRotV = 0.0f;
                     if (fabsf(m_aScl - 1.0f) < 0.002f && fabsf(m_aSclV) < 0.05f) {
                         m_aScl = 1.0f;
@@ -4961,8 +5327,8 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                     if (m_aStr < 0.002f) m_aStr = 0.0f;
                     if (m_aMotionStr < 0.002f) m_aMotionStr = 0.0f;
                     if (m_aWagAmp < 0.004f) m_aWagAmp = 0.0f;
-                    if (fabsf(m_aYaw) < 0.003f && fabsf(m_aYawV) < 0.05f) m_aYaw = m_aYawV = 0.0f;
-                    if (fabsf(m_aPitch) < 0.003f && fabsf(m_aPitchV) < 0.05f) m_aPitch = m_aPitchV = 0.0f;
+                    m_aMoveVel = {0.0f, 0.0f};
+                    m_aMoveAngValid = false;
                 }
                 const Vec2 rounded = {floorf(m_aOff.x + 0.5f), floorf(m_aOff.y + 0.5f)};
                 vix = ix + (int)rounded.x;
@@ -4971,16 +5337,15 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                 funAnimating = true;
             }
         } else if (m_apPhase != AP_HOME || m_aOff.x != 0.0f || m_aOff.y != 0.0f || m_aRot != 0.0f || m_aScl != 1.0f ||
-                   m_aStr != 0.0f || m_aMotionStr != 0.0f || m_aWagAmp != 0.0f || m_aYaw != 0.0f || m_aPitch != 0.0f) {
+                   m_aStr != 0.0f || m_aMotionStr != 0.0f || m_aWagAmp != 0.0f) {
             m_apPhase = AP_HOME;
             m_aOff = {0.0f, 0.0f};
             m_aVel = {0.0f, 0.0f};
+            m_aMoveVel = {0.0f, 0.0f};
+            m_aMoveAngValid = false;
             m_aRot = m_aRotV = m_aSclV = m_aStr = m_aMotionStr = 0.0f;
             m_aScl = 1.0f;
             m_aWagAmp = 0.0f;
-            m_aYaw = m_aYawV = m_aPitch = m_aPitchV = 0.0f;
-            m_flipT[0] = m_flipT[1] = -1.0f;
-            m_flipAng[0] = m_flipAng[1] = 0.0f;
             m_forceRaster = true;
         }
 
@@ -5150,6 +5515,66 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         } else if (m_dragBlend != 0.0f || m_dragLean != 0.0f) {
             m_dragBlend = m_dragLean = m_dragPeak = 0.0f;
             m_dragActive = false;
+            m_forceRaster = true;
+        }
+
+        // -- hold to charge: press and hold without moving to wind up; release for a pop + sparkles --
+        if (m_S.holdToCharge && live > 0.01f) {
+            const bool btn = m_pollBtnDown[0] || m_pollBtnDown[1];
+            const bool chargeKind = kind == CursorKind::Normal || kind == CursorKind::Hand || kind == CursorKind::Cross || kind == CursorKind::No;
+            if (btn && !m_chargePressed) {
+                m_chargePressed = true;
+                m_chargeCancelled = !chargeKind || m_shakeOn || m_dizzyOn;
+                m_chargeAnchor = pos;
+                m_chargeHeld = 0.0f;
+            } else if (btn && m_chargePressed) {
+                if (!m_chargeCancelled && (Len(pos - m_chargeAnchor) > 8.0f * m_dpiScale || m_shakeOn || m_dizzyOn || !chargeKind)) {
+                    m_chargeCancelled = true;
+                }
+                if (!m_chargeCancelled) {
+                    m_chargeHeld += dt;
+                    const float target = (m_chargeHeld > 0.20f) ? (1.0f - expf(-(m_chargeHeld - 0.20f) / 0.55f)) : 0.0f;
+                    m_charge += (target - m_charge) * (1.0f - expf(-dt / 0.045f));
+                    if (m_charge > 0.997f) m_charge = 1.0f;
+                    if (m_charge > 0.001f) {
+                        m_chargePhase += dt * 2.0f * kPi * (14.0f + 14.0f * m_charge);
+                        if (m_chargePhase > 200.0f) m_chargePhase -= 200.0f * floorf(m_chargePhase / 200.0f);
+                    }
+                } else {
+                    m_charge *= expf(-dt / 0.07f);
+                    if (m_charge < 0.003f) m_charge = 0.0f;
+                }
+            } else if (!btn && m_chargePressed) {
+                m_chargePressed = false;
+                if (!m_chargeCancelled && m_charge > 0.06f && !m_rapidSwitch) {
+                    const float lvl = m_charge;
+                    // Seamless handoff from compressed charge size into the elastic pop & morph springs.
+                    m_popX = ClampF(m_popX - 0.24f * lvl, -0.45f, 0.90f);
+                    m_popV = ClampF(m_popV + (5.5f + 13.5f * lvl) * swSpd * live, -38.0f, 38.0f);
+                    m_morphAxis = d0;
+                    m_morphX = ClampF(m_morphX - 0.14f * lvl, -0.50f, 1.10f);
+                    m_morphV = ClampF(m_morphV + (3.2f + 7.0f * lvl) * swSpd * live, -38.0f, 38.0f);
+                    m_omega = ClampF(m_omega + (Rand01() < 0.5f ? -1.0f : 1.0f) * (1.8f + 4.2f * lvl) * live, -55.0f, 55.0f);
+                    SpawnSparkles(pos, 5 + (int)(lvl * 11.0f + 0.5f), 0.70f + 0.90f * lvl, true);
+                }
+                m_charge = 0.0f;
+                m_chargeHeld = 0.0f;
+                m_chargeCancelled = false;
+            }
+            if (m_charge > 0.001f) {
+                funScale *= 1.0f - 0.24f * m_charge;
+                chargeSquash = 0.14f * m_charge;
+                const float tremor = Smooth01((m_charge - 0.12f) / 0.55f);
+                chargeJitX = sinf(m_chargePhase) * 1.8f * m_dpiScale * tremor;
+                chargeJitY = cosf(m_chargePhase * 1.37f) * 1.4f * m_dpiScale * tremor;
+                funAngle += sinf(m_chargePhase * 0.83f) * 0.045f * tremor;
+                funAnimating = true;
+            }
+        } else if (m_chargePressed || m_charge > 0.0f || m_chargeHeld > 0.0f) {
+            m_chargePressed = false;
+            m_chargeCancelled = false;
+            m_charge = 0.0f;
+            m_chargeHeld = 0.0f;
             m_forceRaster = true;
         }
     }
@@ -5460,9 +5885,60 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
     const float specAlong = ClampF(1.0f + m_specStretch, 0.75f, 1.65f);
     const float specPerp = 1.0f / sqrtf(specAlong);
 
-    Vec2 visualOffset = {m_bumpPos.x + aFrac.x, m_bumpPos.y + m_floatY + aFrac.y};
+    Vec2 visualOffset = {m_bumpPos.x + aFrac.x + chargeJitX, m_bumpPos.y + m_floatY + aFrac.y + chargeJitY};
     if (m_shakeAmp > 0.0f) {
         visualOffset.x += sinf(m_shakePhase) * m_shakeAmp;
+    }
+
+    // ---- floating shadow physics ----
+    bool shSettling = false;
+    if (m_S.floatingShadow != m_shWasOn) {
+        m_shWasOn = m_S.floatingShadow;
+        m_forceRaster = true;
+    }
+    if (m_S.floatingShadow) {
+        float liftT = Smooth01((speed - 90.0f) / 1800.0f);
+        const float anticSpd = Len(m_aVel);
+        if (anticSpd > 1.0f) {
+            liftT = MaxF(liftT, Smooth01((anticSpd - 45.0f * m_dpiScale) / (450.0f * m_dpiScale)));
+        }
+        if (m_floatY < 0.0f) {
+            liftT = MaxF(liftT, ClampF(-m_floatY / (22.0f * m_dpiScale), 0.0f, 0.85f));
+        }
+        const float tauLift = liftT > m_shLift ? 0.075f : 0.16f;
+        m_shLift += (liftT - m_shLift) * (1.0f - expf(-dt / tauLift));
+        if (liftT == 0.0f && m_shLift < 0.004f) m_shLift = 0.0f;
+
+        const Vec2 lagT = (speed > 60.0f)
+                              ? (m_velF * (-1.0f / speed)) * (4.5f * m_dpiScale * Smooth01((speed - 60.0f) / 1600.0f))
+                              : Vec2{0.0f, 0.0f};
+        m_shLag = m_shLag + (lagT - m_shLag) * (1.0f - expf(-dt / 0.09f));
+        if (lagT.x == 0.0f && lagT.y == 0.0f && Len(m_shLag) < 0.08f) m_shLag = {0.0f, 0.0f};
+
+        const float pressAmt = ClampF(MaxF(m_press, m_charge * 1.15f), 0.0f, 1.0f);
+        const float h = ClampF(m_shLift - 0.55f * pressAmt, -0.55f, 1.25f);
+        float offX, offY, sig, alp;
+        if (h >= 0.0f) {
+            offX = LerpF(2.5f, 8.5f, h);
+            offY = LerpF(4.0f, 13.0f, h);
+            sig = LerpF(2.4f, 6.2f, h);
+            alp = LerpF(0.34f, 0.20f, MinF(h, 1.0f));
+        } else {
+            const float p = ClampF(-h / 0.55f, 0.0f, 1.0f);
+            offX = LerpF(2.5f, 0.9f, p);
+            offY = LerpF(4.0f, 1.4f, p);
+            sig = LerpF(2.4f, 0.95f, p);
+            alp = LerpF(0.34f, 0.48f, p);
+        }
+        const float maxShOff = 28.0f * m_dpiScale;
+        m_shOff.x = ClampF(offX * m_dpiScale + m_shLag.x, -maxShOff, maxShOff);
+        m_shOff.y = ClampF(offY * m_dpiScale + m_shLag.y, -maxShOff, maxShOff);
+        m_shSigma = ClampF(sig * m_dpiScale, 0.6f, 20.0f);
+        m_shAlpha = alp;
+        shSettling = m_shLift > 0.004f || m_shLag.x != 0.0f || m_shLag.y != 0.0f;
+    } else if (m_shLift != 0.0f || m_shLag.x != 0.0f || m_shLag.y != 0.0f) {
+        m_shLift = 0.0f;
+        m_shLag = {0.0f, 0.0f};
     }
 
     // ---- appear fade-in (layered-window constant alpha) ----
@@ -5490,14 +5966,18 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
                         fabsf(specUniformScale - 1.0f) > 0.001f || waitPulseActive || blurNeedsUpdate ||
                         (m_press != 0.0f && m_press != 1.0f) || m_shakeOn || m_shakeS != 0.0f ||
                         m_shakeV != 0.0f || fadeActive || m_appearing ||
-                        funAnimating || sparkNeedsUpdate;
+                        funAnimating || sparkNeedsUpdate || shSettling;
     const bool moving = movingOther || napAnimating;
 
-    // ---- canvas size (extra room for rebound bumps, stretched cursors, switch pops, motion blur and the
+    // ---- canvas size (extra room for rebound bumps, stretched cursors, switch pops, motion blur, shadow and the
     //      shake-to-find swell; the big envelope is used only while shaking so normal frames stay cheap) ----
+    const int shadowPad = m_S.floatingShadow
+                              ? MaxI((int)ceilf(MaxF(fabsf(m_shOff.x), fabsf(m_shOff.y)) + m_shSigma * 2.5f + 4.0f),
+                                     (int)ceilf(20.0f * m_dpiScale))
+                              : 0;
     const bool bigEnv = m_shakeOn || fabsf(m_shakeS) > 0.01f || fabsf(m_shakeV) > 0.1f;
     const float envMul = bigEnv ? MaxF(2.2f, shakeMaxFit * 1.25f + 0.3f) : 2.2f;
-    int half = ((int)ceilf(imgRadius * envMul) + 38 + blurPad + switchPad + 15) / 16 * 16;
+    int half = ((int)ceilf(imgRadius * envMul) + (int)ceilf(38.0f * m_dpiScale) + blurPad + switchPad + shadowPad + 15) / 16 * 16;
     {
         // room for a creature and for particles that have drifted away from the cursor (held a while, so the canvas
         // is not re-created every frame)
@@ -5543,8 +6023,8 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
         const Mat2 Ww = AxisScale(m_wallN, 1.0f - wx, 1.0f + 0.5f * wx);
         const Mat2 S_ant = Mul(AxisScale({0.0f, 1.0f}, 1.0f + m_aStr, 1.0f / sqrtf(1.0f + m_aStr)),
                                AxisScale(m_aDir, 1.0f + m_aMotionStr, 1.0f / sqrtf(1.0f + m_aMotionStr)));
-        const Mat2 S_3d = Turn3D(m_yaw3, m_pitch3);
-        const Mat2 A = Mul(Ww, Mul(S_ant, Mul(Wv, Mul(R, Mul(C, Mul(S_spec, Mul(S_morph, Mul(S_pop, S_3d))))))));
+        const Mat2 S_chg = AxisScale(d0, 1.0f - chargeSquash, 1.0f + 0.55f * chargeSquash);
+        const Mat2 A = Mul(Ww, Mul(S_ant, Mul(Wv, Mul(R, Mul(C, Mul(S_spec, Mul(S_morph, Mul(S_pop, S_chg))))))));
         m_tailDir = d0;
         m_tailLen = MaxF(len0 * 1.8f, 16.0f);
 
@@ -5562,6 +6042,7 @@ void Engine::Frame(float dt, ULONGLONG nowMs) {
             visiblePx = Rasterize(*img, img->frames[frameIdx], {1.0f, 0.0f, 0.0f, 1.0f}, Vec2(),
                                   Vec2(), 0.0f, false);
         }
+        if (m_S.floatingShadow && visiblePx >= 2) ApplyFloatingShadow();
         DrawCreature(vix, viy);
         if (sparkAlive) DrawSparkles(vix, viy);
         m_wasBlurred = blurActive;
@@ -5701,6 +6182,7 @@ void Engine::Shutdown() {
 // movement wakes the render loop from its idle sleep. Button polling in the render loop covers anything Raw Input
 // does not deliver.
 static DWORD WINAPI InputThreadProc(LPVOID) {
+    SetCurrentThreadPerMonitorDpiAware();
     const HINSTANCE inst = (HINSTANCE)&__ImageBase;
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
@@ -5756,6 +6238,7 @@ struct EngineGuard {
 };
 
 static DWORD WINAPI RenderThreadProc(LPVOID) {
+    SetCurrentThreadPerMonitorDpiAware();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
 
     g_inputReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -5799,6 +6282,7 @@ static DWORD WINAPI RenderThreadProc(LPVOID) {
 // ---------------------------------------------------------------------------
 
 BOOL WhTool_ModInit() {
+    EnablePerMonitorDpiAwareness();
     Wh_Log(L"Init");
     g_osBuild = OsBuildNumber();
     BuildHiddenKey();
