@@ -89,7 +89,7 @@ The drawing technique is based on
       $name: Opacity (0-100)
       $name:es-ES: Opacidad (0-100)
     - size: 400
-      $name: Size in pixels
+      $name: Maximum size in pixels
       $name:es-ES: Tamaño en píxeles
     - position: bottomRight
       $name: Position
@@ -162,6 +162,7 @@ The drawing technique is based on
 
 #include <windhawk_utils.h>
 #include <algorithm>
+#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -195,7 +196,6 @@ struct ImageSet {
 struct View {
     std::shared_ptr<ImageSet> set;
     const Rule* rule = nullptr;
-    HDC hdc = nullptr;
     RECT drawn{};
     size_t frame = 0;
     ULONGLONG nextTry = 0;
@@ -203,18 +203,20 @@ struct View {
     bool resolved = false, busy = false;
 };
 
-// Inmutables tras Wh_ModInit: un cambio de ajustes recarga el mod
-[[clang::no_destroy]] static Rule g_default;
-[[clang::no_destroy]] static std::vector<Rule> g_rules;
+// Read-only after Wh_ModInit: a settings change reloads the mod
+static Rule g_default;
+static std::vector<Rule> g_rules;
 static int g_fps;
 static bool g_autoFit;
 static UINT g_msgStop;
+static std::deque<HWND> g_queue;  // views waiting for an image
+static const PCWSTR kViewProp = L"ExplorerImageWatermarkView";
 static HANDLE g_wake, g_thread;
 static volatile LONG g_quit;
 
-static std::mutex g_lock;  // protege g_views y g_cache
-[[clang::no_destroy]] static std::map<HWND, View> g_views;
-[[clang::no_destroy]] static std::map<std::tuple<std::wstring, int, bool>,
+static std::mutex g_lock;  // Protects g_views, g_cache and g_queue
+static std::map<HWND, View> g_views;
+static std::map<std::tuple<std::wstring, int, bool>,
     std::weak_ptr<ImageSet>> g_cache;
 
 static const UINT_PTR kRetryTimer = 0x4B34, kSettleTimer = 0x4B35;
@@ -227,15 +229,17 @@ static FillRect_t FillRect_orig;
 static BeginPaint_t BeginPaint_orig;
 static CreateCompatibleDC_t CreateCompatibleDC_orig;
 static CreateWindowExW_t CreateWindowExW_orig;
+using DeleteDC_t = decltype(&DeleteDC);
+static DeleteDC_t DeleteDC_orig;
 
-// ---- Ajustes ----
+// ---- Settings ----
 
 template <typename... Args>
 static std::wstring Text(PCWSTR name, Args... args) {
     PCWSTR raw = Wh_GetStringSetting(name, args...);
     std::wstring value = raw;
     Wh_FreeStringSetting(raw);
-    // "Copiar como ruta" añade comillas
+    // "Copy as path" adds quotes
     value.erase(std::remove(value.begin(), value.end(), L'"'), value.end());
     return value;
 }
@@ -284,7 +288,7 @@ static void LoadSettings() {
     }
 }
 
-// La coincidencia exacta o la carpeta más larga gana
+// An exact match or the longest folder wins
 static const Rule& FindRule(const std::wstring& folder) {
     const Rule* best = &g_default;
     size_t bestScore = 0;
@@ -302,7 +306,7 @@ static const Rule& FindRule(const std::wstring& folder) {
     return *best;
 }
 
-// ---- Imágenes ----
+// ---- Images ----
 
 static void Decode(ImageSet& set, const Rule& rule, const std::wstring& path) {
     using namespace Gdiplus;
@@ -322,13 +326,13 @@ static void Decode(ImageSet& set, const Rule& rule, const std::wstring& path) {
         src.GetPropertyItem(PropertyTagFrameDelay, buffer.size(), delays);
 
     UINT count = (std::max)(1u, src.GetFrameCount(&FrameDimensionTime));
-    // Máximo 64 MB por imagen
+    // At most 64 MB per image
     count = (std::min<size_t>)(count, (std::max<size_t>)(1, (64u << 20) / ((size_t)w * h * 4)));
 
     BITMAPINFO info{};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB};
     ImageAttributes attributes;
-    attributes.SetWrapMode(WrapModeTileFlipXY);  // sin línea en los bordes
+    attributes.SetWrapMode(WrapModeTileFlipXY);  // no line at the edges
 
     for (UINT i = 0; i < count; i++) {
         if (count > 1) src.SelectActiveFrame(&FrameDimensionTime, i);
@@ -353,13 +357,13 @@ static void Decode(ImageSet& set, const Rule& rule, const std::wstring& path) {
         UINT delay = 0;
         if (!buffer.empty() && i < delays->length / sizeof(UINT))
             delay = ((UINT*)delays->value)[i] * 10;
-        if (!delay) delay = 100;
+        if (delay <= 10) delay = 100;  // same as web browsers
         set.frames.push_back({bitmap, delay});
         set.duration += delay;
     }
 }
 
-// Sin carpeta al azar devuelve la imagen fija; con ella, evita repetir
+// Returns the fixed image, or a random one without repeating the last
 static std::wstring PickImage(const Rule& rule) {
     if (rule.randomDir.empty()) return rule.image;
     std::vector<std::wstring> files;
@@ -377,29 +381,29 @@ static std::wstring PickImage(const Rule& rule) {
 
     std::lock_guard<std::mutex> guard(g_lock);
     static std::mt19937 random{(unsigned)GetTickCount() ^ GetCurrentProcessId()};
-    [[clang::no_destroy]] static std::wstring last;
+    static std::wstring last;
     if (files.size() > 1)
         files.erase(std::remove(files.begin(), files.end(), last), files.end());
     last = files[random() % files.size()];
     return last;
 }
 
+// Runs on the worker thread, which owns GDI+
 static std::shared_ptr<ImageSet> LoadSet(const Rule& rule, const std::wstring& path) {
     if (path.empty()) return nullptr;
     auto key = std::make_tuple(path, rule.size, rule.mirror);
     {
         std::lock_guard<std::mutex> guard(g_lock);
-        if (auto cached = g_cache[key].lock()) return cached;
+        auto found = g_cache.find(key);
+        if (found != g_cache.end()) {
+            if (auto cached = found->second.lock()) return cached;
+            g_cache.erase(found);
+        }
     }
     auto set = std::make_shared<ImageSet>();
-    Gdiplus::GdiplusStartupInput input;
-    ULONG_PTR token;
-    if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok)
-        return nullptr;
     Decode(*set, rule, path);
-    Gdiplus::GdiplusShutdown(token);
     if (set->frames.empty()) {
-        Wh_Log(L"No se pudo cargar: %s", path.c_str());
+        Wh_Log(L"Could not load: %s", path.c_str());
         return nullptr;
     }
     std::lock_guard<std::mutex> guard(g_lock);
@@ -415,18 +419,18 @@ static size_t FrameAt(const ImageSet& set) {
     return i;
 }
 
-// ---- Vistas ----
+// ---- Views ----
 
-// false = la vista aún no está activa; hay que reintentar
+// false = the view is not active yet; try again
 static bool FolderOf(HWND view, std::wstring& out) {
     HWND defView = GetParent(view), tab = defView;
     WCHAR cls[64];
     while ((tab = GetParent(tab)))
         if (GetClassNameW(tab, cls, 64) && !wcscmp(cls, L"ShellTabWindowClass"))
             break;
-    if (!tab) return true;  // diálogos: regla general
+    if (!tab) return true;  // dialogs: general rule
 
-    // Mensaje no documentado; no suma referencia
+    // Undocumented message; it does not add a reference
     auto browser = (IShellBrowser*)SendMessageW(tab, WM_USER + 7, 0, 0);
     IShellView* shellView = nullptr;
     if (!browser || FAILED(browser->QueryActiveShellView(&shellView)))
@@ -455,44 +459,32 @@ static bool FolderOf(HWND view, std::wstring& out) {
     return ok;
 }
 
+// Finds the folder on the UI thread and queues the image for the worker
 static void Resolve(HWND hWnd) {
     {
         std::lock_guard<std::mutex> guard(g_lock);
         View& v = g_views[hWnd];
         ULONGLONG now = GetTickCount64();
         if (v.resolved || v.busy || now < v.nextTry) return;
-        v.busy = true;  // evita reentradas mientras se carga
+        v.busy = true;  // COM calls below may reenter
         v.nextTry = now + 250;
     }
     std::wstring folder;
     bool known = FolderOf(hWnd, folder);
     const Rule& rule = FindRule(folder);
-    // La elección se mantiene mientras la vista use la misma regla
-    std::shared_ptr<ImageSet> set;
-    bool sameRule;
-    {
-        std::lock_guard<std::mutex> guard(g_lock);
-        View& v = g_views[hWnd];
-        sameRule = v.rule == &rule;
-        if (sameRule) set = v.set;
-    }
-    if (!sameRule) set = LoadSet(rule, PickImage(rule));
 
-    bool changed;
-    {
-        std::lock_guard<std::mutex> guard(g_lock);
-        View& v = g_views[hWnd];
-        changed = v.set != set || v.rule != &rule;
-        v.set = std::move(set);
+    std::lock_guard<std::mutex> guard(g_lock);
+    View& v = g_views[hWnd];
+    v.resolved = known;
+    v.busy = false;
+    if (v.rule != &rule) {
         v.rule = &rule;
-        v.resolved = known;
-        v.busy = false;
-        // Despierta al hilo solo cuando hay algo que animar
-        if (v.set && v.set->frames.size() > 1 && g_wake) SetEvent(g_wake);
-        if (!known && v.tries++ < 10)
-            SetTimer(hWnd, kRetryTimer, 300, nullptr);
+        v.set.reset();
+        g_queue.push_back(hWnd);
+        if (g_wake) SetEvent(g_wake);
+        InvalidateRect(hWnd, nullptr, TRUE);
     }
-    if (changed) InvalidateRect(hWnd, nullptr, TRUE);
+    if (!known && v.tries++ < 10) SetTimer(hWnd, kRetryTimer, 300, nullptr);
 }
 
 static RECT ImageRect(HWND hWnd, const ImageSet& set, const Rule& rule) {
@@ -500,7 +492,7 @@ static RECT ImageRect(HWND hWnd, const ImageSet& set, const Rule& rule) {
     RECT c;
     GetClientRect(hWnd, &c);
     int width = set.width, height = set.height;
-    if (g_autoFit) {  // solo reduce, conservando la proporción
+    if (g_autoFit) {  // only shrinks, keeping the aspect ratio
         bool centered = position == Position::Center;
         double scale = (std::min)(
             {1.0, (double)(c.right - (centered ? 0 : rule.marginX)) / width,
@@ -520,12 +512,30 @@ static RECT ImageRect(HWND hWnd, const ImageSet& set, const Rule& rule) {
     return {x, y, x + width, y + height};
 }
 
-// ---- Ganchos ----
+// ---- Hooks ----
 
-static void Remember(HWND hWnd, HDC hdc) {
-    std::lock_guard<std::mutex> guard(g_lock);
-    auto it = g_views.find(hWnd);
-    if (it != g_views.end()) it->second.hdc = hdc;
+// DC that each view last painted into, per thread. A DC value has a single
+// owner: it is forgotten as soon as it is deleted or handed to someone else.
+// WM_PAINT alone isn't enough: in testing, it didn't cover the view's drawing.
+struct Slot { HDC dc; HWND view; };
+static thread_local Slot t_slots[32];
+static thread_local unsigned t_next;
+
+static void Forget(HDC dc) {
+    for (Slot& s : t_slots)
+        if (s.dc == dc) s = {};
+}
+
+static void Remember(HWND hWnd, HDC dc) {
+    Forget(dc);
+    if (!hWnd || !dc || !GetPropW(hWnd, kViewProp)) return;
+    Slot* target = nullptr;
+    for (Slot& s : t_slots) {
+        if (s.view == hWnd) { target = &s; break; }
+        if (!s.view && !target) target = &s;
+    }
+    if (!target) target = &t_slots[t_next++ % ARRAYSIZE(t_slots)];
+    *target = {dc, hWnd};
 }
 
 static HDC WINAPI BeginPaint_hook(HWND hWnd, LPPAINTSTRUCT ps) {
@@ -536,20 +546,26 @@ static HDC WINAPI BeginPaint_hook(HWND hWnd, LPPAINTSTRUCT ps) {
 
 static HDC WINAPI CreateCompatibleDC_hook(HDC hdc) {
     HDC result = CreateCompatibleDC_orig(hdc);
-    if (HWND hWnd = WindowFromDC(hdc)) Remember(hWnd, result);
+    Remember(WindowFromDC(hdc), result);
     return result;
 }
 
+static BOOL WINAPI DeleteDC_hook(HDC hdc) {
+    Forget(hdc);
+    return DeleteDC_orig(hdc);
+}
+
+// Most FillRect calls stop here without taking the lock
 static HWND ViewOf(HDC hdc) {
-    std::lock_guard<std::mutex> guard(g_lock);
-    for (auto& [hWnd, v] : g_views)
-        if (v.hdc == hdc &&
-            GetWindowThreadProcessId(hWnd, nullptr) == GetCurrentThreadId())
-            return hWnd;
+    for (const Slot& s : t_slots) {
+        if (s.dc != hdc || !s.view) continue;
+        std::lock_guard<std::mutex> guard(g_lock);
+        return g_views.count(s.view) ? s.view : nullptr;
+    }
     return nullptr;
 }
 
-// Explorer rellena el fondo y luego pinta los archivos: se dibuja en medio
+// Explorer fills the background, then draws the files: draw in between
 static int WINAPI FillRect_hook(HDC hdc, const RECT* rc, HBRUSH brush) {
     int result = FillRect_orig(hdc, rc, brush);
     HWND hWnd = rc ? ViewOf(hdc) : nullptr;
@@ -576,7 +592,7 @@ static int WINAPI FillRect_hook(HDC hdc, const RECT* rc, HBRUSH brush) {
     if (moved) InvalidateRect(hWnd, nullptr, TRUE);
     if (!IntersectRect(&hit, rc, &image)) return result;
 
-    // _orig: el gancho no debe cambiar el HDC recordado
+    // _orig: must not change the remembered DC
     HDC memory = CreateCompatibleDC_orig(hdc);
     if (!memory) return result;
     int saved = SaveDC(hdc);
@@ -597,7 +613,10 @@ static LRESULT CALLBACK ParentProc(HWND, UINT, WPARAM, LPARAM, DWORD_PTR);
 static LRESULT CALLBACK ViewProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp,
                                  DWORD_PTR) {
     if (msg == g_msgStop) {
+        // Removed on the window's own thread, so no timer can be re-armed
         KillTimer(hWnd, kRetryTimer);
+        RemovePropW(hWnd, kViewProp);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, ViewProc);
         return 0;
     }
     if (msg == WM_TIMER && wp == kRetryTimer) {
@@ -606,22 +625,24 @@ static LRESULT CALLBACK ViewProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp,
         return 0;
     }
     if (msg == WM_NCDESTROY) {
+        RemovePropW(hWnd, kViewProp);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(GetParent(hWnd),
                                                          ParentProc);
         std::lock_guard<std::mutex> guard(g_lock);
         g_views.erase(hWnd);
     }
     LRESULT result = DefSubclassProc(hWnd, msg, wp, lp);
-    if (msg == WM_SIZE) InvalidateRect(hWnd, nullptr, TRUE);  // sin restos
+    if (msg == WM_SIZE) InvalidateRect(hWnd, nullptr, TRUE);  // no leftovers
     return result;
 }
 
-// La carpeta (SHELLDLL_DefView) recibe el cambio de tamaño
+// The parent (SHELLDLL_DefView) gets the resize
 static LRESULT CALLBACK ParentProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp,
                                    DWORD_PTR data) {
     HWND view = (HWND)data;
     if (msg == g_msgStop) {
         KillTimer(hWnd, kSettleTimer);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, ParentProc);
         return 0;
     }
     if (msg == WM_TIMER && wp == kSettleTimer) {
@@ -632,7 +653,7 @@ static LRESULT CALLBACK ParentProc(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp,
     LRESULT result = DefSubclassProc(hWnd, msg, wp, lp);
     if (msg == WM_SIZE) {
         InvalidateRect(view, nullptr, TRUE);
-        SetTimer(hWnd, kSettleTimer, 150, nullptr);  // al terminar de arrastrar
+        SetTimer(hWnd, kSettleTimer, 150, nullptr);  // once dragging ends
     }
     return result;
 }
@@ -646,6 +667,7 @@ static void Attach(HWND hWnd) {
         std::lock_guard<std::mutex> guard(g_lock);
         g_views[hWnd];
     }
+    SetPropW(hWnd, kViewProp, (HANDLE)1);
     if (WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, ViewProc, 0)) {
         WindhawkUtils::SetWindowSubclassFromAnyThread(GetParent(hWnd), ParentProc,
                                                       (DWORD_PTR)hWnd);
@@ -663,11 +685,40 @@ static HWND WINAPI CreateWindowExW_hook(DWORD ex, LPCWSTR cls, LPCWSTR name,
     return hWnd;
 }
 
-// Un solo hilo anima los GIF. Sin GIF cargados, duerme hasta que lo avisen
-static DWORD WINAPI Animator(LPVOID) {
-    DWORD wait = INFINITE;
+// Loads the queued images. GDI+ starts and stops on this thread only
+static void LoadQueued() {
+    while (!InterlockedCompareExchange(&g_quit, 0, 0)) {
+        HWND hWnd;
+        const Rule* rule;
+        {
+            std::lock_guard<std::mutex> guard(g_lock);
+            if (g_queue.empty()) return;
+            hWnd = g_queue.front();
+            g_queue.pop_front();
+            auto it = g_views.find(hWnd);
+            if (it == g_views.end()) continue;
+            rule = it->second.rule;
+        }
+        auto set = LoadSet(*rule, PickImage(*rule));
+        {
+            std::lock_guard<std::mutex> guard(g_lock);
+            auto it = g_views.find(hWnd);
+            if (it == g_views.end() || it->second.rule != rule) continue;
+            it->second.set = std::move(set);
+        }
+        InvalidateRect(hWnd, nullptr, TRUE);
+    }
+}
+
+// Single worker: loads images and animates GIFs. It sleeps until signaled
+static DWORD WINAPI Worker(LPVOID) {
+    Gdiplus::GdiplusStartupInput input;
+    ULONG_PTR token;
+    if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok) return 0;
+    DWORD wait = 0;
     while (true) {
         WaitForSingleObject(g_wake, wait);
+        LoadQueued();
         if (InterlockedCompareExchange(&g_quit, 0, 0)) break;
         std::vector<std::pair<HWND, RECT>> dirty;
         wait = INFINITE;
@@ -675,7 +726,7 @@ static DWORD WINAPI Animator(LPVOID) {
             std::lock_guard<std::mutex> guard(g_lock);
             for (auto& [hWnd, v] : g_views) {
                 if (!v.set || v.set->frames.size() < 2) continue;
-                wait = (std::min)(wait, (DWORD)500);  // GIF en segundo plano
+                wait = (std::min)(wait, (DWORD)500);  // GIF in the background
                 HWND root = GetAncestor(hWnd, GA_ROOT);
                 if (!IsWindowVisible(hWnd) || IsIconic(root) ||
                     GetForegroundWindow() != root) continue;
@@ -685,10 +736,11 @@ static DWORD WINAPI Animator(LPVOID) {
         }
         for (auto& [hWnd, rect] : dirty) InvalidateRect(hWnd, &rect, TRUE);
     }
+    Gdiplus::GdiplusShutdown(token);
     return 0;
 }
 
-// ---- Ciclo de vida ----
+// ---- Lifecycle ----
 
 BOOL Wh_ModInit() {
     LoadSettings();
@@ -702,7 +754,7 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-// Engancha las vistas que ya estaban abiertas
+// Attaches to views that were already open
 static BOOL CALLBACK EnumChild(HWND child, LPARAM) {
     Attach(child);
     return TRUE;
@@ -712,12 +764,13 @@ static BOOL CALLBACK EnumTop(HWND top, LPARAM) {
     DWORD pid = 0;
     GetWindowThreadProcessId(top, &pid);
     if (pid == GetCurrentProcessId()) EnumChildWindows(top, EnumChild, 0);
+    WindhawkUtils::SetFunctionHook(DeleteDC, DeleteDC_hook, &DeleteDC_orig);
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
     g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    g_thread = CreateThread(nullptr, 0, Animator, nullptr, 0, nullptr);
+    g_thread = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
     EnumWindows(EnumTop, 0);
 }
 
@@ -737,10 +790,7 @@ void Wh_ModUninit() {
     }
     for (HWND hWnd : views) {
         SendMessageW(hWnd, g_msgStop, 0, 0);
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, ViewProc);
-        HWND parent = GetParent(hWnd);
-        SendMessageW(parent, g_msgStop, 0, 0);
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(parent, ParentProc);
+        SendMessageW(GetParent(hWnd), g_msgStop, 0, 0);
         InvalidateRect(hWnd, nullptr, TRUE);
     }
     g_views.clear();
