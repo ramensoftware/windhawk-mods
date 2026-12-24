@@ -1671,7 +1671,8 @@
   $name:fr-FR: Comportement
   $name:de-DE: Verhalten
   $name:it-IT: Comportamento
-  $name:es-ES: Comportamiento*/
+  $name:es-ES: Comportamiento
+*/
 // ==/WindhawkModSettings==
 
 // ==WindhawkModReadme==
