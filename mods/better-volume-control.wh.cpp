@@ -7,7 +7,7 @@
 // @github          https://github.com/Dimass145
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -luuid -lruntimeobject -ladvapi32
+// @compilerOptions -lole32 -loleaut32 -luuid -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -18,7 +18,13 @@ Enhances the native Windows 11 volume flyout and adds global hotkeys for volume 
 
 ## Features
 - **Custom volume step & mute hotkeys**: Assign hotkeys to increase volume, decrease volume (supports holding down the key), or toggle mute on the active output device with a configurable step.
+
 - **Output device cycling**: Switch to the next or previous active playback device via hotkey.
+    > **Note:** Filters match case-insensitive keywords anywhere in the full Windows device name. For example, I have a virtual channel named `Gaming` and headphones named `G435 (G435 Wireless Gaming Headset)` — when I entered `Gaming` in **Included devices**, both `Gaming` and `G435` appeared in the cycle list. Using a more specific keyword or adding unwanted devices to **Excluded devices** solves this.
+
+- **Active output device label**: Displays the active playback device name centered above the native Windows 11 volume slider, with optional custom display aliases (`deviceAliases`).
+
+    ![](https://i.imgur.com/lsZDEIh.png)
 
 ## Hotkey Format
 Combine optional modifiers (`Ctrl`, `Alt`, `Shift`, `Win`) with a key name separated by `+` (for example, `Ctrl+Up`, `Ctrl+Alt+F9`, `Ctrl+M`).
@@ -27,8 +33,8 @@ Supported keys include:
 - **Letters**: `A`-`Z`
 - **Digits**: `0`-`9`
 - **Function keys**: `F1`-`F24`
-- **Arrows**: `Up`, `Down` , `Left`, `Right`
-- **Navigation & editing**: `Backspace`, `Tab`, `Enter`, `Return`, `Pause`, `CapsLock`, `Escape`, `Esc`, `Space`, `Spacebar`, `PageUp`, `PageDown`, `End`, `Home`,  `PrintScreen`, `PrtSc`, `Insert`, `Ins`, `Delete`, `Del`, `Help`, `Sleep`, `Apps`, `Menu`
+- **Arrows**: `Up`, `Down`, `Left`, `Right`
+- **Navigation & editing**: `Backspace`, `Tab`, `Enter`, `Return`, `Pause`, `CapsLock`, `Escape`, `Esc`, `Space`, `Spacebar`, `PageUp`, `PageDown`, `End`, `Home`, `PrintScreen`, `PrtSc`, `Insert`, `Ins`, `Delete`, `Del`, `Help`, `Sleep`, `Apps`, `Menu`
 - **Numpad & locks**: `Numpad0`-`Numpad9`, `Num0`-`Num9`, `Multiply`, `Add`, `Subtract`, `Decimal`, `Divide`, `NumLock`, `ScrollLock`
 - **Media**: `VolumeMute`, `VolumeDown`, `VolumeUp`, `MediaNext`, `MediaPrev`, `MediaStop`, `MediaPlayPause`
 - **Browser**: `BrowserBack`, `BrowserForward`, `BrowserRefresh`, `BrowserStop`, `BrowserSearch`, `BrowserFavorites`, `BrowserHome`
@@ -36,7 +42,19 @@ Supported keys include:
 - **Mouse & system `VK_*` names**: `VK_LBUTTON`, `VK_RBUTTON`, `VK_CANCEL`, `VK_MBUTTON`, `VK_XBUTTON1`, `VK_XBUTTON2`, `VK_CLEAR`, `VK_SHIFT`, `VK_CONTROL`, `VK_MENU`, `VK_KANA`, `VK_HANGUL`, `VK_IME_ON`, `VK_JUNJA`, `VK_FINAL`, `VK_HANJA`, `VK_KANJI`, `VK_IME_OFF`, `VK_CONVERT`, `VK_NONCONVERT`, `VK_ACCEPT`, `VK_MODECHANGE`, `VK_SELECT`, `VK_PRINT`, `VK_EXECUTE`, `VK_SEPARATOR`
 - **Launch & OEM `VK_*` names**: `VK_LAUNCH_MAIL`, `VK_LAUNCH_MEDIA_SELECT`, `VK_LAUNCH_APP1`, `VK_LAUNCH_APP2`, `VK_OEM_1`, `VK_OEM_PLUS`, `VK_OEM_COMMA`, `VK_OEM_MINUS`, `VK_OEM_PERIOD`, `VK_OEM_2`, `VK_OEM_3`, `VK_OEM_4`, `VK_OEM_5`, `VK_OEM_6`, `VK_OEM_7`, `VK_OEM_8`, `VK_OEM_102`, `VK_PROCESSKEY`, `VK_PACKET`, `VK_ATTN`, `VK_CRSEL`, `VK_EXSEL`, `VK_EREOF`, `VK_PLAY`, `VK_ZOOM`, `VK_NONAME`, `VK_PA1`, `VK_OEM_CLEAR`
 
-Some key combinations may not trigger if reserved by Windows or keyboard software.
+Some key combinations may not trigger if reserved by Windows or keyboard software. And binding actions to the left and right mouse buttons (`VK_LBUTTON`, `VK_RBUTTON`) without a modifier is disabled for your safety.
+
+> **Note:** Restart `explorer.exe` to apply **Show device name on audio flyout**.
+
+## Related Mods
+**Better Volume Control** is primarily designed around multi-device workflows—cycling playback devices via global hotkeys and showing the active device directly on the native Windows 11 volume flyout. Custom volume step, mute, and hold-repeat volume hotkeys are included as convenient extras so users can handle all basic audio controls in one mod without installing other mods or utilities.
+
+- **Volume Key Step** covers only the custom media key step. In this mod, it is including as a supporting option for completeness.
+- **Volume Hotkeys & Audio Router** is a comprehensive tool mod built around per-application audio routing outside `explorer.exe`. **Better Volume Control** provides convenient multi-device control integrated directly into `explorer.exe`.
+- Switchers (**AudioSwap**, **Audio Output Device Switcher**, **Taskbar audio device switcher**, **Taskbar Audio Flipper**) do not support global hotkeys for cycling the active output device.
+
+This mod combines global output-device cycling with include/exclude filters, an inline device label on the native Windows 11 volume flyout, and keyboard/mouse-button volume hotkeys.
+
 */
 // ==/WindhawkModReadme==
 
@@ -44,7 +62,7 @@ Some key combinations may not trigger if reserved by Windows or keyboard softwar
 /*
 - volumeUpHotkey: ""
   $name: Volume up
-  $description: Hotkey for volume up. For example "Ctrl+Up". Some hotkeys may be unavailable if reserved by Windows or keyboard software. Binding actions to the left mouse button (`VK_LBUTTON`) without a modifire is disabled.
+  $description: Hotkey for volume up. For example "Ctrl+Up". Some key combinations may not trigger if reserved by Windows or keyboard software.
 - volumeDownHotkey: ""
   $name: Volume down
   $description: Hotkey for volume down. For example "Ctrl+Down". Some key combinations may not trigger if reserved by Windows or keyboard software.
@@ -53,6 +71,7 @@ Some key combinations may not trigger if reserved by Windows or keyboard softwar
   $description: Hotkey for mute. For example "Ctrl+M". Some key combinations may not trigger if reserved by Windows or keyboard software.
 - volumeStep: 2
   $name: Volume step
+  $description: Percentage step for volume changes (1-50).
 - overrideMediaVolumeKeys: false
   $name: Apply custom step volume for standard keys
   $description: Intercepts VK_VOLUME_UP, VK_VOLUME_DOWN, and VK_VOLUME_MUTE (keyboard volume wheel, laptop Fn keys) and applies the configured volume step.
@@ -67,22 +86,31 @@ Some key combinations may not trigger if reserved by Windows or keyboard softwar
   $description: Switches to the previous active output device. Some key combinations may not trigger if reserved by Windows or keyboard software.
 - selectedDevices: ""
   $name: Included devices
-  $description: Whitelist of devices to cycle through. Leave empty to include all devices. Separate entries with ;
+  $description: Whitelist of devices to cycle through (matched by keywords in full device name). Leave empty to include all devices. Separate entries with ;
 - excludedDevices: ""
   $name: Excluded devices
-  $description: Blacklist of devices to skip when cycling. Separate entries with ;
+  $description: Blacklist of devices to skip when cycling (matched by keywords in full device name). Separate entries with ;
+- deviceAliases:
+  - - match: ""
+      $name: Device name substring
+      $description: Substring of the full device name (e.g. "Realtek" or "Bluetooth").
+    - displayName: ""
+      $name: Display name in flyout
+      $description: Custom label shown on the volume flyout for matching devices.
+  $name: Custom device display names
+  $description: Optional custom names shown on the audio flyout when multiple devices share the same short name.
+
 */
 // ==/WindhawkModSettings==
 
-#define DllGetClassObject DllGetClassObject_UnusedSdkDecl
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <propsys.h>
 #include <wrl/client.h>
-#include <xamlOM.h>
 #include <servprov.h>
+#include <windhawk_utils.h>
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime
@@ -105,8 +133,10 @@ Some key combinations may not trigger if reserved by Windows or keyboard softwar
 #include <string_view>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 #include <vector>
-#undef DllGetClassObject
+#include <cmath>
+
 
 namespace {
     using Microsoft::WRL::ComPtr;
@@ -117,32 +147,38 @@ namespace {
     constexpr wchar_t kInjectedLabelName[] = L"WhActiveDeviceLabel";
     constexpr double kDeviceLabelFontSize = 15.0;
 
-    [[clang::no_destroy]] std::mutex g_deviceMutex;
-    [[clang::no_destroy]] std::wstring g_deviceName = L"Audio Output";
-
-    [[clang::no_destroy]] std::mutex g_labelMutex;
+    std::mutex g_deviceMutex;
+    std::wstring g_deviceName = L"Audio Output";
+                         
+    std::mutex g_labelMutex;
     [[clang::no_destroy]] wuxc::TextBlock g_injectedLabel{nullptr};
     [[clang::no_destroy]] wuxc::Panel g_injectedHost{nullptr};
+    [[clang::no_destroy]] winrt::Windows::UI::Core::CoreDispatcher g_labelDispatcher{nullptr};
+
 
     std::atomic<bool> g_showDeviceLabel{true};
     std::atomic<bool> g_stopping{false};
     std::atomic<bool> g_deviceRefreshNeeded{true};
-    std::atomic<int> g_barDrop{6};
 
     std::atomic<int> g_volumeStep{2};
     std::atomic<bool> g_overrideMediaVolumeKeys{false};
+    
+    std::atomic<DWORD> g_hotkeyThreadId{0};
+    std::atomic<DWORD> g_actionThreadId{0};
+    std::atomic<UINT> g_heldMouseVolVk{0};
 
-    [[clang::no_destroy]] ComPtr<IVisualTreeService3> g_treeService;
-    [[clang::no_destroy]] ComPtr<IXamlDiagnostics> g_xamlDiag;
     [[clang::no_destroy]] std::optional<std::thread> g_tapThread;
+    [[clang::no_destroy]] std::optional<std::thread> g_hotkeyThread;
+    [[clang::no_destroy]] std::optional<std::thread> g_actionThread;
 
-    [[clang::no_destroy]] std::mutex g_filtersMutex;
-    [[clang::no_destroy]] std::vector<std::wstring> g_cachedFilters;
-    [[clang::no_destroy]] std::vector<std::wstring> g_cachedExcludes;
+    HHOOK g_kbHook = nullptr;
+    HHOOK g_mouseHook = nullptr;
+    HANDLE g_hotkeyThreadReady = nullptr;
+    HANDLE g_actionThreadReady = nullptr;
 
-    static constexpr CLSID kClsidXamlTap = {
-        0x6A39B3D1, 0x8F42, 0x4C55,
-        {0x9B, 0x2E, 0x71, 0x4D, 0x8A, 0x5C, 0x33, 0x10}};
+    std::mutex g_filtersMutex;
+    std::vector<std::wstring> g_cachedFilters;
+    std::vector<std::wstring> g_cachedExcludes;
 
     static constexpr CLSID CLSID_ImmersiveShell = {
         0xC2F03A33, 0x21F5, 0x47FA,
@@ -168,7 +204,7 @@ namespace {
     constexpr UINT kMsgMouseRepeatStart = WM_APP + 2;
     constexpr UINT kMsgMouseRepeatStop = WM_APP + 3;
 
-        void LoadSettings() {
+    void LoadSettings() {
         int step = Wh_GetIntSetting(L"volumeStep");
         g_volumeStep = (step >= 1 && step <= 50) ? step : 2;
         g_overrideMediaVolumeKeys = Wh_GetIntSetting(L"overrideMediaVolumeKeys") != 0;
@@ -347,13 +383,11 @@ namespace {
                         try {
                             label.Text(name);
                             label.FontSize(kDeviceLabelFontSize);
-                            label.Margin(wux::Thickness{8.0, 0.0, 8.0, 0.0});
-                        } catch (...) {
-                        }
+                            label.Margin(wux::Thickness{-8.0, 0.0, -8.0, 0.0});
+                        } catch (...) {}
                     });
             }
-        } catch (...) {
-        }
+        } catch (...) {}
     }
 
     wuxc::TextBlock FindExistingLabel(const wuxc::Panel& panel) {
@@ -368,8 +402,7 @@ namespace {
                     }
                 }
             }
-        } catch (...) {
-        }
+        } catch (...) {}
         return nullptr;
     }
 
@@ -402,13 +435,16 @@ namespace {
                 return;
             }
 
-            const double barDrop = static_cast<double>(g_barDrop.load());
+            int sliderCol = -1;
+            double sliderWidth = 0.0;
             for (auto const& child : hostPanel.Children()) {
                 if (auto fe = child.try_as<wux::FrameworkElement>()) {
                     if (_wcsicmp(fe.Name().c_str(), L"volumeSlider") == 0) {
                         wuxmedia::TranslateTransform shift;
-                        shift.Y(barDrop);
+                        shift.Y(6.0);
                         fe.RenderTransform(shift);
+                        sliderCol = wuxc::Grid::GetColumn(fe);
+                        sliderWidth = fe.ActualWidth() > 0.0 ? fe.ActualWidth() : fe.Width();
                     }
                     if (!textBrush) {
                         if (auto tb = fe.try_as<wuxc::TextBlock>()) {
@@ -419,6 +455,24 @@ namespace {
                     }
                 }
             }
+            const double maxLabelWidth = ((sliderWidth > 20.0) ? sliderWidth : 150.0) + 16.0;
+
+
+            auto applyGridPlacement = [&](const wuxc::TextBlock& target) {
+                if (auto grid = hostPanel.try_as<wuxc::Grid>()) {
+                    int cols = grid.ColumnDefinitions().Size();
+                    if (sliderCol >= 0 && sliderCol < cols) {
+                        wuxc::Grid::SetColumn(target, sliderCol);
+                        wuxc::Grid::SetColumnSpan(target, 1);
+                    } else if (cols > 1) {
+                        wuxc::Grid::SetColumnSpan(target, cols);
+                    }
+                    int rows = grid.RowDefinitions().Size();
+                    if (rows > 1) {
+                        wuxc::Grid::SetRowSpan(target, rows);
+                    }
+                }
+            };
 
             const auto devName = GetCurrentDeviceName();
 
@@ -426,8 +480,14 @@ namespace {
                 existing.IsTextScaleFactorEnabled(false);
                 existing.Text(devName);
                 existing.FontSize(kDeviceLabelFontSize);
-                existing.Margin(wux::Thickness{8.0, 0.0, 8.0, 0.0});
+                existing.Margin(wux::Thickness{-8.0, 0.0, -8.0, 0.0});
+                existing.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+                existing.TextAlignment(wux::TextAlignment::Center);
+                existing.TextTrimming(wux::TextTrimming::CharacterEllipsis);
+                existing.TextWrapping(wux::TextWrapping::NoWrap);
+                existing.MaxWidth(maxLabelWidth);
                 existing.RenderTransform(nullptr);
+                applyGridPlacement(existing);
                 existing.InvalidateMeasure();
 
                 std::lock_guard<std::mutex> lock(g_labelMutex);
@@ -441,28 +501,20 @@ namespace {
             label.IsTextScaleFactorEnabled(false);
             label.Text(devName);
             label.FontSize(kDeviceLabelFontSize);
-            label.Margin(wux::Thickness{8.0, 0.0, 8.0, 0.0});
+            label.Margin(wux::Thickness{-8.0, 0.0, -8.0, 0.0});
             label.RenderTransform(nullptr);
-            label.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            label.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
             label.VerticalAlignment(wux::VerticalAlignment::Top);
             label.TextAlignment(wux::TextAlignment::Center);
             label.TextTrimming(wux::TextTrimming::CharacterEllipsis);
             label.TextWrapping(wux::TextWrapping::NoWrap);
+            label.MaxWidth(maxLabelWidth);
             label.IsHitTestVisible(false);
             if (textBrush) {
                 label.Foreground(textBrush);
             }
 
-            if (auto grid = hostPanel.try_as<wuxc::Grid>()) {
-                int cols = grid.ColumnDefinitions().Size();
-                if (cols > 1) {
-                    wuxc::Grid::SetColumnSpan(label, cols);
-                }
-                int rows = grid.RowDefinitions().Size();
-                if (rows > 1) {
-                    wuxc::Grid::SetRowSpan(label, rows);
-                }
-            }
+            applyGridPlacement(label);
 
             hostPanel.Children().Append(label);
 
@@ -472,250 +524,94 @@ namespace {
         } catch (...) {
         }
     }
+
+
+
     void RemoveInjectedLabel(bool wait) {
-        wuxc::TextBlock label{nullptr};
-        wuxc::Panel host{nullptr};
+        winrt::Windows::UI::Core::CoreDispatcher dispatcher{nullptr};
         {
             std::lock_guard<std::mutex> lock(g_labelMutex);
-            label = g_injectedLabel;
-            host = g_injectedHost;
+            dispatcher = g_labelDispatcher;
         }
-        if (!label || !host) {
-            std::lock_guard<std::mutex> lock(g_labelMutex);
-            g_injectedLabel = nullptr;
-            g_injectedHost = nullptr;
+        if (!dispatcher) {
             return;
         }
 
         try {
-            if (auto dispatcher = label.Dispatcher()) {
-                auto op = dispatcher.RunAsync(
-                    winrt::Windows::UI::Core::CoreDispatcherPriority::Low,
-                    [label, host]() {
-                        try {
-                            for (auto const& child : host.Children()) {
-                                if (auto fe = child.try_as<wux::FrameworkElement>()) {
-                                    if (_wcsicmp(fe.Name().c_str(), L"volumeSlider") == 0) {
-                                        fe.RenderTransform(nullptr);
-                                    }
-                                }
-                            }
-                            uint32_t idx = 0;
-                            if (host.Children().IndexOf(label, idx)) {
-                                host.Children().RemoveAt(idx);
-                            }
-                        } catch (...) {
-                        }
+            auto op = dispatcher.RunAsync(
+                winrt::Windows::UI::Core::CoreDispatcherPriority::Low,
+                []() {
+                    wuxc::TextBlock label{nullptr};
+                    wuxc::Panel host{nullptr};
+                    {
                         std::lock_guard<std::mutex> lock(g_labelMutex);
-                        g_injectedLabel = nullptr;
-                        g_injectedHost = nullptr;
-                    });
-                if (wait) {
-                    op.get();
-                }
-                return;
-            }
-        } catch (...) {
-        }
-
-        std::lock_guard<std::mutex> lock(g_labelMutex);
-        g_injectedLabel = nullptr;
-        g_injectedHost = nullptr;
-    }
-
-    class VisualTreeWatcher final : public IVisualTreeServiceCallback2 {
-    public:
-        ULONG STDMETHODCALLTYPE AddRef() override {
-            return static_cast<ULONG>(InterlockedIncrement(&m_ref));
-        }
-        ULONG STDMETHODCALLTYPE Release() override {
-            ULONG c = static_cast<ULONG>(InterlockedDecrement(&m_ref));
-            if (c == 0) delete this;
-            return c;
-        }
-        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-            if (!ppv) return E_POINTER;
-            if (riid == __uuidof(IUnknown) ||
-                riid == __uuidof(IVisualTreeServiceCallback) ||
-                riid == __uuidof(IVisualTreeServiceCallback2)) {
-                *ppv = static_cast<IVisualTreeServiceCallback2*>(this);
-                AddRef();
-                return S_OK;
-            }
-            *ppv = nullptr;
-            return E_NOINTERFACE;
-        }
-
-        HRESULT STDMETHODCALLTYPE OnVisualTreeChange(
-            ParentChildRelation,
-            VisualElement element,
-            VisualMutationType mutationType) override {
-            if (g_stopping.load() || mutationType != Add || !g_xamlDiag) {
-                return S_OK;
-            }
-
-            bool match = ContainsIgnoreCase(element.Name, L"VolumeLevelText") ||
-                         ContainsIgnoreCase(element.Name, L"VolumeSlider");
-            if (!match) {
-                return S_OK;
-            }
-
-            ComPtr<IInspectable> inspectable;
-            if (FAILED(g_xamlDiag->GetIInspectableFromHandle(
-                    element.Handle, &inspectable)) ||
-                !inspectable) {
-                return S_OK;
-            }
-
-            try {
-                winrt::Windows::Foundation::IInspectable obj;
-                winrt::attach_abi(obj, inspectable.Detach());
-                if (auto fe = obj.try_as<wux::FrameworkElement>()) {
-                    if (auto dispatcher = fe.Dispatcher()) {
-                        dispatcher.RunAsync(
-                            winrt::Windows::UI::Core::CoreDispatcherPriority::Low,
-                            [fe]() {
-                                if (!g_stopping.load()) {
-                                    AttachLabelToNativeOsd(fe);
-                                }
-                            });
+                        label = std::exchange(g_injectedLabel, nullptr);
+                        host = std::exchange(g_injectedHost, nullptr);
                     }
-                }
-            } catch (...) {
-            }
-            return S_OK;
-        }
-
-        HRESULT STDMETHODCALLTYPE OnElementStateChanged(
-            InstanceHandle,
-            VisualElementState,
-            LPCWSTR) override {
-            return S_OK;
-        }
-
-    private:
-        LONG m_ref = 1;
-    };
-
-    class XamlDiagnosticsTap final : public IObjectWithSite {
-    public:
-        ULONG STDMETHODCALLTYPE AddRef() override {
-            return static_cast<ULONG>(InterlockedIncrement(&m_ref));
-        }
-        ULONG STDMETHODCALLTYPE Release() override {
-            ULONG c = static_cast<ULONG>(InterlockedDecrement(&m_ref));
-            if (c == 0) delete this;
-            return c;
-        }
-        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-            if (!ppv) return E_POINTER;
-            if (riid == __uuidof(IUnknown) || riid == __uuidof(IObjectWithSite)) {
-                *ppv = static_cast<IObjectWithSite*>(this);
-                AddRef();
-                return S_OK;
-            }
-            *ppv = nullptr;
-            return E_NOINTERFACE;
-        }
-
-        HRESULT STDMETHODCALLTYPE SetSite(IUnknown* pUnkSite) override {
-            m_site = pUnkSite;
-            if (!pUnkSite) {
-                if (g_treeService && m_watcher) {
-                    g_treeService->UnadviseVisualTreeChange(m_watcher.Get());
-                }
-                m_watcher.Reset();
-                g_treeService.Reset();
-                g_xamlDiag.Reset();
-                return S_OK;
+                    if (!label || !host) {
+                        return;
+                    }
+                    try {
+                        for (auto const& child : host.Children()) {
+                            if (auto fe = child.try_as<wux::FrameworkElement>()) {
+                                if (_wcsicmp(fe.Name().c_str(), L"volumeSlider") == 0) {
+                                    fe.RenderTransform(nullptr);
+                                }
+                            }
+                        }
+                        uint32_t idx = 0;
+                        if (host.Children().IndexOf(label, idx)) {
+                            host.Children().RemoveAt(idx);
+                        }
+                    } catch (...) {}
+            });
+            if (wait) {
+                op.get();
+                std::lock_guard<std::mutex> lock(g_labelMutex);
+                g_labelDispatcher = nullptr;
             }
 
-            pUnkSite->QueryInterface(IID_PPV_ARGS(&g_xamlDiag));
-            ComPtr<IVisualTreeService3> service;
-            if (SUCCEEDED(pUnkSite->QueryInterface(IID_PPV_ARGS(&service))) && service) {
-                g_treeService = service;
-                m_watcher.Attach(new VisualTreeWatcher());
-                service->AdviseVisualTreeChange(m_watcher.Get());
-            }
-            return S_OK;
-        }
-
-        HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void** ppvSite) override {
-            if (!ppvSite) return E_POINTER;
-            if (!m_site) {
-                *ppvSite = nullptr;
-                return E_FAIL;
-            }
-            return m_site.CopyTo(riid, ppvSite);
-        }
-
-    private:
-        LONG m_ref = 1;
-        ComPtr<IUnknown> m_site;
-        ComPtr<VisualTreeWatcher> m_watcher;
-    };
-
-    class TapClassFactory final : public IClassFactory {
-    public:
-        ULONG STDMETHODCALLTYPE AddRef() override {
-            return static_cast<ULONG>(InterlockedIncrement(&m_ref));
-        }
-        ULONG STDMETHODCALLTYPE Release() override {
-            ULONG c = static_cast<ULONG>(InterlockedDecrement(&m_ref));
-            if (c == 0) delete this;
-            return c;
-        }
-        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-            if (!ppv) return E_POINTER;
-            if (riid == __uuidof(IUnknown) || riid == __uuidof(IClassFactory)) {
-                *ppv = static_cast<IClassFactory*>(this);
-                AddRef();
-                return S_OK;
-            }
-            *ppv = nullptr;
-            return E_NOINTERFACE;
-        }
-
-        HRESULT STDMETHODCALLTYPE CreateInstance(
-            IUnknown* pUnkOuter,
-            REFIID riid,
-            void** ppvObject) override {
-            if (pUnkOuter) {
-                return CLASS_E_NOAGGREGATION;
-            }
-            ComPtr<XamlDiagnosticsTap> tap;
-            tap.Attach(new XamlDiagnosticsTap());
-            return tap.CopyTo(riid, ppvObject);
-        }
-
-        HRESULT STDMETHODCALLTYPE LockServer(BOOL) override { return S_OK; }
-
-    private:
-        LONG m_ref = 1;
-    };
-}  // namespace
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllGetClassObject(
-    REFCLSID rclsid,
-    REFIID riid,
-    LPVOID* ppv) {
-    if (!ppv) {
-        return E_POINTER;
+        } catch (...) {}
     }
-    *ppv = nullptr;
-    if (IsEqualCLSID(rclsid, kClsidXamlTap)) {
-        ComPtr<TapClassFactory> factory;
-        factory.Attach(new TapClassFactory());
-        return factory.CopyTo(riid, ppv);
+
+    struct DeviceAlias {
+        std::wstring match;
+        std::wstring displayName;
+    };
+    std::mutex g_aliasesMutex;
+    std::vector<DeviceAlias> g_cachedAliases;
+
+    void ReloadDeviceAliasesCache() {
+        std::vector<DeviceAlias> fresh;
+        for (int i = 0;; ++i) {
+            PCWSTR rawMatch = Wh_GetStringSetting(L"deviceAliases[%d].match", i);
+            PCWSTR rawDisplay = Wh_GetStringSetting(L"deviceAliases[%d].displayName", i);
+            std::wstring match = rawMatch ? TrimWide(rawMatch) : L"";
+            std::wstring display = rawDisplay ? TrimWide(rawDisplay) : L"";
+            if (rawMatch) Wh_FreeStringSetting(rawMatch);
+            if (rawDisplay) Wh_FreeStringSetting(rawDisplay);
+
+            if (match.empty() && display.empty()) {
+                PCWSTR probeMatch = Wh_GetStringSetting(L"deviceAliases[%d].match", i + 1);
+                PCWSTR probeDisplay = Wh_GetStringSetting(L"deviceAliases[%d].displayName", i + 1);
+                bool hasNext = (probeMatch && *probeMatch) || (probeDisplay && *probeDisplay);
+                if (probeMatch) Wh_FreeStringSetting(probeMatch);
+                if (probeDisplay) Wh_FreeStringSetting(probeDisplay);
+                if (!hasNext) {
+                    break;
+                }
+                continue;
+            }
+
+            if (!match.empty() && !display.empty()) {
+                fresh.push_back({std::move(match), std::move(display)});
+            }
+        }
+
+        std::lock_guard<std::mutex> lock(g_aliasesMutex);
+        g_cachedAliases = std::move(fresh);
     }
-    return CLASS_E_CLASSNOTAVAILABLE;
-}
-#pragma clang diagnostic pop
 
-
-namespace {
     std::wstring ReadDeviceFriendlyName(IMMDevice* device) {
         if (!device) {
             return L"Audio Output";
@@ -739,12 +635,22 @@ namespace {
         PropVariantClear(&varName);
         store->Release();
 
+        {
+            std::lock_guard<std::mutex> lock(g_aliasesMutex);
+            for (const auto& alias : g_cachedAliases) {
+                if (ContainsIgnoreCase(result.c_str(), alias.match.c_str())) {
+                    return alias.displayName;
+                }
+            }
+        }
+
         size_t parenPos = result.find(L" (");
         if (parenPos != std::wstring::npos && parenPos > 0) {
             result.resize(parenPos);
         }
         return result;
     }
+
 
     class DeviceWatcher final : public IMMNotificationClient {
     public:
@@ -825,13 +731,46 @@ namespace {
         LONG m_ref = 1;
         IMMDeviceEnumerator* m_enum = nullptr;
     };
-    using InitXamlDiagExFn = HRESULT(WINAPI*)(
-        LPCWSTR endPointName,
-        DWORD pid,
-        LPCWSTR wszDllXamlDiagnostics,
-        LPCWSTR wszTAPDllName,
-        CLSID tapClsid,
-        LPCWSTR wszInitializationData);
+
+    using Slider_OnApplyTemplate_t = HRESULT(WINAPI*)(void* pThis);
+    Slider_OnApplyTemplate_t Slider_OnApplyTemplate_Orig = nullptr;
+
+    HRESULT WINAPI Slider_OnApplyTemplate_Hook(void* pThis) {
+        HRESULT hr = Slider_OnApplyTemplate_Orig(pThis);
+        if (SUCCEEDED(hr) && pThis && g_showDeviceLabel.load() && !g_stopping.load()) {
+            try {
+                ComPtr<IInspectable> insp;
+                if (SUCCEEDED(reinterpret_cast<IUnknown*>(pThis)->QueryInterface(
+                        IID_PPV_ARGS(&insp))) &&
+                    insp) {
+                    winrt::Windows::Foundation::IInspectable obj;
+                    winrt::attach_abi(obj, insp.Detach());
+                    if (auto fe = obj.try_as<wux::FrameworkElement>()) {
+                        if (_wcsicmp(fe.Name().c_str(), L"volumeSlider") == 0) {
+                            if (auto dispatcher = fe.Dispatcher()) {
+                                {
+                                    std::lock_guard<std::mutex> lock(g_labelMutex);
+                                    g_labelDispatcher = dispatcher;
+                                }
+                                dispatcher.RunAsync(
+                                    winrt::Windows::UI::Core::CoreDispatcherPriority::Low,
+                                    [fe]() {
+                                        if (!g_stopping.load()) {
+                                            AttachLabelToNativeOsd(fe);
+                                        }
+                                    });
+                            }
+                        }
+                    }
+                }
+            } catch (...) {}
+        }
+        return hr;
+    }
+
+
+
+
 
     void TapWorkerMain() {
         HRESULT hrCom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -839,66 +778,51 @@ namespace {
         auto* watcher = new DeviceWatcher();
         watcher->Start();
 
-        wchar_t dllPath[MAX_PATH]{};
-        HMODULE selfMod = nullptr;
-        if (GetModuleHandleExW(
-                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                    GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                reinterpret_cast<LPCWSTR>(&TapWorkerMain),
-                &selfMod) &&
-            selfMod) {
-            GetModuleFileNameW(selfMod, dllPath, MAX_PATH);
+        HMODULE xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
+        for (int i = 0; i < 40 && !xamlMod && !g_stopping.load(); ++i) {
+            Sleep(250);
+            xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
         }
 
-        if (g_showDeviceLabel.load()) {
-            HMODULE xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-            for (int i = 0; i < 40 && !xamlMod && !g_stopping.load(); ++i) {
-                Sleep(250);
-                xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-            }
-
-            for (int attempt = 0;
-                 attempt < 10 && !g_stopping.load() && !g_xamlDiag;
-                 ++attempt) {
-                xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-                if (xamlMod && dllPath[0] != L'\0') {
-                    auto initDiag = reinterpret_cast<InitXamlDiagExFn>(
-                        GetProcAddress(xamlMod, "InitializeXamlDiagnosticsEx"));
-                    if (initDiag) {
-                        HRESULT hr = initDiag(
-                            L"VisualDiagConnection1",
-                            GetCurrentProcessId(),
-                            nullptr,
-                            dllPath,
-                            kClsidXamlTap,
-                            nullptr);
-                        if (SUCCEEDED(hr)) {
-                            break;
-                        }
-                    }
-                }
-                Sleep(500);
+        if (xamlMod && !g_stopping.load()) {
+            WindhawkUtils::SYMBOL_HOOK hooks[] = {
+                {
+                    {
+                        LR"(public: virtual long __cdecl DirectUI::Slider::OnApplyTemplate(void))",
+                        LR"(protected: virtual long __cdecl DirectUI::Slider::OnApplyTemplate(void))",
+                    },
+                    &Slider_OnApplyTemplate_Orig,
+                    Slider_OnApplyTemplate_Hook,
+                    false,
+                },
+            };
+            if (WindhawkUtils::HookSymbols(xamlMod, hooks, ARRAYSIZE(hooks))) {
+                Wh_ApplyHookOperations();
+            } else {
+                Wh_Log(L"HookSymbols failed for Slider::OnApplyTemplate");
             }
         }
+
+
+
 
         while (!g_stopping.load()) {
             if (g_deviceRefreshNeeded.exchange(false)) {
                 watcher->RefreshDefaultDevice();
             }
-            Sleep(100);
+            Sleep(150);
         }
 
         watcher->Stop();
         watcher->Release();
 
         RemoveInjectedLabel(true);
-        g_treeService.Reset();
-        g_xamlDiag.Reset();
 
         if (SUCCEEDED(hrCom)) {
             CoUninitialize();
         }
     }
+
 
     HRESULT ShowNativeVolumeFlyout() {
         ComPtr<IServiceProvider> shell;
@@ -963,7 +887,7 @@ namespace {
             float current = 0.0f;
             hr = endpointVolume->GetMasterVolumeLevelScalar(&current);
             if (SUCCEEDED(hr)) {
-                float next = current + static_cast<float>(deltaPercent) / 100.0f;
+                float next = std::round((current * 100.0f) + static_cast<float>(deltaPercent)) / 100.0f;
                 if (next < 0.0f) next = 0.0f;
                 if (next > 1.0f) next = 1.0f;
                 endpointVolume->SetMasterVolumeLevelScalar(next, nullptr);
@@ -1175,15 +1099,6 @@ namespace {
     };
 
     Hotkey g_nextHk, g_prevHk, g_volUpHk, g_volDownHk, g_volMuteHk;
-    HHOOK g_kbHook = nullptr;
-    HHOOK g_mouseHook = nullptr;
-    std::atomic<DWORD> g_hotkeyThreadId{0};
-    std::atomic<DWORD> g_actionThreadId{0};
-    std::atomic<UINT> g_heldMouseVolVk{0};
-    HANDLE g_hotkeyThreadReady = nullptr;
-    HANDLE g_actionThreadReady = nullptr;
-    [[clang::no_destroy]] std::optional<std::thread> g_hotkeyThread;
-    [[clang::no_destroy]] std::optional<std::thread> g_actionThread;
 
     Hotkey ReadHotkey(LPCWSTR name) {
         Hotkey hk;
@@ -1192,7 +1107,7 @@ namespace {
             Wh_FreeStringSetting(raw);
             if (!spec.empty()) {
                 ParseHotkey(spec, hk.mods, hk.vk);
-                if (hk.vk == VK_LBUTTON && hk.mods == 0) {
+                if ((hk.vk == VK_LBUTTON || hk.vk == VK_RBUTTON) && hk.mods == 0) {
                     hk = {};
                 }
             }
@@ -1373,6 +1288,17 @@ namespace {
 
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             if (msg.message == WM_HOTKEY) {
+                if (msg.wParam == kVolumeUpHotkeyId ||
+                    msg.wParam == kVolumeDownHotkeyId) {
+                    MSG dup{};
+                    while (PeekMessageW(&dup, nullptr, WM_HOTKEY, WM_HOTKEY, PM_REMOVE)) {
+                        if (dup.wParam != msg.wParam) {
+                            PostThreadMessageW(GetCurrentThreadId(), WM_HOTKEY, dup.wParam, dup.lParam);
+                            break;
+                        }
+                    }
+                }
+
                 if (msg.wParam == kCycleNextHotkeyId) {
                     CycleOutputDevice(+1);
                 } else if (msg.wParam == kCyclePrevHotkeyId) {
@@ -1386,6 +1312,7 @@ namespace {
                 }
             }
         }
+
 
         g_actionThreadId = 0;
         if (SUCCEEDED(hrCom)) {
@@ -1496,10 +1423,11 @@ BOOL Wh_ModInit() {
     g_deviceRefreshNeeded = true;
     LoadSettings();
     ReloadDeviceFiltersCache();
+    ReloadDeviceAliasesCache();
 
     g_actionThreadReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_hotkeyThreadReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-
+    
     g_tapThread.emplace(TapWorkerMain);
     g_actionThread.emplace(ActionWorkerMain);
     g_hotkeyThread.emplace(HotkeyWorkerMain);
@@ -1544,6 +1472,9 @@ void Wh_ModUninit() {
 void Wh_ModSettingsChanged() {
     LoadSettings();
     ReloadDeviceFiltersCache();
+    ReloadDeviceAliasesCache();
+    g_deviceRefreshNeeded = true;
+
     if (DWORD tid = g_hotkeyThreadId.load()) {
         PostThreadMessageW(tid, kMsgReloadHotkey, 0, 0);
     }
