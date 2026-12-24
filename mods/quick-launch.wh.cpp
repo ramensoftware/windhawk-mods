@@ -105,7 +105,8 @@ The defaults match Windows 98 and XP. Changing a color, the weight, italic or
 the button widths no longer looks like them.
 
 - **Icon size**: 16 pixels by default, the small icons of Windows 98 and XP;
-  their large icons were 32.
+  their large icons were 32. It sets the icons on the bar; the chevron menu
+  keeps the small icons of Windows.
 
   ![Large icons, 32 pixels](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/14-large-icons.png)
 - **Item names › Show** shows each item's name next to its icon. As in Windows
@@ -202,7 +203,8 @@ taskbar. Here, they are for looks only.
 - IconSize: 16
   $name: Icon size
   $description: >-
-    In pixels. Windows 98/XP: 16 (small) or 32 (large).
+    The icons on the bar, not those of the chevron menu. In pixels. Windows
+    98/XP: 16 (small) or 32 (large).
 - BackgroundColor: ""
   $name: Background color
   $description: >-
