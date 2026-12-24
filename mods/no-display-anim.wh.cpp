@@ -53,7 +53,6 @@ BOOL Wh_ModInit() {
         {
             {
                 LR"(public: static long __cdecl CDisplayModeChangeHelper::CreateDisplayAnimatedVisual(enum DisplayModeChangeResult,class CDisplayAnimatedVisual * *))",
-                LR"(public: static long __cdecl CDisplayModeChangeHelper::CreateDisplayAnimatedVisual(enum DisplayModeChangeResult,class CDisplayAnimatedVisual * __ptr64 * __ptr64))",
             },
             &CreateDisplayAnimatedVisual_Original,
             CreateDisplayAnimatedVisual_Hook,
