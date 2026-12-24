@@ -22,6 +22,10 @@
 An iOS / Android style control center and notification panel for Windows, drawn
 as see-through liquid glass.
 
+Unlike the control center inside mac-island-dock, or the radio flyout of
+wireless-quick-settings, this is a standalone full-screen overlay: nothing is on
+screen until you open it, and it has its own tile grid and tile groups.
+
 ## Features
 * **Open:** swipe down with two fingers on the touchpad, scroll at the top edge
 of the screen, or double-click the empty desktop.
@@ -160,6 +164,8 @@ buffer into the Explorer process.
 // clang-format on
 
 // clang-format off
+#include <winsock2.h>
+#include <ws2ipdef.h>
 #include <windows.h>
 #include <commctrl.h>
 #include <devicetopology.h>
@@ -169,6 +175,7 @@ buffer into the Explorer process.
 #include <mmdeviceapi.h>
 #include <physicalmonitorenumerationapi.h>
 #include <propidl.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -192,6 +199,7 @@ buffer into the Explorer process.
 #include <winrt/Windows.Storage.Streams.h>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <cmath>
@@ -203,6 +211,7 @@ buffer into the Explorer process.
 using std::max;
 using std::min;
 #include <gdiplus.h>
+#include <windhawk_utils.h>
 using namespace Gdiplus;
 // clang-format on
 
@@ -227,14 +236,29 @@ static std::atomic<bool> h_tpSwipe{true}, h_tpInvert{false}, h_dtap{true};
 // values of the settings page, to detect which one the user changed
 static int g_setTint = -1, g_setBlur = -1;
 // stored values are per Windows user (mod storage is machine-wide)
+static std::wstring UserSid() {
+    std::wstring sid;
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return sid;
+    alignas(TOKEN_USER) BYTE buf[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD len = 0;
+    LPWSTR text = nullptr;
+    if (GetTokenInformation(token, TokenUser, buf, sizeof buf, &len) &&
+        ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf)->User.Sid,
+                               &text)) {
+        sid = text;
+        LocalFree(text);
+    }
+    CloseHandle(token);
+    return sid;
+}
 static std::wstring UKey(const wchar_t* name) {
-    wchar_t user[257] = {};
-    DWORD n = 257;
-    GetUserNameW(user, &n);
-    return std::wstring(name) + L"_" + user;
+    static const std::wstring sid = UserSid();
+    return std::wstring(name) + L"_" + sid;
 }
 static int UGet(const wchar_t* name, int def) {
-    return Wh_GetIntValue(UKey(name).c_str(), Wh_GetIntValue(name, def));
+    return Wh_GetIntValue(UKey(name).c_str(), def);
 }
 static void USet(const wchar_t* name, int v) {
     Wh_SetIntValue(UKey(name).c_str(), v);
@@ -255,18 +279,17 @@ static void LoadSettings() {
     S.noCapture = Wh_GetIntSetting(L"hideFromScreenshots") != 0;
     S.hideToast = Wh_GetIntSetting(L"hideDefaultNotifications") != 0;
     S.hideCC = Wh_GetIntSetting(L"hideDefaultControlCenter") != 0;
-    PCWSTR d = Wh_GetStringSetting(L"scrollDirection");
+    auto dirSetting = WindhawkUtils::StringSetting::make(L"scrollDirection");
+    PCWSTR d = dirSetting.get();
     S.dir = !wcscmp(d, L"down") ? 1 : !wcscmp(d, L"up") ? 2 : 0;
-    Wh_FreeStringSetting(d);
-    PCWSTR op = Wh_GetStringSetting(L"openPanel");
+    auto openSetting = WindhawkUtils::StringSetting::make(L"openPanel");
+    PCWSTR op = openSetting.get();
     S.openMode = !wcscmp(op, L"rightControl")  ? 1
                  : !wcscmp(op, L"leftControl") ? 2
                                                        : 0;
-    Wh_FreeStringSetting(op);
     S.tpSwipe = Wh_GetIntSetting(L"touchpadSwipe") != 0;
-    PCWSTR tz = Wh_GetStringSetting(L"touchpadZone");
-    S.tpZone = !wcscmp(tz, L"anywhere") ? 1 : 0;
-    Wh_FreeStringSetting(tz);
+    auto zoneSetting = WindhawkUtils::StringSetting::make(L"touchpadZone");
+    S.tpZone = !wcscmp(zoneSetting.get(), L"anywhere") ? 1 : 0;
     S.tpInvert = Wh_GetIntSetting(L"touchpadInvert") != 0;
     S.netSpeed = Wh_GetIntSetting(L"showNetworkSpeed") != 0;
     g_setTint = S.tint;
@@ -635,23 +658,12 @@ static void ParseLayout(const wchar_t* s) {
             i++;
     }
 }
-static void SaveLayout();
-// "layout4": the key was bumped so that the new default order applies once
 static void LoadLayout() {
     wchar_t buf[4096] = {};
     Wh_GetStringValue(UKey(L"layout4").c_str(), buf, 4095);
-    if (!buf[0])  // layout saved by an earlier build
-        Wh_GetStringValue(L"layout4", buf, 4095);
     ParseLayout(buf[0] ? buf : DEFAULT_LAYOUT);
     if (g_items.empty())
         ParseLayout(DEFAULT_LAYOUT);
-    if (!UGet(L"esAdded", 0)) {  // show the tile once in an existing layout
-        if (!OnPanel(L"power")) {
-            g_items.push_back(Item{L"power", 1, 1});
-            SaveLayout();
-        }
-        USet(L"esAdded", 1);
-    }
 }
 static void SaveLayout() {
     std::wstring s;
@@ -738,7 +750,7 @@ static Bitmap*
     g_mediaGrad;  // cached gradient of the album art for the Now Playing tile
 static int g_mgW, g_mgH, g_mgVer;
 
-static HWND g_hwnd;
+static std::atomic<HWND> g_hwnd;
 static HANDLE g_thread;
 static HHOOK g_hook;
 static HWINEVENTHOOK g_evh[3];
@@ -1103,7 +1115,7 @@ static void StopWorker() {
     g_jobs.clear();
     ReleaseSRWLockExclusive(&g_jobLock);
     WakeAllConditionVariable(&g_jobCv);
-    WaitForSingleObject(g_worker, 2000);
+    WaitForSingleObject(g_worker, INFINITE);
     CloseHandle(g_worker);
     g_worker = nullptr;
 }
@@ -1332,13 +1344,6 @@ static const GUID P_BRIGHTNESS = {0xaded5e82, 0xb909, 0x4619,
 static const GUID P_ADAPT = {0xfbd9aa66, 0x9553, 0x4097,
     {0xba, 0x44, 0xed, 0x6e, 0x9d, 0x65, 0xea, 0xb8}};
 
-static const GUID P_ESAVER = {0xde830923, 0xa562, 0x41af,
-    {0xa0, 0x86, 0xe3, 0xa2, 0xc6, 0xba, 0xd2, 0xda}};
-static const GUID P_ESLEVEL = {0xe69653ca, 0xcf7f, 0x4f05,
-    {0xaa, 0x73, 0xcb, 0x83, 0x3f, 0xa9, 0x0a, 0xd4}};
-static const GUID* SubGroup(const GUID& setting) {
-    return setting == P_ESLEVEL ? &P_ESAVER : &P_VIDEO;
-}
 static bool ActiveScheme(GUID* g) {
     GUID* p = nullptr;
     if (PowerGetActiveScheme(nullptr, &p) != ERROR_SUCCESS || !p)
@@ -1401,9 +1406,9 @@ static void BackupVideo(const GUID& scheme, const GUID& setting) {
     if (SGet(pair))
         return;
     DWORD ac = 0, dc = 0;
-    if (PowerReadACValueIndex(nullptr, &scheme, SubGroup(setting), &setting,
+    if (PowerReadACValueIndex(nullptr, &scheme, &P_VIDEO, &setting,
                               &ac) != ERROR_SUCCESS ||
-        PowerReadDCValueIndex(nullptr, &scheme, SubGroup(setting), &setting,
+        PowerReadDCValueIndex(nullptr, &scheme, &P_VIDEO, &setting,
                               &dc) !=
             ERROR_SUCCESS)
         return;
@@ -1481,9 +1486,9 @@ static void RestoreOriginals() {
             SUCCEEDED(CLSIDFromString(pair.substr(0, 38).c_str(), &scheme)) &&
             SUCCEEDED(CLSIDFromString(pair.substr(38).c_str(), &setting)) &&
             SGet(pair)) {
-            PowerWriteACValueIndex(nullptr, &scheme, SubGroup(setting), &setting,
+            PowerWriteACValueIndex(nullptr, &scheme, &P_VIDEO, &setting,
                                    SGet(pair + L"_ac"));
-            PowerWriteDCValueIndex(nullptr, &scheme, SubGroup(setting), &setting,
+            PowerWriteDCValueIndex(nullptr, &scheme, &P_VIDEO, &setting,
                                    SGet(pair + L"_dc"));
             if (ActiveScheme(&active) && active == scheme)
                 PowerSetActiveScheme(nullptr, &scheme);
@@ -1504,8 +1509,7 @@ static void WriteVideoSetting(const GUID& setting, DWORD v) {
     PowerWriteDCValueIndex(nullptr, &s, &P_VIDEO, &setting, v);
     PowerSetActiveScheme(nullptr, &s);
 }
-// Energy saver has no switch API: "turn on at 100% battery" turns it on right
-// away while on battery, 0% (never) turns it off
+// Energy saver has no switch API: write its WNF override state
 static void SetEnergySaver(bool on) {
     Post([on] {
         int was = ReadEnergySaver();
@@ -1846,7 +1850,9 @@ struct IRadioMgr : public IUnknown {
 // param: -1 query only, 0 airplane off, 1 airplane on
 static void StartAirplane(int set) {
     Job(J_AIRPLANE, [set] {
-        std::wstring out = L"AP=FAIL";
+        std::wstring out = set < 0 ? L"AP=UNKNOWN"
+                           : set   ? L"AP=FAIL1"
+                                   : L"AP=FAIL0";
         IRadioMgr* rm = nullptr;
         if (SUCCEEDED(CoCreateInstance(C_RadioMgr, nullptr, CLSCTX_ALL,
                                        I_RadioMgr, (void**)&rm)) &&
@@ -2145,46 +2151,36 @@ static void UpdateNet() {
         g_netType = 0;
         return;
     }
-    MIB_IFROW row = {};
-    row.dwIndex = idx;
-    if (GetIfEntry(&row) != NO_ERROR)
+    MIB_IF_ROW2 row = {};
+    row.InterfaceIndex = idx;
+    if (GetIfEntry2(&row) != NO_ERROR)
         return;
     ULONGLONG now = GetTickCount64();
     if (idx == g_pIdx && g_pTick && now > g_pTick) {
         double dt = (now - g_pTick) / 1000.0;
-        g_rx = (DWORD)(row.dwInOctets - (DWORD)g_pIn) /
-               dt;  // 32-bit counters, wrap-safe
-        g_tx = (DWORD)(row.dwOutOctets - (DWORD)g_pOut) / dt;
+        g_rx = row.InOctets >= g_pIn ? (row.InOctets - g_pIn) / dt : 0;
+        g_tx = row.OutOctets >= g_pOut ? (row.OutOctets - g_pOut) / dt : 0;
     } else
         g_rx = g_tx = 0;
     g_pIdx = idx;
-    g_pIn = row.dwInOctets;
-    g_pOut = row.dwOutOctets;
+    g_pIn = row.InOctets;
+    g_pOut = row.OutOctets;
     g_pTick = now;
-    g_netType = row.dwType;
-    if (row.dwType == 71) {
+    g_netType = row.Type;
+    if (row.Type == 71) {
         std::wstring nm = WifiName();
         g_netLabel = nm.empty() ? L"Wi-Fi" : L"Wi-Fi \u2014 " + nm;
-    } else if (row.dwType == 6) {
+    } else if (row.Type == 6) {
         wchar_t t[64];
-        double sp = row.dwSpeed;
+        double sp = static_cast<double>(row.TransmitLinkSpeed);
         if (sp >= 1e9)
             swprintf(t, 64, L"Ethernet \u2014 %.0f Gbps", sp / 1e9);
         else
             swprintf(t, 64, L"Ethernet \u2014 %.0f Mbps", sp / 1e6);
         g_netLabel = t;
     } else {
-        wchar_t d[MAXLEN_PHYSADDR + 1] = {};
-        MultiByteToWideChar(CP_ACP, 0, (const char*)row.bDescr, -1, d,
-                            MAXLEN_PHYSADDR);
-        g_netLabel = d[0] ? d : L"Network";
+        g_netLabel = row.Description[0] ? row.Description : L"Network";
     }
-}
-
-// re-read the screen brightness (the power mode or the monitor can change it on
-// its own)
-static void RefreshBrightness() {
-    QueryBrightness();
 }
 
 // ---- apps running without a visible window (outside the Windows folder)
@@ -2491,9 +2487,6 @@ static unsigned FileHash(const std::wstring& path) {
     CloseHandle(f);
     return total ? (h | 1u) : 0;
 }
-static IStream* MakeMemStream(const BYTE* data, UINT sz) {
-    return SHCreateMemStream(data, sz);
-}
 // Fallback decoder: the Windows Imaging Component. GDI+ only knows BMP / GIF /
 // JPEG / PNG / TIFF, but players (browsers, YouTube Music, ...) sometimes
 // publish their cover as WebP or another newer format. WIC decodes whatever
@@ -2593,7 +2586,7 @@ static Bitmap* LoadImageCopy(const std::wstring& path) {
     if (!ok)
         return nullptr;
     Bitmap* out = nullptr;
-    if (IStream* st = MakeMemStream(data.data(), sz)) {
+    if (IStream* st = SHCreateMemStream(data.data(), sz)) {
         Bitmap* tmp = Bitmap::FromStream(st);
         if (tmp && tmp->GetLastStatus() == Ok && tmp->GetWidth() > 0 &&
             tmp->GetHeight() > 0) {
@@ -2827,11 +2820,10 @@ static void OnJobDone(int kind, const std::wstring& out) {
                 ShowUsageMenu(out);
             break;
         case J_AIRPLANE:
-            if (out == L"AP=FAIL") {
-                SetRadio(L"All",
-                         !St(L"airplane"));  // radio manager unavailable:
-                                             // switch every radio
-            } else {
+            if (out == L"AP=FAIL0" || out == L"AP=FAIL1") {
+                // radio manager unavailable: airplane on = every radio off
+                SetRadio(L"All", out == L"AP=FAIL0");
+            } else if (out == L"AP=0" || out == L"AP=1") {
                 g_state[L"airplane"] = out == L"AP=1";
                 QueryRadios();
                 if (g_hwnd)
@@ -3008,17 +3000,11 @@ static LRESULT CALLBACK FlashProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 static void ShowFlashWindow() {
     if (g_flash)
         return;
-    WNDCLASSW wc = {};
-    wc.lpfnWndProc = FlashProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"WHCC_Flash";
-    wc.hbrBackground = (HBRUSH)GetStockObject(WHITE_BRUSH);
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    RegisterClassW(&wc);  // fails harmlessly when it is already registered
     g_flash = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP,
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"WHCC_Flash", L"", WS_POPUP,
         g_mon.left, g_mon.top, g_mon.right - g_mon.left,
-        g_mon.bottom - g_mon.top, nullptr, nullptr, wc.hInstance, nullptr);
+        g_mon.bottom - g_mon.top, nullptr, nullptr, GetModuleHandleW(nullptr),
+        nullptr);
     if (!g_flash) {
         g_torch = false;
         g_state[L"flashlight"] = 0;
@@ -7041,11 +7027,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             int blur = std::clamp(Wh_GetIntSetting(L"blurStrength"), 0, 10);
             if (tint != g_setTint) {
                 Wh_DeleteValue(UKey(L"uiTint").c_str());
-                Wh_DeleteValue(L"uiTint");
             }
             if (blur != g_setBlur) {
                 Wh_DeleteValue(UKey(L"uiBlur").c_str());
-                Wh_DeleteValue(L"uiBlur");
             }
             LoadSettings();
             RestoreOffScreen(!S.hideToast, !S.hideCC);
@@ -7249,7 +7233,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 if (g_visible && !g_swActive)
                     Render();
             } else if (w == T_BR) {
-                RefreshBrightness();
+                QueryBrightness();  // it can change on its own
                 if (--g_brTries <= 0)
                     KillTimer(h, T_BR);
                 if (g_visible && !g_swActive)
@@ -8083,6 +8067,13 @@ static DWORD WINAPI UIThread(LPVOID) {
     wc.lpszClassName = L"WHCC_TopEdge";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
+    WNDCLASSW flash = {};
+    flash.lpfnWndProc = FlashProc;
+    flash.hInstance = wc.hInstance;
+    flash.lpszClassName = L"WHCC_Flash";
+    flash.hbrBackground = (HBRUSH)GetStockObject(WHITE_BRUSH);
+    flash.hCursor = wc.hCursor;
+    RegisterClassW(&flash);
     g_hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
                              wc.lpszClassName, L"Windows Control Center",
                              WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
@@ -8157,10 +8148,12 @@ void WhTool_ModUninit() {
         }
         if (g_hwnd) {
             // the default handler destroys the window on its own thread
-            SendMessageTimeoutW(g_hwnd, WM_CLOSE, 0, 0, SMTO_ABORTIFHUNG, 2000,
-                                nullptr);
+            PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
+        } else {
+            // no window was created: end the message loop directly
+            PostThreadMessageW(GetThreadId(g_thread), WM_QUIT, 0, 0);
         }
-        WaitForSingleObject(g_thread, 4000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
     }
     RestoreOriginals();
