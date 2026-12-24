@@ -2,7 +2,7 @@
 // @id              tgisland-dynamic-island
 // @name            Dynamic Island for Windows 10 & 11 (TGIsland)
 // @description     TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.
-// @version         1.6.6
+// @version         1.6.9
 // @author          Tejash
 // @github          https://github.com/Tejash2649
 // @include         windhawk.exe
@@ -3405,10 +3405,48 @@ void AdjustScreenBrightness(int deltaPercent) {
                     }
                 }
             } else {
-                g_pendingBrightnessDelta.exchange(0);
+                int delta = g_pendingBrightnessDelta.exchange(0);
+                if (delta != 0) {
+                    static std::atomic<int> s_softBrightness{100};
+                    int next = ClampInt(s_softBrightness.load() + delta, 30, 150);
+                    s_softBrightness.store(next);
+                    const float gain = static_cast<float>(next) / 100.0f;
+                    WORD ramp[3][256];
+                    for (int i = 0; i < 256; ++i) {
+                        const float v = std::clamp((i / 255.0f) * gain, 0.0f, 1.0f);
+                        const WORD w = static_cast<WORD>(v * 65535.0f);
+                        ramp[0][i] = w;
+                        ramp[1][i] = w;
+                        ramp[2][i] = w;
+                    }
+                    HDC hdc = GetDC(nullptr);
+                    if (hdc) {
+                        SetDeviceGammaRamp(hdc, ramp);
+                        ReleaseDC(nullptr, hdc);
+                    }
+                }
             }
         } else {
-            g_pendingBrightnessDelta.exchange(0);
+            int delta = g_pendingBrightnessDelta.exchange(0);
+            if (delta != 0) {
+                static std::atomic<int> s_softBrightnessFallback{100};
+                int next = ClampInt(s_softBrightnessFallback.load() + delta, 30, 150);
+                s_softBrightnessFallback.store(next);
+                const float gain = static_cast<float>(next) / 100.0f;
+                WORD ramp[3][256];
+                for (int i = 0; i < 256; ++i) {
+                    const float v = std::clamp((i / 255.0f) * gain, 0.0f, 1.0f);
+                    const WORD w = static_cast<WORD>(v * 65535.0f);
+                    ramp[0][i] = w;
+                    ramp[1][i] = w;
+                    ramp[2][i] = w;
+                }
+                HDC hdc = GetDC(nullptr);
+                if (hdc) {
+                    SetDeviceGammaRamp(hdc, ramp);
+                    ReleaseDC(nullptr, hdc);
+                }
+            }
         }
 
         if (SUCCEEDED(hrCo)) {
@@ -6835,12 +6873,12 @@ class Renderer {
                 shiftX = 16.0f;
             }
 
-            // 1. Time on the left (measured so clock and stopwatch never collide or clip)
-            const float timeMeasured = MeasureTextWidth(timeBuf, smallTextFormat_.Get(), 54.0f);
-            const float timeWidth = std::clamp(timeMeasured + 6.0f, 52.0f, 84.0f);
-            D2D1_RECT_F timeRect = D2D1::RectF(rect.left + 14.0f, cy - 9.0f, rect.left + 14.0f + timeWidth, cy + 9.0f);
+            // 1. Time on the left (uses timeFormat_ & full pill height to match Idle clock size/alignment)
+            const float timeMeasured = MeasureTextWidth(timeBuf, timeFormat_.Get(), 54.0f);
+            const float timeWidth = std::clamp(timeMeasured + 8.0f, 56.0f, 88.0f);
+            D2D1_RECT_F timeRect = D2D1::RectF(rect.left + 14.0f, rect.top, rect.left + 14.0f + timeWidth, rect.bottom);
             textBrush_->SetOpacity(0.96f);
-            DrawEllipsisText(timeBuf, timeRect, smallTextFormat_.Get(), textBrush_.Get());
+            DrawEllipsisText(timeBuf, timeRect, timeFormat_.Get(), textBrush_.Get());
             textBrush_->SetOpacity(1.0f);
 
             // Stopwatch / multi-user timers between clock and media information.
@@ -6939,9 +6977,20 @@ class Renderer {
         }
 
         ComPtr<ID2D1SolidColorBrush> bg;
-        target_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, primary ? (isPressed ? 0.16f : 0.080f) : (isPressed ? 0.10f : 0.040f)), &bg);
+        target_->CreateSolidColorBrush(
+            D2D1::ColorF(1, 1, 1, primary ? (isPressed ? 0.24f : 0.16f) : (isPressed ? 0.16f : 0.09f)), &bg);
         target_->FillEllipse(D2D1::Ellipse(center, radius, radius), bg.Get());
-        accentBrush_->SetOpacity(primary ? (isPressed ? 1.0f : 0.88f) : (isPressed ? 0.80f : 0.62f));
+        ComPtr<ID2D1SolidColorBrush> ring;
+        target_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, primary ? 0.22f : 0.12f), &ring);
+        if (ring) {
+            target_->DrawEllipse(D2D1::Ellipse(center, radius, radius), ring.Get(), 1.0f);
+        }
+        // High-contrast crisp glyph so controls stay clearly visible on dark album art accents
+        ComPtr<ID2D1SolidColorBrush> iconBrush;
+        target_->CreateSolidColorBrush(
+            D2D1::ColorF(0.97f, 0.98f, 1.0f, primary ? (isPressed ? 1.0f : 0.96f) : (isPressed ? 0.95f : 0.86f)),
+            &iconBrush);
+        ID2D1SolidColorBrush* glyph = iconBrush ? iconBrush.Get() : accentBrush_.Get();
 
         if (kind == 1) {  // pause
             const float h = radius * 0.72f;
@@ -6949,12 +6998,12 @@ class Renderer {
                                              D2D1::RectF(center.x - 4.0f, center.y - h * 0.5f,
                                                          center.x - 1.5f, center.y + h * 0.5f),
                                              1.0f, 1.0f),
-                                         accentBrush_.Get());
+                                         glyph);
             target_->FillRoundedRectangle(D2D1::RoundedRect(
                                              D2D1::RectF(center.x + 1.5f, center.y - h * 0.5f,
                                                          center.x + 4.0f, center.y + h * 0.5f),
                                              1.0f, 1.0f),
-                                         accentBrush_.Get());
+                                         glyph);
         } else {
             const float dir = kind == 0 ? -1.0f : 1.0f;
             const float tri = radius * (primary ? 0.70f : 0.62f);
@@ -6975,17 +7024,15 @@ class Renderer {
             sink->AddLine(p3);
             sink->EndFigure(D2D1_FIGURE_END_CLOSED);
             sink->Close();
-            target_->FillGeometry(geom.Get(), accentBrush_.Get());
+            target_->FillGeometry(geom.Get(), glyph);
 
             if (kind == 0 || kind == 3) {
                 const float x = cx + dir * radius * 0.55f;
                 target_->DrawLine(D2D1::Point2F(x, center.y - radius * 0.45f),
                                   D2D1::Point2F(x, center.y + radius * 0.45f),
-                                  accentBrush_.Get(), 1.5f);
+                                  glyph, 1.6f);
             }
         }
-
-        accentBrush_->SetOpacity(1.0f);
     }
 
     void DrawAlbumArt(const MediaSnapshot& media, D2D1_RECT_F rect, double now, float radius = 9.0f, bool drawBadge = true) {
