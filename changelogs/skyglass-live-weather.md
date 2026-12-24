@@ -1,3 +1,17 @@
+## 1.2.0 ([Dec 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/bf8273712a81084398f409d4b06d64123e6f1b7f/mods/skyglass-live-weather.wh.cpp))
+
+* New: volumetric clouds. They grow, tear and drift with the real wind, and follow the low, middle and high cloud layers of the forecast.
+* New: gusty wind, lightning bolts, snow that piles up, better fog and northern lights, sunbeams and distant rain.
+* New: drag along the graph under the hours to play the day forward. Tap a day of the week to see its hours.
+* New: the forecast says in how many minutes rain or snow starts or stops.
+* New: weather on the lock screen instead of the Windows widgets. Off by default. Thanks to Reizaru404 for pointing out that it is possible.
+* New: weather on the taskbars of all monitors. Off by default: it is new and has been tested little. Requested by hoangqt6c.
+* New: Hungarian. Requested by Ladis92.
+* Touchpad scrolling: support for touchpads that report one finger at a time, and a mouse wheel no longer turns it off.
+* Smoother motion on the taskbar: leaves, clouds, rain and snow no longer jerk.
+* The moon no longer turns over at midnight.
+* Labels are centered; the bright spot under the mouse in the forecast is gone.
+
 ## 1.1.3 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/03f5e2d6478be672699780a1966540b60beda2c3/mods/skyglass-live-weather.wh.cpp))
 
 * Fixed the mod being enabled but invisible on some newer Windows builds. Thanks to Ladis92 for finding the cause.

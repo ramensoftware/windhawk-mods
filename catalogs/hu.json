@@ -19198,7 +19198,7 @@
         "ratingUsers": 42,
         "reviews": 3,
         "trendingSorting": 6.586388499233379,
-        "updated": 1797764531000,
+        "updated": 1798128138000,
         "users": 405
       },
       "metadata": {
@@ -19207,14 +19207,19 @@
         ],
         "author": "EvZem",
         "compilerOptions": "-ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof -lhid",
-        "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
+        "description": "A tálca a kinti égbolttá változik: nappal és éjszaka, eső, hó és vihar, kattintásra pedig előrejelzés",
         "github": "https://github.com/EvZem1",
         "include": [
-          "explorer.exe"
+          "explorer.exe",
+          "LockApp.exe"
         ],
         "license": "MIT",
-        "name": "Skyglass — Live Weather Taskbar",
-        "version": "1.1.3"
+        "name": "Skyglass — élő időjárás a tálcán",
+        "version": "1.2.0"
+      },
+      "metadataEnglish": {
+        "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
+        "name": "Skyglass — Live Weather Taskbar"
       }
     },
     "sleep-countdown-reset": {
@@ -28942,7 +28947,7 @@
         "rating": 9,
         "ratingBreakdown": [672, 490, 678, 1555, 17675],
         "ratingUsers": 21070,
-        "reviews": 3,
+        "reviews": 4,
         "trendingSorting": -1.3589894670657523,
         "updated": 1794909835000,
         "users": 1205721
@@ -29893,12 +29898,12 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796752955000,
+        "updated": 1798128132000,
         "users": 17
       },
       "metadata": {
         "author": "Haddy18",
-        "compilerOptions": "-lgdi32 -luser32",
+        "compilerOptions": "-lgdi32 -luser32 -ldwmapi",
         "description": "Drag a window onto a zone of a configurable layout and it snaps there, FancyZones style.",
         "github": "https://github.com/Haddy18",
         "include": [
@@ -29906,7 +29911,7 @@
         ],
         "license": "MIT",
         "name": "Zone Snap",
-        "version": "0.1.0"
+        "version": "0.1.2"
       }
     },
     "zoneshift": {

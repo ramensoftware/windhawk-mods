@@ -2,12 +2,52 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-24T14:03:36.000Z</updated>
+    <updated>2026-12-24T16:02:18.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.2.0]]></title>
+        <id>https://windhawk.net/mods/skyglass-live-weather#bf8273712a81084398f409d4b06d64123e6f1b7f</id>
+        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
+        <updated>2026-12-24T16:02:18.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New: volumetric clouds. They grow, tear and drift with the real wind, and follow the low, middle and high cloud layers of the forecast.</li>
+<li>New: gusty wind, lightning bolts, snow that piles up, better fog and northern lights, sunbeams and distant rain.</li>
+<li>New: drag along the graph under the hours to play the day forward. Tap a day of the week to see its hours.</li>
+<li>New: the forecast says in how many minutes rain or snow starts or stops.</li>
+<li>New: weather on the lock screen instead of the Windows widgets. Off by default. Thanks to Reizaru404 for pointing out that it is possible.</li>
+<li>New: weather on the taskbars of all monitors. Off by default: it is new and has been tested little. Requested by hoangqt6c.</li>
+<li>New: Hungarian. Requested by Ladis92.</li>
+<li>Touchpad scrolling: support for touchpads that report one finger at a time, and a mouse wheel no longer turns it off.</li>
+<li>Smoother motion on the taskbar: leaves, clouds, rain and snow no longer jerk.</li>
+<li>The moon no longer turns over at midnight.</li>
+<li>Labels are centered; the bright spot under the mouse in the forecast is gone.</li>
+</ul>
+]]></content>
+        <author>
+            <name>EvZem</name>
+            <uri>https://github.com/EvZem1</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Zone Snap 0.1.2]]></title>
+        <id>https://windhawk.net/mods/zone-snap#3a2bf9d88a8403085613c22873eca2cbbf23d981</id>
+        <link href="https://windhawk.net/mods/zone-snap"/>
+        <updated>2026-12-24T16:02:12.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Align the visible window frame with the zone edges, removing the invisible-border padding around snapped windows.</li>
+<li>Fix dragging File Explorer windows not showing the zones or snapping.</li>
+<li>Reset the overlay and event hook after a display change, so the mod keeps working after a resolution or DPI change.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Haddy18</name>
+            <uri>https://github.com/Haddy18</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Floating Taskbar 2.2.2]]></title>
         <id>https://windhawk.net/mods/floating-taskbar#91c4955075753f2e2020f8d9928b10ffb0f38ed6</id>
@@ -705,119 +745,6 @@ When nothing is see-through, because Transparency or Windows' Transparency effec
         <author>
             <name>stephenrblake</name>
             <uri>https://github.com/stephenrblake</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Icon Pop-Up Animation 1.0.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-icon-pop-up-animation#8a359a18dcb6702a254507ae6578650bb6be1301</id>
-        <link href="https://windhawk.net/mods/taskbar-icon-pop-up-animation"/>
-        <updated>2026-12-23T12:02:05.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Icon Pop-Up Animation</h1>
-<p>Hover over an app to lift its icon beyond the taskbar edge. Nearby icons
-follow the pointer in a smooth wave. The taskbar keeps its normal height,
-and notification badges and running indicators move with their buttons.</p>
-<p><img src="https://raw.githubusercontent.com/VibeHurt/windhawk-mods/overhang-media/preview.gif" alt="Taskbar Icon Pop-Up Animation in action"></p>
-<h2>Why a separate mod?</h2>
-<p>Taskbar Dock Animation and Taskbar Dock Animation Plus scale buttons inside
-the taskbar, where the edge can clip them. This mod uses a separate
-click-through window and live composition surfaces. It manages the window,
-tracks button positions and restores the native visuals when the wave ends.
-Each horizontal taskbar has its own animation window and display scale.
-Keeping it separate lets users keep the standard taskbar
-height and choose motion without magnification or include the system tray.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Maximum scale</strong> controls how far icons move and how large they get.
-Turn off <strong>Enlarge icons</strong> for motion at the original size.</li>
-<li><strong>Effect radius</strong> controls how far the wave spreads to either side.</li>
-<li><strong>Animate system buttons</strong> includes Start, Search, Task View and Widgets.
-Enable <strong>Animate the system tray</strong> as well for the clock, language
-selector and quick settings. Show desktop stays in place.</li>
-</ul>
-<h2>Compatibility</h2>
-<p>Designed for horizontal taskbars at the top or bottom of each
-screen on Windows 11 x64. Disable other taskbar dock animations before use.
-Large scale values can soften icons or cause neighboring buttons to overlap.</p>
-<p>Vibe-coded by <a href="https://github.com/VibeHurt">VibeHurt</a> with OpenAI Codex.</p>
-<h2>Credits</h2>
-<ul>
-<li>Ph0en1x-dev created the original <a href="https://windhawk.net/mods/taskbar-dock-animation">Taskbar Dock Animation</a>.</li>
-<li>incconutwo created the <a href="https://github.com/ramensoftware/windhawk-mods/blob/d8457487c989d6e919c16c2248291af2ae3aa338/mods/taskbar-dock-animation-plus.wh.cpp">Taskbar Dock Animation Plus</a> fork.</li>
-</ul>
-]]></content>
-        <author>
-            <name>VibeHurt</name>
-            <uri>https://github.com/VibeHurt</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Power Menu 1.0]]></title>
-        <id>https://windhawk.net/mods/desktop-power-menu#4a8de4360e31cad5065e7b8793a91dd47005f9cd</id>
-        <link href="https://windhawk.net/mods/desktop-power-menu"/>
-        <updated>2026-12-23T11:04:48.000Z</updated>
-        <content type="html"><![CDATA[<h1>Desktop Power Menu</h1>
-<p><strong>Hold the middle mouse button on the desktop</strong> and a full-screen power menu
-opens: clock, your own picture and animated buttons to lock, sign out, sleep,
-restart or shut down.</p>
-<p><img src="https://raw.githubusercontent.com/JotaVPS/desktop-power-menu/main/radial-small.png" alt="Radial">
-<em>Radial</em></p>
-<p><img src="https://raw.githubusercontent.com/JotaVPS/desktop-power-menu/main/fan-small.png" alt="Fan">
-<em>Fan</em></p>
-<p><img src="https://raw.githubusercontent.com/JotaVPS/desktop-power-menu/main/pills-small.png" alt="Pills">
-<em>Pills</em></p>
-<h2>How to use it</h2>
-<table>
-<thead>
-<tr>
-<th>Action</th>
-<th>Result</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Hold the wheel on an empty spot of the desktop</td>
-<td>Opens the menu</td>
-</tr>
-<tr>
-<td>Let go of the wheel, then click an option</td>
-<td>Runs it</td>
-</tr>
-<tr>
-<td>Drag to an option and let go (only with <em>Release to select</em>)</td>
-<td>Runs it</td>
-</tr>
-<tr>
-<td><code>Esc</code>, right click or click outside</td>
-<td>Closes</td>
-</tr>
-</tbody>
-</table>
-<p>Restart and shut down ask for a second click (you can turn this off).</p>
-<h2>Make it yours</h2>
-<ul>
-<li><strong>Three layouts:</strong> radial, fan from the bottom, or a row of pills.</li>
-<li><strong>Sizes and placement:</strong> buttons, picture, spacing, text, rotation and offset.</li>
-<li><strong>Colors:</strong> follows your Windows accent color, or set every color yourself.</li>
-<li><strong>Pictures:</strong> center picture (circle, rounded or square), background image,
-frosted or dimmed desktop, and your own icon for each option.</li>
-<li><strong>Clock:</strong> six positions, custom time and date formats.</li>
-<li><strong>Texts:</strong> automatic in English, Spanish, Portuguese, French, German and
-Italian. Rename any option and write your own phrases.</li>
-<li><strong>Options:</strong> reorder, hide or add hibernate.</li>
-</ul>
-<h2>Lightweight</h2>
-<p>While closed it only watches for the middle button. Drawing libraries and
-memory are loaded when the menu opens and released when it closes.</p>
-<hr>
-<h2>En español</h2>
-<p><strong>Mantené apretada la ruedita sobre el escritorio</strong> y se abre el menú de
-energía. Soltá la ruedita y hacé clic en una opción.
-Todo se cambia en la pestaña <strong>Ajustes</strong>: forma, tamaños, colores, imágenes,
-reloj, textos e idioma.</p>
-]]></content>
-        <author>
-            <name>J.vps</name>
-            <uri>https://github.com/JotaVPS</uri>
         </author>
     </entry>
 </feed>

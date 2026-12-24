@@ -2235,12 +2235,12 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1797941512227,
+        "updated": 1798128449300,
         "users": 0
       },
       "metadata": {
         "author": "strikerRx",
-        "compilerOptions": "-ld2d1 -ldwrite -ldwmapi -lshell32 -lole32 -loleaut32 -lgdi32 -luser32 -lwindowscodecs -luuid -lruntimeobject -ladvapi32 -lwbemuuid -lwlanapi -ldxva2 -lpowrprof -lwinhttp",
+        "compilerOptions": "-ld2d1 -ldwrite -ldwmapi -lshell32 -lole32 -loleaut32 -lgdi32 -luser32 -lwindowscodecs -luuid -lruntimeobject -ladvapi32 -lwbemuuid -lwlanapi -ldxva2 -lpowrprof -lwinhttp -liphlpapi",
         "description": "Swap the Windows taskbar for a light, floating dock with your apps, music, quick controls and messages in one place.",
         "github": "https://github.com/JohnnyCSilva",
         "include": [
@@ -2248,12 +2248,12 @@
           "windhawk.exe"
         ],
         "name": "Lumen Dock",
-        "version": "0.0.1"
+        "version": "0.1.0"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9016",
       "source": {
-        "sha256": "acc6bd5041ba8c90e93d5cae339f7b3d9ee2c618a81d2d8ddf742c19c2b7ff3e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/92de770594f20be9e88e1d60206952a068054614/mods/lumen-dock.wh.cpp"
+        "sha256": "876a8cdaaf5512ddaae5d38629dcfe4c094611e0f1732ad7c6a5f4469aeb3c73",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8993e5bab39e0ef91bceb40ec9af256bf3de43da/mods/lumen-dock.wh.cpp"
       }
     },
     "mac-volume-brightness-pill": {
@@ -3246,6 +3246,37 @@
       "source": {
         "sha256": "8e04f829518b0820acfa1b364ad435fd4bd8e469446ea6c41923f78547351d74",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8982ad64c83d2e665f8b08e9d63c3534e87b7140/mods/smart-per-window-keyboard-layout.wh.cpp"
+      }
+    },
+    "snipping-tool-clipboard-fix": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798128449300,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798128449300,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "anis",
+        "description": "Stops Snipping Tool from freezing with the clipboard locked after a screenshot",
+        "github": "https://github.com/anis84dz",
+        "include": [
+          "SnippingTool.exe"
+        ],
+        "license": "MIT",
+        "name": "Snipping Tool clipboard fix",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9217",
+      "source": {
+        "sha256": "77df72fd037c657e9dec80322942f83129065704119ebf4e89e2fe6ea44327f9",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/215f63250b3d83607fc725f3633f5b4a2b449bf5/mods/snipping-tool-clipboard-fix.wh.cpp"
       }
     },
     "sonar-manager": {
@@ -4863,6 +4894,58 @@
       "source": {
         "sha256": "5b3b883ee574a56cdee611207b6eb1dcf8263ba759741aab0b347ff6335db0e5",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f1b10f7eca4ae5cc21dfb12ba776f692e5ecf242/mods/winnotch-11.wh.cpp"
+      }
+    },
+    "winxp-2000-theme-recreation": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798128449300,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798128449300,
+        "users": 0
+      },
+      "metadata": {
+        "author": "UrEgyptianAvgeek-YT",
+        "compilerOptions": "-luser32 -lgdi32 -ladvapi32 -lshell32",
+        "description": "Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.",
+        "exclude": [
+          "dwm.exe",
+          "csrss.exe",
+          "winlogon.exe",
+          "wininit.exe",
+          "services.exe",
+          "lsass.exe",
+          "svchost.exe",
+          "fontdrvhost.exe",
+          "sihost.exe",
+          "ctfmon.exe",
+          "taskhostw.exe",
+          "RuntimeBroker.exe",
+          "ApplicationFrameHost.exe",
+          "ShellExperienceHost.exe",
+          "StartMenuExperienceHost.exe",
+          "SearchApp.exe",
+          "SearchUI.exe",
+          "SystemSettings.exe",
+          "TextInputHost.exe",
+          "LockApp.exe",
+          "WerFault.exe"
+        ],
+        "github": "https://github.com/UrEgyptianAvgeek-YT",
+        "include": [
+          "*",
+          "windhawk.exe"
+        ],
+        "name": "Windows XP/2000 Theme Recreation",
+        "version": "1.6.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9209",
+      "source": {
+        "sha256": "1acd65055b947ac39359e341628ac9af4a5daafadaf238d57af1ce4c37fa9067",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8d98712d13d1c9e0f5fa112d2501a90dcb8ade97/mods/winxp-2000-theme-recreation.wh.cpp"
       }
     }
   }
