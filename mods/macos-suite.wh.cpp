@@ -55,7 +55,7 @@
 # macOS Suite
 
 The macOS look on Windows 11 in a single mod. Five features, each with its own
-switch in the first settings section. The settings text is in Spanish.
+switch in the first settings section.
 
 - **Menu bar**: a macOS-style bar on the main screen with an Apple-style menu and
   the active app's name, grouped notification-area icons, a media player, a
@@ -109,7 +109,7 @@ nothing is applied twice.
 
 ## Español
 
-El aspecto de macOS en Windows 11 en un solo mod, con cuatro funciones y un
+El aspecto de macOS en Windows 11 en un solo mod, con cinco funciones y un
 interruptor para cada una en la primera sección: **barra superior**, **Dock**,
 animación **Genie** al minimizar, restaurar, abrir y cerrar ventanas, y
 **Launchpad** en lugar del menú Inicio, con búsqueda de apps y archivos, y
@@ -137,79 +137,135 @@ work of:
 /*
 - general:
   - topbar: true
-    $name: "Barra superior estilo macOS"
-    $description: "Barra de menús arriba, como en macOS y MyDockFinder. Opciones en la sección 2."
+    $name: "macOS-style menu bar"
+    $name:es-ES: "Barra superior estilo macOS"
+    $description: "A menu bar at the top, as in macOS and MyDockFinder. Options in section 2."
+    $description:es-ES: "Barra de menús arriba, como en macOS y MyDockFinder. Opciones en la sección 2."
   - dock: true
-    $name: "Dock estilo macOS"
-    $description: "Convierte la barra de tareas en un Dock. Opciones en las secciones 3 a 7."
+    $name: "macOS-style Dock"
+    $name:es-ES: "Dock estilo macOS"
+    $description: "Turns the taskbar into a Dock. Options in sections 3 to 7."
+    $description:es-ES: "Convierte la barra de tareas en un Dock. Opciones en las secciones 3 a 7."
   - launchpad: true
-    $name: "Launchpad en lugar del menú Inicio"
-    $description: "Reemplaza Inicio por un Launchpad estilo macOS. Opciones en la sección 8."
+    $name: "Launchpad instead of the Start menu"
+    $name:es-ES: "Launchpad en lugar del menú Inicio"
+    $description: "Replaces Start with a macOS-style Launchpad. Options in section 8."
+    $description:es-ES: "Reemplaza Inicio por un Launchpad estilo macOS. Opciones en la sección 8."
   - notify: true
-    $name: "Notificaciones estilo Dynamic Island"
-    $description: "Los avisos de Windows salen en una isla arriba al centro, y el aviso de Windows se oculta. Opciones en la sección 10."
+    $name: "Dynamic Island-style notifications"
+    $name:es-ES: "Notificaciones estilo Dynamic Island"
+    $description: "Windows notifications appear in an island at the top center, and Windows' own banner is hidden. Options in section 10."
+    $description:es-ES: "Los avisos de Windows salen en una isla arriba al centro, y el aviso de Windows se oculta. Opciones en la sección 10."
   - minimize: true
-    $name: "Animación Genie al minimizar"
-    $description: "Animación de minimizar y restaurar estilo macOS. Opciones en la sección 9."
-  $name: "1 · Activar o desactivar"
+    $name: "Genie animation when minimizing"
+    $name:es-ES: "Animación Genie al minimizar"
+    $description: "macOS-style minimize and restore animation. Options in section 9."
+    $description:es-ES: "Animación de minimizar y restaurar estilo macOS. Opciones en la sección 9."
+  $name: "1 · Turn on or off"
+  $name:es-ES: "1 · Activar o desactivar"
 - topbar:
   - height: 24
-    $name: "Alto (20-48 px)"
+    $name: "Height (20-48 px)"
+    $name:es-ES: "Alto (20-48 px)"
   - style: clear
-    $name: "Fondo de la barra"
+    $name: "Bar background"
+    $name:es-ES: "Fondo de la barra"
     $options:
+    - clear: "Transparent (macOS Tahoe)"
+    - glass: "Translucent strip"
+    $options:es-ES:
     - clear: Transparente (macOS Tahoe)
     - glass: Franja translúcida
   - opacity: 35
-    $name: "Intensidad del fondo (0-100)"
+    $name: "Background strength (0-100)"
+    $name:es-ES: "Intensidad del fondo (0-100)"
   - theme: auto
     $name: "Color"
+    $name:es-ES: "Color"
     $options:
+    - auto: "Follow Windows"
+    - dark: "Dark"
+    - light: "Light"
+    $options:es-ES:
     - auto: Seguir a Windows
     - dark: Oscuro
     - light: Claro
   - adaptive: true
-    $name: "Tomar el color de la ventana maximizada"
-    $description: "La barra se pinta del color de la parte de arriba de la ventana, como MyDockFinder."
+    $name: "Take the color of the maximized window"
+    $name:es-ES: "Tomar el color de la ventana maximizada"
+    $description: "The bar takes the color of the top of the window, like MyDockFinder."
+    $description:es-ES: "La barra se pinta del color de la parte de arriba de la ventana, como MyDockFinder."
   - appName: true
-    $name: "Mostrar el nombre de la app activa"
+    $name: "Show the active app's name"
+    $name:es-ES: "Mostrar el nombre de la app activa"
   - logo: ""
-    $name: "Imagen del logo (PNG)"
-    $description: "Ruta completa de la imagen para el menú de la izquierda. Vacío: la manzana de MyDockFinder si está instalado; si no, un logo de cuadros."
+    $name: "Logo image (PNG)"
+    $name:es-ES: "Imagen del logo (PNG)"
+    $description: "Full path of the image for the menu on the left. Empty: MyDockFinder's apple if it is installed; otherwise a logo of squares."
+    $description:es-ES: "Ruta completa de la imagen para el menú de la izquierda. Vacío: la manzana de MyDockFinder si está instalado; si no, un logo de cuadros."
   - dateFormat: "ddd d MMM"
-    $name: "Formato de fecha"
+    $name: "Date format"
+    $name:es-ES: "Formato de fecha"
   - timeFormat: "h:mm tt"
-    $name: "Formato de hora"
-    $description: "h:mm tt da 12:30 p. m.; HH:mm da 24 horas."
+    $name: "Time format"
+    $name:es-ES: "Formato de hora"
+    $description: "h:mm tt gives 12:30 PM; HH:mm gives 24-hour time."
+    $description:es-ES: "h:mm tt da 12:30 p. m.; HH:mm da 24 horas."
   - animations: true
-    $name: "Animaciones"
+    $name: "Animations"
+    $name:es-ES: "Animaciones"
   - trayInBar: 0
-    $name: "Iconos de notificación sueltos en la barra (0-30)"
-    $description: "0 los agrupa todos en su sección, con el botón de expulsar, como MyDockFinder."
+    $name: "Notification icons shown directly in the bar (0-30)"
+    $name:es-ES: "Iconos de notificación sueltos en la barra (0-30)"
+    $description: "0 groups them all in their own section, with the eject button, like MyDockFinder."
+    $description:es-ES: "0 los agrupa todos en su sección, con el botón de expulsar, como MyDockFinder."
   - trayHide: ""
-    $name: "Iconos de notificación a ocultar"
-    $description: "Programas separados por comas, p. ej. Steam.exe, PowerToys.exe"
+    $name: "Notification icons to hide"
+    $name:es-ES: "Iconos de notificación a ocultar"
+    $description: "Programs separated by commas, e.g. Steam.exe, PowerToys.exe"
+    $description:es-ES: "Programas separados por comas, p. ej. Steam.exe, PowerToys.exe"
   - hideWindowsTray: true
-    $name: "Ocultar la bandeja y el reloj de Windows"
-    $description: "Con el Dock activado, quita los iconos de abajo a la derecha, que ya están en esta barra."
+    $name: "Hide Windows' tray and clock"
+    $name:es-ES: "Ocultar la bandeja y el reloj de Windows"
+    $description: "With the Dock on, removes the icons at the bottom right, which are already in this bar."
+    $description:es-ES: "Con el Dock activado, quita los iconos de abajo a la derecha, que ya están en esta barra."
   - fitWindows: true
-    $name: "Ajustar las ventanas que quedan debajo de la barra"
-    $description: "Al abrirse: si la ventana no cabe entre la barra y el Dock, se maximiza (como Zoom); si cabe, solo baja hasta quedar visible."
+    $name: "Adjust windows that end up under the bar"
+    $name:es-ES: "Ajustar las ventanas que quedan debajo de la barra"
+    $description: "On opening: a window that doesn't fit between the bar and the Dock is maximized (like Zoom); one that fits is only moved down into view."
+    $description:es-ES: "Al abrirse: si la ventana no cabe entre la barra y el Dock, se maximiza (como Zoom); si cabe, solo baja hasta quedar visible."
   - fullscreenReveal: false
-    $name: "Mostrar la barra en pantalla completa"
-    $description: "Sobre una app en pantalla completa, aparece al dejar el ratón en el borde superior, como en macOS."
+    $name: "Show the bar in full screen"
+    $name:es-ES: "Mostrar la barra en pantalla completa"
+    $description: "Over a full screen app, it appears when the pointer rests at the top edge, as in macOS."
+    $description:es-ES: "Sobre una app en pantalla completa, aparece al dejar el ratón en el borde superior, como en macOS."
   - fullscreenDock: false
-    $name: "Mostrar también el Dock en pantalla completa (experimental)"
-    $description: "Al dejar el ratón en el borde inferior. Necesita la barra superior activada. No funciona en juegos de pantalla completa exclusiva."
-  $name: "2 · Barra superior"
+    $name: "Also show the Dock in full screen (experimental)"
+    $name:es-ES: "Mostrar también el Dock en pantalla completa (experimental)"
+    $description: "When the pointer rests at the bottom edge. Needs the menu bar on. Doesn't work in exclusive full screen games."
+    $description:es-ES: "Al dejar el ratón en el borde inferior. Necesita la barra superior activada. No funciona en juegos de pantalla completa exclusiva."
+  $name: "2 · Menu bar"
+  $name:es-ES: "2 · Barra superior"
 - dock:
   - size: 45
-    $name: Tamaño (0-100)
-    $description: "Tamaño base de los iconos y la barra Dock."
+    $name: "Size (0-100)"
+    $name:es-ES: Tamaño (0-100)
+    $description: "Base size of the icons and the Dock."
+    $description:es-ES: "Tamaño base de los iconos y la barra Dock."
   - color: glass
-    $name: Estilo de Color y Cristal
-    $description: "Tonalidad y material de cristal del Dock."
+    $name: "Color and glass style"
+    $name:es-ES: Estilo de Color y Cristal
+    $description: "Tone and glass material of the Dock."
+    $description:es-ES: "Tonalidad y material de cristal del Dock."
     $options:
+    - auto: "Follow the Windows theme (Auto)"
+    - dark: "Classic dark (Dark Glass)"
+    - light: "Classic light (Light Glass)"
+    - oled: "OLED midnight (pure black)"
+    - sonoma: "Sonoma / Sequoia (warm macOS amber)"
+    - custom: "Custom color (Hex / RGBA)"
+    - glass: "Clear glass (almost colorless, with a light edge)"
+    $options:es-ES:
     - auto: Seguir tema de Windows (Auto)
     - dark: Modo Oscuro Clásico (Dark Glass)
     - light: Modo Claro Clásico (Light Glass)
@@ -218,167 +274,291 @@ work of:
     - custom: Color Personalizado (Hex / RGBA)
     - glass: Cristal transparente (casi sin color, con filo de luz)
   - customColor: "#000000"
-    $name: Color Personalizado del Dock (Hex)
-    $description: "Código de color hexadecimal (ej. #202025, #1E1E2E, #181825) cuando se selecciona Color Personalizado."
+    $name: "Custom Dock color (Hex)"
+    $name:es-ES: Color Personalizado del Dock (Hex)
+    $description: "Hexadecimal color code (e.g. #202025, #1E1E2E, #181825) used when Custom color is selected."
+    $description:es-ES: "Código de color hexadecimal (ej. #202025, #1E1E2E, #181825) cuando se selecciona Color Personalizado."
   - fullWidth: false
-    $name: Dock Ancho Completo (100% Width)
-    $description: "Extiende el Dock horizontalmente cubriendo todo el ancho de la pantalla de extremo a extremo."
+    $name: "Full width Dock"
+    $name:es-ES: Dock Ancho Completo (100% Width)
+    $description: "Stretches the Dock across the whole width of the screen."
+    $description:es-ES: "Extiende el Dock horizontalmente cubriendo todo el ancho de la pantalla de extremo a extremo."
   - cornerRadius: 20
-    $name: Radio de Esquinas del Dock (0-50 px)
-    $description: "Curvatura de las esquinas redondeadas del Dock."
+    $name: "Dock corner radius (0-50 px)"
+    $name:es-ES: Radio de Esquinas del Dock (0-50 px)
+    $description: "Curvature of the Dock's rounded corners."
+    $description:es-ES: "Curvatura de las esquinas redondeadas del Dock."
   - sidePadding: 10
-    $name: Relleno Lateral / Padding del Dock (0-40 px)
-    $description: "Espacio entre los extremos del Dock y el primer y último icono. 0 los deja casi pegados al borde."
+    $name: "Dock side padding (0-40 px)"
+    $name:es-ES: Relleno Lateral / Padding del Dock (0-40 px)
+    $description: "Space between the ends of the Dock and the first and last icons. 0 leaves them almost at the edge."
+    $description:es-ES: "Espacio entre los extremos del Dock y el primer y último icono. 0 los deja casi pegados al borde."
   - tint: 20
-    $name: Opacidad de Tinte (0-100)
-    $description: "Nivel de tinte sobre el cristal."
+    $name: "Tint opacity (0-100)"
+    $name:es-ES: Opacidad de Tinte (0-100)
+    $description: "Amount of tint over the glass."
+    $description:es-ES: "Nivel de tinte sobre el cristal."
   - blur: 20
-    $name: Desenfoque / Blur (0-100)
-    $description: "Intensidad del desenfoque traslúcido tras el Dock."
-  $name: "3 · Dock — Apariencia"
+    $name: "Blur (0-100)"
+    $name:es-ES: Desenfoque / Blur (0-100)
+    $description: "Strength of the blur behind the Dock."
+    $description:es-ES: "Intensidad del desenfoque traslúcido tras el Dock."
+  $name: "3 · Dock — Appearance"
+  $name:es-ES: "3 · Dock — Apariencia"
 - magnification:
   - amount: 70
-    $name: Magnificación (0-100)
-    $description: "Cuánto crecen los iconos al pasar el cursor."
+    $name: "Magnification (0-100)"
+    $name:es-ES: Magnificación (0-100)
+    $description: "How much the icons grow under the pointer."
+    $description:es-ES: "Cuánto crecen los iconos al pasar el cursor."
   - range: 50
-    $name: Rango de Magnificación (0-100)
-    $description: "Radio de influencia del cursor sobre los iconos vecinos."
+    $name: "Magnification range (0-100)"
+    $name:es-ES: Rango de Magnificación (0-100)
+    $description: "How far the pointer affects the neighboring icons."
+    $description:es-ES: "Radio de influencia del cursor sobre los iconos vecinos."
   - smoothing: 90
-    $name: Suavizado (ms)
-    $description: "Duración de la transición de animación."
+    $name: "Smoothing (ms)"
+    $name:es-ES: Suavizado (ms)
+    $description: "Length of the animation's transition."
+    $description:es-ES: "Duración de la transición de animación."
   - overWindows: true
-    $name: "Iconos ampliados por encima de las ventanas"
-    $description: "Activado: las ventanas maximizadas llegan justo hasta el Dock y los iconos crecen sobre ellas. Desactivado: se reserva más espacio y las ventanas quedan más arriba."
-  $name: "4 · Dock — Magnificación"
+    $name: "Magnified icons over windows"
+    $name:es-ES: "Iconos ampliados por encima de las ventanas"
+    $description: "On: maximized windows reach right down to the Dock and the icons grow over them; for this, Windows' \"Automatically hide the taskbar\" is turned on while the Dock runs. Off: more space is reserved and windows end higher up."
+    $description:es-ES: "Activado: las ventanas maximizadas llegan justo hasta el Dock y los iconos crecen sobre ellas. Desactivado: se reserva más espacio y las ventanas quedan más arriba."
+  $name: "4 · Dock — Magnification"
+  $name:es-ES: "4 · Dock — Magnificación"
 - styleMac:
   - iconCard: adaptive
-    $name: "Fondo de los iconos"
-    $description: "Adaptable: como en el Launchpad, cada icono sin fondo recibe una tarjeta del color que le va; los que ya la tienen se llenan hasta el borde. Los iconos que elegiste a mano no se tocan."
+    $name: "Icon background"
+    $name:es-ES: "Fondo de los iconos"
+    $description: "Adaptive: as in the Launchpad, each icon without a background gets a card in a matching color; those that have one are filled to the edge. Icons you picked by hand are left alone."
+    $description:es-ES: "Adaptable: como en el Launchpad, cada icono sin fondo recibe una tarjeta del color que le va; los que ya la tienen se llenan hasta el borde. Los iconos que elegiste a mano no se tocan."
     $options:
+    - adaptive: "Adaptive (same as the Launchpad)"
+    - none: "Original (icon only)"
+    - macos_dark: "Dark graphite card"
+    - macos_glass: "Glass card"
+    - macos_light: "Light card"
+    $options:es-ES:
     - adaptive: "Adaptable (igual que el Launchpad)"
     - none: "Original (solo el icono)"
     - macos_dark: "Tarjeta grafito oscuro"
     - macos_glass: "Tarjeta de cristal"
     - macos_light: "Tarjeta clara"
   - iconMask: true
-    $name: "Esquinas redondeadas"
-    $description: "Recorta los iconos con las esquinas curvas de macOS. Recomendado con cualquier fondo."
+    $name: "Rounded corners"
+    $name:es-ES: "Esquinas redondeadas"
+    $description: "Clips the icons with macOS' curved corners. Recommended with any background."
+    $description:es-ES: "Recorta los iconos con las esquinas curvas de macOS. Recomendado con cualquier fondo."
   - maskRadius: 22
-    $name: "Curvatura de las esquinas (%)"
-    $description: "0 deja esquinas rectas; 22 es la de macOS."
+    $name: "Corner curvature (%)"
+    $name:es-ES: "Curvatura de las esquinas (%)"
+    $description: "0 leaves square corners; 22 is macOS' own."
+    $description:es-ES: "0 deja esquinas rectas; 22 es la de macOS."
   - dotIndicator: true
-    $name: Puntos Indicadores macOS (Apps Abiertas)
-    $description: "Sustituye la barra plana de Windows por puntos circulares blancos centrados bajo las apps en ejecución."
+    $name: "macOS indicator dots (open apps)"
+    $name:es-ES: Puntos Indicadores macOS (Apps Abiertas)
+    $description: "Replaces Windows' flat line with white dots centered under the running apps."
+    $description:es-ES: "Sustituye la barra plana de Windows por puntos circulares blancos centrados bajo las apps en ejecución."
   - indicatorStyle: dot
-    $name: Estilo de Indicadores (Apps Abiertas)
-    $description: "Forma visual del indicador bajo las aplicaciones abiertas."
+    $name: "Indicator style (open apps)"
+    $name:es-ES: Estilo de Indicadores (Apps Abiertas)
+    $description: "Shape of the indicator under the open apps."
+    $description:es-ES: "Forma visual del indicador bajo las aplicaciones abiertas."
     $options:
+    - dot: "Classic round dot (macOS)"
+    - pill: "Horizontal pill"
+    - line: "Subtle horizontal line"
+    - dash: "Minimal floating dash"
+    $options:es-ES:
     - dot: Punto clásico redondo (macOS)
     - pill: Pastilla / Cápsula horizontal
     - line: Línea horizontal sutil
     - dash: Guion flotante minimalista
   - specularEdge: false
-    $name: Bisel de Cristal Superior (Reflejo macOS)
-    $description: "Reflejo brillante pulido en el borde superior del Dock que resalta el efecto de vidrio."
-  $name: "5 · Dock — Iconos e indicadores"
+    $name: "Top glass bevel (macOS reflection)"
+    $name:es-ES: Bisel de Cristal Superior (Reflejo macOS)
+    $description: "A bright reflection on the Dock's top edge that brings out the glass effect."
+    $description:es-ES: "Reflejo brillante pulido en el borde superior del Dock que resalta el efecto de vidrio."
+  $name: "5 · Dock — Icons and indicators"
+  $name:es-ES: "5 · Dock — Iconos e indicadores"
 - items:
   - recycleBin: true
-    $name: Papelera de Reciclaje
-    $description: "Muestra la Papelera de Reciclaje al extremo derecho del dock tras un separador."
+    $name: "Recycle Bin"
+    $name:es-ES: Papelera de Reciclaje
+    $description: "Shows the Recycle Bin at the right end of the Dock, after a divider."
+    $description:es-ES: "Muestra la Papelera de Reciclaje al extremo derecho del dock tras un separador."
   - macIcons: false
-    $name: "Iconos de macOS en Inicio, Explorador y Papelera"
-    $description: "Activado: se descargan los iconos de Launchpad, Finder y la papelera desde repositorios públicos de GitHub (necesita internet). Desactivado: se usan los de Windows."
-  $name: "6 · Dock — Elementos"
+    $name: "macOS icons for Start, File Explorer and Recycle Bin"
+    $name:es-ES: "Iconos de macOS en Inicio, Explorador y Papelera"
+    $description: "On: the Launchpad, Finder and trash icons are downloaded from public GitHub repositories (needs internet). Off: Windows' own are used."
+    $description:es-ES: "Activado: se descargan los iconos de Launchpad, Finder y la papelera desde repositorios públicos de GitHub (necesita internet). Desactivado: se usan los de Windows."
+  $name: "6 · Dock — Items"
+  $name:es-ES: "6 · Dock — Elementos"
 - behavior:
   - alwaysOnTop: false
-    $name: "Dock flotante (ventanas maximizadas hasta el borde)"
-    $description: "Las ventanas maximizadas usan TODA la pantalla y el Dock queda encima, tapando su parte de abajo. Se ignora si activas auto-ocultar."
+    $name: "Floating Dock (maximized windows reach the edge)"
+    $name:es-ES: "Dock flotante (ventanas maximizadas hasta el borde)"
+    $description: "Maximized windows use the WHOLE screen and the Dock stays on top, covering their bottom. Ignored if auto-hide is on."
+    $description:es-ES: "Las ventanas maximizadas usan TODA la pantalla y el Dock queda encima, tapando su parte de abajo. Se ignora si activas auto-ocultar."
   - autoHide: false
-    $name: "Auto-ocultar el Dock"
-    $description: "El Dock solo se esconde cuando hay una ventana maximizada. En el escritorio se queda visible."
+    $name: "Auto-hide the Dock"
+    $name:es-ES: "Auto-ocultar el Dock"
+    $description: "The Dock only hides when there is a maximized window. On the desktop it stays visible."
+    $description:es-ES: "El Dock solo se esconde cuando hay una ventana maximizada. En el escritorio se queda visible."
   - ownPreview: true
-    $name: "Vista previa propia del Dock"
-    $description: "Sustituye la de Windows: justo encima del icono y con animación suave. Desactívala para volver a la de Windows."
+    $name: "The Dock's own window preview"
+    $name:es-ES: "Vista previa propia del Dock"
+    $description: "Replaces Windows' preview: right above the icon and with a smooth animation. Turn it off to go back to Windows' own."
+    $description:es-ES: "Sustituye la de Windows: justo encima del icono y con animación suave. Desactívala para volver a la de Windows."
   - showDelay: 50
-    $name: "Retraso al mostrar el Dock oculto (ms)"
-    $description: "Cuánto debe esperar el cursor en el borde inferior. De 0 a 1000."
-  $name: "7 · Dock — Comportamiento"
+    $name: "Delay before showing the hidden Dock (ms)"
+    $name:es-ES: "Retraso al mostrar el Dock oculto (ms)"
+    $description: "How long the pointer must wait at the bottom edge. From 0 to 1000."
+    $description:es-ES: "Cuánto debe esperar el cursor en el borde inferior. De 0 a 1000."
+  $name: "7 · Dock — Behavior"
+  $name:es-ES: "7 · Dock — Comportamiento"
 - launchpad:
   - winKey: true
-    $name: "Abrir con la tecla Windows"
+    $name: "Open with the Windows key"
+    $name:es-ES: "Abrir con la tecla Windows"
   - startButton: true
-    $name: "Abrir con el botón de Inicio"
+    $name: "Open with the Start button"
+    $name:es-ES: "Abrir con el botón de Inicio"
   - windowStyle: fullscreen
-    $name: "Estilo de ventana del Launchpad"
-    $description: "Pantalla completa tradicional o ventana flotante central con bordes redondeados tipo macOS"
+    $name: "Launchpad window style"
+    $name:es-ES: "Estilo de ventana del Launchpad"
+    $description: "Traditional full screen, or a centered floating window with macOS-style rounded corners"
+    $description:es-ES: "Pantalla completa tradicional o ventana flotante central con bordes redondeados tipo macOS"
     $options:
+    - fullscreen: "Full screen"
+    - floating: "Centered floating window (macOS modal)"
+    $options:es-ES:
     - fullscreen: "Pantalla completa (Fullscreen)"
     - floating: "Ventana flotante central (macOS Modal)"
   - springAnim: true
-    $name: "Animación elástica de apertura (Spring)"
-    $description: "Efecto de apertura con rebote natural característico de Apple"
+    $name: "Spring opening animation"
+    $name:es-ES: "Animación elástica de apertura (Spring)"
+    $description: "Opens with Apple's characteristic natural bounce"
+    $description:es-ES: "Efecto de apertura con rebote natural característico de Apple"
   - springSpeed: 150
-    $name: "Velocidad / Duración de apertura Spring (ms)"
-    $description: "Tiempo en milisegúndos de la animación de apertura (100 a 800 ms). Menor valor = más rápido."
+    $name: "Spring opening duration (ms)"
+    $name:es-ES: "Velocidad / Duración de apertura Spring (ms)"
+    $description: "Length of the opening animation in milliseconds (100 to 800). Lower is faster."
+    $description:es-ES: "Tiempo en milisegúndos de la animación de apertura (100 a 800 ms). Menor valor = más rápido."
   - blurMode: blur
-    $name: "Tipo de desenfoque"
+    $name: "Blur type"
+    $name:es-ES: "Tipo de desenfoque"
     $options:
+    - custom: "Adjustable (uses the strength and opacity below)"
+    - acrylic: "Acrylic (medium blur, lighter and with grain)"
+    - blur: "Light glass (little blur, what's behind shows through)"
+    - none: "No blur (only the color with its opacity)"
+    $options:es-ES:
     - custom: "Ajustable (usa la intensidad y la opacidad de abajo)"
     - acrylic: "Acrílico (desenfoque medio, más claro y con grano)"
     - blur: "Cristal ligero (poco desenfoque, se ve lo de atrás)"
     - none: "Sin desenfoque (solo el color con su opacidad)"
   - blurAmount: 10
-    $name: "Intensidad de desenfoque (0 a 100)"
+    $name: "Blur strength (0 to 100)"
+    $name:es-ES: "Intensidad de desenfoque (0 a 100)"
   - backgroundOpacity: 80
-    $name: "Opacidad del fondo (%)"
+    $name: "Background opacity (%)"
+    $name:es-ES: "Opacidad del fondo (%)"
   - tintColor: "#222222"
-    $name: "Color del fondo"
-    $description: "En hexadecimal, ej. #000000 o #1E1E2E"
+    $name: "Background color"
+    $name:es-ES: "Color del fondo"
+    $description: "In hexadecimal, e.g. #000000 or #1E1E2E"
+    $description:es-ES: "En hexadecimal, ej. #000000 o #1E1E2E"
   - gridIconSize: 80
-    $name: "Tamaño del icono (píxeles al 100%)"
+    $name: "Icon size (pixels at 100%)"
+    $name:es-ES: "Tamaño del icono (píxeles al 100%)"
   - gridColumns: 7
-    $name: "Columnas de la cuadrícula"
-    $description: "0 calcula automáticamente según la pantalla"
+    $name: "Grid columns"
+    $name:es-ES: "Columnas de la cuadrícula"
+    $description: "0 works it out from the screen"
+    $description:es-ES: "0 calcula automáticamente según la pantalla"
   - gridRows: 5
-    $name: "Filas de la cuadrícula"
-    $description: "0 calcula automáticamente según la pantalla. O fija 4 o 5 para forzar filas"
+    $name: "Grid rows"
+    $name:es-ES: "Filas de la cuadrícula"
+    $description: "0 works it out from the screen. Or set 4 or 5 to force the rows"
+    $description:es-ES: "0 calcula automáticamente según la pantalla. O fija 4 o 5 para forzar filas"
   - rowSpacing: 36
-    $name: "Separación vertical entre filas (px)"
-    $description: "Espaciado entre cada fila de aplicaciones"
+    $name: "Vertical space between rows (px)"
+    $name:es-ES: "Separación vertical entre filas (px)"
+    $description: "Space between each row of apps"
+    $description:es-ES: "Espaciado entre cada fila de aplicaciones"
   - showDots: true
-    $name: "Mostrar puntos de páginación"
-    $description: "Puntos estilo Apple en la parte inferior para saltar de página"
+    $name: "Show page dots"
+    $name:es-ES: "Mostrar puntos de páginación"
+    $description: "Apple-style dots at the bottom to jump between pages"
+    $description:es-ES: "Puntos estilo Apple en la parte inferior para saltar de página"
   - hideLabels: true
-    $name: "Ocultar nombres de aplicaciones"
-    $description: "Oculta el texto bajo los iconos y los centra verticalmente"
+    $name: "Hide app names"
+    $name:es-ES: "Ocultar nombres de aplicaciones"
+    $description: "Hides the text under the icons and centers them vertically"
+    $description:es-ES: "Oculta el texto bajo los iconos y los centra verticalmente"
   - iconStyle: adaptive
-    $name: "Estilo de icono (Máscara macOS)"
-    $description: "Aplica una tarjeta squircle uniforme como en macOS Launchpad"
+    $name: "Icon style (macOS mask)"
+    $name:es-ES: "Estilo de icono (Máscara macOS)"
+    $description: "Applies a uniform squircle card as in the macOS Launchpad"
+    $description:es-ES: "Aplica una tarjeta squircle uniforme como en macOS Launchpad"
     $options:
+    - adaptive: "Adaptive (the background comes from the icon itself)"
+    - none: "Original (no mask)"
+    - macos_glass: "macOS frosted glass"
+    - macos_dark: "macOS dark glass"
+    - macos_light: "macOS light card"
+    $options:es-ES:
     - adaptive: "Adaptable (el fondo sale del propio icono)"
     - none: "Original (sin máscara)"
     - macos_glass: "macOS Vidrio translúcido (Frosted Glass)"
     - macos_dark: "macOS Vidrio oscuro"
     - macos_light: "macOS Tarjeta clara"
   - iconMask: true
-    $name: "Máscara Squircle de macOS"
-    $description: "Aplica curvatura continua de Apple para redondear los iconos que no tienen borde o son cuadrados"
+    $name: "macOS squircle mask"
+    $name:es-ES: "Máscara Squircle de macOS"
+    $description: "Uses Apple's continuous curvature to round icons that have no border or are square"
+    $description:es-ES: "Aplica curvatura continua de Apple para redondear los iconos que no tienen borde o son cuadrados"
   - iconTileRadius: 22
-    $name: "Radio squircle macOS (%)"
-    $description: "Curvatura de la tarjeta estilo Apple"
+    $name: "macOS squircle radius (%)"
+    $name:es-ES: "Radio squircle macOS (%)"
+    $description: "Curvature of the Apple-style card"
+    $description:es-ES: "Curvatura de la tarjeta estilo Apple"
   - iconInset: 10
-    $name: "Margen interno de icono (%)"
-    $description: "Espacio de separación para alinear iconos cuando el efecto zoom esta desactivado"
+    $name: "Icon inner margin (%)"
+    $name:es-ES: "Margen interno de icono (%)"
+    $description: "Spacing used to align icons when the zoom effect is off"
+    $description:es-ES: "Espacio de separación para alinear iconos cuando el efecto zoom esta desactivado"
   - iconZoom: false
-    $name: "Iconos con Efecto Zoom (Abarcar Máscara)"
-    $description: "Agranda los iconos hasta abarcar la máscara squircle de borde a borde para un aspecto 100% uniforme identico a macOS Big Sur/Sonoma."
+    $name: "Zoomed icons (fill the mask)"
+    $name:es-ES: "Iconos con Efecto Zoom (Abarcar Máscara)"
+    $description: "Enlarges the icons until they fill the squircle mask from edge to edge, for a uniform look like macOS Big Sur/Sonoma."
+    $description:es-ES: "Agranda los iconos hasta abarcar la máscara squircle de borde a borde para un aspecto 100% uniforme identico a macOS Big Sur/Sonoma."
   - iconZoomAmount: 150
-    $name: "Porcentaje de Zoom de Icono (%)"
-    $description: "Porcentaje de escala para rellenar la máscara squircle (100% a 150%)."
+    $name: "Icon zoom (%)"
+    $name:es-ES: "Porcentaje de Zoom de Icono (%)"
+    $description: "Scale used to fill the squircle mask (100% to 150%)."
+    $description:es-ES: "Porcentaje de escala para rellenar la máscara squircle (100% a 150%)."
   - hoverAnim: magnify
-    $name: "Animación al pasar el cursor (Hover)"
-    $description: "Estilo de animación dinamica para los iconos al pasar el cursor por encima"
+    $name: "Hover animation"
+    $name:es-ES: "Animación al pasar el cursor (Hover)"
+    $description: "How the icons move under the pointer"
+    $description:es-ES: "Estilo de animación dinamica para los iconos al pasar el cursor por encima"
     $options:
+    - none: "None"
+    - zoom: "macOS Lift & Scale (soft lift and zoom)"
+    - magnify: "Dock magnifier (grows and pushes with the pointer)"
+    - bounce: "Bounce (jumps as when opening an app in macOS)"
+    - jelly: "Jelly (squashes and bounces)"
+    - swing: "Swing (sways like a pendulum)"
+    - lift: "Levitate (the icon floats and its shadow moves away)"
+    - parallax: "3D tilt (follows the pointer with a glint)"
+    - shine: "Shine (a glint crosses the icon)"
+    - wiggle: "Wiggle (shakes gently, as in iOS)"
+    - aura: "Aura (a breathing glow in the icon's color)"
+    $options:es-ES:
     - none: "Ninguna"
     - zoom: "macOS Lift & Scale (elevación y zoom suave)"
     - magnify: "Lupa Dock (crece y empuja según el cursor)"
@@ -391,78 +571,126 @@ work of:
     - wiggle: "Vibrar (se agita suavemente, como en iOS)"
     - aura: "Aura (un resplandor del color del icono que respira)"
   - hoverSpeed: 90
-    $name: "Velocidad de la animación Hover (%)"
-    $description: "Velocidad de transición al pasar y quitar el cursor de las apps (50% a 300%). Mayor valor = más rápido."
+    $name: "Hover animation speed (%)"
+    $name:es-ES: "Velocidad de la animación Hover (%)"
+    $description: "Speed of the transition when the pointer enters and leaves an app (50% to 300%). Higher is faster."
+    $description:es-ES: "Velocidad de transición al pasar y quitar el cursor de las apps (50% a 300%). Mayor valor = más rápido."
   - showTooltip: true
-    $name: "Mostrar Tooltip en hover"
-    $description: "Muestra una etiqueta flotante elegante con el nombre completo de la aplicacion al pasar el cursor"
+    $name: "Show a tooltip on hover"
+    $name:es-ES: "Mostrar Tooltip en hover"
+    $description: "Shows a floating label with the app's full name under the pointer"
+    $description:es-ES: "Muestra una etiqueta flotante elegante con el nombre completo de la aplicacion al pasar el cursor"
   - showTabs: true
-    $name: "Mostrar categorías (Apps / Juegos / Más usadas)"
-    $description: "Activa los botónes tipo cápsula para filtrar entre Apps, Juegos y Más usadas"
+    $name: "Show categories (Apps / Games / Most used)"
+    $name:es-ES: "Mostrar categorías (Apps / Juegos / Más usadas)"
+    $description: "Shows the pill buttons that filter by Apps, Games and Most used"
+    $description:es-ES: "Activa los botónes tipo cápsula para filtrar entre Apps, Juegos y Más usadas"
   - searchFilesInAll: true
-    $name: "Buscar también archivos en la pestaña Apps"
-    $description: "Al escribir en Apps, debajo de las apps aparecen los archivos que coinciden (Escritorio, Documentos, Descargas...), como en Spotlight."
+    $name: "Also search files in the Apps tab"
+    $name:es-ES: "Buscar también archivos en la pestaña Apps"
+    $description: "When you type in Apps, matching files (Desktop, Documents, Downloads...) appear below the apps, as in Spotlight."
+    $description:es-ES: "Al escribir en Apps, debajo de las apps aparecen los archivos que coinciden (Escritorio, Documentos, Descargas...), como en Spotlight."
   - hideDuplicates: true
-    $name: "Ocultar duplicados por nombre"
-    $description: "Si una app tiene el mismo nombre (ej. Bionic), se muestra solo una vez"
+    $name: "Hide duplicates by name"
+    $name:es-ES: "Ocultar duplicados por nombre"
+    $description: "Apps with the same name (e.g. Bionic) are shown only once"
+    $description:es-ES: "Si una app tiene el mismo nombre (ej. Bionic), se muestra solo una vez"
   - hideNoIcon: true
-    $name: "Ocultar apps sin icono"
-    $description: "Esconde los accesos que Windows muestra con la hoja en blanco (sin icono propio): documentación, enlaces y utilidades sueltas. Si le pusiste un icono propio, sí se muestra."
-  - hiddenApps: "Copias de seguridad, Desfragmentar, Diagnostico de memoria, Linux File, Database Compare, msoev.exe, Editor del Registro, Lupa, Configurar Java, Iniciador iSCSI, Informacion del sistema, Mapa de caracteres, Monitor de recursos, Monitor de rendimiento, Herramientas de Windows"
-    $name: "Apps o palabras a ocultar"
-    $description: "Nombres separados por comas que no quieras ver en el Launchpad"
+    $name: "Hide apps without an icon"
+    $name:es-ES: "Ocultar apps sin icono"
+    $description: "Hides the shortcuts Windows shows with a blank page (no icon of their own): documentation, links and loose utilities. One you gave an icon to is still shown."
+    $description:es-ES: "Esconde los accesos que Windows muestra con la hoja en blanco (sin icono propio): documentación, enlaces y utilidades sueltas. Si le pusiste un icono propio, sí se muestra."
+  - hiddenApps: ""
+    $name: "Apps or words to hide"
+    $name:es-ES: "Apps o palabras a ocultar"
+    $description: "Names separated by commas that you don't want to see in the Launchpad"
+    $description:es-ES: "Nombres separados por comas que no quieras ver en el Launchpad"
   - language: auto
-    $name: "Idioma de la interfaz"
-    $description: "Selecciona el idioma de los textos y botónes"
+    $name: "Launchpad language"
+    $name:es-ES: "Idioma de la interfaz"
+    $description: "Language of its texts and buttons"
+    $description:es-ES: "Selecciona el idioma de los textos y botónes"
     $options:
+    - auto: "Automatic (Windows language)"
+    - es: "Español"
+    - en: "English"
+    $options:es-ES:
     - auto: "Automático (Idioma de Windows)"
     - es: "Español"
     - en: "English"
   - spotlightShortcut: "Win+S"
-    $name: "Atajo o comando manual del botón Spotlight"
-    $description: "Escribe la combinación de teclas que ejecutará el botón Spotlight al hacer clic"
+    $name: "Shortcut for the Spotlight button"
+    $name:es-ES: "Atajo o comando manual del botón Spotlight"
+    $description: "The key combination that the Spotlight button presses when clicked"
+    $description:es-ES: "Escribe la combinación de teclas que ejecutará el botón Spotlight al hacer clic"
   - aiKey: ""
-    $name: "Clave de IA para buscar iconos (opcional)"
-    $description: "Clave gratuita de Google Gemini (aistudio.google.com) o de Groq (console.groq.com). Con ella, al buscar un icono se envía a la IA solo el nombre de la app para obtener su nombre en inglés. Se guarda sin cifrar en el registro de este equipo."
+    $name: "AI key to search for icons (optional)"
+    $name:es-ES: "Clave de IA para buscar iconos (opcional)"
+    $description: "Free key from Google Gemini (aistudio.google.com) or Groq (console.groq.com). With it, searching for an icon sends the AI only the app's name, to get its English name. It is stored unencrypted in this PC's registry."
+    $description:es-ES: "Clave gratuita de Google Gemini (aistudio.google.com) o de Groq (console.groq.com). Con ella, al buscar un icono se envía a la IA solo el nombre de la app para obtener su nombre en inglés. Se guarda sin cifrar en el registro de este equipo."
   - aiModel: ""
-    $name: "Modelo de IA (dejar vacío)"
-    $description: "Solo hace falta si el modelo por defecto deja de existir."
+    $name: "AI model (leave empty)"
+    $name:es-ES: "Modelo de IA (dejar vacío)"
+    $description: "Only needed if the default model no longer exists."
+    $description:es-ES: "Solo hace falta si el modelo por defecto deja de existir."
   $name: "8 · Launchpad"
+  $name:es-ES: "8 · Launchpad"
 - minimize:
   - speed_ms: 300
-    $name: "Duración de la animación (ms)"
-    $description: "Lo que dura el efecto al abrir, cerrar, minimizar y restaurar. Menos es más rápido; como en macOS, entre 220 y 320 se siente bien."
+    $name: "Animation duration (ms)"
+    $name:es-ES: "Duración de la animación (ms)"
+    $description: "How long the effect lasts when opening, closing, minimizing and restoring. Lower is faster; between 220 and 320 feels like macOS."
+    $description:es-ES: "Lo que dura el efecto al abrir, cerrar, minimizar y restaurar. Menos es más rápido; como en macOS, entre 220 y 320 se siente bien."
   - open_animation: true
-    $name: "Animar al restaurar"
+    $name: "Animate when restoring"
+    $name:es-ES: "Animar al restaurar"
   - launch_animation: true
-    $name: "Animar al abrir aplicaciones (experimental)"
+    $name: "Animate when opening apps (experimental)"
+    $name:es-ES: "Animar al abrir aplicaciones (experimental)"
   - close_animation: true
-    $name: "Animar al cerrar ventanas (experimental)"
+    $name: "Animate when closing windows (experimental)"
+    $name:es-ES: "Animar al cerrar ventanas (experimental)"
   - hide_as_close: true
-    $name: "Animar apps que se ocultan en la bandeja al cerrar"
-    $description: "Discord, Steam, Telegram... Requiere activar la animación al cerrar."
+    $name: "Animate apps that hide in the tray when closed"
+    $name:es-ES: "Animar apps que se ocultan en la bandeja al cerrar"
+    $description: "Discord, Steam, Telegram... Needs the closing animation on."
+    $description:es-ES: "Discord, Steam, Telegram... Requiere activar la animación al cerrar."
   - games: false
-    $name: "Genie en juegos (experimental)"
-    $description: "Al minimizar, al volver desde el Dock y al cerrar. Se hace desde fuera, sin tocar el juego, y mientras juegas no consume: la imagen se toma al salir (Win, Alt+Tab...). Necesita el Dock activado."
+    $name: "Genie in games (experimental)"
+    $name:es-ES: "Genie en juegos (experimental)"
+    $description: "When minimizing, returning from the Dock and closing. It is done from outside, without touching the game, and costs nothing while you play: the picture is taken when you leave (Win, Alt+Tab...). Needs the Dock on."
+    $description:es-ES: "Al minimizar, al volver desde el Dock y al cerrar. Se hace desde fuera, sin tocar el juego, y mientras juegas no consume: la imagen se toma al salir (Win, Alt+Tab...). Necesita el Dock activado."
   - multi_monitor: false
-    $name: "Varios monitores (experimental)"
-    $description: "La animación va a la barra del monitor donde está la ventana."
+    $name: "Multiple monitors (experimental)"
+    $name:es-ES: "Varios monitores (experimental)"
+    $description: "The animation goes to the taskbar of the monitor the window is on."
+    $description:es-ES: "La animación va a la barra del monitor donde está la ventana."
   - unhide_taskbar: true
-    $name: "Mostrar la barra oculta durante la animación"
-    $description: "Solo si la barra o el Dock se ocultan automáticamente."
+    $name: "Show the hidden taskbar during the animation"
+    $name:es-ES: "Mostrar la barra oculta durante la animación"
+    $description: "Only if the taskbar or the Dock hides automatically."
+    $description:es-ES: "Solo si la barra o el Dock se ocultan automáticamente."
   - unhide_duration_ms: 450
-    $name: "Tiempo que la barra se mantiene visible (ms)"
+    $name: "How long the taskbar stays visible (ms)"
+    $name:es-ES: "Tiempo que la barra se mantiene visible (ms)"
   - excluded_programs: [""]
-    $name: "Programas sin animación"
-    $description: "Uno por línea, por ejemplo WindowsTerminal.exe."
-  - web_apps: "strata-desktop.exe=0D1218"
-    $name: "Apps web que se abren en blanco"
-    $description: "Se abren con este color de fondo en vez de blanco, sin esperar a que carguen. Formato: programa.exe=RRGGBB, separados por comas. Solo con las apps de Windows en modo oscuro."
-  $name: "9 · Animación Genie"
+    $name: "Programs without animation"
+    $name:es-ES: "Programas sin animación"
+    $description: "One per line, for example WindowsTerminal.exe."
+    $description:es-ES: "Uno por línea, por ejemplo WindowsTerminal.exe."
+  - web_apps: ""
+    $name: "Web apps that open white"
+    $name:es-ES: "Apps web que se abren en blanco"
+    $description: "They open with this background color instead of white, without waiting for them to load. Format: program.exe=RRGGBB, separated by commas. Only with Windows apps in dark mode."
+    $description:es-ES: "Se abren con este color de fondo en vez de blanco, sin esperar a que carguen. Formato: programa.exe=RRGGBB, separados por comas. Solo con las apps de Windows en modo oscuro."
+  $name: "9 · Genie animation"
+  $name:es-ES: "9 · Animación Genie"
 - notify:
   - seconds: 4
-    $name: "Duración del aviso (segundos, 2-15)"
-  $name: "10 · Notificaciones"
+    $name: "Notification duration (seconds, 2-15)"
+    $name:es-ES: "Duración del aviso (segundos, 2-15)"
+  $name: "10 · Notifications"
+  $name:es-ES: "10 · Notificaciones"
 */
 // ==/WindhawkModSettings==
 
@@ -482,6 +710,12 @@ extern "C" const GUID GUID_NULL{};
 
 // Shared by the three parts.
 namespace suite {
+// The interface text in the language of Windows: Spanish, or English for all the others.
+inline PCWSTR Tr(PCWSTR spanish, PCWSTR english) {
+    static const bool isSpanish = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH;
+    return isSpanish ? spanish : english;
+}
+
 // Set on the primary taskbar while the Dock manages auto-hide itself.
 constexpr WCHAR kDockManagedProp[] = L"MacSuite.DockAlwaysShown";
 
@@ -14115,8 +14349,10 @@ void RenameModalCopy(bool cut) {
 
 void PromptRenameApp(HWND parent, App& app) {
     if (app.lnkPath.empty()) {
-        MessageBoxW(parent, L"Esta aplicación es de Microsoft Store o del sistema y no posee un archivo de acceso directo modificable.",
-                    L"No se puede renombrar", MB_OK | MB_ICONINFORMATION);
+        const bool es = IsSpanishLanguage();
+        MessageBoxW(parent, es ? L"Esta aplicación es de Microsoft Store o del sistema y no posee un archivo de acceso directo modificable."
+                               : L"This is a Microsoft Store or system app, without a shortcut file that can be renamed.",
+                    es ? L"No se puede renombrar" : L"Can't rename", MB_OK | MB_ICONINFORMATION);
         return;
     }
     if (parent && GetCapture() == parent) {
@@ -14135,6 +14371,12 @@ void PromptRenameApp(HWND parent, App& app) {
     g_isModalDialogOpen = true;
     StartFrames();
     Render();
+}
+
+// Draws a text in the language of the Launchpad.
+void DrawTr(PCWSTR spanish, PCWSTR english, IDWriteTextFormat* format, D2D1_RECT_F const& r, ID2D1Brush* brush) {
+    PCWSTR text = IsSpanishLanguage() ? spanish : english;
+    g_target->DrawText(text, (UINT32)wcslen(text), format, r, brush);
 }
 
 void DrawRenameModal() {
@@ -14189,7 +14431,7 @@ void DrawRenameModal() {
                                         card.right - 20.0f * s, card.top + 44.0f * s);
     if (g_modalTitleFormat) {
         g_brush->SetColor(D2D1::ColorF(0.97f, 0.97f, 0.99f, 1.0f));
-        g_target->DrawText(L"Renombrar aplicación", 20, g_modalTitleFormat.Get(), titleRect, g_brush.Get());
+        DrawTr(L"Renombrar aplicación", L"Rename app", g_modalTitleFormat.Get(), titleRect, g_brush.Get());
     }
 
     // 4. Subtítulo instructivo (con ancho suficiente para que no se recorte)
@@ -14197,7 +14439,7 @@ void DrawRenameModal() {
                                        card.right - 16.0f * s, card.top + 66.0f * s);
     if (g_modalDescFormat) {
         g_brush->SetColor(D2D1::ColorF(0.70f, 0.70f, 0.76f, 1.0f));
-        g_target->DrawText(L"Escribe el nuevo nombre para la aplicación:", 41, g_modalDescFormat.Get(), descRect, g_brush.Get());
+        DrawTr(L"Escribe el nuevo nombre para la aplicación:", L"Type the new name for the app:", g_modalDescFormat.Get(), descRect, g_brush.Get());
     }
 
     // 5. Campo de texto estilo macOS con foco Apple Blue
@@ -14299,7 +14541,7 @@ void DrawRenameModal() {
     g_target->DrawRoundedRectangle(D2D1::RoundedRect(g_renameModal.cancelBtnRect, 7.5f * s, 7.5f * s), g_brush.Get(), 1.0f);
     if (g_modalBtnFormat) {
         g_brush->SetColor(D2D1::ColorF(0.90f, 0.90f, 0.94f, 1.0f));
-        g_target->DrawText(L"Cancelar", 8, g_modalBtnFormat.Get(), g_renameModal.cancelBtnRect, g_brush.Get());
+        DrawTr(L"Cancelar", L"Cancel", g_modalBtnFormat.Get(), g_renameModal.cancelBtnRect, g_brush.Get());
     }
 
     // Botón Renombrar (Azul primario Apple)
@@ -14310,7 +14552,7 @@ void DrawRenameModal() {
     g_target->DrawRoundedRectangle(D2D1::RoundedRect(g_renameModal.okBtnRect, 7.5f * s, 7.5f * s), g_brush.Get(), 1.0f);
     if (g_modalBtnFormat) {
         g_brush->SetColor(D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f));
-        g_target->DrawText(L"Renombrar", 9, g_modalBtnFormat.Get(), g_renameModal.okBtnRect, g_brush.Get());
+        DrawTr(L"Renombrar", L"Rename", g_modalBtnFormat.Get(), g_renameModal.okBtnRect, g_brush.Get());
     }
 }
 
@@ -14529,11 +14771,11 @@ void PromptReplaceIcon(HWND hwnd, App& app) {
         return;
     }
     COMDLG_FILTERSPEC filters[] = {
-        {L"Iconos e imagenes (*.ico; *.png; *.exe; *.dll; *.jpg)", L"*.ico;*.png;*.exe;*.dll;*.jpg;*.jpeg"},
-        {L"Archivos de icono (*.ico)", L"*.ico"},
-        {L"Imagenes PNG (*.png)", L"*.png"},
-        {L"Aplicaciones y librerias (*.exe; *.dll)", L"*.exe;*.dll"},
-        {L"Todos los archivos (*.*)", L"*.*"}
+        {suite::Tr(L"Iconos e imagenes (*.ico; *.png; *.exe; *.dll; *.jpg)", L"Icons and images (*.ico; *.png; *.exe; *.dll; *.jpg)"), L"*.ico;*.png;*.exe;*.dll;*.jpg;*.jpeg"},
+        {suite::Tr(L"Archivos de icono (*.ico)", L"Icon files (*.ico)"), L"*.ico"},
+        {suite::Tr(L"Imagenes PNG (*.png)", L"PNG images (*.png)"), L"*.png"},
+        {suite::Tr(L"Aplicaciones y librerias (*.exe; *.dll)", L"Programs and libraries (*.exe; *.dll)"), L"*.exe;*.dll"},
+        {suite::Tr(L"Todos los archivos (*.*)", L"All files (*.*)"), L"*.*"}
     };
     dialog->SetFileTypes(ARRAYSIZE(filters), filters);
     dialog->SetTitle(GetI18n().menuChangeIcon);
@@ -18626,13 +18868,13 @@ void PromptReplaceDockIcon(wux::FrameworkElement const& button) {
             0xDC1C5A9C, 0xE88A, 0x4dde, {0xA5, 0xA1, 0x60, 0xF8, 0x2A, 0x20, 0xAE, 0xF7}};
         if (FAILED(CoCreateInstance(kClsidFileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return;
         COMDLG_FILTERSPEC filters[] = {
-            {L"Iconos e imagenes (*.png; *.ico; *.exe; *.dll; *.jpg)", L"*.png;*.ico;*.exe;*.dll;*.jpg;*.jpeg"},
-            {L"Imagenes PNG (*.png)", L"*.png"},
-            {L"Archivos de icono (*.ico)", L"*.ico"},
-            {L"Todos los archivos (*.*)", L"*.*"}
+            {suite::Tr(L"Iconos e imagenes (*.png; *.ico; *.exe; *.dll; *.jpg)", L"Icons and images (*.png; *.ico; *.exe; *.dll; *.jpg)"), L"*.png;*.ico;*.exe;*.dll;*.jpg;*.jpeg"},
+            {suite::Tr(L"Imagenes PNG (*.png)", L"PNG images (*.png)"), L"*.png"},
+            {suite::Tr(L"Archivos de icono (*.ico)", L"Icon files (*.ico)"), L"*.ico"},
+            {suite::Tr(L"Todos los archivos (*.*)", L"All files (*.*)"), L"*.*"}
         };
         dialog->SetFileTypes(ARRAYSIZE(filters), filters);
-        std::wstring title = L"Seleccionar icono para " + (appName.empty() ? cleanId : appName);
+        std::wstring title = suite::Tr(L"Seleccionar icono para ", L"Choose an icon for ") + (appName.empty() ? cleanId : appName);
         dialog->SetTitle(title.c_str());
 
         HWND owner = FindTaskbar();
@@ -25146,7 +25388,7 @@ struct State {
     float width = 0, height = 24;  // logical px
     D2D1_RECT_F parts[kPartCount]{};
     int hover = kNone, open = kNone;
-    std::wstring appName = L"Explorador", appPath, clock;
+    std::wstring appName = suite::Tr(L"Explorador", L"File Explorer"), appPath, clock;
     HWND lastWindow = nullptr;  // whose name is shown
     ULONGLONG namedAt = 0;
     // Over a full-screen app: shown while the pointer rests at the top edge.
@@ -25509,7 +25751,7 @@ void ReadDrives(bool& changed) {
         if (!(external & (1u << i))) continue;
         WCHAR label[MAX_PATH]{};
         if (!GetVolumeInformationW(root, label, ARRAYSIZE(label), nullptr, nullptr, nullptr, nullptr, 0)) continue;
-        Drive drive{letter, *label ? label : L"Disco USB"};
+        Drive drive{letter, *label ? label : suite::Tr(L"Disco USB", L"USB drive")};
         ULARGE_INTEGER free{}, total{};
         if (GetDiskFreeSpaceExW(root, &free, &total, nullptr)) {
             drive.free = free.QuadPart;
@@ -25788,7 +26030,7 @@ void ReadMedia(wmc::GlobalSystemMediaTransportControlsSessionManager const& mana
                 now.title = properties.Title();
                 now.artist = properties.Artist();
                 now.present = true;
-                if (now.title.empty()) now.title = L"Reproduciendo";
+                if (now.title.empty()) now.title = suite::Tr(L"Reproduciendo", L"Playing");
                 std::wstring previous;
                 {
                     std::lock_guard lock(g_networkLock);
@@ -25844,7 +26086,7 @@ void ReadMedia(wmc::GlobalSystemMediaTransportControlsSessionManager const& mana
                 song.serial = std::max(song.serial, g_playing.serial) + 1;
             }
             now.title = song.title.empty() ? player : song.title;
-            now.artist = !song.artist.empty() ? song.artist : sounding ? L"Reproduciendo" : L"En pausa";
+            now.artist = !song.artist.empty() ? song.artist : sounding ? suite::Tr(L"Reproduciendo", L"Playing") : suite::Tr(L"En pausa", L"Paused");
             now.art = song.art;
             now.serial = song.serial;
         }
@@ -26645,7 +26887,7 @@ void ReadForeground() {
     std::wstring& title = g->titles[id.empty() ? path : id];
     if (title.empty()) title = AppIdName(id);
     if (title.empty()) title = AppTitle(path);
-    std::wstring name = desktop ? L"Explorador" : folder ? L"Explorador de archivos" : title;
+    std::wstring name = desktop ? suite::Tr(L"Explorador", L"File Explorer") : folder ? suite::Tr(L"Explorador de archivos", L"File Explorer") : title;
     if (name == g->appName && path == g->appPath && window == g->lastWindow) return;
     g->lastWindow = window;
     g->appName = name;
@@ -27710,8 +27952,8 @@ void DrawMenu() {
                 Text(item.text, s.bold.Get(), D2D1::RectF(14, y, w - 10, y + item.height), Ink());
                 break;
             case Kind::Battery: {
-                Text(L"Batería", s.bold.Get(), D2D1::RectF(14, y + 4, w - 14, y + 26), Ink());
-                std::wstring state = s.charging ? L"Conectado" : L"Usando batería";
+                Text(suite::Tr(L"Batería", L"Battery"), s.bold.Get(), D2D1::RectF(14, y + 4, w - 14, y + 26), Ink());
+                std::wstring state = s.charging ? suite::Tr(L"Conectado", L"Plugged in") : suite::Tr(L"Usando batería", L"On battery");
                 float wide = Measure(state, s.small.Get());
                 Text(state, s.small.Get(), D2D1::RectF(w - 14 - wide - 1, y + 4, w - 13, y + 26), Ink(0.55f));
                 std::wstring percent = std::to_wstring(s.battery) + L"%";
@@ -27734,10 +27976,10 @@ void DrawMenu() {
                 break;
             }
             case Kind::Modes: {
-                Text(item.text.empty() ? std::wstring(L"Modo de energía") : item.text, s.small.Get(), D2D1::RectF(14, y + 2, w - 14, y + 22), Ink(0.55f));
+                Text(item.text.empty() ? std::wstring(suite::Tr(L"Modo de energía", L"Power mode")) : item.text, s.small.Get(), D2D1::RectF(14, y + 2, w - 14, y + 22), Ink(0.55f));
                 Fill(D2D1::RectF(14, y + 26, w - 14, y + 60), 10, Ink(0.09f));
                 int chosen = (int)item.value;
-                PCWSTR names[] = {L"Ahorro", L"Equilibrado", L"Rendimiento"};
+                PCWSTR names[] = {suite::Tr(L"Ahorro", L"Saver"), suite::Tr(L"Equilibrado", L"Balanced"), suite::Tr(L"Rendimiento", L"Performance")};
                 for (int b = 0; b < 3; b++) {
                     D2D1_RECT_F r = ModeButton(item, b);
                     bool on = b == chosen;
@@ -27846,7 +28088,7 @@ void DrawMenu() {
                 s.target->DrawRoundedRectangle({field, 7, 7}, s.brush.Get(), 1.5f);
                 std::wstring shown = s.showPassword ? s.password : std::wstring(s.password.size(), L'•');
                 D2D1_RECT_F inside = D2D1::RectF(field.left + 10, field.top, field.right - 30, field.bottom);
-                if (shown.empty()) Text(L"Contraseña", s.text.Get(), inside, Ink(0.4f));
+                if (shown.empty()) Text(suite::Tr(L"Contraseña", L"Password"), s.text.Get(), inside, Ink(0.4f));
                 else Text(shown, s.text.Get(), inside, Ink());
                 float caret = inside.left + std::min(Measure(shown, s.text.Get()), inside.right - inside.left);
                 Fill(D2D1::RectF(caret + 1, field.top + 6, caret + 2.2f, field.bottom - 6), 0, Ink());
@@ -27857,11 +28099,11 @@ void DrawMenu() {
                     D2D1_RECT_F r = PasswordButton(item, b);
                     Fill(r, 6, b && ready ? blue : Ink(0.14f));
                     Fill(r, 6, Ink(0.12f * Glow(i, b)));
-                    Text(b ? L"Conectar" : L"Cancelar", s.centered.Get(), r,
+                    Text(b ? suite::Tr(L"Conectar", L"Connect") : suite::Tr(L"Cancelar", L"Cancel"), s.centered.Get(), r,
                          b && ready ? white : Ink(b ? 0.45f : 1.0f));
                 }
                 if (item.failed) {
-                    Text(L"Contraseña incorrecta. Vuelve a intentarlo.", s.small.Get(),
+                    Text(suite::Tr(L"Contraseña incorrecta. Vuelve a intentarlo.", L"Wrong password. Try again."), s.small.Get(),
                          D2D1::RectF(16, field.bottom + 3, w - 12, field.bottom + 21), D2D1::ColorF(0xFF453A));
                 }
                 s.target->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -27881,7 +28123,7 @@ void DrawMenu() {
                 Text(item.text, s.text.Get(), D2D1::RectF(44, y, w - (item.busy ? 104 : 34), y + item.height),
                      hot ? white : Ink());
                 if (item.busy) {
-                    Text(L"Conectando…", s.small.Get(), D2D1::RectF(w - 100, y, w - 10, y + item.height),
+                    Text(suite::Tr(L"Conectando…", L"Connecting…"), s.small.Get(), D2D1::RectF(w - 100, y, w - 10, y + item.height),
                          hot ? white : Ink(0.55f));
                 } else if (item.secured) {
                     Text(L"\uE72E", s.smallIcons.Get(), D2D1::RectF(w - 32, y, w - 10, y + item.height),
@@ -28093,7 +28335,7 @@ LRESULT CALLBACK MenuProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     }
                     // A switch: flips at once, the worker does the rest.
                     tile.on = !tile.on;
-                    tile.detail = tile.on ? L"Activado" : L"Apagado";
+                    tile.detail = tile.on ? suite::Tr(L"Activado", L"On") : suite::Tr(L"Apagado", L"Off");
                     tile.changed = g->toggleStart = Now();
                     if (tile.toggle == &g_wantBluetooth) SetRadioNow(true, tile.on);
                     else if (tile.toggle == &g_wantWifi) SetRadioNow(false, tile.on);
@@ -28137,7 +28379,7 @@ LRESULT CALLBACK MenuProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
                     DWORD result = SetPowerMode(b);
                     if (!result) item.value = (float)b;
-                    item.text = result ? L"Windows rechazó el cambio (error " + std::to_wstring(result) + L")" : L"";
+                    item.text = result ? suite::Tr(L"Windows rechazó el cambio (error ", L"Windows refused the change (error ") + std::to_wstring(result) + L")" : L"";
                     Invalidate(hwnd);
                 }
                 return 0;
@@ -28270,7 +28512,7 @@ void DrawAlert() {
         if (s.alertHover == b) {
             Fill(r, 8, s.alertPressed == b ? D2D1::ColorF(0, 0, 0, 0.20f) : D2D1::ColorF(1, 1, 1, 0.10f));
         }
-        Text(b ? s.alertButton : L"Cancelar", s.centered.Get(), r, b ? white : Ink());
+        Text(b ? s.alertButton : suite::Tr(L"Cancelar", L"Cancel"), s.centered.Get(), r, b ? white : Ink());
     }
 }
 
@@ -28427,7 +28669,7 @@ void AddSlider(PCWSTR title, float value, std::function<void(float)> slide) {
 Tile RadioTile(int state, std::atomic<int>& want, PCWSTR glyph, PCWSTR title, PCWSTR settings) {
     Tile tile{glyph, title};
     tile.on = state == 1;
-    tile.detail = state < 0 ? L"No disponible" : tile.on ? L"Activado" : L"Apagado";
+    tile.detail = state < 0 ? suite::Tr(L"No disponible", L"Unavailable") : tile.on ? suite::Tr(L"Activado", L"On") : suite::Tr(L"Apagado", L"Off");
     if (state < 0) tile.action = [settings] { Open(settings); };
     else tile.toggle = &want;
     return tile;
@@ -28452,47 +28694,47 @@ void BuildMenu(int part) {
         s.password.clear();
     }
     if (part == kLogo) {
-        Add(L"Acerca de este equipo", [] { Open(L"ms-settings:about"); });
+        Add(suite::Tr(L"Acerca de este equipo", L"About This PC"), [] { Open(L"ms-settings:about"); });
         Line();
-        Add(L"Configuración del sistema", [] { Open(L"ms-settings:"); });
+        Add(suite::Tr(L"Configuración del sistema", L"System Settings"), [] { Open(L"ms-settings:"); });
         Add(L"Microsoft Store", [] { Open(L"ms-windows-store:"); });
         Line();
-        Add(L"Administrador de tareas", [] { Open(L"taskmgr.exe"); });
+        Add(suite::Tr(L"Administrador de tareas", L"Task Manager"), [] { Open(L"taskmgr.exe"); });
         Line();
-        Add(L"Hibernar", [] { Sleep_(true); });
-        Add(L"Reposo", [] { Sleep_(false); });
-        Add(L"Reiniciar…", [] {
-            ShowAlert(L"\uE72C", 0xFF9F0A, L"¿Reiniciar el equipo?",
-                      L"Se cerrarán las apps abiertas. Guarda tu trabajo antes de continuar.", L"Reiniciar",
+        Add(suite::Tr(L"Hibernar", L"Hibernate"), [] { Sleep_(true); });
+        Add(suite::Tr(L"Reposo", L"Sleep"), [] { Sleep_(false); });
+        Add(suite::Tr(L"Reiniciar…", L"Restart…"), [] {
+            ShowAlert(L"\uE72C", 0xFF9F0A, suite::Tr(L"¿Reiniciar el equipo?", L"Restart this PC?"),
+                      suite::Tr(L"Se cerrarán las apps abiertas. Guarda tu trabajo antes de continuar.", L"Open apps will be closed. Save your work before you continue."), suite::Tr(L"Reiniciar", L"Restart"),
                       [] { Open(L"shutdown.exe", L"/r /t 0"); });
         });
-        Add(L"Apagar…", [] {
-            ShowAlert(L"\uE7E8", 0xFF453A, L"¿Apagar el equipo?",
-                      L"Se cerrarán las apps abiertas. Guarda tu trabajo antes de continuar.", L"Apagar",
+        Add(suite::Tr(L"Apagar…", L"Shut Down…"), [] {
+            ShowAlert(L"\uE7E8", 0xFF453A, suite::Tr(L"¿Apagar el equipo?", L"Shut down this PC?"),
+                      suite::Tr(L"Se cerrarán las apps abiertas. Guarda tu trabajo antes de continuar.", L"Open apps will be closed. Save your work before you continue."), suite::Tr(L"Apagar", L"Shut Down"),
                       [] { Open(L"shutdown.exe", L"/s /t 0"); });
         });
         Line();
-        Add(L"Pantalla de bloqueo", [] { LockWorkStation(); });
-        Add(L"Cerrar sesión…", [] {
-            ShowAlert(L"\uF3B1", 0x0A84FF, L"¿Cerrar la sesión?",
-                      L"Se cerrarán todas tus apps y volverás a la pantalla de inicio de sesión.",
-                      L"Cerrar sesión", [] { ExitWindowsEx(EWX_LOGOFF, 0); });
+        Add(suite::Tr(L"Pantalla de bloqueo", L"Lock Screen"), [] { LockWorkStation(); });
+        Add(suite::Tr(L"Cerrar sesión…", L"Sign Out…"), [] {
+            ShowAlert(L"\uF3B1", 0x0A84FF, suite::Tr(L"¿Cerrar la sesión?", L"Sign out?"),
+                      suite::Tr(L"Se cerrarán todas tus apps y volverás a la pantalla de inicio de sesión.", L"All your apps will be closed and you will return to the sign-in screen."),
+                      suite::Tr(L"Cerrar sesión", L"Sign Out"), [] { ExitWindowsEx(EWX_LOGOFF, 0); });
         });
     } else if (part == kApp) {
         HWND app = s.app && IsWindow(s.app) ? s.app : nullptr;
         std::wstring path = s.appPath;
         g->items.push_back({Kind::Header, s.appName});
         Line();
-        Add(L"Minimizar", app ? std::function<void()>([app] { PostMessageW(app, WM_SYSCOMMAND, SC_MINIMIZE, 0); }) : nullptr);
+        Add(suite::Tr(L"Minimizar", L"Minimize"), app ? std::function<void()>([app] { PostMessageW(app, WM_SYSCOMMAND, SC_MINIMIZE, 0); }) : nullptr);
         Add(L"Zoom", app ? std::function<void()>([app] {
             PostMessageW(app, WM_SYSCOMMAND, IsZoomed(app) ? SC_RESTORE : SC_MAXIMIZE, 0);
         }) : nullptr);
-        Add(L"Cerrar ventana", app ? std::function<void()>([app] { PostMessageW(app, WM_SYSCOMMAND, SC_CLOSE, 0); }) : nullptr);
+        Add(suite::Tr(L"Cerrar ventana", L"Close Window"), app ? std::function<void()>([app] { PostMessageW(app, WM_SYSCOMMAND, SC_CLOSE, 0); }) : nullptr);
         Line();
         // Win+E: the shell opens its own window at once; starting explorer.exe
         // again takes a second or more.
-        if (!app) Add(L"Abrir el Explorador de archivos", [] { Keys({VK_LWIN, 'E'}); });
-        else Add(L"Mostrar en el Explorador", [path] { Open(L"reveal", path.c_str()); });
+        if (!app) Add(suite::Tr(L"Abrir el Explorador de archivos", L"Open File Explorer"), [] { Keys({VK_LWIN, 'E'}); });
+        else Add(suite::Tr(L"Mostrar en el Explorador", L"Show in File Explorer"), [path] { Open(L"reveal", path.c_str()); });
     } else if (part == kNetwork) {
         s.menuWidth = 280;
         Item wifi{Kind::Switch, L"Wi-Fi"};
@@ -28500,9 +28742,9 @@ void BuildMenu(int part) {
         if (g_wifi >= 0) s.items.push_back(wifi);
         Line();
         if (g_wifi == 0) {  // off: only the switch, as macOS shows it
-            s.items.push_back({Kind::Caption, L"Wi-Fi está desactivado"});
+            s.items.push_back({Kind::Caption, suite::Tr(L"Wi-Fi está desactivado", L"Wi-Fi is off")});
             Line();
-            Add(L"Ajustes de Wi-Fi…", [] { Open(L"ms-settings:network-wifi"); });
+            Add(suite::Tr(L"Ajustes de Wi-Fi…", L"Wi-Fi Settings…"), [] { Open(L"ms-settings:network-wifi"); });
             return;
         }
         std::vector<Network> networks;
@@ -28516,11 +28758,11 @@ void BuildMenu(int part) {
         }
         if (networks.empty()) {
             // Without the list (location off, or no adapter): what is in use.
-            Item item{Kind::Network, current.empty() ? L"Sin conexión" : current};
+            Item item{Kind::Network, current.empty() ? suite::Tr(L"Sin conexión", L"Not connected") : current};
             item.checked = !current.empty();
             item.quality = 100;
             s.items.push_back(item);
-            if (g_networksDenied) Add(L"Activar ubicación para ver más redes…", [] { Open(L"ms-settings:privacy-location"); });
+            if (g_networksDenied) Add(suite::Tr(L"Activar ubicación para ver más redes…", L"Turn on location to see more networks…"), [] { Open(L"ms-settings:privacy-location"); });
         }
         // Scanning takes a few seconds: say so with a loader, not with an empty list.
         bool scanning = GetTickCount64() < g_scanUntil && !g_networksDenied && g_wifi == 1;
@@ -28529,7 +28771,7 @@ void BuildMenu(int part) {
             if (!network.connected && !others) {
                 others = true;
                 if (!s.items.empty() && s.items.back().kind == Kind::Network) Line();
-                s.items.push_back({Kind::Caption, L"Otras redes"});
+                s.items.push_back({Kind::Caption, suite::Tr(L"Otras redes", L"Other networks")});
             }
             Item item{Kind::Network, network.name};
             item.busy = network.name == connecting;
@@ -28566,12 +28808,12 @@ void BuildMenu(int part) {
             }
         }
         if (scanning) {
-            Item searching{Kind::Caption, L"Buscando redes…"};
+            Item searching{Kind::Caption, suite::Tr(L"Buscando redes…", L"Searching for networks…")};
             searching.busy = true;
             s.items.push_back(searching);
         }
         Line();
-        Add(L"Ajustes de Wi-Fi…", [] { Open(L"ms-settings:network-wifi"); });
+        Add(suite::Tr(L"Ajustes de Wi-Fi…", L"Wi-Fi Settings…"), [] { Open(L"ms-settings:network-wifi"); });
     } else if (part == kBluetooth) {
         s.menuWidth = 290;
         Item power{Kind::Switch, L"Bluetooth"};
@@ -28586,36 +28828,36 @@ void BuildMenu(int part) {
         bool scanning = GetTickCount64() < g_btUntil && g_bluetooth == 1;
         s.menuLoading = scanning;
         if (g_bluetooth != 1) {
-            s.items.push_back({Kind::Caption, L"Bluetooth está desactivado"});
+            s.items.push_back({Kind::Caption, suite::Tr(L"Bluetooth está desactivado", L"Bluetooth is off")});
         } else {
             bool mine = false, others = false;
             for (auto const& device : devices) {
                 if (device.paired && !mine) {
                     mine = true;
-                    s.items.push_back({Kind::Caption, L"Mis dispositivos"});
+                    s.items.push_back({Kind::Caption, suite::Tr(L"Mis dispositivos", L"My devices")});
                 } else if (!device.paired && !others) {
                     others = true;
                     if (mine) Line();
-                    s.items.push_back({Kind::Caption, L"Otros dispositivos"});
+                    s.items.push_back({Kind::Caption, suite::Tr(L"Otros dispositivos", L"Other devices")});
                 }
                 Item item{Kind::Device, device.name};
                 item.checked = device.connected;
-                item.detail = device.connected ? L"Conectado" : L"";
+                item.detail = device.connected ? suite::Tr(L"Conectado", L"Connected") : L"";
                 item.action = [] { Open(L"ms-settings:bluetooth"); };
                 s.items.push_back(item);
             }
-            if (devices.empty() && !scanning) s.items.push_back({Kind::Caption, L"No se encontraron dispositivos"});
+            if (devices.empty() && !scanning) s.items.push_back({Kind::Caption, suite::Tr(L"No se encontraron dispositivos", L"No devices found")});
             if (scanning) {
-                Item searching{Kind::Caption, L"Buscando dispositivos…"};
+                Item searching{Kind::Caption, suite::Tr(L"Buscando dispositivos…", L"Searching for devices…")};
                 searching.busy = true;
                 s.items.push_back(searching);
             }
         }
         Line();
-        Add(L"Ajustes de Bluetooth…", [] { Open(L"ms-settings:bluetooth"); });
+        Add(suite::Tr(L"Ajustes de Bluetooth…", L"Bluetooth Settings…"), [] { Open(L"ms-settings:bluetooth"); });
     } else if (part == kDrive) {
         s.menuWidth = 280;
-        s.items.push_back({Kind::Header, L"Dispositivos"});
+        s.items.push_back({Kind::Header, suite::Tr(L"Dispositivos", L"Devices")});
         std::vector<Drive> drives;
         {
             std::lock_guard lock(g_networkLock);
@@ -28624,7 +28866,7 @@ void BuildMenu(int part) {
         for (auto const& drive : drives) {
             Item item{Kind::Drive, drive.name + L" (" + drive.letter + L":)"};
             item.letter = drive.letter;
-            item.detail = Size(drive.free) + L" libres de " + Size(drive.total);
+            item.detail = Size(drive.free) + suite::Tr(L" libres de ", L" free of ") + Size(drive.total);
             s.items.push_back(item);
         }
     } else if (part == kMedia) {
@@ -28639,14 +28881,14 @@ void BuildMenu(int part) {
             s.items.push_back(modes);
         }
         Line();
-        Add(L"Opciones de energía…", [] { Open(L"ms-settings:powersleep"); });
+        Add(suite::Tr(L"Opciones de energía…", L"Power Options…"), [] { Open(L"ms-settings:powersleep"); });
     } else if (part == kClock) {
         s.menuWidth = 260;
         s.month = 0;
         g->items.push_back({Kind::Calendar});
         Line();
-        Add(L"Notificaciones de Windows", [] { Keys({VK_LWIN, 'N'}); });
-        Add(L"Ajustes de fecha y hora…", [] { Open(L"ms-settings:dateandtime"); });
+        Add(suite::Tr(L"Notificaciones de Windows", L"Windows Notifications"), [] { Keys({VK_LWIN, 'N'}); });
+        Add(suite::Tr(L"Ajustes de fecha y hora…", L"Date & Time Settings…"), [] { Open(L"ms-settings:dateandtime"); });
     } else if (part == kMore) {
         s.menuWidth = 230;
         for (size_t i = std::max(s.settings.trayInBar, 0); i < s.tray.size(); i++) {
@@ -28667,27 +28909,27 @@ void BuildMenu(int part) {
         s.menuWidth = 310;
         AddSlider(L"Audio", s.volume, SetVolume);
         Line();
-        g->items.push_back({Kind::Header, L"Salida"});
+        g->items.push_back({Kind::Header, suite::Tr(L"Salida", L"Output")});
         AddOutputs(s.items);
         Line();
-        Add(L"Ajustes de audio", [] { Open(L"ms-settings:sound"); });
+        Add(suite::Tr(L"Ajustes de audio", L"Sound Settings"), [] { Open(L"ms-settings:sound"); });
     } else if (part == kControl) {
         s.menuWidth = 290;
         Item tiles{Kind::Tiles};
         tiles.tiles.push_back(RadioTile(g_wifi, g_wantWifi, L"\uE701", L"Wi-Fi", L"ms-settings:network-wifi"));
         tiles.tiles.push_back(RadioTile(g_bluetooth, g_wantBluetooth, L"\uE702", L"Bluetooth", L"ms-settings:bluetooth"));
-        tiles.tiles.push_back(RadioTile(g_focus, g_wantFocus, L"", L"No molestar", L"ms-settings:notifications"));
-        tiles.tiles.push_back({L"", L"Proyectar", L"", false, [] { Keys({VK_LWIN, 'P'}); }});
+        tiles.tiles.push_back(RadioTile(g_focus, g_wantFocus, L"", suite::Tr(L"No molestar", L"Do Not Disturb"), L"ms-settings:notifications"));
+        tiles.tiles.push_back({L"", suite::Tr(L"Proyectar", L"Project"), L"", false, [] { Keys({VK_LWIN, 'P'}); }});
         s.items.push_back(tiles);
         if (int brightness = g_brightness; brightness >= 0) {
-            AddSlider(L"Pantalla", brightness / 100.0f, [](float v) {
+            AddSlider(suite::Tr(L"Pantalla", L"Display"), brightness / 100.0f, [](float v) {
                 g_brightness = g_wantBrightness = (int)std::lround(v * 100);
                 Request();
             });
         }
         g_readBrightness = true;  // for the next time it opens
         Request();
-        AddSlider(L"Sonido", s.volume, SetVolume);
+        AddSlider(suite::Tr(L"Sonido", L"Sound"), s.volume, SetVolume);
         for (auto& item : s.items) item.card |= item.kind == Kind::Slider;
         if (g_hasMedia) s.items.push_back({Kind::Media});
     }
@@ -28764,7 +29006,7 @@ void CheckRefused() {
     if (s.menu && s.open == kNetwork) {
         s.shakeStart = Now();
     } else {
-        ShowBanner(L"No se pudo conectar a " + name, L"Contraseña incorrecta", 0, true);
+        ShowBanner(suite::Tr(L"No se pudo conectar a ", L"Couldn't connect to ") + name, suite::Tr(L"Contraseña incorrecta", L"Wrong password"), 0, true);
     }
 }
 
@@ -28958,9 +29200,9 @@ void AnnounceDrives() {
     if (int letter = g_ejected.exchange(0)) {
         if (letter > 0) {
             s.ejectedDrives |= 1u << (letter - L'A');
-            ShowBanner(L"Ya puedes extraer el disco", std::wstring(1, (WCHAR)letter) + L": se expulsó", 0);
+            ShowBanner(suite::Tr(L"Ya puedes extraer el disco", L"You can now remove the drive"), std::wstring(1, (WCHAR)letter) + suite::Tr(L": se expulsó", L": was ejected"), 0);
         } else {
-            ShowBanner(L"No se pudo expulsar", L"Cierra lo que esté usando el disco " +
+            ShowBanner(suite::Tr(L"No se pudo expulsar", L"Couldn't eject"), suite::Tr(L"Cierra lo que esté usando el disco ", L"Close whatever is using drive ") +
                        std::wstring(1, (WCHAR)-letter) + L":", 0);
         }
     }
@@ -28975,7 +29217,7 @@ void AnnounceDrives() {
         DWORD bit = 1u << (drive.letter - L'A');
         now |= bit;
         if (s.drivesRead && !(s.knownDrives & bit)) {
-            ShowBanner(drive.name + L" (" + drive.letter + L":)", L"Conectado — haz clic para abrirlo",
+            ShowBanner(drive.name + L" (" + drive.letter + L":)", suite::Tr(L"Conectado — haz clic para abrirlo", L"Connected — click to open it"),
                        drive.letter);
         }
         s.driveNames[drive.letter] = drive.name;
@@ -28989,7 +29231,7 @@ void AnnounceDrives() {
         }
         if (!(s.ejectedDrives & bit)) {
             const WCHAR letter = (WCHAR)(L'A' + i);
-            ShowBanner(s.driveNames[letter] + L" (" + letter + L":)", L"Desconectado", 0);
+            ShowBanner(s.driveNames[letter] + L" (" + letter + L":)", suite::Tr(L"Desconectado", L"Disconnected"), 0);
         }
         s.ejectedDrives &= ~bit;
     }
