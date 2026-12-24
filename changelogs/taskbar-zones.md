@@ -1,3 +1,7 @@
+## 1.0.6 ([Dec 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/17347507c82cdbb8eb6acb4d65099ae05142e0ba/mods/taskbar-zones.wh.cpp))
+
+- Fixed icons staying displaced or stacked on top of each other after being dragged. This could happen on any monitor to buttons previously moved by Windows' native taskbar dragging.
+
 ## 1.0.5 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/cd2c553491640ea89b64c2ff30529350b9ee7dcc/mods/taskbar-zones.wh.cpp))
 
 - Fixed an issue where right zone icons could remain shifted to the left after launching certain games or applications.

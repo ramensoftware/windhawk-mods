@@ -422,6 +422,33 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
+    "betterncm": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798110545911,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798110545911,
+        "users": 0
+      },
+      "metadata": {
+        "author": "loliri",
+        "description": "Load BetterNCM into NetEase Cloud Music without msimg32.dll",
+        "github": "https://github.com/loliri",
+        "include": [
+          "cloudmusic.exe"
+        ],
+        "name": "BetterNCM DLL Injector",
+        "version": "2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9203",
+      "source": {
+        "sha256": "e46937b3c9a6d8bb52ad37ff73e0d556e79a5baf232297c37691552568e4a0e5",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8706158784048cdcf052ab803550673e8377ee33/mods/betterncm.wh.cpp"
+      }
+    },
     "blink-screenshot": {
       "details": {
         "defaultSorting": 60,
@@ -1143,6 +1170,44 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f89a7697ef80ccc4e5c17ad8a20368655b466469/mods/double-tap-drag.wh.cpp"
       }
     },
+    "drag-afterimage-trail": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798110545911,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798110545911,
+        "users": 0
+      },
+      "metadata": {
+        "author": "NovaTweaking",
+        "compilerOptions": "-lgdi32 -luser32 -lshcore -lwinmm",
+        "description": "Leaves a fading afterimage trail behind icons and other drag images, matching the pointer afterimage trail",
+        "exclude": [
+          "dwm.exe",
+          "TextInputHost.exe",
+          "ShellExperienceHost.exe",
+          "StartMenuExperienceHost.exe",
+          "SearchHost.exe",
+          "Windhawk.exe"
+        ],
+        "github": "https://github.com/yassenrf",
+        "homepage": "https://linktr.ee/NovaTweaking",
+        "include": [
+          "*"
+        ],
+        "license": "MIT",
+        "name": "Drag Afterimage Trail",
+        "version": "0.3.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9103",
+      "source": {
+        "sha256": "05c04ea49af13f9b1f0700d49745dfc46a23782c1ead4abe8fd9e37348599a9b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bc920d11f449ed5a39e5ddea6a3a94570a539fd1/mods/drag-afterimage-trail.wh.cpp"
+      }
+    },
     "drag-window-across-desktops": {
       "details": {
         "defaultSorting": 9,
@@ -1446,7 +1511,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1796729781875,
+        "updated": 1798110545911,
         "users": 8
       },
       "metadata": {
@@ -1466,7 +1531,7 @@
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8021",
       "source": {
         "sha256": "27e80096483363c73777acb7e33753622d9b125a9540db5751b09b19b955725d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/85269d41e711540f09df013fa19339640ce124a6/mods/enhanced-alt-f4.wh.cpp"
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ec8fc5b540fe5e1bab368b1d2c26750ac9b76e69/mods/enhanced-alt-f4.wh.cpp"
       }
     },
     "ep-taskbar-soft-shadow": {
@@ -1531,6 +1596,38 @@
       "source": {
         "sha256": "42dd985f4c9a99db2c708e9de743ef8b4f49a6464a5d7834d7fb78eb72ba6cd0",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4814697c153a5cbcad1e45e33e6598a2924555e2/mods/everything-explorer-search.wh.cpp"
+      }
+    },
+    "explorer-browser-tabs": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798110545911,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798110545911,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Niccc2007",
+        "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -lshell32 -lgdi32 -ldwmapi -lcomctl32",
+        "description": "Drag File Explorer's tabs as in a web browser: they slide aside, pull out into a window, and drop into any other window",
+        "github": "https://github.com/uukjtisa",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Browser-Like Explorer Tabs",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9192",
+      "source": {
+        "sha256": "46f1200b76e44ee7f6609b821e787e4eee64bd4a676e936b7e0cdae4c04397cf",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b7f92bf24ff435478a7bd9983a3c2e489dae270d/mods/explorer-browser-tabs.wh.cpp"
       }
     },
     "explorer-dim-chrome": {
@@ -3984,6 +4081,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/49a77c53732f52a700312354ca9b16ffd7755be7/mods/taskmgr-hide-network-adapters.wh.cpp"
       }
     },
+    "terminal-browser-tabs": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798110545911,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798110545911,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Niccc2007",
+        "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -lgdi32 -ldwmapi",
+        "description": "Drag Windows Terminal's tabs as in a web browser: they slide aside, pull out into a window, and drop into any other window, with what runs in them kept running",
+        "github": "https://github.com/uukjtisa",
+        "include": [
+          "WindowsTerminal.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Browser-Like Terminal Tabs",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9193",
+      "source": {
+        "sha256": "e6b390d1fcb156a043d934aa09c1ce6d44207647d48fef44516257df904a2782",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/760cbc81f98606f705c2d26f04359826d48016f5/mods/terminal-browser-tabs.wh.cpp"
+      }
+    },
     "tgisland-dynamic-island": {
       "details": {
         "defaultSorting": 0,
@@ -4521,6 +4650,35 @@
       "source": {
         "sha256": "c29ab7b3ab5d47d3baaf55e00ebd99ce7512b87d2dc4a36ee7bf6db4778d1bbc",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/35aeddfe69cb7ea894e21581d6d0356416d4a29f/mods/windows-animations-plus.wh.cpp"
+      }
+    },
+    "windows-control-center": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798110545911,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798110545911,
+        "users": 0
+      },
+      "metadata": {
+        "author": "itzderix",
+        "compilerOptions": "-lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -liphlpapi -ldxva2 -lshell32 -ladvapi32 -luser32 -lmsimg32 -lwlanapi -lhid -lcfgmgr32 -lpowrprof -lshlwapi -lruntimeobject -lwbemuuid",
+        "description": "An iOS-style control center and notification panel for Windows. Swipe or scroll down from the top edge to open a full-screen liquid-glass panel with quick tiles, volume and brightness sliders, now playing and notifications.",
+        "github": "https://github.com/itzderix",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Windows Control Center",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9197",
+      "source": {
+        "sha256": "060a16eef3271a322b6d9f24a435cd4a50eeaf5843815a2359d8c9911c41091a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f5645a32028d30deea15b9c898503a5046732e3b/mods/windows-control-center.wh.cpp"
       }
     },
     "windows-dynamic-islands": {

@@ -2,12 +2,62 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-23T21:02:35.000Z</updated>
+    <updated>2026-12-24T11:02:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Better Volume Mixer 1.7.0]]></title>
+        <id>https://windhawk.net/mods/better-volume-mixer#dfa84fba1a80c37c01a981a06a2425b43e67a784</id>
+        <link href="https://windhawk.net/mods/better-volume-mixer"/>
+        <updated>2026-12-24T11:02:48.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a custom tray icon setting (.ico, .svg or image file)</li>
+<li>Added a window corners setting (square to 16 px)</li>
+<li>Added an output list height setting</li>
+<li>Output list scrolls smoothly and wraps long device names</li>
+<li>Improved UI</li>
+</ul>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Zones 1.0.6]]></title>
+        <id>https://windhawk.net/mods/taskbar-zones#17347507c82cdbb8eb6acb4d65099ae05142e0ba</id>
+        <link href="https://windhawk.net/mods/taskbar-zones"/>
+        <updated>2026-12-24T11:02:43.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed icons staying displaced or stacked on top of each other after being dragged. This could happen on any monitor to buttons previously moved by Windows' native taskbar dragging.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Luiz Bizzio</name>
+            <uri>https://github.com/luizbizzio</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Change More Fonts 1.3.0]]></title>
+        <id>https://windhawk.net/mods/change-more-fonts#f6bd369481c3b97216bbe1ff3837ef44aab869e4</id>
+        <link href="https://windhawk.net/mods/change-more-fonts"/>
+        <updated>2026-12-24T11:02:37.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed classic dialogs, such as Delete File and Run, using a bold bitmap font.</li>
+<li>Fixed the font sometimes not being applied after a restart. The mod now applies a font as soon as Windows makes it available, including one you install while the mod is running.</li>
+<li>Set <strong>Font for classic dialogs</strong> to give dialogs such as Delete File, Run, and Properties their own font.</li>
+<li>Segoe UI Black is replaced along with the other Segoe UI fonts.</li>
+<li>Classic text in some apps that was skipped as fixed-width by mistake now uses your font.</li>
+</ul>
+]]></content>
+        <author>
+            <name>xh1le</name>
+            <uri>https://github.com/xh1le</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[No-Click Touchpad: Tap & Hold 1.3.1]]></title>
         <id>https://windhawk.net/mods/no-click-touchpad-tap-and-hold#009be65c8750d7e498a9d188b16f3b088255cb08</id>
@@ -935,162 +985,6 @@ removed in the meantime, the changed value stays.</li>
         <author>
             <name>SharkIT-sys</name>
             <uri>https://github.com/SharkIT-sys</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Island Media Controls 1.0.50]]></title>
-        <id>https://windhawk.net/mods/island-media-controls#1fbedb9379a4009319b22ee059a92db2a412608f</id>
-        <link href="https://windhawk.net/mods/island-media-controls"/>
-        <updated>2026-12-23T10:04:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Right-click the island to block or allow media sources without stopping playback. Click outside to save or press Esc to cancel.</li>
-<li>Choose separate island and expanded player materials, adjust Acrylic blur and customize playback, pointer and expansion lighting.</li>
-<li>Scroll overflowing titles and use artwork clicks to bring the playing app forward, minimize it or restore it.</li>
-<li>Improve play/pause feedback during rapid clicks and delayed playback updates.</li>
-<li>Group settings by function and put release highlights and a lighter preview gallery at the top of the details page.</li>
-</ul>
-]]></content>
-        <author>
-            <name>usho</name>
-            <uri>https://github.com/usho-lear</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Bring Here 1.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-bring-here#07f773e205711934308259152ef821961a2f7229</id>
-        <link href="https://windhawk.net/mods/taskbar-bring-here"/>
-        <updated>2026-12-23T08:01:12.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Bring Here</h1>
-<p>Windows 11 x64, native taskbar. Show taskbar buttons on all displays.
-Double-click a running app on the destination taskbar. The first click runs
-immediately as usual. The second moves the window instead of toggling it.
-Ctrl+click and Shift+click are alternative triggers. On the same monitor
-and for pinned launchers without a window, Windows handles the click normally.
-Combined buttons are ignored by default. If enabled, the first window in
-taskbar order moves, even if a different window was used more recently.</p>
-]]></content>
-        <author>
-            <name>limpompo</name>
-            <uri>https://github.com/limpompo</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Double-Tap Caps Lock 1.0.0]]></title>
-        <id>https://windhawk.net/mods/double-tap-caps-lock#10366d1d2d9742804b5424d96451671b1ba42248</id>
-        <link href="https://windhawk.net/mods/double-tap-caps-lock"/>
-        <updated>2026-12-22T22:02:32.000Z</updated>
-        <content type="html"><![CDATA[<h1>Double-Tap Caps Lock</h1>
-<p><strong>Caps Lock, only when you mean it.</strong></p>
-<p>It's easy to hit Caps Lock while reaching for Shift or Tab, and you often don't
-notice until a whole sentence comes out in capitals. With this mod, a single
-press does nothing. Double-tap Caps Lock to turn it on, and double-tap again to
-turn it off.</p>
-<p><img src="https://raw.githubusercontent.com/knightrider-GH/double-tap-caps-lock/main/double-tap-caps-lock-demo.gif" alt="Double-Tap Caps Lock: a single press is ignored, a double tap toggles Caps Lock"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Single press ignored</strong>: an accidental tap no longer turns Caps Lock on.</li>
-<li><strong>Double tap to toggle</strong>: two quick presses turn Caps Lock on, two more turn
-it off.</li>
-<li><strong>Holding does nothing</strong>: holding the key, and the keyboard's auto-repeat
-while it's held, can't trigger a double tap.</li>
-<li><strong>Other keys cancel</strong>: pressing any other key between the two taps cancels
-the pending double tap, so normal typing never toggles Caps Lock.</li>
-<li><strong>Adjustable timing</strong>: the double-tap window is 400 ms by default and can be
-set from 150 to 1000 ms.</li>
-<li><strong>Nothing else changes</strong>: Shift and every other key work exactly as before.</li>
-<li><strong>State preserved</strong>: turning the mod on or off keeps the current Caps Lock
-state.</li>
-</ul>
-<h2>Keyboard behavior</h2>
-<table>
-<thead>
-<tr>
-<th>Action</th>
-<th>Without the mod</th>
-<th>With Double-Tap Caps Lock</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Press Caps Lock once</td>
-<td>Caps Lock toggles</td>
-<td>Nothing happens</td>
-</tr>
-<tr>
-<td>Double-tap Caps Lock within the interval</td>
-<td>Toggles twice, ends where it started</td>
-<td>Caps Lock toggles</td>
-</tr>
-<tr>
-<td>Hold Caps Lock</td>
-<td>Caps Lock toggles</td>
-<td>Nothing happens</td>
-</tr>
-<tr>
-<td>Caps Lock, another key, Caps Lock</td>
-<td>Toggles twice</td>
-<td>Nothing happens</td>
-</tr>
-<tr>
-<td>Two presses further apart than the interval</td>
-<td>Toggles twice</td>
-<td>Nothing happens</td>
-</tr>
-<tr>
-<td>Shift + letter</td>
-<td>Capital letter</td>
-<td>Capital letter</td>
-</tr>
-<tr>
-<td>Any other key</td>
-<td>Normal</td>
-<td>Normal</td>
-</tr>
-</tbody>
-</table>
-<h2>Settings</h2>
-<p>Open Windhawk, select <strong>Double-Tap Caps Lock</strong>, then <strong>Settings</strong>.</p>
-<ul>
-<li><strong>Double-tap interval (ms)</strong>: the longest time allowed from the first press
-to the second. Default: 400. Range: 150 to 1000; values below 150 count as
-150, values above 1000 count as 1000, and 0 or less uses the default.
-<ul>
-<li>Double taps not registering? Raise the value.</li>
-<li>Still getting accidental toggles? Lower it.</li>
-</ul>
-</li>
-</ul>
-<p>Changes apply when you click <strong>Save settings</strong>.</p>
-<h2>Compatibility and limitations</h2>
-<ul>
-<li>The mod runs in Windhawk's own process and uses a low-level keyboard hook.
-Windows doesn't pass key presses to such a hook while an app running as
-administrator is in focus, so Caps Lock behaves normally there. (This
-doesn't apply to portable Windhawk started as administrator.)</li>
-<li>On secure screens such as the sign-in screen, the lock screen and UAC
-prompts, Caps Lock behaves normally.</li>
-<li>Caps Lock presses sent by software, such as the on-screen keyboard or a
-script, also need a double tap.</li>
-<li>Other tools that remap Caps Lock (for example AutoHotkey scripts or
-PowerToys Keyboard Manager) may conflict. Use one remapper for Caps Lock at
-a time.</li>
-</ul>
-<h2>Privacy and performance</h2>
-<ul>
-<li>No keystrokes are recorded, stored or sent anywhere. The mod only checks
-whether a key press is Caps Lock, the time between two Caps Lock presses,
-and whether another key was pressed in between.</li>
-<li>No simulated keystrokes, no continuous keyboard polling and no additional
-software.</li>
-<li>Open source under the MIT license.</li>
-</ul>
-<h2>Feedback</h2>
-<p>Found a bug or have an idea? Open an issue or discussion at
-<a href="https://github.com/knightrider-GH">github.com/knightrider-GH</a>.</p>
-]]></content>
-        <author>
-            <name>Ved Patel</name>
-            <uri>https://github.com/knightrider-GH</uri>
         </author>
     </entry>
 </feed>

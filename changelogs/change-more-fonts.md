@@ -1,3 +1,11 @@
+## 1.3.0 ([Dec 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f6bd369481c3b97216bbe1ff3837ef44aab869e4/mods/change-more-fonts.wh.cpp))
+
+* Fixed classic dialogs, such as Delete File and Run, using a bold bitmap font.
+* Fixed the font sometimes not being applied after a restart. The mod now applies a font as soon as Windows makes it available, including one you install while the mod is running.
+* Set **Font for classic dialogs** to give dialogs such as Delete File, Run, and Properties their own font.
+* Segoe UI Black is replaced along with the other Segoe UI fonts.
+* Classic text in some apps that was skipped as fixed-width by mistake now uses your font.
+
 ## 1.2.0 ([Dec 9, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7114cd6b6605cc83e8e3d6db11c37670465de3a2/mods/change-more-fonts.wh.cpp))
 
 * Tick apps under **Apps** to use your font in Notepad, Paint, Task Manager, Registry Editor, management consoles, Character Map, and System Information.

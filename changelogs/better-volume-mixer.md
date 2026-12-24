@@ -1,3 +1,11 @@
+## 1.7.0 ([Dec 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/dfa84fba1a80c37c01a981a06a2425b43e67a784/mods/better-volume-mixer.wh.cpp))
+
+* Added a custom tray icon setting (.ico, .svg or image file)
+* Added a window corners setting (square to 16 px)
+* Added an output list height setting
+* Output list scrolls smoothly and wraps long device names
+* Improved UI
+
 ## 1.6.8 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/789a27dc227260fe0100424e0403fe484b1122b9/mods/better-volume-mixer.wh.cpp))
 
 * Fixed the mixer sometimes closing as soon as it opens over fullscreen apps. Thanks to [AliAl-ojeely](https://github.com/AliAl-ojeely)!

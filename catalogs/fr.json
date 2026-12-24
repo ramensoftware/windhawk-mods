@@ -1623,12 +1623,12 @@
         "ratingUsers": 135,
         "reviews": 0,
         "trendingSorting": 2.6826788539357715,
-        "updated": 1796342672000,
+        "updated": 1798110168000,
         "users": 5494
       },
       "metadata": {
         "author": "0Allu",
-        "compilerOptions": "-lole32 -lshell32 -lgdi32 -luser32 -ldwmapi -ladvapi32 -lmsimg32 -lgdiplus -ld2d1 -ldwrite -lshlwapi",
+        "compilerOptions": "-lole32 -lshell32 -lgdi32 -luser32 -ldwmapi -ladvapi32 -lmsimg32 -lgdiplus -ld2d1 -ldwrite -lshlwapi -lruntimeobject -loleaut32",
         "description": "A customizable volume mixer for master and per-app volume, right from the system tray",
         "donateUrl": "https://ko-fi.com/0allu",
         "github": "https://github.com/0Allu",
@@ -1638,7 +1638,7 @@
         ],
         "license": "MIT",
         "name": "Better Volume Mixer",
-        "version": "1.6.8"
+        "version": "1.7.0"
       }
     },
     "block-smb-quick-access": {
@@ -2228,7 +2228,7 @@
         "ratingUsers": 35,
         "reviews": 0,
         "trendingSorting": 5.966888091646047,
-        "updated": 1796814240000,
+        "updated": 1798110157000,
         "users": 1927
       },
       "metadata": {
@@ -2255,7 +2255,7 @@
         ],
         "license": "MIT",
         "name": "Change More Fonts",
-        "version": "1.2.0"
+        "version": "1.3.0"
       }
     },
     "change-qt-app-icon": {
@@ -5832,7 +5832,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 4],
         "ratingUsers": 4,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 0,
         "updated": 1798023888000,
         "users": 26
@@ -23987,7 +23987,7 @@
         "ratingUsers": 12,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797170609000,
+        "updated": 1798110163000,
         "users": 85
       },
       "metadata": {
@@ -24005,7 +24005,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Zones",
-        "version": "1.0.5"
+        "version": "1.0.6"
       }
     },
     "taskmgr-esc": {
