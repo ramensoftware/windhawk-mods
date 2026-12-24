@@ -516,141 +516,6 @@ static std::wstring GetChromiumSearchTemplate(const std::wstring& exePath) {
     return {};
 }
 
-static std::wstring FirefoxEngineTemplate(const std::wstring& name) {
-    auto has = [&](const wchar_t* s) {
-        return FindI(std::wstring_view(name), s) != std::wstring::npos;
-    };
-    if (has(L"google"))
-        return L"https://www.google.com/search?q={searchTerms}";
-    if (has(L"duckduckgo"))
-        return L"https://duckduckgo.com/?q={searchTerms}&ia=web";
-    if (has(L"bing"))
-        return L"https://www.bing.com/search?q={searchTerms}";
-    if (has(L"brave"))
-        return L"https://search.brave.com/search?q={searchTerms}";
-    if (has(L"ecosia"))
-        return L"https://www.ecosia.org/search?q={searchTerms}";
-    if (has(L"startpage"))
-        return L"https://www.startpage.com/sp/search?query={searchTerms}";
-    if (has(L"yahoo"))
-        return L"https://search.yahoo.com/search?p={searchTerms}";
-    if (has(L"yandex"))
-        return L"https://yandex.com/search/?text={searchTerms}";
-    if (has(L"qwant"))
-        return L"https://www.qwant.com/?q={searchTerms}";
-    if (has(L"wikipedia"))
-        return L"https://en.wikipedia.org/w/index.php?search={searchTerms}";
-    return {};
-}
-
-static std::wstring GetFirefoxSearchTemplate() {
-    wchar_t appData[MAX_PATH];
-    if (!GetEnvironmentVariableW(L"APPDATA", appData, MAX_PATH))
-        return {};
-    std::wstring base = std::wstring(appData) + L"\\Mozilla\\Firefox";
-    std::string ini = ReadTextFile(base + L"\\profiles.ini", 2 * 1024 * 1024);
-    if (ini.empty())
-        return {};
-
-    struct FfProfile {
-        std::wstring path;
-        bool isDefault = false;
-        bool isRelative = true;
-    };
-    std::vector<FfProfile> profs;
-    FfProfile cur;
-    bool inProfile = false;
-    size_t pos = 0;
-    while (pos <= ini.size()) {
-        size_t nl = ini.find('\n', pos);
-        std::string line = ini.substr(
-            pos, nl == std::string::npos ? std::string::npos : nl - pos);
-        if (!line.empty() && line.back() == '\r')
-            line.pop_back();
-        if (nl == std::string::npos) {
-            pos = ini.size() + 1;
-        } else {
-            pos = nl + 1;
-        }
-        if (line.empty())
-            continue;
-        if (line[0] == '[') {
-            if (inProfile && !cur.path.empty())
-                profs.push_back(cur);
-            inProfile = line.rfind("[Profile", 0) == 0;
-            cur = FfProfile();
-            continue;
-        }
-        if (!inProfile)
-            continue;
-        size_t eq = line.find('=');
-        if (eq == std::string::npos)
-            continue;
-        std::string key = line.substr(0, eq);
-        std::string val = line.substr(eq + 1);
-        if (key == "Path") {
-            cur.path = Utf8ToWide(val);
-        } else if (key == "IsRelative") {
-            cur.isRelative = (val == "1");
-        } else if (key == "Default") {
-            cur.isDefault = (val == "1");
-        }
-    }
-    if (inProfile && !cur.path.empty())
-        profs.push_back(cur);
-    if (profs.empty())
-        return {};
-
-    const FfProfile* pick = &profs[0];
-    for (const auto& p : profs) {
-        if (p.isDefault) {
-            pick = &p;
-            break;
-        }
-    }
-    std::wstring dir;
-    if (pick->isRelative) {
-        std::wstring rel = pick->path;
-        for (auto& c : rel) {
-            if (c == L'/')
-                c = L'\\';
-        }
-        dir = base + L"\\" + rel;
-    } else {
-        dir = pick->path;
-    }
-
-    std::string prefs = ReadTextFile(dir + L"\\prefs.js", 8 * 1024 * 1024);
-    if (prefs.empty())
-        return {};
-    std::wstring engineName;
-    const char* keys[] = {
-        "browser.search.selectedEngine",
-        "browser.search.defaultenginename",
-    };
-    for (const char* key : keys) {
-        std::string pat = std::string("\"") + key + "\"";
-        size_t p = prefs.find(pat);
-        if (p == std::string::npos)
-            continue;
-        size_t comma = prefs.find(',', p + pat.size());
-        if (comma == std::string::npos)
-            continue;
-        size_t q1 = prefs.find('"', comma);
-        if (q1 == std::string::npos)
-            continue;
-        size_t q2 = prefs.find('"', q1 + 1);
-        if (q2 == std::string::npos)
-            continue;
-        engineName = Utf8ToWide(prefs.substr(q1 + 1, q2 - q1 - 1));
-        if (!engineName.empty())
-            break;
-    }
-    if (engineName.empty())
-        return {};
-    return FirefoxEngineTemplate(engineName);
-}
-
 struct BrowserLaunchInfo {
     std::wstring exePath;
     std::wstring searchTemplate;
@@ -672,12 +537,11 @@ static BrowserLaunchInfo GetDefaultBrowserInfo() {
     if (info.exePath.empty())
         return info;
 
+    // The browser's own search engine is read only for Chromium-based
+    // browsers. Other browsers, including Firefox, use the fallback engine.
     std::wstring exeName = BaseName(info.exePath);
-    if (_wcsicmp(exeName.c_str(), L"firefox.exe") == 0) {
-        info.searchTemplate = GetFirefoxSearchTemplate();
-    } else {
+    if (_wcsicmp(exeName.c_str(), L"firefox.exe") != 0)
         info.searchTemplate = GetChromiumSearchTemplate(info.exePath);
-    }
     return info;
 }
 
