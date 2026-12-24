@@ -5394,6 +5394,16 @@ LRESULT CALLBACK ExplorerFrameSubclassProc(HWND hWnd, UINT msg, WPARAM wParam, L
     return res;
 }
 
+// WindhawkUtils::RemoveAllWindowSubclasses requires Windhawk 2.0
+BOOL CALLBACK RemoveClearTabStripSubclassProc(HWND hWnd, LPARAM)
+{
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    if (pid == GetCurrentProcessId() && IsWindowClass(hWnd, L"CabinetWClass"))
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, ExplorerFrameSubclassProc);
+    return TRUE;
+}
+
 VOID ApplyClearTabStrip(HWND hWnd)
 {
     if (!SetWindowCompositionAttribute || !DwmpUpdateAccentBlurRect)
@@ -6901,7 +6911,7 @@ VOID Wh_ModUninit(VOID)
      
     g_settings.Unload = TRUE;
     if (g_InsideExplorerProc)
-        WindhawkUtils::RemoveAllWindowSubclasses();
+        EnumWindows(RemoveClearTabStripSubclassProc, 0);
     if (g_settings.FillBg && g_d2dFactory)
         g_d2dFactory->Release();
     
