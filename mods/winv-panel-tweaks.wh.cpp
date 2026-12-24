@@ -390,7 +390,6 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 #include <sddl.h>
 
 #include <algorithm>
-#include <limits>
 #include <atomic>
 #include <cfloat>
 #include <climits>
@@ -4363,14 +4362,17 @@ struct HiddenTitlePart {
     wuxm::Brush background{nullptr};
     std::vector<std::pair<wux::UIElement, wux::Visibility>> children;
 };
-std::vector<HiddenTitlePart> g_hiddenTitle;
+// These references and g_titleFrame belong to the panel's UI thread, which alone
+// may release them. No destructor does it: at process exit that thread is gone,
+// and on unload it may be out of reach. They are leaked then.
+[[clang::no_destroy]] std::optional<std::vector<HiddenTitlePart>> g_hiddenTitle{std::in_place};
 // The grid that holds the title row and the WebView, for the layout log.
 winrt::weak_ref<wux::FrameworkElement> g_titleGrid;
 // The theme's background color, once the page has sent it.
 std::optional<winrt::Windows::UI::Color> g_titleColor;
 // What the theme shows in the title row, and the mod's element there.
 TitleLook g_titleLook;
-wuxc::Grid g_titleFrame{nullptr};
+[[clang::no_destroy]] wuxc::Grid g_titleFrame{nullptr};
 // The WebView's own background while a light theme replaces it.
 std::optional<winrt::Windows::UI::Color> g_nativePageColor;
 
@@ -4497,14 +4499,14 @@ wuxc::Grid MakeTitleFrame(TitleLook const& look, double scale) {
 
 void PaintPanelTitle() {
     if (!g_titleColor) return;
-    for (auto& part : g_hiddenTitle) {
+    for (auto& part : *g_hiddenTitle) {
         if (auto element = part.element) {
             SetPartBackground(element, wuxm::SolidColorBrush(*g_titleColor));
         }
     }
     RemoveTitleFrame();
     if (g_titleLook.style.empty()) return;
-    for (auto& part : g_hiddenTitle) {
+    for (auto& part : *g_hiddenTitle) {
         auto element = part.element;
         auto panel = element.try_as<wuxc::Panel>();
         if (!panel) continue;
@@ -4521,7 +4523,7 @@ void UnpaintPanelTitle() {
     RemoveTitleFrame();
     g_titleLook = {};
     g_titleColor.reset();
-    for (auto& part : g_hiddenTitle) {
+    for (auto& part : *g_hiddenTitle) {
         if (part.element) SetPartBackground(part.element, part.background);
     }
 }
@@ -4560,34 +4562,41 @@ void PaintPageBackgroundSafely() {
 void RestorePanelTitle() {
     RemoveTitleFrame();
     g_titleLook = {};
-    for (auto& part : g_hiddenTitle) {
+    for (auto& part : *g_hiddenTitle) {
         for (auto& [child, visibility] : part.children) child.Visibility(visibility);
         if (part.element) {
             part.element.Height(part.height);
             SetPartBackground(part.element, part.background);
         }
     }
-    g_hiddenTitle.clear();
+    g_hiddenTitle->clear();
     g_titleGrid = nullptr;
     g_titleColor.reset();
 }
 
 // Restores and forgets the title row state of the panel's previous WebView,
 // also when its elements are gone. Elements are only touched on the thread
-// that found them; on another thread the state is just dropped, so the new
-// WebView's title row is looked up again.
+// that found them; on another thread the references are leaked, not released,
+// and the new WebView's title row is looked up again.
 void ForgetPanelTitle() {
     if (g_panelThreadId == GetCurrentThreadId()) PaintPageBackgroundSafely();
     else g_nativePageColor.reset();
-    if (g_hiddenTitle.empty()) return;
+    if (g_hiddenTitle->empty()) return;
     if (g_panelThreadId == GetCurrentThreadId()) {
         try {
             RestorePanelTitle();
         } catch (...) {
             Wh_Log(L"RestorePanelTitle error %08X", winrt::to_hresult());
         }
+    } else {
+        for (auto& part : *g_hiddenTitle) {
+            winrt::detach_abi(part.element);
+            winrt::detach_abi(part.background);
+            for (auto& child : part.children) winrt::detach_abi(child.first);
+        }
+        winrt::detach_abi(g_titleFrame);
     }
-    g_hiddenTitle.clear();
+    g_hiddenTitle->clear();
     g_titleGrid = nullptr;
     g_titleColor.reset();
     g_titleLook = {};
@@ -4604,9 +4613,9 @@ void UpdatePanelTitle(wuxc::WebView const& webView) {
         RestorePanelTitle();
         return;
     }
-    if (g_hiddenTitle.empty()) {
+    if (g_hiddenTitle->empty()) {
         wux::DependencyObject child = webView;
-        for (int depth = 0; depth < 12 && g_hiddenTitle.empty(); depth++) {
+        for (int depth = 0; depth < 12 && g_hiddenTitle->empty(); depth++) {
             auto parent = wuxm::VisualTreeHelper::GetParent(child);
             if (!parent) break;
             int count = wuxm::VisualTreeHelper::GetChildrenCount(parent);
@@ -4616,8 +4625,8 @@ void UpdatePanelTitle(wuxc::WebView const& webView) {
                 if (sibling == child || !element || !ContainsTitle(sibling)) {
                     continue;
                 }
-                g_hiddenTitle.push_back({element, element.Height(),
-                                         PartBackground(element)});
+                g_hiddenTitle->push_back({element, element.Height(),
+                                          PartBackground(element)});
                 if (auto grid = parent.try_as<wux::FrameworkElement>()) {
                     g_titleGrid = winrt::make_weak(grid);
                 }
@@ -4626,13 +4635,13 @@ void UpdatePanelTitle(wuxc::WebView const& webView) {
             }
             child = parent;
         }
-        if (g_hiddenTitle.empty()) {
+        if (g_hiddenTitle->empty()) {
             Wh_Log(L"The panel's title wasn't found");
             return;
         }
     }
     // The panel may show the title again when it reopens.
-    for (auto& part : g_hiddenTitle) {
+    for (auto& part : *g_hiddenTitle) {
         auto element = part.element;
         if (!element) continue;
         // Collapsed contents must not shrink the row.
@@ -4659,6 +4668,8 @@ void UpdatePanelTitle(wuxc::WebView const& webView) {
 }
 
 void UpdatePanelTitleSafely(wuxc::WebView const& webView) {
+    // A panel on another thread must not touch or release this one's elements.
+    if (g_panelThreadId != GetCurrentThreadId()) return;
     try {
         UpdatePanelTitle(webView);
     } catch (...) {
@@ -4784,6 +4795,7 @@ void WINAPI ReleaseWebViewOnPanelThread(PVOID param) {
     }
     // Also when the WebView is already gone.
     ForgetPanelTitle();
+    g_hiddenTitle.reset();
     g_webView = nullptr;
 }
 
@@ -5077,7 +5089,7 @@ void LogPanelLayout(wuxc::WebView const& webView) {
                  top ? top.ActualWidth() : -1.0, top ? top.ActualHeight() : -1.0,
                  g_requestedWidth.load(), g_requestedHeight.load());
     std::wstring titles = head;
-    for (auto& part : g_hiddenTitle) {
+    for (auto& part : *g_hiddenTitle) {
         if (auto element = part.element) titles += L" " + describe(element);
     }
     if (grid) {
