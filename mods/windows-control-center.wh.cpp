@@ -57,16 +57,20 @@ top, plus play / pause / next / previous.
 * With Adaptive icons on, icons turn dark over bright areas.
 
 ## What this mod changes on your system
-Some tiles change Windows settings when you click them. Do Not Disturb, Game
-Mode, dark mode, night light and brightness values written into a power plan are restored when the mod is disabled or its process ends (or
-on the next start). Other changes stay:
+Changes made with these tiles last only while the mod runs:
 
 * Do Not Disturb, Game Mode and dark mode (registry values).
-* Night light, by editing its undocumented CloudStore `Data` value.
-* Automatic brightness (written into the current power plan).
-* Brightness. If the normal brightness call fails, the value is written into the
-  current power plan.
-* Wi-Fi, Bluetooth, airplane mode, hotspot, volume and microphone.
+* Night light (its undocumented CloudStore `Data` value).
+* Automatic brightness, and brightness if the normal brightness call fails
+  (written into the current power plan).
+* Energy saver (through an undocumented Windows notification state).
+
+The original values are restored when the mod is disabled or updated. After a
+restart, sign-out, shutdown or crash, they are restored the next time the mod
+starts. For example, dark mode turned on from the panel is gone after a reboot.
+
+Wi-Fi, Bluetooth, airplane mode, hotspot, volume and microphone stay as you set
+them.
 
 The mod uses a low-level mouse hook to detect scrolling at the top edge and
 desktop double-clicks. To check for desktop icons, it writes a small temporary
@@ -318,6 +322,7 @@ static const Def DEFS[] = {
     {L"calculator", L"Calculator", L"ms-settings:", K_ACTION, 1, 1},
     {L"gamemode", L"Game Mode", L"ms-settings:gaming-gamemode", K_TOGGLE, 1, 1},
     {L"camera", L"Camera / QR", L"ms-settings:privacy-webcam", K_ACTION, 1, 1},
+    {L"power", L"Energy saver", L"ms-settings:batterysaver", K_TOGGLE, 1, 1},
     {L"cast", L"Cast", L"ms-settings:connecteddevices", K_ACTION, 1, 1},
     {L"nightlight", L"Night light", L"ms-settings:nightlight", K_TOGGLE, 1, 1},
     {L"darkmode", L"Dark mode", L"ms-settings:colors", K_TOGGLE, 1, 1},
@@ -358,7 +363,7 @@ static Look OnLookLight(const std::wstring& id) {
         return {Color(238, 255, 159, 10), white};  // amber
     if (id == L"hotspot" || id == L"gamemode")
         return {Color(238, 48, 209, 88), white};  // green
-    if (id == L"airplane" || id == L"dnd" ||
+    if (id == L"power" || id == L"airplane" || id == L"dnd" ||
         id == L"nightlight")                          // yellow
         return {whiteTile, Color(255, 255, 196, 0)};  // white tile, yellow icon
     return {Color(238, 10, 132, 255), white};
@@ -488,7 +493,7 @@ static const wchar_t* DEFAULT_LAYOUT =
     L"grp_audio:2x1[dnd,mic];grp_display:2x1[darkmode,nightlight];bluetooth:"
     L"1x1;flashlight:1x1;"
     L"grp_power:2x2[shutdown,restart,sleep,lock];"
-    L"grp_tools:2x2[clipboard,calculator,snip,camera];gamemode:1x1;phonelink:"
+    L"grp_tools:2x2[clipboard,calculator,snip,camera];power:1x1;gamemode:1x1;phonelink:"
     L"1x1;"
     L"settings:1x1;nearby:1x1;cast:1x1;captions:1x1;voicetyping:1x1";
 
@@ -630,6 +635,7 @@ static void ParseLayout(const wchar_t* s) {
             i++;
     }
 }
+static void SaveLayout();
 // "layout4": the key was bumped so that the new default order applies once
 static void LoadLayout() {
     wchar_t buf[4096] = {};
@@ -639,6 +645,13 @@ static void LoadLayout() {
     ParseLayout(buf[0] ? buf : DEFAULT_LAYOUT);
     if (g_items.empty())
         ParseLayout(DEFAULT_LAYOUT);
+    if (!UGet(L"esAdded", 0)) {  // show the tile once in an existing layout
+        if (!OnPanel(L"power")) {
+            g_items.push_back(Item{L"power", 1, 1});
+            SaveLayout();
+        }
+        USet(L"esAdded", 1);
+    }
 }
 static void SaveLayout() {
     std::wstring s;
@@ -814,7 +827,8 @@ enum {
     T_ICON,
     T_BR,
     T_FLASHBACK,
-    T_WIFI
+    T_WIFI,
+    T_TIP
 };
 enum {
     HIT_TILE = 1,
@@ -1318,6 +1332,13 @@ static const GUID P_BRIGHTNESS = {0xaded5e82, 0xb909, 0x4619,
 static const GUID P_ADAPT = {0xfbd9aa66, 0x9553, 0x4097,
     {0xba, 0x44, 0xed, 0x6e, 0x9d, 0x65, 0xea, 0xb8}};
 
+static const GUID P_ESAVER = {0xde830923, 0xa562, 0x41af,
+    {0xa0, 0x86, 0xe3, 0xa2, 0xc6, 0xba, 0xd2, 0xda}};
+static const GUID P_ESLEVEL = {0xe69653ca, 0xcf7f, 0x4f05,
+    {0xaa, 0x73, 0xcb, 0x83, 0x3f, 0xa9, 0x0a, 0xd4}};
+static const GUID* SubGroup(const GUID& setting) {
+    return setting == P_ESLEVEL ? &P_ESAVER : &P_VIDEO;
+}
 static bool ActiveScheme(GUID* g) {
     GUID* p = nullptr;
     if (PowerGetActiveScheme(nullptr, &p) != ERROR_SUCCESS || !p)
@@ -1328,8 +1349,7 @@ static bool ActiveScheme(GUID* g) {
 }
 // ---- original values ----------------------------------------------------
 // Saved in mod storage before the first change, so they survive a killed
-// process. Restored on unload, by the launcher when the tool process dies, and
-// on the next start.
+// process. Restored on unload and on the next start.
 static const wchar_t* K_GAMEBAR = L"Software\\Microsoft\\GameBar";
 struct RegOrig {
     const wchar_t *tag, *key, *name;
@@ -1381,9 +1401,10 @@ static void BackupVideo(const GUID& scheme, const GUID& setting) {
     if (SGet(pair))
         return;
     DWORD ac = 0, dc = 0;
-    if (PowerReadACValueIndex(nullptr, &scheme, &P_VIDEO, &setting, &ac) !=
-            ERROR_SUCCESS ||
-        PowerReadDCValueIndex(nullptr, &scheme, &P_VIDEO, &setting, &dc) !=
+    if (PowerReadACValueIndex(nullptr, &scheme, SubGroup(setting), &setting,
+                              &ac) != ERROR_SUCCESS ||
+        PowerReadDCValueIndex(nullptr, &scheme, SubGroup(setting), &setting,
+                              &dc) !=
             ERROR_SUCCESS)
         return;
     SSet(pair + L"_ac", (int)ac);
@@ -1392,7 +1413,38 @@ static void BackupVideo(const GUID& scheme, const GUID& setting) {
     Wh_SetStringValue(UKey(L"o_schemes").c_str(),
                       (OrigSchemes() + pair + L";").c_str());
 }
+// Energy saver: Windows has no public API. This is the internal state its own
+// toggle uses (WNF_PO_ENERGY_SAVER_OVERRIDE, 1 = on, 2 = off).
+static const ULONGLONG WNF_ENERGY_SAVER = 0x41C6013DA3BC3075ULL;
+static int ReadEnergySaver() {  // 1 on, 0 off, -1 unknown
+    typedef LONG(NTAPI * Query)(const ULONGLONG*, const void*, const void*,
+                                ULONG*, void*, ULONG*);
+    static auto query = (Query)(void*)GetProcAddress(
+        GetModuleHandleW(L"ntdll.dll"), "NtQueryWnfStateData");
+    DWORD value = 0;
+    ULONG stamp = 0, size = sizeof value;
+    if (!query || query(&WNF_ENERGY_SAVER, nullptr, nullptr, &stamp, &value,
+                        &size) != 0 || size != sizeof value || value > 2)
+        return -1;
+    return value == 1;
+}
+static bool WriteEnergySaver(bool on) {
+    typedef LONG(NTAPI * Update)(const ULONGLONG*, const void*, ULONG,
+                                 const void*, const void*, ULONG, ULONG);
+    static auto update = (Update)(void*)GetProcAddress(
+        GetModuleHandleW(L"ntdll.dll"), "NtUpdateWnfStateData");
+    DWORD value = on ? 1 : 2;
+    LONG status = update ? update(&WNF_ENERGY_SAVER, &value, sizeof value,
+                                  nullptr, nullptr, 0, 0)
+                         : -1;
+    Wh_Log(L"energy saver %d: status 0x%08X", on, (unsigned)status);
+    return status == 0;
+}
 static void RestoreOriginals() {
+    if (int was = SGet(L"o_es")) {
+        WriteEnergySaver(was == 2);
+        SDel(L"o_es");
+    }
     bool theme = false;
     for (auto& r : RegOrigs()) {
         std::wstring t = r.tag;
@@ -1429,9 +1481,9 @@ static void RestoreOriginals() {
             SUCCEEDED(CLSIDFromString(pair.substr(0, 38).c_str(), &scheme)) &&
             SUCCEEDED(CLSIDFromString(pair.substr(38).c_str(), &setting)) &&
             SGet(pair)) {
-            PowerWriteACValueIndex(nullptr, &scheme, &P_VIDEO, &setting,
+            PowerWriteACValueIndex(nullptr, &scheme, SubGroup(setting), &setting,
                                    SGet(pair + L"_ac"));
-            PowerWriteDCValueIndex(nullptr, &scheme, &P_VIDEO, &setting,
+            PowerWriteDCValueIndex(nullptr, &scheme, SubGroup(setting), &setting,
                                    SGet(pair + L"_dc"));
             if (ActiveScheme(&active) && active == scheme)
                 PowerSetActiveScheme(nullptr, &scheme);
@@ -1451,6 +1503,16 @@ static void WriteVideoSetting(const GUID& setting, DWORD v) {
     PowerWriteACValueIndex(nullptr, &s, &P_VIDEO, &setting, v);
     PowerWriteDCValueIndex(nullptr, &s, &P_VIDEO, &setting, v);
     PowerSetActiveScheme(nullptr, &s);
+}
+// Energy saver has no switch API: "turn on at 100% battery" turns it on right
+// away while on battery, 0% (never) turns it off
+static void SetEnergySaver(bool on) {
+    Post([on] {
+        int was = ReadEnergySaver();
+        if (was >= 0 && !SGet(L"o_es"))
+            SSet(L"o_es", was ? 2 : 1);
+        WriteEnergySaver(on);
+    });
 }
 // Automatic (adaptive) brightness: the "Change brightness automatically" power
 // setting
@@ -2184,7 +2246,13 @@ static void QueryAudioKind() {
 
 // ---------------------------------------------------------------- state
 // refresh
+static DWORD g_esClick;  // Windows needs a moment to switch energy saver
 static void RefreshStates() {
+    if (!g_esClick || GetTickCount() - g_esClick > 3000) {
+        int es = ReadEnergySaver();
+        if (es >= 0)
+            g_state[L"power"] = es;
+    }
     // cheap, always fresh
     int v, m;
     AudioRead(eRender, &v, &m);
@@ -3075,6 +3143,12 @@ static void Activate(const std::wstring& id) {
             HideOverlay(true);
             Open(L"ms-settings:nightlight");
         }  // no night light data yet: open its settings
+    } else if (id == L"power") {
+        Toggle(L"power");
+        g_esClick = GetTickCount() | 1;
+        SetEnergySaver(St(L"power") != 0);
+        g_brTries = 4;  // energy saver dims the screen
+        SetTimer(g_hwnd, T_BR, 1200, nullptr);
     } else if (id == L"flashlight") {
         // the control center closes and the full-screen white window takes over
         // (FinishHide shows it)
@@ -3943,6 +4017,12 @@ static void DrawIconRaw(Graphics& g,
         fillStroke(body, 0.1f);
         dot(0.f, 0.29f, 0.25f);    // lens centre
         dot(0.7f, -0.14f, 0.07f);  // flash
+    } else if (id == L"power") {
+        PointF pts[] = {{0.2f, -1.0f}, {-0.6f, 0.1f},  {-0.05f, 0.1f},
+                        {-0.2f, 1.0f}, {0.6f, -0.15f}, {0.05f, -0.15f}};
+        GraphicsPath p;
+        p.AddPolygon(pts, 6);
+        fillStroke(p);
     } else if (id == L"shutdown") {
         // power symbol: an open ring with a bar through the gap
         g.DrawArc(&pen, -0.78f, -0.68f, 1.56f, 1.56f, -50.f, 280.f);
@@ -5867,6 +5947,90 @@ static void DrawSpotlight() {
     }
 }
 // ---- SPOT END
+// ---- tile name tooltip: glass pill after resting on a tile for 1.5 s
+static std::wstring g_tipKey;  // tile under the cursor
+static RECT g_tipRect;
+static bool g_tipShow;
+static int HitTest(int x, int y);
+static void Present();
+static const Def* TipTile(int x, int y, RECT* r) {
+    int i = HitTest(x, y);
+    if (i < 0)
+        return nullptr;
+    const Hit& h = g_hits[i];
+    *r = h.r;
+    if (h.type == HIT_GMEMBER)
+        return &DEFS[h.sub];
+    if (h.type == HIT_TILE && h.idx >= 0 && h.idx < (int)g_items.size())
+        return FindDef(g_items[h.idx].id);  // null for a group
+    return nullptr;
+}
+static void TipHide() {
+    KillTimer(g_hwnd, T_TIP);
+    g_tipKey.clear();
+    bool was = g_tipShow;
+    g_tipShow = false;
+    if (was && g_visible)
+        Present();
+}
+static void TipMove(int x, int y) {
+    RECT r = {};
+    const Def* d = nullptr;
+    if (g_visible && !g_down && !g_rDrag && !g_edit && !g_swActive)
+        d = TipTile(x, y, &r);
+    if (!d) {
+        if (!g_tipKey.empty())
+            TipHide();
+        return;
+    }
+    if (g_tipKey == d->id)
+        return;  // still on the same tile
+    TipHide();
+    g_tipKey = d->id;
+    SetTimer(g_hwnd, T_TIP, 1000, nullptr);
+}
+static void TipTimer() {
+    KillTimer(g_hwnd, T_TIP);
+    const Def* d = TipTile(g_hover.x, g_hover.y, &g_tipRect);
+    if (d && g_tipKey == d->id && !g_down && !g_edit && !g_swActive) {
+        g_tipShow = true;
+        Present();
+    }
+}
+static void DrawTooltip() {
+    if (!g_tipShow || g_swActive || g_edit || g_anim < 1.f)
+        return;
+    const Def* d = FindDef(g_tipKey);
+    if (!d)
+        return;
+    Graphics g(g_presDC);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetPixelOffsetMode(PixelOffsetModeHalf);
+    g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+    float sc = Scale(), px = 19 * sc, h = 42 * sc, gap = 8 * sc;
+    float w = TextW(g, d->name, R_TXT, px) + 34 * sc;
+    float x = (g_tipRect.left + g_tipRect.right - w) / 2;
+    x = std::clamp(x, gap, max(gap, W - w - gap));
+    float y = g_tipRect.top - h - gap;  // above the tile, below if no room
+    if (y < gap)
+        y = g_tipRect.bottom + gap;
+    GraphicsPath pill;
+    RRPath(pill, x, y, w, h, h / 2);
+    SolidBrush back(Color(150, 22, 24, 34));  // keeps the text readable
+    g.FillPath(&back, &pill);
+    bool noHits = g_noHits;
+    float xo = g_xoff, yo = g_yoff;
+    g_noHits = true;
+    g_xoff = g_yoff = 0;
+    Glass(g, x, y, w, h, h / 2, 1.f, Color(38, 255, 255, 255), true);
+    g_noHits = noHits;
+    g_xoff = xo;
+    g_yoff = yo;
+    Pen rim(Color(110, 255, 255, 255), max(1.f, 1.2f * sc));
+    g.DrawPath(&rim, &pill);
+    Txt(g, d->name, R_TXT, px, FontStyleRegular, Color(255, 255, 255, 255), x,
+        y, w, h, StringAlignmentCenter, StringAlignmentCenter);
+}
 static void Present() {
     if (!g_pageDC || !g_hdrDC || !g_presDC || !g_hwnd)
         return;
@@ -5901,6 +6065,7 @@ static void Present() {
         Blend(g_presDC, 0, dy, W, ph, g_pageDC, 0, sp);
     }
     DrawSpotlight();
+    DrawTooltip();
     PushDC(g_presDC, a);
 }
 static void Render() {
@@ -5929,6 +6094,8 @@ static void FinishHide() {
     KillTimer(g_hwnd, T_SLANIM);
     KillTimer(g_hwnd, T_ICON);
     KillTimer(g_hwnd, T_BR);
+    TipHide();
+    g_tipShow = false;
     ShowWindow(g_hwnd, SW_HIDE);
     FreeBuffers();
     g_anim = 0;
@@ -6854,6 +7021,9 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_MOUSEMOVE || (m >= WM_LBUTTONDOWN && m <= WM_MOUSEHWHEEL) ||
         m == WM_APP_WHEEL || m == WM_APP_HWHEEL || m == WM_INPUT)
         g_userTick = GetTickCount();
+    if ((m > WM_MOUSEMOVE && m <= WM_MOUSEHWHEEL) || m == WM_APP_WHEEL ||
+        m == WM_APP_HWHEEL || m == WM_KEYDOWN)
+        TipHide();
     switch (m) {
         case WM_APP_SHOW: {
             POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -7084,6 +7254,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                     KillTimer(h, T_BR);
                 if (g_visible && !g_swActive)
                     Render();
+            } else if (w == T_TIP) {
+                TipTimer();
             } else if (w == T_WIFI) {
                 KillTimer(h, T_WIFI);
                 QuerySsid();
@@ -7211,6 +7383,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             g_hover = POINT{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             TRACKMOUSEEVENT tme = {sizeof tme, TME_LEAVE, h, 0};
             TrackMouseEvent(&tme);
+            TipMove(g_hover.x, g_hover.y);
             static DWORD lastSpot;
             if (!g_down && g_visible && GetTickCount() - lastSpot >= 14) {
                 lastSpot = GetTickCount();
@@ -7330,6 +7503,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             }
             return 0;
         case WM_MOUSELEAVE:
+            TipHide();
             g_hover = POINT{-10000, -10000};
             if (g_visible)
                 Present();
@@ -8099,22 +8273,6 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-// The launcher process outlives the tool process: it restores the original
-// values when the tool process ends for any reason, including being killed.
-static HANDLE g_watchThread, g_watchStop, g_toolProcess;
-static DWORD WINAPI WatchProc(LPVOID) {
-    HANDLE w[2] = {g_toolProcess, g_watchStop};
-    if (WaitForMultipleObjects(2, w, FALSE, INFINITE) == WAIT_OBJECT_0 + 1)
-        WaitForSingleObject(g_toolProcess, 10000);  // let it unload first
-    // skip if a tool process is still running
-    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE,
-                              L"windhawk-tool-mod_" WH_MOD_ID))
-        CloseHandle(m);
-    else
-        RestoreOriginals();
-    return 0;
-}
-
 void Wh_ModAfterInit() {
     if (!g_isToolModProcessLauncher) {
         return;
@@ -8172,11 +8330,8 @@ void Wh_ModAfterInit() {
         return;
     }
 
+    CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
-    g_toolProcess = pi.hProcess;
-    g_watchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (g_watchStop)
-        g_watchThread = CreateThread(nullptr, 0, WatchProc, nullptr, 0, nullptr);
 }
 
 void Wh_ModSettingsChanged() {
@@ -8189,15 +8344,6 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
-        if (g_watchThread) {
-            SetEvent(g_watchStop);
-            WaitForSingleObject(g_watchThread, INFINITE);
-            CloseHandle(g_watchThread);
-        }
-        if (g_watchStop)
-            CloseHandle(g_watchStop);
-        if (g_toolProcess)
-            CloseHandle(g_toolProcess);
         return;
     }
 
