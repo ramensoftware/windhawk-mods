@@ -2,7 +2,7 @@
 // @id              wheel-context-menu
 // @name            Wheel Context Menu
 // @description     Replaces classic context menus with a fading, rotating wheel you can spin, scroll, type into and rearrange
-// @version         0.1
+// @version         0.3
 // @author          Johhannas Reyn
 // @github          https://github.com/JohhannasReyn
 // @homepage        https://thegnosys.com
@@ -26,12 +26,23 @@ fade out toward the top and bottom of the arc.
 - Scroll inside the wheel to step one item. Scroll outside it to dismiss.
 - Optional "Tilt to spin": move above or below the centre band to spin the
   wheel, faster the further you go.
-- Click a label to choose it. A click on empty space inside the wheel
-  chooses the highlighted item by default; that can be changed to do
-  nothing, close the menu, or go back out of a submenu. Click outside to
-  dismiss.
+- Click a label to choose it. A click on empty space inside the wheel goes
+  back out of a submenu, or closes the menu at the top level; it can be
+  set to choose the highlighted item, do nothing, or close the menu
+  instead. Click outside to dismiss.
 - Press and pull a label to rearrange. The order is remembered for that menu.
 - Right-click inside the wheel for the standard menu.
+- "Expand submenus on hover" (on by default): the highlighted entry's
+  submenu opens at once, whether you scrolled to the entry or pointed at it, and
+  closes as the highlight moves on. The scroll wheel and keyboard stay on
+  the menu you are in, so you can scroll straight past entries with
+  submenus. To work in the submenu, move the cursor out towards it or into
+  it; move back over the parent (or back the way you came) to return.
+  While this is on, the parent menu stays on show (Stack outward or
+  Alternate; not Replace), so the menu under the cursor never changes or
+  moves while you point at it. The opening animation (fade, grow, fan or
+  none) and its length can be chosen. A submenu that hasn't been opened
+  yet appears once the highlight rests on its entry for a moment.
 
 **Keyboard**
 - Type a name to jump to it. Up / Down step, Left / Right jump to the ends.
@@ -41,20 +52,49 @@ fade out toward the top and bottom of the arc.
 feature: "List" is a regular box, "Sliding list" is the wheel straightened
 into a column.
 
-**Last choice note** (off by default) shows what you last chose from a
-wheel, and how long ago, as a greyed entry at the top or bottom of the list
-or in the centre of the wheel. Handy after an accidental click.
+**Last choice note** (in the centre of the wheel by default) shows what you
+last chose from a wheel, and how long ago. It can also go at the top or
+bottom of the list, or be turned off. Handy after an accidental click.
 
 **Menu options** (last entry in the menu) changes most settings on the
-spot. A change made there holds until you next change the mod's settings in
-Windhawk, which then take over again.
+spot. A change made there holds until you change that same setting in
+Windhawk, which then takes over again.
+
+**Manage configs**, at the end of Menu options, saves the current choices
+as a profile, loads one, renames one, or deletes one. Saving asks for a
+name: type it and press Enter (Esc keeps "Profile 1", "Profile 2" and so
+on); **Rename config** changes it later. Load also offers **Restore
+defaults** (the mod's shipped settings) and **Use Windhawk settings**
+(drops every choice made in the menu). Loading, restoring and deleting ask
+"Are you sure?" first. Config names must differ from each other.
+
+The same actions are on the Settings tab under **Saved configs**: pick an
+action, a slot (1 to 12) and, for Save or Rename, a name, then save the
+settings. It runs once, when the next menu opens. That page can't list the
+slots, so check their names under Manage configs.
 
 ## Windows 11
 
 Explorer's modern context menu is not a classic menu, so the wheel only
 appears where the classic one would: after "Show more options", with
-Shift + right-click, or everywhere if you restore the classic menu (for
-example with the "Classic context menu on Windows 11" mod).
+Shift + right-click, or everywhere once the classic menu is restored.
+
+Two ways to restore it:
+
+- The **Classic context menu on Windows 11** mod from the Windhawk catalog.
+  It works without registry changes and is the recommended route.
+- The registry tweak. Since the November 2026 update for 25H2 two keys are
+  needed, both with an empty default value, then restart Explorer:
+
+  ```
+  HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32
+  HKCU\Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}\InprocServer32
+  ```
+
+  Windows updates have undone this tweak before and may again. If the
+  modern menu comes back, check both keys. With logging turned on (the
+  mod's Advanced tab), the mod notes at startup when it finds only one of
+  the keys, or neither.
 
 ## Other programs
 
@@ -75,7 +115,7 @@ takes the menu, so use one at a time.
 - A menu whose top level has owner-drawn items with no readable text is
   shown as the standard menu instead. Inside a submenu such items show as
   "Item N".
-- Menu icons are not shown.
+- Icons that a program draws itself (owner-drawn) are not shown.
 - Stacked submenus can run past the screen edge when a menu is deep.
 */
 // ==/WindhawkModReadme==
@@ -102,22 +142,42 @@ takes the menu, so use one at a time.
   - first: First item
   - last: Last choice
   - smart: Last choice, or Paste after Cut/Copy
-- recentOnTop: 0
+- recentOnTop: 3
   $name: Recent choices on top
   $description: How many recent choices to move to the top of the wheel. 0 turns this off.
-- submenus: replace
+- submenus: stack
   $name: Submenus
+  $description: With "Expand submenus on hover" turned on, "Replace the wheel" is not available, since the parent menu has to stay on show; "Replace" then behaves as "Stack outward".
   $options:
   - replace: Replace the wheel
   - stack: Stack outward as rings
   - alternate: Alternate between two rings
-- theme: dark
+- hoverSubmenus: true
+  $name: Expand submenus on hover
+  $description: >-
+    The highlighted entry's submenu opens at once, whether you scrolled or
+    pointed to it, and closes again as the highlight moves on. Scrolling and
+    the keyboard stay on the menu you are in until you move the cursor out
+    towards the submenu or into it. The parent menu stays on show while this
+    is on (Stack outward or Alternate), so the menu you are pointing at
+    never moves under the cursor.
+- expandTime: 100
+  $name: Submenu expansion time (ms)
+  $description: How long the opening animation runs. Menu options offers 50 to 450 ms in steps of 50; any other value here shows there as "Custom".
+- expandAnim: fade
+  $name: Submenu expansion animation
+  $options:
+  - fade: Fade in
+  - grow: Grow out from the parent
+  - fan: Fan out from the entry
+  - none: None
+- theme: system
   $name: Theme
   $options:
   - dark: Dark
   - light: Light
   - system: Match Windows
-- accent: false
+- accent: true
   $name: Use the Windows accent color
   $description: Colors the outline and the highlight with your Windows accent color.
 - tilt: false
@@ -134,7 +194,12 @@ takes the menu, so use one at a time.
   $description: Half-height of the centre band, in tenths of a degree.
 - itemSpacing: 12
   $name: Item spacing
-  $description: Degrees between items on the inner ring.
+  $description: Degrees between items on the wheel's inner ring. In the list shapes it sets the row height in proportion, with 12 as the normal spacing.
+- textSize: 15
+  $name: Text size
+  $description: Size of the menu text, from 9 to 30. The rest of the menu scales with it.
+- icons: true
+  $name: Show menu icons
 - wrap: false
   $name: Wrap long lists
 - fadeOutAfter: 60
@@ -145,7 +210,7 @@ takes the menu, so use one at a time.
   $description: Opacity of the label backgrounds at the centre of the arc, 0 to 100.
 - edgeOpacity: 45
   $name: Edge opacity
-  $description: Opacity half way toward the ends of the arc (1:30 and 4:30), 0 to 100.
+  $description: Opacity half way toward the ends of the arc (1:30 and 4:30), 0 to 100. In the sliding list, the same for rows half way to the top and bottom.
 - textColor: ""
   $name: Text color
   $description: Hex color such as #F2F2F2. Leave empty to follow the theme.
@@ -155,15 +220,15 @@ takes the menu, so use one at a time.
 - highlightColor: ""
   $name: Highlight color
   $description: Hex color such as #3D7EFF. Leave empty to follow the theme or accent.
-- emptyClick: choose
+- emptyClick: back
   $name: Click on empty space
   $description: What a click inside the wheel does when it is not on a label, for example at the centre where the wheel opened. Choosing the highlighted item makes "right-click, click" repeat your last choice.
   $options:
   - choose: Choose the highlighted item
   - nothing: Do nothing
   - close: Close the menu
-  - back: Go back to the previous menu
-- showLast: none
+  - back: Go back to the previous menu, or close it from the first one
+- showLast: center
   $name: Show the last choice
   $description: Shows a greyed, non-selectable note of the last item chosen from a wheel and how long ago, so an accidental click can be identified at a glance. Choices made in the standard menu are not recorded.
   $options:
@@ -196,6 +261,26 @@ takes the menu, so use one at a time.
 - neverPreselect: Delete
   $name: Never highlight on open
   $description: Items that are never highlighted when the wheel opens, so a stray click cannot repeat them.
+- configAction: none
+  $name: Saved configs
+  $description: >-
+    Saves, loads, renames or deletes the config in the slot below. It runs
+    once, the next time a menu opens after you save these settings. To run
+    the same action on the same slot again, set this to Nothing first. The
+    slots and their names are listed in the menu under Menu options, Manage
+    configs.
+  $options:
+  - none: Nothing
+  - save: Save the current choices to the slot
+  - load: Load the slot
+  - rename: Rename the slot
+  - delete: Delete the slot
+- configSlot: 1
+  $name: Config slot
+  $description: 1 to 12, the same slots as Profile 1 to Profile 12 in the menu.
+- configName: ""
+  $name: Config name
+  $description: The name for Save and Rename. Left empty, the slot is called "Profile N".
 */
 // ==/WindhawkModSettings==
 
@@ -214,7 +299,9 @@ takes the menu, so use one at a time.
 #include <cstdint>
 #include <cwchar>
 #include <cwctype>
+#include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // ---------------------------------------------------------------------------
@@ -245,7 +332,9 @@ struct Config {
     float outlineWidth = 1.5f;
     float outlineShadow = 0.55f; // dark halo so the white line shows on white
     bool innerOutline = true;
-    float fontSize = 15.0f;
+    float fontSize = 15.0f;      // at text scale 1
+    float textScale = 1.0f;      // the Text size setting; scales the whole menu
+    bool icons = true;           // show the menu's own icons
     const wchar_t* fontName = L"Segoe UI";
 
     // Angular alpha profile of the wheel, clockwise from 12:00.
@@ -265,7 +354,7 @@ struct Config {
 
     // Navigation.
     float stepDeg = 12.0f;       // angle between adjacent items
-    float deadBandDeg = 7.5f;    // band lines sit at 3:00 +/- this (2:45, 3:15)
+    float deadBandDeg = 7.5f;    // band lines sit at 3:00 +/- this
     float maxSpeed = 18.0f;      // items per second at full tilt
     float expo = 1.4f;           // tilt response curve; 1 = linear
     float tiltRange = 0.55f;     // fraction of the radius where tilt maxes out
@@ -276,12 +365,15 @@ struct Config {
     bool guides = false;         // draw the dead-band lines
 
     // Look. ApplyTheme() turns these into the colours above.
-    int theme = 0;               // 0 dark, 1 light, 2 follow Windows
-    bool accentOutline = false;  // outline in the Windows accent colour
+    int theme = 2;               // 0 dark, 1 light, 2 follow Windows
+    bool accentOutline = true;   // outline in the Windows accent colour
 
     // Submenus: 0 replace the wheel's contents, 1 stack outward as rings,
     // 2 alternate between an inner and an outer ring.
-    int menuMode = 0;
+    int menuMode = 1;
+    bool hoverSubs = true;       // the highlighted entry's submenu peeks open
+    float expandSec = 0.10f;     // how long the peek's opening animation runs
+    int expandAnim = 0;          // 0 fade, 1 grow, 2 fan, 3 none
     float ringGap = 16.0f;       // rim of one ring to the labels of the next
     float minStepDeg = 3.5f;     // finest label spacing on outer rings
     float parentDim = 0.55f;     // opacity of the rings behind the active one
@@ -289,11 +381,12 @@ struct Config {
     // A click inside the menu that is not on a label: 0 chooses the
     // highlighted item, 1 does nothing, 2 closes the menu, 3 goes back out of
     // a submenu.
-    int emptyClick = 0;
+    int emptyClick = 3;
+
 
     // A greyed note of the last choice: 0 off, 1 top of the list, 2 bottom
     // of the list, 3 centre of the wheel.
-    int lastNote = 0;
+    int lastNote = 3;
 
     // Shape: 0 the wheel, 1 a regular list in a box (the list stays put and
     // the highlight moves), 2 a sliding list (the wheel straightened out: the
@@ -305,6 +398,7 @@ struct Config {
     bool preferLeft = false;
     float edgeKeep = 0.5f;       // share of the radius kept on screen at the
                                  // top and bottom edges
+    float slideEdgeKeep = 0.75f; // the same for the sliding list's run of rows
 
     // Rearranging: press a label and hold, or press and pull.
     float holdSec = 0.30f;
@@ -316,7 +410,7 @@ struct Config {
     // Memory.
     int preselect = 2;           // 0 first item, 1 last choice,
                                  // 2 last choice + follow-ups (Copy -> Paste)
-    int mruCount = 0;            // recent choices hoisted to the top; 0 = off
+    int mruCount = 3;            // recent choices hoisted to the top; 0 = off
 
     // Lifetime. The timeout counts from the last interaction, not from open.
     float idleTimeoutSec = 60.0f;
@@ -351,6 +445,22 @@ enum : int {
     ID_INFO = -6,         // the greyed "Last: ..." note; never selectable
     ID_REAL = 1,           // a real menu item; see cmd / hOwner / pos
     ID_OPT_BASE = 1000,   // radio choices: base + setting * 32 + choice
+    // Saved configs, inside Menu options. Slot 31 of LOAD is "Restore
+    // defaults". A question entry lists "Are you sure?", No and Yes.
+    ID_ACT_SAVE = 20000,
+    ID_ACT_NO = 20001,
+    ID_ACT_LOADYES = 20200,  // + slot: does it
+    ID_ACT_DELYES = 20400,
+    ID_ACT_RENAME = 20500,   // + slot
+};
+constexpr int kProfileSlots = 12;
+constexpr int kDefaultsSlot = 31;
+constexpr int kWindhawkSlot = 30;
+
+// A menu item's icon, copied out of the menu: premultiplied BGRA, top-down.
+struct IconData {
+    int w = 0, h = 0;
+    std::vector<uint32_t> px;
 };
 
 struct Item {
@@ -361,6 +471,7 @@ struct Item {
     bool hoisted = false;     // shown at the top as a recent choice
     bool radio = false;       // one of a group of exclusive choices
     bool checked = false;     // the current choice in that group
+    std::wstring why;         // for a greyed option: why it can't be chosen
 
     // For real menu items.
     UINT cmd = 0;             // command ID
@@ -369,6 +480,7 @@ struct Item {
     HMENU hSub = nullptr;     // its submenu, if any
     bool lazy = false;        // submenu not read yet (sub holds a stand-in)
     std::wstring command;     // for ID_CUSTOM
+    std::shared_ptr<const IconData> icon;  // shared by copies of the item
     std::vector<Item> sub;
 };
 
@@ -391,11 +503,13 @@ enum : int { R_NONE = 0, R_COMMAND, R_NATIVE };
 struct Level {
     std::vector<Item> items;
     double savedRot = 0.0;  // parent's position, restored on Back
+    int fromIdx = 0;        // the parent entry this level hangs off
     std::vector<float> widths;  // measured label widths, px
     float widthScale = 0.0f;
     std::vector<Item>* src = nullptr;  // where this level lives in the model
     std::wstring rootText;      // top-level entry this level hangs off
     int hoisted = 0;            // leading items that are recent choices
+    bool icons = false;         // some item has an icon: all get the column
     float innerPx = 0.0f;       // where this level's labels start
     float rimPx = 0.0f;         // its outline radius
     float step = 0.0f;          // degrees between its items
@@ -421,10 +535,15 @@ struct Wheel {
     POINT center = {};       // screen px
     bool tiltArmed = false;  // tilt waits until the cursor is in the band
     RECT mon = {};           // the monitor the menu opened on
+    RECT work = {};          // and the part of it clear of the taskbar
     double extTop = 0.0;     // straight shapes: how far the menu reaches
     double extBottom = 0.0;  // above and below the centre line, px
     float scale = 1.0f;
-    int size = 0;            // window is size x size px
+    int size = 0;            // drawing space is size x size px, cursor centred
+    int sizeFloor = 0;       // `size` never drops below this while open
+    float dpiScale = 1.0f;   // the monitor's scale; `scale` adds the text size
+    int surfX0 = 0;          // the window shows columns surfX0..surfX0+surfW
+    int surfW = 0;           // of it (all of it for the wheel)
     float outerPx = 0.0f;    // current rim radius, px (fits this level)
     float tiltR = 0.0f;      // radius the dead band and tilt are measured on
     std::vector<float> bgRadii;
@@ -454,6 +573,38 @@ struct Wheel {
     double target = 0.0;     // detent the wheel eases toward when not tilting
     int wheelAccum = 0;
     bool tiltHeld = false;   // wheel/keys took over; tilt waits for movement
+    // Submenus on hover. The highlighted entry's submenu is shown as a
+    // "peek": laid out like the next ring out but not on the stack, so the
+    // scroll wheel and keyboard stay on the menu you are in.
+    struct {
+        bool on = false;
+        Level lvl;
+        int from = -1;          // the entry it hangs off (on the top level)
+        double t0 = 0.0;        // when it appeared, for the animation
+    } peek;
+    // A submenu that took the focus by cursor movement: how it did, so the
+    // matching movement hands the focus back.
+    bool childByHover = false;  // focus moved out by hover, not a click
+    bool childEntered = false;  // the cursor has been inside it
+    bool childLeftParent = false; // the cursor has been off the parent ring
+    bool childOutward = true;   // it sits outside its parent (not Alternate's inner ring)
+    // After Back, that entry's submenu stays closed until the highlight
+    // has left it and come back.
+    int peekSuppress = -1;
+    // Typing a name for a saved config.
+    bool naming = false;
+    int nameSlot = -1;
+    std::wstring nameBuf;
+    std::wstring nameTitle;  // "Name for Profile 2", fixed while typing
+    bool nameTaken = false;  // the last Enter hit a name already in use
+    // A submenu not read yet is read only once the highlight has rested on
+    // its entry, since reading it runs the owner's code (WM_INITMENUPOPUP).
+    int peekWait = -1;
+    double peekWaitSince = 0.0;
+    // A submenu taken over without moving anything may sit with its list
+    // position outside 0..N-1; the first scroll step brings it back.
+    bool rotFree = false;
+    double rotFreeAt = 0.0;
     POINT holdPos = {};
 
     double openTime = 0.0;
@@ -471,7 +622,8 @@ struct Wheel {
     HDC memDC = nullptr;
     HBITMAP dib = nullptr;
     HGDIOBJ oldBmp = nullptr;
-    int dibSize = 0;
+    int dibSize = 0;         // height of the surface
+    int dibW = 0;            // and its width
 
     // Direct2D / DirectWrite.
     ID2D1Factory* d2d = nullptr;
@@ -513,7 +665,9 @@ static bool g_classRegistered = false;
 static std::atomic<bool> g_busy{false};
 static std::atomic<bool> g_unloading{false};
 static std::atomic<bool> g_cfgDirty{true};
-static std::atomic<bool> g_dropOverrides{false};
+static std::atomic<bool> g_dropOverrides{false};  // drop them all
+// The Windhawk values of the in-menu options when last loaded.
+static std::vector<float> g_baseSnap;
 
 static const double kPi = 3.14159265358979323846;
 
@@ -600,7 +754,9 @@ static int ItemCount() { return int(g.stack.back().items.size()); }
 static bool RingVisible(size_t d) {
     const size_t n = g.stack.size();
     if (cfg.menuMode == 1) return true;
-    if (cfg.menuMode == 2) return d + 2 >= n;  // the deepest and its parent
+    // Alternate: the deepest and its parent. While a submenu peeks, the
+    // peek takes the parent's ring, as it would once it is real.
+    if (cfg.menuMode == 2) return g.peek.on ? d + 1 == n : d + 2 >= n;
     return d + 1 == n;
 }
 
@@ -608,7 +764,19 @@ static bool RingVisible(size_t d) {
 static bool Straight() { return cfg.shape != 0; }
 
 // Height of a row in a straight menu.
-static float RowHeight() { return (cfg.pillHeight + 3.0f) * g.scale; }
+// Follows the Item spacing setting (12 is the default), but never so tight
+// that rows overlap.
+static float RowHeight() {
+    const float h = (cfg.pillHeight + 3.0f) * cfg.stepDeg / 12.0f;
+    return std::max(cfg.pillHeight + 1.0f, h) * g.scale;
+}
+
+// Width of the icon column, and of everything beside an item's text.
+static float IconCol(float s) { return 22 * s; }
+static float ExtraWidth(const Level& lvl, const Item& it, float s) {
+    return (it.sub.empty() ? 0 : 18 * s) + (it.radio ? 18 * s : 0) +
+           (lvl.icons ? IconCol(s) : 0);
+}
 
 // The list position sitting on the centre line of the active level.
 static double TopRef() {
@@ -650,7 +818,35 @@ static bool InsideWheel(POINT pt) {
 // Graphics resources
 // ---------------------------------------------------------------------------
 
+static std::unordered_map<const IconData*, ID2D1Bitmap*> g_iconBitmaps;
+
+static void ReleaseIconBitmaps() {
+    for (auto& entry : g_iconBitmaps)
+        if (entry.second) entry.second->Release();
+    g_iconBitmaps.clear();
+}
+
+// The Direct2D bitmap for an icon, made the first time it is drawn.
+static ID2D1Bitmap* IconBitmap(const IconData* icon) {
+    const auto found = g_iconBitmaps.find(icon);
+    if (found != g_iconBitmaps.end()) return found->second;
+    ID2D1Bitmap* bmp = nullptr;
+    D2D1_BITMAP_PROPERTIES bp = {};
+    bp.pixelFormat.format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    bp.pixelFormat.alphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
+    bp.dpiX = bp.dpiY = 96.0f;
+    D2D1_SIZE_U sz;
+    sz.width = UINT32(icon->w);
+    sz.height = UINT32(icon->h);
+    if (FAILED(g.rt->CreateBitmap(sz, icon->px.data(), UINT32(icon->w) * 4,
+                                  &bp, &bmp)))
+        bmp = nullptr;
+    g_iconBitmaps[icon] = bmp;  // a failure is remembered too
+    return bmp;
+}
+
 static void DiscardDeviceResources() {
+    ReleaseIconBitmaps();
     SafeRelease(g.bg);
     SafeRelease(g.brush);
     SafeRelease(g.rt);
@@ -658,7 +854,7 @@ static void DiscardDeviceResources() {
 }
 
 static bool EnsureSurface() {
-    if (g.dib && g.dibSize == g.size) return true;
+    if (g.dib && g.dibSize == g.size && g.dibW == g.surfW) return true;
     if (!g.memDC) g.memDC = CreateCompatibleDC(nullptr);
     if (!g.memDC) return false;
     if (g.dib) {
@@ -668,7 +864,7 @@ static bool EnsureSurface() {
     }
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-    bi.bmiHeader.biWidth = g.size;
+    bi.bmiHeader.biWidth = g.surfW;
     bi.bmiHeader.biHeight = -g.size;  // top-down
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
@@ -678,6 +874,7 @@ static bool EnsureSurface() {
     if (!g.dib) return false;
     g.oldBmp = SelectObject(g.memDC, g.dib);
     g.dibSize = g.size;
+    g.dibW = g.surfW;
     return true;
 }
 
@@ -857,13 +1054,19 @@ static bool EnsureText() {
 
 static void MeasureLevel(Level& lvl) {
     const float s = g.scale;
-    if (lvl.widths.size() == lvl.items.size() && lvl.widthScale == s) return;
+    bool icons = false;
+    if (cfg.icons)
+        for (const Item& it : lvl.items)
+            if (it.icon) icons = true;
+    if (lvl.widths.size() == lvl.items.size() && lvl.widthScale == s &&
+        lvl.icons == icons)
+        return;
+    lvl.icons = icons;
     const float span = (cfg.textOuter - cfg.textInner) * s;
     lvl.widths.assign(lvl.items.size(), 0.0f);
     for (size_t i = 0; i < lvl.items.size(); i++) {
         const Item& it = lvl.items[i];
-        const float maxW = span - (it.sub.empty() ? 0 : 18 * s) -
-                           (it.radio ? 18 * s : 0);
+        const float maxW = span - ExtraWidth(lvl, it, s);
         float w = maxW;
         IDWriteTextLayout* layout = nullptr;
         if (SUCCEEDED(g.dw->CreateTextLayout(
@@ -911,9 +1114,8 @@ static void LayoutLevel() {
             longest = 0.0f;
             for (size_t i = 0; i < lvl.items.size(); i++)
                 longest = std::max(
-                    longest, lvl.widths[i] +
-                                 (lvl.items[i].sub.empty() ? 0 : 18 * s) +
-                                 (lvl.items[i].radio ? 18 * s : 0));
+                    longest,
+                    lvl.widths[i] + ExtraWidth(lvl, lvl.items[i], s));
         }
         const float cap = inner + (cfg.outerRadius - cfg.textInner) * s;
         lvl.rimPx = std::min(
@@ -927,22 +1129,45 @@ static void LayoutLevel() {
         float rim = 0.0f;
         for (size_t d = 0; d <= top; d++)
             rim = place(g.stack[d], d == 0 ? base : rim + gap);
+        if (g.peek.on) rim = place(g.peek.lvl, rim + gap);
         g.outerPx = rim;
         g.tiltR = g.stack.front().rimPx;
-    } else if (cfg.menuMode == 2 && top >= 1) {
+    } else if (cfg.menuMode == 2 && (top >= 1 || g.peek.on)) {
+        // With submenus on hover a ring that is already out stays at its
+        // radius (moved out only if it would overlap), so a peek appearing
+        // or becoming real doesn't shift what the cursor is on.
+        auto outerAt = [&](const Level& out, float least) {
+            return cfg.hoverSubs && out.innerPx > least ? out.innerPx : least;
+        };
         for (size_t d = 0; d + 1 < top; d++) place(g.stack[d], base);  // hidden
-        const bool topInner = top % 2 == 0;
-        Level& in = g.stack[topInner ? top : top - 1];
-        Level& out = g.stack[topInner ? top - 1 : top];
-        g.tiltR = place(in, base);
-        g.outerPx = place(out, g.tiltR + gap);
+        if (g.peek.on) {
+            // The peek takes the ring the active level doesn't use; the
+            // active level's parent is hidden meanwhile.
+            if (top >= 1) place(g.stack[top - 1], base);
+            Level& act = g.stack[top];
+            if (top % 2 == 0) {
+                g.tiltR = place(act, base);
+                g.outerPx = place(g.peek.lvl, g.tiltR + gap);
+            } else {
+                g.tiltR = place(g.peek.lvl, base);
+                g.outerPx = place(act, outerAt(act, g.tiltR + gap));
+            }
+        } else {
+            const bool topInner = top % 2 == 0;
+            Level& in = g.stack[topInner ? top : top - 1];
+            Level& out = g.stack[topInner ? top - 1 : top];
+            g.tiltR = place(in, base);
+            g.outerPx = place(out, outerAt(out, g.tiltR + gap));
+        }
     } else {
         for (size_t d = 0; d <= top; d++) place(g.stack[d], base);
         g.outerPx = g.tiltR = g.stack.back().rimPx;
     }
 
-    // Window: the rings plus a margin for a label dragged past the rim.
-    float need = std::max(cfg.outerRadius * s, g.outerPx) + 120 * s;
+    // Window: the rings on show plus a margin for a label dragged past the
+    // rim. Sized from the actual rim, which shrinks to fit short labels, so
+    // large text sizes don't pay for the full radius.
+    float need = g.outerPx + 120 * s;
     if (Straight()) {
         // Tall enough for the rows on show, up to the height of the screen.
         float rows = 90.0f / cfg.stepDeg + 1.0f;
@@ -954,7 +1179,10 @@ static void LayoutLevel() {
         if (screen > 0) reach = std::min(reach, screen);
         need = std::max(need, reach);
     }
-    g.size = int(std::ceil(need)) * 2;
+    // While a menu is open the window only grows, so a peek coming and
+    // going doesn't reallocate the surface and redraw the outlines.
+    g.size = std::max(int(std::ceil(need)) * 2, g.sizeFloor);
+    g.sizeFloor = g.size;
 }
 
 static bool EnsureResources() {
@@ -991,6 +1219,8 @@ static bool EnsureResources() {
 
 // While an item is being dragged there is one extra (empty) slot in the list.
 static int HighlightIndexAt(POINT pt);
+static double PeekRef();
+static std::wstring ProfileName(int slot);
 
 static int SlotCount() { return ItemCount() + (g.dragging ? 1 : 0); }
 
@@ -1009,11 +1239,32 @@ static float BubbleCentre(float c, float width) {
     return c - float(g.side) * (12 * g.scale + width * 0.5f);
 }
 
+// Which part of the drawing space the window needs. The wheel uses all of
+// it. A straight menu is a column beside the cursor, so it only needs a
+// strip: the rows on one side, and room for the typed-text and note boxes
+// on the other. That keeps a tall list from costing a surface as wide as
+// it is tall.
+static void UpdateSurface() {
+    g.surfX0 = 0;
+    g.surfW = g.size;
+    if (!Straight()) return;
+    const float c = g.size * 0.5f, s = g.scale;
+    const float rows = g.outerPx + 120 * s;  // the columns, and a dragged label
+    const float boxes = 440 * s;             // typed text, the last-choice note
+    const float left = g.side > 0 ? c - boxes : c - rows;
+    const float right = g.side > 0 ? c + rows : c + boxes;
+    const int a = std::clamp(int(std::floor(left)), 0, g.size);
+    const int b = std::clamp(int(std::ceil(right)), 0, g.size);
+    g.surfX0 = a;
+    g.surfW = std::max(1, b - a);
+}
+
 static void Render() {
     bool stale = g.stack.back().rimPx <= 0.0f;
     for (const Level& l : g.stack)
         if (l.widths.size() != l.items.size()) stale = true;
     if (stale) LayoutLevel();
+    UpdateSurface();
     if (!EnsureResources()) return;
 
     const float c = g.size * 0.5f;
@@ -1026,12 +1277,22 @@ static void Render() {
     const float chev = 18 * s;
     const D2D1_MATRIX_3X2_F identity = Identity();
 
-    RECT rc = {0, 0, g.size, g.size};
+    // Everything below is drawn in the size x size space with the cursor at
+    // its centre. The surface may be a narrower strip of that space, so
+    // every transform is shifted across by where the strip starts.
+    const float x0 = float(g.surfX0);
+    auto setT = [&](const D2D1_MATRIX_3X2_F& m) {
+        D2D1_MATRIX_3X2_F t = m;
+        t._31 -= x0;
+        g.rt->SetTransform(&t);
+    };
+
+    RECT rc = {0, 0, g.surfW, g.size};
     g.rt->BindDC(g.memDC, &rc);
     g.rt->BeginDraw();
     const D2D1_COLOR_F clear = Color(0, 0.0f);
     g.rt->Clear(&clear);
-    g.rt->SetTransform(&identity);
+    setT(identity);
 
     const int shape = cfg.shape;  // 0 wheel, 1 list, 2 sliding list
     const float rowH = RowHeight();
@@ -1102,7 +1363,7 @@ static void Render() {
         // The list is a solid box with the rows inside it.
         if (shape == 1) {
             const int rows = n + (dragging ? 1 : 0);
-            g.rt->SetTransform(&identity);
+            setT(identity);
             D2D1_ROUNDED_RECT panel;
             panel.rect = SpanRect(c, colL, colR, 0);
             panel.rect.top = c + float(0.0 - ref) * rowH - rowH * 0.5f - 4 * s;
@@ -1133,7 +1394,7 @@ static void Render() {
                 const D2D1_MATRIX_3X2_F m = slotAt(pos - 0.5, &ta);
                 ta *= dim;
                 if (ta > 0.01f) {
-                    g.rt->SetTransform(&m);
+                    setT(m);
                     D2D1_POINT_2F a, b;
                     a.y = b.y = c;
                     if (shape == 0) {
@@ -1159,10 +1420,13 @@ static void Render() {
             const D2D1_MATRIX_3X2_F m = slotAt(pos, &a);
             a *= dim;
             if (a <= 0.01f) return;
-            g.rt->SetTransform(&m);
+            setT(m);
             const bool hasSub = !it.sub.empty();
             const float w = widths[size_t(idx)];
-            const float chk = it.radio ? chev : 0;  // check-mark column
+            // In order from the hub: icon, check mark, text, submenu arrow.
+            const float ico = lvl.icons ? IconCol(s) : 0;
+            const float chk = it.radio ? chev : 0;
+            const float lead = ico + chk;
 
             // The sliding list keeps the wheel's fading outline, as a
             // straight edge on each side of the rows.
@@ -1188,7 +1452,7 @@ static void Render() {
                               ? SpanRect(c, colL + 4 * s, colR - 4 * s,
                                          rowH * 0.5f - 1 * s)
                               : SpanRect(c, r0 - pad,
-                                         r0 + chk + w + (hasSub ? chev : 0) +
+                                         r0 + lead + w + (hasSub ? chev : 0) +
                                              pad,
                                          pillHalf);
                 rr.radiusX = rr.radiusY = 5 * s;
@@ -1204,20 +1468,30 @@ static void Render() {
                 Color(selected ? cfg.selTextColor : cfg.textColor);
             g.brush->SetColor(&col);
             g.brush->SetOpacity(a * (it.disabled ? 0.4f : 1.0f));
+            if (ico > 0 && it.icon) {
+                if (ID2D1Bitmap* bmp = IconBitmap(it.icon.get())) {
+                    const D2D1_RECT_F ir =
+                        SpanRect(c, r0 + 1 * s, r0 + 17 * s, 8 * s);
+                    g.rt->DrawBitmap(bmp, &ir, a * (it.disabled ? 0.4f : 1.0f),
+                                     D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                                     nullptr);
+                }
+            }
             if (it.checked) {
-                const D2D1_RECT_F kr = SpanRect(c, r0, r0 + chk, halfH);
+                const D2D1_RECT_F kr =
+                    SpanRect(c, r0 + ico, r0 + ico + chk, halfH);
                 g.rt->DrawText(L"\x2713", 1, labelFmt, &kr, g.brush,
                                D2D1_DRAW_TEXT_OPTIONS_NONE,
                                DWRITE_MEASURING_MODE_NATURAL);
             }
             const D2D1_RECT_F tr =
-                SpanRect(c, r0 + chk, r1 - (hasSub ? chev : 0), halfH);
+                SpanRect(c, r0 + lead, r1 - (hasSub ? chev : 0), halfH);
             g.rt->DrawText(it.text.c_str(), UINT32(it.text.size()), labelFmt,
                            &tr, g.brush, D2D1_DRAW_TEXT_OPTIONS_CLIP,
                            DWRITE_MEASURING_MODE_NATURAL);
             if (hasSub) {
                 const D2D1_RECT_F cr =
-                    SpanRect(c, r0 + chk + w, r0 + chk + w + chev, halfH);
+                    SpanRect(c, r0 + lead + w, r0 + lead + w + chev, halfH);
                 g.rt->DrawText(chevGlyph, 1, chevFmt, &cr, g.brush,
                                D2D1_DRAW_TEXT_OPTIONS_NONE,
                                DWRITE_MEASURING_MODE_NATURAL);
@@ -1244,11 +1518,13 @@ static void Render() {
 
         if (dragging) {
             // Where the carried item will land: an outlined empty slot.
-            const float dw = g.dragWidth + (g.dragItem.sub.empty() ? 0 : chev);
+            // Same width as the label it stands for: text, chevron, radio
+            // mark and the icon column when the level has one.
+            const float dw = g.dragWidth + ExtraWidth(lvl, g.dragItem, s);
             float a = 0.0f;
             const D2D1_MATRIX_3X2_F m = slotAt(g.gapPos, &a);
             if (a > 0.01f) {
-                g.rt->SetTransform(&m);
+                setT(m);
                 D2D1_ROUNDED_RECT rr;
                 rr.rect = shape == 1
                               ? SpanRect(c, colL + 4 * s, colR - 4 * s,
@@ -1269,16 +1545,72 @@ static void Render() {
     const size_t topIdx = g.stack.size() - 1;
     for (size_t d = 0; d < topIdx; d++) {
         if (!RingVisible(d)) continue;
-        const double came = g.stack[d + 1].savedRot;
-        drawLevel(g.stack[d], shape == 1 ? g.stack[d].view : came,
-                  int(std::llround(came)), false, cfg.parentDim);
+        const Level& next = g.stack[d + 1];
+        drawLevel(g.stack[d], shape == 1 ? g.stack[d].view : next.savedRot,
+                  next.fromIdx, false, cfg.parentDim);
     }
     drawLevel(g.stack[topIdx], TopRef(),
               g.dragging ? -1 : HighlightIndexAt(g.lastCursor), true, 1.0f);
 
+    // The peeked submenu, dimmed like a parent ring, opening with the
+    // chosen animation: it fades in, grows out from the parent's rim, or
+    // fans out from the entry it hangs off.
+    if (g.peek.on && cfg.menuMode != 0 && !g.dragging) {
+        const double dur = std::max(0.001, double(cfg.expandSec));
+        float t = cfg.expandAnim == 3
+                      ? 1.0f
+                      : float(std::clamp((Now() - g.peek.t0) / dur, 0.0, 1.0));
+        const float e = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+        Level anim = g.peek.lvl;
+        float dim = cfg.parentDim;
+        if (cfg.expandAnim == 0) {
+            dim *= e;
+        } else if (cfg.expandAnim == 1) {
+            const Level& act = g.stack[topIdx];
+            const float from =
+                anim.innerPx > act.innerPx ? act.rimPx : act.innerPx;
+            anim.innerPx = from + (anim.innerPx - from) * e;
+            anim.rimPx = from + (anim.rimPx - from) * e;
+            dim *= 0.3f + 0.7f * e;
+        } else if (cfg.expandAnim == 2) {
+            anim.step = std::max(0.05f, anim.step * e);
+            dim *= 0.3f + 0.7f * e;
+        }
+        // Its rim, drawn here rather than in the outline bitmap so the
+        // bitmap isn't rebuilt each time the peek changes: the same line
+        // and halo, fading around the clock.
+        if (shape == 0 && anim.rimPx > 0.0f) {
+            setT(identity);
+            const float R = anim.rimPx;
+            const float k = cfg.expandAnim == 0 ? e : 1.0f;
+            const D2D1_COLOR_F lc = Color(cfg.outlineColor);
+            const D2D1_COLOR_F hc = Color(cfg.haloColor);
+            const float w = cfg.outlineWidth * s;
+            for (int pass = 0; pass < 2; pass++) {
+                g.brush->SetColor(pass == 0 ? &hc : &lc);
+                for (float a = 0.0f; a < 180.0f; a += 2.0f) {
+                    const float mid = a + 1.0f;
+                    const float op = Profile(mid) * k *
+                                     (pass == 0 ? cfg.outlineShadow : 1.0f);
+                    if (op <= 0.01f) continue;
+                    g.brush->SetOpacity(op);
+                    const float a0 = a * float(kPi) / 180.0f;
+                    const float a1 = (a + 2.0f) * float(kPi) / 180.0f;
+                    const D2D1_POINT_2F p0 = D2D1::Point2F(
+                        c + side * R * std::sin(a0), c - R * std::cos(a0));
+                    const D2D1_POINT_2F p1 = D2D1::Point2F(
+                        c + side * R * std::sin(a1), c - R * std::cos(a1));
+                    g.rt->DrawLine(p0, p1, g.brush,
+                                   pass == 0 ? w + 3.0f : w, nullptr);
+                }
+            }
+        }
+        drawLevel(anim, PeekRef(), -1, false, dim);
+    }
+
     if (g.dragging) {
         // The carried item rides on the cursor.
-        g.rt->SetTransform(&identity);
+        setT(identity);
         const float px = float(g.lastCursor.x - g.center.x) + c;
         const float py = float(g.lastCursor.y - g.center.y) + c;
         D2D1_ROUNDED_RECT rr;
@@ -1304,7 +1636,7 @@ static void Render() {
     // The note of the last choice, greyed, in the middle of the wheel just
     // below the centre line. Top level only.
     if (cfg.lastNote == 3 && g.stack.size() == 1 && !g.lastNote.empty()) {
-        g.rt->SetTransform(&identity);
+        setT(identity);
         const float maxW = cfg.hubRadius * s * 1.7f;
         float tw = maxW;
         IDWriteTextLayout* layout = nullptr;
@@ -1338,7 +1670,7 @@ static void Render() {
 
     // What has been typed so far, shown just above the cursor.
     if (!g.typed.empty()) {
-        g.rt->SetTransform(&identity);
+        setT(identity);
         float tw = 40 * s;
         IDWriteTextLayout* layout = nullptr;
         if (SUCCEEDED(g.dw->CreateTextLayout(
@@ -1372,7 +1704,171 @@ static void Render() {
                        DWRITE_MEASURING_MODE_NATURAL);
     }
 
-    g.rt->SetTransform(&identity);
+    // The name being typed for a saved config: a small panel above the
+    // cursor with a title, an input field holding the name, and a hint.
+    if (g.naming) {
+        setT(identity);
+        // The shared format centres text in its box; these lay out from the
+        // top-left corner instead, so the text lands where it is measured.
+        auto line = [&](const std::wstring& txt) -> IDWriteTextLayout* {
+            IDWriteTextLayout* l = nullptr;
+            if (FAILED(g.dw->CreateTextLayout(txt.c_str(), UINT32(txt.size()),
+                                              g.fmt, 4000 * s, 400 * s, &l)))
+                return nullptr;
+            l->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+            l->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            l->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            return l;
+        };
+        auto size = [&](IDWriteTextLayout* l, float* w, float* h) {
+            DWRITE_TEXT_METRICS tm = {};
+            *w = 0;
+            *h = halfH * 2;
+            if (l && SUCCEEDED(l->GetMetrics(&tm))) {
+                *w = tm.widthIncludingTrailingWhitespace;
+                *h = tm.height;
+            }
+        };
+        const bool empty = g.nameBuf.empty();
+        IDWriteTextLayout* title = line(g.nameTitle);
+        IDWriteTextLayout* field = line(
+            empty ? L"Profile " + std::to_wstring(g.nameSlot + 1) : g.nameBuf);
+        IDWriteTextLayout* hint =
+            line(g.nameTaken ? L"That name is used already \x00B7 Esc to skip"
+                             : L"Enter to keep \x00B7 Esc to skip");
+        if (title && field && hint) {
+            float titleW, titleH, textW, textH, hintW, hintH;
+            size(title, &titleW, &titleH);
+            size(field, &textW, &textH);
+            size(hint, &hintW, &hintH);
+            const float gap = 5 * s, inPad = 6 * s;
+            const float fieldW = std::max({240 * s, titleW, hintW});
+            const float fieldH = textH + 2 * inPad;
+            const float panelW = fieldW + 2 * pad;
+            const float panelH = titleH + fieldH + hintH + 2 * gap + 2 * pad;
+            const float cx = float(g.lastCursor.x - g.center.x) + c;
+            const float cy = float(g.lastCursor.y - g.center.y) + c;
+            const float x0 = cx - panelW * 0.5f;
+            const float y0 = cy - 26 * s - panelH;
+
+            D2D1_ROUNDED_RECT panel;
+            panel.rect = RectF(x0, y0, x0 + panelW, y0 + panelH);
+            panel.radiusX = panel.radiusY = 6 * s;
+            const D2D1_COLOR_F bgc = Color(cfg.bgColor);
+            g.brush->SetColor(&bgc);
+            g.brush->SetOpacity(0.97f);
+            g.rt->FillRoundedRectangle(&panel, g.brush);
+            const D2D1_COLOR_F oc = Color(cfg.outlineColor);
+            g.brush->SetColor(&oc);
+            g.brush->SetOpacity(0.6f);
+            g.rt->DrawRoundedRectangle(&panel, g.brush, 1.0f * s, nullptr);
+
+            const D2D1_COLOR_F col = Color(cfg.textColor);
+            const float fx = x0 + pad;
+            float y = y0 + pad;
+            g.brush->SetColor(&col);
+            g.brush->SetOpacity(0.8f);
+            g.rt->DrawTextLayout(D2D1::Point2F(fx, y), title, g.brush,
+                                 D2D1_DRAW_TEXT_OPTIONS_NONE);
+            y += titleH + gap;
+
+            // The field: a solid inset with the accent border, so the name
+            // reads on any desktop.
+            D2D1_ROUNDED_RECT box;
+            box.rect = RectF(fx, y, fx + fieldW, y + fieldH);
+            box.radiusX = box.radiusY = 4 * s;
+            g.brush->SetColor(&bgc);
+            g.brush->SetOpacity(1.0f);
+            g.rt->FillRoundedRectangle(&box, g.brush);
+            g.brush->SetColor(&col);
+            g.brush->SetOpacity(0.07f);
+            g.rt->FillRoundedRectangle(&box, g.brush);
+            const D2D1_COLOR_F ac = Color(cfg.accentColor);
+            g.brush->SetColor(&ac);
+            g.brush->SetOpacity(1.0f);
+            g.rt->DrawRoundedRectangle(&box, g.brush, 1.5f * s, nullptr);
+
+            // A long name scrolls so its end and the caret stay in view.
+            const float innerW = fieldW - 2 * inPad;
+            const float shownW = empty ? 0.0f : textW;
+            const float shift = std::min(0.0f, innerW - shownW - 2 * s);
+            const float tx = fx + inPad + shift, ty = y + inPad;
+            g.rt->PushAxisAlignedClip(
+                RectF(fx + inPad * 0.5f, y, fx + fieldW - inPad * 0.5f,
+                      y + fieldH),
+                D2D1_ANTIALIAS_MODE_ALIASED);
+            g.brush->SetColor(&col);
+            g.brush->SetOpacity(empty ? 0.4f : 1.0f);
+            g.rt->DrawTextLayout(D2D1::Point2F(tx, ty), field, g.brush,
+                                 D2D1_DRAW_TEXT_OPTIONS_NONE);
+            const float caretX = tx + shownW + 1 * s;
+            g.brush->SetOpacity(1.0f);
+            g.rt->DrawLine(D2D1::Point2F(caretX, ty + 1 * s),
+                           D2D1::Point2F(caretX, ty + textH - 1 * s), g.brush,
+                           1.2f * s);
+            g.rt->PopAxisAlignedClip();
+            y += fieldH + gap;
+
+            g.brush->SetOpacity(0.6f);
+            g.rt->DrawTextLayout(D2D1::Point2F(fx, y), hint, g.brush,
+                                 D2D1_DRAW_TEXT_OPTIONS_NONE);
+        }
+        if (title) title->Release();
+        if (field) field->Release();
+        if (hint) hint->Release();
+    }
+
+    // Why a greyed option can't be chosen, shown just below the cursor while
+    // it is highlighted.
+    if (!g.dragging && !g.stack.empty()) {
+        const int hi = HighlightIndexAt(g.lastCursor);
+        const std::vector<Item>& top = g.stack.back().items;
+        if (hi >= 0 && hi < int(top.size()) && top[size_t(hi)].disabled &&
+            !top[size_t(hi)].why.empty()) {
+            const std::wstring& why = top[size_t(hi)].why;
+            setT(identity);
+            const float maxW = 240 * s;
+            IDWriteTextLayout* layout = nullptr;
+            if (SUCCEEDED(g.dw->CreateTextLayout(why.c_str(),
+                                                 UINT32(why.size()), g.fmt,
+                                                 maxW, 400 * s, &layout))) {
+                layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                // Lay out from the top-left; the shared format centres.
+                layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                DWRITE_TEXT_METRICS tm = {};
+                float tw = maxW, th = halfH * 2;
+                if (SUCCEEDED(layout->GetMetrics(&tm))) {
+                    tw = std::min(maxW, tm.widthIncludingTrailingWhitespace);
+                    th = std::max(th, tm.height);
+                }
+                const float cx = float(g.lastCursor.x - g.center.x) + c;
+                const float cy = float(g.lastCursor.y - g.center.y) + c;
+                const float ty = cy + 28 * s + th * 0.5f;
+                D2D1_ROUNDED_RECT rr;
+                rr.rect = RectF(cx - tw * 0.5f - pad, ty - th * 0.5f - 4 * s,
+                                cx + tw * 0.5f + pad, ty + th * 0.5f + 4 * s);
+                rr.radiusX = rr.radiusY = 5 * s;
+                const D2D1_COLOR_F bgc = Color(cfg.bgColor);
+                g.brush->SetColor(&bgc);
+                g.brush->SetOpacity(0.95f);
+                g.rt->FillRoundedRectangle(&rr, g.brush);
+                const D2D1_COLOR_F oc = Color(cfg.outlineColor);
+                g.brush->SetColor(&oc);
+                g.brush->SetOpacity(0.6f);
+                g.rt->DrawRoundedRectangle(&rr, g.brush, 1.0f * s, nullptr);
+                const D2D1_COLOR_F col = Color(cfg.textColor);
+                g.brush->SetColor(&col);
+                g.brush->SetOpacity(0.85f);
+                g.rt->DrawTextLayout(D2D1::Point2F(cx - tw * 0.5f, ty - th * 0.5f),
+                                     layout, g.brush,
+                                     D2D1_DRAW_TEXT_OPTIONS_NONE);
+                layout->Release();
+            }
+        }
+    }
+
+    setT(identity);
     const HRESULT hr = g.rt->EndDraw(nullptr, nullptr);
     if (hr == HRESULT(D2DERR_RECREATE_TARGET)) {
         DiscardDeviceResources();
@@ -1380,8 +1876,9 @@ static void Render() {
         return;
     }
 
-    POINT dst = {g.center.x - g.size / 2, g.center.y - g.size / 2};
-    SIZE sz = {g.size, g.size};
+    POINT dst = {g.center.x - g.size / 2 + g.surfX0,
+                 g.center.y - g.size / 2};
+    SIZE sz = {g.surfW, g.size};
     POINT src = {0, 0};
     BLENDFUNCTION bf = {};
     bf.BlendOp = AC_SRC_OVER;
@@ -1573,7 +2070,7 @@ static Level BuildRootLevel() {
             if (cfg.lastNote == 1) {
                 info.hoisted = true;  // sits with any recent choices on top
                 lvl.items.insert(lvl.items.begin(), info);
-                if (lvl.hoisted > 0) lvl.hoisted++;
+                lvl.hoisted++;  // also gives it a separator underneath
             } else {
                 info.groupStart = true;
                 lvl.items.push_back(info);
@@ -1656,7 +2153,8 @@ struct Choice {
 };
 
 struct Setting {
-    const wchar_t* name;
+    const wchar_t* name;  // shown in the menu; free to change
+    const wchar_t* key;   // where a choice is stored; never changes
     float (*get)();
     void (*set)(float);
     std::vector<Choice> choices;
@@ -1664,89 +2162,154 @@ struct Setting {
 
 static const std::vector<Setting>& Settings() {
     static const std::vector<Setting> v = {
-        {L"Shape",
+        {L"Shape", L"opt_Shape",
          [] { return float(cfg.shape); },
          [](float x) { cfg.shape = int(x); },
          {{L"Wheel", 0}, {L"List", 1}, {L"Sliding list", 2}}},
-        {L"Opens toward",
+        {L"Opens toward", L"opt_Openstoward",
          [] { return cfg.preferLeft ? 1.0f : 0.0f; },
          [](float x) { cfg.preferLeft = x > 0.5f; },
          {{L"Right", 0}, {L"Left", 1}}},
-        {L"Opens on",
+        {L"Opens on", L"opt_Openson",
          [] { return float(cfg.preselect); },
          [](float x) { cfg.preselect = int(x); },
          {{L"First item", 0}, {L"Last choice", 1}, {L"Last, or Paste", 2}}},
-        {L"Recent on top",
+        {L"Recent on top", L"opt_Recentontop",
          [] { return float(cfg.mruCount); },
          [](float x) { cfg.mruCount = int(x); },
          {{L"Off", 0}, {L"Last 3", 3}, {L"Last 5", 5}}},
-        {L"Tilt to spin",
+        {L"Tilt to spin", L"opt_Tilttospin",
          [] { return cfg.tilt ? 1.0f : 0.0f; },
          [](float x) { cfg.tilt = x > 0.5f; },
          {{L"On", 1}, {L"Off", 0}}},
-        {L"Tilt speed",
+        {L"Tilt speed", L"opt_Tiltspeed",
          [] { return cfg.maxSpeed; },
          [](float x) { cfg.maxSpeed = x; },
          {{L"Slow", 10}, {L"Normal", 18}, {L"Fast", 26}, {L"Very fast", 36}}},
-        {L"Tilt response",
+        {L"Tilt response", L"opt_Tiltresponse",
          [] { return cfg.expo; },
          [](float x) { cfg.expo = x; },
          {{L"Linear", 1.0f}, {L"Gentle", 1.4f}, {L"Curved", 2.0f},
           {L"Steep", 3.0f}}},
-        {L"Dead band",
+        {L"Dead band", L"opt_Deadband",
          [] { return cfg.deadBandDeg; },
          [](float x) { cfg.deadBandDeg = x; },
          {{L"Narrow", 5.0f}, {L"Normal", 7.5f}, {L"Wide", 11.0f}}},
-        {L"Item spacing",
+        {L"Item spacing", L"opt_Itemspacing",
          [] { return cfg.stepDeg; },
          [](float x) { cfg.stepDeg = x; },
          {{L"Tight", 10}, {L"Normal", 12}, {L"Loose", 15}}},
-        {L"Wrap long lists",
+        {L"Wrap long lists", L"opt_Wraplonglists",
          [] { return cfg.wrap ? 1.0f : 0.0f; },
          [](float x) { cfg.wrap = x > 0.5f; },
          {{L"Off", 0}, {L"On", 1}}},
-        {L"Guide lines",
+        {L"Guide lines", L"opt_Guidelines",
          [] { return cfg.guides ? 1.0f : 0.0f; },
          [](float x) { cfg.guides = x > 0.5f; },
          {{L"Off", 0}, {L"On", 1}}},
-        {L"Fade out after",
+        {L"Fade out after", L"opt_Fadeoutafter",
          [] { return cfg.idleTimeoutSec; },
          [](float x) { cfg.idleTimeoutSec = x; },
          {{L"10 seconds", 10}, {L"30 seconds", 30}, {L"1 minute", 60},
           {L"2 minutes", 120}}},
-        {L"Theme",
+        {L"Theme", L"opt_Theme",
          [] { return float(cfg.theme); },
          [](float x) { cfg.theme = int(x); },
          {{L"Dark", 0}, {L"Light", 1}, {L"Match Windows", 2}}},
-        {L"Outline",
+        {L"Outline", L"opt_Outline",
          [] { return cfg.accentOutline ? 1.0f : 0.0f; },
          [](float x) { cfg.accentOutline = x > 0.5f; },
          {{L"Plain", 0}, {L"Windows accent", 1}}},
-        {L"Submenus",
+        {L"Submenus", L"opt_Submenus",
          [] { return float(cfg.menuMode); },
+         // Replace is greyed while hover is on; LoadConfig and the loaders
+         // settle the combination once every value is in.
          [](float x) { cfg.menuMode = int(x); },
          {{L"Replace the wheel", 0}, {L"Stack outward", 1},
           {L"Alternate", 2}}},
-        {L"Empty click",
+        {L"Hover submenus", L"opt_Hoversubmenus",
+         [] { return cfg.hoverSubs ? 1.0f : 0.0f; },
+         [](float x) {
+             cfg.hoverSubs = x > 0.5f;
+             if (cfg.hoverSubs && cfg.menuMode == 0) cfg.menuMode = 1;
+         },
+         {{L"On", 1}, {L"Off", 0}}},
+        {L"Expansion time", L"opt_Expandtime",
+         [] { return cfg.expandSec; },
+         [](float x) { cfg.expandSec = x; },
+         {{L"50 ms", 0.05f}, {L"100 ms", 0.10f}, {L"150 ms", 0.15f},
+          {L"200 ms", 0.20f}, {L"250 ms", 0.25f}, {L"300 ms", 0.30f},
+          {L"350 ms", 0.35f}, {L"400 ms", 0.40f}, {L"450 ms", 0.45f}}},
+        {L"Expansion animation", L"opt_Expandanim",
+         [] { return float(cfg.expandAnim); },
+         [](float x) { cfg.expandAnim = int(x); },
+         {{L"Fade in", 0}, {L"Grow out", 1}, {L"Fan out", 2}, {L"None", 3}}},
+        {L"Empty click", L"opt_Emptyclick",
          [] { return float(cfg.emptyClick); },
          [](float x) { cfg.emptyClick = int(x); },
          {{L"Chooses", 0}, {L"Does nothing", 1}, {L"Closes the menu", 2},
           {L"Goes back", 3}}},
-        {L"Last choice note",
+        {L"Last choice note", L"opt_Lastchoicenote",
          [] { return float(cfg.lastNote); },
          [](float x) { cfg.lastNote = int(x); },
          {{L"Off", 0}, {L"Top of the list", 1}, {L"Bottom of the list", 2},
           {L"Centre", 3}}},
+        {L"Text size", L"opt_Textsize",
+         [] { return cfg.textScale * 15.0f; },
+         [](float x) { cfg.textScale = x / 15.0f; },
+         {{L"Small", 13}, {L"Normal", 15}, {L"Large", 18},
+          {L"Extra large", 22}}},
+        {L"Icons", L"opt_Icons",
+         [] { return cfg.icons ? 1.0f : 0.0f; },
+         [](float x) { cfg.icons = x > 0.5f; },
+         {{L"On", 1}, {L"Off", 0}}},
     };
     return v;
 }
 
-// Storage key for a choice made in "Menu options".
-static std::wstring OverrideKey(const Setting& st) {
-    std::wstring key = L"opt_";
-    for (const wchar_t* p = st.name; *p; p++)
-        if (std::iswalnum(*p)) key += *p;
-    return key;
+static bool IsSetting(const Setting& st, const wchar_t* key) {
+    return std::wcscmp(st.key, key) == 0;
+}
+
+// Saved configs live in the mod's storage as "cfg<slot>.<option key>".
+static std::wstring ProfileKey(int slot, const wchar_t* key) {
+    return L"cfg" + std::to_wstring(slot) + L"." + key;
+}
+static bool ProfileUsed(int slot) {
+    return Wh_GetIntValue(ProfileKey(slot, L"used").c_str(), 0) != 0;
+}
+// A config's name, typed in when it was saved or renamed.
+static std::wstring ProfileName(int slot) {
+    const std::wstring name = ReadStored(ProfileKey(slot, L"name").c_str());
+    return name.empty() ? L"Profile " + std::to_wstring(slot + 1) : name;
+}
+
+// A name already used by another config, or by a built-in Load entry.
+static bool NameTaken(const std::wstring& name, int slot) {
+    const std::wstring n = ToLower(name);
+    if (n == L"restore defaults" || n == L"use windhawk settings") return true;
+    for (int i = 0; i < kProfileSlots; i++)
+        if (i != slot && ProfileUsed(i) && ToLower(ProfileName(i)) == n)
+            return true;
+    return false;
+}
+
+// An in-menu choice is stored together with the Windhawk value it replaced
+// ("<key>.base"), so a later change of that setting in Windhawk is noticed
+// even across restarts.
+static std::wstring BaseKey(const wchar_t* key) {
+    return std::wstring(key) + L".base";
+}
+static void SetOverride(size_t k, int value) {
+    const Setting& st = Settings()[k];
+    Wh_SetIntValue(st.key, value);
+    if (k < g_baseSnap.size())
+        Wh_SetIntValue(BaseKey(st.key).c_str(),
+                       int(std::lround(g_baseSnap[k] * 100.0f)));
+}
+static void DropOverride(const wchar_t* key) {
+    Wh_DeleteValue(key);
+    Wh_DeleteValue(BaseKey(key).c_str());
 }
 
 // The whole options subtree, reflecting cfg as it stands right now.
@@ -1768,12 +2331,86 @@ static Item BuildOptionsItem() {
             ch.id = ID_OPT_BASE + int(k) * 32 + int(c);
             ch.radio = true;
             ch.checked = std::fabs(st.choices[c].value - cur) < 0.001f;
+            // Submenus on hover need the parent on show, so "Replace the
+            // wheel" is out while that is on.
+            if (cfg.hoverSubs && IsSetting(st, L"opt_Submenus") &&
+                st.choices[c].value == 0.0f) {
+                ch.disabled = true;
+                ch.why = L"Not available while submenus expand on hover: "
+                         L"the parent menu has to stay on show";
+            }
             if (ch.checked) current = ch.text;
+            entry.sub.push_back(std::move(ch));
+        }
+        if (current == L"custom" && IsSetting(st, L"opt_Expandtime")) {
+            // A value set in Windhawk that none of the presets match.
+            Item ch;
+            ch.text = L"Custom (" +
+                      std::to_wstring(int(std::lround(cur * 1000.0f))) +
+                      L" ms)";
+            ch.id = ID_OPT_BASE + int(k) * 32 + 31;
+            ch.radio = true;
+            ch.checked = true;
+            ch.disabled = true;
+            ch.why = L"Set in the mod's settings in Windhawk";
+            current = ch.text;
             entry.sub.push_back(std::move(ch));
         }
         entry.text = std::wstring(st.name) + L": " + current;
         root.sub.push_back(std::move(entry));
     }
+
+    // Saved configs: save, load (with "Restore defaults"), delete. Each
+    // load or delete goes through a question first.
+    auto question = [](const std::wstring& text, int yesId) {
+        Item q;
+        q.text = text;
+        q.id = ID_OPT_SETTING;
+        q.cmd = UINT(yesId);  // tells entries with the same name apart
+        Item ask = MI(L"Are you sure?", ID_INFO);
+        ask.disabled = true;
+        q.sub.push_back(std::move(ask));
+        q.sub.push_back(MI(L"No", ID_ACT_NO));
+        q.sub.push_back(MI(L"Yes", yesId));
+        return q;
+    };
+    bool used[kProfileSlots];
+    bool full = true;
+    for (int i = 0; i < kProfileSlots; i++) {
+        used[i] = ProfileUsed(i);
+        if (!used[i]) full = false;
+    }
+    Item manage = MI(L"Manage configs", ID_OPT_SETTING, true);
+    Item save = MI(L"Save config", ID_ACT_SAVE);
+    Item load = MI(L"Load config", ID_OPT_SETTING);
+    Item del = MI(L"Delete config", ID_OPT_SETTING);
+    Item ren = MI(L"Rename config", ID_OPT_SETTING);
+    load.sub.push_back(
+        question(L"Restore defaults", ID_ACT_LOADYES + kDefaultsSlot));
+    load.sub.push_back(
+        question(L"Use Windhawk settings", ID_ACT_LOADYES + kWindhawkSlot));
+    for (int i = 0; i < kProfileSlots; i++) {
+        if (!used[i]) continue;
+        const std::wstring name = ProfileName(i);
+        load.sub.push_back(question(name, ID_ACT_LOADYES + i));
+        del.sub.push_back(question(name, ID_ACT_DELYES + i));
+        ren.sub.push_back(MI(name.c_str(), ID_ACT_RENAME + i));
+    }
+    if (del.sub.empty()) {
+        del.disabled = true;
+        del.why = L"No saved configs yet";
+        ren.disabled = true;
+        ren.why = L"No saved configs yet";
+    }
+    if (full) {
+        save.disabled = true;
+        save.why = L"All 12 slots are used; delete a config first";
+    }
+    manage.sub.push_back(std::move(save));
+    manage.sub.push_back(std::move(load));
+    manage.sub.push_back(std::move(ren));
+    manage.sub.push_back(std::move(del));
+    root.sub.push_back(std::move(manage));
     return root;
 }
 
@@ -1798,7 +2435,8 @@ static void ApplyOption(int id) {
     const size_t c = size_t((id - ID_OPT_BASE) % 32);
     if (k >= all.size() || c >= all[k].choices.size()) return;
     all[k].set(all[k].choices[c].value);
-    if (std::wcscmp(all[k].name, L"Opens toward") == 0)
+    g.scale = g.dpiScale * cfg.textScale;  // a new text size shows at once
+    if (IsSetting(all[k], L"opt_Openstoward"))
         g.side = cfg.preferLeft ? -1 : 1;  // show a side change now
     g.forceRender = true;
     ApplyTheme();
@@ -1823,10 +2461,213 @@ static void ApplyOption(int id) {
         choices.widths.clear();
         LayoutLevel();
     }
-    ResetListViews();  // in case the shape or the submenu mode changed
+    // Only a new shape or submenu mode moves the lists.
+    if (IsSetting(all[k], L"opt_Shape") ||
+        IsSetting(all[k], L"opt_Submenus") ||
+        IsSetting(all[k], L"opt_Hoversubmenus") ||
+        IsSetting(all[k], L"opt_Textsize"))
+        ResetListViews();
     // Remember it; see LoadConfig for how this meets the mod's settings.
-    Wh_SetIntValue(OverrideKey(all[k]).c_str(),
-                   int(std::lround(all[k].choices[c].value * 100.0f)));
+    SetOverride(k, int(std::lround(all[k].choices[c].value * 100.0f)));
+    // Turning hover on may have moved submenus off "Replace"; keep that.
+    if (IsSetting(all[k], L"opt_Hoversubmenus") && cfg.hoverSubs)
+        for (size_t m = 0; m < all.size(); m++)
+            if (IsSetting(all[m], L"opt_Submenus"))
+                SetOverride(m, cfg.menuMode * 100);
+}
+
+static void CloseWheel();
+static void ClampPosition();
+static void UpdateExtent();
+static void GoBack(bool suppressPeek = true);
+
+// Back to the "Manage configs" level after a config action, with the model
+// rebuilt: [top level, settings, manage].
+static void ReturnToOptions(int entryId) {
+    Item* opt = RefreshOptionsItem();
+    if (!opt || g.stack.size() < 3) return;
+    g.stack.resize(3);
+    const Item back = MI(L"\x2039 Back", ID_BACK);
+    Level& settings = g.stack[1];
+    settings.src = &opt->sub;
+    settings.items.assign(1, back);
+    settings.items.insert(settings.items.end(), opt->sub.begin(), opt->sub.end());
+    settings.widths.clear();
+    Item* manageItem = nullptr;
+    for (Item& it : opt->sub)
+        if (it.text == L"Manage configs") manageItem = &it;
+    if (!manageItem) return;
+    Level& manage = g.stack[2];
+    manage.src = &manageItem->sub;
+    manage.items.assign(1, back);
+    manage.items.insert(manage.items.end(), manageItem->sub.begin(),
+                        manageItem->sub.end());
+    manage.widths.clear();
+    g.peek.on = false;
+    g.peek.lvl = Level();
+    g.rotFree = false;
+    g.typed.clear();
+    LayoutLevel();
+    // `entryId` is an item id, or a small number for a position (Back is 0).
+    double at = 1.0;
+    if (entryId >= 0 && entryId < int(manage.items.size()))
+        at = double(entryId);
+    else
+        for (size_t i = 0; i < manage.items.size(); i++)
+            if (manage.items[i].id == entryId) at = double(i);
+    g.rot = g.target = at;
+    ClampPosition();
+    ResetListViews();
+    UpdateExtent();
+    g.forceRender = true;
+}
+
+static void StartNaming(int slot);
+
+// The current choices, stored in a slot (x100, like the overrides).
+static void StoreProfile(int slot) {
+    for (const Setting& st : Settings())
+        Wh_SetIntValue(ProfileKey(slot, st.key).c_str(),
+                       int(std::lround(st.get() * 100.0f)));
+    Wh_SetIntValue(ProfileKey(slot, L"used").c_str(), 1);
+}
+
+static std::vector<int> StoredProfile(int slot) {
+    std::vector<int> vals;
+    for (const Setting& st : Settings())
+        vals.push_back(Wh_GetIntValue(ProfileKey(slot, st.key).c_str(), INT_MIN));
+    return vals;
+}
+
+static void EraseProfile(int slot) {
+    for (const Setting& st : Settings())
+        Wh_DeleteValue(ProfileKey(slot, st.key).c_str());
+    Wh_DeleteValue(ProfileKey(slot, L"used").c_str());
+    Wh_DeleteValue(ProfileKey(slot, L"name").c_str());
+}
+
+static void SaveProfile() {
+    int slot = -1;
+    for (int i = 0; i < kProfileSlots && slot < 0; i++)
+        if (!ProfileUsed(i)) slot = i;
+    if (slot < 0) return;  // all slots taken (Save is greyed then)
+    StoreProfile(slot);
+    ReturnToOptions(ID_ACT_SAVE);
+    StartNaming(slot);  // ask for a name; Esc keeps "Profile N"
+}
+
+// Applies stored values (x100) as in-menu choices; INT_MIN skips one.
+static void ApplyValues(const std::vector<int>& vals) {
+    const std::vector<Setting>& all = Settings();
+    for (size_t k = 0; k < all.size() && k < vals.size(); k++) {
+        if (vals[k] == INT_MIN) continue;
+        all[k].set(float(vals[k]) / 100.0f);
+        SetOverride(k, vals[k]);  // becomes the override
+    }
+}
+
+static void LoadProfile(int slot) {
+    ApplyValues(StoredProfile(slot));
+    if (cfg.hoverSubs && cfg.menuMode == 0) cfg.menuMode = 1;
+    g.scale = g.dpiScale * cfg.textScale;
+    g.side = cfg.preferLeft ? -1 : 1;
+    ApplyTheme();
+    ReturnToOptions(2);  // the Load entry
+}
+
+// The mod's shipped defaults, as in-menu choices. Config's initial values
+// match the defaults in the settings block.
+static void RestoreDefaults() {
+    const Config saved = cfg;
+    cfg = Config();
+    std::vector<int> vals;
+    for (const Setting& st : Settings())
+        vals.push_back(int(std::lround(st.get() * 100.0f)));
+    cfg = saved;
+    ApplyValues(vals);
+    if (cfg.hoverSubs && cfg.menuMode == 0) cfg.menuMode = 1;
+    g.scale = g.dpiScale * cfg.textScale;
+    g.side = cfg.preferLeft ? -1 : 1;
+    ApplyTheme();
+    ReturnToOptions(2);  // the Load entry
+}
+
+static void DeleteProfile(int slot) {
+    EraseProfile(slot);
+    ReturnToOptions(4);  // the Delete entry
+}
+
+// Typing a name for a saved config: characters go into the name instead of
+// type-to-find, Enter or a click keeps it, Esc leaves the name as it was.
+static void StartNaming(int slot) {
+    g.naming = true;
+    g.nameSlot = slot;
+    g.nameBuf = ReadStored(ProfileKey(slot, L"name").c_str());
+    g.nameTitle = L"Name for " + ProfileName(slot);
+    g.nameTaken = false;
+    g.typed.clear();
+    g.forceRender = true;
+}
+
+static void EndNaming(bool keep) {
+    if (!g.naming) return;
+    std::wstring name = g.nameBuf;
+    while (!name.empty() && name.back() == L' ') name.pop_back();
+    while (!name.empty() && name.front() == L' ') name.erase(0, 1);
+    const std::wstring shown =
+        name.empty() ? L"Profile " + std::to_wstring(g.nameSlot + 1) : name;
+    if (keep && NameTaken(shown, g.nameSlot)) {
+        if (g.open) {  // say so and keep typing
+            g.nameTaken = true;
+            g.forceRender = true;
+            return;
+        }
+        keep = false;  // closing: leave the old name
+    }
+    g.naming = false;
+    if (keep) {
+        const std::wstring key = ProfileKey(g.nameSlot, L"name");
+        if (name.empty())
+            Wh_DeleteValue(key.c_str());
+        else
+            Wh_SetStringValue(key.c_str(), name.c_str());
+    }
+    g.nameBuf.clear();
+    g.forceRender = true;
+    if (g.open) ReturnToOptions(ID_ACT_SAVE);  // show the new name
+}
+
+static void NamingChar(wchar_t ch) {
+    if (ch < 32 || g.nameBuf.size() >= 40) return;
+    g.nameBuf += ch;
+    g.nameTaken = false;
+    g.forceRender = true;
+}
+
+// Config entries inside Menu options. Returns false for anything else.
+static bool RunConfigAction(int id) {
+    if (id == ID_ACT_SAVE) {
+        SaveProfile();
+    } else if (id == ID_ACT_NO) {
+        GoBack();
+    } else if (id == ID_ACT_LOADYES + kDefaultsSlot) {
+        RestoreDefaults();
+    } else if (id == ID_ACT_LOADYES + kWindhawkSlot) {
+        // Back to the mod's settings in Windhawk: drop every in-menu choice
+        // and let the next menu load afresh.
+        g_dropOverrides = true;
+        g_cfgDirty = true;
+        CloseWheel();
+    } else if (id >= ID_ACT_LOADYES && id < ID_ACT_LOADYES + kProfileSlots) {
+        LoadProfile(id - ID_ACT_LOADYES);
+    } else if (id >= ID_ACT_DELYES && id < ID_ACT_DELYES + kProfileSlots) {
+        DeleteProfile(id - ID_ACT_DELYES);
+    } else if (id >= ID_ACT_RENAME && id < ID_ACT_RENAME + kProfileSlots) {
+        StartNaming(id - ID_ACT_RENAME);
+    } else {
+        return false;
+    }
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1877,6 +2718,55 @@ static bool IsHidden(const std::wstring& text) {
     return false;
 }
 
+// Copies an item's bitmap out of the menu. Menus that draw their icon
+// themselves (HBMMENU_CALLBACK) and the system glyphs have no bitmap to copy.
+static std::shared_ptr<const IconData> ReadIcon(HBITMAP hbmp) {
+    const INT_PTR v = INT_PTR(hbmp);
+    if (v >= -1 && v <= 11) return nullptr;  // null or an HBMMENU_* constant
+    BITMAP bm = {};
+    if (!GetObjectW(hbmp, sizeof(bm), &bm) || bm.bmWidth <= 0 ||
+        bm.bmHeight <= 0 || bm.bmWidth > 256 || bm.bmHeight > 256)
+        return nullptr;
+    auto data = std::make_shared<IconData>();
+    data->w = bm.bmWidth;
+    data->h = bm.bmHeight;
+    data->px.resize(size_t(data->w) * size_t(data->h));
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = data->w;
+    bi.bmiHeader.biHeight = -data->h;  // top-down
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    HDC dc = GetDC(nullptr);
+    const int got = GetDIBits(dc, hbmp, 0, UINT(data->h), data->px.data(), &bi,
+                              DIB_RGB_COLORS);
+    ReleaseDC(nullptr, dc);
+    if (got != data->h) return nullptr;
+
+    // Icons with transparency are premultiplied ARGB. One with no alpha at
+    // all is an old-style opaque bitmap.
+    bool anyAlpha = false;
+    for (uint32_t p : data->px)
+        if (p >> 24) {
+            anyAlpha = true;
+            break;
+        }
+    for (uint32_t& p : data->px) {
+        if (!anyAlpha) {
+            p |= 0xFF000000u;
+            continue;
+        }
+        // Keep every channel within its alpha, as premultiplied needs.
+        const uint32_t a = p >> 24;
+        const uint32_t r = std::min((p >> 16) & 0xFF, a);
+        const uint32_t gr = std::min((p >> 8) & 0xFF, a);
+        const uint32_t b = std::min(p & 0xFF, a);
+        p = (a << 24) | (r << 16) | (gr << 8) | b;
+    }
+    return data;
+}
+
 // Set by ReadMenu when an item had no readable text.
 static bool g_sawUnreadable = false;
 
@@ -1893,7 +2783,7 @@ static std::vector<Item> ReadMenu(HMENU hMenu) {
         MENUITEMINFOW mii = {};
         mii.cbSize = sizeof(mii);
         mii.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU |
-                    MIIM_STRING;
+                    MIIM_STRING | MIIM_BITMAP;
         mii.dwTypeData = buf;
         mii.cch = 511;
         if (!GetMenuItemInfoW(hMenu, UINT(pos), TRUE, &mii)) continue;
@@ -1913,6 +2803,7 @@ static std::vector<Item> ReadMenu(HMENU hMenu) {
         if (IsHidden(it.text)) continue;
         it.id = ID_REAL;
         it.cmd = mii.wID;
+        it.icon = ReadIcon(mii.hbmpItem);
         it.hOwner = hMenu;
         it.pos = UINT(pos);
         it.disabled = (mii.fState & (MFS_DISABLED | MFS_GRAYED)) != 0;
@@ -2008,22 +2899,21 @@ static void RunCustom(const std::wstring& command) {
 // ---------------------------------------------------------------------------
 
 static void ClampPosition();
-static void GoBack();
+static void ActivateIndex(int idx);
 
 static void Touch() {
     g.lastInput = Now();
     if (g.closing && g.closeCancelable) g.closing = false;
 }
 
-// Fractional list position under the cursor's angle.
-static void UpdateExtent();
-
+// Fractional list position under the cursor: by its angle in the wheel, by
+// its height in a straight menu.
 static double CursorSlot(POINT pt) {
     const double dx = double(g.side) * (pt.x - g.center.x);
     const double dy = double(pt.y - g.center.y);
+    if (Straight()) return TopRef() + dy / RowHeight();
     const double phi =
         std::clamp(std::atan2(dy, std::max(dx, 1.0)) * 180.0 / kPi, -88.0, 88.0);
-    if (Straight()) return TopRef() + dy / RowHeight();
     return g.rot + phi / TopStep();
 }
 
@@ -2049,20 +2939,27 @@ static void UpdateExtent() {
         top = std::min(top, (0.0 - lvl.view) * rowH - rowH * 0.5);
         bottom = std::max(bottom, (double(n - 1) - lvl.view) * rowH + rowH * 0.5);
     }
+    if (g.peek.on && cfg.menuMode != 0) {
+        const Level& lvl = g.peek.lvl;
+        const int n = int(lvl.items.size());
+        top = std::min(top, (0.0 - lvl.view) * rowH - rowH * 0.5);
+        bottom = std::max(bottom, (double(n - 1) - lvl.view) * rowH + rowH * 0.5);
+    }
     g.extTop = top;
     g.extBottom = bottom;
 }
 
 // Regular list: choose the row on the centre line so that `keep` (the row
 // the keyboard and scroll wheel are on) is on the screen, and the whole list
-// is too whenever it fits.
+// is too whenever it fits. "The screen" is the work area, so the list is
+// never tucked behind the taskbar.
 static void FitListView(Level& lvl, double keep, int rows) {
     const double rowH = RowHeight();
     const double margin = 8.0 * g.scale + rowH * 0.5;
     const double above = std::max(
-        0.0, std::floor((double(g.center.y - g.mon.top) - margin) / rowH));
+        0.0, std::floor((double(g.center.y - g.work.top) - margin) / rowH));
     const double below = std::max(
-        0.0, std::floor((double(g.mon.bottom - g.center.y) - margin) / rowH));
+        0.0, std::floor((double(g.work.bottom - g.center.y) - margin) / rowH));
     double w = lvl.viewWant;
     w = std::clamp(w, keep - below, keep + above);
     if (double(rows - 1) <= above + below)
@@ -2070,10 +2967,10 @@ static void FitListView(Level& lvl, double keep, int rows) {
     lvl.viewWant = w;
 }
 
-// Index of the label under the point, or -1.
-static int HitTestLabel(POINT pt) {
-    if (g.dragging || g.stack.empty()) return -1;
-    const Level& lvl = g.stack.back();
+// Index of the label of level `d` under the point, or -1. Levels behind
+// the active one sit where they were drawn: on the entry the next level
+// hangs off, or (regular list) on their own view.
+static int HitTestIn(const Level& lvl, double ref, double step, POINT pt) {
     if (lvl.widths.size() != lvl.items.size()) return -1;
     const double dx = double(g.side) * (pt.x - g.center.x);
     const double dy = double(pt.y - g.center.y);
@@ -2081,40 +2978,203 @@ static int HitTestLabel(POINT pt) {
     if (Straight()) {
         // Rows: a whole row in the list, the label itself in the sliding list.
         const double rowH = RowHeight(), sc = g.scale;
-        const double q = TopRef() + dy / rowH;
+        const double q = ref + dy / rowH;
         const long long k = std::llround(q);
         if (k < 0 || k >= (long long)lvl.items.size()) return -1;
-        const Item& it = lvl.items[size_t(k)];
         const double pad = cfg.pillPad * sc;
         double lo = lvl.innerPx - pad, hi = 0.0;
         if (cfg.shape == 1) {
             lo -= 4.0 * sc;
             hi = lvl.rimPx - (cfg.rimGap - 4.0) * sc;
         } else {
-            if (std::fabs(q - double(k)) * rowH >
-                cfg.pillHeight * sc * 0.5 + 2.0 * sc)
-                return -1;
-            hi = lvl.innerPx + lvl.widths[size_t(k)] +
-                 (it.sub.empty() ? 0.0 : 18.0 * sc) +
-                 (it.radio ? 18.0 * sc : 0.0) + pad;
+            // The nearest row anywhere on the column, so the highlight
+            // can't fall back to the centre line between two labels.
+            hi = lvl.rimPx;
         }
         return (dx >= lo && dx <= hi) ? int(k) : -1;
     }
     const double r = std::sqrt(dx * dx + dy * dy);
-    const double q = g.rot + std::atan2(dy, dx) * 180.0 / kPi / TopStep();
+    const double q = ref + std::atan2(dy, dx) * 180.0 / kPi / step;
     const long long k = std::llround(q);
     if (k < 0 || k >= (long long)lvl.items.size()) return -1;
     const double s = g.scale;
-    const double lateral =
-        std::fabs(q - double(k)) * TopStep() * kPi / 180.0 * r;
-    if (lateral > cfg.pillHeight * s * 0.5 + 2.0 * s) return -1;
-    const Item& it = lvl.items[size_t(k)];
-    const double w = lvl.widths[size_t(k)] +
-                     (it.sub.empty() ? 0.0 : 18.0 * s) +
-                     (it.radio ? 18.0 * s : 0.0);
+    // The nearest entry anywhere on the ring band: the space between two
+    // labels, and the space past a short label, belong to the nearer one,
+    // so the highlight never skips back to the centre line as the cursor
+    // crosses them.
     const double r0 = lvl.innerPx, pad = cfg.pillPad * s;
-    if (r < r0 - pad || r > r0 + w + pad) return -1;
+    if (r < r0 - pad || r > lvl.rimPx) return -1;
     return int(k);
+}
+
+static int HitTestLevel(size_t d, POINT pt) {
+    if (g.dragging || d >= g.stack.size()) return -1;
+    const Level& lvl = g.stack[d];
+    const bool active = d + 1 == g.stack.size();
+    const double ref = active ? TopRef()
+                       : cfg.shape == 1 ? lvl.view
+                                        : g.stack[d + 1].savedRot;
+    const double step = lvl.step > 0.0f ? lvl.step : cfg.stepDeg;
+    return HitTestIn(lvl, ref, step, pt);
+}
+
+// Index of the active level's label under the point, or -1.
+static int HitTestLabel(POINT pt) {
+    return g.stack.empty() ? -1 : HitTestLevel(g.stack.size() - 1, pt);
+}
+
+// Where the peek is drawn: its first real entry level with the parent
+// entry it hangs off, so it stays put when it becomes the real level.
+static double ChildRef(const Level& parent, double parentRef,
+                       const Level& child, int from) {
+    const double pstep = parent.step > 0.0f ? parent.step : cfg.stepDeg;
+    const double cstep = child.step > 0.0f ? child.step : pstep;
+    const double ratio = Straight() ? 1.0 : pstep / cstep;
+    return 1.0 - (double(from) - parentRef) * ratio;
+}
+
+static double PeekRef() {
+    return ChildRef(g.stack.back(), TopRef(), g.peek.lvl, g.peek.from);
+}
+
+// How far the cursor has moved out towards the next ring: its radius in
+// the wheel, its distance beside the cursor in the straight shapes.
+static double OutwardProgress(POINT p) {
+    const double dx = double(g.side) * (p.x - g.center.x);
+    const double dy = double(p.y - g.center.y);
+    return Straight() ? dx : std::sqrt(dx * dx + dy * dy);
+}
+
+// Whether the point is on a level's band: its labels or the space between
+// them, out to its rim.
+static bool OverLevelBand(const Level& lvl, POINT p) {
+    const double prog = OutwardProgress(p);
+    const double pad = cfg.pillPad * g.scale;
+    if (double(g.side) * (p.x - g.center.x) <= 0.0) return false;
+    return prog >= lvl.innerPx - pad && prog <= lvl.rimPx;
+}
+
+// How long the highlight rests on an entry before a submenu that has not
+// been read yet is read and shown. Submenus already read show at once.
+constexpr double kFirstLoadRestSec = 0.15;
+
+// Submenus on hover, as a peek (see Wheel::peek). Runs every frame.
+static void PeekSubmenus(POINT p, double now) {
+    if (g.naming) return;  // the wheel holds still while a name is typed
+    const bool want = cfg.hoverSubs && cfg.menuMode != 0 && !g.stack.empty() &&
+                      !g.dragging && !g.closing;
+    const size_t top = g.stack.empty() ? 0 : g.stack.size() - 1;
+
+    // A focused submenu hands the focus back to its parent when the cursor
+    // comes back over the parent ring (after having left it, so a click on
+    // the parent entry doesn't bounce straight back). One that took the
+    // focus by movement and was never entered also hands it back as soon
+    // as the cursor is back inside the parent's rim.
+    // (Not while the parent is off show, as in Alternate while a peek
+    // takes its ring: the cursor heading for the peek is then over where
+    // the parent would be.)
+    if (want && top > 0 && !g.pressed && RingVisible(top - 1)) {
+        const Level& child = g.stack[top];
+        const Level& parent = g.stack[top - 1];
+        const bool overParent = OverLevelBand(parent, p);
+        if (OverLevelBand(child, p)) g.childEntered = true;
+        if (!overParent) g.childLeftParent = true;
+        const bool back =
+            g.childLeftParent &&
+            (overParent || (g.childByHover && !g.childEntered &&
+                            g.childOutward &&
+                            OutwardProgress(p) < parent.rimPx));
+        if (back) {
+            GoBack(false);
+            return;  // the peek for that entry comes back next frame
+        }
+    }
+
+    // Which entry's submenu to show. A submenu that took the focus by
+    // movement shows none of its own until the cursor has entered it, so
+    // the focus can't run away outward on its own.
+    int from = -1;
+    const bool peekHere = !(top > 0 && g.childByHover && !g.childEntered);
+    if (want && !g.pressed && peekHere) {
+        // Which entry is meant: the one scrolled to; else the one under the
+        // cursor; else, while the mouse is driving, the entry the peek is
+        // already on, so crossing the gap to it doesn't swap it for the
+        // entry on the centre line.
+        int hi = HighlightIndexAt(p);
+        if (!g.tiltHeld && g.peek.on && HitTestLabel(p) < 0 &&
+            g.peek.from < ItemCount())
+            hi = g.peek.from;
+        if (hi != g.peekSuppress) g.peekSuppress = -1;  // highlight moved on
+        if (hi >= 0 && hi < ItemCount() && hi != g.peekSuppress) {
+            const Item& it = g.stack[top].items[size_t(hi)];
+            if (!it.sub.empty() && !it.disabled && it.id != ID_BACK) from = hi;
+        }
+    }
+    if (from < 0) {
+        if (g.peek.on) {
+            g.peek.on = false;
+            g.peek.lvl = Level();
+            LayoutLevel();
+            g.forceRender = true;
+        }
+        return;
+    }
+    if (!g.peek.on || g.peek.from != from) {
+        // Build it from the model, as entering it would (see ActivateIndex).
+        const Item it = g.stack[top].items[size_t(from)];
+        std::vector<Item>* parentSrc = g.stack[top].src;
+        Item* srcItem = parentSrc ? FindSame(*parentSrc, it) : nullptr;
+        if (srcItem && srcItem->lazy) {
+            // Not read yet: wait until the highlight rests, so scrolling
+            // past "Send to" and the like doesn't stall on them.
+            if (g.peekWait != from) {
+                g.peekWait = from;
+                g.peekWaitSince = now;
+            }
+            if (now - g.peekWaitSince < kFirstLoadRestSec) {
+                if (g.peek.on) {
+                    g.peek.on = false;
+                    g.peek.lvl = Level();
+                    LayoutLevel();
+                    g.forceRender = true;
+                }
+                return;
+            }
+        }
+        g.peekWait = -1;
+        if (srcItem) LoadSubmenu(*srcItem);
+        Level lvl;
+        lvl.savedRot = double(from);
+        lvl.fromIdx = from;
+        lvl.src = srcItem ? &srcItem->sub : nullptr;
+        lvl.rootText = top == 0 ? it.text : g.stack[top].rootText;
+        const std::vector<Item>& kids = srcItem ? srcItem->sub : it.sub;
+        lvl.items.push_back(MI(L"\x2039 Back", ID_BACK));
+        lvl.items.insert(lvl.items.end(), kids.begin(), kids.end());
+        g.peek.lvl = std::move(lvl);
+        g.peek.on = true;
+        g.peek.from = from;
+        g.peek.t0 = now;
+        LayoutLevel();
+        g.forceRender = true;
+    }
+    if (cfg.shape == 1) g.peek.lvl.view = g.peek.lvl.viewWant = PeekRef();
+    if (now - g.peek.t0 < cfg.expandSec) g.forceRender = true;
+
+    // Hand the focus to the peek once the cursor is out past the parent's
+    // rim: in the gap, or on the peek itself.
+    if (g.pressed) return;
+    const bool entered = OverLevelBand(g.peek.lvl, p);
+    const bool outward = g.peek.lvl.innerPx > g.stack[top].innerPx;
+    const double prog = OutwardProgress(p);
+    if (double(g.side) * (p.x - g.center.x) > 0.0 &&
+        (entered || (outward && prog > g.stack[top].rimPx))) {
+        ActivateIndex(from);
+        g.childByHover = true;
+        g.childEntered = entered;
+        g.childLeftParent = true;
+        g.childOutward = outward;
+    }
 }
 
 // The item that is highlighted, and that a click or Enter will choose: the
@@ -2128,7 +3188,9 @@ static int HighlightIndexAt(POINT pt) {
         const int h = HitTestLabel(pt);
         if (h >= 0) return h;
     }
-    return Mod(std::llround(g.rot), ItemCount());
+    const int n = ItemCount();
+    const long long r = std::llround(g.rot);
+    return Wrapping() ? Mod(r, n) : int(std::clamp(r, 0LL, (long long)(n - 1)));
 }
 
 static void BeginDrag(int idx) {
@@ -2139,6 +3201,7 @@ static void BeginDrag(int idx) {
         lvl.items[size_t(idx)].id == ID_BACK ||
         lvl.items[size_t(idx)].id == ID_INFO ||
         lvl.items[size_t(idx)].id == ID_OPT_SETTING ||
+        lvl.items[size_t(idx)].id >= ID_ACT_SAVE ||
         lvl.items[size_t(idx)].radio)  // these stay put
         return;
     g.dragItem = lvl.items[size_t(idx)];
@@ -2177,6 +3240,11 @@ static void EndDrag(int at, bool commit) {
 
 static void CloseWheel() {
     if (!g.open) return;
+    if (g.naming) {
+        g.open = false;      // keep what was typed, without rebuilding
+        EndNaming(true);
+        g.open = true;
+    }
     EndDrag(g.dragFrom, false);
     g.pressed = false;
     g.open = false;
@@ -2199,25 +3267,54 @@ static void ClampPosition() {
         while (g.rot >= N) { g.rot -= N; g.target -= N; }
         while (g.rot < 0)  { g.rot += N; g.target += N; }
     } else {
-        g.rot = std::clamp(g.rot, 0.0, double(N - 1));
-        g.target = std::clamp(g.target, 0.0, double(N - 1));
+        double lo = 0.0, hi = double(N - 1);
+        if (g.rotFree) {
+            lo = std::min(lo, g.rotFreeAt);
+            hi = std::max(hi, g.rotFreeAt);
+        }
+        g.rot = std::clamp(g.rot, lo, hi);
+        g.target = std::clamp(g.target, lo, hi);
+    }
+}
+
+// The last-choice note is not somewhere to stop.
+static bool IsNote(int idx) {
+    const std::vector<Item>& items = g.stack.back().items;
+    return idx >= 0 && idx < int(items.size()) &&
+           items[size_t(idx)].id == ID_INFO;
+}
+
+// After a step in direction `dir`: if it landed on the note, carry on past
+// it, or stay where we were if the note is the end of the list.
+static void AvoidNote(int dir) {
+    const int n = ItemCount();
+    if (n < 2 || !IsNote(Mod(std::llround(g.target), n))) return;
+    const double landed = g.target;
+    g.target = landed + dir;
+    ClampPosition();
+    if (IsNote(Mod(std::llround(g.target), n))) {
+        g.target = landed - dir;
+        ClampPosition();
     }
 }
 
 static void StepBy(int n) {
     if (!g.open) return;
     Touch();
+    g.rotFree = false;
     // Stepping overrides tilt until the mouse actually moves again.
     g.tiltHeld = true;
     GetCursorPos(&g.holdPos);
     g.target = std::round(g.target) + n;
     ClampPosition();
+    AvoidNote(n > 0 ? 1 : -1);
 }
 
 // Moves the highlight straight to an item; like StepBy, this parks tilt.
 static void JumpTo(int idx) {
     if (!g.open || g.dragging) return;
     Touch();
+    g.rotFree = false;
     g.tiltHeld = true;
     GetCursorPos(&g.holdPos);
     g.target = double(idx);
@@ -2232,13 +3329,18 @@ static int CurrentIndex() {
 static void KeyStep(int dir) {
     if (!g.open || g.dragging) return;
     const int n = ItemCount();
-    JumpTo(Mod(CurrentIndex() + dir, n));
+    int i = Mod(CurrentIndex() + dir, n);
+    if (IsNote(i) && n > 1) i = Mod(i + dir, n);
+    JumpTo(i);
 }
 
 // Left / Right (and Home / End): first or last item of the list.
 static void KeyJumpEnd(bool last) {
     if (!g.open) return;
-    JumpTo(last ? ItemCount() - 1 : 0);
+    const int n = ItemCount();
+    int i = last ? n - 1 : 0;
+    if (IsNote(i) && n > 1) i += last ? -1 : 1;
+    JumpTo(i);
 }
 
 static bool MatchAt(const std::wstring& text, size_t at,
@@ -2274,6 +3376,12 @@ static int FindMatch(const std::wstring& needle, int from) {
 // Type-to-find. Letters accumulate into a search ("pro" -> Properties);
 // tapping the same letter again steps through the items that start with it.
 static void OnChar(wchar_t ch) {
+    if (g.open && g.naming) {
+        NamingChar(ch);
+        Touch();
+        return;
+    }
+    ch = wchar_t(std::towlower(ch));
     if (!g.open || g.dragging || ch < 32) return;
     const double now = Now();
     if (now - g.typedTime > cfg.typeResetSec) g.typed.clear();
@@ -2338,7 +3446,8 @@ static void OpenWheel(POINT pt) {
     if (FAILED(GetDpiForMonitor(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST),
                                 MDT_EFFECTIVE_DPI, &dpi, &dpiY)))
         dpi = g.owner ? GetDpiForWindow(g.owner) : 0;
-    g.scale = float(dpi ? dpi : 96) / 96.0f;
+    g.dpiScale = float(dpi ? dpi : 96) / 96.0f;
+    g.scale = g.dpiScale * cfg.textScale;
     g.forceRender = true;
     ApplyTheme();
     g.center = pt;
@@ -2347,12 +3456,22 @@ static void OpenWheel(POINT pt) {
     const bool haveMonitor = GetMonitorInfoW(
         MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi) != 0;
     g.mon = haveMonitor ? mi.rcMonitor : RECT{};
+    g.work = haveMonitor ? mi.rcWork : RECT{};
     g.lastNote = LastNote();
     g.tiltArmed = false;  // Tick arms it once the cursor is in the band
     g.pressed = false;
     g.dragging = false;
     g.typed.clear();
     g.stack.clear();
+    g.naming = false;
+    g.nameBuf.clear();
+    g.sizeFloor = 0;
+    g.peekWait = -1;
+    g.peek.on = false;
+    g.peek.lvl = Level();
+    g.childByHover = false;
+    g.childEntered = false;
+    g.peekSuppress = -1;
     RefreshOptionsItem();
     g.stack.push_back(BuildRootLevel());
     LayoutLevel();
@@ -2381,6 +3500,19 @@ static void OpenWheel(POINT pt) {
         // screen by choosing which row sits beside it.)
         if (!Straight() && top <= bottom)
             g.center.y = std::clamp(int(pt.y), top, bottom);
+
+        // The sliding list shows a fixed run of rows either side of its
+        // highlight line, so near the top or bottom it moves away from the
+        // edge until most of them are on screen. As with the wheel, the
+        // rows at the far end are the faded ones, and tilt waits for the
+        // cursor to reach the line.
+        if (cfg.shape == 2) {
+            const int run = int(90.0f / cfg.stepDeg * RowHeight() *
+                                cfg.slideEdgeKeep);
+            const int t = mi.rcWork.top + run;
+            const int b = mi.rcWork.bottom - run;
+            if (t <= b) g.center.y = std::clamp(int(pt.y), t, b);
+        }
     }
 
     g.rot = g.target = double(PreselectIndex(g.stack.back().items));
@@ -2396,10 +3528,18 @@ static void OpenWheel(POINT pt) {
     ShowWindow(g.hwnd, SW_SHOWNOACTIVATE);
 }
 
-static void GoBack() {
+static void GoBack(bool suppressPeek) {
     if (g.stack.size() < 2 || g.dragging) return;
     const double restored = g.stack.back().savedRot;
     g.stack.pop_back();
+    g.rotFree = false;
+    g.peek.on = false;
+    g.peek.lvl = Level();
+    g.childByHover = false;
+    g.childEntered = false;
+    // An explicit Back keeps that submenu closed until the highlight has
+    // moved away and come back; the hover hand-back shows it as a peek.
+    g.peekSuppress = suppressPeek ? int(std::llround(restored)) : -1;
     g.typed.clear();
     LayoutLevel();
     g.rot = g.target = restored;
@@ -2412,7 +3552,11 @@ static void ActivateIndex(int idx) {
     Touch();
     if (idx < 0 || idx >= ItemCount()) return;
     const Item it = g.stack.back().items[size_t(idx)];
-    if (it.disabled) return;
+    if (g.naming) {  // a click while naming keeps the name
+        EndNaming(true);
+        return;
+    }
+    if (it.disabled || it.id == ID_INFO) return;
     if (it.id == ID_BACK) {
         GoBack();
         return;
@@ -2420,13 +3564,24 @@ static void ActivateIndex(int idx) {
     const bool atRoot = g.stack.size() == 1;
     const std::wstring rootText = atRoot ? it.text : g.stack.back().rootText;
     if (!it.sub.empty()) {
+        g.peek.on = false;  // it becomes the real level
+        g.peek.lvl = Level();
+        g.childByHover = false;
+        g.childEntered = false;
+        g.childLeftParent = false;
+        g.peekSuppress = -1;
         // Build the submenu from the model, not from our display copy, so a
         // rearranged submenu shows its saved order.
         std::vector<Item>* parentSrc = g.stack.back().src;
         Item* srcItem = parentSrc ? FindSame(*parentSrc, it) : nullptr;
         if (srcItem) LoadSubmenu(*srcItem);
         Level lvl;
-        lvl.savedRot = double(idx);  // parent rests on the entry we came through
+        // With submenus on hover nothing moves: the parent stays where it
+        // is and the child sits where its peek was. Otherwise the parent
+        // rests on the entry we came through.
+        const bool keep = cfg.hoverSubs && cfg.menuMode != 0;
+        lvl.savedRot = keep ? g.rot : double(idx);
+        lvl.fromIdx = idx;
         lvl.src = srcItem ? &srcItem->sub : nullptr;
         lvl.rootText = rootText;
         const std::vector<Item>& kids = srcItem ? srcItem->sub : it.sub;
@@ -2436,6 +3591,21 @@ static void ActivateIndex(int idx) {
         g.typed.clear();
         LayoutLevel();
         g.rot = g.target = 1.0;  // first real entry
+        g.rotFree = false;
+        // A question ("Are you sure?") opens on No, so Enter is safe there.
+        int noAt = -1;
+        for (size_t i = 0; i < g.stack.back().items.size(); i++)
+            if (g.stack.back().items[i].id == ID_ACT_NO) noAt = int(i);
+        if (noAt >= 0) {
+            g.rot = g.target = double(noAt);
+        } else if (keep && cfg.shape != 1 && g.stack.size() >= 2) {
+            const size_t t = g.stack.size() - 1;
+            const double ref =
+                ChildRef(g.stack[t - 1], g.stack[t].savedRot, g.stack[t], idx);
+            g.rot = g.target = ref;
+            g.rotFree = true;
+            g.rotFreeAt = ref;
+        }
         if (cfg.shape == 1) {
             // Beside the row it came from when both are on show; otherwise
             // on the centre line.
@@ -2443,9 +3613,11 @@ static void ActivateIndex(int idx) {
             Level& child = g.stack[t];
             const Level& parent = g.stack[t - 1];
             child.view = child.viewWant =
-                cfg.menuMode != 0 ? 1.0 - (child.savedRot - parent.view) : 1.0;
-            FitListView(child, g.target, SlotCount());
-            child.view = child.viewWant;
+                cfg.menuMode != 0 ? 1.0 - (double(idx) - parent.view) : 1.0;
+            if (!keep) {
+                FitListView(child, g.target, SlotCount());
+                child.view = child.viewWant;
+            }
         }
         UpdateExtent();
         return;
@@ -2455,6 +3627,7 @@ static void ActivateIndex(int idx) {
         CloseWheel();
         return;
     }
+    if (it.id >= ID_ACT_SAVE && RunConfigAction(it.id)) return;
     if (it.id >= ID_OPT_BASE) {
         ApplyOption(it.id);
         return;
@@ -2490,13 +3663,21 @@ static void OnLeftUp() {
     } else if (g.pressed) {
         g.pressed = false;
         // A click on a label always chooses it. A click on empty space (the
-        // hub, or between labels) does what the user has set.
-        if (g.pressSlot >= 0 || cfg.emptyClick == 0)
+        // hub, or between labels) does what the user has set; while a name
+        // is typed, any click just keeps the name.
+        if (g.naming)
+            EndNaming(true);
+        else if (g.pressSlot >= 0 || cfg.emptyClick == 0)
             ActivateIndex(target);
         else if (cfg.emptyClick == 2)
             CloseWheel();
-        else if (cfg.emptyClick == 3)
-            GoBack();  // out of a submenu; nothing to do at the top level
+        else if (cfg.emptyClick == 3) {
+            // Out of a submenu, or out of the menu when already at the top.
+            if (g.stack.size() < 2)
+                CloseWheel();
+            else
+                GoBack();
+        }
     }
     g.pressed = false;
 }
@@ -2539,6 +3720,7 @@ static void Tick(double dt) {
     const bool inside = InsideWheel(p);
     if ((p.x != g.lastCursor.x || p.y != g.lastCursor.y) && inside) Touch();
     g.lastCursor = p;
+    PeekSubmenus(p, now);
 
     if (!g.typed.empty() && now - g.typedTime > cfg.typeResetSec)
         g.typed.clear();
@@ -2606,8 +3788,18 @@ static void Tick(double dt) {
         if (std::fabs(g.target - g.rot) < 0.001) g.rot = g.target;
     }
     ClampPosition();
+    // Tilt settles on the next item like a scroll step; keep it off the note.
+    if (v != 0.0) {
+        AvoidNote(v > 0 ? 1 : -1);
+        // Pushing past the end holds rot on the last real item, not the note.
+        const int n = ItemCount();
+        if (!Wrapping() && !g.dragging && n > 1) {
+            if (IsNote(0)) g.rot = std::max(g.rot, 1.0);
+            if (IsNote(n - 1)) g.rot = std::min(g.rot, double(n - 2));
+        }
+    }
 
-    if (!g.closing && now - g.lastInput > cfg.idleTimeoutSec)
+    if (!g.closing && !g.naming && now - g.lastInput > cfg.idleTimeoutSec)
         StartClose(cfg.fadeOutSec, true);
 
     float o = float(std::min(1.0, (now - g.openTime) / cfg.fadeInSec));
@@ -2838,6 +4030,19 @@ static bool IsMouseDown(UINT message) {
 // they are dispatched, as a menu loop does. Typed characters arrive
 // separately as WM_CHAR.
 static void OnKey(UINT vk) {
+    if (g.naming) {
+        Touch();
+        if (vk == VK_RETURN) {
+            EndNaming(true);
+        } else if (vk == VK_ESCAPE) {
+            EndNaming(false);
+        } else if (vk == VK_BACK && !g.nameBuf.empty()) {
+            g.nameBuf.pop_back();
+            g.nameTaken = false;
+            g.forceRender = true;
+        }
+        return;
+    }
     switch (vk) {
         case VK_ESCAPE: OnEscape(); break;
         case VK_UP:     KeyStep(-1); break;
@@ -2906,6 +4111,54 @@ static bool ParseColor(const std::wstring& text, uint32_t* out) {
     return true;
 }
 
+// "Saved configs" on the mod's Settings tab. The page can't reset the choice
+// after it runs, so the last action done is remembered and a later save of
+// the settings doesn't repeat it. Runs inside LoadConfig, on a wheel thread.
+static void RunSettingsAction() {
+    const std::wstring action = StrSetting(L"configAction");
+    const int slot = std::clamp(Wh_GetIntSetting(L"configSlot"), 1,
+                                kProfileSlots) - 1;
+    std::wstring name = StrSetting(L"configName");
+    while (!name.empty() && name.back() == L' ') name.pop_back();
+    while (!name.empty() && name.front() == L' ') name.erase(0, 1);
+    if (name.size() > 40) name.resize(40);
+    const wchar_t kDone[] = L"settingsActionDone";
+    if (action.empty() || action == L"none") {
+        Wh_DeleteValue(kDone);
+        return;
+    }
+    // Load and Delete don't use the name, so editing it doesn't repeat them.
+    const bool usesName = action == L"save" || action == L"rename";
+    const std::wstring sig = action + L"|" + std::to_wstring(slot) +
+                             (usesName ? L"|" + name : L"");
+    if (ReadStored(kDone) == sig) return;
+    Wh_SetStringValue(kDone, sig.c_str());
+    const std::wstring nameKey = ProfileKey(slot, L"name");
+    if (usesName && !name.empty() && NameTaken(name, slot)) {
+        Wh_Log(L"Saved configs: the name \"%s\" is already used", name.c_str());
+        return;
+    }
+    if (action == L"save") {
+        StoreProfile(slot);
+        // An empty name gives "Profile N", as the setting says.
+        if (name.empty())
+            Wh_DeleteValue(nameKey.c_str());
+        else
+            Wh_SetStringValue(nameKey.c_str(), name.c_str());
+    } else if (action == L"load") {
+        if (ProfileUsed(slot)) ApplyValues(StoredProfile(slot));
+    } else if (action == L"rename") {
+        if (!ProfileUsed(slot)) return;
+        if (name.empty())
+            Wh_DeleteValue(nameKey.c_str());
+        else
+            Wh_SetStringValue(nameKey.c_str(), name.c_str());
+    } else if (action == L"delete") {
+        EraseProfile(slot);
+    }
+    Wh_Log(L"Saved configs: %s on slot %d", action.c_str(), slot + 1);
+}
+
 // Reads the mod's settings. Choices made in "Menu options" are kept in the
 // mod's storage and laid over the top, until the settings are next changed
 // in Windhawk, at which point Windhawk's values win again.
@@ -2917,6 +4170,12 @@ static void LoadConfig() {
     cfg.preferLeft = side == L"left";
     cfg.preselect = opensOn == L"first" ? 0 : opensOn == L"last" ? 1 : 2;
     cfg.menuMode = submenus == L"stack" ? 1 : submenus == L"alternate" ? 2 : 0;
+    cfg.hoverSubs = Wh_GetIntSetting(L"hoverSubmenus") != 0;
+    cfg.expandSec =
+        float(std::clamp(Wh_GetIntSetting(L"expandTime"), 0, 2000)) / 1000.0f;
+    const std::wstring anim = StrSetting(L"expandAnim");
+    cfg.expandAnim = anim == L"grow" ? 1 : anim == L"fan" ? 2
+                   : anim == L"none" ? 3 : 0;
     cfg.theme = theme == L"light" ? 1 : theme == L"system" ? 2 : 0;
     cfg.mruCount = std::clamp(Wh_GetIntSetting(L"recentOnTop"), 0, 8);
     cfg.accentOutline = Wh_GetIntSetting(L"accent") != 0;
@@ -2939,6 +4198,9 @@ static void LoadConfig() {
     cfg.hasLabelColor = ParseColor(StrSetting(L"labelColor"), &cfg.userLabel);
     cfg.hasHighlight =
         ParseColor(StrSetting(L"highlightColor"), &cfg.userHighlight);
+    cfg.textScale =
+        float(std::clamp(Wh_GetIntSetting(L"textSize"), 9, 30)) / 15.0f;
+    cfg.icons = Wh_GetIntSetting(L"icons") != 0;
     const std::wstring shape = StrSetting(L"shape");
     cfg.shape = shape == L"list" ? 1 : shape == L"slide" ? 2 : 0;
     const std::wstring showLast = StrSetting(L"showLast");
@@ -2968,16 +4230,39 @@ static void LoadConfig() {
     cfg.pasteNames = Split(ToLower(StrSetting(L"pasteNames")), L';');
     cfg.neverPreselect = Split(ToLower(StrSetting(L"neverPreselect")), L';');
 
-    const bool drop = g_dropOverrides.exchange(false);
-    for (const Setting& st : Settings()) {
-        const std::wstring key = OverrideKey(st);
-        if (drop) {
-            Wh_DeleteValue(key.c_str());
+    // "Guide lines" has no Windhawk setting; it is only ever a choice.
+    cfg.guides = Config().guides;
+
+    // An in-menu choice holds until that same setting is changed in
+    // Windhawk (or all are dropped). Each choice remembers the Windhawk
+    // value it replaced, so this works across restarts too.
+    const std::vector<Setting>& all = Settings();
+    std::vector<float> base;
+    for (const Setting& st : all) base.push_back(st.get());
+    g_baseSnap = base;
+    const bool dropAll = g_dropOverrides.exchange(false);
+    for (size_t k = 0; k < all.size(); k++) {
+        const wchar_t* key = all[k].key;
+        if (dropAll) {
+            DropOverride(key);
             continue;
         }
-        const int v = Wh_GetIntValue(key.c_str(), INT_MIN);
-        if (v != INT_MIN) st.set(float(v) / 100.0f);
+        const int v = Wh_GetIntValue(key, INT_MIN);
+        if (v == INT_MIN) continue;
+        const int now = int(std::lround(base[k] * 100.0f));
+        const std::wstring bk = BaseKey(key);
+        const int was = Wh_GetIntValue(bk.c_str(), INT_MIN);
+        if (was == INT_MIN) {
+            Wh_SetIntValue(bk.c_str(), now);  // stored before 0.3: keep it
+        } else if (was != now) {
+            DropOverride(key);  // changed in Windhawk since; Windhawk wins
+            continue;
+        }
+        all[k].set(float(v) / 100.0f);
     }
+    RunSettingsAction();
+    // Submenus on hover need the parent on show.
+    if (cfg.hoverSubs && cfg.menuMode == 0) cfg.menuMode = 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -3015,6 +4300,7 @@ static void ReleaseGraphics() {
         DeleteObject(g.dib);
         g.dib = nullptr;
         g.dibSize = 0;
+        g.dibW = 0;
     }
     if (g.memDC) {
         DeleteDC(g.memDC);
@@ -3033,10 +4319,12 @@ struct FrameKey {
     int highlight = -1;
     double view = 0;
     std::wstring typed;
+    int peekFrom = -1;
 };
 
 static bool NeedsRender(FrameKey* last) {
     FrameKey now;
+    now.peekFrom = g.peek.on ? g.peek.from : -1;
     now.rot = g.rot;
     now.gap = g.gapPos;
     now.opacity = g.opacity;
@@ -3056,7 +4344,7 @@ static bool NeedsRender(FrameKey* last) {
         now.depth == last->depth && now.size == last->size &&
         now.side == last->side && now.dragging == last->dragging &&
         now.highlight == last->highlight && now.view == last->view &&
-        now.typed == last->typed;
+        now.typed == last->typed && now.peekFrom == last->peekFrom;
     g.forceRender = false;
     *last = now;
     return !same;
@@ -3178,7 +4466,7 @@ static bool RunWheel(HMENU hMenu, UINT flags, int x, int y, HWND owner,
                 continue;
             }
             if (msg.message == WM_CHAR) {
-                OnChar(wchar_t(std::towlower(wchar_t(msg.wParam))));
+                OnChar(wchar_t(msg.wParam));  // as typed: a name keeps its case
                 continue;
             }
             if (msg.message == WM_SYSKEYDOWN) {
@@ -3219,6 +4507,9 @@ static bool RunWheel(HMENU hMenu, UINT flags, int x, int y, HWND owner,
     result->cmd = g.resCmd;
     result->menu = g.resMenu;
     result->pos = g.resPos;
+    // Icon bitmaps are looked up by the items' icon data, which goes away
+    // with the menu model, so they go first.
+    ReleaseIconBitmaps();
     g.stack.clear();
     g_menu.clear();
     // On unload, let go of everything here, on the thread that was using it.
@@ -3248,7 +4539,8 @@ static bool ShouldTake(HMENU hMenu, HWND hWnd) {
 
 // Turns the wheel's outcome into what TrackPopupMenu would have returned and
 // sent. Returns false when the real menu should be shown instead.
-static bool Deliver(const WheelResult& r, UINT flags, HWND hWnd, BOOL* ret) {
+static bool Deliver(const WheelResult& r, HMENU tracked, UINT flags, HWND hWnd,
+                    BOOL* ret) {
     if (r.kind == R_NATIVE) return false;
     if (r.kind == R_COMMAND) {
         if (flags & TPM_RETURNCMD) {
@@ -3259,7 +4551,9 @@ static bool Deliver(const WheelResult& r, UINT flags, HWND hWnd, BOOL* ret) {
             MENUINFO mi = {};
             mi.cbSize = sizeof(mi);
             mi.fMask = MIM_STYLE;
-            if (GetMenuInfo(r.menu, &mi) && (mi.dwStyle & MNS_NOTIFYBYPOS))
+            // A header style: Windows reads it from the menu passed to
+            // TrackPopupMenu, not from the submenu the item sits in.
+            if (GetMenuInfo(tracked, &mi) && (mi.dwStyle & MNS_NOTIFYBYPOS))
                 PostMessageW(hWnd, WM_MENUCOMMAND, r.pos, LPARAM(r.menu));
             else
                 PostMessageW(hWnd, WM_COMMAND, MAKEWPARAM(r.cmd, 0), 0);
@@ -3278,7 +4572,7 @@ BOOL WINAPI TrackPopupMenuEx_Hook(HMENU hMenu, UINT uFlags, int x, int y,
         WheelResult r;
         BOOL ret = FALSE;
         if (RunWheel(hMenu, uFlags, x, y, hWnd, &r) &&
-            Deliver(r, uFlags, hWnd, &ret))
+            Deliver(r, hMenu, uFlags, hWnd, &ret))
             return ret;
     }
     t_passThrough++;
@@ -3295,7 +4589,7 @@ BOOL WINAPI TrackPopupMenu_Hook(HMENU hMenu, UINT uFlags, int x, int y,
         WheelResult r;
         BOOL ret = FALSE;
         if (RunWheel(hMenu, uFlags, x, y, hWnd, &r) &&
-            Deliver(r, uFlags, hWnd, &ret))
+            Deliver(r, hMenu, uFlags, hWnd, &ret))
             return ret;
     }
     t_passThrough++;
@@ -3305,8 +4599,37 @@ BOOL WINAPI TrackPopupMenu_Hook(HMENU hMenu, UINT uFlags, int x, int y,
     return ret;
 }
 
+// The wheel can only replace the classic menu. On Windows 11 the modern
+// menu comes first unless it is disabled, by the catalog's classic-menu
+// mod or by the registry tweak below; this only reports what it finds.
+static void NoteClassicMenuState() {
+    static const wchar_t* const kKeys[] = {
+        L"Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}"
+        L"\\InprocServer32",
+        L"Software\\Classes\\CLSID\\{51668040-5e31-4023-bbe3-149163bd80f1}"
+        L"\\InprocServer32",
+    };
+    int present = 0;
+    for (const wchar_t* key : kKeys) {
+        HKEY h = nullptr;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, key, 0, KEY_READ, &h) ==
+            ERROR_SUCCESS) {
+            RegCloseKey(h);
+            present++;
+        }
+    }
+    if (present == 0) {
+        Wh_Log(L"Classic-menu registry keys not found. If the modern menu "
+               L"appears first, see the Windows 11 section of the readme.");
+    } else if (present == 1) {
+        Wh_Log(L"Only one of the two classic-menu registry keys is present; "
+               L"since the November 2026 update both are needed.");
+    }
+}
+
 BOOL Wh_ModInit() {
     Wh_Log(L"Init");
+    NoteClassicMenuState();
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(&WheelProc), &g_inst);
@@ -3319,9 +4642,9 @@ BOOL Wh_ModInit() {
 
 void Wh_ModSettingsChanged() {
     Wh_Log(L"Settings changed");
-    // Picked up by the next wheel, on its own thread. Windhawk's values
-    // replace anything chosen in "Menu options".
-    g_dropOverrides = true;
+    // Picked up by the next wheel, on its own thread. A setting changed in
+    // Windhawk replaces what was chosen for it in "Menu options" (each
+    // choice remembers the Windhawk value it replaced; see LoadConfig).
     g_cfgDirty = true;
 }
 
