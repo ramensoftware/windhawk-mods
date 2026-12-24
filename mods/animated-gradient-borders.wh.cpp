@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.26
+// @version         2.27
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -297,20 +297,20 @@
   $name:es-ES: Borde
 - fullscreen:
   - roundScreenCorners: true
-    $name: Round Corners of Fullscreen and Maximized Windows
-    $name:pt-PT: Arredondar os cantos de janelas em ecrã inteiro e maximizadas
-    $name:pt-BR: Arredondar os cantos de janelas em tela cheia e maximizadas
-    $name:fr-FR: Arrondir les coins des fenêtres plein écran et agrandies
-    $name:de-DE: Ecken von Vollbild- und maximierten Fenstern abrunden
-    $name:it-IT: Arrotonda gli angoli delle finestre a schermo intero e ingrandite
-    $name:es-ES: Redondear las esquinas de ventanas a pantalla completa y maximizadas
-    $description: Windows cannot round a fullscreen or maximized window, so the mod covers the four corners of the active one with small black quarter-circle masks drawn on top, using the Border Corner Radius value, and the border follows them. The corners are really black pixels, so turn this off if you do not want that.
-    $description:pt-PT: O Windows não consegue arredondar uma janela em ecrã inteiro ou maximizada, por isso o mod tapa os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos do contorno, e o contorno acompanha-as. Os cantos são mesmo pixels pretos; desliga se não quiseres isso.
-    $description:pt-BR: O Windows não consegue arredondar uma janela em tela cheia ou maximizada, então o mod cobre os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos da borda, e a borda as acompanha. Os cantos são pixels pretos de verdade; desligue se não quiser isso.
-    $description:fr-FR: Windows ne peut pas arrondir une fenêtre plein écran ou agrandie ; le mod recouvre donc les quatre coins de la fenêtre active avec de petits masques noirs en quart de cercle, dessinés par-dessus, avec la valeur de Rayon des coins du contour, et la bordure les suit. Les coins sont de vrais pixels noirs ; désactivez l'option si vous ne le souhaitez pas.
-    $description:de-DE: Windows kann ein Vollbild- oder maximiertes Fenster nicht abrunden. Der Mod deckt daher die vier Ecken des aktiven Fensters mit kleinen schwarzen Viertelkreis-Masken ab, die oben aufliegen und den Wert von Eckenradius des Rahmens nutzen. Der Rahmen folgt ihnen. Die Ecken sind echte schwarze Pixel; schalte die Option aus, wenn du das nicht möchtest.
-    $description:it-IT: Windows non può arrotondare una finestra a schermo intero o ingrandita, quindi il mod copre i quattro angoli di quella attiva con piccole maschere nere a quarto di cerchio, disegnate sopra, con il valore di Raggio degli angoli del bordo, e il bordo le segue. Gli angoli sono veri pixel neri; disattiva l'opzione se non lo vuoi.
-    $description:es-ES: Windows no puede redondear una ventana a pantalla completa o maximizada, así que el mod cubre las cuatro esquinas de la activa con pequeñas máscaras negras en cuarto de círculo, dibujadas encima, con el valor de Radio de las esquinas del borde, y el borde las sigue. Las esquinas son píxeles negros reales; desactiva la opción si no lo quieres.
+    $name: Round Corners of Fullscreen and Maximized Windows (black corners; turn off for games)
+    $name:pt-PT: Arredondar os cantos de janelas em ecrã inteiro e maximizadas (cantos pretos; desliga nos jogos)
+    $name:pt-BR: Arredondar os cantos de janelas em tela cheia e maximizadas (cantos pretos; desligue nos jogos)
+    $name:fr-FR: Arrondir les coins des fenêtres plein écran et agrandies (coins noirs ; à désactiver pour les jeux)
+    $name:de-DE: Ecken von Vollbild- und maximierten Fenstern abrunden (schwarze Ecken; bei Spielen ausschalten)
+    $name:it-IT: Arrotonda gli angoli delle finestre a schermo intero e ingrandite (angoli neri; disattiva nei giochi)
+    $name:es-ES: Redondear las esquinas de ventanas a pantalla completa y maximizadas (esquinas negras; desactiva en juegos)
+    $description: Windows cannot round a fullscreen or maximized window, so the mod covers the four corners of the active one with small black quarter-circle masks drawn on top, using the Border Corner Radius value, and the border follows them. The corners are really black pixels, so turn this off if you do not want that. The masks are small windows on top of everything in those corners, so they can add latency to games and videos in exclusive fullscreen. They stay clear of the taskbar.
+    $description:pt-PT: O Windows não consegue arredondar uma janela em ecrã inteiro ou maximizada, por isso o mod tapa os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos do contorno, e o contorno acompanha-as. Os cantos são mesmo pixels pretos; desliga se não quiseres isso. As máscaras são pequenas janelas por cima de tudo nesses cantos, por isso podem aumentar a latência em jogos e vídeos em ecrã inteiro exclusivo. Não cobrem a barra de tarefas.
+    $description:pt-BR: O Windows não consegue arredondar uma janela em tela cheia ou maximizada, então o mod cobre os quatro cantos da janela ativa com pequenas máscaras pretas em quarto de círculo, desenhadas por cima, com o valor de Raio dos cantos da borda, e a borda as acompanha. Os cantos são pixels pretos de verdade; desligue se não quiser isso. As máscaras são pequenas janelas por cima de tudo nesses cantos, então podem aumentar a latência em jogos e vídeos em tela cheia exclusiva. Elas não cobrem a barra de tarefas.
+    $description:fr-FR: Windows ne peut pas arrondir une fenêtre plein écran ou agrandie ; le mod recouvre donc les quatre coins de la fenêtre active avec de petits masques noirs en quart de cercle, dessinés par-dessus, avec la valeur de Rayon des coins du contour, et la bordure les suit. Les coins sont de vrais pixels noirs ; désactivez l'option si vous ne le souhaitez pas. Les masques sont de petites fenêtres au-dessus de tout dans ces coins ; ils peuvent donc ajouter de la latence aux jeux et vidéos en plein écran exclusif. Ils ne recouvrent pas la barre des tâches.
+    $description:de-DE: Windows kann ein Vollbild- oder maximiertes Fenster nicht abrunden. Der Mod deckt daher die vier Ecken des aktiven Fensters mit kleinen schwarzen Viertelkreis-Masken ab, die oben aufliegen und den Wert von Eckenradius des Rahmens nutzen. Der Rahmen folgt ihnen. Die Ecken sind echte schwarze Pixel; schalte die Option aus, wenn du das nicht möchtest. Die Masken sind kleine Fenster über allem in diesen Ecken und können daher bei Spielen und Videos im exklusiven Vollbild Latenz hinzufügen. Die Taskleiste bleibt frei.
+    $description:it-IT: Windows non può arrotondare una finestra a schermo intero o ingrandita, quindi il mod copre i quattro angoli di quella attiva con piccole maschere nere a quarto di cerchio, disegnate sopra, con il valore di Raggio degli angoli del bordo, e il bordo le segue. Gli angoli sono veri pixel neri; disattiva l'opzione se non lo vuoi. Le maschere sono piccole finestre sopra a tutto in quegli angoli, quindi possono aggiungere latenza a giochi e video a schermo intero esclusivo. Non coprono la barra delle applicazioni.
+    $description:es-ES: Windows no puede redondear una ventana a pantalla completa o maximizada, así que el mod cubre las cuatro esquinas de la activa con pequeñas máscaras negras en cuarto de círculo, dibujadas encima, con el valor de Radio de las esquinas del borde, y el borde las sigue. Las esquinas son píxeles negros reales; desactiva la opción si no lo quieres. Las máscaras son pequeñas ventanas por encima de todo en esas esquinas, así que pueden añadir latencia a juegos y vídeos en pantalla completa exclusiva. No cubren la barra de tareas.
   - showOnMaximized: true
     $name: Show Border on Maximized Windows
     $name:pt-PT: Mostrar contorno em janelas maximizadas
@@ -1093,118 +1093,159 @@
 
 Adds a rounded, animated border around eligible application windows, with
 configurable rainbow, custom-gradient, or solid colors for active and inactive
-windows. Full-monitor and borderless fullscreen windows are supported; ordinary
-maximized windows, menus, context menus, suggestions, tooltips, and other
-transient popup windows remain excluded.
-Use Settings to adjust border thickness, corner radius, gradient speed, frame
-rate, offset, glow, stroke alignment, and line style. Exclusive fullscreen modes
-may bypass desktop overlays.
-The mod runs in its own dedicated process, so it never loads into Explorer.
+windows. Fullscreen, borderless and maximized windows are supported; menus,
+context menus, suggestions, tooltips, and other transient popup windows are
+excluded. Exclusive fullscreen modes may bypass desktop overlays.
+The settings are grouped into sections: border, corners, fullscreen and maximized
+windows, colors and opacity, border animation, festive theme, and behavior and
+exclusions.
 Also included: color presets (Sunset, Ocean, Aurora, Neon, Fire, Candy), a pulsing
-glow, border opacity, a fade-in effect, reversible animation, and a per-program
-exclusion list.
-New since 2.0: the active border stays on the last window while you use the taskbar, borders stay inside the screen and above the taskbar when a window touches
-its edge, an option shows the border on maximized windows, the
-mod can round (or square) the corners of the windows themselves on Windows 11,
-the active border can be kept still for a calmer look, and the auto-hide taskbar
-now also appears under almost-maximized windows.
-New in 2.22: fullscreen and maximized windows get rounded corners (small masks drawn on top, with the Corner Radius value), and festive themes decorate the border with Christmas lights, snow, New Year sparkles, Halloween, hearts, Easter eggs or the four seasons, chosen by hand or by date. Animations also stop when Windows animation effects are turned off.
+glow, active and inactive opacity, a fade-in effect, four border animations
+(rotate, sweep, flow, breathe) with animated dashes, a per-program exclusion
+list, borders that stay inside the screen edges and above the taskbar, borders on
+system tools such as Task Manager and Magnifier (not on the Windows 11 touch
+keyboard), and an active look that stays on the last window while you use the
+taskbar.
+Corners: on Windows 11 the mod can set the corner style of the windows
+themselves, but Windows only offers default, rounded, slightly rounded and
+square. Border Corner Radius (0 to 45) changes the border only; use a mod such as
+Custom Window Corner Radius if you want another radius on the windows. Fullscreen
+and maximized windows can get rounded corners through small black corner masks
+drawn on top (turn them off for games).
+Festive themes decorate the border with Christmas lights, snow, New Year
+sparkles, Halloween, hearts, Easter eggs or the four seasons, chosen by hand or by
+date. Animations stop when Windows animation effects are turned off.
+The mod runs in its own dedicated process, so it never loads into Explorer.
 
 ## Português
 
 # Contornos Animados de Janelas com Degradé
 
 Adiciona um contorno arredondado com degradé arco-íris animado às janelas de
-aplicações elegíveis. São suportadas janelas que ocupam o monitor inteiro,
-incluindo janelas em ecrã inteiro sem margens; janelas maximizadas normais,
-menus, menus de contexto, sugestões, dicas e outras janelas pop-up transitórias
-continuam excluídos.
-Nas definições, ajusta a espessura, o raio dos cantos, a velocidade do degradé,
-a taxa de fotogramas, o deslocamento, o brilho e as cores sólidas ou em degradé
-das janelas ativas e inativas. Também podes escolher o alinhamento do contorno
-e entre linhas sólidas, tracejadas, pontilhadas, duplas, deslocadas ou de
-largura variável. Os modos de ecrã inteiro exclusivos podem ignorar as
-sobreposições do ambiente de trabalho.
+aplicações elegíveis, com cores em arco-íris, degradé personalizado ou sólidas
+para as janelas ativas e inativas. São suportadas janelas em ecrã inteiro, sem
+margens e maximizadas; menus, menus de contexto, sugestões, dicas e outras
+janelas pop-up transitórias ficam excluídos. Os modos de ecrã inteiro exclusivos
+podem ignorar as sobreposições do ambiente de trabalho.
+As definições estão em secções: contorno, cantos, ecrã inteiro e janelas
+maximizadas, cores e opacidade, animação do contorno, tema festivo e
+comportamento e exclusões.
 Inclui ainda predefinições de cor (Pôr do sol, Oceano, Aurora, Néon, Fogo e
-Algodão doce), brilho pulsante, opacidade, efeito de desvanecimento, animação
-inversível e lista de programas excluídos.
-Novo na 2.22: as janelas em ecrã inteiro e maximizadas ganham cantos arredondados (pequenas máscaras desenhadas por cima, com o valor do Raio dos cantos) e os temas festivos decoram o contorno com luzes de Natal, neve, brilhos de Ano Novo, Halloween, corações ou ovos de Páscoa ou as quatro estações, à escolha ou pela data.
+Algodão doce), brilho pulsante, opacidade, efeito de desvanecimento, quatro
+animações do contorno (rodar, varrer, fluir, respirar) com tracejados animados,
+lista de programas excluídos, contornos que ficam dentro do ecrã e acima da barra
+de tarefas, contornos nas ferramentas do sistema, como o Gestor de Tarefas e a
+Lupa (não no teclado tátil do Windows 11), e um aspeto ativo que fica na última
+janela enquanto usas a barra de tarefas.
+Cantos: no Windows 11 o mod pode definir o estilo dos cantos das próprias
+janelas, mas o Windows só permite predefinido, arredondado, pouco arredondado e
+reto. O raio dos cantos do contorno (0 a 45) muda só o contorno; usa um mod como o
+Custom Window Corner Radius para outro raio nas janelas. As janelas em ecrã
+inteiro e maximizadas podem ter cantos arredondados com pequenas máscaras pretas
+desenhadas por cima (desliga nos jogos).
+Os temas festivos decoram o contorno com luzes de Natal, neve, brilhos de Ano
+Novo, Halloween, corações, ovos de Páscoa ou as quatro estações, à escolha ou
+pela data. As animações param quando os efeitos de animação do Windows estão
+desligados.
 
 ## Português (Brasil)
 
 # Bordas Animadas com Gradiente para Janelas
 
 Adiciona bordas arredondadas com gradiente arco-íris animado às janelas de
-aplicativos compatíveis. Janelas sem bordas em tela cheia são compatíveis;
-janelas maximizadas comuns, menus, menus de contexto, sugestões, dicas e outras
-janelas pop-up temporárias continuam excluídas. Nas configurações, ajuste a
-espessura, o raio dos cantos, a velocidade do gradiente, a taxa de quadros, o
-deslocamento e o brilho.
-Escolha também o alinhamento, o estilo da linha e as cores sólidas ou em
-gradiente das janelas ativas e inativas.
+aplicativos compatíveis. Janelas em tela cheia, sem bordas e maximizadas são
+compatíveis; menus, menus de contexto, sugestões, dicas e outras janelas pop-up
+temporárias ficam excluídos. As configurações estão em seções: borda, cantos,
+tela cheia e janelas maximizadas, cores e opacidade, animação da borda, tema
+festivo e comportamento e exclusões.
 Há também predefinições de cor (Pôr do sol, Oceano, Aurora, Neon, Fogo e
-Algodão-doce), brilho pulsante, opacidade, efeito de surgimento gradual,
-animação reversível e lista de programas excluídos.
+Algodão-doce), brilho pulsante, opacidade, efeito de surgimento gradual, quatro
+animações da borda com tracejados animados e lista de programas excluídos.
+No Windows 11 o mod pode definir o estilo dos cantos das janelas, mas o Windows só
+permite padrão, arredondado, pouco arredondado e reto; o raio dos cantos da borda
+(0 a 45) muda só a borda. Janelas em tela cheia e maximizadas podem ter cantos
+arredondados com pequenas máscaras pretas (desligue nos jogos). Temas festivos e
+das estações decoram a borda, à escolha ou pela data.
 
 ## Français
 
 # Bordures animées en dégradé pour fenêtres
 
 Ajoute une bordure arrondie animée en dégradé arc-en-ciel autour des fenêtres
-d'applications prises en charge. Les fenêtres sans bordure occupant tout l'écran
-sont prises en charge ; les fenêtres maximisées ordinaires, les menus, les menus
-contextuels et les fenêtres utilitaires restent exclus. Les modes plein écran
-exclusifs peuvent contourner les superpositions du bureau.
-Dans les paramètres, réglez l'épaisseur, le rayon des coins, la vitesse du
-dégradé, la fréquence d'images, le décalage et la lueur.
+d'applications prises en charge. Les fenêtres plein écran, sans bordure et
+agrandies sont prises en charge ; les menus, menus contextuels et fenêtres
+utilitaires restent exclus. Les paramètres sont regroupés en sections : bordure,
+coins, plein écran et fenêtres agrandies, couleurs et opacité, animation du
+contour, thème festif, comportement et exclusions.
 Sont aussi disponibles : préréglages de couleurs (Coucher de soleil, Océan,
-Aurore, Néon, Feu, Bonbon), lueur pulsante, opacité, apparition en fondu,
-animation inversable et liste de programmes exclus.
+Aurore, Néon, Feu, Bonbon), lueur pulsante, opacité, apparition en fondu, quatre
+animations avec tirets animés et liste de programmes exclus.
+Sous Windows 11, le mod peut régler le style des coins des fenêtres, mais Windows
+ne propose que par défaut, arrondi, légèrement arrondi et carré ; le rayon des
+coins du contour (0 à 45) ne change que la bordure. Les fenêtres plein écran et
+agrandies peuvent avoir des coins arrondis grâce à de petits masques noirs (à
+désactiver pour les jeux). Des thèmes festifs et saisonniers décorent la bordure,
+au choix ou selon la date.
 
 ## Deutsch
 
 # Animierte Farbverlaufsrahmen für Fenster
 
 Fügt einen abgerundeten, animierten Regenbogen-Farbverlaufsrahmen um unterstützte
-Anwendungsfenster hinzu. Randlose Fenster im Vollbildmodus werden unterstützt;
-normal maximierte Fenster, Menüs, Kontextmenüs und Hilfsfenster bleiben
-ausgeschlossen. Exklusive Vollbildmodi können Desktop-Overlays umgehen.
-In den Einstellungen lassen sich Rahmenstärke, Eckenradius, Verlaufsgeschwindigkeit,
-Bildrate, Versatz und Leuchteffekt anpassen.
+Anwendungsfenster hinzu. Vollbild-, randlose und maximierte Fenster werden
+unterstützt; Menüs, Kontextmenüs und Hilfsfenster bleiben ausgeschlossen. Die
+Einstellungen sind in Abschnitte gegliedert: Rahmen, Ecken, Vollbild und
+maximierte Fenster, Farben und Deckkraft, Rahmenanimation, festliches Thema sowie
+Verhalten und Ausnahmen.
 Außerdem enthalten: Farbvorgaben (Sonnenuntergang, Ozean, Aurora, Neon, Feuer,
-Zuckerwatte), pulsierender Leuchteffekt, Deckkraft, Einblendeffekt, umkehrbare
-Animation und eine Ausschlussliste für Programme.
+Zuckerwatte), pulsierender Leuchteffekt, Deckkraft, Einblendeffekt, vier
+Rahmenanimationen mit animierten Strichen und eine Ausschlussliste.
+Unter Windows 11 kann der Mod den Eckenstil der Fenster setzen, aber Windows
+bietet nur Standard, abgerundet, leicht abgerundet und eckig; der Eckenradius des
+Rahmens (0 bis 45) ändert nur den Rahmen. Vollbild- und maximierte Fenster können
+über kleine schwarze Eckenmasken abgerundete Ecken erhalten (bei Spielen
+ausschalten). Festliche Themen und Jahreszeiten schmücken den Rahmen, von Hand
+oder nach Datum.
 
 ## Italiano
 
 # Bordi animati con sfumatura per finestre
 
 Aggiunge un bordo arrotondato animato con sfumatura arcobaleno alle finestre
-supportate. Sono supportate le finestre senza bordi a schermo intero; le normali
-finestre massimizzate, i menu, i menu contestuali e le finestre di utilità
-restano esclusi. Le modalità a schermo intero esclusivo possono ignorare le
-sovrapposizioni del desktop.
-Nelle impostazioni puoi regolare spessore, raggio degli angoli, velocità della
-sfumatura, frequenza dei fotogrammi, scostamento e bagliore.
+supportate. Sono supportate le finestre a schermo intero, senza bordi e
+ingrandite; menu, menu contestuali e finestre di utilità restano esclusi. Le
+impostazioni sono divise in sezioni: bordo, angoli, schermo intero e finestre
+ingrandite, colori e opacità, animazione del bordo, tema festivo, comportamento
+ed esclusioni.
 Sono inclusi anche preset di colore (Tramonto, Oceano, Aurora, Neon, Fuoco,
-Caramella), bagliore pulsante, opacità, dissolvenza in entrata, animazione
-invertibile ed elenco dei programmi esclusi.
+Caramella), bagliore pulsante, opacità, dissolvenza in entrata, quattro animazioni
+del bordo con tratti animati ed elenco dei programmi esclusi.
+Su Windows 11 il mod può impostare lo stile degli angoli delle finestre, ma
+Windows offre solo predefinito, arrotondato, leggermente arrotondato e quadrato;
+il raggio degli angoli del bordo (da 0 a 45) cambia solo il bordo. Le finestre a
+schermo intero e ingrandite possono avere angoli arrotondati con piccole maschere
+nere (disattiva nei giochi). Temi festivi e stagionali decorano il bordo, a
+scelta o in base alla data.
 
 ## Español
 
 # Bordes animados con degradado para ventanas
 
 Añade un borde redondeado animado con degradado arcoíris a las ventanas de
-aplicaciones compatibles. Se admiten ventanas sin bordes a pantalla completa;
-las ventanas maximizadas normales, los menús, los menús contextuales y las
-ventanas auxiliares siguen excluidos. Los modos de pantalla completa exclusiva
-pueden omitir las superposiciones del escritorio.
-En la configuración puedes ajustar el grosor, el radio de las esquinas, la
-velocidad del degradado, la frecuencia de fotogramas, el desplazamiento y el
-resplandor.
+aplicaciones compatibles. Se admiten ventanas a pantalla completa, sin bordes y
+maximizadas; los menús, los menús contextuales y las ventanas auxiliares siguen
+excluidos. La configuración se divide en secciones: borde, esquinas, pantalla
+completa y ventanas maximizadas, colores y opacidad, animación del borde, tema
+festivo y comportamiento y exclusiones.
 Incluye además preajustes de color (Atardecer, Océano, Aurora, Neón, Fuego,
-Algodón de azúcar), resplandor pulsante, opacidad, aparición gradual, animación
-invertible y lista de programas excluidos.
+Algodón de azúcar), resplandor pulsante, opacidad, aparición gradual, cuatro
+animaciones del borde con guiones animados y lista de programas excluidos.
+En Windows 11 el mod puede fijar el estilo de las esquinas de las ventanas, pero
+Windows solo ofrece predeterminado, redondeado, poco redondeado y cuadrado; el
+radio de las esquinas del borde (0 a 45) solo cambia el borde. Las ventanas a
+pantalla completa y maximizadas pueden tener esquinas redondeadas con pequeñas
+máscaras negras (desactiva en juegos). Temas festivos y de estaciones decoran el
+borde, a elección o por fecha.
 */
 // ==/WindhawkModReadme==
 
@@ -1370,6 +1411,7 @@ struct OverlayWindow {
     HWND cornerWnds[4] = {};
     RECT cornerRect = {};
     int cornerRadius = 0;
+    int cornerBlocked = 0;  // corners left uncovered because the taskbar is there
     bool cornersShown = false;
     ULONGLONG cornerRaised = 0;
     ComPtr<IDXGISwapChain1> swapChain;
@@ -2092,6 +2134,37 @@ void DestroyCornerMasks(OverlayWindow& overlay) {
     overlay.cornerRadius = 0;
 }
 
+// The visible areas of the taskbars (main and secondary), refreshed once per
+// second. An auto-hidden taskbar sits almost entirely off screen and is left out.
+const std::vector<RECT>& GetTaskbarRects() {
+    [[clang::no_destroy]] static std::vector<RECT> rects;
+    static ULONGLONG lastRefresh = 0;
+    if (lastRefresh != 0 && g_frameTick - lastRefresh < 1000) return rects;
+    lastRefresh = g_frameTick;
+    rects.clear();
+    auto add = [&](HWND bar) {
+        if (!bar || !IsWindowVisible(bar)) return;
+        RECT barRect = {};
+        if (!GetWindowRect(bar, &barRect)) return;
+        MONITORINFO info = {sizeof(info)};
+        HMONITOR monitor = MonitorFromWindow(bar, MONITOR_DEFAULTTONEAREST);
+        RECT shown = {};
+        if (!monitor || !GetMonitorInfoW(monitor, &info) ||
+            !IntersectRect(&shown, &barRect, &info.rcMonitor)) {
+            return;
+        }
+        if (shown.right - shown.left >= 10 && shown.bottom - shown.top >= 10)
+            rects.push_back(shown);
+    };
+    add(FindWindowW(L"Shell_TrayWnd", nullptr));
+    HWND secondary = nullptr;
+    while ((secondary = FindWindowExW(nullptr, secondary, L"Shell_SecondaryTrayWnd", nullptr)) !=
+           nullptr) {
+        add(secondary);
+    }
+    return rects;
+}
+
 void UpdateCornerMasks(OverlayWindow& overlay) {
     int radius = 0;
     if (g_settings.roundScreenCorners && overlay.hasBounds && overlay.squareCorners &&
@@ -2110,8 +2183,18 @@ void UpdateCornerMasks(OverlayWindow& overlay) {
                                 {r.right - radius, r.top},
                                 {r.left, r.bottom - radius},
                                 {r.right - radius, r.bottom - radius}};
+    // Do not paint over the taskbar when it is shown over a fullscreen window.
+    int blocked = 0;
+    for (int i = 0; i < 4; i++) {
+        const RECT corner = {positions[i].x, positions[i].y, positions[i].x + radius,
+                             positions[i].y + radius};
+        for (const RECT& bar : GetTaskbarRects()) {
+            RECT overlap = {};
+            if (IntersectRect(&overlap, &corner, &bar)) blocked |= 1 << i;
+        }
+    }
     bool changed = !overlay.cornersShown || overlay.cornerRadius != radius ||
-                   !EqualRect(&overlay.cornerRect, &r);
+                   overlay.cornerBlocked != blocked || !EqualRect(&overlay.cornerRect, &r);
     for (int i = 0; i < 4; i++) {
         if (overlay.cornerWnds[i]) continue;
         overlay.cornerWnds[i] = CreateWindowExW(
@@ -2128,18 +2211,24 @@ void UpdateCornerMasks(OverlayWindow& overlay) {
         for (int i = 0; i < 4; i++) {
             HWND wnd = overlay.cornerWnds[i];
             if (!wnd) continue;
+            if (blocked & (1 << i)) {
+                ShowWindow(wnd, SW_HIDE);
+                continue;
+            }
             PaintCornerMask(wnd, radius, i, positions[i]);
             SetWindowPos(wnd, HWND_TOPMOST, positions[i].x, positions[i].y, radius, radius,
                          SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         overlay.cornerRadius = radius;
+        overlay.cornerBlocked = blocked;
         overlay.cornerRect = r;
         overlay.cornersShown = true;
         overlay.cornerRaised = g_frameTick;
     } else if (g_frameTick - overlay.cornerRaised >= 1000) {
         // Other topmost windows can end up above the masks; take the top again.
-        for (HWND wnd : overlay.cornerWnds) {
-            if (!wnd) continue;
+        for (int i = 0; i < 4; i++) {
+            HWND wnd = overlay.cornerWnds[i];
+            if (!wnd || (blocked & (1 << i))) continue;
             SetWindowPos(wnd, HWND_TOPMOST, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
