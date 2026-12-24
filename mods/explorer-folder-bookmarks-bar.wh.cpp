@@ -2,7 +2,7 @@
 // @id              explorer-folder-bookmarks-bar
 // @name            Explorer Folder Bookmarks Bar
 // @description     Adds a folder bookmarks bar under the address bar of Windows 11 File Explorer.
-// @version         0.8.35
+// @version         0.8.39
 // @author          Maxim Fomin
 // @github          https://github.com/MaxITService
 // @include         explorer.exe
@@ -61,7 +61,10 @@ folders all work. A folder is hidden while it's missing from a local disk or
 its drive is unplugged. Network folders and folders on plugged-in removable
 drives are always listed.
 
-## Backup
+## Sort and back up bookmarks
+
+Right-click **+** and choose **Sort by name** to save the bookmarks in A–Z
+order. This sorts once. You can still drag bookmarks to rearrange them.
 
 Right-click **+** for **Save bookmarks…** and **Load bookmarks…** (JSON file).
 Loading replaces the current list; a file that fails validation changes
@@ -111,6 +114,18 @@ and check the Windhawk log.
 - parentForDuplicates: false
   $name: Show parent of same-named folders
   $description: Buttons with the same folder name also show their parent, for example projA\src and projB\src.
+- iconSize: 18
+  $name: Folder icon size
+  $description: Bookmark and recent folder icons in XAML units (8–28, default 18).
+  #! $min: 8
+  #! $max: 28
+  #! $format: slider
+- fontSize: 14
+  $name: Folder font size
+  $description: Bookmark and recent folder labels in XAML units (8–22, default 14).
+  #! $min: 8
+  #! $max: 22
+  #! $format: slider
 - recent:
   - enabled: false
     $name: Show recent folders
@@ -271,6 +286,13 @@ constexpr DISPID kDispidDocumentComplete = 259;
 
 enum class FolderStatus { Available, Missing, Unknown };
 
+constexpr int kDefaultIconSize = 18;
+constexpr int kDefaultFontSize = 14;
+struct FolderSizes {
+    int iconSize = kDefaultIconSize;
+    int fontSize = kDefaultFontSize;
+};
+
 struct RecentSettings {
     bool enabled = false;
     size_t buttons = kDefaultRecentButtons;
@@ -286,11 +308,13 @@ struct FxFolder {
 // Publish a complete settings snapshot; each UI thread uses its own copy.
 std::mutex g_settingsMutex;
 RecentSettings g_sharedRecentSettings;
+FolderSizes g_sharedFolderSizes;
 std::vector<FxFolder> g_sharedFxFolders;
 bool g_sharedBookmarkHotkey = false;
 bool g_sharedParentForDuplicates = false;
 std::atomic<ULONGLONG> g_settingsGeneration = 0;
 thread_local RecentSettings g_recentSettings;
+thread_local FolderSizes g_folderSizes;
 thread_local std::vector<FxFolder> g_fxFolders;
 thread_local bool g_bookmarkHotkey = false;
 thread_local bool g_parentForDuplicates = false;
@@ -303,6 +327,7 @@ bool UpdateThreadSettings() {
     }
     std::lock_guard lock(g_settingsMutex);
     g_recentSettings = g_sharedRecentSettings;
+    g_folderSizes = g_sharedFolderSizes;
     g_fxFolders = g_sharedFxFolders;
     g_bookmarkHotkey = g_sharedBookmarkHotkey;
     g_parentForDuplicates = g_sharedParentForDuplicates;
@@ -1230,6 +1255,44 @@ std::wstring ButtonLabel(const std::wstring& path) {
     return path.substr(pos + 1);
 }
 
+int CompareBookmarkNames(const std::wstring& a, const std::wstring& b) {
+    return CompareStringEx(LOCALE_NAME_USER_DEFAULT,
+                           NORM_IGNORECASE | SORT_DIGITSASNUMBERS,
+                           a.c_str(), -1, b.c_str(), -1, nullptr, nullptr, 0);
+}
+
+template <typename Compare = decltype(&CompareBookmarkNames)>
+bool SortBookmarksByName(Compare compare = CompareBookmarkNames) {
+    std::lock_guard lock(g_storageMutex);
+    const auto folders = SplitBookmarks(ReadStorageLocked());
+    auto sorted = folders;
+    // At most 32 entries. Stable insertion sort lets us stop immediately
+    // on a Windows comparison error without publishing a partial order.
+    for (size_t i = 1; i < sorted.size(); ++i) {
+        const auto name = ButtonLabel(sorted[i]);
+        for (size_t j = i; j > 0; --j) {
+            const auto previousName = ButtonLabel(sorted[j - 1]);
+            const int result = compare(name, previousName);
+            if (result == 0) {
+                const DWORD error = GetLastError();
+                Wh_Log(L"Sort by name cancelled: CompareStringEx failed (%lu)", error);
+                return false;
+            }
+            if (result != CSTR_LESS_THAN) {
+                break;
+            }
+            std::swap(sorted[j], sorted[j - 1]);
+        }
+    }
+    if (sorted == folders) {
+        Wh_Log(L"Sort by name: %zu bookmarks already in order", folders.size());
+        return false;
+    }
+    const bool saved = SaveBookmarksLocked(sorted);
+    Wh_Log(L"Sort by name: %zu bookmarks, saved=%d", sorted.size(), saved);
+    return saved;
+}
+
 // A button label: the folder name, plus enough parent folders to tell it
 // apart from other buttons with the same name (empty when not needed).
 struct FolderLabel {
@@ -1386,6 +1449,15 @@ struct ComScope {
 };
 
 void LoadSettings() {
+    // Missing settings on upgrade read as zero. Leave room inside the
+    // fixed 32-unit button for borders and the font's line height.
+    const int iconSize = Wh_GetIntSetting(L"iconSize");
+    const int fontSize = Wh_GetIntSetting(L"fontSize");
+    const FolderSizes sizes{
+        iconSize > 0 ? std::clamp(iconSize, 8, 28) : kDefaultIconSize,
+        fontSize > 0 ? std::clamp(fontSize, 8, 22) : kDefaultFontSize};
+    Wh_Log(L"Folder buttons: icon %d, font %d (requested %d, %d)",
+           sizes.iconSize, sizes.fontSize, iconSize, fontSize);
     RecentSettings recent;
     recent.enabled = Wh_GetIntSetting(L"recent.enabled") != 0;
     recent.buttons = static_cast<size_t>(
@@ -1404,6 +1476,7 @@ void LoadSettings() {
     {
         std::lock_guard lock(g_settingsMutex);
         g_sharedRecentSettings = recent;
+        g_sharedFolderSizes = sizes;
         g_sharedFxFolders = std::move(folders);
         g_sharedBookmarkHotkey = hotkey;
         g_sharedParentForDuplicates = parents;
@@ -2319,11 +2392,11 @@ void ShowInsertionMark(BarState& state, const muxc::StackPanel& panel,
 
 void RefreshPanel(const muxc::StackPanel& panel);
 
-muxc::FontIcon MakeFluentIcon(const wchar_t* glyph) {
+muxc::FontIcon MakeFluentIcon(const wchar_t* glyph, int size) {
     muxc::FontIcon icon;
     icon.Glyph(glyph);
     icon.FontFamily(muxm::FontFamily{L"Segoe Fluent Icons"});
-    icon.FontSize(18);
+    icon.FontSize(size);
     icon.VerticalAlignment(mux::VerticalAlignment::Center);
     return icon;
 }
@@ -2464,7 +2537,7 @@ muxmi::WriteableBitmap CachedFolderBitmap(const std::wstring& path) {
 mux::UIElement FolderIcon(const std::wstring& path, FolderStatus status) {
     if (status == FolderStatus::Missing) {
         ForgetCachedIcon(path);
-        auto warning = MakeFluentIcon(L"\uE7BA");
+        auto warning = MakeFluentIcon(L"\uE7BA", g_folderSizes.iconSize);
         warning.Foreground(muxm::SolidColorBrush(
             winrt::Windows::UI::Color{255, 255, 210, 60}));
         return warning;
@@ -2472,17 +2545,17 @@ mux::UIElement FolderIcon(const std::wstring& path, FolderStatus status) {
     if (status == FolderStatus::Unknown) {
         // Avoid a potentially blocking Shell icon handler for remote or
         // inaccessible paths; keep the bookmark usable with a generic icon.
-        return MakeFluentIcon(L"\uE8B7");
+        return MakeFluentIcon(L"\uE8B7", g_folderSizes.iconSize);
     }
     if (auto bitmap = CachedFolderBitmap(path)) {
         muxc::Image image;
         image.Source(bitmap);
-        image.Width(18);
-        image.Height(18);
+        image.Width(g_folderSizes.iconSize);
+        image.Height(g_folderSizes.iconSize);
         image.VerticalAlignment(mux::VerticalAlignment::Center);
         return image;
     }
-    return MakeFluentIcon(L"\uE8B7");
+    return MakeFluentIcon(L"\uE8B7", g_folderSizes.iconSize);
 }
 
 void RefreshThreadBars() {
@@ -2517,7 +2590,7 @@ muxc::TextBlock MakeFolderText(const std::wstring& text) {
     muxc::TextBlock block;
     block.Text(winrt::hstring(text));
     block.VerticalAlignment(mux::VerticalAlignment::Center);
-    block.FontSize(14);
+    block.FontSize(g_folderSizes.fontSize);
     block.TextTrimming(mux::TextTrimming::CharacterEllipsis);
     return block;
 }
@@ -2564,7 +2637,8 @@ muxc::Button MakeFolderButton(const std::wstring& path, FolderStatus status,
     content.Children().Append(label);
     button.Content(content);
     button.Height(kButtonHeight);
-    button.MaxWidth(208);
+    // Keep the full label allowance even with a larger icon.
+    button.MaxWidth(208 + g_folderSizes.iconSize - kDefaultIconSize);
     button.Padding(mux::Thickness{12, 0, 12, 0});
     button.VerticalContentAlignment(mux::VerticalAlignment::Center);
     button.Margin(mux::Thickness{0, kButtonVerticalInset, 8,
@@ -3082,8 +3156,7 @@ void RefreshPanel(const muxc::StackPanel& panel) try {
     auto weakPanel = winrt::make_weak(panel);
 
     muxc::Button addButton;
-    auto addIcon = MakeFluentIcon(L"\uE710");
-    addIcon.FontSize(16);
+    auto addIcon = MakeFluentIcon(L"\uE710", 16);
     addButton.Content(addIcon);
     addButton.Width(kButtonHeight);
     addButton.Height(kButtonHeight);
@@ -3166,6 +3239,19 @@ void RefreshPanel(const muxc::StackPanel& panel) try {
         }
     });
     backupMenu.Items().Append(loadItem);
+    muxc::MenuFlyoutItem sortItem;
+    sortItem.Text(L"Sort by name");
+    TrackClick(state->panelHandlers, sortItem, [weakPanel](
+                   const winrt::Windows::Foundation::IInspectable&,
+                   const mux::RoutedEventArgs&) {
+        OperationScope operation;
+        if (operation.active && SortBookmarksByName()) {
+            if (auto panel = weakPanel.get()) {
+                RefreshPanel(panel);
+            }
+        }
+    });
+    backupMenu.Items().Append(sortItem);
     addButton.ContextFlyout(backupMenu);
     TrackClick(state->panelHandlers, addButton, [weakPanel](
                         const winrt::Windows::Foundation::IInspectable& sender,
