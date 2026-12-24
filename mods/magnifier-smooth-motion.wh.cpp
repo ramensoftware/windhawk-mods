@@ -237,13 +237,9 @@ MagGetFullscreenTransformForMonitor_t
 MagUninitialize_t g_origMagUninitialize = nullptr;
 EdgePan_t g_origEdgePan = nullptr;
 
-// Use [[clang::no_destroy]] for synchronization primitives, monitor state map,
-// and the pacer thread so process exit (where Windhawk does not call
-// Wh_ModBeforeUninit/Wh_ModUninit) never triggers std::terminate() or destroys
-// objects still referenced by the pacer thread during OS process teardown.
-[[clang::no_destroy]] std::mutex g_mutex;
-[[clang::no_destroy]] std::condition_variable g_cv;
-[[clang::no_destroy]] std::unordered_map<HMONITOR, MonitorAnimState> g_monitors;
+std::mutex g_mutex;
+std::condition_variable g_cv;
+std::unordered_map<HMONITOR, MonitorAnimState> g_monitors;
 ModSettings g_settings;
 
 std::atomic<int> g_edgePanMarginPercent{15};
@@ -252,6 +248,9 @@ std::atomic<bool> g_removeEdgePanStepJump{true};
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_tickPosted{false};
 std::atomic<bool> g_fallbackPassthrough{false};
+// Use [[clang::no_destroy]] on the pacer thread so process exit (where Windhawk
+// does not call Wh_ModBeforeUninit/Wh_ModUninit) never calls ~thread() on a
+// joinable std::thread and triggers std::terminate().
 [[clang::no_destroy]] std::optional<std::thread> g_vsyncThread;
 
 // Message-only window owned by Magnify.exe's UI thread so all DWM magnification
