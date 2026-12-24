@@ -1429,13 +1429,22 @@ void RestoreAll() {
 // UI thread
 
 HWND FindTaskbarWindow() {
-    HWND hWnd = FindWindow(L"Shell_TrayWnd", nullptr);
-    DWORD processId = 0;
-    if (hWnd && GetWindowThreadProcessId(hWnd, &processId) &&
-        processId == GetCurrentProcessId()) {
-        return hWnd;
-    }
-    return nullptr;
+    HWND hTaskbarWnd = nullptr;
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            DWORD processId;
+            WCHAR className[32];
+            if (GetWindowThreadProcessId(hWnd, &processId) &&
+                processId == GetCurrentProcessId() &&
+                GetClassName(hWnd, className, ARRAYSIZE(className)) &&
+                _wcsicmp(className, L"Shell_TrayWnd") == 0) {
+                *reinterpret_cast<HWND*>(lParam) = hWnd;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&hTaskbarWnd));
+    return hTaskbarWnd;
 }
 
 using RunFromWindowThreadProc_t = void (*)();
