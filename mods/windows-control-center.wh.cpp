@@ -2851,7 +2851,7 @@ static void OnJobDone(int kind, const std::wstring& out) {
                 HWND hw = (HWND)(INT_PTR)_wtoi64(out.c_str() + p + 5);
                 if (IsWindow(hw)) {
                     if (IsIconic(hw))
-                        ShowWindow(hw, SW_RESTORE);
+                        ShowWindowAsync(hw, SW_RESTORE);
                     INPUT input{};  // allows to take the focus
                     SendInput(1, &input, sizeof(INPUT));
                     SetForegroundWindow(hw);
@@ -6983,7 +6983,8 @@ static void OffScreen(HWND h, int kind) {
         return;
     g_movedWindows[h] = Moved{r, kind};
     SetWindowPos(h, nullptr, -32000, -32000, 0, 0,
-                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                     SWP_ASYNCWINDOWPOS);
 }
 static void RestoreOffScreen(bool toasts, bool flyouts) {
     for (auto it = g_movedWindows.begin(); it != g_movedWindows.end();) {
@@ -8059,7 +8060,11 @@ static void StopHookThread() {
     g_hookThread = nullptr;
 }
 
+static HANDLE g_uiReady;
+
 static DWORD WINAPI UIThread(LPVOID) {
+    MSG msg;
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);  // create the queue
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     GdiplusStartupInput gi;
     GdiplusStartup(&g_gdiTok, &gi, nullptr);
@@ -8080,6 +8085,7 @@ static DWORD WINAPI UIThread(LPVOID) {
                              wc.lpszClassName, L"Windows Control Center",
                              WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
                              wc.hInstance, nullptr);
+    SetEvent(g_uiReady);  // set whether or not the window was created
     LoadLayout();
     StartWorker();
     // precision touchpad: raw HID input, delivered even while another window
@@ -8098,7 +8104,6 @@ static DWORD WINAPI UIThread(LPVOID) {
                                nullptr, WinEv, 0, 0,
                                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     UpdateLocationHook();
-    MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
@@ -8138,6 +8143,9 @@ static DWORD WINAPI UIThread(LPVOID) {
 BOOL WhTool_ModInit() {
     RestoreOriginals();  // left over from a crash or forced shutdown
     LoadSettings();
+    g_uiReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_uiReady)
+        return FALSE;
     g_thread = CreateThread(nullptr, 0, UIThread, nullptr, 0, nullptr);
     return g_thread != nullptr;
 }
@@ -8145,9 +8153,7 @@ BOOL WhTool_ModInit() {
 void WhTool_ModUninit() {
     g_quit = true;
     if (g_thread) {
-        for (int i = 0; i < 50 && !g_hwnd; i++) {
-            Sleep(20);
-        }
+        WaitForSingleObject(g_uiReady, INFINITE);
         if (g_hwnd) {
             // the default handler destroys the window on its own thread
             PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
@@ -8158,6 +8164,8 @@ void WhTool_ModUninit() {
         WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
     }
+    if (g_uiReady)
+        CloseHandle(g_uiReady);
     RestoreOriginals();
 }
 
