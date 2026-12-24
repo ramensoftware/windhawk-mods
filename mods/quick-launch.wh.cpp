@@ -219,7 +219,7 @@ taskbar. Here, they are for looks only.
       In pixels. 0 for the taskbar's size (12).
   $name: Font
   $description: >-
-    Of the title and the item names.
+    Used by the title and the item names.
 - Title:
   - Show: false
     $name: Show
@@ -271,8 +271,8 @@ taskbar. Here, they are for looks only.
   - MaxWidth: 96
     $name: Max width
     $description: >-
-      Of a button with its icon, in pixels. Windows 98/XP: 96. Longer names end
-      with "...".
+      A button's width with its icon, in pixels. Windows 98/XP: 96. Longer
+      names end with "...".
   - Color: ""
     $name: Color
     $description: >-
