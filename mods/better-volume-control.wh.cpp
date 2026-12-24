@@ -786,7 +786,7 @@ namespace {
 
         if (xamlMod && !g_stopping.load()) {
             // Windows.UI.Xaml.dll
-            WindhawkUtils::SYMBOL_HOOK windowsUiXamlDllHooks[] = {
+            WindhawkUtils::SYMBOL_HOOK hooks[] = {
                 {
                     {
                         LR"(public: virtual long __cdecl DirectUI::Slider::OnApplyTemplate(void))",
@@ -797,7 +797,7 @@ namespace {
                     false,
                 },
             };
-            if (WindhawkUtils::HookSymbols(xamlMod, windowsUiXamlDllHooks, ARRAYSIZE(windowsUiXamlDllHooks))) {
+            if (WindhawkUtils::HookSymbols(xamlMod, hooks, ARRAYSIZE(hooks))) {
                 Wh_ApplyHookOperations();
             } else {
                 Wh_Log(L"HookSymbols failed for Slider::OnApplyTemplate");
