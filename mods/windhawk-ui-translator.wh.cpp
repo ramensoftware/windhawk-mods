@@ -4,7 +4,7 @@
 // @name:zh-CN      Windhawk 界面翻译
 // @description     Translates mod names, summaries, READMEs, settings and changelogs in place inside the Windhawk UI.
 // @description:zh-CN 在 Windhawk 界面里就地翻译模组内容（名称、简介、说明文档、设置项、更新日志）。
-// @version         0.1
+// @version         0.2
 // @author          Zhanyuanium
 // @github          https://github.com/Zhanyuanium
 // @include         windhawk-ui.exe
@@ -268,9 +268,12 @@ the LLM once a base URL and a key are configured. Google is not offered.
 
 ## Notes
 
-* Enabled while the UI is already running, the mod does nothing until the UI
-  process restarts: close and reopen Windhawk (`windhawk-ui.exe`), not just the
-  tray icon.
+* On Windhawk 2.0.0-beta.1 and newer the mod uses Windhawk's UI extension
+  channel, so it also works when the UI was already running before the mod
+  loaded and after the page reloads. Older Windhawk builds use the WebView2
+  hook instead, where enabling the mod while the UI is already running only
+  takes effect after the UI process restarts: close and reopen Windhawk
+  (`windhawk-ui.exe`), not just the tray icon.
 * The auto target language follows Windhawk's UI language, then the page or OS
   language (portable builds may not follow their own instance's); changes apply
   on the next page load or settings change.
@@ -512,6 +515,18 @@ static constexpr wchar_t kP0Js[] = LR"WHTR_JS(
 
   const CHANNEL = () => {
     try {
+      // When Windhawk runs this script as a UI extension (Windhawk 2.0.0-beta.1
+      // and newer), it passes the extension's port as the wrapper function's
+      // parameter. The port has the same postMessage/message API as WebView2's
+      // window.chrome.webview, and stays valid regardless of when the mod
+      // loaded relative to the WebView2 environment.
+      if (typeof windhawkExtension !== 'undefined' && windhawkExtension) {
+        return windhawkExtension;
+      }
+    } catch (_) {
+      /* ignore */
+    }
+    try {
       return (window.chrome && window.chrome.webview) || null;
     } catch (_) {
       return null;
@@ -599,6 +614,7 @@ static constexpr wchar_t kP0Js[] = LR"WHTR_JS(
     settingsTimer: 0,
     observer: null,
     messageListener: null,
+    closeListener: null,
     renderQueue: new Set(),
     renderScheduled: false,
     scanQueue: null,
@@ -3837,6 +3853,9 @@ static constexpr wchar_t kP0Js[] = LR"WHTR_JS(
         const listener = (e) => safe(() => onMessage(e), 'message');
         wv.addEventListener('message', listener);
         state.messageListener = listener;
+        const closeListener = () => safe(() => teardown(), 'close');
+        wv.addEventListener('close', closeListener);
+        state.closeListener = closeListener;
         state.connected = true;
       } catch (e) {
         problem('message listener: ' + (e && e.message ? e.message : e));
@@ -3901,13 +3920,23 @@ static constexpr wchar_t kP0Js[] = LR"WHTR_JS(
 
   function detachChannel() {
     const wv = CHANNEL();
-    if (!wv || !state.messageListener) return;
-    try {
-      wv.removeEventListener('message', state.messageListener);
-    } catch (_) {
-      /* ignore */
+    if (!wv) return;
+    if (state.messageListener) {
+      try {
+        wv.removeEventListener('message', state.messageListener);
+      } catch (_) {
+        /* ignore */
+      }
+      state.messageListener = null;
     }
-    state.messageListener = null;
+    if (state.closeListener) {
+      try {
+        wv.removeEventListener('close', state.closeListener);
+      } catch (_) {
+        /* ignore */
+      }
+      state.closeListener = null;
+    }
   }
 
   // `teardown`: the mod is unloading. Run the disable path synchronously and
@@ -5199,6 +5228,9 @@ static constexpr UINT kP1MsgTeardown = WM_APP + 0x53;
 // and its class are gone; the sender checks that flag before it treats the
 // teardown as finished.
 static constexpr UINT kP1MsgDestroyWindow = WM_APP + 0x54;
+// A message from the UI extension port, marshalled from Windhawk's extension
+// handler thread to the dispatch thread. lParam is a heap std::wstring*.
+static constexpr UINT kP1MsgExtensionMessage = WM_APP + 0x55;
 
 static constexpr size_t kP1MaxMessageChars = 4u * 1024u * 1024u;
 static constexpr size_t kP1MaxUrlChars = 4096;
@@ -6074,6 +6106,221 @@ static void P1NoteUiThread() {
 static void P1DrainRepliesOnUiThread(bool postReplies);
 static void P1PushSettingsToAll(const wchar_t* reason);
 static void P1RunTeardownOnUiThread();
+static void P1HandleMessage(void* sender, const std::wstring& text);
+
+// ---------------------------------------------------------------------------
+// Windhawk UI extension channel (Windhawk 2.0.0-beta.1 and newer)
+//
+// windhawk-ui.exe exports WhUiExtensionRegister/PostMessage/Unregister so a
+// mod can run a script in the main window without touching WebView2 internals:
+// the script runs in every document once it is parsed, and in the current one
+// at once if it already is. This also covers the cases the WebView2 hook misses,
+// when the environment was created before the mod loaded (the UI and the
+// Windhawk service starting together, or the mod being reloaded while the UI
+// is running).
+//
+// The extension's message handler runs on a Windhawk thread without a message
+// loop, so a dedicated thread with the dispatch window stands in for the
+// WebView2 UI thread: P1HandleMessage, the HTTP workers' replies and settings
+// changes all run on it as before, and it exits when the dispatch window is
+// destroyed.
+// ---------------------------------------------------------------------------
+
+using WhUiExtensionMessageHandler = void (*)(void* context,
+                                             unsigned long long extension,
+                                             const wchar_t* message,
+                                             size_t length);
+using FnWhUiExtensionRegister = unsigned long long (*)(
+    const wchar_t* script, WhUiExtensionMessageHandler handler, void* context);
+using FnWhUiExtensionPostMessage = int (*)(unsigned long long extension,
+                                           const wchar_t* message, size_t length);
+using FnWhUiExtensionUnregister = void (*)(unsigned long long extension);
+
+static std::atomic<bool> g_p1UiExtensionMode{false};
+static std::atomic<unsigned long long> g_p1UiExtensionId{0};
+static FnWhUiExtensionPostMessage g_p1WhUiExtensionPostMessage = nullptr;
+static FnWhUiExtensionUnregister g_p1WhUiExtensionUnregister = nullptr;
+static HANDLE g_p1ExtensionThread = nullptr;
+static HANDLE g_p1ExtensionReadyEvent = nullptr;
+static std::atomic<DWORD> g_p1ExtensionPumpThreadId{0};
+static std::atomic<bool> g_p1ExtensionPumpReady{false};
+
+static bool P1EnsureDispatchWindow();
+
+static bool P1UsingUiExtension() {
+    return g_p1UiExtensionMode.load(std::memory_order_acquire);
+}
+
+// Hands a protocol message to the page. With the UI extension channel the
+// message goes through the extension's port; otherwise it is the WebView2 web
+// message on the webview that sent the request.
+static HRESULT P1PostTextToPage(void* webView, const std::wstring& text) {
+    if (P1UsingUiExtension()) {
+        FnWhUiExtensionPostMessage post = g_p1WhUiExtensionPostMessage;
+        unsigned long long id =
+            g_p1UiExtensionId.load(std::memory_order_acquire);
+        if (!post || !id) {
+            return E_FAIL;
+        }
+        return post(id, text.c_str(), text.size()) ? S_OK : E_FAIL;
+    }
+    if (!webView) {
+        return E_INVALIDARG;
+    }
+    void* postFn = nullptr;
+    if (!P0GetValidatedSlot(webView, kWebViewSlotPostWebMessageAsString,
+                            &postFn)) {
+        return E_NOINTERFACE;
+    }
+    return reinterpret_cast<FnPostWebMessageAsString>(postFn)(webView,
+                                                              text.c_str());
+}
+
+// Runs on Windhawk's extension handler thread: copy the message and hand it to
+// the dispatch thread, which runs P1HandleMessage.
+static void P1ExtensionMessageHandler(void* context,
+                                      unsigned long long extension,
+                                      const wchar_t* message,
+                                      size_t length) {
+    (void)context;
+    (void)extension;
+    if (!P1IsRunning() || !message) {
+        return;
+    }
+    HWND window = g_p1DispatchWindow.load(std::memory_order_acquire);
+    if (!window) {
+        return;
+    }
+    auto* copy = new (std::nothrow) std::wstring(message, length);
+    if (!copy) {
+        return;
+    }
+    if (!PostMessageW(window, kP1MsgExtensionMessage, 0,
+                      reinterpret_cast<LPARAM>(copy))) {
+        delete copy;
+    }
+}
+
+static DWORD WINAPI P1ExtensionPumpThreadProc(LPVOID) {
+    DWORD threadId = GetCurrentThreadId();
+    g_p1ExtensionPumpThreadId.store(threadId, std::memory_order_release);
+    P1NoteUiThread();
+    bool ready = P1EnsureDispatchWindow();
+    g_p1ExtensionPumpReady.store(ready, std::memory_order_release);
+    if (g_p1ExtensionReadyEvent) {
+        SetEvent(g_p1ExtensionReadyEvent);
+    }
+    if (!ready) {
+        return 0;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return 0;
+}
+
+static bool P1StartExtensionPump() {
+    g_p1ExtensionReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_p1ExtensionReadyEvent) {
+        Wh_Log(L"[p0] CreateEventW for the extension dispatch thread failed (%lu)",
+               GetLastError());
+        return false;
+    }
+    g_p1ExtensionPumpReady.store(false, std::memory_order_release);
+    g_p1ExtensionThread = CreateThread(nullptr, 0, &P1ExtensionPumpThreadProc,
+                                       nullptr, 0, nullptr);
+    if (!g_p1ExtensionThread) {
+        Wh_Log(L"[p0] CreateThread for the extension dispatch thread failed (%lu)",
+               GetLastError());
+        CloseHandle(g_p1ExtensionReadyEvent);
+        g_p1ExtensionReadyEvent = nullptr;
+        return false;
+    }
+    DWORD wait = WaitForSingleObject(g_p1ExtensionReadyEvent, 5000);
+    if (wait != WAIT_OBJECT_0 ||
+        !g_p1ExtensionPumpReady.load(std::memory_order_acquire)) {
+        Wh_Log(L"[p0] the extension dispatch thread did not become ready (wait=%lu)",
+               wait);
+        WaitForSingleObject(g_p1ExtensionThread, 5000);
+        CloseHandle(g_p1ExtensionThread);
+        g_p1ExtensionThread = nullptr;
+        CloseHandle(g_p1ExtensionReadyEvent);
+        g_p1ExtensionReadyEvent = nullptr;
+        DWORD expected = g_p1ExtensionPumpThreadId.load(std::memory_order_acquire);
+        if (expected) {
+            g_p1UiThreadId.compare_exchange_strong(expected, 0);
+        }
+        g_p1ExtensionPumpThreadId.store(0, std::memory_order_release);
+        return false;
+    }
+    return true;
+}
+
+// Tears the dispatch thread down after a failed registration, before any other
+// part of the mod could use it.
+static void P1AbortExtensionPump() {
+    HWND window = g_p1DispatchWindow.load(std::memory_order_acquire);
+    if (window) {
+        g_p1Lifecycle.store(P1Lifecycle::Stopping, std::memory_order_release);
+        SendMessageW(window, kP1MsgDestroyWindow, 0, 0);
+    }
+    DWORD threadId = g_p1ExtensionPumpThreadId.load(std::memory_order_acquire);
+    if (threadId) {
+        PostThreadMessageW(threadId, WM_QUIT, 0, 0);
+    }
+    if (g_p1ExtensionThread) {
+        WaitForSingleObject(g_p1ExtensionThread, 5000);
+        CloseHandle(g_p1ExtensionThread);
+        g_p1ExtensionThread = nullptr;
+    }
+    if (g_p1ExtensionReadyEvent) {
+        CloseHandle(g_p1ExtensionReadyEvent);
+        g_p1ExtensionReadyEvent = nullptr;
+    }
+    DWORD expected = threadId;
+    if (expected) {
+        g_p1UiThreadId.compare_exchange_strong(expected, 0);
+    }
+    g_p1ExtensionPumpThreadId.store(0, std::memory_order_release);
+}
+
+enum class P1ExtensionInit : int { NotAvailable, Started, Failed };
+
+static P1ExtensionInit P1TryInitUiExtension() {
+    HMODULE host = GetModuleHandleW(nullptr);
+    if (!host) {
+        return P1ExtensionInit::NotAvailable;
+    }
+    auto registerFn = reinterpret_cast<FnWhUiExtensionRegister>(
+        GetProcAddress(host, "WhUiExtensionRegister"));
+    auto postFn = reinterpret_cast<FnWhUiExtensionPostMessage>(
+        GetProcAddress(host, "WhUiExtensionPostMessage"));
+    auto unregisterFn = reinterpret_cast<FnWhUiExtensionUnregister>(
+        GetProcAddress(host, "WhUiExtensionUnregister"));
+    if (!registerFn || !postFn || !unregisterFn) {
+        return P1ExtensionInit::NotAvailable;
+    }
+    if (!P1StartExtensionPump()) {
+        return P1ExtensionInit::NotAvailable;
+    }
+    unsigned long long id =
+        registerFn(kP0Js, &P1ExtensionMessageHandler, nullptr);
+    if (!id) {
+        Wh_Log(L"[p0] WhUiExtensionRegister returned 0");
+        P1AbortExtensionPump();
+        return P1ExtensionInit::Failed;
+    }
+    g_p1WhUiExtensionPostMessage = postFn;
+    g_p1WhUiExtensionUnregister = unregisterFn;
+    g_p1UiExtensionId.store(id, std::memory_order_release);
+    g_p1UiExtensionMode.store(true, std::memory_order_release);
+    Wh_Log(L"[p0] using the Windhawk UI extension channel (id=%llu); the "
+           L"WebView2 environment hook is not installed",
+           id);
+    return P1ExtensionInit::Started;
+}
 
 static LRESULT CALLBACK P1DispatchWndProc(HWND hwnd,
                                           UINT message,
@@ -6160,7 +6407,23 @@ static LRESULT CALLBACK P1DispatchWndProc(HWND hwnd,
                 g_p1DestroyCompleted.store(true, std::memory_order_release);
                 g_p1Lifecycle.store(P1Lifecycle::Stopped,
                                     std::memory_order_release);
+                if (g_p1ExtensionPumpThreadId.load(
+                        std::memory_order_acquire) == GetCurrentThreadId()) {
+                    // The dispatch window lived on the extension channel's own
+                    // message-pump thread; end its loop.
+                    PostQuitMessage(0);
+                }
                 Wh_Log(L"[p1] dispatch window destroyed");
+                return 0;
+            }
+            case kP1MsgExtensionMessage: {
+                auto* text = reinterpret_cast<std::wstring*>(lParam);
+                if (text) {
+                    if (P1IsRunning()) {
+                        P1HandleMessage(nullptr, *text);
+                    }
+                    delete text;
+                }
                 return 0;
             }
             default:
@@ -6366,44 +6629,49 @@ static void P1RunTeardownOnUiThread() {
         // the webview itself goes away.
         P1DrainRepliesOnUiThread(false);
 
-        void* webView = P0AcquireWebView();
-        P0ComRef webViewRef;
-        webViewRef.object = webView;
+        if (!P1UsingUiExtension()) {
+            void* webView = P0AcquireWebView();
+            P0ComRef webViewRef;
+            webViewRef.object = webView;
 
-        // 1) The page restores every translated text and stops; it must not
-        //    call into the mod again. No completion handler is needed.
-        if (webView) {
-            void* postFn = nullptr;
-            if (P0GetValidatedSlot(webView, kWebViewSlotPostWebMessageAsString,
-                                   &postFn)) {
-                std::wstring message = kP1Tag;
-                message.push_back(0x1f);
-                message += L"teardown";
-                HRESULT hr = reinterpret_cast<FnPostWebMessageAsString>(postFn)(
-                    webView, message.c_str());
-                if (FAILED(hr)) {
-                    Wh_Log(L"[p1] teardown message could not be posted (%08X)",
-                           static_cast<unsigned>(hr));
+            // 1) The page restores every translated text and stops; it must
+            //    not call into the mod again. No completion handler is needed.
+            if (webView) {
+                void* postFn = nullptr;
+                if (P0GetValidatedSlot(
+                        webView, kWebViewSlotPostWebMessageAsString,
+                        &postFn)) {
+                    std::wstring message = kP1Tag;
+                    message.push_back(0x1f);
+                    message += L"teardown";
+                    HRESULT hr =
+                        reinterpret_cast<FnPostWebMessageAsString>(postFn)(
+                            webView, message.c_str());
+                    if (FAILED(hr)) {
+                        Wh_Log(L"[p1] teardown message could not be posted "
+                               L"(%08X)",
+                               static_cast<unsigned>(hr));
+                    }
+                } else {
+                    Wh_Log(L"[p1] teardown message skipped: post slot invalid");
                 }
-            } else {
-                Wh_Log(L"[p1] teardown message skipped: post slot invalid");
+
+                // 2) The document-created script is removed by the id its
+                //    AddScript completion returned. If the completion has not
+                //    arrived yet, the completion itself removes the script
+                //    when it runs; the AddScript reference counter keeps the
+                //    engine thread waiting until that happened.
+                P0RemoveRegisteredScript(webView);
             }
 
-            // 2) The document-created script is removed by the id its AddScript
-            //    completion returned. If the completion has not arrived yet,
-            //    the completion itself removes the script when it runs; the
-            //    AddScript reference counter keeps the engine thread waiting
-            //    until that happened.
-            P0RemoveRegisteredScript(webView);
+            // 3) Navigation and web-message handlers are removed and every
+            //    stored reference is released.
+            P0CleanupWebView();
+
+            // 4) The environment vtable is restored before anything else can
+            //    call into this image.
+            P0RestoreEnvironment(true);
         }
-
-        // 3) Navigation and web-message handlers are removed and every stored
-        //    reference is released.
-        P0CleanupWebView();
-
-        // 4) The environment vtable is restored before anything else can call
-        //    into this image.
-        P0RestoreEnvironment(true);
     } catch (...) {
         // The cleanup is incomplete. No completion flag is set, so the engine
         // thread keeps waiting; nothing here can pretend the callbacks are
@@ -6730,17 +6998,11 @@ static void P1PostHttpReply(void* webView,
                             int status,
                             unsigned long error,
                             const std::string& bodyUtf8) {
-    if (!webView) {
-        return;
-    }
-    void* postFn = nullptr;
-    if (!P0GetValidatedSlot(webView, kWebViewSlotPostWebMessageAsString,
-                            &postFn)) {
+    if (!webView && !P1UsingUiExtension()) {
         return;
     }
     std::wstring text = P1BuildHttpReplyMessage(id, status, error, bodyUtf8);
-    HRESULT hr = reinterpret_cast<FnPostWebMessageAsString>(postFn)(
-        webView, text.c_str());
+    HRESULT hr = P1PostTextToPage(webView, text);
     if (FAILED(hr)) {
         Wh_Log(L"[p1] http reply id=%llu could not be posted (hr=%08X)", id,
                static_cast<unsigned>(hr));
@@ -7303,7 +7565,7 @@ static bool P1ConsumeClearCache(bool requested) {
 }
 
 static void P1PushSettingsToWebView(void* webView, const wchar_t* reason) {
-    if (!webView || !P1IsRunning()) {
+    if (!P1IsRunning() || (!webView && !P1UsingUiExtension())) {
         return;
     }
 
@@ -7322,21 +7584,13 @@ static void P1PushSettingsToWebView(void* webView, const wchar_t* reason) {
     std::wstring json =
         P1BuildSettingsJson(snapshot, key.source, clearCache);
 
-    void* postFn = nullptr;
-    if (!P0GetValidatedSlot(webView, kWebViewSlotPostWebMessageAsString,
-                            &postFn)) {
-        Wh_Log(L"[p1] settings not pushed: PostWebMessageAsString slot invalid");
-        return;
-    }
-
     std::wstring message = kP1Tag;
     message.push_back(0x1f);
     message += L"settings";
     message.push_back(0x1f);
     message += json;
 
-    HRESULT hr = reinterpret_cast<FnPostWebMessageAsString>(postFn)(
-        webView, message.c_str());
+    HRESULT hr = P1PostTextToPage(webView, message);
     Wh_Log(L"[p1] settings pushed (%s): targetLang=%s provider=%s key=%s "
            L"clearCache=%d hr=%08X",
            reason ? reason : L"?", snapshot.targetLang.c_str(),
@@ -7346,6 +7600,10 @@ static void P1PushSettingsToWebView(void* webView, const wchar_t* reason) {
 
 static void P1PushSettingsToAll(const wchar_t* reason) {
     if (!P1IsRunning()) {
+        return;
+    }
+    if (P1UsingUiExtension()) {
+        P1PushSettingsToWebView(nullptr, reason);
         return;
     }
     void* webView = P0AcquireWebView();
@@ -8122,16 +8380,21 @@ static void P1HandleHttp(void* sender, const std::wstring& rest) {
     request->apiKey = key.key;
     request->apiKeyHost = key.host;
 
-    auto addRef =
-        reinterpret_cast<FnAddRef>(P0GetRawSlot(sender, kSlotAddRef));
-    if (!addRef) {
-        delete request;
-        P1RejectHttp(sender, id, L"no AddRef slot on the webview",
-                     ERROR_INVALID_HANDLE);
-        return;
+    if (P1UsingUiExtension()) {
+        // The extension port is process-local and needs no webview reference.
+        request->webView = nullptr;
+    } else {
+        auto addRef =
+            reinterpret_cast<FnAddRef>(P0GetRawSlot(sender, kSlotAddRef));
+        if (!addRef) {
+            delete request;
+            P1RejectHttp(sender, id, L"no AddRef slot on the webview",
+                         ERROR_INVALID_HANDLE);
+            return;
+        }
+        addRef(sender);
+        request->webView = sender;
     }
-    addRef(sender);
-    request->webView = sender;
 
     if (!P1EnqueueHttpRequest(request)) {
         P1ReleaseWebViewRef(request->webView);
@@ -8233,15 +8496,10 @@ static void P1HandleMessage(void* sender, const std::wstring& text) {
             reply.push_back(0x1f);
             reply += value;
         }
-        void* postFn = nullptr;
-        if (P0GetValidatedSlot(sender, kWebViewSlotPostWebMessageAsString,
-                               &postFn)) {
-            HRESULT hr = reinterpret_cast<FnPostWebMessageAsString>(postFn)(
-                sender, reply.c_str());
-            if (FAILED(hr)) {
-                Wh_Log(L"[p1] cache reply could not be posted (%08X)",
-                       static_cast<unsigned>(hr));
-            }
+        HRESULT hr = P1PostTextToPage(sender, reply);
+        if (FAILED(hr)) {
+            Wh_Log(L"[p1] cache reply could not be posted (%08X)",
+                   static_cast<unsigned>(hr));
         }
         return;
     }
@@ -9260,9 +9518,28 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    // Running is set before the hook is installed: an environment creation
-    // that races Wh_ModInit must see the mod as live.
+    // Running is set before the transport starts: an environment creation
+    // that races Wh_ModInit must see the mod as live, and the extension
+    // dispatch thread needs the lifecycle for its dispatch window.
     g_p1Lifecycle.store(P1Lifecycle::Running, std::memory_order_release);
+
+    // Prefer Windhawk's own UI extension channel when windhawk-ui.exe exports
+    // it (2.0.0-beta.1 and newer): it reaches the current document even when
+    // the WebView2 environment already existed before this mod loaded.
+    P1ExtensionInit extensionInit = P1TryInitUiExtension();
+    if (extensionInit == P1ExtensionInit::Started) {
+        return TRUE;
+    }
+    if (extensionInit == P1ExtensionInit::Failed) {
+        g_p1Lifecycle.store(P1Lifecycle::Stopped, std::memory_order_release);
+        CloseHandle(g_p1TeardownEvent);
+        g_p1TeardownEvent = nullptr;
+        return FALSE;
+    }
+
+    // Older Windhawk builds: fall back to the WebView2 environment hook. It
+    // only sees environments created from here on; when the UI already had
+    // one, the next UI process start catches its environment.
     if (!Wh_SetFunctionHook(reinterpret_cast<void*>(getProcAddress),
                             reinterpret_cast<void*>(&P0GetProcAddressHook),
                             reinterpret_cast<void**>(
@@ -9276,10 +9553,6 @@ BOOL Wh_ModInit() {
 
     Wh_Log(L"[p0] GetProcAddress hooked; waiting for WebView2 environment "
            L"creation");
-
-    // The hook only sees environments created from here on. When the UI
-    // already had one, this instance does nothing; the next UI start loads the
-    // mod into a fresh process and catches its environment.
     return TRUE;
 }
 
@@ -9357,6 +9630,18 @@ void Wh_ModBeforeUninit() {
         P1BlockUnload(L"the mod's threads could not be stopped");
     }
 
+    if (P1UsingUiExtension()) {
+        unsigned long long extensionId =
+            g_p1UiExtensionId.load(std::memory_order_acquire);
+        if (extensionId && g_p1WhUiExtensionUnregister) {
+            // Closing the port raises `close` in the page, which restores the
+            // translated DOM. Nothing the page posted can arrive afterwards.
+            Wh_Log(L"[p0] unregistering the UI extension channel (id=%llu)",
+                   extensionId);
+            g_p1WhUiExtensionUnregister(extensionId);
+        }
+    }
+
     // Ask the UI thread for the teardown, wait for every wrapper and held
     // AddScript reference to be released, then destroy the dispatch window.
     try {
@@ -9364,6 +9649,18 @@ void Wh_ModBeforeUninit() {
     } catch (...) {
         Wh_Log(L"[p0] exception in the UI-thread teardown");
         P1BlockUnload(L"the UI-thread teardown threw");
+    }
+
+    if (g_p1ExtensionThread) {
+        // P1TeardownUiThread destroyed the dispatch window; the pump thread
+        // quits on the WM_QUIT its WndProc posted.
+        WaitForSingleObject(g_p1ExtensionThread, 5000);
+        CloseHandle(g_p1ExtensionThread);
+        g_p1ExtensionThread = nullptr;
+    }
+    if (g_p1ExtensionReadyEvent) {
+        CloseHandle(g_p1ExtensionReadyEvent);
+        g_p1ExtensionReadyEvent = nullptr;
     }
 
     try {
