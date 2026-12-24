@@ -2,13 +2,11 @@
 // @id              winxp-2000-theme-recreation
 // @name            Windows XP/2000 Theme Recreation
 // @description     Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.
-// @version         1.5.12
+// @version         1.6.0
 // @author          UrEgyptianAvgeek-YT
 // @github          https://github.com/UrEgyptianAvgeek-YT
 // @include         *
 // @include         windhawk.exe
-// @include         consent.exe
-// @include         LogonUI.exe
 // @exclude         dwm.exe
 // @exclude         csrss.exe
 // @exclude         winlogon.exe
@@ -78,7 +76,19 @@ The XP preset has the usual values of `Control Panel\Desktop\WindowMetrics`:
 title bar 25, border 1 without extra padding, scroll bar 17, menu 19, small title
 bar 17, Trebuchet MS 10 pt bold and Tahoma 8 pt.
 
-Neither mode is used together with "Apply only to the Secure Desktop".
+## What "Real sizes" reaches
+
+Real frame sizes are computed in the kernel, so this mode changes them for the
+whole session: every program, blacklisted ones and Explorer included. The colors
+can be limited to the programs the mod is loaded in, the sizes can't. Nothing is
+saved to the registry, and the user's own values come back when the mod is
+disabled or the user signs out.
+
+"Use XP icon spacing and no minimize animation" sets the desktop icon spacing to
+75, so Explorer lays the icons out on a new grid, and Explorer saves their
+positions itself. A hand-made arrangement may not come back after the mod is
+disabled. If the icons matter, check the desktop afterwards, with "Align icons to
+grid" on and "Auto arrange icons" off.
 
 ## Inside windows
 
@@ -87,8 +97,12 @@ windows" has two parts:
 
 * **XP controls**, painted in each program the mod is loaded in.
 * **System colors**: XP's beige window color, blue selection and gray text. These
-  belong to the whole session, so blacklisted programs get them as well. They aren't
-  saved to the registry, and come back when you disable the mod.
+  are off unless "Inside windows" is set to "XP controls and system colors".
+  They belong to the whole session, so blacklisted programs get them as well, and
+  so does every program the mod isn't loaded in. The app roles repaint the
+  controls themselves, so the session colors only matter for the parts Windows
+  paints from them directly. They aren't saved to the registry, and come back when
+  you disable the mod.
 
 Dark apps and high contrast keep the controls of Windows, and so do apps which draw
 their own (browsers, Office, Electron and Store apps). In Explorer only folder
@@ -96,23 +110,21 @@ windows change, and only with "Also File Explorer". The colors apply to all of
 its light parts, though. In lists with Explorer's own selection style, the
 selection stays as it is.
 
-## Secure Desktop (UAC, LogonUI)
-
-Turn on "Apply only to the Secure Desktop" and also add `consent.exe` and
-`LogonUI.exe` to Windhawk > Settings > Advanced settings > More advanced
-settings > Process inclusion list. On Windows 10 most of that UI has no classic
-title bar, so the visible effect is small.
-
 ## After turning the mod on
 
 Windows which are already open change too, also minimized ones once you restore
 them. If an app still has wide title bar buttons or square corners, restart it.
 
+With "Every native title bar" the mod also loads in console programs, so that
+their console window can get a frame. A build or a script which starts many short
+console programs pays for that every time. "Only plain windows" keeps the mod out
+of them.
+
 ## Games
 
-The XP window metrics reach every game which runs in a window, also Unity ones,
-because "Real sizes" changes them for the whole session. Nothing is loaded into
-the game for that.
+"Also games" is off by default. The XP window metrics reach every game which runs
+in a window, also Unity ones, because "Real sizes" changes them for the whole
+session. Nothing is loaded into the game for that.
 
 The XP *frame* needs the mod inside the game, and Windhawk stays out of well-known
 game folders (Steam, Epic, GOG Galaxy and others). To allow a game, go to
@@ -134,9 +146,24 @@ full screen and borderless modes are left alone.
 Add it to the blacklist. If only its buttons or lists look wrong, that helps too, or
 turn off "Inside windows" for all apps. Apps other than games are told that DWM is off,
 which a few media players don't expect. To stop that for all apps, set "Which windows" to
-"Only plain windows". If an app dies within 10 seconds of the mod loading in
-it, safe mode skips that app from then on. To clear the safe mode records, change
-"Reset safe mode records" to any other number.
+"Only plain windows". If an app crashes within 10 seconds of the mod loading in
+it, safe mode skips that app from then on. A program which is only closed hard,
+from Task Manager or by the program that started it, isn't counted. To clear the
+safe mode records, change "Reset safe mode records" to any other number.
+
+## Relation to other mods
+
+The frames overlap three mods which some users already have:
+
+* **Basic Themer** sets the same non-DWM frames, but from `dwm.exe`.
+* **DWM Unextend Frames** tells apps that DWM is off, which this mod does itself
+  with "Every native title bar".
+* **Fix Basic Caption Text** fixes the caption text of the stock basic frame.
+
+This mod draws the frames from inside each app instead, and adds the Luna10 and
+Classic frames, the XP controls, the metrics and the colors. Use it instead of
+them rather than together with them: two mods setting the frame of the same
+window fight over it.
 
 ## Not included
 
@@ -145,6 +172,10 @@ it, safe mode skips that app from then on. To clear the safe mode records, chang
 * Store apps, and apps which draw their own title bar instead of using the one
   from Windows (browsers, Office, Electron apps).
 * Sandboxed programs, and crash reports of Windows itself.
+* The UAC prompt and the sign-in screen. `consent.exe` and `LogonUI.exe` are
+  critical system processes, where a crash or a hang of the mod would break UAC
+  or signing in, and on Windows 10 most of that UI has no classic title bar
+  anyway.
 * The Media Center button in the volume flyout. It would need code inside shell
   processes, which this mod avoids by design.
 */
@@ -174,7 +205,7 @@ it, safe mode skips that app from then on. To clear the safe mode records, chang
   $options:
   - every: Every native title bar
   - standard: Only plain windows (most compatible)
-- contents: full
+- contents: controls
   $name: Inside windows
   $description: >-
     XP buttons, scroll bars, tabs, menus and other standard controls. With colors,
@@ -189,7 +220,7 @@ it, safe mode skips that app from then on. To clear the safe mode records, chang
   $description: >-
     Loads the mod in explorer.exe, for folder windows and shell dialogs. Off by
     default, because a problem there would restart the taskbar and desktop.
-- includeGames: true
+- includeGames: false
   $name: Also games
   $description: >-
     XP frames for games which run in a window. Games in Steam and other well-known
@@ -238,9 +269,6 @@ it, safe mode skips that app from then on. To clear the safe mode records, chang
     $name: Extra border padding (Windows 10 uses 4)
   $name: Custom metrics
   $description: Pixels at 100% scaling. Used only with the Custom preset.
-- secureOnly: false
-  $name: Apply only to the Secure Desktop
-  $description: Only affect UAC and LogonUI windows. See the mod details for a required Windhawk setting.
 - whitelistMode: false
   $name: Whitelist mode
   $description: Only affect the processes in the whitelist
@@ -252,8 +280,8 @@ it, safe mode skips that app from then on. To clear the safe mode records, chang
   $description: Processes to affect in whitelist mode. Same format as the blacklist.
 - safeMode: true
   $name: Safe mode
-  $description: Stop loading in a program after it ends unexpectedly within 10 seconds of the mod loading
-- crashLimit: 1
+  $description: Stop loading in a program after it crashes within 10 seconds of the mod loading. A program which is only closed hard isn't counted.
+- crashLimit: 2
   $name: Failures before safe mode
   $description: How many failed starts in a row are needed (1 to 10)
 - safeModeReset: 0
@@ -296,23 +324,20 @@ it, safe mode skips that app from then on. To clear the safe mode records, chang
 
 #include <windows.h>
 
-#include <commctrl.h>
 #include <dwmapi.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <uxtheme.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstring>
+#include <cwctype>
 #include <span>
 #include <string>
+#include <type_traits>
 #include <vector>
-
-#ifndef DTT_TEXTCOLOR
-#define DTT_TEXTCOLOR 0x00000001
-#define DTT_CALCRECT 0x00000200
-#define DTT_COMPOSITED 0x00002000
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 // Settings
@@ -353,20 +378,19 @@ struct Settings {
     Scheme scheme = Scheme::kLuna10;
     bool roundedCorners = true;
     bool everyWindow = true;
-    Contents contents = Contents::kFull;
+    Contents contents = Contents::kControls;
     bool includeExplorer = false;
-    bool includeGames = true;
+    bool includeGames = false;
     bool disableAnimations = false;
     MetricsMode metricsMode = MetricsMode::kSession;
     MetricsPreset metrics = kPresetLuna;
     bool metricsFonts = true;
     bool metricsExtras = true;
-    bool secureOnly = false;
     bool whitelistMode = false;
     std::vector<std::wstring> blacklist;
     std::vector<std::wstring> whitelist;
     bool safeMode = true;
-    int crashLimit = 1;
+    int crashLimit = 2;
     int safeModeReset = 0;
 };
 
@@ -375,12 +399,11 @@ struct Settings {
 // the metrics host only the host thread touches it.
 Settings g_settings;
 
+// Wh_GetStringSetting returns an empty string, never NULL.
 std::wstring GetStringSettingCopy(PCWSTR name, int index = 0) {
     PCWSTR value = Wh_GetStringSetting(name, index);
-    std::wstring copy = value ? value : L"";
-    if (value) {
-        Wh_FreeStringSetting(value);
-    }
+    std::wstring copy = value;
+    Wh_FreeStringSetting(value);
     return copy;
 }
 
@@ -454,7 +477,6 @@ void LoadSettings() {
     s.metricsFonts = Wh_GetIntSetting(L"metricsFonts") != 0;
     s.metricsExtras = Wh_GetIntSetting(L"metricsExtras") != 0;
 
-    s.secureOnly = Wh_GetIntSetting(L"secureOnly") != 0;
     s.whitelistMode = Wh_GetIntSetting(L"whitelistMode") != 0;
     s.blacklist = GetListSetting(L"blacklist[%d]");
     s.whitelist = GetListSetting(L"whitelist[%d]");
@@ -726,18 +748,16 @@ struct KeepLastError {
     ~KeepLastError() { SetLastError(error); }
 };
 
+// A bounded wait only: the mod must be unloadable when Wh_ModUninit returns, so
+// pinning the DLL here is not an option. The known case this waits for is a
+// thread inside CreateWindowExW_Hook while WM_CREATE shows a modal dialog, which
+// every mod that hooks CreateWindowExW has.
 void WaitForActiveHooks() {
     for (int i = 0; i < 100 && g_activeHooks > 0; i++) {
         Sleep(50);
     }
     if (g_activeHooks > 0) {
-        // Leaking the DLL is harmless, unloading it now is not.
-        HMODULE self;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           reinterpret_cast<PCWSTR>(&g_activeHooks), &self);
-        Wh_Log(L"%d hook call(s) still running, keeping the DLL in memory",
-               g_activeHooks.load());
+        Wh_Log(L"%d hook call(s) still running at unload", g_activeHooks.load());
     }
 }
 
@@ -782,6 +802,9 @@ T GetProc(HMODULE module, PCSTR name) {
 // flag can't be removed afterwards.
 //
 // The file also holds the last stage reached, which is logged on the next start.
+// A process which is killed instead of crashing, from Task Manager, by a job
+// object or by TerminateProcess, leaves a flag without the crash marker, and is
+// not counted: only the marker makes a stale flag a failure.
 
 namespace SafeMode {
 
@@ -855,6 +878,8 @@ void WriteFailures(int failures) {
     CloseHandle(file);
 }
 
+constexpr WCHAR kCrashStage[] = L"Unhandled exception";
+
 // Counts and deletes the flags left by dead copies of this program.
 int CollectStaleFlags() {
     WCHAR pattern[MAX_PATH];
@@ -877,12 +902,16 @@ int CollectStaleFlags() {
             continue;
         }
         WCHAR stage[64]{};
-        DWORD read;
+        DWORD read = 0;
         ReadFile(file, stage, sizeof(stage) - sizeof(WCHAR), &read, nullptr);
         CloseHandle(file);
+        if (wcscmp(stage, kCrashStage) != 0) {
+            Wh_Log(L"A previous %s was closed or killed. Last stage: %s",
+                   g_exeName, stage);
+            continue;
+        }
         stale++;
-        Wh_Log(L"A previous %s ended unexpectedly. Last stage: %s", g_exeName,
-               stage);
+        Wh_Log(L"A previous %s crashed. Last stage: %s", g_exeName, stage);
     } while (FindNextFileW(find, &found));
     FindClose(find);
     return stale;
@@ -896,6 +925,21 @@ void Stage(PCWSTR text) {
     }
     WCHAR stage[64]{};
     lstrcpynW(stage, text, ARRAYSIZE(stage));
+    OVERLAPPED start{};
+    DWORD written;
+    WriteFile(flag, stage, sizeof(stage), &written, &start);
+}
+
+// Written over the stage by the unhandled exception hook, so that a flag left by
+// a crash can be told apart from one left by a killed process.
+void MarkCrash() {
+    HANDLE flag = g_flag.load();
+    if (flag == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    // A single write, in a process which is in an unknown state.
+    WCHAR stage[64]{};
+    lstrcpynW(stage, kCrashStage, ARRAYSIZE(stage));
     OVERLAPPED start{};
     DWORD written;
     WriteFile(flag, stage, sizeof(stage), &written, &start);
@@ -982,8 +1026,9 @@ using UnhandledExceptionFilter_t = LONG(WINAPI*)(EXCEPTION_POINTERS*);
 UnhandledExceptionFilter_t UnhandledExceptionFilter_Original;
 LONG WINAPI UnhandledExceptionFilter_Hook(EXCEPTION_POINTERS* info) {
     HookScope scope;
-    // Nothing but a flag: the process is in an unknown state.
+    // Nothing but a flag and the marker: the process is in an unknown state.
     g_crashing = true;
+    MarkCrash();
     LONG result = UnhandledExceptionFilter_Original(info);
     if (result == EXCEPTION_CONTINUE_EXECUTION) {
         g_crashing = false;  // The program repaired the problem.
@@ -4101,10 +4146,13 @@ bool HookPainting(HMODULE uxtheme) {
     g_getCurrentThemeName =
         GetProc<GetCurrentThemeName_t>(uxtheme, "GetCurrentThemeName");
 
-    bool ok = SetHook(
+    // Everything below depends on this one, also the dark mode check, which
+    // draws with the original.
+    bool hookedBackground = SetHook(
         GetProc<DrawThemeBackground_t>(uxtheme, "DrawThemeBackground"),
         DrawThemeBackground_Hook, &DrawThemeBackground_Original,
         L"DrawThemeBackground");
+    bool ok = hookedBackground;
     ok &= SetHook(
         GetProc<DrawThemeBackgroundEx_t>(uxtheme, "DrawThemeBackgroundEx"),
         DrawThemeBackgroundEx_Hook, &DrawThemeBackgroundEx_Original,
@@ -4116,10 +4164,11 @@ bool HookPainting(HMODULE uxtheme) {
                   GetThemePartSize_Hook, &GetThemePartSize_Original,
                   L"GetThemePartSize");
 
-    // Not in games, where only the title bar changes.
-    g_controls = g_settings.contents != Contents::kOff && !g_isGame &&
-                 (!g_settings.secureOnly ||
-                  IsExeName({L"consent.exe", L"LogonUI.exe"}));
+    // Not in games, where only the title bar changes. Without the original of
+    // DrawThemeBackground the dark mode check has nothing to draw with, so the
+    // controls are left alone.
+    g_controls = hookedBackground && !g_isGame &&
+                 g_settings.contents != Contents::kOff;
     if (g_controls) {
         SetHook(GetProc<DrawThemeText_t>(uxtheme, "DrawThemeText"),
                 DrawThemeText_Hook, &DrawThemeText_Original, L"DrawThemeText");
@@ -4202,16 +4251,6 @@ bool IsOwnWindow(HWND hwnd) {
     static const bool isConsoleHost =
         IsExeName({L"conhost.exe", L"OpenConsole.exe"});
     return isConsoleHost && GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
-}
-
-bool IsOnSecureDesktop(HWND hwnd) {
-    HDESK desktop = GetThreadDesktop(GetWindowThreadProcessId(hwnd, nullptr));
-    WCHAR name[64]{};
-    // The handle must not be closed, GetThreadDesktop doesn't add a reference.
-    return desktop &&
-           GetUserObjectInformationW(desktop, UOI_NAME, name, sizeof(name),
-                                     nullptr) &&
-           _wcsicmp(name, L"Winlogon") == 0;
 }
 
 // Whether the window really shows a system caption. Many apps have the
@@ -4318,7 +4357,6 @@ void UpdateFrame(HWND hwnd) {
     bool wanted = (style & WS_CAPTION) == WS_CAPTION &&
                   ((TakesOverComposition() && !g_isExplorer) ||
                    !GetPropW(hwnd, kExtendedProp)) &&
-                  (!g_settings.secureOnly || IsOnSecureDesktop(hwnd)) &&
                   HasNativeCaption(hwnd);
     if (wanted != isBasic) {
         SetBasicFrame(hwnd, wanted);
@@ -4348,7 +4386,7 @@ bool InFolderThread() {
 // and would lose its thumbnails.
 bool HideComposition() {
     KeepLastError keep;
-    return !g_unloading && TakesOverComposition() && !g_settings.secureOnly &&
+    return !g_unloading && TakesOverComposition() &&
            (!g_isExplorer || TlsGetValue(g_folderThread));
 }
 
@@ -4761,7 +4799,7 @@ void NotifyWindows(const std::vector<HWND>& windows,
             SendNotifyMessageW(hwnd, WM_THEMECHANGED, 0, 1);  // 1: theme active
         }
     }
-    if (TakesOverComposition() && !g_settings.secureOnly) {
+    if (TakesOverComposition()) {
         for (HWND hwnd : windows) {
             // The taskbar shares explorer.exe and must not be bothered.
             if (!g_isExplorer || IsFolderWindow(hwnd)) {
@@ -4818,7 +4856,13 @@ BOOL CALLBACK RestoreExistingFrame(HWND hwnd, LPARAM param) {
             reinterpret_cast<std::vector<HWND>*>(param)->push_back(hwnd);
         }
         RemovePropW(hwnd, kExtendedProp);
-        RemovePropW(hwnd, kRefusedProp);
+        // The frame extension which was taken away from the window comes back,
+        // as in UpdateFrame: an app doesn't repeat it on its own before
+        // WM_DWMCOMPOSITIONCHANGED, and would keep a flat frame until restarted.
+        if (HANDLE packed = RemovePropW(hwnd, kRefusedProp)) {
+            MARGINS margins = UnpackMargins(packed);
+            DwmExtendFrameIntoClientArea_Original(hwnd, &margins);
+        }
         RemovePropW(hwnd, kWaitingProp);
     }
     return TRUE;
@@ -5085,6 +5129,65 @@ namespace Metrics {
 ////////////////////////////////////////
 
 constexpr WCHAR kStateValue[] = L"metricsState";
+constexpr WCHAR kExtrasValue[] = L"extrasState";
+constexpr WCHAR kColorsValue[] = L"colorsState";
+
+// The mod's storage is machine-wide in a regular install (HKLM\SOFTWARE\
+// Windhawk), and every signed-in user runs a host of their own, so the records of
+// one user must not be visible to another one: a host would otherwise adopt, and
+// later "restore", the values of the other session.
+WCHAR g_stateValue[256];
+WCHAR g_extrasValue[256];
+WCHAR g_colorsValue[256];
+WCHAR g_hostRole[64];
+
+DWORD HashString(PCWSTR text) {
+    DWORD hash = 2166136261u;
+    for (; *text; text++) {
+        hash = (hash ^ static_cast<DWORD>(towlower(*text))) * 16777619u;
+    }
+    return hash;
+}
+
+// The SID of the signed-in user as a string. Empty if it can't be read, in which
+// case the records are shared, as before.
+bool UserSid(WCHAR* out, int count) {
+    out[0] = L'\0';
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        return false;
+    }
+    BYTE buffer[SECURITY_MAX_SID_SIZE]{};
+    DWORD length = 0;
+    bool ok = GetTokenInformation(token, TokenUser, buffer, sizeof(buffer),
+                                  &length);
+    CloseHandle(token);
+    if (!ok) {
+        return false;
+    }
+    LPWSTR text = nullptr;
+    if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid,
+                                &text)) {
+        return false;
+    }
+    lstrcpynW(out, text, count);
+    LocalFree(text);
+    return out[0] != L'\0';
+}
+
+// Called once, on the host thread, before any record is read or written.
+void InitUserValues() {
+    WCHAR sid[184];
+    if (!UserSid(sid, ARRAYSIZE(sid))) {
+        lstrcpynW(sid, L"unknown", ARRAYSIZE(sid));
+    }
+    _snwprintf_s(g_stateValue, _TRUNCATE, L"%s_%s", kStateValue, sid);
+    _snwprintf_s(g_extrasValue, _TRUNCATE, L"%s_%s", kExtrasValue, sid);
+    _snwprintf_s(g_colorsValue, _TRUNCATE, L"%s_%s", kColorsValue, sid);
+    _snwprintf_s(g_hostRole, _TRUNCATE, L"metrics-host-2_%08x",
+                 HashString(sid));
+}
+
 constexpr WCHAR kHostClass[] = L"XpBasicThemer.MetricsHost";
 constexpr DWORD kStateVersion = 1;
 constexpr UINT kMsgReload = WM_APP + 1;
@@ -5132,7 +5235,6 @@ bool Write(NONCLIENTMETRICSW ncm) {
 // minimize animation. They have their own record, so a problem with them can't
 // affect the metrics above. The same rules apply: nothing is written to the
 // registry, and the user's own values are saved before a change.
-constexpr WCHAR kExtrasValue[] = L"extrasState";
 
 struct Extras {
     DWORD version;
@@ -5181,7 +5283,7 @@ void AdoptSavedExtras() {
     Extras saved{};
     ICONMETRICSW icons;
     int animate;
-    if (Wh_GetBinaryValue(kExtrasValue, &saved, sizeof(saved)) !=
+    if (Wh_GetBinaryValue(g_extrasValue, &saved, sizeof(saved)) !=
             sizeof(saved) ||
         saved.version != 1 || saved.size != sizeof(saved)) {
         return;
@@ -5190,7 +5292,7 @@ void AdoptSavedExtras() {
         g_extras = saved;
         g_extrasApplied = true;
     } else {
-        Wh_DeleteValue(kExtrasValue);
+        Wh_DeleteValue(g_extrasValue);
     }
 }
 
@@ -5214,7 +5316,7 @@ void RestoreExtras() {
         }
         Wh_Log(L"Original icon metrics and animation restored");
     }
-    Wh_DeleteValue(kExtrasValue);
+    Wh_DeleteValue(g_extrasValue);
 }
 
 void ApplyExtras() {
@@ -5249,7 +5351,7 @@ void ApplyExtras() {
     }
 
     // Saved before the change, as above.
-    Wh_SetBinaryValue(kExtrasValue, &extras, sizeof(extras));
+    Wh_SetBinaryValue(g_extrasValue, &extras, sizeof(extras));
     if (!SameIcons(icons, extras.appliedIcons)) {
         WriteIcons(extras.appliedIcons);
     }
@@ -5260,7 +5362,7 @@ void ApplyExtras() {
     if (ReadExtras(icons, animate)) {
         extras.appliedIcons = icons;
         extras.appliedAnimate = animate;
-        Wh_SetBinaryValue(kExtrasValue, &extras, sizeof(extras));
+        Wh_SetBinaryValue(g_extrasValue, &extras, sizeof(extras));
     }
     g_extras = extras;
     g_extrasApplied = true;
@@ -5312,7 +5414,6 @@ constexpr unsigned kColorsClassic[kColors] = {
     0xD4D0C8, 0x000000, 0xFFFFFF, 0xFFFFFF, 0x000000,
     0x000000};
 
-constexpr WCHAR kColorsValue[] = L"colorsState";
 
 struct ColorState {
     DWORD version;
@@ -5327,8 +5428,7 @@ bool g_colorsGivenUp;
 ColorState g_colors;
 
 bool WantsColors() {
-    return g_settings.contents == Contents::kFull && !g_settings.secureOnly &&
-           !IsHighContrast();
+    return g_settings.contents == Contents::kFull && !IsHighContrast();
 }
 
 bool SameColors(const COLORREF (&colors)[kColors], size_t count) {
@@ -5342,7 +5442,7 @@ bool SameColors(const COLORREF (&colors)[kColors], size_t count) {
 
 void AdoptSavedColors() {
     ColorState saved{};
-    if (Wh_GetBinaryValue(kColorsValue, &saved, sizeof(saved)) !=
+    if (Wh_GetBinaryValue(g_colorsValue, &saved, sizeof(saved)) !=
             sizeof(saved) ||
         saved.version != 2 || saved.size != sizeof(saved) ||
         saved.count > kColors) {
@@ -5352,7 +5452,7 @@ void AdoptSavedColors() {
         g_colors = saved;
         g_colorsApplied = true;
     } else {
-        Wh_DeleteValue(kColorsValue);
+        Wh_DeleteValue(g_colorsValue);
     }
 }
 
@@ -5375,7 +5475,7 @@ void RestoreColors() {
     if (count > 0) {
         SetSysColors(count, index, colors);
     }
-    Wh_DeleteValue(kColorsValue);
+    Wh_DeleteValue(g_colorsValue);
     Wh_Log(L"Original system colors restored (%d)", count);
 }
 
@@ -5402,7 +5502,7 @@ void ApplyColors() {
                                      : state.original[i];
     }
     // Saved before the change, as above.
-    Wh_SetBinaryValue(kColorsValue, &state, sizeof(state));
+    Wh_SetBinaryValue(g_colorsValue, &state, sizeof(state));
     g_colors = state;
     g_colorsApplied = true;
     if (!SameColors(state.applied, kColors) &&
@@ -5417,8 +5517,7 @@ void ApplyColors() {
 }
 
 bool IsWanted() {
-    return g_settings.metricsMode == MetricsMode::kSession &&
-           !g_settings.secureOnly;
+    return g_settings.metricsMode == MetricsMode::kSession;
 }
 
 // If an earlier host was killed, the XP metrics are still active. This takes over
@@ -5426,7 +5525,7 @@ bool IsWanted() {
 void AdoptSavedState() {
     State saved{};
     NONCLIENTMETRICSW current;
-    if (Wh_GetBinaryValue(kStateValue, &saved, sizeof(saved)) !=
+    if (Wh_GetBinaryValue(g_stateValue, &saved, sizeof(saved)) !=
             sizeof(saved) ||
         saved.version != kStateVersion || saved.size != sizeof(saved)) {
         return;
@@ -5437,7 +5536,7 @@ void AdoptSavedState() {
         g_isApplied = true;
     } else {
         // From before a sign-out. Windows already restored the metrics.
-        Wh_DeleteValue(kStateValue);
+        Wh_DeleteValue(g_stateValue);
     }
 }
 
@@ -5463,16 +5562,16 @@ void Apply() {
     Fill(state.applied, SystemDpi());
     if (!Same(state.applied, current)) {
         // Saved before the change, so there's no moment without a way back.
-        Wh_SetBinaryValue(kStateValue, &state, sizeof(state));
+        Wh_SetBinaryValue(g_stateValue, &state, sizeof(state));
         if (!Write(state.applied)) {
             Wh_Log(L"Can't set the window metrics: %u", GetLastError());
-            Wh_DeleteValue(kStateValue);
+            Wh_DeleteValue(g_stateValue);
             return;
         }
         // Windows may adjust a value, for example to fit the caption font.
         Read(state.applied);
     }
-    Wh_SetBinaryValue(kStateValue, &state, sizeof(state));
+    Wh_SetBinaryValue(g_stateValue, &state, sizeof(state));
 
     g_state = state;
     g_isApplied = true;
@@ -5501,7 +5600,7 @@ void Restore() {
     } else {
         Wh_Log(L"Original metrics restored");
     }
-    Wh_DeleteValue(kStateValue);
+    Wh_DeleteValue(g_stateValue);
 }
 
 // Applying a Windows theme resets the metrics. Put them back, but don't fight
@@ -5531,7 +5630,7 @@ void CheckAfterChange() {
         Wh_Log(L"Another program keeps changing the metrics, giving up");
         if (metricsChanged) {
             g_isApplied = false;
-            Wh_DeleteValue(kStateValue);
+            Wh_DeleteValue(g_stateValue);
         }
         if (iconsChanged) {
             RestoreExtras();
@@ -5640,13 +5739,14 @@ bool WaitForPreviousHost() {
 
 DWORD WINAPI HostThread(LPVOID) {
     UseSystemDpiContext();
+    InitUserValues();
     if (!WaitForPreviousHost()) {
         return 0;
     }
 
     // More tolerant than in apps. A failure here can't take down anything of the
     // user's, and being killed early, by an update or a restart, isn't a crash.
-    if (!SafeMode::Enter(L"metrics-host-2", std::max(g_settings.crashLimit, 3))) {
+    if (!SafeMode::Enter(g_hostRole, std::max(g_settings.crashLimit, 3))) {
         // Don't leave the metrics of the failed host behind.
         AdoptSavedState();
         Restore();
@@ -5889,14 +5989,8 @@ bool ShouldLoadInApp() {
 
     LoadSettings();
 
-    if ((g_isExplorer &&
-         (!g_settings.includeExplorer || g_settings.secureOnly)) ||
+    if ((g_isExplorer && !g_settings.includeExplorer) ||
         (IsExeName({L"dllhost.exe"}) && !g_settings.everyWindow)) {
-        return false;
-    }
-
-    // Only on request, even if Windhawk is allowed to load in them.
-    if (IsExeName({L"consent.exe", L"LogonUI.exe"}) && !g_settings.secureOnly) {
         return false;
     }
 
@@ -5915,9 +6009,13 @@ bool ShouldLoadInApp() {
     UINT length = GetWindowsDirectoryW(windows, ARRAYSIZE(windows));
     if (length && length < ARRAYSIZE(windows) &&
         _wcsnicmp(g_exePath, windows, length) != 0) {
-        g_isGame = IsGame();
-        if (g_isGame && !g_settings.includeGames) {
-            return false;
+        // The probe is up to about 40 file checks, so it only runs when games
+        // are wanted at all.
+        if (g_settings.includeGames) {
+            g_isGame = IsGame();
+            if (g_isGame) {
+                Wh_Log(L"%s looks like a game", g_exePath);
+            }
         }
         if (HasAntiCheat()) {
             Wh_Log(L"%s comes with anti-cheat software, leaving it alone",
@@ -5933,13 +6031,6 @@ bool ShouldLoadInApp() {
 }
 
 BOOL Wh_ModInit() {
-    // Reset everything. If the DLL was kept in memory by WaitForActiveHooks, a
-    // reload gets the same instance with its old values.
-    g_unloading = false;
-    g_firstPaintLogged = false;
-    g_firstWindowLogged = false;
-    g_isGame = false;
-
     if (!InitExePath()) {
         return FALSE;
     }
@@ -5960,7 +6051,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     if (g_isExplorer && g_folderThread == TLS_OUT_OF_INDEXES) {
-        g_folderThread = TlsAlloc();  // Never freed, a late hook may use it.
+        g_folderThread = TlsAlloc();  // Freed in Wh_ModUninit.
     }
     Wh_Log(L"Loading in %s%s", g_exePath, g_isGame ? L" (game)" : L"");
 
@@ -6030,8 +6121,7 @@ BOOL Wh_ModInit() {
     if (g_settings.scheme != Scheme::kStock) {
         HookPainting(uxtheme);
     }
-    if (g_settings.metricsMode == MetricsMode::kHooks &&
-        !g_settings.secureOnly && !g_isExplorer) {
+    if (g_settings.metricsMode == MetricsMode::kHooks && !g_isExplorer) {
         Metrics::HookApis(user32, uxtheme);
     }
 
@@ -6081,5 +6171,12 @@ void Wh_ModUninit() {
         Controls::FreeSurfaces();
     }
     RestoreOpenWindows();
+    // The function hooks and the WH_CALLWNDPROCRET hooks are gone by now, so
+    // nothing can use the index any more. Not freeing it would leak one index
+    // per reload.
+    if (g_folderThread != TLS_OUT_OF_INDEXES) {
+        TlsFree(g_folderThread);
+        g_folderThread = TLS_OUT_OF_INDEXES;
+    }
     SafeMode::Leave();
 }
