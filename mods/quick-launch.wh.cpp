@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              quick-launch
 // @name            Quick Launch for Windows 11
-// @description     Brings the classic Quick Launch bar of Windows 98 and XP back to the Windows 11 taskbar, with optional extras and customizations.
+// @description     Brings the classic Quick Launch bar of Windows 98 and XP back to the Windows 11 taskbar, with many optional extras and customizations.
 // @version         1.1.0
 // @author          Jonathan Poulin
 // @github          https://github.com/jonathanp12
