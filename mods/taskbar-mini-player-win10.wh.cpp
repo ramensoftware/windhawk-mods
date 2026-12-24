@@ -2,7 +2,7 @@
 // @id              taskbar-mini-player-win10
 // @name            Taskbar Mini Player
 // @description     A simple mini-player for the Windows 10 taskbar with an extended menu (for Windows 10 only)
-// @version         1.4.0
+// @version         1.0.0
 // @author          zikensky
 // @github          https://github.com/Xander1969
 // @include         explorer.exe
@@ -23,19 +23,22 @@ In addition to the standard playback controls, this menu includes options for tr
 Both the mini-player and the expanded menu support dark and light themes, with text designed for optimal readability—ensuring nothing blends into the background.
 
 Dark theme
+
 ![Example](https://raw.githubusercontent.com/Xander1969/windhawk-mods/assets/dark.png)
 
 Light theme
+
 ![Example](https://raw.githubusercontent.com/Xander1969/windhawk-mods/assets/light.png)
 
 The settings menu offers granular control, allowing you to adjust the size of individual elements, the overall color scheme, and the position and dimensions of both the mini-player and the expanded menu.
 
 More features and updates will be added in the future (provided I’m not feeling too lazy!). If you encounter any bugs or issues, please report them to the mod's creator.
 
-### Why a separate mod
-This player was built exclusively for Windows 10 with a native Windows 10 acrylic aesthetic, sharp-cornered controls, and light/dark theme contrast adaptation. Compared to existing inline media widgets, it focuses on an interactive expanded flyout menu with a multi-session source picker and pinning, shuffle and repeat synchronization, a dedicated vertical per-app volume slider, a blurred album art background, 21 equalizer presets, 13 button styles, and customizable element ordering—making its architecture and UI model distinct enough to stand as a separate mod.
+## Why a separate mod
 
-
+The Taskbar Media Widget and Taskbar Music Lounge mods cover the basics. This mod is built around things they do not
+offer: an expanded menu (source picker that pins a player, shuffle and repeat, a per-app vertical volume slider, jump
+to the source app), a blurred album art background, many equalizer and button styles, and a configurable element order.
 
 Enjoy!
 */
@@ -43,7 +46,7 @@ Enjoy!
 
 // ==WindhawkModSettings==
 /*
-- xOffset: 155
+- xOffset: 150
   $name: "[Player] X position (px)"
   $description: Offset from the left edge of the taskbar (or from the right edge if anchored right)
 - anchorRight: true
@@ -63,8 +66,11 @@ Enjoy!
   $name: "[Player] Element order (left to right)"
   $description: Comma-separated keywords - cover, text, eq, buttons. Omitted elements are appended at the end
 - popupTextTheme: true
-  $name: "[Color] Colorize elements with album art accent"
-  $description: When disabled, elements match the Windows 10 taskbar theme (white on dark, dark on light; inactive buttons are gray)
+  $name: "[Color] Expanded menu: colorize with album art accent"
+  $description: When disabled, the expanded menu matches the Windows 10 theme (white on dark, dark on light; inactive buttons are gray)
+- miniTextTheme: true
+  $name: "[Color] Mini player: colorize with album art accent"
+  $description: When disabled, the mini player matches the Windows 10 taskbar theme (white on dark, dark on light)
 - coverRadius: 0
   $name: "[Cover] Corner radius (px)"
   $description: 0 = sharp square, large value = circle
@@ -114,6 +120,12 @@ Enjoy!
   $description: How far the text extends into the gap before the next element. Increase if titles truncate too early
 - artistOpacity: 100
   $name: "[Text] Artist opacity (%)"
+- textGradient: false
+  $name: "[Text] Text gradient"
+  $description: Smoothly fades the bottom part of the title and artist in the mini player
+- textGradientStrength: 50
+  $name: "[Text] Text gradient strength (0-100)"
+  $description: 0 = no gradient, 100 = the bottom fades out completely. Used when the gradient is enabled
 - showEqualizer: true
   $name: "[Equalizer] Show equalizer"
 - eqStyle: sqcap_sym_thin
@@ -143,6 +155,9 @@ Enjoy!
 - eqGradient: true
   $name: "[Equalizer] Equalizer gradient"
   $description: Smoothly fades the bottom part of the equalizer for any selected style
+- eqGradientStrength: 50
+  $name: "[Equalizer] Equalizer gradient strength (0-100)"
+  $description: 0 = no gradient, 100 = the bottom fades out completely. Used when the gradient is enabled
 - eqBars: 8
   $name: "[Equalizer] Number of bars"
   $description: From 3 to 32. Bars automatically become thinner when many are selected
@@ -208,6 +223,12 @@ Enjoy!
   $name: "[Buttons] Block Y offset (px)"
 - buttonIconScale: 100
   $name: "[Buttons] Icon scale (%)"
+- buttonGradient: true
+  $name: "[Buttons] Button gradient"
+  $description: Smoothly fades the bottom part of the mini player buttons, like the equalizer gradient
+- buttonGradientStrength: 50
+  $name: "[Buttons] Button gradient strength (0-100)"
+  $description: 0 = no gradient, 100 = the bottom fades out completely. Used when the gradient is enabled
 - bgMode: cover
   $name: "[Background] Background type"
   $options:
@@ -257,6 +278,81 @@ Enjoy!
   $name: "[Menu] Control buttons X offset (px)"
 - popupSliderThickness: 4
   $name: "[Menu] Slider thickness (px)"
+- sliderThumb: hover
+  $name: "[Menu] Slider thumb (track and volume)"
+  $options:
+  - hover: Show when the pointer is over the slider
+  - always: Always show
+  - never: Never show
+- sliderThumbSize: 50
+  $name: "[Menu] Slider thumb size (0-100)"
+  $description: Applies to the track and volume sliders. 0 = no thumb. Its color is a mix of the two slider colors
+- sliderRestShade: 75
+  $name: "[Menu] Slider remaining part shading (0-100)"
+  $description: 0 = same color as the filled part, 100 = almost black
+- sliderGradient: true
+  $name: "[Menu] Slider color gradient"
+  $description: Smoothly blends the filled and remaining colors of the track and volume sliders
+- sliderGradientStrength: 5
+  $name: "[Menu] Slider gradient strength (0-100)"
+  $description: 0 = no gradient, 100 = the widest blend. Used when the gradient is enabled
+- animMenu: true
+  $name: "[Animation] Expanded menu animation"
+  $description: The menu slides out from behind the taskbar like the Windows 10 Start menu
+- animMenuSpeed: 50
+  $name: "[Animation] Expanded menu animation speed (0-100)"
+  $description: 0 = no animation, 1 = slowest, 100 = lightning fast. 65 = Start menu speed
+- animVolumeSlider: false
+  $name: "[Animation] Volume slider animation"
+  $description: On = the slider slides out from the speaker icon (solid background). Off = it opens instantly with the Windows 10 acrylic background
+- animVolumeSpeed: 50
+  $name: "[Animation] Volume slider animation speed (0-100)"
+  $description: 0 = no animation (acrylic background), 1 = slowest, 100 = lightning fast. 65 = Start menu speed
+- animThumb: true
+  $name: "[Animation] Slider thumb animation"
+  $description: The thumb of the track and volume sliders grows and fades in, and shrinks back
+- animThumbSpeed: 70
+  $name: "[Animation] Slider thumb animation speed (0-100)"
+  $description: 0 = no animation, 1 = slowest, 100 = lightning fast
+- popupBgMode: cover
+  $name: "[Menu background] Type"
+  $options:
+  - none: None (plain acrylic, as before)
+  - cover: Album art
+  - tint: Theme color tint
+- popupBgBrightness: 50
+  $name: "[Menu background] Brightness (0-100)"
+  $description: 100 = original colors. Lower = darker (on the light theme - whiter)
+- popupBgDensity: 50
+  $name: "[Menu background] Density (0-100)"
+  $description: 0 = invisible, 100 = solid. Lower values let the acrylic show through
+- popupBgBlur: 50
+  $name: "[Menu background] Blur strength (0-100)"
+- popupBgPlacement: fill
+  $name: "[Menu background] Album art placement"
+  $options:
+  - fill: Fill the whole menu (keeps proportions)
+  - stretch: Stretch to the menu size
+  - top: At the top, fading downwards
+  - right: On the right, fading to the left
+- popupBgZoom: 140
+  $name: "[Menu background] Album art zoom (%)"
+  $description: 50-300
+- popupBgPosX: 50
+  $name: "[Menu background] Album art horizontal position (0-100)"
+  $description: 50 = default. Moves the picture when it does not match the menu size
+- popupBgPosY: 50
+  $name: "[Menu background] Album art vertical position (0-100)"
+  $description: 50 = default
+- bgCrossfade: true
+  $name: "[Animation] Background cross-fade on track change"
+  $description: Applies to the player and the expanded menu backgrounds
+- bgCrossfadeSpeed: 75
+  $name: "[Animation] Background cross-fade speed (0-100)"
+  $description: 0 = instant change, 1 = slowest (2 s), 100 = fastest (0.1 s)
+- popupAcrylicIntensity: 10
+  $name: "[Menu] Acrylic intensity (0-100)"
+  $description: Tint opacity of the acrylic background for the menu and volume popup (100 = Windows 10 system default)
 */
 // ==/WindhawkModSettings==
 
@@ -305,7 +401,9 @@ constexpr UINT WM_APP_SETTINGS = WM_APP + 2;
 constexpr UINT_PTR TIMER_LAYOUT = 1;
 constexpr UINT_PTR TIMER_ANIM = 2;
 constexpr UINT_PTR TIMER_AUTOHIDE = 3;
+constexpr UINT_PTR TIMER_BGFADE = 4;  // player window: frames of the background cross-fade
 constexpr UINT_PTR TIMER_POPUP = 1;  // belongs to the popup window
+constexpr UINT_PTR TIMER_FX = 2;     // popup window too: ~60 fps animation steps
 constexpr int EQ_MAX = 32;
 constexpr int AREA_COVER = 3;
 constexpr int AREA_TEXT = 4;
@@ -323,7 +421,7 @@ struct Settings {
     // player window
     int xOffset = 155, yOffset = 0, width = 250, playerHeight = 0, elemGap = 6;
     bool anchorRight = true, hideWhenIdle = true;
-    bool popupTextTheme = true;  // accent colors from the album art
+    bool popupTextTheme = true, miniTextTheme = true;  // accent colors from the album art
     // cover
     int coverSize = 0, coverRadius = 0;
     int coverHover = 1;   // 0 none, 1 dim, 2 dim + menu glyph
@@ -332,15 +430,18 @@ struct Settings {
     int fontSize = 12, artistSize = 0, textX = 0, textY = 0, textW = 0, textExtend = 6;
     int textAlign = 0, lineSpacing = 145, artistOpacity = 100;
     bool showArtist = true;
+    int textFade = 0;  // gradient strength 0..100, 0 = off
     std::wstring titleFont, artistFont;
     // equalizer
-    bool showEq = true, eqGradient = true;
+    bool showEq = true;
+    int eqFade = 55;
     int eqStyle = EQ_SYM_THIN, eqBars = 8, eqX = 0, eqY = 0, eqW = 0, eqH = 0, eqOpacity = 100;
     float eqAttack = 0.6f, eqDecay = 0.16f;
     // buttons
     bool showPrev = true, showPlay = true, showNext = true;
     int buttonSize = 30, buttonW = 0, buttonH = 0, buttonGap = 0, buttonX = 0, buttonY = 0;
     int iconScale = 100, iconSet = 1, btnStyle = 7;
+    int buttonFade = 0;
     // background
     int bgMode = BG_COVER;
     int bgOpacity = 50, blurStrength = 75, bgFade = 75;
@@ -350,7 +451,18 @@ struct Settings {
     int popupWidth = 300, popupHeight = 0, popupCover = 64, popupRow = 25;
     int popupTitleSize = 20, popupArtistSize = 15, popupAppSize = 12, popupTimeSize = 12, popupListSize = 12,
         popupVolSize = 12;
-    int popupIconScale = 100, popupControlsX = 0, popupSliderH = 4;
+    int popupIconScale = 100, popupControlsX = 0, popupSliderH = 4, popupAcrylicIntensity = 100;
+    int sliderThumb = 0;  // 0 on hover, 1 always, 2 never
+    int animMenuSpeed = 65, animVolSpeed = 65, animThumbSpeed = 70;
+    bool animMenu = true, animVol = true, animThumb = true;
+    // expanded menu background: mode 0 none, 1 cover, 2 tint; place 0 fill, 1 stretch, 2 top, 3 right
+    int popupBgMode = 1, popupBgBright = 50, popupBgDensity = 60, popupBgBlur = 75;
+    int popupBgPlace = 0, popupBgZoom = 100, popupBgPosX = 50, popupBgPosY = 50;
+    bool bgCrossfade = true;
+    int bgCrossfadeSpeed = 70;
+    int thumbSize = 50;   // 0..100
+    int sliderFade = 0;   // blend strength 0..100, 0 = off
+    int sliderShade = 60; // shading of the remaining part, 0..100
 } g_set;
 
 // element ids: 0 cover, 1 text, 2 equalizer, 3 buttons (always a full permutation)
@@ -381,6 +493,17 @@ static BYTE g_accR = 255, g_accG = 255, g_accB = 255;
 [[clang::no_destroy]] static std::unique_ptr<G::Bitmap> g_bg;
 static int g_bgW = 0, g_bgH = 0;
 static bool g_bgDirty = true;
+// expanded menu background cache
+[[clang::no_destroy]] static std::unique_ptr<G::Bitmap> g_popupBg;
+static bool g_popupBgDirty = true;
+static bool g_popupBgLight = false;
+// background cross-fade: the old picture and the current in-between frame
+struct BgFade {
+    std::unique_ptr<G::Bitmap> prev, mix;
+};
+[[clang::no_destroy]] static BgFade g_fadeMini;
+[[clang::no_destroy]] static BgFade g_fadePopup;
+static DWORD g_bgFadeStart = 0;  // 0 = not running
 
 // ui state
 static int g_hover = -1;
@@ -498,6 +621,7 @@ static void LoadSettings() {
     S.hideWhenIdle = GB(L"hideWhenIdle");
 
     S.popupTextTheme = GB(L"popupTextTheme");
+    S.miniTextTheme = GB(L"miniTextTheme");
 
     // cover
     S.coverSize = GI(L"coverSize", 0, 400);
@@ -513,6 +637,7 @@ static void LoadSettings() {
     S.artistFont = GetStr(L"artistFont");
     if (S.artistFont.empty()) S.artistFont = L"Segoe UI";
     S.showArtist = GB(L"showArtist");
+    S.textFade = GB(L"textGradient") ? GI(L"textGradientStrength", 0, 100) : 0;
     S.textAlign = GOpt(L"textAlign", {L"left", L"center", L"right"});
     S.lineSpacing = GI(L"lineSpacing", 80, 300);
     S.textX = Wh_GetIntSetting(L"textX");
@@ -523,7 +648,7 @@ static void LoadSettings() {
 
     // equalizer
     S.showEq = GB(L"showEqualizer");
-    S.eqGradient = GB(L"eqGradient");
+    S.eqFade = GB(L"eqGradient") ? GI(L"eqGradientStrength", 0, 100) : 0;
     S.eqBars = GI(L"eqBars", 3, EQ_MAX);
     g_nb.store(S.eqBars);
     S.eqX = Wh_GetIntSetting(L"eqX");
@@ -560,6 +685,7 @@ static void LoadSettings() {
     S.buttonX = Wh_GetIntSetting(L"buttonX");
     S.buttonY = Wh_GetIntSetting(L"buttonY");
     S.iconScale = GI(L"buttonIconScale", 30, 250);
+    S.buttonFade = GB(L"buttonGradient") ? GI(L"buttonGradientStrength", 0, 100) : 0;
     S.iconSet = GOpt(L"buttonIconSet", {L"shapes", L"windows"});
     {
         static const wchar_t* kBtn[] = {L"plain", L"circle",  L"rounded",    L"ring",      L"solid",
@@ -594,6 +720,28 @@ static void LoadSettings() {
     S.popupIconScale = GI(L"popupIconScale", 50, 200);
     S.popupControlsX = Wh_GetIntSetting(L"popupControlsX");
     S.popupSliderH = GI(L"popupSliderThickness", 2, 14);
+    S.popupAcrylicIntensity = GI(L"popupAcrylicIntensity", 0, 100);
+    S.sliderThumb = GOpt(L"sliderThumb", {L"hover", L"always", L"never"});
+    S.thumbSize = GI(L"sliderThumbSize", 0, 100);
+    S.animMenu = GB(L"animMenu");
+    S.animMenuSpeed = GI(L"animMenuSpeed", 0, 100);
+    S.animVol = GB(L"animVolumeSlider");
+    S.animVolSpeed = GI(L"animVolumeSpeed", 0, 100);
+    S.animThumb = GB(L"animThumb");
+    S.animThumbSpeed = GI(L"animThumbSpeed", 0, 100);
+    S.popupBgMode = GOpt(L"popupBgMode", {L"none", L"cover", L"tint"});
+    S.popupBgBright = GI(L"popupBgBrightness", 0, 100);
+    S.popupBgDensity = GI(L"popupBgDensity", 0, 100);
+    S.popupBgBlur = GI(L"popupBgBlur", 0, 100);
+    S.popupBgPlace = GOpt(L"popupBgPlacement", {L"fill", L"stretch", L"top", L"right"});
+    S.popupBgZoom = GI(L"popupBgZoom", 50, 300);
+    S.popupBgPosX = GI(L"popupBgPosX", 0, 100);
+    S.popupBgPosY = GI(L"popupBgPosY", 0, 100);
+    S.bgCrossfade = GB(L"bgCrossfade");
+    S.bgCrossfadeSpeed = GI(L"bgCrossfadeSpeed", 0, 100);
+    S.sliderShade = GI(L"sliderRestShade", 0, 100);
+    S.sliderFade = GB(L"sliderGradient") ? GI(L"sliderGradientStrength", 0, 100) : 0;
+
     ParseOrder(GetStr(L"layoutOrder"));
 }
 
@@ -855,7 +1003,7 @@ static void RgbToHsv(BYTE r, BYTE g, BYTE b, float& h, float& sat, float& v) {
 
 static void GetThemeColor(BYTE& r, BYTE& g, BYTE& b) {
     bool light = IsSystemLightTheme();
-    if (g_set.popupTextTheme && g_hasAccent) {
+    if (g_set.miniTextTheme && g_hasAccent) {
         r = g_accR;
         g = g_accG;
         b = g_accB;
@@ -972,6 +1120,142 @@ static void BuildBackground(int w, int h, bool solid) {
     g_bg = std::move(big);
 }
 
+// Background of the expanded menu: blurred cover (or theme tint) placed according to the settings.
+static void BuildPopupBackground(int w, int h, bool light) {
+    g_popupBg.reset();
+    g_popupBgDirty = false;
+    g_popupBgLight = light;
+    const bool tint = g_set.popupBgMode == 2;
+    if (g_set.popupBgMode == 0 || (!tint && !g_cover) || w < 8 || h < 8) return;
+
+    auto out = std::make_unique<G::Bitmap>(w, h, PixelFormat32bppPARGB);
+    float dx = 0, dy = 0, dw = (float)w, dh = (float)h;
+    const int place = tint ? 1 : g_set.popupBgPlace;
+    {
+        G::Graphics g(out.get());
+        g.SetInterpolationMode(G::InterpolationModeHighQualityBicubic);
+        g.SetPixelOffsetMode(G::PixelOffsetModeHalf);
+        if (tint) {
+            BYTE r0, g0, b0;
+            GetThemeColor(r0, g0, b0);
+            G::LinearGradientBrush lg(G::RectF(0, 0, dw, dh), G::Color(255, r0, g0, b0),
+                                      G::Color(255, (BYTE)(r0 * 0.55f), (BYTE)(g0 * 0.55f), (BYTE)(b0 * 0.55f)),
+                                      G::LinearGradientModeVertical);
+            g.FillRectangle(&lg, 0.0f, 0.0f, dw, dh);
+        } else {
+            const float zoom = g_set.popupBgZoom / 100.0f;
+            const float px = g_set.popupBgPosX / 100.0f, py = g_set.popupBgPosY / 100.0f;
+            if (place == 1) {  // stretch
+                dw = w * zoom;
+                dh = h * zoom;
+                dx = (w - dw) * px;
+                dy = (h - dh) * py;
+            } else {
+                const float side = (place == 0 ? (float)max(w, h) : (place == 2 ? (float)w : w * 0.75f)) * zoom;
+                dw = dh = side;
+                if (place == 0) {
+                    dx = (w - side) * px;
+                    dy = (h - side) * py;
+                } else if (place == 2) {
+                    dx = (w - side) * px;
+                    dy = (py - 0.5f) * side;
+                } else {
+                    dx = w - side + (px - 0.5f) * side;
+                    dy = (h - side) * py;
+                }
+            }
+
+            // blur = shrink the cover to a few pixels and stretch it back
+            const int CW = (int)g_cover->GetWidth();
+            const int n = max(6, (int)(CW / (1.0f + g_set.popupBgBlur * 0.3f)));
+            G::Bitmap smallBmp(n, n, PixelFormat32bppPARGB);
+            {
+                G::Graphics gs(&smallBmp);
+                gs.SetInterpolationMode(G::InterpolationModeHighQualityBicubic);
+                gs.SetPixelOffsetMode(G::PixelOffsetModeHalf);
+                gs.DrawImage(g_cover.get(), G::RectF(0, 0, (G::REAL)n, (G::REAL)n));
+            }
+            G::ImageAttributes ia;
+            ia.SetWrapMode(G::WrapModeTileFlipXY);
+            g.DrawImage(&smallBmp, G::Rect((int)floorf(dx), (int)floorf(dy), (int)ceilf(dw), (int)ceilf(dh)), 0, 0, n, n,
+                        G::UnitPixel, &ia);
+        }
+    }
+
+    // brightness, density and the soft edge of the "top" / "right" placements
+    G::BitmapData bd{};
+    G::Rect all(0, 0, w, h);
+    if (out->LockBits(&all, G::ImageLockModeRead | G::ImageLockModeWrite, PixelFormat32bppPARGB, &bd) != G::Ok) return;
+    const float bright = g_set.popupBgBright / 100.0f, density = g_set.popupBgDensity / 100.0f;
+    for (int y = 0; y < h; y++) {
+        BYTE* row = (BYTE*)bd.Scan0 + (size_t)y * bd.Stride;
+        for (int x = 0; x < w; x++) {
+            float a = density;
+            if (place == 2) a *= Smooth((dy + dh - y) / (dh * 0.5f));
+            if (place == 3) a *= Smooth((x - dx) / (dw * 0.5f));
+            BYTE* p = row + x * 4;
+            const float white = light ? p[3] * (1.0f - bright) : 0.0f;
+            for (int c = 0; c < 3; c++) p[c] = (BYTE)((p[c] * bright + white) * a);
+            p[3] = (BYTE)(p[3] * a);
+        }
+    }
+    out->UnlockBits(&bd);
+    g_popupBg = std::move(out);
+}
+
+// ---- background cross-fade
+static int BgFadeMs() {
+    return (g_set.bgCrossfade && g_set.bgCrossfadeSpeed > 0) ? 2000 - (g_set.bgCrossfadeSpeed - 1) * 1900 / 99 : 0;
+}
+
+static void ResetBgFade() {
+    g_bgFadeStart = 0;
+    g_fadeMini = BgFade{};
+    g_fadePopup = BgFade{};
+}
+
+// Keeps what is on screen now as the starting picture. A fade already running continues from its current frame.
+static void HoldBackground(BgFade& f, std::unique_ptr<G::Bitmap>& current) {
+    f.prev = (g_bgFadeStart && f.mix) ? std::move(f.mix) : std::move(current);
+    f.mix.reset();
+    current.reset();
+}
+
+// Draws the background, or the in-between frame while the fade is running.
+static void DrawFadedBg(G::Graphics& g, BgFade& f, G::Bitmap* current, int w, int h) {
+    const G::RectF all(0, 0, (G::REAL)w, (G::REAL)h);
+    const int ms = BgFadeMs();
+    const DWORD passed = GetTickCount() - g_bgFadeStart;
+    if (!g_bgFadeStart || ms <= 0 || passed >= (DWORD)ms || !f.prev || (int)f.prev->GetWidth() != w ||
+        (int)f.prev->GetHeight() != h) {
+        f.mix.reset();
+        if (current) g.DrawImage(current, all);
+        return;
+    }
+    const int t = (int)(Smooth(passed / (float)ms) * 256);
+    if (!f.mix || (int)f.mix->GetWidth() != w || (int)f.mix->GetHeight() != h)
+        f.mix = std::make_unique<G::Bitmap>(w, h, PixelFormat32bppPARGB);
+    if (current && ((int)current->GetWidth() != w || (int)current->GetHeight() != h)) current = nullptr;
+
+    // per-pixel mix of premultiplied colors, so semi-transparent pictures do not flash or darken midway
+    G::Rect r(0, 0, w, h);
+    G::BitmapData a{}, b{}, o{};
+    if (f.prev->LockBits(&r, G::ImageLockModeRead, PixelFormat32bppPARGB, &a) != G::Ok) return;
+    const bool hasNew = current && current->LockBits(&r, G::ImageLockModeRead, PixelFormat32bppPARGB, &b) == G::Ok;
+    if (f.mix->LockBits(&r, G::ImageLockModeWrite, PixelFormat32bppPARGB, &o) == G::Ok) {
+        for (int y = 0; y < h; y++) {
+            const BYTE* pa = (const BYTE*)a.Scan0 + (size_t)y * a.Stride;
+            const BYTE* pb = hasNew ? (const BYTE*)b.Scan0 + (size_t)y * b.Stride : nullptr;
+            BYTE* po = (BYTE*)o.Scan0 + (size_t)y * o.Stride;
+            for (int i = 0; i < w * 4; i++) po[i] = (BYTE)((pa[i] * (256 - t) + (pb ? pb[i] : 0) * t) >> 8);
+        }
+        f.mix->UnlockBits(&o);
+    }
+    if (hasNew) current->UnlockBits(&b);
+    f.prev->UnlockBits(&a);
+    g.DrawImage(f.mix.get(), all);
+}
+
 // ================================================================ player drawing
 
 static void DrawButtonIcon(G::Graphics& g, int idx, const G::RectF& r, const G::SolidBrush& br) {
@@ -1020,7 +1304,7 @@ static void DrawEq(G::Graphics& g, const G::RectF& eq, BYTE cr, BYTE cg, BYTE cb
             for (int i = 0; i < nb; i++) {
                 BYTE pr = cr, pg = cg, pb = cb;
                 if (st == EQ_RAINBOW) {
-                    if (g_set.popupTextTheme && g_hasAccent) {  // follow the cover tone
+                    if (g_set.miniTextTheme && g_hasAccent) {  // follow the cover tone
                         float hh, ss, vv;
                         RgbToHsv(cr, cg, cb, hh, ss, vv);
                         float tt = nb > 1 ? i / (float)(nb - 1) : 0.5f;
@@ -1270,7 +1554,8 @@ static void DrawGlyphIcon(G::Graphics& g, int idx, const G::RectF& r, const G::S
     g.DrawString(gl, -1, &f, r, &sf, &br);
 }
 
-static void DrawButtons(G::Graphics& g, const Layout& L, BYTE cr, BYTE cg, BYTE cb) {
+// highlights and fills go to `g`, the icons to `gi` (so the gradient can be applied to the icons alone)
+static void DrawButtons(G::Graphics& g, G::Graphics& gi, const Layout& L, BYTE cr, BYTE cg, BYTE cb) {
     const float s = (float)g_scale;
     const int st = g_set.btnStyle;
     const bool lightTone = (cr * 299 + cg * 587 + cb * 114) / 1000 > 150;
@@ -1413,9 +1698,60 @@ static void DrawButtons(G::Graphics& g, const Layout& L, BYTE cr, BYTE cg, BYTE 
             }
         }
         G::SolidBrush icon(iconC);
-        if (glyph) DrawGlyphIcon(g, i, full, icon);
-        else DrawButtonIcon(g, i, full, icon);
+        if (glyph) DrawGlyphIcon(gi, i, full, icon);
+        else DrawButtonIcon(gi, i, full, icon);
     }
+}
+
+// full opacity at y0, reduced by `amount` at y1
+static void FadeVertical(G::Bitmap& bmp, int w, int h, float y0, float y1, float amount) {
+    G::BitmapData bd{};
+    G::Rect br(0, 0, w, h);
+    if (bmp.LockBits(&br, G::ImageLockModeRead | G::ImageLockModeWrite, PixelFormat32bppPARGB, &bd) != G::Ok) return;
+    const float span = max(1.0f, y1 - y0);
+    for (int y = 0; y < h; y++) {
+        float t = (y - y0) / span;
+        t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+        const float f = 1.0f - amount * t;
+        BYTE* row = (BYTE*)bd.Scan0 + (size_t)y * bd.Stride;
+        for (int x = 0; x < w * 4; x++) row[x] = (BYTE)(row[x] * f);
+    }
+    bmp.UnlockBits(&bd);
+}
+
+// With the gradient on, the icons are drawn into a temporary bitmap and faded; highlights stay solid.
+static void DrawButtonLayer(G::Graphics& g, const Layout& L, BYTE cr, BYTE cg, BYTE cb) {
+    if (g_set.buttonFade == 0) {
+        DrawButtons(g, g, L, cr, cg, cb);
+        return;
+    }
+    G::RectF u;
+    bool first = true;
+    for (int i = 0; i < 3; i++) {
+        if (!L.btnOn[i]) continue;
+        if (first) u = L.btn[i];
+        else G::RectF::Union(u, u, L.btn[i]);
+        first = false;
+    }
+    if (first) return;
+    const int x0 = (int)floorf(u.X) - 2, y0 = (int)floorf(u.Y) - 2;
+    const int bw = (int)ceilf(u.Width) + 5, bh = (int)ceilf(u.Height) + 5;
+    G::Bitmap tmp(bw, bh, PixelFormat32bppPARGB);
+    {
+        G::Graphics gt(&tmp);
+        gt.SetSmoothingMode(G::SmoothingModeAntiAlias);
+        gt.SetTextRenderingHint(G::TextRenderingHintAntiAlias);
+        gt.SetPixelOffsetMode(G::PixelOffsetModeHalf);
+        gt.Clear(G::Color(0, 0, 0, 0));
+        gt.TranslateTransform((G::REAL)-x0, (G::REAL)-y0);
+        DrawButtons(g, gt, L, cr, cg, cb);
+    }
+    // the fade spans the height of the icons, not of the whole button
+    const G::RectF& b = L.btn[L.btnOn[1] ? 1 : (L.btnOn[0] ? 0 : 2)];
+    const float half = min(b.Width, b.Height) * 0.25f * g_set.iconScale / 100.0f;
+    const float cy = b.Y + b.Height / 2 - y0;
+    FadeVertical(tmp, bw, bh, cy - half, cy + half, g_set.buttonFade / 100.0f);
+    g.DrawImage(&tmp, x0, y0, bw, bh);
 }
 
 // The equalizer is drawn at its natural width; when it is stretched or made translucent it goes through a
@@ -1425,7 +1761,7 @@ static void DrawEqLayer(G::Graphics& g, const Layout& L, BYTE cr, BYTE cg, BYTE 
     const G::RectF& eq = L.eq;
     const float kx = L.eqNatW > 1 ? eq.Width / L.eqNatW : 1.0f;
     const int op = g_set.eqOpacity;
-    if (!g_set.eqGradient && op >= 100 && fabsf(kx - 1.0f) < 0.01f) {
+    if (g_set.eqFade == 0 && op >= 100 && fabsf(kx - 1.0f) < 0.01f) {
         DrawEq(g, eq, cr, cg, cb);
         return;
     }
@@ -1440,28 +1776,7 @@ static void DrawEqLayer(G::Graphics& g, const Layout& L, BYTE cr, BYTE cg, BYTE 
         gt.Clear(G::Color(0, 0, 0, 0));
         DrawEq(gt, G::RectF(m, m, L.eqNatW, eq.Height), cr, cg, cb);
     }
-    if (g_set.eqGradient) {
-        G::BitmapData bd{};
-        G::Rect br(0, 0, bw, bh);
-        if (tmp.LockBits(&br, G::ImageLockModeRead | G::ImageLockModeWrite, PixelFormat32bppPARGB, &bd) == G::Ok) {
-            float y0 = m, y1 = m + eq.Height;
-            float span = max(1.0f, y1 - y0);
-            for (int y = 0; y < bh; y++) {
-                float t = (y - y0) / span;
-                t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
-                float f = 1.0f - 0.55f * t;  // top 100% -> bottom 45%
-                BYTE* row = (BYTE*)bd.Scan0 + (size_t)y * bd.Stride;
-                for (int x = 0; x < bw; x++) {
-                    BYTE* px = row + x * 4;
-                    px[0] = (BYTE)(px[0] * f);
-                    px[1] = (BYTE)(px[1] * f);
-                    px[2] = (BYTE)(px[2] * f);
-                    px[3] = (BYTE)(px[3] * f);
-                }
-            }
-            tmp.UnlockBits(&bd);
-        }
-    }
+    if (g_set.eqFade > 0) FadeVertical(tmp, bw, bh, m, m + eq.Height, g_set.eqFade / 100.0f);
     G::ColorMatrix cm = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, op / 100.0f, 0}, {0, 0, 0, 0, 1}}};
     G::ImageAttributes ia;
     ia.SetColorMatrix(&cm);
@@ -1490,9 +1805,9 @@ static void DrawPlayer(G::Graphics& g, int w, int h) {
 
     // --- background
     const bool tint = g_set.bgMode == BG_TINT;
-    if (g_set.bgMode != BG_NONE && (tint || g_cover)) {
+    if (g_set.bgMode != BG_NONE) {
         if (g_bgDirty || g_bgW != w || g_bgH != h) BuildBackground(w, h, tint);
-        if (g_bg) g.DrawImage(g_bg.get(), G::RectF(0, 0, (G::REAL)w, (G::REAL)h));
+        DrawFadedBg(g, g_fadeMini, g_bg.get(), w, h);
     }
 
     // --- cover
@@ -1564,19 +1879,32 @@ static void DrawPlayer(G::Graphics& g, int w, int h) {
 
         auto ft = MakeFont(g_set.titleFont, fs);
         auto fa2 = MakeFont(g_set.artistFont, fa);
-        G::SolidBrush bt(G::Color(255, cr, cg, cb));
-        G::SolidBrush ba(G::Color((BYTE)(255 * g_set.artistOpacity / 100), cr, cg, cb));
+        const BYTE artistA = (BYTE)(255 * g_set.artistOpacity / 100);
+        // one line of text, optionally fading towards the bottom of its glyphs
+        auto drawLine = [&](const std::wstring& text, const G::Font* font, const G::RectF& r, float size, BYTE a) {
+            const G::Color top(a, cr, cg, cb);
+            if (g_set.textFade == 0) {
+                G::SolidBrush br(top);
+                g.DrawString(text.c_str(), -1, font, r, &sf, &br);
+                return;
+            }
+            const float cy = r.Y + r.Height / 2, half = size * 0.68f;
+            G::LinearGradientBrush br(G::PointF(0, cy - half), G::PointF(0, cy + half), top,
+                                      G::Color((BYTE)(a * (100 - g_set.textFade) / 100), cr, cg, cb));
+            br.SetWrapMode(G::WrapModeTileFlipXY);
+            g.DrawString(text.c_str(), -1, font, r, &sf, &br);
+        };
 
-        g.DrawString(title.c_str(), -1, ft.get(), G::RectF(L.text.X, top, L.text.Width, lineT), &sf, &bt);
+        drawLine(title, ft.get(), G::RectF(L.text.X, top, L.text.Width, lineT), fs, 255);
         if (hasArtist)
-            g.DrawString(g_artist.c_str(), -1, fa2.get(), G::RectF(L.text.X, top + lineT, L.text.Width, lineA), &sf, &ba);
+            drawLine(g_artist, fa2.get(), G::RectF(L.text.X, top + lineT, L.text.Width, lineA), fa, artistA);
     }
 
     // --- equalizer
     if (L.hasEq) DrawEqLayer(g, L, cr, cg, cb);
 
     // --- buttons
-    if (L.hasButtons) DrawButtons(g, L, cr, cg, cb);
+    if (L.hasButtons) DrawButtonLayer(g, L, cr, cg, cb);
 }
 
 static void Render() {
@@ -2216,7 +2544,7 @@ private:
                 trackKey = std::move(key);
             }
             if (!cover || reloadCover) {
-                if (auto bmp = DecodeThumb(props.Thumbnail(), 128)) {
+                if (auto bmp = DecodeThumb(props.Thumbnail(), 256)) {
                     hasAccent = ComputeAccent(*bmp, accR, accG, accB);
                     cover = std::move(bmp);
                 }
@@ -2408,6 +2736,7 @@ constexpr int A_VOLICON = 105;
 constexpr int A_REPEAT = 106;
 constexpr int A_SHUFFLE = 107;
 constexpr int A_TEXT = 108;
+constexpr int A_VOLPANEL = 109;  // the opened volume slider
 
 struct CardState {
     double pos = 0, dur = 0, start = 0, rawPos = 0;
@@ -2447,7 +2776,10 @@ static bool SetPopupAcrylic(HWND hwnd, bool light, bool strong = false) {
     Fn fn = u ? (Fn)GetProcAddress(u, "SetWindowCompositionAttribute") : nullptr;
     if (!fn) return false;
     // "strong" = small windows: far less tint, so the blur of what is behind them is really visible
-    BYTE a = strong ? (light ? 90 : 62) : (light ? 180 : 150), c = light ? 243 : 32;
+    const int baseA = strong ? (light ? 90 : 62) : (light ? 180 : 150);
+    const int scaledA = baseA * g_set.popupAcrylicIntensity / 100;
+    const BYTE a = (BYTE)(scaledA < 1 ? 1 : (scaledA > 255 ? 255 : scaledA));
+    const BYTE c = light ? 243 : 32;
     WhAccentPolicy ap{4 /*ACCENT_ENABLE_ACRYLICBLURBEHIND*/, 2, ((DWORD)a << 24) | ((DWORD)c << 16) | ((DWORD)c << 8) | c, 0};
     WhCompositionAttrib d{19 /*WCA_ACCENT_POLICY*/, &ap, sizeof(ap)};
     return fn(hwnd, &d) != FALSE;
@@ -2487,6 +2819,47 @@ static HWND CreateAcrylicWindow(const wchar_t* cls, int x, int y, int w, int h, 
 }
 
 static int g_drag = 0;  // 0 none, 1 progress, 2 volume
+
+// ---- animations
+static float g_thumbProg = 0, g_thumbVol = 0;       // thumb appearance, 0..1
+static DWORD g_fxLast = 0;                          // previous animation step
+static DWORD g_menuAnimStart = 0, g_volAnimStart = 0;  // 0 = not running
+static int g_menuX = 0, g_menuY = 0, g_menuW = 0, g_menuH = 0;  // final menu rectangle
+static int g_menuSlide = 0;                         // start offset from the final position (px)
+
+// Same curve (Windows 10 Start menu style) for the expanded menu and the volume slider, separate speeds.
+// Speed 1..100 -> 600..60 ms; 0 or a disabled toggle -> no animation
+static int AnimMs(bool on, int speed) { return (on && speed > 0) ? 600 - (speed - 1) * 540 / 99 : 0; }
+static int MenuAnimMs() { return AnimMs(g_set.animMenu, g_set.animMenuSpeed); }
+static int VolAnimMs() { return AnimMs(g_set.animVol, g_set.animVolSpeed); }
+// the thumb is small, so its range is shorter: 400..40 ms
+static int ThumbAnimMs() {
+    return (g_set.animThumb && g_set.animThumbSpeed > 0) ? 400 - (g_set.animThumbSpeed - 1) * 360 / 99 : 0;
+}
+
+// How far the panel still is from its final place: 1 = start, 0 = arrived. Sets start to 0 when it is over.
+static float AnimLeft(DWORD& start, int ms) {
+    const float t = (start && ms > 0) ? (GetTickCount() - start) / (float)ms : 1.0f;
+    if (t >= 1.0f) {
+        start = 0;
+        return 0.0f;
+    }
+    const float u = 1.0f - t;
+    return u * u * u * u * u;  // fast start, long soft stop
+}
+
+// Animated slider is drawn inside the menu; otherwise it is a separate acrylic window
+static bool VolInPopup() { return VolAnimMs() > 0; }
+
+// The menu comes out from behind the taskbar
+static void ApplyMenuPos() {
+    if (!g_popup) return;
+    const float left = AnimLeft(g_menuAnimStart, MenuAnimMs());
+    const int y = g_menuY + (int)std::lround(g_menuSlide * left);
+    SetWindowPos(g_popup, g_menuAnimStart ? g_tray : HWND_TOPMOST, g_menuX, y, g_menuW, g_menuH,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
 static double g_dragPos = 0;
 static unsigned g_popupTick = 0;
 
@@ -2641,21 +3014,24 @@ static PopupLayout ComputePopupLayout(int nItems) {
     PopupLayout P;
     P.W = g_set.popupWidth * s;
     const float pad = 14 * s;
-    const float cov = g_set.popupCover * s;
-    P.cover = G::RectF(pad, pad, cov, cov);
-
-    const float tx = pad + cov + 12 * s, tw = max(40 * s, P.W - tx - pad);
     const float th = 22 * s * g_set.popupTitleSize / 15.0f;
     const float ah = 18 * s * g_set.popupArtistSize / 12.0f;
     const float ph = 18 * s * g_set.popupAppSize / 11.0f;
     const float block = th + 1 * s + ah + 2 * s + ph;
-    const float ty = pad + max(0.0f, (cov - block) / 2);
+
+    // Header: the cover sits flush in the top left corner (inside the 1px border) and the text highlight
+    // reaches the right border; both end on the same line.
+    const float headerH = floorf(max(g_set.popupCover * s + pad, block + 8 * s) + 8 * s);
+    P.cover = G::RectF(1, 1, headerH - 1, headerH - 1);
+    P.textArea = G::RectF(headerH, 1, max(0.0f, P.W - 1 - headerH), headerH - 1);
+
+    const float tx = headerH + 6 * s, tw = max(40 * s, P.W - tx - pad);
+    const float ty = (headerH - block) / 2;
     P.title = G::RectF(tx, ty, tw, th);
     P.artist = G::RectF(tx, ty + th + 1 * s, tw, ah);
     P.appName = G::RectF(tx, ty + th + 1 * s + ah + 2 * s, tw, ph);
-    P.textArea = G::RectF(tx, ty, tw, block);
 
-    const float py = pad + max(cov, block) + 8 * s;
+    const float py = headerH + 8 * s;
     const float tmw = 38 * s * max(1.0f, g_set.popupTimeSize / 11.0f);
     const float rowH = max(20 * s, g_set.popupTimeSize * 1.8f * s);
     P.timeL = G::RectF(pad, py, tmw, rowH);
@@ -2665,11 +3041,12 @@ static PopupLayout ComputePopupLayout(int nItems) {
     const float by = py + rowH + 6 * s;
     const float bs = 36 * s;
     // shuffle | prev play next | repeat, volume at the far right
-    const float controlsX = (P.W - 3 * bs) / 2 + g_set.popupControlsX * s;
+    const float volX = P.W - pad - bs;
+    const float controlsX = min((P.W - 3 * bs) / 2, volX - 4 * bs) + g_set.popupControlsX * s;
     for (int i = 0; i < 3; i++) P.btn[i] = G::RectF(controlsX + i * bs, by, bs, bs);
-    P.shuffleBtn = G::RectF(controlsX - 32 * s, by, 32 * s, bs);
-    P.repeatBtn = G::RectF(controlsX + 3 * bs, by, 32 * s, bs);
-    P.volIcon = G::RectF(P.W - pad - 30 * s, by, 30 * s, bs);
+    P.shuffleBtn = G::RectF(controlsX - bs, by, bs, bs);
+    P.repeatBtn = G::RectF(controlsX + 3 * bs, by, bs, bs);
+    P.volIcon = G::RectF(volX, by, bs, bs);
 
     P.sepY = by + bs + 8 * s;
     P.itemsTop = P.sepY + 4 * s;
@@ -2697,10 +3074,13 @@ static double SliderFrac(const G::RectF& r, int px) {
     return t < 0 ? 0 : (t > 1 ? 1 : t);
 }
 
+static G::RectF VolPanelRect(const PopupLayout& P);
+
 static int PopupHit(int px, int py) {
     if (!g_popup) return -1;
     PopupLayout P = ComputePopupLayout((int)g_items.size());
     float fx = (float)px, fy = (float)py;
+    if (VolInPopup() && g_volPopupOpen && VolPanelRect(P).Contains(fx, fy)) return A_VOLPANEL;  // it covers what is below
     for (int i = 0; i < 3; i++)
         if (P.btn[i].Contains(fx, fy)) return A_BTN0 + i;
     if (P.track.Contains(fx, fy)) return A_PROG;
@@ -2783,32 +3163,64 @@ static void PlacePopup(int pw, int ph, int& x, int& y) {
 
 // ---- drawing
 
-static void DrawSlider(G::Graphics& g, const G::RectF& r, double frac, bool filled, bool thumb, bool active,
-                       const G::Color& cTrack, const G::Color& accent, const G::Color& thumbC) {
+// Two-color fill with a soft join around position p (0..1 along the brush), width set by the strength.
+static void SetSliderBlend(G::LinearGradientBrush& br, float p, const G::Color& filled, const G::Color& rest) {
+    const float half = min(g_set.sliderFade / 200.0f, max(0.0f, min(p, 1.0f - p)));
+    const float a = min(max(p - half, 0.0005f), 0.999f);
+    const float b = min(max(p + half, a + 0.0005f), 0.9995f);
+    const G::Color colors[4] = {filled, filled, rest, rest};
+    const G::REAL stops[4] = {0.0f, a, b, 1.0f};
+    br.SetInterpolationColors(colors, stops, 4);
+}
+
+// Color of the remaining part: 0 = the accent itself, 100 = almost black.
+static G::Color SliderRestColor(BYTE r, BYTE g, BYTE b) {
+    const int keep = 100 - g_set.sliderShade * 92 / 100;
+    return G::Color(255, (BYTE)(r * keep / 100), (BYTE)(g * keep / 100), (BYTE)(b * keep / 100));
+}
+
+// Thumb of both sliders: a neutral color halfway between the filled and the remaining part.
+// grow: 0 = hidden, 1 = full size (linear animation progress, eased here)
+static void DrawThumb(G::Graphics& g, float x, float y, const G::Color& filled, const G::Color& rest, float grow) {
+    const float k = Smooth(grow);
+    const float radius = g_set.thumbSize * 0.12f * (float)g_scale * k;
+    if (radius < 0.3f) return;
+    G::SolidBrush br(G::Color((BYTE)(255 * k), (BYTE)((filled.GetR() + rest.GetR()) / 2),
+                              (BYTE)((filled.GetG() + rest.GetG()) / 2), (BYTE)((filled.GetB() + rest.GetB()) / 2)));
+    g.FillEllipse(&br, x - radius, y - radius, radius * 2, radius * 2);
+}
+
+static bool SliderThumbVisible(bool hovered) {
+    return g_set.sliderThumb == 1 || (g_set.sliderThumb == 0 && hovered);
+}
+
+static void DrawSlider(G::Graphics& g, const G::RectF& r, double frac, bool filled, float thumbGrow,
+                       const G::Color& rest, const G::Color& accent) {
     float s = (float)g_scale;
     float x0, x1;
     SliderSpan(r, x0, x1);
     float cy = r.Y + r.Height / 2, th = g_set.popupSliderH * s;
     frac = frac < 0 ? 0 : (frac > 1 ? 1 : frac);
+    float fx = x0 + (x1 - x0) * (float)frac;
 
-    G::SolidBrush tb(cTrack);
     G::GraphicsPath tp;
     AddRoundRect(tp, G::RectF(x0, cy - th / 2, x1 - x0, th), th / 2);
-    g.FillPath(&tb, &tp);
-    if (!filled) return;
-
-    float fx = x0 + (x1 - x0) * (float)frac;
-    if (fx - x0 > 0.5f) {
-        G::SolidBrush ab(accent);
-        G::GraphicsPath fp;
-        AddRoundRect(fp, G::RectF(x0, cy - th / 2, max(th, fx - x0), th), th / 2);
-        g.FillPath(&ab, &fp);
+    if (filled && g_set.sliderFade > 0) {
+        const float gx0 = x0 - 1, gx1 = x1 + 1;
+        G::LinearGradientBrush br(G::PointF(gx0, 0), G::PointF(gx1, 0), accent, rest);
+        SetSliderBlend(br, (fx - gx0) / (gx1 - gx0), accent, rest);
+        g.FillPath(&br, &tp);
+    } else {
+        G::SolidBrush tb(rest);
+        g.FillPath(&tb, &tp);
+        if (filled && fx - x0 > 0.5f) {
+            G::SolidBrush ab(accent);
+            G::GraphicsPath fp;
+            AddRoundRect(fp, G::RectF(x0, cy - th / 2, max(th, fx - x0), th), th / 2);
+            g.FillPath(&ab, &fp);
+        }
     }
-    if (thumb) {
-        float tr = (active ? 7.0f : 5.0f) * s;
-        G::SolidBrush thb(thumbC);
-        g.FillEllipse(&thb, fx - tr, cy - tr, tr * 2, tr * 2);
-    }
+    if (filled) DrawThumb(g, fx, cy, accent, rest, thumbGrow);
 }
 
 static double VolumeVerticalFrac(const G::RectF& r, int py) {
@@ -2871,6 +3283,122 @@ static const wchar_t* VolumeGlyph(bool ok, bool muted, float v) {
     return L"\uE995";
 }
 
+static void VolWndSize(int mode, int& w, int& h) {
+    float s = (float)g_scale;
+    const float k = max(0.7f, g_set.popupVolSize / 12.0f);  // grows with the percent text size
+    if (mode == 2) {  // narrow vertical slider
+        w = (int)ceilf(32 * s * k);
+        h = (int)ceilf(98 * s);
+    } else {  // hover toast with the percent
+        w = (int)ceilf(46 * s * k);
+        h = (int)ceilf(26 * s * k);
+    }
+}
+
+static G::RectF VolTrackRect(int w, int h) {
+    float s = (float)g_scale;
+    float top = 12 * s + g_set.popupVolSize * 0.875f * s;  // under the percent text
+    return G::RectF(w / 2.0f - 9 * s, top, 18 * s, h - top - 6 * s);
+}
+
+// Panel rectangle in menu coordinates: its bottom edge is the top edge of the speaker highlight
+static G::RectF VolPanelRect(const PopupLayout& P) {
+    int w, h;
+    VolWndSize(2, w, h);
+    const float bottom = (float)std::lround(P.volIcon.Y);
+    const float height = min((float)h, bottom - 1);
+    const float x = (float)std::lround(P.volIcon.X + P.volIcon.Width / 2 - w / 2.0f);
+    return G::RectF(min(x, P.W - w - 1), bottom - height, (float)w, height);
+}
+
+// toast = only the percent; otherwise the vertical slider (drawn over the menu, so it is opaque)
+static void DrawVolContent(G::Graphics& g, int w, int h, bool toast, bool solid) {
+
+    const float s = (float)g_scale;
+    const bool light = g_popupLight;
+    const BYTE fg = light ? 0 : 255;
+    const G::Color cBg = light ? G::Color(255, 243, 243, 243) : G::Color(255, 43, 43, 43);
+    const G::Color cBorder = light ? G::Color(255, 204, 204, 204) : G::Color(255, 76, 76, 76);
+    BYTE aR = fg, aG = fg, aB = fg;
+    if (g_set.popupTextTheme) {
+        PopupAccent(aR, aG, aB, light);
+    }
+    const G::Color accent(255, aR, aG, aB);  // same as an active button
+    const G::Color cRest = SliderRestColor(aR, aG, aB);
+    const G::Color cPct(165, aR, aG, aB);
+
+    if (solid) {
+        G::SolidBrush bg(cBg);
+        g.FillRectangle(&bg, 0.0f, 0.0f, (G::REAL)w, (G::REAL)h);
+    }
+    G::Pen border(cBorder, 1.0f);
+    g.DrawRectangle(&border, 0.5f, 0.5f, (G::REAL)w - 1, (G::REAL)h - 1);
+
+    wchar_t pct[16];
+    int percent = (int)std::lround((g_card.muted ? 0.0f : g_card.vol) * 100.0f);
+    _snwprintf(pct, 16, L"%d%%", percent);
+    pct[15] = 0;
+
+    G::StringFormat sfCenter;
+    sfCenter.SetAlignment(G::StringAlignmentCenter);
+    sfCenter.SetLineAlignment(G::StringAlignmentCenter);
+    sfCenter.SetFormatFlags(G::StringFormatFlagsNoWrap);
+    G::SolidBrush bPct(cPct);
+
+    if (toast) {
+        G::Font f(L"Segoe UI Semibold", g_set.popupVolSize * s, G::FontStyleRegular, G::UnitPixel);
+        g.DrawString(pct, -1, &f, G::RectF(0, 0, (G::REAL)w, (G::REAL)h), &sfCenter, &bPct);
+        return;
+    }
+
+    G::Font f(L"Segoe UI Semibold", g_set.popupVolSize * 0.875f * s, G::FontStyleRegular, G::UnitPixel);
+    g.DrawString(pct, -1, &f, G::RectF(0, 3 * s, (G::REAL)w, 16 * s * max(1.0f, g_set.popupVolSize / 12.0f)), &sfCenter, &bPct);
+
+    G::RectF tr = VolTrackRect(w, h);
+    float cx = w / 2.0f;
+    float top = tr.Y + 7 * s, bottom = tr.Y + tr.Height - 7 * s;
+    float value = g_card.muted ? 0.0f : g_card.vol;
+    float fy = bottom - (bottom - top) * value;
+    if (g_set.sliderFade > 0) {
+        const float gy0 = bottom + 3 * s, gy1 = top - 3 * s;  // runs upwards, past the round caps
+        G::LinearGradientBrush br(G::PointF(0, gy0), G::PointF(0, gy1), accent, cRest);
+        SetSliderBlend(br, (gy0 - fy) / (gy0 - gy1), accent, cRest);
+        G::Pen blended(&br, 3.5f * s);
+        blended.SetStartCap(G::LineCapRound);
+        blended.SetEndCap(G::LineCapRound);
+        g.DrawLine(&blended, cx, bottom, cx, top);
+    } else {
+        G::Pen rail(cRest, 3.5f * s);
+        rail.SetStartCap(G::LineCapRound);
+        rail.SetEndCap(G::LineCapRound);
+        g.DrawLine(&rail, cx, top, cx, bottom);
+        G::Pen active(accent, 3.5f * s);
+        active.SetStartCap(G::LineCapRound);
+        active.SetEndCap(G::LineCapRound);
+        g.DrawLine(&active, cx, bottom, cx, fy);
+    }
+    DrawThumb(g, cx, fy, accent, cRest, g_thumbVol);
+}
+
+static void DrawVol(G::Graphics& g, int w, int h) {
+    g.Clear(G::Color(0, 0, 0, 0));
+    g.SetSmoothingMode(G::SmoothingModeAntiAlias);
+    g.SetTextRenderingHint(G::TextRenderingHintAntiAlias);
+    g.SetPixelOffsetMode(G::PixelOffsetModeHalf);
+    DrawVolContent(g, w, h, g_volMode == 1, !g_volAcr);  // with acrylic the system draws the material
+}
+
+static void DrawVolPanel(G::Graphics& g, const PopupLayout& P) {
+    if (!VolInPopup() || !g_volPopupOpen || !g_card.volOk) return;
+    const G::RectF r = VolPanelRect(P);
+    const float left = AnimLeft(g_volAnimStart, VolAnimMs());
+    G::GraphicsState st = g.Save();
+    g.SetClip(r);  // nothing is ever drawn below the top edge of the speaker highlight
+    g.TranslateTransform(r.X, r.Y + (float)std::lround(r.Height * left));
+    DrawVolContent(g, (int)r.Width, (int)r.Height, false, true);
+    g.Restore(st);
+}
+
 static void DrawPopup(G::Graphics& g, int w, int h) {
     g.Clear(G::Color(0, 0, 0, 0));
     g.SetSmoothingMode(G::SmoothingModeAntiAlias);
@@ -2904,6 +3432,10 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
         G::SolidBrush bg(cBg);
         g.FillRectangle(&bg, 0.0f, 0.0f, (G::REAL)w, (G::REAL)h);
     }
+    if (g_popupBgDirty || g_popupBgLight != light ||
+        (g_popupBg && ((int)g_popupBg->GetWidth() != w || (int)g_popupBg->GetHeight() != h)))
+        BuildPopupBackground(w, h, light);
+    if (g_set.popupBgMode != 0) DrawFadedBg(g, g_fadePopup, g_popupBg.get(), w, h);
     G::Pen border(cBorder, 1.0f);
     g.DrawRectangle(&border, 0.5f, 0.5f, (G::REAL)w - 1, (G::REAL)h - 1);
 
@@ -2935,7 +3467,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
     // ---------------- player card
     {
         G::GraphicsPath cp;
-        AddRoundRect(cp, P.cover, 3 * s);
+        cp.AddRectangle(P.cover);
         if (g_has && g_cover) {
             G::GraphicsState st = g.Save();
             g.SetClip(&cp);
@@ -2952,9 +3484,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
                                          : std::wstring(Tr(L"Nothing playing", L"Ничего не играет"));
         // hovering the text shows that a click jumps to the source app
         if (g_popupHover == A_TEXT) {
-            G::RectF textHov = P.textArea;
-            textHov.Inflate(6 * s, 4 * s);
-            g.FillRectangle(&bHover, textHov);
+            g.FillRectangle(&bHover, P.textArea);
         }
         g.DrawString(title.c_str(), -1, &fTitle, P.title, &sfTrim, &bAccent);
         if (g_has && !g_artist.empty()) g.DrawString(g_artist.c_str(), -1, &fArtist, P.artist, &sfTrim, &bAccentDim);
@@ -2970,10 +3500,10 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
         double shown = (g_drag == 1) ? g_dragPos : g_card.pos;
         std::wstring tl = hasDur ? FmtTime(shown) : L"-:--";
         std::wstring tr = hasDur ? FmtTime(g_card.dur) : L"-:--";
-        g.DrawString(tl.c_str(), -1, &fTime, P.timeL, &sfTrim, &bAccentDim);
-        g.DrawString(tr.c_str(), -1, &fTime, P.timeR, &sfRight, &bAccentDim);
-        DrawSlider(g, P.track, hasDur ? shown / g_card.dur : 0, hasDur, hasDur && g_card.canSeek,
-                   g_popupHover == A_PROG || g_drag == 1, cTrack, accent, cText);
+        g.DrawString(tl.c_str(), -1, &fTime, P.timeL, &sfRight, &bAccentDim);
+        g.DrawString(tr.c_str(), -1, &fTime, P.timeR, &sfTrim, &bAccentDim);
+        DrawSlider(g, P.track, hasDur ? shown / g_card.dur : 0, hasDur,
+                   g_thumbProg, SliderRestColor(aR, aG, aB), accent);
 
         // ---- transport row with the native Windows glyph font (Segoe MDL2 Assets); every icon uses the common color
         const float ic = g_set.popupIconScale / 100.0f;
@@ -3010,7 +3540,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
 
         // speaker: muted/0% -> color of inactive buttons (time), active -> common theme color
         {
-            if (g_popupHover == A_VOLICON && g_card.volOk) g.FillRectangle(&bHover, P.volIcon);
+            if ((g_popupHover == A_VOLICON || g_volPopupOpen) && g_card.volOk) g.FillRectangle(&bHover, P.volIcon);
             const bool isMuted = g_card.muted || g_card.vol <= 0.001f;
             G::Color volC = !g_card.volOk ? G::Color(90, aR, aG, aB)
                                           : (isMuted ? inactiveBtnC : G::Color(255, aR, aG, aB));
@@ -3082,94 +3612,15 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
             }
         }
     }
+
+    DrawVolPanel(g, P);  // last: on top of everything
 }
 
 // ---- volume window: its own top-level acrylic window above the speaker icon
 static int g_volX = 0, g_volY = 0, g_volW = 0, g_volH = 0;
 static bool g_volForce = false;
+static bool g_volHover = false;  // the pointer is over the acrylic volume window
 static DWORD g_outsideSince = 0;  // when the cursor left the menu (auto-hide)
-
-static void VolWndSize(int mode, int& w, int& h) {
-    float s = (float)g_scale;
-    const float k = max(0.7f, g_set.popupVolSize / 12.0f);  // grows with the percent text size
-    if (mode == 2) {  // narrow vertical slider
-        w = (int)ceilf(32 * s * k);
-        h = (int)ceilf(98 * s);
-    } else {  // hover toast with the percent
-        w = (int)ceilf(46 * s * k);
-        h = (int)ceilf(26 * s * k);
-    }
-}
-
-static G::RectF VolTrackRect(int w, int h) {
-    float s = (float)g_scale;
-    float top = 12 * s + g_set.popupVolSize * 0.875f * s;  // under the percent text
-    return G::RectF(w / 2.0f - 9 * s, top, 18 * s, h - top - 6 * s);
-}
-
-static void DrawVol(G::Graphics& g, int w, int h) {
-    g.Clear(G::Color(0, 0, 0, 0));
-    g.SetSmoothingMode(G::SmoothingModeAntiAlias);
-    g.SetTextRenderingHint(G::TextRenderingHintAntiAlias);
-    g.SetPixelOffsetMode(G::PixelOffsetModeHalf);
-
-    const float s = (float)g_scale;
-    const bool light = g_popupLight;
-    const BYTE fg = light ? 0 : 255;
-    const G::Color cBg = light ? G::Color(255, 243, 243, 243) : G::Color(255, 43, 43, 43);
-    const G::Color cBorder = light ? G::Color(255, 204, 204, 204) : G::Color(255, 76, 76, 76);
-    const G::Color cText(255, fg, fg, fg);
-    const G::Color cTrack(light ? 75 : 100, fg, fg, fg);
-    BYTE aR = fg, aG = fg, aB = fg;
-    if (g_set.popupTextTheme) {
-        PopupAccent(aR, aG, aB, light);
-    }
-    const G::Color accent(255, aR, aG, aB);
-    const G::Color cPct(165, aR, aG, aB);
-
-    if (!g_volAcr) {  // with acrylic the system draws the material
-        G::SolidBrush bg(cBg);
-        g.FillRectangle(&bg, 0.0f, 0.0f, (G::REAL)w, (G::REAL)h);
-    }
-    G::Pen border(cBorder, 1.0f);
-    g.DrawRectangle(&border, 0.5f, 0.5f, (G::REAL)w - 1, (G::REAL)h - 1);
-
-    wchar_t pct[16];
-    int percent = (int)std::lround((g_card.muted ? 0.0f : g_card.vol) * 100.0f);
-    _snwprintf(pct, 16, L"%d%%", percent);
-    pct[15] = 0;
-
-    G::StringFormat sfCenter;
-    sfCenter.SetAlignment(G::StringAlignmentCenter);
-    sfCenter.SetLineAlignment(G::StringAlignmentCenter);
-    sfCenter.SetFormatFlags(G::StringFormatFlagsNoWrap);
-    G::SolidBrush bText(cText), bPct(cPct);
-
-    if (g_volMode == 1) {
-        G::Font f(L"Segoe UI Semibold", g_set.popupVolSize * s, G::FontStyleRegular, G::UnitPixel);
-        g.DrawString(pct, -1, &f, G::RectF(0, 0, (G::REAL)w, (G::REAL)h), &sfCenter, &bPct);
-        return;
-    }
-
-    G::Font f(L"Segoe UI Semibold", g_set.popupVolSize * 0.875f * s, G::FontStyleRegular, G::UnitPixel);
-    g.DrawString(pct, -1, &f, G::RectF(0, 3 * s, (G::REAL)w, 16 * s * max(1.0f, g_set.popupVolSize / 12.0f)), &sfCenter, &bPct);
-
-    G::RectF tr = VolTrackRect(w, h);
-    float cx = w / 2.0f;
-    float top = tr.Y + 7 * s, bottom = tr.Y + tr.Height - 7 * s;
-    float value = g_card.muted ? 0.0f : g_card.vol;
-    float fy = bottom - (bottom - top) * value;
-    G::Pen rail(cTrack, 3.5f * s);
-    rail.SetStartCap(G::LineCapRound);
-    rail.SetEndCap(G::LineCapRound);
-    g.DrawLine(&rail, cx, top, cx, bottom);
-    G::Pen active(accent, 3.5f * s);
-    active.SetStartCap(G::LineCapRound);
-    active.SetEndCap(G::LineCapRound);
-    g.DrawLine(&active, cx, bottom, cx, fy);
-    float tR = (g_drag == 3 ? 5.5f : 4.5f) * s;
-    g.FillEllipse(&bText, cx - tR, fy - tR, tR * 2, tR * 2);
-}
 
 static void PaintVolWnd() {
     if (!g_volWnd || g_volMode == 0) return;
@@ -3185,7 +3636,7 @@ static void PaintVolWnd() {
 static void SyncVolWnd() {
     int want = 0;
     if (g_popup && g_card.volOk) {
-        if (g_volPopupOpen) want = 2;
+        if (g_volPopupOpen) want = VolInPopup() ? 0 : 2;
         else if (g_popupHover == A_VOLICON && g_volWheelUntil != 0 &&
                  (int)(g_volWheelUntil - GetTickCount()) > 0)
             want = 1;
@@ -3195,6 +3646,7 @@ static void SyncVolWnd() {
         if (g_volWnd && g_volMode != 0) {
             ShowWindow(g_volWnd, SW_HIDE);
             g_volMode = 0;
+            g_volHover = false;
         }
         return;
     }
@@ -3202,11 +3654,11 @@ static void SyncVolWnd() {
     int w, h;
     VolWndSize(want, w, h);
     PopupLayout P = ComputePopupLayout((int)g_items.size());
-    RECT pr;
-    GetWindowRect(g_popup, &pr);
     float s = (float)g_scale;
-    int x = pr.left + (int)(P.volIcon.X + P.volIcon.Width / 2) - w / 2;
-    int y = pr.top + (int)P.volIcon.Y - h - (int)((want == 2 ? 6 : 3) * s);
+    // final menu position, not the current one: the menu itself may still be moving
+    int x = g_menuX + (int)std::lround(P.volIcon.X + P.volIcon.Width / 2) - w / 2;
+    // the slider sits right on the speaker highlight, the percent toast keeps a small gap
+    int y = g_menuY + (int)std::lround(P.volIcon.Y) - h - (want == 2 ? 0 : (int)(3 * s));
 
     bool moved = g_volForce || want != g_volMode || x != g_volX || y != g_volY || w != g_volW || h != g_volH;
     if (!g_volWnd) {
@@ -3243,7 +3695,12 @@ static void ResizePopup() {
     int pw = (int)ceilf(P.W), ph = (int)ceilf(P.H);
     int x, y;
     PlacePopup(pw, ph, x, y);
-    SetWindowPos(g_popup, HWND_TOPMOST, x, y, pw, ph, SWP_NOACTIVATE);
+    g_menuSlide = g_menuSlide < 0 ? -ph : ph;
+    g_menuX = x;
+    g_menuY = y;
+    g_menuW = pw;
+    g_menuH = ph;
+    ApplyMenuPos();
     g_volForce = true;  // keep the volume window above the popup
 }
 
@@ -3251,6 +3708,7 @@ static void ClosePopup() {
     HWND vw = g_volWnd;
     g_volWnd = nullptr;
     g_volMode = 0;
+    g_volHover = false;
     g_volPopupOpen = false;
     if (vw) DestroyWindow(vw);
     HWND p = g_popup;
@@ -3283,8 +3741,16 @@ static void ApplyMediaState() {
 
     const bool appChanged = st->appId != g_curAppId;
     if (st->cover != g_cover) {
+        if (BgFadeMs() > 0 && g_hwnd) {
+            HoldBackground(g_fadeMini, g_bg);
+            if (!g_popup) g_popupBg.reset();  // a closed menu has nothing on screen to fade from
+            HoldBackground(g_fadePopup, g_popupBg);
+            g_bgFadeStart = GetTickCount();
+            SetTimer(g_hwnd, TIMER_BGFADE, 15, nullptr);
+        }
         g_cover = std::move(st->cover);
         g_bgDirty = true;
+        g_popupBgDirty = true;
     }
     g_hasAccent = st->hasAccent;
     g_accR = st->accR;
@@ -3329,13 +3795,17 @@ static void UpdateDrag(int px) {
     if (g_drag == 1) {
         PopupLayout P = ComputePopupLayout((int)g_items.size());
         g_dragPos = SliderFrac(P.track, px) * g_card.dur;
-    } else if (g_drag == 3 && g_volWnd) {  // vertical slider in its own window
+    } else if (g_drag == 3 && !VolInPopup() && g_volWnd) {  // slider in its own window
         POINT pt;
         GetCursorPos(&pt);
         ScreenToClient(g_volWnd, &pt);
-        RECT rc;
-        GetClientRect(g_volWnd, &rc);
-        SetAppVolume((float)VolumeVerticalFrac(VolTrackRect(rc.right, rc.bottom), pt.y));
+        SetAppVolume((float)VolumeVerticalFrac(VolTrackRect(g_volW, g_volH), pt.y));
+    } else if (g_drag == 3 && VolInPopup()) {  // slider inside the menu
+        POINT pt;
+        GetCursorPos(&pt);
+        ScreenToClient(g_popup, &pt);
+        const G::RectF r = VolPanelRect(ComputePopupLayout((int)g_items.size()));
+        SetAppVolume((float)VolumeVerticalFrac(VolTrackRect((int)r.Width, (int)r.Height), pt.y - (int)r.Y));
     }
 }
 
@@ -3351,6 +3821,38 @@ static void EndDrag() {
     if (g_drag == 1) SeekTo(g_dragPos);
     g_drag = 0;
     PaintPopup();
+}
+
+static bool StepThumb(float& v, bool show, float step) {
+    const float target = show ? 1.0f : 0.0f;
+    if (v == target) return false;
+    v = show ? min(1.0f, v + step) : max(0.0f, v - step);
+    return true;
+}
+
+static void StepFx() {
+    const DWORD now = GetTickCount();
+    const int thumbMs = ThumbAnimMs();
+    const float step = thumbMs > 0 ? (now - g_fxLast) / (float)thumbMs : 1.0f;
+    g_fxLast = now;
+
+    if (g_menuAnimStart) {
+        ApplyMenuPos();
+        if (!g_menuAnimStart) {  // finished
+            g_volForce = true;
+            PaintPopup();
+        }
+    }
+
+    const bool canSeek = g_has && g_card.dur > 0 && g_card.canSeek;
+    const bool prog = StepThumb(g_thumbProg,
+                                g_has && g_card.dur > 0 &&
+                                    SliderThumbVisible(canSeek && (g_popupHover == A_PROG || g_drag == 1)),
+                                step);
+    const bool vol = StepThumb(
+        g_thumbVol, g_volPopupOpen && SliderThumbVisible(g_popupHover == A_VOLPANEL || g_volHover || g_drag == 3), step);
+
+    if (prog || vol || g_volAnimStart) PaintPopup();
 }
 
 static LRESULT CALLBACK VolProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -3382,11 +3884,20 @@ static LRESULT CALLBACK VolProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 PaintPopup();
             }
             return 0;
-        case WM_MOUSEMOVE:
-            if (g_drag == 3) {
-                UpdateDrag(0);
-                PaintPopup();
+        case WM_MOUSEMOVE: {
+            const bool entered = !g_volHover;
+            if (entered) {
+                g_volHover = true;
+                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+                TrackMouseEvent(&tme);
             }
+            if (g_drag == 3) UpdateDrag(0);
+            if (entered || g_drag == 3) PaintPopup();
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            g_volHover = false;
+            PaintVolWnd();
             return 0;
         case WM_LBUTTONUP:
             if (g_drag == 3) EndDrag();
@@ -3427,7 +3938,7 @@ static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     SeekTo(np < 0 ? 0 : (np > g_card.dur ? g_card.dur : np));
                     PaintPopup();
                 }
-            } else if (g_card.volOk && hit == A_VOLICON) {
+            } else if (g_card.volOk && (hit == A_VOLICON || hit == A_VOLPANEL)) {
                 SetAppVolume(g_card.vol + steps * 0.05f);  // 5% per notch
                 if (!g_volPopupOpen) g_volWheelUntil = GetTickCount() + 1000;
                 PaintPopup();
@@ -3476,6 +3987,10 @@ static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 g_drag = 1;
                 UpdateDrag(px);
                 PaintPopup();
+            } else if (hit == A_VOLPANEL && g_card.volOk) {
+                g_drag = 3;
+                UpdateDrag(px);
+                PaintPopup();
             }
             return 0;
         }
@@ -3487,13 +4002,15 @@ static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             int hit = PopupHit((short)LOWORD(lp), (short)HIWORD(lp));
             bool wasVol = g_volPopupOpen;
-            if (hit != A_VOLICON) g_volPopupOpen = false;  // a click anywhere else closes the volume slider
+            if (hit != A_VOLICON && hit != A_VOLPANEL) g_volPopupOpen = false;  // a click anywhere else closes the volume slider
             if (hit >= 0 && hit < A_BTN0) {
                 SelectSource(hit);
             } else if (hit >= A_BTN0 && hit < A_BTN0 + 3) {
                 DoButton(hit - A_BTN0);
             } else if (hit == A_VOLICON) {
                 g_volPopupOpen = !wasVol && g_card.volOk;
+                g_volAnimStart = g_volPopupOpen && VolInPopup() ? GetTickCount() : 0;
+                g_thumbVol = 0;
             } else if (hit == A_REPEAT) {
                 CycleRepeatMode();
             } else if (hit == A_SHUFFLE) {
@@ -3519,6 +4036,10 @@ static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
 
         case WM_TIMER:
+            if (wp == TIMER_FX) {
+                StepFx();
+                return 0;
+            }
             if (wp == TIMER_POPUP) {
                 bool lbtn = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
                 if (g_drag) {  // the cursor may be outside the popup while dragging
@@ -3538,8 +4059,7 @@ static LRESULT CALLBACK PopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 bool down = lbtn || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) || (GetAsyncKeyState(VK_MBUTTON) & 0x8000);
                 POINT pt;
                 GetCursorPos(&pt);
-                RECT rc;
-                GetWindowRect(hwnd, &rc);
+                RECT rc{g_menuX, g_menuY, g_menuX + g_menuW, g_menuY + g_menuH};  // final rect, not the sliding one
                 RECT vrc{0, 0, 0, 0};
                 bool inVol = g_volWnd && g_volMode && GetWindowRect(g_volWnd, &vrc) && PtInRect(&vrc, pt);
                 if ((down && !PtInRect(&rc, pt) && !inVol) || (GetAsyncKeyState(VK_ESCAPE) & 0x8000)) {
@@ -3600,7 +4120,19 @@ static void OpenPopup() {
     int x, y;
     PlacePopup(pw, ph, x, y);
 
-    g_popup = CreateAcrylicWindow(L"WhTaskbarMiniPlayerPopup", x, y, pw, ph, g_popupAcr, g_popupLight);
+    RECT trayRc;
+    GetWindowRect(g_tray, &trayRc);
+    g_menuX = x;
+    g_menuY = y;
+    g_menuW = pw;
+    g_menuH = ph;
+    g_menuSlide = y < trayRc.top ? ph : -ph;  // bottom taskbar: from below, top taskbar: from above
+    g_thumbProg = g_thumbVol = 0;
+    g_volAnimStart = 0;
+    const bool anim = MenuAnimMs() > 0;
+    const int startY = anim ? y + g_menuSlide : y;
+
+    g_popup = CreateAcrylicWindow(L"WhTaskbarMiniPlayerPopup", x, startY, pw, ph, g_popupAcr, g_popupLight);
     if (!g_popup) {
         ReleaseVolCtls();
         return;
@@ -3608,8 +4140,12 @@ static void OpenPopup() {
     g_popupHover = -1;
     SendCommand(Cmd::MenuOpen);
     PaintPopup();
-    ShowWindow(g_popup, SW_SHOWNOACTIVATE);
+    g_menuAnimStart = anim ? GetTickCount() : 0;
+    ApplyMenuPos();  // shows the window
+    PaintPopup();
+    g_fxLast = GetTickCount();
     SetTimer(g_popup, TIMER_POPUP, 33, nullptr);
+    SetTimer(g_popup, TIMER_FX, 10, nullptr);
 }
 
 // ================================================================ player window
@@ -3668,7 +4204,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_APP_SETTINGS:
             LoadSettings();  // on the UI thread: no races with drawing
+            ResetBgFade();
             g_bgDirty = true;
+            g_popupBgDirty = true;
             if (g_popup) ClosePopup();  // size, colors and acrylic of the menu are applied on the next open
             UpdateAnimation();
             ApplyVisibility();
@@ -3679,6 +4217,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == TIMER_LAYOUT) {
                 SyncAutoHideTimer();
                 Reposition(false);
+            } else if (wp == TIMER_BGFADE) {
+                if (GetTickCount() - g_bgFadeStart >= (DWORD)BgFadeMs()) {  // last frame: the new picture
+                    ResetBgFade();
+                    KillTimer(hwnd, TIMER_BGFADE);
+                }
+                Render();
+                if (g_popup) PaintPopup();
             } else if (wp == TIMER_ANIM) {
                 if (StepEq()) {
                     Render();
@@ -3822,6 +4367,8 @@ static DWORD WINAPI ThreadProc(LPVOID) {
         // every GDI+ object has to be gone before the shutdown
         g_cover.reset();
         g_bg.reset();
+        g_popupBg.reset();
+        ResetBgFade();
         g_items.clear();
         G::GdiplusShutdown(gdiToken);
     }
