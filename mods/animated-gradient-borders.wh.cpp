@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.22
+// @version         2.23
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -108,76 +108,111 @@
   $name:de-DE: Festliches Thema
   $name:it-IT: Tema festivo
   $name:es-ES: Tema festivo
-  $description: Adds seasonal decorations along the border of the active window, such as lights, snowflakes, sparkles, hearts or eggs, and can use matching colors. Automatic picks the theme from today's date and shows nothing outside the seasons.
-  $description:pt-PT: Adiciona decorações de época ao longo do contorno da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores a condizer. O automático escolhe o tema pela data de hoje e não mostra nada fora das épocas.
-  $description:pt-BR: Adiciona decorações de época ao longo da borda da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores combinando. O automático escolhe o tema pela data de hoje e não mostra nada fora das épocas.
+  $description: Adds seasonal decorations along the border of the active window, such as lights, snowflakes, sparkles, hearts or eggs, and can use matching colors. Automatic picks the holiday theme from today's date and shows nothing outside the holidays; the other automatic choice falls back to the current season (northern hemisphere).
+  $description:pt-PT: Adiciona decorações de época ao longo do contorno da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores a condizer. O automático escolhe o tema da festa pela data de hoje e não mostra nada fora das festas; a outra opção automática passa à estação do ano atual (hemisfério norte).
+  $description:pt-BR: Adiciona decorações de época ao longo da borda da janela ativa, como luzes, flocos de neve, brilhos, corações ou ovos, e pode usar cores combinando. O automático escolhe o tema da festa pela data de hoje e não mostra nada fora das festas; a outra opção automática passa à estação do ano atual (hemisfério norte).
   $description:fr-FR: Ajoute des décorations de saison le long de la bordure de la fenêtre active (lumières, flocons, étincelles, cœurs ou œufs) et peut utiliser les couleurs assorties. Automatique choisit le thème selon la date du jour et n'affiche rien hors des périodes.
   $description:de-DE: Fügt entlang des Rahmens des aktiven Fensters saisonale Dekoration hinzu, etwa Lichter, Schneeflocken, Funken, Herzen oder Eier, und kann passende Farben nutzen. Automatisch wählt das Thema nach dem heutigen Datum und zeigt außerhalb der Zeiträume nichts an.
   $description:it-IT: Aggiunge decorazioni stagionali lungo il bordo della finestra attiva, come luci, fiocchi di neve, scintille, cuori o uova, e può usare colori abbinati. Automatico sceglie il tema in base alla data di oggi e non mostra nulla fuori stagione.
   $description:es-ES: Añade decoraciones de temporada a lo largo del borde de la ventana activa, como luces, copos de nieve, destellos, corazones o huevos, y puede usar colores a juego. Automático elige el tema según la fecha de hoy y no muestra nada fuera de temporada.
   $options:
   - none: Off
-  - auto: Automatic (by date)
+  - auto: Automatic (holidays by date)
+  - autoSeasons: Automatic (holidays, otherwise the season)
   - christmas: Christmas lights
   - snow: Snow
   - newyear: New Year sparkles
   - halloween: Halloween
   - valentine: Valentine's hearts
   - easter: Easter eggs
+  - spring: Spring blossoms
+  - summer: Summer sun
+  - autumn: Autumn leaves
+  - winter: Winter frost
   $options:pt-PT:
   - none: Desligado
-  - auto: Automático (pela data)
+  - auto: Automático (festas pela data)
+  - autoSeasons: Automático (festas e, fora delas, a estação)
   - christmas: Luzes de Natal
   - snow: Neve
   - newyear: Brilhos de Ano Novo
   - halloween: Halloween
   - valentine: Corações de São Valentim
   - easter: Ovos de Páscoa
+  - spring: Flores da primavera
+  - summer: Sol de verão
+  - autumn: Folhas de outono
+  - winter: Gelo de inverno
   $options:pt-BR:
   - none: Desligado
-  - auto: Automático (pela data)
+  - auto: Automático (festas pela data)
+  - autoSeasons: Automático (festas e, fora delas, a estação)
   - christmas: Luzes de Natal
   - snow: Neve
   - newyear: Brilhos de Ano Novo
   - halloween: Halloween
   - valentine: Corações do Dia dos Namorados
   - easter: Ovos de Páscoa
+  - spring: Flores da primavera
+  - summer: Sol de verão
+  - autumn: Folhas de outono
+  - winter: Gelo de inverno
   $options:fr-FR:
   - none: Désactivé
-  - auto: Automatique (selon la date)
+  - auto: Automatique (fêtes selon la date)
+  - autoSeasons: Automatique (fêtes, sinon la saison)
   - christmas: Lumières de Noël
   - snow: Neige
   - newyear: Étincelles du Nouvel An
   - halloween: Halloween
   - valentine: Cœurs de la Saint-Valentin
   - easter: Œufs de Pâques
+  - spring: Fleurs de printemps
+  - summer: Soleil d'été
+  - autumn: Feuilles d'automne
+  - winter: Givre d'hiver
   $options:de-DE:
   - none: Aus
-  - auto: Automatisch (nach Datum)
+  - auto: Automatisch (Feiertage nach Datum)
+  - autoSeasons: Automatisch (Feiertage, sonst Jahreszeit)
   - christmas: Weihnachtslichter
   - snow: Schnee
   - newyear: Neujahrsfunken
   - halloween: Halloween
   - valentine: Valentinsherzen
   - easter: Ostereier
+  - spring: Frühlingsblüten
+  - summer: Sommersonne
+  - autumn: Herbstblätter
+  - winter: Winterfrost
   $options:it-IT:
   - none: Disattivato
-  - auto: Automatico (in base alla data)
+  - auto: Automatico (feste in base alla data)
+  - autoSeasons: Automatico (feste, altrimenti la stagione)
   - christmas: Luci di Natale
   - snow: Neve
   - newyear: Scintille di Capodanno
   - halloween: Halloween
   - valentine: Cuori di San Valentino
   - easter: Uova di Pasqua
+  - spring: Fiori di primavera
+  - summer: Sole d'estate
+  - autumn: Foglie d'autunno
+  - winter: Brina d'inverno
   $options:es-ES:
   - none: Desactivado
-  - auto: Automático (por fecha)
+  - auto: Automático (fiestas por fecha)
+  - autoSeasons: Automático (fiestas y, si no, la estación)
   - christmas: Luces de Navidad
   - snow: Nieve
   - newyear: Destellos de Año Nuevo
   - halloween: Halloween
   - valentine: Corazones de San Valentín
   - easter: Huevos de Pascua
+  - spring: Flores de primavera
+  - summer: Sol de verano
+  - autumn: Hojas de otoño
+  - winter: Escarcha de invierno
 - festiveColors: true
   $name: Use Theme Colors
   $name:pt-PT: Usar as cores do tema
@@ -225,36 +260,43 @@
   $description:es-ES: Define también el estilo de las esquinas de las propias ventanas, sin necesidad de otro mod para redondearlas. El borde sigue esas esquinas. Las ventanas se restauran al desactivar el mod. Requiere Windows 11.
   $options:
   - unchanged: Leave as is
+  - auto: Automatic (follows Corner Radius)
   - round: Rounded
   - small: Slightly rounded
   - square: Square
   $options:pt-PT:
   - unchanged: Deixar como está
+  - auto: Automático (segue o Raio dos cantos)
   - round: Arredondados
   - small: Pouco arredondados
   - square: Retos
   $options:pt-BR:
   - unchanged: Deixar como está
+  - auto: Automático (segue o Raio dos cantos)
   - round: Arredondados
   - small: Pouco arredondados
   - square: Retos
   $options:fr-FR:
   - unchanged: Laisser tel quel
+  - auto: Automatique (suit le Rayon des coins)
   - round: Arrondis
   - small: Légèrement arrondis
   - square: Carrés
   $options:de-DE:
   - unchanged: Unverändert lassen
+  - auto: Automatisch (folgt dem Eckenradius)
   - round: Abgerundet
   - small: Leicht abgerundet
   - square: Eckig
   $options:it-IT:
   - unchanged: Lascia invariato
+  - auto: Automatico (segue il Raggio degli angoli)
   - round: Arrotondati
   - small: Leggermente arrotondati
   - square: Quadrati
   $options:es-ES:
   - unchanged: Dejar como está
+  - auto: Automático (sigue el Radio de las esquinas)
   - round: Redondeadas
   - small: Poco redondeadas
   - square: Cuadradas
@@ -1010,7 +1052,7 @@ its edge, an option shows the border on maximized windows, the
 mod can round (or square) the corners of the windows themselves on Windows 11,
 the active border can be kept still for a calmer look, and the auto-hide taskbar
 now also appears under almost-maximized windows.
-New in 2.22: fullscreen and maximized windows get rounded corners (small masks drawn on top, with the Corner Radius value), and festive themes decorate the border with Christmas lights, snow, New Year sparkles, Halloween, hearts or Easter eggs, chosen by hand or by date.
+New in 2.22: fullscreen and maximized windows get rounded corners (small masks drawn on top, with the Corner Radius value), and festive themes decorate the border with Christmas lights, snow, New Year sparkles, Halloween, hearts, Easter eggs or the four seasons, chosen by hand or by date. Window Corners also has an automatic mode that picks the closest Windows style to the Corner Radius.
 
 ## Português
 
@@ -1030,7 +1072,7 @@ sobreposições do ambiente de trabalho.
 Inclui ainda predefinições de cor (Pôr do sol, Oceano, Aurora, Néon, Fogo e
 Algodão doce), brilho pulsante, opacidade, efeito de desvanecimento, animação
 inversível e lista de programas excluídos.
-Novo na 2.22: as janelas em ecrã inteiro e maximizadas ganham cantos arredondados (pequenas máscaras desenhadas por cima, com o valor do Raio dos cantos) e os temas festivos decoram o contorno com luzes de Natal, neve, brilhos de Ano Novo, Halloween, corações ou ovos de Páscoa, à escolha ou pela data.
+Novo na 2.22: as janelas em ecrã inteiro e maximizadas ganham cantos arredondados (pequenas máscaras desenhadas por cima, com o valor do Raio dos cantos) e os temas festivos decoram o contorno com luzes de Natal, neve, brilhos de Ano Novo, Halloween, corações ou ovos de Páscoa ou as quatro estações, à escolha ou pela data. Os cantos das janelas têm ainda um modo automático que escolhe o estilo do Windows mais próximo do Raio dos cantos.
 
 ## Português (Brasil)
 
@@ -1174,7 +1216,7 @@ struct {
     bool animateActive;
     bool animateInactive;
     bool keepInsideScreen;
-    int windowCorners;  // 0 unchanged, 1 round, 2 small, 3 square
+    int windowCorners;  // 0 unchanged, 1 round, 2 small, 3 square, 4 automatic
     bool fadeIn;
     bool skipFullscreen;
     bool showOnMaximized;
@@ -1293,6 +1335,7 @@ float g_dashPhase = 0.0f;  // 0..1 position in the current animation cycle
 [[clang::no_destroy]] ComPtr<ID2D1SolidColorBrush> g_festiveBrush;
 [[clang::no_destroy]] ComPtr<ID2D1PathGeometry> g_heartGeometry;
 [[clang::no_destroy]] ComPtr<ID2D1PathGeometry> g_starGeometry;
+[[clang::no_destroy]] ComPtr<ID2D1PathGeometry> g_leafGeometry;
 
 // Cached drawing resources. They belong to g_d2dContext and are released by the
 // worker thread before the context itself.
@@ -1349,6 +1392,10 @@ const ColorPreset g_colorPresets[] = {
     {L"halloween", 4, {0xff7a00, 0x6a1b9a, 0x39ff14, 0xff7a00}},
     {L"valentine", 4, {0xff4d6d, 0xff85a1, 0xc9184a, 0xff4d6d}},
     {L"easter", 5, {0xffb3de, 0xb8f2a0, 0xa0d8ff, 0xfff3a0, 0xffb3de}},
+    {L"spring", 4, {0xffb7c5, 0xb8f2a0, 0xfff3a0, 0xffb7c5}},
+    {L"summer", 4, {0xffd166, 0xff9f1c, 0x2ec4b6, 0xffd166}},
+    {L"autumn", 5, {0xd2691e, 0xff8c00, 0xb22222, 0xdaa520, 0xd2691e}},
+    {L"winter", 4, {0xe3f2fd, 0x90caf9, 0xb3e5fc, 0xe3f2fd}},
 };
 
 bool GetPresetColors(const std::wstring& name, D2D1_COLOR_F* out, int& count) {
@@ -1397,7 +1444,16 @@ std::wstring GetStringSetting(PCWSTR name) {
 // ---------------------------------------------------------------------------
 // Festive themes: seasonal decorations along the border of the active window.
 // ---------------------------------------------------------------------------
-enum FestiveShape { kShapeBulb, kShapeFlake, kShapeStar, kShapeHeart, kShapeEgg };
+enum FestiveShape {
+    kShapeBulb,
+    kShapeFlake,
+    kShapeStar,
+    kShapeHeart,
+    kShapeEgg,
+    kShapeFlower,
+    kShapeSun,
+    kShapeLeaf
+};
 
 struct FestiveTheme {
     const wchar_t* name;
@@ -1407,6 +1463,7 @@ struct FestiveTheme {
     float speed;    // drift along the border, in dips per second (clockwise)
     float twinkle;  // 0 = steady, 1 = fades fully in and out
     float inward;   // 1 = decorations float inside the border instead of on it
+    float scale;    // size factor; 0 means 1
 };
 
 const FestiveTheme g_festiveThemes[] = {
@@ -1417,7 +1474,7 @@ const FestiveTheme g_festiveThemes[] = {
      0.0f,
      0.55f,
      0.0f},
-    {L"snow", kShapeFlake, 3, {0xffffff, 0xdbeeff, 0xbfe0ff}, 14.0f, 0.3f, 1.0f},
+    {L"snow", kShapeFlake, 3, {0xffffff, 0xdbeeff, 0xbfe0ff}, 14.0f, 0.3f, 0.0f},
     {L"newyear", kShapeStar, 4, {0xffd700, 0xffffff, 0xff7ab8, 0xc0c0c0}, 6.0f, 1.0f, 0.0f},
     {L"halloween", kShapeBulb, 3, {0xff7a00, 0xa855f7, 0x7cfc00}, 0.0f, 0.9f, 0.0f},
     {L"valentine", kShapeHeart, 3, {0xff4d6d, 0xff85a1, 0xffb3c1}, 5.0f, 0.4f, 0.0f},
@@ -1428,6 +1485,10 @@ const FestiveTheme g_festiveThemes[] = {
      0.0f,
      0.15f,
      0.0f},
+    {L"spring", kShapeFlower, 4, {0xffb7c5, 0xffffff, 0xfff3a0, 0xf8a5d6}, 4.0f, 0.2f, 0.0f},
+    {L"summer", kShapeSun, 3, {0xffd166, 0xff9f1c, 0x2ec4b6}, 0.0f, 0.7f, 0.0f},
+    {L"autumn", kShapeLeaf, 4, {0xd2691e, 0xff8c00, 0xb22222, 0xdaa520}, 9.0f, 0.1f, 0.0f},
+    {L"winter", kShapeFlake, 3, {0xe3f2fd, 0xb3e5fc, 0x90caf9}, 8.0f, 0.5f, 0.0f, 1.5f},
 };
 
 const FestiveTheme* FindFestiveTheme(const std::wstring& name) {
@@ -1466,8 +1527,12 @@ long long EasterDayNumber(int year) {
 }
 
 // Turns the chosen setting into a theme name; "auto" follows the calendar.
+bool IsAutomaticFestive(const std::wstring& setting) {
+    return setting == L"auto" || setting == L"autoSeasons";
+}
+
 std::wstring ResolveFestiveTheme(const std::wstring& setting) {
-    if (setting != L"auto") return FindFestiveTheme(setting) ? setting : std::wstring();
+    if (!IsAutomaticFestive(setting)) return FindFestiveTheme(setting) ? setting : std::wstring();
     SYSTEMTIME now = {};
     GetLocalTime(&now);
     const int md = now.wMonth * 100 + now.wDay;
@@ -1479,7 +1544,12 @@ std::wstring ResolveFestiveTheme(const std::wstring& setting) {
     long long today = DayNumber(now.wYear, now.wMonth, now.wDay);
     long long easter = EasterDayNumber(now.wYear);
     if (today >= easter - 7 && today <= easter + 1) return L"easter";
-    return std::wstring();
+    if (setting != L"autoSeasons") return std::wstring();
+    // No holiday: use the season (northern hemisphere, astronomical dates).
+    if (md >= 321 && md <= 620) return L"spring";
+    if (md >= 621 && md <= 922) return L"summer";
+    if (md >= 923 && md <= 1220) return L"autumn";
+    return L"winter";
 }
 
 // Picks the theme to show and, if wanted, makes its colors the active gradient.
@@ -1883,6 +1953,11 @@ void ApplyWindowCorners(OverlayWindow& overlay) {
     }
     // DWMWCP_ROUND = 2, DWMWCP_DONOTROUND = 1, DWMWCP_ROUNDSMALL = 3
     int preference = g_settings.windowCorners == 1 ? 2 : g_settings.windowCorners == 2 ? 3 : 1;
+    if (g_settings.windowCorners == 4) {
+        // Automatic: the closest of the styles Windows offers to the Corner
+        // Radius (0 square, up to 6 small, more than that round).
+        preference = g_settings.borderRadius <= 0 ? 1 : g_settings.borderRadius <= 6 ? 3 : 2;
+    }
     if (SUCCEEDED(DwmSetWindowAttribute(overlay.targetWnd, DWMWA_WINDOW_CORNER_PREFERENCE,
                                         &preference, sizeof(preference)))) {
         overlay.cornersApplied = true;
@@ -2660,6 +2735,22 @@ ID2D1Geometry* GetHeartGeometry() {
     return g_heartGeometry.Get();
 }
 
+ID2D1Geometry* GetLeafGeometry() {
+    if (!g_leafGeometry && g_d2dFactory) {
+        ComPtr<ID2D1PathGeometry> geometry;
+        ComPtr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(&geometry)) &&
+            SUCCEEDED(geometry->Open(&sink))) {
+            sink->BeginFigure({0.0f, -1.0f}, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddBezier({{0.95f, -0.45f}, {0.95f, 0.45f}, {0.0f, 1.0f}});
+            sink->AddBezier({{-0.95f, 0.45f}, {-0.95f, -0.45f}, {0.0f, -1.0f}});
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            if (SUCCEEDED(sink->Close())) g_leafGeometry = geometry;
+        }
+    }
+    return g_leafGeometry.Get();
+}
+
 ID2D1Geometry* GetStarGeometry() {
     if (!g_starGeometry && g_d2dFactory) {
         ComPtr<ID2D1PathGeometry> geometry;
@@ -2772,6 +2863,7 @@ void DrawFestive(const D2D1_ROUNDED_RECT& rr, float opacity) {
         std::clamp((int)(total / dpi / 1000.0f * (float)g_settings.festiveDensity), 6, 260);
     const float seconds = (float)(g_frameTick % 3600000ULL) / 1000.0f;
     const float strokeHalf = std::max(0.0f, (float)g_settings.borderWidth) * dpi * 0.5f;
+    const float scale = theme->scale > 0.0f ? theme->scale : 1.0f;
 
     for (int i = 0; i < count; i++) {
         const float seedSize = Hash01(i, 1);
@@ -2802,7 +2894,7 @@ void DrawFestive(const D2D1_ROUNDED_RECT& rr, float opacity) {
 
         switch (theme->shape) {
             case kShapeBulb: {
-                const float size = (2.2f + 1.6f * seedSize) * dpi;
+                const float size = (2.2f + 1.6f * seedSize) * dpi * scale;
                 brush->SetColor(D2D1::ColorF(rgb, alpha * 0.18f));
                 g_d2dContext->FillEllipse(D2D1::Ellipse(center, size * 1.9f, size * 1.9f), brush);
                 brush->SetColor(D2D1::ColorF(rgb, alpha));
@@ -2814,7 +2906,7 @@ void DrawFestive(const D2D1_ROUNDED_RECT& rr, float opacity) {
                 break;
             }
             case kShapeFlake: {
-                const float size = (3.0f + 2.5f * seedSize) * dpi;
+                const float size = (3.0f + 2.5f * seedSize) * dpi * scale;
                 const float spin = seconds * 0.6f + seedPhase * 6.28f;
                 brush->SetColor(D2D1::ColorF(rgb, alpha));
                 for (int k = 0; k < 3; k++) {
@@ -2833,8 +2925,8 @@ void DrawFestive(const D2D1_ROUNDED_RECT& rr, float opacity) {
                     theme->shape == kShapeStar ? GetStarGeometry() : GetHeartGeometry();
                 if (!geometry) break;
                 const bool star = theme->shape == kShapeStar;
-                const float size = ((star ? 4.0f : 4.0f) + 3.0f * seedSize) * dpi *
-                                   (star ? 0.4f + 0.6f * wave : 1.0f);
+                const float size =
+                    (4.0f + 3.0f * seedSize) * dpi * scale * (star ? 0.4f + 0.6f * wave : 1.0f);
                 const float tilt = star ? 0.0f : 18.0f * sinf(seconds * 0.8f + seedPhase * 6.28f);
                 g_d2dContext->SetTransform(D2D1::Matrix3x2F::Scale(size, size) *
                                            D2D1::Matrix3x2F::Rotation(tilt) *
@@ -2844,8 +2936,52 @@ void DrawFestive(const D2D1_ROUNDED_RECT& rr, float opacity) {
                 g_d2dContext->SetTransform(D2D1::Matrix3x2F::Identity());
                 break;
             }
+            case kShapeFlower: {
+                const float size = (3.4f + 1.6f * seedSize) * dpi * scale;
+                const float turn =
+                    seedPhase * 1.2566371f + 0.3f * sinf(seconds * 0.7f + seedPhase * 6.28f);
+                brush->SetColor(D2D1::ColorF(rgb, alpha));
+                for (int k = 0; k < 5; k++) {
+                    const float angle = turn + (float)k * 1.2566371f;
+                    g_d2dContext->FillEllipse(D2D1::Ellipse({cx + cosf(angle) * size * 0.62f,
+                                                             cy + sinf(angle) * size * 0.62f},
+                                                            size * 0.5f, size * 0.5f),
+                                              brush);
+                }
+                brush->SetColor(D2D1::ColorF(0xffc83d, alpha));
+                g_d2dContext->FillEllipse(D2D1::Ellipse(center, size * 0.3f, size * 0.3f), brush);
+                break;
+            }
+            case kShapeSun: {
+                const float size = (2.8f + 1.4f * seedSize) * dpi * scale;
+                const float spin = seconds * 0.5f + seedPhase * 6.28f;
+                brush->SetColor(D2D1::ColorF(rgb, alpha));
+                for (int k = 0; k < 8; k++) {
+                    const float angle = spin + (float)k * 0.78539816f;
+                    g_d2dContext->DrawLine(
+                        {cx + cosf(angle) * size * 1.0f, cy + sinf(angle) * size * 1.0f},
+                        {cx + cosf(angle) * size * 1.7f, cy + sinf(angle) * size * 1.7f}, brush,
+                        std::max(1.0f, 0.8f * dpi));
+                }
+                g_d2dContext->FillEllipse(D2D1::Ellipse(center, size * 0.75f, size * 0.75f), brush);
+                break;
+            }
+            case kShapeLeaf: {
+                ID2D1Geometry* geometry = GetLeafGeometry();
+                if (!geometry) break;
+                const float size = (3.8f + 2.2f * seedSize) * dpi * scale;
+                const float tilt =
+                    seedPhase * 360.0f + 25.0f * sinf(seconds * 1.1f + seedPhase * 6.28f);
+                g_d2dContext->SetTransform(D2D1::Matrix3x2F::Scale(size * 0.6f, size) *
+                                           D2D1::Matrix3x2F::Rotation(tilt) *
+                                           D2D1::Matrix3x2F::Translation(cx, cy));
+                brush->SetColor(D2D1::ColorF(rgb, alpha));
+                g_d2dContext->FillGeometry(geometry, brush);
+                g_d2dContext->SetTransform(D2D1::Matrix3x2F::Identity());
+                break;
+            }
             case kShapeEgg: {
-                const float size = (3.6f + 1.6f * seedSize) * dpi;
+                const float size = (3.6f + 1.6f * seedSize) * dpi * scale;
                 g_d2dContext->SetTransform(
                     D2D1::Matrix3x2F::Rotation(seedPhase * 40.0f - 20.0f, center));
                 brush->SetColor(D2D1::ColorF(rgb, alpha));
@@ -3036,6 +3172,7 @@ void ReleaseGraphicsResources() {
     g_festiveBrush.Reset();
     g_heartGeometry.Reset();
     g_starGeometry.Reset();
+    g_leafGeometry.Reset();
     g_pulseEffect.Reset();
     g_blurEffect.Reset();
     g_glowTarget.Reset();
@@ -3199,7 +3336,7 @@ void RenderAllOverlays() {
     // The automatic theme follows the calendar; look again every few minutes.
     {
         static ULONGLONG lastFestiveCheck = 0;
-        if (g_settings.festiveSetting == L"auto" && now - lastFestiveCheck >= 300000) {
+        if (IsAutomaticFestive(g_settings.festiveSetting) && now - lastFestiveCheck >= 300000) {
             lastFestiveCheck = now;
             const std::wstring before = g_settings.festiveTheme;
             ApplyFestiveTheme();
@@ -3508,6 +3645,7 @@ void LoadSettings() {
         g_settings.windowCorners = corners == L"round"    ? 1
                                    : corners == L"small"  ? 2
                                    : corners == L"square" ? 3
+                                   : corners == L"auto"   ? 4
                                                           : 0;
     }
     g_settings.fadeIn = Wh_GetIntSetting(L"fadeIn") != 0;
