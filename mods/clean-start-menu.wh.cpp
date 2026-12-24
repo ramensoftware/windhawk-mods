@@ -66,14 +66,10 @@ They're off by default and work with every design.
   one of the built-in entries, you can get it back there too.
 * Click your picture to open your user folder.
 
-## Similar mods
+## Compared to other Start menu mods
 
-Windows 11 Start Menu Styler, Compact Start Menu and Start Menu Groups change the menu that
-comes with Windows. This mod shows its own menu instead.
-
-StartPad, Fullscreen Start, Siri Plus Launchpad and the Windows 8.1/10 recreations also
-replace the Start menu, but with a fullscreen launcher, a search bar or tiles. Nimbus Menu
-and Top Bar for Windows come with a Start menu as part of their own dock or bar.
+This is its own menu, not a restyled version of the Windows one. It's a small window with two
+columns, so there's no fullscreen launcher, no tiles and no extra dock or bar.
 
 ## Notes
 
