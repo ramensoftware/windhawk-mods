@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              spotlight-search-win11
 // @name            Spotlight-Style Windows 11 Search
-// @description     Transforms the redesigned Windows 11 Search (SystemComposerControl) into a macOS Spotlight launcher with Normal and Compact presetsâ€”keeping all native WinUI 3 UI and animations intact.
+// @description     Transforms the redesigned Windows 11 Search (SystemComposerControl) into a macOS Spotlight launcher with Normal and Compact presets - keeping all native WinUI 3 UI and animations intact.
 // @version         1.5.0
 // @author          abdel
 // @github          https://github.com/abdelrahman151112-byte
@@ -24,13 +24,15 @@ native Windows 11 animations and dynamic resizing intact.
 
 ## Style Presets
 
-Pick a preset in **Mod Settings â†’ Style preset** (switches live without
+Pick a preset in **Mod Settings -> Style preset** (switches live without
 restarting):
 
 ### 1. Spotlight (Normal)
 Native Windows 11 Search look and height, anchored at the top-center of the
 screen with the search box on top, results expanding downward, and Bing /
 empty-query recommendations removed.
+
+![Spotlight Normal](https://i.imgur.com/6tWbEDO_d.webp?maxwidth=760&fidelity=grand)
 
 ### 2. Spotlight Compact
 Slims the search bar down to a single row:
@@ -39,6 +41,8 @@ Slims the search bar down to a single row:
   row (left-hand command-bar items are hidden in this preset).
 - Automatically raises the bar slightly so it aligns cleanly where the Normal
   bar sits.
+
+![Spotlight Compact](https://i.imgur.com/eFiSU8Q_d.webp?maxwidth=760&fidelity=grand)
 
 ## Features & Settings
 
@@ -52,15 +56,15 @@ Slims the search bar down to a single row:
   results and zero-state recommendations before they render, avoiding layout
   flicker.
 - **Taskbar untouched:** Never modifies `explorer.exe` or hides the taskbar
-  search pillâ€”you can toggle that natively in Windows Taskbar Settings.
+  search pill - you can toggle that natively in Windows Taskbar Settings.
 
 ## Credits
 
 - [Shell Flyout Positions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/shell-flyout-positions.wh.cpp)
-  by **m417z** (MIT License) â€” `shellhost.exe` window tracking and top-center
+  by **m417z** (MIT License) - `shellhost.exe` window tracking and top-center
   positioning approach.
 - [New Windows Search Extensions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/search-menu-extensions.wh.cpp)
-  by **TurtlesMaster1** (MIT License) â€” `PaletteCatalog` provider filtering
+  by **TurtlesMaster1** (MIT License) - `PaletteCatalog` provider filtering
   hooks and late-load restart pattern.
 */
 // ==/WindhawkModReadme==
