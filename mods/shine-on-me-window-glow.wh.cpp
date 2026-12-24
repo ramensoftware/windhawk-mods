@@ -1524,6 +1524,8 @@ static bool UpdateUniformOverlayAlpha() {
     if (!g_overlay || !IsUniformAlphaAnimation())
         return false;
 
+    // Refresh the phase once per timer tick; the cached DIB itself is unchanged.
+    g_currentAnimationPhase = AnimationPhase();
     BLENDFUNCTION blend{
         AC_SRC_OVER, 0, UniformAnimationConstantAlpha(), AC_SRC_ALPHA
     };
