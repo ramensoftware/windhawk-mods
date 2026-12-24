@@ -472,8 +472,7 @@ With several screens the radial Alt+Tab shows the windows of all of them
 opens on the main screen wherever the mouse pointer is; the setting "Screen
 the Alt+Tab view opens on" makes it open on the screen with the pointer. When
 the chosen window is on another screen than the mouse pointer, the window
-comes to the front there, the pointer is put in the middle of that screen,
-and a few rings spread from the pointer for a moment to show where it is. A
+comes to the front there and the pointer is put in the middle of that screen. A
 click on a window in the row of open windows of the Start menu does the same.
 The setting "Move the pointer to the screen of the chosen window" turns this
 off.
@@ -500,9 +499,14 @@ in the middle of screen 1, with 2 in the middle of screen 2, and so on up to
 9; held with W on the next screen, and with Q on the one before. Alone, the
 key still types its character: when it is let go, or right before another key
 that is pressed with it. With Ctrl, Shift, Alt or the Windows key it is the
-app's key, as it is with one screen. A setting turns the keys off. After such
-a move a few rings spread from the pointer for a moment, to show where it is
-(a setting).
+app's key, as it is with one screen. A setting turns the keys off.
+
+Enter held with a number key sends the window in use to the screen with that
+number, maximized there. Enter alone still is Enter: it is typed when the key
+is let go, or right before another key that is pressed with it, and when it
+is held down it repeats as usual. With Ctrl, Shift, Alt or the Windows key it
+is not touched, and keys typed by programs don't count. A setting turns this
+off.
 
 With the setting "Keep the mouse pointer on its screen" (off by default), the
 pointer stops at the edges of its screen when the mouse is moved, and does not
@@ -912,11 +916,14 @@ restarted. An app that doesn't answer it shows up after it is restarted.
     $options:
     - backtick: Backtick + number, backtick + W (next) and Q (previous)
     - "off": None
-  - pointerRings: true
-    $name: Rings around the pointer after the keys moved it
+  - windowKeys: true
+    $name: Enter + number sends the window in use to that screen
     $description: >-
-      A few rings spread from the pointer for a moment, so that it is easy to
-      find on the screen it was put on.
+      With more than one screen. Hold Enter and press a number key: the window
+      in use goes to the screen with that number and is maximized there. Enter
+      alone still is Enter: it is typed when the key is let go, or right
+      before another key that is pressed with it. With Ctrl, Shift, Alt or
+      the Windows key it is not touched.
   - pointerStays: false
     $name: Keep the mouse pointer on its screen
     $description: >-
@@ -974,8 +981,7 @@ restarted. An app that doesn't answer it shows up after it is restarted.
     $description: >-
       When the window chosen with Alt+Tab, or clicked in the row of open windows
       of the Start menu, is on another screen than the mouse pointer, the
-      pointer is put in the middle of that screen, and rings spread from it for
-      a moment, so that it is easy to find.
+      pointer is put in the middle of that screen.
   - snapAssistSameMonitor: false
     $name: "Split layouts: offer only the windows of the same monitor"
     $description: >-
@@ -3107,14 +3113,30 @@ RECT g_damage[MAXDAMAGE];
 int g_damageCount;
 bool g_swallowed[256], g_unhookPending;
 WPARAM g_upToSwallow;
-// For a moment after the view closed, the moves of the mouse are dropped.
-// Windows carries out a move it was already working on after the pointer was
-// put somewhere, from where the pointer was before: without this, such a
-// move takes the pointer back to the middle of the view, away from its old
-// place or from the screen of the chosen window.
+// For a moment after the view closed, a move of the mouse that starts from
+// the middle of the view, where the pointer was kept, is dropped. Windows
+// carries out a move it was already working on after the pointer was put
+// somewhere, from where the pointer was before: without this, such a move
+// takes the pointer back to the middle of the view, away from its old place
+// or from the screen of the chosen window. Other moves go on as they are.
 std::atomic<bool> g_holdMoves;
-// Where the pointer was put when the view closed.
-POINT g_putAt;
+// Where the pointer was kept while the view was open, and where it was put
+// when the view closed.
+std::atomic<LONG> g_keptX, g_keptY, g_putX, g_putY;
+
+void PutPointer(POINT to) {
+    SetCursorPos(to.x, to.y);
+    g_putX = to.x;
+    g_putY = to.y;
+}
+
+// Whether a place is much nearer to where the pointer was kept than to
+// where it was put.
+bool NearKeptPlace(POINT at) {
+    LONG fromKept = std::max(abs(at.x - g_keptX), abs(at.y - g_keptY));
+    LONG fromPut = std::max(abs(at.x - g_putX), abs(at.y - g_putY));
+    return fromPut > 2 * fromKept + 64;
+}
 
 float Sc(float v) {
     return v * g_dpi / 96.f;
@@ -3456,101 +3478,8 @@ bool IsOnTop(HWND hwnd) {
     return RootAt({(f.left + f.right) / 2, (f.top + f.bottom) / 2}) == hwnd;
 }
 
-// Rings that spread from the pointer for a moment, to show where it is after
-// it was put on another screen: a window of its own that takes no clicks.
-HWND g_ripple;
-DWORD g_rippleStart;
-POINT g_rippleAt;
-int g_rippleSide;
-constexpr DWORD RIPPLE_MS = 900;
-constexpr WCHAR RIPPLE_CLASS[] = L"RadialSwitcherRipple";
-
-void DrawRipple() {
-    float t = (GetTickCount() - g_rippleStart) / (float)RIPPLE_MS;
-    if (t >= 1) {
-        KillTimer(g_ripple, 1);
-        ShowWindow(g_ripple, SW_HIDE);
-        return;
-    }
-    int side = g_rippleSide;
-    HBITMAP picture = nullptr;
-    {
-        using namespace Gdiplus;
-        Bitmap bitmap(side, side, PixelFormat32bppPARGB);
-        Graphics g(&bitmap);
-        g.SetSmoothingMode(SmoothingModeAntiAlias);
-        float c = side / 2.f, width = side / 60.f;
-        // Three rings, one after the other, that grow and fade: white with a
-        // dark edge, to show on any ground.
-        for (int ring = 0; ring < 3; ring++) {
-            float p = t * 1.6f - ring * 0.3f;
-            if (p <= 0 || p >= 1)
-                continue;
-            float r = (c - 2 * width) * p;
-            BYTE alpha = (BYTE)(255 * (1 - p));
-            Pen dark(Color((BYTE)(alpha * 0.55f), 0, 0, 0), width * 2.2f);
-            Pen light(Color(alpha, 255, 255, 255), width);
-            g.DrawEllipse(&dark, c - r, c - r, 2 * r, 2 * r);
-            g.DrawEllipse(&light, c - r, c - r, 2 * r, 2 * r);
-        }
-        bitmap.GetHBITMAP(Color(0, 0, 0, 0), &picture);
-    }
-    if (!picture)
-        return;
-    HDC screen = GetDC(nullptr);
-    HDC dc = CreateCompatibleDC(screen);
-    HGDIOBJ old = SelectObject(dc, picture);
-    POINT from{0, 0}, to{g_rippleAt.x - side / 2, g_rippleAt.y - side / 2};
-    SIZE size{side, side};
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    UpdateLayeredWindow(g_ripple, screen, &to, &size, dc, &from, 0, &blend, ULW_ALPHA);
-    SelectObject(dc, old);
-    DeleteDC(dc);
-    ReleaseDC(nullptr, screen);
-    DeleteObject(picture);
-}
-
-LRESULT CALLBACK RippleProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    if (msg == WM_TIMER) {
-        DrawRipple();
-        return 0;
-    }
-    return DefWindowProc(hwnd, msg, wp, lp);
-}
-
-void StartRipple(POINT at, HMONITOR monitor) {
-    if (!g_ripple) {
-        WNDCLASS wc{};
-        wc.lpfnWndProc = RippleProc;
-        wc.hInstance = g_inst;
-        wc.lpszClassName = RIPPLE_CLASS;
-        RegisterClass(&wc);
-        g_ripple = CreateWindowEx(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST |
-                                      WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                  RIPPLE_CLASS, nullptr, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
-                                  g_inst, nullptr);
-    }
-    if (!g_ripple)
-        return;
-    UINT dpiX = 96, dpiY = 96;
-    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
-    g_rippleSide = MulDiv(220, dpiX, 96);
-    g_rippleAt = at;
-    g_rippleStart = GetTickCount();
-    DrawRipple();
-    ShowWindow(g_ripple, SW_SHOWNOACTIVATE);
-    SetTimer(g_ripple, 1, 16, nullptr);
-}
-
-void StopRipple() {
-    if (g_ripple)
-        DestroyWindow(g_ripple);
-    g_ripple = nullptr;
-    UnregisterClass(RIPPLE_CLASS, g_inst);
-}
-
 // The pointer to the middle of the screen of a window, if it is on another
-// screen, with the rings around it.
+// screen.
 void PointerFollows(HWND hwnd) {
     HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
     WINDOWPLACEMENT placement{};
@@ -3567,9 +3496,7 @@ void PointerFollows(HWND hwnd) {
         return;
     POINT middle{(mi.rcMonitor.left + mi.rcMonitor.right) / 2,
                  (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2};
-    SetCursorPos(middle.x, middle.y);
-    g_putAt = middle;
-    StartRipple(middle, monitor);
+    PutPointer(middle);
 }
 
 // Shows all windows of the item: the others are raised first, then the primary
@@ -3899,6 +3826,8 @@ void Open() {
 void Close() {
     if (!g_open)
         return;
+    g_keptX = g_center.x;
+    g_keptY = g_center.y;
     g_holdMoves = true;
     g_open = false;
     g_frames.Stop();
@@ -3909,21 +3838,19 @@ void Close() {
         t = nullptr;
     }
     ShowWindow(g_wnd, SW_HIDE);
-    SetCursorPos(g_savedPos.x, g_savedPos.y);
-    g_putAt = g_savedPos;
+    PutPointer(g_savedPos);
     SetTimer(g_wnd, 5, 30, nullptr);
 }
 
-// The end of that moment. A move that got through before the others were
-// dropped has put the pointer near the middle of the view: back to its place.
+// The end of that moment. A move that got through all the same has put the
+// pointer near the middle of the view: back to its place.
 void EndPointerHold() {
     KillTimer(g_wnd, 5);
     if (g_open)
         return;
-    auto apart = [](POINT a, POINT b) { return std::max(abs(a.x - b.x), abs(a.y - b.y)); };
     POINT now;
-    if (GetCursorPos(&now) && apart(now, g_putAt) > 2 * apart(now, g_center) + 64)
-        SetCursorPos(g_putAt.x, g_putAt.y);
+    if (GetCursorPos(&now) && NearKeptPlace(now))
+        SetCursorPos(g_putX, g_putY);
     g_holdMoves = false;
     PostThreadMessage(g_hookThreadId, WM_APP_MOUSEHOOK, 0, 0);
 }
@@ -4438,7 +4365,7 @@ LRESULT CALLBACK MouseProc(int code, WPARAM wp, LPARAM lp) {
         return 1;
     }
     if (!g_open) {
-        if (g_holdMoves && wp == WM_MOUSEMOVE)
+        if (g_holdMoves && wp == WM_MOUSEMOVE && NearKeptPlace(((MSLLHOOKSTRUCT*)lp)->pt))
             return 1;
         return CallNextHookEx(nullptr, code, wp, lp);
     }
@@ -4914,7 +4841,6 @@ DWORD WINAPI ThreadProc(LPVOID) {
     KillTimer(g_wnd, 4);
     KillTimer(g_wnd, 5);
     g_holdMoves = false;
-    StopRipple();
     g_closingCount = 0;
     g_count = 0;
     DestroyWindow(g_wnd);
@@ -5777,8 +5703,9 @@ struct {
     std::atomic<bool> taskViewOneScreen, pointerLight, startOnPointerScreen, pointerStays;
     // The pointer goes to the screen the Start menu opened on.
     std::atomic<bool> pointerToStart;
-    std::atomic<bool> pointerRings, pointerFollows;
+    std::atomic<bool> pointerFollows;
     std::atomic<int> pointerKeys;     // one of KEYS_
+    std::atomic<bool> windowKeys;
     std::atomic<int> pageButtons[3];  // the pages in SETTINGS_PAGES, 0: none
     std::atomic<int> desktopIcon;     // the icon in DESKTOP_ICONS
     std::atomic<int> restoreWindows;  // one of RESTORE_
@@ -5857,7 +5784,6 @@ void LoadSettings() {
     settings.pointerToStart = on && !lstrcmpW(startScreen, L"mainPointer");
     Wh_FreeStringSetting(startScreen);
     settings.pointerStays = on && Wh_GetIntSetting(L"screens.pointerStays");
-    settings.pointerRings = on && Wh_GetIntSetting(L"screens.pointerRings");
     settings.pointerFollows = on && Wh_GetIntSetting(L"screens.pointerFollows");
     PCWSTR restore = Wh_GetStringSetting(L"screens.restoreWindows");
     settings.restoreWindows = !on                               ? RESTORE_OFF
@@ -5865,6 +5791,7 @@ void LoadSettings() {
                               : !lstrcmpW(restore, L"asWere")    ? RESTORE_AS_WERE
                                                                  : RESTORE_OFF;
     Wh_FreeStringSetting(restore);
+    settings.windowKeys = on && Wh_GetIntSetting(L"screens.windowKeys");
     PCWSTR keys = Wh_GetStringSetting(L"screens.pointerKeys");
     settings.pointerKeys = on && !lstrcmpW(keys, L"backtick") ? KEYS_TICK : KEYS_NONE;
     Wh_FreeStringSetting(keys);
@@ -6021,10 +5948,13 @@ constexpr WPARAM SCREEN_NEXT = 100, SCREEN_BEFORE = 101;
 constexpr UINT WM_APP_SCREEN_KEY = WM_APP + 4;
 // The second click of a double click on a tray icon was made.
 constexpr UINT WM_APP_TRAY_DOUBLE = WM_APP + 5;
+// From the keyboard hook: Enter was held with a number. wParam: the number
+// of the screen; lParam: the window that was in use.
+constexpr UINT WM_APP_WINDOW_KEY = WM_APP + 6;
 constexpr UINT_PTR TIMER_TICK = 1, TIMER_PUSH = 2, TIMER_READD = 3, TIMER_STATE = 4;
 constexpr UINT_PTR TIMER_CLICK = 5, TIMER_MENU = 7, TIMER_NATIVE = 8, TIMER_DESKTOP = 9;
 constexpr UINT_PTR TIMER_WIN_X = 10, TIMER_KEYBOARD = 11, TIMER_SCREENS = 12;
-constexpr UINT_PTR TIMER_TASK_VIEW = 13, TIMER_RINGS = 14, TIMER_JUMP = 15;
+constexpr UINT_PTR TIMER_TASK_VIEW = 13, TIMER_JUMP = 15;
 
 HANDLE g_thread;
 DWORD g_threadId;
@@ -6680,6 +6610,32 @@ void MoveHome(const WindowHome& home, const ScreenNow& to, bool maximize) {
     SetWindowPlacement(hwnd, &placement);
 }
 
+// The window in use to the screen with this number, maximized there, for
+// Enter with a number. Not a window the taskbar has no button for, and not
+// to a screen nobody can see.
+void WindowToScreen(HWND hwnd, int number) {
+    SlowStep slow(L"sending a window to a screen");
+    auto numbered = Screens();
+    if (number < 1 || number > (int)numbered.size() || !IsWindow(hwnd) || !IsTaskWindow(hwnd) ||
+        unseen::Is(numbered[number - 1].second))
+        return;
+    const std::vector<ScreenNow>& screens = ScreensNow();
+    const ScreenNow* to = nullptr;
+    for (const ScreenNow& screen : screens)
+        if (screen.monitor == numbered[number - 1].second)
+            to = &screen;
+    RECT normal;
+    bool maximized;
+    const ScreenNow* from = WindowPlace(hwnd, screens, &normal, &maximized);
+    if (!to || !from || (from == to && maximized && !IsIconic(hwnd)))
+        return;
+    WindowHome home{};
+    home.hwnd = hwnd;
+    home.normal = normal;
+    OffsetRect(&home.normal, -from->rect.left, -from->rect.top);
+    MoveHome(home, *to, true);
+}
+
 // After the screens changed: the windows whose screen is there again go
 // back to it.
 // DeskCast, an app that shows the desktop on other devices through screens
@@ -7165,6 +7121,105 @@ bool PointerKey(const KBDLLHOOKSTRUCT* info, bool down) {
     return false;
 }
 
+// Enter while it is down: its press kept from the apps and nothing came of
+// it yet, a number was pressed with it, or it was passed on.
+enum { ENTER_UP, ENTER_HELD, ENTER_USED, ENTER_PASSED };
+int g_enter;
+bool g_enterExtended;
+// The number keys that were taken with it, until they are let go.
+bool g_enterNumber[256];
+
+// Types the Enter that was kept back: its press, with its release or with
+// the key that was pressed after it, so that the two stay in their order.
+void TypeEnter(bool release, const KBDLLHOOKSTRUCT* then) {
+    INPUT in[2]{};
+    UINT n = 1;
+    in[0].type = INPUT_KEYBOARD;
+    in[0].ki.wVk = VK_RETURN;
+    in[0].ki.wScan = 0x1C;
+    in[0].ki.dwFlags = g_enterExtended ? KEYEVENTF_EXTENDEDKEY : 0;
+    in[0].ki.dwExtraInfo = POINTER_KEY_MARK;
+    if (release) {
+        in[n] = in[0];
+        in[n].ki.dwFlags |= KEYEVENTF_KEYUP;
+        n++;
+    } else if (then) {
+        in[n].type = INPUT_KEYBOARD;
+        in[n].ki.wVk = (WORD)then->vkCode;
+        in[n].ki.wScan = (WORD)then->scanCode;
+        in[n].ki.dwFlags = then->flags & LLKHF_EXTENDED ? KEYEVENTF_EXTENDEDKEY : 0;
+        in[n].ki.dwExtraInfo = POINTER_KEY_MARK;
+        n++;
+    }
+    SendInput(n, in, sizeof(INPUT));
+}
+
+// Enter held with a number: the window in use goes to that screen. Only the
+// keys of the keyboard count, not those typed by programs. True: the key is
+// not passed on.
+bool WindowKey(const KBDLLHOOKSTRUCT* info, bool down) {
+    DWORD vk = info->vkCode;
+    if (info->dwExtraInfo == POINTER_KEY_MARK || (info->flags & LLKHF_INJECTED) || vk > 255)
+        return false;
+    auto held = [](int key) { return GetAsyncKeyState(key) < 0; };
+    int screens = GetSystemMetrics(SM_CMONITORS), seen = g_seenScreens;
+    if (!seen)
+        seen = screens;
+    if (vk == VK_RETURN) {
+        if (!down) {
+            int was = g_enter;
+            g_enter = ENTER_UP;
+            // After a press alone it is typed.
+            if (was == ENTER_HELD)
+                TypeEnter(true, nullptr);
+            return was == ENTER_HELD || was == ENTER_USED;
+        }
+        if (g_enter == ENTER_USED)
+            return true;
+        if (g_enter == ENTER_HELD) {
+            // Held alone, it repeats: from here on it is the app's key.
+            g_enter = ENTER_PASSED;
+            return false;
+        }
+        // With another key held it is the app's key.
+        if (g_enter == ENTER_UP && seen >= 2 && g_tick == TICK_UP && !held(VK_CONTROL) &&
+            !held(VK_SHIFT) && !held(VK_MENU) && !held(VK_LWIN) && !held(VK_RWIN)) {
+            g_enter = ENTER_HELD;
+            g_enterExtended = (info->flags & LLKHF_EXTENDED) != 0;
+            return true;
+        }
+        g_enter = ENTER_PASSED;
+        return false;
+    }
+    int number = vk >= '1' && vk <= '9'                   ? vk - '0'
+                 : vk >= VK_NUMPAD1 && vk <= VK_NUMPAD9 ? vk - VK_NUMPAD0
+                                                        : 0;
+    if (number && !down) {
+        bool taken = g_enterNumber[vk];
+        g_enterNumber[vk] = false;
+        return taken;
+    }
+    if (number && g_enterNumber[vk])
+        return true;  // its repeats
+    if (!down || (g_enter != ENTER_HELD && g_enter != ENTER_USED))
+        return false;
+    if (number && number <= screens) {
+        g_enter = ENTER_USED;
+        g_enterNumber[vk] = true;
+        if (HWND proxy = g_proxy)
+            PostMessage(proxy, WM_APP_WINDOW_KEY, number, (LPARAM)GetForegroundWindow());
+        return true;
+    }
+    // Another key before Enter came to anything: Enter is typed first, as
+    // it was pressed first.
+    if (g_enter == ENTER_HELD) {
+        g_enter = ENTER_PASSED;
+        TypeEnter(false, info);
+        return true;
+    }
+    return false;
+}
+
 // This press of Alt is dealt with: it closes the Start menu, or it doesn't.
 void SettleAlt(bool close) {
     g_altSettled = true;
@@ -7183,11 +7238,13 @@ std::atomic<bool> g_altWatch;
 // Forgotten when a hook is set anew: its release may have been missed.
 DWORD g_keyTaken;
 bool g_swallowUp;
-// Until this time (0: not) the moves of the mouse are dropped: the pointer
-// was just put on a screen. Windows carries out a move it was already
-// working on after that, from where the pointer was before, which takes the
-// pointer back.
+// Until this time (0: not) a move of the mouse that ends outside this screen
+// is dropped: the pointer was just put in its middle. Windows carries out a
+// move it was already working on after that, from where the pointer was
+// before, which takes the pointer back. Moves on the screen go on as they
+// are.
 std::atomic<DWORD> g_holdMovesUntil;
+std::atomic<LONG> g_holdLeft, g_holdTop, g_holdRight, g_holdBottom;
 // A click on a tray icon in the Start menu closes the Start menu. Until this
 // time (0: no such click), a second click at the same place is the second
 // click of a double click on the icon, whatever is at that place by then.
@@ -7222,6 +7279,11 @@ LRESULT CALLBACK KeyHookProc(int code, WPARAM wp, LPARAM lp) {
             }
         }
     }
+    if (!settings.windowKeys)
+        g_enter = ENTER_UP;
+    else if (code == HC_ACTION &&
+             WindowKey((const KBDLLHOOKSTRUCT*)lp, wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN))
+        return 1;
     int keys = settings.pointerKeys;
     if (keys != KEYS_TICK)
         g_tick = TICK_UP;
@@ -7323,9 +7385,11 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
         const auto* info = (const MSLLHOOKSTRUCT*)lp;
         DWORD until = g_holdMovesUntil;
         if (until && !(info->flags & (LLMHF_INJECTED | LLMHF_LOWER_IL_INJECTED))) {
-            if ((int)(until - GetTickCount()) > 0)
+            RECT screen{g_holdLeft, g_holdTop, g_holdRight, g_holdBottom};
+            if ((int)(until - GetTickCount()) <= 0)
+                g_holdMovesUntil.compare_exchange_strong(until, 0);
+            else if (!PtInRect(&screen, info->pt))
                 return 1;
-            g_holdMovesUntil.compare_exchange_strong(until, 0);
         }
     }
     if (code == HC_ACTION && wp == WM_MOUSEMOVE && settings.pointerStays) {
@@ -7405,7 +7469,8 @@ DWORD WINAPI KeyThreadProc(LPVOID) {
     // The keyboard is watched while Alt or Win+X is.
     auto syncKeys = [&] {
         bool want = g_isShell && (g_altWatch || settings.hideTaskbar || g_keepHidden ||
-                                  settings.restartOnWinQ || settings.pointerKeys);
+                                  settings.restartOnWinQ || settings.pointerKeys ||
+                                  settings.windowKeys);
         if (want && !hook) {
             g_altDown = g_altSettled = false;
             g_keyTaken = 0;
@@ -10889,85 +10954,20 @@ void FollowPointerScreen(const POINT* at) {
         g_searchFollowed = {};
 }
 
-// Rings that spread from the pointer for a moment after the keys moved it,
-// to show where it is: white with a dark edge, in a window that takes no
-// clicks. GDI+ stays started while they run.
-HWND g_rings;
-ULONG_PTR g_ringsGdi;
-DWORD g_ringsStart;
-POINT g_ringsAt;
-int g_ringsSide;
-constexpr DWORD RINGS_MS = 900;
-
-void StopRings() {
-    if (g_proxy)
-        KillTimer(g_proxy, TIMER_RINGS);
-    if (g_rings)
-        DestroyWindow(g_rings);
-    g_rings = nullptr;
-    if (g_ringsGdi)
-        Gdiplus::GdiplusShutdown(g_ringsGdi);
-    g_ringsGdi = 0;
-}
-
-void DrawRings() {
-    float t = (GetTickCount() - g_ringsStart) / (float)RINGS_MS;
-    if (t >= 1 || !g_rings || !g_ringsGdi) {
-        StopRings();
-        return;
-    }
-    int side = g_ringsSide;
-    HBITMAP picture = nullptr;
-    {
-        using namespace Gdiplus;
-        Bitmap bitmap(side, side, PixelFormat32bppPARGB);
-        Graphics g(&bitmap);
-        g.SetSmoothingMode(SmoothingModeAntiAlias);
-        float c = side / 2.f, width = side / 60.f;
-        // Three rings, one after the other, that grow and fade.
-        for (int ring = 0; ring < 3; ring++) {
-            float p = t * 1.6f - ring * 0.3f;
-            if (p <= 0 || p >= 1)
-                continue;
-            float r = (c - 2 * width) * p;
-            BYTE alpha = (BYTE)(255 * (1 - p));
-            Pen dark(Color((BYTE)(alpha * 0.55f), 0, 0, 0), width * 2.2f);
-            Pen light(Color(alpha, 255, 255, 255), width);
-            g.DrawEllipse(&dark, c - r, c - r, 2 * r, 2 * r);
-            g.DrawEllipse(&light, c - r, c - r, 2 * r, 2 * r);
-        }
-        bitmap.GetHBITMAP(Color(0, 0, 0, 0), &picture);
-    }
-    SetPicture(g_rings, {g_ringsAt.x - side / 2, g_ringsAt.y - side / 2}, side, picture);
-    if (picture)
-        DeleteObject(picture);
-}
-
-void StartRings(POINT at, HMONITOR monitor) {
-    StopRings();
-    Gdiplus::GdiplusStartupInput input;
-    if (!g_proxy || Gdiplus::GdiplusStartup(&g_ringsGdi, &input, nullptr) != Gdiplus::Ok) {
-        g_ringsGdi = 0;
-        return;
-    }
-    g_rings = CreatePictureWindow();
-    UINT dpi = 96, dpiY = 96;
-    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
-    g_ringsSide = MulDiv(220, dpi, 96);
-    g_ringsAt = at;
-    g_ringsStart = GetTickCount();
-    DrawRings();
-    if (g_rings)
-        ShowWindow(g_rings, SW_SHOWNOACTIVATE);
-    SetTimer(g_proxy, TIMER_RINGS, 16, nullptr);
-}
-
-// Puts the pointer somewhere so that it stays there: the moves of the mouse
-// are dropped for a moment, and the place is looked at once more.
+// Puts the pointer on a screen so that it stays there: for a moment the
+// moves of the mouse that would take it off that screen are dropped, and the
+// place is looked at once more.
 POINT g_jumpTo;
 
 void JumpPointer(POINT to) {
-    g_holdMovesUntil = (GetTickCount() + 50) | 1;
+    MONITORINFO info{sizeof(info)};
+    if (GetMonitorInfo(MonitorFromPoint(to, MONITOR_DEFAULTTONEAREST), &info)) {
+        g_holdLeft = info.rcMonitor.left;
+        g_holdTop = info.rcMonitor.top;
+        g_holdRight = info.rcMonitor.right;
+        g_holdBottom = info.rcMonitor.bottom;
+        g_holdMovesUntil = (GetTickCount() + 50) | 1;
+    }
     SetCursorPos(to.x, to.y);
     g_jumpTo = to;
     if (g_proxy)
@@ -11019,45 +11019,43 @@ void PointerToScreen(int number) {
     JumpPointer(middle);
     UpdatePointerLight(&middle);
     FollowPointerScreen(&middle);
-    if (settings.pointerRings)
-        StartRings(middle, screens[number - 1].second);
 }
 
-// The pointer to the middle of a screen, if it is on another one, with the
-// rings. Not to a screen nobody can see.
-void PointerToMiddle(HMONITOR monitor) {
+// The pointer to the middle of a screen, if it is on another one. Not to a
+// screen nobody can see. True: it was put there.
+bool PointerToMiddle(HMONITOR monitor) {
     POINT at;
     MONITORINFO info{sizeof(info)};
     if (!monitor || !GetCursorPos(&at) ||
         monitor == MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST) ||
         !GetMonitorInfo(monitor, &info) || unseen::Is(monitor))
-        return;
+        return false;
     POINT middle{(info.rcMonitor.left + info.rcMonitor.right) / 2,
                  (info.rcMonitor.top + info.rcMonitor.bottom) / 2};
     JumpPointer(middle);
-    UpdatePointerLight(&middle);
-    StartRings(middle, monitor);
+    return true;
 }
 
 // After a click on a window of the row: with the window on another screen
 // than the pointer, the pointer goes to the middle of that screen, as after
 // Alt+Tab.
 void PointerToWindowScreen(HMONITOR monitor) {
-    if (settings.pointerFollows)
-        PointerToMiddle(monitor);
+    if (settings.pointerFollows && PointerToMiddle(monitor))
+        UpdatePointerLight(nullptr);
 }
 
 // The Start menu opened: the pointer goes to the screen it is on, which is
-// the main screen unless Windows opened it elsewhere.
-void PointerToStartScreen() {
+// the main screen unless Windows opened it elsewhere. Nothing else is done
+// here: the Start menu waits for what Explorer sends it next. True: the
+// pointer was put there.
+bool PointerToStartScreen() {
     if (!settings.pointerToStart || GetSystemMetrics(SM_CMONITORS) < 2)
-        return;
-    SlowStep slow(L"moving the pointer to the Start menu's screen");
+        return false;
     HWND start = StartWindow();
     RECT rect;
-    PointerToMiddle(start && GetWindowRect(start, &rect) && rect.right - rect.left >= 100
-                        ? MonitorFromWindow(start, MONITOR_DEFAULTTOPRIMARY)
-                        : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY));
+    return PointerToMiddle(start && GetWindowRect(start, &rect) && rect.right - rect.left >= 100
+                               ? MonitorFromWindow(start, MONITOR_DEFAULTTOPRIMARY)
+                               : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY));
 }
 
 // Finds the taskbars of this process (again after Explorer made new ones, for
@@ -11302,13 +11300,16 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         bool opened = lp != 0 && !g_startVisible;
         g_startVisible = lp != 0;
         WatchKeys(g_startVisible && settings.closeOnAlt);
-        if (opened)
-            PointerToStartScreen();
+        bool jumped = opened && PointerToStartScreen();
         if (g_startVisible) {
+            SlowStep slow(L"sending the Start menu what it shows");
             Push();
             SendTasks(true);
             SendState(true);
             SetTimer(hwnd, TIMER_STATE, 1000, nullptr);
+            // After that, so the Start menu is not kept waiting.
+            if (jumped)
+                UpdatePointerLight(nullptr);
         } else {
             KillTimer(hwnd, TIMER_STATE);
             // A click that waited for this: passed on once the window that
@@ -11383,6 +11384,10 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (g_isShell)
                 PointerToScreen((int)wp);
             return 0;
+        case WM_APP_WINDOW_KEY:
+            if (g_isShell)
+                WindowToScreen((HWND)lp, (int)wp);
+            return 0;
         case WM_APP_CHANGED:
             // Once for all the changes of a moment.
             SetTimer(hwnd, TIMER_PUSH, 300, nullptr);
@@ -11403,8 +11408,6 @@ LRESULT CALLBACK ProxyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 g_desktopPending = false;
             } else if (wp == TIMER_SCREENS) {
                 HideScreenNumbers();
-            } else if (wp == TIMER_RINGS) {
-                DrawRings();
             } else if (wp == TIMER_JUMP) {
                 HoldJump();
             } else if (wp == TIMER_TASK_VIEW) {
@@ -11507,7 +11510,6 @@ DWORD WINAPI ThreadProc(LPVOID) {
     g_subclassed.clear();
     HideScreenNumbers();
     RemovePointerLight();
-    StopRings();
     // The Start menu and the search back on their own screen.
     settings.startOnPointerScreen = false;
     FollowPointerScreen(nullptr);
