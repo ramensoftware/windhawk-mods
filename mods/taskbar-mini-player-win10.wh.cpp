@@ -34,12 +34,14 @@ The settings menu offers granular control, allowing you to adjust the size of in
 
 More features and updates will be added in the future (provided I’m not feeling too lazy!). If you encounter any bugs or issues, please report them to the mod's creator.
 
-Enjoy!
-*/
-// ==/WindhawkModReadme==
 ## Why a separate mod
 
 This player was built exclusively for Windows 10 with a native Windows 10 acrylic aesthetic, sharp-cornered controls, and light/dark theme contrast adaptation. Compared to existing inline media widgets, it focuses on an interactive expanded flyout menu with a multi-session source picker and pinning, shuffle and repeat synchronization, a dedicated vertical per-app volume slider, a blurred album art background with cross-fade animations, 21 equalizer presets, 13 button styles, and customizable element ordering—making its architecture and UI model distinct enough to stand as a separate mod.
+
+Enjoy!
+*/
+// ==/WindhawkModReadme==
+
 // ==WindhawkModSettings==
 /*
 - xOffset: 150
