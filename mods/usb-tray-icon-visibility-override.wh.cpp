@@ -2,7 +2,7 @@
 // @id              usb-tray-icon-visibility-override
 // @name            Always Show/Hide USB Tray Icon
 // @description     Always shows or hides the "Safely Remove Hardware and Eject Media" icon in the system tray
-// @version         1.0
+// @version         1.0.1
 // @author          Kitsune
 // @github          https://github.com/AromaKitsune
 // @include         explorer.exe
@@ -46,9 +46,6 @@ Looking to declutter the system tray even further? Check out these mods:
 #include <windows.h>
 #include <atomic>
 #include <cwchar>
-
-#define HOTPLUG_SHOW_NOTIFY_ICON  L"void __cdecl HotPlugShowNotifyIcon(int)"
-#define UPDATE_HOTPLUG_ICON_STATE L"void __cdecl UpdateHotPlugIconState(void)"
 
 struct
 {
@@ -149,13 +146,13 @@ UpdateHotPlugIconState_t UpdateHotPlugIconState_Original;
 const WindhawkUtils::SYMBOL_HOOK stobjectDllHooks[] =
 {
     {
-        { HOTPLUG_SHOW_NOTIFY_ICON },
+        { LR"(void __cdecl HotPlugShowNotifyIcon(int))" },
         &HotPlugShowNotifyIcon_Original,
         HotPlugShowNotifyIcon_Hook,
         false
     },
     {
-        { UPDATE_HOTPLUG_ICON_STATE },
+        { LR"(void __cdecl UpdateHotPlugIconState(void))" },
         &UpdateHotPlugIconState_Original,
         nullptr,
         false
@@ -195,14 +192,14 @@ BOOL Wh_ModInit()
 
     LoadSettings();
 
-    // Ensure the current Explorer process owns the taskbar
-    HWND hTaskbarWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
+    // Skip non-shell Explorer processes (e.g., separate folder windows)
+    HWND hShellWnd = GetShellWindow();
     DWORD dwProcessId = 0;
-    if (hTaskbarWnd && GetWindowThreadProcessId(hTaskbarWnd, &dwProcessId) &&
+    if (hShellWnd && GetWindowThreadProcessId(hShellWnd, &dwProcessId) &&
         dwProcessId != GetCurrentProcessId())
     {
         Wh_Log(
-            L"Taskbar is owned by another Explorer process (PID: %lu), "
+            L"Shell window is owned by another Explorer process (PID: %lu), "
             L"skipping initialization",
             dwProcessId
         );

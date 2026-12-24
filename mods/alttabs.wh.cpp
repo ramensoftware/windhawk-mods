@@ -2,7 +2,7 @@
 // @id              alttabs
 // @name            AltTabs - Browser Tab Switcher HUD
 // @description     Press Alt+Q in Chrome, Edge or Brave to search the open tabs of the window and switch to one with the keyboard
-// @version         1.3.0
+// @version         1.5.0
 // @author          Dszae
 // @github          https://github.com/Dszae
 // @homepage        https://github.com/Dszae/AltTabs
@@ -36,6 +36,10 @@ the arrow keys, and press **Enter** to switch to it.
 taken over while a window of an enabled browser is focused. In other apps
 they work as usual.
 
+In the mod settings you can use Ctrl instead of Alt, pick other keys, and turn
+on **Switch on release** to switch to the selected tab as soon as the modifier
+is let go, like Alt+Tab.
+
 ## Notes
 
 - Only the tabs of the focused browser window are listed. The current tab is
@@ -59,6 +63,18 @@ they work as usual.
 
 // ==WindhawkModSettings==
 /*
+- Modifier: alt
+  $name: Hotkey modifier
+  $description: The key to hold while pressing a hotkey key
+  $options:
+  - alt: Alt
+  - ctrl: Ctrl
+- Keys: Q`
+  $name: Hotkey keys
+  $description: Each letter, digit or ` in this list opens the list together with the modifier. ` is the key above Tab
+- SwitchOnRelease: false
+  $name: Switch on release
+  $description: Switch to the selected tab as soon as the modifier is released, like Alt+Tab. Typing to filter the tabs doesn't work with this on
 - GroupBySite: true
   $name: Group tabs by site
   $description: List the tabs of each site together, in the order the sites first appear in the tab strip
@@ -70,6 +86,12 @@ they work as usual.
   $name: Brave
 - EnableOpera: true
   $name: Opera
+- FontName: Segoe UI
+  $name: Font
+  $description: The name of an installed font, e.g. Segoe UI Variable Text
+- BoldTitles: false
+  $name: Bold tab titles
+  $description: Show tab titles in semibold instead of regular weight
 */
 // ==/WindhawkModSettings==
 
@@ -154,6 +176,10 @@ struct Settings {
     std::atomic<bool> edge{true};
     std::atomic<bool> brave{true};
     std::atomic<bool> opera{true};
+    std::atomic<bool> ctrlModifier{false};
+    std::atomic<bool> switchOnRelease{false};
+    // Indexed by virtual-key code.
+    std::atomic<bool> hotkeys[256]{};
 };
 
 Settings g_settings;
@@ -162,6 +188,8 @@ Settings g_settings;
 // WM_APP messages that other programs broadcast.
 // Posted by the keyboard hook. wParam is TRUE if Shift is down.
 UINT g_hotkeyMessage;
+// Posted by the keyboard hook when the modifier is released.
+UINT g_releaseMessage;
 // Posted to stop the switcher thread.
 UINT g_quitMessage;
 
@@ -177,6 +205,31 @@ void LoadSettings() {
     g_settings.edge = Wh_GetIntSetting(L"EnableEdge") != 0;
     g_settings.brave = Wh_GetIntSetting(L"EnableBrave") != 0;
     g_settings.opera = Wh_GetIntSetting(L"EnableOpera") != 0;
+    g_settings.switchOnRelease = Wh_GetIntSetting(L"SwitchOnRelease") != 0;
+
+    PCWSTR modifier = Wh_GetStringSetting(L"Modifier");
+    g_settings.ctrlModifier = wcscmp(modifier, L"ctrl") == 0;
+    Wh_FreeStringSetting(modifier);
+
+    bool keys[256]{};
+    bool anyKey = false;
+    PCWSTR keysSetting = Wh_GetStringSetting(L"Keys");
+    for (PCWSTR c = keysSetting; *c; c++) {
+        WCHAR ch = *c >= L'a' && *c <= L'z' ? *c - L'a' + L'A' : *c;
+        if ((ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9')) {
+            keys[ch] = anyKey = true;  // Same as the virtual-key code.
+        } else if (ch == L'`' || ch == L'~') {
+            keys[VK_OEM_3] = anyKey = true;
+        }
+    }
+    Wh_FreeStringSetting(keysSetting);
+    if (!anyKey) {
+        // Don't leave the mod without a hotkey.
+        keys['Q'] = keys[VK_OEM_3] = true;
+    }
+    for (int i = 0; i < 256; i++) {
+        g_settings.hotkeys[i] = keys[i];
+    }
 }
 
 // Returns whether the window is a main window of an enabled browser.
@@ -600,6 +653,14 @@ LRESULT CALLBACK TabSwitcher::WndProc(HWND hwnd,
 LRESULT TabSwitcher::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam) {
     if (message == g_hotkeyMessage) {
         OnHotkey(wParam != 0);
+        return 0;
+    }
+
+    if (message == g_releaseMessage) {
+        // Ignored if the list was closed with Esc or couldn't be shown.
+        if (m_shownTime) {
+            ActivateSelectedTab();
+        }
         return 0;
     }
 
@@ -1343,20 +1404,29 @@ void TabSwitcher::UpdateDpi(UINT dpi) {
     if (!dpi) {
         dpi = 96;
     }
-    if (dpi == m_dpi && m_titleFont) {
-        return;
-    }
 
+    // The fonts are rebuilt every time, so that changed font settings are
+    // used the next time the list opens.
     m_dpi = dpi;
     DeleteFonts();
-    m_titleFont = CreateFontW(-Scale(15), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE,
+
+    PCWSTR fontSetting = Wh_GetStringSetting(L"FontName");
+    std::wstring fontName = fontSetting ? fontSetting : L"";
+    Wh_FreeStringSetting(fontSetting);
+    if (fontName.empty()) {
+        fontName = L"Segoe UI";
+    }
+    int titleWeight =
+        Wh_GetIntSetting(L"BoldTitles") ? FW_SEMIBOLD : FW_NORMAL;
+
+    m_titleFont = CreateFontW(-Scale(15), 0, 0, 0, titleWeight, FALSE, FALSE,
                               FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                              DEFAULT_PITCH, L"Segoe UI");
+                              DEFAULT_PITCH, fontName.c_str());
     m_smallFont = CreateFontW(-Scale(12), 0, 0, 0, FW_NORMAL, FALSE, FALSE,
                               FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                              DEFAULT_PITCH, L"Segoe UI");
+                              DEFAULT_PITCH, fontName.c_str());
 }
 
 void TabSwitcher::DeleteFonts() {
@@ -1531,39 +1601,66 @@ void TabSwitcher::Paint(HDC hdc) {
 }
 
 bool IsHotkey(const KBDLLHOOKSTRUCT* key) {
-    // Q, and the key above Tab on US layouts.
-    if (key->vkCode != 'Q' && key->vkCode != VK_OEM_3) {
+    if (key->vkCode >= 256 || !g_settings.hotkeys[key->vkCode]) {
         return false;
     }
 
-    if (!(key->flags & LLKHF_ALTDOWN)) {
+    bool alt = (key->flags & LLKHF_ALTDOWN) != 0;
+    bool ctrl = GetAsyncKeyState(VK_CONTROL) < 0;
+    if (GetAsyncKeyState(VK_LWIN) < 0 || GetAsyncKeyState(VK_RWIN) < 0) {
         return false;
     }
 
     // Ctrl+Alt is also AltGr, which types characters on many layouts, e.g.
     // AltGr+Q is @ on German keyboards.
-    if (GetAsyncKeyState(VK_CONTROL) < 0 || GetAsyncKeyState(VK_LWIN) < 0 ||
-        GetAsyncKeyState(VK_RWIN) < 0) {
-        return false;
-    }
-
-    return true;
+    return g_settings.ctrlModifier ? ctrl && !alt : alt && !ctrl;
 }
 
+bool IsModifierKey(DWORD vkCode) {
+    if (g_settings.ctrlModifier) {
+        return vkCode == VK_LCONTROL || vkCode == VK_RCONTROL ||
+               vkCode == VK_CONTROL;
+    }
+    return vkCode == VK_LMENU || vkCode == VK_RMENU || vkCode == VK_MENU;
+}
+
+// Only used by the hook thread. Set when a hotkey opens or moves the list,
+// cleared when the modifier is released.
+bool g_waitingForRelease;
+
 LRESULT CALLBACK LowLevelKeyboardProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN)) {
-        const auto* key = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
-        HWND switcherWindow = g_switcherWindow;
-        if (switcherWindow && IsHotkey(key)) {
-            HWND foreground = GetForegroundWindow();
-            HWND root =
-                foreground ? GetAncestor(foreground, GA_ROOTOWNER) : nullptr;
-            if (foreground == switcherWindow || IsEnabledBrowserWindow(root)) {
-                BOOL backwards = GetAsyncKeyState(VK_SHIFT) < 0;
-                PostMessageW(switcherWindow, g_hotkeyMessage, backwards, 0);
-                return 1;
+    const auto* key = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
+    HWND switcherWindow = g_switcherWindow;
+    if (code == HC_ACTION && switcherWindow &&
+        (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) && IsHotkey(key)) {
+        HWND foreground = GetForegroundWindow();
+        HWND root =
+            foreground ? GetAncestor(foreground, GA_ROOTOWNER) : nullptr;
+        if (foreground == switcherWindow || IsEnabledBrowserWindow(root)) {
+            BOOL backwards = GetAsyncKeyState(VK_SHIFT) < 0;
+            PostMessageW(switcherWindow, g_hotkeyMessage, backwards, 0);
+            g_waitingForRelease = g_settings.switchOnRelease;
+            if (!g_settings.ctrlModifier) {
+                // The browser saw Alt go down but not Q, so releasing Alt
+                // would look like a lone Alt tap and focus its menu button.
+                // An unassigned key in between prevents that.
+                INPUT mask[2]{};
+                mask[0].type = mask[1].type = INPUT_KEYBOARD;
+                mask[0].ki.wVk = mask[1].ki.wVk = 0xE8;
+                mask[1].ki.dwFlags = KEYEVENTF_KEYUP;
+                SendInput(2, mask, sizeof(INPUT));
             }
+            return 1;
         }
+    }
+
+    if (code == HC_ACTION && switcherWindow && g_waitingForRelease &&
+        (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) &&
+        IsModifierKey(key->vkCode)) {
+        g_waitingForRelease = false;
+        // Posted after the hotkey message, so the list is shown by the time
+        // it's handled, even if the modifier is released while tabs load.
+        PostMessageW(switcherWindow, g_releaseMessage, 0, 0);
     }
 
     return CallNextHookEx(nullptr, code, wParam, lParam);
@@ -1681,8 +1778,9 @@ BOOL WhTool_ModInit() {
     LoadSettings();
 
     g_hotkeyMessage = RegisterWindowMessageW(L"AltTabs_Hotkey_" WH_MOD_ID);
+    g_releaseMessage = RegisterWindowMessageW(L"AltTabs_Release_" WH_MOD_ID);
     g_quitMessage = RegisterWindowMessageW(L"AltTabs_Quit_" WH_MOD_ID);
-    if (!g_hotkeyMessage || !g_quitMessage) {
+    if (!g_hotkeyMessage || !g_releaseMessage || !g_quitMessage) {
         Wh_Log(L"RegisterWindowMessageW failed: %u", GetLastError());
         return FALSE;
     }

@@ -2,7 +2,7 @@
 // @id              taskbar-zones
 // @name            Taskbar Zones
 // @description     Organize Windows 11 taskbar apps into fixed left and right zones. Drag icons between sides and keep their positions when apps open or close.
-// @version         1.0.4
+// @version         1.0.6
 // @author          Luiz Bizzio
 // @github          https://github.com/luizbizzio
 // @homepage        https://github.com/luizbizzio/taskbar-zones
@@ -998,7 +998,13 @@ void PollBoundaryGeometry(HWND window) {
         if (!changed) {
             watch.pending = false;
             watch.pendingSpans.clear();
-            if (!ui.layoutValid && now - ui.lastCrowdingRetry > 1000) {
+            // Arrange can use a smaller live tray edge before the watcher
+            // accepts it. If the tray has since returned to the accepted
+            // edge, the last layout still needs to release that space.
+            if (ui.layoutValid && ui.lastTrayX + 1.0 < watch.trayX) {
+                ++ui.geometryEpoch;
+                RequestRefreshFor(window);
+            } else if (!ui.layoutValid && now - ui.lastCrowdingRetry > 1000) {
                 ui.lastCrowdingRetry = now;
                 RequestRefreshFor(window);
             }
@@ -2908,6 +2914,27 @@ double DragTranslationX(double originalTranslation, double startX, double desire
     return originalTranslation + desiredX - startX;
 }
 
+// Windows' own button dragging moves the hand-out visual's "Translation"
+// property. Once that property exists, XAML draws every UIElement.Translation
+// write one step late, so resetting it left the icon displaced by the last
+// drag distance, on top of its neighbours. Use the same property as Windows.
+numerics::float3 BeginDragTranslation(FrameworkElement const& source) {
+    Hosting::ElementCompositionPreview::SetIsTranslationEnabled(source, true);
+    auto properties =
+        Hosting::ElementCompositionPreview::GetElementVisual(source).Properties();
+    numerics::float3 resting{};
+    if (properties.TryGetVector3(L"Translation", resting) !=
+        winrt::Windows::UI::Composition::CompositionGetValueStatus::Succeeded)
+        resting = {};
+    return resting;
+}
+
+void SetDragTranslation(FrameworkElement const& source,
+                        numerics::float3 const& value) {
+    Hosting::ElementCompositionPreview::GetElementVisual(source)
+        .Properties().InsertVector3(L"Translation", value);
+}
+
 void UpdateDragPreview() {
     if (!g_sectionGesture || !g_sectionGesture->dragged) return;
     auto source = g_sectionGesture->source.get();
@@ -2917,7 +2944,7 @@ void UpdateDragPreview() {
         g_sectionGesture->startX, g_sectionGesture->desiredX));
     // Absolute displacement from the frozen slot. Never integrate the
     // current animated visual position back into the next frame.
-    source.Translation(translation);
+    SetDragTranslation(source, translation);
 }
 
 void RestoreGestureVisual(SectionGesture const& gesture) {
@@ -2939,12 +2966,10 @@ void RestoreGestureVisual(SectionGesture const& gesture) {
                 } restoreImplicit{visual, implicitAnimations};
                 visual.ImplicitAnimations(nullptr);
                 visual.StopAnimation(L"Offset");
-                // Do not stop a "Translation" composition property here: the
-                // hand-out visual has none, so that call throws. Callers
-                // request the next layout pass themselves.
-                source.Translation(gesture.translation);
+                // Callers request the next layout pass themselves.
+                SetDragTranslation(source, gesture.translation);
             } catch (...) {
-                try { source.Translation(gesture.translation); } catch (...) {}
+                try { SetDragTranslation(source, gesture.translation); } catch (...) {}
             }
             try { source.Transitions(gesture.transitions); } catch (...) {}
         }
@@ -2983,7 +3008,7 @@ void CompletePendingDrop(FrameworkElement const& element) {
         Hosting::ElementCompositionPreview::GetElementVisual(element)
             .StopAnimation(L"Offset");
     } catch (...) {}
-    try { element.Translation(pending.gesture.translation); } catch (...) {}
+    try { SetDragTranslation(element, pending.gesture.translation); } catch (...) {}
     // Keep transitions disabled until the pending drop has settled.
 }
 
@@ -3330,7 +3355,6 @@ HRESULT WINAPI PointerPressed_Hook(void* self, void* rawArgs) {
                 gesture.originalAppOrder = gesture.leftSide ? Ui().leftAppOrder : Ui().rightAppOrder;
                 gesture.pointerId = args.Pointer().PointerId();
                 gesture.startX = gesture.desiredX = ElementX(source, repeater);
-                gesture.translation = source.Translation();
                 gesture.originalSlotX = Controls::Primitives::LayoutInformation::GetLayoutSlot(source).X;
                 gesture.transitions = source.Transitions();
                 gesture.width = SlotWidth(source);
@@ -3422,6 +3446,7 @@ HRESULT WINAPI PointerMoved_Hook(void* self, void* rawArgs) {
             // Coordinates are DIPs; use a small DPI-independent dead zone.
             if (!g_sectionGesture->dragged &&
                 std::abs(position.X - g_sectionGesture->origin.X) >= 5) {
+                g_sectionGesture->translation = BeginDragTranslation(source);
                 g_sectionGesture->dragged = true;
                 g_sectionGesture->previewPrepared = true;
                 // Only the held button loses reposition transitions; its
