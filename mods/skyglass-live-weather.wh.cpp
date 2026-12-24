@@ -8017,11 +8017,22 @@ static std::map<HANDLE, Device> g_devices;
 static bool g_natural = true;  // "down motion scrolls up" (the Windows default): content follows the fingers
 static int g_logged = 0;
 static ULONGLONG g_twoAt = 0;  // when two fingers were last seen on the pad
+static ULONGLONG g_padWheelAt = 0;  // the last wheel message that came from the pad
+static bool g_invert = false;
+
+// Many touchpads scroll with wheel messages. Those come while two fingers are on the pad, and then
+// without a pause while the scrolling glides to a stop. The rest is a mouse wheel.
+static bool WheelFromPad(ULONGLONG now) {
+    if (now - g_twoAt >= 300 && now - g_padWheelAt >= 300) return false;
+    g_padWheelAt = now;
+    return true;
+}
 
 static void LoadDirection() {
     DWORD v = 0xFFFFFFFF, size = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad", L"ScrollDirection", RRF_RT_REG_DWORD, nullptr, &v, &size);
-    g_natural = (v != 0) != CurrentSettings().invertTouchpad;
+    g_invert = CurrentSettings().invertTouchpad;
+    g_natural = (v != 0) != g_invert;
 }
 
 static Device& GetDevice(HANDLE h) {
@@ -8161,7 +8172,7 @@ static void PanelUnregisterTouchpad() {
 // WM_INPUT: returns true if the message was a touchpad report that moved the panel.
 static bool PanelTouchpadInput(LPARAM lp) {
     auto& p = g_pn;
-    if (!p.visible || !p.mouseIn || p.wheelSeen) return false;  // wheel messages mean Windows already scrolls the panel
+    if (!p.visible || !p.mouseIn) return false;
     UINT size = 0;
     if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER)) != 0 || !size) return false;
     std::vector<BYTE> buf(size);
@@ -8175,6 +8186,7 @@ static bool PanelTouchpadInput(LPARAM lp) {
         BYTE* report = ri->data.hid.bRawData + (size_t)i * ri->data.hid.dwSizeHid;
         double dx = 0, dy = 0;
         if (!tp::TwoFingerDelta(d, report, ri->data.hid.dwSizeHid, &dx, &dy)) continue;
+        if (p.wheelSeen) continue;  // Windows already scrolls the panel: the fingers are only watched, see WheelFromPad
         // The full height or width of the pad is about 900 px of content.
         double sign = tp::g_natural ? -1 : 1;
         if (std::abs(dx) > std::abs(dy) * 1.2) p.hourScrollT += sign * dx * 900;
@@ -8184,10 +8196,12 @@ static bool PanelTouchpadInput(LPARAM lp) {
     return moved;
 }
 
-// A wheel message while two fingers are on the pad means Windows scrolls the panel for it. One without
-// them is a mouse wheel, and the pad must keep working.
-static void PanelWheelSeen() {
-    if (GetTickCount64() - tp::g_twoAt < 300) g_pn.wheelSeen = true;
+// The direction for a wheel message. One from the pad means Windows scrolls the panel for it, so the raw
+// path stops. After a mouse wheel the pad must keep working.
+static double PanelWheelSign(WPARAM wp) {
+    if ((GET_KEYSTATE_WPARAM(wp) & MK_CONTROL) || !tp::WheelFromPad(GetTickCount64())) return 1;
+    g_pn.wheelSeen = true;
+    return tp::g_invert ? -1 : 1;
 }
 
 
@@ -9390,18 +9404,16 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             p.dragMoved = false;
             return 0;
         case WM_MOUSEWHEEL: {
-            if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) PanelWheelSeen();
             POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ScreenToClient(h, &pt);
             float x = pt.x / p.scale, y = pt.y / p.scale + (float)p.scrollY;
-            double delta = GET_WHEEL_DELTA_WPARAM(wp) / 120.0;
+            double delta = PanelWheelSign(wp) * GET_WHEEL_DELTA_WPARAM(wp) / 120.0;
             if (In(p.hourlyRect, x, y)) p.hourScrollT -= delta * 104;
             else p.scrollYT -= delta * 80;
             return 0;
         }
         case WM_MOUSEHWHEEL: {
-            if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) PanelWheelSeen();
-            p.hourScrollT += GET_WHEEL_DELTA_WPARAM(wp) / 120.0 * 104;
+            p.hourScrollT += PanelWheelSign(wp) * GET_WHEEL_DELTA_WPARAM(wp) / 120.0 * 104;
             return 0;
         }
         case WM_INPUT:
@@ -9790,7 +9802,7 @@ static void LockFrame() {
         if (!CurrentSettings().lockScreen || !LockHasWeather()) return LockDetach();
         if (!LockAttach()) return;
     }
-    g_paceFps = !s.card ? 15 : g_displayOff ? 2 : s.drawFps;  // nothing to draw: only look around
+    g_paceFps = g_displayOff ? 2 : !s.card ? 15 : s.drawFps;  // nothing to draw: only look around
     if (!s.card || g_displayOff) return;
     if (nowMs - s.lastPlace > 250 || nowMs < s.lastPlace) {  // music may start or stop at any time
         s.lastPlace = nowMs;
