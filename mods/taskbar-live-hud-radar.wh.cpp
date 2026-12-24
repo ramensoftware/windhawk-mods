@@ -20,9 +20,9 @@ Displays real-time CPU usage, RAM load, GPU usage & temperature, CPU temperature
 disk read/write speed, network traffic (in Mbps/Kbps or MB/s/KB/s), and optional router latency,
 with an optional process memory trimmer and real-time mini-graph.
 
-This is a tool mod: the widget runs in its own dedicated helper process instead
-of being loaded into the shell, so it cannot take down `explorer.exe` and it
-recovers when Explorer restarts.
+This is a tool mod: only a small launcher runs in the shell's `explorer.exe`,
+and the widget itself runs in its own helper process, so it cannot take down
+Explorer and it recovers when Explorer restarts.
 
 The helper is a separate `explorer.exe` process rather than `windhawk.exe`,
 because Windows only lets an `explorer.exe` image place windows in the
@@ -34,10 +34,14 @@ A few consequences of running as a dedicated `explorer.exe` helper process:
 - A second **"Windows Explorer"** entry appears in Task Manager. Ending it
   won't relaunch the widget until Explorer restarts or the mod is reloaded.
 - On Windhawk 1.x, any other mod enabled with `@include explorer.exe` is
-  injected into this helper too, since it genuinely is an `explorer.exe`. Most
-  mods no-op there, but it can make Windhawk's per-process mod list look
-  busier than expected. (Windhawk 2.0 recognizes the `-tool-mod` helper and
-  no longer loads other `explorer.exe` mods into it.)
+  injected into this helper too, since it genuinely is an `explorer.exe`.
+  Mods that don't expect a second `explorer.exe` may also act in it (for
+  example hotkeys, tray icons or hooks), and if one of them crashes it, the
+  widget is gone until Explorer restarts. (Windhawk 2.0 recognizes the
+  `-tool-mod` helper and no longer loads other `explorer.exe` mods into it.)
+- Network requests made by the mod (the opt-in LibreHardwareMonitor `/metrics`
+  request and the opt-in router ping) come from this helper, so firewall and
+  network monitoring tools show them under `explorer.exe`.
 
 ![Screenshot](https://i.imgur.com/m7OiS0O.png)
 
@@ -1931,7 +1935,9 @@ bool IsTaskbarHiddenOrRetracted(HWND hTray) {
 
 // Start and Search create a Windows.UI.Core.CoreWindow that can cover the
 // whole monitor, so they would otherwise be mistaken for a fullscreen app.
-// GUI thread only (static single-entry cache).
+// Start is hosted by StartMenuExperienceHost.exe on Windows 10 1903+ and by
+// ShellExperienceHost.exe on earlier builds. GUI thread only (single-entry
+// cache).
 bool IsStartOrSearchWindow(HWND hWnd, PCWSTR className) {
     if (wcscmp(className, L"Windows.UI.Core.CoreWindow") != 0) return false;
 
@@ -1955,8 +1961,8 @@ bool IsStartOrSearchWindow(HWND hWnd, PCWSTR className) {
     const WCHAR* slash = wcsrchr(path, L'\\');
     const WCHAR* name = slash ? slash + 1 : path;
     bool result = false;
-    for (PCWSTR shellName : { L"StartMenuExperienceHost.exe", L"SearchHost.exe",
-                              L"SearchApp.exe", L"SearchUI.exe" }) {
+    for (PCWSTR shellName : { L"StartMenuExperienceHost.exe", L"ShellExperienceHost.exe",
+                              L"SearchHost.exe", L"SearchApp.exe", L"SearchUI.exe" }) {
         if (lstrcmpiW(name, shellName) == 0) {
             result = true;
             break;
@@ -3168,6 +3174,17 @@ HWND CreateWindowAboveStart(DWORD exStyle, PCWSTR className, PCWSTR title, DWORD
 }
 
 DWORD WINAPI GuiWorkerThread(LPVOID) {
+    // Set per-monitor DPI awareness explicitly instead of relying on the host
+    // executable's manifest (explorer.exe vs windhawk.exe). This is our own
+    // thread, so the context doesn't need to be restored.
+    using SetThreadDpiAwarenessContext_t =
+        DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    if (auto pSetThreadDpiAwarenessContext =
+            (SetThreadDpiAwarenessContext_t)GetProcAddress(
+                GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext")) {
+        pSetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+
     WNDCLASSW wc = {};
     wc.lpfnWndProc = HudWndProc;
     wc.hInstance = GetModuleHandleW(NULL);
