@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              spotlight-search-win11
 // @name            Spotlight-Style Windows 11 Search
-// @description     Transforms the redesigned Windows 11 Search (SystemComposerControl) into a macOS Spotlight launcher with Normal, Compact, Hyper Glassmorphism, and Compact + Hyper Glassmorphism presets—keeping all native WinUI 3 UI and animations intact.
-// @version         1.4.0
+// @description     Transforms the redesigned Windows 11 Search (SystemComposerControl) into a macOS Spotlight launcher with Normal and Compact presetsâ€”keeping all native WinUI 3 UI and animations intact.
+// @version         1.5.0
 // @author          abdel
 // @github          https://github.com/abdelrahman151112-byte
 // @include         shellhost.exe
@@ -14,55 +14,54 @@
 /*
 # Spotlight-Style Windows 11 Search
 
-Transforms the redesigned Windows 11 Search (`Win + S`, hosted by
-`shellhost.exe loadComponent SystemComposerControl`) into a macOS
-Spotlight-style launcher at the top-center of the screen while keeping **all**
-native WinUI 3 structure, dynamic sizing, and animations completely intact.
+Transforms the redesigned Windows 11 Search (`Win + S`) into a macOS
+Spotlight-style launcher at the top-center of the screen while keeping all
+native Windows 11 animations and dynamic resizing intact.
+
+> **Requirements:** Windows 11 builds with the redesigned Search experience
+> (`SystemComposerControl` in `shellhost.exe`, e.g., Windows 11 Insider build
+> 26320+ / KB5135566). On older Windows 11 builds this mod does nothing.
 
 ## Style Presets
 
-Pick a preset in **Mod Settings → Style preset** (switches live without
+Pick a preset in **Mod Settings â†’ Style preset** (switches live without
 restarting):
 
 ### 1. Spotlight (Normal)
-Native Windows 11 Search look and height, anchored top-center with the search
-box above the results list and Bing / zero-query clutter stripped out.
+Native Windows 11 Search look and height, anchored at the top-center of the
+screen with the search box on top, results expanding downward, and Bing /
+empty-query recommendations removed.
 
 ### 2. Spotlight Compact
-Cuts the tall composer bar cleanly in half into a single-row Spotlight bar:
-- Vertically centers the search text (`Entry`) with symmetric padding.
+Slims the search bar down to a single row:
+- Vertically centers the search text.
 - Keeps the native **Open** button vertically centered on the right of the same
-  single row.
-- Auto-raises the slimmer bar slightly so it sits where the Normal bar sits.
+  row (left-hand command-bar items are hidden in this preset).
+- Automatically raises the bar slightly so it aligns cleanly where the Normal
+  bar sits.
 
-### 3. Spotlight Hyper Glassmorphism
-Real-time live desktop/video/window glassmorphism powered by
-`ContentExternalBackdropLink` + a GPU Direct2D Gaussian blur & vibrancy shader
-with **Neutral Smoked Crystal** tint in Dark Mode (bright Icy Crystal Frost in
-Light Mode), glowing white specular glass rims, and frosted inner search &
-result cards—preserving every native animation. Tune with **Glass blur amount**
-and **Glass tint opacity (%)**.
+## Features & Settings
 
-### 4. Spotlight Compact + Hyper Glassmorphism
-Combines the slim single-row Compact bar (with centered text + Open button) and
-the Hyper Glassmorphism finish.
+- **Top-center positioning:** Centers Search horizontally with configurable
+  **Top margin** and **Horizontal shift** so results expand downward. *(If you
+  already position Search with Shell Flyout Positions, disable Search
+  positioning in one of the two mods so they don't compete.)*
+- **Search bar on top, results below:** Reverses the internal layout order so
+  the input bar sits above the results list.
+- **Remove Bing & empty-query recommendations:** Strips "Search with Bing" web
+  results and zero-state recommendations before they render, avoiding layout
+  flicker.
+- **Taskbar untouched:** Never modifies `explorer.exe` or hides the taskbar
+  search pillâ€”you can toggle that natively in Windows Taskbar Settings.
 
-## Core Features
+## Credits
 
-- **Top-center Spotlight positioning (downward expansion):** Anchors
-  `ClippingAnchor` inside `RunUX.SystemComposerControl`'s `RootGrid` to `Top` /
-  `Center` so all native WinUI 3 entrance and resize animations expand smoothly
-  downward.
-- **Reversed layout order (search box on top, results below):** Reorders
-  `BackPlate`'s `RowDefinitions` and `Grid.Row` assignments inside
-  `RunUX.PaletteComposer` so the search bar sits above the results list with
-  zero dead gap when empty.
-- **Zero-jitter Bing & empty-query filtering:** Hooks
-  `Windows.UI.Palettes.PaletteCatalog` (`OSClient.API.dll`) to strip
-  `WebSearch.*` / Bing and `ZeroState.*` providers before rendering.
-- **Taskbar untouched:** Never injects into `explorer.exe` or hides the taskbar
-  search pill—toggle that natively in Windows Taskbar Settings whenever you
-  want.
+- [Shell Flyout Positions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/shell-flyout-positions.wh.cpp)
+  by **m417z** (MIT License) â€” `shellhost.exe` window tracking and top-center
+  positioning approach.
+- [New Windows Search Extensions](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/search-menu-extensions.wh.cpp)
+  by **TurtlesMaster1** (MIT License) â€” `PaletteCatalog` provider filtering
+  hooks and late-load restart pattern.
 */
 // ==/WindhawkModReadme==
 
@@ -70,21 +69,13 @@ the Hyper Glassmorphism finish.
 /*
 - stylePreset: normal
   $name: Style preset
-  $description: Choose the visual style and height of the Spotlight search bar (switches live)
+  $description: Choose between Normal and Compact height for the Spotlight search bar (switches live)
   $options:
   - normal: Spotlight (Normal)
   - compact: Spotlight Compact (Slim single-row bar with Open button)
-  - glass: Spotlight Hyper Glassmorphism
-  - compactGlass: Spotlight Compact + Hyper Glassmorphism
-- glassBlurAmount: 12
-  $name: Glass blur amount (DIPs)
-  $description: Live Gaussian blur radius for Hyper Glassmorphism presets (0 = crystal clear, 8-18 = light crisp glass, 24-40 = heavy frost)
-- glassOpacity: 22
-  $name: Glass tint opacity (%)
-  $description: Neutral smoked-crystal (Dark) or icy-frost (Light) tint strength for Hyper Glassmorphism (0 = pure clear blur, 100 = solid; recommended 14-32)
 - topMargin: 140
   $name: Top margin (DIPs)
-  $description: Distance from the top of the monitor work area to the top of the search bar (Compact presets auto-raise by 24 DIPs to match Normal)
+  $description: Distance from the top of the monitor work area to the top of the search bar (Compact mode auto-raises by 24 DIPs to match Normal)
 - horizontalShift: 0
   $name: Horizontal shift (DIPs)
   $description: Optional horizontal offset from screen center (positive moves right, negative moves left)
@@ -105,14 +96,9 @@ the Hyper Glassmorphism finish.
 
 #include <windhawk_utils.h>
 
-#include <initguid.h>
-
-#include <comdef.h>
-#include <d2d1_1.h>
 #include <roapi.h>
 #include <shellscalingapi.h>
 #include <shlwapi.h>
-#include <windows.graphics.effects.h>
 #include <winrt/base.h>
 #include <winstring.h>
 
@@ -120,28 +106,19 @@ the Hyper Glassmorphism finish.
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.Graphics.Effects.h>
-#include <winrt/Windows.UI.Composition.h>
-#include <winrt/Windows.UI.h>
 
-#include <winrt/Microsoft.UI.Composition.SystemBackdrops.h>
-#include <winrt/Microsoft.UI.Composition.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
-#include <winrt/Microsoft.UI.Xaml.Hosting.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 
 #include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <cstdint>
-#include <map>
 #include <mutex>
 #include <optional>
 #include <set>
 #include <string>
-#include <string_view>
 #include <vector>
 
 // combaseapi.h only declares these for NTDDI_VERSION >= Windows 8, and
@@ -155,621 +132,55 @@ CoDecrementMTAUsage(CO_MTA_USAGE_COOKIE cookie);
 #endif
 
 // ---------------------------------------------------------------------------
-// Direct2D / Win2D Graphics Effect interop + ContentExternalBackdropLink ABI
-// for real-time live desktop / video / window glassmorphism in WinUI 3
-// ---------------------------------------------------------------------------
-template <>
-inline constexpr winrt::guid winrt::impl::guid_v<
-    winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>{
-    winrt::impl::guid_v<winrt::Windows::Foundation::IPropertyValue>};
-
-namespace ABI {
-namespace Windows {
-namespace Graphics {
-namespace Effects {
-
-typedef interface IGraphicsEffectSource IGraphicsEffectSource;
-typedef interface IGraphicsEffectD2D1Interop IGraphicsEffectD2D1Interop;
-
-typedef enum GRAPHICS_EFFECT_PROPERTY_MAPPING {
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_VECTORX,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_VECTORY,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_VECTORZ,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_VECTORW,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_RECT_TO_VECTOR4,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_RADIANS_TO_DEGREES,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_COLORMATRIX_ALPHA_MODE,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR3,
-    GRAPHICS_EFFECT_PROPERTY_MAPPING_COLOR_TO_VECTOR4
-} GRAPHICS_EFFECT_PROPERTY_MAPPING;
-
-#undef INTERFACE
-#define INTERFACE IGraphicsEffectD2D1Interop
-DECLARE_INTERFACE_IID_(IGraphicsEffectD2D1Interop,
-                       IUnknown,
-                       "2FC57384-A068-44D7-A331-30982FCF7177") {
-    STDMETHOD(GetEffectId)(_Out_ GUID * id) PURE;
-    STDMETHOD(GetNamedPropertyMapping)
-    (LPCWSTR name,
-     _Out_ UINT * index,
-     _Out_ GRAPHICS_EFFECT_PROPERTY_MAPPING * mapping) PURE;
-    STDMETHOD(GetPropertyCount)(_Out_ UINT * count) PURE;
-    STDMETHOD(GetProperty)
-    (UINT index,
-     _Outptr_ winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue> *
-         *value) PURE;
-    STDMETHOD(GetSource)
-    (UINT index, _Outptr_ IGraphicsEffectSource * *source) PURE;
-    STDMETHOD(GetSourceCount)(_Out_ UINT * count) PURE;
-};
-
-}  // namespace Effects
-}  // namespace Graphics
-}  // namespace Windows
-}  // namespace ABI
-
-template <>
-inline constexpr winrt::guid
-    winrt::impl::guid_v<ABI::Windows::Graphics::Effects::IGraphicsEffectD2D1Interop>{
-        0x2FC57384,
-        0xA068,
-        0x44D7,
-        {0xA3, 0x31, 0x30, 0x98, 0x2F, 0xCF, 0x71, 0x77}};
-
-namespace GlassEffects {
-
-namespace wf = winrt::Windows::Foundation;
-namespace wge = winrt::Windows::Graphics::Effects;
-namespace awge = ABI::Windows::Graphics::Effects;
-namespace wuc = winrt::Windows::UI::Composition;
-namespace muc = winrt::Microsoft::UI::Composition;
-namespace mux = winrt::Microsoft::UI::Xaml;
-
-enum class BlurOptimization : uint32_t {
-    Speed = 0,
-    Balanced = 1,
-    Quality = 2,
-};
-
-struct GaussianBlurEffect
-    : winrt::implements<GaussianBlurEffect,
-                        wge::IGraphicsEffect,
-                        wge::IGraphicsEffectSource,
-                        awge::IGraphicsEffectD2D1Interop> {
-    wge::IGraphicsEffectSource Source{nullptr};
-    float BlurAmount = 24.0f;
-    BlurOptimization Optimization = BlurOptimization::Balanced;
-    D2D1_BORDER_MODE BorderMode = D2D1_BORDER_MODE_HARD;
-    winrt::hstring m_name = L"GaussianBlurEffect";
-
-    winrt::hstring Name() { return m_name; }
-    void Name(winrt::hstring name) { m_name = std::move(name); }
-
-    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
-        if (!id) return E_INVALIDARG;
-        *id = CLSID_D2D1GaussianBlur;
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
-        LPCWSTR name,
-        UINT* index,
-        awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
-        if (!index || !mapping) return E_INVALIDARG;
-        std::wstring_view v(name);
-        if (v == L"BlurAmount") {
-            *index = D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION;
-            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
-            return S_OK;
-        }
-        if (v == L"Optimization") {
-            *index = D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION;
-            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
-            return S_OK;
-        }
-        if (v == L"BorderMode") {
-            *index = D2D1_GAUSSIANBLUR_PROP_BORDER_MODE;
-            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
-            return S_OK;
-        }
-        return E_INVALIDARG;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = 3;
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetProperty(
-        UINT index,
-        winrt::impl::abi_t<wf::IPropertyValue>** value) noexcept override try {
-        if (!value) return E_INVALIDARG;
-        switch (index) {
-            case D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION:
-                *value = wf::PropertyValue::CreateSingle(BlurAmount)
-                             .as<winrt::impl::abi_t<wf::IPropertyValue>>()
-                             .detach();
-                return S_OK;
-            case D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION:
-                *value = wf::PropertyValue::CreateUInt32(
-                             static_cast<uint32_t>(Optimization))
-                             .as<winrt::impl::abi_t<wf::IPropertyValue>>()
-                             .detach();
-                return S_OK;
-            case D2D1_GAUSSIANBLUR_PROP_BORDER_MODE:
-                *value = wf::PropertyValue::CreateUInt32(
-                             static_cast<uint32_t>(BorderMode))
-                             .as<winrt::impl::abi_t<wf::IPropertyValue>>()
-                             .detach();
-                return S_OK;
-            default:
-                return E_BOUNDS;
-        }
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-
-    HRESULT STDMETHODCALLTYPE GetSource(
-        UINT index,
-        awge::IGraphicsEffectSource** source) noexcept override {
-        if (!source) return E_INVALIDARG;
-        if (index == 0 && Source) {
-            winrt::copy_to_abi(Source, *reinterpret_cast<void**>(source));
-            return S_OK;
-        }
-        return E_BOUNDS;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = 1;
-        return S_OK;
-    }
-};
-
-struct ColorMatrixEffect
-    : winrt::implements<ColorMatrixEffect,
-                        wge::IGraphicsEffect,
-                        wge::IGraphicsEffectSource,
-                        awge::IGraphicsEffectD2D1Interop> {
-    wge::IGraphicsEffectSource Source{nullptr};
-    float Matrix[20] = {
-        1, 0, 0, 0,  //
-        0, 1, 0, 0,  //
-        0, 0, 1, 0,  //
-        0, 0, 0, 1,  //
-        0, 0, 0, 0,
-    };
-    uint32_t AlphaMode = D2D1_COLORMATRIX_ALPHA_MODE_PREMULTIPLIED;
-    bool ClampOutput = false;
-    winrt::hstring m_name = L"ColorMatrixEffect";
-
-    winrt::hstring Name() { return m_name; }
-    void Name(winrt::hstring name) { m_name = std::move(name); }
-
-    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
-        if (!id) return E_INVALIDARG;
-        *id = CLSID_D2D1ColorMatrix;
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
-        LPCWSTR name,
-        UINT* index,
-        awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
-        if (!index || !mapping) return E_INVALIDARG;
-        std::wstring_view v(name);
-        if (v == L"ColorMatrix") {
-            *index = D2D1_COLORMATRIX_PROP_COLOR_MATRIX;
-            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
-            return S_OK;
-        }
-        if (v == L"AlphaMode") {
-            *index = D2D1_COLORMATRIX_PROP_ALPHA_MODE;
-            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
-            return S_OK;
-        }
-        if (v == L"ClampOutput") {
-            *index = D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT;
-            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
-            return S_OK;
-        }
-        return E_INVALIDARG;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = 3;
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetProperty(
-        UINT index,
-        winrt::impl::abi_t<wf::IPropertyValue>** value) noexcept override try {
-        if (!value) return E_INVALIDARG;
-        switch (index) {
-            case D2D1_COLORMATRIX_PROP_COLOR_MATRIX:
-                *value = wf::PropertyValue::CreateSingleArray(
-                             winrt::array_view<const float>(Matrix, Matrix + 20))
-                             .as<winrt::impl::abi_t<wf::IPropertyValue>>()
-                             .detach();
-                return S_OK;
-            case D2D1_COLORMATRIX_PROP_ALPHA_MODE:
-                *value = wf::PropertyValue::CreateUInt32(AlphaMode)
-                             .as<winrt::impl::abi_t<wf::IPropertyValue>>()
-                             .detach();
-                return S_OK;
-            case D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT:
-                *value = wf::PropertyValue::CreateBoolean(ClampOutput)
-                             .as<winrt::impl::abi_t<wf::IPropertyValue>>()
-                             .detach();
-                return S_OK;
-            default:
-                return E_BOUNDS;
-        }
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-
-    HRESULT STDMETHODCALLTYPE GetSource(
-        UINT index,
-        awge::IGraphicsEffectSource** source) noexcept override {
-        if (!source) return E_INVALIDARG;
-        if (index == 0 && Source) {
-            winrt::copy_to_abi(Source, *reinterpret_cast<void**>(source));
-            return S_OK;
-        }
-        return E_BOUNDS;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = 1;
-        return S_OK;
-    }
-};
-
-struct FloodEffect
-    : winrt::implements<FloodEffect,
-                        wge::IGraphicsEffect,
-                        wge::IGraphicsEffectSource,
-                        awge::IGraphicsEffectD2D1Interop> {
-    winrt::Windows::UI::Color Color{};
-    winrt::hstring m_name = L"FloodEffect";
-
-    winrt::hstring Name() { return m_name; }
-    void Name(winrt::hstring name) { m_name = std::move(name); }
-
-    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
-        if (!id) return E_INVALIDARG;
-        *id = CLSID_D2D1Flood;
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
-        LPCWSTR name,
-        UINT* index,
-        awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
-        if (!index || !mapping) return E_INVALIDARG;
-        if (std::wstring_view(name) == L"Color") {
-            *index = D2D1_FLOOD_PROP_COLOR;
-            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
-            return S_OK;
-        }
-        return E_INVALIDARG;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = 1;
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetProperty(
-        UINT index,
-        winrt::impl::abi_t<wf::IPropertyValue>** value) noexcept override try {
-        if (!value) return E_INVALIDARG;
-        if (index == D2D1_FLOOD_PROP_COLOR) {
-            // D2D1Flood passes RGBA straight through, while D2D1Composite
-            // (SOURCE_OVER) expects premultiplied alpha.
-            float a = Color.A / 255.0f;
-            *value = wf::PropertyValue::CreateSingleArray({
-                         (Color.R / 255.0f) * a,
-                         (Color.G / 255.0f) * a,
-                         (Color.B / 255.0f) * a,
-                         a,
-                     })
-                         .as<winrt::impl::abi_t<wf::IPropertyValue>>()
-                         .detach();
-            return S_OK;
-        }
-        return E_BOUNDS;
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-
-    HRESULT STDMETHODCALLTYPE GetSource(
-        UINT,
-        awge::IGraphicsEffectSource** source) noexcept override {
-        if (!source) return E_INVALIDARG;
-        return E_BOUNDS;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = 0;
-        return S_OK;
-    }
-};
-
-struct CompositeEffect
-    : winrt::implements<CompositeEffect,
-                        wge::IGraphicsEffect,
-                        wge::IGraphicsEffectSource,
-                        awge::IGraphicsEffectD2D1Interop> {
-    std::vector<wge::IGraphicsEffectSource> Sources;
-    D2D1_COMPOSITE_MODE Mode = D2D1_COMPOSITE_MODE_SOURCE_OVER;
-    winrt::hstring m_name = L"CompositeEffect";
-
-    winrt::hstring Name() { return m_name; }
-    void Name(winrt::hstring name) { m_name = std::move(name); }
-
-    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
-        if (!id) return E_INVALIDARG;
-        *id = CLSID_D2D1Composite;
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
-        LPCWSTR name,
-        UINT* index,
-        awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
-        if (!index || !mapping) return E_INVALIDARG;
-        if (std::wstring_view(name) == L"Mode") {
-            *index = D2D1_COMPOSITE_PROP_MODE;
-            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
-            return S_OK;
-        }
-        return E_INVALIDARG;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = 1;
-        return S_OK;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetProperty(
-        UINT index,
-        winrt::impl::abi_t<wf::IPropertyValue>** value) noexcept override try {
-        if (!value) return E_INVALIDARG;
-        if (index == D2D1_COMPOSITE_PROP_MODE) {
-            *value = wf::PropertyValue::CreateUInt32(static_cast<uint32_t>(Mode))
-                         .as<winrt::impl::abi_t<wf::IPropertyValue>>()
-                         .detach();
-            return S_OK;
-        }
-        return E_BOUNDS;
-    } catch (...) {
-        return winrt::to_hresult();
-    }
-
-    HRESULT STDMETHODCALLTYPE GetSource(
-        UINT index,
-        awge::IGraphicsEffectSource** source) noexcept override try {
-        if (!source) return E_INVALIDARG;
-        winrt::copy_to_abi(Sources.at(index), *reinterpret_cast<void**>(source));
-        return S_OK;
-    } catch (...) {
-        return E_BOUNDS;
-    }
-
-    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
-        if (!count) return E_INVALIDARG;
-        *count = static_cast<UINT>(Sources.size());
-        return S_OK;
-    }
-};
-
-// Real-time external desktop backdrop bridge (Microsoft.UI.Content)
-constexpr GUID IID_IContentExternalBackdropLinkStatics = {
-    0x46CAC6FB,
-    0xBB51,
-    0x510A,
-    {0x95, 0x8D, 0xE0, 0xEB, 0x41, 0x60, 0xF6, 0x78}};
-constexpr GUID IID_IContentExternalBackdropLink = {
-    0x1054BF83,
-    0xB35B,
-    0x5FDE,
-    {0x8D, 0xD7, 0xAC, 0x3B, 0xB3, 0xE6, 0xCE, 0x27}};
-
-struct IContentExternalBackdropLink : ::IInspectable {
-    virtual HRESULT STDMETHODCALLTYPE get_DispatcherQueue(void** value) = 0;
-    virtual HRESULT STDMETHODCALLTYPE
-    get_ExternalBackdropBorderMode(INT32* value) = 0;
-    virtual HRESULT STDMETHODCALLTYPE
-    put_ExternalBackdropBorderMode(INT32 value) = 0;
-    virtual HRESULT STDMETHODCALLTYPE get_PlacementVisual(void** value) = 0;
-};
-
-struct IContentExternalBackdropLinkStatics : ::IInspectable {
-    virtual HRESULT STDMETHODCALLTYPE
-    Create(void* compositor, IContentExternalBackdropLink** result) = 0;
-};
-
-struct DispatcherQueueOptionsRaw {
-    DWORD dwSize;
-    INT32 threadType;     // 2 = DQTYPE_THREAD_CURRENT
-    INT32 apartmentType;  // 0 = DQTAT_COM_NONE
-};
-
-[[clang::no_destroy]] static winrt::com_ptr<::IUnknown>
-    g_wucDispatcherQueueController;
-
-static void EnsureWindowsDispatcherQueueOnCurrentThread() {
-    if (g_wucDispatcherQueueController) {
-        return;
-    }
-    HMODULE mod = LoadLibraryExW(L"CoreMessaging.dll", nullptr,
-                                 LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!mod) {
-        return;
-    }
-    using CreateDqc_t = HRESULT(WINAPI*)(DispatcherQueueOptionsRaw, void**);
-    auto createDqc = reinterpret_cast<CreateDqc_t>(
-        GetProcAddress(mod, "CreateDispatcherQueueController"));
-    if (!createDqc) {
-        return;
-    }
-    DispatcherQueueOptionsRaw opts{sizeof(DispatcherQueueOptionsRaw), 2, 0};
-    winrt::com_ptr<::IUnknown> ctrl;
-    HRESULT hr = createDqc(opts, ctrl.put_void());
-    if (SUCCEEDED(hr) && ctrl) {
-        g_wucDispatcherQueueController = std::move(ctrl);
-        Wh_Log(L"Created Windows.System.DispatcherQueue for live host blur");
-    }
-}
-
-static wuc::Compositor CreateSystemCompositor() {
-    try {
-        return wuc::Compositor();
-    } catch (...) {
-        EnsureWindowsDispatcherQueueOnCurrentThread();
-        return wuc::Compositor();
-    }
-}
-
-// Builds a GPU-compiled Direct2D Windows.UI.Composition effect brush using
-// CreateHostBackdropBrush() so DWM blurs live desktop wallpapers, playing
-// videos, and open windows behind Search in real time with exact blur radius.
-static wuc::CompositionEffectBrush CreateLiveHostGlassBrush(
-    wuc::Compositor const& compositor,
-    float blurAmount,
-    float saturation,
-    float brightnessLift,
-    winrt::Windows::UI::Color tint) {
-    auto backdropBrush = compositor.CreateHostBackdropBrush();
-
-    // 1. Real-time GPU Gaussian blur of live desktop / video / windows
-    auto blurEffect = winrt::make_self<GaussianBlurEffect>();
-    blurEffect->Source = wuc::CompositionEffectSourceParameter(L"backdrop");
-    blurEffect->BlurAmount = blurAmount;
-    blurEffect->BorderMode = D2D1_BORDER_MODE_HARD;
-    wge::IGraphicsEffectSource top = *blurEffect;
-
-    // 2. Subtle vibrancy boost so live videos & wallpapers glow smoothly
-    constexpr float kLumaR = 0.2126f;
-    constexpr float kLumaG = 0.7152f;
-    constexpr float kLumaB = 0.0722f;
-    float s = std::max(saturation, 0.0f);
-    float invS = 1.0f - s;
-
-    auto vibMatrix = winrt::make_self<ColorMatrixEffect>();
-    vibMatrix->Source = top;
-    auto& m = vibMatrix->Matrix;
-    m[0] = invS * kLumaR + s;
-    m[1] = invS * kLumaR;
-    m[2] = invS * kLumaR;
-    m[3] = 0.0f;
-    m[4] = invS * kLumaG;
-    m[5] = invS * kLumaG + s;
-    m[6] = invS * kLumaG;
-    m[7] = 0.0f;
-    m[8] = invS * kLumaB;
-    m[9] = invS * kLumaB;
-    m[10] = invS * kLumaB + s;
-    m[11] = 0.0f;
-    m[12] = 0.0f;
-    m[13] = 0.0f;
-    m[14] = 0.0f;
-    m[15] = 1.0f;
-    m[16] = brightnessLift;
-    m[17] = brightnessLift;
-    m[18] = brightnessLift;
-    m[19] = 0.0f;
-    top = *vibMatrix;
-
-    // 3. Neutral smoked-crystal (Dark) or icy-frost (Light) tint
-    auto floodEffect = winrt::make_self<FloodEffect>();
-    floodEffect->Color = tint;
-
-    auto composite = winrt::make_self<CompositeEffect>();
-    composite->Mode = D2D1_COMPOSITE_MODE_SOURCE_OVER;
-    composite->Sources.push_back(top);
-    composite->Sources.push_back(*floodEffect);
-
-    auto factory = compositor.CreateEffectFactory(*composite);
-    auto effectBrush = factory.CreateBrush();
-    effectBrush.SetSourceParameter(L"backdrop", backdropBrush);
-    return effectBrush;
-}
-
-}  // namespace GlassEffects
-
-// ---------------------------------------------------------------------------
 // Settings & global state
 // ---------------------------------------------------------------------------
 enum class StylePreset {
     Normal,
     Compact,
-    Glass,
-    CompactGlass,
 };
 
 struct ModSettings {
     StylePreset preset = StylePreset::Normal;
-    int glassBlurAmount = 12;
-    int glassOpacity = 22;
     int topMargin = 140;
     int horizontalShift = 0;
     bool flipLayout = true;
-    bool removeBingResults = true;
-    bool removeZeroStateRecommendations = true;
     bool restartIfLate = true;
 
-    bool IsCompact() const {
-        return preset == StylePreset::Compact ||
-               preset == StylePreset::CompactGlass;
-    }
-
-    bool IsGlass() const {
-        return preset == StylePreset::Glass ||
-               preset == StylePreset::CompactGlass;
-    }
+    bool IsCompact() const { return preset == StylePreset::Compact; }
 };
 
 static ModSettings g_settings;
+static std::atomic<bool> g_removeBingResults{true};
+static std::atomic<bool> g_removeZeroStateRecommendations{true};
 static std::atomic<bool> g_unloading{false};
 static bool g_started = false;
 static CO_MTA_USAGE_COOKIE g_mtaCookie = nullptr;
 
-static void LoadSettings() {
-    PCWSTR presetStr = Wh_GetStringSetting(L"stylePreset");
-    if (wcscmp(presetStr, L"compact") == 0) {
+static void LoadFilterSettings() {
+    g_removeBingResults.store(Wh_GetIntSetting(L"removeBingResults") != 0,
+                              std::memory_order_relaxed);
+    g_removeZeroStateRecommendations.store(
+        Wh_GetIntSetting(L"removeZeroStateRecommendations") != 0,
+        std::memory_order_relaxed);
+}
+
+static void LoadUiSettings() {
+    auto presetStr = WindhawkUtils::StringSetting::make(L"stylePreset");
+    if (wcscmp(presetStr.get(), L"compact") == 0) {
         g_settings.preset = StylePreset::Compact;
-    } else if (wcscmp(presetStr, L"glass") == 0) {
-        g_settings.preset = StylePreset::Glass;
-    } else if (wcscmp(presetStr, L"compactGlass") == 0) {
-        g_settings.preset = StylePreset::CompactGlass;
     } else {
         g_settings.preset = StylePreset::Normal;
     }
-    Wh_FreeStringSetting(presetStr);
 
-    g_settings.glassBlurAmount =
-        std::clamp(Wh_GetIntSetting(L"glassBlurAmount"), 0, 80);
-    g_settings.glassOpacity =
-        std::clamp(Wh_GetIntSetting(L"glassOpacity"), 0, 100);
     g_settings.topMargin = Wh_GetIntSetting(L"topMargin");
     g_settings.horizontalShift = Wh_GetIntSetting(L"horizontalShift");
     g_settings.flipLayout = Wh_GetIntSetting(L"flipLayout") != 0;
-    g_settings.removeBingResults = Wh_GetIntSetting(L"removeBingResults") != 0;
-    g_settings.removeZeroStateRecommendations =
-        Wh_GetIntSetting(L"removeZeroStateRecommendations") != 0;
     g_settings.restartIfLate = Wh_GetIntSetting(L"restartIfLate") != 0;
+}
+
+static void LoadSettings() {
+    LoadFilterSettings();
+    LoadUiSettings();
 }
 
 static bool IsComposerProcess() {
@@ -835,6 +246,9 @@ static bool RunFromWindowThread(HWND hWnd,
 
 // ---------------------------------------------------------------------------
 // Part 1: PaletteCatalog filtering (strips Bing / WebSearch & ZeroState)
+// PaletteCatalog vtable hooks, Changed subscriber tracking, and late-load
+// restart pattern adapted from New Windows Search Extensions by
+// TurtlesMaster1 (MIT License).
 // ---------------------------------------------------------------------------
 namespace CatalogFilter {
 
@@ -936,7 +350,8 @@ static bool IsKnownBlockedBingId(std::wstring const& extId) {
     if (extId.empty()) {
         return false;
     }
-    if (ContainsIgnoreCase(extId, L"Bing") ||
+    if (ContainsIgnoreCase(extId, L"BingSearch") ||
+        ContainsIgnoreCase(extId, L"Microsoft.Bing") ||
         ContainsIgnoreCase(extId, L"WebSearch")) {
         return true;
     }
@@ -986,12 +401,10 @@ static DefInfo InspectDefinition(IPaletteExtensionDefinition* def) {
         return info;
     }
 
-    if (ContainsIgnoreCase(info.extId, L"Bing") ||
+    if (ContainsIgnoreCase(info.extId, L"BingSearch") ||
+        ContainsIgnoreCase(info.extId, L"Microsoft.Bing") ||
         ContainsIgnoreCase(info.extId, L"WebSearch") ||
-        ContainsIgnoreCase(info.displayName, L"Bing") ||
-        ContainsIgnoreCase(info.displayName, L"WebSearch") ||
-        ContainsIgnoreCase(info.displayName, L"Web Search") ||
-        ContainsIgnoreCase(info.pkgFamily, L"Bing") ||
+        ContainsIgnoreCase(info.pkgFamily, L"Microsoft.Bing") ||
         ContainsIgnoreCase(info.pkgFamily, L"WebSearch")) {
         info.isBingOrWeb = true;
     }
@@ -1091,9 +504,11 @@ static void FilterDefinitionsArray(UINT32* n,
         }
 
         DefInfo info = InspectDefinition(def);
-        bool drop =
-            (g_settings.removeBingResults && info.isBingOrWeb) ||
-            (g_settings.removeZeroStateRecommendations && info.isPureZeroState);
+        bool drop = (g_removeBingResults.load(std::memory_order_relaxed) &&
+                     info.isBingOrWeb) ||
+                    (g_removeZeroStateRecommendations.load(
+                         std::memory_order_relaxed) &&
+                     info.isPureZeroState);
 
         if (drop) {
             Wh_Log(L"[%s] Filtered provider: id='%s' name='%s' (bing=%d zero=%d)",
@@ -1127,7 +542,7 @@ static HRESULT STDMETHODCALLTYPE h_GetPalettes(void* self,
 static HRESULT STDMETHODCALLTYPE h_GetPalette(void* self,
                                               HSTRING id,
                                               void** result) {
-    if (!g_unloading && g_settings.removeBingResults &&
+    if (!g_unloading && g_removeBingResults.load(std::memory_order_relaxed) &&
         IsVtable(self, g_catalogVt) &&
         IsKnownBlockedBingId(BorrowHString(id))) {
         if (result) {
@@ -1174,13 +589,13 @@ static void STDMETHODCALLTYPE h_GetOrdered(void* self,
     }
 
     std::wstring kindStr = BorrowHString(kind);
-    if (g_settings.removeZeroStateRecommendations &&
+    if (g_removeZeroStateRecommendations.load(std::memory_order_relaxed) &&
         ContainsIgnoreCase(kindStr, L"ZeroState")) {
         ClearDefinitionsArray(n, arr);
         return;
     }
 
-    if (g_settings.removeBingResults &&
+    if (g_removeBingResults.load(std::memory_order_relaxed) &&
         ContainsIgnoreCase(kindStr, L"WebSearch")) {
         ClearDefinitionsArray(n, arr);
         return;
@@ -1190,7 +605,7 @@ static void STDMETHODCALLTYPE h_GetOrdered(void* self,
 }
 
 static BOOL STDMETHODCALLTYPE h_IsEnabled(void* self, HSTRING id) {
-    if (!g_unloading && g_settings.removeBingResults &&
+    if (!g_unloading && g_removeBingResults.load(std::memory_order_relaxed) &&
         IsVtable(self, g_privateVt) &&
         IsKnownBlockedBingId(BorrowHString(id))) {
         return FALSE;
@@ -1199,7 +614,7 @@ static BOOL STDMETHODCALLTYPE h_IsEnabled(void* self, HSTRING id) {
 }
 
 static BOOL STDMETHODCALLTYPE h_IsUserDisabled(void* self, HSTRING id) {
-    if (!g_unloading && g_settings.removeBingResults &&
+    if (!g_unloading && g_removeBingResults.load(std::memory_order_relaxed) &&
         IsVtable(self, g_privateVt) &&
         IsKnownBlockedBingId(BorrowHString(id))) {
         return TRUE;
@@ -1312,7 +727,10 @@ static void ClearSubscribers() {
 }  // namespace CatalogFilter
 
 // ---------------------------------------------------------------------------
-// Part 3: Spotlight positioning, layout flip, Compact & Hyper Glassmorphism
+// Part 2: Spotlight positioning, layout flip, and Compact preset
+// Window tracking (ShowWindow/DestroyWindow + FocusManager) and ClippingAnchor
+// margin positioning adapted from Shell Flyout Positions by m417z (MIT
+// License).
 // ---------------------------------------------------------------------------
 namespace SpotlightUI {
 
@@ -1325,7 +743,6 @@ static bool g_inApplyStyle = false;
 
 static winrt::weak_ref<mux::FrameworkElement> g_rootGridWeakRef;
 static winrt::weak_ref<mux::FrameworkElement> g_clippingAnchorWeakRef;
-static winrt::weak_ref<mux::Controls::Grid> g_acrylicAnchorWeakRef;
 static winrt::weak_ref<mux::Controls::Grid> g_backPlateWeakRef;
 static winrt::weak_ref<mux::Controls::Grid> g_composerWeakRef;
 static winrt::weak_ref<mux::Controls::Grid> g_composerCommandBarWeakRef;
@@ -1339,12 +756,7 @@ static int64_t g_marginToken = 0;
 static int64_t g_composerMarginToken = 0;
 static int64_t g_composerCommandBarMarginToken = 0;
 static int64_t g_resultsListMarginToken = 0;
-static int64_t g_backPlateBgToken = 0;
-static int64_t g_backPlateBorderToken = 0;
-static int64_t g_composerBgToken = 0;
-static int64_t g_composerBorderToken = 0;
 static winrt::event_token g_backPlateLayoutUpdatedToken{};
-static winrt::event_token g_backPlateThemeChangedToken{};
 
 // Saved original positioning & layout values
 static std::optional<mux::HorizontalAlignment> g_origHorizontalAlignment;
@@ -1370,77 +782,6 @@ static std::optional<mux::Thickness> g_origEntryMargin;
 static std::optional<mux::VerticalAlignment> g_origEntryVertAlign;
 static std::optional<mux::VerticalAlignment> g_origEntryVertContentAlign;
 static bool g_compactApplied = false;
-
-// Saved original Glassmorphism-affected values (preserves TemplateBindings &
-// Style setters cleanly via ReadLocalValue / ClearValue)
-struct SavedDepProp {
-    bool saved = false;
-    bool wasUnset = true;
-    winrt::Windows::Foundation::IInspectable localValue{nullptr};
-
-    void Save(mux::DependencyObject const& obj,
-              mux::DependencyProperty const& prop) {
-        if (saved || !obj) {
-            return;
-        }
-        auto val = obj.ReadLocalValue(prop);
-        if (val == mux::DependencyProperty::UnsetValue()) {
-            wasUnset = true;
-            localValue = nullptr;
-        } else {
-            wasUnset = false;
-            localValue = val;
-        }
-        saved = true;
-    }
-
-    void Restore(mux::DependencyObject const& obj,
-                 mux::DependencyProperty const& prop) {
-        if (!saved || !obj) {
-            return;
-        }
-        if (wasUnset) {
-            obj.ClearValue(prop);
-        } else {
-            obj.SetValue(prop, localValue);
-        }
-    }
-
-    void Reset() {
-        saved = false;
-        wasUnset = true;
-        localValue = nullptr;
-    }
-};
-
-static bool g_origGlassSaved = false;
-static bool g_glassApplied = false;
-static int g_appliedGlassBlur = -1;
-static int g_appliedGlassOpacity = -1;
-static bool g_appliedGlassIsLight = false;
-static winrt::weak_ref<mux::Controls::Border> g_glassHostBorderWeakRef;
-[[clang::no_destroy]] static winrt::com_ptr<
-    GlassEffects::IContentExternalBackdropLink>
-    g_externalBackdropLink;
-[[clang::no_destroy]] static winrt::Windows::UI::Composition::Compositor
-    g_wucCompositor{nullptr};
-[[clang::no_destroy]] static winrt::Windows::UI::Composition::
-    CompositionEffectBrush g_activeEffectBrush{nullptr};
-[[clang::no_destroy]] static winrt::Microsoft::UI::Composition::
-    SystemBackdrops::DesktopAcrylicController g_fallbackAcrylicCtrl{nullptr};
-[[clang::no_destroy]] static SavedDepProp g_savedAcrylicAnchorBg;
-[[clang::no_destroy]] static SavedDepProp g_savedBackPlateBg;
-[[clang::no_destroy]] static SavedDepProp g_savedBackPlateBorderBrush;
-[[clang::no_destroy]] static SavedDepProp g_savedBackPlateBorderThickness;
-[[clang::no_destroy]] static SavedDepProp g_savedComposerBg;
-[[clang::no_destroy]] static SavedDepProp g_savedComposerBorderBrush;
-[[clang::no_destroy]] static SavedDepProp g_savedComposerBorderThickness;
-[[clang::no_destroy]] static SavedDepProp g_savedEntryBg;
-[[clang::no_destroy]] static SavedDepProp g_savedResultsListBg;
-[[clang::no_destroy]] static std::map<std::wstring,
-                                      winrt::Windows::Foundation::IInspectable>
-    g_origBackPlateResources;
-static std::set<std::wstring> g_insertedBackPlateResourceKeys;
 
 // Original 5 RowDefinition objects of BackPlate
 static std::vector<winrt::weak_ref<mux::Controls::RowDefinition>> g_origRowDefs;
@@ -1511,59 +852,6 @@ static mux::FrameworkElement FindDescendantByName(
         }
     }
     return nullptr;
-}
-
-static uint8_t ClampByte(double v) {
-    if (v <= 0.0) {
-        return 0;
-    }
-    if (v >= 255.0) {
-        return 255;
-    }
-    return static_cast<uint8_t>(std::lround(v));
-}
-
-static winrt::Windows::UI::Color MakeColor(uint8_t a,
-                                           uint8_t r,
-                                           uint8_t g,
-                                           uint8_t b) {
-    return winrt::Windows::UI::Color{a, r, g, b};
-}
-
-static mux::Media::SolidColorBrush MakeSolidBrush(uint8_t a,
-                                                  uint8_t r,
-                                                  uint8_t g,
-                                                  uint8_t b) {
-    return mux::Media::SolidColorBrush(MakeColor(a, r, g, b));
-}
-
-static mux::Media::LinearGradientBrush MakeGlassGradient(
-    winrt::Windows::UI::Color topLeft,
-    winrt::Windows::UI::Color mid,
-    winrt::Windows::UI::Color bottomRight,
-    float endX = 1.0f,
-    float endY = 1.0f) {
-    mux::Media::LinearGradientBrush brush;
-    brush.StartPoint(winrt::Windows::Foundation::Point{0.0f, 0.0f});
-    brush.EndPoint(winrt::Windows::Foundation::Point{endX, endY});
-
-    auto stops = brush.GradientStops();
-    mux::Media::GradientStop s0;
-    s0.Color(topLeft);
-    s0.Offset(0.0);
-    stops.Append(s0);
-
-    mux::Media::GradientStop s1;
-    s1.Color(mid);
-    s1.Offset(0.48);
-    stops.Append(s1);
-
-    mux::Media::GradientStop s2;
-    s2.Color(bottomRight);
-    s2.Offset(1.0);
-    stops.Append(s2);
-
-    return brush;
 }
 
 static void ApplyBackPlateRowOrder(mux::Controls::Grid const& backPlate,
@@ -1886,503 +1174,6 @@ static void ApplyCompactMode(bool restore) {
     g_compactApplied = wantCompact;
 }
 
-static void SetBackPlateResource(mux::Controls::Grid const& backPlate,
-                                 const wchar_t* keyName,
-                                 mux::Media::Brush const& brush) {
-    auto res = backPlate.Resources();
-    auto key = winrt::box_value(winrt::hstring(keyName));
-    std::wstring k(keyName);
-    if (g_origBackPlateResources.find(k) == g_origBackPlateResources.end() &&
-        g_insertedBackPlateResourceKeys.find(k) ==
-            g_insertedBackPlateResourceKeys.end()) {
-        if (res.HasKey(key)) {
-            g_origBackPlateResources[k] = res.Lookup(key);
-        } else {
-            g_insertedBackPlateResourceKeys.insert(k);
-        }
-    }
-    res.Insert(key, brush);
-}
-
-static void RestoreBackPlateResources(mux::Controls::Grid const& backPlate) {
-    if (!backPlate) {
-        return;
-    }
-    auto res = backPlate.Resources();
-    for (auto const& [k, v] : g_origBackPlateResources) {
-        res.Insert(winrt::box_value(winrt::hstring(k)), v);
-    }
-    for (auto const& k : g_insertedBackPlateResourceKeys) {
-        auto key = winrt::box_value(winrt::hstring(k));
-        if (res.HasKey(key)) {
-            res.Remove(key);
-        }
-    }
-    g_origBackPlateResources.clear();
-    g_insertedBackPlateResourceKeys.clear();
-}
-
-static void ResetSavedGlassProps() {
-    g_origGlassSaved = false;
-    g_savedAcrylicAnchorBg.Reset();
-    g_savedBackPlateBg.Reset();
-    g_savedBackPlateBorderBrush.Reset();
-    g_savedBackPlateBorderThickness.Reset();
-    g_savedComposerBg.Reset();
-    g_savedComposerBorderBrush.Reset();
-    g_savedComposerBorderThickness.Reset();
-    g_savedEntryBg.Reset();
-    g_savedResultsListBg.Reset();
-    g_origBackPlateResources.clear();
-    g_insertedBackPlateResourceKeys.clear();
-}
-
-static void ReleaseActiveGlassBrush() {
-    // 1. Disconnect PlacementVisual from XAML before closing the link to avoid
-    //    any WinUI 3 disposal issues.
-    if (auto border = g_glassHostBorderWeakRef.get()) {
-        try {
-            mux::Hosting::ElementCompositionPreview::SetElementChildVisual(
-                border, nullptr);
-        } catch (...) {
-        }
-        if (auto acrylicAnchor = g_acrylicAnchorWeakRef.get()) {
-            try {
-                auto borderElem = border.as<mux::UIElement>();
-                auto children = acrylicAnchor.Children();
-                for (uint32_t i = 0; i < children.Size(); i++) {
-                    if (children.GetAt(i) == borderElem) {
-                        children.RemoveAt(i);
-                        break;
-                    }
-                }
-            } catch (...) {
-            }
-        }
-    }
-    g_glassHostBorderWeakRef = nullptr;
-
-    // 2. Close fallback DesktopAcrylicController if it was used
-    if (g_fallbackAcrylicCtrl) {
-        try {
-            g_fallbackAcrylicCtrl.RemoveAllSystemBackdropTargets();
-            g_fallbackAcrylicCtrl.as<winrt::Windows::Foundation::IClosable>()
-                .Close();
-        } catch (...) {
-        }
-        g_fallbackAcrylicCtrl = nullptr;
-    }
-
-    // 3. Clear SystemBackdrop and close ContentExternalBackdropLink
-    if (g_externalBackdropLink) {
-        try {
-            winrt::Windows::Foundation::IInspectable insp{nullptr};
-            winrt::copy_from_abi(insp, g_externalBackdropLink.get());
-            if (auto target =
-                    insp.try_as<winrt::Microsoft::UI::Composition::
-                                    ICompositionSupportsSystemBackdrop>()) {
-                target.SystemBackdrop(nullptr);
-            }
-            if (auto closable =
-                    insp.try_as<winrt::Windows::Foundation::IClosable>()) {
-                closable.Close();
-            }
-        } catch (...) {
-        }
-        g_externalBackdropLink = nullptr;
-    }
-
-    // 4. Close the active Windows.UI.Composition effect brush
-    if (g_activeEffectBrush) {
-        try {
-            g_activeEffectBrush.Close();
-        } catch (...) {
-        }
-        g_activeEffectBrush = nullptr;
-    }
-
-    g_appliedGlassBlur = -1;
-    g_appliedGlassOpacity = -1;
-}
-
-static bool UpdateExternalGlassBackdrop(
-    mux::Controls::Grid const& acrylicAnchor,
-    mux::Controls::Grid const& backPlate,
-    float blurAmount,
-    float saturation,
-    float lift,
-    bool isLight,
-    double opacityFactor,
-    winrt::Windows::UI::Color crystalTint) {
-    if (!acrylicAnchor || !backPlate) {
-        return false;
-    }
-
-    try {
-        auto border = g_glassHostBorderWeakRef.get();
-        if (!border) {
-            mux::Controls::Border hostBorder;
-            hostBorder.IsHitTestVisible(false);
-            hostBorder.HorizontalAlignment(mux::HorizontalAlignment::Stretch);
-            hostBorder.VerticalAlignment(mux::VerticalAlignment::Stretch);
-            hostBorder.Background(MakeSolidBrush(0, 0, 0, 0));
-            acrylicAnchor.Children().InsertAt(0, hostBorder);
-            g_glassHostBorderWeakRef = hostBorder;
-            border = hostBorder;
-        }
-
-        auto hostVisual =
-            mux::Hosting::ElementCompositionPreview::GetElementVisual(border);
-        auto liftedCompositor = hostVisual.Compositor();
-
-        if (!g_externalBackdropLink) {
-            auto factory = winrt::get_activation_factory<
-                winrt::Windows::Foundation::IInspectable>(
-                L"Microsoft.UI.Content.ContentExternalBackdropLink");
-            winrt::com_ptr<GlassEffects::IContentExternalBackdropLinkStatics>
-                statics;
-            HRESULT hr =
-                reinterpret_cast<::IUnknown*>(winrt::get_abi(factory))
-                    ->QueryInterface(
-                        GlassEffects::IID_IContentExternalBackdropLinkStatics,
-                        statics.put_void());
-            if (FAILED(hr) || !statics) {
-                Wh_Log(L"IContentExternalBackdropLinkStatics failed (0x%08lX)",
-                       hr);
-                return false;
-            }
-
-            winrt::com_ptr<GlassEffects::IContentExternalBackdropLink> link;
-            hr = statics->Create(winrt::get_abi(liftedCompositor), link.put());
-            if (FAILED(hr) || !link) {
-                Wh_Log(L"ContentExternalBackdropLink::Create failed (0x%08lX)",
-                       hr);
-                return false;
-            }
-
-            // Hard border mode keeps rounded corners crisp with zero dark bleed
-            link->put_ExternalBackdropBorderMode(1);
-
-            void* rawVis = nullptr;
-            hr = link->get_PlacementVisual(&rawVis);
-            if (FAILED(hr) || !rawVis) {
-                Wh_Log(L"get_PlacementVisual failed (0x%08lX)", hr);
-                return false;
-            }
-
-            winrt::Microsoft::UI::Composition::Visual placementVisual{
-                rawVis, winrt::take_ownership_from_abi};
-            placementVisual.RelativeSizeAdjustment(
-                winrt::Windows::Foundation::Numerics::float2{1.0f, 1.0f});
-
-            // Clip the external backdrop visual to BackPlate's exact rounded
-            // corners and track live resize animations on the GPU thread.
-            double cr = backPlate.CornerRadius().TopLeft;
-            if (cr <= 0.0) {
-                cr = acrylicAnchor.CornerRadius().TopLeft;
-            }
-            if (cr <= 0.0) {
-                cr = 24.0;
-            }
-            auto geom = liftedCompositor.CreateRoundedRectangleGeometry();
-            geom.CornerRadius(winrt::Windows::Foundation::Numerics::float2{
-                static_cast<float>(cr), static_cast<float>(cr)});
-            auto sizeAnim =
-                liftedCompositor.CreateExpressionAnimation(L"host.Size");
-            sizeAnim.SetReferenceParameter(L"host", hostVisual);
-            geom.StartAnimation(L"Size", sizeAnim);
-            placementVisual.Clip(liftedCompositor.CreateGeometricClip(geom));
-
-            mux::Hosting::ElementCompositionPreview::SetElementChildVisual(
-                border, placementVisual);
-            g_externalBackdropLink = std::move(link);
-            Wh_Log(L"Attached real-time ContentExternalBackdropLink (cr=%.1f)",
-                   cr);
-        }
-
-        winrt::Windows::Foundation::IInspectable linkInsp{nullptr};
-        winrt::copy_from_abi(linkInsp, g_externalBackdropLink.get());
-        auto backdropTarget =
-            linkInsp.try_as<winrt::Microsoft::UI::Composition::
-                                ICompositionSupportsSystemBackdrop>();
-        if (!backdropTarget) {
-            Wh_Log(L"ICompositionSupportsSystemBackdrop unavailable on link");
-            return false;
-        }
-
-        // Primary path: Windows.UI.Composition::Compositor +
-        // CreateHostBackdropBrush() gives real-time DWM desktop/video/window
-        // blur with our EXACT customizable Gaussian blur radius & tint!
-        try {
-            if (!g_wucCompositor) {
-                g_wucCompositor = GlassEffects::CreateSystemCompositor();
-            }
-
-            auto newBrush = GlassEffects::CreateLiveHostGlassBrush(
-                g_wucCompositor, blurAmount, saturation, lift, crystalTint);
-
-            if (g_fallbackAcrylicCtrl) {
-                g_fallbackAcrylicCtrl.RemoveAllSystemBackdropTargets();
-                g_fallbackAcrylicCtrl
-                    .as<winrt::Windows::Foundation::IClosable>()
-                    .Close();
-                g_fallbackAcrylicCtrl = nullptr;
-            }
-
-            backdropTarget.SystemBackdrop(newBrush);
-
-            if (g_activeEffectBrush) {
-                try {
-                    g_activeEffectBrush.Close();
-                } catch (...) {
-                }
-            }
-            g_activeEffectBrush = std::move(newBrush);
-            Wh_Log(L"Applied live HostBackdrop Gaussian blur (radius=%.1f)",
-                   blurAmount);
-            return true;
-        } catch (...) {
-            HRESULT hr = winrt::to_hresult();
-            Wh_Log(L"Live HostBackdrop brush failed (0x%08lX); using "
-                   L"DesktopAcrylicController Thin fallback",
-                   hr);
-        }
-
-        // Automatic fallback: dedicated DesktopAcrylicController (Thin)
-        // attached ONLY to our ContentExternalBackdropLink.
-        namespace sb = winrt::Microsoft::UI::Composition::SystemBackdrops;
-        if (sb::DesktopAcrylicController::IsSupported()) {
-            if (!g_fallbackAcrylicCtrl) {
-                g_fallbackAcrylicCtrl = sb::DesktopAcrylicController();
-                g_fallbackAcrylicCtrl.AddSystemBackdropTarget(backdropTarget);
-            }
-            g_fallbackAcrylicCtrl.Kind(sb::DesktopAcrylicKind::Thin);
-            auto tintRgb = isLight ? MakeColor(255, 245, 248, 255)
-                                   : MakeColor(255, 20, 22, 28);
-            g_fallbackAcrylicCtrl.TintColor(tintRgb);
-            g_fallbackAcrylicCtrl.FallbackColor(tintRgb);
-            g_fallbackAcrylicCtrl.TintOpacity(
-                static_cast<float>(std::clamp(opacityFactor, 0.0, 1.0)));
-            g_fallbackAcrylicCtrl.LuminosityOpacity(
-                isLight ? 0.14f : 0.06f);
-
-            sb::SystemBackdropConfiguration cfg;
-            cfg.IsInputActive(true);
-            cfg.Theme(isLight ? sb::SystemBackdropTheme::Light
-                              : sb::SystemBackdropTheme::Dark);
-            g_fallbackAcrylicCtrl.SetSystemBackdropConfiguration(cfg);
-            return true;
-        }
-
-        return false;
-    } catch (...) {
-        HRESULT hr = winrt::to_hresult();
-        Wh_Log(L"UpdateExternalGlassBackdrop error 0x%08lX", hr);
-        return false;
-    }
-}
-
-// Hyper Glassmorphism: real-time desktop/video/window blur via
-// ContentExternalBackdropLink + Windows.UI.Composition HostBackdropBrush +
-// Direct2D Gaussian blur + vibrancy boost + Neutral Smoked Crystal (Dark) /
-// Icy Crystal Frost (Light) + specular rims.
-// Completely untouched in Normal and Compact presets!
-static void ApplyGlassmorphism(bool restore) {
-    auto backPlate = g_backPlateWeakRef.get();
-    auto acrylicAnchor = g_acrylicAnchorWeakRef.get();
-    auto composer = g_composerWeakRef.get();
-    auto entry = g_entryWeakRef.get();
-    auto resultsList = g_resultsListWeakRef.get();
-    if (!backPlate) {
-        if (restore) {
-            ReleaseActiveGlassBrush();
-            ResetSavedGlassProps();
-            g_glassApplied = false;
-        }
-        return;
-    }
-
-    bool wantGlass = !restore && g_settings.IsGlass();
-
-    if (!wantGlass) {
-        if (g_glassApplied && g_origGlassSaved) {
-            g_savedBackPlateBg.Restore(
-                backPlate, mux::Controls::Panel::BackgroundProperty());
-            g_savedBackPlateBorderBrush.Restore(
-                backPlate, mux::Controls::Grid::BorderBrushProperty());
-            g_savedBackPlateBorderThickness.Restore(
-                backPlate, mux::Controls::Grid::BorderThicknessProperty());
-            if (acrylicAnchor) {
-                g_savedAcrylicAnchorBg.Restore(
-                    acrylicAnchor, mux::Controls::Panel::BackgroundProperty());
-            }
-            if (composer) {
-                g_savedComposerBg.Restore(
-                    composer, mux::Controls::Panel::BackgroundProperty());
-                g_savedComposerBorderBrush.Restore(
-                    composer, mux::Controls::Grid::BorderBrushProperty());
-                g_savedComposerBorderThickness.Restore(
-                    composer, mux::Controls::Grid::BorderThicknessProperty());
-            }
-            if (entry) {
-                g_savedEntryBg.Restore(
-                    entry, mux::Controls::Control::BackgroundProperty());
-            }
-            if (resultsList) {
-                g_savedResultsListBg.Restore(
-                    resultsList, mux::Controls::Control::BackgroundProperty());
-            }
-            RestoreBackPlateResources(backPlate);
-            ReleaseActiveGlassBrush();
-            g_glassApplied = false;
-        }
-        if (restore) {
-            ReleaseActiveGlassBrush();
-            ResetSavedGlassProps();
-        }
-        return;
-    }
-
-    if (!g_origGlassSaved) {
-        if (acrylicAnchor) {
-            g_savedAcrylicAnchorBg.Save(
-                acrylicAnchor, mux::Controls::Panel::BackgroundProperty());
-        }
-        g_savedBackPlateBg.Save(backPlate,
-                                mux::Controls::Panel::BackgroundProperty());
-        g_savedBackPlateBorderBrush.Save(
-            backPlate, mux::Controls::Grid::BorderBrushProperty());
-        g_savedBackPlateBorderThickness.Save(
-            backPlate, mux::Controls::Grid::BorderThicknessProperty());
-        if (composer) {
-            g_savedComposerBg.Save(composer,
-                                   mux::Controls::Panel::BackgroundProperty());
-            g_savedComposerBorderBrush.Save(
-                composer, mux::Controls::Grid::BorderBrushProperty());
-            g_savedComposerBorderThickness.Save(
-                composer, mux::Controls::Grid::BorderThicknessProperty());
-        }
-        if (entry) {
-            g_savedEntryBg.Save(entry,
-                                mux::Controls::Control::BackgroundProperty());
-        }
-        if (resultsList) {
-            g_savedResultsListBg.Save(
-                resultsList, mux::Controls::Control::BackgroundProperty());
-        }
-        g_origGlassSaved = true;
-    }
-
-    if (acrylicAnchor) {
-        acrylicAnchor.Background(MakeSolidBrush(0, 0, 0, 0));
-    }
-
-    bool isLight = backPlate.ActualTheme() == mux::ElementTheme::Light;
-    float blurAmount = static_cast<float>(g_settings.glassBlurAmount);
-    double opacityFactor =
-        std::clamp(g_settings.glassOpacity, 0, 100) / 100.0;
-
-    // Dark Mode: Neutral Smoked Crystal (clear enough for live videos &
-    // wallpapers to blur vividly through while keeping white text crisp).
-    // Light Mode: Bright Icy Crystal Frost.
-    winrt::Windows::UI::Color crystalTint =
-        isLight ? MakeColor(ClampByte(opacityFactor * 255.0 * 1.10 + 14.0), 245,
-                            248, 255)
-                : MakeColor(ClampByte(opacityFactor * 255.0 * 1.00 + 6.0), 18,
-                            20, 26);
-
-    float saturation = isLight ? 1.20f : 1.28f;
-    float lift = isLight ? 0.02f : 0.0f;
-
-    bool needsBackdropRefresh = !g_externalBackdropLink ||
-                                g_appliedGlassBlur !=
-                                    g_settings.glassBlurAmount ||
-                                g_appliedGlassOpacity !=
-                                    g_settings.glassOpacity ||
-                                g_appliedGlassIsLight != isLight;
-
-    if (needsBackdropRefresh) {
-        if (UpdateExternalGlassBackdrop(acrylicAnchor, backPlate, blurAmount,
-                                        saturation, lift, isLight,
-                                        opacityFactor, crystalTint)) {
-            g_appliedGlassBlur = g_settings.glassBlurAmount;
-            g_appliedGlassOpacity = g_settings.glassOpacity;
-            g_appliedGlassIsLight = isLight;
-        }
-    }
-
-    // Ultra-sheer diagonal glass reflection sheen on BackPlate so 100% of the
-    // live blurred video/desktop behind it shines right through.
-    backPlate.Background(MakeGlassGradient(
-        MakeColor(isLight ? 44 : 24, 255, 255, 255),
-        MakeColor(isLight ? 8 : 0, 255, 255, 255),
-        MakeColor(isLight ? 28 : 12, 255, 255, 255)));
-
-    // Crisp luminous specular glass rim around BackPlate
-    backPlate.BorderBrush(MakeGlassGradient(
-        MakeColor(isLight ? 225 : 165, 255, 255, 255),
-        MakeColor(isLight ? 100 : 48, 240, 244, 255),
-        MakeColor(isLight ? 185 : 118, 255, 255, 255)));
-    backPlate.BorderThickness(mux::Thickness{1.35, 1.35, 1.35, 1.35});
-
-    if (composer) {
-        // Sheer smoked-crystal inner pill for the search input
-        composer.Background(MakeGlassGradient(
-            MakeColor(isLight ? 92 : 30, 255, 255, 255),
-            MakeColor(isLight ? 52 : 12, 240, 244, 255),
-            MakeColor(isLight ? 72 : 22, 255, 255, 255), 0.0f, 1.0f));
-        composer.BorderBrush(MakeGlassGradient(
-            MakeColor(isLight ? 195 : 102, 255, 255, 255),
-            MakeColor(isLight ? 85 : 38, 255, 255, 255),
-            MakeColor(isLight ? 150 : 72, 255, 255, 255)));
-        composer.BorderThickness(mux::Thickness{1.05, 1.05, 1.05, 1.05});
-    }
-
-    if (entry) {
-        entry.Background(MakeSolidBrush(0, 0, 0, 0));
-    }
-
-    if (resultsList) {
-        resultsList.Background(MakeSolidBrush(0, 0, 0, 0));
-    }
-
-    // Sheer frosted glass result cards with crisp translucent rim borders
-    uint8_t hoverBgA = isLight ? 80 : 32;
-    uint8_t pressBgA = isLight ? 56 : 20;
-    uint8_t selBgA = isLight ? 112 : 48;
-    uint8_t selHoverBgA = isLight ? 136 : 60;
-    uint8_t hoverBdA = isLight ? 130 : 68;
-    uint8_t selBdA = isLight ? 175 : 98;
-
-    SetBackPlateResource(backPlate, L"ComposerListViewItemBackground",
-                         MakeSolidBrush(0, 0, 0, 0));
-    SetBackPlateResource(backPlate,
-                         L"ComposerListViewItemBackgroundPointerOver",
-                         MakeSolidBrush(hoverBgA, 255, 255, 255));
-    SetBackPlateResource(backPlate, L"ComposerListViewItemBackgroundPressed",
-                         MakeSolidBrush(pressBgA, 255, 255, 255));
-    SetBackPlateResource(backPlate, L"ComposerListViewItemBackgroundSelected",
-                         MakeSolidBrush(selBgA, 255, 255, 255));
-    SetBackPlateResource(backPlate,
-                         L"ComposerListViewItemBackgroundSelectedPointerOver",
-                         MakeSolidBrush(selHoverBgA, 255, 255, 255));
-    SetBackPlateResource(backPlate,
-                         L"ComposerListViewItemBackgroundSelectedPressed",
-                         MakeSolidBrush(hoverBgA, 255, 255, 255));
-    SetBackPlateResource(backPlate, L"ComposerListViewItemBorderBrush",
-                         MakeSolidBrush(0, 0, 0, 0));
-    SetBackPlateResource(backPlate,
-                         L"ComposerListViewItemBorderBrushPointerOver",
-                         MakeSolidBrush(hoverBdA, 255, 255, 255));
-    SetBackPlateResource(backPlate, L"ComposerListViewItemBorderBrushSelected",
-                         MakeSolidBrush(selBdA, 255, 255, 255));
-    SetBackPlateResource(backPlate,
-                         L"ComposerListViewItemBorderBrushSelectedPointerOver",
-                         MakeSolidBrush(145, 255, 255, 255));
-
-    g_glassApplied = true;
-}
-
 static void ApplySpotlightPosition(mux::FrameworkElement const& rootGrid,
                                    mux::FrameworkElement const& clippingAnchor,
                                    bool restore) {
@@ -2482,7 +1273,6 @@ static void ApplyAll(bool restore = false) {
         ApplySpotlightPosition(rootGrid, clippingAnchor, restore);
         ApplyLayoutFlip(restore);
         ApplyCompactMode(restore);
-        ApplyGlassmorphism(restore);
     } catch (...) {
         HRESULT hr = winrt::to_hresult();
         Wh_Log(L"ApplyAll error 0x%08lX", hr);
@@ -2525,15 +1315,6 @@ static void UninitElements() {
             composer.UnregisterPropertyChangedCallback(
                 mux::FrameworkElement::MarginProperty(), g_composerMarginToken);
         }
-        if (g_composerBgToken) {
-            composer.UnregisterPropertyChangedCallback(
-                mux::Controls::Panel::BackgroundProperty(), g_composerBgToken);
-        }
-        if (g_composerBorderToken) {
-            composer.UnregisterPropertyChangedCallback(
-                mux::Controls::Grid::BorderBrushProperty(),
-                g_composerBorderToken);
-        }
     }
     if (auto composerCommandBar = g_composerCommandBarWeakRef.get()) {
         if (g_composerCommandBarMarginToken) {
@@ -2550,20 +1331,8 @@ static void UninitElements() {
         }
     }
     if (auto backPlate = g_backPlateWeakRef.get()) {
-        if (g_backPlateBgToken) {
-            backPlate.UnregisterPropertyChangedCallback(
-                mux::Controls::Panel::BackgroundProperty(), g_backPlateBgToken);
-        }
-        if (g_backPlateBorderToken) {
-            backPlate.UnregisterPropertyChangedCallback(
-                mux::Controls::Grid::BorderBrushProperty(),
-                g_backPlateBorderToken);
-        }
         if (g_backPlateLayoutUpdatedToken) {
             backPlate.LayoutUpdated(g_backPlateLayoutUpdatedToken);
-        }
-        if (g_backPlateThemeChangedToken) {
-            backPlate.ActualThemeChanged(g_backPlateThemeChangedToken);
         }
     }
 
@@ -2574,12 +1343,7 @@ static void UninitElements() {
     g_composerMarginToken = 0;
     g_composerCommandBarMarginToken = 0;
     g_resultsListMarginToken = 0;
-    g_backPlateBgToken = 0;
-    g_backPlateBorderToken = 0;
-    g_composerBgToken = 0;
-    g_composerBorderToken = 0;
     g_backPlateLayoutUpdatedToken = {};
-    g_backPlateThemeChangedToken = {};
 }
 
 static void InitElements(mux::FrameworkElement const& rootGrid,
@@ -2609,19 +1373,9 @@ static void InitElements(mux::FrameworkElement const& rootGrid,
     g_origEntryVertAlign.reset();
     g_origEntryVertContentAlign.reset();
     g_compactApplied = false;
-    ReleaseActiveGlassBrush();
-    ResetSavedGlassProps();
-    g_glassApplied = false;
     g_origRowDefs.clear();
     g_rowsCurrentlyFlipped = false;
     g_lastBackPlateChildCount = 0;
-
-    auto acrylicAnchorFe =
-        FindDirectChildByName(clippingAnchor, L"AcrylicAnchor");
-    auto acrylicAnchor =
-        acrylicAnchorFe ? acrylicAnchorFe.try_as<mux::Controls::Grid>()
-                        : nullptr;
-    g_acrylicAnchorWeakRef = acrylicAnchor;
 
     auto backPlateFe = FindDescendantByName(clippingAnchor, L"BackPlate");
     auto backPlate =
@@ -2655,10 +1409,10 @@ static void InitElements(mux::FrameworkElement const& rootGrid,
     g_entryWeakRef = entry;
     g_resultsListWeakRef = resultsList;
 
-    Wh_Log(L"Bound elements: AcrylicAnchor=%d BackPlate=%d Composer=%d "
-           L"CommandBar=%d Entry=%d ResultsList=%d",
-           acrylicAnchor ? 1 : 0, backPlate ? 1 : 0, composer ? 1 : 0,
-           composerCommandBar ? 1 : 0, entry ? 1 : 0, resultsList ? 1 : 0);
+    Wh_Log(L"Bound elements: BackPlate=%d Composer=%d CommandBar=%d Entry=%d "
+           L"ResultsList=%d",
+           backPlate ? 1 : 0, composer ? 1 : 0, composerCommandBar ? 1 : 0,
+           entry ? 1 : 0, resultsList ? 1 : 0);
 
     g_rootGridMarginToken = rootGrid.RegisterPropertyChangedCallback(
         mux::FrameworkElement::MarginProperty(), OnPropertyChanged);
@@ -2673,10 +1427,6 @@ static void InitElements(mux::FrameworkElement const& rootGrid,
     if (composer) {
         g_composerMarginToken = composer.RegisterPropertyChangedCallback(
             mux::FrameworkElement::MarginProperty(), OnPropertyChanged);
-        g_composerBgToken = composer.RegisterPropertyChangedCallback(
-            mux::Controls::Panel::BackgroundProperty(), OnPropertyChanged);
-        g_composerBorderToken = composer.RegisterPropertyChangedCallback(
-            mux::Controls::Grid::BorderBrushProperty(), OnPropertyChanged);
     }
     if (composerCommandBar) {
         g_composerCommandBarMarginToken =
@@ -2688,19 +1438,6 @@ static void InitElements(mux::FrameworkElement const& rootGrid,
             mux::FrameworkElement::MarginProperty(), OnPropertyChanged);
     }
     if (backPlate) {
-        g_backPlateBgToken = backPlate.RegisterPropertyChangedCallback(
-            mux::Controls::Panel::BackgroundProperty(), OnPropertyChanged);
-        g_backPlateBorderToken = backPlate.RegisterPropertyChangedCallback(
-            mux::Controls::Grid::BorderBrushProperty(), OnPropertyChanged);
-
-        g_backPlateThemeChangedToken = backPlate.ActualThemeChanged(
-            [](mux::FrameworkElement const&,
-               winrt::Windows::Foundation::IInspectable const&) {
-                if (!g_inApplyStyle && !g_unloading && g_settings.IsGlass()) {
-                    ApplyAll(false);
-                }
-            });
-
         g_backPlateLayoutUpdatedToken = backPlate.LayoutUpdated(
             [](winrt::Windows::Foundation::IInspectable const&,
                winrt::Windows::Foundation::IInspectable const&) {
@@ -2726,7 +1463,7 @@ static void OnFocusChanged(mux::DependencyObject const& newFocusedElement) {
         return;
     }
 
-    if (g_clippingAnchorWeakRef.get() && g_backPlateWeakRef.get()) {
+    if (g_clippingAnchorWeakRef.get()) {
         return;
     }
 
@@ -2769,7 +1506,6 @@ static bool TrackSearchWindow(HWND hWnd) {
 
     g_rootGridWeakRef = nullptr;
     g_clippingAnchorWeakRef = nullptr;
-    g_acrylicAnchorWeakRef = nullptr;
     g_backPlateWeakRef = nullptr;
     g_composerWeakRef = nullptr;
     g_composerCommandBarWeakRef = nullptr;
@@ -2819,7 +1555,6 @@ static void Uninit() {
 
     g_rootGridWeakRef = nullptr;
     g_clippingAnchorWeakRef = nullptr;
-    g_acrylicAnchorWeakRef = nullptr;
     g_backPlateWeakRef = nullptr;
     g_composerWeakRef = nullptr;
     g_composerCommandBarWeakRef = nullptr;
@@ -2868,17 +1603,25 @@ static BOOL WINAPI DestroyWindow_Hook(HWND hWnd) {
 }  // namespace SpotlightUI
 
 // ---------------------------------------------------------------------------
-// Late-load restart timer
+// Late-load restart timer (adapted from New Windows Search Extensions by
+// TurtlesMaster1, MIT License)
 // ---------------------------------------------------------------------------
 static TP_CALLBACK_ENVIRON g_tpEnv{};
 static PTP_CLEANUP_GROUP g_tpGroup = nullptr;
 
 static VOID CALLBACK LateLoadCheck(PTP_CALLBACK_INSTANCE, PVOID, PTP_TIMER) {
-    if (!g_unloading && !CatalogFilter::HasSubscribers()) {
-        Wh_Log(L"Enabled after composer initialized; restarting shellhost.exe "
-               L"so Windows reloads filtered providers on next Win + S");
-        TerminateProcess(GetCurrentProcess(), 0);
+    if (g_unloading || CatalogFilter::HasSubscribers()) {
+        return;
     }
+    // Avoid closing Search mid-session if the user currently has it open.
+    HWND hSearch = SpotlightUI::FindSearchWindow();
+    if (hSearch && IsWindowVisible(hSearch)) {
+        Wh_Log(L"Search window is visible; skipping late-load restart");
+        return;
+    }
+    Wh_Log(L"Enabled after composer initialized; restarting shellhost.exe "
+           L"so Windows reloads filtered providers on next Win + S");
+    TerminateProcess(GetCurrentProcess(), 0);
 }
 
 static void ScheduleLateLoadRestart() {
@@ -2936,14 +1679,14 @@ BOOL Wh_ModInit() {
                                    &SpotlightUI::DestroyWindow_Original);
 
     if (lateLoad && g_settings.restartIfLate &&
-        (g_settings.removeBingResults ||
-         g_settings.removeZeroStateRecommendations)) {
+        (g_removeBingResults.load(std::memory_order_relaxed) ||
+         g_removeZeroStateRecommendations.load(std::memory_order_relaxed))) {
         ScheduleLateLoadRestart();
     }
 
     g_started = true;
-    Wh_Log(L"Spotlight-Style Windows 11 Search v1.4.0 initialized (pid %lu, "
-           L"late=%d)",
+    Wh_Log(L"Spotlight-Style Windows 11 Search v" WH_MOD_VERSION
+           L" initialized (pid %lu, late=%d)",
            GetCurrentProcessId(), lateLoad ? 1 : 0);
     return TRUE;
 }
@@ -3011,18 +1754,27 @@ void Wh_ModSettingsChanged() {
         return;
     }
 
-    bool prevBing = g_settings.removeBingResults;
-    bool prevZero = g_settings.removeZeroStateRecommendations;
-    LoadSettings();
+    bool prevBing = g_removeBingResults.load(std::memory_order_relaxed);
+    bool prevZero =
+        g_removeZeroStateRecommendations.load(std::memory_order_relaxed);
+    LoadFilterSettings();
 
-    if (prevBing != g_settings.removeBingResults ||
-        prevZero != g_settings.removeZeroStateRecommendations) {
+    if (prevBing != g_removeBingResults.load(std::memory_order_relaxed) ||
+        prevZero != g_removeZeroStateRecommendations.load(
+                        std::memory_order_relaxed)) {
         CatalogFilter::RaiseCatalogChanged();
     }
 
     HWND hSearchWnd = SpotlightUI::g_searchWnd.load();
     if (hSearchWnd && IsWindow(hSearchWnd)) {
         RunFromWindowThread(
-            hSearchWnd, [](PVOID) { SpotlightUI::ApplyAll(false); }, nullptr);
+            hSearchWnd,
+            [](PVOID) {
+                LoadUiSettings();
+                SpotlightUI::ApplyAll(false);
+            },
+            nullptr);
+    } else {
+        LoadUiSettings();
     }
 }
