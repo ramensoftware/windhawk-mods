@@ -62,6 +62,7 @@ in a web browser.
 #include <cmath>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -257,6 +258,8 @@ void OpenWindow(std::wstring path, std::wstring order, HWND from) {
                 }, &ask);
                 told = ask.ok;
             }
+            // Or another window that opens meanwhile would be taken for it.
+            if (!told) Wh_DeleteValue(NextWindow());
             Wh_Log(L"spare window %s", told ? L"told" : L"can't be told, so it shows early");
         }
         if (!g_unloading) ShellExecuteW(nullptr, L"opennewwindow", job->path.c_str(), nullptr, nullptr, SW_SHOWNOACTIVATE);
@@ -1032,6 +1035,7 @@ private:
         Tick();
     }
     void Launch() {
+        if (g_unloading) return;
         static std::atomic<DWORD> number{0};
         m_launched = GetTickCount() ^ ++number;
         if (!m_launched) m_launched = 1;
@@ -1245,7 +1249,7 @@ private:
 };
 
 std::mutex g_lock;
-[[clang::no_destroy]] std::vector<std::shared_ptr<Strip>> g_strips;  // XAML isn't touched when Explorer ends.
+[[clang::no_destroy]] std::optional<std::vector<std::shared_ptr<Strip>>> g_strips;  // XAML isn't touched when Explorer ends.
 void Strip::Gone() {
     auto me = shared_from_this();
     try {
@@ -1253,7 +1257,7 @@ void Strip::Gone() {
     } catch (winrt::hresult_error const&) {
     }
     std::lock_guard g(g_lock);
-    std::erase(g_strips, me);
+    std::erase(*g_strips, me);
 }
 
 LRESULT CALLBACK OnPost(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -1261,7 +1265,7 @@ LRESULT CALLBACK OnPost(HWND h, UINT m, WPARAM w, LPARAM l) {
         std::shared_ptr<Strip> strip;
         {
             std::lock_guard g(g_lock);
-            for (auto& s : g_strips)
+            for (auto& s : *g_strips)
                 if (s->Post() == h) strip = s;
         }
         return strip ? strip->Message(m, w, l) : 0;
@@ -1283,6 +1287,7 @@ HWND Strip::MakePost() {
 // Explorer shows the window while it is still being made, half a second before
 // CreateWindowExW returns, so it is hidden from its first messages on.
 thread_local bool g_hiding = false;
+std::atomic<int> g_making{0};  // Windows for a held tab that are being made right now.
 LRESULT CALLBACK Hiding(int code, WPARAM w, LPARAM l) {
     if (code == HC_ACTION && g_hiding) {
         HWND h = ((CWPSTRUCT*)l)->hwnd;
@@ -1296,8 +1301,10 @@ LRESULT CALLBACK Hiding(int code, WPARAM w, LPARAM l) {
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
 HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD style, int x, int y, int w, int h, HWND parent, HMENU menu, HINSTANCE inst, LPVOID param) {
+    Inside inside;
     Order* order = cls && !IS_INTRESOURCE(cls) && !_wcsicmp(cls, L"CabinetWClass") ? TakeOrder() : nullptr;
     if (!order) return CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
+    g_making++;
     g_hiding = true;
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, Hiding, nullptr, GetCurrentThreadId());
     HWND made = CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
@@ -1309,6 +1316,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD styl
     } else {
         delete order;
     }
+    g_making--;
     SetLastError(error);
     return made;
 }
@@ -1323,10 +1331,10 @@ void Take(IInspectable const& sender) {
         {
             std::lock_guard g(g_lock);
             const DWORD here = GetCurrentThreadId();
-            std::erase_if(g_strips, [&](auto& s) { return s->Thread() == here && !s->Alive(); });
-            for (auto& s : g_strips)
+            std::erase_if(*g_strips, [&](auto& s) { return s->Thread() == here && !s->Alive(); });
+            for (auto& s : *g_strips)
                 if (s->Thread() == here && s->Of(view)) return;
-            g_strips.push_back(strip = std::make_shared<Strip>(view));
+            g_strips->push_back(strip = std::make_shared<Strip>(view));
         }
         strip->Attach();
     } catch (winrt::hresult_error const& e) {
@@ -1339,18 +1347,22 @@ void Take(IInspectable const& sender) {
 using Event_t = void(WINAPI*)(void*, IInspectable const&, IInspectable const&);
 Event_t Loaded_Original, Focus_Original, Selected_Original, Starting_Original;
 void WINAPI Loaded_Hook(void* self, IInspectable const& sender, IInspectable const& args) {
+    Inside inside;
     Loaded_Original(self, sender, args);
     Take(sender);
 }
 void WINAPI Focus_Hook(void* self, IInspectable const& sender, IInspectable const& args) {
+    Inside inside;
     Focus_Original(self, sender, args);
     Take(sender);
 }
 void WINAPI Selected_Hook(void* self, IInspectable const& sender, IInspectable const& args) {
+    Inside inside;
     Selected_Original(self, sender, args);
     Take(sender);
 }
 void WINAPI Starting_Hook(void* self, IInspectable const& sender, IInspectable const& args) {
+    Inside inside;
     Starting_Original(self, sender, args);
     Wh_Log(L"Explorer's own drag began");
     Take(sender);
@@ -1373,6 +1385,7 @@ bool HookTabs(HMODULE module) {
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 LoadLibraryExW_t LoadLibraryExW_Original;
 HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
+    Inside inside;
     HMODULE m = LoadLibraryExW_Original(name, file, flags);
     if (m && !g_hooked && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) && GetModuleHandleW(L"FileExplorerExtensions.dll") == m)
         if (HookTabs(m)) Wh_ApplyHookOperations();
@@ -1380,6 +1393,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
 }
 
 BOOL Wh_ModInit() {
+    g_strips.emplace();
     WNDCLASSW c{};
     c.lpfnWndProc = OnPost;
     c.hInstance = Self();
@@ -1404,9 +1418,9 @@ bool LetGoHere() {
     std::vector<std::shared_ptr<Strip>> mine;
     {
         std::lock_guard g(g_lock);
-        for (auto& s : g_strips)
+        for (auto& s : *g_strips)
             if (s->Thread() == here) mine.push_back(s);
-        std::erase_if(g_strips, [&](auto& s) { return s->Thread() == here; });
+        std::erase_if(*g_strips, [&](auto& s) { return s->Thread() == here; });
     }
     for (auto& s : mine) {
         try {
@@ -1422,13 +1436,10 @@ bool LetGoHere() {
         if (GetPropW(h, OrderProp)) {
             // Made for a tab that is still where it was, so it isn't needed. A spare
             // window that Explorer hasn't shown stays, as it was.
-            if (IsWindowVisible(h)) {
-                KillTimer(h, 0xFE8);
-                delete (Order*)RemovePropW(h, OrderProp);
-                PostMessageW(h, WM_CLOSE, 0, 0);
-            } else {
-                Unhide(h);
-            }
+            // Seen again first: one that is still being made may not close.
+            const bool shown = IsWindowVisible(h);
+            Unhide(h);
+            if (shown) PostMessageW(h, WM_CLOSE, 0, 0);
         }
         // Its only tab went to another window, so it was about to close.
         if (KillTimer(h, 0xFE9)) PostMessageW(h, WM_CLOSE, 0, 0);
@@ -1436,9 +1447,28 @@ bool LetGoHere() {
     }, 0);
     return true;
 }
+void LetGoEverywhere() {
+    std::vector<HWND> windows;
+    EnumWindows([](HWND h, LPARAM l) -> BOOL {
+        DWORD pid = 0;
+        if (GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId() && IsFolderWindow(h)) ((std::vector<HWND>*)l)->push_back(h);
+        return TRUE;
+    }, (LPARAM)&windows);
+    {
+        std::lock_guard g(g_lock);
+        for (auto& s : *g_strips)
+            if (s->Post()) windows.push_back(s->Post());
+    }
+    for (HWND h : windows) {
+        bool done = false;
+        while (!done && OnThreadOf(h, [](void* done) { *(bool*)done = LetGoHere(); }, &done) && !done) Sleep(20);
+    }
+}
 // The hooks are gone by now, so nothing new begins. Nothing here is waited for by
 // a thread of Explorer, so these can wait as long as it takes.
 void Wh_ModUninit() {
+    LetGoEverywhere();
+    // Every strip is detached by now, so nothing opens another window.
     std::vector<HANDLE> openers;
     {
         std::lock_guard g(g_openersLock);
@@ -1448,24 +1478,9 @@ void Wh_ModUninit() {
         WaitForSingleObject(h, INFINITE);
         CloseHandle(h);
     }
-    std::vector<HWND> windows;
-    EnumWindows([](HWND h, LPARAM l) -> BOOL {
-        DWORD pid = 0;
-        if (GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId() && IsFolderWindow(h)) ((std::vector<HWND>*)l)->push_back(h);
-        return TRUE;
-    }, (LPARAM)&windows);
-    {
-        std::lock_guard g(g_lock);
-        for (auto& s : g_strips)
-            if (s->Post()) windows.push_back(s->Post());
-    }
-    for (HWND h : windows) {
-        bool done = false;
-        while (!done && OnThreadOf(h, [](void* done) { *(bool*)done = LetGoHere(); }, &done) && !done) Sleep(20);
-    }
-    {
-        std::lock_guard g(g_lock);
-        std::vector<std::shared_ptr<Strip>>().swap(g_strips);
-    }
+    // One of those may have been on its way, on a thread that wasn't there before.
+    while (g_making) Sleep(20);
+    LetGoEverywhere();
+    g_strips.reset();
     UnregisterClassW(PostClass, Self());
 }
