@@ -51,8 +51,10 @@ Restart and shut down ask for a second click (you can turn this off).
 
 ## Lightweight
 
-While closed it only watches for the middle button. Drawing libraries and
-memory are loaded when the menu opens and released when it closes.
+While closed it only watches for the middle button. GDI+ and the fonts are
+loaded once when the mod starts, so the menu opens quickly. The menu's
+pictures and drawing memory are loaded when it opens and released when it
+closes.
 
 ---
 
@@ -1132,6 +1134,9 @@ static void Precalentar() {
     Graphics g(&prueba);
     PCWSTR fuentes[] = {cfg.fuente, L"Segoe UI Light", L"Segoe Fluent Icons"};
     for (PCWSTR fuente : fuentes) Texto(g, L"12:00", fuente, 20, FontStyleRegular, 32, 32, Color(255, 255, 255, 255));
+    // the option name is bold and the phrase italic: for most fonts those are separate files
+    Texto(g, L"12:00", cfg.fuente, 20, FontStyleBold, 32, 32, Color(255, 255, 255, 255));
+    Texto(g, L"12:00", cfg.fuente, 20, FontStyleItalic, 32, 32, Color(255, 255, 255, 255));
     Wh_Log(L"ready, fonts loaded in %llu ms", GetTickCount64() - empieza);
 }
 
@@ -1149,8 +1154,12 @@ static DWORD WINAPI Hilo(LPVOID) {
 
     // GDI+ stays loaded while the mod runs, so its font cache is kept between openings
     GdiplusStartupInput arranque;
-    if (GdiplusStartup(&gdi, &arranque, NULL) == Ok) Precalentar();
-    else gdi = 0;
+    if (GdiplusStartup(&gdi, &arranque, NULL) == Ok) {
+        Precalentar();
+    } else {
+        Wh_Log(L"GdiplusStartup failed, the menu won't open");
+        gdi = 0;
+    }
 
     while (GetMessageW(&m, NULL, 0, 0) > 0) {
         if (!m.hwnd && m.message == WM_APP) Gesto(m.wParam, {(short)LOWORD(m.lParam), (short)HIWORD(m.lParam)});
