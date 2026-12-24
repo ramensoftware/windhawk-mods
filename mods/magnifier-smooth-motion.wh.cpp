@@ -1132,19 +1132,17 @@ BOOL Wh_ModInit() {
     // remain active even if symbols are unavailable on future builds.
     HMODULE hMagnifyExe = GetModuleHandleW(nullptr);
     if (hMagnifyExe) {
-        WindhawkUtils::SYMBOL_HOOK magnifyHooks[] = {
+        WindhawkUtils::SYMBOL_HOOK magnifyExeHooks[] = {
             {
-                {L"?EdgePan@FullscreenMagnifier@@CAHHHHH@Z"},
+                {L"private: static int __cdecl "
+                 L"FullscreenMagnifier::EdgePan(int,int,int,int)"},
                 &g_origEdgePan,
                 Hook_EdgePan,
                 true,
             },
         };
-        WH_HOOK_SYMBOLS_OPTIONS symOpts{};
-        symOpts.optionsSize = sizeof(symOpts);
-        symOpts.noUndecoratedSymbols = TRUE;
-        if (WindhawkUtils::HookSymbols(hMagnifyExe, magnifyHooks,
-                                       ARRAYSIZE(magnifyHooks), &symOpts) &&
+        if (WindhawkUtils::HookSymbols(hMagnifyExe, magnifyExeHooks,
+                                       ARRAYSIZE(magnifyExeHooks)) &&
             g_origEdgePan != nullptr) {
             Wh_Log(L"Hooked FullscreenMagnifier::EdgePan successfully.");
         } else {
