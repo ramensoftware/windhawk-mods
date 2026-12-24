@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.19
+// @version         2.20
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -48,13 +48,13 @@
   $name:de-DE: Rahmenversatz (px)
   $name:it-IT: Scostamento del bordo (px)
   $name:es-ES: Desplazamiento del borde (px)
-  $description: Positive values move the border inward; negative values move it outward.
-  $description:pt-PT: Valores positivos deslocam o contorno para dentro; valores negativos deslocam-no para fora.
-  $description:pt-BR: Valores positivos deslocam a borda para dentro; valores negativos deslocam para fora.
-  $description:fr-FR: Les valeurs positives déplacent la bordure vers l'intérieur ; les valeurs négatives vers l'extérieur.
-  $description:de-DE: Positive Werte verschieben den Rahmen nach innen, negative Werte nach außen.
-  $description:it-IT: I valori positivi spostano il bordo verso l'interno, quelli negativi verso l'esterno.
-  $description:es-ES: Los valores positivos desplazan el borde hacia dentro; los negativos, hacia fuera.
+  $description: Positive values move the border outward; negative values move it inward.
+  $description:pt-PT: Valores positivos deslocam o contorno para fora; valores negativos deslocam-no para dentro.
+  $description:pt-BR: Valores positivos deslocam a borda para fora; valores negativos deslocam para dentro.
+  $description:fr-FR: Les valeurs positives déplacent la bordure vers l'extérieur ; les valeurs négatives vers l'intérieur.
+  $description:de-DE: Positive Werte verschieben den Rahmen nach außen, negative Werte nach innen.
+  $description:it-IT: I valori positivi spostano il bordo verso l'esterno, quelli negativi verso l'interno.
+  $description:es-ES: Los valores positivos desplazan el borde hacia fuera; los negativos, hacia dentro.
 - keepInsideScreen: true
   $name: Keep Border Inside the Screen
   $name:pt-PT: Manter o contorno dentro do ecrã
@@ -78,13 +78,13 @@
   $name:de-DE: Eckenradius (px)
   $name:it-IT: Raggio degli angoli (px)
   $name:es-ES: Radio de las esquinas (px)
-  $description: Sets the roundness of the border corners.
-  $description:pt-PT: Define o arredondamento dos cantos do contorno.
-  $description:pt-BR: Define o arredondamento dos cantos da borda.
-  $description:fr-FR: Définit l'arrondi des coins de la bordure.
-  $description:de-DE: Legt die Rundung der Rahmenecken fest.
-  $description:it-IT: Definisce l'arrotondamento degli angoli del bordo.
-  $description:es-ES: Define el redondeo de las esquinas del borde.
+  $description: Sets the roundness of the border corners. It applies when Window Corners is set to Leave as is, so use the same value as your windows, for example the one from the Custom Window Corner Radius mod. The other Window Corners choices use their own radius.
+  $description:pt-PT: Define o arredondamento dos cantos do contorno. Aplica-se quando os cantos das janelas estão em Deixar como está, por isso usa o mesmo valor das tuas janelas, por exemplo o do mod Custom Window Corner Radius. As outras opções de cantos usam o seu próprio raio.
+  $description:pt-BR: Define o arredondamento dos cantos da borda. Vale quando os cantos das janelas estão em Deixar como está, então use o mesmo valor das suas janelas, por exemplo o do mod Custom Window Corner Radius. As outras opções de cantos usam o próprio raio.
+  $description:fr-FR: Définit l'arrondi des coins de la bordure. S'applique lorsque les coins des fenêtres sont sur Laisser tel quel, donc utilisez la même valeur que vos fenêtres, par exemple celle du mod Custom Window Corner Radius. Les autres choix de coins utilisent leur propre rayon.
+  $description:de-DE: Legt die Rundung der Rahmenecken fest. Gilt, wenn die Fensterecken auf Unverändert lassen stehen. Verwende denselben Wert wie bei deinen Fenstern, zum Beispiel den aus dem Mod Custom Window Corner Radius. Die anderen Eckenoptionen nutzen ihren eigenen Radius.
+  $description:it-IT: Definisce l'arrotondamento degli angoli del bordo. Vale quando gli angoli delle finestre sono su Lascia invariato, quindi usa lo stesso valore delle tue finestre, ad esempio quello del mod Custom Window Corner Radius. Le altre opzioni usano il proprio raggio.
+  $description:es-ES: Define el redondeo de las esquinas del borde. Se aplica cuando las esquinas de las ventanas están en Dejar como está, así que usa el mismo valor que tus ventanas, por ejemplo el del mod Custom Window Corner Radius. Las otras opciones usan su propio radio.
 - windowCorners: unchanged
   $name: Window Corners (Windows 11)
   $name:pt-PT: Cantos das janelas (Windows 11)
