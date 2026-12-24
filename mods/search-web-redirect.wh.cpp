@@ -8,8 +8,9 @@
 // @license         MIT
 // @include         SearchHost.exe
 // @include         ShellHost.exe
+// @include         BingWebSearch.exe
 // @architecture    x86-64
-// @compilerOptions -ladvapi32
+// @compilerOptions -ladvapi32 -lshlwapi
 // ==/WindhawkMod==
 
 // clang-format off
@@ -41,13 +42,14 @@ Words and phrases that are not links still search the web as usual.
 
 ## Supported browsers
 
-The mod reads the default browser from your PC. For Chromium-based browsers,
-it also reads the search engine of that browser:
+The mod reads the default browser from your PC. It also reads the search
+engine from the settings of the default browser:
 
 - Chromium-based browsers: Chrome, Helium, Edge, Brave, Vivaldi, Opera and
   similar browsers. Web searches use the browser's own default search engine.
-- Firefox: links open in Firefox, but the mod does not read the Firefox search
-  engine. Web searches use the fallback search engine from the settings.
+- Firefox: the mod reads the search engine from your default Firefox profile
+  (`search.json.mozlz4`). Web searches use the browser's own default search
+  engine.
 
 For other browsers, or when the search engine cannot be read, the fallback
 search engine from the settings is used. If Microsoft Edge is your default
@@ -65,8 +67,10 @@ typed links open in Edge.
 
 - The results, rich cards and previews shown inside the Search window still
   come from Bing. The mod changes where links open, not what Search shows.
-- The mod only catches links that Windows Search starts Edge with. A link
-  that Windows opens in your default browser directly is not changed.
+- The mod loads into `SearchHost.exe`, `ShellHost.exe` and `BingWebSearch.exe`,
+  the processes that run Windows Search. It only catches links that these
+  processes start Microsoft Edge with. A link that Windows opens in your
+  default browser directly is not changed.
 - Tested on Windows 11 26H2 only.
 
 ## Similar mods
@@ -78,9 +82,8 @@ start, uses the search engine of the default browser, opens all Edge links
 and opens typed links directly. It is based on "Start Search Bing Redirector"
 by takattowo (MIT).
 
-The mod reads the default browser from the registry and, for Chromium-based
-browsers, the search engine from the browser settings on your PC. It does not
-send data anywhere.
+The mod reads the default browser and the search engine from the settings on
+your PC. It does not send data anywhere.
 */
 // ==/WindhawkModReadme==
 
@@ -110,9 +113,11 @@ send data anywhere.
 #include <windhawk_utils.h>
 
 #include <shellapi.h>
+#include <shlwapi.h>
 #include <windows.h>
 #include <winstring.h>
 
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -133,7 +138,8 @@ struct Settings {
     std::wstring customTemplate = L"https://www.google.com/search?q={q}";
 };
 
-[[clang::no_destroy]] static Settings g_settings;
+static Settings g_settings;
+static std::mutex g_settingsMutex;
 static thread_local bool g_inHook = false;
 
 static std::wstring BaseName(const std::wstring& p) {
@@ -226,9 +232,7 @@ static std::wstring ExtractExePath(const std::wstring& command) {
     return command.substr(i, end - i);
 }
 
-static std::string JsonExtractString(const std::string& s,
-                                     size_t quotePos,
-                                     size_t* endPos = nullptr) {
+static std::string JsonExtractString(const std::string& s, size_t quotePos) {
     std::string out;
     size_t i = quotePos + 1;
     while (i < s.size()) {
@@ -298,8 +302,6 @@ static std::string JsonExtractString(const std::string& s,
             out.push_back(c);
         }
     }
-    if (endPos)
-        *endPos = i;
     return out;
 }
 
@@ -325,6 +327,69 @@ static bool JsonFindStringValue(const std::string& json,
     if (pos >= json.size() || json[pos] != '"')
         return false;
     out = JsonExtractString(json, pos);
+    return true;
+}
+
+static size_t SkipJsonWs(const std::string& s, size_t i) {
+    while (i < s.size() &&
+           (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) {
+        ++i;
+    }
+    return i;
+}
+
+// Returns the position just after the JSON object or array that starts at
+// openPos.
+static size_t JsonContainerEnd(const std::string& s, size_t openPos) {
+    char open = s[openPos];
+    char close = open == '{' ? '}' : ']';
+    int depth = 0;
+    bool inString = false;
+    for (size_t i = openPos; i < s.size(); ++i) {
+        char c = s[i];
+        if (inString) {
+            if (c == '\\')
+                ++i;
+            else if (c == '"')
+                inString = false;
+            continue;
+        }
+        if (c == '"') {
+            inString = true;
+        } else if (c == open) {
+            ++depth;
+        } else if (c == close) {
+            if (--depth == 0)
+                return i + 1;
+        }
+    }
+    return s.size();
+}
+
+// Finds "key": { ... } or "key": [ ... ] in json between from and limit.
+static bool JsonFindContainer(const std::string& json,
+                              const char* key,
+                              char open,
+                              size_t from,
+                              size_t limit,
+                              size_t* startOut,
+                              size_t* endOut) {
+    if (from >= json.size())
+        return false;
+    std::string pat = std::string("\"") + key + "\"";
+    size_t pos = json.find(pat, from);
+    if (pos == std::string::npos || (limit && pos > limit))
+        return false;
+    pos = json.find(':', pos + pat.size());
+    if (pos == std::string::npos || (limit && pos > limit))
+        return false;
+    pos = SkipJsonWs(json, pos + 1);
+    if (pos >= json.size() || json[pos] != open)
+        return false;
+    if (startOut)
+        *startOut = pos;
+    if (endOut)
+        *endOut = JsonContainerEnd(json, pos);
     return true;
 }
 
@@ -364,11 +429,12 @@ static std::string GetChromiumProfileName(const std::wstring& userData) {
     std::string localState =
         ReadTextFile(userData + L"\\Local State", 8 * 1024 * 1024);
     if (!localState.empty()) {
-        size_t p = localState.find("\"profile\"");
-        if (p != std::string::npos) {
+        size_t profileStart = 0, profileEnd = 0;
+        if (JsonFindContainer(localState, "profile", '{', 0, localState.size(),
+                              &profileStart, &profileEnd)) {
             std::string lastUsed;
-            if (JsonFindStringValue(localState, "last_used", p, p + 4000,
-                                    lastUsed) &&
+            if (JsonFindStringValue(localState, "last_used", profileStart,
+                                    profileEnd, lastUsed) &&
                 !lastUsed.empty()) {
                 return lastUsed;
             }
@@ -521,26 +587,394 @@ struct BrowserLaunchInfo {
     std::wstring searchTemplate;
 };
 
-static BrowserLaunchInfo GetDefaultBrowserInfo() {
-    BrowserLaunchInfo info;
-    std::wstring progId = RegGetStringValue(
-        HKEY_CURRENT_USER,
-        L"Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\"
-        L"https\\UserChoice",
-        L"ProgId");
+// Firefox stores the search settings in search.json.mozlz4 in the profile
+// folder. The file has an 8-byte magic, a 4-byte little-endian size and one
+// LZ4 block of JSON.
+static bool Lz4BlockDecompress(const std::string& in,
+                               std::string& out,
+                               size_t expectedSize) {
+    out.clear();
+    out.reserve(expectedSize);
+    size_t i = 0;
+    while (i < in.size()) {
+        unsigned int token = (unsigned char)in[i++];
+        size_t litLen = token >> 4;
+        if (litLen == 15) {
+            unsigned char b;
+            do {
+                if (i >= in.size())
+                    return false;
+                b = (unsigned char)in[i++];
+                litLen += b;
+            } while (b == 255);
+        }
+        if (litLen > expectedSize - out.size() || i + litLen > in.size())
+            return false;
+        out.append(in, i, litLen);
+        i += litLen;
+        if (i >= in.size())
+            break;
+        if (i + 2 > in.size())
+            return false;
+        size_t offset =
+            (unsigned char)in[i] | ((size_t)(unsigned char)in[i + 1] << 8);
+        i += 2;
+        if (offset == 0 || offset > out.size())
+            return false;
+        size_t matchLen = token & 0x0F;
+        if (matchLen == 15) {
+            unsigned char b;
+            do {
+                if (i >= in.size())
+                    return false;
+                b = (unsigned char)in[i++];
+                matchLen += b;
+            } while (b == 255);
+        }
+        matchLen += 4;
+        if (matchLen > expectedSize - out.size())
+            return false;
+        size_t copyPos = out.size() - offset;
+        for (size_t k = 0; k < matchLen; ++k)
+            out.push_back(out[copyPos + k]);
+    }
+    return out.size() == expectedSize;
+}
+
+static bool ReadMozLz4File(const std::wstring& path,
+                           std::string& out,
+                           size_t maxBytes) {
+    std::string raw = ReadTextFile(path, maxBytes + 12);
+    if (raw.size() <= 12 || raw.compare(0, 8, "mozLz40\0", 8) != 0)
+        return false;
+    size_t size = (unsigned char)raw[8] | ((size_t)(unsigned char)raw[9] << 8) |
+                  ((size_t)(unsigned char)raw[10] << 16) |
+                  ((size_t)(unsigned char)raw[11] << 24);
+    if (size == 0 || size > maxBytes)
+        return false;
+    std::string json;
+    if (!Lz4BlockDecompress(raw.substr(12), json, size))
+        return false;
+    out = std::move(json);
+    return true;
+}
+
+static std::wstring FirefoxBuiltinTemplate(std::string idOrName) {
+    for (char& c : idOrName) {
+        if (c >= 'A' && c <= 'Z')
+            c = (char)(c - 'A' + 'a');
+    }
+    if (idOrName.find("google") != std::string::npos)
+        return L"https://www.google.com/search?q={searchTerms}";
+    if (idOrName.find("duckduckgo") != std::string::npos)
+        return L"https://duckduckgo.com/?q={searchTerms}";
+    if (idOrName.find("bing") != std::string::npos)
+        return L"https://www.bing.com/search?q={searchTerms}";
+    if (idOrName.find("brave") != std::string::npos)
+        return L"https://search.brave.com/search?q={searchTerms}";
+    if (idOrName.find("ecosia") != std::string::npos)
+        return L"https://www.ecosia.org/search?q={searchTerms}";
+    if (idOrName.find("startpage") != std::string::npos)
+        return L"https://www.startpage.com/do/search?query={searchTerms}";
+    if (idOrName.find("yahoo") != std::string::npos)
+        return L"https://search.yahoo.com/search?p={searchTerms}";
+    if (idOrName.find("yandex") != std::string::npos)
+        return L"https://yandex.com/search/?text={searchTerms}";
+    if (idOrName.find("qwant") != std::string::npos)
+        return L"https://www.qwant.com/?q={searchTerms}";
+    if (idOrName.find("wikipedia") != std::string::npos)
+        return L"https://en.wikipedia.org/w/index.php?search={searchTerms}";
+    if (idOrName.find("amazon") != std::string::npos)
+        return L"https://www.amazon.com/s?k={searchTerms}";
+    if (idOrName.find("ebay") != std::string::npos)
+        return L"https://www.ebay.com/sch/i.html?_nkw={searchTerms}";
+    return {};
+}
+
+static std::wstring FirefoxTemplateFromEngine(const std::string& json,
+                                              size_t engineStart,
+                                              size_t engineEnd) {
+    size_t urlsStart = 0, urlsEnd = 0;
+    if (!JsonFindContainer(json, "_urls", '[', engineStart, engineEnd,
+                           &urlsStart, &urlsEnd)) {
+        return {};
+    }
+    size_t i = urlsStart + 1;
+    while (i < urlsEnd) {
+        i = SkipJsonWs(json, i);
+        if (i >= urlsEnd)
+            break;
+        if (json[i] != '{') {
+            ++i;
+            continue;
+        }
+        size_t objEnd = JsonContainerEnd(json, i);
+        std::string type;
+        bool hasType = JsonFindStringValue(json, "type", i, objEnd, type);
+        // Use only the text/html search URL.
+        if (!hasType || type == "text/html") {
+            std::string tmpl;
+            if (JsonFindStringValue(json, "template", i, objEnd, tmpl)) {
+                std::wstring w = Utf8ToWide(tmpl);
+                if (w.find(L"{searchTerms}") != std::wstring::npos)
+                    return w;
+            }
+        }
+        i = objEnd;
+    }
+    return {};
+}
+
+static std::wstring ParseFirefoxSearchJson(const std::string& json) {
+    if (json.empty())
+        return {};
+
+    std::string defaultKey;
+    size_t metaStart = 0, metaEnd = 0;
+    if (JsonFindContainer(json, "metaData", '{', 0, json.size(), &metaStart,
+                          &metaEnd)) {
+        static const char* const kDefaultKeys[] = {
+            "defaultEngineId", "appDefaultEngineId", "current",
+            "appDefaultEngine"};
+        for (const char* key : kDefaultKeys) {
+            if (JsonFindStringValue(json, key, metaStart, metaEnd,
+                                    defaultKey) &&
+                !defaultKey.empty()) {
+                break;
+            }
+        }
+    }
+    if (defaultKey.empty())
+        return {};
+
+    size_t enginesStart = 0, enginesEnd = 0;
+    if (!JsonFindContainer(json, "engines", '[', 0, json.size(), &enginesStart,
+                           &enginesEnd)) {
+        return {};
+    }
+
+    size_t i = enginesStart + 1;
+    while (i < enginesEnd) {
+        i = SkipJsonWs(json, i);
+        if (i >= enginesEnd)
+            break;
+        if (json[i] != '{') {
+            ++i;
+            continue;
+        }
+        size_t objEnd = JsonContainerEnd(json, i);
+        std::string id, name;
+        JsonFindStringValue(json, "id", i, objEnd, id);
+        JsonFindStringValue(json, "_name", i, objEnd, name);
+        if (name.empty())
+            JsonFindStringValue(json, "name", i, objEnd, name);
+        if (id == defaultKey || name == defaultKey) {
+            std::wstring tmpl = FirefoxTemplateFromEngine(json, i, objEnd);
+            if (!tmpl.empty())
+                return tmpl;
+            return FirefoxBuiltinTemplate(!id.empty() ? id : name);
+        }
+        i = objEnd;
+    }
+
+    // The default engine may be stored by name while the engines list uses
+    // ids. Try the known built-in engines for the stored value itself.
+    return FirefoxBuiltinTemplate(defaultKey);
+}
+
+static bool DirExists(const std::wstring& path) {
+    DWORD attrs = GetFileAttributesW(path.c_str());
+    return attrs != INVALID_FILE_ATTRIBUTES &&
+           (attrs & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static std::wstring ResolveFirefoxProfileDir(const std::wstring& firefoxDir) {
+    std::string iniBytes =
+        ReadTextFile(firefoxDir + L"\\profiles.ini", 1024 * 1024);
+    if (iniBytes.empty())
+        return {};
+    std::wstring ini = Utf8ToWide(iniBytes);
+
+    auto isAbsolutePath = [](const std::wstring& p) {
+        return (p.size() >= 2 && p[1] == L':') ||
+               (!p.empty() && (p[0] == L'\\' || p[0] == L'/'));
+    };
+    auto joinProfileDir = [&](const std::wstring& p, bool relative) {
+        std::wstring q = p;
+        for (wchar_t& c : q) {
+            if (c == L'/')
+                c = L'\\';
+        }
+        if (!relative || isAbsolutePath(q))
+            return q;
+        return firefoxDir + L"\\" + q;
+    };
+
+    std::wstring installDefault;
+    std::wstring profileDefault;
+    std::wstring firstProfile;
+
+    enum class Section { None, Install, Profile };
+    Section section = Section::None;
+    std::wstring profilePath;
+    bool profileRelative = true;
+    bool profileIsDefault = false;
+
+    auto finalizeProfile = [&]() {
+        if (section == Section::Profile && !profilePath.empty()) {
+            std::wstring dir = joinProfileDir(profilePath, profileRelative);
+            if (firstProfile.empty())
+                firstProfile = dir;
+            if (profileIsDefault)
+                profileDefault = dir;
+        }
+        profilePath.clear();
+        profileRelative = true;
+        profileIsDefault = false;
+    };
+
+    size_t pos = 0;
+    while (pos < ini.size()) {
+        size_t nl = ini.find(L'\n', pos);
+        std::wstring line = ini.substr(
+            pos, nl == std::wstring::npos ? std::wstring::npos : nl - pos);
+        pos = nl == std::wstring::npos ? ini.size() : nl + 1;
+        size_t a = 0, b = line.size();
+        while (a < b && (line[a] == L' ' || line[a] == L'\t'))
+            ++a;
+        while (b > a && (line[b - 1] == L' ' || line[b - 1] == L'\t' ||
+                         line[b - 1] == L'\r')) {
+            --b;
+        }
+        line = line.substr(a, b - a);
+        if (line.empty() || line[0] == L';' || line[0] == L'#')
+            continue;
+        if (line.front() == L'[' && line.back() == L']') {
+            finalizeProfile();
+            std::wstring name = line.substr(1, line.size() - 2);
+            if (_wcsnicmp(name.c_str(), L"Install", 7) == 0)
+                section = Section::Install;
+            else if (_wcsnicmp(name.c_str(), L"Profile", 7) == 0)
+                section = Section::Profile;
+            else
+                section = Section::None;
+            continue;
+        }
+        size_t eq = line.find(L'=');
+        if (eq == std::wstring::npos)
+            continue;
+        std::wstring key = line.substr(0, eq);
+        std::wstring val = line.substr(eq + 1);
+        if (section == Section::Install) {
+            if (_wcsicmp(key.c_str(), L"Default") == 0 &&
+                installDefault.empty()) {
+                installDefault = val;
+            }
+        } else if (section == Section::Profile) {
+            if (_wcsicmp(key.c_str(), L"Path") == 0) {
+                profilePath = val;
+            } else if (_wcsicmp(key.c_str(), L"IsRelative") == 0) {
+                profileRelative = val != L"0";
+            } else if (_wcsicmp(key.c_str(), L"Default") == 0) {
+                profileIsDefault = val == L"1";
+            }
+        }
+    }
+    finalizeProfile();
+
+    if (!installDefault.empty()) {
+        std::wstring dir = joinProfileDir(installDefault, true);
+        if (DirExists(dir))
+            return dir;
+    }
+    if (!profileDefault.empty())
+        return profileDefault;
+    return firstProfile;
+}
+
+static std::wstring GetFirefoxSearchTemplate() {
+    wchar_t buf[MAX_PATH];
+    if (!GetEnvironmentVariableW(L"APPDATA", buf, MAX_PATH))
+        return {};
+    std::wstring firefoxDir = std::wstring(buf) + L"\\Mozilla\\Firefox";
+    std::wstring profileDir = ResolveFirefoxProfileDir(firefoxDir);
+    if (profileDir.empty())
+        return {};
+    std::string json;
+    if (!ReadMozLz4File(profileDir + L"\\search.json.mozlz4", json,
+                        64 * 1024 * 1024)) {
+        return {};
+    }
+    return ParseFirefoxSearchJson(json);
+}
+
+static std::wstring ExeFromProgId(const std::wstring& progId) {
     if (progId.empty())
-        return info;
+        return {};
     std::wstring command = RegGetStringValue(
         HKEY_CLASSES_ROOT, (progId + L"\\shell\\open\\command").c_str(),
         nullptr);
-    info.exePath = ExtractExePath(command);
+    return ExtractExePath(command);
+}
+
+// Finds the executable of the default browser for https links. It asks the
+// Windows association API first, then reads the registry keys that Windows
+// uses for the default browser.
+static std::wstring GetDefaultBrowserExe() {
+    DWORD size = 0;
+    AssocQueryStringW(ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE, L"https",
+                      L"open", nullptr, &size);
+    if (size > 0) {
+        std::wstring out(size, L'\0');
+        if (SUCCEEDED(AssocQueryStringW(ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE,
+                                        L"https", L"open", out.data(),
+                                        &size))) {
+            while (!out.empty() && out.back() == L'\0')
+                out.pop_back();
+            if (!out.empty())
+                return out;
+        }
+    }
+
+    const std::wstring base =
+        L"Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\"
+        L"https";
+    std::wstring progId = RegGetStringValue(
+        HKEY_CURRENT_USER, (base + L"\\UserChoiceLatest").c_str(), L"ProgId");
+    if (progId.empty()) {
+        progId = RegGetStringValue(
+            HKEY_CURRENT_USER, (base + L"\\UserChoiceLatest\\ProgId").c_str(),
+            nullptr);
+    }
+    if (progId.empty()) {
+        progId = RegGetStringValue(HKEY_CURRENT_USER,
+                                   (base + L"\\UserChoice").c_str(), L"ProgId");
+    }
+    std::wstring exe = ExeFromProgId(progId);
+    if (!exe.empty())
+        return exe;
+
+    progId = RegGetStringValue(HKEY_LOCAL_MACHINE,
+                               (base + L"\\UserChoice").c_str(), L"ProgId");
+    exe = ExeFromProgId(progId);
+    if (!exe.empty())
+        return exe;
+
+    std::wstring command = RegGetStringValue(
+        HKEY_CLASSES_ROOT, L"https\\shell\\open\\command", nullptr);
+    return ExtractExePath(command);
+}
+
+static BrowserLaunchInfo GetDefaultBrowserInfo() {
+    BrowserLaunchInfo info;
+    info.exePath = GetDefaultBrowserExe();
     if (info.exePath.empty())
         return info;
 
-    // The browser's own search engine is read only for Chromium-based
-    // browsers. Other browsers, including Firefox, use the fallback engine.
     std::wstring exeName = BaseName(info.exePath);
-    if (_wcsicmp(exeName.c_str(), L"firefox.exe") != 0)
+    if (_wcsicmp(exeName.c_str(), L"firefox.exe") == 0)
+        info.searchTemplate = GetFirefoxSearchTemplate();
+    else
         info.searchTemplate = GetChromiumSearchTemplate(info.exePath);
     return info;
 }
@@ -588,28 +1022,36 @@ static const wchar_t* EngineBaseUrl(Engine e) {
 }
 
 static void LoadSettings() {
-    PCWSTR engine = Wh_GetStringSetting(L"fallback.engine");
-    g_settings.engine = ParseEngine(engine);
-    if (engine)
-        Wh_FreeStringSetting(engine);
+    auto engineSetting = WindhawkUtils::StringSetting::make(L"fallback.engine");
+    auto templateSetting =
+        WindhawkUtils::StringSetting::make(L"fallback.customTemplate");
 
-    PCWSTR tmpl = Wh_GetStringSetting(L"fallback.customTemplate");
-    g_settings.customTemplate =
+    Settings next;
+    next.engine = ParseEngine(engineSetting.get());
+    PCWSTR tmpl = templateSetting.get();
+    next.customTemplate =
         (tmpl && *tmpl) ? std::wstring(tmpl)
                         : std::wstring(L"https://www.google.com/search?q={q}");
-    if (tmpl)
-        Wh_FreeStringSetting(tmpl);
+
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settings = std::move(next);
 }
 
 static std::wstring SettingsEngineTemplate() {
-    if (g_settings.engine == Engine::Custom) {
-        std::wstring t = g_settings.customTemplate;
-        size_t pos = t.find(L"{q}");
-        if (pos != std::wstring::npos)
-            t.replace(pos, 3, L"{searchTerms}");
-        return t;
+    Engine engine;
+    std::wstring customTemplate;
+    {
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        engine = g_settings.engine;
+        customTemplate = g_settings.customTemplate;
     }
-    return std::wstring(EngineBaseUrl(g_settings.engine)) + L"{searchTerms}";
+    if (engine == Engine::Custom) {
+        size_t pos = customTemplate.find(L"{q}");
+        if (pos != std::wstring::npos)
+            customTemplate.replace(pos, 3, L"{searchTerms}");
+        return customTemplate;
+    }
+    return std::wstring(EngineBaseUrl(engine)) + L"{searchTerms}";
 }
 
 // Engine template for the default browser. If its own engine is unknown, use
@@ -618,7 +1060,7 @@ static std::wstring BrowserSearchTemplate(const BrowserLaunchInfo& bi) {
     if (!bi.searchTemplate.empty())
         return bi.searchTemplate;
     std::wstring exeName = BaseName(bi.exePath);
-    if (ContainsI(std::wstring_view(exeName), L"msedge"))
+    if (_wcsicmp(exeName.c_str(), L"msedge.exe") == 0)
         return L"https://www.bing.com/search?q={searchTerms}";
     return SettingsEngineTemplate();
 }
@@ -683,10 +1125,13 @@ static std::wstring UrlDecode(std::wstring_view in) {
 
 static std::wstring ApplyTemplate(const std::wstring& tmpl,
                                   const std::wstring& encodedQuery) {
+    if (tmpl.empty())
+        return {};
     const std::wstring placeholder = L"{searchTerms}";
     size_t pos = tmpl.find(placeholder);
+    // A custom template with no placeholder gets the query at the end.
     if (pos == std::wstring::npos)
-        return {};
+        return tmpl + encodedQuery;
     std::wstring out = tmpl;
     out.replace(pos, placeholder.size(), encodedQuery);
     return out;
@@ -917,6 +1362,9 @@ static std::wstring TargetFromEdgeActivation(std::wstring_view inUrl) {
     rest.remove_prefix(edgePrefix.size());
     while (!rest.empty() && rest[0] == L'/')
         rest.remove_prefix(1);
+    // microsoft-edge:https://example.com/page opens the URL directly.
+    if (StartsWithI(rest, L"http://") || StartsWithI(rest, L"https://"))
+        return std::wstring(rest);
     if (rest.empty() || rest[0] != L'?')
         return {};
 
@@ -942,11 +1390,26 @@ static std::wstring TryRewriteActivationUrl(std::wstring_view inUrl) {
     return mapped.empty() ? inner : mapped;
 }
 
-// Finds the first http(s) URL in a command line.
+// Finds the URL that an Edge command line opens. Also decodes
+// microsoft-edge: activation URIs found in the command line.
 static bool FindUrlInCmdLine(LPCWSTR cmdLine, std::wstring& urlOut) {
     if (!cmdLine)
         return false;
     std::wstring cmd(cmdLine);
+    size_t edgePos = FindI(cmd, L"microsoft-edge:");
+    if (edgePos != std::wstring::npos) {
+        size_t end = edgePos;
+        while (end < cmd.size() && cmd[end] != L' ' && cmd[end] != L'"' &&
+               cmd[end] != L'\t' && cmd[end] != L'\r' && cmd[end] != L'\n') {
+            ++end;
+        }
+        std::wstring target = TargetFromEdgeActivation(
+            std::wstring_view(cmd).substr(edgePos, end - edgePos));
+        if (!target.empty()) {
+            urlOut = target;
+            return true;
+        }
+    }
     size_t pos = FindI(cmd, L"https://");
     size_t pos2 = FindI(cmd, L"http://");
     if (pos == std::wstring::npos ||
@@ -994,11 +1457,11 @@ WindowsCreateString_t WindowsCreateString_Original;
 HRESULT WINAPI WindowsCreateString_Hook(PCNZWCH sourceString,
                                         UINT32 length,
                                         HSTRING* string) {
-    if (!sourceString || length < 14 || g_inHook) {
+    if (!sourceString || length < 15 || g_inHook) {
         return WindowsCreateString_Original(sourceString, length, string);
     }
     std::wstring_view sv(sourceString, length);
-    if (!ContainsI(sv, L"microsoft-edge")) {
+    if (_wcsnicmp(sourceString, L"microsoft-edge:", 15) != 0) {
         return WindowsCreateString_Original(sourceString, length, string);
     }
 
@@ -1071,6 +1534,22 @@ HINSTANCE WINAPI ShellExecuteW_Hook(HWND hwnd,
     return r;
 }
 
+// Opens a URL with the system shell. Used when the default browser
+// executable cannot be found.
+static bool OpenUrlWithShell(const std::wstring& url) {
+    SHELLEXECUTEINFOW sei{};
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
+    sei.lpVerb = L"open";
+    sei.lpFile = url.c_str();
+    sei.nShow = SW_SHOWNORMAL;
+    BOOL ok = ShellExecuteExW_Original ? ShellExecuteExW_Original(&sei)
+                                       : ShellExecuteExW(&sei);
+    if (sei.hProcess)
+        CloseHandle(sei.hProcess);
+    return ok != FALSE;
+}
+
 using CreateProcessW_t = BOOL(WINAPI*)(LPCWSTR,
                                        LPWSTR,
                                        LPSECURITY_ATTRIBUTES,
@@ -1131,61 +1610,60 @@ BOOL WINAPI CreateProcessW_Hook(LPCWSTR lpApplicationName,
                                 LPCWSTR lpCurrentDirectory,
                                 LPSTARTUPINFOW lpStartupInfo,
                                 LPPROCESS_INFORMATION lpProcessInformation) {
-    if (!g_inHook) {
-        bool isEdge = IsEdgeLaunch(lpApplicationName, lpCommandLine) ||
-                      ContainsIA(lpCommandLine, L"microsoft-edge:");
+    if (!g_inHook && IsEdgeLaunch(lpApplicationName, lpCommandLine)) {
         std::wstring url;
-        if (isEdge && FindUrlInCmdLine(lpCommandLine, url)) {
+        if (FindUrlInCmdLine(lpCommandLine, url)) {
             g_inHook = true;
             BrowserLaunchInfo bi = GetDefaultBrowserInfo();
-            if (!bi.exePath.empty()) {
-                std::wstring tmpl = BrowserSearchTemplate(bi);
-                std::wstring newUrl = RewriteBingWithTemplate(url, tmpl);
-                // Any other Edge link: open the same link.
-                if (newUrl.empty())
-                    newUrl = url;
-                bool browserIsEdge = ContainsI(
-                    std::wstring_view(BaseName(bi.exePath)), L"msedge");
+            std::wstring tmpl = BrowserSearchTemplate(bi);
+            std::wstring newUrl = RewriteBingWithTemplate(url, tmpl);
+            // Any other Edge link: open the same link.
+            if (newUrl.empty())
+                newUrl = url;
+            bool browserIsEdge =
+                _wcsicmp(BaseName(bi.exePath).c_str(), L"msedge.exe") == 0;
+            BOOL ok = FALSE;
+            if (bi.exePath.empty()) {
+                Wh_Log(L"Opening in default browser: %s", newUrl.c_str());
+                ok = OpenUrlWithShell(newUrl) ? TRUE : FALSE;
+            } else if (browserIsEdge) {
                 Wh_Log(L"Redirecting Edge link to %s: %s", bi.exePath.c_str(),
                        newUrl.c_str());
-                BOOL ok = FALSE;
-                if (browserIsEdge) {
-                    if (_wcsicmp(newUrl.c_str(), url.c_str()) != 0) {
-                        std::wstring newCmd = ReplaceInString(
-                            lpCommandLine ? lpCommandLine : L"", url, newUrl);
-                        if (!newCmd.empty()) {
-                            ok = CreateProcessW_Original(
-                                lpApplicationName, newCmd.data(),
-                                lpProcessAttributes, lpThreadAttributes,
-                                bInheritHandles, dwCreationFlags, lpEnvironment,
-                                lpCurrentDirectory, lpStartupInfo,
-                                lpProcessInformation);
-                        }
-                    } else {
+                if (_wcsicmp(newUrl.c_str(), url.c_str()) != 0) {
+                    std::wstring newCmd = ReplaceInString(
+                        lpCommandLine ? lpCommandLine : L"", url, newUrl);
+                    if (!newCmd.empty()) {
                         ok = CreateProcessW_Original(
-                            lpApplicationName, lpCommandLine,
+                            lpApplicationName, newCmd.data(),
                             lpProcessAttributes, lpThreadAttributes,
                             bInheritHandles, dwCreationFlags, lpEnvironment,
                             lpCurrentDirectory, lpStartupInfo,
                             lpProcessInformation);
                     }
                 } else {
-                    ok = LaunchInBrowser(bi, newUrl, lpProcessAttributes,
-                                         lpThreadAttributes, bInheritHandles,
-                                         dwCreationFlags, lpEnvironment,
-                                         lpCurrentDirectory, lpStartupInfo,
-                                         lpProcessInformation);
+                    ok = CreateProcessW_Original(
+                        lpApplicationName, lpCommandLine, lpProcessAttributes,
+                        lpThreadAttributes, bInheritHandles, dwCreationFlags,
+                        lpEnvironment, lpCurrentDirectory, lpStartupInfo,
+                        lpProcessInformation);
                 }
-                if (ok) {
-                    g_inHook = false;
-                    return TRUE;
-                }
+            } else {
+                Wh_Log(L"Redirecting Edge link to %s: %s", bi.exePath.c_str(),
+                       newUrl.c_str());
+                ok = LaunchInBrowser(
+                    bi, newUrl, lpProcessAttributes, lpThreadAttributes,
+                    bInheritHandles, dwCreationFlags, lpEnvironment,
+                    lpCurrentDirectory, lpStartupInfo, lpProcessInformation);
+            }
+            if (ok) {
+                g_inHook = false;
+                return TRUE;
+            }
+            if (!bi.exePath.empty()) {
                 Wh_Log(L"Failed to start the default browser, error %lu",
                        GetLastError());
-                g_inHook = false;
-            } else {
-                g_inHook = false;
             }
+            g_inHook = false;
         }
     }
 
@@ -1250,8 +1728,6 @@ BOOL Wh_ModInit() {
 
     return TRUE;
 }
-
-void Wh_ModUninit() {}
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
