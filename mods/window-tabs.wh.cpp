@@ -2,7 +2,7 @@
 // @id              window-tabs
 // @name            Window Tabs
 // @description     Group desktop windows into tabs, arrange them side by side, and save workspaces.
-// @version         1.1.1
+// @version         1.1.2
 // @author          nami
 // @github          https://github.com/nakunakumanami-design
 // @include         windhawk.exe
@@ -48,6 +48,10 @@ Workspace import and export, startup profiles and tab multi-selection.
 1. Choose **Workspaces**, select an empty slot and choose **Save all groups**. Type a name and press Enter. Use **Replace with current groups** to update a saved layout.
 2. Choose **Restore** or **Create desktop shortcut**. Shortcuts use Windows PowerShell to signal the running mod and follow the same slot after replacement. Press **Ctrl+Shift+F11** to open Workspaces without a group.
 3. If an app is missing, check **Open missing app** for its status. Select it to retry, open it manually or choose **Stop waiting** to keep the groups already restored.
+
+Desktop shortcuts are created only on request and remain on the Desktop after the mod is disabled or removed. Delete them manually when no longer needed. Their custom icons may be lost on uninstall.
+
+Workspace snapshots must be owned by your Windows account and have a protected access list limited to your account and SYSTEM. Older snapshots that do not meet this requirement cannot be restored. Open the desired windows and use **Replace with current groups** to save them again. If Last session is blocked, resume session saving explicitly.
 
 Named workspaces store Explorer folder paths and the selected tab locally. Existing extra folder tabs stay open. Apps manage their own documents and browser sessions. Startup session recovery reconnects windows that are already open.
 
@@ -305,6 +309,8 @@ Windhawk 2.0's UIAccess host supports elevated Task Manager. Other elevated wind
 #include <objbase.h>
 #include <shobjidl.h>
 #include <sddl.h>
+#include <aclapi.h>
+#include <cstring>
 #include <shlobj.h>
 #include <utility>
 #include <shellapi.h>
@@ -14684,20 +14690,85 @@ std::wstring SpacePath(int slot) {
 // An unreadable snapshot is occupied. Never autosave over an unknown format.
 Workspace liveSpaces[5];
 
+// Check the actual opened file, not just its name or parent directory.
+// Only our own protected, user/SYSTEM-only snapshot ACL is accepted.
+// Older files with inherited or broader access must be captured again.
+bool TrustedSpaceFile(HANDLE file) {
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (GetFileType(file) != FILE_TYPE_DISK ||
+        !GetFileInformationByHandle(file, &info) ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+        return false;
+    PSID user = nullptr;
+    if (storageSid.empty() || !ConvertStringSidToSidW(storageSid.c_str(), &user))
+        return false;
+    PSID owner = nullptr;
+    PACL acl = nullptr;
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    DWORD error = GetSecurityInfo(file, SE_FILE_OBJECT,
+        OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+        &owner, nullptr, &acl, nullptr, &descriptor);
+    SECURITY_DESCRIPTOR_CONTROL control{};
+    DWORD revision = 0;
+    bool ok = error == ERROR_SUCCESS && descriptor && owner &&
+        EqualSid(owner, user) && acl && IsValidAcl(acl) &&
+        GetSecurityDescriptorControl(descriptor, &control, &revision) &&
+        (control & SE_DACL_PROTECTED);
+    bool userAccess = false, systemAccess = false;
+    if (ok) {
+        for (DWORD i = 0; i < acl->AceCount; ++i) {
+            void* raw = nullptr;
+            if (!GetAce(acl, i, &raw) || !raw) {
+                ok = false;
+                break;
+            }
+            const auto* header = static_cast<const ACE_HEADER*>(raw);
+            if (header->AceType != ACCESS_ALLOWED_ACE_TYPE || header->AceFlags ||
+                header->AceSize < sizeof(ACCESS_ALLOWED_ACE)) {
+                ok = false;
+                break;
+            }
+            auto* ace = static_cast<ACCESS_ALLOWED_ACE*>(raw);
+            PSID sid = &ace->SidStart;
+            if (!IsValidSid(sid) || ace->Mask != FILE_ALL_ACCESS) {
+                ok = false;
+                break;
+            }
+            if (EqualSid(sid, user) && !userAccess)
+                userAccess = true;
+            else if (IsWellKnownSid(sid, WinLocalSystemSid) && !systemAccess)
+                systemAccess = true;
+            else {
+                ok = false;
+                break;
+            }
+        }
+    }
+    if (descriptor)
+        LocalFree(descriptor);
+    LocalFree(user);
+    return ok && userAccess && systemAccess;
+}
+
 Workspace ReadSpace(int slot, bool* occupied = nullptr) {
     if (occupied)
         *occupied = true;
     const auto path = SpacePath(slot);
     if (path.empty())
         return {};
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
-        FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ | READ_CONTROL,
+        FILE_SHARE_READ, nullptr, OPEN_EXISTING,
         FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
         const DWORD error = GetLastError();
         if (occupied && (error == ERROR_FILE_NOT_FOUND ||
             error == ERROR_PATH_NOT_FOUND))
             *occupied = false;
+        return {};
+    }
+    if (!TrustedSpaceFile(file)) {
+        CloseHandle(file);
+        Wh_Log(L"Workspace slot %d rejected: untrusted file security", slot);
         return {};
     }
     LARGE_INTEGER size{};
@@ -14733,20 +14804,42 @@ bool WriteSpace(int slot, const Blob& data, bool replace = true) {
     // Publish only a complete snapshot. Leave the previous file intact on failure.
     const auto temp = path + L"." + std::to_wstring(GetCurrentProcessId()) +
         L"." + std::to_wstring(GetTickCount64()) + L".tmp";
-    HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr,
-        CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    auto sddl = L"O:" + storageSid + L"D:P(A;;FA;;;" + storageSid +
+        L")(A;;FA;;;SY)";
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(),
+        SDDL_REVISION_1, &descriptor, nullptr))
+        return false;
+    SECURITY_ATTRIBUTES sa{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+    HANDLE file = CreateFileW(temp.c_str(), GENERIC_WRITE | READ_CONTROL | DELETE,
+        0, &sa, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    LocalFree(descriptor);
     if (file == INVALID_HANDLE_VALUE)
         return false;
     const DWORD bytes = static_cast<DWORD>(data.size() * sizeof(wchar_t));
     DWORD written = 0;
-    const bool ok = WriteFile(file, data.data(), bytes, &written, nullptr) &&
+    bool ok = TrustedSpaceFile(file) &&
+        WriteFile(file, data.data(), bytes, &written, nullptr) &&
         written == bytes && FlushFileBuffers(file);
-    const bool closed = CloseHandle(file) != FALSE;
-    if (ok && closed && MoveFileExW(temp.c_str(), path.c_str(),
-        (replace ? MOVEFILE_REPLACE_EXISTING : 0) | MOVEFILE_WRITE_THROUGH))
-        return true;
-    DeleteFileW(temp.c_str());
-    return false;
+    if (ok) {
+        // Rename the verified open file itself. Keep exclusive access until
+        // publication so a path replacement cannot substitute the temp file.
+        const DWORD nameBytes = static_cast<DWORD>(path.size() * sizeof(wchar_t));
+        std::vector<BYTE> buffer(sizeof(FILE_RENAME_INFO) + nameBytes + sizeof(wchar_t));
+        auto* rename = reinterpret_cast<FILE_RENAME_INFO*>(buffer.data());
+        rename->ReplaceIfExists = replace;
+        rename->RootDirectory = nullptr;
+        rename->FileNameLength = nameBytes;
+        memcpy(rename->FileName, path.data(), nameBytes);
+        ok = SetFileInformationByHandle(file, FileRenameInfo, rename,
+            static_cast<DWORD>(buffer.size())) != FALSE;
+    }
+    if (!ok) {
+        FILE_DISPOSITION_INFO discard{TRUE};
+        SetFileInformationByHandle(file, FileDispositionInfo, &discard, sizeof(discard));
+    }
+    CloseHandle(file);
+    return ok;
 }
 
 unsigned TitleTag(HWND h) {
@@ -16217,7 +16310,7 @@ void CheckSpace() {
 void StartSpace(int slot, bool explicitRestore = false) {
     auto ws = ReadSpace(slot);
     if (ws.empty()) {
-        spaceStatus = L"No valid snapshot";
+        spaceStatus = L"No valid or trusted snapshot · save again";
         return;
     }
     StopSpace();
@@ -16568,7 +16661,7 @@ void WorkspaceRows(PopList& m, HWND previous, UINT& pairId) {
                 L" tabs" : g.name);
         }
         m.back().detail = detail.empty() ?
-            (occupied ? L"Unreadable or newer format" : L"Empty") :
+            (occupied ? L"Unreadable or untrusted · save again" : L"Empty") :
             detail;
         MenuRow(actions, 10 + slot, L"Restore", L"\uE8A7", L"",
             ws.empty() || waiting);
