@@ -267,40 +267,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8e46439a7f596862739b1ed4e32f642530cf0418/mods/anima-windhawk-engine.wh.cpp"
       }
     },
-    "animated-gradient-borders": {
-      "details": {
-        "defaultSorting": 10,
-        "published": 1797243055422,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 2],
-        "ratingUsers": 2,
-        "trendingSorting": 0,
-        "updated": 1798024141869,
-        "users": 1
-      },
-      "metadata": {
-        "author": "amix4all",
-        "compilerOptions": "-ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lshcore -lshell32 -luuid",
-        "description": "Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.",
-        "github": "https://github.com/amix4all",
-        "homepage": "https://www.instagram.com/bitsyflicks/",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Bordi animati con sfumatura per finestre",
-        "version": "2.19"
-      },
-      "metadataEnglish": {
-        "description": "Adds animated rainbow-gradient borders to application windows, including fullscreen windows.",
-        "name": "Animated Gradient Window Borders"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8129",
-      "source": {
-        "sha256": "40a0ef812abb5b86cfd1a63a166dfee5289a8b3bcdead44151cc20399179a02e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/12eb13d94f13a808f5a033f2d9a5cf43dfad000b/mods/animated-gradient-borders.wh.cpp"
-      }
-    },
     "app-groups": {
       "details": {
         "defaultSorting": 36,

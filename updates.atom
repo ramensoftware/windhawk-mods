@@ -2,12 +2,67 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-24T13:01:26.000Z</updated>
+    <updated>2026-12-24T14:03:36.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Floating Taskbar 2.2.2]]></title>
+        <id>https://windhawk.net/mods/floating-taskbar#91c4955075753f2e2020f8d9928b10ffb0f38ed6</id>
+        <link href="https://windhawk.net/mods/floating-taskbar"/>
+        <updated>2026-12-24T14:03:36.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix app Jump List menus opening off-center instead of above the clicked taskbar icon.</li>
+<li>Keep right-click context menus on empty taskbar space anchored at the clicked position instead of moving with the cursor.</li>
+<li>Apply hover highlight corner radius and height to dynamically added and pinned system tray icons on the taskbar.</li>
+<li>Hide highlight boxes reliably on newly opened unpinned taskbar app buttons when &quot;Hide app button highlights&quot; is enabled.</li>
+<li>Improve minimize and restore animation target rect resolution by hooking <code>CTaskBand::_HandleGetMinRect</code> directly and falling back to <code>FrameworkElementAutomationPeer</code> for button matching.</li>
+</ul>
+]]></content>
+        <author>
+            <name>chaochenzhudian</name>
+            <uri>https://github.com/chaochenzhudian</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Notify Enhanced 1.2.0]]></title>
+        <id>https://windhawk.net/mods/notify-enhanced#346828f0fe4b27b31dd5f64bc60c689117574197</id>
+        <link href="https://windhawk.net/mods/notify-enhanced"/>
+        <updated>2026-12-24T14:03:31.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added <strong>Display monitor</strong> selector (<code>Primary</code>, <code>Cursor</code>, <code>Active window</code>, <code>Monitor 1–4</code>)</li>
+<li>Auto-expands card height for long / multi-line messages (<code>expandLongMessages</code>)</li>
+<li>Refined <strong>Liquid Glass</strong> optical refraction, chromatic edge dispersion, Fresnel highlights &amp; drag-reactive press glow</li>
+<li>Symmetric GPU-composited <strong>macOS drop</strong> enter and retract animations</li>
+<li>Upgraded 96px app icon resolution with <code>NotifyIconSettings</code> registry lookup for system-tray &amp; portable apps</li>
+<li>Four-layer native toast suppression (eliminates 1-frame flash &amp; ghost hover hit-testing)</li>
+<li>Added optional <strong>Allow screen recording &amp; screenshots</strong> toggle (off by default)</li>
+<li>Updated previews (expanded multi-line, compact single-line, compact full-screen) &amp; simplified README</li>
+</ul>
+]]></content>
+        <author>
+            <name>neel0012-r</name>
+            <uri>https://github.com/neel0012-r</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Win+D per monitor(show desktop) 1.6.261223]]></title>
+        <id>https://windhawk.net/mods/win-d-per-monitor#71f57685383818e529387917ca1d5f1066c755a7</id>
+        <link href="https://windhawk.net/mods/win-d-per-monitor"/>
+        <updated>2026-12-24T14:03:25.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed an issue where restored windows could become stuck on top and prevent auto-hidden taskbars from appearing.</li>
+<li>Fixed an issue where intentionally pinned windows would lose their always-on-top state after restoration.</li>
+<li>Improved window activation handling during restoration.</li>
+</ul>
+]]></content>
+        <author>
+            <name>easyatm</name>
+            <uri>https://github.com/easyatm</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Chrome Native UI Tweaks 1.2]]></title>
         <id>https://windhawk.net/mods/chrome-native-ui-tweaks#00366c48126afbc6401fb3f5a989b12d4fdcffeb</id>
@@ -763,220 +818,6 @@ reloj, textos e idioma.</p>
         <author>
             <name>J.vps</name>
             <uri>https://github.com/JotaVPS</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[QR Code Generator 1.0.0]]></title>
-        <id>https://windhawk.net/mods/qr-code-generator#a820febacd6106159db3252e0664a40e4b99361a</id>
-        <link href="https://windhawk.net/mods/qr-code-generator"/>
-        <updated>2026-12-23T11:04:42.000Z</updated>
-        <content type="html"><![CDATA[<h1>QR Code Generator</h1>
-<p><img src="https://raw.githubusercontent.com/DeepakBalaraman/qr-code-generator/master/assets/screenshot.png" alt="Sample Screenshot"></p>
-<p>Press <strong>Win+Shift+Q</strong> and a small card rises from the taskbar with whatever you
-last copied already turned into a QR code. Type or paste to change the content
-and the code redraws as you type. Copy the image or save it in whatever format
-and folder you like without leaving the card.</p>
-<p>The card opens where the Windows clipboard flyout does - centered just above the
-taskbar, on the monitor you are working on - and closes with <strong>Esc</strong>, with the
-shortcut again, or when you click away. Out of the box it follows the clipboard:
-open it after copying something and that is what you see. The icon it puts in the
-notification area is the other way in, and its left click opens the card too.</p>
-<h2>What it does</h2>
-<ul>
-<li>Reads the clipboard when it opens: text, a copied file from Explorer, or an
-ordinary link. An image on the clipboard gets a clear message instead of a
-broken code.</li>
-<li>Follows the clipboard while the card is open, as long as you have not started
-editing the field yourself.</li>
-<li>Clears or pastes with the two small buttons at the right end of the field, so
-the content can be swapped without reaching for the keyboard.</li>
-<li>Understands what it is looking at. Bare domains such as <code>example.com</code> become
-a working <code>https://</code> link, a copied file becomes a <code>file:///</code> link (drive
-paths open on the same PC, while shared-folder paths can be opened by other
-devices on the network), and the card labels the content as a link, Wi-Fi
-details, a vCard, an email address, a phone number, a location or plain text.</li>
-<li>Shows the QR version, error correction level and character count, and warns
-when the chosen colors are too close together to scan reliably.</li>
-<li>Keeps the modules on whole pixels and supports square, rounded and dot
-modules, so the code stays crisp and scans from the screen.</li>
-<li>Lets you restyle the code itself: the shape and color of the three finder
-squares, an optional two-color gradient across the modules, four ready-made
-color presets, and the quiet zone around them.</li>
-<li>Puts a small picture in the middle of the code when you point it at a logo
-file, stepping up to High error correction while it is there so the code
-still scans.</li>
-<li>Saves the way you want it: ask for a folder and a name every time or save
-straight to your own folder, as PNG, JPG, BMP, GIF, TIFF or a vector SVG, at
-any size from 128 to 4096 pixels, with or without a transparent background
-and with an optional caption underneath.</li>
-<li>Unfolds the same controls inside the card: the sliders button in the header
-shows rows of chips for the shape, the finder, the palette, the presets, the
-colors, the gradient, the save format and the export size, so the code can be
-restyled on the spot instead of through Settings.</li>
-</ul>
-<h2>Shortcuts</h2>
-<ul>
-<li><strong>Win+Shift+Q</strong> opens or closes the card. Rebind it in Settings &gt; Shortcut.</li>
-<li><strong>Esc</strong> closes the card.</li>
-<li><strong>Ctrl+Shift+C</strong> copies the QR image to the clipboard. Clicking the code does
-the same.</li>
-<li><strong>Ctrl+S</strong> saves the code, asking for a folder, a name and a format first
-unless that question is turned off in Settings.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Shortcut</strong> - the key and the Win, Ctrl, Alt and Shift modifiers.</li>
-<li><strong>Behavior</strong> - whether it follows the clipboard, domain and file path helpers,
-closing on focus loss or after copying, and the tray icon including what a
-left click on it does.</li>
-<li><strong>Placement</strong> - where the card opens: above the taskbar like the clipboard
-flyout, pinned to any corner, edge or the center, or at the pointer. Pick the
-monitor it follows - the active window, the pointer or the primary display -
-and nudge the result with a horizontal and a vertical offset.</li>
-<li><strong>Code</strong> - error correction level with automatic fallback for long text, mask
-pattern, quiet zone, size, module shape, finder pattern style and color, an
-optional gradient, the color style (classic, inverted, accent, custom or one
-of four presets), and an optional logo in the middle with its size.</li>
-<li><strong>Saving</strong> - whether to ask where to save each time, the default format, the
-export size, a transparent background, a caption printed under the code, JPG
-quality, the folder used when it does not ask, and whether the encoded text
-goes into a .txt next to the image.</li>
-<li><strong>Appearance</strong> - light, dark or system theme, the accent color, an accent
-tinted card, how solid the card is, the status line and keyboard hints, and
-the opening animation.</li>
-</ul>
-<h2>Restyling from the card</h2>
-<p>The three-slider button in the header, left of the close button, unfolds the
-design rows inside the card: Shape, Finder, Palette, Presets, Colors, Gradient,
-Format and Export. A click on a chip applies it at once - the code redraws, the
-status line and the save button follow, and the card grows to fit the panel and
-shrinks back when it is folded away. On a short display the rows tighten and the
-code gives up a little size so the buttons stay on screen.</p>
-<p>The four color chips are painted with the color they set and open the Windows
-color picker. Ink and Paper are the module and background colors, Finder paints
-the three corner squares, and Fade is the second color of the gradient;
-right-click the Finder chip to hand it back to Auto, where the finders follow
-the ink again. The Presets chips are painted with their own colors, so a pair
-can be judged before it is applied. The Export row pairs the saved pixel size
-with a transparent background.</p>
-<p>What you pick here is remembered between runs in the mod's own storage, and it
-gives way to the settings: changing any of the same options in Settings clears
-the card's copies, so the settings always have the last word.</p>
-<h2>Good to know</h2>
-<p>Everything happens locally: the mod never sends the content anywhere, and the
-clipboard is only read to build the code in front of you.</p>
-<p>A QR code carries text, so a screenshot or photo on the clipboard cannot become
-one. The field shows a single line, which is what links and Wi-Fi details use;
-line breaks in copied text are kept in the code.</p>
-<p>Very long text is capped by the QR standard. When it no longer fits, the card
-says so, and with <strong>Adaptive error correction</strong> on it first retries at a lower
-error correction level. Text that could never fit is not shoved into the field at
-all: the card keeps what you had and tells you the copy in the clipboard was
-ignored.</p>
-<p>A transparent background is kept by PNG, TIFF and SVG. JPG, BMP and GIF have no
-real transparency, so they always get the background color instead. SVG is
-vector output: the code stays sharp at any size, and every shape in it is the
-one you see in the card.</p>
-<p>A logo covers modules, so the code switches to High error correction while one
-is set and long text walks down the adaptive ladder from there. Keep the logo
-small - a fifth of the code's width or less is a good start - and scan the saved
-file once before it goes anywhere important. If the file cannot be read, the
-status line says so instead of quietly leaving the logo out.</p>
-<p>A caption is printed under the code in the saved file, which means it needs an
-opaque strip to sit on, so setting one turns the transparent background off for
-that save. The SVG keeps the caption as real text, so it stays sharp at any
-size, and the logo goes in as embedded image data so the file has no outside
-dependencies.</p>
-<p>The save dialog opens in the folder you used last and starts on a timestamped
-name, and it swaps the extension whenever you pick another format, so a JPG is
-never written with a .png on it.</p>
-<p>The mod runs in a small process of its own rather than inside Explorer, so an
-Explorer restart does not take it down.</p>
-<h2>Credits</h2>
-<p>QR encoding is <a href="https://github.com/nayuki/QR-Code-generator">Project Nayuki's QR Code generator library</a>
-(MIT). It is embedded in the source with its copyright notice and adapted to
-build without exceptions. Thanks, Nayuki.</p>
-]]></content>
-        <author>
-            <name>DpakB</name>
-            <uri>https://github.com/DeepakBalaraman</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Liquid Glass Context Menu 1.0.0]]></title>
-        <id>https://windhawk.net/mods/liquid-glass-context-menu#677dc23ae457eade77c4a79c5083edd7b5973a9b</id>
-        <link href="https://windhawk.net/mods/liquid-glass-context-menu"/>
-        <updated>2026-12-23T11:04:36.000Z</updated>
-        <content type="html"><![CDATA[<h1>Liquid Glass Context Menu</h1>
-<p>Replaces classic Win32 right-click menus in <code>explorer.exe</code> with <strong>Pure Optical Liquid Glass</strong> or <strong>Frosted Glass</strong>, a <strong>smooth refracting Liquid Glass hover pill</strong>, <strong>crisp DirectWrite typography</strong>, and <strong>Windows 11 style icons</strong> — while leaving your Taskbar completely untouched.</p>
-<h2>Preview</h2>
-<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/Screen%20Recording%202026-12-20%20125537.gif" alt="Liquid Glass Context Menu Preview"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Per-Context Glass Styles</strong>: Use <strong>Pure Liquid Glass</strong> on the Desktop and <strong>Frosted Glass</strong> in File Explorer (both customizable) while keeping a refracting <strong>Liquid Glass hover pill</strong> and tactile press feedback in both modes.</li>
-<li><strong>Adaptive Black &amp; White Contrast</strong>: Automatically samples the live backdrop behind each menu and submenu when it opens to choose dark or light text.</li>
-<li><strong>Crisp DirectWrite Typography</strong>: Renders smooth, normal-weight <code>Segoe UI</code> (or any custom installed font / <code>.ttf</code> file) with grayscale DirectWrite antialiasing.</li>
-<li><strong>Windows 11 Top Action Strip</strong>: Quick-access bar with icons and labels for Cut, Copy, Paste, Rename, Share, and Delete (switchable between labeled, icon-only, or classic vertical list).</li>
-<li><strong>Real App &amp; Official Fluent Icons</strong>: Displays native 32-bit icons from Explorer and installed apps alongside official Windows Fluent / MDL2 shell icons, with smooth cascading submenus and automatic dismissal on <code>Alt+Tab</code> or focus change.</li>
-<li><strong>Zero Idle Overhead &amp; Accessibility</strong>: Hooks and timers run only while a context menu is open (<code>0%</code> idle CPU), and menus automatically fall back to native Windows menus when a screen reader is active.</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li><strong>Windows 11</strong>: Applies to classic Win32 Explorer menus (e.g. after clicking <em>Show more options</em> or when classic context menus are enabled) as well as standard Win32 popup menus inside <code>explorer.exe</code>.</li>
-<li><strong>Display Language</strong>: Native app icons work in all languages; the top quick-action strip and Fluent shell icon matching currently rely on English display labels.</li>
-<li><strong>Backdrop</strong>: The glass backdrop is captured once when each menu opens (static snapshot while open).</li>
-</ul>
-]]></content>
-        <author>
-            <name>neel0012-r</name>
-            <uri>https://github.com/neel0012-r</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Per-App Themes 1.0.0]]></title>
-        <id>https://windhawk.net/mods/per-app-themes#19c359742861b45b63450ecedc7c6cbaeb53ae41</id>
-        <link href="https://windhawk.net/mods/per-app-themes"/>
-        <updated>2026-12-23T11:04:31.000Z</updated>
-        <content type="html"><![CDATA[<h1>Per-App Themes</h1>
-<p>The look of apps can be customized individually: corner radius, theme of the
-app (dark / light), title bar including its own color, and, matching that, the
-taskbar as soon as the app is in focus.</p>
-<table>
-<thead>
-<tr>
-<th><img src="https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/settings-app.png" alt="App settings"></th>
-<th><img src="https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/animation-taskbar-change.gif" alt="Taskbar follows the focused app"></th>
-</tr>
-</thead>
-</table>
-<p>All settings are in the mod's own window, with rules for single apps and global
-defaults. The window opens by itself the first time. After that, press
-Win+Ctrl+Alt+S to open it, a shortcut which can be changed in the settings
-here in Windhawk. Win+Ctrl+Alt+R adds the window under the mouse pointer as a
-new app, which can be changed in the settings window.</p>
-<ul>
-<li>&quot;Inherit&quot; (apps only) uses the global value. The taskbar theme is set per app
-only.</li>
-<li>&quot;Default&quot; means the mod does not touch this property.</li>
-<li>An app is matched by its executable name or its window class.</li>
-<li>The taskbar theme is a system-wide Windows setting (&quot;Windows mode&quot;) and
-follows the focused window, on all monitors. Optionally it only changes while
-the app is maximized or in full screen, for example for video players, creative
-sessions and so on.</li>
-<li>Apps drawing their own title bar may ignore title bar, color and backdrop.</li>
-<li>The appearance of elevated (administrator) windows can't be changed.</li>
-<li>Window attributes are reset when the mod is disabled.</li>
-<li>The taskbar theme is the &quot;Windows mode&quot; setting, which the mod writes to the
-registry. It is restored when the app loses the focus, when the mod is
-disabled and when you sign out. After a crash it is restored the next time the
-mod runs. If the mod doesn't run again, for example because it was disabled or
-removed in the meantime, the changed value stays.</li>
-</ul>
-<p>Requires Windows 11 (22H2 or later for the backdrop effect).</p>
-]]></content>
-        <author>
-            <name>TomberWolf</name>
-            <uri>https://github.com/TomberWolf</uri>
         </author>
     </entry>
 </feed>

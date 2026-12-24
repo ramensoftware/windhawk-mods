@@ -1,3 +1,11 @@
+## 2.2.2 ([Dec 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/91c4955075753f2e2020f8d9928b10ffb0f38ed6/mods/floating-taskbar.wh.cpp))
+
+* Fix app Jump List menus opening off-center instead of above the clicked taskbar icon.
+* Keep right-click context menus on empty taskbar space anchored at the clicked position instead of moving with the cursor.
+* Apply hover highlight corner radius and height to dynamically added and pinned system tray icons on the taskbar.
+* Hide highlight boxes reliably on newly opened unpinned taskbar app buttons when "Hide app button highlights" is enabled.
+* Improve minimize and restore animation target rect resolution by hooking `CTaskBand::_HandleGetMinRect` directly and falling back to `FrameworkElementAutomationPeer` for button matching.
+
 ## 2.2.1 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/07b9458e6f64782f7150d9d00c9b244da45ace56/mods/floating-taskbar.wh.cpp))
 
 * Improve minimize and restore animation target matching using AppUserModelID, process executable identity, and sanitized title matching, and fix monitor lookup when restoring minimized windows.

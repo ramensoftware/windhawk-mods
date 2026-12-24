@@ -10553,7 +10553,7 @@
         "ratingUsers": 20,
         "reviews": 0,
         "trendingSorting": 1.1575783835030162,
-        "updated": 1797959051000,
+        "updated": 1798121016000,
         "users": 185
       },
       "metadata": {
@@ -10569,7 +10569,7 @@
           "ShellHost.exe"
         ],
         "name": "Floating Taskbar",
-        "version": "2.2.1"
+        "version": "2.2.2"
       }
     },
     "fluent-radial-menu": {
@@ -15263,7 +15263,7 @@
         "ratingUsers": 31,
         "reviews": 0,
         "trendingSorting": 97.8,
-        "updated": 1797757445000,
+        "updated": 1798121011000,
         "users": 978
       },
       "metadata": {
@@ -15281,7 +15281,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Notify Enhanced",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "now-playing-windhawk": {
@@ -26287,7 +26287,7 @@
         "ratingUsers": 151,
         "reviews": 0,
         "trendingSorting": -0.6757026507077493,
-        "updated": 1776340254000,
+        "updated": 1798121005000,
         "users": 10891
       },
       "metadata": {
@@ -26299,7 +26299,7 @@
           "explorer.exe"
         ],
         "name": "Win+D per monitor(show desktop)",
-        "version": "1.5.260416"
+        "version": "1.6.261223"
       }
     },
     "win-duo-bar": {

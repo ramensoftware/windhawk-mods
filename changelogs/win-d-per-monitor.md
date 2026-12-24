@@ -1,3 +1,9 @@
+## 1.6.261223 ([Dec 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/71f57685383818e529387917ca1d5f1066c755a7/mods/win-d-per-monitor.wh.cpp))
+
+* Fixed an issue where restored windows could become stuck on top and prevent auto-hidden taskbars from appearing.
+* Fixed an issue where intentionally pinned windows would lose their always-on-top state after restoration.
+* Improved window activation handling during restoration.
+
 ## 1.5.260416 ([Apr 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6f8261d513e2718b604e812c197ca9d384a7d91c/mods/win-d-per-monitor.wh.cpp))
 
 ### 2026-04-16 (v1.5.260416)
