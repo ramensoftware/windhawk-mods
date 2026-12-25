@@ -2,7 +2,7 @@
 // @id              outlook-refined
 // @name            Outlook Refined
 // @description     Restyles new Outlook: 18 skins, favorites groups, per-account compose buttons, folder colors, a resizable pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, print layout
-// @version         0.12.4
+// @version         0.13.1
 // @author          Analytic Endeavors
 // @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
@@ -96,6 +96,22 @@ too, for when an Outlook update moves the ribbon; a pick on the tab is kept unti
 that setting changes.
 
 ![The Skins tab](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/skins-tab-v1.webp)
+
+**Sync with Office.** With the [Skins for Office](https://windhawk.net/mods/office-skins) mod
+1.2.0 or later installed, the Skins tab has a Sync with Office button. It is one switch shared by both mods (in
+Word, Excel and PowerPoint it is Office and Outlook): while it is on, a skin picked in Outlook goes
+to Word, Excel and PowerPoint, and one picked there reaches Outlook the next time you switch to
+its window. Turning it on while the two show different skins asks which one both should use. An
+Office app set to Just this app keeps its own skin. The switch and the shared skin live in Skins
+for Office's choices file, which Outlook reads and writes but never creates; Outlook also notes
+there which skin it shows, and tells open Office windows to read the file again after a change.
+Turning this mod off while Outlook is open takes that note out again, so Office stops offering
+Office and Outlook. Turned off while Outlook is closed, the note stays until this mod runs again;
+removed while Outlook is closed, it stays for good. Meanwhile Office keeps offering Office and
+Outlook, and a pick in Office still changes Word, Excel and PowerPoint as usual. The file is
+found next to this mod's own storage folder, where Windhawk keeps Skins for Office's. While Skins
+for Office is paused, a pick in Outlook becomes the shared skin but Office keeps its own colors
+until the pause ends.
 
 **From, another account:** picking an address from another account in a
 draft's From menu moves the draft to that account in the same window instead
@@ -256,6 +272,7 @@ in English.
 
 #include <unknwn.h>
 #include <bcrypt.h>
+#include <sddl.h>
 #include <urlmon.h>
 
 #include <atomic>
@@ -456,7 +473,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   if (window.__olkt) window.__olkt.remove();
   const gen = window.__olktGen = (window.__olktGen || 0) + 1;
   const current = () => window.__olktGen === gen;
-  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, .olkt-snooze, .olkt-skinbar, .olkt-skintab, #olkt-skin, #olkt-style';
+  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, .olkt-snooze, .olkt-skinbar, .olkt-skintab, .olkt-syncback, #olkt-skin, #olkt-style';
   document.querySelectorAll(OURS).forEach(n => n.remove());
 
   const FOLD_KEY = 'olkt-folds';
@@ -474,6 +491,9 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const CONFIG_TEXT = configText(S);
   const COLORS_KEY = 'olkt-folder-colors';
   const STORE_KEYS = [COLORS_KEY, FOLD_KEY, WIDTH_KEY, FAVORITES_KEY, ACCOUNT_ORDER_KEY, 'olkt-agenda-height', 'olkt-other-height', 'olkt-other-split', 'olkt-other-folds', 'olkt-skin'];
+  // Skins for Office, as the mod reads its choices file in each state answer: whether it is
+  // installed, whether Sync with Office is on, and Office's shared skin ('none' for no skin).
+  let office = { found: false, sync: false, skin: 'none' };
   const store = (() => {
     const mem = new Map();
     // A copy started by a settings change takes over the state the copy before it had
@@ -531,11 +551,17 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         if (owed > 0) { owed--; return; }
         const n = received = Math.min(received + 1, sent);
         const next = new Map();
-        let parsed = true, config = null;
+        let parsed = true, config = null, officeChanged = false;
         try {
           const saved = JSON.parse(text.slice('olkt-state\n'.length));
           for (const key of STORE_KEYS) if (typeof saved[key] === 'string') next.set(key, saved[key]);
           if (saved.config && typeof saved.config === 'object') config = saved.config;
+          const o = saved.office;
+          if (o && typeof o === 'object') {
+            const read = { found: o.found === true, sync: o.sync === true, skin: typeof o.skin === 'string' ? o.skin : 'none' };
+            officeChanged = JSON.stringify(read) !== JSON.stringify(office);
+            office = read;
+          }
         } catch { parsed = false; }
         // A value this page wrote after this question went out is newer than the answer.
         if (parsed) for (const [k, after] of writtenAfter) if (after >= n) { if (mem.has(k)) next.set(k, mem.get(k)); else next.delete(k); }
@@ -543,7 +569,11 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         // them with this state (its generation check tears this one down) and asks again
         // itself. Settings that a new copy failed to start on are not tried twice. An open
         // rename box or menu is left alone: a later answer carries the same settings.
-        if (config && !document.querySelector('.olkt-rename, .olkt-menu')) {
+        // The sync dialog names Outlook's skin; settings that change that skin close it
+        // with nothing applied, and the new settings take over below. Settings that leave
+        // the skin alone wait until the dialog is closed, as a rename box or menu does.
+        if (config && syncDialog && syncNamed && skinUnder(config.skin) !== syncNamed.mine) closeSyncDialog();
+        if (config && !document.querySelector('.olkt-rename, .olkt-menu, .olkt-syncback')) {
           const changed = configText(config);
           if (changed !== CONFIG_TEXT && changed !== failedConfig) {
             try { runPage({ ...config, key: S.key }, next, sent - n); return; } catch (err) {
@@ -558,13 +588,15 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         if (again) { again = false; ask(); }
         // An answer that will not parse: a page still waiting for its first one asks again.
         if (!parsed) { if (!loaded) { clearTimeout(retry); retry = setTimeout(ask, 1000); } return; }
+        if (officeChanged) { try { fillSkinBar(); } catch {} }
         // An answer usually holds nothing new: no redraw then.
         const same = loaded && next.size === mem.size && [...next].every(([k, v]) => mem.get(k) === v);
-        if (same) return;
+        if (same) { try { checkSyncDialog(); } catch {} return; }
         mem.clear();
         for (const [k, v] of next) mem.set(k, v);
         loaded = true;
         try { applyState(); } catch {}
+        try { checkSyncDialog(); } catch {}
       };
       channel.addEventListener('message', onMessage);
       arm();
@@ -633,6 +665,15 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         if (blankStart) { const o = openerCopy(); if (o && o.set) o.set(key, String(value)); return; }
         noteWrite(key);
         post('olkt-set\n' + S.key + '\n' + key + '\n' + String(value));
+      },
+      // The Sync with Office switch ('on-outlook', 'on-office' or 'off'). The mod keeps it in
+      // Skins for Office's file, not in the store, and the state asked for next carries it.
+      // False when the message cannot be sent, so the caller changes nothing.
+      officeSync: value => {
+        if (!loaded || blankStart) return false;
+        post('olkt-set\n' + S.key + '\nolkt-office-sync\n' + value);
+        ask();
+        return true;
       },
       removeItem: key => {
         if (!loaded) return;
@@ -4305,7 +4346,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const SKIN_SRC = [0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff];
   // id, name, family (0 Everyday, 1 Vintage, 2 Fun), ramp (black to white), accent, and
   // optionally the other version's ramp and accent, used in place of the flip below.
-  // From kSkins in office-skins.wh.cpp; keep the two in step.
+  // From kSkins in office-skins.wh.cpp; keep the two in step, and kSkinIds in mod.cpp too.
   const SKINS = [
     ['ae', 'Analytic Endeavors', 0, [0x0a1628, 0x0d121a, 0x1a222e, 0x2a3a5a, 0x3d4f73, 0x8d8d9e, 0xd6dbe6, 0xffffff], 0x009999],
     ['blue', 'Blue Hills', 0, [0xece9d8, 0xf1efe2, 0xffffff, 0xd6d2c2, 0xaca899, 0x716f64, 0x1f1f1f, 0x000000], 0x316ac5],
@@ -4489,6 +4530,13 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
 
   // The skin in use: the one picked on the Skins tab, unless the "skin" setting has changed since
   // that pick (then the setting's). '' is Outlook's own colors.
+  // The skin that would be in use under a given "skin" setting, without touching the saved pick.
+  function skinUnder(setting) {
+    let saved = null;
+    try { saved = JSON.parse(store.getItem(SKIN_KEY) || 'null'); } catch {}
+    if (saved && typeof saved === 'object' && saved.setting === setting && (saved.id === '' || skinById(saved.id))) return saved.id;
+    return skinById(setting) ? setting : '';
+  }
   function chosenSkin() {
     let saved = null;
     try { saved = JSON.parse(store.getItem(SKIN_KEY) || 'null'); } catch {}
@@ -4672,6 +4720,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   }
   function fillSkinBar() {
     if (!skinBar) return;
+    // The button that had focus has it again after the redraw, for the keyboard's sake.
+    const focused = [...skinBar.querySelectorAll('button')].indexOf(document.activeElement);
     skinBar.replaceChildren();
     const group = (label, chips) => {
       const g = document.createElement('div');
@@ -4687,6 +4737,113 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     };
     group('Default', [skinChip(null)]);
     SKIN_FAMILIES.forEach((f, i) => group(f, SKINS.filter(s => s.family === i).map(skinChip)));
+    syncBtn = office.found ? syncButton() : null;
+    if (syncBtn) group('Sync', [syncBtn]);
+    const again = focused >= 0 && skinBar.querySelectorAll('button')[focused];
+    if (again) again.focus();
+  }
+
+  // Sync with Office: one switch shared with Skins for Office, shown only where that mod is
+  // installed (the mod reads its choices file). Turning it on while the two show different
+  // skins asks which one both should use; Office's side asks the same from its own tab.
+  let syncBtn = null, syncDialog = null, syncNamed = null;
+  const skinLabel = id => { const s = skinById(id); return s ? s.name : 'no skin'; };
+  function syncButton() {
+    const b = el('button', 'olkt-syncbtn');
+    b.type = 'button';
+    // Icon only, as Outlook's ribbon draws a small button: with its words the Sync group made
+    // the strip 95px wider than a 1516px window. The name lives in the label and tooltip.
+    b.title = 'Sync with Office: use the same skin in Outlook and in Word, Excel and PowerPoint';
+    b.setAttribute('aria-label', 'Sync with Office');
+    b.setAttribute('aria-pressed', String(office.sync));
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    // Two arrows chasing each other, the agenda's repeating-event loop.
+    p.setAttribute('d', 'M4 6.5a4 4 0 0 1 6.9-2.2M12 9.5a4 4 0 0 1-6.9 2.2M10.4 4.3h2.2V2.1M5.6 11.7H3.4v2.2');
+    svg.appendChild(p);
+    b.append(svg);
+    b.addEventListener('click', () => {
+      if (office.sync) { setOfficeSync('off'); return; }
+      const mine = chosenSkin(), theirs = skinById(office.skin) ? office.skin : '';
+      // Already the same: Office's pick is left exactly as it is.
+      if (mine === theirs) setOfficeSync('on-office');
+      else openSyncDialog(mine, theirs);
+    });
+    return b;
+  }
+  function setOfficeSync(value) {
+    // Nothing changes on screen when the message cannot be sent.
+    if (!store.officeSync(value)) return;
+    office = { ...office, sync: value !== 'off' };
+    if (syncBtn) syncBtn.setAttribute('aria-pressed', String(office.sync));
+  }
+  // A modal dialog drawn as Outlook's own are, with Outlook's colors (so it follows light and
+  // dark and the skin). Esc and Cancel change nothing; Tab stays inside; focus goes back to
+  // the button.
+  function openSyncDialog(mine, theirs) {
+    closeSyncDialog();
+    syncNamed = { mine, theirs };
+    const back = el('div', 'olkt-syncback');
+    const dlg = el('div', 'olkt-syncdlg');
+    dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    dlg.setAttribute('aria-labelledby', 'olkt-sync-title');
+    dlg.setAttribute('aria-describedby', 'olkt-sync-body');
+    const title = el('h2', 'olkt-synctitle', 'Sync skins with Office?');
+    title.id = 'olkt-sync-title';
+    const body = el('p', 'olkt-syncbody', 'Outlook and Office use different skins. Which one should both use?');
+    body.id = 'olkt-sync-body';
+    const choice = (main, note, value) => {
+      const b = el('button', 'olkt-synccl');
+      b.type = 'button';
+      b.append(el('b', null, main), el('span', null, note));
+      b.addEventListener('click', () => { closeSyncDialog(); setOfficeSync(value); });
+      return b;
+    };
+    const useMine = choice(`Use Outlook's skin (${skinLabel(mine)})`,
+      mine ? `Word, Excel and PowerPoint switch to ${skinLabel(mine)}.` : 'Word, Excel and PowerPoint go back to their own colors.', 'on-outlook');
+    const useTheirs = choice(`Use Office's skin (${skinLabel(theirs)})`,
+      theirs ? `Outlook switches to ${skinLabel(theirs)}.` : 'Outlook goes back to its own colors.', 'on-office');
+    const cancel = el('button', 'olkt-synccancel', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => closeSyncDialog());
+    const foot = el('div', 'olkt-syncfoot');
+    foot.append(cancel);
+    dlg.append(title, body, useMine, useTheirs, foot);
+    back.append(dlg);
+    // A press beside the dialog does nothing, and leaves the focus where it is.
+    back.addEventListener('pointerdown', ev => { if (ev.target === back) ev.preventDefault(); });
+    document.body.appendChild(back);
+    syncDialog = back;
+    window.addEventListener('keydown', onSyncKey, true);
+    useMine.focus();
+  }
+  // Ahead of Outlook's own handlers, so none of its shortcuts runs behind the dialog.
+  function onSyncKey(ev) {
+    if (!syncDialog) return;
+    ev.stopPropagation();
+    if (ev.key === 'Escape') { ev.preventDefault(); closeSyncDialog(); return; }
+    if (ev.key !== 'Tab') return;
+    ev.preventDefault();
+    const items = [...syncDialog.querySelectorAll('button')], at = items.indexOf(document.activeElement);
+    const next = at < 0 ? (ev.shiftKey ? items.length - 1 : 0) : (at + (ev.shiftKey ? items.length - 1 : 1)) % items.length;
+    items[next].focus();
+  }
+  // An answer that changed either skin the open dialog names closes it with nothing changed,
+  // so a choice never applies a skin other than the one it names.
+  function checkSyncDialog() {
+    if (!syncDialog || !syncNamed) return;
+    const theirs = skinById(office.skin) ? office.skin : '';
+    if (theirs !== syncNamed.theirs || chosenSkin() !== syncNamed.mine) closeSyncDialog();
+  }
+  function closeSyncDialog() {
+    if (!syncDialog) return;
+    syncDialog.remove();
+    syncDialog = null;
+    window.removeEventListener('keydown', onSyncKey, true);
+    if (syncBtn && syncBtn.isConnected) syncBtn.focus();
   }
   function skinBarCss() {
     return [
@@ -4715,10 +4872,30 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       `.olkt-skinchip u{position:absolute;left:6px;top:15px;width:34px;height:4px;border-radius:2px;background:var(--sk-tx);opacity:.75}`,
       `.olkt-skinnone{background:linear-gradient(135deg,var(--colorNeutralBackground1,#292929) 50%,var(--colorNeutralBackground3,#141414) 50%)}`,
       `.olkt-skinnone::after{content:'';position:absolute;left:50%;top:-6px;bottom:-6px;width:2px;background:var(--colorPaletteRedForeground1,#e37d80);transform:rotate(45deg)}`,
+      // Sync with Office, pressed as Outlook's ribbon shows a toggle that is on.
+      `.olkt-syncbtn{display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;box-sizing:border-box;border:1px solid transparent;border-radius:var(--borderRadiusMedium,4px);background:transparent;color:var(--colorNeutralForeground1,#e6e6e6);cursor:pointer}`,
+      `.olkt-syncbtn:hover{background:var(--colorSubtleBackgroundHover,rgba(128,128,128,.15))}`,
+      `.olkt-syncbtn[aria-pressed="true"]{background:var(--colorBrandBackground2,rgba(71,158,245,.15));border-color:var(--colorBrandStroke2,#479ef5)}`,
+      `.olkt-syncbtn[aria-pressed="true"]:hover{background:var(--colorBrandBackground2Hover,rgba(71,158,245,.22))}`,
+      `.olkt-syncbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}`,
+      `.olkt-syncbtn:focus-visible,.olkt-synccl:focus-visible,.olkt-synccancel:focus-visible{outline:2px solid var(--colorStrokeFocus2,#fff);outline-offset:1px}`,
+      // Its dialog, as Outlook's own: a rounded surface over a dimmed window.
+      `.olkt-syncback{position:fixed;inset:0;z-index:100002;display:flex;align-items:center;justify-content:center;background:var(--colorBackgroundOverlay,rgba(0,0,0,.4))}`,
+      `.olkt-syncdlg{box-sizing:border-box;width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;padding:24px;display:flex;flex-direction:column;gap:8px;background:var(--colorNeutralBackground1,#292929);color:var(--colorNeutralForeground1,#e6e6e6);border:1px solid var(--colorTransparentStroke,transparent);border-radius:var(--borderRadiusXLarge,8px);box-shadow:var(--shadow64,0 32px 64px rgba(0,0,0,.24),0 0 8px rgba(0,0,0,.2));font-family:var(--fontFamilyBase,inherit);font-size:var(--fontSizeBase300,14px);line-height:var(--lineHeightBase300,20px)}`,
+      `.olkt-synctitle{margin:0 0 4px;font-size:var(--fontSizeBase500,20px);line-height:var(--lineHeightBase500,28px);font-weight:var(--fontWeightSemibold,600)}`,
+      `.olkt-syncbody{margin:0 0 8px}`,
+      `.olkt-synccl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;box-sizing:border-box;padding:10px 12px;text-align:left;font:inherit;color:inherit;background:var(--colorNeutralBackground1,#292929);border:1px solid var(--colorNeutralStroke1,#666);border-radius:var(--borderRadiusMedium,4px);cursor:pointer}`,
+      `.olkt-synccl:hover{background:var(--colorNeutralBackground1Hover,#3d3d3d);border-color:var(--colorNeutralStroke1Hover,#757575)}`,
+      `.olkt-synccl b{font-weight:var(--fontWeightSemibold,600)}`,
+      `.olkt-synccl span{font-size:var(--fontSizeBase200,12px);line-height:var(--lineHeightBase200,16px);color:var(--colorNeutralForeground2,#d6d6d6)}`,
+      `.olkt-syncfoot{display:flex;justify-content:flex-end;margin-top:16px}`,
+      `.olkt-synccancel{min-width:96px;padding:5px 12px;font:inherit;font-weight:var(--fontWeightSemibold,600);color:inherit;background:var(--colorNeutralBackground1,#292929);border:1px solid var(--colorNeutralStroke1,#666);border-radius:var(--borderRadiusMedium,4px);cursor:pointer}`,
+      `.olkt-synccancel:hover{background:var(--colorNeutralBackground1Hover,#3d3d3d)}`,
     ].join('\n');
   }
   function removeSkins() {
     closeSkinBar();
+    closeSyncDialog();
     if (skinTabs) skinTabs.removeEventListener('click', onRibbonTabClick, true);
     if (skinTab) skinTab.remove();
     skinTab = null; skinTabs = null;
@@ -5058,9 +5235,9 @@ void LoadStore() {
 
 // The saved state as a JSON object, for the answer to a page that asks for it. The
 // current settings ride along under "config", so an open window that started on older
-// ones can start again on these.
-std::wstring StateJson(const std::wstring& config) {
-    std::wstring object = L"{\"config\":" + (config.empty() ? std::wstring(L"null") : config);
+// ones can start again on these, and Skins for Office's state under "office".
+std::wstring StateJson(const std::wstring& config, const std::wstring& office) {
+    std::wstring object = L"{\"config\":" + (config.empty() ? std::wstring(L"null") : config) + L",\"office\":" + office;
     AcquireSRWLockShared(&g_storeLock);
     for (const auto& [key, value] : g_store) {
         object += L"," + JsonString(key.c_str()) + L":" + JsonString(value.c_str());
@@ -5092,6 +5269,7 @@ void MakeKey() {
 SRWLOCK g_scriptLock = SRWLOCK_INIT;
 std::wstring g_script;
 std::wstring g_config; // the settings without the key, for state answers
+std::wstring g_skinSetting; // the "skin" setting, for Sync with Office
 
 // Wraps the page as `{ const OLKT_CONFIG = {...}; <page> }`. Windows created after a
 // settings change get the new settings; open windows get them in their next state
@@ -5135,9 +5313,11 @@ void BuildScript() {
     AddField(json, L"key", JsonString(g_key.c_str()));
     json += L"}";
     std::wstring script = L"{\nconst OLKT_CONFIG = " + json + L";\n" + kPageScript + L"\n}";
+    std::wstring skin = StringSetting(L"skin");
     AcquireSRWLockExclusive(&g_scriptLock);
     g_script.swap(script);
     g_config.swap(config);
+    g_skinSetting.swap(skin);
     ReleaseSRWLockExclusive(&g_scriptLock);
 }
 
@@ -5218,13 +5398,9 @@ bool FromOutlook(PCWSTR url) {
     return ok;
 }
 
-// Writes the saved state. The caller has already checked who sent the message.
-void StoreValue(std::wstring_view name, std::wstring_view text) {
-    std::wstring key(name), value(text);
-    // Only the mod's own keys, and nothing big enough to bloat the registry.
-    bool known = false;
-    for (PCWSTR k : kStoreKeys) known = known || key == k;
-    if (!known || value.size() > kStoreMaxWriteChars) return;
+// Puts one value in the store, or takes it out when the value is empty. The caller has
+// checked the key and the size.
+void PutValue(const std::wstring& key, const std::wstring& value) {
     AcquireSRWLockExclusive(&g_storeLock);
     if (value.empty()) {
         g_store.erase(key);
@@ -5236,9 +5412,393 @@ void StoreValue(std::wstring_view name, std::wstring_view text) {
     ReleaseSRWLockExclusive(&g_storeLock);
 }
 
+// ==== Sync with Office ====
+
+// Skins for Office keeps its picks in choices-<SID>.ini in its own storage folder, beside
+// this mod's. That file's [Choices] SyncOutlook=1 is the one switch both mods show. While
+// it is on, a skin picked on Outlook's Skins tab becomes Office's shared pick (and open
+// Word, Excel and PowerPoint windows are told to read it), and Office's shared pick becomes
+// Outlook's the next time a window asks for the state. [Outlook] Present and Skin tell
+// Office that Outlook is here and what it shows. The file and its folder are never
+// created here: without Skins for Office, none of this does anything.
+// The skin ids, in step with the page's SKINS table and Skins for Office's kSkins: a skin added to
+// one list goes into all three.
+constexpr std::wstring_view kSkinIds[] = {
+    L"ae",           L"blue",          L"classic",      L"orchid",   L"frost",   L"paper",
+    L"ink",          L"vintageblue",   L"vintagesilver", L"vintageblack", L"phosphor", L"neon",
+    L"starship",     L"hazard",        L"orc",          L"terran",   L"eggplant", L"noir",
+};
+const std::wstring kSkinKey = L"olkt-skin";
+constexpr wchar_t kOfficeWindowClass[] = L"OfficeSkinsChoices";
+constexpr UINT kOfficeReread = WM_APP + 1;
+
+bool KnownSkin(std::wstring_view id) {
+    for (std::wstring_view known : kSkinIds) {
+        if (id == known) return true;
+    }
+    return false;
+}
+
+std::wstring g_officeFiles[2];  // where Skins for Office's choices file can be, set at start
+
+std::wstring UserSid() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return {};
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    std::vector<BYTE> buffer(size ? size : 1);
+    std::wstring sid;
+    LPWSTR text = nullptr;
+    if (size && GetTokenInformation(token, TokenUser, buffer.data(), size, &size) &&
+        ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid, &text)) {
+        sid = text;
+        LocalFree(text);
+    }
+    CloseHandle(token);
+    return sid;
+}
+
+// `storage` is this mod's own storage folder; Skins for Office's sits beside it, under
+// its plain id or, for a local build, its local@ one.
+void FindOfficeFiles(std::wstring storage) {
+    std::wstring sid = UserSid();
+    while (!storage.empty() && (storage.back() == L'\\' || storage.back() == L'/')) storage.pop_back();
+    size_t slash = storage.find_last_of(L"\\/");
+    if (sid.empty() || slash == std::wstring::npos) return;
+    std::wstring parent = storage.substr(0, slash + 1);
+    g_officeFiles[0] = parent + L"office-skins\\choices-" + sid + L".ini";
+    g_officeFiles[1] = parent + L"local@office-skins\\choices-" + sid + L".ini";
+}
+
+bool FileTime(const std::wstring& file, FILETIME& time) {
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    if (file.empty() || !GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &data) ||
+        (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        return false;
+    }
+    time = data.ftLastWriteTime;
+    return true;
+}
+
+bool FileExists(const std::wstring& file) {
+    FILETIME time;
+    return FileTime(file, time);
+}
+
+// [Office] Started in a choices file: the decimal 64-bit FILETIME Skins for Office wrote at
+// its last start, read whole (digits only, no overflow), else 0.
+unsigned long long OfficeStarted(const std::wstring& file) {
+    wchar_t buffer[64] = {};
+    GetPrivateProfileStringW(L"Office", L"Started", L"", buffer, 64, file.c_str());
+    std::wstring_view text(buffer);
+    if (text.empty() || text.size() > 20) return 0;
+    unsigned long long value = 0;
+    for (wchar_t c : text) {
+        if (c < L'0' || c > L'9') return 0;
+        unsigned digit = c - L'0';
+        if (value > (~0ULL - digit) / 10) return 0;
+        value = value * 10 + digit;
+    }
+    return value;
+}
+
+// The choices file in use, or empty when there is none. The folder whose file has the larger
+// [Office] Started is the Office build running now (Skins for Office writes it at every start).
+// Without a valid Started in either: the folder with the newer targets.ini (Office writes it
+// beside its choices file and Outlook never does, but it is only rewritten on a cache miss, so
+// it is the weaker sign); only when neither folder has a targets.ini, the choices file written last.
+std::wstring OfficeFile() {
+    std::wstring best, bestTarget, bestStarted;
+    FILETIME bestTime = {}, bestTargetTime = {};
+    unsigned long long startedMax = 0;
+    for (const std::wstring& file : g_officeFiles) {
+        size_t slash = file.find_last_of(L'\\');
+        FILETIME time, targetTime;
+        if (slash != std::wstring::npos && FileTime(file.substr(0, slash + 1) + L"targets.ini", targetTime) &&
+            (bestTarget.empty() || CompareFileTime(&targetTime, &bestTargetTime) > 0)) {
+            bestTarget = file;
+            bestTargetTime = targetTime;
+        }
+        if (FileTime(file, time) && (best.empty() || CompareFileTime(&time, &bestTime) > 0)) {
+            best = file;
+            bestTime = time;
+        }
+        unsigned long long started = OfficeStarted(file);
+        if (started > startedMax) {
+            startedMax = started;
+            bestStarted = file;
+        }
+    }
+    if (!bestStarted.empty()) return bestStarted;
+    if (!bestTarget.empty()) return FileExists(bestTarget) ? bestTarget : std::wstring();
+    return best;
+}
+
+std::wstring IniString(const std::wstring& file, PCWSTR section, PCWSTR key) {
+    wchar_t buffer[64] = {};
+    GetPrivateProfileStringW(section, key, L"", buffer, 64, file.c_str());
+    return buffer;
+}
+
+bool IniFlag(const std::wstring& file, PCWSTR section, PCWSTR key) {
+    // As Office reads it: the whole value must be a decimal number, else 0.
+    std::wstring text = IniString(file, section, key);
+    size_t at = !text.empty() && text[0] == L'-' ? 1 : 0;
+    if (at >= text.size()) return false;
+    bool nonzero = false;
+    for (; at < text.size(); ++at) {
+        if (text[at] < L'0' || text[at] > L'9') return false;
+        nonzero = nonzero || text[at] != L'0';
+    }
+    return nonzero;
+}
+
+void IniWrite(const std::wstring& file, PCWSTR section, PCWSTR key, const std::wstring& value) {
+    WritePrivateProfileStringW(section, key, value.c_str(), file.c_str());
+}
+
+bool WindowsLight() {
+    DWORD value = 1, size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS) {
+        return true;
+    }
+    return value != 0;
+}
+
+// Office's shared skin as Skins for Office reads it: a skin id, or "none" for no skin.
+std::wstring OfficeSkin(const std::wstring& file) {
+    bool autoLightDark = IniFlag(file, L"Choices", L"AutoLightDark");
+    bool light = autoLightDark && WindowsLight();
+    std::wstring id = IniString(file, L"Choices", !autoLightDark ? L"Skin" : light ? L"LightSkin" : L"DarkSkin");
+    if (id == L"none" || KnownSkin(id)) return id;
+    return light ? L"blue" : L"ae";
+}
+
+std::wstring SkinSetting() {
+    AcquireSRWLockShared(&g_scriptLock);
+    std::wstring setting = g_skinSetting;
+    ReleaseSRWLockShared(&g_scriptLock);
+    return setting;
+}
+
+// One string field of the page's skin pick, {"id":"...","setting":"..."}. False when it is
+// missing or holds an escape, which no skin id or setting value the mod offers does.
+bool PickField(std::wstring_view pick, std::wstring_view name, std::wstring& out) {
+    std::wstring tag = L"\"" + std::wstring(name) + L"\":\"";
+    size_t at = pick.find(tag);
+    if (at == std::wstring_view::npos) return false;
+    at += tag.size();
+    size_t end = pick.find(L'"', at);
+    if (end == std::wstring_view::npos) return false;
+    out = pick.substr(at, end - at);
+    return out.find(L'\\') == std::wstring::npos;
+}
+
+// Outlook's skin as the page shows it (chosenSkin in the page script): the tab's pick while
+// the setting it was made under is still the current one, otherwise the setting's. Empty
+// for Outlook's own colors.
+std::wstring OutlookSkin(const std::wstring& pick, const std::wstring& setting) {
+    std::wstring id, pickedUnder;
+    if (PickField(pick, L"id", id) && PickField(pick, L"setting", pickedUnder) && pickedUnder == setting &&
+        (id.empty() || KnownSkin(id))) {
+        return id;
+    }
+    return KnownSkin(setting) ? setting : L"";
+}
+
+std::wstring CurrentOutlookSkin() {
+    std::wstring setting = SkinSetting(), pick;
+    AcquireSRWLockShared(&g_storeLock);
+    auto it = g_store.find(kSkinKey);
+    if (it != g_store.end()) pick = it->second;
+    ReleaseSRWLockShared(&g_storeLock);
+    return OutlookSkin(pick, setting);
+}
+
+// The file [Outlook] was last written to, so a file that shows up later (Office started after
+// Outlook, or a different build) gets the section too.
+SRWLOCK g_publishedLock = SRWLOCK_INIT;
+std::wstring g_publishedFile;
+
+void WriteOutlookSection(const std::wstring& file) {
+    if (!FileExists(file)) return;  // never recreate a file Office removed
+    IniWrite(file, L"Outlook", L"Present", L"1");
+    IniWrite(file, L"Outlook", L"Skin", CurrentOutlookSkin());
+    AcquireSRWLockExclusive(&g_publishedLock);
+    g_publishedFile = file;
+    ReleaseSRWLockExclusive(&g_publishedLock);
+}
+
+// Turning the mod off takes [Outlook] out of every choices file it may have written, so Skins for
+// Office stops offering Office and Outlook and reads sync as off. Not run when Outlook exits:
+// Windhawk does not unload mods then, so the section stays while the mod is merely closed.
+void NotifyOffice();
+void RemoveOutlookSections() {
+    bool removed = false;
+    for (const std::wstring& file : g_officeFiles) {
+        if (!FileExists(file)) continue;  // never create a file
+        WritePrivateProfileStringW(L"Outlook", nullptr, nullptr, file.c_str());
+        removed = true;
+    }
+    if (removed) NotifyOffice();
+}
+
+#ifdef OLKT_SYNC_TEST
+int g_officeNotified = 0;  // the test counts instead of posting to real Office windows
+#endif
+
+// Open Word, Excel and PowerPoint windows each have a hidden window of this class, and read
+// the choices file again when it gets this message.
+void NotifyOffice() {
+#ifdef OLKT_SYNC_TEST
+    ++g_officeNotified;
+#else
+    for (HWND window = nullptr; (window = FindWindowExW(nullptr, window, kOfficeWindowClass, nullptr));) {
+        PostMessageW(window, kOfficeReread, 0, 0);
+    }
+#endif
+}
+
+// On each ask: a file that [Outlook] has not been written to yet gets it, and Office is told.
+void PublishToNewFile(const std::wstring& file) {
+    if (file.empty()) return;
+    AcquireSRWLockShared(&g_publishedLock);
+    bool same = file == g_publishedFile;
+    ReleaseSRWLockShared(&g_publishedLock);
+    if (same) return;
+    WriteOutlookSection(file);
+    NotifyOffice();
+}
+
+// Outlook's skin becomes Office's shared pick: Skin, and with Auto light and dark on, the
+// pick for the mode Windows apps are in now.
+void GiveSkinToOffice(const std::wstring& file) {
+    if (!FileExists(file)) return;
+    std::wstring id = CurrentOutlookSkin();
+    std::wstring value = id.empty() ? L"none" : id;
+    IniWrite(file, L"Choices", L"Skin", value);
+    if (IniFlag(file, L"Choices", L"AutoLightDark")) {
+        IniWrite(file, L"Choices", WindowsLight() ? L"LightSkin" : L"DarkSkin", value);
+    }
+    NotifyOffice();
+}
+
+// Office's shared pick becomes Outlook's, stored as a pick on the Skins tab is.
+void TakeSkinFromOffice(const std::wstring& file) {
+    std::wstring office = OfficeSkin(file);
+    std::wstring id = office == L"none" ? L"" : office;
+    if (id == CurrentOutlookSkin()) return;
+    PutValue(kSkinKey, L"{\"id\":" + JsonString(id.c_str()) + L",\"setting\":" + JsonString(SkinSetting().c_str()) + L"}");
+    WriteOutlookSection(file);
+}
+
+// After Outlook's skin changed here: a pick on the tab, or a new "skin" setting.
+void SkinChanged() {
+    std::wstring file = OfficeFile();
+    if (file.empty()) return;
+    WriteOutlookSection(file);
+    if (IniFlag(file, L"Choices", L"SyncOutlook")) GiveSkinToOffice(file);
+}
+
+// Before a state answer, so the answer carries Office's pick.
+void SyncBeforeAnswer(const std::wstring& file) {
+    if (!file.empty() && IniFlag(file, L"Choices", L"SyncOutlook")) TakeSkinFromOffice(file);
+}
+
+// The Sync with Office button: "on-outlook" turns sync on with Outlook's skin for both,
+// "on-office" with Office's, "off" turns it off. Anything else is ignored.
+void SetOfficeSync(std::wstring_view value) {
+    bool outlook = value == L"on-outlook", office = value == L"on-office";
+    if (!outlook && !office && value != L"off") return;
+    std::wstring file = OfficeFile();
+    if (file.empty() || !FileExists(file)) return;
+    IniWrite(file, L"Choices", L"SyncOutlook", outlook || office ? L"1" : L"0");
+    if (outlook) {
+        GiveSkinToOffice(file);
+        return;
+    }
+    if (office) TakeSkinFromOffice(file);
+    NotifyOffice();  // Office's Skins tab shows the switch too
+}
+
+// The "skin" setting as last seen, in Windhawk's own storage and not in kStoreKeys, so the page
+// never sees it. It tells a setting changed while Outlook was closed even when no pick was saved.
+constexpr PCWSTR kLastSettingKey = L"olkt-last-skin-setting";
+
+#ifdef OLKT_SYNC_TEST
+std::wstring g_testLastSetting;  // the test has no Windhawk storage
+#endif
+
+bool LoadLastSetting(std::wstring& out) {
+#ifdef OLKT_SYNC_TEST
+    out = g_testLastSetting;
+    return !out.empty();
+#else
+    wchar_t buffer[256] = {};
+    if (!Wh_GetStringValue(kLastSettingKey, buffer, 256) || !buffer[0]) return false;
+    out = buffer;
+    return true;
+#endif
+}
+
+void SaveLastSetting(const std::wstring& setting) {
+#ifdef OLKT_SYNC_TEST
+    g_testLastSetting = setting;
+#else
+    if (!setting.empty()) Wh_SetStringValue(kLastSettingKey, setting.c_str());
+#endif
+}
+
+// At mod start. A "skin" setting changed while Outlook was closed counts as a new pick (as in
+// Wh_ModSettingsChanged), found two ways: the saved tab pick was made under another setting, or
+// the setting differs from the one last seen (which also covers no saved pick). Either way the
+// setting's skin becomes the pick, goes to Office when sync is on, and is not replaced by Office's
+// skin on the first ask. With no setting seen before, only the baseline is recorded. Then
+// Office is told that Outlook is here and what it shows.
+void OfficeAtStart() {
+    std::wstring pick, pickedUnder, last;
+    AcquireSRWLockShared(&g_storeLock);
+    auto it = g_store.find(kSkinKey);
+    if (it != g_store.end()) pick = it->second;
+    ReleaseSRWLockShared(&g_storeLock);
+    std::wstring setting = SkinSetting();
+    bool stale = (PickField(pick, L"setting", pickedUnder) && pickedUnder != setting) ||
+                 (LoadLastSetting(last) && last != setting);
+    SaveLastSetting(setting);
+    if (stale) {
+        std::wstring id = KnownSkin(setting) ? setting : std::wstring();
+        PutValue(kSkinKey, L"{\"id\":" + JsonString(id.c_str()) + L",\"setting\":" + JsonString(setting.c_str()) + L"}");
+    }
+    std::wstring file = OfficeFile();
+    if (file.empty()) return;
+    WriteOutlookSection(file);
+    if (stale && IniFlag(file, L"Choices", L"SyncOutlook")) GiveSkinToOffice(file);
+    NotifyOffice();
+}
+
+// For the page: whether Skins for Office is there, whether sync is on, and Office's skin.
+std::wstring OfficeJson(const std::wstring& file) {
+    if (file.empty()) return L"{\"found\":false,\"sync\":false,\"skin\":\"none\"}";
+    return std::wstring(L"{\"found\":true,\"sync\":") + (IniFlag(file, L"Choices", L"SyncOutlook") ? L"true" : L"false") +
+           L",\"skin\":" + JsonString(OfficeSkin(file).c_str()) + L"}";
+}
+
+// Writes the saved state. The caller has already checked who sent the message.
+void StoreValue(std::wstring_view name, std::wstring_view text) {
+    std::wstring key(name), value(text);
+    // Only the mod's own keys, and nothing big enough to bloat the registry.
+    bool known = false;
+    for (PCWSTR k : kStoreKeys) known = known || key == k;
+    if (!known || value.size() > kStoreMaxWriteChars) return;
+    PutValue(key, value);
+    if (key == kSkinKey) SkinChanged();
+}
+
 // A line the page sent, once the sender has been vouched for:
 //   olkt-get <key>                 asks for the saved state, answered on the same channel
-//   olkt-set <key> <name> <value>  writes one value; an empty value deletes it
+//   olkt-set <key> <name> <value>  writes one value; an empty value deletes it. The name
+//                                  olkt-office-sync sets the Sync with Office switch
 // Every line carries the key from the script, so a page that never saw the script is
 // turned away even on an Outlook host. Outlook's own messages are JSON and never match.
 void HandleMessage(IUnknown* sender, PCWSTR text) {
@@ -5258,12 +5818,20 @@ void HandleMessage(IUnknown* sender, PCWSTR text) {
         message.remove_prefix(line + 1);
         size_t name = message.find(L'\n');
         if (name == std::wstring_view::npos) return;
+        // Not a stored value: the Sync with Office switch, which lives in Office's file.
+        if (message.substr(0, name) == L"olkt-office-sync") {
+            SetOfficeSync(message.substr(name + 1));
+            return;
+        }
         // Stored only. Another open window takes it up by asking, when it is shown or
         // focused or the pointer or a drag comes into it.
         StoreValue(message.substr(0, name), message.substr(name + 1));
         return;
     }
-    std::wstring answer = L"olkt-state\n" + StateJson(CurrentConfig());
+    std::wstring officeFile = OfficeFile();  // once, so the sync and the answer use the same file
+    PublishToNewFile(officeFile);
+    SyncBeforeAnswer(officeFile);
+    std::wstring answer = L"olkt-state\n" + StateJson(CurrentConfig(), OfficeJson(officeFile));
     using Post_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR);
     reinterpret_cast<Post_t>(Slot(sender, kWebView_PostWebMessageAsString))(sender, answer.c_str());
 }
@@ -5749,6 +6317,10 @@ BOOL Wh_ModInit() {
     MakeKey();
     LoadStore();
     BuildScript();
+    wchar_t storage[MAX_PATH] = {};
+    size_t chars = Wh_GetModStoragePath(storage, MAX_PATH);
+    if (chars && chars < MAX_PATH) FindOfficeFiles(std::wstring(storage, chars));
+    OfficeAtStart();
     if (HookLoader(false)) return TRUE;
     HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
     void* target = kernelBase ? (void*)GetProcAddress(kernelBase, "LoadLibraryExW") : nullptr;
@@ -5758,12 +6330,19 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModSettingsChanged() {
+    std::wstring skin = SkinSetting();
     BuildScript();
+    // A new Skin setting replaces the tab's pick, so it counts as a pick for Office too.
+    if (SkinSetting() != skin) {
+        SaveLastSetting(SkinSetting());
+        SkinChanged();
+    }
 }
 
 // Runs after Windhawk has removed the hooks, so no new handlers appear. Waits up to
 // two minutes for WebView2 to release the ones it still holds before the DLL unloads.
 void Wh_ModUninit() {
+    RemoveOutlookSections();
     // Every view was torn down on its own thread above, so what is left is completion
     // handlers for windows that were being created during the disable. WebView2 lets
     // those go as soon as it finishes them, and the DLL must not be unmapped first.
