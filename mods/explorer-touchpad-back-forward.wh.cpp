@@ -8,7 +8,7 @@
 // @author          yzqb
 // @github          https://github.com/yzqb
 // @include         windhawk.exe
-// @compilerOptions -lhid -lgdiplus -ldwmapi -lole32 -loleaut32 -luuid -luser32 -lgdi32 -ladvapi32 -lshell32
+// @compilerOptions -lhid -ldwmapi -lole32 -loleaut32 -luuid -luser32 -lgdi32 -ladvapi32 -lshell32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -113,19 +113,15 @@ Hover over (or focus) a File Explorer window and swipe horizontally with two fin
 #include <unordered_map>
 #include <vector>
 
-// Bridge std::min/std::max into Gdiplus namespace for MinGW-w64 <gdiplus.h> when NOMINMAX is active.
-namespace Gdiplus {
-using std::max;
-using std::min;
-}  // namespace Gdiplus
-#include <gdiplus.h>
-
 // Fallback definitions missing from MinGW-w64 headers at default _WIN32_WINNT levels.
 #ifndef SPI_GETMOUSEWHEELROUTING
 #define SPI_GETMOUSEWHEELROUTING 0x201C
 #endif
 #ifndef MOUSEWHEEL_ROUTING_FOCUS
 #define MOUSEWHEEL_ROUTING_FOCUS 0
+#endif
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
 #endif
 
 namespace {
@@ -154,12 +150,78 @@ constexpr ULONGLONG kSingleFingerGraceMs = 260;  // Grace period for staggered t
 constexpr double kSingleFingerCancelMove = 0.05; // Cancel if remaining single finger drags > 5%
 constexpr ULONGLONG kCancelAnimDurationMs = 180;
 constexpr ULONGLONG kConfirmAnimDurationMs = 220;
-constexpr UINT_PTR kAnimTimerId = 1;
-constexpr UINT kAnimTimerIntervalMs = 16;  // ~60 FPS
+constexpr double kTrackingSmoothRate = 35.87022;     // -ln(1 - 0.45) * 60: matches prior 60 Hz feel
+constexpr double kArmedBlendSmoothRate = 21.40050;   // -ln(1 - 0.30) * 60: matches prior 60 Hz feel
+constexpr double kMinFrameDtSec = 0.0005;
+constexpr double kMaxFrameDtSec = 0.050;
+constexpr double kRectRefreshIntervalSec = 0.100;    // Refresh Explorer bounds periodically mid-gesture
+constexpr UINT kFallbackDefaultHz = 60;
+constexpr UINT kFallbackMinHz = 30;
+constexpr UINT kFallbackMaxHz = 500;
 
 constexpr UINT kWmAppShutdown = WM_APP + 101;
+constexpr UINT kWmAppAnimDone = WM_APP + 102;
 constexpr PCWSTR kMsgWndClassName = L"WhExplorerTouchpadBackForwardMsgClass";
 constexpr PCWSTR kOverlayWndClassName = L"WhExplorerTouchpadBackForwardOverlayClass";
+
+inline LARGE_INTEGER QueryQpcFrequency() {
+    static const LARGE_INTEGER freq = []() {
+        LARGE_INTEGER f{};
+        QueryPerformanceFrequency(&f);
+        return f;
+    }();
+    return freq;
+}
+
+inline LONGLONG QueryQpcNow() {
+    LARGE_INTEGER now{};
+    QueryPerformanceCounter(&now);
+    return now.QuadPart;
+}
+
+inline double QpcToSeconds(LONGLONG ticks) {
+    const LONGLONG freq = QueryQpcFrequency().QuadPart;
+    return (freq > 0) ? (static_cast<double>(ticks) / static_cast<double>(freq)) : 0.0;
+}
+
+UINT QueryMonitorRefreshHz(HWND hwnd) {
+    HMONITOR hMon = hwnd ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
+                         : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    if (!hMon) return kFallbackDefaultHz;
+    MONITORINFOEXW mi{};
+    mi.cbSize = sizeof(mi);
+    if (!GetMonitorInfoW(hMon, &mi)) return kFallbackDefaultHz;
+    DEVMODEW dm{};
+    dm.dmSize = sizeof(dm);
+    if (!EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) ||
+        dm.dmDisplayFrequency <= 1) {
+        return kFallbackDefaultHz;
+    }
+    return std::clamp<UINT>(dm.dmDisplayFrequency, kFallbackMinHz, kFallbackMaxHz);
+}
+
+// Precomputed 1D lookup table for 0.5 * erfc(u) over u in [-3.0, +3.0], shared across all DPIs.
+inline float LookupHalfErfc(float u) {
+    static constexpr int kLutSize = 256;
+    static constexpr float kMinU = -3.0f;
+    static constexpr float kMaxU = 3.0f;
+    static constexpr float kScale = static_cast<float>(kLutSize - 1) / (kMaxU - kMinU);
+    static const auto kLut = []() {
+        std::vector<float> table(kLutSize);
+        for (int i = 0; i < kLutSize; ++i) {
+            const float x = kMinU + (kMaxU - kMinU) * static_cast<float>(i) /
+                                        static_cast<float>(kLutSize - 1);
+            table[i] = 0.5f * std::erfc(x);
+        }
+        return table;
+    }();
+    if (u <= kMinU) return 1.0f;
+    if (u >= kMaxU) return 0.0f;
+    const float pos = (u - kMinU) * kScale;
+    const int idx = std::min(static_cast<int>(pos), kLutSize - 2);
+    const float frac = pos - static_cast<float>(idx);
+    return kLut[idx] + (kLut[idx + 1] - kLut[idx]) * frac;
+}
 
 using Microsoft::WRL::ComPtr;
 
@@ -785,10 +847,32 @@ EdgeState CheckHorizontalEdge(HWND explorerHwnd) {
 // Theme & Accent Color Helpers
 // ============================================================================
 
+struct ArgbColor {
+    BYTE a = 255;
+    BYTE r = 0;
+    BYTE g = 0;
+    BYTE b = 0;
+
+    constexpr ArgbColor() = default;
+    constexpr ArgbColor(BYTE a_, BYTE r_, BYTE g_, BYTE b_)
+        : a(a_), r(r_), g(g_), b(b_) {}
+
+    constexpr BYTE GetA() const { return a; }
+    constexpr BYTE GetR() const { return r; }
+    constexpr BYTE GetG() const { return g; }
+    constexpr BYTE GetB() const { return b; }
+    constexpr uint32_t GetValue() const {
+        return (static_cast<uint32_t>(a) << 24) |
+               (static_cast<uint32_t>(r) << 16) |
+               (static_cast<uint32_t>(g) << 8) |
+               static_cast<uint32_t>(b);
+    }
+};
+
 struct OverlayTheme {
     bool isLight = true;
-    Gdiplus::Color accentColor{255, 0, 120, 212};       // Fallback #0078D4
-    Gdiplus::Color armedArrowColor{255, 255, 255, 255};
+    ArgbColor accentColor{255, 0, 120, 212};       // Fallback #0078D4
+    ArgbColor armedArrowColor{255, 255, 255, 255};
 };
 
 OverlayTheme QueryOverlayTheme() {
@@ -816,7 +900,7 @@ OverlayTheme QueryOverlayTheme() {
                      &palSize) == ERROR_SUCCESS &&
         palSize >= 20) {
         const size_t idx = theme.isLight ? 16 : 4;  // Dark1 (Light theme) / Light2 (Dark theme)
-        theme.accentColor = Gdiplus::Color(255, palette[idx], palette[idx + 1], palette[idx + 2]);
+        theme.accentColor = ArgbColor(255, palette[idx], palette[idx + 1], palette[idx + 2]);
         gotAccent = true;
     }
 
@@ -829,7 +913,7 @@ OverlayTheme QueryOverlayTheme() {
             BYTE r = static_cast<BYTE>(abgr & 0xFF);
             BYTE g = static_cast<BYTE>((abgr >> 8) & 0xFF);
             BYTE b = static_cast<BYTE>((abgr >> 16) & 0xFF);
-            theme.accentColor = Gdiplus::Color(255, r, g, b);
+            theme.accentColor = ArgbColor(255, r, g, b);
             gotAccent = true;
         }
     }
@@ -844,34 +928,34 @@ OverlayTheme QueryOverlayTheme() {
             BYTE r = static_cast<BYTE>(abgr & 0xFF);
             BYTE g = static_cast<BYTE>((abgr >> 8) & 0xFF);
             BYTE b = static_cast<BYTE>((abgr >> 16) & 0xFF);
-            theme.accentColor = Gdiplus::Color(255, r, g, b);
+            theme.accentColor = ArgbColor(255, r, g, b);
             gotAccent = true;
         }
     }
 
     if (!gotAccent) {
-        theme.accentColor = theme.isLight ? Gdiplus::Color(255, 0, 95, 184)    // WinUI 3 default Light (#005FB8)
-                                          : Gdiplus::Color(255, 96, 205, 255); // WinUI 3 default Dark (#60CDFF)
+        theme.accentColor = theme.isLight ? ArgbColor(255, 0, 95, 184)    // WinUI 3 default Light (#005FB8)
+                                          : ArgbColor(255, 96, 205, 255); // WinUI 3 default Dark (#60CDFF)
     }
 
     // Official WinUI 3 TextOnAccentFillColorPrimary: #FFFFFF (Light) / #000000 (Dark),
     // verified by perceived luminance for contrast on custom palettes.
     double luma = 0.299 * theme.accentColor.GetR() + 0.587 * theme.accentColor.GetG() +
                   0.114 * theme.accentColor.GetB();
-    theme.armedArrowColor = (luma >= 150.0) ? Gdiplus::Color(255, 0, 0, 0)
-                                            : Gdiplus::Color(255, 255, 255, 255);
+    theme.armedArrowColor = (luma >= 150.0) ? ArgbColor(255, 0, 0, 0)
+                                            : ArgbColor(255, 255, 255, 255);
     return theme;
 }
 
-Gdiplus::Color LerpColor(const Gdiplus::Color& a, const Gdiplus::Color& b, float t) {
+ArgbColor LerpColor(const ArgbColor& a, const ArgbColor& b, float t) {
     t = std::clamp(t, 0.0f, 1.0f);
     auto lerpByte = [t](BYTE c1, BYTE c2) -> BYTE {
         return static_cast<BYTE>(std::round(c1 + (c2 - c1) * t));
     };
-    return Gdiplus::Color(lerpByte(a.GetA(), b.GetA()),
-                          lerpByte(a.GetR(), b.GetR()),
-                          lerpByte(a.GetG(), b.GetG()),
-                          lerpByte(a.GetB(), b.GetB()));
+    return ArgbColor(lerpByte(a.GetA(), b.GetA()),
+                     lerpByte(a.GetR(), b.GetR()),
+                     lerpByte(a.GetG(), b.GetG()),
+                     lerpByte(a.GetB(), b.GetB()));
 }
 
 // ============================================================================
@@ -891,10 +975,22 @@ enum class NavDirection {
     Forward
 };
 
-enum class AnimOutMode {
-    None,
+enum class AnimMode {
+    Hidden,
+    Tracking,
     Cancel,
     Confirm
+};
+
+struct AnimSharedState {
+    bool shutdown = false;
+    uint32_t seq = 0;         // Incremented on every discrete mode transition
+    uint32_t resetEpoch = 0;  // Incremented on every fresh tracking show
+    AnimMode mode = AnimMode::Hidden;
+    HWND targetExplorer = nullptr;
+    NavDirection navDir = NavDirection::Back;
+    double targetProgress = 0.0;
+    OverlayTheme theme{};
 };
 
 PCWSTR StateName(GestureState st) {
@@ -947,19 +1043,6 @@ public:
             return false;
         }
 
-        m_overlayHwnd = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-            kOverlayWndClassName, L"", WS_POPUP, 0, 0, 1, 1,
-            nullptr, nullptr, hInst, this);
-        if (!m_overlayHwnd) {
-            Wh_Log(L"CreateWindowExW(overlay) failed: %lu", GetLastError());
-            DestroyWindow(m_msgHwnd);
-            m_msgHwnd = nullptr;
-            UnregisterClassW(kOverlayWndClassName, hInst);
-            UnregisterClassW(kMsgWndClassName, hInst);
-            return false;
-        }
-
         // Register Precision Touchpad Raw Input (UsagePage=0x0D, Usage=0x05).
         RAWINPUTDEVICE rid{};
         rid.usUsagePage = kUsagePageDigitizer;
@@ -968,15 +1051,41 @@ public:
         rid.hwndTarget = m_msgHwnd;
         if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
             Wh_Log(L"RegisterRawInputDevices failed: %lu", GetLastError());
-            DestroyWindow(m_overlayHwnd);
             DestroyWindow(m_msgHwnd);
-            m_overlayHwnd = nullptr;
             m_msgHwnd = nullptr;
             UnregisterClassW(kOverlayWndClassName, hInst);
             UnregisterClassW(kMsgWndClassName, hInst);
             return false;
         }
         m_rawInputRegistered = true;
+
+        // Start dedicated animation/overlay owner thread so DwmFlush() never blocks Raw Input
+        // and all overlay window/GDI calls remain single-threaded on the window's owner thread.
+        m_animWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        m_animInitEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!m_animWakeEvent || !m_animInitEvent) {
+            Wh_Log(L"CreateEventW(anim) failed: %lu", GetLastError());
+            Shutdown();
+            return false;
+        }
+
+        m_animInitOk.store(false, std::memory_order_relaxed);
+        m_animThread = CreateThread(nullptr, 0, &SwipeNavEngine::AnimThreadProc, this, 0, nullptr);
+        if (!m_animThread) {
+            Wh_Log(L"CreateThread(anim) failed: %lu", GetLastError());
+            Shutdown();
+            return false;
+        }
+
+        WaitForSingleObject(m_animInitEvent, INFINITE);
+        CloseHandle(m_animInitEvent);
+        m_animInitEvent = nullptr;
+
+        if (!m_animInitOk.load(std::memory_order_acquire)) {
+            Wh_Log(L"Animation thread initialization failed");
+            Shutdown();
+            return false;
+        }
 
         m_rawInputBuf.reserve(256);
         m_frameContacts.reserve(8);
@@ -986,8 +1095,28 @@ public:
     }
 
     void Shutdown() {
-        HideOverlay();
-        ReleaseBackbuffer();
+        if (m_animThread) {
+            AcquireSRWLockExclusive(&m_animLock);
+            m_sharedAnim.shutdown = true;
+            ++m_sharedAnim.seq;
+            m_sharedAnim.mode = AnimMode::Hidden;
+            ReleaseSRWLockExclusive(&m_animLock);
+            if (m_animWakeEvent) {
+                SetEvent(m_animWakeEvent);
+            }
+            WaitForSingleObject(m_animThread, INFINITE);
+            CloseHandle(m_animThread);
+            m_animThread = nullptr;
+        }
+
+        if (m_animInitEvent) {
+            CloseHandle(m_animInitEvent);
+            m_animInitEvent = nullptr;
+        }
+        if (m_animWakeEvent) {
+            CloseHandle(m_animWakeEvent);
+            m_animWakeEvent = nullptr;
+        }
 
         if (m_rawInputRegistered) {
             RAWINPUTDEVICE rid{};
@@ -999,10 +1128,6 @@ public:
             m_rawInputRegistered = false;
         }
 
-        if (m_overlayHwnd) {
-            DestroyWindow(m_overlayHwnd);
-            m_overlayHwnd = nullptr;
-        }
         if (m_msgHwnd) {
             DestroyWindow(m_msgHwnd);
             m_msgHwnd = nullptr;
@@ -1041,6 +1166,9 @@ private:
                         }
                     }
                     return 0;
+                case kWmAppAnimDone:
+                    self->OnAnimationDone(static_cast<uint32_t>(wParam));
+                    return 0;
                 case kWmAppShutdown:
                     PostQuitMessage(0);
                     return 0;
@@ -1050,19 +1178,6 @@ private:
     }
 
     static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-        SwipeNavEngine* self = nullptr;
-        if (msg == WM_NCCREATE) {
-            auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
-            self = static_cast<SwipeNavEngine*>(cs->lpCreateParams);
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
-        } else {
-            self = reinterpret_cast<SwipeNavEngine*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-        }
-
-        if (self && msg == WM_TIMER && wParam == kAnimTimerId) {
-            self->OnAnimationTick();
-            return 0;
-        }
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 
@@ -1284,11 +1399,11 @@ private:
         if (count >= 3) {
             m_singleFingerActive = false;
             if (m_state == GestureState::Tracking) {
-                BeginCancelAnimation();
                 m_pendingAbandonAfterCancel = true;
+                BeginCancelAnimation();
             } else if (m_state != GestureState::Abandoned) {
                 if (m_state == GestureState::AnimatingOut) {
-                    HideOverlay();
+                    SendAnimHide();
                 }
                 SetState(GestureState::Abandoned, L"3+ fingers detected");
             }
@@ -1311,8 +1426,8 @@ private:
                         moved > kSingleFingerCancelMove) {
                         Wh_Log(L"Sustained single-finger input during Tracking -> cancelling");
                         m_singleFingerActive = false;
-                        BeginCancelAnimation();
                         m_pendingAbandonAfterCancel = true;
+                        BeginCancelAnimation();
                     }
                 }
             }
@@ -1326,7 +1441,7 @@ private:
 
         if (m_state == GestureState::Idle || m_state == GestureState::AnimatingOut) {
             if (m_state == GestureState::AnimatingOut) {
-                HideOverlay();
+                SendAnimHide();
                 m_pendingAbandonAfterCancel = false;
             }
             HWND target = FindTargetExplorerWindow();
@@ -1338,8 +1453,6 @@ private:
             m_detectStartX = cx;
             m_detectStartY = cy;
             m_progress = 0.0;
-            m_displayProgress = 0.0;
-            m_armedBlend = 0.0f;
             SetState(GestureState::Detecting, L"2 fingers down in Explorer");
             return;
         }
@@ -1351,7 +1464,7 @@ private:
         // Validate target window is still alive and visible
         if (!IsWindow(m_targetExplorer) || IsIconic(m_targetExplorer) ||
             !IsWindowVisible(m_targetExplorer)) {
-            HideOverlay();
+            SendAnimHide();
             SetState(GestureState::Abandoned, L"target window invalid");
             return;
         }
@@ -1410,8 +1523,7 @@ private:
     void EnterTracking(double anchorX, PCWSTR reason) {
         m_anchorX = anchorX;
         m_progress = 0.0;
-        m_displayProgress = 0.0;
-        m_armedBlend = 0.0f;
+        m_overlayActive = false;
         m_theme = QueryOverlayTheme();
         SetState(GestureState::Tracking, reason);
     }
@@ -1422,9 +1534,9 @@ private:
 
         if (rawProgress <= 0.0) {
             m_progress = 0.0;
-            m_displayProgress = 0.0;
-            m_armedBlend = 0.0f;
-            HideOverlay();
+            if (m_overlayActive) {
+                SendAnimHide();
+            }
 
             // Check if the view scrolled away from the edge when pushing back.
             EdgeState edge = CheckHorizontalEdge(m_targetExplorer);
@@ -1441,9 +1553,10 @@ private:
         }
 
         m_progress = std::clamp(rawProgress, 0.0, kMaxProgress);
-        if (!m_overlayVisible) {
-            m_displayProgress = m_progress;
-            ShowOverlayAndStartTimer(true);
+        if (!m_overlayActive) {
+            SendAnimShowTracking();
+        } else {
+            UpdateAnimProgress(m_progress);
         }
     }
 
@@ -1458,19 +1571,9 @@ private:
                    m_navDir == NavDirection::Back ? L"BACK" : L"FORWARD", m_progress,
                    m_targetExplorer);
 
-            m_animOutMode = AnimOutMode::Confirm;
-            m_animStartProgress = m_displayProgress > 0.0 ? m_displayProgress : m_progress;
-            m_animStartAlpha = std::clamp(static_cast<float>(m_animStartProgress / 0.45), 0.0f, 1.0f);
-            m_displayProgress = m_animStartProgress;
-            m_armedBlend = 1.0f;
-            m_animStartTick = GetTickCount64();
             m_pendingAbandonAfterCancel = false;
+            m_activeExitSeq = SendAnimStartExit(AnimMode::Confirm);
             SetState(GestureState::AnimatingOut, L"confirm fade-out");
-            if (!m_overlayVisible) {
-                ShowOverlayAndStartTimer(false);
-            } else {
-                RenderOverlayFrame(m_animStartAlpha, 1.0f, false);
-            }
         } else {
             Wh_Log(L"Released below threshold (progress=%.3f < 1.0)", m_progress);
             m_pendingAbandonAfterCancel = false;
@@ -1479,39 +1582,349 @@ private:
     }
 
     void BeginCancelAnimation() {
-        if (m_overlayVisible && m_displayProgress > 0.01) {
-            m_animOutMode = AnimOutMode::Cancel;
-            m_animStartProgress = m_displayProgress;
-            m_animStartArmedBlend = m_armedBlend;
-            m_animStartAlpha = std::clamp(static_cast<float>(m_displayProgress / 0.45), 0.0f, 1.0f);
-            m_animStartTick = GetTickCount64();
+        if (m_overlayActive) {
+            m_activeExitSeq = SendAnimStartExit(AnimMode::Cancel);
             SetState(GestureState::AnimatingOut, L"cancel retract");
-            EnsureTimerRunning();
         } else {
-            HideOverlay();
+            SendAnimHide();
             SetState(m_pendingAbandonAfterCancel ? GestureState::Abandoned : GestureState::Idle,
                      L"cancel immediate");
             m_pendingAbandonAfterCancel = false;
         }
     }
 
-    // ------------------------------------------------------------------------
-    // Overlay Animation & GDI+ Premultiplied ARGB Rendering
-    // ------------------------------------------------------------------------
-
-    void EnsureTimerRunning() {
-        if (!m_timerActive && m_overlayHwnd) {
-            SetTimer(m_overlayHwnd, kAnimTimerId, kAnimTimerIntervalMs, nullptr);
-            m_timerActive = true;
+    void OnAnimationDone(uint32_t seq) {
+        if (m_state == GestureState::AnimatingOut && m_activeExitSeq == seq) {
+            m_activeExitSeq = 0;
+            GestureState next =
+                m_pendingAbandonAfterCancel ? GestureState::Abandoned : GestureState::Idle;
+            m_pendingAbandonAfterCancel = false;
+            SetState(next, L"animation finished");
         }
     }
 
-    void ShowOverlayAndStartTimer(bool useProgressAlpha = true) {
-        if (!m_overlayHwnd) return;
-        // Render fresh frame BEFORE showing the window so the first visible frame is never stale.
-        RenderOverlayFrame(1.0f, 1.0f, useProgressAlpha);
+    // ------------------------------------------------------------------------
+    // Thread-Safe Commands (Worker Thread -> Animation Thread)
+    // ------------------------------------------------------------------------
+
+    void SendAnimShowTracking() {
+        AcquireSRWLockExclusive(&m_animLock);
+        ++m_sharedAnim.seq;
+        ++m_sharedAnim.resetEpoch;
+        m_sharedAnim.mode = AnimMode::Tracking;
+        m_sharedAnim.targetExplorer = m_targetExplorer;
+        m_sharedAnim.navDir = m_navDir;
+        m_sharedAnim.targetProgress = m_progress;
+        m_sharedAnim.theme = m_theme;
+        ReleaseSRWLockExclusive(&m_animLock);
+        m_overlayActive = true;
+        m_activeExitSeq = 0;
+        SetEvent(m_animWakeEvent);
+    }
+
+    void UpdateAnimProgress(double progress) {
+        AcquireSRWLockExclusive(&m_animLock);
+        if (m_sharedAnim.mode == AnimMode::Tracking) {
+            m_sharedAnim.targetProgress = progress;
+        }
+        ReleaseSRWLockExclusive(&m_animLock);
+    }
+
+    uint32_t SendAnimStartExit(AnimMode exitMode) {
+        uint32_t seq = 0;
+        AcquireSRWLockExclusive(&m_animLock);
+        seq = ++m_sharedAnim.seq;
+        m_sharedAnim.mode = exitMode;
+        m_sharedAnim.targetExplorer = m_targetExplorer;
+        m_sharedAnim.navDir = m_navDir;
+        m_sharedAnim.targetProgress = m_progress;
+        m_sharedAnim.theme = m_theme;
+        ReleaseSRWLockExclusive(&m_animLock);
+        m_overlayActive = false;
+        SetEvent(m_animWakeEvent);
+        return seq;
+    }
+
+    void SendAnimHide() {
+        AcquireSRWLockExclusive(&m_animLock);
+        ++m_sharedAnim.seq;
+        m_sharedAnim.mode = AnimMode::Hidden;
+        ReleaseSRWLockExclusive(&m_animLock);
+        m_overlayActive = false;
+        m_activeExitSeq = 0;
+        SetEvent(m_animWakeEvent);
+    }
+
+    // ------------------------------------------------------------------------
+    // Dedicated VSync Animation Thread (Owner of Overlay HWND & Backbuffer)
+    // ------------------------------------------------------------------------
+
+    static DWORD WINAPI AnimThreadProc(LPVOID param) {
+        return static_cast<SwipeNavEngine*>(param)->AnimThreadMain();
+    }
+
+    DWORD AnimThreadMain() {
+        HINSTANCE hInst = GetSelfModuleHandle();
+        m_overlayHwnd = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+            kOverlayWndClassName, L"", WS_POPUP, 0, 0, 1, 1,
+            nullptr, nullptr, hInst, this);
+        if (!m_overlayHwnd) {
+            Wh_Log(L"CreateWindowExW(overlay) failed: %lu", GetLastError());
+            m_animInitOk.store(false, std::memory_order_release);
+            SetEvent(m_animInitEvent);
+            return 0;
+        }
+
+        m_animInitOk.store(true, std::memory_order_release);
+        SetEvent(m_animInitEvent);
+
+        while (true) {
+            MSG msg{};
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+
+            AnimSharedState snap{};
+            AcquireSRWLockShared(&m_animLock);
+            snap = m_sharedAnim;
+            ReleaseSRWLockShared(&m_animLock);
+
+            if (snap.shutdown) {
+                break;
+            }
+
+            const LONGLONG nowQpc = QueryQpcNow();
+            bool forceRender = false;
+
+            if (snap.seq != m_animLocalSeq) {
+                m_animLocalSeq = snap.seq;
+                if (snap.mode == AnimMode::Hidden) {
+                    HideOverlayLocal();
+                    m_animLocalMode = AnimMode::Hidden;
+                } else if (snap.mode == AnimMode::Tracking) {
+                    const bool freshSession = (snap.resetEpoch != m_animLocalResetEpoch) ||
+                                              (m_animLocalMode != AnimMode::Tracking);
+                    m_animLocalResetEpoch = snap.resetEpoch;
+                    m_animLocalTargetExplorer = snap.targetExplorer;
+                    m_animLocalNavDir = snap.navDir;
+                    m_animLocalTheme = snap.theme;
+                    m_animLocalMode = AnimMode::Tracking;
+                    if (freshSession) {
+                        m_displayProgress = snap.targetProgress;
+                        m_armedBlend = 0.0f;
+                        m_hasLastFrameQpc = false;
+                        m_lastFramePushed = false;
+                        RefreshTargetMetrics(nowQpc, true);
+                        forceRender = true;
+                    }
+                } else if (snap.mode == AnimMode::Cancel) {
+                    if (m_overlayVisible && m_displayProgress > 0.01) {
+                        m_animLocalTargetExplorer = snap.targetExplorer;
+                        m_animLocalNavDir = snap.navDir;
+                        m_animLocalTheme = snap.theme;
+                        m_animLocalMode = AnimMode::Cancel;
+                        m_animStartProgress = m_displayProgress;
+                        m_animStartArmedBlend = m_armedBlend;
+                        m_animStartAlpha =
+                            std::clamp(static_cast<float>(m_displayProgress / 0.45), 0.0f, 1.0f);
+                        m_animStartQpc = nowQpc;
+                        m_hasLastFrameQpc = false;
+                        RefreshTargetMetrics(nowQpc, true);
+                        forceRender = true;
+                    } else {
+                        HideOverlayLocal();
+                        m_animLocalMode = AnimMode::Hidden;
+                        PostMessageW(m_msgHwnd, kWmAppAnimDone,
+                                     static_cast<WPARAM>(snap.seq), 0);
+                    }
+                } else if (snap.mode == AnimMode::Confirm) {
+                    const bool wasVisible =
+                        m_overlayVisible && (snap.resetEpoch == m_animLocalResetEpoch);
+                    m_animLocalResetEpoch = snap.resetEpoch;
+                    m_animLocalTargetExplorer = snap.targetExplorer;
+                    m_animLocalNavDir = snap.navDir;
+                    m_animLocalTheme = snap.theme;
+                    m_animLocalMode = AnimMode::Confirm;
+                    m_animStartProgress = (wasVisible && m_displayProgress > 0.0)
+                                              ? m_displayProgress
+                                              : snap.targetProgress;
+                    m_animStartAlpha =
+                        std::clamp(static_cast<float>(m_animStartProgress / 0.45), 0.0f, 1.0f);
+                    m_displayProgress = m_animStartProgress;
+                    m_armedBlend = 1.0f;
+                    m_animStartQpc = nowQpc;
+                    m_hasLastFrameQpc = false;
+                    m_lastFramePushed = false;
+                    RefreshTargetMetrics(nowQpc, true);
+                    forceRender = true;
+                }
+            }
+
+            if (m_animLocalMode == AnimMode::Hidden) {
+                m_consecutiveFastFlushes = 0;
+                m_hasLastFrameQpc = false;
+                MsgWaitForMultipleObjects(1, &m_animWakeEvent, FALSE, INFINITE, QS_ALLINPUT);
+                continue;
+            }
+
+            if (!m_animLocalTargetExplorer || !IsWindow(m_animLocalTargetExplorer)) {
+                const bool wasExit = (m_animLocalMode == AnimMode::Cancel ||
+                                      m_animLocalMode == AnimMode::Confirm);
+                const uint32_t doneSeq = m_animLocalSeq;
+                HideOverlayLocal();
+                m_animLocalMode = AnimMode::Hidden;
+                if (wasExit) {
+                    PostMessageW(m_msgHwnd, kWmAppAnimDone, static_cast<WPARAM>(doneSeq), 0);
+                }
+                continue;
+            }
+
+            RefreshTargetMetrics(nowQpc, false);
+
+            double dt = 1.0 / static_cast<double>(m_monitorHz);
+            if (m_hasLastFrameQpc) {
+                dt = QpcToSeconds(nowQpc - m_lastFrameQpc);
+            }
+            dt = std::clamp(dt, kMinFrameDtSec, kMaxFrameDtSec);
+            m_lastFrameQpc = nowQpc;
+            m_hasLastFrameQpc = true;
+
+            if (m_animLocalMode == AnimMode::Tracking) {
+                const double progressAlpha = 1.0 - std::exp(-kTrackingSmoothRate * dt);
+                const double armedAlpha = 1.0 - std::exp(-kArmedBlendSmoothRate * dt);
+
+                m_displayProgress += (snap.targetProgress - m_displayProgress) * progressAlpha;
+                if (std::fabs(snap.targetProgress - m_displayProgress) < 1e-4) {
+                    m_displayProgress = snap.targetProgress;
+                }
+
+                const float targetArmed = (snap.targetProgress >= 1.0) ? 1.0f : 0.0f;
+                m_armedBlend += (targetArmed - m_armedBlend) * static_cast<float>(armedAlpha);
+                if (std::fabs(targetArmed - m_armedBlend) < 1e-4f) {
+                    m_armedBlend = targetArmed;
+                }
+
+                RenderOverlayFrame(1.0f, 1.0f, true, forceRender);
+            } else {
+                const double elapsedMs = QpcToSeconds(nowQpc - m_animStartQpc) * 1000.0;
+                const double durationMs = static_cast<double>(
+                    (m_animLocalMode == AnimMode::Confirm) ? kConfirmAnimDurationMs
+                                                           : kCancelAnimDurationMs);
+                const double t = std::clamp(elapsedMs / durationMs, 0.0, 1.0);
+                const double easeOut = 1.0 - std::pow(1.0 - t, 3.0);
+
+                if (m_animLocalMode == AnimMode::Cancel) {
+                    m_displayProgress = m_animStartProgress * (1.0 - easeOut);
+                    m_armedBlend = m_animStartArmedBlend * static_cast<float>(1.0 - easeOut);
+                    const float alpha = m_animStartAlpha * static_cast<float>(1.0 - easeOut);
+                    RenderOverlayFrame(alpha, 1.0f, false, forceRender);
+                } else {
+                    // Confirm pulse: gentle scale-up + fade-out
+                    m_displayProgress = m_animStartProgress;
+                    m_armedBlend = 1.0f;
+                    const float alpha = m_animStartAlpha * static_cast<float>(1.0 - easeOut);
+                    const float extraScale = 1.0f + static_cast<float>(0.15 * easeOut);
+                    RenderOverlayFrame(alpha, extraScale, false, forceRender);
+                }
+
+                if (t >= 1.0) {
+                    const uint32_t doneSeq = m_animLocalSeq;
+                    HideOverlayLocal();
+                    m_animLocalMode = AnimMode::Hidden;
+                    PostMessageW(m_msgHwnd, kWmAppAnimDone, static_cast<WPARAM>(doneSeq), 0);
+                    continue;
+                }
+            }
+
+            WaitForNextFrame();
+        }
+
+        HideOverlayLocal();
+        ReleaseBackbuffer();
+        if (m_fallbackTimer) {
+            CloseHandle(m_fallbackTimer);
+            m_fallbackTimer = nullptr;
+        }
+        if (m_overlayHwnd) {
+            DestroyWindow(m_overlayHwnd);
+            m_overlayHwnd = nullptr;
+        }
+        return 0;
+    }
+
+    void EnsureFallbackTimer() {
+        if (m_fallbackTimer) return;
+        m_fallbackTimer = CreateWaitableTimerExW(
+            nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+        if (!m_fallbackTimer) {
+            m_fallbackTimer = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
+        }
+    }
+
+    void SleepPrecise(double seconds) {
+        EnsureFallbackTimer();
+        if (!m_fallbackTimer) {
+            DWORD ms = std::max<DWORD>(1, static_cast<DWORD>(std::round(seconds * 1000.0)));
+            WaitForSingleObject(m_animWakeEvent, ms);
+            return;
+        }
+        LARGE_INTEGER due{};
+        due.QuadPart = -static_cast<LONGLONG>(std::max(1.0, seconds * 10000000.0));
+        if (SetWaitableTimer(m_fallbackTimer, &due, 0, nullptr, nullptr, FALSE)) {
+            HANDLE handles[2] = {m_animWakeEvent, m_fallbackTimer};
+            WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+        } else {
+            DWORD ms = std::max<DWORD>(1, static_cast<DWORD>(std::round(seconds * 1000.0)));
+            WaitForSingleObject(m_animWakeEvent, ms);
+        }
+    }
+
+    void WaitForNextFrame() {
+        const LONGLONG beforeQpc = QueryQpcNow();
+        const HRESULT hr = DwmFlush();
+        const double elapsedSec = QpcToSeconds(QueryQpcNow() - beforeQpc);
+
+        if (SUCCEEDED(hr) && elapsedSec >= 0.001) {
+            m_consecutiveFastFlushes = 0;
+            return;
+        }
+
+        // Guard against unpaced DwmFlush (e.g., RDP, monitor off, compositor disabled, or driver
+        // returning immediately): pace to the monitor's refresh interval so the thread never spins.
+        if (FAILED(hr) || ++m_consecutiveFastFlushes >= 2) {
+            const double targetPeriodSec = 1.0 / static_cast<double>(m_monitorHz);
+            const double remainingSec = targetPeriodSec - elapsedSec;
+            if (remainingSec > 0.0005) {
+                SleepPrecise(remainingSec);
+            }
+        }
+    }
+
+    bool RefreshTargetMetrics(LONGLONG nowQpc, bool force) {
+        if (!force && m_cachedMetricsValid &&
+            QpcToSeconds(nowQpc - m_lastRectQueryQpc) < kRectRefreshIntervalSec) {
+            return true;
+        }
+        RECT winRect{};
+        if (FAILED(DwmGetWindowAttribute(m_animLocalTargetExplorer, DWMWA_EXTENDED_FRAME_BOUNDS,
+                                         &winRect, sizeof(winRect)))) {
+            if (!GetWindowRect(m_animLocalTargetExplorer, &winRect)) {
+                return false;
+            }
+        }
+        m_cachedWinRect = winRect;
+        m_cachedDpi = GetWindowDpiSafe(m_animLocalTargetExplorer);
+        m_monitorHz = QueryMonitorRefreshHz(m_animLocalTargetExplorer);
+        m_lastRectQueryQpc = nowQpc;
+        m_cachedMetricsValid = true;
+        return true;
+    }
+
+    void ShowOverlayTopmost() {
+        if (!m_overlayHwnd || m_overlayVisible) return;
         m_overlayVisible = true;
-        EnsureTimerRunning();
         // Re-insert into the topmost Z-order band on every show. Long-lived hidden
         // WS_EX_TOPMOST tool windows can be visually demoted behind normal windows by
         // Windows 11 DWM after fullscreen, lock/unlock, sleep/wake, or display changes;
@@ -1523,63 +1936,13 @@ private:
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
-    void HideOverlay() {
-        if (m_timerActive && m_overlayHwnd) {
-            KillTimer(m_overlayHwnd, kAnimTimerId);
-            m_timerActive = false;
-        }
+    void HideOverlayLocal() {
         if (m_overlayVisible && m_overlayHwnd) {
             ShowWindow(m_overlayHwnd, SW_HIDE);
             m_overlayVisible = false;
         }
-    }
-
-    void OnAnimationTick() {
-        if (m_state == GestureState::Tracking) {
-            // Smooth visual tracking + armed color/scale transition
-            m_displayProgress += (m_progress - m_displayProgress) * 0.45;
-            const float targetArmed = (m_progress >= 1.0) ? 1.0f : 0.0f;
-            m_armedBlend += (targetArmed - m_armedBlend) * 0.30f;
-            RenderOverlayFrame();
-            return;
-        }
-
-        if (m_state == GestureState::AnimatingOut) {
-            const ULONGLONG elapsed = GetTickCount64() - m_animStartTick;
-            const ULONGLONG duration =
-                (m_animOutMode == AnimOutMode::Confirm) ? kConfirmAnimDurationMs
-                                                        : kCancelAnimDurationMs;
-            const double t = std::clamp(static_cast<double>(elapsed) / static_cast<double>(duration),
-                                        0.0, 1.0);
-            const double easeOut = 1.0 - std::pow(1.0 - t, 3.0);
-
-            if (m_animOutMode == AnimOutMode::Cancel) {
-                m_displayProgress = m_animStartProgress * (1.0 - easeOut);
-                m_armedBlend = m_animStartArmedBlend * static_cast<float>(1.0 - easeOut);
-                const float alpha = m_animStartAlpha * static_cast<float>(1.0 - easeOut);
-                RenderOverlayFrame(alpha, 1.0f, false);
-            } else {
-                // Confirm pulse: gentle scale-up + fade-out
-                m_displayProgress = m_animStartProgress;
-                m_armedBlend = 1.0f;
-                const float alpha = m_animStartAlpha * static_cast<float>(1.0 - easeOut);
-                const float extraScale = 1.0f + static_cast<float>(0.15 * easeOut);
-                RenderOverlayFrame(alpha, extraScale, false);
-            }
-
-            if (t >= 1.0) {
-                HideOverlay();
-                m_animOutMode = AnimOutMode::None;
-                GestureState next =
-                    m_pendingAbandonAfterCancel ? GestureState::Abandoned : GestureState::Idle;
-                m_pendingAbandonAfterCancel = false;
-                SetState(next, L"animation finished");
-            }
-            return;
-        }
-
-        // Safety stop if timer fired in unexpected state
-        HideOverlay();
+        m_lastFramePushed = false;
+        m_cachedMetricsValid = false;
     }
 
     bool EnsureBackbuffer(int size) {
@@ -1630,22 +1993,16 @@ private:
         m_cacheValid = false;
     }
 
-    void RenderOverlayFrame(float animAlphaMultiplier = 1.0f,
-                            float confirmScale = 1.0f,
-                            bool useProgressAlpha = true) {
-        if (!m_overlayHwnd || !IsWindow(m_targetExplorer)) {
+    void RenderOverlayFrame(float animAlphaMultiplier,
+                            float confirmScale,
+                            bool useProgressAlpha,
+                            bool forceRender) {
+        if (!m_overlayHwnd || !m_cachedMetricsValid) {
             return;
         }
 
-        RECT winRect{};
-        if (FAILED(DwmGetWindowAttribute(m_targetExplorer, DWMWA_EXTENDED_FRAME_BOUNDS,
-                                         &winRect, sizeof(winRect)))) {
-            if (!GetWindowRect(m_targetExplorer, &winRect)) {
-                return;
-            }
-        }
-
-        const UINT dpi = GetWindowDpiSafe(m_targetExplorer);
+        const RECT& winRect = m_cachedWinRect;
+        const UINT dpi = m_cachedDpi;
         const float dpiScale = static_cast<float>(dpi) / 96.0f;
 
         const int bmpSize = (static_cast<int>(std::ceil(112.0f * dpiScale)) + 1) & ~1;
@@ -1657,213 +2014,275 @@ private:
         const double p = std::max(0.0, m_displayProgress);
         const double visualTravel = (p <= 1.0) ? p : (1.0 + 0.18 * ((p - 1.0) / 0.2));
 
-        // Circle diameter scales slightly when armed (progress >= 1.0)
-        const float baseDiameter = 44.0f * dpiScale;
-        const float scale = (1.0f + 0.09f * m_armedBlend) * confirmScale;
-        const float diameter = baseDiameter * scale;
-        const float radius = diameter * 0.5f;
-        const float cx = bmpSize * 0.5f;
-        const float cy = bmpSize * 0.5f;
-
-        const Gdiplus::ARGB accentArgb = m_theme.accentColor.GetValue();
-        const bool needsRedraw =
-            !m_cacheValid || m_cacheIsLight != m_theme.isLight ||
-            m_cacheAccentArgb != accentArgb ||
-            std::fabs(m_cacheArmedBlend - m_armedBlend) > 1e-4f ||
-            std::fabs(m_cacheScale - scale) > 1e-4f ||
-            m_cacheNavDir != m_navDir || m_cacheDpi != dpi ||
-            m_cacheBmpSize != bmpSize;
-
-        if (needsRedraw) {
-            std::memset(m_dibBits, 0,
-                        static_cast<size_t>(bmpSize) * static_cast<size_t>(bmpSize) * 4);
-
-            // 1-3. Unified analytical SDF pass using official WinUI 3 & Fluent 2 tokens:
-            //      - Surface: SolidBackgroundFillColorQuarternary (#FFFFFF Light / #2C2C2C Dark)
-            //        -> AccentFillColorDefaultBrush (SystemAccentColorDark1 / Light2)
-            //      - Border:  CircleElevationBorderBrush (stops 0.50 -> 0.70) for unarmed circle
-            //        -> uniform ControlStrokeColorOnAccentDefault (#14FFFFFF) for armed circle
-            //        (AccentControlElevationBorderBrush uses MappingMode="Absolute" EndPoint="0,3" for
-            //        flat rectangular buttons and must NOT be stretched over a circular lower hemisphere.)
-            //      - Shadow:  Fluent 2 shadow8 exact Gaussian convolution (erfc):
-            //        Light: 0 0 2px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.14)
-            //        Dark:  0 0 2px rgba(0,0,0,0.24), 0 4px 8px rgba(0,0,0,0.28)
-            {
-                const Gdiplus::Color unarmedFill = m_theme.isLight
-                                                       ? Gdiplus::Color(255, 255, 255, 255)  // #FFFFFF
-                                                       : Gdiplus::Color(255, 44, 44, 44);    // #2C2C2C
-                const Gdiplus::Color fillColor = LerpColor(unarmedFill, m_theme.accentColor, m_armedBlend);
-
-                const Gdiplus::Color unarmedTop = m_theme.isLight
-                                                      ? Gdiplus::Color(15, 0, 0, 0)       // #0F000000 ControlStrokeColorDefault
-                                                      : Gdiplus::Color(18, 255, 255, 255); // #12FFFFFF ControlStrokeColorDefault
-                const Gdiplus::Color unarmedBottom = m_theme.isLight
-                                                         ? Gdiplus::Color(41, 0, 0, 0)       // #29000000 ControlStrokeColorSecondary
-                                                         : Gdiplus::Color(24, 255, 255, 255); // #18FFFFFF ControlStrokeColorSecondary
-
-                const Gdiplus::Color armedStroke(20, 255, 255, 255);  // #14FFFFFF ControlStrokeColorOnAccentDefault
-
-                const float fR = static_cast<float>(fillColor.GetR()) / 255.0f;
-                const float fG = static_cast<float>(fillColor.GetG()) / 255.0f;
-                const float fB = static_cast<float>(fillColor.GetB()) / 255.0f;
-
-                const float strokePx = std::max(1.0f, std::floor(dpiScale + 0.25f));
-                const float innerBorderR = radius - strokePx;
-                const float topY = cy - radius;
-
-                // Fluent 2 shadow8 parameters (sigma = blur / 2)
-                constexpr float kSqrt2 = 1.41421356f;
-                const float sigmaAmb = 1.0f * dpiScale;   // 2px blur
-                const float alphaAmb = m_theme.isLight ? 0.12f : 0.24f;
-                const float invSqrt2SigAmb = 1.0f / (kSqrt2 * sigmaAmb);
-                const float maxDAmb = 3.5f * sigmaAmb;
-
-                const float keyY = cy + 4.0f * dpiScale;  // 4px vertical offset
-                const float sigmaKey = 4.0f * dpiScale;   // 8px blur
-                const float alphaKey = m_theme.isLight ? 0.14f : 0.28f;
-                const float invSqrt2SigKey = 1.0f / (kSqrt2 * sigmaKey);
-                const float maxDKey = 3.5f * sigmaKey;
-
-                uint32_t* pixels = static_cast<uint32_t*>(m_dibBits);
-                for (int py = 0; py < bmpSize; ++py) {
-                    const float y = static_cast<float>(py) + 0.5f;
-                    const float dy = y - cy;
-                    const float dyK = y - keyY;
-
-                    const float yNorm = std::clamp((y - topY) / diameter, 0.0f, 1.0f);
-                    const float gradT = std::clamp((yNorm - 0.50f) / 0.20f, 0.0f, 1.0f);
-                    const Gdiplus::Color unarmedStroke = LerpColor(unarmedTop, unarmedBottom, gradT);
-                    const Gdiplus::Color borderColor = LerpColor(unarmedStroke, armedStroke, m_armedBlend);
-
-                    const float bA = static_cast<float>(borderColor.GetA()) / 255.0f;
-                    const float bR = static_cast<float>(borderColor.GetR()) / 255.0f;
-                    const float bG = static_cast<float>(borderColor.GetG()) / 255.0f;
-                    const float bB = static_cast<float>(borderColor.GetB()) / 255.0f;
-
-                    uint32_t* row = pixels + static_cast<size_t>(py) * static_cast<size_t>(bmpSize);
-
-                    for (int px = 0; px < bmpSize; ++px) {
-                        const float x = static_cast<float>(px) + 0.5f;
-                        const float dx = x - cx;
-                        const float dist = std::hypot(dx, dy);
-                        const float outerCov = std::clamp(radius + 0.5f - dist, 0.0f, 1.0f);
-
-                        float shadowA = 0.0f;
-                        if (outerCov < 1.0f) {
-                            const float dAmb = dist - radius;
-                            const float aAmb =
-                                (dAmb <= maxDAmb) ? (0.5f * alphaAmb * std::erfc(dAmb * invSqrt2SigAmb)) : 0.0f;
-                            const float dKey = std::hypot(dx, dyK) - radius;
-                            const float aKey =
-                                (dKey <= maxDKey) ? (0.5f * alphaKey * std::erfc(dKey * invSqrt2SigKey)) : 0.0f;
-                            shadowA = 1.0f - (1.0f - aAmb) * (1.0f - aKey);
-                        }
-
-                        if (outerCov > 0.0f) {
-                            const float borderCov = std::clamp(dist - innerBorderR + 0.5f, 0.0f, 1.0f);
-                            const float ba = bA * borderCov;
-                            const float sR = bR * ba + fR * (1.0f - ba);
-                            const float sG = bG * ba + fG * (1.0f - ba);
-                            const float sB = bB * ba + fB * (1.0f - ba);
-
-                            const float outA = outerCov + shadowA * (1.0f - outerCov);
-                            const BYTE aByte =
-                                static_cast<BYTE>(std::round(std::clamp(outA, 0.0f, 1.0f) * 255.0f));
-                            const BYTE rByte = std::min<BYTE>(
-                                aByte, static_cast<BYTE>(std::round(std::clamp(sR * outerCov, 0.0f, 1.0f) * 255.0f)));
-                            const BYTE gByte = std::min<BYTE>(
-                                aByte, static_cast<BYTE>(std::round(std::clamp(sG * outerCov, 0.0f, 1.0f) * 255.0f)));
-                            const BYTE bByte = std::min<BYTE>(
-                                aByte, static_cast<BYTE>(std::round(std::clamp(sB * outerCov, 0.0f, 1.0f) * 255.0f)));
-                            row[px] = (static_cast<uint32_t>(aByte) << 24) |
-                                      (static_cast<uint32_t>(rByte) << 16) |
-                                      (static_cast<uint32_t>(gByte) << 8) |
-                                      static_cast<uint32_t>(bByte);
-                        } else if (shadowA > 0.0f) {
-                            const BYTE aByte =
-                                static_cast<BYTE>(std::round(std::clamp(shadowA, 0.0f, 1.0f) * 255.0f));
-                            row[px] = static_cast<uint32_t>(aByte) << 24;
-                        }
-                    }
-                }
-            }
-
-            {
-                Gdiplus::Bitmap bmp(bmpSize, bmpSize, bmpSize * 4, PixelFormat32bppPARGB,
-                                    static_cast<BYTE*>(m_dibBits));
-                Gdiplus::Graphics g(&bmp);
-                g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-                g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
-
-                // 4. Centered vector arrow (TextFillColorPrimary -> TextOnAccentFillColorPrimary)
-                const Gdiplus::Color unarmedArrow = m_theme.isLight
-                                                        ? Gdiplus::Color(228, 0, 0, 0)       // #E4000000
-                                                        : Gdiplus::Color(255, 255, 255, 255); // #FFFFFFFF
-                const Gdiplus::Color arrowColor =
-                    LerpColor(unarmedArrow, m_theme.armedArrowColor, m_armedBlend);
-
-                Gdiplus::Pen arrowPen(arrowColor, 2.35f * dpiScale * scale);
-                arrowPen.SetStartCap(Gdiplus::LineCapRound);
-                arrowPen.SetEndCap(Gdiplus::LineCapRound);
-                arrowPen.SetLineJoin(Gdiplus::LineJoinRound);
-
-                const float dir = (m_navDir == NavDirection::Back) ? -1.0f : 1.0f;
-                const float halfShaft = 6.8f * dpiScale * scale;
-                const float headLen = 5.4f * dpiScale * scale;
-
-                // Horizontal shaft
-                g.DrawLine(&arrowPen, cx - halfShaft * dir, cy, cx + halfShaft * dir, cy);
-
-                // Chevron arrow head
-                Gdiplus::GraphicsPath headPath;
-                Gdiplus::PointF pts[3] = {
-                    {cx + (halfShaft - headLen) * dir, cy - headLen},
-                    {cx + halfShaft * dir, cy},
-                    {cx + (halfShaft - headLen) * dir, cy + headLen},
-                };
-                headPath.AddLines(pts, 3);
-                g.DrawPath(&arrowPen, &headPath);
-            }
-
-            m_cacheValid = true;
-            m_cacheIsLight = m_theme.isLight;
-            m_cacheAccentArgb = accentArgb;
-            m_cacheArmedBlend = m_armedBlend;
-            m_cacheScale = scale;
-            m_cacheNavDir = m_navDir;
-            m_cacheDpi = dpi;
-            m_cacheBmpSize = bmpSize;
-        }
-
         // Compute overlay screen coordinates anchored to Explorer's left or right vertical center.
+        // Keep the fractional sub-pixel residual inside the SDF center so slow motion glides
+        // smoothly instead of snapping in whole-pixel jumps.
         const float startOffset = -8.0f * dpiScale;
         const float fullOffset = 38.0f * dpiScale;
         const float slideOffset =
             startOffset + static_cast<float>(visualTravel) * (fullOffset - startOffset);
 
-        const int centerY = (winRect.top + winRect.bottom) / 2;
-        const int centerX = (m_navDir == NavDirection::Back)
-                                ? (winRect.left + static_cast<int>(std::round(slideOffset)))
-                                : (winRect.right - static_cast<int>(std::round(slideOffset)));
+        const float rawCenterY = 0.5f * static_cast<float>(winRect.top + winRect.bottom);
+        const float rawCenterX = (m_animLocalNavDir == NavDirection::Back)
+                                     ? (static_cast<float>(winRect.left) + slideOffset)
+                                     : (static_cast<float>(winRect.right) - slideOffset);
+        const int centerX = static_cast<int>(std::round(rawCenterX));
+        const int centerY = static_cast<int>(std::round(rawCenterY));
+        const float fracX = rawCenterX - static_cast<float>(centerX);
+        const float fracY = rawCenterY - static_cast<float>(centerY);
 
         POINT ptDst{centerX - bmpSize / 2, centerY - bmpSize / 2};
-        SIZE szWnd{bmpSize, bmpSize};
-        POINT ptSrc{0, 0};
 
         // Smooth fade-in from 0 -> 1 over the first 45% of progress during tracking.
         // Exit animations pass useProgressAlpha=false to avoid double-fading.
         const float baseAlpha =
             useProgressAlpha ? std::clamp(static_cast<float>(p / 0.45), 0.0f, 1.0f) : 1.0f;
         const float finalAlpha = std::clamp(baseAlpha * animAlphaMultiplier, 0.0f, 1.0f);
+        const BYTE alphaByte = static_cast<BYTE>(std::round(finalAlpha * 255.0f));
+
+        // Circle diameter scales slightly when armed (progress >= 1.0)
+        const float baseDiameter = 44.0f * dpiScale;
+        const float scale = (1.0f + 0.09f * m_armedBlend) * confirmScale;
+        const float diameter = baseDiameter * scale;
+        const float radius = diameter * 0.5f;
+        const float cx = bmpSize * 0.5f + fracX;
+        const float cy = bmpSize * 0.5f + fracY;
+
+        const uint32_t accentArgb = m_animLocalTheme.accentColor.GetValue();
+        const bool needsRedraw =
+            !m_cacheValid || m_cacheIsLight != m_animLocalTheme.isLight ||
+            m_cacheAccentArgb != accentArgb ||
+            std::fabs(m_cacheArmedBlend - m_armedBlend) > 1e-4f ||
+            std::fabs(m_cacheScale - scale) > 1e-4f ||
+            std::fabs(m_cacheFracX - fracX) > 1e-3f ||
+            std::fabs(m_cacheFracY - fracY) > 1e-3f ||
+            m_cacheNavDir != m_animLocalNavDir || m_cacheDpi != dpi ||
+            m_cacheBmpSize != bmpSize;
+
+        if (!forceRender && !needsRedraw && m_lastFramePushed &&
+            ptDst.x == m_lastPtDst.x && ptDst.y == m_lastPtDst.y &&
+            alphaByte == m_lastAlphaByte) {
+            return;
+        }
+
+        if (needsRedraw) {
+            std::memset(m_dibBits, 0,
+                        static_cast<size_t>(bmpSize) * static_cast<size_t>(bmpSize) * 4);
+
+            // Unified analytical SDF pass using official WinUI 3 & Fluent 2 tokens:
+            // - Surface: SolidBackgroundFillColorQuarternary (#FFFFFF Light / #2C2C2C Dark)
+            //   -> AccentFillColorDefaultBrush (SystemAccentColorDark1 / Light2)
+            // - Border:  CircleElevationBorderBrush (stops 0.50 -> 0.70) for unarmed circle
+            //   -> uniform ControlStrokeColorOnAccentDefault (#14FFFFFF) for armed circle
+            // - Shadow:  Fluent 2 shadow8 Gaussian convolution via precomputed erfc LUT:
+            //   Light: 0 0 2px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.14)
+            //   Dark:  0 0 2px rgba(0,0,0,0.24), 0 4px 8px rgba(0,0,0,0.28)
+            // - Arrow:   Exact analytical capsule polyline SDF (round caps & join)
+            const ArgbColor unarmedFill = m_animLocalTheme.isLight
+                                              ? ArgbColor(255, 255, 255, 255)  // #FFFFFF
+                                              : ArgbColor(255, 44, 44, 44);    // #2C2C2C
+            const ArgbColor fillColor =
+                LerpColor(unarmedFill, m_animLocalTheme.accentColor, m_armedBlend);
+
+            const ArgbColor unarmedTop = m_animLocalTheme.isLight
+                                             ? ArgbColor(15, 0, 0, 0)       // #0F000000
+                                             : ArgbColor(18, 255, 255, 255); // #12FFFFFF
+            const ArgbColor unarmedBottom = m_animLocalTheme.isLight
+                                                ? ArgbColor(41, 0, 0, 0)       // #29000000
+                                                : ArgbColor(24, 255, 255, 255); // #18FFFFFF
+            const ArgbColor armedStroke(20, 255, 255, 255);  // #14FFFFFF
+
+            const ArgbColor unarmedArrow = m_animLocalTheme.isLight
+                                               ? ArgbColor(228, 0, 0, 0)       // #E4000000
+                                               : ArgbColor(255, 255, 255, 255); // #FFFFFFFF
+            const ArgbColor arrowColor =
+                LerpColor(unarmedArrow, m_animLocalTheme.armedArrowColor, m_armedBlend);
+
+            const float fR = static_cast<float>(fillColor.GetR()) / 255.0f;
+            const float fG = static_cast<float>(fillColor.GetG()) / 255.0f;
+            const float fB = static_cast<float>(fillColor.GetB()) / 255.0f;
+
+            const float aA = static_cast<float>(arrowColor.GetA()) / 255.0f;
+            const float aR = static_cast<float>(arrowColor.GetR()) / 255.0f;
+            const float aG = static_cast<float>(arrowColor.GetG()) / 255.0f;
+            const float aB = static_cast<float>(arrowColor.GetB()) / 255.0f;
+
+            const float strokePx = std::max(1.0f, std::floor(dpiScale + 0.25f));
+            const float innerBorderR = radius - strokePx;
+            const float topY = cy - radius;
+
+            // Arrow geometry in mirrored local space (origin at circle center, pointing +X)
+            const float dir = (m_animLocalNavDir == NavDirection::Back) ? -1.0f : 1.0f;
+            const float halfShaft = 6.8f * dpiScale * scale;
+            const float headLen = 5.4f * dpiScale * scale;
+            const float invTwoHeadLen = 0.5f / headLen;
+            const float arrowHalfW = 1.175f * dpiScale * scale;  // Matches pen width 2.35
+            const float arrowBoundX = halfShaft + arrowHalfW + 1.0f;
+            const float arrowBoundY = headLen + arrowHalfW + 1.0f;
+
+            // Fluent 2 shadow8 parameters (sigma = blur / 2)
+            constexpr float kSqrt2 = 1.41421356f;
+            const float sigmaAmb = 1.0f * dpiScale;   // 2px blur
+            const float alphaAmb = m_animLocalTheme.isLight ? 0.12f : 0.24f;
+            const float invSqrt2SigAmb = 1.0f / (kSqrt2 * sigmaAmb);
+            const float maxDAmb = 3.5f * sigmaAmb;
+
+            const float keyY = cy + 4.0f * dpiScale;  // 4px vertical offset
+            const float sigmaKey = 4.0f * dpiScale;   // 8px blur
+            const float alphaKey = m_animLocalTheme.isLight ? 0.14f : 0.28f;
+            const float invSqrt2SigKey = 1.0f / (kSqrt2 * sigmaKey);
+            const float maxDKey = 3.5f * sigmaKey;
+
+            const float ambOuterR = radius + std::max(0.5f, maxDAmb);
+            const float keyOuterR = radius + maxDKey;
+            const float ambOuterRSq = ambOuterR * ambOuterR;
+            const float keyOuterRSq = keyOuterR * keyOuterR;
+
+            const int minPy = std::max(
+                0, static_cast<int>(std::floor(std::min(cy - ambOuterR, keyY - keyOuterR))));
+            const int maxPy = std::min(
+                bmpSize - 1,
+                static_cast<int>(std::ceil(std::max(cy + ambOuterR, keyY + keyOuterR))));
+
+            uint32_t* pixels = static_cast<uint32_t*>(m_dibBits);
+            for (int py = minPy; py <= maxPy; ++py) {
+                const float y = static_cast<float>(py) + 0.5f;
+                const float dy = y - cy;
+                const float dySq = dy * dy;
+                const float dyK = y - keyY;
+                const float dyKSq = dyK * dyK;
+
+                float halfX = 0.0f;
+                if (dySq < ambOuterRSq) {
+                    halfX = std::sqrt(ambOuterRSq - dySq);
+                }
+                if (dyKSq < keyOuterRSq) {
+                    halfX = std::max(halfX, std::sqrt(keyOuterRSq - dyKSq));
+                }
+                if (halfX <= 0.0f) continue;
+
+                const int minPx = std::max(0, static_cast<int>(std::floor(cx - halfX)));
+                const int maxPx = std::min(bmpSize - 1, static_cast<int>(std::ceil(cx + halfX)));
+
+                const float yNorm = std::clamp((y - topY) / diameter, 0.0f, 1.0f);
+                const float gradT = std::clamp((yNorm - 0.50f) / 0.20f, 0.0f, 1.0f);
+                const ArgbColor unarmedStroke = LerpColor(unarmedTop, unarmedBottom, gradT);
+                const ArgbColor borderColor =
+                    LerpColor(unarmedStroke, armedStroke, m_armedBlend);
+
+                const float bA = static_cast<float>(borderColor.GetA()) / 255.0f;
+                const float bR = static_cast<float>(borderColor.GetR()) / 255.0f;
+                const float bG = static_cast<float>(borderColor.GetG()) / 255.0f;
+                const float bB = static_cast<float>(borderColor.GetB()) / 255.0f;
+
+                const float absDy = std::fabs(dy);
+                const bool rowInArrow = (absDy <= arrowBoundY);
+
+                uint32_t* row = pixels + static_cast<size_t>(py) * static_cast<size_t>(bmpSize);
+
+                for (int px = minPx; px <= maxPx; ++px) {
+                    const float x = static_cast<float>(px) + 0.5f;
+                    const float dx = x - cx;
+                    const float dxSq = dx * dx;
+                    const float dist = std::sqrt(dxSq + dySq);
+                    const float outerCov = std::clamp(radius + 0.5f - dist, 0.0f, 1.0f);
+
+                    float shadowA = 0.0f;
+                    if (outerCov < 1.0f) {
+                        const float dAmb = dist - radius;
+                        const float aAmb =
+                            (dAmb <= maxDAmb) ? (alphaAmb * LookupHalfErfc(dAmb * invSqrt2SigAmb))
+                                              : 0.0f;
+                        const float dKey = std::sqrt(dxSq + dyKSq) - radius;
+                        const float aKey =
+                            (dKey <= maxDKey) ? (alphaKey * LookupHalfErfc(dKey * invSqrt2SigKey))
+                                              : 0.0f;
+                        shadowA = 1.0f - (1.0f - aAmb) * (1.0f - aKey);
+                    }
+
+                    if (outerCov > 0.0f) {
+                        const float borderCov = std::clamp(dist - innerBorderR + 0.5f, 0.0f, 1.0f);
+                        const float ba = bA * borderCov;
+                        float sR = bR * ba + fR * (1.0f - ba);
+                        float sG = bG * ba + fG * (1.0f - ba);
+                        float sB = bB * ba + fB * (1.0f - ba);
+
+                        if (rowInArrow && std::fabs(dx) <= arrowBoundX) {
+                            const float lx = dx * dir;
+                            const float sx = lx - std::clamp(lx, -halfShaft, halfShaft);
+                            const float dShaftSq = sx * sx + dySq;
+
+                            const float tSeg =
+                                std::clamp((halfShaft - lx + absDy) * invTwoHeadLen, 0.0f, 1.0f);
+                            const float hx = lx - (halfShaft - tSeg * headLen);
+                            const float hy = absDy - tSeg * headLen;
+                            const float dHeadSq = hx * hx + hy * hy;
+
+                            const float dArrow = std::sqrt(std::min(dShaftSq, dHeadSq));
+                            const float arrowCov =
+                                std::clamp(arrowHalfW + 0.5f - dArrow, 0.0f, 1.0f);
+                            if (arrowCov > 0.0f) {
+                                const float aa = aA * arrowCov;
+                                sR = aR * aa + sR * (1.0f - aa);
+                                sG = aG * aa + sG * (1.0f - aa);
+                                sB = aB * aa + sB * (1.0f - aa);
+                            }
+                        }
+
+                        const float outA = outerCov + shadowA * (1.0f - outerCov);
+                        const BYTE aByte =
+                            static_cast<BYTE>(std::round(std::clamp(outA, 0.0f, 1.0f) * 255.0f));
+                        const BYTE rByte = std::min<BYTE>(
+                            aByte, static_cast<BYTE>(
+                                       std::round(std::clamp(sR * outerCov, 0.0f, 1.0f) * 255.0f)));
+                        const BYTE gByte = std::min<BYTE>(
+                            aByte, static_cast<BYTE>(
+                                       std::round(std::clamp(sG * outerCov, 0.0f, 1.0f) * 255.0f)));
+                        const BYTE bByte = std::min<BYTE>(
+                            aByte, static_cast<BYTE>(
+                                       std::round(std::clamp(sB * outerCov, 0.0f, 1.0f) * 255.0f)));
+                        row[px] = (static_cast<uint32_t>(aByte) << 24) |
+                                  (static_cast<uint32_t>(rByte) << 16) |
+                                  (static_cast<uint32_t>(gByte) << 8) |
+                                  static_cast<uint32_t>(bByte);
+                    } else if (shadowA > 0.0f) {
+                        const BYTE aByte =
+                            static_cast<BYTE>(std::round(std::clamp(shadowA, 0.0f, 1.0f) * 255.0f));
+                        row[px] = static_cast<uint32_t>(aByte) << 24;
+                    }
+                }
+            }
+
+            m_cacheValid = true;
+            m_cacheIsLight = m_animLocalTheme.isLight;
+            m_cacheAccentArgb = accentArgb;
+            m_cacheArmedBlend = m_armedBlend;
+            m_cacheScale = scale;
+            m_cacheFracX = fracX;
+            m_cacheFracY = fracY;
+            m_cacheNavDir = m_animLocalNavDir;
+            m_cacheDpi = dpi;
+            m_cacheBmpSize = bmpSize;
+        }
+
+        SIZE szWnd{bmpSize, bmpSize};
+        POINT ptSrc{0, 0};
 
         BLENDFUNCTION blend{};
         blend.BlendOp = AC_SRC_OVER;
         blend.BlendFlags = 0;
-        blend.SourceConstantAlpha = static_cast<BYTE>(std::round(finalAlpha * 255.0f));
+        blend.SourceConstantAlpha = alphaByte;
         blend.AlphaFormat = AC_SRC_ALPHA;
 
         UpdateLayeredWindow(m_overlayHwnd, nullptr, &ptDst, &szWnd, m_memDc, &ptSrc, 0, &blend,
                             ULW_ALPHA);
+        m_lastPtDst = ptDst;
+        m_lastAlphaByte = alphaByte;
+        m_lastFramePushed = true;
+
+        if (!m_overlayVisible) {
+            ShowOverlayTopmost();
+        }
     }
 
     HWND m_msgHwnd = nullptr;
@@ -1874,7 +2293,7 @@ private:
     std::vector<BYTE> m_rawInputBuf;
     std::vector<TouchContact> m_frameContacts;
 
-    // Gesture state
+    // Gesture state (worker thread only)
     GestureState m_state = GestureState::Idle;
     HWND m_targetExplorer = nullptr;
     NavDirection m_navDir = NavDirection::Back;
@@ -1882,32 +2301,60 @@ private:
 
     double m_detectStartX = 0.0;
     double m_detectStartY = 0.0;
-
     double m_anchorX = 0.0;
-
     double m_progress = 0.0;
-    double m_displayProgress = 0.0;
-    float m_armedBlend = 0.0f;
+    OverlayTheme m_theme{};
+    bool m_overlayActive = false;
+    uint32_t m_activeExitSeq = 0;
 
     bool m_singleFingerActive = false;
     ULONGLONG m_singleFingerStartTick = 0;
     double m_singleFingerStartX = 0.0;
     double m_singleFingerStartY = 0.0;
-
-    AnimOutMode m_animOutMode = AnimOutMode::None;
-    double m_animStartProgress = 0.0;
-    float m_animStartArmedBlend = 0.0f;
-    float m_animStartAlpha = 1.0f;
-    ULONGLONG m_animStartTick = 0;
     bool m_pendingAbandonAfterCancel = false;
 
     // Logging deduplication
     int m_lastLoggedContactCount = -1;
 
-    // Overlay rendering state
-    OverlayTheme m_theme{};
+    // Cross-thread animation synchronization
+    SRWLOCK m_animLock = SRWLOCK_INIT;
+    AnimSharedState m_sharedAnim{};
+    HANDLE m_animWakeEvent = nullptr;
+    HANDLE m_animInitEvent = nullptr;
+    HANDLE m_animThread = nullptr;
+    std::atomic<bool> m_animInitOk{false};
+
+    // Animation & rendering state (animation thread only)
+    AnimMode m_animLocalMode = AnimMode::Hidden;
+    uint32_t m_animLocalSeq = 0;
+    uint32_t m_animLocalResetEpoch = 0;
+    HWND m_animLocalTargetExplorer = nullptr;
+    NavDirection m_animLocalNavDir = NavDirection::Back;
+    OverlayTheme m_animLocalTheme{};
+
+    double m_displayProgress = 0.0;
+    float m_armedBlend = 0.0f;
+    double m_animStartProgress = 0.0;
+    float m_animStartArmedBlend = 0.0f;
+    float m_animStartAlpha = 1.0f;
+    LONGLONG m_animStartQpc = 0;
+    LONGLONG m_lastFrameQpc = 0;
+    bool m_hasLastFrameQpc = false;
+
+    HANDLE m_fallbackTimer = nullptr;
+    int m_consecutiveFastFlushes = 0;
+
+    RECT m_cachedWinRect{};
+    UINT m_cachedDpi = 96;
+    UINT m_monitorHz = kFallbackDefaultHz;
+    LONGLONG m_lastRectQueryQpc = 0;
+    bool m_cachedMetricsValid = false;
+
     bool m_overlayVisible = false;
-    bool m_timerActive = false;
+    bool m_lastFramePushed = false;
+    POINT m_lastPtDst{};
+    BYTE m_lastAlphaByte = 0;
+
     HDC m_memDc = nullptr;
     HBITMAP m_dibBitmap = nullptr;
     HGDIOBJ m_oldBitmap = nullptr;
@@ -1917,9 +2364,11 @@ private:
     // Overlay bitmap cache
     bool m_cacheValid = false;
     bool m_cacheIsLight = true;
-    Gdiplus::ARGB m_cacheAccentArgb = 0;
+    uint32_t m_cacheAccentArgb = 0;
     float m_cacheArmedBlend = -1.0f;
     float m_cacheScale = -1.0f;
+    float m_cacheFracX = -10.0f;
+    float m_cacheFracY = -10.0f;
     NavDirection m_cacheNavDir = NavDirection::Back;
     UINT m_cacheDpi = 0;
     int m_cacheBmpSize = 0;
@@ -1937,13 +2386,8 @@ std::atomic<HWND> g_workerMsgHwnd{nullptr};
 DWORD WINAPI WorkerThreadMain(LPVOID) {
     HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-    ULONG_PTR gdiplusToken = 0;
-    Gdiplus::GdiplusStartupInput gdiplusInput{};
-    bool gdiplusOk =
-        (Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusInput, nullptr) == Gdiplus::Ok);
-
     SwipeNavEngine engine;
-    bool initOk = gdiplusOk && engine.Init();
+    bool initOk = engine.Init();
     if (initOk) {
         g_workerMsgHwnd.store(engine.GetMessageHwnd(), std::memory_order_release);
     }
@@ -1961,9 +2405,6 @@ DWORD WINAPI WorkerThreadMain(LPVOID) {
     }
 
     g_workerMsgHwnd.store(nullptr, std::memory_order_release);
-    if (gdiplusOk) {
-        Gdiplus::GdiplusShutdown(gdiplusToken);
-    }
     if (SUCCEEDED(hrCo)) {
         CoUninitialize();
     }
