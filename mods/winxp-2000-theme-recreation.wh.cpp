@@ -2,7 +2,7 @@
 // @id              winxp-2000-theme-recreation
 // @name            Windows XP/2000 Theme Recreation
 // @description     Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.
-// @version         1.6.4
+// @version         1.6.5
 // @author          UrEgyptianAvgeek-YT
 // @github          https://github.com/UrEgyptianAvgeek-YT
 // @include         *
@@ -89,6 +89,11 @@ title bar 18, menu bar 18, scroll bars 16, small title bar 15 high and 12 wide,
 border 1 without extra padding, icon spacing 75, and Tahoma 8 pt - bold in title
 bars, normal in menus, status bars and message boxes. That is exactly what the
 Windows Classic `WindowMetrics` and `Control Panel\Colors` hold.
+
+Its caption buttons are 16 wide and 14 high in an 18 high title bar, 2 pixels
+below its top edge, and their icons are the 1 bit ones Windows XP draws: an 8x7
+close, a 9x9 maximize box, a 6x2 minimize bar. They are painted pixel for pixel,
+not scaled with the button and not antialiased.
 
 ## What "Real sizes" reaches
 
