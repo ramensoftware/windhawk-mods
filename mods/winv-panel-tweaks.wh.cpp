@@ -20,9 +20,10 @@
 The Win+V clipboard panel and the Win+. emoji panel are the same panel, with
 tabs for Most recently used, Emoji, GIF, Kaomoji, Symbols and Clipboard. This
 mod makes the panel bigger or smaller, can center it, hides the tabs you turn
-off, scales clipboard items, labels pinned previews, offers three themes
-(Command, Compact and Terminal), and adds keyboard-first clipboard filtering,
-Alt+1-9 quick-paste, and a pinned-only view.
+off, scales clipboard items, labels pinned previews, offers six themes
+(Command, Compact, Terminal, OLED, Paper and Neo Brutalism), and adds
+keyboard-first clipboard filtering, Alt+1-9 quick-paste, and a pinned-only
+view.
 
 ![The Win+V clipboard panel with only the Clipboard tab left](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-panel-tweaks-taller-clipboard-only.png)
 
@@ -51,33 +52,65 @@ clip's type (IMG, URL, PIN, CMD, HEX, FIL or TXT), a fully inverted selected
 row and "Enter Paste" and "Esc Close" at the bottom. It stays green on black
 when Windows is in light mode.
 
+**OLED** is white on true black: large text, white outline icons, a gray
+thumbnail for images and no lines between the clips. The selected clip is a
+solid white block with round corners.
+
+**Paper** shows the clips as cards in two columns on warm paper: an image fills
+its card, a link has its icon above it, a command is a dark line of code, a color
+fills its card, and a short text is written on ruled lines.
+
+**Neo Brutalism** uses the same two columns with flat colors, one for each type
+of clip, thick black borders and hard shadows. The selected card has a yellow
+frame.
+
+In both, the arrow keys move between the cards in every direction. A narrow
+panel shows one column. Paper and Neo Brutalism are always light, OLED always
+black.
+
 A theme changes how the panel looks, not what it can do. Windows' tabs
 (Emoji, GIF, Symbols and the rest) stay, in the theme's colors, and the tabs
 you hide stay hidden, including the hidden tab row. The "Emoji and more" title
 row takes the theme's color and shows its own title with the shortcut:
 "Clipboard" and Win+V, or "Emoji and more" and Win+. on the other tabs;
-Terminal writes a prompt there. Escape closes the panel.
+Terminal writes a prompt there. The title row's close button stays.
 
 Every other setting keeps its meaning with a theme: panel width and position,
-item limits, text lines, clip size, tabs, pinned labels, the pinned view and
-its shortcut, search and quick-paste. "Maximum visible items" counts whole
-theme rows. The default text line limits, 3 and 3, describe Windows' own card,
-so with them a theme shows its one-line rows. Any other limits work as they do
-without a theme: a row reserves the minimum and wraps up to the maximum, and a
-label stays on one line. Rows of exactly three lines are the only combination
-a theme can't show.
+item limits, text lines, clip size, tabs, pinned labels, the pinned view and its
+shortcut, search and quick-paste. "Maximum visible items" counts whole clips,
+also in a theme with cards: when it is an odd number, that clip takes the whole
+width, so no other clip shows beside it. With automatic
+[text lines](#panel-size) a theme shows its own rows: one line, or cards with up
+to two lines. Any number you enter counts as it does without a theme, 3
+included: a row reserves the minimum and wraps up to the maximum, and so does a
+label.
 
 Themes also show what Windows keeps but its rows hide: the name of a copied
 file and the file name of an image copied from a browser. These are read
 inside the panel and never leave it; protected and labeled clips are never
 read.
 
+A text clip gets its icon from what it says. A link starts with `https://`,
+`http://` or `www.`, or is an address with a common ending such as `.com`. A
+command starts with a prompt such as `$`, or reads like a call of a command line
+tool, as `git status` does. Ordinary text and file names stay text, such as "Make
+sure to call" or `notes.txt`.
+
+The "..." and Pin buttons never move the text of a clip. On a card they stand in
+a strip the text does not reach. In a list, a text too long to fit beside them
+ends with an ellipsis before them while the clip is selected or under the pointer.
+They can still cover the end of a text in a narrow panel, at a large clip size or
+in a right-to-left panel.
+
 A clip's "..." (or a right-click on the clip) opens its menu as a popup
 beside the row, without moving the clips, their scroll position or their
 shortcut numbers. It holds Windows' own actions plus Pin or Unpin, and for a
 pinned text clip Edit label and Show original; the label editor opens in the
 same place. Arrow keys move through the menu, and Escape or a click elsewhere
-closes it.
+closes it. The menu opens in place with a short movement of its own, or with
+none in Terminal, and after a deletion the other clips move straight to their
+new places. In Windows default the clip slides aside for its menu, as Windows
+does it.
 
 Turn on **Clipboard search box** for the search bar and **Quick-paste with
 Alt+1 to Alt+9** for the "Alt 1" shortcut labels. Without search the tabs and
@@ -90,19 +123,24 @@ shortens the "Alt 1" labels to their number, then tightens the padding
 and shrinks the type marks and thumbnails, then hides them. At the default
 width and clip size the rows look as described above.
 
-Each theme has one fixed look. Command follows Windows' light or dark mode,
-Compact is always light and Terminal always green on black. High contrast uses
-Windows' own colors, and nothing moves or fades when animations are turned off
-in Windows.
+Each theme has one fixed look; only Command follows Windows' light or dark mode.
+High contrast uses Windows' own colors, and nothing moves or fades when
+animations are turned off in Windows.
 
 These pictures are test renders in EdgeHTML with Windows' clipboard styles and
 sample clips, not screenshots of the live panel.
 
-![Command theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-theme-command.png)
+![Command theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-command.png)
 
-![Compact theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-theme-compact.png)
+![Compact theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-compact.png)
 
-![Terminal theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-theme-terminal.png)
+![Terminal theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-terminal.png)
+
+![OLED theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-oled.png)
+
+![Paper theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-paper.png)
+
+![Neo Brutalism theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-neo.png)
 
 ## Panel size
 
@@ -115,9 +153,22 @@ Equal item limits reserve a fixed count, but taller previews still need more
 space. The usable screen area limits the panel size, and other tabs retain
 their Windows height.
 
-Text previews use Windows' normal three-line card by default. Change the
-minimum to reserve more space or the maximum to show longer previews. These
-limits do not change pasted text or image card size.
+"Minimum text lines" and "Maximum text lines" are 0 by default, which is
+automatic: Windows default shows Windows' normal three-line card, and a theme
+its own rows. Enter a number to reserve more space (minimum) or to show longer
+previews (maximum); every number is used as it is, with a theme too:
+
+- Only a maximum: the minimum is 1.
+- Only a minimum: the maximum is 3, or the minimum if that is more.
+- A minimum above the maximum: the minimum is used for both.
+
+These limits do not change pasted text or image card size.
+
+In version 1.6 and older both settings started at 3. If you kept that, you now
+have automatic; for rows of exactly three lines, enter 3 in both. Other values
+you had set stay in use, though the settings show 0, until you enter a number.
+To change from those old values to automatic, enter any number, save, then set
+both settings back to 0 and save again.
 
 "Scale content with the panel" follows panel width so fitting additional
 rows does not enlarge the content. Panel height (%) is no longer used; set
@@ -254,17 +305,16 @@ using Microsoft's public symbols, so the first start after installing, and the
 first start after a Windows update, may take a moment while Windhawk downloads
 them.
 
-The tab strip lives in a web page hosted in a WebView inside the panel. The
-same hook finds that WebView each time the panel opens and runs a small script
-in the page, which marks the chosen tabs as hidden in the page's own view
-model, re-applying it whenever the page resets them. The same script adds the
-Pinned button, custom preview labels, the clipboard search box, Alt+1-9
-quick-paste badges and the theme's styles. Tweaks therefore show up the next
-time the panel opens after the mod is enabled. While a theme is active the
-panel's native "Emoji and more" title row keeps its place and height, hides
-its own contents and takes the theme's background color, which the page sends.
-The mod draws the theme's own title there, and for Terminal the top of the
-frame.
+The tab strip lives in a web page hosted in a WebView inside the panel. The same
+hook finds that WebView each time the panel opens and runs a small script in the
+page, which marks the chosen tabs as hidden in the page's own view model,
+re-applying it whenever the page resets them. The same script adds the Pinned
+button, custom preview labels, the clipboard search box, Alt+1-9 quick-paste
+badges and the theme's styles. Tweaks therefore show up the next time the panel
+opens after the mod is enabled. While a theme is active the panel's native
+"Emoji and more" title row keeps its place, height and close button, hides its
+other contents and takes the theme's background color, which the page sends. The
+mod draws the theme's own title there, and for Terminal the top of the frame.
 Windows default and disabling the mod bring back its contents.
 
 The pinned view shortcut is registered as a global hotkey from a small
@@ -293,13 +343,17 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
   $name: Clipboard theme
   $description: >-
     Choose a look for Win+V. Windows default keeps the native panel. Command
-    follows Windows' light or dark mode, Compact is always light and Terminal
-    is always green on black.
+    follows Windows' light or dark mode; Compact, Paper and Neo Brutalism are
+    always light, OLED and Terminal always dark. Paper and Neo Brutalism show
+    clips as cards in two columns.
   $options:
   - native: Windows default
   - command: Command
   - compact: Compact
   - terminal: Terminal
+  - oled: OLED
+  - paper: Paper
+  - neo: Neo Brutalism
 - panelPosition: default
   $name: Panel position
   $description: >-
@@ -318,12 +372,21 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 - maximumVisibleItems: 0
   $name: Maximum visible items
   $description: Fit up to this many items before scrolling (1 to 100), subject to screen space. Values below the minimum use the minimum. 0 keeps the Windows panel height.
-- minimumTextLines: 3
+- textLinesMinimum: 0
   $name: Minimum text lines
-  $description: Reserve at least this many lines per text preview (1 to 100). The default 3 matches Windows' normal card. With both text line settings at 3, a theme shows its own one-line rows; any other values hold with a theme too.
-- maximumTextLines: 3
+  $description: >-
+    Reserve at least this many lines per text preview (1 to 100). 0 is
+    automatic: Windows default keeps its three lines and a theme its own rows.
+    If only the maximum has a number, automatic reserves one line. Numbers you
+    set in version 1.6 or older stay in use until you enter a number here or
+    below.
+- textLinesMaximum: 0
   $name: Maximum text lines
-  $description: Limit wrapped text to this many lines (1 to 100). Values below the minimum use the minimum. With both text line settings at 3, a theme shows its own one-line rows.
+  $description: >-
+    Limit wrapped text to this many lines (1 to 100). Values below the minimum
+    use the minimum. 0 is automatic: Windows default keeps its three lines and a
+    theme its own rows. If only the minimum has a number, automatic allows three
+    lines, or the minimum if that is more.
 - scaleContent: false
   $name: Scale content with the panel
   $description: >-
@@ -542,10 +605,42 @@ bool ParseHotkey(std::wstring_view text, UINT* modifiers, UINT* vk) {
 // Themes this release offers. The page script holds each theme's look; a
 // saved value that is not listed here (an older or future preset) keeps the
 // native panel.
-constexpr std::wstring_view kThemes[] = {L"command", L"compact", L"terminal"};
+constexpr std::wstring_view kThemes[] = {L"command", L"compact", L"terminal", L"oled", L"paper", L"neo"};
 
 bool IsTheme(std::wstring_view name) {
     return std::find(std::begin(kThemes), std::end(kThemes), name) != std::end(kThemes);
+}
+
+struct TextLines {
+    int least, most;
+};
+
+// The text line limits; both are 0 for automatic. Versions up to 1.6 had these
+// settings under other names with 3 and 3 as defaults, and Windhawk stores
+// defaults like any value and keeps the settings a mod no longer declares. So an
+// old 3 and 3 says nothing about what the user wants, while any other old pair
+// was chosen and holds until a number is entered in the new settings.
+TextLines LoadTextLines() {
+    constexpr WCHAR kEntered[] = L"TextLinesEntered";
+    int least = Wh_GetIntSetting(L"textLinesMinimum");
+    int most = Wh_GetIntSetting(L"textLinesMaximum");
+    if (least > 0 || most > 0) {
+        if (!Wh_GetIntValue(kEntered, 0)) {
+            Wh_SetIntValue(kEntered, 1);
+        }
+    } else if (!Wh_GetIntValue(kEntered, 0)) {
+        least = Wh_GetIntSetting(L"minimumTextLines");
+        most = Wh_GetIntSetting(L"maximumTextLines");
+        if (least <= 0 || most <= 0 || (least == 3 && most == 3)) {
+            least = most = 0;
+        }
+    }
+    if (least <= 0 && most <= 0) {
+        return {0, 0};
+    }
+    least = std::clamp(least, 1, 100);
+    most = most <= 0 ? std::max(least, 3) : std::clamp(most, least, 100);
+    return {least, most};
 }
 
 void LoadSettings() {
@@ -556,8 +651,7 @@ void LoadSettings() {
     int minItems = std::clamp(Wh_GetIntSetting(L"minimumVisibleItems"), 1, 100);
     int maxItems = Wh_GetIntSetting(L"maximumVisibleItems");
     maxItems = maxItems <= 0 ? 0 : std::clamp(maxItems, minItems, 100);
-    int minLines = std::clamp(Wh_GetIntSetting(L"minimumTextLines"), 1, 100);
-    int maxLines = std::clamp(Wh_GetIntSetting(L"maximumTextLines"), minLines, 100);
+    auto [minLines, maxLines] = LoadTextLines();
     bool keepScale = (widthPercent != 100 || maxItems > 0) &&
                      !Wh_GetIntSetting(L"scaleContent");
     g_panelWidthPercent = widthPercent;
@@ -1095,8 +1189,9 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     delete li.__winvPreviewActionCount;
   }
 
+  // Automatic limits are 0: Windows' three lines, or a theme's own rows.
   var minLines = config.minLines || 3, maxLines = config.maxLines || 3;
-  var customLines = minLines !== 3 || maxLines !== 3;
+  var customLines = config.theme ? !!config.minLines : minLines !== 3 || maxLines !== 3;
   function installPinned(expandedView, delegation) {
     if ((config.quickPaste || config.theme) && delegation && ko.isObservable(delegation.isViewPresentedToUsers)) {
       S.subs.push(delegation.isViewPresentedToUsers.subscribe(function (visible) {
@@ -1230,11 +1325,17 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     // a theme has not drawn yet are drawn here. The scheduled pass still runs
     // and does the rest; the limit keeps a row that can never be drawn, or a
     // pass that fails, from holding up the page.
+    function markTextCard(row) {
+      row.classList.toggle('winv-text-card', customLines && !!row.querySelector('.clipboard-history-items-list-item-text'));
+    }
     function observed() {
       schedule();
       maskLabeledRows();
-      // Windows sets a row's classes again together with its name. The label
-      // editor closes when its field moves, so its row is restored right away.
+      if (theme) theme.settle();
+      // Windows sets a row's classes again together with its name, without the
+      // one that gives it its text lines.
+      if (customLines) each(kItemSelector, null, markTextCard);
+      // The label editor closes when its field moves, so its row is restored right away.
       var edited = S.previewEditor && S.previewEditor.row;
       if (edited && document.documentElement.contains(edited) && !edited.classList.contains('winv-preview-editing')) {
         edited.classList.add('winv-preview-editing');
@@ -2354,7 +2455,9 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         var count = Math.min(rows.length, config.maxItems);
         var anchor = count ? rows[count - 1] : header;
         var bottom = anchor.getBoundingClientRect().bottom, last = bottom, missing = 0, hints = 0, scrolled = 0, below = 0;
-        if (count < config.minItems) bottom += missing = missingHeight(config.minItems - count, count > 0);
+        // Clips stand side by side in a theme's grid.
+        var short = theme ? theme.linesOf(Math.max(config.minItems, count)) - theme.linesOf(count) : config.minItems - count;
+        if (short > 0) bottom += missing = missingHeight(short, count > 0);
         // A theme's key hints cover the bottom of the list.
         if (theme) bottom += hints = theme.reserved();
         // Account for scrolling, space below the viewport and the title row,
@@ -2414,26 +2517,33 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       // hover actions end; radius the corners. thumbs shows images as thumbnails
       // as tall as the row. hints holds the key hints under the list; without
       // them a blank band ends it. kinds replaces some type icons. fade fades the
-      // list and popups in. codes replaces the icons with a three-letter code per kind of
+      // list in. pop moves a clip's menu in and out: its time in ms, where it starts
+      // from in x and y and its opacity there; a theme without it moves nothing,
+      // also when a clip is deleted. codes replaces the icons with a three-letter code per kind of
       // clip. frame draws a square double line around the whole panel, title row
       // included, and is the space it takes, in pixels at any panel scale,
       // because the title row does not scale. title is what that row shows: its
       // style, its text over the clipboard and over Windows' other tabs, and a
       // cursor while search has none. inset is how far its texts, Windows' tabs
-      // and the header's texts stand from the list's sides. A theme that is not
-      // listed keeps the native panel.
+      // and the header's texts stand from the list's sides. pad is the space at
+      // both ends of a row, 10 unless given. imageRow is the height of an image
+      // row that is higher than the others. grid lays the clips out as cards in
+      // two columns: row is then the height of a card, image that of a card with
+      // an image, gap the space between cards and edge a card's border. hover and
+      // press are the accent's shades on Windows' own controls in a theme with
+      // light colors only. A theme that is not listed keeps the native panel.
       var presets = {
         command: {
           light: {bg:'#f4f5fb',card:'#ffffff',ink:'#1b1e2b',muted:'#5d6380',line:'#dfe2ee',sel:'#e5e8f8',accent:'#4f5bd5',onAccent:'#ffffff'},
           dark: {bg:'#151926',card:'#1d2233',ink:'#eceef8',muted:'#9aa1bd',line:'#262b3b',sel:'#2a3047',accent:'#a5b4fc',onAccent:'#111111'},
-          row: 48, font: 14, mark: 24, gap: 10, margin: 16, inset: 26, end: 58, act: 54, radius: 6, menuRow: 34, thumbs: true, fade: true,
+          row: 48, font: 14, mark: 24, gap: 10, margin: 16, inset: 26, end: 58, act: 54, radius: 6, menuRow: 34, thumbs: true, fade: true, pop: [140, 0, -4, 0],
           title: { style:'caps', text:'Clipboard', other:'Emoji and more' },
           hints: '<span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Paste</span><span><kbd>Esc</kbd> Close</span>'
         },
         // The concept is a light panel, so Compact is light in Windows' dark mode too.
         compact: {
-          light: {bg:'#e6effc',card:'#f1f6fe',ink:'#0c0f14',muted:'#4f5969',line:'#cad4e5',sel:'#c4dcfb',accent:'#0060e8',onAccent:'#ffffff'},
-          row: 26, font: 13, mark: 24, gap: 12, margin: 8, inset: 22, end: 52, act: 48, radius: 6, menuRow: 28,
+          light: {bg:'#e6effc',card:'#f1f6fe',ink:'#0c0f14',muted:'#4f5969',line:'#cad4e5',sel:'#c4dcfb',accent:'#0060e8',onAccent:'#ffffff',hover:'#0056d0',press:'#004bb5'},
+          row: 26, font: 13, mark: 24, gap: 12, margin: 8, inset: 22, end: 52, act: 48, radius: 6, menuRow: 28, pop: [90, 0, -2, 0],
           kinds: { cmd:'>_', hex:0xEF3C, note:0xE90A, txt:0xF000, file:0xF000 },
           placeholder: 'Search clipboard',
           title: { style:'plain', text:'Clipboard', other:'Emoji and more' }
@@ -2446,13 +2556,58 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           hints: '<span>Enter Paste</span><span>Esc Close</span>',
           placeholder: 'Search clipboard\u2588',
           title: { style:'frame', text:'C:\\> clipboard', other:'C:\\>', cursor:true }
+        },
+        // White on true black in both Windows modes. No rules: the selected row
+        // is a solid white block.
+        oled: {
+          dark: {bg:'#000000',card:'#000000',ink:'#ffffff',muted:'#a3a3a3',line:'#4a4a4a',sel:'#ffffff',accent:'#ffffff',onAccent:'#000000'},
+          row: 42, imageRow: 56, font: 15, mark: 24, gap: 16, margin: 8, inset: 26, end: 66, act: 62, pad: 18, radius: 12, menuRow: 36, thumbs: true, pop: [110, 0, 0, 0],
+          kinds: { cmd:0xE756, note:0xE70B, txt:0xE8A4, pin:0xE718 },
+          placeholder: 'Search clipboard',
+          title: { style:'plain', text:'Clipboard', other:'Emoji and more' }
+        },
+        // Cards on warm paper, light in both Windows modes, as the concept is.
+        paper: {
+          light: {bg:'#f8f0e7',card:'#fffdf9',ink:'#2b2118',muted:'#6b5a4b',line:'#dfd1c1',sel:'#f1e2d2',accent:'#c4501b',onAccent:'#ffffff',hover:'#ad4415',press:'#963a10'},
+          row: 74, font: 14, mark: 22, gap: 10, margin: 12, inset: 22, end: 12, act: 5, radius: 8, menuRow: 34, thumbs: true, pop: [150, 0, 6, 0],
+          grid: { gap: 8, image: 92, edge: 0, beside: [50, 31, 18] },
+          kinds: { cmd:'1', note:0xE70B, pin:0xE718 },
+          placeholder: 'Search clipboard',
+          title: { style:'plain', text:'Clipboard', other:'Emoji and more' }
+        },
+        // Flat colors, thick black borders and hard shadows, light in both modes.
+        neo: {
+          light: {bg:'#fdf6ea',card:'#ffffff',ink:'#111111',muted:'#4a4a4a',line:'#111111',sel:'#ffe600',accent:'#111111',onAccent:'#ffffff',hover:'#333333',press:'#000000'},
+          row: 76, font: 14, mark: 22, gap: 8, margin: 14, inset: 22, end: 8, act: 6, radius: 0, menuRow: 34, thumbs: true, pop: [90, -4, -4, 1],
+          grid: { gap: 11, image: 106, edge: 2, beside: [58, 35, 15] },
+          kinds: { cmd:'>_', note:0xE70B, pin:0xE718 },
+          placeholder: 'Search clipboard',
+          title: { style:'caps', text:'Clipboard', other:'Emoji and more' }
         }
       };
       var preset = presets[name];
       if (!preset) return null;
+      var grid = preset.grid, pad = preset.pad || 10, columns = 1;
       // Segoe Fluent Icons code points for each kind of clip.
       var kinds = preset.codes || Object.assign({ img:0xE91B, url:0xE71B, pin:0xE8EC, cmd:'</>', hex:0xE790, mail:0xE715, file:0xE7C3, note:0xE8E4, txt:0xE8E4 }, preset.kinds);
-      var commandPattern = /^(\$|>|#!|git|npm|npx|pnpm|yarn|node|python3?|py|pip|cargo|go|dotnet|docker|kubectl|ssh|scp|sudo|cd|ls|dir|cat|grep|curl|wget|winget|choco|scoop|pwsh|powershell|cmd|echo|rm|del|mv|cp|mkdir|make|cmake|code|start|set|export)(\s|$)/i;
+      // Commands and links read like ordinary text, so a clip needs more than a
+      // first word that names a tool: a prompt, a name that is no word, one of
+      // the tool's own subcommands, or something that looks like an argument.
+      var isCommand = (function () {
+        var plain = /^(sudo|npx|pwsh|kubectl|winget|choco|ssh|scp|grep|mkdir|rmdir|chmod|chown|ls|cp|mv|rm|cls|ipconfig|apt|apt-get|brew|pip3?|python3|pnpm|cmake|wget)(\s|$)/;
+        var tools = /^(git|npm|yarn|cargo|go|dotnet|docker|scoop|make|gh|node|python|py|deno|bun)\s+(add|apply|bisect|blame|branch|build|checkout|cherry-pick|clean|clone|commit|compose|config|diff|exec|fetch|fmt|images|init|install|log|logs|merge|mod|pr|publish|ps|pull|push|rebase|remote|remove|repo|reset|restore|revert|run|show|stash|stats|status|switch|tag|test|uninstall|update|upgrade|vet)(\s|$)/;
+        var words = /^(git|npm|yarn|cargo|go|dotnet|docker|scoop|make|gh|node|python|py|deno|bun|cd|dir|cat|curl|powershell|cmd|echo|del|code|start|set|export|type|touch)\s+(.+)$/;
+        // An option, a path, a file name, an assignment, a pipe or a variable.
+        var argument = /(^|\s)(--?[a-z?]|\/[a-z?](\s|$)|\.{1,2}([\/\\]|$)|~|["'$%&|<>])|[\w.-][\/\\][\w.-]|[a-z]:\\|\w\.[a-z]\w{0,4}(\s|$)|^\w+=\S/i;
+        return function (text) {
+          if (/^(\$|>|PS [^\n>]*>)\s+[a-z.\/~]\S*/i.test(text) || /^#!\//.test(text)) return true;
+          var line = text.split('\n')[0], call = words.exec(line);
+          return plain.test(line) || tools.test(line) || !!call && argument.test(call[2]) || /^cd \S+$/.test(text);
+        };
+      })();
+      // Without a scheme or www. only a well-known ending makes a link, so file
+      // names such as notes.txt stay text.
+      var linkPattern = /^((https?:\/\/|www\.)\S+|([a-z0-9-]+\.)+(com|org|net|edu|gov|io|dev|app|ai|co|me|info|biz|cloud|site|online|tech|store|shop|blog|xyz|gg|tv|to|vn|uk|de|fr|jp|cn|eu|us|ca|au|nl|ch|se|no|es|it|in|br|kr)(:\d+)?([\/?#]\S*)?)$/i;
       var iconFont = '"Segoe Fluent Icons","Segoe MDL2 Assets",sans-serif';
       var header, listNode, rows = [];
       var style = document.createElement('style'), more = document.createElement('button');
@@ -2546,8 +2701,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           'foreground-secondary-rest-color': c.muted, 'foreground-secondary-hover-color': c.ink,
           'foreground-secondary-pressed-color': c.muted, 'foreground-secondary-disabled-color': translucent(c.ink, .4),
           'caption-foreground-color': c.muted, 'collapsed-view-foreground-rest-color': c.ink,
-          'system-accent-color': c.accent, 'system-accent-secondary-color': '#004bb5', 'text-on-accent-color': c.onAccent,
-          'fill-accent-hover': '#0056d0', 'fill-accent-pressed': '#004bb5',
+          'system-accent-color': c.accent, 'system-accent-secondary-color': c.press, 'text-on-accent-color': c.onAccent,
+          'fill-accent-hover': c.hover, 'fill-accent-pressed': c.press,
           'default-button-rest': c.card, 'default-button-hover': '#ffffff', 'default-button-pressed': c.sel,
           'transparent-button-hover': hover, 'transparent-button-pressed': pressed,
           'input-button-hover': hover, 'input-button-pressed': pressed,
@@ -2581,6 +2736,58 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       // the clips, their scroll position and their shortcut numbers stay put.
       // The actions stay Windows' own; the menu only adds Pin or Unpin.
       var kMenu = '.clipboard-history-items-list-item-actions-secondary-view';
+      // The classes Windows animates rows with.
+      var kSlide = '.clipboard-history-items-list-item-slide-', kRemoved = '.clipboard-history-items-list-item-remove-item-target-item',
+        kSubsequent = '.clipboard-history-items-list-item-remove-item-move-up-subsequent-item',
+        kCleared = '.clipboard-history-items-list-item-clear-all-items', kShifted = kCleared + '-shift-not-cleared';
+      // Where the clips that stay will stand once these are gone, for the animation
+      // of a deletion. Measured with them out of the flow, before the next frame.
+      var leaving = [];
+      function planMoves(gone) {
+        if (!listNode || listNode.querySelector(kRemoved + ',' + kCleared)) return;
+        var scrolled = [], stay = rows.filter(function (row) { return gone.indexOf(row) < 0; });
+        for (var n = listNode.parentNode; n && n.nodeType === 1; n = n.parentNode) if (n.scrollTop) scrolled.push([n, n.scrollTop]);
+        function places() {
+          var from = listNode.getBoundingClientRect();
+          return stay.map(function (row) { var r = row.getBoundingClientRect(); return [r.left - from.left, r.top - from.top]; });
+        }
+        var before = places();
+        gone.forEach(function (row) { row.style.setProperty('position', 'absolute', 'important'); });
+        if (grid) widen(stay);
+        var after = places();
+        gone.forEach(function (row) { row.style.removeProperty('position'); });
+        if (grid) widen(rows);
+        scrolled.forEach(function (one) { one[0].scrollTop = one[1]; });
+        stay.forEach(function (row, i) {
+          row.style.setProperty('--winv-move-x', after[i][0] - before[i][0] + 'px');
+          row.style.setProperty('--winv-move-y', after[i][1] - before[i][1] + 'px');
+        });
+      }
+      // Windows takes its classes off the rows half a second after a clip is gone.
+      // The next deletion can start before that: its rows would then have the old
+      // classes, which start no animation, and lose them in the middle of the new
+      // one. Windows waits two seconds for an animation that never ends. So the rows
+      // move by marks of their own, set as a deletion starts and gone with the clip.
+      function startMoves() {
+        if (disposed || !listNode) return;
+        function mark(way, selector) {
+          each(selector, listNode, function (row) {
+            attr(row, 'data-winv-moving', way);
+            if ((way === 'away' || way === 'clear') && leaving.indexOf(row) < 0) leaving.push(row);
+          });
+        }
+        var starts = false;
+        each(kRemoved, listNode, function (row) { starts = starts || leaving.indexOf(row) < 0; });
+        if (starts) { mark('up', kSubsequent); mark('away', kRemoved); }
+        // The pinned clips move after the others have left.
+        if (listNode.querySelector(kCleared)) { mark('clear', kCleared); mark('shift', kShifted); }
+      }
+      function settleMoves() {
+        if (!leaving.some(function (row) { return !document.documentElement.contains(row); })) return;
+        leaving = [];
+        if (listNode) each('[data-winv-moving]', listNode, function (row) { attr(row, 'data-winv-moving', null); });
+      }
+      var moveWatch = new MutationObserver(startMoves);
       function moreAction(row) {
         var found = null, pin = pinAction(row);
         if (row) each('.clipboard-history-items-list-item-actions-primary-view>li', row, function (li) {
@@ -2669,6 +2876,10 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       function press(e) { pressed = e.type === 'mousedown'; }
       // Keyboard focus inside a scrolling popup is kept in view.
       function revealFocus(e) {
+        rows.forEach(function (row) {
+          var bar = row.querySelector('.clipboard-history-items-list-item-actions-primary-view');
+          attr(row, 'data-winv-held', bar && bar.contains(e.target) ? '' : null);
+        });
         if (rows.indexOf(e.target) >= 0) {
           var row = e.target;
           revealRow(row);
@@ -2763,6 +2974,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           // scroll, a wheel) keep the position the user scrolled to.
           var focused = document.activeElement;
           if (fresh && focused && focused !== menu && menu.contains(focused)) revealFocus({ target: focused });
+          var planned = rows.length + ' ' + listNode.clientWidth;
+          if (menu.__winvPlanned !== planned && !row.matches(kSlide + 'out-secondary-view')) { menu.__winvPlanned = planned; planMoves([row]); }
         });
       }
       // Arrow keys move through the open menu, Escape closes it, and Tab
@@ -2915,13 +3128,13 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         var hex = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(text);
         if (hex) {
           var h = hex[1].length === 3 ? hex[1].replace(/(.)/g, '$1$1') : hex[1];
-          return { kind:'hex', swatch: preset.kinds ? iconColor('#' + h, colors()) : '#' + h };
+          return { kind:'hex', swatch: preset.kinds && !grid ? iconColor('#' + h, colors()) : '#' + h };
         }
-        if (/^(https?:\/\/|www\.)\S+$/i.test(text) || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text)) return { kind:'url' };
+        if (linkPattern.test(text)) return { kind:'url' };
         if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(text)) return { kind:'mail' };
-        if (commandPattern.test(text)) return { kind:'cmd' };
+        if (isCommand(text)) return { kind:'cmd', word: /^\S+/.exec(text)[0].length };
         // A short single line reads as a note; longer text stays plain.
-        return { kind: text.length <= 40 && text.indexOf('\n') < 0 ? 'note' : 'txt' };
+        return { kind: text.length <= 40 && text.indexOf('\n') < 0 ? 'note' : 'txt', solid: !/\s/.test(text) };
       }
       function decorate(row) {
         var info = classify(row), data = ko.dataFor(row);
@@ -2937,14 +3150,56 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         } else if (row.style.getPropertyValue('--winv-swatch')) {
           row.style.removeProperty('--winv-swatch');
         }
+        if (grid) {
+          // A card filled with the clip's color takes the text that shows on it.
+          attr(row, 'data-winv-tone', info.swatch && luminance(info.swatch) < .18 ? 'dark' : null);
+          // A path has no space to wrap at, and would break in the middle of a word.
+          attr(row, 'data-winv-solid', info.solid ? '' : null);
+          if (info.word) row.style.setProperty('--winv-word', info.word + 'ch');
+          else row.style.removeProperty('--winv-word');
+        }
         var glyph = kinds[preset.codes && pinned ? 'pin' : info.kind];
         attr(content, 'data-winv-glyph', typeof glyph === 'string' ? glyph : String.fromCharCode(glyph));
         attr(content, 'data-winv-caption', info.caption || null);
       }
       // One clip unit in pixels: the panel scale times the clip size.
       function unitOf(row) {
-        return row.classList.contains('winv-text-card') ? (parseFloat(getComputedStyle(row).minHeight) || 0) / (preset.row + 20 * (minLines - 1)) :
-          row.getBoundingClientRect().height / preset.row;
+        var image = row.getAttribute('data-winv-row') === 'img', least = parseFloat(getComputedStyle(row).minHeight) || 0;
+        if (row.classList.contains('winv-text-card')) return least / (preset.row + 20 * (minLines - 1));
+        // Cards in one line of a grid are as high as the highest of them.
+        if (grid) return least / (image ? grid.image : preset.row);
+        return row.getBoundingClientRect().height / (image && preset.imageRow || preset.row);
+      }
+      // Cards stand in two columns, or in one in a panel too narrow for the text
+      // of two; the clip size does not change that. A maximum of an odd number of
+      // clips would show one more beside the last, so that clip takes the whole
+      // width. Cards with little room drop the icon beside their text and the
+      // word on their Alt label.
+      function widen(shown) {
+        shown.forEach(function (row, i) { attr(row, 'data-winv-wide', columns === 2 && config.maxItems % 2 && i === config.maxItems - 1 ? '' : null); });
+      }
+      function fitGrid() {
+        var shown = rows.filter(function (row) { return row.offsetHeight; })[0];
+        if (!shown) return;
+        var unit = unitOf(shown) || 1, panel = unit * 100 / (config.itemScale || 100), width = listNode.clientWidth;
+        columns = width / panel >= 300 ? 2 : 1;
+        attr(listNode, 'data-winv-columns', String(columns));
+        attr(listNode, 'data-winv-narrow', (width - (columns - 1) * grid.gap * panel) / columns / unit < 112 ? '' : null);
+        widen(rows);
+        rows.forEach(function (row) {
+          // The end of a cut command is drawn in the text's own color only.
+          var text = row.getAttribute('data-winv-row') === 'cmd' && row.querySelector('.clipboard-history-items-list-item-text');
+          attr(row, 'data-winv-cut', text && text.scrollWidth > text.clientWidth ? '' : null);
+        });
+      }
+      // How many rows or lines of cards the first clips take.
+      function linesOf(clips) { return Math.ceil(clips / columns); }
+      // The last clip beside this one.
+      function lineEnd(i) {
+        if (!grid) return i;
+        var top = rows[i].getBoundingClientRect().top + 1;
+        while (i + 1 < rows.length && rows[i + 1].getBoundingClientRect().top < top) i++;
+        return i;
       }
       // The text of a clip keeps at least four times its font size, about
       // eight characters, and a hovered or focused clip keeps twice its font
@@ -2962,6 +3217,9 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         var n = bar ? bar.querySelectorAll('.clipboard-history-items-list-item-action').length : 0;
         var current = +(listNode.getAttribute('data-winv-fit') || 0);
         var glyphs = bar ? bar.getBoundingClientRect().width / k - n * (current >= 2 ? 8 : 14) : 0;
+        // What a line of text leaves free for them.
+        if (bar) listNode.style.setProperty('--winv-actions', Math.ceil(glyphs + n * 14 + 4) + 'px');
+        var room = 99;
         for (var level = 0; level < 3; level++) {
           var fits = true;
           rows.forEach(function (row) {
@@ -2969,36 +3227,42 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             var index = row.hasAttribute('data-winv-index');
             // Codes keep their letters at every step but the last; a picture
             // beside one shows at the first step only.
-            var lead = preset.codes ? (level >= 2 ? 28 : 10 + preset.mark + preset.gap) +
+            var lead = preset.codes ? (level >= 2 ? 28 : pad + preset.mark + preset.gap) +
               (level === 0 && img && !row.hasAttribute('data-winv-named') ? 56 : 0) :
-              (level >= 2 ? 4 : 10) + (img && preset.thumbs ? (level >= 2 ? rh - 4 : rh * 1.25 + 10) : (level >= 2 ? 20 : preset.mark + preset.gap));
+              (level >= 2 ? 4 : pad) + (img && preset.thumbs ? (level >= 2 ? rh - 4 : (preset.imageRow || rh) * 1.25 + 10) : (level >= 2 ? 20 : preset.mark + preset.gap));
             if (level >= 3) lead = 4;
             // Image and file rows show their caption where the pin mark goes.
             var caption = img || row.getAttribute('data-winv-row') === 'file';
-            var end = (index ? [preset.end, 22, 14][level] : level >= 2 ? 4 : 10) + (!caption && !preset.codes && row.hasAttribute('data-winv-pinned') ? (level >= 2 ? 22 : 30) : 0);
+            var end = (index ? [preset.end, 22, 14][level] : level >= 2 ? 4 : pad) + (!caption && !preset.codes && row.hasAttribute('data-winv-pinned') ? (level >= 2 ? 22 : 30) : 0);
             var actions = (index ? [preset.act, 20, 13][level] : level >= 2 ? 2 : 6) + glyphs + n * (level >= 2 ? 8 : 14);
             if (w - lead - end < 4 * preset.font || w - lead - actions < 2 * preset.font) fits = false;
+            if (!level && !caption) room = Math.min(room, (w - lead - actions) / preset.font);
           });
           if (fits) break;
         }
+        // Several lines of text end before the actions if that leaves them about
+        // sixteen characters.
+        attr(listNode, 'data-winv-roomy', customLines && maxLines > 1 && room >= 8 ? '' : null);
         return level ? String(level) : null;
       }
       function undecorate(row) {
-        attr(row, 'data-winv-row', null); attr(row, 'data-winv-pinned', null); attr(row, 'data-winv-named', null);
+        attr(row, 'data-winv-held', null); attr(row, 'data-winv-row', null); attr(row, 'data-winv-pinned', null); attr(row, 'data-winv-named', null);
         each(kMenu, row, unplace);
         flag(row, 'winv-theme-acting', false);
-        row.style.removeProperty('--winv-swatch');
+        ['data-winv-moving','data-winv-tone','data-winv-wide','data-winv-solid','data-winv-cut'].forEach(function (n) { attr(row, n, null); });
+        ['--winv-swatch','--winv-word','--winv-move-x','--winv-move-y'].forEach(function (n) { row.style.removeProperty(n); });
         var content = row.querySelector('.clipboard-history-items-list-item-content');
         ['data-winv-glyph','data-winv-caption'].forEach(function (n) { attr(content, n, null); });
       }
 
       function paint() {
         contrast = highContrast();
-        var c = colors(), light = c === preset.light, only = light && !preset.dark, fade = preset.fade && config.animations;
+        var c = colors(), light = c === preset.light, only = light && !preset.dark, fade = preset.fade && config.animations, popIn = config.animations && preset.pop;
         var on = 'body.winv-theme-on';
         var list = '.winv-theme-list';
         var normal = list + ' .clipboard-history-items-list-item';
         var rowSel = function (suffix) { return normal + (suffix || ''); };
+        var moving = function (way) { return rowSel('[data-winv-moving="' + way + '"]'); };
         var fitAt = function (from, suffix) {
           return [1,2,3].filter(function (l) { return l >= from; }).map(function (l) {
             return list + '[data-winv-fit="' + l + '"] .clipboard-history-items-list-item' + suffix;
@@ -3013,10 +3277,14 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         var chip = normal + '[data-winv-index]:after', tall = normal + '.winv-text-card';
         var scale = ' * var(--expanded-view-scale-ratio,1) * var(--debug-text-scale-factor,1))';
         var u = function (n) { return 'calc(' + n + 'px' + scale; };
+        // A length plus the room of a row's actions (see fitLevel).
+        var past = function (n) { return 'calc((' + n + 'px + var(--winv-actions,64px))' + scale; };
         var r = u(preset.radius);
         // From the panel's edge, inside the theme's frame.
         var side = function (n) { return preset.frame ? 'calc(' + preset.frame + 'px + ' + n + 'px' + scale : u(n); };
         var rowHeight = preset.row;
+        var popFrom = popIn && 'opacity:' + popIn[3] + ';transform:translate(' + u(popIn[1]) + ',' + u(popIn[2]) + ')';
+        var moveTo = 'transform:translate(var(--winv-move-x,0px),var(--winv-move-y,0px))';
         var pop = on + ' ' + list + ' .clipboard-history-items-list-item ' + kMenu;
         var popHover = translucent(c.accent, light ? .18 : .28);
         var danger = light ? '#c42b1c' : '#ff99a4';
@@ -3091,21 +3359,46 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           normal + '{box-sizing:border-box;position:relative;background:transparent!important;color:' + c.ink + '!important;border-radius:' + r +
             '!important;margin:0!important;height:' + u(rowHeight) + '!important;min-height:0!important;width:auto!important;min-width:0;box-shadow:none!important;overflow:hidden;outline:none}',
           normal + ':before{display:none!important}',
-          content + '{display:flex!important;flex-direction:row;align-items:center;min-width:0;box-sizing:border-box;height:100%;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:inherit!important;padding:0 ' + u(10) + '!important;color:inherit}',
+          content + '{display:flex!important;flex-direction:row;align-items:center;min-width:0;box-sizing:border-box;height:100%;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:inherit!important;padding:0 ' + u(pad) + '!important;color:inherit}',
           content + ':before{content:attr(data-winv-glyph);flex:0 0 auto;width:' + u(preset.mark) + ';margin-right:' + u(preset.gap) + ';text-align:center;font:' + u(16) + '/1 ' + iconFont + ';color:' + c.muted + '}',
           normal + '[data-winv-row="hex"] .clipboard-history-items-list-item-content:before{content:"";height:' + u(20) + ';width:' + u(20) + ';margin-left:' + u(2) + ';margin-right:' + u(12) + ';border-radius:' + u(5) + ';background:var(--winv-swatch)}',
           normal + '[data-winv-row="img"] .clipboard-history-items-list-item-content:before{display:none}',
           text + '{display:block!important;flex:0 1 auto;order:1;min-width:0;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;word-break:normal!important;color:inherit!important;' +
             'font-size:' + u(preset.font) + ';line-height:' + u(20) + ';-webkit-line-clamp:none;align-self:center!important}',
-          // Windows' own limits of 3 and 3 lines describe its card, so a theme then
-          // keeps its one-line row. Any other limits hold as they do there: a row
-          // reserves the minimum and its text wraps up to the maximum, with the
-          // same space around it. The marks stay centered on the row. A label is
-          // one line in the same row.
+          // With automatic limits a theme keeps its one-line row. Any numbers hold
+          // as they do in Windows' list: a row reserves the minimum and its text or
+          // label wraps up to the maximum, with the same space around it. The marks
+          // stay centered on the row.
           customLines ? tall + '{height:auto!important;min-height:' + u(rowHeight + 20 * (minLines - 1)) + '!important}' +
             tall + ' .clipboard-history-items-list-item-content{height:auto!important}' +
-            tall + ':not([data-winv-labeled]) .clipboard-history-items-list-item-text{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:' + maxLines +
+            tall + ':not([data-winv-labeled]) .clipboard-history-items-list-item-text,' + tall + ' .winv-preview-label{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:' + maxLines +
             '!important;max-height:' + u(20 * maxLines) + '!important;margin:' + u((rowHeight - 20) / 2) + ' 0!important;white-space:pre-wrap!important;word-wrap:break-word;overflow-wrap:break-word}' : '',
+          // Several lines end before the actions, which would hide the end of each
+          // one. A narrow row (see fitLevel) needs that room for the text.
+          customLines && maxLines > 1 && !grid ? ['', '[data-winv-index]', '[data-winv-pinned]', '[data-winv-index][data-winv-pinned]'].map(function (state, i) {
+            return ['.clipboard-history-items-list-item-text', '.winv-preview-label'].map(function (part, label) {
+              // The pin after a pinned clip's text takes 30, unless the theme draws
+              // none there: a label may have it as its icon.
+              var pin = i > 1 && !preset.codes && !(label && preset.kinds && preset.kinds.pin);
+              return list + '[data-winv-roomy] .clipboard-history-items-list-item.winv-text-card' + state + ':not(.winv-preview-editing) .clipboard-history-items-list-item-content ' + part +
+                '{margin-right:' + past((i % 2 ? preset.act - preset.end : 6 - pad) - (pin ? 30 : 0)) + '!important}';
+            }).join('');
+          }).join('') : '',
+          // A line of text on the selected row ends with an ellipsis before the
+          // actions. It starts where it did, and the pin after it takes no room, so
+          // only its end changes. The narrowest rows (see fitLevel) keep theirs.
+          grid ? '' : (function () {
+            function lit(prefix, index, part) {
+              return [':hover', ':focus', '[data-winv-held]'].map(function (state) {
+                return 'body:not([dir=rtl]) ' + list + prefix + ' .clipboard-history-items-list-item' + index + state + ':not(.winv-preview-editing)' + (customLines && maxLines > 1 ? ':not(.winv-text-card)' : '') + part;
+              }).join(',');
+            }
+            var box = ' .clipboard-history-items-list-item-content', wide = ':not([data-winv-fit])', tight = '[data-winv-fit="1"]';
+            return lit(wide, '', box) + ',' + lit(tight, '', box) + '{padding-right:' + past(6) + '!important}' +
+              lit(wide, '[data-winv-index]', box) + '{padding-right:' + past(preset.act) + '!important}' +
+              lit(tight, '[data-winv-index]', box) + '{padding-right:' + past(20) + '!important}' +
+              lit('', '[data-winv-pinned]:not([data-winv-row="img"]):not([data-winv-row="file"])', box + ':after') + '{margin-right:' + u(-22) + '}';
+          })(),
           normal + ' .winv-preview-label:before{display:none}',
           // A label masks the original text.
           list + ' [data-winv-labeled] .clipboard-history-items-list-item-text{display:none!important}',
@@ -3119,18 +3412,18 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           normal + '[data-winv-row="img"] .clipboard-history-items-list-item-content:after,' + normal + '[data-winv-row="file"] .clipboard-history-items-list-item-content:after{content:attr(data-winv-caption);order:1;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:' + u(preset.font) + '}',
           normal + '[data-winv-row="file"] .clipboard-history-items-list-item-no-preview{display:none!important}',
           actions + '{order:3;flex:0 0 auto!important;flex-direction:row!important;align-items:center;justify-content:flex-end;color:inherit}',
-          action + '{opacity:0;color:inherit!important;margin:0 ' + u(1) + '!important;padding:' + u(4) + ' ' + u(6) + '!important;transition:opacity 80ms}',
+          action + '{opacity:0;color:inherit!important;margin:0 ' + u(1) + '!important;padding:' + u(4) + ' ' + u(6) + '!important' + (popIn ? ';transition:opacity 80ms' : '') + '}',
           normal + ':hover .clipboard-history-items-list-item-action,' + normal + ':focus .clipboard-history-items-list-item-action,' + action + ':focus{opacity:1}',
           // The actions float over the row end, so text keeps the full width.
           rowSel(' .clipboard-history-items-list-item-actions-primary-view') + '{position:absolute;top:0;bottom:0;right:' + u(6) + ';z-index:22;border-radius:' + r + '}',
           rowSel('[data-winv-index] .clipboard-history-items-list-item-actions-primary-view') + '{right:' + u(preset.act) + '}',
           rowSel(':hover .clipboard-history-items-list-item-actions-primary-view') + ',' + rowSel(':focus .clipboard-history-items-list-item-actions-primary-view') + '{background:' + c.sel + '}',
           action + ':hover{background:' + translucent(c.ink, .12) + '!important;border-color:transparent!important}',
-          normal + '[data-winv-index] .clipboard-history-items-list-item-content{padding-left:' + u(10) + '!important;padding-right:' + u(preset.end) + '!important}',
+          normal + '[data-winv-index] .clipboard-history-items-list-item-content{padding-left:' + u(pad) + '!important;padding-right:' + u(preset.end) + '!important}',
           // The base badge rule skips rows whose label is being edited; themes keep the badge in place.
-          chip + '{content:"Alt " attr(data-winv-index)!important;position:absolute!important;box-sizing:border-box;white-space:nowrap;pointer-events:none;font-family:inherit;left:auto!important;right:' + u(10) + '!important;top:50%!important;transform:translateY(-50%);height:auto!important;min-width:0!important;padding:0!important;line-height:' + u(20) +
+          chip + '{content:"Alt " attr(data-winv-index)!important;position:absolute!important;box-sizing:border-box;white-space:nowrap;pointer-events:none;font-family:inherit;left:auto!important;right:' + u(pad) + '!important;top:50%!important;transform:translateY(-50%);height:auto!important;min-width:0!important;padding:0!important;line-height:' + u(20) +
             '!important;font-size:' + u(13) + '!important;font-weight:400!important;background:transparent!important;color:' + c.muted + '!important;border:0!important;border-radius:' + u(5) + '!important;z-index:21}',
-          'body[dir=rtl] ' + chip + '{right:auto!important;left:' + u(10) + '!important}',
+          'body[dir=rtl] ' + chip + '{right:auto!important;left:' + u(pad) + '!important}',
           // Narrow rows (see fitLevel) give their decoration back to the text:
           // 1 shortens the Alt chip to its digit, 2 tightens padding, the type
           // icon and the thumbnail, 3 drops the icon and thumbnail.
@@ -3176,7 +3469,33 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           pop + '{position:fixed!important;z-index:45;display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;justify-content:flex-start!important;' +
             'flex:none!important;box-sizing:border-box;min-width:' + u(184) + ';max-width:calc(100vw - 8px)!important;height:auto;margin:0!important;padding:' + u(4) + '!important;overflow-x:hidden!important;overflow-y:auto!important;' +
             editorVars + 'background:' + c.card + '!important;color:' + c.ink + '!important;border:1px solid ' + c.line + ';border-radius:' + u(6) + ';box-shadow:0 ' + u(8) + ' ' + u(24) + ' rgba(0,0,0,.28);' +
-            'font-family:inherit;animation:' + (fade ? 'winv-pop 140ms ease-out both' : 'none') + '!important}',
+            'font-family:inherit;animation:' + (popIn ? 'winv-pop ' + popIn[0] + 'ms ease-out both' : 'none') + '!important}',
+          on + ' ' + rowSel(kSlide + 'out-secondary-view>' + kMenu) + '[data-winv-place]{pointer-events:none;animation:' + (popIn ? 'winv-pop-out 70ms linear both' : 'none') + '!important}',
+          '.animations-disabled ' + pop + '{animation:none!important}',
+          // Windows slides the whole row aside for its menu, and waits for the end
+          // of that animation before it moves the focus or takes the menu away.
+          // Beside a popup nothing slides: the animation stays, without a movement
+          // and as short as the popup's own.
+          rowSel(kSlide + 'in-secondary-view>*') + '{animation:clipboardHistorySecondaryViewHorizontallySlideIn 1ms linear!important}',
+          rowSel(kSlide + 'out-secondary-view>*') + '{animation:clipboardHistorySecondaryViewHorizontallySlideOut ' + (popIn ? 70 : 1) + 'ms linear!important}',
+          ['In','Out'].map(function (way) { return '@keyframes clipboardHistorySecondaryViewHorizontallySlide' + way + '{from{opacity:1}to{opacity:1}}'; }).join(''),
+          // Windows moves the clips under a deleted one up by the height of its own
+          // card. A theme's clips go where they will stand (see planMoves), in a
+          // grid all at once, because their ways cross.
+          '@keyframes clipboardHistoryRemoveItemMoveUpSubsequentItems{to{' + moveTo + '}}@keyframes clipboardHistoryClearAllItemsShiftNotClearedVertically{to{' + moveTo + '}}',
+          // They move by the marks of startMoves, whose names and times are Windows'.
+          rowSel(kSubsequent + ':not([data-winv-moving])') + ',' + rowSel(kShifted + ':not([data-winv-moving])') + '{animation-name:none!important}',
+          moving('away') + '{animation-name:clipboardHistoryRemoveItemTargetItemShrink,clipboardHistoryRemoveItemTargetItemFadeOut!important;animation-duration:.333s!important;animation-fill-mode:forwards!important}',
+          moving('up') + '{animation-name:clipboardHistoryRemoveItemMoveUpSubsequentItems!important;animation-duration:.333s!important;animation-timing-function:cubic-bezier(.17,.17,0,1)!important;animation-fill-mode:forwards!important}',
+          moving('clear') + '{animation-name:clipboardHistoryClearAllItemsHorizontally!important;animation-duration:.167s!important;animation-timing-function:cubic-bezier(1,0,.83,.83)!important;animation-fill-mode:forwards!important}',
+          moving('shift') + '{animation-name:clipboardHistoryClearAllItemsShiftNotClearedVertically!important;animation-duration:.267s!important;animation-timing-function:cubic-bezier(0,0,0,1)!important;animation-fill-mode:forwards!important}',
+          grid || !preset.pop ? '@keyframes clipboardHistoryClearAllItemsHorizontally{to{opacity:0}}' +
+            [moving('up'), moving('shift'), moving('clear')].join(',') + '{animation-delay:0s!important}' : '',
+          preset.pop ? '' : [moving('up'), moving('shift'), moving('away'), moving('clear')].join(',') + '{animation-duration:1ms!important}',
+          // Windows also waits for the animation of clips that search or Pinned
+          // hide, which would hold a deletion up for two seconds.
+          rowSel('[data-winv-hidden][data-winv-moving]') + ',' + rowSel('[data-winv-unpinned][data-winv-moving]') +
+            '{display:block!important;position:absolute!important;visibility:hidden!important;pointer-events:none}',
           pop + ':not([data-winv-place]){visibility:hidden}',
           // EdgeHTML clips a fixed child to a rounded row that hides overflow.
           on + ' ' + list + ' .clipboard-history-items-list-item.winv-theme-acting{overflow:visible!important}',
@@ -3212,7 +3531,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           on + ' ' + list + ' .winv-preview-editing ' + kMenu + '>.winv-preview-edit-cell>.clipboard-history-items-list-item-action-icon,' + on + ' ' + list + ' .winv-preview-editing ' + kMenu + '>.winv-preview-edit-cell:after{display:none!important}',
           on + ' ' + list + ' .winv-preview-editing ' + kMenu + '>.winv-preview-edit-cell:before{content:"Edit label";display:block;font-weight:600;font-size:' + u(15) + ';margin-bottom:' + u(2) + '}',
           on + ' ' + list + ' .winv-preview-editing ' + kMenu + ' .winv-preview-editor:before{content:"Only the label is shown in the list.";display:block;color:' + c.muted + ';font-size:' + u(12) + ';margin-bottom:' + u(8) + '}',
-          '@keyframes winv-pop{from{opacity:0;transform:translateY(' + u(-4) + ')}to{opacity:1;transform:none}}',
+          popIn ? '@keyframes winv-pop{from{' + popFrom + '}to{opacity:1;transform:none}}@keyframes winv-pop-out{from{opacity:1;transform:none}to{' + popFrom + '}}' : '',
           '.winv-theme-more:focus,.winv-theme-all:focus{outline:2px solid currentColor}'
         ];
         // The concepts' own touches. Command: ruled rows, an accent bar on the
@@ -3227,6 +3546,71 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         // A line of whole screen pixels, as thick as those of the title row.
         var ratio = window.devicePixelRatio || 1, hair = Math.max(1, Math.floor(ratio)) / ratio + 'px';
         var pick = function (selector) { return selector + ':hover,' + selector + ':focus'; };
+        // Rows that start further out than the header, or draw a shadow or a ring
+        // around themselves, are covered there too as they scroll behind it, the
+        // height of its rule included, up to the panel's edge.
+        var beside = grid ? preset.margin : 16;
+        var cover = [
+          '.winv-theme-header-host:before,.winv-theme-header-host:after{content:"";position:absolute;top:-2px;bottom:-1px;left:' + u(-beside) + ';width:' + u(beside) + ';background:inherit}',
+          '.winv-theme-header-host:after{left:auto;right:' + u(-beside) + '}'
+        ];
+        // EdgeHTML takes no calc() in a box shadow, so theirs are plain pixels.
+        // The cards both grid themes share. A card holds up to two lines of text
+        // and its Alt label has a corner of its own, away from the actions.
+        var kind = function (names, suffix) { return names.split(' ').map(function (k) { return normal + '[data-winv-row="' + k + '"]' + (suffix || ''); }).join(','); };
+        var column = kind('url mail file', ' .clipboard-history-items-list-item-content');
+        var words = ' .clipboard-history-items-list-item-text', caption = ' .clipboard-history-items-list-item-content:after', frame = ' .clipboard-history-items-list-item-imageframe';
+        var bar = normal + ' .clipboard-history-items-list-item-actions-primary-view,' + rowSel('[data-winv-index] .clipboard-history-items-list-item-actions-primary-view') + ',' +
+          rowSel(':hover .clipboard-history-items-list-item-actions-primary-view') + ',' + rowSel(':focus .clipboard-history-items-list-item-actions-primary-view');
+        var chips = chip + ',' + rowSel(':hover[data-winv-index]:after') + ',' + rowSel(':focus[data-winv-index]:after');
+        var narrow = list + '[data-winv-narrow] .clipboard-history-items-list-item';
+        var above = '{position:relative;top:' + u(3) + ';flex:0 0 auto;height:0!important;margin-top:0;margin-bottom:0}';
+        var cards = !grid ? [] : [
+          list + '{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-gap:' + u(grid.gap) + '}',
+          list + '[data-winv-columns="1"],.winv-theme-ruler{grid-template-columns:minmax(0,1fr)!important}',
+          list + ' .clipboard-history-items-list-item[data-winv-wide]{grid-column:1 / 3}',
+          normal + '{display:flex!important;align-items:stretch;height:auto!important;min-height:' + u(rowHeight) + '!important;border:' + (grid.edge ? u(grid.edge) + ' solid ' + c.line : '0') + '!important}',
+          rowSel('[data-winv-hidden]') + ',' + rowSel('[data-winv-unpinned]') + '{display:none!important}',
+          kind('img') + '{min-height:' + u(grid.image) + '!important}',
+          normal + '[data-winv-row]{background:' + c.card + '!important}',
+          content + ',' + rowSel('[data-winv-index] .clipboard-history-items-list-item-content') + '{flex:1 1 auto;width:100%;height:auto!important;padding:0 ' + u(preset.end) + '!important}',
+          content + ':before{font-size:' + u(20) + ';color:inherit}',
+          // Links and files: the icon above the text.
+          column + '{flex-direction:column}',
+          kind('hex txt', mark) + '{display:none!important}',
+          kind('hex') + '{background:var(--winv-swatch)!important}',
+          kind('hex', '[data-winv-tone="dark"]') + '{color:#ffffff!important}',
+          kind('hex', words) + '{font-size:' + u(18) + '}',
+          // Two lines at the default limits, which stand for Windows' own card. A
+          // link and a command stay on one, so neither is cut in the middle of a word.
+          customLines ? '' : kind('txt note', ':not([data-winv-solid]):not([data-winv-labeled])' + words) + '{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2!important;max-height:' + u(40) + '!important;white-space:normal!important;word-wrap:break-word;overflow-wrap:break-word}',
+          customLines ? tall + '{min-height:' + u(rowHeight + 20 * (minLines - 1)) + '!important}' +
+            tall + ':not([data-winv-labeled])' + words + '{margin:' + u((rowHeight - 20) / 2 - grid.edge) + ' 0!important}' +
+            // Their mark stands in the space above the text and adds no height.
+            kind('url mail', '.winv-text-card' + mark) + above : '',
+          text + ',' + kind('file', caption) + '{max-width:100%}',
+          kind('url mail file', words) + ',' + kind('file', caption) + '{flex:0 0 auto}',
+          // An image fills its card.
+          normal + frame + '{position:absolute;top:0;left:0;right:0;bottom:0;width:auto;height:auto;margin:0;border-radius:0}',
+          // The pin of a clip without a label takes a corner.
+          kind('url mail cmd hex note txt pin', '[data-winv-pinned]' + caption) + '{position:absolute;margin:0;font-size:' + u(12) + ';color:inherit}',
+          bar + '{top:auto;bottom:auto;right:' + u(preset.act) + ';height:auto;background:transparent;color:' + c.ink + '}',
+          'body[dir=rtl] ' + bar.split(',').join(',body[dir=rtl] ') + '{right:auto;left:' + u(preset.act) + '}',
+          bar + '{height:' + u(grid.beside[2]) + '}',
+          action + '{position:relative;box-sizing:border-box;height:100%!important;min-height:0!important;display:flex!important;align-items:center;padding:0 ' + u(5) + '!important}',
+          action + ' .clipboard-history-items-list-item-action-icon{font-size:' + u(grid.beside[2] - 3) + '!important;line-height:1!important;height:auto!important}',
+          // So low a button also takes clicks a little above and below it.
+          action + ':before{content:"";position:absolute;top:' + u(-6) + ';bottom:' + u(-6) + ';left:0;right:0}',
+          // The actions stand beside the Alt label, in the strip of the card that no
+          // text reaches, and are as high as the label.
+          [[normal, grid.beside[0]], [narrow, grid.beside[1]]].map(function (one) {
+            var end = one[0] + '[data-winv-index] .clipboard-history-items-list-item-actions-primary-view';
+            return end + '{right:' + u(one[1]) + '}body[dir=rtl] ' + end + '{right:auto;left:' + u(one[1]) + '}';
+          }).join(''),
+          chips + '{top:auto!important;transform:none;color:' + c.ink + '!important}',
+          narrow + '[data-winv-index]:after{content:attr(data-winv-index)!important}',
+          ['cmd','note'].concat(name === 'paper' ? 'pin' : []).map(function (k) { return narrow + '[data-winv-row="' + k + '"]' + mark; }).join(',') + '{display:none!important}'
+        ];
         var themed = {
           command: [
             rowSel(':not(:last-child)') + '{border-bottom:1px solid ' + c.line + '!important;border-radius:0!important}',
@@ -3243,10 +3627,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             'body.winv-theme .expanded-view-navigation{padding-left:' + u(8) + '!important}',
             '.winv-theme-header-host{padding-top:' + u(8) + ';border-bottom:1px solid ' + c.line + ';margin-bottom:0!important}',
             '.winv-theme-header-host.winv-theme-header-plain{padding-top:0;margin-bottom:0!important}',
-            // Rows start 8 units further out than the header. It covers them
-            // there too as they scroll behind it, its rule's height included.
-            '.winv-theme-header-host:before,.winv-theme-header-host:after{content:"";position:absolute;top:-2px;bottom:-1px;left:' + u(-16) + ';width:' + u(16) + ';background:inherit}',
-            '.winv-theme-header-host:after{left:auto;right:' + u(-16) + '}',
+            // Rows start 8 units further out than the header.
+            cover[0], cover[1],
             '.winv-theme-header .winv-search-wrap{height:' + u(30) + ';margin-bottom:' + u(4) + ';border-color:' + translucent(c.muted, .45) + '!important}',
             '.winv-theme-header .winv-search-wrap:after{display:none}',
             '.winv-theme-header .winv-search-input{font-size:' + u(preset.font) + '}',
@@ -3355,13 +3737,150 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
               tab + ':not(.winv-tab-on):before,' + tab + ':not(.winv-tab-on):after,' + pinTab + ':not(.winv-pinned-on):before,' + pinTab + ':not(.winv-pinned-on):after{display:none!important}' +
               '.winv-theme-footer{padding-left:' + u(4) + ';padding-right:0;font-size:' + u(11) + '}.winv-theme-footer span{margin-right:' + u(12) + '}}',
             '@media (-ms-high-contrast:active){body.winv-theme:before,body.winv-theme:after{display:none}}'
-          ]
+          ],
+          oled: cover.concat([
+            // Search: a large rounded outline, without a rule under it.
+            '.winv-theme-header .winv-search-wrap{height:' + u(40) + ';background:transparent!important;border-color:#8a8a8a!important;border-radius:' + r + ';margin-bottom:' + u(8) + ';padding-left:' + u(42) + '}',
+            '.winv-theme-header .winv-search-wrap:before{left:' + u(14) + ';font-size:' + u(17) + ';color:' + c.ink + '}',
+            '.winv-theme-header .winv-search-wrap:after{display:none}',
+            '.winv-theme-header .winv-search-input{font-size:' + u(preset.font) + '}',
+            '.winv-theme-header .winv-search-input::-ms-input-placeholder{color:#d6d6d6}',
+            '.winv-theme-header.winv-theme-search .winv-theme-more{margin:0 ' + u(6) + ' ' + u(8) + ' ' + u(4) + ';border-radius:' + u(8) + '}',
+            pick('.winv-theme-more') + '{background:#2a2a2a}',
+            tab + ',' + pinTab + '{font-size:' + u(preset.font) + '!important;padding-bottom:' + u(9) + '!important}',
+            tab + ':hover,' + pinTab + ':hover{color:' + c.ink + '!important}',
+            pinTab + ':before{display:none}',
+            '.winv-theme-header-host.winv-theme-header-plain{border-bottom:0}',
+            // Outline icons in white, and images in gray.
+            normal + mark + '{color:' + c.ink + ';font-size:' + u(20) + '}',
+            kind('cmd', mark) + '{font:' + u(20) + '/1 ' + iconFont + ';letter-spacing:0}',
+            kind('cmd', words) + '{font-family:inherit}',
+            // Windows' icon fonts have only a filled drop: a box with one square
+            // corner, turned to point up.
+            kind('hex', mark) + '{content:"";box-sizing:border-box;width:' + u(15) + ';height:' + u(15) + ';margin:' + u(4) + ' ' + u(preset.gap + 5) + ' 0 ' + u(4) + ';border:' + u(1.4) + ' solid;border-radius:0 50% 50% 50%;transform:rotate(45deg);background:transparent}',
+            fitAt(2, mark) + '{width:' + u(16) + ';margin-right:' + u(4) + ';font-size:' + u(14) + '}',
+            fitAt(2, '[data-winv-row="hex"]' + mark) + '{width:' + u(11) + ';height:' + u(11) + ';margin:' + u(3) + ' ' + u(7) + ' 0 ' + u(2) + '}',
+            kind('img') + '{height:' + u(preset.imageRow) + '!important}',
+            normal + frame + '{height:' + u(preset.imageRow - 14) + ';width:' + u(preset.imageRow * 1.25 - 4) + ';margin-right:' + u(14) + ';border-radius:0;overflow:visible}',
+            normal + frame + ' img{filter:grayscale(1);border-radius:' + u(6) + '!important}',
+            // The selected row is a white block; the pointer fills one with gray.
+            rowSel(':hover') + '{background:#1f1f1f!important}',
+            rowSel(':hover .clipboard-history-items-list-item-actions-primary-view') + '{background:#1f1f1f}',
+            rowSel(':focus') + '{background:' + c.accent + '!important;color:' + c.onAccent + '!important}',
+            rowSel(':focus' + mark) + ',' + rowSel(':focus' + caption) + '{color:inherit}',
+            // A label has the pin as its icon.
+            kind('pin', '[data-winv-pinned]' + caption) + '{display:none}',
+            rowSel(':focus .clipboard-history-items-list-item-actions-primary-view') + '{background:' + c.accent + '}',
+            action + ':hover{background:rgba(128,128,128,.32)!important}',
+            '.winv-theme-footer{height:' + u(8) + ';padding:0;border-top:0}',
+            pop + ',.winv-theme-menu{background:#0d0d0d!important;color:' + c.ink + '!important;border-color:' + c.line + ';border-radius:' + r + '}'
+          ]),
+          paper: cover.concat([
+            // Search is a line of text; the tabs stand on a rule.
+            'body.winv-theme .expanded-view-navigation{padding-left:' + u(4) + '!important}',
+            '.winv-theme-header-host,.winv-theme-header-host.winv-theme-header-plain{margin:0 ' + u(preset.margin) + ' ' + u(5) + '!important;border-bottom:1px solid ' + c.line + '}',
+            '.winv-theme-header-host{padding-top:' + u(4) + '}',
+            '.winv-theme-header .winv-search-wrap{background:transparent!important;border-color:transparent!important;margin-bottom:' + u(2) + '}',
+            '.winv-theme-header .winv-search-wrap:before{font-size:' + u(17) + ';color:' + c.ink + '}',
+            '.winv-theme-header .winv-search-wrap:after{display:none}',
+            '.winv-theme-header.winv-theme-search .winv-theme-more{margin-bottom:' + u(2) + '}',
+            tab + '.winv-tab-on:after,' + pinTab + '.winv-pinned-on:after{left:' + u(6) + ';right:' + u(6) + ';border-radius:0}',
+            pinTab + ':before{display:none}',
+            normal + '{box-shadow:0 1px 3px rgba(90,58,28,.28)!important}',
+            rowSel(':hover') + '{box-shadow:0 2px 8px rgba(90,58,28,.42)!important}',
+            rowSel(':focus') + '{box-shadow:0 0 0 2px ' + c.accent + '!important}',
+            column + ',' + kind('url mail file', '[data-winv-index] .clipboard-history-items-list-item-content') + '{justify-content:center;padding-bottom:' + (customLines ? '0' : u(20)) + '!important}',
+            kind('url mail file', mark) + '{margin:0 0 ' + u(3) + ';height:' + u(24) + ';width:auto;font-size:' + u(24) + '}',
+            kind('pin') + '{background:#fae7b0!important}',
+            kind('pin', ' .winv-preview-label') + '{font-size:' + u(15) + '}',
+            // Commands are a dark editor line, with its number and the first word
+            // in color: a gradient behind the letters, over that word only.
+            kind('cmd') + '{background:#2b2b2b!important;color:#f3f3f3!important}',
+            kind('cmd', mark) + '{width:auto;padding:0 ' + u(8) + ' 0 ' + u(2) + ';margin-right:' + u(9) + ';border-right:1px solid #6a6a6a;font:' + u(13) + '/' + u(18) + ' ' + mono + ';color:#a6a6a6}',
+            customLines ? '' : kind('cmd', ':not([data-winv-cut])' + words) + '{-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-image:linear-gradient(90deg,#cf9bff 0,#cf9bff var(--winv-word,0),#f3f3f3 var(--winv-word,0),#f3f3f3 100%)}',
+            // Notes are written on ruled lines.
+            kind('note', mark) + '{display:none!important}',
+            kind('note txt', ' .clipboard-history-items-list-item-content') + (customLines ? '{align-items:center}' : '{align-items:flex-start}'),
+            customLines ? '' : kind('note txt', words) + '{align-self:flex-start!important}' + kind('txt', words) + '{margin-top:' + u(9) + '!important}',
+            kind('note', words) + '{font-family:"Ink Free","Segoe Print","Segoe UI",cursive!important;font-size:' + u(16) + '}',
+            customLines ? '' : kind('note') + '{background:linear-gradient(' + c.line + ',' + c.line + ') 50% ' + u(30) + '/calc(100% - 20px) 1px no-repeat,linear-gradient(' + c.line + ',' + c.line + ') 50% ' + u(50) + '/calc(100% - 20px) 1px no-repeat,#fdf6e9!important}' +
+              kind('note', words) + '{line-height:' + u(20) + ';margin-top:' + u(9) + '!important}',
+            chips + '{right:' + u(6) + '!important;bottom:' + u(6) + '!important;padding:0 ' + u(6) + '!important;background:#fbf3e9!important;line-height:' + u(18) + '!important;font-size:' + u(11) + '!important;box-shadow:0 0 0 1px rgba(90,58,28,.14)!important}',
+            'body[dir=rtl] ' + chips.split(',').join(',body[dir=rtl] ') + '{right:auto!important;left:' + u(6) + '!important}',
+            kind('url mail cmd hex note txt pin', '[data-winv-pinned]' + caption) + '{left:' + u(8) + ';bottom:' + u(9) + '}',
+            kind('img', caption) + ',' + kind('pin', '[data-winv-pinned]' + caption) + '{display:none}',
+            bar + '{bottom:' + u(6) + ';border-radius:' + u(5) + '}',
+            rowSel(':hover .clipboard-history-items-list-item-actions-primary-view') + ',' + rowSel(':focus .clipboard-history-items-list-item-actions-primary-view') + '{background:#fbf3e9;box-shadow:0 0 0 1px rgba(90,58,28,.14)}',
+            '.winv-theme-footer{height:' + u(8) + ';padding:0;border-top:0}',
+            pop + ',.winv-theme-menu{border-radius:' + u(10) + '}'
+          ]),
+          neo: cover.concat([
+            on + ',' + on + ' .winv-search-input{font-weight:700}',
+            'body.winv-theme .expanded-view-navigation{padding-left:' + u(6) + '!important}',
+            '.winv-theme-header-host,.winv-theme-header-host.winv-theme-header-plain{margin:0 ' + u(preset.margin) + ' ' + u(4) + '!important;border-bottom:0}',
+            '.winv-theme-header-host{padding-top:' + u(8) + '}',
+            '.winv-theme-header-host.winv-theme-header-plain{padding-top:' + u(2) + '}',
+            '.winv-theme-header .winv-search-wrap,.winv-theme-header .winv-search-wrap.winv-search-focused{height:' + u(38) + ';background:#ffffff!important;border:' + u(3) + ' solid #111111!important;margin-bottom:' + u(9) + '}',
+            '.winv-theme-header .winv-search-wrap:before{color:#111111;font-size:' + u(18) + ';font-weight:700}',
+            '.winv-theme-header .winv-search-wrap:after{display:none}',
+            '.winv-theme-header .winv-search-input::-ms-input-placeholder{color:#111111}',
+            '.winv-theme-header.winv-theme-search .winv-theme-more{margin-bottom:' + u(9) + '}',
+            '.winv-theme-more{border-radius:0}',
+            // All and Pinned: two joined boxes, the open one yellow.
+            tab + ',' + pinTab + '{border:' + u(2.5) + ' solid #111111!important;background:#ffffff!important;color:#111111!important;font-weight:700!important;padding:' + u(4) + ' ' + u(16) + '!important;margin:0 0 ' + u(6) + ' 0!important}',
+            tab + '{margin-right:' + u(-2.5) + '!important}',
+            tab + '.winv-tab-on,' + pinTab + '.winv-pinned-on{background:#ffe600!important}',
+            tab + ':after,' + pinTab + ':after,' + pinTab + ':before{display:none!important}',
+            normal + ',' + rowSel(':hover') + ',' + rowSel(':focus') + '{box-shadow:3px 3px 0 #111111!important}',
+            // A yellow frame inside the border, with a black line so that it also
+            // shows on a yellow card and over an image.
+            rowSel(':focus:before') + ',' + rowSel(':hover:before') + '{content:""!important;display:block!important;position:absolute!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;margin:0!important;border:' + u(4) +
+              ' solid #ffe600!important;border-radius:0!important;background:transparent!important;box-shadow:inset 0 0 0 1.5px #111111!important;opacity:1!important;z-index:20;pointer-events:none}',
+            rowSel(':hover:not(:focus):before') + '{border:0!important}',
+            column + ',' + kind('url mail file pin', '[data-winv-index] .clipboard-history-items-list-item-content') + ',' + kind('pin', ' .clipboard-history-items-list-item-content') +
+              '{flex-direction:column;align-items:flex-start;justify-content:space-between;padding:' + (customLines ? '0 ' + u(9) : u(8) + ' ' + u(9)) + '!important}',
+            grid && customLines ? kind('pin', '.winv-text-card .winv-preview-label') + '{flex:0 0 auto!important;margin:' + u((rowHeight - 20) / 2 - grid.edge) + ' 0!important}' + kind('pin', '.winv-text-card' + mark) + above : '',
+            kind('url mail file pin', mark) + '{margin:0;width:auto;height:' + u(25) + ';font-size:' + u(22) + ';font-weight:700}',
+            text + ',' + kind('url mail file', words) + '{align-self:flex-start!important}',
+            kind('url', words) + '{font-size:' + u(13) + ';letter-spacing:' + u(-.2) + '}',
+            kind('cmd hex note txt', ' .clipboard-history-items-list-item-content') + '{align-items:' + (customLines ? 'center' : 'flex-end') + ';padding-bottom:' + (customLines ? '0' : u(8)) + '!important}',
+            kind('cmd hex note txt', words) + '{align-self:auto!important;line-height:' + u(customLines ? 20 : 18) + '}',
+            customLines ? '' : kind('note txt', words) + '{max-height:' + u(36) + '!important}',
+            kind('note', mark) + '{align-self:center}',
+            kind('cmd', mark) + '{font:700 ' + u(16) + '/' + u(18) + ' ' + mono + ';width:auto;letter-spacing:' + u(-1) + '}',
+            kind('url') + '{background:#75c8ff!important}',
+            kind('pin') + '{background:#ff92d3!important}',
+            kind('cmd') + '{background:#fff04d!important}',
+            kind('note txt') + '{background:#d9c4ff!important}',
+            kind('mail') + '{background:#8ff0bd!important}',
+            kind('file') + '{background:#ffb86b!important}',
+            // An image keeps its name on a white strip.
+            normal + frame + '{bottom:' + u(27) + ';border-bottom:' + u(2) + ' solid #111111}',
+            kind('img', caption) + '{position:absolute;left:0;right:0;bottom:0;height:' + u(27) + ';line-height:' + u(23) + ';padding:0 ' + u(9) + ';font-size:' + u(12) + '}',
+            chips + '{right:' + u(7) + '!important;top:' + u(7) + '!important;padding:0 ' + u(5) + '!important;background:#ffffff!important;border:' + u(2) + ' solid #111111!important;border-radius:0!important;font-weight:700!important;line-height:' + u(15) + '!important;font-size:' + u(12) + '!important}',
+            'body[dir=rtl] ' + chips.split(',').join(',body[dir=rtl] ') + '{right:auto!important;left:' + u(7) + '!important}',
+            kind('url mail cmd hex note txt', '[data-winv-pinned]' + caption) + '{right:' + u(57) + ';top:' + u(11) + '}',
+            kind('pin', '[data-winv-pinned]' + caption) + '{display:none}',
+            bar + '{top:' + u(9) + ';border-radius:0}',
+            // They would cut the mark of a narrow card in half.
+            [':hover', ':focus'].map(function (state) { return ['url', 'mail', 'file', 'pin'].map(function (k) { return narrow + '[data-winv-row="' + k + '"]' + state + mark; }).join(','); }).join(',') + '{visibility:hidden}',
+            rowSel(':hover .clipboard-history-items-list-item-actions-primary-view') + ',' + rowSel(':focus .clipboard-history-items-list-item-actions-primary-view') + '{background:#ffffff;box-shadow:0 0 0 2px #111111}',
+            action + '{border-radius:0!important}',
+            action + ':hover{background:#ffe600!important}',
+            '.winv-theme-footer{height:' + u(8) + ';padding:0;border-top:0}',
+            pop + ',.winv-theme-menu{border:' + u(2.5) + ' solid #111111;border-radius:0;box-shadow:4px 4px 0 #111111}',
+            '.winv-theme-menu button,' + pop + '>.clipboard-history-items-list-item-action{border-radius:0!important}',
+            pick(pop + '>.clipboard-history-items-list-item-action:not(.winv-preview-edit-cell)') + ',' + pick(on + ' ' + list + ' .clipboard-history-items-list-item:not(.winv-preview-editing) ' + kMenu + '>.winv-preview-edit-cell') + ',' + pick('.winv-theme-menu button') + '{background:#ffe600!important}',
+            pop + '>[data-winv-danger]{color:#b3140a!important}'
+          ])
         }[name];
-        css = css.concat(themed);
+        css = css.concat(cards, themed);
         if (fade) css.push(list + '{animation:winv-enter 160ms ease-out}', '@keyframes winv-enter{from{opacity:0}to{opacity:1}}');
         css.push('@media (-ms-high-contrast:active){' + on + ',' + list + ',.winv-theme-header,.winv-theme-footer,.winv-theme-menu,' +
           normal + ',' + normal + ':hover{background:Window!important;color:WindowText!important}' +
-          normal + ':focus{background:Highlight!important;color:HighlightText!important}}');
+          normal + ':focus{background:Highlight!important;color:HighlightText!important}' + (grid ?
+          normal + '[data-winv-row]{background:Window!important;color:WindowText!important;border:1px solid WindowText!important}' + normal + '[data-winv-row]' + words + '{-webkit-text-fill-color:currentColor}' +
+          normal + '[data-winv-row]:focus{background:Highlight!important;color:HighlightText!important}' : '') + '}');
         style.textContent = css.join('\n');
         // Windows keeps its title row above the page; it takes the panel's
         // color, except in high contrast, where Windows' colors stay.
@@ -3435,7 +3954,11 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           b.type = 'button'; b.textContent = title; b.setAttribute('role', 'menuitem');
           b.onclick = function (e) { stopPreviewEvent(e); action(); };
         }
-        item('Clear all', function () { closeMenu(); clear.click(); });
+        item('Clear all', function () {
+          closeMenu();
+          planMoves(rows.filter(function (row) { return !row.hasAttribute('data-winv-pinned'); }));
+          clear.click();
+        });
         trapKeys(menu, function () { closeMenu(); more.focus(); });
         S.themeMenu = closeMenu;
         document.body.appendChild(menu);
@@ -3469,8 +3992,10 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           listNode.classList.remove('winv-theme-list');
           listNode.classList.remove('winv-theme-footed');
           listNode.style.removeProperty('padding-bottom');
-          listNode.removeAttribute('data-winv-fit');
+          ['data-winv-fit','data-winv-roomy','data-winv-columns','data-winv-narrow'].forEach(function (n) { listNode.removeAttribute(n); });
+          listNode.style.removeProperty('--winv-actions');
           each('.clipboard-history-items-list-item', listNode, undecorate);
+          moveWatch.disconnect(); leaving = [];
         }
         listNode = null;
       }
@@ -3535,7 +4060,10 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         else if (!footed) remove(footer);
         rows = h ? items.filter(function (row) { return row.classList.contains('clipboard-history-items-list-item'); }) : [];
         var next = rows.length ? rows[0].parentNode : null;
-        if (next !== listNode) { detach(); listNode = next; }
+        if (next !== listNode) {
+          detach(); listNode = next;
+          if (listNode) { moveWatch.observe(listNode, { attributes: true, attributeFilter: ['class'], subtree: true }); startMoves(); }
+        }
         // Rows that search or Pinned hide are still in the history.
         if (historyNode && !document.documentElement.contains(historyNode)) historyNode = null;
         var history = listNode || historyNode || (h && h.parentNode && h.parentNode.parentNode &&
@@ -3554,8 +4082,11 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           listNode.classList.add('winv-theme-list');
           flag(listNode, 'winv-theme-footed', footed);
           rows.forEach(decorate);
-          var fit = fitLevel();
-          if (fit !== undefined) attr(listNode, 'data-winv-fit', fit);
+          if (grid) fitGrid();
+          else {
+            var fit = fitLevel();
+            if (fit !== undefined) attr(listNode, 'data-winv-fit', fit);
+          }
         }
         fitFooter(footed);
         placeMenus();
@@ -3564,7 +4095,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       // row in half when the panel opens. A long clip that would leave more than
       // a one-line row empty stays in view instead, cut as Windows cuts it. Item
       // fitting still counts only the hints' own height (see reserved), so the
-      // two do not feed each other.
+      // two do not feed each other. A line of cards is cut too: it is too high to
+      // leave empty.
       function fitFooter(footed) {
         var height = '';
         if (footed) footer.style.height = '';
@@ -3577,13 +4109,14 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           // The page's own bottom, because innerHeight is rounded.
           var bottom = footer.getBoundingClientRect().bottom, limit = bottom - footerBase + 1, whole = 0, end = 0;
           while (whole < most) {
-            var next = whole + 1 < rows.length ? rows[whole + 1].getBoundingClientRect().top : rows[whole].getBoundingClientRect().bottom;
+            var last = lineEnd(whole);
+            var next = last + 1 < rows.length ? rows[last + 1].getBoundingClientRect().top : rows[last].getBoundingClientRect().bottom;
             if (next + scrolled > limit) break;
-            end = next + scrolled; whole++;
+            end = next + scrolled; whole = last + 1;
           }
           if (whole >= 1 && whole < rows.length) {
             var grown = Math.ceil(bottom - end);
-            if (grown > footerBase && (whole === most || grown - footerBase <= Math.ceil(preset.row * unitOf(rows[0])))) height = grown + 'px';
+            if (grown > footerBase && (whole >= most || !grid && grown - footerBase <= Math.ceil(preset.row * unitOf(rows[0])))) height = grown + 'px';
           }
         }
         var host = header && header.parentNode;
@@ -3595,11 +4128,21 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           if (listNode) listNode.style.setProperty('padding-bottom', (footer.offsetHeight + 8) + 'px', 'important');
         } else if (footer.style.height) footer.style.height = '';
       }
-      // Arrow keys in an open clip menu. List rows keep the page's own Up and
-      // Down navigation.
+      // Arrow keys in an open clip menu. Rows keep the page's own Up, Down and
+      // page keys, which go by where the rows stand, so they work in a grid too.
+      // For Left, Right, Home and End the page counts all the clips, also those
+      // that search or Pinned hide, and would stop at one; a grid needs them.
       function navigate(e, k) {
-        k = k || {ArrowRight:39,ArrowLeft:37,ArrowDown:40,ArrowUp:38,Right:39,Left:37,Down:40,Up:38}[e.key];
-        return !!(active && menuKeys(e, k));
+        k = k || {ArrowRight:39,ArrowLeft:37,ArrowDown:40,ArrowUp:38,Right:39,Left:37,Down:40,Up:38,Home:36,End:35}[e.key];
+        if (active && menuKeys(e, k)) return true;
+        var i = rows.indexOf(e.target), last = rows.length - 1;
+        if (!active || !grid || i < 0 || !(k >= 35 && k <= 39) || k === 38 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+        var forward = (k === 39) === (document.body.dir !== 'rtl');
+        // After the last clip comes the first, as with the page's own keys.
+        i = k === 36 ? 0 : k === 35 ? last : forward ? (i < last ? i + 1 : 0) : i > 0 ? i - 1 : last;
+        e.preventDefault(); e.stopPropagation();
+        rows[i].focus();
+        return true;
       }
       // The page height an open label editor asked for, or 0 (see placeMenus).
       function roomOf() {
@@ -3660,7 +4203,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         document.body.style.removeProperty('--winv-theme-top');
         document.body.style.removeProperty('--winv-theme-bottom');
       }});
-      return {update:update,navigate:navigate,place:placeMenus,reserved:reserved,editorRoom:roomOf,rulerMarkup:rulerMarkup,undrawn:undrawn};
+      return {update:update,settle:settleMoves,navigate:navigate,place:placeMenus,reserved:reserved,editorRoom:roomOf,rulerMarkup:rulerMarkup,linesOf:linesOf,undrawn:undrawn};
     }
 
     var theme = config.theme ? installTheme() : null;
@@ -3694,9 +4237,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       each(kItemSelector, null, function (li) {
         var item = ko.dataFor(li);
         if (!item || !ko.isObservable(item.isPinned)) return;
-        if (customLines || li.classList.contains('winv-text-card')) {
-          li.classList.toggle('winv-text-card', customLines && !!li.querySelector('.clipboard-history-items-list-item-text'));
-        }
+        if (customLines || li.classList.contains('winv-text-card')) markTextCard(li);
         var hideByPin = S.pinnedOnly && !item.isPinned.peek();
         var hideBySearch = queryLower.length > 0 && getItemText(li).toLowerCase().indexOf(queryLower) < 0;
         if (hideByPin || hideBySearch) {
@@ -4345,22 +4886,26 @@ wuxc::WebView FindWebView(wux::DependencyObject const& element) {
 }
 
 // Themes draw their own header, so Windows' "Emoji and more" title is hidden
-// while one is active. InputApp sizes the WebView to the panel's
-// height minus that row whether the row is shown or not, so the row keeps its
-// place: its contents are collapsed and it takes the theme's background
-// color, which the page sends. The theme's title is drawn there in an element
-// of the mod's own that is removed again; Windows' elements are only
-// collapsed. The row is found by the names InputApp gives the title text and
-// close button, looking at the WebView's ancestors and their other children, so
-// an unknown layout leaves the panel alone. Escape still closes the panel.
-// The elements are kept, not only weakly referenced: XAML recreates the
-// objects of elements nobody holds, and a weak reference to one that is still
-// in the tree then finds nothing to restore.
+// while one is active. InputApp sizes the WebView to the panel's height minus
+// that row whether the row is shown or not, so the row keeps its place: its
+// contents are collapsed and it takes the theme's background color, which the
+// page sends. The theme's title is drawn there in an element of the mod's own
+// that is removed again; Windows' elements are only collapsed. The close button
+// stays, drawn for a light or dark background as the theme needs; what shares
+// its container turns transparent instead, so the button keeps its place. The
+// row is found by the names InputApp gives the title text and close button,
+// looking at the WebView's ancestors and their other children, so an unknown
+// layout leaves the panel alone. The elements are kept, not only weakly
+// referenced: XAML recreates the objects of elements nobody holds, and a weak
+// reference to one that is still in the tree then finds nothing to restore.
 struct HiddenTitlePart {
     wux::FrameworkElement element{nullptr};
     double height;
     wuxm::Brush background{nullptr};
     std::vector<std::pair<wux::UIElement, wux::Visibility>> children;
+    std::vector<std::pair<wux::UIElement, double>> faded;
+    wux::FrameworkElement close{nullptr};
+    wux::ElementTheme closeTheme = wux::ElementTheme::Default;
 };
 // These references and g_titleFrame belong to the panel's UI thread, which alone
 // may release them. No destructor does it: at process exit that thread is gone,
@@ -4392,6 +4937,45 @@ bool ContainsTitle(wux::DependencyObject const& element) {
         }
     }
     return false;
+}
+
+wux::FrameworkElement FindCloseButton(wux::DependencyObject const& element) {
+    auto named = element.try_as<wux::FrameworkElement>();
+    if (named && named.Name() == L"SuggestionUIContainerCloseButton") return named;
+    int count = wuxm::VisualTreeHelper::GetChildrenCount(element);
+    for (int i = 0; i < count; i++) {
+        if (auto found = FindCloseButton(wuxm::VisualTreeHelper::GetChild(element, i))) return found;
+    }
+    return nullptr;
+}
+
+// Fades what stands beside the close button, up to the title part's child that
+// holds it.
+void FadeBesideClose(HiddenTitlePart& part, wux::DependencyObject const& container) {
+    int count = wuxm::VisualTreeHelper::GetChildrenCount(container);
+    for (int i = 0; i < count; i++) {
+        auto child = wuxm::VisualTreeHelper::GetChild(container, i).try_as<wux::UIElement>();
+        if (!child || child == part.close) continue;
+        if (FindCloseButton(child)) {
+            FadeBesideClose(part, child);
+            continue;
+        }
+        if (std::none_of(part.faded.begin(), part.faded.end(),
+                         [&](auto const& known) { return known.first == child; })) {
+            part.faded.emplace_back(child, child.Opacity());
+        }
+        child.Opacity(0);
+    }
+}
+
+// How much of the row's end the close button takes, or 0 while it doesn't show.
+double CloseButtonRoom(HiddenTitlePart const& part) {
+    auto const& close = part.close;
+    if (!close || close.Visibility() == wux::Visibility::Collapsed) return 0;
+    if (!(close.ActualWidth() > 0)) part.element.UpdateLayout();
+    double width = part.element.ActualWidth();
+    double room = width - close.TransformToVisual(part.element).TransformPoint({0, 0}).X;
+    return close.ActualWidth() > 0 && room > 0 && room < width / 2 ? room : 0;
 }
 
 // The background of a title part that has one: a panel, border or control.
@@ -4438,8 +5022,9 @@ wuxc::TextBlock TitleText(std::wstring const& text, wchar_t const* font, double 
 
 // The theme's title, over the whole title row. The page draws the sides and
 // the bottom of a frame at the same distances from the panel's edge, with
-// lines as many whole screen pixels wide.
-wuxc::Grid MakeTitleFrame(TitleLook const& look, double scale) {
+// lines as many whole screen pixels wide. The shortcut ends before the close
+// button, which takes closeRoom of the row's end.
+wuxc::Grid MakeTitleFrame(TitleLook const& look, double scale, double closeRoom) {
     wuxc::Grid frame;
     frame.Name(L"WinvPanelTweaksTitle");
     frame.IsHitTestVisible(false);
@@ -4464,6 +5049,7 @@ wuxc::Grid MakeTitleFrame(TitleLook const& look, double scale) {
     text.Margin(margin);
     frame.Children().Append(text);
     if (look.note.empty()) return frame;
+    if (closeRoom > 0) margin.Right = std::max(margin.Right, closeRoom + 6);
     if (caps) {
         wuxc::StackPanel keys;
         keys.Orientation(wuxc::Orientation::Horizontal);
@@ -4503,6 +5089,10 @@ void PaintPanelTitle() {
         if (auto element = part.element) {
             SetPartBackground(element, wuxm::SolidColorBrush(*g_titleColor));
         }
+        if (part.close) {
+            bool light = g_titleColor->R * 299 + g_titleColor->G * 587 + g_titleColor->B * 114 > 127500;
+            part.close.RequestedTheme(light ? wux::ElementTheme::Light : wux::ElementTheme::Dark);
+        }
     }
     RemoveTitleFrame();
     if (g_titleLook.style.empty()) return;
@@ -4512,7 +5102,7 @@ void PaintPanelTitle() {
         if (!panel) continue;
         auto root = element.XamlRoot();
         double scale = root ? root.RasterizationScale() : 1;
-        auto frame = MakeTitleFrame(g_titleLook, scale > 0 ? scale : 1);
+        auto frame = MakeTitleFrame(g_titleLook, scale > 0 ? scale : 1, CloseButtonRoom(part));
         panel.Children().Append(frame);
         g_titleFrame = frame;
         break;
@@ -4525,6 +5115,7 @@ void UnpaintPanelTitle() {
     g_titleColor.reset();
     for (auto& part : *g_hiddenTitle) {
         if (part.element) SetPartBackground(part.element, part.background);
+        if (part.close) part.close.RequestedTheme(part.closeTheme);
     }
 }
 
@@ -4540,7 +5131,7 @@ void PaintPageBackground(View const& webView) {
     bool light;
     {
         std::lock_guard lock(g_settingsMutex);
-        light = g_theme == L"compact";
+        light = g_theme == L"compact" || g_theme == L"paper" || g_theme == L"neo";
     }
     if (light && g_titleColor && !g_unloading) {
         if (!g_nativePageColor) g_nativePageColor = webView.DefaultBackgroundColor();
@@ -4564,6 +5155,8 @@ void RestorePanelTitle() {
     g_titleLook = {};
     for (auto& part : *g_hiddenTitle) {
         for (auto& [child, visibility] : part.children) child.Visibility(visibility);
+        for (auto& [child, opacity] : part.faded) child.Opacity(opacity);
+        if (part.close) part.close.RequestedTheme(part.closeTheme);
         if (part.element) {
             part.element.Height(part.height);
             SetPartBackground(part.element, part.background);
@@ -4592,7 +5185,9 @@ void ForgetPanelTitle() {
         for (auto& part : *g_hiddenTitle) {
             winrt::detach_abi(part.element);
             winrt::detach_abi(part.background);
+            winrt::detach_abi(part.close);
             for (auto& child : part.children) winrt::detach_abi(child.first);
+            for (auto& child : part.faded) winrt::detach_abi(child.first);
         }
         winrt::detach_abi(g_titleFrame);
     }
@@ -4654,6 +5249,14 @@ void UpdatePanelTitle(wuxc::WebView const& webView) {
             auto child = wuxm::VisualTreeHelper::GetChild(element, i).try_as<wux::UIElement>();
             if (!child || child == g_titleFrame ||
                 child.Visibility() == wux::Visibility::Collapsed) {
+                continue;
+            }
+            if (auto close = FindCloseButton(child)) {
+                if (!part.close) {
+                    part.close = close;
+                    part.closeTheme = close.RequestedTheme();
+                }
+                if (child != close) FadeBesideClose(part, child);
                 continue;
             }
             // Windows may show a child again; its first state is what is restored.
