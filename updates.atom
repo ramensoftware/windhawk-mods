@@ -2,12 +2,80 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-24T18:01:04.000Z</updated>
+    <updated>2026-12-25T10:01:59.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[TimeTrack 1.0.0]]></title>
+        <id>https://windhawk.net/mods/timetrack#5ef9b78329f5c93f0033687b1032fca9bde52312</id>
+        <link href="https://windhawk.net/mods/timetrack"/>
+        <updated>2026-12-25T10:01:59.000Z</updated>
+        <content type="html"><![CDATA[<h1>TimeTrack</h1>
+<p><img src="https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png" alt="TimeTrack Obsidian and Jade Dashboard"></p>
+<p>A native, clutter-free screen time dashboard crafted for clean Windows
+setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian
+dark or crisp light flyout showing where your day went, how today compares
+to yesterday, and which apps pull the most focus.</p>
+<blockquote>
+<p><strong>Tip:</strong> To keep TimeTrack visible right on your Windows 11 taskbar, drag its
+tray icon out of the overflow chevron (<code>^</code>) onto the taskbar, or enable it
+under <strong>Settings &gt; Personalization &gt; Taskbar &gt; Other system tray icons</strong>.</p>
+</blockquote>
+<h3>Why You Will Love It</h3>
+<ul>
+<li><strong>Instant Taskbar Insights:</strong> Click the TimeTrack taskbar icon for one-click
+access to today's screen time, PC unlocks, and yesterday's pace.</li>
+<li><strong>Built for Custom &amp; Glass Themes:</strong> Adapts automatically to Windows Dark
+(<code>Obsidian &amp; Jade</code>) or Light (<code>Sage Pearl</code>) so it pairs naturally with
+translucent, glass, and minimalist taskbar setups.</li>
+<li><strong>Focus Split Ring (Optional Daily Goals):</strong> See your top-app concentration at
+a glance without nag warnings, or set a custom daily goal anytime in
+Settings to enable goal pacing alerts.</li>
+<li><strong>7-Day Activity Trends:</strong> Compare today against the past week and hover any
+day bar for exact daily totals.</li>
+<li><strong>Real App Icons &amp; Smooth Navigation:</strong> Groups real app icons and readable
+names with aligned times, <code>&lt;1%</code> tags, click-and-drag or mouse-wheel
+scrolling, and hover focus open counts.</li>
+<li><strong>Interactive First-Run Guide:</strong> Two quick overlay tips on your very first
+open show how to scroll apps and open data or reset stats with a right-click.</li>
+<li><strong>Smart Away Detection:</strong> Automatically pauses counting when you step away,
+lock your PC (<code>Win + L</code>), or sleep, and filters out background overlays.</li>
+</ul>
+<h3>Settings</h3>
+<ul>
+<li><strong>Daily screen time goal (minutes):</strong> Set an optional daily target in minutes
+(default: <code>0</code> keeps goals off and shows your top-app focus split; try <code>240</code>
+for a 4-hour goal).</li>
+<li><strong>Dashboard appearance:</strong> Match Windows (<code>Auto</code>), <code>Dark (Obsidian &amp; Jade)</code>,
+or <code>Light (Sage Pearl)</code>.</li>
+<li><strong>Pause when away (seconds):</strong> Stop counting after no mouse or keyboard
+activity (default: <code>120</code>, range <code>5</code>-<code>86400</code>).</li>
+<li><strong>Show taskbar icon:</strong> Show or hide the TimeTrack icon on your taskbar.</li>
+<li><strong>Save frequency (seconds):</strong> How often usage stats save locally (default:
+<code>30</code>, range <code>5</code>-<code>3600</code>).</li>
+</ul>
+<h3>Under the Hood (Privacy &amp; Architecture)</h3>
+<ul>
+<li><strong>Isolated Process, Zero Injection:</strong> Runs inside <code>windhawk.exe</code> as a
+standalone tool mod without injecting into <code>explorer.exe</code> or other apps.</li>
+<li><strong>100% Offline &amp; Per-User Protected Storage:</strong> Zero network requests. Saves
+atomic JSON snapshots (<code>timetrack_today.json</code> + midnight archival into
+<code>history/YYYY-MM-DD.json</code>) isolated per Windows user SID with ACLs
+restricted to that user, <code>SYSTEM</code>, and <code>Administrators</code>.</li>
+<li><strong>Ultra-Light Native C++23:</strong> Built directly on Win32, Direct2D, DirectWrite
+(<code>tabular-nums</code>), and WIC icons, releasing graphics surfaces whenever hidden.</li>
+</ul>
+<hr>
+<p>Source Code &amp; Support: <a href="https://github.com/Dev-StudioCode/TimeTrack">GitHub Repository</a></p>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Tray Order Lock 0.4.3]]></title>
         <id>https://windhawk.net/mods/tray-order-lock#11b7aa8f4315b0dd4ae36b63a3ec5db22634fe6f</id>
@@ -584,22 +652,6 @@ dialogs this mod leaves classic. Both can be on.</li>
         <author>
             <name>DanIsOnGit</name>
             <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Clock & Weather 1.1.1]]></title>
-        <id>https://windhawk.net/mods/desktop-clock-weather#e4a4c4d9ab2d196fbbefd4642ba4dff5d6bedc7c</id>
-        <link href="https://windhawk.net/mods/desktop-clock-weather"/>
-        <updated>2026-12-23T13:04:31.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The widget is now displayed on Windows 11 24H2 and later.</li>
-<li>&quot;Adjust font color to wallpaper&quot; now takes the background panel into account.</li>
-<li>Updated screenshots in the README.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DineroOne</name>
-            <uri>https://github.com/DineroOne</uri>
         </author>
     </entry>
 </feed>

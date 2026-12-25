@@ -622,6 +622,42 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ba81df05a6871767e7e63b5d3b65d6f1379ce502/mods/classic-charging-animation.wh.cpp"
       }
     },
+    "classic-clock-calendar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798193245210,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798193245210,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "WilluxOne",
+        "compilerOptions": "-lcomctl32 -lgdi32 -lole32 -loleaut32 -lversion -ladvapi32 -lmsimg32 -lshell32 -lruntimeobject",
+        "description": "Przeglądaj miesiące, kopiuj daty i licz dni z zegara Windows 11 lub skrótem klawiaturowym",
+        "github": "https://github.com/WilluxOne",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Klasyczny zegar i kalendarz",
+        "version": "1.3.1"
+      },
+      "metadataEnglish": {
+        "description": "Browse months, copy dates and count days from the Windows 11 clock or a shortcut",
+        "name": "Classic Clock and Calendar"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9242",
+      "source": {
+        "sha256": "209df90a6b467d53eedc70545a62cdd4b77828510abf4cc850952966c8de63e4",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f748768e74ecb04f86c67fdf65018e79a7174d98/mods/classic-clock-calendar.wh.cpp"
+      }
+    },
     "claude-code-usage": {
       "details": {
         "defaultSorting": 9,
@@ -3909,6 +3945,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/220067a9480d3ceb66acb3910114c21f6ac8e90b/mods/taskbar-live-hud-radar-fork.wh.cpp"
       }
     },
+    "taskbar-live-skins": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798193245210,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798193245210,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "SDFJIJ",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lgdi32 -ldwmapi -lpowrprof -lshell32 -ld2d1 -ldwrite",
+        "description": "Animated scenes behind the taskbar icons: northern lights, waves, a beach at dusk, a koi pond and fireflies. Drawn live, they spill over the edge of the taskbar. Switch with a double click or with left Alt and the mouse wheel.",
+        "github": "https://github.com/SDFJIJ",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Taskbar Live Skins",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9223",
+      "source": {
+        "sha256": "550a799aacbc4b3d3da3e44e18f7098d7997beee8dbb266bff8a59acaabd1e38",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/627cb2b29334a3c3408acaa272cf0d41d6b58104/mods/taskbar-live-skins.wh.cpp"
+      }
+    },
     "taskbar-mini-player-win10": {
       "details": {
         "defaultSorting": 0,
@@ -5020,6 +5088,42 @@
       "source": {
         "sha256": "5b3b883ee574a56cdee611207b6eb1dcf8263ba759741aab0b347ff6335db0e5",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f1b10f7eca4ae5cc21dfb12ba776f692e5ecf242/mods/winnotch-11.wh.cpp"
+      }
+    },
+    "winx-system-protection": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798193245210,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798193245210,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "WilluxOne",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lcomctl32 -lruntimeobject -lole32 -loleaut32 -lshell32 -lshlwapi -lwtsapi32",
+        "description": "Dodaj do menu Win+X w Windows 11 polecenia tworzenia punktu przywracania i otwierania ustawień ochrony systemu",
+        "github": "https://github.com/WilluxOne",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Punkty przywracania w menu Win+X",
+        "version": "1.2.2"
+      },
+      "metadataEnglish": {
+        "description": "Add shortcuts to create a restore point and open System Protection in the Windows 11 Win+X menu",
+        "name": "Restore Points in the Win+X Menu"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9243",
+      "source": {
+        "sha256": "75ce664ae640be207fccc8fca366da8504d5b262830b7351a7cdee579729dafe",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d9eeb45614852355af7aabbbdb650e76a57b4a95/mods/winx-system-protection.wh.cpp"
       }
     },
     "winxp-2000-theme-recreation": {

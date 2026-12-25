@@ -7824,7 +7824,7 @@
         "rating": 10,
         "ratingBreakdown": [46, 25, 47, 148, 2640],
         "ratingUsers": 2906,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": -1.2535210359376951,
         "updated": 1791312997000,
         "users": 251475
@@ -24376,6 +24376,32 @@
         "name": "Timer Resolution Control",
         "twitter": "https://twitter.com/m417z",
         "version": "1.0"
+      }
+    },
+    "timetrack": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798192919000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798192919000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Dev-StudioCode",
+        "compilerOptions": "-ladvapi32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lole32 -lshell32 -luser32 -luuid -lversion -lwindowscodecs -lwtsapi32",
+        "description": "Digital wellbeing and daily screen time dashboard for Windows with per-app stats, icons, and 7-day trends",
+        "github": "https://github.com/Dev-StudioCode",
+        "homepage": "https://github.com/Dev-StudioCode/TimeTrack",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "TimeTrack",
+        "version": "1.0.0"
       }
     },
     "titlebar-for-everyone": {
