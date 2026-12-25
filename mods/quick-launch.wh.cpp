@@ -2543,8 +2543,9 @@ static double MinimumEndSpacing(Bar const& bar, BarOptions const& options,
         return 0;  // nothing to hide
     double room = 0;
     if (bar.perRow) {
-        room = static_cast<double>((shown + bar.perRow - 1) / bar.perRow) *
-               buttonSize;
+        // Whole rows, rounded up.
+        size_t rows = (shown + bar.perRow - 1) / bar.perRow;
+        room = static_cast<double>(rows) * buttonSize;
     } else {
         for (size_t i = 0; i < shown; ++i) {
             auto button = buttons.GetAt(static_cast<uint32_t>(i))
@@ -2803,7 +2804,8 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
         buttonsLength += LengthOf(child.as<FrameworkElement>(), vertical);
     if (bar.perRow) {
         auto count = static_cast<int>(items.size());
-        buttonsLength = (count + bar.perRow - 1) / bar.perRow * buttonSize;
+        int rows = (count + bar.perRow - 1) / bar.perRow;  // rounded up
+        buttonsLength = rows * buttonSize;
     }
 
     // The spacing follows the buttons, so that the end gripper, if any,
@@ -2852,9 +2854,12 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
         size_t index = 0;
         for (auto const& child : bar.buttons.Children()) {
             auto button = child.as<FrameworkElement>();
-            end = bar.perRow
-                      ? static_cast<double>(index / bar.perRow + 1) * buttonSize
-                      : end + LengthOf(button, vertical);
+            if (bar.perRow) {
+                size_t row = index / bar.perRow;  // the button's whole row
+                end = static_cast<double>(row + 1) * buttonSize;
+            } else {
+                end += LengthOf(button, vertical);
+            }
             if (end > buttonsRoom) {
                 button.Visibility(Visibility::Collapsed);
                 auto& item = bar.hidden.emplace_back(items[index]);
