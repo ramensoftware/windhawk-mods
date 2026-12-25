@@ -57,6 +57,19 @@
 The macOS look on Windows 11 in a single mod. Five features, each with its own
 switch in the first settings section.
 
+## Previews
+
+| Part | Preview |
+|---|:---:|
+| **Menu bar and Dock** | ![Menu bar and Dock](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/desktop.jpg) |
+| **Genie** | ![Genie](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/genie.webp) |
+| **Dock magnification** | ![Dock magnification](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/dock.jpg) |
+| **Launchpad** | ![Launchpad](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/launchpad.jpg) |
+| **Control Center** | ![Control Center](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/control-center.jpg) |
+| **Calendar** | ![Calendar](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/calendar.jpg) |
+
+## Features
+
 - **Menu bar**: a macOS-style bar on the main screen with an Apple-style menu and
   the active app's name, grouped notification-area icons, a media player, a
   Control Center (Wi-Fi, Bluetooth, Do Not Disturb, brightness, volume), sound,
@@ -97,7 +110,8 @@ nothing is applied twice.
   ships with no key.
 - Dock: with "macOS icons" turned on, four PNGs (Launchpad, Finder, Recycle Bin)
   are downloaded from `cdn.jsdelivr.net` (public GitHub repositories) the first
-  time and kept in `%LOCALAPPDATA%\MacSuite\icons`. It is off by default.
+  time and kept in `%LOCALAPPDATA%\MacSuite\icons`. It is on by default; turn it
+  off to use Windows' own icons and download nothing.
 - Dock: while it runs, Win+D minimizes every window with the Genie animation
   (a second press restores the front one) instead of Windows' Show Desktop.
 - Dock: with "Icons magnified over windows" on (the default), Windows' "Automatically hide the taskbar" is
@@ -390,7 +404,7 @@ work of:
     $name:es-ES: Papelera de Reciclaje
     $description: "Shows the Recycle Bin at the right end of the Dock, after a divider."
     $description:es-ES: "Muestra la Papelera de Reciclaje al extremo derecho del dock tras un separador."
-  - macIcons: false
+  - macIcons: true
     $name: "macOS icons for Start, File Explorer and Recycle Bin"
     $name:es-ES: "Iconos de macOS en Inicio, Explorador y Papelera"
     $description: "On: the Launchpad, Finder and trash icons are downloaded from public GitHub repositories (needs internet). Off: Windows' own are used."
@@ -495,7 +509,7 @@ work of:
     $name:es-ES: "Mostrar puntos de páginación"
     $description: "Apple-style dots at the bottom to jump between pages"
     $description:es-ES: "Puntos estilo Apple en la parte inferior para saltar de página"
-  - hideLabels: false
+  - hideLabels: true
     $name: "Hide app names"
     $name:es-ES: "Ocultar nombres de aplicaciones"
     $description: "Hides the text under the icons and centers them vertically"
@@ -532,7 +546,7 @@ work of:
     $name:es-ES: "Margen interno de icono (%)"
     $description: "Spacing used to align icons when the zoom effect is off"
     $description:es-ES: "Espacio de separación para alinear iconos cuando el efecto zoom esta desactivado"
-  - iconZoom: true
+  - iconZoom: false
     $name: "Zoomed icons (fill the mask)"
     $name:es-ES: "Iconos con Efecto Zoom (Abarcar Máscara)"
     $description: "Enlarges the icons until they fill the squircle mask from edge to edge, for a uniform look like macOS Big Sur/Sonoma."
@@ -601,7 +615,7 @@ work of:
     $name:es-ES: "Ocultar apps sin icono"
     $description: "Hides the shortcuts Windows shows with a blank page (no icon of their own): documentation, links and loose utilities. One you gave an icon to is still shown."
     $description:es-ES: "Esconde los accesos que Windows muestra con la hoja en blanco (sin icono propio): documentación, enlaces y utilidades sueltas. Si le pusiste un icono propio, sí se muestra."
-  - hideSystemTools: false
+  - hideSystemTools: true
     $name: "Hide Windows tools"
     $name:es-ES: "Ocultar herramientas de Windows"
     $description: "Hides File Explorer, Windows Security, the administration, accessibility and developer tools, and similar utilities. Turn it off to see them all."
@@ -661,7 +675,7 @@ work of:
     $name:es-ES: "Animar apps que se ocultan en la bandeja al cerrar"
     $description: "Discord, Steam, Telegram... Needs the closing animation on."
     $description:es-ES: "Discord, Steam, Telegram... Requiere activar la animación al cerrar."
-  - games: false
+  - games: true
     $name: "Genie in games (experimental)"
     $name:es-ES: "Genie en juegos (experimental)"
     $description: "When minimizing, returning from the Dock and closing. It is done from outside, without touching the game, and costs nothing while you play: the picture is taken when you leave (Win, Alt+Tab...). Needs the Dock on."
@@ -695,6 +709,11 @@ work of:
   - seconds: 4
     $name: "Notification duration (seconds, 2-15)"
     $name:es-ES: "Duración del aviso (segundos, 2-15)"
+  - longMessages: false
+    $name: "Show long messages in full"
+    $name:es-ES: "Mostrar completos los mensajes largos"
+    $description: "The island grows downwards to fit the text. Off: a single line."
+    $description:es-ES: "La isla crece hacia abajo para que quepa el texto. Desactivado: una sola línea."
   $name: "10 · Notifications"
   $name:es-ES: "10 · Notificaciones"
 */
@@ -8449,7 +8468,7 @@ std::wstring GetStringSetting(PCWSTR name) {
     return WindhawkUtils::StringSetting::make(name).get();
 }
 
-// As a number: read as text, a switch comes back empty and its value was ignored.
+// As a number, whatever way this Windhawk version gives a switch read as text.
 bool GetBoolSetting(PCWSTR name) {
     return Wh_GetIntSetting(name) != 0;
 }
@@ -29851,6 +29870,7 @@ struct ModSettings {
     bool followCursorMonitor = false;
     bool pauseOnHover = true;
     bool showInFullscreen = false;
+    bool longMessages = false;
 };
 
 TargetProcess g_target = TargetProcess::Other;
@@ -29898,6 +29918,7 @@ bool ParseHexColor(PCWSTR str, Rgba& out) {
 void LoadSettings() {
     ModSettings s;
     s.durationMs = std::clamp((int)Wh_GetIntSetting(L"notify.seconds"), 2, 15) * 1000;
+    s.longMessages = Wh_GetIntSetting(L"notify.longMessages") != 0;
     // Under the menu bar when there is one, so the island never covers it.
     const bool bar = Wh_GetIntSetting(L"general.topbar") != 0;
     s.topOffsetDip = bar ? std::clamp((int)Wh_GetIntSetting(L"topbar.height"), 20, 48) + 8 : 10;
@@ -31220,16 +31241,8 @@ CachedIcon LoadIconFromImageFile(const std::wstring& path, int targetPx) {
     return out;
 }
 
-CachedIcon LoadAppIconPixels(const std::wstring& aumid, int pxSize) {
+CachedIcon IconFromShellItem(IShellItem* item, int pxSize) {
     CachedIcon out;
-    if (aumid.empty()) return out;
-
-    winrt::com_ptr<IShellItem> item;
-    if (FAILED(SHCreateItemInKnownFolder(FOLDERID_AppsFolder, 0,
-                                         aumid.c_str(),
-                                         IID_PPV_ARGS(item.put())))) {
-        return out;
-    }
     winrt::com_ptr<IShellItemImageFactory> imgFactory;
     if (FAILED(item->QueryInterface(IID_PPV_ARGS(imgFactory.put())))) {
         return out;
@@ -31282,6 +31295,75 @@ CachedIcon LoadAppIconPixels(const std::wstring& aumid, int pxSize) {
     return out;
 }
 
+// The icon of a picture or a program on this computer. Windows writes these paths with a
+// known folder in front ({6D809377-...}\App\App.exe) or with %variables%.
+CachedIcon IconFromPath(std::wstring path, int pxSize) {
+    if (path.size() > 38 && path[0] == L'{' && path[37] == L'}') {
+        GUID folder{};
+        PWSTR root = nullptr;
+        if (SUCCEEDED(CLSIDFromString(path.substr(0, 38).c_str(), &folder)) &&
+            SUCCEEDED(SHGetKnownFolderPath(folder, 0, nullptr, &root))) {
+            path = root + path.substr(38);
+        }
+        CoTaskMemFree(root);
+    }
+    WCHAR full[MAX_PATH * 2]{};
+    const DWORD length = ExpandEnvironmentStringsW(path.c_str(), full, ARRAYSIZE(full));
+    if (!length || length > ARRAYSIZE(full)) return {};
+    CachedIcon icon = LoadIconFromImageFile(full, pxSize);
+    // Only a full path of a local drive goes on, never a network one.
+    if (!icon.pixels.empty() || !iswalpha(full[0]) || full[1] != L':' || full[2] != L'\\' ||
+        PathIsNetworkPathW(full) || GetFileAttributesW(full) == INVALID_FILE_ATTRIBUTES) {
+        return icon;
+    }
+    winrt::com_ptr<IShellItem> item;
+    if (FAILED(SHCreateItemFromParsingName(full, nullptr, IID_PPV_ARGS(item.put())))) return {};
+    return IconFromShellItem(item.get(), pxSize);
+}
+
+// A notice sent from a notification-area icon: Windows makes up an identity for it, and
+// keeps the program behind it in the registry.
+constexpr WCHAR kTrayAumid[] = L"NotifyIconGeneratedAumid_";
+bool IsTrayAumid(const std::wstring& aumid) {
+    return aumid.find(kTrayAumid) != std::wstring::npos;
+}
+
+CachedIcon TrayProgramIcon(const std::wstring& aumid, int pxSize) {
+    const std::wstring id = aumid.substr(aumid.find(kTrayAumid) + ARRAYSIZE(kTrayAumid) - 1);
+    if (id.empty() || id.find(L'\\') != std::wstring::npos) return {};
+    WCHAR path[MAX_PATH * 2]{};
+    DWORD size = sizeof(path);
+    if (RegGetValueW(HKEY_CURRENT_USER, (L"Control Panel\\NotifyIconSettings\\" + id).c_str(),
+                     L"ExecutablePath", RRF_RT_REG_SZ, nullptr, path, &size) != ERROR_SUCCESS) {
+        return {};
+    }
+    return IconFromPath(path, pxSize);
+}
+
+CachedIcon LoadAppIconPixels(const std::wstring& aumid, int pxSize) {
+    if (aumid.empty()) return {};
+    if (IsTrayAumid(aumid)) return TrayProgramIcon(aumid, pxSize);
+
+    winrt::com_ptr<IShellItem> item;
+    if (SUCCEEDED(SHCreateItemInKnownFolder(FOLDERID_AppsFolder, 0, aumid.c_str(),
+                                            IID_PPV_ARGS(item.put())))) {
+        CachedIcon icon = IconFromShellItem(item.get(), pxSize);
+        if (!icon.pixels.empty()) return icon;
+    }
+    // Not in the Start menu: the icon the program registered for its notices, or itself.
+    for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
+        WCHAR path[MAX_PATH * 2]{};
+        DWORD size = sizeof(path);
+        if (RegGetValueW(root, (L"Software\\Classes\\AppUserModelId\\" + aumid).c_str(), L"IconUri",
+                         RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND, nullptr, path,
+                         &size) == ERROR_SUCCESS) {
+            CachedIcon icon = IconFromPath(path, pxSize);
+            if (!icon.pixels.empty()) return icon;
+        }
+    }
+    return IconFromPath(aumid, pxSize);
+}
+
 // ---------------------------------------------------------------------------
 // winsqlite3.dll Watcher for wpndatabase.db
 // ---------------------------------------------------------------------------
@@ -31325,6 +31407,7 @@ struct SqliteApi {
     }
 };
 
+constexpr int kIconPx = 96;  // drawn at 40: sharp up to 240% scaling
 constexpr int SQLITE_OK_VAL = 0;
 constexpr int SQLITE_ROW_VAL = 100;
 constexpr int SQLITE_OPEN_READONLY_VAL = 0x00000001;
@@ -31446,17 +31529,21 @@ std::vector<NotificationItem> QueryNewToasts(
                     appNameCache.emplace(aumid, appName);
                 }
 
-                if (!imgSrc.empty()) {
-                    icon = LoadIconFromImageFile(imgSrc, 64);
+                // A tray icon's picture can be a number that changes: its program's is used.
+                if (!imgSrc.empty() && !IsTrayAumid(aumid)) {
+                    icon = LoadIconFromImageFile(imgSrc, kIconPx);
                 }
                 if (icon.pixels.empty()) {
                     auto iconIt = iconCache.find(aumid);
                     if (iconIt != iconCache.end()) {
                         icon = iconIt->second;
                     } else {
-                        icon = LoadAppIconPixels(aumid, 48);
-                        iconCache.emplace(aumid, icon);
+                        icon = LoadAppIconPixels(aumid, kIconPx);
+                        if (!icon.pixels.empty()) iconCache.emplace(aumid, icon);
                     }
+                }
+                if (icon.pixels.empty() && !imgSrc.empty()) {
+                    icon = LoadIconFromImageFile(imgSrc, kIconPx);
                 }
             } else {
                 appName = L"Notification";
@@ -31694,6 +31781,7 @@ struct NotchRenderer {
     winrt::com_ptr<IDWriteFactory> dwrite;
     winrt::com_ptr<IDWriteTextFormat> titleFmt;
     winrt::com_ptr<IDWriteTextFormat> subFmt;
+    winrt::com_ptr<IDWriteTextFormat> longFmt;  // the same, in several lines
     winrt::com_ptr<IDWriteTextFormat> iconFmt;
     winrt::com_ptr<IDWriteTextFormat> slimIconFmt;
     winrt::com_ptr<IDWriteTextFormat> closeFmt;
@@ -31755,6 +31843,7 @@ struct NotchRenderer {
     float curCloseDip = 22.0f;
     float curCardWDip = 380.0f;
     float curCardHDip = 60.0f;
+    float curExtraDip = 0.0f;  // added for a long message
     float curIconPadPx = 12.0f;
     float curTextLeftPx = 64.0f;
     float curCloseRightPx = 30.0f;
@@ -31912,6 +32001,11 @@ struct NotchRenderer {
         };
         titleFmt = createTextFmt(13.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
         subFmt = createTextFmt(12.0f, DWRITE_FONT_WEIGHT_NORMAL);
+        longFmt = createTextFmt(12.0f, DWRITE_FONT_WEIGHT_NORMAL);
+        if (longFmt) {
+            longFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            longFmt->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+        }
 
         dwrite->CreateTextFormat(
             L"Segoe Fluent Icons", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
@@ -32116,6 +32210,26 @@ struct NotchRenderer {
         return MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     }
 
+    static std::wstring Subtitle(const NotificationItem& item) {
+        if (item.body.empty()) return item.appName;
+        return item.appName.empty() ? item.body : item.appName + L" \u00B7 " + item.body;
+    }
+
+    // How much the island grows for a text of more than one line. 0: it fits as it is.
+    float ExtraTextHeight(const ModSettings& s) {
+        if (!s.longMessages || curMinimal || !longFmt) return 0.0f;
+        const std::wstring text = Subtitle(currentItem);
+        const float width = std::max(40.0f, curCardWDip - 64.0f - 34.0f) - 6.0f;  // as DrawTextLayer
+        winrt::com_ptr<IDWriteTextLayout> layout;
+        DWRITE_TEXT_METRICS metrics{};
+        if (FAILED(dwrite->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()), longFmt.get(),
+                                            width, 1000.0f, layout.put())) ||
+            FAILED(layout->GetMetrics(&metrics)) || metrics.lineCount < 2) {
+            return 0.0f;
+        }
+        return std::clamp(std::ceil(metrics.height) - 18.0f, 0.0f, 140.0f);
+    }
+
     void ComputeMetricsAndPlacement(const ModSettings& s) {
         HMONITOR mon = PickMonitor(s);
         MONITORINFO mi{sizeof(mi)};
@@ -32133,7 +32247,8 @@ struct NotchRenderer {
                      (currentItem.minimalFullscreen || IsFullscreenActive());
         curCardWDip = curMinimal ? std::min(static_cast<float>(s.widthDip), 340.0f)
                                  : static_cast<float>(s.widthDip);
-        curCardHDip = curMinimal ? 34.0f : static_cast<float>(s.heightDip);
+        curExtraDip = ExtraTextHeight(s);
+        curCardHDip = curMinimal ? 34.0f : static_cast<float>(s.heightDip) + curExtraDip;
         curIconDip = curMinimal ? 22.0f : 40.0f;
         curCloseDip = curMinimal ? 18.0f : 22.0f;
         curIconPadPx = (curMinimal ? 7.0f : 12.0f) * scale;
@@ -32419,14 +32534,7 @@ struct NotchRenderer {
         winrt::com_ptr<ID2D1SolidColorBrush> brush;
         ctx->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), brush.put());
 
-        std::wstring subtitle;
-        if (!item.appName.empty() && !item.body.empty()) {
-            subtitle = item.appName + L" \u00B7 " + item.body;
-        } else if (!item.body.empty()) {
-            subtitle = item.body;
-        } else {
-            subtitle = item.appName;
-        }
+        const std::wstring subtitle = Subtitle(item);
 
         float textW = std::max(20.0f, textAreaDipW - 6.0f);
         if (curMinimal) {
@@ -32461,7 +32569,7 @@ struct NotchRenderer {
                                         D2D1_DRAW_TEXT_OPTIONS_CLIP);
             }
         } else {
-            float titleTop = (curCardHDip - 38.0f) * 0.5f;
+            float titleTop = (curCardHDip - 38.0f - curExtraDip) * 0.5f;
             if (titleFmt) {
                 brush->SetColor(ToD2DColor(activeTheme.text));
                 D2D1_RECT_F rTitle{0.0f, titleTop, textW, titleTop + 20.0f};
@@ -32474,10 +32582,10 @@ struct NotchRenderer {
             if (subFmt && !subtitle.empty()) {
                 brush->SetColor(ToD2DColor(activeTheme.subtext));
                 D2D1_RECT_F rSub{0.0f, titleTop + 20.0f, textW,
-                                 titleTop + 38.0f};
+                                 titleTop + 38.0f + curExtraDip};
                 ctx->DrawText(subtitle.c_str(),
                                static_cast<UINT32>(subtitle.size()),
-                               subFmt.get(), rSub, brush.get(),
+                               curExtraDip > 0 ? longFmt.get() : subFmt.get(), rSub, brush.get(),
                                D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT |
                                    D2D1_DRAW_TEXT_OPTIONS_CLIP);
             }
