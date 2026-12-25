@@ -2,7 +2,7 @@
 // @id              hide-taskbar-tooltips
 // @name            Hide Taskbar Tooltips
 // @description     Suppresses native Windows 11 XAML hover tooltips in Explorer, with selective area filtering and optional hover delay tuning.
-// @version         1.4.1
+// @version         1.5.0
 // @author          gilnett
 // @github          https://github.com/gilnett
 // @include         explorer.exe
@@ -35,11 +35,14 @@ If you also wish to hide application window preview thumbnails, use the [Disable
 
 ## Settings
 
-- **Hide Taskbar Application Tooltips**: Suppresses hover tooltips and labels appearing over pinned or running taskbar application buttons.
-- **Hide Start Button Tooltip**: Suppresses the hover tooltip appearing over the Windows Start button.
-- **Hide System Tray & Status Tooltips**: Suppresses hover tooltips over system status icons (Network, Volume, Battery, and Clock).
-- **Hide System Tray Overflow Tooltips**: Suppresses hover tooltips for hidden application icons inside the system tray overflow drawer. When turned off, tooltips remain visible for apps in the drawer.
-- **Tooltip Hover Delay (ms)**: Configures the hover delay in milliseconds before displaying tooltips for areas that are **not** hidden (`0` = native Windows timing ~800 ms, `-1` = instant, `1` to `10000` = custom delay). Hidden areas remain permanently suppressed.
+- **Taskbar Application Tooltips**: Controls hover tooltips and labels over pinned or running taskbar application buttons (`Hidden`, `Visible (native delay)`, or `Visible (custom hover delay)`). Defaults to `Hidden`.
+- **Taskbar Application Hover Delay (ms)**: Used when set to `Visible (custom hover delay)`. `0` = instant display, `1` to `10000` = custom delay in milliseconds.
+- **Start Button Tooltip**: Controls the hover tooltip over the Windows Start button (`Hidden`, `Visible (native delay)`, or `Visible (custom hover delay)`). Defaults to `Hidden`.
+- **Start Button Hover Delay (ms)**: Used when set to `Visible (custom hover delay)`. `0` = instant display, `1` to `10000` = custom delay in milliseconds.
+- **System Tray & Status Tooltips**: Controls hover tooltips over system status icons (Network, Volume, Battery, and Clock) (`Hidden`, `Visible (native delay)`, or `Visible (custom hover delay)`). Defaults to `Hidden`.
+- **System Tray Hover Delay (ms)**: Used when set to `Visible (custom hover delay)`. `0` = instant display, `1` to `10000` = custom delay in milliseconds.
+- **System Tray Overflow Tooltips**: Controls hover tooltips for hidden application icons inside the system tray overflow drawer (`Hidden`, `Visible (native delay)`, or `Visible (custom hover delay)`). Defaults to `Hidden`.
+- **System Tray Overflow Hover Delay (ms)**: Used when set to `Visible (custom hover delay)`. `0` = instant display, `1` to `10000` = custom delay in milliseconds.
 
 ## Compatibility
 
@@ -54,32 +57,61 @@ If you find this mod useful, you can support its development and maintenance:
 
 // ==WindhawkModSettings==
 /*
-- hideTaskbarAppTooltips: true
-  $name: Hide Taskbar Application Tooltips
+- taskbarAppTooltipMode: hidden
+  $name: Taskbar Application Tooltips
   $description: >-
-    Suppresses hover tooltips and labels appearing over pinned or running
-    taskbar application buttons.
-- hideStartButtonTooltip: true
-  $name: Hide Start Button Tooltip
+    Controls hover tooltips and labels appearing over pinned or running taskbar
+    application buttons.
+  $options:
+  - hidden: Hidden
+  - native: Visible (native delay)
+  - customDelay: Visible (custom hover delay)
+- taskbarAppHoverDelayMs: 0
+  $name: Taskbar Application Hover Delay (ms)
   $description: >-
-    Suppresses the hover tooltip appearing over the Windows Start button.
-- hideSystemTrayTooltips: true
-  $name: Hide System Tray & Status Tooltips
+    Used when set to "Visible (custom hover delay)". Set to 0 for instant
+    display, or 1-10000 for custom delay in milliseconds.
+- startButtonTooltipMode: hidden
+  $name: Start Button Tooltip
   $description: >-
-    Suppresses hover tooltips over system status icons (Network, Volume,
-    Battery, and Clock).
-- hideTrayOverflowTooltips: true
-  $name: Hide System Tray Overflow Tooltips
+    Controls the hover tooltip appearing over the Windows Start button.
+  $options:
+  - hidden: Hidden
+  - native: Visible (native delay)
+  - customDelay: Visible (custom hover delay)
+- startButtonHoverDelayMs: 0
+  $name: Start Button Hover Delay (ms)
   $description: >-
-    Suppresses hover tooltips for hidden application icons inside the system
-    tray overflow drawer. When turned off, tooltips remain visible for apps in
-    the drawer.
-- tooltipHoverDelayMs: 0
-  $name: Tooltip Hover Delay (ms)
+    Used when set to "Visible (custom hover delay)". Set to 0 for instant
+    display, or 1-10000 for custom delay in milliseconds.
+- systemTrayTooltipMode: hidden
+  $name: System Tray & Status Tooltips
   $description: >-
-    Duration in milliseconds before displaying visible tooltips. Set to 0 for
-    native Windows timing (~800 ms), -1 for instant display, or 1-10000 for
-    custom delay. Hidden areas remain permanently suppressed.
+    Controls hover tooltips over system status icons (Network, Volume, Battery,
+    and Clock).
+  $options:
+  - hidden: Hidden
+  - native: Visible (native delay)
+  - customDelay: Visible (custom hover delay)
+- systemTrayHoverDelayMs: 0
+  $name: System Tray Hover Delay (ms)
+  $description: >-
+    Used when set to "Visible (custom hover delay)". Set to 0 for instant
+    display, or 1-10000 for custom delay in milliseconds.
+- trayOverflowTooltipMode: hidden
+  $name: System Tray Overflow Tooltips
+  $description: >-
+    Controls hover tooltips for hidden application icons inside the system tray
+    overflow drawer.
+  $options:
+  - hidden: Hidden
+  - native: Visible (native delay)
+  - customDelay: Visible (custom hover delay)
+- trayOverflowHoverDelayMs: 0
+  $name: System Tray Overflow Hover Delay (ms)
+  $description: >-
+    Used when set to "Visible (custom hover delay)". Set to 0 for instant
+    display, or 1-10000 for custom delay in milliseconds.
 */
 // ==/WindhawkModSettings==
 
@@ -361,32 +393,73 @@ static std::atomic<DWORD> g_taskbarThreadId{0};
 static std::atomic<HWND> g_taskbarWnd{nullptr};
 static std::atomic<bool> g_uninitializing{false};
 static thread_local int t_startButtonHoverDepth = 0;
+static thread_local bool t_startButtonHovered = false;
+
+enum class ToolTipMode : uint8_t {
+    Hidden = 0,
+    Native = 1,
+    CustomDelay = 2,
+};
+
+static PCWSTR ToolTipModeName(ToolTipMode mode) {
+    switch (mode) {
+    case ToolTipMode::Native:
+        return L"native";
+    case ToolTipMode::CustomDelay:
+        return L"customDelay";
+    case ToolTipMode::Hidden:
+    default:
+        return L"hidden";
+    }
+}
+
+static ToolTipMode LoadToolTipMode(PCWSTR name) {
+    WindhawkUtils::StringSetting modeSetting =
+        WindhawkUtils::StringSetting::make(name);
+    PCWSTR value = modeSetting.get();
+    if (value) {
+        if (wcscmp(value, L"native") == 0) {
+            return ToolTipMode::Native;
+        }
+        if (wcscmp(value, L"customDelay") == 0) {
+            return ToolTipMode::CustomDelay;
+        }
+    }
+    return ToolTipMode::Hidden;
+}
 
 struct Settings {
-    std::atomic<bool> hideTaskbarAppTooltips{true};
-    std::atomic<bool> hideStartButtonTooltip{true};
-    std::atomic<bool> hideSystemTrayTooltips{true};
-    std::atomic<bool> hideTrayOverflowTooltips{true};
-    std::atomic<int> tooltipHoverDelayMs{0};
+    std::atomic<ToolTipMode> taskbarAppTooltipMode{ToolTipMode::Hidden};
+    std::atomic<ToolTipMode> startButtonTooltipMode{ToolTipMode::Hidden};
+    std::atomic<ToolTipMode> systemTrayTooltipMode{ToolTipMode::Hidden};
+    std::atomic<ToolTipMode> trayOverflowTooltipMode{ToolTipMode::Hidden};
+    std::atomic<int> taskbarAppHoverDelayMs{0};
+    std::atomic<int> startButtonHoverDelayMs{0};
+    std::atomic<int> systemTrayHoverDelayMs{0};
+    std::atomic<int> trayOverflowHoverDelayMs{0};
 } g_settings;
 
 static void LoadSettings() {
-    g_settings.hideTaskbarAppTooltips.store(
-        Wh_GetIntSetting(L"hideTaskbarAppTooltips") != 0,
-        std::memory_order_relaxed);
-    g_settings.hideStartButtonTooltip.store(
-        Wh_GetIntSetting(L"hideStartButtonTooltip") != 0,
-        std::memory_order_relaxed);
-    g_settings.hideSystemTrayTooltips.store(
-        Wh_GetIntSetting(L"hideSystemTrayTooltips") != 0,
-        std::memory_order_relaxed);
-    g_settings.hideTrayOverflowTooltips.store(
-        Wh_GetIntSetting(L"hideTrayOverflowTooltips") != 0,
-        std::memory_order_relaxed);
+    g_settings.taskbarAppTooltipMode.store(
+        LoadToolTipMode(L"taskbarAppTooltipMode"), std::memory_order_relaxed);
+    g_settings.startButtonTooltipMode.store(
+        LoadToolTipMode(L"startButtonTooltipMode"), std::memory_order_relaxed);
+    g_settings.systemTrayTooltipMode.store(
+        LoadToolTipMode(L"systemTrayTooltipMode"), std::memory_order_relaxed);
+    g_settings.trayOverflowTooltipMode.store(
+        LoadToolTipMode(L"trayOverflowTooltipMode"), std::memory_order_relaxed);
 
-    int delayMs = Wh_GetIntSetting(L"tooltipHoverDelayMs");
-    delayMs = std::clamp(delayMs, -1, 10000);
-    g_settings.tooltipHoverDelayMs.store(delayMs, std::memory_order_relaxed);
+    auto loadDelay = [](PCWSTR name) {
+        return std::clamp(Wh_GetIntSetting(name), 0, 10000);
+    };
+    g_settings.taskbarAppHoverDelayMs.store(
+        loadDelay(L"taskbarAppHoverDelayMs"), std::memory_order_relaxed);
+    g_settings.startButtonHoverDelayMs.store(
+        loadDelay(L"startButtonHoverDelayMs"), std::memory_order_relaxed);
+    g_settings.systemTrayHoverDelayMs.store(
+        loadDelay(L"systemTrayHoverDelayMs"), std::memory_order_relaxed);
+    g_settings.trayOverflowHoverDelayMs.store(
+        loadDelay(L"trayOverflowHoverDelayMs"), std::memory_order_relaxed);
 }
 
 struct StartButtonHoverScope {
@@ -414,19 +487,29 @@ struct TrackedToolTip {
 static std::unordered_map<void*, TrackedToolTip> s_trackedToolTips;
 static std::mutex s_toolTipsMutex;
 
+static constexpr std::atomic<ToolTipMode> Settings::* kAreaModes[] = {
+    nullptr,                            // ToolTipArea::Unknown
+    &Settings::taskbarAppTooltipMode,   // ToolTipArea::TaskbarApp
+    &Settings::startButtonTooltipMode,  // ToolTipArea::StartButton
+    &Settings::systemTrayTooltipMode,   // ToolTipArea::SystemTray
+    &Settings::trayOverflowTooltipMode, // ToolTipArea::TrayOverflow
+};
+
+static constexpr std::atomic<int> Settings::* kAreaDelays[] = {
+    nullptr,                             // ToolTipArea::Unknown
+    &Settings::taskbarAppHoverDelayMs,   // ToolTipArea::TaskbarApp
+    &Settings::startButtonHoverDelayMs,  // ToolTipArea::StartButton
+    &Settings::systemTrayHoverDelayMs,   // ToolTipArea::SystemTray
+    &Settings::trayOverflowHoverDelayMs, // ToolTipArea::TrayOverflow
+};
+
 static bool IsAreaSuppressed(ToolTipArea area) {
-    static constexpr std::atomic<bool> Settings::* kAreaSettings[] = {
-        nullptr,                             // ToolTipArea::Unknown
-        &Settings::hideTaskbarAppTooltips,   // ToolTipArea::TaskbarApp
-        &Settings::hideStartButtonTooltip,   // ToolTipArea::StartButton
-        &Settings::hideSystemTrayTooltips,   // ToolTipArea::SystemTray
-        &Settings::hideTrayOverflowTooltips, // ToolTipArea::TrayOverflow
-    };
     const auto idx = static_cast<size_t>(area);
-    if (idx >= std::size(kAreaSettings) || !kAreaSettings[idx]) {
+    if (idx >= std::size(kAreaModes) || !kAreaModes[idx]) {
         return false;
     }
-    return (g_settings.*kAreaSettings[idx]).load(std::memory_order_relaxed);
+    return (g_settings.*kAreaModes[idx]).load(std::memory_order_relaxed) ==
+           ToolTipMode::Hidden;
 }
 
 static void RegisterToolTip(void* pToolTip, ToolTipArea area) {
@@ -691,6 +774,66 @@ static bool IsTaskbarXamlCaller(void* returnAddress) {
            GetWindowThreadProcessId(hTaskbarWnd, nullptr) == GetCurrentThreadId();
 }
 
+static bool HasAnyCustomHoverDelay() {
+    return g_settings.taskbarAppTooltipMode.load(std::memory_order_relaxed) ==
+               ToolTipMode::CustomDelay ||
+           g_settings.startButtonTooltipMode.load(std::memory_order_relaxed) ==
+               ToolTipMode::CustomDelay ||
+           g_settings.systemTrayTooltipMode.load(std::memory_order_relaxed) ==
+               ToolTipMode::CustomDelay ||
+           g_settings.trayOverflowTooltipMode.load(std::memory_order_relaxed) ==
+               ToolTipMode::CustomDelay;
+}
+
+static ToolTipArea DetectCursorToolTipArea() {
+    POINT pt{};
+    if (GetCursorPos(&pt)) {
+        HWND hPointWnd = WindowFromPoint(pt);
+        HWND hRoot = hPointWnd ? GetAncestor(hPointWnd, GA_ROOT) : nullptr;
+        if (hRoot) {
+            WCHAR className[64] = {0};
+            if (GetClassNameW(hRoot, className, ARRAYSIZE(className))) {
+                if (_wcsicmp(className,
+                             L"TopLevelWindowForOverflowXamlIsland") == 0 ||
+                    _wcsicmp(className, L"NotifyIconOverflowWindow") == 0) {
+                    return ToolTipArea::TrayOverflow;
+                }
+            }
+        }
+
+        HWND hTaskbarWnd = GetTaskbarWnd();
+        if (hTaskbarWnd) {
+            HWND hTrayNotify =
+                FindWindowExW(hTaskbarWnd, nullptr, L"TrayNotifyWnd", nullptr);
+            RECT trayRect{};
+            if (hTrayNotify && GetWindowRect(hTrayNotify, &trayRect) &&
+                PtInRect(&trayRect, pt)) {
+                return ToolTipArea::SystemTray;
+            }
+        }
+    }
+
+    if (t_startButtonHoverDepth > 0 || t_startButtonHovered) {
+        return ToolTipArea::StartButton;
+    }
+
+    return ToolTipArea::TaskbarApp;
+}
+
+static bool TryResolveCustomHoverDelayMs(ToolTipArea area, int& outDelayMs) {
+    const auto idx = static_cast<size_t>(area);
+    if (idx >= std::size(kAreaModes) || !kAreaModes[idx] || !kAreaDelays[idx]) {
+        return false;
+    }
+    if ((g_settings.*kAreaModes[idx]).load(std::memory_order_relaxed) !=
+        ToolTipMode::CustomDelay) {
+        return false;
+    }
+    outDelayMs =
+        (g_settings.*kAreaDelays[idx]).load(std::memory_order_relaxed);
+    return true;
+}
+
 using SystemParametersInfoW_t = decltype(&SystemParametersInfoW);
 static SystemParametersInfoW_t SystemParametersInfoW_Original = nullptr;
 
@@ -698,16 +841,13 @@ static BOOL WINAPI SystemParametersInfoW_Hook(UINT uiAction,
                                               UINT uiParam,
                                               PVOID pvParam,
                                               UINT fWinIni) {
-    if (uiAction == SPI_GETMOUSEHOVERTIME && pvParam) {
-        int delayMs =
-            g_settings.tooltipHoverDelayMs.load(std::memory_order_relaxed);
-        if (delayMs != 0 && IsTaskbarXamlCaller(__builtin_return_address(0))) {
-            if (delayMs < 0) {
-                *static_cast<UINT*>(pvParam) = 0;
-            } else {
-                *static_cast<UINT*>(pvParam) =
-                    static_cast<UINT>((delayMs + 1) / 2);
-            }
+    if (uiAction == SPI_GETMOUSEHOVERTIME && pvParam &&
+        HasAnyCustomHoverDelay() &&
+        IsTaskbarXamlCaller(__builtin_return_address(0))) {
+        int delayMs = 0;
+        if (TryResolveCustomHoverDelayMs(DetectCursorToolTipArea(), delayMs)) {
+            *static_cast<UINT*>(pvParam) =
+                (delayMs == 0) ? 0U : static_cast<UINT>((delayMs + 1) / 2);
             return TRUE;
         }
     }
@@ -735,13 +875,17 @@ static HRESULT __stdcall ToolTip_put_IsOpen_Hook(void* pThis, boolean value) {
     }
 
     bool hideApps =
-        g_settings.hideTaskbarAppTooltips.load(std::memory_order_relaxed);
+        g_settings.taskbarAppTooltipMode.load(std::memory_order_relaxed) ==
+        ToolTipMode::Hidden;
     bool hideStart =
-        g_settings.hideStartButtonTooltip.load(std::memory_order_relaxed);
+        g_settings.startButtonTooltipMode.load(std::memory_order_relaxed) ==
+        ToolTipMode::Hidden;
     bool hideTray =
-        g_settings.hideSystemTrayTooltips.load(std::memory_order_relaxed);
+        g_settings.systemTrayTooltipMode.load(std::memory_order_relaxed) ==
+        ToolTipMode::Hidden;
     bool hideDrawer =
-        g_settings.hideTrayOverflowTooltips.load(std::memory_order_relaxed);
+        g_settings.trayOverflowTooltipMode.load(std::memory_order_relaxed) ==
+        ToolTipMode::Hidden;
 
     if (hideApps && hideStart && hideTray && hideDrawer) {
         // All areas suppressed: always suppress with zero overhead
@@ -1153,6 +1297,7 @@ static void __cdecl ExperienceToggleButton_UpdateHover_Hook(void* pThis,
     auto* pInner = pThis ? *(reinterpret_cast<IUnknown* const*>(pThis) + 1)
                          : nullptr;
     if (pInner && IsElementStartButton(pInner)) {
+        t_startButtonHovered = isHover;
         RegisterStartButtonToolTipFromInstance(pThis);
         StartButtonHoverScope scope;
         if (ExperienceToggleButton_UpdateHover_Original) {
@@ -1389,17 +1534,20 @@ void Wh_ModAfterInit() {
 void Wh_ModSettingsChanged() {
     LoadSettings();
     Wh_Log(
-        L"[SETTINGS] Updated settings (hideTaskbarApp=%d, hideStartButton=%d, "
-        L"hideSystemTray=%d, hideTrayOverflow=%d, delayMs=%d)",
-        g_settings.hideTaskbarAppTooltips.load(std::memory_order_relaxed) ? 1
-                                                                          : 0,
-        g_settings.hideStartButtonTooltip.load(std::memory_order_relaxed) ? 1
-                                                                          : 0,
-        g_settings.hideSystemTrayTooltips.load(std::memory_order_relaxed) ? 1
-                                                                          : 0,
-        g_settings.hideTrayOverflowTooltips.load(std::memory_order_relaxed) ? 1
-                                                                            : 0,
-        g_settings.tooltipHoverDelayMs.load(std::memory_order_relaxed));
+        L"[SETTINGS] Updated settings (taskbarApp=%s/%dms, "
+        L"startButton=%s/%dms, systemTray=%s/%dms, trayOverflow=%s/%dms)",
+        ToolTipModeName(
+            g_settings.taskbarAppTooltipMode.load(std::memory_order_relaxed)),
+        g_settings.taskbarAppHoverDelayMs.load(std::memory_order_relaxed),
+        ToolTipModeName(
+            g_settings.startButtonTooltipMode.load(std::memory_order_relaxed)),
+        g_settings.startButtonHoverDelayMs.load(std::memory_order_relaxed),
+        ToolTipModeName(
+            g_settings.systemTrayTooltipMode.load(std::memory_order_relaxed)),
+        g_settings.systemTrayHoverDelayMs.load(std::memory_order_relaxed),
+        ToolTipModeName(
+            g_settings.trayOverflowTooltipMode.load(std::memory_order_relaxed)),
+        g_settings.trayOverflowHoverDelayMs.load(std::memory_order_relaxed));
 }
 
 void Wh_ModBeforeUninit() {
