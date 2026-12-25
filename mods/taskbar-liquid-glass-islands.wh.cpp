@@ -29,7 +29,7 @@ glass island for the system tray.
 - Adjustable refraction, lens curvature and chromatic dispersion
 - Directional specular highlights, rim lighting and inner shading
 - Independent main dock and system tray dimensions
-- Screenshot support with a shared screen capture session
+- One capture session per taskbar, shared by both glass islands
 - Configurable render frame rate and cached lighting maps
 - Automatic wallpaper reflections for maximized and fullscreen applications
 - Optional wallpaper-only reflections for both islands
@@ -44,8 +44,18 @@ Turn off multiple monitors to remove all secondary customizations.
 
 ## Now Playing
 
-Disable Taskbar Fluent Media Player or other tray players before enabling
-the built-in player. Keep the separate tray island enabled. The default
+The player is optional and off by default. Enable it under **Enable built-in
+media controls** to place controls inside the primary tray lens. The glass
+and controls share one layout calculation. It accounts for native tray
+icons, clock inset and DPI when sizing the lens and switching to compact
+controls. An independent overlay would need to coordinate those measurements
+with the glass renderer to avoid covering the clock or spilling outside the lens.
+
+If you already use Island Media Controls, Taskbar Fluent Media Player or
+another player, leave the built-in controls off. You can still adjust the
+tray glass width independently.
+
+To use the built-in player, keep the separate tray island enabled. The default
 uses three solid transport icons with the glass of the island behind them.
 Select Square or Horizontal in Player layout to try the inline cards.
 The tray grows to fit and the main lens may narrow on smaller displays.
@@ -229,7 +239,7 @@ draws on [Island Media Controls](https://github.com/usho-lear/island-media-contr
   $description: Rounds the live preview surface where available. 0 leaves the image unchanged.
 - previewItemRadius: 18
   $name: Preview highlight corner radius (0 to 48)
-- musicEnabled: true
+- musicEnabled: false
   $name: Enable built-in media controls
   $description: Disable other tray players first. Requires the separate tray island.
 - musicLayout: compact
@@ -385,9 +395,6 @@ draws on [Island Media Controls](https://github.com/usho-lear/island-media-contr
 - extraHeight: 0
   $name: Additional main glass height (px)
   $description: Adds up to 160 px to the selected height. The glass grows upward at the screen edge.
-- debugDump: false
-  $name: Save debug frame
-  $description: Saves a local BMP in %TEMP%\taskbar-liquid-glass-advanced.bmp. It may contain part of the screen.
 */
 // ==/WindhawkModSettings==
 
@@ -428,6 +435,7 @@ SOFTWARE.
 #include <cwctype>
 #include <deque>
 #include <memory>
+#include <optional>
 
 #include <d2d1_1.h>
 #include <d2d1_1helper.h>
@@ -535,7 +543,7 @@ static constexpr UINT kTimerIntervalMs = 20;
 
 struct Settings {
     bool multiMonitor = true, glassOn = true, dockOn = true;
-    bool musicEnabled = true, musicHover = false, musicHide = false,
+    bool musicEnabled = false, musicHover = false, musicHide = false,
          clockBold = true;
     int musicLayout = 0, musicScale = 85, musicReserve = 0, musicDelay = 320,
         clockTime = 17, clockDate = 17;
@@ -663,9 +671,9 @@ struct Layout {
 std::mutex g_settingsMutex;
 Settings g_settings, g_secondary;
 
-std::thread g_thread;
+// Explorer can terminate without invoking Wh_ModUninit. Only join on unload.
+[[clang::no_destroy]] std::optional<std::thread> g_thread;
 std::atomic<bool> g_stop{false};
-std::atomic<bool> g_dumpRequested{false};
 std::atomic<int> g_callbacksInFlight{0};
 Settings GetSettings(bool extra = false) {
     std::lock_guard lock(g_settingsMutex);
@@ -785,10 +793,6 @@ void LoadSettings() {
     PCWSTR tint = Wh_GetStringSetting(L"tintColor");
     settings.tintArgb = ParseColor(tint, 0x05090909);
     Wh_FreeStringSetting(tint);
-
-    if (Wh_GetIntSetting(L"debugDump")) {
-        g_dumpRequested = true;
-    }
 
     Settings other = settings;
     other.musicEnabled = false;
@@ -995,6 +999,10 @@ HWND lastBar = nullptr;
 DWORD owner = 0;
 ULONGLONG nextScan = 0;
 bool ready = false;
+bool attempted = false;
+HWINEVENTHOOK shellHook = nullptr, hoverHook = nullptr;
+std::atomic<bool> previewPending{false}, treePending{false}, forceTree{false};
+std::atomic<ULONGLONG> confirmAt{0};
 
 bool resolve(HMODULE dll) {
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
@@ -1018,11 +1026,25 @@ bool resolve(HMODULE dll) {
                                     ARRAYSIZE(taskbarDllHooks)) ||
         !siteTable || !host || !heightMethod || !drop)
         return false;
+#if defined(_M_X64) || defined(__x86_64__)
     auto p = static_cast<const BYTE*>(heightMethod);
     if (p[0] != 0x48 || p[1] != 0x83 || p[2] != 0xec || p[4] != 0x48 ||
         p[5] != 0x83 || p[6] != 0xc1 || p[7] > 0x7f || !p[7] || p[7] % 8)
         return false;
     offset = p[7];
+#elif defined(_M_ARM64) || defined(__aarch64__)
+    // pacibsp, stp fp/lr, mov fp/sp, ldr Xt, [x0, #imm9]!
+    auto p = static_cast<const DWORD*>(heightMethod);
+    if (p[0] != 0xD503237F || (p[1] & 0xFFC07FFF) != 0xA9807BFD ||
+        p[2] != 0x910003FD || (p[3] & 0xFFF00FE0) != 0xF8400C00)
+        return false;
+    const unsigned imm = (p[3] >> 12) & 0x1ff;
+    if (!imm || imm > 0xff || imm % 8)
+        return false;
+    offset = static_cast<int>(imm);
+#else
+    return false;
+#endif
     return true;
 }
 X::XamlRoot rootFor(HWND bar, bool secondary = false) {
@@ -1235,6 +1257,7 @@ void WINAPI afterTemplate(void* self) {
     try {
         if (restoring || !self || !GetSettings().roundPreviews)
             return;
+        previewPending = true;
         HWND bar = FindTaskbarInThisProcess();
         if (!bar ||
             GetWindowThreadProcessId(bar, nullptr) != GetCurrentThreadId())
@@ -1524,7 +1547,7 @@ void onUi(HWND bar) {
             visit(top, opt);
     }
     auto now = GetTickCount64();
-    if (now >= state->full) {
+    if (forceTree.exchange(false) || now >= state->full) {
         scanningTray = true;
         extent = 0;
         try {
@@ -1552,8 +1575,10 @@ void onUi(HWND bar) {
         static int pending = -1;
         if (!shellOpen && extent == pending)
             NowPlaying::measured = extent;
+        if (!shellOpen && pending != extent && opt.musicEnabled)
+            confirmAt = now + 250;
         pending = extent;
-        state->full = now + 650;
+        state->full = now + 5000;
     }
     if (opt.roundPreviews)
         for (auto popup : Tree::GetOpenPopupsForXamlRoot(root))
@@ -1591,31 +1616,103 @@ void request(HWND bar) {
                         &result);
     UnhookWindowsHookEx(hook);
 }
-void poll(HWND bar) {
-    if (!bar || GetTickCount64() < nextScan)
+// Delivered on the rendering thread. Do not access XAML here.
+void CALLBACK shellEvent(HWINEVENTHOOK,
+                         DWORD event,
+                         HWND hwnd,
+                         LONG object,
+                         LONG,
+                         DWORD,
+                         DWORD) {
+    if (!hwnd || restoring ||
+        (object != OBJID_WINDOW && object != OBJID_CLIENT))
         return;
-    nextScan = GetTickCount64() + 85;
+    WCHAR cls[96]{};
+    if (!GetClassNameW(GetAncestor(hwnd, GA_ROOT), cls, ARRAYSIZE(cls)))
+        return;
+    if (!wcscmp(cls, L"Shell_TrayWnd") ||
+        !wcscmp(cls, L"Shell_SecondaryTrayWnd")) {
+        if (event == EVENT_OBJECT_REORDER || event == EVENT_OBJECT_SHOW ||
+            event == EVENT_OBJECT_HIDE)
+            treePending = true;
+    } else if (!wcscmp(cls, L"TaskListThumbnailWnd") ||
+               !wcscmp(cls, L"XamlExplorerHostIslandWindow")) {
+        previewPending = true;
+    }
+}
+void poll(HWND bar) {
+    const auto now = GetTickCount64();
+    if (!bar || restoring || now < nextScan || (!ready && attempted))
+        return;
+    nextScan = now + 100;
     if (!ready) {
         auto dll = GetModuleHandleW(L"taskbar.dll");
         if (!dll) {
-            nextScan += 1000;
+            nextScan = now + 1000;
             return;
         }
+        attempted = true;
         signal = RegisterWindowMessageW(L"LiquidIslands.Native.19");
         ready = signal && resolve(dll);
         if (!ready) {
             Wh_Log(L"Native XAML styling unavailable, keeping glass only");
-            nextScan += 60000;
             return;
         }
+        shellHook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_REORDER,
+                                    nullptr, shellEvent, GetCurrentProcessId(),
+                                    0, WINEVENT_OUTOFCONTEXT);
+        hoverHook = SetWinEventHook(
+            EVENT_OBJECT_STATECHANGE, EVENT_OBJECT_STATECHANGE, nullptr,
+            shellEvent, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
     }
+    static ULONGLONG fallback = 0, settle = 0, nextTreeEvent = 0;
+    static RECT previous{};
+    static UINT lastDpi = 0;
+    RECT bounds{};
+    if (!GetWindowRect(bar, &bounds))
+        return;
+    UINT dpi = GetDpiForWindow(bar);
+    bool changed =
+        lastBar != bar || dpi != lastDpi || !EqualRect(&bounds, &previous);
+    bool full = changed || dirty.load() || now >= fallback;
+    if (now >= nextTreeEvent && treePending.exchange(false))
+        full = true;
+    if (auto due = confirmAt.load();
+        due && now >= due && confirmAt.compare_exchange_strong(due, 0))
+        full = true;
+    bool preview = previewPending.exchange(false);
+    if (preview)
+        settle = now + 180;
+    else if (settle && now >= settle) {
+        settle = 0;
+        preview = true;
+    }
+    if (!full && !preview)
+        return;
     if (GetSettings().roundPreviews)
         connectPreview();
+    else if (!full)
+        return;
+    previous = bounds;
+    lastDpi = dpi;
     lastBar = bar;
+    if (full) {
+        forceTree = true;
+        fallback = now + 5000;
+        nextTreeEvent = now + 1000;
+    }
     request(bar);
 }
 void shutdown() {
     restoring = true;
+    if (hoverHook) {
+        UnhookWinEvent(hoverHook);
+        hoverHook = nullptr;
+    }
+    if (shellHook) {
+        UnhookWinEvent(shellHook);
+        shellHook = nullptr;
+    }
     if (ready)
         request(lastBar);
     while (calls.load())
@@ -1653,7 +1750,7 @@ struct MediaState {
     std::wstring app;
     bool hasSession = false;
     bool playing = false;
-    std::wstring title = L"Nada reproduzindo";
+    std::wstring title = L"Nothing playing";
     std::wstring subtitle;
     std::wstring key;
     double durationSec = 0.0;
@@ -1691,20 +1788,32 @@ struct MediaBridge {
             seen = revision;
         }
     }
+    // Delegates only signal the worker. An in-flight callback keeps its event
+    // alive.
+    struct Signals {
+        HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        std::atomic<bool> metadata{true};
+        ~Signals() {
+            if (event)
+                CloseHandle(event);
+        }
+    };
+    std::shared_ptr<Signals> signals;
     HANDLE wakeEvent = nullptr;
     std::atomic<bool> stop{false};
-    std::atomic<bool> panelOpen{false}, blurArt{false};
+    std::atomic<bool> tracking{false}, blurArt{false};
     std::thread worker;
 
     void init() {
         stop = false;
-        wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-        if (!wakeEvent)
-            return;
         try {
+            signals = std::make_shared<Signals>();
+            wakeEvent = signals->event;
+            if (!wakeEvent)
+                return;
             worker = std::thread([this] { threadMain(); });
         } catch (...) {
-            CloseHandle(wakeEvent);
+            signals.reset();
             wakeEvent = nullptr;
         }
     }
@@ -1714,10 +1823,8 @@ struct MediaBridge {
             SetEvent(wakeEvent);
         if (worker.joinable())
             worker.join();
-        if (wakeEvent) {
-            CloseHandle(wakeEvent);
-            wakeEvent = nullptr;
-        }
+        wakeEvent = nullptr;
+        signals.reset();
     }
     void send(MediaCmd cmd, int64_t seekTicks = 0) {
         {
@@ -1956,7 +2063,65 @@ struct MediaBridge {
         std::wstring lastKey;
         std::vector<uint8_t> cachedRawBytes;
         int artRetryCount = 0;
-        Time nextPoll = 0;
+        Session watched{nullptr};
+        std::optional<winrt::event_token> current, list, media, playback,
+            timeline;
+        bool managerFallback = false, sessionFallback = false;
+        auto changed = [sig = signals](auto const&, auto const&) noexcept {
+            SetEvent(sig->event);
+        };
+        auto metadataChanged = [sig = signals](auto const&,
+                                               auto const&) noexcept {
+            sig->metadata = true;
+            SetEvent(sig->event);
+        };
+        auto detachSession = [&] {
+            if (watched) {
+                try {
+                    if (media)
+                        watched.MediaPropertiesChanged(*media);
+                } catch (...) {
+                }
+                try {
+                    if (playback)
+                        watched.PlaybackInfoChanged(*playback);
+                } catch (...) {
+                }
+                try {
+                    if (timeline)
+                        watched.TimelinePropertiesChanged(*timeline);
+                } catch (...) {
+                }
+            }
+            media = {};
+            playback = {};
+            timeline = {};
+            watched = nullptr;
+            sessionFallback = false;
+            signals->metadata = true;
+            cachedRawBytes.clear();
+            artRetryCount = 0;
+        };
+        auto detachAll = [&] {
+            detachSession();
+            if (manager) {
+                try {
+                    if (current)
+                        manager.CurrentSessionChanged(*current);
+                } catch (...) {
+                }
+                try {
+                    if (list)
+                        manager.SessionsChanged(*list);
+                } catch (...) {
+                }
+            }
+            current = {};
+            list = {};
+            manager = nullptr;
+            selected = nullptr;
+            managerFallback = false;
+        };
         uint64_t artVer = 0;
         bool lastBlurFlag = false;
         Time lastGood = 0;
@@ -1974,13 +2139,23 @@ struct MediaBridge {
             }
 
             try {
-                if (cmd == MediaCmd::None && !panelOpen.load()) {
-                    nextPoll = 0;
-                    WaitForSingleObject(wakeEvent, 1000);
+                if (cmd == MediaCmd::None && !tracking.load()) {
+                    detachAll();
+                    lastKey.clear();
+                    WaitForSingleObject(wakeEvent, INFINITE);
                     continue;
                 }
-                if (!manager)
+                if (!manager) {
                     manager = Manager::RequestAsync().get();
+                    if (manager) {
+                        try {
+                            current = manager.CurrentSessionChanged(changed);
+                            list = manager.SessionsChanged(changed);
+                        } catch (...) {
+                            managerFallback = true;
+                        }
+                    }
+                }
                 if (!manager) {
                     WaitForSingleObject(wakeEvent, 2000);
                     continue;
@@ -2011,6 +2186,22 @@ struct MediaBridge {
                     bool known = session && sessions.IndexOf(session, index);
                     selected = sessions.GetAt(known ? (index + 1) % n : 0);
                     session = selected;
+                }
+                if (session != watched) {
+                    detachSession();
+                    watched = session;
+                    if (watched) {
+                        lastKey.clear();
+                        try {
+                            media =
+                                watched.MediaPropertiesChanged(metadataChanged);
+                            playback = watched.PlaybackInfoChanged(changed);
+                            timeline =
+                                watched.TimelinePropertiesChanged(changed);
+                        } catch (...) {
+                            sessionFallback = true;
+                        }
+                    }
                 }
 
                 if (cmd != MediaCmd::None && session) {
@@ -2084,15 +2275,10 @@ struct MediaBridge {
                         default:
                             break;
                     }
-                    nextPoll = 0;
                 }
 
                 Time now = GetTickCount64();
-                bool forcePoll = (cmd != MediaCmd::None);
-                DWORD waitMs = panelOpen.load() ? 350 : 1200;
-
-                if (forcePoll || now >= nextPoll) {
-                    nextPoll = now + (panelOpen.load() ? 450 : 1800);
+                {
                     MediaState next;
                     next.fetchedTick = now;
                     next.artVersion = artVer;
@@ -2157,99 +2343,126 @@ struct MediaBridge {
                                 std::clamp(p, 0.0, next.durationSec);
                         }
 
-                        auto props = session.TryGetMediaPropertiesAsync().get();
-                        std::wstring title =
-                            props ? std::wstring(props.Title()) : L"";
-                        std::wstring artist =
-                            props ? std::wstring(props.Artist()) : L"";
-                        std::wstring app = friendlyApp(
-                            std::wstring(session.SourceAppUserModelId()));
+                        if (signals->metadata.exchange(false) ||
+                            lastKey.empty()) {
+                            auto props =
+                                session.TryGetMediaPropertiesAsync().get();
 
-                        next.app = app;
-                        if (looksLikeHexOrId(artist))
-                            artist.clear();
-                        if (title.empty() && !app.empty()) {
-                            title = app;
-                            app.clear();
-                        }
-                        if (title.empty())
-                            title = L"Midia ativa";
-                        next.title = title;
-                        next.subtitle = !artist.empty() ? artist : app;
-                        if (next.subtitle == next.title)
-                            next.subtitle.clear();
-                        next.key = title + L"|" + artist + L"|" +
-                                   std::wstring(session.SourceAppUserModelId());
+                            std::wstring title =
+                                props ? std::wstring(props.Title()) : L"";
+                            std::wstring artist =
+                                props ? std::wstring(props.Artist()) : L"";
+                            std::wstring app = friendlyApp(
+                                std::wstring(session.SourceAppUserModelId()));
 
-                        bool keyChanged = (next.key != lastKey);
-                        bool curBlur = blurArt.load();
-                        bool needFetch = keyChanged || (artRetryCount < 3 &&
-                                                        cachedRawBytes.empty());
-                        bool needDecode = (curBlur != lastBlurFlag) &&
-                                          !cachedRawBytes.empty();
+                            next.app = app;
+                            if (looksLikeHexOrId(artist))
+                                artist.clear();
+                            if (title.empty() && !app.empty()) {
+                                title = app;
+                                app.clear();
+                            }
+                            if (title.empty())
+                                title = L"Media";
+                            next.title = title;
+                            next.subtitle = !artist.empty() ? artist : app;
+                            if (next.subtitle == next.title)
+                                next.subtitle.clear();
+                            next.key =
+                                title + L"|" + artist + L"|" +
+                                std::wstring(session.SourceAppUserModelId());
 
-                        if (keyChanged) {
-                            lastKey = next.key;
-                            cachedRawBytes.clear();
-                            artRetryCount = 0;
-                        }
+                            bool keyChanged = (next.key != lastKey);
+                            bool curBlur = blurArt.load();
+                            bool needFetch =
+                                keyChanged ||
+                                (artRetryCount < 3 && cachedRawBytes.empty());
+                            bool needDecode = (curBlur != lastBlurFlag) &&
+                                              !cachedRawBytes.empty();
 
-                        if (needFetch && props)
-                            try {
+                            if (keyChanged) {
+                                lastKey = next.key;
+                                cachedRawBytes.clear();
+                                artRetryCount = 0;
+                            }
+
+                            if (needFetch && !props)
                                 ++artRetryCount;
-                                auto ref = props.Thumbnail();
-                                if (ref) {
-                                    auto stream = ref.OpenReadAsync().get();
-                                    uint64_t rsz = stream.Size();
-                                    if (rsz > 0 && rsz <= 8ULL * 1024 * 1024) {
-                                        stream.Seek(0);
-                                        uint32_t sz = uint32_t(rsz);
-                                        winrt::Windows::Storage::Streams::Buffer
-                                            buf(sz);
-                                        auto readBuf =
-                                            stream
-                                                .ReadAsync(
-                                                    buf, sz,
+                            if (needFetch && props)
+                                try {
+                                    ++artRetryCount;
+                                    auto ref = props.Thumbnail();
+                                    if (ref) {
+                                        auto stream = ref.OpenReadAsync().get();
+                                        uint64_t rsz = stream.Size();
+                                        if (rsz > 0 &&
+                                            rsz <= 8ULL * 1024 * 1024) {
+                                            stream.Seek(0);
+                                            uint32_t sz = uint32_t(rsz);
+                                            winrt::Windows::Storage::Streams::
+                                                Buffer buf(sz);
+                                            auto readBuf =
+                                                stream
+                                                    .ReadAsync(
+                                                        buf, sz,
+                                                        winrt::Windows::
+                                                            Storage::Streams::
+                                                                InputStreamOptions::
+                                                                    ReadAhead)
+                                                    .get();
+                                            uint32_t len = readBuf.Length();
+                                            if (len > 0) {
+                                                auto reader =
                                                     winrt::Windows::Storage::
-                                                        Streams::
-                                                            InputStreamOptions::
-                                                                ReadAhead)
-                                                .get();
-                                        uint32_t len = readBuf.Length();
-                                        if (len > 0) {
-                                            auto reader = winrt::Windows::
-                                                Storage::Streams::DataReader::
-                                                    FromBuffer(readBuf);
-                                            cachedRawBytes.resize(len);
-                                            reader.ReadBytes(
-                                                winrt::array_view<uint8_t>(
-                                                    cachedRawBytes.data(),
-                                                    cachedRawBytes.data() +
-                                                        len));
-                                            needDecode = true;
+                                                        Streams::DataReader::
+                                                            FromBuffer(readBuf);
+                                                cachedRawBytes.resize(len);
+                                                reader.ReadBytes(
+                                                    winrt::array_view<uint8_t>(
+                                                        cachedRawBytes.data(),
+                                                        cachedRawBytes.data() +
+                                                            len));
+                                                needDecode = true;
+                                            }
                                         }
                                     }
                                 }
-                            }
 
-                            catch (...) {
-                                cachedRawBytes.clear();
-                            }
-                        if (needDecode && !cachedRawBytes.empty()) {
-                            lastBlurFlag = curBlur;
-                            next.artPixels =
-                                std::make_shared<std::vector<DWORD>>();
-                            if (decodeArt(cachedRawBytes, 336, *next.artPixels,
-                                          next.artW, next.artH, next.domR,
-                                          next.domG, next.domB, curBlur)) {
-                                next.hasArt = true;
+                                catch (...) {
+                                    cachedRawBytes.clear();
+                                }
+                            if (needDecode && !cachedRawBytes.empty()) {
+                                lastBlurFlag = curBlur;
+                                next.artPixels =
+                                    std::make_shared<std::vector<DWORD>>();
+                                if (decodeArt(cachedRawBytes, 336,
+                                              *next.artPixels, next.artW,
+                                              next.artH, next.domR, next.domG,
+                                              next.domB, curBlur)) {
+                                    next.hasArt = true;
+                                    next.artVersion = ++artVer;
+                                }
+                            } else if (keyChanged) {
+                                next.hasArt = false;
                                 next.artVersion = ++artVer;
+                            } else {
+                                std::lock_guard<std::mutex> lk(mtx);
+                                next.hasArt = state.hasArt;
+                                next.artW = state.artW;
+                                next.artH = state.artH;
+                                next.artPixels = state.artPixels;
+                                next.domR = state.domR;
+                                next.domG = state.domG;
+                                next.domB = state.domB;
                             }
-                        } else if (keyChanged) {
-                            next.hasArt = false;
-                            next.artVersion = ++artVer;
                         } else {
+                            // Playback and timeline notifications do not
+                            // require a metadata request.
                             std::lock_guard<std::mutex> lk(mtx);
+                            next.title = state.title;
+                            next.subtitle = state.subtitle;
+                            next.key = state.key;
+                            next.app = state.app;
                             next.hasArt = state.hasArt;
                             next.artW = state.artW;
                             next.artH = state.artH;
@@ -2277,11 +2490,19 @@ struct MediaBridge {
                     if (!commands.empty())
                         continue;
                 }
-                if (wakeEvent)
-                    WaitForSingleObject(wakeEvent, waitMs);
+                // Normally sleep until an event, command, visibility change or
+                // shutdown.
+                bool retryArt =
+                    watched && cachedRawBytes.empty() && artRetryCount < 3;
+                DWORD waitMs =
+                    retryArt ? 1000
+                             : (managerFallback || sessionFallback ? 5000
+                                                                   : INFINITE);
+                if (WaitForSingleObject(wakeEvent, waitMs) == WAIT_TIMEOUT &&
+                    (sessionFallback || retryArt))
+                    signals->metadata = true;
             } catch (...) {
-                manager = nullptr;
-                selected = nullptr;
+                detachAll();
                 lastKey.clear();
                 cachedRawBytes.clear();
                 if (!lastGood || GetTickCount64() - lastGood >= 1800) {
@@ -2293,6 +2514,7 @@ struct MediaBridge {
                     WaitForSingleObject(wakeEvent, 1000);
             }
         }
+        detachAll();
         winrt::uninit_apartment();
     }
 };
@@ -2324,7 +2546,6 @@ struct Surface {
         pixels = nullptr;
         w = h = 0;
     }
-    ~Surface() { reset(); }
     bool ensure(int width, int height) {
         if (pixels && w == width && h == height)
             return true;
@@ -2353,7 +2574,7 @@ struct Surface {
 
 namespace G = Gdiplus;
 using Ink = G::Color;
-MediaBridge worker;
+[[clang::no_destroy]] std::optional<MediaBridge> worker;
 MediaState song;
 uint64_t seen = 0;
 ULONG_PTR token = 0;
@@ -2444,7 +2665,8 @@ void hide() {
     closePopup();
     blockHover = false;
     mini.conceal();
-    worker.panelOpen = false;
+    if (worker && worker->tracking.exchange(false) && worker->wakeEvent)
+        SetEvent(worker->wakeEvent);
 }
 void expand(bool pin) {
     pinned = pin;
@@ -2657,7 +2879,7 @@ struct Painter {
             bind({14, 439, 230, 41}, Action::Cycle, song.count > 1);
             art({20, 445, 29, 29}, 7);
             text({55, 441, 151, 37},
-                 song.app.empty() ? (song.hasSession ? L"Mídia" : L"Sem sessão")
+                 song.app.empty() ? (song.hasSession ? L"Media" : L"No session")
                                   : song.app,
                  12, white, true);
             if (song.count > 1)
@@ -2766,22 +2988,22 @@ void action(Action a) {
             closePopup();
             break;
         case Action::Cycle:
-            worker.send(MediaCmd::Cycle);
+            worker->send(MediaCmd::Cycle);
             break;
         case Action::Prev:
-            worker.send(MediaCmd::Prev);
+            worker->send(MediaCmd::Prev);
             break;
         case Action::Next:
-            worker.send(MediaCmd::Next);
+            worker->send(MediaCmd::Next);
             break;
         case Action::Play:
-            worker.send(MediaCmd::PlayPause);
+            worker->send(MediaCmd::PlayPause);
             break;
         case Action::Shuffle:
-            worker.send(MediaCmd::Shuffle);
+            worker->send(MediaCmd::Shuffle);
             break;
         case Action::Repeat:
-            worker.send(MediaCmd::Repeat);
+            worker->send(MediaCmd::Repeat);
             break;
         case Action::Output: {
             closePopup();
@@ -2847,7 +3069,7 @@ LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     if (GetCapture() == hwnd)
                         ReleaseCapture();
                     if (id == Action::Seek && song.durationSec > 0)
-                        worker.send(
+                        worker->send(
                             MediaCmd::Seek,
                             int64_t(p->seek(x) * song.durationSec * 10000000.));
                     else if (id == p->hit(x, y))
@@ -2890,17 +3112,19 @@ void tick(HWND bar, const Layout& layout, const Settings& o) {
         }
     }
     if (!available || !o.musicEnabled || layout.Count() != 2 || obscured) {
-        if (mini.shown || popup.shown || worker.panelOpen)
+        if (mini.shown || popup.shown || (worker && worker->tracking))
             hide();
         return;
     }
 
-    if (!worker.panelOpen.exchange(true) && worker.wakeEvent)
-        SetEvent(worker.wakeEvent);
+    if (!worker)
+        return;
+    if (!worker->tracking.exchange(true) && worker->wakeEvent)
+        SetEvent(worker->wakeEvent);
     bool hadSession = song.hasSession, wasPlaying = song.playing,
          couldPlay = song.canPlay;
     auto rev = seen;
-    worker.readIfNew(song, seen);
+    worker->readIfNew(song, seen);
     active = song.hasSession;
     if (rev != seen) {
         static uint64_t lastArt = 0;
@@ -2995,6 +3219,7 @@ void tick(HWND bar, const Layout& layout, const Settings& o) {
         paint(popup, bar);
 }
 void init(HINSTANCE inst) {
+    worker.emplace();
     G::GdiplusStartupInput info;
     if (G::GdiplusStartup(&token, &info, nullptr) != G::Ok)
         return;
@@ -3012,18 +3237,20 @@ void init(HINSTANCE inst) {
         if (!p->hwnd)
             return;
     }
-    worker.init();
-    available = worker.wakeEvent != nullptr;
+    worker->init();
+    available = worker->wakeEvent != nullptr;
 }
 void stop(HINSTANCE inst) {
     hide();
-    worker.shutdown();
+    available = false;
+    worker->shutdown();
     for (auto p : {&mini, &popup}) {
         if (p->hwnd)
             DestroyWindow(p->hwnd);
         p->hwnd = nullptr;
         p->surface.reset();
     }
+    worker.reset();
     UnregisterClassW(className, inst);
     if (token)
         G::GdiplusShutdown(token);
@@ -3033,6 +3260,9 @@ void stop(HINSTANCE inst) {
 
 // One independent capture, swap chain and wallpaper cache per taskbar.
 struct Renderer : std::enable_shared_from_this<Renderer> {
+    RECT secondaryBounds{};
+    UINT secondaryDpi = 0;
+    ULONGLONG nextBoundsCheck = 0;
     HWND secondary = nullptr;
     ULONGLONG blankSince = 0;
     std::atomic<bool> g_needRestart{false};
@@ -3686,70 +3916,6 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         return true;
     }
 
-    void DumpBackBufferLocked() {
-        winrt::com_ptr<ID3D11Texture2D> backBuffer;
-        if (FAILED(g_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D),
-                                          backBuffer.put_void()))) {
-            return;
-        }
-        D3D11_TEXTURE2D_DESC desc{};
-        backBuffer->GetDesc(&desc);
-        desc.Usage = D3D11_USAGE_STAGING;
-        desc.BindFlags = 0;
-        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-        desc.MiscFlags = 0;
-        winrt::com_ptr<ID3D11Texture2D> staging;
-        if (FAILED(
-                g_d3dDevice->CreateTexture2D(&desc, nullptr, staging.put()))) {
-            return;
-        }
-        g_d3dContext->CopyResource(staging.get(), backBuffer.get());
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        if (FAILED(g_d3dContext->Map(staging.get(), 0, D3D11_MAP_READ, 0,
-                                     &mapped))) {
-            return;
-        }
-
-        WCHAR path[MAX_PATH];
-        DWORD length = GetTempPathW(ARRAYSIZE(path), path);
-        if (length && length < ARRAYSIZE(path) - 48) {
-            wcscat_s(path, L"taskbar-liquid-glass-advanced.bmp");
-            HANDLE file =
-                CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                            FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (file != INVALID_HANDLE_VALUE) {
-                DWORD rowBytes = desc.Width * 4;
-                BITMAPFILEHEADER fileHeader{};
-                BITMAPINFOHEADER infoHeader{};
-                fileHeader.bfType = 0x4D42;
-                fileHeader.bfOffBits = sizeof(fileHeader) + sizeof(infoHeader);
-                fileHeader.bfSize =
-                    fileHeader.bfOffBits + rowBytes * desc.Height;
-                infoHeader.biSize = sizeof(infoHeader);
-                infoHeader.biWidth = static_cast<LONG>(desc.Width);
-                infoHeader.biHeight = -static_cast<LONG>(desc.Height);
-                infoHeader.biPlanes = 1;
-                infoHeader.biBitCount = 32;
-                infoHeader.biCompression = BI_RGB;
-                DWORD written = 0;
-                WriteFile(file, &fileHeader, sizeof(fileHeader), &written,
-                          nullptr);
-                WriteFile(file, &infoHeader, sizeof(infoHeader), &written,
-                          nullptr);
-                for (UINT row = 0; row < desc.Height; ++row) {
-                    WriteFile(file,
-                              static_cast<BYTE*>(mapped.pData) +
-                                  static_cast<size_t>(row) * mapped.RowPitch,
-                              rowBytes, &written, nullptr);
-                }
-                CloseHandle(file);
-                Wh_Log(L"dumped %ux%u frame to %s", desc.Width, desc.Height,
-                       path);
-            }
-        }
-        g_d3dContext->Unmap(staging.get(), 0);
-    }
-
     // Build in destination coordinates, after displacement. A source-space
     // crop alone cannot reproduce a moving edge because capture is above the
     // bar.
@@ -3987,10 +4153,6 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             Wh_Log(L"EndDraw failed hr=0x%08X", static_cast<unsigned>(hr));
             g_needRestart = true;
             return;
-        }
-
-        if (!secondary && g_dumpRequested.exchange(false)) {
-            DumpBackBufferLocked();
         }
 
         g_lastDraw = std::chrono::steady_clock::now();
@@ -5178,6 +5340,18 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         if (!secondary)
             updateOverlays();
         HWND taskbar = secondary ? secondary : FindTaskbarInThisProcess();
+        if (secondary && settings.multiMonitor &&
+            GetTickCount64() >= nextBoundsCheck) {
+            nextBoundsCheck = GetTickCount64() + 500;
+            RECT r{};
+            UINT dpi = GetDpiForWindow(secondary);
+            if (GetWindowRect(secondary, &r) &&
+                (dpi != secondaryDpi || !EqualRect(&r, &secondaryBounds))) {
+                secondaryBounds = r;
+                secondaryDpi = dpi;
+                IslandShell::treePending = true;
+            }
+        }
         if (secondary && (!settings.multiMonitor || !settings.glassOn)) {
             ShowWindow(g_hwnd, SW_HIDE);
             return;
@@ -5404,7 +5578,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                        (moved || sourceChanged) && !restartCapture &&
                        g_framePool) {
                 recreateFramePool = true;
-            } else if ((moved || g_dumpRequested) && g_regionValid) {
+            } else if (moved && g_regionValid) {
                 DrawLocked();
             }
         }
@@ -5463,6 +5637,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 return DefWindowProcW(hwnd, message, wParam, lParam);
 
             case WM_DISPLAYCHANGE:
+                IslandShell::treePending = true;
                 g_needRestart = true;
                 return 0;
 
@@ -5615,7 +5790,11 @@ void ThreadMain() {
 
 BOOL Wh_ModInit() {
     LoadSettings();
-    g_thread = std::thread(ThreadMain);
+    try {
+        g_thread.emplace(ThreadMain);
+    } catch (...) {
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -5626,7 +5805,7 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModUninit() {
     g_stop = true;
-    if (g_thread.joinable()) {
-        g_thread.join();
-    }
+    if (g_thread && g_thread->joinable())
+        g_thread->join();
+    g_thread.reset();
 }
