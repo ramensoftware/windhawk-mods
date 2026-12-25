@@ -1,9 +1,10 @@
-﻿// ==WindhawkMod==
+// ==WindhawkMod==
 // @id              window-echo
 // @name            Window Echo
 // @description     Leaves short-lived translucent silhouettes behind windows as you drag them, without capturing screenshots or window contents.
 // @version         1.0.0
 // @author          metanoid18
+// @github          https://github.com/Metanoid18
 // @license         MIT
 // @include         windhawk.exe
 // @compilerOptions -ldwmapi -lshcore -luser32 -lgdi32 -ladvapi32 -lole32 -luuid
