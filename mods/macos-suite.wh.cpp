@@ -73,7 +73,8 @@ switch in the first settings section.
 - **Notifications**: Windows notifications appear in a Dynamic Island-style pill
   at the top center, under the menu bar, and Windows' own banner is hidden. It
   pauses on hover, opens the app on click, follows the Windows theme and respects
-  Do Not Disturb and each app's notification settings.
+  Do Not Disturb and each app's notification settings. Calls, alarms and
+  reminders keep Windows' own banner, with its buttons.
 
 Windows 11 x64. The animation also works in 32-bit programs.
 
@@ -494,7 +495,7 @@ work of:
     $name:es-ES: "Mostrar puntos de páginación"
     $description: "Apple-style dots at the bottom to jump between pages"
     $description:es-ES: "Puntos estilo Apple en la parte inferior para saltar de página"
-  - hideLabels: true
+  - hideLabels: false
     $name: "Hide app names"
     $name:es-ES: "Ocultar nombres de aplicaciones"
     $description: "Hides the text under the icons and centers them vertically"
@@ -531,7 +532,7 @@ work of:
     $name:es-ES: "Margen interno de icono (%)"
     $description: "Spacing used to align icons when the zoom effect is off"
     $description:es-ES: "Espacio de separación para alinear iconos cuando el efecto zoom esta desactivado"
-  - iconZoom: false
+  - iconZoom: true
     $name: "Zoomed icons (fill the mask)"
     $name:es-ES: "Iconos con Efecto Zoom (Abarcar Máscara)"
     $description: "Enlarges the icons until they fill the squircle mask from edge to edge, for a uniform look like macOS Big Sur/Sonoma."
@@ -600,6 +601,11 @@ work of:
     $name:es-ES: "Ocultar apps sin icono"
     $description: "Hides the shortcuts Windows shows with a blank page (no icon of their own): documentation, links and loose utilities. One you gave an icon to is still shown."
     $description:es-ES: "Esconde los accesos que Windows muestra con la hoja en blanco (sin icono propio): documentación, enlaces y utilidades sueltas. Si le pusiste un icono propio, sí se muestra."
+  - hideSystemTools: false
+    $name: "Hide Windows tools"
+    $name:es-ES: "Ocultar herramientas de Windows"
+    $description: "Hides File Explorer, Windows Security, the administration, accessibility and developer tools, and similar utilities. Turn it off to see them all."
+    $description:es-ES: "Esconde el Explorador de archivos, Seguridad de Windows, las herramientas de administración, accesibilidad y programación, y utilidades parecidas. Desactívalo para verlas todas."
   - hiddenApps: ""
     $name: "Apps or words to hide"
     $name:es-ES: "Apps o palabras a ocultar"
@@ -8432,6 +8438,7 @@ struct Settings {
     bool hideNoIcon = true;
     bool hideLabels = false;
     std::vector<std::wstring> hiddenAppList;
+    bool hideSystemTools = true;  // the built-in list, SystemToolNames()
 };
 
 Settings g_settings;
@@ -8442,14 +8449,8 @@ std::wstring GetStringSetting(PCWSTR name) {
     return WindhawkUtils::StringSetting::make(name).get();
 }
 
-bool GetBoolSetting(PCWSTR name, bool defaultValue) {
-    WindhawkUtils::StringSetting str = WindhawkUtils::StringSetting::make(name);
-    if (!str.get() || !*str.get()) {
-        return defaultValue;
-    }
-    std::wstring s = str.get();
-    if (s == L"true" || s == L"1") return true;
-    if (s == L"false" || s == L"0") return false;
+// As a number: read as text, a switch comes back empty and its value was ignored.
+bool GetBoolSetting(PCWSTR name) {
     return Wh_GetIntSetting(name) != 0;
 }
 
@@ -8505,11 +8506,11 @@ void LoadSettings() {
     int inset = Wh_GetIntSetting(L"launchpad.iconInset");
     s.iconInset = std::clamp(inset > 0 ? inset : 14, 0, 40);
 
-    s.iconZoom = GetBoolSetting(L"launchpad.iconZoom", true);
+    s.iconZoom = GetBoolSetting(L"launchpad.iconZoom");
     int zoomAmt = Wh_GetIntSetting(L"launchpad.iconZoomAmount");
     s.iconZoomAmount = std::clamp(zoomAmt > 0 ? zoomAmt : 125, 100, 150);
 
-    s.iconMask = GetBoolSetting(L"launchpad.iconMask", true);
+    s.iconMask = GetBoolSetting(L"launchpad.iconMask");
     std::wstring hAnim = GetStringSetting(L"launchpad.hoverAnim");
     if (hAnim == L"tilt") hAnim = L"magnify";  // replaced animations
     if (hAnim == L"glow") hAnim = L"jelly";
@@ -8524,7 +8525,7 @@ void LoadSettings() {
     int hSpeed = Wh_GetIntSetting(L"launchpad.hoverSpeed");
     s.hoverSpeed = hSpeed > 0 ? std::clamp(hSpeed, 30, 400) : 100;
 
-    s.showTooltip = GetBoolSetting(L"launchpad.showTooltip", true);
+    s.showTooltip = GetBoolSetting(L"launchpad.showTooltip");
     std::wstring wStyle = GetStringSetting(L"launchpad.windowStyle");
     s.windowStyle = wStyle.empty() ? L"fullscreen" : wStyle;
     std::wstring lang = GetStringSetting(L"launchpad.language");
@@ -8538,20 +8539,20 @@ void LoadSettings() {
             s.spotlightShortcut = L"Win+S";
         }
     }
-    s.springAnim = GetBoolSetting(L"launchpad.springAnim", true) && suite::AnimationsAllowed();
+    s.springAnim = GetBoolSetting(L"launchpad.springAnim") && suite::AnimationsAllowed();
     int sSpeed = Wh_GetIntSetting(L"launchpad.springSpeed");
     s.springSpeed = sSpeed > 0 ? std::clamp(sSpeed, 80, 1000) : 280;
 
-    s.showTabs = GetBoolSetting(L"launchpad.showTabs", true);
-    s.searchFilesInAll = GetBoolSetting(L"launchpad.searchFilesInAll", true);
-    s.showDots = GetBoolSetting(L"launchpad.showDots", true);
-    s.hideDuplicates = GetBoolSetting(L"launchpad.hideDuplicates", true);
-    s.hideNoIcon = GetBoolSetting(L"launchpad.hideNoIcon", true);
-    s.hideLabels = GetBoolSetting(L"launchpad.hideLabels", false);
+    s.showTabs = GetBoolSetting(L"launchpad.showTabs");
+    s.searchFilesInAll = GetBoolSetting(L"launchpad.searchFilesInAll");
+    s.showDots = GetBoolSetting(L"launchpad.showDots");
+    s.hideDuplicates = GetBoolSetting(L"launchpad.hideDuplicates");
+    s.hideNoIcon = GetBoolSetting(L"launchpad.hideNoIcon");
+    s.hideLabels = GetBoolSetting(L"launchpad.hideLabels");
 
     std::wstring hidden = GetStringSetting(L"launchpad.hiddenApps");
-    std::wstring defaultHidden = L"explorador de archivos,file explorer,explorer.exe,copias de seguridad,desfragmentar,diagnostico de memoria,diagnóstico de memoria,grabacion de acciones,grabación de acciones,telemetria,registro de telemetria,seguridad de windows,defender,click to do,database compare,spreadsheet compare,configurar java,acerca de java,comprobar actualiza,actualizar java,java update,linux file,editor del registro,lupa,iniciador iscsi,informacion del sistema,información del sistema,mapa de caracteres,monitor de recursos,monitor de rendimiento,herramientas de windows,anaconda powershell,anaconda prompt,powershell ise,windows powershell (x86),origenes de datos odbc,orígenes de datos odbc,programador de tareas,servicios de componentes,preferencias de idioma,python install manager,obtener ayuda,narrador,samples,asistencia rapida,asistencia rápida,liberador de espacio,acceso por voz,acer purified voice,administracion de equipos,administración de equipos,configuracion del sistema,configuración del sistema,conexion a escritorio,conexión a escritorio,command prompt for vs,developer powershell for vs,visual studio installer,debuggable package manager,application verifier,windows app cert kit,windows software development kit,documentation for desktop,documentation for uwp,tools for desktop apps,tools for uwp apps,sample desktop apps,sample uwp apps,7-zip help,ayuda winrar,manual rar,que hay de nuevo en la,microsoft.wsl,wsl settings,ubuntu";
-    std::wstring combined = hidden.empty() ? defaultHidden : (hidden + L"," + defaultHidden);
+    s.hideSystemTools = GetBoolSetting(L"launchpad.hideSystemTools");
+    std::wstring const& combined = hidden;
     s.hiddenAppList.clear();
     size_t start = 0;
     while (start < combined.size()) {
@@ -9210,16 +9211,50 @@ bool HasNoIcon(const App& app) {
     return diff / (8 * 8) < 0.06f;  // the average gap per cell, over its four channels
 }
 
-bool IsAppHidden(const std::wstring& name, const std::wstring& parsing) {
-    if (g_settings.hiddenAppList.empty()) {
-        return false;
+// Windows' own tools and technical utilities, hidden while that switch is on.
+constexpr PCWSTR kSystemToolNames[] = {
+    L"explorador de archivos", L"file explorer", L"explorer.exe", L"copias de seguridad", L"desfragmentar",
+    L"diagnostico de memoria", L"diagnóstico de memoria", L"grabacion de acciones",
+    L"grabación de acciones", L"telemetria", L"registro de telemetria", L"seguridad de windows",
+    L"defender", L"click to do", L"database compare", L"spreadsheet compare", L"configurar java",
+    L"acerca de java", L"comprobar actualiza", L"actualizar java", L"java update", L"linux file",
+    L"editor del registro", L"lupa", L"iniciador iscsi", L"informacion del sistema",
+    L"información del sistema", L"mapa de caracteres", L"monitor de recursos", L"monitor de rendimiento",
+    L"herramientas de windows", L"anaconda powershell", L"anaconda prompt", L"powershell ise",
+    L"windows powershell (x86)", L"origenes de datos odbc", L"orígenes de datos odbc",
+    L"programador de tareas", L"servicios de componentes", L"preferencias de idioma",
+    L"python install manager", L"obtener ayuda", L"narrador", L"samples", L"asistencia rapida",
+    L"asistencia rápida", L"liberador de espacio", L"acceso por voz", L"acer purified voice",
+    L"administracion de equipos", L"administración de equipos", L"configuracion del sistema",
+    L"configuración del sistema", L"conexion a escritorio", L"conexión a escritorio",
+    L"command prompt for vs", L"developer powershell for vs", L"visual studio installer",
+    L"debuggable package manager", L"application verifier", L"windows app cert kit",
+    L"windows software development kit", L"documentation for desktop", L"documentation for uwp",
+    L"tools for desktop apps", L"tools for uwp apps", L"sample desktop apps", L"sample uwp apps",
+    L"7-zip help", L"ayuda winrar", L"manual rar", L"que hay de nuevo en la", L"microsoft.wsl",
+    L"wsl settings", L"ubuntu",
+};
+
+// `word` starting a word of `text`: "defender" is in "windows defender", not in "bitdefender".
+bool HasWordStart(const std::wstring& text, PCWSTR word) {
+    for (size_t at = text.find(word); at != std::wstring::npos; at = text.find(word, at + 1)) {
+        if (at == 0 || !iswalnum(text[at - 1])) return true;
     }
+    return false;
+}
+
+bool IsAppHidden(const std::wstring& name, const std::wstring& parsing) {
     std::wstring lowerName = ToLower(name);
     std::wstring lowerTarget = ToLower(parsing);
     for (const auto& hidden : g_settings.hiddenAppList) {
         if (lowerName.find(hidden) != std::wstring::npos ||
             lowerTarget.find(hidden) != std::wstring::npos) {
             return true;
+        }
+    }
+    if (g_settings.hideSystemTools) {
+        for (PCWSTR tool : kSystemToolNames) {
+            if (HasWordStart(lowerName, tool) || HasWordStart(lowerTarget, tool)) return true;
         }
     }
     return false;
@@ -9233,8 +9268,9 @@ bool ShouldSkip(const std::wstring& name, const std::wstring& parsing) {
     std::wstring lowerTarget = ToLower(parsing);
 
     // Ocultar explorer.exe / Explorador de archivos por defecto (Finder vive en el dock en macOS, no en Launchpad)
-    if (lowerName == L"explorador de archivos" || lowerName == L"file explorer" ||
-        lowerName == L"explorer" || lowerTarget.find(L"explorer.exe") != std::wstring::npos) {
+    if (g_settings.hideSystemTools &&
+        (lowerName == L"explorador de archivos" || lowerName == L"file explorer" ||
+         lowerName == L"explorer" || lowerTarget.find(L"explorer.exe") != std::wstring::npos)) {
         return true;
     }
 
@@ -14250,9 +14286,19 @@ void CommitRenameModal() {
     if (!newName.empty() && newName != g_renameModal.appName) {
         std::filesystem::path oldP(g_renameModal.lnkPath);
         std::filesystem::path newP = oldP.parent_path() / (newName + L".lnk");
-        std::error_code ec;
-        std::filesystem::rename(oldP, newP, ec);
-        if (!ec) {
+        // Never over another shortcut: without MOVEFILE_REPLACE_EXISTING it fails instead.
+        if (!MoveFileExW(oldP.c_str(), newP.c_str(), 0)) {
+            const DWORD error = GetLastError();
+            const bool es = IsSpanishLanguage();
+            const bool taken = error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS;
+            MessageBoxW(g_wnd,
+                        taken ? (es ? L"Ya hay otra aplicación con ese nombre. Elige uno distinto."
+                                    : L"There is already another app with that name. Choose a different one.")
+                              : (es ? L"Windows no permitió cambiar el nombre de este acceso directo."
+                                    : L"Windows didn't allow this shortcut to be renamed."),
+                        es ? L"No se puede renombrar" : L"Can't rename", MB_OK | MB_ICONINFORMATION);
+            return;  // the dialog stays open, to type another
+        } else {
             SHChangeNotify(SHCNE_RENAMEITEM, SHCNF_PATHW, oldP.c_str(), newP.c_str());
             if (g_renameModal.pApp) {
                 std::wstring oldCustom = GetCustomIcon(g_renameModal.appName, g_renameModal.pApp->target);
@@ -14720,22 +14766,8 @@ void DeleteDownloadedIcon(std::wstring const& path) {
 void ApplyIconFile(App& app, std::wstring const& newIconPath) {
     std::wstring previous = GetCustomIcon(app.name, app.target);
     if (_wcsicmp(previous.c_str(), newIconPath.c_str()) != 0) DeleteDownloadedIcon(previous);
+    // Only in the mod's own list: the shortcut itself isn't touched, so restoring undoes it all.
     SetCustomIcon(app.name, app.target, newIconPath);
-
-    // Si tiene .lnk, actualizamos el acceso directo de Windows
-    if (!app.lnkPath.empty() && (EndsWith(ToLower(newIconPath), L".ico") ||
-                                EndsWith(ToLower(newIconPath), L".exe") ||
-                                EndsWith(ToLower(newIconPath), L".dll"))) {
-        ComPtr<IShellLinkW> link;
-        if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)))) {
-            ComPtr<IPersistFile> pf;
-            if (SUCCEEDED(link.As(&pf)) && SUCCEEDED(pf->Load(app.lnkPath.c_str(), STGM_READWRITE))) {
-                link->SetIconLocation(newIconPath.c_str(), 0);
-                pf->Save(app.lnkPath.c_str(), TRUE);
-                SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATH, app.lnkPath.c_str(), nullptr);
-            }
-        }
-    }
 
     // Sincronizar también con el Dock
     HKEY hTaskbarKey = nullptr;
@@ -30123,6 +30155,36 @@ namespace ShellToastSuppressor {
 // hooks inside that process never see those calls.
 std::mutex g_foreignMutex;
 std::vector<HWND> g_foreignBanners;
+std::unordered_map<HWND, POINT> g_bannerPlaces;  // where Windows had put each one
+
+// A call, an alarm or a reminder needs the buttons of Windows' own banner, so it is left
+// alone until it goes. 0: none on screen.
+std::atomic<ULONGLONG> g_keepBannerSince{0};
+constexpr ULONGLONG kKeepBannerMs = 10 * 60 * 1000;  // in case its end is never seen
+
+bool KeepingBanner() {
+    const ULONGLONG since = g_keepBannerSince.load();
+    return since && GetTickCount64() - since < kKeepBannerMs;
+}
+
+// From here on Windows' banner stays, and one already put away comes back.
+void KeepBanner() {
+    g_keepBannerSince.store(GetTickCount64());
+    std::lock_guard<std::mutex> lock(g_foreignMutex);
+    for (auto const& [banner, place] : g_bannerPlaces) {
+        RECT rc{};
+        if (IsWindow(banner) && GetWindowRect(banner, &rc) && rc.left <= -30000) {
+            SetWindowPos(banner, nullptr, place.x, place.y, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        }
+    }
+}
+
+// The banner went away. One that goes right after the notice is the previous one.
+void OnBannerGone() {
+    const ULONGLONG since = g_keepBannerSince.load();
+    if (since && GetTickCount64() - since > 2000) g_keepBannerSince.store(0);
+}
 
 void HideForeignBanner(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) return;
@@ -30133,7 +30195,13 @@ void HideForeignBanner(HWND hWnd) {
         }
     }
     RECT rc{};
-    if (GetWindowRect(hWnd, &rc) && rc.left <= -30000) return;  // already away
+    if (!GetWindowRect(hWnd, &rc) || rc.left <= -30000) return;  // already away
+    {
+        std::lock_guard<std::mutex> lock(g_foreignMutex);
+        std::erase_if(g_bannerPlaces, [](auto const& entry) { return !IsWindow(entry.first); });
+        g_bannerPlaces[hWnd] = {rc.left, rc.top};
+        if (KeepingBanner()) return;  // a call came in meanwhile
+    }
     // Moved, not hidden: SWP_HIDEWINDOW would go through the genie's hook here.
     SetWindowPos(hWnd, nullptr, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
@@ -30160,7 +30228,7 @@ std::mutex g_toastWndsMutex;
 std::vector<HWND> g_toastWnds;
 
 bool ShouldHideBannerNow() {
-    if (!g_hideDefaultBanner.load()) return false;
+    if (!g_hideDefaultBanner.load() || KeepingBanner()) return false;
     if (!FindWindowW(kNotchWndClass, nullptr)) return false;  // no island, keep Windows' own
     QUERY_USER_NOTIFICATION_STATE st = QUNS_ACCEPTS_NOTIFICATIONS;
     bool fullscreen = IsFullscreenActive(&st);
@@ -30808,6 +30876,18 @@ std::wstring ExtractXmlAttr(const std::wstring& tagText, const wchar_t* attr) {
     return DecodeXmlEntities(tagText.substr(pos + 1, end - (pos + 1)));
 }
 
+// A call, an alarm, a reminder or an urgent notice: Windows keeps it on screen, with buttons.
+bool NeedsWindowsBanner(const std::wstring& xml) {
+    const size_t open = xml.find(L"<toast");
+    const size_t end = open == std::wstring::npos ? open : xml.find(L'>', open);
+    if (end == std::wstring::npos) return false;
+    const std::wstring scenario = ExtractXmlAttr(xml.substr(open, end - open + 1), L"scenario");
+    for (PCWSTR kind : {L"incomingCall", L"alarm", L"reminder", L"urgent"}) {
+        if (_wcsicmp(scenario.c_str(), kind) == 0) return true;
+    }
+    return false;
+}
+
 void ParseToastXml(const std::wstring& xml,
                    std::vector<std::wstring>& outLines,
                    std::wstring& outLaunchArgs,
@@ -31341,6 +31421,10 @@ std::vector<NotificationItem> QueryNewToasts(
                 continue;
             }
             std::wstring xml = Utf8ToWide(payloadRaw);
+            if (NeedsWindowsBanner(xml)) {
+                ShellToastSuppressor::KeepBanner();
+                continue;
+            }
 
             std::vector<std::wstring> lines;
             std::wstring launchArgs;
@@ -33143,6 +33227,9 @@ void CALLBACK ToastWinEventProc(HWINEVENTHOOK,
                                  DWORD) {
     if (!hwnd || idObject != OBJID_WINDOW || idChild != 0) return;
     if (!IsCoreWindowClass(hwnd) || !IsBannerTitleHwnd(hwnd)) return;
+    if (event == EVENT_OBJECT_CLOAKED || event == EVENT_OBJECT_HIDE || event == EVENT_OBJECT_DESTROY) {
+        ShellToastSuppressor::OnBannerGone();
+    }
     if (ShellToastSuppressor::ShouldHideBannerNow()) ShellToastSuppressor::HideForeignBanner(hwnd);
     if (event != EVENT_OBJECT_CLOAKED && g_wakeEvent) SetEvent(g_wakeEvent);
 }
