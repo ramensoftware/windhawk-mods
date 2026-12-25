@@ -113,9 +113,10 @@ new places. In Windows default the clip slides aside for its menu, as Windows
 does it.
 
 Turn on **Clipboard search box** for the search bar and **Quick-paste with
-Alt+1 to Alt+9** for the "Alt 1" shortcut labels. Without search the tabs and
-menu share one row. The "..." menu in the header holds **Clear all**; the
-Pinned view has no menu there, because Clear all never removes pinned clips.
+Alt+1 to Alt+9** for the "Alt 1" shortcut labels. **Clear all** stands at the
+end of the row with All and Pinned, or shows as an icon where its text doesn't
+fit. It is Windows' own button: it keeps pinned clips and is hidden in the Pinned
+view.
 
 When a narrow panel or a large clip size leaves a clip's text too little
 room, a theme gives the text space back in steps, only as far as needed: it
@@ -130,17 +131,17 @@ animations are turned off in Windows.
 These pictures are test renders in EdgeHTML with Windows' clipboard styles and
 sample clips, not screenshots of the live panel.
 
-![Command theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-command.png)
+![Command theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-170-theme-command.png)
 
-![Compact theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-compact.png)
+![Compact theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-170-theme-compact.png)
 
-![Terminal theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-terminal.png)
+![Terminal theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-170-theme-terminal.png)
 
-![OLED theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-oled.png)
+![OLED theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-170-theme-oled.png)
 
-![Paper theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-paper.png)
+![Paper theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-170-theme-paper.png)
 
-![Neo Brutalism theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-180-theme-neo.png)
+![Neo Brutalism theme, test render with sample clips](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-170-theme-neo.png)
 
 ## Panel size
 
@@ -931,7 +932,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
 
   function clipboardAcceptsShortcuts() {
     var dm = S.delegationModel;
-    return !S.themeMenu && !S.previewEditor && isElementVisible(S.clipboardHeader) &&
+    return !S.previewEditor && isElementVisible(S.clipboardHeader) &&
       (!dm || typeof dm.isViewPresentedToUsers !== 'function' || dm.isViewPresentedToUsers());
   }
 
@@ -1195,7 +1196,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   function installPinned(expandedView, delegation) {
     if ((config.quickPaste || config.theme) && delegation && ko.isObservable(delegation.isViewPresentedToUsers)) {
       S.subs.push(delegation.isViewPresentedToUsers.subscribe(function (visible) {
-        if (!visible) { S.pasteChord = null; if (S.themeMenu) S.themeMenu(); }
+        if (!visible) S.pasteChord = null;
       }));
     }
     if (!config.clipboardSearch) {
@@ -2610,22 +2611,14 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       var linkPattern = /^((https?:\/\/|www\.)\S+|([a-z0-9-]+\.)+(com|org|net|edu|gov|io|dev|app|ai|co|me|info|biz|cloud|site|online|tech|store|shop|blog|xyz|gg|tv|to|vn|uk|de|fr|jp|cn|eu|us|ca|au|nl|ch|se|no|es|it|in|br|kr)(:\d+)?([\/?#]\S*)?)$/i;
       var iconFont = '"Segoe Fluent Icons","Segoe MDL2 Assets",sans-serif';
       var header, listNode, rows = [];
-      var style = document.createElement('style'), more = document.createElement('button');
+      var style = document.createElement('style');
       var all = document.createElement('button'), footer = document.createElement('div'), footerBase = 0;
-      var menu, disposed = false, active = false, contrast = false, painted = '', surface = null, waiting = 0, overdue = false;
+      var disposed = false, active = false, contrast = false, painted = '', surface = null, waiting = 0, overdue = false;
       style.id = 'winv-theme-style';
       document.head.appendChild(style);
-      [more, all].forEach(function (b) {
-        registerPreviewControl(b);
-        b.type = 'button';
-        b.onkeydown = activate;
-      });
-      more.className = 'winv-theme-more js-exclude-default-focus js-exclude-up-down-focus';
-      more.title = 'More options';
-      more.setAttribute('aria-label', more.title);
-      more.setAttribute('aria-haspopup', 'true');
-      more.textContent = String.fromCharCode(0xE712);
-      more.onclick = function (e) { stopPreviewEvent(e); if (menu) closeMenu(); else openMenu(); };
+      registerPreviewControl(all);
+      all.type = 'button';
+      all.onkeydown = activate;
       all.className = 'category-header-action-content winv-theme-all js-exclude-default-focus js-exclude-up-down-focus';
       all.textContent = 'All';
       all.onclick = function (e) {
@@ -2887,7 +2880,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           Promise.resolve().then(function () { if (!disposed && document.activeElement === row) revealRow(row); });
           return;
         }
-        var t = e.target, box = t && t.closest && t.closest('.winv-preview-editor-buttons,' + kMenu + '[data-winv-place],.winv-theme-menu');
+        var t = e.target, box = t && t.closest && t.closest('.winv-preview-editor-buttons,' + kMenu + '[data-winv-place]');
         if (!box || box === t) return;
         // The label editor's popup keeps its field in place (see placeMenus).
         if (box.parentNode && box.parentNode.classList && box.parentNode.classList.contains('winv-preview-editing')) return;
@@ -3295,6 +3288,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           ';--input-button-fill-color-hover:' + popHover + ';--input-button-fill-color-pressed:' + popHover +
           ';--winv-preview-accent:' + c.accent + ';--winv-preview-on-accent:' + c.onAccent + ';';
         var mono = 'Consolas,"Cascadia Mono",monospace';
+        var clear = '.winv-theme-header>.category-header-action:not(.winv-pinned-action)', clearButton = clear + ' .category-header-action-content', clearText = clearButton + ' .category-header-action-content-text';
         var css = [
           // Panel surface and the native tokens the tabs and header text use. A
           // theme restyles the panel, not what it offers: Windows' own tabs
@@ -3310,16 +3304,13 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           on + ' .expanded-view-top-container{padding-bottom:0!important}',
           'body.winv-theme .expanded-view-navigation .navigation-menu-item{padding-top:' + u(8) + '!important;padding-bottom:' + u(8) + '!important}',
           'body.winv-theme .expanded-view-navigation .navigation-menu-item-selected-highlight{top:' + u(5) + '!important}',
-          '.winv-theme-header{flex-shrink:0!important;display:grid!important;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;justify-content:stretch!important;color:' + c.ink + ';padding:' + u(2) + ' 0 0;margin:0!important;box-sizing:border-box;max-width:100%}',
-          '.winv-theme-header>.category-header-action:not(.winv-pinned-action){display:none!important}',
+          '.winv-theme-header{flex-shrink:0!important;display:grid!important;grid-template-columns:auto auto minmax(0,1fr);align-items:center;justify-content:stretch!important;color:' + c.ink + ';padding:' + u(2) + ' 0 0;margin:0!important;box-sizing:border-box;max-width:100%}',
           '.winv-theme-header.winv-theme-tabs>.category-header-text{display:none}',
-          '.winv-theme-header .category-header-text{grid-row:2;grid-column:1 / 4;font-weight:600}',
-          // Search with a magnifier and the menu button inside its right end,
-          // then a rule under it.
+          '.winv-theme-header .category-header-text{grid-row:2;grid-column:1 / 3;font-weight:600;line-height:' + u(29) + '}',
+          // Search with a magnifier, then a rule under it.
           '.winv-theme-header .winv-search-wrap{grid-row:1;grid-column:1 / 4;min-width:0;margin:0 0 ' + u(13) + ';height:' + u(36) +
             ';padding-left:' + u(34) + ';background:' + c.card + '!important;border:1px solid ' + c.line + '!important;border-radius:' + r +
             ';position:relative;overflow:visible;box-shadow:none}',
-          '.winv-theme-header.winv-theme-more-on .winv-search-wrap{grid-column:1 / 5;padding-right:' + u(38) + '}',
           '.winv-theme-header .winv-search-wrap:after{content:"";position:absolute;left:0;right:0;bottom:' + u(-8) + ';height:1px;background:' + c.line + ';pointer-events:none}',
           '.winv-theme-header .winv-search-wrap:before{content:"\\E721";font-family:' + iconFont + ';position:absolute;left:' + u(11) +
             ';top:50%;transform:translateY(-50%);font-size:' + u(15) + ';color:' + c.muted + '}',
@@ -3327,18 +3318,13 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           '.winv-theme-header .winv-search-input{font-size:' + u(14) + '}',
           '.winv-theme-header .winv-search-input::-ms-input-placeholder{color:' + c.muted + ';opacity:1}',
           '.winv-theme-header .category-header-text,.winv-theme-header .winv-search-clear,.winv-theme-header .winv-search-input:not(.winv-search-input-hide-text){color:' + c.ink + '!important}',
-          '.winv-theme-more{grid-row:1;grid-column:4;position:relative;z-index:2;background:transparent;color:' + c.ink + ';border:0;border-radius:' + u(4) + ';cursor:pointer;font:' + u(16) + ' ' + iconFont +
-            ';width:' + u(30) + ';height:' + u(30) + ';margin:0 ' + u(4) + ' ' + u(13) + ' ' + u(4) + '}',
           '.winv-theme-header:not(.winv-theme-search)>*{grid-row:1!important}',
           // Windows leaves room above and below its header; the tabs sit close to the rows.
           // The list can start between two device pixels; the shadow hides the
           // line of a row that would show above the header there.
           '.winv-theme-header-host{flex-shrink:0!important;position:-webkit-sticky;position:sticky;top:0;z-index:30;background:' + c.bg + ';margin:0 ' + u(16) + ' ' + u(4) + '!important;padding-top:' + u(14) + ';box-shadow:0 -2px 0 ' + c.bg + '}',
-          '.winv-theme-header:not(.winv-theme-search) .winv-theme-more{margin:0 0 0 ' + u(4) + '}',
-          // Without search, All and Pinned are a tab bar on a rule, with the
-          // menu button at its end.
+          // Without search, All and Pinned are a tab bar on a rule.
           '.winv-theme-header-host.winv-theme-header-plain{padding-top:0;border-bottom:1px solid ' + c.line + ';margin-bottom:' + u(6) + '!important}',
-          '.winv-theme-more:hover{background:' + c.sel + '}',
           // All and Pinned tabs with an accent underline.
           '.winv-theme-header>.winv-pinned-action{grid-row:2;grid-column:2;margin:0!important}',
           '.winv-theme-header .winv-theme-all{grid-row:2;grid-column:1}',
@@ -3348,7 +3334,16 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           '.winv-theme-header .winv-theme-all.winv-tab-on:after,.winv-theme-header .winv-pinned-action .category-header-action-content.winv-pinned-on:after{content:"";position:absolute;left:' + u(8) +
             ';right:' + u(8) + ';bottom:0;height:' + u(3) + ';border-radius:' + u(2) + ';background:' + c.accent + '}',
           '.winv-theme-header .winv-pinned-action .category-header-action-content:before{content:"\\E718";display:inline-block;font:' + u(14) + '/1 ' + iconFont + ';margin-right:' + u(7) + ';vertical-align:' + u(-2) + '}',
-          '.winv-theme-header .winv-pinned-empty{grid-row:3!important;grid-column:1 / 5;color:' + c.muted + '}',
+          '.winv-theme-header .winv-pinned-empty{grid-row:3!important;grid-column:1 / 4;color:' + c.muted + '}',
+          // Windows' own Clear all, quieter than the tabs, at the end of their row.
+          clear + '{grid-row:2;grid-column:3;justify-self:end;min-width:0;max-width:100%;margin:0!important}',
+          clearButton + '{box-sizing:border-box;max-width:100%;position:relative;overflow:hidden;background:transparent!important;color:' + c.muted +
+            '!important;border:0!important;border-radius:' + u(4) + '!important;box-shadow:none!important;padding:' + u(6) + ' ' + u(6) + ' ' + u(7) + '!important;margin:0;font-size:' + u(13) + '!important;line-height:' + u(16) + '!important;cursor:pointer}',
+          clearButton + ':hover{color:' + c.ink + '!important}',
+          clearText + '{min-width:0;overflow:hidden;text-overflow:ellipsis;padding:0!important}',
+          // The text stays in place to be measured again.
+          '.winv-theme-short' + clearText + '{position:absolute;visibility:hidden}',
+          '.winv-theme-short' + clearButton + ':after{content:"\\E74D";font:' + u(14) + '/' + u(16) + ' ' + iconFont + '}',
           // Rows: icon, text, hover actions and the Alt chip.
           // Windows centers the list in two wrappers and sizes it from the
           // panel width; rows take the header's margins instead, so their
@@ -3458,11 +3453,6 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           // Windows' scrollbar runs beside the rows only, inside the panel edge.
           on + ' .expanded-view-content>.scrollbar{position:fixed!important;top:var(--winv-theme-top,0px)!important;bottom:calc(var(--winv-theme-bottom,0px) + ' + u(2) +
             ')!important;height:auto!important;right:' + u(2) + '!important;left:auto!important}',
-          // The header menu.
-          '.winv-theme-menu{position:fixed;z-index:10001;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;min-width:' + u(160) + ';padding:' + u(4) + ';background:' + (light ? '#ffffff' : '#2b2d33') + ';color:' + (light ? '#1b1b1b' : '#f3f3f3') +
-            ';border:1px solid ' + c.line + ';border-radius:' + u(8) + ';box-shadow:0 8px 24px rgba(0,0,0,.28);font:' + u(14) + ' Segoe UI,sans-serif}',
-          '.winv-theme-menu button{display:block;width:100%;text-align:left;background:transparent;color:inherit;border:0;border-radius:' + u(4) + ';padding:' + u(7) + ' ' + u(10) + ';font:inherit;cursor:pointer}',
-          '.winv-theme-menu button:hover,.winv-theme-menu button:focus{background:rgba(128,128,128,.2);outline:none}',
           // A clip's own menu (see placeMenus), drawn in the theme's colors.
           // Windows' separators give way to a rule above Delete, and the menu
           // stays hidden until it is placed.
@@ -3532,7 +3522,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           on + ' ' + list + ' .winv-preview-editing ' + kMenu + '>.winv-preview-edit-cell:before{content:"Edit label";display:block;font-weight:600;font-size:' + u(15) + ';margin-bottom:' + u(2) + '}',
           on + ' ' + list + ' .winv-preview-editing ' + kMenu + ' .winv-preview-editor:before{content:"Only the label is shown in the list.";display:block;color:' + c.muted + ';font-size:' + u(12) + ';margin-bottom:' + u(8) + '}',
           popIn ? '@keyframes winv-pop{from{' + popFrom + '}to{opacity:1;transform:none}}@keyframes winv-pop-out{from{opacity:1;transform:none}to{' + popFrom + '}}' : '',
-          '.winv-theme-more:focus,.winv-theme-all:focus{outline:2px solid currentColor}'
+          '.winv-theme-all:focus{outline:2px solid currentColor}'
         ];
         // The concepts' own touches. Command: ruled rows, an accent bar on the
         // selected row and outlined shortcut chips. Compact: a rule under the tabs
@@ -3616,11 +3606,12 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             rowSel(':not(:last-child)') + '{border-bottom:1px solid ' + c.line + '!important;border-radius:0!important}',
             // The rule is part of the row's height, also when lines set it.
             tall + ':not(:last-child):not([data-winv-labeled]) .clipboard-history-items-list-item-text{margin-bottom:calc(' + u((rowHeight - 20) / 2) + ' - 1px)!important}',
+            // Room for Clear all in a narrow panel.
+            '.winv-theme-narrow' + pinTab + ':before{display:none!important}',
             lit + '{border-radius:' + r + '!important}',
             rowSel(':focus:before') + ',' + rowSel(':hover:before') + '{content:""!important;display:block!important;position:absolute!important;left:0!important;top:' + u(8) + '!important;bottom:' + u(8) +
               '!important;right:auto!important;width:' + u(3) + '!important;height:auto!important;margin:0!important;border:0!important;border-radius:' + u(2) + '!important;background:' + c.accent + '!important;opacity:1!important;z-index:23}',
-            chip + '{border:1px solid ' + c.muted + '!important;padding:0 ' + u(6) + '!important;color:' + c.ink + '!important}',
-            '.winv-theme-header:not(.winv-theme-search) .winv-theme-more{margin-right:' + u(3) + '}'
+            chip + '{border:1px solid ' + c.muted + '!important;padding:0 ' + u(6) + '!important;color:' + c.ink + '!important}'
           ],
           compact: [
             // Title, Windows' tabs, header and rows start and end together.
@@ -3632,7 +3623,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             '.winv-theme-header .winv-search-wrap{height:' + u(30) + ';margin-bottom:' + u(4) + ';border-color:' + translucent(c.muted, .45) + '!important}',
             '.winv-theme-header .winv-search-wrap:after{display:none}',
             '.winv-theme-header .winv-search-input{font-size:' + u(preset.font) + '}',
-            '.winv-theme-more{height:' + u(26) + ';margin-bottom:' + u(4) + '}',
+            '.winv-theme-header .category-header-text{line-height:' + u(24) + '}',
+            clearButton + '{padding:' + u(3) + ' 0 ' + u(5) + '!important;font-size:' + u(12) + '!important}',
             tab + ',' + pinTab + '{padding:' + u(3) + ' ' + u(6) + ' ' + u(5) + '!important;margin:0;font-size:' + u(preset.font) + '!important}',
             tab + '{margin-right:' + u(14) + '}',
             tab + '.winv-tab-on:after,' + pinTab + '.winv-pinned-on:after{left:0;right:0;height:' + u(2) + '}',
@@ -3689,12 +3681,13 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             '.winv-theme-header .winv-search-wrap:before{content:">";font:' + u(14) + '/1 ' + mono + ';color:' + c.ink + '}',
             '.winv-theme-header .winv-search-wrap:after{display:none}',
             '.winv-theme-header .winv-search-input::-ms-input-placeholder{color:' + c.ink + '}',
-            '.winv-theme-more{border-radius:0;height:' + u(26) + '}',
-            pick('.winv-theme-more') + inverse,
             // [All] and [Pinned]: the open one is an inverted block.
             tab + ',' + pinTab + '{color:' + c.ink + '!important;padding:' + u(4) + ' ' + u(7) + '!important;margin:0 ' + u(8) + ' ' + u(5) + ' 0;font-size:' + u(14) + '!important;line-height:' + u(18) + '}',
-            '.winv-theme-header .winv-theme-more{margin-bottom:' + u(5) + '}',
-            '.winv-theme-header.winv-theme-search .winv-theme-more{margin-bottom:' + u(8) + '}',
+            '.winv-theme-header .category-header-text{line-height:' + u(26) + ';margin-bottom:' + u(5) + '}',
+            // [Clear all] is never a block of its own but under the pointer.
+            clearButton + '{border-radius:0!important;padding:' + u(4) + ' ' + u(4) + '!important;margin:0 0 ' + u(5) + ';line-height:' + u(18) + '!important}',
+            clearButton + ':hover' + inverse,
+            clearText + ':before{content:"["}' + clearText + ':after{content:"]"}',
             tab + '.winv-tab-on,' + pinTab + '.winv-pinned-on{background:' + c.accent + '!important;color:' + c.onAccent + '!important;font-weight:400}',
             tab + ':before,' + pinTab + ':before{content:"["!important;margin:0!important;font:inherit!important;vertical-align:baseline!important;visibility:hidden;display:inline!important}',
             tab + ':after,' + pinTab + ':after{content:"]"!important;position:static!important;background:transparent!important;visibility:hidden}',
@@ -3721,21 +3714,19 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             '.winv-theme-footer span{margin-right:' + u(26) + ';white-space:nowrap}',
             on + ' .expanded-view-content>.scrollbar{right:' + (preset.frame + 1) + 'px!important}',
             // Popups are boxes of the same kind.
-            pop + ',.winv-theme-menu{background:' + c.card + '!important;color:' + c.ink + '!important;border:3px double ' + c.line + ';border-radius:0;box-shadow:none;font-family:' + mono + '!important;' +
+            pop + '{background:' + c.card + '!important;color:' + c.ink + '!important;border:3px double ' + c.line + ';border-radius:0;box-shadow:none;font-family:' + mono + '!important;' +
               '--search-box-border:' + c.line + ';--winv-preview-border:' + c.line + ';--input-stroke-color-secondary:' + c.line + ';--winv-preview-field:transparent;--input-button-fill-color-default:transparent;--input-button-fill-color-hover:' + translucent(c.ink, .2) + ';--input-button-fill-color-pressed:' + translucent(c.ink, .3) + '}',
             // Its thicker border leaves a short label editor less room for buttons.
             on + ' ' + list + ' .winv-preview-editing ' + kMenu + '.winv-theme-tight>.winv-preview-edit-cell{padding-top:' + u(2) + '!important;padding-bottom:' + u(2) + '!important}',
-            '.winv-theme-menu{font:' + u(14) + ' ' + mono + '}',
-            '.winv-theme-menu button{border-radius:0}',
             pop + '>.clipboard-history-items-list-item-action{border-radius:0!important}',
             pop + '>[data-winv-danger]{color:inherit!important}',
-            pick(pop + '>.clipboard-history-items-list-item-action:not(.winv-preview-edit-cell)') + ',' + pick(on + ' ' + list + ' .clipboard-history-items-list-item:not(.winv-preview-editing) ' + kMenu + '>.winv-preview-edit-cell') + ',' + pick('.winv-theme-menu button') + inverse,
+            pick(pop + '>.clipboard-history-items-list-item-action:not(.winv-preview-edit-cell)') + ',' + pick(on + ' ' + list + ' .clipboard-history-items-list-item:not(.winv-preview-editing) ' + kMenu + '>.winv-preview-edit-cell') + inverse,
             on + ' ' + list + ' .winv-preview-editor .winv-preview-field,' + on + ' ' + list + ' .winv-preview-editor button{border-radius:0!important;box-shadow:none!important}',
             on + ' ' + list + ' .winv-preview-editor button:not(.winv-preview-save){border-bottom:' + hair + ' solid ' + c.line + '!important}',
             // A panel half as wide as Windows' keeps both tabs and both hints.
-            '@media (max-width:240px){' + tab + ',' + pinTab + '{padding:' + u(4) + ' ' + u(4) + '!important;margin-right:' + u(4) + '}' +
-              tab + ':not(.winv-tab-on):before,' + tab + ':not(.winv-tab-on):after,' + pinTab + ':not(.winv-pinned-on):before,' + pinTab + ':not(.winv-pinned-on):after{display:none!important}' +
-              '.winv-theme-footer{padding-left:' + u(4) + ';padding-right:0;font-size:' + u(11) + '}.winv-theme-footer span{margin-right:' + u(12) + '}}',
+            [tab, pinTab].map(function (t) { return '.winv-theme-narrow' + t; }).join(',') + '{padding:' + u(4) + ' ' + u(4) + '!important;margin-right:' + u(4) + '}',
+            [tab + ':not(.winv-tab-on)', pinTab + ':not(.winv-pinned-on)'].map(function (t) { return '.winv-theme-narrow' + t + ':before,.winv-theme-narrow' + t + ':after'; }).join(',') + '{display:none!important}',
+            '@media (max-width:240px){.winv-theme-footer{padding-left:' + u(4) + ';padding-right:0;font-size:' + u(11) + '}.winv-theme-footer span{margin-right:' + u(12) + '}}',
             '@media (-ms-high-contrast:active){body.winv-theme:before,body.winv-theme:after{display:none}}'
           ],
           oled: cover.concat([
@@ -3745,8 +3736,6 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             '.winv-theme-header .winv-search-wrap:after{display:none}',
             '.winv-theme-header .winv-search-input{font-size:' + u(preset.font) + '}',
             '.winv-theme-header .winv-search-input::-ms-input-placeholder{color:#d6d6d6}',
-            '.winv-theme-header.winv-theme-search .winv-theme-more{margin:0 ' + u(6) + ' ' + u(8) + ' ' + u(4) + ';border-radius:' + u(8) + '}',
-            pick('.winv-theme-more') + '{background:#2a2a2a}',
             tab + ',' + pinTab + '{font-size:' + u(preset.font) + '!important;padding-bottom:' + u(9) + '!important}',
             tab + ':hover,' + pinTab + ':hover{color:' + c.ink + '!important}',
             pinTab + ':before{display:none}',
@@ -3773,7 +3762,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             rowSel(':focus .clipboard-history-items-list-item-actions-primary-view') + '{background:' + c.accent + '}',
             action + ':hover{background:rgba(128,128,128,.32)!important}',
             '.winv-theme-footer{height:' + u(8) + ';padding:0;border-top:0}',
-            pop + ',.winv-theme-menu{background:#0d0d0d!important;color:' + c.ink + '!important;border-color:' + c.line + ';border-radius:' + r + '}'
+            pop + '{background:#0d0d0d!important;color:' + c.ink + '!important;border-color:' + c.line + ';border-radius:' + r + '}'
           ]),
           paper: cover.concat([
             // Search is a line of text; the tabs stand on a rule.
@@ -3783,7 +3772,6 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             '.winv-theme-header .winv-search-wrap{background:transparent!important;border-color:transparent!important;margin-bottom:' + u(2) + '}',
             '.winv-theme-header .winv-search-wrap:before{font-size:' + u(17) + ';color:' + c.ink + '}',
             '.winv-theme-header .winv-search-wrap:after{display:none}',
-            '.winv-theme-header.winv-theme-search .winv-theme-more{margin-bottom:' + u(2) + '}',
             tab + '.winv-tab-on:after,' + pinTab + '.winv-pinned-on:after{left:' + u(6) + ';right:' + u(6) + ';border-radius:0}',
             pinTab + ':before{display:none}',
             normal + '{box-shadow:0 1px 3px rgba(90,58,28,.28)!important}',
@@ -3812,7 +3800,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             bar + '{bottom:' + u(6) + ';border-radius:' + u(5) + '}',
             rowSel(':hover .clipboard-history-items-list-item-actions-primary-view') + ',' + rowSel(':focus .clipboard-history-items-list-item-actions-primary-view') + '{background:#fbf3e9;box-shadow:0 0 0 1px rgba(90,58,28,.14)}',
             '.winv-theme-footer{height:' + u(8) + ';padding:0;border-top:0}',
-            pop + ',.winv-theme-menu{border-radius:' + u(10) + '}'
+            pop + '{border-radius:' + u(10) + '}'
           ]),
           neo: cover.concat([
             on + ',' + on + ' .winv-search-input{font-weight:700}',
@@ -3824,13 +3812,16 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             '.winv-theme-header .winv-search-wrap:before{color:#111111;font-size:' + u(18) + ';font-weight:700}',
             '.winv-theme-header .winv-search-wrap:after{display:none}',
             '.winv-theme-header .winv-search-input::-ms-input-placeholder{color:#111111}',
-            '.winv-theme-header.winv-theme-search .winv-theme-more{margin-bottom:' + u(9) + '}',
-            '.winv-theme-more{border-radius:0}',
             // All and Pinned: two joined boxes, the open one yellow.
             tab + ',' + pinTab + '{border:' + u(2.5) + ' solid #111111!important;background:#ffffff!important;color:#111111!important;font-weight:700!important;padding:' + u(4) + ' ' + u(16) + '!important;margin:0 0 ' + u(6) + ' 0!important}',
             tab + '{margin-right:' + u(-2.5) + '!important}',
             tab + '.winv-tab-on,' + pinTab + '.winv-pinned-on{background:#ffe600!important}',
             tab + ':after,' + pinTab + ':after,' + pinTab + ':before{display:none!important}',
+            '.winv-theme-narrow' + tab + ',.winv-theme-narrow' + pinTab + '{padding-left:' + u(8) + '!important;padding-right:' + u(8) + '!important}',
+            '.winv-theme-header .category-header-text{line-height:' + u(23) + ';margin-bottom:' + u(6) + '}',
+            // Clear all is a smaller white box beside them.
+            clearButton + '{border:' + u(1.5) + ' solid #111111!important;border-radius:0!important;background:#ffffff!important;color:#111111!important;font-size:' + u(12) + '!important;padding:' + u(2) + ' ' + u(7) + '!important;margin:0 0 ' + u(6) + '}',
+            clearButton + ':hover{background:#ffe600!important}',
             normal + ',' + rowSel(':hover') + ',' + rowSel(':focus') + '{box-shadow:3px 3px 0 #111111!important}',
             // A yellow frame inside the border, with a black line so that it also
             // shows on a yellow card and over an image.
@@ -3868,15 +3859,15 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
             action + '{border-radius:0!important}',
             action + ':hover{background:#ffe600!important}',
             '.winv-theme-footer{height:' + u(8) + ';padding:0;border-top:0}',
-            pop + ',.winv-theme-menu{border:' + u(2.5) + ' solid #111111;border-radius:0;box-shadow:4px 4px 0 #111111}',
-            '.winv-theme-menu button,' + pop + '>.clipboard-history-items-list-item-action{border-radius:0!important}',
-            pick(pop + '>.clipboard-history-items-list-item-action:not(.winv-preview-edit-cell)') + ',' + pick(on + ' ' + list + ' .clipboard-history-items-list-item:not(.winv-preview-editing) ' + kMenu + '>.winv-preview-edit-cell') + ',' + pick('.winv-theme-menu button') + '{background:#ffe600!important}',
+            pop + '{border:' + u(2.5) + ' solid #111111;border-radius:0;box-shadow:4px 4px 0 #111111}',
+            pop + '>.clipboard-history-items-list-item-action{border-radius:0!important}',
+            pick(pop + '>.clipboard-history-items-list-item-action:not(.winv-preview-edit-cell)') + ',' + pick(on + ' ' + list + ' .clipboard-history-items-list-item:not(.winv-preview-editing) ' + kMenu + '>.winv-preview-edit-cell') + '{background:#ffe600!important}',
             pop + '>[data-winv-danger]{color:#b3140a!important}'
           ])
         }[name];
         css = css.concat(cards, themed);
         if (fade) css.push(list + '{animation:winv-enter 160ms ease-out}', '@keyframes winv-enter{from{opacity:0}to{opacity:1}}');
-        css.push('@media (-ms-high-contrast:active){' + on + ',' + list + ',.winv-theme-header,.winv-theme-footer,.winv-theme-menu,' +
+        css.push('@media (-ms-high-contrast:active){' + on + ',' + list + ',.winv-theme-header,.winv-theme-footer,' +
           normal + ',' + normal + ':hover{background:Window!important;color:WindowText!important}' +
           normal + ':focus{background:Highlight!important;color:HighlightText!important}' + (grid ?
           normal + '[data-winv-row]{background:Window!important;color:WindowText!important;border:1px solid WindowText!important}' + normal + '[data-winv-row]' + words + '{-webkit-text-fill-color:currentColor}' +
@@ -3890,17 +3881,21 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         paintTitle();
       }
 
+      function panelScale() {
+        var css = getComputedStyle(document.body);
+        return ['--expanded-view-scale-ratio', '--debug-text-scale-factor'].reduce(function (k, name) {
+          return k * (parseFloat(css.getPropertyValue(name)) || 1);
+        }, 1);
+      }
+
       // Sends the title row's colors and texts. They name the clipboard only
       // while it shows; Windows' other tabs open with Win+. instead. A narrow
       // panel has no room for the shortcut.
       function paintTitle() {
         if (!surface) return;
-        var look = preset.title, other = !active && (!!(S.otherTab && S.otherTab()) || otherViewShown()), css = getComputedStyle(document.body);
-        var scale = ['--expanded-view-scale-ratio', '--debug-text-scale-factor'].reduce(function (k, name) {
-          return k * (parseFloat(css.getPropertyValue(name)) || 1);
-        }, 1);
+        var look = preset.title, other = !active && (!!(S.otherTab && S.otherTab()) || otherViewShown());
         var title = [look.style, look.style === 'frame' ? surface.line : surface.ink, look.style === 'plain' ? surface.muted : surface.line,
-          Math.round((preset.frame || 0) + preset.inset * scale),
+          Math.round((preset.frame || 0) + preset.inset * panelScale()),
           other ? look.other : look.text + (look.cursor && !config.clipboardSearch ? '\u2588' : ''),
           window.innerWidth < 240 ? '' : other ? 'Win+.' : 'Win+V'].join('|');
         if (surface.bg + title === painted) return;
@@ -3908,71 +3903,29 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         notifyPreviewStore('paint', title, surface.bg);
       }
 
-      // Keys stay inside the header menu.
-      function trapKeys(container, dismiss) {
-        container.onkeyup = stopPreviewEvent;
-        container.onkeydown = function (e) {
-          stopPreviewEvent(e);
-          if (e.key === 'Escape' || e.key === 'Esc') {
-            e.preventDefault(); consumeKeyRelease(e.key);
-            dismiss();
-          } else if (e.key === 'Tab' || e.key === 'ArrowDown' || e.key === 'Down' || e.key === 'ArrowUp' || e.key === 'Up') {
-            e.preventDefault(); consumeKeyRelease(e.key);
-            var visible = Array.prototype.filter.call(container.querySelectorAll('button'),isElementVisible);
-            var back = e.shiftKey || e.key === 'ArrowUp' || e.key === 'Up';
-            var i = visible.indexOf(document.activeElement);
-            visible[(i + visible.length + (back ? -1 : 1)) % visible.length].focus();
-          } else activate(e);
-        };
-      }
-
       function clearAllButton() {
         return header && header.querySelector('.category-header-action:not(.winv-pinned-action) .category-header-action-content');
       }
-      function closeMenu() {
-        if (!menu) return;
-        document.removeEventListener('mousedown', outside, true);
-        remove(menu); menu = null;
-        if (S.themeMenu === closeMenu) S.themeMenu = null;
-        if (!disposed) schedule();
-      }
-      function outside(e) {
-        if (menu && !menu.contains(e.target) && e.target !== more) closeMenu();
-      }
-      function openMenu() {
+      // The clips that stay move to their places when Windows takes the others.
+      function planClear(e) {
         var clear = clearAllButton();
-        if (menu || !clear || S.previewEditor) return;
-        S.focusSearch = false;
-        S.pasteChord = null;
-        stopSearchDelegation();
-        menu = document.createElement('div');
-        menu.className = 'winv-theme-menu';
-        menu.setAttribute('role', 'menu');
-        function item(title, action) {
-          var b = menu.appendChild(document.createElement('button'));
-          registerPreviewControl(b);
-          b.type = 'button'; b.textContent = title; b.setAttribute('role', 'menuitem');
-          b.onclick = function (e) { stopPreviewEvent(e); action(); };
-        }
-        item('Clear all', function () {
-          closeMenu();
-          planMoves(rows.filter(function (row) { return !row.hasAttribute('data-winv-pinned'); }));
-          clear.click();
-        });
-        trapKeys(menu, function () { closeMenu(); more.focus(); });
-        S.themeMenu = closeMenu;
-        document.body.appendChild(menu);
-        var bounds = more.getBoundingClientRect(), view = viewBounds(), box = panelBox();
-        menu.style.maxHeight = Math.max(24, Math.floor(view.bottom - view.top - 8)) + 'px';
-        // Inside the panel's width, aligned to the button's end.
-        var avail = Math.max(40, Math.floor(box.width - 8));
-        if (menu.offsetWidth > avail) { menu.style.minWidth = '0px'; menu.style.width = avail + 'px'; }
-        menu.style.maxWidth = avail + 'px';
-        menu.style.left = Math.round(Math.max(box.left + 4, Math.min(bounds.right, box.right - 4) - menu.offsetWidth)) + 'px';
-        // Below the button, or over it when the list area is too short.
-        menu.style.top = Math.round(Math.max(view.top + 4, Math.min(bounds.bottom + 4, view.bottom - 4 - menu.offsetHeight))) + 'px';
-        document.addEventListener('mousedown', outside, true);
-        menu.firstChild.focus();
+        if (clear && clear.contains(e.target)) planMoves(rows.filter(function (row) { return !row.hasAttribute('data-winv-pinned'); }));
+      }
+      // Windows' Clear all stands at the end of the tabs. Where its text, in any
+      // language, would touch them, an icon takes its place.
+      function fitClearAll() {
+        // The tabs of a narrow panel are closer together, with or without it.
+        flag(header, 'winv-theme-narrow', header.clientWidth < 220 * panelScale());
+        var clear = clearAllButton(), text = clear && clear.querySelector('.category-header-action-content-text');
+        if (!text || !clear.offsetWidth) return;
+        var last = header.querySelector(header.classList.contains('winv-theme-tabs') ? '.winv-pinned-action .category-header-action-content' : '.category-header-text');
+        var box = header.getBoundingClientRect(), css = getComputedStyle(clear);
+        var end = last ? last.getBoundingClientRect() : { left: box.right, right: box.left };
+        var room = document.body.dir === 'rtl' ? end.left - box.left : box.right - end.right;
+        var edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce(function (sum, name) { return sum + (parseFloat(css[name]) || 0); }, 0);
+        var short = text.scrollWidth + edges + parseFloat(css.fontSize) / 2 > room;
+        flag(header, 'winv-theme-short', short);
+        attr(clear, 'title', short ? text.textContent : null);
       }
 
       // The panel's box: Windows wraps the list in shrink-to-fit rows, so the
@@ -4010,7 +3963,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         // A list that does not come, as when reading the history fails, leaves
         // the panel to Windows after a while. A closed panel can wait.
         if (!h && !disposed && !overdue && reloading()) {
-          closeMenu(); rows = [];
+          rows = [];
           if (!waiting) waiting = setTimeout(function () {
             waiting = 0;
             if (!reloading() || !panelShown()) return;
@@ -4022,15 +3975,15 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         if (h) overdue = false;
         if (header !== h) {
           if (header) {
-            ['winv-theme-header','winv-theme-tabs','winv-theme-search','winv-theme-more-on'].forEach(function (n) { header.classList.remove(n); });
+            ['winv-theme-header','winv-theme-tabs','winv-theme-search','winv-theme-narrow','winv-theme-short'].forEach(function (n) { header.classList.remove(n); });
             if (header.parentNode) {
               header.parentNode.classList.remove('winv-theme-header-host');
               header.parentNode.classList.remove('winv-theme-header-plain');
             }
             if (preset.placeholder) attr(header.querySelector('.winv-search-input'), 'placeholder', kSearchPlaceholder);
           }
-          remove(more); remove(all);
-          if (S.themeMenu) S.themeMenu();
+          attr(clearAllButton(), 'title', null);
+          remove(all);
           header = h;
         }
         active = !!header && isElementVisible(header);
@@ -4044,16 +3997,11 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           flag(header.parentNode, 'winv-theme-header-host', true);
           flag(header.parentNode, 'winv-theme-header-plain', !header.querySelector('.winv-search-wrap'));
           if (preset.placeholder) attr(header.querySelector('.winv-search-input'), 'placeholder', preset.placeholder);
-          // The menu holds Clear all, which Windows takes away in the Pinned
-          // view because it never removes pinned clips.
-          var menuShown = !!clearAllButton() && !S.pinnedOnly;
-          if (menuShown && !more.parentNode) header.appendChild(more);
-          else if (!menuShown && more.parentNode) { closeMenu(); remove(more); }
-          flag(header, 'winv-theme-more-on', !!more.parentNode);
           if (tabs && !all.parentNode) header.insertBefore(all, header.querySelector('.winv-pinned-action'));
           if (!tabs) remove(all);
           flag(all, 'winv-tab-on', !S.pinnedOnly);
           attr(all, 'aria-pressed', String(!S.pinnedOnly));
+          fitClearAll();
         }
         var footed = active;
         if (footed && !footer.parentNode) document.body.appendChild(footer);
@@ -4182,18 +4130,19 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       document.addEventListener('load',loaded,true);
       document.addEventListener('contextmenu',contextMenu,true);
       document.addEventListener('mousedown',outsideClick,true);
+      document.addEventListener('click',planClear,true);
       ['mousedown','mouseup','keydown'].forEach(function (n) { document.addEventListener(n,press,true); });
       document.addEventListener('focusin',revealFocus,true);
       document.addEventListener('wheel',wheel,{capture:true,passive:false});
       window.addEventListener('resize',schedule);
       S.subs.push({dispose:function () {
         disposed = true;
-        closeMenu();
         S.themeLight = null;
         document.removeEventListener('scroll',moved,true);
         document.removeEventListener('load',loaded,true);
         document.removeEventListener('contextmenu',contextMenu,true);
         document.removeEventListener('mousedown',outsideClick,true);
+        document.removeEventListener('click',planClear,true);
         ['mousedown','mouseup','keydown'].forEach(function (n) { document.removeEventListener(n,press,true); });
         document.removeEventListener('focusin',revealFocus,true);
         document.removeEventListener('wheel',wheel,{capture:true,passive:false});
@@ -4266,7 +4215,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         S.pasteChord = null;
         stopSearchDelegation();
       }
-      if (!S.themeMenu && !S.previewEditor && config.clipboardSearch && S.focusSearch && searchInput && isElementVisible(activeHeader)) {
+      if (!S.previewEditor && config.clipboardSearch && S.focusSearch && searchInput && isElementVisible(activeHeader)) {
         if (document.activeElement !== searchInput && typeof searchInput.focus === 'function') {
           searchInput.focus();
         }
@@ -4815,7 +4764,6 @@ std::wstring CurrentScript(bool panelPage) {
 std::wstring PanelOpenScript(bool pinnedOnly) {
     return std::wstring(LR"JS((function (on, light) {
   var S = window.__winvPanelTweaks || (window.__winvPanelTweaks = { subs: [], changed: {} });
-  if (S.themeMenu) S.themeMenu();
   if (S.themeLight) S.themeLight(light);
   S.pinnedOnly = on;
   S.focusPinned = on;
