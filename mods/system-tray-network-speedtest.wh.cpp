@@ -2,7 +2,7 @@
 // @id              system-tray-network-speedtest
 // @name            Ookla Speed Test for Network Menu
 // @description     Replaces the network menu's web speed test with a native flyout powered by the Ookla Speedtest CLI: live gauge, ping, jitter, download, upload and a test history.
-// @version         1.1
+// @version         1.1.1
 // @author          joaomgabaldi
 // @github          https://github.com/joaomgabaldi
 // @include         ShellHost.exe
@@ -38,7 +38,12 @@ replaces it with a native flyout above the taskbar that runs
 - **Test history**: when a test finishes, the flyout moves to a list of the last
   100 tests (date and time, IP, server, download, upload, ping) with the new
   test on top. Click a row to open its result page on speedtest.net.
-- **Copy** puts the result, including the speedtest.net link, on the clipboard.
+- **History button**, next to the close button: opens the list at any time. If a
+  test is running, it is canceled and not recorded.
+- **Copy** puts the newest result, including the speedtest.net link, on the
+  clipboard. To copy other tests, or several at once, tick the box that appears
+  when you point at a row. With the keyboard, Space ticks the focused row and
+  Enter opens it.
 - Follows the Windows light/dark theme, transparency, DPI and the
   "Animation effects" setting. Keyboard (Tab, arrows, Enter, Esc) and screen
   reader accessible.
