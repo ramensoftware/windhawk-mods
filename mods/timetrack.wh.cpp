@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              timetrack
 // @name            TimeTrack
-// @description     Digital wellbeing and daily screen time dashboard for Windows with per-app stats, icons, and 7-day trends
+// @description     Finally see which apps eat your day. A lightweight, private screen time tracking with 7-day trends
 // @version         1.1
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
@@ -17,71 +17,68 @@
 
 ![TimeTrack Obsidian and Jade Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
 
+**Pure Native C++23 & Direct2D** · **No Electron or WebView2** · **Zero `explorer.exe` Injection** · **100% Offline**
+
 A native, clutter-free screen time dashboard crafted for clean Windows
 setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian
 dark or crisp light flyout showing where your day went, how today compares
 to yesterday, and which apps pull the most focus.
 
-> **Tip:** On Windows 11, **Pin icon to taskbar** is enabled by default so
-> TimeTrack appears directly on the taskbar. If your Windows build keeps it in
-> the overflow chevron (`^`), drag it onto the taskbar or toggle it under
-> **Settings > Personalization > Taskbar > Other system tray icons**.
-
 ### Why You Will Love It
-* **Instant Taskbar Insights:** Click the TimeTrack taskbar icon for one-click
-  access to today's screen time, PC unlocks, and yesterday's pace.
-* **Built for Custom & Glass Themes:** Adapts automatically to Windows Dark
-  (`Obsidian & Jade`) or Light (`Sage Pearl`) so it pairs naturally with
-  translucent, glass, and minimalist taskbar setups.
-* **Focus Split Ring (Optional Daily Goals):** See your top-app concentration at
-  a glance without nag warnings, or set a custom daily goal anytime in
-  Settings to enable goal pacing alerts.
+* **Instant Taskbar Insights:** One click shows today's screen time, PC unlocks,
+  and how you are pacing compared to yesterday.
+* **Built for Custom & Glass Themes:** Auto-matches Windows Dark (`Obsidian &
+  Jade`) or Light (`Sage Pearl`) so it blends cleanly into translucent and
+  minimal taskbar setups.
+* **Focus Split Ring (Optional Daily Goals):** See top-app concentration at a
+  glance with zero nagging, or set a daily target in Settings for subtle goal
+  pacing.
 * **7-Day Activity Trends:** Compare today against the past week and hover any
-  day bar for exact daily totals.
-* **Real App Icons & Smooth Navigation:** Groups real app icons and readable
-  names with aligned times, `<1%` tags, click-and-drag or mouse-wheel
-  scrolling, and hover focus open counts.
-* **Interactive First-Run Guide:** Two quick overlay tips on your very first
-  open show how to scroll apps and open data or reset stats with a right-click.
-* **Smart Away Detection:** Automatically pauses counting when you step away,
-  lock your PC (`Win + L`), or sleep, and filters out background overlays.
+  bar for exact daily totals.
+* **Real App Icons & Smooth Scrolling:** Clean app names, aligned tabular
+  timestamps, `<1%` tags, mouse-wheel or click-and-drag scrolling, and hover
+  tooltips for app open counts.
+* **Smart Away Detection:** Automatically pauses when you step away, lock your
+  PC (`Win + L`), or sleep, while filtering out background overlays.
+* **Right-Click Controls & First-Run Guide:** Two quick overlay hints on first
+  launch show how to scroll apps, open your local data folder, or reset stats
+  with a right-click.
 
 ### Settings
-* **Daily screen time goal (minutes):** Set an optional daily target in minutes
-  (default: `0` keeps goals off and shows your top-app focus split; try `240`
-  for a 4-hour goal).
-* **Dashboard appearance:** Match Windows (`Auto`), `Dark (Obsidian & Jade)`,
-  or `Light (Sage Pearl)`.
-* **Pause when away (seconds):** Stop counting after no mouse or keyboard
-  activity (default: `120`, range `5`-`86400`).
-* **Show taskbar icon:** Show or hide the TimeTrack icon on your taskbar.
-* **Pin icon to taskbar:** Automatically pin TimeTrack onto the Windows 11
-  taskbar instead of the overflow menu (default: enabled). Sets `IsPromoted = 1`
-  under `HKCU\Control Panel\NotifyIconSettings` for TimeTrack's tray GUID when
-  no preference is set yet, uses an isolated process AppID and tray ID so it
-  stays independent from Windhawk's own icon, and removes its owned value on
-  toggle-off or mod unload.
-* **Save frequency (seconds):** How often usage stats save locally (default:
-  `30`, range `5`-`3600`).
-* **Taskbar icon style:** Choose between `Clean White (Default)`, `Jade Horizon`,
-  or `Monochrome Silver` for your Windows taskbar icon (your dashboard
-  header always keeps the Jade Horizon emblem).
 
-### Under the Hood (Privacy & Architecture)
+| Setting | Default | Description |
+| :--- | :--- | :--- |
+| **Daily screen time goal (minutes)** | `0` (Off) | Shows your top-app focus split when `0`; set a target (e.g. `240` for 4h) to track daily goal progress. |
+| **Dashboard appearance** | `Auto` | Match Windows (`Auto`), `Dark (Obsidian & Jade)`, or `Light (Sage Pearl)`. |
+| **Pause when away (seconds)** | `120` | Stops counting after mouse/keyboard inactivity (`5-86400`). |
+| **Show taskbar icon** | `On` | Show or hide the TimeTrack tray icon. |
+| **Pin icon to taskbar** | `On` | Auto-pins TimeTrack onto the Windows 11 taskbar independently of Windhawk's own icon (cleanly reverts on toggle-off, sign-out, or unload). |
+| **Save frequency (seconds)** | `30` | How often usage stats flush atomically to disk (`5-3600`). |
+| **Taskbar icon style** | `Clean White` | Choose `Clean White`, `Jade Horizon`, or `Monochrome Silver` for the tray icon (dashboard header keeps the Jade Horizon emblem). |
+
+> **Windows 11 Tray Tip:** **Pin icon to taskbar** is enabled by default. If your
+> Windows build keeps it in the overflow chevron (`^`), drag it onto the taskbar
+> or toggle it under **Settings > Personalization > Taskbar > Other system tray
+> icons**.
+
+### Under the Hood
 * **Isolated Process, Zero Injection:** Runs inside `windhawk.exe` as a
   standalone tool mod without injecting into `explorer.exe` or other apps.
 * **100% Offline & Per-User Protected Storage:** Zero network requests. Saves
-  atomic JSON snapshots (`timetrack_today.json` + midnight archival into
-  `history/YYYY-MM-DD.json` and `timetrack_prefs.json`) isolated per Windows
-  user SID with ACLs restricted to that user, `SYSTEM`, and `Administrators`.
+  atomic, plain, script-friendly JSON snapshots (`timetrack_today.json`,
+  midnight archival into `history/YYYY-MM-DD.json`, and `timetrack_prefs.json`)
+  isolated per Windows user SID with ACLs restricted to that user, `SYSTEM`,
+  and `Administrators`.
 * **Reversible Registry Pinning (Windows 11):** When **Pin icon to taskbar** is
-  on, writes `IsPromoted` (`REG_DWORD` `1`) under
+  on, writes `IsPromoted = 1` (`REG_DWORD`) under
   `HKCU\Control Panel\NotifyIconSettings\<entry>` matching TimeTrack's
   `IconGuid` only if unset, tracks ownership in `timetrack_prefs.json`, and
-  deletes that value when turned off or unloaded (if terminated unexpectedly,
-  it is removed on next start or in Windows Settings).
+  deletes that value on toggle-off, sign-out, or mod unload. After an
+  unexpected crash, the value stays until TimeTrack next unloads cleanly (or its
+  next start, if the option is off).
 * **Ultra-Light Native C++23:** Built directly on Win32, Direct2D, DirectWrite
   (`tabular-nums`), and WIC icons, releasing graphics surfaces whenever hidden.
+  No Electron, no WebView2.
 
 ### More Mods by Dev-StudioCode
 1. [Safe Audio & Headphone Volume Guard](https://windhawk.net/mods/audio-hardware-volume-preset)
@@ -119,7 +116,7 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
   $description: 'Keep the TimeTrack icon visible on your Windows taskbar.'
 - pinToTaskbar: true
   $name: 'Pin icon to taskbar'
-  $description: 'Pin TimeTrack onto the Windows 11 taskbar by writing IsPromoted=1 under HKCU\Control Panel\NotifyIconSettings for its tray GUID when unset (reverted when disabled or unloaded, unless terminated unexpectedly).'
+  $description: 'Pin TimeTrack onto the Windows 11 taskbar by writing IsPromoted=1 under HKCU\Control Panel\NotifyIconSettings for its tray GUID when unset (reverted on toggle-off, sign-out, or unload; after a crash, cleaned on next unload or start when off).'
 - saveIntervalSeconds: 30
   $name: 'Save frequency (seconds)'
   $description: 'How often your daily usage stats are saved locally (5 to 3600).'
@@ -1033,8 +1030,9 @@ bool SaveUserPrefs() {
         (g_onboardingDone ? "true" : "false") +
         ",\n  \"promotedPinOwned\": " +
         (g_promotedPinOwned ? "true" : "false") + "\n}\n";
+    std::wstring tmpPath = g_prefsJsonPath + L".tmp";
     HANDLE hFile =
-        CreateFileW(g_prefsJsonPath.c_str(), GENERIC_WRITE, 0, nullptr,
+        CreateFileW(tmpPath.c_str(), GENERIC_WRITE, 0, nullptr,
                     CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) {
         return false;
@@ -1043,7 +1041,16 @@ bool SaveUserPrefs() {
     BOOL ok = WriteFile(hFile, content.data(),
                         static_cast<DWORD>(content.size()), &written, nullptr);
     CloseHandle(hFile);
-    return ok && written == static_cast<DWORD>(content.size());
+    if (!ok || written != static_cast<DWORD>(content.size())) {
+        DeleteFileW(tmpPath.c_str());
+        return false;
+    }
+    if (!MoveFileExW(tmpPath.c_str(), g_prefsJsonPath.c_str(),
+                     MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(tmpPath.c_str());
+        return false;
+    }
+    return true;
 }
 
 void LoadOnboardingPrefs() {
@@ -1070,8 +1077,13 @@ void SaveOnboardingDone() {
 }
 
 bool SavePromotedPinOwned(bool owned) {
+    bool prev = g_promotedPinOwned;
     g_promotedPinOwned = owned;
-    return SaveUserPrefs();
+    if (!SaveUserPrefs()) {
+        g_promotedPinOwned = prev;
+        return false;
+    }
+    return true;
 }
 
 bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
@@ -4046,8 +4058,11 @@ LRESULT CALLBACK TrayWndProc(HWND hWnd,
             return 0;
 
         case WM_ENDSESSION:
-            if (wParam && g_statsDirty) {
-                FlushTodayStatsToFile();
+            if (wParam) {
+                if (g_statsDirty) {
+                    FlushTodayStatsToFile();
+                }
+                RemoveOwnedPromotion();
             }
             return 0;
 
