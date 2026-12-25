@@ -1,4 +1,4 @@
-// ==WindhawkMod==
+﻿// ==WindhawkMod==
 // @id              winx-menu-editor
 // @name            Win+X Menu Editor
 // @name:zh-CN      Win+X 菜单编辑器
@@ -1139,7 +1139,7 @@ C::MenuFlyoutSubItem BuildCustomPowerSubmenu(MenuSession& pending, C::MenuFlyout
             if (!PowerActionAllowed(action, cfg)) continue;
         }
 
-        auto proxy = CreateProxyLeaf(pending, origItem, std::wstring(std::wstring_view(origItem.Text())), true);
+        auto proxy = CreateProxyLeaf(pending, origItem, std::wstring(std::wstring_view(origItem.Text())), copyAccessKey);
         sub.Items().Append(proxy);
         pending.submenus.items.push_back(proxy);
     }
