@@ -8,7 +8,7 @@
 // @include         explorer.exe
 // @include         rundll32.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lcomdlg32 -ldwmapi -luxtheme -lshlwapi -lgdi32 -luser32 -lshell32 -lversion
+// @compilerOptions -lcomctl32 -lcomdlg32 -ldwmapi -luxtheme -lshlwapi -lgdi32 -luser32 -lversion
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -99,21 +99,26 @@ Injects into `explorer.exe` (file, shortcut, and folder properties) and
 #include <commctrl.h>
 #include <commdlg.h>
 #include <dwmapi.h>
-#include <shellapi.h>
 #include <shlwapi.h>
 #include <uxtheme.h>
 
 #include <algorithm>
 #include <atomic>
-#include <cctype>
-#include <cmath>
-#include <cstdint>
 #include <cwctype>
 #include <map>
 #include <mutex>
-#include <sstream>
 #include <string>
 #include <vector>
+
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+
+static constexpr const wchar_t* kDlgClass = L"ModernIconPickerDlgClass";
+static constexpr const wchar_t* kGridClass = L"ModernIconPickerGridClass";
+
+static std::atomic<int> g_activePickers{ 0 };
+static std::mutex g_openPickersMutex;
+static std::vector<HWND> g_openPickers;
+static bool g_classesRegistered = false;
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -140,52 +145,48 @@ struct ModSettings {
     SaveMode pathSaveMode = SaveMode::Mun;
     LangMode language = LangMode::Auto;
     ThemeMode theme = ThemeMode::Auto;
-    int defaultIconSize = 48;
     bool showEmptyLibraries = false;
 };
 
 static std::mutex g_settingsMutex;
 static ModSettings g_settings;
 
+static std::wstring ExpandEnvPath(const std::wstring& path);
+
 static void LoadSettings() {
     std::lock_guard<std::mutex> lock(g_settingsMutex);
 
-    PCWSTR folder = Wh_GetStringSetting(L"defaultFolder");
-    if (folder && folder[0]) {
-        g_settings.defaultFolder = folder;
-    } else {
-        g_settings.defaultFolder = L"C:\\Windows\\SystemResources";
+    auto folder = WindhawkUtils::StringSetting::make(L"defaultFolder");
+    std::wstring rawFolder = folder.get();
+    if (rawFolder.empty()) {
+        rawFolder = L"%SystemRoot%\\SystemResources";
     }
-    Wh_FreeStringSetting(folder);
+    g_settings.defaultFolder = ExpandEnvPath(rawFolder);
 
-    PCWSTR saveMode = Wh_GetStringSetting(L"pathSaveMode");
+    auto saveMode = WindhawkUtils::StringSetting::make(L"pathSaveMode");
     g_settings.pathSaveMode =
-        (saveMode && _wcsicmp(saveMode, L"dll") == 0) ? SaveMode::Dll : SaveMode::Mun;
-    Wh_FreeStringSetting(saveMode);
+        (_wcsicmp(saveMode.get(), L"dll") == 0) ? SaveMode::Dll : SaveMode::Mun;
 
-    PCWSTR lang = Wh_GetStringSetting(L"language");
-    if (lang && _wcsicmp(lang, L"pl") == 0) {
+    auto lang = WindhawkUtils::StringSetting::make(L"language");
+    if (_wcsicmp(lang.get(), L"pl") == 0) {
         g_settings.language = LangMode::Pl;
-    } else if (lang && _wcsicmp(lang, L"en") == 0) {
+    } else if (_wcsicmp(lang.get(), L"en") == 0) {
         g_settings.language = LangMode::En;
     } else {
         g_settings.language = LangMode::Auto;
     }
-    Wh_FreeStringSetting(lang);
 
-    PCWSTR theme = Wh_GetStringSetting(L"theme");
-    if (theme && _wcsicmp(theme, L"dark") == 0) {
+    auto theme = WindhawkUtils::StringSetting::make(L"theme");
+    if (_wcsicmp(theme.get(), L"dark") == 0) {
         g_settings.theme = ThemeMode::Dark;
-    } else if (theme && _wcsicmp(theme, L"white") == 0) {
+    } else if (_wcsicmp(theme.get(), L"white") == 0) {
         g_settings.theme = ThemeMode::White;
-    } else if (theme && _wcsicmp(theme, L"light") == 0) {
+    } else if (_wcsicmp(theme.get(), L"light") == 0) {
         g_settings.theme = ThemeMode::Light;
     } else {
         g_settings.theme = ThemeMode::Auto;
     }
-    Wh_FreeStringSetting(theme);
 
-    g_settings.defaultIconSize = 48;
     g_settings.showEmptyLibraries = Wh_GetIntSetting(L"showEmptyLibraries") != 0;
 }
 
@@ -504,7 +505,6 @@ static std::wstring GetCuratedDescription(const std::wstring& fileNameLower, boo
         { L"stobject.dll.mun", L"Ikony zasobnika systemowego", L"Notification tray icons" },
         { L"dsuiext.dll.mun", L"Active Directory / katalogi", L"Active Directory / directory" },
         { L"dsquery.dll.mun", L"Wyszukiwanie w katalogu", L"Directory query" },
-        { L"fdprint.dll.mun", L"Drukowanie sieciowe", L"Network printing" },
         { L"iscsicpl.dll.mun", L"Inicjator iSCSI", L"iSCSI Initiator" },
         { L"sud.dll.mun", L"Oprogramowanie i aktualizacje", L"Software and updates" },
         { L"twinui.dll.mun", L"Interfejs systemu Windows", L"Windows UI components" },
@@ -894,14 +894,27 @@ struct PickerState {
     int selectedFilteredPos = 0;
     int hoverFilteredPos = -1;
     int scrollY = 0;
+    int wheelRemainder = 0;
     int gridCols = 1;
     int cellW = 72;
     int cellH = 72;
+
+    // Owner modality
+    HWND hOwner = nullptr;
+    bool ownerWasEnabled = false;
+    bool ownerRestored = false;
 
     // Result
     bool accepted = false;
     std::wstring resultPath;
     int resultIndex = 0;
+
+    void RestoreOwner() {
+        if (!ownerRestored && hOwner && ownerWasEnabled && IsWindow(hOwner)) {
+            EnableWindow(hOwner, TRUE);
+        }
+        ownerRestored = true;
+    }
 
     int S(int px) const { return MulDiv(px, static_cast<int>(dpi), 96); }
 
@@ -1027,7 +1040,13 @@ struct PickerState {
         if (!filteredIcons.empty()) {
             selectedFilteredPos = 0;
             for (size_t i = 0; i < filteredIcons.size(); ++i) {
-                if (allIcons[filteredIcons[i]].index == selectIndex) {
+                const auto& item = allIcons[filteredIcons[i]];
+                if (selectIndex < 0) {
+                    if (item.isIntRes && item.resId == static_cast<UINT>(-selectIndex)) {
+                        selectedFilteredPos = static_cast<int>(i);
+                        break;
+                    }
+                } else if (item.index == selectIndex) {
                     selectedFilteredPos = static_cast<int>(i);
                     break;
                 }
@@ -1205,9 +1224,22 @@ struct PickerState {
     }
 };
 
-// ---------------------------------------------------------------------------
-// Background SystemResources scanner
-// ---------------------------------------------------------------------------
+static std::mutex g_libCacheMutex;
+static bool g_libCacheValid = false;
+static std::wstring g_libCacheKey;
+static std::vector<LibraryItem> g_libCache;
+
+static void InvalidateLibraryCache() {
+    std::lock_guard<std::mutex> lock(g_libCacheMutex);
+    g_libCacheValid = false;
+    g_libCache.clear();
+    g_libCacheKey.clear();
+}
+
+static std::wstring MakeLibCacheKey(const ModSettings& s, bool polish) {
+    return ToLower(s.defaultFolder) + L"|" + (polish ? L"pl" : L"en") +
+           L"|" + (s.showEmptyLibraries ? L"1" : L"0");
+}
 
 static DWORD WINAPI ScanLibrariesThread(LPVOID lpParam) {
     auto* ctx = static_cast<ScanContext*>(lpParam);
@@ -1397,13 +1429,20 @@ static LRESULT CALLBACK IconGridWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
             return 0;
         }
 
+        case WM_GETDLGCODE:
+            return DLGC_WANTARROWS | (wParam == VK_RETURN ? DLGC_WANTMESSAGE : 0);
+
         case WM_MOUSEWHEEL: {
             if (!state) break;
-            int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+            state->wheelRemainder += GET_WHEEL_DELTA_WPARAM(wParam);
             int step = state->cellH;
-            state->scrollY -= (delta / WHEEL_DELTA) * step;
-            state->UpdateGridScrollbar();
-            InvalidateRect(hwnd, nullptr, FALSE);
+            int deltaScroll = MulDiv(state->wheelRemainder, step, WHEEL_DELTA);
+            if (deltaScroll != 0) {
+                state->scrollY -= deltaScroll;
+                state->wheelRemainder -= MulDiv(deltaScroll, WHEEL_DELTA, step);
+                state->UpdateGridScrollbar();
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
             return 0;
         }
 
@@ -1795,6 +1834,38 @@ static void OpenPathFromEdit(PickerState* st) {
     }
 }
 
+static UINT SafeGetDpiForWindow(HWND hwnd) {
+    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
+    static auto pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+    if (pGetDpiForWindow && hwnd) {
+        UINT dpi = pGetDpiForWindow(hwnd);
+        if (dpi > 0) return dpi;
+    }
+    HDC screenDC = GetDC(hwnd);
+    UINT dpi = screenDC ? static_cast<UINT>(GetDeviceCaps(screenDC, LOGPIXELSX)) : 96;
+    if (screenDC) ReleaseDC(hwnd, screenDC);
+    return dpi > 0 ? dpi : 96;
+}
+
+static void RecreateFonts(PickerState* st) {
+    if (st->hFont) DeleteObject(st->hFont);
+    if (st->hFontBold) DeleteObject(st->hFontBold);
+    if (st->hFontSmall) DeleteObject(st->hFontSmall);
+
+    int fontH = -MulDiv(9, static_cast<int>(st->dpi), 72);
+    int smallH = -MulDiv(8, static_cast<int>(st->dpi), 72);
+    st->hFont = CreateFontW(fontH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                            CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    st->hFontBold = CreateFontW(fontH, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+    st->hFontSmall = CreateFontW(smallH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                 CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+}
+
 static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     auto* st = reinterpret_cast<PickerState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
 
@@ -1804,6 +1875,9 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             st = static_cast<PickerState*>(cs->lpCreateParams);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(st));
             st->hDlg = hwnd;
+
+            // Per-monitor DPI for the window's actual monitor
+            st->dpi = SafeGetDpiForWindow(hwnd);
 
             // Dark mode + rounded corners
             BOOL dark = st->colors.isDark ? TRUE : FALSE;
@@ -1815,18 +1889,7 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             st->hPanelBgBrush = CreateSolidBrush(st->colors.panelBg);
             st->hInputBgBrush = CreateSolidBrush(st->colors.inputBg);
 
-            // Fonts
-            int fontH = -MulDiv(9, static_cast<int>(st->dpi), 72);
-            int smallH = -MulDiv(8, static_cast<int>(st->dpi), 72);
-            st->hFont = CreateFontW(fontH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                                    DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                    CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-            st->hFontBold = CreateFontW(fontH, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                                        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-            st->hFontSmall = CreateFontW(smallH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                                         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                         CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+            RecreateFonts(st);
 
             const auto& str = GetStrings(st->polish);
             HINSTANCE hInst = cs->hInstance;
@@ -1910,13 +1973,28 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
 
             LayoutControls(st);
 
-            // Start background scan of SystemResources
-            st->scanCtx = new ScanContext();
-            st->scanCtx->hDlg = hwnd;
-            st->scanCtx->folder = st->settings.defaultFolder;
-            st->scanCtx->polish = st->polish;
-            st->scanCtx->showEmpty = st->settings.showEmptyLibraries;
-            st->hScanThread = CreateThread(nullptr, 0, ScanLibrariesThread, st->scanCtx, 0, nullptr);
+            // Populate sidebar from cache or start background scan
+            std::wstring cacheKey = MakeLibCacheKey(st->settings, st->polish);
+            bool usedCache = false;
+            {
+                std::lock_guard<std::mutex> lock(g_libCacheMutex);
+                if (g_libCacheValid && g_libCacheKey == cacheKey) {
+                    st->allLibs = g_libCache;
+                    st->isScanning = false;
+                    usedCache = true;
+                }
+            }
+            if (usedCache) {
+                st->SortLibraries();
+                st->ApplyLibraryFilter();
+            } else {
+                st->scanCtx = new ScanContext();
+                st->scanCtx->hDlg = hwnd;
+                st->scanCtx->folder = st->settings.defaultFolder;
+                st->scanCtx->polish = st->polish;
+                st->scanCtx->showEmpty = st->settings.showEmptyLibraries;
+                st->hScanThread = CreateThread(nullptr, 0, ScanLibrariesThread, st->scanCtx, 0, nullptr);
+            }
             return 0;
         }
 
@@ -1926,10 +2004,52 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             if (ctx == st->scanCtx) {
                 st->allLibs = std::move(ctx->results);
                 st->isScanning = false;
+                {
+                    std::lock_guard<std::mutex> lock(g_libCacheMutex);
+                    g_libCache = st->allLibs;
+                    g_libCacheKey = MakeLibCacheKey(st->settings, st->polish);
+                    g_libCacheValid = true;
+                }
                 st->SortLibraries();
                 st->ApplyLibraryFilter();
                 InvalidateRect(hwnd, &st->rcBottomBar, TRUE);
             }
+            return 0;
+        }
+
+        case DM_GETDEFID:
+            return MAKELRESULT(IDC_OK_BTN, DC_HASDEFID);
+
+        case WM_DPICHANGED: {
+            if (!st) break;
+            UINT newDpi = HIWORD(wParam);
+            if (newDpi > 0 && newDpi != st->dpi) {
+                st->dpi = newDpi;
+                RecreateFonts(st);
+                HWND ctrls[] = {
+                    st->hPathEdit, st->hBrowseBtn,
+                    st->hLibFilter, st->hLibSortCombo, st->hLibList,
+                    st->hIconFilter, st->hBgToggleBtn,
+                    st->hOkBtn, st->hCancelBtn
+                };
+                for (HWND c : ctrls) {
+                    if (c) SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(st->hFont), TRUE);
+                }
+                if (st->hLibList) SendMessageW(st->hLibList, LB_SETITEMHEIGHT, 0, st->S(46));
+                st->ClearIconCache();
+                st->UpdatePreviewIcon();
+            }
+            auto* suggested = reinterpret_cast<RECT*>(lParam);
+            if (suggested) {
+                SetWindowPos(hwnd, nullptr,
+                             suggested->left, suggested->top,
+                             suggested->right - suggested->left,
+                             suggested->bottom - suggested->top,
+                             SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            LayoutControls(st);
+            if (st->hIconGrid) InvalidateRect(st->hIconGrid, nullptr, FALSE);
+            InvalidateRect(hwnd, &st->rcBottomBar, TRUE);
             return 0;
         }
 
@@ -2141,20 +2261,22 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
 
         case WM_CLOSE:
             if (st) {
-                if (st->scanCtx) st->scanCtx->cancelled.store(true);
-                if (st->hScanThread) {
-                    WaitForSingleObject(st->hScanThread, 3000);
-                    CloseHandle(st->hScanThread);
-                    st->hScanThread = nullptr;
-                }
-                delete st->scanCtx;
-                st->scanCtx = nullptr;
+                st->RestoreOwner();
             }
             DestroyWindow(hwnd);
             return 0;
 
         case WM_DESTROY:
             if (st) {
+                if (st->scanCtx) st->scanCtx->cancelled.store(true);
+                if (st->hScanThread) {
+                    WaitForSingleObject(st->hScanThread, INFINITE);
+                    CloseHandle(st->hScanThread);
+                    st->hScanThread = nullptr;
+                }
+                delete st->scanCtx;
+                st->scanCtx = nullptr;
+                st->RestoreOwner();
                 st->UnloadCurrentFile();
                 if (st->hFont) DeleteObject(st->hFont);
                 if (st->hFontBold) DeleteObject(st->hFontBold);
@@ -2194,50 +2316,31 @@ static std::wstring ResolveInitialPath(const std::wstring& rawInput, const ModSe
     return ExpandEnvPath(L"%SystemRoot%\\System32\\shell32.dll");
 }
 
+using PickIconDlg_t = int(WINAPI*)(HWND hwnd, PWSTR pszIconPath, UINT cchIconPath, int* piIconIndex);
+static PickIconDlg_t PickIconDlg_Orig = nullptr;
+
 static int ShowCustomIconPicker(HWND hwndOwner, PWSTR pszIconPath, UINT cchIconPath, int* piIconIndex) {
-    static std::mutex s_dlgMutex;
-    std::unique_lock<std::mutex> dlgLock(s_dlgMutex, std::try_to_lock);
-    if (!dlgLock.owns_lock()) {
-        return 0;
+    if (!g_classesRegistered) {
+        return PickIconDlg_Orig ? PickIconDlg_Orig(hwndOwner, pszIconPath, cchIconPath, piIconIndex) : 0;
     }
 
     INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&icc);
 
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
-    static const wchar_t* kDlgClass = L"ModernIconPickerDlgClass";
-    static const wchar_t* kGridClass = L"ModernIconPickerGridClass";
+    HINSTANCE hInst = reinterpret_cast<HINSTANCE>(&__ImageBase);
 
-    WNDCLASSEXW wcGrid{};
-    wcGrid.cbSize = sizeof(wcGrid);
-    wcGrid.style = CS_DBLCLKS;
-    wcGrid.lpfnWndProc = IconGridWndProc;
-    wcGrid.hInstance = hInst;
-    wcGrid.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wcGrid.lpszClassName = kGridClass;
-    RegisterClassExW(&wcGrid);
-
-    WNDCLASSEXW wcDlg{};
-    wcDlg.cbSize = sizeof(wcDlg);
-    wcDlg.lpfnWndProc = DialogWndProc;
-    wcDlg.hInstance = hInst;
-    wcDlg.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wcDlg.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-    wcDlg.lpszClassName = kDlgClass;
-    RegisterClassExW(&wcDlg);
+    HWND topOwner = hwndOwner ? GetAncestor(hwndOwner, GA_ROOT) : nullptr;
+    if (!topOwner) topOwner = hwndOwner;
 
     PickerState state;
     state.settings = GetSettingsCopy();
     state.polish = IsPolishUi(state.settings.language);
     state.colors = GetThemeColors(state.settings.theme);
-    state.iconSizePx = 48;
     state.lightIconBg = !state.colors.isDark;
+    state.hOwner = topOwner;
 
-    // DPI detection
-    HDC screenDC = GetDC(hwndOwner);
-    state.dpi = screenDC ? static_cast<UINT>(GetDeviceCaps(screenDC, LOGPIXELSX)) : 96;
-    if (screenDC) ReleaseDC(hwndOwner, screenDC);
-    if (state.dpi == 0) state.dpi = 96;
+    // Initial DPI from owner window's monitor
+    state.dpi = SafeGetDpiForWindow(topOwner);
 
     int dlgW = state.S(980);
     int dlgH = state.S(640);
@@ -2245,7 +2348,7 @@ static int ShowCustomIconPicker(HWND hwndOwner, PWSTR pszIconPath, UINT cchIconP
     // Center on monitor work area of owner
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
-    HMONITOR hMon = MonitorFromWindow(hwndOwner ? hwndOwner : GetDesktopWindow(),
+    HMONITOR hMon = MonitorFromWindow(topOwner ? topOwner : GetDesktopWindow(),
                                       MONITOR_DEFAULTTONEAREST);
     int posX = CW_USEDEFAULT;
     int posY = CW_USEDEFAULT;
@@ -2260,9 +2363,9 @@ static int ShowCustomIconPicker(HWND hwndOwner, PWSTR pszIconPath, UINT cchIconP
 
     const auto& str = GetStrings(state.polish);
 
-    BOOL ownerWasEnabled = hwndOwner ? IsWindowEnabled(hwndOwner) : FALSE;
-    if (hwndOwner && ownerWasEnabled) {
-        EnableWindow(hwndOwner, FALSE);
+    state.ownerWasEnabled = topOwner && IsWindowEnabled(topOwner);
+    if (state.ownerWasEnabled) {
+        EnableWindow(topOwner, FALSE);
     }
 
     HWND hDlg = CreateWindowExW(
@@ -2271,48 +2374,61 @@ static int ShowCustomIconPicker(HWND hwndOwner, PWSTR pszIconPath, UINT cchIconP
         str.windowTitle,
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         posX, posY, dlgW, dlgH,
-        hwndOwner,
+        topOwner,
         nullptr,
         hInst,
         &state);
 
-    if (hDlg) {
-        std::wstring initialRaw = (pszIconPath && pszIconPath[0]) ? pszIconPath : L"";
-        std::wstring initialResolved = ResolveInitialPath(initialRaw, state.settings);
-        int initialIdx = (piIconIndex && *piIconIndex >= 0) ? *piIconIndex : 0;
-        state.LoadIconFile(initialResolved, initialIdx);
+    if (!hDlg) {
+        state.RestoreOwner();
+        return PickIconDlg_Orig ? PickIconDlg_Orig(hwndOwner, pszIconPath, cchIconPath, piIconIndex) : 0;
+    }
 
-        ShowWindow(hDlg, SW_SHOW);
-        UpdateWindow(hDlg);
+    {
+        std::lock_guard<std::mutex> lock(g_openPickersMutex);
+        g_openPickers.push_back(hDlg);
+    }
 
-        MSG msg{};
-        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-            if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
-                PostMessageW(hDlg, WM_CLOSE, 0, 0);
-                continue;
-            }
-            if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN &&
-                msg.hwnd == state.hPathEdit) {
-                OpenPathFromEdit(&state);
-                continue;
-            }
-            if (!IsDialogMessageW(hDlg, &msg)) {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
+    std::wstring initialRaw = (pszIconPath && pszIconPath[0]) ? pszIconPath : L"";
+    std::wstring initialResolved = ResolveInitialPath(initialRaw, state.settings);
+    int initialIdx = piIconIndex ? *piIconIndex : 0;
+    state.LoadIconFile(initialResolved, initialIdx);
+
+    ShowWindow(hDlg, SW_SHOW);
+    UpdateWindow(hDlg);
+
+    MSG msg{};
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
+            PostMessageW(hDlg, WM_CLOSE, 0, 0);
+            continue;
+        }
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN &&
+            msg.hwnd == state.hPathEdit) {
+            OpenPathFromEdit(&state);
+            continue;
+        }
+        if (!IsDialogMessageW(hDlg, &msg)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
         }
     }
 
-    if (hwndOwner && ownerWasEnabled) {
-        EnableWindow(hwndOwner, TRUE);
-        SetForegroundWindow(hwndOwner);
+    {
+        std::lock_guard<std::mutex> lock(g_openPickersMutex);
+        auto it = std::find(g_openPickers.begin(), g_openPickers.end(), hDlg);
+        if (it != g_openPickers.end()) g_openPickers.erase(it);
     }
 
-    UnregisterClassW(kDlgClass, hInst);
-    UnregisterClassW(kGridClass, hInst);
+    state.RestoreOwner();
 
     if (state.accepted && pszIconPath && cchIconPath > 0 && piIconIndex) {
-        wcsncpy_s(pszIconPath, cchIconPath, state.resultPath.c_str(), _TRUNCATE);
+        if (state.resultPath.size() + 1 > cchIconPath) {
+            Wh_Log(L"Result path exceeds caller buffer (%zu > %u)",
+                   state.resultPath.size() + 1, cchIconPath);
+            return 0;
+        }
+        wcscpy_s(pszIconPath, cchIconPath, state.resultPath.c_str());
         *piIconIndex = state.resultIndex;
         return 1;
     }
@@ -2323,44 +2439,104 @@ static int ShowCustomIconPicker(HWND hwndOwner, PWSTR pszIconPath, UINT cchIconP
 // Windhawk Hook: shell32.dll!PickIconDlg
 // ---------------------------------------------------------------------------
 
-using PickIconDlg_t = int(WINAPI*)(HWND hwnd, PWSTR pszIconPath, UINT cchIconPath, int* piIconIndex);
-static PickIconDlg_t PickIconDlg_Orig = nullptr;
-
 static int WINAPI PickIconDlg_Hook(HWND hwnd, PWSTR pszIconPath, UINT cchIconPath, int* piIconIndex) {
     if (!pszIconPath || cchIconPath == 0 || !piIconIndex) {
         return PickIconDlg_Orig ? PickIconDlg_Orig(hwnd, pszIconPath, cchIconPath, piIconIndex) : 0;
     }
-    return ShowCustomIconPicker(hwnd, pszIconPath, cchIconPath, piIconIndex);
+    g_activePickers.fetch_add(1);
+    int result = ShowCustomIconPicker(hwnd, pszIconPath, cchIconPath, piIconIndex);
+    g_activePickers.fetch_sub(1);
+    return result;
 }
 
 BOOL Wh_ModInit() {
     LoadSettings();
 
+    HINSTANCE hInst = reinterpret_cast<HINSTANCE>(&__ImageBase);
+
+    WNDCLASSEXW wcGrid{};
+    wcGrid.cbSize = sizeof(wcGrid);
+    wcGrid.style = CS_DBLCLKS;
+    wcGrid.lpfnWndProc = IconGridWndProc;
+    wcGrid.hInstance = hInst;
+    wcGrid.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wcGrid.lpszClassName = kGridClass;
+    if (!RegisterClassExW(&wcGrid)) {
+        Wh_Log(L"Failed to register grid window class (err=%lu)", GetLastError());
+        return FALSE;
+    }
+
+    WNDCLASSEXW wcDlg{};
+    wcDlg.cbSize = sizeof(wcDlg);
+    wcDlg.lpfnWndProc = DialogWndProc;
+    wcDlg.hInstance = hInst;
+    wcDlg.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wcDlg.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    wcDlg.lpszClassName = kDlgClass;
+    if (!RegisterClassExW(&wcDlg)) {
+        Wh_Log(L"Failed to register dialog window class (err=%lu)", GetLastError());
+        UnregisterClassW(kGridClass, hInst);
+        return FALSE;
+    }
+    g_classesRegistered = true;
+
     HMODULE hShell32 = LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!hShell32) {
         Wh_Log(L"Failed to load shell32.dll");
+        UnregisterClassW(kDlgClass, hInst);
+        UnregisterClassW(kGridClass, hInst);
+        g_classesRegistered = false;
         return FALSE;
     }
 
     auto pPickIconDlg = reinterpret_cast<PickIconDlg_t>(GetProcAddress(hShell32, "PickIconDlg"));
     if (!pPickIconDlg) {
         Wh_Log(L"Failed to locate PickIconDlg export in shell32.dll");
+        UnregisterClassW(kDlgClass, hInst);
+        UnregisterClassW(kGridClass, hInst);
+        g_classesRegistered = false;
         return FALSE;
     }
 
     if (!WindhawkUtils::SetFunctionHook(pPickIconDlg, PickIconDlg_Hook, &PickIconDlg_Orig)) {
         Wh_Log(L"Failed to hook PickIconDlg");
+        UnregisterClassW(kDlgClass, hInst);
+        UnregisterClassW(kGridClass, hInst);
+        g_classesRegistered = false;
         return FALSE;
     }
 
-    Wh_Log(L"Modern Icon Picker 0.1.5 initialized");
+    Wh_Log(L"Modern Icon Picker " WH_MOD_VERSION L" initialized");
     return TRUE;
 }
 
 void Wh_ModUninit() {
+    while (g_activePickers.load() > 0) {
+        std::vector<HWND> toClose;
+        {
+            std::lock_guard<std::mutex> lock(g_openPickersMutex);
+            toClose = g_openPickers;
+        }
+        for (HWND hwnd : toClose) {
+            if (IsWindow(hwnd)) {
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+        }
+        Sleep(25);
+    }
+
+    if (g_classesRegistered) {
+        HINSTANCE hInst = reinterpret_cast<HINSTANCE>(&__ImageBase);
+        UnregisterClassW(kDlgClass, hInst);
+        UnregisterClassW(kGridClass, hInst);
+        g_classesRegistered = false;
+    }
+
+    InvalidateLibraryCache();
     Wh_Log(L"Modern Icon Picker uninitialized");
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    InvalidateLibraryCache();
 }
