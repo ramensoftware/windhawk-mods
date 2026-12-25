@@ -20862,6 +20862,31 @@ float BadgeWidth(std::wstring const& text) {
     return kBadgeHeight + (text.size() > 1 ? 6.0f * (float)(text.size() - 1) : 0.0f);
 }
 
+// The font for a badge's text. Some apps send a symbol instead of a count (the Clock, with an
+// alarm on), which the font of the numbers draws as an empty box. Null: none has it.
+PCWSTR BadgeFont(IDWriteFactory* write, std::wstring const& text) {
+    UINT32 symbol = text.empty() ? L'0' : text[0];
+    if (text.size() > 1 && IS_SURROGATE_PAIR(text[0], text[1])) {
+        symbol = 0x10000 + ((text[0] - 0xD800) << 10) + (text[1] - 0xDC00);
+    }
+    ComPtr<IDWriteFontCollection> fonts;
+    if (FAILED(write->GetSystemFontCollection(&fonts))) return nullptr;
+    for (PCWSTR name : {L"Segoe UI", L"Segoe Fluent Icons", L"Segoe MDL2 Assets", L"Segoe UI Symbol"}) {
+        UINT32 index = 0;
+        BOOL found = FALSE, has = FALSE;
+        ComPtr<IDWriteFontFamily> family;
+        ComPtr<IDWriteFont> font;
+        if (SUCCEEDED(fonts->FindFamilyName(name, &index, &found)) && found &&
+            SUCCEEDED(fonts->GetFontFamily(index, &family)) &&
+            SUCCEEDED(family->GetFirstMatchingFont(DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                                                   DWRITE_FONT_STYLE_NORMAL, &font)) &&
+            SUCCEEDED(font->HasCharacter(symbol, &has)) && has) {
+            return name;
+        }
+    }
+    return nullptr;
+}
+
 wuxm::LoadedImageSurface DrawBadgeSurface(std::wstring const& text) {
     constexpr float kScale = 4.0f;
     const float w = BadgeWidth(text), h = kBadgeHeight;
@@ -20882,9 +20907,12 @@ wuxm::LoadedImageSurface DrawBadgeSurface(std::wstring const& text) {
                                            &bitmap));
     winrt::check_hresult(d2d->CreateWicBitmapRenderTarget(
         bitmap.Get(), D2D1::RenderTargetProperties(), &target));
+    PCWSTR font = BadgeFont(write.Get(), text);
+    if (!font) winrt::throw_hresult(DWRITE_E_NOFONT);  // Windows' badge is put back
+    const bool number = !wcscmp(font, L"Segoe UI");
     winrt::check_hresult(write->CreateTextFormat(
-        L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
-        DWRITE_FONT_STRETCH_NORMAL, 12.0f, L"", &format));
+        font, nullptr, number ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, number ? 12.0f : 11.0f, L"", &format));
     format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
     format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     target->BeginDraw();
@@ -20896,7 +20924,7 @@ wuxm::LoadedImageSurface DrawBadgeSurface(std::wstring const& text) {
     brush->SetColor(D2D1::ColorF(1, 1, 1));
     target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     target->DrawText(text.c_str(), (UINT32)text.size(), format.Get(),
-                     D2D1::RectF(0, -0.5f, w, h - 0.5f), brush.Get());
+                     D2D1::RectF(0, number ? -0.5f : 0.0f, w, number ? h - 0.5f : h), brush.Get());
     winrt::check_hresult(target->EndDraw());
 
     ComPtr<IStream> memory;
