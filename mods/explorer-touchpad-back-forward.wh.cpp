@@ -184,9 +184,7 @@ inline double QpcToSeconds(LONGLONG ticks) {
     return (freq > 0) ? (static_cast<double>(ticks) / static_cast<double>(freq)) : 0.0;
 }
 
-UINT QueryMonitorRefreshHz(HWND hwnd) {
-    HMONITOR hMon = hwnd ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
-                         : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+UINT QueryMonitorRefreshHz(HMONITOR hMon) {
     if (!hMon) return kFallbackDefaultHz;
     MONITORINFOEXW mi{};
     mi.cbSize = sizeof(mi);
@@ -1916,7 +1914,11 @@ private:
         }
         m_cachedWinRect = winRect;
         m_cachedDpi = GetWindowDpiSafe(m_animLocalTargetExplorer);
-        m_monitorHz = QueryMonitorRefreshHz(m_animLocalTargetExplorer);
+        HMONITOR hMon = MonitorFromWindow(m_animLocalTargetExplorer, MONITOR_DEFAULTTONEAREST);
+        if (force || hMon != m_cachedMonitor) {
+            m_cachedMonitor = hMon;
+            m_monitorHz = QueryMonitorRefreshHz(hMon);
+        }
         m_lastRectQueryQpc = nowQpc;
         m_cachedMetricsValid = true;
         return true;
@@ -1943,6 +1945,7 @@ private:
         }
         m_lastFramePushed = false;
         m_cachedMetricsValid = false;
+        m_cachedMonitor = nullptr;
     }
 
     bool EnsureBackbuffer(int size) {
@@ -2346,6 +2349,7 @@ private:
 
     RECT m_cachedWinRect{};
     UINT m_cachedDpi = 96;
+    HMONITOR m_cachedMonitor = nullptr;
     UINT m_monitorHz = kFallbackDefaultHz;
     LONGLONG m_lastRectQueryQpc = 0;
     bool m_cachedMetricsValid = false;
