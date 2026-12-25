@@ -36,7 +36,9 @@
 
 | 🪟 Platform | ⚙️ Tested with | ⚖️ License |
 | :---: | :---: | :---: |
-| **Windows 11 x64** · Build 26300 | **Windhawk 1.7.3** | **GPL-3.0-only** |
+| **Windows 11 x64** · Build 26100+ | **Build 26300 · Windhawk 1.7.3** | **GPL-3.0-only** |
+
+![Prism Dock hover magnification on Windows 11 · 任务栏悬停放大效果](https://raw.githubusercontent.com/Hw54188/PrismDock/fc19fb63b67023dfa5b77883a88cc03ee6b73ada/prism-dock-0.6.16.png)
 
 ## ✦ Highlights · 功能亮点
 
@@ -57,15 +59,19 @@
 
 | | English | 简体中文 |
 | :---: | :--- | :--- |
-| 1️⃣ | **Clear the way.** Disable other Windhawk mods that style or animate these surfaces, including the legacy standalone Prism Start Menu 0.1.0. | **先排除冲突。** 停用其他会修改这些界面样式或动画的 Windhawk Mod，包括旧版独立「棱镜开始菜单」0.1.0。 |
+| 1️⃣ | **Avoid conflicts.** Disable other mods that style or animate the same surfaces. See the XAML conflicts below. | **先排除冲突。** 停用其他会修改这些界面样式或动画的模组，具体冲突见下文。 |
 | 2️⃣ | **Enable and tune.** Turn on Prism Dock, open its settings, and use the switches at the top to choose your surfaces. | **启用并调节。** 启用「棱镜 Dock」并打开设置，用顶部开关选择要使用的界面区域。 |
 | 3️⃣ | **Restore anytime.** Turn off a switch to restore that surface, or disable the whole mod to return to the native Windows layout. | **随时恢复。** 关闭对应开关即可恢复该区域，停用整个 Mod 则恢复 Windows 原生布局。 |
 
 ## ⚠️ Compatibility · 兼容性
 
-**English —** Prism Dock only initializes on **Windows 11 x64, OS build 26300** (run `winver` to check). The layout is tuned for a centered horizontal taskbar at the bottom of the screen; multi-monitor setups and other DPI or scaling settings have not been fully tested. High-contrast mode leaves native Windows styling in place.
+**Windows 11 x64 build 26100 or newer.** Only build 26300 has been tested on hardware. Other builds, including 26100 and 26200, are experimental. Missing shell elements may leave some effects unavailable. Use a centered, standard-size bottom taskbar. Other layouts, multi-monitor setups and different DPI settings have limited testing. Start and Quick Settings use dark styling. The mod skips initialization in high contrast mode.
 
-**简体中文 —** Prism Dock 仅在 **Windows 11 x64 内部版本 26300** 上初始化（可运行 `winver` 查看）。当前布局针对屏幕底部居中的横向任务栏；多显示器、其他 DPI 或缩放设置尚未充分测试。高对比度下由 Windows 接管原生样式。
+**Windows 11 x64 内部版本 26100 及以上。** 仅 26300 做过实机验证。其他版本（包括 26100、26200）为实验性支持，系统控件不同可能导致部分效果不可用。建议使用标准尺寸、底部居中的任务栏。其他布局、多显示器和不同缩放设置尚未充分测试。开始菜单和快速设置采用深色样式。高对比度模式下模组不会初始化。
+
+**XAML conflicts.** The Dock and Quick Settings use XAML Diagnostics, which supports one client per process. Disable **Windows 11 Taskbar Styler** for the Dock and **Windows 11 Notification Center Styler** for Quick Settings. UWPSpy and TranslucentTB may also compete for the same connection. Attaching another client can stop updates until you reload the mod.
+
+**XAML 冲突。** 任务栏和快速设置使用 XAML Diagnostics，每个进程只能连接一个客户端。使用任务栏时请停用 **Windows 11 Taskbar Styler**，使用快速设置时请停用 **Windows 11 Notification Center Styler**。UWPSpy 和 TranslucentTB 也可能占用连接。如果效果停止更新，请关闭冲突的工具并重新加载模组。
 
 ---
 
@@ -564,9 +570,18 @@ UINT AnchorChangedMessage() noexcept {
     return message;
 }
 
+void NotifyPanels() noexcept {
+    const UINT message = AnchorChangedMessage();
+    if (!message) return;
+    HWND panel = nullptr;
+    while ((panel = FindWindowExW(nullptr, panel, windowClass, nullptr))) {
+        PostMessageW(panel, message, 0, 0);
+    }
+}
+
 void ClearAnchor(HWND taskbar) noexcept {
     if (RemovePropW(taskbar, anchorProperty)) {
-        PostMessageW(HWND_BROADCAST, AnchorChangedMessage(), 0, 0);
+        NotifyPanels();
         if (Wh_GetIntSetting(L"Advanced.Diagnostics")) {
             Wh_SetStringValue(L"QuickSettingsAnchor", L"Removed");
         }
@@ -586,7 +601,7 @@ void PublishAnchor(HWND taskbar, POINT clientPoint) noexcept {
         if (!SetPropW(taskbar, anchorProperty, value)) {
             return;
         }
-        PostMessageW(HWND_BROADCAST, AnchorChangedMessage(), 0, 0);
+        NotifyPanels();
         if (Wh_GetIntSetting(L"Advanced.Diagnostics")) {
             wchar_t detail[64];
             swprintf_s(detail, L"Client=%ld,%ld", clientPoint.x, clientPoint.y);
@@ -852,6 +867,7 @@ UINT InitializeMessage() noexcept {
 LRESULT CALLBACK PanelSubclass(HWND window, UINT message, WPARAM wParam,
                                LPARAM lParam, UINT_PTR id, DWORD_PTR) {
     if (message == WM_NCDESTROY) {
+        RemovePropW(window, baselineProperty);
         RemoveWindowSubclass(window, PanelSubclass, id);
         panels.erase(window);
     } else if (message == AnchorChangedMessage()) {
@@ -882,6 +898,7 @@ LRESULT CALLBACK PanelSubclass(HWND window, UINT message, WPARAM wParam,
 }
 
 bool Attach(HWND window, bool deferXaml) {
+    if (!IsPanel(window)) return false;
     auto [state, added] = panels.try_emplace(window);
     LONG remembered = 0;
     if (added && ReadBaseline(window, remembered)) {
@@ -914,6 +931,7 @@ void Detach(HWND window) noexcept {
         return;
     }
     RestoreNativePosition(window, state->second);
+    RemovePropW(window, baselineProperty);
     panels.erase(window);
     if (Wh_GetIntSetting(L"Advanced.Diagnostics")) {
         Wh_SetIntValue(L"QuickSettingsAttached", 0);
@@ -1097,6 +1115,7 @@ public:
     HRESULT Start();
     void WaitForActivation();
     void Retire() { m_retired = true; }
+    winrt::com_ptr<VisualTreeWatcher> nextRetired;
     void UnadviseVisualTreeChange();
 
     void ReleaseDiagnosticsReference(InstanceHandle handle);
@@ -1340,38 +1359,40 @@ winrt::com_ptr<VisualTreeWatcher> GetVisualTreeWatcher()
     return watcher;
 }
 
-// Hands the previous watcher back to be unadvised and released outside the
-// lock: both can wait on the UI threads, which take it.
-winrt::com_ptr<VisualTreeWatcher> ExchangeVisualTreeWatcher(winrt::com_ptr<VisualTreeWatcher> watcher)
-{
-    AcquireSRWLockExclusive(&g_visualTreeWatcherLock);
-    if (g_visualTreeWatcher) g_visualTreeWatcher->Retire();
-    std::swap(g_visualTreeWatcher, watcher);
-    ReleaseSRWLockExclusive(&g_visualTreeWatcherLock);
-    return watcher;
+[[clang::no_destroy]] winrt::com_ptr<VisualTreeWatcher> g_retiredWatchers;
+
+// Called with g_visualTreeWatcherLock held exclusively.
+void RetireCurrentWatcher() {
+    if (g_visualTreeWatcher) {
+        g_visualTreeWatcher->Retire();
+        g_visualTreeWatcher->nextRetired = std::move(g_retiredWatchers);
+        g_retiredWatchers = std::move(g_visualTreeWatcher);
+    }
 }
 
 HRESULT WindhawkTAP::SetSite(IUnknown *pUnkSite) try
 {
-    // Only ever 1 VTW at once.
-    if (auto previous = ExchangeVisualTreeWatcher(nullptr))
-    {
-        previous->UnadviseVisualTreeChange();
-    }
-
     site.copy_from(pUnkSite);
-
-    if (site)
-    {
-        // Decrease refcount increased by InitializeXamlDiagnosticsEx.
+    winrt::com_ptr<VisualTreeWatcher> watcher;
+    if (site) {
+        // Balance the load performed by InitializeXamlDiagnosticsEx.
         FreeLibrary(GetCurrentModuleHandle());
-
-        auto watcher = winrt::make_self<VisualTreeWatcher>(site);
-        ExchangeVisualTreeWatcher(watcher);
-        return watcher->Start();
+        watcher = winrt::make_self<VisualTreeWatcher>(site);
     }
 
-    return S_OK;
+    AcquireSRWLockExclusive(&g_visualTreeWatcherLock);
+    if (watcher && !g_initialized.load()) {
+        ReleaseSRWLockExclusive(&g_visualTreeWatcherLock);
+        return E_ABORT;
+    }
+    auto previous = g_visualTreeWatcher;
+    RetireCurrentWatcher();
+    g_visualTreeWatcher = watcher;
+    ReleaseSRWLockExclusive(&g_visualTreeWatcherLock);
+
+    // An unfinished worker will unadvise itself when it sees it was replaced.
+    if (previous) previous->UnadviseVisualTreeChange();
+    return watcher ? watcher->Start() : S_OK;
 }
 catch (...)
 {
@@ -1467,7 +1488,6 @@ _Use_decl_annotations_ STDAPI DllCanUnloadNow()
 
 #pragma region api_cpp
 
-bool g_inInjectWindhawkTAP = false;
 
 using PFN_INITIALIZE_XAML_DIAGNOSTICS_EX = decltype(&InitializeXamlDiagnosticsEx);
 
@@ -1502,7 +1522,6 @@ HRESULT InjectWindhawkTAP() noexcept
     // I didn't find a better way than trying many connections until one works.
     // Reference:
     // https://github.com/microsoft/microsoft-ui-xaml/blob/d74a0332cf0d5e58f12eddce1070fa7a79b4c2db/src/dxaml/xcp/dxaml/lib/DXamlCore.cpp#L2782
-    g_inInjectWindhawkTAP = true;
 
     HRESULT hr;
     for (int i = 0; i < 10000; i++)
@@ -1517,7 +1536,6 @@ HRESULT InjectWindhawkTAP() noexcept
         }
     }
 
-    g_inInjectWindhawkTAP = false;
 
     return hr;
 }
@@ -1594,15 +1612,8 @@ namespace wuc = winrt::Windows::UI::Composition;
 namespace wuxh = wux::Hosting;
 namespace awge = ABI::Windows::Graphics::Effects;
 
-enum class XamlDiagnosticsHandling {
-    kAlert,
-    kBlock,
-    kAllow,
-};
-
 struct {
     bool clickThroughTaskbar;
-    XamlDiagnosticsHandling xamlDiagnosticsHandling;
 } g_settings;
 
 // https://stackoverflow.com/a/51274008
@@ -9769,7 +9780,8 @@ bool Allowed() {
     using RtlGetVersion = LONG(WINAPI*)(OSVERSIONINFOW*);
     auto query = reinterpret_cast<RtlGetVersion>(
         GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
-    if (!query || query(&version) != 0 || version.dwBuildNumber != 26300) {
+    if (!query || query(&version) != 0 || version.dwMajorVersion < 10 ||
+        version.dwBuildNumber < 26100) {
         Wh_Log(L"Unsupported build %lu", version.dwBuildNumber);
         return false;
     }
@@ -13222,15 +13234,17 @@ void UninitializeForCurrentThread() {
 }
 
 winrt::com_ptr<VisualTreeWatcher> UninitializeSettingsAndTap() {
-    auto watcher = ExchangeVisualTreeWatcher(nullptr);
-    if (watcher) {
-        watcher->WaitForActivation();
-        watcher->UnadviseVisualTreeChange();
-    }
-
+    AcquireSRWLockExclusive(&g_visualTreeWatcherLock);
     g_initialized = false;
+    RetireCurrentWatcher();
+    auto watchers = std::move(g_retiredWatchers);
+    ReleaseSRWLockExclusive(&g_visualTreeWatcherLock);
 
-    return watcher;
+    for (auto current = watchers.get(); current; current = current->nextRetired.get()) {
+        current->WaitForActivation();
+        current->UnadviseVisualTreeChange();
+    }
+    return watchers;
 }
 
 // Bounds the wait for a thread which doesn't get to its messages, giving up the
@@ -13268,7 +13282,7 @@ HWND FindThreadWindow(DWORD threadId) {
 // The watcher can hold the last reference to the diagnostics, whose destruction
 // stops XAML from reporting mutations to any diagnostics created before it, so
 // this has to come before the TAP is injected again.
-void ReleaseUnadvisedVisualTreeWatcher(
+void DrainWatcherCallbacks(
     winrt::com_ptr<VisualTreeWatcher> watcher) {
     if (!watcher) {
         return;
@@ -13287,6 +13301,15 @@ void ReleaseUnadvisedVisualTreeWatcher(
 
         SendMessageTimeout(hWnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG,
                            kUnadvisedVisualTreeWatcherWaitTimeout, nullptr);
+    }
+}
+
+void ReleaseUnadvisedVisualTreeWatcher(
+    winrt::com_ptr<VisualTreeWatcher> watcher) {
+    while (watcher) {
+        auto next = std::move(watcher->nextRetired);
+        DrainWatcherCallbacks(std::move(watcher));
+        watcher = std::move(next);
     }
 }
 
@@ -13313,17 +13336,14 @@ HRESULT VisualTreeWatcher::Start() {
     AcquireSRWLockShared(&g_visualTreeWatcherLock);
     if (g_visualTreeWatcher.get() == this) {
         // Advise dispatches synchronously to the UI threads, including SetSite's.
-        // Keep the DLL mapped even if the UI dispatcher outlasts the teardown timeout.
-        HMODULE module = nullptr;
-        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, L"", &module)) {
-            AddRef();
-            m_worker.attach(CreateThread(nullptr, 0, [](LPVOID param) -> DWORD {
-                auto watcher = static_cast<VisualTreeWatcher*>(param);
-                watcher->Advise();
-                watcher->Release();
-                FreeLibraryAndExitThread(GetCurrentModuleHandle(), 0);
-            }, this, 0, nullptr));
-        }
+        // Windhawk's engine thread joins every activation before unload.
+        AddRef();
+        m_worker.attach(CreateThread(nullptr, 0, [](LPVOID param) -> DWORD {
+            auto watcher = static_cast<VisualTreeWatcher*>(param);
+            watcher->Advise();
+            watcher->Release();
+            return 0;
+        }, this, 0, nullptr));
         if (m_worker) {
             hr = S_OK;
         } else {
@@ -13331,10 +13351,7 @@ HRESULT VisualTreeWatcher::Start() {
             if (SUCCEEDED(hr)) hr = E_FAIL;
             Wh_SetIntValue(ActivationErrorKey(), hr);
             g_initialized = false;
-            if (module) {
-                Release();
-                FreeLibrary(module);
-            }
+            Release();
         }
     }
     ReleaseSRWLockShared(&g_visualTreeWatcherLock);
@@ -13343,8 +13360,7 @@ HRESULT VisualTreeWatcher::Start() {
 
 void VisualTreeWatcher::WaitForActivation() {
     // Only Windhawk teardown waits, never SetSite or a XAML callback.
-    if (m_worker && WaitForSingleObject(m_worker.get(), kUnadvisedVisualTreeWatcherWaitTimeout) != WAIT_OBJECT_0)
-        Wh_Log(L"XAML activation still pending on teardown");
+    if (m_worker) WaitForSingleObject(m_worker.get(), INFINITE);
 }
 
 void VisualTreeWatcher::Advise() noexcept {
@@ -13401,7 +13417,7 @@ void VisualTreeWatcher::ConfirmTaskbar(wux::FrameworkElement const& element) noe
 
 
 void InitializeSettingsAndTap() {
-    if (g_initialized.exchange(true)) {
+    if (prism::shuttingDown.load() || g_initialized.exchange(true)) {
         return;
     }
 
@@ -13621,124 +13637,6 @@ HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle,
     OnWindowCreated(hWnd, hWndParent, lpClassName, __FUNCTION__);
 
     return hWnd;
-}
-
-PFN_INITIALIZE_XAML_DIAGNOSTICS_EX InitializeXamlDiagnosticsEx_Original;
-HRESULT WINAPI
-InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName,
-                                 _In_ DWORD pid,
-                                 _In_ PCWSTR wszDllXamlDiagnostics,
-                                 _In_ PCWSTR wszTAPDllName,
-                                 _In_ CLSID tapClsid,
-                                 _In_opt_ PCWSTR wszInitializationData) {
-    if (g_inInjectWindhawkTAP) {
-        return InitializeXamlDiagnosticsEx_Original(
-            endPointName, pid, wszDllXamlDiagnostics, wszTAPDllName, tapClsid,
-            wszInitializationData);
-    }
-
-    bool blockCall = false;
-
-    switch (g_settings.xamlDiagnosticsHandling) {
-        case XamlDiagnosticsHandling::kAlert: {
-            void* retAddress = __builtin_return_address(0);
-
-            WCHAR modulePath[MAX_PATH];
-            PCWSTR modulePathStr = L"<unknown>";
-            HMODULE module;
-            if (GetModuleHandleEx(
-                    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                    reinterpret_cast<LPCWSTR>(retAddress), &module)) {
-                switch (GetModuleFileName(module, modulePath,
-                                          ARRAYSIZE(modulePath))) {
-                    case 0:
-                    case ARRAYSIZE(modulePath):
-                        break;
-
-                    default:
-                        modulePathStr = modulePath;
-                        break;
-                }
-            }
-
-            WCHAR message[1024];
-            _snwprintf_s(
-                message, _TRUNCATE,
-                L"The following module is trying to use XAML diagnostics:\n\n"
-                L"%s\n\n"
-                L"There can only be one consumer at a time. Blocking it might "
-                L"break that module, but allowing it might break this mod.\n\n"
-                L"Do you want to block it?\n\n"
-                L"Note: You can change this behavior in the mod settings.",
-                modulePathStr);
-            int result = MessageBox(nullptr, message,
-                                    L"Windows 11 Taskbar Styler - Windhawk",
-                                    MB_YESNO | MB_ICONQUESTION | MB_TOPMOST);
-            blockCall = (result == IDYES);
-            break;
-        }
-
-        case XamlDiagnosticsHandling::kBlock:
-            blockCall = true;
-            break;
-
-        case XamlDiagnosticsHandling::kAllow:
-            blockCall = false;
-            break;
-    }
-
-    if (blockCall) {
-        Wh_Log(L"Blocking InitializeXamlDiagnosticsEx call");
-        // Return success to avoid exception in the caller.
-        return S_OK;
-    }
-
-    Wh_Log(L"Allowing InitializeXamlDiagnosticsEx call");
-    return InitializeXamlDiagnosticsEx_Original(
-        endPointName, pid, wszDllXamlDiagnostics, wszTAPDllName, tapClsid,
-        wszInitializationData);
-}
-
-bool HookInitializeXamlDiagnosticsExIfNeeded() {
-    if (InitializeXamlDiagnosticsEx_Original) {
-        return false;  // Already hooked
-    }
-
-    const HMODULE wux = GetModuleHandle(L"Windows.UI.Xaml.dll");
-    if (!wux) {
-        return false;  // DLL not loaded yet
-    }
-
-    const auto ixde = reinterpret_cast<PFN_INITIALIZE_XAML_DIAGNOSTICS_EX>(
-        GetProcAddress(wux, "InitializeXamlDiagnosticsEx"));
-    if (!ixde) {
-        return false;
-    }
-
-    Wh_Log(L"Hooking InitializeXamlDiagnosticsEx to handle other consumers");
-    return WindhawkUtils::SetFunctionHook(
-        ixde, InitializeXamlDiagnosticsEx_Hook,
-        &InitializeXamlDiagnosticsEx_Original);
-}
-
-using LoadLibraryExW_t = decltype(&LoadLibraryExW);
-LoadLibraryExW_t LoadLibraryExW_Original;
-HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
-                                   HANDLE hFile,
-                                   DWORD dwFlags) {
-    HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
-
-    if (module && !InitializeXamlDiagnosticsEx_Original && lpLibFileName) {
-        PCWSTR fileName = wcsrchr(lpLibFileName, L'\\');
-        fileName = fileName ? fileName + 1 : lpLibFileName;
-        if (_wcsicmp(fileName, L"Windows.UI.Xaml.dll") == 0 &&
-            HookInitializeXamlDiagnosticsExIfNeeded()) {
-            Wh_ApplyHookOperations();
-        }
-    }
-
-    return module;
 }
 
 using RegOpenKeyExW_t = decltype(&RegOpenKeyExW);
@@ -14017,12 +13915,14 @@ void apply(Window const& w,bool opening){
     auto animation=child(child(root,L"FrameRoot"),L"AnimationRoot");
     auto grid=child(animation,L"MainMenu");
     auto main=child(grid,L"AcrylicBorder");
-    if(!main)return;
+    if(!main || !main.try_as<Border>()){restore();return;}
     auto companion=child(animation,L"RightCompanionContainerGrid");
     auto phone=child(child(companion,L"RightCompanion"),L"CompanionRoot");
     auto side=child(phone,L"AcrylicBorder");
     auto bar=child(child(grid,L"MainContent"),L"");
     auto search=child(child(child(bar,L"SearchBoxToggleButton"),L""),L"BorderElement");
+    if(side && !side.try_as<Border>())side=nullptr;
+    if(search && !search.try_as<Border>())search=nullptr;
     if(state.root.get()==root && state.main.get()==main &&
        state.side.get()==side && state.search.get()==search &&
        main.as<Border>().Background().try_as<Media::XamlCompositionBrushBase>() &&
@@ -14093,6 +13993,7 @@ LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PT
         RemoveWindowSubclass(h,handle,id);
         window=nullptr;
         clear();
+        startLens::resetCache();
     }else if(msg==setupMessage()){
         refresh();
         return 0;
@@ -14136,7 +14037,7 @@ void uninitialize(){
     if(auto w=window.exchange(nullptr))RunFromWindowThread(w,[](void* arg){
         RemoveWindowSubclass(static_cast<HWND>(arg),handle,1);
         clear();
-        if(prism::shuttingDown.load(std::memory_order_relaxed))startLens::resetCache();
+        startLens::resetCache();
     },w);
 }
 }  // namespace prismStart
@@ -14178,7 +14079,6 @@ void ReportStart(bool active) {
 
 void LoadSettings() {
     g_settings.clickThroughTaskbar = false;
-    g_settings.xamlDiagnosticsHandling = XamlDiagnosticsHandling::kAllow;
     quickSettings::LoadSettings();
 }
 
@@ -14403,18 +14303,33 @@ BOOL Wh_ModInit() {
     }
 
     prismMod::LoadSettings();
-    WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
-                                   &CreateWindowExW_Original);
+    // Both Explorer and ShellHost advise the XAML visual tree. The registry
+    // workaround is active only on the advising thread during enumeration.
+    HMODULE kernelBaseModule = GetModuleHandleW(L"kernelbase.dll");
+    if (!kernelBaseModule) return FALSE;
+    auto openKey = reinterpret_cast<RegOpenKeyExW_t>(
+        GetProcAddress(kernelBaseModule, "RegOpenKeyExW"));
+    auto queryValue = reinterpret_cast<RegQueryValueExW_t>(
+        GetProcAddress(kernelBaseModule, "RegQueryValueExW"));
+    if (!openKey || !queryValue ||
+        !WindhawkUtils::SetFunctionHook(openKey, RegOpenKeyExW_Hook,
+                                        &RegOpenKeyExW_Original) ||
+        !WindhawkUtils::SetFunctionHook(queryValue, RegQueryValueExW_Hook,
+                                        &RegQueryValueExW_Original) ||
+        !WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
+                                        &CreateWindowExW_Original)) {
+        Wh_Log(L"Required shell hooks unavailable");
+        return FALSE;
+    }
     prismMod::HookWindowCreation();
 
     if (host == Host::ShellHost) {
         prismMod::shellPrevious = ReadShellScene();
         shellScene = prismMod::shellPrevious;
         prismMod::ReportShell(false);
-        WindhawkUtils::SetFunctionHook(SetWindowPos,
-                                       quickSettings::SetWindowPosHook,
-                                       &quickSettings::setWindowPosOriginal);
-        return TRUE;
+        return WindhawkUtils::SetFunctionHook(SetWindowPos,
+                                              quickSettings::SetWindowPosHook,
+                                              &quickSettings::setWindowPosOriginal);
     }
 
     prismMod::explorerPrevious = ReadExplorerScene();
@@ -14422,22 +14337,6 @@ BOOL Wh_ModInit() {
     dockActive = explorerScene.dock != 0;
     prismMod::ReportDock(dockActive.load());
 
-    HMODULE kernelBaseModule = GetModuleHandleW(L"kernelbase.dll");
-    auto pKernelBaseLoadLibraryExW = reinterpret_cast<decltype(&LoadLibraryExW)>(
-        GetProcAddress(kernelBaseModule, "LoadLibraryExW"));
-    WindhawkUtils::SetFunctionHook(pKernelBaseLoadLibraryExW,
-                                   LoadLibraryExW_Hook,
-                                   &LoadLibraryExW_Original);
-    auto pKernelBaseRegOpenKeyExW = reinterpret_cast<RegOpenKeyExW_t>(
-        GetProcAddress(kernelBaseModule, "RegOpenKeyExW"));
-    WindhawkUtils::SetFunctionHook(pKernelBaseRegOpenKeyExW,
-                                   RegOpenKeyExW_Hook, &RegOpenKeyExW_Original);
-    auto pKernelBaseRegQueryValueExW = reinterpret_cast<RegQueryValueExW_t>(
-        GetProcAddress(kernelBaseModule, "RegQueryValueExW"));
-    WindhawkUtils::SetFunctionHook(pKernelBaseRegQueryValueExW,
-                                   RegQueryValueExW_Hook,
-                                   &RegQueryValueExW_Original);
-    HookInitializeXamlDiagnosticsExIfNeeded();
     return TRUE;
 }
 
