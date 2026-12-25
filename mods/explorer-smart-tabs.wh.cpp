@@ -1496,6 +1496,8 @@ class IntentPropertyChannel {
         if (bytes < sizeof(USHORT))
             return false;
         unsigned char digest[32]{};
+        // Windhawk's MinGW bcrypt.h does not declare BCRYPT_SHA256_ALG_HANDLE
+        // for the one-call BCryptHash shortcut.
         BCRYPT_ALG_HANDLE hAlg = nullptr;
         BCRYPT_HASH_HANDLE hHash = nullptr;
         NTSTATUS status = BCryptOpenAlgorithmProvider(
