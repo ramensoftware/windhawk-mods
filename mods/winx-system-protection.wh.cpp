@@ -4,13 +4,13 @@
 // @name:pl         Win+X – Ochrona systemu
 // @description     Add shortcuts to create a restore point and open System Protection in the Windows 11 Win+X menu
 // @description:pl  Dodaj do menu Win+X w Windows 11 polecenia tworzenia punktu przywracania i otwierania ustawień ochrony systemu
-// @version         1.2.0
+// @version         1.2.1
 // @author          WilluxOne
 // @github          https://github.com/WilluxOne
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lcomctl32 -lruntimeobject -lole32 -loleaut32 -lshell32
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lcomctl32 -lruntimeobject -lole32 -loleaut32 -lshell32 -lshlwapi -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -25,8 +25,14 @@ Creation uses the built-in Windows PowerShell and SystemRestore provider, asks f
 checks for a new sequence number. Enable protection first. Windows may limit how often a point can
 be created. The mod respects that limit. Disabling notifications hides success messages only.
 
-For the standard Windows 11 x64 menu in English and Polish. The language option changes only the two
-added commands and their messages.
+For the standard Windows 11 x64 menu. The mod reads Windows menu captions from system resources.
+Its two commands and messages are available in English and Polish. Automatic mode uses English
+outside Polish Windows. If the stock menu cannot be identified, it is left unchanged.
+
+This mod keeps the standard menu and adds a restore workflow with UAC, duplicate request prevention
+and verification of the new point. It does not customize the rest of the menu. Avoid combining it
+with [Quick Link Menu](https://windhawk.net/mods/quick-link-menu), which rebuilds the same menu
+and may remove the two entries.
 
 In Windhawk, open **Settings**, adjust the options and select **Save settings**. Disable the mod to restore the original Windows behavior.
 
@@ -47,7 +53,13 @@ można ukrywać niezależnie.
 Moduł używa Windows PowerShell i sprawdza numer nowego punktu. Windows może ograniczać częstotliwość
 tworzenia punktów. Wyłączenie potwierdzeń pozostawia komunikaty o błędach.
 
-Obsługiwane jest standardowe menu Windows 11 x64 po polsku i angielsku.
+Moduł rozpoznaje standardowe menu Windows 11 x64 po nazwach z zasobów systemowych.
+Dodane polecenia i komunikaty są dostępne po polsku i angielsku. Poza polskim systemem tryb
+automatyczny wybiera angielski. Nierozpoznane menu pozostaje bez zmian.
+
+Moduł zachowuje standardowe menu. Obsługuje zgodę UAC, zapobiega równoczesnemu tworzeniu punktów
+i weryfikuje nowy punkt. Unikaj łączenia go z [Quick Link Menu](https://windhawk.net/mods/quick-link-menu),
+który przebudowuje to samo menu i może usunąć dodane wpisy.
 
 W Windhawk otwórz **Ustawienia**, wybierz opcje i kliknij **Zapisz ustawienia**. Wyłączenie modułu przywróci standardowe działanie Windows.
 
@@ -70,8 +82,8 @@ Tak wygląda moduł w Eksploratorze Windows 11 w ciemnym motywie.
 - language: auto
   $name: "Language"
   $name:pl: "Język"
-  $description: "Changes the two added commands and their messages. The rest of Win+X keeps the Windows language."
-  $description:pl: "Zmienia język dwóch dodanych poleceń i ich komunikatów. Reszta menu Win+X zachowuje język Windows."
+  $description: "Changes only the two added commands and their messages. Automatic mode uses Polish on Polish Windows and English elsewhere."
+  $description:pl: "Zmienia tylko dwa dodane polecenia i ich komunikaty. Tryb automatyczny wybiera polski w polskim systemie Windows i angielski w pozostałych."
   $options:
   - auto: "Windows language"
   - en: "English"
@@ -107,8 +119,11 @@ Tak wygląda moduł w Eksploratorze Windows 11 w ciemnym motywie.
 // Quick Link Menu mod (MIT), github.com/ramensoftware/windhawk-mods.
 #include <windhawk_utils.h>
 #include <shellapi.h>
+#include <shlwapi.h>
+#include <wtsapi32.h>
 #undef GetCurrentTime
 #include <atomic>
+#include <mutex>
 #include <string>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
@@ -121,9 +136,16 @@ HWND tray{};
 UINT configure{};
 std::atomic<DWORD> uiThread{};
 PTP_TIMER startup{};
-controls::MenuFlyout current{nullptr};
-controls::MenuFlyoutItem item{nullptr};
-controls::MenuFlyoutItem createItem{nullptr};
+PTP_WORK pointWork{};
+std::mutex lifecycleLock;
+std::atomic<bool> launching{};
+bool stopping = false;
+unsigned retries{};
+// ClearItem releases UI objects on the taskbar thread. Never release XAML from
+// a CRT destructor after Explorer has torn down its UI apartment.
+[[clang::no_destroy]] controls::MenuFlyout current{nullptr};
+[[clang::no_destroy]] controls::MenuFlyoutItem item{nullptr};
+[[clang::no_destroy]] controls::MenuFlyoutItem createItem{nullptr};
 winrt::event_token click{}, createClick{};
 using BasicShow = HRESULT(WINAPI*)(void*, void*);
 using OptionsShow = HRESULT(WINAPI*)(void*, void*, void*);
@@ -151,20 +173,42 @@ void ClearItem() noexcept {
     current = nullptr;
 }
 
+bool Polish() {
+    WindhawkUtils::StringSetting lang(Wh_GetStringSetting(L"language"));
+    if (!lang.get() || !*lang.get() || !wcscmp(lang.get(), L"auto"))
+        return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH;
+    return !wcscmp(lang.get(), L"pl");
+}
+
+void LaunchError(bool pl, bool creating) noexcept {
+    const wchar_t* text = creating
+        ? (pl ? L"Nie udało się uruchomić tworzenia punktu."
+              : L"Could not start restore point creation.")
+        : (pl ? L"Nie udało się otworzyć ustawień ochrony systemu."
+              : L"Could not open System Protection settings.");
+    // A modal message loop could outlive the click handler during mod unload.
+    wchar_t title[32]{}, message[128]{};
+    wcscpy_s(title, pl ? L"Ochrona systemu" : L"System Protection");
+    wcscpy_s(message, text);
+    DWORD response{};
+    if (!WTSSendMessageW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, title,
+                         static_cast<DWORD>(wcslen(title) * sizeof(wchar_t)), message,
+                         static_cast<DWORD>(wcslen(message) * sizeof(wchar_t)),
+                         MB_ICONERROR, 30, &response, FALSE))
+        Wh_Log(L"%s (notification failed: %lu)", text, GetLastError());
+}
+
 void LaunchProtection() noexcept {
     wchar_t file[MAX_PATH]{};
     auto size = GetSystemDirectoryW(file, MAX_PATH);
-    if (!size || size >= MAX_PATH || wcscat_s(file, L"\\SystemPropertiesProtection.exe"))
+    if (!size || size >= MAX_PATH || wcscat_s(file, L"\\SystemPropertiesProtection.exe")) {
+        LaunchError(Polish(), false);
         return;
-    ShellExecuteW(nullptr, L"open", file, nullptr, nullptr, SW_SHOWNORMAL);
-}
-
-bool Polish() {
-    auto lang = Wh_GetStringSetting(L"language");
-    bool pl = !wcscmp(lang, L"pl") ||
-              (!wcscmp(lang, L"auto") && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH);
-    Wh_FreeStringSetting(lang);
-    return pl;
+    }
+    SetLastError(ERROR_SUCCESS);
+    auto result = ShellExecuteW(nullptr, L"open", file, nullptr, nullptr, SW_SHOWNORMAL);
+    if (reinterpret_cast<INT_PTR>(result) <= 32 && GetLastError() != ERROR_CANCELLED)
+        LaunchError(Polish(), false);
 }
 
 const wchar_t* CreateLabel(bool pl) {
@@ -177,13 +221,19 @@ const wchar_t* SettingsLabel(bool pl) {
 // Use only decimal UTF-16 values in the command, even for quoted names.
 std::wstring PrefixExpression(const wchar_t* prefix) {
     std::wstring result;
-    for (int i = 0; i < 40 && prefix[i]; ++i) {
+    for (int i = 0; prefix && i < 40 && prefix[i]; ++i) {
         wchar_t ch = prefix[i];
-        if (ch < 32 || (i == 39 && IS_HIGH_SURROGATE(ch)))
+        if (ch < 32 || IS_LOW_SURROGATE(ch))
+            continue;
+        if (IS_HIGH_SURROGATE(ch) && (i == 39 || !IS_LOW_SURROGATE(prefix[i + 1])))
             continue;
         if (!result.empty())
             result += L",";
         result += std::to_wstring(static_cast<unsigned>(ch));
+        if (IS_HIGH_SURROGATE(ch)) {
+            result += L",";
+            result += std::to_wstring(static_cast<unsigned>(prefix[++i]));
+        }
     }
     return result.empty() ? L"87,105,110,43,88" : result;
 }
@@ -239,23 +289,75 @@ try {
 }")PS";
     return command;
 }
-void CreatePoint() noexcept try {
+void LaunchPoint() noexcept try {
     wchar_t file[MAX_PATH]{};
     auto size = GetSystemDirectoryW(file, MAX_PATH);
-    if (!size || size >= MAX_PATH || wcscat_s(file, L"\\WindowsPowerShell\\v1.0\\powershell.exe"))
+    if (!size || size >= MAX_PATH || wcscat_s(file, L"\\WindowsPowerShell\\v1.0\\powershell.exe")) {
+        LaunchError(Polish(), true);
         return;
+    }
     bool pl = Polish();
-    auto prefix = Wh_GetStringSetting(L"prefix");
-    auto command = MakeCommand(pl, Wh_GetIntSetting(L"notify"), prefix);
-    Wh_FreeStringSetting(prefix);
+    WindhawkUtils::StringSetting prefix(Wh_GetStringSetting(L"prefix"));
+    auto command = MakeCommand(pl, Wh_GetIntSetting(L"notify"), prefix.get());
+    SetLastError(ERROR_SUCCESS);
     auto result = ShellExecuteW(nullptr, L"runas", file, command.c_str(), nullptr, SW_HIDE);
     if (reinterpret_cast<INT_PTR>(result) <= 32 && GetLastError() != ERROR_CANCELLED)
-        MessageBoxW(nullptr,
-                    pl ? L"Nie udało się uruchomić tworzenia punktu."
-                       : L"Could not start restore point creation.",
-                    pl ? L"Ochrona systemu" : L"System Protection", MB_ICONERROR);
+        LaunchError(pl, true);
 } catch (...) {
     Wh_Log(L"Unable to prepare restore point request");
+    LaunchError(Polish(), true);
+}
+
+void CALLBACK RunPoint(PTP_CALLBACK_INSTANCE, void*, PTP_WORK) {
+    // ShellExecute can wait for UAC. Keep it off the taskbar thread.
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE)
+        LaunchPoint();
+    else
+        LaunchError(Polish(), true);
+    if (SUCCEEDED(hr))
+        CoUninitialize();
+    launching = false;
+}
+
+void CreatePoint() {
+    std::lock_guard guard(lifecycleLock);
+    if (!stopping && pointWork && !launching.exchange(true))
+        SubmitThreadpoolWork(pointWork);
+}
+
+std::wstring Caption(std::wstring text) {
+    std::erase_if(text, [](wchar_t c) {
+        return c == L'&' || c == L'_' || c == L'\u200e' || c == L'\u200f';
+    });
+    // Localized menu labels may append an access key, e.g. "(&S)".
+    const size_t n = text.size();
+    if (n >= 3 && text[n - 3] == L'(' && text.back() == L')' &&
+        iswalpha(text[n - 2])) {
+        text.resize(n - 3);
+        while (!text.empty() && text.back() == L' ')
+            text.pop_back();
+    }
+    return text;
+}
+
+std::wstring StockLabel(int id) {
+    wchar_t source[128]{}, text[256]{};
+    swprintf_s(source, L"@%%SystemRoot%%\\System32\\twinui.pcshell.dll,-%d", id);
+    if (FAILED(SHLoadIndirectString(source, text, ARRAYSIZE(text), nullptr)))
+        return {};
+    return Caption(text);
+}
+
+struct MenuLabels {
+    std::wstring system = StockLabel(10915);
+    std::wstring disk = StockLabel(10917);
+    std::wstring manager = StockLabel(10921);
+};
+
+const MenuLabels& StockLabels() {
+    static const MenuLabels labels;
+    return labels;
 }
 
 template <class Interface>
@@ -271,6 +373,7 @@ void AddProtection(void* object) noexcept {
         auto rows = menu.Items();
         if (rows.Size() < 12)
             return;
+        const auto& labels = StockLabels();
         bool disk = false, manager = false;
         uint32_t position = 0;
         for (uint32_t i = 0; i < rows.Size(); ++i) {
@@ -279,14 +382,14 @@ void AddProtection(void* object) noexcept {
                 continue;
             if (row == item || row == createItem)
                 return;
-            std::wstring name(row.Text());
-            std::erase(name, L'&');
-            std::erase(name, L'_');
-            if (name == L"System" || name.starts_with(L"System ("))
+            auto name = Caption(std::wstring(row.Text()));
+            if (name.empty())
+                continue;
+            if (name == labels.system || name == L"System")
                 position = i + 1;
-            if (name.starts_with(L"Zarządzanie dyskami") || name == L"Disk Management")
+            if (name == labels.disk || name == L"Zarządzanie dyskami" || name == L"Disk Management")
                 disk = true;
-            if (name.starts_with(L"Menedżer zadań") || name == L"Task Manager")
+            if (name == labels.manager || name == L"Menedżer zadań" || name == L"Task Manager")
                 manager = true;
             if (name == CreateLabel(true) || name == CreateLabel(false) ||
                 name == SettingsLabel(true) || name == SettingsLabel(false))
@@ -295,15 +398,19 @@ void AddProtection(void* object) noexcept {
         if (!position || !disk || !manager)
             return;
         ClearItem();
+        const bool settings = Wh_GetIntSetting(L"settings");
+        const bool create = Wh_GetIntSetting(L"create");
+        if (!settings && !create)
+            return;
         current = menu;
         const bool pl = Polish();
-        if (Wh_GetIntSetting(L"settings")) {
+        if (settings) {
             item = controls::MenuFlyoutItem();
             item.Text(SettingsLabel(pl));
             click = item.Click([](auto const&, auto const&) { LaunchProtection(); });
             rows.InsertAt(position, item);
         }
-        if (Wh_GetIntSetting(L"create")) {
+        if (create) {
             createItem = controls::MenuFlyoutItem();
             createItem.Text(CreateLabel(pl));
             createClick = createItem.Click([](auto const&, auto const&) { CreatePoint(); });
@@ -342,10 +449,15 @@ LRESULT CALLBACK TrayProc(HWND hwnd, UINT msg, WPARAM action, LPARAM data, DWORD
             return -1;
         if (!WindhawkUtils::SetFunctionHook(second, ShowOptions, &optionsShow)) {
             Wh_RemoveFunctionHook(reinterpret_cast<void*>(first));
+            Wh_ApplyHookOperations();
             return -1;
         }
-        if (!Wh_ApplyHookOperations())
+        if (!Wh_ApplyHookOperations()) {
+            Wh_RemoveFunctionHook(reinterpret_cast<void*>(second));
+            Wh_RemoveFunctionHook(reinterpret_cast<void*>(first));
+            Wh_ApplyHookOperations();
             return -1;
+        }
         uiThread.store(GetCurrentThreadId());
         return 1;
     } catch (...) {
@@ -368,8 +480,11 @@ void CALLBACK Prepare(PTP_CALLBACK_INSTANCE, void*, PTP_TIMER timer) {
         if (result < 0)
             return;
     }
+    std::lock_guard guard(lifecycleLock);
+    if (stopping || retries >= 60)
+        return;
     LARGE_INTEGER delay{};
-    delay.QuadPart = -10000000;
+    delay.QuadPart = ++retries <= 10 ? -10000000LL : -50000000LL;
     FILETIME due{delay.LowPart, static_cast<DWORD>(delay.HighPart)};
     SetThreadpoolTimer(timer, &due, 0, 0);
 }
@@ -379,16 +494,28 @@ BOOL Wh_ModInit() {
     if (!configure)
         return FALSE;
     startup = CreateThreadpoolTimer(Prepare, nullptr, nullptr);
-    return startup != nullptr;
+    if (!startup)
+        return FALSE;
+    pointWork = CreateThreadpoolWork(RunPoint, nullptr, nullptr);
+    if (!pointWork) {
+        CloseThreadpoolTimer(startup);
+        startup = nullptr;
+        return FALSE;
+    }
+    return TRUE;
 }
 void Wh_ModAfterInit() {
     FILETIME now{};
     SetThreadpoolTimer(startup, &now, 0, 0);
 }
 void Wh_ModBeforeUninit() {
-    SetThreadpoolTimer(startup, nullptr, 0, 0);
+    {
+        // Serialize cancellation with retry scheduling, then drain without the lock.
+        std::lock_guard guard(lifecycleLock);
+        stopping = true;
+        SetThreadpoolTimer(startup, nullptr, 0, 0);
+    }
     WaitForThreadpoolTimerCallbacks(startup, TRUE);
-    SetThreadpoolTimer(startup, nullptr, 0, 0);
     CloseThreadpoolTimer(startup);
     if (tray && IsWindow(tray)) {
         SendMessageW(tray, configure, 0, 0);
@@ -399,4 +526,7 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
     *reload = TRUE;
     return TRUE;
 }
-void Wh_ModUninit() {}
+void Wh_ModUninit() {
+    WaitForThreadpoolWorkCallbacks(pointWork, TRUE);
+    CloseThreadpoolWork(pointWork);
+}
