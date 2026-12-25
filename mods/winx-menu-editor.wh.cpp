@@ -2,8 +2,8 @@
 // @id              winx-menu-editor
 // @name            Win+X Menu Editor
 // @name:zh-CN      Win+X 菜单编辑器
-// @description     Customize the native Windows 11 Win+X menu with a compact single-line order list, custom commands (including Windows Terminal PowerShell & Admin), and power submenu controls
-// @description:zh-CN 使用紧凑单行列表自定义 Windows 11 原版 Win+X 菜单：轻松拖拽排序、隐藏或重命名原生项，自由添加自定义程序与分隔线（开箱即用支持在 Windows 终端中打开 PowerShell 及管理员版）
+// @description     Customize the native Windows 11 Win+X menu with an ordered list, custom commands (including Windows Terminal PowerShell & Admin presets), and power submenu controls
+// @description:zh-CN 使用有序列表自定义 Windows 11 原版 Win+X 菜单：上下调整顺序、隐藏或重命名原生项，自由添加自定义程序（预置 Windows 终端版 PowerShell 及管理员项）与分隔线，并可定制电源子菜单
 // @version         1.0.0
 // @author          unfly93
 // @github          https://github.com/unfly93
@@ -29,24 +29,33 @@ keeping the stock Windows menu structure and order. **Win+X Menu Editor** is
 designed as a free-form layout and custom command-line editor:
 
 - **Full-menu reordering:** Freely reorder, hide, or insert separators anywhere
-  across all native Win+X items and custom slots.
+  across all native Win+X items and custom commands.
 - **Arbitrary custom commands:** Launch any executable, `.msc`, `.cpl`, URI, or
-  command with custom arguments, working directory, and optional UAC elevation
-  (e.g. launching Windows PowerShell inside Windows Terminal).
+  command with custom arguments, working directory, optional UAC elevation, and
+  optional `&` access keys (e.g. launching Windows PowerShell inside Windows
+  Terminal).
 - **Native item renaming:** Override display labels of individual stock items
-  while leaving unmodified ones native.
+  while preserving their native access keys (or assigning a new one with `&`)
+  and leaving unmodified items native.
 - **Lossless stock restoration:** Reinsert deleted native items back into their
   original Windows 11 positions without removing or displacing custom commands.
 
 ## Features
 
-- **Compact single-line ordering (`menuOrder`).** Each row in Windhawk's Visual
-  mode is a single compact dropdown. Reorder with up/down arrows, remove a row
-  to hide it, or add `separator` and `custom1`..`custom10` slots anywhere.
-- **Ready out of the box.** Ships with the complete native Windows 11 Win+X
-  menu order plus **Windows PowerShell** and **Windows PowerShell (Admin)**
-  launched inside **Windows Terminal** (`wt.exe -p "Windows PowerShell"`) right
-  below Terminal / Terminal (Admin).
+- **Unified ordering (`menuOrder`).** Reorder native items, separators, and
+  custom commands in one list using up/down arrows, or remove a row to hide it.
+  Custom commands are matched directly by **Display name** (no slot numbers to
+  cross-reference, and no fixed 10-slot cap).
+- **Windows Terminal PowerShell presets.** Includes ready-to-enable
+  **Windows PowerShell** and **Windows PowerShell (Admin)** presets targeting
+  Windows Terminal's built-in profile GUID
+  (`wt.exe -p "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}"`) so they keep working
+  even if the profile is renamed. Both are disabled by default to avoid
+  duplicating the stock Terminal entries on a fresh Windows 11 install; enable
+  either preset in **Custom commands** to show it right below Terminal (Admin).
+- **Access key (`&`) support.** Renamed stock items automatically keep their
+  native Win+X access keys unless overridden with `&`, and custom commands can
+  define access keys by prefixing a letter with `&` (use `&&` for a literal `&`).
 - **Automatic fallback & lossless stock restoration.**
   - Any enabled command in `customItems` omitted from `menuOrder` is
     automatically appended to the end of the menu so nothing is silently lost.
@@ -66,9 +75,10 @@ designed as a free-form layout and custom command-line editor:
 
 1. Install or compile this mod in [Windhawk](https://windhawk.net/).
 2. Open the mod's **Settings** tab.
-3. Use **Win+X menu order** to reorder, hide, or add native items, separators,
-   and `custom1`..`custom10` slots, and configure your commands under **Custom
-   commands**. Changes take effect immediately without restarting Explorer.
+3. Configure your commands under **Custom commands**, and use **Win+X menu
+   order** to reorder, hide, or insert native items, separators, and **Custom
+   command** rows (by entering the matching Display name). Changes take effect
+   immediately without restarting Explorer.
 
 ## Compatibility
 
@@ -108,16 +118,7 @@ compatibility annotations that activate automatically on Windhawk 2.0+).
         - powerMenu: "Shut down or sign out (submenu)"
         - desktop: "Desktop"
         - separator: "──────── Separator ────────"
-        - custom1: "Custom command #1"
-        - custom2: "Custom command #2"
-        - custom3: "Custom command #3"
-        - custom4: "Custom command #4"
-        - custom5: "Custom command #5"
-        - custom6: "Custom command #6"
-        - custom7: "Custom command #7"
-        - custom8: "Custom command #8"
-        - custom9: "Custom command #9"
-        - custom10: "Custom command #10"
+        - custom: "Custom command (match by name)"
       $options:zh-CN:
         - installedApps: "已安装的应用"
         - mobilityCenter: "移动中心（仅部分笔记本）"
@@ -138,49 +139,69 @@ compatibility annotations that activate automatically on Windhawk 2.0+).
         - powerMenu: "关机或注销（子菜单）"
         - desktop: "桌面"
         - separator: "──────── 分隔线 ────────"
-        - custom1: "自定义程序 #1"
-        - custom2: "自定义程序 #2"
-        - custom3: "自定义程序 #3"
-        - custom4: "自定义程序 #4"
-        - custom5: "自定义程序 #5"
-        - custom6: "自定义程序 #6"
-        - custom7: "自定义程序 #7"
-        - custom8: "自定义程序 #8"
-        - custom9: "自定义程序 #9"
-        - custom10: "自定义程序 #10"
+        - custom: "自定义程序（按名称匹配）"
+    - customName: ""
+      $name: "Custom command name"
+      $name:zh-CN: "自定义程序名称"
+      $description: "Only used when Menu item is set to Custom command. Enter the Display name from Custom commands below (case-insensitive; & access-key markers are ignored)"
+      $description:zh-CN: "仅在上方选为“自定义程序”时填写，需与下方“自定义程序列表”中的显示名称一致（不区分大小写，自动忽略 & 快捷键标记）"
+      #! $showIf: {item: custom}
   - - item: mobilityCenter
+    - customName: ""
   - - item: powerOptions
+    - customName: ""
   - - item: eventViewer
+    - customName: ""
   - - item: system
+    - customName: ""
   - - item: deviceManager
+    - customName: ""
   - - item: networkConnections
+    - customName: ""
   - - item: diskManagement
+    - customName: ""
   - - item: computerManagement
+    - customName: ""
   - - item: terminal
+    - customName: ""
   - - item: terminalAdmin
-  - - item: custom1
-  - - item: custom2
+    - customName: ""
+  - - item: custom
+    - customName: "Windows PowerShell"
+  - - item: custom
+    - customName: "Windows PowerShell (Admin)"
   - - item: separator
+    - customName: ""
   - - item: taskManager
+    - customName: ""
   - - item: settings
+    - customName: ""
   - - item: fileExplorer
+    - customName: ""
   - - item: search
+    - customName: ""
   - - item: run
+    - customName: ""
   - - item: separator
+    - customName: ""
   - - item: powerMenu
+    - customName: ""
   - - item: desktop
+    - customName: ""
   $name: "Win+X menu order"
   $name:zh-CN: "Win+X 菜单显示与顺序"
-  $description: "Compact ordered list controlling what appears in Win+X and in what order. Remove a row to hide it; use up/down to reorder; custom1..custom10 map to entries #1..#10 in Custom commands below"
-  $description:zh-CN: "每一行对应 Win+X 中的一项，直接上下移动调顺序、删除即隐藏；“自定义程序 #1~#10”按顺序对应下方“自定义程序列表”中的第 1~10 项"
+  $description: "Ordered list controlling what appears in Win+X and in what order. Remove a row to hide it; use up/down to reorder; pick Custom command and enter its Display name to place any entry from Custom commands below"
+  $description:zh-CN: "每一项对应 Win+X 中的一行，直接上下移动调顺序、删除即隐藏；选为“自定义程序”并填写对应名称，即可将下方任意自定义程序排到此处"
 
 - customItems:
-  - - enabled: true
+  - - enabled: false
       $name: "Enabled"
       $name:zh-CN: "启用"
     - name: "Windows PowerShell"
       $name: "Display name"
       $name:zh-CN: "显示名称"
+      $description: "Menu label. Prefix a letter with & to set a Win+X access key (e.g. 'Windows &PowerShell'; use && for a literal &)"
+      $description:zh-CN: "菜单显示文字；在字母前加 & 可设置 Win+X 快捷键（如 'Windows &PowerShell' 或 '终端 (&P)'，两个 && 表示字面 &）"
       #! $showIf: {enabled: true}
     - target: "wt.exe"
       $name: "Target path / command / URI"
@@ -188,13 +209,15 @@ compatibility annotations that activate automatically on Windhawk 2.0+).
       $description: "Supports exe, msc, cpl, lnk, folder paths, ms-settings: URIs, and environment variables"
       $description:zh-CN: "支持 exe、msc、cpl、lnk、文件夹、ms-settings: URI 及环境变量"
       #! $showIf: {enabled: true}
-    - arguments: '-p "Windows PowerShell"'
+    - arguments: '-p "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}"'
       $name: "Arguments"
       $name:zh-CN: "启动参数"
       #! $showIf: {enabled: true}
     - workingDirectory: ""
       $name: "Working directory (optional)"
       $name:zh-CN: "起始工作目录（可选）"
+      $description: "Optional starting directory. Has no effect on wt.exe; for Windows Terminal pass -d \"<path>\" in Arguments instead"
+      $description:zh-CN: "可选的起始工作目录。对 wt.exe 无效，Windows 终端请在启动参数中使用 -d \"<路径>\""
       #! $showIf: {enabled: true}
     - runAsAdmin: false
       $name: "Run as administrator"
@@ -202,16 +225,16 @@ compatibility annotations that activate automatically on Windhawk 2.0+).
       $description: "Launches elevated via UAC (runas)"
       $description:zh-CN: "开启后通过 UAC 提权（runas）启动"
       #! $showIf: {enabled: true}
-  - - enabled: true
+  - - enabled: false
     - name: "Windows PowerShell (Admin)"
     - target: "wt.exe"
-    - arguments: '-p "Windows PowerShell"'
+    - arguments: '-p "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}"'
     - workingDirectory: ""
     - runAsAdmin: true
   $name: "Custom commands"
   $name:zh-CN: "自定义程序列表"
-  $description: "Items #1, #2, ... correspond to custom1, custom2, ... in Win+X menu order above. Enabled items omitted from menuOrder are automatically appended at the bottom"
-  $description:zh-CN: "第 1、2、3... 项分别对应上方排序列表中的“自定义程序 #1、#2、#3...”；已启用但未加入排序列表的项会自动追加到菜单末尾"
+  $description: "Matched by Display name in Win+X menu order above. Enabled items omitted from menuOrder are automatically appended at the bottom. Both PowerShell presets are off by default; enable them to show them below Terminal (Admin)"
+  $description:zh-CN: "通过显示名称与上方排序列表中的“自定义程序”行匹配；已启用但未加入排序列表的项会自动追加到菜单末尾。预置的两个 PowerShell 项默认关闭，勾选启用即可显示在终端 (管理员) 下方"
 
 - powerSubmenu:
   - customize: false
@@ -293,6 +316,8 @@ compatibility annotations that activate automatically on Windhawk 2.0+).
     - newName: ""
       $name: "New display name"
       $name:zh-CN: "新显示名称"
+      $description: "Preserves the native access key by default. Prefix a letter with & to define a new access key (use && for a literal &)"
+      $description:zh-CN: "默认保留系统原版快捷键；在字母前加 & 可指定新快捷键（两个 && 表示字面 &）"
       #! $hideIf: {item: none}
   $name: "Rename stock items (optional)"
   $name:zh-CN: "原生项重命名（可选）"
@@ -438,13 +463,18 @@ struct PowerSettings {
     }
 };
 
+struct MenuOrderEntry {
+    std::wstring item;
+    std::wstring customName;
+};
+
 struct Settings {
     bool restoreMissingStockItems{false};
     bool cleanSeparators{true};
     bool fallbackOnEmpty{true};
     bool keepUnknownStockItems{true};
     PowerSettings power;
-    std::vector<std::wstring> menuOrder;
+    std::vector<MenuOrderEntry> menuOrder;
     std::vector<CustomCommand> customItems;
     std::array<std::wstring, kStockCount> stockRenames;
 };
@@ -517,12 +547,6 @@ bool EqualsInsensitive(std::wstring_view a, std::wstring_view b) {
                                 b.data(), static_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
 }
 
-bool StartsWithInsensitive(std::wstring_view value, std::wstring_view prefix) {
-    if (value.size() < prefix.size()) return false;
-    return CompareStringOrdinal(value.data(), static_cast<int>(prefix.size()),
-                                prefix.data(), static_cast<int>(prefix.size()), TRUE) == CSTR_EQUAL;
-}
-
 bool EndsWithInsensitive(std::wstring_view value, std::wstring_view suffix) {
     if (value.size() < suffix.size()) return false;
     return CompareStringOrdinal(value.data() + value.size() - suffix.size(),
@@ -565,17 +589,54 @@ StockId ParseStockId(std::wstring_view value) {
     return StockId::Unknown;
 }
 
-// Parses "custom1".."custom1000" into a 0-based index (0..999).
-std::optional<size_t> ParseCustomSlotIndex(std::wstring_view token) {
-    if (!StartsWithInsensitive(token, L"custom") || token.size() <= 6) return std::nullopt;
-    const auto digits = token.substr(6);
-    size_t value = 0;
-    for (wchar_t ch : digits) {
-        if (ch < L'0' || ch > L'9') return std::nullopt;
-        value = value * 10 + static_cast<size_t>(ch - L'0');
-        if (value > 1000) return std::nullopt;
+struct LabelWithAccessKey {
+    std::wstring text;
+    std::wstring accessKey;
+};
+
+// Parses '&' access-key markers ("Windows &PowerShell" -> text "Windows PowerShell", key "P").
+// Use "&&" for a literal '&'. An '&' followed by whitespace/punctuation is kept literally.
+LabelWithAccessKey ParseAccessKeyLabel(std::wstring_view raw) {
+    LabelWithAccessKey result;
+    result.text.reserve(raw.size());
+    for (size_t i = 0; i < raw.size(); ++i) {
+        if (raw[i] == L'&' && i + 1 < raw.size()) {
+            const wchar_t next = raw[i + 1];
+            if (next == L'&') {
+                result.text.push_back(L'&');
+                ++i;
+            } else if (std::iswalnum(next)) {
+                if (result.accessKey.empty()) {
+                    wchar_t upper[2]{next, L'\0'};
+                    CharUpperBuffW(upper, 1);
+                    result.accessKey.assign(1, upper[0]);
+                }
+                result.text.push_back(next);
+                ++i;
+            } else {
+                result.text.push_back(L'&');
+            }
+        } else {
+            result.text.push_back(raw[i]);
+        }
     }
-    return value >= 1 ? std::optional<size_t>(value - 1) : std::nullopt;
+    return result;
+}
+
+std::wstring NormalizeCustomName(std::wstring_view raw) {
+    auto parsed = ParseAccessKeyLabel(raw);
+    auto trimmed = Trim(parsed.text);
+    if (!trimmed.empty()) {
+        CharLowerBuffW(trimmed.data(), static_cast<DWORD>(trimmed.size()));
+    }
+    return trimmed;
+}
+
+void ApplyAccessKey(X::UIElement const& element, std::wstring_view accessKey) {
+    if (!element || accessKey.empty()) return;
+    const winrt::hstring key(accessKey);
+    element.AccessKey(key);
+    X::Automation::AutomationProperties::SetAccessKey(element, key);
 }
 
 std::wstring SystemPath(std::wstring_view name) {
@@ -597,18 +658,6 @@ std::wstring ExpandEnv(std::wstring_view input) {
     if (!written || written > needed) return src;
     if (!out.empty() && out.back() == L'\0') out.pop_back();
     return out;
-}
-
-std::wstring ResolveWindowsTerminalPath() {
-    wchar_t found[MAX_PATH]{};
-    const DWORD len = SearchPathW(nullptr, L"wt.exe", nullptr, ARRAYSIZE(found), found, nullptr);
-    if (len > 0 && len < ARRAYSIZE(found)) return std::wstring(found, len);
-
-    auto aliasPath = ExpandEnv(L"%LOCALAPPDATA%\\Microsoft\\WindowsApps\\wt.exe");
-    if (!aliasPath.empty() && GetFileAttributesW(aliasPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
-        return aliasPath;
-    }
-    return L"wt.exe";
 }
 
 std::wstring IndirectString(PCWSTR token) {
@@ -757,15 +806,18 @@ void LoadSettings() {
     next.power.restart = Wh_GetIntSetting(L"powerSubmenu.restart") != 0;
     next.power.addLock = Wh_GetIntSetting(L"powerSubmenu.addLock") != 0;
 
-    for (int i = 0; i < 256; ++i) {
-        const auto token = WindhawkUtils::StringSetting::make(L"menuOrder[%d].item", i);
-        if (!*token.get()) break;
-        auto trimmed = Trim(token.get());
-        if (!trimmed.empty()) next.menuOrder.push_back(std::move(trimmed));
+    constexpr int kMaxMenuEntries = 256;
+    for (int i = 0; i < kMaxMenuEntries; ++i) {
+        auto item = Trim(WindhawkUtils::StringSetting::make(L"menuOrder[%d].item", i).get());
+        auto customName = Trim(WindhawkUtils::StringSetting::make(L"menuOrder[%d].customName", i).get());
+        if (item.empty() && customName.empty()) break;
+        if (!item.empty()) {
+            next.menuOrder.push_back({std::move(item), std::move(customName)});
+        }
     }
 
     int emptyStreak = 0;
-    for (int i = 0; i < 64; ++i) {
+    for (int i = 0; i < kMaxMenuEntries; ++i) {
         CustomCommand cmd;
         cmd.enabled = Wh_GetIntSetting(L"customItems[%d].enabled", i) != 0;
         cmd.name = Trim(WindhawkUtils::StringSetting::make(L"customItems[%d].name", i).get());
@@ -840,9 +892,7 @@ DWORD LaunchCustomCommand(std::wstring_view rawTarget, std::wstring_view rawArgs
     std::wstring file = target;
     std::wstring parameters = args;
 
-    if (EqualsInsensitive(file, L"wt") || EqualsInsensitive(file, L"wt.exe")) {
-        file = ResolveWindowsTerminalPath();
-    } else if (EndsWithInsensitive(target, L".msc")) {
+    if (EndsWithInsensitive(target, L".msc")) {
         std::wstring mscPath = target;
         if (mscPath.find(L'\\') == std::wstring::npos && mscPath.find(L'/') == std::wstring::npos) {
             auto candidate = SystemPath(mscPath);
@@ -1029,8 +1079,12 @@ std::optional<StockMenu> ReadStockMenu(C::MenuFlyout const& menu) {
 
 C::MenuFlyoutItem CreateCommandLeaf(MenuSession& pending, CustomCommand const& cmd) {
     if (!cmd.enabled || cmd.name.empty() || cmd.target.empty()) return nullptr;
+    const auto label = ParseAccessKeyLabel(cmd.name);
+    const auto displayText = Trim(label.text);
+    if (displayText.empty()) return nullptr;
     C::MenuFlyoutItem leaf;
-    leaf.Text(cmd.name);
+    leaf.Text(displayText);
+    ApplyAccessKey(leaf, label.accessKey);
 
     auto owner = &pending;
     pending.clicks.push_back(leaf.Click(winrt::auto_revoke,
@@ -1052,18 +1106,35 @@ C::MenuFlyoutItem CreateCommandLeaf(MenuSession& pending, CustomCommand const& c
     return leaf;
 }
 
-C::MenuFlyoutItem CreateProxyLeaf(MenuSession& pending, C::MenuFlyoutItem const& original,
-                                  std::wstring const& caption, bool copyAccessKey) {
-    C::MenuFlyoutItem leaf;
-    leaf.Text(caption);
-    leaf.IsEnabled(original.IsEnabled());
-    if (copyAccessKey) {
-        const auto access = original.AccessKey();
-        if (!access.empty()) {
-            leaf.AccessKey(access);
-            X::Automation::AutomationProperties::SetAccessKey(leaf, access);
+LabelWithAccessKey ResolveStockLabel(winrt::hstring const& origText, winrt::hstring const& origAccessKey,
+                                     std::wstring_view customName, bool preserveStockAccessKey) {
+    LabelWithAccessKey out;
+    if (!customName.empty()) {
+        auto parsed = ParseAccessKeyLabel(customName);
+        auto trimmed = Trim(parsed.text);
+        out.text = trimmed.empty() ? std::wstring(std::wstring_view(origText)) : std::move(trimmed);
+        if (!parsed.accessKey.empty()) {
+            out.accessKey = std::move(parsed.accessKey);
+        } else if (preserveStockAccessKey && !origAccessKey.empty()) {
+            out.accessKey.assign(std::wstring_view(origAccessKey));
+        }
+    } else {
+        out.text.assign(std::wstring_view(origText));
+        if (preserveStockAccessKey && !origAccessKey.empty()) {
+            out.accessKey.assign(std::wstring_view(origAccessKey));
         }
     }
+    return out;
+}
+
+C::MenuFlyoutItem CreateProxyLeaf(MenuSession& pending, C::MenuFlyoutItem const& original,
+                                  std::wstring_view customName, bool preserveStockAccessKey) {
+    const auto resolved = ResolveStockLabel(original.Text(), original.AccessKey(),
+                                            customName, preserveStockAccessKey);
+    C::MenuFlyoutItem leaf;
+    leaf.Text(resolved.text);
+    leaf.IsEnabled(original.IsEnabled());
+    ApplyAccessKey(leaf, resolved.accessKey);
     auto owner = &pending;
     pending.clicks.push_back(leaf.Click(winrt::auto_revoke,
         [owner, original](winrt::Windows::Foundation::IInspectable const&, X::RoutedEventArgs const&) {
@@ -1090,18 +1161,13 @@ bool PowerActionAllowed(PowerActionId action, PowerSettings const& cfg) {
 }
 
 C::MenuFlyoutSubItem BuildCustomPowerSubmenu(MenuSession& pending, C::MenuFlyoutSubItem const& stockPower,
-                                             PowerSettings const& cfg, std::wstring const& customName,
-                                             bool copyAccessKey) {
+                                             PowerSettings const& cfg, std::wstring_view customName,
+                                             bool preserveStockAccessKey) {
+    const auto resolved = ResolveStockLabel(stockPower.Text(), stockPower.AccessKey(),
+                                            customName, preserveStockAccessKey);
     C::MenuFlyoutSubItem sub;
-    const bool renamed = !customName.empty();
-    sub.Text(renamed ? winrt::hstring(customName) : stockPower.Text());
-    if (copyAccessKey) {
-        const auto access = stockPower.AccessKey();
-        if (!access.empty()) {
-            sub.AccessKey(access);
-            X::Automation::AutomationProperties::SetAccessKey(sub, access);
-        }
-    }
+    sub.Text(resolved.text);
+    ApplyAccessKey(sub, resolved.accessKey);
 
     if (cfg.customize && cfg.addLock) {
         C::MenuFlyoutItem lockItem;
@@ -1137,7 +1203,7 @@ C::MenuFlyoutSubItem BuildCustomPowerSubmenu(MenuSession& pending, C::MenuFlyout
             if (!PowerActionAllowed(action, cfg)) continue;
         }
 
-        auto proxy = CreateProxyLeaf(pending, origItem, std::wstring(std::wstring_view(origItem.Text())), copyAccessKey);
+        auto proxy = CreateProxyLeaf(pending, origItem, L"", preserveStockAccessKey);
         sub.Items().Append(proxy);
         pending.submenus.items.push_back(proxy);
     }
@@ -1146,9 +1212,9 @@ C::MenuFlyoutSubItem BuildCustomPowerSubmenu(MenuSession& pending, C::MenuFlyout
     return sub;
 }
 
-std::optional<size_t> FindStockTokenPos(std::vector<std::wstring> const& order, StockId target) {
+std::optional<size_t> FindStockTokenPos(std::vector<MenuOrderEntry> const& order, StockId target) {
     for (size_t i = 0; i < order.size(); ++i) {
-        if (ParseStockId(order[i]) == target) return i;
+        if (ParseStockId(order[i].item) == target) return i;
     }
     return std::nullopt;
 }
@@ -1159,8 +1225,8 @@ bool IsSeparatorToken(std::wstring_view token) {
 
 // Reinserts missing native Win+X stock items at their canonical relative positions
 // while preserving all user custom items and their current placement.
-std::vector<std::wstring> BuildEffectiveOrder(Settings const& cfg, StockMenu const& stock) {
-    std::vector<std::wstring> order = cfg.menuOrder;
+std::vector<MenuOrderEntry> BuildEffectiveOrder(Settings const& cfg, StockMenu const& stock) {
+    std::vector<MenuOrderEntry> order = cfg.menuOrder;
     if (!cfg.restoreMissingStockItems) return order;
 
     for (size_t cIdx = 0; cIdx < kStockCount; ++cIdx) {
@@ -1168,7 +1234,8 @@ std::vector<std::wstring> BuildEffectiveOrder(Settings const& cfg, StockMenu con
         if (!stock.byId[cIdx]) continue;
         if (FindStockTokenPos(order, spec.id)) continue;
 
-        const std::wstring token(spec.keyName);
+        const MenuOrderEntry stockEntry{spec.keyName, {}};
+        const MenuOrderEntry sepEntry{L"separator", {}};
         const int group = spec.canonicalGroup;
 
         // 1. Prefer right after the nearest preceding stock item in the SAME native group.
@@ -1180,7 +1247,7 @@ std::vector<std::wstring> BuildEffectiveOrder(Settings const& cfg, StockMenu con
             }
         }
         if (sameGroupPrev) {
-            order.insert(order.begin() + static_cast<ptrdiff_t>(*sameGroupPrev + 1), token);
+            order.insert(order.begin() + static_cast<ptrdiff_t>(*sameGroupPrev + 1), stockEntry);
             continue;
         }
 
@@ -1193,7 +1260,7 @@ std::vector<std::wstring> BuildEffectiveOrder(Settings const& cfg, StockMenu con
             }
         }
         if (sameGroupNext) {
-            order.insert(order.begin() + static_cast<ptrdiff_t>(*sameGroupNext), token);
+            order.insert(order.begin() + static_cast<ptrdiff_t>(*sameGroupNext), stockEntry);
             continue;
         }
 
@@ -1209,11 +1276,11 @@ std::vector<std::wstring> BuildEffectiveOrder(Settings const& cfg, StockMenu con
         if (prevGroupPos) {
             size_t insertAt = *prevGroupPos + 1;
             while (insertAt < order.size() &&
-                   ParseStockId(order[insertAt]) == StockId::Unknown &&
-                   !IsSeparatorToken(order[insertAt])) {
+                   ParseStockId(order[insertAt].item) == StockId::Unknown &&
+                   !IsSeparatorToken(order[insertAt].item)) {
                 ++insertAt;
             }
-            const std::array<std::wstring, 3> block = {L"separator", token, L"separator"};
+            const std::array<MenuOrderEntry, 3> block = {sepEntry, stockEntry, sepEntry};
             order.insert(order.begin() + static_cast<ptrdiff_t>(insertAt), block.begin(), block.end());
             continue;
         }
@@ -1228,19 +1295,19 @@ std::vector<std::wstring> BuildEffectiveOrder(Settings const& cfg, StockMenu con
         }
         if (nextGroupPos) {
             size_t insertAt = *nextGroupPos;
-            while (insertAt > 0 && IsSeparatorToken(order[insertAt - 1])) {
+            while (insertAt > 0 && IsSeparatorToken(order[insertAt - 1].item)) {
                 --insertAt;
             }
-            const std::array<std::wstring, 2> block = {token, L"separator"};
+            const std::array<MenuOrderEntry, 2> block = {stockEntry, sepEntry};
             order.insert(order.begin() + static_cast<ptrdiff_t>(insertAt), block.begin(), block.end());
             continue;
         }
 
         // 5. No stock items exist in the list at all: append cleanly after existing custom items.
-        if (!order.empty() && !IsSeparatorToken(order.back())) {
-            order.emplace_back(L"separator");
+        if (!order.empty() && !IsSeparatorToken(order.back().item)) {
+            order.push_back(sepEntry);
         }
-        order.push_back(token);
+        order.push_back(stockEntry);
     }
 
     return order;
@@ -1273,20 +1340,29 @@ void TryPatchMenu(C::MenuFlyout const& menu) {
     pending->original = stock.originalItems;
 
     std::array<bool, kStockCount> usedOriginal{};
+    std::vector<std::wstring> customNormalizedNames;
+    customNormalizedNames.reserve(cfg.customItems.size());
+    for (auto const& cmd : cfg.customItems) {
+        customNormalizedNames.push_back(NormalizeCustomName(cmd.name));
+    }
     std::vector<bool> customReferenced(cfg.customItems.size(), false);
     std::vector<C::MenuFlyoutItemBase> assembled;
     assembled.reserve(effectiveOrder.size() + cfg.customItems.size() + stock.unknownItems.size());
 
-    auto appendCustomAt = [&](size_t idx) {
-        if (idx >= cfg.customItems.size()) return;
-        customReferenced[idx] = true;
-        if (auto leaf = CreateCommandLeaf(*pending, cfg.customItems[idx])) {
-            assembled.push_back(leaf);
+    auto findCustomByName = [&](std::wstring_view rawName) -> std::optional<size_t> {
+        const auto targetName = NormalizeCustomName(rawName);
+        if (targetName.empty()) return std::nullopt;
+        std::optional<size_t> firstMatch;
+        for (size_t i = 0; i < customNormalizedNames.size(); ++i) {
+            if (customNormalizedNames[i] != targetName) continue;
+            if (!firstMatch) firstMatch = i;
+            if (!customReferenced[i]) return i;
         }
+        return firstMatch;
     };
 
-    for (auto const& rawToken : effectiveOrder) {
-        const auto token = Trim(rawToken);
+    for (auto const& entry : effectiveOrder) {
+        const auto token = Trim(entry.item);
         if (token.empty()) continue;
 
         if (IsSeparatorToken(token)) {
@@ -1294,8 +1370,13 @@ void TryPatchMenu(C::MenuFlyout const& menu) {
             continue;
         }
 
-        if (auto slotIdx = ParseCustomSlotIndex(token)) {
-            appendCustomAt(*slotIdx);
+        if (EqualsInsensitive(token, L"custom")) {
+            if (auto idx = findCustomByName(entry.customName)) {
+                customReferenced[*idx] = true;
+                if (auto leaf = CreateCommandLeaf(*pending, cfg.customItems[*idx])) {
+                    assembled.push_back(leaf);
+                }
+            }
             continue;
         }
 
@@ -1312,17 +1393,14 @@ void TryPatchMenu(C::MenuFlyout const& menu) {
             if (id == StockId::PowerMenu) {
                 const bool needRebuild = alreadyUsed || cfg.power.ShouldRebuild() || !rename.empty();
                 if (needRebuild) {
-                    built = BuildCustomPowerSubmenu(*pending, stock.power, cfg.power, rename,
-                                                    !alreadyUsed && rename.empty());
+                    built = BuildCustomPowerSubmenu(*pending, stock.power, cfg.power, rename, !alreadyUsed);
                 } else {
                     built = origElement;
                     usedOriginal[idx] = true;
                 }
             } else if (alreadyUsed || !rename.empty()) {
                 if (auto origLeaf = origElement.try_as<C::MenuFlyoutItem>()) {
-                    const std::wstring caption = rename.empty()
-                        ? std::wstring(std::wstring_view(origLeaf.Text())) : rename;
-                    built = CreateProxyLeaf(*pending, origLeaf, caption, !alreadyUsed && rename.empty());
+                    built = CreateProxyLeaf(*pending, origLeaf, rename, !alreadyUsed);
                 }
             } else {
                 built = origElement;
@@ -1648,7 +1726,4 @@ void Wh_ModBeforeUninit() {
         SendMessageW(trayWindow, setupMessage, kActionCleanup, 0);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(trayWindow, TraySubclass);
     }
-}
-
-void Wh_ModUninit() {
 }
