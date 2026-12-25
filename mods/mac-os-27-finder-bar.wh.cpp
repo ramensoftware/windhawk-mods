@@ -2,13 +2,13 @@
 // @id              mac-os-27-finder-bar
 // @name            Mac OS 27 Finder Bar
 // @description     A macOS 27-style menu bar for Windows 11: global app menus, system status, Control Center, clock and live glass
-// @version         1.3.0
+// @version         1.4.0
 // @author          Thiago Silva
 // @github          https://github.com/brideinflame-rgb
 // @homepage        https://github.com/brideinflame-rgb/Mac-OS-27-Finder-Bar
 // @include         windhawk.exe
 // @include         explorer.exe
-// @compilerOptions -ldwmapi -ld2d1 -ldwrite -lversion -lshcore -lshell32 -luser32 -lgdi32 -lole32 -loleaut32 -luuid -lwlanapi -lbthprops -lpowrprof -ladvapi32 -lwindowscodecs -lwbemuuid -ldxva2 -lruntimeobject -lwinhttp -lcfgmgr32 -lcomdlg32
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -ldwmapi -ld2d1 -ldwrite -lversion -lshcore -lshell32 -luser32 -lgdi32 -lole32 -loleaut32 -luuid -lwlanapi -lbthprops -lpowrprof -ladvapi32 -lwindowscodecs -lwbemuuid -ldxva2 -lruntimeobject -lwinhttp -lcfgmgr32 -lcomdlg32 -liphlpapi
 // @license         GPL-3.0
 // ==/WindhawkMod==
 
@@ -87,7 +87,7 @@ Turn on **Receive app notifications** in logo → **Menu Bar Settings…** → *
 ## Bar and glass
 
 - Bar background: fully transparent (default), Windows blur glass, liquid glass (experimental), custom liquid glass, "Window color", or solid light, dark or OLED black; one background for all displays, or **Customize per display** to give each connected display its own background and text color
-- **One theme for everything**: the bar's theme also styles the menus, the Control Center, the panels and the pills. **Panel theme** can give the menus a theme of their own instead (with the Clear bar, this choice is also in Customize theme)
+- **One theme for everything**: the bar's theme also styles the menus, the Control Center, the panels and the pills. **Menu theme**, in Customize theme, can give the menus a theme of their own instead
 - **Customize theme**: adjusts the bar's theme; each glass theme keeps its own settings (transparent ↔ frosted, plus edge refraction and background blur for the liquid ones), with **Restore defaults** for that theme. **Live** keeps videos and animated wallpapers moving behind the glass; without it, the glass uses a still, blurred picture of the background
 - **Custom liquid glass** (the theme from Siri Plus Launchpad): your color at the top, fading to clear glass at the bottom, with a fine line of light along the bottom edge; color, strength and how far down the color goes are set in Menu Bar Settings
 - "Window color" bar background: transparent over the desktop, and the color of the title bar of the maximized window on that display (it stays while a menu, search or another window is in front)
@@ -98,7 +98,7 @@ Turn on **Receive app notifications** in logo → **Menu Bar Settings…** → *
 - Hide with the handle (optional): the bar stays hidden and a click on a thin pill at the top center shows it, windows move down (with the "Window color" background, the bar takes the color of the active window's title bar); another click hides it. It works only while "Hide when a window is maximized" is off, since that one brings the bar back on its own
 - Choose where the bar shows: all displays, the main one, or a specific display (listed by name); if that display is disconnected, the bar moves to the main one
 - **Disks** (optional): its menu lists every local and removable disk with a usage bar and opens it in Explorer
-- **System Monitor** (optional): CPU and memory use on the bar; its menu shows both with usage bars and how long the PC has been on, and opens Task Manager
+- **System Monitor** (optional): modular **CPU**, **RAM**, **GPU** (multi-engine 3D, video and compute, VRAM, temperature, fan and dual-GPU support) and **Network Speed** (real-time download and upload) items in macOS *Stats / iStat Menus* two-row stacked, stacked + gauge bar or compact inline styles (plus the classic combined CPU + RAM item); clicking any monitor opens a **Liquid Glass popover** with 60-second live history charts, hardware details, uptime, top active apps and Task Manager. Made by [FarelX](https://github.com/FarelX)
 - **Win+N and Win+A** (optional): open the bar's notifications and Control Center instead of Windows' own
 - **About This PC**: a glass window with the computer's name, Windows edition and version, processor, memory, graphics, system disk and user
 - Bar icons share one size: each icon is measured and scaled to the same height, and icons and text grow together with one size setting; the bar height is set on its own
@@ -182,8 +182,8 @@ The bar runs in its own Windhawk process (shown as Windhawk in Task Manager), so
   - dark: Escuro (texto claro)
   - light: Claro (texto escuro)
 - panelLook: auto
-  $name: Look of menus and panels with a glass theme (Control Center, tray, Bluetooth); a solid Panel theme in Menu Bar Settings takes over
-  $name:pt-BR: Aparência dos menus e painéis com um tema de vidro (central, bandeja, Bluetooth); um Tema dos painéis sólido nos Ajustes da barra tem prioridade
+  $name: Look of menus and panels with a glass theme (Control Center, tray, Bluetooth); a solid Menu theme in Menu Bar Settings takes over
+  $name:pt-BR: Aparência dos menus e painéis com um tema de vidro (central, bandeja, Bluetooth); um Tema dos menus sólido nos Ajustes da barra tem prioridade
   $options:
   - auto: Follow the Windows theme
   - dark: Dark glass
@@ -267,6 +267,14 @@ The bar runs in its own Windhawk process (shown as Windhawk in Task Manager), so
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <commdlg.h>
+#include <ole2.h>
+#include <winsock2.h>
+#include <ws2ipdef.h>
+#include <iphlpapi.h>
+#include <dxgi.h>
+#include <pdh.h>
+#include <psapi.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <dwmapi.h>
@@ -365,7 +373,7 @@ struct Settings {
     DWORD tintDark, tintLight;
     bool allMonitors;
     bool barPerMon;             // "Personalizar por monitor": cada monitor com fundo e cor do texto próprios
-    bool panelLookCustom;       // Tema dos painéis: false = acompanha a barra; true = panelLookStyle
+    bool panelLookCustom;       // Tema dos menus: false = acompanha a barra; true = panelLookStyle
     int panelLookStyle;         // o tema próprio dos menus e painéis (números de barStyle: 0, 2, 3, 5, 6, 7)
     std::wstring barStyleMon;   // fundo por monitor: "\\.\DISPLAY2=5|..." (os números de barStyle)
     std::wstring textColorMon;  // cor do texto por monitor: "\\.\DISPLAY2=1|..." (0 auto, 1 branco, 2 preto)
@@ -390,7 +398,11 @@ struct Settings {
     std::wstring logoPath;  // a imagem (PNG, ICO, JPG, BMP), onde o usuário a deixou
     std::wstring ccPinned;  // controles da Central fixados na barra: as chaves (kCcTiles), separadas por vírgula
     bool showDisks;  // discos na barra, com quanto está cheio
-    bool showSysmon;  // monitor do sistema: uso de CPU e de memória (issue #32)
+    bool showSysmon;  // monitor do sistema combinado: uso de CPU e de memória (issue #32)
+    bool showCpu = false, showRam = false, showGpu = false, showNetSpeed = false;
+    int sysMonStyle = 0;   // 0 empilhado (macOS Stats/iStat), 1 empilhado + barra, 2 compacto em linha
+    bool sysMonColor = true;
+    int sysMonRate = 0;    // 0 = 1s, 1 = 2s, 2 = 5s
     bool winKeys;     // Win+N e Win+A abrem as notificações e a Central do mod (issue #32)
     bool showDesks;  // bolinhas das áreas de trabalho virtuais (como no komorebi)
     bool desksCenter;  // as bolinhas no meio da barra, e as pílulas de aviso saem delas
@@ -687,6 +699,13 @@ static const UiDefault kUiDefaults[] = {
     {L"showSearch", L"1"},
     {L"showDisks", L"0"},
     {L"showSysmon", L"0"},
+    {L"showCpu", L"0"},
+    {L"showRam", L"0"},
+    {L"showGpu", L"0"},
+    {L"showNetSpeed", L"0"},
+    {L"sysMonStyle", L"stacked"},
+    {L"sysMonColor", L"1"},
+    {L"sysMonRate", L"1s"},
     {L"winKeys", L"0"},
     {L"showDesktops", L"0"},
     {L"desksCenter", L"0"},
@@ -975,6 +994,17 @@ static void LoadSettings() {
     s.showSearch = OvrInt(L"showSearch") != 0;
     s.showDisks = OvrInt(L"showDisks") != 0;
     s.showSysmon = OvrInt(L"showSysmon") != 0;
+    s.showCpu = OvrInt(L"showCpu") != 0;
+    s.showRam = OvrInt(L"showRam") != 0;
+    s.showGpu = OvrInt(L"showGpu") != 0;
+    s.showNetSpeed = OvrInt(L"showNetSpeed") != 0;
+    {
+        std::wstring sms = OvrStr(L"sysMonStyle");
+        s.sysMonStyle = sms == L"bar" ? 1 : sms == L"inline" ? 2 : 0;
+        s.sysMonColor = OvrInt(L"sysMonColor") != 0;
+        std::wstring smr = OvrStr(L"sysMonRate");
+        s.sysMonRate = smr == L"2s" ? 1 : smr == L"5s" ? 2 : 0;
+    }
     s.winKeys = OvrInt(L"winKeys") != 0;
     s.showDesks = OvrInt(L"showDesktops") != 0;
     s.desksCenter = OvrInt(L"desksCenter") != 0;
@@ -1108,8 +1138,9 @@ static const wchar_t kOwnerClass[] = L"WhFinderTopBarOwner";
 enum ItemKind {
     K_LOGO, K_APP, K_MENU, K_DISPLAY, K_KBD, K_BATTERY, K_NET, K_BT, K_VOL, K_CLOCK, K_TRAY, K_CC, K_WEATHER,
     K_PRIV, K_NOW, K_FOCUS, K_SEARCH, K_MORE, K_NOTIF, K_DISK, K_CCPIN, K_TIMER, K_DESKS, K_SYSMON,
+    K_CPU, K_RAM, K_GPU, K_NETSPD,
 };
-static_assert(K_SYSMON < 24, "Bar::bounce tem 24 posições");
+static_assert(K_NETSPD < 32, "Bar::bounce tem 32 posições");
 
 struct Item {
     ItemKind kind;
@@ -1147,7 +1178,7 @@ struct Bar {
     ULONGLONG wifiStepTick = 0, btPulseTick = 0;  // Wi-Fi: sinal sobe/desce; Bluetooth: pisca
     bool wifiStepOn = true;
     int lastBt = -2;
-    ULONGLONG bounce[24] = {};  // pulinho ao clicar, por tipo de item (ItemKind < 24)
+    ULONGLONG bounce[32] = {};  // pulinho ao clicar, por tipo de item (ItemKind < 32)
     bool moreOpen = false;      // seta: mostrando os ícones que não cabem
     ULONGLONG lastFrame = 0;
     bool animating = false;  // barra
@@ -1189,6 +1220,10 @@ struct Bar {
     IDWriteTextFormat* fmtBold = nullptr;
     IDWriteTextFormat* fmtText = nullptr;
     IDWriteTextFormat* fmtIcon = nullptr;
+    IDWriteTextFormat* fmtStackLbl = nullptr;
+    IDWriteTextFormat* fmtStackVal = nullptr;
+    IDWriteTextFormat* fmtStackNet = nullptr;
+    IDWriteTypography* typoTab = nullptr;
 };
 
 struct ActiveApp {
@@ -1871,7 +1906,7 @@ static const Bar* g_panelBar = nullptr;
 static int g_panelThemeOverride = -1;
 static int PanelTheme() {
     if (g_panelThemeOverride >= 0) return g_panelThemeOverride;
-    if (g_settings.panelLookCustom) return g_settings.panelLookStyle;  // Tema dos painéis: personalizado
+    if (g_settings.panelLookCustom) return g_settings.panelLookStyle;  // Tema dos menus: personalizado
     if (g_settings.barPerMon && g_panelBar)
         for (Bar* b : g_bars)
             if (b == g_panelBar) return BarStyleOf(b);
@@ -2948,7 +2983,6 @@ static std::wstring FormatClock() {
 
 static void OsdShow(int kind, int value, bool mute);
 
-static ULONGLONG g_sysRamTotal = 0, g_sysRamUsed = 0;  // monitor do sistema (bytes)
 static void WinKeySync();
 static void PollStatus(bool full) {
     WinKeySync();  // (a opção pode ter mudado nos Ajustes)
@@ -3004,8 +3038,6 @@ static void PollStatus(bool full) {
         MEMORYSTATUSEX ms{sizeof(ms)};
         if (GlobalMemoryStatusEx(&ms)) {
             s.ram = (int)ms.dwMemoryLoad;
-            g_sysRamTotal = ms.ullTotalPhys;
-            g_sysRamUsed = ms.ullTotalPhys - ms.ullAvailPhys;
         }
     }
     g_statusTick++;
@@ -3203,7 +3235,7 @@ enum {
     ID_NOW_PREV = 1101 + 40, ID_NOW_PLAY, ID_NOW_NEXT, ID_FOCUS_OFF, ID_FOCUS_SETTINGS, ID_PRIV_SETTINGS,
     ID_NOW_OPEN = 1147,
     ID_HIST_CLEAR = 1150, ID_HIST_BASE = 1151, ID_HIST_WINCENTER = 1190,
-    ID_DISK_BASE = 1800, ID_DISK_EXPLORER = 1830, ID_DISK_SETTINGS, ID_SYSMON_INFO,
+    ID_DISK_BASE = 1800, ID_DISK_EXPLORER = 1830, ID_DISK_SETTINGS,
     // Menu Controles (app de música ou vídeo em primeiro plano)
     ID_MC_PLAY = 1860, ID_MC_STOP, ID_MC_NEXT, ID_MC_PREV, ID_MC_VOLUP, ID_MC_VOLDN, ID_MC_SHUFFLE, ID_MC_REP0,
     ID_MC_REP1, ID_MC_REP2,
@@ -4522,23 +4554,6 @@ static std::wstring SysmonNum(int v) {
     while (n.size() < 3) n.insert(n.begin(), (wchar_t)0x2007);  // espaço de algarismo
     return n;
 }
-// Monitor do sistema: CPU e memória com a barra de uso, e o Gerenciador de Tarefas.
-static HMENU BuildSysmonMenu() {
-    HMENU m = CreatePopupMenu();
-    AddHeader(m, L"Monitor do sistema");
-    int cpu = std::max(0, g_status.cpu), ram = std::max(0, g_status.ram);
-    AddItem(m, ID_SYSMON_INFO, std::wstring(L"\xE9D9 ") + T(L"Processador") + L"\t\x06" + std::to_wstring(cpu) + L"\x1F" +
-                                   TF(L"%s% em uso", {std::to_wstring(cpu)}));
-    AddItem(m, ID_SYSMON_INFO, std::wstring(L"\xE964 ") + T(L"Memória") + L"\t\x06" + std::to_wstring(ram) + L"\x1F" +
-                                   TF(L"%s de %s", {DiskSize(g_sysRamUsed), DiskSize(g_sysRamTotal)}));
-    ULONGLONG up = GetTickCount64() / 60000;
-    AddItem(m, ID_SYSMON_INFO, TF(L"Ligado há %s", {up >= 1440 ? TF(L"%s d %s h", {std::to_wstring(up / 1440), std::to_wstring(up / 60 % 24)})
-                                                                : TF(L"%s h %s min", {std::to_wstring(up / 60), std::to_wstring(up % 60)})}),
-            false, true);
-    AddSep(m);
-    AddItem(m, ID_TASKMGR, L"Gerenciador de Tarefas...\tCtrl+Shift+Esc");
-    return m;
-}
 static HMENU BuildDiskMenu() {
     HMENU m = CreatePopupMenu();
     DisksRefresh();
@@ -4950,7 +4965,7 @@ static void RunCommand(const TopMenu* tm, UINT cmd) {
         case ID_STORE:
             OpenUri(g_settings.checkAppUpdates && g_updApps > 0 ? L"ms-windows-store://downloadsandupdates" : L"ms-windows-store:");
             break;
-        case ID_TASKMGR: case ID_SYSMON_INFO: OpenUri(L"taskmgr.exe"); break;
+        case ID_TASKMGR: OpenUri(L"taskmgr.exe"); break;
         case ID_DESKTOP: SendKeys(M_WIN, 'D'); break;
         case ID_SLEEP: {
             PrivGuard pg(SE_SHUTDOWN_NAME);
@@ -5987,7 +6002,7 @@ static void MediaSubsSync(MediaManager& mgr, MediaSubs& subs) {
         // Só agora: se assinar falhar, a leitura de reserva continua a cada 3 s.
         g_mediaEvOn = true;
         std::vector<GlobalSystemMediaTransportControlsSession> now;
-        for (const auto& x : mgr.GetSessions()) now.push_back(x);
+        for (const auto& x : mgr.GetSessions()) if (x) now.push_back(x);
         // Tira as que não existem mais.
         for (size_t i = 0; i < subs.sessions.size();) {
             bool still = false;
@@ -6047,13 +6062,18 @@ static void MediaSubsStop(MediaManager& mgr, MediaSubs& subs) {
 static winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession CcPickSession(MediaManager& mgr) {
     using namespace winrt::Windows::Media::Control;
     using Status = GlobalSystemMediaTransportControlsSessionPlaybackStatus;
+    if (!mgr) return nullptr;  // (o gerenciador não veio a tempo)
     AcquireSRWLockShared(&g_ccLock);
     std::wstring lastApp = g_ccShared.app;
     ReleaseSRWLockShared(&g_ccLock);
     auto current = mgr.GetCurrentSession();
     auto statusOf = [](const GlobalSystemMediaTransportControlsSession& x) {
         try {
-            return x.GetPlaybackInfo().PlaybackStatus();
+            // (Uma sessão fechando, como uma aba do navegador que parou de tocar,
+            // devolve informações nulas; chamar algo nelas derruba o processo, e
+            // o try/catch não pega isso. Issue #37.)
+            auto info = x ? x.GetPlaybackInfo() : nullptr;
+            return info ? info.PlaybackStatus() : Status::Closed;
         } catch (...) {
             return Status::Closed;
         }
@@ -6065,6 +6085,7 @@ static winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession
             Status st = statusOf(x);
             if (st == Status::Playing && !playing) playing = x;
             if (st == Status::Paused && !paused) paused = x;
+            if (!x) continue;
             if (!lastApp.empty() && !same && (st == Status::Playing || st == Status::Paused) &&
                 std::wstring(x.SourceAppUserModelId().c_str()) == lastApp)
                 same = x;
@@ -6095,8 +6116,8 @@ static void CcDoMedia(unsigned jobs, MediaManager& mgr, MediaSubs& subs) {
         // não respondem ao "alternar", mas respondem ao pedido direto.
         bool isPlaying = false;
         try {
-            isPlaying = session.GetPlaybackInfo().PlaybackStatus() ==
-                        GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+            auto info = session.GetPlaybackInfo();
+            isPlaying = info && info.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
         } catch (...) {
         }
         bool ok = CcAwait(isPlaying ? session.TryPauseAsync() : session.TryPlayAsync());
@@ -6108,7 +6129,7 @@ static void CcDoMedia(unsigned jobs, MediaManager& mgr, MediaSubs& subs) {
         // Aleatório liga e desliga; Repetir vai para o modo escolhido no menu.
         try {
             auto info = session.GetPlaybackInfo();
-            if (jobs & JOB_MEDIA_SHUFFLE) {
+            if ((jobs & JOB_MEDIA_SHUFFLE) && info) {
                 auto cur = info.IsShuffleActive();
                 CcAwait(session.TryChangeShuffleActiveAsync(!(cur && cur.Value())));
             }
@@ -6125,10 +6146,13 @@ static void CcDoMedia(unsigned jobs, MediaManager& mgr, MediaSubs& subs) {
         if (want >= 0) CcAwait(session.TryChangePlaybackPositionAsync((int64_t)want * 10000));
     }
 
+    // Tudo o que a sessão devolve pode vir nulo enquanto ela fecha (issue #37):
+    // sem as propriedades, fica o que já estava e a próxima leitura acerta.
     auto props = CcAwait(session.TryGetMediaPropertiesAsync());
+    if (!props) return;
     std::wstring title(props.Title()), artist(props.Artist());
-    bool playing = session.GetPlaybackInfo().PlaybackStatus() ==
-                   GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+    auto playInfo = session.GetPlaybackInfo();
+    bool playing = playInfo && playInfo.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
 
     AcquireSRWLockShared(&g_ccLock);
     bool changed = !g_ccShared.mediaHas || title != g_ccShared.title || artist != g_ccShared.artist;
@@ -6139,7 +6163,7 @@ static void CcDoMedia(unsigned jobs, MediaManager& mgr, MediaSubs& subs) {
     if (newTrack) {
         if (auto thumb = props.Thumbnail()) {
             auto stream = CcAwait(thumb.OpenReadAsync());
-            uint32_t size = (uint32_t)std::min<uint64_t>(stream.Size(), 8u * 1024 * 1024);
+            uint32_t size = stream ? (uint32_t)std::min<uint64_t>(stream.Size(), 8u * 1024 * 1024) : 0;
             if (size) {
                 winrt::Windows::Storage::Streams::DataReader reader(stream);
                 CcAwait(reader.LoadAsync(size));
@@ -6152,6 +6176,7 @@ static void CcDoMedia(unsigned jobs, MediaManager& mgr, MediaSubs& subs) {
     double posSec = -1, durSec = 0;
     try {
         auto tl = session.GetTimelineProperties();
+        if (!tl) throw std::runtime_error("timeline");  // (nula: sem posição nem duração)
         auto secs = [](winrt::Windows::Foundation::TimeSpan t) {
             return (double)std::chrono::duration_cast<std::chrono::milliseconds>(t).count() / 1000.0;
         };
@@ -6176,7 +6201,8 @@ static void CcDoMedia(unsigned jobs, MediaManager& mgr, MediaSubs& subs) {
     bool canStop = false;
     try {
         auto info = session.GetPlaybackInfo();
-        auto ctl = info.Controls();
+        auto ctl = info ? info.Controls() : nullptr;
+        if (!ctl) throw std::runtime_error("controls");  // (nulas: sem aleatório, repetir nem parar)
         canStop = ctl.IsStopEnabled();
         if (ctl.IsShuffleEnabled()) {
             auto v = info.IsShuffleActive();
@@ -14830,9 +14856,1595 @@ static void NpToggle(Bar* b, int idx) {
     if (g_settings.openAnim != 0) SetTimer(g_np.hwnd, 3, 10, nullptr);  // animação de abertura fluida
 }
 
+// ===========================================================================
+// Monitor do Sistema expandido (estilo Stats / iStat Menus do macOS): CPU, RAM,
+// GPU e velocidade de rede (Down & Up) empilhados na barra + painel Liquid Glass
+// com gráficos de 60 s, detalhes de hardware, tempo ligado e principais apps.
+// ===========================================================================
+
+#define WM_APP_SYSMON (WM_APP + 15)
+static const wchar_t kSmClass[] = L"WhFinderTopBarSysMon";
+
+enum SmTab { SM_CPU = 0, SM_RAM = 1, SM_GPU = 2, SM_NET = 3 };
+static constexpr size_t kSmHistory = 60;
+
+struct SmTopApp {
+    std::wstring name;
+    double cpuPct = 0;
+    ULONGLONG ramBytes = 0;
+};
+
+struct SmSnap {
+    int cpu = -1;
+    int cpuMhz = -1;
+    int cpuBaseMhz = -1;
+    int cpuTempTenths = -1;
+    int cores = 0;
+    int threads = 0;
+    std::wstring cpuName;
+
+    int ram = -1;
+    ULONGLONG ramUsed = 0, ramTotal = 0, ramAvail = 0;
+    ULONGLONG ramCached = 0, commitUsed = 0, commitLimit = 0;
+
+    int gpu = -1;
+    std::wstring gpuName;
+    long long vramUsed = -1, vramTotal = -1;
+    long long sharedUsed = -1, sharedTotal = -1;
+    int gpuTempTenths = -1;
+    int gpuFan = -1;
+    int gpuPower = -1;
+    int gpu2 = -1;
+    std::wstring gpu2Name;
+
+    double netDown = 0, netUp = 0;
+    double peakDown = 0, peakUp = 0;
+    ULONGLONG totalDown = 0, totalUp = 0;
+    std::wstring netAdapter;
+
+    std::vector<float> cpuHist, ramHist, gpuHist, downHist, upHist;
+    std::vector<SmTopApp> topCpu, topRam;
+    bool ready = false;
+};
+
+static SRWLOCK g_smLock = SRWLOCK_INIT;
+static SmSnap g_smSnap;
+static HANDLE g_smThread = nullptr;
+static HANDLE g_smStop = nullptr;
+static HANDLE g_smWake = nullptr;
+static std::atomic<bool> g_smPanelOpen{false};
+static std::atomic<bool> g_smWantCpu{false}, g_smWantRam{false}, g_smWantGpu{false}, g_smWantNet{false};
+static std::atomic<bool> g_smBarCpu{false}, g_smBarRam{false};  // os itens próprios, sem o CPU + RAM
+static std::atomic<int> g_smRate{0};
+
+static SmSnap SmGetSnap() {
+    AcquireSRWLockShared(&g_smLock);
+    SmSnap out = g_smSnap;
+    ReleaseSRWLockShared(&g_smLock);
+    return out;
+}
+
+static void SmSyncWake() {
+    g_smWantCpu.store(g_settings.showCpu || g_settings.showSysmon, std::memory_order_relaxed);
+    g_smWantRam.store(g_settings.showRam || g_settings.showSysmon, std::memory_order_relaxed);
+    g_smBarCpu.store(g_settings.showCpu, std::memory_order_relaxed);
+    g_smBarRam.store(g_settings.showRam, std::memory_order_relaxed);
+    g_smWantGpu.store(g_settings.showGpu, std::memory_order_relaxed);
+    g_smWantNet.store(g_settings.showNetSpeed, std::memory_order_relaxed);
+    g_smRate.store(g_settings.sysMonRate, std::memory_order_relaxed);
+    if (g_smWake) SetEvent(g_smWake);
+}
+
+struct SmPdhApi {
+    using OpenQuery_t = LONG(WINAPI*)(LPCWSTR, DWORD_PTR, HANDLE*);
+    using AddCounter_t = LONG(WINAPI*)(HANDLE, LPCWSTR, DWORD_PTR, HANDLE*);
+    using Collect_t = LONG(WINAPI*)(HANDLE);
+    using GetValue_t = LONG(WINAPI*)(HANDLE, DWORD, LPDWORD, PDH_FMT_COUNTERVALUE*);
+    using GetArray_t = LONG(WINAPI*)(HANDLE, DWORD, LPDWORD, LPDWORD, void*);
+    using CloseQuery_t = LONG(WINAPI*)(HANDLE);
+    HMODULE mod = nullptr;
+    OpenQuery_t openQuery = nullptr;
+    AddCounter_t addCounter = nullptr;
+    Collect_t collect = nullptr;
+    GetValue_t getValue = nullptr;
+    GetArray_t getArray = nullptr;
+    CloseQuery_t closeQuery = nullptr;
+    bool tried = false;
+
+    bool Load() {
+        if (tried) return mod != nullptr;
+        tried = true;
+        mod = LoadLibraryExW(L"pdh.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!mod) return false;
+        openQuery = (OpenQuery_t)GetProcAddress(mod, "PdhOpenQueryW");
+        addCounter = (AddCounter_t)GetProcAddress(mod, "PdhAddEnglishCounterW");
+        collect = (Collect_t)GetProcAddress(mod, "PdhCollectQueryData");
+        getValue = (GetValue_t)GetProcAddress(mod, "PdhGetFormattedCounterValue");
+        getArray = (GetArray_t)GetProcAddress(mod, "PdhGetFormattedCounterArrayW");
+        closeQuery = (CloseQuery_t)GetProcAddress(mod, "PdhCloseQuery");
+        if (!openQuery || !addCounter || !collect || !getValue || !getArray || !closeQuery) {
+            FreeLibrary(mod);
+            mod = nullptr;
+        }
+        return mod != nullptr;
+    }
+    ~SmPdhApi() {
+        if (mod) FreeLibrary(mod);
+    }
+};
+
+// PDH_FMT_DOUBLE | PDH_FMT_NOCAP100: sem o segundo, "% Processor Performance" pararia
+// em 100 e o turbo do processador nunca apareceria na frequência.
+static constexpr DWORD kSmPdhFmt = 0x00000200 | 0x00008000;
+
+struct SmPdhQuery {
+    SmPdhApi* api = nullptr;
+    HANDLE query = nullptr;
+    std::vector<HANDLE> counters;
+    bool failed = false;
+
+    bool Open(SmPdhApi& pdh, std::initializer_list<PCWSTR> paths) {
+        if (query || failed) return query != nullptr;
+        failed = true;
+        if (!pdh.Load() || pdh.openQuery(nullptr, 0, &query) != ERROR_SUCCESS) {
+            query = nullptr;
+            return false;
+        }
+        api = &pdh;
+        for (PCWSTR p : paths) {
+            HANDLE c = nullptr;
+            if (pdh.addCounter(query, p, 0, &c) != ERROR_SUCCESS) c = nullptr;
+            counters.push_back(c);
+        }
+        failed = false;
+        return true;
+    }
+    bool Collect() { return query && api->collect(query) == ERROR_SUCCESS; }
+    double Value(size_t idx) {
+        PDH_FMT_COUNTERVALUE val{};
+        if (idx >= counters.size() || !counters[idx] ||
+            api->getValue(counters[idx], kSmPdhFmt, nullptr, &val) != ERROR_SUCCESS ||
+            val.CStatus != ERROR_SUCCESS)
+            return -1.0;
+        return val.doubleValue;
+    }
+    std::vector<std::pair<std::wstring, double>> Values(size_t idx) {
+        std::vector<std::pair<std::wstring, double>> out;
+        constexpr LONG kMore = (LONG)0x800007D2;
+        DWORD sz = 0, cnt = 0;
+        if (idx >= counters.size() || !counters[idx] ||
+            api->getArray(counters[idx], kSmPdhFmt, &sz, &cnt, nullptr) != kMore || !sz)
+            return out;
+        std::vector<BYTE> buf(sz);
+        if (api->getArray(counters[idx], kSmPdhFmt, &sz, &cnt, buf.data()) != ERROR_SUCCESS) return out;
+        auto* items = (PDH_FMT_COUNTERVALUE_ITEM_W*)buf.data();
+        out.reserve(cnt);
+        for (DWORD i = 0; i < cnt; i++) {
+            if (items[i].FmtValue.CStatus == ERROR_SUCCESS && items[i].szName)
+                out.emplace_back(items[i].szName, items[i].FmtValue.doubleValue);
+        }
+        return out;
+    }
+    ~SmPdhQuery() {
+        if (query && api) api->closeQuery(query);
+    }
+};
+
+struct SmKmtOpenLuid { LUID luid; UINT adapter; };
+struct SmKmtQueryInfo { UINT adapter; UINT type; void* data; UINT size; };
+struct SmKmtSegSize { ULONGLONG dedicatedVideo; ULONGLONG dedicatedSys; ULONGLONG sharedSys; };
+struct SmKmtPerfData {
+    UINT physIdx;
+    ULONGLONG memFreq, maxMemFreq, maxMemFreqOC, memBw, pcieBw;
+    ULONG fanRPM, power, temperature;
+    UCHAR powerOverride;
+};
+struct SmKmtClose { UINT adapter; };
+
+// Sem tempTenths, só os tamanhos de memória (o windhawk.exe pode ser de 32 bits, e lá o
+// DXGI não consegue dizer mais de 4 GB).
+static void SmReadGpuKmt(LUID luid, long long* vramTot, long long* sharedTot, int* tempTenths = nullptr,
+                         int* fan = nullptr, int* power = nullptr) {
+    HMODULE gdi = GetModuleHandleW(L"gdi32.dll");
+    if (!gdi) return;
+    using Open_t = LONG(WINAPI*)(SmKmtOpenLuid*);
+    using Query_t = LONG(WINAPI*)(SmKmtQueryInfo*);
+    using Close_t = LONG(WINAPI*)(SmKmtClose*);
+    auto openFn = (Open_t)GetProcAddress(gdi, "D3DKMTOpenAdapterFromLuid");
+    auto queryFn = (Query_t)GetProcAddress(gdi, "D3DKMTQueryAdapterInfo");
+    auto closeFn = (Close_t)GetProcAddress(gdi, "D3DKMTCloseAdapter");
+    SmKmtOpenLuid op{luid, 0};
+    if (!openFn || !queryFn || !closeFn || openFn(&op) != 0) return;
+
+    SmKmtSegSize seg{};
+    SmKmtQueryInfo qSeg{op.adapter, 3 /*KMTQAITYPE_GETSEGMENTSIZE*/, &seg, sizeof(seg)};
+    if (queryFn(&qSeg) == 0) {
+        if (seg.dedicatedVideo > 0) *vramTot = (long long)seg.dedicatedVideo;
+        if (seg.sharedSys > 0) *sharedTot = (long long)seg.sharedSys;
+    }
+    SmKmtPerfData perf{};  // temperatura em décimos de °C, energia em décimos de %
+    SmKmtQueryInfo qPerf{op.adapter, 62 /*KMTQAITYPE_ADAPTERPERFDATA*/, &perf, sizeof(perf)};
+    if (tempTenths && fan && power && queryFn(&qPerf) == 0) {
+        if (perf.temperature >= 150 && perf.temperature <= 1300) *tempTenths = (int)perf.temperature;
+        if (perf.fanRPM > 0 && perf.fanRPM < 20000) *fan = (int)perf.fanRPM;
+        if (perf.power > 0 && perf.power <= 5000) *power = (int)perf.power;
+    }
+    SmKmtClose cl{op.adapter};
+    closeFn(&cl);
+}
+
+struct SmGpuHw {
+    LUID luid{};
+    std::wstring prefix;  // "luid_0x00000000_0x00012a4b" em minúsculas
+    std::wstring name;
+    long long dxgiVram = 0;
+    long long dxgiShared = 0;
+    bool discrete = false;
+};
+
+static std::wstring SmLower(std::wstring s) {
+    for (wchar_t& c : s) c = (wchar_t)towlower(c);
+    return s;
+}
+
+static std::vector<SmGpuHw> SmEnumGpus() {
+    std::vector<SmGpuHw> out;
+    HMODULE dxgi = LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!dxgi) return out;
+    using Create_t = HRESULT(WINAPI*)(REFIID, void**);
+    auto createFn = (Create_t)GetProcAddress(dxgi, "CreateDXGIFactory1");
+    IDXGIFactory1* fac = nullptr;
+    if (createFn && SUCCEEDED(createFn(__uuidof(IDXGIFactory1), (void**)&fac)) && fac) {
+        IDXGIAdapter1* ad = nullptr;
+        for (UINT i = 0; fac->EnumAdapters1(i, &ad) == S_OK; i++) {
+            DXGI_ADAPTER_DESC1 d{};
+            if (SUCCEEDED(ad->GetDesc1(&d)) && !(d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
+                bool dup = false;
+                for (const auto& e : out)
+                    if (e.luid.LowPart == d.AdapterLuid.LowPart && e.luid.HighPart == d.AdapterLuid.HighPart) dup = true;
+                if (!dup) {
+                    SmGpuHw g;
+                    g.luid = d.AdapterLuid;
+                    wchar_t pfx[64];
+                    swprintf(pfx, ARRAYSIZE(pfx), L"luid_0x%08lx_0x%08lx",
+                             (unsigned long)(UINT)d.AdapterLuid.HighPart, (unsigned long)d.AdapterLuid.LowPart);
+                    g.prefix = SmLower(pfx);
+                    g.name = d.Description;
+                    g.dxgiVram = (long long)d.DedicatedVideoMemory;
+                    g.dxgiShared = (long long)d.SharedSystemMemory;
+                    SmReadGpuKmt(g.luid, &g.dxgiVram, &g.dxgiShared);
+                    g.discrete = g.dxgiVram >= (512LL << 20);
+                    out.push_back(std::move(g));
+                }
+            }
+            ad->Release();
+        }
+        fac->Release();
+    }
+    FreeLibrary(dxgi);
+    return out;
+}
+
+static std::wstring SmReadCpuBrand() {
+    wchar_t buf[256] = {};
+    DWORD sz = sizeof(buf);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\Description\\System\\CentralProcessor\\0",
+                     L"ProcessorNameString", RRF_RT_REG_SZ, nullptr, buf, &sz) == ERROR_SUCCESS) {
+        std::wstring s = buf, clean;
+        bool sp = true;
+        for (wchar_t c : s) {
+            if (c == L' ' || c == L'\t') {
+                if (!sp) clean.push_back(L' ');
+                sp = true;
+            } else {
+                clean.push_back(c);
+                sp = false;
+            }
+        }
+        while (!clean.empty() && clean.back() == L' ') clean.pop_back();
+        return clean;
+    }
+    return L"CPU";
+}
+
+static void SmCountCores(int* cores, int* threads) {
+    *cores = 0;
+    DWORD sz = 0;
+    GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &sz);
+    if (sz) {
+        std::vector<BYTE> buf(sz);
+        if (GetLogicalProcessorInformationEx(RelationProcessorCore,
+                                             (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)buf.data(), &sz)) {
+            for (DWORD at = 0; at < sz;) {
+                auto* info = (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)(buf.data() + at);
+                (*cores)++;
+                at += info->Size;
+            }
+        }
+    }
+    *threads = (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+    if (*cores <= 0) *cores = std::max(1, *threads);
+}
+
+static bool SmReadNetBytes(ULONGLONG* rx, ULONGLONG* tx, std::wstring* activeDesc) {
+    PMIB_IF_TABLE2 tbl = nullptr;
+    if (GetIfTable2(&tbl) != NO_ERROR || !tbl) return false;
+    ULONGLONG hwIn = 0, hwOut = 0, fbIn = 0, fbOut = 0;
+    bool anyHw = false;
+    std::wstring hwName, fbName;
+    for (ULONG i = 0; i < tbl->NumEntries; i++) {
+        const MIB_IF_ROW2& r = tbl->Table[i];
+        if (r.OperStatus != IfOperStatusUp || r.InterfaceAndOperStatusFlags.FilterInterface) continue;
+        if (r.Type == IF_TYPE_SOFTWARE_LOOPBACK || r.Type == IF_TYPE_TUNNEL) continue;
+        if (r.InterfaceAndOperStatusFlags.HardwareInterface) {
+            anyHw = true;
+            hwIn += r.InOctets;
+            hwOut += r.OutOctets;
+            if (hwName.empty() && r.Description[0]) hwName = r.Description;
+        } else {
+            fbIn += r.InOctets;
+            fbOut += r.OutOctets;
+            if (fbName.empty() && r.Description[0]) fbName = r.Description;
+        }
+    }
+    FreeMibTable(tbl);
+    *rx = anyHw ? hwIn : fbIn;
+    *tx = anyHw ? hwOut : fbOut;
+    if (activeDesc) *activeDesc = anyHw ? hwName : fbName;
+    return true;
+}
+
+static std::wstring SmFriendlyExe(std::wstring exe) {
+    if (exe.size() > 4 && _wcsicmp(exe.c_str() + exe.size() - 4, L".exe") == 0) exe.resize(exe.size() - 4);
+    if (_wcsicmp(exe.c_str(), L"chrome") == 0) return L"Google Chrome";
+    if (_wcsicmp(exe.c_str(), L"msedge") == 0) return L"Microsoft Edge";
+    if (_wcsicmp(exe.c_str(), L"explorer") == 0) return L"Windows Explorer";
+    if (_wcsicmp(exe.c_str(), L"code") == 0) return L"VS Code";
+    if (_wcsicmp(exe.c_str(), L"taskmgr") == 0) return L"Task Manager";
+    if (_wcsicmp(exe.c_str(), L"dwm") == 0) return L"Desktop Window Manager";
+    if (_wcsicmp(exe.c_str(), L"svchost") == 0) return L"Service Host";
+    if (_wcsicmp(exe.c_str(), L"windhawk") == 0) return L"Windhawk";
+    if (!exe.empty()) exe[0] = (wchar_t)towupper(exe[0]);
+    return exe;
+}
+
+static DWORD WINAPI SmThreadProc(LPVOID) {
+    auto ftTicks = [](const FILETIME& ft) -> ULONGLONG {
+        return ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
+    };
+    FILETIME fIdle{}, fKern{}, fUser{};
+    GetSystemTimes(&fIdle, &fKern, &fUser);
+    ULONGLONG lastIdle = ftTicks(fIdle);
+    ULONGLONG lastBusy = ftTicks(fKern) + ftTicks(fUser);
+
+    ULONGLONG lastNetIn = 0, lastNetOut = 0;
+    ULONGLONG lastNetTick = GetTickCount64();
+    std::wstring netDesc;
+    bool haveNetBase = SmReadNetBytes(&lastNetIn, &lastNetOut, &netDesc);
+
+    SmPdhApi pdh;
+    SmPdhQuery cpuQ, gpuQ, thermQ, memQ;
+    BOOL wow = FALSE;
+    IsWow64Process(GetCurrentProcess(), &wow);
+    std::vector<SmGpuHw> gpus;  // só enumeradas quando a GPU for pedida
+    ULONGLONG lastGpuEnum = 0;
+    bool gpuStale = true;
+
+    struct ThermZone { std::wstring name; double first = 0; bool moved = false; };
+    std::vector<ThermZone> thermZones;
+
+    using GetPerfInfo_t = BOOL(WINAPI*)(PPERFORMANCE_INFORMATION, DWORD);
+    using GetProcMem_t = BOOL(WINAPI*)(HANDLE, PPROCESS_MEMORY_COUNTERS, DWORD);
+    HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
+    auto getPerfInfo = k32 ? (GetPerfInfo_t)GetProcAddress(k32, "K32GetPerformanceInfo") : nullptr;
+    auto getProcMem = k32 ? (GetProcMem_t)GetProcAddress(k32, "K32GetProcessMemoryInfo") : nullptr;
+
+    std::unordered_map<DWORD, ULONGLONG> prevProcCpu;
+    ULONGLONG prevProcWall = 0;
+
+    SmSnap snap;
+    snap.cpuName = SmReadCpuBrand();
+    SmCountCores(&snap.cores, &snap.threads);
+
+    auto pushHist = [](std::vector<float>& h, float v) {
+        h.push_back(v);
+        if (h.size() > kSmHistory) h.erase(h.begin());
+    };
+
+    auto cpuBaseline = [&]() {
+        if (GetSystemTimes(&fIdle, &fKern, &fUser)) {
+            lastIdle = ftTicks(fIdle);
+            lastBusy = ftTicks(fKern) + ftTicks(fUser);
+        }
+    };
+
+    constexpr DWORD kMinGapMs = 400;  // menos que isso entre duas leituras dá números sem sentido
+    ULONGLONG lastSample = GetTickCount64();
+    ULONGLONG histMs = 0;  // tempo que ainda não virou ponto do gráfico (um ponto = um segundo)
+    bool idle = true;
+    DWORD waitMs = 0;
+    HANDLE waits[2] = {g_smStop, g_smWake};
+    for (;;) {
+        DWORD w = WaitForMultipleObjects(2, waits, FALSE, waitMs);
+        if (w != WAIT_TIMEOUT && w != WAIT_OBJECT_0 + 1) break;  // parar (ou a espera falhou)
+
+        bool panelOpen = g_smPanelOpen.load(std::memory_order_relaxed);
+        bool wantCpu = g_smWantCpu.load(std::memory_order_relaxed) || panelOpen;
+        bool wantRam = g_smWantRam.load(std::memory_order_relaxed) || panelOpen;
+        bool wantGpu = g_smWantGpu.load(std::memory_order_relaxed) || panelOpen;
+        bool wantNet = g_smWantNet.load(std::memory_order_relaxed) || panelOpen;
+        if (!wantCpu && !wantRam && !wantGpu && !wantNet) {
+            idle = true;
+            waitMs = INFINITE;
+            continue;
+        }
+        ULONGLONG nowSample = GetTickCount64();
+        if (idle) {
+            // Voltou de uma pausa: a medida começa agora, e não na última leitura.
+            idle = false;
+            cpuBaseline();
+            for (auto* h : {&snap.cpuHist, &snap.ramHist, &snap.gpuHist, &snap.downHist, &snap.upHist}) h->clear();
+            histMs = 0;
+            lastSample = nowSample;
+            waitMs = kMinGapMs;
+            continue;
+        }
+        if (nowSample - lastSample < kMinGapMs) {
+            // Acordado por um clique logo depois de uma leitura: espera o que falta.
+            waitMs = kMinGapMs - (DWORD)(nowSample - lastSample);
+            continue;
+        }
+        histMs += nowSample - lastSample;
+        lastSample = nowSample;
+        int rateOpt = g_smRate.load(std::memory_order_relaxed);
+        waitMs = panelOpen ? 1000 : (rateOpt == 2 ? 5000 : rateOpt == 1 ? 2000 : 1000);
+
+        int prevCpu = snap.cpu, prevRam = snap.ram, prevGpu = snap.gpu;
+        double prevDown = snap.netDown, prevUp = snap.netUp;
+
+        // 1. CPU
+        if (GetSystemTimes(&fIdle, &fKern, &fUser)) {
+            ULONGLONG nowIdle = ftTicks(fIdle);
+            ULONGLONG nowBusy = ftTicks(fKern) + ftTicks(fUser);
+            ULONGLONG tot = nowBusy - lastBusy;
+            ULONGLONG idl = nowIdle - lastIdle;
+            if (tot > 0 && idl <= tot)
+                snap.cpu = std::clamp((int)std::lround(100.0 * (double)(tot - idl) / (double)tot), 0, 100);
+            lastIdle = nowIdle;
+            lastBusy = nowBusy;
+        }
+        if (panelOpen &&
+            cpuQ.Open(pdh, {L"\\Processor Information(_Total)\\Processor Frequency",
+                            L"\\Processor Information(_Total)\\% Processor Performance"}) &&
+            cpuQ.Collect()) {
+            double base = cpuQ.Value(0), perf = cpuQ.Value(1);
+            snap.cpuBaseMhz = base > 0 ? (int)std::lround(base) : -1;
+            snap.cpuMhz = (base > 0 && perf > 0) ? (int)std::lround(base * perf / 100.0) : snap.cpuBaseMhz;
+        }
+        if (panelOpen && thermQ.Open(pdh, {L"\\Thermal Zone Information(*)\\Temperature"}) && thermQ.Collect()) {
+            int hottest = -1;
+            for (const auto& kv : thermQ.Values(0)) {
+                ThermZone* seen = nullptr;
+                for (auto& z : thermZones)
+                    if (z.name == kv.first) { seen = &z; break; }
+                if (!seen) {
+                    thermZones.push_back({kv.first, kv.second, false});
+                } else {
+                    if (std::fabs(seen->first - kv.second) >= 0.05) seen->moved = true;
+                    if (seen->moved) {
+                        int t10 = (int)std::lround((kv.second - 273.15) * 10.0);
+                        if (t10 >= 200 && t10 <= 1150) hottest = std::max(hottest, t10);
+                    }
+                }
+            }
+            if (hottest >= 0) snap.cpuTempTenths = hottest;
+        }
+
+        // 2. RAM
+        if (wantRam) {
+            MEMORYSTATUSEX mem{sizeof(mem)};
+            if (GlobalMemoryStatusEx(&mem)) {
+                snap.ram = std::clamp((int)mem.dwMemoryLoad, 0, 100);
+                snap.ramTotal = mem.ullTotalPhys;
+                snap.ramAvail = mem.ullAvailPhys;
+                snap.ramUsed = mem.ullTotalPhys > mem.ullAvailPhys ? mem.ullTotalPhys - mem.ullAvailPhys : 0;
+            }
+            if (panelOpen && getPerfInfo) {
+                PERFORMANCE_INFORMATION pi{sizeof(pi)};
+                if (getPerfInfo(&pi, sizeof(pi))) {
+                    snap.ramCached = (ULONGLONG)pi.SystemCache * pi.PageSize;
+                    snap.commitUsed = (ULONGLONG)pi.CommitTotal * pi.PageSize;
+                    snap.commitLimit = (ULONGLONG)pi.CommitLimit * pi.PageSize;
+                }
+            }
+        }
+
+        // 3. GPU (multi-engine: 3D, Compute, VideoDecode, VideoEncode, Copy...)
+        if (wantGpu) {
+            ULONGLONG nowTick = GetTickCount64();
+            // De novo quando nenhuma placa conhecida aparece nos contadores: trocar o driver
+            // (ou ligar uma GPU externa) muda o identificador delas.
+            if (gpuStale && (!lastGpuEnum || nowTick - lastGpuEnum > 15000)) {
+                gpus = SmEnumGpus();
+                lastGpuEnum = nowTick;
+            }
+            if (gpuQ.Open(pdh, {L"\\GPU Adapter Memory(*)\\Dedicated Usage",
+                                L"\\GPU Adapter Memory(*)\\Shared Usage",
+                                L"\\GPU Engine(*)\\Utilization Percentage"}) &&
+                gpuQ.Collect()) {
+                auto dedVals = gpuQ.Values(0);
+                auto shdVals = gpuQ.Values(1);
+                auto engVals = gpuQ.Values(2);
+
+                struct GpuRead {
+                    const SmGpuHw* hw = nullptr;
+                    int util = 0;
+                    long long dedUsed = -1, shdUsed = -1;
+                };
+                std::vector<GpuRead> reads;
+                gpuStale = true;
+                for (const auto& hw : gpus) {
+                    GpuRead gr{&hw, 0, -1, -1};
+                    for (const auto& kv : dedVals) {
+                        if (SmLower(kv.first).find(hw.prefix) != std::wstring::npos)
+                            gr.dedUsed = std::max(gr.dedUsed, (long long)kv.second);
+                    }
+                    for (const auto& kv : shdVals) {
+                        if (SmLower(kv.first).find(hw.prefix) != std::wstring::npos)
+                            gr.shdUsed = std::max(gr.shdUsed, (long long)kv.second);
+                    }
+                    std::map<std::wstring, double> byEng;
+                    for (const auto& kv : engVals) {
+                        if (kv.second <= 0.0) continue;
+                        std::wstring low = SmLower(kv.first);
+                        if (low.find(hw.prefix) == std::wstring::npos) continue;
+                        size_t et = low.find(L"_engtype_");
+                        std::wstring engKey = et != std::wstring::npos ? low.substr(et + 9) : L"all";
+                        byEng[engKey] += kv.second;
+                    }
+                    double maxEng = 0.0;
+                    for (const auto& ek : byEng) maxEng = std::max(maxEng, ek.second);
+                    gr.util = std::clamp((int)std::lround(maxEng), 0, 100);
+                    if (gr.dedUsed >= 0 || gr.shdUsed >= 0 || !byEng.empty()) gpuStale = false;
+                    reads.push_back(gr);
+                }
+
+                if (!reads.empty() && !gpuStale) {
+                    int bestIdx = 0, dgpuIdx = -1;
+                    for (int i = 0; i < (int)reads.size(); i++) {
+                        if (reads[i].hw->discrete && dgpuIdx < 0) dgpuIdx = i;
+                        if (reads[i].util > reads[bestIdx].util) bestIdx = i;
+                    }
+                    int prim = bestIdx;
+                    if (dgpuIdx >= 0 && (reads[dgpuIdx].util >= 2 || reads[bestIdx].util == 0)) prim = dgpuIdx;
+
+                    const GpuRead& p = reads[prim];
+                    snap.gpu = std::max(p.util, reads[bestIdx].util);
+                    snap.gpuName = p.hw->name;
+                    snap.vramUsed = p.dedUsed;
+                    snap.sharedUsed = p.shdUsed;
+                    snap.vramTotal = p.hw->dxgiVram;
+                    snap.sharedTotal = p.hw->dxgiShared;
+                    snap.gpuTempTenths = -1;
+                    snap.gpuFan = -1;
+                    snap.gpuPower = -1;
+                    if (panelOpen) {
+                        SmReadGpuKmt(p.hw->luid, &snap.vramTotal, &snap.sharedTotal,
+                                     &snap.gpuTempTenths, &snap.gpuFan, &snap.gpuPower);
+                    }
+                    int sec = -1;
+                    for (int i = 0; i < (int)reads.size(); i++)
+                        if (i != prim) { sec = i; break; }
+                    if (sec >= 0) {
+                        snap.gpu2 = reads[sec].util;
+                        snap.gpu2Name = reads[sec].hw->name;
+                    } else {
+                        snap.gpu2 = -1;
+                        snap.gpu2Name.clear();
+                    }
+                } else if (!engVals.empty()) {
+                    double maxEng = 0.0;
+                    for (const auto& kv : engVals)
+                        if (SmLower(kv.first).find(L"_engtype_3d") != std::wstring::npos) maxEng += kv.second;
+                    snap.gpu = std::clamp((int)std::lround(maxEng), 0, 100);
+                }
+            }
+        }
+
+        // 4. Rede (Down & Up)
+        if (wantNet) {
+            ULONGLONG rx = 0, tx = 0;
+            ULONGLONG nowTick = GetTickCount64();
+            std::wstring desc;
+            if (SmReadNetBytes(&rx, &tx, &desc)) {
+                double dt = (nowTick > lastNetTick) ? (nowTick - lastNetTick) / 1000.0 : 0.0;
+                if (haveNetBase && dt >= 0.2 && rx >= lastNetIn && tx >= lastNetOut) {
+                    ULONGLONG dIn = rx - lastNetIn, dOut = tx - lastNetOut;
+                    snap.netDown = (double)dIn / dt;
+                    snap.netUp = (double)dOut / dt;
+                    // (depois de uma pausa longa é só a média dela: conta no total, não na velocidade)
+                    if (dt > 12.0) snap.netDown = snap.netUp = 0;
+                    snap.peakDown = std::max(snap.peakDown, snap.netDown);
+                    snap.peakUp = std::max(snap.peakUp, snap.netUp);
+                    snap.totalDown += dIn;
+                    snap.totalUp += dOut;
+                } else {
+                    snap.netDown = snap.netUp = 0;
+                }
+                lastNetIn = rx;
+                lastNetOut = tx;
+                lastNetTick = nowTick;
+                haveNetBase = true;
+                if (!desc.empty()) snap.netAdapter = desc;
+            }
+        }
+
+        // 5. Principais apps (somente com o painel aberto: custo zero em segundo plano)
+        if (panelOpen) {
+            FILETIME nowFt{};
+            GetSystemTimeAsFileTime(&nowFt);
+            ULONGLONG nowWall = ftTicks(nowFt);
+            ULONGLONG dWall = (prevProcWall && nowWall > prevProcWall) ? (nowWall - prevProcWall) : 0;
+            std::unordered_map<DWORD, ULONGLONG> curProcCpu;
+            std::map<std::wstring, SmTopApp> grouped;
+
+            HANDLE th = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+            if (th != INVALID_HANDLE_VALUE) {
+                PROCESSENTRY32W pe{sizeof(pe)};
+                int nLogical = std::max(1, snap.threads);
+                for (BOOL ok = Process32FirstW(th, &pe); ok; ok = Process32NextW(th, &pe)) {
+                    if (pe.th32ProcessID == 0 || pe.th32ProcessID == 4) continue;
+                    HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+                    if (!hp) continue;
+                    FILETIME cFt{}, eFt{}, kFt{}, uFt{};
+                    double pCpu = 0.0;
+                    if (GetProcessTimes(hp, &cFt, &eFt, &kFt, &uFt)) {
+                        ULONGLONG sum = ftTicks(kFt) + ftTicks(uFt);
+                        curProcCpu[pe.th32ProcessID] = sum;
+                        auto it = prevProcCpu.find(pe.th32ProcessID);
+                        if (dWall > 0 && it != prevProcCpu.end() && sum >= it->second)
+                            pCpu = 100.0 * (double)(sum - it->second) / ((double)dWall * nLogical);
+                    }
+                    ULONGLONG ws = 0;
+                    if (getProcMem) {
+                        PROCESS_MEMORY_COUNTERS pmc{sizeof(pmc)};
+                        if (getProcMem(hp, &pmc, sizeof(pmc))) ws = pmc.WorkingSetSize;
+                    }
+                    CloseHandle(hp);
+                    if (pCpu <= 0.01 && ws < (4ULL << 20)) continue;
+                    std::wstring key = SmFriendlyExe(pe.szExeFile);
+                    SmTopApp& a = grouped[key];
+                    if (a.name.empty()) a.name = key;
+                    a.cpuPct += pCpu;
+                    a.ramBytes += ws;
+                }
+                CloseHandle(th);
+                // Num processo de 32 bits a memória de cada app não passa de 4 GB: ali o
+                // número certo vem dos contadores ("chrome", "chrome#1"...).
+                if (wow && memQ.Open(pdh, {L"\\Process(*)\\Working Set"}) && memQ.Collect()) {
+                    std::map<std::wstring, double> byName;
+                    for (const auto& kv : memQ.Values(0)) {
+                        if (kv.first == L"_Total" || kv.first == L"Idle") continue;
+                        byName[SmFriendlyExe(kv.first.substr(0, kv.first.find(L'#')))] += kv.second;
+                    }
+                    for (auto& kv : grouped) {
+                        auto it = byName.find(kv.first);
+                        if (it != byName.end() && it->second > 0) kv.second.ramBytes = (ULONGLONG)it->second;
+                    }
+                }
+                prevProcCpu.swap(curProcCpu);
+                prevProcWall = nowWall;
+
+                std::vector<SmTopApp> all;
+                all.reserve(grouped.size());
+                for (auto& kv : grouped) {
+                    kv.second.cpuPct = std::min(100.0, kv.second.cpuPct);
+                    all.push_back(std::move(kv.second));
+                }
+                snap.topCpu = all;
+                std::sort(snap.topCpu.begin(), snap.topCpu.end(),
+                          [](const SmTopApp& a, const SmTopApp& b) { return a.cpuPct > b.cpuPct; });
+                if (snap.topCpu.size() > 4) snap.topCpu.resize(4);
+
+                snap.topRam = std::move(all);
+                std::sort(snap.topRam.begin(), snap.topRam.end(),
+                          [](const SmTopApp& a, const SmTopApp& b) { return a.ramBytes > b.ramBytes; });
+                if (snap.topRam.size() > 4) snap.topRam.resize(4);
+            }
+        } else if (!prevProcCpu.empty()) {
+            prevProcCpu.clear();
+            prevProcWall = 0;
+        }
+
+        // Um ponto por segundo, mesmo lendo a cada 2 ou 5 s: o gráfico mostra sempre 60 s.
+        // O que não está sendo lido fica sem histórico, em vez de uma linha inventada.
+        if (!wantRam) snap.ramHist.clear();
+        if (!wantGpu) snap.gpuHist.clear();
+        if (!wantNet) { snap.downHist.clear(); snap.upHist.clear(); }
+        size_t points = (size_t)std::min<ULONGLONG>((histMs + 500) / 1000, kSmHistory);
+        histMs -= std::min<ULONGLONG>(histMs, points * 1000ULL);
+        for (size_t i = 0; i < points; i++) {
+            pushHist(snap.cpuHist, (float)std::max(0, snap.cpu));
+            if (wantRam) pushHist(snap.ramHist, (float)std::max(0, snap.ram));
+            if (wantGpu) pushHist(snap.gpuHist, (float)std::max(0, snap.gpu));
+            if (wantNet) {
+                pushHist(snap.downHist, (float)snap.netDown);
+                pushHist(snap.upHist, (float)snap.netUp);
+            }
+        }
+        snap.ready = true;
+
+        AcquireSRWLockExclusive(&g_smLock);
+        g_smSnap = snap;
+        ReleaseSRWLockExclusive(&g_smLock);
+
+        // A barra só é redesenhada quando muda um número que está nela.
+        auto netMoved = [](double now, double before) {
+            return std::fabs(now - before) >= 512.0 || (now < 1024.0) != (before < 1024.0);
+        };
+        bool barChanged = (g_smBarCpu.load(std::memory_order_relaxed) && snap.cpu != prevCpu) ||
+                          (g_smBarRam.load(std::memory_order_relaxed) && snap.ram != prevRam) ||
+                          (g_smWantGpu.load(std::memory_order_relaxed) && snap.gpu != prevGpu) ||
+                          (g_smWantNet.load(std::memory_order_relaxed) &&
+                           (netMoved(snap.netDown, prevDown) || netMoved(snap.netUp, prevUp)));
+        if (barChanged || panelOpen)
+            if (HWND wk = g_worker) PostMessageW(wk, WM_APP_SYSMON, barChanged ? 1 : 0, 0);
+    }
+    return 0;
+}
+
+static void StartSysMonWorker() {
+    if (g_smThread) return;
+    g_smStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_smWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_smStop && g_smWake) g_smThread = CreateThread(nullptr, 0, SmThreadProc, nullptr, 0, nullptr);
+}
+
+static void StopSysMonWorker() {
+    if (g_smThread) {
+        SetEvent(g_smStop);
+        WaitForSingleObject(g_smThread, INFINITE);
+        CloseHandle(g_smThread);
+        g_smThread = nullptr;
+    }
+    if (g_smStop) { CloseHandle(g_smStop); g_smStop = nullptr; }
+    if (g_smWake) { CloseHandle(g_smWake); g_smWake = nullptr; }
+}
+
+static std::wstring SmFmtBytes(ULONGLONG b) {
+    wchar_t buf[32];
+    double gb = (double)b / (1024.0 * 1024.0 * 1024.0);
+    double mb = (double)b / (1024.0 * 1024.0);
+    if (gb >= 100.0) swprintf(buf, ARRAYSIZE(buf), L"%.0f GB", gb);
+    else if (gb >= 10.0) swprintf(buf, ARRAYSIZE(buf), L"%.1f GB", gb);
+    else if (gb >= 1.0) swprintf(buf, ARRAYSIZE(buf), L"%.2f GB", gb);
+    else if (mb >= 10.0) swprintf(buf, ARRAYSIZE(buf), L"%.0f MB", mb);
+    else if (mb >= 1.0) swprintf(buf, ARRAYSIZE(buf), L"%.1f MB", mb);
+    else swprintf(buf, ARRAYSIZE(buf), L"%.0f KB", (double)b / 1024.0);
+    return buf;
+}
+
+static std::wstring SmFmtRateBar(double bps) {
+    wchar_t buf[32];
+    if (bps < 1024.0) return L"0 KB/s";
+    double kb = bps / 1024.0;
+    double mb = kb / 1024.0;
+    double gb = mb / 1024.0;
+    if (gb >= 1.0) swprintf(buf, ARRAYSIZE(buf), L"%.2f GB/s", gb);
+    else if (mb >= 100.0) swprintf(buf, ARRAYSIZE(buf), L"%.0f MB/s", mb);
+    else if (mb >= 1.0) swprintf(buf, ARRAYSIZE(buf), L"%.1f MB/s", mb);
+    else if (kb >= 10.0) swprintf(buf, ARRAYSIZE(buf), L"%.0f KB/s", kb);
+    else swprintf(buf, ARRAYSIZE(buf), L"%.1f KB/s", kb);
+    return buf;
+}
+
+static float SmMeasure(IDWriteTextFormat* f, const std::wstring& t, IDWriteTypography* typo = nullptr) {
+    if (!f || t.empty()) return 0;
+    IDWriteTextLayout* l = nullptr;
+    float w = 0;
+    if (SUCCEEDED(g_dwrite->CreateTextLayout(t.c_str(), (UINT32)t.size(), f, 4000, 400, &l))) {
+        if (typo) l->SetTypography(typo, {0, (UINT32)t.size()});
+        DWRITE_TEXT_METRICS m{};
+        if (SUCCEEDED(l->GetMetrics(&m))) w = m.widthIncludingTrailingWhitespace;
+        l->Release();
+    }
+    return w;
+}
+
+static void SmDrawTabText(ID2D1RenderTarget* rt, const std::wstring& t, IDWriteTextFormat* f, IDWriteTypography* typo,
+                          const D2D1_RECT_F& r, ID2D1Brush* br, DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT_LEADING) {
+    if (!f || t.empty()) return;
+    float rw = std::max(1.0f, r.right - r.left), rh = std::max(1.0f, r.bottom - r.top);
+    IDWriteTextLayout* l = nullptr;
+    if (SUCCEEDED(g_dwrite->CreateTextLayout(t.c_str(), (UINT32)t.size(), f, rw, rh, &l))) {
+        l->SetTextAlignment(align);
+        l->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        l->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        if (typo) l->SetTypography(typo, {0, (UINT32)t.size()});
+        rt->DrawTextLayout(D2D1::Point2F(r.left, r.top), l, br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        l->Release();
+    }
+}
+
+static D2D1_COLOR_F SmLoadColor(int pct, D2D1_COLOR_F baseFg, bool allowColor) {
+    if (!allowColor || !g_settings.sysMonColor || pct < 75) return baseFg;
+    if (pct >= 90) return D2D1::ColorF(1.0f, 0.27f, 0.23f, 1.0f);  // #FF453A coral macOS
+    return D2D1::ColorF(1.0f, 0.62f, 0.04f, 1.0f);                 // #FF9F0A âmbar macOS
+}
+
+// ---- Painel Liquid Glass do Monitor do Sistema ----
+struct SysMonWnd {
+    HWND hwnd = nullptr;
+    GlassLayer glass;
+    Bar* bar = nullptr;
+    int barIdx = -1;
+    int tab = SM_CPU;
+    POINT pos{};
+    int W = 0, H = 0;
+    float M = 0, s = 1;
+    D2D1_RECT_F panel{};
+    D2D1_RECT_F tabBar{}, tabs[4]{};
+    D2D1_RECT_F graphR{}, tiles[4]{}, appsBox{}, btnTaskMgr{};
+    ID2D1DCRenderTarget* rt = nullptr;
+    ID2D1SolidColorBrush* brush = nullptr;
+    HDC memDC = nullptr;
+    HBITMAP dib = nullptr;
+    HGDIOBJ oldBmp = nullptr;
+    IDWriteTextFormat *fHero = nullptr, *fTitle = nullptr, *fSub = nullptr, *fTab = nullptr,
+                      *fTileLbl = nullptr, *fTileVal = nullptr, *fApp = nullptr;
+    IDWriteTypography* typoTab = nullptr;
+    int hover = -1;  // 0..3 abas, 10 botão Gerenciador de Tarefas
+    bool tracking = false, closing = false;
+    ULONGLONG openTick = 0, closeTick = 0;
+};
+// Guardado num optional sem destrutor automático: os objetos de composição
+// dentro dele são liberados na thread da barra (FreePanelGlobals), nunca no
+// encerramento do processo.
+[[clang::no_destroy]] static std::optional<SysMonWnd> g_smStore{std::in_place};
+static SysMonWnd& g_sm = *g_smStore;
+
+static bool IsSysMonItem(ItemKind k) {
+    return k == K_CPU || k == K_RAM || k == K_GPU || k == K_NETSPD || k == K_SYSMON;
+}
+
+static int SmTabForKind(ItemKind k) {
+    return k == K_RAM ? SM_RAM : k == K_GPU ? SM_GPU : k == K_NETSPD ? SM_NET : SM_CPU;
+}
+
+static void SmReleaseGraphics() {
+    SafeRelease(g_sm.brush);
+    SafeRelease(g_sm.rt);
+    if (g_sm.memDC) {
+        if (g_sm.oldBmp) SelectObject(g_sm.memDC, g_sm.oldBmp);
+        DeleteDC(g_sm.memDC);
+    }
+    if (g_sm.dib) DeleteObject(g_sm.dib);
+    g_sm.memDC = nullptr;
+    g_sm.dib = nullptr;
+    g_sm.oldBmp = nullptr;
+}
+
+static void SmReleaseFormats() {
+    SafeRelease(g_sm.fHero);
+    SafeRelease(g_sm.fTitle);
+    SafeRelease(g_sm.fSub);
+    SafeRelease(g_sm.fTab);
+    SafeRelease(g_sm.fTileLbl);
+    SafeRelease(g_sm.fTileVal);
+    SafeRelease(g_sm.fApp);
+    SafeRelease(g_sm.typoTab);
+}
+
+static void SmLayout() {
+    float s = g_sm.s, M = g_sm.M;
+    float pw = std::round(346 * s), pad = std::round(16 * s);
+    float x0 = M + pad, x1 = M + pw - pad;
+    float y = M + pad;
+
+    float tbH = std::round(30 * s);
+    g_sm.tabBar = D2D1::RectF(x0, y, x1, y + tbH);
+    float segW = (x1 - x0 - 6 * s) / 4.0f;
+    for (int i = 0; i < 4; i++) {
+        float sl = x0 + 3 * s + i * segW;
+        g_sm.tabs[i] = D2D1::RectF(sl, y + 3 * s, sl + segW, y + tbH - 3 * s);
+    }
+    y += tbH + std::round(14 * s);
+
+    y += std::round(44 * s) + std::round(10 * s);
+
+    float gh = std::round(84 * s);
+    g_sm.graphR = D2D1::RectF(x0, y, x1, y + gh);
+    y += gh + std::round(10 * s);
+
+    float gap = std::round(8 * s);
+    float tw = (x1 - x0 - gap) / 2.0f, th = std::round(48 * s);
+    for (int i = 0; i < 4; i++) {
+        int col = i % 2, row = i / 2;
+        float tl = x0 + col * (tw + gap), tt = y + row * (th + gap);
+        g_sm.tiles[i] = D2D1::RectF(tl, tt, tl + tw, tt + th);
+    }
+    y += 2 * th + gap + std::round(10 * s);
+
+    float ah = std::round(108 * s);
+    g_sm.appsBox = D2D1::RectF(x0, y, x1, y + ah);
+    y += ah + std::round(10 * s);
+
+    float bh = std::round(32 * s);
+    g_sm.btnTaskMgr = D2D1::RectF(x0, y, x1, y + bh);
+    y += bh + pad;
+
+    g_sm.panel = D2D1::RectF(M, M, M + pw, y);
+    g_sm.W = (int)std::ceil(g_sm.panel.right + M);
+    g_sm.H = (int)std::ceil(g_sm.panel.bottom + M);
+}
+
+static void SmDrawSeries(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* br, const D2D1_RECT_F& box,
+                         const std::vector<float>& hist, float maxVal, D2D1_COLOR_F col, float s) {
+    if (hist.empty() || maxVal <= 0.0f) return;
+    float w = box.right - box.left, h = box.bottom - box.top;
+    size_t n = hist.size();
+    auto ptAt = [&](size_t i) -> D2D1_POINT_2F {
+        float fx = kSmHistory > 1 ? (float)(kSmHistory - n + i) / (float)(kSmHistory - 1) : 1.0f;
+        float fy = std::clamp(hist[i] / maxVal, 0.0f, 1.0f);
+        return D2D1::Point2F(box.left + fx * w, box.bottom - 3 * s - fy * (h - 8 * s));
+    };
+
+    ID2D1PathGeometry* area = nullptr;
+    ID2D1GeometrySink* sk = nullptr;
+    if (SUCCEEDED(g_d2d->CreatePathGeometry(&area)) && SUCCEEDED(area->Open(&sk))) {
+        D2D1_POINT_2F p0 = ptAt(0);
+        sk->BeginFigure(D2D1::Point2F(p0.x, box.bottom), D2D1_FIGURE_BEGIN_FILLED);
+        sk->AddLine(p0);
+        for (size_t i = 1; i < n; i++) sk->AddLine(ptAt(i));
+        D2D1_POINT_2F pn = ptAt(n - 1);
+        sk->AddLine(D2D1::Point2F(pn.x, box.bottom));
+        sk->EndFigure(D2D1_FIGURE_END_CLOSED);
+        sk->Close();
+        D2D1_COLOR_F cTop = col, cBot = col;
+        cTop.a = 0.34f;
+        cBot.a = 0.02f;
+        D2D1_GRADIENT_STOP st[2] = {{0.0f, cTop}, {1.0f, cBot}};
+        if (auto* lg = MakeGradient(rt, D2D1::Point2F(0, box.top), D2D1::Point2F(0, box.bottom), st, 2)) {
+            rt->FillGeometry(area, lg);
+            lg->Release();
+        }
+    }
+    SafeRelease(sk);
+    SafeRelease(area);
+
+    ID2D1PathGeometry* line = nullptr;
+    if (SUCCEEDED(g_d2d->CreatePathGeometry(&line)) && SUCCEEDED(line->Open(&sk))) {
+        sk->BeginFigure(ptAt(0), D2D1_FIGURE_BEGIN_HOLLOW);
+        for (size_t i = 1; i < n; i++) sk->AddLine(ptAt(i));
+        sk->EndFigure(D2D1_FIGURE_END_OPEN);
+        sk->Close();
+        D2D1_COLOR_F cLine = col;
+        cLine.a = 0.96f;
+        br->SetColor(cLine);
+        rt->DrawGeometry(line, br, 1.8f * s, RoundStroke());
+    }
+    SafeRelease(sk);
+    SafeRelease(line);
+}
+
+static void SmRender() {
+    if (!g_sm.hwnd) return;
+    PanelThemeScope panelTheme;
+    LiquidScope liquid(g_sm.glass.lq, g_sm.hwnd);
+    float s = g_sm.s;
+
+    if (!g_sm.fTitle) {
+        g_sm.fHero = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_BOLD, 22.0f * s);
+        g_sm.fTitle = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_SEMI_BOLD, 13.5f * s);
+        g_sm.fSub = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_NORMAL, 11.2f * s);
+        g_sm.fTab = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_SEMI_BOLD, 11.8f * s);
+        g_sm.fTileLbl = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_NORMAL, 10.8f * s);
+        g_sm.fTileVal = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_SEMI_BOLD, 13.5f * s);
+        g_sm.fApp = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_NORMAL, 11.5f * s);
+        if (!g_sm.fHero || !g_sm.fTitle || !g_sm.fSub || !g_sm.fTab || !g_sm.fTileLbl || !g_sm.fTileVal || !g_sm.fApp) {
+            SmReleaseFormats();  // (senão a próxima vez desenharia com os que faltam)
+            return;
+        }
+        g_sm.fTab->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        DWRITE_TRIMMING trim = {DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+        IDWriteInlineObject* ell = nullptr;
+        if (SUCCEEDED(g_dwrite->CreateEllipsisTrimmingSign(g_sm.fTitle, &ell))) {
+            g_sm.fTitle->SetTrimming(&trim, ell);
+            g_sm.fSub->SetTrimming(&trim, ell);
+            g_sm.fTileVal->SetTrimming(&trim, ell);
+            g_sm.fApp->SetTrimming(&trim, ell);
+            ell->Release();
+        }
+        if (SUCCEEDED(g_dwrite->CreateTypography(&g_sm.typoTab)) && g_sm.typoTab)
+            g_sm.typoTab->AddFontFeature({DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES, 1});
+    }
+    if (!g_sm.dib) {
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+        bi.bmiHeader.biWidth = g_sm.W;
+        bi.bmiHeader.biHeight = -g_sm.H;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        void* bits = nullptr;
+        g_sm.memDC = CreateCompatibleDC(nullptr);
+        g_sm.dib = CreateDIBSection(g_sm.memDC, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!g_sm.memDC || !g_sm.dib) {
+            if (g_sm.dib) { DeleteObject(g_sm.dib); g_sm.dib = nullptr; }
+            if (g_sm.memDC) { DeleteDC(g_sm.memDC); g_sm.memDC = nullptr; }
+            return;
+        }
+        g_sm.oldBmp = SelectObject(g_sm.memDC, g_sm.dib);
+    }
+    if (!g_sm.rt) {
+        auto props = D2D1::RenderTargetProperties(
+            D2D1_RENDER_TARGET_TYPE_DEFAULT,
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f, 96.0f);
+        if (FAILED(g_d2d->CreateDCRenderTarget(&props, &g_sm.rt))) return;
+        g_sm.rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        if (FAILED(g_sm.rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &g_sm.brush))) {
+            SafeRelease(g_sm.rt);
+            return;
+        }
+    }
+    RECT bind = {0, 0, g_sm.W, g_sm.H};
+    if (FAILED(g_sm.rt->BindDC(g_sm.memDC, &bind))) return;
+    ID2D1DCRenderTarget* rt = g_sm.rt;
+    ID2D1SolidColorBrush* br = g_sm.brush;
+
+    SmSnap snap = SmGetSnap();
+    const D2D1_RECT_F& P = g_sm.panel;
+    D2D1_COLOR_F fg = g_light ? D2D1::ColorF(0.07f, 0.07f, 0.09f, 1.0f) : D2D1::ColorF(1, 1, 1, 0.96f);
+    D2D1_COLOR_F dim = fg; dim.a = 0.62f;
+    D2D1_COLOR_F faint = fg; faint.a = 0.36f;
+    D2D1_COLOR_F cardBg = g_light ? D2D1::ColorF(0, 0, 0, 0.048f) : D2D1::ColorF(1, 1, 1, 0.072f);
+    D2D1_COLOR_F cardBorder = g_light ? D2D1::ColorF(0, 0, 0, 0.07f) : D2D1::ColorF(1, 1, 1, 0.10f);
+
+    double t = (double)(GetTickCount64() - g_sm.openTick);
+    AnimV pv = AnimAt(t, 0, 340, 0.58f, -16 * s);
+    float iconX = (P.left + P.right) / 2;
+    if (g_sm.bar && g_sm.barIdx >= 0 && g_sm.barIdx < (int)g_sm.bar->items.size()) {
+        RECT bwr{};
+        GetWindowRect(g_sm.bar->hwnd, &bwr);
+        const Item& it = g_sm.bar->items[g_sm.barIdx];
+        iconX = std::clamp(bwr.left + (it.l + it.r) / 2 - g_sm.pos.x, P.left + 24 * s, P.right - 24 * s);
+    }
+    D2D1_POINT_2F pivot = D2D1::Point2F(iconX, P.top);
+    if (g_sm.closing) {
+        float q = (float)std::min(1.0, (GetTickCount64() - g_sm.closeTick) / 190.0);
+        float e = q * q;
+        pv.a = 1 - e;
+        pv.sc = 1 - 0.42f * e;
+        pv.dy = -13 * s * e;
+        pv.done = false;
+    }
+    GlassLayerAnimate(g_sm.glass, 0, P, pv, pivot);
+    ID2D1Layer* layer = nullptr;
+    rt->CreateLayer(&layer);
+    bool anim = layer && !AnimIsIdentity(pv);
+
+    rt->BeginDraw();
+    rt->Clear(D2D1::ColorF(0, 0, 0, 0));
+    if (anim) PushAnim(rt, layer, pv, pivot);
+
+    DrawLiquidGlass(rt, br, P, 22 * s, s, false, false, g_sm.glass.ok, true);
+
+    // 1. Controle segmentado das 4 abas
+    br->SetColor(cardBg);
+    rt->FillRoundedRectangle(D2D1::RoundedRect(g_sm.tabBar, 9 * s, 9 * s), br);
+    static const PCWSTR kTabNames[4] = {L"CPU", L"RAM", L"GPU", L"Rede"};
+    D2D1_COLOR_F accent = MenuAccent();
+    for (int i = 0; i < 4; i++) {
+        std::wstring lbl = i == 3 ? T(kTabNames[i]) : kTabNames[i];
+        if (i == g_sm.tab) {
+            D2D1_COLOR_F pillC = accent;
+            pillC.a = 0.90f;
+            br->SetColor(pillC);
+            rt->FillRoundedRectangle(D2D1::RoundedRect(g_sm.tabs[i], 7 * s, 7 * s), br);
+            br->SetColor(D2D1::ColorF(1, 1, 1, 0.98f));
+        } else {
+            if (g_sm.hover == i) {
+                D2D1_COLOR_F hc = fg; hc.a = 0.08f;
+                br->SetColor(hc);
+                rt->FillRoundedRectangle(D2D1::RoundedRect(g_sm.tabs[i], 7 * s, 7 * s), br);
+            }
+            br->SetColor(dim);
+        }
+        rt->DrawText(lbl.c_str(), (UINT32)lbl.size(), g_sm.fTab, g_sm.tabs[i], br);
+    }
+
+    // 2. Dados da aba ativa
+    float x0 = g_sm.tabBar.left, x1 = g_sm.tabBar.right;
+    float headTop = g_sm.tabBar.bottom + 12 * s;
+    std::wstring heroTitle, heroSub, heroVal;
+    D2D1_COLOR_F graphCol = D2D1::ColorF(0.04f, 0.52f, 1.0f, 1.0f);
+    std::pair<std::wstring, std::wstring> tileText[4];
+
+    if (g_sm.tab == SM_CPU) {
+        heroTitle = snap.cpuName.empty() ? L"CPU" : snap.cpuName;
+        ULONGLONG upMin = GetTickCount64() / 60000;
+        std::wstring upStr = TF(L"Ligado há %s",
+                                {upMin >= 1440 ? TF(L"%s d %s h", {std::to_wstring(upMin / 1440), std::to_wstring(upMin / 60 % 24)})
+                                               : TF(L"%s h %s min", {std::to_wstring(upMin / 60), std::to_wstring(upMin % 60)})});
+        wchar_t sub[160];
+        swprintf(sub, ARRAYSIZE(sub), L"%d %s · %d %s · %s", snap.cores, T(L"núcleos"), snap.threads, T(L"threads"), upStr.c_str());
+        heroSub = sub;
+        heroVal = snap.cpu >= 0 ? std::to_wstring(snap.cpu) + L"%" : L"—";
+        graphCol = D2D1::ColorF(0.04f, 0.52f, 1.0f, 1.0f);
+
+        wchar_t bFreq[48], bCores[48], bTemp[48], bPeak[48];
+        if (snap.cpuMhz > 0) swprintf(bFreq, ARRAYSIZE(bFreq), L"%.2f GHz", snap.cpuMhz / 1000.0);
+        else wcscpy_s(bFreq, L"—");
+        swprintf(bCores, ARRAYSIZE(bCores), L"%dC / %dT", snap.cores, snap.threads);
+        if (snap.cpuTempTenths >= 0) swprintf(bTemp, ARRAYSIZE(bTemp), L"%.1f °C", snap.cpuTempTenths / 10.0);
+        else wcscpy_s(bTemp, L"—");
+        float pk = 0;
+        for (float v : snap.cpuHist) pk = std::max(pk, v);
+        swprintf(bPeak, ARRAYSIZE(bPeak), L"%.0f%%", pk);
+
+        tileText[0] = {T(L"Frequência"), bFreq};
+        tileText[1] = {T(L"Núcleos / Threads"), bCores};
+        tileText[2] = {T(L"Temperatura"), bTemp};
+        tileText[3] = {T(L"Pico (60 s)"), bPeak};
+    } else if (g_sm.tab == SM_RAM) {
+        heroTitle = T(L"Memória do sistema");
+        heroSub = snap.ramTotal ? (SmFmtBytes(snap.ramUsed) + L" / " + SmFmtBytes(snap.ramTotal)) : L"RAM";
+        heroVal = snap.ram >= 0 ? std::to_wstring(snap.ram) + L"%" : L"—";
+        graphCol = D2D1::ColorF(0.75f, 0.35f, 0.95f, 1.0f);
+
+        tileText[0] = {T(L"Em uso"), SmFmtBytes(snap.ramUsed)};
+        tileText[1] = {T(L"Disponível"), SmFmtBytes(snap.ramAvail)};
+        tileText[2] = {T(L"Em cache"), snap.ramCached ? SmFmtBytes(snap.ramCached) : L"—"};
+        tileText[3] = {T(L"Confirmada"),
+                       snap.commitLimit ? (SmFmtBytes(snap.commitUsed) + L" / " + SmFmtBytes(snap.commitLimit)) : L"—"};
+    } else if (g_sm.tab == SM_GPU) {
+        heroTitle = snap.gpuName.empty() ? L"GPU" : snap.gpuName;
+        if (snap.gpuTempTenths >= 0 && snap.vramUsed >= 0 && snap.vramTotal > 0) {
+            wchar_t sub[128];
+            swprintf(sub, ARRAYSIZE(sub), L"VRAM %s / %s · %.0f °C",
+                     SmFmtBytes((ULONGLONG)snap.vramUsed).c_str(),
+                     SmFmtBytes((ULONGLONG)snap.vramTotal).c_str(), snap.gpuTempTenths / 10.0);
+            heroSub = sub;
+        } else if (snap.vramUsed >= 0 && snap.vramTotal > 0) {
+            heroSub = L"VRAM " + SmFmtBytes((ULONGLONG)snap.vramUsed) + L" / " + SmFmtBytes((ULONGLONG)snap.vramTotal);
+        } else {
+            heroSub = T(L"Motor gráfico ativo");
+        }
+        heroVal = snap.gpu >= 0 ? std::to_wstring(snap.gpu) + L"%" : L"—";
+        graphCol = D2D1::ColorF(0.19f, 0.82f, 0.35f, 1.0f);
+
+        std::wstring vramStr = snap.vramUsed >= 0
+                                   ? (snap.vramTotal > 0 ? SmFmtBytes((ULONGLONG)snap.vramUsed) + L" / " + SmFmtBytes((ULONGLONG)snap.vramTotal)
+                                                         : SmFmtBytes((ULONGLONG)snap.vramUsed))
+                                   : L"—";
+        std::wstring shdStr = snap.sharedUsed >= 0 ? SmFmtBytes((ULONGLONG)snap.sharedUsed) : L"—";
+        wchar_t tfBuf[64];
+        if (snap.gpuTempTenths >= 0 && snap.gpuFan > 0)
+            swprintf(tfBuf, ARRAYSIZE(tfBuf), L"%.0f °C · %d RPM", snap.gpuTempTenths / 10.0, snap.gpuFan);
+        else if (snap.gpuTempTenths >= 0)
+            swprintf(tfBuf, ARRAYSIZE(tfBuf), L"%.1f °C", snap.gpuTempTenths / 10.0);
+        else
+            wcscpy_s(tfBuf, L"—");
+
+        std::wstring secLbl = T(L"2ª GPU / Energia"), secVal = L"—";
+        if (!snap.gpu2Name.empty() && snap.gpu2 >= 0) {
+            secLbl = T(L"2ª GPU");
+            std::wstring short2 = snap.gpu2Name;
+            if (short2.size() > 16) short2 = short2.substr(0, 15) + L"…";
+            secVal = std::to_wstring(snap.gpu2) + L"% · " + short2;
+        } else if (snap.gpuPower > 0) {
+            wchar_t pb[32];
+            swprintf(pb, ARRAYSIZE(pb), L"%.1f%%", snap.gpuPower / 10.0);
+            secLbl = T(L"Energia");
+            secVal = pb;
+        }
+        tileText[0] = {T(L"VRAM dedicada"), vramStr};
+        tileText[1] = {T(L"Memória compartilhada"), shdStr};
+        tileText[2] = {T(L"Temp / Ventoinha"), tfBuf};
+        tileText[3] = {secLbl, secVal};
+    } else {
+        heroTitle = !snap.netAdapter.empty() ? snap.netAdapter
+                    : (g_status.net == 1 && !g_status.ssid.empty() ? L"Wi-Fi · " + g_status.ssid : T(L"Rede ativa"));
+        heroSub = L"↓ " + SmFmtRateBar(snap.netDown) + L"   ·   ↑ " + SmFmtRateBar(snap.netUp);
+        heroVal = L"";
+        tileText[0] = {T(L"Download agora"), SmFmtRateBar(snap.netDown)};
+        tileText[1] = {T(L"Upload agora"), SmFmtRateBar(snap.netUp)};
+        tileText[2] = {T(L"Total recebido"), SmFmtBytes(snap.totalDown)};
+        tileText[3] = {T(L"Total enviado"), SmFmtBytes(snap.totalUp)};
+    }
+
+    float rightValW = heroVal.empty() ? 0 : 76 * s;
+    br->SetColor(fg);
+    rt->DrawText(heroTitle.c_str(), (UINT32)heroTitle.size(), g_sm.fTitle,
+                 D2D1::RectF(x0, headTop, x1 - rightValW, headTop + 21 * s), br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    br->SetColor(dim);
+    rt->DrawText(heroSub.c_str(), (UINT32)heroSub.size(), g_sm.fSub,
+                 D2D1::RectF(x0, headTop + 21 * s, x1 - rightValW, headTop + 40 * s), br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    if (!heroVal.empty()) {
+        int pctNow = g_sm.tab == SM_CPU ? snap.cpu : g_sm.tab == SM_RAM ? snap.ram : snap.gpu;
+        br->SetColor(SmLoadColor(pctNow, fg, true));
+        SmDrawTabText(rt, heroVal, g_sm.fHero, g_sm.typoTab,
+                      D2D1::RectF(x1 - rightValW, headTop - 2 * s, x1, headTop + 40 * s), br,
+                      DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
+
+    // 3. Gráfico de histórico (60 s)
+    br->SetColor(cardBg);
+    rt->FillRoundedRectangle(D2D1::RoundedRect(g_sm.graphR, 12 * s, 12 * s), br);
+    br->SetColor(cardBorder);
+    rt->DrawRoundedRectangle(D2D1::RoundedRect(g_sm.graphR, 12 * s, 12 * s), br, 1.0f);
+
+    D2D1_COLOR_F gridC = fg; gridC.a = 0.08f;
+    br->SetColor(gridC);
+    for (int g = 1; g <= 3; g++) {
+        float gy = g_sm.graphR.top + (g_sm.graphR.bottom - g_sm.graphR.top) * (g / 4.0f);
+        rt->DrawLine(D2D1::Point2F(g_sm.graphR.left + 6 * s, gy), D2D1::Point2F(g_sm.graphR.right - 6 * s, gy), br, 1.0f);
+    }
+
+    rt->PushAxisAlignedClip(D2D1::RectF(g_sm.graphR.left + 1, g_sm.graphR.top + 1, g_sm.graphR.right - 1, g_sm.graphR.bottom - 1),
+                            D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    if (g_sm.tab == SM_CPU) {
+        SmDrawSeries(rt, br, g_sm.graphR, snap.cpuHist, 100.0f, graphCol, s);
+    } else if (g_sm.tab == SM_RAM) {
+        SmDrawSeries(rt, br, g_sm.graphR, snap.ramHist, 100.0f, graphCol, s);
+    } else if (g_sm.tab == SM_GPU) {
+        SmDrawSeries(rt, br, g_sm.graphR, snap.gpuHist, 100.0f, graphCol, s);
+    } else {
+        float topRate = 64.0f * 1024.0f;
+        for (float v : snap.downHist) topRate = std::max(topRate, v * 1.15f);
+        for (float v : snap.upHist) topRate = std::max(topRate, v * 1.15f);
+        SmDrawSeries(rt, br, g_sm.graphR, snap.downHist, topRate, D2D1::ColorF(0.04f, 0.52f, 1.0f, 1.0f), s);
+        SmDrawSeries(rt, br, g_sm.graphR, snap.upHist, topRate, D2D1::ColorF(1.0f, 0.62f, 0.04f, 1.0f), s);
+        std::wstring scaleTxt = T(L"Escala: ") + SmFmtRateBar(topRate);
+        br->SetColor(faint);
+        SmDrawTabText(rt, scaleTxt, g_sm.fTileLbl, g_sm.typoTab,
+                      D2D1::RectF(g_sm.graphR.left + 8 * s, g_sm.graphR.top + 4 * s, g_sm.graphR.right - 8 * s, g_sm.graphR.top + 18 * s),
+                      br, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
+    rt->PopAxisAlignedClip();
+
+    // 4. Cartões 2×2
+    for (int i = 0; i < 4; i++) {
+        const D2D1_RECT_F& tr = g_sm.tiles[i];
+        br->SetColor(cardBg);
+        rt->FillRoundedRectangle(D2D1::RoundedRect(tr, 10 * s, 10 * s), br);
+        br->SetColor(dim);
+        rt->DrawText(tileText[i].first.c_str(), (UINT32)tileText[i].first.size(), g_sm.fTileLbl,
+                     D2D1::RectF(tr.left + 10 * s, tr.top + 5 * s, tr.right - 8 * s, tr.top + 21 * s), br);
+        br->SetColor(fg);
+        SmDrawTabText(rt, tileText[i].second, g_sm.fTileVal, g_sm.typoTab,
+                      D2D1::RectF(tr.left + 10 * s, tr.top + 21 * s, tr.right - 8 * s, tr.bottom - 5 * s), br);
+    }
+
+    // 5. Caixa de Principais Aplicativos (CPU / RAM / GPU) ou Picos de Rede
+    br->SetColor(cardBg);
+    rt->FillRoundedRectangle(D2D1::RoundedRect(g_sm.appsBox, 11 * s, 11 * s), br);
+    const D2D1_RECT_F& ab = g_sm.appsBox;
+    if (g_sm.tab == SM_NET) {
+        std::wstring hdr = T(L"Estatísticas da sessão");
+        br->SetColor(dim);
+        rt->DrawText(hdr.c_str(), (UINT32)hdr.size(), g_sm.fTileLbl,
+                     D2D1::RectF(ab.left + 10 * s, ab.top + 6 * s, ab.right - 10 * s, ab.top + 22 * s), br);
+        std::pair<std::wstring, std::wstring> rows[3] = {
+            {T(L"Pico de download"), L"↓ " + SmFmtRateBar(snap.peakDown)},
+            {T(L"Pico de upload"), L"↑ " + SmFmtRateBar(snap.peakUp)},
+            {T(L"Conexão"), g_status.net == 1 ? (L"Wi-Fi (" + std::to_wstring(g_status.wifiQuality) + L"%)")
+                            : g_status.net == 2 ? T(L"Cabo Ethernet") : T(L"Desconectado")},
+        };
+        for (int r = 0; r < 3; r++) {
+            float ry = ab.top + 25 * s + r * 25 * s;
+            br->SetColor(fg);
+            rt->DrawText(rows[r].first.c_str(), (UINT32)rows[r].first.size(), g_sm.fApp,
+                         D2D1::RectF(ab.left + 10 * s, ry, ab.right - 120 * s, ry + 22 * s), br);
+            br->SetColor(r == 0 ? D2D1::ColorF(0.04f, 0.52f, 1.0f, 1.0f) : r == 1 ? D2D1::ColorF(1.0f, 0.62f, 0.04f, 1.0f) : dim);
+            SmDrawTabText(rt, rows[r].second, g_sm.fApp, g_sm.typoTab,
+                          D2D1::RectF(ab.right - 130 * s, ry, ab.right - 10 * s, ry + 22 * s), br,
+                          DWRITE_TEXT_ALIGNMENT_TRAILING);
+        }
+    } else {
+        bool byRam = (g_sm.tab == SM_RAM);
+        const auto& list = byRam ? snap.topRam : snap.topCpu;
+        std::wstring hdr = byRam ? T(L"Principais apps por memória") : T(L"Principais apps por CPU");
+        br->SetColor(dim);
+        rt->DrawText(hdr.c_str(), (UINT32)hdr.size(), g_sm.fTileLbl,
+                     D2D1::RectF(ab.left + 10 * s, ab.top + 5 * s, ab.right - 10 * s, ab.top + 21 * s), br);
+        if (list.empty()) {
+            std::wstring waitTxt = T(L"Calculando uso dos aplicativos…");
+            br->SetColor(faint);
+            rt->DrawText(waitTxt.c_str(), (UINT32)waitTxt.size(), g_sm.fApp,
+                         D2D1::RectF(ab.left + 10 * s, ab.top + 38 * s, ab.right - 10 * s, ab.top + 62 * s), br);
+        } else {
+            for (size_t r = 0; r < list.size() && r < 4; r++) {
+                float ry = ab.top + 23 * s + (float)r * 20 * s;
+                br->SetColor(fg);
+                rt->DrawText(list[r].name.c_str(), (UINT32)list[r].name.size(), g_sm.fApp,
+                             D2D1::RectF(ab.left + 10 * s, ry, ab.right - 92 * s, ry + 19 * s), br,
+                             D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                std::wstring valStr;
+                if (byRam) {
+                    valStr = SmFmtBytes(list[r].ramBytes);
+                } else {
+                    wchar_t pb[24];
+                    swprintf(pb, ARRAYSIZE(pb), L"%.1f%%", list[r].cpuPct);
+                    valStr = pb;
+                }
+                br->SetColor(dim);
+                SmDrawTabText(rt, valStr, g_sm.fApp, g_sm.typoTab,
+                              D2D1::RectF(ab.right - 90 * s, ry, ab.right - 10 * s, ry + 19 * s), br,
+                              DWRITE_TEXT_ALIGNMENT_TRAILING);
+            }
+        }
+    }
+
+    // 6. Botão "Abrir o Gerenciador de Tarefas"
+    D2D1_COLOR_F btnC = g_sm.hover == 10 ? (g_light ? D2D1::ColorF(0, 0, 0, 0.10f) : D2D1::ColorF(1, 1, 1, 0.15f)) : cardBg;
+    br->SetColor(btnC);
+    rt->FillRoundedRectangle(D2D1::RoundedRect(g_sm.btnTaskMgr, 9 * s, 9 * s), br);
+    br->SetColor(fg);
+    std::wstring btnLbl = T(L"Abrir o Gerenciador de Tarefas");
+    rt->DrawText(btnLbl.c_str(), (UINT32)btnLbl.size(), g_sm.fTab, g_sm.btnTaskMgr, br);
+
+    if (anim) PopAnim(rt);
+    HRESULT hr = rt->EndDraw();
+    SafeRelease(layer);
+    if (hr == (HRESULT)D2DERR_RECREATE_TARGET) {
+        SmReleaseGraphics();
+        return;
+    }
+    POINT src = {0, 0};
+    SIZE size = {g_sm.W, g_sm.H};
+    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    HDC screen = GetDC(nullptr);
+    UpdateLayeredWindow(g_sm.hwnd, screen, &g_sm.pos, &size, g_sm.memDC, &src, 0, &blend, ULW_ALPHA);
+    ReleaseDC(nullptr, screen);
+}
+
+static void SmClose() {
+    if (!g_sm.hwnd) return;
+    g_smPanelOpen.store(false, std::memory_order_relaxed);
+    if (g_settings.openAnim == 0) {
+        g_captureNeedsFlush = true;
+        DestroyWindow(g_sm.hwnd);
+        return;
+    }
+    if (g_sm.closing) return;
+    g_sm.closing = true;
+    HideFromCapture(g_sm.hwnd);
+    HideFromCapture(g_sm.glass.hwnd);
+    g_sm.closeTick = GetTickCount64();
+    SetTimer(g_sm.hwnd, 2, 10, nullptr);
+}
+
+static int SmHit(float x, float y) {
+    auto in = [&](const D2D1_RECT_F& r) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; };
+    for (int i = 0; i < 4; i++)
+        if (in(g_sm.tabs[i])) return i;
+    if (in(g_sm.btnTaskMgr)) return 10;
+    return -1;
+}
+
+static LRESULT CALLBACK SmWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (g_sm.closing && msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) return 0;
+    switch (msg) {
+        case WM_ACTIVATE:
+            if (LOWORD(wp) == WA_INACTIVE) PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            return 0;
+        case WM_CLOSE:
+            SmClose();
+            return 0;
+        case WM_KEYDOWN:
+            if (wp == VK_ESCAPE) SmClose();
+            else if (wp == VK_LEFT || wp == VK_RIGHT) {
+                g_sm.tab = (g_sm.tab + (wp == VK_RIGHT ? 1 : 3)) % 4;
+                SmRender();
+            }
+            return 0;
+        case WM_TIMER:
+            if (wp == 2) {
+                if (GetTickCount64() - g_sm.closeTick >= 190) DestroyWindow(hwnd);
+                else SmRender();
+                return 0;
+            }
+            if (wp == 3) {
+                SmRender();
+                if (GetTickCount64() - g_sm.openTick > 380) KillTimer(hwnd, 3);
+                return 0;
+            }
+            return 0;
+        case WM_MOUSEMOVE: {
+            if (!g_sm.tracking) {
+                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+                TrackMouseEvent(&tme);
+                g_sm.tracking = true;
+            }
+            int h = SmHit((float)LP_X(lp), (float)LP_Y(lp));
+            if (h != g_sm.hover) {
+                g_sm.hover = h;
+                SmRender();
+            }
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            g_sm.tracking = false;
+            if (g_sm.hover != -1) {
+                g_sm.hover = -1;
+                SmRender();
+            }
+            return 0;
+        case WM_LBUTTONUP: {
+            int h = SmHit((float)LP_X(lp), (float)LP_Y(lp));
+            if (h >= 0 && h < 4) {
+                g_sm.tab = h;
+                SmSyncWake();
+                SmRender();
+            } else if (h == 10) {
+                SmClose();
+                OpenUri(L"taskmgr.exe");
+            }
+            return 0;
+        }
+        case WM_DESTROY:
+            KillTimer(hwnd, 2);
+            KillTimer(hwnd, 3);
+            g_sm.closing = false;
+            g_smPanelOpen.store(false, std::memory_order_relaxed);
+            GlassLayerDestroy(g_sm.glass);
+            SmReleaseGraphics();
+            SmReleaseFormats();
+            for (Bar* x : g_bars)
+                if (x == g_sm.bar) {
+                    x->open = -1;
+                    InvalidateRect(x->hwnd, nullptr, FALSE);
+                }
+            g_sm.hwnd = nullptr;
+            g_sm.bar = nullptr;
+            g_sm.hover = -1;
+            g_sm.tracking = false;
+            g_menuOpen = AnyOtherPanelOpen(hwnd);
+            return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+static void SmToggle(Bar* b, int idx, int tab) {
+    if (g_sm.hwnd && g_sm.closing) DestroyWindow(g_sm.hwnd);
+    if (g_sm.hwnd) {
+        if (g_sm.bar == b && g_sm.barIdx == idx) {
+            SmClose();
+            FocusActive();
+            return;
+        }
+        if (g_sm.bar == b) {
+            g_sm.barIdx = idx;
+            g_sm.tab = tab;
+            b->open = idx;
+            RECT wr{};
+            GetWindowRect(b->hwnd, &wr);
+            float s = g_sm.s;
+            float cx = idx >= 0 && idx < (int)b->items.size() ? wr.left + (b->items[idx].l + b->items[idx].r) / 2 : (float)wr.right - 200 * s;
+            int pw = (int)std::ceil(g_sm.panel.right - g_sm.panel.left);
+            int px = std::clamp((int)(cx - pw / 2.0f), (int)(b->monRect.left + 8 * s), (int)(b->monRect.right - pw - 8 * s));
+            int py = wr.bottom + (int)std::round((6 + MenuGap()) * s);
+            g_sm.pos = {px - (LONG)g_sm.M, py - (LONG)g_sm.M};
+            if (g_sm.glass.ok && g_sm.glass.hwnd)
+                SetWindowPos(g_sm.glass.hwnd, g_sm.hwnd, g_sm.pos.x, g_sm.pos.y, g_sm.W, g_sm.H, SWP_NOACTIVATE);
+            SmSyncWake();
+            SmRender();
+            InvalidateRect(b->hwnd, nullptr, FALSE);
+            return;
+        }
+        g_captureNeedsFlush = true;
+        DestroyWindow(g_sm.hwnd);
+    }
+
+    g_smPanelOpen.store(true, std::memory_order_relaxed);
+    SmSyncWake();
+    g_sm.bar = b;
+    g_sm.barIdx = idx;
+    g_sm.tab = tab;
+    g_sm.s = b->dpi / 96.0f;
+    g_sm.M = std::round(22 * g_sm.s);
+    g_sm.hover = -1;
+    SmLayout();
+    float s = g_sm.s;
+    RECT wr{};
+    GetWindowRect(b->hwnd, &wr);
+    float cx = idx >= 0 && idx < (int)b->items.size() ? wr.left + (b->items[idx].l + b->items[idx].r) / 2 : (float)wr.right - 200 * s;
+    int pw = (int)std::ceil(g_sm.panel.right - g_sm.panel.left);
+    int px = std::clamp((int)(cx - pw / 2.0f), (int)(b->monRect.left + 8 * s), (int)(b->monRect.right - pw - 8 * s));
+    int py = wr.bottom + (int)std::round((6 + MenuGap()) * s);
+    g_sm.pos = {px - (LONG)g_sm.M, py - (LONG)g_sm.M};
+    g_sm.hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kSmClass, L"Monitor do sistema",
+                                WS_POPUP, g_sm.pos.x, g_sm.pos.y, g_sm.W, g_sm.H, nullptr, nullptr, g_hInst, nullptr);
+    if (!g_sm.hwnd) {
+        g_sm.bar = nullptr;
+        g_smPanelOpen.store(false, std::memory_order_relaxed);
+        return;
+    }
+    if (GlassLayerCreate(g_sm.glass, g_sm.pos, g_sm.W, g_sm.H)) {
+        GlassLayerShapes(g_sm.glass, {{g_sm.panel, 22 * s}});
+        GlassLayerOpacity(g_sm.glass, 1.0f);
+    }
+    g_sm.openTick = GetTickCount64();
+    SmRender();
+    ShowWindow(g_sm.hwnd, SW_SHOW);
+    if (g_sm.glass.ok && g_sm.glass.hwnd)
+        SetWindowPos(g_sm.glass.hwnd, g_sm.hwnd, g_sm.pos.x, g_sm.pos.y, g_sm.W, g_sm.H, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    ForceForeground(g_sm.hwnd);
+    g_menuOpen = true;
+    b->open = idx;
+    InvalidateRect(b->hwnd, nullptr, FALSE);
+    if (g_settings.openAnim != 0) SetTimer(g_sm.hwnd, 3, 10, nullptr);
+}
+
+static void SmContextMenu(Bar* b, int idx) {
+    if (g_sm.hwnd) SmClose();
+    HMENU m = CreatePopupMenu();
+    AddHeader(m, T(L"Monitor do sistema"));
+    AddItem(m, 1, T(L"Empilhado (macOS)"), g_settings.sysMonStyle == 0, false, true);
+    AddItem(m, 2, T(L"Empilhado + barra"), g_settings.sysMonStyle == 1, false, true);
+    AddItem(m, 3, T(L"Compacto em linha"), g_settings.sysMonStyle == 2, false, true);
+    AddSep(m);
+    AddItem(m, 10, L"CPU", g_settings.showCpu);
+    AddItem(m, 11, L"RAM", g_settings.showRam);
+    AddItem(m, 12, L"GPU", g_settings.showGpu);
+    AddItem(m, 13, T(L"Velocidade da rede"), g_settings.showNetSpeed);
+    if (g_settings.showSysmon) AddItem(m, 15, T(L"CPU + RAM (clássico)"), g_settings.showSysmon);
+    AddItem(m, 14, T(L"Cores de alerta em carga alta"), g_settings.sysMonColor);
+    AddSep(m);
+    AddItem(m, 20, T(L"Abrir o Gerenciador de Tarefas"));
+    AddItem(m, 21, T(L"Monitor de Recursos"));
+    AddItem(m, 22, T(L"Ajustes da Barra de Menus..."));
+
+    RECT wr{};
+    GetWindowRect(b->hwnd, &wr);
+    b->open = idx;
+    InvalidateRect(b->hwnd, nullptr, FALSE);
+    UINT cmd = GlassTrackMenu(m, wr.left + (int)b->items[idx].r,
+                              wr.bottom + (int)std::round((5 + MenuGap()) * b->dpi / 96.0f), true, b->dpi);
+    DestroyMenu(m);
+    b->open = -1;
+
+    if (cmd >= 1 && cmd <= 3) {
+        static const PCWSTR kSt[] = {L"stacked", L"bar", L"inline"};
+        g_settings.sysMonStyle = (int)cmd - 1;
+        OvrSetStr(L"sysMonStyle", kSt[g_settings.sysMonStyle]);
+    } else if (cmd == 10) {
+        g_settings.showCpu = !g_settings.showCpu;
+        OvrSetInt(L"showCpu", g_settings.showCpu ? 1 : 0);
+        SmSyncWake();
+    } else if (cmd == 11) {
+        g_settings.showRam = !g_settings.showRam;
+        OvrSetInt(L"showRam", g_settings.showRam ? 1 : 0);
+        SmSyncWake();
+    } else if (cmd == 12) {
+        g_settings.showGpu = !g_settings.showGpu;
+        OvrSetInt(L"showGpu", g_settings.showGpu ? 1 : 0);
+        SmSyncWake();
+    } else if (cmd == 13) {
+        g_settings.showNetSpeed = !g_settings.showNetSpeed;
+        OvrSetInt(L"showNetSpeed", g_settings.showNetSpeed ? 1 : 0);
+        SmSyncWake();
+    } else if (cmd == 14) {
+        g_settings.sysMonColor = !g_settings.sysMonColor;
+        OvrSetInt(L"sysMonColor", g_settings.sysMonColor ? 1 : 0);
+    } else if (cmd == 15) {
+        g_settings.showSysmon = !g_settings.showSysmon;
+        OvrSetInt(L"showSysmon", g_settings.showSysmon ? 1 : 0);
+        SmSyncWake();
+    } else if (cmd == 20) {
+        OpenUri(L"taskmgr.exe");
+    } else if (cmd == 21) {
+        OpenUri(L"resmon.exe");
+    } else if (cmd == 22) {
+        BsOpen();
+    }
+    RedrawAll();
+}
+
 static bool AnyOtherPanelOpen(HWND closing) {
     auto open = [&](HWND h) { return h && h != closing && IsWindow(h); };
-    return !g_gm.empty() || open(g_cc.hwnd) || open(g_fly.hwnd) || open(g_np.hwnd) || open(g_tray.hwnd);
+    return !g_gm.empty() || open(g_cc.hwnd) || open(g_fly.hwnd) || open(g_np.hwnd) || open(g_sm.hwnd) || open(g_tray.hwnd);
 }
 
 // ===========================================================================
@@ -14860,11 +16472,10 @@ enum BsVal {
     BV_G_TINT, BV_SEARCHTGT, BV_LANG, BV_NPBAR, BV_ICSADD, BV_ICSCLEAR,
     BV_TCOLOR, BV_TLEVEL, BV_TREACH, BV_CCCLOSE, BV_NTFSHAPE, BV_TEXTCOLOR, BV_DISK, BV_SYSMON, BV_WINKEYS, BV_BARMON, BV_HIDEMAX, BV_HANDLE, BV_PEEKIN, BV_PEEKOUT,
     BV_THEMEHEAD, BV_TGROUP, BV_THEMENONE, BV_THEMERESET, BV_SEQUOIA,  // Personalizar tema
-    BV_PANELLOOK, BV_PANELSTYLE,                           // Tema dos painéis
     BV_NTFLAYOUT,                                          // painel do sino: caixa ou cartões
     BV_THEMECLEAR,                                         // Personalizar tema: Transparente
     BV_ISLLIVE,                                            // pílulas de aviso: fundo ao vivo
-    BV_CLEARMENUS,                                         // Personalizar tema: os menus do Transparente
+    BV_MENUTHEME,                                          // Personalizar tema: o tema dos menus e painéis
     BV_FONTFAM,                                            // fonte da barra e dos painéis
     BV_ISLTEXT, BV_NTFTEXT,                                // cor do texto: pílulas, notificações
     BV_NTFSTACK, BV_NTFMUTE,                               // empilhar por app; silenciar
@@ -14877,6 +16488,7 @@ enum BsVal {
     BV_TRAYLAYOUT,                                         // painel da bandeja: grade ou lista
     BV_DESKS, BV_LIVE,                                     // áreas de trabalho; Atividades ao Vivo
     BV_DESKSCENTER,                                        // áreas de trabalho no centro
+    BV_CPU, BV_RAM, BV_GPU, BV_NETSPD, BV_SMSTYLE, BV_SMCOLOR, BV_SMRATE,  // Monitor do sistema expandido
     // "Personalizar por monitor": para cada monitor ligado (até 8), o título, o fundo e a cor do texto.
     BV_MONHEAD0, BV_MONSTYLE0 = BV_MONHEAD0 + 8, BV_MONTEXT0 = BV_MONSTYLE0 + 8, BV_MONEND = BV_MONTEXT0 + 8,
 };
@@ -14911,7 +16523,15 @@ static const BsRowDef kBsRows[] = {
     {BR_ITEM, BV_FOCUS, L"Foco (quando ativo)", 0xE708, 0x5E5CE6},
     {BR_ITEM, BV_SEARCH, L"Busca", 0xE721, 0x8E8E93},
     {BR_ITEM, BV_DISK, L"Discos", 0xEDA2, 0x8E8E93, L"Clique para ver os discos e quanto cada um está cheio"},
-    {BR_ITEM, BV_SYSMON, L"Monitor do sistema", 0xE9D9, 0x30D158, L"Uso de CPU e de memória na barra; clique para os detalhes"},
+    {BR_GROUP, BV_NONE, L"Monitor do sistema", 0, 0},
+    {BR_ITEM, BV_CPU, L"Uso da CPU", 0xE950, 0x0A84FF, L"Porcentagem do processador; clique para o gráfico, frequência e principais apps"},
+    {BR_ITEM, BV_RAM, L"Uso da RAM", 0xE964, 0xBF5AF2, L"Memória física usada; clique para ver cache, memória disponível e apps"},
+    {BR_ITEM, BV_GPU, L"Uso da GPU", 0xE7F8, 0x30D158, L"Placa de vídeo ativa (3D, vídeo e computação); clique para VRAM e temperatura"},
+    {BR_ITEM, BV_NETSPD, L"Velocidade da rede (Down & Up)", 0xE8CB, 0x5AC8FA, L"Download e upload em tempo real; clique para o gráfico e o total da sessão"},
+    {BR_ITEM, BV_SYSMON, L"CPU + RAM (clássico)", 0xE9D9, 0x30D158, L"Uso de CPU e de memória num único item em linha; clique para os detalhes"},
+    {BR_CHOICE, BV_SMSTYLE, L"Estilo do monitor na barra", 0, 0, L"Empilhado usa duas linhas compactas, como o Stats e o iStat Menus no macOS"},
+    {BR_SWITCH, BV_SMCOLOR, L"Cores de alerta em carga alta", 0, 0, L"Âmbar acima de 75% e vermelho suave acima de 90%"},
+    {BR_CHOICE, BV_SMRATE, L"Atualizar o monitor a cada", 0, 0},
     {BR_ITEM, BV_DESKS, L"Áreas de trabalho", 0xE7C4, 0x5E5CE6, L"Uma bolinha por área de trabalho: clique para ir a ela, gire a roda do mouse para passar de uma a outra; clique direito para criar ou fechar"},
     {BR_SWITCH, BV_DESKSCENTER, L"Áreas de trabalho no centro", 0, 0, L"As bolinhas ficam fixas no meio da barra, e as pílulas de aviso do mod saem delas"},
     {BR_CHOICE, BV_SEARCHTGT, L"A busca abre", 0, 0, L"Siri Plus: a janela padrão dele, no estilo Spotlight"},
@@ -14974,9 +16594,7 @@ static const BsRowDef kBsRows[] = {
     {BR_CHOICE, BV_CORNER1, L"Canto superior direito", 0, 0},
     {BR_CHOICE, BV_CORNER2, L"Canto inferior esquerdo", 0, 0},
     {BR_CHOICE, BV_CORNER3, L"Canto inferior direito", 0, 0},
-    {BR_HEADER, BV_NONE, L"Menus e painéis", 0xE7C4, 0x5E5CE6, L"Tema dos painéis, Tocando agora, pílulas de volume e brilho"},
-    {BR_CHOICE, BV_PANELLOOK, L"Tema dos painéis", 0, 0, L"Menus, Central de Controle e painéis: o tema da barra ou um tema próprio"},
-    {BR_CHOICE, BV_PANELSTYLE, L"Tema dos menus", 0, 0},
+    {BR_HEADER, BV_NONE, L"Menus e painéis", 0xE7C4, 0x5E5CE6, L"Tocando agora, atalhos do teclado, pílulas de volume e brilho"},
     {BR_SWITCH, BV_UPDATES, L"Atualizações pendentes no menu do logo", 0, 0},
     {BR_SWITCH, BV_KBDNAV, L"Ctrl+F2 navega a barra pelo teclado", 0, 0},
     {BR_SWITCH, BV_WINKEYS, L"Win+N e Win+A abrem os painéis da barra", 0, 0, L"Win+N abre as notificações e Win+A a Central de Controle da barra, no lugar dos do Windows (só quando esses botões estão na barra)"},
@@ -14990,8 +16608,8 @@ static const BsRowDef kBsRows[] = {
     {BR_CHOICE, BV_CCCLOSE, L"Ao fechar a Central e as notificações", 0, 0, L"Cascata: cada linha volta para dentro da linha de cima, de baixo para cima"},
     {BR_HEADER, BV_NONE, L"Personalizar tema", 0xE790, 0x5AC8FA, L"Ajusta o tema escolhido em Fundo da barra; vale também para os menus, a Central, os painéis e as pílulas"},
     {BR_GROUP, BV_THEMEHEAD, L"Tema", 0, 0},
+    {BR_CHOICE, BV_MENUTHEME, L"Tema dos menus", 0, 0, L"Menus, Central de Controle e painéis: o tema da barra ou um tema próprio"},
     {BR_NOTE, BV_THEMENONE, L"Claro, Escuro e OLED são cores sólidas, sem ajustes de vidro.", 0, 0},
-    {BR_CHOICE, BV_CLEARMENUS, L"Tema dos menus", 0, 0, L"Com a barra Transparente: o tema dos menus, da Central e dos painéis; os ajustes abaixo personalizam esse tema"},
     {BR_NOTE, BV_THEMECLEAR, L"No tema Transparente a barra fica sem vidro (puxando para fosco, ganha só um véu); os outros ajustes valem para o vidro líquido dos painéis.", 0, 0},
     {BR_SLIDER, BV_G_TINT, L"Transparente ↔ fosco", 0, 0, L"À esquerda o vidro limpo; à direita, mais fosco"},
     {BR_SLIDER, BV_G_REFRACT, L"Refração nas bordas", 0, 0},
@@ -15092,6 +16710,11 @@ static const BsBoolKey kBsKeys[] = {
     {BV_SEARCH, L"showSearch", &Settings::showSearch},
     {BV_DISK, L"showDisks", &Settings::showDisks},
     {BV_SYSMON, L"showSysmon", &Settings::showSysmon},
+    {BV_CPU, L"showCpu", &Settings::showCpu},
+    {BV_RAM, L"showRam", &Settings::showRam},
+    {BV_GPU, L"showGpu", &Settings::showGpu},
+    {BV_NETSPD, L"showNetSpeed", &Settings::showNetSpeed},
+    {BV_SMCOLOR, L"sysMonColor", &Settings::sysMonColor},
     {BV_WINKEYS, L"winKeys", &Settings::winKeys},
     {BV_DESKS, L"showDesktops", &Settings::showDesks},
     {BV_DESKSCENTER, L"desksCenter", &Settings::desksCenter},
@@ -15303,6 +16926,8 @@ static int BsGet(int val) {
     switch (val) {
         case BV_G_TINT: return 100 - g_themeGlass[ThemeEdit()].transparency;
         case BV_SEARCHTGT: return g_settings.searchTarget;
+        case BV_SMSTYLE: return g_settings.sysMonStyle;
+        case BV_SMRATE: return g_settings.sysMonRate;
         case BV_TRAYLAYOUT: return g_settings.trayList ? 1 : 0;
         case BV_LANG: return g_langChoice;
         case BV_G_REFRACT: return g_themeGlass[ThemeEdit()].refraction;
@@ -15324,14 +16949,9 @@ static int BsGet(int val) {
             return 0;
         }
         case BV_TEXTCOLOR: return g_settings.barStyle >= 5 ? 0 : g_settings.theme;  // sólidos: sempre automático
-        case BV_PANELLOOK: return g_settings.panelLookCustom ? 1 : 0;
-        case BV_CLEARMENUS: {
-            static const int kIdx[] = {1, 1, 2, 3, 1, 4, 5, 6};  // 0 = o vidro líquido transparente
+        case BV_MENUTHEME: {
+            static const int kIdx[] = {1, 1, 2, 3, 1, 4, 5, 6};  // 0 = acompanha a barra
             return g_settings.panelLookCustom ? kIdx[std::clamp(g_settings.panelLookStyle, 0, 7)] : 0;
-        }
-        case BV_PANELSTYLE: {
-            static const int kIdx[] = {0, 0, 1, 2, 0, 3, 4, 5};  // tema → posição na lista
-            return kIdx[std::clamp(g_settings.panelLookStyle, 0, 7)];
         }
         case BV_HANDLE: return g_settings.autoHide && g_settings.revealHandle && !g_settings.hideWhenMaximized;
         case BV_BARMON: {
@@ -15402,6 +17022,7 @@ static void BsSet(int val, int v) {
         if (g_settings.*(k->field) == on) return;
         g_settings.*(k->field) = on;
         OvrSetInt(k->key, on ? 1 : 0);
+        if (val == BV_SYSMON || val == BV_CPU || val == BV_RAM || val == BV_GPU || val == BV_NETSPD) SmSyncWake();
         // Vale na hora, sem a barra piscar (só "Ocultar com janela maximizada"
         // desligando "Ocultar com a alça" refaz as barras).
         {
@@ -15485,6 +17106,20 @@ static void BsSet(int val, int v) {
     if (val == BV_SEARCHTGT) {
         g_settings.searchTarget = v == 1 ? 1 : 0;
         OvrSetStr(L"searchTarget", g_settings.searchTarget ? L"siri" : L"windows");
+        return;
+    }
+    if (val == BV_SMSTYLE) {
+        static const PCWSTR kSt[] = {L"stacked", L"bar", L"inline"};
+        g_settings.sysMonStyle = std::clamp(v, 0, 2);
+        OvrSetStr(L"sysMonStyle", kSt[g_settings.sysMonStyle]);
+        RedrawAll();
+        return;
+    }
+    if (val == BV_SMRATE) {
+        static const PCWSTR kRt[] = {L"1s", L"2s", L"5s"};
+        g_settings.sysMonRate = std::clamp(v, 0, 2);
+        OvrSetStr(L"sysMonRate", kRt[g_settings.sysMonRate]);
+        SmSyncWake();
         return;
     }
     if (val == BV_SELBAR2) {
@@ -15590,29 +17225,14 @@ static void BsSet(int val, int v) {
         RequestReload(1);  // refaz as barras nos monitores escolhidos
         return;
     }
-    if (val == BV_CLEARMENUS) {
-        // A mesma escolha de "Tema dos painéis", vista de Personalizar tema.
+    if (val == BV_MENUTHEME) {
+        // Os menus e painéis acompanham a barra, ou têm um tema próprio.
         g_settings.panelLookCustom = v > 0;
         OvrSetStr(L"panelThemeMode", v > 0 ? L"custom" : L"follow");
         if (v > 0) {
             static const int kTheme[] = {0, 2, 3, 5, 6, 7};
             static const PCWSTR kNames[] = {L"glass", L"liquid", L"tinted", L"light", L"dark", L"oled"};
             int k = std::clamp(v - 1, 0, 5);
-            g_settings.panelLookStyle = kTheme[k];
-            OvrSetStr(L"panelThemeStyle", kNames[k]);
-        }
-        TintApply();
-        return;
-    }
-    if (val == BV_PANELLOOK || val == BV_PANELSTYLE) {
-        // Tema dos painéis: acompanha a barra, ou um tema próprio para os menus.
-        if (val == BV_PANELLOOK) {
-            g_settings.panelLookCustom = v == 1;
-            OvrSetStr(L"panelThemeMode", g_settings.panelLookCustom ? L"custom" : L"follow");
-        } else {
-            static const int kTheme[] = {0, 2, 3, 5, 6, 7};
-            static const PCWSTR kNames[] = {L"glass", L"liquid", L"tinted", L"light", L"dark", L"oled"};
-            int k = std::clamp(v, 0, 5);
             g_settings.panelLookStyle = kTheme[k];
             OvrSetStr(L"panelThemeStyle", kNames[k]);
         }
@@ -15946,8 +17566,6 @@ static bool BsRowShown(const BsRowDef& d) {
     if (d.val == BV_WINONLY) return g_settings.winNotifs && g_settings.islandPills;
     if (d.val == BV_NTFSTACK) return g_settings.ntfCards;  // só nos cartões soltos
     if (d.val == BV_LOGOPICK || d.val == BV_LOGOTINT) return OvrStr(L"logoStyle") == L"image";
-    if (d.val == BV_PANELSTYLE) return g_settings.panelLookCustom;
-    if (d.val == BV_CLEARMENUS) return (BsBarThemes() & 0x02) != 0;  // a barra (ou um monitor) no Transparente
     if (d.val == BV_ISLLIVE) return !IslSolid();  // só com um estilo de vidro
     unsigned t = BsThemesInUse(), e = (t & kThemeGlass) ? 1u << ThemeEdit() : 0;
     switch (d.val) {
@@ -16068,8 +17686,9 @@ static const PCWSTR kBsTextFollow[] = {L"Seguir o tema", L"Branco", L"Preto"};
 static const PCWSTR kBsTextColor[] = {L"Automático", L"Branco", L"Preto"};
 static const PCWSTR kBsCcClose[] = {L"Cascata", L"Encolher", L"Esmaecer", L"Deslizar para cima", L"Nenhuma"};
 static const PCWSTR kBsLookChoices[] = {L"Desfoque", L"Líquido", L"Transparente"};
-static const PCWSTR kBsPanelLook[] = {L"Acompanhar o tema da barra", L"Personalizar"};
-static const PCWSTR kBsPanelStyle[] = {L"Vidro", L"Líquido", L"Vidro líquido personalizado", L"Claro", L"Escuro", L"OLED"};
+static const PCWSTR kBsMenuTheme[] = {L"Acompanhar o tema da barra", L"Vidro", L"Líquido", L"Vidro líquido personalizado",
+                                      L"Claro", L"Escuro", L"OLED"};
+// Com a barra Transparente, acompanhar a barra é ter o vidro líquido transparente.
 static const PCWSTR kBsClearMenus[] = {L"Vidro líquido transparente", L"Vidro", L"Líquido", L"Vidro líquido personalizado",
                                        L"Claro", L"Escuro", L"OLED"};
 static const PCWSTR kBsIslStyle[] = {L"Acompanhar a barra", L"Vidro", L"Líquido",
@@ -16083,6 +17702,8 @@ static const PCWSTR kBsWxUnit[] = {L"°C", L"°F"};
 static const PCWSTR kBsWxInt[] = {L"10 min", L"20 min", L"1 hora"};
 static const PCWSTR kBsWxLook[] = {L"Colorido", L"Vidro líquido", L"Vidro"};
 static const PCWSTR kBsSearchTgt[] = {L"Pesquisa do Windows", L"Siri Plus"};
+static const PCWSTR kBsSmStyle[] = {L"Empilhado (macOS)", L"Empilhado + barra", L"Compacto em linha"};
+static const PCWSTR kBsSmRate[] = {L"1 s", L"2 s", L"5 s"};
 static const PCWSTR kBsTrayLayout[] = {L"Grade", L"Lista"};
 static const PCWSTR kBsNpBar[] = {L"Linha", L"Linha colorida", L"Onda"};
 static const PCWSTR kBsLang[] = {L"Automático (Windows)", L"Português", L"English", L"Español",
@@ -16098,9 +17719,7 @@ static const PCWSTR* BsChoiceLabels(int val) {
     switch (val) {
         case BV_BARMON: return BsMonitorLabels(nullptr);
         case BV_BSSTYLE: return kBsLookChoices;
-        case BV_PANELLOOK: return kBsPanelLook;
-        case BV_PANELSTYLE: return kBsPanelStyle;
-        case BV_CLEARMENUS: return kBsClearMenus;
+        case BV_MENUTHEME: return BsBarThemes() == 0x02 ? kBsClearMenus : kBsMenuTheme;
         case BV_ISLSTYLE: return kBsIslStyle;
         case BV_ISLIN: return kBsIslIn;
         case BV_ISLOUT: return kBsIslOut;
@@ -16111,6 +17730,8 @@ static const PCWSTR* BsChoiceLabels(int val) {
         case BV_WXINT: return kBsWxInt;
         case BV_WXLOOK: return kBsWxLook;
         case BV_SEARCHTGT: return kBsSearchTgt;
+        case BV_SMSTYLE: return kBsSmStyle;
+        case BV_SMRATE: return kBsSmRate;
         case BV_TRAYLAYOUT: return kBsTrayLayout;
         case BV_NPBAR: return kBsNpBar;
         case BV_LANG: return kBsLang;
@@ -16141,9 +17762,7 @@ static int BsChoiceCount(int val) {
             return (int)g_bsFonts.size();
         case BV_ISLTEXT: case BV_NTFTEXT: return 3;
         case BV_BARSTYLE: return 9;
-        case BV_PANELLOOK: return 2;
-        case BV_PANELSTYLE: return 6;
-        case BV_CLEARMENUS: return 7;
+        case BV_MENUTHEME: return 7;
         case BV_ISLSTYLE: return 7;
         case BV_LANG: return (int)ARRAYSIZE(kBsLang);
         case BV_ISLIN: return 4;
@@ -21799,9 +23418,19 @@ static void WhatsNewCheck() {
     wchar_t seen[32] = {};
     Wh_GetStringValue(UserValueName(L"whatsNewSeen").c_str(), seen, ARRAYSIZE(seen));
     if (wcscmp(seen, kModVersion) == 0 || !g_owner) return;
+    // Só numa versão com novidades (1.3 → 1.4); uma correção (1.3.0 → 1.3.1) só
+    // marca como vista, sem mostrar de novo as mesmas novidades.
+    auto minorOf = [](const std::wstring& v) {
+        size_t a = v.find(L'.'), b = a == std::wstring::npos ? a : v.find(L'.', a + 1);
+        return b == std::wstring::npos ? v : v.substr(0, b);
+    };
+    if (seen[0] && minorOf(seen) == minorOf(kModVersion)) {
+        Wh_SetStringValue(UserValueName(L"whatsNewSeen").c_str(), kModVersion);
+        return;
+    }
     // Instalação nova (nada guardado por uma versão anterior): só marca como
     // vista; a caixa é para quem atualizou.
-    bool updated = false;
+    bool updated = seen[0] != 0;
     for (PCWSTR k : {L"ccLayout", L"barOrder", L"settingsLook", L"weather", L"glass", L"ui.barStyle", L"ui.language"}) {
         wchar_t v[8] = {};
         Wh_GetStringValue(k, v, ARRAYSIZE(v));
@@ -21827,14 +23456,9 @@ static void WhatsNewShow() {
 static void WhatsNewOpen() {
     if (g_gc) return;
     static const PCWSTR kItems[] = {
-        L"Menu Controles no app que está tocando música ou vídeo: reproduzir, próxima, o volume só do app, aleatório e repetir.",
-        L"Atividades ao Vivo, como no macOS 27.3: o que está tocando e o timer em ovais compactos (ligue em Ajustes > Itens da barra de menus).",
-        L"Áreas de trabalho: bolinhas na barra para trocar de área com um clique ou com a roda do mouse; podem ficar no centro, com os avisos saindo delas (ligue em Ajustes > Itens da barra de menus).",
-        L"Bandeja em lista: cada app numa linha, com o nome; a seta abre o menu dele (Ajustes > Ícones da bandeja).",
-        L"Sobre este PC: uma janela de vidro com o resumo do computador.",
-        L"Notificações com botões: clique na pílula para ver e usar os botões da notificação.",
-        L"Monitor do sistema (CPU e memória) na barra, e Win+N e Win+A podem abrir os painéis da barra.",
-        L"Vidro bem mais fosco quando você quiser e o Visual Sequoia em Personalizar tema; e o mod agora também em russo.",
+        L"Monitor do sistema novo, feito por FarelX: CPU, RAM, GPU e velocidade da rede em itens separados na barra (ligue em Ajustes > Itens da barra de menus).",
+        L"Um clique em qualquer um abre um painel de vidro com o gráfico dos últimos 60 segundos, os detalhes do hardware e os apps que mais usam o PC.",
+        L"Três estilos para os números na barra, cores de alerta em carga alta e a escolha de atualizar a cada 1, 2 ou 5 segundos.",
     };
     std::vector<std::wstring> items;
     for (PCWSTR it : kItems) items.push_back(T(it));
@@ -26668,6 +28292,16 @@ static void OpenItemMenu(Bar* b, int idx) {
     // estariam na tela quando o vidro líquido do painel novo tira a foto do fundo.
     if (g_calw.hwnd && it.kind != K_CLOCK) CalClose();
     if (g_wxw.hwnd && it.kind != K_WEATHER) WxClose();
+    if (IsSysMonItem(it.kind) && !g_forceFullMenu) {
+        if (g_tray.hwnd) CloseTrayPopup(false);
+        if (g_fly.hwnd) FlyClose(false);
+        if (g_cc.hwnd) CloseControlCenter(false);
+        if (g_np.hwnd) NpClose();
+        if (g_ntf.hwnd) NtfClose();
+        SmToggle(b, idx, SmTabForKind(it.kind));
+        return;
+    }
+    if (g_sm.hwnd) SmClose();
     if (it.kind == K_NOTIF && !g_forceFullMenu) {
         if (g_tray.hwnd) CloseTrayPopup(false);
         if (g_fly.hwnd) FlyClose(false);
@@ -26787,7 +28421,7 @@ static void OpenItemMenu(Bar* b, int idx) {
         case K_KBD: m = BuildKeyboardMenu(); break;
         case K_BATTERY: m = BuildBatteryMenu(); break;
         case K_DISK: m = BuildDiskMenu(); break;
-        case K_SYSMON: m = BuildSysmonMenu(); break;
+        case K_SYSMON: case K_CPU: case K_RAM: case K_GPU: case K_NETSPD:
         case K_CCPIN: case K_TIMER: case K_DESKS: break;  // (tratados antes)
         case K_NET: m = BuildNetworkMenu(); break;
         case K_BT: m = BuildBluetoothMenu(); break;
@@ -27050,6 +28684,10 @@ static void ReleaseBarResources(Bar* b) {
     SafeRelease(b->fmtBold);
     SafeRelease(b->fmtText);
     SafeRelease(b->fmtIcon);
+    SafeRelease(b->fmtStackLbl);
+    SafeRelease(b->fmtStackVal);
+    SafeRelease(b->fmtStackNet);
+    SafeRelease(b->typoTab);
 }
 
 static IDWriteTextFormat* MakeFormat(PCWSTR family, DWRITE_FONT_WEIGHT w, float px) {
@@ -27128,10 +28766,22 @@ static bool EnsureResources(Bar* b) {
         b->fmtText = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_NORMAL, px);
         b->fmtIcon = MakeFormat(g_iconFont.c_str(), DWRITE_FONT_WEIGHT_NORMAL, px * 1.15f * g_settings.iconScale);
         if (b->fmtIcon) b->fmtIcon->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-        if (!b->fmtBold || !b->fmtText || !b->fmtIcon) {
+        b->fmtStackLbl = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_SEMI_BOLD, std::max(7.0f, std::round(px * 0.58f)));
+        if (b->fmtStackLbl) b->fmtStackLbl->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        b->fmtStackVal = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_SEMI_BOLD, std::max(8.5f, std::round(px * 0.77f)));
+        if (b->fmtStackVal) b->fmtStackVal->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        b->fmtStackNet = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_MEDIUM, std::max(8.0f, std::round(px * 0.71f)));
+        if (b->fmtStackNet) b->fmtStackNet->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+        if (!b->typoTab && SUCCEEDED(g_dwrite->CreateTypography(&b->typoTab)) && b->typoTab)
+            b->typoTab->AddFontFeature({DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES, 1});
+        if (!b->fmtBold || !b->fmtText || !b->fmtIcon || !b->fmtStackLbl || !b->fmtStackVal || !b->fmtStackNet) {
             SafeRelease(b->fmtBold);
             SafeRelease(b->fmtText);
             SafeRelease(b->fmtIcon);
+            SafeRelease(b->fmtStackLbl);
+            SafeRelease(b->fmtStackVal);
+            SafeRelease(b->fmtStackNet);
+            SafeRelease(b->typoTab);
             return false;
         }
     }
@@ -27406,8 +29056,8 @@ static bool BarAnimStep(Bar* b) {
 // Ordem dos ícones da direita (da esquerda para a direita), guardada pelo mod
 // (g_barOrder, declarada junto de LoadSettings).
 static const std::vector<int>& BarOrder() {
-    static const int kDefault[] = {K_DESKS, K_WEATHER, K_NOW, K_TRAY, K_SYSMON, K_DISK, K_DISPLAY, K_KBD, K_BATTERY, K_NET,
-                                   K_BT,      K_VOL, K_FOCUS, K_SEARCH, K_PRIV, K_NOTIF, K_CC};
+    static const int kDefault[] = {K_DESKS, K_WEATHER, K_NOW, K_TRAY, K_NETSPD, K_CPU, K_RAM, K_GPU, K_SYSMON, K_DISK,
+                                   K_DISPLAY, K_KBD, K_BATTERY, K_NET, K_BT, K_VOL, K_FOCUS, K_SEARCH, K_PRIV, K_NOTIF, K_CC};
     if (g_barOrder.empty()) {
         wchar_t buf[128] = L"";
         Wh_GetStringValue(L"barOrder", buf, ARRAYSIZE(buf));
@@ -27442,7 +29092,7 @@ static void BarOrderSave() {
 static bool BarMovable(ItemKind k) {
     return k == K_WEATHER || k == K_TRAY || k == K_DISPLAY || k == K_KBD || k == K_BATTERY || k == K_NET || k == K_BT ||
            k == K_VOL || k == K_CC || k == K_NOW || k == K_FOCUS || k == K_SEARCH || k == K_PRIV || k == K_NOTIF ||
-           k == K_DISK || k == K_DESKS || k == K_SYSMON;
+           k == K_DISK || k == K_DESKS || k == K_SYSMON || k == K_CPU || k == K_RAM || k == K_GPU || k == K_NETSPD;
 }
 
 // Cor do item selecionado em azul: texto/ícone brancos enquanto desenha o item.
@@ -27495,6 +29145,31 @@ static std::wstring BarItemName(Bar* b, int idx) {
         case K_DISPLAY: return L"Tela";
         case K_KBD: return L"Entrada de texto";
         case K_SYSMON: return L"Monitor do sistema";
+        case K_CPU: {
+            SmSnap sm = SmGetSnap();
+            std::wstring pct = sm.cpu >= 0 ? std::to_wstring(sm.cpu) + L"%" : L"—";
+            return !sm.cpuName.empty() ? L"CPU: " + pct + L" · " + sm.cpuName : L"CPU: " + pct;
+        }
+        case K_RAM: {
+            SmSnap sm = SmGetSnap();
+            std::wstring pct = sm.ram >= 0 ? std::to_wstring(sm.ram) + L"%" : L"—";
+            return sm.ramTotal ? L"RAM: " + pct + L" (" + SmFmtBytes(sm.ramUsed) + L" / " + SmFmtBytes(sm.ramTotal) + L")"
+                               : L"RAM: " + pct;
+        }
+        case K_GPU: {
+            SmSnap sm = SmGetSnap();
+            std::wstring pct = sm.gpu >= 0 ? std::to_wstring(sm.gpu) + L"%" : L"—";
+            if (sm.gpuTempTenths >= 0) {
+                wchar_t tb[24];
+                swprintf(tb, ARRAYSIZE(tb), L" · %.0f °C", sm.gpuTempTenths / 10.0);
+                pct += tb;
+            }
+            return !sm.gpuName.empty() ? L"GPU: " + pct + L" · " + sm.gpuName : L"GPU: " + pct;
+        }
+        case K_NETSPD: {
+            SmSnap sm = SmGetSnap();
+            return std::wstring(T(L"Rede")) + L": ↓ " + SmFmtRateBar(sm.netDown) + L" · ↑ " + SmFmtRateBar(sm.netUp);
+        }
         case K_DISK:
             return g_diskBarPct >= 0 ? TF(L"Discos: o do sistema está %s% cheio", {std::to_wstring(g_diskBarPct)})
                                      : std::wstring(L"Discos");
@@ -27699,6 +29374,7 @@ static void Render(Bar* b) {
     b->items.clear();
 
     // ---- Lado direito (montado da direita para a esquerda) ----
+    SmSnap sm = SmGetSnap();
     std::vector<RightSpec> right;
     right.push_back({K_CLOCK, g_status.clock, false, 1.0f, L""});  // o relógio fica sempre na ponta
     // Os outros na ordem escolhida (arrastando na barra), da direita para a esquerda.
@@ -27748,6 +29424,22 @@ static void Render(Bar* b) {
                     // esquerda), para a largura não mudar e os ícones não pularem.
                     right.push_back({K_SYSMON, L"CPU " + SysmonNum(g_status.cpu) + L"%  RAM " + SysmonNum(g_status.ram) + L"%",
                                      false, 1.0f, L""});
+                break;
+            case K_CPU:
+                if (g_settings.showCpu)
+                    right.push_back({K_CPU, sm.cpu >= 0 ? std::to_wstring(sm.cpu) + L"%" : L"--%", false, 1.0f, L"CPU"});
+                break;
+            case K_RAM:
+                if (g_settings.showRam)
+                    right.push_back({K_RAM, sm.ram >= 0 ? std::to_wstring(sm.ram) + L"%" : L"--%", false, 1.0f, L"RAM"});
+                break;
+            case K_GPU:
+                if (g_settings.showGpu)
+                    right.push_back({K_GPU, sm.gpu >= 0 ? std::to_wstring(sm.gpu) + L"%" : L"--%", false, 1.0f, L"GPU"});
+                break;
+            case K_NETSPD:
+                if (g_settings.showNetSpeed)
+                    right.push_back({K_NETSPD, SmFmtRateBar(sm.netDown), false, 1.0f, SmFmtRateBar(sm.netUp)});
                 break;
             case K_DISK:
                 if (g_settings.showDisks) {
@@ -27801,6 +29493,27 @@ static void Render(Bar* b) {
         if (r.kind == K_DESKS) {
             DeskGeo g;
             return std::make_pair(DeskGeom(0, is, g) + 14 * s + 2 * ip, 0.0f);
+        }
+        if (r.kind == K_CPU || r.kind == K_RAM || r.kind == K_GPU) {
+            if (g_settings.sysMonStyle == 2) {
+                float cw = std::round(box * 0.86f) + 3 * s + SmMeasure(b->fmtText, L"100%", b->typoTab);
+                return std::make_pair(std::ceil(cw + 13 * s), 0.0f);
+            }
+            float colW = std::max(SmMeasure(b->fmtStackVal, L"100%", b->typoTab), SmMeasure(b->fmtStackLbl, r.prefix)) + 2 * s;
+            if (g_settings.sysMonStyle == 1) colW += 7.8f * s;
+            return std::make_pair(std::ceil(colW + 12 * s), 0.0f);
+        }
+        if (r.kind == K_NETSPD) {
+            if (g_settings.sysMonStyle == 2) {
+                float rw = std::max({SmMeasure(b->fmtStackVal, L"99.9 MB/s", b->typoTab),
+                                     SmMeasure(b->fmtStackVal, r.text, b->typoTab),
+                                     SmMeasure(b->fmtStackVal, r.prefix, b->typoTab)});
+                return std::make_pair(std::ceil((9 * s + rw) * 2 + 7 * s + 14 * s), 0.0f);
+            }
+            float rw = std::max({SmMeasure(b->fmtStackNet, L"99.9 MB/s", b->typoTab),
+                                 SmMeasure(b->fmtStackNet, r.text, b->typoTab),
+                                 SmMeasure(b->fmtStackNet, r.prefix, b->typoTab)});
+            return std::make_pair(std::ceil(10 * s + rw + 14 * s), 0.0f);
         }
         if (g_settings.liveAct && r.kind == K_NOW) return std::make_pair(liveH - 6 * s + 5 * s + 15 * is + 11 * s + 2 * ip, 0.0f);
         if (g_settings.liveAct && r.kind == K_TIMER)
@@ -28241,6 +29954,114 @@ static void Render(Bar* b) {
                 SafeRelease(geo);
                 continue;
             }
+            if (p.spec.kind == K_CPU || p.spec.kind == K_RAM || p.spec.kind == K_GPU) {
+                bool onSel = placedIdx > 0 && placedIdx - 1 < selItem.size() && selItem[placedIdx - 1];
+                int pct = p.spec.kind == K_CPU ? sm.cpu : p.spec.kind == K_RAM ? sm.ram : sm.gpu;
+                if (g_settings.sysMonStyle == 2) {
+                    float is = s * g_settings.iconScale;
+                    float box = std::round(g_settings.fontSize * 1.15f * 1.35f * is * 0.86f);
+                    wchar_t gl = p.spec.kind == K_CPU ? (wchar_t)0xE950 : p.spec.kind == K_RAM ? (wchar_t)0xE964 : (wchar_t)0xE7F8;
+                    b->brush->SetColor(fg);
+                    BarGlyph(b, gl, std::round(p.l + 6.5f * s + box / 2), h / 2, s * 0.86f);
+                    b->brush->SetColor(SmLoadColor(pct, fg, !shadowPass && !onSel));
+                    SmDrawTabText(b->rt, p.spec.text, b->fmtText, b->typoTab,
+                                  D2D1::RectF(p.l + 6.5f * s + box + 2 * s, 0, p.r - 6.5f * s, h), b->brush,
+                                  DWRITE_TEXT_ALIGNMENT_TRAILING);
+                    b->brush->SetColor(fg);
+                    continue;
+                }
+                float lx0 = p.l + 6 * s, rx1 = p.r - 6 * s;
+                if (g_settings.sysMonStyle == 1) {
+                    float gw = 3.4f * s, gh = std::min(h - 8 * s, 15.5f * s);
+                    float gy0 = (h - gh) / 2, gy1 = gy0 + gh;
+                    if (!shadowPass) {
+                        D2D1_COLOR_F trk = fg;
+                        trk.a = onSel ? 0.30f : 0.18f;
+                        b->brush->SetColor(trk);
+                        b->rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(lx0, gy0, lx0 + gw, gy1), gw / 2, gw / 2), b->brush);
+                    }
+                    float fh = std::clamp(pct, 0, 100) / 100.0f * gh;
+                    if (fh > 0.8f * s) {
+                        D2D1_COLOR_F barC = shadowPass ? fg
+                                            : onSel ? D2D1::ColorF(1, 1, 1, 0.96f)
+                                            : pct >= 90 ? D2D1::ColorF(1.0f, 0.27f, 0.23f, 1.0f)
+                                            : pct >= 75 ? D2D1::ColorF(1.0f, 0.62f, 0.04f, 1.0f)
+                                                        : D2D1::ColorF(0.19f, 0.82f, 0.35f, 1.0f);
+                        b->brush->SetColor(barC);
+                        b->rt->FillRoundedRectangle(
+                            D2D1::RoundedRect(D2D1::RectF(lx0, std::min(gy1 - gw, gy1 - fh), lx0 + gw, gy1), gw / 2, gw / 2),
+                            b->brush);
+                    }
+                    lx0 += 7.8f * s;
+                }
+                float dy = std::min(h * 0.21f, g_settings.fontSize * 0.42f * s);
+                b->brush->SetColor(fg);
+                b->brush->SetOpacity(shadowPass ? 0.65f : (onSel ? 0.90f : 0.68f));
+                b->rt->DrawText(p.spec.prefix.c_str(), (UINT32)p.spec.prefix.size(), b->fmtStackLbl,
+                                D2D1::RectF(lx0, h / 2 - dy - 8 * s, rx1, h / 2 - dy + 8 * s), b->brush);
+                b->brush->SetOpacity(1.0f);
+                b->brush->SetColor(SmLoadColor(pct, fg, !shadowPass && !onSel));
+                SmDrawTabText(b->rt, p.spec.text, b->fmtStackVal, b->typoTab,
+                              D2D1::RectF(lx0, h / 2 + dy * 0.85f - 9 * s, rx1, h / 2 + dy * 0.85f + 9 * s), b->brush,
+                              DWRITE_TEXT_ALIGNMENT_CENTER);
+                b->brush->SetColor(fg);
+                continue;
+            }
+            if (p.spec.kind == K_NETSPD) {
+                bool onSel = placedIdx > 0 && placedIdx - 1 < selItem.size() && selItem[placedIdx - 1];
+                bool actDn = sm.netDown >= 1024.0, actUp = sm.netUp >= 1024.0;
+                auto drawNetArrow = [&](float cx, float cy, bool down, D2D1_COLOR_F col, float op) {
+                    b->brush->SetColor(col);
+                    b->brush->SetOpacity(op);
+                    float ah = 3.1f * s, aw = 2.2f * s, sw = 1.25f * s;
+                    float tipY = down ? cy + ah : cy - ah, tailY = down ? cy - ah : cy + ah;
+                    b->rt->DrawLine(D2D1::Point2F(cx, tailY), D2D1::Point2F(cx, tipY), b->brush, sw, RoundStroke());
+                    float wy = down ? tipY - aw : tipY + aw;
+                    b->rt->DrawLine(D2D1::Point2F(cx - aw, wy), D2D1::Point2F(cx, tipY), b->brush, sw, RoundStroke());
+                    b->rt->DrawLine(D2D1::Point2F(cx + aw, wy), D2D1::Point2F(cx, tipY), b->brush, sw, RoundStroke());
+                };
+                D2D1_COLOR_F dnArrowC = (!shadowPass && !onSel && g_settings.sysMonColor && actDn)
+                                            ? D2D1::ColorF(0.35f, 0.78f, 0.98f, 1.0f) : fg;
+                D2D1_COLOR_F upArrowC = (!shadowPass && !onSel && g_settings.sysMonColor && actUp)
+                                            ? D2D1::ColorF(1.0f, 0.62f, 0.04f, 1.0f) : fg;
+                float dnOp = (actDn || onSel) ? 1.0f : 0.48f;
+                float upOp = (actUp || onSel) ? 1.0f : 0.48f;
+                if (g_settings.sysMonStyle == 2) {
+                    float lx0 = p.l + 7 * s, mid = (p.l + p.r) / 2;
+                    drawNetArrow(lx0 + 3 * s, h / 2, true, dnArrowC, dnOp);
+                    b->brush->SetColor(fg);
+                    b->brush->SetOpacity(dnOp);
+                    SmDrawTabText(b->rt, p.spec.text, b->fmtStackVal, b->typoTab,
+                                  D2D1::RectF(lx0 + 8 * s, 0, mid - 3.5f * s, h), b->brush, DWRITE_TEXT_ALIGNMENT_TRAILING);
+                    drawNetArrow(mid + 6.5f * s, h / 2, false, upArrowC, upOp);
+                    b->brush->SetColor(fg);
+                    b->brush->SetOpacity(upOp);
+                    SmDrawTabText(b->rt, p.spec.prefix, b->fmtStackVal, b->typoTab,
+                                  D2D1::RectF(mid + 11.5f * s, 0, p.r - 7 * s, h), b->brush, DWRITE_TEXT_ALIGNMENT_TRAILING);
+                    b->brush->SetOpacity(1.0f);
+                    b->brush->SetColor(fg);
+                    continue;
+                }
+                float lx0 = p.l + 7 * s, rx1 = p.r - 7 * s;
+                float dy = std::min(h * 0.205f, g_settings.fontSize * 0.41f * s);
+                float yTop = h / 2 - dy, yBot = h / 2 + dy;
+                drawNetArrow(lx0 + 3.2f * s, yTop, true, dnArrowC, dnOp);
+                b->brush->SetColor(fg);
+                b->brush->SetOpacity(dnOp);
+                SmDrawTabText(b->rt, p.spec.text, b->fmtStackNet, b->typoTab,
+                              D2D1::RectF(lx0 + 8.5f * s, yTop - 8 * s, rx1, yTop + 8 * s), b->brush,
+                              DWRITE_TEXT_ALIGNMENT_TRAILING);
+
+                drawNetArrow(lx0 + 3.2f * s, yBot, false, upArrowC, upOp);
+                b->brush->SetColor(fg);
+                b->brush->SetOpacity(upOp);
+                SmDrawTabText(b->rt, p.spec.prefix, b->fmtStackNet, b->typoTab,
+                              D2D1::RectF(lx0 + 8.5f * s, yBot - 8 * s, rx1, yBot + 8 * s), b->brush,
+                              DWRITE_TEXT_ALIGNMENT_TRAILING);
+                b->brush->SetOpacity(1.0f);
+                b->brush->SetColor(fg);
+                continue;
+            }
             float l = p.l + ip;
             if (!p.spec.prefix.empty()) {
                 b->rt->DrawText(p.spec.prefix.c_str(), (UINT32)p.spec.prefix.size(), b->fmtText,
@@ -28578,6 +30399,10 @@ static void BarsApplyLive(bool geometry) {
             SafeRelease(b->fmtBold);
             SafeRelease(b->fmtText);
             SafeRelease(b->fmtIcon);
+            SafeRelease(b->fmtStackLbl);
+            SafeRelease(b->fmtStackVal);
+            SafeRelease(b->fmtStackNet);
+            SafeRelease(b->typoTab);
             int hpx = MulDiv(g_settings.height, b->dpi, 96);
             if (hpx != b->heightPx) {
                 b->heightPx = hpx;
@@ -29322,7 +31147,7 @@ static LRESULT CALLBACK BarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 // calendário, tempo, Tocando agora, Central): deslizar para outro
                 // ícone troca, como nos menus.
                 bool panelOpen = g_fly.hwnd || g_ntf.hwnd || g_calw.hwnd || g_wxw.hwnd || g_np.hwnd ||
-                                 g_cc.hwnd || g_tray.hwnd;
+                                 g_sm.hwnd || g_cc.hwnd || g_tray.hwnd;
                 if (hit >= 0 && g_gm.empty() && panelOpen && b->open >= 0 && b->open < (int)b->items.size() &&
                     hit != b->open && !g_ntf.closing && HoverSwitchTarget(b->items[hit].kind)) {
                     KillTimer(hwnd, TIMER_TIP);
@@ -29505,6 +31330,8 @@ static LRESULT CALLBACK BarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 g_forceFullMenu = true;
                 OpenItemMenu(b, hit);
                 g_forceFullMenu = false;
+            } else if (hit >= 0 && IsSysMonItem(b->items[hit].kind)) {
+                SmContextMenu(b, hit);
             }
             return 0;
         }
@@ -29672,6 +31499,7 @@ static void LqLiveTick() {
     if (g_calw.hwnd && LqLiveRefresh(g_calw.glass.lq)) { any = true; CalRender(); }
     if (g_isl.hwnd && LqLiveRefresh(g_isl.glass.lq)) { any = true; IslandRender(); }
     if (g_np.hwnd && LqLiveRefresh(g_np.glass.lq)) { any = true; NpRender(); }
+    if (g_sm.hwnd && LqLiveRefresh(g_sm.glass.lq)) { any = true; SmRender(); }
     if (g_ntf.hwnd && LqLiveRefresh(g_ntf.glass.lq)) { any = true; NtfRender(); }
     if (!any) KillTimer(g_owner, TIMER_LIQUID);
 }
@@ -29954,6 +31782,7 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
             for (GmLevel* lv : g_gm) GmRender(lv);
             if (g_fly.hwnd && !g_fly.dragging) FlyRender();
             if (g_np.hwnd) NpRender();
+            if (g_sm.hwnd) SmRender();
             return 0;
         case WM_APP_VOLUME:
             PollStatus(false);
@@ -30106,6 +31935,7 @@ static void CloseBarPanels() {
     if (g_osd.hwnd) DestroyWindow(g_osd.hwnd);
     if (g_fly.hwnd) DestroyWindow(g_fly.hwnd);
     if (g_np.hwnd) DestroyWindow(g_np.hwnd);
+    if (g_sm.hwnd) DestroyWindow(g_sm.hwnd);
     if (g_ntf.hwnd) DestroyWindow(g_ntf.hwnd);
     if (g_wxw.hwnd) DestroyWindow(g_wxw.hwnd);
     if (g_calw.hwnd) DestroyWindow(g_calw.hwnd);
@@ -30115,6 +31945,7 @@ static void CloseBarPanels() {
     g_osd.bar = nullptr;
     g_fly.bar = nullptr;
     g_np.bar = nullptr;
+    g_sm.bar = nullptr;
     g_ntf.bar = nullptr;
     g_wxw.bar = nullptr;
     g_calw.bar = nullptr;
@@ -30128,6 +31959,7 @@ static void FreePanelGlobals() {
     g_osdStore.reset();
     g_flyStore.reset();
     g_npStore.reset();
+    g_smStore.reset();
     g_bsStore.reset();
     g_wxwStore.reset();
     g_calwStore.reset();
@@ -30195,6 +32027,10 @@ static LRESULT CALLBACK WorkerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         case WM_APP_WEATHER:
             WxOnResult((WxJob*)lp);
+            return 0;
+        case WM_APP_SYSMON:
+            if (wp) RedrawAll();
+            if (g_sm.hwnd && !g_sm.closing) SmRender();
             return 0;
         case WM_APP_UIA: {
             UiaJob* j = (UiaJob*)lp;
@@ -30369,6 +32205,13 @@ static DWORD WINAPI BarThread(LPVOID) {
     npc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     npc.lpszClassName = kNpClass;
     RegisterClassExW(&npc);
+    WNDCLASSEXW smc{};
+    smc.cbSize = sizeof(smc);
+    smc.lpfnWndProc = SmWndProc;
+    smc.hInstance = g_hInst;
+    smc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    smc.lpszClassName = kSmClass;
+    RegisterClassExW(&smc);
     WNDCLASSEXW flc{};
     flc.cbSize = sizeof(flc);
     flc.lpfnWndProc = FlyWndProc;
@@ -30391,10 +32234,12 @@ static DWORD WINAPI BarThread(LPVOID) {
     wxc.lpszClassName = kWxClass;
     RegisterClassExW(&wxc);
     StartCcWorker();
+    StartSysMonWorker();
     StartUpdChecker();
 
     g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     LoadSettings();
+    SmSyncWake();
     g_cfgRecache = false;  // (aqui o que fica em memória ainda vai ser lido pela primeira vez)
     HotCornerSync();
     PollStatus(true);
@@ -30440,6 +32285,7 @@ static DWORD WINAPI BarThread(LPVOID) {
                 g_rebuildScheduled = false;
                 Settings before = g_settings;
                 LoadSettings();
+                SmSyncWake();
                 HotCornerSync();
                 if (g_cfgRecache) {
                     g_cfgRecache = false;
@@ -30485,6 +32331,7 @@ static DWORD WINAPI BarThread(LPVOID) {
     // 2) Threads de trabalho: cancela o que estiver em andamento e espera todas.
     UiaStop();
     StopCcWorker();
+    StopSysMonWorker();
     StopUpdChecker();
     StopDlWatcher();
     NotifStop();
@@ -30520,7 +32367,7 @@ static DWORD WINAPI BarThread(LPVOID) {
         g_worker = nullptr;
     }
     if (g_owner) { DestroyWindow(g_owner); g_owner = nullptr; }
-    for (PCWSTR cls : {kWorkerClass, kOsdClass, kFlyClass, kNpClass, kNtfClass, kBsClass, kWxClass, kShadowClass, kTipClass,
+    for (PCWSTR cls : {kWorkerClass, kOsdClass, kFlyClass, kNpClass, kSmClass, kNtfClass, kBsClass, kWxClass, kShadowClass, kTipClass,
                        kIslClass, kGcClass, kCalClass, kCcClass, kGmClass, kCcGlassClass, kTrayClass, kBarClass, kHandleClass, kOwnerClass})
         UnregisterClassW(cls, g_hInst);
     // 4) Composição: os painéis (e os visuais dentro deles) saem aqui, na
@@ -31090,7 +32937,7 @@ const UiTr kUiTr[] = {
     {L"Recolher numa seta os ícones que não cabem", L"Collapse icons that don’t fit into an arrow", L"Agrupar en una flecha los iconos que no caben", L"Regrouper dans une flèche les icônes qui ne tiennent pas", L"Nicht passende Symbole hinter einem Pfeil zusammenfassen", L"Raccogli in una freccia le icone che non entrano", L"将放不下的图标收进箭头", L"Сворачивать не помещающиеся значки в стрелку"},
     {L"Como as setas ao lado do notch no macOS 27", L"Like the arrows next to the notch in macOS 27", L"Como las flechas junto al notch en macOS 27", L"Comme les flèches à côté de l’encoche dans macOS 27", L"Wie die Pfeile neben der Notch in macOS 27", L"Come le frecce accanto al notch in macOS 27", L"就像 macOS 27 中刘海旁的箭头", L"Как стрелки рядом с вырезом в macOS 27"},
     {L"Menus e painéis", L"Menus & Panels", L"Menús y paneles", L"Menus et panneaux", L"Menüs und Bereiche", L"Menu e pannelli", L"菜单和面板", L"Меню и панели"},
-    {L"Tema dos painéis, Tocando agora, pílulas de volume e brilho", L"Panel theme, Now Playing, volume and brightness pills", L"Tema de los paneles, Reproduciendo, píldoras de volumen y brillo", L"Thème des panneaux, À l’écoute, pastilles de volume et de luminosité", L"Design der Bereiche, Aktuelle Wiedergabe, Pillen für Lautstärke und Helligkeit", L"Tema dei pannelli, In riproduzione, pillole di volume e luminosità", L"面板主题、正在播放、音量和亮度胶囊", L"Тема панелей, «Сейчас играет», пилюли громкости и яркости"},
+    {L"Tocando agora, atalhos do teclado, pílulas de volume e brilho", L"Now Playing, keyboard shortcuts, volume and brightness pills", L"Reproduciendo, atajos de teclado, píldoras de volumen y brillo", L"À l’écoute, raccourcis clavier, pastilles de volume et de luminosité", L"Aktuelle Wiedergabe, Tastenkürzel, Pillen für Lautstärke und Helligkeit", L"In riproduzione, scorciatoie da tastiera, pillole di volume e luminosità", L"正在播放、键盘快捷键、音量和亮度胶囊", L"«Сейчас играет», сочетания клавиш, пилюли громкости и яркости"},
     {L"Vale também para a seleção e os interruptores dos menus e das pílulas", L"Also used for the selection and the switches in menus and pills", L"También se usa para la selección y los interruptores de los menús y las píldoras", L"Sert aussi à la sélection et aux interrupteurs des menus et des pastilles", L"Gilt auch für die Auswahl und die Schalter in Menüs und Pillen", L"Vale anche per la selezione e gli interruttori di menu e pillole", L"也用于菜单和胶囊中的选中项和开关", L"Также используется для выделения и переключателей в меню и пилюлях"},
     {L"Atualizações pendentes no menu do logo", L"Pending updates in the logo menu", L"Actualizaciones pendientes en el menú del logo", L"Mises à jour en attente dans le menu du logo", L"Ausstehende Updates im Logo-Menü", L"Aggiornamenti in sospeso nel menu del logo", L"在徽标菜单中显示待安装更新", L"Ожидающие обновления в меню логотипа"},
     {L"Ctrl+F2 navega a barra pelo teclado", L"Ctrl+F2 navigates the bar with the keyboard", L"Ctrl+F2 recorre la barra con el teclado", L"Ctrl+F2 parcourt la barre au clavier", L"Strg+F2 steuert die Leiste per Tastatur", L"Ctrl+F2 naviga nella barra con la tastiera", L"Ctrl+F2 使用键盘浏览菜单栏", L"Ctrl+F2 — навигация по строке с клавиатуры"},
@@ -31249,13 +33096,10 @@ const UiTr kUiTr[] = {
     {L"Claro, Escuro e OLED são cores sólidas, sem ajustes de vidro.", L"Light, Dark and OLED are solid colors, with no glass settings.", L"Claro, Oscuro y OLED son colores sólidos, sin ajustes de vidrio.", L"Clair, Sombre et OLED sont des couleurs unies, sans réglages de verre.", L"Hell, Dunkel und OLED sind Volltonfarben, ohne Glaseinstellungen.", L"Chiaro, Scuro e OLED sono colori pieni, senza impostazioni del vetro.", L"浅色、深色和 OLED 是纯色，没有玻璃设置。", L"Светлая, Темная и OLED — сплошные цвета, без настроек стекла."},
     {L"Restaurar o padrão deste tema", L"Restore this theme’s defaults", L"Restaurar los valores predeterminados de este tema", L"Restaurer les valeurs par défaut de ce thème", L"Standard dieses Designs wiederherstellen", L"Ripristina le impostazioni predefinite di questo tema", L"恢复此主题的默认设置", L"Восстановить настройки этой темы"},
     {L"Volta os ajustes acima aos valores de quando o mod foi instalado", L"Puts the settings above back to their values when the mod was installed", L"Devuelve los ajustes de arriba a sus valores de cuando se instaló el mod", L"Remet les réglages ci-dessus à leurs valeurs d’installation du mod", L"Setzt die Einstellungen oben auf die Werte bei der Installation zurück", L"Riporta le impostazioni qui sopra ai valori di quando la mod è stata installata", L"将上面的设置恢复为安装模组时的值", L"Возвращает настройки выше к значениям на момент установки мода"},
-    {L"Tema dos painéis", L"Panel theme", L"Tema de los paneles", L"Thème des panneaux", L"Design der Bereiche", L"Tema dei pannelli", L"面板主题", L"Тема панелей"},
     {L"Menus, Central de Controle e painéis: o tema da barra ou um tema próprio", L"Menus, Control Center and panels: the bar’s theme or their own", L"Menús, Centro de control y paneles: el tema de la barra o uno propio", L"Menus, Centre de contrôle et panneaux : le thème de la barre ou le leur", L"Menüs, Kontrollzentrum und Bereiche: das Design der Leiste oder ein eigenes", L"Menu, Centro di Controllo e pannelli: il tema della barra o uno proprio", L"菜单、控制中心和面板：使用菜单栏主题或单独的主题", L"Меню, Пункт управления и панели: тема строки или своя"},
-    {L"Com a barra Transparente: o tema dos menus, da Central e dos painéis; os ajustes abaixo personalizam esse tema", L"With the Clear bar: the theme of the menus, Control Center and panels; the settings below customize that theme", L"Con la barra Transparente: el tema de los menús, el Centro de control y los paneles; los ajustes de abajo personalizan ese tema", L"Avec la barre Transparente : le thème des menus, du Centre de contrôle et des panneaux ; les réglages ci-dessous personnalisent ce thème", L"Mit der Leiste Klar: das Design der Menüs, des Kontrollzentrums und der Bereiche; die Einstellungen unten passen dieses Design an", L"Con la barra Trasparente: il tema dei menu, del Centro di controllo e dei pannelli; le impostazioni sotto personalizzano quel tema", L"透明菜单栏时：菜单、控制中心和面板的主题；下方设置用于自定义该主题", L"С прозрачной строкой: тема меню, Пункта управления и панелей; настройки ниже настраивают эту тему"},
     {L"Vidro líquido transparente", L"Clear liquid glass", L"Vidrio líquido transparente", L"Verre liquide transparent", L"Klares Flüssigglas", L"Vetro liquido trasparente", L"透明液态玻璃", L"Прозрачное жидкое стекло"},
     {L"Tema dos menus", L"Menu theme", L"Tema de los menús", L"Thème des menus", L"Design der Menüs", L"Tema dei menu", L"菜单主题", L"Тема меню"},
     {L"Acompanhar o tema da barra", L"Match the bar’s theme", L"Igual que el tema de la barra", L"Comme le thème de la barre", L"Wie das Design der Leiste", L"Come il tema della barra", L"跟随菜单栏主题", L"Как у строки"},
-    {L"Personalizar", L"Customize", L"Personalizar", L"Personnaliser", L"Anpassen", L"Personalizza", L"自定义", L"Настроить"},
     {L"Restaurar o tamanho padrão", L"Restore the default size", L"Restaurar el tamaño predeterminado", L"Restaurer la taille par défaut", L"Standardgröße wiederherstellen", L"Ripristina le dimensioni predefinite", L"恢复默认大小", L"Восстановить размер по умолчанию"},
     {L"Altura de 28 px e ícones e fonte de 13 pt", L"28 px high, with 13 pt icons and font", L"28 px de alto, con iconos y fuente de 13 pt", L"28 px de haut, icônes et texte en 13 pt", L"28 px hoch, Symbole und Schrift 13 pt", L"28 px di altezza, icone e carattere a 13 pt", L"高度 28 像素，图标和字体 13 磅", L"Высота 28 px, значки и шрифт 13 pt"},
     {L"Notificações", L"Notifications", L"Notificaciones", L"Notifications", L"Mitteilungen", L"Notifiche", L"通知", L"Уведомления"},
@@ -31488,18 +33332,14 @@ const UiTr kUiTr[] = {
     {L"Atividades ao Vivo", L"Live Activities", L"Actividades en Vivo", L"Activités en direct", L"Live-Aktivitäten", L"Attività Live", L"实时活动", L"Интерактивные уведомления"},
     {L"Como no macOS 27.3: o que está tocando e o timer viram ovais compactos à esquerda dos ícones; um clique abre os detalhes", L"As in macOS 27.3: what's playing and the timer become compact ovals to the left of the icons; a click opens the details", L"Como en macOS 27.3: lo que suena y el temporizador se vuelven óvalos compactos a la izquierda de los iconos; un clic abre los detalles", L"Comme dans macOS 27.3 : la lecture en cours et le minuteur deviennent des ovales compacts à gauche des icônes ; un clic ouvre les détails", L"Wie in macOS 27.3: Wiedergabe und Timer werden zu kompakten Ovalen links neben den Symbolen; ein Klick öffnet die Details", L"Come in macOS 27.3: ciò che è in riproduzione e il timer diventano ovali compatti a sinistra delle icone; un clic apre i dettagli", L"与 macOS 27.3 一样：正在播放的内容和计时器会变成图标左侧的紧凑椭圆；点击可打开详细信息", L"Как в macOS 27.3: то, что играет, и таймер становятся компактными овалами слева от значков; клик открывает подробности"},
     {L"Uma bolinha por área de trabalho: clique para ir a ela, gire a roda do mouse para passar de uma a outra; clique direito para criar ou fechar", L"One dot per desktop: click to go to it, turn the mouse wheel to move between them; right-click to create or close one", L"Un punto por escritorio: haz clic para ir a él, gira la rueda del ratón para pasar de uno a otro; clic derecho para crear o cerrar", L"Un point par bureau : cliquez pour y aller, tournez la molette pour passer de l’un à l’autre ; clic droit pour en créer ou en fermer un", L"Ein Punkt pro Desktop: klicken, um hinzuwechseln, Mausrad drehen, um zu wechseln; Rechtsklick zum Erstellen oder Schließen", L"Un pallino per desktop: fai clic per andarci, gira la rotellina per passare dall’uno all’altro; clic destro per crearne o chiuderne uno", L"每个桌面一个圆点：点击可切换到该桌面，滚动鼠标滚轮可在桌面间切换；右键点击可新建或关闭桌面", L"По точке на рабочий стол: нажмите, чтобы перейти к нему, крутите колесико мыши, чтобы переключаться; правый клик — создать или закрыть"},
-    {L"Menu Controles no app que está tocando música ou vídeo: reproduzir, próxima, o volume só do app, aleatório e repetir.", L"A Controls menu in the app that's playing music or video: play, next, the app's own volume, shuffle and repeat.", L"Menú Controles en la app que reproduce música o vídeo: reproducir, siguiente, el volumen solo de la app, aleatorio y repetir.", L"Menu Commandes dans l’app qui lit de la musique ou une vidéo : lecture, suivant, le volume de l’app seule, aléatoire et répétition.", L"Menü „Steuerung“ in der App, die Musik oder Video abspielt: Wiedergabe, Weiter, die Lautstärke nur dieser App, Zufall und Wiederholen.", L"Menu Controlli nell’app che riproduce musica o video: riproduci, successivo, il volume della sola app, casuale e ripeti.", L"正在播放音乐或视频的应用中有“控制”菜单：播放、下一首、仅该应用的音量、随机播放和重复。", L"Меню «Управление» в приложении, которое воспроизводит музыку или видео: воспроизведение, следующий трек, громкость самого приложения, перемешивание и повтор."},
-    {L"Atividades ao Vivo, como no macOS 27.3: o que está tocando e o timer em ovais compactos (ligue em Ajustes > Itens da barra de menus).", L"Live Activities, as in macOS 27.3: what's playing and the timer in compact ovals (turn on in Settings > Menu Bar Items).", L"Actividades en Vivo, como en macOS 27.3: lo que suena y el temporizador en óvalos compactos (actívalas en Ajustes > Elementos de la barra de menús).", L"Activités en direct, comme dans macOS 27.3 : la lecture en cours et le minuteur dans des ovales compacts (à activer dans Réglages > Éléments de la barre des menus).", L"Live-Aktivitäten wie in macOS 27.3: Wiedergabe und Timer in kompakten Ovalen (einschalten unter Einstellungen > Menüleistenobjekte).", L"Attività Live, come in macOS 27.3: ciò che è in riproduzione e il timer in ovali compatti (attivale in Impostazioni > Elementi della barra dei menu).", L"实时活动（与 macOS 27.3 一样）：正在播放的内容和计时器显示为紧凑椭圆（在“设置 > 菜单栏项目”中开启）。", L"Интерактивные уведомления, как в macOS 27.3: то, что играет, и таймер в компактных овалах (включите в Настройки > Объекты строки меню)."},
-    {L"Áreas de trabalho: bolinhas na barra para trocar de área com um clique ou com a roda do mouse; podem ficar no centro, com os avisos saindo delas (ligue em Ajustes > Itens da barra de menus).", L"Desktops: dots on the bar to switch desktops with a click or the mouse wheel; they can sit in the center, with the alerts flowing out of them (turn on in Settings > Menu Bar Items).", L"Escritorios: puntos en la barra para cambiar de escritorio con un clic o con la rueda del ratón; pueden ir en el centro, con los avisos saliendo de ellos (actívalos en Ajustes > Elementos de la barra de menús).", L"Bureaux : des points sur la barre pour changer de bureau d’un clic ou avec la molette ; ils peuvent se placer au centre, les alertes sortant d’eux (à activer dans Réglages > Éléments de la barre des menus).", L"Desktops: Punkte in der Leiste, um per Klick oder Mausrad den Desktop zu wechseln; sie können in der Mitte sitzen, und die Hinweise kommen aus ihnen (einschalten unter Einstellungen > Menüleistenobjekte).", L"Desktop: pallini sulla barra per cambiare desktop con un clic o con la rotellina; possono stare al centro, con gli avvisi che escono da lì (attivali in Impostazioni > Elementi della barra dei menu).", L"桌面：菜单栏上的圆点，点击或滚动鼠标滚轮即可切换桌面；也可居中，通知从这里展开（在“设置 > 菜单栏项目”中开启）。", L"Рабочие столы: точки в строке для переключения рабочих столов кликом или колесиком мыши; их можно поместить в центр, и оповещения будут выходить из них (включите в Настройки > Объекты строки меню)."},
-    {L"Bandeja em lista: cada app numa linha, com o nome; a seta abre o menu dele (Ajustes > Ícones da bandeja).", L"Tray as a list: one row per app, with its name; the arrow opens its menu (Settings > Tray Icons).", L"Bandeja en lista: cada app en una fila, con su nombre; la flecha abre su menú (Ajustes > Iconos de la bandeja).", L"Zone de notification en liste : une ligne par app, avec son nom ; la flèche ouvre son menu (Réglages > Icônes de la zone de notification).", L"Infobereich als Liste: eine Zeile pro App, mit Namen; der Pfeil öffnet ihr Menü (Einstellungen > Infobereichssymbole).", L"Area di notifica in elenco: una riga per app, con il nome; la freccia apre il suo menu (Impostazioni > Icone dell’area di notifica).", L"托盘列表：每个应用一行，显示名称；点击箭头打开其菜单（设置 > 托盘图标）。", L"Трей в виде списка: по строке на приложение, с названием; стрелка открывает его меню (Настройки > Значки трея)."},
+    {L"Monitor do sistema novo, feito por FarelX: CPU, RAM, GPU e velocidade da rede em itens separados na barra (ligue em Ajustes > Itens da barra de menus).", L"New System Monitor, made by FarelX: CPU, RAM, GPU and network speed as separate items on the bar (turn them on in Settings > Menu Bar Items).", L"Nuevo monitor del sistema, hecho por FarelX: CPU, RAM, GPU y velocidad de la red como elementos separados en la barra (actívalos en Ajustes > Elementos de la barra de menús).", L"Nouveau moniteur système, créé par FarelX : CPU, RAM, GPU et vitesse du réseau en éléments séparés dans la barre (à activer dans Réglages > Éléments de la barre des menus).", L"Neuer Systemmonitor von FarelX: CPU, RAM, GPU und Netzwerkgeschwindigkeit als eigene Elemente in der Leiste (einschalten unter Einstellungen > Menüleistenobjekte).", L"Nuovo monitor di sistema, creato da FarelX: CPU, RAM, GPU e velocità di rete come elementi separati nella barra (attivali in Impostazioni > Elementi della barra dei menu).", L"全新系统监视器，由 FarelX 制作：CPU、内存、GPU 和网速可作为独立项目显示在菜单栏上（在“设置 > 菜单栏项目”中开启）。", L"Новый системный монитор от FarelX: ЦП, ОЗУ, ГП и скорость сети отдельными элементами на панели (включите в «Настройки > Объекты строки меню»)."},
+    {L"Um clique em qualquer um abre um painel de vidro com o gráfico dos últimos 60 segundos, os detalhes do hardware e os apps que mais usam o PC.", L"Click any of them for a glass panel with a graph of the last 60 seconds, hardware details and the apps using your PC the most.", L"Haz clic en cualquiera para abrir un panel de vidrio con el gráfico de los últimos 60 segundos, los detalles del hardware y las apps que más usan el PC.", L"Un clic sur l'un d'eux ouvre un panneau de verre avec le graphique des 60 dernières secondes, les détails du matériel et les apps qui sollicitent le plus le PC.", L"Ein Klick darauf öffnet ein Glasfenster mit dem Verlauf der letzten 60 Sekunden, Hardwaredetails und den Apps, die den PC am stärksten auslasten.", L"Un clic su uno di essi apre un pannello di vetro con il grafico degli ultimi 60 secondi, i dettagli dell'hardware e le app che usano di più il PC.", L"点按任意一项即可打开玻璃面板，查看最近 60 秒的图表、硬件详情以及占用最多的应用。", L"Щелчок по любому из них открывает стеклянную панель с графиком за последние 60 секунд, сведениями об оборудовании и самыми ресурсоёмкими приложениями."},
+    {L"Três estilos para os números na barra, cores de alerta em carga alta e a escolha de atualizar a cada 1, 2 ou 5 segundos.", L"Three styles for the numbers on the bar, warning colors under high load, and a choice of updating every 1, 2 or 5 seconds.", L"Tres estilos para los números en la barra, colores de aviso con carga alta y la opción de actualizar cada 1, 2 o 5 segundos.", L"Trois styles pour les chiffres de la barre, des couleurs d'alerte en charge élevée et une actualisation toutes les 1, 2 ou 5 secondes.", L"Drei Stile für die Zahlen in der Leiste, Warnfarben bei hoher Last und die Wahl, alle 1, 2 oder 5 Sekunden zu aktualisieren.", L"Tre stili per i numeri nella barra, colori di avviso con carico elevato e la scelta di aggiornare ogni 1, 2 o 5 secondi.", L"菜单栏数字有三种样式，高负载时显示警示颜色，并可选择每 1、2 或 5 秒更新一次。", L"Три стиля для чисел на панели, предупреждающие цвета при высокой нагрузке и обновление каждые 1, 2 или 5 секунд."},
     {L"Visual Sequoia", L"Sequoia look", L"Aspecto Sequoia", L"Look Sequoia", L"Sequoia-Look", L"Aspetto Sequoia", L"Sequoia 外观", L"Вид Sequoia"},
     {L"Vidro fosco: desfoque forte, sem refração nas bordas e borda fina, como no macOS Sequoia", L"Frosted glass: strong blur, no edge refraction and a thin border, as in macOS Sequoia", L"Vidrio esmerilado: desenfoque fuerte, sin refracción en los bordes y borde fino, como en macOS Sequoia", L"Verre dépoli : flou fort, sans réfraction aux bords et bordure fine, comme dans macOS Sequoia", L"Milchglas: starke Unschärfe, keine Brechung an den Rändern und dünner Rand, wie in macOS Sequoia", L"Vetro smerigliato: sfocatura forte, nessuna rifrazione ai bordi e bordo sottile, come in macOS Sequoia", L"磨砂玻璃：强模糊、边缘无折射、细边框，如 macOS Sequoia", L"Матовое стекло: сильное размытие, без преломления по краям и с тонкой рамкой, как в macOS Sequoia"},
     {L"Aplicar", L"Apply", L"Aplicar", L"Appliquer", L"Anwenden", L"Applica", L"应用", L"Применить"},
     {L"Monitor do sistema", L"System Monitor", L"Monitor del sistema", L"Moniteur système", L"Systemmonitor", L"Monitor di sistema", L"系统监视器", L"Монитор системы"},
-    {L"Uso de CPU e de memória na barra; clique para os detalhes", L"CPU and memory use on the bar; click for details", L"Uso de CPU y memoria en la barra; haz clic para ver los detalles", L"Utilisation du processeur et de la mémoire dans la barre ; cliquez pour les détails", L"CPU- und Speichernutzung in der Leiste; klicken für Details", L"Uso di CPU e memoria sulla barra; fai clic per i dettagli", L"在菜单栏显示 CPU 和内存占用；点击查看详情", L"Загрузка ЦП и памяти в строке; нажмите для подробностей"},
-    {L"Processador", L"Processor", L"Procesador", L"Processeur", L"Prozessor", L"Processore", L"处理器", L"Процессор"},
     {L"Memória", L"Memory", L"Memoria", L"Mémoire", L"Arbeitsspeicher", L"Memoria", L"内存", L"Память"},
-    {L"%s% em uso", L"%s% in use", L"%s% en uso", L"%s% utilisé", L"%s% belegt", L"%s% in uso", L"已用 %s%", L"Используется %s%"},
     {L"Ligado há %s", L"Up for %s", L"Encendido hace %s", L"Allumé depuis %s", L"Läuft seit %s", L"Acceso da %s", L"已运行 %s", L"Работает %s"},
     {L"%s d %s h", L"%s d %s h", L"%s d %s h", L"%s j %s h", L"%s T %s Std.", L"%s g %s h", L"%s 天 %s 小时", L"%s д %s ч"},
     {L"%s h %s min", L"%s h %s min", L"%s h %s min", L"%s h %s min", L"%s Std. %s Min.", L"%s h %s min", L"%s 小时 %s 分钟", L"%s ч %s мин"},
@@ -31514,13 +33354,62 @@ const UiTr kUiTr[] = {
     {L"Disco do sistema (%s): %s livres de %s", L"System disk (%s): %s free of %s", L"Disco del sistema (%s): %s libres de %s", L"Disque système (%s) : %s libres sur %s", L"Systemlaufwerk (%s): %s von %s frei", L"Disco di sistema (%s): %s liberi su %s", L"系统盘 (%s)：可用 %s，共 %s", L"Системный диск (%s): свободно %s из %s"},
     {L"Usuário: %s", L"User: %s", L"Usuario: %s", L"Utilisateur : %s", L"Benutzer: %s", L"Utente: %s", L"用户：%s", L"Пользователь: %s"},
     {L"Mais informações…", L"More Info…", L"Más información…", L"Plus d’infos…", L"Weitere Infos…", L"Altre informazioni…", L"更多信息…", L"Подробнее…"},
-    {L"Sobre este PC: uma janela de vidro com o resumo do computador.", L"About This PC: a glass window with a summary of the computer.", L"Acerca de este equipo: una ventana de vidrio con el resumen del equipo.", L"À propos de ce PC : une fenêtre en verre avec le résumé de l’ordinateur.", L"Über diesen PC: ein Glasfenster mit einer Übersicht über den Computer.", L"Informazioni su questo PC: una finestra di vetro con il riepilogo del computer.", L"关于此电脑：一个玻璃窗口，显示电脑概况。", L"Об этом ПК: стеклянное окно со сводкой о компьютере."},
-    {L"Notificações com botões: clique na pílula para ver e usar os botões da notificação.", L"Notifications with buttons: click the pill to see and use the notification’s buttons.", L"Notificaciones con botones: haz clic en la píldora para ver y usar los botones de la notificación.", L"Notifications avec boutons : cliquez sur la pilule pour voir et utiliser les boutons de la notification.", L"Mitteilungen mit Tasten: Klicke auf die Pille, um die Tasten der Mitteilung zu sehen und zu nutzen.", L"Notifiche con pulsanti: fai clic sulla pillola per vedere e usare i pulsanti della notifica.", L"带按钮的通知：点击胶囊即可查看并使用通知的按钮。", L"Уведомления с кнопками: нажмите на пилюлю, чтобы увидеть и использовать кнопки уведомления."},
-    {L"Monitor do sistema (CPU e memória) na barra, e Win+N e Win+A podem abrir os painéis da barra.", L"System Monitor (CPU and memory) on the bar, and Win+N and Win+A can open the bar’s panels.", L"Monitor del sistema (CPU y memoria) en la barra, y Win+N y Win+A pueden abrir los paneles de la barra.", L"Moniteur système (processeur et mémoire) dans la barre, et Win+N et Win+A peuvent ouvrir les panneaux de la barre.", L"Systemmonitor (CPU und Speicher) in der Leiste, und Win+N und Win+A können die Bereiche der Leiste öffnen.", L"Monitor di sistema (CPU e memoria) sulla barra, e Win+N e Win+A possono aprire i pannelli della barra.", L"菜单栏上的系统监视器（CPU 和内存），Win+N 和 Win+A 也可打开菜单栏的面板。", L"Монитор системы (ЦП и память) в строке, а Win+N и Win+A могут открывать панели строки."},
-    {L"Vidro bem mais fosco quando você quiser e o Visual Sequoia em Personalizar tema; e o mod agora também em russo.", L"Much more frosted glass when you want it, and the Sequoia look in Customize theme; the mod now also speaks Russian.", L"Vidrio mucho más esmerilado cuando quieras y el aspecto Sequoia en Personalizar tema; y el mod ahora también en ruso.", L"Un verre bien plus dépoli si vous le souhaitez et le look Sequoia dans Personnaliser le thème ; le mod existe aussi en russe.", L"Auf Wunsch viel stärkeres Milchglas und der Sequoia-Look unter Design anpassen; der Mod spricht jetzt auch Russisch.", L"Vetro molto più smerigliato quando vuoi e l’aspetto Sequoia in Personalizza tema; e la mod ora anche in russo.", L"需要时可使用更磨砂的玻璃，并可在“自定义主题”中使用 Sequoia 外观；模组现已支持俄语。", L"Гораздо более матовое стекло по желанию и вид Sequoia в «Настроить тему»; мод теперь и на русском."},
     {L"Grade", L"Grid", L"Cuadrícula", L"Grille", L"Raster", L"Griglia", L"网格", L"Сетка"},
     {L"Automático", L"Automatic", L"Automático", L"Automatique", L"Automatisch", L"Automatico", L"自动", L"Автоматически"},
     {L"Nenhum som deste app agora", L"No sound from this app right now", L"Esta app no suena ahora", L"Aucun son de cette app pour le moment", L"Diese App gibt gerade keinen Ton aus", L"Nessun suono da questa app al momento", L"此应用当前没有声音", L"Это приложение сейчас не воспроизводит звук"},
+    {L"Uso da CPU", L"CPU Usage", L"Uso de CPU", L"Utilisation du CPU", L"CPU-Auslastung", L"Utilizzo CPU", L"CPU 使用率", L"Загрузка ЦП"},
+    {L"Porcentagem do processador; clique para o gráfico, frequência e principais apps", L"Processor load; click for live graph, frequency and top apps", L"Carga del procesador; haz clic para ver gráfico, frecuencia y apps principales", L"Charge du processeur ; cliquez pour le graphique, la fréquence et les apps principales", L"Prozessorlast; klicken für Diagramm, Taktfrequenz und Top-Apps", L"Carico del processore; fai clic per grafico, frequenza e app principali", L"处理器负载；点击查看实时图表、频率和主要应用", L"Нагрузка процессора; нажмите для графика, частоты и основных приложений"},
+    {L"Uso da RAM", L"RAM Usage", L"Uso de RAM", L"Utilisation de la RAM", L"RAM-Auslastung", L"Utilizzo RAM", L"内存使用率", L"Загрузка ОЗУ"},
+    {L"Memória física usada; clique para ver cache, memória disponível e apps", L"Physical memory used; click for cached, available memory and top apps", L"Memoria física usada; haz clic para ver caché, memoria disponible y apps", L"Mémoire physique utilisée ; cliquez pour voir le cache, la mémoire disponible et les apps", L"Verwendeter Arbeitsspeicher; klicken für Cache, verfügbaren Speicher und Top-Apps", L"Memoria fisica usata; fai clic per cache, memoria disponibile e app", L"已用物理内存；点击查看缓存、可用内存和应用", L"Использованная физическая память; нажмите для кэша, доступной памяти и приложений"},
+    {L"Uso da GPU", L"GPU Usage", L"Uso de GPU", L"Utilisation du GPU", L"GPU-Auslastung", L"Utilizzo GPU", L"GPU 使用率", L"Загрузка ГП"},
+    {L"Placa de vídeo ativa (3D, vídeo e computação); clique para VRAM e temperatura", L"Active graphics engine (3D, video and compute); click for VRAM and temperature", L"Placa gráfica activa (3D, vídeo y cómputo); haz clic para VRAM y temperatura", L"Carte graphique active (3D, vidéo et calcul) ; cliquez pour VRAM et température", L"Aktive Grafikkarte (3D, Video und Compute); klicken für VRAM und Temperatur", L"Scheda grafica attiva (3D, video e calcolo); fai clic per VRAM e temperatura", L"活动显卡引擎 (3D、视频和计算)；点击查看显存和温度", L"Активная видеокарта (3D, видео и вычисления); нажмите для VRAM и температуры"},
+    {L"Velocidade da rede (Down & Up)", L"Network Speed (Down & Up)", L"Velocidad de red (bajada y subida)", L"Débit réseau (réception et envoi)", L"Netzwerkgeschwindigkeit (Down & Up)", L"Velocità di rete (Down & Up)", L"网络速度 (下载与上传)", L"Скорость сети (приём и отдача)"},
+    {L"Velocidade da rede", L"Network Speed", L"Velocidad de red", L"Débit réseau", L"Netzwerkgeschwindigkeit", L"Velocità di rete", L"网络速度", L"Скорость сети"},
+    {L"Download e upload em tempo real; clique para o gráfico e o total da sessão", L"Real-time download and upload rates; click for live graph and session totals", L"Descarga y subida en tiempo real; haz clic para el gráfico y el total de la sesión", L"Débits de réception et d’envoi en temps réel ; cliquez pour le graphique et le total", L"Echtzeit-Download und -Upload; klicken für Diagramm und Sitzungssumme", L"Download e upload in tempo reale; fai clic per grafico e totale sessione", L"实时下载与上传速率；点击查看图表和会话总流量", L"Скорость загрузки и отдачи в реальном времени; нажмите для графика и трафика за сеанс"},
+    {L"Estilo do monitor na barra", L"Monitor style on bar", L"Estilo del monitor en la barra", L"Style du moniteur dans la barre", L"Monitor-Stil in der Leiste", L"Stile monitor nella barra", L"菜单栏监视器样式", L"Стиль монитора в строке"},
+    {L"Empilhado usa duas linhas compactas, como o Stats e o iStat Menus no macOS", L"Stacked draws two compact rows, like Stats and iStat Menus on macOS", L"Apilado usa dos líneas compactas, como Stats e iStat Menus en macOS", L"Empilé affiche deux lignes compactes, comme Stats et iStat Menus sur macOS", L"Gestapelt zeigt zwei kompakte Zeilen wie Stats und iStat Menus unter macOS", L"Impilato mostra due righe compatte, come Stats e iStat Menus su macOS", L"堆叠样式采用双行紧凑布局，类似 macOS 上的 Stats 和 iStat Menus", L"Двухстрочный компактный вид, как в Stats и iStat Menus на macOS"},
+    {L"Empilhado (macOS)", L"Stacked (macOS)", L"Apilado (macOS)", L"Empilé (macOS)", L"Gestapelt (macOS)", L"Impilato (macOS)", L"堆叠 (macOS)", L"В два ряда (macOS)"},
+    {L"Empilhado + barra", L"Stacked + Gauge Bar", L"Apilado + barra", L"Empilé + jauge", L"Gestapelt + Balken", L"Impilato + barra", L"堆叠 + 指示条", L"В два ряда + шкала"},
+    {L"Compacto em linha", L"Compact Inline", L"Compacto en línea", L"Compact en ligne", L"Kompakt einzeilig", L"Compatto in linea", L"单行紧凑", L"Компактно в строку"},
+    {L"Cores de alerta em carga alta", L"High-load warning colors", L"Colores de alerta en carga alta", L"Couleurs d’alerte en forte charge", L"Warnfarben bei hoher Auslastung", L"Colori di avviso a carico elevato", L"高负载预警颜色", L"Цвета предупреждения при высокой нагрузке"},
+    {L"Âmbar acima de 75% e vermelho suave acima de 90%", L"Amber above 75% and soft coral red above 90%", L"Ámbar por encima del 75 % y rojo suave por encima del 90 %", L"Ambre au-dessus de 75 % et rouge doux au-dessus de 90 %", L"Bernstein über 75 % und sanftes Rot über 90 %", L"Ambra oltre il 75% e rosso tenue oltre il 90%", L"超过 75% 显示琥珀色，超过 90% 显示柔和红色", L"Янтарный выше 75% и мягкий красный выше 90%"},
+    {L"Atualizar o monitor a cada", L"Refresh monitor every", L"Actualizar el monitor cada", L"Actualiser le moniteur toutes les", L"Monitor aktualisieren alle", L"Aggiorna monitor ogni", L"刷新间隔", L"Обновлять монитор каждые"},
+    {L"núcleos", L"cores", L"núcleos", L"cœurs", L"Kerne", L"core", L"核心", L"ядер"},
+    {L"threads", L"threads", L"hilos", L"threads", L"Threads", L"thread", L"线程", L"потоков"},
+    {L"Frequência", L"Frequency", L"Frecuencia", L"Fréquence", L"Frequenz", L"Frequenza", L"频率", L"Частота"},
+    {L"Núcleos / Threads", L"Cores / Threads", L"Núcleos / Hilos", L"Cœurs / Threads", L"Kerne / Threads", L"Core / Thread", L"核心 / 线程", L"Ядра / Потоки"},
+    {L"Temperatura", L"Temperature", L"Temperatura", L"Température", L"Temperatur", L"Temperatura", L"温度", L"Температура"},
+    {L"Pico (60 s)", L"Peak (60s)", L"Pico (60 s)", L"Pic (60 s)", L"Spitze (60 s)", L"Picco (60 s)", L"峰值 (60 秒)", L"Пик (60 с)"},
+    {L"Memória do sistema", L"System Memory", L"Memoria del sistema", L"Mémoire système", L"Systemspeicher", L"Memoria di sistema", L"系统内存", L"Системная память"},
+    {L"Em uso", L"In Use", L"En uso", L"Utilisée", L"In Verwendung", L"In uso", L"使用中", L"Используется"},
+    {L"Disponível", L"Available", L"Disponible", L"Disponible", L"Verfügbar", L"Disponibile", L"可用", L"Доступно"},
+    {L"Em cache", L"Cached", L"En caché", L"En cache", L"Im Cache", L"In cache", L"已缓存", L"Кэшировано"},
+    {L"Confirmada", L"Committed", L"Confirmada", L"Engagée", L"Zugesichert", L"Vincolata", L"已提交", L"Выделено"},
+    {L"Motor gráfico ativo", L"Active graphics engine", L"Motor gráfico activo", L"Moteur graphique actif", L"Aktive Grafik-Engine", L"Motore grafico attivo", L"活动图形引擎", L"Активный графический движок"},
+    {L"VRAM dedicada", L"Dedicated VRAM", L"VRAM dedicada", L"VRAM dédiée", L"Dedizierter VRAM", L"VRAM dedicata", L"专用显存", L"Выделенная VRAM"},
+    {L"Memória compartilhada", L"Shared Memory", L"Memoria compartida", L"Mémoire partagée", L"Gemeinsamer Speicher", L"Memoria condivisa", L"共享内存", L"Общая память"},
+    {L"Temp / Ventoinha", L"Temp / Fan", L"Temp / Ventilador", L"Temp / Ventilateur", L"Temp / Lüfter", L"Temp / Ventola", L"温度 / 风扇", L"Темп. / Вентилятор"},
+    {L"2ª GPU / Energia", L"2nd GPU / Power", L"2.ª GPU / Energía", L"2e GPU / Énergie", L"2. GPU / Leistung", L"2ª GPU / Energia", L"第二显卡 / 功耗", L"2-й ГП / Питание"},
+    {L"2ª GPU", L"2nd GPU", L"2.ª GPU", L"2e GPU", L"2. GPU", L"2ª GPU", L"第二显卡", L"2-й ГП"},
+    {L"Energia", L"Power", L"Energía", L"Énergie", L"Leistung", L"Energia", L"功耗", L"Питание"},
+    {L"Rede ativa", L"Active Network", L"Red activa", L"Réseau actif", L"Aktives Netzwerk", L"Rete attiva", L"活动网络", L"Активная сеть"},
+    {L"Download agora", L"Download Now", L"Descarga actual", L"Réception actuelle", L"Download aktuell", L"Download attuale", L"当前下载", L"Загрузка сейчас"},
+    {L"Upload agora", L"Upload Now", L"Subida actual", L"Envoi actuel", L"Upload aktuell", L"Upload attuale", L"当前上传", L"Отдача сейчас"},
+    {L"Total recebido", L"Session Received", L"Total recibido", L"Total reçu", L"Gesamt empfangen", L"Totale ricevuto", L"本次已接收", L"Получено за сеанс"},
+    {L"Total enviado", L"Session Sent", L"Total enviado", L"Total envoyé", L"Gesamt gesendet", L"Totale inviato", L"本次已发送", L"Отправлено за сеанс"},
+    {L"Escala: ", L"Scale: ", L"Escala: ", L"Échelle : ", L"Skala: ", L"Scala: ", L"刻度: ", L"Шкала: "},
+    {L"Estatísticas da sessão", L"Session Statistics", L"Estadísticas de la sesión", L"Statistiques de la session", L"Sitzungsstatistik", L"Statistiche sessione", L"会话统计", L"Статистика сеанса"},
+    {L"Pico de download", L"Peak Download", L"Pico de descarga", L"Pic de réception", L"Spitzen-Download", L"Picco download", L"下载峰值", L"Пик загрузки"},
+    {L"Pico de upload", L"Peak Upload", L"Pico de subida", L"Pic d’envoi", L"Spitzen-Upload", L"Picco upload", L"上传峰值", L"Пик отдачи"},
+    {L"Conexão", L"Connection", L"Conexión", L"Connexion", L"Verbindung", L"Connessione", L"连接方式", L"Подключение"},
+    {L"Cabo Ethernet", L"Ethernet Cable", L"Cable Ethernet", L"Câble Ethernet", L"Ethernet-Kabel", L"Cavo Ethernet", L"以太网有线", L"Кабель Ethernet"},
+    {L"Principais apps por memória", L"Top Apps by Memory", L"Apps principales por memoria", L"Apps principales par mémoire", L"Top-Apps nach Speicher", L"App principali per memoria", L"内存占用最高应用", L"Топ приложений по памяти"},
+    {L"Principais apps por CPU", L"Top Apps by CPU", L"Apps principales por CPU", L"Apps principales par CPU", L"Top-Apps nach CPU", L"App principali per CPU", L"CPU 占用最高应用", L"Топ приложений по ЦП"},
+    {L"Calculando uso dos aplicativos…", L"Measuring app usage…", L"Calculando uso de aplicaciones…", L"Calcul de l’utilisation des apps…", L"App-Auslastung wird gemessen…", L"Calcolo utilizzo app…", L"正在统计应用占用…", L"Измерение загрузки приложений…"},
+    {L"Abrir o Gerenciador de Tarefas", L"Open Task Manager", L"Abrir el Administrador de tareas", L"Ouvrir le Gestionnaire des tâches", L"Task-Manager öffnen", L"Apri Gestione attività", L"打开任务管理器", L"Открыть Диспетчер задач"},
+    {L"Monitor de Recursos", L"Resource Monitor", L"Monitor de recursos", L"Moniteur de ressources", L"Ressourcenmonitor", L"Monitoraggio risorse", L"资源监视器", L"Монитор ресурсов"},
+    {L"CPU + RAM (clássico)", L"CPU + RAM (classic)", L"CPU + RAM (clásico)", L"CPU + RAM (classique)", L"CPU + RAM (klassisch)", L"CPU + RAM (classico)", L"CPU + 内存 (经典单行)", L"ЦП + ОЗУ (классический)"},
+    {L"Uso de CPU e de memória num único item em linha; clique para os detalhes", L"Combined single-line CPU and memory item; click for details", L"Uso combinado de CPU y memoria en una línea; haz clic para los detalles", L"Élément combiné CPU et mémoire sur une ligne ; cliquez pour les détails", L"Kombinierte einzeilige CPU- und Speicheranzeige; klicken für Details", L"Elemento combinato CPU e memoria su una riga; fai clic per i dettagli", L"单行合并显示 CPU 和内存使用率；点击查看详情", L"Объединённый однострочный индикатор ЦП и памяти; нажмите для подробностей"},
 };
 const size_t kUiTrCount = ARRAYSIZE(kUiTr);
 
