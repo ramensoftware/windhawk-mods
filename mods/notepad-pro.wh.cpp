@@ -489,7 +489,6 @@ Note: Very large files may cause slight delays, slower rendering, or higher memo
 #include <climits>
 #include <cmath>
 #include <cstdint>
-#include <cstdarg>
 #include <cstdio>
 #include <cwchar>
 #include <functional>
@@ -1316,6 +1315,7 @@ constexpr COLORREF kEditorGuessDark = RGB(0x27, 0x27, 0x27);
 constexpr COLORREF kEditorGuessLight = RGB(0xF9, 0xF9, 0xF9);
 
 constexpr size_t kMkMaxChars = 2000000;
+constexpr size_t kHeavyMaxChars = 16000000;
 constexpr int kMkBarDip = 3;
 constexpr int kMkStripDip = 6;
 
@@ -1630,10 +1630,7 @@ struct EditorCtx {
     bool wrapOn = false;
     bool wrapKnown = false;
     ULONGLONG wrapCheckAt = 0;
-    int wrapW = -1;
-    int wrapCacheW = -1;
-    unsigned wrapCacheRev = ~0u;
-    LONG wrapStart = 0, wrapLen = 0;
+    LONG wrapLen = 0;
     LONG linesLen = -1;
     int linesW = -1;
     ULONGLONG linesAt = 0;
@@ -1911,11 +1908,6 @@ static bool RowStartsParagraph(HWND edit, LONG idx) {
     return idx > pidx + plen;
 }
 
-static bool RowStartsParagraphByGap(HWND edit, LONG v, LONG idx) {
-    (void)v;
-    return RowStartsParagraph(edit, idx);
-}
-
 static LONG CountBreaksRows(HWND edit, LONG from, LONG to) {
     LONG v = (LONG)SendMessageW(edit, EM_LINEFROMCHAR, from, 0);
     if (v < 0) v = 0;
@@ -1941,22 +1933,18 @@ static void BuildMmLines(EditorCtx* c);
 static int EditorTextWidth(EditorCtx* c);
 static int LeftInset(EditorCtx* c);
 
-// [keep] a zero size sample during a wrap relayout is transient; confirm it before the layout trusts it
-static LONG CountDocLines(const std::wstring& t, LONG* outStart = nullptr, LONG* outLen = nullptr,
+static LONG CountDocLines(const std::wstring& t, LONG* outLen = nullptr,
                           LONG* outRows = nullptr, bool* outSplit = nullptr) {
     const LONG kSplitChars = 1000;
     LONG n = 1;
     LONG rows = 0;
     bool split = false;
     LONG cur = 0;
-    LONG bestStart = 0, bestLen = 0;
+    LONG bestLen = 0;
     for (LONG i = 0; i < (LONG)t.size(); i++) {
         if (t[(size_t)i] == L'\r') {
             LONG ll = i - cur;
-            if (ll > bestLen) {
-                bestLen = ll;
-                bestStart = cur;
-            }
+            bestLen = std::max(bestLen, ll);
             rows += 1 + (ll >= kSplitChars ? ll / kSplitChars : 0);
             if (ll >= kSplitChars) split = true;
             n++;
@@ -1964,13 +1952,9 @@ static LONG CountDocLines(const std::wstring& t, LONG* outStart = nullptr, LONG*
         }
     }
     LONG ll = (LONG)t.size() - cur;
-    if (ll > bestLen) {
-        bestLen = ll;
-        bestStart = cur;
-    }
+    bestLen = std::max(bestLen, ll);
     rows += 1 + (ll >= kSplitChars ? ll / kSplitChars : 0);
     if (ll >= kSplitChars) split = true;
-    if (outStart) *outStart = bestStart;
     if (outLen) *outLen = bestLen;
     if (outRows) *outRows = rows;
     if (outSplit) *outSplit = split;
@@ -1999,12 +1983,6 @@ static bool WrapByScroll(EditorCtx* c, bool* out) {
 static bool DetectWrap(EditorCtx* c) {
     if (!c->docOk || c->docLines <= 0 || c->wrapLen <= 0) return c->wrapOn;
     if (c->docStale) return c->wrapOn;
-    int w = EditorTextWidth(c);
-    if (w < 40) {
-        RECT er;
-        GetClientRect(c->edit, &er);
-        w = er.right - er.left;
-    }
     bool now = c->wrapOn;
     bool done = false;
     LONG len = c->liveLen > 0 ? c->liveLen : (LONG)c->docText.size();
@@ -2030,14 +2008,22 @@ static bool DetectWrap(EditorCtx* c) {
         c->liveLines = 0;
         c->linesLen = -1;
     }
-    c->wrapW = w;
-    c->wrapCacheW = w;
-    c->wrapCacheRev = c->docRev;
     c->wrapKnown = true;
     c->wrapOn = now;
     return now;
 }
 
+static void RaiseRowEstimate(EditorCtx* c) {
+    if (c->liveLen <= 200000 || c->liveLines <= 0 || !c->wrapKnown || !c->wrapOn) return;
+    RECT cr;
+    GetClientRect(c->edit, &cr);
+    LONG need = (LONG)SendMessageW(c->edit, EM_GETFIRSTVISIBLELINE, 0, 0) +
+                cr.bottom / std::max(c->snapPitch, 8) + 5;
+    while (need > c->liveLines && (LONG)SendMessageW(c->edit, EM_LINEINDEX, need - 1, 0) < 0) need--;
+    c->liveLines = std::max(c->liveLines, need);
+}
+
+// [keep] a zero size sample during a wrap relayout is transient; confirm it before the layout trusts it
 static void SampleDoc(EditorCtx* c) {
     ULONGLONG now = GetTickCount64();
     if (c->sampleAt == now) return;
@@ -2116,6 +2102,7 @@ static void SampleDoc(EditorCtx* c) {
         if (lines > 0) c->liveLines = lines;
         if (haveDoc && c->wrapKnown && c->wrapOn && c->liveLines < c->docLines) c->liveLines = c->docLines;
         c->zeroRun = 0;
+        RaiseRowEstimate(c);
         return;
     }
     if (c->liveLen > 0 && ++c->zeroRun < 3) return;
@@ -8743,8 +8730,7 @@ static uint64_t DocHashText(const std::wstring& t) {
 }
 
 static void DiffBaseTick(EditorCtx* c, ULONGLONG now) {
-    if (!c->mkOn) return;
-    if (!c->mkHave) {
+    if (!c->mkOn || !c->mkHave) {
         if (c->dfHave) {
             c->dfHave = false;
             std::wstring().swap(c->dfBase);
@@ -8789,15 +8775,19 @@ static ULONGLONG ReprintQuietMs(LONG len) {
     return q > 1500 ? 1500 : q;
 }
 
+static void TokenizeDoc(EditorCtx* c) {
+    if (c->lang >= 0 && g_syntaxEnabled.load() && c->docText.size() <= kHeavyMaxChars)
+        Tokenize(Langs()[(size_t)c->lang], c->docText, c->cls);
+    else
+        c->cls.clear();
+}
+
 static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
     int se = g_syntaxEpoch.load();
     if (c->synEpochSeen != se) {
         c->synEpochSeen = se;
         if (c->docOk && c->lang >= 0) {
-            if (g_syntaxEnabled.load())
-                Tokenize(Langs()[(size_t)c->lang], c->docText, c->cls);
-            else
-                c->cls.clear();
+            TokenizeDoc(c);
             c->docRev++;
         }
         InvalidateRect(c->edit, nullptr, FALSE);
@@ -8850,12 +8840,8 @@ static void RefreshSyntax(EditorCtx* c, LONG len, ULONGLONG now) {
                 return;
             }
             c->docText.swap(fresh);
-            if (c->lang >= 0 && g_syntaxEnabled.load())
-                Tokenize(Langs()[(size_t)c->lang], c->docText, c->cls);
-            else
-                c->cls.clear();
-            c->docLines = CountDocLines(c->docText, &c->wrapStart, &c->wrapLen, &c->docRows, &c->rowsSplit);
-            c->wrapW = -1;
+            TokenizeDoc(c);
+            c->docLines = CountDocLines(c->docText, &c->wrapLen, &c->docRows, &c->rowsSplit);
             c->linesLen = -1;
             c->docOk = true;
             DetectWrap(c);
@@ -8888,12 +8874,8 @@ static bool ForceLineModel(EditorCtx* c) {
     std::wstring fresh;
     if (!ReadDocText(c, len, fresh, c->docLenient || c->docRetry >= 20)) return false;
     fresh.swap(c->docText);
-    if (c->lang >= 0 && g_syntaxEnabled.load())
-        Tokenize(Langs()[(size_t)c->lang], c->docText, c->cls);
-    else
-        c->cls.clear();
-    c->docLines = CountDocLines(c->docText, &c->wrapStart, &c->wrapLen, &c->docRows, &c->rowsSplit);
-    c->wrapW = -1;
+    TokenizeDoc(c);
+    c->docLines = CountDocLines(c->docText, &c->wrapLen, &c->docRows, &c->rowsSplit);
     c->linesLen = -1;
     c->docOk = true;
     c->docStale = false;
@@ -8909,6 +8891,7 @@ static bool ForceLineModel(EditorCtx* c) {
 static void BuildSnapshot(EditorCtx* c) {
     HWND edit = c->edit;
     c->synWinLen = TextLenFast(edit);
+    RaiseRowEstimate(c);
     LONG lineCount = c->liveLines;
     LONG first = (LONG)SendMessageW(edit, EM_GETFIRSTVISIBLELINE, 0, 0);
     RECT cr;
@@ -9002,15 +8985,14 @@ static void BuildSnapshot(EditorCtx* c) {
     c->winText.clear();
     c->winCls.clear();
     c->winStart = 0;
-    if ((c->docStale || c->docSynLen != c->synLen) && c->lang >= 0 && g_syntaxEnabled.load()) {
+    if ((c->docStale || c->docSynLen != c->synLen) && c->lang >= 0 && g_syntaxEnabled.load() &&
+        (size_t)c->synWinLen <= kHeavyMaxChars) {
         LONG firstIdx = c->snap.front().idx;
         LONG lastEnd = c->snap.back().end;
         LONG wStart = std::max<LONG>(0, firstIdx - 4096);
         if (lastEnd > wStart && lastEnd - wStart <= 200000) {
             LONG range = lastEnd - wStart;
-            LONG extra = 64;
-            if (extra < 8) extra = 8;
-            if (extra > range + 8) extra = range + 8;
+            constexpr LONG extra = 64;
             std::wstring w((size_t)range + (size_t)extra + 64, L'\0');
             TEXTRANGEW tr{};
             tr.chrg.cpMin = wStart;
@@ -9054,6 +9036,7 @@ static void GuideBuild(EditorCtx* c) {
     g.valid = false;
     g.hash = 0;
 
+    RaiseRowEstimate(c);
     LONG lineCount = c->liveLines;
     LONG textLen = TextLenFast(edit);
     if (lineCount <= 0 || textLen <= 0) return;
@@ -9367,7 +9350,8 @@ static void SyntaxTick(EditorCtx* c) {
 
     bool wasStale = c->docStale;
     int oldLang = c->lang;
-    c->mkOn = (g_markersEnabled.load() || g_diffEnabled.load()) && c->mkNameOk && !c->mkEmptyBase;
+    c->mkOn = (g_markersEnabled.load() || g_diffEnabled.load()) && c->mkNameOk && !c->mkEmptyBase &&
+              (size_t)len <= kHeavyMaxChars;
     RefreshSyntax(c, len, now);
     MarkerTick(c, now);
     DiffBaseTick(c, now);
@@ -9426,6 +9410,7 @@ struct MmGeo {
 
 static void ViewRows(EditorCtx* c, LONG& rows, LONG& first, LONG& last) {
     HWND edit = c->edit;
+    RaiseRowEstimate(c);
     rows = c->liveLines > 0 ? c->liveLines : 0;
     if (rows <= 0) {
         if (c->docLines > 0 && (!c->wrapOn || c->liveLen > 200000))
@@ -10168,8 +10153,7 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         int x;
         LONG line;
     };
-    GETTEXTLENGTHEX gtlLive = {GTL_NUMCHARS, 1200};
-    LONG liveLen = (LONG)SendMessageW(edit, EM_GETTEXTLENGTHEX, (WPARAM)&gtlLive, 0);
+    LONG liveLen = TextLenFast(edit);
     if (liveLen <= 0) liveLen = c->liveLen;
     LONG docLen = liveLen > 0 ? liveLen : ExpectedEditorLength(c);
     if (docLen <= 0 && lineCount <= 0) return;
@@ -10215,14 +10199,13 @@ static void DrawNumbers(EditorCtx* c, HDC dc, int w, const Palette& pal) {
         if (modelOk) {
             breaks = line;
         } else {
-            isStart = RowStartsParagraphByGap(edit, v, i);
+            isStart = RowStartsParagraph(edit, i);
             if (!firstRow && isStart) breaks++;
             line = breaks;
         }
         if (!isStart && !c->wrapOn && !c->rowsSplit) {
             c->wrapKnown = true;
             c->wrapOn = true;
-            c->wrapW = -1;
             c->liveLines = 0;
             c->linesLen = -1;
         }
@@ -15701,12 +15684,14 @@ static void XamlStatusTick(EditorCtx* c, ULONGLONG now) {
     }
     {
         const bool dirty = DocDirty(c);
+        bool deferred = false;
         if (!dirty) {
             const bool transition = c->wasDirty;
             const bool wasUndo = c->undoAt && now - c->undoAt < 1500;
             const LONG len = c->liveLen;
             const bool lenMatch = c->cleanKnown && len == c->cleanLen;
             const bool bigDefer = len > 200000 && (c->inMsg || now - c->synChangeTick < 300);
+            deferred = bigDefer;
             if (len > 200000 && !c->cleanKnown && !transition) {
                 c->cleanHash = 0;
                 c->cleanLen = len;
@@ -15730,7 +15715,7 @@ static void XamlStatusTick(EditorCtx* c, ULONGLONG now) {
                 }
             }
         }
-        c->wasDirty = dirty;
+        if (!deferred) c->wasDirty = dirty;
     }
     if (pro & kSbProSelection) {
         std::wstring t = SelText(c, selA, selB);
@@ -18569,8 +18554,6 @@ static LRESULT CALLBACK EditSubclassProc(HWND h, UINT msg, WPARAM wParam, LPARAM
         }
         case EM_SETTARGETDEVICE: {
             LRESULT r = DefSubclassProc(h, msg, wParam, lParam);
-            c->wrapW = -1;
-            c->wrapCacheRev = ~0u;
             c->liveLines = 0;
             c->linesLen = -1;
             c->sigValid = false;
@@ -18994,86 +18977,86 @@ static bool TryColorRun(void* self, D2D1_POINT_2F o, const DWRITE_GLYPH_RUN* run
         }
     }
     if (!fromWin || found < 0) {
-    fromWin = false;
-    if (found < 0 && k >= 0 && bestDy <= c->snapPitch * 1.5) {
-        static const int kOrder[5] = {0, -1, 1, -2, 2};
-        int matches = 0;
-        for (int oi = 0; oi < 5; oi++) {
-            int r = k + kOrder[oi];
-            if (r < 0 || r >= (int)rows.size()) continue;
-            double estCol = advPx > 0 ? (xPx - rows[(size_t)r].x) / advPx : 0.0;
-            LONG p = FindInRow(c, rows[(size_t)r], S, estCol);
-            if (p >= 0) {
-                matches++;
-                if (found < 0) {
+        fromWin = false;
+        if (found < 0 && k >= 0 && bestDy <= c->snapPitch * 1.5) {
+            static const int kOrder[5] = {0, -1, 1, -2, 2};
+            int matches = 0;
+            for (int oi = 0; oi < 5; oi++) {
+                int r = k + kOrder[oi];
+                if (r < 0 || r >= (int)rows.size()) continue;
+                double estCol = advPx > 0 ? (xPx - rows[(size_t)r].x) / advPx : 0.0;
+                LONG p = FindInRow(c, rows[(size_t)r], S, estCol);
+                if (p >= 0) {
+                    matches++;
+                    if (found < 0) {
+                        found = p;
+                        foundRow = r;
+                    }
+                    if (oi == 0) break;
+                }
+            }
+            trusted = (foundRow == k) || (matches == 1 && n >= 4);
+        }
+
+        if (found < 0) {
+            int matches = 0;
+            double bestD = 1e18;
+            LONG bestP = -1;
+            int bestRow = -1;
+            for (int r = 0; r < (int)rows.size(); r++) {
+                double estCol = advPx > 0 ? (xPx - rows[(size_t)r].x) / advPx : 0.0;
+                LONG p = FindInRow(c, rows[(size_t)r], S, estCol);
+                if (p >= 0) {
+                    matches++;
+                    double d = std::fabs(rows[(size_t)r].y - target);
+                    if (d < bestD) {
+                        bestD = d;
+                        bestP = p;
+                        bestRow = r;
+                    }
+                }
+            }
+            if (matches > 0 && (n >= 4 || matches == 1)) {
+                found = bestP;
+                foundRow = bestRow;
+            }
+            trusted = (matches == 1 && n >= 4);
+        }
+        if (found < 0 && k >= 0) {
+            static const int kOrderP[5] = {0, -1, 1, -2, 2};
+            LONG bestLen = 0;
+            double bestD = 1e18;
+            for (int oi = 0; oi < 5; oi++) {
+                int r = k + kOrderP[oi];
+                if (r < 0 || r >= (int)rows.size()) continue;
+                double estCol = advPx > 0 ? (xPx - rows[(size_t)r].x) / advPx : 0.0;
+                LONG len = 0;
+                LONG p = FindInRowPrefix(c, rows[(size_t)r], S, estCol, len);
+                if (p < 0 || len < 2) continue;
+                double d = std::fabs((double)(p - rows[(size_t)r].idx) - estCol);
+                if (d > (double)n + 64.0) continue;
+                if (len > bestLen || (len == bestLen && d < bestD)) {
+                    bestLen = len;
+                    bestD = d;
                     found = p;
                     foundRow = r;
-                }
-                if (oi == 0) break;
-            }
-        }
-        trusted = (foundRow == k) || (matches == 1 && n >= 4);
-    }
-
-    if (found < 0) {
-        int matches = 0;
-        double bestD = 1e18;
-        LONG bestP = -1;
-        int bestRow = -1;
-        for (int r = 0; r < (int)rows.size(); r++) {
-            double estCol = advPx > 0 ? (xPx - rows[(size_t)r].x) / advPx : 0.0;
-            LONG p = FindInRow(c, rows[(size_t)r], S, estCol);
-            if (p >= 0) {
-                matches++;
-                double d = std::fabs(rows[(size_t)r].y - target);
-                if (d < bestD) {
-                    bestD = d;
-                    bestP = p;
-                    bestRow = r;
+                    have = len;
+                    trusted = false;
                 }
             }
         }
-        if (matches > 0 && (n >= 4 || matches == 1)) {
-            found = bestP;
-            foundRow = bestRow;
-        }
-        trusted = (matches == 1 && n >= 4);
-    }
-    if (found < 0 && k >= 0) {
-        static const int kOrderP[5] = {0, -1, 1, -2, 2};
-        LONG bestLen = 0;
-        double bestD = 1e18;
-        for (int oi = 0; oi < 5; oi++) {
-            int r = k + kOrderP[oi];
-            if (r < 0 || r >= (int)rows.size()) continue;
-            double estCol = advPx > 0 ? (xPx - rows[(size_t)r].x) / advPx : 0.0;
-            LONG len = 0;
-            LONG p = FindInRowPrefix(c, rows[(size_t)r], S, estCol, len);
-            if (p < 0 || len < 2) continue;
-            double d = std::fabs((double)(p - rows[(size_t)r].idx) - estCol);
-            if (d > (double)n + 64.0) continue;
-            if (len > bestLen || (len == bestLen && d < bestD)) {
-                bestLen = len;
-                bestD = d;
-                found = p;
-                foundRow = r;
-                have = len;
+        if (found < 0 && k >= 0 && bestDy <= c->snapPitch * 1.5) {
+            LONG delta = c->synLen - c->docSynLen;
+            double estCol = advPx > 0 ? (xPx - rows[(size_t)k].x) / advPx : 0.0;
+            LONG p = rows[(size_t)k].idx + (LONG)std::lround(estCol);
+            LONG q = p - delta;
+            if (q >= 0 && (size_t)q < c->cls.size()) {
+                found = q;
+                foundRow = k;
+                have = std::min<LONG>(n, (LONG)c->cls.size() - q);
                 trusted = false;
             }
         }
-    }
-    if (found < 0 && k >= 0 && bestDy <= c->snapPitch * 1.5) {
-        LONG delta = c->synLen - c->docSynLen;
-        double estCol = advPx > 0 ? (xPx - rows[(size_t)k].x) / advPx : 0.0;
-        LONG p = rows[(size_t)k].idx + (LONG)std::lround(estCol);
-        LONG q = p - delta;
-        if (q >= 0 && (size_t)q < c->cls.size()) {
-            found = q;
-            foundRow = k;
-            have = std::min<LONG>(n, (LONG)c->cls.size() - q);
-            trusted = false;
-        }
-    }
     }
     if (found < 0) return false;
     if (trusted) c->baseOff = yPx - rows[(size_t)foundRow].y;
