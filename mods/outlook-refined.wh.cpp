@@ -106,8 +106,9 @@ Office app set to Just this app keeps its own skin. The switch and the shared sk
 for Office's choices file, which Outlook reads and writes but never creates; Outlook also notes
 there which skin it shows, and tells open Office windows to read the file again after a change.
 Turning this mod off while Outlook is open takes that note out again, so Office stops offering
-Office and Outlook; turned off or removed while Outlook is closed, the note stays until this mod
-runs again, and a pick in Office then changes Word, Excel and PowerPoint as usual. The file is
+Office and Outlook. Turned off while Outlook is closed, the note stays until this mod runs again;
+removed while Outlook is closed, it stays for good. Meanwhile Office keeps offering Office and
+Outlook, and a pick in Office still changes Word, Excel and PowerPoint as usual. The file is
 found next to this mod's own storage folder, where Windhawk keeps Skins for Office's. While Skins
 for Office is paused, a pick in Outlook becomes the shared skin but Office keeps its own colors
 until the pause ends.
