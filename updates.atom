@@ -2,12 +2,42 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-25T13:03:34.000Z</updated>
+    <updated>2026-12-25T14:00:28.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Crazy Time 0.7.1]]></title>
+        <id>https://windhawk.net/mods/crazy-time#2fe8ab492f32e7a10bb7032668442fd9a1c4ca69</id>
+        <link href="https://windhawk.net/mods/crazy-time"/>
+        <updated>2026-12-25T14:00:28.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Ask for confirmation before adding a schedule while another one is already active, since a new schedule never replaces an existing one. The confirmation shows the next active schedule and defaults to &quot;No&quot;.</li>
+<li>The &quot;Postpone 10 min&quot; button is now &quot;More time...&quot;, a menu with +10 min, +30 min, +1 hour and +2 hours, applied to the selected schedule.</li>
+<li>The schedule list keeps its scroll position on refresh and scrolls to a schedule that was just added or edited.</li>
+</ul>
+]]></content>
+        <author>
+            <name>caikx11</name>
+            <uri>https://github.com/caikx11</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Language Cursor 1.1.0]]></title>
+        <id>https://windhawk.net/mods/language-cursor#4f8dfeda89bf252369a41aec219bb8ec3f9f8f9d</id>
+        <link href="https://windhawk.net/mods/language-cursor"/>
+        <updated>2026-12-25T14:00:23.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a <strong>Hide the badge for this language</strong> option to each entry under <strong>Languages</strong>, for example to see the badge only when you're not using your main language. The Caps Lock and Num Lock marks are hidden with it, and a custom pointer still applies.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Sanekx Arcs</name>
+            <uri>https://github.com/SanekxArcs</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Voicemeeter Auto Output Select 2.0.0]]></title>
         <id>https://windhawk.net/mods/voicemeeter-auto-output-select#d6ca616577cea2d0200042aa27d86d5c46aa37aa</id>
@@ -750,45 +780,6 @@ back.</li>
         <author>
             <name>Haddy18</name>
             <uri>https://github.com/Haddy18</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Floating Taskbar 2.2.2]]></title>
-        <id>https://windhawk.net/mods/floating-taskbar#91c4955075753f2e2020f8d9928b10ffb0f38ed6</id>
-        <link href="https://windhawk.net/mods/floating-taskbar"/>
-        <updated>2026-12-24T14:03:36.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix app Jump List menus opening off-center instead of above the clicked taskbar icon.</li>
-<li>Keep right-click context menus on empty taskbar space anchored at the clicked position instead of moving with the cursor.</li>
-<li>Apply hover highlight corner radius and height to dynamically added and pinned system tray icons on the taskbar.</li>
-<li>Hide highlight boxes reliably on newly opened unpinned taskbar app buttons when &quot;Hide app button highlights&quot; is enabled.</li>
-<li>Improve minimize and restore animation target rect resolution by hooking <code>CTaskBand::_HandleGetMinRect</code> directly and falling back to <code>FrameworkElementAutomationPeer</code> for button matching.</li>
-</ul>
-]]></content>
-        <author>
-            <name>chaochenzhudian</name>
-            <uri>https://github.com/chaochenzhudian</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Notify Enhanced 1.2.0]]></title>
-        <id>https://windhawk.net/mods/notify-enhanced#346828f0fe4b27b31dd5f64bc60c689117574197</id>
-        <link href="https://windhawk.net/mods/notify-enhanced"/>
-        <updated>2026-12-24T14:03:31.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added <strong>Display monitor</strong> selector (<code>Primary</code>, <code>Cursor</code>, <code>Active window</code>, <code>Monitor 1–4</code>)</li>
-<li>Auto-expands card height for long / multi-line messages (<code>expandLongMessages</code>)</li>
-<li>Refined <strong>Liquid Glass</strong> optical refraction, chromatic edge dispersion, Fresnel highlights &amp; drag-reactive press glow</li>
-<li>Symmetric GPU-composited <strong>macOS drop</strong> enter and retract animations</li>
-<li>Upgraded 96px app icon resolution with <code>NotifyIconSettings</code> registry lookup for system-tray &amp; portable apps</li>
-<li>Four-layer native toast suppression (eliminates 1-frame flash &amp; ghost hover hit-testing)</li>
-<li>Added optional <strong>Allow screen recording &amp; screenshots</strong> toggle (off by default)</li>
-<li>Updated previews (expanded multi-line, compact single-line, compact full-screen) &amp; simplified README</li>
-</ul>
-]]></content>
-        <author>
-            <name>neel0012-r</name>
-            <uri>https://github.com/neel0012-r</uri>
         </author>
     </entry>
 </feed>

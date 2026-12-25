@@ -4688,7 +4688,7 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1793505702000,
+        "updated": 1798207228000,
         "users": 84
       },
       "metadata": {
@@ -4701,7 +4701,7 @@
         ],
         "license": "MIT",
         "name": "Crazy Time",
-        "version": "0.7.0"
+        "version": "0.7.1"
       }
     },
     "crystaldiskinfo-smart-auto-refresh": {
@@ -12277,7 +12277,7 @@
         "ratingUsers": 11,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795399267000,
+        "updated": 1798207223000,
         "users": 96
       },
       "metadata": {
@@ -12289,7 +12289,7 @@
           "windhawk.exe"
         ],
         "name": "Language Cursor",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "language-switcher-position": {
