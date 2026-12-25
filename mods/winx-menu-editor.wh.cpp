@@ -3,7 +3,7 @@
 // @name            Win+X Menu Editor
 // @name:zh-CN      Win+X 菜单编辑器
 // @description     Customize the native Windows 11 Win+X menu with a compact single-line order list, custom commands (including Windows Terminal PowerShell & Admin), and power submenu controls
-// @description:zh-CN 使用紧凑单行列表自定义 Windows 11 原版 Win+X 菜单：轻松上下排序、隐藏或重命名原生项，自由添加自定义程序与分隔线（开箱即用支持在 Windows 终端中打开 PowerShell 及管理员版）
+// @description:zh-CN 使用紧凑单行列表自定义 Windows 11 原版 Win+X 菜单：轻松拖拽排序、隐藏或重命名原生项，自由添加自定义程序与分隔线（开箱即用支持在 Windows 终端中打开 PowerShell 及管理员版）
 // @version         1.0.0
 // @author          unfly93
 // @github          https://github.com/unfly93
