@@ -183,6 +183,7 @@ Styler appearance.
 
 #include <winrt/Windows.Devices.Input.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Composition.h>
@@ -1223,7 +1224,7 @@ HRESULT WINAPI JumpPosition_Hook(void* self, void* group, int index,
 bool HookTaskbar() {
     HMODULE module = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) return false;
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &g_taskBandSiteVtable, nullptr, true},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"}, &GetTaskbarHost_Original, nullptr, true},
         {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, &g_frameHeight, nullptr, true},
@@ -1231,7 +1232,7 @@ bool HookTaskbar() {
         {{LR"(protected: long __cdecl CTaskListWnd::_ComputeJumpViewPosition(struct ITaskBtnGroup *,int,struct Windows::Foundation::Point &,enum Windows::UI::Xaml::HorizontalAlignment &,enum Windows::UI::Xaml::VerticalAlignment &)const )"},
          &JumpPosition_Original, JumpPosition_Hook, true},
     };
-    bool hooked = WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+    bool hooked = WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
     if (!JumpPosition_Original)
         Wh_Log(L"Wheel Dock: jump-list anchor symbol unavailable; using native anchor");
     if (!g_taskBandSiteVtable || !GetTaskbarHost_Original || !g_frameHeight || !Decref_Original)
@@ -1240,7 +1241,8 @@ bool HookTaskbar() {
 }
 
 bool HookView(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    // Taskbar.View.dll, ExplorerExtensions.dll
+    WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::ArrangeOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
          &Arrange_Original, Arrange_Hook},
         {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::get_IsRunning(bool *))"},
@@ -1248,7 +1250,7 @@ bool HookView(HMODULE module) {
         {{LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"},
          &UpdateVisualStates_Original, UpdateVisualStates_Hook},
     };
-    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+    return WindhawkUtils::HookSymbols(module, taskbarViewHooks, ARRAYSIZE(taskbarViewHooks));
 }
 
 HMODULE ViewModule() {
