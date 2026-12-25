@@ -324,7 +324,6 @@ on). Failed rotations back off automatically (1, 5, then 15 minutes).
 */
 // ==/WindhawkModSettings==
 
-#include <windhawk_tool_mod.h>
 #include <windhawk_utils.h>
 
 #include <objbase.h>
@@ -3026,4 +3025,162 @@ void WhTool_ModUninit() {
     }
     RestoreOriginalWallpaper();
     Wh_Log(L"Smart Wallpaper Changer stopped.");
+}
+
+// ============================================================================
+// Self-contained Windhawk tool mod launcher (compatible with Windhawk builds
+// that do not yet ship <windhawk_tool_mod.h>).
+// Reference:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+// ============================================================================
+
+namespace {
+
+bool g_isToolModLauncher = false;
+HANDLE g_toolModMutex = nullptr;
+
+void WINAPI ToolModEntryPointHook() {
+    ExitThread(0);
+}
+
+bool HasCommandLineSwitch(LPWSTR* argv, int argc, PCWSTR flag) {
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], flag) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SpawnToolModProcess() {
+    WCHAR exePath[MAX_PATH]{};
+    DWORD pathLen = GetModuleFileNameW(nullptr, exePath, ARRAYSIZE(exePath));
+    if (pathLen == 0 || pathLen >= ARRAYSIZE(exePath)) {
+        Wh_Log(L"GetModuleFileNameW failed.");
+        return false;
+    }
+
+    std::wstring cmdLine = L"\"";
+    cmdLine += exePath;
+    cmdLine += L"\" -tool-mod \"";
+    cmdLine += WH_MOD_ID;
+    cmdLine += L"\"";
+
+    HMODULE kernelMod = GetModuleHandleW(L"kernelbase.dll");
+    if (!kernelMod) {
+        kernelMod = GetModuleHandleW(L"kernel32.dll");
+    }
+    if (!kernelMod) {
+        return false;
+    }
+
+    using CreateProcessInternalWFn = BOOL(WINAPI*)(
+        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
+        BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION,
+        PHANDLE);
+    auto createProcInternal = reinterpret_cast<CreateProcessInternalWFn>(
+        GetProcAddress(kernelMod, "CreateProcessInternalW"));
+    if (!createProcInternal) {
+        Wh_Log(L"CreateProcessInternalW unavailable.");
+        return false;
+    }
+
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    PROCESS_INFORMATION pi{};
+    if (!createProcInternal(nullptr, exePath, cmdLine.data(), nullptr, nullptr,
+                            FALSE, NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si,
+                            &pi, nullptr)) {
+        Wh_Log(L"Failed to spawn dedicated tool mod process (err=%lu).",
+               GetLastError());
+        return false;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    return true;
+}
+
+}  // namespace
+
+BOOL Wh_ModInit() {
+    DWORD sessionId = 0;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed.");
+        return FALSE;
+    }
+
+    bool skipProcess = HasCommandLineSwitch(argv, argc, L"-service") ||
+                       HasCommandLineSwitch(argv, argc, L"-service-start") ||
+                       HasCommandLineSwitch(argv, argc, L"-service-stop");
+
+    bool anyToolProcess = false;
+    bool thisToolProcess = false;
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            anyToolProcess = true;
+            thisToolProcess = (wcscmp(argv[i + 1], WH_MOD_ID) == 0);
+            break;
+        }
+    }
+    LocalFree(argv);
+
+    if (skipProcess) {
+        return FALSE;
+    }
+
+    if (thisToolProcess) {
+        g_toolModMutex =
+            CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        auto* base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+        auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+        void* entryPoint = base + nt->OptionalHeader.AddressOfEntryPoint;
+        Wh_SetFunctionHook(
+            entryPoint, reinterpret_cast<void*>(ToolModEntryPointHook), nullptr);
+        return TRUE;
+    }
+
+    if (anyToolProcess) {
+        return FALSE;
+    }
+
+    g_isToolModLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (g_isToolModLauncher) {
+        SpawnToolModProcess();
+    }
+}
+
+void Wh_ModSettingsChanged() {
+    if (!g_isToolModLauncher) {
+        WhTool_ModSettingsChanged();
+    }
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModLauncher) {
+        return;
+    }
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
