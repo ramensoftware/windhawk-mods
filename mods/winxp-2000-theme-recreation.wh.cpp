@@ -2,7 +2,7 @@
 // @id              winxp-2000-theme-recreation
 // @name            Windows XP/2000 Theme Recreation
 // @description     Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.
-// @version         1.6.0
+// @version         1.6.1
 // @author          UrEgyptianAvgeek-YT
 // @github          https://github.com/UrEgyptianAvgeek-YT
 // @include         *
@@ -3661,12 +3661,14 @@ bool Paint::PaintClassicButton(HDC dc, int part, int state, const RECT& place) {
         // The width of the given place isn't used for the button: an app which was
         // opened with other settings can still have an old one. So this finds the
         // number of the button from the right, and from that its real place.
+        int barWidth = 0;
         int index = part == kMinButton ? 2
                     : part == kCloseButton || part == kSmallCloseButton ? 0
                                                                         : 1;
         BITMAP buffer{};
         if (GetObjectType(dc) == OBJ_MEMDC &&
             GetObjectW(GetCurrentObject(dc, OBJ_BITMAP), sizeof(buffer), &buffer)) {
+            barWidth = buffer.bmWidth;
             // The buffer is as wide as the window, and the frame has the same width
             // at the top and on the sides.
             int rest = buffer.bmWidth - (place.top - kMargin) - kMargin - place.right;
@@ -3683,13 +3685,31 @@ bool Paint::PaintClassicButton(HDC dc, int part, int state, const RECT& place) {
         rc.top = top + (height - buttonHeight) / 2;
         rc.bottom = rc.top + buttonHeight;
 
-        // In Classic the gradient ends where the buttons start, and the area behind
-        // them has its last color. uxtheme.dll always paints a whole title bar:
-        // background, close, maximize, minimize, help, text, icon. So each button
-        // can move the end of the gradient to its own left side.
-        Fill(dc, rc.left, top, rc.right + (index < 2 ? kMargin : 0), top + height,
-             active ? GetPalette().active.base : GetPalette().inactive.base);
-        ClassicGradient(dc, {top, top, rc.left, top + height}, active);
+        // Only the margin around this button belongs to it. Repainting the bar to
+        // its left re-ramped the gradient across the whole title bar, which wiped
+        // the title text, and the buttons already painted, whenever Windows asked
+        // for one button alone (a hover) or for the buttons in another order.
+        // The margin gets the colour the gradient has at that place instead.
+        const auto& colors =
+            active ? GetPalette().active : GetPalette().inactive;
+        const int barLeft = place.top - kMargin;
+        const int barRight = barWidth > barLeft + 1 ? barWidth - barLeft : 0;
+        auto behindAt = [&](int x) -> Color {
+            if (barRight > barLeft + 1) {
+                const float t = std::clamp(
+                    (x - barLeft) / static_cast<float>(barRight - barLeft - 1),
+                    0.0f, 1.0f);
+                return Mix(colors.top, colors.base, t);
+            }
+            return colors.base;
+        };
+        const int firstGap = std::max(0, static_cast<int>(rc.left) - kMargin);
+        for (int x = firstGap; x < rc.left; x++) {
+            Fill(dc, x, top, x + 1, top + height, behindAt(x));
+        }
+        for (int x = rc.right; x < rc.right + (index < 2 ? kMargin : 0); x++) {
+            Fill(dc, x, top, x + 1, top + height, behindAt(x));
+        }
     }
     constexpr PCSTR kClose[] = {"##....##", ".##..##.", "..####..", "...##...",
                                 "..####..", ".##..##.", "##....##"};
