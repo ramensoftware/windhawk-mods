@@ -99,6 +99,11 @@ Turn on **Receive app notifications** in logo → **Menu Bar Settings…** → *
 - Choose where the bar shows: all displays, the main one, or a specific display (listed by name); if that display is disconnected, the bar moves to the main one
 - **Disks** (optional): its menu lists every local and removable disk with a usage bar and opens it in Explorer
 - **System Monitor** (optional): modular **CPU**, **RAM**, **GPU** (multi-engine 3D, video and compute, VRAM, temperature, fan and dual-GPU support) and **Network Speed** (real-time download and upload) items in macOS *Stats / iStat Menus* two-row stacked, stacked + gauge bar or compact inline styles (plus the classic combined CPU + RAM item); clicking any monitor opens a **Liquid Glass popover** with 60-second live history charts, hardware details, uptime, top active apps and Task Manager. Made by [FarelX](https://github.com/FarelX)
+
+  ![The System Monitor items on the bar: network speed, CPU, RAM and GPU](https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-27-Finder-Bar/main/screenshots/ss1.png)
+
+  ![The System Monitor panel, with the CPU graph, details and top apps](https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-27-Finder-Bar/main/screenshots/ss3.png)
+
 - **Win+N and Win+A** (optional): open the bar's notifications and Control Center instead of Windows' own
 - **About This PC**: a glass window with the computer's name, Windows edition and version, processor, memory, graphics, system disk and user
 - Bar icons share one size: each icon is measured and scaled to the same height, and icons and text grow together with one size setting; the bar height is set on its own
@@ -274,6 +279,7 @@ The bar runs in its own Windhawk process (shown as Windhawk in Task Manager), so
 #include <iphlpapi.h>
 #include <dxgi.h>
 #include <pdh.h>
+#include <pdhmsg.h>
 #include <psapi.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
@@ -14874,8 +14880,14 @@ struct SmTopApp {
     ULONGLONG ramBytes = 0;
 };
 
-struct SmSnap {
-    int cpu = -1;
+// O que a barra desenha a cada quadro: só números, sem cópias de textos nem de gráficos.
+struct SmNums {
+    int cpu = -1, ram = -1, gpu = -1;
+    ULONGLONG ramUsed = 0, ramTotal = 0;
+    double netDown = 0, netUp = 0;
+};
+
+struct SmSnap : SmNums {
     int cpuMhz = -1;
     int cpuBaseMhz = -1;
     int cpuTempTenths = -1;
@@ -14883,11 +14895,9 @@ struct SmSnap {
     int threads = 0;
     std::wstring cpuName;
 
-    int ram = -1;
-    ULONGLONG ramUsed = 0, ramTotal = 0, ramAvail = 0;
+    ULONGLONG ramAvail = 0;
     ULONGLONG ramCached = 0, commitUsed = 0, commitLimit = 0;
 
-    int gpu = -1;
     std::wstring gpuName;
     long long vramUsed = -1, vramTotal = -1;
     long long sharedUsed = -1, sharedTotal = -1;
@@ -14897,7 +14907,6 @@ struct SmSnap {
     int gpu2 = -1;
     std::wstring gpu2Name;
 
-    double netDown = 0, netUp = 0;
     double peakDown = 0, peakUp = 0;
     ULONGLONG totalDown = 0, totalUp = 0;
     std::wstring netAdapter;
@@ -14920,6 +14929,13 @@ static std::atomic<int> g_smRate{0};
 static SmSnap SmGetSnap() {
     AcquireSRWLockShared(&g_smLock);
     SmSnap out = g_smSnap;
+    ReleaseSRWLockShared(&g_smLock);
+    return out;
+}
+
+static SmNums SmGetNums() {
+    AcquireSRWLockShared(&g_smLock);
+    SmNums out = g_smSnap;
     ReleaseSRWLockShared(&g_smLock);
     return out;
 }
@@ -14973,9 +14989,9 @@ struct SmPdhApi {
     }
 };
 
-// PDH_FMT_DOUBLE | PDH_FMT_NOCAP100: sem o segundo, "% Processor Performance" pararia
+// Sem PDH_FMT_NOCAP100, "% Processor Performance" pararia
 // em 100 e o turbo do processador nunca apareceria na frequência.
-static constexpr DWORD kSmPdhFmt = 0x00000200 | 0x00008000;
+static constexpr DWORD kSmPdhFmt = PDH_FMT_DOUBLE | PDH_FMT_NOCAP100;
 
 struct SmPdhQuery {
     SmPdhApi* api = nullptr;
@@ -15010,10 +15026,9 @@ struct SmPdhQuery {
     }
     std::vector<std::pair<std::wstring, double>> Values(size_t idx) {
         std::vector<std::pair<std::wstring, double>> out;
-        constexpr LONG kMore = (LONG)0x800007D2;
         DWORD sz = 0, cnt = 0;
         if (idx >= counters.size() || !counters[idx] ||
-            api->getArray(counters[idx], kSmPdhFmt, &sz, &cnt, nullptr) != kMore || !sz)
+            api->getArray(counters[idx], kSmPdhFmt, &sz, &cnt, nullptr) != (LONG)PDH_MORE_DATA || !sz)
             return out;
         std::vector<BYTE> buf(sz);
         if (api->getArray(counters[idx], kSmPdhFmt, &sz, &cnt, buf.data()) != ERROR_SUCCESS) return out;
@@ -15166,30 +15181,37 @@ static void SmCountCores(int* cores, int* threads) {
     if (*cores <= 0) *cores = std::max(1, *threads);
 }
 
-static bool SmReadNetBytes(ULONGLONG* rx, ULONGLONG* tx, std::wstring* activeDesc) {
+// Bytes que passaram desde a leitura anterior. A conta é por interface: uma que acabou de
+// conectar traz o contador acumulado dela, e na soma de todas isso viraria um pico falso.
+struct SmNetCount { ULONGLONG in = 0, out = 0; };
+using SmNetCounts = std::unordered_map<ULONGLONG, SmNetCount>;
+
+static bool SmReadNet(SmNetCounts& prev, ULONGLONG* dIn, ULONGLONG* dOut, std::wstring* activeDesc) {
     PMIB_IF_TABLE2 tbl = nullptr;
     if (GetIfTable2(&tbl) != NO_ERROR || !tbl) return false;
-    ULONGLONG hwIn = 0, hwOut = 0, fbIn = 0, fbOut = 0;
+    SmNetCounts cur;
+    SmNetCount hw, fb;  // placas de verdade; as outras só contam quando não há nenhuma
     bool anyHw = false;
     std::wstring hwName, fbName;
     for (ULONG i = 0; i < tbl->NumEntries; i++) {
         const MIB_IF_ROW2& r = tbl->Table[i];
         if (r.OperStatus != IfOperStatusUp || r.InterfaceAndOperStatusFlags.FilterInterface) continue;
         if (r.Type == IF_TYPE_SOFTWARE_LOOPBACK || r.Type == IF_TYPE_TUNNEL) continue;
-        if (r.InterfaceAndOperStatusFlags.HardwareInterface) {
-            anyHw = true;
-            hwIn += r.InOctets;
-            hwOut += r.OutOctets;
-            if (hwName.empty() && r.Description[0]) hwName = r.Description;
-        } else {
-            fbIn += r.InOctets;
-            fbOut += r.OutOctets;
-            if (fbName.empty() && r.Description[0]) fbName = r.Description;
-        }
+        bool isHw = r.InterfaceAndOperStatusFlags.HardwareInterface;
+        anyHw |= isHw;
+        std::wstring& name = isHw ? hwName : fbName;
+        if (name.empty() && r.Description[0]) name = r.Description;
+        cur[r.InterfaceLuid.Value] = {r.InOctets, r.OutOctets};
+        auto it = prev.find(r.InterfaceLuid.Value);
+        if (it == prev.end() || r.InOctets < it->second.in || r.OutOctets < it->second.out) continue;
+        SmNetCount& sum = isHw ? hw : fb;
+        sum.in += r.InOctets - it->second.in;
+        sum.out += r.OutOctets - it->second.out;
     }
     FreeMibTable(tbl);
-    *rx = anyHw ? hwIn : fbIn;
-    *tx = anyHw ? hwOut : fbOut;
+    prev.swap(cur);
+    *dIn = anyHw ? hw.in : fb.in;
+    *dOut = anyHw ? hw.out : fb.out;
     if (activeDesc) *activeDesc = anyHw ? hwName : fbName;
     return true;
 }
@@ -15217,10 +15239,8 @@ static DWORD WINAPI SmThreadProc(LPVOID) {
     ULONGLONG lastIdle = ftTicks(fIdle);
     ULONGLONG lastBusy = ftTicks(fKern) + ftTicks(fUser);
 
-    ULONGLONG lastNetIn = 0, lastNetOut = 0;
+    SmNetCounts netPrev;  // vazio: a primeira leitura só marca o ponto de partida
     ULONGLONG lastNetTick = GetTickCount64();
-    std::wstring netDesc;
-    bool haveNetBase = SmReadNetBytes(&lastNetIn, &lastNetOut, &netDesc);
 
     SmPdhApi pdh;
     SmPdhQuery cpuQ, gpuQ, thermQ, memQ;
@@ -15367,6 +15387,7 @@ static DWORD WINAPI SmThreadProc(LPVOID) {
             if (gpuStale && (!lastGpuEnum || nowTick - lastGpuEnum > 15000)) {
                 gpus = SmEnumGpus();
                 lastGpuEnum = nowTick;
+                gpuStale = false;
             }
             if (gpuQ.Open(pdh, {L"\\GPU Adapter Memory(*)\\Dedicated Usage",
                                 L"\\GPU Adapter Memory(*)\\Shared Usage",
@@ -15375,6 +15396,8 @@ static DWORD WINAPI SmThreadProc(LPVOID) {
                 auto dedVals = gpuQ.Values(0);
                 auto shdVals = gpuQ.Values(1);
                 auto engVals = gpuQ.Values(2);
+                for (auto* vals : {&dedVals, &shdVals, &engVals})
+                    for (auto& kv : *vals) kv.first = SmLower(std::move(kv.first));
 
                 struct GpuRead {
                     const SmGpuHw* hw = nullptr;
@@ -15382,21 +15405,21 @@ static DWORD WINAPI SmThreadProc(LPVOID) {
                     long long dedUsed = -1, shdUsed = -1;
                 };
                 std::vector<GpuRead> reads;
-                gpuStale = true;
+                bool matched = false;
                 for (const auto& hw : gpus) {
                     GpuRead gr{&hw, 0, -1, -1};
                     for (const auto& kv : dedVals) {
-                        if (SmLower(kv.first).find(hw.prefix) != std::wstring::npos)
+                        if (kv.first.find(hw.prefix) != std::wstring::npos)
                             gr.dedUsed = std::max(gr.dedUsed, (long long)kv.second);
                     }
                     for (const auto& kv : shdVals) {
-                        if (SmLower(kv.first).find(hw.prefix) != std::wstring::npos)
+                        if (kv.first.find(hw.prefix) != std::wstring::npos)
                             gr.shdUsed = std::max(gr.shdUsed, (long long)kv.second);
                     }
                     std::map<std::wstring, double> byEng;
                     for (const auto& kv : engVals) {
                         if (kv.second <= 0.0) continue;
-                        std::wstring low = SmLower(kv.first);
+                        const std::wstring& low = kv.first;
                         if (low.find(hw.prefix) == std::wstring::npos) continue;
                         size_t et = low.find(L"_engtype_");
                         std::wstring engKey = et != std::wstring::npos ? low.substr(et + 9) : L"all";
@@ -15405,11 +15428,14 @@ static DWORD WINAPI SmThreadProc(LPVOID) {
                     double maxEng = 0.0;
                     for (const auto& ek : byEng) maxEng = std::max(maxEng, ek.second);
                     gr.util = std::clamp((int)std::lround(maxEng), 0, 100);
-                    if (gr.dedUsed >= 0 || gr.shdUsed >= 0 || !byEng.empty()) gpuStale = false;
+                    if (gr.dedUsed >= 0 || gr.shdUsed >= 0 || !byEng.empty()) matched = true;
                     reads.push_back(gr);
                 }
 
-                if (!reads.empty() && !gpuStale) {
+                // Sem contador nenhum (máquina virtual, alguns acessos remotos) não adianta procurar.
+                gpuStale = !matched && !(dedVals.empty() && engVals.empty());
+
+                if (matched) {
                     int bestIdx = 0, dgpuIdx = -1;
                     for (int i = 0; i < (int)reads.size(); i++) {
                         if (reads[i].hw->discrete && dgpuIdx < 0) dgpuIdx = i;
@@ -15445,7 +15471,7 @@ static DWORD WINAPI SmThreadProc(LPVOID) {
                 } else if (!engVals.empty()) {
                     double maxEng = 0.0;
                     for (const auto& kv : engVals)
-                        if (SmLower(kv.first).find(L"_engtype_3d") != std::wstring::npos) maxEng += kv.second;
+                        if (kv.first.find(L"_engtype_3d") != std::wstring::npos) maxEng += kv.second;
                     snap.gpu = std::clamp((int)std::lround(maxEng), 0, 100);
                 }
             }
@@ -15453,13 +15479,12 @@ static DWORD WINAPI SmThreadProc(LPVOID) {
 
         // 4. Rede (Down & Up)
         if (wantNet) {
-            ULONGLONG rx = 0, tx = 0;
+            ULONGLONG dIn = 0, dOut = 0;
             ULONGLONG nowTick = GetTickCount64();
             std::wstring desc;
-            if (SmReadNetBytes(&rx, &tx, &desc)) {
+            if (SmReadNet(netPrev, &dIn, &dOut, &desc)) {
                 double dt = (nowTick > lastNetTick) ? (nowTick - lastNetTick) / 1000.0 : 0.0;
-                if (haveNetBase && dt >= 0.2 && rx >= lastNetIn && tx >= lastNetOut) {
-                    ULONGLONG dIn = rx - lastNetIn, dOut = tx - lastNetOut;
+                if (dt >= 0.2) {
                     snap.netDown = (double)dIn / dt;
                     snap.netUp = (double)dOut / dt;
                     // (depois de uma pausa longa é só a média dela: conta no total, não na velocidade)
@@ -15471,10 +15496,7 @@ static DWORD WINAPI SmThreadProc(LPVOID) {
                 } else {
                     snap.netDown = snap.netUp = 0;
                 }
-                lastNetIn = rx;
-                lastNetOut = tx;
                 lastNetTick = nowTick;
-                haveNetBase = true;
                 if (!desc.empty()) snap.netAdapter = desc;
             }
         }
@@ -15984,7 +16006,7 @@ static void SmRender() {
 
         tileText[0] = {T(L"Frequência"), bFreq};
         tileText[1] = {T(L"Núcleos / Threads"), bCores};
-        tileText[2] = {T(L"Temperatura"), bTemp};
+        tileText[2] = {T(L"Temperatura do sistema"), bTemp};
         tileText[3] = {T(L"Pico (60 s)"), bPeak};
     } else if (g_sm.tab == SM_RAM) {
         heroTitle = T(L"Memória do sistema");
@@ -16523,6 +16545,11 @@ static const BsRowDef kBsRows[] = {
     {BR_ITEM, BV_FOCUS, L"Foco (quando ativo)", 0xE708, 0x5E5CE6},
     {BR_ITEM, BV_SEARCH, L"Busca", 0xE721, 0x8E8E93},
     {BR_ITEM, BV_DISK, L"Discos", 0xEDA2, 0x8E8E93, L"Clique para ver os discos e quanto cada um está cheio"},
+    {BR_ITEM, BV_DESKS, L"Áreas de trabalho", 0xE7C4, 0x5E5CE6, L"Uma bolinha por área de trabalho: clique para ir a ela, gire a roda do mouse para passar de uma a outra; clique direito para criar ou fechar"},
+    {BR_SWITCH, BV_DESKSCENTER, L"Áreas de trabalho no centro", 0, 0, L"As bolinhas ficam fixas no meio da barra, e as pílulas de aviso do mod saem delas"},
+    {BR_CHOICE, BV_SEARCHTGT, L"A busca abre", 0, 0, L"Siri Plus: a janela padrão dele, no estilo Spotlight"},
+    {BR_ITEM, BV_ISLHIST, L"Notificações (sino)", 0xEA8F, 0xFF375F, L"O sino abre as notificações e os avisos guardados"},
+    {BR_ITEM, BV_PRIV, L"Privacidade (microfone e câmera)", 0xE720, 0xFF9F0A, L"Laranja e verde quando um app usa o microfone ou a câmera; clique para ver quem está usando e silenciar o microfone"},
     {BR_GROUP, BV_NONE, L"Monitor do sistema", 0, 0},
     {BR_ITEM, BV_CPU, L"Uso da CPU", 0xE950, 0x0A84FF, L"Porcentagem do processador; clique para o gráfico, frequência e principais apps"},
     {BR_ITEM, BV_RAM, L"Uso da RAM", 0xE964, 0xBF5AF2, L"Memória física usada; clique para ver cache, memória disponível e apps"},
@@ -16532,11 +16559,6 @@ static const BsRowDef kBsRows[] = {
     {BR_CHOICE, BV_SMSTYLE, L"Estilo do monitor na barra", 0, 0, L"Empilhado usa duas linhas compactas, como o Stats e o iStat Menus no macOS"},
     {BR_SWITCH, BV_SMCOLOR, L"Cores de alerta em carga alta", 0, 0, L"Âmbar acima de 75% e vermelho suave acima de 90%"},
     {BR_CHOICE, BV_SMRATE, L"Atualizar o monitor a cada", 0, 0},
-    {BR_ITEM, BV_DESKS, L"Áreas de trabalho", 0xE7C4, 0x5E5CE6, L"Uma bolinha por área de trabalho: clique para ir a ela, gire a roda do mouse para passar de uma a outra; clique direito para criar ou fechar"},
-    {BR_SWITCH, BV_DESKSCENTER, L"Áreas de trabalho no centro", 0, 0, L"As bolinhas ficam fixas no meio da barra, e as pílulas de aviso do mod saem delas"},
-    {BR_CHOICE, BV_SEARCHTGT, L"A busca abre", 0, 0, L"Siri Plus: a janela padrão dele, no estilo Spotlight"},
-    {BR_ITEM, BV_ISLHIST, L"Notificações (sino)", 0xEA8F, 0xFF375F, L"O sino abre as notificações e os avisos guardados"},
-    {BR_ITEM, BV_PRIV, L"Privacidade (microfone e câmera)", 0xE720, 0xFF9F0A, L"Laranja e verde quando um app usa o microfone ou a câmera; clique para ver quem está usando e silenciar o microfone"},
     {BR_HEADER, BV_NONE, L"Barra", 0xE771, 0x0A84FF, L"Idioma, temas, tamanho e comportamento da barra"},
     {BR_GROUP, BV_NONE, L"Idioma da barra", 0, 0},
     {BR_CHOICE, BV_LANG, L"Idioma", 0, 0, L"Automático segue o idioma do Windows"},
@@ -29151,7 +29173,7 @@ static std::wstring BarItemName(Bar* b, int idx) {
             return !sm.cpuName.empty() ? L"CPU: " + pct + L" · " + sm.cpuName : L"CPU: " + pct;
         }
         case K_RAM: {
-            SmSnap sm = SmGetSnap();
+            SmNums sm = SmGetNums();
             std::wstring pct = sm.ram >= 0 ? std::to_wstring(sm.ram) + L"%" : L"—";
             return sm.ramTotal ? L"RAM: " + pct + L" (" + SmFmtBytes(sm.ramUsed) + L" / " + SmFmtBytes(sm.ramTotal) + L")"
                                : L"RAM: " + pct;
@@ -29167,7 +29189,7 @@ static std::wstring BarItemName(Bar* b, int idx) {
             return !sm.gpuName.empty() ? L"GPU: " + pct + L" · " + sm.gpuName : L"GPU: " + pct;
         }
         case K_NETSPD: {
-            SmSnap sm = SmGetSnap();
+            SmNums sm = SmGetNums();
             return std::wstring(T(L"Rede")) + L": ↓ " + SmFmtRateBar(sm.netDown) + L" · ↑ " + SmFmtRateBar(sm.netUp);
         }
         case K_DISK:
@@ -29374,7 +29396,7 @@ static void Render(Bar* b) {
     b->items.clear();
 
     // ---- Lado direito (montado da direita para a esquerda) ----
-    SmSnap sm = SmGetSnap();
+    SmNums sm = SmGetNums();
     std::vector<RightSpec> right;
     right.push_back({K_CLOCK, g_status.clock, false, 1.0f, L""});  // o relógio fica sempre na ponta
     // Os outros na ordem escolhida (arrastando na barra), da direita para a esquerda.
@@ -33339,7 +33361,6 @@ const UiTr kUiTr[] = {
     {L"Vidro fosco: desfoque forte, sem refração nas bordas e borda fina, como no macOS Sequoia", L"Frosted glass: strong blur, no edge refraction and a thin border, as in macOS Sequoia", L"Vidrio esmerilado: desenfoque fuerte, sin refracción en los bordes y borde fino, como en macOS Sequoia", L"Verre dépoli : flou fort, sans réfraction aux bords et bordure fine, comme dans macOS Sequoia", L"Milchglas: starke Unschärfe, keine Brechung an den Rändern und dünner Rand, wie in macOS Sequoia", L"Vetro smerigliato: sfocatura forte, nessuna rifrazione ai bordi e bordo sottile, come in macOS Sequoia", L"磨砂玻璃：强模糊、边缘无折射、细边框，如 macOS Sequoia", L"Матовое стекло: сильное размытие, без преломления по краям и с тонкой рамкой, как в macOS Sequoia"},
     {L"Aplicar", L"Apply", L"Aplicar", L"Appliquer", L"Anwenden", L"Applica", L"应用", L"Применить"},
     {L"Monitor do sistema", L"System Monitor", L"Monitor del sistema", L"Moniteur système", L"Systemmonitor", L"Monitor di sistema", L"系统监视器", L"Монитор системы"},
-    {L"Memória", L"Memory", L"Memoria", L"Mémoire", L"Arbeitsspeicher", L"Memoria", L"内存", L"Память"},
     {L"Ligado há %s", L"Up for %s", L"Encendido hace %s", L"Allumé depuis %s", L"Läuft seit %s", L"Acceso da %s", L"已运行 %s", L"Работает %s"},
     {L"%s d %s h", L"%s d %s h", L"%s d %s h", L"%s j %s h", L"%s T %s Std.", L"%s g %s h", L"%s 天 %s 小时", L"%s д %s ч"},
     {L"%s h %s min", L"%s h %s min", L"%s h %s min", L"%s h %s min", L"%s Std. %s Min.", L"%s h %s min", L"%s 小时 %s 分钟", L"%s ч %s мин"},
@@ -33378,7 +33399,7 @@ const UiTr kUiTr[] = {
     {L"threads", L"threads", L"hilos", L"threads", L"Threads", L"thread", L"线程", L"потоков"},
     {L"Frequência", L"Frequency", L"Frecuencia", L"Fréquence", L"Frequenz", L"Frequenza", L"频率", L"Частота"},
     {L"Núcleos / Threads", L"Cores / Threads", L"Núcleos / Hilos", L"Cœurs / Threads", L"Kerne / Threads", L"Core / Thread", L"核心 / 线程", L"Ядра / Потоки"},
-    {L"Temperatura", L"Temperature", L"Temperatura", L"Température", L"Temperatur", L"Temperatura", L"温度", L"Температура"},
+    {L"Temperatura do sistema", L"System temperature", L"Temperatura del sistema", L"Température du système", L"Systemtemperatur", L"Temperatura sistema", L"系统温度", L"Температура системы"},
     {L"Pico (60 s)", L"Peak (60s)", L"Pico (60 s)", L"Pic (60 s)", L"Spitze (60 s)", L"Picco (60 s)", L"峰值 (60 秒)", L"Пик (60 с)"},
     {L"Memória do sistema", L"System Memory", L"Memoria del sistema", L"Mémoire système", L"Systemspeicher", L"Memoria di sistema", L"系统内存", L"Системная память"},
     {L"Em uso", L"In Use", L"En uso", L"Utilisée", L"In Verwendung", L"In uso", L"使用中", L"Используется"},
