@@ -29,7 +29,7 @@
 // @description:vi  Mở thư mục dưới dạng tab trong cửa sổ File Explorer Windows 11 hiện có và chuyển sang tab đang mở thay vì tạo bản sao.
 // @description:zh-CN 在现有的 Windows 11 文件资源管理器窗口中以标签页打开文件夹，并聚焦已打开的标签页而不是重复创建。
 // @description:zh-TW 在現有的 Windows 11 檔案總管視窗中以分頁開啟資料夾，並聚焦已開啟的分頁而非重複建立。
-// @version         2.0.3
+// @version         2.0.4
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @license         MIT
@@ -79,7 +79,7 @@ double-click empty space to go up).
 Opens Windows 11 File Explorer folders as tabs inside an existing Explorer window and switches to already-open tabs instead of creating duplicates.
 
 ## Key Features
-* **No Home tab flash & no phantom windows:** Opens routed tabs directly at the target folder instead of flashing a Home tab first, prevents Windows 11's hidden pre-warmed spare Explorer frames from being forced visible when Explorer never called `ShowWindow`, keeps `Ctrl`-assisted merges in the same tab, re-reads the source window if you navigate quickly while it loads (e.g., Home → Quick Access), and avoids creating a duplicate tab when Home tab reuse is slow.
+* **No Home tab flash & no phantom windows:** Opens routed tabs directly at the target folder instead of flashing a Home tab first, quickly unstages Windows 11's hidden pre-warmed spare Explorer frames when Explorer never calls `ShowWindow` (so they neither pop up nor block the routing queue), keeps `Ctrl`-assisted merges in the same tab, re-reads the source window if you navigate quickly while it loads (e.g., Home → Quick Access), and avoids creating a duplicate tab when Home tab reuse is slow.
 * **Smart tab deduplication:** Matches open tabs by exact folder identity (never display-name guessing) and switches directly to the open tab. Optionally search across **all** open Explorer windows (`deduplicateAcrossWindows`).
 * **Native behavior preserved:** Runs in-process inside File Explorer—no mouse input swallowing or UI Automation clicking. Normal files, `.zip` archives, phones/cameras under **This PC**, multi-selection, `Alt`+double-click Properties, and middle-click keep their native Windows behavior.
 * **Reuse open Home tab:** Navigates a single empty **Home** tab directly instead of opening an extra tab.
@@ -411,34 +411,34 @@ Opens Windows 11 File Explorer folders as tabs inside an existing Explorer windo
   $name:vi: "Giữ Ctrl để bỏ qua chống trùng lặp"
   $name:zh-CN: "按住 Ctrl 跳过重复标签页检查"
   $name:zh-TW: "按住 Ctrl 略過重複分頁檢查"
-  $description: Holding Ctrl while double-clicking or middle-clicking forces opening a fresh tab copy even if already open.
-  $description:ar: "الضغط على Ctrl أثناء النقر المزدوج أو الأوسط يفتح نسخة تبويب جديدة حتى لو كانت مفتوحة."
-  $description:cs: "Podržením Ctrl při dvojkliku nebo středním kliku otevře novou kopii karty i když je již otevřená."
-  $description:da: "Holder du Ctrl nede ved dobbeltklik eller midterklik, åbnes en ny fane selvom mappen er åben."
+  $description: Holding Ctrl while double-clicking forces opening a fresh tab copy even if already open.
+  $description:ar: "الضغط على Ctrl أثناء النقر المزدوج يفتح نسخة تبويب جديدة حتى لو كانت مفتوحة."
+  $description:cs: "Podržením Ctrl při dvojkliku otevře novou kopii karty i když je již otevřená."
+  $description:da: "Holder du Ctrl nede ved dobbeltklik, åbnes en ny fane selvom mappen er åben."
   $description:de: "Mit gedrückter Strg-Taste wird trotz bereits offenem Tab eine neue Kopie geöffnet."
-  $description:el: "Κρατώντας Ctrl σε διπλό ή μεσαίο κλικ ανοίγει νέα καρτέλα ακόμα κι αν υπάρχει ήδη."
-  $description:es: "Al mantener Ctrl durante doble clic o clic central se abre una nueva pestaña aunque ya esté abierta."
-  $description:fr: "Maintenir Ctrl lors d'un double-clic ou clic molette ouvre un nouvel onglet même s'il existe déjà."
-  $description:hi: "डबल-क्लिक या मध्य-क्लिक करते समय Ctrl दबाए रखने पर पहले से खुले होने के बावजूद नया टैब खुलता है।"
-  $description:hr: "Držanjem Ctrl pri dvokliku ili srednjem kliku otvara novu kopiju kartice čak i ako je već otvorena."
-  $description:hu: "Ctrl lenyomásával dupla vagy középső kattintáskor új lapnyitást kényszerít."
-  $description:id: "Menahan Ctrl saat klik ganda atau klik tengah membuka salinan tab baru meski sudah terbuka."
-  $description:it: "Tenendo premuto Ctrl durante doppio clic o clic centrale apre comunque una nuova scheda."
-  $description:ja: "ダブルクリックまたは中クリック時に Ctrl を押していると、既に開いていても新しいタブを開きます。"
-  $description:ko: "더블 클릭 또는 가운데 클릭 시 Ctrl을 누르고 있으면 이미 열려 있어도 새 탭으로 엽니다."
+  $description:el: "Κρατώντας Ctrl σε διπλό κλικ ανοίγει νέα καρτέλα ακόμα κι αν υπάρχει ήδη."
+  $description:es: "Al mantener Ctrl durante doble clic se abre una nueva pestaña aunque ya esté abierta."
+  $description:fr: "Maintenir Ctrl lors d'un double-clic ouvre un nouvel onglet même s'il existe déjà."
+  $description:hi: "डबल-क्लिक करते समय Ctrl दबाए रखने पर पहले से खुले होने के बावजूद नया टैब खुलता है।"
+  $description:hr: "Držanjem Ctrl pri dvokliku otvara novu kopiju kartice čak i ako je već otvorena."
+  $description:hu: "Ctrl lenyomásával dupla kattintáskor új lapnyitást kényszerít."
+  $description:id: "Menahan Ctrl saat klik ganda membuka salinan tab baru meski sudah terbuka."
+  $description:it: "Tenendo premuto Ctrl durante il doppio clic apre comunque una nuova scheda."
+  $description:ja: "ダブルクリック時に Ctrl を押していると、既に開いていても新しいタブを開きます。"
+  $description:ko: "더블 클릭 시 Ctrl을 누르고 있으면 이미 열려 있어도 새 탭으로 엽니다."
   $description:nl: "Door Ctrl ingedrukt te houden wordt altijd een nieuw tabblad geopend, ook als het al open staat."
-  $description:pl: "Przytrzymanie Ctrl przy podwójnym lub środkowym kliku otwiera nową kartę mimo istniejącej."
-  $description:pt-BR: "Segurar Ctrl no clique duplo ou do meio força abrir uma nova aba mesmo se já estiver aberta."
-  $description:ro: "Menținerea Ctrl la dublu clic sau clic mijloc deschide o filă nouă chiar dacă există deja."
-  $description:ru: "Удерживание Ctrl при двойном или среднем клике открывает новую копию вкладки даже если она уже открыта."
-  $description:sv: "Att hålla Ctrl vid dubbelklick eller mittenklick tvingar fram en ny flik även om den redan är öppen."
-  $description:ta: "இரட்டை அல்லது நடுக் கிளிக் செய்யும்போது Ctrl அழுத்திப் பிடித்தால் புதிய தாவலாகத் திறக்கும்."
-  $description:th: "กด Ctrl ค้างขณะดับเบิลคลิกหรือคลิกกลางเพื่อเปิดแท็บใหม่แม้เปิดอยู่แล้ว"
-  $description:tr: "Çift veya orta tık sırasında Ctrl basılı tutulduğunda sekme zaten açık olsa bile yeni kopya sekme açar."
-  $description:uk: "Утримування Ctrl під час подвійного або середнього кліку відкриває нову копію вкладки."
-  $description:vi: "Giữ Ctrl khi nhấp đúp hoặc nhấp giữa sẽ mở bản sao tab mới dù đã mở."
-  $description:zh-CN: "双击或中键点击时按住 Ctrl，即使文件夹已打开也会强制打开新标签页。"
-  $description:zh-TW: "雙擊或中鍵點擊時按住 Ctrl，即使資料夾已開啟也會強制開啟新分頁。"
+  $description:pl: "Przytrzymanie Ctrl przy podwójnym kliku otwiera nową kartę mimo istniejącej."
+  $description:pt-BR: "Segurar Ctrl no clique duplo força abrir uma nova aba mesmo se já estiver aberta."
+  $description:ro: "Menținerea Ctrl la dublu clic deschide o filă nouă chiar dacă există deja."
+  $description:ru: "Удерживание Ctrl при двойном клике открывает новую копию вкладки даже если она уже открыта."
+  $description:sv: "Att hålla Ctrl vid dubbelklick tvingar fram en ny flik även om den redan är öppen."
+  $description:ta: "இரட்டை கிளிக் செய்யும்போது Ctrl அழுத்திப் பிடித்தால் புதிய தாவலாகத் திறக்கும்."
+  $description:th: "กด Ctrl ค้างขณะดับเบิลคลิกเพื่อเปิดแท็บใหม่แม้เปิดอยู่แล้ว"
+  $description:tr: "Çift tık sırasında Ctrl basılı tutulduğunda sekme zaten açık olsa bile yeni kopya sekme açar."
+  $description:uk: "Утримування Ctrl під час подвійного кліку відкриває нову копію вкладки."
+  $description:vi: "Giữ Ctrl khi nhấp đúp sẽ mở bản sao tab mới dù đã mở."
+  $description:zh-CN: "双击时按住 Ctrl，即使文件夹已打开也会强制打开新标签页。"
+  $description:zh-TW: "雙擊時按住 Ctrl，即使資料夾已開啟也會強制開啟新分頁。"
 - targetWindow: first
   $name: Target Explorer window
   $name:ar: "نافذة المستكشف المستهدفة"
@@ -1007,62 +1007,62 @@ Opens Windows 11 File Explorer folders as tabs inside an existing Explorer windo
   $description:zh-CN: "始终在新窗口而非标签页中打开的文件夹路径（每项一个）。"
   $description:zh-TW: "始終在新視窗而非分頁中開啟的資料夾路徑（每項一個）。"
 - excludeSubfolders: false
-  $name: Exclude subfolders of excluded paths
-  $name:ar: "استثناء المجلدات الفرعية للمسارات المستثناة"
-  $name:cs: "Vyloučit podsložky vyloučených cest"
-  $name:da: "Ekskluder undermapper til ekskluderede stier"
-  $name:de: "Unterordner ausgeschlossener Pfade ausschließen"
-  $name:el: "Εξαίρεση υποφακέλων των εξαιρούμενων διαδρομών"
-  $name:es: "Excluir subcarpetas de rutas excluidas"
-  $name:fr: "Exclure les sous-dossiers des chemins exclus"
-  $name:hi: "बहिष्कृत पथों के सबफ़ोल्डर बहिष्कृत करें"
-  $name:hr: "Izuzmi podmape izuzetih putanja"
-  $name:hu: "Kizárt útvonalak almappáinak kizárása"
-  $name:id: "Kecualikan subfolder dari jalur yang dikecualikan"
-  $name:it: "Escludi le sottocartelle dei percorsi esclusi"
-  $name:ja: "除外パスのサブフォルダーも除外"
-  $name:ko: "제외된 경로의 하위 폴더도 제외"
-  $name:nl: "Submappen van uitgesloten paden uitsluiten"
-  $name:pl: "Wyklucz podfoldery wykluczonych ścieżek"
-  $name:pt-BR: "Excluir subpastas dos caminhos excluídos"
-  $name:ro: "Exclude subfolderele căilor excluse"
-  $name:ru: "Исключать подпапки исключённых путей"
-  $name:sv: "Undanta undermappar till undantagna sökvägar"
-  $name:ta: "விலக்கப்பட்ட பாதைகளின் துணைக் கோப்புறைகளையும் விலக்கு"
-  $name:th: "ยกเว้นโฟลเดอร์ย่อยของเส้นทางที่ยกเว้น"
-  $name:tr: "Hariç tutulan yolların alt klasörlerini de hariç tut"
-  $name:uk: "Виключати підтеки виключених шляхів"
-  $name:vi: "Loại trừ các thư mục con của đường dẫn bị loại trừ"
-  $name:zh-CN: "排除已排除路径的子文件夹"
-  $name:zh-TW: "排除已排除路徑的子資料夾"
-  $description: Also open subfolders inside any excluded folder path in a new window.
-  $description:ar: "فتح المجلدات الفرعية داخل أي مسار مستثنى في نافذة جديدة أيضاً."
-  $description:cs: "Otevírat v novém okně také podsložky uvnitř vyloučených cest."
-  $description:da: "Åbn også undermapper i enhver ekskluderet mappesti i et nyt vindue."
-  $description:de: "Unterordner innerhalb eines ausgeschlossenen Pfads ebenfalls in einem neuen Fenster öffnen."
-  $description:el: "Άνοιγμα και των υποφακέλων μέσα σε κάθε εξαιρούμενη διαδρομή σε νέο παράθυρο."
-  $description:es: "Abrir también en una ventana nueva las subcarpetas dentro de cualquier ruta excluida."
-  $description:fr: "Ouvrir également dans une nouvelle fenêtre les sous-dossiers situés dans un chemin exclu."
-  $description:hi: "किसी भी बहिष्कृत फ़ोल्डर पथ के अंदर के सबफ़ोल्डरों को भी नई विंडो में खोलें।"
-  $description:hr: "Otvara i podmape unutar bilo koje izuzete putanje u novom prozoru."
-  $description:hu: "A kizárt útvonalakon belüli almappákat is új ablakban nyitja meg."
-  $description:id: "Buka juga subfolder di dalam jalur folder yang dikecualikan di jendela baru."
-  $description:it: "Apre in una nuova finestra anche le sottocartelle nei percorsi esclusi."
-  $description:ja: "除外されたフォルダー パス内のサブフォルダーも新しいウィンドウで開きます。"
-  $description:ko: "제외된 폴더 경로 내부의 하위 폴더도 새 창에서 엽니다."
-  $description:nl: "Open ook submappen binnen een uitgesloten mappad in een nieuw venster."
-  $description:pl: "Otwieraj w nowym oknie również podfoldery znajdujące się w wykluczonych ścieżkach."
-  $description:pt-BR: "Também abrir subpastas dentro de qualquer caminho excluído em uma nova janela."
-  $description:ro: "Deschide într-o fereastră nouă și subfolderele din orice cale exclusă."
-  $description:ru: "Открывать подпапки внутри любого исключённого пути также в новом окне."
-  $description:sv: "Öppna även undermappar i alla undantagna mappsökvägar i ett nytt fönster."
-  $description:ta: "விலக்கப்பட்ட கோப்புறைப் பாதையில் உள்ள துணைக் கோப்புறைகளையும் புதிய சாளரத்தில் திற."
-  $description:th: "เปิดโฟลเดอร์ย่อยภายในเส้นทางที่ยกเว้นในหน้าต่างใหม่ด้วย"
-  $description:tr: "Hariç tutulan herhangi bir klasör yolunun altındaki alt klasörleri de yeni pencerede açar."
-  $description:uk: "Відкривати підтеки всередині будь-якого виключеного шляху також у новому вікні."
-  $description:vi: "Cũng mở các thư mục con bên trong đường dẫn bị loại trừ trong cửa sổ mới."
-  $description:zh-CN: "将任意排除路径内的子文件夹也在新窗口中打开。"
-  $description:zh-TW: "將任意排除路徑內的子資料夾也在新視窗中開啟。"
+  $name: Match subfolders of filtered paths
+  $name:ar: "مطابقة المجلدات الفرعية للمسارات المفلترة"
+  $name:cs: "Použít filtr i na podsložky"
+  $name:da: "Match undermapper for filtrerede stier"
+  $name:de: "Unterordner gefilterter Pfade einbeziehen"
+  $name:el: "Εφαρμογή φίλτρου και στους υποφακέλους"
+  $name:es: "Incluir subcarpetas de rutas filtradas"
+  $name:fr: "Appliquer le filtre aux sous-dossiers"
+  $name:hi: "फ़िल्टर किए गए पथों के सबफ़ोल्डर मिलान करें"
+  $name:hr: "Primijeni filtar na podmape"
+  $name:hu: "Szűrt útvonalak almappáinak egyeztetése"
+  $name:id: "Cocokkan subfolder dari jalur yang difilter"
+  $name:it: "Applica il filtro alle sottocartelle"
+  $name:ja: "フィルター対象パスのサブフォルダーも一致させる"
+  $name:ko: "필터링된 경로의 하위 폴더도 포함"
+  $name:nl: "Submappen van gefilterde paden meenemen"
+  $name:pl: "Uwzględnij podfoldery filtrowanych ścieżek"
+  $name:pt-BR: "Incluir subpastas dos caminhos filtrados"
+  $name:ro: "Potrivește subfolderele căilor filtrate"
+  $name:ru: "Учитывать подпапки фильтруемых путей"
+  $name:sv: "Matcha undermappar till filtrerade sökvägar"
+  $name:ta: "வடிகட்டப்பட்ட பாதைகளின் துணைக் கோப்புறைகளையும் பொருத்து"
+  $name:th: "จับคู่โฟลเดอร์ย่อยของเส้นทางที่กรอง"
+  $name:tr: "Filtrelenen yolların alt klasörlerini de eşleştir"
+  $name:uk: "Враховувати підтеки фільтрованих шляхів"
+  $name:vi: "Áp dụng bộ lọc cho thư mục con"
+  $name:zh-CN: "匹配已筛选路径的子文件夹"
+  $name:zh-TW: "比對已篩選路徑的子資料夾"
+  $description: Also apply the path filter to subfolders inside any listed folder path (both exclude and include-only modes).
+  $description:ar: "تطبيق مرشح المسار أيضاً على المجلدات الفرعية داخل أي مسار مدرج (في وضعي الاستثناء والتضمين فقط)."
+  $description:cs: "Použít filtr cest také na podsložky uvnitř uvedených cest (pro režim vyloučení i zahrnutí)."
+  $description:da: "Anvend også stifilteret på undermapper i enhver angivet mappesti (både ekskluder- og inkluder-tilstand)."
+  $description:de: "Den Pfadfilter auch auf Unterordner innerhalb angegebener Pfade anwenden (im Ausschluss- und Einschlussmodus)."
+  $description:el: "Εφαρμογή του φίλτρου διαδρομών και στους υποφακέλους μέσα σε κάθε καταχωρισμένη διαδρομή (σε λειτουργία εξαίρεσης και συμπερίληψης)."
+  $description:es: "Aplicar también el filtro de rutas a las subcarpetas dentro de cualquier ruta indicada (en los modos de exclusión y solo inclusión)."
+  $description:fr: "Appliquer également le filtre de chemin aux sous-dossiers des chemins listés (en modes exclusion et inclusion uniquement)."
+  $description:hi: "किसी भी सूचीबद्ध फ़ोल्डर पथ के सबफ़ोल्डरों पर भी पथ फ़िल्टर लागू करें (बहिष्कृत और केवल-शामिल दोनों मोड में)।"
+  $description:hr: "Primijeni filtar putanja i na podmape unutar navedenih putanja (u oba načina: izuzimanje i samo uključivanje)."
+  $description:hu: "Az útvonalszűrőt a megadott mappák almappáira is alkalmazza (kizáró és csak befoglaló módban is)."
+  $description:id: "Terapkan juga filter jalur ke subfolder di dalam jalur yang tercantum (baik mode kecualikan maupun hanya sertakan)."
+  $description:it: "Applica il filtro dei percorsi anche alle sottocartelle nei percorsi elencati (in modalità esclusione e solo inclusione)."
+  $description:ja: "指定されたフォルダー パス内のサブフォルダーにもパス フィルターを適用します（除外モード・含めるモードの両方）。"
+  $description:ko: "지정된 폴더 경로 내부의 하위 폴더에도 경로 필터를 적용합니다(제외 및 포함 전용 모드 모두)."
+  $description:nl: "Pas het padfilter ook toe op submappen binnen opgegeven paden (in zowel uitsluit- als alleen-opnemen-modus)."
+  $description:pl: "Stosuj filtr ścieżek również do podfolderów wewnątrz podanych ścieżek (w trybie wykluczania i tylko uwzględniania)."
+  $description:pt-BR: "Aplicar também o filtro de caminhos às subpastas dentro de qualquer caminho listado (nos modos excluir e somente incluir)."
+  $description:ro: "Aplică filtrul de căi și subfolderelor din căile listate (atât în modul excludere, cât și doar includere)."
+  $description:ru: "Применять фильтр путей также к подпапкам внутри указанных путей (в режимах исключения и только включения)."
+  $description:sv: "Tillämpa även sökvägsfiltret på undermappar i angivna mappar (både undanta- och inkludera-läge)."
+  $description:ta: "பட்டியலிடப்பட்ட பாதைகளின் துணைக் கோப்புறைகளுக்கும் பாதை வடிகட்டியைப் பயன்படுத்து (விலக்கு மற்றும் சேர் ஆகிய இரு முறைகளிலும்)."
+  $description:th: "ใช้ตัวกรองเส้นทางกับโฟลเดอร์ย่อยภายในเส้นทางที่ระบุด้วย (ทั้งโหมดยกเว้นและโหมดรวมเท่านั้น)"
+  $description:tr: "Yol filtresini listedeki klasörlerin alt klasörlerine de uygular (hem hariç tutma hem yalnızca dahil etme modunda)."
+  $description:uk: "Застосовувати фільтр шляхів також до підтек усередині вказаних шляхів (у режимах виключення та лише включення)."
+  $description:vi: "Cũng áp dụng bộ lọc đường dẫn cho thư mục con trong các đường dẫn đã liệt kê (cả chế độ loại trừ và chỉ bao gồm)."
+  $description:zh-CN: "将路径筛选同时应用于所列文件夹路径内的子文件夹（排除和仅包含模式均适用）。"
+  $description:zh-TW: "將路徑篩選同時套用於所列資料夾路徑內的子資料夾（排除和僅包含模式皆適用）。"
 - activateNewTabs: true
   $name: Activate tabs opened from folder context menu
   $name:ar: "تنشيط التبويبات المفتوحة من قائمة سياق المجلد"
@@ -2878,6 +2878,14 @@ class WindowPresentationStore final {
         return HasToken(*entry);
     }
 
+    [[nodiscard]] bool HasDeferredShows(HWND window, ULONG_PTR token) const {
+        const auto entry = Find(window, token);
+        if (!entry)
+            return false;
+        std::lock_guard lock(mutex_);
+        return !entry->deferredShows.empty();
+    }
+
     [[nodiscard]] bool DeferShow(HWND window, int command) {
         const auto entry = Find(window);
         if (!entry || !SameWindow(*entry))
@@ -3819,7 +3827,7 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
     }
 
     const ULONGLONG deadline =
-        info->deadline ? info->deadline : GetTickCount64() + 15000;
+        info->deadline ? info->deadline : GetTickCount64() + 8000;
     auto waitWithinDeadline = [&](DWORD delay) {
         const ULONGLONG now = GetTickCount64();
         return now < deadline && g_presentations.Owns(source, token) &&
@@ -3829,14 +3837,19 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
 
     est::ShellTabCatalog catalog;
     std::optional<est::FolderLocation> destination;
-    const ULONGLONG sourceDeadline =
-        std::min(deadline, GetTickCount64() + 10000);
+    const ULONGLONG waitStart = GetTickCount64();
+    constexpr ULONGLONG kPrewarmedFrameGraceMs = 400;
     DWORD sourceDelay = 50;
-    while (!g_stop && GetTickCount64() < sourceDeadline &&
+    while (!g_stop && GetTickCount64() < deadline &&
            g_presentations.Owns(source, token)) {
         destination = catalog.ReadFrameDestination(source);
         if (destination)
             break;
+        if (GetTickCount64() - waitStart >= kPrewarmedFrameGraceMs &&
+            !g_presentations.HasDeferredShows(source, token)) {
+            abortReason = L"no_deferred_show";
+            return;
+        }
         if (!waitWithinDeadline(sourceDelay)) {
             abortReason = L"wait_source_cancelled";
             return;
