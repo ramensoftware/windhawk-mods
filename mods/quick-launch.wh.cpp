@@ -5,6 +5,7 @@
 // @version         1.1.0
 // @author          Jonathan Poulin
 // @github          https://github.com/jonathanp12
+// @donateUrl       https://ko-fi.com/jonathanp12
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lcomctl32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32
