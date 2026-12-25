@@ -450,7 +450,7 @@ constexpr size_t kMaxTitleLength = 20;  // characters of the Title setting
 constexpr int kDefaultTextSize = 12;  // of the taskbar button labels
 constexpr double kBarMargin = 4;
 constexpr double kGripperWidth = 12;
-constexpr double kGripperEndGap = 4;  // right gripper to taskbar buttons
+constexpr double kGripperEndGap = 4;  // end gripper to taskbar buttons
 constexpr double kChevronLength = 14;  // along the bar
 constexpr double kChevronInset = 5;    // above the arrows of the chevron
 constexpr double kChevronTextMargin = 2;  // around a custom chevron
@@ -2682,16 +2682,16 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
             std::min(gripperOptions.height, root.ActualHeight());
 
     bool grippers = gripperOptions.style != GripperStyle::None;
-    FrameworkElement leftGripper{nullptr};
-    FrameworkElement rightGripper{nullptr};
+    FrameworkElement beginGripper{nullptr};
+    FrameworkElement endGripper{nullptr};
     if (grippers) {
-        leftGripper = CreateGripper(dpi, gripperOptions, false);
+        beginGripper = CreateGripper(dpi, gripperOptions, false);
         // The one of the taskbar buttons, which follow the bar next to Start.
         if (!options.nextToTray) {
-            rightGripper = CreateGripper(dpi, gripperOptions, true);
-            rightGripper.Margin(vertical
-                                    ? Thickness{0, 0, 0, kGripperEndGap}
-                                    : Thickness{0, 0, kGripperEndGap, 0});
+            endGripper = CreateGripper(dpi, gripperOptions, true);
+            endGripper.Margin(vertical
+                                  ? Thickness{0, 0, 0, kGripperEndGap}
+                                  : Thickness{0, 0, kGripperEndGap, 0});
         }
     }
 
@@ -2774,12 +2774,12 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     }
 
     if (grippers)
-        bar.panel.Children().Append(leftGripper);
+        bar.panel.Children().Append(beginGripper);
     if (title)
         bar.panel.Children().Append(title);
     bar.panel.Children().Append(bar.buttons);
-    if (rightGripper)
-        bar.panel.Children().Append(rightGripper);
+    if (endGripper)
+        bar.panel.Children().Append(endGripper);
     root.Children().Append(bar.backdrop);
     root.Children().Append(bar.panel);
 
@@ -2806,7 +2806,7 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
         buttonsLength = (count + bar.perRow - 1) / bar.perRow * buttonSize;
     }
 
-    // The spacing follows the buttons, so that the right gripper, if any,
+    // The spacing follows the buttons, so that the end gripper, if any,
     // stays against the taskbar buttons. Negative, it takes the room of the
     // last buttons, and the chevron the end of that room: the buttons that no
     // longer fit whole before it are hidden, and the rest of the room stays
@@ -2899,17 +2899,17 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     if (title) {
         panelLength += std::ceil(MeasuredLength(title, vertical));
     }
-    if (leftGripper)
-        panelLength += LengthOf(leftGripper, vertical);
-    if (rightGripper) {
-        double length = LengthOf(rightGripper, vertical) + kGripperEndGap;
+    if (beginGripper)
+        panelLength += LengthOf(beginGripper, vertical);
+    if (endGripper) {
+        double length = LengthOf(endGripper, vertical) + kGripperEndGap;
         panelLength += length;
         // As in Windows 98 and XP, that gripper starts the band of the
         // taskbar buttons: the background color stops before it, as far from
         // its grip as the color starts from the grip of the first gripper,
         // which is centered in its room.
-        auto grip = rightGripper.as<Grid>().Children().GetAt(0);
-        double room = std::max(0.0, LengthOf(rightGripper, vertical) -
+        auto grip = endGripper.as<Grid>().Children().GetAt(0);
+        double room = std::max(0.0, LengthOf(endGripper, vertical) -
                                         MeasuredLength(grip, vertical));
         auto padding = bar.backdrop.Padding();
         (vertical ? padding.Bottom : padding.Right) += length - room / 2;
