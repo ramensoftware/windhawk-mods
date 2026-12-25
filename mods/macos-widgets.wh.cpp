@@ -9187,7 +9187,7 @@ static RECT WidgetWorkArea(HMONITOR* mon = nullptr) {
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &r, 0);
     return r;
 }
-// A screen's scale: the main one keeps the system's (as always); another one may have its own
+// A screen's scale
 static float MonitorScale(HMONITOR m) {
     // The screen's current scale, the main one's too: the system's is the one from sign-in, and the widgets' windows
     // take the current one (Windhawk's process is per-monitor aware)
@@ -10465,7 +10465,8 @@ static LRESULT WidgetProcInner(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (wd && IsDesktopWidget(wd) && !g_ui.liveGlass) WallpaperChanged();
             // The region of Windows changed: "auto" units may follow it (the first widget to hear it redraws them all)
             if (wd && msg == WM_SETTINGCHANGE && lp && !wcscmp((LPCWSTR)lp, L"intl") && WeatherFahrenheit() != g_ui.weatherF) {
-                g_ui.weatherF = !g_ui.weatherF;
+                LoadSettings();  // both copies: a later rebuild copies the shared settings into g_ui
+                g_ui = GetSettings();
                 RenderAll();
             }
             break;
