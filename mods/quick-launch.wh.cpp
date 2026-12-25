@@ -126,7 +126,7 @@ the button widths no longer looks like them.
   #40FFFFFF. Empty by default: the taskbar shows through.
 
   ![A background color, with the Modern grippers](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/13-modern.png)
-- **Font family**, **Font size**, **Color**, **Weight** and **Italic**, in
+- **Font family**, **Font size**, **Font color**, **Weight** and **Italic**, in
   **Title** and **Item names**, style each text. By default, the taskbar's
   font, size and text color, normal, not italic. To match a mod such as
   Taskbar Labels, give the names the same font and size.
@@ -235,8 +235,8 @@ author's mods repository.
     $name: Font size
     $description: >-
       In pixels. 0 for the taskbar's size (12).
-  - Color: ""
-    $name: Color
+  - FontColor: ""
+    $name: Font color
     $description: >-
       #RRGGBB or #AARRGGBB. Empty for the taskbar's text color, as in Windows
       98/XP: another color breaks that look.
@@ -286,8 +286,8 @@ author's mods repository.
     $name: Font size
     $description: >-
       In pixels. 0 for the taskbar's size (12).
-  - Color: ""
-    $name: Color
+  - FontColor: ""
+    $name: Font color
     $description: >-
       #RRGGBB or #AARRGGBB. Empty for the taskbar's text color, as in Windows
       98/XP: another color breaks that look.
@@ -747,8 +747,8 @@ static BarOptions LoadBarOptions() {
     if (int size = Wh_GetIntSetting(L"ItemNames.FontSize"); size > 0)
         options.textSize = size;
     options.background = LoadColorSetting(L"BackgroundColor");
-    options.titleColor = LoadColorSetting(L"Title.Color");
-    options.textColor = LoadColorSetting(L"ItemNames.Color");
+    options.titleColor = LoadColorSetting(L"Title.FontColor");
+    options.textColor = LoadColorSetting(L"ItemNames.FontColor");
     options.chevronBackground = LoadColorSetting(L"Chevron.BackgroundColor");
     options.chevronHover = LoadColorSetting(L"Chevron.HoverColor");
     options.chevronText = LoadStringSetting(L"Chevron.Custom");
