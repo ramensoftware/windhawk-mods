@@ -7,7 +7,7 @@
 // @github          https://github.com/Metanoid18
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -ldwmapi -lshcore -luser32 -lgdi32 -ladvapi32 -lole32 -luuid -lshell32
+// @compilerOptions -ldwmapi -luser32 -lgdi32 -ladvapi32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -103,11 +103,14 @@ multitasking views are skipped.
 #include <windhawk_tool_mod.h>
 #endif
 
+#include <windhawk_utils.h>
+
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -270,7 +273,7 @@ int BucketUp(int v) {
 }
 
 // ---------------------------------------------------------------------------
-// Settings parsing & colour helpers (migrates legacy liquid_glass -> satin)
+// Settings parsing & colour helpers
 // ---------------------------------------------------------------------------
 bool ParseHexColor(PCWSTR raw, RgbFloat* out) {
     if (!raw || !out) return false;
@@ -336,45 +339,31 @@ float ComputeBaseFade(float t, FadeBehavior behavior) {
 EchoConfig LoadConfigFromWindhawk() {
     EchoConfig cfg;
 
-    PCWSTR matStr = Wh_GetStringSetting(L"Appearance.materialPreset");
-    if (matStr) {
-        if (_wcsicmp(matStr, L"frosted") == 0 ||
-            _wcsicmp(matStr, L"frosted_glass") == 0) {
-            cfg.materialPreset = MaterialPreset::Frosted;
-        } else if (_wcsicmp(matStr, L"clear_contour") == 0 ||
-                   _wcsicmp(matStr, L"clear_glass") == 0) {
-            cfg.materialPreset = MaterialPreset::ClearContour;
-        } else if (_wcsicmp(matStr, L"liquid_glass") == 0) {
-            Wh_Log(L"Migrating removed preset 'liquid_glass' to default 'satin'");
-            cfg.materialPreset = MaterialPreset::Satin;
-        } else {
-            cfg.materialPreset = MaterialPreset::Satin;
-        }
-        Wh_FreeStringSetting(matStr);
+    auto matStr = WindhawkUtils::StringSetting::make(L"Appearance.materialPreset");
+    if (_wcsicmp(matStr, L"frosted") == 0) {
+        cfg.materialPreset = MaterialPreset::Frosted;
+    } else if (_wcsicmp(matStr, L"clear_contour") == 0) {
+        cfg.materialPreset = MaterialPreset::ClearContour;
+    } else {
+        cfg.materialPreset = MaterialPreset::Satin;
     }
 
-    PCWSTR styleStr = Wh_GetStringSetting(L"Appearance.renderStyle");
-    if (styleStr) {
-        if (_wcsicmp(styleStr, L"outline") == 0) {
-            cfg.renderStyle = RenderStyle::OutlineOnly;
-        } else if (_wcsicmp(styleStr, L"filled") == 0) {
-            cfg.renderStyle = RenderStyle::FilledOnly;
-        } else {
-            cfg.renderStyle = RenderStyle::Both;
-        }
-        Wh_FreeStringSetting(styleStr);
+    auto styleStr = WindhawkUtils::StringSetting::make(L"Appearance.renderStyle");
+    if (_wcsicmp(styleStr, L"outline") == 0) {
+        cfg.renderStyle = RenderStyle::OutlineOnly;
+    } else if (_wcsicmp(styleStr, L"filled") == 0) {
+        cfg.renderStyle = RenderStyle::FilledOnly;
+    } else {
+        cfg.renderStyle = RenderStyle::Both;
     }
 
-    PCWSTR colorModeStr = Wh_GetStringSetting(L"Appearance.colorMode");
-    if (colorModeStr) {
-        if (_wcsicmp(colorModeStr, L"accent") == 0) {
-            cfg.colorMode = ColorMode::Accent;
-        } else if (_wcsicmp(colorModeStr, L"custom") == 0) {
-            cfg.colorMode = ColorMode::Custom;
-        } else {
-            cfg.colorMode = ColorMode::Slate;
-        }
-        Wh_FreeStringSetting(colorModeStr);
+    auto colorModeStr = WindhawkUtils::StringSetting::make(L"Appearance.colorMode");
+    if (_wcsicmp(colorModeStr, L"accent") == 0) {
+        cfg.colorMode = ColorMode::Accent;
+    } else if (_wcsicmp(colorModeStr, L"custom") == 0) {
+        cfg.colorMode = ColorMode::Custom;
+    } else {
+        cfg.colorMode = ColorMode::Slate;
     }
 
     cfg.baseRgb = {kSlateBaseR, kSlateBaseG, kSlateBaseB};
@@ -386,15 +375,14 @@ EchoConfig LoadConfigFromWindhawk() {
             Wh_Log(L"Accent colour unavailable; falling back to Balanced Steel-Slate");
         }
     } else if (cfg.colorMode == ColorMode::Custom) {
-        PCWSTR hexStr = Wh_GetStringSetting(L"Appearance.customColor");
+        auto hexStr = WindhawkUtils::StringSetting::make(L"Appearance.customColor");
         RgbFloat custom{};
-        if (hexStr && ParseHexColor(hexStr, &custom)) {
+        if (ParseHexColor(hexStr, &custom)) {
             cfg.baseRgb = custom;
         } else {
             Wh_Log(L"Invalid custom hex colour '%s'; falling back to Balanced Steel-Slate",
-                   hexStr ? hexStr : L"");
+                   hexStr.get());
         }
-        if (hexStr) Wh_FreeStringSetting(hexStr);
     }
 
     const int intensityPct = std::clamp(Wh_GetIntSetting(L"Appearance.intensity"), 50, 150);
@@ -407,16 +395,13 @@ EchoConfig LoadConfigFromWindhawk() {
     cfg.maxEchoes = static_cast<size_t>(
         std::clamp(Wh_GetIntSetting(L"Motion.maxEchoes"), 1, 12));
 
-    PCWSTR fadeStr = Wh_GetStringSetting(L"Motion.fadeBehavior");
-    if (fadeStr) {
-        if (_wcsicmp(fadeStr, L"linear") == 0) {
-            cfg.fadeBehavior = FadeBehavior::Linear;
-        } else if (_wcsicmp(fadeStr, L"quick") == 0) {
-            cfg.fadeBehavior = FadeBehavior::Quick;
-        } else {
-            cfg.fadeBehavior = FadeBehavior::Smooth;
-        }
-        Wh_FreeStringSetting(fadeStr);
+    auto fadeStr = WindhawkUtils::StringSetting::make(L"Motion.fadeBehavior");
+    if (_wcsicmp(fadeStr, L"linear") == 0) {
+        cfg.fadeBehavior = FadeBehavior::Linear;
+    } else if (_wcsicmp(fadeStr, L"quick") == 0) {
+        cfg.fadeBehavior = FadeBehavior::Quick;
+    } else {
+        cfg.fadeBehavior = FadeBehavior::Smooth;
     }
 
     return cfg;
@@ -537,6 +522,9 @@ struct EchoState {
 
     SessionKind sessionKind = SessionKind::None;
     HWND targetHwnd = nullptr;
+    DWORD cachedTargetPid = 0;
+    bool cachedTargetElevated = false;
+    UINT lastTargetDpi = 96;
     RECT initialRect{};
     RECT lastSampledRect{};
     RECT lastStampRect{};
@@ -548,6 +536,7 @@ struct EchoState {
     EchoConfig config;
     std::vector<EchoStamp> stamps;
     OverlaySurface surface;
+    // Retained for lightweight per-session frame pacing diagnostics logged on session end.
     SessionMetrics metrics;
 };
 
@@ -558,9 +547,10 @@ HANDLE g_workerThread = nullptr;
 DWORD g_workerThreadId = 0;
 HANDLE g_readyEvent = nullptr;
 EchoState* g_threadState = nullptr;
-volatile LONG g_stopping = 0;
-volatile LONG g_pendingForceReset = 0;
-HINSTANCE g_moduleInstance = nullptr;
+std::atomic<bool> g_stopping{false};
+// Recovery guard in case posting WM_ECHO_MOVESIZE_END fails under queue saturation.
+std::atomic<bool> g_pendingForceReset{false};
+HMODULE g_moduleInstance = nullptr;
 
 EchoConfig ReadSharedConfig() {
     AcquireSRWLockShared(&g_configLock);
@@ -654,13 +644,46 @@ bool IsShellExcludedClass(HWND hwnd) {
     return false;
 }
 
-bool IsEligibleTargetWindow(HWND hwnd, HWND overlayHwnd) {
+bool IsProcessElevated(DWORD pid) {
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return true;
+
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(process, TOKEN_QUERY, &token)) {
+        CloseHandle(process);
+        return true;
+    }
+
+    TOKEN_ELEVATION elevation{};
+    DWORD returnLen = 0;
+    const BOOL ok = GetTokenInformation(token, TokenElevation, &elevation,
+                                        sizeof(elevation), &returnLen);
+    CloseHandle(token);
+    CloseHandle(process);
+    if (!ok || returnLen != sizeof(elevation)) return true;
+    return elevation.TokenIsElevated != 0;
+}
+
+bool IsEligibleTargetWindow(HWND hwnd, HWND overlayHwnd, EchoState* cache = nullptr) {
     if (!hwnd || hwnd == overlayHwnd || !IsWindow(hwnd)) return false;
     if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return false;
     if (GetAncestor(hwnd, GA_ROOT) != hwnd) return false;
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
     if (pid == 0 || pid == GetCurrentProcessId()) return false;
+
+    bool elevated = false;
+    if (cache && cache->cachedTargetPid == pid) {
+        elevated = cache->cachedTargetElevated;
+    } else {
+        elevated = IsProcessElevated(pid);
+        if (cache) {
+            cache->cachedTargetPid = pid;
+            cache->cachedTargetElevated = elevated;
+        }
+    }
+    if (elevated) return false;
+
     if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) return false;
     if (IsWindowCloaked(hwnd)) return false;
     if (IsShellExcludedClass(hwnd)) return false;
@@ -668,23 +691,10 @@ bool IsEligibleTargetWindow(HWND hwnd, HWND overlayHwnd) {
     return QueryWindowFrameRect(hwnd, &r);
 }
 
-UINT GetMonitorDpiForRect(const RECT& r) {
-    HMONITOR hMon = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST);
-    if (hMon) {
-        typedef HRESULT(WINAPI * GetDpiForMonitor_t)(HMONITOR, int, UINT*, UINT*);
-        static auto pGetDpiForMonitor = []() -> GetDpiForMonitor_t {
-            HMODULE shcore = GetModuleHandleW(L"shcore.dll");
-            if (!shcore) shcore = LoadLibraryW(L"shcore.dll");
-            if (!shcore) return nullptr;
-            return reinterpret_cast<GetDpiForMonitor_t>(
-                GetProcAddress(shcore, "GetDpiForMonitor"));
-        }();
-        if (pGetDpiForMonitor) {
-            UINT dx = 96, dy = 96;
-            if (SUCCEEDED(pGetDpiForMonitor(hMon, 0, &dx, &dy)) && dx > 0) {
-                return dx;
-            }
-        }
+UINT GetTargetWindowDpi(HWND hwnd) {
+    if (hwnd && IsWindow(hwnd)) {
+        const UINT dpi = GetDpiForWindow(hwnd);
+        if (dpi > 0) return dpi;
     }
     return 96;
 }
@@ -697,6 +707,46 @@ double RectDistancePx(const RECT& a, const RECT& b) {
 bool SameSize(const RECT& a, const RECT& b) {
     return std::abs((a.right - a.left) - (b.right - b.left)) <= 2 &&
            std::abs((a.bottom - a.top) - (b.bottom - b.top)) <= 2;
+}
+
+enum class GeometryAction {
+    Keep,
+    Move,
+    ResetBaselineToMove,
+    LatchResize,
+};
+
+GeometryAction ClassifyGeometryChange(const RECT& prev, const RECT& cur,
+                                      UINT prevDpi, UINT curDpi,
+                                      SessionKind currentKind) {
+    if (SameSize(prev, cur)) {
+        const bool posChanged = (cur.left != prev.left || cur.top != prev.top);
+        if (currentKind == SessionKind::Resize) return GeometryAction::Keep;
+        if (posChanged && currentKind == SessionKind::Unknown) {
+            return GeometryAction::Move;
+        }
+        return GeometryAction::Keep;
+    }
+
+    if (currentKind == SessionKind::Resize) {
+        return GeometryAction::Keep;
+    }
+
+    // A genuine edge or corner resize keeps at least one edge anchored on each axis.
+    // Maximized/snapped restores and cross-monitor DPI changes translate both edges on
+    // at least one axis or change the target's DPI.
+    const bool dpiChanged = (prevDpi != 0 && curDpi != 0 && prevDpi != curDpi);
+    const bool leftAnchored = std::abs(cur.left - prev.left) <= 2;
+    const bool rightAnchored = std::abs(cur.right - prev.right) <= 2;
+    const bool topAnchored = std::abs(cur.top - prev.top) <= 2;
+    const bool bottomAnchored = std::abs(cur.bottom - prev.bottom) <= 2;
+    const bool xAnchored = leftAnchored || rightAnchored;
+    const bool yAnchored = topAnchored || bottomAnchored;
+
+    if (dpiChanged || !xAnchored || !yAnchored) {
+        return GeometryAction::ResetBaselineToMove;
+    }
+    return GeometryAction::LatchResize;
 }
 
 bool VerifyOverlayBehindTarget(HWND target, HWND overlay) {
@@ -1027,6 +1077,9 @@ void HideAndClearSession(EchoState& state, bool releaseSurfaceNow) {
     state.hasLastStamp = false;
     state.sessionKind = SessionKind::None;
     state.targetHwnd = nullptr;
+    state.cachedTargetPid = 0;
+    state.cachedTargetElevated = false;
+    state.lastTargetDpi = 96;
     state.zOrderFailures = 0;
 
     if (state.overlayHwnd && state.overlayVisible) {
@@ -1069,40 +1122,57 @@ bool RenderStamps(EchoState& state, ULONGLONG now) {
         return true;
     }
 
-    RECT unionRect = state.stamps[0].rect;
-    for (size_t i = 1; i < state.stamps.size(); ++i) {
-        UnionRect(&unionRect, &unionRect, &state.stamps[i].rect);
-    }
-    const int pad = std::max(4, state.config.outlineThicknessPx + 3);
-    unionRect.left -= pad;
-    unionRect.top -= pad;
-    unionRect.right += pad;
-    unionRect.bottom += pad;
-
     RECT virtualScreen{};
     if (!GetVirtualScreenRect(&virtualScreen)) {
         HideAndClearSession(state, true);
         return false;
     }
 
+    const int pad = std::max(4, state.config.outlineThicknessPx + 3);
     RECT clampedBounds{};
-    if (!IntersectRect(&clampedBounds, &unionRect, &virtualScreen) ||
-        !IsRectNonEmpty(clampedBounds)) {
+    int width = 0;
+    int height = 0;
+    bool surfaceReady = false;
+    const UINT prevReallocs = state.surface.reallocCount;
+
+    // Gracefully degrade under the 16 MB surface cap by dropping the oldest stamps
+    // first while keeping the active drag session alive.
+    while (!state.stamps.empty()) {
+        RECT unionRect = state.stamps[0].rect;
+        for (size_t i = 1; i < state.stamps.size(); ++i) {
+            UnionRect(&unionRect, &unionRect, &state.stamps[i].rect);
+        }
+        unionRect.left -= pad;
+        unionRect.top -= pad;
+        unionRect.right += pad;
+        unionRect.bottom += pad;
+
+        if (!IntersectRect(&clampedBounds, &unionRect, &virtualScreen) ||
+            !IsRectNonEmpty(clampedBounds)) {
+            if (state.overlayHwnd && state.overlayVisible) {
+                ShowWindow(state.overlayHwnd, SW_HIDE);
+                state.overlayVisible = false;
+            }
+            return true;
+        }
+
+        width = clampedBounds.right - clampedBounds.left;
+        height = clampedBounds.bottom - clampedBounds.top;
+        if (state.surface.EnsureCapacity(width, height)) {
+            surfaceReady = true;
+            break;
+        }
+        state.stamps.erase(state.stamps.begin());
+    }
+
+    state.metrics.reallocs += (state.surface.reallocCount - prevReallocs);
+    if (!surfaceReady || state.stamps.empty()) {
         if (state.overlayHwnd && state.overlayVisible) {
             ShowWindow(state.overlayHwnd, SW_HIDE);
             state.overlayVisible = false;
         }
         return true;
     }
-
-    const int width = clampedBounds.right - clampedBounds.left;
-    const int height = clampedBounds.bottom - clampedBounds.top;
-    const UINT prevReallocs = state.surface.reallocCount;
-    if (!state.surface.EnsureCapacity(width, height)) {
-        HideAndClearSession(state, true);
-        return false;
-    }
-    state.metrics.reallocs += (state.surface.reallocCount - prevReallocs);
 
     const size_t rowBytes = static_cast<size_t>(width) * sizeof(uint32_t);
     for (int y = 0; y < height; ++y) {
@@ -1168,9 +1238,39 @@ bool RenderStamps(EchoState& state, ULONGLONG now) {
 // ---------------------------------------------------------------------------
 // Move/Resize state machine and WinEvent hook
 // ---------------------------------------------------------------------------
+void RefreshAccentColorIfActive(EchoState& state) {
+    EchoConfig cfg = ReadSharedConfig();
+    if (cfg.colorMode != ColorMode::Accent) return;
+
+    RgbFloat accent{kSlateBaseR, kSlateBaseG, kSlateBaseB};
+    if (!TryGetWindowsAccentColor(&accent)) {
+        Wh_Log(L"Accent colour unavailable during refresh; falling back to Balanced Steel-Slate");
+    }
+
+    AcquireSRWLockExclusive(&g_configLock);
+    if (g_sharedConfig.colorMode == ColorMode::Accent) {
+        g_sharedConfig.baseRgb = accent;
+    }
+    cfg = g_sharedConfig;
+    ReleaseSRWLockExclusive(&g_configLock);
+
+    state.config = cfg;
+    if (!state.stamps.empty()) {
+        const ULONGLONG now = GetTickCount64();
+        PruneExpiredStamps(state, now);
+        if (state.stamps.empty()) {
+            StopAnimTimerIfIdle(state);
+        } else {
+            RenderStamps(state, now);
+        }
+    }
+}
+
 void OnMoveSizeStart(EchoState& state, HWND hwnd) {
     if (state.sessionKind != SessionKind::None && state.targetHwnd == hwnd) return;
-    if (!IsEligibleTargetWindow(hwnd, state.overlayHwnd)) return;
+    state.cachedTargetPid = 0;
+    state.cachedTargetElevated = false;
+    if (!IsEligibleTargetWindow(hwnd, state.overlayHwnd, &state)) return;
 
     RECT frame{};
     if (!QueryWindowFrameRect(hwnd, &frame)) return;
@@ -1180,6 +1280,7 @@ void OnMoveSizeStart(EchoState& state, HWND hwnd) {
     state.stamps.clear();
     state.metrics.Reset();
     state.targetHwnd = hwnd;
+    state.lastTargetDpi = GetTargetWindowDpi(hwnd);
     state.sessionKind = SessionKind::Unknown;
     state.initialRect = frame;
     state.lastSampledRect = frame;
@@ -1203,12 +1304,12 @@ void OnAnimTimerTick(EchoState& state) {
     const LONGLONG frameStart = QpcNow();
     const ULONGLONG now = GetTickCount64();
 
-    if (InterlockedExchange(&g_pendingForceReset, 0) != 0) {
+    if (g_pendingForceReset.exchange(false, std::memory_order_acq_rel)) {
         state.sessionKind = SessionKind::None;
     }
 
     if (state.sessionKind != SessionKind::None) {
-        if (!IsEligibleTargetWindow(state.targetHwnd, state.overlayHwnd)) {
+        if (!IsEligibleTargetWindow(state.targetHwnd, state.overlayHwnd, &state)) {
             HideAndClearSession(state, false);
             return;
         }
@@ -1221,13 +1322,18 @@ void OnAnimTimerTick(EchoState& state) {
             return;
         }
 
-        const bool sizeChanged = !SameSize(current, state.initialRect) ||
-                                 !SameSize(current, state.lastSampledRect);
+        const UINT currentDpi = GetTargetWindowDpi(state.targetHwnd);
+        const bool sizeChanged = !SameSize(current, state.lastSampledRect);
         const bool posChanged = (current.left != state.lastSampledRect.left ||
                                  current.top != state.lastSampledRect.top);
         if (sizeChanged || posChanged) state.lastActivityTick = now;
 
-        if (sizeChanged) {
+        const GeometryAction action = ClassifyGeometryChange(
+            state.lastSampledRect, current, state.lastTargetDpi, currentDpi,
+            state.sessionKind);
+        state.lastTargetDpi = currentDpi;
+
+        if (action == GeometryAction::LatchResize) {
             state.sessionKind = SessionKind::Resize;
             state.stamps.clear();
             state.lastStampRect = current;
@@ -1235,8 +1341,18 @@ void OnAnimTimerTick(EchoState& state) {
                 ShowWindow(state.overlayHwnd, SW_HIDE);
                 state.overlayVisible = false;
             }
+        } else if (action == GeometryAction::ResetBaselineToMove) {
+            state.sessionKind = SessionKind::Move;
+            state.stamps.clear();
+            state.initialRect = current;
+            state.lastStampRect = current;
+            state.hasLastStamp = true;
+            if (state.overlayHwnd && state.overlayVisible) {
+                ShowWindow(state.overlayHwnd, SW_HIDE);
+                state.overlayVisible = false;
+            }
         } else if (state.sessionKind != SessionKind::Resize) {
-            if (posChanged && state.sessionKind == SessionKind::Unknown) {
+            if (action == GeometryAction::Move) {
                 state.sessionKind = SessionKind::Move;
             }
             if (state.sessionKind == SessionKind::Move && state.hasLastStamp &&
@@ -1249,7 +1365,7 @@ void OnAnimTimerTick(EchoState& state) {
                 EchoStamp stamp{};
                 stamp.rect = state.lastStampRect;
                 stamp.bornTick = now;
-                stamp.dpi = GetMonitorDpiForRect(stamp.rect);
+                stamp.dpi = currentDpi;
                 stamp.dirX = dx / len;
                 stamp.dirY = dy / len;
                 state.stamps.push_back(stamp);
@@ -1288,18 +1404,19 @@ void OnAnimTimerTick(EchoState& state) {
 
 void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
                            LONG idObject, LONG idChild, DWORD, DWORD) {
-    if (InterlockedCompareExchange(&g_stopping, 0, 0) != 0) return;
+    if (g_stopping.load(std::memory_order_acquire)) return;
     if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) return;
     EchoState* state = g_threadState;
     if (!state || !state->overlayHwnd) return;
 
+    // Post private messages to serialize state transitions on the worker message loop.
     if (event == EVENT_SYSTEM_MOVESIZESTART) {
         PostMessageW(state->overlayHwnd, WM_ECHO_MOVESIZE_START,
                      reinterpret_cast<WPARAM>(hwnd), 0);
     } else if (event == EVENT_SYSTEM_MOVESIZEEND) {
         if (!PostMessageW(state->overlayHwnd, WM_ECHO_MOVESIZE_END,
                           reinterpret_cast<WPARAM>(hwnd), 0)) {
-            InterlockedExchange(&g_pendingForceReset, 1);
+            g_pendingForceReset.store(true, std::memory_order_release);
         }
     }
 }
@@ -1344,6 +1461,15 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 }
             }
             return 0;
+        case WM_DWMCOLORIZATIONCOLORCHANGED:
+            if (state) RefreshAccentColorIfActive(*state);
+            return 0;
+        case WM_SETTINGCHANGE:
+            if (state && lParam != 0 &&
+                _wcsicmp(reinterpret_cast<PCWSTR>(lParam), L"ImmersiveColorSet") == 0) {
+                RefreshAccentColorIfActive(*state);
+            }
+            return 0;
         case WM_DISPLAYCHANGE:
             if (state) HideAndClearSession(*state, true);
             return 0;
@@ -1357,28 +1483,39 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 }
 
 DWORD WINAPI EchoWorkerThreadProc(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     EchoState state;
     state.config = ReadSharedConfig();
     g_threadState = &state;
+
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&OverlayWndProc), &module) ||
+        !module) {
+        g_threadState = nullptr;
+        if (g_readyEvent) SetEvent(g_readyEvent);
+        return 1;
+    }
+    g_moduleInstance = module;
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = OverlayWndProc;
     wc.hInstance = g_moduleInstance;
     wc.lpszClassName = kOverlayClassName;
-    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassExW(&wc)) {
         g_threadState = nullptr;
         if (g_readyEvent) SetEvent(g_readyEvent);
         return 1;
     }
+    const bool classRegistered = true;
 
     state.overlayHwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
         kOverlayClassName, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
         g_moduleInstance, &state);
     if (!state.overlayHwnd) {
-        UnregisterClassW(kOverlayClassName, g_moduleInstance);
+        if (classRegistered) UnregisterClassW(kOverlayClassName, g_moduleInstance);
         g_threadState = nullptr;
         if (g_readyEvent) SetEvent(g_readyEvent);
         return 1;
@@ -1390,7 +1527,7 @@ DWORD WINAPI EchoWorkerThreadProc(LPVOID) {
     if (!state.winEventHook) {
         DestroyWindow(state.overlayHwnd);
         state.overlayHwnd = nullptr;
-        UnregisterClassW(kOverlayClassName, g_moduleInstance);
+        if (classRegistered) UnregisterClassW(kOverlayClassName, g_moduleInstance);
         g_threadState = nullptr;
         if (g_readyEvent) SetEvent(g_readyEvent);
         return 1;
@@ -1413,13 +1550,13 @@ DWORD WINAPI EchoWorkerThreadProc(LPVOID) {
         DestroyWindow(state.overlayHwnd);
         state.overlayHwnd = nullptr;
     }
-    UnregisterClassW(kOverlayClassName, g_moduleInstance);
+    if (classRegistered) UnregisterClassW(kOverlayClassName, g_moduleInstance);
     g_threadState = nullptr;
     return 0;
 }
 
 void ShutdownWorker() {
-    InterlockedExchange(&g_stopping, 1);
+    g_stopping.store(true, std::memory_order_release);
     if (g_workerThread) {
         EchoState* state = g_threadState;
         if (state && state->overlayHwnd) {
@@ -1445,9 +1582,8 @@ void ShutdownWorker() {
 
 BOOL WhTool_ModInit() {
     Wh_Log(L"Window Echo 1.0.0 initializing");
-    g_moduleInstance = GetModuleHandleW(nullptr);
-    InterlockedExchange(&g_stopping, 0);
-    InterlockedExchange(&g_pendingForceReset, 0);
+    g_stopping.store(false, std::memory_order_release);
+    g_pendingForceReset.store(false, std::memory_order_release);
 
     WriteSharedConfig(LoadConfigFromWindhawk());
 
@@ -1475,11 +1611,6 @@ BOOL WhTool_ModInit() {
     return TRUE;
 }
 
-void WhTool_ModBeforeUninit() {
-    Wh_Log(L"Window Echo 1.0.0 shutting down");
-    ShutdownWorker();
-}
-
 void WhTool_ModUninit() {
     ShutdownWorker();
     Wh_Log(L"Window Echo 1.0.0 uninitialized");
@@ -1489,7 +1620,7 @@ void WhTool_ModSettingsChanged() {
     WriteSharedConfig(LoadConfigFromWindhawk());
     EchoState* state = g_threadState;
     if (state && state->overlayHwnd &&
-        InterlockedCompareExchange(&g_stopping, 0, 0) == 0) {
+        !g_stopping.load(std::memory_order_acquire)) {
         PostMessageW(state->overlayHwnd, WM_ECHO_SETTINGS_UPDATED, 0, 0);
     }
 }
@@ -1642,9 +1773,10 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    STARTUPINFO si{};
-    si.cb = sizeof(STARTUPINFO);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
     PROCESS_INFORMATION pi;
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                  nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
