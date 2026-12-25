@@ -4,13 +4,13 @@
 // @name:pl         Klasyczny zegar i kalendarz
 // @description     Browse months, copy dates and count days from the Windows 11 clock or a shortcut
 // @description:pl  Przeglądaj miesiące, kopiuj daty i licz dni z zegara Windows 11 lub skrótem klawiaturowym
-// @version         1.3.0
+// @version         1.3.1
 // @author          WilluxOne
 // @github          https://github.com/WilluxOne
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -lole32 -loleaut32 -luuid -ladvapi32 -lmsimg32 -lshell32 -lruntimeobject
+// @compilerOptions -lcomctl32 -lgdi32 -lole32 -loleaut32 -lversion -ladvapi32 -lmsimg32 -lshell32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -32,7 +32,7 @@ Click the month to choose a month, then the year to browse decades. Click **Toda
 
 Choose left click, Shift-click, reverse Shift behavior, middle click or shortcut only.
 A shortcut can also accompany mouse activation. Use an unused combination like Ctrl+Alt+K.
-In shortcut-only mode, leaving the shortcut blank selects Ctrl+Alt+K. A conflict is logged.
+In shortcut-only mode, leaving the shortcut blank selects Ctrl+Alt+K. A conflict triggers a warning sound and a log entry. Choose a free shortcut in Settings.
 Windows handles Win+N, Win+Alt+D and activation of the taskbar clock via the keyboard.
 
 Mouse modes use Windows symbols to listen to the XAML clock itself. An existing clock
@@ -72,7 +72,7 @@ Kliknij nazwę miesiąca, a potem rok, aby przejść do widoku dekady. **Dzisiaj
 
 Wybierz lewy przycisk, Shift z kliknięciem, odwrotne działanie Shift, środkowy przycisk lub
 sam skrót. Skrót może też działać razem z myszą. Wybierz wolną kombinację, np. Ctrl+Alt+K.
-W trybie samego skrótu puste pole oznacza Ctrl+Alt+K. Konflikt jest zapisywany w dzienniku.
+W trybie samego skrótu puste pole oznacza Ctrl+Alt+K. Przy konflikcie usłyszysz sygnał ostrzegawczy, a w dzienniku pojawi się wpis. Wybierz wolny skrót w ustawieniach.
 Win+N, Win+Alt+D i otwieranie zegara klawiaturą pozostają w gestii Windows.
 
 Tryby myszy korzystają z symboli Windows, aby obsłużyć zdarzenia elementu zegara XAML.
@@ -255,18 +255,15 @@ Zobacz też [oba zegary i tygodnie ISO](https://raw.githubusercontent.com/Willux
 #include <windowsx.h>
 #include <shellapi.h>
 #undef GetCurrentTime
-#include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
-#include <winrt/Windows.UI.Xaml.Media.h>
-#include <winrt/Windows.Devices.Input.h>
 #include <vector>
 #include <mutex>
 #include <chrono>
 #include <atomic>
 #include <algorithm>
 #include <string>
-#include <string_view>
 #include <cmath>
 #include <optional>
 #include <memory>
@@ -300,7 +297,7 @@ COLORREF parseColor(const std::wstring& value) {
 }
 std::wstring setting(PCWSTR key) {
     auto value = WindhawkUtils::StringSetting::make(key);
-    return value.get() ? value.get() : L"";
+    return value.get();
 }
 void loadPreferences() {
     prefs = {};
@@ -1022,6 +1019,24 @@ int fit(UINT scale, RECT work) {
     return std::min({int(scale), int((work.right - work.left) * 96 / width),
                      int((work.bottom - work.top) * 96 / height)});
 }
+// Window handles are resolved at invocation time, also after a monitor change.
+HWND barForMonitor(HMONITOR monitor) {
+    for (auto cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+        HWND bar{};
+        while ((bar = FindWindowExW(nullptr, bar, cls, nullptr))) {
+            DWORD pid{};
+            if (GetWindowThreadProcessId(bar, &pid) && pid == GetCurrentProcessId() &&
+                MonitorFromWindow(bar, MONITOR_DEFAULTTONULL) == monitor)
+                return bar;
+        }
+    }
+    return nullptr;
+}
+POINT keyboardAnchor(RECT bar, bool rtl) {
+    if (bar.right - bar.left >= bar.bottom - bar.top)
+        return {rtl ? bar.left : bar.right, (bar.top + bar.bottom) / 2};
+    return {(bar.left + bar.right) / 2, bar.bottom};
+}
 bool moving{};
 void toggle(POINT at, bool fromKey) {
     if (IsWindowVisible(popup)) {
@@ -1031,15 +1046,18 @@ void toggle(POINT at, bool fromKey) {
     if (!fromKey && GetTickCount64() - dismissed < 220)
         return;
     MONITORINFO info{sizeof(info)};
-    if (!GetMonitorInfoW(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST), &info))
+    auto monitor = MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST);
+    if (!GetMonitorInfoW(monitor, &info))
         return;
     auto work = info.rcWork;
     RECT bar{};
-    HWND source = GetAncestor(WindowFromPoint(at), GA_ROOT);
-    if (fromKey || !source || !GetWindowRect(source, &bar)) {
+    HWND source = barForMonitor(monitor);
+    if (!source || !GetWindowRect(source, &bar)) {
         source = taskbar;
         bar = {work.left, work.bottom, work.right, work.bottom};
         at = {work.right, work.bottom};
+    } else if (fromKey) {
+        at = keyboardAnchor(bar, (GetWindowLongPtrW(source, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) != 0);
     }
     UINT scale = GetDpiForWindow(source);
     if (fromKey) {
@@ -1097,8 +1115,11 @@ bool createPanel() {
     if (!prefs.shortcut.empty()) {
         auto shortcut = parseShortcut(prefs.shortcut);
         bound = shortcut.key && RegisterHotKey(popup, 1, shortcut.mods | MOD_NOREPEAT, shortcut.key);
-        if (!bound)
-            Wh_Log(L"Invalid or unavailable keyboard shortcut (%lu)", shortcut.key ? GetLastError() : ERROR_INVALID_PARAMETER);
+        if (!bound) {
+            Wh_Log(L"Invalid or unavailable keyboard shortcut (%lu)",
+                   shortcut.key ? GetLastError() : ERROR_INVALID_PARAMETER);
+            MessageBeep(MB_ICONWARNING);
+        }
     }
     return true;
 }
@@ -1259,8 +1280,6 @@ struct Connection {
     }
 };
 struct ClockThread {
-    HWND receiver{};
-    DWORD tid{};
     std::vector<std::unique_ptr<Connection>> clocks;
     void clear() {
         for (auto& c : clocks)
@@ -1268,45 +1287,9 @@ struct ClockThread {
         clocks.clear();
     }
 };
-std::mutex ownersLock;
-std::vector<std::unique_ptr<ClockThread>> owners;
-LRESULT CALLBACK Receiver(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR data) {
-    auto owner = reinterpret_cast<ClockThread*>(data);
-    if (msg == request && w == 4) {
-        owner->clear();
-        DestroyWindow(h);
-        return 0;
-    }
-    if (msg == WM_NCDESTROY) {
-        owner->clear();
-        RemoveWindowSubclass(h, Receiver, id);
-        std::lock_guard lock(ownersLock);
-        owner->receiver = nullptr;
-    }
-    return DefSubclassProc(h, msg, w, l);
-}
-ClockThread* currentOwner() {
-    auto tid = GetCurrentThreadId();
-    std::lock_guard lock(ownersLock);
-    if (closing)
-        return nullptr;
-    for (auto& o : owners)
-        if (o->tid == tid && o->receiver)
-            return o.get();
-    auto o = std::make_unique<ClockThread>();
-    owners.reserve(owners.size() + 1);
-    o->tid = tid;
-    o->receiver = CreateWindowExW(0, L"STATIC", nullptr, 0, 0, 0, 0, 0,
-                                  HWND_MESSAGE, nullptr, instance, nullptr);
-    if (!o->receiver || !SetWindowSubclass(o->receiver, Receiver, 1, reinterpret_cast<DWORD_PTR>(o.get()))) {
-        Wh_Log(L"Clock receiver failed (%lu)", GetLastError());
-        if (o->receiver)
-            DestroyWindow(o->receiver);
-        return nullptr;
-    }
-    owners.push_back(std::move(o));
-    return owners.back().get();
-}
+// Created, used and cleared only on the taskbar UI thread. No receiver
+// windows on arbitrary getter threads and no XAML destructors at CRT exit.
+[[clang::no_destroy]] ClockThread clockOwner;
 std::atomic<HWND> targetBar{};
 void connectClock(Element const& e, ClockThread& owner) {
     auto& entries = owner.clocks;
@@ -1368,7 +1351,8 @@ void connectClock(Element const& e, ClockThread& owner) {
     }
 }
 void noticeClock(void* self) noexcept {
-    if (!self || closing)
+    HWND bar = targetBar.load();
+    if (!self || closing || !bar || GetWindowThreadProcessId(bar, nullptr) != GetCurrentThreadId())
         return;
     try {
         Element element{nullptr};
@@ -1376,8 +1360,7 @@ void noticeClock(void* self) noexcept {
                                                                winrt::put_abi(element))) ||
             !element || winrt::get_class_name(element) != L"SystemTray.DateTimeIconContent")
             return;
-        if (auto owner = currentOwner())
-            connectClock(element, *owner);
+        connectClock(element, clockOwner);
     } catch (...) {
         Wh_Log(L"XAML clock setup failed");
     }
@@ -1423,86 +1406,217 @@ bool installClockHooks(HMODULE module) {
     return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks)) &&
            (originalApply || originalModel || originalMeasure);
 }
+// Window creation and DLL notifications wake a serial worker. No symbol
+// lookup or XAML work inside LoadLibraryExW or CreateWindowExW.
+std::mutex timerLock;
+bool setupActive{}, running{}, rerun{};
+std::atomic<bool> clockReady{};
+std::atomic<HWND> attached{};
+unsigned retries{};
+void scheduleSetup() {
+    std::lock_guard lock(timerLock);
+    if (!setupActive || closing)
+        return;
+    if (running) {
+        rerun = true;
+        return;
+    }
+    FILETIME now{};
+    SetThreadpoolTimer(startup, &now, 0, 0);
+}
+bool isBarClass(PCWSTR cls) {
+    return cls && !IS_INTRESOURCE(cls) &&
+           (!lstrcmpiW(cls, L"Shell_TrayWnd") || !lstrcmpiW(cls, L"Shell_SecondaryTrayWnd"));
+}
+decltype(&CreateWindowExW) originalCreate{};
+HWND WINAPI onCreate(DWORD ex, LPCWSTR cls, LPCWSTR title, DWORD style, int x, int y,
+                     int cx, int cy, HWND parent, HMENU menu, HINSTANCE app, LPVOID param) {
+    HWND h = originalCreate(ex, cls, title, style, x, y, cx, cy, parent, menu, app, param);
+    DWORD error = GetLastError();
+    if (h && !closing && isBarClass(cls))
+        scheduleSetup();
+    SetLastError(error);
+    return h;
+}
+bool clockLibrary(PCWSTR file) {
+    if (!file)
+        return false;
+    auto leaf = wcsrchr(file, L'\\');
+    file = leaf ? leaf + 1 : file;
+    leaf = wcsrchr(file, L'/');
+    file = leaf ? leaf + 1 : file;
+    return !lstrcmpiW(file, L"SystemTray.dll") || !lstrcmpiW(file, L"Taskbar.View.dll") ||
+           !lstrcmpiW(file, L"ExplorerExtensions.dll");
+}
+decltype(&LoadLibraryExW) originalLoad{};
+HMODULE WINAPI onLoad(LPCWSTR file, HANDLE handle, DWORD flags) {
+    auto module = originalLoad(file, handle, flags);
+    DWORD error = GetLastError();
+    constexpr DWORD resources = LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE |
+                                LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | DONT_RESOLVE_DLL_REFERENCES;
+    if (module && !closing && !clockReady && !(flags & resources) &&
+        !(reinterpret_cast<ULONG_PTR>(module) & 3) && clockLibrary(file))
+        scheduleSetup();
+    SetLastError(error);
+    return module;
+}
+WORD majorVersion(HMODULE module) {
+    if (!module)
+        return 0;
+    auto info = FindResourceW(module, MAKEINTRESOURCEW(1), RT_VERSION);
+    auto handle = info ? LoadResource(module, info) : nullptr;
+    auto data = handle ? LockResource(handle) : nullptr;
+    void* buffer{};
+    UINT length{};
+    if (!data || !VerQueryValueW(data, L"\\", &buffer, &length) ||
+        length < sizeof(VS_FIXEDFILEINFO))
+        return 0;
+    auto fixed = static_cast<VS_FIXEDFILEINFO*>(buffer);
+    return fixed->dwSignature == VS_FFI_SIGNATURE ? HIWORD(fixed->dwFileVersionMS) : 0;
+}
+enum class Provider { Wait, SystemTray, TaskbarView, Extensions };
+Provider chooseProvider(bool tray, bool view, WORD major, bool extensions) {
+    if (tray)
+        return Provider::SystemTray;
+    // Starting at 2604 the clock lives in SystemTray.dll. The presence
+    // of Taskbar.View alone no longer signals a usable tray.
+    if (view && major >= 2604)
+        return Provider::Wait;
+    if (view && major)
+        return Provider::TaskbarView;
+    return extensions ? Provider::Extensions : Provider::Wait;
+}
+HMODULE clockModule() {
+    auto tray = GetModuleHandleW(L"SystemTray.dll");
+    auto view = GetModuleHandleW(L"Taskbar.View.dll");
+    auto extensions = GetModuleHandleW(L"ExplorerExtensions.dll");
+    switch (chooseProvider(tray, view, view && !tray ? majorVersion(view) : 0, extensions)) {
+        case Provider::SystemTray: return tray;
+        case Provider::TaskbarView: return view;
+        case Provider::Extensions: return extensions;
+        default: return nullptr;
+    }
+}
+void refreshTaskbars(HWND primary) {
+    // Target existing taskbars only, on their UI thread. Avoid reading
+    // private TaskbarHost offsets or broadcasting a settings change.
+    HWND bar = primary;
+    do {
+        if (GetWindowThreadProcessId(bar, nullptr) == GetCurrentThreadId())
+            SendMessageW(bar, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(L"intl"));
+        bar = FindWindowExW(nullptr, bar == primary ? nullptr : bar,
+                            L"Shell_SecondaryTrayWnd", nullptr);
+    } while (bar && !closing);
+}
 LRESULT CALLBACK TrayProc(HWND h, UINT msg, WPARAM w, LPARAM l, DWORD_PTR) {
-    if (msg != request) {
-        if (msg == WM_NCDESTROY) {
-            targetBar = nullptr;
-            destroyPanel();
-        }
-        return DefSubclassProc(h, msg, w, l);
-    }
-    if (w == 1 && !closing)
-        return popup || createPanel();
-    if (w == 2 && !closing && popup)
-        toggle({GET_X_LPARAM(l), GET_Y_LPARAM(l)}, false);
-    if (w == 3)
+    if (msg == WM_NCDESTROY || (msg == request && w == 3)) {
+        targetBar = nullptr;
+        clockOwner.clear();
         destroyPanel();
-    if (w == 5 && !closing) {
-        // Re-read the current regional format on this taskbar only. This
-        // schedules a fresh layout for clocks created before the hooks ran.
-        // No setting is written and no broadcast is sent to other processes.
-        SendMessageW(h, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(L"intl"));
+        attached = nullptr;
+        if (msg == WM_NCDESTROY) {
+            scheduleSetup();
+            return DefSubclassProc(h, msg, w, l);
+        }
+        return 0;
     }
+    if (msg != request)
+        return DefSubclassProc(h, msg, w, l);
+    if (closing)
+        return 0;
+    if (w == 1) {
+        taskbar = h;
+        if (!popup && !createPanel())
+            return 0;
+        if (prefs.trigger != Trigger::Shortcut)
+            targetBar = h;
+        return 1;
+    }
+    if (w == 2 && popup)
+        toggle({GET_X_LPARAM(l), GET_Y_LPARAM(l)}, false);
+    if (w == 5 && clockReady)
+        refreshTaskbars(h);
     return 0;
 }
-std::mutex timerLock;
-unsigned attempts{};
-bool subclassed{};
-void retry(PTP_TIMER timer) {
-    std::lock_guard lock(timerLock);
-    if (closing)
-        return;
-    if (++attempts >= 20) {
-        Wh_Log(L"Taskbar unavailable after 20 attempts");
-        return;
-    }
-    LARGE_INTEGER delay{};
-    delay.QuadPart = -10000000;
-    FILETIME when{delay.LowPart, static_cast<DWORD>(delay.HighPart)};
-    SetThreadpoolTimer(timer, &when, 0, 0);
-}
-void CALLBACK Prepare(PTP_CALLBACK_INSTANCE, void*, PTP_TIMER timer) try {
-    if (closing)
-        return;
-    if (!subclassed) {
-        HWND bar = FindWindowW(L"Shell_TrayWnd", nullptr);
-        DWORD pid = 0;
-        if (!bar || !GetWindowThreadProcessId(bar, &pid))
-            return retry(timer);
-        if (pid != GetCurrentProcessId())
-            return;
-        taskbar = bar;
+HMODULE attemptedModule{};
+bool observingWindows{}, observingModules{};
+enum class Next { Idle, Retry };
+Next prepareOnce() {
+    HWND bar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    DWORD pid{};
+    if (!bar || !GetWindowThreadProcessId(bar, &pid))
+        return observingWindows ? Next::Idle : Next::Retry;
+    if (pid != GetCurrentProcessId() || closing)
+        return Next::Idle;
+    if (attached != bar) {
         if (!WindhawkUtils::SetWindowSubclassFromAnyThread(bar, TrayProc, 0)) {
             Wh_Log(L"Taskbar subclass failed (%lu)", GetLastError());
-            return retry(timer);
+            return Next::Retry;
         }
-        subclassed = true;
+        attached = bar;
     }
+    if (!SendMessageW(bar, request, 1, 0))
+        return Next::Retry;
+    if (prefs.trigger == Trigger::Shortcut || closing)
+        return Next::Idle;
+    if (!clockReady) {
+        auto module = clockModule();
+        if (!module)
+            return observingModules ? Next::Idle : Next::Retry;
+        if (module == attemptedModule)
+            return Next::Idle;
+        attemptedModule = module;
+        if (!installClockHooks(module)) {
+            Wh_Log(L"No clock symbols in module %p. Waiting for another provider.", module);
+            return Next::Idle;
+        }
+        if (closing || !Wh_ApplyHookOperations()) {
+            Wh_Log(L"Clock hook activation interrupted or failed (%lu)", GetLastError());
+            return Next::Idle;
+        }
+        clockReady = true;
+    }
+    if (!PostMessageW(bar, request, 5, 0))
+        Wh_Log(L"Clock layout request failed (%lu)", GetLastError());
+    return Next::Idle;
+}
+void CALLBACK Prepare(PTP_CALLBACK_INSTANCE, void*, PTP_TIMER timer) {
+    {
+        std::lock_guard lock(timerLock);
+        if (!setupActive || closing)
+            return;
+        if (running) {
+            rerun = true;
+            return;
+        }
+        running = true;
+    }
+    Next next = Next::Idle;
+    try {
+        next = prepareOnce();
+    } catch (...) {
+        Wh_Log(L"Unexpected failure during calendar setup");
+    }
+    std::lock_guard lock(timerLock);
+    running = false;
     if (closing)
         return;
-    if (!SendMessageW(taskbar, request, 1, 0))
-        return retry(timer);
-    if (prefs.trigger == Trigger::Shortcut)
-        return;
-    targetBar = taskbar;
-    bool found = false;
-    for (auto name : {L"SystemTray.dll", L"Taskbar.View.dll", L"ExplorerExtensions.dll"}) {
-        if (auto module = GetModuleHandleW(name)) {
-            found = true;
-            if (installClockHooks(module)) {
-                if (!Wh_ApplyHookOperations())
-                    Wh_Log(L"Clock hook activation failed (%lu)", GetLastError());
-                else if (!PostMessageW(taskbar, request, 5, 0))
-                    Wh_Log(L"Clock layout request failed (%lu)", GetLastError());
-                return;
-            }
-        }
+    if (rerun) {
+        rerun = false;
+        retries = 0;
+        FILETIME now{};
+        SetThreadpoolTimer(timer, &now, 0, 0);
+    } else if (next == Next::Retry && retries < 60) {
+        // Only transient setup errors or missing event hooks use this fallback.
+        LARGE_INTEGER delay{};
+        delay.QuadPart = ++retries <= 10 ? -10000000LL : -50000000LL;
+        FILETIME when{delay.LowPart, static_cast<DWORD>(delay.HighPart)};
+        SetThreadpoolTimer(timer, &when, 0, 0);
+    } else {
+        if (next == Next::Retry)
+            Wh_Log(L"Calendar setup paused after 60 retries. Waiting for a taskbar event.");
+        retries = 0;
     }
-    if (!found)
-        return retry(timer);
-    Wh_Log(L"XAML clock symbols unavailable. Mouse clicks remain with Windows.");
-} catch (...) {
-    Wh_Log(L"Unexpected failure during calendar setup");
 }
 }  // namespace
 
@@ -1530,6 +1644,17 @@ BOOL Wh_ModInit() {
         UnregisterClassW(panelClass, instance);
         return FALSE;
     }
+    observingWindows = WindhawkUtils::SetFunctionHook(CreateWindowExW, onCreate, &originalCreate);
+    if (!observingWindows)
+        Wh_Log(L"Unable to observe taskbar creation, using startup retries");
+    if (prefs.trigger != Trigger::Shortcut) {
+        auto kernel = GetModuleHandleW(L"kernelbase.dll");
+        auto load = kernel ? reinterpret_cast<decltype(&LoadLibraryExW)>(
+                                GetProcAddress(kernel, "LoadLibraryExW")) : nullptr;
+        observingModules = load && WindhawkUtils::SetFunctionHook(load, onLoad, &originalLoad);
+        if (!observingModules)
+            Wh_Log(L"Unable to observe delayed tray modules, using startup retries");
+    }
     return TRUE;
 }
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
@@ -1537,8 +1662,11 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
     return TRUE;
 }
 void Wh_ModAfterInit() {
-    FILETIME now{};
-    SetThreadpoolTimer(startup, &now, 0, 0);
+    {
+        std::lock_guard lock(timerLock);
+        setupActive = true;
+    }
+    scheduleSetup();
 }
 void Wh_ModBeforeUninit() {
     {
@@ -1549,18 +1677,10 @@ void Wh_ModBeforeUninit() {
     }
     WaitForThreadpoolTimerCallbacks(startup, TRUE);
     CloseThreadpoolTimer(startup);
-    std::vector<HWND> receivers;
-    {
-        std::lock_guard guard(ownersLock);
-        for (auto& owner : owners)
-            if (owner->receiver)
-                receivers.push_back(owner->receiver);
-    }
-    for (auto hwnd : receivers)
-        SendMessageW(hwnd, request, 4, 0);
-    if (subclassed && IsWindow(taskbar)) {
-        SendMessageW(taskbar, request, 3, 0);
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(taskbar, TrayProc);
+    HWND bar = attached.load();
+    if (bar && IsWindow(bar)) {
+        SendMessageW(bar, request, 3, 0);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(bar, TrayProc);
     }
     if (!UnregisterClassW(panelClass, instance))
         Wh_Log(L"UnregisterClass failed (%lu)", GetLastError());
