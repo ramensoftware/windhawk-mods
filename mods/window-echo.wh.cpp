@@ -7,7 +7,7 @@
 // @github          https://github.com/Metanoid18
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -ldwmapi -luser32 -lgdi32 -ladvapi32 -lshell32
+// @compilerOptions -ldwmapi -lshcore -luser32 -lgdi32 -ladvapi32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -39,6 +39,13 @@ Resizing a window does not leave echoes.
 Always-on-top windows, windows running as administrator, minimized or hidden
 windows, and Windows shell surfaces such as the desktop, taskbar, and Start or
 multitasking views are skipped.
+
+## Surface memory limit
+
+Window Echo caps its drawing surface at 16 MB. If a combined trail exceeds that
+limit, older echoes are dropped so newer ones keep rendering. If a single
+window silhouette alone exceeds the limit (for example, a very large window on
+a high-resolution monitor), that echo is skipped.
 */
 // ==/WindhawkModReadme==
 
@@ -107,6 +114,7 @@ multitasking views are skipped.
 
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <shellscalingapi.h>
 #include <windows.h>
 
 #include <algorithm>
@@ -695,6 +703,21 @@ UINT GetTargetWindowDpi(HWND hwnd) {
     if (hwnd && IsWindow(hwnd)) {
         const UINT dpi = GetDpiForWindow(hwnd);
         if (dpi > 0) return dpi;
+    }
+    return 96;
+}
+
+UINT GetMonitorDpiForRect(const RECT& rect) {
+    // Called from Windhawk's Per-Monitor V2 tool process so MDT_EFFECTIVE_DPI
+    // reflects the physical effective DPI of the monitor containing the stamp.
+    HMONITOR hMon = MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST);
+    if (hMon) {
+        UINT dpiX = 96;
+        UINT dpiY = 96;
+        if (SUCCEEDED(GetDpiForMonitor(hMon, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) &&
+            dpiX > 0) {
+            return dpiX;
+        }
     }
     return 96;
 }
@@ -1328,8 +1351,10 @@ void OnAnimTimerTick(EchoState& state) {
                                  current.top != state.lastSampledRect.top);
         if (sizeChanged || posChanged) state.lastActivityTick = now;
 
+        // Classify against initialRect so slow left/top edge resizes (<= 2 px per tick)
+        // cannot accumulate and masquerade as ordinary movement.
         const GeometryAction action = ClassifyGeometryChange(
-            state.lastSampledRect, current, state.lastTargetDpi, currentDpi,
+            state.initialRect, current, state.lastTargetDpi, currentDpi,
             state.sessionKind);
         state.lastTargetDpi = currentDpi;
 
@@ -1365,7 +1390,7 @@ void OnAnimTimerTick(EchoState& state) {
                 EchoStamp stamp{};
                 stamp.rect = state.lastStampRect;
                 stamp.bornTick = now;
-                stamp.dpi = currentDpi;
+                stamp.dpi = GetMonitorDpiForRect(stamp.rect);
                 stamp.dirX = dx / len;
                 stamp.dirY = dy / len;
                 state.stamps.push_back(stamp);
@@ -1508,14 +1533,13 @@ DWORD WINAPI EchoWorkerThreadProc(LPVOID) {
         if (g_readyEvent) SetEvent(g_readyEvent);
         return 1;
     }
-    const bool classRegistered = true;
 
     state.overlayHwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
         kOverlayClassName, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
         g_moduleInstance, &state);
     if (!state.overlayHwnd) {
-        if (classRegistered) UnregisterClassW(kOverlayClassName, g_moduleInstance);
+        UnregisterClassW(kOverlayClassName, g_moduleInstance);
         g_threadState = nullptr;
         if (g_readyEvent) SetEvent(g_readyEvent);
         return 1;
@@ -1527,7 +1551,7 @@ DWORD WINAPI EchoWorkerThreadProc(LPVOID) {
     if (!state.winEventHook) {
         DestroyWindow(state.overlayHwnd);
         state.overlayHwnd = nullptr;
-        if (classRegistered) UnregisterClassW(kOverlayClassName, g_moduleInstance);
+        UnregisterClassW(kOverlayClassName, g_moduleInstance);
         g_threadState = nullptr;
         if (g_readyEvent) SetEvent(g_readyEvent);
         return 1;
@@ -1550,7 +1574,7 @@ DWORD WINAPI EchoWorkerThreadProc(LPVOID) {
         DestroyWindow(state.overlayHwnd);
         state.overlayHwnd = nullptr;
     }
-    if (classRegistered) UnregisterClassW(kOverlayClassName, g_moduleInstance);
+    UnregisterClassW(kOverlayClassName, g_moduleInstance);
     g_threadState = nullptr;
     return 0;
 }
