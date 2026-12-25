@@ -2,12 +2,76 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-25T12:01:09.000Z</updated>
+    <updated>2026-12-25T13:03:34.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Voicemeeter Auto Output Select 2.0.0]]></title>
+        <id>https://windhawk.net/mods/voicemeeter-auto-output-select#d6ca616577cea2d0200042aa27d86d5c46aa37aa</id>
+        <link href="https://windhawk.net/mods/voicemeeter-auto-output-select"/>
+        <updated>2026-12-25T13:03:34.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added optional ordered priority device lists per hardware output bus (<code>A1</code>-<code>A5</code>) for automatic failover when a preferred device disconnects and automatic failback when it returns</li>
+<li>Enforced exact, case-insensitive full device name matching (no partial/fuzzy guessing) to avoid wrong-device conflicts, with optional <code>WDM:</code>, <code>KS:</code>, <code>MME:</code>, or <code>ASIO:</code> driver prefixes</li>
+<li>Preserved existing single-device recovery behavior unchanged for buses without a configured priority list</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Double-Tap Caps Lock 1.1.0]]></title>
+        <id>https://windhawk.net/mods/double-tap-caps-lock#5fea79a21a91c58567c535a63d2327d50abfa0e3</id>
+        <link href="https://windhawk.net/mods/double-tap-caps-lock"/>
+        <updated>2026-12-25T13:03:29.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed Caps Lock getting stuck on when Windows uses either Shift key to turn it off.</li>
+<li>Caps Lock presses marked as injected by Windows now pass through without a double tap.</li>
+<li>Changing the double-tap interval between presses now starts a new pair.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ved Patel</name>
+            <uri>https://github.com/knightrider-GH</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Safe Audio & Headphone Volume Guard 1.6.0]]></title>
+        <id>https://windhawk.net/mods/audio-hardware-volume-preset#655682f3705f0cf89ac29134d1bc7fee8c8c34dc</id>
+        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
+        <updated>2026-12-25T13:03:24.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Renamed mod to &quot;Safe Audio &amp; Headphone Volume Guard&quot; with a concise single-line description and streamlined Quick Start / Problem Solver documentation with visual overview banner and catalog links.</li>
+<li>Added a toggleable Mini-HUD notification pill (<code>showHudToast</code>, <code>hudDurationMs</code>, <code>hudCorner</code>) using layered Win32/GDI+ rendering with automatic Windows Dark/Light theme detection.</li>
+<li>Added an optional real-time volume ceiling lock (<code>liveCeilingLock</code>) backed by <code>IAudioEndpointVolumeCallback</code> to keep manual volume changes below the configured Max Volume Safety Limit.</li>
+<li>Preserved preferred playback device tracking across temporary disconnects when preventing unwanted output switching, and simplified internal clamping helpers using <code>std::clamp</code>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Darter Fast Copy 1.0.1]]></title>
+        <id>https://windhawk.net/mods/darter-fast-copy#c159f0a87dc01d770e3795636006d7465b198a68</id>
+        <link href="https://windhawk.net/mods/darter-fast-copy"/>
+        <updated>2026-12-25T13:03:19.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The mod now uses the modern Windows copy window, with the speed graph. Mods that style that window, such as File Operation Styler, now work with it.</li>
+<li>The percentage is now based on the full size from the start of the copy.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Cukkoo</name>
+            <uri>https://github.com/Cukkoo12</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Refractive Glass Cursor 1.0]]></title>
         <id>https://windhawk.net/mods/refractive-glass-cursor#ab9e4425ffb913f353d0ca978ddd3f1df8160c7a</id>
@@ -725,68 +789,6 @@ back.</li>
         <author>
             <name>neel0012-r</name>
             <uri>https://github.com/neel0012-r</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Win+D per monitor(show desktop) 1.6.261223]]></title>
-        <id>https://windhawk.net/mods/win-d-per-monitor#71f57685383818e529387917ca1d5f1066c755a7</id>
-        <link href="https://windhawk.net/mods/win-d-per-monitor"/>
-        <updated>2026-12-24T14:03:25.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed an issue where restored windows could become stuck on top and prevent auto-hidden taskbars from appearing.</li>
-<li>Fixed an issue where intentionally pinned windows would lose their always-on-top state after restoration.</li>
-<li>Improved window activation handling during restoration.</li>
-</ul>
-]]></content>
-        <author>
-            <name>easyatm</name>
-            <uri>https://github.com/easyatm</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chrome Native UI Tweaks 1.2]]></title>
-        <id>https://windhawk.net/mods/chrome-native-ui-tweaks#00366c48126afbc6401fb3f5a989b12d4fdcffeb</id>
-        <link href="https://windhawk.net/mods/chrome-native-ui-tweaks"/>
-        <updated>2026-12-24T13:01:26.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed the &quot;Hide close buttons&quot; and &quot;Icon/title spacing&quot; settings not working in Chrome 159.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dron007</name>
-            <uri>https://github.com/Dron007</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Fast Navigation 1.2.0]]></title>
-        <id>https://windhawk.net/mods/explorer-fast-navigation#5e6d0ee15c46e16bf3406752566209a350cccbe2</id>
-        <link href="https://windhawk.net/mods/explorer-fast-navigation"/>
-        <updated>2026-12-24T13:01:21.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Preload folder contents in the background on local mechanical hard drives while automatically skipping fast SSDs and local OneDrive/cloud folders</li>
-<li>Add a separate opt-in setting (off by default) to preload folders on network shares and mapped network drives</li>
-<li>Add an opt-in setting to reduce slowdowns when accessibility or automation tools monitor File Explorer</li>
-<li>Simplify setting descriptions and documentation for easier configuration</li>
-<li>General bug fixes and stability improvements</li>
-</ul>
-]]></content>
-        <author>
-            <name>gilnett</name>
-            <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.2.1]]></title>
-        <id>https://windhawk.net/mods/chrome-acrylic-titlebar#cbea13da6b34103e41184c3f3ff3bbff930d0076</id>
-        <link href="https://windhawk.net/mods/chrome-acrylic-titlebar"/>
-        <updated>2026-12-24T13:01:15.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix the tab, toolbar and tab strip button colors on Chrome 159 and Helium 0.23. These versions store Chrome's color names in a new format, so the mod couldn't find the colors: the active tab and the address bar stayed opaque, and separators showed between tabs.</li>
-</ul>
-]]></content>
-        <author>
-            <name>shiinamachi</name>
-            <uri>https://github.com/kentakang</uri>
         </author>
     </entry>
 </feed>

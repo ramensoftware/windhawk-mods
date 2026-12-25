@@ -1,3 +1,10 @@
+## 1.6.0 ([Dec 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/655682f3705f0cf89ac29134d1bc7fee8c8c34dc/mods/audio-hardware-volume-preset.wh.cpp))
+
+* Renamed mod to "Safe Audio & Headphone Volume Guard" with a concise single-line description and streamlined Quick Start / Problem Solver documentation with visual overview banner and catalog links.
+* Added a toggleable Mini-HUD notification pill (`showHudToast`, `hudDurationMs`, `hudCorner`) using layered Win32/GDI+ rendering with automatic Windows Dark/Light theme detection.
+* Added an optional real-time volume ceiling lock (`liveCeilingLock`) backed by `IAudioEndpointVolumeCallback` to keep manual volume changes below the configured Max Volume Safety Limit.
+* Preserved preferred playback device tracking across temporary disconnects when preventing unwanted output switching, and simplified internal clamping helpers using `std::clamp`.
+
 ## 1.5.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7aa17f4dde88b6df914963a57e15ed16c0f46a0f/mods/audio-hardware-volume-preset.wh.cpp))
 
 * Added Minimum Volume Safety Limit (%) setting to automatically boost quiet or Bluetooth audio devices up to a configurable floor on connect (kept at or below Max Volume Safety Limit).

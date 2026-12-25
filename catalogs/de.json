@@ -1108,20 +1108,20 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796202211000,
+        "updated": 1798203804000,
         "users": 55
       },
       "metadata": {
         "author": "Dev-StudioCode",
-        "compilerOptions": "-lole32 -lshell32 -luser32",
-        "description": "Auto-set safe minimum/maximum volume limits and presets for Bluetooth headphones, speakers, earbuds, AUX, and USB DACs on connect, unmute sound, and optionally prevent auto-switching default output",
+        "compilerOptions": "-lole32 -lshell32 -luser32 -lgdi32 -lgdiplus",
+        "description": "Stop sudden Bluetooth, headphone & USB DAC volume blasts with auto limits, presets, and output switching lock",
         "github": "https://github.com/Dev-StudioCode",
         "homepage": "https://github.com/Dev-StudioCode/Windows-Hardware-Volume-Preset",
         "include": [
           "windhawk.exe"
         ],
-        "name": "Safe Device Volume Presets",
-        "version": "1.5.0"
+        "name": "Safe Audio & Headphone Volume Guard",
+        "version": "1.6.0"
       }
     },
     "audio-scroll-switcher": {
@@ -5283,7 +5283,7 @@
         "ratingUsers": 6,
         "reviews": 0,
         "trendingSorting": 11.8,
-        "updated": 1798027335000,
+        "updated": 1798203799000,
         "users": 118
       },
       "metadata": {
@@ -5299,7 +5299,7 @@
         ],
         "license": "MIT",
         "name": "Darter Fast Copy",
-        "version": "1.0.0"
+        "version": "1.0.1"
       }
     },
     "deepseek-balance-tray": {
@@ -6710,20 +6710,20 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797976952000,
+        "updated": 1798203809000,
         "users": 68
       },
       "metadata": {
         "author": "Ved Patel",
         "compilerOptions": "-luser32 -lshell32",
-        "description": "Stops accidental Caps Lock. A single press does nothing; double-tap Caps Lock to turn it on or off.",
+        "description": "Stops accidental Caps Lock. Double-tap to toggle it. If you use Shift to turn it off, Shift still works.",
         "github": "https://github.com/knightrider-GH",
         "include": [
           "windhawk.exe"
         ],
         "license": "MIT",
         "name": "Double-Tap Caps Lock",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "drag-n-drop-enhanced": {
@@ -26292,7 +26292,7 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796918665000,
+        "updated": 1798203814000,
         "users": 51
       },
       "metadata": {
@@ -26305,7 +26305,7 @@
           "windhawk.exe"
         ],
         "name": "Voicemeeter Auto Output Select",
-        "version": "1.0.0"
+        "version": "2.0.0"
       }
     },
     "volu-macos-volume-hud": {

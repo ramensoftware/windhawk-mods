@@ -2,7 +2,7 @@
 // @id              voicemeeter-auto-output-select
 // @name            Voicemeeter Auto Output Select
 // @description     Automatically reconnects disconnected Voicemeeter hardware outputs when devices return without restarting the audio engine
-// @version         1.0.0
+// @version         2.0.0
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select
@@ -59,6 +59,14 @@ and virtual buses uninterrupted.
 - **Settle Delay & User Override Respect:** Waits for Bluetooth/USB drivers to
   stabilize before re-selecting, and aborts recovery if you manually cleared or
   changed that bus to a different device.
+- **Per-Bus Priority Lists (Failover & Failback):** Optionally define an
+  ordered list of preferred devices for each bus (`A1`-`A5`). If your top
+  device (`X`) disconnects, the mod automatically switches that bus to the next
+  available device (`Y`), and restores `X` automatically when it returns.
+- **Exact Name Matching (Zero Guessing):** Priority entries match the full
+  Voicemeeter output device name (case-insensitive, no fuzzy/partial
+  guessing) to prevent wrong-device conflicts. Optional `WDM:`, `KS:`, `MME:`,
+  or `ASIO:` prefixes let you pin a specific driver type when needed.
 
 ---
 
@@ -106,6 +114,31 @@ Source code, issue tracker, and documentation:
   - ""
   $name: 'Excluded Devices (Optional)'
   $description: 'Optional device names or keywords to skip during automatic reconnection (case-insensitive substring match). Leave entries empty to monitor all assigned devices.'
+
+- busA1PriorityDevices:
+  - ""
+  $name: 'Bus A1 Priority Devices (Optional)'
+  $description: 'Ordered list of exact Voicemeeter output device names for Bus A1 (highest priority first, case-insensitive, no partial matching). Optional WDM:, KS:, MME:, or ASIO: prefix pins the driver.'
+
+- busA2PriorityDevices:
+  - ""
+  $name: 'Bus A2 Priority Devices (Optional)'
+  $description: 'Ordered list of exact Voicemeeter output device names for Bus A2 (highest priority first, case-insensitive, no partial matching). Optional WDM:, KS:, MME:, or ASIO: prefix pins the driver.'
+
+- busA3PriorityDevices:
+  - ""
+  $name: 'Bus A3 Priority Devices (Optional)'
+  $description: 'Ordered list of exact Voicemeeter output device names for Bus A3 (highest priority first, case-insensitive, no partial matching). Optional WDM:, KS:, MME:, or ASIO: prefix pins the driver.'
+
+- busA4PriorityDevices:
+  - ""
+  $name: 'Bus A4 Priority Devices (Potato only)'
+  $description: 'Ordered list of exact Voicemeeter output device names for Bus A4 (highest priority first, case-insensitive, no partial matching). Optional WDM:, KS:, MME:, or ASIO: prefix pins the driver.'
+
+- busA5PriorityDevices:
+  - ""
+  $name: 'Bus A5 Priority Devices (Potato only)'
+  $description: 'Ordered list of exact Voicemeeter output device names for Bus A5 (highest priority first, case-insensitive, no partial matching). Optional WDM:, KS:, MME:, or ASIO: prefix pins the driver.'
 */
 // ==/WindhawkModSettings==
 
@@ -179,11 +212,17 @@ struct OutputDeviceEntry {
     std::wstring name;
 };
 
+struct PriorityDeviceEntry {
+    long driverType = 0;
+    std::wstring name;
+};
+
 struct BusState {
     std::wstring trackedName;
     long trackedType = 0;
     bool sawDisconnected = false;
     bool pendingReconnect = false;
+    std::wstring pendingTargetKey;
     ULONGLONG readySinceTick = 0;
     ULONGLONG lastAttemptTick = 0;
     int failedAttemptsThisEpisode = 0;
@@ -191,12 +230,15 @@ struct BusState {
     bool startupRecoveryDone = false;
 };
 
+constexpr int kMaxPriorityEntriesPerBus = 32;
+
 struct ModSettings {
     bool monitorBus[kMaxPhysicalBuses] = {true, true, true, true, true};
     int reconnectDelayMs = 1000;
     int clearStepDelayMs = 150;
     bool recoverDeadWdmOnStartup = true;
     std::vector<std::wstring> excludedKeywordsLower;
+    std::vector<PriorityDeviceEntry> busPriorityDevices[kMaxPhysicalBuses];
 };
 
 // ---------------------------------------------------------------------------
@@ -228,6 +270,60 @@ static std::wstring ToLower(const std::wstring& input) {
     std::wstring result = input;
     CharLowerBuffW(result.data(), static_cast<DWORD>(result.size()));
     return result;
+}
+
+static std::wstring TrimWhitespace(const std::wstring& input) {
+    size_t start = 0;
+    while (start < input.size() && iswspace(input[start])) {
+        start++;
+    }
+    size_t end = input.size();
+    while (end > start && iswspace(input[end - 1])) {
+        end--;
+    }
+    return input.substr(start, end - start);
+}
+
+static bool ParsePriorityDeviceEntry(const WCHAR* rawInput,
+                                     PriorityDeviceEntry& outEntry) {
+    outEntry = {};
+    if (!rawInput || !*rawInput) {
+        return false;
+    }
+
+    std::wstring trimmed = TrimWhitespace(rawInput);
+    if (trimmed.empty()) {
+        return false;
+    }
+
+    struct PrefixRule {
+        const WCHAR* prefix;
+        size_t len;
+        long driverType;
+    };
+    static constexpr PrefixRule kPrefixRules[] = {
+        {L"WDM:", 4, kVmrDevTypeWdm},
+        {L"KS:", 3, kVmrDevTypeKs},
+        {L"MME:", 4, kVmrDevTypeMme},
+        {L"ASIO:", 5, kVmrDevTypeAsio},
+    };
+
+    for (const auto& rule : kPrefixRules) {
+        if (trimmed.size() > rule.len &&
+            _wcsnicmp(trimmed.c_str(), rule.prefix, rule.len) == 0) {
+            std::wstring namePart = TrimWhitespace(trimmed.substr(rule.len));
+            if (namePart.empty()) {
+                return false;
+            }
+            outEntry.driverType = rule.driverType;
+            outEntry.name = std::move(namePart);
+            return true;
+        }
+    }
+
+    outEntry.driverType = 0;
+    outEntry.name = std::move(trimmed);
+    return true;
 }
 
 static const char* DevTypeToParamSuffix(long devType) {
@@ -314,6 +410,18 @@ static void LoadSettings(bool triggerWork) {
         const WCHAR* raw = entry.get();
         if (*raw) {
             loaded.excludedKeywordsLower.push_back(ToLower(raw));
+        }
+    }
+
+    for (int bus = 0; bus < kMaxPhysicalBuses; bus++) {
+        for (int idx = 0; idx < kMaxPriorityEntriesPerBus; idx++) {
+            WindhawkUtils::StringSetting entry =
+                WindhawkUtils::StringSetting::make(
+                    L"busA%dPriorityDevices[%d]", bus + 1, idx);
+            PriorityDeviceEntry parsed;
+            if (ParsePriorityDeviceEntry(entry.get(), parsed)) {
+                loaded.busPriorityDevices[bus].push_back(std::move(parsed));
+            }
         }
     }
 
@@ -810,56 +918,110 @@ static void ResetAllBusStates() {
     }
 }
 
-static void ReconnectSingleBus(const VmrApi& api,
-                               IMMDeviceEnumerator* pEnumerator,
-                               int busIdx,
-                               const std::wstring& deviceName,
-                               long devType,
-                               const ModSettings& settings) {
-    const char* suffix = DevTypeToParamSuffix(devType);
-    if (!suffix) {
+static bool FindFirstAvailablePriorityTarget(
+    const std::vector<PriorityDeviceEntry>& priorityList,
+    const std::vector<OutputDeviceEntry>& vmrOutputs,
+    const CoreAudioSnapshot& audioSnap,
+    const std::wstring& currName,
+    long currType,
+    const ModSettings& settings,
+    std::wstring& outExactName,
+    long& outDevType) {
+    for (const auto& entry : priorityList) {
+        if (IsDeviceExcluded(entry.name, settings)) {
+            continue;
+        }
+
+        long candidateType = entry.driverType;
+        if (candidateType == 0) {
+            if (!currName.empty() &&
+                _wcsicmp(currName.c_str(), entry.name.c_str()) == 0 &&
+                currType != 0) {
+                candidateType = currType;
+            } else {
+                candidateType = InferTypeFromDeviceList(vmrOutputs, entry.name);
+            }
+        }
+        if (candidateType == 0) {
+            continue;
+        }
+
+        std::wstring exact;
+        if (!FindVmrOutputDeviceName(vmrOutputs, entry.name, candidateType,
+                                     &exact)) {
+            continue;
+        }
+
+        if (candidateType == kVmrDevTypeWdm &&
+            audioSnap.activeRenderNamesLower.count(ToLower(exact)) == 0) {
+            continue;
+        }
+
+        outExactName = std::move(exact);
+        outDevType = candidateType;
+        return true;
+    }
+    return false;
+}
+
+static void ApplyBusDevice(const VmrApi& api,
+                           IMMDeviceEnumerator* pEnumerator,
+                           int busIdx,
+                           const std::wstring& expectedCurrName,
+                           long expectedCurrType,
+                           const std::wstring& targetName,
+                           long targetType,
+                           const ModSettings& settings) {
+    const char* targetSuffix = DevTypeToParamSuffix(targetType);
+    if (!targetSuffix) {
         Wh_Log(L"Bus A%d: unsupported driver type %ld for \"%s\".", busIdx + 1,
-               devType, deviceName.c_str());
+               targetType, targetName.c_str());
         g_busStates[busIdx].pendingReconnect = false;
         g_busStates[busIdx].failedAttemptsThisEpisode++;
         return;
     }
 
-    // Re-verify Voicemeeter still holds the exact same assignment (unless we
-    // preserved a transiently blanked bus from our own failed retry).
     std::wstring currentName;
     long currentType = 0;
     if (api.IsParametersDirty() < 0 ||
         !ReadBusAssignment(api, busIdx, currentName, currentType) ||
-        (_wcsicmp(currentName.c_str(), deviceName.c_str()) != 0 &&
+        (_wcsicmp(currentName.c_str(), expectedCurrName.c_str()) != 0 &&
          !(currentName.empty() && g_busStates[busIdx].preserveIfBlank))) {
-        Wh_Log(L"Bus A%d changed externally before reconnect; aborting.",
+        Wh_Log(L"Bus A%d changed externally before apply; aborting.",
                busIdx + 1);
         g_busStates[busIdx].pendingReconnect = false;
+        g_busStates[busIdx].pendingTargetKey.clear();
         g_busStates[busIdx].sawDisconnected = false;
         g_busStates[busIdx].preserveIfBlank = false;
         return;
     }
 
     auto vmrOutputs = EnumerateVmrOutputDevices(api);
-    std::wstring exactDeviceName;
-    if (!FindVmrOutputDeviceName(vmrOutputs, deviceName, devType,
-                                 &exactDeviceName)) {
-        Wh_Log(L"Bus A%d device \"%s\" vanished again before reconnect.",
-               busIdx + 1, deviceName.c_str());
+    std::wstring exactTargetName;
+    if (!FindVmrOutputDeviceName(vmrOutputs, targetName, targetType,
+                                 &exactTargetName)) {
+        Wh_Log(L"Bus A%d device \"%s\" vanished again before apply.",
+               busIdx + 1, targetName.c_str());
         g_busStates[busIdx].pendingReconnect = false;
+        g_busStates[busIdx].pendingTargetKey.clear();
         g_busStates[busIdx].sawDisconnected = true;
         return;
     }
 
-    if (devType == kVmrDevTypeWdm) {
+    bool sameTargetAsCurrent =
+        !currentName.empty() &&
+        _wcsicmp(currentName.c_str(), exactTargetName.c_str()) == 0 &&
+        (currentType == 0 || currentType == targetType);
+
+    if (sameTargetAsCurrent && targetType == kVmrDevTypeWdm) {
         CoreAudioSnapshot audioSnap =
             InspectActiveCoreAudioEndpoints(pEnumerator);
-        std::wstring lowerName = ToLower(deviceName);
+        std::wstring lowerName = ToLower(exactTargetName);
         if (audioSnap.activeVmSessionNamesLower.count(lowerName) > 0) {
             Wh_Log(L"Bus A%d \"%s\" already has an active WASAPI session.",
-                   busIdx + 1, deviceName.c_str());
+                   busIdx + 1, exactTargetName.c_str());
             g_busStates[busIdx].pendingReconnect = false;
+            g_busStates[busIdx].pendingTargetKey.clear();
             g_busStates[busIdx].sawDisconnected = false;
             g_busStates[busIdx].preserveIfBlank = false;
             g_busStates[busIdx].failedAttemptsThisEpisode = 0;
@@ -867,45 +1029,69 @@ static void ReconnectSingleBus(const VmrApi& api,
         }
     }
 
-    char setParam[64];
-    _snprintf_s(setParam, sizeof(setParam), _TRUNCATE, "Bus[%d].device.%s",
-                busIdx, suffix);
-
-    Wh_Log(L"Reconnecting Bus A%d: clearing and re-selecting %s \"%s\"...",
-           busIdx + 1, DevTypeToLabel(devType), deviceName.c_str());
-
-    long clearRc = api.SetParameterStringW(setParam, L"");
+    bool stopping = false;
     g_busStates[busIdx].lastAttemptTick = GetTickCount64();
 
-    if (clearRc != 0) {
-        Wh_Log(L"Bus A%d clear (%S) returned %ld.", busIdx + 1, setParam,
-               clearRc);
-    }
+    if (!currentName.empty()) {
+        long clearType = (currentType != 0)
+                             ? currentType
+                             : (expectedCurrType != 0 ? expectedCurrType
+                                                      : targetType);
+        const char* clearSuffix = DevTypeToParamSuffix(clearType);
+        if (!clearSuffix) {
+            clearSuffix = targetSuffix;
+        }
 
-    // Wait briefly so Voicemeeter detaches the dead handle before re-assigning.
-    bool stopping =
-        !SleepInterruptibly(static_cast<DWORD>(settings.clearStepDelayMs));
+        char clearParam[64];
+        _snprintf_s(clearParam, sizeof(clearParam), _TRUNCATE,
+                    "Bus[%d].device.%s", busIdx, clearSuffix);
 
-    // Confirm Voicemeeter cleared the bus string (poll lightly up to 350ms).
-    if (!stopping) {
-        for (int poll = 0; poll < 7; poll++) {
-            api.IsParametersDirty();
-            std::wstring checkName;
-            long checkType = 0;
-            if (ReadBusAssignment(api, busIdx, checkName, checkType) &&
-                checkName.empty()) {
-                break;
-            }
-            if (!SleepInterruptibly(50)) {
-                stopping = true;
-                break;
+        if (sameTargetAsCurrent) {
+            Wh_Log(L"Reconnecting Bus A%d: clearing and re-selecting %s \"%s\"...",
+                   busIdx + 1, DevTypeToLabel(targetType),
+                   exactTargetName.c_str());
+        } else {
+            Wh_Log(L"Switching Bus A%d from \"%s\" to priority device %s \"%s\"...",
+                   busIdx + 1, currentName.c_str(), DevTypeToLabel(targetType),
+                   exactTargetName.c_str());
+        }
+
+        long clearRc = api.SetParameterStringW(clearParam, L"");
+        if (clearRc != 0) {
+            Wh_Log(L"Bus A%d clear (%S) returned %ld.", busIdx + 1, clearParam,
+                   clearRc);
+        }
+
+        stopping = !SleepInterruptibly(
+            static_cast<DWORD>(settings.clearStepDelayMs));
+        if (!stopping) {
+            for (int poll = 0; poll < 7; poll++) {
+                api.IsParametersDirty();
+                std::wstring checkName;
+                long checkType = 0;
+                if (ReadBusAssignment(api, busIdx, checkName, checkType) &&
+                    checkName.empty()) {
+                    break;
+                }
+                if (!SleepInterruptibly(50)) {
+                    stopping = true;
+                    break;
+                }
             }
         }
+    } else {
+        Wh_Log(L"Selecting Bus A%d priority device %s \"%s\"...",
+               busIdx + 1, DevTypeToLabel(targetType),
+               exactTargetName.c_str());
     }
 
-    // Always restore the device selection even if shutting down mid-step so we
+    char setParam[64];
+    _snprintf_s(setParam, sizeof(setParam), _TRUNCATE, "Bus[%d].device.%s",
+                busIdx, targetSuffix);
+
+    // Always apply target assignment even if shutting down mid-step so we
     // never leave the user's bus blank.
-    long setRc = api.SetParameterStringW(setParam, exactDeviceName.c_str());
+    long setRc = api.SetParameterStringW(setParam, exactTargetName.c_str());
     g_busStates[busIdx].lastAttemptTick = GetTickCount64();
 
     if (stopping) {
@@ -913,7 +1099,7 @@ static void ReconnectSingleBus(const VmrApi& api,
     }
 
     if (setRc != 0) {
-        Wh_Log(L"Bus A%d re-select (%S) failed with rc=%ld.", busIdx + 1,
+        Wh_Log(L"Bus A%d select (%S) failed with rc=%ld.", busIdx + 1,
                setParam, setRc);
         g_busStates[busIdx].pendingReconnect = false;
         g_busStates[busIdx].sawDisconnected = true;
@@ -934,16 +1120,17 @@ static void ReconnectSingleBus(const VmrApi& api,
 
         std::wstring afterName;
         long afterType = 0;
-        assignedOk = ReadBusAssignment(api, busIdx, afterName, afterType) &&
-                     _wcsicmp(afterName.c_str(), deviceName.c_str()) == 0;
+        assignedOk =
+            ReadBusAssignment(api, busIdx, afterName, afterType) &&
+            _wcsicmp(afterName.c_str(), exactTargetName.c_str()) == 0;
 
         sessionOk = true;
-        if (assignedOk && devType == kVmrDevTypeWdm) {
+        if (assignedOk && targetType == kVmrDevTypeWdm) {
             CoreAudioSnapshot afterSnap =
                 InspectActiveCoreAudioEndpoints(pEnumerator);
             if (afterSnap.anyActiveVmSession &&
                 afterSnap.activeVmSessionNamesLower.count(
-                    ToLower(deviceName)) == 0) {
+                    ToLower(exactTargetName)) == 0) {
                 sessionOk = false;
             }
         }
@@ -957,15 +1144,18 @@ static void ReconnectSingleBus(const VmrApi& api,
     g_busStates[busIdx].startupRecoveryDone = true;
 
     if (assignedOk && sessionOk) {
+        g_busStates[busIdx].trackedName = exactTargetName;
+        g_busStates[busIdx].trackedType = targetType;
         g_busStates[busIdx].sawDisconnected = false;
         g_busStates[busIdx].preserveIfBlank = false;
+        g_busStates[busIdx].pendingTargetKey.clear();
         g_busStates[busIdx].failedAttemptsThisEpisode = 0;
-        Wh_Log(L"Bus A%d reconnected to \"%s\" (%s) without engine restart.",
-               busIdx + 1, deviceName.c_str(), DevTypeToLabel(devType));
+        Wh_Log(L"Bus A%d connected to \"%s\" (%s) without engine restart.",
+               busIdx + 1, exactTargetName.c_str(), DevTypeToLabel(targetType));
     } else {
         g_busStates[busIdx].preserveIfBlank = !assignedOk;
         g_busStates[busIdx].failedAttemptsThisEpisode++;
-        Wh_Log(L"Bus A%d reconnect verification incomplete (assigned=%d, "
+        Wh_Log(L"Bus A%d verification incomplete (assigned=%d, "
                L"sessionOk=%d, attempt %d/%d).",
                busIdx + 1, assignedOk ? 1 : 0, sessionOk ? 1 : 0,
                g_busStates[busIdx].failedAttemptsThisEpisode,
@@ -1030,6 +1220,121 @@ static DWORD EvaluateBusesAndComputeWaitMs(VmrApi& api,
         std::wstring currName;
         long currType = 0;
         if (!ReadBusAssignment(api, i, currName, currType)) {
+            continue;
+        }
+
+        // Priority-list mode: resolve to the highest-priority available device.
+        if (!settings.busPriorityDevices[i].empty()) {
+            if (!settings.monitorBus[i]) {
+                state.sawDisconnected = false;
+                state.pendingReconnect = false;
+                state.pendingTargetKey.clear();
+                continue;
+            }
+
+            std::wstring targetName;
+            long targetType = 0;
+            if (!FindFirstAvailablePriorityTarget(
+                    settings.busPriorityDevices[i], vmrOutputs, audioSnap,
+                    currName, currType, settings, targetName, targetType)) {
+                if (!currName.empty() && !state.sawDisconnected) {
+                    Wh_Log(L"Bus A%d waiting for any configured priority device "
+                           L"(currently \"%s\").",
+                           i + 1, currName.c_str());
+                }
+                state.sawDisconnected = true;
+                state.pendingReconnect = false;
+                state.pendingTargetKey.clear();
+                state.failedAttemptsThisEpisode = 0;
+                continue;
+            }
+
+            std::wstring targetKey =
+                std::wstring(DevTypeToLabel(targetType)) + L":" +
+                ToLower(targetName);
+            if (!state.pendingTargetKey.empty() &&
+                state.pendingTargetKey != targetKey) {
+                state.pendingReconnect = false;
+                state.failedAttemptsThisEpisode = 0;
+                state.lastAttemptTick = 0;
+            }
+
+            bool sameDevice =
+                !currName.empty() &&
+                _wcsicmp(currName.c_str(), targetName.c_str()) == 0 &&
+                (currType == 0 || currType == targetType);
+
+            if (sameDevice) {
+                state.trackedName = targetName;
+                state.trackedType = targetType;
+
+                bool hasActiveSession =
+                    (targetType == kVmrDevTypeWdm) &&
+                    (audioSnap.activeVmSessionNamesLower.count(
+                         ToLower(targetName)) > 0);
+                if (targetType == kVmrDevTypeWdm && hasActiveSession) {
+                    if (state.sawDisconnected || state.pendingReconnect) {
+                        Wh_Log(L"Bus A%d \"%s\" is already streaming actively.",
+                               i + 1, targetName.c_str());
+                    }
+                    state.sawDisconnected = false;
+                    state.preserveIfBlank = false;
+                    state.pendingReconnect = false;
+                    state.pendingTargetKey.clear();
+                    state.failedAttemptsThisEpisode = 0;
+                    state.startupRecoveryDone = true;
+                    continue;
+                }
+
+                bool needsSameRecover =
+                    state.sawDisconnected ||
+                    (targetType == kVmrDevTypeWdm &&
+                     audioSnap.anyActiveVmSession && !hasActiveSession &&
+                     startupGraceElapsed &&
+                     (settings.recoverDeadWdmOnStartup ||
+                      state.startupRecoveryDone));
+                if (!needsSameRecover) {
+                    state.startupRecoveryDone = true;
+                    continue;
+                }
+            }
+
+            if (state.failedAttemptsThisEpisode >= kMaxRetryAttempts) {
+                continue;
+            }
+
+            ULONGLONG elapsedSinceAttempt = now - state.lastAttemptTick;
+            if (state.lastAttemptTick != 0 &&
+                elapsedSinceAttempt < kRetryCooldownMs) {
+                DWORD rem = static_cast<DWORD>(kRetryCooldownMs -
+                                               elapsedSinceAttempt);
+                nextWaitMs = std::min(nextWaitMs, std::max<DWORD>(rem, 50));
+                continue;
+            }
+
+            if (!state.pendingReconnect ||
+                state.pendingTargetKey != targetKey) {
+                state.pendingReconnect = true;
+                state.pendingTargetKey = targetKey;
+                state.readySinceTick = now;
+                Wh_Log(L"Bus A%d priority target ready (\"%s\", %s); "
+                       L"settling %d ms...",
+                       i + 1, targetName.c_str(), DevTypeToLabel(targetType),
+                       settings.reconnectDelayMs);
+            }
+
+            ULONGLONG settledFor = now - state.readySinceTick;
+            if (settledFor <
+                static_cast<ULONGLONG>(settings.reconnectDelayMs)) {
+                DWORD rem = static_cast<DWORD>(
+                    static_cast<ULONGLONG>(settings.reconnectDelayMs) -
+                    settledFor);
+                nextWaitMs = std::min(nextWaitMs, std::max<DWORD>(rem, 50));
+                continue;
+            }
+
+            ApplyBusDevice(api, pEnumerator, i, currName, currType, targetName,
+                           targetType, settings);
             continue;
         }
 
@@ -1161,8 +1466,8 @@ static DWORD EvaluateBusesAndComputeWaitMs(VmrApi& api,
             continue;
         }
 
-        ReconnectSingleBus(api, pEnumerator, i, currName, effectiveType,
-                           settings);
+        ApplyBusDevice(api, pEnumerator, i, currName, effectiveType, currName,
+                       effectiveType, settings);
         if (IsStopRequested()) {
             return 0;
         }
