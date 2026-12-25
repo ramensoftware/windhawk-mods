@@ -5,8 +5,8 @@
 // @version         0.1.0
 // @author          krishnanblr
 // @github          https://github.com/krishnanblr
-// @include         explorer.exe
-// @compilerOptions -lole32 -luuid -lwinhttp -luser32
+// @include         windhawk.exe
+// @compilerOptions -lole32 -luuid -lwinhttp -luser32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -50,12 +50,49 @@ multi-monitor assignment, and fit style.
 
 ## Notes
 
-- All network requests and COM wallpaper updates run on a background thread so
-  `explorer.exe` stays responsive.
-- Only one instance runs per user session, even if separate Explorer folder
-  processes are enabled.
+- Runs as a **Windhawk tool mod** in a dedicated `windhawk.exe` process rather
+  than inside `explorer.exe`.
+- **Desktop background changes & restoration:** Changing the wallpaper via
+  `IDesktopWallpaper` updates your Windows desktop background and fit style
+  (and replaces any active slideshow or Windows Spotlight background). Before
+  its first change, the mod saves your previous background path(s) and fit
+  style in Windhawk mod storage and restores them when the mod is disabled or
+  unloaded. If Windows Spotlight or a slideshow was previously active, static
+  fallback settings are restored and you can re-enable Spotlight/slideshow in
+  Windows Personalization if desired.
+- **Global shortcut:** `Ctrl+Alt+W` is enabled by default and may conflict with
+  `AltGr+W` on some keyboard layouts or with other apps. You can rebind or
+  disable it under **Settings → Global shortcut**.
+- **Shared storage:** In a regular Windhawk install, mod storage (and the
+  default cache folder) is machine-wide across simultaneously signed-in users.
 - Enable **Mod logs** in Windhawk's Advanced tab to inspect fetch/selection
   details and troubleshoot API queries.
+
+## Network Use and Privacy
+
+Choosing **Local folder(s)** keeps the mod completely offline. Any online source
+connects via WinHTTP (using the system proxy, TLS 1.2+, and blocking HTTPS →
+HTTP downgrades) with the user agent
+`smart-wallpaper-changer/<version> (+https://github.com/krishnanblr)`:
+
+- **Bing Daily (default):** `https://www.bing.com/HPImageArchive.aspx` (sends
+  region and archive days) and images from `www.bing.com`.
+- **Wallhaven:** `https://wallhaven.cc/api/v1/search` (sends categories, purity,
+  sorting, top range, resolution, ratios, query, page, and optional `X-API-Key`
+  header) and images from the URL returned in the response (normally
+  `w.wallhaven.cc`, **without** the API key).
+- **Wikimedia Commons:** `https://commons.wikimedia.org/w/api.php` (sends the
+  selected category and max width) and images from `upload.wikimedia.org`.
+- **NASA Image Library:** `https://images-api.nasa.gov/search` (sends your
+  search query) and asset manifests / images from `images-assets.nasa.gov`.
+- **Picsum Photos:** `https://picsum.photos/v2/list` (sends page number) and
+  `https://picsum.photos/id/<id>/<w>/<h>` (redirects to `fastly.picsum.photos`).
+
+As with any HTTP request, the destination server sees your IP address.
+Connections happen 2.5 s after startup (when **Change wallpaper on startup** is
+on or the interval has passed), every **Change frequency** minutes, on hotkey
+press, and on settings save (when **Change immediately on settings save** is
+on). Failed rotations back off automatically (1, 5, then 15 minutes).
 */
 // ==/WindhawkModReadme==
 
@@ -144,7 +181,7 @@ multi-monitor assignment, and fit style.
 - cache:
   - folder: ""
     $name: Cache / download folder
-    $description: Leave empty to use Windhawk's mod storage folder automatically.
+    $description: 'Leave empty to use Windhawk mod storage automatically. Downloads are placed in a smart-wallpaper-changer subfolder. Windhawk does not delete a custom folder when the mod is removed.'
   - keepHistoryFiles: true
     $name: Keep downloaded wallpapers in cache
     $description: When disabled, only keeps the most recent downloaded file(s) needed for active monitors.
@@ -287,15 +324,11 @@ multi-monitor assignment, and fit style.
 */
 // ==/WindhawkModSettings==
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
+#include <windhawk_tool_mod.h>
+#include <windhawk_utils.h>
 
-#include <windows.h>
 #include <objbase.h>
+#include <shellapi.h>
 #if !defined(NTDDI_VERSION) || (NTDDI_VERSION < NTDDI_WIN8)
 #ifdef NTDDI_VERSION
 #undef NTDDI_VERSION
@@ -313,12 +346,9 @@ multi-monitor assignment, and fit style.
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <iomanip>
 #include <map>
 #include <mutex>
 #include <random>
-#include <set>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -331,13 +361,20 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr wchar_t kUserAgent[] =
-    L"WindhawkSmartWallpaperChanger/1.0 (+https://windhawk.net)";
+    WH_MOD_ID L"/" WH_MOD_VERSION L" (+https://github.com/krishnanblr)";
+constexpr wchar_t kCacheNamespaceDir[] = L"smart-wallpaper-changer";
 constexpr wchar_t kHistoryFileName[] = L"history.txt";
 constexpr wchar_t kHistoryLogName[] = L"history.log";
+constexpr size_t kMaxHistoryLogLines = 500;
 constexpr wchar_t kStateLastChange[] = L"lastChangeEpoch";
 constexpr wchar_t kStateLastSeqId[] = L"lastSequentialId";
 constexpr wchar_t kStateLastSeqSource[] = L"lastSequentialSource";
 constexpr wchar_t kStateLastPicsumPage[] = L"lastPicsumPage";
+constexpr wchar_t kStateBackupSaved[] = L"backupSaved";
+constexpr wchar_t kStateBackupPosition[] = L"backupPosition";
+constexpr wchar_t kStateBackupSlideshow[] = L"backupSlideshow";
+constexpr wchar_t kStateBackupWallpaperAll[] = L"backupWallpaperAll";
+constexpr wchar_t kStateBackupMonitorCount[] = L"backupMonitorCount";
 constexpr DWORD kStartupDelayMs = 2500;
 constexpr int kHotkeyId = 1;
 constexpr DWORD kMaxDownloadBytes = 40u * 1024u * 1024u;  // 40 MB safety cap
@@ -411,8 +448,6 @@ struct WallpaperCandidate {
     std::wstring fallbackUrl; // Optional fallback URL (e.g. Bing 1080p)
     std::wstring assetManifestUrl; // NASA asset manifest JSON URL
     std::wstring fileExt;     // e.g. ".jpg", ".png"
-    int width = 0;
-    int height = 0;
 };
 
 // ============================================================================
@@ -421,27 +456,23 @@ struct WallpaperCandidate {
 
 std::mutex g_settingsMutex;
 ModSettings g_settings;
-HANDLE g_instanceMutex = nullptr;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_reloadEvent = nullptr;
 HANDLE g_workerThread = nullptr;
 std::atomic<bool> g_stopRequested{false};
 std::atomic<bool> g_settingsDirty{false};
 std::atomic<bool> g_settingsTriggerChange{false};
-std::atomic<bool> g_isPrimaryInstance{false};
 
-std::mutex g_activePathsMutex;
-std::unordered_set<std::wstring> g_activeWallpaperPaths;
+std::mutex g_httpMutex;
+HINTERNET g_activeRequest = nullptr;
 
 // ============================================================================
 // String & Utility Helpers
 // ============================================================================
 
 std::wstring GetStringSettingOwned(PCWSTR name) {
-    PCWSTR raw = Wh_GetStringSetting(name);
-    std::wstring result = raw ? raw : L"";
-    Wh_FreeStringSetting(raw);
-    return result;
+    auto value = WindhawkUtils::StringSetting::make(name);
+    return std::wstring(value.get());
 }
 
 std::wstring TrimWide(const std::wstring& s) {
@@ -1093,23 +1124,38 @@ ModSettings LoadSettings() {
     return s;
 }
 
-fs::path GetCacheRoot(const ModSettings& s) {
+fs::path GetModStorageDir() {
+    wchar_t storageBuf[MAX_PATH * 2]{};
+    size_t len = Wh_GetModStoragePath(storageBuf, std::size(storageBuf));
+    if (len == 0) {
+        Wh_Log(L"Wh_GetModStoragePath failed.");
+        return {};
+    }
+    fs::path dir(std::wstring(storageBuf, len));
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    if (ec) {
+        Wh_Log(L"Failed to create mod storage dir: %s", dir.c_str());
+        return {};
+    }
+    return dir;
+}
+
+fs::path GetCacheRoot(const ModSettings& s, const fs::path& storageDir) {
     fs::path root;
     if (!s.cacheFolder.empty()) {
-        root = fs::path(s.cacheFolder);
+        root = fs::path(s.cacheFolder) / kCacheNamespaceDir;
+    } else if (!storageDir.empty()) {
+        root = storageDir / L"cache" / kCacheNamespaceDir;
     } else {
-        wchar_t storageBuf[MAX_PATH * 2]{};
-        size_t len = Wh_GetModStoragePath(storageBuf, std::size(storageBuf));
-        if (len > 0) {
-            root = fs::path(std::wstring(storageBuf, len)) / L"cache";
-        } else {
-            std::wstring localAppData = ExpandEnvVars(L"%LOCALAPPDATA%");
-            root = fs::path(localAppData) / L"WindhawkSmartWallpaperChanger" /
-                   L"cache";
-        }
+        return {};
     }
     std::error_code ec;
     fs::create_directories(root, ec);
+    if (ec) {
+        Wh_Log(L"Failed to create cache dir: %s", root.c_str());
+        return {};
+    }
     return root;
 }
 
@@ -1160,21 +1206,47 @@ void SaveHistory(const fs::path& cacheRoot,
     }
 }
 
-void AppendHistoryLog(const fs::path& cacheRoot,
+void AppendHistoryLog(const fs::path& storageDir,
                       const WallpaperCandidate& c,
                       const std::wstring& monitorLabel) {
+    if (storageDir.empty()) {
+        return;
+    }
     std::error_code ec;
-    fs::create_directories(cacheRoot, ec);
-    fs::path logFile = cacheRoot / kHistoryLogName;
-    std::ofstream out(logFile, std::ios::binary | std::ios::app);
+    fs::create_directories(storageDir, ec);
+    fs::path logFile = storageDir / kHistoryLogName;
+
+    std::vector<std::string> lines;
+    {
+        std::ifstream in(logFile, std::ios::binary);
+        std::string existing;
+        while (in.is_open() && std::getline(in, existing)) {
+            if (!existing.empty() && existing.back() == '\r') {
+                existing.pop_back();
+            }
+            if (!existing.empty()) {
+                lines.push_back(std::move(existing));
+            }
+        }
+    }
+
+    std::wstring line = FormatTimestampUtc() + L"\t" + c.sourceName + L"\t" +
+                        monitorLabel + L"\t" + c.title + L"\t" + c.localPath +
+                        L"\t" + c.downloadUrl;
+    lines.push_back(WideToUtf8(line));
+
+    std::ofstream out(logFile, std::ios::binary | std::ios::trunc);
     if (!out.is_open()) {
         return;
     }
-    std::wstring line = FormatTimestampUtc() + L"\t" + c.sourceName + L"\t" +
-                        monitorLabel + L"\t" + c.title + L"\t" + c.localPath +
-                        L"\t" + c.downloadUrl + L"\n";
-    std::string utf8 = WideToUtf8(line);
-    out.write(utf8.data(), static_cast<std::streamsize>(utf8.size()));
+    size_t start = 0;
+    if (lines.size() > kMaxHistoryLogLines) {
+        start = lines.size() - kMaxHistoryLogLines;
+    }
+    for (size_t i = start; i < lines.size(); i++) {
+        out.write(lines[i].data(), static_cast<std::streamsize>(lines[i].size()));
+        out.put('\n');
+    }
 }
 
 bool IsImageFileExtension(const std::wstring& extLower, bool includeWebp) {
@@ -1231,9 +1303,19 @@ bool HasValidImageMagic(const fs::path& path) {
     return false;
 }
 
+bool IsModOwnedCacheFile(const std::wstring& fileName,
+                         const std::wstring& sourceName) {
+    std::wstring prefix = ToLowerWide(sourceName) + L"_";
+    std::wstring lowerName = ToLowerWide(fileName);
+    return lowerName.rfind(prefix, 0) == 0;
+}
+
 void PruneCache(const fs::path& cacheRoot,
                 const ModSettings& s,
                 const std::unordered_set<std::wstring>& activePathsLower) {
+    if (cacheRoot.empty()) {
+        return;
+    }
     int limit = s.keepHistoryFiles ? s.maxCacheFiles : 0;
     if (s.keepHistoryFiles && limit <= 0) {
         return;  // Unlimited
@@ -1244,29 +1326,46 @@ void PruneCache(const fs::path& cacheRoot,
         fs::file_time_type mtime;
     };
     std::vector<FileInfo> files;
-    std::error_code ec;
     static const wchar_t* kSourceDirs[] = {L"wallhaven", L"bing", L"wikimedia",
                                            L"nasa", L"picsum"};
     for (const wchar_t* sub : kSourceDirs) {
+        std::error_code ec;
         fs::path dir = cacheRoot / sub;
         if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec)) {
             continue;
         }
-        for (const auto& entry : fs::directory_iterator(dir, ec)) {
-            if (!entry.is_regular_file(ec)) {
+        fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec);
+        if (ec) {
+            continue;
+        }
+        fs::directory_iterator end;
+        for (; it != end; it.increment(ec)) {
+            if (ec) {
+                ec.clear();
+                break;
+            }
+            if (g_stopRequested.load()) {
+                return;
+            }
+            std::error_code entryEc;
+            if (!it->is_regular_file(entryEc) || entryEc) {
                 continue;
             }
-            std::wstring ext = ToLowerWide(entry.path().extension().wstring());
+            std::wstring fileName = it->path().filename().wstring();
+            if (!IsModOwnedCacheFile(fileName, sub)) {
+                continue;
+            }
+            std::wstring ext = ToLowerWide(it->path().extension().wstring());
             if (ext == L".tmp") {
-                fs::remove(entry.path(), ec);
+                fs::remove(it->path(), entryEc);
                 continue;
             }
             if (!IsImageFileExtension(ext, true)) {
                 continue;
             }
-            auto t = entry.last_write_time(ec);
-            if (!ec) {
-                files.push_back({entry.path(), t});
+            auto t = it->last_write_time(entryEc);
+            if (!entryEc) {
+                files.push_back({it->path(), t});
             }
         }
     }
@@ -1297,7 +1396,7 @@ void PruneCache(const fs::path& cacheRoot,
 }
 
 // ============================================================================
-// WinHTTP Client (Timeouts, Redirects, Streaming to Disk, Abortable)
+// WinHTTP Client (Timeouts, Default Safe Redirects, Streaming, Abortable)
 // ============================================================================
 
 struct ScopedWinHttp {
@@ -1311,6 +1410,54 @@ struct ScopedWinHttp {
     ScopedWinHttp(const ScopedWinHttp&) = delete;
     ScopedWinHttp& operator=(const ScopedWinHttp&) = delete;
 };
+
+struct ActiveRequestGuard {
+    HINTERNET h = nullptr;
+
+    bool registerHandle(HINTERNET req) {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        if (g_stopRequested.load()) {
+            WinHttpCloseHandle(req);
+            return false;
+        }
+        g_activeRequest = req;
+        h = req;
+        return true;
+    }
+
+    ~ActiveRequestGuard() {
+        HINTERNET toClose = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(g_httpMutex);
+            if (h && g_activeRequest == h) {
+                toClose = h;
+                g_activeRequest = nullptr;
+            }
+            h = nullptr;
+        }
+        if (toClose) {
+            WinHttpCloseHandle(toClose);
+        }
+    }
+
+    ActiveRequestGuard() = default;
+    ActiveRequestGuard(const ActiveRequestGuard&) = delete;
+    ActiveRequestGuard& operator=(const ActiveRequestGuard&) = delete;
+};
+
+void CancelActiveHttpRequest() {
+    HINTERNET toClose = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        if (g_activeRequest) {
+            toClose = g_activeRequest;
+            g_activeRequest = nullptr;
+        }
+    }
+    if (toClose) {
+        WinHttpCloseHandle(toClose);
+    }
+}
 
 bool WinHttpPerformGet(const std::wstring& url,
                        const std::wstring& extraHeaders,
@@ -1359,8 +1506,18 @@ bool WinHttpPerformGet(const std::wstring& url,
         return false;
     }
 
-    // Responsive timeouts so explorer.exe unload never stalls
+    // Responsive timeouts so unload and offline failures remain snappy
     WinHttpSetTimeouts(hSession.h, 5000, 5000, 10000, 15000);
+
+    // Request TLS 1.2+ (fall back to TLS 1.2 on older Windows 10 builds)
+    DWORD protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 |
+                      WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
+    if (!WinHttpSetOption(hSession.h, WINHTTP_OPTION_SECURE_PROTOCOLS,
+                          &protocols, sizeof(protocols))) {
+        protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
+        WinHttpSetOption(hSession.h, WINHTTP_OPTION_SECURE_PROTOCOLS,
+                         &protocols, sizeof(protocols));
+    }
 
     ScopedWinHttp hConnect(
         WinHttpConnect(hSession.h, uc.lpszHostName, uc.nPort, 0));
@@ -1372,28 +1529,21 @@ bool WinHttpPerformGet(const std::wstring& url,
 
     DWORD flags =
         (uc.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
-    ScopedWinHttp hRequest(WinHttpOpenRequest(
+    HINTERNET rawReq = WinHttpOpenRequest(
         hConnect.h, L"GET", requestTarget.c_str(), nullptr, WINHTTP_NO_REFERER,
-        WINHTTP_DEFAULT_ACCEPT_TYPES, flags));
-    if (!hRequest.h) {
+        WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+    if (!rawReq) {
         Wh_Log(L"WinHttpOpenRequest failed (err=%lu)", GetLastError());
         return false;
     }
 
-    // Allow redirects automatically (needed for Picsum and Wikimedia CDN)
-    DWORD redirectPolicy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
-    WinHttpSetOption(hRequest.h, WINHTTP_OPTION_REDIRECT_POLICY,
-                     &redirectPolicy, sizeof(redirectPolicy));
-
-    // Request TLS 1.2+ (fall back to TLS 1.2 on older Windows 10 builds)
-    DWORD protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2 |
-                      WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_3;
-    if (!WinHttpSetOption(hSession.h, WINHTTP_OPTION_SECURE_PROTOCOLS,
-                          &protocols, sizeof(protocols))) {
-        protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
-        WinHttpSetOption(hSession.h, WINHTTP_OPTION_SECURE_PROTOCOLS,
-                         &protocols, sizeof(protocols));
+    ActiveRequestGuard hRequest;
+    if (!hRequest.registerHandle(rawReq)) {
+        return false;
     }
+
+    // Default WinHTTP redirect policy already allows HTTPS->HTTPS and blocks
+    // HTTPS->HTTP downgrades.
 
     PCWSTR headersPtr =
         extraHeaders.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS
@@ -1630,33 +1780,49 @@ std::vector<WallpaperCandidate> FetchLocalCandidates(const ModSettings& s) {
 }
 
 std::vector<WallpaperCandidate> FetchCachedCandidates(const fs::path& cacheRoot,
+                                                      const std::wstring& source,
                                                       bool includeWebp) {
     std::vector<WallpaperCandidate> results;
+    if (cacheRoot.empty() || source.empty() || source == L"local") {
+        return results;
+    }
     std::error_code ec;
-    static const wchar_t* kSourceDirs[] = {L"wallhaven", L"bing", L"wikimedia",
-                                           L"nasa", L"picsum"};
-    for (const wchar_t* sub : kSourceDirs) {
-        fs::path dir = cacheRoot / sub;
-        if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec)) {
+    fs::path dir = cacheRoot / source;
+    if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec)) {
+        return results;
+    }
+    fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec);
+    if (ec) {
+        return results;
+    }
+    fs::directory_iterator end;
+    for (; it != end; it.increment(ec)) {
+        if (ec) {
+            ec.clear();
+            break;
+        }
+        if (g_stopRequested.load()) {
+            return results;
+        }
+        std::error_code entryEc;
+        if (!it->is_regular_file(entryEc) || entryEc) {
             continue;
         }
-        for (const auto& entry : fs::directory_iterator(dir, ec)) {
-            if (!entry.is_regular_file(ec)) {
-                continue;
-            }
-            std::wstring ext = ToLowerWide(entry.path().extension().wstring());
-            if (!IsImageFileExtension(ext, includeWebp)) {
-                continue;
-            }
-            WallpaperCandidate c;
-            c.id = std::wstring(sub) + L":cache:" +
-                   entry.path().filename().wstring();
-            c.sourceName = std::wstring(sub) + L"-cache";
-            c.title = entry.path().filename().wstring();
-            c.localPath = entry.path().wstring();
-            c.fileExt = ext;
-            results.push_back(std::move(c));
+        std::wstring fileName = it->path().filename().wstring();
+        if (!IsModOwnedCacheFile(fileName, source)) {
+            continue;
         }
+        std::wstring ext = ToLowerWide(it->path().extension().wstring());
+        if (!IsImageFileExtension(ext, includeWebp)) {
+            continue;
+        }
+        WallpaperCandidate c;
+        c.id = source + L":cache:" + fileName;
+        c.sourceName = source + L"-cache";
+        c.title = fileName;
+        c.localPath = it->path().wstring();
+        c.fileExt = ext;
+        results.push_back(std::move(c));
     }
     return results;
 }
@@ -1735,8 +1901,6 @@ std::vector<WallpaperCandidate> FetchWallhavenCandidates(const ModSettings& s) {
         c.title = L"wallhaven-" + wid;
         c.downloadUrl = imgUrl;
         c.fileExt = ExtractExtensionFromUrl(imgUrl, L".jpg");
-        c.width = w;
-        c.height = h;
         results.push_back(std::move(c));
     }
 
@@ -1901,8 +2065,6 @@ std::vector<WallpaperCandidate> FetchWikimediaCandidates(const ModSettings& s) {
         c.downloadUrl = Utf8ToWide(chosenUrl);
         c.fallbackUrl = Utf8ToWide(origUrl);
         c.fileExt = (mime == "image/png") ? L".png" : L".jpg";
-        c.width = w;
-        c.height = h;
         results.push_back(std::move(c));
     }
 
@@ -1944,21 +2106,11 @@ std::vector<WallpaperCandidate> FetchNasaCandidates(const ModSettings& s) {
             continue;
         }
 
-        std::wstring previewUrl;
-        const auto* linksArr = item.get("links");
-        if (linksArr && linksArr->isArray() && !linksArr->asArray()->empty()) {
-            const auto* hrefNode = (*linksArr->asArray())[0].get("href");
-            if (hrefNode && hrefNode->isString()) {
-                previewUrl = Utf8ToWide(hrefNode->asString());
-            }
-        }
-
         WallpaperCandidate c;
         c.id = L"nasa:" + Utf8ToWide(nasaId);
         c.sourceName = L"nasa";
         c.title = Utf8ToWide(title);
         c.assetManifestUrl = Utf8ToWide(manifestHref);
-        c.fallbackUrl = std::move(previewUrl);
         c.fileExt = L".jpg";
         results.push_back(std::move(c));
     }
@@ -2072,8 +2224,6 @@ std::vector<WallpaperCandidate> FetchPicsumCandidates(const ModSettings& s) {
         c.title = L"picsum-" + wid + L" by " + Utf8ToWide(author);
         c.downloadUrl = imgUrl;
         c.fileExt = L".jpg";
-        c.width = s.picsumWidth;
-        c.height = s.picsumHeight;
         results.push_back(std::move(c));
     }
 
@@ -2200,8 +2350,21 @@ bool EnsureLocalFile(WallpaperCandidate& c,
         return fs::exists(c.localPath, ec) && fs::is_regular_file(c.localPath, ec);
     }
 
-    // Check if already cached on disk
+    if (cacheRoot.empty()) {
+        return false;
+    }
+
     std::wstring safeBase = SanitizeFileName(c.id);
+
+    // Resolve NASA asset manifest before checking cache so PNG assets are found
+    // under their actual extension without re-fetching every time.
+    if (c.sourceName == L"nasa" && c.downloadUrl.empty()) {
+        if (!ResolveNasaAssetUrl(c, s)) {
+            Wh_Log(L"Could not resolve NASA asset URL for %s", c.id.c_str());
+            return false;
+        }
+    }
+
     std::wstring ext = c.fileExt.empty() ? L".jpg" : c.fileExt;
     fs::path destPath = cacheRoot / c.sourceName / (safeBase + ext);
     std::error_code ec;
@@ -2211,22 +2374,9 @@ bool EnsureLocalFile(WallpaperCandidate& c,
         return true;
     }
 
-    if (c.sourceName == L"nasa" && c.downloadUrl.empty()) {
-        if (!ResolveNasaAssetUrl(c, s)) {
-            Wh_Log(L"Could not resolve NASA asset URL for %s", c.id.c_str());
-        } else {
-            ext = c.fileExt.empty() ? L".jpg" : c.fileExt;
-            destPath = cacheRoot / c.sourceName / (safeBase + ext);
-        }
-    }
-
-    std::wstring headers;
-    if (c.sourceName == L"wallhaven" && !s.whApiKey.empty()) {
-        headers = L"X-API-Key: " + s.whApiKey + L"\r\n";
-    }
-
+    // Never forward API keys to image CDN hosts.
     if (!c.downloadUrl.empty() &&
-        DownloadImageFile(c.downloadUrl, destPath, headers)) {
+        DownloadImageFile(c.downloadUrl, destPath)) {
         c.localPath = destPath.wstring();
         return true;
     }
@@ -2234,7 +2384,7 @@ bool EnsureLocalFile(WallpaperCandidate& c,
     if (!c.fallbackUrl.empty()) {
         std::wstring fbExt = ExtractExtensionFromUrl(c.fallbackUrl, L".jpg");
         fs::path fbPath = cacheRoot / c.sourceName / (safeBase + fbExt);
-        if (DownloadImageFile(c.fallbackUrl, fbPath, headers)) {
+        if (DownloadImageFile(c.fallbackUrl, fbPath)) {
             c.localPath = fbPath.wstring();
             c.downloadUrl = c.fallbackUrl;
             return true;
@@ -2288,9 +2438,126 @@ std::vector<std::wstring> GetActiveMonitorIds(IDesktopWallpaper* wallpaper) {
     return monitors;
 }
 
-void ApplyRotation(const ModSettings& s) {
-    fs::path cacheRoot = GetCacheRoot(s);
-    std::vector<std::wstring> historyList = LoadHistory(cacheRoot);
+void BackupOriginalWallpaperIfNeeded(IDesktopWallpaper* wallpaper) {
+    if (Wh_GetIntValue(kStateBackupSaved, 0) != 0) {
+        return;
+    }
+
+    DESKTOP_WALLPAPER_POSITION pos = DWPOS_FILL;
+    if (SUCCEEDED(wallpaper->GetPosition(&pos))) {
+        Wh_SetIntValue(kStateBackupPosition, static_cast<int>(pos));
+    }
+
+    DESKTOP_SLIDESHOW_STATE state = static_cast<DESKTOP_SLIDESHOW_STATE>(0);
+    bool slideshowActive = false;
+    if (SUCCEEDED(wallpaper->GetStatus(&state))) {
+        slideshowActive = (state & DSS_SLIDESHOW) != 0;
+    }
+    Wh_SetIntValue(kStateBackupSlideshow, slideshowActive ? 1 : 0);
+
+    LPWSTR allWall = nullptr;
+    if (SUCCEEDED(wallpaper->GetWallpaper(nullptr, &allWall)) && allWall) {
+        Wh_SetStringValue(kStateBackupWallpaperAll, allWall);
+        CoTaskMemFree(allWall);
+    } else {
+        Wh_SetStringValue(kStateBackupWallpaperAll, L"");
+    }
+
+    std::vector<std::wstring> monitorIds = GetActiveMonitorIds(wallpaper);
+    int savedCount = 0;
+    for (size_t i = 0; i < monitorIds.size(); i++) {
+        LPWSTR monWall = nullptr;
+        if (SUCCEEDED(wallpaper->GetWallpaper(monitorIds[i].c_str(), &monWall)) &&
+            monWall) {
+            std::wstring idKey = L"backupMonId_" + std::to_wstring(savedCount);
+            std::wstring pathKey =
+                L"backupMonPath_" + std::to_wstring(savedCount);
+            Wh_SetStringValue(idKey.c_str(), monitorIds[i].c_str());
+            Wh_SetStringValue(pathKey.c_str(), monWall);
+            CoTaskMemFree(monWall);
+            savedCount++;
+        }
+    }
+    Wh_SetIntValue(kStateBackupMonitorCount, savedCount);
+    Wh_SetIntValue(kStateBackupSaved, 1);
+    Wh_Log(L"Saved original desktop wallpaper backup (%d monitor(s), slideshow=%s).",
+           savedCount, slideshowActive ? L"yes" : L"no");
+}
+
+void RestoreOriginalWallpaper() {
+    if (Wh_GetIntValue(kStateBackupSaved, 0) == 0) {
+        return;
+    }
+
+    HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    bool comInit = SUCCEEDED(comHr);
+
+    IDesktopWallpaper* pWallpaper = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
+                                  IID_PPV_ARGS(&pWallpaper));
+    if (SUCCEEDED(hr) && pWallpaper) {
+        int savedPos = Wh_GetIntValue(kStateBackupPosition,
+                                      static_cast<int>(DWPOS_FILL));
+        pWallpaper->SetPosition(
+            static_cast<DESKTOP_WALLPAPER_POSITION>(savedPos));
+
+        int monCount = Wh_GetIntValue(kStateBackupMonitorCount, 0);
+        if (monCount > 0) {
+            for (int i = 0; i < monCount; i++) {
+                std::wstring idKey = L"backupMonId_" + std::to_wstring(i);
+                std::wstring pathKey = L"backupMonPath_" + std::to_wstring(i);
+                std::wstring monId = GetStoredString(idKey.c_str());
+                std::wstring monPath = GetStoredString(pathKey.c_str());
+                if (!monId.empty() && !monPath.empty()) {
+                    pWallpaper->SetWallpaper(monId.c_str(), monPath.c_str());
+                }
+                Wh_DeleteValue(idKey.c_str());
+                Wh_DeleteValue(pathKey.c_str());
+            }
+        } else {
+            std::wstring allPath = GetStoredString(kStateBackupWallpaperAll);
+            if (!allPath.empty()) {
+                pWallpaper->SetWallpaper(nullptr, allPath.c_str());
+            }
+        }
+
+        if (Wh_GetIntValue(kStateBackupSlideshow, 0) != 0) {
+            Wh_Log(L"Original desktop used a slideshow/Spotlight; restored "
+                   L"static wallpaper path(s) and fit style.");
+        } else {
+            Wh_Log(L"Restored original desktop wallpaper and fit style.");
+        }
+
+        pWallpaper->Release();
+    } else {
+        Wh_Log(L"Failed to create IDesktopWallpaper for restore: 0x%08lX", hr);
+    }
+
+    Wh_DeleteValue(kStateBackupPosition);
+    Wh_DeleteValue(kStateBackupSlideshow);
+    Wh_DeleteValue(kStateBackupWallpaperAll);
+    Wh_DeleteValue(kStateBackupMonitorCount);
+    Wh_SetIntValue(kStateBackupSaved, 0);
+
+    if (comInit) {
+        CoUninitialize();
+    }
+}
+
+bool ApplyRotation(const ModSettings& s) {
+    fs::path storageDir = GetModStorageDir();
+    if (storageDir.empty()) {
+        Wh_Log(L"Skipping rotation: Windhawk mod storage path unavailable.");
+        return false;
+    }
+
+    fs::path cacheRoot = GetCacheRoot(s, storageDir);
+    if (s.source != L"local" && cacheRoot.empty()) {
+        Wh_Log(L"Skipping rotation: cache directory unavailable.");
+        return false;
+    }
+
+    std::vector<std::wstring> historyList = LoadHistory(storageDir);
     std::unordered_set<std::wstring> historySet(historyList.begin(),
                                                 historyList.end());
 
@@ -2300,7 +2567,7 @@ void ApplyRotation(const ModSettings& s) {
 
     if (candidates.empty() && s.source != L"local" &&
         s.offlineFallbackToCache) {
-        candidates = FetchCachedCandidates(cacheRoot, s.localIncludeWebp);
+        candidates = FetchCachedCandidates(cacheRoot, s.source, true);
         usedOfflineFallback = !candidates.empty();
         if (usedOfflineFallback) {
             Wh_Log(L"Online source '%s' unavailable; falling back to %zu "
@@ -2312,11 +2579,11 @@ void ApplyRotation(const ModSettings& s) {
     if (candidates.empty()) {
         Wh_Log(L"No wallpaper candidates available for source '%s'.",
                s.source.c_str());
-        return;
+        return false;
     }
 
     if (g_stopRequested.load()) {
-        return;
+        return false;
     }
 
     // Create IDesktopWallpaper COM instance
@@ -2325,8 +2592,10 @@ void ApplyRotation(const ModSettings& s) {
                                   IID_PPV_ARGS(&pWallpaper));
     if (FAILED(hr) || !pWallpaper) {
         Wh_Log(L"CoCreateInstance(CLSID_DesktopWallpaper) failed: 0x%08lX", hr);
-        return;
+        return false;
     }
+
+    BackupOriginalWallpaperIfNeeded(pWallpaper);
 
     DESKTOP_WALLPAPER_POSITION pos = ParseFitStyle(s.fitStyle);
     hr = pWallpaper->SetPosition(pos);
@@ -2344,7 +2613,7 @@ void ApplyRotation(const ModSettings& s) {
     std::unordered_set<std::wstring> activePathsLower;
     std::vector<WallpaperCandidate> appliedItems;
 
-    // Try up to slotsNeeded * 4 attempts so failed downloads seamlessly skip
+    // Try up to 5 attempts per slot so failed downloads seamlessly skip
     // to the next candidate
     for (size_t slot = 0; slot < slotsNeeded; slot++) {
         if (g_stopRequested.load()) {
@@ -2385,7 +2654,7 @@ void ApplyRotation(const ModSettings& s) {
                 appliedItems.push_back(chosen);
                 historyList.push_back(chosen.id);
                 historySet.insert(chosen.id);
-                AppendHistoryLog(cacheRoot, chosen, monLabel);
+                AppendHistoryLog(storageDir, chosen, monLabel);
 
                 if (s.selectionOrder == L"sequential" && !usedOfflineFallback) {
                     Wh_SetStringValue(kStateLastSeqSource, s.source.c_str());
@@ -2408,13 +2677,11 @@ void ApplyRotation(const ModSettings& s) {
 
     if (!appliedItems.empty()) {
         SetStoredInt64(kStateLastChange, GetCurrentEpochSeconds());
-        SaveHistory(cacheRoot, historyList, s.maxHistoryEntries);
-        {
-            std::lock_guard<std::mutex> lock(g_activePathsMutex);
-            g_activeWallpaperPaths = activePathsLower;
-        }
+        SaveHistory(storageDir, historyList, s.maxHistoryEntries);
         PruneCache(cacheRoot, s, activePathsLower);
+        return true;
     }
+    return false;
 }
 
 // ============================================================================
@@ -2515,23 +2782,36 @@ void DrainQueuedHotkeyMessages() {
 // Background Worker Thread
 // ============================================================================
 
-DWORD ComputeWaitTimeoutMs(const ModSettings& s) {
+DWORD ComputeWaitTimeoutMs(const ModSettings& s,
+                           int64_t lastAttemptEpoch,
+                           int consecutiveFailures) {
     if (s.changeIntervalMinutes <= 0) {
         return INFINITE;
     }
     int64_t intervalSec =
         static_cast<int64_t>(s.changeIntervalMinutes) * 60LL;
-    int64_t lastEpoch = GetStoredInt64(kStateLastChange, 0);
     int64_t nowEpoch = GetCurrentEpochSeconds();
-    int64_t elapsed = (lastEpoch > 0 && nowEpoch >= lastEpoch)
-                          ? (nowEpoch - lastEpoch)
-                          : intervalSec;
-    int64_t remainingSec = intervalSec - elapsed;
+
+    int64_t targetDelaySec = intervalSec;
+    int64_t refEpoch = GetStoredInt64(kStateLastChange, 0);
+
+    if (consecutiveFailures > 0 && lastAttemptEpoch > 0) {
+        // Exponential-style backoff after failures: 1m, 5m, 15m (capped at interval)
+        static constexpr int64_t kBackoffSec[] = {60, 300, 900};
+        size_t idx = std::min(static_cast<size_t>(consecutiveFailures - 1),
+                              std::size(kBackoffSec) - 1);
+        targetDelaySec = std::min(kBackoffSec[idx], intervalSec);
+        refEpoch = lastAttemptEpoch;
+    }
+
+    int64_t elapsed = (refEpoch > 0 && nowEpoch >= refEpoch)
+                          ? (nowEpoch - refEpoch)
+                          : targetDelaySec;
+    int64_t remainingSec = targetDelaySec - elapsed;
     if (remainingSec < 1) {
         remainingSec = 1;
     }
-    // Cap individual WaitForMultipleObjects chunks at 24 days to avoid DWORD
-    // overflow
+    // Cap individual waits at 24 days to avoid DWORD overflow
     constexpr int64_t kMaxWaitMs = 24LL * 24LL * 60LL * 60LL * 1000LL;
     int64_t waitMs = remainingSec * 1000LL;
     if (waitMs > kMaxWaitMs) {
@@ -2548,7 +2828,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     MSG initMsg{};
     PeekMessageW(&initMsg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
 
-    // Wait briefly after Explorer starts so shell/desktop is fully ready
+    // Wait briefly after startup so desktop COM services are ready
     if (WaitForSingleObject(g_stopEvent, kStartupDelayMs) == WAIT_OBJECT_0) {
         if (comInit) {
             CoUninitialize();
@@ -2565,6 +2845,22 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     bool hotkeyRegistered = false;
     UpdateHotkeyRegistration(currentSettings, hotkeyRegistered);
 
+    int64_t lastAttemptEpoch = 0;
+    int consecutiveFailures = 0;
+
+    auto runRotationAttempt = [&]() {
+        lastAttemptEpoch = GetCurrentEpochSeconds();
+        if (ApplyRotation(currentSettings)) {
+            consecutiveFailures = 0;
+        } else {
+            consecutiveFailures++;
+            Wh_Log(L"Rotation attempt failed (consecutive failures: %d); "
+                   L"backing off.",
+                   consecutiveFailures);
+        }
+        DrainQueuedHotkeyMessages();
+    };
+
     bool shouldRunNow = false;
     if (currentSettings.changeOnStartup) {
         shouldRunNow = true;
@@ -2579,14 +2875,14 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     }
 
     if (shouldRunNow && !g_stopRequested.load()) {
-        ApplyRotation(currentSettings);
-        DrainQueuedHotkeyMessages();
+        runRotationAttempt();
     }
 
     HANDLE waitHandles[2] = {g_stopEvent, g_reloadEvent};
 
     while (!g_stopRequested.load()) {
-        DWORD timeoutMs = ComputeWaitTimeoutMs(currentSettings);
+        DWORD timeoutMs = ComputeWaitTimeoutMs(
+            currentSettings, lastAttemptEpoch, consecutiveFailures);
         DWORD waitRes = MsgWaitForMultipleObjects(2, waitHandles, FALSE,
                                                   timeoutMs, QS_ALLINPUT);
 
@@ -2603,10 +2899,10 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
                     currentSettings = g_settings;
                 }
                 UpdateHotkeyRegistration(currentSettings, hotkeyRegistered);
+                consecutiveFailures = 0;
             }
             if (triggerNow && !g_stopRequested.load()) {
-                ApplyRotation(currentSettings);
-                DrainQueuedHotkeyMessages();
+                runRotationAttempt();
             }
             continue;
         }
@@ -2624,15 +2920,13 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             }
             if (hotkeyTriggered && !g_stopRequested.load()) {
                 Wh_Log(L"Global hotkey pressed; rotating wallpaper...");
-                ApplyRotation(currentSettings);
-                DrainQueuedHotkeyMessages();
+                runRotationAttempt();
             }
             continue;
         }
 
         if (waitRes == WAIT_TIMEOUT && !g_stopRequested.load()) {
-            ApplyRotation(currentSettings);
-            DrainQueuedHotkeyMessages();
+            runRotationAttempt();
         }
     }
 
@@ -2646,40 +2940,14 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     return 0;
 }
 
-bool AcquireSessionSingleInstanceMutex() {
-    DWORD sessionId = 0;
-    ProcessIdToSessionId(GetCurrentProcessId(), &sessionId);
-    std::wstring mutexName = L"Local\\WindhawkSmartWallpaperChanger_" +
-                             std::to_wstring(sessionId);
-    HANDLE hMutex = CreateMutexW(nullptr, TRUE, mutexName.c_str());
-    if (!hMutex) {
-        return false;
-    }
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(hMutex);
-        return false;
-    }
-    g_instanceMutex = hMutex;
-    return true;
-}
-
 }  // namespace
 
 // ============================================================================
-// Windhawk Mod Lifecycle Callbacks
+// Windhawk Tool Mod Lifecycle Callbacks
 // ============================================================================
 
-BOOL Wh_ModInit() {
-    Wh_Log(L"Initializing Smart Wallpaper Changer...");
-
-    // Ensure only one Explorer instance runs the wallpaper engine per session
-    if (!AcquireSessionSingleInstanceMutex()) {
-        Wh_Log(L"Another Explorer instance is already running Smart Wallpaper "
-               L"Changer; skipping.");
-        g_isPrimaryInstance = false;
-        return TRUE;
-    }
-    g_isPrimaryInstance = true;
+BOOL WhTool_ModInit() {
+    Wh_Log(L"Initializing Smart Wallpaper Changer (tool mod)...");
 
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -2699,11 +2967,6 @@ BOOL Wh_ModInit() {
             CloseHandle(g_reloadEvent);
             g_reloadEvent = nullptr;
         }
-        if (g_instanceMutex) {
-            ReleaseMutex(g_instanceMutex);
-            CloseHandle(g_instanceMutex);
-            g_instanceMutex = nullptr;
-        }
         return FALSE;
     }
 
@@ -2715,9 +2978,6 @@ BOOL Wh_ModInit() {
         CloseHandle(g_reloadEvent);
         g_stopEvent = nullptr;
         g_reloadEvent = nullptr;
-        ReleaseMutex(g_instanceMutex);
-        CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
         return FALSE;
     }
 
@@ -2725,10 +2985,7 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
-    if (!g_isPrimaryInstance) {
-        return;
-    }
+void WhTool_ModSettingsChanged() {
     bool triggerNow = false;
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -2744,10 +3001,7 @@ void Wh_ModSettingsChanged() {
            triggerNow ? L"yes" : L"no");
 }
 
-void Wh_ModUninit() {
-    if (!g_isPrimaryInstance) {
-        return;
-    }
+void WhTool_ModUninit() {
     Wh_Log(L"Uninitializing Smart Wallpaper Changer...");
     g_stopRequested = true;
     if (g_stopEvent) {
@@ -2756,8 +3010,9 @@ void Wh_ModUninit() {
     if (g_reloadEvent) {
         SetEvent(g_reloadEvent);
     }
+    CancelActiveHttpRequest();
     if (g_workerThread) {
-        WaitForSingleObject(g_workerThread, 20000);
+        WaitForSingleObject(g_workerThread, INFINITE);
         CloseHandle(g_workerThread);
         g_workerThread = nullptr;
     }
@@ -2769,10 +3024,6 @@ void Wh_ModUninit() {
         CloseHandle(g_reloadEvent);
         g_reloadEvent = nullptr;
     }
-    if (g_instanceMutex) {
-        ReleaseMutex(g_instanceMutex);
-        CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
-    }
+    RestoreOriginalWallpaper();
     Wh_Log(L"Smart Wallpaper Changer stopped.");
 }
