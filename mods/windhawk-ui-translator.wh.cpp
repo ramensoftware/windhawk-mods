@@ -33,6 +33,7 @@
   - es: Spanish
   - fa: Persian
   - fr: French
+  - he: Hebrew
   - hi: Hindi
   - hr: Croatian
   - ht: Haitian Creole
@@ -71,6 +72,7 @@
   - es: 西班牙语
   - fa: 波斯语
   - fr: 法语
+  - he: 希伯来语
   - hi: 印地语
   - hr: 克罗地亚语
   - ht: 海地克里奥尔语
@@ -278,9 +280,8 @@ the LLM once a base URL and a key are configured. Google is not offered.
 * Requires Windhawk 2.0.0-beta.1 or newer. The mod uses Windhawk's UI
   extension channel, so it works immediately even when enabled or reloaded
   while the UI is already running and after the page reloads.
-* The auto target language follows Windhawk's UI language, then the page or OS
-  language (portable builds may not follow their own instance's); changes apply
-  on the next page load or settings change.
+* The automatic target follows Windhawk's live `<html lang>` value and falls
+  back to `navigator.language` when the page has no language.
 * If the UI fails to start: `windhawk.exe -safe-mode`, or
   `windhawk-cli.exe mod disable windhawk-ui-translator`.
 
@@ -328,6 +329,7 @@ no telemetry.
 
 #include <algorithm>
 #include <atomic>
+#include <condition_variable>
 #include <cwchar>
 #include <deque>
 #include <memory>
@@ -479,9 +481,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   function defaultSettings() {
     return {
       targetLang: 'auto',
-      // Windhawk's own UI language (its Settings\Language value), verbatim:
-      // the page's <html lang> is static and never follows the app.
-      uiLanguage: '',
       provider: 'auto',
       llmFallbackToEdge: true,
       llmBaseUrl: '',
@@ -515,8 +514,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   const state = {
     settings: defaultSettings(),
     settingsSeen: false,
-    settingsCount: 0,
-    connected: false,
     enabled: true,
     // Set by `teardown`: the mod is unloading, so nothing may be sent to it.
     dead: false,
@@ -525,7 +522,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     // Set once an LLM batch failed: the rest of the session stays on Edge.
     llmFallback: false,
     llmWarned: false,
-    googleWarned: false,
     epoch: 0,
     units: new Set(),
     unitByHost: new WeakMap(),
@@ -584,6 +580,10 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   // injection in the same document can build a fresh engine.
   let publicApi = null;
 
+  function requestId() {
+    return String(sessionOffset + BigInt(state.nextRequestId++));
+  }
+
   function log(msg) {
     send(TAG + SEP + 'log' + SEP + clean(msg).slice(0, 500));
   }
@@ -594,10 +594,8 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
 
   function send(text) {
     if (state.dead) return false;
-    const wv = port;
-    if (!wv) return false;
     try {
-      wv.postMessage(text);
+      port.postMessage(text);
       return true;
     } catch (e) {
       return false;
@@ -615,7 +613,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
       version: VERSION,
       enabled: state.enabled,
       settingsSeen: state.settingsSeen,
-      connected: state.connected,
+      connected: !!state.messageListener,
       targetLang: state.targetLang,
       provider: state.provider,
       activeProvider: activeProvider(),
@@ -652,11 +650,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
           done({ status: 0, body: '', error: -1 });
           return;
         }
-        const wv = port;
-        if (!wv) {
-          done({ status: 0, body: '', error: -1 });
-          return;
-        }
         const method = String((opts && opts.method) || 'GET').toUpperCase();
         const url = String((opts && opts.url) || '');
         if (!url) {
@@ -664,7 +657,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
           return;
         }
         const body = String(opts && opts.body != null ? opts.body : '');
-        const id = String(sessionOffset + BigInt(state.nextRequestId++));
+        const id = requestId();
 
         const ms = clamp(state.settings.timeoutMs, 1000, 120000) || 20000;
         const timer = setTimeout(() => {
@@ -678,7 +671,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
         state.stats.requests++;
         // The mod sets Content-Type and adds Authorization only for the
         // validated LLM endpoint (docs/PROTOCOL.md).
-        wv.postMessage([TAG, 'http', String(id), method, url, body].join(SEP));
+        port.postMessage([TAG, 'http', id, method, url, body].join(SEP));
       } catch (e) {
         state.stats.errors++;
         done({ status: 0, body: '', error: -3 });
@@ -2823,11 +2816,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   }
 
   function requestCached(entry) {
-    // No channel (or a dead engine): skip the cache and translate normally.
-    if (state.dead || !port) {
-      queueEntry(entry);
-      return;
-    }
+    if (state.dead) return;
     const key = cacheKey(entry.text, entry.provider);
     if (state.cacheLookupKeys.has(key)) {
       // A hash collision on a key that is already being looked up: do not
@@ -2837,7 +2826,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     }
     // The id is monotonic for the page and shared with http requests, so no
     // reply can ever be mistaken for a later lookup.
-    const id = state.nextRequestId++;
+    const id = requestId();
     const timer = setTimeout(() => {
       const pending = state.cacheLookups.get(id);
       if (!pending || pending.entry !== entry) return;
@@ -2849,7 +2838,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     }, CACHE_LOOKUP_TIMEOUT_MS);
     state.cacheLookups.set(id, { id: id, key: key, entry: entry, timer: timer });
     state.cacheLookupKeys.add(key);
-    if (!send(TAG + SEP + 'cache-get' + SEP + String(id) + SEP + key)) {
+    if (!send(TAG + SEP + 'cache-get' + SEP + id + SEP + key)) {
       // The channel vanished between the check and the send: no reply will
       // ever come, so translate now.
       forgetLookup(id, key);
@@ -2859,7 +2848,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
 
   function onCacheHit(parts) {
     // parts: [tag, 'cache-hit', requestId, key, text]
-    const entry = forgetLookup(Number(parts[2]), parts[3]);
+    const entry = forgetLookup(parts[2], parts[3]);
     if (!entry || entry.state !== 0) return;
     state.stats.cacheHits++;
     completeEntry(entry, parts[4] == null ? '' : parts[4], entry.provider);
@@ -2867,7 +2856,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
 
   function onCacheMiss(parts) {
     // parts: [tag, 'cache-miss', requestId, key]
-    const entry = forgetLookup(Number(parts[2]), parts[3]);
+    const entry = forgetLookup(parts[2], parts[3]);
     if (!entry || entry.state !== 0) return;
     state.stats.cacheMisses++;
     queueEntry(entry);
@@ -3547,14 +3536,20 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   }
 
   function onMutations(records) {
-    if (!state.enabled || !state.settingsSeen) return;
-    for (const record of records) {
-      if (!isOurMutation(record)) {
-        // A settings tab can mount in one React commit; scan on the next task.
-        scheduleScan(0);
+    if (!state.settingsSeen || state.dead) return;
+    if (state.settings.targetLang === 'auto' && records.some((m) =>
+      m.type === 'attributes' && m.target === document.documentElement && m.attributeName === 'lang'
+    )) {
+      const target = resolveTarget('auto');
+      if (target !== state.targetLang) {
+        state.targetLang = target;
+        state.epoch++;
+        teardownAll();
+        if (state.enabled) scheduleScan(0);
         return;
       }
     }
+    if (state.enabled && records.some((record) => !isOurMutation(record))) scheduleScan(0);
   }
 
   function startObserver() {
@@ -3564,7 +3559,10 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
       const observer = new MutationObserver((records) => {
         safe(() => onMutations(records), 'observer');
       });
-      observer.observe(target, { childList: true, subtree: true, characterData: true });
+      observer.observe(target, {
+        childList: true, subtree: true, characterData: true,
+        attributes: true, attributeFilter: ['lang']
+      });
       state.observer = observer;
     } catch (e) {
       problem('observer unavailable: ' + (e && e.message ? e.message : e));
@@ -3592,35 +3590,11 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
 
   function resolveTarget(raw) {
     if (raw && String(raw).toLowerCase() !== 'auto') return normalizeLang(raw);
-    // Windhawk's own UI language is the most reliable signal: index.html is
-    // static `<html lang="en">` and the frontend never updates it.
-    const ui = normalizeLang(state.settings.uiLanguage);
-    if (ui) return ui;
-    let lang = '';
-    try {
-      lang = document.documentElement ? document.documentElement.lang : '';
-    } catch (_) {
-      lang = '';
-    }
-    if (!lang) {
-      try {
-        lang = navigator.language || '';
-      } catch (_) {
-        lang = '';
-      }
-    }
-    return normalizeLang(lang);
+    return normalizeLang(document.documentElement?.lang) || normalizeLang(navigator.language);
   }
 
   function resolveProvider() {
     const p = String(state.settings.provider || 'auto').toLowerCase();
-    if (p === 'google') {
-      if (!state.googleWarned) {
-        state.googleWarned = true;
-        log('provider "google" is not implemented; using Edge');
-      }
-      return 'edge';
-    }
     if (p === 'llm') return 'llm';
     if (p === 'auto') {
       const keySource = String(state.settings.llmKeySource || 'none').toLowerCase();
@@ -3643,8 +3617,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   function rebuildKeysChanged(prev, next) {
     return (
       prev.targetLang !== next.targetLang ||
-      // With targetLang "auto", a UI language change moves the resolved target.
-      prev.uiLanguage !== next.uiLanguage ||
       llmSettingsChanged(prev, next) ||
       glossarySignature(prev) !== glossarySignature(next) ||
       prev.scopeReadme !== next.scopeReadme ||
@@ -3655,24 +3627,10 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     );
   }
 
-  // The first protocol revision had a single `scopeList`; a payload without the
-  // split keys keeps its choice, and no key at all means both are on.
-  function applyScopeSettings(raw, next) {
-    const has = (key) => Object.prototype.hasOwnProperty.call(raw, key);
-    const legacy = has('scopeList') ? !!raw.scopeList : undefined;
-    const fallback = legacy === undefined ? true : legacy;
-    if (!has('scopeModName')) next.scopeModName = fallback;
-    if (!has('scopeModSummary')) next.scopeModSummary = fallback;
-    next.scopeModName = next.scopeModName !== false;
-    next.scopeModSummary = next.scopeModSummary !== false;
-    delete next.scopeList;
-  }
-
   function applySettings(raw) {
     if (!raw || typeof raw !== 'object') return;
     const prev = state.settings;
     const next = Object.assign(defaultSettings(), prev, raw);
-    applyScopeSettings(raw, next);
     next.llmFallbackToEdge = raw.llmFallbackToEdge !== false;
     next.hoverDelayMs = clamp(next.hoverDelayMs, 0, 2000);
     next.batchSize = clamp(next.batchSize, 1, 100);
@@ -3684,10 +3642,12 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     next.gestureToggle = next.gestureToggle !== false;
     if (!next.gestureToggle) lastTwoFingerTapAt = 0;
 
+    const first = !state.settingsSeen;
     state.settings = next;
     state.settingsSeen = true;
     state.settingsAttempts = 0;
 
+    const previousTarget = state.targetLang;
     state.targetLang = resolveTarget(next.targetLang);
     if (llmSettingsChanged(prev, next)) {
       state.llmFallback = false;
@@ -3702,9 +3662,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
       next.clearCache = false;
     }
 
-    const isFirst = state.settingsCount === 0;
-    state.settingsCount++;
-    const changed = isFirst || rebuildKeysChanged(prev, next);
+    const changed = first || previousTarget !== state.targetLang || rebuildKeysChanged(prev, next);
 
     if (!state.targetLang) problem('no target language resolved; idle');
 
@@ -3735,7 +3693,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     if (on) {
       // Recovery from any state: without settings there is nothing to scan.
       if (!state.settingsSeen) {
-        if (!state.connected) connect();
         requestSettings();
       } else {
         scheduleScan(0);
@@ -3748,10 +3705,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     try {
       const data = e && e.data;
       if (typeof data !== 'string' || data.indexOf(TAG + SEP) !== 0) return;
-      if (data === TAG + SEP + 'teardown') {
-        teardown();
-        return;
-      }
       if (data.indexOf(TAG + SEP + 'http' + SEP) === 0) {
         onHttpReply(splitFields(data, 6));
         return;
@@ -3792,26 +3745,19 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   }
 
   function connect() {
-    if (state.dead) return false;
-    const wv = port;
-    if (!wv) return false;
-    if (!state.connected) {
-      try {
-        const listener = (e) => safe(() => onMessage(e), 'message');
-        wv.addEventListener('message', listener);
-        state.messageListener = listener;
-        const closeListener = () => safe(() => teardown(), 'close');
-        wv.addEventListener('close', closeListener);
-        state.closeListener = closeListener;
-        state.connected = true;
-      } catch (e) {
-        detachChannel();
-        problem('message listener: ' + (e && e.message ? e.message : e));
-        return false;
-      }
-      requestSettings();
-      scheduleScan(250);
+    try {
+      const listener = (e) => safe(() => onMessage(e), 'message');
+      port.addEventListener('message', listener);
+      state.messageListener = listener;
+      const closeListener = () => safe(() => teardown(), 'close');
+      port.addEventListener('close', closeListener);
+      state.closeListener = closeListener;
+    } catch (e) {
+      problem('message listener: ' + (e && e.message ? e.message : e));
+      return false;
     }
+    requestSettings();
+    scheduleScan(250);
     return true;
   }
 
@@ -3867,11 +3813,9 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
   }
 
   function detachChannel() {
-    const wv = port;
-    if (!wv) return;
     if (state.messageListener) {
       try {
-        wv.removeEventListener('message', state.messageListener);
+        port.removeEventListener('message', state.messageListener);
       } catch (_) {
         /* ignore */
       }
@@ -3879,7 +3823,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     }
     if (state.closeListener) {
       try {
-        wv.removeEventListener('close', state.closeListener);
+        port.removeEventListener('close', state.closeListener);
       } catch (_) {
         /* ignore */
       }
@@ -3927,7 +3871,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
       }
     }
     state.pending.clear();
-    clearCacheLookups();
     teardownAll();
     try {
       const style = document.getElementById('whtr-style');
@@ -3948,13 +3891,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     }
   }
 
-  function revivify() {
-    if (state.dead) return;
-    if (!state.connected) connect();
-    if (!state.settingsSeen) requestSettings();
-    if (state.enabled && state.settingsSeen) scheduleScan(0);
-  }
-
   // ---------------------------------------------------------------------------
   // Boot
   // ---------------------------------------------------------------------------
@@ -3964,10 +3900,7 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     const engine = prev && prev.__engine;
     if (!port) return;
     if (engine?.alive?.()) {
-      if (engine.usesPort?.(port)) {
-        engine.revive();
-        return;
-      }
+      if (engine.usesPort?.(port)) return;
       engine.teardown?.();
     }
     installCss();
@@ -3980,7 +3913,6 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
 
     publicApi = {
       __engine: {
-        revive: revivify,
         alive: () => !state.dead,
         usesPort: (candidate) => candidate === port,
         teardown
@@ -3994,8 +3926,11 @@ static constexpr wchar_t kEngineJs[] = LR"WHTR_JS(
     window.__WHTR__ = publicApi;
   } catch (e) {
     try {
-      teardown();
-      problem('boot: ' + (e && e.message ? e.message : e));
+      try {
+        problem('boot: ' + (e && e.message ? e.message : e));
+      } finally {
+        teardown();
+      }
     } catch (_) {
       /* ignore */
     }
@@ -4022,9 +3957,6 @@ enum class P1Lifecycle : int {
 
 static std::atomic<P1Lifecycle> g_p1Lifecycle{P1Lifecycle::Init};
 
-// Thread id of the dispatch thread that owns the message-only window.
-static std::atomic<DWORD> g_p1DispatchThreadId{0};
-
 static bool P1IsRunning() {
     return g_p1Lifecycle.load(std::memory_order_acquire) ==
            P1Lifecycle::Running;
@@ -4034,23 +3966,14 @@ static bool P1IsRunning() {
 // P1: settings, HTTP relay and the page bridge
 //
 // The page owns request building and response parsing; the mod only moves
-// bytes. Every whtr1 message is handled on a dedicated dispatch thread that
-// owns a hidden message-only window. The HTTP work runs on a small worker
-// pool, and results travel back through that window so all protocol handling
-// stays serialized on one thread and never blocks Windhawk's shared extension
-// handler thread.
+// bytes. A dedicated consumer serializes page messages, HTTP worker replies
+// and settings pushes without blocking Windhawk's shared extension handler.
 //
 // The protocol is documented in docs/PROTOCOL.md. Messages are separated by
 // U+001F and the last field may contain it, so every split uses a field limit.
 // ---------------------------------------------------------------------------
 
 static constexpr wchar_t kP1Tag[] = L"whtr1";
-static constexpr wchar_t kP1DispatchClass[] = L"WindhawkUITranslator.P1Dispatch";
-static constexpr UINT kP1MsgDrainReplies = WM_APP + 0x51;
-static constexpr UINT kP1MsgSettingsChanged = WM_APP + 0x52;
-// All three private messages are wakeups with no payload.
-static constexpr UINT kP1MsgExtensionMessage = WM_APP + 0x55;
-
 static constexpr size_t kP1MaxMessageChars = 4u * 1024u * 1024u;
 static constexpr size_t kP1MaxUrlChars = 4096;
 static constexpr size_t kP1MaxBodyBytes = 1024u * 1024u;
@@ -4213,7 +4136,6 @@ static std::wstring P1ClipForLog(const std::wstring& text, size_t maxChars) {
 
 struct P1SettingsSnapshot {
     std::wstring targetLang;
-    std::wstring uiLanguage;
     std::wstring provider;
     bool llmFallbackToEdge = true;
     std::wstring llmBaseUrl;
@@ -4247,9 +4169,7 @@ static std::wstring P1ReadStringSetting(PCWSTR name,
     auto value = WindhawkUtils::StringSetting::make(name);
     std::wstring result;
     try {
-        if (value) {
-            result.assign(value);
-        }
+        result.assign(value);
     } catch (...) {
     }
     if (result.empty() && !allowEmpty && fallback) {
@@ -4261,81 +4181,9 @@ static std::wstring P1ReadStringSetting(PCWSTR name,
     return result;
 }
 
-// Owns a registry key for the duration of a read, including an exception path.
-struct P1RegistryKey {
-    HKEY handle = nullptr;
-
-    ~P1RegistryKey() {
-        if (handle) {
-            RegCloseKey(handle);
-        }
-    }
-};
-
-// Windhawk stores the selected UI language itself: HKLM\SOFTWARE\Windhawk\
-// Settings, value Language, 64-bit view. It is not exposed through
-// Wh_GetStringSetting and the frontend never sets documentElement.lang.
-// Portable builds keep the value in settings.ini, so a missing key or value
-// yields an empty string, which the page treats like "follow the page locale".
-// REG_EXPAND_SZ is accepted like REG_SZ; the tag is used verbatim, never
-// expanded.
-static std::wstring P1ReadWindhawkUiLanguage() {
-    P1RegistryKey key;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Windhawk\\Settings", 0,
-                      KEY_READ | KEY_WOW64_64KEY, &key.handle) !=
-        ERROR_SUCCESS) {
-        return std::wstring();
-    }
-
-    std::wstring result;
-    DWORD type = 0;
-    DWORD size = 0;
-    LONG status =
-        RegQueryValueExW(key.handle, L"Language", nullptr, &type, nullptr, &size);
-    // The buffer is caller-owned here (the registry API does not allocate), so
-    // its size is bounded before the second query.
-    if (status == ERROR_SUCCESS && (type == REG_SZ || type == REG_EXPAND_SZ) &&
-        size >= sizeof(wchar_t) && size <= 4096) {
-        std::vector<wchar_t> buffer(size / sizeof(wchar_t) + 1, L'\0');
-        DWORD dataSize = size;
-        DWORD secondType = 0;
-        status = RegQueryValueExW(key.handle, L"Language", nullptr, &secondType,
-                                  reinterpret_cast<BYTE*>(buffer.data()),
-                                  &dataSize);
-        // The type is required again: a value replaced between the two queries
-        // must not have its bytes read as a string.
-        if (status == ERROR_SUCCESS &&
-            (secondType == REG_SZ || secondType == REG_EXPAND_SZ)) {
-            size_t chars = std::min<size_t>(dataSize / sizeof(wchar_t),
-                                            buffer.size() - 1);
-            // A REG_SZ size usually includes its terminator, but not every
-            // writer does; drop trailing NULs before trimming.
-            while (chars > 0 && buffer[chars - 1] == L'\0') {
-                --chars;
-            }
-            result.assign(buffer.data(), chars);
-            auto isSpace = [](wchar_t ch) {
-                return ch == L' ' || ch == L'\t' || ch == L'\r' ||
-                       ch == L'\n' || ch == L'\v' || ch == L'\f';
-            };
-            size_t begin = 0;
-            while (begin < result.size() && isSpace(result[begin])) {
-                ++begin;
-            }
-            size_t end = result.size();
-            while (end > begin && isSpace(result[end - 1])) {
-                --end;
-            }
-            result = result.substr(begin, end - begin);
-        }
-    }
-    return result;
-}
-
 static P1SettingsSnapshot P1ReadSettings() {
     P1SettingsSnapshot s;
     s.targetLang = P1ReadStringSetting(L"targetLang", L"auto", false);
-    s.uiLanguage = P1ReadWindhawkUiLanguage();
     s.provider = P1ReadStringSetting(L"provider", L"auto", false);
     s.llmFallbackToEdge = Wh_GetIntSetting(L"llmFallbackToEdge") != 0;
     s.llmBaseUrl = P1ReadStringSetting(L"llmBaseUrl", L"", true);
@@ -4353,11 +4201,9 @@ static P1SettingsSnapshot P1ReadSettings() {
     for (int index = 0;; ++index) {
         auto value = WindhawkUtils::StringSetting::make(L"glossary[%d]", index);
         std::wstring entry;
-        if (value) {
-            try {
-                entry.assign(value);
-            } catch (...) {
-            }
+        try {
+            entry.assign(value);
+        } catch (...) {
         }
         if (entry.empty()) {
             break;
@@ -4391,7 +4237,6 @@ static P1SettingsSnapshot P1ReadSettings() {
     return s;
 }
 
-// Also invalidates the derived cache TTL.
 static std::atomic<long> g_p1SettingsGeneration{0};
 
 static void P1JsonEscapeAppend(std::wstring& out, const std::wstring& value) {
@@ -4478,7 +4323,6 @@ static std::wstring P1BuildSettingsJson(const P1SettingsSnapshot& s,
     };
 
     appendString(L"targetLang", s.targetLang);
-    appendString(L"uiLanguage", s.uiLanguage);
     appendString(L"provider", s.provider);
     appendBool(L"llmFallbackToEdge", s.llmFallbackToEdge);
     appendString(L"llmBaseUrl", s.llmBaseUrl);
@@ -4872,34 +4716,24 @@ static std::shared_ptr<const P1Configuration> P1GetConfiguration() {
 }
 
 // ---------------------------------------------------------------------------
-// Dispatch-thread message window
-//
-// Win32 marshalling: the window is created on the dedicated dispatch thread,
-// workers and Windhawk's extension handler only PostMessage to it, and the
-// window procedure runs on the dispatch thread. A message-only window is never
-// visible and is not enumerated. The class is registered against the mod's own
-// module, so the window procedure cannot be resolved from another image.
+// Dispatch state. Only the consumer accesses page readiness and loads the
+// cache. Producers publish all work under the same lock as the wait predicate.
 // ---------------------------------------------------------------------------
 
-static std::atomic<HWND> g_p1DispatchWindow{nullptr};
-static std::atomic<bool> g_p1DispatchClassRegistered{false};
-static std::atomic<bool> g_p1PageReady{false};
-static std::atomic<bool> g_p1SettingsDirty{false};
-static std::atomic<bool> g_p1PumpStop{false};
-static std::atomic<bool> g_p1LogWakeFailure{false};
+static std::mutex g_p1DispatchMutex;
+static std::condition_variable g_p1DispatchCv;
+static HANDLE g_p1DispatchThread = nullptr;
+static bool g_p1DispatchStopping = false;
+static bool g_p1SettingsDirty = false;
+static bool g_p1PageReady = false;
 static std::atomic<bool> g_p1LogInboundFull{false};
 static std::atomic<bool> g_p1LogInboundFailure{false};
-static std::mutex g_p1InboundMutex;
 static std::deque<std::wstring> g_p1Inbound;
 static size_t g_p1InboundChars = 0;
-static constexpr size_t kP1InboundLimit = 256;
+static constexpr size_t kP1InboundLimit = 4096;
 static constexpr size_t kP1InboundCharLimit = 8u * 1024u * 1024u;
 
-// Handle of the mod DLL itself, obtained from a function address so it is the
-// module that owns P1DispatchWndProc even when the host image differs.
-static HMODULE g_modModule = nullptr;
-
-static void P1DrainRepliesOnUiThread(bool postReplies);
+static DWORD WINAPI P1DispatchThreadProc(void*);
 static void P1PushSettings(const wchar_t* reason);
 static void P1HandleMessage(const std::wstring& text);
 
@@ -4912,10 +4746,8 @@ static void P1HandleMessage(const std::wstring& text);
 // at once if it already is, covering late-load, reload and hot-reload.
 //
 // Windhawk invokes every extension's message handler on one shared thread, so
-// the handler only copies the message and posts it to a dedicated dispatch
-// thread that owns the message-only window. P1HandleMessage, HTTP worker
-// replies and settings pushes all run on that thread, and it exits when the
-// dispatch window is destroyed.
+// the handler only queues messages, starting the consumer on first use.
+// The windowless runtime broker never sends a message.
 // ---------------------------------------------------------------------------
 
 using WhUiExtensionMessageHandler = void (*)(void* context,
@@ -4939,11 +4771,6 @@ static std::atomic<unsigned long long> g_p1UiExtensionId{0};
 static std::mutex g_p1PagePostMutex;
 static FnWhUiExtensionPostMessage g_p1WhUiExtensionPostMessage = nullptr;
 static FnWhUiExtensionUnregister g_p1WhUiExtensionUnregister = nullptr;
-static HANDLE g_p1ExtensionThread = nullptr;
-static std::atomic<bool> g_p1ExtensionPumpReady{false};
-
-static LRESULT CALLBACK P1DispatchWndProc(HWND, UINT, WPARAM, LPARAM);
-static void P1BlockUnload(const wchar_t* reason);
 
 // Hands a protocol message to the page through the UI extension port.
 static bool P1PostTextToPage(const std::wstring& text) {
@@ -4957,17 +4784,6 @@ static bool P1PostTextToPage(const std::wstring& text) {
         return false;
     }
     return post(id, text.c_str(), text.size()) != 0;
-}
-
-static void P1WakeDispatch(UINT message) {
-    HWND window = g_p1DispatchWindow.load();
-    if (window && !PostMessageW(window, message, 0, 0)) {
-        DWORD error = GetLastError();
-        if (!g_p1LogWakeFailure.exchange(true)) {
-            Wh_Log(L"[p1] dispatch wakeup %u failed (%lu)",
-                   message, error);
-        }
-    }
 }
 
 static void P1ExtensionMessageHandler(void*, unsigned long long extension,
@@ -4989,10 +4805,9 @@ static void P1ExtensionMessageHandler(void*, unsigned long long extension,
             }
             return;
         }
-        bool wake = false;
         {
-            std::lock_guard lock(g_p1InboundMutex);
-            if (!P1IsRunning() || !g_p1DispatchWindow.load()) {
+            std::lock_guard lock(g_p1DispatchMutex);
+            if (!P1IsRunning()) {
                 return;
             }
             if (g_p1Inbound.size() >= kP1InboundLimit ||
@@ -5002,13 +4817,19 @@ static void P1ExtensionMessageHandler(void*, unsigned long long extension,
                 }
                 return;
             }
-            wake = g_p1Inbound.empty();
+            if (!g_p1DispatchThread) {
+                g_p1DispatchThread = CreateThread(
+                    nullptr, 0, P1DispatchThreadProc, nullptr, 0, nullptr);
+                if (!g_p1DispatchThread) {
+                    Wh_Log(L"[p1] dispatch thread creation failed (%lu)",
+                           GetLastError());
+                    return;
+                }
+            }
             g_p1Inbound.emplace_back(message, length);
             g_p1InboundChars += length;
         }
-        if (wake) {
-            P1WakeDispatch(kP1MsgExtensionMessage);
-        }
+        g_p1DispatchCv.notify_one();
     } catch (...) {
         if (!g_p1LogInboundFailure.exchange(true)) {
             Wh_Log(L"[p1] extension queue allocation failed");
@@ -5016,224 +4837,26 @@ static void P1ExtensionMessageHandler(void*, unsigned long long extension,
     }
 }
 
-static void P1DrainInbound() {
-    // Yield to other pump messages even under continuous input.
-    for (size_t i = 0; i < 32 && P1IsRunning(); ++i) {
-        std::wstring text;
-        {
-            std::lock_guard lock(g_p1InboundMutex);
-            if (g_p1Inbound.empty()) {
-                return;
-            }
-            text = std::move(g_p1Inbound.front());
-            g_p1Inbound.pop_front();
-            g_p1InboundChars -= text.size();
-        }
-        try {
-            P1HandleMessage(text);
-        } catch (...) {
-            if (!g_p1LogInboundFailure.exchange(true)) {
-                Wh_Log(L"[p1] extension message processing failed");
-            }
-        }
-    }
-    std::lock_guard lock(g_p1InboundMutex);
-    if (!g_p1Inbound.empty() && P1IsRunning()) {
-        P1WakeDispatch(kP1MsgExtensionMessage);
-    }
-}
-
-static HWND P1CreateDispatchWindow() {
-    WNDCLASSEXW wc{};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = &P1DispatchWndProc;
-    wc.hInstance = g_modModule;
-    wc.lpszClassName = kP1DispatchClass;
-    if (!RegisterClassExW(&wc)) {
-        Wh_Log(L"[p1] RegisterClassExW failed (%lu)", GetLastError());
-        return nullptr;
-    }
-    g_p1DispatchClassRegistered.store(true);
-    HWND window = CreateWindowExW(0, kP1DispatchClass, L"", 0, 0, 0, 0, 0,
-                                  HWND_MESSAGE, nullptr, g_modModule, nullptr);
-    if (!window) {
-        Wh_Log(L"[p1] CreateWindowExW failed (%lu)", GetLastError());
-    }
-    return window;
-}
-
-static DWORD WINAPI P1ExtensionPumpThreadProc(LPVOID param) {
-    g_p1DispatchThreadId.store(GetCurrentThreadId());
-    HWND window = P1CreateDispatchWindow();
-    bool ready = window != nullptr;
-    if (ready) {
-        g_p1DispatchWindow.store(window);
-    }
-    g_p1ExtensionPumpReady.store(ready);
-    if (!SetEvent(static_cast<HANDLE>(param))) {
-        Wh_Log(L"[p1] dispatch ready event failed (%lu)", GetLastError());
-        ready = false;
-    }
-    while (ready && !g_p1PumpStop.load()) {
-        MSG msg{};
-        BOOL result = GetMessageW(&msg, nullptr, 0, 0);
-        if (result == -1) {
-            Wh_Log(L"[p1] GetMessageW failed (%lu)", GetLastError());
-            break;
-        }
-        if (result == 0) {
-            break;
-        }
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
-    g_p1DispatchWindow.store(nullptr);
-    {
-        std::lock_guard lock(g_p1InboundMutex);
-        g_p1Inbound.clear();
-        g_p1InboundChars = 0;
-    }
-    if (window && !DestroyWindow(window)) {
-        Wh_Log(L"[p1] DestroyWindow failed (%lu)", GetLastError());
-    }
-    return 0;
-}
-
-static bool P1StartExtensionPump() {
-    HANDLE readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!readyEvent) {
-        Wh_Log(L"[p0] CreateEventW for the extension dispatch thread failed (%lu)",
-               GetLastError());
-        return false;
-    }
-    g_p1ExtensionPumpReady.store(false, std::memory_order_release);
-    g_p1PumpStop.store(false);
-    g_p1ExtensionThread = CreateThread(nullptr, 0, &P1ExtensionPumpThreadProc,
-                                       readyEvent, 0, nullptr);
-    if (!g_p1ExtensionThread) {
-        Wh_Log(L"[p0] CreateThread for the extension dispatch thread failed (%lu)",
-               GetLastError());
-        CloseHandle(readyEvent);
-        return false;
-    }
-    // A failed SetEvent also ends the wait when the pump exits.
-    HANDLE handles[] = {readyEvent, g_p1ExtensionThread};
-    DWORD wait = WaitForMultipleObjects(2, handles, FALSE, INFINITE);
-    if (wait == WAIT_FAILED) {
-        P1BlockUnload(L"could not wait for dispatch initialization");
-    }
-    CloseHandle(readyEvent);
-    return wait == WAIT_OBJECT_0 && g_p1ExtensionPumpReady.load();
-}
-
-static bool P1InitUiExtension() {
-    HMODULE host = GetModuleHandleW(nullptr);
-    if (!host) {
-        Wh_Log(L"[p0] GetModuleHandleW(nullptr) failed (%lu)", GetLastError());
-        return false;
-    }
-    auto registerFn = reinterpret_cast<FnWhUiExtensionRegister>(
-        GetProcAddress(host, "WhUiExtensionRegister"));
-    auto postFn = reinterpret_cast<FnWhUiExtensionPostMessage>(
-        GetProcAddress(host, "WhUiExtensionPostMessage"));
-    auto unregisterFn = reinterpret_cast<FnWhUiExtensionUnregister>(
-        GetProcAddress(host, "WhUiExtensionUnregister"));
-    if (!registerFn || !postFn || !unregisterFn) {
-        Wh_Log(L"[p0] windhawk-ui.exe does not export the UI extension channel "
-               L"(Windhawk 2.0.0-beta.1 or newer is required)");
-        return false;
-    }
-    if (!P1StartExtensionPump()) {
-        return false;
-    }
-    // Publish the function pointers before registering: Windhawk may invoke
-    // P1ExtensionMessageHandler before WhUiExtensionRegister returns, and the
-    // dispatch thread needs them ready to answer that first message.
-    g_p1WhUiExtensionPostMessage = postFn;
-    g_p1WhUiExtensionUnregister = unregisterFn;
-    g_p1UiExtensionId.store(0, std::memory_order_release);
-
-    unsigned long long id =
-        registerFn(kEngineJs, &P1ExtensionMessageHandler, nullptr);
-    if (!id) {
-        Wh_Log(L"[p0] WhUiExtensionRegister returned 0");
-        g_p1UiExtensionId.store(0, std::memory_order_release);
-        return false;
-    }
-    g_p1UiExtensionId.store(id, std::memory_order_release);
-    Wh_Log(L"[p0] registered Windhawk UI extension channel (id=%llu)", id);
-    return true;
-}
-
-static LRESULT CALLBACK P1DispatchWndProc(HWND hwnd,
-                                          UINT message,
-                                          WPARAM wParam,
-                                          LPARAM lParam) {
-    try {
-        switch (message) {
-            case kP1MsgDrainReplies:
-                P1DrainRepliesOnUiThread(P1IsRunning());
-                return 0;
-            case kP1MsgSettingsChanged:
-                if (P1IsRunning()) {
-                    P1DrainRepliesOnUiThread(true);
-                    if (g_p1SettingsDirty.exchange(false) && g_p1PageReady.load()) {
-                        P1PushSettings(L"settings-changed");
-                    }
-                }
-                return 0;
-            case kP1MsgExtensionMessage:
-                P1DrainInbound();
-                return 0;
-        }
-    } catch (...) {
-        Wh_Log(L"[p1] dispatch failed for message %u", message);
-    }
-    return DefWindowProcW(hwnd, message, wParam, lParam);
-}
-
-static void P1RequestSettingsPush() {
-    if (P1IsRunning()) {
-        g_p1SettingsDirty.store(true);
-        P1WakeDispatch(kP1MsgSettingsChanged);
-    }
-}
-
-// A cleanup step that must succeed before the image may unload failed. The
-// mod takes no loader reference and Windhawk frees the DLL as soon as uninit
-// returns, so the only outcome that cannot run code from an unmapped image is
-// to not return.
 static void P1BlockUnload(const wchar_t* reason) {
     Wh_Log(L"[p1] DEFECT: %s; the unload cannot proceed, blocking", reason);
     Sleep(INFINITE);
 }
 
-// Shared by failed startup and normal unload. Only the pump owns a window.
-// After the join even a failed creation must release its registered class.
 static void P1TeardownDispatchThread() {
-    g_p1PumpStop.store(true);
-    if (g_p1ExtensionThread) {
-        DWORD threadId = g_p1DispatchThreadId.load();
-        if (g_p1DispatchWindow.load() && threadId &&
-            !PostThreadMessageW(threadId, WM_QUIT, 0, 0)) {
-            Wh_Log(L"[p1] posting WM_QUIT failed (%lu); pump checks stop flag",
-                   GetLastError());
+    HANDLE thread;
+    {
+        std::lock_guard lock(g_p1DispatchMutex);
+        thread = std::exchange(g_p1DispatchThread, nullptr);
+        if (!thread) {
+            return;
         }
-        if (WaitForSingleObject(g_p1ExtensionThread, INFINITE) != WAIT_OBJECT_0) {
-            P1BlockUnload(L"could not join the dispatch thread");
-        }
-        CloseHandle(g_p1ExtensionThread);
-        g_p1ExtensionThread = nullptr;
-        g_p1DispatchThreadId.store(0);
+        g_p1DispatchStopping = true;
     }
-    if (g_p1DispatchClassRegistered.load()) {
-        if (!UnregisterClassW(kP1DispatchClass, g_modModule)) {
-            Wh_Log(L"[p1] UnregisterClassW failed (%lu)", GetLastError());
-            P1BlockUnload(L"dispatch class still points into this module");
-        }
-        g_p1DispatchClassRegistered.store(false);
+    g_p1DispatchCv.notify_one();
+    if (WaitForSingleObject(thread, INFINITE) != WAIT_OBJECT_0) {
+        P1BlockUnload(L"could not join dispatch thread");
     }
-    P1DrainRepliesOnUiThread(false);
+    CloseHandle(thread);
 }
 
 // ---------------------------------------------------------------------------
@@ -5283,8 +4906,8 @@ static P1PoolState g_p1PoolState = P1PoolState::NotStarted;
 // pool state, because a later stop must not read "Stopped" as proof.
 static std::atomic<bool> g_p1WorkerStopFailed{false};
 
-static SRWLOCK g_p1ReplyLock = SRWLOCK_INIT;
-static std::deque<P1HttpReply*> g_p1ReplyQueue;
+using P1Replies = std::deque<std::unique_ptr<P1HttpReply>>;
+static P1Replies g_p1ReplyQueue;
 
 static std::wstring P1BuildHttpReplyMessage(unsigned long long id,
                                            int status,
@@ -5316,28 +4939,68 @@ static void P1PostHttpReply(unsigned long long id,
     }
 }
 
-// Runs on the dispatch thread. `postReplies` is false while Stopping so
-// remaining replies are discarded cleanly.
-static void P1DrainRepliesOnUiThread(bool postReplies) {
-    std::deque<P1HttpReply*> replies;
-    AcquireSRWLockExclusive(&g_p1ReplyLock);
-    replies.swap(g_p1ReplyQueue);
-    ReleaseSRWLockExclusive(&g_p1ReplyLock);
-
-    for (P1HttpReply* reply : replies) {
-        if (!reply) {
-            continue;
+static void P1DrainRepliesOnDispatchThread(P1Replies& replies) {
+    for (const auto& reply : replies) {
+        if (!P1IsRunning()) {
+            break;
         }
-        if (postReplies) {
+        try {
+            P1PostHttpReply(reply->id, reply->status, reply->error,
+                            reply->body);
+        } catch (...) {
+            Wh_Log(L"[p1] exception while posting http reply id=%llu",
+                   reply->id);
+        }
+    }
+    replies.clear();
+}
+
+static DWORD WINAPI P1DispatchThreadProc(void*) {
+    P1Replies replies;
+    for (;;) {
+        std::wstring batch[32];
+        size_t count = 0;
+        bool pushSettings;
+        {
+            std::unique_lock lock(g_p1DispatchMutex);
+            g_p1DispatchCv.wait(lock, [] {
+                return g_p1DispatchStopping || !g_p1Inbound.empty() ||
+                       !g_p1ReplyQueue.empty() || g_p1SettingsDirty;
+            });
+            if (g_p1DispatchStopping) {
+                g_p1Inbound.clear();
+                g_p1InboundChars = 0;
+                g_p1ReplyQueue.clear();
+                return 0;
+            }
+            // Bound each batch so continuous page traffic cannot starve replies.
+            while (count < ARRAYSIZE(batch) && !g_p1Inbound.empty()) {
+                g_p1InboundChars -= g_p1Inbound.front().size();
+                batch[count++] = std::move(g_p1Inbound.front());
+                g_p1Inbound.pop_front();
+            }
+            replies.swap(g_p1ReplyQueue);
+            pushSettings = std::exchange(g_p1SettingsDirty, false);
+        }
+
+        // Never hold the dispatch mutex while posting to Windhawk.
+        for (size_t i = 0; i < count; ++i) {
             try {
-                P1PostHttpReply(reply->id, reply->status, reply->error,
-                                reply->body);
+                P1HandleMessage(batch[i]);
             } catch (...) {
-                Wh_Log(L"[p1] exception while posting http reply id=%llu",
-                       reply->id);
+                if (!g_p1LogInboundFailure.exchange(true)) {
+                    Wh_Log(L"[p1] extension message processing failed");
+                }
             }
         }
-        delete reply;
+        P1DrainRepliesOnDispatchThread(replies);
+        if (pushSettings && g_p1PageReady) {
+            try {
+                P1PushSettings(L"changed");
+            } catch (...) {
+                Wh_Log(L"[p1] settings push failed");
+            }
+        }
     }
 }
 
@@ -5613,50 +5276,35 @@ static DWORD WINAPI P1HttpWorkerProc(void*) {
             continue;
         }
 
-        P1HttpReply* reply = nullptr;
+        std::unique_ptr<P1HttpReply> reply;
         try {
-            reply = P1PerformHttp(request);
+            reply.reset(P1PerformHttp(request));
         } catch (...) {
-            reply = nullptr;
         }
         delete request;
-        if (!reply) {
+        if (!reply || !P1IsRunning()) {
             continue;
         }
 
-        if (!P1IsRunning()) {
-            delete reply;
-            continue;
-        }
-
-        bool stored = false;
-        AcquireSRWLockExclusive(&g_p1ReplyLock);
         try {
-            g_p1ReplyQueue.push_back(reply);
-            stored = true;
+            std::lock_guard lock(g_p1DispatchMutex);
+            g_p1ReplyQueue.push_back(std::move(reply));
         } catch (...) {
-        }
-        ReleaseSRWLockExclusive(&g_p1ReplyLock);
-
-        if (stored) {
-            P1WakeDispatch(kP1MsgDrainReplies);
-        } else {
             Wh_Log(L"[p1] reply queue rejected an http reply");
-            delete reply;
+            continue;
         }
+        g_p1DispatchCv.notify_one();
     }
     return 0;
 }
 
-static bool P1EnsureCacheSaver();
 static bool P1StopHttpWorkers();
 
 // Starts the HTTP pool. The state transition, the handle storage and the
 // thread creation happen under g_p1HttpLock; a partial start is torn down by
 // P1StopHttpWorkers, which is the only place that waits on and closes worker
 // handles. Never starts once the mod is not Running, and never moves a
-// Stopping/Stopped pool back to Running. The cache saver starts with the pool,
-// as the two are joined together at teardown.
+// Stopping/Stopped pool back to Running.
 static bool P1StartHttpWorkers() {
     AcquireSRWLockExclusive(&g_p1HttpLock);
     if (g_p1PoolState == P1PoolState::Running) {
@@ -5704,7 +5352,6 @@ static bool P1StartHttpWorkers() {
     ReleaseSRWLockExclusive(&g_p1HttpLock);
     Wh_Log(L"[p1] %llu http workers started",
            static_cast<unsigned long long>(started));
-    P1EnsureCacheSaver();
     return true;
 }
 
@@ -5814,7 +5461,6 @@ static bool P1StopHttpWorkers() {
     WakeAllConditionVariable(&g_p1HttpCv);
     ReleaseSRWLockExclusive(&g_p1HttpLock);
 
-    P1WakeDispatch(kP1MsgDrainReplies);
     return stopped;
 }
 
@@ -5846,13 +5492,7 @@ static void P1PushSettings(const wchar_t* reason) {
     }
 
     auto config = P1GetConfiguration();
-    auto snapshot = config->settings;
-    // uiLanguage comes from the Windhawk app setting, not from this mod's
-    // settings, so the cache's invalidation on Wh_ModSettingsChanged does not
-    // cover a language change while the DLL stays loaded. Refreshing it on
-    // every push keeps the page's auto target current; the rest of the
-    // snapshot stays cached.
-    snapshot.uiLanguage = P1ReadWindhawkUiLanguage();
+    const auto& snapshot = config->settings;
     const auto& key = config->key;
     bool clearCache = P1ConsumeClearCache(snapshot.clearCacheRequested);
     if (clearCache) {
@@ -5883,7 +5523,7 @@ static void P1PushSettings(const wchar_t* reason) {
 // expire after cacheTtlDays and the store is capped at 8 MiB and 50,000 entries.
 // The dispatch thread evicts the oldest entries and marks the map
 // dirty; one saver thread writes the file after a short debounce. The file is
-// loaded at init and flushed by the saver on teardown.
+// loaded on first use and flushed by the saver on teardown.
 //
 // A put is accepted for any non-empty key and value. That check is a guard
 // against empty writes, not a security boundary: the page may store a result
@@ -5915,22 +5555,6 @@ static std::mutex g_p1CacheSaverMutex;
 static HANDLE g_p1CacheEvents[2] = {nullptr, nullptr};
 static HANDLE g_p1CacheSaverThread = nullptr;
 static bool g_p1CacheSaverStarted = false;
-
-// cacheTtlDays is read once per settings generation: a cache-get must not copy
-// the cached settings snapshot for every translated string.
-static std::mutex g_p1CacheTtlMutex;
-static int g_p1CacheTtlDays = 30;
-static long g_p1CacheTtlGeneration = -1;
-
-static int P1CacheTtlDays() {
-    long generation = g_p1SettingsGeneration.load(std::memory_order_acquire);
-    std::lock_guard<std::mutex> lock(g_p1CacheTtlMutex);
-    if (g_p1CacheTtlGeneration != generation) {
-        g_p1CacheTtlDays = P1GetConfiguration()->settings.cacheTtlDays;
-        g_p1CacheTtlGeneration = generation;
-    }
-    return g_p1CacheTtlDays;
-}
 
 // Wall-clock milliseconds since 1601, so the lifetime survives a restart
 // (GetTickCount64 resets with the machine).
@@ -6050,7 +5674,7 @@ static bool P1CacheUnescape(const std::wstring& in, std::wstring& out) {
     return true;
 }
 
-static bool P1ResolveStorageFile(const wchar_t* fileName, std::wstring& path) {
+static bool P1ResolveCachePath(std::wstring& path) {
     wchar_t storage[MAX_PATH]{};
     size_t length = Wh_GetModStoragePath(storage, ARRAYSIZE(storage));
     if (length == 0 || length >= ARRAYSIZE(storage)) {
@@ -6065,16 +5689,12 @@ static bool P1ResolveStorageFile(const wchar_t* fileName, std::wstring& path) {
         if (resolved.back() != L'\\') {
             resolved.push_back(L'\\');
         }
-        resolved += fileName;
+        resolved += kP1CacheFileName;
     } catch (...) {
         return false;
     }
     path = std::move(resolved);
     return true;
-}
-
-static bool P1ResolveCachePath(std::wstring& path) {
-    return P1ResolveStorageFile(kP1CacheFileName, path);
 }
 
 static void P1CacheLoad() {
@@ -6117,7 +5737,7 @@ static void P1CacheLoad() {
         utf8.resize(read);
 
         std::wstring text = P1Utf8ToWide(utf8);
-        int ttlDays = P1CacheTtlDays();
+        int ttlDays = P1GetConfiguration()->settings.cacheTtlDays;
         unsigned long long now = P1CacheNowMs();
         const auto ttl = static_cast<unsigned long long>(ttlDays) * 86400000ull;
         size_t start = 0;
@@ -6359,7 +5979,11 @@ static bool P1StopCacheSaver() {
     {
         std::lock_guard<std::mutex> lock(g_p1CacheSaverMutex);
         if (!g_p1CacheSaverStarted) {
-            P1CacheSaveIfNeeded();
+            // A failed saver startup may still leave pending writes. At
+            // this point the dispatch thread has already exited.
+            if (g_p1CacheDirty || g_p1CacheClearPending) {
+                P1CacheSaveIfNeeded();
+            }
             return true;
         }
         g_p1CacheSaverStarted = false;
@@ -6659,12 +6283,6 @@ static void P1HandleMessage(const std::wstring& text) {
     if (!P1IsRunning()) {
         return;
     }
-    P1DrainRepliesOnUiThread(true);
-
-    if (g_p1SettingsDirty.exchange(false) && g_p1PageReady.load()) {
-        P1PushSettings(L"deferred");
-    }
-
     if (text.size() > kP1MaxMessageChars) {
         if (!g_p1LogOversized.exchange(true, std::memory_order_relaxed)) {
             Wh_Log(L"[p1] message too large (%llu chars); ignored",
@@ -6686,27 +6304,33 @@ static void P1HandleMessage(const std::wstring& text) {
     const std::wstring& kind = parts[1];
     const std::wstring& rest = parts.size() >= 3 ? parts[2] : std::wstring();
 
+    // Only the dispatch thread reaches this point. A settings request may
+    // clear the store, so load before applying even the first settings push.
+    static bool cacheLoaded = false;
+    if (!cacheLoaded && (kind == L"settings?" || kind == L"cache-get" ||
+                         kind == L"cache-put")) {
+        P1CacheLoad();
+        cacheLoaded = true;
+    }
+
     if (kind == L"settings?") {
-        g_p1PageReady.store(true);
+        g_p1PageReady = true;
         Wh_Log(L"[p1] settings requested (page ready)");
         P1PushSettings(L"settings?");
         return;
     }
 
     if (kind == L"log") {
-        g_p1PageReady.store(true);
         P1HandleJsLog(rest);
         return;
     }
 
     if (kind == L"http") {
-        g_p1PageReady.store(true);
         P1HandleHttp(rest);
         return;
     }
 
     if (kind == L"cache-get") {
-        g_p1PageReady.store(true);
         // Fields after the kind: requestId, key. The reply echoes requestId so
         // a late answer cannot resolve a newer lookup for the same key.
         std::vector<std::wstring> fields;
@@ -6723,7 +6347,8 @@ static void P1HandleMessage(const std::wstring& text) {
         std::wstring value;
         bool hit = false;
         try {
-            hit = P1CacheGet(fields[1], value, P1CacheTtlDays());
+            hit = P1CacheGet(fields[1], value,
+                             P1GetConfiguration()->settings.cacheTtlDays);
         } catch (...) {
             hit = false;
         }
@@ -6745,7 +6370,6 @@ static void P1HandleMessage(const std::wstring& text) {
     }
 
     if (kind == L"cache-put") {
-        g_p1PageReady.store(true);
         std::vector<std::wstring> fields;
         P1Split(rest, 0x1f, 2, fields);
         if (fields.size() != 2 || fields[0].empty() || fields[1].empty()) {
@@ -6757,7 +6381,8 @@ static void P1HandleMessage(const std::wstring& text) {
         }
         bool accepted = false;
         try {
-            accepted = P1CachePut(fields[0], fields[1], P1CacheTtlDays());
+            accepted = P1CachePut(fields[0], fields[1],
+                                  P1GetConfiguration()->settings.cacheTtlDays);
         } catch (...) {
             accepted = false;
         }
@@ -6766,14 +6391,6 @@ static void P1HandleMessage(const std::wstring& text) {
                                               std::memory_order_relaxed)) {
             Wh_Log(L"[p1] cache-put could not be stored (out of memory or the "
                    L"mod is shutting down)");
-        }
-        return;
-    }
-
-    if (kind == L"teardown") {
-        // The page never sends this; the mod sends it. Ignored on purpose.
-        if (!g_p1LogMalformed.exchange(true, std::memory_order_relaxed)) {
-            Wh_Log(L"[p1] unexpected teardown message from the page; ignored");
         }
         return;
     }
@@ -6791,68 +6408,52 @@ static void P1HandleMessage(const std::wstring& text) {
 void Wh_ModBeforeUninit();
 
 BOOL Wh_ModInit() {
-    wchar_t exePath[MAX_PATH]{};
-    GetModuleFileNameW(nullptr, exePath, ARRAYSIZE(exePath));
-
-    // The dispatch window class belongs to this module, not to the host
-    // image. The same handle unregisters it at unload.
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            reinterpret_cast<LPCWSTR>(&P1DispatchWndProc),
-                            &g_modModule)) {
-        g_modModule = nullptr;
-        Wh_Log(L"[p1] GetModuleHandleExW failed (%lu); the dispatcher window is "
-               L"unavailable",
-               GetLastError());
+    HMODULE host = GetModuleHandleW(nullptr);
+    if (!host) {
+        Wh_Log(L"[p0] GetModuleHandleW(nullptr) failed (%lu)", GetLastError());
         return FALSE;
     }
-
-    Wh_Log(L"mod init: pid=%lu exe=%.200s",
-           static_cast<unsigned long>(GetCurrentProcessId()), exePath);
-
-    P1CacheLoad();
-
-    // Read the settings once at init and prime the snapshot cache: this also
-    // resolves the API key source so the log shows whether a credential was
-    // found. The key itself is never logged.
-    try {
-        auto config = P1GetConfiguration();
-        const auto& snapshot = config->settings;
-        const auto& key = config->key;
-        Wh_Log(L"[p1] settings: targetLang=%s provider=%s keySource=%s "
-               L"timeoutMs=%d concurrency=%d batchSize=%d batchChars=%d "
-               L"clearCache=%d",
-               snapshot.targetLang.c_str(), snapshot.provider.c_str(),
-               key.source.c_str(), snapshot.timeoutMs, snapshot.concurrency,
-               snapshot.batchSize, snapshot.batchChars,
-               snapshot.clearCacheRequested ? 1 : 0);
-        Wh_Log(L"[p1] llm base host=%s keyBytes=%llu",
-               key.host.empty() ? L"(none)" : key.host.c_str(),
-               static_cast<unsigned long long>(key.key.size()));
-    } catch (...) {
-        Wh_Log(L"[p1] exception while reading settings at init");
+    auto registerFn = reinterpret_cast<FnWhUiExtensionRegister>(
+        GetProcAddress(host, "WhUiExtensionRegister"));
+    auto postFn = reinterpret_cast<FnWhUiExtensionPostMessage>(
+        GetProcAddress(host, "WhUiExtensionPostMessage"));
+    auto unregisterFn = reinterpret_cast<FnWhUiExtensionUnregister>(
+        GetProcAddress(host, "WhUiExtensionUnregister"));
+    if (!registerFn || !postFn || !unregisterFn) {
+        Wh_Log(L"[p0] windhawk-ui.exe does not export the UI extension channel "
+               L"(Windhawk 2.0.0-beta.1 or newer is required)");
+        return FALSE;
     }
-
-    // Running is set before the dispatch thread and extension registration
-    // start so the dispatch window and early page messages see the mod as live.
+    // Publish the function pointers before registering: Windhawk may invoke
+    // P1ExtensionMessageHandler before WhUiExtensionRegister returns, and the
+    // dispatch thread needs them ready to answer that first message.
+    g_p1WhUiExtensionPostMessage = postFn;
+    g_p1WhUiExtensionUnregister = unregisterFn;
     g_p1Lifecycle.store(P1Lifecycle::Running, std::memory_order_release);
 
-    if (!P1InitUiExtension()) {
+    unsigned long long id =
+        registerFn(kEngineJs, &P1ExtensionMessageHandler, nullptr);
+    if (!id) {
+        Wh_Log(L"[p0] WhUiExtensionRegister returned 0");
         Wh_ModBeforeUninit();
         return FALSE;
     }
-
+    g_p1UiExtensionId.store(id, std::memory_order_release);
+    Wh_Log(L"[p0] registered Windhawk UI extension channel (id=%llu)", id);
     return TRUE;
 }
 
 void Wh_ModSettingsChanged() {
-    if (!P1IsRunning()) {
-        return;
-    }
     try {
-        Wh_Log(L"[p1] mod settings changed");
-        g_p1SettingsGeneration.fetch_add(1, std::memory_order_acq_rel);
-        P1RequestSettingsPush();
+        {
+            std::lock_guard lock(g_p1DispatchMutex);
+            if (!P1IsRunning() || !g_p1DispatchThread) {
+                return;
+            }
+            g_p1SettingsGeneration.fetch_add(1, std::memory_order_acq_rel);
+            g_p1SettingsDirty = true;
+        }
+        g_p1DispatchCv.notify_one();
     } catch (...) {
         Wh_Log(L"[p1] exception in Wh_ModSettingsChanged");
     }
@@ -6904,7 +6505,7 @@ void Wh_ModBeforeUninit() {
         P1BlockUnload(L"exception stopping HTTP workers");
     }
 
-    // Drain remaining replies/messages and destroy the dispatch window.
+    // Workers can no longer enqueue replies.
     try {
         P1TeardownDispatchThread();
     } catch (...) {
@@ -6912,7 +6513,7 @@ void Wh_ModBeforeUninit() {
         P1BlockUnload(L"the dispatch-thread teardown threw");
     }
 
-    // No dispatch handler can mutate the cache after the pump join.
+    // No dispatch handler can mutate the cache after the join.
     try {
         if (!P1StopCacheSaver()) {
             P1BlockUnload(L"could not join cache saver");
