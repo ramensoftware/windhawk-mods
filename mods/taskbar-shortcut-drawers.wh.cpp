@@ -31,10 +31,13 @@ hidden from the main taskbar row and live cleanly inside their drawers.
   - Drag a shortcut **out past the folders** onto the taskbar to ungroup it
     back onto the native taskbar row.
   - Drag any **ungrouped pinned taskbar icon** onto a folder to add it.
-- **Native Windows 11 multi-window support**:
+- **Native Windows 11 multi-window & right-click support**:
   - Shortcuts with 2+ open windows display the layered stacked-card look.
   - Clicking a multi-window shortcut opens a live DWM thumbnail preview strip
     above the icon so you can switch to or close any window.
+  - Right-clicking any shortcut in a drawer opens a Windows 11-style context
+    menu above the icon to launch a new window, remove the app from the folder,
+    or close a single window / close all windows in the stack at once.
   - Middle-click or Shift+Click launches a new instance.
 - **Live running & notification indicators**:
   - Both inner shortcuts and closed folder buttons show Windows 11 running and
@@ -143,6 +146,7 @@ constexpr wchar_t kUngroupBarName[] = L"WindhawkTaskbarShortcutUngroupBar";
 constexpr wchar_t kDragGhostName[] = L"WindhawkTaskbarShortcutDragGhost";
 constexpr wchar_t kMetricsName[] = L"WindhawkTaskbarSystemInfo";
 constexpr wchar_t kFlyoutClassName[] = L"WindhawkTaskbarDrawerThumbFlyout";
+constexpr wchar_t kCtxMenuClassName[] = L"WindhawkTaskbarDrawerCtxMenu";
 
 struct ShortcutItem {
     std::wstring path;
@@ -189,6 +193,7 @@ struct BadgeUi {
 
 struct ButtonEvents {
     Border element{nullptr};
+    winrt::event_token rightTapped{};
     winrt::event_token pressed{};
     winrt::event_token moved{};
     winrt::event_token released{};
@@ -339,6 +344,35 @@ struct ThumbnailFlyoutState {
     double dpiScale = 1.0;
 };
 
+enum class CtxMenuAction {
+    Launch,
+    Ungroup,
+    CloseAll,
+};
+
+struct CtxMenuEntry {
+    CtxMenuAction action = CtxMenuAction::Launch;
+    std::wstring label;
+    wchar_t glyph = 0;
+    HICON icon = nullptr;
+    RECT rect{};
+};
+
+struct ContextMenuState {
+    HWND hwnd = nullptr;
+    bool classRegistered = false;
+    std::vector<CtxMenuEntry> items;
+    std::vector<HWND> targetWindows;
+    std::wstring shortcutPath;
+    int groupIndex = -1;
+    int shortcutIndex = -1;
+    int hoverItem = -1;
+    bool trackingMouse = false;
+    HFONT textFont = nullptr;
+    HFONT glyphFont = nullptr;
+    double dpiScale = 1.0;
+};
+
 Settings g_settings;
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_taskbarViewHookAttempted{false};
@@ -346,6 +380,7 @@ std::atomic<bool> g_taskbarViewHookAttempted{false};
 [[clang::no_destroy]] std::optional<std::vector<std::unique_ptr<TaskbarDrawerInstance>>> g_instances;
 std::vector<FrameLoadedSub> g_frameLoadedSubs;
 ThumbnailFlyoutState g_flyout;
+ContextMenuState g_ctxMenu;
 
 bool BuildUi(TaskbarDrawerInstance& inst, Grid root);
 void RemoveUi(TaskbarDrawerInstance& inst);
@@ -355,6 +390,10 @@ void UpdateCategoryHighlights(TaskbarDrawerInstance& inst);
 void UpdateShortcutHighlight(ShortcutUi& ui);
 void ApplyToAllTaskbars();
 void HideFlyout();
+void HideContextMenu();
+void DestroyContextMenuWindow();
+void LaunchShortcut(std::wstring const& path);
+void CommitShortcutUngroup(int srcGroup, int srcShortcut);
 void CancelDrag(TaskbarDrawerInstance& inst);
 
 int ButtonWidthPx() {
@@ -1320,6 +1359,7 @@ bool EnsureFlyoutWindow() {
 }
 
 void DestroyFlyoutWindow() {
+    DestroyContextMenuWindow();
     HideFlyout();
     if (g_flyout.hwnd) {
         if (IsWindow(g_flyout.hwnd)) DestroyWindow(g_flyout.hwnd);
@@ -1470,6 +1510,350 @@ void ShowThumbnailFlyout(TaskbarDrawerInstance const& inst,
                  SWP_SHOWWINDOW);
     SetForegroundWindow(g_flyout.hwnd);
     InvalidateRect(g_flyout.hwnd, nullptr, TRUE);
+}
+
+// ============================================================================
+// Native Windows 11 Right-Click Context Menu (Launch / Remove / Close Window(s))
+// ============================================================================
+
+void HideContextMenu() {
+    g_ctxMenu.items.clear();
+    g_ctxMenu.targetWindows.clear();
+    g_ctxMenu.shortcutPath.clear();
+    g_ctxMenu.groupIndex = -1;
+    g_ctxMenu.shortcutIndex = -1;
+    g_ctxMenu.hoverItem = -1;
+    if (g_ctxMenu.hwnd && IsWindow(g_ctxMenu.hwnd)) {
+        ShowWindow(g_ctxMenu.hwnd, SW_HIDE);
+    }
+}
+
+void DestroyContextMenuWindow() {
+    HideContextMenu();
+    if (g_ctxMenu.hwnd) {
+        if (IsWindow(g_ctxMenu.hwnd)) DestroyWindow(g_ctxMenu.hwnd);
+        g_ctxMenu.hwnd = nullptr;
+    }
+    if (g_ctxMenu.textFont) {
+        DeleteObject(g_ctxMenu.textFont);
+        g_ctxMenu.textFont = nullptr;
+    }
+    if (g_ctxMenu.glyphFont) {
+        DeleteObject(g_ctxMenu.glyphFont);
+        g_ctxMenu.glyphFont = nullptr;
+    }
+    if (g_ctxMenu.classRegistered) {
+        if (HMODULE hInst = GetModModuleHandle()) {
+            UnregisterClassW(kCtxMenuClassName, hInst);
+        }
+        g_ctxMenu.classRegistered = false;
+    }
+}
+
+void PaintContextMenu(HWND hwnd, HDC hdc) {
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    int w = rc.right - rc.left;
+    int h = rc.bottom - rc.top;
+    if (w <= 0 || h <= 0) return;
+
+    HDC mem = CreateCompatibleDC(hdc);
+    HBITMAP bmp = CreateCompatibleBitmap(hdc, w, h);
+    HGDIOBJ oldBmp = SelectObject(mem, bmp);
+
+    HBRUSH bgBrush = CreateSolidBrush(RGB(40, 40, 44));
+    FillRect(mem, &rc, bgBrush);
+    DeleteObject(bgBrush);
+
+    SetBkMode(mem, TRANSPARENT);
+    double s = g_ctxMenu.dpiScale;
+    int iconSz = static_cast<int>(std::round(16 * s));
+    int leftPad = static_cast<int>(std::round(12 * s));
+    int textLeft = leftPad + iconSz + static_cast<int>(std::round(12 * s));
+
+    for (int i = 0; i < static_cast<int>(g_ctxMenu.items.size()); i++) {
+        auto const& item = g_ctxMenu.items[i];
+        if (i == g_ctxMenu.hoverItem) {
+            HBRUSH hovBrush = CreateSolidBrush(RGB(58, 58, 64));
+            HPEN nullPen = static_cast<HPEN>(GetStockObject(NULL_PEN));
+            HGDIOBJ oldB = SelectObject(mem, hovBrush);
+            HGDIOBJ oldP = SelectObject(mem, nullPen);
+            int rad = static_cast<int>(std::round(5 * s));
+            RoundRect(mem, item.rect.left, item.rect.top, item.rect.right + 1,
+                      item.rect.bottom + 1, rad, rad);
+            SelectObject(mem, oldB);
+            SelectObject(mem, oldP);
+            DeleteObject(hovBrush);
+        }
+
+        int rowH = item.rect.bottom - item.rect.top;
+        int iconY = item.rect.top + (rowH - iconSz) / 2;
+        if (item.icon) {
+            DrawIconEx(mem, item.rect.left + leftPad, iconY, item.icon, iconSz,
+                       iconSz, 0, nullptr, DI_NORMAL);
+        } else if (item.glyph && g_ctxMenu.glyphFont) {
+            HGDIOBJ oldF = SelectObject(mem, g_ctxMenu.glyphFont);
+            SetTextColor(mem, RGB(230, 230, 235));
+            RECT gRc{item.rect.left + leftPad, item.rect.top,
+                     item.rect.left + leftPad + iconSz + static_cast<int>(std::round(2 * s)),
+                     item.rect.bottom};
+            wchar_t ch[2]{item.glyph, 0};
+            DrawTextW(mem, ch, 1, &gRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            SelectObject(mem, oldF);
+        }
+
+        if (g_ctxMenu.textFont) {
+            HGDIOBJ oldF = SelectObject(mem, g_ctxMenu.textFont);
+            SetTextColor(mem, RGB(242, 242, 246));
+            RECT tRc{item.rect.left + textLeft, item.rect.top,
+                     item.rect.right - static_cast<int>(std::round(12 * s)),
+                     item.rect.bottom};
+            DrawTextW(mem, item.label.c_str(), -1, &tRc,
+                      DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            SelectObject(mem, oldF);
+        }
+    }
+
+    BitBlt(hdc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+}
+
+LRESULT CALLBACK ContextMenuWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT ps{};
+            HDC hdc = BeginPaint(hwnd, &ps);
+            PaintContextMenu(hwnd, hdc);
+            EndPaint(hwnd, &ps);
+            return 0;
+        }
+        case WM_MOUSEMOVE: {
+            POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            if (!g_ctxMenu.trackingMouse) {
+                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+                TrackMouseEvent(&tme);
+                g_ctxMenu.trackingMouse = true;
+            }
+            int newHover = -1;
+            for (int i = 0; i < static_cast<int>(g_ctxMenu.items.size()); i++) {
+                if (PtInRect(&g_ctxMenu.items[i].rect, pt)) {
+                    newHover = i;
+                    break;
+                }
+            }
+            if (newHover != g_ctxMenu.hoverItem) {
+                g_ctxMenu.hoverItem = newHover;
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+            return 0;
+        }
+        case WM_MOUSELEAVE:
+            g_ctxMenu.trackingMouse = false;
+            if (g_ctxMenu.hoverItem != -1) {
+                g_ctxMenu.hoverItem = -1;
+                InvalidateRect(hwnd, nullptr, FALSE);
+            }
+            return 0;
+        case WM_LBUTTONUP: {
+            POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            int clicked = -1;
+            for (int i = 0; i < static_cast<int>(g_ctxMenu.items.size()); i++) {
+                if (PtInRect(&g_ctxMenu.items[i].rect, pt)) {
+                    clicked = i;
+                    break;
+                }
+            }
+            if (clicked >= 0) {
+                auto action = g_ctxMenu.items[clicked].action;
+                auto path = g_ctxMenu.shortcutPath;
+                auto targets = g_ctxMenu.targetWindows;
+                int gi = g_ctxMenu.groupIndex;
+                int si = g_ctxMenu.shortcutIndex;
+                HideContextMenu();
+                if (action == CtxMenuAction::Launch) {
+                    LaunchShortcut(path);
+                } else if (action == CtxMenuAction::Ungroup) {
+                    if (gi >= 0 && si >= 0) {
+                        CommitShortcutUngroup(gi, si);
+                    }
+                } else if (action == CtxMenuAction::CloseAll) {
+                    for (HWND target : targets) {
+                        if (target && IsWindow(target)) {
+                            PostMessageW(target, WM_CLOSE, 0, 0);
+                        }
+                    }
+                }
+            } else {
+                HideContextMenu();
+            }
+            return 0;
+        }
+        case WM_KEYDOWN:
+            if (wParam == VK_ESCAPE) {
+                HideContextMenu();
+                return 0;
+            }
+            break;
+        case WM_ACTIVATE:
+            if (LOWORD(wParam) == WA_INACTIVE) {
+                HideContextMenu();
+                return 0;
+            }
+            break;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+bool EnsureContextMenuWindow() {
+    if (g_ctxMenu.hwnd && IsWindow(g_ctxMenu.hwnd)) return true;
+    HMODULE hInst = GetModModuleHandle();
+    if (!hInst) return false;
+    if (!g_ctxMenu.classRegistered) {
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.style = CS_HREDRAW | CS_VREDRAW;
+        wc.lpfnWndProc = ContextMenuWndProc;
+        wc.hInstance = hInst;
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.lpszClassName = kCtxMenuClassName;
+        if (!RegisterClassExW(&wc)) return false;
+        g_ctxMenu.classRegistered = true;
+    }
+    g_ctxMenu.hwnd = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+        kCtxMenuClassName, L"",
+        WS_POPUP | WS_CLIPCHILDREN,
+        0, 0, 100, 100,
+        nullptr, nullptr, hInst, nullptr);
+    if (!g_ctxMenu.hwnd) return false;
+
+    BOOL dark = TRUE;
+    DwmSetWindowAttribute(g_ctxMenu.hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */,
+                          &dark, sizeof(dark));
+    DWORD corner = 2; /* DWMWCP_ROUND */
+    DwmSetWindowAttribute(g_ctxMenu.hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */,
+                          &corner, sizeof(corner));
+    COLORREF borderCol = RGB(74, 74, 80);
+    DwmSetWindowAttribute(g_ctxMenu.hwnd, 34 /* DWMWA_BORDER_COLOR */,
+                          &borderCol, sizeof(borderCol));
+    return true;
+}
+
+void ShowShortcutContextMenu(TaskbarDrawerInstance const& inst,
+                             FrameworkElement const& button,
+                             int groupIndex,
+                             int shortcutIndex,
+                             ShortcutItem const& shortcut) {
+    HideFlyout();
+    HideContextMenu();
+    if (!EnsureContextMenuWindow()) return;
+
+    auto allWindows = EnumerateTaskbarEligibleWindows();
+    auto matched = CollectWindowsForShortcut(allWindows, shortcut);
+
+    RECT tbRect{};
+    GetWindowRect(inst.hwnd, &tbRect);
+    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
+    static auto pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+    UINT dpi = pGetDpiForWindow ? pGetDpiForWindow(inst.hwnd) : 96;
+    double s = dpi ? (dpi / 96.0) : 1.0;
+    g_ctxMenu.dpiScale = s;
+
+    if (g_ctxMenu.textFont) DeleteObject(g_ctxMenu.textFont);
+    if (g_ctxMenu.glyphFont) DeleteObject(g_ctxMenu.glyphFont);
+    g_ctxMenu.textFont = CreateFontW(
+        -static_cast<int>(std::round(13.5 * s)), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+        DEFAULT_PITCH | FF_SWISS, L"Segoe UI Variable Text");
+    g_ctxMenu.glyphFont = CreateFontW(
+        -static_cast<int>(std::round(14.0 * s)), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+        DEFAULT_PITCH | FF_DONTCARE, L"Segoe Fluent Icons");
+
+    g_ctxMenu.shortcutPath = shortcut.path;
+    g_ctxMenu.groupIndex = groupIndex;
+    g_ctxMenu.shortcutIndex = shortcutIndex;
+    g_ctxMenu.targetWindows.clear();
+    for (auto const& w : matched) g_ctxMenu.targetWindows.push_back(w.hwnd);
+
+    HICON appIcon = matched.empty() ? nullptr : GetWindowSmallIcon(matched.front().hwnd);
+
+    g_ctxMenu.items.clear();
+    g_ctxMenu.items.push_back({CtxMenuAction::Launch,
+                               shortcut.label.empty() ? L"Open" : shortcut.label,
+                               L'\uE8A7', appIcon, {}});
+    g_ctxMenu.items.push_back({CtxMenuAction::Ungroup, L"Remove from folder",
+                               L'\uE77A', nullptr, {}});
+    if (matched.size() == 1) {
+        g_ctxMenu.items.push_back({CtxMenuAction::CloseAll, L"Close window",
+                                   L'\uE8BB', nullptr, {}});
+    } else if (matched.size() > 1) {
+        g_ctxMenu.items.push_back(
+            {CtxMenuAction::CloseAll,
+             L"Close all windows (" + std::to_wstring(matched.size()) + L")",
+             L'\uE8BB', nullptr, {}});
+    }
+
+    int padX = static_cast<int>(std::round(6 * s));
+    int padY = static_cast<int>(std::round(6 * s));
+    int rowH = static_cast<int>(std::round(36 * s));
+    int rowGap = static_cast<int>(std::round(2 * s));
+    int minW = static_cast<int>(std::round(220 * s));
+
+    int menuW = minW;
+    if (HDC tmpDc = GetDC(g_ctxMenu.hwnd)) {
+        HGDIOBJ oldF = g_ctxMenu.textFont ? SelectObject(tmpDc, g_ctxMenu.textFont) : nullptr;
+        for (auto const& it : g_ctxMenu.items) {
+            SIZE sz{};
+            if (GetTextExtentPoint32W(tmpDc, it.label.c_str(),
+                                      static_cast<int>(it.label.size()), &sz)) {
+                int needed = sz.cx + static_cast<int>(std::round(72 * s));
+                if (needed > menuW) menuW = needed;
+            }
+        }
+        if (oldF) SelectObject(tmpDc, oldF);
+        ReleaseDC(g_ctxMenu.hwnd, tmpDc);
+    }
+    menuW = std::min(menuW, static_cast<int>(std::round(320 * s)));
+
+    int n = static_cast<int>(g_ctxMenu.items.size());
+    int totalH = padY * 2 + n * rowH + std::max(0, n - 1) * rowGap;
+    for (int i = 0; i < n; i++) {
+        int top = padY + i * (rowH + rowGap);
+        g_ctxMenu.items[i].rect = {padX, top, menuW - padX, top + rowH};
+    }
+
+    double btnCenterDip = 0;
+    try {
+        auto tr = button.TransformToVisual(inst.root);
+        auto pt = tr.TransformPoint({0, 0});
+        btnCenterDip = pt.X + button.ActualWidth() * 0.5;
+    } catch (...) {
+    }
+    int anchorScreenX = tbRect.left + static_cast<int>(std::round(btnCenterDip * s));
+    int menuX = anchorScreenX - menuW / 2;
+    int menuY = tbRect.top - totalH - static_cast<int>(std::round(8 * s));
+
+    HMONITOR mon = MonitorFromWindow(inst.hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{sizeof(mi)};
+    if (GetMonitorInfoW(mon, &mi)) {
+        int margin = static_cast<int>(std::round(8 * s));
+        menuX = std::clamp(menuX, static_cast<int>(mi.rcWork.left) + margin,
+                           static_cast<int>(mi.rcWork.right) - menuW - margin);
+        if (menuY < mi.rcWork.top + margin) {
+            menuY = tbRect.bottom + margin;
+        }
+    }
+
+    SetWindowPos(g_ctxMenu.hwnd, HWND_TOPMOST, menuX, menuY, menuW, totalH,
+                 SWP_SHOWWINDOW);
+    SetForegroundWindow(g_ctxMenu.hwnd);
+    InvalidateRect(g_ctxMenu.hwnd, nullptr, TRUE);
 }
 
 // ============================================================================
@@ -3265,6 +3649,7 @@ void OpenGroup(TaskbarDrawerInstance& inst, size_t groupIndex) {
 void RevokeButtonEvents(ButtonEvents& ev) {
     if (!ev.element) return;
     try {
+        if (ev.rightTapped.value) ev.element.RightTapped(ev.rightTapped);
         if (ev.pressed.value) ev.element.PointerPressed(ev.pressed);
         if (ev.moved.value) ev.element.PointerMoved(ev.moved);
         if (ev.released.value) ev.element.PointerReleased(ev.released);
@@ -3274,6 +3659,7 @@ void RevokeButtonEvents(ButtonEvents& ev) {
         if (ev.exited.value) ev.element.PointerExited(ev.exited);
     } catch (...) {
     }
+    ev.rightTapped = {};
     ev.pressed = {};
     ev.moved = {};
     ev.released = {};
@@ -3938,6 +4324,16 @@ bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
             sui.button = button;
             sui.icon = iconSrc;
             sui.events.element = button;
+            sui.events.rightTapped = button.RightTapped(
+                [instPtr, groupIndex, shortcutIndex, itemCopy, button](
+                    auto const&, RightTappedRoutedEventArgs const& args) {
+                    if (g_unloading || !instPtr->root) return;
+                    args.Handled(true);
+                    ShowShortcutContextMenu(*instPtr, button,
+                                            static_cast<int>(groupIndex),
+                                            static_cast<int>(shortcutIndex),
+                                            itemCopy);
+                });
             sui.events.pressed = button.PointerPressed(
                 [instPtr, groupIndex, shortcutIndex, itemCopy, button](
                     auto const&, PointerRoutedEventArgs const& args) {
@@ -3945,9 +4341,14 @@ bool BuildUi(TaskbarDrawerInstance& inst, Grid root) {
                     try {
                         auto ptObj = args.GetCurrentPoint(instPtr->root);
                         auto props = ptObj.Properties();
+                        if (props.IsRightButtonPressed()) {
+                            args.Handled(true);
+                            return;
+                        }
                         if (props.IsMiddleButtonPressed()) {
                             args.Handled(true);
                             HideFlyout();
+                            HideContextMenu();
                             LaunchShortcut(itemCopy.path);
                             return;
                         }
