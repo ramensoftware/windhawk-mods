@@ -2401,7 +2401,8 @@ static void SetGap(Bar& bar, double gap) {
     bar.gap = gap;
     // Next to the notification area, the margin follows the buttons, which
     // keep their place.
-    g_jumpViewMonitor = MonitorFromWindow(bar.taskbar, MONITOR_DEFAULTTONEAREST);
+    g_jumpViewMonitor =
+        MonitorFromWindow(bar.taskbar, MONITOR_DEFAULTTONEAREST);
     g_jumpViewVertical = bar.vertical;
     g_jumpViewOffset =
         bar.nextToTray ? 0
