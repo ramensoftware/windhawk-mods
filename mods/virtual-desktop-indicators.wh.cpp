@@ -50,6 +50,7 @@ _Number mode_
 * Windows 11 only
 * Some marker presets can fall back to another position when the target is missing.
 * The badge is hidden when its selected control is missing or hidden.
+* To use an icon as a marker symbol, set **Font family** to `Segoe Fluent Icons` and paste the icon's character into **Marker symbol**. The [icon list](https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font) shows each icon's code point.
 * If the indicator doesn't update when you switch desktops, set Change detection under
   Compatibility to COM notifications or Registry polling.
 
@@ -223,14 +224,16 @@ Try setting the target if a Windows update causes the indicator to disappear.
     #! $hideIf: {placementTarget: "off"}
     $description: >-
       Optional custom color for number mode and the active workspace marker. Use
-      #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color.
+      #RRGGBB, #AARRGGBB, or "accent" for the Windows accent color. Leave empty to
+      use the taskbar text color.
   - inactiveMarkerColor: ""
     $name: Inactive marker color
     #! $showIf: {indicatorMode: markers}
     #! $hideIf: {placementTarget: "off"}
     $description: >-
       Optional custom color for inactive workspace markers. Use #RRGGBB,
-      #AARRGGBB, or "accent" for the Windows accent color.
+      #AARRGGBB, or "accent" for the Windows accent color. Leave empty to use the
+      taskbar text color, dimmed by Inactive marker opacity.
   - numberingFormat: roman
     $name: Numbering format
     #! $showIf: {indicatorMode: [number, desktopName]}
@@ -292,7 +295,7 @@ Try setting the target if a Windows update causes the indicator to disappear.
   - verticalOffset: 0
     $name: Vertical offset
     #! $hideIf: {placementTarget: "off"}
-    $description: Moves the markers down (positive) or up (negative) in DIPs. Useful for symbols that sit above or below the middle of their font, such as ●.
+    $description: Moves the markers down (positive) or up (negative) in DIPs. On a vertical taskbar, workspace markers move left (positive) or right (negative) instead. Useful for symbols that sit above or below the middle of their font, such as ●.
     #! $min: -20
     #! $max: 20
   $name: Taskbar markers
@@ -697,6 +700,7 @@ WinVersion g_winVersion = WinVersion::Unsupported;
 WORD g_explorerBuildNumber = 0;
 WORD g_explorerRevisionNumber = 0;
 std::atomic<bool> g_systemTrayModuleHooked = false;
+std::atomic<bool> g_taskbarViewModuleHooked = false;
 std::atomic<bool> g_unloading = false;
 std::mutex g_desktopSnapshotMutex;
 DesktopSnapshot g_desktopSnapshot;
@@ -2619,13 +2623,18 @@ void RestoreClockIndicator(const ClockEntryPtr& entry) {
 }
 
 // Markers.verticalOffset. A render transform moves the marker without changing the layout.
-void ApplyMarkerOffset(UIElement const& marker) {
+void ApplyMarkerOffset(UIElement const& marker, bool vertical) {
     if (!g_settings.markerOffsetY) {
         marker.ClearValue(UIElement::RenderTransformProperty());
         return;
     }
     Media::TranslateTransform transform;
-    transform.Y(g_settings.markerOffsetY);
+    if (vertical && g_settings.indicatorMode == IndicatorMode::Markers) {
+        // These markers are rotated by 90 degrees, so down in the font is left on screen.
+        transform.X(-g_settings.markerOffsetY);
+    } else {
+        transform.Y(g_settings.markerOffsetY);
+    }
     marker.RenderTransform(transform);
 }
 
@@ -2686,7 +2695,7 @@ void ApplyHorizontalClockIndicator(const ClockEntryPtr& entry, Controls::TextBlo
     const auto [leadingPadding, trailingPadding] = g_settings.padding.InLayoutOrder(after);
     indicator.Margin(Thickness{static_cast<double>(leadingPadding), 0, static_cast<double>(trailingPadding), 0});
     SetIndicatorTextBlockContent(indicator, layout);
-    ApplyMarkerOffset(indicator);
+    ApplyMarkerOffset(indicator, false);
 }
 
 void ApplyVerticalClockIndicator(const ClockEntryPtr& entry,
@@ -2746,7 +2755,7 @@ void ApplyVerticalClockIndicator(const ClockEntryPtr& entry,
     const auto markerSize = LayoutVerticalMarkerText(text, BuildIndicatorLayout(text, content), availableWidth);
     indicator.Width(markerSize.Width);
     indicator.Height(markerSize.Height);
-    ApplyMarkerOffset(indicator);
+    ApplyMarkerOffset(indicator, true);
 
     const auto measureWidth = width > 0 ? static_cast<float>(width)
                                        : std::numeric_limits<float>::infinity();
@@ -3031,7 +3040,28 @@ HMODULE GetSystemTrayModuleHandle() {
     return module;
 }
 
-bool HookSystemTraySymbols(HMODULE module) {
+HMODULE GetTaskbarViewModuleHandle() {
+    HMODULE module = GetModuleHandleW(L"Taskbar.View.dll");
+    return module ? module : GetModuleHandleW(L"ExplorerExtensions.dll");
+}
+
+using UpdateButtonPaddingFn = void(WINAPI*)(void*);
+UpdateButtonPaddingFn g_originalUpdateButtonPadding;
+void WINAPI UpdateButtonPaddingHook(void* self);
+
+// Older builds keep the clock and Task View symbols in the same module. Resolve
+// them in one HookSymbols call, since a second call would replace its symbol cache.
+// Each set is tried once.
+bool HookTaskbarModuleSymbols(HMODULE module) {
+    if (!module) return false;
+    const bool hookSystemTray = g_placement.UsesClockHooks() && !g_systemTrayModuleHooked &&
+                                module == GetSystemTrayModuleHandle() &&
+                                !g_systemTrayModuleHooked.exchange(true);
+    const bool hookTaskbarView = g_placement.UsesButton() && !g_taskbarViewModuleHooked &&
+                                 module == GetTaskbarViewModuleHandle() &&
+                                 !g_taskbarViewModuleHooked.exchange(true);
+    if (!hookSystemTray && !hookTaskbarView) return false;
+
     // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK systemTrayHooks[] = {
         {
@@ -3059,21 +3089,29 @@ bool HookSystemTraySymbols(HMODULE module) {
         },
     };
 
-    if (!HookSymbols(module, systemTrayHooks, ARRAYSIZE(systemTrayHooks))) {
+    // Taskbar.View.dll, ExplorerExtensions.dll
+    WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
+        {
+            {LR"(protected: virtual void __cdecl winrt::Taskbar::implementation::ExperienceToggleButton::UpdateButtonPadding(void))"},
+            &g_originalUpdateButtonPadding,
+            UpdateButtonPaddingHook,
+            true,  // The button works without it.
+        },
+    };
+
+    // Alias for the extract_mod_symbols.py script.
+    using COMBINED_SH = WindhawkUtils::SYMBOL_HOOK;
+    COMBINED_SH hooks[ARRAYSIZE(systemTrayHooks) + ARRAYSIZE(taskbarViewHooks)];
+    size_t count = 0;
+    if (hookSystemTray) {
+        for (auto& hook : systemTrayHooks) hooks[count++] = std::move(hook);
+    }
+    if (hookTaskbarView) {
+        for (auto& hook : taskbarViewHooks) hooks[count++] = std::move(hook);
+    }
+
+    if (!HookSymbols(module, hooks, count)) {
         Wh_Log(L"HookSymbols failed");
-        return false;
-    }
-
-    return true;
-}
-
-bool TryHookSystemTrayModule(HMODULE module) {
-    if (!module || g_systemTrayModuleHooked.exchange(true)) {
-        return false;
-    }
-
-    if (!HookSystemTraySymbols(module)) {
-        g_systemTrayModuleHooked = false;
         return false;
     }
 
@@ -3143,38 +3181,6 @@ void RefreshLiveTaskbarClock(HWND window) {
     RefreshClockButtonWindow(window);
 }
 
-void HandleLoadedModuleIfSystemTray(HMODULE module, LPCWSTR moduleName) {
-    if (g_unloading || g_winVersion < WinVersion::Win11 || g_systemTrayModuleHooked) {
-        return;
-    }
-
-    if (GetSystemTrayModuleHandle() != module) {
-        return;
-    }
-
-    Wh_Log(L"Loaded %s", moduleName);
-
-    if (TryHookSystemTrayModule(module)) {
-        Wh_ApplyHookOperations();
-    }
-}
-
-HMODULE GetTaskbarViewModuleHandle() {
-    HMODULE module = GetModuleHandleW(L"Taskbar.View.dll");
-    return module ? module : GetModuleHandleW(L"ExplorerExtensions.dll");
-}
-
-bool TryHookTaskbarViewModule(HMODULE module);
-
-void HandleLoadedModuleIfTaskbarView(HMODULE module) {
-    if (g_unloading || GetTaskbarViewModuleHandle() != module) {
-        return;
-    }
-
-    if (TryHookTaskbarViewModule(module)) {
-        Wh_ApplyHookOperations();
-    }
-}
 
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 LoadLibraryExW_t LoadLibraryExW_Original;
@@ -3183,9 +3189,9 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR libFileName,
                                    HANDLE file,
                                    DWORD flags) {
     HMODULE module = LoadLibraryExW_Original(libFileName, file, flags);
-    if (module) {
-        if (g_placement.UsesClockHooks()) HandleLoadedModuleIfSystemTray(module, libFileName);
-        if (g_placement.UsesButton()) HandleLoadedModuleIfTaskbarView(module);
+    if (module && !g_unloading && HookTaskbarModuleSymbols(module)) {
+        Wh_Log(L"Loaded %s", libFileName);
+        Wh_ApplyHookOperations();
     }
 
     return module;
@@ -4152,7 +4158,7 @@ void TaskbarMarkerSlot::RenderContent(DesktopSnapshot const& snapshot, int count
                                             count, snapshot.desktopNames);
     const auto layout = BuildIndicatorLayout(slot.text, content);
     slot.padding = g_settings.padding;
-    ApplyMarkerOffset(slot.indicator);
+    ApplyMarkerOffset(slot.indicator, slot.vertical);
     slot.settleRetries = 4;
     slot.canAcceptMargin = true;
 
@@ -4696,9 +4702,6 @@ bool TaskbarPlacement::UpdateTaskViewSize(FrameworkElement const& button, unsign
     return rebuild;
 }
 
-using UpdateButtonPaddingFn = void(WINAPI*)(void*);
-UpdateButtonPaddingFn g_originalUpdateButtonPadding;
-
 void WINAPI UpdateButtonPaddingHook(void* self) {
     g_originalUpdateButtonPadding(self);
     const auto requested = g_requestedPlacement.load();
@@ -4728,26 +4731,6 @@ void WINAPI UpdateButtonPaddingHook(void* self) {
     }
 }
 
-std::atomic<bool> g_taskbarViewModuleHooked;
-
-bool TryHookTaskbarViewModule(HMODULE module) {
-    if (!module || g_taskbarViewModuleHooked.exchange(true)) {
-        return false;
-    }
-
-    // Taskbar.View.dll, ExplorerExtensions.dll
-    WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
-        {{LR"(protected: virtual void __cdecl winrt::Taskbar::implementation::ExperienceToggleButton::UpdateButtonPadding(void))"},
-         &g_originalUpdateButtonPadding, UpdateButtonPaddingHook},
-    };
-    if (!HookSymbols(module, taskbarViewHooks, ARRAYSIZE(taskbarViewHooks))) {
-        Wh_Log(L"Task View padding hook unavailable");
-        g_taskbarViewModuleHooked = false;
-        return false;
-    }
-
-    return true;
-}
 
 bool TaskbarPlacement::DiscoverSlots(IndicatorPlacement placement, bool vertical) {
     if (!placement.UsesButton()) RestoreTaskViewSize();
@@ -5227,7 +5210,7 @@ BOOL Wh_ModInit() {
         HookExplorerExeSymbols();
 
         if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
-            if (!TryHookSystemTrayModule(systemTrayModule)) {
+            if (!HookTaskbarModuleSymbols(systemTrayModule)) {
                 Wh_Log(L"System tray symbols not found in initial module");
                 return FALSE;
             }
@@ -5238,7 +5221,7 @@ BOOL Wh_ModInit() {
 
     if (g_placement.UsesButton()) {
         // The button still works without this hook, so a failure isn't fatal.
-        TryHookTaskbarViewModule(GetTaskbarViewModuleHandle());
+        HookTaskbarModuleSymbols(GetTaskbarViewModuleHandle());
     }
 
     if (g_placement.UsesClockHooks() || g_placement.UsesButton()) {
@@ -5284,17 +5267,10 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
 }
 
 void Wh_ModAfterInit() {
-    if (g_placement.UsesClockHooks() && g_winVersion >= WinVersion::Win11 &&
-        !g_systemTrayModuleHooked) {
-        if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
-            if (TryHookSystemTrayModule(systemTrayModule)) {
-                Wh_ApplyHookOperations();
-            }
-        }
-    }
-
-    // Covers a module loaded during init, and retries a failed symbol lookup.
-    if (g_placement.UsesButton() && TryHookTaskbarViewModule(GetTaskbarViewModuleHandle())) {
+    // Covers a module loaded during init.
+    const bool hookedSystemTray = HookTaskbarModuleSymbols(GetSystemTrayModuleHandle());
+    const bool hookedTaskbarView = HookTaskbarModuleSymbols(GetTaskbarViewModuleHandle());
+    if (hookedSystemTray || hookedTaskbarView) {
         Wh_ApplyHookOperations();
     }
 
