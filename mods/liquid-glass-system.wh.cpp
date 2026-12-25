@@ -8,6 +8,7 @@
 // @author          abderosa7-blip
 // @github          https://github.com/abderosa7-blip
 // @homepage        https://github.com/abderosa7-blip/liquid-glass-windhawk
+// @donateUrl       https://www.paypal.com/donate/?business=6KK84LKXZEK24&no_recurring=0&item_name=Liquid+Glass+System+for+Windhawk&currency_code=USD
 // @license         MIT
 // @include         explorer.exe
 // @include         StartMenuExperienceHost.exe
@@ -44,6 +45,12 @@ A **completely self-contained, zero-dependency** Windhawk mod for Windows 11 (24
 - **Security**: never hooks or modifies `consent.exe` (UAC / Secure Desktop).
 - **Other apps**: targets only the listed shell processes. Standard dialogs or classic menus spawned by third-party shell extensions hosted inside `explorer.exe` or `rundll32.exe` may inherit the dialog/menu styling.
 - **Acknowledgements**: XAML Diagnostics TAP injection, D2D1 `CompositionEffect` blur brush, and GDI alpha text techniques follow established MIT-licensed Windhawk patterns (notably by `m417z` and the Windhawk community).
+
+## Support
+
+Liquid Glass System is free and open source. If it improved your Windows 11 desktop, you can optionally support future updates via PayPal:
+
+- [Donate via PayPal](https://www.paypal.com/donate/?business=6KK84LKXZEK24&no_recurring=0&item_name=Liquid+Glass+System+for+Windhawk&currency_code=USD)
 */
 // ==/WindhawkModReadme==
 
