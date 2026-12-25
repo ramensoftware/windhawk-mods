@@ -65,6 +65,7 @@ switch in the first settings section.
 | **Genie** | ![Genie](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/genie.webp) |
 | **Dock magnification** | ![Dock magnification](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/dock.jpg) |
 | **Launchpad** | ![Launchpad](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/launchpad.jpg) |
+| **Notifications** | ![Notifications](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/notification.jpg) |
 | **Control Center** | ![Control Center](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/control-center.jpg) |
 | **Calendar** | ![Calendar](https://raw.githubusercontent.com/nchavezs/windhawk-mods/macos-suite-previews/calendar.jpg) |
 
