@@ -2787,6 +2787,7 @@ enum class Hot {
     Start,
     Copy,
     Close,
+    History,
     Retry,
     Row,
     Accept,
@@ -2878,6 +2879,7 @@ static UINT MouseButtonsDown() {
 
 static constexpr float kAnimMs = 250.0f;
 static constexpr D2D1_RECT_F kCloseRect = {352.0f, 9.0f, 384.0f, 39.0f};
+static constexpr D2D1_RECT_F kHistoryRect = {320.0f, 9.0f, 352.0f, 39.0f};
 static constexpr D2D1_RECT_F kCopyRect = {308.0f, 47.0f, 380.0f, 73.0f};
 static constexpr D2D1_RECT_F kErrorRect = {20.0f, 56.0f, 380.0f, 296.0f};
 static constexpr D2D1_RECT_F kRetryRect = {136.0f, 230.0f, 264.0f, 262.0f};
@@ -3156,12 +3158,20 @@ static bool InRect(D2D1_RECT_F rect, float x, float y) {
     return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 }
 
+// The history can be opened from the gauge (also mid-test) and the error card.
+static bool HistoryButtonVisible() {
+    return g_view == View::Gauge || g_view == View::Error;
+}
+
 static Hot HitTest(float x, float y, int* row = nullptr) {
     if (row) {
         *row = -1;
     }
     if (InRect(kCloseRect, x, y)) {
         return Hot::Close;
+    }
+    if (HistoryButtonVisible() && InRect(kHistoryRect, x, y)) {
+        return Hot::History;
     }
     if (g_view == View::Error) {
         return InRect(kRetryRect, x, y) ? Hot::Retry : Hot::None;
@@ -3634,22 +3644,28 @@ static void DrawButton(float alpha, const TestState& state) {
     }
 }
 
+static void DrawTitleButton(D2D1_RECT_F rect, Hot id, PCWSTR glyph, float size, float alpha) {
+    bool hover = g_hot == id;
+    bool pressed = g_pressed == id;
+    if (hover || pressed) {
+        FillRounded(rect, 4,
+                    WithAlpha(g_palette.controlFill, alpha * (pressed ? 2.4f : 1.6f)));
+    }
+    Text(glyph, rect, size, WithAlpha(g_palette.text, alpha),
+         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 2);
+    if (g_focus == id && FocusVisible()) {
+        DrawFocusRing(rect, 4, alpha);
+    }
+}
+
 static void DrawTitle(float alpha) {
     Text(L"Speedtest by Ookla", Rect(16, 15, 240, 33), 12,
          WithAlpha(g_palette.text, alpha * 0.85f));
-
-    bool hover = g_hot == Hot::Close;
-    bool pressed = g_pressed == Hot::Close;
-    if (hover || pressed) {
-        FillRounded(kCloseRect, 4,
-                    WithAlpha(g_palette.controlFill, alpha * (pressed ? 2.4f : 1.6f)));
+    if (HistoryButtonVisible()) {
+        DrawTitleButton(kHistoryRect, Hot::History, L"\xE81C", 14, alpha);
     }
-    Text(L"\xE711", kCloseRect, 11, WithAlpha(g_palette.text, alpha),
-         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
-         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 2);
-    if (g_focus == Hot::Close && FocusVisible()) {
-        DrawFocusRing(kCloseRect, 4, alpha);
-    }
+    DrawTitleButton(kCloseRect, Hot::Close, L"\xE711", 11, alpha);
 }
 
 static void DrawNetwork(float alpha) {
@@ -4426,6 +4442,26 @@ static void StartOrShowReady(HWND hwnd) {
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
+// Shows the history at once, canceling a running test. The canceled test is
+// not recorded; one that finished just before the click still is (TickFlyout).
+static void OpenHistory(HWND hwnd) {
+    TestState state = CopyState();
+    if (StateRunning(state)) {
+        RequestTestCancel();
+    } else if (state.phase == Phase::Error) {
+        // Otherwise TickFlyout would go straight back to the error card.
+        StateReset();
+    }
+    bool keyboard = g_focus == Hot::History;
+    BeginView(View::History, false);
+    if (keyboard) {
+        g_focus = g_history.empty() ? Hot::Start : Hot::Row;
+        NotifyWinEvent(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT, AccChildId(g_focus));
+    }
+    SetTimer(hwnd, 1, 16, nullptr);
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 static void ShowFlyoutWindow(HWND hwnd) {
     if (!hwnd) {
         return;
@@ -4541,6 +4577,9 @@ static void ActivateHot(HWND hwnd, Hot hot) {
             }
             HideFlyoutWindow(hwnd);
             break;
+        case Hot::History:
+            OpenHistory(hwnd);
+            break;
         case Hot::Start:
         case Hot::Retry:
             StartOrCancelTest(hwnd);
@@ -4604,6 +4643,9 @@ static Hot HotFromAccChild(int id) {
 static std::vector<Hot> FocusOrder() {
     std::vector<Hot> order;
     order.push_back(Hot::Close);
+    if (HistoryButtonVisible()) {
+        order.push_back(Hot::History);
+    }
     if (g_view == View::Error) {
         order.push_back(Hot::Retry);
         return order;
@@ -4676,6 +4718,8 @@ static bool IsAvailableHot(Hot hot) {
     switch (hot) {
         case Hot::Close:
             return true;
+        case Hot::History:
+            return HistoryButtonVisible();
         case Hot::Start:
             return g_view != View::Error && g_view != View::Consent && g_view != View::Setup;
         case Hot::Install:
@@ -4721,6 +4765,8 @@ static D2D1_RECT_F HotRect(Hot hot) {
             return kManualRect;
         case Hot::Close:
             return kCloseRect;
+        case Hot::History:
+            return kHistoryRect;
         case Hot::Retry:
             return kRetryRect;
         default:
@@ -4818,6 +4864,9 @@ public:
             switch (hot) {
                 case Hot::Close:
                     value = g_str->closeName;
+                    break;
+                case Hot::History:
+                    value = g_str->historyTitle;
                     break;
                 case Hot::Copy:
                     value = g_str->copy;
@@ -5164,8 +5213,6 @@ static void TickFlyout(HWND hwnd) {
     } else if (state.phase == Phase::Error && g_view != View::Error) {
         BeginView(View::Error);
         g_hot = Hot::None;
-    } else if (state.phase == Phase::Canceled && g_view == View::History) {
-        BeginView(View::Gauge);
     } else if (state.phase == Phase::NeedSetup && g_view != View::Setup) {
         // The worker found no usable speedtest.exe (e.g. it was deleted).
         g_wingetAvailable = !WingetPath().empty();
