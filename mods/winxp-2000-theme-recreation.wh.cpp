@@ -2,7 +2,7 @@
 // @id              winxp-2000-theme-recreation
 // @name            Windows XP/2000 Theme Recreation
 // @description     Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.
-// @version         1.6.1
+// @version         1.6.2
 // @author          UrEgyptianAvgeek-YT
 // @github          https://github.com/UrEgyptianAvgeek-YT
 // @include         *
@@ -83,6 +83,12 @@ All four styles, the frame and the window contents, drawn by the mod:
 The XP preset has the usual values of `Control Panel\Desktop\WindowMetrics`:
 title bar 25, border 1 without extra padding, scroll bar 17, menu 19, small title
 bar 17, Trebuchet MS 10 pt bold and Tahoma 8 pt.
+
+The Classic style always uses the Classic values, whatever the preset is set to:
+title bar 18, menu bar 18, scroll bars 16, small title bar 15 high and 12 wide,
+border 1 without extra padding, icon spacing 75, and Tahoma 8 pt - bold in title
+bars, normal in menus, status bars and message boxes. That is exactly what the
+Windows Classic `WindowMetrics` and `Control Panel\Colors` hold.
 
 ## What "Real sizes" reaches
 
@@ -245,6 +251,10 @@ window fight over it.
   - "off": Off
 - metricsPreset: auto
   $name: Metrics preset
+  $description: >-
+    Classic always uses the Classic values: title bar 18, border 1, scroll
+    bars 16, menu bar 18, small title bar 15 high and 12 wide, Tahoma 8 pt
+    (bold in title bars). Custom values are the only way to differ.
   $options:
   - auto: Match the frame style
   - luna: Windows XP default
@@ -461,8 +471,12 @@ void LoadSettings() {
                                      : MetricsMode::kSession;
 
     std::wstring preset = GetStringSettingCopy(L"metricsPreset");
-    if (preset == L"classic" ||
-        (preset == L"auto" && s.scheme == Scheme::kClassic)) {
+    // Classic has its own numbers: an 18 high title bar and menu bar, 16
+    // scroll bars, a small title bar 15 high and 12 wide, a 1 wide border
+    // and Tahoma 8 pt. The style decides them, so a preset left over from
+    // an older setting can't give a Classic frame a 25 high Luna title bar
+    // with Trebuchet MS. Only custom values are allowed to differ.
+    if (preset == L"classic" || s.scheme == Scheme::kClassic) {
         s.metrics = kPresetClassic;
     }
     if (preset == L"custom") {
