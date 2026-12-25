@@ -4,7 +4,7 @@
 // @name:uk-UA      Системний монітор панелі завдань
 // @description     CPU, GPU, RAM and VRAM on the Windows 11 taskbar, with temperatures, history graphs, adaptive layouts and live dragging.
 // @description:uk-UA CPU, GPU, RAM і VRAM на панелі завдань Windows 11: температури, графіки історії, адаптивні макети та перетягування живого віджета.
-// @version         1.9.1
+// @version         1.9.2
 // @author          Yevhenii Starychenko
 // @github          https://github.com/starychenko
 // @homepage        https://github.com/starychenko/windhawk-taskbar-system-info
@@ -323,8 +323,9 @@ CPU and GPU graphs use a fixed 0-100% scale. History defaults to 60 seconds and
 can be set from 15 to 180 seconds. Readings default to a one-second interval;
 the supported range is 1-10 seconds. Missing samples leave gaps instead of
 joining unknown readings. Memory capacities use GiB, shown as `G` in the widget.
-Totals under 1 GiB and totals that differ noticeably from a whole number keep
-one decimal place, such as `15.7G` for a card that reports 15.67 GiB.
+VRAM totals and RAM totals under 4 GiB keep one decimal place when they differ
+noticeably from a whole number, such as `15.7G` for a card that reports
+15.67 GiB. Larger RAM totals are rounded: 31.8 GiB of usable RAM shows as `32G`.
 
 | Reading | Warning | Critical |
 | --- | ---: | ---: |
@@ -500,15 +501,12 @@ placement errors and sensor mismatches. It does not print every sample.
 
 ## Compatibility
 
-The current source is **1.9.1**, built with Windhawk **1.7.3** for Windows 11.
-The widget targets horizontal primary and secondary taskbars. x64 and ARM64
-builds pass; ARM64 hardware has not been checked.
+The mod is built with Windhawk **1.7.3** for Windows 11, including build 26300
+(26H2). The widget targets horizontal primary and secondary taskbars. x64 and
+ARM64 builds pass; ARM64 hardware has not been checked.
 
-Version 1.9.1 restores taskbar discovery on recent updates of Windows 11 build
-26300 (26H2), reported since 26300.10075.
-The layout preferences pass isolated XAML and native preview tests.
-Live Explorer dragging, physical secondary displays and mixed-DPI transfers
-have not been verified for this release.
+Placement and editing pass isolated XAML and native preview tests. Physical
+secondary displays and mixed-DPI transfers have not been checked in Explorer.
 
 The normal widget uses native taskbar XAML. Move mode uses a temporary Win32
 window. It does not use XAML Diagnostics. Display changes recheck the target even
@@ -976,7 +974,6 @@ event_token g_rootSizeChangedToken{};
 event_token g_rootLayoutUpdatedToken{};
 [[clang::no_destroy]] Grid g_rootGrid{nullptr};
 [[clang::no_destroy]] FrameworkElement g_taskItemsRepeater{nullptr};
-[[clang::no_destroy]] FrameworkElement g_systemTrayFrame{nullptr};
 bool g_applyingTaskbarPlacement = false;
 HWND g_placementControlWindow = nullptr;
 bool g_geometryQueued = false;
@@ -3971,18 +3968,26 @@ std::wstring FormatTemperature(const std::optional<double>& value) {
     return value ? FormatFixed(*value, 0) + L"°C" : L"--°C";
 }
 
-std::wstring FormatCapacity(double usedGb, double totalGb, bool available) {
+std::wstring FormatCapacity(double usedGb,
+                            double totalGb,
+                            bool available,
+                            bool vram) {
     if (!available || !std::isfinite(usedGb) || !std::isfinite(totalGb) ||
         totalGb <= 0.0) {
         return L"--/--G";
     }
     // A 16 GiB card that reports 15.67 GiB shows 15.7G, so used/total does not
     // overstate free memory. The usual small firmware reservation still reads
-    // as the installed size: 63.91 GiB is 64G and 23.94 GiB is 24G.
+    // as the installed size: 23.94 GiB is 24G. Windows reports RAM without the
+    // part reserved for hardware, often an integrated GPU, so larger RAM totals
+    // are always rounded: 31.8 GiB is 32G.
     double roundingError = std::abs(totalGb - std::round(totalGb));
+    bool keepsFraction = vram || totalGb < 4.0;
     int totalDecimals =
-        totalGb < 1.0 || roundingError >= (totalGb < 4.0 ? 0.05 : 0.15) ? 1
-                                                                        : 0;
+        totalGb < 1.0 || (keepsFraction &&
+                          roundingError >= (totalGb < 4.0 ? 0.05 : 0.15))
+            ? 1
+            : 0;
     return FormatFixed(usedGb, 1) + L"/" +
            FormatFixed(totalGb, totalDecimals) + L"G";
 }
@@ -4605,7 +4610,7 @@ bool UpdateCapacityBudgets(const MetricsSnapshot& snapshot) {
             continue;
         }
         auto budget =
-            FormatCapacity(std::max(used[i], total[i]), total[i], true);
+            FormatCapacity(std::max(used[i], total[i]), total[i], true, i == 1);
         if (budget != g_capacityBudgets[i]) {
             g_capacityBudgets[i] = std::move(budget);
             changed = true;
@@ -6331,7 +6336,7 @@ void RenderWidgetValues(const WidgetElements& view,
     }
     SetTextIfChanged(view.texts[5],
                      FormatCapacity(snapshot.ramUsedGb, snapshot.ramTotalGb,
-                                    snapshot.ramAvailable));
+                                    snapshot.ramAvailable, false));
     if (view.texts[10]) {
         SetTextIfChanged(view.texts[10], snapshot.vramAvailable
                                              ? FormatPercent(snapshot.vram)
@@ -6340,7 +6345,7 @@ void RenderWidgetValues(const WidgetElements& view,
     }
     SetTextIfChanged(view.texts[11],
                      FormatCapacity(snapshot.vramUsedGb, snapshot.vramTotalGb,
-                                    snapshot.vramAvailable));
+                                    snapshot.vramAvailable, true));
     SetTextIfChanged(view.texts[13], FormatNetworkRate(snapshot.netDownBytes,
                                                        snapshot.netAvailable,
                                                        settings.networkBits));
@@ -6883,7 +6888,6 @@ bool RemoveWidget() {
     g_hostLayoutState = {};
     g_rootGrid = nullptr;
     g_taskItemsRepeater = nullptr;
-    g_systemTrayFrame = nullptr;
     g_cpuLabel = nullptr;
     g_cpuUsageText = nullptr;
     g_cpuTempText = nullptr;
@@ -7079,16 +7083,6 @@ bool InjectWidget(FrameworkElement taskbarFrame) {
     RegisterWidgetBorderCallbacks(host, g_borderSubscriptions);
     g_taskItemsRepeater =
         FindDirectChildByName(root, L"TaskbarFrameRepeater");
-    FrameworkElement searchRoot = taskbarFrame;
-    if (auto xamlRoot = taskbarFrame.XamlRoot()) {
-        if (auto content = xamlRoot.Content().try_as<FrameworkElement>()) {
-            searchRoot = content;
-        }
-    }
-    g_systemTrayFrame = FindChildRecursive(searchRoot, [](FrameworkElement child) {
-        return winrt::get_class_name(child) == L"SystemTray.SystemTrayFrame" ||
-               child.Name() == L"SystemTrayFrame";
-    });
     auto sizeChanged = [](auto const&, auto const&) { QueueTaskbarPlacement(); };
     g_rootSizeChangedToken = root.SizeChanged(sizeChanged);
     // SizeChanged can run before sibling positions have finished arranging.
@@ -8705,9 +8699,11 @@ void InvalidateMonitorKeys() {
     g_monitorKeys.clear();
 }
 std::wstring SerializeProfiles(const PlacementProfiles& profiles) {
-    std::wstring result = L"1\n" + std::to_wstring(profiles.monitor) + L" " +
-                          std::to_wstring(profiles.offset) + L"\n" +
-                          profiles.target + L"\n";
+    // Portable Windhawk keeps this value in an INI file, which cannot hold a
+    // line break. '|' does not occur in monitor device paths.
+    std::wstring result = L"2|" + std::to_wstring(profiles.monitor) + L" " +
+                          std::to_wstring(profiles.offset) + L"|" +
+                          profiles.target + L"|";
     // Sorted output makes saves and corruption diagnostics reproducible.
     std::vector<std::pair<std::wstring, double>> ordered(
         profiles.positions.begin(), profiles.positions.end());
@@ -8718,16 +8714,20 @@ std::wstring SerializeProfiles(const PlacementProfiles& profiles) {
         if (converted.ec != std::errc{}) {
             continue;
         }
-        result += key + L"\t" + std::wstring(value, converted.ptr) + L"\n";
+        result += key + L"\t" + std::wstring(value, converted.ptr) + L"|";
     }
     return result;
 }
 std::optional<PlacementProfiles> ParseProfiles(const std::wstring& text) {
-    if (text.size() > 32767 || !text.starts_with(L"1\n")) {
+    // Versions up to 1.9.1 wrote the same records with line breaks.
+    const wchar_t recordEnd = text.starts_with(L"1\n") ? L'\n' : L'|';
+    if (text.size() > 32767 ||
+        (recordEnd == L'|' && !text.starts_with(L"2|"))) {
         return std::nullopt;
     }
     PlacementProfiles result;
-    size_t second = text.find(L'\n', 2), third = text.find(L'\n', second + 1);
+    size_t second = text.find(recordEnd, 2),
+           third = text.find(recordEnd, second + 1);
     if (second == std::wstring::npos || third == std::wstring::npos) {
         return std::nullopt;
     }
@@ -8756,7 +8756,8 @@ std::optional<PlacementProfiles> ParseProfiles(const std::wstring& text) {
         return std::nullopt;
     }
     for (size_t start = third + 1; start < text.size();) {
-        size_t stop = text.find(L'\n', start), tab = text.find(L'\t', start);
+        size_t stop = text.find(recordEnd, start),
+               tab = text.find(L'\t', start);
         if (stop == std::wstring::npos || tab == std::wstring::npos ||
             tab >= stop || tab == start) {
             return std::nullopt;
@@ -8804,7 +8805,7 @@ bool SavePlacementProfiles(const PlacementProfiles& profiles) {
         Wh_Log(L"Saved widget positions exceed the local storage size limit");
         return false;
     }
-    if (!Wh_SetStringValue(L"placement.v1", text.c_str())) {
+    if (!Wh_SetStringValue(L"placement.v2", text.c_str())) {
         Wh_Log(L"Saving widget position to local storage failed");
         return false;
     }
@@ -8817,7 +8818,13 @@ void LoadPlacementProfiles() {
     profiles.offset = settings->leftOffset;
     std::vector<wchar_t> buffer(32768);
     size_t length =
-        Wh_GetStringValue(L"placement.v1", buffer.data(), buffer.size());
+        Wh_GetStringValue(L"placement.v2", buffer.data(), buffer.size());
+    if (length == 0) {
+        // Nothing saved since the update from 1.9.1 or earlier. The old value
+        // is never changed, so an older version still finds its positions.
+        length =
+            Wh_GetStringValue(L"placement.v1", buffer.data(), buffer.size());
+    }
     if (length > 0 && length < buffer.size()) {
         if (auto parsed = ParseProfiles(buffer.data())) {
             profiles = std::move(*parsed);
