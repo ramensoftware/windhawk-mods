@@ -72,9 +72,7 @@ designed as a free-form layout and custom command-line editor:
 
 ## Compatibility
 
-Requires Windows 11 (x64; ARM64 untested) with the standard XAML Win+X menu. Mods that replace
-the Windows 11 Win+X menu with the legacy Windows 10 Win32 menu are
-incompatible. Compatible with Windhawk 1.7.3+ (uses `#! $showIf` / `#! $hideIf`
+Requires Windows 11 (x64; ARM64 untested) with the standard XAML Win+X menu. Mods that replace the Windows 11 Win+X menu with the legacy Windows 10 Win32 menu, as well as **Quick Link Menu** (quick-link-menu), are incompatible (both hook FlyoutBase::ShowAt and rewrite the same Win+X menu). Compatible with Windhawk 1.7.3+ (uses `#! $showIf` / `#! $hideIf`
 compatibility annotations that activate automatically on Windhawk 2.0+).
 
 ## Credits
