@@ -38,8 +38,8 @@ replaces it with a native flyout above the taskbar that runs
 - **Test history**: when a test finishes, the flyout moves to a list of the last
   100 tests (date and time, IP, server, download, upload, ping) with the new
   test on top. Click a row to open its result page on speedtest.net.
-- **History button**, next to the close button: opens the list at any time. If a
-  test is running, it is canceled and not recorded.
+- **History button**, next to the close button: opens the list without
+  finishing a test. If one is running, it is canceled and not recorded.
 - **Copy** puts the newest result, including the speedtest.net link, on the
   clipboard. To copy other tests, or several at once, tick the box that appears
   when you point at a row. With the keyboard, Space ticks the focused row and
@@ -1576,6 +1576,13 @@ static void StateFinish(double download, double upload, double ping, double jitt
 
 static void StateFail(const std::wstring& message) {
     AcquireSRWLockExclusive(&g_stateLock);
+    if (g_state.phase == Phase::Stopping) {
+        g_state.phase = Phase::Canceled;
+        g_state.caption = g_str->canceled;
+        g_state.currentMbps = 0;
+        ReleaseSRWLockExclusive(&g_stateLock);
+        return;
+    }
     g_state.phase = Phase::Error;
     g_state.caption = g_str->error;
     g_state.error = message;
@@ -4536,10 +4543,10 @@ static void StartOrShowReady(HWND hwnd) {
 // Shows the history at once, canceling a running test. The canceled test is
 // not recorded; one that finished just before the click still is (TickFlyout).
 static void OpenHistory(HWND hwnd) {
-    TestState state = CopyState();
-    if (StateRunning(state)) {
+    if (TestRunning()) {
         RequestTestCancel();
-    } else if (state.phase == Phase::Error) {
+    }
+    if (CopyState().phase == Phase::Error) {
         // Otherwise TickFlyout would go straight back to the error card.
         StateReset();
     }
@@ -4979,8 +4986,8 @@ public:
                     value = g_str->historyTitle;
                     break;
                 case Hot::Copy:
-                    value = g_str->copy;
-                    break;
+                    *name = SysAllocString(CopyLabel().c_str());
+                    return *name ? S_OK : E_OUTOFMEMORY;
                 case Hot::Row: {
                     std::wstring rowName = RowAccName(g_focusRow);
                     *name = SysAllocString(rowName.c_str());
@@ -5588,7 +5595,11 @@ static LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT message, WPARAM wParam,
             }
             if ((wParam == VK_RETURN || wParam == VK_SPACE) &&
                 g_focus != Hot::None) {
-                ActivateHot(hwnd, g_focus);
+                // Not on auto-repeat: the history button moves the focus, so a
+                // held key would also activate the control it lands on.
+                if (!(lParam & (1 << 30))) {
+                    ActivateHot(hwnd, g_focus);
+                }
                 return 0;
             }
             if (wParam == VK_ESCAPE) {
