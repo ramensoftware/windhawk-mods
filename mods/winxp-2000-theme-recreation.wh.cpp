@@ -2,7 +2,7 @@
 // @id              winxp-2000-theme-recreation
 // @name            Windows XP/2000 Theme Recreation
 // @description     Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.
-// @version         1.6.3
+// @version         1.6.4
 // @author          UrEgyptianAvgeek-YT
 // @github          https://github.com/UrEgyptianAvgeek-YT
 // @include         *
@@ -3780,23 +3780,25 @@ bool Paint::PaintClassicButton(HDC dc, int part, int state, const RECT& place) {
         } else {
             c.Bevel(0, 0, c.w, c.h, 0xFFFFFF, 0x404040, 0xD4D0C8, 0x808080);
         }
-        float scale = small         ? 1.0f
-                      : inTitleBar ? std::max(1.0f, std::min(c.w / 17.0f, c.h / 16.0f))
-                                   : std::max(1.0f, std::min(c.w / 16.0f, c.h / 14.0f));
-        int left = static_cast<int>((c.w - columns * scale) / 2);
-        int top = static_cast<int>((c.h - count * scale) / 2);
+        // Windows never stretches its caption icons, and never blends them:
+        // the 8x7 close, the 9x9 maximize box and the 8x8 minimize bitmap
+        // with its 6x2 bar are the same 1 bit pixels at every caption height.
+        // Scaled with the button they came out oversized, and antialiased
+        // they came out soft; this is the place and the coverage Windows
+        // paints, pixel for pixel, in an 18 high title bar.
+        const int left = static_cast<int>((c.w - columns) / 2);
+        const int top = static_cast<int>((c.h - count) / 2);
         auto draw = [&](int offset, unsigned rgb) {
-            for (int y = 0; y < c.h; y++) {
-                for (int x = 0; x < c.w; x++) {
-                    int hits = 0;
-                    for (int i = 0; i < 16; i++) {
-                        float u = (x - left - offset + (i % 4 + 0.5f) / 4) / scale;
-                        float v = (y - top - offset + (i / 4 + 0.5f) / 4) / scale;
-                        hits += u >= 0 && v >= 0 && u < columns && v < count &&
-                                rows[static_cast<int>(v)][static_cast<int>(u)] ==
-                                    '#';
+            for (int y = 0; y < count; y++) {
+                for (int x = 0; x < columns; x++) {
+                    if (rows[y][x] != '#') {
+                        continue;
                     }
-                    c.Blend(x, y, Hex(rgb), hits / 16.0f);
+                    const int at = left + x + offset;
+                    const int down = top + y + offset;
+                    if (at >= 0 && down >= 0 && at < c.w && down < c.h) {
+                        c.Blend(at, down, Hex(rgb), 1.0f);
+                    }
                 }
             }
         };
@@ -5614,7 +5616,12 @@ void Apply() {
             return;
         }
         // Windows may adjust a value, for example to fit the caption font.
+        const int asked = state.applied.iCaptionHeight;
         Read(state.applied);
+        if (state.applied.iCaptionHeight != asked) {
+            Wh_Log(L"Windows changed the caption height from %d to %d",
+                   asked, state.applied.iCaptionHeight);
+        }
     }
     Wh_SetBinaryValue(g_stateValue, &state, sizeof(state));
 
