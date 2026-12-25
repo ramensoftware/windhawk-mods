@@ -3430,7 +3430,7 @@ bool ResolvePinHelper() {
     }
     HMODULE broker = GetModuleHandleW(L"windows.internal.shell.broker.dll");
     // windows.internal.shell.broker.dll
-    WindhawkUtils::SYMBOL_HOOK shellBrokerDllHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK shellBrokerHooks[] = {
         {{L"?SetTaskbarPin@TaskbarPinHelper@@YAJPEAUIShellItem@@_N"
           L"W4PINNEDLISTMODIFYCALLER@@1@Z"},
          &g_setTaskbarPin},
@@ -3442,8 +3442,8 @@ bool ResolvePinHelper() {
     WH_HOOK_SYMBOLS_OPTIONS options{sizeof(options)};
     options.noUndecoratedSymbols = TRUE;
     bool found = broker &&
-                 WindhawkUtils::HookSymbols(broker, shellBrokerDllHooks,
-                                            ARRAYSIZE(shellBrokerDllHooks),
+                 WindhawkUtils::HookSymbols(broker, shellBrokerHooks,
+                                            ARRAYSIZE(shellBrokerHooks),
                                             &options) &&
                  g_setTaskbarPin && g_canPinToTaskbar && g_isPinnedToTaskbar;
     resolved = found ? 1 : 0;
