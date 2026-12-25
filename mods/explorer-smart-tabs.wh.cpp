@@ -78,7 +78,7 @@ double-click empty space to go up).
 
 Opens Windows 11 File Explorer folders as tabs inside an existing Explorer window and switches to already-open tabs instead of creating duplicates.
 
-![Explorer Smart Tabs demo](https://github.com/user-attachments/assets/326ca5c8-d68e-4ea9-b52f-b41099a8668e)
+![Explorer Smart Tabs demo](https://i.imgur.com/bHOXnK6.gif)
 
 ## Key Features
 * **No Home tab flash & no phantom windows:** Opens routed tabs directly at the target folder instead of flashing a Home tab first, quickly unstages Windows 11's hidden pre-warmed spare Explorer frames when Explorer never calls `ShowWindow` (so they neither pop up nor block the routing queue), keeps `Ctrl`-assisted merges in the same tab, re-reads the source window if you navigate quickly while it loads (e.g., Home → Quick Access), and avoids creating a duplicate tab when Home tab reuse is slow.
