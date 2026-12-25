@@ -30,7 +30,7 @@ Press the **Windows key** (or click **Start**) and type, or pick what you want t
 - **Menus that glide**: the highlight follows the mouse from row to row
 - **Clipboard** with the app, the time and a copy button; right-click → *Preview* shows a copy whole
 - **Drop**: copy any item, files included, and preview it
-- **Weather** in the right city, for as many days as you ask
+- **Weather** in the right city, for up to 7 days
 - **"Hey Siri"** answers from the first call
 
 ### Just say it
@@ -224,7 +224,7 @@ The classic Launchpad grid with pages or vertical scrolling, folders and a power
 - **Running timer** (*Show the running timer*): **Notification** (default: a Windows notification that stays on screen with a bar and the time left), **Pill** (a small pill in the theme's colors, always on top; drag it anywhere, right click to cancel), **Both** or **None**.
 - **Conversation** (*Conversations with the AI*, needs the AI key): a question opens a card in the bar's place, with your messages on the right and the answers below. The microphone in the card goes on with the same conversation; the text field takes typing (Ctrl+V pastes); the wheel scrolls. The answer can carry out what you asked (open or close an app, search, show the weather, run an action). The expand button shows the side list of kept conversations (click one to go on with it, its × deletes it); **+** starts a new one.
 - **Privacy controls**: the **anonymous** button (glasses) makes the conversation one that is kept nowhere and sends nothing about this PC (no app names); *Conversations: keep them on this PC* off keeps nothing at all; *Conversations: anonymous by default* makes it the default.
-- **Spoken replies** (*Spoken replies*, off by default): Siri answers aloud what you asked by voice, with a Windows voice on this PC (offline): "Opening Spotify", "Bluetooth on", the weather, what a search found and, with *Everything*, the conversation's answers. *Spoken replies: voice* lists the voices Windows offers to programs here (Narrator's natural voices are kept for Narrator by Windows). *Spoken replies: who speaks → AI voice* uses a natural voice from Gemini or OpenAI with the AI speech key instead (the text goes to that service; if it fails, the Windows voice speaks). Siri stops talking when you start speaking, ask something new or close the card.
+- **Spoken replies** (*Spoken replies*, *Everything* by default): Siri answers aloud what you asked by voice, with a Windows voice on this PC (offline): "Opening Spotify", "Bluetooth on", the weather, what a search found and, with *Everything*, the conversation's answers. *Spoken replies: voice* lists the voices Windows offers to programs here (Narrator's natural voices are kept for Narrator by Windows). *Spoken replies: who speaks → AI voice* uses a natural voice from Gemini or OpenAI with the AI speech key instead (the text goes to that service; if it fails, the Windows voice speaks). Siri stops talking when you start speaking, ask something new or close the card.
 - **Hey Siri**: Windows' own offline speech recognizer (SAPI) listens on this PC for the phrase only; nothing is sent until it is heard. It needs an English speech recognizer (add English (United States) with speech in Windows if it says none is there), and the microphone shows as in use while it is on. *Hey Siri: sensitivity*: **Normal** answers to the phrase heard well, **High** also to the phrase half-heard (more false starts with talk or TV around), **Low** only to the phrase clearly heard.
 - **Test voice and microphone** (top of *Help*): listens for 4 seconds while showing the level live, then checks the microphone (which one, its level, noise, clipping), Hey Siri's English recognizer and the AI key, and says what to fix.
 
@@ -291,7 +291,7 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 
 ## Privacy and files
 - The mod goes online only for what you ask, and only to the services named here:
-  - **Weather**, when you ask for it: the city you name goes to Open-Meteo's geocoding (or, when it doesn't answer, to Photon, photon.komoot.io), or (nothing named) Windows' location gives the coordinates and BigDataCloud their place name, then Open-Meteo gives the weather. Free services, no account.
+  - **Weather**, when you ask for it: the city you name goes to Open-Meteo's geocoding (or, when it doesn't answer or doesn't know the city, to Photon, photon.komoot.io), or (nothing named) Windows' location gives the coordinates and BigDataCloud their place name, then Open-Meteo gives the weather. Free services, no account.
   - **AI speech**, when you use the microphone with *AI with your key*: the recording goes to the service you picked, with your key. When listening starts, a request with the key (its list of models) opens the connection early, even if nothing ends up said.
   - **AI voice** (*Spoken replies: who speaks → AI voice*): the text Siri says goes to Gemini, OpenAI or your own address (*Another*), whichever is your AI service, which sends back the audio (with Groq or Mistral, the Windows voice speaks instead).
   - **Conversation**, when you ask Siri something: the conversation's messages (its last 16), today's date and time, the list of quick actions and, unless the conversation is anonymous, the names of your installed apps go to the same service. Nothing about your files is sent. Its answer can open or close an app, search, show the weather or run one of the quick actions.
@@ -300,7 +300,7 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
   - Turn off *Weather in the bar* and *Conversations with the AI*, use Windows voice typing (or no voice) and the Windows voice for spoken replies, and the mod never goes online.
 - **Hey Siri** listens with Windows' offline recognizer on this PC; nothing is sent until the phrase is heard. Once it is, what is said in the same breath (*Hey Siri, open Spotify*) goes to your AI service right away, with no click; with *Hey Siri: sensitivity → High*, also after a phrase the recognizer only half heard.
 - **Test voice and microphone** records 4 seconds on this PC only to measure the level (never saved or sent).
-- Files of your own (the conversations, the timers, the AI key, pictures dragged out or kept in the Drop, the phone's temporary copy) are kept in a folder for your Windows user only, inside the mod's storage folder (`Users\<your user's SID>`): other accounts of the PC can't open it.
+- Files of your own (the conversations, the timers, the AI key, pictures dragged out, the Drop's list and pictures, the phone's temporary copy) are kept in a folder for your Windows user only, inside the mod's storage folder (`Users\<your user's SID>`): other accounts of the PC can't open it.
 - Timers and reminders are kept in `Reminders.txt` there. To show its notifications under its own name, the mod gives Windows the name "Siri Plus Launchpad" (`HKEY_CURRENT_USER\Software\Classes\AppUserModelId\Windhawk.SiriPlusLaunchpad`, as any desktop app that shows notifications; a volatile key, so Windows itself drops it at sign-out; also removed when the mod is turned off and when the launcher starts); the timer pill's place is kept in the mod's settings.
 - Conversations are kept in `Chats.txt` there (never when anonymous or with *Conversations: keep them on this PC* off); the × in the side list deletes one. Your AI key is kept encrypted for your Windows user (`AiKeys.bin`): never in a log or a backup. Each service, and each address of *Another*, has its own key, sent only to it. Paste it in the mod's panel; one typed in Windhawk's settings is moved there, and Windhawk's field can then be cleared.
 - Its own files (icons restored from a backup, the colors found for the gallery's images) are kept in the mod's storage folder, which Windhawk removes together with the mod. The gallery's images are only read from the folder you choose; backups are written only where you choose. **Create desktop shortcut** adds a shortcut to your desktop only when you pick it, and never replaces a file already there.
@@ -449,8 +449,8 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
 - weather: true
   $name: Weather in the bar
   $name:pt-BR: Previsão do tempo na barra
-  $description: 'Type or say "weather" (here, with Windows'' location) or "weather in London": a card with the weather opens in the bar. Only when asked, it goes online: Open-Meteo (Photon if its search doesn''t answer) and BigDataCloud, free, no account'
-  $description:pt-BR: 'Escreva ou diga "previsão do tempo" (aqui, pela localização do Windows) ou "tempo em Recife": um cartão com o tempo abre na barra. Só quando pedido, usa a internet: Open-Meteo (Photon se a busca dele não responder) e BigDataCloud, gratuitos, sem conta'
+  $description: 'Type or say "weather" (here, with Windows'' location) or "weather in London": a card with the weather opens in the bar. Only when asked, it goes online: Open-Meteo (Photon if its search doesn''t answer or doesn''t know the city) and BigDataCloud, free, no account'
+  $description:pt-BR: 'Escreva ou diga "previsão do tempo" (aqui, pela localização do Windows) ou "tempo em Recife": um cartão com o tempo abre na barra. Só quando pedido, usa a internet: Open-Meteo (Photon se a busca dele não responder ou não conhecer a cidade) e BigDataCloud, gratuitos, sem conta'
 - weatherCity: ""
   $name: Your city (weather)
   $name:pt-BR: Sua cidade (previsão do tempo)
@@ -4688,8 +4688,8 @@ const CfgItem kCfgItems[] = {
     {2, kCfgText, L"chatModel", L"Conversations: model (optional)", L"Conversas: modelo (opcional)",
      L"Empty: the service's usual one", L"Vazio: o de sempre do serviço", 0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgToggle, L"weather", L"Weather in the bar", L"Previsão do tempo na barra",
-     L"Type or say \"weather\" (here, with Windows' location) or \"weather in London\": a card with the weather opens in the bar. Only when asked, it goes online: Open-Meteo (Photon if its search doesn't answer) and BigDataCloud, free, no account",
-     L"Escreva ou diga \"previsão do tempo\" (aqui, pela localização do Windows) ou \"tempo em Recife\": um cartão com o tempo abre na barra. Só quando pedido, usa a internet: Open-Meteo (Photon se a busca dele não responder) e BigDataCloud, gratuitos, sem conta",
+     L"Type or say \"weather\" (here, with Windows' location) or \"weather in London\": a card with the weather opens in the bar. Only when asked, it goes online: Open-Meteo (Photon if its search doesn't answer or doesn't know the city) and BigDataCloud, free, no account",
+     L"Escreva ou diga \"previsão do tempo\" (aqui, pela localização do Windows) ou \"tempo em Recife\": um cartão com o tempo abre na barra. Só quando pedido, usa a internet: Open-Meteo (Photon se a busca dele não responder ou não conhecer a cidade) e BigDataCloud, gratuitos, sem conta",
      0, 0, 0, nullptr, nullptr, 0},
     {2, kCfgText, L"weatherCity", L"Your city (weather)", L"Sua cidade (previsão do tempo)",
      L"Where \"weather\" with no city looks. Empty: Windows' location (it needs Location and \"Let desktop apps access your location\" on)",
@@ -5048,8 +5048,8 @@ const CfgItem kCfgItems[] = {
      L"No Windhawk, abra Detalhes do mod e ligue o log de depuração: ele mostra o que aconteceu. As linhas úteis começam com “AI speech”, “Chat”, “Weather”, “Hey Siri”, “Voice shortcut”, “Reminders”, “Notifications” e “Voice test”. A chave de IA nunca é escrita lá.\nLogo depois de uma atualização do Windows, o gancho do Iniciar pode esperar os símbolos do Windhawk; a tecla Windows continua funcionando enquanto isso. Não ative o Fullscreen Start ao mesmo tempo: os dois substituem o menu Iniciar.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgGroup, L"#h.gadv", L"For advanced users", L"Para usuários avançados", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.adv", L"38. For advanced users", L"38. Para usuários avançados",
-     L"• Other AI services: AI speech: service → Another takes any OpenAI-compatible address (AI speech: address, e.g. a local server) and AI speech: model picks the model (empty: a good default; Groq uses whisper-large-v3-turbo, the fastest). The conversation uses the same service and key.\n• Panel and Windhawk: what you change here is kept on top of Windhawk's settings; a change made later in Windhawk wins again. Each theme keeps its own values (Restore theme defaults forgets them).\n• Logs: Windhawk → the mod → Details → debug logging. Useful lines: “AI speech” (times and answers), “Hey Siri” (confidence of each phrase heard), “Reminders”, “Notifications”, “Voice test”. The AI key is never written there.\n• Files kept in the mod's storage folder: Chats.txt (conversations), Reminders.txt (timers and reminders), AiKey.bin (the key, encrypted for your Windows user), the Drop's pictures and the icons restored from a backup. Windhawk removes the folder together with the mod. Notifications show under the name registered in HKEY_CURRENT_USER\\Software\\Classes\\AppUserModelId\\Windhawk.SiriPlusLaunchpad.\n• Hey Siri: sensitivity Normal accepts the phrase with good confidence; High also a half-heard phrase (more false starts); Low only a clear one. A quiet microphone (the log's “interference”) lowers the confidence: raise its input level first.\n• Performance: Light turns off the liquid glass, the live blur and the shadows; Draw with: processor (experimental) can help laptops with two graphics cards.",
-     L"• Outros serviços de IA: Voz por IA: serviço → Outro aceita qualquer endereço compatível com a OpenAI (Voz por IA: endereço, por exemplo um servidor local) e Voz por IA: modelo escolhe o modelo (vazio: um bom padrão; na Groq, whisper-large-v3-turbo, o mais rápido). A conversa usa o mesmo serviço e chave.\n• Painel e Windhawk: o que você muda aqui fica por cima dos ajustes do Windhawk; uma mudança feita depois no Windhawk volta a valer. Cada tema guarda os próprios valores (Restaurar tema padrão os esquece).\n• Logs: Windhawk → o mod → Detalhes → log de depuração. Linhas úteis: “AI speech” (tempos e respostas), “Hey Siri” (confiança de cada frase ouvida), “Reminders”, “Notifications”, “Voice test”. A chave de IA nunca é escrita lá.\n• Arquivos na pasta de armazenamento do mod: Chats.txt (conversas), Reminders.txt (timers e lembretes), AiKey.bin (a chave, criptografada para o seu usuário do Windows), as imagens do Drop e os ícones restaurados de um backup. O Windhawk apaga a pasta junto com o mod. As notificações aparecem com o nome registrado em HKEY_CURRENT_USER\\Software\\Classes\\AppUserModelId\\Windhawk.SiriPlusLaunchpad.\n• Hey Siri: a sensibilidade Normal aceita a frase com boa confiança; Alta também a meio ouvida (mais ativações falsas); Baixa só a bem clara. Um microfone baixo (o “interference” do log) diminui a confiança: aumente o volume de entrada primeiro.\n• Desempenho: Leve desliga o vidro líquido, o desfoque ao vivo e as sombras; Desenhar com: processador (experimental) pode ajudar notebooks com duas placas de vídeo.", 0, 0, 0, nullptr, nullptr, 0},
+     L"• Other AI services: AI speech: service → Another takes any OpenAI-compatible address (AI speech: address, e.g. a local server) and AI speech: model picks the model (empty: a good default; Groq uses whisper-large-v3-turbo, the fastest). The conversation uses the same service and key.\n• Panel and Windhawk: what you change here is kept on top of Windhawk's settings; a change made later in Windhawk wins again. Each theme keeps its own values (Restore theme defaults forgets them).\n• Logs: Windhawk → the mod → Details → debug logging. Useful lines: “AI speech” (times and answers), “Hey Siri” (confidence of each phrase heard), “Reminders”, “Notifications”, “Voice test”. The AI key is never written there.\n• Files kept in the mod's storage folder: Chats.txt (conversations), Reminders.txt (timers and reminders), AiKeys.bin (the keys, encrypted for your Windows user), Drop.txt and Drop (the Drop's list and pictures), in a folder of your own (Users\\<your user's SID>), and the icons restored from a backup. Windhawk removes the folder together with the mod. Notifications show under the name registered in HKEY_CURRENT_USER\\Software\\Classes\\AppUserModelId\\Windhawk.SiriPlusLaunchpad.\n• Hey Siri: sensitivity Normal accepts the phrase with good confidence; High also a half-heard phrase (more false starts); Low only a clear one. A quiet microphone (the log's “interference”) lowers the confidence: raise its input level first.\n• Performance: Light turns off the liquid glass, the live blur and the shadows; Draw with: processor (experimental) can help laptops with two graphics cards.",
+     L"• Outros serviços de IA: Voz por IA: serviço → Outro aceita qualquer endereço compatível com a OpenAI (Voz por IA: endereço, por exemplo um servidor local) e Voz por IA: modelo escolhe o modelo (vazio: um bom padrão; na Groq, whisper-large-v3-turbo, o mais rápido). A conversa usa o mesmo serviço e chave.\n• Painel e Windhawk: o que você muda aqui fica por cima dos ajustes do Windhawk; uma mudança feita depois no Windhawk volta a valer. Cada tema guarda os próprios valores (Restaurar tema padrão os esquece).\n• Logs: Windhawk → o mod → Detalhes → log de depuração. Linhas úteis: “AI speech” (tempos e respostas), “Hey Siri” (confiança de cada frase ouvida), “Reminders”, “Notifications”, “Voice test”. A chave de IA nunca é escrita lá.\n• Arquivos na pasta de armazenamento do mod: Chats.txt (conversas), Reminders.txt (timers e lembretes), AiKeys.bin (as chaves, criptografadas para o seu usuário do Windows), Drop.txt e Drop (a lista e as imagens do Drop), numa pasta só sua (Users\\<o SID do seu usuário>), e os ícones restaurados de um backup. O Windhawk apaga a pasta junto com o mod. As notificações aparecem com o nome registrado em HKEY_CURRENT_USER\\Software\\Classes\\AppUserModelId\\Windhawk.SiriPlusLaunchpad.\n• Hey Siri: a sensibilidade Normal aceita a frase com boa confiança; Alta também a meio ouvida (mais ativações falsas); Baixa só a bem clara. Um microfone baixo (o “interference” do log) diminui a confiança: aumente o volume de entrada primeiro.\n• Desempenho: Leve desliga o vidro líquido, o desfoque ao vivo e as sombras; Desenhar com: processador (experimental) pode ajudar notebooks com duas placas de vídeo.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgLink, L"#go:#h.0", L"Back to the Index", L"Voltar ao índice",
      nullptr,
      nullptr, 0, 0, 0, nullptr, nullptr, 0},
@@ -5494,6 +5494,16 @@ std::wstring ThemeDefaultFor(Theme t, PCWSTR key) {
     if (!wcscmp(key, L"appearance.menuSelection")) return t == Theme::Oled ? L"gradient" : L"";   // OLED: two colors blended
     return L"";
 }
+// The shared value is one the mod comes with, now or before 2.2 (Windhawk keeps the old ones for who updates): not chosen
+bool CfgShippedValue(PCWSTR key, const std::wstring& value) {
+    static const CfgDefault kBefore[] = {
+        {L"appearance.menuSelection", L"glass"}, {L"appearance.glassButtons", L"1"}, {L"siri.panelWidth", L"680"}, {L"siri.panelRows", L"3"},
+        {L"siri.filesWidth", L"0"}, {L"siri.filesRows", L"3"}, {L"siri.clipboardRows", L"3"}};
+    std::wstring v = ToLower(value);
+    for (const CfgDefault& d : kCfgDefaults) if (!wcscmp(d.key, key) && v == ToLower(d.value)) return true;
+    for (const CfgDefault& d : kBefore) if (!wcscmp(d.key, key) && v == d.value) return true;
+    return false;
+}
 // What a theme setting is for a theme: its own value, else its default, else the shared value
 std::wstring CfgThemeStr(Theme t, PCWSTR key) {
     if (!g_themeValuesLoaded) LoadThemeValues();
@@ -5505,10 +5515,7 @@ std::wstring CfgThemeStr(Theme t, PCWSTR key) {
     const CfgItem* it = CfgFind(key);
     std::wstring shared = it && CfgIsInt(*it) ? std::to_wstring(CfgInt(key)) : CfgStr(key);
     std::wstring own = ThemeDefaultFor(t, key);
-    if (!own.empty())
-        for (const CfgDefault& d : kCfgDefaults)
-            if (!wcscmp(d.key, key) && ToLower(shared) == ToLower(d.value)) return own;
-    return shared;
+    return !own.empty() && CfgShippedValue(key, shared) ? own : shared;
 }
 
 bool g_cfgWinCustom, g_cfgWinLight; int g_cfgWinBlur = 60, g_cfgWinTransparency = 40;   // the settings window's own background
@@ -5522,41 +5529,52 @@ bool PhoneLinkInstalled();
 // one person (the AI key, the conversations, the timers, pictures dragged out) go in a folder of their own,
 // <mod storage>\Users\<the user's SID>. Files kept by an earlier version straight in the storage folder move there
 // A folder that was already there is only used if it is really this user's (or was made for them by the system or an
-// administrator): another account could have made it first, to read what is kept in it. Its permissions are put right
-bool OwnFolder(const std::wstring& dir, const std::wstring& sid, const std::wstring& sddl, PSECURITY_DESCRIPTOR wanted) {
-    HANDLE h = CreateFileW(dir.c_str(), READ_CONTROL | WRITE_DAC, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+// administrator): another account could have made it first, to read what is kept in it. Its permissions are put right.
+// Foreign: surely not this user's folder; Unknown: it couldn't be told or put right (it is left alone, and not used)
+enum class FolderOwner { Mine, Foreign, Unknown };
+FolderOwner OwnFolder(const std::wstring& dir, const std::wstring& sid, const std::wstring& sddl, PSECURITY_DESCRIPTOR wanted) {
+    auto open = [&](DWORD access) {
+        return CreateFileW(dir.c_str(), access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
                            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return false;
-    bool ok = false;
+    };
+    HANDLE h = open(READ_CONTROL | WRITE_DAC);
+    if (h == INVALID_HANDLE_VALUE) h = open(READ_CONTROL);   // (enough to see whose it is)
+    if (h == INVALID_HANDLE_VALUE) return FolderOwner::Unknown;
+    FolderOwner result = FolderOwner::Unknown;
     BY_HANDLE_FILE_INFORMATION info{};
-    PSID owner = nullptr;
+    DWORD volume = 0;
+    PSID owner = nullptr, user = nullptr;
     PSECURITY_DESCRIPTOR sd = nullptr;
-    if (GetFileInformationByHandle(h, &info) && (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
-        GetSecurityInfo(h, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner, nullptr, nullptr, nullptr, &sd) == ERROR_SUCCESS) {
-        PSID user = nullptr;
-        if (ConvertStringSidToSidW(sid.c_str(), &user)) {
-            ok = owner && (EqualSid(owner, user) || IsWellKnownSid(owner, WinLocalSystemSid) || IsWellKnownSid(owner, WinBuiltinAdministratorsSid));
-            LocalFree(user);
-        }
+    if (!GetFileInformationByHandle(h, &info) || !GetVolumeInformationByHandleW(h, nullptr, 0, nullptr, nullptr, &volume, nullptr, 0)) {
+    } else if (!(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        result = FolderOwner::Foreign;   // (a file, or a link to somewhere else)
+    } else if (!(volume & FILE_PERSISTENT_ACLS)) {
+        result = FolderOwner::Mine;      // (FAT32, exFAT: no owners or permissions there, as a portable Windhawk on a USB stick)
+    } else if (GetSecurityInfo(h, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &owner, nullptr, nullptr, nullptr, &sd) == ERROR_SUCCESS &&
+               owner && ConvertStringSidToSidW(sid.c_str(), &user)) {
         LPWSTR text = nullptr;
-        if (ok && ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, SDDL_REVISION_1, DACL_SECURITY_INFORMATION, &text, nullptr)) {
+        if (!EqualSid(owner, user) && !IsWellKnownSid(owner, WinLocalSystemSid) && !IsWellKnownSid(owner, WinBuiltinAdministratorsSid)) result = FolderOwner::Foreign;
+        else if (ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, SDDL_REVISION_1, DACL_SECURITY_INFORMATION, &text, nullptr)) {
             std::wstring now = text;
             LocalFree(text);
             size_t a = now.find(L'(');
             bool same = a != std::wstring::npos && now.substr(0, a).find(L'P') != std::wstring::npos && now.substr(a) == sddl.substr(sddl.find(L'('));
             BOOL present = FALSE, byDefault = FALSE;
             PACL acl = nullptr;
-            if (!same) ok = GetSecurityDescriptorDacl(wanted, &present, &acl, &byDefault) && present && acl &&
-                            SetSecurityInfo(h, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, acl, nullptr) == ERROR_SUCCESS;
-        } else ok = false;
-        LocalFree(sd);
+            if (same || (GetSecurityDescriptorDacl(wanted, &present, &acl, &byDefault) && present && acl &&
+                         SetSecurityInfo(h, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, acl, nullptr) == ERROR_SUCCESS))
+                result = FolderOwner::Mine;
+        }
     }
+    if (user) LocalFree(user);
+    if (sd) LocalFree(sd);
     CloseHandle(h);
-    return ok;
+    return result;
 }
+// (on the launcher's thread: the workers are given the folder they need)
 std::wstring UserStorageDir() {
-    static std::wstring dir;
-    if (!dir.empty()) return dir;
+    static std::wstring ready_;
+    if (!ready_.empty()) return ready_;
     WCHAR base[MAX_PATH];
     if (!Wh_GetModStoragePath(base, ARRAYSIZE(base))) return {};
     std::wstring sid;
@@ -5577,7 +5595,7 @@ std::wstring UserStorageDir() {
     std::wstring users = std::wstring(base) + L"\\Users";
     CreateDirectoryW(base, nullptr);
     CreateDirectoryW(users.c_str(), nullptr);
-    dir = users + L"\\" + sid;
+    const std::wstring dir = users + L"\\" + sid;
     // Only this user (and the system and administrators) may open it: the others' Explorer runs the mod too
     std::wstring sddl = L"D:P(A;OICI;FA;;;" + sid + L")(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
     SECURITY_ATTRIBUTES sa{sizeof(sa)};
@@ -5585,8 +5603,9 @@ std::wstring UserStorageDir() {
     if (ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) sa.lpSecurityDescriptor = sd;
     bool ready = sd && CreateDirectoryW(dir.c_str(), &sa);
     if (sd && !ready && GetLastError() == ERROR_ALREADY_EXISTS) {
-        ready = OwnFolder(dir, sid, sddl, sd);
-        if (!ready) {   // (not deleted: put aside, and a new one made)
+        FolderOwner owner = OwnFolder(dir, sid, sddl, sd);
+        ready = owner == FolderOwner::Mine;
+        if (owner == FolderOwner::Foreign) {   // (not deleted: put aside, and a new one made)
             Wh_Log(L"Storage: this user's folder belongs to someone else: another one is made");
             ready = MoveFileW(dir.c_str(), (dir + L".old" + std::to_wstring(GetTickCount64())).c_str()) && CreateDirectoryW(dir.c_str(), &sa);
         }
@@ -5595,7 +5614,6 @@ std::wstring UserStorageDir() {
     if (!ready) {
         static bool told = false;
         if (!std::exchange(told, true)) Wh_Log(L"Storage: no safe folder for this user: nothing of theirs is kept");
-        dir.clear();
         return {};
     }
     // Kept by the 2.0 test builds straight in the storage folder: brought here once. Copied (so the copy takes this folder's
@@ -5623,7 +5641,7 @@ std::wstring UserStorageDir() {
         }
         if (CopyFileW(old.c_str(), now.c_str(), TRUE)) DeleteFileW(old.c_str());
     }
-    return dir;
+    return ready_ = dir;
 }
 // A folder of this user's own inside it (made if needed; it takes that folder's permissions)
 std::wstring UserFolder(PCWSTR name) {
@@ -5910,7 +5928,16 @@ void LoadSettings() {
                 Wh_SetStringValue(L"aiKeyMoved", print);
                 if (g_cfgOverrides.erase(L"voiceAiKey")) SaveCfgOverrides();   // (no longer among the panel's values)
                 Wh_Log(L"AI key: the one typed in Windhawk's settings was moved to the encrypted store");
-            } else if (s.voiceAiKey.empty() && !typed.empty() && wcscmp(print, moved)) s.voiceAiKey = typed;   // (the store failed: used as is)
+            } else if (s.voiceAiKey.empty() && !typed.empty() && wcscmp(print, moved)) {   // (the store failed: used as is, but only
+                // with the service it was first seen with: "fingerprint|whose it is")
+                std::vector<WCHAR> kept(4096);
+                Wh_GetStringValue(L"aiKeySlot", kept.data(), (int)kept.size());
+                kept.back() = 0;
+                std::wstring seen = kept.data(), mark = std::wstring(print) + L"|";
+                bool waiting = seen == mark + secretkey::kNoAddress && slot.rfind(secretkey::kNoAddress, 0) == 0;   // ("Another", then its address)
+                if (seen.rfind(mark, 0) != 0 || waiting) Wh_SetStringValue(L"aiKeySlot", (seen = mark + slot).c_str());
+                if (seen == mark + slot) s.voiceAiKey = typed;
+            }
         }
         s.voiceAiModel = S(L"voiceAiModel");
         s.voiceAiUrl = S(L"voiceAiUrl");
@@ -10340,7 +10367,7 @@ int SiriPanelSettingW(int tab) {
     return w > 0 ? w : g_settings.siriPillW;   // 0 = as wide as the bar
 }
 int g_rowsFit = 99;   // the rows of a box that fit on this screen with the bar in its place (SiriAreaFor)
-int SiriRowsFor(int tab) { if (tab == 5) return std::min(std::max(g_settings.siriRows, g_settings.filesRows), g_rowsFit); return tab == 1 ? std::min(g_settings.filesRows, g_rowsFit) : tab == 2 ? std::min(g_settings.clipRows, g_rowsFit) : tab == 3 ? g_settings.actionsRows : std::min(g_settings.siriRows, g_rowsFit); }
+int SiriRowsFor(int tab) { if (tab == 5) return std::min(std::max(g_settings.siriRows, g_settings.filesRows), g_rowsFit); return tab == 1 ? std::min(g_settings.filesRows, g_rowsFit) : tab == 2 ? std::min(g_settings.clipRows, g_rowsFit) : tab == 3 ? std::min(g_settings.actionsRows, g_rowsFit) : std::min(g_settings.siriRows, g_rowsFit); }
 int SiriMaxPanelW() { int w = 0; for (int t = 0; t < 4; t++) w = std::max(w, SiriPanelSettingW(t)); return w; }
 int SiriMaxRows() { int r = 0; for (int t = 0; t < 4; t++) r = std::max(r, SiriRowsFor(t)); return r; }
 float g_siriPanelWShown = 0;   // the box width on screen: glides to the new category's width
@@ -10972,6 +10999,7 @@ int ItemAt(int px, int py) {
 
 HANDLE g_frameWaitTimer;
 bool g_shown, g_closing; float g_appear; double g_lastFrame, g_lastClosed; bool g_frameTimer;
+bool g_rowPicked;   // g_selected was chosen with the keys (not just the first result of what was typed)
 int g_hover = -1, g_selected = -1, g_pressed = -1; bool g_pressedEmpty, g_trackingMouse;
 bool g_longPressTriggered = false;
 float g_dragX = -1, g_dragY = -1; int g_dragItem = -1; bool g_isDragging = false;
@@ -12080,6 +12108,11 @@ DWORD WINAPI Thread(void*) {
     while (!g_quit) {
         WaitForSingleObject(g_wake, INFINITE);
         if (g_quit) break;
+        AcquireSRWLockExclusive(&g_lock);
+        bool idle = g_kind == kNone;   // (already played before the speakers were closed, or stopped: nothing to open them for)
+        if (idle) g_oldKind = kNone;
+        ReleaseSRWLockExclusive(&g_lock);
+        if (idle) continue;
         WAVEFORMATEX f{};
         f.wFormatTag = WAVE_FORMAT_PCM; f.nChannels = 1; f.nSamplesPerSec = kHz; f.wBitsPerSample = 16;
         f.nBlockAlign = 2; f.nAvgBytesPerSec = kHz * 2;
@@ -12961,7 +12994,7 @@ constexpr UINT_PTR kTick = 47;   // (on the launcher's window)
 [[clang::no_destroy]] ComPtr<IInspectable> g_toast;
 long long g_due;                 // the timer it shows
 UINT32 g_seq = 1;
-[[clang::no_destroy]] std::set<long long> g_closed;   // timers whose notification the user closed
+std::set<long long> g_closed;   // timers whose notification the user closed
 std::wstring Clock(long long left) {
     left = std::max(0LL, left);
     wchar_t t[32];
@@ -15060,9 +15093,10 @@ void DrawThemedShapeBody(const D2D1_RECT_F& r, float radius, ID2D1Bitmap* backdr
 // little apart as the voice gets louder; where they overlap the light is white, and at the edges it breaks into yellow,
 // cyan, violet... Painted pixel by pixel in a small picture (it is all soft, so it can be drawn larger)
 struct LightPicture { ComPtr<ID2D1Bitmap> bitmap; std::vector<UINT32> px; UINT w = 0, h = 0, gen = 0; };
-[[clang::no_destroy]] LightPicture g_lensLight, g_hillLight;
-void DrawLight(LightPicture& p, UINT w, UINT h, const D2D1_RECT_F& to, float alpha, const auto& shade) {
+[[clang::no_destroy]] std::optional<LightPicture> g_lensLight, g_hillLight;   // (made when first drawn; released when the mod unloads)
+void DrawLight(std::optional<LightPicture>& picture, UINT w, UINT h, const D2D1_RECT_F& to, float alpha, const auto& shade) {
     if (alpha <= 0.002f) return;
+    LightPicture& p = picture ? *picture : picture.emplace();
     p.px.resize((size_t)w * h);
     for (UINT y = 0; y < h; y++)
         for (UINT x = 0; x < w; x++) {
@@ -15350,7 +15384,7 @@ std::wstring UrlEncode(const std::wstring& text) {
     std::string u(n, '\0');
     WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), u.data(), n, nullptr, nullptr);
     for (unsigned char c : u) {
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') out += (wchar_t)c;
+        if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '-' || c == '_' || c == '.' || c == '~') out += (wchar_t)c;
         else { wchar_t hex[4]; swprintf(hex, 4, L"%%%02X", c); out += hex; }
     }
     return out;
@@ -15497,7 +15531,10 @@ bool Record(std::vector<short>& pcm, VoiceResult* res) {
             pcm.insert(pcm.end(), p, p + n);
             blocks++;
             // (the listening sound, heard by the microphone from the speakers, is not someone talking)
-            bool chime = (LONG)(sirisound::g_listenUntil - GetTickCount()) > 0;
+            // (0: it never played; the window is short, so an old value can't come back when the tick count wraps)
+            const DWORD until = sirisound::g_listenUntil;
+            const LONG left = (LONG)(until - GetTickCount());
+            const bool chime = until && left > 0 && left <= 1000;
             if (chime) chimed = blocks;
             if (blocks <= 3 || (chime && speechFrom < 0)) { noise = std::min(noise, rms); threshold = std::max(noise * 2.6, 260.0); }
             else if (speechFrom < 0) {
@@ -15905,7 +15942,8 @@ bool AiSpeak(const std::wstring& text) {
     if (base.empty()) return false;
     std::wstring model = g_settings.voiceReplyAiModel.empty() ? (gemini ? L"gemini-3.8-flash-tts" : L"gpt-4o-mini-tts") : g_settings.voiceReplyAiModel;
     std::wstring voice = g_settings.voiceReplyAiVoice.empty() ? (gemini ? L"Kore" : L"coral") : g_settings.voiceReplyAiVoice;
-    std::wstring said = text.size() > 3000 ? text.substr(0, 3000) : text;
+    if (text.size() > 4000) return false;   // (more than these services take at once: the Windows voice says it whole)
+    const std::wstring& said = text;
     auto* job = new aitts::Job{++aitts::g_gen, {}, {}, said, {}, gemini};
     std::string m = aivoice::WideToUtf8(model), v = aivoice::WideToUtf8(voice), t = aivoice::WideToUtf8(said);
     if (gemini) {
@@ -16463,7 +16501,7 @@ struct ChatState {
     float listScroll = 0;
     bool typed = true;                 // the last question was typed (its field stays in sight)
 };
-[[clang::no_destroy]] ChatState g_chat;
+ChatState g_chat;
 struct ChatReplyMsg { UINT gen = 0; std::wstring text, error; };
 [[clang::no_destroy]] std::vector<HANDLE> g_chatThreads;
 [[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_chatText, g_chatSmall, g_chatTitle, g_chatInput;
@@ -18834,7 +18872,12 @@ void OnFrame() {
         }
         if (g_voiceStartPending) {   // the voice shortcut: listening as soon as the microphone is there
             if (!g_shown || g_closing || Now() - g_voiceStartAsked > 3.0) g_voiceStartPending = false;
-            else if (VoiceShown() && !g_wg.active && !g_qs.active && !PreviewShown()) { g_voiceStartPending = false; if (!g_voiceListening) StartVoice(); }
+            else if (VoiceShown() && !g_wg.active && !g_qs.active && !PreviewShown()) {
+                g_voiceStartPending = false;
+                g_voiceForce = true;   // (on the Clipboard tab too, where the microphone isn't shown)
+                if (!g_voiceListening) StartVoice();
+                g_voiceForce = false;
+            }
             else animating = true;
         }
         if (g_qs.active) {   // the action's status: working, done, then the launcher closes (or the bar comes back)
@@ -19570,7 +19613,7 @@ void RefreshTabItems(bool resetScroll) {
     int kept = g_selected;
     LoadTabSource();
     RebuildLayout();
-    g_hover = -1; g_selected = g_query.empty() || g_layoutItems.empty() ? -1 : 0;
+    g_hover = -1; g_selected = g_query.empty() || g_layoutItems.empty() ? -1 : 0; g_rowPicked = false;
     if (g_siriTab == kTabAll && g_selected >= 0)   // the general search keeps the picked row while files come in
         g_selected = !resetScroll && kept >= 0 && kept < (int)g_layoutItems.size() && !IsTitleRow(kept) ? kept : SelectableFrom(0, 1);
     if (resetScroll) g_scroll = g_scrollTarget = 0;
@@ -19672,13 +19715,11 @@ bool ExcludedFromHistory() {
 // When each copy entered the history (for "how long a copy stays")
 std::unordered_map<std::wstring, double> g_clipTimes;
 // The program each copy came from (its path), and those programs' icons
-[[clang::no_destroy]] std::unordered_map<std::wstring, std::wstring> g_clipSources;
-[[clang::no_destroy]] std::unordered_map<std::wstring, std::shared_ptr<App>> g_clipSourceIcons;
+std::unordered_map<std::wstring, std::wstring> g_clipSources;
+[[clang::no_destroy]] std::optional<std::unordered_map<std::wstring, std::shared_ptr<App>>> g_clipSourceIcons;   // (they hold bitmaps)
 // The program that has just copied (empty: not known, or the launcher itself: the copy keeps the one it had)
 std::wstring ClipSourceNow() {
-    HWND from = GetClipboardOwner();
-    if (from && from == g_wnd) return {};
-    if (!from) from = GetForegroundWindow();
+    HWND from = GetClipboardOwner();   // (none: a script or a background tool; the window in front isn't it)
     DWORD pid = 0;
     if (!from || from == g_wnd || !GetWindowThreadProcessId(from, &pid) || !pid) return {};
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
@@ -19695,15 +19736,16 @@ std::wstring ClipSourceNow() {
 std::shared_ptr<App> ClipSourceIcon(const std::wstring& key) {
     auto from = g_clipSources.find(key);
     if (from == g_clipSources.end()) return nullptr;
-    if (auto have = g_clipSourceIcons.find(from->second); have != g_clipSourceIcons.end()) return have->second;
+    auto& icons = g_clipSourceIcons ? *g_clipSourceIcons : g_clipSourceIcons.emplace();
+    if (auto have = icons.find(from->second); have != icons.end()) return have->second;
     std::shared_ptr<App> icon;
     ComPtr<IShellItem> item;
     if (SUCCEEDED(SHCreateItemFromParsingName(from->second.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
         icon = std::make_shared<App>();
         if (!LoadAppIcon(item.Get(), 48, *icon) || icon->pixels.empty()) icon.reset();   // (none, or black: no badge)
     }
-    if (g_clipSourceIcons.size() > 60) g_clipSourceIcons.clear();
-    return g_clipSourceIcons[from->second] = icon;
+    if (icons.size() > 60) icons.clear();
+    return icons[from->second] = icon;
 }
 // " · Copied 5:36 PM" (with the date when it wasn't today)
 std::wstring ClipWhen(const std::wstring& key) {
@@ -19722,10 +19764,13 @@ std::wstring ClipWhen(const std::wstring& key) {
     if (t.wDay != today.wDay || t.wMonth != today.wMonth) GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &t, nullptr, day, 32, nullptr);
     return std::wstring(L" \u00B7 ") + CfgT(L"Copied ", L"Copiado ") + (day[0] ? std::wstring(day) + L" " : std::wstring()) + hm;
 }
+// The program of a copy that left the history is forgotten with it (its text is the key: it would stay in memory)
+void ForgetClipSources() { std::erase_if(g_clipSources, [](const auto& s) { return !g_clipTimes.count(s.first); }); }
 // Shortens the history to `max` texts and forgets the timestamps of those that left it (they would otherwise stay in memory)
 void TrimClipHistory(size_t max) {
     for (size_t k = max; k < g_clipHistory.size(); k++) g_clipTimes.erase(g_clipHistory[k]);
     if (g_clipHistory.size() > max) g_clipHistory.resize(max);
+    ForgetClipSources();
     SyncClipImages();
 }
 // Copies older than the chosen time leave the history; returns true if something left
@@ -19739,6 +19784,7 @@ bool PruneClipHistory() {
     }), g_clipHistory.end());
     for (auto it = g_clipTimes.begin(); it != g_clipTimes.end();)
         it = std::find(g_clipHistory.begin(), g_clipHistory.end(), it->first) == g_clipHistory.end() ? g_clipTimes.erase(it) : std::next(it);
+    ForgetClipSources();
     SyncClipImages();
     return g_clipHistory.size() != before;
 }
@@ -20066,7 +20112,7 @@ struct DropItem {
     int thumbSize = 0;
     bool thumbTried = false;
 };
-[[clang::no_destroy]] std::vector<DropItem> g_dropItems;   // newest first
+std::vector<DropItem> g_dropItems;   // newest first
 constexpr size_t kDropMax = 50;
 constexpr WCHAR kDropKey[] = L"dropItems";
 
@@ -20097,10 +20143,40 @@ std::wstring DropUnescape(const std::wstring& t) {
     }
     return o;
 }
+// The list, in this user's own folder, as its pictures. Versions up to 2.1.0 kept it in the mod's settings, which every
+// account of the PC shares: the first one to load it takes it
+std::wstring DropListFile() {
+    std::wstring dir = UserStorageDir();
+    return dir.empty() ? std::wstring() : dir + L"\\Drop.txt";
+}
+std::wstring LoadDropList() {
+    std::wstring file = DropListFile();
+    if (file.empty()) return {};
+    HANDLE f = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f != INVALID_HANDLE_VALUE) {
+        std::string data;
+        LARGE_INTEGER size{};
+        DWORD got = 0;
+        if (GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart < (64 << 20)) {
+            data.resize((size_t)size.QuadPart);
+            if (!ReadFile(f, data.data(), (DWORD)data.size(), &got, nullptr) || got != data.size()) data.clear();
+        }
+        CloseHandle(f);
+        return data.empty() ? std::wstring() : Utf8ToWide(data);
+    }
+    if (GetLastError() != ERROR_FILE_NOT_FOUND) return {};
+    std::wstring old = LoadLongValue(kDropKey);
+    if (!old.empty() && WriteWholeFile(file, aivoice::WideToUtf8(old))) {
+        SaveLongValue(kDropKey, L"");
+        Wh_DeleteValue(kDropKey);
+    }
+    return old;
+}
 void SaveDropItems() {
     std::wstring data;
     for (const auto& d : g_dropItems) { data += std::to_wstring(d.type); data += L'\t'; data += DropEscape(d.value); data += kRecSep; }
-    SaveLongValue(kDropKey, data);
+    std::wstring file = DropListFile();
+    if (!file.empty() && !WriteWholeFile(file, aivoice::WideToUtf8(data))) Wh_Log(L"Drop: the list couldn't be kept");
 }
 // The mod's own copies of dropped pictures: <this user's folder>\Drop
 std::wstring DropFolder() { return UserFolder(L"Drop"); }
@@ -20124,7 +20200,7 @@ void MoveOldDropPictures() {
 }
 void LoadDropItems() {
     g_dropItems.clear();
-    for (const auto& rec : Split(LoadLongValue(kDropKey), kRecSep)) {
+    for (const auto& rec : Split(LoadDropList(), kRecSep)) {
         size_t tab = rec.find(L'\t');
         if (tab == std::wstring::npos) continue;
         DropItem d;
@@ -21111,7 +21187,7 @@ Surface g_surf;
 [[clang::no_destroy]] ComPtr<IDWriteTextFormat> g_big, g_small;
 float g_fmtScale;
 double g_doneUntil;                    // a timer just ended: the pill says so a moment
-[[clang::no_destroy]] std::wstring g_doneText;
+std::wstring g_doneText;
 int g_cx = INT_MIN, g_top = INT_MIN;   // where it was dragged (its center and top, on screen)
 bool g_shown;
 bool g_dragging;   // being dragged: its place is the mouse's, not the one kept
@@ -21267,6 +21343,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             int others = 0;
             const reminders::Item* cur = Current(&others);
             if (!cur) return 0;
+            const long long due = cur->due;   // (`cur` may be gone once the menu closes)
             HMENU menu = CreatePopupMenu();
             AppendMenuW(menu, MF_STRING, 1, CfgT(L"Cancel timer", L"Cancelar timer"));
             if (others) AppendMenuW(menu, MF_STRING, 2, CfgT(L"Cancel all timers", L"Cancelar todos os timers"));
@@ -21277,7 +21354,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             int pick = (int)TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, p.x, p.y, 0, hwnd, nullptr);
             DestroyMenu(menu);
             if (pick == 1) {
-                long long due = cur->due;
                 std::erase_if(reminders::g_items, [&](const reminders::Item& i) { return i.kind == 0 && i.due == due; });
                 reminders::Save(); reminders::Schedule();
             } else if (pick == 2) reminders::Cancel(0);
@@ -22624,7 +22700,6 @@ void ClipHistoryPut(const std::wstring& text, double copiedAt) {
     }
     TrimClipHistory((size_t)std::max(0, g_settings.clipMax));
     PruneClipHistory();
-    std::erase_if(g_clipSources, [](const auto& s) { return !g_clipTimes.count(s.first); });
     if (g_shown && g_siriTab == 2) RefreshTabItems(false);
 }
 
@@ -22743,7 +22818,7 @@ void MoveSelection(int delta) {
     int next = g_selected < 0 ? 0 : g_selected + delta;
     if (g_selected >= 0 && next >= count && delta == g_layout.columns) next = count - 1;   // down from the last, shorter row
     if (IsTitleRow(next)) next = SelectableFrom(next, delta < 0 && g_selected >= 0 ? -1 : 1);   // group titles are skipped
-    if (next >= 0 && next < count) g_selected = next;
+    if (next >= 0 && next < count) { g_selected = next; g_rowPicked = true; }
     if (IsTitleRow(g_selected - 1)) EnsureVisible(g_selected - 1);   // keep the group's title in view too
     EnsureVisible(g_selected);
     Render();
@@ -22833,7 +22908,7 @@ void OnKeyDown(WPARAM key) {
     // Clipboard: Ctrl+C copies the row chosen with the arrows, Delete removes it (the text typed comes first when it is being edited)
     if (g_siriTab == 2 && g_openFolderIndex < 0 && !QueryHasSelection() && g_selected >= 0 && g_selected < (int)g_layoutItems.size())
         if (const App* a = ResolveApp(g_layoutItems[g_selected]); a && a->kind == 2) {
-            if (ctrlDown && (key == 'C' || key == 'c') && RowCopies(a)) { LaunchApp(g_layoutItems[g_selected]); return; }
+            if (ctrlDown && (key == 'C' || key == 'c') && g_rowPicked && RowCopies(a)) { LaunchApp(g_layoutItems[g_selected]); return; }
             if (key == VK_DELETE && g_query.empty()) { std::wstring gone = a->target; RemoveClipItem(gone); return; }
         }
     if (ctrlDown && (key == 'C' || key == 'c')) { CopyQueryToClipboard(); return; }
@@ -22920,6 +22995,7 @@ void OnKeyDown(WPARAM key) {
                 g_selected = g_selected < 0 ? (back ? count - 1 : 0) : ((g_selected + (back ? -1 : 1)) % count + count) % count;
                 if (!IsTitleRow(g_selected)) break;
             }
+            g_rowPicked = true;
             EnsureVisible(g_selected); Render(); StartFrames();
         }
         return;
@@ -24627,7 +24703,7 @@ void OnVoiceShortcut() {
     if (!g_settings.voiceSearch) return;
     if (g_shown && !g_closing && g_voiceListening) { ToggleVoice(); return; }
     if (g_shown && g_cfg.active) {   // the settings are open (just turned on there, and tried): saved and closed, then it listens
-        if (g_alert.active) return;     // (a question, or the voice test, is on the screen)
+        if (g_alert.active || g_dialogOpen) return;   // (a question, the voice test or a Windows dialog is on the screen)
         if (!g_cfg.closing) CfgCommitEdit();
         CfgAbort();
         HideNow();
@@ -25760,7 +25836,10 @@ bool CfgThemeChangedNow() {
     for (const CfgItem& it : kCfgItems) {
         if (!IsThemeKey(it.key)) continue;
         std::wstring d = ThemeKeyDefault(g_settings.theme, it.key);
-        if (!d.empty() && ToLower(CfgThemeStr(g_settings.theme, it.key)) != ToLower(d)) return true;
+        std::wstring v = CfgThemeStr(g_settings.theme, it.key);
+        if (d.empty() || ToLower(v) == ToLower(d)) continue;
+        auto own = g_themeValues.find(ThemeName(g_settings.theme));
+        if ((own != g_themeValues.end() && own->second.count(it.key)) || !CfgShippedValue(it.key, v)) return true;
     }
     return false;
 }
@@ -26377,7 +26456,7 @@ std::wstring PhoneAgo(long long fileTime) {
     else GetDateFormatEx(nullptr, 0, &st, L"d MMM", b, 64, nullptr);
     return b;
 }
-struct PhoneNotifJob { HWND wnd; int px; std::wstring dir, deviceId; };
+struct PhoneNotifJob { HWND wnd; int px; std::wstring dir, deviceId, own; };   // (own: this user's folder for the copies)
 struct PhoneNotifResult { bool ok = false; AppList rows; };
 [[clang::no_destroy]] std::map<std::wstring, std::vector<UINT32>> g_phoneIconCache;   // worker thread only (one at a time)
 int g_phoneIconCachePx;
@@ -26386,7 +26465,7 @@ DWORD WINAPI PhoneNotifThread(LPVOID param) {
     HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     auto* result = new PhoneNotifResult;
     WinSqlite q;
-    std::wstring tmp = UserFolder(L"Phone");   // this user's own folder (the phone's notifications: nobody else's to read)
+    std::wstring tmp = job->own;   // this user's own folder (the phone's notifications: nobody else's to read)
     if (!tmp.empty()) tmp += L"\\";              // (OpenPhoneDb appends the file name)
     std::vector<std::wstring> made;
     if (!tmp.empty() && q.Load()) {
@@ -26487,7 +26566,7 @@ void StartPhoneNotifs(bool force) {
     FILETIME stamp = PhoneNotifStamp(g_phoneDir);
     if (!force && CompareFileTime(&stamp, &g_phoneNotifStamp) == 0) return;
     g_phoneNotifStamp = stamp;
-    auto* job = new PhoneNotifJob{g_wnd, CurrentIconPixels(), g_phoneDir, g_phoneDeviceId};
+    auto* job = new PhoneNotifJob{g_wnd, CurrentIconPixels(), g_phoneDir, g_phoneDeviceId, UserFolder(L"Phone")};
     g_phoneThread = CreateThread(nullptr, 0, PhoneNotifThread, job, 0, nullptr);
     if (!g_phoneThread) delete job;
 }
@@ -29321,7 +29400,7 @@ DWORD WINAPI StartThread(void*) {
     AppList().swap(g_apps); AppList().swap(g_tabItems); AppList().swap(g_fileResults);
     AppList().swap(g_phoneItems); AppList().swap(g_phoneCard); AppList().swap(g_phoneNotifs);   // (their bitmaps and text layouts)
     ResetFlatGlass();
-    g_clipHistory.clear(); g_clipTimes.clear(); g_clipImages.clear(); g_clipSources.clear(); g_clipSourceIcons.clear();
+    g_clipHistory.clear(); g_clipTimes.clear(); g_clipImages.clear(); g_clipSources.clear(); g_clipSourceIcons.reset();
     g_searchHistory.clear();
     g_fileStatus.clear();
     std::vector<Folder>().swap(g_folders); g_customIcons.clear(); g_mainItems.clear(); g_backdropImage = {}; FreeSurface(g_surface);
@@ -29334,6 +29413,7 @@ DWORD WINAPI StartThread(void*) {
     g_menuBlur.Reset();
     g_lqSource.Reset(); g_lqBlur.Reset(); g_lqMapXf.Reset(); g_lqDisp.Reset(); g_lqColor.Reset();
     FreeLiquid();   // HideNow doesn't run when the mod unloads with the launcher open
+    g_lensLight.reset(); g_hillLight.reset();
     decltype(g_ghItems)().swap(g_ghItems);
     g_cfgTitle.Reset(); g_cfgHead.Reset(); g_cfgBody.Reset(); g_cfgDesc.Reset(); g_cfgHeadDesc.Reset(); g_cfgValue.Reset();
     g_cfgCaption.Reset(); g_cfgBar.Reset(); g_cfgButton.Reset(); g_cfgGlyphS.Reset(); g_cfgGlyphM.Reset(); g_cfgGlyphL.Reset(); g_cfgGlyphXS.Reset();
