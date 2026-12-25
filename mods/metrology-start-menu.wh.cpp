@@ -3429,7 +3429,7 @@ bool ResolvePinHelper() {
         return resolved == 1;
     }
     HMODULE broker = GetModuleHandleW(L"windows.internal.shell.broker.dll");
-    // Symbols of windows.internal.shell.broker.dll, resolved, not hooked.
+    // windows.internal.shell.broker.dll
     WindhawkUtils::SYMBOL_HOOK shellBrokerDllHooks[] = {
         {{L"?SetTaskbarPin@TaskbarPinHelper@@YAJPEAUIShellItem@@_N"
           L"W4PINNEDLISTMODIFYCALLER@@1@Z"},
