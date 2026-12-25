@@ -2,11 +2,11 @@
 // @id              taskbar-live-hud-radar
 // @name            Taskbar Live HUD
 // @description     Compact system monitoring widget for the taskbar: CPU, RAM, GPU, temperatures, disk speed, network speed, optional ping and a working set trimmer
-// @version         1.2.5
+// @version         1.2.6
 // @author          Lemon
 // @github          https://github.com/its-lemon
 // @homepage        https://github.com/its-lemon
-// @include         windhawk.exe
+// @include         explorer.exe
 // @compilerOptions -luser32 -lgdi32 -liphlpapi -lpsapi -ldwmapi -lshell32 -lgdiplus -ladvapi32 -lpdh -lole32 -loleaut32 -lwbemuuid -lwinhttp -lws2_32
 // @license         MIT
 // ==/WindhawkMod==
@@ -20,9 +20,28 @@ Displays real-time CPU usage, RAM load, GPU usage & temperature, CPU temperature
 disk read/write speed, network traffic (in Mbps/Kbps or MB/s/KB/s), and optional router latency,
 with an optional process memory trimmer and real-time mini-graph.
 
-This is a tool mod: it runs in its own dedicated process instead of being
-injected into `explorer.exe`, so it cannot affect the shell's stability and
-survives Explorer restarts.
+This is a tool mod: only a small launcher runs in the shell's `explorer.exe`,
+and the widget itself runs in its own helper process, so it cannot take down
+Explorer and it recovers when Explorer restarts.
+
+The helper is a separate `explorer.exe` process rather than `windhawk.exe`,
+because Windows only lets an `explorer.exe` image place windows in the
+composition z-band above the Start menu (`CreateWindowInBand`). Only the
+shell's own `explorer.exe` starts the helper; separate folder windows and COM
+server instances do not.
+
+A few consequences of running as a dedicated `explorer.exe` helper process:
+- A second **"Windows Explorer"** entry appears in Task Manager. Ending it
+  won't relaunch the widget until Explorer restarts or the mod is reloaded.
+- On Windhawk 1.x, any other mod enabled with `@include explorer.exe` is
+  injected into this helper too, since it genuinely is an `explorer.exe`.
+  Mods that don't expect a second `explorer.exe` may also act in it (for
+  example hotkeys, tray icons or hooks), and if one of them crashes it, the
+  widget is gone until Explorer restarts. (Windhawk 2.0 recognizes the
+  `-tool-mod` helper and no longer loads other `explorer.exe` mods into it.)
+- Network requests made by the mod (the opt-in LibreHardwareMonitor `/metrics`
+  request and the opt-in router ping) come from this helper, so firewall and
+  network monitoring tools show them under `explorer.exe`.
 
 ![Screenshot](https://i.imgur.com/m7OiS0O.png)
 
@@ -36,6 +55,7 @@ survives Explorer restarts.
 - **Customizable shortcuts & hover:** remap or disable Left/Right/Ctrl+Click actions, drag modifier, and optional mouse-hover activation with custom delay.
 - **Taskbar Anchoring:** choose whether to anchor dynamically to the system tray or stick to a fixed position from the right or left edge.
 - **Auto-hide support:** smoothly follows taskbar auto-hide animations and hides when the taskbar is retracted.
+- **Stays visible above Start and Search:** opens its windows in the `ZBID_IMMERSIVE_NOTIFICATION` z-band, so the widget stays visible while the Start menu or Search is open.
 - **Instant Fullscreen detection:** hides instantly without delay when any app goes fullscreen (e.g. F11 in browsers, video players, or games).
 - **Ping (opt-in, off by default):** measures ICMP latency to the local router (default gateway) roughly every 1.6 seconds. Nothing is sent while it is disabled.
 - **Mini History Graph:** press **Ctrl + Right Click** (default) to open a real-time CPU, RAM & GPU history graph.
@@ -51,6 +71,7 @@ survives Explorer restarts.
 - Network speed is the sum of all active hardware adapters.
 - CPU temperature on Windows without a kernel driver relies on LibreHardwareMonitor/OpenHardwareMonitor WMI if running, LibreHardwareMonitor 0.9.5+ with its Remote Web Server enabled and the mod's LibreHardwareMonitor web server option turned on, or Windows PDH Thermal Zone counters (which on some desktops report a motherboard/ambient sensor or a static value); displays `N/A` if no sensor is exposed.
 - The LibreHardwareMonitor web-server fallback expects its listening interface to be the default or `127.0.0.1`, with authentication disabled.
+- Staying above the Start menu and Search relies on `CreateWindowInBand`, an undocumented API. If it is unavailable or refused on a Windows build, the widget falls back to an ordinary topmost window, which the Start menu covers while open.
 */
 // ==/WindhawkModReadme==
 
@@ -1912,6 +1933,48 @@ bool IsTaskbarHiddenOrRetracted(HWND hTray) {
     return false;
 }
 
+// Start and Search create a Windows.UI.Core.CoreWindow that can cover the
+// whole monitor, so they would otherwise be mistaken for a fullscreen app.
+// Start is hosted by StartMenuExperienceHost.exe on Windows 10 1903+ and by
+// ShellExperienceHost.exe on earlier builds. GUI thread only (single-entry
+// cache).
+bool IsStartOrSearchWindow(HWND hWnd, PCWSTR className) {
+    if (wcscmp(className, L"Windows.UI.Core.CoreWindow") != 0) return false;
+
+    static HWND s_lastWnd = NULL;
+    static DWORD s_lastPid = 0;
+    static bool s_lastResult = false;
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    if (!pid) return false;
+    if (hWnd == s_lastWnd && pid == s_lastPid) return s_lastResult;
+
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hProc) return false;
+    WCHAR path[MAX_PATH] = {};
+    DWORD size = ARRAYSIZE(path);
+    BOOL ok = QueryFullProcessImageNameW(hProc, 0, path, &size);
+    CloseHandle(hProc);
+    if (!ok) return false;
+
+    const WCHAR* slash = wcsrchr(path, L'\\');
+    const WCHAR* name = slash ? slash + 1 : path;
+    bool result = false;
+    for (PCWSTR shellName : { L"StartMenuExperienceHost.exe", L"ShellExperienceHost.exe",
+                              L"SearchHost.exe", L"SearchApp.exe", L"SearchUI.exe" }) {
+        if (lstrcmpiW(name, shellName) == 0) {
+            result = true;
+            break;
+        }
+    }
+
+    s_lastWnd = hWnd;
+    s_lastPid = pid;
+    s_lastResult = result;
+    return result;
+}
+
 bool IsFullscreenAppActive(HWND hTaskbar) {
     HWND hFg = GetForegroundWindow();
     if (!hFg) return false;
@@ -1922,6 +1985,9 @@ bool IsFullscreenAppActive(HWND hTaskbar) {
     WCHAR className[32] = {};
     if (GetClassNameW(hFg, className, 32)) {
         if (wcscmp(className, L"Progman") == 0 || wcscmp(className, L"WorkerW") == 0) {
+            return false;
+        }
+        if (IsStartOrSearchWindow(hFg, className)) {
             return false;
         }
     }
@@ -3078,7 +3144,47 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
     return 0;
 }
 
+// Opening Start moves the taskbar to a higher z-order band, where it covers
+// regular topmost windows. Create our windows in a band above it. This only
+// works when the process is explorer.exe; if Windows refuses, fall back to a
+// regular topmost window (the original behavior).
+HWND CreateWindowAboveStart(DWORD exStyle, PCWSTR className, PCWSTR title, DWORD style,
+                            int width, int height, HWND hOwner, HINSTANCE hInstance) {
+    using CreateWindowInBand_t = HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int,
+                                               HWND, HMENU, HINSTANCE, LPVOID, DWORD);
+    static CreateWindowInBand_t pCreateWindowInBand = [] {
+        HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
+        return hUser32 ? (CreateWindowInBand_t)GetProcAddress(hUser32, "CreateWindowInBand")
+                       : nullptr;
+    }();
+    if (pCreateWindowInBand) {
+        const DWORD kBandImmersiveNotification = 4;  // ZBID_IMMERSIVE_NOTIFICATION
+        HWND hWnd = pCreateWindowInBand(exStyle, className, title, style, 0, 0, width, height,
+                                        hOwner, NULL, hInstance, NULL, kBandImmersiveNotification);
+        if (hWnd) {
+            Wh_Log(L"%s: created in band %u", title, kBandImmersiveNotification);
+            return hWnd;
+        }
+        Wh_Log(L"%s: CreateWindowInBand failed: %u", title, GetLastError());
+    } else {
+        Wh_Log(L"CreateWindowInBand not found");
+    }
+    return CreateWindowExW(exStyle, className, title, style, 0, 0, width, height,
+                           hOwner, NULL, hInstance, NULL);
+}
+
 DWORD WINAPI GuiWorkerThread(LPVOID) {
+    // Set per-monitor DPI awareness explicitly instead of relying on the host
+    // executable's manifest (explorer.exe vs windhawk.exe). This is our own
+    // thread, so the context doesn't need to be restored.
+    using SetThreadDpiAwarenessContext_t =
+        DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    if (auto pSetThreadDpiAwarenessContext =
+            (SetThreadDpiAwarenessContext_t)GetProcAddress(
+                GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext")) {
+        pSetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+
     WNDCLASSW wc = {};
     wc.lpfnWndProc = HudWndProc;
     wc.hInstance = GetModuleHandleW(NULL);
@@ -3101,12 +3207,12 @@ DWORD WINAPI GuiWorkerThread(LPVOID) {
     g_isTaskbarLight = ReadTaskbarLightTheme();
     UpdateCachedFonts(96, 12);
 
-    HWND hWnd = CreateWindowExW(
+    HWND hWnd = CreateWindowAboveStart(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
         wc.lpszClassName, L"TaskbarLiveHUD",
         WS_POPUP,
-        0, 0, 160, 32,
-        NULL, NULL, wc.hInstance, NULL
+        160, 32,
+        NULL, wc.hInstance
     );
 
     if (!hWnd) {
@@ -3117,12 +3223,12 @@ DWORD WINAPI GuiWorkerThread(LPVOID) {
     }
     g_hHudWnd = hWnd;
 
-    HWND hGraph = CreateWindowExW(
+    HWND hGraph = CreateWindowAboveStart(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED,
         wcGraph.lpszClassName, L"TaskbarLiveHUDGraph",
         WS_POPUP,
-        0, 0, 220, 125,
-        hWnd, NULL, wc.hInstance, NULL
+        220, 125,
+        hWnd, wc.hInstance
     );
     g_hGraphWnd = hGraph;
 
@@ -3238,7 +3344,12 @@ void WhTool_ModSettingsChanged() {
 // processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
-// The mod will load and run in a dedicated windhawk.exe process.
+// The mod will load and run in a dedicated explorer.exe process.
+//
+// Changed from the original snippet: only the real shell explorer.exe (see
+// IsShellExplorer) launches that dedicated process. Other explorer.exe
+// instances (folder windows in separate processes, COM servers) return FALSE
+// from Wh_ModInit, and the -tool-mod process returns early as before.
 //
 // Paste the code below as part of the mod code, and use these callbacks:
 // * WhTool_ModInit
@@ -3249,6 +3360,23 @@ void WhTool_ModSettingsChanged() {
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
+
+// True for the explorer.exe that owns the desktop, false for folder windows in
+// separate processes and COM servers. While Explorer is still starting there's
+// no desktop window yet, so the command line decides.
+bool IsShellExplorer() {
+    if (HWND hShell = GetShellWindow()) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hShell, &pid);
+        return pid == GetCurrentProcessId();
+    }
+
+    std::wstring cmd = GetCommandLineW();
+    for (wchar_t& ch : cmd) ch = (wchar_t)towlower(ch);
+    return cmd.find(L"/factory") == std::wstring::npos &&
+           cmd.find(L"/separate") == std::wstring::npos &&
+           cmd.find(L"-embedding") == std::wstring::npos;
+}
 
 void WINAPI EntryPoint_Hook() {
     Wh_Log(L">");
@@ -3326,7 +3454,10 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
 
-    if (isToolModProcess) {
+    // Only the shell explorer.exe can create windows above the Start menu, so
+    // other explorer.exe processes (folder windows in separate processes, COM
+    // servers) must return FALSE here instead of becoming a tool-mod launcher.
+    if (isToolModProcess || !IsShellExplorer()) {
         return FALSE;
     }
 
