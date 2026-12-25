@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              darter-fast-copy
 // @name            Darter Fast Copy
-// @description     Faster Explorer copies: many files at once and a pipelined engine for big files, ported from the Darter copy tool
+// @description     Faster Explorer copies and moves to another drive: many files at once and a pipelined engine for big files, ported from the Darter copy tool
 // @version         1.0.2
 // @author          Cukkoo
 // @github          https://github.com/Cukkoo12
@@ -363,12 +363,14 @@ VolumeClass ClassifyVolume(const std::wstring& path) {
     return VolumeClass::Other;
 }
 
-bool HoldsStreams(const std::wstring& path) {
+// `unknown`: the answer when the volume does not tell.
+bool HoldsStreams(const std::wstring& path, bool unknown) {
     wchar_t root[MAX_PATH + 1] = {};
     DWORD flags = 0;
-    return GetVolumePathNameW(Verbatim(path).c_str(), root, MAX_PATH) &&
-           GetVolumeInformationW(root, nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) &&
-           (flags & FILE_NAMED_STREAMS);
+    if (!GetVolumePathNameW(Verbatim(path).c_str(), root, MAX_PATH) ||
+        !GetVolumeInformationW(root, nullptr, 0, nullptr, nullptr, &flags, nullptr, 0))
+        return unknown;
+    return (flags & FILE_NAMED_STREAMS) != 0;
 }
 
 // True only when both are known and differ: a move between them has to copy.
@@ -505,7 +507,7 @@ struct Arrived {
 struct Shared {
     Settings settings;
     bool move = false;
-    bool noStreams = false;  // the destination cannot hold named streams
+    bool noStreams = false;  // named streams of the source would be lost
     bool flush = false;      // write copies out before their sources are removed
     Plan plan;
     int workers = 1;
@@ -1390,7 +1392,17 @@ Result Run(const std::vector<TopItem>& items, const Settings& s, Ui* ui,
     sh->settings = s;
     sh->workers = workers;
     sh->move = move;
-    sh->noStreams = move && !HoldsStreams(dst);
+    // Not asked about between FAT drives: a source there has no named streams, and
+    // listing them fails, which would send every file to Windows.
+    if (move && !HoldsStreams(dst, false)) {
+        std::wstring folder;
+        for (const TopItem& t : items) {
+            if (sh->noStreams) break;
+            if (ParentOf(t.src) == folder) continue;
+            folder = ParentOf(t.src);
+            sh->noStreams = HoldsStreams(t.src, true);
+        }
+    }
     sh->flush = kd != DiskKind::Hdd;  // far too slow there, one file at a time
     sh->plan = PlanFor(hdd, same);
     bool network = ClassifyVolume(src) == VolumeClass::Network ||
@@ -1524,10 +1536,15 @@ void RemoveSource(Sources* s, const std::wstring& src, const std::wstring& dst, 
     // Windows writes small files to the disk a while after they were copied. Not
     // here: a power cut must not find the source gone and the copy still empty.
     if (s->sh->flush) {
-        Handle c(CreateFileW(Verbatim(dst).c_str(), GENERIC_WRITE,
+        const std::wstring path = Verbatim(dst);
+        // A read-only file does not open for writing.
+        const bool readOnly = (copy.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
+        if (readOnly)
+            SetFileAttributesW(path.c_str(), copy.dwFileAttributes & ~FILE_ATTRIBUTE_READONLY);
+        Handle c(CreateFileW(path.c_str(), GENERIC_WRITE,
                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                              OPEN_EXISTING, 0, nullptr));
-        // It does not open for a read-only file; that one is left to Windows' timing.
+        if (readOnly) SetFileAttributesW(path.c_str(), copy.dwFileAttributes);
         if (c.Ok() && !FlushFileBuffers(c.h)) {
             s->Keep(src, L"The copy could not be written out, so the source was kept: ");
             return;
@@ -2203,7 +2220,10 @@ bool MostlyThere(const std::vector<TopItem>& items) {
 const wchar_t* Check(std::vector<TopItem>& items, const Settings& s, bool move, DWORD flags) {
     if (items.empty()) return L"nothing queued";
     if (move && !s.moves) return L"move";
-    if (flags & (FOF_FILESONLY | FOF_NORECURSION)) return L"unusual flags";
+    if (flags & (FOF_FILESONLY | FOF_NORECURSION | FOFX_PREFERHARDLINK)) return L"unusual flags";
+    // Like Windows' by default, the mod's moves take on the permissions of the
+    // destination folder.
+    if (move && (flags & FOFX_MOVEACLSACROSSVOLUMES)) return L"move with its permissions";
     size_t fresh = 0;
     bool worthIt = false;
     std::vector<std::wstring> known;
@@ -2893,10 +2913,11 @@ class MovedFolders {
         return out;
     }
     // Kept open while the mod is loaded, so the list lives as long as Explorer.
+    // Another layout of Data needs another name: an older version may hold it open.
     void Open() {
         map_ = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Data),
-                                  L"Local\\darter-fast-copy-moved");
-        mutex_ = CreateMutexW(nullptr, FALSE, L"Local\\darter-fast-copy-moved-lock");
+                                  L"Local\\darter-fast-copy-moved-v1");
+        mutex_ = CreateMutexW(nullptr, FALSE, L"Local\\darter-fast-copy-moved-lock-v1");
         if (map_) data_ = (Data*)MapViewOfFile(map_, FILE_MAP_WRITE, 0, 0, sizeof(Data));
     }
     void Close() {
@@ -3101,7 +3122,10 @@ void FinishUndo(const std::vector<MovedFolders::Pair>& possible, HWND owner, DWO
             continue;
         // Works on an empty folder only. The move makes it again.
         SetFileAttributesW(Verbatim(to).c_str(), FILE_ATTRIBUTE_NORMAL);
-        if (!RemoveDirectoryW(Verbatim(to).c_str())) continue;
+        if (!RemoveDirectoryW(Verbatim(to).c_str())) {
+            SetFileAttributesW(Verbatim(to).c_str(), made.dwFileAttributes);
+            continue;
+        }
         items.push_back(std::move(t));
     }
     if (items.empty()) return;
@@ -3237,8 +3261,9 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
     const bool record = s.undo && !added.empty() && added.size() <= kUndoMaxItems;
     // With an undo entry to record, the copy window stays until that is done, so
     // no item still has its temporary name when the window closes. Not behind
-    // Windows' question about names, though.
-    if (!record || !taken.empty()) ui.reset();
+    // Windows' question about names, though. A move keeps it until its sources
+    // are removed, which can take a while.
+    if ((!record && !move) || !taken.empty()) ui.reset();
     std::vector<std::wstring> lost;
     if (!failed.empty()) {
         Wh_Log(L"%d item(s) go to Windows", (int)failed.size());
@@ -3254,13 +3279,14 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
             lost.push_back(std::move(p));
     }
     FinishDirs(sh.get());
-    if (move && !r.cancelled && !r.fatalError) {
+    if (sh && move && !r.cancelled && !r.fatalError) {
         const ULONGLONG from = GetTickCount64();
         const uint64_t gone = RemoveSources(sh.get());
         Wh_Log(L"Removed %llu of %llu source files in %u ms", gone,
                (unsigned long long)sh->arrived.size(), (unsigned)(GetTickCount64() - from));
         r.notes = sh->notes;
     }
+    if (!record) ui.reset();
 
     // Also after Cancel: what was copied so far can be undone, as with Windows.
     if (record) {
@@ -3346,7 +3372,7 @@ void LoadSettings() {
     Settings s;
     s.workers = std::clamp(Wh_GetIntSetting(L"workers"), 0, kMaxWorkers);
     PCWSTR engine = Wh_GetStringSetting(L"largeEngine");
-    s.darterLarge = !(engine && wcscmp(engine, L"windows") == 0);
+    s.darterLarge = wcscmp(engine, L"windows") != 0;
     Wh_FreeStringSetting(engine);
     s.network = Wh_GetIntSetting(L"networkDrives") != 0;
     s.undo = Wh_GetIntSetting(L"undo") != 0;
@@ -3363,7 +3389,6 @@ BOOL Wh_ModInit() {
     if (Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) darter::RecoverUndo(storage);
 
     LoadSettings();
-    g_moved.Open();
 
     Targets t;
     HANDLE th = CreateThread(nullptr, 0, ResolveThread, &t, 0, nullptr);
@@ -3415,6 +3440,7 @@ BOOL Wh_ModInit() {
             return FALSE;
         }
     }
+    g_moved.Open();  // last: nothing closes it when loading fails
     // Only IFileOperation is hooked; copies made any other way stay with Windows.
     Wh_Log(L"Darter Fast Copy ready");
     return TRUE;
