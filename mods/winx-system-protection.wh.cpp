@@ -1,10 +1,10 @@
 // ==WindhawkMod==
 // @id              winx-system-protection
-// @name            Win+X System Protection
-// @name:pl         Win+X – Ochrona systemu
+// @name            Restore Points in the Win+X Menu
+// @name:pl         Punkty przywracania w menu Win+X
 // @description     Add shortcuts to create a restore point and open System Protection in the Windows 11 Win+X menu
 // @description:pl  Dodaj do menu Win+X w Windows 11 polecenia tworzenia punktu przywracania i otwierania ustawień ochrony systemu
-// @version         1.2.1
+// @version         1.2.2
 // @author          WilluxOne
 // @github          https://github.com/WilluxOne
 // @license         MIT
@@ -15,7 +15,7 @@
 
 // ==WindhawkModReadme==
 /*
-# Win+X System Protection
+# Restore Points in the Win+X Menu
 
 Right-click Start or press **Win+X**. Choose **Create restore point now** to request a timestamped
 restore point, or **System Protection settings** to configure your drives. Each command can be
@@ -136,9 +136,9 @@ HWND tray{};
 UINT configure{};
 std::atomic<DWORD> uiThread{};
 PTP_TIMER startup{};
-PTP_WORK pointWork{};
+PTP_WORK pointWork{}, settingsWork{};
 std::mutex lifecycleLock;
-std::atomic<bool> launching{};
+std::atomic<bool> launching{}, openingSettings{};
 bool stopping = false;
 unsigned retries{};
 // ClearItem releases UI objects on the taskbar thread. Never release XAML from
@@ -175,7 +175,7 @@ void ClearItem() noexcept {
 
 bool Polish() {
     WindhawkUtils::StringSetting lang(Wh_GetStringSetting(L"language"));
-    if (!lang.get() || !*lang.get() || !wcscmp(lang.get(), L"auto"))
+    if (!*lang.get() || !wcscmp(lang.get(), L"auto"))
         return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH;
     return !wcscmp(lang.get(), L"pl");
 }
@@ -221,7 +221,7 @@ const wchar_t* SettingsLabel(bool pl) {
 // Use only decimal UTF-16 values in the command, even for quoted names.
 std::wstring PrefixExpression(const wchar_t* prefix) {
     std::wstring result;
-    for (int i = 0; prefix && i < 40 && prefix[i]; ++i) {
+    for (int i = 0; i < 40 && prefix[i]; ++i) {
         wchar_t ch = prefix[i];
         if (ch < 32 || IS_LOW_SURROGATE(ch))
             continue;
@@ -308,16 +308,27 @@ void LaunchPoint() noexcept try {
     LaunchError(Polish(), true);
 }
 
-void CALLBACK RunPoint(PTP_CALLBACK_INSTANCE, void*, PTP_WORK) {
+void CALLBACK RunCommand(PTP_CALLBACK_INSTANCE, void*, PTP_WORK work) {
+    const bool create = work == pointWork;
     // ShellExecute can wait for UAC. Keep it off the taskbar thread.
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE)
-        LaunchPoint();
-    else
-        LaunchError(Polish(), true);
+    if (SUCCEEDED(hr) || hr == RPC_E_CHANGED_MODE) {
+        if (create)
+            LaunchPoint();
+        else
+            LaunchProtection();
+    } else {
+        LaunchError(Polish(), create);
+    }
     if (SUCCEEDED(hr))
         CoUninitialize();
-    launching = false;
+    (create ? launching : openingSettings) = false;
+}
+
+void OpenSettings() {
+    std::lock_guard guard(lifecycleLock);
+    if (!stopping && settingsWork && !openingSettings.exchange(true))
+        SubmitThreadpoolWork(settingsWork);
 }
 
 void CreatePoint() {
@@ -407,7 +418,7 @@ void AddProtection(void* object) noexcept {
         if (settings) {
             item = controls::MenuFlyoutItem();
             item.Text(SettingsLabel(pl));
-            click = item.Click([](auto const&, auto const&) { LaunchProtection(); });
+            click = item.Click([](auto const&, auto const&) { OpenSettings(); });
             rows.InsertAt(position, item);
         }
         if (create) {
@@ -477,12 +488,19 @@ void CALLBACK Prepare(PTP_CALLBACK_INSTANCE, void*, PTP_TIMER timer) {
             return;
         }
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, TrayProc);
-        if (result < 0)
+        if (result < 0) {
+            Wh_Log(L"Win+X menu hook setup failed. The stock menu remains active.");
             return;
+        }
     }
     std::lock_guard guard(lifecycleLock);
-    if (stopping || retries >= 60)
+    if (stopping)
         return;
+    if (retries >= 60) {
+        Wh_Log(L"Win+X setup stopped after %u retries (taskbar=%p, XAML=%p)",
+               retries, window, GetModuleHandleW(L"Windows.UI.Xaml.dll"));
+        return;
+    }
     LARGE_INTEGER delay{};
     delay.QuadPart = ++retries <= 10 ? -10000000LL : -50000000LL;
     FILETIME due{delay.LowPart, static_cast<DWORD>(delay.HighPart)};
@@ -496,8 +514,14 @@ BOOL Wh_ModInit() {
     startup = CreateThreadpoolTimer(Prepare, nullptr, nullptr);
     if (!startup)
         return FALSE;
-    pointWork = CreateThreadpoolWork(RunPoint, nullptr, nullptr);
-    if (!pointWork) {
+    pointWork = CreateThreadpoolWork(RunCommand, nullptr, nullptr);
+    settingsWork = CreateThreadpoolWork(RunCommand, nullptr, nullptr);
+    if (!pointWork || !settingsWork) {
+        Wh_Log(L"Failed to allocate Win+X command workers");
+        if (pointWork)
+            CloseThreadpoolWork(pointWork);
+        if (settingsWork)
+            CloseThreadpoolWork(settingsWork);
         CloseThreadpoolTimer(startup);
         startup = nullptr;
         return FALSE;
@@ -528,5 +552,7 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
 }
 void Wh_ModUninit() {
     WaitForThreadpoolWorkCallbacks(pointWork, TRUE);
+    WaitForThreadpoolWorkCallbacks(settingsWork, TRUE);
     CloseThreadpoolWork(pointWork);
+    CloseThreadpoolWork(settingsWork);
 }
