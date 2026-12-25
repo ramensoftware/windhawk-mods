@@ -4,7 +4,7 @@
 // @name:es         Sistema Liquid Glass (Cristal Neutro Todo-en-Uno)
 // @description     Self-contained neutral Liquid Glass for Windows 11 (70% transparent, 30% blur, zero blue tint): Taskbar, Start Menu, Search, Quick Settings, File Explorer, menus, dialogs, and water-bounce borders.
 // @description:es  Cristal líquido neutro autónomo para Windows 11 (70% transparente, 30% blur, sin tonos azulados): barra, Inicio, Búsqueda, Configuración rápida, Explorador, menús, diálogos y bordes con física de agua.
-// @version         3.0.0
+// @version         3.1.0
 // @author          abderosa7-blip
 // @github          https://github.com/abderosa7-blip
 // @homepage        https://github.com/abderosa7-blip/liquid-glass-windhawk
@@ -22,7 +22,7 @@
 
 // ==WindhawkModReadme==
 /*
-# Liquid Glass System v3.0 (All-in-One Neutral Glass)
+# Liquid Glass System v3.1 (All-in-One Neutral Glass)
 
 A **completely self-contained, zero-dependency** Windhawk mod for Windows 11 (24H2+) that delivers a **neutral crystal Liquid Glass** aesthetic (zero blue/cyan tint, default **70% transparent / 30% blur**) across the entire Windows shell — **without requiring any other Windhawk mod or PDB symbol downloads**.
 
@@ -39,6 +39,7 @@ A **completely self-contained, zero-dependency** Windhawk mod for Windows 11 (24
 - **File Explorer & Desktop Context Menus (`explorer.exe`)**: WinUI 3 glass toolbar/tabs/address bar, rounded menu flyouts, neutral acrylic client-area backdrop (`CabinetWClass`, skipping Control Panel), and alpha-aware GDI text rendering so labels stay razor-sharp over translucent glass.
 - **Native Menus (`PopupWindowSiteBridge`, `#32768`) & Top-Level System Dialogs (`#32770`)**: neutral rounded glass menus and dark transient dialog chrome with **under-damped spring border animation** (`#FFFFFF` → `#888888`).
 - **Full Restore on Unload / Settings Change**: tracks original per-window DWM attributes and per-element XAML properties so disabling the mod or toggling any section cleanly reverts its own changes.
+- **Dynamic Inter-Window Ambient Light & Optical Edge Refraction**: 100% GPU `Windows.UI.Composition` D2D1 effect graph (zero CPU scraping) that shifts and samples live windows behind the glass for curved-bezel optical refraction, subtle prism dispersion, and reactive ambient glow while staying neutral over pure black/white.
 
 ## Notes & Boundaries
 
@@ -77,6 +78,15 @@ Liquid Glass System is free and open source. If it improved your Windows 11 desk
 - enableSpecularPulse: true
   $name: Water-bounce spring border animation
   $name:es: Animación de rebote tipo agua (spring) en bordes
+- enableDynamicLightRefraction: true
+  $name: Dynamic inter-window ambient light & optical edge refraction
+  $name:es: Luz ambiental dinámica y refracción óptica en bordes
+- ambientLightStrength: 45
+  $name: Ambient backdrop light strength % (0–100)
+  $name:es: Intensidad de luz ambiental del fondo % (0–100)
+- refractionStrength: 50
+  $name: Optical light gathering & caustic rim strength % (0–100)
+  $name:es: Intensidad de captación de luz y brillo cáustico en bordes % (0–100)
 - blurAmount: 9
   $name: Blur amount (0–60, default 9 ≈ 30%)
   $name:es: Intensidad del desenfoque (0–60, predeterminado 9 ≈ 30%)
@@ -233,6 +243,9 @@ struct Settings {
     std::atomic<bool> enableFileExplorer{true};
     std::atomic<bool> enableMenusAndDialogs{true};
     std::atomic<bool> enableSpecularPulse{true};
+    std::atomic<bool> enableDynamicLightRefraction{true};
+    std::atomic<int> ambientLightStrength{45};
+    std::atomic<int> refractionStrength{50};
     std::atomic<int> blurAmount{9};
     std::atomic<int> tintOpacityPercent{30};
     std::atomic<int> springStiffness{520};
@@ -313,6 +326,16 @@ static void LoadSettings() {
         Wh_GetIntSetting(L"enableMenusAndDialogs") != 0);
     g_settings.enableSpecularPulse.store(
         Wh_GetIntSetting(L"enableSpecularPulse") != 0);
+    g_settings.enableDynamicLightRefraction.store(
+        Wh_GetIntSetting(L"enableDynamicLightRefraction") != 0);
+
+    int ambient = Wh_GetIntSetting(L"ambientLightStrength");
+    if (ambient < 0 || ambient > 100) ambient = 45;
+    g_settings.ambientLightStrength.store(ambient);
+
+    int refract = Wh_GetIntSetting(L"refractionStrength");
+    if (refract < 0 || refract > 100) refract = 50;
+    g_settings.refractionStrength.store(refract);
 
     int blur = Wh_GetIntSetting(L"blurAmount");
     if (blur < 0 || blur > 60) blur = 9;
@@ -448,6 +471,27 @@ static constexpr GUID kClsidD2D1GaussianBlur = {
     0x2fe6,
     0x4ac9,
     {0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5}};
+static constexpr GUID kClsidD2D1ColorMatrix = {
+    0x921f03d6,
+    0x641c,
+    0x47df,
+    {0x85, 0x2d, 0xb4, 0xbb, 0x61, 0x53, 0xae, 0x11}};
+static constexpr GUID kClsidD2D1Saturation = {
+    0x5cb2d9cf,
+    0x327d,
+    0x459f,
+    {0xa0, 0xce, 0x40, 0xc0, 0xb2, 0x08, 0x6b, 0xf7}};
+static constexpr GUID kClsidD2D1Blend = {
+    0x81c5b77b,
+    0x13f8,
+    0x4cdd,
+    {0xad, 0x20, 0xc8, 0x90, 0x54, 0x7a, 0xc6, 0x5d}};
+static constexpr GUID kClsidD2D1ArithmeticComposite = {
+    0xfc151437,
+    0x049a,
+    0x4784,
+    {0xa2, 0x4a, 0xf1, 0xc4, 0xda, 0xf2, 0x09, 0x87}};
+static constexpr UINT kD2D1SaturationPropSaturation = 0;
 
 namespace ABI::Windows::Graphics::Effects {
 
@@ -722,6 +766,478 @@ struct GlassGaussianBlurEffect
     void Name(winrt::hstring name) { m_name = name; }
 };
 
+// Whitelisted Composition D2D1 effects for dynamic ambient light & caustic rim.
+struct GlassColorMatrixEffect
+    : winrt::implements<GlassColorMatrixEffect,
+                        wge::IGraphicsEffect,
+                        wge::IGraphicsEffectSource,
+                        awge::IGraphicsEffectD2D1Interop> {
+    wge::IGraphicsEffectSource Source{nullptr};
+    float Matrix[20] = {
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+        0.0f, 0.0f, 0.0f, 0.0f,
+    };
+    UINT32 AlphaMode = D2D1_COLORMATRIX_ALPHA_MODE_PREMULTIPLIED;
+    bool ClampOutput = true;
+    winrt::hstring m_name = L"ColorMatrixEffect";
+
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        if (!id) return E_INVALIDARG;
+        *id = kClsidD2D1ColorMatrix;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
+        LPCWSTR name,
+        UINT* index,
+        awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!index || !mapping) return E_INVALIDARG;
+        std::wstring_view sv(name);
+        if (sv == L"ColorMatrix") {
+            *index = D2D1_COLORMATRIX_PROP_COLOR_MATRIX;
+            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        if (sv == L"AlphaMode") {
+            *index = D2D1_COLORMATRIX_PROP_ALPHA_MODE;
+            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_COLORMATRIX_ALPHA_MODE;
+            return S_OK;
+        }
+        if (sv == L"ClampOutput") {
+            *index = D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT;
+            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        return E_INVALIDARG;
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 3;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        winrt::impl::abi_t<wf::IPropertyValue>** value) noexcept override try {
+        if (!value) return E_INVALIDARG;
+        switch (index) {
+            case D2D1_COLORMATRIX_PROP_COLOR_MATRIX: {
+                auto pv = wf::PropertyValue::CreateSingleArray(
+                              winrt::array_view<const float>(Matrix, Matrix + 20))
+                              .as<wf::IPropertyValue>();
+                *value = reinterpret_cast<winrt::impl::abi_t<wf::IPropertyValue>*>(
+                    winrt::detach_abi(pv));
+                return S_OK;
+            }
+            case D2D1_COLORMATRIX_PROP_ALPHA_MODE: {
+                auto pv = wf::PropertyValue::CreateUInt32(AlphaMode)
+                              .as<wf::IPropertyValue>();
+                *value = reinterpret_cast<winrt::impl::abi_t<wf::IPropertyValue>*>(
+                    winrt::detach_abi(pv));
+                return S_OK;
+            }
+            case D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT: {
+                auto pv = wf::PropertyValue::CreateBoolean(ClampOutput)
+                              .as<wf::IPropertyValue>();
+                *value = reinterpret_cast<winrt::impl::abi_t<wf::IPropertyValue>*>(
+                    winrt::detach_abi(pv));
+                return S_OK;
+            }
+            default:
+                return E_BOUNDS;
+        }
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+    HRESULT STDMETHODCALLTYPE GetSource(
+        UINT index,
+        awge::IGraphicsEffectSource** source) noexcept override {
+        if (!source) return E_INVALIDARG;
+        if (index == 0 && Source) {
+            winrt::copy_to_abi(Source, *reinterpret_cast<void**>(source));
+            return S_OK;
+        }
+        return E_BOUNDS;
+    }
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 1;
+        return S_OK;
+    }
+    winrt::hstring Name() { return m_name; }
+    void Name(winrt::hstring name) { m_name = name; }
+};
+
+struct GlassSaturationEffect
+    : winrt::implements<GlassSaturationEffect,
+                        wge::IGraphicsEffect,
+                        wge::IGraphicsEffectSource,
+                        awge::IGraphicsEffectD2D1Interop> {
+    wge::IGraphicsEffectSource Source{nullptr};
+    float Saturation = 1.0f;
+    winrt::hstring m_name = L"SaturationEffect";
+
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        if (!id) return E_INVALIDARG;
+        *id = kClsidD2D1Saturation;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
+        LPCWSTR name,
+        UINT* index,
+        awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!index || !mapping) return E_INVALIDARG;
+        if (std::wstring_view(name) == L"Saturation") {
+            *index = kD2D1SaturationPropSaturation;
+            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        return E_INVALIDARG;
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 1;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        winrt::impl::abi_t<wf::IPropertyValue>** value) noexcept override try {
+        if (!value) return E_INVALIDARG;
+        if (index == kD2D1SaturationPropSaturation) {
+            auto pv = wf::PropertyValue::CreateSingle(Saturation)
+                          .as<wf::IPropertyValue>();
+            *value = reinterpret_cast<winrt::impl::abi_t<wf::IPropertyValue>*>(
+                winrt::detach_abi(pv));
+            return S_OK;
+        }
+        return E_BOUNDS;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+    HRESULT STDMETHODCALLTYPE GetSource(
+        UINT index,
+        awge::IGraphicsEffectSource** source) noexcept override {
+        if (!source) return E_INVALIDARG;
+        if (index == 0 && Source) {
+            winrt::copy_to_abi(Source, *reinterpret_cast<void**>(source));
+            return S_OK;
+        }
+        return E_BOUNDS;
+    }
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 1;
+        return S_OK;
+    }
+    winrt::hstring Name() { return m_name; }
+    void Name(winrt::hstring name) { m_name = name; }
+};
+
+struct GlassBlendEffect
+    : winrt::implements<GlassBlendEffect,
+                        wge::IGraphicsEffect,
+                        wge::IGraphicsEffectSource,
+                        awge::IGraphicsEffectD2D1Interop> {
+    wge::IGraphicsEffectSource Background{nullptr};
+    wge::IGraphicsEffectSource Foreground{nullptr};
+    D2D1_BLEND_MODE Mode = D2D1_BLEND_MODE_SCREEN;
+    winrt::hstring m_name = L"BlendEffect";
+
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        if (!id) return E_INVALIDARG;
+        *id = kClsidD2D1Blend;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
+        LPCWSTR name,
+        UINT* index,
+        awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!index || !mapping) return E_INVALIDARG;
+        if (std::wstring_view(name) == L"Mode") {
+            *index = D2D1_BLEND_PROP_MODE;
+            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        return E_INVALIDARG;
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 1;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        winrt::impl::abi_t<wf::IPropertyValue>** value) noexcept override try {
+        if (!value) return E_INVALIDARG;
+        if (index == D2D1_BLEND_PROP_MODE) {
+            auto pv = wf::PropertyValue::CreateUInt32(static_cast<UINT32>(Mode))
+                          .as<wf::IPropertyValue>();
+            *value = reinterpret_cast<winrt::impl::abi_t<wf::IPropertyValue>*>(
+                winrt::detach_abi(pv));
+            return S_OK;
+        }
+        return E_BOUNDS;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+    HRESULT STDMETHODCALLTYPE GetSource(
+        UINT index,
+        awge::IGraphicsEffectSource** source) noexcept override {
+        if (!source) return E_INVALIDARG;
+        if (index == 0 && Background) {
+            winrt::copy_to_abi(Background, *reinterpret_cast<void**>(source));
+            return S_OK;
+        }
+        if (index == 1 && Foreground) {
+            winrt::copy_to_abi(Foreground, *reinterpret_cast<void**>(source));
+            return S_OK;
+        }
+        return E_BOUNDS;
+    }
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 2;
+        return S_OK;
+    }
+    winrt::hstring Name() { return m_name; }
+    void Name(winrt::hstring name) { m_name = name; }
+};
+
+struct GlassArithmeticCompositeEffect
+    : winrt::implements<GlassArithmeticCompositeEffect,
+                        wge::IGraphicsEffect,
+                        wge::IGraphicsEffectSource,
+                        awge::IGraphicsEffectD2D1Interop> {
+    wge::IGraphicsEffectSource Source1{nullptr};
+    wge::IGraphicsEffectSource Source2{nullptr};
+    float Coeffs[4] = {0.0f, 1.0f, 1.0f, 0.0f};
+    bool ClampOutput = true;
+    winrt::hstring m_name = L"ArithmeticCompositeEffect";
+
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        if (!id) return E_INVALIDARG;
+        *id = kClsidD2D1ArithmeticComposite;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
+        LPCWSTR name,
+        UINT* index,
+        awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!index || !mapping) return E_INVALIDARG;
+        std::wstring_view sv(name);
+        if (sv == L"Coefficients") {
+            *index = D2D1_ARITHMETICCOMPOSITE_PROP_COEFFICIENTS;
+            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        if (sv == L"ClampOutput") {
+            *index = D2D1_ARITHMETICCOMPOSITE_PROP_CLAMP_OUTPUT;
+            *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        return E_INVALIDARG;
+    }
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 2;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        winrt::impl::abi_t<wf::IPropertyValue>** value) noexcept override try {
+        if (!value) return E_INVALIDARG;
+        switch (index) {
+            case D2D1_ARITHMETICCOMPOSITE_PROP_COEFFICIENTS: {
+                auto pv = wf::PropertyValue::CreateSingleArray(
+                              {Coeffs[0], Coeffs[1], Coeffs[2], Coeffs[3]})
+                              .as<wf::IPropertyValue>();
+                *value = reinterpret_cast<winrt::impl::abi_t<wf::IPropertyValue>*>(
+                    winrt::detach_abi(pv));
+                return S_OK;
+            }
+            case D2D1_ARITHMETICCOMPOSITE_PROP_CLAMP_OUTPUT: {
+                auto pv = wf::PropertyValue::CreateBoolean(ClampOutput)
+                              .as<wf::IPropertyValue>();
+                *value = reinterpret_cast<winrt::impl::abi_t<wf::IPropertyValue>*>(
+                    winrt::detach_abi(pv));
+                return S_OK;
+            }
+            default:
+                return E_BOUNDS;
+        }
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+    HRESULT STDMETHODCALLTYPE GetSource(
+        UINT index,
+        awge::IGraphicsEffectSource** source) noexcept override {
+        if (!source) return E_INVALIDARG;
+        if (index == 0 && Source1) {
+            winrt::copy_to_abi(Source1, *reinterpret_cast<void**>(source));
+            return S_OK;
+        }
+        if (index == 1 && Source2) {
+            winrt::copy_to_abi(Source2, *reinterpret_cast<void**>(source));
+            return S_OK;
+        }
+        return E_BOUNDS;
+    }
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        if (!count) return E_INVALIDARG;
+        *count = 2;
+        return S_OK;
+    }
+    winrt::hstring Name() { return m_name; }
+    void Name(winrt::hstring name) { m_name = name; }
+};
+
+// Strict-tree graph builder verified against dwmcore (unique node Names, two
+// separate CompositionEffectSourceParameters when running dual blur radii).
+static wge::IGraphicsEffect BuildLiquidGlassBodyEffect(
+    wge::IGraphicsEffectSource backdrop1,
+    wge::IGraphicsEffectSource backdrop2,
+    float blurAmount,
+    wu::Color tint,
+    bool dynamicEnabled,
+    float ambientNorm) {
+    if (!dynamicEnabled || ambientNorm <= 0.001f) {
+        auto blur = winrt::make_self<GlassGaussianBlurEffect>();
+        blur->Name(L"BaseBlur");
+        blur->Source = backdrop1;
+        blur->BlurAmount = blurAmount;
+
+        auto flood = winrt::make_self<GlassFloodEffect>();
+        flood->Name(L"BaseTint");
+        flood->Color = tint;
+
+        auto comp = winrt::make_self<GlassCompositeEffect>();
+        comp->Name(L"BaseComp");
+        comp->Mode = D2D1_COMPOSITE_MODE_SOURCE_OVER;
+        comp->Sources.push_back(*blur);
+        comp->Sources.push_back(*flood);
+        return *comp;
+    }
+
+    // Core branch (backdrop1): frosted backdrop + subtle vibrancy + neutral tint
+    auto coreBlur = winrt::make_self<GlassGaussianBlurEffect>();
+    coreBlur->Name(L"CoreBlur");
+    coreBlur->Source = backdrop1;
+    coreBlur->BlurAmount = blurAmount;
+
+    auto coreSat = winrt::make_self<GlassSaturationEffect>();
+    coreSat->Name(L"CoreSat");
+    coreSat->Source = *coreBlur;
+    coreSat->Saturation = 1.0f + 0.45f * ambientNorm;
+
+    auto flood = winrt::make_self<GlassFloodEffect>();
+    flood->Name(L"CoreTint");
+    flood->Color = tint;
+
+    auto coreComp = winrt::make_self<GlassCompositeEffect>();
+    coreComp->Name(L"CoreComp");
+    coreComp->Mode = D2D1_COMPOSITE_MODE_SOURCE_OVER;
+    coreComp->Sources.push_back(*coreSat);
+    coreComp->Sources.push_back(*flood);
+
+    // Wide ambient bloom branch (backdrop2): gathers reactive light from
+    // windows/content behind the glass while cutting dark floors to stay crystal.
+    auto ambBlur = winrt::make_self<GlassGaussianBlurEffect>();
+    ambBlur->Name(L"AmbBlur");
+    ambBlur->Source = backdrop2;
+    ambBlur->BlurAmount = std::max(blurAmount * 3.2f, 28.0f);
+
+    auto ambSat = winrt::make_self<GlassSaturationEffect>();
+    ambSat->Name(L"AmbSat");
+    ambSat->Source = *ambBlur;
+    ambSat->Saturation = 1.80f;
+
+    auto ambMatrix = winrt::make_self<GlassColorMatrixEffect>();
+    ambMatrix->Name(L"AmbMatrix");
+    ambMatrix->Source = *ambSat;
+    ambMatrix->ClampOutput = true;
+    const float diag = 0.42f * ambientNorm;
+    const float bias = -0.06f * ambientNorm;
+    ambMatrix->Matrix[0] = diag;
+    ambMatrix->Matrix[5] = diag;
+    ambMatrix->Matrix[10] = diag;
+    ambMatrix->Matrix[15] = 1.0f;
+    ambMatrix->Matrix[16] = bias;
+    ambMatrix->Matrix[17] = bias;
+    ambMatrix->Matrix[18] = bias;
+
+    auto screenBlend = winrt::make_self<GlassBlendEffect>();
+    screenBlend->Name(L"BodyScreen");
+    screenBlend->Mode = D2D1_BLEND_MODE_SCREEN;
+    screenBlend->Background = *coreComp;
+    screenBlend->Foreground = *ambMatrix;
+    return *screenBlend;
+}
+
+static wge::IGraphicsEffect BuildLiquidGlassRimEffect(
+    wge::IGraphicsEffectSource backdrop1,
+    wge::IGraphicsEffectSource backdrop2,
+    float gatherRadius,
+    float refNorm,
+    bool dualRadius) {
+    if (dualRadius) {
+        auto crispBlur = winrt::make_self<GlassGaussianBlurEffect>();
+        crispBlur->Name(L"RimCrispBlur");
+        crispBlur->Source = backdrop1;
+        crispBlur->BlurAmount = 1.2f;
+
+        auto crispSat = winrt::make_self<GlassSaturationEffect>();
+        crispSat->Name(L"RimCrispSat");
+        crispSat->Source = *crispBlur;
+        crispSat->Saturation = 1.65f;
+
+        auto wideBlur = winrt::make_self<GlassGaussianBlurEffect>();
+        wideBlur->Name(L"RimWideBlur");
+        wideBlur->Source = backdrop2;
+        wideBlur->BlurAmount = gatherRadius;
+
+        auto wideSat = winrt::make_self<GlassSaturationEffect>();
+        wideSat->Name(L"RimWideSat");
+        wideSat->Source = *wideBlur;
+        wideSat->Saturation = 1.90f;
+
+        auto rimArith = winrt::make_self<GlassArithmeticCompositeEffect>();
+        rimArith->Name(L"RimArith");
+        rimArith->Source1 = *crispSat;
+        rimArith->Source2 = *wideSat;
+        rimArith->Coeffs[0] = 0.0f;
+        rimArith->Coeffs[1] = 0.55f * refNorm;
+        rimArith->Coeffs[2] = 0.80f * refNorm;
+        rimArith->Coeffs[3] = 0.08f;
+        rimArith->ClampOutput = true;
+        return *rimArith;
+    }
+
+    auto wideBlur = winrt::make_self<GlassGaussianBlurEffect>();
+    wideBlur->Name(L"RimFallbackBlur");
+    wideBlur->Source = backdrop1;
+    wideBlur->BlurAmount = gatherRadius;
+
+    auto wideSat = winrt::make_self<GlassSaturationEffect>();
+    wideSat->Name(L"RimFallbackSat");
+    wideSat->Source = *wideBlur;
+    wideSat->Saturation = 1.75f;
+
+    auto cm = winrt::make_self<GlassColorMatrixEffect>();
+    cm->Name(L"RimFallbackCM");
+    cm->Source = *wideSat;
+    cm->ClampOutput = true;
+    const float diag = 1.25f * refNorm;
+    cm->Matrix[0] = diag;
+    cm->Matrix[5] = diag;
+    cm->Matrix[10] = diag;
+    cm->Matrix[15] = 1.0f;
+    cm->Matrix[16] = 0.08f;
+    cm->Matrix[17] = 0.08f;
+    cm->Matrix[18] = 0.08f;
+    return *cm;
+}
+
 // UWP blur brush implementing ISolidColorBrush so ActionCenter toast views do
 // not crash when casting ToastBackgroundBorder.Background to ISolidColorBrush.
 class UwpGlassBlurBrush
@@ -741,24 +1257,42 @@ public:
 
     void OnConnected() {
         if (CompositionBrush()) return;
+        const bool dyn = g_settings.enableDynamicLightRefraction.load();
+        const float ambNorm =
+            ClampInt(g_settings.ambientLightStrength.load(), 0, 100) / 100.0f;
         try {
             auto backdrop = m_compositor.CreateBackdropBrush();
-            auto blur = winrt::make_self<GlassGaussianBlurEffect>();
-            blur->Source = wuc::CompositionEffectSourceParameter(L"backdrop");
-            blur->BlurAmount = m_blurAmount;
-
-            auto flood = winrt::make_self<GlassFloodEffect>();
-            flood->Color = m_tint;
-
-            auto comp = winrt::make_self<GlassCompositeEffect>();
-            comp->Mode = D2D1_COMPOSITE_MODE_SOURCE_OVER;
-            comp->Sources.push_back(*blur);
-            comp->Sources.push_back(*flood);
-
-            auto factory = m_compositor.CreateEffectFactory(*comp);
+            auto effect = BuildLiquidGlassBodyEffect(
+                wuc::CompositionEffectSourceParameter(L"backdrop1"),
+                wuc::CompositionEffectSourceParameter(L"backdrop2"),
+                m_blurAmount, m_tint, dyn, ambNorm);
+            auto factory = m_compositor.CreateEffectFactory(effect);
+            auto status = factory.LoadStatus();
+            if (status != wuc::CompositionEffectFactoryLoadStatus::Success &&
+                status != wuc::CompositionEffectFactoryLoadStatus::Pending) {
+                throw winrt::hresult_error(factory.ExtendedError());
+            }
             auto brush = factory.CreateBrush();
-            brush.SetSourceParameter(L"backdrop", backdrop);
+            brush.SetSourceParameter(L"backdrop1", backdrop);
+            if (dyn && ambNorm > 0.001f) {
+                brush.SetSourceParameter(L"backdrop2", backdrop);
+            }
             CompositionBrush(brush);
+        } catch (winrt::hresult_error const& e) {
+            Wh_Log(L"UwpGlassBody Tier1 fallback: 0x%08X",
+                   static_cast<uint32_t>(e.code().value));
+            try {
+                auto backdrop = m_compositor.CreateBackdropBrush();
+                auto effect = BuildLiquidGlassBodyEffect(
+                    wuc::CompositionEffectSourceParameter(L"backdrop1"),
+                    nullptr, m_blurAmount, m_tint, false, 0.0f);
+                auto factory = m_compositor.CreateEffectFactory(effect);
+                auto brush = factory.CreateBrush();
+                brush.SetSourceParameter(L"backdrop1", backdrop);
+                CompositionBrush(brush);
+            } catch (...) {
+                CompositionBrush(m_compositor.CreateColorBrush(m_tint));
+            }
         } catch (...) {
             CompositionBrush(m_compositor.CreateColorBrush(m_tint));
         }
@@ -777,6 +1311,81 @@ private:
     wu::Color m_tint;
 };
 
+// UWP live dual-radius caustic rim brush (light-gathering bezel around windows).
+// Implements ISolidColorBrush defensively for XAML control templates.
+class UwpGlassRefractiveRimBrush
+    : public wuxm::XamlCompositionBrushBaseT<UwpGlassRefractiveRimBrush,
+                                             wuxm::ISolidColorBrush> {
+public:
+    UwpGlassRefractiveRimBrush(wux::UIElement const& element,
+                               float gatherRadius,
+                               float refNorm)
+        : m_compositor(wuxh::ElementCompositionPreview::GetElementVisual(element)
+                           .Compositor()),
+          m_gatherRadius(gatherRadius),
+          m_refNorm(refNorm) {}
+
+    wu::Color Color() const { return {0x22, 0xFF, 0xFF, 0xFF}; }
+    void Color(wu::Color const&) {}
+
+    void OnConnected() {
+        if (CompositionBrush()) return;
+        try {
+            auto backdrop = m_compositor.CreateBackdropBrush();
+            auto effect = BuildLiquidGlassRimEffect(
+                wuc::CompositionEffectSourceParameter(L"backdrop1"),
+                wuc::CompositionEffectSourceParameter(L"backdrop2"),
+                m_gatherRadius, m_refNorm, true);
+            auto factory = m_compositor.CreateEffectFactory(effect);
+            auto status = factory.LoadStatus();
+            if (status != wuc::CompositionEffectFactoryLoadStatus::Success &&
+                status != wuc::CompositionEffectFactoryLoadStatus::Pending) {
+                throw winrt::hresult_error(factory.ExtendedError());
+            }
+            auto brush = factory.CreateBrush();
+            brush.SetSourceParameter(L"backdrop1", backdrop);
+            brush.SetSourceParameter(L"backdrop2", backdrop);
+            CompositionBrush(brush);
+        } catch (winrt::hresult_error const& e) {
+            Wh_Log(L"UwpGlassRim Tier1 fallback: 0x%08X",
+                   static_cast<uint32_t>(e.code().value));
+            try {
+                auto backdrop = m_compositor.CreateBackdropBrush();
+                auto effect = BuildLiquidGlassRimEffect(
+                    wuc::CompositionEffectSourceParameter(L"backdrop1"),
+                    nullptr, m_gatherRadius, m_refNorm, false);
+                auto factory = m_compositor.CreateEffectFactory(effect);
+                auto brush = factory.CreateBrush();
+                brush.SetSourceParameter(L"backdrop1", backdrop);
+                CompositionBrush(brush);
+            } catch (winrt::hresult_error const& e2) {
+                Wh_Log(L"UwpGlassRim Tier2 fallback: 0x%08X",
+                       static_cast<uint32_t>(e2.code().value));
+                CompositionBrush(
+                    m_compositor.CreateColorBrush({0x22, 0xFF, 0xFF, 0xFF}));
+            } catch (...) {
+                CompositionBrush(
+                    m_compositor.CreateColorBrush({0x22, 0xFF, 0xFF, 0xFF}));
+            }
+        } catch (...) {
+            CompositionBrush(
+                m_compositor.CreateColorBrush({0x22, 0xFF, 0xFF, 0xFF}));
+        }
+    }
+
+    void OnDisconnected() {
+        if (auto brush = CompositionBrush()) {
+            brush.Close();
+            CompositionBrush(nullptr);
+        }
+    }
+
+private:
+    wuc::Compositor m_compositor;
+    float m_gatherRadius;
+    float m_refNorm;
+};
+
 // WinUI 3 blur brush for File Explorer (Microsoft.UI.Xaml).
 class WinUi3GlassBlurBrush
     : public muxm::XamlCompositionBrushBaseT<WinUi3GlassBlurBrush> {
@@ -791,24 +1400,42 @@ public:
 
     void OnConnected() {
         if (CompositionBrush()) return;
+        const bool dyn = g_settings.enableDynamicLightRefraction.load();
+        const float ambNorm =
+            ClampInt(g_settings.ambientLightStrength.load(), 0, 100) / 100.0f;
         try {
             auto backdrop = m_compositor.CreateBackdropBrush();
-            auto blur = winrt::make_self<GlassGaussianBlurEffect>();
-            blur->Source = muc::CompositionEffectSourceParameter(L"backdrop");
-            blur->BlurAmount = m_blurAmount;
-
-            auto flood = winrt::make_self<GlassFloodEffect>();
-            flood->Color = m_tint;
-
-            auto comp = winrt::make_self<GlassCompositeEffect>();
-            comp->Mode = D2D1_COMPOSITE_MODE_SOURCE_OVER;
-            comp->Sources.push_back(*blur);
-            comp->Sources.push_back(*flood);
-
-            auto factory = m_compositor.CreateEffectFactory(*comp);
+            auto effect = BuildLiquidGlassBodyEffect(
+                muc::CompositionEffectSourceParameter(L"backdrop1"),
+                muc::CompositionEffectSourceParameter(L"backdrop2"),
+                m_blurAmount, m_tint, dyn, ambNorm);
+            auto factory = m_compositor.CreateEffectFactory(effect);
+            auto status = factory.LoadStatus();
+            if (status != muc::CompositionEffectFactoryLoadStatus::Success &&
+                status != muc::CompositionEffectFactoryLoadStatus::Pending) {
+                throw winrt::hresult_error(factory.ExtendedError());
+            }
             auto brush = factory.CreateBrush();
-            brush.SetSourceParameter(L"backdrop", backdrop);
+            brush.SetSourceParameter(L"backdrop1", backdrop);
+            if (dyn && ambNorm > 0.001f) {
+                brush.SetSourceParameter(L"backdrop2", backdrop);
+            }
             CompositionBrush(brush);
+        } catch (winrt::hresult_error const& e) {
+            Wh_Log(L"WinUi3GlassBody Tier1 fallback: 0x%08X",
+                   static_cast<uint32_t>(e.code().value));
+            try {
+                auto backdrop = m_compositor.CreateBackdropBrush();
+                auto effect = BuildLiquidGlassBodyEffect(
+                    muc::CompositionEffectSourceParameter(L"backdrop1"),
+                    nullptr, m_blurAmount, m_tint, false, 0.0f);
+                auto factory = m_compositor.CreateEffectFactory(effect);
+                auto brush = factory.CreateBrush();
+                brush.SetSourceParameter(L"backdrop1", backdrop);
+                CompositionBrush(brush);
+            } catch (...) {
+                CompositionBrush(m_compositor.CreateColorBrush(m_tint));
+            }
         } catch (...) {
             CompositionBrush(m_compositor.CreateColorBrush(m_tint));
         }
@@ -827,7 +1454,88 @@ private:
     wu::Color m_tint;
 };
 
-static wuxm::Brush MakeUwpRimBrush() {
+// WinUI 3 live dual-radius caustic rim brush for File Explorer chrome and flyouts.
+class WinUi3GlassRefractiveRimBrush
+    : public muxm::XamlCompositionBrushBaseT<WinUi3GlassRefractiveRimBrush> {
+public:
+    WinUi3GlassRefractiveRimBrush(mux::UIElement const& element,
+                                  float gatherRadius,
+                                  float refNorm)
+        : m_compositor(muxh::ElementCompositionPreview::GetElementVisual(element)
+                           .Compositor()),
+          m_gatherRadius(gatherRadius),
+          m_refNorm(refNorm) {}
+
+    void OnConnected() {
+        if (CompositionBrush()) return;
+        try {
+            auto backdrop = m_compositor.CreateBackdropBrush();
+            auto effect = BuildLiquidGlassRimEffect(
+                muc::CompositionEffectSourceParameter(L"backdrop1"),
+                muc::CompositionEffectSourceParameter(L"backdrop2"),
+                m_gatherRadius, m_refNorm, true);
+            auto factory = m_compositor.CreateEffectFactory(effect);
+            auto status = factory.LoadStatus();
+            if (status != muc::CompositionEffectFactoryLoadStatus::Success &&
+                status != muc::CompositionEffectFactoryLoadStatus::Pending) {
+                throw winrt::hresult_error(factory.ExtendedError());
+            }
+            auto brush = factory.CreateBrush();
+            brush.SetSourceParameter(L"backdrop1", backdrop);
+            brush.SetSourceParameter(L"backdrop2", backdrop);
+            CompositionBrush(brush);
+        } catch (winrt::hresult_error const& e) {
+            Wh_Log(L"WinUi3GlassRim Tier1 fallback: 0x%08X",
+                   static_cast<uint32_t>(e.code().value));
+            try {
+                auto backdrop = m_compositor.CreateBackdropBrush();
+                auto effect = BuildLiquidGlassRimEffect(
+                    muc::CompositionEffectSourceParameter(L"backdrop1"),
+                    nullptr, m_gatherRadius, m_refNorm, false);
+                auto factory = m_compositor.CreateEffectFactory(effect);
+                auto brush = factory.CreateBrush();
+                brush.SetSourceParameter(L"backdrop1", backdrop);
+                CompositionBrush(brush);
+            } catch (winrt::hresult_error const& e2) {
+                Wh_Log(L"WinUi3GlassRim Tier2 fallback: 0x%08X",
+                       static_cast<uint32_t>(e2.code().value));
+                CompositionBrush(
+                    m_compositor.CreateColorBrush({0x22, 0xFF, 0xFF, 0xFF}));
+            } catch (...) {
+                CompositionBrush(
+                    m_compositor.CreateColorBrush({0x22, 0xFF, 0xFF, 0xFF}));
+            }
+        } catch (...) {
+            CompositionBrush(
+                m_compositor.CreateColorBrush({0x22, 0xFF, 0xFF, 0xFF}));
+        }
+    }
+
+    void OnDisconnected() {
+        if (auto brush = CompositionBrush()) {
+            brush.Close();
+            CompositionBrush(nullptr);
+        }
+    }
+
+private:
+    muc::Compositor m_compositor;
+    float m_gatherRadius;
+    float m_refNorm;
+};
+
+static wuxm::Brush MakeUwpRimBrush(wux::UIElement const& element,
+                                   bool topEdgeOnly = false) {
+    const int refPct = ClampInt(g_settings.refractionStrength.load(), 0, 100);
+    if (element && g_settings.enableDynamicLightRefraction.load() && refPct > 0) {
+        const float t = refPct / 100.0f;
+        const float effRef = 0.65f + 0.70f * t;
+        const float gatherRadius =
+            topEdgeOnly ? (10.0f + 16.0f * t) : (8.0f + 12.0f * t);
+        return winrt::make<UwpGlassRefractiveRimBrush>(element, gatherRadius,
+                                                       effRef);
+    }
+
     wuxm::LinearGradientBrush b;
     b.StartPoint({0.0f, 0.0f});
     b.EndPoint({1.0f, 1.0f});
@@ -850,7 +1558,16 @@ static wuxm::SolidColorBrush MakeUwpSolid(wu::Color c) {
     return wuxm::SolidColorBrush(c);
 }
 
-static muxm::Brush MakeWinUi3RimBrush() {
+static muxm::Brush MakeWinUi3RimBrush(mux::UIElement const& element) {
+    const int refPct = ClampInt(g_settings.refractionStrength.load(), 0, 100);
+    if (element && g_settings.enableDynamicLightRefraction.load() && refPct > 0) {
+        const float t = refPct / 100.0f;
+        const float effRef = 0.65f + 0.70f * t;
+        const float gatherRadius = 8.0f + 12.0f * t;
+        return winrt::make<WinUi3GlassRefractiveRimBrush>(element, gatherRadius,
+                                                          effRef);
+    }
+
     muxm::LinearGradientBrush b;
     b.StartPoint({0.0f, 0.0f});
     b.EndPoint({1.0f, 1.0f});
@@ -968,7 +1685,7 @@ html, body, #root, .mainContainer, .mainPage, .rootGrid, #qfContainer, #qfTop, .
   background: rgba(30, 30, 30, __ALPHA__) !important;
   border: 1px solid rgba(255, 255, 255, 0.26) !important;
   border-radius: 20px !important;
-  backdrop-filter: blur(__BLUR__) saturate(1.25) !important;
+  backdrop-filter: blur(__BLUR__) saturate(1.42) brightness(1.04) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.48), inset 0 -10px 20px -14px rgba(255,255,255,0.16) !important;
   overflow: hidden !important;
   padding: 8px !important;
@@ -978,7 +1695,7 @@ div[data-region="TopApps"] .suggestion, .quickSearch, div[data-region="QuickActi
   background: rgba(30, 30, 30, __ALPHA__) !important;
   border: 1px solid rgba(255, 255, 255, 0.24) !important;
   border-radius: 16px !important;
-  backdrop-filter: blur(__BLUR__) saturate(1.25) !important;
+  backdrop-filter: blur(__BLUR__) saturate(1.42) brightness(1.04) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.42) !important;
   box-sizing: border-box !important;
   width: auto !important;
@@ -1498,7 +2215,7 @@ static void SetUwpTopRimOnly(InstanceHandle handle,
                              wux::FrameworkElement const& fe) {
     auto grid = fe.try_as<wuxc::Grid>();
     if (!grid) return;
-    auto rimBrush = MakeUwpRimBrush();
+    auto rimBrush = MakeUwpRimBrush(fe, true);
     std::lock_guard<std::mutex> lock(g_uwpMutex);
     auto& st = GetOrSaveUwp(handle, fe);
     if (!st.hasBorderBrush) {
@@ -1592,9 +2309,11 @@ static void SetUwpGlassCard(InstanceHandle handle,
     float blur = static_cast<float>(ClampInt(g_settings.blurAmount.load(), 0, 60));
     wu::Color tint{GetTintAlpha(), 0x1E, 0x1E, 0x1E};
     auto bgBrush = winrt::make<UwpGlassBlurBrush>(fe, blur, tint);
-    auto rimBrush = MakeUwpRimBrush();
-    wux::Thickness bt{borderThickness, borderThickness, borderThickness,
-                      borderThickness};
+    const bool dynRim = g_settings.enableDynamicLightRefraction.load() &&
+                        g_settings.refractionStrength.load() > 0;
+    const double effBt = dynRim ? std::max(borderThickness, 1.3) : borderThickness;
+    auto rimBrush = MakeUwpRimBrush(fe, false);
+    wux::Thickness bt{effBt, effBt, effBt, effBt};
     wux::CornerRadius cr{cornerRadius, cornerRadius, cornerRadius, cornerRadius};
 
     std::lock_guard<std::mutex> lock(g_uwpMutex);
@@ -2445,9 +3164,11 @@ static void SetWu3Glass(InstanceHandle handle,
                               ? muxm::Brush(MakeWinUi3Solid({0, 0, 0, 0}))
                               : muxm::Brush(winrt::make<WinUi3GlassBlurBrush>(
                                     fe, blur, tint));
-    auto rimBrush = MakeWinUi3RimBrush();
-    mux::Thickness bt{borderThickness, borderThickness, borderThickness,
-                      borderThickness};
+    const bool dynRim = g_settings.enableDynamicLightRefraction.load() &&
+                        g_settings.refractionStrength.load() > 0;
+    const double effBt = dynRim ? std::max(borderThickness, 1.3) : borderThickness;
+    auto rimBrush = MakeWinUi3RimBrush(fe);
+    mux::Thickness bt{effBt, effBt, effBt, effBt};
     mux::CornerRadius cr{cornerRadius, cornerRadius, cornerRadius, cornerRadius};
 
     std::lock_guard<std::mutex> lock(g_wu3Mutex);
@@ -4392,7 +5113,7 @@ static void AttachExistingXamlTrees() {
 }
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Liquid Glass System v3.0.0 init");
+    Wh_Log(L"Liquid Glass System v3.1.0 init");
     g_selfPid = GetCurrentProcessId();
     g_process = DetectHostProcess();
     g_unloading.store(false);
@@ -4504,12 +5225,12 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    Wh_Log(L"Liquid Glass System v3.0.0 after init");
+    Wh_Log(L"Liquid Glass System v3.1.0 after init");
     AttachExistingXamlTrees();
 }
 
 void Wh_ModSettingsChanged() {
-    Wh_Log(L"Liquid Glass System v3.0.0 settings changed");
+    Wh_Log(L"Liquid Glass System v3.1.0 settings changed");
     LoadSettings();
 
     g_uwpActive.store(IsProcessEnabledForUwp());
@@ -4555,7 +5276,7 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"Liquid Glass System v3.0.0 uninit");
+    Wh_Log(L"Liquid Glass System v3.1.0 uninit");
     g_unloading.store(true);
     g_uwpActive.store(false);
     g_wu3Active.store(false);
