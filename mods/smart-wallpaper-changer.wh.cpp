@@ -6,7 +6,7 @@
 // @author          krishnanblr
 // @github          https://github.com/krishnanblr
 // @include         windhawk.exe
-// @compilerOptions -lole32 -luuid -lwinhttp -luser32 -lshell32
+// @compilerOptions -lole32 -luuid -lwinhttp -luser32 -lshell32 -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -63,10 +63,24 @@ multi-monitor assignment, and fit style.
 - **Global shortcut:** `Ctrl+Alt+W` is enabled by default and may conflict with
   `AltGr+W` on some keyboard layouts or with other apps. You can rebind or
   disable it under **Settings → Global shortcut**.
-- **Shared storage:** In a regular Windhawk install, mod storage (and the
-  default cache folder) is machine-wide across simultaneously signed-in users.
+- **Per-user state & shared cache:** Wallpaper backup/restore, rotation timer,
+  sequential position, and history files are scoped per user SID. In a regular
+  Windhawk install, the default downloaded image cache folder is shared across
+  users on the machine.
 - Enable **Mod logs** in Windhawk's Advanced tab to inspect fetch/selection
   details and troubleshoot API queries.
+
+## Comparison with Similar Mods
+
+- **Fast Wallpaper Switcher** focuses on an interactive picker UI with visual
+  transitions, local folders, and Wallhaven.
+- **Simple Wallpaper Switcher** focuses on local-folder slideshows and global
+  switching shortcuts.
+- **Smart Wallpaper Changer** focuses on headless scheduled rotation (no picker
+  UI) across additional public-domain/open-license sources (**Bing Daily**,
+  **Wikimedia Commons**, **NASA Image Library**, and **Picsum Photos**),
+  assigning distinct wallpapers per monitor in a single rotation, persistent
+  no-repeat history, and per-source offline cache fallback.
 
 ## Network Use and Privacy
 
@@ -327,6 +341,7 @@ on). Failed rotations back off automatically (1, 5, then 15 minutes).
 #include <windhawk_utils.h>
 
 #include <objbase.h>
+#include <sddl.h>
 #include <shellapi.h>
 #if !defined(NTDDI_VERSION) || (NTDDI_VERSION < NTDDI_WIN8)
 #ifdef NTDDI_VERSION
@@ -362,8 +377,6 @@ namespace {
 constexpr wchar_t kUserAgent[] =
     WH_MOD_ID L"/" WH_MOD_VERSION L" (+https://github.com/krishnanblr)";
 constexpr wchar_t kCacheNamespaceDir[] = L"smart-wallpaper-changer";
-constexpr wchar_t kHistoryFileName[] = L"history.txt";
-constexpr wchar_t kHistoryLogName[] = L"history.log";
 constexpr size_t kMaxHistoryLogLines = 500;
 constexpr wchar_t kStateLastChange[] = L"lastChangeEpoch";
 constexpr wchar_t kStateLastSeqId[] = L"lastSequentialId";
@@ -621,6 +634,43 @@ std::wstring FormatTimestampUtc() {
     wchar_t buf[32]{};
     wcsftime(buf, std::size(buf), L"%Y-%m-%dT%H:%M:%SZ", &tmBuf);
     return buf;
+}
+
+std::wstring GetCurrentUserSid() {
+    static std::wstring cachedSid = []() -> std::wstring {
+        HANDLE hToken = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {
+            return L"default";
+        }
+        DWORD needed = 0;
+        GetTokenInformation(hToken, TokenUser, nullptr, 0, &needed);
+        if (needed == 0) {
+            CloseHandle(hToken);
+            return L"default";
+        }
+        std::vector<BYTE> buf(needed);
+        std::wstring result = L"default";
+        if (GetTokenInformation(hToken, TokenUser, buf.data(), needed,
+                                &needed)) {
+            auto* user = reinterpret_cast<TOKEN_USER*>(buf.data());
+            LPWSTR sidStr = nullptr;
+            if (ConvertSidToStringSidW(user->User.Sid, &sidStr) && sidStr) {
+                result = sidStr;
+                LocalFree(sidStr);
+            }
+        }
+        CloseHandle(hToken);
+        return result;
+    }();
+    return cachedSid;
+}
+
+std::wstring UserKey(PCWSTR baseKey) {
+    return L"u_" + GetCurrentUserSid() + L"_" + baseKey;
+}
+
+std::wstring UserFileName(PCWSTR prefix, PCWSTR ext) {
+    return std::wstring(prefix) + L"_" + GetCurrentUserSid() + ext;
 }
 
 std::wstring GetStoredString(PCWSTR name) {
@@ -1164,7 +1214,7 @@ fs::path GetCacheRoot(const ModSettings& s, const fs::path& storageDir) {
 
 std::vector<std::wstring> LoadHistory(const fs::path& cacheRoot) {
     std::vector<std::wstring> entries;
-    fs::path histFile = cacheRoot / kHistoryFileName;
+    fs::path histFile = cacheRoot / UserFileName(L"history", L".txt");
     std::ifstream in(histFile, std::ios::binary);
     if (!in.is_open()) {
         return entries;
@@ -1189,7 +1239,7 @@ void SaveHistory(const fs::path& cacheRoot,
     }
     std::error_code ec;
     fs::create_directories(cacheRoot, ec);
-    fs::path histFile = cacheRoot / kHistoryFileName;
+    fs::path histFile = cacheRoot / UserFileName(L"history", L".txt");
     std::ofstream out(histFile, std::ios::binary | std::ios::trunc);
     if (!out.is_open()) {
         return;
@@ -1213,7 +1263,7 @@ void AppendHistoryLog(const fs::path& storageDir,
     }
     std::error_code ec;
     fs::create_directories(storageDir, ec);
-    fs::path logFile = storageDir / kHistoryLogName;
+    fs::path logFile = storageDir / UserFileName(L"history", L".log");
 
     std::vector<std::string> lines;
     {
@@ -2182,9 +2232,9 @@ std::vector<WallpaperCandidate> FetchPicsumCandidates(const ModSettings& s) {
 
     int page = 1;
     if (s.selectionOrder == L"sequential") {
-        int64_t lastPage = GetStoredInt64(kStateLastPicsumPage, 0);
+        int64_t lastPage = GetStoredInt64(UserKey(kStateLastPicsumPage).c_str(), 0);
         page = static_cast<int>((lastPage % s.picsumMaxPages) + 1);
-        SetStoredInt64(kStateLastPicsumPage, page);
+        SetStoredInt64(UserKey(kStateLastPicsumPage).c_str(), page);
     } else {
         std::uniform_int_distribution<int> dist(1, s.picsumMaxPages);
         page = dist(GetRng());
@@ -2280,8 +2330,9 @@ std::vector<size_t> SelectCandidates(
             return all[a].id < all[b].id;
         });
 
-        std::wstring lastSource = GetStoredString(kStateLastSeqSource);
-        std::wstring lastId = GetStoredString(kStateLastSeqId);
+        std::wstring lastSource =
+            GetStoredString(UserKey(kStateLastSeqSource).c_str());
+        std::wstring lastId = GetStoredString(UserKey(kStateLastSeqId).c_str());
         size_t startIdx = 0;
         if (lastSource == s.source && !lastId.empty()) {
             for (size_t i = 0; i < ordered.size(); i++) {
@@ -2438,13 +2489,15 @@ std::vector<std::wstring> GetActiveMonitorIds(IDesktopWallpaper* wallpaper) {
 }
 
 void BackupOriginalWallpaperIfNeeded(IDesktopWallpaper* wallpaper) {
-    if (Wh_GetIntValue(kStateBackupSaved, 0) != 0) {
+    std::wstring savedKey = UserKey(kStateBackupSaved);
+    if (Wh_GetIntValue(savedKey.c_str(), 0) != 0) {
         return;
     }
 
     DESKTOP_WALLPAPER_POSITION pos = DWPOS_FILL;
     if (SUCCEEDED(wallpaper->GetPosition(&pos))) {
-        Wh_SetIntValue(kStateBackupPosition, static_cast<int>(pos));
+        Wh_SetIntValue(UserKey(kStateBackupPosition).c_str(),
+                       static_cast<int>(pos));
     }
 
     DESKTOP_SLIDESHOW_STATE state = static_cast<DESKTOP_SLIDESHOW_STATE>(0);
@@ -2452,14 +2505,15 @@ void BackupOriginalWallpaperIfNeeded(IDesktopWallpaper* wallpaper) {
     if (SUCCEEDED(wallpaper->GetStatus(&state))) {
         slideshowActive = (state & DSS_SLIDESHOW) != 0;
     }
-    Wh_SetIntValue(kStateBackupSlideshow, slideshowActive ? 1 : 0);
+    Wh_SetIntValue(UserKey(kStateBackupSlideshow).c_str(),
+                   slideshowActive ? 1 : 0);
 
     LPWSTR allWall = nullptr;
     if (SUCCEEDED(wallpaper->GetWallpaper(nullptr, &allWall)) && allWall) {
-        Wh_SetStringValue(kStateBackupWallpaperAll, allWall);
+        Wh_SetStringValue(UserKey(kStateBackupWallpaperAll).c_str(), allWall);
         CoTaskMemFree(allWall);
     } else {
-        Wh_SetStringValue(kStateBackupWallpaperAll, L"");
+        Wh_SetStringValue(UserKey(kStateBackupWallpaperAll).c_str(), L"");
     }
 
     std::vector<std::wstring> monitorIds = GetActiveMonitorIds(wallpaper);
@@ -2468,43 +2522,53 @@ void BackupOriginalWallpaperIfNeeded(IDesktopWallpaper* wallpaper) {
         LPWSTR monWall = nullptr;
         if (SUCCEEDED(wallpaper->GetWallpaper(monitorIds[i].c_str(), &monWall)) &&
             monWall) {
-            std::wstring idKey = L"backupMonId_" + std::to_wstring(savedCount);
-            std::wstring pathKey =
-                L"backupMonPath_" + std::to_wstring(savedCount);
+            std::wstring idKey =
+                UserKey((L"backupMonId_" + std::to_wstring(savedCount)).c_str());
+            std::wstring pathKey = UserKey(
+                (L"backupMonPath_" + std::to_wstring(savedCount)).c_str());
             Wh_SetStringValue(idKey.c_str(), monitorIds[i].c_str());
             Wh_SetStringValue(pathKey.c_str(), monWall);
             CoTaskMemFree(monWall);
             savedCount++;
         }
     }
-    Wh_SetIntValue(kStateBackupMonitorCount, savedCount);
-    Wh_SetIntValue(kStateBackupSaved, 1);
-    Wh_Log(L"Saved original desktop wallpaper backup (%d monitor(s), slideshow=%s).",
-           savedCount, slideshowActive ? L"yes" : L"no");
+    Wh_SetIntValue(UserKey(kStateBackupMonitorCount).c_str(), savedCount);
+    Wh_SetIntValue(savedKey.c_str(), 1);
+    Wh_Log(L"Saved original desktop wallpaper backup for SID %s (%d monitor(s), slideshow=%s).",
+           GetCurrentUserSid().c_str(), savedCount,
+           slideshowActive ? L"yes" : L"no");
 }
 
 void RestoreOriginalWallpaper() {
-    if (Wh_GetIntValue(kStateBackupSaved, 0) == 0) {
+    std::wstring savedKey = UserKey(kStateBackupSaved);
+    if (Wh_GetIntValue(savedKey.c_str(), 0) == 0) {
         return;
     }
 
     HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     bool comInit = SUCCEEDED(comHr);
 
+    std::wstring posKey = UserKey(kStateBackupPosition);
+    std::wstring slideshowKey = UserKey(kStateBackupSlideshow);
+    std::wstring allKey = UserKey(kStateBackupWallpaperAll);
+    std::wstring countKey = UserKey(kStateBackupMonitorCount);
+
     IDesktopWallpaper* pWallpaper = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_DesktopWallpaper, nullptr, CLSCTX_ALL,
                                   IID_PPV_ARGS(&pWallpaper));
     if (SUCCEEDED(hr) && pWallpaper) {
-        int savedPos = Wh_GetIntValue(kStateBackupPosition,
-                                      static_cast<int>(DWPOS_FILL));
+        int savedPos =
+            Wh_GetIntValue(posKey.c_str(), static_cast<int>(DWPOS_FILL));
         pWallpaper->SetPosition(
             static_cast<DESKTOP_WALLPAPER_POSITION>(savedPos));
 
-        int monCount = Wh_GetIntValue(kStateBackupMonitorCount, 0);
+        int monCount = Wh_GetIntValue(countKey.c_str(), 0);
         if (monCount > 0) {
             for (int i = 0; i < monCount; i++) {
-                std::wstring idKey = L"backupMonId_" + std::to_wstring(i);
-                std::wstring pathKey = L"backupMonPath_" + std::to_wstring(i);
+                std::wstring idKey =
+                    UserKey((L"backupMonId_" + std::to_wstring(i)).c_str());
+                std::wstring pathKey =
+                    UserKey((L"backupMonPath_" + std::to_wstring(i)).c_str());
                 std::wstring monId = GetStoredString(idKey.c_str());
                 std::wstring monPath = GetStoredString(pathKey.c_str());
                 if (!monId.empty() && !monPath.empty()) {
@@ -2514,17 +2578,19 @@ void RestoreOriginalWallpaper() {
                 Wh_DeleteValue(pathKey.c_str());
             }
         } else {
-            std::wstring allPath = GetStoredString(kStateBackupWallpaperAll);
+            std::wstring allPath = GetStoredString(allKey.c_str());
             if (!allPath.empty()) {
                 pWallpaper->SetWallpaper(nullptr, allPath.c_str());
             }
         }
 
-        if (Wh_GetIntValue(kStateBackupSlideshow, 0) != 0) {
-            Wh_Log(L"Original desktop used a slideshow/Spotlight; restored "
-                   L"static wallpaper path(s) and fit style.");
+        if (Wh_GetIntValue(slideshowKey.c_str(), 0) != 0) {
+            Wh_Log(L"Original desktop for SID %s used a slideshow/Spotlight; "
+                   L"restored static wallpaper path(s) and fit style.",
+                   GetCurrentUserSid().c_str());
         } else {
-            Wh_Log(L"Restored original desktop wallpaper and fit style.");
+            Wh_Log(L"Restored original desktop wallpaper and fit style for SID %s.",
+                   GetCurrentUserSid().c_str());
         }
 
         pWallpaper->Release();
@@ -2532,11 +2598,11 @@ void RestoreOriginalWallpaper() {
         Wh_Log(L"Failed to create IDesktopWallpaper for restore: 0x%08lX", hr);
     }
 
-    Wh_DeleteValue(kStateBackupPosition);
-    Wh_DeleteValue(kStateBackupSlideshow);
-    Wh_DeleteValue(kStateBackupWallpaperAll);
-    Wh_DeleteValue(kStateBackupMonitorCount);
-    Wh_SetIntValue(kStateBackupSaved, 0);
+    Wh_DeleteValue(posKey.c_str());
+    Wh_DeleteValue(slideshowKey.c_str());
+    Wh_DeleteValue(allKey.c_str());
+    Wh_DeleteValue(countKey.c_str());
+    Wh_SetIntValue(savedKey.c_str(), 0);
 
     if (comInit) {
         CoUninitialize();
@@ -2656,8 +2722,10 @@ bool ApplyRotation(const ModSettings& s) {
                 AppendHistoryLog(storageDir, chosen, monLabel);
 
                 if (s.selectionOrder == L"sequential" && !usedOfflineFallback) {
-                    Wh_SetStringValue(kStateLastSeqSource, s.source.c_str());
-                    Wh_SetStringValue(kStateLastSeqId, chosen.id.c_str());
+                    Wh_SetStringValue(UserKey(kStateLastSeqSource).c_str(),
+                                      s.source.c_str());
+                    Wh_SetStringValue(UserKey(kStateLastSeqId).c_str(),
+                                      chosen.id.c_str());
                 }
                 slotApplied = true;
             } else {
@@ -2675,7 +2743,8 @@ bool ApplyRotation(const ModSettings& s) {
     pWallpaper->Release();
 
     if (!appliedItems.empty()) {
-        SetStoredInt64(kStateLastChange, GetCurrentEpochSeconds());
+        SetStoredInt64(UserKey(kStateLastChange).c_str(),
+                       GetCurrentEpochSeconds());
         SaveHistory(storageDir, historyList, s.maxHistoryEntries);
         PruneCache(cacheRoot, s, activePathsLower);
         return true;
@@ -2792,7 +2861,7 @@ DWORD ComputeWaitTimeoutMs(const ModSettings& s,
     int64_t nowEpoch = GetCurrentEpochSeconds();
 
     int64_t targetDelaySec = intervalSec;
-    int64_t refEpoch = GetStoredInt64(kStateLastChange, 0);
+    int64_t refEpoch = GetStoredInt64(UserKey(kStateLastChange).c_str(), 0);
 
     if (consecutiveFailures > 0 && lastAttemptEpoch > 0) {
         // Exponential-style backoff after failures: 1m, 5m, 15m (capped at interval)
@@ -2864,7 +2933,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     if (currentSettings.changeOnStartup) {
         shouldRunNow = true;
     } else if (currentSettings.changeIntervalMinutes > 0) {
-        int64_t lastEpoch = GetStoredInt64(kStateLastChange, 0);
+        int64_t lastEpoch = GetStoredInt64(UserKey(kStateLastChange).c_str(), 0);
         int64_t nowEpoch = GetCurrentEpochSeconds();
         int64_t intervalSec =
             static_cast<int64_t>(currentSettings.changeIntervalMinutes) * 60LL;
@@ -3027,120 +3096,80 @@ void WhTool_ModUninit() {
     Wh_Log(L"Smart Wallpaper Changer stopped.");
 }
 
-// ============================================================================
-// Self-contained Windhawk tool mod launcher (compatible with Windhawk builds
-// that do not yet ship <windhawk_tool_mod.h>).
-// Reference:
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
-// ============================================================================
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
-namespace {
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
 
-bool g_isToolModLauncher = false;
-HANDLE g_toolModMutex = nullptr;
-
-void WINAPI ToolModEntryPointHook() {
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
     ExitThread(0);
 }
 
-bool HasCommandLineSwitch(LPWSTR* argv, int argc, PCWSTR flag) {
-    for (int i = 1; i < argc; i++) {
-        if (wcscmp(argv[i], flag) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool SpawnToolModProcess() {
-    WCHAR exePath[MAX_PATH]{};
-    DWORD pathLen = GetModuleFileNameW(nullptr, exePath, ARRAYSIZE(exePath));
-    if (pathLen == 0 || pathLen >= ARRAYSIZE(exePath)) {
-        Wh_Log(L"GetModuleFileNameW failed.");
-        return false;
-    }
-
-    std::wstring cmdLine = L"\"";
-    cmdLine += exePath;
-    cmdLine += L"\" -tool-mod \"";
-    cmdLine += WH_MOD_ID;
-    cmdLine += L"\"";
-
-    HMODULE kernelMod = GetModuleHandleW(L"kernelbase.dll");
-    if (!kernelMod) {
-        kernelMod = GetModuleHandleW(L"kernel32.dll");
-    }
-    if (!kernelMod) {
-        return false;
-    }
-
-    using CreateProcessInternalWFn = BOOL(WINAPI*)(
-        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
-        BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION,
-        PHANDLE);
-    auto createProcInternal = reinterpret_cast<CreateProcessInternalWFn>(
-        GetProcAddress(kernelMod, "CreateProcessInternalW"));
-    if (!createProcInternal) {
-        Wh_Log(L"CreateProcessInternalW unavailable.");
-        return false;
-    }
-
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION pi{};
-    if (!createProcInternal(nullptr, exePath, cmdLine.data(), nullptr, nullptr,
-                            FALSE, NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si,
-                            &pi, nullptr)) {
-        Wh_Log(L"Failed to spawn dedicated tool mod process (err=%lu).",
-               GetLastError());
-        return false;
-    }
-
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
-    return true;
-}
-
-}  // namespace
-
 BOOL Wh_ModInit() {
-    DWORD sessionId = 0;
+    DWORD sessionId;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
         sessionId == 0) {
         return FALSE;
     }
 
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
-        Wh_Log(L"CommandLineToArgvW failed.");
+        Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
     }
 
-    bool skipProcess = HasCommandLineSwitch(argv, argc, L"-service") ||
-                       HasCommandLineSwitch(argv, argc, L"-service-start") ||
-                       HasCommandLineSwitch(argv, argc, L"-service-stop");
-
-    bool anyToolProcess = false;
-    bool thisToolProcess = false;
-    for (int i = 1; i < argc - 1; i++) {
-        if (wcscmp(argv[i], L"-tool-mod") == 0) {
-            anyToolProcess = true;
-            thisToolProcess = (wcscmp(argv[i + 1], WH_MOD_ID) == 0);
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
             break;
         }
     }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
     LocalFree(argv);
 
-    if (skipProcess) {
+    if (isExcluded) {
         return FALSE;
     }
 
-    if (thisToolProcess) {
-        g_toolModMutex =
-            CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-        if (!g_toolModMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
 
@@ -3148,39 +3177,100 @@ BOOL Wh_ModInit() {
             ExitProcess(1);
         }
 
-        auto* base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
-        auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-        void* entryPoint = base + nt->OptionalHeader.AddressOfEntryPoint;
-        Wh_SetFunctionHook(
-            entryPoint, reinterpret_cast<void*>(ToolModEntryPointHook), nullptr);
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
-    if (anyToolProcess) {
+    if (isToolModProcess) {
         return FALSE;
     }
 
-    g_isToolModLauncher = true;
+    g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    if (g_isToolModLauncher) {
-        SpawnToolModProcess();
+    if (!g_isToolModProcessLauncher) {
+        return;
     }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    if (!g_isToolModLauncher) {
-        WhTool_ModSettingsChanged();
+    if (g_isToolModProcessLauncher) {
+        return;
     }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (g_isToolModLauncher) {
+    if (g_isToolModProcessLauncher) {
         return;
     }
+
     WhTool_ModUninit();
     ExitProcess(0);
 }
