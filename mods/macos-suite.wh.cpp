@@ -7,6 +7,7 @@
 // @version         1.0
 // @author          nchavezs
 // @github          https://github.com/nchavezs
+// @donateUrl       https://buymeacoffee.com/nchavezs
 // @include         *
 // @exclude         cmd.exe
 // @exclude         node.exe
