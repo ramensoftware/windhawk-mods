@@ -49,6 +49,16 @@ icon libraries.
 ## Scope
 Injects into `explorer.exe` (file, shortcut, and folder properties) and
 `rundll32.exe` (Desktop Icon Settings and Control Panel applets).
+
+## Difference from Dialog Modernizer
+Unlike **Dialog Modernizer** (a broad WinUI 3 suite that replaces many Windows
+dialogs), this mod is a standalone, lightweight native Win32 replacement
+dedicated solely to the **Change Icon** (`PickIconDlg`) dialog. Its focus is
+browsing and managing system icon libraries: a searchable/sortable sidebar of
+`C:\Windows\SystemResources\*.dll.mun` with icon counts and PL/EN descriptions,
+extra classic `System32` icon files not stored in `.mun`, automatic stub-DLL →
+`.dll.mun` redirection, optional `.dll.mun` → `System32\*.dll` save mapping,
+and a one-click white/dark grid background toggle.
 */
 // ==/WindhawkModReadme==
 
@@ -2285,7 +2295,6 @@ static LRESULT CALLBACK DialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
                 if (st->hPanelBgBrush) DeleteObject(st->hPanelBgBrush);
                 if (st->hInputBgBrush) DeleteObject(st->hInputBgBrush);
             }
-            PostQuitMessage(0);
             return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
@@ -2398,7 +2407,15 @@ static int ShowCustomIconPicker(HWND hwndOwner, PWSTR pszIconPath, UINT cchIconP
     UpdateWindow(hDlg);
 
     MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    bool quitReceived = false;
+    WPARAM quitCode = 0;
+    while (IsWindow(hDlg)) {
+        BOOL ret = GetMessageW(&msg, nullptr, 0, 0);
+        if (ret <= 0) {
+            quitReceived = (ret == 0);
+            quitCode = msg.wParam;
+            break;
+        }
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
             PostMessageW(hDlg, WM_CLOSE, 0, 0);
             continue;
@@ -2414,6 +2431,10 @@ static int ShowCustomIconPicker(HWND hwndOwner, PWSTR pszIconPath, UINT cchIconP
         }
     }
 
+    if (IsWindow(hDlg)) {
+        DestroyWindow(hDlg);
+    }
+
     {
         std::lock_guard<std::mutex> lock(g_openPickersMutex);
         auto it = std::find(g_openPickers.begin(), g_openPickers.end(), hDlg);
@@ -2421,6 +2442,10 @@ static int ShowCustomIconPicker(HWND hwndOwner, PWSTR pszIconPath, UINT cchIconP
     }
 
     state.RestoreOwner();
+
+    if (quitReceived) {
+        PostQuitMessage(static_cast<int>(quitCode));
+    }
 
     if (state.accepted && pszIconPath && cchIconPath > 0 && piIconIndex) {
         if (state.resultPath.size() + 1 > cchIconPath) {
