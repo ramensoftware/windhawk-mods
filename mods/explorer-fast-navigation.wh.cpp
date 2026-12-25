@@ -2,7 +2,7 @@
 // @id              explorer-fast-navigation
 // @name            Explorer Fast Navigation
 // @description     Improves File Explorer navigation latency and eliminates redraw flicker
-// @version         1.1.0
+// @version         1.2.0
 // @author          gilnett
 // @github          https://github.com/gilnett
 // @donateUrl       https://buymeacoffee.com/gilnett
@@ -16,42 +16,54 @@
 /*
 # Explorer Fast Navigation
 
-Makes folder navigation faster and less visually disruptive in File Explorer by removing intermediate redraw flicker
-and deferring toolbar updates until folder contents are loaded.
+Makes opening and switching folders in File Explorer faster and smoother by removing brief white flashes and avoiding
+unnecessary toolbar redraws while folders load.
 
-## How it works
+## What this mod does
 
-In Windows 10 and Windows 11, switching folders triggers intermediate window clearing ("Working on it..." placeholder)
-and multiple synchronous redraw events from the Ribbon and XAML command bar before files are enumerated.
+When you open a folder in Windows 10 or Windows 11, File Explorer often clears the window ("Working on it...") and
+redraws the top toolbars several times before your files are even ready.
 
-This mod optimizes the navigation pipeline:
-- **Redraw suppression**: Suppresses intermediate window clears and synchronous redraw flushes during folder transitions.
-- **Deferred toolbar updates**: Defers Ribbon and XAML command bar state notifications while files are being enumerated,
-  flushing them once file enumeration completes (`DISPID_FILELISTENUMDONE`) or batch processing settles.
-- **UI freeze reduction**: Prevents the UI thread from locking up during folder switches and column grouping changes,
-  lowering CPU repaint spikes.
-- **Safety fallback**: Incorporates a configurable safety ceiling to ensure pending UI updates always flush even on
-  slow network drives or non-responsive storage.
+This mod smooths out folder navigation:
+- **Less flicker**: Prevents the window from briefly flashing blank while switching folders.
+- **Smarter toolbar refreshes**: Waits until your files are ready before updating the top toolbar and navigation
+  buttons, keeping the window responsive.
+- **Faster grouped folders**: Speeds up folders grouped by Date, Type, or Size.
+- **Faster local hard drives**: Preloads folders in the background on mechanical hard drives while automatically
+  skipping fast SSDs and local OneDrive/cloud folders so nothing is downloaded by mistake.
+- **Optional network share preloading**: Off by default; can be turned on if you also want background folder
+  preloading on network shares (sends extra folder-listing requests to the server; cloud storage mounted as a network
+  drive is not skipped automatically).
+- **Built-in safety limit**: Always refreshes the interface after a short waiting limit if a drive is slow or
+  unresponsive.
 
-## Observed results
+## What you will notice
 
-Real-world behavior varies depending on the storage medium and system load:
-- **High-speed NVMe drives**: Windows virtualizes viewports quickly, but the mod noticeably removes the transient white
-  flicker, suppresses UI repaint churn, and keeps window headers responsive.
-- **Mechanical hard drives and laptops**: On rotational HDDs or resource-constrained mobile CPUs where disk seek times
-  and background file enumeration can cause visible stalls, the mod eliminates the intermediate "Working on it..."
-  freeze and keeps the Explorer interface smooth during heavy folder browsing and column grouping operations.
+- **Fast SSDs / NVMe**: Less white flicker, fewer toolbar stutters, and faster display on large folders.
+- **Hard drives, network drives, and laptops**: Much smoother browsing with fewer "Working on it..." pauses when
+  opening big or grouped folders.
 
 ## Settings
 
-- **Defer immediate navigation paints**: Defer immediate activation and layout paints while Explorer switches views.
-- **Defer classic ribbon updates**: Delay classic ribbon refreshes during navigation.
-- **Defer XAML command bar updates**: Delay modern command bar refreshes during navigation.
-- **Defer navigation bar updates**: Delay navigation state updates in classic and modern navigation bars.
-- **Accelerate grouped folder batching**: Shorten Explorer's internal category grouping timer delay on grouped views
-  for faster folder presentation.
-- **Safety fallback ceiling (ms)**: Maximum time (in ms) to wait before forcing a deferred UI update to flush if
-  navigation stalls or on slow storage.
+- **Reduce flicker when switching folders**: Stops File Explorer from briefly flashing a blank screen or redrawing too
+  early while opening a folder.
+- **Wait to refresh the classic toolbar**: Waits until a folder finishes opening before updating the classic Windows 10
+  toolbar.
+- **Wait to refresh the Windows 11 toolbar**: Waits until a folder finishes opening before updating the top toolbar
+  (Cut, Copy, Rename, etc.).
+- **Wait to refresh the address and navigation bar**: Waits until a folder finishes opening before updating the Back,
+  Forward, and Up buttons.
+- **Speed up grouped folders**: Makes folders grouped by Date, Type, or Size appear faster without changing normal
+  folders.
+- **Reduce slowdown from background helper tools**: Turn this on if large folders feel slow while using tools like
+  PowerToys, window managers, or automation apps. Leave off if you use a screen reader and want instant announcements.
+- **Preload folders on local hard drives**: Starts reading folder contents in the background on local mechanical hard
+  drives so they open faster. Automatically skips fast SSDs and local OneDrive/cloud folders so nothing is downloaded.
+- **Preload folders on network shares**: Off by default. Starts reading folder contents in the background on network
+  shares and mapped network drives. Sends extra folder-listing requests to the server. Cloud storage mounted as a
+  network drive is not skipped automatically.
+- **Maximum wait time (ms)**: Longest time (in milliseconds) to wait before forcing toolbars to refresh if a drive is
+  very slow or unresponsive.
 
 ## Compatibility
 
@@ -74,29 +86,42 @@ If you find this mod useful, you can support its development and maintenance:
 // ==WindhawkModSettings==
 /*
 - navigationPaint: true
-  $name: Defer immediate navigation paints
-  $description: Defer immediate activation and layout paints while Explorer switches views. Native loading and redraw
-    protection remain active.
+  $name: Reduce flicker when switching folders
+  $description: Stops File Explorer from briefly flashing a blank screen or redrawing too early while opening a folder.
 - classicRibbon: true
-  $name: Defer classic ribbon updates
-  $description: Delay classic ribbon refreshes during navigation.
+  $name: Wait to refresh the classic toolbar
+  $description: Waits until a folder finishes opening before updating the classic Windows 10 toolbar.
 - xamlCommandBar: true
-  $name: Defer XAML command bar updates
-  $description: Delay modern command bar refreshes during navigation. Navigation bar updates have a separate switch.
+  $name: Wait to refresh the Windows 11 toolbar
+  $description: Waits until a folder finishes opening before updating the top toolbar (Cut, Copy, Rename, etc.).
 - navigationBar: true
-  $name: Defer navigation bar updates
-  $description: Delay navigation state updates in both the classic and modern navigation bars.
+  $name: Wait to refresh the address and navigation bar
+  $description: Waits until a folder finishes opening before updating the Back, Forward, and Up buttons.
 - groupedFolderBatching: true
-  $name: Accelerate grouped folder batching
-  $description: Shorten Explorer's internal grouping timer interval on grouped views while preserving standard
-    non-grouped behavior.
+  $name: Speed up grouped folders
+  $description: Makes folders grouped by Date, Type, or Size appear faster without changing normal folders.
+- deferUiaStructureEvents: false
+  $name: Reduce slowdown from background helper tools
+  $description: Turn this on if large folders feel slow while using tools like PowerToys, window managers, or
+    automation apps. Leave off if you use a screen reader and want instant announcements.
+- prefetchSlowStorage: true
+  $name: Preload folders on local hard drives
+  $description: Starts reading folder contents in the background on local mechanical hard drives so they open faster.
+    Automatically skips fast SSDs and local OneDrive/cloud folders so nothing is downloaded.
+- prefetchNetworkShares: false
+  $name: Preload folders on network shares
+  $description: Off by default. Starts reading folder contents in the background on network shares and mapped network
+    drives. Sends extra folder-listing requests to the server. Cloud storage mounted as a network drive is not skipped
+    automatically.
 - safetyCeilingMs: 2000
-  $name: Safety fallback ceiling (ms)
-  $description: Maximum time in milliseconds before forcing pending UI updates to flush if navigation stalls or on slow network drives.
+  $name: Maximum wait time (ms)
+  $description: Longest time (in milliseconds) to wait before forcing toolbars to refresh if a drive is very slow or
+    unresponsive.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <winioctl.h>
 
 #include <oaidl.h>
 #include <shdispid.h>
@@ -110,9 +135,11 @@ If you find this mod useful, you can support its development and maintenance:
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 // Shared types.
@@ -123,6 +150,9 @@ struct Settings {
     bool xamlCommandBar = true;
     bool navigationBar = true;
     bool groupedFolderBatching = true;
+    bool deferUiaStructureEvents = false;
+    bool prefetchSlowStorage = true;
+    bool prefetchNetworkShares = false;
     int safetyCeilingMs = 2000;
 };
 
@@ -311,6 +341,9 @@ static void LoadSettings() {
     settings.xamlCommandBar = Wh_GetIntSetting(L"xamlCommandBar") != 0;
     settings.navigationBar = Wh_GetIntSetting(L"navigationBar") != 0;
     settings.groupedFolderBatching = Wh_GetIntSetting(L"groupedFolderBatching") != 0;
+    settings.deferUiaStructureEvents = Wh_GetIntSetting(L"deferUiaStructureEvents") != 0;
+    settings.prefetchSlowStorage = Wh_GetIntSetting(L"prefetchSlowStorage") != 0;
+    settings.prefetchNetworkShares = Wh_GetIntSetting(L"prefetchNetworkShares") != 0;
     settings.safetyCeilingMs =
         std::clamp(Wh_GetIntSetting(L"safetyCeilingMs"), 200, 10000);
 }
@@ -453,7 +486,9 @@ static bool DeferInvoke(void*, DISPID, REFIID, LCID, WORD, const DISPPARAMS*);
 static void NavigationStarted();
 static void ViewReady();
 static bool Pending();
+static bool HasActiveQueueOnCurrentThread() noexcept;
 static HWND EnsureQueueWindow();
+extern WindowLifetime lifetime;
 extern thread_local ULONGLONG started;
 } // namespace RibbonWork
 
@@ -464,14 +499,24 @@ static void ClearThreadConnections() noexcept;
 namespace FileTransition {
 static void ApplyMetadataResult(void* browserKey, ULONG generation, bool isSlowStorage);
 static void ClearThreadTabs() noexcept;
+static bool IsSuppressingUia() noexcept;
 } // namespace FileTransition
+
+namespace UiaWork {
+static void FlushCoalesced() noexcept;
+static void ClearThreadState() noexcept;
+static bool HookUiaCoreIfLoaded(HMODULE loadedModule);
+static void Uninit() noexcept;
+} // namespace UiaWork
 
 // Offload slow non-UI storage/cloud metadata checks to the Windows NT Threadpool.
 namespace MetadataWork {
 struct Result {
+    HWND uiHwnd = nullptr;
     void* browserKey = nullptr;
     ULONG generation = 0;
     bool isSlowStorage = false;
+    bool isSlowHdd = false;
     bool isCloudPlaceholder = false;
     bool isUnc = false;
     bool isRemoteDrive = false;
@@ -489,6 +534,7 @@ using UniquePidl = std::unique_ptr<ITEMIDLIST_ABSOLUTE, PidlDeleter>;
 struct WorkJob {
     void* browserKey = nullptr;
     ULONG generation = 0;
+    uint64_t prefetchToken = 0;
     UniquePidl pidl{};
     HWND uiHwnd = nullptr;
 };
@@ -498,6 +544,53 @@ using CfGetSyncRootInfoByPathFn = HRESULT(WINAPI*)(LPCWSTR filePath, DWORD infoC
                                                    DWORD* returnedLength);
 
 static constexpr size_t kMaxPendingJobs = 32;
+static constexpr size_t kMaxCompletedResults = 64;
+static constexpr size_t kMaxPrefetchEntries = 4096;
+static constexpr ULONGLONG kMaxPrefetchMs = 120;
+static constexpr ULONGLONG kDriveMediaCacheTtlMs = 60000;
+
+enum class DriveMediaKind : uint8_t {
+    Unknown = 0,
+    FastNoSeekPenalty = 1,
+    SlowSeekPenalty = 2,
+};
+
+struct UniqueHandle {
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    ~UniqueHandle() {
+        if (handle != INVALID_HANDLE_VALUE && handle != nullptr) {
+            CloseHandle(handle);
+        }
+    }
+    UniqueHandle() = default;
+    explicit UniqueHandle(HANDLE h) noexcept : handle(h) {}
+    UniqueHandle(const UniqueHandle&) = delete;
+    UniqueHandle& operator=(const UniqueHandle&) = delete;
+    [[nodiscard]] bool valid() const noexcept {
+        return handle != INVALID_HANDLE_VALUE && handle != nullptr;
+    }
+};
+
+struct UniqueFindHandle {
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    ~UniqueFindHandle() {
+        if (handle != INVALID_HANDLE_VALUE && handle != nullptr) {
+            FindClose(handle);
+        }
+    }
+    UniqueFindHandle() = default;
+    explicit UniqueFindHandle(HANDLE h) noexcept : handle(h) {}
+    UniqueFindHandle(const UniqueFindHandle&) = delete;
+    UniqueFindHandle& operator=(const UniqueFindHandle&) = delete;
+    [[nodiscard]] bool valid() const noexcept {
+        return handle != INVALID_HANDLE_VALUE && handle != nullptr;
+    }
+};
+
+static std::array<std::atomic<uint8_t>, 26> driveMediaCache{};
+static std::array<std::atomic<ULONGLONG>, 26> driveMediaTick{};
+static std::atomic<uint64_t> nextPrefetchToken{0};
+static std::atomic<uint64_t> latestPrefetchToken{0};
 
 static TP_CALLBACK_ENVIRON tpEnv{};
 static PTP_CLEANUP_GROUP cleanupGroup = nullptr;
@@ -507,6 +600,8 @@ static CfGetSyncRootInfoByPathFn cfGetSyncRootInfoByPath = nullptr;
 
 static std::mutex jobsMutex;
 static std::deque<std::unique_ptr<WorkJob>> pendingJobs;
+static std::mutex resultsMutex;
+static std::deque<Result> completedResults;
 static std::atomic<bool> unloading{false};
 static std::atomic<long> activeSubmitters{0};
 
@@ -564,7 +659,120 @@ static bool IsCloudProviderAttributeOrProp(const wchar_t* fsPath) {
     return false;
 }
 
-static void InspectStorageMetadata(const WorkJob& job, Result& out) {
+static void PushCompletedResult(const Result& res) {
+    std::lock_guard lock(resultsMutex);
+    if (unloading.load(std::memory_order_acquire)) {
+        return;
+    }
+    if (completedResults.size() >= kMaxCompletedResults) {
+        completedResults.pop_front();
+    }
+    completedResults.push_back(res);
+}
+
+static size_t DrainResultsForWindow(HWND hwnd, Result* outBuf, size_t maxOut) noexcept {
+    if (!hwnd || !outBuf || maxOut == 0) {
+        return 0;
+    }
+    size_t written = 0;
+    std::lock_guard lock(resultsMutex);
+    auto it = completedResults.begin();
+    while (it != completedResults.end() && written < maxOut) {
+        if (it->uiHwnd == hwnd) {
+            outBuf[written++] = *it;
+            it = completedResults.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    return written;
+}
+
+static void DiscardResultsForWindow(HWND hwnd) noexcept {
+    if (!hwnd) {
+        return;
+    }
+    std::lock_guard lock(resultsMutex);
+    std::erase_if(completedResults, [hwnd](const Result& r) { return r.uiHwnd == hwnd; });
+}
+
+static bool IsDriveSlowHdd(wchar_t driveLetter) noexcept {
+    if (unloading.load(std::memory_order_acquire)) {
+        return false;
+    }
+    wchar_t upper = driveLetter;
+    if (upper >= L'a' && upper <= L'z') {
+        upper = static_cast<wchar_t>(upper - L'a' + L'A');
+    }
+    if (upper < L'A' || upper > L'Z') {
+        return false;
+    }
+    const size_t idx = static_cast<size_t>(upper - L'A');
+    const ULONGLONG now = GetTickCount64();
+    const uint8_t cached = driveMediaCache[idx].load(std::memory_order_acquire);
+    const ULONGLONG cachedAt = driveMediaTick[idx].load(std::memory_order_acquire);
+    if (cached != static_cast<uint8_t>(DriveMediaKind::Unknown) && cachedAt != 0 &&
+        (now >= cachedAt ? (now - cachedAt) : 0) < kDriveMediaCacheTtlMs) {
+        return cached == static_cast<uint8_t>(DriveMediaKind::SlowSeekPenalty);
+    }
+
+    DriveMediaKind detected = DriveMediaKind::Unknown;
+    wchar_t volumePath[7]{L'\\', L'\\', L'.', L'\\', upper, L':', L'\0'};
+    UniqueHandle vol(CreateFileW(volumePath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                 OPEN_EXISTING, 0, nullptr));
+    if (vol.valid()) {
+        STORAGE_PROPERTY_QUERY query{};
+        query.PropertyId = StorageDeviceSeekPenaltyProperty;
+        query.QueryType = PropertyStandardQuery;
+        DEVICE_SEEK_PENALTY_DESCRIPTOR desc{};
+        DWORD bytesReturned = 0;
+        if (DeviceIoControl(vol.handle, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof(query), &desc,
+                            sizeof(desc), &bytesReturned, nullptr) &&
+            bytesReturned >= sizeof(desc)) {
+            detected = desc.IncursSeekPenalty != FALSE ? DriveMediaKind::SlowSeekPenalty
+                                                       : DriveMediaKind::FastNoSeekPenalty;
+        }
+    }
+    if (detected != DriveMediaKind::Unknown) {
+        driveMediaTick[idx].store(now, std::memory_order_release);
+        driveMediaCache[idx].store(static_cast<uint8_t>(detected), std::memory_order_release);
+    }
+    return detected == DriveMediaKind::SlowSeekPenalty;
+}
+
+static void PrefetchDirectoryBounded(const wchar_t* dirPath, uint64_t prefetchToken) {
+    if (!dirPath || dirPath[0] == L'\0' || unloading.load(std::memory_order_acquire)) {
+        return;
+    }
+    std::wstring pattern(dirPath);
+    if (pattern.back() != L'\\') {
+        pattern.push_back(L'\\');
+    }
+    pattern.push_back(L'*');
+
+    WIN32_FIND_DATAW ffd{};
+    UniqueFindHandle find(FindFirstFileExW(pattern.c_str(), FindExInfoBasic, &ffd,
+                                           FindExSearchNameMatch, nullptr,
+                                           FIND_FIRST_EX_LARGE_FETCH));
+    if (!find.valid()) {
+        return;
+    }
+
+    const ULONGLONG startTick = GetTickCount64();
+    size_t visited = 1;
+    while (visited < kMaxPrefetchEntries && FindNextFileW(find.handle, &ffd)) {
+        ++visited;
+        if ((visited & 63u) == 0) {
+            if (unloading.load(std::memory_order_acquire) ||
+                latestPrefetchToken.load(std::memory_order_acquire) != prefetchToken ||
+                (GetTickCount64() - startTick >= kMaxPrefetchMs)) {
+                break;
+            }
+        }
+    }
+}
+
+static void InspectStorageMetadata(const WorkJob& job, Result& out, std::wstring& resolvedPath) {
     out.browserKey = job.browserKey;
     out.generation = job.generation;
     if (!job.pidl) {
@@ -573,46 +781,66 @@ static void InspectStorageMetadata(const WorkJob& job, Result& out) {
 
     wchar_t rawPath[MAX_PATH]{};
     if (SHGetPathFromIDListW(job.pidl.get(), rawPath) && rawPath[0] != L'\0') {
+        resolvedPath.assign(rawPath);
         out.isUnc = (wcsncmp(rawPath, L"\\\\", 2) == 0);
         if (!out.isUnc && rawPath[0] != L'\0' && rawPath[1] == L':' && rawPath[2] == L'\\') {
             wchar_t root[4]{rawPath[0], L':', L'\\', L'\0'};
             const UINT driveType = GetDriveTypeW(root);
             out.isRemoteDrive = (driveType == DRIVE_REMOTE || driveType == DRIVE_CDROM);
+            if (!out.isRemoteDrive && driveType == DRIVE_FIXED) {
+                out.isSlowHdd = IsDriveSlowHdd(rawPath[0]);
+            }
         }
         if (!out.isUnc && !out.isRemoteDrive) {
             out.isCloudPlaceholder = IsCloudProviderAttributeOrProp(rawPath);
         }
     }
-    out.isSlowStorage = out.isUnc || out.isRemoteDrive || out.isCloudPlaceholder;
+    out.isSlowStorage = out.isUnc || out.isRemoteDrive || out.isCloudPlaceholder || out.isSlowHdd;
 }
 
 static VOID CALLBACK WorkerCallback(PTP_CALLBACK_INSTANCE, PVOID, PTP_WORK) {
-    std::unique_ptr<WorkJob> job;
-    {
-        std::lock_guard lock(jobsMutex);
-        if (!pendingJobs.empty()) {
-            job = std::move(pendingJobs.front());
-            pendingJobs.pop_front();
+    try {
+        std::unique_ptr<WorkJob> job;
+        {
+            std::lock_guard lock(jobsMutex);
+            if (!pendingJobs.empty()) {
+                job = std::move(pendingJobs.front());
+                pendingJobs.pop_front();
+            }
         }
-    }
-    if (!job || unloading.load(std::memory_order_acquire)) {
-        return;
-    }
-
-    auto res = std::make_unique<Result>();
-    InspectStorageMetadata(*job, *res);
-
-    if (unloading.load(std::memory_order_acquire)) {
-        return;
-    }
-
-    if (job->uiHwnd && IsWindow(job->uiHwnd)) {
-        Result* rawResult = res.release();
-        if (unloading.load(std::memory_order_acquire) ||
-            !PostMessageW(job->uiHwnd, kMsgMetadataResult, 0,
-                          reinterpret_cast<LPARAM>(rawResult))) {
-            delete rawResult;
+        if (!job || unloading.load(std::memory_order_acquire)) {
+            return;
         }
+
+        Result res{};
+        res.uiHwnd = job->uiHwnd;
+        std::wstring resolvedPath;
+        InspectStorageMetadata(*job, res, resolvedPath);
+
+        if (unloading.load(std::memory_order_acquire)) {
+            return;
+        }
+
+        const bool prefetchLocal = settings.prefetchSlowStorage && res.isSlowHdd;
+        const bool prefetchRemote =
+            settings.prefetchNetworkShares && (res.isRemoteDrive || res.isUnc);
+        const bool shouldPrefetch =
+            !res.isCloudPlaceholder && (prefetchLocal || prefetchRemote) && !resolvedPath.empty();
+        const uint64_t prefetchToken = job->prefetchToken;
+
+        if (job->uiHwnd && IsWindow(job->uiHwnd) && !unloading.load(std::memory_order_acquire)) {
+            PushCompletedResult(res);
+            if (!PostMessageW(job->uiHwnd, kMsgMetadataResult, 0, 0)) {
+                DiscardResultsForWindow(job->uiHwnd);
+            }
+        }
+
+        if (shouldPrefetch && !unloading.load(std::memory_order_acquire) &&
+            latestPrefetchToken.load(std::memory_order_acquire) == prefetchToken) {
+            PrefetchDirectoryBounded(resolvedPath.c_str(), prefetchToken);
+        }
+    } catch (...) {
+        Wh_Log(L"[POOL] Exception caught in metadata worker");
     }
 }
 
@@ -627,11 +855,14 @@ static void EnqueueForNavigation(void* browserKey, ULONG generation, PCIDLIST_AB
         return;
     }
 
+    const uint64_t token = nextPrefetchToken.fetch_add(1, std::memory_order_relaxed) + 1;
     auto job = std::make_unique<WorkJob>();
     job->browserKey = browserKey;
     job->generation = generation;
+    job->prefetchToken = token;
     job->pidl = std::move(cloned);
     job->uiHwnd = uiHwnd;
+    latestPrefetchToken.store(token, std::memory_order_release);
 
     SubmitterGuard submitter;
     if (!submitter || !sharedWork) {
@@ -667,6 +898,7 @@ static bool Initialize() {
         return false;
     }
     SetThreadpoolCallbackCleanupGroup(&tpEnv, cleanupGroup, nullptr);
+    SetThreadpoolCallbackRunsLong(&tpEnv);
     sharedWork = CreateThreadpoolWork(WorkerCallback, nullptr, &tpEnv);
     if (!sharedWork) {
         CloseThreadpoolCleanupGroupMembers(cleanupGroup, TRUE, nullptr);
@@ -686,6 +918,10 @@ static void BeginUnload() {
     {
         std::lock_guard lock(jobsMutex);
         pendingJobs.clear();
+    }
+    {
+        std::lock_guard lock(resultsMutex);
+        completedResults.clear();
     }
     if (cleanupGroup) {
         CloseThreadpoolCleanupGroupMembers(cleanupGroup, TRUE, nullptr);
@@ -949,13 +1185,34 @@ static void ReportTelemetryIfNeeded(const wchar_t* reason, ULONGLONG fallbackSta
     }
 }
 
+static bool IsCeilingReached(ULONGLONG startedTick, ULONGLONG ceilingMs) noexcept {
+    if (!startedTick) {
+        return false;
+    }
+    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG elapsed = now >= startedTick ? (now - startedTick) : 0;
+    return elapsed >= ceilingMs;
+}
+
 static bool DeferNavigationPaint() {
     if (!settings.navigationPaint || !navigationDepth) {
         return false;
     }
-    if (RibbonWork::started &&
-        (GetTickCount64() - RibbonWork::started >=
-         static_cast<ULONGLONG>(settings.safetyCeilingMs))) {
+    if (IsCeilingReached(RibbonWork::started, static_cast<ULONGLONG>(settings.safetyCeilingMs))) {
+        return false;
+    }
+    return true;
+}
+
+static bool IsSuppressingUia() noexcept {
+    if (!settings.deferUiaStructureEvents || !active || !active->inUse || active->enumerated) {
+        return false;
+    }
+    if (!active->pending && navigationDepth == 0) {
+        return false;
+    }
+    const ULONGLONG startTick = active->navStartTick ? active->navStartTick : RibbonWork::started;
+    if (IsCeilingReached(startTick, static_cast<ULONGLONG>(settings.safetyCeilingMs))) {
         return false;
     }
     return true;
@@ -996,6 +1253,7 @@ static void EnumerationDone() {
     if (active && active->inUse && active->itemsView) {
         active->enumerated = true;
         active->pending = false;
+        UiaWork::FlushCoalesced();
         NotifyReady();
     }
 }
@@ -1242,7 +1500,6 @@ class TaskQueue {
         }
         size_t tail = (m_head + m_count) & (kCapacity - 1);
         m_buffer[tail] = std::move(task);
-        task.Reset();
         ++m_count;
         return true;
     }
@@ -1312,9 +1569,13 @@ static thread_local Queue* queue;
 static thread_local BoundedPtrSet<32> connectedTargets;
 thread_local ULONGLONG started = 0;
 static thread_local bool ready;
-static WindowLifetime lifetime;
+WindowLifetime lifetime;
 static HINSTANCE instance;
 static bool registered;
+
+static bool HasActiveQueueOnCurrentThread() noexcept {
+    return queue != nullptr && !queue->closing;
+}
 
 static Notification navigatedOriginal;
 static Notification changedOriginal;
@@ -1330,20 +1591,35 @@ static void Flush(const wchar_t* reason = L"unknown") {
     if (!q || q->draining) {
         return;
     }
-    q->draining = true;
-    if (q->timerActive) {
-        KillTimer(q->hwnd, 1);
-        q->timerActive = false;
-    }
-    while (!q->tasks.empty()) {
-        Task task = q->tasks.Pop();
-        if (!q->closing && task.run) {
-            task.run(task);
+    struct DrainingGuard {
+        bool& flag;
+        explicit DrainingGuard(bool& f) noexcept : flag(f) {
+            flag = true;
+        }
+        DrainingGuard(const DrainingGuard&) = delete;
+        DrainingGuard& operator=(const DrainingGuard&) = delete;
+        ~DrainingGuard() {
+            flag = false;
+        }
+    };
+    {
+        DrainingGuard drainingGuard(q->draining);
+        if (q->timerActive) {
+            KillTimer(q->hwnd, 1);
+            q->timerActive = false;
+        }
+        while (!q->tasks.empty()) {
+            Task task = q->tasks.Pop();
+            if (!q->closing && task.run) {
+                task.run(task);
+            }
         }
     }
-    q->draining = false;
     if (q->closing) {
+        UiaWork::ClearThreadState();
         DestroyWindow(q->hwnd);
+    } else {
+        UiaWork::FlushCoalesced();
     }
 }
 
@@ -1387,15 +1663,15 @@ static LRESULT CALLBACK OwnerSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
         connectedTargets.clear();
         XamlWork::ClearThreadConnections();
         FileTransition::ClearThreadTabs();
+        UiaWork::ClearThreadState();
     }
     return DefSubclassProc(hwnd, msg, wp, lp);
 }
 
 static void DrainQueuedMetadataMessages(HWND hwnd) noexcept {
+    MetadataWork::DiscardResultsForWindow(hwnd);
     MSG queuedMsg{};
     while (PeekMessageW(&queuedMsg, hwnd, kMsgMetadataResult, kMsgMetadataResult, PM_REMOVE)) {
-        auto* rawRes = reinterpret_cast<MetadataWork::Result*>(queuedMsg.lParam);
-        delete rawRes;
     }
 }
 
@@ -1408,18 +1684,23 @@ static LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     if (msg == kMsgMetadataResult) {
-        std::unique_ptr<MetadataWork::Result> owned(reinterpret_cast<MetadataWork::Result*>(lp));
-        if (!MetadataWork::IsUnloading() && owned) {
-            FileTransition::ApplyMetadataResult(owned->browserKey, owned->generation,
-                                                owned->isSlowStorage);
+        if (!MetadataWork::IsUnloading()) {
+            std::array<MetadataWork::Result, 8> batch{};
+            while (size_t count =
+                       MetadataWork::DrainResultsForWindow(hwnd, batch.data(), batch.size())) {
+                for (size_t i = 0; i < count; ++i) {
+                    FileTransition::ApplyMetadataResult(batch[i].browserKey, batch[i].generation,
+                                                        batch[i].isSlowStorage);
+                }
+            }
         }
         return 0;
     }
     if (msg == WM_TIMER && wp == 1) {
         const bool viewSettled =
             ready && !FileTransition::navigationDepth && !FileTransition::processingBatch;
-        const bool ceilingReached =
-            GetTickCount64() - started >= static_cast<ULONGLONG>(settings.safetyCeilingMs);
+        const bool ceilingReached = FileTransition::IsCeilingReached(
+            started, static_cast<ULONGLONG>(settings.safetyCeilingMs));
         if (viewSettled || !FileTransition::HasActiveWork() || ceilingReached) {
             const wchar_t* reason =
                 viewSettled ? L"enumDone" : (ceilingReached ? L"ceiling" : L"quiescence");
@@ -1438,6 +1719,10 @@ static LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!q->draining) {
             Flush(L"teardown");
         }
+        q = reinterpret_cast<Queue*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        if (!q) {
+            return 0;
+        }
         q->closing = true;
         Flush(L"teardown");
         return 0;
@@ -1447,6 +1732,7 @@ static LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         connectedTargets.clear();
         XamlWork::ClearThreadConnections();
         FileTransition::ClearThreadTabs();
+        UiaWork::ClearThreadState();
         auto q = reinterpret_cast<Queue*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
         if (q) {
@@ -1487,7 +1773,9 @@ static HWND EnsureQueueWindow() {
         q->inputHook = SetWindowsHookExW(WH_GETMESSAGE, InputHook, nullptr, GetCurrentThreadId());
         if (!q->inputHook || !WindhawkUtils::SetWindowSubclassFromAnyThread(
                                  root, OwnerSubclass, reinterpret_cast<DWORD_PTR>(q.get()))) {
-            DestroyWindow(q->hwnd);
+            // WM_NCDESTROY deletes the Queue stored in GWLP_USERDATA; transfer ownership first.
+            Queue* ownedByWindow = q.release();
+            DestroyWindow(ownedByWindow->hwnd);
             return nullptr;
         }
         lifetime.Add(q->hwnd);
@@ -1508,11 +1796,24 @@ static bool Enqueue(IUnknown* object, TaskKind kind, ULONG param, Task::Invoker 
         }
         return false;
     }
+    // Fast-path dedup on raw target before incurring QueryInterface(IID_IUnknown).
+    for (size_t i = 0; i < queue->tasks.size(); ++i) {
+        Task& existing = queue->tasks[i];
+        if (existing.target == object && existing.kind == kind) {
+            if (kind == TaskKind::ClassicNavState || kind == TaskKind::XamlNavState) {
+                existing.param = param;
+                existing.run = run;
+                return true;
+            }
+            if (existing.param == param) {
+                return true;
+            }
+        }
+    }
     Microsoft::WRL::ComPtr<IUnknown> canonical = CanonicalUnknown(object);
     for (size_t i = 0; i < queue->tasks.size(); ++i) {
         Task& existing = queue->tasks[i];
-        if ((existing.object.Get() == canonical.Get() || existing.target == object) &&
-            existing.kind == kind) {
+        if (existing.object.Get() == canonical.Get() && existing.kind == kind) {
             if (kind == TaskKind::ClassicNavState || kind == TaskKind::XamlNavState) {
                 existing.param = param;
                 existing.run = run;
@@ -1563,7 +1864,8 @@ static void ViewReady() {
 
 static bool Pending() {
     return started && !ready &&
-           (GetTickCount64() - started < static_cast<ULONGLONG>(settings.safetyCeilingMs));
+           !FileTransition::IsCeilingReached(started,
+                                             static_cast<ULONGLONG>(settings.safetyCeilingMs));
 }
 
 static void RunClassicInvoke(const Task& task) {
@@ -1803,7 +2105,8 @@ static HRESULT __fastcall InvokeHook(void* self, DISPID id, REFIID iid, LCID loc
     // DISPID_FILELISTENUMDONE is deferred alongside other UI updates so that
     // the XAML command bar is notified only after the view settles, while
     // EnumerationDone() uses the event internally as the trigger to flush.
-    if (settings.xamlCommandBar && (FileTransition::navigationDepth || Pending())) {
+    if (settings.xamlCommandBar && enabled.load(std::memory_order_relaxed) &&
+        (FileTransition::navigationDepth || RibbonWork::Pending())) {
         bool invalidation = id == DISPID_SELECTIONCHANGED || id == DISPID_FILELISTENUMDONE ||
                             id == DISPID_VIEWMODECHANGED || id == DISPID_CONTENTSCHANGED ||
                             id == DISPID_VIEWPAINTDONE || id == DISPID_COLUMNSCHANGED ||
@@ -1846,18 +2149,18 @@ static HRESULT __fastcall CleanupHook(void* self) {
     return cleanupOriginal(self);
 }
 
-static void HookWindowsUiFileExplorerIfLoaded(HMODULE mod) {
+static bool HookWindowsUiFileExplorerIfLoaded(HMODULE mod) {
     if (!settings.xamlCommandBar && !settings.navigationBar) {
-        return;
+        return false;
     }
     if (!mod) {
         mod = GetModuleHandleW(L"Windows.UI.FileExplorer.dll");
     }
     if (!mod) {
-        return;
+        return false;
     }
     if (hooksInstalled.exchange(true)) {
-        return;
+        return false;
     }
 
     // Windows.UI.FileExplorer.dll
@@ -1910,7 +2213,7 @@ static void HookWindowsUiFileExplorerIfLoaded(HMODULE mod) {
                                              ARRAYSIZE(windowsUiFileExplorerHooks));
     if (!hooked) {
         hooksInstalled.store(false, std::memory_order_release);
-        return;
+        return false;
     }
 
     bool isEnabled = cleanupOriginal && ((navigatedOriginal && changedOriginal) ||
@@ -1918,6 +2221,7 @@ static void HookWindowsUiFileExplorerIfLoaded(HMODULE mod) {
                                          invalidateOriginal || invokeOriginal);
     enabled.store(isEnabled, std::memory_order_release);
     Wh_Log(L"[XAML] Modern XAML deferral (enabled=%d)", isEnabled ? 1 : 0);
+    return true;
 }
 
 static void Uninit() {
@@ -1992,6 +2296,130 @@ static void Uninit() {
 }
 } // namespace GroupingWork
 
+// Coalesce UI Automation bulk list-change bursts during active folder transitions.
+namespace UiaWork {
+using RaiseStructureChangedFn = HRESULT(WINAPI*)(IUnknown*, int, int*, int);
+using ClientsAreListeningFn = BOOL(WINAPI*)();
+
+static constexpr int kStructureChildrenInvalidated = 2;
+static constexpr int kStructureChildrenBulkAdded = 3;
+static constexpr int kStructureChildrenBulkRemoved = 4;
+
+static constexpr size_t kMaxPendingProviders = 8;
+
+static std::mutex hookMutex;
+static std::atomic<bool> hooksInstalled{false};
+static RaiseStructureChangedFn raiseOriginal = nullptr;
+static ClientsAreListeningFn clientsAreListening = nullptr;
+// Trivial thread_local storage avoids __cxa_thread_atexit destructors surviving DLL unload.
+static thread_local std::array<IUnknown*, kMaxPendingProviders> pendingProviders{};
+static thread_local size_t pendingCount = 0;
+
+static bool IsCoalesceableStructureChange(int changeType) noexcept {
+    return changeType == kStructureChildrenBulkAdded || changeType == kStructureChildrenBulkRemoved;
+}
+
+static HRESULT WINAPI RaiseStructureChangedHook(IUnknown* provider, int structureChangeType,
+                                                int* runtimeId, int runtimeIdLen) {
+    if (!settings.deferUiaStructureEvents || !provider ||
+        !IsCoalesceableStructureChange(structureChangeType) ||
+        !RibbonWork::HasActiveQueueOnCurrentThread() || !FileTransition::IsSuppressingUia()) {
+        return raiseOriginal(provider, structureChangeType, runtimeId, runtimeIdLen);
+    }
+    WindowLifetime::Operation op(RibbonWork::lifetime);
+    if (!op || !clientsAreListening || !clientsAreListening()) {
+        return raiseOriginal(provider, structureChangeType, runtimeId, runtimeIdLen);
+    }
+    for (size_t i = 0; i < pendingCount; ++i) {
+        if (pendingProviders[i] == provider) {
+            return S_OK;
+        }
+    }
+    IUnknown* evicted = nullptr;
+    if (pendingCount == pendingProviders.size()) {
+        evicted = pendingProviders[0];
+        for (size_t i = 1; i < pendingCount; ++i) {
+            pendingProviders[i - 1] = pendingProviders[i];
+        }
+        --pendingCount;
+    }
+    provider->AddRef();
+    pendingProviders[pendingCount++] = provider;
+    if (evicted) {
+        (void)raiseOriginal(evicted, kStructureChildrenInvalidated, nullptr, 0);
+        evicted->Release();
+    }
+    return S_OK;
+}
+
+static void FlushCoalesced() noexcept {
+    if (pendingCount == 0) {
+        return;
+    }
+    std::array<IUnknown*, kMaxPendingProviders> local = pendingProviders;
+    const size_t count = pendingCount;
+    pendingProviders.fill(nullptr);
+    pendingCount = 0;
+    const bool shouldRaise = raiseOriginal && clientsAreListening && clientsAreListening();
+    for (size_t i = 0; i < count; ++i) {
+        if (local[i]) {
+            if (shouldRaise) {
+                (void)raiseOriginal(local[i], kStructureChildrenInvalidated, nullptr, 0);
+            }
+            local[i]->Release();
+        }
+    }
+}
+
+static void ClearThreadState() noexcept {
+    if (pendingCount == 0) {
+        return;
+    }
+    std::array<IUnknown*, kMaxPendingProviders> local = pendingProviders;
+    const size_t count = pendingCount;
+    pendingProviders.fill(nullptr);
+    pendingCount = 0;
+    for (size_t i = 0; i < count; ++i) {
+        if (local[i]) {
+            local[i]->Release();
+        }
+    }
+}
+
+static bool HookUiaCoreIfLoaded(HMODULE loadedModule) {
+    if (!settings.deferUiaStructureEvents || hooksInstalled.load(std::memory_order_acquire)) {
+        return false;
+    }
+    HMODULE uiaMod = loadedModule ? loadedModule : GetModuleHandleW(L"UIAutomationCore.dll");
+    if (!uiaMod) {
+        return false;
+    }
+    std::lock_guard lock(hookMutex);
+    if (hooksInstalled.load(std::memory_order_relaxed)) {
+        return false;
+    }
+    auto pfnRaise = reinterpret_cast<RaiseStructureChangedFn>(
+        GetProcAddress(uiaMod, "UiaRaiseStructureChangedEvent"));
+    auto pfnListening =
+        reinterpret_cast<ClientsAreListeningFn>(GetProcAddress(uiaMod, "UiaClientsAreListening"));
+    if (!pfnRaise || !pfnListening) {
+        return false;
+    }
+    clientsAreListening = pfnListening;
+    if (WindhawkUtils::SetFunctionHook(pfnRaise, RaiseStructureChangedHook, &raiseOriginal)) {
+        hooksInstalled.store(true, std::memory_order_release);
+        Wh_Log(L"[UIA] Hooked UIAutomationCore!UiaRaiseStructureChangedEvent");
+        return true;
+    }
+    return false;
+}
+
+static void Uninit() noexcept {
+    hooksInstalled.store(false, std::memory_order_release);
+    clientsAreListening = nullptr;
+}
+} // namespace UiaWork
+
 // Native paint and batching hooks.
 
 static void __fastcall RedrawFrameHook(void* self) {
@@ -2006,7 +2434,7 @@ static HRESULT __fastcall RenderSizerHook(void* self) {
 
 static BOOL WINAPI SetWindowPosHook(HWND hwnd, HWND after, int x, int y, int cx, int cy,
                                     UINT flags) {
-    if (!FileTransition::navigationDepth || !settings.navigationPaint || (flags & SWP_NOREDRAW)) {
+    if ((flags & SWP_NOREDRAW) || !FileTransition::DeferNavigationPaint()) {
         return setWindowPosOriginal(hwnd, after, x, y, cx, cy, flags);
     }
     if (GetWindowThreadProcessId(hwnd, nullptr) != GetCurrentThreadId()) {
@@ -2016,9 +2444,6 @@ static BOOL WINAPI SetWindowPosHook(HWND hwnd, HWND after, int x, int y, int cx,
         return setWindowPosOriginal(hwnd, after, x, y, cx, cy, flags);
     }
     if (IsShellDesktopOrTrayWindow(hwnd)) {
-        return setWindowPosOriginal(hwnd, after, x, y, cx, cy, flags);
-    }
-    if (!FileTransition::DeferNavigationPaint()) {
         return setWindowPosOriginal(hwnd, after, x, y, cx, cy, flags);
     }
 
@@ -2032,9 +2457,11 @@ static BOOL WINAPI SetWindowPosHook(HWND hwnd, HWND after, int x, int y, int cx,
 
     BOOL result = setWindowPosOriginal(hwnd, after, x, y, cx, cy, flags | SWP_NOREDRAW);
 
-    if (result && hasBefore && parent) {
+    if (result && hasBefore && parent && redrawWindowOriginal) {
+        const bool geometryUnchanged =
+            (flags & (SWP_NOMOVE | SWP_NOSIZE)) == (SWP_NOMOVE | SWP_NOSIZE);
         RECT afterRect{};
-        if (GetWindowRect(hwnd, &afterRect)) {
+        if (!geometryUnchanged && GetWindowRect(hwnd, &afterRect)) {
             MapWindowPoints(HWND_DESKTOP, parent, reinterpret_cast<LPPOINT>(&afterRect), 2);
             RECT dirty{};
             UnionRect(&dirty, &beforeRect, &afterRect);
@@ -2066,9 +2493,23 @@ static BOOL WINAPI RedrawWindowHook(HWND hwnd, const RECT* rect, HRGN region, UI
 
 static HMODULE WINAPI LoadLibraryExWHook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
     HMODULE hModule = loadLibraryExWOriginal(lpLibFileName, hFile, dwFlags);
-    if (hModule && !XamlWork::hooksInstalled.load(std::memory_order_relaxed)) {
-        if (GetModuleHandleW(L"Windows.UI.FileExplorer.dll") == hModule) {
-            XamlWork::HookWindowsUiFileExplorerIfLoaded(hModule);
+    if (hModule) {
+        WindowLifetime::Operation op(RibbonWork::lifetime);
+        if (!op) {
+            return hModule;
+        }
+        bool applyNeeded = false;
+        if ((settings.xamlCommandBar || settings.navigationBar) &&
+            !XamlWork::hooksInstalled.load(std::memory_order_relaxed) &&
+            GetModuleHandleW(L"Windows.UI.FileExplorer.dll") == hModule) {
+            applyNeeded |= XamlWork::HookWindowsUiFileExplorerIfLoaded(hModule);
+        }
+        if (settings.deferUiaStructureEvents &&
+            !UiaWork::hooksInstalled.load(std::memory_order_relaxed) &&
+            GetModuleHandleW(L"UIAutomationCore.dll") == hModule) {
+            applyNeeded |= UiaWork::HookUiaCoreIfLoaded(hModule);
+        }
+        if (applyNeeded) {
             Wh_ApplyHookOperations();
         }
     }
@@ -2116,6 +2557,7 @@ static void ReleaseModules() {
     MetadataWork::Uninit();
     GroupingWork::Uninit();
     XamlWork::Uninit();
+    UiaWork::Uninit();
     if (duser) {
         FreeLibrary(duser);
         duser = nullptr;
@@ -2235,7 +2677,7 @@ static BOOL InitializeMod() {
         WindhawkUtils::HookSymbols(shell, shell32Hooks, ARRAYSIZE(shell32Hooks));
     }
 
-    if (settings.xamlCommandBar || settings.navigationBar) {
+    if (settings.xamlCommandBar || settings.navigationBar || settings.deferUiaStructureEvents) {
         HMODULE kernelbase = GetModuleHandleW(L"kernelbase.dll");
         if (kernelbase) {
             auto pfnLoadLibraryExW = reinterpret_cast<decltype(&LoadLibraryExW)>(
@@ -2245,7 +2687,12 @@ static BOOL InitializeMod() {
                                                &loadLibraryExWOriginal);
             }
         }
-        XamlWork::HookWindowsUiFileExplorerIfLoaded(nullptr);
+        if (settings.xamlCommandBar || settings.navigationBar) {
+            XamlWork::HookWindowsUiFileExplorerIfLoaded(nullptr);
+        }
+        if (settings.deferUiaStructureEvents) {
+            UiaWork::HookUiaCoreIfLoaded(nullptr);
+        }
     }
 
     if (!FileTransition::navigateOriginal && !FileTransition::resetOriginal &&
@@ -2303,8 +2750,11 @@ static BOOL InitializeMod() {
     FileTransition::completionTracking =
         FileTransition::batchOriginal && (nativeBatchTracking || trackBatchActions);
 
-    Wh_Log(L"[CORE] Initialization complete (batching=%d, activationPaint=%d, layoutPaint=%d, positionPaint=%d)",
-           batches, paint, layoutPaint, positionPaint);
+    Wh_Log(L"[CORE] Initialization complete (batching=%d, activationPaint=%d, layoutPaint=%d, "
+           L"positionPaint=%d, uia=%d, prefetchLocal=%d, prefetchNetwork=%d)",
+           batches, paint, layoutPaint, positionPaint,
+           UiaWork::hooksInstalled.load(std::memory_order_relaxed) ? 1 : 0,
+           settings.prefetchSlowStorage ? 1 : 0, settings.prefetchNetworkShares ? 1 : 0);
 
     return TRUE;
 }
@@ -2321,8 +2771,14 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
+    bool applyNeeded = false;
     if (settings.xamlCommandBar || settings.navigationBar) {
-        XamlWork::HookWindowsUiFileExplorerIfLoaded(nullptr);
+        applyNeeded |= XamlWork::HookWindowsUiFileExplorerIfLoaded(nullptr);
+    }
+    if (settings.deferUiaStructureEvents) {
+        applyNeeded |= UiaWork::HookUiaCoreIfLoaded(nullptr);
+    }
+    if (applyNeeded) {
         Wh_ApplyHookOperations();
     }
 }

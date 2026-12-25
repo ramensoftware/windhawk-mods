@@ -2,12 +2,14 @@
 // @id             settings-to-control-panel
 // @name           Redirect Settings to Control Panel
 // @description    This mod forces the classic Control Panel to open instead of Windows 10/11 Settings app using native components
-// @version        10.0.36
+// @version        10.0.37
 // @author         babamohammed
 // @github         https://github.com/babamohammed2022
 // @include        explorer.exe
+// @include        control.exe
+// @include        rundll32.exe
 // @architecture   x86-64
-// @compilerOptions -lcomctl32 -lpsapi -lole32
+// @compilerOptions -lcomctl32 -lpsapi -lole32 -loleaut32 -luuid -lshlwapi -ladvapi32
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
@@ -37,6 +39,7 @@ Panel pages, using only native Windows components.
 ## Features
 
 - The mod redirects many `ms-settings:` links to the classic Control Panel
+- The mod redirects the desktop context menu entries **Personalize** and **Display settings** (Windows 11 and Windows 10)
 - The mod includes an anti-loop protection (stops windows from reopening endlessly)
 - The mod includes a configurable fallback behavior for unmapped links
 - The mod includes an experimental tray menu detection (which works on some builds)
@@ -47,12 +50,25 @@ Panel pages, using only native Windows components.
 
 ---
 
+## desk.cpl and target processes
+
+While "Enable Redirects" and "Redirect Display Pages" are both on, Windows no
+longer remaps `desk.cpl` to the Settings app: the launch is handled by the
+classic `desk.cpl` applet itself. Which dialog or tab it shows depends on the
+Windows build. With either option off, Windows' default behavior applies.
+
+The mod runs in `explorer.exe`, `control.exe` and `rundll32.exe`. In
+`control.exe` and `rundll32.exe` it only does the `desk.cpl` handling; in
+`rundll32.exe` the hook is installed only if and when `shell32.dll` is loaded.
+
+---
+
 ## Limitations
 
 - The system tray context menu redirect only supports the Win32 taskbar (the one from Windows 10). However, in some Windows 11 configurations if explorer is restarted the network system tray redirect might not work.
 - The device & printers system tray redirect may not work on some Windows 11 configurations, as Microsoft hardcoded the redirect to the Settings app in certain shell code paths. This could change in future if correct documentation is found.
 - The mod is not compatible with 32 bit based operating systems. It requires a 64-bit version of Windows (x64 or ARM64).
-- The `ms-settings:display` group (Display, display-advanced, display-advanced-graphics, display-adapter-properties, display-resolution, screenrotation) all map to the same classic Display/Screen Resolution applet that the **Classic Display Control Panel Restorer** mod also restores. If you use that mod, turn off the "Redirect Display Pages" setting here to avoid the two mods fighting over the same pages.
+- The `ms-settings:display` group (Display, display-advanced, display-advanced-graphics, display-adapter-properties, display-resolution, screenrotation) all map to the same classic Display/Screen Resolution applet that the **Classic Display Control Panel Restorer** mod also restores. If you use that mod, turn off the "Redirect Display Pages" setting here to avoid the two mods fighting over the same pages (this also turns off the `desk.cpl` handling described below, leaving `desk.cpl` to that mod's own launch redirect).
 
 ---
 
@@ -89,7 +105,10 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
   $description: "This setting turns the mod on or off. When disabled, Settings opens normally as usual."
 - RedirectSystemTray: false
   $name: Redirect System Tray Audio/Network/Device & Printers (EXPERIMENTAL)
-  $description: "If this setting is enabled, right-clicking the Audio, Network, or Devices & Printers icon near the clock and choosing 'Open Sound settings', 'Open Network settings', or 'Open devices and printers' will open the classic Control Panel instead of the Settings app. It is primarily recommended on Windows 10. Note: the network redirect may stop working after Explorer restarts on certain builds."
+  $description: "This setting, when enabled, makes right-clicking the Audio, Network, or Devices & Printers icon near the clock and choosing 'Open Sound settings', 'Open Network settings', or 'Open devices and printers' open the classic Control Panel instead of the Settings app. It is primarily recommended on Windows 10. Note: the network redirect may stop working after Explorer restarts on certain builds."
+- ContextMenuRedirect: true
+  $name: Redirect Desktop Context Menu
+  $description: "This setting redirects the Personalize and Display settings entries of the desktop right-click menu to the classic Control Panel."
 - UIOnlyRedirects: false
   $name: Non-Invasive Mode
   $description: "This setting changes the behavior of the mod by only redirecting Settings links clicked in the UI. Programs and background processes that open Settings directly are not affected. It is recommended on Windows 11 for safety. On Windows 10, leaving this off gives better coverage as it has more parts of the Control Panel compared to the successor."
@@ -102,19 +121,16 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
   - "2": Pass through to the modern Settings application (ms-settings.exe)
 - Win11CompatibilityMode: false
   $name: Windows 11 Compatibility Mode
-  $description: "This is a safer mode for Windows 11. When enabled, only redirects pages that are known to work correctly, and opens the standard Control Panel as a fallback for everything else. Helps avoid redirect loops and blank pages. Recommended on Windows 11. Not needed on Windows 10."
+  $description: "This setting provides a safer mode for Windows 11. When enabled, it only redirects pages that are known to work correctly, and opens the standard Control Panel as a fallback for everything else. Helps avoid redirect loops and blank pages. Recommended on Windows 11. Not needed on Windows 10."
 - MaxLaunchesPerUri: 3
   $name: Anti-Loop Limit (per window, every 5 seconds)
-  $description: "This is a safety measure: if the same window gets opened too many times within a few seconds, the mod stops reopening it. Do not set this to 0 — without this limit, a redirect loop can open windows endlessly and freeze Explorer."
-- ComActivationRedirect: false
-  $name: COM-activation Redirect (EXPERIMENTAL)
-  $description: "This setting intercepts Settings launches that happen through the COM interface rather than the normal shell. On Windows 11, this affects all app launches process-wide, so only enable it if you have a specific issue it fixes (such as tray icons opening Settings instead of Control Panel on certain builds). On Windows 10 this setting has no effect."
+  $description: "This setting is a safety measure: if the same window gets opened too many times within a few seconds, the mod stops reopening it. Do not set this to 0 — without this limit, a redirect loop can open windows endlessly and freeze Explorer."
 - LegacyNameMappingFix: true
   $name: Fix Legacy Name Mapping
-  $description: "This option fixes a shell issue where certain classic Control Panel pages show up blank or silently redirect to the modern Settings app. Recommended on both Windows 10 and 11."
+  $description: "This setting fixes a shell issue where certain classic Control Panel pages show up blank or silently redirect to the modern Settings app. Recommended on both Windows 10 and 11."
 - RedirectDisplayPages: true
   $name: Redirect Display Pages
-  $description: "Controls the ms-settings:display group (Display, display-advanced, display-advanced-graphics, display-adapter-properties, display-resolution, screenrotation). Turn this off if you also use the Classic Display Control Panel Restorer mod, since both mods target the same classic Display/Screen Resolution pages."
+  $description: "This setting controls the ms-settings:display group (Display, display-advanced, display-advanced-graphics, display-adapter-properties, display-resolution, screenrotation). Turn this off if you also use the Classic Display Control Panel Restorer mod, since both mods target the same classic Display/Screen Resolution pages. It also controls whether the mod stops Windows from sending desk.cpl to the Settings app."
 */
 // ==/WindhawkModSettings==
 
@@ -124,6 +140,7 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
 #include <shobjidl.h>
 #include <commctrl.h>
 #include <psapi.h>
+#include <shlwapi.h>
 #include <string>
 #include <algorithm>
 #include <unordered_map>
@@ -134,17 +151,28 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
 #include <exception>
 #include <cwctype>
 #include <cstddef>
+// ## 10.0.37
+// - Fixed ms-settings: links from Win+R on Windows 11 (wrong
+//   IObjectWithSelection interface ID).
+// - Redirects the desktop context menu entries (Personalize, Display settings)
+//   which are run by a shell DelegateExecute COM handler and therefore never
+//   reach ShellExecute/CreateProcess.
+// - Personalization pages are opened with control.exe commands.
+// - Control Panel files are preloaded into the Windows file cache.
+// - desk.cpl is no longer remapped to Settings by shell32; this follows
+//   "Redirect Display Pages".
+// - shell32 symbols are resolved with a single HookSymbols call per process.
+// - rundll32.exe doesn't force-load shell32.
+// - COM vtable hooks are skipped on COM proxy thunks.
+// - The system tray option is off by default for new installs.
+// - Removed the experimental COM-activation option from the settings.
+// - Added redirection for ms-settings:devices (Devices and Printers).
+// - Fixed linker errors (oleaut32, uuid).
+
 // ## Stability hardening (10.0.36)
 
 // This maintenance update does not change the redirect map or the settings behavior. It hardens the existing implementation with scoped resource cleanup, exception boundaries around hooks and worker code, synchronized settings/map access, bounded guard caches, safer tray data reads, and unload-aware cleanup. When an optional path cannot be completed, it falls back to the original Windows behavior rather than risking Explorer stability.
 
-// Manually defined GUIDs to avoid requiring -luuid / static ole32 linkage.
-// {45BA127D-10A8-46EA-8AB7-56EA9078943C} = CLSID_ApplicationActivationManager
-static const CLSID CLSID_ApplicationActivationManager_STC =
-    { 0x45ba127d, 0x10a8, 0x46ea, { 0x8a, 0xb7, 0x56, 0xea, 0x90, 0x78, 0x94, 0x3c } };
-// {2E941141-7F97-4756-BA1D-9DECDE894A3D} = IID_IApplicationActivationManager
-static const IID IID_IApplicationActivationManager_STC =
-    { 0x2e941141, 0x7f97, 0x4756, { 0xba, 0x1d, 0x9d, 0xec, 0xde, 0x89, 0x4a, 0x3d } };
 
 // TrackPopupMenuEx hook (DLL-based fallback method)
 using TrackPopupMenuEx_t = BOOL(WINAPI*)(HMENU, UINT, int, int, HWND, const TPMPARAMS*);
@@ -180,9 +208,9 @@ static bool ICMH_CALL ICMH_hook_Shell32Devices(void* pThis, HMENU m, UINT u);
 static bool ApplyLateHookIfNeeded();
 
 // Constants
-#define PERS_ROOT       L"explorer shell:::{ED834ED6-4B5A-4bfe-8F11-A626DCB6A921}"
-#define PERS_WALLPAPER  L"explorer shell:::{ED834ED6-4B5A-4bfe-8F11-A626DCB6A921} -Microsoft.Personalization\\pageWallpaper"
-#define PERS_COLORS     L"explorer shell:::{ED834ED6-4B5A-4bfe-8F11-A626DCB6A921} -Microsoft.Personalization\\pageColorization"
+#define PERS_ROOT       L"control.exe /name Microsoft.Personalization"
+#define PERS_WALLPAPER  L"control.exe /name Microsoft.Personalization /page pageWallpaper"
+#define PERS_COLORS     L"control.exe /name Microsoft.Personalization /page pageColorization"
 
 #define SYSTEM_PROPS_CLSID  L"shell:::{BB06C0E4-D293-4f75-8A90-CB05B6477EEE}"
 #define NOTIF_AREA_CLSID    L"shell:::{05d7b0f4-2121-4eff-bf6b-ed3f69b894d9}"
@@ -213,6 +241,12 @@ static std::atomic_bool g_unloading{false};
 // watchdog thread, tray recreation, or a settings change) needs an explicit
 // Wh_ApplyHookOperations() call, which this flag lets us gate on.
 static std::atomic_bool g_modInitComplete{false};
+// True only in the Explorer process that owns the shell. The shell32 hook set
+// is the same in every process; Explorer-only hook bodies check this flag.
+static std::atomic_bool g_isShellProcess{false};
+// Settings changed: the watchdog thread (a thread whose COM state we control)
+// has to run the optional installers again.
+static std::atomic_bool g_reinstallRequested{false};
 // static std::atomic<int> g_activeHookCalls{0};  
 
 
@@ -549,9 +583,9 @@ struct ModSettings {
     std::atomic_int fallbackMode{2};
     std::atomic_bool win11CompatibilityMode{false};
     std::atomic_int maxLaunchesPerUri{3};
-    std::atomic_bool comActivationRedirect{false};
     std::atomic_bool legacyNameMappingFix{true};
     std::atomic_bool redirectDisplayPages{true};
+    std::atomic_bool contextMenuRedirect{true};
 };
 
 static ModSettings g_settings;
@@ -574,14 +608,15 @@ static bool Win11CompatibilityModeEnabled() noexcept {
 static int MaxLaunchesPerUri() noexcept {
     return g_settings.maxLaunchesPerUri.load(std::memory_order_acquire);
 }
-static bool ComActivationRedirectEnabled() noexcept {
-    return g_settings.comActivationRedirect.load(std::memory_order_acquire);
-}
 static bool LegacyNameMappingFixEnabled() noexcept {
     return g_settings.legacyNameMappingFix.load(std::memory_order_acquire);
 }
 static bool RedirectDisplayPagesEnabled() noexcept {
     return g_settings.redirectDisplayPages.load(std::memory_order_acquire);
+}
+
+static bool ContextMenuRedirectEnabled() noexcept {
+    return g_settings.contextMenuRedirect.load(std::memory_order_acquire);
 }
 
 static void DisableRedirectsAfterSettingsFailure() noexcept {
@@ -591,7 +626,6 @@ static void DisableRedirectsAfterSettingsFailure() noexcept {
     g_settings.fallbackMode.store(2, std::memory_order_release);
     g_settings.win11CompatibilityMode.store(false, std::memory_order_release);
     g_settings.maxLaunchesPerUri.store(3, std::memory_order_release);
-    g_settings.comActivationRedirect.store(false, std::memory_order_release);
     g_settings.legacyNameMappingFix.store(true, std::memory_order_release);
     g_settings.redirectDisplayPages.store(true, std::memory_order_release);
 }
@@ -614,17 +648,17 @@ static void LoadSettings() {
         const int configuredMaxLaunches = Wh_GetIntSetting(L"MaxLaunchesPerUri");
         const int maxLaunchesPerUri = (configuredMaxLaunches >= 0 && configuredMaxLaunches <= 20)
             ? configuredMaxLaunches : 3;
-        const bool comActivationRedirect = Wh_GetIntSetting(L"ComActivationRedirect") != 0;
         const bool legacyNameMappingFix = Wh_GetIntSetting(L"LegacyNameMappingFix") != 0;
         const bool redirectDisplayPages = Wh_GetIntSetting(L"RedirectDisplayPages") != 0;
 
+        g_settings.contextMenuRedirect.store(
+            Wh_GetIntSetting(L"ContextMenuRedirect") != 0, std::memory_order_release);
         g_settings.enableRedirects.store(enableRedirects, std::memory_order_release);
         g_settings.redirectSystemTray.store(redirectSystemTray, std::memory_order_release);
         g_settings.uiOnlyRedirects.store(uiOnlyRedirects, std::memory_order_release);
         g_settings.fallbackMode.store(fallbackMode, std::memory_order_release);
         g_settings.win11CompatibilityMode.store(win11CompatibilityMode, std::memory_order_release);
         g_settings.maxLaunchesPerUri.store(maxLaunchesPerUri, std::memory_order_release);
-        g_settings.comActivationRedirect.store(comActivationRedirect, std::memory_order_release);
         g_settings.legacyNameMappingFix.store(legacyNameMappingFix, std::memory_order_release);
         g_settings.redirectDisplayPages.store(redirectDisplayPages, std::memory_order_release);
     } catch (const std::exception&) {
@@ -651,7 +685,8 @@ static bool ICMH_CALL ICMH_hook_pnidui(HMENU m, HWND w) {
 }
 
 static bool ICMH_CALL ICMH_hook_Shell32Devices(void* pThis, HMENU m, UINT u) {
-    if (g_unloading.load(std::memory_order_acquire) || !RedirectsEnabled() || !RedirectSystemTrayEnabled())
+    if (g_unloading.load(std::memory_order_acquire) || !RedirectsEnabled() || !RedirectSystemTrayEnabled() ||
+        !g_isShellProcess.load(std::memory_order_acquire))
         return CallOriginalShell32Devices(pThis, m, u);
     // Nothing here can throw, so there's no exception to guard against.
     return false;
@@ -1061,6 +1096,20 @@ static bool IsAddressInModule(void* address, const wchar_t* moduleName) {
     return false;
 }
 
+// Desktop and File Explorer context menus also come from shell32.dll and can
+// contain an item with ID 215; they are never the tray's device menu.
+static bool IsExplorerViewWindow(HWND hWnd) noexcept {
+    for (HWND w = hWnd; w; w = GetAncestor(w, GA_PARENT)) {
+        wchar_t name[64]{};
+        if (!GetClassNameW(w, name, ARRAYSIZE(name))) break;
+        if (!wcscmp(name, L"SHELLDLL_DefView") || !wcscmp(name, L"CabinetWClass") ||
+            !wcscmp(name, L"Progman") || !wcscmp(name, L"WorkerW")) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static BOOL WINAPI CommonTrackPopupMenuEx_Hook(
     HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd, const TPMPARAMS* lptpm,
     void* callerRetAddr,
@@ -1095,7 +1144,7 @@ static BOOL WINAPI CommonTrackPopupMenuEx_Hook(
     if (!isAudioMenu && !isNetworkMenu) {
         void* retAddr = callerRetAddr;
         int itemCount = GetMenuItemCount(hMenu);
-        if (itemCount > 0) {
+        if (itemCount > 0 && !IsExplorerViewWindow(hWnd)) {
             if (IsAddressInModule(retAddr, L"SndVolSSO.dll")) {
                 isAudioMenu = (itemCount <= 10);
             }
@@ -1259,6 +1308,9 @@ static bool InitMappings() {
         {L"ms-settings:devices-touch", w11 ? L"control.exe" : L"shell:::{80F3F1D5-FECA-45F3-BC32-752C152E456E}"},
         {L"ms-settings:autoplay", L"shell:::{9C60DE1E-E5FC-40f4-A487-460851A8D915}"},
         {L"ms-settings:printers", L"shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}"},
+        // Windows 11 22H2+ sends the Control Panel "Devices and Printers" link
+        // here (observed by Cips35's Classic Devices and Printers mod).
+        {L"ms-settings:devices", L"shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}"},
         {L"ms-settings:printers-scanners", L"shell:::{2227A280-3AEA-1069-A2DE-08002B30309D}"},
         {L"ms-settings:bluetooth", L"shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}"},
         {L"ms-settings:usb", L"shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}"},
@@ -1608,158 +1660,386 @@ if (true) {
     return {L"", false};
 }
 // ===========================================================================
-// EXPERIMENTAL: IApplicationActivationManager COM interception
+// COM proxy and stub thunks are shared by unrelated interfaces; never hook.
+static bool IsComRuntimeAddress(const void* address) noexcept {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            static_cast<LPCWSTR>(address), &module)) {
+        return true;  // unknown owner: don't hook
+    }
+    for (PCWSTR name : {L"combase.dll", L"rpcrt4.dll", L"ole32.dll"}) {
+        if (module == GetModuleHandleW(name)) return true;
+    }
+    return false;
+}
+
+// Desktop context menu (DesktopBackground\Shell\Personalize, \Display, ...)
 //
-// Some Windows 11 shell components (notably the system tray flyouts for
-// "Open Devices and Printers") may bypass ShellExecute/CreateProcess entirely
-// and instead activate the Settings app through the low-level COM interface
-// IApplicationActivationManager::ActivateApplication().
-//
-// We install a tiny vtable-style hook on the COM object returned by
-// CoCreateInstance(CLSID_ApplicationActivationManager) to inspect every
-// ActivateApplication call.  When the appUserModelId matches
-// "windows.immersivecontrolpanel..." (the Settings app), we:
-//   1) map the ms-settings: URI embedded in the arguments to a classic CPL
-//   2) launch that CPL ourselves
-//   3) return S_OK to the caller (making it believe Settings was launched)
-//
-// This is entirely best-effort and based on reverse engineering assumptions.
-// If anything unexpected happens we fall back to the original vtable entry.
+// These verbs use DelegateExecute={556FF0D6-...} plus a "SettingsURI" registry
+// value. The handler receives the verb's key through the documented
+// IInitializeCommand::Initialize and opens Settings in IExecuteCommand::Execute.
+// We remember the URI in the first call and redirect in the second one. Any
+// verb without a mapping goes to the original code unchanged.
 // ===========================================================================
+static const CLSID CLSID_SettingsUriHandler_STC =
+    { 0x556ff0d6, 0xa1ee, 0x49e5, { 0x9f, 0xa4, 0x90, 0xae, 0x11, 0x6a, 0xd7, 0x44 } };
+static const IID IID_IExecuteCommand_STC =
+    { 0x7f9185b0, 0xcb92, 0x43c5, { 0x80, 0xa9, 0x92, 0x27, 0x7a, 0x4f, 0x7b, 0x54 } };
+static const IID IID_IInitializeCommand_STC =
+    { 0x85075acf, 0x231f, 0x40ea, { 0x96, 0x10, 0xd2, 0x6b, 0x7b, 0x58, 0xf6, 0x38 } };
 
-// Minimal vtable layout for IApplicationActivationManager (3 methods)
-struct IApplicationActivationManagerVtbl {
-    // IUnknown
-    HRESULT (STDMETHODCALLTYPE *QueryInterface)(IUnknown*, REFIID, void**);
-    ULONG   (STDMETHODCALLTYPE *AddRef)(IUnknown*);
-    ULONG   (STDMETHODCALLTYPE *Release)(IUnknown*);
-    // IApplicationActivationManager
-    HRESULT (STDMETHODCALLTYPE *ActivateApplication)(
-        IUnknown*,
-        LPCWSTR appUserModelId,
-        LPCWSTR arguments,
-        DWORD options,
-        DWORD* processId);
-    HRESULT (STDMETHODCALLTYPE *ActivateForFile)(IUnknown*, LPCWSTR, LPCWSTR, DWORD, DWORD*);
-    HRESULT (STDMETHODCALLTYPE *ActivateForProtocol)(IUnknown*, LPCWSTR, DWORD*, DWORD);
-};
+using CmdInitialize_t = HRESULT(STDMETHODCALLTYPE*)(void*, LPCWSTR, IPropertyBag*);
+using CmdExecute_t = HRESULT(STDMETHODCALLTYPE*)(void*);
+static CmdInitialize_t g_origCmdInitialize = nullptr;
+static CmdExecute_t g_origCmdExecute = nullptr;
 
-using ActivateApplication_t = HRESULT (STDMETHODCALLTYPE *)(
-    IUnknown*,
-    LPCWSTR appUserModelId,
-    LPCWSTR arguments,
-    DWORD options,
-    DWORD* processId);
+// Keyed by the COM identity (IUnknown): the two interfaces of one object have
+// different "this" pointers. Entries are only compared, never dereferenced.
+static std::mutex g_verbUriMutex;
+static std::unordered_map<void*, std::wstring> g_verbUris;
+// URIs of the ms-settings: protocol handler. Kept apart from g_verbUris: both
+// handlers can share the same code, and Initialize() runs after SetSelection().
+static std::unordered_map<void*, std::wstring> g_protocolUris;
+static void* g_hookedCmdExecute = nullptr;
 
-static ActivateApplication_t g_origActivateApplication = nullptr;
-static bool g_aamHookInstalled = false;
-static std::mutex g_aamHookMutex;
-
-static HRESULT CallOriginalActivateApplication(IUnknown* pThis, LPCWSTR appUserModelId,
-                                                LPCWSTR arguments, DWORD options,
-                                                DWORD* processId) noexcept {
-    return g_origActivateApplication
-        ? g_origActivateApplication(pThis, appUserModelId, arguments, options, processId)
-        : E_FAIL;
+static void* ComIdentity(void* pThis) noexcept {
+    IUnknown* identity = nullptr;
+    if (FAILED(static_cast<IUnknown*>(pThis)->QueryInterface(
+            IID_IUnknown, reinterpret_cast<void**>(&identity))) || !identity) {
+        return nullptr;
+    }
+    identity->Release();
+    return identity;
 }
 
-HRESULT STDMETHODCALLTYPE AAM_ActivateApplication_hook(
-    IUnknown* pThis,
-    LPCWSTR appUserModelId,
-    LPCWSTR arguments,
-    DWORD options,
-    DWORD* processId)
-{
-    if (g_unloading.load(std::memory_order_acquire) || !RedirectsEnabled() ||
-        !ComActivationRedirectEnabled()) {
-        return CallOriginalActivateApplication(pThis, appUserModelId, arguments, options, processId);
-    }
-
-    Wh_Log(L"[AAM-HOOK] ActivateApplication: appId=%s, args=%s",
-           appUserModelId ? appUserModelId : L"(null)",
-           arguments ? arguments : L"(null)");
-
-    // Is this the Settings app being activated?
-    if (appUserModelId && arguments &&
-        _wcsnicmp(appUserModelId, L"windows.immersivecontrolpanel", 29) == 0)
-    {
-        std::wstring uri = NormalizeUri(arguments);
-        Wh_Log(L"[AAM-HOOK] Settings activation intercepted: %s", uri.c_str());
-
-        auto result = ResolveUri(uri, nullptr);
-        if (result.intercept) {
-            if (!result.target.empty()) {
-                LaunchTarget(result.target);
-                Wh_Log(L"[AAM-HOOK] Redirected to: %s", result.target.c_str());
-            } else {
-                Wh_Log(L"[AAM-HOOK] Activation handled by fallback mode");
-            }
-            if (processId) *processId = GetCurrentProcessId();
-            return S_OK;
-        }
-        Wh_Log(L"[AAM-HOOK] No mapping found, falling back to original");
-    }
-
-    return CallOriginalActivateApplication(pThis, appUserModelId, arguments, options, processId);
-}
-
-static void InstallAAMHook() {
-    if (g_unloading.load(std::memory_order_acquire) || !ComActivationRedirectEnabled()) return;
+static HRESULT STDMETHODCALLTYPE CmdInitialize_hook(void* pThis, LPCWSTR name,
+                                                    IPropertyBag* bag) {
+    HRESULT hr = g_origCmdInitialize(pThis, name, bag);
+    if (g_unloading.load(std::memory_order_acquire)) return hr;
     try {
-        std::lock_guard<std::mutex> lk(g_aamHookMutex);
-        if (g_aamHookInstalled || g_unloading.load(std::memory_order_acquire)) return;
+        void* key = ComIdentity(pThis);
+        if (!key) return hr;
 
-        ScopedCoInitialize com(COINIT_APARTMENTTHREADED);
-        if (!com.initialized() && com.result() != RPC_E_CHANGED_MODE) {
-            Wh_Log(L"[AAM-HOOK] CoInitializeEx failed: 0x%08X", com.result());
-            return;
-        }
-
-        ScopedComPtr<IUnknown> aam;
-        HRESULT hr = CoCreateInstance(
-            CLSID_ApplicationActivationManager_STC,
-            nullptr,
-            CLSCTX_INPROC_SERVER,
-            IID_IApplicationActivationManager_STC,
-            reinterpret_cast<void**>(aam.put()));
-
-        if (FAILED(hr) || !aam) {
-            Wh_Log(L"[AAM-HOOK] CoCreateInstance failed: 0x%08X", hr);
-            return;
-        }
-
-        IApplicationActivationManagerVtbl* vtbl = nullptr;
-        ActivateApplication_t target = nullptr;
-        const void* activateApplicationSlot = nullptr;
-        if (TryReadProcessMemory(aam.get(), &vtbl, NATIVE_POINTER_BYTES) && vtbl) {
-            // Calculate the slot address without dereferencing the private
-            // vtable pointer. The following ReadProcessMemory performs the
-            // only read and fails safely if the object changed underneath us.
-            activateApplicationSlot = reinterpret_cast<const BYTE*>(vtbl) +
-                offsetof(IApplicationActivationManagerVtbl, ActivateApplication);
-        }
-        if (!activateApplicationSlot ||
-            !TryReadProcessMemory(activateApplicationSlot, &target, NATIVE_POINTER_BYTES) ||
-            !IsExecutableAddress(reinterpret_cast<const void*>(target))) { 
-            Wh_Log(L"[AAM-HOOK] Invalid IApplicationActivationManager vtable; hook skipped");
-            return;
-        }
-
-        if (WindhawkUtils::SetFunctionHook(target, AAM_ActivateApplication_hook,
-                                            &g_origActivateApplication)) {
-            if (ApplyLateHookIfNeeded()) {
-                g_aamHookInstalled = true;
-                Wh_Log(L"[AAM-HOOK] Successfully installed");
-            } else {
-                Wh_Log(L"[AAM-HOOK] Registered but Wh_ApplyHookOperations failed; will retry later");
+        std::wstring uri;
+        if (SUCCEEDED(hr) && bag) {
+            VARIANT value;
+            VariantInit(&value);
+            if (SUCCEEDED(bag->Read(L"SettingsURI", &value, nullptr)) &&
+                value.vt == VT_BSTR && value.bstrVal) {
+                uri = value.bstrVal;
             }
-        } else {
-            Wh_Log(L"[AAM-HOOK] SetFunctionHook failed; COM redirect remains disabled");
+            VariantClear(&value);
         }
-    } catch (const std::exception&) {
-        Wh_Log(L"[AAM-HOOK] Install caught std::exception; feature skipped");
+
+        std::lock_guard<std::mutex> lk(g_verbUriMutex);
+        if (g_verbUris.size() >= MAX_GUARD_RECORDS) g_verbUris.clear();
+        if (uri.empty()) {
+            g_verbUris.erase(key);  // the address may be a reused one
+        } else {
+            g_verbUris[key] = std::move(uri);
+        }
     } catch (...) {
-        Wh_Log(L"[AAM-HOOK] Install caught an unknown exception; feature skipped");
+        Wh_Log(L"[CONTEXT-MENU] Could not record the verb URI");
+    }
+    return hr;
+}
+
+static bool RedirectProtocolLaunch(void* pThis) {
+    if (IsChildProcess()) return false;
+    std::wstring uri;
+    if (void* key = ComIdentity(pThis)) {
+        std::lock_guard<std::mutex> lk(g_verbUriMutex);
+        auto it = g_protocolUris.find(key);
+        if (it != g_protocolUris.end()) {
+            uri = std::move(it->second);
+            g_protocolUris.erase(it);
+        }
+    }
+    if (uri.empty() || NormalizeUri(uri) == L"ms-settings:taskbar") return false;
+    auto result = ResolveUri(NormalizeUri(uri), nullptr);
+    Wh_Log(L"[DIAG] Protocol uri=%s intercept=%d target=%s", uri.c_str(),
+           result.intercept, result.target.c_str());
+    if (!result.intercept) return false;
+    if (!result.target.empty()) LaunchTarget(result.target);
+    return true;
+}
+
+static HRESULT STDMETHODCALLTYPE CmdExecute_hook(void* pThis) {
+    if (g_unloading.load(std::memory_order_acquire) || !RedirectsEnabled()) {
+        return g_origCmdExecute(pThis);
+    }
+    try {
+        if (RedirectProtocolLaunch(pThis)) return S_OK;
+        if (!ContextMenuRedirectEnabled()) return g_origCmdExecute(pThis);
+        std::wstring uri;
+        if (void* key = ComIdentity(pThis)) {
+            std::lock_guard<std::mutex> lk(g_verbUriMutex);
+            auto it = g_verbUris.find(key);
+            if (it != g_verbUris.end()) {
+                uri = std::move(it->second);
+                g_verbUris.erase(it);
+            }
+        }
+        if (!uri.empty()) {
+            Wh_Log(L"[CONTEXT-MENU] %s", uri.c_str());
+            auto result = ResolveUri(NormalizeUri(uri), nullptr);
+            if (result.intercept) {
+                if (!result.target.empty()) LaunchTarget(result.target);
+                return S_OK;
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"[CONTEXT-MENU] Redirect failed; using the original handler");
+    }
+    return g_origCmdExecute(pThis);
+}
+
+// Reads one vtable slot without risking an access violation, and pins the
+// owning module so that a hooked function can never be unloaded underneath us.
+static void* GetPinnedMethod(IUnknown* object, size_t slot) noexcept {
+    const BYTE* vtbl = nullptr;
+    void* method = nullptr;
+    if (!TryReadProcessMemory(object, &vtbl, NATIVE_POINTER_BYTES) || !vtbl ||
+        !TryReadProcessMemory(vtbl + slot * sizeof(void*), &method,
+                              NATIVE_POINTER_BYTES) ||
+        !IsExecutableAddress(method) || IsComRuntimeAddress(method)) {
+        return nullptr;
+    }
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_PIN,
+                            static_cast<LPCWSTR>(method), &module)) {
+        return nullptr;
+    }
+    return method;
+}
+
+// A handler with another threading model reaches an STA thread as a proxy,
+// which GetPinnedMethod rejects. An MTA thread can get the real object then.
+using ComInstaller_t = void (*)(DWORD);
+
+static void RunInstallerInMta(ComInstaller_t installer) {
+    HANDLE thread = CreateThread(
+        nullptr, 0,
+        [](LPVOID param) -> DWORD {
+            reinterpret_cast<ComInstaller_t>(param)(COINIT_MULTITHREADED);
+            return 0;
+        },
+        reinterpret_cast<LPVOID>(installer), 0, nullptr);
+    if (!thread) {
+        Wh_Log(L"[COM] Could not create the MTA thread (%lu)", GetLastError());
+        return;
+    }
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+}
+
+static void InstallContextMenuHook(DWORD coinit = COINIT_APARTMENTTHREADED) {
+    static std::mutex installMutex;
+    static bool attempted = false;
+    if (g_unloading.load(std::memory_order_acquire) ||
+        !g_modInitComplete.load(std::memory_order_acquire) ||
+        !ContextMenuRedirectEnabled()) {
+        return;
+    }
+    try {
+        std::unique_lock<std::mutex> lk(installMutex);
+        if (attempted) return;
+
+        ScopedCoInitialize com(coinit);
+        // An MTA thread could get a proxy, whose vtable is shared by COM.
+        if (!com.initialized()) return;
+
+        ScopedComPtr<IUnknown> execute;
+        HRESULT hr = CoCreateInstance(CLSID_SettingsUriHandler_STC, nullptr,
+                                      CLSCTX_INPROC_SERVER, IID_IExecuteCommand_STC,
+                                      reinterpret_cast<void**>(execute.put()));
+        if (FAILED(hr) || !execute) {
+            Wh_Log(L"[CONTEXT-MENU] Handler unavailable: 0x%08X", hr);
+            return;
+        }
+        ScopedComPtr<IUnknown> initialize;
+        hr = execute.get()->QueryInterface(
+            IID_IInitializeCommand_STC, reinterpret_cast<void**>(initialize.put()));
+        if (FAILED(hr) || !initialize) {
+            Wh_Log(L"[CONTEXT-MENU] No IInitializeCommand: 0x%08X", hr);
+            return;
+        }
+
+        // IInitializeCommand::Initialize is slot 3, IExecuteCommand::Execute 9.
+        void* initMethod = GetPinnedMethod(initialize.get(), 3);
+        void* execMethod = GetPinnedMethod(execute.get(), 9);
+        if (!initMethod || !execMethod) {
+            if (coinit == COINIT_APARTMENTTHREADED) {
+                lk.unlock();
+                RunInstallerInMta(InstallContextMenuHook);
+            } else {
+                Wh_Log(L"[CONTEXT-MENU] No hookable handler methods");
+            }
+            return;
+        }
+
+        attempted = true;
+        if (!WindhawkUtils::SetFunctionHook(
+                reinterpret_cast<CmdInitialize_t>(initMethod), CmdInitialize_hook,
+                &g_origCmdInitialize) ||
+            !WindhawkUtils::SetFunctionHook(
+                reinterpret_cast<CmdExecute_t>(execMethod), CmdExecute_hook,
+                &g_origCmdExecute)) {
+            Wh_Log(L"[CONTEXT-MENU] Hook registration failed");
+            return;
+        }
+        g_hookedCmdExecute = execMethod;
+        if (ApplyLateHookIfNeeded()) {
+            Wh_Log(L"[CONTEXT-MENU] Installed");
+        }
+    } catch (...) {
+        Wh_Log(L"[CONTEXT-MENU] Installation skipped after an exception");
+    }
+}
+
+// ===========================================================================
+// ms-settings: protocol handler
+//
+// The Run dialog (and other shell verb invocations) can start a ms-settings:
+// link without calling the exported ShellExecute functions. Those launches go
+// through the protocol's DelegateExecute COM class, read from the registry.
+// The same class may serve other protocols: anything that is not ms-settings:
+// goes to the original code unchanged.
+// ===========================================================================
+static const IID IID_IObjectWithSelection_STC =
+    { 0x1c9cd5bb, 0x98e9, 0x4491, { 0xa6, 0x0f, 0x31, 0xaa, 0xcc, 0x72, 0xb8, 0x3c } };
+
+using ProtocolSetSelection_t = HRESULT(STDMETHODCALLTYPE*)(void*, IShellItemArray*);
+static ProtocolSetSelection_t g_origProtocolSetSelection = nullptr;
+static CmdExecute_t g_origProtocolExecute = nullptr;
+
+static std::wstring GetSettingsUriFromSelection(IShellItemArray* items) {
+    std::wstring uri;
+    if (!items) return uri;
+    ScopedComPtr<IShellItem> item;
+    if (FAILED(items->GetItemAt(0, item.put())) || !item) return uri;
+    PWSTR name = nullptr;
+    if (SUCCEEDED(item.get()->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &name)) &&
+        name) {
+        if (_wcsnicmp(name, L"ms-settings:", 12) == 0) uri = name;
+    }
+    if (name) CoTaskMemFree(name);
+    name = nullptr;
+    if (uri.empty() && SUCCEEDED(item.get()->GetDisplayName(SIGDN_URL, &name)) &&
+        name) {
+        if (_wcsnicmp(name, L"ms-settings:", 12) == 0) uri = name;
+        CoTaskMemFree(name);
+    }
+    return uri;
+}
+
+static HRESULT STDMETHODCALLTYPE ProtocolSetSelection_hook(void* pThis,
+                                                           IShellItemArray* items) {
+    HRESULT hr = g_origProtocolSetSelection(pThis, items);
+    if (g_unloading.load(std::memory_order_acquire)) return hr;
+    try {
+        void* key = ComIdentity(pThis);
+        if (!key) return hr;
+        std::wstring uri = GetSettingsUriFromSelection(items);
+        Wh_Log(L"[DIAG] Protocol selection: %s", uri.c_str());
+        std::lock_guard<std::mutex> lk(g_verbUriMutex);
+        if (g_protocolUris.size() >= MAX_GUARD_RECORDS) g_protocolUris.clear();
+        if (uri.empty()) {
+            g_protocolUris.erase(key);
+        } else {
+            g_protocolUris[key] = std::move(uri);
+        }
+    } catch (...) {
+        Wh_Log(L"[PROTOCOL] Could not record the URI");
+    }
+    return hr;
+}
+
+static HRESULT STDMETHODCALLTYPE ProtocolExecute_hook(void* pThis) {
+    if (g_unloading.load(std::memory_order_acquire) || !RedirectsEnabled()) {
+        return g_origProtocolExecute(pThis);
+    }
+    try {
+        if (RedirectProtocolLaunch(pThis)) return S_OK;
+    } catch (...) {
+        Wh_Log(L"[PROTOCOL] Redirect failed; using the original handler");
+    }
+    return g_origProtocolExecute(pThis);
+}
+
+static void InstallSettingsProtocolHook(DWORD coinit = COINIT_APARTMENTTHREADED) {
+    static std::mutex installMutex;
+    static bool attempted = false;
+    if (g_unloading.load(std::memory_order_acquire) ||
+        !g_modInitComplete.load(std::memory_order_acquire)) {
+        return;
+    }
+    try {
+        std::unique_lock<std::mutex> lk(installMutex);
+        if (attempted) return;
+
+        wchar_t text[64]{};
+        DWORD bytes = sizeof(text);
+        CLSID clsid{};
+        ScopedCoInitialize com(coinit);
+        // An MTA thread could get a proxy, whose vtable is shared by COM.
+        if (!com.initialized()) return;
+        if (RegGetValueW(HKEY_CLASSES_ROOT, L"ms-settings\\shell\\open\\command",
+                         L"DelegateExecute", RRF_RT_REG_SZ, nullptr, text,
+                         &bytes) != ERROR_SUCCESS ||
+            FAILED(CLSIDFromString(text, &clsid))) {
+            Wh_Log(L"[PROTOCOL] ms-settings has no DelegateExecute handler");
+            return;
+        }
+
+        ScopedComPtr<IUnknown> execute;
+        HRESULT hr = CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER,
+                                      IID_IExecuteCommand_STC,
+                                      reinterpret_cast<void**>(execute.put()));
+        if (FAILED(hr) || !execute) {
+            Wh_Log(L"[PROTOCOL] Handler %s unavailable: 0x%08X", text, hr);
+            return;
+        }
+        ScopedComPtr<IUnknown> selection;
+        hr = execute.get()->QueryInterface(
+            IID_IObjectWithSelection_STC, reinterpret_cast<void**>(selection.put()));
+        if (FAILED(hr) || !selection) {
+            Wh_Log(L"[PROTOCOL] No IObjectWithSelection: 0x%08X", hr);
+            return;
+        }
+
+        // IObjectWithSelection::SetSelection is slot 3, IExecuteCommand::Execute 9.
+        void* selectMethod = GetPinnedMethod(selection.get(), 3);
+        void* execMethod = GetPinnedMethod(execute.get(), 9);
+        if (!selectMethod || !execMethod) {
+            if (coinit == COINIT_APARTMENTTHREADED) {
+                lk.unlock();
+                RunInstallerInMta(InstallSettingsProtocolHook);
+            } else {
+                Wh_Log(L"[PROTOCOL] No hookable handler methods");
+            }
+            return;
+        }
+
+        attempted = true;
+        if (!WindhawkUtils::SetFunctionHook(
+                reinterpret_cast<ProtocolSetSelection_t>(selectMethod),
+                ProtocolSetSelection_hook, &g_origProtocolSetSelection) ||
+            // Already hooked for the context menu: CmdExecute_hook handles it.
+            (execMethod != g_hookedCmdExecute &&
+             !WindhawkUtils::SetFunctionHook(
+                 reinterpret_cast<CmdExecute_t>(execMethod), ProtocolExecute_hook,
+                 &g_origProtocolExecute))) {
+            Wh_Log(L"[PROTOCOL] Hook registration failed");
+            return;
+        }
+        if (ApplyLateHookIfNeeded()) {
+            Wh_Log(L"[PROTOCOL] Installed for handler %s", text);
+        }
+    } catch (...) {
+        Wh_Log(L"[PROTOCOL] Installation skipped after an exception");
     }
 }
 
@@ -1806,7 +2086,8 @@ bool COpenControlPanel__MapLegacyName_hook(
     UINT     uLen,
     bool    *nameChanged)
 {
-    if (g_unloading.load(std::memory_order_acquire) || !LegacyNameMappingFixEnabled()) {
+    if (g_unloading.load(std::memory_order_acquire) || !LegacyNameMappingFixEnabled() ||
+        !g_isShellProcess.load(std::memory_order_acquire)) {
         return CallOriginalMapLegacyName(pThis, pszLegacyName, pszNewName, uLen, nameChanged);
     }
 
@@ -1913,6 +2194,7 @@ BOOL WINAPI ShellExecuteExW_hook(SHELLEXECUTEINFOW* pei) {
 
     if (!uri.empty()) {
         auto result = ResolveUri(uri, pei->hwnd);
+        Wh_Log(L"[DIAG] ShellExecuteExW uri=%s intercept=%d target=%s", uri.c_str(), result.intercept, result.target.c_str());
         if (result.intercept) {
             if (!result.target.empty()) LaunchTarget(result.target);
             if (pei->fMask & SEE_MASK_NOCLOSEPROCESS) pei->hProcess = nullptr;
@@ -1945,6 +2227,7 @@ HINSTANCE WINAPI ShellExecuteW_hook(HWND hwnd, LPCWSTR op, LPCWSTR file, LPCWSTR
 
     if (!uri.empty()) {
         auto result = ResolveUri(uri, hwnd);
+        Wh_Log(L"[DIAG] ShellExecuteW uri=%s intercept=%d target=%s", uri.c_str(), result.intercept, result.target.c_str());
         if (result.intercept) {
             if (!result.target.empty()) LaunchTarget(result.target);
             return (HINSTANCE)33;
@@ -2114,6 +2397,27 @@ static void InstallImmersiveMenuHooks() {
     }
 }
 
+// ===========================================================================
+// desk.cpl: stop shell32 from remapping it to the Settings app
+// ===========================================================================
+using CplCheckLegacyMappings_t = int(__cdecl*)(void* cplExecInfo, int* mappedType);
+static CplCheckLegacyMappings_t g_origCplCheckLegacyMappings = nullptr;
+
+static int __cdecl CplCheckLegacyMappings_SkipDeskCpl(void* cplExecInfo,
+                                                      int* mappedType) {
+    if (!g_unloading.load(std::memory_order_acquire) && RedirectsEnabled() &&
+        RedirectDisplayPagesEnabled() && cplExecInfo && mappedType) {
+        // CPLEXECINFO stores the .cpl path at offset 4.
+        LPCWSTR fullPath = reinterpret_cast<LPCWSTR>(
+            static_cast<const BYTE*>(cplExecInfo) + 4);
+        if (lstrcmpiW(PathFindFileNameW(fullPath), L"desk.cpl") == 0) {
+            *mappedType = 0;
+            return 0;
+        }
+    }
+    return g_origCplCheckLegacyMappings(cplExecInfo, mappedType);
+}
+
 // Combines all shell32.dll hooks into a single stable HookSymbols call per the
 // Windhawk API best practice. The hook list is intentionally not conditional
 // on settings or OS version, to keep Windhawk symbol caching valid.
@@ -2153,6 +2457,15 @@ static void InstallShell32Hooks() {
             (void*)COpenControlPanel__MapLegacyName_hook,
             true
         },
+        {
+            {
+                L"int __cdecl CPL_CheckLegacyMappings"
+                L"(struct CPLEXECINFO *,enum _MAPPEDCPLTYPE *)"
+            },
+            (void**)&g_origCplCheckLegacyMappings,
+            (void*)CplCheckLegacyMappings_SkipDeskCpl,
+            true
+        },
     };
 
     if (WindhawkUtils::HookSymbols(
@@ -2160,6 +2473,9 @@ static void InstallShell32Hooks() {
             shell32_dll_hooks,
             ARRAYSIZE(shell32_dll_hooks)))
     {
+        if (!g_origCplCheckLegacyMappings) {
+            Wh_Log(L"[DESK-CPL] CPL_CheckLegacyMappings was not found");
+        }
         if (ApplyLateHookIfNeeded()) {
             g_shell32HooksInstalled.store(true, std::memory_order_release);
             Wh_Log(L"[SHELL32-HOOKS] Installed shell32 hook set");
@@ -2235,15 +2551,54 @@ if (RedirectSystemTrayEnabled()) {
     InstallImmersiveMenuHooks();
 }    if (g_unloading.load(std::memory_order_acquire)) return;
     InstallShell32Hooks();
+    InstallContextMenuHook();
+    InstallSettingsProtocolHook();
 
-if (!g_unloading.load(std::memory_order_acquire) && g_isWin11 && ComActivationRedirectEnabled()) {
-    InstallAAMHook();
 }
+
+// Reads the Control Panel binaries once so that Windows keeps them in its file
+// cache and the first applet does not have to wait for the disk. Runs on the
+// watchdog thread at background priority and stops as soon as the mod unloads.
+static void WarmControlPanelFileCache() {
+    static const wchar_t* const kFiles[] = {
+        L"control.exe",    L"themecpl.dll", L"themeui.dll",
+        L"display.dll",    L"sysdm.cpl",    L"mmsys.cpl",
+        L"netcenter.dll",  L"systemcpl.dll",
+    };
+    wchar_t systemDir[MAX_PATH]{};
+    UINT length = GetSystemDirectoryW(systemDir, ARRAYSIZE(systemDir));
+    if (!length || length >= ARRAYSIZE(systemDir)) return;
+
+    const bool background =
+        SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    try {
+        std::vector<BYTE> buffer(64 * 1024);
+        for (const wchar_t* name : kFiles) {
+            if (g_unloading.load(std::memory_order_acquire)) break;
+            std::wstring path = std::wstring(systemDir) + L"\\" + name;
+            ScopedHandle file(CreateFileW(
+                path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+            if (!file) continue;
+            DWORD read = 0;
+            while (!g_unloading.load(std::memory_order_acquire) &&
+                   ReadFile(file.get(), buffer.data(),
+                            static_cast<DWORD>(buffer.size()), &read, nullptr) &&
+                   read) {
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"[CACHE] Preload skipped");
+    }
+    if (background) {
+        SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+    }
 }
 
 static DWORD WINAPI TraySubclassWatchdogThread(LPVOID) {
     try {
         PerformBackgroundInit();
+        WarmControlPanelFileCache();
 
         const int   FAST_PHASE_CHECKS   = 60;
         const DWORD FAST_INTERVAL_MS    = 500;
@@ -2262,6 +2617,10 @@ static DWORD WINAPI TraySubclassWatchdogThread(LPVOID) {
             }
 
             tick++;
+
+            if (g_reinstallRequested.exchange(false)) {
+                PerformBackgroundInit(true);
+            }
 
             if (HasTrayBeenRecreated()) {
                 ReinitializeTrayRedirect();
@@ -2328,6 +2687,45 @@ HWND WINAPI CreateWindowExW_Hook(
     }
     return hwnd;
 }
+// rundll32.exe hosts many unrelated tasks, so shell32.dll is not forced into it.
+// The shell32 hooks are installed once something else loads it.
+using LoadLibraryExW_t = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
+static LoadLibraryExW_t LoadLibraryExW_orig = nullptr;
+static std::atomic_bool g_lazyShell32Requested{false};
+
+static void InstallShell32HooksIfLoaded() {
+    // exchange() also stops recursion if HookSymbols loads a library itself.
+    if (GetModuleHandleW(L"shell32.dll") &&
+        !g_lazyShell32Requested.exchange(true)) {
+        InstallShell32Hooks();
+    }
+}
+
+static HMODULE WINAPI LoadLibraryExW_hook(LPCWSTR fileName, HANDLE file,
+                                          DWORD flags) {
+    HMODULE module = LoadLibraryExW_orig(fileName, file, flags);
+    if (module && !g_unloading.load(std::memory_order_acquire) &&
+        !g_lazyShell32Requested.load(std::memory_order_acquire)) {
+        DWORD error = GetLastError();
+        InstallShell32HooksIfLoaded();
+        SetLastError(error);
+    }
+    return module;
+}
+
+static bool IsProcessExecutable(PCWSTR name) noexcept {
+    wchar_t path[MAX_PATH]{};
+    DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    return length && length < ARRAYSIZE(path) &&
+           lstrcmpiW(PathFindFileNameW(path), name) == 0;
+}
+
+// The other redirects only run in Explorer; the helper processes get the
+// desk.cpl hook alone.
+static bool IsExplorerExecutable() noexcept {
+    return IsProcessExecutable(L"explorer.exe");
+}
+
 BOOL Wh_ModInit() {
     try {
         g_unloading.store(false, std::memory_order_release);
@@ -2336,6 +2734,38 @@ BOOL Wh_ModInit() {
         g_createProcessHookRegistered.store(false, std::memory_order_release);
         DetectWindowsVersion();
         LoadSettings();
+        g_isShellProcess.store(IsExplorerExecutable() && IsShellProcess(),
+                               std::memory_order_release);
+        Wh_Log(L"[DIAG] explorer=%d noRedirectFlag=%d enabled=%d",
+               IsExplorerExecutable(), IsChildProcess(), RedirectsEnabled());
+        // The shell process installs the shell32 hooks further down, through
+        // PerformBackgroundInit(). Every other process does it here.
+        if (!IsExplorerExecutable()) {
+            if (IsProcessExecutable(L"rundll32.exe") &&
+                !GetModuleHandleW(L"shell32.dll")) {
+                HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
+                auto loadLibraryExW = kernelBase
+                    ? reinterpret_cast<LoadLibraryExW_t>(
+                          GetProcAddress(kernelBase, "LoadLibraryExW"))
+                    : nullptr;
+                if (!loadLibraryExW ||
+                    !WindhawkUtils::SetFunctionHook(loadLibraryExW,
+                                                    LoadLibraryExW_hook,
+                                                    &LoadLibraryExW_orig)) {
+                    Wh_Log(L"[DESK-CPL] LoadLibraryExW could not be hooked");
+                }
+            } else {
+                // control.exe: make sure shell32.dll is there to be hooked.
+                if (!LoadLibraryExW(L"shell32.dll", nullptr,
+                                    LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+                    Wh_Log(L"[DESK-CPL] shell32.dll is unavailable");
+                }
+                InstallShell32Hooks();
+            }
+            // Anything installed from now on is a late registration.
+            g_modInitComplete.store(true, std::memory_order_release);
+            return TRUE;
+        }
         BuildChildEnvironment();
         if (!InitMappings()) {
             Wh_Log(L"[STABILITY] Initial URI map construction failed");
@@ -2395,7 +2825,9 @@ BOOL Wh_ModInit() {
             Wh_Log(L"[STABILITY] kernel32.dll unavailable; process interception skipped");
         }
 
-        if (IsShellProcess()) {
+        if (!g_isShellProcess.load(std::memory_order_acquire)) {
+            InstallShell32Hooks();
+        } else {
             if (!WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                                  &CreateWindowExW_Original)) {
                 Wh_Log(L"[STABILITY] CreateWindowExW hook could not be installed");
@@ -2449,6 +2881,14 @@ BOOL Wh_ModInit() {
     if (g_stopEvent) SetEvent(g_stopEvent);
     return TRUE;
 }
+void Wh_ModAfterInit() {
+    // Covers shell32.dll being loaded before the LoadLibraryExW hook became
+    // active.
+    if (LoadLibraryExW_orig) {
+        InstallShell32HooksIfLoaded();
+    }
+}
+
 static void StopTraySubclassWatchdog() {
     // The worker can resolve symbols and queue optional hooks. It must be gone
     // before Wh_ModBeforeUninit returns, because Windhawk may remove hooks as
@@ -2532,13 +2972,17 @@ void Wh_ModSettingsChanged() {
         LoadSettings();
         InitMappings();
 
-        if (IsShellProcess()) {
+        if (g_isShellProcess.load(std::memory_order_acquire)) {
             if (RedirectSystemTrayEnabled()) {
                 SetupTraySubclass();
             } else {
                 RemoveTraySubclass();
             }
-            PerformBackgroundInit(true);
+            if (g_traySubclassWatchdogThread) {
+                g_reinstallRequested.store(true, std::memory_order_release);
+            } else {
+                PerformBackgroundInit(true);
+            }
         }
     } catch (const std::exception&) {
         Wh_Log(L"[STABILITY] Wh_ModSettingsChanged caught std::exception; previous state is retained where possible");

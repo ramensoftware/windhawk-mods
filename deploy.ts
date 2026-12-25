@@ -16,14 +16,11 @@ const allowedAuthorNamePairs = [
     ['Isabella Lulamoon (kawapure)', 'kawapure'],
 ];
 
-// Github accounts of the same author, e.g. after a rename, where old mod
-// versions still refer to the old account. The first item of each pair is the
-// current account.
-const allowedAuthorGithubPairs = [
-    ['https://github.com/meteoni', 'https://github.com/meteony'],
-    ['https://github.com/getrektbynoob15', 'https://github.com/getrektbynoob20'],
-    ['https://github.com/sharexza', 'https://github.com/raviadityasetiawan-oss'],
-    ['https://github.com/its-lemon', 'https://github.com/lemon-web-stack'],
+// Renamed github accounts, where old mod versions still refer to the old
+// account. Only needed for renames that can't be detected by the account id,
+// e.g. if no id is on record for the old account. The first item of each pair
+// is the current account.
+const allowedAuthorGithubPairs: string[][] = [
 ];
 
 type ModAuthorData = {
@@ -32,6 +29,9 @@ type ModAuthorData = {
     // reused. Null if the account at the login isn't the author's. Kept from the
     // last deploy once recorded.
     githubId?: number | null;
+    // The author key of the account's newer login, if the account was renamed.
+    // Kept from the last deploy once recorded.
+    renamedTo?: string;
     author: string;
     homepages: string[],
     twitter?: string;
@@ -48,7 +48,8 @@ type FileChange = {
 };
 
 // A row of the update server's reviews/get_all.php: approved reviews only,
-// in ascending id. A reply is a review whose parentId names another.
+// in ascending id. A reply is a review whose parentId names another. Reviews
+// marked as issues are left out, and .github/review_issues.cjs posts them.
 type PublicReview = {
     id: number;
     modId: string;
@@ -179,15 +180,14 @@ function gitExec(args: string[]) {
     return result.stdout;
 }
 
-function batchReadBlobs(refs: string[]): Map<string, string> {
-    if (refs.length === 0) {
-        return new Map();
-    }
-
+function batchReadBlobsChunk(refs: string[], map: Map<string, string>) {
     const result = child_process.spawnSync('git', ['cat-file', '--batch'], {
         input: refs.join('\n') + '\n',
         maxBuffer: 512 * 1024 * 1024,
     });
+    if (result.error) {
+        throw new Error('git cat-file --batch failed: ' + result.error.message);
+    }
 
     if (result.status !== 0) {
         throw new Error('git cat-file --batch failed with status ' + result.status +
@@ -195,7 +195,6 @@ function batchReadBlobs(refs: string[]): Map<string, string> {
     }
 
     const output = result.stdout;
-    const map = new Map<string, string>();
     let offset = 0;
 
     for (let i = 0; i < refs.length; i++) {
@@ -214,6 +213,15 @@ function batchReadBlobs(refs: string[]): Map<string, string> {
         const content = output.subarray(contentStart, contentStart + size).toString('utf8');
         map.set(refs[i], content);
         offset = contentStart + size + 1;
+    }
+}
+
+function batchReadBlobs(refs: string[]): Map<string, string> {
+    // Read in chunks, since the output for all refs can exceed maxBuffer.
+    const chunkSize = 200;
+    const map = new Map<string, string>();
+    for (let i = 0; i < refs.length; i += chunkSize) {
+        batchReadBlobsChunk(refs.slice(i, i + chunkSize), map);
     }
 
     return map;
@@ -596,6 +604,9 @@ async function fetchGithubUser(login: string): Promise<{ id: number; createdAt: 
 // so that a deleted account whose login was registered again by someone else
 // keeps the id of its original owner. A login with no account, or with an
 // account created after the first submission under it, is recorded as null.
+// A login of an account whose id is on record for another login is a rename,
+// and the other login, which no longer belongs to the author, is recorded as
+// renamed with a null id.
 async function assignGithubIds(
     modAuthorData: Record<string, ModAuthorData>,
     authorFirstSubmission: Map<string, number>
@@ -610,18 +621,35 @@ async function assignGithubIds(
         ? JSON.parse(fs.readFileSync(lastModAuthorDataPath, 'utf8'))
         : {};
 
-    // The login of a renamed account no longer belongs to the author.
-    const renamedGithubs = new Set(allowedAuthorGithubPairs.flatMap(pair => pair.slice(1)));
+    for (const [authorKey, data] of Object.entries(modAuthorData)) {
+        const lastData = lastModAuthorData[authorKey];
+        if (lastData?.githubId !== undefined) {
+            data.githubId = lastData.githubId;
+        }
+        if (lastData?.renamedTo !== undefined) {
+            data.renamedTo = lastData.renamedTo;
+        }
+    }
+
+    for (const [currentKey, ...renamedKeys] of allowedAuthorGithubPairs) {
+        for (const renamedKey of renamedKeys) {
+            const data = modAuthorData[renamedKey];
+            if (data) {
+                data.githubId = null;
+                data.renamedTo = currentKey;
+            }
+        }
+    }
+
+    const authorKeyByGithubId = new Map<number, string>();
+    for (const [authorKey, data] of Object.entries(modAuthorData)) {
+        if (data.githubId !== undefined && data.githubId !== null) {
+            authorKeyByGithubId.set(data.githubId, authorKey);
+        }
+    }
 
     for (const [authorKey, data] of Object.entries(modAuthorData)) {
-        if (renamedGithubs.has(authorKey)) {
-            data.githubId = null;
-            continue;
-        }
-
-        const lastGithubId = lastModAuthorData[authorKey]?.githubId;
-        if (lastGithubId !== undefined) {
-            data.githubId = lastGithubId;
+        if (data.githubId !== undefined) {
             continue;
         }
 
@@ -651,9 +679,30 @@ async function assignGithubIds(
             continue;
         }
 
+        const renamedKey = authorKeyByGithubId.get(user.id);
+        if (renamedKey !== undefined) {
+            console.log(`Github account ${modAuthorData[renamedKey].github} (id ${user.id}) was renamed to ${data.github}`);
+            modAuthorData[renamedKey].githubId = null;
+            modAuthorData[renamedKey].renamedTo = authorKey;
+        }
+
         console.log(`Recording github id ${user.id} for ${data.github}`);
         data.githubId = user.id;
     }
+}
+
+// The author key of the latest login of the account, following its renames.
+function latestAuthorKey(modAuthorData: Record<string, ModAuthorData>, authorKey: string) {
+    const visited = new Set<string>();
+    while (!visited.has(authorKey)) {
+        visited.add(authorKey);
+        const renamedTo = modAuthorData[authorKey]?.renamedTo;
+        if (renamedTo === undefined) {
+            break;
+        }
+        authorKey = renamedTo;
+    }
+    return authorKey;
 }
 
 function validateModAuthorData(modAuthorData: Record<string, ModAuthorData>) {
@@ -673,23 +722,16 @@ function validateModAuthorData(modAuthorData: Record<string, ModAuthorData>) {
         if (data.githubId !== undefined && data.githubId !== null) {
             const seenGithubIdKey = seenGithubId.get(data.githubId);
             if (seenGithubIdKey !== undefined) {
-                throw new Error(
-                    `Duplicate github id ${data.githubId} found for authors '${authorKey}' and '${seenGithubIdKey}',` +
-                    ` a renamed account must be added to allowedAuthorGithubPairs`);
+                throw new Error(`Duplicate github id ${data.githubId} found for authors '${authorKey}' and '${seenGithubIdKey}'`);
             }
             seenGithubId.set(data.githubId, authorKey);
         }
 
         const authorLower = data.author.toLowerCase();
         const seenAuthorKey = seenAuthor.get(authorLower);
-        if (seenAuthorKey !== undefined && seenAuthorKey !== authorKey) {
-            const allowed = allowedAuthorGithubPairs.some(pair =>
-                pair.includes(authorKey) && pair.includes(seenAuthorKey)
-            );
-
-            if (!allowed) {
-                throw new Error(`Duplicate author name '${data.author}' found for authors '${authorKey}' and '${seenAuthorKey}'`);
-            }
+        if (seenAuthorKey !== undefined && seenAuthorKey !== authorKey &&
+            latestAuthorKey(modAuthorData, authorKey) !== latestAuthorKey(modAuthorData, seenAuthorKey)) {
+            throw new Error(`Duplicate author name '${data.author}' found for authors '${authorKey}' and '${seenAuthorKey}'`);
         }
         seenAuthor.set(authorLower, authorKey);
 
@@ -954,9 +996,15 @@ async function generateModCatalogs(cache: GitCache) {
 
     // The external catalog is written even when it lists nothing, since the
     // app reads a missing document as a failure.
-    const externalListings = await getExternalModListings(new Set(Object.keys(englishCatalog)));
+    const { listings: externalListings, notices: externalNotices } =
+        await getExternalModListings(new Set(Object.keys(englishCatalog)));
     const englishExternalCatalog = buildExternalCatalog(externalListings, 'en-US', enrichment, modSourceUtils);
     fs.writeFileSync('catalog_external.json', JSONcompactNumberArrays(JSONstringifyOrder(englishExternalCatalog, 2)));
+
+    // Posted by the deploy workflow once the catalog is deployed.
+    if (externalNotices.length > 0 && process.env.GITHUB_OUTPUT) {
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, `external-catalog-notices=${JSON.stringify(externalNotices)}\n`);
+    }
 
     const catalogsDir = 'catalogs';
     if (!fs.existsSync(catalogsDir)) {
