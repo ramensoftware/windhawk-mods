@@ -1638,38 +1638,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4814697c153a5cbcad1e45e33e6598a2924555e2/mods/everything-explorer-search.wh.cpp"
       }
     },
-    "explorer-browser-tabs": {
-      "details": {
-        "defaultSorting": 40,
-        "published": 1798110545911,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798110545911,
-        "users": 4
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Niccc2007",
-        "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -lshell32 -lgdi32 -ldwmapi -lcomctl32",
-        "description": "Drag File Explorer's tabs as in a web browser: they slide aside, pull out into a window, and drop into any other window",
-        "github": "https://github.com/uukjtisa",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "GPL-3.0-only",
-        "name": "Browser-Like Explorer Tabs",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9192",
-      "source": {
-        "sha256": "46f1200b76e44ee7f6609b821e787e4eee64bd4a676e936b7e0cdae4c04397cf",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b7f92bf24ff435478a7bd9983a3c2e489dae270d/mods/explorer-browser-tabs.wh.cpp"
-      }
-    },
     "explorer-dim-chrome": {
       "details": {
         "defaultSorting": 18,
@@ -3111,6 +3079,41 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cd1e112ba7a15648d502674e86d460a2fe6fbe3b/mods/power-plans-tray.wh.cpp"
       }
     },
+    "prism-dock": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798197049678,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798197049678,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Hw54188",
+        "compilerOptions": "-lcomctl32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshcore -lshlwapi -lwindowsapp -luser32 -ladvapi32",
+        "description": "Prism glass for the Windows 11 taskbar, Start menu and Quick Settings in one Windhawk mod",
+        "github": "https://github.com/Hw54188",
+        "homepage": "https://github.com/Hw54188/PrismDock",
+        "include": [
+          "explorer.exe",
+          "ShellHost.exe",
+          "StartMenuExperienceHost.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Prism Dock",
+        "version": "0.6.16"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9248",
+      "source": {
+        "sha256": "bb4937c24f22d95787c12a5ed4340ad34effea458c83dcdf412d3c6461d4a2a8",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b34f2a042734c9d2c597728df13326344e342f41/mods/prism-dock.wh.cpp"
+      }
+    },
     "psychons-hyprland-windows": {
       "details": {
         "defaultSorting": 0,
@@ -3409,35 +3412,6 @@
       "source": {
         "sha256": "1b7dedf319c02e4120180227514921edccfaecea2f931336660a375ac85c7054",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/aae542c745f7faa518546d7a3587bc23331c3cee/mods/shine-on-me-window-glow.wh.cpp"
-      }
-    },
-    "smart-per-window-keyboard-layout": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1798000475124,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1798000475124,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Igor",
-        "compilerOptions": "-luser32 -ladvapi32 -lshell32",
-        "description": "Remember keyboard layouts per window and set application defaults",
-        "github": "https://github.com/laneravennoir",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Smart Per-Window Keyboard Layout",
-        "version": "2.2"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9084",
-      "source": {
-        "sha256": "8e04f829518b0820acfa1b364ad435fd4bd8e469446ea6c41923f78547351d74",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8982ad64c83d2e665f8b08e9d63c3534e87b7140/mods/smart-per-window-keyboard-layout.wh.cpp"
       }
     },
     "snipping-tool-clipboard-fix": {
@@ -4186,40 +4160,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a9d4224d78aa87614ea85fa9230408efd52bc7ba/mods/taskbar-system-monitor.wh.cpp"
       }
     },
-    "taskbar-tray-side": {
-      "details": {
-        "defaultSorting": 20,
-        "published": 1796917297700,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1797066482122,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "sev",
-        "compilerOptions": "-lcomctl32 -ldwmapi -lole32 -loleaut32 -lruntimeobject -lversion",
-        "description": "Move the whole Windows 11 notification area to the left, with optional mirroring, while keeping centered taskbar apps in place.",
-        "github": "https://github.com/espensev",
-        "include": [
-          "explorer.exe",
-          "ShellExperienceHost.exe",
-          "ShellHost.exe"
-        ],
-        "license": "MIT",
-        "name": "Taskbar Tray Side",
-        "version": "1.3.4"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8257",
-      "source": {
-        "sha256": "077f5c11b302278929631232954487c8ca094199cb16642678ea87bd9aafd97a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e6ab27a51b29a3986f880330de17bb356d8f1a7a/mods/taskbar-tray-side.wh.cpp"
-      }
-    },
     "taskbar-weather-open-meteo": {
       "details": {
         "defaultSorting": 20,
@@ -4335,38 +4275,6 @@
       "source": {
         "sha256": "33f2b03190e0f1145035b832cd1ff8aaf35cff51f0bab014b1f2876a3e3f1a69",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/49a77c53732f52a700312354ca9b16ffd7755be7/mods/taskmgr-hide-network-adapters.wh.cpp"
-      }
-    },
-    "terminal-browser-tabs": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1798110545911,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1798110545911,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Niccc2007",
-        "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -lgdi32 -ldwmapi",
-        "description": "Drag Windows Terminal's tabs as in a web browser: they slide aside, pull out into a window, and drop into any other window, with what runs in them kept running",
-        "github": "https://github.com/uukjtisa",
-        "include": [
-          "WindowsTerminal.exe"
-        ],
-        "license": "GPL-3.0-only",
-        "name": "Browser-Like Terminal Tabs",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9193",
-      "source": {
-        "sha256": "e6b390d1fcb156a043d934aa09c1ce6d44207647d48fef44516257df904a2782",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/760cbc81f98606f705c2d26f04359826d48016f5/mods/terminal-browser-tabs.wh.cpp"
       }
     },
     "tgisland-dynamic-island": {

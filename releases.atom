@@ -2,12 +2,162 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-25T10:01:59.000Z</updated>
+    <updated>2026-12-25T11:03:55.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Browser-Like Terminal Tabs 1.0]]></title>
+        <id>https://windhawk.net/mods/terminal-browser-tabs#f0ff89ab40da5289fe0166d6d01b22d54ec18d8c</id>
+        <link href="https://windhawk.net/mods/terminal-browser-tabs"/>
+        <updated>2026-12-25T11:03:55.000Z</updated>
+        <content type="html"><![CDATA[<h1>Browser-Like Terminal Tabs</h1>
+<p>Windows Terminal drags its tabs with the drag and drop made for files: you move a
+label, and nothing happens until you let go. This makes them behave as tabs do in
+a web browser.</p>
+<p><img src="https://raw.githubusercontent.com/uukjtisa/filet-explorer/master/docs/media/terminal-tabs.gif" alt="A tab is moved along the strip, pulled out into a window, and dropped back in"></p>
+<ul>
+<li><strong>Slide</strong> a tab along the strip. It stays under the mouse and the others move aside.</li>
+<li><strong>Pull it out</strong> and it becomes a window, under the mouse from the start.</li>
+<li><strong>Drop it into another window.</strong> Its tabs make room where yours will land.</li>
+<li><strong>What runs in the tab keeps running.</strong> The move is done by Terminal's own code.</li>
+<li>A window with <strong>one tab</strong> moves along with that tab, and can be dropped into another.</li>
+<li><strong>Esc</strong> puts a pulled-out tab back.</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li>Made and tested on Windows Terminal 1.25 and Windows 11 26H2 (build 26300).</li>
+<li>It uses parts of Terminal that can change with an update. If one of them is
+missing, the mod does nothing and the tabs drag as they always did.</li>
+<li><strong>Turn it on or off while Terminal is closed</strong> if something important runs in it.
+All Terminal windows are one program, so a crash would close every tab.</li>
+<li>Made for tabs in the title bar, which is how Terminal comes.</li>
+<li>A window that was open before the mod was turned on may need to be reopened.</li>
+<li>While a tab is being carried you see a still picture of it.</li>
+<li>Dragging a single tab doesn't snap its window to the side of the screen. The empty
+part of the title bar still does.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Niccc2007</name>
+            <uri>https://github.com/uukjtisa</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Browser-Like Explorer Tabs 1.0]]></title>
+        <id>https://windhawk.net/mods/explorer-browser-tabs#9ab517c764b0a61423a736a51355d584c0a4c7e5</id>
+        <link href="https://windhawk.net/mods/explorer-browser-tabs"/>
+        <updated>2026-12-25T11:03:50.000Z</updated>
+        <content type="html"><![CDATA[<h1>Browser-Like Explorer Tabs</h1>
+<p>File Explorer drags its tabs with the drag and drop made for files: you move a
+picture, and nothing happens until you let go. This makes them behave as tabs do
+in a web browser.</p>
+<p><img src="https://raw.githubusercontent.com/uukjtisa/filet-explorer/master/docs/media/explorer-tabs.gif" alt="A tab is moved along the strip, pulled out into a window, and dropped back in"></p>
+<ul>
+<li><strong>Slide</strong> a tab along the strip. It stays under the mouse and the others move aside.</li>
+<li><strong>Pull it out</strong> and it becomes a window, under the mouse from the start.</li>
+<li><strong>Drop it into another window.</strong> Its tabs make room where yours will land, and the
+window already shows your folder while you hold it.</li>
+<li>A window with <strong>one tab</strong> moves along with that tab, and can be dropped into another.</li>
+<li><strong>Esc</strong> puts a pulled-out tab back.</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li>For Windows 11 with File Explorer tabs. Made and tested on 26H2 (build 26300).</li>
+<li>A tab that moves to another window opens its folder there again, so its Back
+history starts over.</li>
+<li>Windows that were open before the mod was turned on may need to be reopened.</li>
+<li>Dragging a single tab doesn't snap its window to the side of the screen. The empty
+part of the title bar still does.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Niccc2007</name>
+            <uri>https://github.com/uukjtisa</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Smart Per-Window Keyboard Layout 2.2]]></title>
+        <id>https://windhawk.net/mods/smart-per-window-keyboard-layout#3c1abf727407c6221939004ec896c11f9ededf6f</id>
+        <link href="https://windhawk.net/mods/smart-per-window-keyboard-layout"/>
+        <updated>2026-12-25T11:03:45.000Z</updated>
+        <content type="html"><![CDATA[<h1>Smart Per-Window Keyboard Layout</h1>
+<p>The mod runs in a dedicated Windhawk process. The first time a window is seen, the mod looks up its executable name.
+After that it remembers changes separately for each window until it closes
+or the mod stops. New defaults apply to newly tracked windows.</p>
+<p>For a new window with a default, the first request waits for
+350 ms of stable focus. If focus does not settle within two seconds,
+the mod skips the default and learns the current layout.</p>
+<ul>
+<li>Choose an already active layout in the target app and press <strong>Ctrl+Alt+F10</strong>
+to save it as the default for that executable. <strong>Ctrl+Alt+F11</strong> removes
+the shortcut assignment and reveals any matching Settings rule.</li>
+<li>In Settings, use a file name such as <code>blender.exe</code>. Windhawk 2.0 offers a
+dropdown. On 1.7.3 the field accepts the exact key shown in brackets in
+the F10 debug log, including the slash. The first matching rule wins.
+Keep process names contiguous. A saved shortcut takes priority, even
+if its layout is unavailable.</li>
+<li>Disable <strong>Remember other windows</strong> to skip new windows without a usable
+default. Disable shortcuts if they interfere with another app.</li>
+<li>For independent window layouts, enable <strong>Let me use a different input method
+for each app window</strong> in Windows Advanced keyboard settings. Alternatively,
+opt in to per-thread input for this session in the mod settings. This affects
+all apps. The mod restores the previous mode on normal unload if it changed it.
+Global input mode can cause a switch to affect other windows.</li>
+</ul>
+<p>Only loaded layouts are requested. The mod never installs, loads, removes
+or edits keyboard layouts. Custom layout names are best effort. Reassign
+a default if its identifier changes after sign-in. Elevated apps, IMEs and
+apps that reject language requests may not switch.</p>
+]]></content>
+        <author>
+            <name>Igor</name>
+            <uri>https://github.com/laneravennoir</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Tray Side 1.3.4]]></title>
+        <id>https://windhawk.net/mods/taskbar-tray-side#a9804224ea203c8be4b94df7999a739bc8ad6f85</id>
+        <link href="https://windhawk.net/mods/taskbar-tray-side"/>
+        <updated>2026-12-25T11:03:40.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Tray Side</h1>
+<p>Move the entire notification area to the left end of a horizontal Windows 11
+taskbar. The hidden-icons arrow, app tray icons, system controls, clock and
+Show desktop move together. Centered apps stay in the middle.</p>
+<p><img src="https://raw.githubusercontent.com/espensev/windhawk-mods/a23b96de1e5bfd1292617792af43d737c9647234/taskbar-tray-side-1.3.3.png" alt="The native right corner and the mirrored left corner of the taskbar"></p>
+<p><strong>Tray side</strong> selects Left or restores the Windows layout with Right. With
+<strong>Mirror tray internal order</strong> on, Show desktop and the clock sit at the outer
+left and the hidden-icons arrow sits toward the apps. Text and icons
+stay upright. Turn mirroring off to keep the usual item order on the left.</p>
+<p>On newer taskbars, the tray stays on the right if the app buttons occupy the
+left end. <strong>Move shell flyouts with the tray</strong> places Quick Settings and
+Notification Center beside the tray on displays where Windows exposes its
+native tray position. On other displays Windows chooses the flyout position.</p>
+<p>On supported left-to-right layouts, Notification Center (Win+N) slides in
+from the left when placed there and returns to that edge when dismissed.
+This works with either tray icon order and respects disabled animations.</p>
+<p>If you use Windows 11 Notification Center Styler, a fixed positive
+<code>Translation.X</code> on the page, its presenter, <code>RootGrid</code> or <code>RootContent</code>
+can shift the open panel to the left. Remove that style or turn off
+<strong>Move shell flyouts with the tray</strong> to keep the native animation.</p>
+<p><a href="https://windhawk.net/mods/taskbar-clock-to-left">Taskbar Clock to Left</a> moves
+the clock on its own. Use Taskbar Tray Side to move the whole notification
+area and its hidden-icons overflow. If you use
+<a href="https://windhawk.net/mods/shell-flyout-positions">Shell Flyout Positions</a>
+for Quick Settings or Notification Center, turn <strong>Move shell flyouts with
+the tray</strong> off here so that mod controls those panels.</p>
+<p>If you used a local copy of Taskbar Tray Side, disable it before enabling the
+catalog version. Both copies control the same notification area. If the tray
+is still offset after disabling an older local copy, restart Explorer.</p>
+<p>The mod has not been tested with right-to-left display languages.</p>
+]]></content>
+        <author>
+            <name>sev</name>
+            <uri>https://github.com/espensev</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[TimeTrack 1.0.0]]></title>
         <id>https://windhawk.net/mods/timetrack#5ef9b78329f5c93f0033687b1032fca9bde52312</id>
@@ -1234,323 +1384,6 @@ Document List.</p>
         <author>
             <name>DanRotaru</name>
             <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Stacks – App Folders 1.0.41]]></title>
-        <id>https://windhawk.net/mods/taskbar-folders-xaml#9d88611f7fc1160a54b8a80a5a0e042caa23e1d6</id>
-        <link href="https://windhawk.net/mods/taskbar-folders-xaml"/>
-        <updated>2026-12-20T19:03:52.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Stacks – App Folders</h1>
-<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/office-opens.gif" alt="Office opens above the Windows taskbar and shows Word, Excel, photocraft and PowerPoint"></p>
-<p>Click a folder on the main Windows 11 taskbar to see its apps. Click a tile to launch an app or switch to an open window, depending on your settings.</p>
-<p>On supported Windows 11 tablet layouts, the main taskbar stays expanded while a folder is open, including Add apps and search. Closing the folder restores normal taskbar behavior. This works automatically and leaves the Windows settings unchanged.</p>
-<h2>Native Windows background</h2>
-<p>Choose <strong>Folder design → Windows</strong> and set <strong>Windows background</strong> to <strong>Acrylic</strong> for live blur or <strong>Mica</strong> for a subtle wallpaper tint. Acrylic uses the shell theme. Its background opacity defaults to 80%. Lower this value to see more through the panel. The folder menu can override the design. Both materials follow the system setting for transparency on Windows 11 build 22621 and later. Windows can switch to a solid surface in high contrast, battery saver or a remote session.</p>
-<h2>Put the folder where you want it</h2>
-<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/placement-feedback.gif" alt="The Windhawk position menu and the taskbar preview changing together"></p>
-<p>This example illustrates the three positions with icons from the project and the recording. To apply a position to your own taskbar, open the mod’s <strong>Settings</strong>, choose <strong>Folder position on the taskbar</strong> and select <strong>Save settings</strong>.</p>
-<table>
-<thead>
-<tr>
-<th>Setting</th>
-<th>What happens on the main taskbar</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Normal taskbar order</strong></td>
-<td>Drag the folder onto the left half of an app button to place it before the app, or the right half to place it after. Release when the buttons make room.</td>
-</tr>
-<tr>
-<td><strong>Immediately left of Start</strong></td>
-<td>All your folders sit together immediately before Start.</td>
-</tr>
-<tr>
-<td><strong>Immediately right of Start</strong></td>
-<td>The same group sits immediately after Start.</td>
-</tr>
-</tbody>
-</table>
-<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/office-reorder.gif" alt="Dragging Office along the taskbar in normal taskbar order"></p>
-<h2>Create a folder and add apps</h2>
-<ol>
-<li>
-<p>Right-click <strong>empty space on the main taskbar</strong>. Select <strong>Create folder…</strong>. In <strong>Create a taskbar folder</strong>, enter a name such as <strong>Office</strong> and choose <strong>Save</strong>.</p>
-<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/create-command.png" alt="Create folder… in the taskbar context menu"></p>
-<p><em>The command added to the taskbar menu, reconstructed from the mod’s English menu entry.</em></p>
-</li>
-<li>
-<p>Open the folder and click <strong>+</strong>. Search for an installed app and select it. <strong>Choose from file</strong> also accepts one or more shortcuts or executables (<code>.lnk</code>, <code>.url</code>, <code>.appref-ms</code>, <code>.exe</code>).</p>
-</li>
-<li>
-<p>To add an app already on the taskbar, right-click <strong>that app’s button</strong> and choose <strong>Move to “Office”</strong>. The command uses your own folder name. Dragging an app button along the taskbar reorders it. Running apps keep their own taskbar buttons.</p>
-</li>
-</ol>
-<h2>Move shortcuts between the desktop and a folder</h2>
-<p><strong>From the desktop into a folder.</strong> Drag a shortcut from the desktop or File Explorer onto the taskbar folder. You can release on its icon or pause for the panel to open and release inside. The desktop shortcut stays in place. The folder stores a copy of the shortcut.</p>
-<p><strong>From a folder onto the desktop.</strong> Open the folder and drag an app tile to an empty spot on the desktop. Release when <strong>Place shortcut on desktop</strong> appears. After Windows creates the shortcut, the tile leaves the folder. The app stays installed.</p>
-<h2>Find the right command</h2>
-<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/folder-context.png" alt="The English commands in the context menu of an empty taskbar folder"></p>
-<p><em>Right-click menu for an empty folder, reconstructed from the mod’s English menu entries. When you add apps, their names appear below Open folder.</em></p>
-<table>
-<thead>
-<tr>
-<th>Where you click</th>
-<th>What you can do</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Right-click the folder’s taskbar icon</td>
-<td><strong>Open folder</strong>, launch a member by name, <strong>Add apps…</strong>, <strong>Rename folder…</strong> or <strong>Delete folder…</strong>. The XAML menu places members after the first five under <strong>More apps</strong>.</td>
-</tr>
-<tr>
-<td>Open the folder and click <strong>…</strong></td>
-<td><strong>Add apps…</strong>, <strong>Rename folder…</strong>, <strong>Appearance</strong>, <strong>Create folder…</strong>, <strong>Delete folder…</strong> or <strong>Search this folder</strong>. <strong>Undo move</strong> appears when the last change to the apps can be undone.</td>
-</tr>
-<tr>
-<td>Right-click a tile inside the folder</td>
-<td><strong>Remove from folder</strong> removes that entry. Use <strong>Ctrl+click</strong> to select or deselect tiles, or hold the first tile and click others. Right-click a selected tile to remove the group, or drag the selection together.</td>
-</tr>
-</tbody>
-</table>
-<p>The taskbar app menu omits its current folder from the move destinations. Drag an app to its new position. The other tiles slide out of the way and stay in order. Hold <strong>Shift</strong> to swap two apps instead. With the folder open, <strong>Ctrl+F</strong> searches inside it, <strong>F2</strong> renames it and <strong>Ctrl+Z</strong> undoes the last eligible change to its apps. With a tile focused, <strong>Space</strong> toggles its selection.</p>
-<h2>Choose a design and click behavior</h2>
-<table>
-<thead>
-<tr>
-<th>Windhawk setting</th>
-<th>Options</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Click on an already open app</strong></td>
-<td><strong>Launch the app as usual</strong> follows the shortcut. <strong>Switch to its foremost window</strong> looks for a matching open window when you click a tile or choose the app from the folder icon’s menu. If the matching windows are all minimized, it restores one. If it finds no match, it launches the app.</td>
-</tr>
-<tr>
-<td><strong>Folder design</strong></td>
-<td><strong>Windows</strong>, <strong>Prism</strong>, <strong>Nord</strong>, <strong>Mocha</strong>, <strong>Midnight OLED</strong> or <strong>Paper</strong>. Change one folder under <strong>… → Appearance</strong>. <strong>Use Windhawk setting</strong> makes it follow the global choice again.</td>
-</tr>
-<tr>
-<td><strong>Accent color</strong></td>
-<td>Leave it blank for the Windows selection color and the design’s detail colors, or enter a color such as <code>#76B5F5</code> to override both.</td>
-</tr>
-</tbody>
-</table>
-<p>The folder panel keeps its animated transitions. Use the back arrow, Esc, Alt+Left or your mouse back button to return from Add apps. Click the ellipsis again to dismiss its menu. Independent folders add no placeholder to the taskbar row.</p>
-<p>Each Windows account keeps its own folders and shortcut copies. Disabling the mod preserves their contents. For a launcher that follows a directory’s contents, see <a href="https://windhawk.net/mods/taskbar-mini-folders">Taskbar Mini Folders</a>. <a href="https://github.com/mamt104/windhawk-mods/tree/taskbar-folders-xaml-preview/guides/taskbar-folders">Installation guide</a></p>
-<p>When you delete a folder, Stacks asks Windows to remove its old pin only if the shortcut identifies that folder uniquely. If its icon remains, hold Shift, right-click it and choose <strong>Unpin from taskbar</strong>. Updating or disabling Stacks preserves your folders and leaves Windows pins in place.</p>
-<p>Developed together by mamt104 and ChatGPT (Codex). mamt104 designed the interactions, tested on Windows and reported the bugs that guided the fixes.</p>
-<h3>Italiano</h3>
-<p>Riunisci le app che usi insieme sotto una sola icona. Fai clic destro su uno spazio vuoto della barra e scegli <strong>Crea cartella…</strong>. Trascinaci i collegamenti dal desktop o da Esplora file. Per un’app già sulla barra, fai clic destro sulla sua icona e scegli <strong>Sposta in</strong> con il nome della cartella. Apri la cartella e fai clic su un’app per avviarla.</p>
-<p>Il menu dell’app sulla barra propone solo le altre cartelle come destinazioni. Trascina l’app nella posizione desiderata. Le altre scorrono mantenendo il loro ordine. Tieni premuto <strong>Maiusc</strong> per scambiare direttamente due app. <strong>Ctrl+Z</strong> annulla l’ultimo spostamento. Usa <strong>Ctrl+clic</strong> per selezionare o deselezionare le app e trascinale insieme. Puoi anche tenere premuta la prima e fare clic sulle altre. Trascina un’app sul desktop per crearvi un collegamento. Nelle impostazioni puoi scegliere lo stile e mettere le cartelle a sinistra o a destra di Start. Le app aperte mantengono il proprio pulsante sulla barra e hanno un puntino nella cartella.</p>
-<p>Sulla barra principale, una cartella può prendere il posto di una delle sue app o stare accanto a Start. Con «Ordine normale», trascina la cartella sulla metà sinistra o destra dell’icona di un’app per metterla prima o dopo. Ogni account Windows conserva le proprie cartelle e copie dei collegamenti.</p>
-<p>Dal menu <strong>…</strong> della cartella puoi scegliere <strong>Aspetto</strong>, cercare al suo interno o annullare l’ultimo spostamento disponibile. <strong>Ctrl+F</strong> avvia la ricerca e <strong>F2</strong> rinomina la cartella. Per togliere una singola app, fai clic destro sulla sua tessera e scegli <strong>Rimuovi dalla cartella</strong>.</p>
-<p>In Windhawk, <strong>Clic su un’app già aperta</strong> permette di scegliere tra il normale avvio e il ritorno alla finestra dell’app. L’opzione vale sia per le tessere sia per le app elencate facendo clic destro sulla cartella. Un collegamento trascinato dal desktop resta anche sul desktop. Trascinando una tessera fuori dalla cartella, Windows crea il collegamento e la mod rimuove la tessera dopo l’esportazione. <a href="https://github.com/mamt104/windhawk-mods/tree/taskbar-folders-xaml-preview/guides/taskbar-folders">Guida all’installazione e ai comandi in inglese</a></p>
-<p>Per lo sfondo nativo imposta <strong>Design delle cartelle → Windows</strong> e scegli <strong>Sfondo Windows → Acrilico</strong>. L’opacità dello sfondo acrilico parte dall’80%. Prova il 65% per vedere più colori dietro il pannello. Testo e icone mantengono la loro opacità. Mica riprende il colore del desktop. Con <strong>… → Aspetto → Windows</strong> puoi ripristinare lo stile della singola cartella. Servono Windows 11 22H2 o successivo e gli effetti di trasparenza attivi. In risparmio energetico, con un tema a contrasto o in una sessione remota il pannello può restare opaco.</p>
-<p>In modalità tablet, la barra principale resta espansa mentre usi una cartella, anche in <strong>Aggiungi app</strong> e nella ricerca. Alla chiusura torna a seguire Windows. La funzione è automatica sulle versioni compatibili e lascia invariate le impostazioni di sistema.</p>
-<p>Il pannello della cartella mantiene le transizioni animate. Per tornare da Aggiungi app usa la freccia in alto a sinistra, Esc, Alt+Sinistra o il tasto Indietro del mouse. Premi di nuovo i tre puntini per chiudere il menu. Le cartelle indipendenti non aggiungono segnaposti alla barra.</p>
-<p>Quando elimini una cartella, Stacks chiede a Windows di rimuovere il suo vecchio pin solo se il collegamento identifica quella cartella in modo univoco. Se resta l’icona, tieni premuto Maiusc, fai clic destro e scegli <strong>Rimuovi dalla barra delle applicazioni</strong>. Quando aggiorni o disattivi Stacks, le cartelle e i pin di Windows restano al loro posto.</p>
-<p>Progetto sviluppato insieme da mamt104 e ChatGPT (Codex). mamt104 ha progettato le interazioni, provato la mod su Windows e segnalato i bug che hanno guidato le correzioni.</p>
-<h3>Español</h3>
-<p>Reúne las aplicaciones que usas juntas en un solo icono. Haz clic derecho en un espacio vacío de la barra y elige <strong>Crear carpeta…</strong>. Arrastra accesos directos desde el escritorio o el Explorador de archivos. Para una aplicación que ya está en la barra, haz clic derecho en su icono y elige <strong>Mover a</strong> con el nombre de la carpeta. Abre la carpeta y haz clic en una aplicación para iniciarla.</p>
-<p>Arrastra las aplicaciones para ordenarlas. Para mover varias, mantén pulsada la primera y haz clic en las demás. Arrastra una al escritorio para crear un acceso directo. En los ajustes puedes elegir el diseño y colocar las carpetas a la izquierda o a la derecha de Inicio. Las aplicaciones abiertas mantienen su botón en la barra y muestran un punto en la carpeta.</p>
-<p>En la barra de tareas principal, una carpeta puede ocupar el lugar de una de sus aplicaciones o situarse junto a Inicio. En el orden normal, arrastra la carpeta a la mitad izquierda o derecha del icono de una aplicación para colocarla antes o después. Cada cuenta de Windows conserva sus propias carpetas y copias de los accesos directos.</p>
-<p>Al eliminar una carpeta, Stacks pide a Windows que retire su antiguo icono anclado solo si el acceso directo identifica esa carpeta de forma inequívoca. Si el icono permanece, mantén pulsada Mayús, haz clic derecho y elige <strong>Desanclar de la barra de tareas</strong>. Al actualizar o desactivar Stacks se conservan las carpetas y los iconos anclados de Windows.</p>
-<p>Proyecto desarrollado por mamt104 y ChatGPT (Codex). mamt104 diseñó las interacciones, probó la mod en Windows y comunicó los fallos que guiaron las correcciones.</p>
-<h3>Français</h3>
-<p>Regroupez les applications que vous utilisez ensemble sous une seule icône. Faites un clic droit sur un espace vide de la barre des tâches et choisissez <strong>Créer un dossier…</strong>. Glissez-y des raccourcis depuis le bureau ou l’Explorateur de fichiers. Pour une application déjà dans la barre, faites un clic droit sur son icône et choisissez <strong>Déplacer vers</strong> avec le nom du dossier. Ouvrez le dossier et cliquez sur une application pour la lancer.</p>
-<p>Faites glisser les applications pour les réorganiser. Pour en déplacer plusieurs, maintenez le bouton enfoncé sur la première, puis cliquez sur les autres. Glissez une application sur le bureau pour y placer un raccourci. Les paramètres permettent de choisir l’apparence des dossiers et de les placer de part et d’autre de Démarrer. Une application ouverte conserve son bouton dans la barre et porte un point dans le dossier.</p>
-<p>Dans la barre des tâches principale, un dossier peut prendre la place de l’une de ses applications ou se placer à côté de Démarrer. En ordre normal, faites glisser le dossier sur la moitié gauche ou droite de l’icône d’une application pour le placer avant ou après. Chaque compte Windows conserve ses propres dossiers et copies des raccourcis.</p>
-<p>Quand vous supprimez un dossier, Stacks demande à Windows de retirer son ancienne icône épinglée uniquement si le raccourci identifie ce dossier sans ambiguïté. Si l’icône reste épinglée, maintenez Maj enfoncée, faites un clic droit et choisissez <strong>Désépingler de la barre des tâches</strong>. Les mises à jour et la désactivation de Stacks préservent vos dossiers et les icônes épinglées de Windows.</p>
-<p>Projet développé par mamt104 et ChatGPT (Codex). mamt104 a conçu les interactions, testé le mod sous Windows et signalé les bugs qui ont guidé les corrections.</p>
-<h3>Deutsch</h3>
-<p>Fassen Sie häufig gemeinsam genutzte Apps unter einem Symbol zusammen. Klicken Sie mit der rechten Maustaste auf eine freie Stelle der Taskleiste und wählen Sie <strong>Ordner erstellen…</strong>. Ziehen Sie Verknüpfungen vom Desktop oder aus dem Datei-Explorer auf den Ordner. Ist eine App bereits in der Taskleiste, klicken Sie mit der rechten Maustaste auf ihr Symbol und wählen Sie den Eintrag mit dem gewünschten Ordnernamen. Öffnen Sie den Ordner und klicken Sie auf eine App, um sie zu starten.</p>
-<p>Ziehen Sie Apps, um sie zu sortieren. Um mehrere zu verschieben, halten Sie die erste kurz gedrückt und klicken Sie dann auf die weiteren Apps. Ziehen Sie eine App auf den Desktop, um dort eine Verknüpfung anzulegen. In den Einstellungen wählen Sie das Design und die Position links oder rechts von Start. Geöffnete Apps behalten ihre Schaltfläche in der Taskleiste und sind im Ordner mit einem Punkt markiert.</p>
-<p>Auf der Haupttaskleiste kann ein Ordner den Platz einer seiner Apps einnehmen oder neben Start stehen. Ziehen Sie den Ordner in der normalen Reihenfolge auf die linke oder rechte Hälfte eines App-Symbols, um ihn davor oder dahinter zu platzieren. Jedes Windows-Konto behält seine eigenen Ordner und Kopien der Verknüpfungen.</p>
-<p>Beim Löschen eines Ordners bittet Stacks Windows nur dann, dessen früher angeheftetes Symbol zu lösen, wenn die Verknüpfung den Ordner eindeutig identifiziert. Bleibt das Symbol angeheftet, halten Sie die Umschalttaste gedrückt, klicken Sie mit der rechten Maustaste darauf und wählen Sie <strong>Von Taskleiste lösen</strong>. Beim Aktualisieren oder Deaktivieren von Stacks bleiben Ihre Ordner und die angehefteten Windows-Symbole erhalten.</p>
-<p>Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung entworfen, die Mod unter Windows getestet und Fehler gemeldet, die anschließend behoben wurden.</p>
-]]></content>
-        <author>
-            <name>mamt104</name>
-            <uri>https://github.com/mamt104</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Aero Snap and Peek 1.0]]></title>
-        <id>https://windhawk.net/mods/aero-snap-and-peek#cc624099da6a3bf30228b0320b86e07bdc9c6423</id>
-        <link href="https://windhawk.net/mods/aero-snap-and-peek"/>
-        <updated>2026-12-20T12:03:53.000Z</updated>
-        <content type="html"><![CDATA[<h1>Aero Snap and Peek</h1>
-<table>
-<thead>
-<tr>
-<th style="text-align:center">Aero Snap</th>
-<th style="text-align:center">Aero Peek</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-snap.jpg"><img src="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-snap.jpg" alt="Glass outline with diagonal reflections"></a></td>
-<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-peek.jpg"><img src="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-peek.jpg" alt="Overlapping glass outlines on the desktop"></a></td>
-</tr>
-</tbody>
-</table>
-<p>The iconic Aero Snap and Peek have returned to Windows 11!
-Faithful to the original with some tasteful edits for the modern era, this mod recreates
-the memories of &quot;Your PC, Simplified&quot; but in glorious 1440p and 280 Hz (or more)!</p>
-<p>Improvements include:</p>
-<ul>
-<li>a higher fidelity Aero reflection texture</li>
-<li>smoother window frame corners</li>
-<li>customizable hover dwell and fade times</li>
-</ul>
-<h2>Compatibility</h2>
-<p>Disable <strong>Disable acrylic Snap preview</strong> and <strong>Aero Peek on &quot;Show desktop&quot;
-button hover</strong> before enabling the corresponding features here. Running
-two mods on the same preview or hot corner can cause conflicts.</p>
-<p><a href="https://windhawk.net/mods/disable-acrylic-snap-preview">QCQ171-C's Snap mod</a>
-restores the Windows 10 animation. This mod builds a rounded, reflective
-frame inside DWM and shares its reflection settings with desktop Peek.
-<a href="https://windhawk.net/mods/taskbar-show-desktop-button-aero-peek">m417z's Peek mod</a>
-enables native Peek on hover. Here Explorer draws the glass outlines and
-crossfades the desktop over your windows.</p>
-<p>The two effects share a desktop-aligned reflection pattern, monitor sizing
-and opacity. Keeping the renderer together makes the glass match when
-switching between Snap and Peek. Adding it to both existing mods would
-duplicate the renderer and introduce graphics resources and custom
-animation paths into mods built around simpler native effects.</p>
-<p>The <a href="https://github.com/ramensoftware/windows-11-taskbar-styling-guide/blob/main/Themes/Windows7/ThemeResources/AeroPeek.png">reflection gradient</a>
-is built into the mod. No extra glass software is required.</p>
-<h2>Aero Peek notes</h2>
-<p>Aero Peek uses its own hot corner, even when Windows hides the Show desktop
-button. To show the native button as well, right-click
-an empty area of the taskbar, select <strong>Taskbar settings</strong>, expand
-<strong>Taskbar behaviors</strong>, and check <strong>Select the far corner of the taskbar
-to show the desktop</strong>.</p>
-<p>With Aero Peek enabled, click anywhere in the far-right hot corner to
-toggle the desktop immediately, even before the hover delay expires.
-Clicking during Peek keeps the desktop visible while the outlines fade
-at the configured Aero Peek fade-out duration.
-For a temporary preview, hover without clicking and move away to return.
-Disabling Aero Peek leaves clicks to the <a href="https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows">Windows taskbar setting</a>.</p>
-<p>The default crossfade uses a snapshot of the wallpaper and desktop icons.
-Live wallpapers and widgets may disappear during Peek. For those desktops,
-try <strong>Advanced settings &gt; Use native desktop during Aero Peek</strong>. Windows
-then handles the desktop transition while the glass outlines still fade.</p>
-<h2>Aero Snap notes</h2>
-<p><strong>Required for Snap</strong>: In Windhawk, open <strong>Settings &gt; Advanced settings &gt;
-More advanced settings &gt; Process inclusion list</strong>. Add <code>dwm.exe</code> on its
-own line and save. Windhawk excludes Desktop Window Manager by default.
-Peek alone does not require this step.</p>
-<p>Snap prepares about 48 MB of graphics data in Desktop Window Manager at
-startup so the first drag can animate immediately. Peek briefly uses two
-32-bit desktop-sized bitmaps during its standard crossfade setup. On two
-side-by-side 4K screens that is about 133 MB before GPU allocations.</p>
-<p>Snap uses the build profiles from <a href="https://windhawk.net/mods/disable-acrylic-snap-preview">Disable acrylic Snap preview</a>
-for Windows 11 builds 22000, 22621, 22631, 26100, 26200 and 26300.
-Only build 26200 has been tested with this renderer. If the build is
-unknown or required uDWM symbols are missing, Snap stays inactive.</p>
-<p>Open <strong>Settings → System → Multitasking</strong> and expand <strong>Snap windows</strong>.
-The Windows option <strong>When I drag a window, let me snap it without dragging
-all the way to the screen edge</strong> allows early activation. Turn it off if
-you prefer to drag all the way to the edge. Windows controls this setting
-and offers no distance slider here. Aero Snap and Peek leaves it unchanged.
-The ripple follows the original Windows notification position.</p>
-<p><a href="https://support.microsoft.com/en-gb/windows/experience/snap-your-windows">Microsoft's Snap settings guide</a></p>
-]]></content>
-        <author>
-            <name>stephenrblake</name>
-            <uri>https://github.com/stephenrblake</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Close Recycle Bin on Empty 1.1.2]]></title>
-        <id>https://windhawk.net/mods/close-recycle-bin-on-empty#106d03f908143b03282648eb9cb5d26a00f3aabf</id>
-        <link href="https://windhawk.net/mods/close-recycle-bin-on-empty"/>
-        <updated>2026-12-20T11:02:21.000Z</updated>
-        <content type="html"><![CDATA[<h1>Close Recycle Bin on Empty</h1>
-<p>Use <strong>Empty Recycle Bin</strong> in File Explorer to close the current Recycle Bin
-tab after a successful operation. Explorer handles confirmation and deletion.
-Other tabs stay open. Cancelling or leaving items in the bin keeps the tab open.</p>
-<p>The mod checks the original view again before closing. It skips ambiguous
-targets and never searches background windows. If Windows supplies no owner,
-only the foreground Explorer window is eligible.</p>
-<p>Only SHEmptyRecycleBinW/A calls in explorer.exe are intercepted. Explorer's
-browser message and Close Tab command are undocumented and may vary by build.</p>
-]]></content>
-        <author>
-            <name>1Dot</name>
-            <uri>https://github.com/1-Dot</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Block Wake Locks 1.0.0]]></title>
-        <id>https://windhawk.net/mods/block-wake-locks#a7482b2b7262b7f93719bb392d63c73b26e58f20</id>
-        <link href="https://windhawk.net/mods/block-wake-locks"/>
-        <updated>2026-12-20T11:02:16.000Z</updated>
-        <content type="html"><![CDATA[<h1>Block Wake Locks</h1>
-<p>Prevents applications from keeping your display turned on or preventing your PC
-from entering sleep via Windows wake-lock APIs.</p>
-<p>Many desktop apps, browsers, Electron apps, and paused games hold display or
-system wake locks even when idle or in the background, risking OLED burn-in and
-draining laptop batteries. This mod lets you selectively block those wake locks
-without requiring elevated <code>powercfg /requestsoverride</code> commands.</p>
-<h2>Features</h2>
-<ul>
-<li><strong>Per-type wake-lock control</strong>: Independently block display wake locks
-(<code>ES_DISPLAY_REQUIRED</code> / <code>PowerRequestDisplayRequired</code>), system sleep wake
-locks (<code>ES_SYSTEM_REQUIRED</code> / <code>PowerRequestSystemRequired</code>), Modern Standby
-execution requests (<code>PowerRequestExecutionRequired</code>, which also implies
-<code>PowerRequestSystemRequired</code> on PCs without Modern Standby), and away mode
-requests (<code>ES_AWAYMODE_REQUIRED</code> / <code>PowerRequestAwayModeRequired</code>).</li>
-<li><strong>Battery-only mode</strong>: Optionally block wake locks only while running on
-battery power and allow normal behavior when plugged into AC power.</li>
-<li><strong>Background-only mode</strong>: Optionally allow an app to keep the display or
-system awake while one of its windows is in the foreground, while blocking
-wake locks requested in the background.</li>
-<li><strong>Live settings reload</strong>: Changes apply immediately without restarting apps.</li>
-</ul>
-<h2>Process targeting</h2>
-<p>Common media players and screen recorders (<code>vlc.exe</code>, <code>mpv.exe</code>, <code>obs64.exe</code>)
-are excluded by default.</p>
-<p>To customize which applications are targeted, open the mod's <strong>Advanced</strong> tab
-in Windhawk:</p>
-<ul>
-<li>To let an app keep its wake locks, add it to <strong>Custom process exclusion
-list</strong>.</li>
-<li>To target only specific apps, enable <strong>Ignore mod inclusion/exclusion lists</strong>
-and add those apps to <strong>Custom process inclusion list</strong>.</li>
-</ul>
-<p>Using these lists prevents the mod from loading into excluded processes at all.</p>
-<h2>How it works</h2>
-<p>The mod hooks the documented Win32 power-request APIs in <code>kernelbase.dll</code> (with
-fallback to <code>kernel32.dll</code>):</p>
-<ul>
-<li><code>SetThreadExecutionState</code>: Strips blocked flags from requests while allowing
-unblocked flags and wake-lock release calls (<code>ES_CONTINUOUS</code>) to pass through.</li>
-<li><code>PowerSetRequest</code>, <code>PowerClearRequest</code>, and <code>PowerCreateRequest</code>: Suppresses
-blocked power request types while maintaining balanced per-handle reference
-counts so subsequent <code>PowerClearRequest</code> calls behave consistently.</li>
-</ul>
-<h2>Notes and limitations</h2>
-<ul>
-<li>Wake locks already held by a running app before the mod is enabled or before
-settings change will remain active until the app updates its wake lock or is
-restarted.</li>
-<li><strong>Only on battery</strong> and <strong>Only when app is in background</strong> are evaluated at
-the moment an app requests a wake lock; a continuous lock that was already
-granted or blocked does not change retroactively until the app updates it.</li>
-<li>Kernel-level driver wake locks (such as active audio streams or hardware
-devices) are managed outside user-mode processes and are not affected by this
-mod.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dingtaiqi</name>
-            <uri>https://github.com/Dingtaiqi</uri>
         </author>
     </entry>
 </feed>

@@ -2,12 +2,162 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-25T10:01:59.000Z</updated>
+    <updated>2026-12-25T11:03:55.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Browser-Like Terminal Tabs 1.0]]></title>
+        <id>https://windhawk.net/mods/terminal-browser-tabs#f0ff89ab40da5289fe0166d6d01b22d54ec18d8c</id>
+        <link href="https://windhawk.net/mods/terminal-browser-tabs"/>
+        <updated>2026-12-25T11:03:55.000Z</updated>
+        <content type="html"><![CDATA[<h1>Browser-Like Terminal Tabs</h1>
+<p>Windows Terminal drags its tabs with the drag and drop made for files: you move a
+label, and nothing happens until you let go. This makes them behave as tabs do in
+a web browser.</p>
+<p><img src="https://raw.githubusercontent.com/uukjtisa/filet-explorer/master/docs/media/terminal-tabs.gif" alt="A tab is moved along the strip, pulled out into a window, and dropped back in"></p>
+<ul>
+<li><strong>Slide</strong> a tab along the strip. It stays under the mouse and the others move aside.</li>
+<li><strong>Pull it out</strong> and it becomes a window, under the mouse from the start.</li>
+<li><strong>Drop it into another window.</strong> Its tabs make room where yours will land.</li>
+<li><strong>What runs in the tab keeps running.</strong> The move is done by Terminal's own code.</li>
+<li>A window with <strong>one tab</strong> moves along with that tab, and can be dropped into another.</li>
+<li><strong>Esc</strong> puts a pulled-out tab back.</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li>Made and tested on Windows Terminal 1.25 and Windows 11 26H2 (build 26300).</li>
+<li>It uses parts of Terminal that can change with an update. If one of them is
+missing, the mod does nothing and the tabs drag as they always did.</li>
+<li><strong>Turn it on or off while Terminal is closed</strong> if something important runs in it.
+All Terminal windows are one program, so a crash would close every tab.</li>
+<li>Made for tabs in the title bar, which is how Terminal comes.</li>
+<li>A window that was open before the mod was turned on may need to be reopened.</li>
+<li>While a tab is being carried you see a still picture of it.</li>
+<li>Dragging a single tab doesn't snap its window to the side of the screen. The empty
+part of the title bar still does.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Niccc2007</name>
+            <uri>https://github.com/uukjtisa</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Browser-Like Explorer Tabs 1.0]]></title>
+        <id>https://windhawk.net/mods/explorer-browser-tabs#9ab517c764b0a61423a736a51355d584c0a4c7e5</id>
+        <link href="https://windhawk.net/mods/explorer-browser-tabs"/>
+        <updated>2026-12-25T11:03:50.000Z</updated>
+        <content type="html"><![CDATA[<h1>Browser-Like Explorer Tabs</h1>
+<p>File Explorer drags its tabs with the drag and drop made for files: you move a
+picture, and nothing happens until you let go. This makes them behave as tabs do
+in a web browser.</p>
+<p><img src="https://raw.githubusercontent.com/uukjtisa/filet-explorer/master/docs/media/explorer-tabs.gif" alt="A tab is moved along the strip, pulled out into a window, and dropped back in"></p>
+<ul>
+<li><strong>Slide</strong> a tab along the strip. It stays under the mouse and the others move aside.</li>
+<li><strong>Pull it out</strong> and it becomes a window, under the mouse from the start.</li>
+<li><strong>Drop it into another window.</strong> Its tabs make room where yours will land, and the
+window already shows your folder while you hold it.</li>
+<li>A window with <strong>one tab</strong> moves along with that tab, and can be dropped into another.</li>
+<li><strong>Esc</strong> puts a pulled-out tab back.</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li>For Windows 11 with File Explorer tabs. Made and tested on 26H2 (build 26300).</li>
+<li>A tab that moves to another window opens its folder there again, so its Back
+history starts over.</li>
+<li>Windows that were open before the mod was turned on may need to be reopened.</li>
+<li>Dragging a single tab doesn't snap its window to the side of the screen. The empty
+part of the title bar still does.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Niccc2007</name>
+            <uri>https://github.com/uukjtisa</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Smart Per-Window Keyboard Layout 2.2]]></title>
+        <id>https://windhawk.net/mods/smart-per-window-keyboard-layout#3c1abf727407c6221939004ec896c11f9ededf6f</id>
+        <link href="https://windhawk.net/mods/smart-per-window-keyboard-layout"/>
+        <updated>2026-12-25T11:03:45.000Z</updated>
+        <content type="html"><![CDATA[<h1>Smart Per-Window Keyboard Layout</h1>
+<p>The mod runs in a dedicated Windhawk process. The first time a window is seen, the mod looks up its executable name.
+After that it remembers changes separately for each window until it closes
+or the mod stops. New defaults apply to newly tracked windows.</p>
+<p>For a new window with a default, the first request waits for
+350 ms of stable focus. If focus does not settle within two seconds,
+the mod skips the default and learns the current layout.</p>
+<ul>
+<li>Choose an already active layout in the target app and press <strong>Ctrl+Alt+F10</strong>
+to save it as the default for that executable. <strong>Ctrl+Alt+F11</strong> removes
+the shortcut assignment and reveals any matching Settings rule.</li>
+<li>In Settings, use a file name such as <code>blender.exe</code>. Windhawk 2.0 offers a
+dropdown. On 1.7.3 the field accepts the exact key shown in brackets in
+the F10 debug log, including the slash. The first matching rule wins.
+Keep process names contiguous. A saved shortcut takes priority, even
+if its layout is unavailable.</li>
+<li>Disable <strong>Remember other windows</strong> to skip new windows without a usable
+default. Disable shortcuts if they interfere with another app.</li>
+<li>For independent window layouts, enable <strong>Let me use a different input method
+for each app window</strong> in Windows Advanced keyboard settings. Alternatively,
+opt in to per-thread input for this session in the mod settings. This affects
+all apps. The mod restores the previous mode on normal unload if it changed it.
+Global input mode can cause a switch to affect other windows.</li>
+</ul>
+<p>Only loaded layouts are requested. The mod never installs, loads, removes
+or edits keyboard layouts. Custom layout names are best effort. Reassign
+a default if its identifier changes after sign-in. Elevated apps, IMEs and
+apps that reject language requests may not switch.</p>
+]]></content>
+        <author>
+            <name>Igor</name>
+            <uri>https://github.com/laneravennoir</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Tray Side 1.3.4]]></title>
+        <id>https://windhawk.net/mods/taskbar-tray-side#a9804224ea203c8be4b94df7999a739bc8ad6f85</id>
+        <link href="https://windhawk.net/mods/taskbar-tray-side"/>
+        <updated>2026-12-25T11:03:40.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Tray Side</h1>
+<p>Move the entire notification area to the left end of a horizontal Windows 11
+taskbar. The hidden-icons arrow, app tray icons, system controls, clock and
+Show desktop move together. Centered apps stay in the middle.</p>
+<p><img src="https://raw.githubusercontent.com/espensev/windhawk-mods/a23b96de1e5bfd1292617792af43d737c9647234/taskbar-tray-side-1.3.3.png" alt="The native right corner and the mirrored left corner of the taskbar"></p>
+<p><strong>Tray side</strong> selects Left or restores the Windows layout with Right. With
+<strong>Mirror tray internal order</strong> on, Show desktop and the clock sit at the outer
+left and the hidden-icons arrow sits toward the apps. Text and icons
+stay upright. Turn mirroring off to keep the usual item order on the left.</p>
+<p>On newer taskbars, the tray stays on the right if the app buttons occupy the
+left end. <strong>Move shell flyouts with the tray</strong> places Quick Settings and
+Notification Center beside the tray on displays where Windows exposes its
+native tray position. On other displays Windows chooses the flyout position.</p>
+<p>On supported left-to-right layouts, Notification Center (Win+N) slides in
+from the left when placed there and returns to that edge when dismissed.
+This works with either tray icon order and respects disabled animations.</p>
+<p>If you use Windows 11 Notification Center Styler, a fixed positive
+<code>Translation.X</code> on the page, its presenter, <code>RootGrid</code> or <code>RootContent</code>
+can shift the open panel to the left. Remove that style or turn off
+<strong>Move shell flyouts with the tray</strong> to keep the native animation.</p>
+<p><a href="https://windhawk.net/mods/taskbar-clock-to-left">Taskbar Clock to Left</a> moves
+the clock on its own. Use Taskbar Tray Side to move the whole notification
+area and its hidden-icons overflow. If you use
+<a href="https://windhawk.net/mods/shell-flyout-positions">Shell Flyout Positions</a>
+for Quick Settings or Notification Center, turn <strong>Move shell flyouts with
+the tray</strong> off here so that mod controls those panels.</p>
+<p>If you used a local copy of Taskbar Tray Side, disable it before enabling the
+catalog version. Both copies control the same notification area. If the tray
+is still offset after disabling an older local copy, restart Explorer.</p>
+<p>The mod has not been tested with right-to-left display languages.</p>
+]]></content>
+        <author>
+            <name>sev</name>
+            <uri>https://github.com/espensev</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[TimeTrack 1.0.0]]></title>
         <id>https://windhawk.net/mods/timetrack#5ef9b78329f5c93f0033687b1032fca9bde52312</id>
@@ -385,273 +535,6 @@ back.</li>
         <author>
             <name>IMiloDev</name>
             <uri>https://github.com/IMiloDev</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[SAP Logon Taskbar Badges 0.4.2]]></title>
-        <id>https://windhawk.net/mods/sap-logon-taskbar-badges#16bbe9ee9619bea901fcd766982a78ad05f59322</id>
-        <link href="https://windhawk.net/mods/sap-logon-taskbar-badges"/>
-        <updated>2026-12-23T20:00:48.000Z</updated>
-        <content type="html"><![CDATA[<h1>SAP Logon Taskbar Badges</h1>
-<p><img src="https://raw.githubusercontent.com/tborovsky/sap-logon-taskbar-badges/main/images/taskbar-badges.png" alt="SAP Logon Taskbar Badges"></p>
-<p>When several SAP systems are open, their SAP GUI windows share the same taskbar
-icon. This mod shows a compact badge with the system ID below the icon, for
-example <code>SID</code> or <code>SID.100</code>, optionally with the window count.</p>
-<h2>How it works</h2>
-<ul>
-<li>The badge is read from the SAP GUI window title, for example
-<code>SID(1)/100 SAP Easy Access</code> or <code>CE1 (1) 100 ABAP Editor</code>.</li>
-<li>A button gets a badge only if all of its windows are recognized. A single
-other window in the group, for example SAP Logon with its connection list,
-hides the badge for the whole button.</li>
-<li>A group with windows from several systems shows <code>SAP</code>. In client mode,
-several clients of one system show <code>SID.*</code>.</li>
-<li>The icon stays in its native position and the button and taskbar are never
-widened. Titles, thumbnails, grouping, mouse actions and accessibility names
-are left to Windows.</li>
-<li>Window titles are checked once per second.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li>Badge text: system ID only, or system ID and client, with an optional window
-count.</li>
-<li>Text, background and border colors (<code>#RRGGBB</code> or <code>#AARRGGBB</code>), font size,
-maximum width, border width, corner radius and offsets.</li>
-<li>Allowed process names, allowed system IDs and a custom title regex for
-non-standard window titles.</li>
-</ul>
-<h2>Requirements</h2>
-<ul>
-<li>Windows 11 x64, version 23H2 or newer.</li>
-<li>Icon-only taskbar buttons (always combine).</li>
-<li>Other mods that widen taskbar buttons may conflict.</li>
-<li>Not tested on ARM64.</li>
-<li>Windows 10 and replacement taskbars are not supported.</li>
-</ul>
-<h2>Credits</h2>
-<p>Based on <a href="https://windhawk.net/mods/taskbar-labels">Taskbar Labels for Windows 11</a>
-by m417z. Licensed under GPL-3.0.</p>
-]]></content>
-        <author>
-            <name>Tomson</name>
-            <uri>https://github.com/tborovsky</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Refined Quick Settings, Sound & Separate Tray Icons 1.0.0]]></title>
-        <id>https://windhawk.net/mods/refined-quick-settings-and-sound#639ad9627325dc2864cea9b20cc9c1d244bb54c8</id>
-        <link href="https://windhawk.net/mods/refined-quick-settings-and-sound"/>
-        <updated>2026-12-23T19:04:10.000Z</updated>
-        <content type="html"><![CDATA[<h3>What's new</h3>
-<ul>
-<li>Open Sound, Bluetooth devices, available networks and Quick Settings from separate tray buttons. The active button stays highlighted. Click it again to close its panel. On devices with a battery, its button opens power settings.</li>
-<li>Drag tray buttons to reorder them. Release to save or press Esc to cancel.</li>
-<li>Hide the media widget above Quick Settings while playback continues.</li>
-</ul>
-<h3>What's changed</h3>
-<ul>
-<li>Opening Sound from the tray uses a single slide-up animation. Navigation inside Quick Settings keeps the usual horizontal transition.</li>
-<li>Sound loads audio devices as the panel opens and defers loading app controls while the mixer is collapsed.</li>
-<li>The speaker icon stays centered across volume levels in Quick Settings, Sound and the tray.</li>
-<li>Display settings appears beside the brightness slider or in the Settings row when the slider has no display button. Four additional shortcuts are customizable.</li>
-<li>The defaults now include separate tray buttons, middle-click to mute, three rows of pill-shaped tiles, rounded Sound selectors and a hidden media widget. Ethernet uses its Windows icon by default.</li>
-</ul>
-<h3>What's fixed</h3>
-<ul>
-<li>Quick Settings could briefly show two rows of tiles on first open before applying the configured row count.</li>
-<li>Sound could jump in height while opening.</li>
-<li>Repeatedly opening Sound could leave old device menus in memory.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HeyOkay</name>
-            <uri>https://github.com/HeyOkay</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Outlook Refined 0.12.4]]></title>
-        <id>https://windhawk.net/mods/outlook-refined#3f7d59ce62d9ea2d75943eae80fa49c701a36e02</id>
-        <link href="https://windhawk.net/mods/outlook-refined"/>
-        <updated>2026-12-23T19:04:05.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>18 skins for the new Outlook, the same as in Skins for Office, recoloring the whole window. Pick one from the new Skins tab on the ribbon, or with the new Skin setting. Each skin has a light and a dark version that follows Outlook's own mode, and the skin reaches the Settings and popped-out compose windows.</li>
-<li>Outlook's Moved to and Deleted notices are no longer cut off by the reading pane.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Analytic Endeavors</name>
-            <uri>https://github.com/ae-reid-havens</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Dialog Modernizer 1.0]]></title>
-        <id>https://windhawk.net/mods/dialog-modernizer#d438983475b8393be2f219951be06b401eb19bcd</id>
-        <link href="https://windhawk.net/mods/dialog-modernizer"/>
-        <updated>2026-12-23T15:02:31.000Z</updated>
-        <content type="html"><![CDATA[<h1>Dialog Modernizer</h1>
-<p>Replaces the classic dialogs that still show up all over Windows with new
-versions built entirely in WinUI 3, with Mica, rounded corners, light and
-dark themes, Fluent icons and the same animations WinUI apps have.</p>
-<p>Nothing changes in how things work. The app gets the same answers the
-classic dialog would give, and where the classic dialog does the real work
-(Properties, Folder Options, file operations, wizards), it still runs hidden
-behind the new one. Your files, settings and apps behave exactly as before.
-Whenever something isn't supported, you simply get the classic dialog.</p>
-<h2>What's modernized</h2>
-<h3>Message boxes and task dialogs</h3>
-<ul>
-<li>Message boxes and task dialogs from any app, with their icons, sounds,
-buttons, command links, options, expandable details and progress bars.</li>
-<li>Apps that update their dialog while it's open (progress, changing texts,
-multiple pages) keep working as usual.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/TaskDialog.png" alt="A task dialog"></p>
-<h3>Pickers</h3>
-<ul>
-<li><strong>Color</strong>: laid out like Paint's &quot;Edit colors&quot;.</li>
-<li><strong>Font</strong>: the classic font, style and size lists, with each font shown in
-its own typeface.</li>
-<li><strong>Change Icon</strong>: the file's icons in a grid, also from shortcut properties
-and folder customization.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Seletores.png" alt="The color, font and Change Icon dialogs"></p>
-<h3>Find and Replace</h3>
-<ul>
-<li>The Find and Replace dialogs apps open, and Registry Editor's Find, as a
-bar like Notepad's at the top of the app's window, following it. The
-replace row slides open when you need it.</li>
-</ul>
-<h3>About Windows</h3>
-<ul>
-<li><code>winver</code> and the About boxes of Notepad, Registry Editor and other apps,
-with an animated Windows 11 logo in your accent color. The license opens as
-a second page.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Sobre.png" alt="About Windows"></p>
-<h3>File Explorer</h3>
-<ul>
-<li><strong>Confirmations</strong>: deleting files, read-only or system files, with the
-item's thumbnail and details.</li>
-<li><strong>Copy, move and delete progress</strong>: each operation with its folders, pause
-and cancel, progress on the taskbar, a speed chart, name conflicts and
-errors. When it finishes, an animated checkmark says it's done. Installing
-fonts shows the same window.</li>
-<li><strong>Folder Options</strong>: in the style of Settings, with its sections in a
-navigation pane, a search for any option, groups that expand, switches for
-on/off options and radio buttons for choices.</li>
-<li><strong>Choose Details</strong>: every column on the left with search, the shown ones on
-the right to reorder by dragging, and each one's width.</li>
-<li><strong>Recycle Bin properties</strong>: its locations, their size options and the
-delete confirmation, in the Folder Options style.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Explorador%20de%20Arquivos.png" alt="Folder Options, copy progress and the Recycle Bin's properties"></p>
-<h3>Properties</h3>
-<ul>
-<li>The properties of files, folders, shortcuts and drives, and those of other
-programs, such as Task Manager, Device Manager and Control Panel's Sound,
-Mouse, Keyboard, Date and Time and Internet Options. The pages sit in a
-navigation pane as compact cards, and their pictures (the clock, the mouse
-pointers, the sound level meters) are drawn in WinUI.</li>
-<li>The pages' own right-click menus, such as the one Sound disables a device
-with, open as WinUI menus.</li>
-<li>Change Icon, Advanced Sharing, the Security page's permissions and a
-signature's details open inside the page instead of another window.</li>
-<li>A shortcut's Advanced properties (Run as administrator), Advanced
-Attributes, Remove Properties, and the compatibility settings for all
-users and for high DPI.</li>
-<li>A page the mod can't read shows a notice with a button that opens just
-that page classic.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Propriedades.png" alt="A folder's and a drive's properties"></p>
-<h3>Wizards</h3>
-<ul>
-<li><strong>Create Shortcut</strong>.</li>
-<li><strong>Compress and extract options</strong> for ZIP and other archives.</li>
-<li><strong>Bluetooth File Transfer</strong>: sending and receiving files, with a
-checkmark when it's done.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Extrair%20arquivos.png" alt="Extracting an archive"></p>
-<h3>Run</h3>
-<ul>
-<li>The classic Run box apps open (like Task Manager's &quot;Run new task&quot;) in the
-style of Windows' new Run: one bar with the command's icon, Browse, the
-administrator option and your Run history as you type.</li>
-</ul>
-<h3>File picker (preview, off by default)</h3>
-<ul>
-<li>A new WinUI Open and Save window with navigation, a details list, a
-breadcrumb address bar, search, and the app's own options.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/DanIsOnGit/assets/main/Modernizador%20de%20Di%C3%A1logos/Abrir%20arquivo.png" alt="The Open window"></p>
-<h2>Good to know</h2>
-<ul>
-<li>While a dialog like a message box is open, the app behind it dims, as WinUI
-apps do.</li>
-<li>Drop-down lists, menus and flyouts use Desktop Acrylic.</li>
-<li>Properties, Folder Options, the wizards and the file picker have a clock
-button in their footer that brings back the classic dialog. A setting
-hides it.</li>
-</ul>
-<h2>Windhawk 1.7.3 and 2.0</h2>
-<p>The dialogs run in a process of their own, which depends on the version:</p>
-<ul>
-<li><strong>Windhawk 2.0</strong> runs it as <code>windhawk-mod.exe</code>.</li>
-<li><strong>Windhawk 1.7.3</strong> has no such process: the mod starts its own copy of
-Windows' <code>shellhost.exe</code>, or Windhawk's 32-bit tool process if ShellHost
-can't start (that one needs the x86 Windows App SDK runtime).</li>
-</ul>
-<p>It runs without administrator rights, like most apps. An app running as
-administrator only talks to a dialog process that does too: the first one
-that needs a dialog starts a separate copy of <code>shellhost.exe</code>, which runs as
-administrator like the app, without a UAC prompt, and serves all the
-administrator apps of your session until the mod is turned off. That way
-their dialogs (like Task Manager's &quot;Run new task&quot;) stay attached to the app
-and in front of it.</p>
-<p>A minute after the last dialog closes, the process gives back the memory it
-isn't using.</p>
-<p>Otherwise the dialogs look and work the same. If the process an app needs
-can't run, that app shows the classic dialogs.</p>
-<h2>When you'll still see the classic dialog</h2>
-<ul>
-<li>The app customizes the color or font dialog with its own template, or asks
-for the font dialog's Apply button.</li>
-<li>The app hooks the dialog and &quot;Also modernize customized dialogs&quot; is off.</li>
-<li>The app can't reach the dialog process (sandboxed or low integrity apps),
-or that process isn't running.</li>
-<li>Message boxes from services, task-modal ones, ones with a timeout, a
-language or a custom icon, and task dialogs with more than four buttons in
-their footer (command links don't count).</li>
-<li>Controls and layouts the mod doesn't recognize.</li>
-</ul>
-<h2>Requirements</h2>
-<ul>
-<li>Windows 11.</li>
-<li>The Windows App SDK runtime (1.4 or later; 1.5 or later for Folder
-Options) must match the process that hosts the dialogs. The fallback
-32-bit <code>windhawk.exe</code> tool process needs the x86 runtime even on
-64-bit Windows.</li>
-</ul>
-<h2>Other mods</h2>
-<ul>
-<li><a href="https://windhawk.net/mods/better-dialogs">Better Dialogs</a> replaces message
-boxes, the color and font dialogs and the legacy file and folder pickers in
-its own way. Turn off the dialogs you want from one of the two mods, or the
-first one to hook a dialog wins.</li>
-<li><a href="https://windhawk.net/mods/modern-run-dialog-ui">Modern Run Dialog UI</a>
-replaces Run with its own window, with themes and custom commands. With it
-on, turn off &quot;Run&quot; here.</li>
-<li><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a> restyles
-the classic dialogs in place instead of replacing them, so it covers the
-dialogs this mod leaves classic. Both can be on.</li>
-</ul>
-<h2>Credits</h2>
-<ul>
-<li>Design ideas by <a href="https://github.com/IviriusMain">IviriusMain</a>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
         </author>
     </entry>
 </feed>

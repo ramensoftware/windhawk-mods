@@ -7618,6 +7618,34 @@
         "version": "1.2.0"
       }
     },
+    "explorer-browser-tabs": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798196630000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798196630000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Niccc2007",
+        "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -lshell32 -lgdi32 -ldwmapi -lcomctl32",
+        "description": "Drag File Explorer's tabs as in a web browser: they slide aside, pull out into a window, and drop into any other window",
+        "github": "https://github.com/uukjtisa",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Browser-Like Explorer Tabs",
+        "version": "1.0"
+      }
+    },
     "explorer-column-view": {
       "details": {
         "defaultSorting": 1593,
@@ -19425,6 +19453,31 @@
         "version": "1.0.0"
       }
     },
+    "smart-per-window-keyboard-layout": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798196625000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798196625000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Igor",
+        "compilerOptions": "-luser32 -ladvapi32 -lshell32",
+        "description": "Remember keyboard layouts per window and set application defaults",
+        "github": "https://github.com/laneravennoir",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Smart Per-Window Keyboard Layout",
+        "version": "2.2"
+      }
+    },
     "smart-process-priority-ram-optimizer": {
       "details": {
         "defaultSorting": 37360,
@@ -23765,6 +23818,36 @@
         "version": "1.0.1"
       }
     },
+    "taskbar-tray-side": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798196620000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798196620000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "sev",
+        "compilerOptions": "-lcomctl32 -ldwmapi -lole32 -loleaut32 -lruntimeobject -lversion",
+        "description": "Move the whole Windows 11 notification area to the left, with optional mirroring, while keeping centered taskbar apps in place.",
+        "github": "https://github.com/espensev",
+        "include": [
+          "explorer.exe",
+          "ShellExperienceHost.exe",
+          "ShellHost.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Tray Side",
+        "version": "1.3.4"
+      }
+    },
     "taskbar-tray-system-icon-tweaks": {
       "details": {
         "defaultSorting": 903690,
@@ -24287,6 +24370,34 @@
         ],
         "license": "MIT",
         "name": "Teams Multi-Instance",
+        "version": "1.0"
+      }
+    },
+    "terminal-browser-tabs": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798196635000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798196635000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Niccc2007",
+        "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -lgdi32 -ldwmapi",
+        "description": "Drag Windows Terminal's tabs as in a web browser: they slide aside, pull out into a window, and drop into any other window, with what runs in them kept running",
+        "github": "https://github.com/uukjtisa",
+        "include": [
+          "WindowsTerminal.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Browser-Like Terminal Tabs",
         "version": "1.0"
       }
     },
