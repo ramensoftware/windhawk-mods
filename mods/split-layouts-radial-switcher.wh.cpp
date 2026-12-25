@@ -80,10 +80,10 @@ to the top of the screen. To hide it, turn off "Show snap layouts when I drag
 a window to the top of my screen" in Settings > System > Multitasking > Snap
 windows. The mod doesn't change this Windows setting.
 
-## Dragging a window as its icon
+## Dragging a window without drawing it
 While a window is dragged by its title bar with the mouse, the window itself
-isn't drawn: its icon, four times the size of the mouse pointer, follows the
-pointer in its place, and the window is shown again where it is let go. A
+isn't drawn: the mouse pointer is the arrow with the hourglass for that time,
+and the window is shown again where it is let go. A
 window that is drawn anew for every step of the mouse is what makes dragging
 slow on a screen that is sent over a network, or on a computer that saves
 energy. The window still moves underneath, so the screen edges, the previews
@@ -95,7 +95,7 @@ there at once, unless it was placed in a zone or can't be maximized.
 For the time of the drag the window is made transparent (the layered window
 style), and it is put back as it was at the end. A window of a program that
 runs as administrator, or one that draws its own transparency, is dragged as
-usual. The setting "Drag windows as their icon" turns all of this off.
+usual. The setting "Don't draw a window while it is dragged" turns all of this off.
 
 ## Resizing split windows together
 Drag the border between the windows of a split arrangement, and the windows on
@@ -521,7 +521,11 @@ move, the animation Windows has for maximizing a window is left out. Enter
 alone still is Enter: it is typed when the key is let go, or right before
 another key that is pressed with it, and when it is held down it repeats as
 usual. With Ctrl, Shift, Alt or the Windows key it is not touched, and keys
-typed by programs don't count. A setting turns this off.
+typed by programs don't count. A setting turns this off. The window comes
+in front of the other windows and stays the one in use; with the number of
+the screen it is already on, it is maximized there. With the setting "Enter +
+number also takes the mouse pointer to that screen" (on by default), the
+pointer goes to the middle of that screen, if it is on another one.
 
 With the setting "Keep the mouse pointer on its screen" (off by default), the
 pointer stops at the edges of its screen when the mouse is moved, and does not
@@ -670,11 +674,11 @@ restarted. An app that doesn't answer it shows up after it is restarted.
     - disabled: Disabled
   $name: Split layout options
 - dragAsIcon: true
-  $name: Drag windows as their icon
+  $name: Don't draw a window while it is dragged
   $description: >-
-    While a window is dragged by its title bar, the window is not drawn: its
-    icon follows the mouse pointer in its place, which keeps dragging smooth,
-    and the window shows again where it is let go. Let go on another screen
+    While a window is dragged by its title bar, the window is not drawn: the
+    mouse pointer is the arrow with the hourglass, which keeps dragging
+    smooth, and the window shows again where it is let go. Let go on another screen
     than the one it was on, it is maximized there.
 - radialSwitcher: true
   $name: Radial Alt+Tab
@@ -937,7 +941,14 @@ restarted. An app that doesn't answer it shows up after it is restarted.
       in use goes to the screen with that number and is maximized there. Enter
       alone still is Enter: it is typed when the key is let go, or right
       before another key that is pressed with it. With Ctrl, Shift, Alt or
-      the Windows key it is not touched.
+      the Windows key it is not touched. The window comes in front of the
+      others; with the number of the screen it is on, it is maximized there.
+  - windowKeysPointer: true
+    $name: Enter + number also takes the mouse pointer to that screen
+    $description: >-
+      After Enter + number the mouse pointer goes to the middle of the screen
+      the window went to, which is the middle of the window, if it is on
+      another screen.
   - keepPointer: "off"
     $name: Keep the mouse pointer on its screen
     $description: >-
@@ -2060,12 +2071,6 @@ void RunMessageLoop(FrameClock& clock, Callback onFrame) {
 
 using common::MAXMEMBERS;
 
-namespace radial {
-// An app's icon, made for the caller, who destroys it. size: of the icon of
-// a program, in pixels.
-HICON MakeAppIcon(HWND hwnd, int size = 64);
-}  // namespace radial
-
 namespace split {
 
 using namespace common;
@@ -2528,9 +2533,10 @@ void HideAt(HWND hwnd, bool& shown) {
 int GetUserInt(PCWSTR name, int def);
 void SetUserInt(PCWSTR name, int value);
 
-// Dragging a window as its icon: while a window is dragged by its title bar
-// with the mouse, it is not drawn, and its icon follows the pointer in its
-// place. A window that is drawn anew in another place for every frame is
+// Dragging a window without drawing it: while a window is dragged by its
+// title bar with the mouse, it is not drawn, and the mouse pointer is the
+// arrow with the hourglass in its place. A window that is drawn anew in
+// another place for every frame is
 // what makes dragging slow on a screen that is sent over a network, or with
 // a graphics card that saves energy. The window isn't hidden, which would
 // end its dragging: it is made transparent, and still moves with the
@@ -2547,11 +2553,8 @@ Hidden g_hidden;
 // transparent (once for a drag); the screen the window was on.
 bool g_iconDrag, g_hideTried;
 HMONITOR g_startMon;
-// The window with the icon: whose it shows, its size and its place.
-HWND g_icon, g_iconOf;
-int g_iconSide;
-POINT g_iconAt;
-bool g_iconShown;
+// The arrow of the mouse pointer is the one with the hourglass now.
+bool g_busyPointer;
 // When the button was seen up while the drag was not told to be over.
 DWORD g_buttonUpAt;
 
@@ -2620,6 +2623,8 @@ void RecoverHidden() {
     hidden.hwnd = (HWND)(LONG_PTR)GetUserInt(L"hiddenWindow", 0);
     if (!hidden.hwnd)
         return;
+    // The mouse pointers as the user has them, too.
+    SystemParametersInfo(SPI_SETCURSORS, 0, nullptr, 0);
     int was = GetUserInt(L"hiddenWindowWas", -1);
     hidden.madeLayered = was < 0;
     hidden.alpha = (BYTE)(was < 0 ? 255 : was);
@@ -2636,63 +2641,30 @@ void RecoverHidden() {
     SetUserInt(L"hiddenWindow", 0);
 }
 
-void HideDragIcon() {
-    if (g_iconShown && g_icon)
-        ShowWindow(g_icon, SW_HIDE);
-    g_iconShown = false;
+// The arrow with the hourglass in place of the arrow, for all programs, as
+// the window that is dragged shows the pointer of Windows. Put back by
+// loading the pointers the user has set anew.
+void BusyPointer(bool busy) {
+    if (busy == g_busyPointer)
+        return;
+    g_busyPointer = busy;
+    if (!busy) {
+        SystemParametersInfo(SPI_SETCURSORS, 0, nullptr, 0);
+        return;
+    }
+    constexpr DWORD ARROW = 32512;  // OCR_NORMAL
+    // Windows takes the copy over and destroys it.
+    if (HCURSOR copy = CopyCursor(LoadCursor(nullptr, IDC_APPSTARTING)))
+        if (!SetSystemCursor(copy, ARROW))
+            DestroyCursor(copy);
 }
 
-// Draws the icon of a window into the window that follows the pointer.
-void DrawDragIcon(HWND of, int side, POINT at) {
-    HICON icon = radial::MakeAppIcon(of, side);
-    bool own = icon != nullptr;
-    DWORD_PTR got = 0;
-    if (!icon && SendMessageTimeout(of, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG, 20, &got))
-        icon = (HICON)got;
-    if (!icon)
-        icon = (HICON)GetClassLongPtr(of, GCLP_HICON);
-    if (!icon)
-        icon = LoadIcon(nullptr, IDI_APPLICATION);
-    BITMAPINFO bi{};
-    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-    bi.bmiHeader.biWidth = side;
-    bi.bmiHeader.biHeight = -side;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
-    HDC screen = GetDC(nullptr);
-    HDC dc = CreateCompatibleDC(screen);
-    HBITMAP bitmap = dc ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
-    if (bitmap && bits) {
-        HGDIOBJ old = SelectObject(dc, bitmap);
-        DrawIconEx(dc, 0, 0, icon, side, side, 0, nullptr, DI_NORMAL);
-        GdiFlush();
-        // An icon without transparency of its own leaves none in the
-        // picture: what was drawn is opaque then.
-        DWORD* pixels = (DWORD*)bits;
-        bool anyAlpha = false;
-        for (int i = 0; i < side * side && !anyAlpha; i++)
-            anyAlpha = (pixels[i] >> 24) != 0;
-        for (int i = 0; !anyAlpha && i < side * side; i++)
-            if (pixels[i])
-                pixels[i] |= 0xFF000000;
-        POINT from{0, 0}, to{at.x - side / 2, at.y - side / 2};
-        SIZE size{side, side};
-        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        UpdateLayeredWindow(g_icon, screen, &to, &size, dc, &from, 0, &blend, ULW_ALPHA);
-        SelectObject(dc, old);
-    }
-    if (bitmap)
-        DeleteObject(bitmap);
-    if (dc)
-        DeleteDC(dc);
-    ReleaseDC(nullptr, screen);
-    if (own)
-        DestroyIcon(icon);
+void HideDragIcon() {
+    BusyPointer(false);
 }
 
 // For each frame of a drag: the window is taken off the screen once it is
-// moved, and its icon is kept at the pointer.
+// moved, and the pointer shows that it is.
 void DragIconFrame(POINT pt, bool dragged) {
     if (!g_iconDrag)
         return;
@@ -2715,20 +2687,7 @@ void DragIconFrame(POINT pt, bool dragged) {
         HideDragIcon();
         return;
     }
-    // Four times the size of the mouse pointer.
-    int side = 4 * Sc(32);
-    if (!g_iconShown || g_iconOf != g_hwnd || side != g_iconSide) {
-        DrawDragIcon(g_hwnd, side, pt);
-        g_iconOf = g_hwnd;
-        g_iconSide = side;
-        g_iconAt = pt;
-        ShowWindow(g_icon, SW_SHOWNOACTIVATE);
-        g_iconShown = true;
-    } else if (pt.x != g_iconAt.x || pt.y != g_iconAt.y) {
-        g_iconAt = pt;
-        SetWindowPos(g_icon, HWND_TOPMOST, pt.x - side / 2, pt.y - side / 2, 0, 0,
-                     SWP_NOSIZE | SWP_NOACTIVATE);
-    }
+    BusyPointer(true);
 }
 
 // A window that was let go on another screen than the one it was on is
@@ -3206,12 +3165,6 @@ DWORD WINAPI ThreadProc(LPVOID) {
                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                       (LPCWSTR)ThreadProc, &inst);
     HBRUSH brush = CreateSolidBrush(RGB(0, 120, 215));
-    WNDCLASS ic{0, DefWindowProc, 0, 0, inst,
-                nullptr, nullptr, nullptr, nullptr, L"SplitLayoutsDragIcon"};
-    RegisterClass(&ic);
-    g_icon = CreateWindowEx(
-        WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
-        ic.lpszClassName, nullptr, WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     WNDCLASS pc{0, DefWindowProc, 0, 0, inst,
                 nullptr, nullptr, brush, nullptr, L"SplitLayoutsPreview"};
     WNDCLASS uc{0, WndProc, 0, 0, inst,
@@ -3251,17 +3204,13 @@ DWORD WINAPI ThreadProc(LPVOID) {
     g_tracking = false;
     g_iconDrag = false;
     ShowDragged();
-    g_previewShown = g_iconShown = false;
-    g_iconOf = nullptr;
+    HideDragIcon();
+    g_previewShown = false;
     UnhookWinEvent(moveHook);
     UnhookWinEvent(fgHook);
     HideChooser();
     DestroyWindow(g_preview);
     DestroyWindow(g_chooser);
-    if (g_icon)
-        DestroyWindow(g_icon);
-    g_icon = nullptr;
-    UnregisterClass(ic.lpszClassName, inst);
     UnregisterClass(pc.lpszClassName, inst);
     UnregisterClass(uc.lpszClassName, inst);
     DeleteObject(brush);
@@ -3348,7 +3297,7 @@ void LoadSettings() {
 }
 
 // The thread serves the placing at the edges, the resizing of split windows,
-// gluing and the dragging of a window as its icon.
+// gluing and the dragging of a window that isn't drawn.
 bool Wanted() {
     return settings.enabled || settings.dragIcon;
 }
@@ -3646,7 +3595,7 @@ DWORD AppProcess(const WCHAR* id) {
     return 0;
 }
 
-HICON MakeAppIcon(HWND hwnd, int size) {
+HICON MakeAppIcon(HWND hwnd, int size = 64) {
     // COM, once for this thread.
     static thread_local bool com = (CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED), true);
     (void)com;
@@ -6035,7 +5984,7 @@ struct {
     std::atomic<bool> pointerToStart;
     std::atomic<bool> pointerFollows;
     std::atomic<int> pointerKeys;     // one of KEYS_
-    std::atomic<bool> windowKeys;
+    std::atomic<bool> windowKeys, windowKeysPointer;
     std::atomic<int> pageButtons[3];  // the pages in SETTINGS_PAGES, 0: none
     std::atomic<int> desktopIcon;     // the icon in DESKTOP_ICONS
     std::atomic<int> restoreWindows;  // one of RESTORE_
@@ -6129,6 +6078,8 @@ void LoadSettings() {
                                                                  : RESTORE_OFF;
     Wh_FreeStringSetting(restore);
     settings.windowKeys = on && Wh_GetIntSetting(L"screens.windowKeys");
+    settings.windowKeysPointer =
+        settings.windowKeys && Wh_GetIntSetting(L"screens.windowKeysPointer");
     PCWSTR keys = Wh_GetStringSetting(L"screens.pointerKeys");
     settings.pointerKeys = on && !lstrcmpW(keys, L"backtick") ? KEYS_TICK : KEYS_NONE;
     Wh_FreeStringSetting(keys);
@@ -6957,9 +6908,13 @@ void MoveHome(const WindowHome& home, const ScreenNow& to, bool maximize) {
     SetWindowPlacement(hwnd, &placement);
 }
 
+bool PointerToMiddle(HMONITOR monitor);
+void UpdatePointerLight(const POINT* at);
+
 // The window in use to the screen with this number, maximized there, for
-// Enter with a number. Not a window the taskbar has no button for, and not
-// to a screen nobody can see.
+// Enter with a number: in front of the other windows and in use there, and
+// the pointer in its middle, if that is chosen. Not a window the taskbar has
+// no button for, and not to a screen nobody can see.
 void WindowToScreen(HWND hwnd, int number) {
     SlowStep slow(L"sending a window to a screen");
     auto numbered = Screens();
@@ -6974,13 +6929,23 @@ void WindowToScreen(HWND hwnd, int number) {
     RECT normal;
     bool maximized;
     const ScreenNow* from = WindowPlace(hwnd, screens, &normal, &maximized);
-    if (!to || !from || (from == to && maximized && !IsIconic(hwnd)))
+    // An app that doesn't answer would keep Explorer waiting.
+    if (!to || !from || IsHungAppWindow(hwnd))
         return;
-    WindowHome home{};
-    home.hwnd = hwnd;
-    home.normal = normal;
-    OffsetRect(&home.normal, -from->rect.left, -from->rect.top);
-    MoveHome(home, *to, true);
+    HMONITOR monitor = to->monitor;
+    if (from != to || !maximized || IsIconic(hwnd)) {
+        WindowHome home{};
+        home.hwnd = hwnd;
+        home.normal = normal;
+        OffsetRect(&home.normal, -from->rect.left, -from->rect.top);
+        MoveHome(home, *to, true);
+    }
+    if (!IsIconic(hwnd)) {
+        SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+        SetForegroundWindow(hwnd);
+    }
+    if (settings.windowKeysPointer && PointerToMiddle(monitor))
+        UpdatePointerLight(nullptr);
 }
 
 // After the screens changed: the windows whose screen is there again go
@@ -7858,7 +7823,7 @@ DWORD WINAPI KeyThreadProc(LPVOID) {
                     (settings.tripleClick != 0 || settings.cornerClick || settings.pointerLight ||
                      settings.startOnPointerScreen || settings.pointerStays != STAYS_OFF ||
                      settings.pointerKeys != KEYS_NONE || settings.pointerFollows ||
-                     settings.pointerToStart ||
+                     settings.pointerToStart || settings.windowKeysPointer ||
                      (settings.trayInStart && (g_startVisible || g_trayClickUntil)));
         if (want && !mouseHook) {
             g_swallowUp = false;
