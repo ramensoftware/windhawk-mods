@@ -405,6 +405,7 @@ void WINAPI onExpand(void* self, HWND bar, int reason) {
 }
 
 void hookView(HMODULE view) {
+    // Taskbar.View.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {{L"public: void __cdecl winrt::Taskbar::implementation::ViewCoordinator::HandleIsPointerOverTaskbarFrameChanged(unsigned __int64,bool,enum winrt::WindowsUdk::UI::Shell::InputDeviceKind)"},&pointerChange,onPointer,true},
         {{L"public: void __cdecl winrt::Taskbar::implementation::ViewCoordinator::UpdateIsExpanded(unsigned __int64,enum TaskbarTipTest::TaskbarExpandCollapseReason)"},&expand,onExpand,true}
@@ -634,6 +635,7 @@ BOOL Wh_ModInit() {
     reveal=RegisterWindowMessage(L"Rival.TaskbarRevealPill.Show.2");
     taskbarModule=LoadLibraryEx(L"taskbar.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!reveal || !taskbarModule) return FALSE;
+    // taskbar.dll
     WindhawkUtils::SYMBOL_HOOK taskbarHooks[] = {
         {{L"const TrayUI::`vftable'{for `ITrayComponentHost'}"},&hostTable},
         {{L"public: virtual void __cdecl TrayUI::Unhide(enum TrayCommon::TrayUnhideFlags,enum TrayCommon::UnhideRequest)"},&showMain,onShowMain},
