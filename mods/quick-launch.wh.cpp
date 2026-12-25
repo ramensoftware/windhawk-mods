@@ -644,7 +644,7 @@ struct MenuWidths {
 // The settings of the content of the bar.
 struct BarOptions {
     int iconSize = kDefaultIconSize;  // in DIP
-    bool right = false;  // next to the notification area
+    bool nextToTray = false;  // next to the notification area
     bool showText = false;
     bool sameWidth = true;  // the buttons with text, as wide as the widest
     int maxButtonWidth = kDefaultMaxButtonWidth;  // with text
@@ -728,7 +728,7 @@ static BarOptions LoadBarOptions() {
     BarOptions options;
     if (int size = Wh_GetIntSetting(L"IconSize"); size > 0)
         options.iconSize = std::min(size, kMaxIconSize);
-    options.right = LoadStringSetting(L"Position") == L"notificationArea";
+    options.nextToTray = LoadStringSetting(L"Position") == L"notificationArea";
     options.showText = Wh_GetIntSetting(L"ItemNames.Show");
     options.sameWidth = LoadStringSetting(L"ItemNames.Width") != L"autosize";
     if (int width = Wh_GetIntSetting(L"ItemNames.MaxWidth"); width > 0)
@@ -1863,8 +1863,8 @@ struct Bar {
     StackPanel panel{nullptr};    // grippers, title, buttons and chevron
     Button backdrop{nullptr};     // behind the panel and its margin
     Panel buttons{nullptr};       // one button per item, nothing else
-    bool right = false;     // next to the notification area
-    bool vertical = false;  // on the left or right edge of the screen
+    bool nextToTray = false;  // next to the notification area
+    bool vertical = false;    // on the left or right edge of the screen
     double rowWidth = 0;    // of a vertical taskbar, for the buttons
     int perRow = 0;         // icons per row, if they wrap
     double gap = 0;  // currently added to the repeater's margin
@@ -2388,7 +2388,7 @@ static void SetGap(Bar& bar, double gap) {
     // from the bar. On a vertical taskbar, the same above or below them.
     double delta = gap - bar.gap;
     auto margin = bar.repeater.Margin();
-    if (bar.right) {
+    if (bar.nextToTray) {
         (bar.vertical ? margin.Bottom : margin.Right) += delta;
     } else {
         (bar.vertical ? margin.Top : margin.Left) += delta;
@@ -2404,9 +2404,9 @@ static void SetGap(Bar& bar, double gap) {
     g_jumpViewMonitor = MonitorFromWindow(bar.taskbar, MONITOR_DEFAULTTONEAREST);
     g_jumpViewVertical = bar.vertical;
     g_jumpViewOffset =
-        bar.right ? 0
-                  : static_cast<int>(std::lround(
-                        gap * bar.dpi / USER_DEFAULT_SCREEN_DPI));
+        bar.nextToTray ? 0
+                       : static_cast<int>(std::lround(
+                             gap * bar.dpi / USER_DEFAULT_SCREEN_DPI));
 }
 
 // Runs on every layout pass of the taskbar, so it only writes what changed:
@@ -2443,8 +2443,8 @@ static void UpdateBarLayout() {
             startBegin + (vertical ? bar.start.ActualHeight()
                                    : bar.start.ActualWidth());
         double trayBegin = vertical ? trayPoint.Y : trayPoint.X;
-        double begin = bar.right ? trayBegin - kBarMargin - length
-                                 : startEnd + kBarMargin;
+        double begin = bar.nextToTray ? trayBegin - kBarMargin - length
+                                      : startEnd + kBarMargin;
         bool show = startBegin >= -1 && begin >= startEnd &&
                     begin + length <= trayBegin;
 
@@ -2461,7 +2461,7 @@ static void UpdateBarLayout() {
         place(bar.panel, begin);
         // Also over the margin between the bar and Start or the notification
         // area, so that no click there goes to the taskbar either.
-        place(bar.backdrop, bar.right ? begin : begin - kBarMargin);
+        place(bar.backdrop, bar.nextToTray ? begin : begin - kBarMargin);
     } catch (...) {
         LogCurrentException();
     }
@@ -2597,11 +2597,11 @@ static Button CreateBackdrop(BarOptions const& options, bool vertical) {
     backdrop.Background(SolidColorBrush(color));
     // The margin, on the side of Start or of the notification area.
     if (vertical) {
-        backdrop.Padding(options.right ? Thickness{0, 0, 0, kBarMargin}
-                                       : Thickness{0, kBarMargin, 0, 0});
+        backdrop.Padding(options.nextToTray ? Thickness{0, 0, 0, kBarMargin}
+                                            : Thickness{0, kBarMargin, 0, 0});
     } else {
-        backdrop.Padding(options.right ? Thickness{0, 0, kBarMargin, 0}
-                                       : Thickness{kBarMargin, 0, 0, 0});
+        backdrop.Padding(options.nextToTray ? Thickness{0, 0, kBarMargin, 0}
+                                            : Thickness{kBarMargin, 0, 0, 0});
     }
     backdrop.IsTabStop(false);
     backdrop.AllowFocusOnInteraction(false);
@@ -2632,7 +2632,7 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     auto& bar = g_bar.emplace();
     bar.taskbar = taskbar;
     bar.dpi = dpi;
-    bar.right = options.right;
+    bar.nextToTray = options.nextToTray;
     bar.root = root;
     bar.repeater = repeater;
     bar.tray = tray;
@@ -2686,7 +2686,7 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     if (grippers) {
         leftGripper = CreateGripper(dpi, gripperOptions, false);
         // The one of the taskbar buttons, which follow the bar next to Start.
-        if (!options.right) {
+        if (!options.nextToTray) {
             rightGripper = CreateGripper(dpi, gripperOptions, true);
             rightGripper.Margin(vertical
                                     ? Thickness{0, 0, 0, kGripperEndGap}
