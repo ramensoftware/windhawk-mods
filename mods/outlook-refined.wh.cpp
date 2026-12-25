@@ -2,7 +2,7 @@
 // @id              outlook-refined
 // @name            Outlook Refined
 // @description     Restyles new Outlook: 18 skins, favorites groups, per-account compose buttons, folder colors, a resizable pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, print layout
-// @version         0.13.0
+// @version         0.13.1
 // @author          Analytic Endeavors
 // @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
@@ -98,13 +98,19 @@ that setting changes.
 ![The Skins tab](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/skins-tab-v1.webp)
 
 **Sync with Office.** With the [Skins for Office](https://windhawk.net/mods/office-skins) mod
-installed, the Skins tab has a Sync with Office button. It is one switch shared by both mods (in
+1.2.0 or later installed, the Skins tab has a Sync with Office button. It is one switch shared by both mods (in
 Word, Excel and PowerPoint it is Office and Outlook): while it is on, a skin picked in Outlook goes
 to Word, Excel and PowerPoint, and one picked there reaches Outlook the next time you switch to
 its window. Turning it on while the two show different skins asks which one both should use. An
 Office app set to Just this app keeps its own skin. The switch and the shared skin live in Skins
 for Office's choices file, which Outlook reads and writes but never creates; Outlook also notes
 there which skin it shows, and tells open Office windows to read the file again after a change.
+Turning this mod off while Outlook is open takes that note out again, so Office stops offering
+Office and Outlook; turned off or removed while Outlook is closed, the note stays until this mod
+runs again, and a pick in Office then changes Word, Excel and PowerPoint as usual. The file is
+found next to this mod's own storage folder, where Windhawk keeps Skins for Office's. While Skins
+for Office is paused, a pick in Outlook becomes the shared skin but Office keeps its own colors
+until the pause ends.
 
 **From, another account:** picking an address from another account in a
 draft's From menu moves the draft to that account in the same window instead
@@ -4339,7 +4345,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const SKIN_SRC = [0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff];
   // id, name, family (0 Everyday, 1 Vintage, 2 Fun), ramp (black to white), accent, and
   // optionally the other version's ramp and accent, used in place of the flip below.
-  // From kSkins in office-skins.wh.cpp; keep the two in step.
+  // From kSkins in office-skins.wh.cpp; keep the two in step, and kSkinIds in mod.cpp too.
   const SKINS = [
     ['ae', 'Analytic Endeavors', 0, [0x0a1628, 0x0d121a, 0x1a222e, 0x2a3a5a, 0x3d4f73, 0x8d8d9e, 0xd6dbe6, 0xffffff], 0x009999],
     ['blue', 'Blue Hills', 0, [0xece9d8, 0xf1efe2, 0xffffff, 0xd6d2c2, 0xaca899, 0x716f64, 0x1f1f1f, 0x000000], 0x316ac5],
@@ -5414,6 +5420,8 @@ void PutValue(const std::wstring& key, const std::wstring& value) {
 // Outlook's the next time a window asks for the state. [Outlook] Present and Skin tell
 // Office that Outlook is here and what it shows. The file and its folder are never
 // created here: without Skins for Office, none of this does anything.
+// The skin ids, in step with the page's SKINS table and Skins for Office's kSkins: a skin added to
+// one list goes into all three.
 constexpr std::wstring_view kSkinIds[] = {
     L"ae",           L"blue",          L"classic",      L"orchid",   L"frost",   L"paper",
     L"ink",          L"vintageblue",   L"vintagesilver", L"vintageblack", L"phosphor", L"neon",
@@ -5619,6 +5627,20 @@ void WriteOutlookSection(const std::wstring& file) {
     AcquireSRWLockExclusive(&g_publishedLock);
     g_publishedFile = file;
     ReleaseSRWLockExclusive(&g_publishedLock);
+}
+
+// Turning the mod off takes [Outlook] out of every choices file it may have written, so Skins for
+// Office stops offering Office and Outlook and reads sync as off. Not run when Outlook exits:
+// Windhawk does not unload mods then, so the section stays while the mod is merely closed.
+void NotifyOffice();
+void RemoveOutlookSections() {
+    bool removed = false;
+    for (const std::wstring& file : g_officeFiles) {
+        if (!FileExists(file)) continue;  // never create a file
+        WritePrivateProfileStringW(L"Outlook", nullptr, nullptr, file.c_str());
+        removed = true;
+    }
+    if (removed) NotifyOffice();
 }
 
 #ifdef OLKT_SYNC_TEST
@@ -6319,6 +6341,7 @@ void Wh_ModSettingsChanged() {
 // Runs after Windhawk has removed the hooks, so no new handlers appear. Waits up to
 // two minutes for WebView2 to release the ones it still holds before the DLL unloads.
 void Wh_ModUninit() {
+    RemoveOutlookSections();
     // Every view was torn down on its own thread above, so what is left is completion
     // handlers for windows that were being created during the disable. WebView2 lets
     // those go as soon as it finishes them, and the DLL must not be unmapped first.
