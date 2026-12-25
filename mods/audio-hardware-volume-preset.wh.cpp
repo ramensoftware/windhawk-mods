@@ -175,6 +175,7 @@ Select](https://windhawk.net/mods/voicemeeter-auto-output-select)
 
 #include <algorithm>
 #include <cwctype>
+#include <deque>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -194,6 +195,12 @@ enum class AudioEventType {
   DefaultChanged,
   EnforceCeiling,
   RefreshCeilingMonitor,
+};
+
+enum class ApplyReason {
+  Startup,
+  Connect,
+  Switch,
 };
 
 struct AudioEvent {
@@ -447,6 +454,7 @@ struct HudWindowState {
   int phase; // 0=hidden, 1=fade-in, 2=hold, 3=fade-out
   ULONGLONG phaseStartTick;
   int holdMs;
+  std::deque<HudToastPayload> queue;
 };
 
 static void AddRoundedRectPath(Gdiplus::GraphicsPath &path, Gdiplus::REAL x,
@@ -478,14 +486,17 @@ static POINT ComputeHudPos(HudCorner corner, int width, int height, int dpi) {
   int midX = (int)(mi.rcMonitor.left + mi.rcMonitor.right) / 2;
   int midY = (int)(mi.rcMonitor.top + mi.rcMonitor.bottom) / 2;
 
+  bool tbOnBottom = false;
   APPBARDATA abd = {};
   abd.cbSize = sizeof(abd);
   if (SHAppBarMessage(ABM_GETTASKBARPOS, &abd) &&
       abd.rc.left < mi.rcMonitor.right && abd.rc.right > mi.rcMonitor.left &&
       abd.rc.top < mi.rcMonitor.bottom && abd.rc.bottom > mi.rcMonitor.top) {
-    if (abd.uEdge == ABE_BOTTOM && abd.rc.top > midY &&
-        abd.rc.top < bottomEdge) {
-      bottomEdge = (int)abd.rc.top;
+    if (abd.uEdge == ABE_BOTTOM && abd.rc.top > midY) {
+      tbOnBottom = true;
+      if (abd.rc.top < bottomEdge) {
+        bottomEdge = (int)abd.rc.top;
+      }
     } else if (abd.uEdge == ABE_TOP && abd.rc.bottom < midY &&
                abd.rc.bottom > topEdge) {
       topEdge = (int)abd.rc.bottom;
@@ -504,15 +515,22 @@ static POINT ComputeHudPos(HudCorner corner, int width, int height, int dpi) {
       GetWindowRect(trayHwnd, &tbRect) && tbRect.left < mi.rcMonitor.right &&
       tbRect.right > mi.rcMonitor.left) {
     int tbHeight = (int)(tbRect.bottom - tbRect.top);
-    if (tbHeight >= MulDiv(24, dpi, 96) && tbRect.top > midY &&
-        tbRect.top < bottomEdge) {
-      bottomEdge = (int)tbRect.top;
+    if (tbHeight >= MulDiv(24, dpi, 96) && tbRect.top > midY) {
+      tbOnBottom = true;
+      if (tbRect.top < bottomEdge) {
+        bottomEdge = (int)tbRect.top;
+      }
     }
   }
 
-  // Keep above auto-hide, floating, or styled taskbars so clock/tray icons stay
-  // clear
-  if (bottomEdge >= (int)mi.rcMonitor.bottom - MulDiv(24, dpi, 96)) {
+  APPBARDATA stateAbd = {};
+  stateAbd.cbSize = sizeof(stateAbd);
+  bool isAutoHide = (SHAppBarMessage(ABM_GETSTATE, &stateAbd) & ABS_AUTOHIDE) != 0;
+
+  // Clear auto-hide or transparent/styled bottom taskbars without shifting
+  // bottom corners when the taskbar is docked on top, left, or right
+  if (tbOnBottom &&
+      (isAutoHide || bottomEdge >= (int)mi.rcMonitor.bottom - MulDiv(24, dpi, 96))) {
     bottomEdge = (int)mi.rcMonitor.bottom - MulDiv(52, dpi, 96);
   }
 
@@ -783,6 +801,32 @@ static void ApplyHudFrame(HWND hwnd, HudWindowState *state, BYTE alpha) {
   }
 }
 
+static void StartHudToastDisplay(HWND hwnd, HudWindowState *state,
+                                 const HudToastPayload &payload) {
+  if (!state) {
+    return;
+  }
+  KillTimer(hwnd, kHudAnimTimerId);
+  if (state->hBitmap) {
+    DeleteObject(state->hBitmap);
+    state->hBitmap = NULL;
+  }
+  state->hBitmap =
+      RenderHudPillBitmap(hwnd, payload, &state->bmpSize, &state->dstPos);
+  state->holdMs = std::clamp(payload.durationMs, 500, 5000);
+  if (state->hBitmap) {
+    state->phase = 1;
+    state->phaseStartTick = GetTickCount64();
+    ApplyHudFrame(hwnd, state, 25);
+    SetWindowPos(hwnd, HWND_TOPMOST, state->dstPos.x, state->dstPos.y,
+                 state->bmpSize.cx, state->bmpSize.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetTimer(hwnd, kHudAnimTimerId, 16, NULL);
+  } else {
+    state->phase = 0;
+  }
+}
+
 static LRESULT CALLBACK HudWndProc(HWND hwnd, UINT msg, WPARAM wParam,
                                    LPARAM lParam) {
   HudWindowState *state =
@@ -802,22 +846,12 @@ static LRESULT CALLBACK HudWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
 
     if (state) {
-      KillTimer(hwnd, kHudAnimTimerId);
-      if (state->hBitmap) {
-        DeleteObject(state->hBitmap);
-        state->hBitmap = NULL;
-      }
-      state->hBitmap =
-          RenderHudPillBitmap(hwnd, *payload, &state->bmpSize, &state->dstPos);
-      state->holdMs = std::clamp(payload->durationMs, 500, 5000);
-      if (state->hBitmap) {
-        state->phase = 1;
-        state->phaseStartTick = GetTickCount64();
-        ApplyHudFrame(hwnd, state, 25);
-        SetWindowPos(hwnd, HWND_TOPMOST, state->dstPos.x, state->dstPos.y,
-                     state->bmpSize.cx, state->bmpSize.cy,
-                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        SetTimer(hwnd, kHudAnimTimerId, 16, NULL);
+      if (state->phase != 0) {
+        if (state->queue.size() < 4) {
+          state->queue.push_back(*payload);
+        }
+      } else {
+        StartHudToastDisplay(hwnd, state, *payload);
       }
     }
     delete payload;
@@ -851,8 +885,14 @@ static LRESULT CALLBACK HudWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       // Fade out over 250ms
       if (elapsed >= 250) {
         KillTimer(hwnd, kHudAnimTimerId);
-        ShowWindow(hwnd, SW_HIDE);
-        state->phase = 0;
+        if (!state->queue.empty()) {
+          HudToastPayload nextPayload = state->queue.front();
+          state->queue.pop_front();
+          StartHudToastDisplay(hwnd, state, nextPayload);
+        } else {
+          ShowWindow(hwnd, SW_HIDE);
+          state->phase = 0;
+        }
       } else {
         BYTE a = (BYTE)std::clamp(255 - (int)(elapsed * 255 / 250), 0, 255);
         ApplyHudFrame(hwnd, state, a);
@@ -1281,7 +1321,8 @@ static void LoadSettings(bool settingsChanged) {
   }
 }
 
-static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
+static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId,
+                                ApplyReason reason = ApplyReason::Switch) {
   if (!pwstrDeviceId || !*pwstrDeviceId || !g_pEnumerator) {
     return;
   }
@@ -1471,6 +1512,12 @@ static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
         std::wstring hudSub;
         HudAccent accent = HudAccent::ConnectedGreen;
         std::wstring badge = std::to_wstring(finalTarget) + L"%";
+        std::wstring reasonPrefix =
+            (reason == ApplyReason::Connect)
+                ? L"Connected"
+                : ((reason == ApplyReason::Startup) ? L"Startup"
+                                                    : L"Output switched");
+
         if (hitMaxCeiling) {
           accent = HudAccent::LimitAmber;
           hudSub = (beforeVol >= 0 && beforeVol != finalTarget)
@@ -1484,12 +1531,19 @@ static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
                           std::to_wstring(beforeVol) + L"%")
                        : L"Min floor enforced";
         } else if (beforeVol >= 0 && beforeVol != finalTarget) {
-          hudSub = L"Connected \u00B7 Preset from " +
+          hudSub = reasonPrefix + L" \u00B7 Preset from " +
                    std::to_wstring(beforeVol) + L"%";
         } else {
-          hudSub = L"Connected \u00B7 Preset active";
+          hudSub = reasonPrefix + L" \u00B7 Preset active";
         }
-        ShowHudNotification(szFriendlyName, hudSub, badge, finalTarget, accent);
+
+        if (reason == ApplyReason::Connect ||
+            (reason == ApplyReason::Switch &&
+             (beforeVol != finalTarget || ruleTarget >= 0)) ||
+            (reason == ApplyReason::Startup && beforeVol != finalTarget)) {
+          ShowHudNotification(szFriendlyName, hudSub, badge, finalTarget,
+                              accent);
+        }
       } else {
         Wh_Log(L"  -> Failed to set volume on \"%s\" (hr=0x%08X)",
                szFriendlyName, hr);
@@ -1498,7 +1552,8 @@ static void ApplyVolumeToDevice(LPCWSTR pwstrDeviceId) {
       if (doUnmute) {
         pEndpointVolume->SetMute(FALSE, &kModVolumeContextGuid);
       }
-    } else if (!shouldApply && beforeVol >= 0) {
+    } else if (!shouldApply && beforeVol >= 0 &&
+               reason == ApplyReason::Connect) {
       ShowHudNotification(szFriendlyName, L"Connected \u00B7 In safe range",
                           std::to_wstring(beforeVol) + L"%", beforeVol,
                           HudAccent::ConnectedGreen);
@@ -1744,7 +1799,7 @@ static void InitTrackedDefaults() {
 }
 
 static std::wstring GetDeviceFriendlyName(LPCWSTR deviceId) {
-  std::wstring name = L"new audio output";
+  std::wstring name = L"Audio Output";
   if (!deviceId || !*deviceId || !g_pEnumerator) {
     return name;
   }
@@ -1771,50 +1826,10 @@ static std::wstring GetDeviceFriendlyName(LPCWSTR deviceId) {
 }
 
 static void TrackActiveRenderDevice(LPCWSTR deviceId) {
-  if (!deviceId || !*deviceId || !g_pEnumerator) {
-    return;
+  if (deviceId && *deviceId && IsEndpointActive(deviceId)) {
+    g_renderDeviceNames[deviceId] = GetDeviceFriendlyName(deviceId);
+    g_activeRenderDevices.insert(deviceId);
   }
-
-  IMMDevice *pDev = NULL;
-  if (FAILED(g_pEnumerator->GetDevice(deviceId, &pDev)) || !pDev) {
-    return;
-  }
-
-  bool isRender = false;
-  IMMEndpoint *pEndpoint = NULL;
-  if (SUCCEEDED(
-          pDev->QueryInterface(__uuidof(IMMEndpoint), (void **)&pEndpoint)) &&
-      pEndpoint) {
-    EDataFlow flow = eCapture;
-    if (SUCCEEDED(pEndpoint->GetDataFlow(&flow))) {
-      isRender = (flow == eRender);
-    }
-    pEndpoint->Release();
-  }
-
-  DWORD state = 0;
-  HRESULT hrState = pDev->GetState(&state);
-  if (!isRender || FAILED(hrState) || state != DEVICE_STATE_ACTIVE) {
-    pDev->Release();
-    return;
-  }
-
-  std::wstring name = L"Audio Output";
-  IPropertyStore *pProps = NULL;
-  if (SUCCEEDED(pDev->OpenPropertyStore(STGM_READ, &pProps)) && pProps) {
-    PROPVARIANT varName;
-    PropVariantInit(&varName);
-    if (SUCCEEDED(pProps->GetValue(PKEY_Device_FriendlyName, &varName))) {
-      if (varName.vt == VT_LPWSTR && varName.pwszVal && varName.pwszVal[0]) {
-        name = varName.pwszVal;
-      }
-      PropVariantClear(&varName);
-    }
-    pProps->Release();
-  }
-  pDev->Release();
-  g_renderDeviceNames[deviceId] = name;
-  g_activeRenderDevices.insert(deviceId);
 }
 
 static void HandleDeviceDisconnected(LPCWSTR deviceId, ULONGLONG now) {
@@ -2048,7 +2063,7 @@ static void ApplyToCurrentDefaultDevice() {
   if (SUCCEEDED(hr) && pDefaultDevice) {
     LPWSTR pwstrId = NULL;
     if (SUCCEEDED(pDefaultDevice->GetId(&pwstrId)) && pwstrId) {
-      ApplyVolumeToDevice(pwstrId);
+      ApplyVolumeToDevice(pwstrId, ApplyReason::Startup);
       CoTaskMemFree(pwstrId);
     }
     pDefaultDevice->Release();
@@ -2169,7 +2184,7 @@ static DWORD WINAPI AudioMonitorThread(LPVOID /*lpParam*/) {
             if (!ev.deviceId.empty()) {
               g_recentActivatedTicks[ev.deviceId] = now;
               TrackActiveRenderDevice(ev.deviceId.c_str());
-              ApplyVolumeToDevice(ev.deviceId.c_str());
+              ApplyVolumeToDevice(ev.deviceId.c_str(), ApplyReason::Connect);
               EnforceCeilingOnMonitoredDevice();
             }
             break;
