@@ -2,7 +2,7 @@
 // @id              metrology-start-menu
 // @name            Metrology Start Menu
 // @description     Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles
-// @version         1.0.2
+// @version         1.0.5
 // @author          Madelena
 // @github          https://github.com/Madelena
 // @license         MIT
@@ -27,9 +27,10 @@ tile sizes, drag and drop, live tiles and RSS tiles.
 - Start follows the Start settings in Windows (Settings > Personalization >
   Start), live: the folders next to the power button become rail buttons,
   the account button shows the account picture and name unless they are
-  hidden there, the All apps list follows its option there both ways, and
-  Show recently added apps and Show most used apps add those sections at
-  the top of the list, as in Windows 10. Start policies are ignored.
+  hidden there, and Show recently added apps and Show most used apps add
+  those sections at the top of the list, as in Windows 10. The All apps
+  option there is not followed: the hamburger button alone shows or hides
+  the list. Start policies are ignored.
 - Theme, tile style, background, icon style, the live tile animation
   (the Windows 10 slide or the Windows Phone 3D flip), group columns and tiles
   per group are set in Start itself: right-click an empty part of the tile
@@ -56,11 +57,20 @@ tile sizes, drag and drop, live tiles and RSS tiles.
 - Reads the Windows notification database, for apps' live tiles, and
   Steam's local library and play times, for Steam tiles. It sends none of
   this anywhere.
-- Goes online only for the feeds, calendars and website tiles you add, the
-  pictures they and live tiles point to, and Steam's public news and art
-  for the games on your Steam tiles.
-- Saves your layout to `%LOCALAPPDATA%\MetrologyStartMenu\layout.json`, and
-  a log file only when Troubleshooting > Write a log file is on.
+- Goes online only for tiles that need it, and sends no credentials. Its
+  requests carry the user agent `MetrologyStartMenu/<version>`.
+  - Feeds and calendars you add, refreshed on the interval set under Live
+    tiles.
+  - Website tiles: the page, its web app manifest and up to 8 icons, from
+    any host the page names; the site's own feed is added to the tile.
+  - Pictures that feeds, apps' notifications, custom tile icons and the
+    background picture point to.
+  - Steam tiles: news from `store.steampowered.com` and art missing from
+    Steam's local cache from `shared.akamai.steamstatic.com`.
+- Network use is turned on and off per tile, under Customize tile.
+- Saves your layout, and caches of icons and art, in this mod's folder in
+  Windhawk's storage, which only your account can open, and a log file
+  there only when Troubleshooting > Write a log file is on.
 */
 // ==/WindhawkModReadme==
 
@@ -604,11 +614,6 @@ constexpr int kUnsetAll = (1 << 9) - 1;
 struct Layout {
     int columns = 2;
     bool allApps = true;     // All apps list shown; see ShowAllApps
-    // Windows' ShowAllAppsSection last seen, -1 for never; see ReconcileAllApps.
-    int allAppsSeen = -1;
-    // Not saved: set when layout.json has allApps but no allAppsWindows, a
-    // hamburger choice made before the mod followed Windows' option.
-    bool allAppsChosen = false;
     double height = 0;       // DIPs dragged to, 0 for kStartHeight; see FitHeight
     // The appearance choices, each indexing its ChoiceSpec's names.
     int theme = 0;
@@ -757,7 +762,9 @@ std::atomic<bool> g_unloading{false};
 // Set once Wh_ModUninit returns, after which Windhawk's API must not be called
 // by leftover handlers still running in this pinned DLL (Wh_ModInit).
 std::atomic<bool> g_unloaded{false};
-std::thread g_worker;
+// No destructor: when Start exits without Wh_ModUninit, a joinable thread's
+// would call std::terminate. The same holds for every std::thread global.
+[[clang::no_destroy]] std::thread g_worker;
 Settings g_settings;
 
 
@@ -848,13 +855,13 @@ winrt::Windows::UI::Text::FontWeight MakeFontWeight(int weight) {
 
 // Apps enumerated on the worker, waiting for the UI thread to pick them up.
 std::mutex g_pendingMutex;
-std::shared_ptr<std::vector<AppEntry>> g_pendingApps;
+[[clang::no_destroy]] std::shared_ptr<std::vector<AppEntry>> g_pendingApps;
 
 // UI thread only.
 bool g_injected = false;
 // The thread Inject built the UI on, which Wh_ModUninit checks Remove reaches.
 DWORD g_uiThread = 0;
-Layout g_layout;
+[[clang::no_destroy]] Layout g_layout;
 // Set once g_layout holds a loaded or chosen layout, so saving cannot
 // overwrite layout.json with the empty one Inject starts from.
 bool g_layoutLoaded = false;
@@ -870,69 +877,74 @@ bool GlassIcons() {
 }
 
 
-// Windows' ShowAllAppsSection as ApplyPendingStart last applied it, -1 before
-// the first read (ReconcileAllApps).
-int g_allAppsWindows = -1;
-DragState g_drag;
-std::vector<AppEntry> g_apps;
+[[clang::no_destroy]] DragState g_drag;
+[[clang::no_destroy]] std::vector<AppEntry> g_apps;
+[[clang::no_destroy]]
 std::map<std::wstring, xm::Imaging::WriteableBitmap> g_icons;
 // Icons fetched again at a kBigIconPx side, keyed "id@side" (BigIconKey); the
 // keys ever queued, so a failed fetch is not retried; and the queue.
+[[clang::no_destroy]]
 std::map<std::wstring, xm::Imaging::WriteableBitmap> g_bigIcons;
-std::set<std::wstring> g_bigIconsAsked;
-std::vector<std::pair<std::wstring, int>> g_bigIconQueue;
+[[clang::no_destroy]] std::set<std::wstring> g_bigIconsAsked;
+[[clang::no_destroy]] std::vector<std::pair<std::wstring, int>> g_bigIconQueue;
 // Glass copies of g_icons and g_bigIcons under their keys, made only for
 // icons AppImage draws in glass; the keys asked, the queue, the Images
 // waiting, and the generation ForgetGlass bumps to drop a batch in flight.
+[[clang::no_destroy]]
 std::map<std::wstring, xm::Imaging::WriteableBitmap> g_glassIcons;
-std::set<std::wstring> g_glassAsked;
+[[clang::no_destroy]] std::set<std::wstring> g_glassAsked;
+[[clang::no_destroy]]
 std::vector<std::pair<std::wstring, xm::Imaging::WriteableBitmap>> g_glassQueue;
+[[clang::no_destroy]]
 std::vector<std::pair<std::wstring, xc::Image>> g_glassWaiting;
 int g_glassGeneration = 0;
 // Custom icons decoded in glass, keyed "uri@side" (GlassUriKey), null for
 // one that failed; the keys asked; and the queue of URIs, sides and covers.
+[[clang::no_destroy]]
 std::map<std::wstring, xm::Imaging::WriteableBitmap> g_glassUris;
-std::set<std::wstring> g_glassUrisAsked;
+[[clang::no_destroy]] std::set<std::wstring> g_glassUrisAsked;
 // The keys asked for or decoded since the last prune (PruneGlassUris).
-std::set<std::wstring> g_glassUrisUsed;
+[[clang::no_destroy]] std::set<std::wstring> g_glassUrisUsed;
+[[clang::no_destroy]]
 std::vector<std::tuple<std::wstring, int, bool>> g_glassUriQueue;
 // Keys that failed in a way that may pass, by the tick they are tried again.
-std::map<std::wstring, ULONGLONG> g_glassUriRetry;
+[[clang::no_destroy]] std::map<std::wstring, ULONGLONG> g_glassUriRetry;
 // GlassIcons as the app list last rendered (ApplyAppearance).
 bool g_glassRendered = false;
 // The squares behind glass All apps icons, recolored by ApplyTheme.
-xm::SolidColorBrush g_plateBrush{nullptr};
+[[clang::no_destroy]] xm::SolidColorBrush g_plateBrush{nullptr};
 // Physical pixels per XAML pixel, read when the tiles render.
 double g_iconScale = 1;
-std::map<std::wstring, std::wstring> g_names;
+[[clang::no_destroy]] std::map<std::wstring, std::wstring> g_names;
 // The installed Steam games' ids and names, by name, that Pin a Steam game
 // offers (ApplyPendingApps).
+[[clang::no_destroy]]
 std::vector<std::pair<std::wstring, std::wstring>> g_steamGames;
 // Strong, like every reference the mod keeps to an element without event
 // handlers: XAML drops such an element's WinRT wrapper while the element
 // stays on screen, and a weak reference to it then resolves to null.
-std::vector<std::pair<UIElement, Visibility>> g_hidden;
+[[clang::no_destroy]] std::vector<std::pair<UIElement, Visibility>> g_hidden;
 // Start's FrameRoot, strong so Remove can always detach g_root (see g_hidden).
-xc::Panel g_frameRoot{nullptr};
+[[clang::no_destroy]] xc::Panel g_frameRoot{nullptr};
 // Written through SetStartDispatcher only; the UI thread reads it directly,
 // any other thread through StartDispatcher.
-wui::Core::CoreDispatcher g_dispatcher{nullptr};
+[[clang::no_destroy]] wui::Core::CoreDispatcher g_dispatcher{nullptr};
 std::mutex g_dispatcherMutex;
 bool g_dark = true;
 // Tint drawn over the composition backdrop (BuildBackdrop); null when the
 // composition backdrop failed and the root fell back to XAML acrylic.
-xc::Grid g_tintLayer{nullptr};
+[[clang::no_destroy]] xc::Grid g_tintLayer{nullptr};
 // Fluent's 1px stroke around the frame, styled by RoundFrame.
-xc::Border g_frameStroke{nullptr};
+[[clang::no_destroy]] xc::Border g_frameStroke{nullptr};
 // An invisible tab stop that takes focus off a group name (ParkFocus), and is
 // the first one Start focuses when a click re-activates it.
-xc::ContentControl g_focusSink{nullptr};
+[[clang::no_destroy]] xc::ContentControl g_focusSink{nullptr};
 // The composition backdrop under g_tintLayer: its XAML host, its sprite, and
 // the Backdrop the sprite was last asked to show, -1 before the first, and
 // shows, which differs when Mica fell back to acrylic or Transparency effects,
 // as last read, is off.
-xc::Grid g_blurHost{nullptr};
-wc::SpriteVisual g_backdropSprite{nullptr};
+[[clang::no_destroy]] xc::Grid g_blurHost{nullptr};
+[[clang::no_destroy]] wc::SpriteVisual g_backdropSprite{nullptr};
 int g_backdropAsked = -1;
 int g_backdropShown = kAcrylic;
 bool g_backdropTransparency = true;
@@ -940,23 +952,23 @@ bool g_backdropTransparency = true;
 // to load, shown as acrylic until chosen again, tried again (RetryPicture)
 // or the UI is rebuilt (FailPicture); and the count of picture loads, so a
 // stale one is dropped.
-std::wstring g_backdropPicture;
-std::wstring g_pictureFailed;
+[[clang::no_destroy]] std::wstring g_backdropPicture;
+[[clang::no_destroy]] std::wstring g_pictureFailed;
 int g_pictureLoads = 0;
 // The tint over the background picture in ApplyTheme's XAML fallback, whose
 // picture is g_root's background (ShowFallbackPicture); null otherwise.
-xc::Grid g_pictureTint{nullptr};
+[[clang::no_destroy]] xc::Grid g_pictureTint{nullptr};
 // The Wallpaper backdrop (ShowWallpaper): its sprite, a child of
 // g_backdropSprite placed over Start's monitor, and the canvas it shows.
-wc::SpriteVisual g_wallpaperVisual{nullptr};
-xm::LoadedImageSurface g_wallpaperSurface{nullptr};
+[[clang::no_destroy]] wc::SpriteVisual g_wallpaperVisual{nullptr};
+[[clang::no_destroy]] xm::LoadedImageSurface g_wallpaperSurface{nullptr};
 // A newer canvas still loading, which replaces the one shown only once loaded
 // (TakeWallpaper), so the old wallpaper stays up meanwhile.
-xm::LoadedImageSurface g_wallpaperNext{nullptr};
+[[clang::no_destroy]] xm::LoadedImageSurface g_wallpaperNext{nullptr};
 // The key ReadWallpaper builds from the wallpaper's file, position, color and
 // monitor for the canvas shown, "" for none yet; the monitor it covers in
 // screen px; and the desktop's background color.
-std::wstring g_wallpaperKey;
+[[clang::no_destroy]] std::wstring g_wallpaperKey;
 RECT g_wallpaperMonitor{};
 COLORREF g_wallpaperColor = 0;
 // Whether the wallpaper could not be read, so Wallpaper shows acrylic until a
@@ -971,14 +983,16 @@ RECT g_wallpaperWanted{};
 bool g_backdropWallpaperReady = false;
 // Rounded clips of the window frame in Fluent style, on g_root's visual and
 // on g_backdropSprite, resized with g_root; null in Metro style.
+[[clang::no_destroy]]
 wc::CompositionRoundedRectangleGeometry g_frameClip{nullptr};
+[[clang::no_destroy]]
 wc::CompositionRoundedRectangleGeometry g_backdropClip{nullptr};
-wui::ViewManagement::UISettings g_uiSettings{nullptr};
+[[clang::no_destroy]] wui::ViewManagement::UISettings g_uiSettings{nullptr};
 winrt::event_token g_colorToken{};
 winrt::event_token g_effectsToken{};
 winrt::event_token g_activatedToken{};
 winrt::event_token g_windowSizeToken{};
-xc::Grid g_root{nullptr};
+[[clang::no_destroy]] xc::Grid g_root{nullptr};
 // Start's height on screen: the layout's, clamped to the monitor (FitHeight).
 double g_height = kStartHeight;
 // Full screen's width on screen, the work area's (FitHeight), 0 until read.
@@ -988,29 +1002,29 @@ double g_fullWidth = 0;
 bool g_fullShown = false;
 bool g_fullApps = false;
 // The search box and list together, collapsed when the list is hidden.
-FrameworkElement g_appColumn{nullptr};
+[[clang::no_destroy]] FrameworkElement g_appColumn{nullptr};
 // Clip of the Canvas holding g_appColumn, trimmed to the list's grid column
 // as the list slides (SetListWidth).
-xm::RectangleGeometry g_appClip{nullptr};
-xc::Button g_hamburger{nullptr};
+[[clang::no_destroy]] xm::RectangleGeometry g_appClip{nullptr};
+[[clang::no_destroy]] xc::Button g_hamburger{nullptr};
 // The rail, which RebuildRail swaps for a new one when the Start settings
 // change.
-UIElement g_rail{nullptr};
+[[clang::no_destroy]] UIElement g_rail{nullptr};
 // The Pinned tiles and All apps rail buttons, shown in place of the hamburger
 // button in full screen mode only.
-xc::StackPanel g_railViews{nullptr};
+[[clang::no_destroy]] xc::StackPanel g_railViews{nullptr};
 // The tile area's ScrollViewer, hidden behind full screen's All apps view.
-xc::ScrollViewer g_tileScroll{nullptr};
+[[clang::no_destroy]] xc::ScrollViewer g_tileScroll{nullptr};
 // The Group::key of the group a tile area menu request came from, 0 outside
 // every group: set by BuildGroup, taken and cleared as the menu opens.
 uint64_t g_menuGroupKey = 0;
 // The rail button that shows or hides the mobile device panel
 // (UpdateCompanionButton).
-xc::Button g_companionButton{nullptr};
-xc::StackPanel g_appList{nullptr};
-xc::ScrollViewer g_appScroll{nullptr};
-xc::Grid g_jumpOverlay{nullptr};
-xc::StackPanel g_tileColumns{nullptr};
+[[clang::no_destroy]] xc::Button g_companionButton{nullptr};
+[[clang::no_destroy]] xc::StackPanel g_appList{nullptr};
+[[clang::no_destroy]] xc::ScrollViewer g_appScroll{nullptr};
+[[clang::no_destroy]] xc::Grid g_jumpOverlay{nullptr};
+[[clang::no_destroy]] xc::StackPanel g_tileColumns{nullptr};
 // What a dialog's Browse button picks (DescribePick).
 enum PickKind {
     kPickIcon,
@@ -1066,39 +1080,41 @@ struct DialogSpec {
 // dialog it shows, null when none. The parts below are the card's, rebuilt by
 // ShowDialog and null while no dialog shows; the handlers reach them through
 // these globals, as capturing them would keep the card alive in a cycle.
-xc::Grid g_dialog{nullptr};
-std::shared_ptr<DialogSpec> g_dialogSpec;
-xc::TextBox g_dialogBox{nullptr};
-xc::ListView g_dialogList{nullptr};
-xc::TextBlock g_dialogError{nullptr};
-std::vector<xc::Button> g_dialogBrowse;
+[[clang::no_destroy]] xc::Grid g_dialog{nullptr};
+[[clang::no_destroy]] std::shared_ptr<DialogSpec> g_dialogSpec;
+[[clang::no_destroy]] xc::TextBox g_dialogBox{nullptr};
+[[clang::no_destroy]] xc::ListView g_dialogList{nullptr};
+[[clang::no_destroy]] xc::TextBlock g_dialogError{nullptr};
+[[clang::no_destroy]] std::vector<xc::Button> g_dialogBrowse;
 // A settings page's rows, their scroller, its preview's box, and its OK
 // button, null while no page shows; its status lines, each with what words
 // it (RefreshSettingsPage); and its text boxes' commits (FlushSettings).
-xc::StackPanel g_settingsRows{nullptr};
-xc::ScrollViewer g_settingsScroll{nullptr};
-xc::Viewbox g_settingsPreview{nullptr};
-xc::Button g_dialogPrimary{nullptr};
+[[clang::no_destroy]] xc::StackPanel g_settingsRows{nullptr};
+[[clang::no_destroy]] xc::ScrollViewer g_settingsScroll{nullptr};
+[[clang::no_destroy]] xc::Viewbox g_settingsPreview{nullptr};
+[[clang::no_destroy]] xc::Button g_dialogPrimary{nullptr};
+[[clang::no_destroy]]
 std::vector<std::pair<xc::TextBlock, std::function<std::wstring()>>>
     g_settingsStatuses;
-std::vector<std::function<xc::TextBox()>> g_settingsFlush;
+[[clang::no_destroy]] std::vector<std::function<xc::TextBox()>> g_settingsFlush;
 // Each settings group's child rows and what opens them (RevealSettingsBox).
+[[clang::no_destroy]]
 std::vector<std::pair<winrt::weak_ref<xc::StackPanel>, std::function<void()>>>
     g_settingsGroups;
 // Waits for typing to pause before a live text box commits (FlushSettings).
-DispatcherTimer g_settingsTimer{nullptr};
+[[clang::no_destroy]] DispatcherTimer g_settingsTimer{nullptr};
 // A dropdown's open list, drawn over the dialog (ShowDropList), and the
 // dropdown it opened from; null while none is open.
-xc::Grid g_dropLayer{nullptr};
-xc::Control g_dropAnchor{nullptr};
-std::map<wchar_t, FrameworkElement> g_letterHeaders;
-std::wstring g_filter;
+[[clang::no_destroy]] xc::Grid g_dropLayer{nullptr};
+[[clang::no_destroy]] xc::Control g_dropAnchor{nullptr};
+[[clang::no_destroy]] std::map<wchar_t, FrameworkElement> g_letterHeaders;
+[[clang::no_destroy]] std::wstring g_filter;
 // Ticks of the last hide signal and of the last close CloseStart or its late
 // check asked for.
 ULONGLONG g_hiddenAt = 0;
 ULONGLONG g_closeAskedAt = 0;
 // One-shot timer of CloseStartLater, kept so Remove can stop it.
-DispatcherTimer g_closeTimer{nullptr};
+[[clang::no_destroy]] DispatcherTimer g_closeTimer{nullptr};
 
 
 void RenderTiles();
@@ -1107,7 +1123,6 @@ void RefitColumns();
 void RenderAppList();
 void FitStart();
 void ShowAllApps(bool show, bool slide = true);
-void WriteAllAppsSetting(bool show);
 void UpdateBadges();
 HWND FindStartWindow();
 void RunFromWindowThread(HWND hwnd, void (*proc)());
@@ -1626,7 +1641,7 @@ constexpr ULONGLONG kLogMaxBytes = 4 * 1024 * 1024;
 constexpr unsigned kLogCheckLines = 1024;
 // The log file's path, set once by Wh_ModInit (LogFilePath) before any thread
 // starts, and "" until then or when it could not be made.
-std::wstring g_logPath;
+[[clang::no_destroy]] std::wstring g_logPath;
 // The Write a log file setting (ReadLogSetting).
 std::atomic<bool> g_logToFile{false};
 
@@ -1687,29 +1702,287 @@ void Log(const wchar_t* format, ...) {
 }
 
 
+
+// =============================================================================
+// UNLOAD TRACKING
+// =============================================================================
+// Tracks everything that can still call into this DLL, so Wh_ModUninit can
+// revoke or wait for it and unload without pinning the DLL (#129).
+
+
+// An event handler ON attached, revoked by RevokeHandlers.
+struct HandlerEntry {
+    winrt::weak_ref<wf::IInspectable> weak;  // the source, if an element
+    wf::IInspectable strong{nullptr};        // else the source itself
+    std::weak_ptr<struct InFlight> live;     // expires with the delegate
+    std::function<void(wf::IInspectable const&)> revoke;
+};
+[[clang::no_destroy]] std::vector<HandlerEntry> g_handlers;
+// The size of g_handlers that next prunes it of sources gone since.
+size_t g_handlerPrune = 256;
+// Event delegates, dispatcher callbacks, async operations and effects not yet
+// released, which Wh_ModUninit waits for (WaitInFlight).
+std::atomic<int> g_inFlight{0};
+// Async operations whose Completed handler is this DLL's (TrackOp).
+[[clang::no_destroy]] std::mutex g_opsMutex;
+[[clang::no_destroy]] std::vector<wf::IAsyncInfo> g_ops;
+// WinHTTP requests in flight, closed by CancelHttp to end a blocked HttpGet.
+[[clang::no_destroy]] std::mutex g_httpMutex;
+[[clang::no_destroy]] std::set<HINTERNET> g_httpRequests;
+// Set when Remove ran for the unload, so nothing of the UI is left attached.
+std::atomic<bool> g_removed{false};
+
+
+// In-flight work's share of g_inFlight, given back when it is destroyed.
+struct InFlight {
+    InFlight() { g_inFlight++; }
+    ~InFlight() { g_inFlight--; }
+};
+
+
+// HANDLER COUNTER
+// Wraps `handler` so that its delegate counts in g_inFlight for as long as
+// its source holds it; ON's wrapper.
+template <class H>
+auto CountHandler(H handler, std::shared_ptr<InFlight> const& live) {
+    return [handler = std::move(handler), live](auto&&... args) mutable {
+        return handler(args...);
+    };
+}
+
+
+// HANDLER TRACKER
+// Attaches a handler to `source` with `add`, records it for RevokeHandlers
+// and returns its token; called through ON, on the UI thread.
+template <class S, class Add, class Revoke>
+winrt::event_token TrackHandler(S const& source, Add&& add, Revoke revoke) {
+    auto live = std::make_shared<InFlight>();
+    winrt::event_token token = add(source, live);
+    HandlerEntry entry;
+    entry.live = live;
+    wf::IInspectable object = source.template as<wf::IInspectable>();
+    // Asking a source that is not an element for a weak reference crashed
+    // Start, in from_com_ref, instead of throwing.
+    if (object.template try_as<DependencyObject>()) {
+        entry.weak = winrt::make_weak(object);
+    } else {
+        entry.strong = object;
+    }
+    entry.revoke = [token, revoke](wf::IInspectable const& o) {
+        revoke(o.template as<S>(), token);
+    };
+    // Tiles are rebuilt often, and each rebuild leaves its handlers here.
+    if (g_handlers.size() >= g_handlerPrune) {
+        std::erase_if(g_handlers, [](HandlerEntry const& e) {
+            return e.live.expired() || (!e.strong && !e.weak.get());
+        });
+        g_handlerPrune = std::max<size_t>(256, g_handlers.size() * 2);
+    }
+    g_handlers.push_back(std::move(entry));
+    return token;
+}
+
+// Attaches a handler as source.Event(handler) would, recorded so that Remove
+// can revoke it (RevokeHandlers); evaluates `source` once.
+#define ON(source, Event, ...)                                           \
+    TrackHandler(                                                        \
+        (source),                                                        \
+        [&](auto const& s_, std::shared_ptr<InFlight> const& l_) {       \
+            return s_.Event(CountHandler(__VA_ARGS__, l_));              \
+        },                                                               \
+        [](auto const& s_, winrt::event_token t_) { s_.Event(t_); })
+
+
+// HANDLER REVOKER
+// Revokes every handler ON attached whose source still lives, and forgets
+// them all; on the UI thread.
+void RevokeHandlers() {
+    size_t revoked = 0;
+    for (auto& e : g_handlers) {
+        // One try each, so a revoke that throws leaves no other attached.
+        try {
+            wf::IInspectable o = e.strong ? e.strong : e.weak.get();
+            if (o) {
+                e.revoke(o);
+                revoked++;
+            }
+        } catch (...) {
+        }
+    }
+    Log(L"[remove] revoked %zu handlers of %zu recorded", revoked,
+        g_handlers.size());
+    g_handlers.clear();
+}
+
+
+// DISPATCHER POSTER
+// Posts `fn` to run on dispatcher `d` at `priority`, counted in g_inFlight
+// until it has run or been dropped; posts nothing once the mod is unloading.
+void Post(wui::Core::CoreDispatcher const& d,
+          wui::Core::CoreDispatcherPriority priority,
+          std::function<void()> fn) {
+    // Counted before the check, so Wh_ModUninit's wait sees any post past it.
+    auto done = std::make_shared<InFlight>();
+    if (g_unloading || !d) {
+        return;
+    }
+    try {
+        d.RunAsync(priority, [fn = std::move(fn), done] { fn(); });
+    } catch (...) {
+    }
+}
+
+
+// The work of a thread RunDetached started, and the DLL reference it holds.
+struct DetachedJob {
+    std::function<void()> fn;
+    HMODULE self = nullptr;
+};
+
+
+// DETACHED THREAD PROC
+// Runs a DetachedJob, then gives back its DLL reference; the thread
+// procedure of RunDetached.
+DWORD WINAPI RunDetachedJob(void* param) {
+    auto* job = static_cast<DetachedJob*>(param);
+    HMODULE self = job->self;
+    try {
+        job->fn();
+    } catch (...) {
+    }
+    delete job;
+    // Returns into nothing of this DLL, which may be unmapped by then.
+    FreeLibraryAndExitThread(self, 0);
+}
+
+
+// DETACHED THREAD STARTER
+// Starts `fn` on a thread of its own that holds a reference on this DLL, so
+// it may outlast Wh_ModUninit; Post drops what it posts after that.
+template <class F>
+void RunDetached(F&& fn) {
+    auto* job = new DetachedJob{std::function<void()>(std::forward<F>(fn))};
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                       reinterpret_cast<LPCWSTR>(&RunDetachedJob), &job->self);
+    HANDLE h = CreateThread(nullptr, 0, RunDetachedJob, job, 0, nullptr);
+    if (h) {
+        CloseHandle(h);
+        return;
+    }
+    if (job->self) FreeLibrary(job->self);
+    delete job;
+}
+
+
+// ASYNC OPERATION TRACKER
+// Attaches `handler` as `op`'s Completed handler, recording `op` so that
+// Wh_ModUninit can cancel it (CancelOps) and counting it in g_inFlight until
+// its handler is released.
+template <class Op, class Handler>
+void TrackOp(Op const& op, Handler handler) {
+    auto done = std::make_shared<InFlight>();
+    wf::IAsyncInfo info = op.template as<wf::IAsyncInfo>();
+    {
+        std::lock_guard lock(g_opsMutex);
+        g_ops.push_back(info);
+    }
+    op.Completed([handler, done, info](auto const& o, wf::AsyncStatus status) {
+        {
+            std::lock_guard lock(g_opsMutex);
+            std::erase(g_ops, info);
+        }
+        handler(o, status);
+    });
+}
+
+
+// OPERATION CANCELER
+// Cancels every async operation TrackOp still holds, so their handlers run.
+void CancelOps() {
+    std::vector<wf::IAsyncInfo> ops;
+    {
+        std::lock_guard lock(g_opsMutex);
+        ops = g_ops;
+    }
+    for (auto const& op : ops) {
+        try {
+            op.Cancel();
+        } catch (...) {
+        }
+    }
+    if (!ops.empty()) Log(L"[uninit] canceled %zu operations", ops.size());
+}
+
+
+// HTTP CANCELER
+// Closes every WinHTTP request in flight, which ends the HttpGet blocked on
+// it at once; HttpGet then leaves the handle alone.
+void CancelHttp() {
+    std::lock_guard lock(g_httpMutex);
+    for (HINTERNET r : g_httpRequests) WinHttpCloseHandle(r);
+    if (!g_httpRequests.empty()) {
+        Log(L"[uninit] closed %zu web requests", g_httpRequests.size());
+    }
+    g_httpRequests.clear();
+}
+
+
+// IN-FLIGHT WAITER
+// Waits up to `ms` for g_inFlight to reach zero; returns whether it did.
+bool WaitInFlight(DWORD ms) {
+    ULONGLONG until = GetTickCount64() + ms;
+    while (g_inFlight > 0 && GetTickCount64() < until) Sleep(10);
+    if (g_inFlight > 0) return false;
+    // The last count is given back inside a destructor still running here.
+    Sleep(100);
+    return g_inFlight == 0;
+}
+
+
+std::wstring ReadUserSid();
+std::wstring UserStorageDir();
+std::wstring FileUri(std::wstring const& path);
+
+
+void MoveOldData(std::wstring const& dir);
+
+
 // LAYOUT PATH BUILDER
-// Builds the layout file's path, "" when %LOCALAPPDATA% cannot be read,
-// creating its folder on the first call and again on `remake`, which a save
-// passes in case the folder was deleted since.
+// Builds the layout file's path, in the data folder of this user's folder in
+// the mod's storage (UserStorageDir), where the caches go too; "" when that
+// cannot be made. Makes the folder on the first call and again on `remake`,
+// which a save passes in case the folder was deleted since.
 std::wstring LayoutPath(bool remake = false) {
     // Kept, as the worker asks at every poll, from any thread.
     static std::mutex mutex;
-    static std::wstring dir;
+    [[clang::no_destroy]] static std::wstring dir;
     std::lock_guard lock(mutex);
     if (dir.empty()) {
-        wchar_t base[MAX_PATH];
-        DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
-        if (!n || n >= MAX_PATH) {
+        std::wstring user = UserStorageDir();
+        if (user.empty()) {
             return {};
         }
-        dir = std::wstring(base) + L"\\MetrologyStartMenu";
-        // Adopts the folder used before the rename from "Windows 10 Start
-        // Tiles".
-        MoveFileW((std::wstring(base) + L"\\Windows10StartTiles").c_str(),
-                  dir.c_str());
+        dir = user + L"\\data";
         remake = true;
     }
-    if (remake) CreateDirectoryW(dir.c_str(), nullptr);
+    if (remake) {
+        // Its own access, without the parent's app packages, which only
+        // SearchHost's log needs.
+        PSECURITY_DESCRIPTOR sd = nullptr;
+        std::wstring sddl =
+            L"D:P(A;OICI;FA;;;" + ReadUserSid() + L")(A;OICI;FA;;;SY)";
+        if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) {
+            SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
+            CreateDirectoryW(dir.c_str(), &sa);
+            LocalFree(sd);
+        }
+        static bool moved = false;
+        if (!moved) {
+            moved = true;
+            MoveOldData(dir);
+        }
+    }
     return dir + L"\\layout.json";
 }
 
@@ -1796,6 +2069,89 @@ FileRead ReadWholeFile(std::wstring const& path, std::string& out) {
         return FileRead::Unreadable;
     }
     return FileRead::Read;
+}
+
+
+// FOLDER TREE REMOVER
+// Removes folder `path` and everything in it, as far as it can.
+void RemoveTree(std::wstring const& path) {
+    WIN32_FIND_DATAW found;
+    HANDLE h = FindFirstFileW((path + L"\\*").c_str(), &found);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            std::wstring name = found.cFileName;
+            if (name == L"." || name == L"..") continue;
+            std::wstring child = path + L"\\" + name;
+            // A link is removed itself, never followed into.
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                !(found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+                RemoveTree(child);
+            } else if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                RemoveDirectoryW(child.c_str());
+            } else {
+                DeleteFileW(child.c_str());
+            }
+        } while (FindNextFileW(h, &found));
+        FindClose(h);
+    }
+    RemoveDirectoryW(path.c_str());
+}
+
+
+// OLD DATA MOVER
+// Moves layout.json, layout.bad.json and the website icons they name from
+// %LOCALAPPDATA%\MetrologyStartMenu, where versions before 1.0.4 kept them,
+// into `dir`, then removes the other caches and the old folder once empty.
+//
+// TODO: remove once no install older than 1.0.4 is likely left.
+void MoveOldData(std::wstring const& dir) {
+    wchar_t base[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
+    if (!n || n >= MAX_PATH) {
+        return;
+    }
+    std::wstring old = std::wstring(base) + L"\\MetrologyStartMenu";
+    DWORD attrs = GetFileAttributesW(old.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        return;
+    }
+    // Copied, not moved, so each file takes the new folder's access.
+    WIN32_FIND_DATAW found;
+    HANDLE h = FindFirstFileW((old + L"\\sites\\*").c_str(), &found);
+    if (h != INVALID_HANDLE_VALUE) {
+        CreateDirectoryW((dir + L"\\sites").c_str(), nullptr);
+        do {
+            if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            CopyFileW((old + L"\\sites\\" + found.cFileName).c_str(),
+                      (dir + L"\\sites\\" + found.cFileName).c_str(), TRUE);
+        } while (FindNextFileW(h, &found));
+        FindClose(h);
+    }
+    // Website tiles save their icon's file URI, which must follow the move.
+    std::string from = winrt::to_string(FileUri(old + L"\\"));
+    std::string to = winrt::to_string(FileUri(dir + L"\\"));
+    for (wchar_t const* name : {L"layout.json", L"layout.bad.json"}) {
+        std::wstring source = old + L"\\" + name, target = dir + L"\\" + name;
+        std::string bytes;
+        if (GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES ||
+            ReadWholeFile(source, bytes) != FileRead::Read) {
+            continue;
+        }
+        for (size_t at = 0; !from.empty() && !to.empty() &&
+                            (at = bytes.find(from, at)) != std::string::npos;
+             at += to.size()) {
+            bytes.replace(at, from.size(), to);
+        }
+        if (WriteFileAtomic(target, bytes)) {
+            DeleteFileW(source.c_str());
+            Log(L"[layout] moved %s into the mod's storage", name);
+        }
+    }
+    for (wchar_t const* cache : {L"steam", L"jumpicons", L"art", L"sites"}) {
+        RemoveTree(old + L"\\" + cache);
+    }
+    // Fails, leaving it, while anything else is still there.
+    RemoveDirectoryW(old.c_str());
 }
 
 
@@ -1987,10 +2343,6 @@ std::string LayoutToJson(Layout const& layout, int cells) {
                        wj::JsonValue::CreateNumberValue(layout.columns));
     root.SetNamedValue(L"allApps",
                        wj::JsonValue::CreateBooleanValue(layout.allApps));
-    if (layout.allAppsSeen >= 0) {
-        root.SetNamedValue(L"allAppsWindows",
-                           wj::JsonValue::CreateBooleanValue(layout.allAppsSeen));
-    }
     // Written only once dragged, so an unresized Start saves as it always has.
     if (layout.height > 0) {
         root.SetNamedValue(L"height", wj::JsonValue::CreateNumberValue(layout.height));
@@ -2066,36 +2418,6 @@ void SaveLayout() {
         Log(L"[layout] save failed, layout.json left as it was: %u",
             GetLastError());
     }
-}
-
-
-// ALL APPS RECONCILER
-// Reconciles g_layout's All apps choice with Windows' ShowAllAppsSection,
-// which wins only when it changed since last seen, or on first sight when the
-// layout holds no hamburger choice; returns true when the layout changed.
-bool ReconcileAllApps() {
-    if (g_allAppsWindows < 0 || g_layout.allAppsSeen == g_allAppsWindows) {
-        return false;
-    }
-    bool windows = g_allAppsWindows;
-    // A layout saved before the mod followed this option holds its choice,
-    // and Windows is brought in line with it.
-    if (g_layout.allAppsSeen < 0 && g_layout.allAppsChosen) {
-        g_layout.allAppsSeen = g_allAppsWindows;
-        Log(L"[start] All apps list keeps the layout's choice (%s), Windows "
-            L"has it %s",
-            g_layout.allApps ? L"shown" : L"hidden", windows ? L"shown" : L"hidden");
-        if (g_layout.allApps != windows) {
-            WriteAllAppsSetting(g_layout.allApps);
-        }
-        return true;
-    }
-    Log(L"[start] All apps list follows Windows' setting: %s (was %s, seen %d)",
-        windows ? L"shown" : L"hidden", g_layout.allApps ? L"shown" : L"hidden",
-        g_layout.allAppsSeen);
-    g_layout.allAppsSeen = g_allAppsWindows;
-    g_layout.allApps = windows;
-    return true;
 }
 
 
@@ -2271,11 +2593,6 @@ std::optional<Layout> LayoutFromJson(std::string const& utf8, int& cells) {
     layout.columns = std::clamp(
         (int)root.GetNamedNumber(L"columns", 2), 1, kMaxColumns);
     layout.allApps = root.GetNamedBoolean(L"allApps", true);
-    if (root.HasKey(L"allAppsWindows")) {
-        layout.allAppsSeen = root.GetNamedBoolean(L"allAppsWindows", true);
-    } else {
-        layout.allAppsChosen = root.HasKey(L"allApps");
-    }
     layout.height = std::clamp(root.GetNamedNumber(L"height", 0), 0.0, 10000.0);
     // Older layouts' *Setting keys, the Windhawk values last seen, are
     // ignored; a choice missing here is marked for MigrateSettings.
@@ -2333,7 +2650,7 @@ std::optional<Layout> ParseLayoutText(std::string utf8, int& cells) {
 // Where Windhawk stores this mod's settings, read directly by StoredSetting;
 // the tests point it at a key of their own.
 HKEY g_settingsRoot = HKEY_LOCAL_MACHINE;
-std::wstring g_settingsKey =
+[[clang::no_destroy]] std::wstring g_settingsKey =
     L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings";
 
 
@@ -2517,7 +2834,6 @@ LayoutLoad LoadLayout() {
         if (reflow) ReflowTiles(g.tiles);
         ArrangeTiles(g.tiles, -1);
     }
-    save |= ReconcileAllApps();
     if (unplaced) {
         Log(L"[layout] gave cells to tiles saved without them");
         save = true;
@@ -2585,7 +2901,6 @@ Group PlayGroup(int column) {
 Layout FirstLayout(Layout const& early) {
     Layout first;
     first.allApps = early.allApps;
-    first.allAppsSeen = early.allAppsSeen;
     first.height = early.height;
     first.theme = early.theme;
     first.tileStyle = early.tileStyle;
@@ -2660,12 +2975,26 @@ struct ImportResult {
 };
 
 
+// JUMP TASK FORGETTER
+// Forgets a Jump List tile's saved task, so a task from an imported file runs
+// only once the user pins it again from the app's own Jump List.
+void ForgetJumpTask(Tile& t) {
+    JumpPin& jump = t.jump;
+    jump.target.clear();
+    jump.args.clear();
+    jump.dir.clear();
+    jump.linkAppId.clear();
+    jump.context.clear();
+}
+
+
 // THE LAYOUT IMPORTER
 // Imports `from`, its tiles arranged for `cells` across a group, into `into`
 // as `mode` says, leaving out tiles whose app `installed` denies (Replace
 // keeps one the file already hid as missing) and, with Add, apps `into`
 // pins, repacking each group that lost a tile or changed cells and dropping
-// any left empty.
+// any left empty; Jump List tiles keep their files but not their tasks
+// (ForgetJumpTask).
 ImportResult ImportLayout(Layout& into, Layout from, int cells, int mode,
                           std::function<bool(std::wstring const&)> const& installed) {
     ImportResult result;
@@ -2691,6 +3020,7 @@ ImportResult ImportLayout(Layout& into, Layout from, int cells, int mode,
         // if its app is installed, at its cell.
         for (auto* list : {&g.tiles, &g.missing}) {
             for (auto& t : *list) {
+                ForgetJumpTask(t);
                 // Still waiting for its app, as ReconcileMissingTiles left it.
                 if (mode == kImportReplace && list == &g.missing &&
                     !installed(t.id)) {
@@ -2735,10 +3065,8 @@ ImportResult ImportLayout(Layout& into, Layout from, int cells, int mode,
             }
         }
         from.unset = 0;
-        // It follows this PC's Windows setting (ReconcileAllApps).
+        // The hamburger's choice is this PC's, not the file's.
         from.allApps = into.allApps;
-        from.allAppsSeen = into.allAppsSeen;
-        from.allAppsChosen = into.allAppsChosen;
         into = std::move(from);
     }
     if (mode != kImportAdd) {
@@ -3023,7 +3351,7 @@ void CloseStartLater() {
         g_closeTimer = DispatcherTimer();
         // Long enough for a close the shell began to send its hide signal.
         g_closeTimer.Interval(std::chrono::milliseconds(750));
-        g_closeTimer.Tick([](auto&&, auto&&) {
+        ON(g_closeTimer, Tick, [](auto&&, auto&&) {
             g_closeTimer.Stop();
             ULONGLONG since = GetTickCount64() - g_closeAskedAt;
             wchar_t const* cloak = ReadCloak();
@@ -3163,7 +3491,7 @@ struct AppActions {
 
 // ReadAppActions' answers per AppsFolder id, kept because building an app's
 // shell menu takes up to a few hundred ms; ApplyPendingApps clears it.
-std::map<std::wstring, AppActions> g_appActions;
+[[clang::no_destroy]] std::map<std::wstring, AppActions> g_appActions;
 
 
 // APP ITEM PARSER
@@ -3364,10 +3692,10 @@ struct TaskbarTask {
 // The queue and the states read, both under g_taskbarMutex; g_taskbarWake
 // tells the taskbar thread to look at the queue or to stop.
 std::mutex g_taskbarMutex;
-std::deque<TaskbarTask> g_taskbarQueue;
-std::map<std::wstring, TaskbarState> g_taskbarStates;
+[[clang::no_destroy]] std::deque<TaskbarTask> g_taskbarQueue;
+[[clang::no_destroy]] std::map<std::wstring, TaskbarState> g_taskbarStates;
 HANDLE g_taskbarWake = nullptr;
-std::thread g_taskbarThread;
+[[clang::no_destroy]] std::thread g_taskbarThread;
 // 1 once the taskbar thread holds the pin surface, 0 if it could not get it,
 // -1 before it tried; the menus offer the taskbar items only at 1.
 std::atomic<int> g_pinSurface{-1};
@@ -3536,7 +3864,7 @@ void RunTaskbarTask(IPinnableSurface* surface, TaskbarTask const& task) {
         // The shell menu is built on the UI thread, as InvokeAppVerb's other
         // callers do.
         if (auto d = StartDispatcher()) {
-            d.RunAsync(wui::Core::CoreDispatcherPriority::Normal, [id = task.id] {
+            Post(d, wui::Core::CoreDispatcherPriority::Normal, [id = task.id] {
                 if (g_unloading) {
                     return;
                 }
@@ -3712,12 +4040,13 @@ struct AssetContext {
 
 // Lookup tick and install folders per package family, main package first;
 // worker thread only.
+[[clang::no_destroy]]
 std::map<std::wstring, std::pair<ULONGLONG, std::vector<std::wstring>>>
     g_packageDirs;
 // Guards g_packageDirs, as the jump thread reads Jump List logos (ReadJumpLogo).
 std::mutex g_packageDirsMutex;
 // Resolved file URIs, empty for a miss, per ms-appx request; worker only.
-std::map<std::wstring, std::wstring> g_appxImages;
+[[clang::no_destroy]] std::map<std::wstring, std::wstring> g_appxImages;
 
 
 // LOWERCASER
@@ -4520,7 +4849,7 @@ void AddSteamGames(std::vector<AppEntry>& apps,
         });
     }
     // Logged on a change only, as every opening of Start enumerates again.
-    static std::wstring lastLine;
+    [[clang::no_destroy]] static std::wstring lastLine;
     wchar_t line[256];
     swprintf_s(line, L"[steam] %zu games in %zu libraries, %zu with a Start menu "
                      L"shortcut, %zu tools left out",
@@ -4563,7 +4892,7 @@ std::wstring DownloadSteamArt(uint32_t appid, wchar_t const* name) {
         return path;
     }
     // Worker only: when each file was last asked for and not given.
-    static std::map<std::wstring, ULONGLONG> failedAt;
+    [[clang::no_destroy]] static std::map<std::wstring, ULONGLONG> failedAt;
     ULONGLONG now = GetTickCount64();
     if (auto it = failedAt.find(path);
         it != failedAt.end() && now - it->second < kSteamArtRetryMs) {
@@ -4627,7 +4956,7 @@ void FindSteamArt(std::wstring const& steam, uint32_t appid, SteamInfo& info) {
                    L" " + (path.empty() ? L"none" : from);
     }
     // Worker only: what was last logged per game, so each change logs once.
-    static std::map<uint32_t, std::wstring> logged;
+    [[clang::no_destroy]] static std::map<uint32_t, std::wstring> logged;
     if (logged[appid] != sources) {
         logged[appid] = sources;
         Log(L"[steam] %u art: %s", appid, sources.c_str());
@@ -4668,9 +4997,9 @@ std::wstring SteamUserFolder(std::wstring const& steam) {
 std::map<uint32_t, SteamStats> ReadSteamStats(std::wstring const& steam,
                                               bool& read) {
     // Worker only: the file last parsed, its write time, and what it held.
-    static std::wstring lastFile;
+    [[clang::no_destroy]] static std::wstring lastFile;
     static uint64_t lastWrite = 0;
-    static std::map<uint32_t, SteamStats> stats;
+    [[clang::no_destroy]] static std::map<uint32_t, SteamStats> stats;
     std::wstring user = SteamUserFolder(steam);
     std::wstring file = user.empty() ? L"" : user + L"\\config\\localconfig.vdf";
     WIN32_FILE_ATTRIBUTE_DATA data;
@@ -4814,7 +5143,7 @@ std::atomic<bool> g_sectionsAsked{false};
 HANDLE g_workerWake = nullptr;
 // Package families updated since the last refresh, whose icons it reads again.
 std::mutex g_staleMutex;
-std::set<std::wstring> g_staleFamilies;
+[[clang::no_destroy]] std::set<std::wstring> g_staleFamilies;
 
 // The watchers WatchApps starts, owned by the worker.
 struct AppWatch {
@@ -5052,7 +5381,6 @@ struct StartSettings {
     std::vector<int> places;    // kStartPlaces indexes, in Windows' order
     bool recentlyAdded = true;  // ShowRecentList
     bool mostUsed = true;       // ShowFrequentList, with Start_TrackProgs on
-    bool allApps = true;        // ShowAllAppsSection
     bool showUser = true;       // HideUserInformation off
     std::wstring picture;       // the account picture's file, "" for none
     std::wstring userName;
@@ -5061,9 +5389,9 @@ struct StartSettings {
 
 // The worker's latest read, waiting for ApplyPendingStart.
 std::mutex g_startMutex;
-std::optional<StartSettings> g_pendingStart;
+[[clang::no_destroy]] std::optional<StartSettings> g_pendingStart;
 // UI thread only: the read ApplyPendingStart applied last, and whether one has.
-StartSettings g_start;
+[[clang::no_destroy]] StartSettings g_start;
 bool g_startRead = false;
 
 // The keys WatchStartSettings watches, each with the auto-reset event its
@@ -5107,14 +5435,14 @@ std::wstring ReadUserSid() {
 }
 
 
-// LOG FILE PATH BUILDER
-// Builds the log file's path, start.log or, in SearchHost, search.log in a
-// folder for this user in the mod's storage, making it; "" on failure.
+// USER FOLDER MAKER
+// Makes this user's folder in the mod's storage, which holds the logs and
+// the data folder (LayoutPath), and returns its path; "" on failure.
 //
 // The storage is one folder for every user, readable by all, so this user's
 // folder is made open only to them, through any of their app packages too,
 // and labeled low integrity so that SearchHost, an AppContainer, can write.
-std::wstring LogFilePath(bool searchSide) {
+std::wstring UserStorageDir() {
     wchar_t storage[MAX_PATH];
     std::wstring sid = ReadUserSid();
     if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage)) || sid.empty()) {
@@ -5134,7 +5462,16 @@ std::wstring LogFilePath(bool searchSide) {
     bool made = CreateDirectoryW(dir.c_str(), &sa) ||
                 GetLastError() == ERROR_ALREADY_EXISTS;
     LocalFree(sd);
-    if (!made) {
+    return made ? dir : L"";
+}
+
+
+// LOG FILE PATH BUILDER
+// Builds the log file's path, start.log or, in SearchHost, search.log in this
+// user's folder in the mod's storage (UserStorageDir); "" on failure.
+std::wstring LogFilePath(bool searchSide) {
+    std::wstring dir = UserStorageDir();
+    if (dir.empty()) {
         return L"";
     }
     return dir + (searchSide ? L"\\search.log" : L"\\start.log");
@@ -5245,9 +5582,8 @@ StartSettings ReadStartSettings(std::wstring const& userName) {
     s.recentlyAdded = ReadDword(HKEY_CURRENT_USER, kStartKey, L"ShowRecentList", 1);
     s.mostUsed = ReadDword(HKEY_CURRENT_USER, kStartKey, L"ShowFrequentList", 1) &&
                  ReadDword(HKEY_CURRENT_USER, kAdvancedKey, L"Start_TrackProgs", 1);
-    s.allApps = ReadDword(HKEY_CURRENT_USER, kStartKey, L"ShowAllAppsSection", 1);
     s.showUser = !ReadDword(HKEY_CURRENT_USER, kStartKey, L"HideUserInformation", 0);
-    static std::wstring const sid = ReadUserSid();
+    [[clang::no_destroy]] static std::wstring const sid = ReadUserSid();
     s.picture = sid.empty() ? L"" : FindAccountPicture(sid);
     s.userName = userName;
     return s;
@@ -5314,30 +5650,16 @@ bool PublishStartSettings(std::optional<StartSettings>& last,
     for (int i : now.places) {
         places += (places.empty() ? L"" : L", ") + std::wstring(kStartPlaces[i].name);
     }
-    Log(L"[start] settings: folders [%s], recently added %s, most used %s, All "
-        L"apps %s, account %s, picture %s",
+    Log(L"[start] settings: folders [%s], recently added %s, most used %s, "
+        L"account %s, picture %s",
         places.c_str(), now.recentlyAdded ? L"on" : L"off",
-        now.mostUsed ? L"on" : L"off", now.allApps ? L"on" : L"off",
+        now.mostUsed ? L"on" : L"off",
         now.showUser ? now.userName.c_str() : L"hidden",
         now.picture.empty() ? L"none" : now.picture.c_str());
     last = now;
     std::lock_guard lock(g_startMutex);
     g_pendingStart = std::move(now);
     return true;
-}
-
-
-// ALL APPS SETTING WRITER
-// Writes Windows' ShowAllAppsSection after a hamburger click, so Windows'
-// Start settings keep in step; the watcher reads it back as any change.
-void WriteAllAppsSetting(bool show) {
-    if (g_unloading) {
-        return;
-    }
-    DWORD v = show;
-    LSTATUS r = RegSetKeyValueW(HKEY_CURRENT_USER, kStartKey, L"ShowAllAppsSection",
-                                REG_DWORD, &v, sizeof(v));
-    Log(L"[start] wrote ShowAllAppsSection %lu: %ld", v, r);
 }
 
 
@@ -5526,15 +5848,15 @@ constexpr size_t kJumpKeep = 4;
 // g_jumpCv signals both a queued task and a finished read.
 std::mutex g_jumpMutex;
 std::condition_variable g_jumpCv;
-std::map<std::wstring, JumpData> g_jumpCache;
-std::deque<JumpTask> g_jumpQueue;
+[[clang::no_destroy]] std::map<std::wstring, JumpData> g_jumpCache;
+[[clang::no_destroy]] std::deque<JumpTask> g_jumpQueue;
 // App ids of tiles showing Recent files faces, published by RenderTiles.
-std::set<std::wstring> g_thumbIds;
+[[clang::no_destroy]] std::set<std::wstring> g_thumbIds;
 // Set when a read changed some tile's Recent files faces (ApplyPendingJump).
 std::atomic<bool> g_thumbsChanged{false};
 // Windows' recent items setting as last read (TrackDocsOn).
 std::atomic<bool> g_trackDocs{true};
-std::thread g_jumpThread;
+[[clang::no_destroy]] std::thread g_jumpThread;
 
 
 // RECENT ITEMS CHECKER
@@ -5661,6 +5983,7 @@ std::map<std::wstring, std::wstring> ReadRecentItemsKeys() {
 //
 // TODO: remove once #99 knows the value this build's toggle writes.
 void TraceRecentItemsKeys(bool track) {
+    [[clang::no_destroy]]
     static std::optional<std::map<std::wstring, std::wstring>> last;
     static ULONGLONG readAt = 0;
     ULONGLONG tick = GetTickCount64();
@@ -6338,7 +6661,7 @@ std::wstring JumpIconDir() {
 // only from a URI. A file already in `dir` is always stamped as new.
 std::wstring SaveJumpIcon(AppEntry const& icon, std::wstring dir = {}) {
     // Paths stamped this session, so that PruneJumpIcons spares them.
-    static std::set<std::wstring> stamped;
+    [[clang::no_destroy]] static std::set<std::wstring> stamped;
     bool own = dir.empty();
     if (own) dir = JumpIconDir();
     if (dir.empty() || icon.bgra.empty()) {
@@ -6555,7 +6878,7 @@ JumpData ReadJumpList(std::wstring const& id, JumpObjects& objs,
     data.track = track;
     // TODO: remove the [jumpname] trace, which logs each app's entries once
     // a session, once #116 knows which apps and names it affects.
-    static std::set<std::wstring> traced;
+    [[clang::no_destroy]] static std::set<std::wstring> traced;
     bool trace = !traced.contains(appId), logged = false;
     std::wstring who = objs.package.empty() ? L"desktop app" : objs.package;
     // An item already shown, pinned say, is left out of later categories.
@@ -6869,7 +7192,7 @@ void LaunchJumpEntry(JumpTask const& task,
     Log(L"[jumplist] %s: entry %zu/%zu %s", task.id.c_str(), task.category,
         task.entry, ok ? L"opened" : L"failed");
     if (ok && task.dispatcher && !g_unloading) {
-        task.dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Normal, [] {
+        Post(task.dispatcher, wui::Core::CoreDispatcherPriority::Normal, [] {
             if (!g_unloading && g_injected) CloseStart();
         });
     }
@@ -7061,7 +7384,7 @@ void PinJumpEntry(JumpTask const& task,
         pin->file ? L"file" : L"task", id.c_str(), icon.empty() ? L"none" : L"read");
     if (task.dispatcher && !g_unloading) {
         std::shared_ptr<JumpPin const> saved = pin;
-        task.dispatcher.RunAsync(
+        Post(task.dispatcher, 
             wui::Core::CoreDispatcherPriority::Normal,
             [saved, id, name = entry.name, icon, group = task.group] {
                 if (!g_unloading && g_injected) AddJumpTile(saved, id, name, icon, group);
@@ -7184,7 +7507,7 @@ void RunJumpTile(JumpTask const& task) {
         return;
     }
     if (task.dispatcher && !g_unloading) {
-        task.dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Normal, [] {
+        Post(task.dispatcher, wui::Core::CoreDispatcherPriority::Normal, [] {
             if (!g_unloading && g_injected) CloseStart();
         });
     }
@@ -7299,9 +7622,9 @@ struct AppSections {
 
 // The worker's latest pick, waiting for ApplyPendingSections under
 // g_startMutex.
-std::optional<AppSections> g_pendingSections;
+[[clang::no_destroy]] std::optional<AppSections> g_pendingSections;
 // UI thread only: the sections RenderAppList shows.
-AppSections g_sections;
+[[clang::no_destroy]] AppSections g_sections;
 
 
 // FILE TIME CONVERTER
@@ -7924,7 +8247,8 @@ int IcsOffset(std::wstring const& v) {
 
 
 // ICS RULE PARSER
-// Parses an RRULE value; parts it does not know, such as BYHOUR, are left out.
+// Parses an RRULE value; parts it does not know, such as BYHOUR, are left out,
+// as are out-of-range and repeated list items.
 IcsRule IcsParseRule(std::wstring const& v) {
     IcsRule r;
     // Finds a weekday code's number, Monday 0, -1 for none.
@@ -7976,8 +8300,12 @@ IcsRule IcsParseRule(std::wstring const& v) {
                 std::wstring_view code(item);
                 if (code.size() >= 2) code.remove_prefix(code.size() - 2);
                 int wd = weekday(code);
-                if (wd >= 0) {
-                    r.byDay.emplace_back(_wtoi(item.c_str()), wd);
+                int ord = _wtoi(item.c_str());
+                std::pair<int, int> day{ord, wd};
+                if (wd >= 0 && ord >= -53 && ord <= 53 &&
+                    std::find(r.byDay.begin(), r.byDay.end(), day) ==
+                        r.byDay.end()) {
+                    r.byDay.push_back(day);
                 }
             });
         } else if (key == L"BYMONTHDAY" || key == L"BYMONTH" ||
@@ -7985,8 +8313,15 @@ IcsRule IcsParseRule(std::wstring const& v) {
             auto& out = key == L"BYMONTH"      ? r.byMonth
                         : key == L"BYSETPOS"   ? r.bySetPos
                                                : r.byMonthDay;
+            int low = key == L"BYMONTH" ? 1 : key == L"BYSETPOS" ? -366 : -31;
+            int high = key == L"BYMONTH" ? 12 : key == L"BYSETPOS" ? 366 : 31;
+            // In range and once each, so a hostile rule's lists stay short.
             list(value, [&](std::wstring const& item) {
-                if (int n = _wtoi(item.c_str())) out.push_back(n);
+                int n = _wtoi(item.c_str());
+                if (n && n >= low && n <= high &&
+                    std::find(out.begin(), out.end(), n) == out.end()) {
+                    out.push_back(n);
+                }
             });
         }
     }
@@ -8025,10 +8360,13 @@ void IcsRecur(IcsRule const& r, int64_t start, int64_t limit,
         return std::any_of(r.byDay.begin(), r.byDay.end(),
                            [&](auto const& p) { return p.second == wd; });
     };
+    // The list matching this period did, charged to `budget` with its days.
+    int64_t work = 0;
     // Picks the BYDAY days among `len` days from day `first`, ordinals
     // counting within that span.
     auto byDayIn = [&](int64_t first, int len) {
         std::vector<int64_t> picked;
+        work += (int64_t)r.byDay.size();
         for (auto const& [ord, wd] : r.byDay) {
             int64_t firstWd = first + (wd - IcsWeekday(first) + 7) % 7;
             int n = (int)((first + len - 1 - firstWd) / 7) + 1;
@@ -8061,6 +8399,7 @@ void IcsRecur(IcsRule const& r, int64_t start, int64_t limit,
             if (r.byMonthDay.empty()) {
                 picked = weekdays;
             } else {
+                work += (int64_t)(picked.size() * weekdays.size());
                 std::erase_if(picked, [&](int64_t d) {
                     return std::find(weekdays.begin(), weekdays.end(), d) ==
                            weekdays.end();
@@ -8142,7 +8481,8 @@ void IcsRecur(IcsRule const& r, int64_t start, int64_t limit,
             }
         }
         if (periodStart * 86400 > limit) return;
-        if (budget && (*budget -= 1 + (int64_t)days.size()) < 0) return;
+        if (budget && (*budget -= 1 + work + (int64_t)days.size()) < 0) return;
+        work = 0;
         std::sort(days.begin(), days.end());
         days.erase(std::unique(days.begin(), days.end()), days.end());
         if (!r.bySetPos.empty()) {
@@ -8621,15 +8961,15 @@ constexpr int kTileQueueMax = 5;
 constexpr int kToastsRead = 20;
 
 std::mutex g_liveMutex;
-std::shared_ptr<LiveSnapshot> g_pendingLive;
+[[clang::no_destroy]] std::shared_ptr<LiveSnapshot> g_pendingLive;
 // An app tile's id and its app's name, as RenderTiles publishes them.
 struct TileApp {
     std::wstring id, name;
 };
 
 // Feed URLs and app tiles on the layout, published by RenderTiles.
-std::vector<std::wstring> g_feedUrls;
-std::vector<TileApp> g_tileApps;
+[[clang::no_destroy]] std::vector<std::wstring> g_feedUrls;
+[[clang::no_destroy]] std::vector<TileApp> g_tileApps;
 
 
 // TEMPLATE SIZER
@@ -8932,7 +9272,7 @@ bool ReadNotifications(std::map<std::wstring, AppLive>& out) {
 
 // Web origins per package install folder, "" for a package that is not a web
 // app; worker only.
-std::map<std::wstring, std::wstring> g_webOrigins;
+[[clang::no_destroy]] std::map<std::wstring, std::wstring> g_webOrigins;
 
 
 // URL ORIGIN EXTRACTOR
@@ -9068,6 +9408,16 @@ std::string HttpGet(std::wstring const& url, DWORD* status, size_t cap,
                                  sizeof(logon)) &&
                 WinHttpSetOption(r, WINHTTP_OPTION_DISABLE_FEATURE, &noAuth,
                                  sizeof(noAuth));
+    // Recorded, so CancelHttp can end a blocked call while unloading.
+    bool tracked = false;
+    if (r) {
+        std::lock_guard lock(g_httpMutex);
+        if (!g_unloading) {
+            g_httpRequests.insert(r);
+            tracked = true;
+        }
+    }
+    safe = safe && tracked;
     if (r) {
         // WinHTTP waits 90s for the headers unless told otherwise.
         DWORD headers = (DWORD)kHttpDeadlineMs;
@@ -9130,7 +9480,11 @@ std::string HttpGet(std::wstring const& url, DWORD* status, size_t cap,
             whole = false;
         }
     }
-    if (r) WinHttpCloseHandle(r);
+    if (r) {
+        std::lock_guard lock(g_httpMutex);
+        // CancelHttp has already closed one it no longer lists.
+        if (!tracked || g_httpRequests.erase(r)) WinHttpCloseHandle(r);
+    }
     if (c) WinHttpCloseHandle(c);
     if (s) WinHttpCloseHandle(s);
     // Part of a document would be parsed, or saved as an icon, as all of it.
@@ -9869,10 +10223,10 @@ struct NowPlaying {
 using NowPlayingMap = std::map<std::wstring, NowPlaying>;  // by tile id
 
 // Published by WatchMedia under g_liveMutex for ApplyPendingLive.
-std::shared_ptr<NowPlayingMap> g_pendingMedia;
+[[clang::no_destroy]] std::shared_ptr<NowPlayingMap> g_pendingMedia;
 // Set while the session manager cannot be reached, for SourceStatus.
 std::atomic<bool> g_mediaUnavailable{false};
-std::thread g_mediaThread;
+[[clang::no_destroy]] std::thread g_mediaThread;
 // How long any one media call may take before it is given up.
 constexpr auto kMediaWait = std::chrono::seconds(3);
 
@@ -10426,13 +10780,13 @@ constexpr DWORD kRecallOnAccess = 0x00400000;
 
 std::mutex g_filesMutex;
 // The sources on the layout, published by PublishFileSources.
-std::vector<FileSource> g_fileSources;
+[[clang::no_destroy]] std::vector<FileSource> g_fileSources;
 // The files thread's latest read, waiting for ApplyPendingFiles.
-std::shared_ptr<FilesSnapshot> g_pendingFiles;
+[[clang::no_destroy]] std::shared_ptr<FilesSnapshot> g_pendingFiles;
 // Set by RequestFilesRead, as Start opens.
 std::atomic<bool> g_filesAsked{false};
 HANDLE g_filesWake = nullptr;
-std::thread g_filesThread;
+[[clang::no_destroy]] std::thread g_filesThread;
 
 
 // GALLERY KEY BUILDER
@@ -11316,7 +11670,7 @@ void FetchBigIcons() {
     }
     auto queue = std::move(g_bigIconQueue);
     g_bigIconQueue.clear();
-    std::thread([queue, dispatcher]() mutable {
+    RunDetached([queue, dispatcher]() mutable {
         // An exception escaping a std::thread would end Start.
         try {
             HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -11349,7 +11703,7 @@ void FetchBigIcons() {
             if (g_unloading) {
                 return;
             }
-            disp.RunAsync(wui::Core::CoreDispatcherPriority::Low, [icons] {
+            Post(disp, wui::Core::CoreDispatcherPriority::Low, [icons] {
                 if (g_unloading || !g_injected) {
                     return;
                 }
@@ -11366,7 +11720,7 @@ void FetchBigIcons() {
                 Log(L"[apps] big icon thread threw");
             }
         }
-    }).detach();
+    });
 }
 
 
@@ -11389,7 +11743,7 @@ void RunInBackground(std::function<void()> work, std::function<void()> done) {
     if (g_unloading || !dispatcher) {
         return;
     }
-    std::thread([work = std::move(work), done = std::move(done),
+    RunDetached([work = std::move(work), done = std::move(done),
                  dispatcher]() mutable {
         // An exception escaping a std::thread would end Start.
         try {
@@ -11407,7 +11761,7 @@ void RunInBackground(std::function<void()> work, std::function<void()> done) {
             if (g_unloading) {
                 return;
             }
-            disp.RunAsync(wui::Core::CoreDispatcherPriority::Low,
+            Post(disp, wui::Core::CoreDispatcherPriority::Low,
                           [done = std::move(done)] {
                               if (!g_unloading && g_injected) done();
                           });
@@ -11416,7 +11770,7 @@ void RunInBackground(std::function<void()> work, std::function<void()> done) {
                 Log(L"[icons] background thread threw");
             }
         }
-    }).detach();
+    });
 }
 
 
@@ -11524,7 +11878,7 @@ void ShowGlassIcon(xc::Image const& img, std::wstring const& key,
     if (g_glassAsked.insert(key).second) {
         // Made once the render that asked has finished, all in one batch.
         if (g_glassQueue.empty() && g_dispatcher) {
-            g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low,
+            Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low,
                                   [] { MakeGlassIcons(); });
         }
         g_glassQueue.emplace_back(key, source);
@@ -11766,7 +12120,7 @@ xm::Imaging::WriteableBitmap GlassUriBitmap(std::wstring const& uri,
     }
     if (g_glassUrisAsked.insert(key).second) {
         if (g_glassUriQueue.empty() && g_dispatcher) {
-            g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low,
+            Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low,
                                   [] { DecodeGlassUris(); });
         }
         g_glassUriQueue.emplace_back(uri, px, cover);
@@ -11840,7 +12194,7 @@ xc::Image AppImage(std::wstring const& id, double size, bool sharpen = false,
         } else if (g_bigIconsAsked.insert(big).second) {
             // Fetched once the render that asked has finished, in one batch.
             if (g_bigIconQueue.empty() && g_dispatcher) {
-                g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low,
+                Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low,
                                       [] { FetchBigIcons(); });
             }
             g_bigIconQueue.emplace_back(id, px);
@@ -11862,8 +12216,8 @@ xc::Image AppImage(std::wstring const& id, double size, bool sharpen = false,
 // through a Projection, so the pointer seemed to move and started a drag.
 void AddTilt(xc::Grid const& el) {
     namespace wfn = winrt::Windows::Foundation::Numerics;
-    el.PointerPressed([](wf::IInspectable const& s,
-                         xi::PointerRoutedEventArgs const& e) {
+    ON(el, PointerPressed, [](wf::IInspectable const& s,
+                              xi::PointerRoutedEventArgs const& e) {
         auto fe = s.as<FrameworkElement>();
         auto pos = e.GetCurrentPoint(fe).Position();
         float w = (float)std::max(1.0, fe.ActualWidth());
@@ -11889,10 +12243,10 @@ void AddTilt(xc::Grid const& el) {
         Hosting::ElementCompositionPreview::GetElementVisual(s.as<UIElement>())
             .TransformMatrix(wfn::float4x4::identity());
     };
-    el.PointerReleased(reset);
-    el.PointerExited(reset);
-    el.PointerCaptureLost(reset);
-    el.PointerCanceled(reset);
+    ON(el, PointerReleased, reset);
+    ON(el, PointerExited, reset);
+    ON(el, PointerCaptureLost, reset);
+    ON(el, PointerCanceled, reset);
 }
 
 
@@ -11911,6 +12265,7 @@ constexpr ShadowSpec kTileShadow{2, 1.5f, kTileRadius, 0.16f, 0.4f, 0};
 constexpr ShadowSpec kDialogShadow{10, 6, kFrameRadius, 0.26f, 0.55f, 1};
 constexpr ShadowSpec kSquareDialogShadow{10, 6, 0, 0.26f, 0.55f, 2};
 // Each spec's shadow bitmap, light then dark, made once (ShadowBitmap).
+[[clang::no_destroy]]
 xm::Imaging::WriteableBitmap g_shadows[3][2] = {{nullptr, nullptr}, {nullptr, nullptr}, {nullptr, nullptr}};
 
 
@@ -12133,7 +12488,7 @@ xm::Brush TileFill() {
 // site icon files no tile uses (PruneSiteIcons).
 void ScheduleRender() {
     if (g_dispatcher) {
-        g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low, [] {
+        Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low, [] {
             if (!g_unloading && g_injected) {
                 RenderTiles();
                 // Only after tiles were built, else nothing was asked for.
@@ -12162,7 +12517,7 @@ ULONGLONG g_dragStartTick = 0;
 // area near its edges (TrackEdgeScroll), so the mouse's drag is unchanged.
 bool g_dragTouch = false;
 // The edge scroll's timer, and its step in px per tick, negative upwards.
-DispatcherTimer g_edgeScrollTimer{nullptr};
+[[clang::no_destroy]] DispatcherTimer g_edgeScrollTimer{nullptr};
 double g_edgeScrollStep = 0;
 // How far a press must move before it drags; a shorter move is a click.
 constexpr float kDragSlop = 12;
@@ -12174,12 +12529,12 @@ constexpr double kEdgeStepMax = 20;
 // How much an element held by touch or a pen grows as it lifts.
 constexpr float kLiftScale = 1.04f;
 // Apps uninstalled during a drag, which FinishDrag forgets once it ends.
-std::vector<std::wstring> g_pendingForget;
+[[clang::no_destroy]] std::vector<std::wstring> g_pendingForget;
 // Where the pointer was on the element EnableDrag started the drag from.
 wf::Point g_dragPress{};
 // The dragged tile's or group's own element, dimmed while it is dragged;
 // strong, since a group's panel has no event handlers (see g_hidden).
-UIElement g_dragSource{nullptr};
+[[clang::no_destroy]] UIElement g_dragSource{nullptr};
 // One per group column, rebuilt by RenderTiles and shown only during a drag,
 // as a thin strip until a dwell opens it (TrackDragHover).
 struct NewGroupZoneView {
@@ -12195,7 +12550,7 @@ struct NewGroupZoneView {
     double target = 0;
     xa::Storyboard grow{nullptr};
 };
-std::vector<NewGroupZoneView> g_newGroupZones;
+[[clang::no_destroy]] std::vector<NewGroupZoneView> g_newGroupZones;
 // One per group, rebuilt by RenderTiles: its canvas, and its tile elements
 // in the order of Group::tiles with the cells they were laid out in.
 struct GroupView {
@@ -12223,7 +12578,7 @@ struct GroupView {
     double target = 0;
     xa::Storyboard grow{nullptr};
 };
-std::vector<GroupView> g_groupViews;
+[[clang::no_destroy]] std::vector<GroupView> g_groupViews;
 // The group and cell the drop preview shows, row -1 when from a group header;
 // group -1 when there is none.
 int g_previewGroup = -1;
@@ -12235,7 +12590,7 @@ int g_insertGroup = -1;
 // The spare area the pointer is near during a drag, numbered as
 // ToggleSpareArea does, or -1; g_dwellTimer opens it after 1s near it.
 int g_hoverArea = -1;
-DispatcherTimer g_dwellTimer{nullptr};
+[[clang::no_destroy]] DispatcherTimer g_dwellTimer{nullptr};
 
 void ClearDropPreview(bool animate);
 void PreviewDrop(int gi, int row, int col);
@@ -12560,7 +12915,7 @@ void FinishDrag(wchar_t const* how) {
     // Queued, as a touch drag finishes inside its source's own DropCompleted
     // (EnableDrag), and an app row's list must not be rebuilt under it.
     if ((list || !forget.empty()) && g_dispatcher) {
-        g_dispatcher.RunAsync(
+        Post(g_dispatcher, 
             wui::Core::CoreDispatcherPriority::Low,
             [forget = std::move(forget), list] {
                 if (g_unloading || !g_injected) {
@@ -12638,9 +12993,9 @@ void StartDrag(UIElement const& el, xi::PointerRoutedEventArgs const& e,
               touch ? L"pen" : L"mouse");
     try {
         auto op = el.StartDragAsync(e.GetCurrentPoint(nullptr));
-        op.Completed([](auto&&, auto&&) {
+        TrackOp(op, [](auto&&, auto&&) {
             if (auto d = StartDispatcher()) {
-                d.RunAsync(wui::Core::CoreDispatcherPriority::Normal,
+                Post(d, wui::Core::CoreDispatcherPriority::Normal,
                            [] { FinishDrag(L"completed"); });
             }
         });
@@ -12703,19 +13058,19 @@ void EnableDrag(UIElement const& el) {
             }
         };
         if (auto d = g_dispatcher) {
-            d.RunAsync(wui::Core::CoreDispatcherPriority::Low, restore);
+            Post(d, wui::Core::CoreDispatcherPriority::Low, restore);
         } else {
             restore();
         }
     };
     // Set as the pointer enters, before XAML can look for a drag, and only for
     // a finger, as XAML's drag starts on so small a move that clicks dragged.
-    el.PointerEntered([isFinger](wf::IInspectable const& s,
-                                 xi::PointerRoutedEventArgs const& e) {
+    ON(el, PointerEntered, [isFinger](wf::IInspectable const& s,
+                                      xi::PointerRoutedEventArgs const& e) {
         s.as<UIElement>().CanDrag(isFinger(e));
     });
-    el.PointerPressed([st, isFinger](wf::IInspectable const& s,
-                                     xi::PointerRoutedEventArgs const& e) {
+    ON(el, PointerPressed, [st, isFinger](wf::IInspectable const& s,
+                                          xi::PointerRoutedEventArgs const& e) {
         auto self = s.as<UIElement>();
         st->finger = isFinger(e);
         self.CanDrag(st->finger);
@@ -12759,13 +13114,14 @@ void EnableDrag(UIElement const& el) {
     });
     // Keeps the hold's request from bubbling to the tile area's menu, as the
     // element's own is off it.
-    el.ContextRequested([st](auto&&, xi::ContextRequestedEventArgs const& e) {
+    ON(el, ContextRequested, [st](auto&&,
+                                  xi::ContextRequestedEventArgs const& e) {
         if (st->touch || st->settling) {
             e.Handled(true);
         }
     });
-    el.Holding([st](wf::IInspectable const& s,
-                    xi::HoldingRoutedEventArgs const& e) {
+    ON(el, Holding, [st](wf::IInspectable const& s,
+                         xi::HoldingRoutedEventArgs const& e) {
         if (e.HoldingState() != wui::Input::HoldingState::Started || !st->touch ||
             st->armed || g_dragActive) {
             return;
@@ -12789,8 +13145,8 @@ void EnableDrag(UIElement const& el) {
     });
     // Takes over XAML's touch drag as StartDrag's own, and cancels one that
     // XAML began for a mouse or pen whose press came before CanDrag was off.
-    el.DragStarting([st, endTouch](UIElement const& self,
-                                   DragStartingEventArgs const& e) {
+    ON(el, DragStarting, [st, endTouch](UIElement const& self,
+                                        DragStartingEventArgs const& e) {
         if (g_dragActive) {
             return;
         }
@@ -12805,14 +13161,14 @@ void EnableDrag(UIElement const& el) {
         BeginDrag(e.GetPosition(self), true, L"touch");
     });
     // Raised for every drag of the element, but StartDrag's end their own.
-    el.DropCompleted([st](auto&&, auto&&) {
+    ON(el, DropCompleted, [st](auto&&, auto&&) {
         if (st->xamlDrag) {
             st->xamlDrag = false;
             FinishDrag(L"completed by touch");
         }
     });
-    el.PointerMoved([st, endTouch](wf::IInspectable const& s,
-                                   xi::PointerRoutedEventArgs const& e) {
+    ON(el, PointerMoved, [st, endTouch](wf::IInspectable const& s,
+                                        xi::PointerRoutedEventArgs const& e) {
         if (!(st->pressed || st->armed) || g_dragActive ||
             (st->armed && !st->pen)) {
             return;
@@ -12845,7 +13201,7 @@ void EnableDrag(UIElement const& el) {
         }
         StartDrag(self, e, touch);
     });
-    el.PointerReleased([st, endTouch](wf::IInspectable const& s, auto&&) {
+    ON(el, PointerReleased, [st, endTouch](wf::IInspectable const& s, auto&&) {
         st->pressed = false;
         if (!st->touch) {
             return;
@@ -12875,12 +13231,12 @@ void EnableDrag(UIElement const& el) {
             }
         };
     };
-    el.PointerCaptureLost(cancel(L"capture lost"));
-    el.PointerCanceled(cancel(L"canceled"));
+    ON(el, PointerCaptureLost, cancel(L"capture lost"));
+    ON(el, PointerCanceled, cancel(L"canceled"));
     // Touch is not captured unless held, so a contact that slides off without
     // the ScrollViewer taking it ends on another element, unseen here.
-    el.PointerExited([st, endTouch](wf::IInspectable const& s,
-                                    xi::PointerRoutedEventArgs const& e) {
+    ON(el, PointerExited, [st, endTouch](wf::IInspectable const& s,
+                                         xi::PointerRoutedEventArgs const& e) {
         // A held finger leaving is XAML's drag starting, not a lost contact.
         if (!st->touch || (st->armed && (st->captured || !st->pen)) ||
             !st->pointer ||
@@ -12957,10 +13313,10 @@ struct RevealRegion {
     // RelightReveal's one-shot wait for the rebuilt items' first layout.
     FrameworkElement::LayoutUpdated_revoker relight;
 };
-RevealRegion g_tileReveal{true};
-RevealRegion g_railReveal{.confined = true};
-RevealRegion g_listReveal{.confined = true};
-RevealRegion g_jumpReveal;
+[[clang::no_destroy]] RevealRegion g_tileReveal{true};
+[[clang::no_destroy]] RevealRegion g_railReveal{.confined = true};
+[[clang::no_destroy]] RevealRegion g_listReveal{.confined = true};
+[[clang::no_destroy]] RevealRegion g_jumpReveal;
 RevealRegion* const kRevealRegions[] = {&g_tileReveal, &g_railReveal,
                                         &g_listReveal, &g_jumpReveal};
 
@@ -13333,7 +13689,7 @@ void LeaveReveal(RevealRegion& rg, UIElement const& area,
     uint32_t seen = rg.moves;
     auto* r = &rg;
     // Low, so a move within the region that raised the exit counts first.
-    g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low, [r, seen] {
+    Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low, [r, seen] {
         if (!g_unloading && g_injected && r->moves == seen) {
             DimRevealIn(*r, true);
         }
@@ -13376,7 +13732,7 @@ void WatchReveal(UIElement const& area, RevealRegion& rg) {
           [r](xi::PointerRoutedEventArgs const&) { r->moves++; });
     if (auto scroll = area.try_as<xc::ScrollViewer>()) {
         // A wheel or scroll bar drag moves items under a resting pointer.
-        scroll.ViewChanged([r](auto&&, auto&&) {
+        ON(scroll, ViewChanged, [r](auto&&, auto&&) {
             if (!g_unloading && r->pointer) {
                 r->moves++;
                 AimReveal(*r, *r->pointer);
@@ -13479,7 +13835,7 @@ xc::Button RailButton(wchar_t const* glyph, wchar_t const* tip,
     if (menu) {
         b.Flyout(menu);
     } else {
-        b.Click([onClick](auto&&, auto&&) { onClick(); });
+        ON(b, Click, [onClick](auto&&, auto&&) { onClick(); });
     }
     return b;
 }
@@ -13494,7 +13850,7 @@ xc::MenuFlyoutItem MenuItem(wchar_t const* text, std::function<void()> onClick,
     if (glyph) {
         item.Icon(Glyph(glyph));
     }
-    item.Click([onClick](auto&&, auto&&) { onClick(); });
+    ON(item, Click, [onClick](auto&&, auto&&) { onClick(); });
     return item;
 }
 
@@ -13511,7 +13867,7 @@ void AttachMenu(UIElement const& el,
                 std::function<void(xc::MenuFlyout const&, bool)> fill,
                 bool lazy) {
     xc::MenuFlyout menu;
-    menu.Opening([fill](wf::IInspectable const& sender, auto&&) {
+    ON(menu, Opening, [fill](wf::IInspectable const& sender, auto&&) {
         fill(sender.as<xc::MenuFlyout>(), true);
     });
     el.ContextFlyout(menu);
@@ -13568,7 +13924,7 @@ xc::Button BuildAccountButton(xc::MenuFlyout const& menu) {
         bmp.DecodePixelType(xm::Imaging::DecodePixelType::Logical);
         bmp.DecodePixelWidth((int)kAccountPicture);
         // Weak, as the bitmap outlives a rail that RebuildRail replaced.
-        bmp.ImageFailed([weak = winrt::make_weak(b), uri](auto&&, auto&&) {
+        ON(bmp, ImageFailed, [weak = winrt::make_weak(b), uri](auto&&, auto&&) {
             Log(L"[start] account picture %s failed, showing the glyph",
                 uri.c_str());
             if (auto button = weak.get(); button && !g_unloading) {
@@ -13609,15 +13965,15 @@ void TrackRailMenu(xc::Primitives::FlyoutBase const& menu, wchar_t const* name,
     auto opening = std::make_shared<ULONGLONG>(0);
     auto opened = std::make_shared<ULONGLONG>(0);
     auto tokens = std::make_shared<std::array<winrt::event_token, 4>>();
-    (*tokens)[0] = menu.Opening([opening](auto&&, auto&&) {
+    (*tokens)[0] = ON(menu, Opening, [opening](auto&&, auto&&) {
         *opening = GetTickCount64();
     });
-    (*tokens)[1] = menu.Opened([opened, name](auto&&, auto&&) {
+    (*tokens)[1] = ON(menu, Opened, [opened, name](auto&&, auto&&) {
         *opened = GetTickCount64();
         g_railMenusOpen++;
         Log(L"[rail] %s menu opened", name);
     });
-    (*tokens)[2] = menu.Closing(
+    (*tokens)[2] = ON(menu, Closing,
         [opening, name](auto&&,
                         xc::Primitives::FlyoutBaseClosingEventArgs const& e) {
             ULONGLONG age = GetTickCount64() - *opening;
@@ -13628,8 +13984,8 @@ void TrackRailMenu(xc::Primitives::FlyoutBase const& menu, wchar_t const* name,
                     name, age);
             }
         });
-    (*tokens)[3] = menu.Closed([opened, opening, name, once, tokens](
-                                   wf::IInspectable const& sender, auto&&) {
+    (*tokens)[3] = ON(menu, Closed, [opened, opening, name, once, tokens](
+            wf::IInspectable const& sender, auto&&) {
         g_railMenusOpen = std::max(0, g_railMenusOpen - 1);
         Log(L"[rail] %s menu closed after %llums", name,
             *opened ? GetTickCount64() - *opened : 0ULL);
@@ -13983,7 +14339,6 @@ UIElement BuildRail() {
     // FitStart sets the tooltip, which names what a click will do.
     g_hamburger = RailButton(L"\uE700", L"", [] {
         ShowAllApps(!g_layout.allApps);
-        WriteAllAppsSetting(g_layout.allApps);
     });
     // ApplyScreenMode swaps it for g_railViews as full screen mode changes.
     g_hamburger.Visibility(IsFullScreen() ? Visibility::Collapsed : Visibility::Visible);
@@ -14025,7 +14380,7 @@ UIElement BuildRail() {
         add(RailButton(place.glyph, place.name, [target] { Launch(target); }));
     }
     auto powerButton = RailButton(L"\uE7E8", L"Power", [] {});
-    powerButton.Click([power](wf::IInspectable const& sender, auto&&) {
+    ON(powerButton, Click, [power](wf::IInspectable const& sender, auto&&) {
         ShowPowerMenu(sender.as<xc::Button>(), power);
     });
     add(powerButton);
@@ -14158,13 +14513,13 @@ void UninstallPackage(std::wstring const& id) {
     try {
         auto op = winrt::Windows::Management::Deployment::PackageManager()
                       .RemovePackageAsync(fullName);
-        op.Completed([id](auto const& op, wf::AsyncStatus status) {
+        TrackOp(op, [id](auto const& op, wf::AsyncStatus status) {
             bool ok = status == wf::AsyncStatus::Completed;
             Log(L"[uninstall] %s: %s 0x%08X", id.c_str(),
                 ok ? L"removed" : L"failed",
                 (unsigned)static_cast<int32_t>(op.ErrorCode()));
             if (auto d = StartDispatcher(); d && !g_unloading) {
-                d.RunAsync(wui::Core::CoreDispatcherPriority::Normal, [id, ok] {
+                Post(d, wui::Core::CoreDispatcherPriority::Normal, [id, ok] {
                     if (g_unloading || !g_injected) {
                         return;
                     }
@@ -14274,7 +14629,7 @@ void OpenJumpEntry(std::wstring const& id, int gen, size_t category, size_t entr
 
 // Jump List tiles whose file a check found gone (CheckJumpTiles), dimmed and
 // opening nothing; UI thread only.
-std::set<std::wstring> g_jumpGone;
+[[clang::no_destroy]] std::set<std::wstring> g_jumpGone;
 
 
 // PINNED ID LISTER
@@ -14459,7 +14814,7 @@ xc::MenuFlyout JumpEntryMenu(std::wstring const& id, int gen, size_t category,
             RequestJumpPin(id, gen, category, entry, key, group);
         }, L"\uE718"));
     }
-    menu.Opening([](auto&&, auto&&) {
+    ON(menu, Opening, [](auto&&, auto&&) {
         Log(L"[jumppin] entry menu opened");
     });
     return menu;
@@ -14623,7 +14978,7 @@ void AddAppItems(xc::MenuFlyout const& menu, xc::MenuFlyoutSubItem const& more,
 constexpr wchar_t kSectionRecent = 1;
 constexpr wchar_t kSectionFrequent = 2;
 // The jump grid's cells, filled again on each opening (FillJumpGrid).
-xc::VariableSizedWrapGrid g_jumpLetters{nullptr};
+[[clang::no_destroy]] xc::VariableSizedWrapGrid g_jumpLetters{nullptr};
 // The All apps list's opacity behind the jump grid, which has no backdrop.
 constexpr double kJumpListOpacity = 0.05;
 // The jump grid's zoom, after Windows 10's semantic zoom: its length, the
@@ -14634,7 +14989,7 @@ constexpr float kJumpGridScale = 1.1f;
 // Whether the jump grid is open or opening, and the timer that collapses it
 // once its closing zoom ends.
 bool g_jumpOpen = false;
-DispatcherTimer g_jumpCollapseTimer{nullptr};
+[[clang::no_destroy]] DispatcherTimer g_jumpCollapseTimer{nullptr};
 void FillJumpGrid();
 void ParkFocus();
 
@@ -14720,7 +15075,7 @@ void ShowJumpOverlay(bool show, bool animate = true) {
     if (!g_jumpCollapseTimer) {
         g_jumpCollapseTimer = DispatcherTimer();
         g_jumpCollapseTimer.Interval(std::chrono::milliseconds(kJumpZoomMs + 32));
-        g_jumpCollapseTimer.Tick([](auto&&, auto&&) {
+        ON(g_jumpCollapseTimer, Tick, [](auto&&, auto&&) {
             g_jumpCollapseTimer.Stop();
             if (!g_unloading && !g_jumpOpen && g_jumpOverlay) {
                 g_jumpOverlay.Visibility(Visibility::Collapsed);
@@ -14773,7 +15128,7 @@ void FillJumpGrid() {
         cell.Background(Brush(0, 0, 0, 0));
         if (has) {
             AddRevealItem(g_jumpReveal, cell);
-            cell.Tapped([key](auto&&, auto&&) { JumpToLetter(key); });
+            ON(cell, Tapped, [key](auto&&, auto&&) { JumpToLetter(key); });
         }
         g_jumpLetters.Children().Append(cell);
     };
@@ -14804,7 +15159,7 @@ xc::Grid BuildJumpOverlay() {
     g_jumpLetters.VerticalAlignment(VerticalAlignment::Center);
     FillJumpGrid();
     overlay.Children().Append(g_jumpLetters);
-    overlay.Tapped([](auto&&, auto&&) { ShowJumpOverlay(false); });
+    ON(overlay, Tapped, [](auto&&, auto&&) { ShowJumpOverlay(false); });
     WatchReveal(overlay, g_jumpReveal);
     return overlay;
 }
@@ -14870,7 +15225,7 @@ UIElement BuildAppRow(AppEntry const& app) {
     row.Background(Brush(0, 0, 0, 0));
 
     std::wstring id = app.id;
-    row.Tapped([id](auto&&, auto&&) { Launch(id); });
+    ON(row, Tapped, [id](auto&&, auto&&) { Launch(id); });
 
     // Fills the app menu; the shell is asked only on opening, not per row.
     auto fillMenu = [id](xc::MenuFlyout const& menu, bool withApp) {
@@ -14905,7 +15260,8 @@ UIElement BuildAppRow(AppEntry const& app) {
     AttachMenu(row, fillMenu, true);
 
     EnableDrag(row);
-    row.DragStarting([id](UIElement const&, DragStartingEventArgs const& e) {
+    ON(row, DragStarting, [id](UIElement const&,
+                               DragStartingEventArgs const& e) {
         // EnableDrag cancelled a drag XAML began for a mouse or pen.
         if (e.Cancel()) return;
         g_drag = {DragState::App, id, -1, -1};
@@ -14933,7 +15289,7 @@ FrameworkElement BuildListHeader(std::wstring const& text, double fontSize) {
     t.VerticalAlignment(VerticalAlignment::Center);
     header.Children().Append(t);
     header.Background(Brush(0, 0, 0, 0));
-    header.Tapped([](auto&&, auto&&) { ShowJumpOverlay(true); });
+    ON(header, Tapped, [](auto&&, auto&&) { ShowJumpOverlay(true); });
     return header;
 }
 
@@ -15123,11 +15479,11 @@ UIElement BuildAppColumn() {
     search.PlaceholderText(L"Type here to search");
     // No side margin, so its edges meet the list rows' below.
     search.Margin(ThicknessHelper::FromLengths(0, 8, 0, 8));
-    search.TextChanged([](wf::IInspectable const& s, auto&&) {
+    ON(search, TextChanged, [](wf::IInspectable const& s, auto&&) {
         g_filter = std::wstring(s.as<xc::TextBox>().Text());
         RenderAppList();
     });
-    search.KeyDown([](auto&&, xi::KeyRoutedEventArgs const& e) {
+    ON(search, KeyDown, [](auto&&, xi::KeyRoutedEventArgs const& e) {
         if (e.Key() != winrt::Windows::System::VirtualKey::Enter) {
             return;
         }
@@ -15169,7 +15525,7 @@ UIElement BuildAppColumn() {
     host.Children().Append(col);
     g_appClip = xm::RectangleGeometry();
     host.Clip(g_appClip);
-    host.SizeChanged([](auto&&, SizeChangedEventArgs const& e) {
+    ON(host, SizeChanged, [](auto&&, SizeChangedEventArgs const& e) {
         if (g_appColumn) g_appColumn.Height(e.NewSize().Height);
     });
     return host;
@@ -15247,7 +15603,7 @@ double g_pageFrom = 0;
 double g_pageTo = 0;
 std::chrono::steady_clock::time_point g_pageStart;
 int g_pageMs = 0;
-DispatcherTimer g_pageEndTimer{nullptr};
+[[clang::no_destroy]] DispatcherTimer g_pageEndTimer{nullptr};
 
 // The page slide's ease-out, as x1, y1, x2, y2, and its full length.
 constexpr float kPageEase[4] = {0.1f, 0.9f, 0.2f, 1};
@@ -15533,7 +15889,7 @@ void SlidePages() {
     }
     if (!g_pageEndTimer) {
         g_pageEndTimer = DispatcherTimer();
-        g_pageEndTimer.Tick([](auto&&, auto&&) {
+        ON(g_pageEndTimer, Tick, [](auto&&, auto&&) {
             g_pageEndTimer.Stop();
             if (!g_unloading && g_pagesSliding) {
                 EndPageSlide();
@@ -15620,9 +15976,9 @@ struct FlipState {
     wc::Visual shadow{nullptr};   // a Fluent tile's, faded by a 3D flip
 };
 
-LiveSnapshot g_live;
+[[clang::no_destroy]] LiveSnapshot g_live;
 // The tracks WatchMedia last published, by tile id.
-NowPlayingMap g_nowPlaying;
+[[clang::no_destroy]] NowPlayingMap g_nowPlaying;
 // The recentToasts setting the tiles last rendered with, so ApplySettings can
 // tell when a change needs a redraw.
 int g_toastsRendered = 0;
@@ -15643,14 +15999,14 @@ std::array<int, 8> TileFonts() {
 
 // The TileFonts the tiles last rendered with, likewise.
 std::array<int, 8> g_tileFontsRendered{};
-std::vector<std::shared_ptr<FlipState>> g_flips;
-std::vector<std::shared_ptr<TileChrome>> g_chromes;
+[[clang::no_destroy]] std::vector<std::shared_ptr<FlipState>> g_flips;
+[[clang::no_destroy]] std::vector<std::shared_ptr<TileChrome>> g_chromes;
 // Tile elements that only an image-load handler reaches, held strongly (see
 // g_hidden) until RenderTiles replaces them.
-std::vector<wf::IInspectable> g_held;
+[[clang::no_destroy]] std::vector<wf::IInspectable> g_held;
 // Each revokes one image-load handler on a tile element (DetachTileCallbacks).
-std::vector<std::function<void()>> g_imageRevokes;
-DispatcherTimer g_flipTimer{nullptr};
+[[clang::no_destroy]] std::vector<std::function<void()>> g_imageRevokes;
+[[clang::no_destroy]] DispatcherTimer g_flipTimer{nullptr};
 // Flips since Start last opened, counted by Flip and reset by SettleFlips.
 int g_flipCount = 0;
 
@@ -15716,7 +16072,7 @@ void DetachTileCallbacks() {
 // its image, until DetachTileCallbacks revokes the handler.
 template <typename Source>
 void WatchImageOpened(Source const& source, std::function<void()> onOpened) {
-    auto opened = source.ImageOpened(
+    auto opened = ON(source, ImageOpened,
         [onOpened = std::move(onOpened)](auto&&, auto&&) { onOpened(); });
     g_imageRevokes.push_back([source, opened] { source.ImageOpened(opened); });
 }
@@ -15819,8 +16175,9 @@ int TileSources(Tile const& tile) {
 
 
 // The galleries and notes the files thread read last (ApplyPendingFiles).
-FilesSnapshot g_files;
+[[clang::no_destroy]] FilesSnapshot g_files;
 // Bitmaps of the gallery pictures g_files holds, made once (GalleryBitmap).
+[[clang::no_destroy]]
 std::map<JumpThumb const*, std::pair<std::shared_ptr<JumpThumb const>,
                                      xm::Imaging::WriteableBitmap>>
     g_galleryBitmaps;
@@ -17322,6 +17679,7 @@ FrameworkElement MakeBadge(std::wstring const& value) {
     if (value.empty() || value == L"0" || value == L"none") {
         return nullptr;
     }
+    [[clang::no_destroy]]
     static const std::map<std::wstring, wchar_t const*> kGlyphs = {
         {L"newMessage", L"\uE715"}, {L"alert", L"\uE7BA"},
         {L"attention", L"\uE7BA"},  {L"activity", L"\uE9D9"},
@@ -17383,7 +17741,8 @@ void SetBadge(std::shared_ptr<TileChrome> const& chrome) {
     }
     // The width is known only after layout, and a count widens with its digits.
     std::weak_ptr<TileChrome> weak = chrome;
-    chrome->badge.SizeChanged([weak](auto&&, SizeChangedEventArgs const& e) {
+    ON(chrome->badge, SizeChanged, [weak](auto&&,
+                                          SizeChangedEventArgs const& e) {
         if (auto c = weak.lock()) {
             ReserveBadgeRoom(*c, e.NewSize().Width);
         }
@@ -17445,7 +17804,7 @@ void TurnFaces(std::shared_ptr<FlipState> const& flip, int prev) {
     }
     batch.End();
     std::weak_ptr<FlipState> weak = flip;
-    flip->turned = batch.Completed([weak, prev](auto&&, auto&&) {
+    flip->turned = ON(batch, Completed, [weak, prev](auto&&, auto&&) {
         auto f = weak.lock();
         if (!f) {
             return;
@@ -17520,7 +17879,7 @@ void Flip(std::shared_ptr<FlipState> const& flip) {
     slide(old, 0, -flip->height);
     slide(now, flip->height, 0);
     std::weak_ptr<FlipState> weak = flip;
-    flip->slid = sb.Completed([weak, prev](auto&&, auto&&) {
+    flip->slid = ON(sb, Completed, [weak, prev](auto&&, auto&&) {
         auto f = weak.lock();
         if (!f) {
             return;
@@ -17802,9 +18161,9 @@ struct SiteFound {
 // Website reads done and waiting for ApplyWebsites, when each URL may be
 // read again, and the reads each URL still has for its icon alone
 // (kSiteIconRetries); UI thread only.
-std::map<std::wstring, SiteFound> g_sitesFound;
-std::map<std::wstring, ULONGLONG> g_sitesRetry;
-std::map<std::wstring, int> g_sitesIconLeft;
+[[clang::no_destroy]] std::map<std::wstring, SiteFound> g_sitesFound;
+[[clang::no_destroy]] std::map<std::wstring, ULONGLONG> g_sitesRetry;
+[[clang::no_destroy]] std::map<std::wstring, int> g_sitesIconLeft;
 
 
 // SITE HOST EXTRACTOR
@@ -18578,7 +18937,7 @@ void CopyText(std::wstring const& text) {
 // the dragged tile on the first DragOver until FinishDrag undims it.
 void AcceptDrag(xc::Panel const& target) {
     target.AllowDrop(true);
-    target.DragOver([](auto&&, DragEventArgs const& e) {
+    ON(target, DragOver, [](auto&&, DragEventArgs const& e) {
         // Dimmed here, not in DragStarting, so XAML's drag visual is taken
         // from the tile at full opacity.
         if (auto el = g_dragSource; el && el.Opacity() == 1) {
@@ -19627,7 +19986,7 @@ xc::Grid BuildTile(int gi, int ti, int revealFrame, bool preview = false) {
     // A website tile opens its page, and an RSS tile set to Opens The site its
     // feed's, on every face.
     bool site = !SiteUrl(id).empty() || (rss && tile.opensSite);
-    t.Tapped([id, rss, site, folder, flip, gi, ti](auto&&, auto&&) {
+    ON(t, Tapped, [id, rss, site, folder, flip, gi, ti](auto&&, auto&&) {
         if (g_unloading) {
             return;
         }
@@ -19691,7 +20050,7 @@ xc::Grid BuildTile(int gi, int ti, int revealFrame, bool preview = false) {
             xc::ToggleMenuFlyoutItem item;
             item.Text(kSizeNames[s]);
             item.IsChecked(s == tile->size);
-            item.Click([gi, ti, id, s](auto&&, auto&&) {
+            ON(item, Click, [gi, ti, id, s](auto&&, auto&&) {
                 if (Tile* t = TileAt(gi, ti, id)) {
                     t->size = s;
                     // Anchored, so the resized tile keeps its cell and pushes others.
@@ -19741,8 +20100,8 @@ xc::Grid BuildTile(int gi, int ti, int revealFrame, bool preview = false) {
     AttachMenu(t, fillMenu, true);
 
     EnableDrag(t);
-    t.DragStarting([gi, ti, id](UIElement const& sender,
-                                DragStartingEventArgs const& e) {
+    ON(t, DragStarting, [gi, ti, id](UIElement const& sender,
+                                     DragStartingEventArgs const& e) {
         // EnableDrag cancelled a drag XAML began for a mouse or pen.
         if (e.Cancel()) return;
         g_drag = {DragState::TileItem, id, gi, ti};
@@ -19790,7 +20149,7 @@ xc::Grid BuildGapStrip(int gi, xc::Canvas const& canvas) {
     strip.Background(Brush(0, 0, 0, 0));
     AcceptDrag(strip);
     auto weakCanvas = winrt::make_weak(canvas);
-    strip.DragOver([gi, weakCanvas](auto&&, DragEventArgs const& e) {
+    ON(strip, DragOver, [gi, weakCanvas](auto&&, DragEventArgs const& e) {
         TrackDragHover(e);
         if (g_drag.kind == DragState::GroupItem) {
             MarkGroupInsert(InsertBelow(gi));
@@ -19805,7 +20164,8 @@ xc::Grid BuildGapStrip(int gi, xc::Canvas const& canvas) {
         auto [row, col] = DropCell(e.GetPosition(canvas));
         PreviewDrop(gi, row, col);
     });
-    strip.DragLeave([gi](wf::IInspectable const& s, DragEventArgs const& e) {
+    ON(strip, DragLeave, [gi](wf::IInspectable const& s,
+                              DragEventArgs const& e) {
         TrackDragHover(e);
         // Up onto the canvas keeps the preview, which the canvas takes over;
         // up past its side edge reaches no canvas handler, so it clears here.
@@ -19815,7 +20175,7 @@ xc::Grid BuildGapStrip(int gi, xc::Canvas const& canvas) {
             ClearDropPreview(true);
         }
     });
-    strip.Drop([gi, weakCanvas](auto&&, DragEventArgs const& e) {
+    ON(strip, Drop, [gi, weakCanvas](auto&&, DragEventArgs const& e) {
         e.Handled(true);
         if (g_drag.kind == DragState::GroupItem) {
             DropGroupAt(InsertBelow(gi));
@@ -19844,9 +20204,9 @@ void ParkFocus() {
 
 // The group name box that has keyboard focus and its group's key, and the
 // layout as RenderTiles last drew it (LayoutToJson); see HoldRenderForName.
-winrt::weak_ref<xc::TextBox> g_nameBox;
+[[clang::no_destroy]] winrt::weak_ref<xc::TextBox> g_nameBox;
 uint64_t g_nameKey = 0;
-std::string g_layoutRendered;
+[[clang::no_destroy]] std::string g_layoutRendered;
 
 
 // GROUP NAME SETTER
@@ -19955,13 +20315,13 @@ UIElement BuildGroup(int gi) {
     };
     name.AddHandler(UIElement::PointerPressedEvent(),
                     winrt::box_value(xi::PointerEventHandler(press)), true);
-    name.KeyDown([](auto&&, xi::KeyRoutedEventArgs const& e) {
+    ON(name, KeyDown, [](auto&&, xi::KeyRoutedEventArgs const& e) {
         if (e.Key() == winrt::Windows::System::VirtualKey::Enter) {
             e.Handled(true);
             ParkFocus();
         }
     });
-    name.GotFocus([key = group.key](wf::IInspectable const& s, auto&&) {
+    ON(name, GotFocus, [key = group.key](wf::IInspectable const& s, auto&&) {
         auto box = s.as<xc::TextBox>();
         box.Padding(ThicknessHelper::FromLengths(10, 5, 6, 6));
         g_nameBox = winrt::make_weak(box);
@@ -19969,7 +20329,8 @@ UIElement BuildGroup(int gi) {
     });
     // By key, as the group at its index may be another by the time a box
     // that a redraw replaced loses focus.
-    name.LostFocus([key = group.key, inset](wf::IInspectable const& s, auto&&) {
+    ON(name, LostFocus, [key = group.key, inset](wf::IInspectable const& s,
+                                                 auto&&) {
         auto box = s.as<xc::TextBox>();
         box.IsTabStop(false);
         box.Padding(ThicknessHelper::FromLengths(inset, 5, 6, 6));
@@ -20018,11 +20379,11 @@ UIElement BuildGroup(int gi) {
     grip.Opacity(0);
     header.Background(Brush(0, 0, 0, 0));
     auto weakGrip = winrt::make_weak(grip);
-    header.PointerEntered([weakGrip](auto&&, auto&&) {
+    ON(header, PointerEntered, [weakGrip](auto&&, auto&&) {
         if (auto g = weakGrip.get()) g.Opacity(1);
     });
-    header.PointerExited([weakGrip](wf::IInspectable const& s,
-                                    xi::PointerRoutedEventArgs const& e) {
+    ON(header, PointerExited, [weakGrip](wf::IInspectable const& s,
+                                         xi::PointerRoutedEventArgs const& e) {
         // The header's own exit is trusted even inside its rect, which a
         // clipped or popup-covered header leaves without moving outside it.
         auto src = e.OriginalSource();
@@ -20038,7 +20399,8 @@ UIElement BuildGroup(int gi) {
         if (auto g = weakGrip.get()) g.Opacity(0);
     });
     EnableDrag(grip);
-    grip.DragStarting([gi](UIElement const&, DragStartingEventArgs const& e) {
+    ON(grip, DragStarting, [gi](UIElement const&,
+                                DragStartingEventArgs const& e) {
         // EnableDrag cancelled a drag XAML began for a mouse or pen.
         if (e.Cancel()) return;
         g_drag = {DragState::GroupItem, L"", gi, -1};
@@ -20050,7 +20412,7 @@ UIElement BuildGroup(int gi) {
     });
     header.Children().Append(grip);
     AcceptDrag(header);
-    header.DragOver([gi](auto&&, DragEventArgs const& e) {
+    ON(header, DragOver, [gi](auto&&, DragEventArgs const& e) {
         TrackDragHover(e);
         if (g_drag.kind == DragState::App || g_drag.kind == DragState::TileItem) {
             PreviewDrop(gi, -1, -1);
@@ -20059,7 +20421,8 @@ UIElement BuildGroup(int gi) {
             MarkGroupInsert(gi);
         }
     });
-    header.DragLeave([gi](wf::IInspectable const& s, DragEventArgs const& e) {
+    ON(header, DragLeave, [gi](wf::IInspectable const& s,
+                               DragEventArgs const& e) {
         TrackDragHover(e);
         // Moving onto the name or the grip raises this too, and moving down
         // onto the canvas hands the preview to the canvas's DragOver.
@@ -20073,11 +20436,11 @@ UIElement BuildGroup(int gi) {
             MarkGroupInsert(-1);
         }
     });
-    header.Drop([gi](auto&&, DragEventArgs const& e) {
+    ON(header, Drop, [gi](auto&&, DragEventArgs const& e) {
         e.Handled(true);
         DropAt(gi, -1, -1);
     });
-    header.ContextRequested(markGroup);
+    ON(header, ContextRequested, markGroup);
     panel.Children().Append(header);
 
     GroupView view;
@@ -20088,9 +20451,10 @@ UIElement BuildGroup(int gi) {
     view.target = CanvasRows(view) * g_grid.cell;
     canvas.Height(view.target);
     canvas.Background(Brush(0, 0, 0, 0));
-    canvas.ContextRequested(markGroup);
+    ON(canvas, ContextRequested, markGroup);
     AcceptDrag(canvas);
-    canvas.DragOver([gi](wf::IInspectable const& s, DragEventArgs const& e) {
+    ON(canvas, DragOver, [gi](wf::IInspectable const& s,
+                              DragEventArgs const& e) {
         TrackDragHover(e);
         if (g_drag.kind == DragState::App || g_drag.kind == DragState::TileItem) {
             auto [row, col] = DropCell(e.GetPosition(s.as<UIElement>()));
@@ -20099,7 +20463,8 @@ UIElement BuildGroup(int gi) {
             MarkGroupInsert(gi);
         }
     });
-    canvas.DragLeave([gi](wf::IInspectable const& s, DragEventArgs const& e) {
+    ON(canvas, DragLeave, [gi](wf::IInspectable const& s,
+                               DragEventArgs const& e) {
         TrackDragHover(e);
         // Moving onto one of its own tiles raises this too, so only a pointer
         // outside the canvas and its gap strip ends the preview.
@@ -20115,7 +20480,7 @@ UIElement BuildGroup(int gi) {
             MarkGroupInsert(-1);
         }
     });
-    canvas.Drop([gi](wf::IInspectable const& s, DragEventArgs const& e) {
+    ON(canvas, Drop, [gi](wf::IInspectable const& s, DragEventArgs const& e) {
         e.Handled(true);
         if (g_drag.kind == DragState::GroupItem) {
             DropAt(gi, -1, -1);
@@ -20206,14 +20571,15 @@ UIElement BuildNewGroupZone(int column) {
     // Accepted while closed so a pointer held still as it opens, which raises
     // no DragOver, still gets its drop; Drop ignores it until it has opened.
     AcceptDrag(host);
-    host.DragOver([column](auto&&, DragEventArgs const& e) {
+    ON(host, DragOver, [column](auto&&, DragEventArgs const& e) {
         TrackDragHover(e);
         ClearDropPreview(true);
         // Marked at once, since a dragged group never waits for a dwell.
         MarkGroupInsert((int)g_groupViews.size() + column);
     });
-    host.DragLeave([](auto&&, DragEventArgs const& e) { TrackDragHover(e); });
-    host.Drop([column](auto&&, DragEventArgs const& e) {
+    ON(host, DragLeave, [](auto&&,
+                           DragEventArgs const& e) { TrackDragHover(e); });
+    ON(host, Drop, [column](auto&&, DragEventArgs const& e) {
         e.Handled(true);
         if (g_drag.kind == DragState::GroupItem) {
             DropGroupAt((int)g_groupViews.size() + column);
@@ -20392,7 +20758,7 @@ int CountShownColumns() {
     int columns = std::clamp(g_layout.columns, 1, kMaxColumns);
     std::wstring where;
     int fit = FitColumns(&where);
-    static std::wstring logged;
+    [[clang::no_destroy]] static std::wstring logged;
     if (fit >= columns) {
         logged.clear();
         return columns;
@@ -20570,7 +20936,7 @@ UIElement BuildTileArea() {
         xc::ToggleMenuFlyoutItem full;
         full.Text(kChoices[kFullScreenChoice].menu);
         full.IsChecked(IsFullScreen());
-        full.Click([](auto&&, auto&&) {
+        ON(full, Click, [](auto&&, auto&&) {
             ChooseAppearance(kFullScreenChoice,
                              IsFullScreen() ? kWindowed : kFullScreen);
         });
@@ -20730,7 +21096,7 @@ void CloseDialog(wchar_t const* how) {
     g_dialog.Visibility(Visibility::Collapsed);
     // Cleared later, as one of the card's own handlers may be running.
     if (g_dispatcher) {
-        g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low, [] {
+        Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low, [] {
             if (!g_unloading && !g_dialogSpec && g_dialog) {
                 g_dialog.Children().Clear();
             }
@@ -20842,7 +21208,7 @@ void BrowseWithFileDialog(std::shared_ptr<DialogSpec> const& spec, int kind) {
     HWND owner = FindStartWindow();
     PickSpec pick = DescribePick(kind);
     Log(L"[dialog] opening the file dialog, owner %p", owner);
-    std::thread([spec, owner, pick, dispatcher]() mutable {
+    RunDetached([spec, owner, pick, dispatcher]() mutable {
         // An exception escaping a std::thread would end Start.
         try {
             HRESULT init = CoInitializeEx(
@@ -20907,7 +21273,7 @@ void BrowseWithFileDialog(std::shared_ptr<DialogSpec> const& spec, int kind) {
             if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
                 Log(L"[dialog] file dialog failed: %08X", hr);
             }
-            disp.RunAsync(wui::Core::CoreDispatcherPriority::Normal,
+            Post(disp, wui::Core::CoreDispatcherPriority::Normal,
                                 [spec, path] {
                 if (!g_unloading) {
                     ApplyPick(spec, path, L"file dialog");
@@ -20918,7 +21284,7 @@ void BrowseWithFileDialog(std::shared_ptr<DialogSpec> const& spec, int kind) {
                 Log(L"[dialog] file dialog thread threw");
             }
         }
-    }).detach();
+    });
 }
 
 
@@ -20952,7 +21318,7 @@ void BrowseForPath(std::shared_ptr<DialogSpec> const& spec, int kind) {
             if (g_unloading) {
                 return;
             }
-            dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Normal,
+            Post(dispatcher, wui::Core::CoreDispatcherPriority::Normal,
                                 [spec, kind, path, error, ms] {
                 if (g_unloading) {
                     return;
@@ -20990,7 +21356,7 @@ void BrowseForPath(std::shared_ptr<DialogSpec> const& spec, int kind) {
             // A folder picker with no type filter throws on opening.
             picker.FileTypeFilter().Append(L"*");
             own(picker);
-            picker.PickSingleFolderAsync().Completed(answered);
+            TrackOp(picker.PickSingleFolderAsync(), answered);
         } else if (pick.save) {
             wp::FileSavePicker picker;
             picker.SuggestedStartLocation(location);
@@ -20999,7 +21365,7 @@ void BrowseForPath(std::shared_ptr<DialogSpec> const& spec, int kind) {
                 winrt::single_threaded_vector<winrt::hstring>({pick.types[0]}));
             picker.SuggestedFileName(kLayoutFileName);
             own(picker);
-            picker.PickSaveFileAsync().Completed(answered);
+            TrackOp(picker.PickSaveFileAsync(), answered);
         } else {
             wp::FileOpenPicker picker;
             picker.ViewMode(kind == kPickIcon ? wp::PickerViewMode::Thumbnail
@@ -21009,7 +21375,7 @@ void BrowseForPath(std::shared_ptr<DialogSpec> const& spec, int kind) {
                 picker.FileTypeFilter().Append(type);
             }
             own(picker);
-            picker.PickSingleFileAsync().Completed(answered);
+            TrackOp(picker.PickSingleFileAsync(), answered);
         }
     } catch (winrt::hresult_error const& e) {
         Log(L"[dialog] file picker failed: %08X %s; trying the file dialog",
@@ -21066,7 +21432,7 @@ xc::Button DialogButton(std::wstring const& label, bool primary,
         PaintButton(button, accent,
                     g_dark ? wui::Colors::Black() : wui::Colors::White());
     }
-    button.Click([onClick](auto&&, auto&&) { onClick(); });
+    ON(button, Click, [onClick](auto&&, auto&&) { onClick(); });
     return button;
 }
 
@@ -21131,7 +21497,7 @@ xc::ListView BuildChoiceList() {
     // Short enough for the card to fit the shortest Start.
     list.MaxHeight(std::clamp(g_height - 280, 96.0, 280.0));
     list.Margin(ThicknessHelper::FromLengths(0, 8, 0, 0));
-    list.ItemClick([](auto&&, xc::ItemClickEventArgs const& e) {
+    ON(list, ItemClick, [](auto&&, xc::ItemClickEventArgs const& e) {
         if (auto el = e.ClickedItem().try_as<FrameworkElement>()) {
             SubmitDialog(std::wstring(
                 winrt::unbox_value_or<winrt::hstring>(el.Tag(), L"")));
@@ -21167,7 +21533,7 @@ xc::StackPanel BuildBrowseRow(DialogSpec const& spec) {
         check.IsChecked(spec.checked);
         check.Margin(ThicknessHelper::FromLengths(0, 8, 0, 0));
         // Kept on the spec, so a redraw (RedrawDialog) keeps it.
-        check.Click([](wf::IInspectable const& sender, auto&&) {
+        ON(check, Click, [](wf::IInspectable const& sender, auto&&) {
             auto on = sender.as<xc::CheckBox>().IsChecked();
             if (auto spec = g_dialogSpec) spec->checked = on && on.Value();
         });
@@ -21206,7 +21572,7 @@ xc::Border BuildDialogCard(DialogSpec const& spec) {
     // Tab stays in the card, since the dim layer stops only pointers.
     card.TabFocusNavigation(xi::KeyboardNavigationMode::Cycle);
     // Kept from the dim layer, where a tap cancels.
-    card.Tapped([](auto&&, xi::TappedRoutedEventArgs const& e) {
+    ON(card, Tapped, [](auto&&, xi::TappedRoutedEventArgs const& e) {
         e.Handled(true);
     });
 
@@ -21225,7 +21591,7 @@ xc::Border BuildDialogCard(DialogSpec const& spec) {
     box.Text(spec.text);
     box.CornerRadius(
         CornerRadiusHelper::FromUniformRadius(fluent ? kTileRadius : 0));
-    box.KeyDown([](auto&&, xi::KeyRoutedEventArgs const& e) {
+    ON(box, KeyDown, [](auto&&, xi::KeyRoutedEventArgs const& e) {
         using winrt::Windows::System::VirtualKey;
         if (e.Key() == VirtualKey::Enter) {
             e.Handled(true);
@@ -21242,7 +21608,7 @@ xc::Border BuildDialogCard(DialogSpec const& spec) {
             g_dialogList.ScrollIntoView(g_dialogList.SelectedItem());
         }
     });
-    box.TextChanged([](auto&&, auto&&) {
+    ON(box, TextChanged, [](auto&&, auto&&) {
         ShowDialogError(L"");
         FillDialogChoices();
     });
@@ -21337,8 +21703,9 @@ void DrawDialog() {
     // Sized to the card, or it would stretch the Grid to the dialog layer.
     shadow.Width(0);
     shadow.Height(0);
-    card.SizeChanged([weak = winrt::make_weak(shadow), reach = ShadowReach(spec)](
-                         auto&&, SizeChangedEventArgs const& e) {
+    ON(card, SizeChanged, [weak = winrt::make_weak(shadow),
+                           reach = ShadowReach(spec)](
+                              auto&&, SizeChangedEventArgs const& e) {
         if (auto s = weak.get()) {
             s.Width(e.NewSize().Width + 2 * reach);
             s.Height(e.NewSize().Height + 2 * reach);
@@ -21372,7 +21739,7 @@ void FocusDialog(bool selectAll = true) {
     };
     focus();
     if (g_dispatcher) {
-        g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low, [focus] {
+        Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low, [focus] {
             if (!g_unloading) focus();
         });
     }
@@ -21425,8 +21792,8 @@ xc::Grid BuildDialogHost() {
     host.Visibility(Visibility::Collapsed);
     // Windows 11's smoke fill, in both themes.
     host.Background(Brush(0x4D, 0, 0, 0));
-    host.Tapped([](auto&&, auto&&) { CancelDialog(L"dismissed"); });
-    host.KeyDown([](auto&&, xi::KeyRoutedEventArgs const& e) {
+    ON(host, Tapped, [](auto&&, auto&&) { CancelDialog(L"dismissed"); });
+    ON(host, KeyDown, [](auto&&, xi::KeyRoutedEventArgs const& e) {
         if (e.Key() == winrt::Windows::System::VirtualKey::Escape) {
             e.Handled(true);
             if (g_dropLayer) {
@@ -21471,7 +21838,7 @@ constexpr int kRowBelow = 2;
 // own handler can rebuild the rows it sits in.
 void RunLater(std::function<void()> fn) {
     if (auto d = g_dispatcher) {
-        d.RunAsync(wui::Core::CoreDispatcherPriority::Normal, [fn] {
+        Post(d, wui::Core::CoreDispatcherPriority::Normal, [fn] {
             if (!g_unloading) fn();
         });
     }
@@ -21543,7 +21910,7 @@ void QueueSettingsFlush() {
     if (!g_settingsTimer) {
         g_settingsTimer = DispatcherTimer();
         g_settingsTimer.Interval(std::chrono::milliseconds(400));
-        g_settingsTimer.Tick([](auto&&, auto&&) {
+        ON(g_settingsTimer, Tick, [](auto&&, auto&&) {
             if (g_settingsTimer) g_settingsTimer.Stop();
             if (!g_unloading) FlushSettings();
         });
@@ -21624,7 +21991,7 @@ void ShowDropList(xc::Control const& anchor,
     xc::Grid layer;
     // Clear rather than empty, so a tap outside the list lands here.
     layer.Background(Brush(0, 0, 0, 0));
-    layer.Tapped([](auto&&, xi::TappedRoutedEventArgs const& e) {
+    ON(layer, Tapped, [](auto&&, xi::TappedRoutedEventArgs const& e) {
         e.Handled(true);
         CloseDropList(true);
     });
@@ -21643,12 +22010,12 @@ void ShowDropList(xc::Control const& anchor,
     list.BorderThickness(ThicknessHelper::FromUniformLength(1));
     list.CornerRadius(StyleCorners(kFrameRadius));
     // Kept from the layer, where a tap closes the list.
-    list.Tapped([](auto&&, xi::TappedRoutedEventArgs const& e) {
+    ON(list, Tapped, [](auto&&, xi::TappedRoutedEventArgs const& e) {
         e.Handled(true);
     });
     xc::ScrollViewer scroll;
     xc::StackPanel items;
-    items.KeyDown([](auto&&, xi::KeyRoutedEventArgs const& e) {
+    ON(items, KeyDown, [](auto&&, xi::KeyRoutedEventArgs const& e) {
         using winrt::Windows::System::VirtualKey;
         if (e.Key() == VirtualKey::Down || e.Key() == VirtualKey::Up) {
             e.Handled(true);
@@ -21670,7 +22037,7 @@ void ShowDropList(xc::Control const& anchor,
         item.Background(i != selected ? Brush(0, 0, 0, 0)
                         : g_dark      ? Brush(0x0F, 0xFF, 0xFF, 0xFF)
                                       : Brush(0x09, 0, 0, 0));
-        item.Click([i, set](auto&&, auto&&) {
+        ON(item, Click, [i, set](auto&&, auto&&) {
             CloseDropList(true);
             RunLater([i, set] { set(i); });
         });
@@ -21880,9 +22247,9 @@ void SettingsGroup(xc::StackPanel const& rows, std::wstring const& key,
             }
         }
     };
-    chevron.Click([toggle](auto&&, auto&&) { toggle(); });
+    ON(chevron, Click, [toggle](auto&&, auto&&) { toggle(); });
     g_settingsGroups.emplace_back(winrt::make_weak(kids), toggle);
-    header.Tapped([toggle, weakControl = winrt::make_weak(control),
+    ON(header, Tapped, [toggle, weakControl = winrt::make_weak(control),
                    weakChevron = winrt::make_weak(chevron)](
                       auto&&, xi::TappedRoutedEventArgs const& e) {
         auto from = e.OriginalSource().try_as<DependencyObject>();
@@ -21924,13 +22291,13 @@ xc::StackPanel SettingsSwitch(bool on, std::function<void(bool)> set) {
     toggle.MinWidth(0);
     toggle.OnContent(nullptr);
     toggle.OffContent(nullptr);
-    toggle.Toggled([set, state](wf::IInspectable const& sender, auto&&) {
+    ON(toggle, Toggled, [set, state](wf::IInspectable const& sender, auto&&) {
         bool now = sender.as<xc::ToggleSwitch>().IsOn();
         state.Text(now ? L"On" : L"Off");
         set(now);
     });
     // Its template still leaves room right of the knob, trimmed off here.
-    toggle.SizeChanged([](wf::IInspectable const& sender, auto&&) {
+    ON(toggle, SizeChanged, [](wf::IInspectable const& sender, auto&&) {
         auto self = sender.as<xc::ToggleSwitch>();
         std::vector<DependencyObject> queue{self};
         for (size_t i = 0; i < queue.size(); i++) {
@@ -21962,7 +22329,7 @@ xc::CheckBox SettingsCheck(bool on, std::function<void(bool)> set) {
     check.IsChecked(on);
     // Its style's least width would leave a gap at the card's right edge.
     check.MinWidth(0);
-    check.Click([set](wf::IInspectable const& sender, auto&&) {
+    ON(check, Click, [set](wf::IInspectable const& sender, auto&&) {
         auto value = sender.as<xc::CheckBox>().IsChecked();
         set(value && value.Value());
     });
@@ -22004,7 +22371,8 @@ xc::Button SettingsDropdown(std::vector<std::wstring> const& names,
     // Shared, so a pick shows at once and the list next opens on it, for a
     // caller that does not redraw the dialog.
     auto shown = std::make_shared<int>(selected);
-    button.Click([names, shown, set](wf::IInspectable const& sender, auto&&) {
+    ON(button, Click, [names, shown, set](wf::IInspectable const& sender,
+                                          auto&&) {
         // The label is found from the button the list was opened from, held
         // only while the list is, so no handler keeps its own button alive.
         auto from = sender.as<xc::Button>();
@@ -22057,8 +22425,9 @@ xc::StackPanel SettingsSlider(int min, int max, int value,
     namespace xp = xc::Primitives;
     // The number is found through the slider's panel: a weak reference to it
     // never resolves in Start, as SettingsDropdown found for its label.
-    slider.ValueChanged([set, unit](wf::IInspectable const& sender,
-                                    xp::RangeBaseValueChangedEventArgs const& e) {
+    ON(slider, ValueChanged, [set, unit](
+                                 wf::IInspectable const& sender,
+                                 xp::RangeBaseValueChangedEventArgs const& e) {
         int now = (int)std::lround(e.NewValue());
         if (now == (int)std::lround(e.OldValue())) return;
         auto row = sender.as<FrameworkElement>().Parent().try_as<xc::Panel>();
@@ -22112,11 +22481,11 @@ xc::StackPanel SettingsNumberBox(int min, int max, int value,
         bool number = text.empty() || (end && !*end);
         go(b, number ? (int)std::clamp<long>(n, min, max) : *now);
     };
-    box.LostFocus([commit](wf::IInspectable const& sender, auto&&) {
+    ON(box, LostFocus, [commit](wf::IInspectable const& sender, auto&&) {
         commit(sender.as<xc::TextBox>());
     });
-    box.KeyDown([commit, go, now](wf::IInspectable const& sender,
-                                  xi::KeyRoutedEventArgs const& e) {
+    ON(box, KeyDown, [commit, go, now](wf::IInspectable const& sender,
+                                       xi::KeyRoutedEventArgs const& e) {
         using winrt::Windows::System::VirtualKey;
         auto b = sender.as<xc::TextBox>();
         if (e.Key() == VirtualKey::Enter) {
@@ -22144,8 +22513,8 @@ xc::StackPanel SettingsNumberBox(int min, int max, int value,
         button.Margin(ThicknessHelper::FromLengths(4, 0, 0, 0));
         button.CornerRadius(StyleCorners());
         button.VerticalAlignment(VerticalAlignment::Center);
-        button.Click([commit, go, now, step, weak = winrt::make_weak(box)](
-                         auto&&, auto&&) {
+        ON(button, Click, [commit, go, now, step, weak = winrt::make_weak(box)](
+                              auto&&, auto&&) {
             auto b = weak.get();
             if (!b) return;
             commit(b);
@@ -22205,14 +22574,14 @@ xc::StackPanel SettingsTextBox(
         if (run(std::wstring(box.Text()), error)) return nullptr;
         return box;
     });
-    box.LostFocus([run, weak = winrt::make_weak(error)](
-                      wf::IInspectable const& sender, auto&&) {
+    ON(box, LostFocus, [run, weak = winrt::make_weak(error)](
+                           wf::IInspectable const& sender, auto&&) {
         if (auto err = weak.get()) {
             run(std::wstring(sender.as<xc::TextBox>().Text()), err);
         }
     });
-    box.KeyDown([run, weak = winrt::make_weak(error)](
-                    wf::IInspectable const& sender,
+    ON(box, KeyDown, [run, weak = winrt::make_weak(error)](
+                         wf::IInspectable const& sender,
                     xi::KeyRoutedEventArgs const& e) {
         if (e.Key() != winrt::Windows::System::VirtualKey::Enter) return;
         e.Handled(true);
@@ -22221,7 +22590,7 @@ xc::StackPanel SettingsTextBox(
         }
     });
     if (live) {
-        box.TextChanged([](auto&&, auto&&) { QueueSettingsFlush(); });
+        ON(box, TextChanged, [](auto&&, auto&&) { QueueSettingsFlush(); });
     }
     for (size_t i = 0; i < picks.size(); i++) {
         int kind = picks[i];
@@ -22315,7 +22684,7 @@ xc::Border BuildSettingsCard(DialogSpec const& spec) {
     // As BuildDialogCard's: Tab stays in the card, and taps stay off the
     // dim layer.
     card.TabFocusNavigation(xi::KeyboardNavigationMode::Cycle);
-    card.Tapped([](auto&&, xi::TappedRoutedEventArgs const& e) {
+    ON(card, Tapped, [](auto&&, xi::TappedRoutedEventArgs const& e) {
         e.Handled(true);
     });
 
@@ -22469,6 +22838,8 @@ struct D2DEffect
     std::vector<wf::IPropertyValue> props;
     std::vector<winrt::Windows::Graphics::Effects::IGraphicsEffectSource> sources;
     winrt::hstring name;
+    // Composition may hold an effect past Remove, and its Release is here.
+    InFlight live;
 
     winrt::hstring Name() { return name; }
     void Name(winrt::hstring const& value) { name = value; }
@@ -22598,7 +22969,7 @@ wc::CompositionBrush BlurBrush(wc::Compositor const& compositor,
 
 // Tile blur's effect factory, compiled once for every tile's brush, and
 // whether a tile's blur has failed since, which stops every later try.
-wc::CompositionEffectFactory g_tileBlurFactory{nullptr};
+[[clang::no_destroy]] wc::CompositionEffectFactory g_tileBlurFactory{nullptr};
 bool g_tileBlurFailed = false;
 
 
@@ -22767,9 +23138,9 @@ std::wstring UsablePicture() {
 // How long each new try of a failed picture waits, in seconds, the picture
 // those tries are for, how many it has had, and their timer (FailPicture).
 constexpr int kPictureRetrySec[] = {30, 120, 600};
-std::wstring g_pictureRetried;
+[[clang::no_destroy]] std::wstring g_pictureRetried;
 size_t g_pictureRetries = 0;
-DispatcherTimer g_pictureRetryTimer{nullptr};
+[[clang::no_destroy]] DispatcherTimer g_pictureRetryTimer{nullptr};
 
 
 // PICTURE RETRIER
@@ -22803,7 +23174,7 @@ void FailPicture(std::wstring const& picture, std::wstring const& why,
     Log(L"[backdrop] picture %s %s, showing acrylic", picture.c_str(),
         why.c_str());
     if (auto d = g_dispatcher) {
-        d.RunAsync(wui::Core::CoreDispatcherPriority::Normal, [] {
+        Post(d, wui::Core::CoreDispatcherPriority::Normal, [] {
             if (!g_unloading && g_injected) ApplyTheme();
         });
     }
@@ -22817,7 +23188,7 @@ void FailPicture(std::wstring const& picture, std::wstring const& why,
     }
     if (!g_pictureRetryTimer) {
         g_pictureRetryTimer = DispatcherTimer();
-        g_pictureRetryTimer.Tick([](auto&&, auto&&) { RetryPicture(); });
+        ON(g_pictureRetryTimer, Tick, [](auto&&, auto&&) { RetryPicture(); });
     }
     g_pictureRetryTimer.Stop();
     g_pictureRetryTimer.Interval(
@@ -22921,7 +23292,7 @@ wf::Size PictureCap(wss::IRandomAccessStream const& stream, float side) {
 // and returns the surface.
 xm::LoadedImageSurface WatchPicture(xm::LoadedImageSurface const& surface,
                                     std::wstring const& picture) {
-    surface.LoadCompleted(
+    ON(surface, LoadCompleted,
         [picture](xm::LoadedImageSurface const& sender,
                   xm::LoadedImageSourceLoadCompletedEventArgs const& e) {
             if (g_unloading) {
@@ -23326,7 +23697,7 @@ void FailWallpaper(std::wstring const& why) {
     Log(L"[backdrop] wallpaper %s, showing acrylic", why.c_str());
     // Waits for the dispatcher, as this can run inside ApplyTheme.
     if (auto d = g_dispatcher) {
-        d.RunAsync(wui::Core::CoreDispatcherPriority::Normal, [] {
+        Post(d, wui::Core::CoreDispatcherPriority::Normal, [] {
             if (!g_unloading && g_injected) ApplyTheme();
         });
     }
@@ -23487,7 +23858,7 @@ void TakeWallpaper(WallpaperRead const& read, RECT monitor) {
             try {
                 g_wallpaperNext =
                     xm::LoadedImageSurface::StartLoadFromStream(read.canvas);
-                g_wallpaperNext.LoadCompleted(
+                ON(g_wallpaperNext, LoadCompleted,
                     [key = read.key, monitor, color = read.color](
                         xm::LoadedImageSurface const& sender,
                         xm::LoadedImageSourceLoadCompletedEventArgs const& e) {
@@ -23662,7 +24033,8 @@ void BuildBackdrop() {
             Hosting::ElementCompositionPreview::GetElementVisual(blurHost).Compositor();
         auto sprite = compositor.CreateSpriteVisual();
         Hosting::ElementCompositionPreview::SetElementChildVisual(blurHost, sprite);
-        blurHost.SizeChanged([sprite](auto&&, SizeChangedEventArgs const& e) {
+        ON(blurHost, SizeChanged, [sprite](auto&&,
+                                           SizeChangedEventArgs const& e) {
             auto size = e.NewSize();
             sprite.Size({size.Width, size.Height});
             Log(L"[backdrop] sprite %.0fx%.0f", size.Width, size.Height);
@@ -23749,7 +24121,7 @@ bool ShowFallbackPicture() {
     }
     try {
         xm::Imaging::BitmapImage bitmap;
-        bitmap.ImageFailed(
+        ON(bitmap, ImageFailed,
             [picture](auto&&, ExceptionRoutedEventArgs const& e) {
                 if (!g_unloading) {
                     FailPicture(picture,
@@ -23978,7 +24350,7 @@ std::wstring BackgroundPicture() {
 // which Metro tiles read when drawn, changes anything.
 void OnColorValuesChanged() {
     if (auto d = StartDispatcher()) {
-        d.RunAsync(wui::Core::CoreDispatcherPriority::Normal, [] {
+        Post(d, wui::Core::CoreDispatcherPriority::Normal, [] {
             if (!g_unloading && g_injected) {
                 // App rows are drag sources, so they are left alone; ApplyTheme
                 // remakes their Reveal lights (RestyleReveal).
@@ -24046,8 +24418,8 @@ struct ImportOffer {
 
 // What the Layout file rows of Customize Start last did, shown under each
 // row's description; cleared as the dialog opens.
-std::wstring g_exportNote;
-std::wstring g_importNote;
+[[clang::no_destroy]] std::wstring g_exportNote;
+[[clang::no_destroy]] std::wstring g_importNote;
 
 
 // TILE INSTALL CHECKER
@@ -24371,7 +24743,7 @@ bool ReadImportAsync(
     if (!dispatcher || g_unloading) {
         return false;
     }
-    std::thread([read = std::move(read), done = std::move(done), dispatcher,
+    RunDetached([read = std::move(read), done = std::move(done), dispatcher,
                  names = g_names]() mutable {
         HRESULT init = CoInitializeEx(
             nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
@@ -24395,13 +24767,13 @@ bool ReadImportAsync(
             return;
         }
         try {
-            disp.RunAsync(wui::Core::CoreDispatcherPriority::Normal,
+            Post(disp, wui::Core::CoreDispatcherPriority::Normal,
                           [done = std::move(done), got = std::move(got)] {
                 if (!g_unloading) done(got);
             });
         } catch (...) {
         }
-    }).detach();
+    });
     return true;
 }
 
@@ -24634,8 +25006,14 @@ std::optional<Win10Layout> ParseStartLayoutXml(std::string const& bytes) {
             }
             if (!inFolder) {
                 std::wstring row = Attr(el, L"Row"), col = Attr(el, L"Column");
-                tile.row = row.empty() ? -1 : std::max(0, _wtoi(row.c_str()));
-                tile.col = col.empty() ? -1 : std::max(0, _wtoi(col.c_str()));
+                // Clamped as TileFromJson clamps, so a huge Row cannot stall
+                // ArrangeTiles.
+                tile.row = row.empty() ? -1
+                                       : std::clamp(_wtoi(row.c_str()), 0,
+                                                    kMaxTileRow);
+                tile.col = col.empty() ? -1
+                                       : std::clamp(_wtoi(col.c_str()), 0,
+                                                    kMaxTileCol);
             }
             group.tiles.push_back(std::move(tile));
         };
@@ -25101,8 +25479,9 @@ std::vector<Group> BuildWin10Groups(Win10Layout const& layout,
             n++;
             if (id.empty()) continue;
             Tile tile = NewTile(id, t.size);
-            tile.row = t.row;
-            tile.col = t.col;
+            // A saved grid is read as untrusted as the XML (ParseTileGrid).
+            tile.row = std::clamp(t.row, -1, kMaxTileRow);
+            tile.col = std::clamp(t.col, -1, kMaxTileCol);
             g.tiles.push_back(std::move(tile));
         }
         groups.push_back(std::move(g));
@@ -25306,7 +25685,7 @@ struct WelcomeState {
 };
 
 // The welcome screen showing, null when none is.
-std::shared_ptr<WelcomeState> g_welcome;
+[[clang::no_destroy]] std::shared_ptr<WelcomeState> g_welcome;
 
 
 // WELCOME REFILLER
@@ -25391,7 +25770,7 @@ xc::Button WelcomeChoice(std::wstring const& title,
     text.Children().Append(words);
     button.Content(text);
     button.IsEnabled(reason.empty());
-    button.Click([onClick](auto&&, auto&&) { onClick(); });
+    ON(button, Click, [onClick](auto&&, auto&&) { onClick(); });
     return button;
 }
 
@@ -25504,7 +25883,7 @@ void FillWelcomeRows(std::shared_ptr<WelcomeState> const& state,
     xml.FontSize(12);
     xml.Margin(ThicknessHelper::FromLengths(0, 0, 0, 8));
     xml.IsEnabled(!state->busy);
-    xml.Click([browse](auto&&, auto&&) { browse(kPickStartXml); });
+    ON(xml, Click, [browse](auto&&, auto&&) { browse(kPickStartXml); });
     rows.Children().Append(xml);
     choices.push_back(WelcomeChoice(
         L"Open a Metrology layout file",
@@ -26914,7 +27293,7 @@ void WatchOpenings() {
                             WatchCloak, 0, 0, WINEVENT_OUTOFCONTEXT);
     }
     if (!g_visibilityToken) {
-        g_visibilityToken = Window::Current().VisibilityChanged(
+        g_visibilityToken = ON(Window::Current(), VisibilityChanged,
             [](auto&&, wui::Core::VisibilityChangedEventArgs const& e) {
                 if (!e.Visible()) {
                     MarkHidden(L"visibility");
@@ -27016,7 +27395,7 @@ struct Override {
     bool drifted = false;
     bool pinned = false;
 };
-std::vector<Override> g_overrides;
+[[clang::no_destroy]] std::vector<Override> g_overrides;
 // A setter or animation of one of Windows' visual states that fought an
 // override, taken out of its state (NeutralizeState) until RestoreOverrides
 // or the override's end returns it (ReturnStateEntry).
@@ -27028,18 +27407,18 @@ struct StateEntry {
     xa::Storyboard board{nullptr};
     xa::Timeline timeline{nullptr};
 };
-std::vector<StateEntry> g_stateEntries;
+[[clang::no_destroy]] std::vector<StateEntry> g_stateEntries;
 // Windows' visual state groups watched for state changes (WatchStateGroup).
 struct WatchedGroup {
     VisualStateGroup group{nullptr};
     winrt::event_token token{};
 };
-std::vector<WatchedGroup> g_stateGroups;
+[[clang::no_destroy]] std::vector<WatchedGroup> g_stateGroups;
 // Set once this injection's overrides had their visual states scanned.
 bool g_statesScanned = false;
 // The mod's own animations of overrides that something outranked, one each,
 // so one that fails to start stops no other.
-std::vector<xa::Storyboard> g_pinBoards;
+[[clang::no_destroy]] std::vector<xa::Storyboard> g_pinBoards;
 // Set while the mod writes an overridden property, so OnOverrideChanged takes
 // only Windows' writes.
 bool g_inPlacement = false;
@@ -27103,9 +27482,9 @@ struct StartGeometry {
 // Start button rects by monitor in physical pixels, from UI Automation
 // (RunButtonThread), and the event that asks for a new read.
 std::mutex g_buttonMutex;
-std::map<HMONITOR, RECT> g_buttonRects;
+[[clang::no_destroy]] std::map<HMONITOR, RECT> g_buttonRects;
 HANDLE g_buttonWake = nullptr;
-std::thread g_buttonThread;
+[[clang::no_destroy]] std::thread g_buttonThread;
 // CLSID_CUIAutomation, spelled out as MinGW's uuid library may not define it.
 constexpr GUID kClsidCuiAutomation = {
     0xff48dba4, 0x60ef, 0x4201, {0xaa, 0x87, 0x54, 0x10, 0x3e, 0xef, 0x59, 0x4e}};
@@ -27234,7 +27613,7 @@ void QueuePlacement() {
         return;
     }
     g_placementQueued = true;
-    g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low, [] {
+    Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low, [] {
         g_placementQueued = false;
         if (!g_unloading && g_injected) {
             ApplyPlacement();
@@ -27497,7 +27876,7 @@ void WatchStateGroup(FrameworkElement const& owner, VisualStateGroup const& grou
         winrt::get_class_name(owner).c_str(), owner.Name().c_str());
     WatchedGroup w;
     w.group = group;
-    w.token = group.CurrentStateChanged(
+    w.token = ON(group, CurrentStateChanged,
         [where](auto&&, VisualStateChangedEventArgs const& e) {
             if (g_unloading) return;
             auto from = e.OldState(), to = e.NewState();
@@ -27977,7 +28356,7 @@ void ApplyPlacement() {
     UpdateGrips();
     PlaceCompanion();
     CheckOverrides();
-    static std::wstring logged;
+    [[clang::no_destroy]] static std::wstring logged;
     wchar_t line[160];
     if (p.windows) {
         swprintf_s(line, L"[place] Windows' placement");
@@ -28060,13 +28439,13 @@ struct Grip {
     int dx = 0, dy = 0;
     xc::Border el{nullptr};
 };
-std::vector<Grip> g_grips;
+[[clang::no_destroy]] std::vector<Grip> g_grips;
 // The grip under the pointer, -1 for none, whose cursor the window shows.
 int g_gripHover = -1;
 
 // The cursor the window showed before a grip's, put back as the pointer
 // leaves the grips, and whether one is saved, as it may be null.
-wui::Core::CoreCursor g_cursorBefore{nullptr};
+[[clang::no_destroy]] wui::Core::CoreCursor g_cursorBefore{nullptr};
 bool g_cursorSaved = false;
 
 
@@ -28246,20 +28625,20 @@ void BuildGrips() {
         if (dy) b.Height(dx ? 2 * kGripSize : kGripSize);
         b.Visibility(Visibility::Collapsed);
         int index = (int)g_grips.size();
-        b.PointerEntered([index](auto&&, auto&&) {
+        ON(b, PointerEntered, [index](auto&&, auto&&) {
             if (!g_resize.active) {
                 g_gripHover = index;
                 SetGripCursor(index);
             }
         });
-        b.PointerExited([index](auto&&, auto&&) {
+        ON(b, PointerExited, [index](auto&&, auto&&) {
             if (!g_resize.active && g_gripHover == index) {
                 g_gripHover = -1;
                 SetGripCursor(-1);
             }
         });
-        b.PointerPressed([index](wf::IInspectable const& sender,
-                                 xi::PointerRoutedEventArgs const& e) {
+        ON(b, PointerPressed, [index](wf::IInspectable const& sender,
+                                      xi::PointerRoutedEventArgs const& e) {
             auto pt = e.GetCurrentPoint(nullptr);
             bool press = pt.Properties().IsLeftButtonPressed() ||
                          e.Pointer().PointerDeviceType() !=
@@ -28301,14 +28680,14 @@ void BuildGrips() {
                 st.pinned ? L" pinned" : L"", st.maxHeight, st.fit);
             e.Handled(true);
         });
-        b.PointerMoved([](auto&&, xi::PointerRoutedEventArgs const& e) {
+        ON(b, PointerMoved, [](auto&&, xi::PointerRoutedEventArgs const& e) {
             if (g_resize.active && e.Pointer().PointerId() == g_resize.pointer) {
                 ResizeTo(e.GetCurrentPoint(nullptr).Position());
                 e.Handled(true);
             }
         });
-        b.PointerReleased([](wf::IInspectable const& sender,
-                             xi::PointerRoutedEventArgs const& e) {
+        ON(b, PointerReleased, [](wf::IInspectable const& sender,
+                                  xi::PointerRoutedEventArgs const& e) {
             if (g_resize.active && e.Pointer().PointerId() == g_resize.pointer) {
                 auto pos = e.GetCurrentPoint(nullptr).Position();
                 EndResize(pos);
@@ -28316,7 +28695,8 @@ void BuildGrips() {
                 e.Handled(true);
             }
         });
-        b.PointerCaptureLost([](auto&&, xi::PointerRoutedEventArgs const& e) {
+        ON(b, PointerCaptureLost, [](auto&&,
+                                     xi::PointerRoutedEventArgs const& e) {
             EndResize(e.GetCurrentPoint(nullptr).Position());
         });
         g_root.Children().Append(b);
@@ -28362,12 +28742,12 @@ constexpr double kCompanionWidth = 356;
 // Windows' AnimationRoot, kept visible with only the panel in it; the panel,
 // Grid#RightCompanionContainerGrid, whose visibility Windows drives; and the
 // ShowHideCompanion toggle in the hidden MainMenu. Null when Start has none.
-xc::Grid g_animationRoot{nullptr};
-FrameworkElement g_companion{nullptr};
-xc::Primitives::ToggleButton g_companionToggle{nullptr};
+[[clang::no_destroy]] xc::Grid g_animationRoot{nullptr};
+[[clang::no_destroy]] FrameworkElement g_companion{nullptr};
+[[clang::no_destroy]] xc::Primitives::ToggleButton g_companionToggle{nullptr};
 // The panel's drop shadow, whose visibility follows the panel's
 // (SyncCompanionShadow); null when Start has none.
-FrameworkElement g_companionShadow{nullptr};
+[[clang::no_destroy]] FrameworkElement g_companionShadow{nullptr};
 // The Visibility callbacks on the panel and the toggle, and the panel's
 // SizeChanged handler.
 int64_t g_companionToken = 0;
@@ -28443,7 +28823,7 @@ void QueueCompanionRefit() {
         return;
     }
     g_companionQueued = true;
-    g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low, [] {
+    Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low, [] {
         g_companionQueued = false;
         if (g_unloading || !g_injected) {
             return;
@@ -28616,7 +28996,7 @@ bool FindCompanion(xc::Grid const& root) {
             UpdateCompanionButton();
             QueueCompanionRefit();
         });
-    g_companionSizeToken = panel.SizeChanged([](auto&&, auto&&) {
+    g_companionSizeToken = ON(panel, SizeChanged, [](auto&&, auto&&) {
         if (!g_unloading) QueueCompanionRefit();
     });
     WatchCompanionToggle();
@@ -28969,9 +29349,8 @@ void RebuildRail() {
 
 
 // START SETTINGS APPLIER
-// Applies the Start settings the worker read last, reconciling the All apps
-// list with them (ReconcileAllApps) and rebuilding the rail for new folders
-// or account details.
+// Applies the Start settings the worker read last, rebuilding the rail for
+// new folders or account details.
 void ApplyPendingStart() {
     // Left pending, as a rebuilt rail or list would end the drag, or close a
     // rail menu.
@@ -28992,19 +29371,6 @@ void ApplyPendingStart() {
                 next->userName != g_start.userName;
     g_start = std::move(*next);
     g_startRead = true;
-    g_allAppsWindows = g_start.allApps;
-    bool shown = g_layout.allApps;
-    if (ReconcileAllApps()) {
-        bool show = g_layout.allApps;
-        // Back to what shows, as ShowAllApps acts only on a change from it.
-        g_layout.allApps = shown;
-        if (show != shown) {
-            // No slide, as Start is likely hidden while Settings is in front.
-            ShowAllApps(show, false);
-        } else if (g_layoutLoaded) {
-            SaveLayout();
-        }
-    }
     if (rail) {
         RebuildRail();
     }
@@ -29172,7 +29538,7 @@ void Inject() {
         g_root.HorizontalAlignment(HorizontalAlignment::Left);
         g_root.VerticalAlignment(VerticalAlignment::Bottom);
         // The width follows the column count, so Fluent's frame clips follow.
-        g_root.SizeChanged([](auto&&, SizeChangedEventArgs const& e) {
+        ON(g_root, SizeChanged, [](auto&&, SizeChangedEventArgs const& e) {
             wf::Size size = e.NewSize();
             if (g_frameClip) g_frameClip.Size({size.Width, size.Height});
             if (g_backdropClip) g_backdropClip.Size({size.Width, size.Height});
@@ -29183,7 +29549,7 @@ void Inject() {
             }
         });
         // Any layout pass can move or resize Start, which Search follows.
-        g_root.LayoutUpdated([](auto&&, auto&&) { PublishStartRect(); });
+        ON(g_root, LayoutUpdated, [](auto&&, auto&&) { PublishStartRect(); });
 
         for (double w : {kRailWidth, kListWidth}) {
             xc::ColumnDefinition cd;
@@ -29245,25 +29611,25 @@ void Inject() {
         // (DropInjection), so none is overwritten while still running.
         g_flipTimer = DispatcherTimer();
         g_flipTimer.Interval(std::chrono::seconds(1));
-        g_flipTimer.Tick([](auto&&, auto&&) { OnFlipTick(); });
+        ON(g_flipTimer, Tick, [](auto&&, auto&&) { OnFlipTick(); });
         g_flipTimer.Start();
         g_dwellTimer = DispatcherTimer();
         g_dwellTimer.Interval(std::chrono::seconds(1));
-        g_dwellTimer.Tick([](auto&&, auto&&) { OnDwellTick(); });
+        ON(g_dwellTimer, Tick, [](auto&&, auto&&) { OnDwellTick(); });
         g_edgeScrollTimer = DispatcherTimer();
         g_edgeScrollTimer.Interval(std::chrono::milliseconds(30));
-        g_edgeScrollTimer.Tick([](auto&&, auto&&) { OnEdgeScrollTick(); });
+        ON(g_edgeScrollTimer, Tick, [](auto&&, auto&&) { OnEdgeScrollTick(); });
 
         g_uiSettings = wui::ViewManagement::UISettings();
-        g_colorToken = g_uiSettings.ColorValuesChanged(
+        g_colorToken = ON(g_uiSettings, ColorValuesChanged,
             [](auto&&, auto&&) { OnColorValuesChanged(); });
         // Re-themes too, as acrylic and Mica follow Transparency effects.
-        g_effectsToken = g_uiSettings.AdvancedEffectsEnabledChanged(
+        g_effectsToken = ON(g_uiSettings, AdvancedEffectsEnabledChanged,
             [](auto&&, auto&&) { OnColorValuesChanged(); });
         // Start is also re-activated by clicks inside it, so only the first
         // activation after Start was hidden counts as an opening.
         WatchOpenings();
-        g_activatedToken = Window::Current().Activated(
+        g_activatedToken = ON(Window::Current(), Activated,
             [](auto&&, wui::Core::WindowActivatedEventArgs const& e) {
                 // Still subscribed if the mod unloaded without Remove running.
                 if (g_unloading) {
@@ -29315,11 +29681,12 @@ void Inject() {
 
         // Start's window resizes when it moves to a monitor of another size or
         // DPI, which moves Start and can change how many group columns fit.
-        g_windowSizeToken = Window::Current().SizeChanged([](auto&&, auto&&) {
+        g_windowSizeToken = ON(Window::Current(), SizeChanged, [](auto&&,
+                                                                  auto&&) {
             if (g_unloading || !g_dispatcher) {
                 return;
             }
-            g_dispatcher.RunAsync(wui::Core::CoreDispatcherPriority::Low, [] {
+            Post(g_dispatcher, wui::Core::CoreDispatcherPriority::Low, [] {
                 if (!g_unloading && g_injected) {
                     ApplyPlacement();
                     RefitColumns();
@@ -29348,9 +29715,10 @@ void Inject() {
 // THE REMOVER
 // Removes the mod's UI and restores Start's own children and the properties
 // placement overrode, when the mod unloads or an injection failed
-// (AbandonInjection).
+// (AbandonInjection); sets g_removed for Wh_ModUninit.
 void Remove() {
     DropInjection(false);
+    if (g_unloading) g_removed = true;
 }
 
 
@@ -29409,6 +29777,7 @@ void DropInjection(bool keepDialog) {
         }
     } catch (...) {
     }
+    RevokeHandlers();
     // Outside the detach's try, so a root that will not detach hides nothing.
     RestoreHidden();
     RestoreOverrides();
@@ -29500,9 +29869,13 @@ void DropInjection(bool keepDialog) {
     ForgetGlass(true);
     g_plateBrush = nullptr;
     for (auto& theme : g_shadows) theme[0] = theme[1] = nullptr;
+    DropBackdrop();
+    if (g_pictureRetryTimer) {
+        g_pictureRetryTimer.Stop();
+        g_pictureRetryTimer = nullptr;
+    }
     g_root = nullptr;
     g_dragSource = nullptr;
-    g_tintLayer = nullptr;
     g_frameStroke = nullptr;
     g_focusSink = nullptr;
     g_appColumn = nullptr;
@@ -29512,15 +29885,10 @@ void DropInjection(bool keepDialog) {
     g_railViews = nullptr;
     g_tileScroll = nullptr;
     g_companionButton = nullptr;
-    g_blurHost = nullptr;
-    g_backdropSprite = nullptr;
     g_tileBlurFactory = nullptr;
     g_tileBlurFailed = false;
-    g_backdropAsked = -1;
-    g_backdropPicture.clear();
     g_pictureTint = nullptr;
     g_frameClip = nullptr;
-    g_backdropClip = nullptr;
     g_appList = nullptr;
     g_appScroll = nullptr;
     g_jumpOverlay = nullptr;
@@ -29897,14 +30265,14 @@ std::atomic<HWND> g_searchWnd{nullptr};
 // Every window subclassed, each with the rect Windows last asked for it;
 // under g_searchMutex, as the search thread and the windows' threads use it.
 std::mutex g_searchMutex;
-std::map<HWND, std::optional<RECT>> g_searchWindows;
+[[clang::no_destroy]] std::map<HWND, std::optional<RECT>> g_searchWindows;
 // The window WatchSearch is nudging, whose move is not Windows' own request.
 std::atomic<HWND> g_searchNudged{nullptr};
 HANDLE g_searchWake = nullptr;
 // How far below Search's visible panel its window reaches in DIPs: its
 // shadow's 12 plus a 12 DIP TaskbarMargin, measured on build 26300.
 constexpr double kSearchBottomInset = 24;
-std::thread g_searchThread;
+[[clang::no_destroy]] std::thread g_searchThread;
 constexpr UINT_PTR kSearchTimer = 0x4D53;
 constexpr UINT kSearchTimerMs = 500;
 
@@ -30580,7 +30948,7 @@ void RunWorker() {
 
 // THE MOD INITIALIZER
 // Initializes the mod: in SearchHost starts RunSearchThread only, in Start
-// pins its DLL, loads the settings, then starts the worker (RunWorker), the
+// loads the settings, then starts the worker (RunWorker), the
 // button thread (RunButtonThread), the jump thread (RunJumpThread), the media
 // session watcher (WatchMedia), the taskbar thread (RunTaskbarThread) and the
 // files thread (RunFilesThread).
@@ -30588,6 +30956,7 @@ BOOL Wh_ModInit() {
     // A pinned DLL that Windhawk loads again keeps its globals from the unload.
     g_unloading = false;
     g_unloaded = false;
+    g_removed = false;
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
     bool searchSide = _wcsicmp(PathFindFileNameW(exe), L"SearchHost.exe") == 0;
@@ -30604,13 +30973,6 @@ BOOL Wh_ModInit() {
         g_searchThread = std::thread(RunSearchThread);
         return TRUE;
     }
-    // XAML releases the removed UI's handlers on a later tick, as late as
-    // Start's next opening, and each release calls into this DLL, so it stays
-    // mapped until Start exits.
-    HMODULE self;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_PIN,
-                       reinterpret_cast<LPCWSTR>(&Wh_ModInit), &self);
     LoadSettings();
     if (!g_workerWake) {
         g_workerWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -30652,7 +31014,8 @@ BOOL Wh_ModInit() {
 // THE MOD UNINITIALIZER
 // Uninitializes the mod: in SearchHost stops RunSearchThread, in Start stops
 // the worker, the button, jump, taskbar and files threads and the media
-// session watcher, and restores Start.
+// session watcher, restores Start, and waits for what can still call into
+// the DLL, pinning it only when that does not end (#129).
 void Wh_ModUninit() {
     Log(L"[uninit] %s", WH_MOD_VERSION);
     g_unloading = true;
@@ -30662,6 +31025,8 @@ void Wh_ModUninit() {
         g_unloaded = true;
         return;
     }
+    // Ends the waits of threads blocked on the network, so the joins are quick.
+    CancelHttp();
     if (g_workerWake) {
         SetEvent(g_workerWake);
     }
@@ -30704,6 +31069,18 @@ void Wh_ModUninit() {
         RunFromWindowThread(wnd, Remove);
     }
     ForgetStartRect(wnd);
+    CancelOps();
+    bool drained = WaitInFlight(3000);
+    // FinishUnload removes the UI later from the flip timer, which needs the
+    // DLL mapped, as does anything still in flight.
+    if ((g_uiThread && !g_removed) || !drained) {
+        HMODULE self;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_PIN,
+                           reinterpret_cast<LPCWSTR>(&Wh_ModUninit), &self);
+        Log(L"[uninit] the DLL stays loaded: %s, %d calls in flight",
+            g_removed ? L"removed" : L"not removed", g_inFlight.load());
+    }
     Log(L"[uninit] done");
     g_unloaded = true;
 }
