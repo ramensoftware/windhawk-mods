@@ -2,7 +2,7 @@
 // @id              metrology-start-menu
 // @name            Metrology Start Menu
 // @description     Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles
-// @version         1.0.7
+// @version         1.0.8
 // @author          Madelena
 // @github          https://github.com/Madelena
 // @license         MIT
@@ -3829,20 +3829,19 @@ bool ResolvePinHelper() {
     HMODULE broker = GetModuleHandleW(L"windows.internal.shell.broker.dll");
     // windows.internal.shell.broker.dll
     WindhawkUtils::SYMBOL_HOOK shellBrokerHooks[] = {
-        {{L"?SetTaskbarPin@TaskbarPinHelper@@YAJPEAUIShellItem@@_N"
-          L"W4PINNEDLISTMODIFYCALLER@@1@Z"},
+        {{L"long __cdecl TaskbarPinHelper::SetTaskbarPin(struct IShellItem *,"
+          L"bool,enum PINNEDLISTMODIFYCALLER,bool)"},
          &g_setTaskbarPin},
-        {{L"?CanPinToTaskbar@TaskbarPinHelper@@YAJPEAUIShellItem@@PEA_N@Z"},
+        {{L"long __cdecl TaskbarPinHelper::CanPinToTaskbar(struct IShellItem *,"
+          L"bool *)"},
          &g_canPinToTaskbar},
-        {{L"?IsPinnedToTaskbar@TaskbarPinHelper@@YAJPEAUIShellItem@@PEA_N@Z"},
+        {{L"long __cdecl TaskbarPinHelper::IsPinnedToTaskbar("
+          L"struct IShellItem *,bool *)"},
          &g_isPinnedToTaskbar},
     };
-    WH_HOOK_SYMBOLS_OPTIONS options{sizeof(options)};
-    options.noUndecoratedSymbols = TRUE;
     bool found = broker &&
                  WindhawkUtils::HookSymbols(broker, shellBrokerHooks,
-                                            ARRAYSIZE(shellBrokerHooks),
-                                            &options) &&
+                                            ARRAYSIZE(shellBrokerHooks)) &&
                  g_setTaskbarPin && g_canPinToTaskbar && g_isPinnedToTaskbar;
     resolved = found ? 1 : 0;
     Log(L"[taskbar] pin helper %s",
