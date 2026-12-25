@@ -2,7 +2,7 @@
 // @id              metrology-start-menu
 // @name            Metrology Start Menu
 // @description     Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles
-// @version         1.0.5
+// @version         1.0.6
 // @author          Madelena
 // @github          https://github.com/Madelena
 // @license         MIT
@@ -263,6 +263,7 @@ tile sizes, drag and drop, live tiles and RSS tiles.
 #include <wincodec.h>
 #include <winhttp.h>
 #include <lm.h>
+#include <aclapi.h>
 #include <sddl.h>
 #define SECURITY_WIN32
 #include <security.h>
@@ -855,13 +856,13 @@ winrt::Windows::UI::Text::FontWeight MakeFontWeight(int weight) {
 
 // Apps enumerated on the worker, waiting for the UI thread to pick them up.
 std::mutex g_pendingMutex;
-[[clang::no_destroy]] std::shared_ptr<std::vector<AppEntry>> g_pendingApps;
+std::shared_ptr<std::vector<AppEntry>> g_pendingApps;
 
 // UI thread only.
 bool g_injected = false;
 // The thread Inject built the UI on, which Wh_ModUninit checks Remove reaches.
 DWORD g_uiThread = 0;
-[[clang::no_destroy]] Layout g_layout;
+Layout g_layout;
 // Set once g_layout holds a loaded or chosen layout, so saving cannot
 // overwrite layout.json with the empty one Inject starts from.
 bool g_layoutLoaded = false;
@@ -877,22 +878,22 @@ bool GlassIcons() {
 }
 
 
-[[clang::no_destroy]] DragState g_drag;
-[[clang::no_destroy]] std::vector<AppEntry> g_apps;
+DragState g_drag;
+std::vector<AppEntry> g_apps;
 [[clang::no_destroy]]
 std::map<std::wstring, xm::Imaging::WriteableBitmap> g_icons;
 // Icons fetched again at a kBigIconPx side, keyed "id@side" (BigIconKey); the
 // keys ever queued, so a failed fetch is not retried; and the queue.
 [[clang::no_destroy]]
 std::map<std::wstring, xm::Imaging::WriteableBitmap> g_bigIcons;
-[[clang::no_destroy]] std::set<std::wstring> g_bigIconsAsked;
-[[clang::no_destroy]] std::vector<std::pair<std::wstring, int>> g_bigIconQueue;
+std::set<std::wstring> g_bigIconsAsked;
+std::vector<std::pair<std::wstring, int>> g_bigIconQueue;
 // Glass copies of g_icons and g_bigIcons under their keys, made only for
 // icons AppImage draws in glass; the keys asked, the queue, the Images
 // waiting, and the generation ForgetGlass bumps to drop a batch in flight.
 [[clang::no_destroy]]
 std::map<std::wstring, xm::Imaging::WriteableBitmap> g_glassIcons;
-[[clang::no_destroy]] std::set<std::wstring> g_glassAsked;
+std::set<std::wstring> g_glassAsked;
 [[clang::no_destroy]]
 std::vector<std::pair<std::wstring, xm::Imaging::WriteableBitmap>> g_glassQueue;
 [[clang::no_destroy]]
@@ -902,23 +903,21 @@ int g_glassGeneration = 0;
 // one that failed; the keys asked; and the queue of URIs, sides and covers.
 [[clang::no_destroy]]
 std::map<std::wstring, xm::Imaging::WriteableBitmap> g_glassUris;
-[[clang::no_destroy]] std::set<std::wstring> g_glassUrisAsked;
+std::set<std::wstring> g_glassUrisAsked;
 // The keys asked for or decoded since the last prune (PruneGlassUris).
-[[clang::no_destroy]] std::set<std::wstring> g_glassUrisUsed;
-[[clang::no_destroy]]
+std::set<std::wstring> g_glassUrisUsed;
 std::vector<std::tuple<std::wstring, int, bool>> g_glassUriQueue;
 // Keys that failed in a way that may pass, by the tick they are tried again.
-[[clang::no_destroy]] std::map<std::wstring, ULONGLONG> g_glassUriRetry;
+std::map<std::wstring, ULONGLONG> g_glassUriRetry;
 // GlassIcons as the app list last rendered (ApplyAppearance).
 bool g_glassRendered = false;
 // The squares behind glass All apps icons, recolored by ApplyTheme.
 [[clang::no_destroy]] xm::SolidColorBrush g_plateBrush{nullptr};
 // Physical pixels per XAML pixel, read when the tiles render.
 double g_iconScale = 1;
-[[clang::no_destroy]] std::map<std::wstring, std::wstring> g_names;
+std::map<std::wstring, std::wstring> g_names;
 // The installed Steam games' ids and names, by name, that Pin a Steam game
 // offers (ApplyPendingApps).
-[[clang::no_destroy]]
 std::vector<std::pair<std::wstring, std::wstring>> g_steamGames;
 // Strong, like every reference the mod keeps to an element without event
 // handlers: XAML drops such an element's WinRT wrapper while the element
@@ -952,8 +951,8 @@ bool g_backdropTransparency = true;
 // to load, shown as acrylic until chosen again, tried again (RetryPicture)
 // or the UI is rebuilt (FailPicture); and the count of picture loads, so a
 // stale one is dropped.
-[[clang::no_destroy]] std::wstring g_backdropPicture;
-[[clang::no_destroy]] std::wstring g_pictureFailed;
+std::wstring g_backdropPicture;
+std::wstring g_pictureFailed;
 int g_pictureLoads = 0;
 // The tint over the background picture in ApplyTheme's XAML fallback, whose
 // picture is g_root's background (ShowFallbackPicture); null otherwise.
@@ -968,7 +967,7 @@ int g_pictureLoads = 0;
 // The key ReadWallpaper builds from the wallpaper's file, position, color and
 // monitor for the canvas shown, "" for none yet; the monitor it covers in
 // screen px; and the desktop's background color.
-[[clang::no_destroy]] std::wstring g_wallpaperKey;
+std::wstring g_wallpaperKey;
 RECT g_wallpaperMonitor{};
 COLORREF g_wallpaperColor = 0;
 // Whether the wallpaper could not be read, so Wallpaper shows acrylic until a
@@ -1108,7 +1107,7 @@ std::vector<std::pair<winrt::weak_ref<xc::StackPanel>, std::function<void()>>>
 [[clang::no_destroy]] xc::Grid g_dropLayer{nullptr};
 [[clang::no_destroy]] xc::Control g_dropAnchor{nullptr};
 [[clang::no_destroy]] std::map<wchar_t, FrameworkElement> g_letterHeaders;
-[[clang::no_destroy]] std::wstring g_filter;
+std::wstring g_filter;
 // Ticks of the last hide signal and of the last close CloseStart or its late
 // check asked for.
 ULONGLONG g_hiddenAt = 0;
@@ -1126,7 +1125,6 @@ void ShowAllApps(bool show, bool slide = true);
 void UpdateBadges();
 HWND FindStartWindow();
 void RunFromWindowThread(HWND hwnd, void (*proc)());
-void FinishUnload();
 std::wstring DescribeForeground();
 void ForgetApp(std::wstring const& id);
 bool SyncGrid(bool reflow = true);
@@ -1641,7 +1639,7 @@ constexpr ULONGLONG kLogMaxBytes = 4 * 1024 * 1024;
 constexpr unsigned kLogCheckLines = 1024;
 // The log file's path, set once by Wh_ModInit (LogFilePath) before any thread
 // starts, and "" until then or when it could not be made.
-[[clang::no_destroy]] std::wstring g_logPath;
+std::wstring g_logPath;
 // The Write a log file setting (ReadLogSetting).
 std::atomic<bool> g_logToFile{false};
 
@@ -1724,11 +1722,11 @@ size_t g_handlerPrune = 256;
 // released, which Wh_ModUninit waits for (WaitInFlight).
 std::atomic<int> g_inFlight{0};
 // Async operations whose Completed handler is this DLL's (TrackOp).
-[[clang::no_destroy]] std::mutex g_opsMutex;
+std::mutex g_opsMutex;
 [[clang::no_destroy]] std::vector<wf::IAsyncInfo> g_ops;
 // WinHTTP requests in flight, closed by CancelHttp to end a blocked HttpGet.
-[[clang::no_destroy]] std::mutex g_httpMutex;
-[[clang::no_destroy]] std::set<HINTERNET> g_httpRequests;
+std::mutex g_httpMutex;
+std::set<HINTERNET> g_httpRequests;
 // Set when Remove ran for the unload, so nothing of the UI is left attached.
 std::atomic<bool> g_removed{false};
 
@@ -1738,6 +1736,21 @@ struct InFlight {
     InFlight() { g_inFlight++; }
     ~InFlight() { g_inFlight--; }
 };
+
+
+// HANDLER RECORDER
+// Records a handler for RevokeHandlers, first pruning the records of handlers
+// whose delegate or source is gone once there are enough of them.
+void RecordHandler(HandlerEntry&& entry) {
+    // Tiles are rebuilt often, and each rebuild leaves its handlers here.
+    if (g_handlers.size() >= g_handlerPrune) {
+        std::erase_if(g_handlers, [](HandlerEntry const& e) {
+            return e.live.expired() || (!e.strong && !e.weak.get());
+        });
+        g_handlerPrune = std::max<size_t>(256, g_handlers.size() * 2);
+    }
+    g_handlers.push_back(std::move(entry));
+}
 
 
 // HANDLER COUNTER
@@ -1771,15 +1784,28 @@ winrt::event_token TrackHandler(S const& source, Add&& add, Revoke revoke) {
     entry.revoke = [token, revoke](wf::IInspectable const& o) {
         revoke(o.template as<S>(), token);
     };
-    // Tiles are rebuilt often, and each rebuild leaves its handlers here.
-    if (g_handlers.size() >= g_handlerPrune) {
-        std::erase_if(g_handlers, [](HandlerEntry const& e) {
-            return e.live.expired() || (!e.strong && !e.weak.get());
-        });
-        g_handlerPrune = std::max<size_t>(256, g_handlers.size() * 2);
-    }
-    g_handlers.push_back(std::move(entry));
+    RecordHandler(std::move(entry));
     return token;
+}
+
+
+// ROUTED HANDLER TRACKER
+// Adds `handler`, as a delegate of type D, to `el` for routed `event`, handled
+// events too, and records it for RevokeHandlers, as ON does for events.
+template <class D, class F>
+void TrackRouted(UIElement const& el, RoutedEvent const& event, F handler) {
+    auto live = std::make_shared<InFlight>();
+    wf::IInspectable boxed =
+        winrt::box_value(D(CountHandler(std::move(handler), live)));
+    el.AddHandler(event, boxed, true);
+    HandlerEntry entry;
+    entry.live = live;
+    entry.weak = winrt::make_weak(el.as<wf::IInspectable>());
+    // RemoveHandler finds the handler by this same boxed delegate.
+    entry.revoke = [event, boxed](wf::IInspectable const& o) {
+        o.as<UIElement>().RemoveHandler(event, boxed);
+    };
+    RecordHandler(std::move(entry));
 }
 
 // Attaches a handler as source.Event(handler) would, recorded so that Remove
@@ -1833,44 +1859,82 @@ void Post(wui::Core::CoreDispatcher const& d,
 }
 
 
-// The work of a thread RunDetached started, and the DLL reference it holds.
-struct DetachedJob {
-    std::function<void()> fn;
-    HMODULE self = nullptr;
-};
+// Threads RunDetached started, by handle and id, for JoinDetached.
+std::mutex g_detachedMutex;
+std::vector<std::pair<HANDLE, DWORD>> g_detached;
+// Set by Wh_ModUninit, so a detached thread's own waits end early.
+HANDLE g_unloadEvent = nullptr;
 
 
 // DETACHED THREAD PROC
-// Runs a DetachedJob, then gives back its DLL reference; the thread
-// procedure of RunDetached.
+// Runs the work RunDetached handed over and frees it; the thread procedure
+// of RunDetached.
 DWORD WINAPI RunDetachedJob(void* param) {
-    auto* job = static_cast<DetachedJob*>(param);
-    HMODULE self = job->self;
+    std::unique_ptr<std::function<void()>> job(
+        static_cast<std::function<void()>*>(param));
+    // An exception escaping a thread would end Start.
     try {
-        job->fn();
+        (*job)();
     } catch (...) {
     }
-    delete job;
-    // Returns into nothing of this DLL, which may be unmapped by then.
-    FreeLibraryAndExitThread(self, 0);
+    return 0;
 }
 
 
 // DETACHED THREAD STARTER
-// Starts `fn` on a thread of its own that holds a reference on this DLL, so
-// it may outlast Wh_ModUninit; Post drops what it posts after that.
+// Starts `fn` on a thread of its own, which Wh_ModUninit joins
+// (JoinDetached); starts nothing once the mod is unloading.
 template <class F>
 void RunDetached(F&& fn) {
-    auto* job = new DetachedJob{std::function<void()>(std::forward<F>(fn))};
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                       reinterpret_cast<LPCWSTR>(&RunDetachedJob), &job->self);
-    HANDLE h = CreateThread(nullptr, 0, RunDetachedJob, job, 0, nullptr);
-    if (h) {
-        CloseHandle(h);
+    auto* job = new std::function<void()>(std::forward<F>(fn));
+    std::lock_guard lock(g_detachedMutex);
+    std::erase_if(g_detached, [](auto const& t) {
+        if (WaitForSingleObject(t.first, 0) != WAIT_OBJECT_0) return false;
+        CloseHandle(t.first);
+        return true;
+    });
+    DWORD id = 0;
+    // Checked under the lock, so JoinDetached cannot miss a thread.
+    HANDLE h = g_unloading
+                   ? nullptr
+                   : CreateThread(nullptr, 0, RunDetachedJob, job, 0, &id);
+    if (!h) {
+        delete job;
         return;
     }
-    if (job->self) FreeLibrary(job->self);
-    delete job;
+    g_detached.push_back({h, id});
+}
+
+
+// DETACHED THREAD JOINER
+// Waits for every thread RunDetached started to end, closing the windows
+// one shows, such as a file dialog, so that it does.
+void JoinDetached() {
+    std::vector<std::pair<HANDLE, DWORD>> threads;
+    {
+        std::lock_guard lock(g_detachedMutex);
+        threads.swap(g_detached);
+    }
+    int closed = 0;
+    for (auto [h, id] : threads) {
+        while (WaitForSingleObject(h, 200) == WAIT_TIMEOUT) {
+            EnumThreadWindows(
+                id,
+                [](HWND w, LPARAM count) -> BOOL {
+                    if (IsWindowVisible(w)) {
+                        PostMessageW(w, WM_CLOSE, 0, 0);
+                        (*(int*)count)++;
+                    }
+                    return TRUE;
+                },
+                (LPARAM)&closed);
+        }
+        CloseHandle(h);
+    }
+    if (!threads.empty()) {
+        Log(L"[uninit] joined %zu detached threads, %d window closes posted",
+            threads.size(), closed);
+    }
 }
 
 
@@ -1940,7 +2004,7 @@ bool WaitInFlight(DWORD ms) {
 
 
 std::wstring ReadUserSid();
-std::wstring UserStorageDir();
+std::wstring UserStorageDir(bool searchSide = false);
 std::wstring FileUri(std::wstring const& path);
 
 
@@ -1955,7 +2019,7 @@ void MoveOldData(std::wstring const& dir);
 std::wstring LayoutPath(bool remake = false) {
     // Kept, as the worker asks at every poll, from any thread.
     static std::mutex mutex;
-    [[clang::no_destroy]] static std::wstring dir;
+    static std::wstring dir;
     std::lock_guard lock(mutex);
     if (dir.empty()) {
         std::wstring user = UserStorageDir();
@@ -2650,7 +2714,7 @@ std::optional<Layout> ParseLayoutText(std::string utf8, int& cells) {
 // Where Windhawk stores this mod's settings, read directly by StoredSetting;
 // the tests point it at a key of their own.
 HKEY g_settingsRoot = HKEY_LOCAL_MACHINE;
-[[clang::no_destroy]] std::wstring g_settingsKey =
+std::wstring g_settingsKey =
     L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings";
 
 
@@ -3491,7 +3555,7 @@ struct AppActions {
 
 // ReadAppActions' answers per AppsFolder id, kept because building an app's
 // shell menu takes up to a few hundred ms; ApplyPendingApps clears it.
-[[clang::no_destroy]] std::map<std::wstring, AppActions> g_appActions;
+std::map<std::wstring, AppActions> g_appActions;
 
 
 // APP ITEM PARSER
@@ -3692,8 +3756,8 @@ struct TaskbarTask {
 // The queue and the states read, both under g_taskbarMutex; g_taskbarWake
 // tells the taskbar thread to look at the queue or to stop.
 std::mutex g_taskbarMutex;
-[[clang::no_destroy]] std::deque<TaskbarTask> g_taskbarQueue;
-[[clang::no_destroy]] std::map<std::wstring, TaskbarState> g_taskbarStates;
+std::deque<TaskbarTask> g_taskbarQueue;
+std::map<std::wstring, TaskbarState> g_taskbarStates;
 HANDLE g_taskbarWake = nullptr;
 [[clang::no_destroy]] std::thread g_taskbarThread;
 // 1 once the taskbar thread holds the pin surface, 0 if it could not get it,
@@ -4040,13 +4104,12 @@ struct AssetContext {
 
 // Lookup tick and install folders per package family, main package first;
 // worker thread only.
-[[clang::no_destroy]]
 std::map<std::wstring, std::pair<ULONGLONG, std::vector<std::wstring>>>
     g_packageDirs;
 // Guards g_packageDirs, as the jump thread reads Jump List logos (ReadJumpLogo).
 std::mutex g_packageDirsMutex;
 // Resolved file URIs, empty for a miss, per ms-appx request; worker only.
-[[clang::no_destroy]] std::map<std::wstring, std::wstring> g_appxImages;
+std::map<std::wstring, std::wstring> g_appxImages;
 
 
 // LOWERCASER
@@ -4849,7 +4912,7 @@ void AddSteamGames(std::vector<AppEntry>& apps,
         });
     }
     // Logged on a change only, as every opening of Start enumerates again.
-    [[clang::no_destroy]] static std::wstring lastLine;
+    static std::wstring lastLine;
     wchar_t line[256];
     swprintf_s(line, L"[steam] %zu games in %zu libraries, %zu with a Start menu "
                      L"shortcut, %zu tools left out",
@@ -4892,7 +4955,7 @@ std::wstring DownloadSteamArt(uint32_t appid, wchar_t const* name) {
         return path;
     }
     // Worker only: when each file was last asked for and not given.
-    [[clang::no_destroy]] static std::map<std::wstring, ULONGLONG> failedAt;
+    static std::map<std::wstring, ULONGLONG> failedAt;
     ULONGLONG now = GetTickCount64();
     if (auto it = failedAt.find(path);
         it != failedAt.end() && now - it->second < kSteamArtRetryMs) {
@@ -4956,7 +5019,7 @@ void FindSteamArt(std::wstring const& steam, uint32_t appid, SteamInfo& info) {
                    L" " + (path.empty() ? L"none" : from);
     }
     // Worker only: what was last logged per game, so each change logs once.
-    [[clang::no_destroy]] static std::map<uint32_t, std::wstring> logged;
+    static std::map<uint32_t, std::wstring> logged;
     if (logged[appid] != sources) {
         logged[appid] = sources;
         Log(L"[steam] %u art: %s", appid, sources.c_str());
@@ -4997,9 +5060,9 @@ std::wstring SteamUserFolder(std::wstring const& steam) {
 std::map<uint32_t, SteamStats> ReadSteamStats(std::wstring const& steam,
                                               bool& read) {
     // Worker only: the file last parsed, its write time, and what it held.
-    [[clang::no_destroy]] static std::wstring lastFile;
+    static std::wstring lastFile;
     static uint64_t lastWrite = 0;
-    [[clang::no_destroy]] static std::map<uint32_t, SteamStats> stats;
+    static std::map<uint32_t, SteamStats> stats;
     std::wstring user = SteamUserFolder(steam);
     std::wstring file = user.empty() ? L"" : user + L"\\config\\localconfig.vdf";
     WIN32_FILE_ATTRIBUTE_DATA data;
@@ -5143,7 +5206,7 @@ std::atomic<bool> g_sectionsAsked{false};
 HANDLE g_workerWake = nullptr;
 // Package families updated since the last refresh, whose icons it reads again.
 std::mutex g_staleMutex;
-[[clang::no_destroy]] std::set<std::wstring> g_staleFamilies;
+std::set<std::wstring> g_staleFamilies;
 
 // The watchers WatchApps starts, owned by the worker.
 struct AppWatch {
@@ -5389,9 +5452,9 @@ struct StartSettings {
 
 // The worker's latest read, waiting for ApplyPendingStart.
 std::mutex g_startMutex;
-[[clang::no_destroy]] std::optional<StartSettings> g_pendingStart;
+std::optional<StartSettings> g_pendingStart;
 // UI thread only: the read ApplyPendingStart applied last, and whether one has.
-[[clang::no_destroy]] StartSettings g_start;
+StartSettings g_start;
 bool g_startRead = false;
 
 // The keys WatchStartSettings watches, each with the auto-reset event its
@@ -5435,34 +5498,69 @@ std::wstring ReadUserSid() {
 }
 
 
+// PRIVATE FOLDER MAKER
+// Makes folder `dir` with security descriptor `sddl`, or gives an existing
+// one that descriptor, so that older builds' looser folders are narrowed;
+// returns whether the folder exists.
+bool MakePrivateDir(std::wstring const& dir, std::wstring const& sddl) {
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) {
+        return false;
+    }
+    SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
+    bool made = CreateDirectoryW(dir.c_str(), &sa);
+    if (!made && GetLastError() == ERROR_ALREADY_EXISTS) {
+        made = true;
+        BOOL present = FALSE, defaulted = FALSE, labeled = FALSE;
+        PACL dacl = nullptr, sacl = nullptr;
+        GetSecurityDescriptorSacl(sd, &labeled, &sacl, &defaulted);
+        // Applied to what is inside too, which inherits it.
+        if (GetSecurityDescriptorDacl(sd, &present, &dacl, &defaulted) &&
+            present) {
+            SetNamedSecurityInfoW(
+                const_cast<wchar_t*>(dir.c_str()), SE_FILE_OBJECT,
+                DACL_SECURITY_INFORMATION |
+                    PROTECTED_DACL_SECURITY_INFORMATION |
+                    (labeled ? LABEL_SECURITY_INFORMATION : 0),
+                nullptr, nullptr, dacl, labeled ? sacl : nullptr);
+        }
+    }
+    LocalFree(sd);
+    return made;
+}
+
+
 // USER FOLDER MAKER
-// Makes this user's folder in the mod's storage, which holds the logs and
-// the data folder (LayoutPath), and returns its path; "" on failure.
+// Makes this user's folder in the mod's storage, which holds Start's log, the
+// data folder (LayoutPath) and SearchHost's folder, and returns its path, or
+// in SearchHost only returns SearchHost's folder's; "" on failure.
 //
 // The storage is one folder for every user, readable by all, so this user's
-// folder is made open only to them, through any of their app packages too,
-// and labeled low integrity so that SearchHost, an AppContainer, can write.
-std::wstring UserStorageDir() {
+// folder is open only to them, and only SearchHost's folder to their app
+// packages, labeled low integrity, since SearchHost is an AppContainer.
+std::wstring UserStorageDir(bool searchSide) {
     wchar_t storage[MAX_PATH];
     std::wstring sid = ReadUserSid();
     if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage)) || sid.empty()) {
         return L"";
     }
-    CreateDirectoryW(storage, nullptr);
     std::wstring dir = std::wstring(storage) + L"\\" + sid;
-    PSECURITY_DESCRIPTOR sd = nullptr;
-    std::wstring sddl =
-        L"D:P(A;OICI;FA;;;" + sid + L")(A;OICI;FA;;;SY)(A;OICI;FA;;;AC)"
-        L"S:(ML;OICI;NW;;;LW)";
-    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) {
+    if (searchSide) {
+        return dir + L"\\search";
+    }
+    CreateDirectoryW(storage, nullptr);
+    if (!MakePrivateDir(dir, L"D:P(A;OICI;FA;;;" + sid +
+                                 L")(A;OICI;FA;;;SY)S:(ML;OICI;NW;;;ME)")) {
         return L"";
     }
-    SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
-    bool made = CreateDirectoryW(dir.c_str(), &sa) ||
-                GetLastError() == ERROR_ALREADY_EXISTS;
-    LocalFree(sd);
-    return made ? dir : L"";
+    MakePrivateDir(dir + L"\\search",
+                   L"D:P(A;OICI;FA;;;" + sid +
+                       L")(A;OICI;FA;;;SY)(A;OICI;FA;;;AC)S:(ML;OICI;NW;;;LW)");
+    // Where SearchHost's log was before it had a folder of its own.
+    DeleteFileW((dir + L"\\search.log").c_str());
+    DeleteFileW((dir + L"\\search.log.old").c_str());
+    return dir;
 }
 
 
@@ -5470,7 +5568,7 @@ std::wstring UserStorageDir() {
 // Builds the log file's path, start.log or, in SearchHost, search.log in this
 // user's folder in the mod's storage (UserStorageDir); "" on failure.
 std::wstring LogFilePath(bool searchSide) {
-    std::wstring dir = UserStorageDir();
+    std::wstring dir = UserStorageDir(searchSide);
     if (dir.empty()) {
         return L"";
     }
@@ -5583,7 +5681,7 @@ StartSettings ReadStartSettings(std::wstring const& userName) {
     s.mostUsed = ReadDword(HKEY_CURRENT_USER, kStartKey, L"ShowFrequentList", 1) &&
                  ReadDword(HKEY_CURRENT_USER, kAdvancedKey, L"Start_TrackProgs", 1);
     s.showUser = !ReadDword(HKEY_CURRENT_USER, kStartKey, L"HideUserInformation", 0);
-    [[clang::no_destroy]] static std::wstring const sid = ReadUserSid();
+    static std::wstring const sid = ReadUserSid();
     s.picture = sid.empty() ? L"" : FindAccountPicture(sid);
     s.userName = userName;
     return s;
@@ -5848,10 +5946,10 @@ constexpr size_t kJumpKeep = 4;
 // g_jumpCv signals both a queued task and a finished read.
 std::mutex g_jumpMutex;
 std::condition_variable g_jumpCv;
-[[clang::no_destroy]] std::map<std::wstring, JumpData> g_jumpCache;
+std::map<std::wstring, JumpData> g_jumpCache;
 [[clang::no_destroy]] std::deque<JumpTask> g_jumpQueue;
 // App ids of tiles showing Recent files faces, published by RenderTiles.
-[[clang::no_destroy]] std::set<std::wstring> g_thumbIds;
+std::set<std::wstring> g_thumbIds;
 // Set when a read changed some tile's Recent files faces (ApplyPendingJump).
 std::atomic<bool> g_thumbsChanged{false};
 // Windows' recent items setting as last read (TrackDocsOn).
@@ -5983,7 +6081,6 @@ std::map<std::wstring, std::wstring> ReadRecentItemsKeys() {
 //
 // TODO: remove once #99 knows the value this build's toggle writes.
 void TraceRecentItemsKeys(bool track) {
-    [[clang::no_destroy]]
     static std::optional<std::map<std::wstring, std::wstring>> last;
     static ULONGLONG readAt = 0;
     ULONGLONG tick = GetTickCount64();
@@ -6661,7 +6758,7 @@ std::wstring JumpIconDir() {
 // only from a URI. A file already in `dir` is always stamped as new.
 std::wstring SaveJumpIcon(AppEntry const& icon, std::wstring dir = {}) {
     // Paths stamped this session, so that PruneJumpIcons spares them.
-    [[clang::no_destroy]] static std::set<std::wstring> stamped;
+    static std::set<std::wstring> stamped;
     bool own = dir.empty();
     if (own) dir = JumpIconDir();
     if (dir.empty() || icon.bgra.empty()) {
@@ -6878,7 +6975,7 @@ JumpData ReadJumpList(std::wstring const& id, JumpObjects& objs,
     data.track = track;
     // TODO: remove the [jumpname] trace, which logs each app's entries once
     // a session, once #116 knows which apps and names it affects.
-    [[clang::no_destroy]] static std::set<std::wstring> traced;
+    static std::set<std::wstring> traced;
     bool trace = !traced.contains(appId), logged = false;
     std::wstring who = objs.package.empty() ? L"desktop app" : objs.package;
     // An item already shown, pinned say, is left out of later categories.
@@ -7622,9 +7719,9 @@ struct AppSections {
 
 // The worker's latest pick, waiting for ApplyPendingSections under
 // g_startMutex.
-[[clang::no_destroy]] std::optional<AppSections> g_pendingSections;
+std::optional<AppSections> g_pendingSections;
 // UI thread only: the sections RenderAppList shows.
-[[clang::no_destroy]] AppSections g_sections;
+AppSections g_sections;
 
 
 // FILE TIME CONVERTER
@@ -8961,15 +9058,15 @@ constexpr int kTileQueueMax = 5;
 constexpr int kToastsRead = 20;
 
 std::mutex g_liveMutex;
-[[clang::no_destroy]] std::shared_ptr<LiveSnapshot> g_pendingLive;
+std::shared_ptr<LiveSnapshot> g_pendingLive;
 // An app tile's id and its app's name, as RenderTiles publishes them.
 struct TileApp {
     std::wstring id, name;
 };
 
 // Feed URLs and app tiles on the layout, published by RenderTiles.
-[[clang::no_destroy]] std::vector<std::wstring> g_feedUrls;
-[[clang::no_destroy]] std::vector<TileApp> g_tileApps;
+std::vector<std::wstring> g_feedUrls;
+std::vector<TileApp> g_tileApps;
 
 
 // TEMPLATE SIZER
@@ -9272,7 +9369,7 @@ bool ReadNotifications(std::map<std::wstring, AppLive>& out) {
 
 // Web origins per package install folder, "" for a package that is not a web
 // app; worker only.
-[[clang::no_destroy]] std::map<std::wstring, std::wstring> g_webOrigins;
+std::map<std::wstring, std::wstring> g_webOrigins;
 
 
 // URL ORIGIN EXTRACTOR
@@ -9928,6 +10025,9 @@ void ParseFeed(std::string const& body, Feed& feed) {
 }
 
 
+std::wstring FeedLogName(std::wstring const& url);
+
+
 // FEED FETCHER
 // Fetches a feed and parses it (ParseFeed) into its title and newest 5
 // items; the returned feed has no `parsed` time when either step fails, or
@@ -9937,20 +10037,20 @@ Feed FetchFeed(std::wstring const& url) {
     feed.fetched = GetTickCount64();
     // A layout saved by an older build, or edited by hand, may name any scheme.
     if (!IsWebUrl(url)) {
-        Log(L"[rss] %s: not a web address", url.c_str());
+        Log(L"[rss] %s: not a web address", FeedLogName(url).c_str());
         return feed;
     }
     std::string body = HttpGet(url);
     if (body.empty()) {
-        Log(L"[rss] %s: no response", url.c_str());
+        Log(L"[rss] %s: no response", FeedLogName(url).c_str());
         return feed;
     }
     try {
         ParseFeed(body, feed);
         feed.parsed = feed.fetched;
-        Log(L"[rss] %s: %zu items", url.c_str(), feed.items.size());
+        Log(L"[rss] %s: %zu items", FeedLogName(url).c_str(), feed.items.size());
     } catch (winrt::hresult_error const& e) {
-        Log(L"[rss] %s: parse failed %08X", url.c_str(), e.code().value);
+        Log(L"[rss] %s: parse failed %08X", FeedLogName(url).c_str(), e.code().value);
     }
     return feed;
 }
@@ -9963,10 +10063,11 @@ bool IsCalendar(std::wstring const& url) {
 }
 
 
-// CALENDAR HOST EXTRACTOR
-// Extracts a calendar URL's host, the only part of it that may be logged or
-// shown, since Google's secret address keeps its token in the path.
-std::wstring CalendarHost(std::wstring const& url) {
+// FEED HOST EXTRACTOR
+// Extracts a feed or calendar URL's host, the only part of it that may be
+// logged, since a private feed or Google's secret address keeps its token in
+// the path or query.
+std::wstring FeedHost(std::wstring const& url) {
     std::wstring rest = url.substr(IsCalendar(url) ? 4 : 0);
     size_t scheme = rest.find(L"://");
     if (scheme != std::wstring::npos) rest = rest.substr(scheme + 3);
@@ -9978,9 +10079,9 @@ std::wstring CalendarHost(std::wstring const& url) {
 
 
 // FEED LOG NAMER
-// Names a feed for the log: an RSS feed by its URL, a calendar by its host.
+// Names a feed or calendar for the log by its host (FeedHost).
 std::wstring FeedLogName(std::wstring const& url) {
-    return IsCalendar(url) ? L"calendar at " + CalendarHost(url) : url;
+    return (IsCalendar(url) ? L"calendar at " : L"feed at ") + FeedHost(url);
 }
 
 
@@ -9991,7 +10092,7 @@ std::wstring FeedLogName(std::wstring const& url) {
 Feed FetchCalendar(std::wstring const& url) {
     Feed feed;
     feed.fetched = GetTickCount64();
-    std::wstring host = CalendarHost(url);
+    std::wstring host = FeedHost(url);
     // A calendar with years of history outgrows HttpGet's usual cap.
     constexpr size_t kCap = 16 << 20;
     std::string body = HttpGet(url.substr(4), nullptr, kCap);
@@ -10223,7 +10324,7 @@ struct NowPlaying {
 using NowPlayingMap = std::map<std::wstring, NowPlaying>;  // by tile id
 
 // Published by WatchMedia under g_liveMutex for ApplyPendingLive.
-[[clang::no_destroy]] std::shared_ptr<NowPlayingMap> g_pendingMedia;
+std::shared_ptr<NowPlayingMap> g_pendingMedia;
 // Set while the session manager cannot be reached, for SourceStatus.
 std::atomic<bool> g_mediaUnavailable{false};
 [[clang::no_destroy]] std::thread g_mediaThread;
@@ -10780,9 +10881,9 @@ constexpr DWORD kRecallOnAccess = 0x00400000;
 
 std::mutex g_filesMutex;
 // The sources on the layout, published by PublishFileSources.
-[[clang::no_destroy]] std::vector<FileSource> g_fileSources;
+std::vector<FileSource> g_fileSources;
 // The files thread's latest read, waiting for ApplyPendingFiles.
-[[clang::no_destroy]] std::shared_ptr<FilesSnapshot> g_pendingFiles;
+std::shared_ptr<FilesSnapshot> g_pendingFiles;
 // Set by RequestFilesRead, as Start opens.
 std::atomic<bool> g_filesAsked{false};
 HANDLE g_filesWake = nullptr;
@@ -12529,7 +12630,7 @@ constexpr double kEdgeStepMax = 20;
 // How much an element held by touch or a pen grows as it lifts.
 constexpr float kLiftScale = 1.04f;
 // Apps uninstalled during a drag, which FinishDrag forgets once it ends.
-[[clang::no_destroy]] std::vector<std::wstring> g_pendingForget;
+std::vector<std::wstring> g_pendingForget;
 // Where the pointer was on the element EnableDrag started the drag from.
 wf::Point g_dragPress{};
 // The dragged tile's or group's own element, dimmed while it is dragged;
@@ -13709,7 +13810,7 @@ void WatchReveal(UIElement const& area, RevealRegion& rg) {
         auto relay = [handler](auto&&, xi::PointerRoutedEventArgs const& e) {
             if (!g_unloading) handler(e);
         };
-        area.AddHandler(event, winrt::box_value(xi::PointerEventHandler(relay)), true);
+        TrackRouted<xi::PointerEventHandler>(area, event, relay);
     };
     watch(UIElement::PointerMovedEvent(),
           [r](xi::PointerRoutedEventArgs const& e) { TrackReveal(*r, e); });
@@ -13883,23 +13984,20 @@ void AttachMenu(UIElement const& el,
         }
     };
     // Handled ones too, as a handler before this one may mark them.
-    el.AddHandler(UIElement::ContextRequestedEvent(),
-                  winrt::box_value(wf::TypedEventHandler<
-                                   UIElement, xi::ContextRequestedEventArgs>(
-                      [prefill](auto&&, auto&&) { prefill(); })),
-                  true);
-    el.AddHandler(UIElement::PointerPressedEvent(),
-                  winrt::box_value(xi::PointerEventHandler(
-                      [prefill](wf::IInspectable const&,
-                                xi::PointerRoutedEventArgs const& e) {
-                          // A mouse shows it only through ContextRequested.
-                          if (e.Pointer().PointerDeviceType() !=
-                              winrt::Windows::Devices::Input::
-                                  PointerDeviceType::Mouse) {
-                              prefill();
-                          }
-                      })),
-                  true);
+    TrackRouted<
+        wf::TypedEventHandler<UIElement, xi::ContextRequestedEventArgs>>(
+        el, UIElement::ContextRequestedEvent(),
+        [prefill](auto&&, auto&&) { prefill(); });
+    TrackRouted<xi::PointerEventHandler>(
+        el, UIElement::PointerPressedEvent(),
+        [prefill](wf::IInspectable const&,
+                  xi::PointerRoutedEventArgs const& e) {
+            // A mouse shows it only through ContextRequested.
+            if (e.Pointer().PointerDeviceType() !=
+                winrt::Windows::Devices::Input::PointerDeviceType::Mouse) {
+                prefill();
+            }
+        });
 }
 
 
@@ -14629,7 +14727,7 @@ void OpenJumpEntry(std::wstring const& id, int gen, size_t category, size_t entr
 
 // Jump List tiles whose file a check found gone (CheckJumpTiles), dimmed and
 // opening nothing; UI thread only.
-[[clang::no_destroy]] std::set<std::wstring> g_jumpGone;
+std::set<std::wstring> g_jumpGone;
 
 
 // PINNED ID LISTER
@@ -15169,17 +15267,15 @@ xc::Grid BuildJumpOverlay() {
 // Watches `root` for Escape while the jump grid is open and closes the grid,
 // even when a focused text box saw the key first.
 void WatchJumpEscape(UIElement const& root) {
-    root.AddHandler(
-        UIElement::KeyDownEvent(),
-        winrt::box_value(xi::KeyEventHandler(
-            [](auto&&, xi::KeyRoutedEventArgs const& e) {
-                if (e.Key() == winrt::Windows::System::VirtualKey::Escape &&
-                    g_jumpOpen) {
-                    ShowJumpOverlay(false);
-                    e.Handled(true);
-                }
-            })),
-        true);
+    TrackRouted<xi::KeyEventHandler>(
+        root, UIElement::KeyDownEvent(),
+        [](auto&&, xi::KeyRoutedEventArgs const& e) {
+            if (e.Key() == winrt::Windows::System::VirtualKey::Escape &&
+                g_jumpOpen) {
+                ShowJumpOverlay(false);
+                e.Handled(true);
+            }
+        });
 }
 
 
@@ -15976,9 +16072,9 @@ struct FlipState {
     wc::Visual shadow{nullptr};   // a Fluent tile's, faded by a 3D flip
 };
 
-[[clang::no_destroy]] LiveSnapshot g_live;
+LiveSnapshot g_live;
 // The tracks WatchMedia last published, by tile id.
-[[clang::no_destroy]] NowPlayingMap g_nowPlaying;
+NowPlayingMap g_nowPlaying;
 // The recentToasts setting the tiles last rendered with, so ApplySettings can
 // tell when a change needs a redraw.
 int g_toastsRendered = 0;
@@ -16175,7 +16271,7 @@ int TileSources(Tile const& tile) {
 
 
 // The galleries and notes the files thread read last (ApplyPendingFiles).
-[[clang::no_destroy]] FilesSnapshot g_files;
+FilesSnapshot g_files;
 // Bitmaps of the gallery pictures g_files holds, made once (GalleryBitmap).
 [[clang::no_destroy]]
 std::map<JumpThumb const*, std::pair<std::shared_ptr<JumpThumb const>,
@@ -17679,7 +17775,6 @@ FrameworkElement MakeBadge(std::wstring const& value) {
     if (value.empty() || value == L"0" || value == L"none") {
         return nullptr;
     }
-    [[clang::no_destroy]]
     static const std::map<std::wstring, wchar_t const*> kGlyphs = {
         {L"newMessage", L"\uE715"}, {L"alert", L"\uE7BA"},
         {L"attention", L"\uE7BA"},  {L"activity", L"\uE9D9"},
@@ -17804,6 +17899,8 @@ void TurnFaces(std::shared_ptr<FlipState> const& flip, int prev) {
     }
     batch.End();
     std::weak_ptr<FlipState> weak = flip;
+    // Revoked, or ON's record would hold every past flip's batch.
+    if (flip->turnBatch) flip->turnBatch.Completed(flip->turned);
     flip->turned = ON(batch, Completed, [weak, prev](auto&&, auto&&) {
         auto f = weak.lock();
         if (!f) {
@@ -17904,13 +18001,9 @@ ULONGLONG FlipDelay() {
 
 
 // FLIP TICKER
-// Ticks once a second and flips every live tile whose turn has come, or
-// finishes an unload that Wh_ModUninit could not (FinishUnload).
+// Ticks once a second and flips every live tile whose turn has come.
 void OnFlipTick() {
-    // Wh_ModUninit runs Remove itself once its joins end, so act only after it
-    // has returned and its Remove still never reached here.
     if (g_unloading) {
-        if (g_unloaded) FinishUnload();
         return;
     }
     ULONGLONG now = GetTickCount64();
@@ -18161,9 +18254,9 @@ struct SiteFound {
 // Website reads done and waiting for ApplyWebsites, when each URL may be
 // read again, and the reads each URL still has for its icon alone
 // (kSiteIconRetries); UI thread only.
-[[clang::no_destroy]] std::map<std::wstring, SiteFound> g_sitesFound;
-[[clang::no_destroy]] std::map<std::wstring, ULONGLONG> g_sitesRetry;
-[[clang::no_destroy]] std::map<std::wstring, int> g_sitesIconLeft;
+std::map<std::wstring, SiteFound> g_sitesFound;
+std::map<std::wstring, ULONGLONG> g_sitesRetry;
+std::map<std::wstring, int> g_sitesIconLeft;
 
 
 // SITE HOST EXTRACTOR
@@ -18171,7 +18264,7 @@ struct SiteFound {
 // shows until its page is read and the only part of its URL ever logged.
 std::wstring SiteHost(std::wstring const& url) {
     // CalendarHost already drops the path, the query and any credentials.
-    std::wstring host = Lower(CalendarHost(url));
+    std::wstring host = Lower(FeedHost(url));
     size_t colon = host.rfind(L':');
     if (colon != std::wstring::npos && host.find(L']') == std::wstring::npos) {
         host.resize(colon);
@@ -19338,7 +19431,7 @@ std::wstring FeedTitle(std::wstring const& url) {
     if (it != g_live.feeds.end() && !it->second.title.empty()) {
         return it->second.title;
     }
-    return IsCalendar(url) ? CalendarHost(url) : url;
+    return IsCalendar(url) ? FeedHost(url) : url;
 }
 
 
@@ -20206,7 +20299,7 @@ void ParkFocus() {
 // layout as RenderTiles last drew it (LayoutToJson); see HoldRenderForName.
 [[clang::no_destroy]] winrt::weak_ref<xc::TextBox> g_nameBox;
 uint64_t g_nameKey = 0;
-[[clang::no_destroy]] std::string g_layoutRendered;
+std::string g_layoutRendered;
 
 
 // GROUP NAME SETTER
@@ -20313,8 +20406,8 @@ UIElement BuildGroup(int gi) {
             box.Focus(FocusState::Pointer);
         }
     };
-    name.AddHandler(UIElement::PointerPressedEvent(),
-                    winrt::box_value(xi::PointerEventHandler(press)), true);
+    TrackRouted<xi::PointerEventHandler>(name, UIElement::PointerPressedEvent(),
+                                         press);
     ON(name, KeyDown, [](auto&&, xi::KeyRoutedEventArgs const& e) {
         if (e.Key() == winrt::Windows::System::VirtualKey::Enter) {
             e.Handled(true);
@@ -20360,11 +20453,9 @@ UIElement BuildGroup(int gi) {
         }
         menu.ShowAt(s, options);
     };
-    name.AddHandler(UIElement::ContextRequestedEvent(),
-                    winrt::box_value(wf::TypedEventHandler<
-                                     UIElement, xi::ContextRequestedEventArgs>(
-                        nameMenu)),
-                    true);
+    TrackRouted<
+        wf::TypedEventHandler<UIElement, xi::ContextRequestedEventArgs>>(
+        name, UIElement::ContextRequestedEvent(), nameMenu);
     header.Children().Append(name);
 
     xc::Grid grip;
@@ -20758,7 +20849,7 @@ int CountShownColumns() {
     int columns = std::clamp(g_layout.columns, 1, kMaxColumns);
     std::wstring where;
     int fit = FitColumns(&where);
-    [[clang::no_destroy]] static std::wstring logged;
+    static std::wstring logged;
     if (fit >= columns) {
         logged.clear();
         return columns;
@@ -23138,7 +23229,7 @@ std::wstring UsablePicture() {
 // How long each new try of a failed picture waits, in seconds, the picture
 // those tries are for, how many it has had, and their timer (FailPicture).
 constexpr int kPictureRetrySec[] = {30, 120, 600};
-[[clang::no_destroy]] std::wstring g_pictureRetried;
+std::wstring g_pictureRetried;
 size_t g_pictureRetries = 0;
 [[clang::no_destroy]] DispatcherTimer g_pictureRetryTimer{nullptr};
 
@@ -23292,9 +23383,15 @@ wf::Size PictureCap(wss::IRandomAccessStream const& stream, float side) {
 // and returns the surface.
 xm::LoadedImageSurface WatchPicture(xm::LoadedImageSurface const& surface,
                                     std::wstring const& picture) {
-    ON(surface, LoadCompleted,
-        [picture](xm::LoadedImageSurface const& sender,
-                  xm::LoadedImageSourceLoadCompletedEventArgs const& e) {
+    auto token = std::make_shared<winrt::event_token>();
+    *token = ON(surface, LoadCompleted,
+        [picture_ = picture, token](
+            xm::LoadedImageSurface const& sender,
+            xm::LoadedImageSourceLoadCompletedEventArgs const& e) {
+            // Copied first: the revoke, which lets ON's record release the
+            // surface, may destroy this lambda.
+            std::wstring picture = picture_;
+            sender.LoadCompleted(*token);
             if (g_unloading) {
                 return;
             }
@@ -23858,17 +23955,24 @@ void TakeWallpaper(WallpaperRead const& read, RECT monitor) {
             try {
                 g_wallpaperNext =
                     xm::LoadedImageSurface::StartLoadFromStream(read.canvas);
-                ON(g_wallpaperNext, LoadCompleted,
-                    [key = read.key, monitor, color = read.color](
+                auto token = std::make_shared<winrt::event_token>();
+                *token = ON(g_wallpaperNext, LoadCompleted,
+                    [key_ = read.key, monitor, color = read.color, token](
                         xm::LoadedImageSurface const& sender,
                         xm::LoadedImageSourceLoadCompletedEventArgs const& e) {
+                        // Copied first: the revoke, which lets ON's record
+                        // release the canvas, may destroy this lambda.
+                        std::wstring key = key_;
+                        auto at = monitor;
+                        auto fill = color;
+                        sender.LoadCompleted(*token);
                         // A newer read, or a drop, has replaced this canvas.
                         if (g_unloading || sender != g_wallpaperNext) {
                             return;
                         }
                         g_wallpaperNext = nullptr;
                         if (e.Status() == xm::LoadedImageSourceLoadStatus::Success) {
-                            AdoptWallpaper(key, monitor, color, sender);
+                            AdoptWallpaper(key, at, fill, sender);
                         } else {
                             FailWallpaper(L"canvas does not load");
                         }
@@ -24418,8 +24522,8 @@ struct ImportOffer {
 
 // What the Layout file rows of Customize Start last did, shown under each
 // row's description; cleared as the dialog opens.
-[[clang::no_destroy]] std::wstring g_exportNote;
-[[clang::no_destroy]] std::wstring g_importNote;
+std::wstring g_exportNote;
+std::wstring g_importNote;
 
 
 // TILE INSTALL CHECKER
@@ -24684,7 +24788,11 @@ bool ExportStartPins(std::wstring const& path) {
         Log(L"[import] cannot run Export-StartLayout: %u", GetLastError());
         return false;
     }
-    DWORD waited = WaitForSingleObject(pi.hProcess, 30000);
+    HANDLE waits[] = {pi.hProcess, g_unloadEvent};
+    DWORD waited =
+        WaitForMultipleObjects(g_unloadEvent ? 2 : 1, waits, FALSE, 30000);
+    // Ended, so a hung export does not outlive the import or the mod.
+    if (waited != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 1);
     DWORD code = 0;
     GetExitCodeProcess(pi.hProcess, &code);
     CloseHandle(pi.hThread);
@@ -27482,7 +27590,7 @@ struct StartGeometry {
 // Start button rects by monitor in physical pixels, from UI Automation
 // (RunButtonThread), and the event that asks for a new read.
 std::mutex g_buttonMutex;
-[[clang::no_destroy]] std::map<HMONITOR, RECT> g_buttonRects;
+std::map<HMONITOR, RECT> g_buttonRects;
 HANDLE g_buttonWake = nullptr;
 [[clang::no_destroy]] std::thread g_buttonThread;
 // CLSID_CUIAutomation, spelled out as MinGW's uuid library may not define it.
@@ -28356,7 +28464,7 @@ void ApplyPlacement() {
     UpdateGrips();
     PlaceCompanion();
     CheckOverrides();
-    [[clang::no_destroy]] static std::wstring logged;
+    static std::wstring logged;
     wchar_t line[160];
     if (p.windows) {
         swprintf_s(line, L"[place] Windows' placement");
@@ -29722,37 +29830,6 @@ void Remove() {
 }
 
 
-// UNLOAD FINISHER
-// Finishes an unload whose Remove never ran, from OnFlipTick once Wh_ModUninit
-// has returned, leaving Start's children to a newer copy that has injected.
-void FinishUnload() {
-    bool newer = false;
-    try {
-        if (g_frameRoot) {
-            for (auto const& child : g_frameRoot.Children()) {
-                auto fe = child.try_as<FrameworkElement>();
-                if (fe && fe != g_root && fe.Name() == kRootName) newer = true;
-            }
-        }
-    } catch (...) {
-    }
-    Log(L"[uninit] removing from the flip timer, %s",
-        newer ? L"a newer copy injected" : L"no newer copy");
-    // The newer copy hid and placed Start's children over this copy's work.
-    if (newer) {
-        g_hidden.clear();
-        for (auto& o : g_overrides) {
-            try {
-                o.el.UnregisterPropertyChangedCallback(o.prop, o.token);
-            } catch (...) {
-            }
-        }
-        g_overrides.clear();
-        ReleaseStates();
-    }
-    Remove();
-}
-
 
 // INJECTION DROPPER
 // Drops everything Inject built or subscribed to, wherever its root is by
@@ -29894,6 +29971,9 @@ void DropInjection(bool keepDialog) {
     g_jumpOverlay = nullptr;
     g_jumpLetters = nullptr;
     g_tileColumns = nullptr;
+    g_nameBox = nullptr;
+    // Kept across a re-injection, for a welcome screen still to be shown.
+    if (g_unloading) g_welcome = nullptr;
     // Kept after a failed injection: the worker sends an unchanged app's icon
     // only once, and other threads still read the dispatcher.
     if (g_unloading) {
@@ -30265,7 +30345,7 @@ std::atomic<HWND> g_searchWnd{nullptr};
 // Every window subclassed, each with the rect Windows last asked for it;
 // under g_searchMutex, as the search thread and the windows' threads use it.
 std::mutex g_searchMutex;
-[[clang::no_destroy]] std::map<HWND, std::optional<RECT>> g_searchWindows;
+std::map<HWND, std::optional<RECT>> g_searchWindows;
 // The window WatchSearch is nudging, whose move is not Windows' own request.
 std::atomic<HWND> g_searchNudged{nullptr};
 HANDLE g_searchWake = nullptr;
@@ -30689,26 +30769,27 @@ void RunSearchThread() {
         std::lock_guard lock(g_searchMutex);
         for (auto const& [wnd, asked] : g_searchWindows) attached.push_back(wnd);
     }
-    for (HWND wnd : attached) {
-        if (IsWindow(wnd)) {
-            g_searchWnd = wnd;
-            RunFromWindowThread(wnd, DetachSearch);
+    // A subclass left behind would call into this DLL once it is unmapped,
+    // so a detach that did not take is tried again for up to 2s.
+    size_t left = 0;
+    for (int tries = 0; tries < 10; tries++) {
+        for (HWND wnd : attached) {
+            if (IsWindow(wnd) && IsSearchAttached(wnd)) {
+                g_searchWnd = wnd;
+                RunFromWindowThread(wnd, DetachSearch);
+            }
         }
+        {
+            std::lock_guard lock(g_searchMutex);
+            std::erase_if(g_searchWindows,
+                          [](auto const& e) { return !IsWindow(e.first); });
+            left = g_searchWindows.size();
+        }
+        if (!left) break;
+        Sleep(200);
     }
-    bool left;
-    {
-        std::lock_guard lock(g_searchMutex);
-        std::erase_if(g_searchWindows,
-                      [](auto const& e) { return !IsWindow(e.first); });
-        left = !g_searchWindows.empty();
-    }
-    // A subclass left behind would call into this DLL once it is unmapped.
     if (left) {
-        HMODULE self;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           reinterpret_cast<LPCWSTR>(&RunSearchThread), &self);
-        Log(L"[search] a window stays subclassed, so the DLL stays loaded");
+        Log(L"[search] %zu windows stay subclassed at unload", left);
     }
 }
 
@@ -30957,6 +31038,10 @@ BOOL Wh_ModInit() {
     g_unloading = false;
     g_unloaded = false;
     g_removed = false;
+    if (!g_unloadEvent) {
+        g_unloadEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    }
+    ResetEvent(g_unloadEvent);
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
     bool searchSide = _wcsicmp(PathFindFileNameW(exe), L"SearchHost.exe") == 0;
@@ -31011,11 +31096,32 @@ BOOL Wh_ModInit() {
 }
 
 
+// DISPATCHER REMOVER
+// Runs Remove through Start's dispatcher and waits up to 5s for it, for when
+// RunFromWindowThread could not reach the UI thread.
+void RemoveThroughDispatcher() {
+    wui::Core::CoreDispatcher d = g_dispatcher;
+    HANDLE done = d ? CreateEventW(nullptr, TRUE, FALSE, nullptr) : nullptr;
+    if (!done) {
+        return;
+    }
+    try {
+        d.RunAsync(wui::Core::CoreDispatcherPriority::High, [done] {
+            Remove();
+            SetEvent(done);
+        });
+        WaitForSingleObject(done, 5000);
+    } catch (...) {
+    }
+    // Left open while the call is still queued, as it would set the event.
+    if (g_removed) CloseHandle(done);
+}
+
+
 // THE MOD UNINITIALIZER
 // Uninitializes the mod: in SearchHost stops RunSearchThread, in Start stops
-// the worker, the button, jump, taskbar and files threads and the media
-// session watcher, restores Start, and waits for what can still call into
-// the DLL, pinning it only when that does not end (#129).
+// every thread it started, restores Start, and waits for what can still call
+// into the DLL, so that it can be unmapped (#129).
 void Wh_ModUninit() {
     Log(L"[uninit] %s", WH_MOD_VERSION);
     g_unloading = true;
@@ -31025,7 +31131,9 @@ void Wh_ModUninit() {
         g_unloaded = true;
         return;
     }
-    // Ends the waits of threads blocked on the network, so the joins are quick.
+    // Ends the waits of threads blocked on the network or an export, so the
+    // joins are quick.
+    if (g_unloadEvent) SetEvent(g_unloadEvent);
     CancelHttp();
     if (g_workerWake) {
         SetEvent(g_workerWake);
@@ -31054,6 +31162,11 @@ void Wh_ModUninit() {
     if (g_jumpThread.joinable()) {
         g_jumpThread.join();
     }
+    {
+        // Its tasks hold Start's dispatcher, released here, not at exit.
+        std::lock_guard lock(g_jumpMutex);
+        g_jumpQueue.clear();
+    }
     // Waits out a pin or unpin already in Explorer's hands.
     if (g_taskbarThread.joinable()) {
         g_taskbarThread.join();
@@ -31061,6 +31174,7 @@ void Wh_ModUninit() {
     if (g_filesThread.joinable()) {
         g_filesThread.join();
     }
+    JoinDetached();
     HWND wnd = FindStartWindow();
     DWORD tid = wnd ? GetWindowThreadProcessId(wnd, nullptr) : 0;
     Log(L"[uninit] Start window %p on thread %u, UI built on %u", wnd, tid,
@@ -31068,17 +31182,16 @@ void Wh_ModUninit() {
     if (wnd) {
         RunFromWindowThread(wnd, Remove);
     }
+    if (g_uiThread && !g_removed) {
+        Log(L"[uninit] the window thread did not remove the UI, so the "
+            L"dispatcher does");
+        RemoveThroughDispatcher();
+    }
     ForgetStartRect(wnd);
     CancelOps();
-    bool drained = WaitInFlight(3000);
-    // FinishUnload removes the UI later from the flip timer, which needs the
-    // DLL mapped, as does anything still in flight.
+    bool drained = WaitInFlight(5000);
     if ((g_uiThread && !g_removed) || !drained) {
-        HMODULE self;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           reinterpret_cast<LPCWSTR>(&Wh_ModUninit), &self);
-        Log(L"[uninit] the DLL stays loaded: %s, %d calls in flight",
+        Log(L"[uninit] unloading with the UI %s and %d calls in flight",
             g_removed ? L"removed" : L"not removed", g_inFlight.load());
     }
     Log(L"[uninit] done");
