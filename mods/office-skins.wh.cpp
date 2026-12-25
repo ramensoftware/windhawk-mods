@@ -2,7 +2,7 @@
 // @id              office-skins
 // @name            Skins for Office
 // @description     Recolors the window of Word, Excel and PowerPoint (title bar, tabs, ribbon, the area around the document, status bar) with a choice of skins, picked on a Skins tab
-// @version         1.2.0
+// @version         1.2.1
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -48,7 +48,8 @@ Word, Excel and PowerPoint window.
 - **None**: Office's own colors. **Surprise me**: a random skin.
 - **Shared with**: which apps a pick changes. **Just this app**: only the app you are in.
   **Word, Excel and PowerPoint**: the three together. **Office and Outlook**: those three and
-  Outlook, with the [Outlook Refined](https://windhawk.net/mods/outlook-refined) mod installed;
+  Outlook, with the [Outlook Refined](https://windhawk.net/mods/outlook-refined) mod 0.13.0 or later
+  installed;
   when the two use different skins, you choose which one both keep.
 - **Gradient**: the area around the page or slide fades from the skin color at the top into
   the skin's accent at the bottom, like Office 2007. Buttons there light up see-through when
@@ -1234,7 +1235,8 @@ static HMODULE WINAPI HookLoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags)
 //   <App>TabOff              1 while that app's tab is turned off in its COM Add-ins list
 // Unknown ids and values out of range read as the defaults.
 // The [Outlook] section is written only by the Outlook Refined mod, which finds this file next to its own
-// storage folder: Present=1 while it is installed, Skin=<id> its skin (empty for Outlook's own colors).
+// storage folder: Present=1 while it is turned on (it removes the section when turned off in a running
+// Outlook), Skin=<id> its skin (empty for Outlook's own colors).
 // [Office] Started=<FILETIME, decimal> is written by each Office app at start (see MarkStarted); the Outlook
 // mod uses it to pick the newest of its two possible storage folders.
 // With SyncOutlook on, a pick in Outlook is written here as a shared pick (see PickShared) and Outlook
@@ -1411,8 +1413,9 @@ static Prefs ReadPrefs() {
     p.darkSkin = KnownOr(SkinIndex(PrefStr(L"DarkSkin")), 0);
     DWORD a = PrefDword(L"Accent", kOwnAccent);
     p.accent = a <= 0xFFFFFF ? a : kOwnAccent;
-    p.syncOutlook = PrefDword(L"SyncOutlook", 0) != 0;
     p.outlookPresent = PrefDword(L"Present", 0, L"Outlook") == 1;
+    // Outlook Refined removes its [Outlook] section when it is turned off: sync counts as off until it is back.
+    p.syncOutlook = PrefDword(L"SyncOutlook", 0) != 0 && p.outlookPresent;
     std::wstring outlook = PrefStr(L"Skin", L"Outlook");
     p.outlookSkin = outlook.empty() ? kNoSkin : SkinIndex(outlook);
     return p;
@@ -2516,9 +2519,11 @@ static std::atomic<DWORD> g_askThread{0};
 static const wchar_t kAskBoxTitle[] = L"Sync skins with Outlook?";  // the message box fallback's title
 
 static BOOL CALLBACK CloseAskBox(HWND w, LPARAM) {
+    // The class first: the title is read (a WM_GETTEXT sent to Office's UI thread) only for a dialog window.
     wchar_t cls[16] = {}, title[64] = {};
-    GetClassNameW(w, cls, 16), GetWindowTextW(w, title, 64);
-    if (wcscmp(cls, L"#32770") == 0 && wcscmp(title, kAskBoxTitle) == 0) PostMessageW(w, WM_CLOSE, 0, 0);
+    if (!GetClassNameW(w, cls, 16) || wcscmp(cls, L"#32770") != 0) return TRUE;
+    GetWindowTextW(w, title, 64);
+    if (wcscmp(title, kAskBoxTitle) == 0) PostMessageW(w, WM_CLOSE, 0, 0);
     return TRUE;
 }
 // Closes the open question as Cancel. Called again until the question is gone, as it may not exist yet.
@@ -2580,7 +2585,9 @@ static LRESULT CALLBACK MsgWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             break;
         case kMsgShareOutlook:  // Office and Outlook was clicked: asked here, never inside the ribbon's click handling
             KillTimer(h, kTimerPrefs);
-            if (!g_unloaded) ShareWithOutlookNow();
+            // A click in another window of this app while the question is open changes nothing (g_shareClicked
+            // still has the ticks read again).
+            if (!g_unloaded && !g_shareBusy.load()) ShareWithOutlookNow();
             return 0;
         case kMsgPicked:  // a click on the tab, applied once the click has returned
             KillTimer(h, kTimerPrefs);
@@ -2742,7 +2749,10 @@ static bool AskSyncOutlook() {
     if (g_testAskAnswer) pick = g_testAskAnswer, shown = false;
     if (g_testAfterCapture) g_testAfterCapture();
 #endif
-    HMODULE cc = shown ? LoadLibraryW(L"comctl32.dll") : nullptr;
+    // Office has comctl32 (version 6, which has TaskDialogIndirect) loaded already; loaded here only if not, from System32.
+    HMODULE cc = shown ? GetModuleHandleW(L"comctl32.dll") : nullptr;
+    bool ccLoaded = false;
+    if (shown && !cc) ccLoaded = (cc = LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) != nullptr;
     auto taskDialog = cc ? reinterpret_cast<TaskDialogIndirectFn>(GetProcAddress(cc, "TaskDialogIndirect")) : nullptr;
     g_askThread = GetCurrentThreadId();
     if (shown && (!taskDialog || FAILED(taskDialog(&tdc, &pick, nullptr, nullptr)))) {
@@ -2752,7 +2762,7 @@ static bool AskSyncOutlook() {
     }
     g_askThread = 0;
     g_askDlg = nullptr;
-    if (cc) FreeLibrary(cc);
+    if (ccLoaded) FreeLibrary(cc);
     if (g_unloaded) pick = IDCANCEL;  // the turn-off closed it (or came meanwhile): nothing changes
     DebugLog(L"sync with Outlook asked: %d (this app %s, Outlook %s)", pick, SkinId(office), SkinId(outlook));
     if (pick == kUseOffice) PickShared(office);  // the skin the question named becomes the shared one, whatever was picked elsewhere meanwhile
@@ -2904,7 +2914,7 @@ static const wchar_t kCustomUi[] =
     L"screentip=\"Word, Excel and PowerPoint\" supertip=\"A pick changes Word, Excel and PowerPoint together.\"/>"
     L"<toggleButton id=\"osShareOutlook\" label=\"Office and Outlook\" getPressed=\"GetPressed\" getEnabled=\"GetEnabled\" "
     L"onAction=\"OnToggle\" screentip=\"Office and Outlook\" supertip=\"A pick in Word, Excel, PowerPoint or Outlook changes all four. "
-    L"Needs the Outlook Refined mod in Windhawk.\"/>"
+    L"Needs the Outlook Refined mod 0.13.0 or later in Windhawk.\"/>"
     L"</menu>"
     L"</group><group id=\"osLookGroup\" label=\"Look\">"
     L"<toggleButton id=\"osGradient\" label=\"Gradient\" size=\"large\" getImage=\"GetImage\" getPressed=\"GetPressed\" onAction=\"OnToggle\" "
