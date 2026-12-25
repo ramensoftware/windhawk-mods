@@ -1370,6 +1370,9 @@ struct UwpSavedState {
     wf::IInspectable origBg{nullptr};
     wux::DependencyProperty bgProp{nullptr};
     int64_t bgChangedTok = 0;
+    bool hasFill = false;
+    wf::IInspectable origFill{nullptr};
+    int64_t fillChangedTok = 0;
     bool hasBorderBrush = false;
     wf::IInspectable origBorderBrush{nullptr};
     bool hasBorderThickness = false;
@@ -1436,6 +1439,72 @@ static void AttachUwpBgLock(UwpSavedState& st,
             }
             g_uwpPropModifying = false;
         });
+}
+
+static UwpSavedState& GetOrSaveUwp(InstanceHandle handle,
+                                   wux::FrameworkElement const& fe);
+
+static void SetUwpShapeFillGlass(InstanceHandle handle,
+                                 wux::FrameworkElement const& fe) {
+    auto shape = fe.try_as<wuxs::Shape>();
+    if (!shape) return;
+    float blur = static_cast<float>(ClampInt(g_settings.blurAmount.load(), 0, 60));
+    wu::Color tint{GetTintAlpha(), 0x1E, 0x1E, 0x1E};
+    wuxm::Brush bgBrush = winrt::make<UwpGlassBlurBrush>(fe, blur, tint);
+
+    std::lock_guard<std::mutex> lock(g_uwpMutex);
+    auto& st = GetOrSaveUwp(handle, fe);
+    if (!st.hasFill) {
+        st.origFill = shape.ReadLocalValue(wuxs::Shape::FillProperty());
+        st.hasFill = true;
+    }
+    g_uwpPropModifying = true;
+    shape.Fill(bgBrush);
+    g_uwpPropModifying = false;
+    if (st.fillChangedTok != 0) {
+        try {
+            fe.UnregisterPropertyChangedCallback(wuxs::Shape::FillProperty(),
+                                                 st.fillChangedTok);
+        } catch (...) {
+        }
+        st.fillChangedTok = 0;
+    }
+    st.fillChangedTok = fe.RegisterPropertyChangedCallback(
+        wuxs::Shape::FillProperty(),
+        [bgBrush](wux::DependencyObject const& sender,
+                  wux::DependencyProperty const& prop) {
+            if (g_uwpPropModifying || g_unloading.load()) return;
+            try {
+                auto cur = sender.GetValue(prop);
+                if (cur && winrt::get_abi(cur) == winrt::get_abi(bgBrush)) {
+                    return;
+                }
+                g_uwpPropModifying = true;
+                sender.SetValue(prop, bgBrush);
+            } catch (...) {
+            }
+            g_uwpPropModifying = false;
+        });
+}
+
+static void SetUwpTopRimOnly(InstanceHandle handle,
+                             wux::FrameworkElement const& fe) {
+    auto grid = fe.try_as<wuxc::Grid>();
+    if (!grid) return;
+    auto rimBrush = MakeUwpRimBrush();
+    std::lock_guard<std::mutex> lock(g_uwpMutex);
+    auto& st = GetOrSaveUwp(handle, fe);
+    if (!st.hasBorderBrush) {
+        st.origBorderBrush = grid.ReadLocalValue(wuxc::Grid::BorderBrushProperty());
+        st.hasBorderBrush = true;
+    }
+    if (!st.hasBorderThickness) {
+        st.origBorderThickness =
+            grid.ReadLocalValue(wuxc::Grid::BorderThicknessProperty());
+        st.hasBorderThickness = true;
+    }
+    grid.BorderBrush(rimBrush);
+    grid.BorderThickness({0.0, 1.0, 0.0, 0.0});
 }
 
 static std::wstring GetUwpParentClass(wux::DependencyObject const& obj,
@@ -1785,7 +1854,7 @@ static void ApplyUwpStyling(InstanceHandle handle,
     std::wstring name(fe.Name());
     std::wstring parentCls = GetUwpParentClass(fe, 1);
 
-    // Shared ToolTip & MenuFlyoutPresenter across all UWP shell hosts
+    // Shared ToolTip, MenuFlyoutPresenter & FlyoutPresenter across all UWP shell hosts
     if (name == L"LayoutRoot" &&
         parentCls.find(L"ToolTip") != std::wstring::npos) {
         SetUwpGlassCard(handle, fe, 14.0, 1.0);
@@ -1793,6 +1862,10 @@ static void ApplyUwpStyling(InstanceHandle handle,
     }
     if (elemType.find(L"Border") != std::wstring_view::npos &&
         parentCls.find(L"MenuFlyoutPresenter") != std::wstring::npos) {
+        SetUwpGlassCard(handle, fe, 14.0, 1.0);
+        return;
+    }
+    if (elemType.find(L"FlyoutPresenter") != std::wstring_view::npos) {
         SetUwpGlassCard(handle, fe, 16.0, 1.0);
         return;
     }
@@ -1800,27 +1873,56 @@ static void ApplyUwpStyling(InstanceHandle handle,
     if (g_process == HostProcess::Explorer && g_settings.enableTaskbar.load()) {
         if (name == L"RootGrid" &&
             parentCls.find(L"TaskbarFrame") != std::wstring::npos) {
-            SetUwpGlassCard(handle, fe, 18.0, 1.0, /*setMarginTaskbar=*/true);
+            SetUwpTopRimOnly(handle, fe);
             return;
         }
-        if ((name == L"BackgroundFill" || name == L"BackgroundStroke") &&
+        if (name == L"BackgroundFill" &&
             HasUwpAncestorClassOrName(fe, L"TaskbarBackground", L"", 4)) {
+            SetUwpShapeFillGlass(handle, fe);
+            return;
+        }
+        if (name == L"BackgroundStroke") {
             CollapseUwpElement(handle, fe);
             return;
         }
-        if (name == L"ConfirmatorMainGrid") {
-            SetUwpGlassCard(handle, fe, 20.0, 1.2);
+        if (name == L"OverflowFlyoutBackgroundBorder" ||
+            (elemType.find(L"Border") != std::wstring_view::npos &&
+             GetUwpAncestorName(fe, 1) == L"OverflowRootGrid")) {
+            SetUwpGlassCard(handle, fe, 16.0, 1.0);
             return;
         }
+        if (name == L"OverflowRootGrid" ||
+            name == L"VolumeConfirmator" ||
+            name == L"BrightnessConfirmator") {
+            SetUwpTransparentBg(handle, fe);
+            return;
+        }
+        if (name == L"ConfirmatorMainGrid") {
+            SetUwpGlassCard(handle, fe, 16.0, 1.2);
+            return;
+        }
+        if (elemType.find(L"Grid") != std::wstring_view::npos &&
+            HasUwpAncestorClassOrName(fe, L"InputSwitcher", L"", 5)) {
+            if (parentCls.find(L"ContentPresenter") != std::wstring::npos) {
+                SetUwpGlassCard(handle, fe, 16.0, 1.0);
+                return;
+            }
+            if (parentCls.find(L"Grid") != std::wstring::npos) {
+                SetUwpTransparentBg(handle, fe);
+                return;
+            }
+        }
         if (name == L"HoverFlyoutBackground" ||
-            name == L"OverflowFlyoutBackgroundBorder" ||
             name == L"VirtualDesktopSwitcherBackground" ||
+            name == L"VirtualDesktopBarBackground" ||
             name == L"SnapBarBorder" || name == L"SnapPickerBorder" ||
             elemType.find(L"SwitchItemList") != std::wstring_view::npos) {
             SetUwpGlassCard(handle, fe, 16.0, 1.0);
             return;
         }
-        if (name == L"BackgroundDimmingLayer") {
+        if (name == L"BackgroundDimmingLayer" ||
+            (name == L"BackgroundElement" &&
+             GetUwpAncestorName(fe, 1) == L"ModalRootGrid")) {
             SetUwpTransparentBg(handle, fe);
             return;
         }
@@ -1946,6 +2048,7 @@ static void ApplyUwpStyling(InstanceHandle handle,
             name == L"ControlCenterRegion" ||
             name == L"MediaTransportControlsRegion" ||
             name == L"JumpListRestyledAcrylic" ||
+            name == L"JumpListAcrylic" ||
             name == L"ToastBackgroundBorder" ||
             name == L"ToastBackgroundBorder2") {
             SetUwpGlassCard(handle, fe, 18.0, 1.2);
@@ -1984,6 +2087,20 @@ static void RestoreUwpElement(UwpSavedState const& st) {
     try {
         if (st.bgChangedTok != 0 && st.bgProp) {
             fe.UnregisterPropertyChangedCallback(st.bgProp, st.bgChangedTok);
+        }
+        if (st.fillChangedTok != 0) {
+            fe.UnregisterPropertyChangedCallback(wuxs::Shape::FillProperty(),
+                                                 st.fillChangedTok);
+        }
+        if (st.hasFill) {
+            g_uwpPropModifying = true;
+            if (!st.origFill ||
+                st.origFill == wux::DependencyProperty::UnsetValue()) {
+                fe.ClearValue(wuxs::Shape::FillProperty());
+            } else {
+                fe.SetValue(wuxs::Shape::FillProperty(), st.origFill);
+            }
+            g_uwpPropModifying = false;
         }
         if (st.isWebView2) {
             winrt::com_ptr<IWebView2StandaloneIWebView2> wv;
@@ -3713,6 +3830,8 @@ static void RestoreAllTrackedWindows() {
     for (int i = 0; i < kMaxAnims; i++) g_anims[i].active = false;
 }
 
+static void TryAttachExplorerUwpTap(HWND hwnd);
+
 static void ProcessTopLevelWindow(HWND hwnd, bool pulse) {
     if (!hwnd || !IsWindow(hwnd) || g_unloading.load()) return;
     DWORD pid = 0;
@@ -3756,6 +3875,25 @@ static void ProcessTopLevelWindow(HWND hwnd, bool pulse) {
         g_uwpActive.store(true);
         InjectUwpTapOnce();
         return;
+    }
+
+    // Safety net: attach Explorer UWP TAP if DesktopWindowContentBridge or
+    // XAML host windows appeared after Wh_ModAfterInit.
+    if (g_process == HostProcess::Explorer && g_settings.enableTaskbar.load() &&
+        !g_uwpTapInjected.load()) {
+        if (_wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
+            _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0) {
+            if (HWND bridge = FindWindowExW(
+                    hwnd, nullptr,
+                    L"Windows.UI.Composition.DesktopWindowContentBridge",
+                    nullptr)) {
+                TryAttachExplorerUwpTap(bridge);
+            }
+        } else if (_wcsicmp(cls, L"XamlExplorerHostIslandWindow") == 0 ||
+                   _wcsicmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0 ||
+                   _wcsicmp(cls, L"Shell_InputSwitchTopLevelWindow") == 0) {
+            TryAttachExplorerUwpTap(hwnd);
+        }
     }
 
     // 1. Modern desktop context menus & submenus (PopupWindowSiteBridge)
@@ -3975,19 +4113,50 @@ static LSTATUS WINAPI RegQueryValueExW_Hook(HKEY hKey,
     return ERROR_SUCCESS;
 }
 
-static void OnShellWindowCreated(HWND hwnd) {
+static void TryAttachExplorerUwpTap(HWND hwnd) {
+    if (g_unloading.load()) return;
+    g_uwpActive.store(true);
+    HRESULT hr = InjectUwpTapOnce();
+    if (FAILED(hr) && hwnd) {
+        RunFromWindowThreadViaPostMessage(
+            hwnd,
+            [](PVOID) {
+                if (g_unloading.load()) return;
+                g_uwpActive.store(true);
+                InjectUwpTapOnce();
+            },
+            nullptr);
+    }
+}
+
+static void OnShellWindowCreated(HWND hwnd, HWND parent) {
     if (!hwnd || g_unloading.load()) return;
-    WCHAR cls[64] = {};
+    WCHAR cls[96] = {};
     if (!GetClassNameW(hwnd, cls, ARRAYSIZE(cls))) return;
 
     if (g_process == HostProcess::Explorer) {
-        if ((_wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
-             _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0) &&
-            g_settings.enableTaskbar.load()) {
-            g_uwpActive.store(true);
-            InjectUwpTapOnce();
-        } else if (IsRealFileExplorerWindow(hwnd) &&
-                   g_settings.enableFileExplorer.load()) {
+        if (g_settings.enableTaskbar.load()) {
+            if (parent &&
+                _wcsicmp(cls,
+                         L"Windows.UI.Composition.DesktopWindowContentBridge") ==
+                    0) {
+                WCHAR pcls[96] = {};
+                if (GetClassNameW(parent, pcls, ARRAYSIZE(pcls)) &&
+                    (_wcsicmp(pcls, L"Shell_TrayWnd") == 0 ||
+                     _wcsicmp(pcls, L"Shell_SecondaryTrayWnd") == 0 ||
+                     _wcsicmp(pcls, L"TopLevelWindowForOverflowXamlIsland") ==
+                         0)) {
+                    TryAttachExplorerUwpTap(hwnd);
+                }
+            } else if (_wcsicmp(cls, L"XamlExplorerHostIslandWindow") == 0 ||
+                       _wcsicmp(cls, L"Shell_InputSwitchTopLevelWindow") == 0 ||
+                       _wcsicmp(cls, L"TopLevelWindowForOverflowXamlIsland") ==
+                           0) {
+                TryAttachExplorerUwpTap(hwnd);
+            }
+        }
+        if (IsRealFileExplorerWindow(hwnd) &&
+            g_settings.enableFileExplorer.load()) {
             g_wu3Active.store(true);
             ApplyExplorerWindowAcrylic(hwnd, true);
             InjectWu3TapOnce();
@@ -4073,7 +4242,7 @@ static HWND WINAPI CreateWindowExW_Hook(DWORD ex,
                                         LPVOID param) {
     HWND hwnd = CreateWindowExW_Original(ex, cls, title, style, x, y, w, h,
                                          parent, menu, inst, param);
-    if (hwnd) OnShellWindowCreated(hwnd);
+    if (hwnd) OnShellWindowCreated(hwnd, parent);
     return hwnd;
 }
 
@@ -4092,7 +4261,7 @@ static HWND WINAPI CreateWindowInBand_Hook(DWORD ex,
                                            DWORD band) {
     HWND hwnd = CreateWindowInBand_Original(ex, cls, title, style, x, y, w, h,
                                             parent, menu, inst, param, band);
-    if (hwnd) OnShellWindowCreated(hwnd);
+    if (hwnd) OnShellWindowCreated(hwnd, parent);
     return hwnd;
 }
 
@@ -4113,7 +4282,7 @@ static HWND WINAPI CreateWindowInBandEx_Hook(DWORD ex,
     HWND hwnd = CreateWindowInBandEx_Original(ex, cls, title, style, x, y, w, h,
                                               parent, menu, inst, param, band,
                                               typeFlags);
-    if (hwnd) OnShellWindowCreated(hwnd);
+    if (hwnd) OnShellWindowCreated(hwnd, parent);
     return hwnd;
 }
 
@@ -4143,11 +4312,33 @@ static std::vector<HWND> FindProcessWindowsByClass(PCWSTR targetClass) {
 static void AttachExistingXamlTrees() {
     if (g_process == HostProcess::Explorer) {
         if (g_settings.enableTaskbar.load()) {
+            HWND target = nullptr;
             auto trays = FindProcessWindowsByClass(L"Shell_TrayWnd");
-            if (!trays.empty()) {
-                g_uwpActive.store(true);
-                InjectUwpTapOnce();
+            for (HWND tray : trays) {
+                if (HWND bridge = FindWindowExW(
+                        tray, nullptr,
+                        L"Windows.UI.Composition.DesktopWindowContentBridge",
+                        nullptr)) {
+                    target = bridge;
+                    break;
+                }
             }
+            if (!target) {
+                auto xhs = FindProcessWindowsByClass(
+                    L"XamlExplorerHostIslandWindow");
+                if (!xhs.empty()) target = xhs[0];
+            }
+            if (!target) {
+                auto ovs = FindProcessWindowsByClass(
+                    L"TopLevelWindowForOverflowXamlIsland");
+                if (!ovs.empty()) target = ovs[0];
+            }
+            if (!target) {
+                auto sws = FindProcessWindowsByClass(
+                    L"Shell_InputSwitchTopLevelWindow");
+                if (!sws.empty()) target = sws[0];
+            }
+            if (target) TryAttachExplorerUwpTap(target);
         }
         if (g_settings.enableFileExplorer.load()) {
             auto cabs = FindProcessWindowsByClass(L"CabinetWClass");
