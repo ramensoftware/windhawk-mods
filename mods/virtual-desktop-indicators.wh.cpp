@@ -19,7 +19,7 @@ Displays the current virtual desktop on the Windows 11 taskbar as a badge,
 markers, or both.
 
 Virtual Desktop Indicators is a maintained continuation of [Taskbar Desktop Indicator](https://windhawk.net/mods/taskbar-desktop-indicator)
-by [Simon Benedict](https://github.com/simon-ami).
+by [Simon Benedict](https://github.com/simon-ami). Custom text on the Task View button was contributed by [Asteski](https://github.com/Asteski).
 
 ## What's new in this fork
 
