@@ -2,7 +2,7 @@
 // @id              metrology-start-menu
 // @name            Metrology Start Menu
 // @description     Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles
-// @version         1.0.1
+// @version         1.0.2
 // @author          Madelena
 // @github          https://github.com/Madelena
 // @license         MIT
@@ -69,64 +69,64 @@ tile sizes, drag and drop, live tiles and RSS tiles.
 - liveTiles:
   - flipSeconds: 6
     $name: Flip interval (seconds)
-    $description: How long each live tile face shows. Default: 6
+    $description: "How long each live tile face shows. Default: 6"
     #! $min: 2
     #! $max: 60
   - notificationPollSeconds: 10
     $name: Notification check interval (seconds)
-    $description: How often tiles check for new notifications. Default: 10
+    $description: "How often tiles check for new notifications. Default: 10"
     #! $min: 2
     #! $max: 300
   - recentToasts: 5
     $name: Notifications per tile
-    $description: Recent notifications a live tile takes turns showing. Default: 5
+    $description: "Recent notifications a live tile takes turns showing. Default: 5"
     #! $min: 1
     #! $max: 20
   - feedRefreshMinutes: 15
     $name: RSS refresh interval (minutes)
-    $description: How often feeds and calendars refresh. Default: 15
+    $description: "How often feeds and calendars refresh. Default: 15"
     #! $min: 1
     #! $max: 1440
   - steamNewsDays: 7
     $name: Steam news age limit (days)
-    $description: How long Steam news stays on a tile. Default: 7
+    $description: "How long Steam news stays on a tile. Default: 7"
     #! $min: 1
     #! $max: 365
   $name: Live tiles
 - dimensions:
   - tileSize: 48
     $name: Small tile size (px)
-    $description: The size every larger tile grows from. Default: 48
+    $description: "The size every larger tile grows from. Default: 48"
     #! $min: 24
     #! $max: 120
   - tileGap: 4
     $name: Gap between tiles (px)
-    $description: Space between tiles in a group. Default: 4
+    $description: "Space between tiles in a group. Default: 4"
     #! $min: 1
     #! $max: 24
   - groupColumnGap: 32
     $name: Gap between group columns (px)
-    $description: Space between group columns. Default: 32
+    $description: "Space between group columns. Default: 32"
     #! $min: 1
     #! $max: 160
   - groupGap: 24
     $name: Gap between groups (px)
-    $description: Space below each group. Default: 24
+    $description: "Space below each group. Default: 24"
     #! $min: 8
     #! $max: 96
   - edgePadding: 0
     $name: Start edge padding (px)
-    $description: Space between Start and the screen edges. Default: 0
+    $description: "Space between Start and the screen edges. Default: 0"
     #! $min: 0
     #! $max: 200
   - tileNameFontSize: 12
     $name: Tile name font size (px)
-    $description: Default: 12
+    $description: "Default: 12"
     #! $min: 8
     #! $max: 32
   - tileNameFontWeight: normal
     $name: Tile name font weight
-    $description: Default: Regular
+    $description: "Default: Regular"
     $options:
       - light: Light
       - semilight: Semilight
@@ -135,12 +135,12 @@ tile sizes, drag and drop, live tiles and RSS tiles.
       - bold: Bold
   - liveHeadingFontSize: 15
     $name: Live face heading font size (px)
-    $description: Headlines on live faces, such as an RSS item's title. Default: 15
+    $description: "Headlines on live faces, such as an RSS item's title. Default: 15"
     #! $min: 8
     #! $max: 32
   - liveHeadingFontWeight: semibold
     $name: Live face heading font weight
-    $description: Headlines on live faces. Default: Semibold
+    $description: "Headlines on live faces. Default: Semibold"
     $options:
       - light: Light
       - semilight: Semilight
@@ -149,12 +149,12 @@ tile sizes, drag and drop, live tiles and RSS tiles.
       - bold: Bold
   - liveTextFontSize: 12
     $name: Live face text font size (px)
-    $description: Captions, descriptions and notes on live faces. Default: 12
+    $description: "Captions, descriptions and notes on live faces. Default: 12"
     #! $min: 8
     #! $max: 32
   - liveTextFontWeight: normal
     $name: Live face text font weight
-    $description: Captions, descriptions and notes on live faces. Default: Regular
+    $description: "Captions, descriptions and notes on live faces. Default: Regular"
     $options:
       - light: Light
       - semilight: Semilight
@@ -163,12 +163,12 @@ tile sizes, drag and drop, live tiles and RSS tiles.
       - bold: Bold
   - groupNameFontSize: 14
     $name: Group name font size (px)
-    $description: Default: 14
+    $description: "Default: 14"
     #! $min: 8
     #! $max: 32
   - groupNameFontWeight: normal
     $name: Group name font weight
-    $description: Default: Regular
+    $description: "Default: Regular"
     $options:
       - light: Light
       - semilight: Semilight
@@ -177,12 +177,12 @@ tile sizes, drag and drop, live tiles and RSS tiles.
       - bold: Bold
   - allAppsFontSize: 14
     $name: All apps list font size (px)
-    $description: Letter headers scale with it. Default: 14
+    $description: "Letter headers scale with it. Default: 14"
     #! $min: 8
     #! $max: 32
   - allAppsFontWeight: normal
     $name: All apps list font weight
-    $description: Default: Regular
+    $description: "Default: Regular"
     $options:
       - light: Light
       - semilight: Semilight
@@ -193,21 +193,21 @@ tile sizes, drag and drop, live tiles and RSS tiles.
 - position:
   - startPosition: startButton
     $name: Position
-    $description: Where Start opens. Default: Start button
+    $description: "Where Start opens. Default: Start button"
     $options:
       - startButton: Start button
       - windows: Windows default
       - fixed: Fixed position
   - horizontalPosition: left
     $name: Horizontal position
-    $description: Used when Position is Fixed position. Default: Left
+    $description: "Used when Position is Fixed position. Default: Left"
     $options:
       - left: Left
       - center: Center
       - right: Right
   - verticalPosition: bottom
     $name: Vertical position
-    $description: Used when Position is Fixed position. Default: Bottom
+    $description: "Used when Position is Fixed position. Default: Bottom"
     $options:
       - bottom: Bottom
       - middle: Middle
@@ -216,19 +216,19 @@ tile sizes, drag and drop, live tiles and RSS tiles.
 - fullScreenMode:
   - fullScreenTileScale: 125
     $name: Tile scale (%)
-    $description: How much larger tiles are in full screen mode. Default: 125
+    $description: "How much larger tiles are in full screen mode. Default: 125"
     #! $min: 100
     #! $max: 200
   - fullScreenAppColumns: 3
     $name: All apps columns
-    $description: Columns in the full screen All apps view. Default: 3
+    $description: "Columns in the full screen All apps view. Default: 3"
     #! $min: 1
     #! $max: 6
   $name: Full screen mode
 - troubleshooting:
   - logFile: false
     $name: Write a log file
-    $description: Save a log to send with a bug report. Default: off
+    $description: "Save a log to send with a bug report. Default: off"
   $name: Troubleshooting
 */
 // ==/WindhawkModSettings==
