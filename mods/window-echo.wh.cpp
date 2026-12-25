@@ -46,6 +46,9 @@ Window Echo caps its drawing surface at 16 MB. If a combined trail exceeds that
 limit, older echoes are dropped so newer ones keep rendering. If a single
 window silhouette alone exceeds the limit (for example, a very large window on
 a high-resolution monitor), that echo is skipped.
+
+For very large windows, **Outline only** uses less processing power than the
+filled styles.
 */
 // ==/WindhawkModReadme==
 
@@ -61,7 +64,7 @@ a high-resolution monitor), that echo is skipped.
     - clear_contour: Clear Contour
   - renderStyle: both
     $name: Rendering style
-    $description: Choose whether echoes show both the fill and border, just the border, or just the fill.
+    $description: Choose whether echoes show both the fill and border, just the border, or just the fill. Outline only is more efficient for very large windows.
     $options:
     - both: Filled + outline
     - outline: Outline only
