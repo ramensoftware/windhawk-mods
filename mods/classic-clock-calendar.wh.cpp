@@ -2,20 +2,46 @@
 // @id              classic-clock-calendar
 // @name            Classic Clock and Calendar
 // @name:pl         Klasyczny zegar i kalendarz
-// @description     Browse months, copy dates and count days from the Windows 11 clock or a shortcut
-// @description:pl  Przeglądaj miesiące, kopiuj daty i licz dni z zegara Windows 11 lub skrótem klawiaturowym
-// @version         1.3.1
+// @description     Open an offline calendar from the Windows 11 clock. Save notes, copy dates and count days.
+// @description:pl  Otwórz kalendarz offline z zegara Windows 11. Zapisuj notatki, kopiuj daty i sprawdzaj dni wolne oraz niedziele handlowe.
+// @version         1.5.0
 // @author          WilluxOne
 // @github          https://github.com/WilluxOne
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -lole32 -loleaut32 -lversion -ladvapi32 -lmsimg32 -lshell32 -lruntimeobject
+// @compilerOptions -lcrypt32 -lcomctl32 -lgdi32 -lole32 -loleaut32 -lversion -ladvapi32 -lmsimg32 -lshell32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# Classic Clock and Calendar
+# Classic Clock and Calendar — 1.5.0
+
+Enable only one calendar variant at a time. This file includes all calendar data.
+No separate scripts or downloads are required for the date lists.
+
+## Notes and markers
+
+Double-click a date or press F2 to edit a local note (up to 2,000 UTF-16 units).
+Save with Ctrl+S or cancel with Esc. A blue dot marks a note. Notes use Windhawk mod storage and Windows user-level DPAPI protection.
+Hover for a preview or click a day and choose **Details**. To delete a note, click **Delete** twice.
+Removing the mod can erase its notes. Windows accounts and mod IDs have separate notes.
+Switching between a local copy, the catalog version and the beta does not transfer them.
+
+Use Settings to change the selected date's fill, outline and transparency (0–100%).
+The day-off, trading Sunday, non-trading Sunday and note markers have separate colors.
+On Windhawk 1.x enter #RRGGBB and a percentage. Windhawk 2.0 adds color pickers and a slider.
+High contrast uses system colors.
+
+## Polish calendar
+Set the mod language to Polish to see Polish statutory days off, including Sundays.
+The default pink line marks a day off. A left tick means a non-trading Sunday.
+A green line with a right tick means a trading Sunday. Individual shops may have exemptions.
+Polish dates for 2025–2099 are bundled with each release. The mod makes no calendar data requests.
+Future dates are projections and may change. Source: [kalendarz.pro](https://kalendarz.pro/otwarte-dane)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), converted from JSON.
+
+## Navigation
 
 Open a calendar from the standard Windows 11 x64 taskbar clock or a global shortcut.
 Click the month to choose a month, then the year to browse decades. Click **Today** to return.
@@ -48,13 +74,42 @@ use the legacy taskbar. This panel runs on the standard Windows 11 taskbar.
 Below 100% opacity the panel blurs a single sample of the area underneath in memory.
 Solid background, high contrast or 100% opacity disables sampling.
 
-### Default layout in Windows 11 Explorer
+### Earlier layout in Windows 11 Explorer (1.3.0)
 
 ![Dark calendar](https://raw.githubusercontent.com/WilluxOne/Windhawk-Extensions/a8a6fc9940c3cb153859e32f1034262041a58a3b/images/1.3.0/en-dark-calendar.png)
 
 ![Light calendar](https://raw.githubusercontent.com/WilluxOne/Windhawk-Extensions/a8a6fc9940c3cb153859e32f1034262041a58a3b/images/1.3.0/en-light-calendar.png)
 
 ## Polski
+
+Włącz tylko jeden wariant kalendarza. Plik zawiera bazę dat. Nie trzeba instalować skryptów.
+
+### Notatki i oznaczenia
+
+Kliknij dwukrotnie dzień lub użyj F2, aby zapisać notatkę. Ctrl+S zapisuje, Esc anuluje.
+Niebieska kropka oznacza notatkę. Najedź na datę, aby wyświetlić podgląd.
+Kliknij dzień i wybierz **Szczegóły** w nagłówku. Aby skasować notatkę, dwukrotnie wybierz **Usuń**.
+Notatki są chronione przez Windows DPAPI na koncie użytkownika i zapisane w magazynie
+Windhawk. Usunięcie modułu może usunąć notatki. Każde konto Windows i każdy identyfikator
+modułu mają osobne wpisy. Wersje lokalna, katalogowa i beta nie przenoszą ich między sobą.
+
+W ustawieniach zmienisz wypełnienie, ramkę i przezroczystość zaznaczenia (0–100%)
+oraz osobno kolory dni wolnych, obu rodzajów niedziel i kropki notatki.
+W Windhawk 1.x wpisz kod #RRGGBB i wartość procentową. W 2.0 możesz użyć
+selektorów kolorów i suwaka. Wysoki kontrast korzysta z kolorów systemu.
+
+### Polski kalendarz
+
+W polskim interfejsie modułu możesz oznaczać dni ustawowo wolne, w tym niedziele.
+
+Domyślnie różowa kreska oznacza dzień ustawowo wolny, zagięcie z lewej oznacza niedzielę
+niehandlową, a zielona kreska z prawej niedzielę handlową. Mogą obowiązywać
+wyjątki dla poszczególnych sklepów. Dane 2025–2099 z [kalendarz.pro](https://kalendarz.pro/otwarte-dane)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), przetworzone z JSON.
+Baza aktualizuje się z wydaniem modułu. Moduł nie pobiera dat z sieci.
+Terminy na przyszłość mogą się zmienić wraz z przepisami.
+
+### Nawigacja
 
 Otwórz kalendarz z zegara na standardowym pasku Windows 11 x64 lub skrótem klawiaturowym.
 Kliknij nazwę miesiąca, a potem rok, aby przejść do widoku dekady. **Dzisiaj** przywraca bieżącą datę.
@@ -86,7 +141,8 @@ Clock Experience wymagają starszego paska.
 
 Przy kryciu poniżej 100% panel jednorazowo pobiera i rozmywa w pamięci fragment ekranu pod nim.
 Jednolite tło, wysoki kontrast lub krycie 100% wyłączają pobieranie obrazu.
-### Domyślny układ w Eksploratorze Windows 11
+
+### Wcześniejszy wygląd w Eksploratorze Windows 11 (1.3.0)
 
 ![Ciemny kalendarz](https://raw.githubusercontent.com/WilluxOne/Windhawk-Extensions/a8a6fc9940c3cb153859e32f1034262041a58a3b/images/1.3.0/pl-dark-calendar.png)
 
@@ -111,6 +167,16 @@ Zobacz też [oba zegary i tygodnie ISO](https://raw.githubusercontent.com/Willux
   - auto: "Język systemu Windows"
   - en: "Angielski"
   - pl: "Polski"
+- polishDaysOff: true
+  $name: "Polish statutory days off (Polish UI)"
+  $name:pl: "Dni ustawowo wolne od pracy w Polsce"
+  $description: "Uses the built-in 2025–2099 calendar with the Polish interface."
+  $description:pl: "Oznacza także niedziele. Dane lokalne z kalendarz.pro, CC BY 4.0."
+- tradingSundays: true
+  $name: "Show Sunday trading status (Polish UI)"
+  $name:pl: "Rozróżniaj niedziele handlowe i niehandlowe"
+  $description: "Requires Polish days off. Green marks a trading Sunday by default. Some shops are exempt."
+  $description:pl: "Wymaga oznaczeń dni wolnych. Domyślnie kolor zielony oznacza niedzielę handlową. Poszczególne sklepy mogą podlegać wyjątkom."
 - theme: auto
   $name: "Calendar theme"
   $name:pl: "Motyw kalendarza"
@@ -152,11 +218,51 @@ Zobacz też [oba zegary i tygodnie ISO](https://raw.githubusercontent.com/Willux
   $name:pl: "Krycie tła (%)"
   $description: "Choose 70–100. Below 100 the panel blurs the area behind it in memory when opened. At 100 the background is solid and no screen area is captured."
   $description:pl: "Wpisz od 70 do 100. Przy niższym kryciu panel po otwarciu rozmywa w pamięci fragment ekranu pod nim. Przy 100 tło jest jednolite, a obraz ekranu nie jest pobierany."
+- selectionFill: "#44464A"
+  $name: "Selected date • fill"
+  $name:pl: "Zaznaczona data • wypełnienie"
+  #! $format: colorRgb
+- selectionBorder: "#B6B9BE"
+  $name: "Selected date • outline"
+  $name:pl: "Zaznaczona data • ramka"
+  #! $format: colorRgb
+- selectionTransparency: 20
+  $name: "Selected date • fill transparency (%)"
+  $name:pl: "Zaznaczona data • przezroczystość wypełnienia (%)"
+  $description: "0% is opaque. At 100% only the outline remains."
+  $description:pl: "0% oznacza pełne krycie. Przy 100% pozostaje sama ramka."
+  #! $min: 0
+  #! $max: 100
+  #! $format: slider
+- dayOffColor: ""
+  $name: "Days off • marker"
+  $name:pl: "Dni wolne • oznaczenie"
+  #! $format: colorRgb
+  $description: "Leave empty for the theme default."
+  $description:pl: "Puste pole przywraca kolor dopasowany do motywu."
+- tradingColor: ""
+  $name: "Trading Sundays • marker"
+  $name:pl: "Niedziele handlowe • oznaczenie"
+  #! $format: colorRgb
+  $description: "Leave empty for the theme default."
+  $description:pl: "Puste pole przywraca kolor dopasowany do motywu."
+- closedColor: ""
+  $name: "Non-trading Sundays • marker"
+  $name:pl: "Niedziele niehandlowe • oznaczenie"
+  #! $format: colorRgb
+  $description: "Leave empty for the theme default."
+  $description:pl: "Puste pole przywraca kolor dopasowany do motywu."
+- noteColor: ""
+  $name: "Notes • dot"
+  $name:pl: "Notatki • kropka"
+  #! $format: colorRgb
+  $description: "Leave empty for the theme default."
+  $description:pl: "Puste pole przywraca kolor dopasowany do motywu."
 - accent: auto
   $name: "Accent color"
   $name:pl: "Kolor akcentu"
-  $description: "Use auto or a color such as #0078D7 for the date, selected day and notification link."
-  $description:pl: "Wpisz auto lub kod koloru, np. #0078D7. Zmienia kolor daty, zaznaczenia dnia i odnośnika do powiadomień."
+  $description: "Use auto or a color such as #0078D7 for the date, current day outline and notification link."
+  $description:pl: "Wpisz auto lub kod koloru, np. #0078D7. Zmienia kolor daty, obramowania dzisiejszego dnia i odnośnika do powiadomień."
 - background: auto
   $name: "Background color"
   $name:pl: "Kolor tła"
@@ -253,6 +359,8 @@ Zobacz też [oba zegary i tygodnie ISO](https://raw.githubusercontent.com/Willux
 
 #include <windhawk_utils.h>
 #include <windowsx.h>
+#include <sddl.h>
+#include <dpapi.h>
 #include <shellapi.h>
 #undef GetCurrentTime
 #include <winrt/Windows.UI.Xaml.h>
@@ -279,7 +387,14 @@ enum Format { Local, Iso, Dot, LongDate, WithWeekday, Slash, Custom, Count };
 struct Preferences {
     bool pl{}, regional{}, seconds = true, twelve{}, autoTime{}, weeks{}, solid{};
     int theme{}, size = 15, opacity = 74, firstDay{}, copyFormat{};
-    bool systemWeek{};
+    int transparency = 20;
+    COLORREF selectionFill = CLR_INVALID,
+             selectionBorder = CLR_INVALID,
+             dayOffColor = CLR_INVALID,
+             tradingColor = CLR_INVALID,
+             closedColor = CLR_INVALID,
+             noteColor = CLR_INVALID;
+    bool systemWeek{}, daysOff = true, trade = true;
     Trigger trigger{};
     Face face{};
     std::wstring shortcut, custom;
@@ -304,6 +419,8 @@ void loadPreferences() {
     auto lang = setting(L"language");
     prefs.pl = lang == L"pl" ||
                (lang == L"auto" && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH);
+    prefs.daysOff = Wh_GetIntSetting(L"polishDaysOff");
+    prefs.trade = Wh_GetIntSetting(L"tradingSundays");
     prefs.regional = lang == L"auto";
     auto action = setting(L"activation");
     prefs.trigger = action == L"shift" ? Trigger::Shift : action == L"reverse" ? Trigger::Reverse :
@@ -336,6 +453,13 @@ void loadPreferences() {
     prefs.size = std::clamp(Wh_GetIntSetting(L"fontSize"), 12, 18);
     prefs.opacity = std::clamp(Wh_GetIntSetting(L"opacity"), 70, 100);
     prefs.background = parseColor(setting(L"background"));
+    prefs.selectionFill = parseColor(setting(L"selectionFill"));
+    prefs.selectionBorder = parseColor(setting(L"selectionBorder"));
+    prefs.dayOffColor = parseColor(setting(L"dayOffColor"));
+    prefs.tradingColor = parseColor(setting(L"tradingColor"));
+    prefs.closedColor = parseColor(setting(L"closedColor"));
+    prefs.noteColor = parseColor(setting(L"noteColor"));
+    prefs.transparency = std::clamp(Wh_GetIntSetting(L"selectionTransparency"), 0, 100);
     prefs.accent = parseColor(setting(L"accent"));
 }
 bool systemLight() {
@@ -488,6 +612,243 @@ sys_days gridStart() {
 bool supported(year y) {
     return y >= year{1601} && y <= year{9998};
 }
+constexpr int noteLimit = 2000;
+struct DayInfo {
+    std::wstring name, note;
+    bool closed{}, trading{}, unreadable{};
+    bool marked() const { return !name.empty() || closed || trading; }
+};
+DayInfo cells[42];
+std::optional<sys_days> cachedGrid;
+bool details{};
+HWND editor{};
+year_month_day editingDate{};
+bool hasNote{}, saveFailed{}, confirmDelete{}, skipRelease{}, dayPressed{};
+std::wstring noteKey(year_month_day d) {
+    wchar_t key[16];
+    swprintf_s(key, L"%04d-%02u-%02u", int(d.year()), unsigned(d.month()), unsigned(d.day()));
+    return key;
+}
+// Separate Windows accounts even when Windhawk shares the mod storage.
+std::wstring notePrefix;
+bool prepareNoteStorage() {
+    HANDLE token{};
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return false;
+    alignas(TOKEN_USER) BYTE user[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE]{};
+    DWORD bytes{};
+    BOOL ok = GetTokenInformation(token, TokenUser, user, sizeof(user), &bytes);
+    CloseHandle(token);
+    if (!ok)
+        return false;
+    LPWSTR sid{};
+    if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(user)->User.Sid, &sid))
+        return false;
+    std::unique_ptr<void, decltype(&LocalFree)> freeSid(sid, LocalFree);
+    notePrefix = std::wstring(L"note.") + sid + L".";
+    return true;
+}
+bool readNote(year_month_day d, std::wstring& result) {
+    result.clear();
+    if (notePrefix.empty() || !d.ok())
+        return false;
+    BYTE bytes[8192];
+    auto key = notePrefix + noteKey(d);
+    size_t size = Wh_GetBinaryValue(key.c_str(), bytes, sizeof(bytes));
+    if (!size)
+        return true;
+    DATA_BLOB input{DWORD(size), bytes}, output{};
+    if (!CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr,
+                            CRYPTPROTECT_UI_FORBIDDEN, &output))
+        return false;
+    std::unique_ptr<void, decltype(&LocalFree)> cleanup(output.pbData, LocalFree);
+    if (output.cbData > noteLimit * sizeof(wchar_t) || output.cbData % sizeof(wchar_t))
+        return false;
+    result.assign(reinterpret_cast<wchar_t*>(output.pbData), output.cbData / sizeof(wchar_t));
+    return result.find(L'\0') == result.npos;
+}
+bool writeNote(year_month_day d, const std::wstring& value) {
+    if (notePrefix.empty() || !d.ok() || value.size() > noteLimit)
+        return false;
+    auto key = notePrefix + noteKey(d);
+    if (value.empty())
+        return Wh_DeleteValue(key.c_str());
+    DATA_BLOB input{DWORD(value.size() * sizeof(wchar_t)),
+                    reinterpret_cast<BYTE*>(const_cast<wchar_t*>(value.data()))}, output{};
+    if (!CryptProtectData(&input, nullptr, nullptr, nullptr, nullptr,
+                          CRYPTPROTECT_UI_FORBIDDEN, &output))
+        return false;
+    std::unique_ptr<void, decltype(&LocalFree)> cleanup(output.pbData, LocalFree);
+    return output.cbData <= 8192 && Wh_SetBinaryValue(key.c_str(), output.pbData, output.cbData);
+}
+// BEGIN embedded PL dates
+// kalendarz.pro/otwarte-dane, CC BY 4.0. Converted from JSON.
+// Each entry is MMDD and a label index. Index zero denotes a trading Sunday.
+constexpr PCWSTR labelsPL[] = {
+    L"+",
+    L"Boże Ciało",
+    L"Boże Narodzenie (drugi dzień)",
+    L"Boże Narodzenie (pierwszy dzień)",
+    L"Narodowe Święto Niepodległości",
+    L"Nowy Rok",
+    L"Poniedziałek Wielkanocny",
+    L"Wielkanoc",
+    L"Wigilia Bożego Narodzenia",
+    L"Wniebowzięcie Najświętszej Maryi Panny",
+    L"Wszystkich Świętych",
+    L"Zielone Świątki",
+    L"Święto Konstytucji 3 Maja",
+    L"Święto Pracy",
+    L"Święto Trzech Króli",
+};
+struct DatePL { unsigned short mmdd, label; };
+constexpr DatePL datesPL[75][32] = {
+    {{101,5},{106,14},{126,0},{413,0},{420,7},{421,6},{427,0},{501,13},{503,12},{608,11},{619,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2025
+    {{101,5},{106,14},{125,0},{329,0},{405,7},{406,6},{426,0},{501,13},{503,12},{524,11},{604,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2026
+    {{101,5},{106,14},{131,0},{321,0},{328,7},{329,6},{425,0},{501,13},{503,12},{516,11},{527,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2027
+    {{101,5},{106,14},{130,0},{409,0},{416,7},{417,6},{430,0},{501,13},{503,12},{604,11},{615,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2028
+    {{101,5},{106,14},{128,0},{325,0},{401,7},{402,6},{429,0},{501,13},{503,12},{520,11},{531,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2029
+    {{101,5},{106,14},{127,0},{414,0},{421,7},{422,6},{428,0},{501,13},{503,12},{609,11},{620,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2030
+    {{101,5},{106,14},{126,0},{406,0},{413,7},{414,6},{427,0},{501,13},{503,12},{601,11},{612,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2031
+    {{101,5},{106,14},{125,0},{321,0},{328,7},{329,6},{425,0},{501,13},{503,12},{516,11},{527,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2032
+    {{101,5},{106,14},{130,0},{410,0},{417,7},{418,6},{424,0},{501,13},{503,12},{605,11},{616,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2033
+    {{101,5},{106,14},{129,0},{402,0},{409,7},{410,6},{430,0},{501,13},{503,12},{528,11},{608,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2034
+    {{101,5},{106,14},{128,0},{318,0},{325,7},{326,6},{429,0},{501,13},{503,12},{513,11},{524,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2035
+    {{101,5},{106,14},{127,0},{406,0},{413,7},{414,6},{427,0},{501,13},{503,12},{601,11},{612,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2036
+    {{101,5},{106,14},{125,0},{329,0},{405,7},{406,6},{426,0},{501,13},{503,12},{524,11},{604,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2037
+    {{101,5},{106,14},{131,0},{418,0},{425,7},{426,6},{501,13},{503,12},{613,11},{624,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2038
+    {{101,5},{106,14},{130,0},{403,0},{410,7},{411,6},{424,0},{501,13},{503,12},{529,11},{609,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2039
+    {{101,5},{106,14},{129,0},{325,0},{401,7},{402,6},{429,0},{501,13},{503,12},{520,11},{531,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2040
+    {{101,5},{106,14},{127,0},{414,0},{421,7},{422,6},{428,0},{501,13},{503,12},{609,11},{620,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2041
+    {{101,5},{106,14},{126,0},{330,0},{406,7},{407,6},{427,0},{501,13},{503,12},{525,11},{605,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2042
+    {{101,5},{106,14},{125,0},{322,0},{329,7},{330,6},{426,0},{501,13},{503,12},{517,11},{528,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2043
+    {{101,5},{106,14},{131,0},{410,0},{417,7},{418,6},{424,0},{501,13},{503,12},{605,11},{616,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2044
+    {{101,5},{106,14},{129,0},{402,0},{409,7},{410,6},{430,0},{501,13},{503,12},{528,11},{608,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2045
+    {{101,5},{106,14},{128,0},{318,0},{325,7},{326,6},{429,0},{501,13},{503,12},{513,11},{524,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2046
+    {{101,5},{106,14},{127,0},{407,0},{414,7},{415,6},{428,0},{501,13},{503,12},{602,11},{613,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2047
+    {{101,5},{106,14},{126,0},{329,0},{405,7},{406,6},{426,0},{501,13},{503,12},{524,11},{604,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2048
+    {{101,5},{106,14},{131,0},{411,0},{418,7},{419,6},{425,0},{501,13},{503,12},{606,11},{617,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2049
+    {{101,5},{106,14},{130,0},{403,0},{410,7},{411,6},{424,0},{501,13},{503,12},{529,11},{609,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2050
+    {{101,5},{106,14},{129,0},{326,0},{402,7},{403,6},{430,0},{501,13},{503,12},{521,11},{601,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2051
+    {{101,5},{106,14},{128,0},{414,0},{421,7},{422,6},{428,0},{501,13},{503,12},{609,11},{620,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2052
+    {{101,5},{106,14},{126,0},{330,0},{406,7},{407,6},{427,0},{501,13},{503,12},{525,11},{605,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2053
+    {{101,5},{106,14},{125,0},{322,0},{329,7},{330,6},{426,0},{501,13},{503,12},{517,11},{528,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2054
+    {{101,5},{106,14},{131,0},{411,0},{418,7},{419,6},{425,0},{501,13},{503,12},{606,11},{617,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2055
+    {{101,5},{106,14},{130,0},{326,0},{402,7},{403,6},{430,0},{501,13},{503,12},{521,11},{601,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2056
+    {{101,5},{106,14},{128,0},{415,0},{422,7},{423,6},{429,0},{501,13},{503,12},{610,11},{621,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2057
+    {{101,5},{106,14},{127,0},{407,0},{414,7},{415,6},{428,0},{501,13},{503,12},{602,11},{613,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2058
+    {{101,5},{106,14},{126,0},{323,0},{330,7},{331,6},{427,0},{501,13},{503,12},{518,11},{529,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2059
+    {{101,5},{106,14},{125,0},{411,0},{418,7},{419,6},{425,0},{501,13},{503,12},{606,11},{617,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2060
+    {{101,5},{106,14},{130,0},{403,0},{410,7},{411,6},{424,0},{501,13},{503,12},{529,11},{609,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2061
+    {{101,5},{106,14},{129,0},{319,0},{326,7},{327,6},{430,0},{501,13},{503,12},{514,11},{525,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2062
+    {{101,5},{106,14},{128,0},{408,0},{415,7},{416,6},{429,0},{501,13},{503,12},{603,11},{614,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2063
+    {{101,5},{106,14},{127,0},{330,0},{406,7},{407,6},{427,0},{501,13},{503,12},{525,11},{605,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2064
+    {{101,5},{106,14},{125,0},{322,0},{329,7},{330,6},{426,0},{501,13},{503,12},{517,11},{528,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2065
+    {{101,5},{106,14},{131,0},{404,0},{411,7},{412,6},{425,0},{501,13},{503,12},{530,11},{610,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2066
+    {{101,5},{106,14},{130,0},{327,0},{403,7},{404,6},{424,0},{501,13},{503,12},{522,11},{602,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2067
+    {{101,5},{106,14},{129,0},{415,0},{422,7},{423,6},{429,0},{501,13},{503,12},{610,11},{621,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2068
+    {{101,5},{106,14},{127,0},{407,0},{414,7},{415,6},{428,0},{501,13},{503,12},{602,11},{613,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2069
+    {{101,5},{106,14},{126,0},{323,0},{330,7},{331,6},{427,0},{501,13},{503,12},{518,11},{529,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2070
+    {{101,5},{106,14},{125,0},{412,0},{419,7},{420,6},{426,0},{501,13},{503,12},{607,11},{618,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2071
+    {{101,5},{106,14},{131,0},{403,0},{410,7},{411,6},{424,0},{501,13},{503,12},{529,11},{609,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2072
+    {{101,5},{106,14},{129,0},{319,0},{326,7},{327,6},{430,0},{501,13},{503,12},{514,11},{525,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2073
+    {{101,5},{106,14},{128,0},{408,0},{415,7},{416,6},{429,0},{501,13},{503,12},{603,11},{614,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2074
+    {{101,5},{106,14},{127,0},{331,0},{407,7},{408,6},{428,0},{501,13},{503,12},{526,11},{606,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2075
+    {{101,5},{106,14},{126,0},{412,0},{419,7},{420,6},{426,0},{501,13},{503,12},{607,11},{618,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2076
+    {{101,5},{106,14},{131,0},{404,0},{411,7},{412,6},{425,0},{501,13},{503,12},{530,11},{610,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2077
+    {{101,5},{106,14},{130,0},{327,0},{403,7},{404,6},{424,0},{501,13},{503,12},{522,11},{602,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2078
+    {{101,5},{106,14},{129,0},{416,0},{423,7},{424,6},{430,0},{501,13},{503,12},{611,11},{622,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2079
+    {{101,5},{106,14},{128,0},{331,0},{407,7},{408,6},{428,0},{501,13},{503,12},{526,11},{606,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2080
+    {{101,5},{106,14},{126,0},{323,0},{330,7},{331,6},{427,0},{501,13},{503,12},{518,11},{529,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2081
+    {{101,5},{106,14},{125,0},{412,0},{419,7},{420,6},{426,0},{501,13},{503,12},{607,11},{618,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2082
+    {{101,5},{106,14},{131,0},{328,0},{404,7},{405,6},{425,0},{501,13},{503,12},{523,11},{603,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2083
+    {{101,5},{106,14},{130,0},{319,0},{326,7},{327,6},{430,0},{501,13},{503,12},{514,11},{525,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2084
+    {{101,5},{106,14},{128,0},{408,0},{415,7},{416,6},{429,0},{501,13},{503,12},{603,11},{614,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2085
+    {{101,5},{106,14},{127,0},{324,0},{331,7},{401,6},{428,0},{501,13},{503,12},{519,11},{530,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2086
+    {{101,5},{106,14},{126,0},{413,0},{420,7},{421,6},{427,0},{501,13},{503,12},{608,11},{619,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2087
+    {{101,5},{106,14},{125,0},{404,0},{411,7},{412,6},{425,0},{501,13},{503,12},{530,11},{610,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2088
+    {{101,5},{106,14},{130,0},{327,0},{403,7},{404,6},{424,0},{501,13},{503,12},{522,11},{602,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2089
+    {{101,5},{106,14},{129,0},{409,0},{416,7},{417,6},{430,0},{501,13},{503,12},{604,11},{615,1},{625,0},{815,9},{827,0},{1101,10},{1111,4},{1203,0},{1210,0},{1217,0},{1224,8},{1225,3},{1226,2}}, // 2090
+    {{101,5},{106,14},{128,0},{401,0},{408,7},{409,6},{429,0},{501,13},{503,12},{527,11},{607,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2091
+    {{101,5},{106,14},{127,0},{323,0},{330,7},{331,6},{427,0},{501,13},{503,12},{518,11},{529,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2092
+    {{101,5},{106,14},{125,0},{405,0},{412,7},{413,6},{426,0},{501,13},{503,12},{531,11},{611,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2093
+    {{101,5},{106,14},{131,0},{328,0},{404,7},{405,6},{425,0},{501,13},{503,12},{523,11},{603,1},{627,0},{815,9},{829,0},{1101,10},{1111,4},{1205,0},{1212,0},{1219,0},{1224,8},{1225,3},{1226,2}}, // 2094
+    {{101,5},{106,14},{130,0},{417,0},{424,7},{425,6},{501,13},{503,12},{612,11},{623,1},{626,0},{815,9},{828,0},{1101,10},{1111,4},{1204,0},{1211,0},{1218,0},{1224,8},{1225,3},{1226,2}}, // 2095
+    {{101,5},{106,14},{129,0},{408,0},{415,7},{416,6},{429,0},{501,13},{503,12},{603,11},{614,1},{624,0},{815,9},{826,0},{1101,10},{1111,4},{1209,0},{1216,0},{1223,0},{1224,8},{1225,3},{1226,2}}, // 2096
+    {{101,5},{106,14},{127,0},{324,0},{331,7},{401,6},{428,0},{501,13},{503,12},{519,11},{530,1},{630,0},{815,9},{825,0},{1101,10},{1111,4},{1208,0},{1215,0},{1222,0},{1224,8},{1225,3},{1226,2}}, // 2097
+    {{101,5},{106,14},{126,0},{413,0},{420,7},{421,6},{427,0},{501,13},{503,12},{608,11},{619,1},{629,0},{815,9},{831,0},{1101,10},{1111,4},{1207,0},{1214,0},{1221,0},{1224,8},{1225,3},{1226,2}}, // 2098
+    {{101,5},{106,14},{125,0},{405,0},{412,7},{413,6},{426,0},{501,13},{503,12},{531,11},{611,1},{628,0},{815,9},{830,0},{1101,10},{1111,4},{1206,0},{1213,0},{1220,0},{1224,8},{1225,3},{1226,2}}, // 2099
+};
+// END embedded PL dates
+struct PolishYear {
+    int y{};
+    std::wstring data;
+    void load(int value) {
+        y = value;
+        data.clear();
+        if (y < 2025 || y > 2099)
+            return;
+        data = L"PL1";
+        for (auto entry : datesPL[y - 2025]) {
+            if (!entry.mmdd)
+                break;
+            auto date = year{y} / (entry.mmdd / 100) / (entry.mmdd % 100);
+            data += L"\n" + noteKey(date) + L"|" + labelsPL[entry.label];
+        }
+    }
+    void apply(year_month_day d, DayInfo& info) const {
+        if (!prefs.pl || !prefs.daysOff || y < 2025 || y > 2099)
+            return;
+        bool sunday = weekday(sys_days(d)) == Sunday;
+        auto tag = L"\n" + noteKey(d) + L"|";
+        auto pos = data.find(tag);
+        if (pos != data.npos) {
+            pos += tag.size();
+            auto label = data.substr(pos, data.find(L'\n', pos) - pos);
+            if (label == L"+")
+                info.trading = prefs.trade && sunday;
+            else
+                info.name = label.substr(0, 100);
+        }
+        if (sunday) {
+            info.closed = prefs.trade && !data.empty() && !info.trading;
+            if (info.name.empty())
+                info.name = L"Niedziela";
+        }
+    }
+};
+void refreshDays() {
+    auto first = gridStart();
+    if (cachedGrid == first)
+        return;
+    PolishYear source;
+    for (int i = 0; i < 42; ++i) {
+        auto d = year_month_day(first + days(i));
+        auto& info = cells[i];
+        info = {};
+        if (!supported(d.year()))
+            continue;
+        info.unreadable = !readNote(d, info.note);
+        if (prefs.pl && prefs.daysOff) {
+            if (source.y != int(d.year()))
+                source.load(int(d.year()));
+            source.apply(d, info);
+        }
+    }
+    cachedGrid = first;
+}
+int selectedCell() {
+    return int((sys_days(selected) - gridStart()).count());
+}
+int previewCell() {
+    if (view != View::Days || anchor)
+        return -1;
+    refreshDays();
+    int i = hover >= 0 && hover < 42 ? hover : details ? selectedCell() : -1;
+    if (i < 0 || i >= 42)
+        return -1;
+    return cells[i].marked() || !cells[i].note.empty() ? i : -1;
+}
 void selectDay(sys_days next, bool extend = false) {
     year_month_day date{next};
     if (!supported(date.year()))
@@ -624,6 +985,235 @@ struct Fonts {
     }
 } fonts;
 
+COLORREF rose() {
+    return highContrast ? white : bright(background) ? RGB(162, 46, 63) : RGB(242, 151, 162);
+}
+COLORREF configured(COLORREF value, COLORREF fallback) {
+    return value == CLR_INVALID ? fallback : value;
+}
+COLORREF markerColor(const DayInfo& info) {
+    if (highContrast)
+        return white;
+    if (info.trading)
+        return configured(prefs.tradingColor, bright(background) ? RGB(0,94,70) : RGB(103,209,175));
+    if (info.closed)
+        return configured(prefs.closedColor, rose());
+    return configured(prefs.dayOffColor, rose());
+}
+COLORREF noteDot(bool light) {
+    return highContrast ? white : configured(prefs.noteColor, light ? RGB(0,104,197) : RGB(74,177,255));
+}
+void tint(HDC dc, RECT r, COLORREF color, BYTE alpha) {
+    auto src = CreateCompatibleDC(dc);
+    auto pixel = src ? CreateCompatibleBitmap(dc, 1, 1) : nullptr;
+    if (pixel) {
+        auto old = SelectObject(src, pixel);
+        SetPixelV(src, 0, 0, color);
+        AlphaBlend(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, src, 0, 0, 1, 1,
+                   BLENDFUNCTION{AC_SRC_OVER, 0, alpha, 0});
+        SelectObject(src, old);
+        DeleteObject(pixel);
+    }
+    if (src)
+        DeleteDC(src);
+}
+void dayTile(HDC dc, RECT cell, const DayInfo& info, bool chosen, bool current,
+             bool range, bool over, bool inMonth, unsigned number) {
+    bool contrast = highContrast && (chosen || current || range);
+    COLORREF ink = contrast ? activeText : (inMonth || chosen) ? white : muted;
+    if (contrast)
+        fill(dc, cell, active);
+    else if (!highContrast) {
+        if (chosen) {
+            auto alpha = static_cast<BYTE>(MulDiv(100 - prefs.transparency, 255, 100));
+            if (alpha)
+                tint(dc, cell, configured(prefs.selectionFill, RGB(68,70,74)), alpha);
+            // Contrast follows the actual blended tile, including the blurred background.
+            auto pixel = GetPixel(dc, (cell.left + cell.right) / 2, (cell.top + cell.bottom) / 2);
+            if (pixel != CLR_INVALID)
+                ink = bright(pixel) ? RGB(0,0,0) : RGB(255,255,255);
+        } else if (over || range)
+            tint(dc, cell, hot, over ? 185 : 132);
+        else if (info.marked())
+            tint(dc, cell, markerColor(info), 22);
+    }
+    if (chosen || current || (highContrast && over))
+        outline(dc, cell, highContrast ? ink : chosen ? configured(prefs.selectionBorder, RGB(182,185,190)) : blue);
+    auto center = (cell.left + cell.right) / 2;
+    if (info.marked()) {
+        auto line = highContrast ? ink : markerColor(info);
+        RECT strip{cell.left + px(3), cell.bottom - px(4), cell.right - px(3), cell.bottom - px(2)};
+        fill(dc, strip, line);
+        if (info.closed || info.trading) {
+            // Distinguish Sundays without depending on colour alone.
+            int x = info.trading ? strip.right - px(2) : strip.left;
+            fill(dc, {x, strip.top - px(4), x + px(2), strip.bottom}, line);
+        }
+    }
+    if (!info.note.empty()) {
+        auto oldBrush = SelectObject(dc, GetStockObject(DC_BRUSH));
+        auto oldPen = SelectObject(dc, GetStockObject(NULL_PEN));
+        SetDCBrushColor(dc, highContrast ? ink : noteDot(chosen ? !bright(ink) : bright(background)));
+        Ellipse(dc, center - px(3), cell.bottom - px(11), center + px(3), cell.bottom - px(5));
+        SelectObject(dc, oldPen);
+        SelectObject(dc, oldBrush);
+        OffsetRect(&cell, 0, -px(3));
+    }
+    SelectObject(dc, current || chosen ? fonts.bold : fonts.normal);
+    wchar_t numberText[8];
+    swprintf_s(numberText, L"%u", number);
+    text(dc, cell, numberText, ink);
+}
+PCWSTR storeLabel(const DayInfo& info) {
+    return info.closed ? L"Niedziela niehandlowa" : info.trading ? L"Niedziela handlowa" : L"";
+}
+COLORREF labelColor(COLORREF color) {
+    // Keep details legible even when the chosen marker matches the panel.
+    auto luma = [](COLORREF c) {
+        return (299 * GetRValue(c) + 587 * GetGValue(c) + 114 * GetBValue(c)) / 1000;
+    };
+    return highContrast || std::abs(luma(color) - luma(background)) < 90 ? white : color;
+}
+void dayPreview(HDC dc, int i) {
+    auto& info = cells[i];
+    auto date = year_month_day(gridStart() + days(i));
+    auto label = info.name;
+    if (label == L"Niedziela" && (info.closed || info.trading))
+        label = storeLabel(info);
+    if (label.empty())
+        label = prefs.pl ? L"Notatka" : L"Note";
+    auto line = info.note;
+    for (auto& ch : line)
+        if (ch < 32)
+            ch = L' ';
+    if (info.closed || info.trading) {
+        if (info.name != L"Niedziela")
+            line = std::wstring(storeLabel(info)) + (line.empty() ? L"" : L"  ·  " + line);
+    }
+    if (line.empty() && info.marked())
+        line = L"Dzień ustawowo wolny od pracy";
+    SelectObject(dc, fonts.small);
+    text(dc, box(22, 9, 198, 25), formatted(date, Dot).c_str(), muted, DT_LEFT);
+    text(dc, box(218, 9, 121, 25), prefs.pl ? L"Szczegóły  ›" : L"Details  ›", blue, DT_RIGHT);
+    SelectObject(dc, fonts.bold);
+    text(dc, box(22, 36, 319, 30), label.c_str(), labelColor(!info.marked() ? noteDot(bright(background)) :
+         info.name == L"Niedziela" ? markerColor(info) :
+         configured(prefs.dayOffColor, rose())), DT_LEFT);
+    SelectObject(dc, fonts.normal);
+    text(dc, box(22, 69, 319, 29), line.c_str(), white, DT_LEFT);
+}
+void drawEditor(HDC dc) {
+    DayInfo info;
+    PolishYear source;
+    if (prefs.pl && prefs.daysOff) {
+        source.load(int(editingDate.year()));
+        source.apply(editingDate, info);
+    }
+    SelectObject(dc, fonts.bold);
+    text(dc, box(22, 13, 318, 31), formatted(editingDate, WithWeekday).c_str(), white, DT_LEFT);
+    SelectObject(dc, fonts.small);
+    if (info.marked()) {
+        SetTextColor(dc, labelColor(configured(prefs.dayOffColor, rose())));
+        auto r = box(22, 48, 318, 45);
+        DrawTextW(dc, info.name.c_str(), -1, &r, DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS);
+        text(dc, box(22, 91, 318, 21), L"Dzień ustawowo wolny od pracy", white, DT_LEFT);
+        if (info.trading || info.closed)
+            text(dc, box(22, 113, 318, 22), storeLabel(info), labelColor(markerColor(info)), DT_LEFT);
+    }
+    text(dc, box(22, 142, 318, 26), prefs.pl ? L"Notatka" : L"Note", blue, DT_LEFT);
+    outline(dc, box(20, 173, 322, 211), blue);
+    text(dc, box(20, 390, 322, 27), saveFailed ?
+        (prefs.pl ? L"Błąd zapisu. Spróbuj ponownie." : L"Save failed. Try again.") :
+        confirmDelete ? (prefs.pl ? L"Kliknij ponownie, aby usunąć." : L"Click again to delete.") :
+        (prefs.pl ? L"Ctrl+S  Zapisz       Esc  Anuluj" : L"Ctrl+S  Save       Esc  Cancel"),
+        saveFailed || confirmDelete ? rose() : muted, DT_LEFT);
+    SelectObject(dc, fonts.normal);
+    if (hasNote)
+        text(dc, box(12, 432, 88, 38), prefs.pl ? L"Usuń" : L"Delete", rose());
+    text(dc, box(124, 432, 102, 38), prefs.pl ? L"Anuluj" : L"Cancel", white);
+    fill(dc, box(234, 432, 108, 38), active);
+    text(dc, box(234, 432, 108, 38), prefs.pl ? L"Zapisz" : L"Save", activeText);
+}
+enum { NoteSave = 48, NoteCancel, NoteDelete };
+constexpr UINT noteAction = WM_APP + 37;
+LRESULT CALLBACK editProc(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) {
+    if (msg == WM_KEYDOWN && (w == VK_ESCAPE || (w == 'S' && GetKeyState(VK_CONTROL) < 0))) {
+        PostMessageW(GetParent(h), noteAction, w == VK_ESCAPE ? NoteCancel : NoteSave,
+                     reinterpret_cast<LPARAM>(h));
+        return 0;
+    }
+    if (msg == WM_CHAR && (w == VK_ESCAPE || w == 19))
+        return 0;
+    if (msg == WM_NCDESTROY)
+        RemoveWindowSubclass(h, editProc, 1);
+    return DefSubclassProc(h, msg, w, l);
+}
+void layoutEditor() {
+    fonts.ensure();
+    SendMessageW(editor, WM_SETFONT, reinterpret_cast<WPARAM>(fonts.normal), TRUE);
+    MoveWindow(editor, px(26), px(179), px(310), px(199), TRUE);
+}
+void openNote(HWND h) {
+    if (editor || view != View::Days)
+        return;
+    std::wstring note;
+    if (!readNote(selected, note)) {
+        Wh_Log(L"Unable to read note");
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
+    auto edit = CreateWindowExW(0, L"EDIT", note.c_str(), WS_CHILD | WS_VSCROLL |
+                                ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN,
+                                0, 0, 0, 0, h, nullptr, instance, nullptr);
+    if (!edit || !SetWindowSubclass(edit, editProc, 1, 0)) {
+        if (edit)
+            DestroyWindow(edit);
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
+    editor = edit;
+    editingDate = selected;
+    hasNote = !note.empty();
+    saveFailed = confirmDelete = false;
+    hover = -1;
+    SendMessageW(editor, EM_SETLIMITTEXT, noteLimit, 0);
+    layoutEditor();
+    ShowWindow(editor, SW_SHOW);
+    SetFocus(editor);
+    SendMessageW(editor, EM_SETSEL, note.size(), note.size());
+    InvalidateRect(h, nullptr, FALSE);
+}
+void finishNote(HWND h, int action) {
+    if (!editor || (action != NoteSave && action != NoteCancel && action != NoteDelete))
+        return;
+    if (action != NoteCancel) {
+        wchar_t value[noteLimit + 1]{};
+        if (action == NoteSave)
+            GetWindowTextW(editor, value, ARRAYSIZE(value));
+        bool blank = !value[wcsspn(value, L" \t\r\n")];
+        if (blank && hasNote && (action != NoteDelete || !confirmDelete)) {
+            confirmDelete = true;
+            saveFailed = false;
+            InvalidateRect(h, nullptr, FALSE);
+            return;
+        }
+        if ((!blank || hasNote) && !writeNote(editingDate, blank ? L"" : value)) {
+            saveFailed = true;
+            MessageBeep(MB_ICONWARNING);
+            InvalidateRect(h, nullptr, FALSE);
+            return;
+        }
+    }
+    auto old = editor;
+    editor = nullptr;
+    DestroyWindow(old);
+    selectDay(editingDate);
+    details = true;
+    cachedGrid.reset();
+    hover = -1;
+    SetFocus(h);
+    InvalidateRect(h, nullptr, FALSE);
+}
 void analog(HDC dc, SYSTEMTIME now) {
     auto old = SelectObject(dc, GetStockObject(DC_PEN));
     auto brush = SelectObject(dc, GetStockObject(NULL_BRUSH));
@@ -657,6 +1247,10 @@ void analog(HDC dc, SYSTEMTIME now) {
 }
 void drawHeader(HDC dc, SYSTEMTIME now) {
     wchar_t buffer[96]{};
+    if (int i = previewCell(); i >= 0) {
+        dayPreview(dc, i);
+        return;
+    }
     auto color = hover == 42 ? white : blue;
     if (anchor) {
         auto diff = interval(*anchor, selected);
@@ -715,6 +1309,7 @@ void drawPicker(HDC dc) {
     }
 }
 void drawDays(HDC dc) {
+    refreshDays();
     wchar_t buffer[96]{};
     int left = gridX(), w = columnWidth();
     SelectObject(dc, fonts.small);
@@ -751,17 +1346,8 @@ void drawDays(HDC dc) {
         auto cell = box(left + 1 + i % 7 * w, 193 + i / 7 * 42, w - 2, 40);
         bool inMonth = date.month() == viewed.month();
         bool range = anchor && value >= std::min(*anchor, end) && value <= std::max(*anchor, end);
-        bool marked = date == today || (highContrast && range);
-        if (marked || range || i == hover)
-            fill(dc, cell, marked ? active : hot);
-        if (date == selected || (anchor && *anchor == value) || date == today || (highContrast && i == hover)) {
-            outline(dc, cell, marked ? activeText : blue);
-            InflateRect(&cell, -px(2), -px(2));
-            outline(dc, cell, marked ? activeText : background);
-        }
-        SelectObject(dc, date == today ? fonts.bold : fonts.normal);
-        swprintf_s(buffer, L"%u", unsigned(date.day()));
-        text(dc, cell, buffer, marked ? activeText : inMonth ? white : muted);
+        dayTile(dc, cell, cells[i], date == selected || (anchor && *anchor == value),
+                date == today, range, i == hover, inMonth, unsigned(date.day()));
     }
 }
 void draw(HDC dc) {
@@ -787,6 +1373,11 @@ void draw(HDC dc) {
     SetBkMode(dc, TRANSPARENT);
     fonts.ensure();
     auto previous = SelectObject(dc, fonts.normal);
+    if (editor) {
+        drawEditor(dc);
+        SelectObject(dc, previous);
+        return;
+    }
     drawHeader(dc, now);
     SelectObject(dc, fonts.normal);
     fill(dc, box(1, 111, 360, 1), separator);
@@ -831,6 +1422,20 @@ void draw(HDC dc) {
 }
 int hit(LPARAM p) {
     int x = MulDiv(GET_X_LPARAM(p), 96, dpi), y = MulDiv(GET_Y_LPARAM(p), 96, dpi);
+    if (editor) {
+        if (y >= 432 && y < 470) {
+            if (x >= 234 && x < 342) return NoteSave;
+            if (x >= 124 && x < 226) return NoteCancel;
+            if (hasNote && x >= 12 && x < 100) return NoteDelete;
+        }
+        return -1;
+    }
+    if (details && y < 110 && view == View::Days && !anchor) {
+        refreshDays();
+        int i = selectedCell();
+        if (i >= 0 && i < 42 && (cells[i].marked() || !cells[i].note.empty()))
+            return 47;
+    }
     if (view == View::Days) {
         if (y >= 192 && y < 444 && x >= gridX() && x < gridX() + columnWidth() * 7) {
             int id = (y - 192) / 42 * 7 + (x - gridX()) / columnWidth();
@@ -942,6 +1547,11 @@ void activate(HWND window, int action, bool extend = false) {
     InvalidateRect(window, nullptr, FALSE);
 }
 bool keyboard(HWND h, WPARAM key, bool extend, bool ctrl) {
+    if (key == VK_F2 && view == View::Days) {
+        openNote(h);
+        return true;
+    }
+    details = false;
     if (key == VK_ESCAPE)
         ShowWindow(h, SW_HIDE);
     else if (key == VK_HOME)
@@ -1072,7 +1682,12 @@ void toggle(POINT at, bool fromKey) {
         return;
     auto target = placement(work, bar, at, px(width), px(height));
     appearance();
-    resetDate();
+    details = dayPressed = skipRelease = false;
+    cachedGrid.reset();
+    if (editor)
+        layoutEditor();
+    else
+        resetDate();
     hover = -1;
     discardBackground();
     if (!highContrast && !prefs.solid && prefs.opacity < 100) {
@@ -1092,6 +1707,7 @@ void toggle(POINT at, bool fromKey) {
         return;
     }
     SetForegroundWindow(popup);
+    if (editor) SetFocus(editor);
     InvalidateRect(popup, nullptr, FALSE);
 }
 UINT nextTick(SYSTEMTIME now) {
@@ -1106,7 +1722,7 @@ void tick(HWND h) {
 }
 bool bound{};
 bool createPanel() {
-    popup = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, panelClass, title(), WS_POPUP,
+    popup = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, panelClass, title(), WS_POPUP | WS_CLIPCHILDREN,
                             0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
     if (!popup) {
         Wh_Log(L"Calendar creation failed (%lu)", GetLastError());
@@ -1129,6 +1745,8 @@ void destroyPanel() {
             UnregisterHotKey(popup, 1);
         bound = false;
         DestroyWindow(popup);
+        editor = nullptr;
+        cachedGrid.reset();
         popup = nullptr;
     }
     discardBackground();
@@ -1174,10 +1792,13 @@ LRESULT CALLBACK WindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) try {
             ShowWindow(h, SW_HIDE);
             return 0;
         case WM_KEYDOWN:
+            if (editor) { SetFocus(editor); return 0; }
             if (keyboard(h, wp, GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0))
                 return 0;
             break;
         case WM_MOUSEWHEEL:
+            if (editor) return 0;
+            details = false;
             page(GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1, (wp & MK_SHIFT) != 0);
             InvalidateRect(h, nullptr, FALSE);
             return 0;
@@ -1189,6 +1810,7 @@ LRESULT CALLBACK WindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) try {
             if (!GetMonitorInfoW(MonitorFromRect(&target, MONITOR_DEFAULTTONEAREST), &info))
                 return 0;
             dpi = std::max(1, fit(LOWORD(wp), info.rcWork));
+            if (editor) layoutEditor();
             auto work = info.rcWork;
             discardBackground();
             moving = true;
@@ -1200,10 +1822,55 @@ LRESULT CALLBACK WindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) try {
             InvalidateRect(h, nullptr, FALSE);
             return 0;
         }
-        case WM_LBUTTONUP:
-            activate(h, hit(lp), (wp & MK_SHIFT) != 0);
+        case noteAction:
+            if (editor && reinterpret_cast<HWND>(lp) == editor)
+                finishNote(h, int(wp));
             return 0;
+        case WM_CTLCOLOREDIT:
+            if (editor && reinterpret_cast<HWND>(lp) == editor) {
+                auto dc = reinterpret_cast<HDC>(wp);
+                SetTextColor(dc, white);
+                SetBkColor(dc, background);
+                SetDCBrushColor(dc, background);
+                return reinterpret_cast<LRESULT>(GetStockObject(DC_BRUSH));
+            }
+            break;
+        case WM_COMMAND:
+            if (editor && reinterpret_cast<HWND>(lp) == editor && HIWORD(wp) == EN_CHANGE) {
+                confirmDelete = saveFailed = false;
+                InvalidateRect(h, nullptr, FALSE);
+            }
+            break;
+        case WM_LBUTTONDOWN:
+            skipRelease = false;
+            return 0;
+        case WM_LBUTTONDBLCLK:
+            if (!editor && dayPressed && view == View::Days && !(wp & MK_SHIFT)) {
+                skipRelease = true;
+                openNote(h);
+            }
+            return 0;
+        case WM_LBUTTONUP: {
+            if (skipRelease) {
+                skipRelease = false;
+                return 0;
+            }
+            int action = hit(lp);
+            if (editor) {
+                finishNote(h, action);
+                return 0;
+            }
+            if (action == 47) {
+                openNote(h);
+                return 0;
+            }
+            dayPressed = view == View::Days && action >= 0 && action < 42 && !(wp & MK_SHIFT);
+            details = dayPressed;
+            activate(h, action, (wp & MK_SHIFT) != 0);
+            return 0;
+        }
         case WM_CONTEXTMENU:
+            if (editor) return 0;
             menu(h, lp);
             return 0;
         case WM_SETCURSOR:
@@ -1289,7 +1956,7 @@ struct ClockThread {
 };
 // Created, used and cleared only on the taskbar UI thread. No receiver
 // windows on arbitrary getter threads and no XAML destructors at CRT exit.
-[[clang::no_destroy]] ClockThread clockOwner;
+ClockThread clockOwner;
 std::atomic<HWND> targetBar{};
 void connectClock(Element const& e, ClockThread& owner) {
     auto& entries = owner.clocks;
@@ -1621,8 +2288,14 @@ void CALLBACK Prepare(PTP_CALLBACK_INSTANCE, void*, PTP_TIMER timer) {
 }  // namespace
 
 BOOL Wh_ModInit() {
+    try {
+        if (!prepareNoteStorage())
+            Wh_Log(L"Unable to initialize user note storage");
+    } catch (...) {
+        Wh_Log(L"Note storage unavailable");
+    }
     loadPreferences();
-    request = RegisterWindowMessageW(L"WilluxOne.ClassicClockCalendar.130");
+    request = RegisterWindowMessageW(L"WilluxOne.ClassicClockCalendar.150");
     if (!request || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                                         GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                                         panelClass, &instance)) {
@@ -1630,6 +2303,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     WNDCLASSW cls{};
+    cls.style = CS_DBLCLKS;
     cls.hInstance = instance;
     cls.lpfnWndProc = WindowProc;
     cls.lpszClassName = panelClass;
