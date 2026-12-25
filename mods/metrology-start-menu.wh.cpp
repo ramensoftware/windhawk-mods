@@ -2,7 +2,7 @@
 // @id              metrology-start-menu
 // @name            Metrology Start Menu
 // @description     Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles
-// @version         1.0.6
+// @version         1.0.7
 // @author          Madelena
 // @github          https://github.com/Madelena
 // @license         MIT
@@ -1837,7 +1837,7 @@ void RevokeHandlers() {
     }
     Log(L"[remove] revoked %zu handlers of %zu recorded", revoked,
         g_handlers.size());
-    g_handlers.clear();
+    g_handlers = {};
 }
 
 
@@ -1992,14 +1992,20 @@ void CancelHttp() {
 
 
 // IN-FLIGHT WAITER
-// Waits up to `ms` for g_inFlight to reach zero; returns whether it did.
-bool WaitInFlight(DWORD ms) {
-    ULONGLONG until = GetTickCount64() + ms;
-    while (g_inFlight > 0 && GetTickCount64() < until) Sleep(10);
-    if (g_inFlight > 0) return false;
+// Waits for g_inFlight to reach zero, however long that takes, logging what
+// is left every 5s.
+void WaitInFlight() {
+    ULONGLONG next = GetTickCount64() + 5000;
+    while (g_inFlight > 0) {
+        Sleep(10);
+        if (GetTickCount64() >= next) {
+            Log(L"[uninit] still waiting for %d calls in flight",
+                g_inFlight.load());
+            next += 5000;
+        }
+    }
     // The last count is given back inside a destructor still running here.
     Sleep(100);
-    return g_inFlight == 0;
 }
 
 
@@ -11907,13 +11913,13 @@ void OpenFolder(std::wstring const& folder) {
 // Forgets every glass app icon, made, asked or waiting, so that AppImage asks
 // again; with `uris`, every glass custom icon too.
 void ForgetGlass(bool uris) {
-    g_glassIcons.clear();
+    g_glassIcons = {};
     g_glassAsked.clear();
-    g_glassQueue.clear();
-    g_glassWaiting.clear();
+    g_glassQueue = {};
+    g_glassWaiting = {};
     g_glassGeneration++;
     if (uris) {
-        g_glassUris.clear();
+        g_glassUris = {};
         g_glassUrisAsked.clear();
         g_glassUrisUsed.clear();
         g_glassUriQueue.clear();
@@ -13848,8 +13854,8 @@ void WatchReveal(UIElement const& area, RevealRegion& rg) {
 // they are on, but keeps the pointer for RelightReveal.
 void ForgetReveal(RevealRegion& rg) {
     rg.relight.revoke();
-    rg.items.clear();
-    rg.frames.clear();
+    rg.items = {};
+    rg.frames = {};
     rg.level = nullptr;
     rg.hover = -1;
     rg.pressed = false;
@@ -16156,9 +16162,9 @@ void DetachTileCallbacks() {
     if (running) {
         Log(L"[live] stopped %d running flips", running);
     }
-    g_flips.clear();
-    g_imageRevokes.clear();
-    g_held.clear();
+    g_flips = {};
+    g_imageRevokes = {};
+    g_held = {};
     ForgetReveal(g_tileReveal);
 }
 
@@ -21159,15 +21165,15 @@ void ForgetDialogCard() {
     g_settingsScroll = nullptr;
     g_settingsPreview = nullptr;
     g_dialogPrimary = nullptr;
-    g_settingsStatuses.clear();
-    g_settingsFlush.clear();
-    g_settingsGroups.clear();
+    g_settingsStatuses = {};
+    g_settingsFlush = {};
+    g_settingsGroups = {};
     g_dropLayer = nullptr;
     g_dropAnchor = nullptr;
     g_dialogBox = nullptr;
     g_dialogList = nullptr;
     g_dialogError = nullptr;
-    g_dialogBrowse.clear();
+    g_dialogBrowse = {};
 }
 
 
@@ -25639,21 +25645,6 @@ bool ReadTileGridBlob(std::string& blob) {
 }
 
 
-// TILE GRID TILE COUNTER
-// Counts the app tiles in Windows 10 Start's tile grid (ParseTileGrid), 0
-// when this PC has none or it does not parse.
-size_t CountTileGridTiles() {
-    std::string blob;
-    std::wstring diag;
-    if (!ReadTileGridBlob(blob)) return 0;
-    auto layout = ParseTileGrid(blob, diag);
-    size_t n = 0;
-    if (layout) {
-        for (auto const& g : layout->groups) n += g.tiles.size();
-    }
-    return n;
-}
-
 
 // WINDOWS 10 START READER
 // Reads a Windows 10 Start layout, Start's own tile grid when `path` is ""
@@ -28082,21 +28073,21 @@ void ReleaseStates() {
         } catch (...) {
         }
     }
-    g_pinBoards.clear();
+    g_pinBoards = {};
     if (!g_stateEntries.empty()) {
         Log(L"[states] returning %zu setters and animations", g_stateEntries.size());
     }
     for (auto const& e : g_stateEntries) {
         ReturnStateEntry(e);
     }
-    g_stateEntries.clear();
+    g_stateEntries = {};
     for (auto const& w : g_stateGroups) {
         try {
             w.group.CurrentStateChanged(w.token);
         } catch (...) {
         }
     }
-    g_stateGroups.clear();
+    g_stateGroups = {};
     g_statesScanned = false;
 }
 
@@ -28115,7 +28106,7 @@ void RestoreOverrides() {
         o.ours = nullptr;
         WriteOverride(o);
     }
-    g_overrides.clear();
+    g_overrides = {};
 }
 
 
@@ -29536,7 +29527,7 @@ void RestoreHidden() {
         } catch (...) {
         }
     }
-    g_hidden.clear();
+    g_hidden = {};
 }
 
 
@@ -29862,7 +29853,7 @@ void DropInjection(bool keepDialog) {
     // The cursor is the CoreWindow's, which outlives the mod's UI.
     g_resize = {};
     SetGripCursor(-1);
-    g_grips.clear();
+    g_grips = {};
     g_gripHover = -1;
     if (g_flipTimer) {
         g_flipTimer.Stop();
@@ -29930,19 +29921,19 @@ void DropInjection(bool keepDialog) {
         ForgetReveal(*rg);
         rg->pointer.reset();
     }
-    g_chromes.clear();
+    g_chromes = {};
     // Both hold Storyboards, which must be released here on the UI thread.
-    g_newGroupZones.clear();
-    g_groupViews.clear();
+    g_newGroupZones = {};
+    g_groupViews = {};
     g_previewGroup = -1;
     g_insertGroup = -1;
     g_hoverArea = -1;
     g_frameRoot = nullptr;
-    g_letterHeaders.clear();
-    g_bigIcons.clear();
+    g_letterHeaders = {};
+    g_bigIcons = {};
     g_bigIconsAsked.clear();
     g_bigIconQueue.clear();
-    g_galleryBitmaps.clear();
+    g_galleryBitmaps = {};
     ForgetGlass(true);
     g_plateBrush = nullptr;
     for (auto& theme : g_shadows) theme[0] = theme[1] = nullptr;
@@ -29977,7 +29968,7 @@ void DropInjection(bool keepDialog) {
     // Kept after a failed injection: the worker sends an unchanged app's icon
     // only once, and other threads still read the dispatcher.
     if (g_unloading) {
-        g_icons.clear();
+        g_icons = {};
         SetStartDispatcher(nullptr);
         g_injectFailures = 0;
     }
@@ -30770,9 +30761,9 @@ void RunSearchThread() {
         for (auto const& [wnd, asked] : g_searchWindows) attached.push_back(wnd);
     }
     // A subclass left behind would call into this DLL once it is unmapped,
-    // so a detach that did not take is tried again for up to 2s.
+    // so a detach that did not take is tried again until it does.
     size_t left = 0;
-    for (int tries = 0; tries < 10; tries++) {
+    for (int tries = 0;; tries++) {
         for (HWND wnd : attached) {
             if (IsWindow(wnd) && IsSearchAttached(wnd)) {
                 g_searchWnd = wnd;
@@ -30786,10 +30777,10 @@ void RunSearchThread() {
             left = g_searchWindows.size();
         }
         if (!left) break;
+        if (tries % 25 == 24) {
+            Log(L"[search] %zu windows still subclassed at unload", left);
+        }
         Sleep(200);
-    }
-    if (left) {
-        Log(L"[search] %zu windows stay subclassed at unload", left);
     }
 }
 
@@ -31097,24 +31088,22 @@ BOOL Wh_ModInit() {
 
 
 // DISPATCHER REMOVER
-// Runs Remove through Start's dispatcher and waits up to 5s for it, for when
-// RunFromWindowThread could not reach the UI thread.
+// Queues Remove on Start's dispatcher, counted in g_inFlight so that
+// Wh_ModUninit's WaitInFlight waits for it, for when RunFromWindowThread
+// could not reach the UI thread.
 void RemoveThroughDispatcher() {
     wui::Core::CoreDispatcher d = g_dispatcher;
-    HANDLE done = d ? CreateEventW(nullptr, TRUE, FALSE, nullptr) : nullptr;
-    if (!done) {
+    if (!d) {
         return;
     }
+    // Not Post, which posts nothing once the mod is unloading.
+    auto done = std::make_shared<InFlight>();
     try {
-        d.RunAsync(wui::Core::CoreDispatcherPriority::High, [done] {
-            Remove();
-            SetEvent(done);
-        });
-        WaitForSingleObject(done, 5000);
+        d.RunAsync(wui::Core::CoreDispatcherPriority::High,
+                   [done] { Remove(); });
     } catch (...) {
+        Log(L"[uninit] the dispatcher refused Remove");
     }
-    // Left open while the call is still queued, as it would set the event.
-    if (g_removed) CloseHandle(done);
 }
 
 
@@ -31165,7 +31154,7 @@ void Wh_ModUninit() {
     {
         // Its tasks hold Start's dispatcher, released here, not at exit.
         std::lock_guard lock(g_jumpMutex);
-        g_jumpQueue.clear();
+        g_jumpQueue = {};
     }
     // Waits out a pin or unpin already in Explorer's hands.
     if (g_taskbarThread.joinable()) {
@@ -31189,10 +31178,14 @@ void Wh_ModUninit() {
     }
     ForgetStartRect(wnd);
     CancelOps();
-    bool drained = WaitInFlight(5000);
-    if ((g_uiThread && !g_removed) || !drained) {
-        Log(L"[uninit] unloading with the UI %s and %d calls in flight",
-            g_removed ? L"removed" : L"not removed", g_inFlight.load());
+    WaitInFlight();
+    {
+        // Freed here, as the global itself is never destroyed.
+        std::lock_guard lock(g_opsMutex);
+        g_ops = {};
+    }
+    if (g_uiThread && !g_removed) {
+        Log(L"[uninit] unloading with the UI not removed");
     }
     Log(L"[uninit] done");
     g_unloaded = true;
