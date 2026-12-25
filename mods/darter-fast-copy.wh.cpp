@@ -2,7 +2,7 @@
 // @id              darter-fast-copy
 // @name            Darter Fast Copy
 // @description     Faster Explorer copies: many files at once and a pipelined engine for big files, ported from the Darter copy tool
-// @version         1.0.0
+// @version         1.0.1
 // @author          Cukkoo
 // @github          https://github.com/Cukkoo12
 // @include         explorer.exe
@@ -28,7 +28,8 @@ Explorer copies one file at a time. This mod copies like Darter does:
   fill large aligned blocks ahead of one writer, the target is written past the
   Windows cache and its space is reserved up front. The block size and the
   number of readers follow the disks (SSD or hard disk, one disk or two).
-- The normal Windows copy window is used, with progress, Pause and Cancel.
+- Explorer's normal copy window is used, with the speed graph, Pause and Cancel.
+  On Windows 10 it is the simpler progress window, without the graph.
   Pause takes effect within a block (8 to 64 MB) on big files, and when the
   current file is done on smaller ones.
 
@@ -127,6 +128,7 @@ Darter, the command-line and right-click tool:
 #include <iterator>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace darter {
@@ -419,6 +421,10 @@ struct Shared {
 
     std::atomic<uint64_t> filesTotal{0}, bytesTotal{0};
     std::atomic<uint64_t> filesDone{0}, bytesDone{0};
+    // The scan waits for the workers, so its totals are complete only shortly
+    // before the end. These are counted ahead, for the copy window.
+    std::atomic<uint64_t> filesCounted{0}, bytesCounted{0};
+    std::atomic<bool> counted{false}, stopCount{false};
     std::atomic<uint64_t> largeDarter{0}, largeSystem{0}, retried{0};
 
     Queue<Job> jobs;
@@ -1044,6 +1050,41 @@ DWORD WINAPI ScanThread(void* param) {
     return 0;
 }
 
+// Counts what will be copied, by the same rules as ScanFolder. Listing a folder
+// is quick next to copying its files, and the scan then finds it in the cache.
+DWORD WINAPI CountThread(void* param) {
+    auto* a = static_cast<ScanArg*>(param);
+    Shared* sh = a->sh;
+    auto add = [&](DWORD high, DWORD low) {
+        sh->filesCounted++;
+        sh->bytesCounted += ((uint64_t)high << 32) | low;
+    };
+    std::vector<std::wstring> stack;
+    for (const TopItem& it : *a->items) {
+        if (it.IsDir()) stack.push_back(it.src);
+        else add(it.data.nFileSizeHigh, it.data.nFileSizeLow);
+    }
+    while (!stack.empty() && !sh->stopCount && !sh->stop) {
+        std::wstring dir = std::move(stack.back());
+        stack.pop_back();
+        WIN32_FIND_DATAW fd;
+        HANDLE f = FindFirstFileExW(Join(Verbatim(dir), L"*").c_str(), FindExInfoBasic, &fd,
+                                    FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+        if (f == INVALID_HANDLE_VALUE) continue;
+        do {
+            const wchar_t* n = fd.cFileName;
+            if (n[0] == L'.' && (!n[1] || (n[1] == L'.' && !n[2]))) continue;
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+                add(fd.nFileSizeHigh, fd.nFileSizeLow);
+            else if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+                stack.push_back(Join(dir, n));
+        } while (!sh->stopCount && FindNextFileW(f, &fd));
+        FindClose(f);
+    }
+    if (stack.empty() && !sh->stopCount) sh->counted = true;
+    return 0;
+}
+
 // Folder times and attributes, as the last step (writing files changes them).
 void ApplyDirTimes(Shared* sh) {
     for (auto it = sh->dirs.rbegin(); it != sh->dirs.rend(); ++it) {
@@ -1171,6 +1212,9 @@ Result Run(const std::vector<TopItem>& items, const Settings& s, Ui* ui,
         if (t) threads.push_back(t);
     }
     ScanArg arg{sh.get(), &items};
+    HANDLE counter = ui && !threads.empty()
+                         ? CreateThread(nullptr, 0, CountThread, &arg, 0, nullptr)
+                         : nullptr;
     HANDLE scanner = threads.empty()
                          ? nullptr
                          : CreateThread(nullptr, 0, ScanThread, &arg, 0, nullptr);
@@ -1186,6 +1230,11 @@ Result Run(const std::vector<TopItem>& items, const Settings& s, Ui* ui,
     for (HANDLE t : threads) {
         WaitAlive(t, sh.get(), ui);
         CloseHandle(t);
+    }
+    if (counter) {
+        sh->stopCount = true;
+        WaitForSingleObject(counter, INFINITE);
+        CloseHandle(counter);
     }
     if (ui) ui->Update(*sh);
     CloseHandle(sh->largeGate);
@@ -1740,9 +1789,68 @@ const wchar_t* Check(std::vector<TopItem>& items, const Settings& s) {
 
 // --- The Windows copy window -------------------------------------------------
 
-class ShellUi : public Ui {
+// Works out what a copy window shows; the two windows below only display it.
+class CopyWindow : public Ui {
    public:
-    ShellUi(HWND owner, const std::vector<TopItem>& items) {
+    void Update(Shared& sh) override {
+        DWORD now = GetTickCount();
+        // Name the file being copied, as Explorer's own engine does: the
+        // window's text and its time estimate move on with these calls.
+        if (now - lastItem_ >= 500) {
+            lastItem_ = now;
+            // Every 0.5 s with a new file, at least once a second with the
+            // same one (big files keep one name for a long time).
+            std::wstring cur = sh.Current(now);
+            if (!cur.empty() && (cur != shown_ || now - lastSame_ >= 1000)) {
+                shown_ = cur;
+                lastSame_ = now;
+                ShowItem(cur);
+            }
+        }
+        // Progress a few times a second, like Explorer; always the last one.
+        bool done = sh.scanDone && sh.filesDone >= sh.filesTotal;
+        if (now - lastProgress_ < 200 && !done) return;
+        uint64_t step = lastProgress_ && !sh.paused ? now - lastProgress_ : 0;
+        lastProgress_ = now;
+        // Points are kilobytes plus 64 per file: every file moves the bar a
+        // little, and the numbers stay small (a time estimate inside the
+        // window may not cope with 64-bit byte counts).
+        Numbers n;
+        const bool counted = sh.counted || sh.scanDone;
+        n.files = sh.filesDone, n.filesAll = sh.filesTotal;
+        n.bytes = sh.bytesDone, n.bytesAll = sh.bytesTotal;
+        if (!sh.scanDone) {
+            n.filesAll = std::max(n.filesAll, sh.filesCounted.load());
+            n.bytesAll = std::max(n.bytesAll, sh.bytesCounted.load());
+        }
+        n.bytes = std::min(n.bytes, n.bytesAll);
+        n.files = std::min(n.files, n.filesAll);
+        n.pointsAll = (n.bytesAll >> 10) + n.filesAll * 64;
+        n.points = steady_.Step((n.bytes >> 10) + n.files * 64, n.pointsAll, step, !counted);
+        // The bar never goes back: without the real total it stays at the start.
+        if (!counted) n.points = 0;
+        if (done) n.points = n.pointsAll;
+        ShowProgress(n);
+    }
+
+   protected:
+    struct Numbers {
+        uint64_t points = 0, pointsAll = 0, files = 0, filesAll = 0, bytes = 0, bytesAll = 0;
+    };
+    virtual void ShowItem(const std::wstring& path) = 0;
+    virtual void ShowProgress(const Numbers& n) = 0;
+
+   private:
+    std::wstring shown_;
+    DWORD lastItem_ = 0, lastSame_ = 0, lastProgress_ = 0;
+    SteadyProgress steady_;
+};
+
+// The plain progress dialog that Windows has a documented interface for. Used
+// where the modern copy window is not available.
+class ClassicWindow : public CopyWindow {
+   public:
+    ClassicWindow(HWND owner, const std::vector<TopItem>& items) {
         if (FAILED(CoCreateInstance(CLSID_ProgressDialog, nullptr, CLSCTX_INPROC_SERVER,
                                     IID_PPV_ARGS(&d_))))
             return;
@@ -1764,51 +1872,13 @@ class ShellUi : public Ui {
         if (from_ && to_) d_->UpdateLocations(from_, to_, nullptr);
         d_->ResetTimer();
     }
-    ~ShellUi() override {
+    ~ClassicWindow() override {
         if (d_) {
             d_->StopProgressDialog();
             d_->Release();
         }
         if (from_) from_->Release();
         if (to_) to_->Release();
-        if (item_) item_->Release();
-    }
-    void Update(Shared& sh) override {
-        if (!d_) return;
-        DWORD now = GetTickCount();
-        // Name the file being copied, as Explorer's own engine does: the
-        // window's text and its time estimate move on with these calls.
-        if (from_ && to_ && now - lastItem_ >= 500) {
-            lastItem_ = now;
-            // Every 0.5 s with a new file, at least once a second with the
-            // same one (big files keep one name for a long time).
-            std::wstring cur = sh.Current(now);
-            if (!cur.empty() && (cur != shown_ || now - lastSame_ >= 1000)) {
-                if (cur != shown_ || !item_) {
-                    shown_ = cur;
-                    if (item_) item_->Release();
-                    item_ = nullptr;
-                    SHCreateItemFromParsingName(cur.c_str(), nullptr, IID_PPV_ARGS(&item_));
-                }
-                lastSame_ = now;
-                d_->UpdateLocations(from_, to_, item_);
-            }
-        }
-        // Progress a few times a second, like Explorer; always the last one.
-        bool done = sh.scanDone && sh.filesDone >= sh.filesTotal;
-        if (now - lastProgress_ < 200 && !done) return;
-        uint64_t step = lastProgress_ && !sh.paused ? now - lastProgress_ : 0;
-        lastProgress_ = now;
-        // Points are kilobytes plus 64 per file: every file moves the bar a
-        // little, and the numbers stay small (a time estimate inside the
-        // window may not cope with 64-bit byte counts).
-        uint64_t fd = sh.filesDone, ft = sh.filesTotal;
-        uint64_t bd = sh.bytesDone, bt = sh.bytesTotal;
-        if (bd > bt) bd = bt;
-        if (fd > ft) fd = ft;
-        uint64_t points = (bt >> 10) + ft * 64;
-        uint64_t at = steady_.Step((bd >> 10) + fd * 64, points, step, !sh.scanDone);
-        d_->UpdateProgress(done ? points : at, points, bd, bt, fd, ft);
     }
     bool Cancelled() override { return Status() == PDOPS_CANCELLED; }
     bool Paused() override {
@@ -1822,6 +1892,17 @@ class ShellUi : public Ui {
     }
 
    private:
+    void ShowItem(const std::wstring& path) override {
+        if (!d_ || !from_ || !to_) return;
+        IShellItem* item = nullptr;
+        SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item));
+        d_->UpdateLocations(from_, to_, item);
+        if (item) item->Release();
+    }
+    void ShowProgress(const Numbers& n) override {
+        if (d_)
+            d_->UpdateProgress(n.points, n.pointsAll, n.bytes, n.bytesAll, n.files, n.filesAll);
+    }
     PDOPSTATUS Status() {
         PDOPSTATUS st = PDOPS_RUNNING;
         if (d_) d_->GetOperationStatus(&st);
@@ -1830,12 +1911,377 @@ class ShellUi : public Ui {
     IOperationsProgressDialog* d_ = nullptr;
     IShellItem* from_ = nullptr;
     IShellItem* to_ = nullptr;
-    std::wstring shown_;
-    IShellItem* item_ = nullptr;
-    DWORD lastItem_ = 0, lastSame_ = 0, lastProgress_ = 0;
-    SteadyProgress steady_;
     bool paused_ = false;
 };
+
+// Explorer's own copy window (since Windows 8), with the speed graph. Windows'
+// copy engine does not draw it either: it registers a "tile" with a service in
+// shell32 and writes its numbers into a data object that the tile reads. This
+// does the same. The interfaces are not documented, so each one is asked for by
+// its exact ID, and the classic window is used if any of them is missing.
+
+constexpr CLSID kStatusService = {
+    0x515980C3, 0x57FE, 0x4C1E, {0xA5, 0x61, 0x73, 0x0D, 0xD2, 0x56, 0xAB, 0x98}};
+constexpr IID kIOperationStatusService = {
+    0x6D5174EC, 0xF425, 0x4CD9, {0x86, 0x43, 0xCF, 0x36, 0x04, 0x29, 0x87, 0xF1}};
+constexpr IID kIOperationStatusTile = {
+    0x4AE7498C, 0xE1C0, 0x475F, {0x85, 0x73, 0x41, 0xC2, 0x61, 0x27, 0xC5, 0xD8}};
+constexpr IID kIOperationStatusSink = {
+    0x3187A9FF, 0x04FB, 0x490A, {0x89, 0x3C, 0xF1, 0xCD, 0x10, 0x60, 0x42, 0x5A}};
+constexpr IID kIOperationDataReader = {
+    0xF2A2FD13, 0x5792, 0x4143, {0x9F, 0x56, 0x38, 0xF5, 0x1E, 0x29, 0x06, 0xFF}};
+constexpr IID kIOperationDataWriter = {
+    0xA0291063, 0x614A, 0x413E, {0xBA, 0xC9, 0xD9, 0xE6, 0x2D, 0xEB, 0x4B, 0x92}};
+
+struct IOperationDataWriter : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE WriteLocations(IShellItem* from, IShellItem* to) = 0;
+    virtual HRESULT STDMETHODCALLTYPE WriteCurrentItem(IShellItem* item) = 0;
+    virtual HRESULT STDMETHODCALLTYPE WriteProgressValues(ULONGLONG points, ULONGLONG pointsAll,
+                                                          ULONGLONG items, ULONGLONG itemsAll,
+                                                          ULONGLONG bytes, ULONGLONG bytesAll) = 0;
+};
+struct IOperationStatusTile : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE Advise(IUnknown* sink, DWORD* cookie) = 0;
+    virtual HRESULT STDMETHODCALLTYPE Unadvise(DWORD cookie) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetOperationType(int type) = 0;
+    virtual HRESULT STDMETHODCALLTYPE SetMode(int mode) = 0;
+    virtual HRESULT STDMETHODCALLTYPE DisplayInterrupt(IUnknown* interrupt) = 0;
+    virtual HRESULT STDMETHODCALLTYPE RemoveOperationTile() = 0;
+    virtual HRESULT STDMETHODCALLTYPE Slot9() = 0;  // not used here
+    virtual HRESULT STDMETHODCALLTYPE OnPausedCallback() = 0;
+    virtual HRESULT STDMETHODCALLTYPE OnResumedCallback() = 0;
+};
+struct IOperationStatusService : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE RegisterOperationTile(HWND owner, DWORD flags,
+                                                            DWORD extendedFlags, ULONGLONG,
+                                                            IUnknown* reader, REFIID riid,
+                                                            void** tile) = 0;
+};
+constexpr int kOperationCopy = 1;
+constexpr int kModePrepare = 1, kModeRun = 2;
+
+// The window's buttons.
+class StatusSink : public IUnknown {
+   public:
+    std::atomic<bool> cancelled{false}, paused{false};
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
+        if (riid == IID_IUnknown || riid == kIOperationStatusSink) {
+            *out = this;
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs_; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG n = --refs_;
+        if (!n) delete this;
+        return n;
+    }
+    // In the order of the interface.
+    virtual HRESULT STDMETHODCALLTYPE OnCancel() {
+        cancelled = true;
+        return S_OK;
+    }
+    virtual HRESULT STDMETHODCALLTYPE OnPause() {
+        paused = true;
+        return S_OK;
+    }
+    virtual HRESULT STDMETHODCALLTYPE OnResume() {
+        paused = false;
+        return S_OK;
+    }
+    // Not seen in use; here so that a call would not run off the table.
+    virtual HRESULT STDMETHODCALLTYPE Spare6() { return E_NOTIMPL; }
+    virtual HRESULT STDMETHODCALLTYPE Spare7() { return E_NOTIMPL; }
+    virtual HRESULT STDMETHODCALLTYPE Spare8() { return E_NOTIMPL; }
+    virtual HRESULT STDMETHODCALLTYPE Spare9() { return E_NOTIMPL; }
+
+   private:
+    virtual ~StatusSink() = default;
+    std::atomic<ULONG> refs_{1};
+};
+
+using CreateDataProvider_t = HRESULT(STDMETHODCALLTYPE*)(REFIID, void**);
+
+// The threads of the copy windows, which close a little after their copies.
+// Wh_ModUninit waits for them: they run this module's code.
+SRWLOCK g_windowThreadsLock = SRWLOCK_INIT;
+std::vector<HANDLE> g_windowThreads;
+
+void WaitForWindowThreads() {
+    std::vector<HANDLE> threads;
+    {
+        SrwGuard g(&g_windowThreadsLock);
+        threads.swap(g_windowThreads);
+    }
+    for (HANDLE t : threads) {
+        WaitForSingleObject(t, INFINITE);
+        CloseHandle(t);
+    }
+}
+
+bool IsWindows11() {
+    static const bool is = [] {
+        auto get = (LONG(WINAPI*)(OSVERSIONINFOW*))GetProcAddress(
+            GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
+        OSVERSIONINFOW v = {};
+        v.dwOSVersionInfoSize = sizeof(v);
+        return get && get(&v) == 0 &&
+               (v.dwMajorVersion > 10 || (v.dwMajorVersion == 10 && v.dwBuildNumber >= 22000));
+    }();
+    return is;
+}
+
+class ModernWindow : public CopyWindow {
+   public:
+    // Only on Windows 11: the interfaces are undocumented and were not tried
+    // on Windows 10. Also false where this Windows has no such window, or where
+    // another mod asks for the old one (that is the function such mods hook).
+    static bool Available() {
+        if (!IsWindows11()) return false;
+        HMODULE shell = GetModuleHandleW(L"shell32.dll");
+        if (!shell || !GetProcAddress(shell, "SHELL32_CreateDefaultOperationDataProvider"))
+            return false;
+        auto wanted = (BOOL(STDMETHODCALLTYPE*)())GetProcAddress(
+            shell, "SHELL32_CanDisplayWin8CopyDialog");
+        return wanted && wanted();
+    }
+
+    ModernWindow(HWND owner, const std::vector<TopItem>& items)
+        : owner_(owner), items_(items), link_(std::make_shared<Link>()) {
+        link_->owner = owner;
+        link_->from = ParentOf(items.front().src);
+        link_->to = items.front().destFolder;
+        link_->quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        // Only ever set: the thread may have set it by now.
+        if (!link_->quit || !StartWindow(link_)) link_->failed = true;
+    }
+    // The window fades out by itself; the copy does not wait for that.
+    ~ModernWindow() override {
+        if (link_->quit) SetEvent(link_->quit);
+    }
+    void Update(Shared& sh) override {
+        if (link_->failed) {
+            if (!classic_) classic_ = std::make_unique<ClassicWindow>(owner_, items_);
+            classic_->Update(sh);
+            return;
+        }
+        CopyWindow::Update(sh);
+    }
+    bool Cancelled() override {
+        return classic_ ? classic_->Cancelled() : link_->sink->cancelled.load();
+    }
+    bool Paused() override { return classic_ ? classic_->Paused() : link_->sink->paused.load(); }
+
+   private:
+    // What the copying thread and the window's thread share.
+    struct Link {
+        HWND owner = nullptr;
+        std::wstring from, to;
+        HANDLE quit = nullptr;
+        StatusSink* const sink = new StatusSink;
+        std::atomic<bool> failed{false};
+
+        SRWLOCK lock = SRWLOCK_INIT;  // for the next three
+        std::wstring item;
+        Numbers numbers;
+        bool fresh = false;
+
+        ~Link() {
+            if (quit) CloseHandle(quit);
+            sink->Release();
+        }
+    };
+
+    void ShowItem(const std::wstring& path) override {
+        SrwGuard g(&link_->lock);
+        link_->item = path;
+    }
+    void ShowProgress(const Numbers& n) override {
+        SrwGuard g(&link_->lock);
+        link_->numbers = n;
+        link_->fresh = true;
+    }
+
+    // The window has its own thread, like Explorer's: it stays responsive
+    // whatever the copying thread is busy with.
+    static bool StartWindow(const std::shared_ptr<Link>& link) {
+        auto arg = std::make_unique<std::shared_ptr<Link>>(link);
+        HANDLE t = CreateThread(nullptr, 0, Thread, arg.get(), CREATE_SUSPENDED, nullptr);
+        if (!t) return false;
+        arg.release();  // the thread's now
+        // Ahead of the workers, or it opens late and stutters on a busy machine.
+        SetThreadPriority(t, THREAD_PRIORITY_ABOVE_NORMAL);
+        ResumeThread(t);
+        SrwGuard g(&g_windowThreadsLock);
+        std::erase_if(g_windowThreads, [](HANDLE h) {
+            if (WaitForSingleObject(h, 0) != WAIT_OBJECT_0) return false;
+            CloseHandle(h);  // ended
+            return true;
+        });
+        g_windowThreads.push_back(t);
+        return true;
+    }
+    static DWORD WINAPI Thread(void* p) {
+        std::unique_ptr<std::shared_ptr<Link>> link(static_cast<std::shared_ptr<Link>*>(p));
+        if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+            Tile(**link).Main();
+            CoUninitialize();
+        } else {
+            (*link)->failed = true;
+        }
+        return 0;
+    }
+
+    // The window's side. Only used on its thread.
+    class Tile {
+       public:
+        explicit Tile(Link& link) : link_(link) {}
+        ~Tile() {
+            Drop(tile_);
+            Drop(service_);
+            Drop(writer_);
+            Drop(reader_);
+        }
+        void Main() {
+            // No window for a copy that is over in a moment.
+            if (WaitForSingleObject(link_.quit, 150) == WAIT_OBJECT_0) return;
+            HRESULT hr = Open();
+            if (FAILED(hr)) {
+                Wh_Log(L"No modern copy window (0x%08X), using the classic one", (unsigned)hr);
+                link_.failed = true;
+            }
+            bool paused = false;
+            while (SUCCEEDED(hr) && MsgWaitForMultipleObjects(1, &link_.quit, FALSE, 100,
+                                                              QS_ALLINPUT) != WAIT_OBJECT_0) {
+                PumpMessages();
+                if (link_.sink->paused != paused) {
+                    paused = !paused;
+                    if (paused) tile_->OnPausedCallback();
+                    else tile_->OnResumedCallback();
+                }
+                Show();
+            }
+            if (!tile_) return;
+            if (SUCCEEDED(hr)) Show();
+            tile_->RemoveOperationTile();
+            if (cookie_) tile_->Unadvise(cookie_);
+            // First it fades out. Then the service, once released, destroys it;
+            // it needs its messages for that, or it leaks its fonts and images.
+            PumpWhile([](HWND w) { return IsWindowVisible(w) != FALSE; }, 1500);
+            Drop(tile_);
+            Drop(service_);
+            HWND left = PumpWhile([](HWND) { return true; }, 1500);
+            if (left) Wh_Log(L"The copy window did not close");
+        }
+
+       private:
+        HRESULT Open() {
+            auto create = (CreateDataProvider_t)GetProcAddress(
+                GetModuleHandleW(L"shell32.dll"), "SHELL32_CreateDefaultOperationDataProvider");
+            if (!create) return E_NOTIMPL;
+            HRESULT hr = create(kIOperationDataReader, (void**)&reader_);
+            if (SUCCEEDED(hr))
+                hr = reader_->QueryInterface(kIOperationDataWriter, (void**)&writer_);
+            if (SUCCEEDED(hr))
+                hr = CoCreateInstance(kStatusService, nullptr, CLSCTX_INPROC_SERVER,
+                                      kIOperationStatusService, (void**)&service_);
+            if (SUCCEEDED(hr))
+                // The second argument is the operation's FOF_ flags, which
+                // Windows' own copy passes on from SetOperationFlags.
+                hr = service_->RegisterOperationTile(link_.owner, FOF_NOCONFIRMMKDIR, 0, 0,
+                                                     reader_, kIOperationStatusTile,
+                                                     (void**)&tile_);
+            if (SUCCEEDED(hr)) hr = tile_->Advise(link_.sink, &cookie_);
+            if (FAILED(hr)) return hr;
+            IShellItem* from = nullptr;
+            IShellItem* to = nullptr;
+            SHCreateItemFromParsingName(link_.from.c_str(), nullptr, IID_PPV_ARGS(&from));
+            SHCreateItemFromParsingName(link_.to.c_str(), nullptr, IID_PPV_ARGS(&to));
+            if (from && to) writer_->WriteLocations(from, to);
+            if (from) from->Release();
+            if (to) to->Release();
+            tile_->SetMode(kModePrepare);
+            tile_->SetOperationType(kOperationCopy);
+            Show();
+            // Run mode at once, though files may still be counted: copying has
+            // begun already.
+            tile_->SetMode(kModeRun);
+            return S_OK;
+        }
+        // Passes on what the copying thread left for the window.
+        void Show() {
+            std::wstring item;
+            Numbers n;
+            bool fresh;
+            {
+                SrwGuard g(&link_.lock);
+                item.swap(link_.item);
+                n = link_.numbers;
+                fresh = std::exchange(link_.fresh, false);
+            }
+            IShellItem* it = nullptr;
+            if (!item.empty() &&
+                SUCCEEDED(SHCreateItemFromParsingName(item.c_str(), nullptr, IID_PPV_ARGS(&it)))) {
+                writer_->WriteCurrentItem(it);
+                it->Release();
+            }
+            if (fresh)
+                writer_->WriteProgressValues(n.points, n.pointsAll, n.files, n.filesAll, n.bytes,
+                                             n.bytesAll);
+        }
+        template <class T>
+        static void Drop(T*& p) {
+            if (p) p->Release();
+            p = nullptr;
+        }
+        static HWND Window() {
+            HWND found = nullptr;
+            EnumThreadWindows(
+                GetCurrentThreadId(),
+                [](HWND w, LPARAM out) -> BOOL {
+                    wchar_t name[64] = L"";
+                    GetClassNameW(w, name, ARRAYSIZE(name));
+                    if (wcscmp(name, L"OperationStatusWindow")) return TRUE;
+                    *reinterpret_cast<HWND*>(out) = w;
+                    return FALSE;
+                },
+                reinterpret_cast<LPARAM>(&found));
+            return found;
+        }
+        // Handles messages while there is such a window; returns what is left.
+        static HWND PumpWhile(bool (*is)(HWND), DWORD ms) {
+            const ULONGLONG limit = GetTickCount64() + ms;
+            for (;;) {
+                PumpMessages();
+                HWND w = Window();
+                if (!w || !is(w)) return nullptr;
+                if (GetTickCount64() >= limit) return w;
+                MsgWaitForMultipleObjects(0, nullptr, FALSE, 15, QS_ALLINPUT);
+            }
+        }
+
+        Link& link_;
+        IUnknown* reader_ = nullptr;
+        IOperationDataWriter* writer_ = nullptr;
+        IOperationStatusService* service_ = nullptr;
+        IOperationStatusTile* tile_ = nullptr;
+        DWORD cookie_ = 0;
+    };
+
+    const HWND owner_;
+    const std::vector<TopItem> items_;
+    const std::shared_ptr<Link> link_;
+    std::unique_ptr<ClassicWindow> classic_;
+};
+
+std::unique_ptr<Ui> OpenCopyWindow(HWND owner, const std::vector<TopItem>& items) {
+    if (ModernWindow::Available()) return std::make_unique<ModernWindow>(owner, items);
+    return std::make_unique<ClassicWindow>(owner, items);
+}
 
 // Hands items to Windows' own copy, with its usual messages and prompts.
 // Returns the items that could not even be handed over.
@@ -2081,9 +2527,9 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
     const bool record = s.undo && run.size() <= kUndoMaxItems;
     Result r;
     std::unique_ptr<Shared> sh;
-    std::unique_ptr<ShellUi> ui;
+    std::unique_ptr<Ui> ui;
     if (!run.empty()) {
-        if (!(state.flags & FOF_SILENT)) ui = std::make_unique<ShellUi>(state.owner, run);
+        if (!(state.flags & FOF_SILENT)) ui = OpenCopyWindow(state.owner, run);
         r = Run(run, s, ui.get(), &sh);
     }
     // With an undo entry to record, the copy window stays until that is done, so
@@ -2258,6 +2704,8 @@ void Wh_ModBeforeUninit() {
 void Wh_ModUninit() {
     // A running file operation finishes first: it returns into this module.
     while (g_inHook > 0) Sleep(100);
+    // Every copy has ended, so each copy window has been told to close.
+    WaitForWindowThreads();
     SrwGuard g(&g_lock);
     for (auto& p : g_ops) ReleaseSinks(p.second);
     g_ops.clear();
