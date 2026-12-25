@@ -2,7 +2,7 @@
 // @id              timetrack
 // @name            TimeTrack
 // @description     Digital wellbeing and daily screen time dashboard for Windows with per-app stats, icons, and 7-day trends
-// @version         1.0.0
+// @version         1.1
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/TimeTrack
@@ -54,8 +54,15 @@ to yesterday, and which apps pull the most focus.
 * **Pause when away (seconds):** Stop counting after no mouse or keyboard
   activity (default: `120`, range `5`-`86400`).
 * **Show taskbar icon:** Show or hide the TimeTrack icon on your taskbar.
+* **Pin icon to taskbar:** Automatically pin TimeTrack onto the Windows 11
+  taskbar instead of the overflow menu (default: enabled; uses an isolated
+  process AppID and dedicated tray GUID so it stays independent from
+  Windhawk's own tray icon).
 * **Save frequency (seconds):** How often usage stats save locally (default:
   `30`, range `5`-`3600`).
+* **Taskbar icon style:** Choose between `Clean White (Default)`, `Jade Horizon`,
+  or `Monochrome Silver` for your Windows taskbar icon (your dashboard
+  header always keeps the Jade Horizon emblem).
 
 ### Under the Hood (Privacy & Architecture)
 * **Isolated Process, Zero Injection:** Runs inside `windhawk.exe` as a
@@ -91,9 +98,19 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 - showTrayIcon: true
   $name: 'Show taskbar icon'
   $description: 'Keep the TimeTrack icon visible on your Windows taskbar.'
+- pinToTaskbar: true
+  $name: 'Pin icon to taskbar'
+  $description: 'Automatically pin the TimeTrack icon directly onto the Windows 11 taskbar instead of hiding it in the overflow menu.'
 - saveIntervalSeconds: 30
   $name: 'Save frequency (seconds)'
   $description: 'How often your daily usage stats are saved locally (5 to 3600).'
+- iconStyle: white
+  $name: 'Taskbar icon style'
+  $description: 'Choose the logo shown on your Windows taskbar (your dashboard header always keeps the Jade Horizon emblem).'
+  $options:
+    - white: 'Clean White (Default)'
+    - jade: 'Jade Horizon'
+    - monochrome: 'Monochrome Silver'
 */
 // ==/WindhawkModSettings==
 
@@ -105,6 +122,7 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 #include <objbase.h>
 #include <sddl.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 #include <strsafe.h>
 #include <tlhelp32.h>
 #include <wincodec.h>
@@ -134,66 +152,227 @@ namespace {
 // ---------------------------------------------------------------------------
 constexpr UINT WM_TRAYICON = WM_USER + 101;
 constexpr UINT WM_APP_STOP = WM_APP + 1;
+constexpr UINT kTrayIconId = 0x5454;
 
 constexpr UINT_PTR ID_MENU_OPEN_FOLDER = 2003;
 constexpr UINT_PTR ID_MENU_RESET_CONFIRM = 2004;
 
+// Separate tray GUID isolates TimeTrack from Windhawk's own tray icon.
+constexpr GUID kTimeTrackTrayGuid = {
+    0x7B4E91C2,
+    0x3D5A,
+    0x4E8F,
+    {0xA1, 0x9C, 0x2F, 0x6B, 0x84, 0x10, 0xD3, 0x57}};
+
 // 40x40 TimeTrack Logo 2 PNG (Base64)
 constexpr char kTimeTrackLogoB64[] =
-    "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"
+    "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"
+    "9j7vc595koQQGEVBEFSC"
+    "ARGVIhVUqmkVKSJYLQO1PtqKVIW6MLYoxRHtuAYiFO3gI2qxvB8SluhSIJ0OFAMTFYNAQiTP+"
+    "77nffbpdy5LVqhI"
+    "qWPX/DHdWWfdu3LP3vt3vv37ft/vOwD/HP8c/"
+    "7eDnMtNJxgLHDQ2FdhWTBA5MTMhdHvH19msnR3uQyAWdEF1SsmQ"
+    "HkJI5msD3N2yO/"
+    "9j+uH3M3biZptlL3bBKKCU8ThB4zh6XJTED3hGXp9duuids22wx64bZ7DENMu1rrI9o5/IUYWA"
+    "4HIgxRSqNoVp4YYKOqIuREs7zxngis9W3B9zOua7il5iOllgjgGWziATJ1BW4QEVKKhBCYhLwD"
+    "VJvd5tPrRg+PLG"
+    "3mu82113kRZqfcYRjOs9YoPpWkA9D44dIVBUwEFevgAKqBCCCICrdMssb8kl4k1PnxVgm9emvv"
+    "w/r7+qq6nqWKIb"
+    "KHOA5wAEAcDIAvScoDBwqA0MN+IoyX0KQRmMtKtne9hdS69Y8Ya/"
+    "ztr4v1U7Smq1LWqhTEIDkfK4EQeKxMHefRQG"
+    "VHBQUsiBxzigFIDyPJTxpUDt6LYKftzUQlqY+hJAz/PEx/"
+    "f9ersWzFyT7O4GK4WHoDJQwx5+8oDkA8+lIKs2OIaN"
+    "3x3oaeeBE1wgMoFslsL+"
+    "xuT3amaMNnvo55t1iIMep5BJSFBazvAhBVAVEUxLBkUkQIEBMxmkUgSMDAfl5QQKhSIA"
+    "K/LHKvH28chP7TSAj+1ZsioZTN+d6uoBkadAiAdyQMSFPWC208gRtl8Q3KwHXj/"
+    "8bbQQEgrTXQwM04JUmkFX3IOK"
+    "aARGVhIw+TSA7UeZYpQUyC+"
+    "SwU663dQTGkTBa2WMBBDipUpAHO66PLiaA5IfAPwrVUrAMyKvj1KmTTsFcNGfln+7"
+    "Hbq2x5JdIBCcShkECxSglrufevDzpZcvre9NhUea7i2wbHOObno1ukH5tmM6FIZCMLoyCDrEgM"
+    "f5FCcqQRHwz5U8"
+    "5XECau30cE1373XeSi8cz/FsiSpLlemsCRzhgceAFAtlwJtl1SPkyetzAO/"
+    "d8URDUsiOMmM6iApAoEAG3mI7i3oC"
+    "k2tuqtG+KkNv2zbzW4kkfa1ACZVUDufhSGsaj45C/4E2bkQhqga7SEq5/"
+    "c6SxTu+ao2Xdi6UI1XeOlUVJ6ZTJqQx"
+    "+H1LVZDNwgNXK7Muob/YteyyDDijtLSZIy0jAjia1yGlA7eeDZw/"
+    "3py0emd5IPTkRcNUSJgZPCCaOxPmYUrQKDS8"
+    "Zz99JnDId37rsa1Pr/"
+    "l07dS7vlVjxDR9imGYrTZDZjgMshaupWjD9uobr6TtqfiNJody4eDCEiZESMaU5ZY8O6km"
+    "9rdE9JG9D11RfL60IJZKQRYfJRT1IK8Iya+pUP92Fv77WHrepP+"
+    "cdk3vOQ3xXePXH9n0fnsm5h7uOLTF/9+soqfT"
+    "hsYWRaMc8tUG23YwhUzIel2TqWbZlYZpg8tI7jISllWkRtecCdAbH2+Yuj+5/0L/"
+    "+4wP7h2ZAndrwjD7GLoLjoOy"
+    "QyjwRIX3d5vQ2pmC8r5iUZ9+6qbJ9VdfjlETtp2orz3UefzZlljXgruGTn/"
+    "k4bEPp79YW7HVdYmkpvnQXM8FDbKg"
+    "u+"
+    "lKajhOmY0Z54PzOBQ8l7YuHvtw65kAJrLp6NGe9rp3ut59knOlTTFTj2SRNzYKNuNQMF2eNTRo"
+    "rFOzkEciyJwN"
+    "wSgLXlMxfsvvj2za1daTcOdvenb0AyPv/lL1ublkQQdz2BGKSeIRF0yG63p6KY/"
+    "nLtqWBw5GAVAwLUY94mvMGcac"
+    "yukvXLlsZsvEqrFbJpSOhY+Sh+Cw+Rlyj0GAyhAU+JuaPmm3h46MbAkGHa44qMIF0hAgRqSw/"
+    "vC2cHPy7WnH5zbr"
+    "X0UZhxHm4PFmUjZEkXbUc0TqIiddE/"
+    "WxB6ttj4VbcQNGPXZP5ZkWuGLN7MFcWWDZxgMfwCvv1UMgG4Wriq6EslC5"
+    "G8/"
+    "EqhcOeWbz0UVvbRe8WPXg4vPhQnU0fNoch3ebNkOoNC1eXTVuz6ONM4efae2qRXOG6IwN6mhjc"
+    "KhJhGTSP1Er"
+    "Q657ZcHLLMDdwTR8MAxcOBiAI/"
+    "s+P3jks67q1Op1h79Y4OJX77lGFWldICiUUhRnA7PCTjtwQbQcLiob4Ebk0O9s"
+    "x1yvcFjXOHHqiXTy+kMnPgzx4TgpLZNAUrAaqQLYOuvSNDZ96YhVp7T1vIUzKoYODq+"
+    "rvlG8zLEzICDVAhEFnJi4"
+    "loz/"
+    "3YI5XkiotVJplAYASebASXjQdOBoKlCkbOTyxU4+"
+    "wA3lJe46EWsp79ggCSR3Hy9SaPuk5YelXv+PLuzfd821"
+    "oyrLLMeF+oY/Nh9oPHr9eZUdVQOH9X0VGEMKOeAii/"
+    "zCbugeJBPujkyGHchkSWHLcWfydVcV5Q0dnALD8kWeQH5h"
+    "FKxu/iHetezNTsq2MANFj7noThyI5ilQEAmH45Y5PcQLWMxRH3Fj00WjgLnguxkeN/"
+    "Kyxk8b71v3om9jLnxr8S0f"
+    "fvrZnpiWxWP9fFZDzarmBoDmRw/+ICRHlFqcCo6FayBQAynlCeIETyYTEnEb+hZJcF4/"
+    "FGms8cRXAgSYjussJOSt"
+    "y1WS0b+d9zIfUe6wUxmgWOo4HjWNiHCo8TiaPweCxSoIIXQkWOR5PCa/"
+    "blJDf7Bh6gvP9uZR5YLp41zX4/cvfu00"
+    "cZ63/+4fCQFxuWl6kIpZgM8A6SyBzm4HPJODG8eHQMnzvStKPSKK9FHB6HL/"
+    "cF9p7S05gFUr5v4LEfkmrAIyi+vA"
+    "KRyIQR5ki8KnH7WBG6QQKAsCH5XAc+zjYNhzD/7ghTf/qjpgbNHenRxpVAK39+/"
+    "3NdxZjdx8zgKhfyLOoL3NBDPt"
+    "wfgxYYgU65BFRbTQ1RT3d5GD1OFNcvGPy2s/OeVmLq+dN0vIU1e6KXw8LPae7/"
+    "UEBIoW69jR9lYS5hqFPGkHTdir"
+    "m+auivW2aU99+NuHk2ZqhmZmBxAOSFhVjhbIkbqfDJr1FKX0lKxMeXNKhI+GZ/"
+    "TE2CQ9RYZdMiRQEc238BfUOsH/"
+    "wErSVwS9M/"
+    "uTeeet+"
+    "vcvGdbKFQ89KUTVR32QHhLbv3gRHYbj7ZsQDV1Rc1uNdVplObgtvyHRtDEh6GNSScSMCUQ5"
+    "D0RMoMKCPCiwA3tHhYbdMHHgxM7Toz2F+9edRbulAFQRZoEio89ET5lXJoPerT234PyVP/"
+    "tKyz/ihbnPiCHlQSuR"
+    "Rh/o+l4Qk0IAN2v8F3rnG/40/+Ue/76Vu9/I32e0vN3hpUYa8aR/"
+    "LKjzJAcw5+yoC+GiEJSQSOMFtOzbMy+dmQN5"
+    "80t3Rl1R2BzIl8ZQbCVUlYCCXUpBeQBYJrv8l0NW/"
+    "rg3Hu5LHdymPdtLrh1RSCSpykS77me1ldZ8ieib7tRuYWVl"
+    "6qAbrhqbyneXxUC7WItn0MehwUVzSjHaFEueTw+CjsbUsVxJrE9XJjFFuGBwQB9YPsbl+"
+    "OVUEi8100YuPnhIaO8C"
+    "YMf1F5eMWDnnnLu6kcserGWEzEm1dIGdNVDHbATCQbRPFPoNLweTs8DWsN/"
+    "AyHG+LoZlcFPaz1GmTTkq/4YhOIJF"
+    "38+VIP4meyp8fLAHOjvSSB0bzSwH4SgP/"
+    "QdHQCXm6v8YW3vn390Xj3np0RepLNxldCSwg8MWADs5LoR9hW3h5izX"
+    "UPnGVI6i6iezT22funS+P+8763/6mJIXeMLN6nifk5MOv/"
+    "EKSiJYWRf7FzNHh6IBQSCmVvdc1fO3f+3GfeSyn70i"
+    "98mbzkwTLLw8LN5cri0ATAZMIL+X0I0ndt6xdGHved9Z+8B85PIizjvJYw7LaC6BMNpqgAcJ+"
+    "51kW+Ktl65bfuv/"
+    "+s1CxT03vREZ1O82OaQCQZfhT/"
+    "Iz3M7qhiry39s15zdbzzRv8u8fuFbX3Q2RAkkVJd9lIzdxni/Wx/98Yv2+p9Z+"
+    "N6fOZxn8uQBsWb7h+/LYIUK4X5/"
+    "vCqoMBPXRtRwsXY7IKFTjLWcEuGdDczWGWlZVLle7PSyXWTQYPYd7ttrvN9z6"
+    "t8CdcwS/yPjghMvWCdHgZOKXJFkCXsErEkCj6r5JJflHLYtfi/s3Drx/"
+    "etgQrOeRaDOtpIYJ5ieUk3PcdlrbYbX0"
+    "3AhNTdY39vLolJDPni20aoc3IqiJfjSoeNJIcAEZeWZ/"
+    "7hHuHcwK37+OQ+3s52CSMNfL6alf4BHce2o2dv3xNQ36"
+    "N/p2q/cYeP/9ksZatvBhdTwz/"
+    "crhv7vw09Q3EycZ42FSeAjKYyjY2KURzF4npe3y5MzEjmfqs9/467e/HqWzJ6vo"
+    "fjbzIXWci/2Hd1qHgElEvihpGDikgZvR90h6clLz89tSf+9e3NcBmNl7yC6urHjdoVIFVcVL/"
+    "KM+RXdER7CaUFk8"
+    "6SMNuy7P5qd89NwfMvCPeoF5tjHgsWkTGeHmYK84BqWnOAeQkE7M3j0o0iuP/apuyz/"
+    "8Deu5jEG/vjtkp1mJx7lY"
     "EFl7c82rKfj/MP4CmAUQpBC5uLMAAAAASUVORK5CYII=";
 
-constexpr DWORD kMaxJsonLoadBytes = 10 * 1024 * 1024;  // 10 MiB safety cap
+// 40x40 TimeTrack Monochrome Logo PNG (Base64)
+constexpr char kTimeTrackMonoLogoB64[] =
+    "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";
+
+// 40x40 TimeTrack White Logo PNG (Base64)
+constexpr char kTimeTrackWhiteLogoB64[] =
+    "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"
+    "Hf6/+Ej9HyB3FhmEVP9IAAAAAElFTkSuQmCC";
+
+constexpr DWORD kMaxJsonLoadBytes = 10 * 1024 * 1024; // 10 MiB safety cap
 constexpr size_t kMaxCachedIcons = 64;
 constexpr WCHAR kTrayWndClass[] = L"TimeTrackTrayWndClass";
 constexpr WCHAR kFlyoutWndClass[] = L"TimeTrackFlyoutWndClass";
@@ -222,70 +401,78 @@ constexpr float kOnboardingCardHeightDip = 60.0f;
 // Data Models
 // ---------------------------------------------------------------------------
 enum class ThemeMode {
-    Auto,
-    Dark,
-    Light,
+  Auto,
+  Dark,
+  Light,
+};
+
+enum class IconStyle {
+  White,
+  Jade,
+  Monochrome,
 };
 
 struct ModSettings {
-    int idleThresholdSeconds = 120;
-    int saveIntervalSeconds = 30;
-    int dailyGoalMinutes = 0;
-    ThemeMode themeMode = ThemeMode::Auto;
-    bool showTrayIcon = true;
+  int idleThresholdSeconds = 120;
+  int saveIntervalSeconds = 30;
+  int dailyGoalMinutes = 0;
+  ThemeMode themeMode = ThemeMode::Auto;
+  IconStyle iconStyle = IconStyle::White;
+  bool showTrayIcon = true;
+  bool pinToTaskbar = true;
 };
 
 struct AppUsageRecord {
-    std::wstring exeName;
-    std::wstring exePath;
-    uint32_t activeSeconds = 0;
-    uint32_t focusCount = 0;
+  std::wstring exeName;
+  std::wstring exePath;
+  uint32_t activeSeconds = 0;
+  uint32_t focusCount = 0;
 };
 
 struct DailyStats {
-    std::wstring dateString;  // YYYY-MM-DD
-    uint32_t totalScreenTimeSeconds = 0;
-    uint32_t unlockCount = 1;
-    std::unordered_map<std::wstring, AppUsageRecord> apps;  // key: lower exe
+  std::wstring dateString; // YYYY-MM-DD
+  uint32_t totalScreenTimeSeconds = 0;
+  uint32_t unlockCount = 1;
+  std::unordered_map<std::wstring, AppUsageRecord> apps; // key: lower exe
 };
 
 struct DaySummary {
-    std::wstring dateString;
-    std::wstring shortLabel;  // M, T, W... or Today
-    std::wstring fullLabel;   // Mon 12/21
-    uint32_t totalSeconds = 0;
+  std::wstring dateString;
+  std::wstring shortLabel; // M, T, W... or Today
+  std::wstring fullLabel;  // Mon 12/21
+  uint32_t totalSeconds = 0;
 };
 
 struct AppDisplayMeta {
-    std::wstring friendlyName;
-    std::wstring exePath;
-    IWICBitmapSource* wicIcon = nullptr;
-    bool nameAttempted = false;
-    bool pathIconAttempted = false;
-    bool hwndIconAttempted = false;
-    bool pidScanAttempted = false;
+  std::wstring friendlyName;
+  std::wstring exePath;
+  IWICBitmapSource *wicIcon = nullptr;
+  bool nameAttempted = false;
+  bool pathIconAttempted = false;
+  bool hwndIconAttempted = false;
+  bool pidScanAttempted = false;
 };
 
 struct ThemePalette {
-    bool isDark = true;
-    D2D1_COLOR_F canvas{};
-    D2D1_COLOR_F card{};
-    D2D1_COLOR_F cardBorder{};
-    D2D1_COLOR_F cardBorderAccent{};
-    D2D1_COLOR_F hoverBg{};
-    D2D1_COLOR_F trackBg{};
-    D2D1_COLOR_F textPrimary{};
-    D2D1_COLOR_F textSecondary{};
-    D2D1_COLOR_F textMuted{};
-    D2D1_COLOR_F accentPrimary{};
-    D2D1_COLOR_F accentMint{};
-    D2D1_COLOR_F accentLime{};
-    D2D1_COLOR_F accentForest{};
-    D2D1_COLOR_F emerald{};
-    D2D1_COLOR_F amber{};
-    D2D1_COLOR_F coral{};
-    D2D1_COLOR_F barMuted{};
-    COLORREF dwmBorder = 0;
+  bool isDark = true;
+  D2D1_COLOR_F canvas{};
+  D2D1_COLOR_F card{};
+  D2D1_COLOR_F cardBorder{};
+  D2D1_COLOR_F cardBorderAccent{};
+  D2D1_COLOR_F hoverBg{};
+  D2D1_COLOR_F trackBg{};
+  D2D1_COLOR_F textPrimary{};
+  D2D1_COLOR_F textSecondary{};
+  D2D1_COLOR_F textMuted{};
+  D2D1_COLOR_F accentPrimary{};
+  D2D1_COLOR_F accentMint{};
+  D2D1_COLOR_F accentLime{};
+  D2D1_COLOR_F accentForest{};
+  D2D1_COLOR_F emerald{};
+  D2D1_COLOR_F amber{};
+  D2D1_COLOR_F coral{};
+  D2D1_COLOR_F barMuted{};
+  COLORREF dwmBorder = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -310,7 +497,7 @@ std::wstring g_prefsJsonPath;
 std::wstring g_historyDirectory;
 
 bool g_onboardingDone = false;
-int g_onboardingStep = 0;  // 0=off, 1=apps tip, 2=chart/tray tip
+int g_onboardingStep = 0; // 0=off, 1=apps tip, 2=chart/tray tip
 
 HANDLE g_stopEvent = nullptr;
 HANDLE g_settingsChangedEvent = nullptr;
@@ -323,6 +510,10 @@ NOTIFYICONDATAW g_nid = {};
 HICON g_trayIcon = nullptr;
 bool g_ownsTrayIcon = false;
 bool g_trayIconAdded = false;
+bool g_trayHasGuid = false;
+bool g_trayPinSyncDone = false;
+int g_trayPinAttempts = 0;
+bool g_forceApplyPinSetting = false;
 bool g_wtsRegistered = false;
 bool g_trayClassRegistered = false;
 bool g_flyoutClassRegistered = false;
@@ -330,26 +521,28 @@ UINT g_msgTaskbarCreated = 0;
 std::wstring g_lastTrayTip;
 
 // Direct2D / DirectWrite / WIC resources
-ID2D1Factory* g_d2dFactory = nullptr;
-IDWriteFactory* g_dwriteFactory = nullptr;
-IDWriteTypography* g_tabularTypography = nullptr;
-IWICImagingFactory* g_wicFactory = nullptr;
-IWICBitmapSource* g_logoWicBitmap = nullptr;
-ID2D1HwndRenderTarget* g_renderTarget = nullptr;
-ID2D1Bitmap* g_headerLogoBitmap = nullptr;
-std::unordered_map<std::wstring, ID2D1Bitmap*> g_d2dIconCache;
+ID2D1Factory *g_d2dFactory = nullptr;
+IDWriteFactory *g_dwriteFactory = nullptr;
+IDWriteTypography *g_tabularTypography = nullptr;
+IWICImagingFactory *g_wicFactory = nullptr;
+IWICBitmapSource *g_headerLogoWicBitmap = nullptr;
+IWICBitmapSource *g_trayLogoWicBitmap = nullptr;
+IconStyle g_loadedTrayLogoStyle = IconStyle::White;
+ID2D1HwndRenderTarget *g_renderTarget = nullptr;
+ID2D1Bitmap *g_headerLogoBitmap = nullptr;
+std::unordered_map<std::wstring, ID2D1Bitmap *> g_d2dIconCache;
 
-IDWriteTextFormat* g_fmtTitle = nullptr;
-IDWriteTextFormat* g_fmtSection = nullptr;
-IDWriteTextFormat* g_fmtHeroValue = nullptr;
-IDWriteTextFormat* g_fmtHeroSec = nullptr;
-IDWriteTextFormat* g_fmtRingPct = nullptr;
-IDWriteTextFormat* g_fmtBody = nullptr;
-IDWriteTextFormat* g_fmtBodyBold = nullptr;
-IDWriteTextFormat* g_fmtSmall = nullptr;
-IDWriteTextFormat* g_fmtSmallRight = nullptr;
-IDWriteTextFormat* g_fmtCenterSmall = nullptr;
-IDWriteTextFormat* g_fmtGuideBody = nullptr;
+IDWriteTextFormat *g_fmtTitle = nullptr;
+IDWriteTextFormat *g_fmtSection = nullptr;
+IDWriteTextFormat *g_fmtHeroValue = nullptr;
+IDWriteTextFormat *g_fmtHeroSec = nullptr;
+IDWriteTextFormat *g_fmtRingPct = nullptr;
+IDWriteTextFormat *g_fmtBody = nullptr;
+IDWriteTextFormat *g_fmtBodyBold = nullptr;
+IDWriteTextFormat *g_fmtSmall = nullptr;
+IDWriteTextFormat *g_fmtSmallRight = nullptr;
+IDWriteTextFormat *g_fmtCenterSmall = nullptr;
+IDWriteTextFormat *g_fmtGuideBody = nullptr;
 UINT g_textFormatsDpi = 0;
 
 // Flyout interaction state
@@ -378,3529 +571,3575 @@ int g_visibleAppRowsRendered = 0;
 // ---------------------------------------------------------------------------
 // Utility Helpers
 // ---------------------------------------------------------------------------
-template <typename T>
-void SafeRelease(T*& ptr) {
-    if (ptr) {
-        ptr->Release();
-        ptr = nullptr;
-    }
+template <typename T> void SafeRelease(T *&ptr) {
+  if (ptr) {
+    ptr->Release();
+    ptr = nullptr;
+  }
 }
 
-std::wstring ToLowerAscii(const std::wstring& input) {
-    std::wstring out = input;
-    for (WCHAR& ch : out) {
-        ch = static_cast<WCHAR>(std::towlower(ch));
-    }
-    return out;
+std::wstring ToLowerAscii(const std::wstring &input) {
+  std::wstring out = input;
+  for (WCHAR &ch : out) {
+    ch = static_cast<WCHAR>(std::towlower(ch));
+  }
+  return out;
 }
 
-std::wstring StripExeExtension(const std::wstring& exeName) {
-    size_t dot = exeName.rfind(L'.');
-    if (dot != std::wstring::npos &&
-        _wcsicmp(exeName.c_str() + dot, L".exe") == 0) {
-        return exeName.substr(0, dot);
-    }
-    return exeName;
+std::wstring StripExeExtension(const std::wstring &exeName) {
+  size_t dot = exeName.rfind(L'.');
+  if (dot != std::wstring::npos &&
+      _wcsicmp(exeName.c_str() + dot, L".exe") == 0) {
+    return exeName.substr(0, dot);
+  }
+  return exeName;
 }
 
-bool IsValidDateString(const std::wstring& s) {
-    if (s.size() != 10) {
+bool IsValidDateString(const std::wstring &s) {
+  if (s.size() != 10) {
+    return false;
+  }
+  for (size_t i = 0; i < 10; ++i) {
+    if (i == 4 || i == 7) {
+      if (s[i] != L'-') {
         return false;
+      }
+    } else if (s[i] < L'0' || s[i] > L'9') {
+      return false;
     }
-    for (size_t i = 0; i < 10; ++i) {
-        if (i == 4 || i == 7) {
-            if (s[i] != L'-') {
-                return false;
-            }
-        } else if (s[i] < L'0' || s[i] > L'9') {
-            return false;
-        }
-    }
-    return true;
+  }
+  return true;
 }
 
-std::wstring FormatDateString(const SYSTEMTIME& st) {
-    WCHAR buffer[32];
-    StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%04u-%02u-%02u",
-                     static_cast<unsigned>(st.wYear),
-                     static_cast<unsigned>(st.wMonth),
-                     static_cast<unsigned>(st.wDay));
-    return std::wstring(buffer);
+std::wstring FormatDateString(const SYSTEMTIME &st) {
+  WCHAR buffer[32];
+  StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%04u-%02u-%02u",
+                   static_cast<unsigned>(st.wYear),
+                   static_cast<unsigned>(st.wMonth),
+                   static_cast<unsigned>(st.wDay));
+  return std::wstring(buffer);
 }
 
 std::wstring GetCurrentDateString() {
-    SYSTEMTIME st{};
-    GetLocalTime(&st);
-    return FormatDateString(st);
+  SYSTEMTIME st{};
+  GetLocalTime(&st);
+  return FormatDateString(st);
 }
 
 std::wstring GetCurrentTimestampString() {
-    SYSTEMTIME st{};
-    GetLocalTime(&st);
-    WCHAR buffer[64];
-    StringCchPrintfW(buffer, ARRAYSIZE(buffer),
-                     L"%04u-%02u-%02u %02u:%02u:%02u",
-                     static_cast<unsigned>(st.wYear),
-                     static_cast<unsigned>(st.wMonth),
-                     static_cast<unsigned>(st.wDay),
-                     static_cast<unsigned>(st.wHour),
-                     static_cast<unsigned>(st.wMinute),
-                     static_cast<unsigned>(st.wSecond));
-    return std::wstring(buffer);
+  SYSTEMTIME st{};
+  GetLocalTime(&st);
+  WCHAR buffer[64];
+  StringCchPrintfW(
+      buffer, ARRAYSIZE(buffer), L"%04u-%02u-%02u %02u:%02u:%02u",
+      static_cast<unsigned>(st.wYear), static_cast<unsigned>(st.wMonth),
+      static_cast<unsigned>(st.wDay), static_cast<unsigned>(st.wHour),
+      static_cast<unsigned>(st.wMinute), static_cast<unsigned>(st.wSecond));
+  return std::wstring(buffer);
 }
 
-std::wstring FormatDuration(uint32_t totalSeconds, bool includeSeconds = false) {
-    uint32_t hours = totalSeconds / 3600;
-    uint32_t minutes = (totalSeconds % 3600) / 60;
-    uint32_t seconds = totalSeconds % 60;
+std::wstring FormatDuration(uint32_t totalSeconds,
+                            bool includeSeconds = false) {
+  uint32_t hours = totalSeconds / 3600;
+  uint32_t minutes = (totalSeconds % 3600) / 60;
+  uint32_t seconds = totalSeconds % 60;
 
-    WCHAR buffer[64];
-    if (hours > 0) {
-        if (includeSeconds) {
-            StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%uh %um %us", hours,
-                             minutes, seconds);
-        } else {
-            StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%uh %um", hours,
-                             minutes);
-        }
-    } else if (minutes > 0) {
-        if (includeSeconds) {
-            StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%um %us", minutes,
-                             seconds);
-        } else {
-            StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%um", minutes);
-        }
+  WCHAR buffer[64];
+  if (hours > 0) {
+    if (includeSeconds) {
+      StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%uh %um %us", hours,
+                       minutes, seconds);
     } else {
-        StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%us", seconds);
+      StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%uh %um", hours, minutes);
     }
-    return std::wstring(buffer);
+  } else if (minutes > 0) {
+    if (includeSeconds) {
+      StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%um %us", minutes, seconds);
+    } else {
+      StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%um", minutes);
+    }
+  } else {
+    StringCchPrintfW(buffer, ARRAYSIZE(buffer), L"%us", seconds);
+  }
+  return std::wstring(buffer);
 }
 
-std::wstring TruncateWithEllipsis(const std::wstring& s, size_t maxChars) {
-    if (s.size() <= maxChars || maxChars < 4) {
-        return s;
-    }
-    return s.substr(0, maxChars - 3) + L"...";
+std::wstring TruncateWithEllipsis(const std::wstring &s, size_t maxChars) {
+  if (s.size() <= maxChars || maxChars < 4) {
+    return s;
+  }
+  return s.substr(0, maxChars - 3) + L"...";
 }
 
 D2D1_COLOR_F Rgba(uint8_t r, uint8_t g, uint8_t b, float a = 1.0f) {
-    return D2D1_COLOR_F{r / 255.0f, g / 255.0f, b / 255.0f, a};
+  return D2D1_COLOR_F{r / 255.0f, g / 255.0f, b / 255.0f, a};
 }
 
-bool PointInRect(float x, float y, const D2D1_RECT_F& r) {
-    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+bool PointInRect(float x, float y, const D2D1_RECT_F &r) {
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
 
 bool IsSystemDarkTheme() {
-    DWORD value = 0;  // 0 = dark mode, 1 = light mode
-    DWORD size = sizeof(value);
-    if (RegGetValueW(
-            HKEY_CURRENT_USER,
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-            L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value,
-            &size) == ERROR_SUCCESS) {
-        return value == 0;
-    }
-    return true;
+  DWORD value = 0; // 0 = dark mode, 1 = light mode
+  DWORD size = sizeof(value);
+  if (RegGetValueW(
+          HKEY_CURRENT_USER,
+          L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+          L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value,
+          &size) == ERROR_SUCCESS) {
+    return value == 0;
+  }
+  return true;
 }
 
 ThemePalette GetActivePalette() {
-    bool useDark = true;
-    if (g_settings.themeMode == ThemeMode::Dark) {
-        useDark = true;
-    } else if (g_settings.themeMode == ThemeMode::Light) {
-        useDark = false;
-    } else {
-        useDark = IsSystemDarkTheme();
-    }
+  bool useDark = true;
+  if (g_settings.themeMode == ThemeMode::Dark) {
+    useDark = true;
+  } else if (g_settings.themeMode == ThemeMode::Light) {
+    useDark = false;
+  } else {
+    useDark = IsSystemDarkTheme();
+  }
 
-    ThemePalette p;
-    p.isDark = useDark;
-    if (useDark) {
-        // Obsidian + Jade Horizon dark tokens
-        p.canvas = Rgba(0x00, 0x00, 0x00);
-        p.card = Rgba(0x0D, 0x10, 0x0E);
-        p.cardBorder = Rgba(0xFF, 0xFF, 0xFF, 0.07f);
-        p.cardBorderAccent = Rgba(0xB7, 0xE5, 0xBA, 0.22f);
-        p.hoverBg = Rgba(0x1C, 0x23, 0x1F);
-        p.trackBg = Rgba(0x14, 0x19, 0x16);
-        p.textPrimary = Rgba(0xF2, 0xF5, 0xF3);
-        p.textSecondary = Rgba(0x8D, 0x9A, 0x93);
-        p.textMuted = Rgba(0x75, 0x82, 0x7B);
-        p.accentPrimary = Rgba(0x5C, 0xA8, 0x7C);
-        p.accentMint = Rgba(0xB7, 0xE5, 0xBA);
-        p.accentLime = Rgba(0x9A, 0xE6, 0x8A);
-        p.accentForest = Rgba(0x28, 0x87, 0x60);
-        p.emerald = Rgba(0x5C, 0xA8, 0x7C);
-        p.amber = Rgba(0xD4, 0xA3, 0x59);
-        p.coral = Rgba(0xC9, 0x6A, 0x62);
-        p.barMuted = Rgba(0x3F, 0x4A, 0x44);
-        p.dwmBorder = RGB(0x22, 0x29, 0x25);
-    } else {
-        // Refined Sage Pearl light tokens
-        p.canvas = Rgba(0xF4, 0xF7, 0xF5);
-        p.card = Rgba(0xFF, 0xFF, 0xFF);
-        p.cardBorder = Rgba(0x0D, 0x10, 0x0E, 0.08f);
-        p.cardBorderAccent = Rgba(0x28, 0x87, 0x60, 0.22f);
-        p.hoverBg = Rgba(0xEB, 0xF1, 0xED);
-        p.trackBg = Rgba(0xE4, 0xEB, 0xE6);
-        p.textPrimary = Rgba(0x0D, 0x10, 0x0E);
-        p.textSecondary = Rgba(0x46, 0x53, 0x4C);
-        p.textMuted = Rgba(0x64, 0x72, 0x6B);
-        p.accentPrimary = Rgba(0x28, 0x87, 0x60);
-        p.accentMint = Rgba(0x1A, 0x51, 0x40);
-        p.accentLime = Rgba(0x5C, 0xA8, 0x7C);
-        p.accentForest = Rgba(0x1A, 0x51, 0x40);
-        p.emerald = Rgba(0x28, 0x87, 0x60);
-        p.amber = Rgba(0xB4, 0x7B, 0x2B);
-        p.coral = Rgba(0xB8, 0x51, 0x49);
-        p.barMuted = Rgba(0xC4, 0xD0, 0xC9);
-        p.dwmBorder = RGB(0xC8, 0xD3, 0xCC);
-    }
-    return p;
+  ThemePalette p;
+  p.isDark = useDark;
+  if (useDark) {
+    // Obsidian + Jade Horizon dark tokens
+    p.canvas = Rgba(0x00, 0x00, 0x00);
+    p.card = Rgba(0x0D, 0x10, 0x0E);
+    p.cardBorder = Rgba(0xFF, 0xFF, 0xFF, 0.07f);
+    p.cardBorderAccent = Rgba(0xB7, 0xE5, 0xBA, 0.22f);
+    p.hoverBg = Rgba(0x1C, 0x23, 0x1F);
+    p.trackBg = Rgba(0x14, 0x19, 0x16);
+    p.textPrimary = Rgba(0xF2, 0xF5, 0xF3);
+    p.textSecondary = Rgba(0x8D, 0x9A, 0x93);
+    p.textMuted = Rgba(0x75, 0x82, 0x7B);
+    p.accentPrimary = Rgba(0x5C, 0xA8, 0x7C);
+    p.accentMint = Rgba(0xB7, 0xE5, 0xBA);
+    p.accentLime = Rgba(0x9A, 0xE6, 0x8A);
+    p.accentForest = Rgba(0x28, 0x87, 0x60);
+    p.emerald = Rgba(0x5C, 0xA8, 0x7C);
+    p.amber = Rgba(0xD4, 0xA3, 0x59);
+    p.coral = Rgba(0xC9, 0x6A, 0x62);
+    p.barMuted = Rgba(0x3F, 0x4A, 0x44);
+    p.dwmBorder = RGB(0x22, 0x29, 0x25);
+  } else {
+    // Refined Sage Pearl light tokens
+    p.canvas = Rgba(0xF4, 0xF7, 0xF5);
+    p.card = Rgba(0xFF, 0xFF, 0xFF);
+    p.cardBorder = Rgba(0x0D, 0x10, 0x0E, 0.08f);
+    p.cardBorderAccent = Rgba(0x28, 0x87, 0x60, 0.22f);
+    p.hoverBg = Rgba(0xEB, 0xF1, 0xED);
+    p.trackBg = Rgba(0xE4, 0xEB, 0xE6);
+    p.textPrimary = Rgba(0x0D, 0x10, 0x0E);
+    p.textSecondary = Rgba(0x46, 0x53, 0x4C);
+    p.textMuted = Rgba(0x64, 0x72, 0x6B);
+    p.accentPrimary = Rgba(0x28, 0x87, 0x60);
+    p.accentMint = Rgba(0x1A, 0x51, 0x40);
+    p.accentLime = Rgba(0x5C, 0xA8, 0x7C);
+    p.accentForest = Rgba(0x1A, 0x51, 0x40);
+    p.emerald = Rgba(0x28, 0x87, 0x60);
+    p.amber = Rgba(0xB4, 0x7B, 0x2B);
+    p.coral = Rgba(0xB8, 0x51, 0x49);
+    p.barMuted = Rgba(0xC4, 0xD0, 0xC9);
+    p.dwmBorder = RGB(0xC8, 0xD3, 0xCC);
+  }
+  return p;
 }
 
-D2D1_COLOR_F AppRankColor(size_t rank, const ThemePalette& pal) {
-    if (pal.isDark) {
-        switch (rank) {
-            case 0:
-                return pal.accentPrimary;
-            case 1:
-                return Rgba(0x45, 0x8D, 0x6A);
-            case 2:
-                return Rgba(0x36, 0x69, 0x53);
-            case 3:
-                return Rgba(0x4A, 0x55, 0x50);
-            default:
-                return Rgba(0x38, 0x42, 0x3D);
-        }
-    }
+D2D1_COLOR_F AppRankColor(size_t rank, const ThemePalette &pal) {
+  if (pal.isDark) {
     switch (rank) {
-        case 0:
-            return pal.accentPrimary;
-        case 1:
-            return Rgba(0x5C, 0xA8, 0x7C);
-        case 2:
-            return Rgba(0x7B, 0xAD, 0x92);
-        case 3:
-            return Rgba(0x98, 0xA8, 0x9F);
-        default:
-            return Rgba(0xB0, 0xBD, 0xB6);
+    case 0:
+      return pal.accentPrimary;
+    case 1:
+      return Rgba(0x45, 0x8D, 0x6A);
+    case 2:
+      return Rgba(0x36, 0x69, 0x53);
+    case 3:
+      return Rgba(0x4A, 0x55, 0x50);
+    default:
+      return Rgba(0x38, 0x42, 0x3D);
     }
+  }
+  switch (rank) {
+  case 0:
+    return pal.accentPrimary;
+  case 1:
+    return Rgba(0x5C, 0xA8, 0x7C);
+  case 2:
+    return Rgba(0x7B, 0xAD, 0x92);
+  case 3:
+    return Rgba(0x98, 0xA8, 0x9F);
+  default:
+    return Rgba(0xB0, 0xBD, 0xB6);
+  }
 }
 
 // ---------------------------------------------------------------------------
 // JSON Helpers
 // ---------------------------------------------------------------------------
-std::wstring EscapeJsonString(const std::wstring& input) {
-    std::wstring out;
-    out.reserve(input.size() + 8);
-    for (WCHAR ch : input) {
-        switch (ch) {
-            case L'\"':
-                out += L"\\\"";
-                break;
-            case L'\\':
-                out += L"\\\\";
-                break;
-            case L'\b':
-                out += L"\\b";
-                break;
-            case L'\f':
-                out += L"\\f";
-                break;
-            case L'\n':
-                out += L"\\n";
-                break;
-            case L'\r':
-                out += L"\\r";
-                break;
-            case L'\t':
-                out += L"\\t";
-                break;
-            default:
-                if (ch < 32) {
-                    WCHAR hexBuf[8];
-                    StringCchPrintfW(hexBuf, ARRAYSIZE(hexBuf), L"\\u%04x",
-                                     static_cast<unsigned>(ch));
-                    out += hexBuf;
-                } else {
-                    out += ch;
-                }
-                break;
-        }
+std::wstring EscapeJsonString(const std::wstring &input) {
+  std::wstring out;
+  out.reserve(input.size() + 8);
+  for (WCHAR ch : input) {
+    switch (ch) {
+    case L'\"':
+      out += L"\\\"";
+      break;
+    case L'\\':
+      out += L"\\\\";
+      break;
+    case L'\b':
+      out += L"\\b";
+      break;
+    case L'\f':
+      out += L"\\f";
+      break;
+    case L'\n':
+      out += L"\\n";
+      break;
+    case L'\r':
+      out += L"\\r";
+      break;
+    case L'\t':
+      out += L"\\t";
+      break;
+    default:
+      if (ch < 32) {
+        WCHAR hexBuf[8];
+        StringCchPrintfW(hexBuf, ARRAYSIZE(hexBuf), L"\\u%04x",
+                         static_cast<unsigned>(ch));
+        out += hexBuf;
+      } else {
+        out += ch;
+      }
+      break;
     }
-    return out;
+  }
+  return out;
 }
 
-bool ParseJsonStringAt(const std::wstring& json,
-                       size_t quoteStart,
-                       std::wstring& outValue,
-                       size_t& outAfterQuote) {
-    if (quoteStart >= json.size() || json[quoteStart] != L'\"') {
-        return false;
-    }
-    outValue.clear();
-    size_t i = quoteStart + 1;
-    while (i < json.size()) {
-        WCHAR ch = json[i];
-        if (ch == L'\"') {
-            outAfterQuote = i + 1;
-            return true;
-        }
-        if (ch == L'\\') {
-            ++i;
-            if (i >= json.size()) {
-                return false;
-            }
-            WCHAR esc = json[i];
-            switch (esc) {
-                case L'\"':
-                    outValue += L'\"';
-                    break;
-                case L'\\':
-                    outValue += L'\\';
-                    break;
-                case L'/':
-                    outValue += L'/';
-                    break;
-                case L'b':
-                    outValue += L'\b';
-                    break;
-                case L'f':
-                    outValue += L'\f';
-                    break;
-                case L'n':
-                    outValue += L'\n';
-                    break;
-                case L'r':
-                    outValue += L'\r';
-                    break;
-                case L't':
-                    outValue += L'\t';
-                    break;
-                case L'u':
-                    if (i + 4 < json.size()) {
-                        WCHAR hex[5] = {json[i + 1], json[i + 2], json[i + 3],
-                                        json[i + 4], L'\0'};
-                        outValue += static_cast<WCHAR>(
-                            std::wcstoul(hex, nullptr, 16));
-                        i += 4;
-                    }
-                    break;
-                default:
-                    outValue += esc;
-                    break;
-            }
-        } else {
-            outValue += ch;
-        }
-        ++i;
-    }
+bool ParseJsonStringAt(const std::wstring &json, size_t quoteStart,
+                       std::wstring &outValue, size_t &outAfterQuote) {
+  if (quoteStart >= json.size() || json[quoteStart] != L'\"') {
     return false;
+  }
+  outValue.clear();
+  size_t i = quoteStart + 1;
+  while (i < json.size()) {
+    WCHAR ch = json[i];
+    if (ch == L'\"') {
+      outAfterQuote = i + 1;
+      return true;
+    }
+    if (ch == L'\\') {
+      ++i;
+      if (i >= json.size()) {
+        return false;
+      }
+      WCHAR esc = json[i];
+      switch (esc) {
+      case L'\"':
+        outValue += L'\"';
+        break;
+      case L'\\':
+        outValue += L'\\';
+        break;
+      case L'/':
+        outValue += L'/';
+        break;
+      case L'b':
+        outValue += L'\b';
+        break;
+      case L'f':
+        outValue += L'\f';
+        break;
+      case L'n':
+        outValue += L'\n';
+        break;
+      case L'r':
+        outValue += L'\r';
+        break;
+      case L't':
+        outValue += L'\t';
+        break;
+      case L'u':
+        if (i + 4 < json.size()) {
+          WCHAR hex[5] = {json[i + 1], json[i + 2], json[i + 3], json[i + 4],
+                          L'\0'};
+          outValue += static_cast<WCHAR>(std::wcstoul(hex, nullptr, 16));
+          i += 4;
+        }
+        break;
+      default:
+        outValue += esc;
+        break;
+      }
+    } else {
+      outValue += ch;
+    }
+    ++i;
+  }
+  return false;
 }
 
-bool ParseUintFieldInRange(const std::wstring& json,
-                           size_t rangeStart,
-                           size_t rangeEnd,
-                           const std::wstring& keyToken,
-                           uint32_t& outValue) {
-    size_t pos = json.find(keyToken, rangeStart);
-    if (pos == std::wstring::npos || pos >= rangeEnd) {
-        return false;
-    }
-    size_t valStart = pos + keyToken.size();
-    while (valStart < rangeEnd &&
-           (json[valStart] == L' ' || json[valStart] == L'\t')) {
-        ++valStart;
-    }
-    if (valStart >= rangeEnd || json[valStart] < L'0' ||
-        json[valStart] > L'9') {
-        return false;
-    }
-    unsigned long parsed = std::wcstoul(json.c_str() + valStart, nullptr, 10);
-    outValue = static_cast<uint32_t>(parsed);
-    return true;
+bool ParseUintFieldInRange(const std::wstring &json, size_t rangeStart,
+                           size_t rangeEnd, const std::wstring &keyToken,
+                           uint32_t &outValue) {
+  size_t pos = json.find(keyToken, rangeStart);
+  if (pos == std::wstring::npos || pos >= rangeEnd) {
+    return false;
+  }
+  size_t valStart = pos + keyToken.size();
+  while (valStart < rangeEnd &&
+         (json[valStart] == L' ' || json[valStart] == L'\t')) {
+    ++valStart;
+  }
+  if (valStart >= rangeEnd || json[valStart] < L'0' || json[valStart] > L'9') {
+    return false;
+  }
+  unsigned long parsed = std::wcstoul(json.c_str() + valStart, nullptr, 10);
+  outValue = static_cast<uint32_t>(parsed);
+  return true;
 }
 
-bool ReadUtf8FileText(const std::wstring& path, std::wstring& outText) {
-    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
-                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
-                               nullptr);
-    if (hFile == INVALID_HANDLE_VALUE) {
-        return false;
-    }
+bool ReadUtf8FileText(const std::wstring &path, std::wstring &outText) {
+  HANDLE hFile =
+      CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (hFile == INVALID_HANDLE_VALUE) {
+    return false;
+  }
 
-    LARGE_INTEGER fileSize64{};
-    if (!GetFileSizeEx(hFile, &fileSize64) || fileSize64.QuadPart <= 0 ||
-        fileSize64.QuadPart > kMaxJsonLoadBytes) {
-        CloseHandle(hFile);
-        return false;
-    }
-
-    DWORD fileSize = static_cast<DWORD>(fileSize64.QuadPart);
-    std::string rawBytes(fileSize, '\0');
-    DWORD bytesRead = 0;
-    BOOL readOk = ReadFile(hFile, rawBytes.data(), fileSize, &bytesRead, nullptr);
+  LARGE_INTEGER fileSize64{};
+  if (!GetFileSizeEx(hFile, &fileSize64) || fileSize64.QuadPart <= 0 ||
+      fileSize64.QuadPart > kMaxJsonLoadBytes) {
     CloseHandle(hFile);
+    return false;
+  }
 
-    if (!readOk || bytesRead == 0) {
-        return false;
-    }
-    rawBytes.resize(bytesRead);
+  DWORD fileSize = static_cast<DWORD>(fileSize64.QuadPart);
+  std::string rawBytes(fileSize, '\0');
+  DWORD bytesRead = 0;
+  BOOL readOk = ReadFile(hFile, rawBytes.data(), fileSize, &bytesRead, nullptr);
+  CloseHandle(hFile);
 
-    int wideLen = MultiByteToWideChar(CP_UTF8, 0, rawBytes.data(),
-                                      static_cast<int>(rawBytes.size()),
-                                      nullptr, 0);
-    if (wideLen <= 0) {
-        return false;
-    }
+  if (!readOk || bytesRead == 0) {
+    return false;
+  }
+  rawBytes.resize(bytesRead);
 
-    outText.assign(static_cast<size_t>(wideLen), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, rawBytes.data(),
-                        static_cast<int>(rawBytes.size()), outText.data(),
-                        wideLen);
-    return true;
+  int wideLen =
+      MultiByteToWideChar(CP_UTF8, 0, rawBytes.data(),
+                          static_cast<int>(rawBytes.size()), nullptr, 0);
+  if (wideLen <= 0) {
+    return false;
+  }
+
+  outText.assign(static_cast<size_t>(wideLen), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, rawBytes.data(),
+                      static_cast<int>(rawBytes.size()), outText.data(),
+                      wideLen);
+  return true;
 }
 
 // ---------------------------------------------------------------------------
 // Per-User Storage Management & Persistence
 // ---------------------------------------------------------------------------
 std::wstring CurrentUserSid() {
-    std::wstring result;
-    HANDLE token = nullptr;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
-        Wh_Log(L"OpenProcessToken failed, error %lu", GetLastError());
-        return result;
-    }
-
-    DWORD size = 0;
-    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
-    if (size > 0) {
-        std::vector<BYTE> buf(size);
-        if (GetTokenInformation(token, TokenUser, buf.data(), size, &size)) {
-            LPWSTR sid = nullptr;
-            const auto* tokenUser =
-                reinterpret_cast<const TOKEN_USER*>(buf.data());
-            if (ConvertSidToStringSidW(tokenUser->User.Sid, &sid)) {
-                result = sid;
-                LocalFree(sid);
-            } else {
-                Wh_Log(L"ConvertSidToStringSidW failed, error %lu",
-                       GetLastError());
-            }
-        } else {
-            Wh_Log(L"GetTokenInformation failed, error %lu", GetLastError());
-        }
-    }
-
-    CloseHandle(token);
+  std::wstring result;
+  HANDLE token = nullptr;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+    Wh_Log(L"OpenProcessToken failed, error %lu", GetLastError());
     return result;
+  }
+
+  DWORD size = 0;
+  GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+  if (size > 0) {
+    std::vector<BYTE> buf(size);
+    if (GetTokenInformation(token, TokenUser, buf.data(), size, &size)) {
+      LPWSTR sid = nullptr;
+      const auto *tokenUser = reinterpret_cast<const TOKEN_USER *>(buf.data());
+      if (ConvertSidToStringSidW(tokenUser->User.Sid, &sid)) {
+        result = sid;
+        LocalFree(sid);
+      } else {
+        Wh_Log(L"ConvertSidToStringSidW failed, error %lu", GetLastError());
+      }
+    } else {
+      Wh_Log(L"GetTokenInformation failed, error %lu", GetLastError());
+    }
+  }
+
+  CloseHandle(token);
+  return result;
 }
 
-bool EnsureDirectory(const std::wstring& dir, PCWSTR sddl = nullptr) {
-    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, FALSE};
-    PSECURITY_DESCRIPTOR sd = nullptr;
-    if (sddl && ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                    sddl, SDDL_REVISION_1, &sd, nullptr)) {
-        sa.lpSecurityDescriptor = sd;
-    } else if (sddl) {
-        Wh_Log(L"Couldn't build folder permissions (error %lu); using default",
-               GetLastError());
-    }
+bool EnsureDirectory(const std::wstring &dir, PCWSTR sddl = nullptr) {
+  SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, FALSE};
+  PSECURITY_DESCRIPTOR sd = nullptr;
+  if (sddl && ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                  sddl, SDDL_REVISION_1, &sd, nullptr)) {
+    sa.lpSecurityDescriptor = sd;
+  } else if (sddl) {
+    Wh_Log(L"Couldn't build folder permissions (error %lu); using default",
+           GetLastError());
+  }
 
-    bool ok = CreateDirectoryW(dir.c_str(), sd ? &sa : nullptr) != FALSE ||
-              GetLastError() == ERROR_ALREADY_EXISTS;
-    if (!ok) {
-        Wh_Log(L"CreateDirectoryW(%s) failed, error %lu", dir.c_str(),
-               GetLastError());
-    }
-    if (sd) {
-        LocalFree(sd);
-    }
-    return ok;
+  bool ok = CreateDirectoryW(dir.c_str(), sd ? &sa : nullptr) != FALSE ||
+            GetLastError() == ERROR_ALREADY_EXISTS;
+  if (!ok) {
+    Wh_Log(L"CreateDirectoryW(%s) failed, error %lu", dir.c_str(),
+           GetLastError());
+  }
+  if (sd) {
+    LocalFree(sd);
+  }
+  return ok;
 }
 
 bool InitializeStoragePaths() {
-    g_storageReady = false;
-    g_storageDirectory.clear();
-    g_todayJsonPath.clear();
-    g_historyDirectory.clear();
+  g_storageReady = false;
+  g_storageDirectory.clear();
+  g_todayJsonPath.clear();
+  g_historyDirectory.clear();
 
-    WCHAR basePath[MAX_PATH] = {};
-    if (!Wh_GetModStoragePath(basePath, ARRAYSIZE(basePath)) ||
-        basePath[0] == L'\0') {
-        Wh_Log(L"Wh_GetModStoragePath failed; tracking without persistence");
-        return false;
-    }
+  WCHAR basePath[MAX_PATH] = {};
+  if (!Wh_GetModStoragePath(basePath, ARRAYSIZE(basePath)) ||
+      basePath[0] == L'\0') {
+    Wh_Log(L"Wh_GetModStoragePath failed; tracking without persistence");
+    return false;
+  }
 
-    std::wstring baseDir = basePath;
-    if (!EnsureDirectory(baseDir)) {
-        return false;
-    }
+  std::wstring baseDir = basePath;
+  if (!EnsureDirectory(baseDir)) {
+    return false;
+  }
 
-    std::wstring sid = CurrentUserSid();
-    if (sid.empty()) {
-        Wh_Log(L"CurrentUserSid failed; tracking without persistence");
-        return false;
-    }
+  std::wstring sid = CurrentUserSid();
+  if (sid.empty()) {
+    Wh_Log(L"CurrentUserSid failed; tracking without persistence");
+    return false;
+  }
 
-    std::wstring userDir = baseDir + L"\\" + sid;
-    std::wstring sddl =
-        L"D:P(A;OICI;FA;;;" + sid + L")(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
-    if (!EnsureDirectory(userDir, sddl.c_str())) {
-        return false;
-    }
+  std::wstring userDir = baseDir + L"\\" + sid;
+  std::wstring sddl =
+      L"D:P(A;OICI;FA;;;" + sid + L")(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+  if (!EnsureDirectory(userDir, sddl.c_str())) {
+    return false;
+  }
 
-    std::wstring historyDir = userDir + L"\\history";
-    if (!EnsureDirectory(historyDir)) {
-        return false;
-    }
+  std::wstring historyDir = userDir + L"\\history";
+  if (!EnsureDirectory(historyDir)) {
+    return false;
+  }
 
-    g_storageDirectory = userDir;
-    g_todayJsonPath = userDir + L"\\timetrack_today.json";
-    g_prefsJsonPath = userDir + L"\\timetrack_prefs.json";
-    g_historyDirectory = historyDir;
-    g_storageReady = true;
-    return true;
+  g_storageDirectory = userDir;
+  g_todayJsonPath = userDir + L"\\timetrack_today.json";
+  g_prefsJsonPath = userDir + L"\\timetrack_prefs.json";
+  g_historyDirectory = historyDir;
+  g_storageReady = true;
+  return true;
 }
 
 void LoadOnboardingPrefs() {
-    g_onboardingDone = false;
-    if (!g_storageReady || g_prefsJsonPath.empty()) {
-        return;
-    }
-    std::wstring json;
-    if (ReadUtf8FileText(g_prefsJsonPath, json) &&
-        json.find(L"\"onboardingDone\": true") != std::wstring::npos) {
-        g_onboardingDone = true;
-    }
+  g_onboardingDone = false;
+  if (!g_storageReady || g_prefsJsonPath.empty()) {
+    return;
+  }
+  std::wstring json;
+  if (ReadUtf8FileText(g_prefsJsonPath, json) &&
+      json.find(L"\"onboardingDone\": true") != std::wstring::npos) {
+    g_onboardingDone = true;
+  }
 }
 
 void SaveOnboardingDone() {
-    g_onboardingDone = true;
-    g_onboardingStep = 0;
-    if (!g_storageReady || g_prefsJsonPath.empty()) {
-        return;
-    }
-    const char content[] = "{\n  \"onboardingDone\": true\n}\n";
-    HANDLE hFile =
-        CreateFileW(g_prefsJsonPath.c_str(), GENERIC_WRITE, 0, nullptr,
-                    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile != INVALID_HANDLE_VALUE) {
-        DWORD written = 0;
-        WriteFile(hFile, content, static_cast<DWORD>(sizeof(content) - 1),
-                  &written, nullptr);
-        CloseHandle(hFile);
-    }
+  g_onboardingDone = true;
+  g_onboardingStep = 0;
+  if (!g_storageReady || g_prefsJsonPath.empty()) {
+    return;
+  }
+  const char content[] = "{\n  \"onboardingDone\": true\n}\n";
+  HANDLE hFile = CreateFileW(g_prefsJsonPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (hFile != INVALID_HANDLE_VALUE) {
+    DWORD written = 0;
+    WriteFile(hFile, content, static_cast<DWORD>(sizeof(content) - 1), &written,
+              nullptr);
+    CloseHandle(hFile);
+  }
 }
 
-bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
-                            const DailyStats& snapshot) {
-    if (!g_storageReady || targetPath.empty() || snapshot.dateString.empty()) {
-        return false;
+bool SaveDailyStatsSnapshot(const std::wstring &targetPath,
+                            const DailyStats &snapshot) {
+  if (!g_storageReady || targetPath.empty() || snapshot.dateString.empty()) {
+    return false;
+  }
+
+  std::vector<AppUsageRecord> sortedApps;
+  sortedApps.reserve(snapshot.apps.size());
+  for (const auto &pair : snapshot.apps) {
+    sortedApps.push_back(pair.second);
+  }
+
+  std::sort(sortedApps.begin(), sortedApps.end(),
+            [](const AppUsageRecord &a, const AppUsageRecord &b) {
+              return a.activeSeconds > b.activeSeconds;
+            });
+
+  auto appendU32 = [](std::wstring &dst, uint32_t v) {
+    WCHAR buf[16];
+    StringCchPrintfW(buf, ARRAYSIZE(buf), L"%u", v);
+    dst += buf;
+  };
+
+  std::wstring jsonContent;
+  jsonContent.reserve(512 + sortedApps.size() * 140);
+  jsonContent += L"{\n  \"date\": \"";
+  jsonContent += EscapeJsonString(snapshot.dateString);
+  jsonContent += L"\",\n  \"totalScreenTimeSeconds\": ";
+  appendU32(jsonContent, snapshot.totalScreenTimeSeconds);
+  jsonContent += L",\n  \"totalScreenTimeFormatted\": \"";
+  jsonContent +=
+      EscapeJsonString(FormatDuration(snapshot.totalScreenTimeSeconds, true));
+  jsonContent += L"\",\n  \"unlockCount\": ";
+  appendU32(jsonContent, snapshot.unlockCount);
+  jsonContent += L",\n  \"lastUpdated\": \"";
+  jsonContent += EscapeJsonString(GetCurrentTimestampString());
+  jsonContent += L"\",\n  \"appCount\": ";
+  appendU32(jsonContent, static_cast<uint32_t>(sortedApps.size()));
+  jsonContent += L",\n  \"apps\": [\n";
+
+  for (size_t i = 0; i < sortedApps.size(); ++i) {
+    const auto &app = sortedApps[i];
+    jsonContent += L"    {\n      \"exe\": \"";
+    jsonContent += EscapeJsonString(app.exeName);
+    jsonContent += L"\",\n";
+    if (!app.exePath.empty()) {
+      jsonContent += L"      \"exePath\": \"";
+      jsonContent += EscapeJsonString(app.exePath);
+      jsonContent += L"\",\n";
     }
+    jsonContent += L"      \"seconds\": ";
+    appendU32(jsonContent, app.activeSeconds);
+    jsonContent += L",\n      \"formatted\": \"";
+    jsonContent += EscapeJsonString(FormatDuration(app.activeSeconds));
+    jsonContent += L"\",\n      \"focusCount\": ";
+    appendU32(jsonContent, app.focusCount);
+    jsonContent += L"\n    }";
+    jsonContent += (i + 1 < sortedApps.size()) ? L",\n" : L"\n";
+  }
+  jsonContent += L"  ]\n}\n";
+  int utf8Len = WideCharToMultiByte(CP_UTF8, 0, jsonContent.data(),
+                                    static_cast<int>(jsonContent.size()),
+                                    nullptr, 0, nullptr, nullptr);
+  if (utf8Len <= 0) {
+    return false;
+  }
 
-    std::vector<AppUsageRecord> sortedApps;
-    sortedApps.reserve(snapshot.apps.size());
-    for (const auto& pair : snapshot.apps) {
-        sortedApps.push_back(pair.second);
-    }
+  std::string utf8Buffer(static_cast<size_t>(utf8Len), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, jsonContent.data(),
+                      static_cast<int>(jsonContent.size()), utf8Buffer.data(),
+                      utf8Len, nullptr, nullptr);
 
-    std::sort(sortedApps.begin(), sortedApps.end(),
-              [](const AppUsageRecord& a, const AppUsageRecord& b) {
-                  return a.activeSeconds > b.activeSeconds;
-              });
+  std::wstring tempPath = targetPath + L".tmp";
+  HANDLE hFile = CreateFileW(tempPath.c_str(), GENERIC_WRITE, 0, nullptr,
+                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (hFile == INVALID_HANDLE_VALUE) {
+    return false;
+  }
 
-    auto appendU32 = [](std::wstring& dst, uint32_t v) {
-        WCHAR buf[16];
-        StringCchPrintfW(buf, ARRAYSIZE(buf), L"%u", v);
-        dst += buf;
-    };
+  DWORD bytesWritten = 0;
+  BOOL writeOk =
+      WriteFile(hFile, utf8Buffer.data(), static_cast<DWORD>(utf8Buffer.size()),
+                &bytesWritten, nullptr);
+  CloseHandle(hFile);
 
-    std::wstring jsonContent;
-    jsonContent.reserve(512 + sortedApps.size() * 140);
-    jsonContent += L"{\n  \"date\": \"";
-    jsonContent += EscapeJsonString(snapshot.dateString);
-    jsonContent += L"\",\n  \"totalScreenTimeSeconds\": ";
-    appendU32(jsonContent, snapshot.totalScreenTimeSeconds);
-    jsonContent += L",\n  \"totalScreenTimeFormatted\": \"";
-    jsonContent +=
-        EscapeJsonString(FormatDuration(snapshot.totalScreenTimeSeconds, true));
-    jsonContent += L"\",\n  \"unlockCount\": ";
-    appendU32(jsonContent, snapshot.unlockCount);
-    jsonContent += L",\n  \"lastUpdated\": \"";
-    jsonContent += EscapeJsonString(GetCurrentTimestampString());
-    jsonContent += L"\",\n  \"appCount\": ";
-    appendU32(jsonContent, static_cast<uint32_t>(sortedApps.size()));
-    jsonContent += L",\n  \"apps\": [\n";
+  if (!writeOk || bytesWritten != utf8Buffer.size()) {
+    DeleteFileW(tempPath.c_str());
+    return false;
+  }
 
-    for (size_t i = 0; i < sortedApps.size(); ++i) {
-        const auto& app = sortedApps[i];
-        jsonContent += L"    {\n      \"exe\": \"";
-        jsonContent += EscapeJsonString(app.exeName);
-        jsonContent += L"\",\n";
-        if (!app.exePath.empty()) {
-            jsonContent += L"      \"exePath\": \"";
-            jsonContent += EscapeJsonString(app.exePath);
-            jsonContent += L"\",\n";
-        }
-        jsonContent += L"      \"seconds\": ";
-        appendU32(jsonContent, app.activeSeconds);
-        jsonContent += L",\n      \"formatted\": \"";
-        jsonContent += EscapeJsonString(FormatDuration(app.activeSeconds));
-        jsonContent += L"\",\n      \"focusCount\": ";
-        appendU32(jsonContent, app.focusCount);
-        jsonContent += L"\n    }";
-        jsonContent += (i + 1 < sortedApps.size()) ? L",\n" : L"\n";
-    }
-    jsonContent += L"  ]\n}\n";
-    int utf8Len = WideCharToMultiByte(
-        CP_UTF8, 0, jsonContent.data(), static_cast<int>(jsonContent.size()),
-        nullptr, 0, nullptr, nullptr);
-    if (utf8Len <= 0) {
-        return false;
-    }
+  if (!MoveFileExW(tempPath.c_str(), targetPath.c_str(),
+                   MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    DeleteFileW(tempPath.c_str());
+    return false;
+  }
 
-    std::string utf8Buffer(static_cast<size_t>(utf8Len), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, jsonContent.data(),
-                        static_cast<int>(jsonContent.size()), utf8Buffer.data(),
-                        utf8Len, nullptr, nullptr);
-
-    std::wstring tempPath = targetPath + L".tmp";
-    HANDLE hFile = CreateFileW(tempPath.c_str(), GENERIC_WRITE, 0, nullptr,
-                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE) {
-        return false;
-    }
-
-    DWORD bytesWritten = 0;
-    BOOL writeOk = WriteFile(hFile, utf8Buffer.data(),
-                             static_cast<DWORD>(utf8Buffer.size()),
-                             &bytesWritten, nullptr);
-    CloseHandle(hFile);
-
-    if (!writeOk || bytesWritten != utf8Buffer.size()) {
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    if (!MoveFileExW(tempPath.c_str(), targetPath.c_str(),
-                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        DeleteFileW(tempPath.c_str());
-        return false;
-    }
-
-    return true;
+  return true;
 }
 
 void FlushTodayStatsToFile() {
-    if (!g_storageReady) {
-        return;
-    }
-    if (SaveDailyStatsSnapshot(g_todayJsonPath, g_dailyStats)) {
-        g_statsDirty = false;
-    }
+  if (!g_storageReady) {
+    return;
+  }
+  if (SaveDailyStatsSnapshot(g_todayJsonPath, g_dailyStats)) {
+    g_statsDirty = false;
+  }
 }
 
 void LoadRecentHistoryTotals() {
-    static constexpr const WCHAR* kDayLetters[7] = {L"Su", L"M",  L"Tu", L"W",
-                                                    L"Th", L"F",  L"Sa"};
-    static constexpr const WCHAR* kDayShort[7] = {L"Sun", L"Mon", L"Tue", L"Wed",
-                                                  L"Thu", L"Fri", L"Sat"};
+  static constexpr const WCHAR *kDayLetters[7] = {L"Su", L"M", L"Tu", L"W",
+                                                  L"Th", L"F", L"Sa"};
+  static constexpr const WCHAR *kDayShort[7] = {L"Sun", L"Mon", L"Tue", L"Wed",
+                                                L"Thu", L"Fri", L"Sat"};
 
-    SYSTEMTIME nowLocal{};
-    GetLocalTime(&nowLocal);
-    FILETIME nowFt{};
-    SystemTimeToFileTime(&nowLocal, &nowFt);
+  SYSTEMTIME nowLocal{};
+  GetLocalTime(&nowLocal);
+  FILETIME nowFt{};
+  SystemTimeToFileTime(&nowLocal, &nowFt);
 
-    ULARGE_INTEGER nowUl{};
-    nowUl.LowPart = nowFt.dwLowDateTime;
-    nowUl.HighPart = nowFt.dwHighDateTime;
+  ULARGE_INTEGER nowUl{};
+  nowUl.LowPart = nowFt.dwLowDateTime;
+  nowUl.HighPart = nowFt.dwHighDateTime;
 
-    constexpr ULONGLONG kTicksPerDay = 86400ULL * 10000000ULL;
+  constexpr ULONGLONG kTicksPerDay = 86400ULL * 10000000ULL;
 
-    for (size_t i = 0; i < 6; ++i) {
-        int daysAgo = 6 - static_cast<int>(i);
-        ULARGE_INTEGER pastUl = nowUl;
-        pastUl.QuadPart -= static_cast<ULONGLONG>(daysAgo) * kTicksPerDay;
+  for (size_t i = 0; i < 6; ++i) {
+    int daysAgo = 6 - static_cast<int>(i);
+    ULARGE_INTEGER pastUl = nowUl;
+    pastUl.QuadPart -= static_cast<ULONGLONG>(daysAgo) * kTicksPerDay;
 
-        FILETIME pastFt{};
-        pastFt.dwLowDateTime = pastUl.LowPart;
-        pastFt.dwHighDateTime = pastUl.HighPart;
+    FILETIME pastFt{};
+    pastFt.dwLowDateTime = pastUl.LowPart;
+    pastFt.dwHighDateTime = pastUl.HighPart;
 
-        SYSTEMTIME pastSt{};
-        FileTimeToSystemTime(&pastFt, &pastSt);
+    SYSTEMTIME pastSt{};
+    FileTimeToSystemTime(&pastFt, &pastSt);
 
-        DaySummary& day = g_past6Days[i];
-        day.dateString = FormatDateString(pastSt);
-        int dow = (pastSt.wDayOfWeek <= 6) ? pastSt.wDayOfWeek : 0;
-        day.shortLabel = kDayLetters[dow];
+    DaySummary &day = g_past6Days[i];
+    day.dateString = FormatDateString(pastSt);
+    int dow = (pastSt.wDayOfWeek <= 6) ? pastSt.wDayOfWeek : 0;
+    day.shortLabel = kDayLetters[dow];
 
-        WCHAR fullBuf[32];
-        StringCchPrintfW(fullBuf, ARRAYSIZE(fullBuf), L"%s %u/%u",
-                         kDayShort[dow], static_cast<unsigned>(pastSt.wMonth),
-                         static_cast<unsigned>(pastSt.wDay));
-        day.fullLabel = fullBuf;
-        day.totalSeconds = 0;
-
-        if (!g_storageReady) {
-            continue;
-        }
-
-        std::wstring json;
-        std::wstring histPath =
-            g_historyDirectory + L"\\" + day.dateString + L".json";
-        if (ReadUtf8FileText(histPath, json)) {
-            size_t appsPos = json.find(L"\"apps\": [");
-            size_t limit =
-                (appsPos != std::wstring::npos) ? appsPos : json.size();
-            ParseUintFieldInRange(json, 0, limit,
-                                  L"\"totalScreenTimeSeconds\":",
-                                  day.totalSeconds);
-        }
-    }
-}
-
-bool IsIgnoredExeName(const std::wstring& exeName);
-std::wstring ReadExeFriendlyName(const std::wstring& exePath,
-                                 const std::wstring& exeName);
-bool GetProcessImageByPid(DWORD pid,
-                          std::wstring& outExeName,
-                          std::wstring& outFullPath);
-
-void LoadTodayStatsFromFile() {
-    LoadOnboardingPrefs();
-    std::wstring todayStr = GetCurrentDateString();
-    g_dailyStats.dateString = todayStr;
-    g_dailyStats.totalScreenTimeSeconds = 0;
-    g_dailyStats.unlockCount = 1;
-    g_dailyStats.apps.clear();
+    WCHAR fullBuf[32];
+    StringCchPrintfW(fullBuf, ARRAYSIZE(fullBuf), L"%s %u/%u", kDayShort[dow],
+                     static_cast<unsigned>(pastSt.wMonth),
+                     static_cast<unsigned>(pastSt.wDay));
+    day.fullLabel = fullBuf;
+    day.totalSeconds = 0;
 
     if (!g_storageReady) {
-        LoadRecentHistoryTotals();
-        return;
+      continue;
     }
 
     std::wstring json;
-    if (!ReadUtf8FileText(g_todayJsonPath, json)) {
-        LoadRecentHistoryTotals();
-        return;
+    std::wstring histPath =
+        g_historyDirectory + L"\\" + day.dateString + L".json";
+    if (ReadUtf8FileText(histPath, json)) {
+      size_t appsPos = json.find(L"\"apps\": [");
+      size_t limit = (appsPos != std::wstring::npos) ? appsPos : json.size();
+      ParseUintFieldInRange(json, 0, limit, L"\"totalScreenTimeSeconds\":",
+                            day.totalSeconds);
     }
+  }
+}
 
-    const std::wstring dateKey = L"\"date\": \"";
-    size_t datePos = json.find(dateKey);
-    if (datePos != std::wstring::npos) {
-        std::wstring fileDate;
-        size_t afterQuote = 0;
-        if (ParseJsonStringAt(json, datePos + dateKey.size() - 1, fileDate,
-                              afterQuote) &&
-            IsValidDateString(fileDate) && fileDate != todayStr) {
-            std::wstring archivePath =
-                g_historyDirectory + L"\\" + fileDate + L".json";
-            MoveFileExW(g_todayJsonPath.c_str(), archivePath.c_str(),
-                        MOVEFILE_REPLACE_EXISTING);
-            LoadRecentHistoryTotals();
-            return;
-        }
-    }
+bool IsIgnoredExeName(const std::wstring &exeName);
+std::wstring ReadExeFriendlyName(const std::wstring &exePath,
+                                 const std::wstring &exeName);
+bool GetProcessImageByPid(DWORD pid, std::wstring &outExeName,
+                          std::wstring &outFullPath);
 
-    size_t appsArrayPos = json.find(L"\"apps\": [");
-    size_t headerLimit =
-        (appsArrayPos != std::wstring::npos) ? appsArrayPos : json.size();
-    ParseUintFieldInRange(json, 0, headerLimit,
-                          L"\"totalScreenTimeSeconds\":",
-                          g_dailyStats.totalScreenTimeSeconds);
-    ParseUintFieldInRange(json, 0, headerLimit, L"\"unlockCount\":",
-                          g_dailyStats.unlockCount);
+void LoadTodayStatsFromFile() {
+  LoadOnboardingPrefs();
+  std::wstring todayStr = GetCurrentDateString();
+  g_dailyStats.dateString = todayStr;
+  g_dailyStats.totalScreenTimeSeconds = 0;
+  g_dailyStats.unlockCount = 1;
+  g_dailyStats.apps.clear();
 
-    if (appsArrayPos != std::wstring::npos) {
-        size_t curPos = appsArrayPos;
-        const std::wstring exeKey = L"\"exe\": \"";
-        while (true) {
-            size_t exePos = json.find(exeKey, curPos);
-            if (exePos == std::wstring::npos) {
-                break;
-            }
-
-            std::wstring exeName;
-            size_t exeEnd = 0;
-            if (!ParseJsonStringAt(json, exePos + exeKey.size() - 1, exeName,
-                                   exeEnd)) {
-                break;
-            }
-
-            size_t objEnd = json.find(L'}', exeEnd);
-            if (objEnd == std::wstring::npos) {
-                break;
-            }
-
-            std::wstring exePath;
-            const std::wstring pathKey = L"\"exePath\": \"";
-            size_t pathPos = json.find(pathKey, exeEnd);
-            if (pathPos != std::wstring::npos && pathPos < objEnd) {
-                size_t pathEnd = 0;
-                ParseJsonStringAt(json, pathPos + pathKey.size() - 1, exePath,
-                                  pathEnd);
-            }
-
-            uint32_t seconds = 0;
-            ParseUintFieldInRange(json, exeEnd, objEnd, L"\"seconds\":",
-                                  seconds);
-
-            uint32_t focusCount = 1;
-            ParseUintFieldInRange(json, exeEnd, objEnd, L"\"focusCount\":",
-                                  focusCount);
-
-            if (!exeName.empty() && !IsIgnoredExeName(exeName)) {
-                std::wstring key = ToLowerAscii(exeName);
-                auto& record = g_dailyStats.apps[key];
-                record.exeName = exeName;
-                if (record.exePath.empty() && !exePath.empty()) {
-                    record.exePath = exePath;
-                }
-                record.activeSeconds += seconds;
-                record.focusCount += focusCount;
-
-                auto& meta = g_appMetaCache[key];
-                if (meta.exePath.empty() && !exePath.empty()) {
-                    meta.exePath = exePath;
-                }
-                if (!meta.nameAttempted && !meta.exePath.empty()) {
-                    meta.friendlyName = ReadExeFriendlyName(meta.exePath, exeName);
-                    meta.nameAttempted = true;
-                }
-            }
-
-            curPos = objEnd + 1;
-        }
-    }
-
+  if (!g_storageReady) {
     LoadRecentHistoryTotals();
+    return;
+  }
+
+  std::wstring json;
+  if (!ReadUtf8FileText(g_todayJsonPath, json)) {
+    LoadRecentHistoryTotals();
+    return;
+  }
+
+  const std::wstring dateKey = L"\"date\": \"";
+  size_t datePos = json.find(dateKey);
+  if (datePos != std::wstring::npos) {
+    std::wstring fileDate;
+    size_t afterQuote = 0;
+    if (ParseJsonStringAt(json, datePos + dateKey.size() - 1, fileDate,
+                          afterQuote) &&
+        IsValidDateString(fileDate) && fileDate != todayStr) {
+      std::wstring archivePath =
+          g_historyDirectory + L"\\" + fileDate + L".json";
+      MoveFileExW(g_todayJsonPath.c_str(), archivePath.c_str(),
+                  MOVEFILE_REPLACE_EXISTING);
+      LoadRecentHistoryTotals();
+      return;
+    }
+  }
+
+  size_t appsArrayPos = json.find(L"\"apps\": [");
+  size_t headerLimit =
+      (appsArrayPos != std::wstring::npos) ? appsArrayPos : json.size();
+  ParseUintFieldInRange(json, 0, headerLimit, L"\"totalScreenTimeSeconds\":",
+                        g_dailyStats.totalScreenTimeSeconds);
+  ParseUintFieldInRange(json, 0, headerLimit, L"\"unlockCount\":",
+                        g_dailyStats.unlockCount);
+
+  if (appsArrayPos != std::wstring::npos) {
+    size_t curPos = appsArrayPos;
+    const std::wstring exeKey = L"\"exe\": \"";
+    while (true) {
+      size_t exePos = json.find(exeKey, curPos);
+      if (exePos == std::wstring::npos) {
+        break;
+      }
+
+      std::wstring exeName;
+      size_t exeEnd = 0;
+      if (!ParseJsonStringAt(json, exePos + exeKey.size() - 1, exeName,
+                             exeEnd)) {
+        break;
+      }
+
+      size_t objEnd = json.find(L'}', exeEnd);
+      if (objEnd == std::wstring::npos) {
+        break;
+      }
+
+      std::wstring exePath;
+      const std::wstring pathKey = L"\"exePath\": \"";
+      size_t pathPos = json.find(pathKey, exeEnd);
+      if (pathPos != std::wstring::npos && pathPos < objEnd) {
+        size_t pathEnd = 0;
+        ParseJsonStringAt(json, pathPos + pathKey.size() - 1, exePath, pathEnd);
+      }
+
+      uint32_t seconds = 0;
+      ParseUintFieldInRange(json, exeEnd, objEnd, L"\"seconds\":", seconds);
+
+      uint32_t focusCount = 1;
+      ParseUintFieldInRange(json, exeEnd, objEnd, L"\"focusCount\":",
+                            focusCount);
+
+      if (!exeName.empty() && !IsIgnoredExeName(exeName)) {
+        std::wstring key = ToLowerAscii(exeName);
+        auto &record = g_dailyStats.apps[key];
+        record.exeName = exeName;
+        if (record.exePath.empty() && !exePath.empty()) {
+          record.exePath = exePath;
+        }
+        record.activeSeconds += seconds;
+        record.focusCount += focusCount;
+
+        auto &meta = g_appMetaCache[key];
+        if (meta.exePath.empty() && !exePath.empty()) {
+          meta.exePath = exePath;
+        }
+        if (!meta.nameAttempted && !meta.exePath.empty()) {
+          meta.friendlyName = ReadExeFriendlyName(meta.exePath, exeName);
+          meta.nameAttempted = true;
+        }
+      }
+
+      curPos = objEnd + 1;
+    }
+  }
+
+  LoadRecentHistoryTotals();
 }
 
 // ---------------------------------------------------------------------------
 // Friendly App Name & Real Icon Resolution
 // ---------------------------------------------------------------------------
-bool IsIgnoredExeName(const std::wstring& exeName) {
-    static const WCHAR* const kIgnoredHosts[] = {
-        L"LockApp.exe",
-        L"SearchHost.exe",
-        L"SearchApp.exe",
-        L"SearchFilterHost.exe",
-        L"SearchIndexer.exe",
-        L"ShellExperienceHost.exe",
-        L"StartMenuExperienceHost.exe",
-        L"TextInputHost.exe",
-        L"SystemSettingsBroker.exe",
-        L"RuntimeBroker.exe",
-        L"CredentialUIBroker.exe",
-        L"PickerHost.exe",
-        L"ShellHost.exe",
-        L"taskhostw.exe",
-        L"Consent.exe",
-    };
-    for (const WCHAR* host : kIgnoredHosts) {
-        if (_wcsicmp(exeName.c_str(), host) == 0) {
-            return true;
-        }
+bool IsIgnoredExeName(const std::wstring &exeName) {
+  static const WCHAR *const kIgnoredHosts[] = {
+      L"LockApp.exe",
+      L"SearchHost.exe",
+      L"SearchApp.exe",
+      L"SearchFilterHost.exe",
+      L"SearchIndexer.exe",
+      L"ShellExperienceHost.exe",
+      L"StartMenuExperienceHost.exe",
+      L"TextInputHost.exe",
+      L"SystemSettingsBroker.exe",
+      L"RuntimeBroker.exe",
+      L"CredentialUIBroker.exe",
+      L"PickerHost.exe",
+      L"ShellHost.exe",
+      L"taskhostw.exe",
+      L"Consent.exe",
+  };
+  for (const WCHAR *host : kIgnoredHosts) {
+    if (_wcsicmp(exeName.c_str(), host) == 0) {
+      return true;
     }
-    return false;
+  }
+  return false;
 }
 
-bool IsGenericOsString(const std::wstring& s) {
-    if (s.empty()) {
-        return true;
-    }
-    if (_wcsicmp(s.c_str(), L"Microsoft Windows Operating System") == 0 ||
-        _wcsicmp(s.c_str(), L"Windows Operating System") == 0) {
-        return true;
-    }
-    return s.find(L"Operating System") != std::wstring::npos;
+bool IsGenericOsString(const std::wstring &s) {
+  if (s.empty()) {
+    return true;
+  }
+  if (_wcsicmp(s.c_str(), L"Microsoft Windows Operating System") == 0 ||
+      _wcsicmp(s.c_str(), L"Windows Operating System") == 0) {
+    return true;
+  }
+  return s.find(L"Operating System") != std::wstring::npos;
 }
 
-std::wstring ReadExeFriendlyName(const std::wstring& exePath,
-                                 const std::wstring& exeName) {
-    if (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0) {
-        return L"File Explorer";
-    }
-    if (!exePath.empty()) {
-        DWORD dummy = 0;
-        DWORD verSize = GetFileVersionInfoSizeW(exePath.c_str(), &dummy);
-        if (verSize > 0) {
-            std::vector<BYTE> buf(verSize);
-            if (GetFileVersionInfoW(exePath.c_str(), 0, verSize, buf.data())) {
-                struct LangCodePage {
-                    WORD language;
-                    WORD codePage;
-                };
-                LangCodePage* trans = nullptr;
-                UINT transBytes = 0;
-                if (VerQueryValueW(buf.data(), L"\\VarFileInfo\\Translation",
-                                   reinterpret_cast<LPVOID*>(&trans),
-                                   &transBytes) &&
-                    trans && transBytes >= sizeof(LangCodePage)) {
-                    const WCHAR* fields[] = {L"FileDescription",
-                                             L"ProductName"};
-                    for (const WCHAR* field : fields) {
-                        WCHAR subBlock[64];
-                        StringCchPrintfW(subBlock, ARRAYSIZE(subBlock),
-                                         L"\\StringFileInfo\\%04x%04x\\%s",
-                                         trans[0].language, trans[0].codePage,
-                                         field);
-                        LPWSTR val = nullptr;
-                        UINT valLen = 0;
-                        if (VerQueryValueW(buf.data(), subBlock,
-                                           reinterpret_cast<LPVOID*>(&val),
-                                           &valLen) &&
-                            val && valLen > 1 && val[0] != L'\0') {
-                            std::wstring name(val);
-                            while (!name.empty() &&
-                                   std::iswspace(name.back())) {
-                                name.pop_back();
-                            }
-                            if (!name.empty() && !IsGenericOsString(name)) {
-                                return name;
-                            }
-                        }
-                    }
-                }
+std::wstring ReadExeFriendlyName(const std::wstring &exePath,
+                                 const std::wstring &exeName) {
+  if (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0) {
+    return L"File Explorer";
+  }
+  if (!exePath.empty()) {
+    DWORD dummy = 0;
+    DWORD verSize = GetFileVersionInfoSizeW(exePath.c_str(), &dummy);
+    if (verSize > 0) {
+      std::vector<BYTE> buf(verSize);
+      if (GetFileVersionInfoW(exePath.c_str(), 0, verSize, buf.data())) {
+        struct LangCodePage {
+          WORD language;
+          WORD codePage;
+        };
+        LangCodePage *trans = nullptr;
+        UINT transBytes = 0;
+        if (VerQueryValueW(buf.data(), L"\\VarFileInfo\\Translation",
+                           reinterpret_cast<LPVOID *>(&trans), &transBytes) &&
+            trans && transBytes >= sizeof(LangCodePage)) {
+          const WCHAR *fields[] = {L"FileDescription", L"ProductName"};
+          for (const WCHAR *field : fields) {
+            WCHAR subBlock[64];
+            StringCchPrintfW(subBlock, ARRAYSIZE(subBlock),
+                             L"\\StringFileInfo\\%04x%04x\\%s",
+                             trans[0].language, trans[0].codePage, field);
+            LPWSTR val = nullptr;
+            UINT valLen = 0;
+            if (VerQueryValueW(buf.data(), subBlock,
+                               reinterpret_cast<LPVOID *>(&val), &valLen) &&
+                val && valLen > 1 && val[0] != L'\0') {
+              std::wstring name(val);
+              while (!name.empty() && std::iswspace(name.back())) {
+                name.pop_back();
+              }
+              if (!name.empty() && !IsGenericOsString(name)) {
+                return name;
+              }
             }
+          }
         }
+      }
     }
-    return StripExeExtension(exeName);
+  }
+  return StripExeExtension(exeName);
 }
 
-IWICBitmapSource* ConvertHiconToWicBitmap(HICON hIcon) {
-    if (!hIcon || !g_wicFactory) {
-        return nullptr;
-    }
-
-    IWICBitmap* wicBmp = nullptr;
-    if (FAILED(g_wicFactory->CreateBitmapFromHICON(hIcon, &wicBmp)) ||
-        !wicBmp) {
-        return nullptr;
-    }
-
-    IWICFormatConverter* converter = nullptr;
-    HRESULT hr = g_wicFactory->CreateFormatConverter(&converter);
-    if (SUCCEEDED(hr) && converter) {
-        hr = converter->Initialize(wicBmp, GUID_WICPixelFormat32bppPBGRA,
-                                   WICBitmapDitherTypeNone, nullptr, 0.0,
-                                   WICBitmapPaletteTypeCustom);
-        wicBmp->Release();
-        if (SUCCEEDED(hr)) {
-            return converter;
-        }
-        converter->Release();
-        return nullptr;
-    }
-    wicBmp->Release();
+IWICBitmapSource *ConvertHiconToWicBitmap(HICON hIcon) {
+  if (!hIcon || !g_wicFactory) {
     return nullptr;
+  }
+
+  IWICBitmap *wicBmp = nullptr;
+  if (FAILED(g_wicFactory->CreateBitmapFromHICON(hIcon, &wicBmp)) || !wicBmp) {
+    return nullptr;
+  }
+
+  IWICFormatConverter *converter = nullptr;
+  HRESULT hr = g_wicFactory->CreateFormatConverter(&converter);
+  if (SUCCEEDED(hr) && converter) {
+    hr = converter->Initialize(wicBmp, GUID_WICPixelFormat32bppPBGRA,
+                               WICBitmapDitherTypeNone, nullptr, 0.0,
+                               WICBitmapPaletteTypeCustom);
+    wicBmp->Release();
+    if (SUCCEEDED(hr)) {
+      return converter;
+    }
+    converter->Release();
+    return nullptr;
+  }
+  wicBmp->Release();
+  return nullptr;
 }
 
-void UpdateAppMetadataCache(const std::wstring& key,
-                            const std::wstring& exeName,
-                            const std::wstring& exePath,
-                            HWND hwnd) {
-    auto& meta = g_appMetaCache[key];
-    if (meta.exePath.empty() && !exePath.empty()) {
-        meta.exePath = exePath;
-    }
-    if (!meta.nameAttempted && !meta.exePath.empty()) {
-        meta.friendlyName = ReadExeFriendlyName(meta.exePath, exeName);
-        meta.nameAttempted = true;
-    } else if (meta.friendlyName.empty()) {
-        meta.friendlyName = (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0)
-                                ? L"File Explorer"
-                                : StripExeExtension(exeName);
-    }
+void UpdateAppMetadataCache(const std::wstring &key,
+                            const std::wstring &exeName,
+                            const std::wstring &exePath, HWND hwnd) {
+  auto &meta = g_appMetaCache[key];
+  if (meta.exePath.empty() && !exePath.empty()) {
+    meta.exePath = exePath;
+  }
+  if (!meta.nameAttempted && !meta.exePath.empty()) {
+    meta.friendlyName = ReadExeFriendlyName(meta.exePath, exeName);
+    meta.nameAttempted = true;
+  } else if (meta.friendlyName.empty()) {
+    meta.friendlyName = (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0)
+                            ? L"File Explorer"
+                            : StripExeExtension(exeName);
+  }
 
-    if (meta.wicIcon || g_appMetaCache.size() > kMaxCachedIcons) {
-        return;
-    }
+  if (meta.wicIcon || g_appMetaCache.size() > kMaxCachedIcons) {
+    return;
+  }
 
-    // 1. Try live window icon first (handles UWP apps like WhatsApp/Settings).
-    if (hwnd && IsWindow(hwnd) && !meta.hwndIconAttempted) {
-        meta.hwndIconAttempted = true;
-        DWORD_PTR iconRes = 0;
-        if (SendMessageTimeoutW(hwnd, WM_GETICON, ICON_BIG, 0,
-                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &iconRes) &&
-            iconRes) {
-            meta.wicIcon =
-                ConvertHiconToWicBitmap(reinterpret_cast<HICON>(iconRes));
-        }
-        if (!meta.wicIcon &&
-            SendMessageTimeoutW(hwnd, WM_GETICON, ICON_SMALL2, 0,
-                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &iconRes) &&
-            iconRes) {
-            meta.wicIcon =
-                ConvertHiconToWicBitmap(reinterpret_cast<HICON>(iconRes));
-        }
-        if (!meta.wicIcon) {
-            ULONG_PTR clsIcon = GetClassLongPtrW(hwnd, GCLP_HICON);
-            if (!clsIcon) {
-                clsIcon = GetClassLongPtrW(hwnd, GCLP_HICONSM);
-            }
-            if (clsIcon) {
-                meta.wicIcon =
-                    ConvertHiconToWicBitmap(reinterpret_cast<HICON>(clsIcon));
-            }
-        }
+  // 1. Try live window icon first (handles UWP apps like WhatsApp/Settings).
+  if (hwnd && IsWindow(hwnd) && !meta.hwndIconAttempted) {
+    meta.hwndIconAttempted = true;
+    DWORD_PTR iconRes = 0;
+    if (SendMessageTimeoutW(hwnd, WM_GETICON, ICON_BIG, 0,
+                            SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &iconRes) &&
+        iconRes) {
+      meta.wicIcon = ConvertHiconToWicBitmap(reinterpret_cast<HICON>(iconRes));
     }
+    if (!meta.wicIcon &&
+        SendMessageTimeoutW(hwnd, WM_GETICON, ICON_SMALL2, 0,
+                            SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &iconRes) &&
+        iconRes) {
+      meta.wicIcon = ConvertHiconToWicBitmap(reinterpret_cast<HICON>(iconRes));
+    }
+    if (!meta.wicIcon) {
+      ULONG_PTR clsIcon = GetClassLongPtrW(hwnd, GCLP_HICON);
+      if (!clsIcon) {
+        clsIcon = GetClassLongPtrW(hwnd, GCLP_HICONSM);
+      }
+      if (clsIcon) {
+        meta.wicIcon =
+            ConvertHiconToWicBitmap(reinterpret_cast<HICON>(clsIcon));
+      }
+    }
+  }
 
-    // 2. Fallback to executable shell icon / PE resource icon.
-    if (!meta.wicIcon && !meta.exePath.empty() && !meta.pathIconAttempted) {
-        meta.pathIconAttempted = true;
-        SHFILEINFOW sfi{};
-        if (SHGetFileInfoW(meta.exePath.c_str(), 0, &sfi, sizeof(sfi),
-                           SHGFI_ICON | SHGFI_LARGEICON) &&
-            sfi.hIcon) {
-            meta.wicIcon = ConvertHiconToWicBitmap(sfi.hIcon);
-            DestroyIcon(sfi.hIcon);
-        }
-        if (!meta.wicIcon) {
-            HICON hLarge = nullptr;
-            if (ExtractIconExW(meta.exePath.c_str(), 0, &hLarge, nullptr, 1) >
-                    0 &&
-                hLarge) {
-                meta.wicIcon = ConvertHiconToWicBitmap(hLarge);
-                DestroyIcon(hLarge);
-            }
-        }
+  // 2. Fallback to executable shell icon / PE resource icon.
+  if (!meta.wicIcon && !meta.exePath.empty() && !meta.pathIconAttempted) {
+    meta.pathIconAttempted = true;
+    SHFILEINFOW sfi{};
+    if (SHGetFileInfoW(meta.exePath.c_str(), 0, &sfi, sizeof(sfi),
+                       SHGFI_ICON | SHGFI_LARGEICON) &&
+        sfi.hIcon) {
+      meta.wicIcon = ConvertHiconToWicBitmap(sfi.hIcon);
+      DestroyIcon(sfi.hIcon);
     }
+    if (!meta.wicIcon) {
+      HICON hLarge = nullptr;
+      if (ExtractIconExW(meta.exePath.c_str(), 0, &hLarge, nullptr, 1) > 0 &&
+          hLarge) {
+        meta.wicIcon = ConvertHiconToWicBitmap(hLarge);
+        DestroyIcon(hLarge);
+      }
+    }
+  }
 }
 
-std::wstring LookupAppPathsRegistry(const std::wstring& exeName) {
-    const HKEY roots[] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
-    std::wstring subKey =
-        L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" +
-        exeName;
-    for (HKEY root : roots) {
-        WCHAR buf[1024] = {};
-        DWORD bufBytes = sizeof(buf);
-        DWORD type = 0;
-        if (RegGetValueW(root, subKey.c_str(), nullptr,
-                         RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, &type, buf,
-                         &bufBytes) == ERROR_SUCCESS &&
-            buf[0] != L'\0') {
-            std::wstring candidate(buf);
-            if (!candidate.empty() && candidate.front() == L'"' &&
-                candidate.back() == L'"' && candidate.size() >= 2) {
-                candidate = candidate.substr(1, candidate.size() - 2);
-            }
-            if (GetFileAttributesW(candidate.c_str()) !=
-                INVALID_FILE_ATTRIBUTES) {
-                return candidate;
-            }
-        }
+std::wstring LookupAppPathsRegistry(const std::wstring &exeName) {
+  const HKEY roots[] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+  std::wstring subKey =
+      L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + exeName;
+  for (HKEY root : roots) {
+    WCHAR buf[1024] = {};
+    DWORD bufBytes = sizeof(buf);
+    DWORD type = 0;
+    if (RegGetValueW(root, subKey.c_str(), nullptr,
+                     RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, &type, buf,
+                     &bufBytes) == ERROR_SUCCESS &&
+        buf[0] != L'\0') {
+      std::wstring candidate(buf);
+      if (!candidate.empty() && candidate.front() == L'"' &&
+          candidate.back() == L'"' && candidate.size() >= 2) {
+        candidate = candidate.substr(1, candidate.size() - 2);
+      }
+      if (GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        return candidate;
+      }
     }
-    return {};
+  }
+  return {};
 }
 
 struct VisibleWindowSearch {
-    const std::unordered_map<std::wstring, size_t>* neededKeys;
-    std::unordered_map<std::wstring, HWND> foundHwnds;
+  const std::unordered_map<std::wstring, size_t> *neededKeys;
+  std::unordered_map<std::wstring, HWND> foundHwnds;
 };
 
 BOOL CALLBACK EnumMissingIconWindowsProc(HWND hwnd, LPARAM lParam) {
-    if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER) != nullptr) {
-        return TRUE;
+  if (!IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER) != nullptr) {
+    return TRUE;
+  }
+  DWORD pid = 0;
+  GetWindowThreadProcessId(hwnd, &pid);
+  if (pid == 0 || pid == GetCurrentProcessId()) {
+    return TRUE;
+  }
+  std::wstring name;
+  std::wstring path;
+  if (!GetProcessImageByPid(pid, name, path)) {
+    return TRUE;
+  }
+  std::wstring key = ToLowerAscii(name);
+  auto *search = reinterpret_cast<VisibleWindowSearch *>(lParam);
+  if (search->neededKeys->count(key) && !search->foundHwnds.count(key)) {
+    search->foundHwnds[key] = hwnd;
+    auto &meta = g_appMetaCache[key];
+    if (meta.exePath.empty() && !path.empty()) {
+      meta.exePath = path;
     }
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    if (pid == 0 || pid == GetCurrentProcessId()) {
-        return TRUE;
-    }
-    std::wstring name;
-    std::wstring path;
-    if (!GetProcessImageByPid(pid, name, path)) {
-        return TRUE;
-    }
-    std::wstring key = ToLowerAscii(name);
-    auto* search = reinterpret_cast<VisibleWindowSearch*>(lParam);
-    if (search->neededKeys->count(key) && !search->foundHwnds.count(key)) {
-        search->foundHwnds[key] = hwnd;
-        auto& meta = g_appMetaCache[key];
-        if (meta.exePath.empty() && !path.empty()) {
-            meta.exePath = path;
-        }
-    }
-    return (search->foundHwnds.size() < search->neededKeys->size()) ? TRUE
-                                                                    : FALSE;
+  }
+  return (search->foundHwnds.size() < search->neededKeys->size()) ? TRUE
+                                                                  : FALSE;
 }
 
-void ResolveMissingVisibleAppMetadata(const std::vector<AppUsageRecord>& apps,
-                                      int startIndex,
-                                      int count) {
-    std::unordered_map<std::wstring, size_t> needPathOrIcon;
-    for (int r = 0; r < count; ++r) {
-        int idx = startIndex + r;
-        if (idx < 0 || idx >= static_cast<int>(apps.size())) {
-            continue;
-        }
-        const auto& app = apps[static_cast<size_t>(idx)];
-        std::wstring key = ToLowerAscii(app.exeName);
-        auto& meta = g_appMetaCache[key];
-        if (meta.exePath.empty() && !app.exePath.empty()) {
-            meta.exePath = app.exePath;
-        }
-        if (!meta.wicIcon &&
-            (!meta.pidScanAttempted || (!meta.exePath.empty() && !meta.pathIconAttempted))) {
-            needPathOrIcon[key] = static_cast<size_t>(idx);
-        }
+void ResolveMissingVisibleAppMetadata(const std::vector<AppUsageRecord> &apps,
+                                      int startIndex, int count) {
+  std::unordered_map<std::wstring, size_t> needPathOrIcon;
+  for (int r = 0; r < count; ++r) {
+    int idx = startIndex + r;
+    if (idx < 0 || idx >= static_cast<int>(apps.size())) {
+      continue;
     }
-    if (needPathOrIcon.empty()) {
-        return;
+    const auto &app = apps[static_cast<size_t>(idx)];
+    std::wstring key = ToLowerAscii(app.exeName);
+    auto &meta = g_appMetaCache[key];
+    if (meta.exePath.empty() && !app.exePath.empty()) {
+      meta.exePath = app.exePath;
     }
+    if (!meta.wicIcon && (!meta.pidScanAttempted ||
+                          (!meta.exePath.empty() && !meta.pathIconAttempted))) {
+      needPathOrIcon[key] = static_cast<size_t>(idx);
+    }
+  }
+  if (needPathOrIcon.empty()) {
+    return;
+  }
 
-    // Check running processes if any visible item lacks exePath or window icon.
-    bool anyNeedsScan = false;
-    for (const auto& pair : needPathOrIcon) {
-        const auto& meta = g_appMetaCache[pair.first];
-        if (!meta.pidScanAttempted) {
-            anyNeedsScan = true;
-            break;
-        }
+  // Check running processes if any visible item lacks exePath or window icon.
+  bool anyNeedsScan = false;
+  for (const auto &pair : needPathOrIcon) {
+    const auto &meta = g_appMetaCache[pair.first];
+    if (!meta.pidScanAttempted) {
+      anyNeedsScan = true;
+      break;
     }
+  }
 
-    VisibleWindowSearch winSearch{&needPathOrIcon, {}};
-    if (anyNeedsScan) {
-        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (snap != INVALID_HANDLE_VALUE) {
-            PROCESSENTRY32W pe{};
-            pe.dwSize = sizeof(pe);
-            if (Process32FirstW(snap, &pe)) {
-                do {
-                    std::wstring key = ToLowerAscii(pe.szExeFile);
-                    if (needPathOrIcon.count(key)) {
-                        auto& meta = g_appMetaCache[key];
-                        if (meta.exePath.empty()) {
-                            std::wstring procName;
-                            std::wstring procPath;
-                            if (GetProcessImageByPid(pe.th32ProcessID, procName,
-                                                     procPath) &&
-                                !procPath.empty()) {
-                                meta.exePath = procPath;
-                            }
-                        }
-                    }
-                } while (Process32NextW(snap, &pe));
+  VisibleWindowSearch winSearch{&needPathOrIcon, {}};
+  if (anyNeedsScan) {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+      PROCESSENTRY32W pe{};
+      pe.dwSize = sizeof(pe);
+      if (Process32FirstW(snap, &pe)) {
+        do {
+          std::wstring key = ToLowerAscii(pe.szExeFile);
+          if (needPathOrIcon.count(key)) {
+            auto &meta = g_appMetaCache[key];
+            if (meta.exePath.empty()) {
+              std::wstring procName;
+              std::wstring procPath;
+              if (GetProcessImageByPid(pe.th32ProcessID, procName, procPath) &&
+                  !procPath.empty()) {
+                meta.exePath = procPath;
+              }
             }
-            CloseHandle(snap);
-        }
-
-        EnumWindows(EnumMissingIconWindowsProc,
-                    reinterpret_cast<LPARAM>(&winSearch));
+          }
+        } while (Process32NextW(snap, &pe));
+      }
+      CloseHandle(snap);
     }
 
-    for (const auto& pair : needPathOrIcon) {
-        const auto& app = apps[pair.second];
-        auto& meta = g_appMetaCache[pair.first];
-        meta.pidScanAttempted = true;
-        if (meta.exePath.empty()) {
-            meta.exePath = LookupAppPathsRegistry(app.exeName);
-        }
-        HWND foundHwnd = winSearch.foundHwnds.count(pair.first)
-                             ? winSearch.foundHwnds[pair.first]
-                             : nullptr;
-        UpdateAppMetadataCache(pair.first, app.exeName, meta.exePath,
-                               foundHwnd);
+    EnumWindows(EnumMissingIconWindowsProc,
+                reinterpret_cast<LPARAM>(&winSearch));
+  }
+
+  for (const auto &pair : needPathOrIcon) {
+    const auto &app = apps[pair.second];
+    auto &meta = g_appMetaCache[pair.first];
+    meta.pidScanAttempted = true;
+    if (meta.exePath.empty()) {
+      meta.exePath = LookupAppPathsRegistry(app.exeName);
     }
+    HWND foundHwnd = winSearch.foundHwnds.count(pair.first)
+                         ? winSearch.foundHwnds[pair.first]
+                         : nullptr;
+    UpdateAppMetadataCache(pair.first, app.exeName, meta.exePath, foundHwnd);
+  }
 }
 
-std::wstring GetFriendlyAppName(const std::wstring& exeName) {
-    std::wstring key = ToLowerAscii(exeName);
-    auto it = g_appMetaCache.find(key);
-    if (it != g_appMetaCache.end() && !it->second.friendlyName.empty()) {
-        return it->second.friendlyName;
-    }
+std::wstring GetFriendlyAppName(const std::wstring &exeName) {
+  std::wstring key = ToLowerAscii(exeName);
+  auto it = g_appMetaCache.find(key);
+  if (it != g_appMetaCache.end() && !it->second.friendlyName.empty()) {
+    return it->second.friendlyName;
+  }
 
-    if (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0) {
-        return L"File Explorer";
-    }
-    return StripExeExtension(exeName);
+  if (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0) {
+    return L"File Explorer";
+  }
+  return StripExeExtension(exeName);
 }
 
 // ---------------------------------------------------------------------------
 // Active Window & Process Resolution
 // ---------------------------------------------------------------------------
-bool GetProcessImageByPid(DWORD pid,
-                          std::wstring& outExeName,
-                          std::wstring& outFullPath) {
-    if (pid == 0) {
-        return false;
+bool GetProcessImageByPid(DWORD pid, std::wstring &outExeName,
+                          std::wstring &outFullPath) {
+  if (pid == 0) {
+    return false;
+  }
+
+  HANDLE hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!hProcess) {
+    return false;
+  }
+
+  WCHAR fullPath[1024];
+  DWORD pathSize = ARRAYSIZE(fullPath);
+  bool ok = false;
+
+  if (QueryFullProcessImageNameW(hProcess, 0, fullPath, &pathSize)) {
+    const WCHAR *slash = std::wcsrchr(fullPath, L'\\');
+    PCWSTR fileName = slash ? (slash + 1) : fullPath;
+    if (fileName && *fileName) {
+      outExeName = fileName;
+      outFullPath = fullPath;
+      ok = true;
     }
+  }
 
-    HANDLE hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!hProcess) {
-        return false;
-    }
-
-    WCHAR fullPath[1024];
-    DWORD pathSize = ARRAYSIZE(fullPath);
-    bool ok = false;
-
-    if (QueryFullProcessImageNameW(hProcess, 0, fullPath, &pathSize)) {
-        const WCHAR* slash = std::wcsrchr(fullPath, L'\\');
-        PCWSTR fileName = slash ? (slash + 1) : fullPath;
-        if (fileName && *fileName) {
-            outExeName = fileName;
-            outFullPath = fullPath;
-            ok = true;
-        }
-    }
-
-    CloseHandle(hProcess);
-    return ok;
+  CloseHandle(hProcess);
+  return ok;
 }
 
 struct UwpChildSearch {
-    DWORD hostPid;
-    DWORD coreWindowPid;
-    HWND coreWindowHwnd;
-    DWORD fallbackPid;
-    HWND fallbackHwnd;
+  DWORD hostPid;
+  DWORD coreWindowPid;
+  HWND coreWindowHwnd;
+  DWORD fallbackPid;
+  HWND fallbackHwnd;
 };
 
 BOOL CALLBACK EnumUwpChildProc(HWND hChild, LPARAM lParam) {
-    auto* search = reinterpret_cast<UwpChildSearch*>(lParam);
-    DWORD childPid = 0;
-    GetWindowThreadProcessId(hChild, &childPid);
-    if (childPid == 0 || childPid == search->hostPid) {
-        return TRUE;
-    }
-
-    WCHAR className[64] = {};
-    if (GetClassNameW(hChild, className, ARRAYSIZE(className)) > 0 &&
-        wcscmp(className, L"Windows.UI.Core.CoreWindow") == 0) {
-        search->coreWindowPid = childPid;
-        search->coreWindowHwnd = hChild;
-        return FALSE;
-    }
-
-    if (search->fallbackPid == 0) {
-        search->fallbackPid = childPid;
-        search->fallbackHwnd = hChild;
-    }
+  auto *search = reinterpret_cast<UwpChildSearch *>(lParam);
+  DWORD childPid = 0;
+  GetWindowThreadProcessId(hChild, &childPid);
+  if (childPid == 0 || childPid == search->hostPid) {
     return TRUE;
+  }
+
+  WCHAR className[64] = {};
+  if (GetClassNameW(hChild, className, ARRAYSIZE(className)) > 0 &&
+      wcscmp(className, L"Windows.UI.Core.CoreWindow") == 0) {
+    search->coreWindowPid = childPid;
+    search->coreWindowHwnd = hChild;
+    return FALSE;
+  }
+
+  if (search->fallbackPid == 0) {
+    search->fallbackPid = childPid;
+    search->fallbackHwnd = hChild;
+  }
+  return TRUE;
 }
 
-bool IsIgnoredShellSurface(HWND hwnd, const std::wstring& exeName) {
-    if (IsIgnoredExeName(exeName)) {
+bool IsIgnoredShellSurface(HWND hwnd, const std::wstring &exeName) {
+  if (IsIgnoredExeName(exeName)) {
+    return true;
+  }
+  if (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0) {
+    WCHAR cls[64] = {};
+    if (GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) > 0) {
+      if (wcscmp(cls, L"Shell_TrayWnd") == 0 ||
+          wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
+          wcscmp(cls, L"NotifyIconOverflowWindow") == 0 ||
+          wcscmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0 ||
+          wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0) {
         return true;
+      }
     }
-    if (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0) {
-        WCHAR cls[64] = {};
-        if (GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) > 0) {
-            if (wcscmp(cls, L"Shell_TrayWnd") == 0 ||
-                wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
-                wcscmp(cls, L"NotifyIconOverflowWindow") == 0 ||
-                wcscmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0 ||
-                wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0) {
-                return true;
-            }
-        }
-    }
-    return false;
+  }
+  return false;
 }
 
-bool ResolveForegroundApp(std::wstring& outExeName,
-                          std::wstring& outExePath,
-                          HWND& outTargetHwnd) {
-    HWND hwnd = GetForegroundWindow();
-    if (!hwnd || !IsWindow(hwnd)) {
-        return false;
-    }
+bool ResolveForegroundApp(std::wstring &outExeName, std::wstring &outExePath,
+                          HWND &outTargetHwnd) {
+  HWND hwnd = GetForegroundWindow();
+  if (!hwnd || !IsWindow(hwnd)) {
+    return false;
+  }
 
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    if (pid == 0 || pid == GetCurrentProcessId()) {
-        return false;
-    }
+  DWORD pid = 0;
+  GetWindowThreadProcessId(hwnd, &pid);
+  if (pid == 0 || pid == GetCurrentProcessId()) {
+    return false;
+  }
 
-    if (!GetProcessImageByPid(pid, outExeName, outExePath)) {
-        return false;
-    }
+  if (!GetProcessImageByPid(pid, outExeName, outExePath)) {
+    return false;
+  }
 
-    outTargetHwnd = hwnd;
+  outTargetHwnd = hwnd;
 
-    if (_wcsicmp(outExeName.c_str(), L"ApplicationFrameHost.exe") == 0) {
-        UwpChildSearch search{pid, 0, nullptr, 0, nullptr};
-        EnumChildWindows(hwnd, EnumUwpChildProc,
-                         reinterpret_cast<LPARAM>(&search));
-        DWORD resolvedPid =
-            search.coreWindowPid ? search.coreWindowPid : search.fallbackPid;
-        if (resolvedPid != 0) {
-            std::wstring childName;
-            std::wstring childPath;
-            if (GetProcessImageByPid(resolvedPid, childName, childPath)) {
-                outExeName = childName;
-                outExePath = childPath;
-                if (search.coreWindowHwnd) {
-                    outTargetHwnd = search.coreWindowHwnd;
-                } else if (search.fallbackHwnd) {
-                    outTargetHwnd = search.fallbackHwnd;
-                }
-            }
+  if (_wcsicmp(outExeName.c_str(), L"ApplicationFrameHost.exe") == 0) {
+    UwpChildSearch search{pid, 0, nullptr, 0, nullptr};
+    EnumChildWindows(hwnd, EnumUwpChildProc, reinterpret_cast<LPARAM>(&search));
+    DWORD resolvedPid =
+        search.coreWindowPid ? search.coreWindowPid : search.fallbackPid;
+    if (resolvedPid != 0) {
+      std::wstring childName;
+      std::wstring childPath;
+      if (GetProcessImageByPid(resolvedPid, childName, childPath)) {
+        outExeName = childName;
+        outExePath = childPath;
+        if (search.coreWindowHwnd) {
+          outTargetHwnd = search.coreWindowHwnd;
+        } else if (search.fallbackHwnd) {
+          outTargetHwnd = search.fallbackHwnd;
         }
+      }
     }
+  }
 
-    if (IsIgnoredShellSurface(hwnd, outExeName)) {
-        return false;
-    }
+  if (IsIgnoredShellSurface(hwnd, outExeName)) {
+    return false;
+  }
 
-    return !outExeName.empty();
+  return !outExeName.empty();
 }
 
 // ---------------------------------------------------------------------------
 // User Inactivity & Lock Detection
 // ---------------------------------------------------------------------------
 bool CheckIsUserIdle(int thresholdSeconds) {
-    if (g_isSystemSuspended || g_isSessionLocked) {
-        return true;
-    }
+  if (g_isSystemSuspended || g_isSessionLocked) {
+    return true;
+  }
 
-    HDESK hDesk = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
-    if (!hDesk) {
-        return true;
-    }
-    CloseDesktop(hDesk);
+  HDESK hDesk = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+  if (!hDesk) {
+    return true;
+  }
+  CloseDesktop(hDesk);
 
-    LASTINPUTINFO lii = {};
-    lii.cbSize = sizeof(LASTINPUTINFO);
-    if (!GetLastInputInfo(&lii)) {
-        return false;
-    }
+  LASTINPUTINFO lii = {};
+  lii.cbSize = sizeof(LASTINPUTINFO);
+  if (!GetLastInputInfo(&lii)) {
+    return false;
+  }
 
-    // GetTickCount() matches LASTINPUTINFO.dwTime (32-bit tick counter).
-    DWORD currentTick = GetTickCount();
-    DWORD idleMs = currentTick - lii.dwTime;
-    return idleMs >= static_cast<DWORD>(thresholdSeconds) * 1000U;
+  // GetTickCount() matches LASTINPUTINFO.dwTime (32-bit tick counter).
+  DWORD currentTick = GetTickCount();
+  DWORD idleMs = currentTick - lii.dwTime;
+  return idleMs >= static_cast<DWORD>(thresholdSeconds) * 1000U;
 }
 
 // ---------------------------------------------------------------------------
 // Tracking Tick
 // ---------------------------------------------------------------------------
 void OnTrackingTick(uint32_t elapsedSeconds) {
-    std::wstring currentDate = GetCurrentDateString();
-    if (g_dailyStats.dateString.empty()) {
-        g_dailyStats.dateString = currentDate;
-    } else if (g_dailyStats.dateString != currentDate) {
-        if (g_storageReady && IsValidDateString(g_dailyStats.dateString)) {
-            std::wstring archivePath = g_historyDirectory + L"\\" +
-                                       g_dailyStats.dateString + L".json";
-            SaveDailyStatsSnapshot(archivePath, g_dailyStats);
-        }
-
-        g_dailyStats.dateString = currentDate;
-        g_dailyStats.totalScreenTimeSeconds = 0;
-        g_dailyStats.unlockCount = 1;
-        g_dailyStats.apps.clear();
-        g_currentActiveAppKey.clear();
-        g_currentActiveAppDisplay.clear();
-
-        if (g_storageReady) {
-            SaveDailyStatsSnapshot(g_todayJsonPath, g_dailyStats);
-        }
-        g_statsDirty = false;
-        LoadRecentHistoryTotals();
+  std::wstring currentDate = GetCurrentDateString();
+  if (g_dailyStats.dateString.empty()) {
+    g_dailyStats.dateString = currentDate;
+  } else if (g_dailyStats.dateString != currentDate) {
+    if (g_storageReady && IsValidDateString(g_dailyStats.dateString)) {
+      std::wstring archivePath =
+          g_historyDirectory + L"\\" + g_dailyStats.dateString + L".json";
+      SaveDailyStatsSnapshot(archivePath, g_dailyStats);
     }
 
-    g_isUserIdle = CheckIsUserIdle(g_settings.idleThresholdSeconds);
-    if (g_isUserIdle) {
-        return;
+    g_dailyStats.dateString = currentDate;
+    g_dailyStats.totalScreenTimeSeconds = 0;
+    g_dailyStats.unlockCount = 1;
+    g_dailyStats.apps.clear();
+    g_currentActiveAppKey.clear();
+    g_currentActiveAppDisplay.clear();
+
+    if (g_storageReady) {
+      SaveDailyStatsSnapshot(g_todayJsonPath, g_dailyStats);
     }
+    g_statsDirty = false;
+    LoadRecentHistoryTotals();
+  }
 
-    std::wstring activeExe;
-    std::wstring activePath;
-    HWND targetHwnd = nullptr;
-    if (!ResolveForegroundApp(activeExe, activePath, targetHwnd)) {
-        return;
-    }
+  g_isUserIdle = CheckIsUserIdle(g_settings.idleThresholdSeconds);
+  if (g_isUserIdle) {
+    return;
+  }
 
-    std::wstring activeKey = ToLowerAscii(activeExe);
-    UpdateAppMetadataCache(activeKey, activeExe, activePath, targetHwnd);
+  std::wstring activeExe;
+  std::wstring activePath;
+  HWND targetHwnd = nullptr;
+  if (!ResolveForegroundApp(activeExe, activePath, targetHwnd)) {
+    return;
+  }
 
-    g_dailyStats.totalScreenTimeSeconds += elapsedSeconds;
+  std::wstring activeKey = ToLowerAscii(activeExe);
+  UpdateAppMetadataCache(activeKey, activeExe, activePath, targetHwnd);
 
-    auto& record = g_dailyStats.apps[activeKey];
-    if (record.exeName.empty()) {
-        record.exeName = activeExe;
-        record.activeSeconds = 0;
-        record.focusCount = 0;
-    }
-    if (record.exePath.empty() && !activePath.empty()) {
-        record.exePath = activePath;
-    }
+  g_dailyStats.totalScreenTimeSeconds += elapsedSeconds;
 
-    if (activeKey != g_currentActiveAppKey) {
-        record.focusCount++;
-        record.exeName = activeExe;
-        g_currentActiveAppKey = activeKey;
-        g_currentActiveAppDisplay = activeExe;
-    }
+  auto &record = g_dailyStats.apps[activeKey];
+  if (record.exeName.empty()) {
+    record.exeName = activeExe;
+    record.activeSeconds = 0;
+    record.focusCount = 0;
+  }
+  if (record.exePath.empty() && !activePath.empty()) {
+    record.exePath = activePath;
+  }
 
-    record.activeSeconds += elapsedSeconds;
-    g_statsDirty = true;
+  if (activeKey != g_currentActiveAppKey) {
+    record.focusCount++;
+    record.exeName = activeExe;
+    g_currentActiveAppKey = activeKey;
+    g_currentActiveAppDisplay = activeExe;
+  }
+
+  record.activeSeconds += elapsedSeconds;
+  g_statsDirty = true;
 }
 
 // ---------------------------------------------------------------------------
 // Direct2D / DirectWrite Flyout Rendering
 // ---------------------------------------------------------------------------
 void ReleaseD2DTargetAndBitmaps() {
-    for (auto& pair : g_d2dIconCache) {
-        SafeRelease(pair.second);
-    }
-    g_d2dIconCache.clear();
-    SafeRelease(g_headerLogoBitmap);
-    SafeRelease(g_renderTarget);
+  for (auto &pair : g_d2dIconCache) {
+    SafeRelease(pair.second);
+  }
+  g_d2dIconCache.clear();
+  SafeRelease(g_headerLogoBitmap);
+  SafeRelease(g_renderTarget);
 }
 
 void ReleaseTextFormats() {
-    SafeRelease(g_fmtTitle);
-    SafeRelease(g_fmtSection);
-    SafeRelease(g_fmtHeroValue);
-    SafeRelease(g_fmtHeroSec);
-    SafeRelease(g_fmtRingPct);
-    SafeRelease(g_fmtBody);
-    SafeRelease(g_fmtBodyBold);
-    SafeRelease(g_fmtSmall);
-    SafeRelease(g_fmtSmallRight);
-    SafeRelease(g_fmtCenterSmall);
-    SafeRelease(g_fmtGuideBody);
-    g_textFormatsDpi = 0;
+  SafeRelease(g_fmtTitle);
+  SafeRelease(g_fmtSection);
+  SafeRelease(g_fmtHeroValue);
+  SafeRelease(g_fmtHeroSec);
+  SafeRelease(g_fmtRingPct);
+  SafeRelease(g_fmtBody);
+  SafeRelease(g_fmtBodyBold);
+  SafeRelease(g_fmtSmall);
+  SafeRelease(g_fmtSmallRight);
+  SafeRelease(g_fmtCenterSmall);
+  SafeRelease(g_fmtGuideBody);
+  g_textFormatsDpi = 0;
 }
 
 bool EnsureGraphicsFactories() {
-    if (!g_d2dFactory) {
-        if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,
-                                     &g_d2dFactory))) {
-            return false;
-        }
+  if (!g_d2dFactory) {
+    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,
+                                 &g_d2dFactory))) {
+      return false;
     }
-    if (!g_dwriteFactory) {
-        if (FAILED(DWriteCreateFactory(
-                DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-                reinterpret_cast<IUnknown**>(&g_dwriteFactory)))) {
-            return false;
-        }
+  }
+  if (!g_dwriteFactory) {
+    if (FAILED(DWriteCreateFactory(
+            DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+            reinterpret_cast<IUnknown **>(&g_dwriteFactory)))) {
+      return false;
     }
-    if (g_dwriteFactory && !g_tabularTypography) {
-        if (SUCCEEDED(g_dwriteFactory->CreateTypography(&g_tabularTypography)) &&
-            g_tabularTypography) {
-            DWRITE_FONT_FEATURE feat{DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
-                                     1};
-            g_tabularTypography->AddFontFeature(feat);
-        }
+  }
+  if (g_dwriteFactory && !g_tabularTypography) {
+    if (SUCCEEDED(g_dwriteFactory->CreateTypography(&g_tabularTypography)) &&
+        g_tabularTypography) {
+      DWRITE_FONT_FEATURE feat{DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES, 1};
+      g_tabularTypography->AddFontFeature(feat);
     }
-    if (!g_wicFactory) {
-        CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                         IID_PPV_ARGS(&g_wicFactory));
-    }
-    return true;
+  }
+  if (!g_wicFactory) {
+    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                     IID_PPV_ARGS(&g_wicFactory));
+  }
+  return true;
 }
 
-std::vector<BYTE> DecodeBase64Ascii(const char* src) {
-    std::vector<BYTE> out;
-    int val = 0;
-    int valb = -8;
-    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(src);
-         *p; ++p) {
-        unsigned char c = *p;
-        int d = -1;
-        if (c >= 'A' && c <= 'Z') {
-            d = c - 'A';
-        } else if (c >= 'a' && c <= 'z') {
-            d = c - 'a' + 26;
-        } else if (c >= '0' && c <= '9') {
-            d = c - '0' + 52;
-        } else if (c == '+') {
-            d = 62;
-        } else if (c == '/') {
-            d = 63;
-        } else if (c == '=') {
-            break;
+std::vector<BYTE> DecodeBase64Ascii(const char *src) {
+  std::vector<BYTE> out;
+  int val = 0;
+  int valb = -8;
+  for (const unsigned char *p = reinterpret_cast<const unsigned char *>(src);
+       *p; ++p) {
+    unsigned char c = *p;
+    int d = -1;
+    if (c >= 'A' && c <= 'Z') {
+      d = c - 'A';
+    } else if (c >= 'a' && c <= 'z') {
+      d = c - 'a' + 26;
+    } else if (c >= '0' && c <= '9') {
+      d = c - '0' + 52;
+    } else if (c == '+') {
+      d = 62;
+    } else if (c == '/') {
+      d = 63;
+    } else if (c == '=') {
+      break;
+    } else {
+      continue;
+    }
+    val = (val << 6) + d;
+    valb += 6;
+    if (valb >= 0) {
+      out.push_back(static_cast<BYTE>((val >> valb) & 0xFF));
+      valb -= 8;
+    }
+  }
+  return out;
+}
+
+IWICBitmapSource *DecodeEmbeddedPngWic(const char *logoB64) {
+  if (!g_wicFactory) {
+    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                     IID_PPV_ARGS(&g_wicFactory));
+  }
+  if (!g_wicFactory || !logoB64) {
+    return nullptr;
+  }
+
+  std::vector<BYTE> pngBytes = DecodeBase64Ascii(logoB64);
+  if (pngBytes.empty()) {
+    return nullptr;
+  }
+
+  HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, pngBytes.size());
+  if (!hMem) {
+    return nullptr;
+  }
+  void *memPtr = GlobalLock(hMem);
+  if (!memPtr) {
+    GlobalFree(hMem);
+    return nullptr;
+  }
+  CopyMemory(memPtr, pngBytes.data(), pngBytes.size());
+  GlobalUnlock(hMem);
+
+  IStream *stream = nullptr;
+  if (FAILED(CreateStreamOnHGlobal(hMem, TRUE, &stream)) || !stream) {
+    GlobalFree(hMem);
+    return nullptr;
+  }
+
+  IWICBitmapSource *result = nullptr;
+  IWICBitmapDecoder *decoder = nullptr;
+  if (SUCCEEDED(g_wicFactory->CreateDecoderFromStream(
+          stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder)) &&
+      decoder) {
+    IWICBitmapFrameDecode *frame = nullptr;
+    if (SUCCEEDED(decoder->GetFrame(0, &frame)) && frame) {
+      IWICFormatConverter *converter = nullptr;
+      if (SUCCEEDED(g_wicFactory->CreateFormatConverter(&converter)) &&
+          converter) {
+        if (SUCCEEDED(converter->Initialize(
+                frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
+                nullptr, 0.0, WICBitmapPaletteTypeCustom))) {
+          result = converter;
         } else {
-            continue;
+          converter->Release();
         }
-        val = (val << 6) + d;
-        valb += 6;
-        if (valb >= 0) {
-            out.push_back(static_cast<BYTE>((val >> valb) & 0xFF));
-            valb -= 8;
-        }
+      }
+      frame->Release();
     }
-    return out;
+    decoder->Release();
+  }
+  stream->Release();
+  return result;
 }
 
-IWICBitmapSource* EnsureEmbeddedLogoWic() {
-    if (g_logoWicBitmap) {
-        return g_logoWicBitmap;
-    }
-    if (!g_wicFactory) {
-        CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                         IID_PPV_ARGS(&g_wicFactory));
-    }
-    if (!g_wicFactory) {
-        return nullptr;
-    }
-
-    std::vector<BYTE> pngBytes = DecodeBase64Ascii(kTimeTrackLogoB64);
-    if (pngBytes.empty()) {
-        return nullptr;
-    }
-
-    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, pngBytes.size());
-    if (!hMem) {
-        return nullptr;
-    }
-    void* memPtr = GlobalLock(hMem);
-    if (!memPtr) {
-        GlobalFree(hMem);
-        return nullptr;
-    }
-    CopyMemory(memPtr, pngBytes.data(), pngBytes.size());
-    GlobalUnlock(hMem);
-
-    IStream* stream = nullptr;
-    if (FAILED(CreateStreamOnHGlobal(hMem, TRUE, &stream)) || !stream) {
-        GlobalFree(hMem);
-        return nullptr;
-    }
-
-    IWICBitmapDecoder* decoder = nullptr;
-    if (SUCCEEDED(g_wicFactory->CreateDecoderFromStream(
-            stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder)) &&
-        decoder) {
-        IWICBitmapFrameDecode* frame = nullptr;
-        if (SUCCEEDED(decoder->GetFrame(0, &frame)) && frame) {
-            IWICFormatConverter* converter = nullptr;
-            if (SUCCEEDED(g_wicFactory->CreateFormatConverter(&converter)) &&
-                converter) {
-                if (SUCCEEDED(converter->Initialize(
-                        frame, GUID_WICPixelFormat32bppPBGRA,
-                        WICBitmapDitherTypeNone, nullptr, 0.0,
-                        WICBitmapPaletteTypeCustom))) {
-                    g_logoWicBitmap = converter;
-                } else {
-                    converter->Release();
-                }
-            }
-            frame->Release();
-        }
-        decoder->Release();
-    }
-    stream->Release();
-    return g_logoWicBitmap;
+IWICBitmapSource *EnsureHeaderLogoWic() {
+  if (!g_headerLogoWicBitmap) {
+    g_headerLogoWicBitmap = DecodeEmbeddedPngWic(kTimeTrackLogoB64);
+  }
+  return g_headerLogoWicBitmap;
 }
 
-ID2D1Bitmap* GetOrCreateHeaderLogoBitmap() {
-    if (g_headerLogoBitmap) {
-        return g_headerLogoBitmap;
-    }
-    if (!g_renderTarget) {
-        return nullptr;
-    }
-    IWICBitmapSource* wic = EnsureEmbeddedLogoWic();
-    if (!wic) {
-        return nullptr;
-    }
-    if (FAILED(g_renderTarget->CreateBitmapFromWicBitmap(
-            wic, nullptr, &g_headerLogoBitmap))) {
-        g_headerLogoBitmap = nullptr;
-    }
+IWICBitmapSource *EnsureTrayLogoWic() {
+  if (g_trayLogoWicBitmap && g_loadedTrayLogoStyle == g_settings.iconStyle) {
+    return g_trayLogoWicBitmap;
+  }
+  SafeRelease(g_trayLogoWicBitmap);
+  const char *logoB64 = kTimeTrackWhiteLogoB64;
+  if (g_settings.iconStyle == IconStyle::Jade) {
+    logoB64 = kTimeTrackLogoB64;
+  } else if (g_settings.iconStyle == IconStyle::Monochrome) {
+    logoB64 = kTimeTrackMonoLogoB64;
+  }
+  g_trayLogoWicBitmap = DecodeEmbeddedPngWic(logoB64);
+  if (g_trayLogoWicBitmap) {
+    g_loadedTrayLogoStyle = g_settings.iconStyle;
+  }
+  return g_trayLogoWicBitmap;
+}
+
+ID2D1Bitmap *GetOrCreateHeaderLogoBitmap() {
+  if (g_headerLogoBitmap) {
     return g_headerLogoBitmap;
+  }
+  if (!g_renderTarget) {
+    return nullptr;
+  }
+  IWICBitmapSource *wic = EnsureHeaderLogoWic();
+  if (!wic) {
+    return nullptr;
+  }
+  if (FAILED(g_renderTarget->CreateBitmapFromWicBitmap(wic, nullptr,
+                                                       &g_headerLogoBitmap))) {
+    g_headerLogoBitmap = nullptr;
+  }
+  return g_headerLogoBitmap;
 }
 
 bool EnsureTextFormats(UINT dpi) {
-    if (!g_dwriteFactory) {
-        return false;
+  if (!g_dwriteFactory) {
+    return false;
+  }
+  if (g_fmtTitle && g_textFormatsDpi == dpi) {
+    return true;
+  }
+  ReleaseTextFormats();
+
+  auto makeFmt = [&](float sizePt, DWRITE_FONT_WEIGHT weight,
+                     DWRITE_TEXT_ALIGNMENT align,
+                     DWRITE_PARAGRAPH_ALIGNMENT valign, bool ellipsis,
+                     IDWriteTextFormat **out, bool wordWrap = false) -> bool {
+    HRESULT hr = g_dwriteFactory->CreateTextFormat(
+        L"Segoe UI", nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
+        DWRITE_FONT_STRETCH_NORMAL, sizePt, L"", out);
+    if (FAILED(hr) || !*out) {
+      return false;
     }
-    if (g_fmtTitle && g_textFormatsDpi == dpi) {
-        return true;
+    (*out)->SetTextAlignment(align);
+    (*out)->SetParagraphAlignment(valign);
+    (*out)->SetWordWrapping(wordWrap ? DWRITE_WORD_WRAPPING_WRAP
+                                     : DWRITE_WORD_WRAPPING_NO_WRAP);
+    if (ellipsis && !wordWrap) {
+      IDWriteInlineObject *trimSign = nullptr;
+      if (SUCCEEDED(
+              g_dwriteFactory->CreateEllipsisTrimmingSign(*out, &trimSign)) &&
+          trimSign) {
+        DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+        (*out)->SetTrimming(&trim, trimSign);
+        trimSign->Release();
+      }
     }
+    return true;
+  };
+
+  bool ok =
+      makeFmt(14.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+              DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+              false, &g_fmtTitle) &&
+      makeFmt(9.5f, DWRITE_FONT_WEIGHT_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING,
+              DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, &g_fmtSection) &&
+      makeFmt(24.0f, DWRITE_FONT_WEIGHT_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING,
+              DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, &g_fmtHeroValue) &&
+      makeFmt(11.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+              DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,
+              false, &g_fmtHeroSec) &&
+      makeFmt(13.0f, DWRITE_FONT_WEIGHT_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER,
+              DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, &g_fmtRingPct) &&
+      makeFmt(11.0f, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING,
+              DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, &g_fmtBody) &&
+      makeFmt(11.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+              DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+              true, &g_fmtBodyBold) &&
+      makeFmt(9.5f, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING,
+              DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, &g_fmtSmall) &&
+      makeFmt(9.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+              DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+              false, &g_fmtSmallRight) &&
+      makeFmt(9.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER,
+              DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, &g_fmtCenterSmall) &&
+      makeFmt(9.5f, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING,
+              DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, &g_fmtGuideBody, true);
+
+  if (ok) {
+    g_textFormatsDpi = dpi;
+  } else {
     ReleaseTextFormats();
-
-    auto makeFmt = [&](float sizePt,
-                       DWRITE_FONT_WEIGHT weight,
-                       DWRITE_TEXT_ALIGNMENT align,
-                       DWRITE_PARAGRAPH_ALIGNMENT valign,
-                       bool ellipsis,
-                       IDWriteTextFormat** out,
-                       bool wordWrap = false) -> bool {
-        HRESULT hr = g_dwriteFactory->CreateTextFormat(
-            L"Segoe UI", nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
-            DWRITE_FONT_STRETCH_NORMAL, sizePt, L"", out);
-        if (FAILED(hr) || !*out) {
-            return false;
-        }
-        (*out)->SetTextAlignment(align);
-        (*out)->SetParagraphAlignment(valign);
-        (*out)->SetWordWrapping(wordWrap ? DWRITE_WORD_WRAPPING_WRAP
-                                         : DWRITE_WORD_WRAPPING_NO_WRAP);
-        if (ellipsis && !wordWrap) {
-            IDWriteInlineObject* trimSign = nullptr;
-            if (SUCCEEDED(
-                    g_dwriteFactory->CreateEllipsisTrimmingSign(*out,
-                                                                &trimSign)) &&
-                trimSign) {
-                DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0,
-                                     0};
-                (*out)->SetTrimming(&trim, trimSign);
-                trimSign->Release();
-            }
-        }
-        return true;
-    };
-
-    bool ok =
-        makeFmt(14.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
-                false, &g_fmtTitle) &&
-        makeFmt(9.5f, DWRITE_FONT_WEIGHT_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING,
-                DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, &g_fmtSection) &&
-        makeFmt(24.0f, DWRITE_FONT_WEIGHT_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING,
-                DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, &g_fmtHeroValue) &&
-        makeFmt(11.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,
-                false, &g_fmtHeroSec) &&
-        makeFmt(13.0f, DWRITE_FONT_WEIGHT_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER,
-                DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, &g_fmtRingPct) &&
-        makeFmt(11.0f, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING,
-                DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, &g_fmtBody) &&
-        makeFmt(11.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
-                true, &g_fmtBodyBold) &&
-        makeFmt(9.5f, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING,
-                DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, &g_fmtSmall) &&
-        makeFmt(9.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                DWRITE_TEXT_ALIGNMENT_TRAILING,
-                DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, &g_fmtSmallRight) &&
-        makeFmt(9.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER,
-                DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, &g_fmtCenterSmall) &&
-        makeFmt(9.5f, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING,
-                DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, &g_fmtGuideBody, true);
-
-    if (ok) {
-        g_textFormatsDpi = dpi;
-    } else {
-        ReleaseTextFormats();
-    }
-    return ok;
+  }
+  return ok;
 }
 
-ID2D1Bitmap* GetOrCreateD2DIcon(const std::wstring& appKey) {
-    if (!g_renderTarget) {
-        return nullptr;
-    }
-    auto d2dIt = g_d2dIconCache.find(appKey);
-    if (d2dIt != g_d2dIconCache.end()) {
-        return d2dIt->second;
-    }
-
-    auto metaIt = g_appMetaCache.find(appKey);
-    if (metaIt == g_appMetaCache.end() || !metaIt->second.wicIcon) {
-        return nullptr;
-    }
-
-    ID2D1Bitmap* bmp = nullptr;
-    if (SUCCEEDED(g_renderTarget->CreateBitmapFromWicBitmap(
-            metaIt->second.wicIcon, nullptr, &bmp)) &&
-        bmp) {
-        g_d2dIconCache[appKey] = bmp;
-        return bmp;
-    }
+ID2D1Bitmap *GetOrCreateD2DIcon(const std::wstring &appKey) {
+  if (!g_renderTarget) {
     return nullptr;
+  }
+  auto d2dIt = g_d2dIconCache.find(appKey);
+  if (d2dIt != g_d2dIconCache.end()) {
+    return d2dIt->second;
+  }
+
+  auto metaIt = g_appMetaCache.find(appKey);
+  if (metaIt == g_appMetaCache.end() || !metaIt->second.wicIcon) {
+    return nullptr;
+  }
+
+  ID2D1Bitmap *bmp = nullptr;
+  if (SUCCEEDED(g_renderTarget->CreateBitmapFromWicBitmap(
+          metaIt->second.wicIcon, nullptr, &bmp)) &&
+      bmp) {
+    g_d2dIconCache[appKey] = bmp;
+    return bmp;
+  }
+  return nullptr;
 }
 
-void DrawArcSegment(ID2D1RenderTarget* rt,
-                    D2D1_POINT_2F center,
-                    float radius,
-                    float thickness,
-                    float startFraction,
-                    float spanFraction,
-                    const D2D1_COLOR_F& color,
-                    bool roundCaps) {
-    if (spanFraction <= 0.002f || !g_d2dFactory) {
-        return;
-    }
-    if (spanFraction >= 0.998f) {
-        ID2D1SolidColorBrush* brush = nullptr;
-        if (SUCCEEDED(rt->CreateSolidColorBrush(color, &brush)) && brush) {
-            rt->DrawEllipse(D2D1_ELLIPSE{center, radius, radius}, brush,
-                            thickness);
-            brush->Release();
-        }
-        return;
-    }
-
-    constexpr float kPi = 3.1415926535f;
-    float startAngle = -kPi * 0.5f + startFraction * 2.0f * kPi;
-    float sweep = std::clamp(spanFraction, 0.0f, 1.0f) * 2.0f * kPi;
-    float endAngle = startAngle + sweep;
-
-    D2D1_POINT_2F startPt{center.x + radius * std::cos(startAngle),
-                          center.y + radius * std::sin(startAngle)};
-    D2D1_POINT_2F endPt{center.x + radius * std::cos(endAngle),
-                        center.y + radius * std::sin(endAngle)};
-
-    ID2D1PathGeometry* geo = nullptr;
-    if (FAILED(g_d2dFactory->CreatePathGeometry(&geo)) || !geo) {
-        return;
-    }
-
-    ID2D1GeometrySink* sink = nullptr;
-    if (SUCCEEDED(geo->Open(&sink)) && sink) {
-        sink->BeginFigure(startPt, D2D1_FIGURE_BEGIN_HOLLOW);
-        D2D1_ARC_SEGMENT arc{};
-        arc.point = endPt;
-        arc.size = D2D1_SIZE_F{radius, radius};
-        arc.rotationAngle = 0.0f;
-        arc.sweepDirection = D2D1_SWEEP_DIRECTION_CLOCKWISE;
-        arc.arcSize =
-            (sweep > kPi) ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL;
-        sink->AddArc(arc);
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-        sink->Close();
-        sink->Release();
-    }
-
-    ID2D1SolidColorBrush* brush = nullptr;
-    ID2D1StrokeStyle* strokeStyle = nullptr;
-    if (roundCaps) {
-        D2D1_STROKE_STYLE_PROPERTIES strokeProps{};
-        strokeProps.startCap = D2D1_CAP_STYLE_ROUND;
-        strokeProps.endCap = D2D1_CAP_STYLE_ROUND;
-        g_d2dFactory->CreateStrokeStyle(&strokeProps, nullptr, 0, &strokeStyle);
-    }
-
+void DrawArcSegment(ID2D1RenderTarget *rt, D2D1_POINT_2F center, float radius,
+                    float thickness, float startFraction, float spanFraction,
+                    const D2D1_COLOR_F &color, bool roundCaps) {
+  if (spanFraction <= 0.002f || !g_d2dFactory) {
+    return;
+  }
+  if (spanFraction >= 0.998f) {
+    ID2D1SolidColorBrush *brush = nullptr;
     if (SUCCEEDED(rt->CreateSolidColorBrush(color, &brush)) && brush) {
-        rt->DrawGeometry(geo, brush, thickness, strokeStyle);
-        brush->Release();
+      rt->DrawEllipse(D2D1_ELLIPSE{center, radius, radius}, brush, thickness);
+      brush->Release();
     }
-    if (strokeStyle) {
-        strokeStyle->Release();
-    }
-    geo->Release();
+    return;
+  }
+
+  constexpr float kPi = 3.1415926535f;
+  float startAngle = -kPi * 0.5f + startFraction * 2.0f * kPi;
+  float sweep = std::clamp(spanFraction, 0.0f, 1.0f) * 2.0f * kPi;
+  float endAngle = startAngle + sweep;
+
+  D2D1_POINT_2F startPt{center.x + radius * std::cos(startAngle),
+                        center.y + radius * std::sin(startAngle)};
+  D2D1_POINT_2F endPt{center.x + radius * std::cos(endAngle),
+                      center.y + radius * std::sin(endAngle)};
+
+  ID2D1PathGeometry *geo = nullptr;
+  if (FAILED(g_d2dFactory->CreatePathGeometry(&geo)) || !geo) {
+    return;
+  }
+
+  ID2D1GeometrySink *sink = nullptr;
+  if (SUCCEEDED(geo->Open(&sink)) && sink) {
+    sink->BeginFigure(startPt, D2D1_FIGURE_BEGIN_HOLLOW);
+    D2D1_ARC_SEGMENT arc{};
+    arc.point = endPt;
+    arc.size = D2D1_SIZE_F{radius, radius};
+    arc.rotationAngle = 0.0f;
+    arc.sweepDirection = D2D1_SWEEP_DIRECTION_CLOCKWISE;
+    arc.arcSize = (sweep > kPi) ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL;
+    sink->AddArc(arc);
+    sink->EndFigure(D2D1_FIGURE_END_OPEN);
+    sink->Close();
+    sink->Release();
+  }
+
+  ID2D1SolidColorBrush *brush = nullptr;
+  ID2D1StrokeStyle *strokeStyle = nullptr;
+  if (roundCaps) {
+    D2D1_STROKE_STYLE_PROPERTIES strokeProps{};
+    strokeProps.startCap = D2D1_CAP_STYLE_ROUND;
+    strokeProps.endCap = D2D1_CAP_STYLE_ROUND;
+    g_d2dFactory->CreateStrokeStyle(&strokeProps, nullptr, 0, &strokeStyle);
+  }
+
+  if (SUCCEEDED(rt->CreateSolidColorBrush(color, &brush)) && brush) {
+    rt->DrawGeometry(geo, brush, thickness, strokeStyle);
+    brush->Release();
+  }
+  if (strokeStyle) {
+    strokeStyle->Release();
+  }
+  geo->Release();
 }
 
-void DrawArcRing(ID2D1RenderTarget* rt,
-                 D2D1_POINT_2F center,
-                 float radius,
-                 float thickness,
-                 float fraction,
-                 const D2D1_COLOR_F& color) {
-    DrawArcSegment(rt, center, radius, thickness, 0.0f, fraction, color, true);
+void DrawArcRing(ID2D1RenderTarget *rt, D2D1_POINT_2F center, float radius,
+                 float thickness, float fraction, const D2D1_COLOR_F &color) {
+  DrawArcSegment(rt, center, radius, thickness, 0.0f, fraction, color, true);
 }
 
-ID2D1LinearGradientBrush* CreateJadeLimeGradientBrush(ID2D1RenderTarget* rt,
+ID2D1LinearGradientBrush *CreateJadeLimeGradientBrush(ID2D1RenderTarget *rt,
                                                       D2D1_POINT_2F startPt,
                                                       D2D1_POINT_2F endPt,
-                                                      const ThemePalette& pal) {
-    D2D1_GRADIENT_STOP stops[3]{};
-    if (pal.isDark) {
-        stops[0] = {0.0f, Rgba(0x28, 0x87, 0x60)};   // Brand Forest
-        stops[1] = {0.55f, Rgba(0x5C, 0xA8, 0x7C)};  // Brand Jade
-        stops[2] = {1.0f, Rgba(0x9A, 0xE6, 0x8A)};   // Brand Lime Peak
-    } else {
-        stops[0] = {0.0f, Rgba(0x1A, 0x51, 0x40)};
-        stops[1] = {0.55f, Rgba(0x28, 0x87, 0x60)};
-        stops[2] = {1.0f, Rgba(0x5C, 0xA8, 0x7C)};
-    }
-    ID2D1GradientStopCollection* stopCollection = nullptr;
-    if (FAILED(rt->CreateGradientStopCollection(
-            stops, 3, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP,
-            &stopCollection)) ||
-        !stopCollection) {
-        return nullptr;
-    }
-    ID2D1LinearGradientBrush* brush = nullptr;
-    D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES props{startPt, endPt};
-    rt->CreateLinearGradientBrush(props, stopCollection, &brush);
-    stopCollection->Release();
-    return brush;
+                                                      const ThemePalette &pal) {
+  D2D1_GRADIENT_STOP stops[3]{};
+  if (pal.isDark) {
+    stops[0] = {0.0f, Rgba(0x28, 0x87, 0x60)};  // Brand Forest
+    stops[1] = {0.55f, Rgba(0x5C, 0xA8, 0x7C)}; // Brand Jade
+    stops[2] = {1.0f, Rgba(0x9A, 0xE6, 0x8A)};  // Brand Lime Peak
+  } else {
+    stops[0] = {0.0f, Rgba(0x1A, 0x51, 0x40)};
+    stops[1] = {0.55f, Rgba(0x28, 0x87, 0x60)};
+    stops[2] = {1.0f, Rgba(0x5C, 0xA8, 0x7C)};
+  }
+  ID2D1GradientStopCollection *stopCollection = nullptr;
+  if (FAILED(rt->CreateGradientStopCollection(
+          stops, 3, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, &stopCollection)) ||
+      !stopCollection) {
+    return nullptr;
+  }
+  ID2D1LinearGradientBrush *brush = nullptr;
+  D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES props{startPt, endPt};
+  rt->CreateLinearGradientBrush(props, stopCollection, &brush);
+  stopCollection->Release();
+  return brush;
 }
 
-void DrawTextBox(ID2D1RenderTarget* rt,
-                 const std::wstring& text,
-                 IDWriteTextFormat* fmt,
-                 const D2D1_RECT_F& rect,
-                 const D2D1_COLOR_F& color,
-                 float* outMeasuredWidth = nullptr) {
-    if (!fmt || text.empty()) {
-        if (outMeasuredWidth) {
-            *outMeasuredWidth = 0.0f;
-        }
-        return;
+void DrawTextBox(ID2D1RenderTarget *rt, const std::wstring &text,
+                 IDWriteTextFormat *fmt, const D2D1_RECT_F &rect,
+                 const D2D1_COLOR_F &color, float *outMeasuredWidth = nullptr) {
+  if (!fmt || text.empty()) {
+    if (outMeasuredWidth) {
+      *outMeasuredWidth = 0.0f;
     }
-    ID2D1SolidColorBrush* brush = nullptr;
-    if (!SUCCEEDED(rt->CreateSolidColorBrush(color, &brush)) || !brush) {
-        return;
+    return;
+  }
+  ID2D1SolidColorBrush *brush = nullptr;
+  if (!SUCCEEDED(rt->CreateSolidColorBrush(color, &brush)) || !brush) {
+    return;
+  }
+  float maxW = (std::max)(1.0f, rect.right - rect.left);
+  float maxH = (std::max)(1.0f, rect.bottom - rect.top);
+  IDWriteTextLayout *layout = nullptr;
+  if (g_dwriteFactory &&
+      SUCCEEDED(g_dwriteFactory->CreateTextLayout(
+          text.c_str(), static_cast<UINT32>(text.size()), fmt, maxW, maxH,
+          &layout)) &&
+      layout) {
+    if (g_tabularTypography) {
+      layout->SetTypography(
+          g_tabularTypography,
+          DWRITE_TEXT_RANGE{0, static_cast<UINT32>(text.size())});
     }
-    float maxW = (std::max)(1.0f, rect.right - rect.left);
-    float maxH = (std::max)(1.0f, rect.bottom - rect.top);
-    IDWriteTextLayout* layout = nullptr;
-    if (g_dwriteFactory &&
-        SUCCEEDED(g_dwriteFactory->CreateTextLayout(
-            text.c_str(), static_cast<UINT32>(text.size()), fmt, maxW, maxH,
-            &layout)) &&
-        layout) {
-        if (g_tabularTypography) {
-            layout->SetTypography(
-                g_tabularTypography,
-                DWRITE_TEXT_RANGE{0, static_cast<UINT32>(text.size())});
-        }
-        if (outMeasuredWidth) {
-            DWRITE_TEXT_METRICS metrics{};
-            if (SUCCEEDED(layout->GetMetrics(&metrics))) {
-                *outMeasuredWidth = metrics.width;
-            }
-        }
-        rt->DrawTextLayout(D2D1_POINT_2F{rect.left, rect.top}, layout, brush);
-        layout->Release();
-    } else {
-        rt->DrawText(text.c_str(), static_cast<UINT32>(text.size()), fmt, rect,
-                     brush);
+    if (outMeasuredWidth) {
+      DWRITE_TEXT_METRICS metrics{};
+      if (SUCCEEDED(layout->GetMetrics(&metrics))) {
+        *outMeasuredWidth = metrics.width;
+      }
     }
-    brush->Release();
+    rt->DrawTextLayout(D2D1_POINT_2F{rect.left, rect.top}, layout, brush);
+    layout->Release();
+  } else {
+    rt->DrawText(text.c_str(), static_cast<UINT32>(text.size()), fmt, rect,
+                 brush);
+  }
+  brush->Release();
 }
 
-void DrawHeaderIcons(ID2D1RenderTarget* rt,
-                     const ThemePalette& pal,
-                     const D2D1_RECT_F& folderRect) {
-    ID2D1SolidColorBrush* hoverBrush = nullptr;
-    ID2D1SolidColorBrush* iconBrush = nullptr;
-    rt->CreateSolidColorBrush(pal.hoverBg, &hoverBrush);
-    rt->CreateSolidColorBrush(
-        g_hoverFolderBtn ? pal.textPrimary : pal.textSecondary, &iconBrush);
+void DrawHeaderIcons(ID2D1RenderTarget *rt, const ThemePalette &pal,
+                     const D2D1_RECT_F &folderRect) {
+  ID2D1SolidColorBrush *hoverBrush = nullptr;
+  ID2D1SolidColorBrush *iconBrush = nullptr;
+  rt->CreateSolidColorBrush(pal.hoverBg, &hoverBrush);
+  rt->CreateSolidColorBrush(
+      g_hoverFolderBtn ? pal.textPrimary : pal.textSecondary, &iconBrush);
 
-    if (g_hoverFolderBtn && hoverBrush) {
-        rt->FillRoundedRectangle(D2D1_ROUNDED_RECT{folderRect, 6.0f, 6.0f},
-                                 hoverBrush);
-    }
-    if (iconBrush) {
-        float cx = (folderRect.left + folderRect.right) * 0.5f;
-        float cy = (folderRect.top + folderRect.bottom) * 0.5f;
-        D2D1_RECT_F body{cx - 6.0f, cy - 3.0f, cx + 6.0f, cy + 5.0f};
-        rt->DrawRoundedRectangle(D2D1_ROUNDED_RECT{body, 1.5f, 1.5f}, iconBrush,
-                                 1.4f);
-        rt->FillRectangle(
-            D2D1_RECT_F{cx - 6.0f, cy - 5.0f, cx - 0.5f, cy - 3.0f}, iconBrush);
-    }
+  if (g_hoverFolderBtn && hoverBrush) {
+    rt->FillRoundedRectangle(D2D1_ROUNDED_RECT{folderRect, 6.0f, 6.0f},
+                             hoverBrush);
+  }
+  if (iconBrush) {
+    float cx = (folderRect.left + folderRect.right) * 0.5f;
+    float cy = (folderRect.top + folderRect.bottom) * 0.5f;
+    D2D1_RECT_F body{cx - 6.0f, cy - 3.0f, cx + 6.0f, cy + 5.0f};
+    rt->DrawRoundedRectangle(D2D1_ROUNDED_RECT{body, 1.5f, 1.5f}, iconBrush,
+                             1.4f);
+    rt->FillRectangle(D2D1_RECT_F{cx - 6.0f, cy - 5.0f, cx - 0.5f, cy - 3.0f},
+                      iconBrush);
+  }
 
-    SafeRelease(hoverBrush);
-    SafeRelease(iconBrush);
+  SafeRelease(hoverBrush);
+  SafeRelease(iconBrush);
 }
 
 std::vector<AppUsageRecord> GetSortedTodayApps() {
-    std::vector<AppUsageRecord> sorted;
-    sorted.reserve(g_dailyStats.apps.size());
-    for (const auto& pair : g_dailyStats.apps) {
-        if (pair.second.activeSeconds > 0 &&
-            !IsIgnoredExeName(pair.second.exeName)) {
-            sorted.push_back(pair.second);
-        }
+  std::vector<AppUsageRecord> sorted;
+  sorted.reserve(g_dailyStats.apps.size());
+  for (const auto &pair : g_dailyStats.apps) {
+    if (pair.second.activeSeconds > 0 &&
+        !IsIgnoredExeName(pair.second.exeName)) {
+      sorted.push_back(pair.second);
     }
-    std::sort(sorted.begin(), sorted.end(),
-              [](const AppUsageRecord& a, const AppUsageRecord& b) {
-                  return a.activeSeconds > b.activeSeconds;
-              });
-    return sorted;
+  }
+  std::sort(sorted.begin(), sorted.end(),
+            [](const AppUsageRecord &a, const AppUsageRecord &b) {
+              return a.activeSeconds > b.activeSeconds;
+            });
+  return sorted;
 }
 
 float ComputeFlyoutHeightDip(size_t appCount) {
-    int visibleRows = (std::min)(
-        kMaxVisibleAppRows, static_cast<int>((std::max)(size_t{1}, appCount)));
-    float appsInnerHeight =
-        30.0f + visibleRows * kAppRowHeightDip +
-        (std::max)(0, visibleRows - 1) * kAppRowGapDip + 4.0f;
-    float appsCardHeight = kCardPadDip * 2.0f + appsInnerHeight;
+  int visibleRows =
+      (std::min)(kMaxVisibleAppRows,
+                 static_cast<int>((std::max)(size_t{1}, appCount)));
+  float appsInnerHeight = 30.0f + visibleRows * kAppRowHeightDip +
+                          (std::max)(0, visibleRows - 1) * kAppRowGapDip + 4.0f;
+  float appsCardHeight = kCardPadDip * 2.0f + appsInnerHeight;
 
-    float onboardingExtra =
-        (g_onboardingStep == 1 || g_onboardingStep == 2)
-            ? (kCardGapDip + kOnboardingCardHeightDip)
-            : 0.0f;
+  float onboardingExtra = (g_onboardingStep == 1 || g_onboardingStep == 2)
+                              ? (kCardGapDip + kOnboardingCardHeightDip)
+                              : 0.0f;
 
-    return kOuterPadDip * 2.0f + kHeaderHeightDip + kCardGapDip +
-           kHeroCardHeightDip + kCardGapDip + kChartCardHeightDip +
-           kCardGapDip + appsCardHeight + onboardingExtra;
+  return kOuterPadDip * 2.0f + kHeaderHeightDip + kCardGapDip +
+         kHeroCardHeightDip + kCardGapDip + kChartCardHeightDip + kCardGapDip +
+         appsCardHeight + onboardingExtra;
 }
 
-void UpdateFlyoutDwmChrome(HWND hwnd, const ThemePalette& pal) {
-    BOOL dark = pal.isDark ? TRUE : FALSE;
-    DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &dark, sizeof(dark));
-    DWORD corner = kDwmwcpRound;
-    DwmSetWindowAttribute(hwnd, kDwmwaWindowCornerPreference, &corner,
-                          sizeof(corner));
-    DwmSetWindowAttribute(hwnd, kDwmwaBorderColor, &pal.dwmBorder,
-                          sizeof(pal.dwmBorder));
+void UpdateFlyoutDwmChrome(HWND hwnd, const ThemePalette &pal) {
+  BOOL dark = pal.isDark ? TRUE : FALSE;
+  DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &dark, sizeof(dark));
+  DWORD corner = kDwmwcpRound;
+  DwmSetWindowAttribute(hwnd, kDwmwaWindowCornerPreference, &corner,
+                        sizeof(corner));
+  DwmSetWindowAttribute(hwnd, kDwmwaBorderColor, &pal.dwmBorder,
+                        sizeof(pal.dwmBorder));
 }
 
 void RenderFlyout(HWND hwnd) {
-    if (!EnsureGraphicsFactories()) {
-        return;
+  if (!EnsureGraphicsFactories()) {
+    return;
+  }
+  UINT dpi = GetDpiForWindow(hwnd);
+  if (dpi == 0) {
+    dpi = 96;
+  }
+  g_flyoutDpiScale = dpi / 96.0f;
+  if (!EnsureTextFormats(dpi)) {
+    return;
+  }
+
+  RECT rcClient{};
+  GetClientRect(hwnd, &rcClient);
+  D2D1_SIZE_U pixelSize{
+      static_cast<UINT32>((std::max)(1L, rcClient.right - rcClient.left)),
+      static_cast<UINT32>((std::max)(1L, rcClient.bottom - rcClient.top))};
+
+  auto sortedApps = GetSortedTodayApps();
+  int totalApps = static_cast<int>(sortedApps.size());
+  int maxOffset = (std::max)(0, totalApps - kMaxVisibleAppRows);
+  g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
+  int visibleRowsPre =
+      (std::min)(kMaxVisibleAppRows,
+                 static_cast<int>((std::max)(size_t{1}, sortedApps.size())));
+  if (!sortedApps.empty()) {
+    ResolveMissingVisibleAppMetadata(sortedApps, g_appScrollOffset,
+                                     visibleRowsPre);
+  }
+
+  if (!g_renderTarget) {
+    D2D1_RENDER_TARGET_PROPERTIES rtProps{};
+    rtProps.type = D2D1_RENDER_TARGET_TYPE_DEFAULT;
+    rtProps.dpiX = static_cast<float>(dpi);
+    rtProps.dpiY = static_cast<float>(dpi);
+
+    D2D1_HWND_RENDER_TARGET_PROPERTIES hwndProps{};
+    hwndProps.hwnd = hwnd;
+    hwndProps.pixelSize = pixelSize;
+
+    if (FAILED(g_d2dFactory->CreateHwndRenderTarget(rtProps, hwndProps,
+                                                    &g_renderTarget)) ||
+        !g_renderTarget) {
+      return;
     }
-    UINT dpi = GetDpiForWindow(hwnd);
-    if (dpi == 0) {
-        dpi = 96;
-    }
-    g_flyoutDpiScale = dpi / 96.0f;
-    if (!EnsureTextFormats(dpi)) {
-        return;
-    }
+  } else {
+    g_renderTarget->Resize(pixelSize);
+  }
 
-    RECT rcClient{};
-    GetClientRect(hwnd, &rcClient);
-    D2D1_SIZE_U pixelSize{
-        static_cast<UINT32>((std::max)(1L, rcClient.right - rcClient.left)),
-        static_cast<UINT32>((std::max)(1L, rcClient.bottom - rcClient.top))};
+  ThemePalette pal = GetActivePalette();
+  UpdateFlyoutDwmChrome(hwnd, pal);
 
-    auto sortedApps = GetSortedTodayApps();
-    int totalApps = static_cast<int>(sortedApps.size());
-    int maxOffset = (std::max)(0, totalApps - kMaxVisibleAppRows);
-    g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
-    int visibleRowsPre = (std::min)(
-        kMaxVisibleAppRows, static_cast<int>((std::max)(size_t{1}, sortedApps.size())));
-    if (!sortedApps.empty()) {
-        ResolveMissingVisibleAppMetadata(sortedApps, g_appScrollOffset,
-                                         visibleRowsPre);
-    }
+  ID2D1SolidColorBrush *solid = nullptr;
+  if (FAILED(g_renderTarget->CreateSolidColorBrush(pal.card, &solid)) ||
+      !solid) {
+    return;
+  }
+  auto fillRR = [&](const D2D1_RECT_F &r, float rad, D2D1_COLOR_F col) {
+    solid->SetColor(col);
+    g_renderTarget->FillRoundedRectangle(D2D1_ROUNDED_RECT{r, rad, rad}, solid);
+  };
+  auto drawRR = [&](const D2D1_RECT_F &r, float rad, D2D1_COLOR_F col,
+                    float w = 1.0f) {
+    solid->SetColor(col);
+    g_renderTarget->DrawRoundedRectangle(D2D1_ROUNDED_RECT{r, rad, rad}, solid,
+                                         w);
+  };
+  auto drawCard = [&](const D2D1_RECT_F &r, bool highlight) {
+    fillRR(r, kCardRadiusDip, pal.card);
+    drawRR(r, kCardRadiusDip, highlight ? pal.cardBorderAccent : pal.cardBorder,
+           highlight ? 1.4f : 1.0f);
+  };
 
-    if (!g_renderTarget) {
-        D2D1_RENDER_TARGET_PROPERTIES rtProps{};
-        rtProps.type = D2D1_RENDER_TARGET_TYPE_DEFAULT;
-        rtProps.dpiX = static_cast<float>(dpi);
-        rtProps.dpiY = static_cast<float>(dpi);
+  g_renderTarget->BeginDraw();
+  g_renderTarget->Clear(pal.canvas);
 
-        D2D1_HWND_RENDER_TARGET_PROPERTIES hwndProps{};
-        hwndProps.hwnd = hwnd;
-        hwndProps.pixelSize = pixelSize;
+  const float contentWidth = kFlyoutWidthDip - kOuterPadDip * 2.0f;
+  float y = kOuterPadDip;
 
-        if (FAILED(g_d2dFactory->CreateHwndRenderTarget(rtProps, hwndProps,
-                                                        &g_renderTarget)) ||
-            !g_renderTarget) {
-            return;
-        }
+  // 1. Header Bar
+  {
+    ID2D1Bitmap *logoBmp = GetOrCreateHeaderLogoBitmap();
+    if (logoBmp) {
+      D2D1_RECT_F logoRect{kOuterPadDip, y + 7.0f, kOuterPadDip + 22.0f,
+                           y + 29.0f};
+      g_renderTarget->DrawBitmap(logoBmp, logoRect, 1.0f,
+                                 D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     } else {
-        g_renderTarget->Resize(pixelSize);
+      solid->SetColor(pal.accentPrimary);
+      g_renderTarget->DrawEllipse(
+          D2D1_ELLIPSE{
+              D2D1_POINT_2F{kOuterPadDip + 11.0f, y + kHeaderHeightDip * 0.5f},
+              8.0f, 8.0f},
+          solid, 2.0f);
     }
 
-    ThemePalette pal = GetActivePalette();
-    UpdateFlyoutDwmChrome(hwnd, pal);
+    DrawTextBox(g_renderTarget, L"TimeTrack", g_fmtTitle,
+                D2D1_RECT_F{kOuterPadDip + 30.0f, y, kOuterPadDip + 126.0f,
+                            y + kHeaderHeightDip},
+                pal.textPrimary);
 
-    ID2D1SolidColorBrush* solid = nullptr;
-    if (FAILED(g_renderTarget->CreateSolidColorBrush(pal.card, &solid)) ||
-        !solid) {
-        return;
-    }
-    auto fillRR = [&](const D2D1_RECT_F& r, float rad, D2D1_COLOR_F col) {
-        solid->SetColor(col);
-        g_renderTarget->FillRoundedRectangle(D2D1_ROUNDED_RECT{r, rad, rad},
-                                             solid);
-    };
-    auto drawRR = [&](const D2D1_RECT_F& r, float rad, D2D1_COLOR_F col,
-                      float w = 1.0f) {
-        solid->SetColor(col);
-        g_renderTarget->DrawRoundedRectangle(D2D1_ROUNDED_RECT{r, rad, rad},
-                                             solid, w);
-    };
-    auto drawCard = [&](const D2D1_RECT_F& r, bool highlight) {
-        fillRR(r, kCardRadiusDip, pal.card);
-        drawRR(r, kCardRadiusDip,
-               highlight ? pal.cardBorderAccent : pal.cardBorder,
-               highlight ? 1.4f : 1.0f);
-    };
-
-    g_renderTarget->BeginDraw();
-    g_renderTarget->Clear(pal.canvas);
-
-    const float contentWidth = kFlyoutWidthDip - kOuterPadDip * 2.0f;
-    float y = kOuterPadDip;
-
-    // 1. Header Bar
-    {
-        ID2D1Bitmap* logoBmp = GetOrCreateHeaderLogoBitmap();
-        if (logoBmp) {
-            D2D1_RECT_F logoRect{kOuterPadDip, y + 7.0f, kOuterPadDip + 22.0f,
-                                 y + 29.0f};
-            g_renderTarget->DrawBitmap(
-                logoBmp, logoRect, 1.0f,
-                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-        } else {
-            solid->SetColor(pal.accentPrimary);
-            g_renderTarget->DrawEllipse(
-                D2D1_ELLIPSE{
-                    D2D1_POINT_2F{kOuterPadDip + 11.0f,
-                                  y + kHeaderHeightDip * 0.5f},
-                    8.0f, 8.0f},
-                solid, 2.0f);
-        }
-
-        DrawTextBox(g_renderTarget, L"TimeTrack", g_fmtTitle,
-                    D2D1_RECT_F{kOuterPadDip + 30.0f, y, kOuterPadDip + 126.0f,
-                                y + kHeaderHeightDip},
-                    pal.textPrimary);
-
-        std::wstring statusLabel = g_isUserIdle ? L"Idle" : L"Tracking";
-        D2D1_COLOR_F statusColor = g_isUserIdle ? pal.amber : pal.accentLime;
-        D2D1_RECT_F pillRect{kOuterPadDip + 124.0f, y + 8.0f,
-                             kOuterPadDip + 198.0f, y + kHeaderHeightDip - 8.0f};
-        fillRR(pillRect, 10.0f, pal.trackBg);
-        solid->SetColor(statusColor);
-        g_renderTarget->FillEllipse(
-            D2D1_ELLIPSE{D2D1_POINT_2F{pillRect.left + 11.0f,
-                                       (pillRect.top + pillRect.bottom) * 0.5f},
-                         3.0f, 3.0f},
-            solid);
-        DrawTextBox(g_renderTarget, statusLabel, g_fmtSmall,
-                    D2D1_RECT_F{pillRect.left + 18.0f, pillRect.top,
-                                pillRect.right - 6.0f, pillRect.bottom},
-                    pal.textSecondary);
-
-        float rightEdge = kOuterPadDip + contentWidth;
-        g_folderBtnRect = D2D1_RECT_F{rightEdge - 28.0f, y + 4.0f, rightEdge,
-                                      y + kHeaderHeightDip - 4.0f};
-        DrawHeaderIcons(g_renderTarget, pal, g_folderBtnRect);
-    }
-
-    y += kHeaderHeightDip + kCardGapDip;
-
-    // 2. First-Run Top Overlay Guide (shown once on top below header)
-    if (g_onboardingStep == 1 || g_onboardingStep == 2) {
-        D2D1_RECT_F guideCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
-                              y + kOnboardingCardHeightDip};
-        D2D1_COLOR_F overlayBg =
-            pal.isDark ? Rgba(0x13, 0x1A, 0x16) : Rgba(0xEC, 0xF3, 0xEE);
-        fillRR(guideCard, kCardRadiusDip, overlayBg);
-        drawRR(guideCard, kCardRadiusDip, pal.cardBorderAccent, 1.3f);
-
-        bool isStepOne = (g_onboardingStep == 1);
-        const WCHAR* stepTitle =
-            isStepOne ? L"QUICK GUIDE  1/2" : L"QUICK GUIDE  2/2";
-        const WCHAR* stepBody =
-            isStepOne
-                ? L"Scroll or drag apps to view all. Hover rows for opens."
-                : L"Hover bars for daily totals. Right-click icon to reset.";
-
-        float btnW = 54.0f;
-        float btnRight = guideCard.right - 12.0f;
-        g_guideNextBtnRect =
-            D2D1_RECT_F{btnRight - btnW, guideCard.top + 14.0f, btnRight,
-                        guideCard.bottom - 14.0f};
-        g_guideSkipBtnRect =
-            isStepOne
-                ? D2D1_RECT_F{btnRight - btnW - 42.0f, guideCard.top + 14.0f,
-                              btnRight - btnW - 6.0f, guideCard.bottom - 14.0f}
-                : D2D1_RECT_F{};
-
-        float bodyRight =
-            isStepOne ? (g_guideSkipBtnRect.left - 8.0f)
-                      : (g_guideNextBtnRect.left - 8.0f);
-        DrawTextBox(g_renderTarget, stepTitle, g_fmtSection,
-                    D2D1_RECT_F{guideCard.left + kCardPadDip,
-                                guideCard.top + 8.0f, bodyRight,
-                                guideCard.top + 22.0f},
-                    pal.accentMint);
-        DrawTextBox(g_renderTarget, stepBody,
-                    g_fmtGuideBody ? g_fmtGuideBody : g_fmtSmall,
-                    D2D1_RECT_F{guideCard.left + kCardPadDip,
-                                guideCard.top + 23.0f, bodyRight,
-                                guideCard.bottom - 6.0f},
-                    pal.textSecondary);
-
-        if (isStepOne) {
-            if (g_hoverGuideSkipBtn) {
-                fillRR(g_guideSkipBtnRect, 6.0f, pal.trackBg);
-            }
-            DrawTextBox(g_renderTarget, L"Skip", g_fmtCenterSmall,
-                        g_guideSkipBtnRect,
-                        g_hoverGuideSkipBtn ? pal.textPrimary : pal.textMuted);
-        }
-
-        D2D1_COLOR_F pillBg =
-            g_hoverGuideNextBtn ? pal.accentLime : pal.accentForest;
-        D2D1_COLOR_F pillFg =
-            g_hoverGuideNextBtn ? Rgba(0x0D, 0x10, 0x0E)
-                                : Rgba(0xF2, 0xF5, 0xF3);
-        fillRR(g_guideNextBtnRect, 7.0f, pillBg);
-        DrawTextBox(g_renderTarget, isStepOne ? L"Next" : L"Got it",
-                    g_fmtCenterSmall, g_guideNextBtnRect, pillFg);
-
-        y += kOnboardingCardHeightDip + kCardGapDip;
-    } else {
-        g_guideNextBtnRect = D2D1_RECT_F{};
-        g_guideSkipBtnRect = D2D1_RECT_F{};
-    }
-
-    // 3. Hero Card (Focus/Goal Ring + Today Total + Unlocks + vs Yesterday)
-    {
-        D2D1_RECT_F heroCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
-                             y + kHeroCardHeightDip};
-        drawCard(heroCard, false);
-
-        const float ringRadius = 34.0f;
-        D2D1_POINT_2F ringCenter{heroCard.left + kCardPadDip + 40.0f,
-                                 heroCard.top + kHeroCardHeightDip * 0.5f};
-        solid->SetColor(pal.trackBg);
-        g_renderTarget->DrawEllipse(
-            D2D1_ELLIPSE{ringCenter, ringRadius, ringRadius}, solid, 7.0f);
-
-        uint32_t totalSec = g_dailyStats.totalScreenTimeSeconds;
-        uint32_t goalSec =
-            static_cast<uint32_t>((std::max)(0, g_settings.dailyGoalMinutes)) *
-            60U;
-        D2D1_COLOR_F ringColor = pal.accentPrimary;
-        std::wstring ringText;
-
-        if (goalSec > 0) {
-            float progress =
-                static_cast<float>(totalSec) / static_cast<float>(goalSec);
-            uint32_t pct = static_cast<uint32_t>(std::lround(progress * 100.0f));
-            if (progress >= 1.0f) {
-                ringColor = pal.coral;
-            } else if (progress >= 0.8f) {
-                ringColor = pal.amber;
-            }
-            WCHAR pctBuf[16];
-            StringCchPrintfW(pctBuf, ARRAYSIZE(pctBuf), L"%u%%", pct);
-            ringText = pctBuf;
-            DrawArcRing(g_renderTarget, ringCenter, ringRadius, 7.0f,
-                        (std::min)(1.0f, progress), ringColor);
-        } else {
-            WCHAR appBuf[16];
-            StringCchPrintfW(appBuf, ARRAYSIZE(appBuf), L"%zu",
-                             sortedApps.size());
-            ringText = appBuf;
-
-            if (totalSec > 0 && !sortedApps.empty()) {
-                uint32_t denom = (std::max)(1U, totalSec);
-                std::vector<std::pair<float, D2D1_COLOR_F>> segs;
-                size_t topTake = (std::min)(size_t{3}, sortedApps.size());
-                uint32_t topSum = 0;
-                for (size_t s = 0; s < topTake; ++s) {
-                    float frac =
-                        static_cast<float>(sortedApps[s].activeSeconds) /
-                        static_cast<float>(denom);
-                    topSum += sortedApps[s].activeSeconds;
-                    D2D1_COLOR_F col =
-                        (s == 0)
-                            ? (pal.isDark ? pal.accentLime : pal.accentForest)
-                            : ((s == 1) ? pal.accentPrimary
-                                        : AppRankColor(2, pal));
-                    if (frac > 0.02f) {
-                        segs.push_back({frac, col});
-                    }
-                }
-                if (denom > topSum) {
-                    float rem = static_cast<float>(denom - topSum) /
-                                static_cast<float>(denom);
-                    if (rem > 0.02f) {
-                        segs.push_back({rem, pal.barMuted});
-                    }
-                }
-                if (segs.size() <= 1) {
-                    DrawArcRing(g_renderTarget, ringCenter, ringRadius, 7.0f,
-                                1.0f,
-                                pal.isDark ? pal.accentLime
-                                           : pal.accentPrimary);
-                } else {
-                    float gap = 0.015f;
-                    float curStart = 0.0f;
-                    for (const auto& seg : segs) {
-                        float span = (std::max)(0.01f, seg.first - gap);
-                        DrawArcSegment(g_renderTarget, ringCenter, ringRadius,
-                                       7.0f, curStart, span, seg.second, false);
-                        curStart += seg.first;
-                    }
-                }
-            }
-        }
-        DrawTextBox(
-            g_renderTarget, ringText, g_fmtRingPct,
-            D2D1_RECT_F{ringCenter.x - 28.0f, ringCenter.y - 16.0f,
-                        ringCenter.x + 28.0f, ringCenter.y + 4.0f},
-            pal.textPrimary);
-        DrawTextBox(
-            g_renderTarget, (goalSec > 0) ? L"OF GOAL" : L"APPS",
-            g_fmtCenterSmall,
-            D2D1_RECT_F{ringCenter.x - 28.0f, ringCenter.y + 4.0f,
-                        ringCenter.x + 28.0f, ringCenter.y + 20.0f},
-            pal.textMuted);
-
-        // Right metrics column
-        float colLeft = heroCard.left + kCardPadDip + 96.0f;
-        float colRight = heroCard.right - kCardPadDip;
-        DrawTextBox(g_renderTarget, L"TODAY'S SCREEN TIME", g_fmtSection,
-                    D2D1_RECT_F{colLeft, heroCard.top + 13.0f, colRight,
-                                heroCard.top + 28.0f},
-                    pal.textMuted);
-
-        // Split main h/m and live seconds
-        uint32_t hrs = totalSec / 3600;
-        uint32_t mins = (totalSec % 3600) / 60;
-        uint32_t secs = totalSec % 60;
-        WCHAR mainTimeBuf[32];
-        WCHAR secBuf[16];
-        if (hrs > 0) {
-            StringCchPrintfW(mainTimeBuf, ARRAYSIZE(mainTimeBuf), L"%uh %um",
-                             hrs, mins);
-            StringCchPrintfW(secBuf, ARRAYSIZE(secBuf), L"%02us", secs);
-        } else {
-            StringCchPrintfW(mainTimeBuf, ARRAYSIZE(mainTimeBuf), L"%um", mins);
-            StringCchPrintfW(secBuf, ARRAYSIZE(secBuf), L"%02us", secs);
-        }
-
-        float measuredMainW = 74.0f;
-        DrawTextBox(g_renderTarget, mainTimeBuf, g_fmtHeroValue,
-                    D2D1_RECT_F{colLeft, heroCard.top + 29.0f, colRight - 40.0f,
-                                heroCard.top + 64.0f},
-                    pal.textPrimary, &measuredMainW);
-
-        float secLeft = colLeft + measuredMainW + 6.0f;
-        DrawTextBox(g_renderTarget, secBuf, g_fmtHeroSec,
-                    D2D1_RECT_F{secLeft, heroCard.top + 43.0f, colRight,
-                                heroCard.top + 64.0f},
-                    pal.textSecondary);
-
-        // Sub-row: Unlocks + vs Yesterday
-        WCHAR unlockBuf[32];
-        StringCchPrintfW(unlockBuf, ARRAYSIZE(unlockBuf), L"%u %s",
-                         g_dailyStats.unlockCount,
-                         (g_dailyStats.unlockCount == 1) ? L"unlock"
-                                                         : L"unlocks");
-
-        uint32_t ydaySec = g_past6Days[5].totalSeconds;
-        std::wstring deltaText = L"No prior day";
-        D2D1_COLOR_F deltaColor = pal.textMuted;
-        if (ydaySec > 0) {
-            if (totalSec <= ydaySec) {
-                uint32_t diff = ydaySec - totalSec;
-                deltaText = L"-" + FormatDuration(diff) + L" vs yday";
-                deltaColor = pal.emerald;
-            } else {
-                uint32_t diff = totalSec - ydaySec;
-                deltaText = L"+" + FormatDuration(diff) + L" vs yday";
-                deltaColor = pal.amber;
-            }
-        }
-
-        DrawTextBox(g_renderTarget, unlockBuf, g_fmtSmall,
-                    D2D1_RECT_F{colLeft, heroCard.top + 67.0f, colLeft + 84.0f,
-                                heroCard.top + 84.0f},
-                    pal.textSecondary);
-        DrawTextBox(g_renderTarget, deltaText, g_fmtSmall,
-                    D2D1_RECT_F{colLeft + 84.0f, heroCard.top + 67.0f, colRight,
-                                heroCard.top + 84.0f},
-                    deltaColor);
-
-        std::wstring goalText;
-        if (goalSec > 0) {
-            goalText = L"Goal: " + FormatDuration(goalSec);
-        } else if (!sortedApps.empty() && totalSec > 0) {
-            std::wstring topName =
-                TruncateWithEllipsis(GetFriendlyAppName(sortedApps[0].exeName), 22);
-            uint32_t topPct = static_cast<uint32_t>(std::lround(
-                (static_cast<double>(sortedApps[0].activeSeconds) * 100.0) /
-                totalSec));
-            WCHAR topBuf[64];
-            StringCchPrintfW(topBuf, ARRAYSIZE(topBuf), L"Top focus: %s (%u%%)",
-                             topName.c_str(), (std::max)(1U, topPct));
-            goalText = topBuf;
-        } else {
-            goalText = L"Active time & focus split";
-        }
-        DrawTextBox(g_renderTarget, goalText, g_fmtSmall,
-                    D2D1_RECT_F{colLeft, heroCard.top + 85.0f, colRight,
-                                heroCard.top + 102.0f},
-                    pal.textMuted);
-    }
-
-    y += kHeroCardHeightDip + kCardGapDip;
-
-    // 4. Last 7 Days Bar Chart Card
-    {
-        D2D1_RECT_F chartCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
-                              y + kChartCardHeightDip};
-        drawCard(chartCard, g_onboardingStep == 2);
-
-        std::array<DaySummary, 7> week;
-        for (size_t i = 0; i < 6; ++i) {
-            week[i] = g_past6Days[i];
-        }
-        week[6].dateString = g_dailyStats.dateString;
-        week[6].shortLabel = L"Today";
-        week[6].fullLabel = L"Today";
-        week[6].totalSeconds = g_dailyStats.totalScreenTimeSeconds;
-
-        uint32_t sumSec = 0;
-        uint32_t maxSec = 600;  // 10m floor so empty chart scales sensibly
-        uint32_t goalSec =
-            static_cast<uint32_t>((std::max)(0, g_settings.dailyGoalMinutes)) *
-            60U;
-        if (goalSec > 0) {
-            maxSec = (std::max)(maxSec, goalSec);
-        }
-        for (const auto& d : week) {
-            sumSec += d.totalSeconds;
-            maxSec = (std::max)(maxSec, d.totalSeconds);
-        }
-        uint32_t avgSec = sumSec / 7;
-
-        DrawTextBox(g_renderTarget, L"LAST 7 DAYS", g_fmtSection,
-                    D2D1_RECT_F{chartCard.left + kCardPadDip,
-                                chartCard.top + 10.0f,
-                                chartCard.left + 140.0f, chartCard.top + 26.0f},
-                    pal.textMuted);
-
-        std::wstring chartRightLabel;
-        D2D1_COLOR_F chartRightColor = pal.textSecondary;
-        if (g_hoveredBarIndex >= 0 && g_hoveredBarIndex < 7) {
-            const auto& hd = week[static_cast<size_t>(g_hoveredBarIndex)];
-            chartRightLabel =
-                hd.fullLabel + L": " + FormatDuration(hd.totalSeconds);
-            chartRightColor = pal.accentMint;
-        } else {
-            chartRightLabel = L"7d avg: " + FormatDuration(avgSec);
-        }
-        DrawTextBox(g_renderTarget, chartRightLabel, g_fmtSmallRight,
-                    D2D1_RECT_F{chartCard.left + 130.0f, chartCard.top + 10.0f,
-                                chartCard.right - kCardPadDip,
-                                chartCard.top + 26.0f},
-                    chartRightColor);
-
-        float plotLeft = chartCard.left + kCardPadDip;
-        float plotRight = chartCard.right - kCardPadDip;
-        float plotTop = chartCard.top + 34.0f;
-        float plotBottom = chartCard.bottom - 26.0f;
-        float plotHeight = plotBottom - plotTop;
-        float slotWidth = (plotRight - plotLeft) / 7.0f;
-        float barWidth = 26.0f;
-
-        for (size_t i = 0; i < 7; ++i) {
-            float cx = plotLeft + slotWidth * (static_cast<float>(i) + 0.5f);
-            float barLeft = cx - barWidth * 0.5f;
-            float barRight = cx + barWidth * 0.5f;
-
-            g_chartBarRects[i] =
-                D2D1_RECT_F{barLeft - 4.0f, plotTop, barRight + 4.0f,
-                            chartCard.bottom - 6.0f};
-
-            if (g_hoveredBarIndex == static_cast<int>(i)) {
-                fillRR(D2D1_RECT_F{barLeft - 3.0f, plotTop, barRight + 3.0f,
-                                   plotBottom + 2.0f},
-                       5.0f, pal.hoverBg);
-            }
-        }
-
-        // Subtle dashed reference line (goal if set, else 7-day average)
-        uint32_t refSec = (goalSec > 0) ? goalSec : avgSec;
-        if (refSec > 0 && g_d2dFactory) {
-            float refRatio =
-                std::clamp(static_cast<float>(refSec) / maxSec, 0.0f, 1.0f);
-            float refY = plotBottom - refRatio * plotHeight;
-            ID2D1StrokeStyle* dashed = nullptr;
-            D2D1_STROKE_STYLE_PROPERTIES dsp{};
-            dsp.dashStyle = D2D1_DASH_STYLE_DASH;
-            g_d2dFactory->CreateStrokeStyle(&dsp, nullptr, 0, &dashed);
-            D2D1_COLOR_F refCol = pal.textMuted;
-            refCol.a = 0.45f;
-            solid->SetColor(refCol);
-            g_renderTarget->DrawLine(D2D1_POINT_2F{plotLeft, refY},
-                                     D2D1_POINT_2F{plotRight, refY}, solid,
-                                     1.0f, dashed);
-            if (dashed) {
-                dashed->Release();
-            }
-        }
-
-        for (size_t i = 0; i < 7; ++i) {
-            float cx = plotLeft + slotWidth * (static_cast<float>(i) + 0.5f);
-            float barLeft = cx - barWidth * 0.5f;
-            float barRight = cx + barWidth * 0.5f;
-            bool isHovered = (g_hoveredBarIndex == static_cast<int>(i));
-
-            float ratio =
-                static_cast<float>(week[i].totalSeconds) / maxSec;
-            float barH = (week[i].totalSeconds > 0)
-                             ? (std::max)(4.0f, ratio * plotHeight)
-                             : 3.0f;
-            D2D1_RECT_F barRect{barLeft, plotBottom - barH, barRight,
-                                plotBottom};
-
-            D2D1_COLOR_F barColor = pal.barMuted;
-            bool useTodayGrad = false;
-            if (i == 6) {
-                if (goalSec > 0 && week[i].totalSeconds >= goalSec) {
-                    barColor = pal.coral;
-                } else {
-                    useTodayGrad = true;
-                }
-            } else if (isHovered) {
-                barColor = pal.accentPrimary;
-            } else if (week[i].totalSeconds == 0) {
-                barColor = pal.trackBg;
-            }
-
-            if (useTodayGrad) {
-                ID2D1LinearGradientBrush* gradBrush = CreateJadeLimeGradientBrush(
-                    g_renderTarget, D2D1_POINT_2F{barLeft, barRect.bottom},
-                    D2D1_POINT_2F{barLeft, barRect.top}, pal);
-                if (gradBrush) {
-                    g_renderTarget->FillRoundedRectangle(
-                        D2D1_ROUNDED_RECT{barRect, 4.0f, 4.0f}, gradBrush);
-                    gradBrush->Release();
-                } else {
-                    useTodayGrad = false;
-                }
-            }
-            if (!useTodayGrad) {
-                fillRR(barRect, 4.0f, barColor);
-            }
-
-            DrawTextBox(g_renderTarget, week[i].shortLabel, g_fmtCenterSmall,
-                        D2D1_RECT_F{barLeft - 6.0f, plotBottom + 4.0f,
-                                    barRight + 6.0f, chartCard.bottom - 6.0f},
-                        (i == 6 || isHovered) ? pal.textPrimary : pal.textMuted);
-        }
-    }
-
-    y += kChartCardHeightDip + kCardGapDip;
-
-    // 5. Top Apps Today Card
-    {
-        int visibleRows = (std::min)(
-            kMaxVisibleAppRows, static_cast<int>((std::max)(size_t{1},
-                                                            sortedApps.size())));
-        float appsInnerHeight =
-            30.0f + visibleRows * kAppRowHeightDip +
-            (std::max)(0, visibleRows - 1) * kAppRowGapDip + 4.0f;
-        float appsCardHeight = kCardPadDip * 2.0f + appsInnerHeight;
-
-        D2D1_RECT_F appsCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
-                             y + appsCardHeight};
-        drawCard(appsCard, g_onboardingStep == 1);
-
-        DrawTextBox(g_renderTarget, L"TOP APPS TODAY", g_fmtSection,
-                    D2D1_RECT_F{appsCard.left + kCardPadDip,
-                                appsCard.top + 11.0f,
-                                appsCard.left + 160.0f, appsCard.top + 27.0f},
-                    pal.textMuted);
-
-        WCHAR countBuf[48];
-        if (totalApps > kMaxVisibleAppRows) {
-            StringCchPrintfW(countBuf, ARRAYSIZE(countBuf),
-                             L"%d-%d of %d apps", g_appScrollOffset + 1,
-                             (std::min)(totalApps,
-                                        g_appScrollOffset + kMaxVisibleAppRows),
-                             totalApps);
-        } else {
-            StringCchPrintfW(countBuf, ARRAYSIZE(countBuf), L"%d %s",
-                             totalApps, (totalApps == 1) ? L"app" : L"apps");
-        }
-        DrawTextBox(g_renderTarget, countBuf, g_fmtSmallRight,
-                    D2D1_RECT_F{appsCard.left + 160.0f, appsCard.top + 11.0f,
-                                appsCard.right - kCardPadDip,
-                                appsCard.top + 27.0f},
-                    pal.textMuted);
-
-        float rowLeft = appsCard.left + kCardPadDip;
-        float rowRight =
-            appsCard.right - ((totalApps > kMaxVisibleAppRows) ? 18.0f : kCardPadDip);
-        float rowY = appsCard.top + kCardPadDip + 28.0f;
-        g_appsListRect =
-            D2D1_RECT_F{appsCard.left, rowY, appsCard.right,
-                        appsCard.bottom - kCardPadDip};
-        g_visibleAppRowsRendered = 0;
-
-        if (sortedApps.empty()) {
-            DrawTextBox(
-                g_renderTarget,
-                L"Use any application to start building today's breakdown.",
-                g_fmtSmall,
-                D2D1_RECT_F{rowLeft, rowY, rowRight, rowY + kAppRowHeightDip},
+    std::wstring statusLabel = g_isUserIdle ? L"Idle" : L"Tracking";
+    D2D1_COLOR_F statusColor = g_isUserIdle ? pal.amber : pal.accentLime;
+    D2D1_RECT_F pillRect{kOuterPadDip + 124.0f, y + 8.0f, kOuterPadDip + 198.0f,
+                         y + kHeaderHeightDip - 8.0f};
+    fillRR(pillRect, 10.0f, pal.trackBg);
+    solid->SetColor(statusColor);
+    g_renderTarget->FillEllipse(
+        D2D1_ELLIPSE{D2D1_POINT_2F{pillRect.left + 11.0f,
+                                   (pillRect.top + pillRect.bottom) * 0.5f},
+                     3.0f, 3.0f},
+        solid);
+    DrawTextBox(g_renderTarget, statusLabel, g_fmtSmall,
+                D2D1_RECT_F{pillRect.left + 18.0f, pillRect.top,
+                            pillRect.right - 6.0f, pillRect.bottom},
                 pal.textSecondary);
-        } else {
-            uint32_t maxAppSec = (std::max)(1U, sortedApps[0].activeSeconds);
-            uint32_t totalScreenSec =
-                (std::max)(1U, g_dailyStats.totalScreenTimeSeconds);
 
-            for (int r = 0; r < visibleRows; ++r) {
-                int idx = g_appScrollOffset + r;
-                if (idx >= totalApps) {
-                    break;
-                }
-                g_visibleAppRowsRendered++;
-                const auto& app = sortedApps[static_cast<size_t>(idx)];
-                std::wstring appKey = ToLowerAscii(app.exeName);
-                std::wstring friendly = GetFriendlyAppName(app.exeName);
-                D2D1_COLOR_F rankColor =
-                    AppRankColor(static_cast<size_t>(idx), pal);
+    float rightEdge = kOuterPadDip + contentWidth;
+    g_folderBtnRect = D2D1_RECT_F{rightEdge - 28.0f, y + 4.0f, rightEdge,
+                                  y + kHeaderHeightDip - 4.0f};
+    DrawHeaderIcons(g_renderTarget, pal, g_folderBtnRect);
+  }
 
-                D2D1_RECT_F rowRect{rowLeft - 4.0f, rowY - 2.0f,
-                                    rowRight + 4.0f,
-                                    rowY + kAppRowHeightDip - 2.0f};
-                bool rowHovered = (g_hoveredAppRow == r);
-                if (rowHovered) {
-                    fillRR(rowRect, 8.0f, pal.hoverBg);
-                }
+  y += kHeaderHeightDip + kCardGapDip;
 
-                // App icon (24x24) or styled monogram tile
-                D2D1_RECT_F iconRect{rowLeft, rowY + 6.0f, rowLeft + 24.0f,
-                                     rowY + 30.0f};
-                ID2D1Bitmap* iconBmp = GetOrCreateD2DIcon(appKey);
-                if (iconBmp) {
-                    g_renderTarget->DrawBitmap(
-                        iconBmp, iconRect, 1.0f,
-                        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-                } else {
-                    D2D1_COLOR_F tileFill = rankColor;
-                    tileFill.a = 0.22f;
-                    fillRR(iconRect, 6.0f, tileFill);
-                    std::wstring initial =
-                        friendly.empty() ? L"?" : friendly.substr(0, 1);
-                    initial[0] = static_cast<WCHAR>(std::towupper(initial[0]));
-                    DrawTextBox(g_renderTarget, initial, g_fmtCenterSmall,
-                                iconRect, rankColor);
-                }
+  // 2. First-Run Top Overlay Guide (shown once on top below header)
+  if (g_onboardingStep == 1 || g_onboardingStep == 2) {
+    D2D1_RECT_F guideCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
+                          y + kOnboardingCardHeightDip};
+    D2D1_COLOR_F overlayBg =
+        pal.isDark ? Rgba(0x13, 0x1A, 0x16) : Rgba(0xEC, 0xF3, 0xEE);
+    fillRR(guideCard, kCardRadiusDip, overlayBg);
+    drawRR(guideCard, kCardRadiusDip, pal.cardBorderAccent, 1.3f);
 
-                float textLeft = rowLeft + 34.0f;
-                float textRight = rowRight;
+    bool isStepOne = (g_onboardingStep == 1);
+    const WCHAR *stepTitle =
+        isStepOne ? L"QUICK GUIDE  1/2" : L"QUICK GUIDE  2/2";
+    const WCHAR *stepBody =
+        isStepOne ? L"Scroll or drag apps to view all. Hover rows for opens."
+                  : L"Hover bars for daily totals. Right-click icon to reset.";
 
-                double rawPct =
-                    (static_cast<double>(app.activeSeconds) * 100.0) /
-                    totalScreenSec;
-                WCHAR pctBuf[16];
-                if (app.activeSeconds > 0 && rawPct < 1.0) {
-                    StringCchCopyW(pctBuf, ARRAYSIZE(pctBuf), L"<1%");
-                } else {
-                    uint32_t sharePct =
-                        static_cast<uint32_t>(std::lround(rawPct));
-                    StringCchPrintfW(pctBuf, ARRAYSIZE(pctBuf), L"%u%%",
-                                     sharePct);
-                }
+    float btnW = 54.0f;
+    float btnRight = guideCard.right - 12.0f;
+    g_guideNextBtnRect = D2D1_RECT_F{btnRight - btnW, guideCard.top + 14.0f,
+                                     btnRight, guideCard.bottom - 14.0f};
+    g_guideSkipBtnRect =
+        isStepOne
+            ? D2D1_RECT_F{btnRight - btnW - 42.0f, guideCard.top + 14.0f,
+                          btnRight - btnW - 6.0f, guideCard.bottom - 14.0f}
+            : D2D1_RECT_F{};
 
-                std::wstring durStr = FormatDuration(app.activeSeconds);
+    float bodyRight = isStepOne ? (g_guideSkipBtnRect.left - 8.0f)
+                                : (g_guideNextBtnRect.left - 8.0f);
+    DrawTextBox(g_renderTarget, stepTitle, g_fmtSection,
+                D2D1_RECT_F{guideCard.left + kCardPadDip, guideCard.top + 8.0f,
+                            bodyRight, guideCard.top + 22.0f},
+                pal.accentMint);
+    DrawTextBox(g_renderTarget, stepBody,
+                g_fmtGuideBody ? g_fmtGuideBody : g_fmtSmall,
+                D2D1_RECT_F{guideCard.left + kCardPadDip, guideCard.top + 23.0f,
+                            bodyRight, guideCard.bottom - 6.0f},
+                pal.textSecondary);
 
-                // Fixed-width aligned right columns (never shift on hover)
-                float pctLeft = textRight - 36.0f;
-                float durRight = textRight - 42.0f;
-                float durLeft = textRight - 104.0f;
-                float nameRight = durLeft - 6.0f;
+    if (isStepOne) {
+      if (g_hoverGuideSkipBtn) {
+        fillRR(g_guideSkipBtnRect, 6.0f, pal.trackBg);
+      }
+      DrawTextBox(g_renderTarget, L"Skip", g_fmtCenterSmall, g_guideSkipBtnRect,
+                  g_hoverGuideSkipBtn ? pal.textPrimary : pal.textMuted);
+    }
 
-                if (rowHovered && app.focusCount > 0) {
-                    WCHAR focusBuf[32];
-                    StringCchPrintfW(focusBuf, ARRAYSIZE(focusBuf),
-                                     L" · %ux", app.focusCount);
-                    float maxNameW = (std::max)(40.0f, nameRight - textLeft - 46.0f);
-                    float measuredNameW = 0.0f;
-                    DrawTextBox(g_renderTarget, friendly, g_fmtBodyBold,
-                                D2D1_RECT_F{textLeft, rowY + 1.0f,
-                                            textLeft + maxNameW, rowY + 21.0f},
-                                pal.textPrimary, &measuredNameW);
-                    float usedNameW = (std::min)(maxNameW, measuredNameW);
-                    DrawTextBox(g_renderTarget, focusBuf, g_fmtSmall,
-                                D2D1_RECT_F{textLeft + usedNameW + 2.0f,
-                                            rowY + 2.0f, nameRight,
-                                            rowY + 21.0f},
-                                pal.textMuted);
-                } else {
-                    DrawTextBox(g_renderTarget, friendly, g_fmtBodyBold,
-                                D2D1_RECT_F{textLeft, rowY + 1.0f, nameRight,
-                                            rowY + 21.0f},
-                                pal.textPrimary);
-                }
+    D2D1_COLOR_F pillBg =
+        g_hoverGuideNextBtn ? pal.accentLime : pal.accentForest;
+    D2D1_COLOR_F pillFg =
+        g_hoverGuideNextBtn ? Rgba(0x0D, 0x10, 0x0E) : Rgba(0xF2, 0xF5, 0xF3);
+    fillRR(g_guideNextBtnRect, 7.0f, pillBg);
+    DrawTextBox(g_renderTarget, isStepOne ? L"Next" : L"Got it",
+                g_fmtCenterSmall, g_guideNextBtnRect, pillFg);
 
-                DrawTextBox(g_renderTarget, durStr, g_fmtSmallRight,
-                            D2D1_RECT_F{durLeft, rowY + 1.0f, durRight,
-                                        rowY + 21.0f},
-                            rowHovered ? pal.textPrimary : pal.textSecondary);
-                DrawTextBox(g_renderTarget, pctBuf, g_fmtSmallRight,
-                            D2D1_RECT_F{pctLeft, rowY + 1.0f, textRight,
-                                        rowY + 21.0f},
-                            rowHovered ? pal.accentMint : pal.textMuted);
+    y += kOnboardingCardHeightDip + kCardGapDip;
+  } else {
+    g_guideNextBtnRect = D2D1_RECT_F{};
+    g_guideSkipBtnRect = D2D1_RECT_F{};
+  }
 
-                // Progress bar
-                D2D1_RECT_F barBg{textLeft, rowY + 25.0f, textRight,
-                                  rowY + 29.5f};
-                fillRR(barBg, 2.25f, pal.trackBg);
+  // 3. Hero Card (Focus/Goal Ring + Today Total + Unlocks + vs Yesterday)
+  {
+    D2D1_RECT_F heroCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
+                         y + kHeroCardHeightDip};
+    drawCard(heroCard, false);
 
-                float fillRatio =
-                    static_cast<float>(app.activeSeconds) / maxAppSec;
-                float fillWidth = (std::max)(
-                    5.0f, fillRatio * (barBg.right - barBg.left));
-                D2D1_RECT_F barFill{barBg.left, barBg.top,
-                                    barBg.left + fillWidth, barBg.bottom};
-                if (idx == 0) {
-                    ID2D1LinearGradientBrush* topGrad =
-                        CreateJadeLimeGradientBrush(
-                            g_renderTarget,
-                            D2D1_POINT_2F{barFill.left, barFill.top},
-                            D2D1_POINT_2F{barFill.right, barFill.top}, pal);
-                    if (topGrad) {
-                        g_renderTarget->FillRoundedRectangle(
-                            D2D1_ROUNDED_RECT{barFill, 2.25f, 2.25f}, topGrad);
-                        topGrad->Release();
-                    }
-                } else {
-                    fillRR(barFill, 2.25f, rankColor);
-                }
+    const float ringRadius = 34.0f;
+    D2D1_POINT_2F ringCenter{heroCard.left + kCardPadDip + 40.0f,
+                             heroCard.top + kHeroCardHeightDip * 0.5f};
+    solid->SetColor(pal.trackBg);
+    g_renderTarget->DrawEllipse(
+        D2D1_ELLIPSE{ringCenter, ringRadius, ringRadius}, solid, 7.0f);
 
-                rowY += kAppRowHeightDip + kAppRowGapDip;
-            }
+    uint32_t totalSec = g_dailyStats.totalScreenTimeSeconds;
+    uint32_t goalSec =
+        static_cast<uint32_t>((std::max)(0, g_settings.dailyGoalMinutes)) * 60U;
+    D2D1_COLOR_F ringColor = pal.accentPrimary;
+    std::wstring ringText;
 
-            if (totalApps > kMaxVisibleAppRows) {
-                float trackTop = appsCard.top + kCardPadDip + 30.0f;
-                float trackBottom = appsCard.bottom - kCardPadDip - 4.0f;
-                float trackH = (std::max)(24.0f, trackBottom - trackTop);
-                float trackX = appsCard.right - 8.5f;
-                fillRR(D2D1_RECT_F{trackX, trackTop, trackX + 3.0f,
-                                   trackBottom},
-                       1.5f, pal.trackBg);
-                float fracVisible = static_cast<float>(kMaxVisibleAppRows) /
-                                    static_cast<float>(totalApps);
-                float thumbH = (std::max)(18.0f, trackH * fracVisible);
-                int maxScroll = (std::max)(1, totalApps - kMaxVisibleAppRows);
-                float fracPos = static_cast<float>(g_appScrollOffset) /
-                                static_cast<float>(maxScroll);
-                float thumbTop = trackTop + fracPos * (trackH - thumbH);
-                fillRR(D2D1_RECT_F{trackX, thumbTop, trackX + 3.0f,
-                                   thumbTop + thumbH},
-                       1.5f, g_isDraggingApps ? pal.accentMint : pal.barMuted);
-            }
+    if (goalSec > 0) {
+      float progress =
+          static_cast<float>(totalSec) / static_cast<float>(goalSec);
+      uint32_t pct = static_cast<uint32_t>(std::lround(progress * 100.0f));
+      if (progress >= 1.0f) {
+        ringColor = pal.coral;
+      } else if (progress >= 0.8f) {
+        ringColor = pal.amber;
+      }
+      WCHAR pctBuf[16];
+      StringCchPrintfW(pctBuf, ARRAYSIZE(pctBuf), L"%u%%", pct);
+      ringText = pctBuf;
+      DrawArcRing(g_renderTarget, ringCenter, ringRadius, 7.0f,
+                  (std::min)(1.0f, progress), ringColor);
+    } else {
+      WCHAR appBuf[16];
+      StringCchPrintfW(appBuf, ARRAYSIZE(appBuf), L"%zu", sortedApps.size());
+      ringText = appBuf;
+
+      if (totalSec > 0 && !sortedApps.empty()) {
+        uint32_t denom = (std::max)(1U, totalSec);
+        std::vector<std::pair<float, D2D1_COLOR_F>> segs;
+        size_t topTake = (std::min)(size_t{3}, sortedApps.size());
+        uint32_t topSum = 0;
+        for (size_t s = 0; s < topTake; ++s) {
+          float frac = static_cast<float>(sortedApps[s].activeSeconds) /
+                       static_cast<float>(denom);
+          topSum += sortedApps[s].activeSeconds;
+          D2D1_COLOR_F col =
+              (s == 0) ? (pal.isDark ? pal.accentLime : pal.accentForest)
+                       : ((s == 1) ? pal.accentPrimary : AppRankColor(2, pal));
+          if (frac > 0.02f) {
+            segs.push_back({frac, col});
+          }
         }
+        if (denom > topSum) {
+          float rem =
+              static_cast<float>(denom - topSum) / static_cast<float>(denom);
+          if (rem > 0.02f) {
+            segs.push_back({rem, pal.barMuted});
+          }
+        }
+        if (segs.size() <= 1) {
+          DrawArcRing(g_renderTarget, ringCenter, ringRadius, 7.0f, 1.0f,
+                      pal.isDark ? pal.accentLime : pal.accentPrimary);
+        } else {
+          float gap = 0.015f;
+          float curStart = 0.0f;
+          for (const auto &seg : segs) {
+            float span = (std::max)(0.01f, seg.first - gap);
+            DrawArcSegment(g_renderTarget, ringCenter, ringRadius, 7.0f,
+                           curStart, span, seg.second, false);
+            curStart += seg.first;
+          }
+        }
+      }
+    }
+    DrawTextBox(g_renderTarget, ringText, g_fmtRingPct,
+                D2D1_RECT_F{ringCenter.x - 28.0f, ringCenter.y - 16.0f,
+                            ringCenter.x + 28.0f, ringCenter.y + 4.0f},
+                pal.textPrimary);
+    DrawTextBox(g_renderTarget, (goalSec > 0) ? L"OF GOAL" : L"APPS",
+                g_fmtCenterSmall,
+                D2D1_RECT_F{ringCenter.x - 28.0f, ringCenter.y + 4.0f,
+                            ringCenter.x + 28.0f, ringCenter.y + 20.0f},
+                pal.textMuted);
+
+    // Right metrics column
+    float colLeft = heroCard.left + kCardPadDip + 96.0f;
+    float colRight = heroCard.right - kCardPadDip;
+    DrawTextBox(g_renderTarget, L"TODAY'S SCREEN TIME", g_fmtSection,
+                D2D1_RECT_F{colLeft, heroCard.top + 13.0f, colRight,
+                            heroCard.top + 28.0f},
+                pal.textMuted);
+
+    // Split main h/m and live seconds
+    uint32_t hrs = totalSec / 3600;
+    uint32_t mins = (totalSec % 3600) / 60;
+    uint32_t secs = totalSec % 60;
+    WCHAR mainTimeBuf[32];
+    WCHAR secBuf[16];
+    if (hrs > 0) {
+      StringCchPrintfW(mainTimeBuf, ARRAYSIZE(mainTimeBuf), L"%uh %um", hrs,
+                       mins);
+      StringCchPrintfW(secBuf, ARRAYSIZE(secBuf), L"%02us", secs);
+    } else {
+      StringCchPrintfW(mainTimeBuf, ARRAYSIZE(mainTimeBuf), L"%um", mins);
+      StringCchPrintfW(secBuf, ARRAYSIZE(secBuf), L"%02us", secs);
     }
 
-    HRESULT hrEnd = g_renderTarget->EndDraw();
-    if (hrEnd == D2DERR_RECREATE_TARGET) {
-        ReleaseD2DTargetAndBitmaps();
+    float measuredMainW = 74.0f;
+    DrawTextBox(g_renderTarget, mainTimeBuf, g_fmtHeroValue,
+                D2D1_RECT_F{colLeft, heroCard.top + 29.0f, colRight - 40.0f,
+                            heroCard.top + 64.0f},
+                pal.textPrimary, &measuredMainW);
+
+    float secLeft = colLeft + measuredMainW + 6.0f;
+    DrawTextBox(g_renderTarget, secBuf, g_fmtHeroSec,
+                D2D1_RECT_F{secLeft, heroCard.top + 43.0f, colRight,
+                            heroCard.top + 64.0f},
+                pal.textSecondary);
+
+    // Sub-row: Unlocks + vs Yesterday
+    WCHAR unlockBuf[32];
+    StringCchPrintfW(unlockBuf, ARRAYSIZE(unlockBuf), L"%u %s",
+                     g_dailyStats.unlockCount,
+                     (g_dailyStats.unlockCount == 1) ? L"unlock" : L"unlocks");
+
+    uint32_t ydaySec = g_past6Days[5].totalSeconds;
+    std::wstring deltaText = L"No prior day";
+    D2D1_COLOR_F deltaColor = pal.textMuted;
+    if (ydaySec > 0) {
+      if (totalSec <= ydaySec) {
+        uint32_t diff = ydaySec - totalSec;
+        deltaText = L"-" + FormatDuration(diff) + L" vs yday";
+        deltaColor = pal.emerald;
+      } else {
+        uint32_t diff = totalSec - ydaySec;
+        deltaText = L"+" + FormatDuration(diff) + L" vs yday";
+        deltaColor = pal.amber;
+      }
     }
 
-    SafeRelease(solid);
+    DrawTextBox(g_renderTarget, unlockBuf, g_fmtSmall,
+                D2D1_RECT_F{colLeft, heroCard.top + 67.0f, colLeft + 84.0f,
+                            heroCard.top + 84.0f},
+                pal.textSecondary);
+    DrawTextBox(g_renderTarget, deltaText, g_fmtSmall,
+                D2D1_RECT_F{colLeft + 84.0f, heroCard.top + 67.0f, colRight,
+                            heroCard.top + 84.0f},
+                deltaColor);
+
+    std::wstring goalText;
+    if (goalSec > 0) {
+      goalText = L"Goal: " + FormatDuration(goalSec);
+    } else if (!sortedApps.empty() && totalSec > 0) {
+      std::wstring topName =
+          TruncateWithEllipsis(GetFriendlyAppName(sortedApps[0].exeName), 22);
+      uint32_t topPct = static_cast<uint32_t>(std::lround(
+          (static_cast<double>(sortedApps[0].activeSeconds) * 100.0) /
+          totalSec));
+      WCHAR topBuf[64];
+      StringCchPrintfW(topBuf, ARRAYSIZE(topBuf), L"Top focus: %s (%u%%)",
+                       topName.c_str(), (std::max)(1U, topPct));
+      goalText = topBuf;
+    } else {
+      goalText = L"Active time & focus split";
+    }
+    DrawTextBox(g_renderTarget, goalText, g_fmtSmall,
+                D2D1_RECT_F{colLeft, heroCard.top + 85.0f, colRight,
+                            heroCard.top + 102.0f},
+                pal.textMuted);
+  }
+
+  y += kHeroCardHeightDip + kCardGapDip;
+
+  // 4. Last 7 Days Bar Chart Card
+  {
+    D2D1_RECT_F chartCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
+                          y + kChartCardHeightDip};
+    drawCard(chartCard, g_onboardingStep == 2);
+
+    std::array<DaySummary, 7> week;
+    for (size_t i = 0; i < 6; ++i) {
+      week[i] = g_past6Days[i];
+    }
+    week[6].dateString = g_dailyStats.dateString;
+    week[6].shortLabel = L"Today";
+    week[6].fullLabel = L"Today";
+    week[6].totalSeconds = g_dailyStats.totalScreenTimeSeconds;
+
+    uint32_t sumSec = 0;
+    uint32_t maxSec = 600; // 10m floor so empty chart scales sensibly
+    uint32_t goalSec =
+        static_cast<uint32_t>((std::max)(0, g_settings.dailyGoalMinutes)) * 60U;
+    if (goalSec > 0) {
+      maxSec = (std::max)(maxSec, goalSec);
+    }
+    for (const auto &d : week) {
+      sumSec += d.totalSeconds;
+      maxSec = (std::max)(maxSec, d.totalSeconds);
+    }
+    uint32_t avgSec = sumSec / 7;
+
+    DrawTextBox(g_renderTarget, L"LAST 7 DAYS", g_fmtSection,
+                D2D1_RECT_F{chartCard.left + kCardPadDip, chartCard.top + 10.0f,
+                            chartCard.left + 140.0f, chartCard.top + 26.0f},
+                pal.textMuted);
+
+    std::wstring chartRightLabel;
+    D2D1_COLOR_F chartRightColor = pal.textSecondary;
+    if (g_hoveredBarIndex >= 0 && g_hoveredBarIndex < 7) {
+      const auto &hd = week[static_cast<size_t>(g_hoveredBarIndex)];
+      chartRightLabel = hd.fullLabel + L": " + FormatDuration(hd.totalSeconds);
+      chartRightColor = pal.accentMint;
+    } else {
+      chartRightLabel = L"7d avg: " + FormatDuration(avgSec);
+    }
+    DrawTextBox(g_renderTarget, chartRightLabel, g_fmtSmallRight,
+                D2D1_RECT_F{chartCard.left + 130.0f, chartCard.top + 10.0f,
+                            chartCard.right - kCardPadDip,
+                            chartCard.top + 26.0f},
+                chartRightColor);
+
+    float plotLeft = chartCard.left + kCardPadDip;
+    float plotRight = chartCard.right - kCardPadDip;
+    float plotTop = chartCard.top + 34.0f;
+    float plotBottom = chartCard.bottom - 26.0f;
+    float plotHeight = plotBottom - plotTop;
+    float slotWidth = (plotRight - plotLeft) / 7.0f;
+    float barWidth = 26.0f;
+
+    for (size_t i = 0; i < 7; ++i) {
+      float cx = plotLeft + slotWidth * (static_cast<float>(i) + 0.5f);
+      float barLeft = cx - barWidth * 0.5f;
+      float barRight = cx + barWidth * 0.5f;
+
+      g_chartBarRects[i] = D2D1_RECT_F{barLeft - 4.0f, plotTop, barRight + 4.0f,
+                                       chartCard.bottom - 6.0f};
+
+      if (g_hoveredBarIndex == static_cast<int>(i)) {
+        fillRR(D2D1_RECT_F{barLeft - 3.0f, plotTop, barRight + 3.0f,
+                           plotBottom + 2.0f},
+               5.0f, pal.hoverBg);
+      }
+    }
+
+    // Subtle dashed reference line (goal if set, else 7-day average)
+    uint32_t refSec = (goalSec > 0) ? goalSec : avgSec;
+    if (refSec > 0 && g_d2dFactory) {
+      float refRatio =
+          std::clamp(static_cast<float>(refSec) / maxSec, 0.0f, 1.0f);
+      float refY = plotBottom - refRatio * plotHeight;
+      ID2D1StrokeStyle *dashed = nullptr;
+      D2D1_STROKE_STYLE_PROPERTIES dsp{};
+      dsp.dashStyle = D2D1_DASH_STYLE_DASH;
+      g_d2dFactory->CreateStrokeStyle(&dsp, nullptr, 0, &dashed);
+      D2D1_COLOR_F refCol = pal.textMuted;
+      refCol.a = 0.45f;
+      solid->SetColor(refCol);
+      g_renderTarget->DrawLine(D2D1_POINT_2F{plotLeft, refY},
+                               D2D1_POINT_2F{plotRight, refY}, solid, 1.0f,
+                               dashed);
+      if (dashed) {
+        dashed->Release();
+      }
+    }
+
+    for (size_t i = 0; i < 7; ++i) {
+      float cx = plotLeft + slotWidth * (static_cast<float>(i) + 0.5f);
+      float barLeft = cx - barWidth * 0.5f;
+      float barRight = cx + barWidth * 0.5f;
+      bool isHovered = (g_hoveredBarIndex == static_cast<int>(i));
+
+      float ratio = static_cast<float>(week[i].totalSeconds) / maxSec;
+      float barH = (week[i].totalSeconds > 0)
+                       ? (std::max)(4.0f, ratio * plotHeight)
+                       : 3.0f;
+      D2D1_RECT_F barRect{barLeft, plotBottom - barH, barRight, plotBottom};
+
+      D2D1_COLOR_F barColor = pal.barMuted;
+      bool useTodayGrad = false;
+      if (i == 6) {
+        if (goalSec > 0 && week[i].totalSeconds >= goalSec) {
+          barColor = pal.coral;
+        } else {
+          useTodayGrad = true;
+        }
+      } else if (isHovered) {
+        barColor = pal.accentPrimary;
+      } else if (week[i].totalSeconds == 0) {
+        barColor = pal.trackBg;
+      }
+
+      if (useTodayGrad) {
+        ID2D1LinearGradientBrush *gradBrush = CreateJadeLimeGradientBrush(
+            g_renderTarget, D2D1_POINT_2F{barLeft, barRect.bottom},
+            D2D1_POINT_2F{barLeft, barRect.top}, pal);
+        if (gradBrush) {
+          g_renderTarget->FillRoundedRectangle(
+              D2D1_ROUNDED_RECT{barRect, 4.0f, 4.0f}, gradBrush);
+          gradBrush->Release();
+        } else {
+          useTodayGrad = false;
+        }
+      }
+      if (!useTodayGrad) {
+        fillRR(barRect, 4.0f, barColor);
+      }
+
+      DrawTextBox(g_renderTarget, week[i].shortLabel, g_fmtCenterSmall,
+                  D2D1_RECT_F{barLeft - 6.0f, plotBottom + 4.0f,
+                              barRight + 6.0f, chartCard.bottom - 6.0f},
+                  (i == 6 || isHovered) ? pal.textPrimary : pal.textMuted);
+    }
+  }
+
+  y += kChartCardHeightDip + kCardGapDip;
+
+  // 5. Top Apps Today Card
+  {
+    int visibleRows =
+        (std::min)(kMaxVisibleAppRows,
+                   static_cast<int>((std::max)(size_t{1}, sortedApps.size())));
+    float appsInnerHeight = 30.0f + visibleRows * kAppRowHeightDip +
+                            (std::max)(0, visibleRows - 1) * kAppRowGapDip +
+                            4.0f;
+    float appsCardHeight = kCardPadDip * 2.0f + appsInnerHeight;
+
+    D2D1_RECT_F appsCard{kOuterPadDip, y, kOuterPadDip + contentWidth,
+                         y + appsCardHeight};
+    drawCard(appsCard, g_onboardingStep == 1);
+
+    DrawTextBox(g_renderTarget, L"TOP APPS TODAY", g_fmtSection,
+                D2D1_RECT_F{appsCard.left + kCardPadDip, appsCard.top + 11.0f,
+                            appsCard.left + 160.0f, appsCard.top + 27.0f},
+                pal.textMuted);
+
+    WCHAR countBuf[48];
+    if (totalApps > kMaxVisibleAppRows) {
+      StringCchPrintfW(
+          countBuf, ARRAYSIZE(countBuf), L"%d-%d of %d apps",
+          g_appScrollOffset + 1,
+          (std::min)(totalApps, g_appScrollOffset + kMaxVisibleAppRows),
+          totalApps);
+    } else {
+      StringCchPrintfW(countBuf, ARRAYSIZE(countBuf), L"%d %s", totalApps,
+                       (totalApps == 1) ? L"app" : L"apps");
+    }
+    DrawTextBox(g_renderTarget, countBuf, g_fmtSmallRight,
+                D2D1_RECT_F{appsCard.left + 160.0f, appsCard.top + 11.0f,
+                            appsCard.right - kCardPadDip, appsCard.top + 27.0f},
+                pal.textMuted);
+
+    float rowLeft = appsCard.left + kCardPadDip;
+    float rowRight = appsCard.right -
+                     ((totalApps > kMaxVisibleAppRows) ? 18.0f : kCardPadDip);
+    float rowY = appsCard.top + kCardPadDip + 28.0f;
+    g_appsListRect = D2D1_RECT_F{appsCard.left, rowY, appsCard.right,
+                                 appsCard.bottom - kCardPadDip};
+    g_visibleAppRowsRendered = 0;
+
+    if (sortedApps.empty()) {
+      DrawTextBox(g_renderTarget,
+                  L"Use any application to start building today's breakdown.",
+                  g_fmtSmall,
+                  D2D1_RECT_F{rowLeft, rowY, rowRight, rowY + kAppRowHeightDip},
+                  pal.textSecondary);
+    } else {
+      uint32_t maxAppSec = (std::max)(1U, sortedApps[0].activeSeconds);
+      uint32_t totalScreenSec =
+          (std::max)(1U, g_dailyStats.totalScreenTimeSeconds);
+
+      for (int r = 0; r < visibleRows; ++r) {
+        int idx = g_appScrollOffset + r;
+        if (idx >= totalApps) {
+          break;
+        }
+        g_visibleAppRowsRendered++;
+        const auto &app = sortedApps[static_cast<size_t>(idx)];
+        std::wstring appKey = ToLowerAscii(app.exeName);
+        std::wstring friendly = GetFriendlyAppName(app.exeName);
+        D2D1_COLOR_F rankColor = AppRankColor(static_cast<size_t>(idx), pal);
+
+        D2D1_RECT_F rowRect{rowLeft - 4.0f, rowY - 2.0f, rowRight + 4.0f,
+                            rowY + kAppRowHeightDip - 2.0f};
+        bool rowHovered = (g_hoveredAppRow == r);
+        if (rowHovered) {
+          fillRR(rowRect, 8.0f, pal.hoverBg);
+        }
+
+        // App icon (24x24) or styled monogram tile
+        D2D1_RECT_F iconRect{rowLeft, rowY + 6.0f, rowLeft + 24.0f,
+                             rowY + 30.0f};
+        ID2D1Bitmap *iconBmp = GetOrCreateD2DIcon(appKey);
+        if (iconBmp) {
+          g_renderTarget->DrawBitmap(iconBmp, iconRect, 1.0f,
+                                     D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        } else {
+          D2D1_COLOR_F tileFill = rankColor;
+          tileFill.a = 0.22f;
+          fillRR(iconRect, 6.0f, tileFill);
+          std::wstring initial =
+              friendly.empty() ? L"?" : friendly.substr(0, 1);
+          initial[0] = static_cast<WCHAR>(std::towupper(initial[0]));
+          DrawTextBox(g_renderTarget, initial, g_fmtCenterSmall, iconRect,
+                      rankColor);
+        }
+
+        float textLeft = rowLeft + 34.0f;
+        float textRight = rowRight;
+
+        double rawPct =
+            (static_cast<double>(app.activeSeconds) * 100.0) / totalScreenSec;
+        WCHAR pctBuf[16];
+        if (app.activeSeconds > 0 && rawPct < 1.0) {
+          StringCchCopyW(pctBuf, ARRAYSIZE(pctBuf), L"<1%");
+        } else {
+          uint32_t sharePct = static_cast<uint32_t>(std::lround(rawPct));
+          StringCchPrintfW(pctBuf, ARRAYSIZE(pctBuf), L"%u%%", sharePct);
+        }
+
+        std::wstring durStr = FormatDuration(app.activeSeconds);
+
+        // Fixed-width aligned right columns (never shift on hover)
+        float pctLeft = textRight - 36.0f;
+        float durRight = textRight - 42.0f;
+        float durLeft = textRight - 104.0f;
+        float nameRight = durLeft - 6.0f;
+
+        if (rowHovered && app.focusCount > 0) {
+          WCHAR focusBuf[32];
+          StringCchPrintfW(focusBuf, ARRAYSIZE(focusBuf), L" · %ux",
+                           app.focusCount);
+          float maxNameW = (std::max)(40.0f, nameRight - textLeft - 46.0f);
+          float measuredNameW = 0.0f;
+          DrawTextBox(g_renderTarget, friendly, g_fmtBodyBold,
+                      D2D1_RECT_F{textLeft, rowY + 1.0f, textLeft + maxNameW,
+                                  rowY + 21.0f},
+                      pal.textPrimary, &measuredNameW);
+          float usedNameW = (std::min)(maxNameW, measuredNameW);
+          DrawTextBox(g_renderTarget, focusBuf, g_fmtSmall,
+                      D2D1_RECT_F{textLeft + usedNameW + 2.0f, rowY + 2.0f,
+                                  nameRight, rowY + 21.0f},
+                      pal.textMuted);
+        } else {
+          DrawTextBox(
+              g_renderTarget, friendly, g_fmtBodyBold,
+              D2D1_RECT_F{textLeft, rowY + 1.0f, nameRight, rowY + 21.0f},
+              pal.textPrimary);
+        }
+
+        DrawTextBox(g_renderTarget, durStr, g_fmtSmallRight,
+                    D2D1_RECT_F{durLeft, rowY + 1.0f, durRight, rowY + 21.0f},
+                    rowHovered ? pal.textPrimary : pal.textSecondary);
+        DrawTextBox(g_renderTarget, pctBuf, g_fmtSmallRight,
+                    D2D1_RECT_F{pctLeft, rowY + 1.0f, textRight, rowY + 21.0f},
+                    rowHovered ? pal.accentMint : pal.textMuted);
+
+        // Progress bar
+        D2D1_RECT_F barBg{textLeft, rowY + 25.0f, textRight, rowY + 29.5f};
+        fillRR(barBg, 2.25f, pal.trackBg);
+
+        float fillRatio = static_cast<float>(app.activeSeconds) / maxAppSec;
+        float fillWidth =
+            (std::max)(5.0f, fillRatio * (barBg.right - barBg.left));
+        D2D1_RECT_F barFill{barBg.left, barBg.top, barBg.left + fillWidth,
+                            barBg.bottom};
+        if (idx == 0) {
+          ID2D1LinearGradientBrush *topGrad = CreateJadeLimeGradientBrush(
+              g_renderTarget, D2D1_POINT_2F{barFill.left, barFill.top},
+              D2D1_POINT_2F{barFill.right, barFill.top}, pal);
+          if (topGrad) {
+            g_renderTarget->FillRoundedRectangle(
+                D2D1_ROUNDED_RECT{barFill, 2.25f, 2.25f}, topGrad);
+            topGrad->Release();
+          }
+        } else {
+          fillRR(barFill, 2.25f, rankColor);
+        }
+
+        rowY += kAppRowHeightDip + kAppRowGapDip;
+      }
+
+      if (totalApps > kMaxVisibleAppRows) {
+        float trackTop = appsCard.top + kCardPadDip + 30.0f;
+        float trackBottom = appsCard.bottom - kCardPadDip - 4.0f;
+        float trackH = (std::max)(24.0f, trackBottom - trackTop);
+        float trackX = appsCard.right - 8.5f;
+        fillRR(D2D1_RECT_F{trackX, trackTop, trackX + 3.0f, trackBottom}, 1.5f,
+               pal.trackBg);
+        float fracVisible = static_cast<float>(kMaxVisibleAppRows) /
+                            static_cast<float>(totalApps);
+        float thumbH = (std::max)(18.0f, trackH * fracVisible);
+        int maxScroll = (std::max)(1, totalApps - kMaxVisibleAppRows);
+        float fracPos = static_cast<float>(g_appScrollOffset) /
+                        static_cast<float>(maxScroll);
+        float thumbTop = trackTop + fracPos * (trackH - thumbH);
+        fillRR(D2D1_RECT_F{trackX, thumbTop, trackX + 3.0f, thumbTop + thumbH},
+               1.5f, g_isDraggingApps ? pal.accentMint : pal.barMuted);
+      }
+    }
+  }
+
+  HRESULT hrEnd = g_renderTarget->EndDraw();
+  if (hrEnd == D2DERR_RECREATE_TARGET) {
+    ReleaseD2DTargetAndBitmaps();
+  }
+
+  SafeRelease(solid);
 }
 
 void PositionAndShowFlyout() {
-    if (!g_flyoutHwnd) {
-        return;
-    }
+  if (!g_flyoutHwnd) {
+    return;
+  }
 
-    if (!g_onboardingDone && g_onboardingStep == 0) {
-        g_onboardingStep = 1;
-    }
+  if (!g_onboardingDone && g_onboardingStep == 0) {
+    g_onboardingStep = 1;
+  }
 
-    auto sortedApps = GetSortedTodayApps();
-    float heightDip = ComputeFlyoutHeightDip(sortedApps.size());
+  auto sortedApps = GetSortedTodayApps();
+  float heightDip = ComputeFlyoutHeightDip(sortedApps.size());
 
-    UINT dpi = GetDpiForWindow(g_trayHwnd ? g_trayHwnd : g_flyoutHwnd);
-    if (dpi == 0) {
-        dpi = 96;
-    }
-    float scale = dpi / 96.0f;
-    int widthPx = static_cast<int>(std::lround(kFlyoutWidthDip * scale));
-    int heightPx = static_cast<int>(std::lround(heightDip * scale));
+  UINT dpi = GetDpiForWindow(g_trayHwnd ? g_trayHwnd : g_flyoutHwnd);
+  if (dpi == 0) {
+    dpi = 96;
+  }
+  float scale = dpi / 96.0f;
+  int widthPx = static_cast<int>(std::lround(kFlyoutWidthDip * scale));
+  int heightPx = static_cast<int>(std::lround(heightDip * scale));
 
-    POINT anchor{};
-    RECT iconRect{};
-    NOTIFYICONIDENTIFIER nii{};
+  POINT anchor{};
+  RECT iconRect{};
+  NOTIFYICONIDENTIFIER nii{};
+  nii.cbSize = sizeof(nii);
+  bool gotRect = false;
+  if (g_trayIconAdded && g_trayHasGuid) {
+    nii.guidItem = kTimeTrackTrayGuid;
+    gotRect = SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect));
+  }
+  if (!gotRect && g_trayIconAdded) {
+    ZeroMemory(&nii, sizeof(nii));
     nii.cbSize = sizeof(nii);
     nii.hWnd = g_trayHwnd;
-    nii.uID = 1;
-    if (g_trayIconAdded && SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect))) {
-        anchor.x = (iconRect.left + iconRect.right) / 2;
-        anchor.y = (iconRect.top + iconRect.bottom) / 2;
-    } else {
-        GetCursorPos(&anchor);
-        iconRect = RECT{anchor.x, anchor.y, anchor.x, anchor.y};
-    }
+    nii.uID = kTrayIconId;
+    gotRect = SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect));
+  }
+  if (gotRect) {
+    anchor.x = (iconRect.left + iconRect.right) / 2;
+    anchor.y = (iconRect.top + iconRect.bottom) / 2;
+  } else {
+    GetCursorPos(&anchor);
+    iconRect = RECT{anchor.x, anchor.y, anchor.x, anchor.y};
+  }
 
-    HMONITOR hMon = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{};
-    mi.cbSize = sizeof(mi);
-    GetMonitorInfoW(hMon, &mi);
-    RECT work = mi.rcWork;
+  HMONITOR hMon = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO mi{};
+  mi.cbSize = sizeof(mi);
+  GetMonitorInfoW(hMon, &mi);
+  RECT work = mi.rcWork;
 
-    int margin = static_cast<int>(std::lround(10.0f * scale));
-    int x = anchor.x - widthPx / 2;
-    int y = work.bottom - heightPx - margin;
+  int margin = static_cast<int>(std::lround(10.0f * scale));
+  int x = anchor.x - widthPx / 2;
+  int y = work.bottom - heightPx - margin;
 
-    if (iconRect.top >= work.bottom - 20) {
-        // Bottom taskbar
-        y = work.bottom - heightPx - margin;
-    } else if (iconRect.bottom <= work.top + 20) {
-        // Top taskbar
-        y = work.top + margin;
-    } else if (iconRect.right <= work.left + 20) {
-        // Left taskbar
-        x = work.left + margin;
-        y = anchor.y - heightPx / 2;
-    } else if (iconRect.left >= work.right - 20) {
-        // Right taskbar
-        x = work.right - widthPx - margin;
-        y = anchor.y - heightPx / 2;
-    }
+  if (iconRect.top >= work.bottom - 20) {
+    // Bottom taskbar
+    y = work.bottom - heightPx - margin;
+  } else if (iconRect.bottom <= work.top + 20) {
+    // Top taskbar
+    y = work.top + margin;
+  } else if (iconRect.right <= work.left + 20) {
+    // Left taskbar
+    x = work.left + margin;
+    y = anchor.y - heightPx / 2;
+  } else if (iconRect.left >= work.right - 20) {
+    // Right taskbar
+    x = work.right - widthPx - margin;
+    y = anchor.y - heightPx / 2;
+  }
 
-    x = std::clamp(x, static_cast<int>(work.left + margin),
-                   static_cast<int>(work.right - widthPx - margin));
-    y = std::clamp(y, static_cast<int>(work.top + margin),
-                   static_cast<int>(work.bottom - heightPx - margin));
+  x = std::clamp(x, static_cast<int>(work.left + margin),
+                 static_cast<int>(work.right - widthPx - margin));
+  y = std::clamp(y, static_cast<int>(work.top + margin),
+                 static_cast<int>(work.bottom - heightPx - margin));
 
-    if (!g_flyoutVisible) {
-        g_appScrollOffset = 0;
-    }
-    g_hoveredBarIndex = -1;
-    g_hoveredAppRow = -1;
-    g_hoverFolderBtn = false;
-    g_hoverGuideNextBtn = false;
-    g_hoverGuideSkipBtn = false;
-    g_isDraggingApps = false;
-    g_didDragScroll = false;
+  if (!g_flyoutVisible) {
+    g_appScrollOffset = 0;
+  }
+  g_hoveredBarIndex = -1;
+  g_hoveredAppRow = -1;
+  g_hoverFolderBtn = false;
+  g_hoverGuideNextBtn = false;
+  g_hoverGuideSkipBtn = false;
+  g_isDraggingApps = false;
+  g_didDragScroll = false;
 
-    SetWindowPos(g_flyoutHwnd, HWND_TOPMOST, x, y, widthPx, heightPx,
-                 SWP_SHOWWINDOW);
-    SetForegroundWindow(g_flyoutHwnd);
-    g_flyoutVisible = true;
-    InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
+  SetWindowPos(g_flyoutHwnd, HWND_TOPMOST, x, y, widthPx, heightPx,
+               SWP_SHOWWINDOW);
+  SetForegroundWindow(g_flyoutHwnd);
+  g_flyoutVisible = true;
+  InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
 }
 
 void HideFlyout(bool fromDeactivate = false) {
-    if (g_isDraggingApps) {
-        ReleaseCapture();
-        g_isDraggingApps = false;
+  if (g_isDraggingApps) {
+    ReleaseCapture();
+    g_isDraggingApps = false;
+  }
+  if (g_flyoutHwnd && g_flyoutVisible) {
+    ShowWindow(g_flyoutHwnd, SW_HIDE);
+    g_flyoutVisible = false;
+    if (fromDeactivate) {
+      g_lastDeactivateHideMs = GetTickCount64();
     }
-    if (g_flyoutHwnd && g_flyoutVisible) {
-        ShowWindow(g_flyoutHwnd, SW_HIDE);
-        g_flyoutVisible = false;
-        if (fromDeactivate) {
-            g_lastDeactivateHideMs = GetTickCount64();
-        }
-        ReleaseD2DTargetAndBitmaps();
-    }
+    ReleaseD2DTargetAndBitmaps();
+  }
 }
 
 void ToggleFlyout() {
-    if (g_flyoutVisible) {
-        HideFlyout();
-    } else if (GetTickCount64() - g_lastDeactivateHideMs >= 250) {
-        PositionAndShowFlyout();
-    }
+  if (g_flyoutVisible) {
+    HideFlyout();
+  } else if (GetTickCount64() - g_lastDeactivateHideMs >= 250) {
+    PositionAndShowFlyout();
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Tray Icon Drawing & Lifecycle
 // ---------------------------------------------------------------------------
 HICON CreateLogoTrayIcon() {
-    IWICBitmapSource* logoSrc = EnsureEmbeddedLogoWic();
-    if (!logoSrc || !g_wicFactory) {
-        return nullptr;
-    }
+  IWICBitmapSource *logoSrc = EnsureTrayLogoWic();
+  if (!logoSrc || !g_wicFactory) {
+    return nullptr;
+  }
 
-    int size = GetSystemMetrics(SM_CXSMICON);
-    if (size < 16) {
-        size = 16;
-    } else if (size > 64) {
-        size = 64;
-    }
+  int size = GetSystemMetrics(SM_CXSMICON);
+  if (size < 16) {
+    size = 16;
+  } else if (size > 64) {
+    size = 64;
+  }
 
-    IWICBitmapScaler* scaler = nullptr;
-    if (FAILED(g_wicFactory->CreateBitmapScaler(&scaler)) || !scaler) {
-        return nullptr;
-    }
-    if (FAILED(scaler->Initialize(logoSrc, static_cast<UINT>(size),
-                                  static_cast<UINT>(size),
-                                  WICBitmapInterpolationModeFant))) {
-        scaler->Release();
-        return nullptr;
-    }
-
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = size;
-    bi.bmiHeader.biHeight = -size;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
-
-    void* bits = nullptr;
-    HBITMAP hColor =
-        CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!hColor || !bits) {
-        if (hColor) {
-            DeleteObject(hColor);
-        }
-        scaler->Release();
-        return nullptr;
-    }
-
-    HRESULT hrCopy =
-        scaler->CopyPixels(nullptr, static_cast<UINT>(size * 4),
-                           static_cast<UINT>(size * size * 4),
-                           static_cast<BYTE*>(bits));
+  IWICBitmapScaler *scaler = nullptr;
+  if (FAILED(g_wicFactory->CreateBitmapScaler(&scaler)) || !scaler) {
+    return nullptr;
+  }
+  if (FAILED(scaler->Initialize(logoSrc, static_cast<UINT>(size),
+                                static_cast<UINT>(size),
+                                WICBitmapInterpolationModeFant))) {
     scaler->Release();
-    if (FAILED(hrCopy)) {
-        DeleteObject(hColor);
-        return nullptr;
+    return nullptr;
+  }
+
+  BITMAPINFO bi = {};
+  bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+  bi.bmiHeader.biWidth = size;
+  bi.bmiHeader.biHeight = -size;
+  bi.bmiHeader.biPlanes = 1;
+  bi.bmiHeader.biBitCount = 32;
+  bi.bmiHeader.biCompression = BI_RGB;
+
+  void *bits = nullptr;
+  HBITMAP hColor =
+      CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+  if (!hColor || !bits) {
+    if (hColor) {
+      DeleteObject(hColor);
     }
+    scaler->Release();
+    return nullptr;
+  }
 
-    HBITMAP hMask = CreateBitmap(size, size, 1, 1, nullptr);
-    if (!hMask) {
-        DeleteObject(hColor);
-        return nullptr;
-    }
-
-    ICONINFO ii = {};
-    ii.fIcon = TRUE;
-    ii.hbmMask = hMask;
-    ii.hbmColor = hColor;
-    HICON hIcon = CreateIconIndirect(&ii);
-
+  HRESULT hrCopy = scaler->CopyPixels(nullptr, static_cast<UINT>(size * 4),
+                                      static_cast<UINT>(size * size * 4),
+                                      static_cast<BYTE *>(bits));
+  scaler->Release();
+  if (FAILED(hrCopy)) {
     DeleteObject(hColor);
-    DeleteObject(hMask);
-    return hIcon;
+    return nullptr;
+  }
+
+  HBITMAP hMask = CreateBitmap(size, size, 1, 1, nullptr);
+  if (!hMask) {
+    DeleteObject(hColor);
+    return nullptr;
+  }
+
+  ICONINFO ii = {};
+  ii.fIcon = TRUE;
+  ii.hbmMask = hMask;
+  ii.hbmColor = hColor;
+  HICON hIcon = CreateIconIndirect(&ii);
+
+  DeleteObject(hColor);
+  DeleteObject(hMask);
+  return hIcon;
 }
 
 void EnsureTrayIconInitialized() {
-    if (!g_trayIcon) {
-        g_trayIcon = CreateLogoTrayIcon();
-        if (g_trayIcon) {
-            g_ownsTrayIcon = true;
-        } else {
-            g_trayIcon = LoadIconW(
-                nullptr, reinterpret_cast<LPCWSTR>(IDI_APPLICATION));
-            g_ownsTrayIcon = false;
-        }
+  if (!g_trayIcon) {
+    g_trayIcon = CreateLogoTrayIcon();
+    if (g_trayIcon) {
+      g_ownsTrayIcon = true;
+    } else {
+      g_trayIcon =
+          LoadIconW(nullptr, reinterpret_cast<LPCWSTR>(IDI_APPLICATION));
+      g_ownsTrayIcon = false;
     }
+  }
 }
 
 void RemoveTrayIcon() {
-    if (g_trayIconAdded && g_trayHwnd) {
-        Shell_NotifyIconW(NIM_DELETE, &g_nid);
-        g_trayIconAdded = false;
+  if (g_trayIconAdded && g_trayHwnd) {
+    Shell_NotifyIconW(NIM_DELETE, &g_nid);
+    g_trayIconAdded = false;
+  }
+  g_lastTrayTip.clear();
+}
+
+void RefreshLogoAssets() {
+  SafeRelease(g_trayLogoWicBitmap);
+  if (g_trayIcon) {
+    if (g_ownsTrayIcon) {
+      DestroyIcon(g_trayIcon);
     }
-    g_lastTrayTip.clear();
+    g_trayIcon = nullptr;
+    g_ownsTrayIcon = false;
+  }
+  if (g_trayIconAdded && g_trayHwnd) {
+    EnsureTrayIconInitialized();
+    g_nid.hIcon = g_trayIcon;
+    Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+  }
 }
 
 void UpdateTrayTooltip() {
-    if (!g_trayIconAdded || !g_trayHwnd) {
-        return;
+  if (!g_trayIconAdded || !g_trayHwnd) {
+    return;
+  }
+
+  std::wstring activeDisplay =
+      g_currentActiveAppDisplay.empty()
+          ? L"None"
+          : GetFriendlyAppName(g_currentActiveAppDisplay);
+  std::wstring durationStr =
+      FormatDuration(g_dailyStats.totalScreenTimeSeconds);
+  std::wstring shortApp = TruncateWithEllipsis(activeDisplay, 48);
+
+  WCHAR tip[128];
+  if (g_isUserIdle) {
+    StringCchPrintfW(tip, ARRAYSIZE(tip), L"TimeTrack: %s (Idle)\nActive: %s",
+                     durationStr.c_str(), shortApp.c_str());
+  } else {
+    StringCchPrintfW(tip, ARRAYSIZE(tip), L"TimeTrack: %s\nActive: %s",
+                     durationStr.c_str(), shortApp.c_str());
+  }
+
+  if (g_lastTrayTip == tip) {
+    return;
+  }
+
+  g_lastTrayTip = tip;
+  StringCchCopyW(g_nid.szTip, ARRAYSIZE(g_nid.szTip), tip);
+  Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+}
+
+void SyncTaskbarPinSetting(bool forceApply) {
+  if (!g_trayHasGuid || g_trayPinSyncDone) {
+    return;
+  }
+
+  WCHAR targetGuid[64] = {};
+  if (StringFromGUID2(kTimeTrackTrayGuid, targetGuid, ARRAYSIZE(targetGuid)) <=
+      0) {
+    g_trayPinSyncDone = true;
+    return;
+  }
+
+  HKEY hRoot = nullptr;
+  if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\NotifyIconSettings", 0,
+                    KEY_ENUMERATE_SUB_KEYS, &hRoot) != ERROR_SUCCESS) {
+    return;
+  }
+
+  bool found = false;
+  WCHAR subName[128] = {};
+  for (DWORD idx = 0;; ++idx) {
+    DWORD subLen = ARRAYSIZE(subName);
+    LSTATUS st = RegEnumKeyExW(hRoot, idx, subName, &subLen, nullptr, nullptr,
+                               nullptr, nullptr);
+    if (st == ERROR_NO_MORE_ITEMS) {
+      break;
+    }
+    if (st != ERROR_SUCCESS) {
+      continue;
     }
 
-    std::wstring activeDisplay = g_currentActiveAppDisplay.empty()
-                                     ? L"None"
-                                     : GetFriendlyAppName(g_currentActiveAppDisplay);
-    std::wstring durationStr =
-        FormatDuration(g_dailyStats.totalScreenTimeSeconds);
-    std::wstring shortApp = TruncateWithEllipsis(activeDisplay, 48);
-
-    WCHAR tip[128];
-    if (g_isUserIdle) {
-        StringCchPrintfW(tip, ARRAYSIZE(tip),
-                         L"TimeTrack: %s (Idle)\nActive: %s",
-                         durationStr.c_str(), shortApp.c_str());
-    } else {
-        StringCchPrintfW(tip, ARRAYSIZE(tip), L"TimeTrack: %s\nActive: %s",
-                         durationStr.c_str(), shortApp.c_str());
+    HKEY hSub = nullptr;
+    if (RegOpenKeyExW(hRoot, subName, 0, KEY_READ, &hSub) != ERROR_SUCCESS) {
+      continue;
     }
 
-    if (g_lastTrayTip == tip) {
-        return;
-    }
+    WCHAR guidVal[64] = {};
+    DWORD guidBytes = sizeof(guidVal);
+    DWORD type = 0;
+    if (RegQueryValueExW(hSub, L"IconGuid", nullptr, &type,
+                         reinterpret_cast<LPBYTE>(guidVal),
+                         &guidBytes) == ERROR_SUCCESS &&
+        type == REG_SZ && _wcsicmp(guidVal, targetGuid) == 0) {
+      found = true;
+      DWORD promoted = 0;
+      DWORD promBytes = sizeof(promoted);
+      DWORD promType = 0;
+      LSTATUS qProm = RegQueryValueExW(hSub, L"IsPromoted", nullptr, &promType,
+                                       reinterpret_cast<LPBYTE>(&promoted),
+                                       &promBytes);
+      RegCloseKey(hSub);
 
-    g_lastTrayTip = tip;
-    StringCchCopyW(g_nid.szTip, ARRAYSIZE(g_nid.szTip), tip);
-    Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+      DWORD desired = g_settings.pinToTaskbar ? 1U : 0U;
+      if (forceApply ||
+          (g_settings.pinToTaskbar && qProm == ERROR_FILE_NOT_FOUND)) {
+        HKEY hWrite = nullptr;
+        if (RegOpenKeyExW(hRoot, subName, 0, KEY_SET_VALUE, &hWrite) ==
+            ERROR_SUCCESS) {
+          RegSetValueExW(hWrite, L"IsPromoted", 0, REG_DWORD,
+                         reinterpret_cast<const BYTE *>(&desired),
+                         sizeof(desired));
+          RegCloseKey(hWrite);
+        }
+      }
+      g_trayPinSyncDone = true;
+      g_forceApplyPinSetting = false;
+      break;
+    }
+    RegCloseKey(hSub);
+  }
+
+  RegCloseKey(hRoot);
+  if (!found && ++g_trayPinAttempts >= 15) {
+    g_trayPinSyncDone = true;
+    g_forceApplyPinSetting = false;
+  }
 }
 
 void SyncTrayIconVisibility() {
-    if (!g_trayHwnd) {
-        return;
+  if (!g_trayHwnd) {
+    return;
+  }
+
+  if (g_settings.showTrayIcon && !g_trayIconAdded) {
+    EnsureTrayIconInitialized();
+    ZeroMemory(&g_nid, sizeof(g_nid));
+    g_nid.cbSize = sizeof(NOTIFYICONDATAW);
+    g_nid.hWnd = g_trayHwnd;
+    g_nid.uID = kTrayIconId;
+    g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_GUID;
+    g_nid.uCallbackMessage = WM_TRAYICON;
+    g_nid.hIcon = g_trayIcon;
+    g_nid.guidItem = kTimeTrackTrayGuid;
+    StringCchCopyW(g_nid.szTip, ARRAYSIZE(g_nid.szTip),
+                   L"TimeTrack: Starting...");
+
+    BOOL added = Shell_NotifyIconW(NIM_ADD, &g_nid);
+    if (added) {
+      g_trayHasGuid = true;
+    } else {
+      // Retry without NIF_GUID if Windows binds the GUID to a different path.
+      g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+      g_nid.guidItem = GUID{};
+      added = Shell_NotifyIconW(NIM_ADD, &g_nid);
+      g_trayHasGuid = false;
     }
 
-    if (g_settings.showTrayIcon && !g_trayIconAdded) {
-        EnsureTrayIconInitialized();
-        ZeroMemory(&g_nid, sizeof(g_nid));
-        g_nid.cbSize = sizeof(NOTIFYICONDATAW);
-        g_nid.hWnd = g_trayHwnd;
-        g_nid.uID = 1;
-        g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
-        g_nid.uCallbackMessage = WM_TRAYICON;
-        g_nid.hIcon = g_trayIcon;
-        StringCchCopyW(g_nid.szTip, ARRAYSIZE(g_nid.szTip),
-                       L"TimeTrack: Starting...");
-
-        if (Shell_NotifyIconW(NIM_ADD, &g_nid)) {
-            g_trayIconAdded = true;
-            g_lastTrayTip.clear();
-            UpdateTrayTooltip();
-        }
-    } else if (!g_settings.showTrayIcon && g_trayIconAdded) {
-        RemoveTrayIcon();
+    if (added) {
+      g_trayIconAdded = true;
+      g_trayPinSyncDone = false;
+      g_trayPinAttempts = 0;
+      g_lastTrayTip.clear();
+      SyncTaskbarPinSetting(g_forceApplyPinSetting);
+      UpdateTrayTooltip();
     }
+  } else if (!g_settings.showTrayIcon && g_trayIconAdded) {
+    RemoveTrayIcon();
+    g_trayHasGuid = false;
+  } else if (g_settings.showTrayIcon && g_trayIconAdded &&
+             !g_trayPinSyncDone) {
+    SyncTaskbarPinSetting(g_forceApplyPinSetting);
+  }
 }
 
 void ShowTrayContextMenu(HWND hWnd) {
-    POINT pt{};
-    GetCursorPos(&pt);
+  POINT pt{};
+  GetCursorPos(&pt);
 
-    HMENU hMenu = CreatePopupMenu();
-    if (!hMenu) {
-        return;
-    }
+  HMENU hMenu = CreatePopupMenu();
+  if (!hMenu) {
+    return;
+  }
 
-    UINT openFlags = MF_STRING | (g_storageReady ? 0 : MF_DISABLED);
-    AppendMenuW(hMenu, openFlags, ID_MENU_OPEN_FOLDER, L"Open Data Folder");
+  UINT openFlags = MF_STRING | (g_storageReady ? 0 : MF_DISABLED);
+  AppendMenuW(hMenu, openFlags, ID_MENU_OPEN_FOLDER, L"Open Data Folder");
 
-    HMENU hResetSubmenu = CreatePopupMenu();
-    if (hResetSubmenu) {
-        AppendMenuW(hResetSubmenu, MF_STRING, ID_MENU_RESET_CONFIRM,
-                    L"Confirm Reset Today's Stats");
-        AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hResetSubmenu),
-                    L"Reset Today's Stats");
-    }
+  HMENU hResetSubmenu = CreatePopupMenu();
+  if (hResetSubmenu) {
+    AppendMenuW(hResetSubmenu, MF_STRING, ID_MENU_RESET_CONFIRM,
+                L"Confirm Reset Today's Stats");
+    AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hResetSubmenu),
+                L"Reset Today's Stats");
+  }
 
-    SetForegroundWindow(hWnd);
-    TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, pt.x, pt.y, 0,
-                   hWnd, nullptr);
-    PostMessageW(hWnd, WM_NULL, 0, 0);
-    DestroyMenu(hMenu);
+  SetForegroundWindow(hWnd);
+  TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, pt.x, pt.y, 0, hWnd,
+                 nullptr);
+  PostMessageW(hWnd, WM_NULL, 0, 0);
+  DestroyMenu(hMenu);
 }
 
 void ResetTodayStats() {
-    g_dailyStats.totalScreenTimeSeconds = 0;
-    g_dailyStats.apps.clear();
-    g_currentActiveAppKey.clear();
-    g_currentActiveAppDisplay.clear();
-    g_appScrollOffset = 0;
-    g_statsDirty = true;
-    FlushTodayStatsToFile();
-    UpdateTrayTooltip();
-    if (g_flyoutVisible && g_flyoutHwnd) {
-        PositionAndShowFlyout();
-    }
+  g_dailyStats.totalScreenTimeSeconds = 0;
+  g_dailyStats.apps.clear();
+  g_currentActiveAppKey.clear();
+  g_currentActiveAppDisplay.clear();
+  g_appScrollOffset = 0;
+  g_statsDirty = true;
+  FlushTodayStatsToFile();
+  UpdateTrayTooltip();
+  if (g_flyoutVisible && g_flyoutHwnd) {
+    PositionAndShowFlyout();
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Settings Loader
 // ---------------------------------------------------------------------------
 void LoadModSettings() {
-    int idleThreshold = Wh_GetIntSetting(L"idleThresholdSeconds");
-    if (idleThreshold <= 0) {
-        idleThreshold = 120;
-    } else if (idleThreshold < 5) {
-        idleThreshold = 5;
-    } else if (idleThreshold > 86400) {
-        idleThreshold = 86400;
-    }
+  int idleThreshold = Wh_GetIntSetting(L"idleThresholdSeconds");
+  if (idleThreshold <= 0) {
+    idleThreshold = 120;
+  } else if (idleThreshold < 5) {
+    idleThreshold = 5;
+  } else if (idleThreshold > 86400) {
+    idleThreshold = 86400;
+  }
 
-    int saveInterval = Wh_GetIntSetting(L"saveIntervalSeconds");
-    if (saveInterval <= 0) {
-        saveInterval = 30;
-    } else if (saveInterval < 5) {
-        saveInterval = 5;
-    } else if (saveInterval > 3600) {
-        saveInterval = 3600;
-    }
+  int saveInterval = Wh_GetIntSetting(L"saveIntervalSeconds");
+  if (saveInterval <= 0) {
+    saveInterval = 30;
+  } else if (saveInterval < 5) {
+    saveInterval = 5;
+  } else if (saveInterval > 3600) {
+    saveInterval = 3600;
+  }
 
-    int goalMinutes = Wh_GetIntSetting(L"dailyGoalMinutes");
-    if (goalMinutes < 0) {
-        goalMinutes = 0;
-    } else if (goalMinutes > 1440) {
-        goalMinutes = 1440;
-    }
+  int goalMinutes = Wh_GetIntSetting(L"dailyGoalMinutes");
+  if (goalMinutes < 0) {
+    goalMinutes = 0;
+  } else if (goalMinutes > 1440) {
+    goalMinutes = 1440;
+  }
 
-    ThemeMode themeMode = ThemeMode::Auto;
-    PCWSTR rawTheme = Wh_GetStringSetting(L"themeMode");
-    if (rawTheme) {
-        if (_wcsicmp(rawTheme, L"dark") == 0) {
-            themeMode = ThemeMode::Dark;
-        } else if (_wcsicmp(rawTheme, L"light") == 0) {
-            themeMode = ThemeMode::Light;
-        }
-        Wh_FreeStringSetting(rawTheme);
+  ThemeMode themeMode = ThemeMode::Auto;
+  PCWSTR rawTheme = Wh_GetStringSetting(L"themeMode");
+  if (rawTheme) {
+    if (_wcsicmp(rawTheme, L"dark") == 0) {
+      themeMode = ThemeMode::Dark;
+    } else if (_wcsicmp(rawTheme, L"light") == 0) {
+      themeMode = ThemeMode::Light;
     }
+    Wh_FreeStringSetting(rawTheme);
+  }
 
-    g_settings.idleThresholdSeconds = idleThreshold;
-    g_settings.saveIntervalSeconds = saveInterval;
-    g_settings.dailyGoalMinutes = goalMinutes;
-    g_settings.themeMode = themeMode;
-    g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
+  bool oldPin = g_settings.pinToTaskbar;
+  IconStyle oldIconStyle = g_settings.iconStyle;
+
+  IconStyle iconStyle = IconStyle::White;
+  PCWSTR rawIconStyle = Wh_GetStringSetting(L"iconStyle");
+  if (rawIconStyle) {
+    if (_wcsicmp(rawIconStyle, L"jade") == 0) {
+      iconStyle = IconStyle::Jade;
+    } else if (_wcsicmp(rawIconStyle, L"monochrome") == 0) {
+      iconStyle = IconStyle::Monochrome;
+    }
+    Wh_FreeStringSetting(rawIconStyle);
+  }
+
+  g_settings.idleThresholdSeconds = idleThreshold;
+  g_settings.saveIntervalSeconds = saveInterval;
+  g_settings.dailyGoalMinutes = goalMinutes;
+  g_settings.themeMode = themeMode;
+  g_settings.iconStyle = iconStyle;
+  g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
+  g_settings.pinToTaskbar = Wh_GetIntSetting(L"pinToTaskbar") != 0;
+  if (g_trayIconAdded && oldPin != g_settings.pinToTaskbar) {
+    g_trayPinSyncDone = false;
+    g_trayPinAttempts = 0;
+    g_forceApplyPinSetting = true;
+  }
+  if (oldIconStyle != g_settings.iconStyle) {
+    RefreshLogoAssets();
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Flyout & Tray Window Procedures
 // ---------------------------------------------------------------------------
-LRESULT CALLBACK FlyoutWndProc(HWND hWnd,
-                               UINT uMsg,
-                               WPARAM wParam,
+LRESULT CALLBACK FlyoutWndProc(HWND hWnd, UINT uMsg, WPARAM wParam,
                                LPARAM lParam) {
-    switch (uMsg) {
-        case WM_PAINT: {
-            PAINTSTRUCT ps{};
-            BeginPaint(hWnd, &ps);
-            RenderFlyout(hWnd);
-            EndPaint(hWnd, &ps);
-            return 0;
-        }
+  switch (uMsg) {
+  case WM_PAINT: {
+    PAINTSTRUCT ps{};
+    BeginPaint(hWnd, &ps);
+    RenderFlyout(hWnd);
+    EndPaint(hWnd, &ps);
+    return 0;
+  }
 
-        case WM_ERASEBKGND:
-            return 1;
+  case WM_ERASEBKGND:
+    return 1;
 
-        case WM_ACTIVATE:
-            if (LOWORD(wParam) == WA_INACTIVE) {
-                HideFlyout(true);
-            }
-            return 0;
-
-        case WM_KEYDOWN:
-            if (wParam == VK_ESCAPE) {
-                HideFlyout();
-            }
-            return 0;
-
-        case WM_SETCURSOR:
-            if (LOWORD(lParam) == HTCLIENT) {
-                if (g_isDraggingApps) {
-                    SetCursor(LoadCursorW(nullptr, IDC_SIZENS));
-                    return TRUE;
-                }
-                bool hand = g_hoverFolderBtn || g_hoveredBarIndex >= 0 ||
-                            g_hoverGuideNextBtn || g_hoverGuideSkipBtn;
-                SetCursor(LoadCursorW(nullptr, hand ? IDC_HAND : IDC_ARROW));
-                return TRUE;
-            }
-            break;
-
-        case WM_LBUTTONDOWN: {
-            float mx =
-                static_cast<float>(static_cast<short>(LOWORD(lParam))) /
-                g_flyoutDpiScale;
-            float my =
-                static_cast<float>(static_cast<short>(HIWORD(lParam))) /
-                g_flyoutDpiScale;
-            if (PointInRect(mx, my, g_appsListRect)) {
-                auto sortedApps = GetSortedTodayApps();
-                if (sortedApps.size() > kMaxVisibleAppRows) {
-                    SetCapture(hWnd);
-                    g_isDraggingApps = true;
-                    g_didDragScroll = false;
-                    g_dragStartY = my;
-                    g_dragStartOffset = g_appScrollOffset;
-                    SetCursor(LoadCursorW(nullptr, IDC_SIZENS));
-                    InvalidateRect(hWnd, nullptr, FALSE);
-                }
-            }
-            return 0;
-        }
-
-        case WM_CAPTURECHANGED:
-            if (g_isDraggingApps) {
-                g_isDraggingApps = false;
-                InvalidateRect(hWnd, nullptr, FALSE);
-            }
-            return 0;
-
-        case WM_MOUSEMOVE: {
-            if (!g_mouseTracking) {
-                TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hWnd, 0};
-                TrackMouseEvent(&tme);
-                g_mouseTracking = true;
-            }
-            float mx =
-                static_cast<float>(static_cast<short>(LOWORD(lParam))) /
-                g_flyoutDpiScale;
-            float my =
-                static_cast<float>(static_cast<short>(HIWORD(lParam))) /
-                g_flyoutDpiScale;
-
-            if (g_isDraggingApps) {
-                float dy = my - g_dragStartY;
-                if (std::fabs(dy) > 3.0f) {
-                    g_didDragScroll = true;
-                }
-                auto sortedApps = GetSortedTodayApps();
-                int maxOffset = (std::max)(
-                    0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
-                int rowDelta = static_cast<int>(
-                    std::lround(-dy / (kAppRowHeightDip + kAppRowGapDip)));
-                int nextOffset =
-                    std::clamp(g_dragStartOffset + rowDelta, 0, maxOffset);
-                if (nextOffset != g_appScrollOffset) {
-                    g_appScrollOffset = nextOffset;
-                    InvalidateRect(hWnd, nullptr, FALSE);
-                }
-                return 0;
-            }
-
-            bool oldFolder = g_hoverFolderBtn;
-            bool oldGuideNext = g_hoverGuideNextBtn;
-            bool oldGuideSkip = g_hoverGuideSkipBtn;
-            int oldBar = g_hoveredBarIndex;
-            int oldRow = g_hoveredAppRow;
-
-            g_hoverFolderBtn =
-                g_storageReady && PointInRect(mx, my, g_folderBtnRect);
-            g_hoverGuideNextBtn =
-                (g_onboardingStep == 1 || g_onboardingStep == 2) &&
-                PointInRect(mx, my, g_guideNextBtnRect);
-            g_hoverGuideSkipBtn = (g_onboardingStep == 1) &&
-                                  PointInRect(mx, my, g_guideSkipBtnRect);
-
-            g_hoveredBarIndex = -1;
-            for (int i = 0; i < 7; ++i) {
-                if (PointInRect(mx, my, g_chartBarRects[static_cast<size_t>(i)])) {
-                    g_hoveredBarIndex = i;
-                    break;
-                }
-            }
-
-            g_hoveredAppRow = -1;
-            if (PointInRect(mx, my, g_appsListRect) &&
-                g_visibleAppRowsRendered > 0) {
-                float relY = my - g_appsListRect.top;
-                int rowIdx = static_cast<int>(
-                    relY / (kAppRowHeightDip + kAppRowGapDip));
-                if (rowIdx >= 0 && rowIdx < g_visibleAppRowsRendered) {
-                    g_hoveredAppRow = rowIdx;
-                }
-            }
-
-            if (oldFolder != g_hoverFolderBtn ||
-                oldGuideNext != g_hoverGuideNextBtn ||
-                oldGuideSkip != g_hoverGuideSkipBtn ||
-                oldBar != g_hoveredBarIndex || oldRow != g_hoveredAppRow) {
-                InvalidateRect(hWnd, nullptr, FALSE);
-            }
-            return 0;
-        }
-
-        case WM_MOUSELEAVE:
-            g_mouseTracking = false;
-            g_hoverFolderBtn = false;
-            g_hoverGuideNextBtn = false;
-            g_hoverGuideSkipBtn = false;
-            g_hoveredBarIndex = -1;
-            g_hoveredAppRow = -1;
-            InvalidateRect(hWnd, nullptr, FALSE);
-            return 0;
-
-        case WM_MOUSEWHEEL: {
-            int delta = GET_WHEEL_DELTA_WPARAM(wParam);
-            auto sortedApps = GetSortedTodayApps();
-            int maxOffset = (std::max)(
-                0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
-            int nextOffset =
-                std::clamp(g_appScrollOffset + (delta < 0 ? 1 : -1), 0,
-                           maxOffset);
-            if (nextOffset != g_appScrollOffset) {
-                g_appScrollOffset = nextOffset;
-                InvalidateRect(hWnd, nullptr, FALSE);
-            }
-            return 0;
-        }
-
-        case WM_LBUTTONUP: {
-            bool wasDragged = g_didDragScroll;
-            g_didDragScroll = false;
-            if (g_isDraggingApps) {
-                ReleaseCapture();
-                g_isDraggingApps = false;
-                InvalidateRect(hWnd, nullptr, FALSE);
-            }
-            if (wasDragged) {
-                return 0;
-            }
-
-            float mx =
-                static_cast<float>(static_cast<short>(LOWORD(lParam))) /
-                g_flyoutDpiScale;
-            float my =
-                static_cast<float>(static_cast<short>(HIWORD(lParam))) /
-                g_flyoutDpiScale;
-
-            if (g_storageReady && PointInRect(mx, my, g_folderBtnRect)) {
-                HideFlyout();
-                ShellExecuteW(nullptr, L"open", g_storageDirectory.c_str(),
-                              nullptr, nullptr, SW_SHOWNORMAL);
-            } else if ((g_onboardingStep == 1 || g_onboardingStep == 2) &&
-                       PointInRect(mx, my, g_guideNextBtnRect)) {
-                if (g_onboardingStep == 1) {
-                    g_onboardingStep = 2;
-                    g_hoverGuideNextBtn = false;
-                    g_hoverGuideSkipBtn = false;
-                    InvalidateRect(hWnd, nullptr, FALSE);
-                } else {
-                    SaveOnboardingDone();
-                    PositionAndShowFlyout();
-                }
-            } else if (g_onboardingStep == 1 &&
-                       PointInRect(mx, my, g_guideSkipBtnRect)) {
-                SaveOnboardingDone();
-                PositionAndShowFlyout();
-            }
-            return 0;
-        }
+  case WM_ACTIVATE:
+    if (LOWORD(wParam) == WA_INACTIVE) {
+      HideFlyout(true);
     }
-    return DefWindowProcW(hWnd, uMsg, wParam, lParam);
+    return 0;
+
+  case WM_KEYDOWN:
+    if (wParam == VK_ESCAPE) {
+      HideFlyout();
+    }
+    return 0;
+
+  case WM_SETCURSOR:
+    if (LOWORD(lParam) == HTCLIENT) {
+      if (g_isDraggingApps) {
+        SetCursor(LoadCursorW(nullptr, IDC_SIZENS));
+        return TRUE;
+      }
+      bool hand = g_hoverFolderBtn || g_hoveredBarIndex >= 0 ||
+                  g_hoverGuideNextBtn || g_hoverGuideSkipBtn;
+      SetCursor(LoadCursorW(nullptr, hand ? IDC_HAND : IDC_ARROW));
+      return TRUE;
+    }
+    break;
+
+  case WM_LBUTTONDOWN: {
+    float mx = static_cast<float>(static_cast<short>(LOWORD(lParam))) /
+               g_flyoutDpiScale;
+    float my = static_cast<float>(static_cast<short>(HIWORD(lParam))) /
+               g_flyoutDpiScale;
+    if (PointInRect(mx, my, g_appsListRect)) {
+      auto sortedApps = GetSortedTodayApps();
+      if (sortedApps.size() > kMaxVisibleAppRows) {
+        SetCapture(hWnd);
+        g_isDraggingApps = true;
+        g_didDragScroll = false;
+        g_dragStartY = my;
+        g_dragStartOffset = g_appScrollOffset;
+        SetCursor(LoadCursorW(nullptr, IDC_SIZENS));
+        InvalidateRect(hWnd, nullptr, FALSE);
+      }
+    }
+    return 0;
+  }
+
+  case WM_CAPTURECHANGED:
+    if (g_isDraggingApps) {
+      g_isDraggingApps = false;
+      InvalidateRect(hWnd, nullptr, FALSE);
+    }
+    return 0;
+
+  case WM_MOUSEMOVE: {
+    if (!g_mouseTracking) {
+      TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hWnd, 0};
+      TrackMouseEvent(&tme);
+      g_mouseTracking = true;
+    }
+    float mx = static_cast<float>(static_cast<short>(LOWORD(lParam))) /
+               g_flyoutDpiScale;
+    float my = static_cast<float>(static_cast<short>(HIWORD(lParam))) /
+               g_flyoutDpiScale;
+
+    if (g_isDraggingApps) {
+      float dy = my - g_dragStartY;
+      if (std::fabs(dy) > 3.0f) {
+        g_didDragScroll = true;
+      }
+      auto sortedApps = GetSortedTodayApps();
+      int maxOffset = (std::max)(0, static_cast<int>(sortedApps.size()) -
+                                        kMaxVisibleAppRows);
+      int rowDelta = static_cast<int>(
+          std::lround(-dy / (kAppRowHeightDip + kAppRowGapDip)));
+      int nextOffset = std::clamp(g_dragStartOffset + rowDelta, 0, maxOffset);
+      if (nextOffset != g_appScrollOffset) {
+        g_appScrollOffset = nextOffset;
+        InvalidateRect(hWnd, nullptr, FALSE);
+      }
+      return 0;
+    }
+
+    bool oldFolder = g_hoverFolderBtn;
+    bool oldGuideNext = g_hoverGuideNextBtn;
+    bool oldGuideSkip = g_hoverGuideSkipBtn;
+    int oldBar = g_hoveredBarIndex;
+    int oldRow = g_hoveredAppRow;
+
+    g_hoverFolderBtn = g_storageReady && PointInRect(mx, my, g_folderBtnRect);
+    g_hoverGuideNextBtn = (g_onboardingStep == 1 || g_onboardingStep == 2) &&
+                          PointInRect(mx, my, g_guideNextBtnRect);
+    g_hoverGuideSkipBtn =
+        (g_onboardingStep == 1) && PointInRect(mx, my, g_guideSkipBtnRect);
+
+    g_hoveredBarIndex = -1;
+    for (int i = 0; i < 7; ++i) {
+      if (PointInRect(mx, my, g_chartBarRects[static_cast<size_t>(i)])) {
+        g_hoveredBarIndex = i;
+        break;
+      }
+    }
+
+    g_hoveredAppRow = -1;
+    if (PointInRect(mx, my, g_appsListRect) && g_visibleAppRowsRendered > 0) {
+      float relY = my - g_appsListRect.top;
+      int rowIdx = static_cast<int>(relY / (kAppRowHeightDip + kAppRowGapDip));
+      if (rowIdx >= 0 && rowIdx < g_visibleAppRowsRendered) {
+        g_hoveredAppRow = rowIdx;
+      }
+    }
+
+    if (oldFolder != g_hoverFolderBtn || oldGuideNext != g_hoverGuideNextBtn ||
+        oldGuideSkip != g_hoverGuideSkipBtn || oldBar != g_hoveredBarIndex ||
+        oldRow != g_hoveredAppRow) {
+      InvalidateRect(hWnd, nullptr, FALSE);
+    }
+    return 0;
+  }
+
+  case WM_MOUSELEAVE:
+    g_mouseTracking = false;
+    g_hoverFolderBtn = false;
+    g_hoverGuideNextBtn = false;
+    g_hoverGuideSkipBtn = false;
+    g_hoveredBarIndex = -1;
+    g_hoveredAppRow = -1;
+    InvalidateRect(hWnd, nullptr, FALSE);
+    return 0;
+
+  case WM_MOUSEWHEEL: {
+    int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+    auto sortedApps = GetSortedTodayApps();
+    int maxOffset =
+        (std::max)(0, static_cast<int>(sortedApps.size()) - kMaxVisibleAppRows);
+    int nextOffset =
+        std::clamp(g_appScrollOffset + (delta < 0 ? 1 : -1), 0, maxOffset);
+    if (nextOffset != g_appScrollOffset) {
+      g_appScrollOffset = nextOffset;
+      InvalidateRect(hWnd, nullptr, FALSE);
+    }
+    return 0;
+  }
+
+  case WM_LBUTTONUP: {
+    bool wasDragged = g_didDragScroll;
+    g_didDragScroll = false;
+    if (g_isDraggingApps) {
+      ReleaseCapture();
+      g_isDraggingApps = false;
+      InvalidateRect(hWnd, nullptr, FALSE);
+    }
+    if (wasDragged) {
+      return 0;
+    }
+
+    float mx = static_cast<float>(static_cast<short>(LOWORD(lParam))) /
+               g_flyoutDpiScale;
+    float my = static_cast<float>(static_cast<short>(HIWORD(lParam))) /
+               g_flyoutDpiScale;
+
+    if (g_storageReady && PointInRect(mx, my, g_folderBtnRect)) {
+      HideFlyout();
+      ShellExecuteW(nullptr, L"open", g_storageDirectory.c_str(), nullptr,
+                    nullptr, SW_SHOWNORMAL);
+    } else if ((g_onboardingStep == 1 || g_onboardingStep == 2) &&
+               PointInRect(mx, my, g_guideNextBtnRect)) {
+      if (g_onboardingStep == 1) {
+        g_onboardingStep = 2;
+        g_hoverGuideNextBtn = false;
+        g_hoverGuideSkipBtn = false;
+        InvalidateRect(hWnd, nullptr, FALSE);
+      } else {
+        SaveOnboardingDone();
+        PositionAndShowFlyout();
+      }
+    } else if (g_onboardingStep == 1 &&
+               PointInRect(mx, my, g_guideSkipBtnRect)) {
+      SaveOnboardingDone();
+      PositionAndShowFlyout();
+    }
+    return 0;
+  }
+  }
+  return DefWindowProcW(hWnd, uMsg, wParam, lParam);
 }
 
-LRESULT CALLBACK TrayWndProc(HWND hWnd,
-                             UINT uMsg,
-                             WPARAM wParam,
+LRESULT CALLBACK TrayWndProc(HWND hWnd, UINT uMsg, WPARAM wParam,
                              LPARAM lParam) {
-    if (g_msgTaskbarCreated != 0 && uMsg == g_msgTaskbarCreated) {
-        g_trayIconAdded = false;
-        SyncTrayIconVisibility();
-        return 0;
+  if (g_msgTaskbarCreated != 0 && uMsg == g_msgTaskbarCreated) {
+    g_trayIconAdded = false;
+    SyncTrayIconVisibility();
+    return 0;
+  }
+
+  switch (uMsg) {
+  case WM_TRAYICON:
+    if (lParam == WM_LBUTTONUP) {
+      ToggleFlyout();
+    } else if (lParam == WM_RBUTTONUP) {
+      HideFlyout();
+      ShowTrayContextMenu(hWnd);
     }
+    return 0;
 
-    switch (uMsg) {
-        case WM_TRAYICON:
-            if (lParam == WM_LBUTTONUP) {
-                ToggleFlyout();
-            } else if (lParam == WM_RBUTTONUP) {
-                HideFlyout();
-                ShowTrayContextMenu(hWnd);
-            }
-            return 0;
+  case WM_COMMAND:
+    switch (LOWORD(wParam)) {
+    case ID_MENU_OPEN_FOLDER:
+      if (g_storageReady) {
+        ShellExecuteW(nullptr, L"open", g_storageDirectory.c_str(), nullptr,
+                      nullptr, SW_SHOWNORMAL);
+      }
+      break;
 
-        case WM_COMMAND:
-            switch (LOWORD(wParam)) {
-                case ID_MENU_OPEN_FOLDER:
-                    if (g_storageReady) {
-                        ShellExecuteW(nullptr, L"open",
-                                      g_storageDirectory.c_str(), nullptr,
-                                      nullptr, SW_SHOWNORMAL);
-                    }
-                    break;
-
-                case ID_MENU_RESET_CONFIRM:
-                    ResetTodayStats();
-                    break;
-            }
-            return 0;
-
-        case WM_WTSSESSION_CHANGE:
-            if (wParam == WTS_SESSION_LOCK ||
-                wParam == WTS_CONSOLE_DISCONNECT ||
-                wParam == WTS_REMOTE_DISCONNECT) {
-                g_isSessionLocked = true;
-                g_isUserIdle = true;
-                HideFlyout();
-                UpdateTrayTooltip();
-                if (g_statsDirty) {
-                    FlushTodayStatsToFile();
-                }
-            } else if (wParam == WTS_SESSION_UNLOCK ||
-                       wParam == WTS_CONSOLE_CONNECT ||
-                       wParam == WTS_REMOTE_CONNECT) {
-                if (g_isSessionLocked) {
-                    g_dailyStats.unlockCount++;
-                    g_statsDirty = true;
-                }
-                g_isSessionLocked = false;
-            }
-            return 0;
-
-        case WM_POWERBROADCAST:
-            if (wParam == PBT_APMSUSPEND) {
-                g_isSystemSuspended = true;
-                g_isUserIdle = true;
-                HideFlyout();
-                if (g_statsDirty) {
-                    FlushTodayStatsToFile();
-                }
-            } else if (wParam == PBT_APMRESUMEAUTOMATIC ||
-                       wParam == PBT_APMRESUMESUSPEND) {
-                g_isSystemSuspended = false;
-            }
-            return 0;
-
-        case WM_ENDSESSION:
-            if (wParam && g_statsDirty) {
-                FlushTodayStatsToFile();
-            }
-            return 0;
-
-        case WM_SETTINGCHANGE:
-            if (g_flyoutVisible && g_flyoutHwnd) {
-                InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
-            }
-            return 0;
-
-        case WM_APP_STOP:
-            PostQuitMessage(0);
-            return 0;
-
-        case WM_DESTROY:
-            RemoveTrayIcon();
-            return 0;
+    case ID_MENU_RESET_CONFIRM:
+      ResetTodayStats();
+      break;
     }
+    return 0;
 
-    return DefWindowProcW(hWnd, uMsg, wParam, lParam);
+  case WM_WTSSESSION_CHANGE:
+    if (wParam == WTS_SESSION_LOCK || wParam == WTS_CONSOLE_DISCONNECT ||
+        wParam == WTS_REMOTE_DISCONNECT) {
+      g_isSessionLocked = true;
+      g_isUserIdle = true;
+      HideFlyout();
+      UpdateTrayTooltip();
+      if (g_statsDirty) {
+        FlushTodayStatsToFile();
+      }
+    } else if (wParam == WTS_SESSION_UNLOCK || wParam == WTS_CONSOLE_CONNECT ||
+               wParam == WTS_REMOTE_CONNECT) {
+      if (g_isSessionLocked) {
+        g_dailyStats.unlockCount++;
+        g_statsDirty = true;
+      }
+      g_isSessionLocked = false;
+    }
+    return 0;
+
+  case WM_POWERBROADCAST:
+    if (wParam == PBT_APMSUSPEND) {
+      g_isSystemSuspended = true;
+      g_isUserIdle = true;
+      HideFlyout();
+      if (g_statsDirty) {
+        FlushTodayStatsToFile();
+      }
+    } else if (wParam == PBT_APMRESUMEAUTOMATIC ||
+               wParam == PBT_APMRESUMESUSPEND) {
+      g_isSystemSuspended = false;
+    }
+    return 0;
+
+  case WM_ENDSESSION:
+    if (wParam && g_statsDirty) {
+      FlushTodayStatsToFile();
+    }
+    return 0;
+
+  case WM_SETTINGCHANGE:
+    if (g_flyoutVisible && g_flyoutHwnd) {
+      InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
+    }
+    return 0;
+
+  case WM_APP_STOP:
+    PostQuitMessage(0);
+    return 0;
+
+  case WM_DESTROY:
+    RemoveTrayIcon();
+    return 0;
+  }
+
+  return DefWindowProcW(hWnd, uMsg, wParam, lParam);
 }
 
 void CleanupWorkerResources(HINSTANCE hInst) {
-    g_trayHwndAtomic.store(nullptr);
-    HideFlyout();
-    RemoveTrayIcon();
+  g_trayHwndAtomic.store(nullptr);
+  HideFlyout();
+  RemoveTrayIcon();
 
-    ReleaseD2DTargetAndBitmaps();
-    ReleaseTextFormats();
+  ReleaseD2DTargetAndBitmaps();
+  ReleaseTextFormats();
 
-    for (auto& pair : g_appMetaCache) {
-        SafeRelease(pair.second.wicIcon);
+  for (auto &pair : g_appMetaCache) {
+    SafeRelease(pair.second.wicIcon);
+  }
+  g_appMetaCache.clear();
+
+  SafeRelease(g_headerLogoWicBitmap);
+  SafeRelease(g_trayLogoWicBitmap);
+  SafeRelease(g_tabularTypography);
+  SafeRelease(g_wicFactory);
+  SafeRelease(g_dwriteFactory);
+  SafeRelease(g_d2dFactory);
+
+  if (g_wtsRegistered && g_trayHwnd) {
+    WTSUnRegisterSessionNotification(g_trayHwnd);
+    g_wtsRegistered = false;
+  }
+
+  if (g_flyoutHwnd) {
+    DestroyWindow(g_flyoutHwnd);
+    g_flyoutHwnd = nullptr;
+  }
+
+  if (g_trayHwnd) {
+    DestroyWindow(g_trayHwnd);
+    g_trayHwnd = nullptr;
+  }
+
+  if (g_flyoutClassRegistered) {
+    UnregisterClassW(kFlyoutWndClass, hInst);
+    g_flyoutClassRegistered = false;
+  }
+
+  if (g_trayClassRegistered) {
+    UnregisterClassW(kTrayWndClass, hInst);
+    g_trayClassRegistered = false;
+  }
+
+  if (g_trayIcon) {
+    if (g_ownsTrayIcon) {
+      DestroyIcon(g_trayIcon);
     }
-    g_appMetaCache.clear();
-
-    SafeRelease(g_logoWicBitmap);
-    SafeRelease(g_tabularTypography);
-    SafeRelease(g_wicFactory);
-    SafeRelease(g_dwriteFactory);
-    SafeRelease(g_d2dFactory);
-
-    if (g_wtsRegistered && g_trayHwnd) {
-        WTSUnRegisterSessionNotification(g_trayHwnd);
-        g_wtsRegistered = false;
-    }
-
-    if (g_flyoutHwnd) {
-        DestroyWindow(g_flyoutHwnd);
-        g_flyoutHwnd = nullptr;
-    }
-
-    if (g_trayHwnd) {
-        DestroyWindow(g_trayHwnd);
-        g_trayHwnd = nullptr;
-    }
-
-    if (g_flyoutClassRegistered) {
-        UnregisterClassW(kFlyoutWndClass, hInst);
-        g_flyoutClassRegistered = false;
-    }
-
-    if (g_trayClassRegistered) {
-        UnregisterClassW(kTrayWndClass, hInst);
-        g_trayClassRegistered = false;
-    }
-
-    if (g_trayIcon) {
-        if (g_ownsTrayIcon) {
-            DestroyIcon(g_trayIcon);
-        }
-        g_trayIcon = nullptr;
-        g_ownsTrayIcon = false;
-    }
+    g_trayIcon = nullptr;
+    g_ownsTrayIcon = false;
+  }
 }
 
 DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
-    HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  SetCurrentProcessExplicitAppUserModelID(L"DevStudioCode.TimeTrack");
 
-    LoadModSettings();
-    InitializeStoragePaths();
-    EnsureGraphicsFactories();
-    LoadTodayStatsFromFile();
+  LoadModSettings();
+  InitializeStoragePaths();
+  EnsureGraphicsFactories();
+  LoadTodayStatsFromFile();
 
-    HINSTANCE hInst = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(TimeTrackWorkerThread), &hInst);
+  HINSTANCE hInst = nullptr;
+  GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                         GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                     reinterpret_cast<LPCWSTR>(TimeTrackWorkerThread), &hInst);
 
-    WNDCLASSEXW trayWc = {};
-    trayWc.cbSize = sizeof(WNDCLASSEXW);
-    trayWc.lpfnWndProc = TrayWndProc;
-    trayWc.hInstance = hInst;
-    trayWc.lpszClassName = kTrayWndClass;
-    if (RegisterClassExW(&trayWc)) {
-        g_trayClassRegistered = true;
+  WNDCLASSEXW trayWc = {};
+  trayWc.cbSize = sizeof(WNDCLASSEXW);
+  trayWc.lpfnWndProc = TrayWndProc;
+  trayWc.hInstance = hInst;
+  trayWc.lpszClassName = kTrayWndClass;
+  if (RegisterClassExW(&trayWc)) {
+    g_trayClassRegistered = true;
+  }
+
+  WNDCLASSEXW flyoutWc = {};
+  flyoutWc.cbSize = sizeof(WNDCLASSEXW);
+  flyoutWc.style = CS_HREDRAW | CS_VREDRAW;
+  flyoutWc.lpfnWndProc = FlyoutWndProc;
+  flyoutWc.hInstance = hInst;
+  flyoutWc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+  flyoutWc.lpszClassName = kFlyoutWndClass;
+  if (RegisterClassExW(&flyoutWc)) {
+    g_flyoutClassRegistered = true;
+  }
+
+  g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+  g_trayHwnd =
+      CreateWindowExW(WS_EX_TOOLWINDOW, kTrayWndClass, L"TimeTrackTrayWnd",
+                      WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, hInst, nullptr);
+  if (!g_trayHwnd) {
+    Wh_Log(L"Failed to create TimeTrack tray window (error %lu)",
+           GetLastError());
+    CleanupWorkerResources(hInst);
+    if (SUCCEEDED(hrCom)) {
+      CoUninitialize();
+    }
+    return 1;
+  }
+
+  g_flyoutHwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                                 kFlyoutWndClass, L"TimeTrack", WS_POPUP, 0, 0,
+                                 384, 480, g_trayHwnd, nullptr, hInst, nullptr);
+
+  if (g_msgTaskbarCreated != 0) {
+    ChangeWindowMessageFilterEx(g_trayHwnd, g_msgTaskbarCreated, MSGFLT_ALLOW,
+                                nullptr);
+  }
+
+  g_trayHwndAtomic.store(g_trayHwnd);
+  g_wtsRegistered = WTSRegisterSessionNotification(
+                        g_trayHwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
+
+  SyncTrayIconVisibility();
+
+  const HANDLE events[] = {g_stopEvent, g_settingsChangedEvent};
+  ULONGLONG lastTickMs = GetTickCount64();
+  ULONGLONG nextTickMs = lastTickMs + 1000;
+  ULONGLONG pendingMs = 0;
+  int saveCounter = 0;
+
+  while (WaitForSingleObject(g_stopEvent, 0) != WAIT_OBJECT_0) {
+    ULONGLONG nowMs = GetTickCount64();
+    DWORD waitMs =
+        (nowMs >= nextTickMs) ? 0 : static_cast<DWORD>(nextTickMs - nowMs);
+
+    DWORD waitResult = MsgWaitForMultipleObjectsEx(
+        2, events, waitMs, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    if (waitResult == WAIT_OBJECT_0 || waitResult == WAIT_FAILED) {
+      break;
     }
 
-    WNDCLASSEXW flyoutWc = {};
-    flyoutWc.cbSize = sizeof(WNDCLASSEXW);
-    flyoutWc.style = CS_HREDRAW | CS_VREDRAW;
-    flyoutWc.lpfnWndProc = FlyoutWndProc;
-    flyoutWc.hInstance = hInst;
-    flyoutWc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    flyoutWc.lpszClassName = kFlyoutWndClass;
-    if (RegisterClassExW(&flyoutWc)) {
-        g_flyoutClassRegistered = true;
+    if (waitResult == WAIT_OBJECT_0 + 1) {
+      LoadModSettings();
+      SyncTrayIconVisibility();
+      UpdateTrayTooltip();
+      if (g_flyoutVisible && g_flyoutHwnd) {
+        InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
+      }
     }
 
-    g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
-    g_trayHwnd = CreateWindowExW(WS_EX_TOOLWINDOW, kTrayWndClass,
-                                 L"TimeTrackTrayWnd", WS_POPUP, 0, 0, 0, 0,
-                                 nullptr, nullptr, hInst, nullptr);
-    if (!g_trayHwnd) {
-        Wh_Log(L"Failed to create TimeTrack tray window (error %lu)",
-               GetLastError());
-        CleanupWorkerResources(hInst);
-        if (SUCCEEDED(hrCom)) {
-            CoUninitialize();
-        }
-        return 1;
+    MSG msg{};
+    for (int n = 0; n < 64 && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE);
+         ++n) {
+      if (msg.message == WM_QUIT) {
+        goto shutdown;
+      }
+      TranslateMessage(&msg);
+      DispatchMessageW(&msg);
     }
 
-    g_flyoutHwnd = CreateWindowExW(
-        WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kFlyoutWndClass, L"TimeTrack",
-        WS_POPUP, 0, 0, 384, 480, g_trayHwnd, nullptr, hInst, nullptr);
+    nowMs = GetTickCount64();
+    if (nowMs >= nextTickMs) {
+      ULONGLONG elapsedMs = nowMs - lastTickMs;
+      lastTickMs = nowMs;
 
-    if (g_msgTaskbarCreated != 0) {
-        ChangeWindowMessageFilterEx(g_trayHwnd, g_msgTaskbarCreated,
-                                    MSGFLT_ALLOW, nullptr);
+      if (elapsedMs > 5000) {
+        pendingMs = 0;
+        elapsedMs = 1000;
+      }
+
+      pendingMs += elapsedMs;
+      uint32_t elapsedSec = static_cast<uint32_t>(pendingMs / 1000);
+      pendingMs %= 1000;
+      if (elapsedSec == 0) {
+        elapsedSec = 1;
+      }
+
+      nextTickMs += 1000;
+      if (nextTickMs <= nowMs) {
+        nextTickMs = nowMs + 1000;
+      }
+
+      OnTrackingTick(elapsedSec);
+      if (g_trayIconAdded && g_trayHasGuid && !g_trayPinSyncDone) {
+        SyncTaskbarPinSetting(g_forceApplyPinSetting);
+      }
+      UpdateTrayTooltip();
+      if (g_flyoutVisible && g_flyoutHwnd) {
+        InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
+      }
+
+      saveCounter += static_cast<int>(elapsedSec);
+      if (saveCounter >= g_settings.saveIntervalSeconds) {
+        saveCounter = 0;
+        if (g_statsDirty) {
+          FlushTodayStatsToFile();
+        }
+      }
     }
-
-    g_trayHwndAtomic.store(g_trayHwnd);
-    g_wtsRegistered =
-        WTSRegisterSessionNotification(g_trayHwnd, NOTIFY_FOR_THIS_SESSION) !=
-        FALSE;
-
-    SyncTrayIconVisibility();
-
-    const HANDLE events[] = {g_stopEvent, g_settingsChangedEvent};
-    ULONGLONG lastTickMs = GetTickCount64();
-    ULONGLONG nextTickMs = lastTickMs + 1000;
-    ULONGLONG pendingMs = 0;
-    int saveCounter = 0;
-
-    while (WaitForSingleObject(g_stopEvent, 0) != WAIT_OBJECT_0) {
-        ULONGLONG nowMs = GetTickCount64();
-        DWORD waitMs =
-            (nowMs >= nextTickMs) ? 0 : static_cast<DWORD>(nextTickMs - nowMs);
-
-        DWORD waitResult = MsgWaitForMultipleObjectsEx(
-            2, events, waitMs, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-        if (waitResult == WAIT_OBJECT_0 || waitResult == WAIT_FAILED) {
-            break;
-        }
-
-        if (waitResult == WAIT_OBJECT_0 + 1) {
-            LoadModSettings();
-            SyncTrayIconVisibility();
-            UpdateTrayTooltip();
-            if (g_flyoutVisible && g_flyoutHwnd) {
-                InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
-            }
-        }
-
-        MSG msg{};
-        for (int n = 0; n < 64 && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE);
-             ++n) {
-            if (msg.message == WM_QUIT) {
-                goto shutdown;
-            }
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-
-        nowMs = GetTickCount64();
-        if (nowMs >= nextTickMs) {
-            ULONGLONG elapsedMs = nowMs - lastTickMs;
-            lastTickMs = nowMs;
-
-            if (elapsedMs > 5000) {
-                pendingMs = 0;
-                elapsedMs = 1000;
-            }
-
-            pendingMs += elapsedMs;
-            uint32_t elapsedSec = static_cast<uint32_t>(pendingMs / 1000);
-            pendingMs %= 1000;
-            if (elapsedSec == 0) {
-                elapsedSec = 1;
-            }
-
-            nextTickMs += 1000;
-            if (nextTickMs <= nowMs) {
-                nextTickMs = nowMs + 1000;
-            }
-
-            OnTrackingTick(elapsedSec);
-            UpdateTrayTooltip();
-            if (g_flyoutVisible && g_flyoutHwnd) {
-                InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
-            }
-
-            saveCounter += static_cast<int>(elapsedSec);
-            if (saveCounter >= g_settings.saveIntervalSeconds) {
-                saveCounter = 0;
-                if (g_statsDirty) {
-                    FlushTodayStatsToFile();
-                }
-            }
-        }
-    }
+  }
 
 shutdown:
-    if (g_statsDirty) {
-        FlushTodayStatsToFile();
-    }
-    CleanupWorkerResources(hInst);
+  if (g_statsDirty) {
+    FlushTodayStatsToFile();
+  }
+  CleanupWorkerResources(hInst);
 
-    if (SUCCEEDED(hrCom)) {
-        CoUninitialize();
-    }
-    return 0;
+  if (SUCCEEDED(hrCom)) {
+    CoUninitialize();
+  }
+  return 0;
 }
 
-void CloseHandleIfSet(HANDLE& handle) {
-    if (handle) {
-        CloseHandle(handle);
-        handle = nullptr;
-    }
+void CloseHandleIfSet(HANDLE &handle) {
+  if (handle) {
+    CloseHandle(handle);
+    handle = nullptr;
+  }
 }
 
-}  // namespace
+} // namespace
 
 // ---------------------------------------------------------------------------
 // Windhawk Tool Mod Lifecycle Callbacks
 // ---------------------------------------------------------------------------
 BOOL WhTool_ModInit() {
-    Wh_Log(L"TimeTrack initializing...");
+  Wh_Log(L"TimeTrack initializing...");
 
-    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_settingsChangedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (g_stopEvent && g_settingsChangedEvent) {
-        g_workerThread =
-            CreateThread(nullptr, 0, TimeTrackWorkerThread, nullptr, 0, nullptr);
-    }
+  g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+  g_settingsChangedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  if (g_stopEvent && g_settingsChangedEvent) {
+    g_workerThread =
+        CreateThread(nullptr, 0, TimeTrackWorkerThread, nullptr, 0, nullptr);
+  }
 
-    if (g_workerThread) {
-        Wh_Log(L"TimeTrack initialized successfully.");
-        return TRUE;
-    }
+  if (g_workerThread) {
+    Wh_Log(L"TimeTrack initialized successfully.");
+    return TRUE;
+  }
 
-    Wh_Log(L"Failed to launch TimeTrack background worker thread.");
-    CloseHandleIfSet(g_settingsChangedEvent);
-    CloseHandleIfSet(g_stopEvent);
-    return FALSE;
+  Wh_Log(L"Failed to launch TimeTrack background worker thread.");
+  CloseHandleIfSet(g_settingsChangedEvent);
+  CloseHandleIfSet(g_stopEvent);
+  return FALSE;
 }
 
 void WhTool_ModSettingsChanged() {
-    Wh_Log(L"TimeTrack settings changed.");
-    if (g_settingsChangedEvent) {
-        SetEvent(g_settingsChangedEvent);
-    }
+  Wh_Log(L"TimeTrack settings changed.");
+  if (g_settingsChangedEvent) {
+    SetEvent(g_settingsChangedEvent);
+  }
 }
 
 void WhTool_ModUninit() {
-    Wh_Log(L"TimeTrack uninitializing...");
+  Wh_Log(L"TimeTrack uninitializing...");
 
-    if (g_stopEvent) {
-        SetEvent(g_stopEvent);
-    }
+  if (g_stopEvent) {
+    SetEvent(g_stopEvent);
+  }
 
-    if (HWND hwnd = g_trayHwndAtomic.load()) {
-        PostMessageW(hwnd, WM_CANCELMODE, 0, 0);
-        PostMessageW(hwnd, WM_APP_STOP, 0, 0);
-    }
+  if (HWND hwnd = g_trayHwndAtomic.load()) {
+    PostMessageW(hwnd, WM_CANCELMODE, 0, 0);
+    PostMessageW(hwnd, WM_APP_STOP, 0, 0);
+  }
 
-    if (g_workerThread) {
-        WaitForSingleObject(g_workerThread, 5000);
-        CloseHandleIfSet(g_workerThread);
-    }
+  if (g_workerThread) {
+    WaitForSingleObject(g_workerThread, 5000);
+    CloseHandleIfSet(g_workerThread);
+  }
 
-    CloseHandleIfSet(g_settingsChangedEvent);
-    CloseHandleIfSet(g_stopEvent);
+  CloseHandleIfSet(g_settingsChangedEvent);
+  CloseHandleIfSet(g_stopEvent);
 
-    Wh_Log(L"TimeTrack uninitialized.");
+  Wh_Log(L"TimeTrack uninitialized.");
 }
 
 // clang-format off
