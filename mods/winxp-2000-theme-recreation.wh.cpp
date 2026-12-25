@@ -2,7 +2,7 @@
 // @id              winxp-2000-theme-recreation
 // @name            Windows XP/2000 Theme Recreation
 // @description     Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.
-// @version         1.6.5
+// @version         1.6.6
 // @author          UrEgyptianAvgeek-YT
 // @github          https://github.com/UrEgyptianAvgeek-YT
 // @include         *
@@ -5627,6 +5627,11 @@ void Apply() {
             Wh_Log(L"Windows changed the caption height from %d to %d",
                    asked, state.applied.iCaptionHeight);
         }
+        const int live = GetSystemMetrics(SM_CYCAPTION);
+        if (live != state.applied.iCaptionHeight) {
+            Wh_Log(L"The live caption height is %d, not %d", live,
+                   state.applied.iCaptionHeight);
+        }
     }
     Wh_SetBinaryValue(g_stateValue, &state, sizeof(state));
 
@@ -5970,6 +5975,8 @@ BOOL Init() {
     return TRUE;
 }
 
+DWORD WINAPI SuperviseThread(LPVOID);
+
 void AfterInit() {
     if (g_role != Role::kLauncher) {
         return;
@@ -6004,6 +6011,52 @@ void AfterInit() {
     }
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
+
+    static bool supervising;
+    if (!supervising) {
+        supervising = true;
+        if (HANDLE thread =
+                CreateThread(nullptr, 0, SuperviseThread, nullptr, 0, nullptr)) {
+            CloseHandle(thread);
+        }
+    }
+}
+
+// A host left over from an earlier version keeps the metrics it applied, and a
+// newer caller can't make it reload them. When the live title bar isn't the
+// height these settings ask for, the host is replaced. Without this, updating
+// the mod can leave a title bar of the old size until the next sign-in.
+DWORD WINAPI SuperviseThread(LPVOID) {
+    if (!Metrics::IsWanted()) {
+        return 0;
+    }
+    const int want =
+        MulDiv(g_settings.metrics.captionHeight, Metrics::SystemDpi(), 96);
+    for (int attempt = 0; attempt < 3; attempt++) {
+        Sleep(attempt ? 5000 : 3000);
+        const int live = GetSystemMetrics(SM_CYCAPTION);
+        if (live == want) {
+            return 0;
+        }
+        Wh_Log(L"The title bar is %d high, these settings ask for %d", live,
+               want);
+        HWND host = FindWindowW(Metrics::kHostClass, nullptr);
+        if (host) {
+            Wh_Log(L"Replacing the metrics host");
+            PostMessageW(host, Metrics::kMsgStop, 0, 0);
+            for (int i = 0; i < 50; i++) {
+                HANDLE mutex =
+                    OpenMutexW(SYNCHRONIZE, FALSE, Metrics::kHostMutex);
+                if (!mutex) {
+                    break;
+                }
+                CloseHandle(mutex);
+                Sleep(100);
+            }
+        }
+        AfterInit();
+    }
+    return 0;
 }
 
 // Starts the host again if something ended it.
