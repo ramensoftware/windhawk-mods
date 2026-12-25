@@ -188,6 +188,12 @@ taskbar. Here, they are for looks only.
 - Next to Start, the bar moves Start with a transform to make room for itself.
   A mod that moves Start the same way, such as Windows 11 Taskbar Styler,
   replaces it: the bar may then cover the taskbar buttons.
+
+## Feedback
+
+Report a bug or suggest an idea in the
+[issues](https://github.com/jonathanp12/my-windhawk-mods/issues) of the
+author's mods repository.
 */
 // ==/WindhawkModReadme==
 
