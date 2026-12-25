@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              timetrack
 // @name            TimeTrack
-// @description     Finally see which apps eat your day. A lightweight, private screen time tracking with 7-day trends
+// @description     Finally see which apps eat your day. A lightweight, private screen time tracker with 7-day trends
 // @version         1.1
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
@@ -13,16 +13,14 @@
 
 // ==WindhawkModReadme==
 /*
-# TimeTrack
-
-![TimeTrack Obsidian and Jade Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
-
-**Pure Native C++23 & Direct2D** · **No Electron or WebView2** · **Zero `explorer.exe` Injection** · **100% Offline**
-
 A native, clutter-free screen time dashboard crafted for clean Windows
 setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian
 dark or crisp light flyout showing where your day went, how today compares
 to yesterday, and which apps pull the most focus.
+
+![TimeTrack Obsidian and Jade Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
+
+**Pure Native C++23 & Direct2D** · **No Electron or WebView2** · **Zero `explorer.exe` Injection** · **100% Offline**
 
 ### Why You Will Love It
 * **Instant Taskbar Insights:** One click shows today's screen time, PC unlocks,
