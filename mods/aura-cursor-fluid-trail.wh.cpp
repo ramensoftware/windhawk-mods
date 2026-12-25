@@ -7,13 +7,13 @@
 // @name:de-DE      Aura Cursor - Cursor-Spuren und Klickeffekte
 // @name:it-IT      Aura Cursor - Scie del cursore ed effetti di clic
 // @name:es-ES      Aura Cursor - Rastros y efectos de clic
-// @description     Adds customizable cursor trails, click effects, and an original animated neon pointer.
-// @description:pt-PT Adiciona rastos de cursor personalizáveis, efeitos de clique e um ponteiro neon animado original.
-// @description:pt-BR Adiciona rastros de cursor personalizáveis, efeitos de clique e um ponteiro neon animado original.
-// @description:fr-FR Ajoute des traînées personnalisables, des effets de clic et un pointeur néon animé original.
-// @description:de-DE Fügt anpassbare Cursor-Spuren, Klickeffekte und einen eigenen animierten Neonzeiger hinzu.
-// @description:it-IT Aggiunge scie personalizzabili, effetti di clic e un puntatore neon animato originale.
-// @description:es-ES Añade rastros personalizables, efectos de clic y un puntero de neón animado original.
+// @description     Customizable cursor trails, click effects and an original animated neon pointer, plus optional extras (all off by default): music reaction, file type label, info badges, seasonal themes.
+// @description:pt-PT Rastos de cursor personalizáveis, efeitos de clique e um ponteiro neon animado original, mais extras opcionais (desligados por defeito): reação à música, tipo de ficheiro, avisos de informação, temas sazonais.
+// @description:pt-BR Rastros de cursor personalizáveis, efeitos de clique e um ponteiro neon animado original, mais extras opcionais (desligados por padrão): reação à música, tipo de arquivo, avisos de informação, temas sazonais.
+// @description:fr-FR Traînées personnalisables, effets de clic et pointeur néon animé original, plus des extras optionnels (désactivés par défaut) : réaction à la musique, type de fichier, badges d'information, thèmes saisonniers.
+// @description:de-DE Anpassbare Cursor-Spuren, Klickeffekte und ein eigener animierter Neonzeiger, plus optionale Extras (standardmäßig aus): Musikreaktion, Dateityp, Info-Anzeigen, Jahreszeitenthemen.
+// @description:it-IT Scie personalizzabili, effetti di clic e un puntatore neon animato originale, più extra opzionali (disattivati di default): reazione alla musica, tipo di file, badge informativi, temi stagionali.
+// @description:es-ES Rastros personalizables, efectos de clic y un puntero de neón animado original, más extras opcionales (desactivados por defecto): reacción a la música, tipo de archivo, insignias de información, temas estacionales.
 // @version         2.16
 // @license         MIT
 // @author          amix4all
@@ -21,7 +21,7 @@
 // @homepage        https://www.instagram.com/bitsyflicks/
 // @include          windhawk.exe
 // @include          explorer.exe
-// @compilerOptions  -lgdi32 -lshell32 -lole32 -loleaut32 -ldwmapi -liphlpapi
+// @compilerOptions  -DWIN32_LEAN_AND_MEAN -lgdi32 -lshell32 -lole32 -loleaut32 -ldwmapi -liphlpapi
 // ==/WindhawkMod==
 
 // ==WindhawkModSettings==
@@ -1042,7 +1042,7 @@
   $name:it-IT: Puntatore animato
   $name:es-ES: Puntero animado
 - music:
-  - MusicReactive: true
+  - MusicReactive: false
     $name: Pulse with the music
     $name:pt-PT: Vibrar com a música
     $name:pt-BR: Vibrar com a música
@@ -1050,13 +1050,13 @@
     $name:de-DE: Mit der Musik pulsieren
     $name:it-IT: Pulsare con la musica
     $name:es-ES: Vibrar con la música
-    $description: The pointer, its glow and the trail pulse with whatever is playing on the default audio output (only the loudness level is read, no audio is recorded). Also available in the tray menu.
-    $description:pt-PT: O ponteiro, o brilho e o rasto pulsam com o que estiver a tocar na saída de áudio predefinida (só o nível de volume é lido, nada é gravado). Também disponível no menu do ícone da bandeja.
-    $description:pt-BR: O ponteiro, o brilho e o rastro pulsam com o que estiver tocando na saída de áudio padrão (apenas o nível de volume é lido, nada é gravado). Também disponível no menu do ícone da bandeja.
-    $description:fr-FR: Le pointeur, sa lueur et la traînée pulsent avec ce qui est lu sur la sortie audio par défaut (seul le niveau sonore est lu, rien n'est enregistré). Aussi disponible dans le menu de la zone de notification.
-    $description:de-DE: Zeiger, Leuchten und Spur pulsieren mit der Wiedergabe auf dem Standard-Audioausgang (nur der Lautstärkepegel wird gelesen, es wird nichts aufgenommen). Auch im Tray-Menü verfügbar.
-    $description:it-IT: Il puntatore, il bagliore e la scia pulsano con ciò che viene riprodotto sull'uscita audio predefinita (si legge solo il livello del volume, non si registra nulla). Disponibile anche nel menu dell'icona nella barra.
-    $description:es-ES: El puntero, su brillo y el rastro laten con lo que suene en la salida de audio predeterminada (solo se lee el nivel de volumen, no se graba nada). También disponible en el menú del icono de la bandeja.
+    $description: The pointer, its glow and the trail pulse with whatever is playing on the default audio output (the pulse reads the loudness level and the visualizer analyses the output audio in memory; nothing is recorded, stored or sent). Also available in the tray menu.
+    $description:pt-PT: O ponteiro, o brilho e o rasto pulsam com o que estiver a tocar na saída de áudio predefinida (o pulso lê o nível de volume e o visualizador analisa o áudio de saída em memória; nada é gravado, guardado ou enviado). Também disponível no menu do ícone da bandeja.
+    $description:pt-BR: O ponteiro, o brilho e o rastro pulsam com o que estiver tocando na saída de áudio padrão (o pulso lê o nível de volume e o visualizador analisa o áudio de saída na memória; nada é gravado, guardado ou enviado). Também disponível no menu do ícone da bandeja.
+    $description:fr-FR: Le pointeur, sa lueur et la traînée pulsent avec ce qui est lu sur la sortie audio par défaut (l'impulsion lit le niveau sonore et le visualiseur analyse l'audio de sortie en mémoire ; rien n'est enregistré, stocké ni envoyé). Aussi disponible dans le menu de la zone de notification.
+    $description:de-DE: Zeiger, Leuchten und Spur pulsieren mit der Wiedergabe auf dem Standard-Audioausgang (der Puls liest den Lautstärkepegel, der Visualizer analysiert das Ausgabeaudio im Speicher; nichts wird aufgenommen, gespeichert oder gesendet). Auch im Tray-Menü verfügbar.
+    $description:it-IT: Il puntatore, il bagliore e la scia pulsano con ciò che viene riprodotto sull'uscita audio predefinita (l'impulso legge il livello del volume e il visualizzatore analizza l'audio in uscita in memoria; nulla viene registrato, salvato o inviato). Disponibile anche nel menu dell'icona nella barra.
+    $description:es-ES: El puntero, su brillo y el rastro laten con lo que suene en la salida de audio predeterminada (el pulso lee el nivel de volumen y el visualizador analiza el audio de salida en memoria; no se graba, guarda ni envía nada). También disponible en el menú del icono de la bandeja.
   - MusicStyle: both
     $name: Reaction style
     $name:pt-PT: Estilo da reação
@@ -1126,7 +1126,7 @@
   $name:it-IT: Reazione alla musica
   $name:es-ES: Reacción a la música
 - tools:
-  - FileTypeLabel: true
+  - FileTypeLabel: false
     $name: File type label
     $name:pt-PT: Etiqueta do tipo de ficheiro
     $name:pt-BR: Etiqueta do tipo de arquivo
@@ -1141,7 +1141,7 @@
     $description:de-DE: Zeigt den Dateityp (Erweiterung, z. B. PNG) neben dem Cursor an, wenn er über einer Datei im Explorer, auf dem Desktop oder in Dateidialogen steht.
     $description:it-IT: Mostra il tipo di file (estensione, ad es. PNG) accanto al cursore quando si trova su un file in Esplora file, sul desktop o nelle finestre di dialogo dei file.
     $description:es-ES: Muestra el tipo de archivo (extensión, p. ej. PNG) junto al cursor cuando está sobre un archivo en el Explorador, el escritorio o los cuadros de diálogo de archivos.
-  - CapsLockBadge: true
+  - CapsLockBadge: false
     $name: Caps Lock badge
     $name:pt-PT: Aviso de Caps Lock
     $name:pt-BR: Aviso de Caps Lock
@@ -1156,7 +1156,7 @@
     $description:de-DE: Zeigt ein kleines CAPS-Symbol neben dem Cursor, solange die Feststelltaste aktiv ist.
     $description:it-IT: Mostra un piccolo badge CAPS accanto al cursore finché Bloc Maiusc è attivo.
     $description:es-ES: Muestra una pequeña insignia CAPS junto al cursor mientras Bloq Mayús está activado.
-  - ShakeToFind: true
+  - ShakeToFind: false
     $name: Shake to find
     $name:pt-PT: Abanar para encontrar
     $name:pt-BR: Balançar para encontrar
@@ -1179,7 +1179,7 @@
   $name:it-IT: Aiuti intelligenti del cursore
   $name:es-ES: Ayudas inteligentes del cursor
 - info:
-  - KeysBadge: true
+  - KeysBadge: false
     $name: Held keys badge
     $name:pt-PT: Aviso de teclas premidas
     $name:pt-BR: Aviso de teclas pressionadas
@@ -1194,7 +1194,7 @@
     $description:de-DE: Zeigt Strg, Umschalt, Alt oder Win neben dem Cursor, solange sie kurz gehalten werden.
     $description:it-IT: Mostra Ctrl, Maiusc, Alt o Win accanto al cursore finché li tieni premuti per un attimo.
     $description:es-ES: Muestra Ctrl, Mayús, Alt o Win junto al cursor mientras las mantienes pulsadas un instante.
-  - LayoutBadge: true
+  - LayoutBadge: false
     $name: Keyboard layout badge
     $name:pt-PT: Aviso do idioma do teclado
     $name:pt-BR: Aviso do idioma do teclado
@@ -1209,7 +1209,7 @@
     $description:de-DE: Zeigt die Tastatursprache (PT, EN...) kurz neben dem Cursor, wenn sie wechselt.
     $description:it-IT: Mostra la lingua della tastiera (PT, EN...) accanto al cursore per un attimo quando cambia.
     $description:es-ES: Muestra el idioma del teclado (PT, EN...) junto al cursor un instante cuando cambia.
-  - DragBadge: true
+  - DragBadge: false
     $name: Drag operation badge
     $name:pt-PT: Aviso de copiar/mover ao arrastar
     $name:pt-BR: Aviso de copiar/mover ao arrastar
@@ -1224,7 +1224,7 @@
     $description:de-DE: "Beim Ziehen von Dateien: Kopieren (Strg), Verschieben (Umschalt) oder Verknüpfen (Alt)."
     $description:it-IT: Durante il trascinamento dei file mostra Copia (Ctrl), Sposta (Maiusc) o Collega (Alt).
     $description:es-ES: Al arrastrar archivos muestra Copiar (Ctrl), Mover (Mayús) o Vincular (Alt).
-  - HungBadge: true
+  - HungBadge: false
     $name: Not responding warning
     $name:pt-PT: Aviso de programa sem resposta
     $name:pt-BR: Aviso de programa sem resposta
@@ -1239,7 +1239,7 @@
     $description:de-DE: Warnt, wenn das Fenster unter dem Cursor eingefroren ist, bevor Sie klicken.
     $description:it-IT: Avvisa quando la finestra sotto il cursore è bloccata, prima di fare clic.
     $description:es-ES: Avisa cuando la ventana bajo el cursor está congelada, antes de hacer clic.
-  - ResizeBadge: true
+  - ResizeBadge: false
     $name: Window size while resizing
     $name:pt-PT: Tamanho da janela ao redimensionar
     $name:pt-BR: Tamanho da janela ao redimensionar
@@ -1254,7 +1254,7 @@
     $description:de-DE: Zeigt Breite und Höhe in Pixeln, während Sie ein Fenster in der Größe ändern.
     $description:it-IT: Mostra larghezza e altezza in pixel mentre ridimensioni una finestra.
     $description:es-ES: Muestra el ancho y el alto en píxeles mientras redimensionas una ventana.
-  - ClickBadge: true
+  - ClickBadge: false
     $name: Click counter
     $name:pt-PT: Contador de cliques
     $name:pt-BR: Contador de cliques
@@ -1269,7 +1269,7 @@
     $description:de-DE: Zeigt x2, x3, x4... bei wiederholten Klicks.
     $description:it-IT: Mostra x2, x3, x4... per clic ripetuti.
     $description:es-ES: Muestra x2, x3, x4... en clics repetidos.
-  - MonitorBadge: true
+  - MonitorBadge: false
     $name: Monitor badge
     $name:pt-PT: Aviso do ecrã
     $name:pt-BR: Aviso do monitor
@@ -1284,7 +1284,7 @@
     $description:de-DE: Zeigt Nummer und Auflösung des Monitors, wenn der Cursor auf einen anderen Monitor wechselt.
     $description:it-IT: Mostra numero e risoluzione del monitor quando il cursore passa a un altro monitor.
     $description:es-ES: Muestra el número y la resolución del monitor cuando el cursor pasa a otro monitor.
-  - AppInfoBadge: true
+  - AppInfoBadge: false
     $name: App and control info (Ctrl+Shift)
     $name:pt-PT: Informação da app e do controlo (Ctrl+Shift)
     $name:pt-BR: Informação do app e do controle (Ctrl+Shift)
@@ -1299,7 +1299,7 @@
     $description:de-DE: Halten Sie Strg+Umschalt, um Programm und Steuerelementtyp (Schaltfläche, Link, Textfeld...) unter dem Cursor zu sehen.
     $description:it-IT: Tieni premuto Ctrl+Maiusc per vedere il programma e il tipo di controllo (pulsante, link, casella di testo...) sotto il cursore.
     $description:es-ES: Mantén Ctrl+Mayús para ver el programa y el tipo de control (botón, enlace, cuadro de texto...) bajo el cursor.
-  - ColorPicker: true
+  - ColorPicker: false
     $name: Color picker (Ctrl+Alt)
     $name:pt-PT: Conta-gotas de cor (Ctrl+Alt)
     $name:pt-BR: Conta-gotas de cor (Ctrl+Alt)
@@ -1314,7 +1314,7 @@
     $description:de-DE: "Halten Sie Strg+Alt, um die Farbe unter dem Cursor als #RRGGBB zu sehen; beim Loslassen der Tasten wird sie in die Zwischenablage kopiert."
     $description:it-IT: "Tieni premuto Ctrl+Alt per vedere il colore sotto il cursore come #RRGGBB; al rilascio dei tasti il colore viene copiato negli appunti."
     $description:es-ES: "Mantén Ctrl+Alt para ver el color bajo el cursor como #RRGGBB; al soltar las teclas el color se copia al portapapeles."
-  - QuickInfo: true
+  - QuickInfo: false
     $name: Quick info (Ctrl+Shift+Alt)
     $name:pt-PT: Informação rápida (Ctrl+Shift+Alt)
     $name:pt-BR: Informação rápida (Ctrl+Shift+Alt)
@@ -1329,7 +1329,7 @@
     $description:de-DE: Halten Sie Strg+Umschalt+Alt, um Uhrzeit, Datum und Akkustand neben dem Cursor zu sehen.
     $description:it-IT: Tieni premuto Ctrl+Maiusc+Alt per vedere ora, data e batteria accanto al cursore.
     $description:es-ES: Mantén Ctrl+Mayús+Alt para ver la hora, la fecha y la batería junto al cursor.
-  - ClipboardBadge: true
+  - ClipboardBadge: false
     $name: Shortcut feedback (copy, cut, paste...)
     $name:pt-PT: Confirmação de atalhos (copiar, cortar, colar...)
     $name:pt-BR: Confirmação de atalhos (copiar, recortar, colar...)
@@ -1344,7 +1344,7 @@
     $description:de-DE: Zeigt Kopiert, Ausgeschnitten, Eingefügt, Rückgängig, Wiederholen oder Gespeichert neben dem Cursor nach Strg+C, X, V, Z, Y oder S. Kopiert und Ausgeschnitten erscheinen nur, wenn sich die Zwischenablage wirklich geändert hat; die anderen zeigen die gedrückte Taste.
     $description:it-IT: Mostra Copiato, Tagliato, Incollato, Annulla, Ripeti o Salvato accanto al cursore dopo Ctrl+C, X, V, Z, Y o S. Copiato e Tagliato compaiono solo se gli appunti sono davvero cambiati; gli altri mostrano il tasto premuto.
     $description:es-ES: Muestra Copiado, Cortado, Pegado, Deshacer, Rehacer o Guardado junto al cursor tras Ctrl+C, X, V, Z, Y o S. Copiado y Cortado solo aparecen si el portapapeles cambió de verdad; los demás muestran la tecla pulsada.
-  - FileOpBadge: true
+  - FileOpBadge: false
     $name: File operations (progress and result)
     $name:pt-PT: Operações com ficheiros (progresso e resultado)
     $name:pt-BR: Operações com arquivos (progresso e resultado)
@@ -1359,7 +1359,7 @@
     $description:de-DE: Zeigt den Fortschritt langer Explorer-Vorgänge (Kopieren, Verschieben, Löschen) im Hintergrund, am Ende Fertig, und nach dem Ablegen von Dateien Kopiert, Verschoben oder Verknüpft.
     $description:it-IT: Mostra l'avanzamento delle operazioni lunghe di copia, spostamento o eliminazione di Esplora file in background, un messaggio Fatto alla fine, e Copiato, Spostato o Collegato dopo il rilascio dei file.
     $description:es-ES: Muestra el progreso de las operaciones largas de copiar, mover o eliminar del Explorador en segundo plano, un mensaje Hecho al final, y Copiado, Movido o Vinculado al soltar archivos.
-  - DriveBadge: true
+  - DriveBadge: false
     $name: Drive connected / removed
     $name:pt-PT: Unidade ligada / removida
     $name:pt-BR: Unidade conectada / removida
@@ -1374,7 +1374,7 @@
     $description:de-DE: Zeigt neben dem Cursor eine Meldung, wenn ein USB-Stick oder ein anderes Laufwerk verbunden oder entfernt wird.
     $description:it-IT: Mostra un messaggio accanto al cursore quando una chiavetta USB o un'altra unità viene collegata o rimossa.
     $description:es-ES: Muestra un mensaje junto al cursor cuando se conecta o se extrae una unidad USB u otra unidad.
-  - PowerBadge: true
+  - PowerBadge: false
     $name: Charger and low battery
     $name:pt-PT: Carregador e bateria fraca
     $name:pt-BR: Carregador e bateria fraca
@@ -1389,7 +1389,7 @@
     $description:de-DE: Zeigt eine Meldung, wenn das Ladegerät verbunden oder getrennt wird und wenn der Akku auf 20 % und 10 % fällt.
     $description:it-IT: Mostra un messaggio quando il caricabatterie viene collegato o scollegato e quando la batteria scende al 20% e al 10%.
     $description:es-ES: Muestra un mensaje cuando se conecta o desconecta el cargador y cuando la batería baja al 20 % y al 10 %.
-  - NetworkBadge: true
+  - NetworkBadge: false
     $name: Network connected / disconnected
     $name:pt-PT: Rede ligada / desligada
     $name:pt-BR: Rede conectada / desconectada
@@ -1404,7 +1404,7 @@
     $description:de-DE: Zeigt eine Meldung, wenn die Netzwerkverbindung verloren geht oder wiederhergestellt wird.
     $description:it-IT: Mostra un messaggio quando la connessione di rete si perde o viene ripristinata.
     $description:es-ES: Muestra un mensaje cuando se pierde o se restablece la conexión de red.
-  - NotificationBadge: true
+  - NotificationBadge: false
     $name: New notification
     $name:pt-PT: Nova notificação
     $name:pt-BR: Nova notificação
@@ -1419,7 +1419,7 @@
     $description:de-DE: Zeigt eine kurze Meldung neben dem Cursor, wenn eine Windows-Benachrichtigung erscheint. Die Erkennung hängt von der Windows-Version ab und funktioniert eventuell nicht überall.
     $description:it-IT: Mostra un breve messaggio accanto al cursore quando compare una notifica di Windows. Il rilevamento dipende dalla versione di Windows e potrebbe non funzionare ovunque.
     $description:es-ES: Muestra un mensaje breve junto al cursor cuando aparece una notificación de Windows. La detección depende de la versión de Windows y puede no funcionar en todas partes.
-  - PrivacyBadge: true
+  - PrivacyBadge: false
     $name: Microphone / camera in use
     $name:pt-PT: Microfone / câmara em uso
     $name:pt-BR: Microfone / câmera em uso
@@ -1434,7 +1434,7 @@
     $description:de-DE: Zeigt einen Hinweis neben dem Cursor, solange eine App das Mikrofon oder die Kamera nutzt.
     $description:it-IT: Mostra un avviso accanto al cursore finché un'app usa il microfono o la fotocamera.
     $description:es-ES: Muestra un aviso junto al cursor mientras una app usa el micrófono o la cámara.
-  - VolumeBadge: true
+  - VolumeBadge: false
     $name: Volume and mute changes
     $name:pt-PT: Alterações de volume e silêncio
     $name:pt-BR: Alterações de volume e mudo
@@ -1721,15 +1721,17 @@ trails behind the system cursor, and Mouse Cursor Themes replaces the cursor
 artwork. Aura Cursor combines a continuously animated, role-aware neon pointer
 with trails, click effects and ready-made color palettes in one mod, so the
 pointer and the effects always share the same colors.
+The optional extras (music reaction, file type label, shake to find, keyboard layout and Caps Lock badges, color picker and the other info badges) are small helpers shown next to the pointer, drawn in the same style and colors as the cursor, and are all off by default. Dedicated mods for some of them exist (for example Shake to Find Cursor, Language Cursor, Lock Keys Notifier or Color Picker / Eyedropper Tool); they are included here so people who want the whole experience can run a single mod with a single palette instead of several overlays.
 
 Credits: splitting the work into a tool process plus a small band window in Explorer follows the design of the Simple Cursor Trail mod (MIT license).
 
-Smart extras (each one has its own on/off setting, grouped in the mod settings):
-- Music reaction: the pointer, its glow and the trail pulse with the audio that is playing (only the loudness level of the default output is read; nothing is recorded). It can also be toggled from the tray menu. Choose Pulse, Visualizer (the lines of the pointer vibrate like an audio spectrum) or Both.
+Smart extras (each one has its own on/off setting, grouped in the mod settings; all of them are off by default, so the mod behaves as a pure cursor mod until you turn one on):
+- Music reaction: the pointer, its glow and the trail pulse with the audio that is playing (the pulse reads the loudness level of the default output and the visualizer analyses the output audio in memory to draw the spectrum; nothing is recorded, stored or sent). It can also be toggled from the tray menu. Choose Pulse, Visualizer (the lines of the pointer vibrate like an audio spectrum) or Both.
 - File type label: a small neon pill with the extension (for example PNG) or type appears next to the cursor over files in File Explorer, the desktop and file dialogs.
 - Caps Lock badge: a CAPS pill shows next to the cursor while Caps Lock is on.
 - Shake to find: shake the mouse quickly and the pointer briefly grows with pulse rings.
 - Info badges (each can be switched off): held keys, keyboard language, copy/move/link while dragging files, "not responding" warning, window size while resizing, double/triple click counter, monitor change, and hold-a-hotkey tools: Ctrl+Shift = app and control under the cursor, Ctrl+Alt = color picker (copied on release), Ctrl+Shift+Alt = time, date and battery.
+- More badges (same group, off by default): messages for shortcuts (Copied, Cut, Pasted, Undo, Saved...), progress of file operations, drives connected or removed, charger and low battery, network up/down, notifications, microphone/camera in use, volume changes, and a focus timer started from the tray menu. They are temporary hints, useful for everyday work or for debugging the PC.
 - Seasonal and festive themes: spring, summer, autumn, winter, New Year, Valentine's Day, Carnival, Easter, Halloween and Christmas change the colors, the trail (leaves, snow, hearts, fireworks...) and the click animation. "Automatic" picks the theme from the date; there is also a tray menu toggle.
 - The tray icon is a generated neon cursor in your palette colors.
 
@@ -1779,12 +1781,13 @@ por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
 
 Créditos: a divisão em processo próprio mais uma pequena janela no Explorer segue o desenho do mod Simple Cursor Trail (licença MIT).
 
-Extras inteligentes (cada um com a sua opção de ligar/desligar, agrupados nas definições do mod):
-- Reação à música: o ponteiro, o brilho e o rasto pulsam com o áudio que está a tocar (só é lido o nível de volume da saída predefinida; nada é gravado). Também se liga/desliga no menu da bandeja. Escolhe Pulso, Visualizador (as linhas do ponteiro vibram como um espetro de áudio) ou Ambos.
+Extras inteligentes (cada um com a sua opção de ligar/desligar, agrupados nas definições do mod; todos vêm desligados por defeito):
+- Reação à música: o ponteiro, o brilho e o rasto pulsam com o áudio que está a tocar (o pulso lê o nível de volume da saída predefinida e o visualizador analisa o áudio de saída em memória para desenhar o espetro; nada é gravado, guardado ou enviado). Também se liga/desliga no menu da bandeja. Escolhe Pulso, Visualizador (as linhas do ponteiro vibram como um espetro de áudio) ou Ambos.
 - Etiqueta do tipo de ficheiro: uma pequena pílula neon com a extensão (por exemplo PNG) ou o tipo aparece junto ao cursor sobre ficheiros no Explorador de Ficheiros, no ambiente de trabalho e em janelas de ficheiros.
 - Aviso de Caps Lock: aparece uma pílula CAPS junto ao cursor enquanto o Caps Lock estiver ligado.
 - Abanar para encontrar: abana o rato rapidamente e o ponteiro cresce por instantes com anéis de pulso.
 - Avisos de informação (cada um pode ser desligado): teclas premidas, idioma do teclado, copiar/mover/atalho ao arrastar ficheiros, aviso de programa sem resposta, tamanho da janela ao redimensionar, contador de cliques duplos/triplos, mudança de ecrã, e ferramentas por atalho: Ctrl+Shift = app e controlo debaixo do cursor, Ctrl+Alt = conta-gotas de cor (copiada ao largar), Ctrl+Shift+Alt = hora, data e bateria.
+- Mais avisos (no mesmo grupo, desligados por defeito): mensagens para atalhos (Copiado, Cortado, Colado, Anular, Guardado...), progresso de operações com ficheiros, unidades ligadas ou removidas, carregador e bateria fraca, rede ligada/desligada, notificações, microfone/câmara em uso, alterações de volume e um temporizador de foco iniciado no menu da bandeja. São indicações temporárias, úteis no dia a dia ou para diagnosticar o PC.
 - Temas sazonais e festivos: primavera, verão, outono, inverno, Ano Novo, Dia dos Namorados, Carnaval, Páscoa, Halloween e Natal mudam as cores, o rasto (folhas, neve, corações, fogo de artifício...) e a animação de clique. "Automático" escolhe o tema pela data; também há um botão no menu da bandeja.
 - O ícone da bandeja é um cursor neon gerado nas cores da tua paleta.
 
@@ -1823,12 +1826,13 @@ por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
 
 Créditos: a divisão em processo próprio mais uma pequena janela no Explorer segue o desenho do mod Simple Cursor Trail (licença MIT).
 
-Extras inteligentes (cada um com sua própria opção de ligar/desligar, agrupados nas configurações do mod):
-- Reação à música: o ponteiro, o brilho e o rastro pulsam com o áudio que está tocando (só o nível de volume da saída padrão é lido; nada é gravado). Também liga/desliga no menu da bandeja. Escolha Pulso, Visualizador (as linhas do ponteiro vibram como um espectro de áudio) ou Ambos.
+Extras inteligentes (cada um com sua própria opção de ligar/desligar, agrupados nas configurações do mod; todos vêm desligados por padrão):
+- Reação à música: o ponteiro, o brilho e o rastro pulsam com o áudio que está tocando (o pulso lê o nível de volume da saída padrão e o visualizador analisa o áudio de saída na memória para desenhar o espectro; nada é gravado, guardado ou enviado). Também liga/desliga no menu da bandeja. Escolha Pulso, Visualizador (as linhas do ponteiro vibram como um espectro de áudio) ou Ambos.
 - Etiqueta do tipo de arquivo: uma pequena pílula neon com a extensão (por exemplo PNG) ou o tipo aparece junto ao cursor sobre arquivos no Explorador de Arquivos, na área de trabalho e em janelas de arquivos.
 - Aviso de Caps Lock: aparece uma pílula CAPS junto ao cursor enquanto o Caps Lock estiver ligado.
 - Balançar para encontrar: balance o mouse rapidamente e o ponteiro cresce por instantes com anéis de pulso.
 - Avisos de informação (cada um pode ser desligado): teclas pressionadas, idioma do teclado, copiar/mover/atalho ao arrastar arquivos, aviso de programa sem resposta, tamanho da janela ao redimensionar, contador de cliques duplos/triplos, mudança de monitor, e ferramentas por atalho: Ctrl+Shift = app e controle sob o cursor, Ctrl+Alt = conta-gotas de cor (copiada ao soltar), Ctrl+Shift+Alt = hora, data e bateria.
+- Mais avisos (no mesmo grupo, desligados por padrão): mensagens para atalhos (Copiado, Recortado, Colado, Desfazer, Salvo...), progresso de operações com arquivos, unidades conectadas ou removidas, carregador e bateria fraca, rede conectada/desconectada, notificações, microfone/câmera em uso, mudanças de volume e um temporizador de foco iniciado no menu da bandeja. São indicações temporárias, úteis no dia a dia ou para diagnosticar o PC.
 - Temas sazonais e festivos: primavera, verão, outono, inverno, Ano-Novo, Dia dos Namorados, Carnaval, Páscoa, Halloween e Natal mudam as cores, o rastro (folhas, neve, corações, fogos de artifício...) e a animação de clique. "Automático" escolhe o tema pela data; também há um botão no menu da bandeja.
 - O ícone da bandeja é um cursor neon gerado nas cores da sua paleta.
 
@@ -1870,12 +1874,13 @@ clic et des palettes prêtes à l'emploi.
 
 Crédits : la séparation en un processus dédié et une petite fenêtre dans Explorer s'inspire du mod Simple Cursor Trail (licence MIT).
 
-Extras intelligents (chacun avec son propre réglage, regroupés dans les paramètres du mod) :
-- Réaction à la musique : le pointeur, sa lueur et la traînée pulsent avec l'audio en cours (seul le niveau sonore de la sortie par défaut est lu ; rien n'est enregistré). Aussi activable depuis le menu de la zone de notification. Choisissez Impulsion, Visualiseur (les lignes du pointeur vibrent comme un spectre audio) ou Les deux.
+Extras intelligents (chacun avec son propre réglage, regroupés dans les paramètres du mod ; tous sont désactivés par défaut) :
+- Réaction à la musique : le pointeur, sa lueur et la traînée pulsent avec l'audio en cours (l'impulsion lit le niveau sonore de la sortie par défaut et le visualiseur analyse l'audio de sortie en mémoire pour dessiner le spectre ; rien n'est enregistré, stocké ni envoyé). Aussi activable depuis le menu de la zone de notification. Choisissez Impulsion, Visualiseur (les lignes du pointeur vibrent comme un spectre audio) ou Les deux.
 - Étiquette du type de fichier : une petite pastille néon avec l'extension (par exemple PNG) ou le type apparaît près du curseur sur les fichiers dans l'Explorateur, le Bureau et les boîtes de dialogue.
 - Indicateur Verr. Maj : une pastille CAPS s'affiche près du curseur tant que Verr. Maj est actif.
 - Secouer pour retrouver : secouez la souris et le pointeur grossit brièvement avec des anneaux d'impulsion.
 - Badges d'information (désactivables un par un) : touches maintenues, langue du clavier, copier/déplacer/lien pendant le glissement, alerte « ne répond pas », taille de la fenêtre au redimensionnement, compteur de double/triple clic, changement d'écran, et outils par raccourci : Ctrl+Maj = application et contrôle sous le curseur, Ctrl+Alt = pipette de couleur (copiée au relâchement), Ctrl+Maj+Alt = heure, date et batterie.
+- Autres badges (même groupe, désactivés par défaut) : messages pour les raccourcis (Copié, Coupé, Collé, Annuler, Enregistré...), progression des opérations sur fichiers, lecteurs connectés ou retirés, chargeur et batterie faible, réseau connecté/déconnecté, notifications, micro/caméra utilisés, changements de volume et minuteur de concentration lancé depuis le menu de la zone de notification. Ce sont des indications temporaires, utiles au quotidien ou pour diagnostiquer le PC.
 - Thèmes saisonniers et festifs : printemps, été, automne, hiver, Nouvel An, Saint-Valentin, Carnaval, Pâques, Halloween et Noël changent couleurs, traînée (feuilles, neige, cœurs, feux d'artifice...) et animation de clic. « Automatique » choisit selon la date ; un bouton existe aussi dans le menu de la zone de notification.
 - L'icône de la zone de notification est un curseur néon généré aux couleurs de votre palette.
 
@@ -1916,12 +1921,13 @@ Farbpaletten in einem Mod.
 
 Danksagung: Die Aufteilung in einen eigenen Prozess und ein kleines Fenster in Explorer folgt dem Design des Mods Simple Cursor Trail (MIT-Lizenz).
 
-Intelligente Extras (jedes mit eigenem Schalter, in den Mod-Einstellungen gruppiert):
-- Musikreaktion: Zeiger, Leuchten und Spur pulsieren mit der laufenden Wiedergabe (nur der Lautstärkepegel des Standardausgangs wird gelesen; es wird nichts aufgenommen). Auch im Tray-Menü schaltbar. Wählbar: Puls, Visualizer (die Linien des Zeigers vibrieren wie ein Audiospektrum) oder Beides.
+Intelligente Extras (jedes mit eigenem Schalter, in den Mod-Einstellungen gruppiert; alle sind standardmäßig aus):
+- Musikreaktion: Zeiger, Leuchten und Spur pulsieren mit der laufenden Wiedergabe (der Puls liest den Lautstärkepegel des Standardausgangs, der Visualizer analysiert das Ausgabeaudio im Speicher für das Spektrum; nichts wird aufgenommen, gespeichert oder gesendet). Auch im Tray-Menü schaltbar. Wählbar: Puls, Visualizer (die Linien des Zeigers vibrieren wie ein Audiospektrum) oder Beides.
 - Dateityp-Beschriftung: Eine kleine Neon-Pille mit der Erweiterung (z. B. PNG) oder dem Typ erscheint neben dem Cursor über Dateien im Explorer, auf dem Desktop und in Dateidialogen.
 - Feststelltaste-Anzeige: Eine CAPS-Pille erscheint neben dem Cursor, solange die Feststelltaste aktiv ist.
 - Schütteln zum Finden: Schnelles Schütteln der Maus lässt den Zeiger kurz mit Impulsringen wachsen.
 - Info-Anzeigen (einzeln abschaltbar): gedrückte Tasten, Tastatursprache, Kopieren/Verschieben/Verknüpfen beim Ziehen, Warnung bei hängendem Programm, Fenstergröße beim Ändern, Doppel-/Dreifachklick-Zähler, Monitorwechsel sowie Tastenkombinationen: Strg+Umschalt = App und Steuerelement unter dem Cursor, Strg+Alt = Farbpipette (wird beim Loslassen kopiert), Strg+Umschalt+Alt = Uhrzeit, Datum und Akku.
+- Weitere Anzeigen (gleiche Gruppe, standardmäßig aus): Meldungen für Tastenkombinationen (Kopiert, Ausgeschnitten, Eingefügt, Rückgängig, Gespeichert...), Fortschritt von Dateivorgängen, Laufwerke angeschlossen oder entfernt, Ladegerät und niedriger Akku, Netzwerk verbunden/getrennt, Benachrichtigungen, Mikrofon/Kamera in Benutzung, Lautstärkeänderungen und ein Fokus-Timer über das Tray-Menü. Es sind vorübergehende Hinweise, nützlich im Alltag oder zur Fehlersuche am PC.
 - Jahreszeiten- und Festtagsthemen: Frühling, Sommer, Herbst, Winter, Neujahr, Valentinstag, Karneval, Ostern, Halloween und Weihnachten ändern Farben, Spur (Blätter, Schnee, Herzen, Feuerwerk...) und Klickanimation. „Automatisch" wählt nach Datum; es gibt auch einen Schalter im Tray-Menü.
 - Das Tray-Symbol ist ein generierter Neon-Cursor in Ihren Palettenfarben.
 
@@ -1962,12 +1968,13 @@ tavolozze pronte.
 
 Crediti: la divisione in un processo dedicato e una piccola finestra in Explorer segue il design del mod Simple Cursor Trail (licenza MIT).
 
-Extra intelligenti (ognuno con la propria opzione, raggruppati nelle impostazioni del mod):
-- Reazione alla musica: puntatore, bagliore e scia pulsano con l'audio in riproduzione (si legge solo il livello del volume dell'uscita predefinita; non si registra nulla). Attivabile anche dal menu della barra. Scegli Impulso, Visualizzatore (le linee del puntatore vibrano come uno spettro audio) o Entrambi.
+Extra intelligenti (ognuno con la propria opzione, raggruppati nelle impostazioni del mod; tutti disattivati di default):
+- Reazione alla musica: puntatore, bagliore e scia pulsano con l'audio in riproduzione (l'impulso legge il livello del volume dell'uscita predefinita e il visualizzatore analizza l'audio in uscita in memoria per disegnare lo spettro; nulla viene registrato, salvato o inviato). Attivabile anche dal menu della barra. Scegli Impulso, Visualizzatore (le linee del puntatore vibrano come uno spettro audio) o Entrambi.
 - Etichetta del tipo di file: una piccola pillola neon con l'estensione (ad es. PNG) o il tipo compare accanto al cursore sui file in Esplora file, sul desktop e nelle finestre di dialogo.
 - Badge Bloc Maiusc: una pillola CAPS compare accanto al cursore finché Bloc Maiusc è attivo.
 - Scuoti per trovare: scuotendo rapidamente il mouse il puntatore si ingrandisce un attimo con anelli di impulso.
 - Badge informativi (disattivabili singolarmente): tasti premuti, lingua della tastiera, copia/sposta/collega durante il trascinamento, avviso di programma bloccato, dimensione della finestra durante il ridimensionamento, contatore di doppio/triplo clic, cambio di monitor e strumenti da scorciatoia: Ctrl+Maiusc = app e controllo sotto il cursore, Ctrl+Alt = contagocce colore (copiato al rilascio), Ctrl+Maiusc+Alt = ora, data e batteria.
+- Altri badge (stesso gruppo, disattivati di default): messaggi per le scorciatoie (Copiato, Tagliato, Incollato, Annulla, Salvato...), avanzamento delle operazioni sui file, unità collegate o rimosse, caricabatterie e batteria scarica, rete connessa/disconnessa, notifiche, microfono/fotocamera in uso, variazioni del volume e un timer di concentrazione avviato dal menu della barra. Sono indicazioni temporanee, utili nell'uso quotidiano o per diagnosticare il PC.
 - Temi stagionali e festivi: primavera, estate, autunno, inverno, Capodanno, San Valentino, Carnevale, Pasqua, Halloween e Natale cambiano colori, scia (foglie, neve, cuori, fuochi d'artificio...) e animazione del clic. "Automatico" sceglie in base alla data; c'è anche un interruttore nel menu della barra.
 - L'icona nella barra è un cursore neon generato con i colori della tavolozza.
 
@@ -2008,18 +2015,18 @@ listas para usar.
 
 Créditos: la división en un proceso propio y una pequeña ventana en Explorer sigue el diseño del mod Simple Cursor Trail (licencia MIT).
 
-Extras inteligentes (cada uno con su propio ajuste, agrupados en los ajustes del mod):
-- Reacción a la música: el puntero, su brillo y el rastro laten con el audio que suena (solo se lee el nivel de volumen de la salida predeterminada; no se graba nada). También se activa desde el menú de la bandeja. Elige Pulso, Visualizador (las líneas del puntero vibran como un espectro de audio) o Ambos.
+Extras inteligentes (cada uno con su propio ajuste, agrupados en los ajustes del mod; todos vienen desactivados por defecto):
+- Reacción a la música: el puntero, su brillo y el rastro laten con el audio que suena (el pulso lee el nivel de volumen de la salida predeterminada y el visualizador analiza el audio de salida en memoria para dibujar el espectro; no se graba, guarda ni envía nada). También se activa desde el menú de la bandeja. Elige Pulso, Visualizador (las líneas del puntero vibran como un espectro de audio) o Ambos.
 - Etiqueta del tipo de archivo: una pequeña píldora neón con la extensión (por ejemplo PNG) o el tipo aparece junto al cursor sobre archivos en el Explorador, el escritorio y los cuadros de diálogo.
 - Insignia de Bloq Mayús: una píldora CAPS aparece junto al cursor mientras Bloq Mayús está activado.
 - Agitar para encontrar: agita el ratón rápidamente y el puntero crece un instante con anillos de pulso.
 - Insignias de información (se pueden desactivar una a una): teclas pulsadas, idioma del teclado, copiar/mover/vincular al arrastrar, aviso de programa sin respuesta, tamaño de la ventana al redimensionar, contador de doble/triple clic, cambio de monitor y herramientas por atajo: Ctrl+Mayús = app y control bajo el cursor, Ctrl+Alt = cuentagotas de color (copiado al soltar), Ctrl+Mayús+Alt = hora, fecha y batería.
+- Más insignias (mismo grupo, desactivadas por defecto): mensajes para atajos (Copiado, Cortado, Pegado, Deshacer, Guardado...), progreso de operaciones con archivos, unidades conectadas o retiradas, cargador y batería baja, red conectada/desconectada, notificaciones, micrófono/cámara en uso, cambios de volumen y un temporizador de enfoque desde el menú de la bandeja. Son indicaciones temporales, útiles en el día a día o para diagnosticar el PC.
 - Temas estacionales y festivos: primavera, verano, otoño, invierno, Año Nuevo, San Valentín, Carnaval, Pascua, Halloween y Navidad cambian colores, rastro (hojas, nieve, corazones, fuegos artificiales...) y animación de clic. "Automático" elige según la fecha; también hay un botón en el menú de la bandeja.
 - El icono de la bandeja es un cursor neón generado con los colores de tu paleta.
 */
 // ==/WindhawkModReadme==
 
-#define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
@@ -5207,7 +5214,25 @@ void UpdateInfoBadges(const Settings& settings, POINT point, float elapsed) {
     else if (!modeSince) modeSince = now;
     const bool modeHeld = anyMode && now - modeSince > 350;
     const bool quickMode = quickRaw && modeHeld;
-    const bool colorMode = colorRaw && modeHeld;
+    // Color picker: any other key pressed during the hold (Ctrl+Alt+V, Ctrl+Alt+Del,
+    // Ctrl+Alt+Tab...) cancels it, so ordinary shortcuts never touch the clipboard.
+    static bool pickCancelled = false;
+    if (!ctrl && !altLeft) pickCancelled = false;
+    if (ctrl && altLeft && (shift || win)) pickCancelled = true;
+    if (colorRaw && !pickCancelled) {
+        for (int key = 0x08; key <= 0xFE; ++key) {
+            if (key == VK_SHIFT || key == VK_LSHIFT || key == VK_RSHIFT ||
+                key == VK_CONTROL || key == VK_LCONTROL || key == VK_RCONTROL ||
+                key == VK_MENU || key == VK_LMENU || key == VK_RMENU) continue;
+            if (KeyDown(key)) { pickCancelled = true; break; }
+        }
+        if (modeHeld && !pickCancelled) {
+            // Secure desktop (Ctrl+Alt+Del screen) is not accessible: cancel.
+            HDESK input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+            if (!input) pickCancelled = true; else CloseDesktop(input);
+        }
+    }
+    const bool colorMode = colorRaw && modeHeld && !pickCancelled;
     const bool appMode = ctrl && shift && !altLeft;
 
     if (active) {
@@ -5407,7 +5432,7 @@ void UpdateInfoBadges(const Settings& settings, POINT point, float elapsed) {
             want[kInfoColor] = pickedHex;
             g_info[kInfoColor].pill.swatchColor = picked;
         } else if (!pickedHex.empty() && !colorMode) {
-            if (!quickRaw && settings.colorPicker &&
+            if (!quickRaw && !pickCancelled && settings.colorPicker &&
                 CopyTextToClipboard(g_overlay, pickedHex)) {
                 copiedUntil = now + 1400;
                 copiedText = std::wstring(strings.copied) + L" " + pickedHex;
