@@ -4,7 +4,7 @@
 // @name:uk-UA      Системний монітор панелі завдань
 // @description     CPU, GPU, RAM and VRAM on the Windows 11 taskbar, with temperatures, history graphs, adaptive layouts and live dragging.
 // @description:uk-UA CPU, GPU, RAM і VRAM на панелі завдань Windows 11: температури, графіки історії, адаптивні макети та перетягування живого віджета.
-// @version         1.9.0
+// @version         1.9.1
 // @author          Yevhenii Starychenko
 // @github          https://github.com/starychenko
 // @homepage        https://github.com/starychenko/windhawk-taskbar-system-info
@@ -323,7 +323,8 @@ CPU and GPU graphs use a fixed 0-100% scale. History defaults to 60 seconds and
 can be set from 15 to 180 seconds. Readings default to a one-second interval;
 the supported range is 1-10 seconds. Missing samples leave gaps instead of
 joining unknown readings. Memory capacities use GiB, shown as `G` in the widget.
-Small or fractional totals keep one decimal place.
+Totals under 1 GiB and totals that differ noticeably from a whole number keep
+one decimal place, such as `15.7G` for a card that reports 15.67 GiB.
 
 | Reading | Warning | Critical |
 | --- | ---: | ---: |
@@ -499,11 +500,13 @@ placement errors and sensor mismatches. It does not print every sample.
 
 ## Compatibility
 
-The current source is **1.9.0**, built with Windhawk **1.7.3** for Windows 11.
+The current source is **1.9.1**, built with Windhawk **1.7.3** for Windows 11.
 The widget targets horizontal primary and secondary taskbars. x64 and ARM64
 builds pass; ARM64 hardware has not been checked.
 
-The 1.9.0 layout preferences pass isolated XAML and native preview tests.
+Version 1.9.1 restores taskbar discovery on recent updates of Windows 11 build
+26300 (26H2), reported since 26300.10075.
+The layout preferences pass isolated XAML and native preview tests.
 Live Explorer dragging, physical secondary displays and mixed-DPI transfers
 have not been verified for this release.
 
@@ -962,6 +965,8 @@ bool g_refreshInProgress = false;
 std::mutex g_placementRetryWorkerMutex;
 std::atomic<bool> g_stopPlacementRetryWorker{false};
 std::atomic<bool> g_placementRetryWorkerRunning{false};
+// Seconds the worker waits after a failed attempt; 0 while it is not running.
+std::atomic<uint32_t> g_placementRetryWorkerSeconds{0};
 HANDLE g_placementRetryWakeEvent = nullptr;
 [[clang::no_destroy]] std::optional<std::thread> g_placementRetryWorker;
 
@@ -3971,12 +3976,13 @@ std::wstring FormatCapacity(double usedGb, double totalGb, bool available) {
         totalGb <= 0.0) {
         return L"--/--G";
     }
-    double roundedTotalGb = std::round(totalGb);
+    // A 16 GiB card that reports 15.67 GiB shows 15.7G, so used/total does not
+    // overstate free memory. The usual small firmware reservation still reads
+    // as the installed size: 63.91 GiB is 64G and 23.94 GiB is 24G.
+    double roundingError = std::abs(totalGb - std::round(totalGb));
     int totalDecimals =
-        totalGb < 1.0 ||
-                (totalGb < 4.0 && std::abs(totalGb - roundedTotalGb) >= 0.05)
-            ? 1
-            : 0;
+        totalGb < 1.0 || roundingError >= (totalGb < 4.0 ? 0.05 : 0.15) ? 1
+                                                                        : 0;
     return FormatFixed(usedGb, 1) + L"/" +
            FormatFixed(totalGb, totalDecimals) + L"G";
 }
@@ -4353,10 +4359,14 @@ void UpdateSparkline(XamlPath graph,
     }
 }
 
+// Collection and visibility checks share one limit: a control that is found but
+// cannot be walked back to the root would silently stop being an obstacle.
+constexpr int kTaskbarTreeDepth = 64;
+
 template <typename F>
 FrameworkElement FindChildRecursive(FrameworkElement element,
                                     F callback,
-                                    int depth = 16) {
+                                    int depth = 32) {
     if (!element || depth <= 0) {
         return nullptr;
     }
@@ -4623,10 +4633,14 @@ WidgetLayout BuildWidgetLayout(const ModSettings& settings,
         mode == WidgetLayoutMode::Full || mode == WidgetLayoutMode::NoGraphs;
     bool single = mode == WidgetLayoutMode::CompactOneRow;
     auto widths = font.widths;
-    // Identical field widths across paired rows keep changing values aligned.
-    for (auto [a, b] :
-         {std::pair{0, 6}, {1, 7}, {2, 8}, {3, 9}, {4, 10}, {5, 11}}) {
-        widths[a] = widths[b] = std::max(widths[a], widths[b]);
+    // Identical field widths across stacked rows keep changing values aligned.
+    // One row stacks nothing, so each label keeps its own measured width there;
+    // otherwise RAM would reserve the width of the longer VRAM label.
+    if (!single) {
+        for (auto [a, b] :
+             {std::pair{0, 6}, {1, 7}, {2, 8}, {3, 9}, {4, 10}, {5, 11}}) {
+            widths[a] = widths[b] = std::max(widths[a], widths[b]);
+        }
     }
     if (legacy) {
         widths = {28, 34, 40, 43, 38, 0, 28, 34, 40, 43, 38, 0};
@@ -4640,6 +4654,9 @@ WidgetLayout BuildWidgetLayout(const ModSettings& settings,
     }
     double compute = widths[0] + widths[1] + widths[2];
     double memory = widths[3] + widths[4] + widths[5];
+    // Used by one row only; stacked groups share the compute/memory columns.
+    double gpu = widths[6] + widths[7] + widths[8];
+    double vram = widths[9] + widths[10] + widths[11];
     // The network group is added after the configured width, so enabling it
     // never squeezes the graphs or memory columns.
     double net = settings.showNetwork ? font.netLabel + font.netValue : 0;
@@ -4663,9 +4680,10 @@ WidgetLayout BuildWidgetLayout(const ModSettings& settings,
                 (layout.showTemperatures ? 0 : temperatureWidth);
             compute += std::max(0.0, preferredWidth - minimum);
         }
-        layout.width = 2 * kWidgetSidePadding +
-                       (single ? 2 * compute + 2 * memory + 3 * kColumnGap
-                               : compute + memory + kColumnGap);
+        layout.width =
+            2 * kWidgetSidePadding +
+            (single ? compute + gpu + memory + vram + 3 * kColumnGap
+                    : compute + memory + kColumnGap);
         if (net > 0) {
             layout.width += (single ? 2 : 1) * (net + kColumnGap);
         }
@@ -4692,7 +4710,8 @@ WidgetLayout BuildWidgetLayout(const ModSettings& settings,
             layout.height = 2 * layout.rowHeight + layout.rowGap;
         }
     }
-    layout.groups = {compute, compute, memory, memory};
+    layout.groups = {compute, single ? gpu : compute, memory,
+                     single ? vram : memory};
     const int starts[] = {0, 6, 3, 9};
     double nextX = kWidgetSidePadding;
     for (int group = 0; group < 4; ++group) {
@@ -4797,16 +4816,35 @@ WidgetElements PrimaryElements() {
             g_netRows};
 }
 
+// XAML draws a named variable-font instance such as the default "Segoe UI
+// Variable Text", but cannot resolve its line metrics and assumes a 0.9 em
+// baseline in a 1.2 em line. A single row then ends up about one pixel above
+// the native taskbar labels next to it. A second family supplies only the
+// missing metrics; glyphs and widths stay the same. Stacked rows have no such
+// neighbor and keep their spacing.
+void ApplyElementFontFamily(const WidgetElements& view,
+                            const ModSettings& settings,
+                            bool single) {
+    Media::FontFamily family(single ? settings.fontFamily + L", Segoe UI"
+                                    : settings.fontFamily);
+    for (auto text : view.texts) {
+        if (text) {
+            text.FontFamily(family);
+        }
+    }
+}
+
 void StyleWidgetElements(const WidgetElements& view,
                          const ModSettings& settings,
                          const std::array<SolidColorBrush, 3>& palette,
                          SolidColorBrush textBrush,
-                         bool highContrast) {
+                         bool highContrast,
+                         bool single = false) {
     auto opacity = ResolveThemeOpacities(highContrast, settings.textOpacity);
+    ApplyElementFontFamily(view, settings, single);
     for (size_t i = 0; i < view.texts.size(); ++i) {
         auto text = view.texts[i];
         bool label = i == 0 || i == 3 || i == 6 || i == 9 || i == 12 || i == 14;
-        text.FontFamily(Media::FontFamily(settings.fontFamily));
         text.FontSize(settings.fontSize);
         text.FontWeight(label ? Text::FontWeights::SemiBold()
                               : Text::FontWeights::Normal());
@@ -4968,6 +5006,8 @@ void ApplyWidgetGeometry(const ModSettings& settings,
     g_widgetLayout = layout;
     g_memoryBarWidth = layout.groups[2];
     ApplyElementGeometry(PrimaryElements(), layout);
+    ApplyElementFontFamily(PrimaryElements(), settings,
+                           layout.mode == WidgetLayoutMode::CompactOneRow);
     auto now = SampleTime::clock::now();
     UpdatePrimarySparklines(settings, now);
 }
@@ -5439,6 +5479,15 @@ WidgetPlacement ResolveWidgetPlacement(const ModSettings& settings,
 bool IsTaskbarObstacle(FrameworkElement element) {
     auto name = element.Name();
     auto type = winrt::get_class_name(element);
+    std::wstring_view typeView(type);
+
+    // The explicit names below cover known Windows 11 builds. Accept other
+    // Taskbar buttons too, so a control added or renamed by a Windows update
+    // still counts as occupied space.
+    bool buttonLikeClass =
+        typeView.starts_with(L"Taskbar.") &&
+        typeView.find(L"Button") != std::wstring_view::npos;
+
     return name == L"SystemTrayFrame" ||
            type == L"SystemTray.SystemTrayFrame" ||
            type == L"Taskbar.StartButton" ||
@@ -5450,6 +5499,7 @@ bool IsTaskbarObstacle(FrameworkElement element) {
            type == L"Taskbar.OverflowToggleButton" ||
            type == L"Taskbar.AugmentedEntryPointButton" ||
            type == L"SystemTray.CopilotIcon" ||
+           buttonLikeClass ||
            element.try_as<Controls::Primitives::ButtonBase>() != nullptr;
 }
 struct CachedTaskbarElement {
@@ -5477,7 +5527,7 @@ void CollectTaskbarObstacles(FrameworkElement element,
                              FrameworkElement repeater,
                              bool movable,
                              TaskbarGeometryCache& cache,
-                             int depth = 32) {
+                             int depth = kTaskbarTreeDepth) {
     if (depth <= 0) {
         cache.complete = false;
         return;
@@ -5517,7 +5567,7 @@ bool GeometryCacheMatches(const TaskbarGeometryCache& cache,
     return true;
 }
 bool VisibleInTaskbar(FrameworkElement element, FrameworkElement searchRoot) {
-    for (int depth = 0; element && depth < 32; ++depth) {
+    for (int depth = 0; element && depth <= kTaskbarTreeDepth; ++depth) {
         if (element.Visibility() != Visibility::Visible ||
             element.Opacity() <= 0) {
             return false;
@@ -6214,7 +6264,9 @@ void ApplyWidgetSettings() {
     StyleWidgetElements(PrimaryElements(), settings,
                         {g_graphBrush, g_warningBrush, g_criticalBrush},
                         g_textBrush,
-                        settings.adaptiveColors && g_cachedHighContrast);
+                        settings.adaptiveColors && g_cachedHighContrast,
+                        g_widgetLayout && g_widgetLayout->mode ==
+                                              WidgetLayoutMode::CompactOneRow);
 
     ++g_widgetVisualRevision;
     ApplyTaskbarPlacement(settings);
@@ -7558,15 +7610,26 @@ XamlRoot GetTaskbarXamlRoot(HWND taskbarWindow) {
     return taskbarElement ? taskbarElement.XamlRoot() : nullptr;
 }
 
-FrameworkElement FindTaskbarFrame(HWND taskbarWindow) {
-    XamlRoot xamlRoot = GetTaskbarXamlRoot(taskbarWindow);
-    if (!xamlRoot) {
+FrameworkElement FindTaskbarFrameIn(FrameworkElement content) {
+    if (!content) {
         return nullptr;
     }
-    auto content = xamlRoot.Content().try_as<FrameworkElement>();
-    return FindChildRecursive(content, [](FrameworkElement child) {
+    auto isTaskbarFrame = [](FrameworkElement child) {
         return winrt::get_class_name(child) == L"Taskbar.TaskbarFrame";
-    });
+    };
+    // Later updates of build 26300 (seen since 26300.10075) return the
+    // TaskbarFrame itself as the XamlRoot content. Earlier ones wrap it.
+    if (isTaskbarFrame(content)) {
+        return content;
+    }
+    return FindChildRecursive(content, isTaskbarFrame);
+}
+
+FrameworkElement FindTaskbarFrame(HWND taskbarWindow) {
+    XamlRoot xamlRoot = GetTaskbarXamlRoot(taskbarWindow);
+    return xamlRoot ? FindTaskbarFrameIn(
+                          xamlRoot.Content().try_as<FrameworkElement>())
+                    : nullptr;
 }
 
 // Each controller is stored on its native window and used only by that window's
@@ -7663,6 +7726,8 @@ void UpdateSecondaryWidget(SecondaryWidget& copy, bool refreshValues) {
     bool relayout = !copy.layout || !SameWidgetLayout(*copy.layout, layout);
     if (relayout) {
         ApplyElementGeometry(copy.view, layout);
+        ApplyElementFontFamily(copy.view, settings,
+                               layout.mode == WidgetLayoutMode::CompactOneRow);
         copy.layout = layout;
     }
     auto host = copy.view.host;
@@ -7728,7 +7793,8 @@ void UpdateSecondaryWidget(SecondaryWidget& copy, bool refreshValues) {
                     MakeColor(255, 255, 107, 107))};
         }
         StyleWidgetElements(copy.view, settings, copy.palette, copy.textBrush,
-                            highContrast);
+                            highContrast,
+                            layout.mode == WidgetLayoutMode::CompactOneRow);
         copy.styled = true;
     }
     if (refreshValues || relayout || restyle) {
@@ -8292,6 +8358,11 @@ uint32_t SchedulePlacementRetry(HWND targetWindow) {
 
 void RecordPlacementFailure(HWND targetWindow) {
     uint32_t retrySeconds = SchedulePlacementRetry(targetWindow);
+    // The backoff applies to the UI timer. The startup worker keeps its own
+    // interval, so announce whichever attempt comes first.
+    if (uint32_t workerSeconds = g_placementRetryWorkerSeconds) {
+        retrySeconds = std::min(retrySeconds, workerSeconds);
+    }
     Wh_Log(L"Taskbar placement failed; retrying in %u seconds", retrySeconds);
 }
 
@@ -10185,11 +10256,12 @@ void StartPlacementRetryWorker() {
                     !g_placementApplyPending) {
                     break;
                 }
+                bool slowBackoff =
+                    fastAttempts >= kMaximumFastStartupRetryAttempts;
+                g_placementRetryWorkerSeconds = slowBackoff ? 30 : 1;
                 if (ApplyOnTaskbarThread()) {
                     break;
                 }
-                bool slowBackoff =
-                    fastAttempts >= kMaximumFastStartupRetryAttempts;
                 if (slowBackoff && !slowBackoffLogged) {
                     Wh_Log(L"Taskbar placement is still unavailable; retrying "
                            L"every 30 seconds");
@@ -10208,6 +10280,7 @@ void StartPlacementRetryWorker() {
                     fastAttempts++;
                 }
             }
+            g_placementRetryWorkerSeconds = 0;
             g_placementRetryWorkerRunning = false;
         });
     } catch (...) {
