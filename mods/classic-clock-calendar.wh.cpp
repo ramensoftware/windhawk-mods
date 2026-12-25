@@ -1410,6 +1410,7 @@ int WINAPI onMeasure(void* self, Size available, Size* desired) {
 bool installClockHooks(HMODULE module) {
     // All three ABI methods receive IUnknown. Layout and model access also
     // cover clocks whose templates were applied before the mod was enabled.
+    // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::DateTimeIconContent,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::OnApplyTemplate(void))"},
          &originalApply, onTemplate, true},
