@@ -2,12 +2,216 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-25T11:03:55.000Z</updated>
+    <updated>2026-12-25T12:01:09.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Refractive Glass Cursor 1.0]]></title>
+        <id>https://windhawk.net/mods/refractive-glass-cursor#ab9e4425ffb913f353d0ca978ddd3f1df8160c7a</id>
+        <link href="https://windhawk.net/mods/refractive-glass-cursor"/>
+        <updated>2026-12-25T12:01:09.000Z</updated>
+        <content type="html"><![CDATA[<h1>Refractive Glass Cursor</h1>
+<p><img src="https://raw.githubusercontent.com/janu832/windhawk-mods/refractive-glass-cursor-images/refractive-glass-cursor.gif" alt="The glass cursor over text, code and a wallpaper"></p>
+<p><em>Rendered with the mod's own shader and physics, since the glass can't be
+recorded from the screen.</em></p>
+<p>Turns the Windows cursor into a piece of liquid glass. It isn't a replaced
+cursor image: the mod captures the desktop on the GPU, and a shader refracts
+whatever is really behind the cursor.</p>
+<ul>
+<li><strong>Any size</strong> from 16 to 400 px, applied as soon as the settings are saved.</li>
+<li><strong>Four styles</strong>: an arrow, a classic arrow with a tail, a drop, and a lens
+around the normal cursor.</li>
+<li>Refraction, color dispersion, frosting, tint, highlights and shadow.</li>
+<li>The arrow, hand, text, resize and other cursors flow into each other.</li>
+<li>The glass stretches when it moves and gives way when you click.</li>
+<li><strong>Motion blur</strong>: a fast cursor leaves a streak of glass, which refracts the
+screen too. It can be turned off or adjusted.</li>
+</ul>
+<h2>Requirements</h2>
+<p>Windows 10 version 2004 or newer, and a graphics card with DirectX 11.</p>
+<h2>When the normal cursor is shown</h2>
+<p>The mod gives the normal cursor back on purpose in these cases, so that the
+pointer never disappears:</p>
+<ul>
+<li>over the Start menu, the notification center and other system windows which
+are above all normal windows,</li>
+<li>when an app uses a cursor of its own, such as a brush in a paint program,</li>
+<li>in full-screen games and apps (this can be turned off),</li>
+<li>on the lock screen and in UAC prompts.</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li>The glass is drawn by the desktop compositor rather than by the hardware
+cursor layer, so it's about 1-2 frames behind a fast mouse. The <strong>Lens</strong> style
+keeps the normal cursor on top, for aiming without a delay.</li>
+<li>The glass isn't visible in screenshots, recordings and shared screens. It has
+to be excluded from screen capture, or it would refract itself. The normal
+cursor is hidden meanwhile, so they may show no cursor at all. Turn the mod off
+or use the <strong>Lens</strong> style if others need to see where you point.</li>
+<li>The mod captures the screen with Desktop Duplication, which Windows allows for
+only a few apps at a time (four by default). If a recording or remote desktop
+tool can't start its capture, turn the mod off while you use it.</li>
+<li>Don't use it together with other mods which hide or draw the cursor.</li>
+<li>If the mod's process is killed and the cursor doesn't come back, disable and
+enable the mod.</li>
+</ul>
+<h2>Similar mods</h2>
+<ul>
+<li><strong>Liquid Glass Style Cursor</strong> draws its glass into the Windows cursor itself.
+Its cursor has no delay and is meant to be visible in recordings, but its size
+is limited by what Windows allows for a cursor. It's a round lens that turns
+into bars and rings. This mod draws an overlay instead, which is a little
+behind the mouse and can't be recorded, but can have any size and draw outside
+of the cursor. That's what the motion blur needs. It also keeps the usual
+outlines, such as the arrow and the hand.</li>
+<li><strong>Animated Dynamic Cursor</strong> swings and stretches the image of your own cursor.
+It doesn't look at what's behind the cursor, so there's no glass.</li>
+<li><strong>Pointer Afterimage Motion Blur</strong> adds a blur to your own cursor. Here, the
+blur is a streak of glass which refracts the screen.</li>
+</ul>
+<h2>Credits</h2>
+<p>The motion blur (how the trail fades, the speed thresholds and the settings) is
+based on <a href="https://github.com/sidlikesgrapess/CursorMotionBlur">Pointer Afterimage Motion
+Blur</a> by sidlikesgrapess
+(Unlicense).</p>
+]]></content>
+        <author>
+            <name>janu832</name>
+            <uri>https://github.com/janu832</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Wallpaper Sync 1.0.0]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-sync#d898b41b935fa50f94437997be4a93f06ee40ffe</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-sync"/>
+        <updated>2026-12-25T12:00:58.000Z</updated>
+        <content type="html"><![CDATA[<h1>Virtual Desktop Wallpaper Sync</h1>
+<p>Synchronize picture wallpaper changes, including theme wallpapers, across all virtual
+desktops. Enabling the mod replaces other desktops' stored wallpapers with the
+active desktop's picture.</p>
+<p>By default, Windows assigns wallpaper only to currently focused virtual desktop,
+even with theme change. This mod fixes that by enforcing wallpaper change across
+every existing virtual desktop. Newly created desktops inherit the shared wallpaper.</p>
+<p>Requires Windows 11 24H2 (build 26100) or newer, x64. Undocumented virtual desktop
+interfaces may break after Windows updates. Picture paths only; solid colors,
+slideshow/Spotlight engines and per-monitor wallpaper layouts aren't synchronized.</p>
+<ul>
+<li><strong>Always use Desktop 1's wallpaper:</strong> off by default. When on, the first desktop
+in the current order supplies the wallpaper, overriding changes elsewhere.</li>
+<li><strong>Restore original wallpapers on disable:</strong> on by default. Original per-desktop
+paths are saved before syncing. Changes you make on a desktop update its saved
+path, so unloading undoes the mod's copies without undoing your own choices.
+Turn it off to keep the synced wallpapers after disabling. If Explorer is
+unavailable or restoration fails, synced paths may remain; backups are retained
+for another attempt after re-enabling and disabling. Backups cannot recover
+wallpapers overwritten by older mod versions before backups existed.</li>
+</ul>
+<p>Derived from <strong>Virtual Desktop Wallpaper Switch</strong> by
+<a href="https://github.com/Dev-StudioCode/FluxDesk">Dev-StudioCode</a>. Switch configures
+separate pictures per desktop; this mod follows your wallpaper changes to keep
+one shared picture without configuring folders or per-desktop overrides.
+Disable <strong>Virtual Desktop Wallpaper Switch</strong> and other wallpaper-assignment mods
+to avoid conflicts.</p>
+]]></content>
+        <author>
+            <name>Asteski</name>
+            <uri>https://github.com/Asteski</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Minimal Pattern Wallpapers 1.0]]></title>
+        <id>https://windhawk.net/mods/minimal-pattern-wallpapers#f0440b6d2ae81d3befc746ea757f1a56f097c9ff</id>
+        <link href="https://windhawk.net/mods/minimal-pattern-wallpapers"/>
+        <updated>2026-12-25T12:00:52.000Z</updated>
+        <content type="html"><![CDATA[<h1>Minimal Pattern Wallpapers</h1>
+<p><strong>After the mod is enabled, it sits in the system tray (notification area).</strong>
+<strong>It does not open a window by itself.</strong> Click its tray icon to open the editor.</p>
+<p>Creates brand-new wallpapers from simple lines, patterns and gradients, and
+applies them as your desktop background. It does not use ready-made images:
+every wallpaper is drawn by the mod from the settings you choose, by default in
+the style of dark &quot;carbon&quot; stripes with a soft light spot.</p>
+<p>All customization is done in a separate dark editor window with a live preview,
+which is easier than the Windhawk settings page.</p>
+<h2>Screenshots</h2>
+<p><img src="https://i.imgur.com/dgs0DRV.png" alt="Minimal Pattern Wallpapers - editor"></p>
+<p><img src="https://i.imgur.com/eNAopAE.png" alt="Minimal Pattern Wallpapers - presets and patterns"></p>
+<p><img src="https://i.imgur.com/zhyztYP.jpeg" alt="Minimal Pattern Wallpapers - result"></p>
+<h2>How to open the editor</h2>
+<ul>
+<li>When Windows or Windhawk starts, the mod only adds its icon to the system tray
+and shows a small notification that it is running (this can be turned off in
+the mod settings). If the icon is hidden, look in the &quot;hidden icons&quot; arrow of
+the taskbar.</li>
+<li>Click the tray icon to open the editor.</li>
+<li>Right-click the tray icon for more options, including &quot;Randomize and apply&quot;
+for a quick new wallpaper.</li>
+<li>If you prefer the editor to open on start, turn on &quot;Open the editor window
+when the mod starts&quot; in the mod settings.</li>
+</ul>
+<h2>What you can change</h2>
+<ul>
+<li><strong>Preset</strong>: Ready-made starting points (Carbon Dark, Midnight Blue, Crimson,
+Emerald, Violet, Graphite Light, Carbon Weave, Slate Lines, Crosshatch,
+Honeycomb, Ember Dots, Teal Ripples, Dusk Waves, Soft Checker, Facets,
+Brick Wall, Plus Grid, Gold Chevron, Spiral, Sunburst, Bubbles, Cubes,
+Brushed Steel).</li>
+<li><strong>Pattern</strong>: Diagonal lines, crosshatch, horizontal lines, vertical lines,
+triangles, honeycomb, carbon fiber weave, dot grid, checkerboard, waves,
+concentric rings, brick wall, plus signs, chevron, spiral, sunburst, bubbles,
+cubes, brushed metal, or no lines (gradient only). Rings, spiral and sunburst
+are centered on the light spot.</li>
+<li><strong>Angle, spacing, thickness, line opacity and line color</strong>: The look of the
+pattern.</li>
+<li><strong>Center color and edge color</strong>: The background gradient.</li>
+<li><strong>Light X / Y / size</strong>: Position and size of the light spot.</li>
+<li><strong>Vignette</strong>: Darkens the corners of the picture.</li>
+<li><strong>Grain</strong>: Adds fine noise.</li>
+<li><strong>Resolution</strong>: Your screen size (automatic) or a fixed size.</li>
+<li><strong>Randomize</strong>: Makes a new random wallpaper.</li>
+<li><strong>Apply as wallpaper</strong>: Draws the full-size picture and sets it as your wallpaper.</li>
+<li><strong>Save as BMP...</strong>: Saves the full-size picture to a file.</li>
+<li><strong>Restore original</strong>: Brings back the wallpaper you had before the first time
+you applied one.</li>
+</ul>
+<h2>Preview</h2>
+<p>Scroll the mouse wheel over the preview to zoom in and out (the zoom follows the
+mouse pointer), drag with the left mouse button to move around, and
+double-click to jump between &quot;fit&quot; and real pixels (1:1). Fine lines are hard to
+see in a small preview, so zoom in to see the real detail.</p>
+<h2>Appearance</h2>
+<p>The editor always uses a dark theme. On Windows 11 (22H2 or newer) it has a
+Mica background, cards, and your Windows accent color. On other systems it falls
+back to a solid dark background. The backdrop material (Mica, Mica Alt, Acrylic
+or none) can be chosen in the mod settings.</p>
+<h2>Notes</h2>
+<ul>
+<li>Your settings in the editor are remembered between sessions.</li>
+<li>Applying a wallpaper is a lasting change to your Windows settings. The wallpaper
+stays in place when you disable the mod. Use &quot;Restore original&quot; first if you
+want your old wallpaper back.</li>
+<li>The picture is set on all monitors. It replaces a Slideshow, a Windows
+Spotlight background, or different wallpapers on different monitors, and the
+fit style is switched to &quot;Fill&quot;. &quot;Restore original&quot; brings back the single
+wallpaper and fit style you had, not a Slideshow or Spotlight.</li>
+<li>Generated pictures are kept in the mod's own storage folder, in a separate
+subfolder for each Windows user. Only the latest one is kept. The folder is
+deleted together with the mod when you remove it, so use &quot;Restore original&quot;
+before removing the mod.</li>
+<li>Your editor settings and your saved original wallpaper are remembered
+separately for each Windows user.</li>
+<li>The editor is available in English, Turkish, Russian, Italian and German. By
+default the language follows your Windows display language (&quot;Automatic&quot;);
+you can also choose it in the mod settings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DahaSakinOlamazdim</name>
+            <uri>https://github.com/DahaSakinOlamazdim</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Browser-Like Terminal Tabs 1.0]]></title>
         <id>https://windhawk.net/mods/terminal-browser-tabs#f0ff89ab40da5289fe0166d6d01b22d54ec18d8c</id>
@@ -1102,288 +1306,6 @@ taskbar order moves, even if a different window was used more recently.</p>
         <author>
             <name>limpompo</name>
             <uri>https://github.com/limpompo</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Double-Tap Caps Lock 1.0.0]]></title>
-        <id>https://windhawk.net/mods/double-tap-caps-lock#10366d1d2d9742804b5424d96451671b1ba42248</id>
-        <link href="https://windhawk.net/mods/double-tap-caps-lock"/>
-        <updated>2026-12-22T22:02:32.000Z</updated>
-        <content type="html"><![CDATA[<h1>Double-Tap Caps Lock</h1>
-<p><strong>Caps Lock, only when you mean it.</strong></p>
-<p>It's easy to hit Caps Lock while reaching for Shift or Tab, and you often don't
-notice until a whole sentence comes out in capitals. With this mod, a single
-press does nothing. Double-tap Caps Lock to turn it on, and double-tap again to
-turn it off.</p>
-<p><img src="https://raw.githubusercontent.com/knightrider-GH/double-tap-caps-lock/main/double-tap-caps-lock-demo.gif" alt="Double-Tap Caps Lock: a single press is ignored, a double tap toggles Caps Lock"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Single press ignored</strong>: an accidental tap no longer turns Caps Lock on.</li>
-<li><strong>Double tap to toggle</strong>: two quick presses turn Caps Lock on, two more turn
-it off.</li>
-<li><strong>Holding does nothing</strong>: holding the key, and the keyboard's auto-repeat
-while it's held, can't trigger a double tap.</li>
-<li><strong>Other keys cancel</strong>: pressing any other key between the two taps cancels
-the pending double tap, so normal typing never toggles Caps Lock.</li>
-<li><strong>Adjustable timing</strong>: the double-tap window is 400 ms by default and can be
-set from 150 to 1000 ms.</li>
-<li><strong>Nothing else changes</strong>: Shift and every other key work exactly as before.</li>
-<li><strong>State preserved</strong>: turning the mod on or off keeps the current Caps Lock
-state.</li>
-</ul>
-<h2>Keyboard behavior</h2>
-<table>
-<thead>
-<tr>
-<th>Action</th>
-<th>Without the mod</th>
-<th>With Double-Tap Caps Lock</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Press Caps Lock once</td>
-<td>Caps Lock toggles</td>
-<td>Nothing happens</td>
-</tr>
-<tr>
-<td>Double-tap Caps Lock within the interval</td>
-<td>Toggles twice, ends where it started</td>
-<td>Caps Lock toggles</td>
-</tr>
-<tr>
-<td>Hold Caps Lock</td>
-<td>Caps Lock toggles</td>
-<td>Nothing happens</td>
-</tr>
-<tr>
-<td>Caps Lock, another key, Caps Lock</td>
-<td>Toggles twice</td>
-<td>Nothing happens</td>
-</tr>
-<tr>
-<td>Two presses further apart than the interval</td>
-<td>Toggles twice</td>
-<td>Nothing happens</td>
-</tr>
-<tr>
-<td>Shift + letter</td>
-<td>Capital letter</td>
-<td>Capital letter</td>
-</tr>
-<tr>
-<td>Any other key</td>
-<td>Normal</td>
-<td>Normal</td>
-</tr>
-</tbody>
-</table>
-<h2>Settings</h2>
-<p>Open Windhawk, select <strong>Double-Tap Caps Lock</strong>, then <strong>Settings</strong>.</p>
-<ul>
-<li><strong>Double-tap interval (ms)</strong>: the longest time allowed from the first press
-to the second. Default: 400. Range: 150 to 1000; values below 150 count as
-150, values above 1000 count as 1000, and 0 or less uses the default.
-<ul>
-<li>Double taps not registering? Raise the value.</li>
-<li>Still getting accidental toggles? Lower it.</li>
-</ul>
-</li>
-</ul>
-<p>Changes apply when you click <strong>Save settings</strong>.</p>
-<h2>Compatibility and limitations</h2>
-<ul>
-<li>The mod runs in Windhawk's own process and uses a low-level keyboard hook.
-Windows doesn't pass key presses to such a hook while an app running as
-administrator is in focus, so Caps Lock behaves normally there. (This
-doesn't apply to portable Windhawk started as administrator.)</li>
-<li>On secure screens such as the sign-in screen, the lock screen and UAC
-prompts, Caps Lock behaves normally.</li>
-<li>Caps Lock presses sent by software, such as the on-screen keyboard or a
-script, also need a double tap.</li>
-<li>Other tools that remap Caps Lock (for example AutoHotkey scripts or
-PowerToys Keyboard Manager) may conflict. Use one remapper for Caps Lock at
-a time.</li>
-</ul>
-<h2>Privacy and performance</h2>
-<ul>
-<li>No keystrokes are recorded, stored or sent anywhere. The mod only checks
-whether a key press is Caps Lock, the time between two Caps Lock presses,
-and whether another key was pressed in between.</li>
-<li>No simulated keystrokes, no continuous keyboard polling and no additional
-software.</li>
-<li>Open source under the MIT license.</li>
-</ul>
-<h2>Feedback</h2>
-<p>Found a bug or have an idea? Open an issue or discussion at
-<a href="https://github.com/knightrider-GH">github.com/knightrider-GH</a>.</p>
-]]></content>
-        <author>
-            <name>Ved Patel</name>
-            <uri>https://github.com/knightrider-GH</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Start Menu Widgets 1.0.0]]></title>
-        <id>https://windhawk.net/mods/start-menu-widgets#07e5798d1a739feaca0cc13a97cfdf1b5bc03cd1</id>
-        <link href="https://windhawk.net/mods/start-menu-widgets"/>
-        <updated>2026-12-22T22:02:28.000Z</updated>
-        <content type="html"><![CDATA[<h1>Start Menu Widgets</h1>
-<p>Build your own Start menu layout with <strong>20 custom widgets</strong> and <strong>native Windows widgets</strong>. Keep your tasks, music controls, and PC stats together.</p>
-<p><strong>Compatibility</strong> — Successfully tested only on Windows 11 26H2 (x64).</p>
-<h2>Previews</h2>
-<p><strong>Dark mode</strong></p>
-<p><img src="https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/refs/heads/main/screenshots/Screenshot%202026-12-17%20231854.png" alt="Start menu widget grid in dark mode"></p>
-<p><strong>Light mode</strong></p>
-<p><img src="https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/refs/heads/main/screenshots/Screenshot%202026-12-17%20231914.png" alt="Start menu widget grid in light mode"></p>
-<h2>Set up your layout</h2>
-<ol>
-<li>Open Start and select <strong>Edit widgets</strong> next to the <strong>Widgets</strong> heading.</li>
-<li>Choose a grid size, add widgets, and arrange the tiles.</li>
-<li>Select <strong>Done</strong> to keep your layout.</li>
-</ol>
-<h2>Custom widgets</h2>
-<h3>Everyday essentials</h3>
-<ul>
-<li><strong>Profile</strong> shows your Windows account picture and name. Select it to open account settings.</li>
-<li><strong>Weather</strong> shows the temperature, conditions, sunrise and sunset. Enable online weather in the mod settings to get started.</li>
-<li><strong>Clock</strong> shows the current time.</li>
-<li><strong>Quick launch</strong> opens apps you've used recently.</li>
-<li><strong>Quick Toggle</strong> gives you controls for Wi-Fi, Bluetooth, dark mode, and more.</li>
-</ul>
-<h3>Tasks and focus</h3>
-<ul>
-<li><strong>Notes</strong> lets you jot down ideas and edit them right in Start.</li>
-<li><strong>To-Do</strong> keeps your tasks on this PC. Select <strong>+</strong>, type a task, then press <strong>Enter</strong> or select the check mark.</li>
-<li><strong>Clipboard history</strong> lets you reuse items you've copied recently.</li>
-<li><strong>Timer</strong> counts down from a time you set.</li>
-<li><strong>Stopwatch</strong> tracks elapsed time. Pause, resume, or reset it as needed.</li>
-<li><strong>Pomodoro Timer</strong> pairs 25 minutes of focus with a 5-minute break. Every fourth break lasts 15 minutes. Pause to access <strong>Reset</strong>.</li>
-</ul>
-<h3>Music and audio</h3>
-<ul>
-<li><strong>Music</strong> shows what's playing. Pause, resume, or skip tracks.</li>
-<li><strong>Lyrics</strong> displays each line in time with the music.</li>
-<li><strong>Audio Mixer</strong> controls the overall volume and each app's volume. Pin favorite apps to the top or switch audio outputs.</li>
-</ul>
-<blockquote>
-<p><strong>Lyrics setup</strong> requires Spotify desktop with Spicetify and the ivLyrics overlay enabled.</p>
-<p><strong>Switching audio outputs</strong> changes the Windows default for both playback and calls.</p>
-</blockquote>
-<h3>Photos and wallpaper</h3>
-<ul>
-<li><strong>Photos</strong> displays pictures from your PC. Hover over the widget and select the pencil to choose a folder.</li>
-<li><strong>Wallpaper</strong> lets you browse Wallhaven or a local folder and set an image as your desktop background.</li>
-</ul>
-<h3>PC performance</h3>
-<p>Windhawk runs a separate helper process for PC stats and the Photos and Wallpaper folder pickers. It starts and stops with the mod.</p>
-<ul>
-<li><strong>CPU</strong> shows how busy your processor is.</li>
-<li><strong>GPU</strong> shows how busy your graphics processor is.</li>
-<li><strong>RAM</strong> shows how much memory your PC is using.</li>
-<li><strong>Network</strong> shows current download and upload speeds.</li>
-</ul>
-<h2>Native Windows widgets (optional)</h2>
-<p>Custom widgets need no extra setup. For native widgets such as <strong>Phone Link</strong>, disable the mod and install the two x64 libraries below.</p>
-<h3>Install with PowerShell</h3>
-<p><a href="https://github.com/mayanksh3khar/start-menu-windhawk-mod/blob/c4e942741ac5aec09893545b745fdd4c961e2338/scripts/install-adaptive-cards.ps1">Review the installer</a>, then run this command in 64-bit PowerShell and approve the administrator prompt.</p>
-<pre><code class="language-powershell">iex (irm 'https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/c4e942741ac5aec09893545b745fdd4c961e2338/scripts/install-adaptive-cards.ps1')
-</code></pre>
-<p>The installer checks each DLL's SHA-256 hash and Microsoft signature. Wait for <strong>Adaptive Cards installed</strong>. If the destination already exists, follow the removal steps before reinstalling.</p>
-<h3>Install manually</h3>
-<ol>
-<li>Download <a href="https://www.nuget.org/packages/AdaptiveCards.ObjectModel.Uwp/1.2.3">AdaptiveCards.ObjectModel.Uwp 1.2.3</a> and <a href="https://www.nuget.org/packages/AdaptiveCards.Rendering.Uwp/3.2.9">AdaptiveCards.Rendering.Uwp 3.2.9</a> from NuGet. Rename each <code>.nupkg</code> to <code>.zip</code> and extract it.</li>
-<li>From each package's <code>runtimes\win10-x64\native</code> folder, copy just the matching DLL to a new folder named <code>StartMenuWidgets.AdaptiveCards</code> under <code>%ProgramFiles%</code>. Use a copy, not a move, so the files inherit the protected folder permissions.</li>
-<li>In an administrator PowerShell window, set the owner of the new folder and both files to Administrators.</li>
-</ol>
-<pre><code class="language-powershell">$dir = Join-Path $env:ProgramFiles 'StartMenuWidgets.AdaptiveCards'
-icacls $dir /setowner '*S-1-5-32-544'
-icacls &quot;$dir\AdaptiveCards.ObjectModel.Uwp.dll&quot; /setowner '*S-1-5-32-544'
-icacls &quot;$dir\AdaptiveCards.Rendering.Uwp.dll&quot; /setowner '*S-1-5-32-544'
-</code></pre>
-<p>The mod checks ownership, permissions and exact file hashes before loading. If these checks fail, use the installer above.</p>
-<h3>Add and remove widgets</h3>
-<p>Re-enable the mod and choose <strong>Edit widgets</strong> &gt; <strong>Native Widgets</strong>. Choose a widget and select <strong>Done</strong> to register it with Windows. <strong>Discard</strong> cancels the edit.</p>
-<p>Remove a native widget and select <strong>Done</strong> to request deletion of its Windows widget instance. Copies share an instance until you remove the last copy. Each time the mod unloads normally, it asks Windows to delete its native widget instances and releases the Adaptive Cards libraries when safe. This can happen during updates, reloads, disabling, uninstalling or exiting Windhawk. The next time the mod loads, it recreates widgets from the saved layout. Provider-specific settings may reset. Windows may retain instances if the service is unavailable or deletion fails.</p>
-<h3>Remove or reinstall the libraries</h3>
-<p>Disable or uninstall the mod first. Open <strong>PowerShell as administrator</strong> and run these commands together. They briefly close Start and delete the entire <code>StartMenuWidgets.AdaptiveCards</code> folder.</p>
-<pre><code class="language-powershell">Set-Location -LiteralPath $env:ProgramFiles -ErrorAction Stop
-Stop-Process -Name StartMenuExperienceHost -Force
-Remove-Item -LiteralPath &quot;$env:ProgramFiles\StartMenuWidgets.AdaptiveCards&quot; -Recurse -Force
-Start-Process &quot;$env:windir\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe&quot;
-</code></pre>
-<p>To reinstall, repeat either installation method.</p>
-<h2>Privacy and network usage</h2>
-<ul>
-<li><strong>Weather is off by default.</strong> Turn on <strong>Enable online weather</strong> and enter a city, or allow IP location. If you enter a city, only Open-Meteo receives the city name for lookup. With an empty city and IP location enabled, ipwho.is estimates your location from your IP address. Open-Meteo receives the resulting coordinates for forecasts and air quality. Weather icons load from a pinned Microsoft Fluent Emoji commit via jsDelivr (<code>cdn.jsdelivr.net</code>). The 400px-wide backgrounds load from a pinned commit in the author’s GitHub repository (<code>raw.githubusercontent.com</code>). The mod downloads images only as needed by visible Weather tiles and reuses cached copies.</li>
-<li><strong>Weather refreshes</strong> when its tile is visible and cached data is stale. The default interval is 15 minutes. Location is reused for up to six hours. Failed requests can retry after a minute. Requests already in progress may finish after Start closes.</li>
-<li><strong>Wallpaper</strong> starts in local mode. Use the source button to opt into Wallhaven. Online mode requests image lists and previews while browsing, advances about once a minute while visible, and downloads a full image when you select <strong>Apply</strong>. Your source choice is saved.</li>
-<li><strong>Music and Lyrics</strong> can display Spotify artwork. The ivLyrics listener receives lyrics and playback updates on this PC while a lyrics view is visible. If you set a forwarding port, the listener and local desktop relay also run when Start is closed. The default listener is 127.0.0.1 on port 15000. Set the forwarding port to 0 to stop background forwarding.</li>
-<li><strong>CPU temperature</strong> requests sensor data from your configured LibreHardwareMonitor URL at most once every two seconds while the CPU tile is visible. Leave the URL blank to disable it.</li>
-<li><strong>Native widgets</strong> use the Windows Widgets service. Providers can supply remote images and links. Native card <code>Action.OpenUrl</code> buttons open only HTTP and HTTPS links. The mod blocks other protocols and logs only the scheme name for troubleshooting. The installer downloads libraries from NuGet. The PowerShell command and the previews above use GitHub. Online services can see your IP address when you connect.</li>
-<li><strong>Quick launch</strong> tracks newly opened app windows while the widget is in your saved layout, even when Start is closed. It keeps up to 16 recent apps locally. Remove the widget and select <strong>Done</strong> to stop tracking. Your existing history is kept.</li>
-</ul>
-<h2>Local storage</h2>
-<p>Windhawk's mod storage is shared across Windows accounts. The mod separates layouts, folder choices and preferences by Windows account ID (SID). These settings remain in shared Windhawk storage and may be accessible to other accounts.</p>
-<p>The mod uses Windows file permissions to protect <strong>notes.json</strong>, <strong>tasks.json</strong>, Quick Launch history, cached app icons and downloaded wallpapers under <code>Users/&lt;SID&gt;/</code>. Use a drive that supports Windows permissions, such as NTFS. If the mod cannot verify the folder's owner or permissions, it skips the affected storage operations. Quick Launch only launches packaged apps or existing local desktop executables.</p>
-<p>All accounts share the weather image cache in <strong>Weather/Icons</strong> and <strong>Weather/Backgrounds</strong> under the mod storage folder. All 18 images together use about 522 KiB. To refresh an image, disable the mod and delete its cached copy. The mod downloads it again when needed. Forecasts and air quality still require an internet connection.</p>
-<p>Downloaded desktop backgrounds go in <strong>Users/&lt;SID&gt;/Wallpaper</strong>. Before uninstalling, save any notes, tasks or backgrounds you want to keep and switch Windows to a background outside the mod folder.</p>
-<h2>Changes to Windows settings</h2>
-<p>Quick Toggle can change Wi-Fi, Bluetooth, airplane mode, dark mode, the power plan, mute and audio output. <strong>Night light</strong> directly updates the current user’s Windows CloudStore registry data on recognized formats. Audio Mixer can change app volumes. Selecting an output in either widget changes the Windows default for multimedia, system sounds and communications. <strong>Apply</strong> changes your desktop wallpaper. These choices remain in effect after you disable or uninstall the mod.</p>
-<p><strong>Recycle Bin</strong> requires a second click within four seconds to empty it. This permanently removes the items in the bin.</p>
-]]></content>
-        <author>
-            <name>mayanksh3khar</name>
-            <uri>https://github.com/mayanksh3khar</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Notepad3 UI 1.0.0]]></title>
-        <id>https://windhawk.net/mods/notepad3-ui#f2bc874105361eb6b859b13ee9204d37e110c884</id>
-        <link href="https://windhawk.net/mods/notepad3-ui"/>
-        <updated>2026-12-22T14:04:04.000Z</updated>
-        <content type="html"><![CDATA[<h1>Notepad3 UI</h1>
-<p>Gives Notepad3 a Windows 11 look.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/notepad3-ui/screenshots/main.png" alt="Notepad3 UI"></p>
-<ul>
-<li><strong>Window material</strong>: Mica, Mica Alt or Acrylic behind the whole window,
-title bar included. It can be made darker or lighter, and can stay on while
-the window is inactive.</li>
-<li><strong>Code background</strong>: let the material show through the code, or put a tint
-on top of it: the color of your Notepad3 scheme, black, white, blue, purple,
-green, amber, your own color or a gradient, with adjustable opacity. Only the
-background becomes transparent; the text stays fully opaque.</li>
-<li><strong>Edit border</strong>: no frame around the code area, so it blends into the
-window.</li>
-<li><strong>Toolbar, status bar and menu bar</strong>: transparent, on the window material.</li>
-<li><strong>Font size</strong>: one size for all the text in the code, instead of the sizes
-of the scheme. Zooming still works.</li>
-<li><strong>Scrollbars</strong>: thin scrollbars drawn over the code, or none at all.</li>
-<li><strong>More</strong>: subtle current line, extra line spacing, hidden change history
-bar, hidden title bar text and icon, window border color.</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li>Requires Windows 11 22H2 or newer for the window material. &quot;Transparency
-effects&quot; must be on in Windows Settings &gt; Personalization &gt; Colors.</li>
-<li>The colors of the code come from your Notepad3 scheme. With a dark scheme,
-use Notepad3's dark mode (View &gt; Dark Mode), or set the material's theme to
-dark, so that light text isn't shown on a light window.</li>
-<li>Windows draws the title bar, so &quot;Darker / lighter&quot; starts below it. At 0 the
-title bar and the rest of the window are seamless. For the same reason, the
-title keeps its place when the icon is hidden.</li>
-<li>The code area needs Notepad3's DirectWrite rendering. While the mod is on, it
-switches to &quot;DirectWrite&quot; if another mode is selected in View &gt; Rendering.</li>
-<li>Dialogs (Find, Replace, Customize Schemes and so on) aren't changed.</li>
-</ul>
-<h2>See also</h2>
-<p>This mod follows <a href="https://windhawk.net/mods/npp-ui">Notepad++ UI</a>, which gives
-the same Windows 11 look to Notepad++, with redesigned tabs and a modern
-Document List.</p>
-]]></content>
-        <author>
-            <name>DanRotaru</name>
-            <uri>https://github.com/DanRotaru</uri>
         </author>
     </entry>
 </feed>

@@ -1,3 +1,105 @@
+## 4.0.0 ([Dec 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1a29871da7c8fdc94dda20307ae4da71d720040c/mods/mac-island-dock.wh.cpp))
+
+* **The last version with new features**: this is the last version with improvements, and everything that was planned is in it. New ideas and requests aren't accepted anymore, and issues with them are rejected. From here on, only bugs are considered.
+
+**Faísca**
+* **Faísca as a flame**: her second shape, a little flame (yellow in the middle, soft red tips) with the same eyes, moods, dance and reactions, chosen per profile with a live preview (the orb by default).
+* **Her day in her panel** (off by default): Faísca's time dancing, games played, cuddles and taps and her most common mood, today and over 7 days, kept only on this PC (#7559).
+* **Faísca reacts to her games' results**: a little victory with sparks for a record, happy for a good round, sad for a bad one, and she cheers you on after three bad rounds in a row, with the new switch "More animations and reactions" (off by default, #7559).
+* **Faísca's quick menu** (off by default): a right click on her on the pill opens Cuddle, Wave, Dance, Rest and Play; a left click still opens her panel (#7559).
+* **Faísca reacts to the moment** (off by default): she greets you back after a while away, notices long full-screen sessions and the mouse coming close, and cheers when music starts, goes on and ends (#7559).
+* **Faísca's personality, in words**: Calm is brief and quiet, Lively expressive and a little silly, Normal a mix; calm talks less, lively more, with the new switch "More animations and reactions" (off by default, #7559).
+* **Faísca's thoughts on the island**: little bubbles beside her with what she thinks and says, rarely, sometimes or often (never by default), never asleep, in Do not disturb or over a full-screen app (#7559).
+* **Faísca hides during calls**: while the camera, or the camera or the microphone, is on, she can leave the pill and stay quiet until the call ends ("Hide during calls" in her section, per profile, Never by default; needs "Microphone, camera and location in use" on).
+* **More of Faísca's little animations**: a head tilt, happy hops (by herself and after a cuddle) and a sleepy stretch with a yawn when she wakes up, with the new switch "More animations and reactions" (off by default, #7559).
+* **Faísca says more**: new idle thoughts and music lines, late-night and long-use thoughts, and lines for coming back, music, her games and the mouse coming close (#7559).
+* **Bubble look for Faísca**: her thought bubbles now have a time (Short, Usual or Long), a text size (80% to 150%) and an opacity (40% to 100%), under her thoughts and dimmed while they are on Never (#7559).
+* **A playful Faísca**: three quick clicks on her on the pill make her giggle and hop, with "More animations and reactions" on (#7559).
+* **Smoother mini-games**: the falling games follow the real time of each frame and Cloud Jump no longer lets her through a cloud she crossed (#7559).
+
+**Notifications**
+* **Notification stacks** (#7302): an app's notifications can stack into one card in the list, saying how many ("Discord · 10 notifications"); a click opens the stack, its chevron folds it back (off by default).
+* **Missed alerts in the bell**: alarms, timers and reminders that went off while the island was hidden, a panel was open or Do not disturb was on stay at the top of the bell's list, even after a restart, until you clear them.
+* **Rules per app**: each app that sent a notification gets a card to pick its mode (usual, only in the list, silent or hidden), bring its banner through Do not disturb with a soft pulse and first in the list (Priority), or show only its name (Hide the text).
+* **Notification click**: an app's icon can open the bell's list at its notifications instead of the app.
+
+**What's playing**
+* **Lyrics in their own window**: the line sung can leave the pill for a small window you drag anywhere by its grip; clicks go through it.
+* **Visualizer app rules**: a block mode (every app but the checked ones, never the whole PC's sound), apps added by hand, and the list shows which apps are heard now.
+* **Song on the minimized line**: the lyrics, or the title between lines, flow beside what's playing or Faísca while the pill is hidden.
+* **What's playing as a small pill**: minimized, the song's cover and bars can show on a small pill like the timer's, not against the edge.
+* **Visualizer colors and glow**: a gradient from your color into a second one, the same flowing, a color by loudness or the theme's colors, and a soft glow as strong as you like.
+* **Visualizer styles**: besides the bars, the visualizer can be a flowing wave, a spectrum or a circle of rays.
+* **Mirrored bars** (#7302): a new visualizer style, each bar split along the middle with a softer reflection below (What's playing tab; the style is still Bars by default).
+* **Number of bars, lowest bar and fall speed** (#7302): the visualizer can draw 6 to 40 bars, keep them from falling below a share of their height while a sound plays, and drop them faster or slower after a beat (What's playing tab; all as before by default).
+* **Sound the visualizer hears** (#7483): pick an output other than Windows' own, for apps you send elsewhere like SteelSeries Sonar or Voicemeeter (What's playing tab; Windows' output by default, the same for every profile).
+* **Lyrics word by word**: the line sung lights up word by word as it's sung, on the pill, in the title's place, on the minimized line and in the lyrics window. Off by default, in the What's playing tab (#7330).
+
+**Timers, alarms, calendar and tasks**
+* **Tasks in your own order** (#7776): drag a task in progress to another place in the list; with dates on, among the ones of its day. Older versions read the same order.
+* **Switch timers with the wheel**: with two or more going (timer, Pomodoro, stopwatch), the pill shows one at a time; scroll the wheel on it for the next one, small dots show which (#7585).
+* **Own alarm sound**: pick a sound or music file of yours (WAV, MP3...) for the alarms and the end of a timer or a Pomodoro part; the usual sound plays if the file is gone (#7589).
+* **Alarm sound stops after**: an alarm rings until you press Stop (Never) or stops by itself after 30 seconds to 5 minutes (1 minute as before); "Timer and Pomodoro ring like an alarm" makes their end ring the same way instead of one beep (#7589).
+* **Time's up notice**: when a timer, a Pomodoro part or an alarm ends, its banner can be big, and also show over full-screen apps (Usual by default, as before; #7589).
+* **Lunar dates**: the calendar can show a small lunar day under each day and the whole lunar date on the big day, Vietnamese or Chinese (off by default).
+* **Timer pill under windows**: the timer's small pill on the minimized line can go away while a window covers its place (off by default).
+
+**Look and hiding**
+* **Downloads and charging on the line**: the minimized line can fill with a download's progress or the battery charging, like the timer's fill, in every style (System tab).
+* **Frosted glass on the panels too** (#7703): with the frosted glass on, the panels and menus that open can get the same blur, in their rounded shape, for a look closer to macOS (Look tab).
+* **Glass between the notches** (#6795): in the Fixed style with notches, the empty strip between them can get a blur, frosted glass or a deeper tint of the island's color ("Between the notches", Look tab), so the wallpaper distracts less.
+* **"When it hides" in the Fixed style and with the notches** (#7703): with the new "Also in Fixed and the notches" switch (off by default), they hide only while a window is maximized or over them, so a maximized app gets the whole screen; on the desktop they stay.
+* **Pin the Bar open**: with "Bar: hide as its line too", a pin at the Bar's end keeps it open until you click it again, like the minimize arrow's pin in the other styles (Hiding tab).
+* **Fonts for other languages**: with a font of your own for the island, "Only for other languages' letters" keeps Segoe UI for the letters it has and draws only the others (Thai, Chinese, Arabic...) in your font (off by default, Look tab, #7330).
+* **Island over full screen**: a recorded shortcut brings the island over a borderless full-screen app and puts it away again (off by default).
+
+**Profiles and backups**
+* **Profiles: duplicate, export and import**: the pencil on a profile has "Duplicate" and "Export to a file", and a button beside the profiles' "+" imports a profile file as a new profile (General tab, #7302).
+* **Profiles that turn on by themselves**: a profile can now switch on when a full-screen app is in front, Do not disturb is on, music is playing, headphones are the sound output, on battery or plugged in (an app's profile still comes first, and the profile before returns when it ends).
+* **Undo the last restore**: restoring a backup file keeps a copy of what it overwrote, and "Undo the last restore" puts it back.
+
+**Pill items, apps and tools**
+* **Middle click closes apps**: on an app's icon on the pill (one with notifications, or the app in focus), a middle click makes it shake and ask, and a second one closes its window like its X, never by force (off by default).
+* **Performance alerts** (#7302): a notice when the graphics card's temperature passes a limit you pick (75 to 90 °C), or the video memory gets 80, 90 or 95% full, from the values their pill items read; both off by default.
+* **Battery percentage inside the icon** (#7569): the number goes inside a battery drawn a bit wider, like a phone's, instead of beside it, so the pill keeps room (System, under the percentage, off by default).
+* **Battery colors like Windows** (#7569): the battery icon turns yellow with energy saver on, red at the power plan's low battery level and green when full; charging keeps its own color (System, off by default).
+* **Caps Lock on the pill** (#7520): while Caps Lock is on, a mark shows beside the keyboard language, not only the bubble when you press it (System, under Keyboard language, off by default).
+* **Click the wallpaper to show the desktop**: a click on an empty spot of the wallpaper shows the desktop, like macOS, and another brings the windows back (off by default, Desktop tab).
+* **Recent projects in the launcher** (#6157): the folders last opened in VS Code, VSCodium, Cursor and Windsurf (the installed ones) on top of the apps launcher's list, a click opens one in its editor (Apps and tools tab; off by default).
+* **Bluetooth**: each connected device's battery beside its name, plus buttons for Windows' Bluetooth settings and pairing a device.
+* **Wallpaper Engine in the wallpaper switcher**: lists your Workshop and own Wallpaper Engine wallpapers with their previews and opens the one you click on the island's monitor, each profile keeping its own (off by default, needs Wallpaper Engine installed through Steam).
+* **OBS Studio**: the pill shows OBS while it is open, red with the time while it records or streams, and a click opens buttons to start and stop recording and streaming. Needs OBS' WebSocket server on (Tools, WebSocket Server Settings). The same for every profile (Apps and tools tab; off by default, #6157).
+* **GPU clock**: the graphics card's clock speed on the pill and in the GPU panel (current and highest), when its driver reports it. Off by default (Tools tab).
+
+**Fixes**
+* **Fixes from your reports**: What's playing after the PC starts (#8280), panels opening behind windows after the PC starts (#8167), Windows showing the location in use (#8285), and the volume wheel now mutes at 0.
+* **Volume wheel at 0**: the mouse wheel on the volume mutes the sound at 0, as the sliders do, so nothing keeps playing at the lowest level.
+* **The dock on Windows' new taskbar**: it works there now, as in 3.5.0 (#7792).
+* **The dock and Windows' search**: the search icon, the icon with its label and the search box now have their place among the dock's icons, instead of floating over them (#9028).
+* **Power mode that stays**: the mode chosen in the Power panel no longer goes back to Best power efficiency (#8556).
+* **Faísca's sounds off by default**: the yawn, the sneeze and the other ones that start turned off no longer play after the island starts (#8968).
+* **Lyrics in kana and hangul**: songs whose title or artist is written only in Japanese kana or Korean hangul get their lyrics looked up (#8902).
+* **Panels opened by hovering**: they close when the pointer is outside them, even over the see-through part of their window (#8901).
+* **Icons with buttons that never combine**: an app's icon stays on the dock when you open its window (#8797).
+* **Divider line with Windows' own apps pinned**: Calculator, Clock, Camera and the like count as pinned (#8683).
+* **Dock on a second monitor showing only its own windows**: no gap and no icons on top of each other (#8662).
+* **Island and Bar over an app's preview**: they stay on the screen while the pointer is on an app's preview on the taskbar, like the taskbar (#8697).
+* **Bar and the screenshot's selection**: the Bar steps aside also when the selection doesn't come to the front, so Snipping Tool's toolbar isn't hidden under it (#8787).
+* **Banner at a point of the screen with the Liquid Glass**: it has the glass too, like the one following the bell, instead of the theme's solid color (#8873).
+* **Notifications with a single island**: they drop down from the pill again, even if "Shows the notifications" was turned off for the main island while it was on every monitor (#8976).
+* **The gear and the island hiding**: the gear that a right click shows goes away together with the island when it hides (#8753).
+* **Events in the calendar with today big**: it has "New event" too, and a click on one of your events changes or deletes it (#8489).
+* **Scrolling with a touchpad**: the calendar's months, the wallpapers' pages and, on the pill, the wallpaper, the virtual desktop and the like move one step at a time instead of running on.
+* **Only the clock, with the island hiding for a window**: the time shows over that window, where it never showed before (#9046).
+* **Faísca and Spotify from its installer**: she dances to it too, when the Microsoft Store's one is on the list of apps she dances to (#8496).
+* **Quiet when minimized**: with the pill's banners and the apps' icons both off, an app's icon no longer pops out of the minimized island at a notification; with only the banners off, it stays quiet in Do not disturb.
+* **Dock with Taskbar Dock Animation on**: the icons stay lined up on the dock's shelf with that mod (or its Plus version) turned on too; the dock's own magnification is the one that works.
+* **Back from a full-screen game**: when a game goes from full screen to a window, the island comes back; some games kept it hidden on every monitor until they closed (#8960).
+* **Dragging the dock's icons**: the icon follows the mouse, the others make room for it, and it settles where it's dropped, without overlapping or bouncing (#8943).
+* **Virtual desktops with a single one**: the item shows on the pill also on a Windows where a second desktop was never made, instead of only after making one.
+* **Usage items leaving the pill**: turning off the only one shown no longer flashes the processor, the memory and the video memory as it goes.
+* **Wallpaper changes in recordings**: a screen recording, or a mod that shows a copy of the screen, no longer goes back to the old wallpaper for a moment when the wallpaper switcher changes it (#8834).
+
 ## 3.5.0 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/50c6b8af90cad4289b0e943d4e254c2bf60c1dd1/mods/mac-island-dock.wh.cpp))
 
 **Fixes**

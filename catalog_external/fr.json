@@ -1837,12 +1837,12 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798047047470,
+        "updated": 1798201990484,
         "users": 3
       },
       "metadata": {
         "author": "yzqb",
-        "compilerOptions": "-lhid -lgdiplus -ldwmapi -lole32 -loleaut32 -luuid -luser32 -lgdi32 -ladvapi32 -lshell32",
+        "compilerOptions": "-lhid -ldwmapi -lole32 -loleaut32 -luuid -luser32 -lgdi32 -ladvapi32 -lshell32",
         "description": "Swipe left or right with two fingers on a touchpad to go Back and Forward in File Explorer, with native visual feedback.",
         "github": "https://github.com/yzqb",
         "include": [
@@ -1854,8 +1854,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9074",
       "source": {
-        "sha256": "29aae3565f3ade2a2698bb67cb3009c40802fdff59fd8f3b9aa46d96d7cd8138",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5dc8bf383811e15c38a5e425c25b0d296ff92d3c/mods/explorer-touchpad-back-forward.wh.cpp"
+        "sha256": "45264228a20f47e62455c1dc9a798b048eb3f0d95468343bab23a2752537c647",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5021482593a9de8d23d2269ae669e1997dae50ff/mods/explorer-touchpad-back-forward.wh.cpp"
       }
     },
     "file-dialog-explorer-folders": {
@@ -2567,34 +2567,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/13736563847d294b5433e972387569739f6187a9/mods/mic-volume-setter.wh.cpp"
       }
     },
-    "minimal-pattern-wallpapers": {
-      "details": {
-        "defaultSorting": 8,
-        "published": 1795766833109,
-        "rating": 8,
-        "ratingBreakdown": [0, 0, 0, 1, 0],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1795766833109,
-        "users": 1
-      },
-      "metadata": {
-        "author": "DahaSakinOlamazdim",
-        "compilerOptions": "-lgdi32 -luser32 -lshell32 -lcomctl32 -lcomdlg32 -ladvapi32 -lole32",
-        "description": "Creates minimal pattern wallpapers from lines, shapes and gradients in a dark Mica-styled editor with live preview. After the mod is enabled, it sits in the system tray.",
-        "github": "https://github.com/DahaSakinOlamazdim",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Minimal Pattern Wallpapers",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8014",
-      "source": {
-        "sha256": "f550bc126421f7184151db386208671d56104f00c5b3f7d3b10b6c78d384dbc5",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a75d216fbc6e16e9619b93aa27a360556b378c47/mods/minimal-pattern-wallpapers.wh.cpp"
-      }
-    },
     "minimize-everywhere": {
       "details": {
         "defaultSorting": 0,
@@ -3205,34 +3177,6 @@
       "source": {
         "sha256": "88a71c1764b956719ccbc4c463fffacd66df91e4803ef1c1eeaa84e9766e3c62",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1e1b6c403eb6ae38320b6902d44e72639f02624c/mods/razer-mouse-control.wh.cpp"
-      }
-    },
-    "refractive-glass-cursor": {
-      "details": {
-        "defaultSorting": 30,
-        "published": 1798087386234,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798087386234,
-        "users": 3
-      },
-      "metadata": {
-        "author": "janu832",
-        "compilerOptions": "-ld3d11 -ldxgi -ldcomp -ld3dcompiler_47 -ldwmapi -lshcore -lshell32 -lgdi32 -luuid",
-        "description": "A mouse cursor made of liquid glass: it refracts the live screen behind it, stretches and blurs in motion, and flows from shape to shape",
-        "github": "https://github.com/janu832",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Refractive Glass Cursor",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9190",
-      "source": {
-        "sha256": "b2bd645099d05dac205404a6437b05894c94777a3835e3086593f109813572c0",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/be2ec594201ad4e8bf9c97cdeddb3aebdde268c7/mods/refractive-glass-cursor.wh.cpp"
       }
     },
     "remember-apps-in-tray": {
@@ -4454,35 +4398,6 @@
       "source": {
         "sha256": "a5a40d6247c7de54a6daaaf7f7e4e084fb53f14ca29fb35dabe5db5b4ff5295f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6c26ce332b2eb14e42ee941a895f082e3207cf2/mods/ultimate-minimize-animation.wh.cpp"
-      }
-    },
-    "virtual-desktop-wallpaper-sync": {
-      "details": {
-        "defaultSorting": 54,
-        "published": 1796922391840,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796922391840,
-        "users": 6
-      },
-      "metadata": {
-        "author": "Asteski",
-        "compilerOptions": "-lole32 -lruntimeobject -lshell32 -ladvapi32",
-        "description": "Synchronize wallpaper changes from any virtual desktop across all desktops.",
-        "github": "https://github.com/Asteski",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Virtual Desktop Wallpaper Sync",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8502",
-      "source": {
-        "sha256": "f702d8470ab305cbdf1b05b12d5028e1cbbd935ab272858b138bd4d2c372aa98",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f9bb634a0a69bfcbc2a8ff84c6c5d238a1f0446c/mods/virtual-desktop-wallpaper-sync.wh.cpp"
       }
     },
     "vision-glass-taskbar-player": {

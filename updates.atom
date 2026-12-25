@@ -2,12 +2,351 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-25T11:03:55.000Z</updated>
+    <updated>2026-12-25T12:01:09.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Refractive Glass Cursor 1.0]]></title>
+        <id>https://windhawk.net/mods/refractive-glass-cursor#ab9e4425ffb913f353d0ca978ddd3f1df8160c7a</id>
+        <link href="https://windhawk.net/mods/refractive-glass-cursor"/>
+        <updated>2026-12-25T12:01:09.000Z</updated>
+        <content type="html"><![CDATA[<h1>Refractive Glass Cursor</h1>
+<p><img src="https://raw.githubusercontent.com/janu832/windhawk-mods/refractive-glass-cursor-images/refractive-glass-cursor.gif" alt="The glass cursor over text, code and a wallpaper"></p>
+<p><em>Rendered with the mod's own shader and physics, since the glass can't be
+recorded from the screen.</em></p>
+<p>Turns the Windows cursor into a piece of liquid glass. It isn't a replaced
+cursor image: the mod captures the desktop on the GPU, and a shader refracts
+whatever is really behind the cursor.</p>
+<ul>
+<li><strong>Any size</strong> from 16 to 400 px, applied as soon as the settings are saved.</li>
+<li><strong>Four styles</strong>: an arrow, a classic arrow with a tail, a drop, and a lens
+around the normal cursor.</li>
+<li>Refraction, color dispersion, frosting, tint, highlights and shadow.</li>
+<li>The arrow, hand, text, resize and other cursors flow into each other.</li>
+<li>The glass stretches when it moves and gives way when you click.</li>
+<li><strong>Motion blur</strong>: a fast cursor leaves a streak of glass, which refracts the
+screen too. It can be turned off or adjusted.</li>
+</ul>
+<h2>Requirements</h2>
+<p>Windows 10 version 2004 or newer, and a graphics card with DirectX 11.</p>
+<h2>When the normal cursor is shown</h2>
+<p>The mod gives the normal cursor back on purpose in these cases, so that the
+pointer never disappears:</p>
+<ul>
+<li>over the Start menu, the notification center and other system windows which
+are above all normal windows,</li>
+<li>when an app uses a cursor of its own, such as a brush in a paint program,</li>
+<li>in full-screen games and apps (this can be turned off),</li>
+<li>on the lock screen and in UAC prompts.</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li>The glass is drawn by the desktop compositor rather than by the hardware
+cursor layer, so it's about 1-2 frames behind a fast mouse. The <strong>Lens</strong> style
+keeps the normal cursor on top, for aiming without a delay.</li>
+<li>The glass isn't visible in screenshots, recordings and shared screens. It has
+to be excluded from screen capture, or it would refract itself. The normal
+cursor is hidden meanwhile, so they may show no cursor at all. Turn the mod off
+or use the <strong>Lens</strong> style if others need to see where you point.</li>
+<li>The mod captures the screen with Desktop Duplication, which Windows allows for
+only a few apps at a time (four by default). If a recording or remote desktop
+tool can't start its capture, turn the mod off while you use it.</li>
+<li>Don't use it together with other mods which hide or draw the cursor.</li>
+<li>If the mod's process is killed and the cursor doesn't come back, disable and
+enable the mod.</li>
+</ul>
+<h2>Similar mods</h2>
+<ul>
+<li><strong>Liquid Glass Style Cursor</strong> draws its glass into the Windows cursor itself.
+Its cursor has no delay and is meant to be visible in recordings, but its size
+is limited by what Windows allows for a cursor. It's a round lens that turns
+into bars and rings. This mod draws an overlay instead, which is a little
+behind the mouse and can't be recorded, but can have any size and draw outside
+of the cursor. That's what the motion blur needs. It also keeps the usual
+outlines, such as the arrow and the hand.</li>
+<li><strong>Animated Dynamic Cursor</strong> swings and stretches the image of your own cursor.
+It doesn't look at what's behind the cursor, so there's no glass.</li>
+<li><strong>Pointer Afterimage Motion Blur</strong> adds a blur to your own cursor. Here, the
+blur is a streak of glass which refracts the screen.</li>
+</ul>
+<h2>Credits</h2>
+<p>The motion blur (how the trail fades, the speed thresholds and the settings) is
+based on <a href="https://github.com/sidlikesgrapess/CursorMotionBlur">Pointer Afterimage Motion
+Blur</a> by sidlikesgrapess
+(Unlicense).</p>
+]]></content>
+        <author>
+            <name>janu832</name>
+            <uri>https://github.com/janu832</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Mac Island & Dock 4.0.0]]></title>
+        <id>https://windhawk.net/mods/mac-island-dock#1a29871da7c8fdc94dda20307ae4da71d720040c</id>
+        <link href="https://windhawk.net/mods/mac-island-dock"/>
+        <updated>2026-12-25T12:01:03.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>The last version with new features</strong>: this is the last version with improvements, and everything that was planned is in it. New ideas and requests aren't accepted anymore, and issues with them are rejected. From here on, only bugs are considered.</li>
+</ul>
+<p><strong>Faísca</strong></p>
+<ul>
+<li><strong>Faísca as a flame</strong>: her second shape, a little flame (yellow in the middle, soft red tips) with the same eyes, moods, dance and reactions, chosen per profile with a live preview (the orb by default).</li>
+<li><strong>Her day in her panel</strong> (off by default): Faísca's time dancing, games played, cuddles and taps and her most common mood, today and over 7 days, kept only on this PC (#7559).</li>
+<li><strong>Faísca reacts to her games' results</strong>: a little victory with sparks for a record, happy for a good round, sad for a bad one, and she cheers you on after three bad rounds in a row, with the new switch &quot;More animations and reactions&quot; (off by default, #7559).</li>
+<li><strong>Faísca's quick menu</strong> (off by default): a right click on her on the pill opens Cuddle, Wave, Dance, Rest and Play; a left click still opens her panel (#7559).</li>
+<li><strong>Faísca reacts to the moment</strong> (off by default): she greets you back after a while away, notices long full-screen sessions and the mouse coming close, and cheers when music starts, goes on and ends (#7559).</li>
+<li><strong>Faísca's personality, in words</strong>: Calm is brief and quiet, Lively expressive and a little silly, Normal a mix; calm talks less, lively more, with the new switch &quot;More animations and reactions&quot; (off by default, #7559).</li>
+<li><strong>Faísca's thoughts on the island</strong>: little bubbles beside her with what she thinks and says, rarely, sometimes or often (never by default), never asleep, in Do not disturb or over a full-screen app (#7559).</li>
+<li><strong>Faísca hides during calls</strong>: while the camera, or the camera or the microphone, is on, she can leave the pill and stay quiet until the call ends (&quot;Hide during calls&quot; in her section, per profile, Never by default; needs &quot;Microphone, camera and location in use&quot; on).</li>
+<li><strong>More of Faísca's little animations</strong>: a head tilt, happy hops (by herself and after a cuddle) and a sleepy stretch with a yawn when she wakes up, with the new switch &quot;More animations and reactions&quot; (off by default, #7559).</li>
+<li><strong>Faísca says more</strong>: new idle thoughts and music lines, late-night and long-use thoughts, and lines for coming back, music, her games and the mouse coming close (#7559).</li>
+<li><strong>Bubble look for Faísca</strong>: her thought bubbles now have a time (Short, Usual or Long), a text size (80% to 150%) and an opacity (40% to 100%), under her thoughts and dimmed while they are on Never (#7559).</li>
+<li><strong>A playful Faísca</strong>: three quick clicks on her on the pill make her giggle and hop, with &quot;More animations and reactions&quot; on (#7559).</li>
+<li><strong>Smoother mini-games</strong>: the falling games follow the real time of each frame and Cloud Jump no longer lets her through a cloud she crossed (#7559).</li>
+</ul>
+<p><strong>Notifications</strong></p>
+<ul>
+<li><strong>Notification stacks</strong> (#7302): an app's notifications can stack into one card in the list, saying how many (&quot;Discord · 10 notifications&quot;); a click opens the stack, its chevron folds it back (off by default).</li>
+<li><strong>Missed alerts in the bell</strong>: alarms, timers and reminders that went off while the island was hidden, a panel was open or Do not disturb was on stay at the top of the bell's list, even after a restart, until you clear them.</li>
+<li><strong>Rules per app</strong>: each app that sent a notification gets a card to pick its mode (usual, only in the list, silent or hidden), bring its banner through Do not disturb with a soft pulse and first in the list (Priority), or show only its name (Hide the text).</li>
+<li><strong>Notification click</strong>: an app's icon can open the bell's list at its notifications instead of the app.</li>
+</ul>
+<p><strong>What's playing</strong></p>
+<ul>
+<li><strong>Lyrics in their own window</strong>: the line sung can leave the pill for a small window you drag anywhere by its grip; clicks go through it.</li>
+<li><strong>Visualizer app rules</strong>: a block mode (every app but the checked ones, never the whole PC's sound), apps added by hand, and the list shows which apps are heard now.</li>
+<li><strong>Song on the minimized line</strong>: the lyrics, or the title between lines, flow beside what's playing or Faísca while the pill is hidden.</li>
+<li><strong>What's playing as a small pill</strong>: minimized, the song's cover and bars can show on a small pill like the timer's, not against the edge.</li>
+<li><strong>Visualizer colors and glow</strong>: a gradient from your color into a second one, the same flowing, a color by loudness or the theme's colors, and a soft glow as strong as you like.</li>
+<li><strong>Visualizer styles</strong>: besides the bars, the visualizer can be a flowing wave, a spectrum or a circle of rays.</li>
+<li><strong>Mirrored bars</strong> (#7302): a new visualizer style, each bar split along the middle with a softer reflection below (What's playing tab; the style is still Bars by default).</li>
+<li><strong>Number of bars, lowest bar and fall speed</strong> (#7302): the visualizer can draw 6 to 40 bars, keep them from falling below a share of their height while a sound plays, and drop them faster or slower after a beat (What's playing tab; all as before by default).</li>
+<li><strong>Sound the visualizer hears</strong> (#7483): pick an output other than Windows' own, for apps you send elsewhere like SteelSeries Sonar or Voicemeeter (What's playing tab; Windows' output by default, the same for every profile).</li>
+<li><strong>Lyrics word by word</strong>: the line sung lights up word by word as it's sung, on the pill, in the title's place, on the minimized line and in the lyrics window. Off by default, in the What's playing tab (#7330).</li>
+</ul>
+<p><strong>Timers, alarms, calendar and tasks</strong></p>
+<ul>
+<li><strong>Tasks in your own order</strong> (#7776): drag a task in progress to another place in the list; with dates on, among the ones of its day. Older versions read the same order.</li>
+<li><strong>Switch timers with the wheel</strong>: with two or more going (timer, Pomodoro, stopwatch), the pill shows one at a time; scroll the wheel on it for the next one, small dots show which (#7585).</li>
+<li><strong>Own alarm sound</strong>: pick a sound or music file of yours (WAV, MP3...) for the alarms and the end of a timer or a Pomodoro part; the usual sound plays if the file is gone (#7589).</li>
+<li><strong>Alarm sound stops after</strong>: an alarm rings until you press Stop (Never) or stops by itself after 30 seconds to 5 minutes (1 minute as before); &quot;Timer and Pomodoro ring like an alarm&quot; makes their end ring the same way instead of one beep (#7589).</li>
+<li><strong>Time's up notice</strong>: when a timer, a Pomodoro part or an alarm ends, its banner can be big, and also show over full-screen apps (Usual by default, as before; #7589).</li>
+<li><strong>Lunar dates</strong>: the calendar can show a small lunar day under each day and the whole lunar date on the big day, Vietnamese or Chinese (off by default).</li>
+<li><strong>Timer pill under windows</strong>: the timer's small pill on the minimized line can go away while a window covers its place (off by default).</li>
+</ul>
+<p><strong>Look and hiding</strong></p>
+<ul>
+<li><strong>Downloads and charging on the line</strong>: the minimized line can fill with a download's progress or the battery charging, like the timer's fill, in every style (System tab).</li>
+<li><strong>Frosted glass on the panels too</strong> (#7703): with the frosted glass on, the panels and menus that open can get the same blur, in their rounded shape, for a look closer to macOS (Look tab).</li>
+<li><strong>Glass between the notches</strong> (#6795): in the Fixed style with notches, the empty strip between them can get a blur, frosted glass or a deeper tint of the island's color (&quot;Between the notches&quot;, Look tab), so the wallpaper distracts less.</li>
+<li><strong>&quot;When it hides&quot; in the Fixed style and with the notches</strong> (#7703): with the new &quot;Also in Fixed and the notches&quot; switch (off by default), they hide only while a window is maximized or over them, so a maximized app gets the whole screen; on the desktop they stay.</li>
+<li><strong>Pin the Bar open</strong>: with &quot;Bar: hide as its line too&quot;, a pin at the Bar's end keeps it open until you click it again, like the minimize arrow's pin in the other styles (Hiding tab).</li>
+<li><strong>Fonts for other languages</strong>: with a font of your own for the island, &quot;Only for other languages' letters&quot; keeps Segoe UI for the letters it has and draws only the others (Thai, Chinese, Arabic...) in your font (off by default, Look tab, #7330).</li>
+<li><strong>Island over full screen</strong>: a recorded shortcut brings the island over a borderless full-screen app and puts it away again (off by default).</li>
+</ul>
+<p><strong>Profiles and backups</strong></p>
+<ul>
+<li><strong>Profiles: duplicate, export and import</strong>: the pencil on a profile has &quot;Duplicate&quot; and &quot;Export to a file&quot;, and a button beside the profiles' &quot;+&quot; imports a profile file as a new profile (General tab, #7302).</li>
+<li><strong>Profiles that turn on by themselves</strong>: a profile can now switch on when a full-screen app is in front, Do not disturb is on, music is playing, headphones are the sound output, on battery or plugged in (an app's profile still comes first, and the profile before returns when it ends).</li>
+<li><strong>Undo the last restore</strong>: restoring a backup file keeps a copy of what it overwrote, and &quot;Undo the last restore&quot; puts it back.</li>
+</ul>
+<p><strong>Pill items, apps and tools</strong></p>
+<ul>
+<li><strong>Middle click closes apps</strong>: on an app's icon on the pill (one with notifications, or the app in focus), a middle click makes it shake and ask, and a second one closes its window like its X, never by force (off by default).</li>
+<li><strong>Performance alerts</strong> (#7302): a notice when the graphics card's temperature passes a limit you pick (75 to 90 °C), or the video memory gets 80, 90 or 95% full, from the values their pill items read; both off by default.</li>
+<li><strong>Battery percentage inside the icon</strong> (#7569): the number goes inside a battery drawn a bit wider, like a phone's, instead of beside it, so the pill keeps room (System, under the percentage, off by default).</li>
+<li><strong>Battery colors like Windows</strong> (#7569): the battery icon turns yellow with energy saver on, red at the power plan's low battery level and green when full; charging keeps its own color (System, off by default).</li>
+<li><strong>Caps Lock on the pill</strong> (#7520): while Caps Lock is on, a mark shows beside the keyboard language, not only the bubble when you press it (System, under Keyboard language, off by default).</li>
+<li><strong>Click the wallpaper to show the desktop</strong>: a click on an empty spot of the wallpaper shows the desktop, like macOS, and another brings the windows back (off by default, Desktop tab).</li>
+<li><strong>Recent projects in the launcher</strong> (#6157): the folders last opened in VS Code, VSCodium, Cursor and Windsurf (the installed ones) on top of the apps launcher's list, a click opens one in its editor (Apps and tools tab; off by default).</li>
+<li><strong>Bluetooth</strong>: each connected device's battery beside its name, plus buttons for Windows' Bluetooth settings and pairing a device.</li>
+<li><strong>Wallpaper Engine in the wallpaper switcher</strong>: lists your Workshop and own Wallpaper Engine wallpapers with their previews and opens the one you click on the island's monitor, each profile keeping its own (off by default, needs Wallpaper Engine installed through Steam).</li>
+<li><strong>OBS Studio</strong>: the pill shows OBS while it is open, red with the time while it records or streams, and a click opens buttons to start and stop recording and streaming. Needs OBS' WebSocket server on (Tools, WebSocket Server Settings). The same for every profile (Apps and tools tab; off by default, #6157).</li>
+<li><strong>GPU clock</strong>: the graphics card's clock speed on the pill and in the GPU panel (current and highest), when its driver reports it. Off by default (Tools tab).</li>
+</ul>
+<p><strong>Fixes</strong></p>
+<ul>
+<li><strong>Fixes from your reports</strong>: What's playing after the PC starts (#8280), panels opening behind windows after the PC starts (#8167), Windows showing the location in use (#8285), and the volume wheel now mutes at 0.</li>
+<li><strong>Volume wheel at 0</strong>: the mouse wheel on the volume mutes the sound at 0, as the sliders do, so nothing keeps playing at the lowest level.</li>
+<li><strong>The dock on Windows' new taskbar</strong>: it works there now, as in 3.5.0 (#7792).</li>
+<li><strong>The dock and Windows' search</strong>: the search icon, the icon with its label and the search box now have their place among the dock's icons, instead of floating over them (#9028).</li>
+<li><strong>Power mode that stays</strong>: the mode chosen in the Power panel no longer goes back to Best power efficiency (#8556).</li>
+<li><strong>Faísca's sounds off by default</strong>: the yawn, the sneeze and the other ones that start turned off no longer play after the island starts (#8968).</li>
+<li><strong>Lyrics in kana and hangul</strong>: songs whose title or artist is written only in Japanese kana or Korean hangul get their lyrics looked up (#8902).</li>
+<li><strong>Panels opened by hovering</strong>: they close when the pointer is outside them, even over the see-through part of their window (#8901).</li>
+<li><strong>Icons with buttons that never combine</strong>: an app's icon stays on the dock when you open its window (#8797).</li>
+<li><strong>Divider line with Windows' own apps pinned</strong>: Calculator, Clock, Camera and the like count as pinned (#8683).</li>
+<li><strong>Dock on a second monitor showing only its own windows</strong>: no gap and no icons on top of each other (#8662).</li>
+<li><strong>Island and Bar over an app's preview</strong>: they stay on the screen while the pointer is on an app's preview on the taskbar, like the taskbar (#8697).</li>
+<li><strong>Bar and the screenshot's selection</strong>: the Bar steps aside also when the selection doesn't come to the front, so Snipping Tool's toolbar isn't hidden under it (#8787).</li>
+<li><strong>Banner at a point of the screen with the Liquid Glass</strong>: it has the glass too, like the one following the bell, instead of the theme's solid color (#8873).</li>
+<li><strong>Notifications with a single island</strong>: they drop down from the pill again, even if &quot;Shows the notifications&quot; was turned off for the main island while it was on every monitor (#8976).</li>
+<li><strong>The gear and the island hiding</strong>: the gear that a right click shows goes away together with the island when it hides (#8753).</li>
+<li><strong>Events in the calendar with today big</strong>: it has &quot;New event&quot; too, and a click on one of your events changes or deletes it (#8489).</li>
+<li><strong>Scrolling with a touchpad</strong>: the calendar's months, the wallpapers' pages and, on the pill, the wallpaper, the virtual desktop and the like move one step at a time instead of running on.</li>
+<li><strong>Only the clock, with the island hiding for a window</strong>: the time shows over that window, where it never showed before (#9046).</li>
+<li><strong>Faísca and Spotify from its installer</strong>: she dances to it too, when the Microsoft Store's one is on the list of apps she dances to (#8496).</li>
+<li><strong>Quiet when minimized</strong>: with the pill's banners and the apps' icons both off, an app's icon no longer pops out of the minimized island at a notification; with only the banners off, it stays quiet in Do not disturb.</li>
+<li><strong>Dock with Taskbar Dock Animation on</strong>: the icons stay lined up on the dock's shelf with that mod (or its Plus version) turned on too; the dock's own magnification is the one that works.</li>
+<li><strong>Back from a full-screen game</strong>: when a game goes from full screen to a window, the island comes back; some games kept it hidden on every monitor until they closed (#8960).</li>
+<li><strong>Dragging the dock's icons</strong>: the icon follows the mouse, the others make room for it, and it settles where it's dropped, without overlapping or bouncing (#8943).</li>
+<li><strong>Virtual desktops with a single one</strong>: the item shows on the pill also on a Windows where a second desktop was never made, instead of only after making one.</li>
+<li><strong>Usage items leaving the pill</strong>: turning off the only one shown no longer flashes the processor, the memory and the video memory as it goes.</li>
+<li><strong>Wallpaper changes in recordings</strong>: a screen recording, or a mod that shows a copy of the screen, no longer goes back to the old wallpaper for a moment when the wallpaper switcher changes it (#8834).</li>
+</ul>
+]]></content>
+        <author>
+            <name>caliberda</name>
+            <uri>https://github.com/cesarkali</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Wallpaper Sync 1.0.0]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-sync#d898b41b935fa50f94437997be4a93f06ee40ffe</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-sync"/>
+        <updated>2026-12-25T12:00:58.000Z</updated>
+        <content type="html"><![CDATA[<h1>Virtual Desktop Wallpaper Sync</h1>
+<p>Synchronize picture wallpaper changes, including theme wallpapers, across all virtual
+desktops. Enabling the mod replaces other desktops' stored wallpapers with the
+active desktop's picture.</p>
+<p>By default, Windows assigns wallpaper only to currently focused virtual desktop,
+even with theme change. This mod fixes that by enforcing wallpaper change across
+every existing virtual desktop. Newly created desktops inherit the shared wallpaper.</p>
+<p>Requires Windows 11 24H2 (build 26100) or newer, x64. Undocumented virtual desktop
+interfaces may break after Windows updates. Picture paths only; solid colors,
+slideshow/Spotlight engines and per-monitor wallpaper layouts aren't synchronized.</p>
+<ul>
+<li><strong>Always use Desktop 1's wallpaper:</strong> off by default. When on, the first desktop
+in the current order supplies the wallpaper, overriding changes elsewhere.</li>
+<li><strong>Restore original wallpapers on disable:</strong> on by default. Original per-desktop
+paths are saved before syncing. Changes you make on a desktop update its saved
+path, so unloading undoes the mod's copies without undoing your own choices.
+Turn it off to keep the synced wallpapers after disabling. If Explorer is
+unavailable or restoration fails, synced paths may remain; backups are retained
+for another attempt after re-enabling and disabling. Backups cannot recover
+wallpapers overwritten by older mod versions before backups existed.</li>
+</ul>
+<p>Derived from <strong>Virtual Desktop Wallpaper Switch</strong> by
+<a href="https://github.com/Dev-StudioCode/FluxDesk">Dev-StudioCode</a>. Switch configures
+separate pictures per desktop; this mod follows your wallpaper changes to keep
+one shared picture without configuring folders or per-desktop overrides.
+Disable <strong>Virtual Desktop Wallpaper Switch</strong> and other wallpaper-assignment mods
+to avoid conflicts.</p>
+]]></content>
+        <author>
+            <name>Asteski</name>
+            <uri>https://github.com/Asteski</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Minimal Pattern Wallpapers 1.0]]></title>
+        <id>https://windhawk.net/mods/minimal-pattern-wallpapers#f0440b6d2ae81d3befc746ea757f1a56f097c9ff</id>
+        <link href="https://windhawk.net/mods/minimal-pattern-wallpapers"/>
+        <updated>2026-12-25T12:00:52.000Z</updated>
+        <content type="html"><![CDATA[<h1>Minimal Pattern Wallpapers</h1>
+<p><strong>After the mod is enabled, it sits in the system tray (notification area).</strong>
+<strong>It does not open a window by itself.</strong> Click its tray icon to open the editor.</p>
+<p>Creates brand-new wallpapers from simple lines, patterns and gradients, and
+applies them as your desktop background. It does not use ready-made images:
+every wallpaper is drawn by the mod from the settings you choose, by default in
+the style of dark &quot;carbon&quot; stripes with a soft light spot.</p>
+<p>All customization is done in a separate dark editor window with a live preview,
+which is easier than the Windhawk settings page.</p>
+<h2>Screenshots</h2>
+<p><img src="https://i.imgur.com/dgs0DRV.png" alt="Minimal Pattern Wallpapers - editor"></p>
+<p><img src="https://i.imgur.com/eNAopAE.png" alt="Minimal Pattern Wallpapers - presets and patterns"></p>
+<p><img src="https://i.imgur.com/zhyztYP.jpeg" alt="Minimal Pattern Wallpapers - result"></p>
+<h2>How to open the editor</h2>
+<ul>
+<li>When Windows or Windhawk starts, the mod only adds its icon to the system tray
+and shows a small notification that it is running (this can be turned off in
+the mod settings). If the icon is hidden, look in the &quot;hidden icons&quot; arrow of
+the taskbar.</li>
+<li>Click the tray icon to open the editor.</li>
+<li>Right-click the tray icon for more options, including &quot;Randomize and apply&quot;
+for a quick new wallpaper.</li>
+<li>If you prefer the editor to open on start, turn on &quot;Open the editor window
+when the mod starts&quot; in the mod settings.</li>
+</ul>
+<h2>What you can change</h2>
+<ul>
+<li><strong>Preset</strong>: Ready-made starting points (Carbon Dark, Midnight Blue, Crimson,
+Emerald, Violet, Graphite Light, Carbon Weave, Slate Lines, Crosshatch,
+Honeycomb, Ember Dots, Teal Ripples, Dusk Waves, Soft Checker, Facets,
+Brick Wall, Plus Grid, Gold Chevron, Spiral, Sunburst, Bubbles, Cubes,
+Brushed Steel).</li>
+<li><strong>Pattern</strong>: Diagonal lines, crosshatch, horizontal lines, vertical lines,
+triangles, honeycomb, carbon fiber weave, dot grid, checkerboard, waves,
+concentric rings, brick wall, plus signs, chevron, spiral, sunburst, bubbles,
+cubes, brushed metal, or no lines (gradient only). Rings, spiral and sunburst
+are centered on the light spot.</li>
+<li><strong>Angle, spacing, thickness, line opacity and line color</strong>: The look of the
+pattern.</li>
+<li><strong>Center color and edge color</strong>: The background gradient.</li>
+<li><strong>Light X / Y / size</strong>: Position and size of the light spot.</li>
+<li><strong>Vignette</strong>: Darkens the corners of the picture.</li>
+<li><strong>Grain</strong>: Adds fine noise.</li>
+<li><strong>Resolution</strong>: Your screen size (automatic) or a fixed size.</li>
+<li><strong>Randomize</strong>: Makes a new random wallpaper.</li>
+<li><strong>Apply as wallpaper</strong>: Draws the full-size picture and sets it as your wallpaper.</li>
+<li><strong>Save as BMP...</strong>: Saves the full-size picture to a file.</li>
+<li><strong>Restore original</strong>: Brings back the wallpaper you had before the first time
+you applied one.</li>
+</ul>
+<h2>Preview</h2>
+<p>Scroll the mouse wheel over the preview to zoom in and out (the zoom follows the
+mouse pointer), drag with the left mouse button to move around, and
+double-click to jump between &quot;fit&quot; and real pixels (1:1). Fine lines are hard to
+see in a small preview, so zoom in to see the real detail.</p>
+<h2>Appearance</h2>
+<p>The editor always uses a dark theme. On Windows 11 (22H2 or newer) it has a
+Mica background, cards, and your Windows accent color. On other systems it falls
+back to a solid dark background. The backdrop material (Mica, Mica Alt, Acrylic
+or none) can be chosen in the mod settings.</p>
+<h2>Notes</h2>
+<ul>
+<li>Your settings in the editor are remembered between sessions.</li>
+<li>Applying a wallpaper is a lasting change to your Windows settings. The wallpaper
+stays in place when you disable the mod. Use &quot;Restore original&quot; first if you
+want your old wallpaper back.</li>
+<li>The picture is set on all monitors. It replaces a Slideshow, a Windows
+Spotlight background, or different wallpapers on different monitors, and the
+fit style is switched to &quot;Fill&quot;. &quot;Restore original&quot; brings back the single
+wallpaper and fit style you had, not a Slideshow or Spotlight.</li>
+<li>Generated pictures are kept in the mod's own storage folder, in a separate
+subfolder for each Windows user. Only the latest one is kept. The folder is
+deleted together with the mod when you remove it, so use &quot;Restore original&quot;
+before removing the mod.</li>
+<li>Your editor settings and your saved original wallpaper are remembered
+separately for each Windows user.</li>
+<li>The editor is available in English, Turkish, Russian, Italian and German. By
+default the language follows your Windows display language (&quot;Automatic&quot;);
+you can also choose it in the mod settings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DahaSakinOlamazdim</name>
+            <uri>https://github.com/DahaSakinOlamazdim</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Windows 7/8.1 Location Settings Applet Restorer 1.1.0]]></title>
+        <id>https://windhawk.net/mods/win81-location-settings-restorer#925b6e83968a71d310a3b4c5618e02307af2dfec</id>
+        <link href="https://windhawk.net/mods/win81-location-settings-restorer"/>
+        <updated>2026-12-25T12:00:45.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added an option to rename the applet</li>
+<li>Moved applet-name strings into the generated CPL resources</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Browser-Like Terminal Tabs 1.0]]></title>
         <id>https://windhawk.net/mods/terminal-browser-tabs#f0ff89ab40da5289fe0166d6d01b22d54ec18d8c</id>
@@ -448,93 +787,6 @@ back.</li>
         <author>
             <name>shiinamachi</name>
             <uri>https://github.com/kentakang</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Better Volume Mixer 1.7.0]]></title>
-        <id>https://windhawk.net/mods/better-volume-mixer#dfa84fba1a80c37c01a981a06a2425b43e67a784</id>
-        <link href="https://windhawk.net/mods/better-volume-mixer"/>
-        <updated>2026-12-24T11:02:48.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a custom tray icon setting (.ico, .svg or image file)</li>
-<li>Added a window corners setting (square to 16 px)</li>
-<li>Added an output list height setting</li>
-<li>Output list scrolls smoothly and wraps long device names</li>
-<li>Improved UI</li>
-</ul>
-]]></content>
-        <author>
-            <name>0Allu</name>
-            <uri>https://github.com/0Allu</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Zones 1.0.6]]></title>
-        <id>https://windhawk.net/mods/taskbar-zones#17347507c82cdbb8eb6acb4d65099ae05142e0ba</id>
-        <link href="https://windhawk.net/mods/taskbar-zones"/>
-        <updated>2026-12-24T11:02:43.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed icons staying displaced or stacked on top of each other after being dragged. This could happen on any monitor to buttons previously moved by Windows' native taskbar dragging.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Luiz Bizzio</name>
-            <uri>https://github.com/luizbizzio</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Change More Fonts 1.3.0]]></title>
-        <id>https://windhawk.net/mods/change-more-fonts#f6bd369481c3b97216bbe1ff3837ef44aab869e4</id>
-        <link href="https://windhawk.net/mods/change-more-fonts"/>
-        <updated>2026-12-24T11:02:37.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed classic dialogs, such as Delete File and Run, using a bold bitmap font.</li>
-<li>Fixed the font sometimes not being applied after a restart. The mod now applies a font as soon as Windows makes it available, including one you install while the mod is running.</li>
-<li>Set <strong>Font for classic dialogs</strong> to give dialogs such as Delete File, Run, and Properties their own font.</li>
-<li>Segoe UI Black is replaced along with the other Segoe UI fonts.</li>
-<li>Classic text in some apps that was skipped as fixed-width by mistake now uses your font.</li>
-</ul>
-]]></content>
-        <author>
-            <name>xh1le</name>
-            <uri>https://github.com/xh1le</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[No-Click Touchpad: Tap & Hold 1.3.1]]></title>
-        <id>https://windhawk.net/mods/no-click-touchpad-tap-and-hold#009be65c8750d7e498a9d188b16f3b088255cb08</id>
-        <link href="https://windhawk.net/mods/no-click-touchpad-tap-and-hold"/>
-        <updated>2026-12-23T21:02:35.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Renamed the &quot;Select whole words&quot; setting to &quot;Holding on text starts a new selection&quot;, with a clearer description. It works the same as before.</li>
-</ul>
-]]></content>
-        <author>
-            <name>mario0318</name>
-            <uri>https://github.com/mario0318</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Overhaulded Desktop Grid 1.0.1]]></title>
-        <id>https://windhawk.net/mods/overhaulded-desktop-grid#3bdca6da2c2f6b4166868ec43a7eb06aa49c0328</id>
-        <link href="https://windhawk.net/mods/overhaulded-desktop-grid"/>
-        <updated>2026-12-23T21:02:30.000Z</updated>
-        <content type="html"><![CDATA[<h2>Added</h2>
-<ul>
-<li>Optional desktop background blur while dragging icons and during icon settling, keeping desktop icons and labels clear</li>
-<li>Adjustable blur strength setting</li>
-<li>Smooth fade-out animation when cancelling an icon drag</li>
-<li>Option to turn the cancel animation on or off</li>
-</ul>
-<p>Changed</p>
-<ul>
-<li>Renamed the project title in the description to Modern Desktop Environment Manage and added a link to the original repository</li>
-<li>Updated the description and license link</li>
-</ul>
-]]></content>
-        <author>
-            <name>IMiloDev</name>
-            <uri>https://github.com/IMiloDev</uri>
         </author>
     </entry>
 </feed>
