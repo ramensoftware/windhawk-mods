@@ -6333,6 +6333,9 @@ static bool IsGameWindow(HWND w) {
     WCHAR cls[64]{};
     GetClassNameW(w, cls, ARRAYSIZE(cls));
     // Consoles belong to the program in them, but conhost, where the genie is, draws them.
+    // A CoreWindow with no frame around it is the shell's (Windows' notifications, Start...): being
+    // captured turned the see-through part of a notification black. A Store app's is in a frame.
+    if (!_wcsicmp(cls, L"Windows.UI.Core.CoreWindow")) return false;
     if (MacGenieIsPopupClass(cls) || !_wcsicmp(cls, L"ConsoleWindowClass") || IsStandIn(cls) ||
         IsDockOrWallpaperSurface(w)) {
         return false;
