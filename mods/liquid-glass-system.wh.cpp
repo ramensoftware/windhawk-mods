@@ -17,7 +17,7 @@
 // @include         ShellHost.exe
 // @include         rundll32.exe
 // @architecture    x86-64
-// @compilerOptions -ldwmapi -lole32 -loleaut32 -lruntimeobject -luxtheme -lgdi32 -lmsimg32 -lcomctl32
+// @compilerOptions -ldwmapi -lole32 -loleaut32 -lruntimeobject -luxtheme -lgdi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -44,6 +44,8 @@ A **completely self-contained, zero-dependency** Windhawk mod for Windows 11 (24
 ## Notes & Boundaries
 
 - **Security**: never hooks or modifies `consent.exe` (UAC / Secure Desktop).
+- **Compatibility / Conflicts (XAML Diagnostics)**: because this mod uses XAML Diagnostics to style UWP XAML Islands and WinUI 3 without PDB symbol downloads, it **cannot run simultaneously** with other XAML Diagnostics consumers in the same shell processes: *Windows 11 Taskbar Styler*, *Windows 11 Start Menu Styler*, *Windows 11 Notification Center Styler*, *Windows 11 File Explorer Styler*, *UWPSpy*, and *TranslucentTB*. Disable those mods/tools when enabling this mod.
+- **Difference from existing mods**: rather than duplicating generic theme frameworks, this mod provides a single zero-PDB neutral Liquid Glass system combining custom GPU dual-radius D2D1 effects (live inter-window ambient light bloom via `Blend(SCREEN)` + dynamic light-gathering caustic borders), built-in Search WebView2 styling with duplicate-tooltip suppression, and under-damped spring physics border animation on top-level dialogs and menus.
 - **Other apps**: targets only the listed shell processes. Standard dialogs or classic menus spawned by third-party shell extensions hosted inside `explorer.exe` or `rundll32.exe` may inherit the dialog/menu styling.
 - **Acknowledgements**: XAML Diagnostics TAP injection, D2D1 `CompositionEffect` blur brush, and GDI alpha text techniques follow established MIT-licensed Windhawk patterns (notably by `m417z` and the Windhawk community).
 
@@ -118,7 +120,6 @@ Liquid Glass System is free and open source. If it improved your Windows 11 desk
 #include <windows.h>
 #undef GetCurrentTime
 
-#include <commctrl.h>
 #include <d2d1_1.h>
 #include <d2d1effects.h>
 #include <dwmapi.h>
@@ -1978,12 +1979,50 @@ static constexpr GUID kIidIXamlDiagnosticsTestHooks = {
 struct IXamlDiagnosticsTestHooks : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE
     UnregisterInstance(InstanceHandle handle) = 0;
-    virtual HRESULT STDMETHODCALLTYPE
-    TryGetDispatcherQueueForObject(InstanceHandle handle,
-                                   void** dispatcherQueue) = 0;
 };
 
 using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
+
+static HWND FindThreadWindow(DWORD threadId) {
+    struct CTX {
+        DWORD tid;
+        HWND found;
+    } ctx{threadId, nullptr};
+
+    EnumThreadWindows(
+        threadId,
+        [](HWND hwnd, LPARAM lp) -> BOOL {
+            auto* c = reinterpret_cast<CTX*>(lp);
+            c->found = hwnd;
+            return FALSE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+    if (ctx.found) return ctx.found;
+
+    // Fallback for XAML threads that only own child windows (e.g., islands).
+    EnumWindows(
+        [](HWND hwnd, LPARAM lp) -> BOOL {
+            auto* c = reinterpret_cast<CTX*>(lp);
+            DWORD pid = 0;
+            if (!GetWindowThreadProcessId(hwnd, &pid) || pid != g_selfPid) {
+                return TRUE;
+            }
+            EnumChildWindows(
+                hwnd,
+                [](HWND child, LPARAM clp) -> BOOL {
+                    auto* cc = reinterpret_cast<CTX*>(clp);
+                    if (GetWindowThreadProcessId(child, nullptr) == cc->tid) {
+                        cc->found = child;
+                        return FALSE;
+                    }
+                    return TRUE;
+                },
+                lp);
+            return c->found ? FALSE : TRUE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+    return ctx.found;
+}
 
 static bool RunFromWindowThread(HWND hWnd,
                                 RunFromWindowThreadProc_t proc,
@@ -2024,17 +2063,23 @@ static bool RunFromWindowThread(HWND hWnd,
     return true;
 }
 
+struct PendingPostMsg {
+    RunFromWindowThreadProc_t proc;
+    PVOID procParam;
+    HHOOK hook;
+};
+
+static std::mutex g_postMutex;
+[[clang::no_destroy]] static std::optional<std::vector<PendingPostMsg*>>
+    g_pendingPosts;
+static std::atomic<int> g_inPostCallback{0};
+
 static bool RunFromWindowThreadViaPostMessage(HWND hWnd,
                                               RunFromWindowThreadProc_t proc,
                                               PVOID procParam) {
+    if (g_unloading.load()) return false;
     static const UINT kMsg = RegisterWindowMessageW(
         L"Windhawk_RunFromWindowThreadViaPostMessage_" WH_MOD_ID);
-
-    struct PARAM {
-        RunFromWindowThreadProc_t proc;
-        PVOID procParam;
-        HHOOK hook;
-    };
 
     DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
     if (tid == 0) return false;
@@ -2045,12 +2090,32 @@ static bool RunFromWindowThreadViaPostMessage(HWND hWnd,
             if (nCode == HC_ACTION && wParam == PM_REMOVE) {
                 auto* msg = reinterpret_cast<MSG*>(lParam);
                 if (msg->message == kMsg) {
-                    auto* p = reinterpret_cast<PARAM*>(msg->lParam);
+                    struct Guard {
+                        Guard() { g_inPostCallback.fetch_add(1); }
+                        ~Guard() { g_inPostCallback.fetch_sub(1); }
+                    } guard;
+                    auto* p = reinterpret_cast<PendingPostMsg*>(msg->lParam);
+                    msg->lParam = 0;
                     if (p) {
-                        p->proc(p->procParam);
-                        UnhookWindowsHookEx(p->hook);
-                        delete p;
-                        msg->lParam = 0;
+                        bool claimed = false;
+                        {
+                            std::lock_guard<std::mutex> lock(g_postMutex);
+                            if (g_pendingPosts) {
+                                auto it = std::find(g_pendingPosts->begin(),
+                                                    g_pendingPosts->end(), p);
+                                if (it != g_pendingPosts->end()) {
+                                    g_pendingPosts->erase(it);
+                                    claimed = true;
+                                }
+                            }
+                        }
+                        if (claimed) {
+                            if (!g_unloading.load()) {
+                                p->proc(p->procParam);
+                            }
+                            UnhookWindowsHookEx(p->hook);
+                            delete p;
+                        }
                     }
                 }
             }
@@ -2059,13 +2124,42 @@ static bool RunFromWindowThreadViaPostMessage(HWND hWnd,
         nullptr, tid);
     if (!hook) return false;
 
-    auto* param = new PARAM{proc, procParam, hook};
+    auto* param = new PendingPostMsg{proc, procParam, hook};
+    {
+        std::lock_guard<std::mutex> lock(g_postMutex);
+        if (!g_pendingPosts) g_pendingPosts.emplace();
+        g_pendingPosts->push_back(param);
+    }
     if (!PostMessageW(hWnd, kMsg, 0, reinterpret_cast<LPARAM>(param))) {
+        std::lock_guard<std::mutex> lock(g_postMutex);
+        if (g_pendingPosts) {
+            auto it = std::find(g_pendingPosts->begin(),
+                                g_pendingPosts->end(), param);
+            if (it != g_pendingPosts->end()) g_pendingPosts->erase(it);
+        }
         UnhookWindowsHookEx(hook);
         delete param;
         return false;
     }
     return true;
+}
+
+static void CancelAllPendingPostMessages() {
+    std::vector<PendingPostMsg*> pending;
+    {
+        std::lock_guard<std::mutex> lock(g_postMutex);
+        if (g_pendingPosts) {
+            pending.swap(*g_pendingPosts);
+            g_pendingPosts.reset();
+        }
+    }
+    for (auto* p : pending) {
+        if (p->hook) UnhookWindowsHookEx(p->hook);
+        delete p;
+    }
+    for (int i = 0; i < 500 && g_inPostCallback.load() > 0; i++) {
+        Sleep(10);
+    }
 }
 
 static bool IsProcessEnabledForUwp() {
@@ -2090,6 +2184,7 @@ static bool IsProcessEnabledForUwp() {
 
 struct UwpSavedState {
     winrt::weak_ref<wux::FrameworkElement> weakEl;
+    DWORD threadId = 0;
     bool hasBg = false;
     wf::IInspectable origBg{nullptr};
     wux::DependencyProperty bgProp{nullptr};
@@ -2105,8 +2200,6 @@ struct UwpSavedState {
     wf::IInspectable origCornerRadius{nullptr};
     bool hasVisibility = false;
     wux::Visibility origVisibility = wux::Visibility::Visible;
-    bool hasMargin = false;
-    wux::Thickness origMargin{};
     bool hasTransform = false;
     wuxm::Transform origTransform{nullptr};
     wf::Point origOrigin{};
@@ -2120,9 +2213,16 @@ struct UwpSavedState {
 };
 
 static std::mutex g_uwpMutex;
-static std::unordered_map<InstanceHandle, UwpSavedState> g_uwpSaved;
+[[clang::no_destroy]] static std::optional<
+    std::unordered_map<InstanceHandle, UwpSavedState>>
+    g_uwpSaved;
 static std::atomic<bool> g_uwpActive{false};
 static thread_local bool g_uwpPropModifying = false;
+
+static std::unordered_map<InstanceHandle, UwpSavedState>& EnsureUwpSaved() {
+    if (!g_uwpSaved) g_uwpSaved.emplace();
+    return *g_uwpSaved;
+}
 
 static wf::IInspectable ReadUwpLocalOrWorkaround(
     wux::FrameworkElement const& fe,
@@ -2294,9 +2394,12 @@ static wux::FrameworkElement FindUwpDescendantByName(
 
 static UwpSavedState& GetOrSaveUwp(InstanceHandle handle,
                                    wux::FrameworkElement const& fe) {
-    auto& st = g_uwpSaved[handle];
+    auto& st = EnsureUwpSaved()[handle];
     if (!st.weakEl.get()) {
         st.weakEl = winrt::make_weak(fe);
+    }
+    if (st.threadId == 0) {
+        st.threadId = GetCurrentThreadId();
     }
     return st;
 }
@@ -2304,8 +2407,7 @@ static UwpSavedState& GetOrSaveUwp(InstanceHandle handle,
 static void SetUwpGlassCard(InstanceHandle handle,
                             wux::FrameworkElement const& fe,
                             double cornerRadius,
-                            double borderThickness,
-                            bool setMarginTaskbar = false) {
+                            double borderThickness) {
     float blur = static_cast<float>(ClampInt(g_settings.blurAmount.load(), 0, 60));
     wu::Color tint{GetTintAlpha(), 0x1E, 0x1E, 0x1E};
     auto bgBrush = winrt::make<UwpGlassBlurBrush>(fe, blur, tint);
@@ -2348,13 +2450,6 @@ static void SetUwpGlassCard(InstanceHandle handle,
             grid.BorderBrush(rimBrush);
             grid.BorderThickness(bt);
             grid.CornerRadius(cr);
-        }
-        if (setMarginTaskbar) {
-            if (!st.hasMargin) {
-                st.origMargin = fe.Margin();
-                st.hasMargin = true;
-            }
-            fe.Margin({10.0, 2.0, 10.0, 2.0});
         }
     } else if (auto border = fe.try_as<wuxc::Border>()) {
         if (!st.hasBg) {
@@ -2591,7 +2686,8 @@ static void ApplyUwpStyling(InstanceHandle handle,
         SetUwpGlassCard(handle, fe, 14.0, 1.0);
         return;
     }
-    if (elemType.find(L"FlyoutPresenter") != std::wstring_view::npos) {
+    if (elemType.find(L"FlyoutPresenter") != std::wstring_view::npos &&
+        elemType.find(L"MenuFlyoutPresenter") == std::wstring_view::npos) {
         SetUwpGlassCard(handle, fe, 16.0, 1.0);
         return;
     }
@@ -2607,7 +2703,8 @@ static void ApplyUwpStyling(InstanceHandle handle,
             SetUwpShapeFillGlass(handle, fe);
             return;
         }
-        if (name == L"BackgroundStroke") {
+        if (name == L"BackgroundStroke" &&
+            HasUwpAncestorClassOrName(fe, L"TaskbarBackground", L"", 4)) {
             CollapseUwpElement(handle, fe);
             return;
         }
@@ -2850,15 +2947,16 @@ static void RestoreUwpElement(UwpSavedState const& st) {
             fe.RenderTransformOrigin(st.origOrigin);
         }
         if (st.hasVisibility) fe.Visibility(st.origVisibility);
-        if (st.hasMargin) fe.Margin(st.origMargin);
 
         auto restoreProp = [&](wux::DependencyProperty const& dp,
                                wf::IInspectable const& val) {
+            g_uwpPropModifying = true;
             if (!val || val == wux::DependencyProperty::UnsetValue()) {
                 fe.ClearValue(dp);
             } else {
                 fe.SetValue(dp, val);
             }
+            g_uwpPropModifying = false;
         };
         if (auto p = fe.try_as<wuxc::Panel>()) {
             if (st.hasBg) restoreProp(wuxc::Panel::BackgroundProperty(), st.origBg);
@@ -2927,14 +3025,51 @@ static void RestoreUwpElement(UwpSavedState const& st) {
     }
 }
 
-static void RestoreAllUwpElements() {
-    std::unordered_map<InstanceHandle, UwpSavedState> copy;
+static void WINAPI RestoreUwpForCurrentThread(PVOID) {
+    const DWORD tid = GetCurrentThreadId();
+    std::vector<UwpSavedState> mine;
     {
         std::lock_guard<std::mutex> lock(g_uwpMutex);
-        copy.swap(g_uwpSaved);
+        if (!g_uwpSaved) return;
+        for (auto it = g_uwpSaved->begin(); it != g_uwpSaved->end();) {
+            if (it->second.threadId == tid) {
+                mine.push_back(std::move(it->second));
+                it = g_uwpSaved->erase(it);
+            } else {
+                ++it;
+            }
+        }
     }
-    for (auto& [handle, st] : copy) {
+    for (auto& st : mine) {
         RestoreUwpElement(st);
+    }
+    // `mine` releases all strong XAML references on this UI thread.
+}
+
+static void RestoreAllUwpElements(bool resetMap) {
+    std::vector<DWORD> tids;
+    {
+        std::lock_guard<std::mutex> lock(g_uwpMutex);
+        if (g_uwpSaved) {
+            for (const auto& [handle, st] : *g_uwpSaved) {
+                if (st.threadId != 0 &&
+                    std::find(tids.begin(), tids.end(), st.threadId) ==
+                        tids.end()) {
+                    tids.push_back(st.threadId);
+                }
+            }
+        }
+    }
+    for (DWORD tid : tids) {
+        if (HWND hwnd = FindThreadWindow(tid)) {
+            RunFromWindowThread(hwnd, RestoreUwpForCurrentThread, nullptr);
+        }
+    }
+    if (resetMap) {
+        std::lock_guard<std::mutex> lock(g_uwpMutex);
+        if (g_uwpSaved && g_uwpSaved->empty()) {
+            g_uwpSaved.reset();
+        }
     }
 }
 
@@ -2947,36 +3082,64 @@ public:
         : m_diag(site.as<IXamlDiagnostics>()) {
         m_diag->QueryInterface(kIidIXamlDiagnosticsTestHooks,
                                m_hooks.put_void());
+        AddRef();
         HANDLE th = CreateThread(
             nullptr, 0,
             [](LPVOID p) -> DWORD {
                 auto* self = reinterpret_cast<UwpTreeWatcher*>(p);
-                g_reportCompositionDiagAsDisabled.store(true);
-                self->m_diag.as<IVisualTreeService3>()->AdviseVisualTreeChange(
-                    self);
-                g_reportCompositionDiagAsDisabled.store(false);
+                if (!self->m_unadvised.load() && !g_unloading.load()) {
+                    g_reportCompositionDiagAsDisabled.store(true);
+                    self->m_diag.as<IVisualTreeService3>()
+                        ->AdviseVisualTreeChange(self);
+                    g_reportCompositionDiagAsDisabled.store(false);
+                }
                 self->Release();
                 return 0;
             },
             this, 0, nullptr);
         if (th) {
-            AddRef();
+            m_adviseThread.store(th);
+        } else {
+            Release();
+        }
+    }
+
+    ~UwpTreeWatcher() {
+        if (HANDLE th = m_adviseThread.exchange(nullptr)) {
             CloseHandle(th);
         }
     }
 
-    void Unadvise() {
+    void UnadviseAndWait() {
+        m_unadvised.store(true);
+        if (HANDLE th = m_adviseThread.exchange(nullptr)) {
+            if (GetThreadId(th) != GetCurrentThreadId()) {
+                WaitForSingleObject(th, 5000);
+            }
+            CloseHandle(th);
+        }
         try {
             m_diag.as<IVisualTreeService3>()->UnadviseVisualTreeChange(this);
         } catch (...) {
+        }
+        for (int i = 0; i < 200 && m_inCallback.load() > 0; i++) {
+            Sleep(10);
         }
     }
 
     HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation,
                                                  VisualElement element,
                                                  VisualMutationType type) override {
+        struct Guard {
+            std::atomic<int>& counter;
+            explicit Guard(std::atomic<int>& c) : counter(c) {
+                counter.fetch_add(1);
+            }
+            ~Guard() { counter.fetch_sub(1); }
+        } guard(m_inCallback);
         try {
-            if (!g_unloading.load() && g_uwpActive.load()) {
+            if (!m_unadvised.load() && !g_unloading.load() &&
+                g_uwpActive.load()) {
                 if (type == Add) {
                     wf::IInspectable obj;
                     if (SUCCEEDED(m_diag->GetIInspectableFromHandle(
@@ -2990,8 +3153,20 @@ public:
                         }
                     }
                 } else if (type == Remove) {
-                    std::lock_guard<std::mutex> lock(g_uwpMutex);
-                    g_uwpSaved.erase(element.Handle);
+                    std::optional<UwpSavedState> removed;
+                    {
+                        std::lock_guard<std::mutex> lock(g_uwpMutex);
+                        if (g_uwpSaved) {
+                            auto it = g_uwpSaved->find(element.Handle);
+                            if (it != g_uwpSaved->end()) {
+                                removed.emplace(std::move(it->second));
+                                g_uwpSaved->erase(it);
+                            }
+                        }
+                    }
+                    if (removed) {
+                        RestoreUwpElement(*removed);
+                    }
                 }
             }
             if (m_hooks) {
@@ -3016,6 +3191,9 @@ public:
 private:
     winrt::com_ptr<IXamlDiagnostics> m_diag;
     winrt::com_ptr<IXamlDiagnosticsTestHooks> m_hooks;
+    std::atomic<HANDLE> m_adviseThread{nullptr};
+    std::atomic<int> m_inCallback{0};
+    std::atomic<bool> m_unadvised{false};
 };
 
 // {6A1E7E41-3E0D-4B52-9A61-3B44B1A9D301}
@@ -3037,7 +3215,7 @@ public:
             std::swap(g_uwpWatcher, prev);
             ReleaseSRWLockExclusive(&g_uwpWatcherLock);
         }
-        if (prev) prev->Unadvise();
+        if (prev) prev->UnadviseAndWait();
 
         m_site.copy_from(pUnkSite);
         if (m_site) {
@@ -3064,6 +3242,7 @@ private:
 
 struct WinUi3SavedState {
     winrt::weak_ref<mux::FrameworkElement> weakEl;
+    DWORD threadId = 0;
     bool hasBg = false;
     wf::IInspectable origBg{nullptr};
     mux::DependencyProperty bgProp{nullptr};
@@ -3087,9 +3266,16 @@ struct WinUi3SavedState {
 };
 
 static std::mutex g_wu3Mutex;
-static std::unordered_map<InstanceHandle, WinUi3SavedState> g_wu3Saved;
+[[clang::no_destroy]] static std::optional<
+    std::unordered_map<InstanceHandle, WinUi3SavedState>>
+    g_wu3Saved;
 static std::atomic<bool> g_wu3Active{false};
 static thread_local bool g_wu3PropModifying = false;
+
+static std::unordered_map<InstanceHandle, WinUi3SavedState>& EnsureWu3Saved() {
+    if (!g_wu3Saved) g_wu3Saved.emplace();
+    return *g_wu3Saved;
+}
 
 static void AttachWu3BgLock(WinUi3SavedState& st,
                             mux::FrameworkElement const& fe,
@@ -3147,8 +3333,9 @@ static bool HasWu3Ancestor(mux::DependencyObject const& obj,
 
 static WinUi3SavedState& GetOrSaveWu3(InstanceHandle handle,
                                       mux::FrameworkElement const& fe) {
-    auto& st = g_wu3Saved[handle];
+    auto& st = EnsureWu3Saved()[handle];
     if (!st.weakEl.get()) st.weakEl = winrt::make_weak(fe);
+    if (st.threadId == 0) st.threadId = GetCurrentThreadId();
     return st;
 }
 
@@ -3428,90 +3615,134 @@ static void ApplyWu3Styling(InstanceHandle handle,
     }
 }
 
-static void RestoreAllWu3Elements() {
-    std::unordered_map<InstanceHandle, WinUi3SavedState> copy;
+static void RestoreWu3Element(WinUi3SavedState const& st) {
+    auto fe = st.weakEl.get();
+    if (!fe) return;
+    try {
+        if (st.bgChangedTok != 0 && st.bgProp) {
+            fe.UnregisterPropertyChangedCallback(st.bgProp, st.bgChangedTok);
+        }
+        if (st.hasEvents) {
+            fe.PointerEntered(st.enteredTok);
+            fe.PointerExited(st.exitedTok);
+            fe.PointerPressed(st.pressedTok);
+            fe.PointerReleased(st.releasedTok);
+        }
+        if (st.hasTransform) {
+            fe.RenderTransform(st.origTransform);
+            fe.RenderTransformOrigin(st.origOrigin);
+        }
+        if (st.hasVisibility) fe.Visibility(st.origVisibility);
+        auto restoreProp = [&](mux::DependencyProperty const& dp,
+                               wf::IInspectable const& val) {
+            g_wu3PropModifying = true;
+            if (!val || val == mux::DependencyProperty::UnsetValue()) {
+                fe.ClearValue(dp);
+            } else {
+                fe.SetValue(dp, val);
+            }
+            g_wu3PropModifying = false;
+        };
+        if (auto p = fe.try_as<muxc::Panel>()) {
+            if (st.hasBg) {
+                restoreProp(muxc::Panel::BackgroundProperty(), st.origBg);
+            }
+            if (auto g = fe.try_as<muxc::Grid>()) {
+                if (st.hasBorderBrush) {
+                    restoreProp(muxc::Grid::BorderBrushProperty(),
+                                st.origBorderBrush);
+                }
+                if (st.hasBorderThickness) {
+                    restoreProp(muxc::Grid::BorderThicknessProperty(),
+                                st.origBorderThickness);
+                }
+                if (st.hasCornerRadius) {
+                    restoreProp(muxc::Grid::CornerRadiusProperty(),
+                                st.origCornerRadius);
+                }
+            }
+        } else if (auto b = fe.try_as<muxc::Border>()) {
+            if (st.hasBg) {
+                restoreProp(muxc::Border::BackgroundProperty(), st.origBg);
+            }
+            if (st.hasBorderBrush) {
+                restoreProp(muxc::Border::BorderBrushProperty(),
+                            st.origBorderBrush);
+            }
+            if (st.hasBorderThickness) {
+                restoreProp(muxc::Border::BorderThicknessProperty(),
+                            st.origBorderThickness);
+            }
+            if (st.hasCornerRadius) {
+                restoreProp(muxc::Border::CornerRadiusProperty(),
+                            st.origCornerRadius);
+            }
+        } else if (auto ctrl = fe.try_as<muxc::Control>()) {
+            if (st.hasBg) {
+                restoreProp(muxc::Control::BackgroundProperty(), st.origBg);
+            }
+            if (st.hasBorderBrush) {
+                restoreProp(muxc::Control::BorderBrushProperty(),
+                            st.origBorderBrush);
+            }
+            if (st.hasBorderThickness) {
+                restoreProp(muxc::Control::BorderThicknessProperty(),
+                            st.origBorderThickness);
+            }
+            if (st.hasCornerRadius) {
+                restoreProp(muxc::Control::CornerRadiusProperty(),
+                            st.origCornerRadius);
+            }
+        }
+    } catch (...) {
+        g_wu3PropModifying = false;
+    }
+}
+
+static void WINAPI RestoreWu3ForCurrentThread(PVOID) {
+    const DWORD tid = GetCurrentThreadId();
+    std::vector<WinUi3SavedState> mine;
     {
         std::lock_guard<std::mutex> lock(g_wu3Mutex);
-        copy.swap(g_wu3Saved);
+        if (!g_wu3Saved) return;
+        for (auto it = g_wu3Saved->begin(); it != g_wu3Saved->end();) {
+            if (it->second.threadId == tid) {
+                mine.push_back(std::move(it->second));
+                it = g_wu3Saved->erase(it);
+            } else {
+                ++it;
+            }
+        }
     }
-    for (auto& [handle, st] : copy) {
-        auto fe = st.weakEl.get();
-        if (!fe) continue;
-        try {
-            if (st.bgChangedTok != 0 && st.bgProp) {
-                fe.UnregisterPropertyChangedCallback(st.bgProp, st.bgChangedTok);
-            }
-            if (st.hasEvents) {
-                fe.PointerEntered(st.enteredTok);
-                fe.PointerExited(st.exitedTok);
-                fe.PointerPressed(st.pressedTok);
-                fe.PointerReleased(st.releasedTok);
-            }
-            if (st.hasTransform) {
-                fe.RenderTransform(st.origTransform);
-                fe.RenderTransformOrigin(st.origOrigin);
-            }
-            if (st.hasVisibility) fe.Visibility(st.origVisibility);
-            auto restoreProp = [&](mux::DependencyProperty const& dp,
-                                   wf::IInspectable const& val) {
-                if (!val || val == mux::DependencyProperty::UnsetValue()) {
-                    fe.ClearValue(dp);
-                } else {
-                    fe.SetValue(dp, val);
-                }
-            };
-            if (auto p = fe.try_as<muxc::Panel>()) {
-                if (st.hasBg) {
-                    restoreProp(muxc::Panel::BackgroundProperty(), st.origBg);
-                }
-                if (auto g = fe.try_as<muxc::Grid>()) {
-                    if (st.hasBorderBrush) {
-                        restoreProp(muxc::Grid::BorderBrushProperty(),
-                                    st.origBorderBrush);
-                    }
-                    if (st.hasBorderThickness) {
-                        restoreProp(muxc::Grid::BorderThicknessProperty(),
-                                    st.origBorderThickness);
-                    }
-                    if (st.hasCornerRadius) {
-                        restoreProp(muxc::Grid::CornerRadiusProperty(),
-                                    st.origCornerRadius);
-                    }
-                }
-            } else if (auto b = fe.try_as<muxc::Border>()) {
-                if (st.hasBg) {
-                    restoreProp(muxc::Border::BackgroundProperty(), st.origBg);
-                }
-                if (st.hasBorderBrush) {
-                    restoreProp(muxc::Border::BorderBrushProperty(),
-                                st.origBorderBrush);
-                }
-                if (st.hasBorderThickness) {
-                    restoreProp(muxc::Border::BorderThicknessProperty(),
-                                st.origBorderThickness);
-                }
-                if (st.hasCornerRadius) {
-                    restoreProp(muxc::Border::CornerRadiusProperty(),
-                                st.origCornerRadius);
-                }
-            } else if (auto ctrl = fe.try_as<muxc::Control>()) {
-                if (st.hasBg) {
-                    restoreProp(muxc::Control::BackgroundProperty(), st.origBg);
-                }
-                if (st.hasBorderBrush) {
-                    restoreProp(muxc::Control::BorderBrushProperty(),
-                                st.origBorderBrush);
-                }
-                if (st.hasBorderThickness) {
-                    restoreProp(muxc::Control::BorderThicknessProperty(),
-                                st.origBorderThickness);
-                }
-                if (st.hasCornerRadius) {
-                    restoreProp(muxc::Control::CornerRadiusProperty(),
-                                st.origCornerRadius);
+    for (auto& st : mine) {
+        RestoreWu3Element(st);
+    }
+    // `mine` releases all strong XAML references on this UI thread.
+}
+
+static void RestoreAllWu3Elements(bool resetMap) {
+    std::vector<DWORD> tids;
+    {
+        std::lock_guard<std::mutex> lock(g_wu3Mutex);
+        if (g_wu3Saved) {
+            for (const auto& [handle, st] : *g_wu3Saved) {
+                if (st.threadId != 0 &&
+                    std::find(tids.begin(), tids.end(), st.threadId) ==
+                        tids.end()) {
+                    tids.push_back(st.threadId);
                 }
             }
-        } catch (...) {
+        }
+    }
+    for (DWORD tid : tids) {
+        if (HWND hwnd = FindThreadWindow(tid)) {
+            RunFromWindowThread(hwnd, RestoreWu3ForCurrentThread, nullptr);
+        }
+    }
+    if (resetMap) {
+        std::lock_guard<std::mutex> lock(g_wu3Mutex);
+        if (g_wu3Saved && g_wu3Saved->empty()) {
+            g_wu3Saved.reset();
         }
     }
 }
@@ -3525,34 +3756,62 @@ public:
         : m_diag(site.as<IXamlDiagnostics>()) {
         m_diag->QueryInterface(kIidIXamlDiagnosticsTestHooks,
                                m_hooks.put_void());
+        AddRef();
         HANDLE th = CreateThread(
             nullptr, 0,
             [](LPVOID p) -> DWORD {
                 auto* self = reinterpret_cast<WinUi3TreeWatcher*>(p);
-                self->m_diag.as<IVisualTreeService3>()->AdviseVisualTreeChange(
-                    self);
+                if (!self->m_unadvised.load() && !g_unloading.load()) {
+                    self->m_diag.as<IVisualTreeService3>()
+                        ->AdviseVisualTreeChange(self);
+                }
                 self->Release();
                 return 0;
             },
             this, 0, nullptr);
         if (th) {
-            AddRef();
+            m_adviseThread.store(th);
+        } else {
+            Release();
+        }
+    }
+
+    ~WinUi3TreeWatcher() {
+        if (HANDLE th = m_adviseThread.exchange(nullptr)) {
             CloseHandle(th);
         }
     }
 
-    void Unadvise() {
+    void UnadviseAndWait() {
+        m_unadvised.store(true);
+        if (HANDLE th = m_adviseThread.exchange(nullptr)) {
+            if (GetThreadId(th) != GetCurrentThreadId()) {
+                WaitForSingleObject(th, 5000);
+            }
+            CloseHandle(th);
+        }
         try {
             m_diag.as<IVisualTreeService3>()->UnadviseVisualTreeChange(this);
         } catch (...) {
+        }
+        for (int i = 0; i < 200 && m_inCallback.load() > 0; i++) {
+            Sleep(10);
         }
     }
 
     HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation,
                                                  VisualElement element,
                                                  VisualMutationType type) override {
+        struct Guard {
+            std::atomic<int>& counter;
+            explicit Guard(std::atomic<int>& c) : counter(c) {
+                counter.fetch_add(1);
+            }
+            ~Guard() { counter.fetch_sub(1); }
+        } guard(m_inCallback);
         try {
-            if (!g_unloading.load() && g_wu3Active.load()) {
+            if (!m_unadvised.load() && !g_unloading.load() &&
+                g_wu3Active.load()) {
                 if (type == Add) {
                     wf::IInspectable obj;
                     if (SUCCEEDED(m_diag->GetIInspectableFromHandle(
@@ -3566,8 +3825,20 @@ public:
                         }
                     }
                 } else if (type == Remove) {
-                    std::lock_guard<std::mutex> lock(g_wu3Mutex);
-                    g_wu3Saved.erase(element.Handle);
+                    std::optional<WinUi3SavedState> removed;
+                    {
+                        std::lock_guard<std::mutex> lock(g_wu3Mutex);
+                        if (g_wu3Saved) {
+                            auto it = g_wu3Saved->find(element.Handle);
+                            if (it != g_wu3Saved->end()) {
+                                removed.emplace(std::move(it->second));
+                                g_wu3Saved->erase(it);
+                            }
+                        }
+                    }
+                    if (removed) {
+                        RestoreWu3Element(*removed);
+                    }
                 }
             }
             if (m_hooks) {
@@ -3592,6 +3863,9 @@ public:
 private:
     winrt::com_ptr<IXamlDiagnostics> m_diag;
     winrt::com_ptr<IXamlDiagnosticsTestHooks> m_hooks;
+    std::atomic<HANDLE> m_adviseThread{nullptr};
+    std::atomic<int> m_inCallback{0};
+    std::atomic<bool> m_unadvised{false};
 };
 
 // {B82F5E19-4C7A-4D28-8F03-7C91E2A4B502}
@@ -3614,7 +3888,7 @@ public:
             std::swap(g_wu3Watcher, prev);
             ReleaseSRWLockExclusive(&g_wu3WatcherLock);
         }
-        if (prev) prev->Unadvise();
+        if (prev) prev->UnadviseAndWait();
 
         m_site.copy_from(pUnkSite);
         if (m_site) {
@@ -4586,11 +4860,12 @@ static void ProcessTopLevelWindow(HWND hwnd, bool pulse) {
     // in the gap between floating cards).
     if (g_process == HostProcess::ShellHost &&
         g_settings.enableNotificationCenter.load() &&
+        !g_uwpTapInjected.load() &&
         _wcsicmp(cls, L"ControlCenterWindow") == 0) {
         RunFromWindowThreadViaPostMessage(
             hwnd,
             [](PVOID) {
-                if (g_unloading.load()) return;
+                if (g_unloading.load() || g_uwpTapInjected.load()) return;
                 g_uwpActive.store(true);
                 InjectUwpTapOnce();
             },
@@ -4599,6 +4874,7 @@ static void ProcessTopLevelWindow(HWND hwnd, bool pulse) {
     }
     if (g_process == HostProcess::ShellExperience &&
         g_settings.enableNotificationCenter.load() &&
+        !g_uwpTapInjected.load() &&
         _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
         g_uwpActive.store(true);
         InjectUwpTapOnce();
@@ -4685,6 +4961,10 @@ static void ProcessTopLevelWindow(HWND hwnd, bool pulse) {
                     },
                     hwnd);
                 tw->setFeAcrylic = true;
+            }
+            if (!g_wu3TapInjected.load()) {
+                g_wu3Active.store(true);
+                InjectWu3TapOnce();
             }
             if (pulse) SchedulePulse(hwnd);
         }
@@ -4842,14 +5122,14 @@ static LSTATUS WINAPI RegQueryValueExW_Hook(HKEY hKey,
 }
 
 static void TryAttachExplorerUwpTap(HWND hwnd) {
-    if (g_unloading.load()) return;
+    if (g_unloading.load() || g_uwpTapInjected.load()) return;
     g_uwpActive.store(true);
     HRESULT hr = InjectUwpTapOnce();
-    if (FAILED(hr) && hwnd) {
+    if (FAILED(hr) && hwnd && !g_uwpTapInjected.load()) {
         RunFromWindowThreadViaPostMessage(
             hwnd,
             [](PVOID) {
-                if (g_unloading.load()) return;
+                if (g_unloading.load() || g_uwpTapInjected.load()) return;
                 g_uwpActive.store(true);
                 InjectUwpTapOnce();
             },
@@ -4883,40 +5163,35 @@ static void OnShellWindowCreated(HWND hwnd, HWND parent) {
                 TryAttachExplorerUwpTap(hwnd);
             }
         }
-        if (IsRealFileExplorerWindow(hwnd) &&
-            g_settings.enableFileExplorer.load()) {
-            g_wu3Active.store(true);
-            ApplyExplorerWindowAcrylic(hwnd, true);
-            InjectWu3TapOnce();
-        } else if (_wcsicmp(cls, L"XamlExplorerHostIslandWindow_WASDK") == 0 &&
-                   g_settings.enableFileExplorer.load()) {
+        if (_wcsicmp(cls, L"XamlExplorerHostIslandWindow_WASDK") == 0 &&
+            g_settings.enableFileExplorer.load() && !g_wu3TapInjected.load()) {
             g_wu3Active.store(true);
             InjectWu3TapOnce();
         }
     } else if ((g_process == HostProcess::StartMenu ||
                 g_process == HostProcess::Search) &&
                _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0 &&
-               IsProcessEnabledForUwp()) {
+               IsProcessEnabledForUwp() && !g_uwpTapInjected.load()) {
         g_uwpActive.store(true);
         InjectUwpTapOnce();
     } else if (g_process == HostProcess::ShellExperience &&
                _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0 &&
-               IsProcessEnabledForUwp()) {
+               IsProcessEnabledForUwp() && !g_uwpTapInjected.load()) {
         RunFromWindowThreadViaPostMessage(
             hwnd,
             [](PVOID) {
-                if (g_unloading.load()) return;
+                if (g_unloading.load() || g_uwpTapInjected.load()) return;
                 g_uwpActive.store(true);
                 InjectUwpTapOnce();
             },
             nullptr);
     } else if (g_process == HostProcess::ShellHost &&
                _wcsicmp(cls, L"ControlCenterWindow") == 0 &&
-               IsProcessEnabledForUwp()) {
+               IsProcessEnabledForUwp() && !g_uwpTapInjected.load()) {
         RunFromWindowThreadViaPostMessage(
             hwnd,
             [](PVOID) {
-                if (g_unloading.load()) return;
+                if (g_unloading.load() || g_uwpTapInjected.load()) return;
                 g_uwpActive.store(true);
                 InjectUwpTapOnce();
             },
@@ -5097,13 +5372,14 @@ static void AttachExistingXamlTrees() {
             g_uwpActive.store(true);
             InjectUwpTapOnce();
         }
-    } else if (g_process == HostProcess::ShellHost && IsProcessEnabledForUwp()) {
+    } else if (g_process == HostProcess::ShellHost &&
+               IsProcessEnabledForUwp() && !g_uwpTapInjected.load()) {
         auto ctrls = FindProcessWindowsByClass(L"ControlCenterWindow");
         if (!ctrls.empty()) {
             RunFromWindowThreadViaPostMessage(
                 ctrls[0],
                 [](PVOID) {
-                    if (g_unloading.load()) return;
+                    if (g_unloading.load() || g_uwpTapInjected.load()) return;
                     g_uwpActive.store(true);
                     InjectUwpTapOnce();
                 },
@@ -5125,37 +5401,38 @@ BOOL Wh_ModInit() {
             GetProcAddress(user32, "SetWindowCompositionAttribute"));
     }
 
-    if (HMODULE kb = GetModuleHandleW(L"kernelbase.dll")) {
-        if (auto pOpen = GetProcAddress(kb, "RegOpenKeyExW")) {
-            Wh_SetFunctionHook(reinterpret_cast<void*>(pOpen),
-                               reinterpret_cast<void*>(RegOpenKeyExW_Hook),
-                               reinterpret_cast<void**>(&RegOpenKeyExW_Original));
+    // Skip XAML-only registry & window-creation hooks in rundll32.exe.
+    if (g_process != HostProcess::Rundll32) {
+        if (HMODULE kb = GetModuleHandleW(L"kernelbase.dll")) {
+            if (auto pOpen = reinterpret_cast<RegOpenKeyExW_t>(
+                    GetProcAddress(kb, "RegOpenKeyExW"))) {
+                WindhawkUtils::SetFunctionHook(pOpen, RegOpenKeyExW_Hook,
+                                               &RegOpenKeyExW_Original);
+            }
+            if (auto pQuery = reinterpret_cast<RegQueryValueExW_t>(
+                    GetProcAddress(kb, "RegQueryValueExW"))) {
+                WindhawkUtils::SetFunctionHook(pQuery, RegQueryValueExW_Hook,
+                                               &RegQueryValueExW_Original);
+            }
         }
-        if (auto pQuery = GetProcAddress(kb, "RegQueryValueExW")) {
-            Wh_SetFunctionHook(
-                reinterpret_cast<void*>(pQuery),
-                reinterpret_cast<void*>(RegQueryValueExW_Hook),
-                reinterpret_cast<void**>(&RegQueryValueExW_Original));
-        }
-    }
 
-    if (user32) {
-        if (auto pCwe = GetProcAddress(user32, "CreateWindowExW")) {
-            Wh_SetFunctionHook(reinterpret_cast<void*>(pCwe),
-                               reinterpret_cast<void*>(CreateWindowExW_Hook),
-                               reinterpret_cast<void**>(&CreateWindowExW_Original));
-        }
-        if (auto pCib = GetProcAddress(user32, "CreateWindowInBand")) {
-            Wh_SetFunctionHook(
-                reinterpret_cast<void*>(pCib),
-                reinterpret_cast<void*>(CreateWindowInBand_Hook),
-                reinterpret_cast<void**>(&CreateWindowInBand_Original));
-        }
-        if (auto pCibEx = GetProcAddress(user32, "CreateWindowInBandEx")) {
-            Wh_SetFunctionHook(
-                reinterpret_cast<void*>(pCibEx),
-                reinterpret_cast<void*>(CreateWindowInBandEx_Hook),
-                reinterpret_cast<void**>(&CreateWindowInBandEx_Original));
+        if (user32) {
+            if (auto pCwe = reinterpret_cast<CreateWindowExW_t>(
+                    GetProcAddress(user32, "CreateWindowExW"))) {
+                WindhawkUtils::SetFunctionHook(pCwe, CreateWindowExW_Hook,
+                                               &CreateWindowExW_Original);
+            }
+            if (auto pCib = reinterpret_cast<CreateWindowInBand_t>(
+                    GetProcAddress(user32, "CreateWindowInBand"))) {
+                WindhawkUtils::SetFunctionHook(pCib, CreateWindowInBand_Hook,
+                                               &CreateWindowInBand_Original);
+            }
+            if (auto pCibEx = reinterpret_cast<CreateWindowInBandEx_t>(
+                    GetProcAddress(user32, "CreateWindowInBandEx"))) {
+                WindhawkUtils::SetFunctionHook(pCibEx,
+                                               CreateWindowInBandEx_Hook,
+                                               &CreateWindowInBandEx_Original);
+            }
         }
     }
 
@@ -5233,45 +5510,42 @@ void Wh_ModSettingsChanged() {
     Wh_Log(L"Liquid Glass System v3.1.0 settings changed");
     LoadSettings();
 
-    g_uwpActive.store(IsProcessEnabledForUwp());
-    g_wu3Active.store(g_process == HostProcess::Explorer &&
-                      g_settings.enableFileExplorer.load());
+    // Pause styling, tear down watchers & wait for callbacks before restoring.
+    g_uwpActive.store(false);
+    g_wu3Active.store(false);
 
-    RestoreAllUwpElements();
-    RestoreAllWu3Elements();
+    {
+        winrt::com_ptr<UwpTreeWatcher> w;
+        AcquireSRWLockExclusive(&g_uwpWatcherLock);
+        std::swap(g_uwpWatcher, w);
+        ReleaseSRWLockExclusive(&g_uwpWatcherLock);
+        if (w) {
+            w->UnadviseAndWait();
+            g_uwpTapInjected.store(false);
+        }
+    }
+    {
+        winrt::com_ptr<WinUi3TreeWatcher> w;
+        AcquireSRWLockExclusive(&g_wu3WatcherLock);
+        std::swap(g_wu3Watcher, w);
+        ReleaseSRWLockExclusive(&g_wu3WatcherLock);
+        if (w) {
+            w->UnadviseAndWait();
+            g_wu3TapInjected.store(false);
+        }
+    }
+
+    RestoreAllUwpElements(false);
+    RestoreAllWu3Elements(false);
 
     if (g_wakeEvent) {
         g_reapplyRequested.store(true);
         SetEvent(g_wakeEvent);
     }
 
-    // Re-advise watchers so newly toggled styles re-apply cleanly.
-    if (g_uwpActive.load()) {
-        winrt::com_ptr<UwpTreeWatcher> w;
-        AcquireSRWLockShared(&g_uwpWatcherLock);
-        w = g_uwpWatcher;
-        ReleaseSRWLockShared(&g_uwpWatcherLock);
-        if (w) {
-            w->Unadvise();
-            g_uwpTapInjected.store(false);
-            AcquireSRWLockExclusive(&g_uwpWatcherLock);
-            g_uwpWatcher = nullptr;
-            ReleaseSRWLockExclusive(&g_uwpWatcherLock);
-        }
-    }
-    if (g_wu3Active.load()) {
-        winrt::com_ptr<WinUi3TreeWatcher> w;
-        AcquireSRWLockShared(&g_wu3WatcherLock);
-        w = g_wu3Watcher;
-        ReleaseSRWLockShared(&g_wu3WatcherLock);
-        if (w) {
-            w->Unadvise();
-            g_wu3TapInjected.store(false);
-            AcquireSRWLockExclusive(&g_wu3WatcherLock);
-            g_wu3Watcher = nullptr;
-            ReleaseSRWLockExclusive(&g_wu3WatcherLock);
-        }
-    }
+    g_uwpActive.store(IsProcessEnabledForUwp());
+    g_wu3Active.store(g_process == HostProcess::Explorer &&
+                      g_settings.enableFileExplorer.load());
     AttachExistingXamlTrees();
 }
 
@@ -5281,30 +5555,37 @@ void Wh_ModUninit() {
     g_uwpActive.store(false);
     g_wu3Active.store(false);
 
-    {
-        winrt::com_ptr<UwpTreeWatcher> w;
-        AcquireSRWLockExclusive(&g_uwpWatcherLock);
-        std::swap(g_uwpWatcher, w);
-        ReleaseSRWLockExclusive(&g_uwpWatcherLock);
-        if (w) w->Unadvise();
-    }
-    {
-        winrt::com_ptr<WinUi3TreeWatcher> w;
-        AcquireSRWLockExclusive(&g_wu3WatcherLock);
-        std::swap(g_wu3Watcher, w);
-        ReleaseSRWLockExclusive(&g_wu3WatcherLock);
-        if (w) w->Unadvise();
-    }
-
-    RestoreAllUwpElements();
-    RestoreAllWu3Elements();
-
+    // 1. Stop worker thread first so it cannot post new TAP messages.
     if (g_stopEvent) SetEvent(g_stopEvent);
     if (g_workerThread) {
         WaitForSingleObject(g_workerThread, INFINITE);
         CloseHandle(g_workerThread);
         g_workerThread = nullptr;
     }
+
+    // 2. Unhook any pending WH_GETMESSAGE callbacks and wait out in-flight ones.
+    CancelAllPendingPostMessages();
+
+    // 3. Unadvise watchers, wait for advise threads and in-flight tree callbacks.
+    {
+        winrt::com_ptr<UwpTreeWatcher> w;
+        AcquireSRWLockExclusive(&g_uwpWatcherLock);
+        std::swap(g_uwpWatcher, w);
+        ReleaseSRWLockExclusive(&g_uwpWatcherLock);
+        if (w) w->UnadviseAndWait();
+    }
+    {
+        winrt::com_ptr<WinUi3TreeWatcher> w;
+        AcquireSRWLockExclusive(&g_wu3WatcherLock);
+        std::swap(g_wu3Watcher, w);
+        ReleaseSRWLockExclusive(&g_wu3WatcherLock);
+        if (w) w->UnadviseAndWait();
+    }
+
+    // 4. Restore and release all XAML objects on their own UI threads.
+    RestoreAllUwpElements(true);
+    RestoreAllWu3Elements(true);
+
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
