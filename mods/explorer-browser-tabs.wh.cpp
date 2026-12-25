@@ -2,7 +2,7 @@
 // @id              explorer-browser-tabs
 // @name            Browser-Like Explorer Tabs
 // @description     Drag File Explorer's tabs as in a web browser: they slide aside, pull out into a window, and drop into any other window
-// @version         1.0
+// @version         1.1
 // @author          Niccc2007
 // @github          https://github.com/uukjtisa
 // @include         explorer.exe
@@ -27,6 +27,9 @@ in a web browser.
   window already shows your folder while you hold it.
 * A window with **one tab** moves along with that tab, and can be dropped into another.
 * **Esc** puts a pulled-out tab back.
+
+The same for Windows Terminal: [Browser-Like Terminal Tabs](https://windhawk.net/mods/terminal-browser-tabs).
+A home page and instant search for File Explorer, from the same maker: [Filet-Explorer](https://github.com/uukjtisa/filet-explorer).
 
 ## Good to know
 
@@ -1302,9 +1305,13 @@ using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
 HWND WINAPI CreateWindowExW_Hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD style, int x, int y, int w, int h, HWND parent, HMENU menu, HINSTANCE inst, LPVOID param) {
     Inside inside;
-    Order* order = cls && !IS_INTRESOURCE(cls) && !_wcsicmp(cls, L"CabinetWClass") ? TakeOrder() : nullptr;
-    if (!order) return CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
-    g_making++;
+    if (!cls || IS_INTRESOURCE(cls) || _wcsicmp(cls, L"CabinetWClass")) return CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
+    g_making++;  // Before the order is taken: from then on this window has to be waited for.
+    Order* order = TakeOrder();
+    if (!order) {
+        g_making--;
+        return CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
+    }
     g_hiding = true;
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, Hiding, nullptr, GetCurrentThreadId());
     HWND made = CreateWindowExW_Original(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
@@ -1387,7 +1394,7 @@ LoadLibraryExW_t LoadLibraryExW_Original;
 HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
     Inside inside;
     HMODULE m = LoadLibraryExW_Original(name, file, flags);
-    if (m && !g_hooked && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) && GetModuleHandleW(L"FileExplorerExtensions.dll") == m)
+    if (m && !g_hooked && !g_unloading && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE)) && GetModuleHandleW(L"FileExplorerExtensions.dll") == m)
         if (HookTabs(m)) Wh_ApplyHookOperations();
     return m;
 }
