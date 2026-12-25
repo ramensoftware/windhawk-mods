@@ -3024,9 +3024,11 @@ static std::wstring CopyLabel() {
                   : std::wstring(g_str->copy);
 }
 
-// Sized for CopyLabel also while "Copied" shows, so the button never jumps.
+// Fits both CopyLabel and "Copied", so the button never jumps between them.
 static D2D1_RECT_F CopyRect() {
-    float width = std::max(72.0f, MeasureWidth(CopyLabel(), 12, DWRITE_FONT_WEIGHT_NORMAL) + 36.0f);
+    float text = std::max(MeasureWidth(CopyLabel(), 12, DWRITE_FONT_WEIGHT_NORMAL),
+                          MeasureWidth(g_str->copied, 12, DWRITE_FONT_WEIGHT_NORMAL));
+    float width = std::max(72.0f, text + 36.0f);
     return Rect(380.0f - width, 47.0f, 380.0f, 73.0f);
 }
 
