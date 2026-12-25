@@ -3,7 +3,7 @@
 // @name            Win+X Menu Editor
 // @name:zh-CN      Win+X 菜单编辑器
 // @description     Customize the native Windows 11 Win+X menu with a compact single-line order list, custom commands (including Windows Terminal PowerShell & Admin), and power submenu controls
-// @description:zh-CN 使用紧凑单行列表自定义 Windows 11 原版 Win+X 菜单：轻松拖拽排序、隐藏或重命名原生项，自由添加自定义程序与分隔线（开箱即用支持在 Windows 终端中打开 PowerShell 及管理员版）
+// @description:zh-CN 使用紧凑单行列表自定义 Windows 11 原版 Win+X 菜单：轻松上下排序、隐藏或重命名原生项，自由添加自定义程序与分隔线（开箱即用支持在 Windows 终端中打开 PowerShell 及管理员版）
 // @version         1.0.0
 // @author          unfly93
 // @github          https://github.com/unfly93
@@ -19,6 +19,24 @@
 
 Customize the native Windows 11 **Win+X** menu (right-click the Start button)
 with a compact, Visual-mode-friendly configuration layout.
+
+![Win+X Menu Editor preview](https://raw.githubusercontent.com/unfly93/winx-menu-editor/main/preview.png)
+
+## How it differs from Quick Link Menu
+
+`Quick Link Menu` focuses on offering a built-in catalog of shortcuts while
+keeping the stock Windows menu structure and order. **Win+X Menu Editor** is
+designed as a free-form layout and custom command-line editor:
+
+- **Full-menu reordering:** Freely reorder, hide, or insert separators anywhere
+  across all native Win+X items and custom slots.
+- **Arbitrary custom commands:** Launch any executable, `.msc`, `.cpl`, URI, or
+  command with custom arguments, working directory, and optional UAC elevation
+  (e.g. launching Windows PowerShell inside Windows Terminal).
+- **Native item renaming:** Override display labels of individual stock items
+  while leaving unmodified ones native.
+- **Lossless stock restoration:** Reinsert deleted native items back into their
+  original Windows 11 positions without removing or displacing custom commands.
 
 ## Features
 
@@ -54,7 +72,7 @@ with a compact, Visual-mode-friendly configuration layout.
 
 ## Compatibility
 
-Requires Windows 11 x64 with the standard XAML Win+X menu. Mods that replace
+Requires Windows 11 (x64; ARM64 untested) with the standard XAML Win+X menu. Mods that replace
 the Windows 11 Win+X menu with the legacy Windows 10 Win32 menu are
 incompatible. Compatible with Windhawk 1.7.3+ (uses `#! $showIf` / `#! $hideIf`
 compatibility annotations that activate automatically on Windhawk 2.0+).
@@ -295,12 +313,9 @@ compatibility annotations that activate automatically on Windhawk 2.0+).
   - fallbackOnEmpty: true
     $name: "Fall back to stock menu if empty"
     $name:zh-CN: "菜单为空时回退系统原版"
-  - keepUnknownStockItems: false
+  - keepUnknownStockItems: true
     $name: "Append unrecognized stock items"
     $name:zh-CN: "末尾保留未识别的系统原生项"
-  - debugLog: false
-    $name: "Enable debug logging"
-    $name:zh-CN: "启用调试日志"
   $name: "General settings"
   $name:zh-CN: "常规设置"
 */
@@ -429,8 +444,7 @@ struct Settings {
     bool restoreMissingStockItems{false};
     bool cleanSeparators{true};
     bool fallbackOnEmpty{true};
-    bool keepUnknownStockItems{false};
-    bool debugLog{false};
+    bool keepUnknownStockItems{true};
     PowerSettings power;
     std::vector<std::wstring> menuOrder;
     std::vector<CustomCommand> customItems;
@@ -458,7 +472,7 @@ struct MenuSession {
 [[clang::no_destroy]] std::unique_ptr<MenuSession> session;
 // Holds XAML references that must be released on the taskbar thread.
 [[clang::no_destroy]] std::optional<std::vector<SubmenuCleanup>> pendingSubmenuCleanups;
-[[clang::no_destroy]] winrt::weak_ref<C::MenuFlyout> observedMenu;
+winrt::weak_ref<C::MenuFlyout> observedMenu;
 [[clang::no_destroy]] P::FlyoutBase::Opening_revoker openingHandler;
 
 std::mutex settingsLock;
@@ -553,7 +567,7 @@ StockId ParseStockId(std::wstring_view value) {
     return StockId::Unknown;
 }
 
-// Parses "custom1".."custom99" into a 0-based index (0..98).
+// Parses "custom1".."custom1000" into a 0-based index (0..999).
 std::optional<size_t> ParseCustomSlotIndex(std::wstring_view token) {
     if (!StartsWithInsensitive(token, L"custom") || token.size() <= 6) return std::nullopt;
     const auto digits = token.substr(6);
@@ -566,10 +580,9 @@ std::optional<size_t> ParseCustomSlotIndex(std::wstring_view token) {
     return value >= 1 ? std::optional<size_t>(value - 1) : std::nullopt;
 }
 
-std::wstring SystemPath(std::wstring_view name, bool windowsRoot = false) {
+std::wstring SystemPath(std::wstring_view name) {
     wchar_t directory[MAX_PATH]{};
-    const auto size = windowsRoot ? GetWindowsDirectoryW(directory, ARRAYSIZE(directory))
-                                  : GetSystemDirectoryW(directory, ARRAYSIZE(directory));
+    const auto size = GetSystemDirectoryW(directory, ARRAYSIZE(directory));
     if (!size || size >= ARRAYSIZE(directory)) return {};
     auto path = std::wstring(directory) + L'\\' + std::wstring(name);
     std::replace(path.begin(), path.end(), L'/', L'\\');
@@ -674,15 +687,18 @@ PowerActionId IdentifyPowerAction(std::wstring_view caption) {
     return PowerActionId::Unknown;
 }
 
-std::wstring LockCaption() {
-    auto label = IndirectString(L"@{windows?ms-resource://windows.ui.logon/resources/Lock/Text}");
-    if (!label.empty()) return label;
-    wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
-    if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), locale, ARRAYSIZE(locale), 0) &&
-        std::wstring_view(locale).starts_with(L"zh")) {
-        return L"锁定";
-    }
-    return L"Lock";
+std::wstring const& LockCaption() {
+    static const std::wstring cached = []() -> std::wstring {
+        auto label = IndirectString(L"@{windows?ms-resource://windows.ui.logon/resources/Lock/Text}");
+        if (!label.empty()) return label;
+        wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
+        if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), locale, ARRAYSIZE(locale), 0) &&
+            std::wstring_view(locale).starts_with(L"zh")) {
+            return L"锁定";
+        }
+        return L"Lock";
+    }();
+    return cached;
 }
 
 struct StockTitleCache {
@@ -734,7 +750,6 @@ void LoadSettings() {
     next.cleanSeparators = Wh_GetIntSetting(L"general.cleanSeparators") != 0;
     next.fallbackOnEmpty = Wh_GetIntSetting(L"general.fallbackOnEmpty") != 0;
     next.keepUnknownStockItems = Wh_GetIntSetting(L"general.keepUnknownStockItems") != 0;
-    next.debugLog = Wh_GetIntSetting(L"general.debugLog") != 0;
 
     next.power.customize = Wh_GetIntSetting(L"powerSubmenu.customize") != 0;
     next.power.signOut = Wh_GetIntSetting(L"powerSubmenu.signOut") != 0;
@@ -813,7 +828,7 @@ void InvokeOriginalItem(C::MenuFlyout const& menu, C::MenuFlyoutItem const& orig
         invoke.Invoke();
         if (menu) menu.Hide();
     } else {
-        Wh_Log(L"WinX Menu Editor: could not invoke original Win+X item '%ls'", original.Text().c_str());
+        Wh_Log(L"could not invoke original Win+X item '%ls'", original.Text().c_str());
     }
 }
 
@@ -854,6 +869,7 @@ DWORD LaunchCustomCommand(std::wstring_view rawTarget, std::wstring_view rawArgs
 
     SHELLEXECUTEINFOW info{};
     info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_ASYNCOK;
     info.lpVerb = runAsAdmin ? L"runas" : L"open";
     info.lpFile = file.c_str();
     info.lpParameters = parameters.empty() ? nullptr : parameters.c_str();
@@ -904,7 +920,7 @@ void ClosePopupWindows(std::vector<P::Popup> const& popups) noexcept {
         try {
             if (popup.IsOpen()) popup.IsOpen(false);
         } catch (...) {
-            Wh_Log(L"WinX Menu Editor: could not close submenu popup");
+            Wh_Log(L"could not close submenu popup");
         }
     }
 }
@@ -923,7 +939,7 @@ void ClosePendingSubmenuPopups(bool retry = true) noexcept {
         try {
             ClosePopupWindows(FindSubmenuPopups(cleanup));
         } catch (...) {
-            Wh_Log(L"WinX Menu Editor: could not inspect detached submenu popups");
+            Wh_Log(L"could not inspect detached submenu popups");
         }
         if (pendingSubmenuCleanups && retry && !unloading && GetTickCount64() < cleanup.retryUntil) {
             try {
@@ -968,7 +984,7 @@ void Restore() noexcept {
     try {
         if (old->menuChanged) old->menu.Items().ReplaceAll(old->original);
     } catch (...) {
-        Wh_Log(L"WinX Menu Editor: could not restore original Win+X menu");
+        Wh_Log(L"could not restore original Win+X menu");
     }
     QueueSubmenuCleanup(std::move(old->submenus));
 }
@@ -1029,10 +1045,10 @@ C::MenuFlyoutItem CreateCommandLeaf(MenuSession& pending, CustomCommand const& c
                 if (menu) menu.Hide();
                 const DWORD err = LaunchCustomCommand(target, arguments, workingDirectory, runAsAdmin);
                 if (err != ERROR_SUCCESS && err != ERROR_CANCELLED) {
-                    Wh_Log(L"WinX Menu Editor: failed to launch '%ls' (Win32 error %lu)", target.c_str(), err);
+                    Wh_Log(L"failed to launch '%ls' (Win32 error %lu)", target.c_str(), err);
                 }
             } catch (...) {
-                Wh_Log(L"WinX Menu Editor: custom command click handler failed");
+                Wh_Log(L"custom command click handler failed");
             }
         }));
     return leaf;
@@ -1057,7 +1073,7 @@ C::MenuFlyoutItem CreateProxyLeaf(MenuSession& pending, C::MenuFlyoutItem const&
             try {
                 InvokeOriginalItem(owner->menu, original);
             } catch (...) {
-                Wh_Log(L"WinX Menu Editor: original item proxy click failed");
+                Wh_Log(L"original item proxy click failed");
             }
         }));
     return leaf;
@@ -1076,11 +1092,12 @@ bool PowerActionAllowed(PowerActionId action, PowerSettings const& cfg) {
 }
 
 C::MenuFlyoutSubItem BuildCustomPowerSubmenu(MenuSession& pending, C::MenuFlyoutSubItem const& stockPower,
-                                             PowerSettings const& cfg, std::wstring const& customName) {
+                                             PowerSettings const& cfg, std::wstring const& customName,
+                                             bool copyAccessKey) {
     C::MenuFlyoutSubItem sub;
     const bool renamed = !customName.empty();
     sub.Text(renamed ? winrt::hstring(customName) : stockPower.Text());
-    if (!renamed) {
+    if (copyAccessKey) {
         const auto access = stockPower.AccessKey();
         if (!access.empty()) {
             sub.AccessKey(access);
@@ -1099,7 +1116,7 @@ C::MenuFlyoutSubItem BuildCustomPowerSubmenu(MenuSession& pending, C::MenuFlyout
                     auto menu = owner->menu;
                     if (menu) menu.Hide();
                     if (!LockWorkStation()) {
-                        Wh_Log(L"WinX Menu Editor: LockWorkStation failed (%lu)", GetLastError());
+                        Wh_Log(L"LockWorkStation failed (%lu)", GetLastError());
                     }
                 } catch (...) {
                 }
@@ -1131,15 +1148,6 @@ C::MenuFlyoutSubItem BuildCustomPowerSubmenu(MenuSession& pending, C::MenuFlyout
     return sub;
 }
 
-std::optional<size_t> FindCustomByName(std::vector<CustomCommand> const& items, std::wstring_view query) {
-    const auto normQuery = Normalize(query);
-    if (normQuery.empty()) return std::nullopt;
-    for (size_t i = 0; i < items.size(); ++i) {
-        if (!items[i].name.empty() && Normalize(items[i].name) == normQuery) return i;
-    }
-    return std::nullopt;
-}
-
 std::optional<size_t> FindStockTokenPos(std::vector<std::wstring> const& order, StockId target) {
     for (size_t i = 0; i < order.size(); ++i) {
         if (ParseStockId(order[i]) == target) return i;
@@ -1148,8 +1156,7 @@ std::optional<size_t> FindStockTokenPos(std::vector<std::wstring> const& order, 
 }
 
 bool IsSeparatorToken(std::wstring_view token) {
-    const auto trimmed = Trim(token);
-    return EqualsInsensitive(trimmed, L"separator") || trimmed == L"---";
+    return EqualsInsensitive(Trim(token), L"separator");
 }
 
 // Reinserts missing native Win+X stock items at their canonical relative positions
@@ -1249,17 +1256,15 @@ void TryPatchMenu(C::MenuFlyout const& menu) {
 
     const auto effectiveOrder = BuildEffectiveOrder(cfg, stock);
 
-    if (cfg.debugLog) {
-        Wh_Log(L"WinX Menu Editor: stock=%lu, order=%lu (effective=%lu), custom=%lu, restore=%d",
-               static_cast<unsigned long>(stock.originalItems.size()),
-               static_cast<unsigned long>(cfg.menuOrder.size()),
-               static_cast<unsigned long>(effectiveOrder.size()),
-               static_cast<unsigned long>(cfg.customItems.size()),
-               cfg.restoreMissingStockItems ? 1 : 0);
-        for (auto const& spec : kStockSpecs) {
-            if (stock.byId[static_cast<size_t>(spec.id)]) {
-                Wh_Log(L"  recognized stock: %ls", spec.keyName);
-            }
+    Wh_Log(L"stock=%lu, order=%lu (effective=%lu), custom=%lu, restore=%d",
+           static_cast<unsigned long>(stock.originalItems.size()),
+           static_cast<unsigned long>(cfg.menuOrder.size()),
+           static_cast<unsigned long>(effectiveOrder.size()),
+           static_cast<unsigned long>(cfg.customItems.size()),
+           cfg.restoreMissingStockItems ? 1 : 0);
+    for (auto const& spec : kStockSpecs) {
+        if (stock.byId[static_cast<size_t>(spec.id)]) {
+            Wh_Log(L"  recognized stock: %ls", spec.keyName);
         }
     }
 
@@ -1296,14 +1301,6 @@ void TryPatchMenu(C::MenuFlyout const& menu) {
             continue;
         }
 
-        if (StartsWithInsensitive(token, L"custom:")) {
-            const auto nameQuery = Trim(std::wstring_view(token).substr(7));
-            if (auto found = FindCustomByName(cfg.customItems, nameQuery)) {
-                appendCustomAt(*found);
-            }
-            continue;
-        }
-
         const StockId id = ParseStockId(token);
         if (id != StockId::Unknown) {
             const size_t idx = static_cast<size_t>(id);
@@ -1317,7 +1314,8 @@ void TryPatchMenu(C::MenuFlyout const& menu) {
             if (id == StockId::PowerMenu) {
                 const bool needRebuild = alreadyUsed || cfg.power.ShouldRebuild() || !rename.empty();
                 if (needRebuild) {
-                    built = BuildCustomPowerSubmenu(*pending, stock.power, cfg.power, rename);
+                    built = BuildCustomPowerSubmenu(*pending, stock.power, cfg.power, rename,
+                                                    !alreadyUsed && rename.empty());
                 } else {
                     built = origElement;
                     usedOriginal[idx] = true;
@@ -1326,7 +1324,7 @@ void TryPatchMenu(C::MenuFlyout const& menu) {
                 if (auto origLeaf = origElement.try_as<C::MenuFlyoutItem>()) {
                     const std::wstring caption = rename.empty()
                         ? std::wstring(std::wstring_view(origLeaf.Text())) : rename;
-                    built = CreateProxyLeaf(*pending, origLeaf, caption, rename.empty());
+                    built = CreateProxyLeaf(*pending, origLeaf, caption, !alreadyUsed && rename.empty());
                 }
             } else {
                 built = origElement;
@@ -1335,11 +1333,6 @@ void TryPatchMenu(C::MenuFlyout const& menu) {
 
             if (built) assembled.push_back(built);
             continue;
-        }
-
-        // Fallback: allow referencing a custom command directly by display name in Advanced settings.
-        if (auto found = FindCustomByName(cfg.customItems, token)) {
-            appendCustomAt(*found);
         }
     }
 
@@ -1427,7 +1420,7 @@ void ObserveMenu(C::MenuFlyout const& menu) {
                 if (!session) TryPatchMenu(activeMenu);
             } catch (...) {
                 if (activeMenu && session && session->menu == activeMenu) Restore();
-                Wh_Log(L"WinX Menu Editor: failed to customize Win+X menu");
+                Wh_Log(L"failed to customize Win+X menu");
             }
         });
     observedMenu = std::move(weak);
@@ -1443,7 +1436,7 @@ C::MenuFlyout Inspect(void* abi) noexcept {
         menu = flyout.template try_as<C::MenuFlyout>();
         ObserveMenu(menu);
     } catch (...) {
-        Wh_Log(L"WinX Menu Editor: failed to observe Win+X menu");
+        Wh_Log(L"failed to observe Win+X menu");
     }
     return menu;
 }
@@ -1482,11 +1475,11 @@ TaskbarSetup InstallHooks() {
     }
 
     if (show == showOptions) {
-        Wh_Log(L"WinX Menu Editor: ShowAt hook targets unexpectedly share the same address");
+        Wh_Log(L"ShowAt hook targets unexpectedly share the same address");
         return TaskbarSetup::Failed;
     }
     if (!WindhawkUtils::SetFunctionHook(reinterpret_cast<ShowAtFn>(show), HookShowAt, &originalShowAt)) {
-        Wh_Log(L"WinX Menu Editor: could not register ShowAt hook");
+        Wh_Log(L"could not register ShowAt hook");
         return TaskbarSetup::Failed;
     }
     const bool optionsHook = WindhawkUtils::SetFunctionHook(
@@ -1496,13 +1489,13 @@ TaskbarSetup InstallHooks() {
         return TaskbarSetup::Ready;
     }
 
-    Wh_Log(L"WinX Menu Editor: hook setup failed during %ls",
+    Wh_Log(L"hook setup failed during %ls",
            optionsHook ? L"hook application" : L"ShowAt(options) registration");
     const bool removedOptions = !optionsHook || Wh_RemoveFunctionHook(showOptions);
     const bool removedShow = Wh_RemoveFunctionHook(show);
     const bool appliedRemoval = Wh_ApplyHookOperations();
     if (!removedOptions || !removedShow || !appliedRemoval) {
-        Wh_Log(L"WinX Menu Editor: could not roll back hooks");
+        Wh_Log(L"could not roll back hooks");
     }
     return TaskbarSetup::Failed;
 }
@@ -1517,10 +1510,10 @@ LRESULT CALLBACK TraySubclass(HWND window, UINT message, WPARAM action, LPARAM d
             try {
                 return static_cast<LRESULT>(unloading ? TaskbarSetup::Failed : InstallHooks());
             } catch (winrt::hresult_error const& error) {
-                Wh_Log(L"WinX Menu Editor: XAML hook setup failed (HRESULT 0x%08lX)",
+                Wh_Log(L"XAML hook setup failed (HRESULT 0x%08lX)",
                        static_cast<unsigned long>(error.code().value));
             } catch (...) {
-                Wh_Log(L"WinX Menu Editor: hook setup failed with an unexpected exception");
+                Wh_Log(L"hook setup failed with an unexpected exception");
             }
             return static_cast<LRESULT>(TaskbarSetup::Failed);
         }
@@ -1534,7 +1527,7 @@ LRESULT CALLBACK TraySubclass(HWND window, UINT message, WPARAM action, LPARAM d
                 menu.Hide();
             }
         } catch (...) {
-            Wh_Log(L"WinX Menu Editor: taskbar cleanup failed");
+            Wh_Log(L"taskbar cleanup failed");
         }
         Restore();
         ClosePendingSubmenuPopups(false);
@@ -1573,7 +1566,7 @@ bool FinishTaskbarStartup() noexcept {
             return false;
         }
         if (std::exchange(subclassRetryWindow, window) != window) return false;
-        Wh_Log(L"WinX Menu Editor: could not attach to taskbar after retrying");
+        Wh_Log(L"could not attach to taskbar after retrying");
         return true;
     }
     subclassRetryWindow = nullptr;
@@ -1589,7 +1582,7 @@ bool FinishTaskbarStartup() noexcept {
     if (result == TaskbarSetup::WaitForXaml) return false;
     if (result != TaskbarSetup::Failed) {
         if (FindWindowW(L"Shell_TrayWnd", nullptr) != window) return false;
-        Wh_Log(L"WinX Menu Editor: unexpected setup result (%lld)", static_cast<long long>(result));
+        Wh_Log(L"unexpected setup result (%lld)", static_cast<long long>(result));
     }
     return true;
 }
@@ -1608,7 +1601,7 @@ void CALLBACK WaitForTaskbar(PTP_CALLBACK_INSTANCE, PVOID, PTP_TIMER timer) noex
             SetThreadpoolTimer(timer, nullptr, 0, 0);
         } else if (taskbarFastRetryDeadline && GetTickCount64() >= taskbarFastRetryDeadline) {
             taskbarFastRetryDeadline = 0;
-            Wh_Log(L"WinX Menu Editor: initialization still pending; retrying every two seconds");
+            Wh_Log(L"initialization still pending; retrying every two seconds");
             ArmTaskbarTimer(timer, kTaskbarSlowRetryInterval);
         }
     }
@@ -1632,7 +1625,7 @@ void Wh_ModAfterInit() {
 
     taskbarStartupTimer = CreateThreadpoolTimer(WaitForTaskbar, nullptr, nullptr);
     if (!taskbarStartupTimer) {
-        Wh_Log(L"WinX Menu Editor: could not schedule taskbar initialization");
+        Wh_Log(L"could not schedule taskbar initialization");
         return;
     }
     taskbarFastRetryDeadline = GetTickCount64() + kTaskbarFastRetryDuration;
