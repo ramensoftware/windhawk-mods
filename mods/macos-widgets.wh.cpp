@@ -1828,6 +1828,15 @@ static std::atomic<bool> g_liveGlassOn{true};  // the "Vidro ao vivo" setting, f
 static std::atomic<bool> g_ddaOn{false};        // the live glass' screen duplication is working (else a 1-second capture)
 static std::atomic<int> g_monitorPick{1};       // the "Tela dos widgets" setting: 1 the main screen, 2-4 the others
 
+// Tempo in Fahrenheit and mph: chosen, or "auto" and Windows uses the US system (LOCALE_IMEASURE: 0 metric, 1 the US one)
+static bool WeatherFahrenheit() {
+    std::wstring wu = CfgNow(L"weatherUnit");
+    if (wu != L"auto") return wu == L"f";
+    DWORD us = 0;
+    return GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_IMEASURE | LOCALE_RETURN_NUMBER, (LPWSTR)&us, sizeof(us) / sizeof(WCHAR)) &&
+           us == 1;
+}
+
 static void LoadSettings() {
     Settings s;
     std::wstring t = CfgNow(L"theme");
@@ -1906,13 +1915,7 @@ static void LoadSettings() {
     s.haEntities = CfgNow(L"haEntities");
     s.showSensors = CfgInt(L"showSensors", 0, 1) != 0;
     s.fahrenheit = CfgNow(L"tempUnit") == L"f";
-    {
-        std::wstring wu = CfgNow(L"weatherUnit");
-        DWORD us = 0;  // LOCALE_IMEASURE: 0 metric, 1 the US system
-        s.weatherF = wu == L"auto" ? GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_IMEASURE | LOCALE_RETURN_NUMBER, (LPWSTR)&us,
-                                                     sizeof(us) / sizeof(WCHAR)) && us == 1
-                                   : wu == L"f";
-    }
+    s.weatherF = WeatherFahrenheit();
     for (int i = 0; i < 8; i++) {
         std::wstring v = CfgNow((L"sensor" + std::to_wstring(i + 1)).c_str());
         s.sensorSlots[i] = 0;
@@ -9186,11 +9189,9 @@ static RECT WidgetWorkArea(HMONITOR* mon = nullptr) {
 }
 // A screen's scale: the main one keeps the system's (as always); another one may have its own
 static float MonitorScale(HMONITOR m) {
-    // A window gets its screen's own scale only when the thread is per-monitor aware (Windhawk's process is); otherwise
-    // Windows stretches it from the system's scale, and so does the grid
-    bool perMonitor = AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(), DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE) ||
-                      AreDpiAwarenessContextsEqual(GetThreadDpiAwarenessContext(), DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    if (!m || !perMonitor || m == MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY)) return GetDpiForSystem() / 96.0f;
+    // The screen's current scale, the main one's too: the system's is the one from sign-in, and the widgets' windows
+    // take the current one (Windhawk's process is per-monitor aware)
+    if (!m) return GetDpiForSystem() / 96.0f;
     using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
     static GetDpiForMonitorFn fn = [] {
         HMODULE h = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -10462,6 +10463,11 @@ static LRESULT WidgetProcInner(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             // Sent to every top-level window: the wallpaper, the theme or the screens may have changed. Only without
             // the live glass, which follows the screen by itself (taken again here, it read the windows over it too)
             if (wd && IsDesktopWidget(wd) && !g_ui.liveGlass) WallpaperChanged();
+            // The region of Windows changed: "auto" units may follow it (the first widget to hear it redraws them all)
+            if (wd && msg == WM_SETTINGCHANGE && lp && !wcscmp((LPCWSTR)lp, L"intl") && WeatherFahrenheit() != g_ui.weatherF) {
+                g_ui.weatherF = !g_ui.weatherF;
+                RenderAll();
+            }
             break;
         case WM_DPICHANGED:
             if (wd && (settings || menu || wd->kind == W_PICKER)) {
@@ -10548,10 +10554,13 @@ static void UpdateAnimTimer() {
 }
 
 static RECT g_lastWork = {};
+static float g_lastScale = 0;  // the scale of the widgets' screen when they were made
 
 static void CreateWidgets() {
     g_ui = GetSettings();
-    g_lastWork = WidgetWorkArea();
+    HMONITOR lastMon = nullptr;
+    g_lastWork = WidgetWorkArea(&lastMon);
+    g_lastScale = MonitorScale(lastMon);
     for (const WidgetDef& d : kWidgetDefs)
         if (CfgNow(d.showKey) == L"1") CreateWidget(d.kind, d.key, d.size, d.col, d.row);
     PlaceAtDesktop();
@@ -11587,10 +11596,11 @@ static LRESULT CALLBACK AppMsgProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp
             } else if (wp == kTimerSecond) {
                 UpdateSystemStats();
                 if (g_ui.showScreenTime) TrackUsage();
-                RECT work = WidgetWorkArea();
-                if (!EqualRect(&work, &g_lastWork) && !g_drag.wd && g_springs.empty()) {
-                    // the taskbar or a bar changed the work area, or the widgets' screen was connected or
-                    // disconnected: the grid moved
+                HMONITOR workMon = nullptr;
+                RECT work = WidgetWorkArea(&workMon);
+                if ((!EqualRect(&work, &g_lastWork) || MonitorScale(workMon) != g_lastScale) && !g_drag.wd && g_springs.empty()) {
+                    // the taskbar or a bar changed the work area, the widgets' screen was connected or disconnected,
+                    // or its scale changed (on a screen without a taskbar the work area stays the same): the grid moved
                     RebuildWidgets();
                     return 0;
                 }
