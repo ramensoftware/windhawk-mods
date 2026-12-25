@@ -2,7 +2,7 @@
 // @id              winxp-2000-theme-recreation
 // @name            Windows XP/2000 Theme Recreation
 // @description     Luna10 window frames (Blue, Olive Green, Silver), XP controls and real Windows XP window metrics for Windows 10. No theme files needed, nothing injected into DWM.
-// @version         1.6.2
+// @version         1.6.3
 // @author          UrEgyptianAvgeek-YT
 // @github          https://github.com/UrEgyptianAvgeek-YT
 // @include         *
@@ -3655,8 +3655,11 @@ Kind KindFromClass(PCWSTR name) {
 
 }  // namespace Controls
 
-// The title bar buttons of the classic style: 17x16 in a title bar of 18, and 15x15 in
-// small ones. The order and the gap are those of Windows Classic.
+// The title bar buttons of the classic style: 16x14 in a title bar of 18, and 15x15 in
+// small ones. The order and the gap are those of Windows Classic. Window metrics
+// ask for a 17 wide button in an 18 high bar, which is the one size Windows does
+// not draw: its own buttons are 16 wide, 14 high, 2 pixels below the top edge of
+// the bar, and the close button has a 2 pixel gap before it.
 bool Paint::PaintClassicButton(HDC dc, int part, int state, const RECT& place) {
     RECT rc = place;
     const bool inTitleBar = part == kMinButton || part == kMaxButton ||
@@ -3668,8 +3671,8 @@ bool Paint::PaintClassicButton(HDC dc, int part, int state, const RECT& place) {
         const bool active = state <= 4;
         const int height = place.bottom - place.top + 2 * kMargin;  // Title bar.
         const bool full = part == kSmallCloseButton;
-        const int buttonWidth = full ? height : MulDiv(height, 17, 18);
-        const int buttonHeight = full ? height : MulDiv(height, 16, 18);
+        const int buttonWidth = full ? height : MulDiv(height, 16, 18);
+        const int buttonHeight = full ? height : MulDiv(height, 14, 18);
         const int pitch = place.right - place.left + kMargin;
 
         // The width of the given place isn't used for the button: an app which was
