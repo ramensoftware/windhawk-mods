@@ -2027,7 +2027,6 @@ Extras inteligentes (cada uno con su propio ajuste, agrupados en los ajustes del
 */
 // ==/WindhawkModReadme==
 
-#define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
 #include <dwmapi.h>
@@ -2165,30 +2164,30 @@ struct Settings {
     bool pauseInFullscreen = true;
 
     int colorSpeed = 100;
-    bool musicReactive = true;
+    bool musicReactive = false;
     int musicStyle = 2;   // MusicStyle enum
     int musicStrength = 100;
-    bool fileTypeLabel = true;
-    bool capsLockBadge = true;
-    bool shakeToFind = true;
-    bool keysBadge = true;
-    bool layoutBadge = true;
-    bool dragBadge = true;
-    bool hungBadge = true;
-    bool resizeBadge = true;
-    bool clickBadge = true;
-    bool monitorBadge = true;
-    bool appInfoBadge = true;
-    bool colorPicker = true;
-    bool quickInfo = true;
-    bool clipboardBadge = true;
-    bool fileOpBadge = true;
-    bool driveBadge = true;
-    bool powerBadge = true;
-    bool networkBadge = true;
-    bool notificationBadge = true;
-    bool privacyBadge = true;
-    bool volumeBadge = true;
+    bool fileTypeLabel = false;
+    bool capsLockBadge = false;
+    bool shakeToFind = false;
+    bool keysBadge = false;
+    bool layoutBadge = false;
+    bool dragBadge = false;
+    bool hungBadge = false;
+    bool resizeBadge = false;
+    bool clickBadge = false;
+    bool monitorBadge = false;
+    bool appInfoBadge = false;
+    bool colorPicker = false;
+    bool quickInfo = false;
+    bool clipboardBadge = false;
+    bool fileOpBadge = false;
+    bool driveBadge = false;
+    bool powerBadge = false;
+    bool networkBadge = false;
+    bool notificationBadge = false;
+    bool privacyBadge = false;
+    bool volumeBadge = false;
     int focusMinutes = 25;
     int seasonTheme = 0;   // see SeasonTheme enum
     bool seasonColors = true;
@@ -4389,8 +4388,11 @@ void UpdateMusic(const Settings& settings, float elapsed) {
                          settings.musicStyle != kMusicStylePulse;
     const bool wantPulse = active &&
         (settings.musicStyle != kMusicStyleVisualizer || !galaxy);
-    UpdateVisualizer(wantViz, settings.musicStrength / 100.0f, elapsed);
-    if (wantPulse) {
+    // The meter also tells when something is playing, so the loopback capture
+    // only runs while there is sound (it would otherwise keep the PC awake).
+    static DWORD lastAudibleTick = 0;
+    bool audibleNow = false;
+    if (wantPulse || wantViz) {
         const DWORD now = GetTickCount();
         // The default output device can change: look it up again now and then.
         if (g_meter && now - g_meterAcquiredTick > 15000) ReleaseMeter();
@@ -4404,14 +4406,21 @@ void UpdateMusic(const Settings& settings, float elapsed) {
             peak = 0.0f;
         }
         peak = std::clamp(peak, 0.0f, 1.0f);
+        if (peak >= 0.004f) { lastAudibleTick = now; audibleNow = true; }
         // Auto gain so quiet and loud listening levels both look alive.
         g_musicReference = std::max(0.12f, g_musicReference - elapsed * 0.05f);
         g_musicReference = std::max(g_musicReference, peak);
-        target = peak / g_musicReference;
-        if (peak < 0.004f) target = 0.0f;
+        if (wantPulse) {
+            target = peak / g_musicReference;
+            if (peak < 0.004f) target = 0.0f;
+        }
     } else if (g_meter) {
         ReleaseMeter();
     }
+    const bool captureNow = wantViz && lastAudibleTick &&
+                            GetTickCount() - lastAudibleTick < 4000;
+    (void)audibleNow;
+    UpdateVisualizer(captureNow, settings.musicStrength / 100.0f, elapsed);
     const float rate = target > g_musicEnvelope ? 38.0f : 5.5f;
     g_musicEnvelope += (target - g_musicEnvelope) *
                        std::min(1.0f, rate * elapsed);
@@ -5432,7 +5441,10 @@ void UpdateInfoBadges(const Settings& settings, POINT point, float elapsed) {
             want[kInfoColor] = pickedHex;
             g_info[kInfoColor].pill.swatchColor = picked;
         } else if (!pickedHex.empty() && !colorMode) {
-            if (!quickRaw && !pickCancelled && settings.colorPicker &&
+            bool secure = false;
+            if (HDESK input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS)) CloseDesktop(input);
+            else secure = true;
+            if (!quickRaw && !pickCancelled && !secure && settings.colorPicker &&
                 CopyTextToClipboard(g_overlay, pickedHex)) {
                 copiedUntil = now + 1400;
                 copiedText = std::wstring(strings.copied) + L" " + pickedHex;
