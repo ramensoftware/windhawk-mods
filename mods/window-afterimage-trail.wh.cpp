@@ -1105,6 +1105,39 @@ static void WgcShutdown() {
     g_wgcCbBuf = nullptr; g_wgcCbW = g_wgcCbH = 0;
 }
 
+// Electron/Chromium windows (Discord, Chrome) briefly present their flat
+// BrowserWindow background while their swapchain is being hidden/shown or
+// recreated (e.g. Discord's dark #070c17). Those pixels are non-zero, so the
+// simple non-black test below accepts them and the hidden replacement or live
+// sprite turns into a flat dark window for a frame. Detect near-uniform dark
+// frames from the interior (ignoring the 1px border) and reject them.
+static bool ImageLooksBlankDark(const UINT32* px, int w, int h) {
+    if (!px || w < 16 || h < 16) return true;
+    int x0 = 4, x1 = w - 4, y0 = 4, y1 = h - 4;
+    int step = ((x1 - x0) > 256 || (y1 - y0) > 256) ? 8 : 4;
+    int total = 0, bright = 0;
+    double sum = 0.0, sum2 = 0.0;
+    for (int y = y0; y < y1; y += step) {
+        const UINT32* row = px + (size_t)y * w;
+        for (int x = x0; x < x1; x += step) {
+            UINT32 v = row[x];
+            int r = (v >> 16) & 0xFF, g = (v >> 8) & 0xFF, b = v & 0xFF;
+            int lum = (r * 77 + g * 150 + b * 29) >> 8;
+            sum += lum;
+            sum2 += (double)lum * lum;
+            total++;
+            if (lum >= 64) bright++;
+        }
+    }
+    if (total <= 0) return true;
+    double mean = sum / total;
+    double var = sum2 / total - mean * mean;
+    double sd = var > 0.0 ? sqrt(var) : 0.0;
+    // Normal dark Discord UI has ~14% bright (>=64) pixels and stddev ~32.
+    // A blank background is nearly uniform, dark, and has almost no UI pixels.
+    return mean < 28.0 && sd < 18.0 && bright * 100 < total * 3;
+}
+
 static bool ImageHasContent(const UINT32* px, int w, int h) {
     // PrintWindow / hardware-surface fallbacks can succeed while producing a
     // black bitmap (or a black client area). Require a meaningful fraction of
@@ -1117,7 +1150,8 @@ static bool ImageHasContent(const UINT32* px, int w, int h) {
             if (row[x] & 0x00FFFFFF) nonzero++;
         }
     }
-    return total > 0 && nonzero * 200 >= total;
+    if (!(total > 0 && nonzero * 200 >= total)) return false;
+    return !ImageLooksBlankDark(px, w, h);
 }
 
 // Soft rounded-corner mask matching the default Windows 11 window corners.
@@ -1516,7 +1550,13 @@ static bool CaptureWindowWgc(HWND hwnd, const RECT& wr, const RECT& ext) {
     if (!WgcGrabFrame(hwnd, ext, &out, &t)) { return false; }
     int ew = ext.right - ext.left, eh = ext.bottom - ext.top;
     if (!out || ew <= 0 || eh <= 0) { free(out); return false; }
-    if (!ImageHasContent(out, ew, eh)) { free(out); return false; }
+    if (!ImageHasContent(out, ew, eh)) {
+#ifdef WAT_DIAG
+        DIAG("image_rejected,phase=wgc_init,w=%d,h=%d,t=%.3f", ew, eh, QpcMs());
+#endif
+        free(out);
+        return false;
+    }
     return InstallSprite(out, ew, eh, hwnd, wr, ext, t > 0 ? t : Now());
 }
 
@@ -1632,7 +1672,13 @@ static bool CaptureLiveSprite(HWND hwnd) {
             return false;
         }
         if (!out) return false;
-        if (!ImageHasContent(out, ew, eh)) { free(out); return false; }
+        if (!ImageHasContent(out, ew, eh)) {
+#ifdef WAT_DIAG
+            DIAG("image_rejected,phase=wgc_live,w=%d,h=%d,t=%.3f", ew, eh, QpcMs());
+#endif
+            free(out);
+            return false;
+        }
         if (!continuous) InterlockedExchange(&g_wgcNeedCopy, 1);
         return InstallSprite(out, ew, eh, hwnd, wr, ext, frameTime, true);
     }
@@ -1667,7 +1713,12 @@ static bool CaptureLiveSprite(HWND hwnd) {
 #endif
     if (unobscured) {
         ok = BitBlt(memDc, 0, 0, ww, wh, screenDc, wr.left, wr.top, SRCCOPY) != FALSE;
-        if (ok && !ImageHasContent(bits, ww, wh)) ok = false;
+        if (ok && !ImageHasContent(bits, ww, wh)) {
+#ifdef WAT_DIAG
+            DIAG("image_rejected,phase=gdi_live_screen,w=%d,h=%d,t=%.3f", ww, wh, QpcMs());
+#endif
+            ok = false;
+        }
 #ifdef WAT_DIAG
         if (ok) diagMethod = "screen";
 #endif
@@ -1675,7 +1726,12 @@ static bool CaptureLiveSprite(HWND hwnd) {
     if (!ok) {
         memset(bits, 0, (size_t)ww * (size_t)wh * 4);
         ok = PrintWindow(hwnd, memDc, 2) != FALSE;
-        if (ok && !ImageHasContent(bits, ww, wh)) ok = false;
+        if (ok && !ImageHasContent(bits, ww, wh)) {
+#ifdef WAT_DIAG
+            DIAG("image_rejected,phase=gdi_live_print,w=%d,h=%d,t=%.3f", ww, wh, QpcMs());
+#endif
+            ok = false;
+        }
 #ifdef WAT_DIAG
         if (ok) diagMethod = "print2";
 #endif
