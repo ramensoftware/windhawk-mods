@@ -4,6 +4,7 @@
 // @description     Modern enhancements for the classic RocketDock experience.
 // @version         1.0
 // @author          Frankh93
+// @github          https://github.com/frankh93
 // @include         RocketDock.exe
 // @architecture    x86
 // @compilerOptions -lcomctl32 -lgdi32 -ldwmapi -luxtheme -lgdiplus -ladvapi32 -lshell32
