@@ -58,7 +58,7 @@ If you enjoy these cursors, consider supporting development on [Buy Me a Coffee]
 /*
 - pack: 01_Classic_Tapered
   $name: Cursor Pack
-  $description: Choose one of the 20 minimalist white cursor packs to apply.
+  $description: Choose one of the 28 minimalist white cursor packs to apply.
   $options:
   - 01_Classic_Tapered: 01 Classic Tapered
   - 02_TailLess_Dart: 02 Tail-less Dart
@@ -98,7 +98,6 @@ If you enjoy these cursors, consider supporting development on [Buy Me a Coffee]
 #include <urlmon.h>
 #include <shlobj.h>
 #include <string>
-#include <vector>
 
 struct CursorRole {
     DWORD ocrId;
@@ -192,8 +191,11 @@ static void ApplyPack(const std::wstring& packName, int cursorSize) {
         }
         HANDLE hCur = LoadImageW(nullptr, localPath.c_str(), IMAGE_CURSOR,
                                  clampedSize, clampedSize, LR_LOADFROMFILE);
-        if (hCur) {
-            SetSystemCursor(static_cast<HCURSOR>(hCur), role.ocrId);
+        if (!hCur) {
+            Wh_Log(L"LoadImageW failed for %s: %lu", localPath.c_str(), GetLastError());
+        } else if (!SetSystemCursor(static_cast<HCURSOR>(hCur), role.ocrId)) {
+            Wh_Log(L"SetSystemCursor failed for %s: %lu", localPath.c_str(), GetLastError());
+            DestroyCursor(static_cast<HCURSOR>(hCur));
         }
     }
     Wh_Log(L"Applied cursor pack in memory: %s (size=%d)", packName.c_str(), clampedSize);
