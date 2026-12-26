@@ -2,8 +2,8 @@
 // @id              window-resize-snap
 // @name            Window Resize Snap
 // @description     Snap window edges and slide smoothly while resizing (Slick-style inertia)
-// @version         1.3.0
-// @author          nachonga
+// @version         1.4.0
+// @author          Nacho Domínguez López
 // @github          https://github.com/nachonga
 // @include         *
 // @exclude         conhost.exe
@@ -25,7 +25,7 @@
 // @exclude         mmc.exe
 // @exclude         msedgewebview2.exe
 // @exclude         git.exe
-// @compilerOptions -lcomctl32
+// @compilerOptions -lcomctl32 -ldwmapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -86,6 +86,7 @@ Designed to work alongside **Slick Window Arrangement** (keep
 #include <windhawk_utils.h>
 
 #include <commctrl.h>
+#include <dwmapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -101,9 +102,6 @@ Designed to work alongside **Slick Window Arrangement** (keep
 namespace {
 
 // --- Centralized constants ---
-constexpr DWORD kDwmwaExtendedFrameBounds = 9;
-constexpr DWORD kDwmwaCloaked = 14;
-
 constexpr int kDefaultSnapDistance = 25;
 constexpr int kMinSnapDistance = 0;
 constexpr int kMaxSnapDistance = 200;
@@ -160,14 +158,30 @@ struct HookRefCountScope {
     ~HookRefCountScope() { g_hookRefCount.fetch_sub(1, std::memory_order_acq_rel); }
 };
 
-SRWLOCK g_hooksLock = SRWLOCK_INIT;
-std::unordered_map<DWORD, HHOOK> g_threadHooks;
+thread_local bool g_threadHookAttempted = false;
+thread_local HHOOK g_threadHook = nullptr;
+std::mutex g_allThreadHooksMutex;
+std::unordered_set<HHOOK> g_allThreadHooks;
 
 std::mutex g_subclassedMutex;
 std::unordered_set<HWND> g_subclassedWindows;
 
 std::mutex g_minMaxMutex;
 std::unordered_map<HWND, MINMAXINFO> g_minMaxCache;
+
+struct MonitorBounds {
+    RECT work;
+    RECT monitor;
+};
+
+struct SnapContext {
+    bool valid = false;
+    bool perMonitorDpiAware = false;
+    HWND activeHwnd = nullptr;
+    HMONITOR activeMonitor = nullptr;
+    std::vector<MonitorBounds> monitors;
+    std::vector<RECT> windowTargets;
+};
 
 struct EdgeVelocities {
     double left = 0.0;
@@ -187,6 +201,7 @@ struct DragTrackState {
     RECT lastRect{};
     double lastTimeSec = 0.0;
     EdgeVelocities vel{};
+    SnapContext snapCtx{};
 };
 
 struct AnimState {
@@ -202,6 +217,7 @@ struct AnimState {
     double bottom = 0.0;
     double lastTimeSec = 0.0;
     EdgeVelocities vel{};
+    SnapContext snapCtx{};
 };
 
 std::mutex g_animMutex;
@@ -242,57 +258,56 @@ void LoadSettings() {
     g_settings.snapOnMove.store(Wh_GetIntSetting(L"snapOnMove") != 0, std::memory_order_relaxed);
     g_settings.invertDisableKey.store(Wh_GetIntSetting(L"invertDisableKey") != 0, std::memory_order_relaxed);
 
-    PCWSTR keyStr = Wh_GetStringSetting(L"disableKey");
+    WindhawkUtils::StringSetting keyStr = WindhawkUtils::StringSetting::make(L"disableKey");
     DisableKey key = DisableKey::Alt;
-    if (keyStr) {
-        if (wcscmp(keyStr, L"none") == 0) {
-            key = DisableKey::None;
-        } else if (wcscmp(keyStr, L"shift") == 0) {
-            key = DisableKey::Shift;
-        } else if (wcscmp(keyStr, L"ctrl") == 0) {
-            key = DisableKey::Ctrl;
-        }
-        Wh_FreeStringSetting(keyStr);
+    if (wcscmp(keyStr, L"none") == 0) {
+        key = DisableKey::None;
+    } else if (wcscmp(keyStr, L"shift") == 0) {
+        key = DisableKey::Shift;
+    } else if (wcscmp(keyStr, L"ctrl") == 0) {
+        key = DisableKey::Ctrl;
     }
     g_settings.disableKey.store(key, std::memory_order_relaxed);
 }
 
-using DwmGetWindowAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
-
-DwmGetWindowAttribute_t GetDwmGetWindowAttribute() {
-    static auto pFn = []() -> DwmGetWindowAttribute_t {
-        HMODULE hDwm = GetModuleHandleW(L"dwmapi.dll");
-        if (!hDwm) {
-            hDwm = LoadLibraryW(L"dwmapi.dll");
-        }
-        if (!hDwm) return nullptr;
-        return reinterpret_cast<DwmGetWindowAttribute_t>(
-            GetProcAddress(hDwm, "DwmGetWindowAttribute"));
-    }();
-    return pFn;
+DPI_AWARENESS GetCurrentThreadDpiAwareness() {
+    using GetThreadDpiAwarenessContext_t = DPI_AWARENESS_CONTEXT(WINAPI*)();
+    using GetAwarenessFromDpiAwarenessContext_t = DPI_AWARENESS(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    static auto pGetCtx = reinterpret_cast<GetThreadDpiAwarenessContext_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetThreadDpiAwarenessContext"));
+    static auto pGetAware = reinterpret_cast<GetAwarenessFromDpiAwarenessContext_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetAwarenessFromDpiAwarenessContext"));
+    if (pGetCtx && pGetAware) {
+        return pGetAware(pGetCtx());
+    }
+    return DPI_AWARENESS_UNAWARE;
 }
 
-UINT SafeGetDpiForWindow(HWND hWnd) {
+UINT SafeGetDpiForCoordinateSpace(HWND hWnd) {
+    DPI_AWARENESS awareness = GetCurrentThreadDpiAwareness();
+    if (awareness == DPI_AWARENESS_UNAWARE) {
+        return static_cast<UINT>(kBaseDpi);
+    }
+
+    if (awareness == DPI_AWARENESS_SYSTEM_AWARE) {
+        using GetDpiForSystem_t = UINT(WINAPI*)();
+        static auto pGetDpiForSystem = reinterpret_cast<GetDpiForSystem_t>(
+            GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForSystem"));
+        if (pGetDpiForSystem) {
+            UINT dpi = pGetDpiForSystem();
+            if (dpi > 0) return dpi;
+        }
+        return static_cast<UINT>(kBaseDpi);
+    }
+
     using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
-    static auto pFn = reinterpret_cast<GetDpiForWindow_t>(
+    static auto pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
         GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
-    if (pFn) {
-        UINT dpi = pFn(hWnd);
+    if (pGetDpiForWindow) {
+        UINT dpi = pGetDpiForWindow(hWnd);
         if (dpi > 0) return dpi;
     }
     return static_cast<UINT>(kBaseDpi);
-}
-
-bool SafeGetExtendedFrameBounds(HWND hWnd, RECT* outRect) {
-    auto pDwm = GetDwmGetWindowAttribute();
-    return pDwm && SUCCEEDED(pDwm(hWnd, kDwmwaExtendedFrameBounds, outRect, sizeof(RECT)));
-}
-
-bool SafeIsWindowCloaked(HWND hWnd) {
-    auto pDwm = GetDwmGetWindowAttribute();
-    if (!pDwm) return false;
-    DWORD cloaked = 0;
-    return SUCCEEDED(pDwm(hWnd, kDwmwaCloaked, &cloaked, sizeof(cloaked))) && cloaked != 0;
 }
 
 bool IsSnappingActive() {
@@ -327,11 +342,18 @@ bool IsWindowResizableTopLevel(HWND hWnd) {
     return !(style & WS_CHILD) && !IsIconic(hWnd) && !IsZoomed(hWnd);
 }
 
-RECT GetWindowFrameInsets(HWND hWnd) {
+RECT GetWindowFrameInsets(HWND hWnd, bool perMonitorDpiAware) {
     RECT border{0, 0, 0, 0};
+    if (!perMonitorDpiAware) {
+        // DWMWA_EXTENDED_FRAME_BOUNDS is always in physical pixels; non-per-monitor-aware threads
+        // operate in virtualized logical coordinates, so fall back cleanly to GetWindowRect (0 insets).
+        return border;
+    }
+
     RECT winRect{};
     RECT frameRect{};
-    if (GetWindowRect(hWnd, &winRect) && SafeGetExtendedFrameBounds(hWnd, &frameRect)) {
+    if (GetWindowRect(hWnd, &winRect) &&
+        SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frameRect, sizeof(frameRect)))) {
         auto clampInset = [](LONG inset) -> LONG {
             return (inset >= 0 && inset < kMaxFrameInsetPx) ? inset : 0;
         };
@@ -352,8 +374,9 @@ RECT GetVisibleBounds(const RECT& winRect, const RECT& border) {
     };
 }
 
-bool GetVisibleWindowBounds(HWND hWnd, RECT* outRect) {
-    if (SafeGetExtendedFrameBounds(hWnd, outRect)) {
+bool GetVisibleWindowBounds(HWND hWnd, RECT* outRect, bool perMonitorDpiAware) {
+    if (perMonitorDpiAware &&
+        SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, outRect, sizeof(RECT)))) {
         return true;
     }
     return GetWindowRect(hWnd, outRect) != FALSE;
@@ -417,18 +440,6 @@ bool IsHorizontalEdgeOccluded(LONG y, LONG x1, LONG x2, const std::vector<RECT>&
     return IsSegmentCovered(x1, x2, covered);
 }
 
-struct MonitorBounds {
-    RECT work;
-    RECT monitor;
-};
-
-struct SnapContext {
-    HWND activeHwnd;
-    HMONITOR activeMonitor;
-    std::vector<MonitorBounds> monitors;
-    std::vector<RECT> windowTargets;
-};
-
 BOOL CALLBACK EnumMonitorsProc(HMONITOR hMonitor, HDC, LPRECT, LPARAM lParam) {
     auto* monitors = reinterpret_cast<std::vector<MonitorBounds>*>(lParam);
     MONITORINFO mi{};
@@ -455,7 +466,8 @@ BOOL CALLBACK EnumSnapWindowsProc(HWND hWnd, LPARAM lParam) {
         return TRUE;
     }
 
-    if (SafeIsWindowCloaked(hWnd)) {
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0) {
         return TRUE;
     }
 
@@ -465,7 +477,7 @@ BOOL CALLBACK EnumSnapWindowsProc(HWND hWnd, LPARAM lParam) {
     }
 
     RECT rc{};
-    if (!GetVisibleWindowBounds(hWnd, &rc)) {
+    if (!GetVisibleWindowBounds(hWnd, &rc, ctx->perMonitorDpiAware)) {
         return TRUE;
     }
 
@@ -478,18 +490,23 @@ BOOL CALLBACK EnumSnapWindowsProc(HWND hWnd, LPARAM lParam) {
     return TRUE;
 }
 
-void CollectSnapContext(HWND activeHwnd, const RECT& proposedVis, SnapContext* ctx) {
-    ctx->activeHwnd = activeHwnd;
-    ctx->activeMonitor = MonitorFromRect(&proposedVis, MONITOR_DEFAULTTONEAREST);
+SnapContext CollectSnapContext(HWND activeHwnd, const RECT& proposedVis) {
+    SnapContext ctx;
+    ctx.valid = true;
+    ctx.perMonitorDpiAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
+    ctx.activeHwnd = activeHwnd;
+    ctx.activeMonitor = MonitorFromRect(&proposedVis, MONITOR_DEFAULTTONEAREST);
 
     if (g_settings.snapToScreenEdges.load(std::memory_order_relaxed)) {
-        EnumDisplayMonitors(nullptr, nullptr, EnumMonitorsProc, reinterpret_cast<LPARAM>(&ctx->monitors));
+        EnumDisplayMonitors(nullptr, nullptr, EnumMonitorsProc, reinterpret_cast<LPARAM>(&ctx.monitors));
     }
 
     if (g_settings.snapToWindows.load(std::memory_order_relaxed) ||
         g_settings.snapToAlignedEdges.load(std::memory_order_relaxed)) {
-        EnumWindows(EnumSnapWindowsProc, reinterpret_cast<LPARAM>(ctx));
+        EnumWindows(EnumSnapWindowsProc, reinterpret_cast<LPARAM>(&ctx));
     }
+
+    return ctx;
 }
 
 void GetMinMaxLimits(HWND hWnd, LONG* minW, LONG* minH, LONG* maxW, LONG* maxH) {
@@ -525,7 +542,7 @@ void GetMinMaxLimits(HWND hWnd, LONG* minW, LONG* minH, LONG* maxW, LONG* maxH) 
 LONG GetScaledSnapDistance(HWND hWnd) {
     int baseDist = g_settings.snapDistance.load(std::memory_order_relaxed);
     if (baseDist <= 0) return 0;
-    UINT dpi = SafeGetDpiForWindow(hWnd);
+    UINT dpi = SafeGetDpiForCoordinateSpace(hWnd);
     return MulDiv(baseDist, static_cast<int>(dpi), kBaseDpi);
 }
 
@@ -547,21 +564,27 @@ SnapResult ApplySizingSnap(
     bool dragTop,
     bool dragRight,
     bool dragBottom,
-    RECT* lprc) {
+    RECT* lprc,
+    SnapContext* cachedCtx) {
     SnapResult result{};
     LONG snapDist = GetScaledSnapDistance(hWnd);
     if (snapDist <= 0 || !IsWindowResizableTopLevel(hWnd)) return result;
     if (!dragLeft && !dragRight && !dragTop && !dragBottom) return result;
 
-    RECT border = GetWindowFrameInsets(hWnd);
+    bool perMonitorAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
+    RECT border = GetWindowFrameInsets(hWnd, perMonitorAware);
     RECT vis = GetVisibleBounds(*lprc, border);
 
     LONG minW = kMinWindowTrackFallback, minH = kMinWindowTrackFallback;
     LONG maxW = LONG_MAX, maxH = LONG_MAX;
     GetMinMaxLimits(hWnd, &minW, &minH, &maxW, &maxH);
 
-    SnapContext ctx;
-    CollectSnapContext(hWnd, vis, &ctx);
+    if (!cachedCtx->valid) {
+        *cachedCtx = CollectSnapContext(hWnd, vis);
+    } else {
+        cachedCtx->activeMonitor = MonitorFromRect(&vis, MONITOR_DEFAULTTONEAREST);
+    }
+    const SnapContext& ctx = *cachedCtx;
 
     bool snapScreen = g_settings.snapToScreenEdges.load(std::memory_order_relaxed);
     bool snapWin = g_settings.snapToWindows.load(std::memory_order_relaxed);
@@ -716,16 +739,21 @@ SnapResult ApplySizingSnap(
     return result;
 }
 
-SnapResult ApplyMovingSnap(HWND hWnd, RECT* lprc) {
+SnapResult ApplyMovingSnap(HWND hWnd, RECT* lprc, SnapContext* cachedCtx) {
     SnapResult result{};
     LONG snapDist = GetScaledSnapDistance(hWnd);
     if (snapDist <= 0 || !IsWindowResizableTopLevel(hWnd)) return result;
 
-    RECT border = GetWindowFrameInsets(hWnd);
+    bool perMonitorAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
+    RECT border = GetWindowFrameInsets(hWnd, perMonitorAware);
     RECT vis = GetVisibleBounds(*lprc, border);
 
-    SnapContext ctx;
-    CollectSnapContext(hWnd, vis, &ctx);
+    if (!cachedCtx->valid) {
+        *cachedCtx = CollectSnapContext(hWnd, vis);
+    } else {
+        cachedCtx->activeMonitor = MonitorFromRect(&vis, MONITOR_DEFAULTTONEAREST);
+    }
+    const SnapContext& ctx = *cachedCtx;
 
     bool snapScreen = g_settings.snapToScreenEdges.load(std::memory_order_relaxed);
     bool snapWin = g_settings.snapToWindows.load(std::memory_order_relaxed);
@@ -837,7 +865,28 @@ SnapResult ApplyMovingSnap(HWND hWnd, RECT* lprc) {
     return result;
 }
 
-void StopAnimation(HWND hWnd) {
+LRESULT CALLBACK WindowSubclassProc(
+    HWND hWnd,
+    UINT uMsg,
+    WPARAM wParam,
+    LPARAM lParam,
+    DWORD_PTR dwRefData);
+
+void UnsubclassWindow(HWND hWnd) {
+    {
+        std::lock_guard<std::mutex> lock(g_subclassedMutex);
+        g_subclassedWindows.erase(hWnd);
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_minMaxMutex);
+        g_minMaxCache.erase(hWnd);
+    }
+    if (!g_uninitializing.load(std::memory_order_relaxed) && IsWindow(hWnd)) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, WindowSubclassProc);
+    }
+}
+
+void StopAnimation(HWND hWnd, bool unsubclass) {
     bool wasRunning = false;
     {
         std::lock_guard<std::mutex> lock(g_animMutex);
@@ -849,6 +898,9 @@ void StopAnimation(HWND hWnd) {
     }
     if (wasRunning && IsWindow(hWnd)) {
         KillTimer(hWnd, kAnimTimerId);
+    }
+    if (unsubclass) {
+        UnsubclassWindow(hWnd);
     }
 }
 
@@ -866,6 +918,26 @@ void ClearDragAndAnimState(HWND hWnd) {
     if (wasRunning && IsWindow(hWnd)) {
         KillTimer(hWnd, kAnimTimerId);
     }
+}
+
+SnapContext GetOrCreateDragSnapContext(HWND hWnd, const RECT& winRect) {
+    {
+        std::lock_guard<std::mutex> lock(g_animMutex);
+        auto it = g_dragStates.find(hWnd);
+        if (it != g_dragStates.end() && it->second.snapCtx.valid) {
+            return it->second.snapCtx;
+        }
+    }
+
+    bool perMonitorAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
+    RECT vis = GetVisibleBounds(winRect, GetWindowFrameInsets(hWnd, perMonitorAware));
+    SnapContext ctx = CollectSnapContext(hWnd, vis);
+
+    std::lock_guard<std::mutex> lock(g_animMutex);
+    if (!g_uninitializing.load(std::memory_order_relaxed)) {
+        g_dragStates[hWnd].snapCtx = ctx;
+    }
+    return ctx;
 }
 
 void UpdateDragVelocity(
@@ -937,9 +1009,13 @@ void UpdateDragVelocity(
 }
 
 void OnEnterSizeMove(HWND hWnd) {
-    StopAnimation(hWnd);
+    StopAnimation(hWnd, false);
     RECT rc{};
     if (!GetWindowRect(hWnd, &rc)) return;
+
+    bool perMonitorAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
+    RECT vis = GetVisibleBounds(rc, GetWindowFrameInsets(hWnd, perMonitorAware));
+    SnapContext ctx = CollectSnapContext(hWnd, vis);
 
     std::lock_guard<std::mutex> lock(g_animMutex);
     if (g_uninitializing.load(std::memory_order_relaxed)) return;
@@ -948,38 +1024,39 @@ void OnEnterSizeMove(HWND hWnd) {
     drag.active = true;
     drag.lastRect = rc;
     drag.lastTimeSec = GetNowSeconds();
-    g_dragStates[hWnd] = drag;
+    drag.snapCtx = std::move(ctx);
+    g_dragStates[hWnd] = std::move(drag);
 }
 
-void OnExitSizeMove(HWND hWnd) {
+bool OnExitSizeMove(HWND hWnd) {
     DragTrackState drag{};
     bool hasDrag = false;
     {
         std::lock_guard<std::mutex> lock(g_animMutex);
         auto it = g_dragStates.find(hWnd);
         if (it != g_dragStates.end()) {
-            drag = it->second;
+            drag = std::move(it->second);
             hasDrag = true;
             g_dragStates.erase(it);
         }
     }
 
     if (!hasDrag || !drag.active || !g_settings.slidingAnimation.load(std::memory_order_relaxed)) {
-        return;
+        return false;
     }
     if (drag.isMoving && !g_settings.snapOnMove.load(std::memory_order_relaxed)) {
-        return;
+        return false;
     }
     if (!drag.isSizing && !drag.isMoving) {
-        return;
+        return false;
     }
     if (!IsWindowResizableTopLevel(hWnd)) {
-        return;
+        return false;
     }
 
     double now = GetNowSeconds();
     if ((now - drag.lastTimeSec) > kVelocityIdleCutoffSec) {
-        return;
+        return false;
     }
 
     double maxSpeed = std::max({
@@ -989,12 +1066,12 @@ void OnExitSizeMove(HWND hWnd) {
         std::abs(drag.vel.bottom),
     });
     if (maxSpeed < kMinStartVelocityPxPerSec) {
-        return;
+        return false;
     }
 
     RECT rc{};
     if (!GetWindowRect(hWnd, &rc)) {
-        return;
+        return false;
     }
 
     AnimState anim{};
@@ -1010,6 +1087,7 @@ void OnExitSizeMove(HWND hWnd) {
     anim.bottom = static_cast<double>(rc.bottom);
     anim.lastTimeSec = now;
     anim.vel = drag.vel;
+    anim.snapCtx = std::move(drag.snapCtx);
 
     if (!anim.dragLeft)   anim.vel.left = 0.0;
     if (!anim.dragTop)    anim.vel.top = 0.0;
@@ -1024,19 +1102,22 @@ void OnExitSizeMove(HWND hWnd) {
 
     {
         std::lock_guard<std::mutex> lock(g_animMutex);
-        if (g_uninitializing.load(std::memory_order_relaxed)) return;
-        g_animStates[hWnd] = anim;
+        if (g_uninitializing.load(std::memory_order_relaxed)) return false;
+        g_animStates[hWnd] = std::move(anim);
     }
 
     if (!SetTimer(hWnd, kAnimTimerId, kAnimTimerIntervalMs, nullptr)) {
         std::lock_guard<std::mutex> lock(g_animMutex);
         g_animStates.erase(hWnd);
+        return false;
     }
+
+    return true;
 }
 
 void StepWindowAnimation(HWND hWnd) {
     if (g_uninitializing.load(std::memory_order_relaxed) || !IsWindowResizableTopLevel(hWnd)) {
-        StopAnimation(hWnd);
+        StopAnimation(hWnd, true);
         return;
     }
 
@@ -1047,12 +1128,12 @@ void StepWindowAnimation(HWND hWnd) {
         if (it == g_animStates.end() || !it->second.running) {
             return;
         }
-        anim = it->second;
+        anim = std::move(it->second);
     }
 
     RECT curWinRect{};
     if (!GetWindowRect(hWnd, &curWinRect)) {
-        StopAnimation(hWnd);
+        StopAnimation(hWnd, true);
         return;
     }
 
@@ -1134,9 +1215,9 @@ void StepWindowAnimation(HWND hWnd) {
         SnapResult snapRes{};
         if (anim.isSizing) {
             snapRes = ApplySizingSnap(
-                hWnd, anim.dragLeft, anim.dragTop, anim.dragRight, anim.dragBottom, &targetRect);
+                hWnd, anim.dragLeft, anim.dragTop, anim.dragRight, anim.dragBottom, &targetRect, &anim.snapCtx);
         } else {
-            snapRes = ApplyMovingSnap(hWnd, &targetRect);
+            snapRes = ApplyMovingSnap(hWnd, &targetRect, &anim.snapCtx);
         }
 
         if (snapRes.snappedX) {
@@ -1169,24 +1250,22 @@ void StepWindowAnimation(HWND hWnd) {
         SetWindowPos(hWnd, nullptr, targetRect.left, targetRect.top, newW, newH, swpFlags);
 
         RECT actualRect{};
-        if (GetWindowRect(hWnd, &actualRect)) {
-            if (anim.isSizing) {
-                if (anim.dragLeft && actualRect.left != targetRect.left) {
-                    anim.left = static_cast<double>(actualRect.left);
-                    anim.vel.left = 0.0;
-                }
-                if (anim.dragTop && actualRect.top != targetRect.top) {
-                    anim.top = static_cast<double>(actualRect.top);
-                    anim.vel.top = 0.0;
-                }
-                if (anim.dragRight && actualRect.right != targetRect.right) {
-                    anim.right = static_cast<double>(actualRect.right);
-                    anim.vel.right = 0.0;
-                }
-                if (anim.dragBottom && actualRect.bottom != targetRect.bottom) {
-                    anim.bottom = static_cast<double>(actualRect.bottom);
-                    anim.vel.bottom = 0.0;
-                }
+        if (GetWindowRect(hWnd, &actualRect) && anim.isSizing) {
+            if (anim.dragLeft && actualRect.left != targetRect.left) {
+                anim.left = static_cast<double>(actualRect.left);
+                anim.vel.left = 0.0;
+            }
+            if (anim.dragTop && actualRect.top != targetRect.top) {
+                anim.top = static_cast<double>(actualRect.top);
+                anim.vel.top = 0.0;
+            }
+            if (anim.dragRight && actualRect.right != targetRect.right) {
+                anim.right = static_cast<double>(actualRect.right);
+                anim.vel.right = 0.0;
+            }
+            if (anim.dragBottom && actualRect.bottom != targetRect.bottom) {
+                anim.bottom = static_cast<double>(actualRect.bottom);
+                anim.vel.bottom = 0.0;
             }
         }
     }
@@ -1194,14 +1273,14 @@ void StepWindowAnimation(HWND hWnd) {
     bool stillMoving = (std::abs(anim.vel.left) > 0.0 || std::abs(anim.vel.top) > 0.0 ||
                         std::abs(anim.vel.right) > 0.0 || std::abs(anim.vel.bottom) > 0.0);
     if (!stillMoving) {
-        StopAnimation(hWnd);
+        StopAnimation(hWnd, true);
         return;
     }
 
     std::lock_guard<std::mutex> lock(g_animMutex);
     auto it = g_animStates.find(hWnd);
     if (it != g_animStates.end()) {
-        it->second = anim;
+        it->second = std::move(anim);
     }
 }
 
@@ -1257,9 +1336,10 @@ LRESULT CALLBACK WindowSubclassProc(
                 bool dLeft = false, dTop = false, dRight = false, dBottom = false;
                 DecodeSizingEdge(wParam, &dLeft, &dTop, &dRight, &dBottom);
 
+                SnapContext ctx = GetOrCreateDragSnapContext(hWnd, *lprc);
                 SnapResult snapRes{};
                 if (IsSnappingActive()) {
-                    snapRes = ApplySizingSnap(hWnd, dLeft, dTop, dRight, dBottom, lprc);
+                    snapRes = ApplySizingSnap(hWnd, dLeft, dTop, dRight, dBottom, lprc, &ctx);
                 }
                 UpdateDragVelocity(hWnd, true, dLeft, dTop, dRight, dBottom, *lprc, snapRes);
             }
@@ -1269,9 +1349,10 @@ LRESULT CALLBACK WindowSubclassProc(
         case WM_MOVING: {
             if (lParam && g_settings.snapOnMove.load(std::memory_order_relaxed)) {
                 auto* lprc = reinterpret_cast<RECT*>(lParam);
+                SnapContext ctx = GetOrCreateDragSnapContext(hWnd, *lprc);
                 SnapResult snapRes{};
                 if (IsSnappingActive()) {
-                    snapRes = ApplyMovingSnap(hWnd, lprc);
+                    snapRes = ApplyMovingSnap(hWnd, lprc, &ctx);
                 }
                 UpdateDragVelocity(hWnd, false, true, true, true, true, *lprc, snapRes);
             }
@@ -1279,13 +1360,15 @@ LRESULT CALLBACK WindowSubclassProc(
         }
 
         case WM_EXITSIZEMOVE: {
-            OnExitSizeMove(hWnd);
+            if (!OnExitSizeMove(hWnd)) {
+                UnsubclassWindow(hWnd);
+            }
             break;
         }
 
         case WM_SIZE: {
             if (wParam == SIZE_MINIMIZED || wParam == SIZE_MAXIMIZED) {
-                StopAnimation(hWnd);
+                StopAnimation(hWnd, true);
             }
             break;
         }
@@ -1341,9 +1424,13 @@ LRESULT CALLBACK CallWndProc(int nCode, WPARAM wParam, LPARAM lParam) {
 
     if (nCode == HC_ACTION && !g_uninitializing.load(std::memory_order_relaxed)) {
         const auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
-        if (cwp && cwp->hwnd &&
-            (cwp->message == WM_ENTERSIZEMOVE || cwp->message == WM_SIZING || cwp->message == WM_MOVING)) {
-            EnsureWindowSubclassed(cwp->hwnd);
+        if (cwp && cwp->hwnd) {
+            bool shouldSubclass = (cwp->message == WM_ENTERSIZEMOVE || cwp->message == WM_SIZING ||
+                                   (cwp->message == WM_MOVING &&
+                                    g_settings.snapOnMove.load(std::memory_order_relaxed)));
+            if (shouldSubclass) {
+                EnsureWindowSubclassed(cwp->hwnd);
+            }
         }
     }
 
@@ -1351,92 +1438,81 @@ LRESULT CALLBACK CallWndProc(int nCode, WPARAM wParam, LPARAM lParam) {
 }
 
 void EnsureCurrentThreadHook() {
-    DWORD tid = GetCurrentThreadId();
-
-    AcquireSRWLockShared(&g_hooksLock);
-    bool exists = (g_threadHooks.find(tid) != g_threadHooks.end());
-    ReleaseSRWLockShared(&g_hooksLock);
-    if (exists) {
+    if (g_threadHookAttempted) {
         return;
     }
+    g_threadHookAttempted = true;
 
-    AcquireSRWLockExclusive(&g_hooksLock);
-    if (g_uninitializing.load(std::memory_order_relaxed) ||
-        g_threadHooks.find(tid) != g_threadHooks.end()) {
-        ReleaseSRWLockExclusive(&g_hooksLock);
-        return;
-    }
-    g_threadHooks.emplace(tid, nullptr);
-    ReleaseSRWLockExclusive(&g_hooksLock);
-
-    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, CallWndProc, nullptr, tid);
-
-    AcquireSRWLockExclusive(&g_hooksLock);
+    std::lock_guard<std::mutex> guard(g_allThreadHooksMutex);
     if (g_uninitializing.load(std::memory_order_relaxed)) {
-        g_threadHooks.erase(tid);
-        ReleaseSRWLockExclusive(&g_hooksLock);
-        if (hook) {
-            UnhookWindowsHookEx(hook);
-        }
         return;
     }
-    if (hook) {
-        g_threadHooks[tid] = hook;
-    } else {
-        g_threadHooks.erase(tid);
+    g_threadHook = SetWindowsHookExW(WH_CALLWNDPROC, CallWndProc, nullptr, GetCurrentThreadId());
+    if (g_threadHook) {
+        g_allThreadHooks.insert(g_threadHook);
     }
-    ReleaseSRWLockExclusive(&g_hooksLock);
 }
 
 using GetMessageW_t = decltype(&GetMessageW);
 GetMessageW_t GetMessageW_Original;
 BOOL WINAPI GetMessageW_Hook(LPMSG lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax) {
-    {
+    if (!g_threadHookAttempted) {
         HookRefCountScope refScope;
         if (!g_uninitializing.load(std::memory_order_relaxed)) {
             EnsureCurrentThreadHook();
         }
     }
-    return GetMessageW_Original(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax);
+    [[clang::musttail]] return GetMessageW_Original(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax);
 }
 
 using GetMessageA_t = decltype(&GetMessageA);
 GetMessageA_t GetMessageA_Original;
 BOOL WINAPI GetMessageA_Hook(LPMSG lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax) {
-    {
+    if (!g_threadHookAttempted) {
         HookRefCountScope refScope;
         if (!g_uninitializing.load(std::memory_order_relaxed)) {
             EnsureCurrentThreadHook();
         }
     }
-    return GetMessageA_Original(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax);
+    [[clang::musttail]] return GetMessageA_Original(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax);
 }
 
 using PeekMessageW_t = decltype(&PeekMessageW);
 PeekMessageW_t PeekMessageW_Original;
 BOOL WINAPI PeekMessageW_Hook(LPMSG lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax, UINT wRemoveMsg) {
-    {
+    if (!g_threadHookAttempted) {
         HookRefCountScope refScope;
         if (!g_uninitializing.load(std::memory_order_relaxed)) {
             EnsureCurrentThreadHook();
         }
     }
-    return PeekMessageW_Original(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
+    [[clang::musttail]] return PeekMessageW_Original(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
 }
 
 using PeekMessageA_t = decltype(&PeekMessageA);
 PeekMessageA_t PeekMessageA_Original;
 BOOL WINAPI PeekMessageA_Hook(LPMSG lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax, UINT wRemoveMsg) {
-    {
+    if (!g_threadHookAttempted) {
         HookRefCountScope refScope;
         if (!g_uninitializing.load(std::memory_order_relaxed)) {
             EnsureCurrentThreadHook();
         }
     }
-    return PeekMessageA_Original(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
+    [[clang::musttail]] return PeekMessageA_Original(lpMsg, hWnd, wMsgFilterMin, wMsgFilterMax, wRemoveMsg);
 }
 
 }  // namespace
+
+BOOL WINAPI DllMain(HINSTANCE, DWORD fdwReason, LPVOID) {
+    if (fdwReason == DLL_THREAD_DETACH && g_threadHook) {
+        std::lock_guard<std::mutex> guard(g_allThreadHooksMutex);
+        if (g_allThreadHooks.erase(g_threadHook)) {
+            UnhookWindowsHookEx(g_threadHook);
+        }
+        g_threadHook = nullptr;
+    }
+    return TRUE;
+}
 
 BOOL Wh_ModInit() {
     LoadSettings();
@@ -1477,19 +1553,12 @@ void Wh_ModUninit() {
         }
     }
 
-    std::vector<HHOOK> hooksToRemove;
-    AcquireSRWLockExclusive(&g_hooksLock);
-    hooksToRemove.reserve(g_threadHooks.size());
-    for (const auto& [tid, hook] : g_threadHooks) {
-        if (hook) {
-            hooksToRemove.push_back(hook);
+    {
+        std::lock_guard<std::mutex> guard(g_allThreadHooksMutex);
+        for (HHOOK hook : g_allThreadHooks) {
+            UnhookWindowsHookEx(hook);
         }
-    }
-    g_threadHooks.clear();
-    ReleaseSRWLockExclusive(&g_hooksLock);
-
-    for (HHOOK hook : hooksToRemove) {
-        UnhookWindowsHookEx(hook);
+        g_allThreadHooks.clear();
     }
 
     std::vector<HWND> windowsToUnsubclass;
