@@ -2,7 +2,7 @@
 // @id              power-timer-slider
 // @name            Power Timer Slider (Start Menu)
 // @description     Right-click Sleep, Shut down, or Restart (EN/PL) in the Start Menu power flyout to expand an inline logarithmic timer slider.
-// @version         0.3.3
+// @version         0.3.4
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         StartMenuExperienceHost.exe
@@ -169,10 +169,14 @@ std::atomic<bool> g_unloading{false};
 [[clang::no_destroy]] xaml::FrameworkElement g_cancelBar{nullptr};
 [[clang::no_destroy]] controls::Panel g_cancelBarParent{nullptr};
 [[clang::no_destroy]] controls::TextBlock g_cancelBarText{nullptr};
-[[clang::no_destroy]] std::vector<HookedRow> g_hookedRows;
+std::vector<HookedRow> g_hookedRows;
 [[clang::no_destroy]] winrt::Windows::UI::Core::CoreWindow g_coreWindow{nullptr};
 winrt::event_token g_visibilityToken{};
 bool g_uiInitialized = false;
+std::atomic<HWND> g_retryHwnd{nullptr};
+static constexpr UINT_PTR kInitRetryTimerId = 0x50545331;
+static constexpr int kMaxInitRetries = 40;
+std::atomic<int> g_initRetryCount{0};
 
 // ---------- Standard Windhawk RunFromWindowThread ----------
 
@@ -497,6 +501,17 @@ void ClearScheduledState() {
     Wh_DeleteValue(L"HelperCreateTime");
 }
 
+bool IsHelperProcessAlive(DWORD pid, ULONGLONG expectedCreateTime) {
+    if (pid == 0 || expectedCreateTime == 0) return false;
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hProc) return false;
+    DWORD exitCode = 0;
+    bool alive = GetExitCodeProcess(hProc, &exitCode) && exitCode == STILL_ACTIVE &&
+                 QueryProcessCreateTime(hProc) == expectedCreateTime;
+    CloseHandle(hProc);
+    return alive;
+}
+
 bool LoadScheduledState(ScheduledState& outState, int& outRemainingSec) {
     outState = ScheduledState{};
     outRemainingSec = 0;
@@ -533,6 +548,13 @@ bool LoadScheduledState(ScheduledState& outState, int& outRemainingSec) {
 
     if (cbDl != sizeof(deadline) || cbBt != sizeof(bootTime) ||
         !IsSameBoot(bootTime) || now >= deadline) {
+        ClearScheduledState();
+        return false;
+    }
+
+    // For Sleep, the PowerShell helper is the timer itself — discard if it exited (e.g. sign-out)
+    if (static_cast<PowerAction>(actVal) == PowerAction::Sleep &&
+        !IsHelperProcessAlive(static_cast<DWORD>(helperPid), helperCreateTime)) {
         ClearScheduledState();
         return false;
     }
@@ -1005,9 +1027,11 @@ xaml::FrameworkElement BuildInlineDrawer(PowerAction action, bool isLight) {
         controls::Grid::SetColumn(btnCancel, 1);
         activeRow.Children().Append(btnCancel);
 
-        btnCancel.Click([activeRow](foundation::IInspectable const&, xaml::RoutedEventArgs const&) {
+        btnCancel.Click([weakRow = winrt::make_weak(activeRow)](foundation::IInspectable const&, xaml::RoutedEventArgs const&) {
             CancelScheduledAction();
-            activeRow.Visibility(xaml::Visibility::Collapsed);
+            if (auto r = weakRow.get()) {
+                r.Visibility(xaml::Visibility::Collapsed);
+            }
             RemoveCancelBar();
         });
 
@@ -1278,12 +1302,13 @@ void ScanOpenPopups() {
     }
 }
 
-void InitOnUiThread() {
-    if (g_uiInitialized || g_unloading.load()) return;
+bool InitOnUiThread() {
+    if (g_uiInitialized) return true;
+    if (g_unloading.load()) return false;
 
     try {
         auto win = xaml::Window::Current();
-        if (!win) return;
+        if (!win) return false;
 
         g_uiInitialized = true;
         Wh_Log(L"v" WH_MOD_VERSION L": UI thread initialized");
@@ -1316,11 +1341,103 @@ void InitOnUiThread() {
         } else {
             g_scanTimer.Start();
         }
+        return true;
     } catch (...) {
+        return false;
     }
 }
 
+void StopInitRetryTimer() {
+    HWND hwnd = g_retryHwnd.exchange(nullptr);
+    if (hwnd) {
+        KillTimer(hwnd, kInitRetryTimerId);
+    }
+}
+
+void CALLBACK InitRetryTimerProc(HWND hwnd, UINT, UINT_PTR idEvent, DWORD) {
+    if (g_unloading.load() || InitOnUiThread() ||
+        g_initRetryCount.fetch_add(1) >= kMaxInitRetries) {
+        KillTimer(hwnd, idEvent);
+        HWND expected = hwnd;
+        g_retryHwnd.compare_exchange_strong(expected, nullptr);
+    }
+}
+
+void ScheduleInitOnWindowThread(HWND hCoreWnd) {
+    if (!hCoreWnd || g_unloading.load()) return;
+    if (!InitOnUiThread()) {
+        g_initRetryCount.store(0);
+        g_retryHwnd.store(hCoreWnd);
+        SetTimer(hCoreWnd, kInitRetryTimerId, 250, InitRetryTimerProc);
+    }
+}
+
+// ---------- Hook CreateWindowInBand for cold-start initialization ----------
+
+using CreateWindowInBand_t = HWND(WINAPI*)(DWORD dwExStyle,
+                                           LPCWSTR lpClassName,
+                                           LPCWSTR lpWindowName,
+                                           DWORD dwStyle,
+                                           int X,
+                                           int Y,
+                                           int nWidth,
+                                           int nHeight,
+                                           HWND hWndParent,
+                                           HMENU hMenu,
+                                           HINSTANCE hInstance,
+                                           LPVOID lpParam,
+                                           DWORD dwBand);
+CreateWindowInBand_t CreateWindowInBand_Original = nullptr;
+
+using CreateWindowInBandEx_t = HWND(WINAPI*)(DWORD dwExStyle,
+                                             LPCWSTR lpClassName,
+                                             LPCWSTR lpWindowName,
+                                             DWORD dwStyle,
+                                             int X,
+                                             int Y,
+                                             int nWidth,
+                                             int nHeight,
+                                             HWND hWndParent,
+                                             HMENU hMenu,
+                                             HINSTANCE hInstance,
+                                             LPVOID lpParam,
+                                             DWORD dwBand,
+                                             DWORD dwInternalFlag);
+CreateWindowInBandEx_t CreateWindowInBandEx_Original = nullptr;
+
+void MaybeHandleNewCoreWindow(HWND hWnd) {
+    if (!hWnd || g_unloading.load()) return;
+    wchar_t cls[128] = {};
+    if (GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) &&
+        wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
+        ScheduleInitOnWindowThread(hWnd);
+    }
+}
+
+HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName,
+                                    DWORD dwStyle, int X, int Y, int nWidth, int nHeight,
+                                    HWND hWndParent, HMENU hMenu, HINSTANCE hInstance,
+                                    LPVOID lpParam, DWORD dwBand) {
+    HWND hWnd = CreateWindowInBand_Original(dwExStyle, lpClassName, lpWindowName, dwStyle,
+                                            X, Y, nWidth, nHeight, hWndParent, hMenu,
+                                            hInstance, lpParam, dwBand);
+    MaybeHandleNewCoreWindow(hWnd);
+    return hWnd;
+}
+
+HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName,
+                                      DWORD dwStyle, int X, int Y, int nWidth, int nHeight,
+                                      HWND hWndParent, HMENU hMenu, HINSTANCE hInstance,
+                                      LPVOID lpParam, DWORD dwBand, DWORD dwInternalFlag) {
+    HWND hWnd = CreateWindowInBandEx_Original(dwExStyle, lpClassName, lpWindowName, dwStyle,
+                                              X, Y, nWidth, nHeight, hWndParent, hMenu,
+                                              hInstance, lpParam, dwBand, dwInternalFlag);
+    MaybeHandleNewCoreWindow(hWnd);
+    return hWnd;
+}
+
 void UninitOnUiThread() {
+    StopInitRetryTimer();
     try {
         if (g_coreWindow && g_visibilityToken.value != 0) {
             g_coreWindow.VisibilityChanged(g_visibilityToken);
@@ -1385,20 +1502,41 @@ BOOL Wh_ModInit() {
     Wh_Log(L"v" WH_MOD_VERSION L" init");
     LoadSettings();
     g_unloading.store(false);
+
+    if (HMODULE hUser32 = GetModuleHandleW(L"user32.dll")) {
+        if (auto pCreateWindowInBand =
+                reinterpret_cast<CreateWindowInBand_t>(GetProcAddress(hUser32, "CreateWindowInBand"))) {
+            WindhawkUtils::SetFunctionHook(pCreateWindowInBand, CreateWindowInBand_Hook,
+                                           &CreateWindowInBand_Original);
+        }
+        if (auto pCreateWindowInBandEx =
+                reinterpret_cast<CreateWindowInBandEx_t>(GetProcAddress(hUser32, "CreateWindowInBandEx"))) {
+            WindhawkUtils::SetFunctionHook(pCreateWindowInBandEx, CreateWindowInBandEx_Hook,
+                                           &CreateWindowInBandEx_Original);
+        }
+    }
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
     if (HWND hCoreWnd = FindCoreWindow()) {
-        RunFromWindowThread(hCoreWnd, [](PVOID) { InitOnUiThread(); }, nullptr);
+        RunFromWindowThread(hCoreWnd, [](PVOID p) {
+            ScheduleInitOnWindowThread(reinterpret_cast<HWND>(p));
+        }, hCoreWnd);
     }
 }
 
 void Wh_ModBeforeUninit() {
     Wh_Log(L"v" WH_MOD_VERSION L" uninit");
     g_unloading.store(true);
-    if (HWND hCoreWnd = FindCoreWindow()) {
-        RunFromWindowThread(hCoreWnd, [](PVOID) { UninitOnUiThread(); }, nullptr);
+    HWND hTarget = g_retryHwnd.load();
+    if (!hTarget) {
+        hTarget = FindCoreWindow();
+    }
+    if (hTarget) {
+        RunFromWindowThread(hTarget, [](PVOID) { UninitOnUiThread(); }, nullptr);
+    } else {
+        StopInitRetryTimer();
     }
 }
 
