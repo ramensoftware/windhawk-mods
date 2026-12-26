@@ -35,14 +35,12 @@ If you also wish to hide application window preview thumbnails, use the [Disable
 
 ## Settings
 
-- **Taskbar Application Tooltips**: Controls hover tooltips and labels over pinned or running taskbar application buttons (`Hidden`, `Visible (native delay)`, or `Visible (custom hover delay)`). Defaults to `Hidden`.
-- **Taskbar Application Hover Delay (ms)**: Used when set to `Visible (custom hover delay)`. `0` = instant display, `1` to `10000` = custom delay in milliseconds.
-- **Start Button Tooltip**: Controls the hover tooltip over the Windows Start button (`Hidden`, `Visible (native delay)`, or `Visible (custom hover delay)`). Defaults to `Hidden`.
-- **Start Button Hover Delay (ms)**: Used when set to `Visible (custom hover delay)`. `0` = instant display, `1` to `10000` = custom delay in milliseconds.
-- **System Tray & Status Tooltips**: Controls hover tooltips over system status icons (Network, Volume, Battery, and Clock) (`Hidden`, `Visible (native delay)`, or `Visible (custom hover delay)`). Defaults to `Hidden`.
-- **System Tray Hover Delay (ms)**: Used when set to `Visible (custom hover delay)`. `0` = instant display, `1` to `10000` = custom delay in milliseconds.
-- **System Tray Overflow Tooltips**: Controls hover tooltips for hidden application icons inside the system tray overflow drawer (`Hidden`, `Visible (native delay)`, or `Visible (custom hover delay)`). Defaults to `Hidden`.
-- **System Tray Overflow Hover Delay (ms)**: Used when set to `Visible (custom hover delay)`. `0` = instant display, `1` to `10000` = custom delay in milliseconds.
+Each taskbar area has its own settings group with a mode (`Hidden`, `Visible (native delay)`, or `Visible (custom hover delay)`, defaulting to `Hidden`) and a dedicated hover delay (`0` = instant display, `1` to `10000` = custom delay in milliseconds, used only in `Visible (custom hover delay)` mode):
+
+- **Taskbar Application Tooltips**: Hover tooltips and labels over pinned or running taskbar application buttons.
+- **Start Button Tooltip**: Hover tooltip over the Windows Start button.
+- **System Tray & Status Tooltips**: Hover tooltips over system status icons (Network, Volume, Battery, and Clock).
+- **System Tray Overflow Tooltips**: Hover tooltips for hidden application icons inside the system tray overflow drawer.
 
 ## Compatibility
 
@@ -58,61 +56,73 @@ If you find this mod useful, you can support its development and maintenance:
 
 // ==WindhawkModSettings==
 /*
-- taskbarAppTooltipMode: hidden
+- taskbarApp:
+  - mode: hidden
+    $name: Tooltips
+    $options:
+    - hidden: Hidden
+    - native: Visible (native delay)
+    - customDelay: Visible (custom hover delay)
+  - hoverDelayMs: 0
+    $name: Hover delay (ms)
+    $description: 0 for instant display, or 1-10000 ms.
+    #! $min: 0
+    #! $max: 10000
+    #! $showIf: {mode: customDelay}
   $name: Taskbar Application Tooltips
   $description: >-
     Controls hover tooltips and labels appearing over pinned or running taskbar
     application buttons.
-  $options:
-  - hidden: Hidden
-  - native: Visible (native delay)
-  - customDelay: Visible (custom hover delay)
-- taskbarAppHoverDelayMs: 0
-  $name: Taskbar Application Hover Delay (ms)
-  $description: >-
-    Used when set to "Visible (custom hover delay)". Set to 0 for instant
-    display, or 1-10000 for custom delay in milliseconds.
-- startButtonTooltipMode: hidden
+- startButton:
+  - mode: hidden
+    $name: Tooltips
+    $options:
+    - hidden: Hidden
+    - native: Visible (native delay)
+    - customDelay: Visible (custom hover delay)
+  - hoverDelayMs: 0
+    $name: Hover delay (ms)
+    $description: 0 for instant display, or 1-10000 ms.
+    #! $min: 0
+    #! $max: 10000
+    #! $showIf: {mode: customDelay}
   $name: Start Button Tooltip
   $description: >-
     Controls the hover tooltip appearing over the Windows Start button.
-  $options:
-  - hidden: Hidden
-  - native: Visible (native delay)
-  - customDelay: Visible (custom hover delay)
-- startButtonHoverDelayMs: 0
-  $name: Start Button Hover Delay (ms)
-  $description: >-
-    Used when set to "Visible (custom hover delay)". Set to 0 for instant
-    display, or 1-10000 for custom delay in milliseconds.
-- systemTrayTooltipMode: hidden
+- systemTray:
+  - mode: hidden
+    $name: Tooltips
+    $options:
+    - hidden: Hidden
+    - native: Visible (native delay)
+    - customDelay: Visible (custom hover delay)
+  - hoverDelayMs: 0
+    $name: Hover delay (ms)
+    $description: 0 for instant display, or 1-10000 ms.
+    #! $min: 0
+    #! $max: 10000
+    #! $showIf: {mode: customDelay}
   $name: System Tray & Status Tooltips
   $description: >-
     Controls hover tooltips over system status icons (Network, Volume, Battery,
     and Clock).
-  $options:
-  - hidden: Hidden
-  - native: Visible (native delay)
-  - customDelay: Visible (custom hover delay)
-- systemTrayHoverDelayMs: 0
-  $name: System Tray Hover Delay (ms)
-  $description: >-
-    Used when set to "Visible (custom hover delay)". Set to 0 for instant
-    display, or 1-10000 for custom delay in milliseconds.
-- trayOverflowTooltipMode: hidden
+- trayOverflow:
+  - mode: hidden
+    $name: Tooltips
+    $options:
+    - hidden: Hidden
+    - native: Visible (native delay)
+    - customDelay: Visible (custom hover delay)
+  - hoverDelayMs: 0
+    $name: Hover delay (ms)
+    $description: 0 for instant display, or 1-10000 ms.
+    #! $min: 0
+    #! $max: 10000
+    #! $showIf: {mode: customDelay}
   $name: System Tray Overflow Tooltips
   $description: >-
     Controls hover tooltips for hidden application icons inside the system tray
     overflow drawer.
-  $options:
-  - hidden: Hidden
-  - native: Visible (native delay)
-  - customDelay: Visible (custom hover delay)
-- trayOverflowHoverDelayMs: 0
-  $name: System Tray Overflow Hover Delay (ms)
-  $description: >-
-    Used when set to "Visible (custom hover delay)". Set to 0 for instant
-    display, or 1-10000 for custom delay in milliseconds.
 */
 // ==/WindhawkModSettings==
 
@@ -130,6 +140,7 @@ If you find this mod useful, you can support its development and maintenance:
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstdlib>
 #include <mutex>
 #include <string_view>
 #include <unordered_map>
@@ -447,25 +458,25 @@ struct Settings {
 
 static void LoadSettings() {
     g_settings.taskbarAppTooltipMode.store(
-        LoadToolTipMode(L"taskbarAppTooltipMode"), std::memory_order_relaxed);
+        LoadToolTipMode(L"taskbarApp.mode"), std::memory_order_relaxed);
     g_settings.startButtonTooltipMode.store(
-        LoadToolTipMode(L"startButtonTooltipMode"), std::memory_order_relaxed);
+        LoadToolTipMode(L"startButton.mode"), std::memory_order_relaxed);
     g_settings.systemTrayTooltipMode.store(
-        LoadToolTipMode(L"systemTrayTooltipMode"), std::memory_order_relaxed);
+        LoadToolTipMode(L"systemTray.mode"), std::memory_order_relaxed);
     g_settings.trayOverflowTooltipMode.store(
-        LoadToolTipMode(L"trayOverflowTooltipMode"), std::memory_order_relaxed);
+        LoadToolTipMode(L"trayOverflow.mode"), std::memory_order_relaxed);
 
     auto loadDelay = [](PCWSTR name) {
         return std::clamp(Wh_GetIntSetting(name), 0, 10000);
     };
     g_settings.taskbarAppHoverDelayMs.store(
-        loadDelay(L"taskbarAppHoverDelayMs"), std::memory_order_relaxed);
+        loadDelay(L"taskbarApp.hoverDelayMs"), std::memory_order_relaxed);
     g_settings.startButtonHoverDelayMs.store(
-        loadDelay(L"startButtonHoverDelayMs"), std::memory_order_relaxed);
+        loadDelay(L"startButton.hoverDelayMs"), std::memory_order_relaxed);
     g_settings.systemTrayHoverDelayMs.store(
-        loadDelay(L"systemTrayHoverDelayMs"), std::memory_order_relaxed);
+        loadDelay(L"systemTray.hoverDelayMs"), std::memory_order_relaxed);
     g_settings.trayOverflowHoverDelayMs.store(
-        loadDelay(L"trayOverflowHoverDelayMs"), std::memory_order_relaxed);
+        loadDelay(L"trayOverflow.hoverDelayMs"), std::memory_order_relaxed);
 }
 
 struct StartButtonHoverScope {
@@ -501,28 +512,34 @@ struct SecondaryTrayCacheEntry {
 static std::unordered_map<HWND, SecondaryTrayCacheEntry> s_secondaryTrayRects;
 static std::mutex s_secondaryTrayMutex;
 
-static bool AreRectsEqual(const RECT& a, const RECT& b) {
-    return a.left == b.left && a.top == b.top && a.right == b.right &&
-           a.bottom == b.bottom;
-}
-
-static void RecordSecondaryTrayHit() {
-    POINT pt{};
-    if (!GetCursorPos(&pt)) {
-        return;
+static bool GetSecondaryTaskbarUnderCursor(POINT& outPt,
+                                           HWND& outHwnd,
+                                           RECT& outBarRect) {
+    if (!GetCursorPos(&outPt)) {
+        return false;
     }
-    HWND hPointWnd = WindowFromPoint(pt);
+    HWND hPointWnd = WindowFromPoint(outPt);
     HWND hRoot = hPointWnd ? GetAncestor(hPointWnd, GA_ROOT) : nullptr;
     if (!hRoot) {
-        return;
+        return false;
     }
     WCHAR rootClass[64] = {0};
     if (!GetClassNameW(hRoot, rootClass, ARRAYSIZE(rootClass)) ||
         _wcsicmp(rootClass, L"Shell_SecondaryTrayWnd") != 0) {
-        return;
+        return false;
     }
+    if (!GetWindowRect(hRoot, &outBarRect)) {
+        return false;
+    }
+    outHwnd = hRoot;
+    return true;
+}
+
+static void RecordSecondaryTrayHit() {
+    POINT pt{};
+    HWND hRoot = nullptr;
     RECT barRect{};
-    if (!GetWindowRect(hRoot, &barRect)) {
+    if (!GetSecondaryTaskbarUnderCursor(pt, hRoot, barRect)) {
         return;
     }
 
@@ -547,7 +564,7 @@ static void RecordSecondaryTrayHit() {
     constexpr size_t kMaxSecondaryTaskbars = 16;
     auto it = s_secondaryTrayRects.find(hRoot);
     if (it != s_secondaryTrayRects.end() &&
-        AreRectsEqual(it->second.barRect, barRect)) {
+        EqualRect(&it->second.barRect, &barRect) != FALSE) {
         if (isRtl) {
             it->second.trayRect.right =
                 std::max<LONG>(it->second.trayRect.right, newTrayRect.right);
@@ -566,21 +583,9 @@ static void RecordSecondaryTrayHit() {
 
 static void ClampSecondaryTrayForTaskListHover() {
     POINT pt{};
-    if (!GetCursorPos(&pt)) {
-        return;
-    }
-    HWND hPointWnd = WindowFromPoint(pt);
-    HWND hRoot = hPointWnd ? GetAncestor(hPointWnd, GA_ROOT) : nullptr;
-    if (!hRoot) {
-        return;
-    }
-    WCHAR rootClass[64] = {0};
-    if (!GetClassNameW(hRoot, rootClass, ARRAYSIZE(rootClass)) ||
-        _wcsicmp(rootClass, L"Shell_SecondaryTrayWnd") != 0) {
-        return;
-    }
+    HWND hRoot = nullptr;
     RECT barRect{};
-    if (!GetWindowRect(hRoot, &barRect)) {
+    if (!GetSecondaryTaskbarUnderCursor(pt, hRoot, barRect)) {
         return;
     }
     const bool isRtl = (GetWindowLongW(hRoot, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) !=
@@ -591,7 +596,7 @@ static void ClampSecondaryTrayForTaskListHover() {
     if (it == s_secondaryTrayRects.end()) {
         return;
     }
-    if (!AreRectsEqual(it->second.barRect, barRect)) {
+    if (EqualRect(&it->second.barRect, &barRect) == FALSE) {
         s_secondaryTrayRects.erase(it);
         return;
     }
@@ -617,7 +622,7 @@ static bool IsPointInSecondaryTray(HWND hSecondaryTray, POINT pt) {
     if (it == s_secondaryTrayRects.end()) {
         return false;
     }
-    if (!AreRectsEqual(it->second.barRect, barRect)) {
+    if (EqualRect(&it->second.barRect, &barRect) == FALSE) {
         s_secondaryTrayRects.erase(it);
         return false;
     }
@@ -979,12 +984,8 @@ static ToolTipArea DetectCursorToolTipArea() {
                 dpi = 96;
             }
             int maxDist = MulDiv(64, static_cast<int>(dpi), 96);
-            int dx = (pt.x >= t_startButtonAnchorPt.x)
-                         ? (pt.x - t_startButtonAnchorPt.x)
-                         : (t_startButtonAnchorPt.x - pt.x);
-            int dy = (pt.y >= t_startButtonAnchorPt.y)
-                         ? (pt.y - t_startButtonAnchorPt.y)
-                         : (t_startButtonAnchorPt.y - pt.y);
+            int dx = std::abs(pt.x - t_startButtonAnchorPt.x);
+            int dy = std::abs(pt.y - t_startButtonAnchorPt.y);
             if (dx > maxDist || dy > maxDist) {
                 ClearStartButtonHoverState();
             } else {
