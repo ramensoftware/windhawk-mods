@@ -1,3 +1,10 @@
+## 1.2.1 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/34387833875a6f392e11517dedec267fda422e52/mods/skyglass-live-weather.wh.cpp))
+
+* Lock screen: the card no longer covers the media player. Reported by Reizaru404.
+* Lock screen: the wallpaper behind the hourly forecast is blurred. Requested by Reizaru404.
+* New setting: invert touchpad scrolling. Requested by Reizaru404.
+* Lock screen: less work when the display is off.
+
 ## 1.2.0 ([Dec 24, 2026](https://github.com/ramensoftware/windhawk-mods/blob/bf8273712a81084398f409d4b06d64123e6f1b7f/mods/skyglass-live-weather.wh.cpp))
 
 * New: volumetric clouds. They grow, tear and drift with the real wind, and follow the low, middle and high cloud layers of the forecast.

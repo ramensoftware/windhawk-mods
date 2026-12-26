@@ -5830,7 +5830,7 @@
         "ratingUsers": 15,
         "reviews": 1,
         "trendingSorting": 16.4,
-        "updated": 1798023888000,
+        "updated": 1798282950000,
         "users": 164
       },
       "metadata": {
@@ -5842,7 +5842,7 @@
           "windhawk.exe"
         ],
         "name": "Desktop Power Menu",
-        "version": "1.0"
+        "version": "1.0.1"
       }
     },
     "desktop-rect-select": {
@@ -19333,7 +19333,7 @@
         "ratingUsers": 43,
         "reviews": 3,
         "trendingSorting": 7.304504876897404,
-        "updated": 1798128138000,
+        "updated": 1798282940000,
         "users": 450
       },
       "metadata": {
@@ -19350,7 +19350,7 @@
         ],
         "license": "MIT",
         "name": "Skyglass — タスクバーでライブ天気",
-        "version": "1.2.0"
+        "version": "1.2.1"
       },
       "metadataEnglish": {
         "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
@@ -20734,7 +20734,7 @@
         "ratingUsers": 16,
         "reviews": 1,
         "trendingSorting": 0.9633739754875755,
-        "updated": 1797703324000,
+        "updated": 1798282935000,
         "users": 192
       },
       "metadata": {
@@ -20742,7 +20742,7 @@
           "x86-64"
         ],
         "author": "Sof2245",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lwindowsapp -lwinhttp -luser32 -lshell32 -lgdi32 -ladvapi32 -lws2_32 -liphlpapi -lcrypt32 -lbcrypt -lcomctl32 -lcomdlg32 -lxmllite -ld2d1 -ldwrite -ld3d11 -ldxgi -lwindowscodecs -ldwmapi -luxtheme",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lwindowsapp -lwinhttp -luser32 -lshell32 -lgdi32 -ladvapi32 -lws2_32 -liphlpapi -lcrypt32 -lbcrypt -lcomctl32 -lcomdlg32 -lxmllite -ld2d1 -ldwrite -ld3d11 -ldxgi -lwindowscodecs -ldwmapi -luxtheme -lwtsapi32",
         "description": "Shows your Claude, Codex, Antigravity and GitHub Copilot usage limits as ring tiles on the Windows 11 taskbar, with a Fluent flyout for the details",
         "github": "https://github.com/Sof2245",
         "homepage": "https://github.com/Sof2245/taskbar-ai-usage",
@@ -20751,7 +20751,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar AI Usage",
-        "version": "1.0.4"
+        "version": "1.0.5"
       }
     },
     "taskbar-app-memory": {
@@ -22266,7 +22266,7 @@
         "ratingUsers": 12,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1798027325000,
+        "updated": 1798282945000,
         "users": 82
       },
       "metadata": {
@@ -22274,14 +22274,14 @@
           "x86-64"
         ],
         "author": "VibeHurt",
-        "compilerOptions": "-ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lversion",
+        "compilerOptions": "-ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lversion -lshell32 -luuid -lgdi32 -ld2d1 -ld3d11 -ldwrite",
         "description": "Live taskbar button magnification on multiple monitors",
         "github": "https://github.com/VibeHurt",
         "include": [
           "explorer.exe"
         ],
         "name": "Taskbar Icon Pop-Up Animation",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "taskbar-icon-separators": {

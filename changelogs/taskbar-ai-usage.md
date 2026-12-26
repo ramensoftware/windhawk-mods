@@ -1,3 +1,16 @@
+## 1.0.5 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/70dea6595be165d43a9a455a6cdbd70040252f58/mods/taskbar-ai-usage.wh.cpp))
+
+* Antigravity CLI: the hidden runs no longer let the CLI's updater open a console window that took focus from full-screen games, and automatic runs wait while a full-screen app is active.
+* Antigravity CLI: it is also found when installed with WinGet.
+* Antigravity CLI: when it can't read the quota, the flyout says why, for example that the CLI needs you to sign in. After repeated failures it is tried less often until it works again.
+* Antigravity: if the app doesn't report the Gemini quota, the mod asks the CLI when you allowed it and adds its Gemini quota if the rest agrees with the app. Otherwise it says that Gemini wasn't reported, and also when the CLI may be signed in to another account.
+* Antigravity: an older reading no longer replaces a newer one, switching between the app and the CLI no longer raises an alert unless the same quota window crossed the threshold, and with the app closed, CLI readings no longer show a plan badge that may belong to another account.
+* **Find accounts** and **Rescan** also add Antigravity when its app, IDE, VS Code extension or CLI is installed. If you already answered that question, use **Rescan** to add it.
+* Antigravity: another editor is no longer taken for Antigravity because of a workspace or user folder with that name.
+* Notifications: after you sign in to Windows, new ones show the mod's name and icon again instead of an internal ID. The mod's earlier notifications are cleared before the first new one after each sign-in.
+* The "+" tile no longer keeps saying that the stored settings could not be read after they are saved again.
+* Claude: accounts that keep being rate-limited no longer retry at the same moment.
+
 ## 1.0.4 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5539763901bfc0b5c2b2101372b7c41963564224/mods/taskbar-ai-usage.wh.cpp))
 
 * Important for Antigravity users: the mod no longer signs in to Google or calls Google's internal quota API, which Google says can get accounts flagged. It reads the quota from the running Antigravity app or, if you allow it, the Antigravity CLI. A sign-in saved by 1.0.3 is revoked and deleted when 1.0.4 loads.

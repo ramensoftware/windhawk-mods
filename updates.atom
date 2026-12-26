@@ -2,12 +2,85 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-26T10:00:33.000Z</updated>
+    <updated>2026-12-26T11:02:30.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Desktop Power Menu 1.0.1]]></title>
+        <id>https://windhawk.net/mods/desktop-power-menu#9751a355d0ea20506231a70b93bc0a37d802475e</id>
+        <link href="https://windhawk.net/mods/desktop-power-menu"/>
+        <updated>2026-12-26T11:02:30.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>GDI+ and the fonts are now loaded once when the mod starts, instead of every time the menu opens. This targets a slow first opening after a reboot (#9215).</li>
+<li>The mod log now shows how long the hold, the startup font loading and the menu opening take.</li>
+</ul>
+]]></content>
+        <author>
+            <name>J.vps</name>
+            <uri>https://github.com/JotaVPS</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Icon Pop-Up Animation 1.1.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-icon-pop-up-animation#08d9450844828af3e49ab91c8072b09f4548baca</id>
+        <link href="https://windhawk.net/mods/taskbar-icon-pop-up-animation"/>
+        <updated>2026-12-26T11:02:25.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Support vertical taskbars and keep enlarged tray buttons inside the screen edge on secondary monitors.</li>
+<li>Use higher-resolution app icons during animation when matching artwork is available. Restore native icons afterward so reused buttons can display the new app.</li>
+<li>Improve the sharpness of the clock, date, language indicator and supported tray symbols.</li>
+<li>Add a separate option to enlarge notification icons. By default they move at their original size.</li>
+<li>Reuse graphics resources between hovers and reduce repeated layout work.</li>
+</ul>
+]]></content>
+        <author>
+            <name>VibeHurt</name>
+            <uri>https://github.com/VibeHurt</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.2.1]]></title>
+        <id>https://windhawk.net/mods/skyglass-live-weather#34387833875a6f392e11517dedec267fda422e52</id>
+        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
+        <updated>2026-12-26T11:02:20.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Lock screen: the card no longer covers the media player. Reported by Reizaru404.</li>
+<li>Lock screen: the wallpaper behind the hourly forecast is blurred. Requested by Reizaru404.</li>
+<li>New setting: invert touchpad scrolling. Requested by Reizaru404.</li>
+<li>Lock screen: less work when the display is off.</li>
+</ul>
+]]></content>
+        <author>
+            <name>EvZem</name>
+            <uri>https://github.com/EvZem1</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar AI Usage 1.0.5]]></title>
+        <id>https://windhawk.net/mods/taskbar-ai-usage#70dea6595be165d43a9a455a6cdbd70040252f58</id>
+        <link href="https://windhawk.net/mods/taskbar-ai-usage"/>
+        <updated>2026-12-26T11:02:15.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Antigravity CLI: the hidden runs no longer let the CLI's updater open a console window that took focus from full-screen games, and automatic runs wait while a full-screen app is active.</li>
+<li>Antigravity CLI: it is also found when installed with WinGet.</li>
+<li>Antigravity CLI: when it can't read the quota, the flyout says why, for example that the CLI needs you to sign in. After repeated failures it is tried less often until it works again.</li>
+<li>Antigravity: if the app doesn't report the Gemini quota, the mod asks the CLI when you allowed it and adds its Gemini quota if the rest agrees with the app. Otherwise it says that Gemini wasn't reported, and also when the CLI may be signed in to another account.</li>
+<li>Antigravity: an older reading no longer replaces a newer one, switching between the app and the CLI no longer raises an alert unless the same quota window crossed the threshold, and with the app closed, CLI readings no longer show a plan badge that may belong to another account.</li>
+<li><strong>Find accounts</strong> and <strong>Rescan</strong> also add Antigravity when its app, IDE, VS Code extension or CLI is installed. If you already answered that question, use <strong>Rescan</strong> to add it.</li>
+<li>Antigravity: another editor is no longer taken for Antigravity because of a workspace or user folder with that name.</li>
+<li>Notifications: after you sign in to Windows, new ones show the mod's name and icon again instead of an internal ID. The mod's earlier notifications are cleared before the first new one after each sign-in.</li>
+<li>The &quot;+&quot; tile no longer keeps saying that the stored settings could not be read after they are saved again.</li>
+<li>Claude: accounts that keep being rate-limited no longer retry at the same moment.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Sof2245</name>
+            <uri>https://github.com/Sof2245</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Folder Bookmarks Bar 0.8.40]]></title>
         <id>https://windhawk.net/mods/explorer-folder-bookmarks-bar#4858e036b2610133d99e1c6e7dcff81e8adb5b4b</id>
@@ -589,198 +662,6 @@ apps that reject language requests may not switch.</p>
         <author>
             <name>Igor</name>
             <uri>https://github.com/laneravennoir</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Tray Side 1.3.4]]></title>
-        <id>https://windhawk.net/mods/taskbar-tray-side#a9804224ea203c8be4b94df7999a739bc8ad6f85</id>
-        <link href="https://windhawk.net/mods/taskbar-tray-side"/>
-        <updated>2026-12-25T11:03:40.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Tray Side</h1>
-<p>Move the entire notification area to the left end of a horizontal Windows 11
-taskbar. The hidden-icons arrow, app tray icons, system controls, clock and
-Show desktop move together. Centered apps stay in the middle.</p>
-<p><img src="https://raw.githubusercontent.com/espensev/windhawk-mods/a23b96de1e5bfd1292617792af43d737c9647234/taskbar-tray-side-1.3.3.png" alt="The native right corner and the mirrored left corner of the taskbar"></p>
-<p><strong>Tray side</strong> selects Left or restores the Windows layout with Right. With
-<strong>Mirror tray internal order</strong> on, Show desktop and the clock sit at the outer
-left and the hidden-icons arrow sits toward the apps. Text and icons
-stay upright. Turn mirroring off to keep the usual item order on the left.</p>
-<p>On newer taskbars, the tray stays on the right if the app buttons occupy the
-left end. <strong>Move shell flyouts with the tray</strong> places Quick Settings and
-Notification Center beside the tray on displays where Windows exposes its
-native tray position. On other displays Windows chooses the flyout position.</p>
-<p>On supported left-to-right layouts, Notification Center (Win+N) slides in
-from the left when placed there and returns to that edge when dismissed.
-This works with either tray icon order and respects disabled animations.</p>
-<p>If you use Windows 11 Notification Center Styler, a fixed positive
-<code>Translation.X</code> on the page, its presenter, <code>RootGrid</code> or <code>RootContent</code>
-can shift the open panel to the left. Remove that style or turn off
-<strong>Move shell flyouts with the tray</strong> to keep the native animation.</p>
-<p><a href="https://windhawk.net/mods/taskbar-clock-to-left">Taskbar Clock to Left</a> moves
-the clock on its own. Use Taskbar Tray Side to move the whole notification
-area and its hidden-icons overflow. If you use
-<a href="https://windhawk.net/mods/shell-flyout-positions">Shell Flyout Positions</a>
-for Quick Settings or Notification Center, turn <strong>Move shell flyouts with
-the tray</strong> off here so that mod controls those panels.</p>
-<p>If you used a local copy of Taskbar Tray Side, disable it before enabling the
-catalog version. Both copies control the same notification area. If the tray
-is still offset after disabling an older local copy, restart Explorer.</p>
-<p>The mod has not been tested with right-to-left display languages.</p>
-]]></content>
-        <author>
-            <name>sev</name>
-            <uri>https://github.com/espensev</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[TimeTrack 1.0.0]]></title>
-        <id>https://windhawk.net/mods/timetrack#5ef9b78329f5c93f0033687b1032fca9bde52312</id>
-        <link href="https://windhawk.net/mods/timetrack"/>
-        <updated>2026-12-25T10:01:59.000Z</updated>
-        <content type="html"><![CDATA[<h1>TimeTrack</h1>
-<p><img src="https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png" alt="TimeTrack Obsidian and Jade Dashboard"></p>
-<p>A native, clutter-free screen time dashboard crafted for clean Windows
-setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian
-dark or crisp light flyout showing where your day went, how today compares
-to yesterday, and which apps pull the most focus.</p>
-<blockquote>
-<p><strong>Tip:</strong> To keep TimeTrack visible right on your Windows 11 taskbar, drag its
-tray icon out of the overflow chevron (<code>^</code>) onto the taskbar, or enable it
-under <strong>Settings &gt; Personalization &gt; Taskbar &gt; Other system tray icons</strong>.</p>
-</blockquote>
-<h3>Why You Will Love It</h3>
-<ul>
-<li><strong>Instant Taskbar Insights:</strong> Click the TimeTrack taskbar icon for one-click
-access to today's screen time, PC unlocks, and yesterday's pace.</li>
-<li><strong>Built for Custom &amp; Glass Themes:</strong> Adapts automatically to Windows Dark
-(<code>Obsidian &amp; Jade</code>) or Light (<code>Sage Pearl</code>) so it pairs naturally with
-translucent, glass, and minimalist taskbar setups.</li>
-<li><strong>Focus Split Ring (Optional Daily Goals):</strong> See your top-app concentration at
-a glance without nag warnings, or set a custom daily goal anytime in
-Settings to enable goal pacing alerts.</li>
-<li><strong>7-Day Activity Trends:</strong> Compare today against the past week and hover any
-day bar for exact daily totals.</li>
-<li><strong>Real App Icons &amp; Smooth Navigation:</strong> Groups real app icons and readable
-names with aligned times, <code>&lt;1%</code> tags, click-and-drag or mouse-wheel
-scrolling, and hover focus open counts.</li>
-<li><strong>Interactive First-Run Guide:</strong> Two quick overlay tips on your very first
-open show how to scroll apps and open data or reset stats with a right-click.</li>
-<li><strong>Smart Away Detection:</strong> Automatically pauses counting when you step away,
-lock your PC (<code>Win + L</code>), or sleep, and filters out background overlays.</li>
-</ul>
-<h3>Settings</h3>
-<ul>
-<li><strong>Daily screen time goal (minutes):</strong> Set an optional daily target in minutes
-(default: <code>0</code> keeps goals off and shows your top-app focus split; try <code>240</code>
-for a 4-hour goal).</li>
-<li><strong>Dashboard appearance:</strong> Match Windows (<code>Auto</code>), <code>Dark (Obsidian &amp; Jade)</code>,
-or <code>Light (Sage Pearl)</code>.</li>
-<li><strong>Pause when away (seconds):</strong> Stop counting after no mouse or keyboard
-activity (default: <code>120</code>, range <code>5</code>-<code>86400</code>).</li>
-<li><strong>Show taskbar icon:</strong> Show or hide the TimeTrack icon on your taskbar.</li>
-<li><strong>Save frequency (seconds):</strong> How often usage stats save locally (default:
-<code>30</code>, range <code>5</code>-<code>3600</code>).</li>
-</ul>
-<h3>Under the Hood (Privacy &amp; Architecture)</h3>
-<ul>
-<li><strong>Isolated Process, Zero Injection:</strong> Runs inside <code>windhawk.exe</code> as a
-standalone tool mod without injecting into <code>explorer.exe</code> or other apps.</li>
-<li><strong>100% Offline &amp; Per-User Protected Storage:</strong> Zero network requests. Saves
-atomic JSON snapshots (<code>timetrack_today.json</code> + midnight archival into
-<code>history/YYYY-MM-DD.json</code>) isolated per Windows user SID with ACLs
-restricted to that user, <code>SYSTEM</code>, and <code>Administrators</code>.</li>
-<li><strong>Ultra-Light Native C++23:</strong> Built directly on Win32, Direct2D, DirectWrite
-(<code>tabular-nums</code>), and WIC icons, releasing graphics surfaces whenever hidden.</li>
-</ul>
-<hr>
-<p>Source Code &amp; Support: <a href="https://github.com/Dev-StudioCode/TimeTrack">GitHub Repository</a></p>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray Order Lock 0.4.3]]></title>
-        <id>https://windhawk.net/mods/tray-order-lock#11b7aa8f4315b0dd4ae36b63a3ec5db22634fe6f</id>
-        <link href="https://windhawk.net/mods/tray-order-lock"/>
-        <updated>2026-12-24T18:01:04.000Z</updated>
-        <content type="html"><![CDATA[<h1>Tray Order Lock</h1>
-<p>Keeps the order of the icons in the Windows 11 notification area overflow,
-the icons shown under the <strong>Show hidden icons</strong> arrow.</p>
-<p><img src="https://raw.githubusercontent.com/Yusseter/tray-order-lock/eb58180b7bfed0cf025076dc4cab7e5a35d3ade8/docs/images/order-restore-demo.gif" alt="Tray Order Lock moving the Discord icon back to its place"></p>
-<h2>Modes</h2>
-<ul>
-<li><strong>Lock all reordering</strong> blocks every icon move, including your own drags.
-Icons that an app or Windows recreates in another place are not moved back.</li>
-<li><strong>Preserve order, allow manual changes</strong> lets you rearrange the icons and
-remembers the result. When an app, Windows or Explorer recreates a known icon
-in another place, the mod moves it back. An icon keeps its place when an app
-update or relaunch changes its identity, as long as the old and new icon can
-be matched without doubt.</li>
-</ul>
-<h2>Getting started with Preserve mode</h2>
-<ol>
-<li>Select <strong>Preserve order, allow manual changes</strong> and restart Explorer. Icons
-that existed before the mod was loaded are not tracked until then.</li>
-<li>Drag one icon in the overflow area. The mod learns the order from it.</li>
-<li>Restart Explorer once more. Restores are active from then on.</li>
-</ol>
-<p>Each Windows user has their own learned order. <strong>New icon placement</strong> decides
-whether new icons stay where Windows puts them or move to the end.</p>
-<p>The mod moves icons through Windows' own move function and never edits the
-tray order in the registry directly. Windows saves a restored order as it does
-after a manual drag, so the order stays after the mod is disabled.</p>
-<h2>Diagnostic logs</h2>
-<p><strong>Write diagnostic log files</strong> writes detailed tray events to the <code>Logs</code>
-folder in the mod's Windhawk storage folder. The files contain the executable
-paths and tooltips of tray icons and are pruned to 64 MB. Windhawk removes them
-together with the mod. In a regular Windhawk install, the folder is shared by
-all Windows users of the PC.</p>
-]]></content>
-        <author>
-            <name>Yusseter</name>
-            <uri>https://github.com/Yusseter</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Refresh Without Flash 1.1]]></title>
-        <id>https://windhawk.net/mods/desktop-refresh-no-flash#0434a1aee7c5fd10481b4d1660cb526afe03b4ae</id>
-        <link href="https://windhawk.net/mods/desktop-refresh-no-flash"/>
-        <updated>2026-12-24T18:00:58.000Z</updated>
-        <content type="html"><![CDATA[<h1>Desktop Refresh Without Flash</h1>
-<p>When the desktop refreshes (F5 or right-click &gt; Refresh), Explorer clears the
-icon list and fills it again, and for a few frames the icons disappear or the
-desktop flashes white. Explorer also reloads the icons' images by itself now
-and then (after signing in, or when a program changes file associations) and
-shows them half-loaded on the way.</p>
-<p><img src="https://raw.githubusercontent.com/akilluminati47/desktop-refresh-no-flash/main/demo.gif" alt="F5 on the desktop without the mod, then with it (half speed)"></p>
-<p><strong>Requires Windows 11 version 24H2 or later.</strong> The mod relies on the newer
-desktop layout, where the icons are drawn on a transparent layer of their own.
-On older versions it does nothing.</p>
-<p>This mod turns each of these into a crossfade:</p>
-<ul>
-<li>When a refresh starts, the mod takes a snapshot of the icons only, with
-their transparency, and shows it in place of the live icons. An animated or
-video wallpaper keeps playing behind it.</li>
-<li>Explorer refreshes the icon list out of sight.</li>
-<li>When the new icons are ready and have stopped changing, the snapshot fades
-into them. Icons that didn't change stay exactly as they were; only what
-changed fades.</li>
-<li>A refresh is caught however it starts: F5, the context menu, or another
-program that makes Explorer empty the icon list and fill it again.</li>
-<li>So are the image reloads: a few seconds after signing in (unlocking the
-PC), after a program changes file associations (installers do), after a
-display change, and after waking from sleep or from a turned-off screen.</li>
-<li>The icons stay clickable. Clicking or typing on the desktop during a
-crossfade shows the result as soon as the icons are stable.</li>
-<li>There is always a hard limit (&quot;Maximum hold&quot;), so the live icons always come
-back.</li>
-</ul>
-]]></content>
-        <author>
-            <name>akilluminati47</name>
-            <uri>https://github.com/akilluminati47</uri>
         </author>
     </entry>
 </feed>
