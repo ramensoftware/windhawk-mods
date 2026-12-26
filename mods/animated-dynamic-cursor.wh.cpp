@@ -669,10 +669,9 @@ static void LoadSettings(Settings& s) {
     s.floatingShadow = Wh_GetIntSetting(L"floatingShadow") != 0;
     s.sparklePop = Wh_GetIntSetting(L"sparklePop") != 0;
     s.sparkleElsewhere = Wh_GetIntSetting(L"sparkleElsewhere") != 0;
-    if (PCWSTR mode = Wh_GetStringSetting(L"pointerHiding")) {
-        s.pointerHiding = !wcscmp(mode, L"swap") ? 2 : (!wcscmp(mode, L"magnification") ? 1 : 0);
-        Wh_FreeStringSetting(mode);
-    }
+    PCWSTR mode = Wh_GetStringSetting(L"pointerHiding");
+    s.pointerHiding = !wcscmp(mode, L"swap") ? 2 : (!wcscmp(mode, L"magnification") ? 1 : 0);
+    Wh_FreeStringSetting(mode);
     s.idleAntics = Wh_GetIntSetting(L"idleAntics") != 0;
     s.anticsDist = (float)ReadInt(L"anticsDistance", 30, 160);
     s.afkDelayMs = (ULONGLONG)ReadInt(L"afkDelay", 1, 600) * 1000;
