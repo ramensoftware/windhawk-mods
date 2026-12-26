@@ -7,13 +7,7 @@
 // @github          https://github.com/m3trixix
 // @include         *
 // @exclude         windhawk.exe
-// @exclude         dwm.exe
 // @exclude         conhost.exe
-// @exclude         consent.exe
-// @exclude         lsass.exe
-// @exclude         winlogon.exe
-// @exclude         logonui.exe
-// @exclude         svchost.exe
 // @exclude         SearchHost.exe
 // @exclude         StartMenuExperienceHost.exe
 // @exclude         ShellExperienceHost.exe
@@ -35,45 +29,63 @@ Removes dotted focus rectangles and 1px solid black focus borders drawn by Win32
 | ![Explorer Before](https://raw.githubusercontent.com/m3trixix/hide-win32-focus-borders/main/assets/explorer-before.png) | ![Explorer After](https://raw.githubusercontent.com/m3trixix/hide-win32-focus-borders/main/assets/explorer-after.png) |
 
 ## Key Features
-- No symbol downloads required (loads instantly without the "Loading symbols" dialog).
-- Preserves selection background highlights by clipping only the outer border instead of blocking the entire element background (`kInset = 1` for item views and `CommandModule`, `kNavInset = 2` for the top navigation bar).
-- Supports File Explorer views from Details/List up to Large and Extra large icons.
-- Covers Task Manager lists across Details, Services, Processes, App history, Startup apps, and Users without symbols.
-- Automatically handles standard Common Item Open/Save As dialogs (`#32770`) across 64-bit desktop apps via lazy hooking to minimize startup overhead.
+- **No symbol downloads required** (loads instantly without the "Loading symbols" dialog).
+- **Preserves selection background highlights** by skipping `ItemsView` focus frames (`part 3, state 1`) and clipping only the outer border on selected/hot items and top navigation bar controls.
+- **DPI-aware** inset and size thresholds scaled via `GetDpiForWindow` (96 DPI baseline).
+- **File Explorer & WinRAR:** covers list views from Details/List up to Large and Extra large icons using an explicit theme-class allowlist so push buttons, tabs, and unrelated toolbars stay untouched.
+- **Task Manager:** covers Details, Services, Processes, App history, Startup apps, and Users without symbols.
+- **Open/Save As dialogs (`#32770`):** handled across 64-bit desktop apps by registering hooks once in `Wh_ModInit` and gating drawing hooks behind an atomic flag until a dialog window is created.
+
+## How This Differs from Existing Mods
+Several existing Windhawk mods address parts of this problem:
+- **File Explorer Focus Border Remover (`explorer-hide-focus-border`)** targets `explorer.exe` only and skips `ItemsView` part 3, state 1. It does not cover Open/Save As dialogs in other apps, Task Manager, WinRAR, or selection/navigation-bar outer borders.
+- **No Focus Rectangle (`no-focus-rectangle`)** hooks `DrawFocusRect` in `explorer.exe` only and does not handle UxTheme solid borders or other apps.
+- **Disable Task Manager Navigation Border (`disable-taskmgr-navigation-border`)** removes Task Manager borders using symbol downloads. This mod covers Task Manager lists without symbols.
+- **Win32 Modernizer (`win32-ui-modernizer`)** hides focus rectangles globally across all apps. This mod intentionally scopes suppression to `explorer.exe`, `Taskmgr.exe`, `WinRAR.exe`, and active `#32770` file dialogs so unrelated UI stays unchanged.
+
+This mod consolidates all four surfaces into a single symbol-free mod with DPI-aware border clipping for selection highlights and dialog navigation bars.
 
 ## How It Targets Processes
 - **Full target apps:** `explorer.exe`, `Taskmgr.exe`, and `WinRAR.exe`.
-  - Item background clipping skips `Header` and `Window` theme classes to avoid clipping column headers.
-  - Inside `Taskmgr.exe`, `FillRect` also suppresses dark 1px `DC_BRUSH` strips used on Processes, App history, Startup apps, and Users rows.
+  - Theme-class clipping uses an allowlist (`ItemsView`, `ListView`, `TreeView`, `CommandModule`, and navigation bar controls).
+  - Inside `Taskmgr.exe`, `FillRect` also suppresses dark 1px (DPI-scaled) `DC_BRUSH` strips used on Processes, App history, Startup apps, and Users rows.
 - **Other apps (`@include *`):**
   - Heavy Chromium/Electron child processes (`--type=renderer`, `--type=gpu-process`, `--type=crashpad-handler`) are skipped immediately.
-  - Only `CreateWindowExW` is hooked at startup; drawing hooks and `uxtheme.dll` resolution are installed lazily the first time a `#32770`, `DUIViewWndClassName`, or `SHELLDLL_DefView` window is created.
-  - Borders are only suppressed when drawing inside an active Open/Save As dialog (`#32770` containing `DUIViewWndClassName` or `SHELLDLL_DefView`) and, for UxTheme calls, when the theme class matches `ItemsView`, `ListView`, `TreeView`, `CommandModule`, `Navigation`, `Toolbar`, `AddressBand`, or `BreadcrumbBar`.
+  - Drawing hooks are registered in `Wh_ModInit` without calling `Wh_ApplyHookOperations()` later, and return immediately until `CreateWindowExW` sees a `#32770`, `DUIViewWndClassName`, or `SHELLDLL_DefView` window.
+  - Borders are only suppressed inside an active Open/Save As dialog (`#32770` containing `DUIViewWndClassName` or `SHELLDLL_DefView`).
 
 If you play competitive games with strict anti-cheat software, add those game executables to Windhawk's **Process exclusion list** (or add `// @exclude GameName.exe` lines in the header).
 
 ## Notes & Limitations
 - Does not affect WinUI 3 / XAML / UWP controls or modern browsers' own UI.
 - Currently built for `x86-64` processes; 32-bit Open/Save As dialogs are not targeted.
-- Theme class filtering relies on the undocumented `uxtheme.dll` ordinal `74` (`GetThemeClass`). If a future Windows update changes it, the three primary apps keep working on item views while other apps safely skip UxTheme clipping.
+- Theme class filtering relies on the undocumented `uxtheme.dll` ordinal `74` (`GetThemeClass`). If a future Windows update changes it, `DrawFocusRect` and `FrameRect` keep working while UxTheme clipping safely skips.
 - Tested on Windows 11 x64. Windows 10 uses the same Win32/UxTheme APIs and typically works, though theme part/state IDs may differ slightly.
-- If a thin border remains at high DPI scaling, adjust `kInset` or `kNavInset` in the source code and recompile.
 */
 // ==/WindhawkModReadme==
 
 #include <windows.h>
 #include <uxtheme.h>
+#include <atomic>
 #include <cwchar>
 
 namespace {
 
-constexpr int kInset = 1;    // Keep 1px for file lists, tree views, and CommandModule
-constexpr int kNavInset = 2; // Apply 2px only to the top navigation bar
+constexpr int kBaseInset = 1;    // 96 DPI base inset for item views and CommandModule
+constexpr int kBaseNavInset = 2; // 96 DPI base inset for top navigation bar controls
+constexpr UINT kBaseDpi = 96;
 
 bool g_isFullTarget = false;
 bool g_isTaskmgr = false;
 HBRUSH g_dcBrush = nullptr;
-volatile LONG g_lazyHooksState = 0; // 0 = not started, 1 = installing, 2 = done
+std::atomic<bool> g_fileDialogSeen{false};
+
+SRWLOCK g_dlgCacheLock = SRWLOCK_INIT;
+HWND g_cachedRootHwnd = nullptr;
+bool g_cachedRootIsFileDialog = false;
+
+using GetDpiForWindow_t = UINT(WINAPI*)(HWND hwnd);
+GetDpiForWindow_t g_GetDpiForWindow = nullptr;
 
 using GetThemeClass_t = HRESULT(WINAPI*)(HTHEME hTheme, LPWSTR pszClassName, int cchClassName);
 GetThemeClass_t g_GetThemeClass = nullptr;
@@ -130,6 +142,29 @@ bool ContainsInsensitive(const wchar_t* haystack, const wchar_t* needle) {
     return false;
 }
 
+HWND ResolveTargetHwnd(HDC hdc) {
+    HWND hwnd = hdc ? WindowFromDC(hdc) : nullptr;
+    if (!hwnd) {
+        hwnd = GetActiveWindow();
+    }
+    return hwnd;
+}
+
+UINT GetWindowDpiSafe(HWND hwnd) {
+    if (hwnd && g_GetDpiForWindow) {
+        UINT dpi = g_GetDpiForWindow(hwnd);
+        if (dpi >= 48 && dpi <= 480) {
+            return dpi;
+        }
+    }
+    return kBaseDpi;
+}
+
+int ScaleForDpi(int pxAt96, UINT dpi) {
+    int scaled = MulDiv(pxAt96, static_cast<int>(dpi), static_cast<int>(kBaseDpi));
+    return scaled > 0 ? scaled : 1;
+}
+
 bool IsDialogClassName(LPCWSTR lpClassName) {
     if (!lpClassName) {
         return false;
@@ -159,57 +194,94 @@ BOOL CALLBACK EnumDialogChildProc(HWND hwnd, LPARAM lParam) {
     return TRUE;
 }
 
-bool IsInActiveFileDialog(HDC hdc) {
-    HWND base = hdc ? WindowFromDC(hdc) : nullptr;
-    if (!base) {
-        base = GetActiveWindow();
-    }
-    if (!base) {
+bool IsInActiveFileDialog(HWND base) {
+    if (!g_fileDialogSeen.load(std::memory_order_relaxed) || !base) {
         return false;
     }
     HWND root = GetAncestor(base, GA_ROOT);
     if (!root) {
         return false;
     }
+
+    AcquireSRWLockShared(&g_dlgCacheLock);
+    if (root == g_cachedRootHwnd && IsWindow(root)) {
+        bool cached = g_cachedRootIsFileDialog;
+        ReleaseSRWLockShared(&g_dlgCacheLock);
+        return cached;
+    }
+    ReleaseSRWLockShared(&g_dlgCacheLock);
+
+    bool isFileDialog = false;
     wchar_t cls[64] = {};
-    if (GetClassNameW(root, cls, ARRAYSIZE(cls)) == 0 ||
-        _wcsicmp(cls, L"#32770") != 0) {
-        return false;
+    if (GetClassNameW(root, cls, ARRAYSIZE(cls)) > 0 &&
+        _wcsicmp(cls, L"#32770") == 0) {
+        if (FindWindowExW(root, nullptr, L"DUIViewWndClassName", nullptr) != nullptr ||
+            FindWindowExW(root, nullptr, L"SHELLDLL_DefView", nullptr) != nullptr) {
+            isFileDialog = true;
+        } else {
+            ChildSearchCtx ctx = {};
+            EnumChildWindows(root, EnumDialogChildProc, reinterpret_cast<LPARAM>(&ctx));
+            isFileDialog = ctx.found;
+        }
     }
-    if (FindWindowExW(root, nullptr, L"DUIViewWndClassName", nullptr) != nullptr ||
-        FindWindowExW(root, nullptr, L"SHELLDLL_DefView", nullptr) != nullptr) {
-        return true;
-    }
-    ChildSearchCtx ctx = {};
-    EnumChildWindows(root, EnumDialogChildProc, reinterpret_cast<LPARAM>(&ctx));
-    return ctx.found;
+
+    AcquireSRWLockExclusive(&g_dlgCacheLock);
+    g_cachedRootHwnd = root;
+    g_cachedRootIsFileDialog = isFileDialog;
+    ReleaseSRWLockExclusive(&g_dlgCacheLock);
+
+    return isFileDialog;
 }
 
-bool IsItemRect(LPCRECT rc) {
+bool IsInNavBarWindow(HWND hwnd) {
+    for (HWND cur = hwnd; cur != nullptr; cur = GetParent(cur)) {
+        wchar_t cls[64] = {};
+        if (GetClassNameW(cur, cls, ARRAYSIZE(cls)) == 0) {
+            continue;
+        }
+        if (_wcsicmp(cls, L"Address Band Root") == 0 ||
+            _wcsicmp(cls, L"TravelBand") == 0 ||
+            _wcsicmp(cls, L"Breadcrumb Parent") == 0 ||
+            _wcsicmp(cls, L"msctls_progress32") == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool IsItemRect(LPCRECT rc, UINT dpi) {
     if (!rc) {
         return false;
     }
     int w = rc->right - rc->left;
     int h = rc->bottom - rc->top;
-    return w > 40 && h >= 18 && h <= 450;
+    return w > ScaleForDpi(40, dpi) &&
+           h >= ScaleForDpi(18, dpi) &&
+           h <= ScaleForDpi(450, dpi);
 }
 
-bool IsCommandModuleRect(LPCRECT rc) {
+bool IsCommandModuleRect(LPCRECT rc, UINT dpi) {
     if (!rc) {
         return false;
     }
     int w = rc->right - rc->left;
     int h = rc->bottom - rc->top;
-    return w >= 16 && w <= 300 && h >= 16 && h <= 60;
+    return w >= ScaleForDpi(16, dpi) &&
+           w <= ScaleForDpi(300, dpi) &&
+           h >= ScaleForDpi(16, dpi) &&
+           h <= ScaleForDpi(60, dpi);
 }
 
-bool IsTopNavBarRect(LPCRECT rc) {
+bool IsTopNavBarRect(LPCRECT rc, UINT dpi) {
     if (!rc) {
         return false;
     }
     int w = rc->right - rc->left;
     int h = rc->bottom - rc->top;
-    return w >= 8 && w <= 1200 && h >= 16 && h <= 60;
+    return w >= ScaleForDpi(8, dpi) &&
+           w <= ScaleForDpi(1200, dpi) &&
+           h >= ScaleForDpi(16, dpi) &&
+           h <= ScaleForDpi(60, dpi);
 }
 
 bool IsTargetThemePart(int iPartId, int iStateId) {
@@ -222,18 +294,21 @@ bool IsCommandModulePart(int iPartId, int iStateId) {
            iStateId >= 2 && iStateId <= 6;
 }
 
-bool IsTopNavBarPart(const wchar_t* cls, int iPartId, int iStateId) {
-    if (ContainsInsensitive(cls, L"Navigation")) {
+bool IsTopNavBarPart(const wchar_t* cls, int iPartId, int iStateId, HWND hwnd, bool inFileDialog) {
+    if (_wcsicmp(cls, L"Navigation") == 0) {
         return (iPartId >= 1 && iPartId <= 3) && iStateId >= 2 && iStateId <= 4;
     }
-    if (ContainsInsensitive(cls, L"Toolbar")) {
-        return (iPartId >= 1 && iPartId <= 6) && iStateId >= 2 && iStateId <= 8;
-    }
-    if (ContainsInsensitive(cls, L"AddressBand")) {
+    if (_wcsicmp(cls, L"AddressBand") == 0) {
         return iPartId == 1 && iStateId >= 2 && iStateId <= 4;
     }
-    if (ContainsInsensitive(cls, L"BreadcrumbBar")) {
+    if (_wcsicmp(cls, L"BreadcrumbBar") == 0) {
         return iPartId == 1 && iStateId >= 2 && iStateId <= 8;
+    }
+    if (_wcsicmp(cls, L"Toolbar") == 0) {
+        if (!inFileDialog && !IsInNavBarWindow(hwnd)) {
+            return false;
+        }
+        return (iPartId >= 1 && iPartId <= 6) && iStateId >= 2 && iStateId <= 8;
     }
     return false;
 }
@@ -252,29 +327,30 @@ bool IsTargetThemeClassName(const wchar_t* cls) {
            ContainsInsensitive(cls, L"TreeView");
 }
 
-int ShouldClipThemeBorder(HTHEME hTheme, HDC hdc, int iPartId, int iStateId, LPCRECT pRect) {
+bool IsItemsViewFocusBorder(const wchar_t* cls, int iPartId, int iStateId) {
+    return iPartId == 3 && iStateId == 1 && ContainsInsensitive(cls, L"ItemsView");
+}
+
+// Returns: -1 = skip drawing completely (return S_OK), 0 = draw normally, >0 = clip inset in px
+int GetThemeBorderAction(HTHEME hTheme, HDC hdc, int iPartId, int iStateId, LPCRECT pRect) {
     if (!pRect) {
         return 0;
     }
-    bool matchItem = IsTargetThemePart(iPartId, iStateId) && IsItemRect(pRect);
-    bool matchCmd = IsCommandModulePart(iPartId, iStateId) && IsCommandModuleRect(pRect);
-    bool matchBar = IsTopNavBarRect(pRect);
-    if (!matchItem && !matchCmd && !matchBar) {
+    if (!g_isFullTarget && !g_fileDialogSeen.load(std::memory_order_relaxed)) {
         return 0;
     }
 
-    if (g_isFullTarget && matchItem) {
-        wchar_t themeCls[128] = {};
-        if (QueryThemeClass(hTheme, themeCls, ARRAYSIZE(themeCls))) {
-            if (_wcsicmp(themeCls, L"Header") == 0 ||
-                _wcsicmp(themeCls, L"Window") == 0) {
-                return 0;
-            }
-        }
-        return kInset;
+    HWND hwnd = ResolveTargetHwnd(hdc);
+    bool inFileDialog = !g_isFullTarget ? IsInActiveFileDialog(hwnd) : false;
+    if (!g_isFullTarget && !inFileDialog) {
+        return 0;
     }
 
-    if (!g_isFullTarget && !IsInActiveFileDialog(hdc)) {
+    UINT dpi = GetWindowDpiSafe(hwnd);
+    bool matchItem = IsTargetThemePart(iPartId, iStateId) && IsItemRect(pRect, dpi);
+    bool matchCmd = IsCommandModulePart(iPartId, iStateId) && IsCommandModuleRect(pRect, dpi);
+    bool matchBar = IsTopNavBarRect(pRect, dpi);
+    if (!matchItem && !matchCmd && !matchBar) {
         return 0;
     }
 
@@ -283,14 +359,17 @@ int ShouldClipThemeBorder(HTHEME hTheme, HDC hdc, int iPartId, int iStateId, LPC
         return 0;
     }
 
+    if (IsItemsViewFocusBorder(themeCls, iPartId, iStateId)) {
+        return -1;
+    }
     if (matchItem && IsTargetThemeClassName(themeCls)) {
-        return kInset;
+        return ScaleForDpi(kBaseInset, dpi);
     }
     if (matchCmd && ContainsInsensitive(themeCls, L"CommandModule")) {
-        return kInset;
+        return ScaleForDpi(kBaseInset, dpi);
     }
-    if (matchBar && IsTopNavBarPart(themeCls, iPartId, iStateId)) {
-        return kNavInset;
+    if (matchBar && IsTopNavBarPart(themeCls, iPartId, iStateId, hwnd, inFileDialog)) {
+        return ScaleForDpi(kBaseNavInset, dpi);
     }
     return 0;
 }
@@ -311,26 +390,38 @@ bool IsDarkSolidBrush(HBRUSH hbr) {
 }
 
 BOOL WINAPI DrawFocusRect_Hook(HDC hDC, const RECT* lprc) {
-    if (g_isFullTarget || IsInActiveFileDialog(hDC)) {
+    if (g_isFullTarget ||
+        (g_fileDialogSeen.load(std::memory_order_relaxed) &&
+         IsInActiveFileDialog(ResolveTargetHwnd(hDC)))) {
         return TRUE;
     }
     return DrawFocusRect_Original(hDC, lprc);
 }
 
 int WINAPI FrameRect_Hook(HDC hDC, const RECT* lprc, HBRUSH hbr) {
-    if ((IsItemRect(lprc) || IsTopNavBarRect(lprc)) && IsDarkSolidBrush(hbr) &&
-        (g_isFullTarget || IsInActiveFileDialog(hDC))) {
-        return 1;
+    if (!g_isFullTarget && !g_fileDialogSeen.load(std::memory_order_relaxed)) {
+        return FrameRect_Original(hDC, lprc, hbr);
+    }
+    if (lprc && IsDarkSolidBrush(hbr)) {
+        HWND hwnd = ResolveTargetHwnd(hDC);
+        if (g_isFullTarget || IsInActiveFileDialog(hwnd)) {
+            UINT dpi = GetWindowDpiSafe(hwnd);
+            if (IsItemRect(lprc, dpi) || (IsTopNavBarRect(lprc, dpi) && (IsInNavBarWindow(hwnd) || !g_isFullTarget))) {
+                return 1;
+            }
+        }
     }
     return FrameRect_Original(hDC, lprc, hbr);
 }
 
 int WINAPI FillRect_Hook(HDC hDC, const RECT* lprc, HBRUSH hbr) {
     if (lprc && hbr == g_dcBrush) {
+        UINT dpi = GetWindowDpiSafe(ResolveTargetHwnd(hDC));
+        int maxStrip = ScaleForDpi(kBaseInset, dpi);
         int w = lprc->right - lprc->left;
         int h = lprc->bottom - lprc->top;
-        bool isThinStrip = (h >= 1 && h <= kInset && w >= 40) ||
-                           (w >= 1 && w <= kInset && h >= 16 && h <= 80);
+        bool isThinStrip = (h >= 1 && h <= maxStrip && w >= ScaleForDpi(40, dpi)) ||
+                           (w >= 1 && w <= maxStrip && h >= ScaleForDpi(16, dpi) && h <= ScaleForDpi(80, dpi));
         if (isThinStrip && IsDarkColor(GetDCBrushColor(hDC), 30)) {
             return 1;
         }
@@ -340,42 +431,48 @@ int WINAPI FillRect_Hook(HDC hDC, const RECT* lprc, HBRUSH hbr) {
 
 HRESULT WINAPI DrawThemeBackground_Hook(
     HTHEME hTheme, HDC hdc, int iPartId, int iStateId, LPCRECT pRect, LPCRECT pClipRect) {
-    int inset = ShouldClipThemeBorder(hTheme, hdc, iPartId, iStateId, pRect);
-    if (inset > 0) {
+    int action = GetThemeBorderAction(hTheme, hdc, iPartId, iStateId, pRect);
+    if (action < 0) {
+        return S_OK;
+    }
+    if (action > 0) {
         int saved = SaveDC(hdc);
-        RECT clip = {
-            pRect->left + inset,
-            pRect->top + inset,
-            pRect->right - inset,
-            pRect->bottom - inset
-        };
-        if (pClipRect) {
-            IntersectRect(&clip, &clip, pClipRect);
-        }
-        IntersectClipRect(hdc, clip.left, clip.top, clip.right, clip.bottom);
-        HRESULT hr = DrawThemeBackground_Original(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
-        if (saved) {
+        if (saved != 0) {
+            RECT clip = {
+                pRect->left + action,
+                pRect->top + action,
+                pRect->right - action,
+                pRect->bottom - action
+            };
+            if (pClipRect) {
+                IntersectRect(&clip, &clip, pClipRect);
+            }
+            IntersectClipRect(hdc, clip.left, clip.top, clip.right, clip.bottom);
+            HRESULT hr = DrawThemeBackground_Original(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
             RestoreDC(hdc, saved);
+            return hr;
         }
-        return hr;
     }
     return DrawThemeBackground_Original(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
 }
 
 HRESULT WINAPI DrawThemeBackgroundEx_Hook(
     HTHEME hTheme, HDC hdc, int iPartId, int iStateId, LPCRECT pRect, const DTBGOPTS* pOptions) {
-    int inset = ShouldClipThemeBorder(hTheme, hdc, iPartId, iStateId, pRect);
-    if (inset > 0) {
+    int action = GetThemeBorderAction(hTheme, hdc, iPartId, iStateId, pRect);
+    if (action < 0) {
+        return S_OK;
+    }
+    if (action > 0) {
         DTBGOPTS opts = {};
         opts.dwSize = sizeof(opts);
         if (pOptions) {
             opts = *pOptions;
         }
         RECT clip = {
-            pRect->left + inset,
-            pRect->top + inset,
-            pRect->right - inset,
-            pRect->bottom - inset
+            pRect->left + action,
+            pRect->top + action,
+            pRect->right - action,
+            pRect->bottom - action
         };
         if (pOptions && (pOptions->dwFlags & DTBG_CLIPRECT)) {
             IntersectRect(&clip, &clip, &pOptions->rcClip);
@@ -387,10 +484,15 @@ HRESULT WINAPI DrawThemeBackgroundEx_Hook(
     return DrawThemeBackgroundEx_Original(hTheme, hdc, iPartId, iStateId, pRect, pOptions);
 }
 
-void InstallDrawingHooks(bool applyNow) {
+void InstallDrawingHooks() {
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    if (user32) {
+        g_GetDpiForWindow = (GetDpiForWindow_t)(void*)GetProcAddress(user32, "GetDpiForWindow");
+    }
+
     HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
     if (!uxtheme) {
-        uxtheme = LoadLibraryW(L"uxtheme.dll");
+        uxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     }
 
     g_dcBrush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
@@ -425,20 +527,14 @@ void InstallDrawingHooks(bool applyNow) {
                                (void**)&DrawThemeBackgroundEx_Original);
         }
     }
-
-    if (applyNow) {
-        Wh_ApplyHookOperations();
-    }
 }
 
 HWND WINAPI CreateWindowExW_Hook(
     DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName, DWORD dwStyle,
     int X, int Y, int nWidth, int nHeight, HWND hWndParent, HMENU hMenu,
     HINSTANCE hInstance, LPVOID lpParam) {
-    if (IsDialogClassName(lpClassName) &&
-        InterlockedCompareExchange(&g_lazyHooksState, 1, 0) == 0) {
-        InstallDrawingHooks(true);
-        InterlockedExchange(&g_lazyHooksState, 2);
+    if (!g_fileDialogSeen.load(std::memory_order_relaxed) && IsDialogClassName(lpClassName)) {
+        g_fileDialogSeen.store(true, std::memory_order_relaxed);
     }
 
     return CreateWindowExW_Original(
@@ -451,22 +547,21 @@ HWND WINAPI CreateWindowExW_Hook(
 BOOL Wh_ModInit() {
     InitProcessFlags();
 
-    if (g_isFullTarget) {
-        InstallDrawingHooks(false);
-        return TRUE;
+    if (!g_isFullTarget) {
+        // Skip heavy Chromium/Electron child processes that never open file dialogs
+        const wchar_t* cmdLine = GetCommandLineW();
+        if (cmdLine &&
+            (wcsstr(cmdLine, L"--type=renderer") != nullptr ||
+             wcsstr(cmdLine, L"--type=gpu-process") != nullptr ||
+             wcsstr(cmdLine, L"--type=crashpad-handler") != nullptr)) {
+            return FALSE;
+        }
+
+        Wh_SetFunctionHook((void*)CreateWindowExW,
+                           (void*)CreateWindowExW_Hook,
+                           (void**)&CreateWindowExW_Original);
     }
 
-    // Skip heavy Chromium/Electron child processes that never open file dialogs
-    const wchar_t* cmdLine = GetCommandLineW();
-    if (cmdLine &&
-        (wcsstr(cmdLine, L"--type=renderer") != nullptr ||
-         wcsstr(cmdLine, L"--type=gpu-process") != nullptr ||
-         wcsstr(cmdLine, L"--type=crashpad-handler") != nullptr)) {
-        return FALSE;
-    }
-
-    Wh_SetFunctionHook((void*)CreateWindowExW,
-                       (void*)CreateWindowExW_Hook,
-                       (void**)&CreateWindowExW_Original);
+    InstallDrawingHooks();
     return TRUE;
 }
