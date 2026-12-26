@@ -47,6 +47,7 @@ If you also wish to hide application window preview thumbnails, use the [Disable
 ## Compatibility
 
 - Only Windows 11 is supported.
+- On multi-monitor setups, the System Tray custom hover delay on secondary taskbars (native clock and cloned multi-tray icons) is learned automatically after the first hover over that secondary tray.
 
 ## Support
 
@@ -394,6 +395,13 @@ static std::atomic<HWND> g_taskbarWnd{nullptr};
 static std::atomic<bool> g_uninitializing{false};
 static thread_local int t_startButtonHoverDepth = 0;
 static thread_local bool t_startButtonHovered = false;
+static thread_local POINT t_startButtonAnchorPt{};
+static thread_local bool t_hasStartButtonAnchor = false;
+
+static void ClearStartButtonHoverState() {
+    t_startButtonHovered = false;
+    t_hasStartButtonAnchor = false;
+}
 
 enum class ToolTipMode : uint8_t {
     Hidden = 0,
@@ -417,13 +425,11 @@ static ToolTipMode LoadToolTipMode(PCWSTR name) {
     WindhawkUtils::StringSetting modeSetting =
         WindhawkUtils::StringSetting::make(name);
     PCWSTR value = modeSetting.get();
-    if (value) {
-        if (wcscmp(value, L"native") == 0) {
-            return ToolTipMode::Native;
-        }
-        if (wcscmp(value, L"customDelay") == 0) {
-            return ToolTipMode::CustomDelay;
-        }
+    if (wcscmp(value, L"native") == 0) {
+        return ToolTipMode::Native;
+    }
+    if (wcscmp(value, L"customDelay") == 0) {
+        return ToolTipMode::CustomDelay;
     }
     return ToolTipMode::Hidden;
 }
@@ -486,6 +492,137 @@ struct TrackedToolTip {
 
 static std::unordered_map<void*, TrackedToolTip> s_trackedToolTips;
 static std::mutex s_toolTipsMutex;
+
+struct SecondaryTrayCacheEntry {
+    RECT barRect{};
+    RECT trayRect{};
+};
+
+static std::unordered_map<HWND, SecondaryTrayCacheEntry> s_secondaryTrayRects;
+static std::mutex s_secondaryTrayMutex;
+
+static bool AreRectsEqual(const RECT& a, const RECT& b) {
+    return a.left == b.left && a.top == b.top && a.right == b.right &&
+           a.bottom == b.bottom;
+}
+
+static void RecordSecondaryTrayHit() {
+    POINT pt{};
+    if (!GetCursorPos(&pt)) {
+        return;
+    }
+    HWND hPointWnd = WindowFromPoint(pt);
+    HWND hRoot = hPointWnd ? GetAncestor(hPointWnd, GA_ROOT) : nullptr;
+    if (!hRoot) {
+        return;
+    }
+    WCHAR rootClass[64] = {0};
+    if (!GetClassNameW(hRoot, rootClass, ARRAYSIZE(rootClass)) ||
+        _wcsicmp(rootClass, L"Shell_SecondaryTrayWnd") != 0) {
+        return;
+    }
+    RECT barRect{};
+    if (!GetWindowRect(hRoot, &barRect)) {
+        return;
+    }
+
+    UINT dpi = GetDpiForWindow(hRoot);
+    if (dpi == 0) {
+        dpi = 96;
+    }
+    const int pad = MulDiv(24, static_cast<int>(dpi), 96);
+    const bool isRtl = (GetWindowLongW(hRoot, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) !=
+                       0;
+
+    RECT newTrayRect = barRect;
+    if (isRtl) {
+        newTrayRect.right =
+            std::min<LONG>(barRect.right, pt.x + static_cast<LONG>(pad));
+    } else {
+        newTrayRect.left =
+            std::max<LONG>(barRect.left, pt.x - static_cast<LONG>(pad));
+    }
+
+    std::lock_guard<std::mutex> lock(s_secondaryTrayMutex);
+    constexpr size_t kMaxSecondaryTaskbars = 16;
+    auto it = s_secondaryTrayRects.find(hRoot);
+    if (it != s_secondaryTrayRects.end() &&
+        AreRectsEqual(it->second.barRect, barRect)) {
+        if (isRtl) {
+            it->second.trayRect.right =
+                std::max<LONG>(it->second.trayRect.right, newTrayRect.right);
+        } else {
+            it->second.trayRect.left =
+                std::min<LONG>(it->second.trayRect.left, newTrayRect.left);
+        }
+        return;
+    }
+    if (s_secondaryTrayRects.size() >= kMaxSecondaryTaskbars) {
+        s_secondaryTrayRects.clear();
+    }
+    s_secondaryTrayRects.insert_or_assign(
+        hRoot, SecondaryTrayCacheEntry{barRect, newTrayRect});
+}
+
+static void ClampSecondaryTrayForTaskListHover() {
+    POINT pt{};
+    if (!GetCursorPos(&pt)) {
+        return;
+    }
+    HWND hPointWnd = WindowFromPoint(pt);
+    HWND hRoot = hPointWnd ? GetAncestor(hPointWnd, GA_ROOT) : nullptr;
+    if (!hRoot) {
+        return;
+    }
+    WCHAR rootClass[64] = {0};
+    if (!GetClassNameW(hRoot, rootClass, ARRAYSIZE(rootClass)) ||
+        _wcsicmp(rootClass, L"Shell_SecondaryTrayWnd") != 0) {
+        return;
+    }
+    RECT barRect{};
+    if (!GetWindowRect(hRoot, &barRect)) {
+        return;
+    }
+    const bool isRtl = (GetWindowLongW(hRoot, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) !=
+                       0;
+
+    std::lock_guard<std::mutex> lock(s_secondaryTrayMutex);
+    auto it = s_secondaryTrayRects.find(hRoot);
+    if (it == s_secondaryTrayRects.end()) {
+        return;
+    }
+    if (!AreRectsEqual(it->second.barRect, barRect)) {
+        s_secondaryTrayRects.erase(it);
+        return;
+    }
+    if (PtInRect(&it->second.trayRect, pt)) {
+        if (isRtl) {
+            it->second.trayRect.right =
+                std::max<LONG>(barRect.left, pt.x - 1);
+        } else {
+            it->second.trayRect.left =
+                std::min<LONG>(barRect.right, pt.x + 1);
+        }
+    }
+}
+
+static bool IsPointInSecondaryTray(HWND hSecondaryTray, POINT pt) {
+    RECT barRect{};
+    if (!hSecondaryTray || !GetWindowRect(hSecondaryTray, &barRect)) {
+        return false;
+    }
+
+    std::lock_guard<std::mutex> lock(s_secondaryTrayMutex);
+    auto it = s_secondaryTrayRects.find(hSecondaryTray);
+    if (it == s_secondaryTrayRects.end()) {
+        return false;
+    }
+    if (!AreRectsEqual(it->second.barRect, barRect)) {
+        s_secondaryTrayRects.erase(it);
+        return false;
+    }
+    return PtInRect(&it->second.trayRect, pt) != FALSE;
+}
 
 static constexpr std::atomic<ToolTipMode> Settings::* kAreaModes[] = {
     nullptr,                            // ToolTipArea::Unknown
@@ -787,17 +924,21 @@ static bool HasAnyCustomHoverDelay() {
 
 static ToolTipArea DetectCursorToolTipArea() {
     POINT pt{};
-    if (GetCursorPos(&pt)) {
+    bool hasCursor = (GetCursorPos(&pt) != FALSE);
+    HWND hRoot = nullptr;
+    WCHAR rootClass[64] = {0};
+    bool hasRootClass = false;
+
+    if (hasCursor) {
         HWND hPointWnd = WindowFromPoint(pt);
-        HWND hRoot = hPointWnd ? GetAncestor(hPointWnd, GA_ROOT) : nullptr;
-        if (hRoot) {
-            WCHAR className[64] = {0};
-            if (GetClassNameW(hRoot, className, ARRAYSIZE(className))) {
-                if (_wcsicmp(className,
-                             L"TopLevelWindowForOverflowXamlIsland") == 0 ||
-                    _wcsicmp(className, L"NotifyIconOverflowWindow") == 0) {
-                    return ToolTipArea::TrayOverflow;
-                }
+        hRoot = hPointWnd ? GetAncestor(hPointWnd, GA_ROOT) : nullptr;
+        if (hRoot && GetClassNameW(hRoot, rootClass, ARRAYSIZE(rootClass))) {
+            hasRootClass = true;
+            if (_wcsicmp(rootClass, L"TopLevelWindowForOverflowXamlIsland") ==
+                    0 ||
+                _wcsicmp(rootClass, L"NotifyIconOverflowWindow") == 0) {
+                ClearStartButtonHoverState();
+                return ToolTipArea::TrayOverflow;
             }
         }
 
@@ -808,13 +949,50 @@ static ToolTipArea DetectCursorToolTipArea() {
             RECT trayRect{};
             if (hTrayNotify && GetWindowRect(hTrayNotify, &trayRect) &&
                 PtInRect(&trayRect, pt)) {
+                ClearStartButtonHoverState();
                 return ToolTipArea::SystemTray;
             }
         }
+
+        if (hasRootClass &&
+            _wcsicmp(rootClass, L"Shell_SecondaryTrayWnd") == 0 &&
+            IsPointInSecondaryTray(hRoot, pt)) {
+            ClearStartButtonHoverState();
+            return ToolTipArea::SystemTray;
+        }
     }
 
-    if (t_startButtonHoverDepth > 0 || t_startButtonHovered) {
+    if (t_startButtonHoverDepth > 0) {
         return ToolTipArea::StartButton;
+    }
+
+    if (t_startButtonHovered) {
+        bool onTaskbar =
+            hasRootClass &&
+            (_wcsicmp(rootClass, L"Shell_TrayWnd") == 0 ||
+             _wcsicmp(rootClass, L"Shell_SecondaryTrayWnd") == 0);
+        if (!onTaskbar) {
+            ClearStartButtonHoverState();
+        } else if (hasCursor && t_hasStartButtonAnchor) {
+            UINT dpi = hRoot ? GetDpiForWindow(hRoot) : 96;
+            if (dpi == 0) {
+                dpi = 96;
+            }
+            int maxDist = MulDiv(64, static_cast<int>(dpi), 96);
+            int dx = (pt.x >= t_startButtonAnchorPt.x)
+                         ? (pt.x - t_startButtonAnchorPt.x)
+                         : (t_startButtonAnchorPt.x - pt.x);
+            int dy = (pt.y >= t_startButtonAnchorPt.y)
+                         ? (pt.y - t_startButtonAnchorPt.y)
+                         : (t_startButtonAnchorPt.y - pt.y);
+            if (dx > maxDist || dy > maxDist) {
+                ClearStartButtonHoverState();
+            } else {
+                return ToolTipArea::StartButton;
+            }
+        } else {
+            return ToolTipArea::StartButton;
+        }
     }
 
     return ToolTipArea::TaskbarApp;
@@ -847,7 +1025,7 @@ static BOOL WINAPI SystemParametersInfoW_Hook(UINT uiAction,
         int delayMs = 0;
         if (TryResolveCustomHoverDelayMs(DetectCursorToolTipArea(), delayMs)) {
             *static_cast<UINT*>(pvParam) =
-                (delayMs == 0) ? 0U : static_cast<UINT>((delayMs + 1) / 2);
+                static_cast<UINT>((delayMs + 1) / 2);
             return TRUE;
         }
     }
@@ -1079,6 +1257,7 @@ static void __cdecl PositionTaskbarTooltip_Hook(void* pToolTip,
                                                 bool b1,
                                                 bool b2) {
     EnsurePutIsOpenHooked();
+    ClearStartButtonHoverState();
     void* pIToolTip =
         pToolTip ? *(reinterpret_cast<void**>(pToolTip)) : nullptr;
 
@@ -1091,6 +1270,9 @@ static void __cdecl PositionTaskbarTooltip_Hook(void* pToolTip,
 
     ToolTipArea area =
         isOverflow ? ToolTipArea::TrayOverflow : ToolTipArea::SystemTray;
+    if (area == ToolTipArea::SystemTray) {
+        RecordSecondaryTrayHit();
+    }
     if (pIToolTip) {
         RegisterToolTip(pIToolTip, area);
     }
@@ -1122,6 +1304,7 @@ static void __cdecl ApplyTaskbarTooltipPlacement_Tray_Hook(void* pToolTip,
                                                            WinrtSize size1,
                                                            WinrtSize size2) {
     EnsurePutIsOpenHooked();
+    ClearStartButtonHoverState();
     void* pIToolTip =
         pToolTip ? *(reinterpret_cast<void**>(pToolTip)) : nullptr;
 
@@ -1135,6 +1318,10 @@ static void __cdecl ApplyTaskbarTooltipPlacement_Tray_Hook(void* pToolTip,
                        : ToolTipArea::SystemTray;
             RegisterToolTip(pIToolTip, area);
         }
+    }
+
+    if (area == ToolTipArea::SystemTray) {
+        RecordSecondaryTrayHit();
     }
 
     if (!IsAreaSuppressed(area)) {
@@ -1297,13 +1484,20 @@ static void __cdecl ExperienceToggleButton_UpdateHover_Hook(void* pThis,
     auto* pInner = pThis ? *(reinterpret_cast<IUnknown* const*>(pThis) + 1)
                          : nullptr;
     if (pInner && IsElementStartButton(pInner)) {
-        t_startButtonHovered = isHover;
+        if (isHover) {
+            t_startButtonHovered = true;
+            t_hasStartButtonAnchor =
+                (GetCursorPos(&t_startButtonAnchorPt) != FALSE);
+        } else {
+            ClearStartButtonHoverState();
+        }
         RegisterStartButtonToolTipFromInstance(pThis);
         StartButtonHoverScope scope;
         if (ExperienceToggleButton_UpdateHover_Original) {
             ExperienceToggleButton_UpdateHover_Original(pThis, isHover);
         }
     } else {
+        ClearStartButtonHoverState();
         if (ExperienceToggleButton_UpdateHover_Original) {
             ExperienceToggleButton_UpdateHover_Original(pThis, isHover);
         }
@@ -1316,6 +1510,8 @@ static TaskListButton_UpdateHover_t TaskListButton_UpdateHover_Original =
 
 static void __cdecl TaskListButton_UpdateHover_Hook(void* pThis) {
     EnsurePutIsOpenHooked();
+    ClearStartButtonHoverState();
+    ClampSecondaryTrayForTaskListHover();
     if (!IsAreaSuppressed(ToolTipArea::TaskbarApp)) {
         if (TaskListButton_UpdateHover_Original) {
             TaskListButton_UpdateHover_Original(pThis);
@@ -1329,6 +1525,7 @@ static OverflowToggleButton_UpdateHover_t
 
 static void __cdecl OverflowToggleButton_UpdateHover_Hook(void* pThis) {
     EnsurePutIsOpenHooked();
+    ClearStartButtonHoverState();
     if (!IsAreaSuppressed(ToolTipArea::TaskbarApp)) {
         if (OverflowToggleButton_UpdateHover_Original) {
             OverflowToggleButton_UpdateHover_Original(pThis);
@@ -1556,6 +1753,12 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"[UNINIT] Uninitializing Hide Taskbar Tooltips mod");
-    std::lock_guard<std::mutex> lock(s_toolTipsMutex);
-    s_trackedToolTips.clear();
+    {
+        std::lock_guard<std::mutex> lock(s_toolTipsMutex);
+        s_trackedToolTips.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(s_secondaryTrayMutex);
+        s_secondaryTrayRects.clear();
+    }
 }
