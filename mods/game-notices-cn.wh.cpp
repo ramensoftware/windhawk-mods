@@ -4,7 +4,7 @@
 // @name:zh-CN      全屏游戏通知
 // @description     Stack click-through WinUI notifications above fullscreen games while keeping normal Windows banners elsewhere
 // @description:zh-CN 仅在全屏游戏中逐条显示可穿透的 WinUI 3 顶部通知。桌面和窗口化应用沿用 Windows 原生通知。
-// @version         3.0.0
+// @version         3.0.1
 // @author          TIANLI0
 // @github          https://github.com/TIANLI0
 // @homepage        https://github.com/TIANLI0/WinNotice
@@ -12,7 +12,7 @@
 // @architecture    amd64
 // @include         ShellExperienceHost.exe
 // @include         explorer.exe
-// @compilerOptions -lole32 -lshcore -lgdi32 -lwindowscodecs -ladvapi32 -lshell32 -ldwmapi
+// @compilerOptions -lole32 -lshcore -lgdi32 -lwindowscodecs -ladvapi32 -lshell32 -luuid
 // ==/WindhawkMod==
 
 // Adapted locally on 2026-12-26 from Wheatlay's Compact Notifications v1.2, GPL-3.0.
@@ -25,7 +25,7 @@
 /*
 # Fullscreen game notifications
 
-**Requires the WinNotice UI companion.** Install the UI-only option in the [WinNotice setup](https://github.com/TIANLI0/WinNotice/releases/latest) first. Do not install another copy of this mod if you use the catalog version. Without the companion the game overlay stays off. The mod itself never downloads files.
+**Requires the WinNotice UI companion.** Use **仅安装浮层组件** (UI only) from [WinNotice setup 1.0.1 or newer](https://github.com/TIANLI0/WinNotice/releases/latest). This installs the self-contained WinUI companion in `%ProgramFiles%\WinNotice\GameNoticesUI`, independently of the Windhawk installation. The UI-only option also works with portable Windhawk on Windows 11 x64 24H2 or newer. Do not install another copy of this mod if you use the catalog version. Without the companion the game overlay stays off. The mod itself never downloads files.
 
 ![Seven synthetic messages in a fullscreen test window](https://raw.githubusercontent.com/TIANLI0/WinNotice/3b91e4265ba4423074a3842d8ba58e423507fc18/docs/media/stack.gif)
 
@@ -33,13 +33,15 @@ Up to three independent cards appear near the top of a fullscreen game. Extra me
 
 Use the Windows game list or add executable names separated by a vertical bar. While a matching game is in the foreground, the mod reads new toasts from the local Windows notification database and sends display data to the companion through an anonymous pipe. No messages are uploaded or logged. Detection of sensitive messages is approximate. Use the app-only setting when sharing your screen.
 
+Unlike [Compact Notifications](https://windhawk.net/mods/compact-notifications), which replaces desktop banners with interactive cards, this mod only draws passive cards during fullscreen gameplay. Do not enable both or combine this with other banner replacement mods. Win+N still shows the original notifications. Do Not Disturb and per-app banner settings are respected. Check Windows' automatic Do Not Disturb rules for games and fullscreen apps if no cards appear. The companion closes when you leave the game. Disable this mod to restore Windows banners throughout.
+
 ## 全屏游戏通知
 
-**需要配套 WinUI 组件。** 使用 [WinNotice 安装包](https://github.com/TIANLI0/WinNotice/releases/latest) 的“仅安装浮层组件”选项。已通过模组库安装时，请勿再启用本地副本。
+**需要配套 WinUI 组件。** 使用 [WinNotice 安装包](https://github.com/TIANLI0/WinNotice/releases/latest) 1.0.1 或更新版本的“仅安装浮层组件”选项，安装到 `%ProgramFiles%\WinNotice\GameNoticesUI`。此选项也适用于 Windhawk 便携版。已通过模组库安装时，请勿再启用本地副本。
 
 仅当前台进程匹配游戏名单，且游戏客户区覆盖所在显示器时，才显示居中的圆角亚克力提示。最多同时显示三条，按到达顺序排队，每张卡片独立计时。按 Win + N 可以查看系统保留的原通知。桌面、普通全屏应用和窗口化游戏均保留 Windows 原生横幅、原生声音和交互。此模组不会操作剪贴板。
 
-**游戏识别** 使用 Windows 的游戏记录或额外的游戏进程名。支持无边框全屏。独占全屏、受保护画面和应用自绘弹窗可能无法覆盖。遵循系统请勿打扰和应用横幅开关。
+**游戏识别** 使用 Windows 的游戏记录或额外的游戏进程名。支持无边框全屏。独占全屏、受保护画面和应用自绘弹窗可能无法覆盖。遵循系统请勿打扰和应用横幅开关。若游戏时没有提示，请检查 Windows 在玩游戏和全屏时自动开启请勿打扰的规则。
 
 **隐私** 仅在全屏游戏中读取新到达的 Windows 通知。中文和英文验证码通过文本规则在本机判断，结果可能有误。默认隐藏匹配消息的标题和正文。此选项不会更改系统通知中心、原始消息和其他应用的显示。直播建议只显示应用名。
 
@@ -111,6 +113,7 @@ Use the Windows game list or add executable names separated by a vertical bar. W
 
 #include <shellapi.h>
 #include <shellscalingapi.h>
+#include <shlobj.h>
 #include <shobjidl.h>
 #include <wincodec.h>
 #include <windows.h>
@@ -122,15 +125,8 @@ Use the Windows game list or add executable names separated by a vertical bar. W
 
 #include <algorithm>
 #include <atomic>
-#include <mutex>
 #include <string>
 #include <vector>
-
-#ifndef Log
-#define Log(...) \
-    ((void)0)  // No notification text in diagnostics, even with debug logging
-               // on.
-#endif
 
 // The banner window title in every Windows display language (String resource
 // \ActionCenter\AC_ToastCenter_Title in Windows.UI.ShellCommon.<locale>.pri).
@@ -410,7 +406,7 @@ bool LoadSqlite() {
     HMODULE module = LoadLibraryExW(L"winsqlite3.dll", nullptr,
                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) {
-        Log(L"winsqlite3.dll unavailable");
+        Wh_Log(L"winsqlite3.dll unavailable");
         return false;
     }
     auto get = [module](const char* name) {
@@ -500,7 +496,7 @@ sqlite3* OpenNotificationDb() {
     std::string path = ToUtf8(folder + L"\\wpndatabase.db");
     if (g_sqlite.open_v2(path.c_str(), &g_db, SQLITE_OPEN_READONLY, nullptr) !=
         0) {
-        Log(L"Opening the notification database failed");
+        Wh_Log(L"Opening the notification database failed");
         if (g_db) {
             g_sqlite.close(g_db);
             g_db = nullptr;
@@ -605,8 +601,7 @@ struct OverlayOptions {
     bool known = true, sourceOnly = false;
     std::vector<std::wstring> gamePaths;
 };
-[[clang::no_destroy]] OverlayOptions g_overlay;
-std::mutex g_optLock;
+OverlayOptions g_overlay;
 
 void LoadOverlayOptions() {
     OverlayOptions a;
@@ -650,7 +645,6 @@ void LoadOverlayOptions() {
         }
         RegCloseKey(list);
     }
-    std::lock_guard<std::mutex> l(g_optLock);
     g_overlay = std::move(a);
 }
 
@@ -673,7 +667,9 @@ bool InGameList(const std::wstring& extra, const std::wstring& file) {
 
 // Called once on arrival and while an overlay is up, never on the game render
 // path.
-HMONITOR OverlayMonitor() {
+HMONITOR OverlayMonitor(bool* matchedGame = nullptr) {
+    if (matchedGame)
+        *matchedGame = false;
     HWND w = GetForegroundWindow();
     if (!w || w == GetDesktopWindow() || w == GetShellWindow() || IsIconic(w))
         return nullptr;
@@ -687,11 +683,8 @@ HMONITOR OverlayMonitor() {
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     HMONITOR mon = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
-    if (!CoversScreen(w, mon))
-        return nullptr;
     if (!mon || !pid)
         return nullptr;
-    std::lock_guard<std::mutex> lock(g_optLock);
     if (g_overlay.mode == L"never")
         return nullptr;
     if (pid == GetCurrentProcessId())
@@ -716,13 +709,18 @@ HMONITOR OverlayMonitor() {
     }
     if (lastExe.empty())
         return nullptr;
+    auto matched = [&]() -> HMONITOR {
+        if (matchedGame)
+            *matchedGame = true;
+        return CoversScreen(w, mon) ? mon : nullptr;
+    };
     if (!g_overlay.extra.empty() &&
         InGameList(g_overlay.extra,
                    lastExe.substr(lastExe.find_last_of(L'\\') + 1)))
-        return mon;
+        return matched();
     for (const auto& path : g_overlay.gamePaths)
         if (!_wcsicmp(path.c_str(), lastExe.c_str()))
-            return mon;
+            return matched();
     return nullptr;
 }
 
@@ -877,6 +875,17 @@ bool SystemUsesLightTheme() {
 // privacy rules) and the application icon enter this single-session, unnamed,
 // one-way pipe. No notification logs.
 extern "C" IMAGE_DOS_HEADER __ImageBase;
+// The companion has its own machine-wide location. No Windhawk paths or
+// user-controlled executable locations are consulted by Explorer.
+std::wstring CompanionDirectory() {
+    PWSTR base = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_ProgramFiles, 0, nullptr, &base)))
+        return {};
+    std::wstring dir(base);
+    CoTaskMemFree(base);
+    return dir + L"\\WinNotice\\GameNoticesUI";
+}
+
 struct NativeHud {
     HANDLE process = nullptr, writer = nullptr, ready = nullptr;
     ULONGLONG retryAt = 0;
@@ -888,24 +897,25 @@ struct NativeHud {
         process = writer = ready = nullptr;
         showing = false;
     }
+    void leaveGame() {
+        if (running()) {
+            close();
+            retryAt = 0;
+        }
+    }
     bool running() {
         if (process && WaitForSingleObject(process, 0) == WAIT_OBJECT_0)
             close();
         return process != nullptr;
     }
-    bool start() {
+    bool start(const std::wstring& folder) {
         if (running())
             return true;
         if (GetTickCount64() < retryAt)
             return false;
         retryAt = GetTickCount64() + 30000;
-        wchar_t module[2048]{};
-        DWORD length = GetModuleFileNameW((HMODULE)&__ImageBase, module,
-                                          ARRAYSIZE(module));
-        if (!length || length >= ARRAYSIZE(module) || !wcsrchr(module, L'\\'))
+        if (folder.empty())
             return false;
-        std::wstring folder(module, wcsrchr(module, L'\\') + 1);
-        folder += L"GameNoticesUI";
         std::wstring exe = folder + L"\\GameNoticesUI.exe";
         if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES)
             return false;
@@ -936,7 +946,6 @@ struct NativeHud {
                                    folder.c_str(), &si.StartupInfo, &child)) {
                     CloseHandle(child.hThread);
                     process = child.hProcess;
-                    retryAt = 0;
                 }
             }
             DeleteProcThreadAttributeList(si.lpAttributeList);
@@ -975,8 +984,8 @@ struct IconEntry {
     int size;
     std::vector<unsigned char> pixels;
 };
-[[clang::no_destroy]] std::vector<IconEntry> g_iconCache;
-[[clang::no_destroy]] std::vector<unsigned char> g_logoPixels;
+std::vector<IconEntry> g_iconCache;
+std::vector<unsigned char> g_logoPixels;
 void LoadIconPixels(const ToastInfo& t, int side) {
     g_logoPixels.assign(side * side * 4, 0);
     if (!g_wic)
@@ -1266,7 +1275,9 @@ std::wstring OneLine(const std::wstring& original, size_t limit = 160) {
 TopNotice MakeTop(const ToastInfo& item,
                   const CodeMatch& match,
                   const OverlayOptions& options,
-                  ULONGLONG now) {
+                  ULONGLONG now,
+                  bool chinese = PRIMARYLANGID(GetUserDefaultUILanguage()) ==
+                                 LANG_CHINESE) {
     TopNotice n;
     if (match.sensitive && options.privacy == L"skip")
         return n;
@@ -1275,15 +1286,15 @@ TopNotice MakeTop(const ToastInfo& item,
     n.count = 1;
     n.source = OneLine(item.app, 36);
     if (n.source.empty())
-        n.source = L"通知";
+        n.source = chinese ? L"通知" : L"Notification";
     n.secret = match.sensitive;
     if (options.sourceOnly)
-        n.headline = L"有新通知";
+        n.headline = chinese ? L"有新通知" : L"New notification";
     else if (match.sensitive && options.privacy == L"digits" &&
              !match.value.empty())
-        n.headline = L"验证码  " + match.value;
+        n.headline = (chinese ? L"验证码  " : L"Code  ") + match.value;
     else if (match.sensitive && options.privacy != L"show")
-        n.headline = L"收到验证码";
+        n.headline = chinese ? L"收到验证码" : L"Verification code received";
     else {
         n.headline = OneLine(item.title, 64);
         n.detail = OneLine(item.text);
@@ -1294,29 +1305,29 @@ TopNotice MakeTop(const ToastInfo& item,
                 n.headline = n.detail;
                 n.detail.clear();
             } else if (n.headline.empty())
-                n.headline = L"有新通知";
+                n.headline = chinese ? L"有新通知" : L"New notification";
         }
     }
     return n;
 }
-bool Present(HMONITOR g_gameMonitor,
+bool Present(HMONITOR gameMonitor,
              HWND target,
              const ToastInfo& src,
              const TopNotice& n) {
     MONITORINFO mi{sizeof(mi)};
-    if (!GetMonitorInfoW(g_gameMonitor, &mi))
+    if (!GetMonitorInfoW(gameMonitor, &mi))
         return false;
     RECT screen = mi.rcMonitor;
     DWORD life = g_overlay.duration;
-    BOOL g_animateTop = TRUE;
-    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &g_animateTop, 0);
+    BOOL animateTop = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animateTop, 0);
     UINT dx = 96, dy = 96;
-    GetDpiForMonitor(g_gameMonitor, MDT_EFFECTIVE_DPI, &dx, &dy);
-    int flags = (n.secret ? 1 : 0) | (g_animateTop ? 2 : 0) |
+    GetDpiForMonitor(gameMonitor, MDT_EFFECTIVE_DPI, &dx, &dy);
+    int flags = (n.secret ? 1 : 0) | (animateTop ? 2 : 0) |
                 (SystemUsesLightTheme() ? 4 : 0);
     int side = std::clamp(MulDiv(24, dx, 96), 16, 96);
     LoadIconPixels(src, side);
-    if (GetForegroundWindow() != target || !CoversScreen(target, g_gameMonitor))
+    if (GetForegroundWindow() != target || !CoversScreen(target, gameMonitor))
         return false;
     int meta[] = {2,
                   (int)screen.left,
@@ -1342,9 +1353,23 @@ bool Present(HMONITOR g_gameMonitor,
         append(str->data(), bytes);
     }
     append(g_logoPixels.data(), g_logoPixels.size());
-    bool g_frameSent = g_native.send(packet.data(), (DWORD)packet.size());
-    g_native.showing = g_frameSent;
-    return g_frameSent;
+    bool frameSent = g_native.send(packet.data(), (DWORD)packet.size());
+    g_native.showing = frameSent;
+    return frameSent;
+}
+
+// Out-of-context events are dispatched by the installing thread's message
+// loop. Ignore unrelated window messages when no game is in the foreground.
+bool g_foregroundChanged = false;
+void CALLBACK
+ForegroundEvent(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
+    g_foregroundChanged = true;
+}
+
+DWORD NextWait(bool matchedGame, bool fullscreen) {
+    if (!matchedGame)
+        return INFINITE;
+    return fullscreen ? 120 : 350;
 }
 
 DWORD WINAPI NoticeThread(void*) {
@@ -1381,9 +1406,15 @@ DWORD WINAPI NoticeThread(void*) {
     };
     HANDLE events[] = {g_stopEvent, g_reload};
     LoadOverlayOptions();
-    while (marker) {
-        DWORD ev = MsgWaitForMultipleObjects(2, events, FALSE,
-                                             active ? 120 : 350, QS_ALLINPUT);
+    const auto uiDir = CompanionDirectory();
+    HWINEVENTHOOK hook =
+        SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+                        nullptr, ForegroundEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
+    DWORD wait = 0;
+    g_foregroundChanged = true;
+    while (marker && hook) {
+        DWORD ev =
+            MsgWaitForMultipleObjects(2, events, FALSE, wait, QS_ALLINPUT);
         if (ev == WAIT_OBJECT_0 || ev == WAIT_FAILED)
             break;
         if (ev == WAIT_OBJECT_0 + 1) {
@@ -1396,14 +1427,18 @@ DWORD WINAPI NoticeThread(void*) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        if (ev == WAIT_OBJECT_0 + 2 && !g_foregroundChanged)
+            continue;
+        g_foregroundChanged = false;
         HWND fg = GetForegroundWindow();
-        HMONITOR mon = OverlayMonitor();
+        bool matchedGame = false;
+        HMONITOR mon = OverlayMonitor(&matchedGame);
+        wait = NextWait(matchedGame, mon != nullptr);
         if (!mon || fg != GetForegroundWindow()) {
             if (active || ready)
                 pause();
             active = nullptr;
-            if (g_native.process)
-                g_native.close();
+            g_native.leaveGame();
             continue;
         }
         if (active != fg || monitor != mon) {
@@ -1416,7 +1451,7 @@ DWORD WINAPI NoticeThread(void*) {
                 pause();
             continue;
         }
-        if (!g_native.start() || !g_native.isReady()) {
+        if (!g_native.start(uiDir) || !g_native.isReady()) {
             if (ready)
                 pause();
             continue;
@@ -1456,6 +1491,8 @@ DWORD WINAPI NoticeThread(void*) {
             }
         }
     }
+    if (hook)
+        UnhookWinEvent(hook);
     pause();
     g_native.close();
     if (marker)
