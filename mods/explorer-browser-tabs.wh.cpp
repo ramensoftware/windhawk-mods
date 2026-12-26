@@ -75,7 +75,10 @@ namespace MUXC = MUX::Controls;
 using winrt::Windows::Foundation::IInspectable;
 
 // How far before a drag begins, and before a tab leaves its strip.
-constexpr double Start = 5, Leave = 22;
+constexpr double Start = 5, StartInStrip = 3, Leave = 22;
+// Milliseconds without going far, which is a hand that rests; and with the button
+// just pressed and no move at all, one that isn't about to drag.
+constexpr UINT Still = 70, StillPressed = 160;
 
 std::atomic<bool> g_unloading = false;
 
@@ -283,8 +286,26 @@ void OpenWindow(std::wstring path, std::wstring order, HWND from) {
 // itself, so nothing Explorer is busy with can hold it up.
 constexpr int Away = -20000;
 
+// Where the files are in a folder window, from its corner. Not there on Home.
+bool FilesOf(HWND window, RECT& at) {
+    HWND tab = FindWindowExW(window, nullptr, L"ShellTabWindowClass", nullptr);
+    while (tab && !IsWindowVisible(tab)) tab = FindWindowExW(window, tab, L"ShellTabWindowClass", nullptr);
+    HWND files = nullptr;
+    if (tab) EnumChildWindows(tab, [](HWND h, LPARAM l) -> BOOL {
+        WCHAR c[40];
+        if (!GetClassNameW(h, c, 40) || wcscmp(c, L"SHELLDLL_DefView") || !IsWindowVisible(h)) return TRUE;
+        *(HWND*)l = h;
+        return FALSE;
+    }, (LPARAM)&files);
+    RECT o;
+    if (!files || !GetWindowRect(files, &at) || !GetWindowRect(window, &o)) return false;
+    OffsetRect(&at, -o.left, -o.top);
+    return at.right > at.left && at.bottom > at.top;
+}
+
 class Carry {
 public:
+    RECT files{};  // In the picture; empty when there are none.
     HWND own = nullptr, reply = nullptr;
     bool wholeWindow = false;  // The window itself is being moved; the picture is only for strips.
     HBITMAP picture = nullptr;
@@ -331,12 +352,25 @@ private:
         HDC screen = GetDC(nullptr), to = CreateCompatibleDC(screen), from = CreateCompatibleDC(screen);
         HBITMAP b = CreateCompatibleBitmap(screen, s.cx, s.cy);
         auto a = SelectObject(to, b), c = SelectObject(from, picture);
-        COLORREF paper = GetPixel(from, size.cx / 2, size.cy - edge - 4);
+        const LONG bar = GetSystemMetricsForDpi(SM_CYHSCROLL, GetDpiForWindow(m_dock));
+        const COLORREF paper = files.right > files.left ? GetPixel(from, files.right - bar - 6, files.bottom - bar - 6) : GetPixel(from, size.cx / 2, size.cy - edge - 4);
         HBRUSH brush = CreateSolidBrush(paper == CLR_INVALID ? RGB(12, 12, 12) : paper);
         RECT all{0, 0, s.cx, s.cy};
         FillRect(to, &all, brush);
         DeleteObject(brush);
-        BitBlt(to, 0, 0, std::min(s.cx, size.cx - 2 * edge), std::min(s.cy, size.cy - tab.bottom - edge), from, edge, tab.bottom, SRCCOPY);
+        // The list beside the files stays that window's own: it is often scrolled to
+        // another place, and would jump there and back.
+        RECT into{};
+        const bool beside = files.right > files.left && FilesOf(m_dock, into) && into.left > edge && into.top > top;
+        // From a window of another size only the files, or its bars would be cut off here.
+        const bool alike = std::abs((o.right - o.left) - size.cx) <= 2 && beside && std::abs(into.top - files.top) <= 2;
+        if (beside) {
+            if (alike) BitBlt(to, 0, 0, std::min(s.cx, size.cx - 2 * edge), std::min<int>(into.top - top, files.top - tab.bottom), from, edge, tab.bottom, SRCCOPY);
+            BitBlt(to, into.left - edge, into.top - top, std::min(files.right - files.left - (alike ? 0 : bar), into.right - into.left),
+                   std::min(files.bottom - files.top - (alike ? 0 : bar), into.bottom - into.top), from, files.left, files.top, SRCCOPY);
+        } else {
+            BitBlt(to, 0, 0, std::min(s.cx, size.cx - 2 * edge), std::min(s.cy, size.cy - tab.bottom - edge), from, edge, tab.bottom, SRCCOPY);
+        }
         SelectObject(from, c);
         m_page = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, L"Static", L"", WS_POPUP, 0, 0, s.cx, s.cy, nullptr, nullptr, nullptr, nullptr);
         if (m_page) {
@@ -344,7 +378,16 @@ private:
             BLENDFUNCTION solid{AC_SRC_OVER, 0, 255, 0};
             UpdateLayeredWindow(m_page, screen, &at, &s, to, &zero, 0, &solid, ULW_ALPHA);
             // Round at the bottom only, as the window is.
-            if (!IsZoomed(m_dock)) SetWindowRgn(m_page, CreateRoundRectRgn(0, -20, s.cx + 1, s.cy + 1, 15, 15), FALSE);
+            HRGN seen = beside && !alike ? CreateRectRgn(into.left - edge, into.top - top, into.right - edge, into.bottom - top) : IsZoomed(m_dock) ? CreateRectRgn(0, 0, s.cx, s.cy) : CreateRoundRectRgn(0, -20, s.cx + 1, s.cy + 1, 15, 15);
+            if (beside) {
+                // Nor what is under the files, which counts those of that window.
+                HRGN list = CreateRectRgn(0, into.top - top, into.left - edge, s.cy), under = CreateRectRgn(0, into.bottom - top, s.cx, s.cy);
+                CombineRgn(seen, seen, list, RGN_DIFF);
+                CombineRgn(seen, seen, under, RGN_DIFF);
+                DeleteObject(list);
+                DeleteObject(under);
+            }
+            SetWindowRgn(m_page, seen, FALSE);
             SetWindowPos(m_page, m_ghost, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         SelectObject(to, a);
@@ -423,12 +466,11 @@ private:
             HWND dock = StripAt(c);
             if (dock != m_dock) {
                 if (m_dock) PostMessageW((HWND)GetPropW(m_dock, StripProp), Leaves, 0, 0);
-                // Its window waits out of sight, not cloaked, which stops its drawing.
-                if (wholeWindow && dock) SetWindowPos(own, nullptr, Away, Away, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-                if (m_page) DestroyWindow(std::exchange(m_page, nullptr));
                 m_waited = 0;
                 over = m_dock = dock;
-                Shape();
+                // It stays as it is until the page below the strip is there as well.
+                if (!dock) Shape();
+                if (m_page) DestroyWindow(std::exchange(m_page, nullptr));
                 was.x = LONG_MIN;
             }
             at = {c.x - grip.x, c.y - grip.y};
@@ -437,13 +479,21 @@ private:
                 GetWindowRect(m_dock, &o);
                 at.y = o.top;  // Lies in the strip, as the others there do.
                 // Its strip says a moment after the first Hover how tall it is.
-                if (!m_page && m_waited >= 0 && (++m_waited > 8 || GetPropW(m_dock, BottomProp))) m_waited = -1, ShowPage();
+                if (m_waited >= 0 && (++m_waited > 8 || GetPropW(m_dock, BottomProp) || !ButtonHeld())) {
+                    m_waited = -1;
+                    ShowPage();
+                    Shape();
+                    // Its window waits out of sight, not cloaked, which stops its drawing.
+                    if (wholeWindow) SetWindowPos(own, nullptr, Away, Away, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+                }
                 if (at.x != was.x) PostMessageW((HWND)GetPropW(m_dock, StripProp), Hover, tab.right - tab.left, at.x + tab.left);
             }
             if (wholeWindow && !m_dock && (at.x != was.x || at.y != was.y))
                 SetWindowPos(own, nullptr, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-            if (at.x != was.x || at.y != was.y) SetWindowPos(m_ghost, HWND_TOPMOST, at.x - M, at.y - M, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+            const bool waits = m_dock && m_waited >= 0;
+            if (!waits && (at.x != was.x || at.y != was.y)) SetWindowPos(m_ghost, HWND_TOPMOST, at.x - M, at.y - M, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             was = at;
+            if (waits) was.y = LONG_MIN;  // Still to be moved there.
             bool escape = !wholeWindow && GetAsyncKeyState(VK_ESCAPE) & 0x8000;
             if (escape || !ButtonHeld()) {
                 held = false;
@@ -466,25 +516,25 @@ private:
 
 // A still of a window that a tab was just dropped on. What Explorer does behind
 // it (a new tab opens at Home, is moved, and only then goes to the folder) isn't
-// seen, and then it fades away. It belongs to the window the tab came from.
+// seen, and it goes once that is drawn. It belongs to the window the tab came from.
 thread_local HWND g_cover = nullptr;
 thread_local UINT_PTR g_coverTimer = 0;
 thread_local ULONGLONG g_coverSince = 0, g_coverMade = 0;  // Since: the tab is in. 0 until then.
-constexpr ULONGLONG CoverHolds = 260, CoverFades = 140;
+constexpr ULONGLONG CoverHolds = 60;
+// How long Explorer takes to draw a new tab, and all the icons of a window that was
+// unseen: it only begins with those when it is shown.
+constexpr UINT Drawing = 180, DrawingAll = 300;
 void Uncover() {
     if (g_coverTimer) KillTimer(nullptr, std::exchange(g_coverTimer, 0));
     if (g_cover) DestroyWindow(std::exchange(g_cover, nullptr));
 }
 void CALLBACK Covering(HWND, UINT, UINT_PTR, DWORD) {
     const auto now = GetTickCount64();
+    // A window that is always on top would come over it when it gets to the front.
+    if (g_cover) SetWindowPos(g_cover, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     if (g_cover && !g_coverSince && now - g_coverMade < 6000) return;
     const auto gone = now - (g_coverSince ? g_coverSince : g_coverMade);
     if (g_cover && gone < CoverHolds) return;
-    if (g_cover && gone < CoverHolds + CoverFades) {
-        BLENDFUNCTION b{AC_SRC_OVER, 0, (BYTE)(255 - 255 * (gone - CoverHolds) / CoverFades), 0};
-        UpdateLayeredWindow(g_cover, nullptr, nullptr, nullptr, nullptr, nullptr, 0, &b, ULW_ALPHA);
-        return;
-    }
     Uncover();
 }
 void Cover(HWND window) {
@@ -565,6 +615,7 @@ public:
         if (!view) return;
         view.Unloaded(std::exchange(m_unloaded, {}));
         Settle();
+        OpenShut();
         view.RemoveHandler(MUX::UIElement::PointerPressedEvent(), m_pressed);
         view.RemoveHandler(MUX::UIElement::PointerMovedEvent(), m_movedTo);
         view.RemoveHandler(MUX::UIElement::PointerReleasedEvent(), m_released);
@@ -656,6 +707,20 @@ private:
         m_down = item;
         m_from = point.Position();
         m_dragging = false;
+        // It looks open from here on. Explorer stands still for a moment while it
+        // really opens the folder, so that waits until the hand does as well.
+        m_openedAt = 0;
+        if (!item.IsSelected() && a.Pointer().PointerDeviceType() != winrt::Microsoft::UI::Input::PointerDeviceType::Touch) {
+            m_shut = item;
+            m_was = Open(view);
+            m_atX = m_from.X, m_atSince = GetTickCount64();
+            m_stirred = false;
+            Pretend();
+            SetTimer(m_post, 0xFE3, StillPressed + 10, [](HWND h, UINT, UINT_PTR id, DWORD) {
+                KillTimer(h, id);
+                PostMessageW(h, Step, 0, 0);
+            });
+        }
         Wh_Log(L"pressed at %d", (int)m_from.X);
     }
 
@@ -676,21 +741,62 @@ private:
             m_slots.clear();
             // Not by Windows' own moving (SC_MOVE): begun from here it doesn't
             // know the button is down, and holds on until the next click.
-            view.CapturePointer(a.Pointer());
+            Hold(a);
             return;
         }
         m_to = m_held;
         m_dragging = true;
         // As in a browser the held tab is the open one, and only that is drawn solid.
-        m_openedAt = view.SelectedIndex() == m_held ? 0 : GetTickCount64();
+        if (!m_shut && view.SelectedIndex() != m_held) {
+            m_openedAt = GetTickCount64();
+            view.SelectedIndex(m_held);
+        }
         m_frames = m_outAt = 0;
         m_wantsOut = false;
-        view.SelectedIndex(m_held);
-        view.CapturePointer(a.Pointer());
-        MUXC::Canvas::SetZIndex(m_slots[m_held].item, 10);
+        m_atX = m_from.X, m_atSince = GetTickCount64();
+        Hold(a);
+        MUXC::Canvas::SetZIndex(m_slots[m_held].item, 30);  // The open one has 20.
         Tick();
         Wh_Log(L"drag begins: tab %d of %d", m_held, (int)m_slots.size());
     }
+
+    // The mouse is held by the tab and not by the strip: a tab is told of nothing
+    // while something above it has the mouse, so it would look pressed or dragged
+    // until the next click on it. What it is told comes by the strip as well.
+    void Hold(MUX::Input::PointerRoutedEventArgs const& a) {
+        m_holds = m_down;
+        m_holds.CapturePointer(a.Pointer());
+        // Losing it once tells the tab that this is no click any more, which would
+        // open it at the very moment it is let go and glides home.
+        m_holds.ReleasePointerCapture(a.Pointer());
+        m_holds.CapturePointer(a.Pointer());
+    }
+    void LetMouseGo() {
+        if (auto item = std::exchange(m_holds, nullptr)) item.ReleasePointerCaptures();
+    }
+    // A tab that is only made to look open, and the one that is and mustn't.
+    void Pretend() {
+        if (!m_shut) return;
+        MUX::VisualStateManager::GoToState(m_shut, L"Selected", false);
+        if (m_was) MUX::VisualStateManager::GoToState(m_was, L"Normal", false);
+    }
+    // Opens it for real.
+    void OpenShut() {
+        m_was = nullptr;
+        if (auto item = std::exchange(m_shut, nullptr); item && !item.IsSelected()) {
+            m_openedAt = GetTickCount64();
+            item.IsSelected(true);
+        }
+    }
+    // Whether the hand has all but stopped, or the folder is needed now.
+    bool Rests() {
+        const auto since = GetTickCount64() - m_atSince;
+        return m_shut && (m_dragging ? since >= Still || m_wantsOut || m_ending : !m_down || (!m_stirred && since >= StillPressed));
+    }
+
+    // Without the box that newer versions of Explorer draw around a dragged tab,
+    // which has the color of the open one. Older ones don't know the name.
+    static void Plain(MUXC::TabViewItem const& item) { MUX::VisualStateManager::GoToState(item, L"DragDropVisualNotVisible", false); }
 
     void Tick() {
         if (m_tick) return;
@@ -716,10 +822,17 @@ private:
     }
 
     void Moved(MUX::Input::PointerRoutedEventArgs const& a) {
+        // The tab has seen this first, and may have put its box on.
+        if (auto item = Up<MUXC::TabViewItem>(a.OriginalSource().try_as<MUX::DependencyObject>())) Plain(item);
         if (!m_down) return;
         auto p = a.GetCurrentPoint(View()).Position();
+        Pretend();  // Entering and leaving it changes how it looks.
+        if (std::abs(p.X - m_atX) > 6) m_atX = p.X, m_atSince = GetTickCount64();
+        if (std::abs(p.X - m_from.X) >= 1 || std::abs(p.Y - m_from.Y) >= 1) m_stirred = true;
         if (!m_dragging) {
-            if (std::abs(p.X - m_from.X) < Start && std::abs(p.Y - m_from.Y) < Start) return;
+            // Among others a tab goes home by itself, so it may follow at once.
+            const double start = Items(View()).Size() > 1 ? StartInStrip : Start;
+            if (std::abs(p.X - m_from.X) < start && std::abs(p.Y - m_from.Y) < start) return;
             Begin(a);
             if (!m_dragging) {
                 m_down = nullptr;
@@ -733,7 +846,8 @@ private:
         m_wantsOut = out;
         m_seen = p;
         if (out) {
-            if (Drawn()) TearOff(p);
+            if (m_shut) Soon();
+            else if (Drawn()) TearOff(p);
             return;
         }
         auto& held = m_slots[m_held];
@@ -785,19 +899,21 @@ private:
         }
         m_frames++;
         if (m_accept.empty() && !m_carry && !m_slots.empty() && Items(View()).Size() != m_slots.size()) return Settle();
+        if (m_dragging && !m_torn && !m_ending && Rests()) return Soon();
         if (!m_accept.empty() || (m_wantsOut && m_dragging && !m_torn && !m_ending && Drawn())) return Soon();
         // A Hover that came late, for a tab that is long gone, leaves no gap.
         if (!m_hosting || ButtonHeld()) m_letGoAt = 0;
         else if (!m_letGoAt) m_letGoAt = GetTickCount64();
         else if (GetTickCount64() - m_letGoAt > 1000) Unhost();
         if (m_sent && GetTickCount64() - m_sent > 8000) return Answered(false);
+        if (m_torn && m_next >= 0 && m_frames >= m_nextAt) return Soon();
         if (m_torn) {
             // Opened unseen while it is still being carried, so it is there by
             // the time it is let go. Not for a tab that only crosses over.
             if (!m_launched && !m_sent && m_carry && !m_carry->over && GetTickCount64() - m_tornAt > 200) Soon();
             return;
         }
-        if (m_ending && still) return Finish();
+        if (m_ending && still) return m_shut ? Soon() : Finish();
         if (m_leaving && still) Settle();
     }
 
@@ -829,19 +945,23 @@ private:
     void Next() {
         m_soon = false;
         if (!m_accept.empty()) return Welcome();
+        if (Rests()) return OpenShut();
+        if (m_torn && m_next >= 0 && m_frames >= m_nextAt) return View().SelectedIndex(std::exchange(m_next, -1));
         if (m_wantsOut && m_dragging && !m_torn && !m_ending && Drawn()) return TearOff(m_seen);
         if (m_torn && !m_launched && !m_sent && m_carry && !m_carry->over) Launch();
     }
 
-    void Released(MUX::Input::PointerRoutedEventArgs const& a) {
+    void Released(MUX::Input::PointerRoutedEventArgs const&) {
         if (m_dragging && !m_ending && !m_torn) {
-            if (m_wantsOut) TearOff(m_seen);  // Let go before it was drawn: out all the same.
+            if (m_wantsOut) OpenShut(), TearOff(m_seen);  // Let go before it was drawn: out all the same.
             else {
-                if (auto view = m_view.get()) view.ReleasePointerCapture(a.Pointer());
+                LetMouseGo();
                 End();
             }
         }
-        m_down = nullptr;
+        // A plain click: the tab opens by itself, if it hasn't yet.
+        if (!m_dragging) OpenShut();
+        m_down = m_holds = nullptr;
     }
     void Lost(MUX::Input::PointerRoutedEventArgs const&) {
         if (m_dragging && !m_ending && !m_torn && !ButtonHeld()) End();
@@ -864,6 +984,8 @@ private:
     void Finish() {
         auto view = View();
         int from = m_held, to = m_to;
+        // It is really open by now (see Frame). Its neighbours couldn't move while
+        // one of them is.
         Settle();
         Reorder(view, from, to);
     }
@@ -887,6 +1009,7 @@ private:
     void Settle() {
         if (m_tick) MUX::Media::CompositionTarget::Rendering(std::exchange(m_tick, {}));
         for (auto& s : m_slots) {
+            Plain(s.item);
             s.item.Translation({0, 0, 0});
             s.item.Opacity(1);
             s.item.Clip(nullptr);
@@ -895,8 +1018,9 @@ private:
         if (m_list) m_list.ClearValue(MUX::FrameworkElement::WidthProperty());
         m_list = nullptr;
         m_slots.clear();
-        m_held = m_to = -1;
+        m_held = m_to = m_next = -1;
         m_dragging = m_ending = m_torn = m_hosting = m_leaving = false;
+        if (m_shut && m_post) PostMessageW(m_post, Step, 0, 0);
         m_down = nullptr;
         m_sent = 0;
         m_carry = nullptr;
@@ -920,7 +1044,10 @@ private:
         Wh_Log(L"picture up after %llu ms", GetTickCount64() - began);
         m_slots[m_held].item.Opacity(0);
         Pack(-1, 0);
-        view.SelectedIndex(m_held ? m_held - 1 : 1);
+        // Its neighbour is opened once this is drawn. Explorer stands still for that,
+        // and the tab would be seen here and under the mouse until then.
+        m_next = m_held ? m_held - 1 : 1;
+        m_nextAt = m_frames + 3;
     }
     // Takes the picture and hands it to the mouse.
     void Lift(winrt::Windows::Foundation::Point p, RECT o, bool wholeWindow) {
@@ -970,6 +1097,8 @@ private:
         m_carry->wholeWindow = wholeWindow;
         m_carry->picture = b;
         m_carry->size = size;
+        // Not when the picture has another size than the window, as from full size.
+        if (RECT f; size.cx == o.right - o.left && size.cy == o.bottom - o.top && FilesOf(m_top, f)) m_carry->files = f;
         m_carry->tab = {first, tab.top, first + tab.right - tab.left, tab.bottom};
         m_carry->grip = {first + (LONG)((m_from.X - held.left) * k), strip.y + (LONG)(m_from.Y * k)};
         if (wholeWindow && IsZoomed(m_top) && GetWindowPlacement(m_top, &w)) {
@@ -1023,7 +1152,7 @@ private:
             }
         } else if (window) {
             m_carry = nullptr;
-            view.ReleasePointerCaptures();
+            LetMouseGo();
             POINT c;
             GetCursorPos(&c);
             MONITORINFO on{sizeof on};
@@ -1064,9 +1193,9 @@ private:
         Settle();
         g_coverSince = ok ? GetTickCount64() : 1;
         if (window) {
-            view.ReleasePointerCaptures();
-            // Out of sight by now. It closes when its still has faded.
-            if (ok) SetTimer(m_top, 0xFE9, (UINT)(CoverHolds + CoverFades + 100), [](HWND h, UINT, UINT_PTR id, DWORD) {
+            LetMouseGo();
+            // Out of sight by now. It closes when its still has gone.
+            if (ok) SetTimer(m_top, 0xFE9, (UINT)(CoverHolds + 200), [](HWND h, UINT, UINT_PTR id, DWORD) {
                 KillTimer(h, id);
                 PostMessageW(h, WM_CLOSE, 0, 0);
             });
@@ -1124,11 +1253,18 @@ private:
         }
         m_gap = to;
         Pack(to, width / k);
+        // The one in the hand looks open, so the open one here doesn't.
+        if (auto open = Open(view)) MUX::VisualStateManager::GoToState(open, L"Normal", false);
+    }
+    static MUXC::TabViewItem Open(MUXC::TabView const& view) {
+        auto item = view.SelectedItem();
+        return item ? view.ContainerFromItem(item).try_as<MUXC::TabViewItem>() : nullptr;
     }
     void Unhost() {
         if (!m_hosting) return;
         m_hosting = false;
         Pack(-1, 0);
+        if (auto open = Open(View())) MUX::VisualStateManager::GoToState(open, L"Selected", false);
         if (!m_torn) m_leaving = true;
     }
     bool Accept(std::wstring path, HWND reply) {
@@ -1139,9 +1275,19 @@ private:
         m_accept = path;
         m_from_ = reply;
         m_since = GetTickCount64();
+        m_browsed = 0;
         m_moved = false;
         PostMessageW(m_tabs.front(), WM_COMMAND, 0xA21B, 0);  // New tab.
         return true;
+    }
+    // The other window's picture lies over this one until it is told.
+    void TellDrawn(HWND reply, UINT after) {
+        SetPropW(m_post, L"ExplorerBrowserTabs.Tell", reply);
+        SetTimer(m_post, 0xFE4, after, [](HWND h, UINT, UINT_PTR id, DWORD) {
+            KillTimer(h, id);
+            DwmFlush();
+            PostMessageW((HWND)RemovePropW(h, L"ExplorerBrowserTabs.Tell"), Done, 1, 0);
+        });
     }
     // Called every frame until the new tab is there and shows the folder.
     void Welcome() {
@@ -1151,14 +1297,23 @@ private:
             Wh_Log(L"welcome: %d after %llu ms", ok, GetTickCount64() - m_since);
             m_accept.clear();
             Settle();
-            PostMessageW(m_from_, Done, ok, 0);
-            if (ok) SetForegroundWindow(m_top);
+            if (!ok) return void(PostMessageW(m_from_, Done, 0, 0));
+            SetForegroundWindow(m_top);
+            TellDrawn(m_from_, Drawing);
         };
         if (GetTickCount64() - m_since > 5000) return finish(false);
         HWND fresh = nullptr;
         for (HWND h : TabsOf(m_top))
             if (std::find(m_tabs.begin(), m_tabs.end(), h) == m_tabs.end()) fresh = h;
         if (!fresh || items.Size() <= m_slots.size()) return;
+        if (m_browsed) {
+            // The title says when Explorer has got to the folder.
+            WCHAR title[400] = {};
+            GetWindowTextW(m_top, title, 400);
+            const auto waited = GetTickCount64() - m_browsed;
+            if (waited < 1500 && (m_name.empty() || wcsncmp(title, m_name.c_str(), m_name.size()))) return;
+            return finish(true);
+        }
         if (!m_moved) {
             m_moved = true;
             int from = view.SelectedIndex(), to = std::min(m_gap, (int)items.Size() - 1);
@@ -1169,8 +1324,10 @@ private:
         PIDLIST_ABSOLUTE id = nullptr;
         if (!b || FAILED(SHParseDisplayName(m_accept.c_str(), nullptr, &id, 0, nullptr))) return;
         HRESULT ok = b->BrowseObject(id, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+        m_name.clear();
+        if (PWSTR name = nullptr; SUCCEEDED(SHGetNameFromIDList(id, SIGDN_NORMALDISPLAY, &name))) m_name = name, CoTaskMemFree(name);
         CoTaskMemFree(id);
-        if (SUCCEEDED(ok)) finish(true);
+        if (SUCCEEDED(ok)) m_browsed = GetTickCount64();
     }
 
     // This window was opened for a tab pulled out of another: it was made
@@ -1189,11 +1346,10 @@ private:
     }
     void Appear(HWND reply, int x, int y) {
         SetWindowPos(m_top, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE);
-        Unhide(m_top);
         SetWindowPos(m_top, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+        Unhide(m_top);  // Under the picture, which is always on top.
         SetForegroundWindow(m_top);
-        DwmFlush();
-        PostMessageW(reply, Done, 1, 0);
+        TellDrawn(reply, DrawingAll);
     }
     HWND MakePost();
 
@@ -1224,9 +1380,16 @@ private:
     winrt::weak_ref<MUXC::TabView> m_view;
     const DWORD m_thread = GetCurrentThreadId();
     IInspectable m_pressed{nullptr}, m_movedTo{nullptr}, m_released{nullptr}, m_lost{nullptr};
-    MUXC::TabViewItem m_down{nullptr};
+    MUXC::TabViewItem m_down{nullptr}, m_holds{nullptr};  // The tab under the button, and the one that has the mouse.
     winrt::Windows::Foundation::Point m_from{}, m_seen{};  // Pressed at, last seen at.
     ULONGLONG m_openedAt = 0;  // When the held tab became the open one; 0 if it was.
+    MUXC::TabViewItem m_shut{nullptr}, m_was{nullptr};  // The tab that only looks open, and the one that is.
+    double m_atX = 0;
+    bool m_stirred = false;
+    ULONGLONG m_atSince = 0;
+    ULONGLONG m_browsed = 0;  // When the new tab was sent to its folder, which is called this.
+    std::wstring m_name;
+    int m_next = -1, m_nextAt = 0;  // The tab to open in place of one that was pulled out.
     int m_frames = 0, m_outAt = 0;
     ULONGLONG m_letGoAt = 0;
     bool m_soon = false;
