@@ -24,7 +24,7 @@ Brings a clean **Clock & Date widget** and **circular CPU & RAM ring gauges** (w
 ![Chronos Stats Preview](https://raw.githubusercontent.com/maruashok/ChronosStats/main/screenshots/preview.jpg)
 
 ## Why a Separate Mod?
-Other mods focus on either the Lock Screen or text-based Desktop widgets separately. **Chronos Stats** combines both screens into one lightweight mod with identical circular vector CPU & RAM ring gauges, automatic high-usage alert glow, shared hex colors/fonts/date formats, and independent 9-point placement per screen.
+Existing mods handle the Lock Screen and Desktop separately, with different styles and settings. **Chronos Stats** combines both screens into one lightweight mod with matching circular vector CPU & RAM ring gauges, automatic high-usage alert glow, shared hex colors/fonts/date formats, and independent 9-point placement per screen.
 
 ## Features
 - **Separate 9-Point Positioning:** Independent `top` / `middle` / `bottom` × `left` / `center` / `right` selectors for **Lock Screen** and **Desktop** (defaulting to horizontal center line: `middle-left` and `middle-right`). If two groups share the same anchor, they stack cleanly.
@@ -1645,6 +1645,7 @@ namespace DesktopBackend {
 constexpr UINT_PTR kTimerId = 0xF1E9;
 constexpr wchar_t kWndClass[] = L"Windhawk_ChronosStats_DesktopOverlay_v2";
 constexpr UINT kMsgSettingsChanged = WM_APP + 101;
+constexpr UINT kMsgDestroy = WM_APP + 102;
 
 UINT g_runMsg = 0;
 std::mutex g_runMutex;
@@ -1999,20 +2000,22 @@ static float AnchorY(float areaH, float elemH, float marginY, float offset, Anch
     return y + offset;
 }
 
-static void EnsureZOrderAboveProgman(HWND hwnd, int areaW, int areaH) {
+static void EnsureZOrderAboveProgman(HWND hwnd, RECT const& targetRect) {
     HWND progman = g_progman.load();
-    bool areaChanged = !EqualRect(&g_workArea, &g_lastPlacedArea);
+    int w = targetRect.right - targetRect.left;
+    int h = targetRect.bottom - targetRect.top;
+    bool rectChanged = !EqualRect(&targetRect, &g_lastPlacedArea);
     bool needShow = !IsWindowVisible(hwnd);
     bool needZ = (progman && IsWindow(progman) && GetWindow(progman, GW_HWNDPREV) != hwnd);
-    if (!needShow && !areaChanged && !needZ) return;
+    if (!needShow && !rectChanged && !needZ) return;
 
     HWND insertAfter = (progman && IsWindow(progman)) ? GetWindow(progman, GW_HWNDPREV) : HWND_BOTTOM;
     if (!insertAfter || insertAfter == hwnd) {
         insertAfter = HWND_BOTTOM;
     }
-    SetWindowPos(hwnd, insertAfter, g_workArea.left, g_workArea.top, areaW, areaH,
+    SetWindowPos(hwnd, insertAfter, targetRect.left, targetRect.top, w, h,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    g_lastPlacedArea = g_workArea;
+    g_lastPlacedArea = targetRect;
 }
 
 static void RenderDesktop(bool forceRedraw = false) {
@@ -2049,11 +2052,11 @@ static void RenderDesktop(bool forceRedraw = false) {
                cpuInt, ramInt);
 
     if (!forceRedraw && g_lastRenderKey == keyBuf) {
-        EnsureZOrderAboveProgman(hwnd, areaW, areaH);
+        EnsureZOrderAboveProgman(hwnd, g_lastPlacedArea);
         return;
     }
 
-    if (!CreateD2DResources() || !EnsureStyleResources(dpiScale) || !EnsureSurface(areaW, areaH)) return;
+    if (!CreateD2DResources() || !EnsureStyleResources(dpiScale)) return;
     g_lastRenderKey = keyBuf;
 
     const float s = static_cast<float>(g_cfg.scale) * dpiScale;
@@ -2134,9 +2137,39 @@ static void RenderDesktop(bool forceRedraw = false) {
         }
     }
 
-    RECT bindRect{0, 0, areaW, areaH};
+    // Compute tight bounding box covering drawn widgets (with halo/overhang padding)
+    const float pad = std::ceil(12.0f * dpiScale);
+    float bL = static_cast<float>(areaW), bT = static_cast<float>(areaH), bR = 0.0f, bB = 0.0f;
+    if (hasClock) {
+        bL = std::min(bL, clockX - pad);
+        bT = std::min(bT, clockY - pad);
+        bR = std::max(bR, clockX + clockW + pad);
+        bB = std::max(bB, clockY + clockH + pad);
+    }
+    if (hasStats) {
+        bL = std::min(bL, statsX - pad);
+        bT = std::min(bT, statsY - pad);
+        bR = std::max(bR, statsX + statsW + pad);
+        bB = std::max(bB, statsY + statsH + pad);
+    }
+
+    int winL = std::clamp(static_cast<int>(std::floor(bL)), 0, areaW);
+    int winT = std::clamp(static_cast<int>(std::floor(bT)), 0, areaH);
+    int winR = std::clamp(static_cast<int>(std::ceil(bR)), winL + 1, areaW);
+    int winB = std::clamp(static_cast<int>(std::ceil(bB)), winT + 1, areaH);
+    int winW = winR - winL;
+    int winH = winB - winT;
+
+    if (!EnsureSurface(winW, winH)) {
+        SafeRelease(dayLayout);
+        return;
+    }
+
+    RECT bindRect{0, 0, winW, winH};
     if (SUCCEEDED(g_dcTarget->BindDC(g_memDC, &bindRect))) {
         g_dcTarget->BeginDraw();
+        g_dcTarget->SetTransform(D2D1::Matrix3x2F::Translation(
+            -static_cast<float>(winL), -static_cast<float>(winT)));
         g_dcTarget->Clear(D2D1::ColorF(0, 0, 0, 0));
 
         auto alignLineX = [&](float boxX, float boxW, float lineW, AnchorH h) {
@@ -2248,13 +2281,20 @@ static void RenderDesktop(bool forceRedraw = false) {
             if (g_cfg.enableRAM) drawGauge(L"RAM", false, g_lastRam);
         }
 
+        g_dcTarget->SetTransform(D2D1::Matrix3x2F::Identity());
         g_dcTarget->EndDraw();
     }
 
     SafeRelease(dayLayout);
 
-    POINT dstPt{g_workArea.left, g_workArea.top};
-    SIZE dstSz{areaW, areaH};
+    RECT targetRect{
+        g_workArea.left + winL,
+        g_workArea.top + winT,
+        g_workArea.left + winL + winW,
+        g_workArea.top + winT + winH,
+    };
+    POINT dstPt{targetRect.left, targetRect.top};
+    SIZE dstSz{winW, winH};
     POINT srcPt{0, 0};
     BLENDFUNCTION bf{};
     bf.BlendOp = AC_SRC_OVER;
@@ -2262,7 +2302,19 @@ static void RenderDesktop(bool forceRedraw = false) {
     bf.AlphaFormat = AC_SRC_ALPHA;
 
     UpdateLayeredWindow(hwnd, nullptr, &dstPt, &dstSz, g_memDC, &srcPt, 0, &bf, ULW_ALPHA);
-    EnsureZOrderAboveProgman(hwnd, areaW, areaH);
+    EnsureZOrderAboveProgman(hwnd, targetRect);
+}
+
+static void CleanupResourcesAndClass() {
+    DestroyD2DResources();
+    DestroySurface();
+    g_lastRenderKey.clear();
+    SetRectEmpty(&g_lastPlacedArea);
+    if (g_classRegistered) {
+        UnregisterClassW(kWndClass, GetCurrentModuleHandle());
+        g_classRegistered = false;
+    }
+    g_progman = nullptr;
 }
 
 static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -2298,6 +2350,13 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
             RenderDesktop(true);
             return 0;
 
+        case kMsgDestroy:
+            g_hwnd.store(nullptr);
+            KillTimer(hWnd, kTimerId);
+            DestroyWindow(hWnd);
+            CleanupResourcesAndClass();
+            return 0;
+
         case WM_TIMER:
             if (wParam == kTimerId) {
                 if (!g_isSystemAwake.load() || !g_isDisplayOn.load()) return 0;
@@ -2327,8 +2386,7 @@ static void WINAPI CreateOnProgmanThread(PVOID param) {
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hMod;
     wc.lpszClassName = kWndClass;
-    ATOM atom = RegisterClassExW(&wc);
-    if (!atom && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassExW(&wc)) {
         Wh_Log(L"RegisterClassExW failed: %u", GetLastError());
         return;
     }
@@ -2348,8 +2406,7 @@ static void WINAPI CreateOnProgmanThread(PVOID param) {
         kWndClass, L"",
         WS_POPUP,
         g_workArea.left, g_workArea.top,
-        std::max(1L, g_workArea.right - g_workArea.left),
-        std::max(1L, g_workArea.bottom - g_workArea.top),
+        1, 1,
         progman, nullptr, hMod, nullptr);
     if (!hwnd) {
         Wh_Log(L"CreateWindowExW failed: %u", GetLastError());
@@ -2365,36 +2422,26 @@ static void WINAPI CreateOnProgmanThread(PVOID param) {
     Wh_Log(L"Desktop Direct2D overlay created on Progman thread.");
 }
 
-static void WINAPI DestroyOnProgmanThread(PVOID) {
-    HWND hwnd = g_hwnd.exchange(nullptr);
-    if (hwnd && IsWindow(hwnd)) {
-        KillTimer(hwnd, kTimerId);
-        DestroyWindow(hwnd);
-    }
-    DestroyD2DResources();
-    DestroySurface();
-    g_lastRenderKey.clear();
-    SetRectEmpty(&g_lastPlacedArea);
-    if (g_classRegistered) {
-        UnregisterClassW(kWndClass, GetCurrentModuleHandle());
-        g_classRegistered = false;
-    }
-    g_progman = nullptr;
-}
-
-static HWND FindOwnProgman() {
+static HWND FindOwnProgman(bool* foundOtherProcess = nullptr) {
+    if (foundOtherProcess) *foundOtherProcess = false;
     HWND progman = FindWindowW(L"Progman", nullptr);
     if (!progman) return nullptr;
     DWORD pid = 0;
     GetWindowThreadProcessId(progman, &pid);
-    return (pid == GetCurrentProcessId()) ? progman : nullptr;
+    if (pid == GetCurrentProcessId()) return progman;
+    if (foundOtherProcess) *foundOtherProcess = true;
+    return nullptr;
 }
 
 static DWORD WINAPI BootstrapThreadProc(LPVOID) {
     while (WaitForSingleObject(g_stopEvent, 250) == WAIT_TIMEOUT) {
-        HWND progman = FindOwnProgman();
+        bool otherShell = false;
+        HWND progman = FindOwnProgman(&otherShell);
+        if (otherShell) {
+            // Non-shell explorer.exe instance; stop polling immediately.
+            break;
+        }
         if (!progman) continue;
-        // Double-check stop event wasn't signaled right before marshalling
         if (WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) break;
         RunFromWindowThread(progman, CreateOnProgmanThread, progman);
         break;
@@ -2406,7 +2453,9 @@ BOOL Init() {
     g_runMsg = RegisterWindowMessageW(L"Windhawk_ChronosStats_RunOnProgman_v1");
     if (!g_runMsg) return FALSE;
 
-    HWND progman = FindOwnProgman();
+    bool otherShell = false;
+    HWND progman = FindOwnProgman(&otherShell);
+    if (otherShell) return TRUE;  // Non-shell explorer.exe; idle cleanly.
     if (progman) {
         RunFromWindowThread(progman, CreateOnProgmanThread, progman);
         return TRUE;
@@ -2428,11 +2477,10 @@ void Uninit() {
         CloseHandle(g_workerThread);
         g_workerThread = nullptr;
     }
-    HWND progman = g_progman.load();
-    if (progman && IsWindow(progman)) {
-        RunFromWindowThread(progman, DestroyOnProgmanThread, nullptr);
-    } else if (HWND hwnd = g_hwnd.exchange(nullptr)) {
-        if (IsWindow(hwnd)) RunFromWindowThread(hwnd, DestroyOnProgmanThread, nullptr);
+    HWND hwnd = g_hwnd.load();
+    if (hwnd && IsWindow(hwnd)) {
+        // Destroy synchronously through our own window procedure (no unload hook needed)
+        SendMessageW(hwnd, kMsgDestroy, 0, 0);
     }
 }
 
