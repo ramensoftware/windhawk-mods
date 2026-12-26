@@ -4,7 +4,7 @@
 // @description     Show the Windows Acrylic backdrop behind Brave's tab strip and toolbar
 // @version         1.0.2
 // @author          AJCrowley
-// @github          https://github.com/AJCrowley/Windhawk-Brave-Browser-Acrylic-Titlebar/
+// @github          https://github.com/AJCrowley
 // @homepage        https://buymeacoffee.com/ajcrowley
 // @license         MIT
 // @architecture    x86-64
@@ -20,7 +20,7 @@ Lets the Windows 11 Acrylic effect show through the top of Brave Browser.
 The tab strip and the toolbar become see-through and blurred, like the rest of
 a Windows 11 style desktop, while web pages stay exactly as they are.
 
-![Brave with Acrylic Titlebar](https://github.com/user-attachments/assets/86909571-11b7-42a6-99c7-8602b9170157)
+![Brave with Acrylic Titlebar](https://raw.githubusercontent.com/AJCrowley/Windhawk-Brave-Browser-Acrylic-Titlebar/main/screenshot.png)
 
 ## Requirements
 
@@ -30,11 +30,11 @@ a Windows 11 style desktop, while web pages stay exactly as they are.
 
 ## Getting started
 
-To find the parts of Brave it changes, the mod needs Chrome's debug symbols.
-The first time, Windhawk downloads them from Google's symbol server,
-`chromium-browser-symsrv.commondatastorage.googleapis.com`, which takes a
+To find the parts of Brave it changes, the mod needs Brave's debug symbols.
+The first time, Windhawk downloads them from Brave's symbol server,
+`brave-symbols.s3.brave.com`, which takes a
 while. The request tells the server which Brave version is installed. You can
-turn this off with the **Download symbols from Google** setting.
+turn this off with the **Download symbols from Brave** setting.
 
 1. Enable the mod and start Brave. Brave opens normally while Windhawk downloads
 the symbols in the background.
@@ -91,7 +91,7 @@ Restyles the controls on top of the effect:
 - the "Incognito" label gets the same soft highlight as the current tab.
 
 While you type in the address bar, it stays solid so it matches the list of
-suggestions below it. Restart Chrome to apply.
+suggestions below it. Restart Brave to apply.
 
 ### Incognito tint
 
@@ -104,8 +104,8 @@ Adds a dark tint behind the tab strip and toolbar of incognito windows.
 Default: on
 
 Once the tab strip is see-through, Windows' own minimize, maximize and close
-buttons would show up behind Chrome's. This hides them. As a side effect, the
-Alt+Space window menu may not open in Chrome windows.
+buttons would show up behind Brave's. This hides them. As a side effect, the
+Alt+Space window menu may not open in Brave windows.
 
 ### Delete old symbols
 
@@ -117,13 +117,13 @@ named `chrome.dll.pdb` in one folder, so this also removes the symbols of any
 other Chromium browser using that name (for example Google Chrome); Windhawk
 downloads them again when they're needed. Turn it off to keep them.
 
-### Download symbols from Google
+### Download symbols from Brave
 
 Default: on
 
-Lets Windhawk download Chrome's symbols when they aren't on your PC yet. If you
+Lets Windhawk download Brave's symbols when they aren't on your PC yet. If you
 turn it off, the mod only works with symbols that were already downloaded.
-Restart Chrome to apply.
+Restart Brave to apply.
 
 ## Good to know
 
@@ -132,7 +132,7 @@ Restart Chrome to apply.
 - The tint follows the Windows light or dark mode.
 - If you use a Chrome theme with a background image, the image isn't shown
   behind the tab strip; the Windows effect is shown there instead.
-- If something looks wrong, disable the mod and restart Chrome to get the
+- If something looks wrong, disable the mod and restart Brave to get the
   original look back.
 
 ## Credits
@@ -160,19 +160,19 @@ bardelyne (MIT).
   $description: Extend the effect to the address bar row and the bookmarks bar. Applies right away.
 - translucentControls: true
   $name: Translucent controls
-  $description: Make the address bar translucent, show the current tab as a soft highlight, hide the lines between tabs, and show the tab strip buttons' background only on hover. Restart Chrome to apply.
+  $description: Make the address bar translucent, show the current tab as a soft highlight, hide the lines between tabs, and show the tab strip buttons' background only on hover. Restart Brave to apply.
 - incognitoTint: true
   $name: Incognito tint
   $description: Add a dark tint behind the tab strip and toolbar of incognito windows.
 - hideNativeCaptionButtons: true
   $name: Hide duplicate Windows caption buttons
-  $description: Hide the Windows minimize, maximize and close buttons that would show behind Chrome's own. The Alt+Space window menu may not open in Chrome windows.
+  $description: Hide the Windows minimize, maximize and close buttons that would show behind Brave's own. The Alt+Space window menu may not open in Brave windows.
 - deleteOldSymbols: true
   $name: Delete old symbols
   $description: When symbols for the installed Brave version are ready, delete the symbols of other versions to free disk space (about 6 GB each).
 - downloadSymbols: true
-  $name: Download symbols from Google
-  $description: Let Windhawk download Chrome's symbols (about 1.1 GB) when they aren't on your PC yet. When off, only symbols downloaded earlier are used. Restart Chrome to apply.
+  $name: Download symbols from Brave
+  $description: Let Windhawk download Brave's symbols (about 1.1 GB) when they aren't on your PC yet. When off, only symbols downloaded earlier are used. Restart Brave to apply.
 */
 // ==/WindhawkModSettings==
 
