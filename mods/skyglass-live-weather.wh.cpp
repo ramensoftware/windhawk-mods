@@ -30,7 +30,7 @@
 // @description:ko  작업 표시줄이 창밖 하늘로 바뀝니다. 낮과 밤, 비, 눈, 뇌우까지. 클릭하면 예보도 볼 수 있어요
 // @description:vi  Biến thanh tác vụ thành bầu trời ngoài cửa sổ: ngày và đêm, mưa, tuyết, dông bão, bấm vào để xem dự báo
 // @description:hu  A tálca a kinti égbolttá változik: nappal és éjszaka, eső, hó és vihar, kattintásra pedig előrejelzés
-// @version         1.2.1
+// @version         1.2.2
 // @author          EvZem
 // @github          https://github.com/EvZem1
 // @include         explorer.exe
@@ -65,7 +65,7 @@ Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the setti
 
 * Windows 11, taskbar at the bottom. Tested on build 26300.
 * Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.
-* Optional: the weather on the taskbars of all monitors. Turn on "Show on all monitors". It is new and has been tested little: please report problems.
+* Several monitors: the sky continues on every taskbar, and the weather capsule stays on the main one. "Weather capsule on every monitor" puts one on each; "Show on all monitors" turned off keeps to the main taskbar.
 * Optional: the sky and the hourly forecast on the lock screen instead of the Windows widgets. Turn on "Weather on the lock screen" in the settings.
 * 60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.
 * Tap an hour in the forecast to see the weather for that hour: the sky, the temperature and the cards switch to it. Tap it again, or "Now", to go back. Drag along the graph under the hours to play the day forward: the sun moves, clouds roll in, it gets dark. Tap a day of the week to see its hours.
@@ -810,7 +810,7 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   $description:ko: 다른 모드가 작업 표시줄 배경을 바꾸는 경우 끄세요
   $description:vi: Tắt nếu một mod khác thay đổi nền thanh tác vụ
   $description:hu: Kapcsold ki, ha egy másik mod módosítja a tálca hátterét
-- allMonitors: false
+- skyAllMonitors: true
   $name: Show on all monitors
   $name:ru-RU: Показывать на всех мониторах
   $name:de: Auf allen Monitoren anzeigen
@@ -826,21 +826,52 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   $name:ko: 모든 모니터에 표시
   $name:vi: Hiện trên mọi màn hình
   $name:hu: Megjelenítés minden monitoron
-  $description: The weather appears on the taskbar of every monitor, where Windows shows one
-  $description:ru-RU: Погода появится на панели задач каждого монитора, где Windows её показывает
-  $description:de: Das Wetter erscheint in der Taskleiste jedes Monitors, auf dem Windows eine anzeigt
-  $description:fr: La météo apparaît sur la barre des tâches de chaque écran où Windows en affiche une
-  $description:es: El tiempo aparece en la barra de tareas de cada monitor en el que Windows muestra una
-  $description:pt: O clima aparece na barra de tarefas de cada monitor em que o Windows mostra uma
-  $description:it: Il meteo appare sulla barra delle applicazioni di ogni monitor in cui Windows ne mostra una
-  $description:pl: Pogoda pojawia się na pasku zadań każdego monitora, na którym Windows go wyświetla
-  $description:tr: Hava durumu, Windows’un görev çubuğu gösterdiği her monitörde görünür
-  $description:uk: Погода з’явиться на панелі завдань кожного монітора, де Windows її показує
-  $description:zh-CN: 天气会出现在 Windows 显示任务栏的每个显示器上
-  $description:ja: Windows がタスクバーを表示しているすべてのモニターに天気を表示します
-  $description:ko: Windows가 작업 표시줄을 표시하는 모든 모니터에 날씨가 나타납니다
-  $description:vi: Thời tiết hiện trên thanh tác vụ của mọi màn hình có thanh tác vụ
-  $description:hu: Az időjárás minden olyan monitor tálcáján megjelenik, ahol a Windows tálcát mutat
+  $description: The sky behind the icons is drawn on the taskbar of every monitor, where Windows shows one
+  $description:ru-RU: Небо за значками рисуется на панели задач каждого монитора, где Windows её показывает
+  $description:de: Der Himmel hinter den Symbolen erscheint in der Taskleiste jedes Monitors, auf dem Windows eine anzeigt
+  $description:fr: Le ciel derrière les icônes est dessiné sur la barre des tâches de chaque écran où Windows en affiche une
+  $description:es: El cielo tras los iconos se dibuja en la barra de tareas de cada monitor en el que Windows muestra una
+  $description:pt: O céu atrás dos ícones é desenhado na barra de tarefas de cada monitor em que o Windows mostra uma
+  $description:it: Il cielo dietro le icone è disegnato sulla barra delle applicazioni di ogni monitor in cui Windows ne mostra una
+  $description:pl: Niebo za ikonami jest rysowane na pasku zadań każdego monitora, na którym Windows go wyświetla
+  $description:tr: Simgelerin arkasındaki gökyüzü, Windows’un görev çubuğu gösterdiği her monitöre çizilir
+  $description:uk: Небо за значками малюється на панелі завдань кожного монітора, де Windows її показує
+  $description:zh-CN: 图标后面的天空会绘制在 Windows 显示任务栏的每个显示器上
+  $description:ja: Windows がタスクバーを表示しているすべてのモニターで、アイコンの後ろに空を描きます
+  $description:ko: Windows가 작업 표시줄을 표시하는 모든 모니터에서 아이콘 뒤에 하늘이 그려집니다
+  $description:vi: Bầu trời phía sau biểu tượng được vẽ trên thanh tác vụ của mọi màn hình có thanh tác vụ
+  $description:hu: Az ikonok mögötti égbolt minden olyan monitor tálcáján megjelenik, ahol a Windows tálcát mutat
+- capsuleAllMonitors: false
+  $name: Weather capsule on every monitor
+  $name:ru-RU: Капсула погоды на каждом мониторе
+  $name:de: Wetterkapsel auf jedem Monitor
+  $name:fr: Capsule météo sur chaque écran
+  $name:es: Cápsula del tiempo en cada monitor
+  $name:pt: Cápsula do clima em cada monitor
+  $name:it: Capsula meteo su ogni monitor
+  $name:pl: Kapsułka pogody na każdym monitorze
+  $name:tr: Her monitörde hava durumu kapsülü
+  $name:uk: Капсула погоди на кожному моніторі
+  $name:zh-CN: 在每个显示器上显示天气胶囊
+  $name:ja: すべてのモニターに天気カプセルを表示
+  $name:ko: 모든 모니터에 날씨 캡슐 표시
+  $name:vi: Viên thời tiết trên mọi màn hình
+  $name:hu: Időjárás-kapszula minden monitoron
+  $description: 'Off: the weather capsule is only on the main monitor. Needs "Show on all monitors"'
+  $description:ru-RU: 'Выключено: капсула с погодой только на основном мониторе. Нужна настройка «Показывать на всех мониторах»'
+  $description:de: 'Aus: Die Wetterkapsel ist nur auf dem Hauptmonitor. Benötigt „Auf allen Monitoren anzeigen“'
+  $description:fr: 'Désactivé : la capsule météo reste sur l’écran principal. Nécessite « Afficher sur tous les écrans »'
+  $description:es: 'Desactivado: la cápsula solo está en el monitor principal. Requiere «Mostrar en todos los monitores»'
+  $description:pt: 'Desativado: a cápsula fica só no monitor principal. Requer «Mostrar em todos os monitores»'
+  $description:it: 'Disattivato: la capsula è solo sul monitor principale. Richiede «Mostra su tutti i monitor»'
+  $description:pl: 'Wyłączone: kapsułka jest tylko na monitorze głównym. Wymaga „Pokazuj na wszystkich monitorach”'
+  $description:tr: 'Kapalı: kapsül yalnızca ana monitörde. “Tüm monitörlerde göster” gerekir'
+  $description:uk: 'Вимкнено: капсула лише на головному моніторі. Потрібно «Показувати на всіх моніторах»'
+  $description:zh-CN: '关闭时，天气胶囊只显示在主显示器上。需要开启“在所有显示器上显示”'
+  $description:ja: 'オフの場合、天気カプセルはメインモニターのみに表示されます。「すべてのモニターに表示」が必要です'
+  $description:ko: '끄면 날씨 캡슐은 주 모니터에만 표시됩니다. "모든 모니터에 표시"가 필요합니다'
+  $description:vi: 'Tắt: viên thời tiết chỉ ở màn hình chính. Cần bật "Hiện trên mọi màn hình"'
+  $description:hu: 'Kikapcsolva a kapszula csak a fő monitoron látszik. Ehhez kell a „Megjelenítés minden monitoron”'
 - lockScreen: false
   $name: Weather on the lock screen
   $name:ru-RU: Погода на экране блокировки
@@ -1184,7 +1215,8 @@ struct Settings {
     std::wstring windUnit = L"auto";
     std::wstring pressureUnit = L"auto";
     bool skyBehindIcons = true;
-    bool allMonitors = false;
+    bool allMonitors = true;
+    bool capsuleAllMonitors = false;
     bool lockScreen = false;
     bool invertTouchpad = false;
     int capsuleOffset = 6;
@@ -1240,7 +1272,8 @@ static void LoadSettings() {
     s.windUnit = ReadStr(L"windUnit");
     s.pressureUnit = ReadStr(L"pressureUnit");
     s.skyBehindIcons = Wh_GetIntSetting(L"skyBehindIcons") != 0;
-    s.allMonitors = Wh_GetIntSetting(L"allMonitors") != 0;
+    s.allMonitors = Wh_GetIntSetting(L"skyAllMonitors") != 0;  // new key: on for those who updated, too
+    s.capsuleAllMonitors = Wh_GetIntSetting(L"capsuleAllMonitors") != 0;
     s.lockScreen = Wh_GetIntSetting(L"lockScreen") != 0;
     s.invertTouchpad = Wh_GetIntSetting(L"invertTouchpad") != 0;
     s.capsuleOffset = std::clamp(Wh_GetIntSetting(L"capsuleOffset"), 0, 400);
@@ -6594,7 +6627,8 @@ static void OnRendering() {
                 auto tr = s.cap.grid.TransformToVisual(s.sky.anchor);
                 auto p = tr.TransformPoint({0, 0});
                 s.band.lightAt = D2D1::Point2F((float)p.X + 6 + 33, (float)p.Y + s.cap.h / 2);
-                s.band.rects = {D2D1::RectF((float)p.X, (float)p.Y, (float)p.X + s.cap.w, (float)p.Y + s.cap.h)};
+                s.band.rects.clear();
+                if (s.capShown) s.band.rects.push_back(D2D1::RectF((float)p.X, (float)p.Y, (float)p.X + s.cap.w, (float)p.Y + s.cap.h));
             });
         }
 
@@ -6693,9 +6727,13 @@ static double FindCapsuleX() {
         busy.push_back({p.X, p.X + e.ActualWidth()});
     };
     bool second = IsSecondary(s.taskbar);
-    // On other monitors the clock is part of the taskbar's XAML: look inside containers as wide as the taskbar.
+    // Containers as wide as the taskbar: look inside. On other monitors the clock is part of the taskbar's XAML.
+    // On all of them, other mods lay a transparent panel over the whole taskbar (Taskbar Stacks): only its children take up space.
     std::function<void(FrameworkElement const&, int)> addDeep = [&](FrameworkElement const& e, int depth) {
-        if (!second || depth > 5 || !e || e.ActualWidth() < W * 0.9) return add(e);
+        auto panel = e.try_as<Controls::Panel>();
+        bool open = second || (panel && !panel.Background());
+        if (!e || !open || depth > 5 || e.ActualWidth() < W * 0.9) return add(e);
+        if (e.Visibility() != Visibility::Visible) return;
         int n = Media::VisualTreeHelper::GetChildrenCount(e);
         for (int j = 0; j < n; j++) addDeep(Media::VisualTreeHelper::GetChild(e, j).try_as<FrameworkElement>(), depth + 1);
     };
@@ -6757,13 +6795,15 @@ static void ApplyCapsuleOffset() {
     SyncTimer();
     if (!s.cap.grid || !s.rootGrid) return;
     double x = NAN;
-    Guard(L"place", [&] { x = FindCapsuleX(); });
+    // Other monitors get the sky only, unless the user wants the weather on each.
+    bool wanted = !IsSecondary(s.taskbar) || CurrentSettings().capsuleAllMonitors;
+    if (wanted) Guard(L"place", [&] { x = FindCapsuleX(); });
     bool show = !std::isnan(x);
     if (show != (s.cap.grid.Visibility() == Visibility::Visible)) {
         s.cap.grid.Visibility(show ? Visibility::Visible : Visibility::Collapsed);
         s.capShown = show;
         s.hoverT = s.pressT = 0;  // hidden under the cursor: PointerExited won't arrive
-        LOG(L"capsule %s", show ? L"shown" : L"hidden: no free space on the taskbar");
+        LOG(L"capsule %s", show ? L"shown" : wanted ? L"hidden: no free space on the taskbar" : L"off on this monitor");
     }
     if (show && std::abs(x - s.appliedOffset) > 0.5) {
         s.appliedOffset = x;
