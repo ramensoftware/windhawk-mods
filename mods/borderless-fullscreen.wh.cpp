@@ -7,30 +7,40 @@
 // @github          https://github.com/TomberWolf
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -lcomctl32 -lgdiplus
+// @compilerOptions -luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -lgdiplus
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Borderless Fullscreen
 
-Define rules per app / game: remove the window border, move the window to a
-monitor and set its size and position.
+Define rules per app / game: remove the window border and title bar and set its size and position.
 
 Open the settings window with `Win+Ctrl+Alt+F` (changeable in the mod
 settings in Windhawk).
 
-Add apps comfortable with *Pick window*, *Running apps*, by typing the executable
+Add apps comfortably with *Pick window*, *Running apps*, by typing the executable
 name, or by focusing the app and pressing `Win+Ctrl+Alt+B` (changeable in
 the settings window).
 
-Stay in focus and *Overlay surroundings*.
+
+## Overlay surroundings
+
 Overlays everything around an app's or game's window while that
 app has the focus, with a color and opacity of your choice and an
 optional blur (uses the Windows transparency effects).
 
 The original window is restored when a rule is removed or the mod is
 disabled. Apps running as administrator can't be changed.
+
+## Notes
+
+* The mod runs in its own `explorer.exe` process, so you'll see an additional
+  `explorer.exe` in Task Manager.
+* Store apps are matched by the app's own executable (for example
+  `CalculatorApp.exe`).
+* Some launchers start a child process with a different name. Add the
+  executable which owns the game window.
 */
 // ==/WindhawkModReadme==
 
@@ -42,7 +52,9 @@ disabled. Apps running as administrator can't be changed.
     Everything else is set in the mod's own settings window, which opens by
     itself on the first start. Use this shortcut to open it again. Format: Ctrl,
     Alt, Shift and/or Win plus one key, joined by +, for example Win+Ctrl+Alt+F
-    or Ctrl+Shift+F9.
+    or Ctrl+Shift+F9. Keys: A-Z, 0-9, F1-F24, Space, Tab, Enter, Backspace,
+    Esc, Insert, Delete, Home, End, PageUp, PageDown, Up, Down, Left, Right,
+    Pause, ScrollLock, PrintScreen.
 */
 // ==/WindhawkModSettings==
 
@@ -77,7 +89,9 @@ disabled. Apps running as administrator can't be changed.
 #include <windows.h>
 #include <windows.ui.xaml.hosting.desktopwindowxamlsource.h>
 #include <windowsx.h>
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cwctype>
 #include <functional>
 #include <memory>
@@ -328,57 +342,87 @@ std::vector<std::wstring> GetTargetExeNames() {
     return names;
 }
 
+// Pending delayed save, see SaveRulesDelayed.
+UINT_PTR g_saveTimer;
+
+// The format of a stored rule: "exe|1|0|...".
+std::wstring SerializeRule(const Rule& r) {
+    int values[] = {r.borderless, r.monitor,  r.sizeMode,   r.width,
+                    r.height,     r.posMode,  r.x,          r.y,
+                    r.dim,        r.dimColor, r.dimOpacity, r.dimAcrylic};
+    std::wstring text = r.exe;
+    for (int value : values)
+        text += L"|" + std::to_wstring(value);
+    return text;
+}
+
+bool ParseRule(const std::wstring& line, Rule& r) {
+    size_t bar = line.find(L'|');
+    if (bar == 0 || bar == std::wstring::npos)
+        return false;
+    r.exe = line.substr(0, bar);
+    // Missing fields keep their defaults.
+    int v[12] = {1, 0, kSizeFill, 1280, 720, kPosCenter, 0, 0, 0, 0, 60, 0};
+    swscanf_s(line.c_str() + bar, L"|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d",
+              &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8],
+              &v[9], &v[10], &v[11]);
+    r.borderless = v[0] != 0;
+    r.monitor = v[1];
+    r.sizeMode = v[2];
+    r.width = v[3];
+    r.height = v[4];
+    r.posMode = v[5];
+    r.x = v[6];
+    r.y = v[7];
+    r.dim = v[8] != 0;
+    r.dimColor = v[9];
+    r.dimOpacity = v[10];
+    r.dimAcrylic = v[11] != 0;
+    return true;
+}
+
+// One value per rule: portable Windhawk keeps the mod storage in an INI file,
+// which can't hold line breaks.
 void SaveRules() {
-    std::wstring text;
-    for (const auto& r : g_rules) {
-        int values[] = {r.borderless, r.monitor,  r.sizeMode,   r.width,
-                        r.height,     r.posMode,  r.x,          r.y,
-                        r.dim,        r.dimColor, r.dimOpacity, r.dimAcrylic};
-        text += r.exe;
-        for (int value : values)
-            text += L"|" + std::to_wstring(value);
-        text += L'\n';
+    if (g_saveTimer) {
+        KillTimer(nullptr, g_saveTimer);
+        g_saveTimer = 0;
     }
-    Wh_SetStringValue(L"rules", text.c_str());
+
+    int oldCount = Wh_GetIntValue(L"ruleCount", 0);
+    WCHAR name[32];
+    for (int i = 0; i < (int)g_rules.size(); i++) {
+        swprintf_s(name, L"rule%d", i);
+        Wh_SetStringValue(name, SerializeRule(g_rules[i]).c_str());
+    }
+    for (int i = (int)g_rules.size(); i < oldCount; i++) {
+        swprintf_s(name, L"rule%d", i);
+        Wh_DeleteValue(name);
+    }
+    Wh_SetIntValue(L"ruleCount", (int)g_rules.size());
+}
+
+void CALLBACK SaveTimerProc(HWND, UINT, UINT_PTR, DWORD) {
+    SaveRules();
+}
+
+// For values which change many times in a row, such as while a slider is
+// dragged: saves once after the changes stop.
+void SaveRulesDelayed() {
+    g_saveTimer = SetTimer(nullptr, g_saveTimer, 500, SaveTimerProc);
 }
 
 void LoadRules() {
-    std::vector<WCHAR> buffer(32768);
-    Wh_GetStringValue(L"rules", buffer.data(), buffer.size());
-    std::wstring text = buffer.data();
-
     g_rules.clear();
-    size_t start = 0;
-    while (start < text.size()) {
-        size_t end = text.find(L'\n', start);
-        if (end == std::wstring::npos)
-            end = text.size();
-        std::wstring line = text.substr(start, end - start);
-        start = end + 1;
-
-        size_t bar = line.find(L'|');
-        if (bar == 0 || bar == std::wstring::npos)
-            continue;
-        Rule r;
-        r.exe = line.substr(0, bar);
-        // Rules saved by earlier builds have fewer fields.
-        int v[12] = {1, 0, kSizeFill, 1280, 720, kPosCenter, 0, 0, 0, 0, 60, 0};
-        swscanf_s(line.c_str() + bar, L"|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d",
-                  &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8],
-                  &v[9], &v[10], &v[11]);
-        r.borderless = v[0] != 0;
-        r.monitor = v[1];
-        r.sizeMode = v[2];
-        r.width = v[3];
-        r.height = v[4];
-        r.posMode = v[5];
-        r.x = v[6];
-        r.y = v[7];
-        r.dim = v[8] != 0;
-        r.dimColor = v[9];
-        r.dimOpacity = v[10];
-        r.dimAcrylic = v[11] != 0;
-        g_rules.push_back(r);
+    int count = Wh_GetIntValue(L"ruleCount", 0);
+    for (int i = 0; i < count; i++) {
+        WCHAR name[32];
+        swprintf_s(name, L"rule%d", i);
+        WCHAR line[1024] = L"";
+        Wh_GetStringValue(name, line, ARRAYSIZE(line));
+        Rule rule;
+        if (ParseRule(line, rule))
+            g_rules.push_back(rule);
     }
 
     WCHAR addHotkey[64] = L"";
@@ -435,9 +479,12 @@ struct SavedWindowState {
     LONG_PTR style;
     LONG_PTR exStyle;
     RECT rect;
+    int reapplies = 0;
+    ULONGLONG lastMismatch = 0;
 };
 
 std::unordered_map<HWND, SavedWindowState> g_trackedWindows;
+bool g_applying;
 
 BOOL CALLBACK CollectMonitorProc(HMONITOR monitor, HDC, LPRECT, LPARAM param) {
     reinterpret_cast<std::vector<HMONITOR>*>(param)->push_back(monitor);
@@ -510,10 +557,20 @@ bool IsAlreadyApplied(HWND hWnd, const Rule& rule) {
 // Tells the user once per window (defined after the notification texts).
 void WarnAccessDenied(HWND hWnd, const std::wstring& exe);
 
-void ApplyRule(HWND hWnd, const Rule& rule) {
+// Tells a window that a resize starts or has ended, as dragging its border
+// does. Some apps only adapt their content then, for example Hyper-V's Virtual
+// Machine Connection the screen resolution of an enhanced session.
+void NotifySizeMove(HWND hWnd, UINT message) {
+    DWORD_PTR result = 0;
+    SendMessageTimeoutW(hWnd, message, 0, 0, SMTO_ABORTIFHUNG, 250, &result);
+}
+
+void ApplyRule(HWND hWnd, const Rule& rule, bool notify) {
     if (IsZoomed(hWnd) || IsIconic(hWnd))
         ShowWindow(hWnd, SW_RESTORE);
 
+    if (notify)
+        NotifySizeMove(hWnd, WM_ENTERSIZEMOVE);
     if (rule.borderless) {
         LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_STYLE);
         LONG_PTR exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
@@ -534,56 +591,110 @@ void ApplyRule(HWND hWnd, const Rule& rule) {
         GetLastError() == ERROR_ACCESS_DENIED) {
         WarnAccessDenied(hWnd, rule.exe);
     }
+    if (notify)
+        NotifySizeMove(hWnd, WM_EXITSIZEMOVE);
 }
 
-void RestoreWindow(HWND hWnd, const SavedWindowState& saved) {
+void RestoreWindow(HWND hWnd, const SavedWindowState& saved, bool notify) {
     if (!IsWindow(hWnd))
         return;
+    if (notify)
+        NotifySizeMove(hWnd, WM_ENTERSIZEMOVE);
     SetWindowLongPtrW(hWnd, GWL_STYLE, saved.style);
     SetWindowLongPtrW(hWnd, GWL_EXSTYLE, saved.exStyle);
     SetWindowPos(hWnd, nullptr, saved.rect.left, saved.rect.top,
                  saved.rect.right - saved.rect.left,
                  saved.rect.bottom - saved.rect.top,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    if (notify)
+        NotifySizeMove(hWnd, WM_EXITSIZEMOVE);
 }
 
-void TrackAndApplyIfNeeded(HWND hWnd) {
+// Some apps resize their own window later (Hyper-V's Virtual Machine Connection
+// does when the session connects). Such changes are corrected after a short
+// delay, and only a few times in a row, so the two can't keep fighting.
+constexpr int kMaxReapplies = 3;
+constexpr ULONGLONG kQuietMs = 10000;
+
+void TrackAndApplyIfNeeded(HWND hWnd, bool notify = true) {
+    // Window events can arrive while a window is being changed.
     std::wstring exe;
-    if (!IsWindow(hWnd) || !GetExeNameForWindow(hWnd, exe))
+    if (g_applying || !IsWindow(hWnd) || !GetExeNameForWindow(hWnd, exe))
         return;
     Rule* rule = FindRule(exe);
     if (!rule)
         return;
 
-    if (!g_trackedWindows.count(hWnd)) {
-        SavedWindowState saved;
-        saved.style = GetWindowLongPtrW(hWnd, GWL_STYLE);
-        saved.exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-        if (!GetWindowRect(hWnd, &saved.rect))
+    SavedWindowState state;
+    auto it = g_trackedWindows.find(hWnd);
+    if (it == g_trackedWindows.end()) {
+        state.style = GetWindowLongPtrW(hWnd, GWL_STYLE);
+        state.exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
+        if (!GetWindowRect(hWnd, &state.rect))
             return;
-        g_trackedWindows[hWnd] = saved;
-        ApplyRule(hWnd, *rule);
-    } else if (!IsAlreadyApplied(hWnd, *rule)) {
-        ApplyRule(hWnd, *rule);
+    } else {
+        if (IsAlreadyApplied(hWnd, *rule))
+            return;
+        ULONGLONG now = GetTickCount64();
+        if (now - it->second.lastMismatch > kQuietMs)
+            it->second.reapplies = 0;
+        it->second.lastMismatch = now;
+        if (it->second.reapplies >= kMaxReapplies)
+            return;
+        it->second.reapplies++;
+        state = it->second;
     }
+
+    g_applying = true;
+    // Tracked before applying, so the original state isn't lost.
+    g_trackedWindows[hWnd] = state;
+    ApplyRule(hWnd, *rule, notify);
+    g_applying = false;
 }
 
-void RestoreAllTrackedWindows() {
-    for (auto& entry : g_trackedWindows) {
-        RestoreWindow(entry.first, entry.second);
-    }
+// With |keepRuled|, windows which still have a rule aren't told about the
+// restored size, as the rule is applied again right after.
+void RestoreAllTrackedWindows(bool keepRuled = false) {
+    // A copy, as window events can change the list while restoring.
+    auto windows = std::move(g_trackedWindows);
     g_trackedWindows.clear();
+    bool wasApplying = g_applying;
+    g_applying = true;
+    for (const auto& entry : windows) {
+        std::wstring exe;
+        bool ruled = keepRuled && GetExeNameForWindow(entry.first, exe) &&
+                     FindRule(exe);
+        RestoreWindow(entry.first, entry.second, !ruled);
+    }
+    g_applying = wasApplying;
 }
 
 void UpdateDim();
 
 // Restores everything and applies the current rules again.
 void ReapplyAll() {
-    RestoreAllTrackedWindows();
-    for (const auto& name : GetTargetExeNames()) {
-        if (HWND best = GetBestWindowForExe(name))
-            TrackAndApplyIfNeeded(best);
+    // One start and one end signal around restoring and applying, so an app
+    // sees a single change from its current size to the new one.
+    std::vector<HWND> ruled;
+    for (const auto& entry : g_trackedWindows) {
+        std::wstring exe;
+        if (GetExeNameForWindow(entry.first, exe) && FindRule(exe))
+            ruled.push_back(entry.first);
     }
+    for (HWND hWnd : ruled)
+        NotifySizeMove(hWnd, WM_ENTERSIZEMOVE);
+
+    RestoreAllTrackedWindows(true);
+    for (const auto& name : GetTargetExeNames()) {
+        if (HWND best = GetBestWindowForExe(name)) {
+            bool signalled =
+                std::find(ruled.begin(), ruled.end(), best) != ruled.end();
+            TrackAndApplyIfNeeded(best, !signalled);
+        }
+    }
+
+    for (HWND hWnd : ruled)
+        NotifySizeMove(hWnd, WM_EXITSIZEMOVE);
     UpdateDim();
 }
 
@@ -1075,7 +1186,6 @@ enum class Text {
     kSystem,
     kAddHotkey,
     kOpenHotkey,
-    kApply,
     kAdmin,
     kAppearance,
     kShortcuts,
@@ -1152,8 +1262,6 @@ constexpr PCWSTR kTexts[(int)Text::kCount][5] = {
     {L"Open settings window", L"Konfigurationsfenster öffnen",
      L"Apri finestra di configurazione", L"Abrir ventana de configuración",
      L"Ouvrir la fenêtre de configuration"},
-    {L"Apply shortcuts", L"Kürzel übernehmen", L"Applica scorciatoie",
-     L"Aplicar atajos", L"Appliquer les raccourcis"},
     {L"Runs as administrator, can't be changed",
      L"Läuft als Administrator, kann nicht geändert werden",
      L"Eseguita come amministratore, non modificabile",
@@ -1544,6 +1652,15 @@ void EditDim(int index, int Rule::* member, int value) {
         return;
     g_rules[index].*member = value;
     DimChanged();
+}
+
+// Like EditDim, but for the opacity slider, which reports every step.
+void EditDimOpacity(int index, int value) {
+    if (index >= (int)g_rules.size())
+        return;
+    g_rules[index].dimOpacity = value;
+    SaveRulesDelayed();
+    UpdateDim();
 }
 
 void EditDim(int index, bool Rule::* member, bool value) {
@@ -2192,25 +2309,6 @@ wuxc::Button Dropdown(const std::vector<std::wstring>& labels,
     return button;
 }
 
-// A stroked or filled path, for the icons which Segoe Fluent Icons doesn't
-// have.
-wuxs::Path PathShape(const std::wstring& data, bool fill) {
-    std::wstring xaml =
-        L"<Path "
-        L"xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
-        L"Data='" +
-        data +
-        L"' StrokeThickness='1.3' StrokeStartLineCap='Round' "
-        L"StrokeEndLineCap='Round' StrokeLineJoin='Round'/>";
-    auto path =
-        wux::Markup::XamlReader::Load(winrt::hstring{xaml}).as<wuxs::Path>();
-    wuxm::SolidColorBrush ink = Shade(228);
-    if (fill)
-        path.Fill(ink);
-    path.Stroke(ink);
-    return path;
-}
-
 // Paint Brush and Cursor Click of the Fluent UI System Icons (20 px, regular),
 // Copyright (c) 2020 Microsoft Corporation, MIT License:
 // https://github.com/microsoft/fluentui-system-icons/blob/main/LICENSE
@@ -2263,7 +2361,6 @@ wux::FrameworkElement FluentPath(PCWSTR data, double grid = 20) {
     return box;
 }
 
-// "corner": the outline of a rounded corner.
 constexpr PCWSTR kPositionIcon =
     L"M12 22 7.925 17.925l1.1-1.1 2.225 2.225v-4.725h1.5v4.725l2.225-2.225 "
     L"1.1 1.1L12 22ZM5.95 15.95 2 12l3.975-3.975 1.1 1.1-2.125 "
@@ -2273,13 +2370,6 @@ constexpr PCWSTR kPositionIcon =
     L"1.1-2.1-2.1v4.7h-1.5Z";  // 24 px grid
 
 wux::FrameworkElement MakeIcon(PCWSTR glyph, double size) {
-    if (wcscmp(glyph, L"corner") == 0) {
-        wuxs::Path corner =
-            PathShape(L"M 3,16 L 3,9 A 6,6 0 0 1 9,3 L 16,3", false);
-        corner.Width(18);
-        corner.Height(18);
-        return corner;
-    }
     if (wcscmp(glyph, L"position") == 0)
         return FluentPath(kPositionIcon, 24);
     if (wcscmp(glyph, L"pick") == 0)
@@ -2736,7 +2826,7 @@ wuxc::StackPanel OpacitySlider(int index, int value) {
     slider.ValueChanged([index, label](auto&&, auto const& args) {
         int percent = (int)(args.NewValue() + 0.5);
         label.Text(Percent(percent));
-        EditDim(index, &Rule::dimOpacity, percent);
+        EditDimOpacity(index, percent);
     });
     return Pair(slider, label);
 }
@@ -3030,8 +3120,51 @@ void HideTitleBarIcon(HWND hwnd) {
     set(hwnd, 1 /*WTA_NONCLIENT*/, &options, sizeof(options));
 }
 
-// The mod's icon is drawn at runtime: a window on a blue tile, with a light and
-// a dark half.
+// The mod's icon is drawn at runtime: the four corners of a fullscreen symbol
+// around a borderless window, on a blue tile. All measures are whole pixels, so
+// the edges stay sharp in the small taskbar sizes.
+DWORD AppIconPixel(int px, int py, int size) {
+    auto part = [size](int percent) { return (size * percent + 50) / 100; };
+    int margin = part(17);
+    int stroke = part(10) < 2 ? 2 : part(10);
+    int arm = part(22);
+    int insetX = margin + stroke + (part(7) < 1 ? 1 : part(7));
+    int insetY = insetX + part(3);
+    float radius = size * 0.22f;
+
+    // Mirrored into the top left quarter, as the symbol is symmetric.
+    int qx = px < size - 1 - px ? px : size - 1 - px;
+    int qy = py < size - 1 - py ? py : size - 1 - py;
+    bool corner = qx >= margin && qy >= margin &&
+                  ((qy < margin + stroke && qx < margin + arm) ||
+                   (qx < margin + stroke && qy < margin + arm));
+    bool window = qx >= insetX && qy >= insetY;
+
+    // 4x4 samples per pixel for smooth round corners of the tile.
+    int covered = 0;
+    for (int i = 0; i < 16; i++) {
+        int column = i % 4;
+        int row = i / 4;
+        float x = qx + (column + 0.5f) / 4;
+        float y = qy + (row + 0.5f) / 4;
+        float dx = x < radius ? radius - x : 0;
+        float dy = y < radius ? radius - y : 0;
+        if (dx * dx + dy * dy <= radius * radius)
+            covered++;
+    }
+
+    // Top to bottom from #2B90E0 to #00508F.
+    int t = size > 1 ? py * 255 / (size - 1) : 0;
+    DWORD red = 0x2B - 0x2B * t / 255;
+    DWORD green = 0x90 - (0x90 - 0x50) * t / 255;
+    DWORD blue = 0xE0 - (0xE0 - 0x8F) * t / 255;
+    if (corner || window)
+        red = green = blue = 0xFF;
+
+    DWORD alpha = covered * 255 / 16;
+    return (alpha << 24) | (red << 16) | (green << 8) | blue;
+}
+
 HICON CreateAppIcon(int size) {
     BITMAPINFO info = {};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB};
@@ -3041,28 +3174,9 @@ HICON CreateAppIcon(int size) {
     if (!color)
         return LoadIconW(nullptr, IDI_APPLICATION);
 
-    int radius = size / 5;
     for (int y = 0; y < size; y++) {
-        for (int x = 0; x < size; x++) {
-            // Distance to the nearest corner circle center, for round corners.
-            int dx = x < radius
-                         ? radius - x
-                         : (x >= size - radius ? x - (size - radius - 1) : 0);
-            int dy = y < radius
-                         ? radius - y
-                         : (y >= size - radius ? y - (size - radius - 1) : 0);
-            if (dx * dx + dy * dy > radius * radius)
-                continue;
-            DWORD argb = 0xFF0067C0;
-            if (x >= size / 6 && x < size - size / 6 && y >= size / 5 &&
-                y < size - size / 5) {
-                if (y < size * 2 / 5)
-                    argb = 0xFF9FD0F5;
-                else
-                    argb = x < size / 2 ? 0xFFFFFFFF : 0xFF202020;
-            }
-            pixels[y * size + x] = argb;
-        }
+        for (int x = 0; x < size; x++)
+            pixels[y * size + x] = AppIconPixel(x, y, size);
     }
 
     HBITMAP mask = CreateBitmap(size, size, 1, 1, nullptr);
@@ -3076,7 +3190,7 @@ HICON CreateAppIcon(int size) {
 HICON g_iconBig, g_iconSmall;
 
 // A separate app ID gives the window its own taskbar button instead of being
-// grouped with Windhawk.
+// grouped with File Explorer.
 void SetWindowIdentity(HWND hwnd) {
     constexpr PROPERTYKEY kAppId = {
         {0x9F4C2855,
@@ -3481,7 +3595,7 @@ struct DropState {
 };
 
 HWND g_drop;
-[[clang::no_destroy]] DropState g_dropState;
+DropState g_dropState;
 
 void CloseDropdown() {
     if (!g_drop)
@@ -3603,7 +3717,7 @@ struct PickerState {
 };
 
 HWND g_picker;
-[[clang::no_destroy]] PickerState g_pick;
+PickerState g_pick;
 HFONT g_pickerFont;
 
 COLORREF FromHsv(float hue, float saturation, float value) {
@@ -4114,7 +4228,7 @@ void DragSlider(HWND hWnd, int x) {
     value = value < 1 ? 1 : value > 100 ? 100 : value;
     if (value != g_slider.value) {
         g_slider.value = value;
-        EditDim(g_slider.rule, &Rule::dimOpacity, value);
+        EditDimOpacity(g_slider.rule, value);
         InvalidateRect(hWnd, nullptr, FALSE);
     }
 }
@@ -4227,7 +4341,7 @@ void BuildRulePage(int x, int& y, int width) {
 
     Card dim = BeginCard(x, y, width, GetText(Text::kDimming));
     Toggle(dim, L"\uE706", GetText(Text::kDimAround), r.dim,
-           [index](bool on) { EditDim(index, &Rule::dim, on); });    
+           [index](bool on) { EditDim(index, &Rule::dim, on); });
     if (r.dim) {
         RECT row = Row(dim, L"\uE790", GetText(Text::kColor));
         COLORREF color = (COLORREF)r.dimColor;
@@ -4246,10 +4360,8 @@ void BuildRulePage(int x, int& y, int width) {
                 });
             });
         Slider(dim, L"\uE7B3", GetText(Text::kOpacity), index, r.dimOpacity);
-    if (r.dim) {
         Toggle(dim, L"\uF5EF", GetText(Text::kAcrylicEffect), r.dimAcrylic,
                [index](bool on) { EditDim(index, &Rule::dimAcrylic, on); });
-    }        
     }
     EndCard(dim, y);
 
@@ -4890,8 +5002,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK,
         g_trackedWindows.erase(hWnd);
         UpdateDim();
     } else if (g_trackedWindows.count(hWnd)) {
-        if (IsWindowResponsive(hWnd))
-            TrackAndApplyIfNeeded(hWnd);
+        StartSettleTimer(hWnd);
     } else if (IsEligibleWindow(hWnd)) {
         std::wstring exe;
         if (GetExeNameForWindow(hWnd, exe) && FindRule(exe)) {
@@ -5028,6 +5139,8 @@ DWORD WINAPI EventThreadProc(LPVOID) {
         DispatchMessageW(&msg);
     }
 
+    if (g_saveTimer)
+        SaveRules();  // a change which is still waiting to be saved
     for (const auto& entry : g_settleTimers)
         KillTimer(nullptr, entry.first);
     g_settleTimers.clear();
@@ -5101,7 +5214,7 @@ void WhTool_ModUninit() {
 // processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
-// The mod will load and run in a dedicated windhawk.exe process.
+// The mod will load and run in a dedicated explorer.exe process.
 //
 // Paste the code below as part of the mod code, and use these callbacks:
 // * WhTool_ModInit
