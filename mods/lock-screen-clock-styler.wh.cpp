@@ -28,11 +28,12 @@
 // @description:pl-PL Dostosuj zegar ekranu blokady systemu Windows 11 za pomocą nowoczesnych stylów, wyświetlania daty i kontroli widżetów.
 // @description:ru-RU Настройте часы экрана блокировки Windows 11 с современными стилями, отображением даты и управлением виджетами.
 // @description:uk-UA Налаштуйте годинник екрана блокування Windows 11 за допомогою сучасних стилів, відображення дати та керування віджетами.
-// @version         3.1.0
+// @version         3.2.0
 // @author          ali0zdas
 // @github          https://github.com/ali0zdas
 // @twitter         https://twitter.com/ali0zdas
 // @homepage        https://aliozdas.is-a.dev/windhawk-mod-lock-screen-clock-styler/
+// @donateUrl       https://github.com/sponsors/ali0zdas
 // @license         GPL-3.0-only
 // @include         LockApp.exe
 // @architecture    x86-64
@@ -45,24 +46,28 @@
 
 Customize and enhance the Windows 11 lock screen clock with modern designs, frosted glass panels, dynamic date capsules, and clean layout controls.
 
+🤝 Contributing & Feedback: [GitHub repository](https://github.com/ali0zdas/windhawk-mod-lock-screen-clock-styler)
+
 ## Screenshots:
 | Style | Preview |
 | :---: | :---: |
-| Retro Pixel / LED Matrix | ![Retro Pixel](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/retro%20pixel%20v3.1.png) |
+| Retro Pixel / LED Matrix | ![Retro Pixel](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/retro%20pixel%20v3.2.png) |
 | macOS Liquid Glass Styles (Stencil, Rails, Tall) | ![macOS Liquid Glass Styles](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/macos%20styles.png) |
-| Vertical Stack Styles (Pixel, Modern, Poster) | ![Vertical Stack Styles](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/vertical%20styles%20v3.1.png) |
-| ANSI Shadow (Terminal ASCII) | ![ANSI Shadow](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/ansi%20shadow.png) |
-| Flip Clock Styles (Classic, Modern) | ![Flip Clock Styles](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/flip%20clock%20styles.png) |
-| Minimalist Sonoma | ![Minimalist Sonoma](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/sonoma%20v3.1.png) |
-| Cyberpunk Sci-Fi HUD | ![Cyberpunk Sci-Fi HUD](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/cyberpunk%20hud.png) |
+| Vertical Stack Styles (Pixel, Dual Weight, Heavy Impact) | ![Vertical Stack Styles](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/vertical%20styles%20v3.2.png) |
+| Minimalist Clocks (Sonoma, Outline Split, Dual-Weight) | ![Minimalist Clocks](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/sonoma%20v3.2.png) |
+| Flip Clock Styles (Classic, Modern) | ![Flip Clock Styles](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/flip%20clock%20styles%20v3.2.png) |
+| ANSI Shadow (Terminal ASCII) | ![ANSI Shadow](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/ansi%20shadow%20v3.2.png) |
+| Cyberpunk Sci-Fi HUD | ![Cyberpunk Sci-Fi HUD](https://raw.githubusercontent.com/ali0zdas/windhawk-mod-lock-screen-clock-styler/main/screenshots/cyberpunk%20hud%20v3.2.png) |
 
 ## Features:
-- **Multiple Distinct Clock Styles:** 12 distinct styles including Retro Pixel, 3 Vertical Stack styles (Pixel, Dual Weight, Heavy Impact), ANSI Shadow (Terminal ASCII), Modern & Classic Flip Clocks, Minimalist Sonoma, 3 macOS Liquid Glass styles (Stencil, Rails, Tall / Stretch), and Cyberpunk Sci-Fi HUD.
-- **Adjustable Liquid Glass Engine:** GPU-accelerated Composition backdrop blur, color saturation, and specular rim highlights for Minimalist Sonoma and all 3 macOS Liquid Glass styles, plus adjustable vertical stretch and stroke weight.
+- **Multiple Distinct Clock Styles:** 14 distinct styles including Retro Pixel, 3 macOS Liquid Glass styles (Stencil, Rails, Tall / Stretch), 3 Vertical Stack styles (Pixel, Dual Weight, Heavy Impact), 3 Minimalist Clocks (Sonoma, Outline Split, Dual-Weight Horizontal), Modern & Classic Flip Clocks, ANSI Shadow (Terminal ASCII), and Cyberpunk Sci-Fi HUD.
+- **Adjustable Liquid Glass Engine:** GPU-accelerated Composition backdrop blur, color saturation, luminance lift, inner caustic bevel, cutout drop shadows, and specular rim highlights for Minimalist Clocks, all 3 macOS Liquid Glass styles, and Vertical Stack Clocks — plus adjustable vertical stretch and stroke weight.
 - **Per-Theme Customizations:** Dedicated settings groups for each theme family — curated color palettes (plus custom `#RGB` / `#RRGGBB` / `#AARRGGBB` hex values via Windhawk's Advanced raw settings), built-in Windows fonts, font weight, drop-shadow toggles, LED dot shapes, backplate/card opacity, and HUD/terminal header bars.
 - **Lightweight & Thread-Safe:** Native XAML injection without XAML Diagnostics TAP, ensuring minimal CPU overhead.
 - **Show Seconds Toggle:** Theme-aware live seconds display (`Automatic`, `Always Show`, or `Always Hide` — now also supported on Modern & Classic Flip Clocks and macOS Liquid Glass styles).
-- **Extensive Customization:** Font size, vertical offsets, screen alignments, date capsule, battery status, and default widget visibility are fully customizable via settings.
+- **Flexible Date Formatting:** Choose from Western (`Saturday, Dec 12` / `Saturday, December 12`), European (`Saturday, 12 Dec` / `Saturday, 12 December`), Compact, or Windows system date formats — or enter any custom `GetDateFormatW` pattern in Windhawk's Advanced raw settings.
+- **Default Windows 11 Clock Resize & Reposition:** In `Default Windows 11 Clock` mode, use `Clock Size`, `Clock Position & Alignment`, and `Vertical` / `Horizontal Offset` to freely scale and move the native lock screen clock without replacing its look.
+- **Extensive Customization:** Font size, vertical & horizontal offsets, screen alignments, date capsule, battery status, and default widget visibility are fully customizable via settings.
 
 ## Security Note:
 This mod exclusively targets `LockApp.exe`. It does not inject into or interfere with `LogonUI.exe` or `winlogon.exe` in the Secure Desktop, preventing any system lockup or logon security risks.
@@ -108,169 +113,169 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Default Clock Only (No Custom Clock)"
+    - defaultOnly: "Default Windows 11 Clock (Resize & Reposition)"
   $options:tr-TR:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Yalnızca Varsayılan Saat (Özel Saat Yok)"
+    - defaultOnly: "Varsayılan Windows 11 Saati (Boyut & Konum)"
   $options:zh-CN:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "仅默认时钟（无自定义时钟）"
+    - defaultOnly: "默认 Windows 11 时钟（可调大小与位置）"
   $options:zh-TW:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "僅預設時鐘（無自訂時鐘）"
+    - defaultOnly: "預設 Windows 11 時鐘（可調大小與位置）"
   $options:ru-RU:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Только стандартные часы (без кастомных)"
+    - defaultOnly: "Стандартные часы Windows 11 (размер и позиция)"
   $options:de-DE:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Nur Standard-Uhr (keine benutzerdefinierte Uhr)"
+    - defaultOnly: "Standard-Windows-11-Uhr (Größe & Position)"
   $options:es-ES:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Solo reloj predeterminado (sin reloj personalizado)"
+    - defaultOnly: "Reloj predeterminado de Windows 11 (tamaño y posición)"
   $options:pt-BR:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Apenas relógio padrão (sem relógio personalizado)"
+    - defaultOnly: "Relógio padrão do Windows 11 (tamanho e posição)"
   $options:fr-FR:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Horloge par défaut uniquement (aucune personnalisation)"
+    - defaultOnly: "Horloge Windows 11 par défaut (taille et position)"
   $options:it-IT:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Solo orologio predefinito (nessun orologio personalizzato)"
+    - defaultOnly: "Orologio predefinito di Windows 11 (dimensione e posizione)"
   $options:pl-PL:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Tylko domyślny zegar (brak własnego zegara)"
+    - defaultOnly: "Domyślny zegar Windows 11 (rozmiar i pozycja)"
   $options:ja-JP:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "デフォルトの時計のみ（カスタム時計なし）"
+    - defaultOnly: "Windows 11 標準の時計（サイズ・位置調整）"
   $options:ko-KR:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "기본 시계만 사용 (사용자 지정 시계 없음)"
+    - defaultOnly: "기본 Windows 11 시계 (크기 및 위치 조정)"
   $options:uk-UA:
     - pixel: "Retro Pixel / LED Dot Matrix"
     - macosStencil: "macOS Stencil (Liquid Glass)"
     - macosRails: "macOS Rails (Liquid Glass)"
     - macosTall: "macOS Tall / Stretch (Liquid Glass)"
+    - macos: "Minimalist Clocks"
     - vertical: "Vertical Clocks"
-    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - flip: "Modern Flip Clock"
     - vintage: "Classic Flip Clock"
-    - macos: "Minimalist Sonoma (Clean Typography)"
+    - ansiShadow: "ANSI Shadow (Terminal ASCII)"
     - cyberpunk: "Cyberpunk Sci-Fi HUD Terminal"
-    - defaultOnly: "Лише стандартний годинник (без власного)"
+    - defaultOnly: "Стандартний годинник Windows 11 (розмір і позиція)"
 - timeFormat: auto
   $name: "🕒 Time Format"
   $name:tr-TR: "🕒 Saat Formatı"
@@ -456,20 +461,20 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $name:ja-JP: "📏 時計のサイズ"
   $name:ko-KR: "📏 시계 크기"
   $name:uk-UA: "📏 Розмір годинника"
-  $description: "Base size of the clock (0 uses the theme default; 20 to 300 sets a custom size). Each style scales this value for its own layout."
-  $description:tr-TR: "Saatin temel boyutu (0 tema varsayılanını kullanır; 20 ile 300 arası özel boyut belirler). Her stil bu değeri kendi yerleşimine göre ölçekler."
-  $description:zh-CN: "时钟的基本大小（0 使用主题默认值；20 到 300 可自定义大小）。每个样式会根据自身布局缩放此值。"
-  $description:zh-TW: "時鐘的基本大小（0 使用佈景主題預設值；20 到 300 可自訂大小）。每個樣式會根據自身版面配置縮放此值。"
-  $description:ru-RU: "Базовый размер часов (0 — по умолчанию темы; от 20 до 300 — пользовательский размер). Каждый стиль масштабирует это значение под свой макет."
-  $description:de-DE: "Basisgröße der Uhr (0 nutzt den Design-Standard; 20 bis 300 legt eine eigene Größe fest). Jeder Stil skaliert diesen Wert für sein Layout."
-  $description:es-ES: "Tamaño base del reloj (0 usa el valor predeterminado del tema; 20 a 300 define un tamaño personalizado). Cada estilo escala este valor a su diseño."
-  $description:pt-BR: "Tamanho base do relógio (0 usa o padrão do tema; 20 a 300 define um tamanho personalizado). Cada estilo ajusta esse valor ao seu layout."
-  $description:fr-FR: "Taille de base de l'horloge (0 utilise la valeur par défaut du thème ; 20 à 300 définit une taille personnalisée). Chaque style ajuste cette valeur."
-  $description:it-IT: "Dimensione di base dell'orologio (0 usa il valore predefinito del tema; da 20 a 300 imposta una dimensione personalizzata). Ogni stile la adatta al proprio layout."
-  $description:pl-PL: "Podstawowy rozmiar zegara (0 używa domyślnej wartości motywu; od 20 do 300 ustawia własny rozmiar). Każdy styl skaluje tę wartość do swojego układu."
-  $description:ja-JP: "時計の基本サイズ（0 はテーマの既定値、20〜300 でカスタムサイズを設定）。各スタイルは独自のレイアウトに合わせてこの値を調整します。"
-  $description:ko-KR: "시계의 기본 크기입니다 (0은 테마 기본값 사용, 20~300으로 사용자 지정 크기 설정). 각 스타일은 고유한 레이아웃에 맞춰 이 값을 조정합니다."
-  $description:uk-UA: "Базовий розмір годинника (0 — за замовчуванням теми; від 20 до 300 — власний розмір). Кожен стиль масштабує це значення під свій макет."
+  $description: "Base size of the clock (0 uses the theme default; 20 to 300 sets a custom size). In Default Windows 11 Clock mode, this scales the native clock percentage (100 = original size)."
+  $description:tr-TR: "Saatin temel boyutu (0 tema varsayılanını kullanır; 20 ile 300 arası özel boyut belirler). Varsayılan Windows 11 Saati modunda saati yüzde olarak ölçekler (100 = orijinal boyut)."
+  $description:zh-CN: "时钟的基本大小（0 使用主题默认值；20 到 300 可自定义大小）。在默认 Windows 11 时钟模式下按百分比缩放（100 = 原始大小）。"
+  $description:zh-TW: "時鐘的基本大小（0 使用佈景主題預設值；20 到 300 可自訂大小）。在預設 Windows 11 時鐘模式下按百分比縮放（100 = 原始大小）。"
+  $description:ru-RU: "Базовый размер часов (0 — по умолчанию темы; от 20 до 300 — пользовательский размер). В режиме стандартных часов Windows 11 задаёт масштаб в процентах (100 = исходный размер)."
+  $description:de-DE: "Basisgröße der Uhr (0 nutzt den Design-Standard; 20 bis 300 legt eine eigene Größe fest). Im Modus „Standard-Windows-11-Uhr“ skaliert dies prozentual (100 = Originalgröße)."
+  $description:es-ES: "Tamaño base del reloj (0 usa el valor predeterminado del tema; 20 a 300 define un tamaño personalizado). En el modo de reloj predeterminado de Windows 11, escala el tamaño en porcentaje (100 = original)."
+  $description:pt-BR: "Tamanho base do relógio (0 usa o padrão do tema; 20 a 300 define um tamanho personalizado). No modo relógio padrão do Windows 11, escala em porcentagem (100 = tamanho original)."
+  $description:fr-FR: "Taille de base de l'horloge (0 utilise la valeur par défaut du thème ; 20 à 300 définit une taille personnalisée). En mode Horloge Windows 11 par défaut, définit l'échelle en pourcentage (100 = taille d'origine)."
+  $description:it-IT: "Dimensione di base dell'orologio (0 usa il valore predefinito del tema; da 20 a 300 imposta una dimensione personalizzata). In modalità Orologio predefinito Windows 11 scala in percentuale (100 = dimensione originale)."
+  $description:pl-PL: "Podstawowy rozmiar zegara (0 używa domyślnej wartości motywu; od 20 do 300 ustawia własny rozmiar). W trybie domyślnego zegara Windows 11 skaluje procentowo (100 = oryginalny rozmiar)."
+  $description:ja-JP: "時計の基本サイズ（0 はテーマの既定値、20〜300 でカスタムサイズを設定）。Windows 11 標準の時計モードでは倍率（100 = 元のサイズ）として適用されます。"
+  $description:ko-KR: "시계의 기본 크기입니다 (0은 테마 기본값 사용, 20~300으로 사용자 지정 크기 설정). 기본 Windows 11 시계 모드에서는 비율(%)로 크기를 조절합니다 (100 = 원래 크기)."
+  $description:uk-UA: "Базовий розмір годинника (0 — за замовчуванням теми; від 20 до 300 — власний розмір). У режимі стандартного годинника Windows 11 масштабує у відсотках (100 = початковий розмір)."
 - clockAlignment: auto
   $name: "📍 Clock Position & Alignment"
   $name:tr-TR: "📍 Saat Konumu ve Hizalaması"
@@ -485,118 +490,174 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $name:ja-JP: "📍 時計の位置と配置"
   $name:ko-KR: "📍 시계 위치 및 정렬"
   $name:uk-UA: "📍 Розташування та вирівнювання годинника"
-  $description: "Alignment and layout of the clock on screen. Automatic uses the theme default (bottom-left for Minimalist Sonoma, top-center for macOS Liquid Glass styles, center for other styles)."
-  $description:tr-TR: "Saatin ekrandaki yerleşim ve hizalaması. Otomatik seçeneği tema varsayılanını kullanır (Minimalist Sonoma için sol alt, macOS Liquid Glass stilleri için üst orta, diğer stiller için merkez)."
-  $description:zh-CN: "时钟在屏幕上的对齐与布局。“自动”将使用主题默认值（Minimalist Sonoma 为左下角，macOS Liquid Glass 样式为顶部居中，其他样式为居中）。"
-  $description:zh-TW: "時鐘在螢幕上的對齊與版面配置。「自動」將使用佈景主題預設值（Minimalist Sonoma 為左下角，macOS Liquid Glass 樣式為頂部置中，其他樣式為置中）。"
-  $description:ru-RU: "Выравнивание и расположение часов на экране. «Автоматически» использует настройки темы (слева внизу для Minimalist Sonoma, сверху по центру для стилей macOS Liquid Glass, по центру для остальных)."
-  $description:de-DE: "Ausrichtung und Anordnung der Uhr auf dem Bildschirm. „Automatisch“ nutzt den Design-Standard (unten links für Minimalist Sonoma, oben mittig für macOS Liquid Glass-Stile, mittig für andere)."
-  $description:es-ES: "Alineación y diseño del reloj en pantalla. Automático usa el predeterminado del tema (abajo a la izquierda para Minimalist Sonoma, arriba al centro para estilos macOS Liquid Glass, centro para otros)."
-  $description:pt-BR: "Alinhamento e layout do relógio na tela. Automático usa o padrão do tema (canto inferior esquerdo para Minimalist Sonoma, topo centralizado para estilos macOS Liquid Glass, centro para outros)."
-  $description:fr-FR: "Alignement et disposition de l'horloge à l'écran. Automatique utilise le style par défaut (en bas à gauche pour Minimalist Sonoma, en haut au centre pour macOS Liquid Glass, centré pour les autres)."
-  $description:it-IT: "Allineamento e layout dell'orologio sullo schermo. Automatico usa il predefinito del tema (in basso a sinistra per Minimalist Sonoma, in alto al centro per gli stili macOS Liquid Glass, centrato per gli altri)."
-  $description:pl-PL: "Wyrównanie i układ zegara na ekranie. „Automatycznie” używa domyślnego motywu (lewy dolny róg dla Minimalist Sonoma, góra środek dla stylów macOS Liquid Glass, środek dla pozostałych)."
-  $description:ja-JP: "画面上の時計の配置とレイアウト。「自動」はテーマの既定値を使用します（Minimalist Sonoma は左下、macOS Liquid Glass スタイルは上部中央、その他のスタイルは中央）。"
-  $description:ko-KR: "화면에서 시계의 정렬 및 레이아웃입니다. '자동'은 테마 기본값을 사용합니다(Minimalist Sonoma는 왼쪽 하단, macOS Liquid Glass 스타일은 상단 중앙, 기타 스타일은 중앙)."
-  $description:uk-UA: "Вирівнювання та розташування годинника на екрані. «Автоматично» використовує налаштування теми (внизу ліворуч для Minimalist Sonoma, зверху по центру для стилів macOS Liquid Glass, по центру для інших)."
+  $description: "Alignment and layout of the clock on screen. Automatic uses the theme default (bottom-left for Minimalist Sonoma, middle-left for Dual-Weight Horizontal, top-center for Outline Split and macOS Liquid Glass styles, center for other styles)."
+  $description:tr-TR: "Saatin ekrandaki yerleşim ve hizalaması. Otomatik seçeneği tema varsayılanını kullanır (Minimalist Sonoma için sol alt, Dual-Weight Horizontal için orta sol, Outline Split ve macOS Liquid Glass stilleri için üst orta, diğer stiller için merkez)."
+  $description:zh-CN: "时钟在屏幕上的对齐与布局。“自动”将使用主题默认值（Minimalist Sonoma 为左下角，Dual-Weight Horizontal 为左中，Outline Split 与 macOS Liquid Glass 样式为顶部居中，其他样式为居中）。"
+  $description:zh-TW: "時鐘在螢幕上的對齊與版面配置。「自動」將使用佈景主題預設值（Minimalist Sonoma 為左下角，Dual-Weight Horizontal 為左中，Outline Split 與 macOS Liquid Glass 樣式為頂部置中，其他樣式為置中）。"
+  $description:ru-RU: "Выравнивание и расположение часов на экране. «Автоматически» использует настройки темы (слева внизу для Minimalist Sonoma, слева по центру для Dual-Weight Horizontal, сверху по центру для Outline Split и стилей macOS Liquid Glass, по центру для остальных)."
+  $description:de-DE: "Ausrichtung und Anordnung der Uhr auf dem Bildschirm. „Automatisch“ nutzt den Design-Standard (unten links für Minimalist Sonoma, mittig links für Dual-Weight Horizontal, oben mittig für Outline Split und macOS Liquid Glass-Stile, mittig für andere)."
+  $description:es-ES: "Alineación y diseño del reloj en pantalla. Automático usa el predeterminado del tema (abajo a la izquierda para Minimalist Sonoma, centro izquierda para Dual-Weight Horizontal, arriba al centro para Outline Split y estilos macOS Liquid Glass, centro para otros)."
+  $description:pt-BR: "Alinhamento e layout do relógio na tela. Automático usa o padrão do tema (canto inferior esquerdo para Minimalist Sonoma, meio à esquerda para Dual-Weight Horizontal, topo centralizado para Outline Split e estilos macOS Liquid Glass, centro para outros)."
+  $description:fr-FR: "Alignement et disposition de l'horloge à l'écran. Automatique utilise le style par défaut (en bas à gauche pour Minimalist Sonoma, au milieu à gauche pour Dual-Weight Horizontal, en haut au centre pour Outline Split et macOS Liquid Glass, centré pour les autres)."
+  $description:it-IT: "Allineamento e layout dell'orologio sullo schermo. Automatico usa il predefinito del tema (in basso a sinistra per Minimalist Sonoma, al centro a sinistra per Dual-Weight Horizontal, in alto al centro per Outline Split e gli stili macOS Liquid Glass, centrato per gli altri)."
+  $description:pl-PL: "Wyrównanie i układ zegara na ekranie. „Automatycznie” używa domyślnego motywu (lewy dolny róg dla Minimalist Sonoma, środek lewej krawędzi dla Dual-Weight Horizontal, góra środek dla Outline Split i stylów macOS Liquid Glass, środek dla pozostałych)."
+  $description:ja-JP: "画面上の時計の配置とレイアウト。「自動」はテーマの既定値を使用します（Minimalist Sonoma は左下、Dual-Weight Horizontal は左中央、Outline Split と macOS Liquid Glass スタイルは上部中央、その他のスタイルは中央）。"
+  $description:ko-KR: "화면에서 시계의 정렬 및 레이아웃입니다. '자동'은 테마 기본값을 사용합니다(Minimalist Sonoma는 왼쪽 하단, Dual-Weight Horizontal은 왼쪽 중앙, Outline Split 및 macOS Liquid Glass 스타일은 상단 중앙, 기타 스타일은 중앙)."
+  $description:uk-UA: "Вирівнювання та розташування годинника на екрані. «Автоматично» використовує налаштування теми (внизу ліворуч для Minimalist Sonoma, ліворуч по центру для Dual-Weight Horizontal, зверху по центру для Outline Split і стилів macOS Liquid Glass, по центру для інших)."
   $options:
     - auto: "Automatic (Theme Default)"
-    - topCenter: "Top Center (macOS Style)"
-    - center: "Center of Screen"
+    - topLeft: "Top-Left"
+    - topCenter: "Top-Center (macOS Style)"
+    - topRight: "Top-Right"
+    - left: "Middle-Left"
+    - center: "Center"
+    - right: "Middle-Right"
     - bottomLeft: "Bottom-Left (Sonoma Style)"
-    - left: "Left Side"
-    - right: "Right Side"
+    - bottomCenter: "Bottom-Center"
+    - bottomRight: "Bottom-Right"
   $options:tr-TR:
     - auto: "Otomatik (Tema Varsayılanı)"
+    - topLeft: "Sol Üst"
     - topCenter: "Üst Orta (macOS Stili)"
-    - center: "Ekranın Ortası"
+    - topRight: "Sağ Üst"
+    - left: "Orta Sol"
+    - center: "Merkez"
+    - right: "Orta Sağ"
     - bottomLeft: "Sol Alt (Sonoma Stili)"
-    - left: "Sol Taraf"
-    - right: "Sağ Taraf"
+    - bottomCenter: "Alt Orta"
+    - bottomRight: "Sağ Alt"
   $options:zh-CN:
     - auto: "自动（主题默认）"
+    - topLeft: "左上角"
     - topCenter: "顶部居中（macOS 样式）"
+    - topRight: "右上角"
+    - left: "左侧居中"
     - center: "屏幕居中"
+    - right: "右侧居中"
     - bottomLeft: "左下角（Sonoma 样式）"
-    - left: "靠左"
-    - right: "靠右"
+    - bottomCenter: "底部居中"
+    - bottomRight: "右下角"
   $options:zh-TW:
     - auto: "自動（佈景主題預設）"
+    - topLeft: "左上角"
     - topCenter: "頂部置中（macOS 樣式）"
+    - topRight: "右上角"
+    - left: "左側置中"
     - center: "螢幕置中"
+    - right: "右側置中"
     - bottomLeft: "左下角（Sonoma 樣式）"
-    - left: "靠左"
-    - right: "靠右"
+    - bottomCenter: "底部置中"
+    - bottomRight: "右下角"
   $options:ru-RU:
     - auto: "Автоматически (по умолчанию темы)"
+    - topLeft: "Сверху слева"
     - topCenter: "Сверху по центру (стиль macOS)"
+    - topRight: "Сверху справа"
+    - left: "По центру слева"
     - center: "По центру экрана"
-    - bottomLeft: "Слева внизу (стиль Sonoma)"
-    - left: "Слева"
-    - right: "Справа"
+    - right: "По центру справа"
+    - bottomLeft: "Снизу слева (стиль Sonoma)"
+    - bottomCenter: "Снизу по центру"
+    - bottomRight: "Снизу справа"
   $options:de-DE:
     - auto: "Automatisch (Design-Standard)"
+    - topLeft: "Oben links"
     - topCenter: "Oben mittig (macOS-Stil)"
+    - topRight: "Oben rechts"
+    - left: "Mitte links"
     - center: "Bildschirmmitte"
+    - right: "Mitte rechts"
     - bottomLeft: "Unten links (Sonoma-Stil)"
-    - left: "Links"
-    - right: "Rechts"
+    - bottomCenter: "Unten mittig"
+    - bottomRight: "Unten rechts"
   $options:es-ES:
     - auto: "Automático (predeterminado del tema)"
+    - topLeft: "Arriba a la izquierda"
     - topCenter: "Arriba al centro (estilo macOS)"
+    - topRight: "Arriba a la derecha"
+    - left: "Centro izquierda"
     - center: "Centro de la pantalla"
+    - right: "Centro derecha"
     - bottomLeft: "Abajo a la izquierda (estilo Sonoma)"
-    - left: "Lado izquierdo"
-    - right: "Lado derecho"
+    - bottomCenter: "Abajo al centro"
+    - bottomRight: "Abajo a la derecha"
   $options:pt-BR:
     - auto: "Automático (padrão do tema)"
+    - topLeft: "Canto superior esquerdo"
     - topCenter: "Topo centralizado (estilo macOS)"
+    - topRight: "Canto superior direito"
+    - left: "Centro à esquerda"
     - center: "Centro da tela"
+    - right: "Centro à direita"
     - bottomLeft: "Canto inferior esquerdo (estilo Sonoma)"
-    - left: "Lado esquerdo"
-    - right: "Lado direito"
+    - bottomCenter: "Base centralizada"
+    - bottomRight: "Canto inferior direito"
   $options:fr-FR:
     - auto: "Automatique (par défaut)"
+    - topLeft: "En haut à gauche"
     - topCenter: "En haut au centre (style macOS)"
+    - topRight: "En haut à droite"
+    - left: "Milieu gauche"
     - center: "Centre de l'écran"
+    - right: "Milieu droit"
     - bottomLeft: "En bas à gauche (style Sonoma)"
-    - left: "Côté gauche"
-    - right: "Côté droit"
+    - bottomCenter: "En bas au centre"
+    - bottomRight: "En bas à droite"
   $options:it-IT:
     - auto: "Automatico (predefinito del tema)"
+    - topLeft: "In alto a sinistra"
     - topCenter: "In alto al centro (stile macOS)"
+    - topRight: "In alto a destra"
+    - left: "Centro sinistra"
     - center: "Centro dello schermo"
+    - right: "Centro destra"
     - bottomLeft: "In basso a sinistra (stile Sonoma)"
-    - left: "Lato sinistro"
-    - right: "Lato destro"
+    - bottomCenter: "In basso al centro"
+    - bottomRight: "In basso a destra"
   $options:pl-PL:
     - auto: "Automatycznie (domyślne motywu)"
+    - topLeft: "Lewy górny róg"
     - topCenter: "Góra środek (styl macOS)"
+    - topRight: "Prawy górny róg"
+    - left: "Środek po lewej"
     - center: "Środek ekranu"
+    - right: "Środek po prawej"
     - bottomLeft: "Lewy dolny róg (styl Sonoma)"
-    - left: "Po lewej stronie"
-    - right: "Po prawej stronie"
+    - bottomCenter: "Dół środek"
+    - bottomRight: "Prawy dolny róg"
   $options:ja-JP:
     - auto: "自動（テーマの既定値）"
+    - topLeft: "左上"
     - topCenter: "上部中央（macOS スタイル）"
+    - topRight: "右上"
+    - left: "左中央"
     - center: "画面中央"
+    - right: "右中央"
     - bottomLeft: "左下（Sonoma スタイル）"
-    - left: "左寄せ"
-    - right: "右寄せ"
+    - bottomCenter: "下部中央"
+    - bottomRight: "右下"
   $options:ko-KR:
     - auto: "자동 (테마 기본값)"
+    - topLeft: "왼쪽 상단"
     - topCenter: "상단 중앙 (macOS 스타일)"
+    - topRight: "오른쪽 상단"
+    - left: "왼쪽 중앙"
     - center: "화면 중앙"
+    - right: "오른쪽 중앙"
     - bottomLeft: "왼쪽 하단 (Sonoma 스타일)"
-    - left: "왼쪽"
-    - right: "오른쪽"
+    - bottomCenter: "하단 중앙"
+    - bottomRight: "오른쪽 하단"
   $options:uk-UA:
     - auto: "Автоматично (за замовчуванням теми)"
+    - topLeft: "Зверху ліворуч"
     - topCenter: "Зверху по центру (стиль macOS)"
+    - topRight: "Зверху праворуч"
+    - left: "По центру ліворуч"
     - center: "По центру екрана"
+    - right: "По центру праворуч"
     - bottomLeft: "Внизу ліворуч (стиль Sonoma)"
-    - left: "Ліворуч"
-    - right: "Праворуч"
+    - bottomCenter: "Внизу по центру"
+    - bottomRight: "Внизу праворуч"
 - verticalOffset: 0
   $name: "↕️ Vertical Offset (px)"
   $name:tr-TR: "↕️ Dikey Konum Ofseti (px)"
@@ -612,20 +673,49 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $name:ja-JP: "↕️ 垂直オフセット (px)"
   $name:ko-KR: "↕️ 세로 오프셋 (px)"
   $name:uk-UA: "↕️ Вертикальний зсув (пікс.)"
-  $description: "Shifts the clock vertically (-200 to +400). Out-of-range values are clamped."
-  $description:tr-TR: "Saati dikey olarak kaydırır (-200 ile +400 arası). Aralık dışı değerler sınırlandırılır."
-  $description:zh-CN: "在垂直方向上移动时钟（-200 到 +400）。超出范围的值将被限制。"
-  $description:zh-TW: "在垂直方向上位移時鐘（-200 到 +400）。超出範圍的數值將被限制。"
-  $description:ru-RU: "Смещает часы по вертикали (от -200 до +400). Значения вне диапазона ограничиваются."
-  $description:de-DE: "Verschiebt die Uhr vertikal (-200 bis +400). Werte außerhalb des Bereichs werden begrenzt."
-  $description:es-ES: "Desplaza el reloj verticalmente (-200 a +400). Los valores fuera de rango se limitan."
-  $description:pt-BR: "Desloca o relógio verticalmente (-200 a +400). Valores fora do intervalo são ajustados."
-  $description:fr-FR: "Décale l'horloge verticalement (-200 à +400). Les valeurs hors limites sont ajustées."
-  $description:it-IT: "Sposta l'orologio verticalmente (da -200 a +400). I valori fuori intervallo vengono limitati."
-  $description:pl-PL: "Przesuwa zegar w pionie (od -200 do +400). Wartości spoza zakresu są ograniczane."
-  $description:ja-JP: "時計を垂直方向に移動します（-200〜+400）。範囲外の値は制限されます。"
-  $description:ko-KR: "시계를 세로 방향으로 이동합니다(-200~+400). 범위를 벗어난 값은 제한됩니다."
-  $description:uk-UA: "Зсуває годинник по вертикалі (від -200 до +400). Значення за межами діапазону обмежуються."
+  $description: "Shifts the clock vertically (-400 to +600). Out-of-range values are clamped."
+  $description:tr-TR: "Saati dikey olarak kaydırır (-400 ile +600 arası). Aralık dışı değerler sınırlandırılır."
+  $description:zh-CN: "在垂直方向上移动时钟（-400 到 +600）。超出范围的值将被限制。"
+  $description:zh-TW: "在垂直方向上位移時鐘（-400 到 +600）。超出範圍的數值將被限制。"
+  $description:ru-RU: "Смещает часы по вертикали (от -400 до +600). Значения вне диапазона ограничиваются."
+  $description:de-DE: "Verschiebt die Uhr vertikal (-400 bis +600). Werte außerhalb des Bereichs werden begrenzt."
+  $description:es-ES: "Desplaza el reloj verticalmente (-400 a +600). Los valores fuera de rango se limitan."
+  $description:pt-BR: "Desloca o relógio verticalmente (-400 a +600). Valores fora do intervalo são ajustados."
+  $description:fr-FR: "Décale l'horloge verticalement (-400 à +600). Les valeurs hors limites sont ajustées."
+  $description:it-IT: "Sposta l'orologio verticalmente (da -400 a +600). I valori fuori intervallo vengono limitati."
+  $description:pl-PL: "Przesuwa zegar w pionie (od -400 do +600). Wartości spoza zakresu są ograniczane."
+  $description:ja-JP: "時計を垂直方向に移動します（-400〜+600）。範囲外の値は制限されます。"
+  $description:ko-KR: "시계를 세로 방향으로 이동합니다(-400~+600). 범위를 벗어난 값은 제한됩니다."
+  $description:uk-UA: "Зсуває годинник по вертикалі (від -400 до +600). Значення за межами діапазону обмежуються."
+- horizontalOffset: 0
+  $name: "↔️ Horizontal Offset (px)"
+  $name:tr-TR: "↔️ Yatay Konum Ofseti (px)"
+  $name:zh-CN: "↔️ 水平偏移 (px)"
+  $name:zh-TW: "↔️ 水平位移 (px)"
+  $name:ru-RU: "↔️ Горизонтальное смещение (пикс.)"
+  $name:de-DE: "↔️ Horizontaler Versatz (px)"
+  $name:es-ES: "↔️ Desplazamiento horizontal (px)"
+  $name:pt-BR: "↔️ Deslocamento horizontal (px)"
+  $name:fr-FR: "↔️ Décalage horizontal (px)"
+  $name:it-IT: "↔️ Offset orizzontale (px)"
+  $name:pl-PL: "↔️ Przesunięcie poziome (px)"
+  $name:ja-JP: "↔️ 水平オフセット (px)"
+  $name:ko-KR: "↔️ 가로 오프셋 (px)"
+  $name:uk-UA: "↔️ Горизонтальний зсув (пікс.)"
+  $description: "Shifts the clock horizontally (-600 to +600). Out-of-range values are clamped."
+  $description:tr-TR: "Saati yatay olarak kaydırır (-600 ile +600 arası). Aralık dışı değerler sınırlandırılır."
+  $description:zh-CN: "在水平方向上移动时钟（-600 到 +600）。超出范围的值将被限制。"
+  $description:zh-TW: "在水平方向上位移時鐘（-600 到 +600）。超出範圍的數值將被限制。"
+  $description:ru-RU: "Смещает часы по горизонтали (от -600 до +600). Значения вне диапазона ограничиваются."
+  $description:de-DE: "Verschiebt die Uhr horizontal (-600 bis +600). Werte außerhalb des Bereichs werden begrenzt."
+  $description:es-ES: "Desplaza el reloj horizontalmente (-600 a +600). Los valores fuera de rango se limitan."
+  $description:pt-BR: "Desloca o relógio horizontalmente (-600 a +600). Valores fora do intervalo são ajustados."
+  $description:fr-FR: "Décale l'horloge horizontalement (-600 à +600). Les valeurs hors limites sont ajustées."
+  $description:it-IT: "Sposta l'orologio orizzontalmente (da -600 a +600). I valori fuori intervallo vengono limitati."
+  $description:pl-PL: "Przesuwa zegar w poziomie (od -600 do +600). Wartości spoza zakresu są ograniczane."
+  $description:ja-JP: "時計を水平方向に移動します（-600〜+600）。範囲外の値は制限されます。"
+  $description:ko-KR: "시계를 가로 방향으로 이동합니다(-600~+600). 범위를 벗어난 값은 제한됩니다."
+  $description:uk-UA: "Зсуває годинник по горизонталі (від -600 до +600). Значення за межами діапазону обмежуються."
 - showDateCapsule: true
   $name: "📅 Show Date Display"
   $name:tr-TR: "📅 Tarih Göstergesini Göster"
@@ -655,6 +745,175 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $description:ja-JP: "日付と曜日を表示します（時計の上または下）。"
   $description:ko-KR: "날짜와 요일을 표시합니다(시계 위 또는 아래)."
   $description:uk-UA: "Відображає дату та день тижня (над або під годинником)."
+- dateFormat: auto
+  $name: "🗓️ Date Format"
+  $name:tr-TR: "🗓️ Tarih Formatı"
+  $name:zh-CN: "🗓️ 日期格式"
+  $name:zh-TW: "🗓️ 日期格式"
+  $name:ru-RU: "🗓️ Формат даты"
+  $name:de-DE: "🗓️ Datumsformat"
+  $name:es-ES: "🗓️ Formato de fecha"
+  $name:pt-BR: "🗓️ Formato de data"
+  $name:fr-FR: "🗓️ Format de date"
+  $name:it-IT: "🗓️ Formato data"
+  $name:pl-PL: "🗓️ Format daty"
+  $name:ja-JP: "🗓️ 日付形式"
+  $name:ko-KR: "🗓️ 날짜 형식"
+  $name:uk-UA: "🗓️ Формат дати"
+  $description: "Controls how the date is formatted on custom clock styles. Advanced users can also enter any custom Windows date pattern (e.g. 'dddd, MMM d') in Advanced raw settings."
+  $description:tr-TR: "Özel saat stillerinde tarihin nasıl biçimlendirileceğini belirler. İleri düzey kullanıcılar Gelişmiş ham ayarlarda özel bir Windows tarih deseni (ör. 'dddd, MMM d') girebilir."
+  $description:zh-CN: "控制自定义时钟样式上的日期格式。高级用户也可在高级原始设置中输入自定义 Windows 日期模式（如 'dddd, MMM d'）。"
+  $description:zh-TW: "控制自訂時鐘樣式上的日期格式。進階使用者也可在進階原始設定中輸入自訂 Windows 日期模式（例如 'dddd, MMM d'）。"
+  $description:ru-RU: "Определяет формат даты для пользовательских стилей часов. В расширенных настройках можно указать свой шаблон Windows (напр., 'dddd, MMM d')."
+  $description:de-DE: "Legt das Datumsformat für benutzerdefinierte Uhrstile fest. Fortgeschrittene können in den erweiterten Roh-Einstellungen auch ein eigenes Windows-Muster (z. B. 'dddd, MMM d') eingeben."
+  $description:es-ES: "Controla el formato de fecha en los estilos de reloj personalizados. También puedes escribir un patrón personalizado de Windows (p. ej. 'dddd, MMM d') en la configuración avanzada."
+  $description:pt-BR: "Controla o formato da data nos estilos de relógio personalizados. Usuários avançados também podem inserir um padrão personalizado do Windows (ex.: 'dddd, MMM d') nas configurações avançadas."
+  $description:fr-FR: "Définit le format de la date sur les styles personnalisés. Les utilisateurs avancés peuvent saisir un motif Windows personnalisé (ex. 'dddd, MMM d') dans les paramètres avancés."
+  $description:it-IT: "Controlla il formato della data sugli stili personalizzati. Gli utenti avanzati possono anche inserire un pattern Windows personalizzato (es. 'dddd, MMM d') nelle impostazioni avanzate."
+  $description:pl-PL: "Określa format daty w niestandardowych stylach zegara. W zaawansowanych ustawieniach można także wpisać własny wzorzec Windows (np. 'dddd, MMM d')."
+  $description:ja-JP: "カスタム時計スタイルの日付形式を設定します。詳細設定の生データから独自の Windows 日付パターン（例: 'dddd, MMM d'）を指定することもできます。"
+  $description:ko-KR: "사용자 지정 시계 스타일의 날짜 형식을 설정합니다. 고급 원시 설정에서 원하는 Windows 날짜 패턴(예: 'dddd, MMM d')을 직접 입력할 수도 있습니다."
+  $description:uk-UA: "Визначає формат дати для власних стилів годинника. У розширених налаштуваннях можна також ввести власний шаблон Windows (напр., 'dddd, MMM d')."
+  $options:
+    - auto: "Automatic (Theme Default)"
+    - usShort: "Western Short Month (Saturday, Dec 12)"
+    - usLong: "Western Full Month (Saturday, December 12)"
+    - euShort: "European Short Month (Saturday, 12 Dec)"
+    - euLong: "European Full Month (Saturday, 12 December)"
+    - compact: "Compact (Sat, Dec 12)"
+    - systemLongNoYear: "Windows Long Date (No Year)"
+    - systemLong: "Windows Long Date (With Year)"
+    - systemShort: "Windows Short Date (Numeric)"
+  $options:tr-TR:
+    - auto: "Otomatik (Tema Varsayılanı)"
+    - usShort: "Batı Kısa Ay (Saturday, Dec 12)"
+    - usLong: "Batı Uzun Ay (Saturday, December 12)"
+    - euShort: "Avrupa Kısa Ay (Saturday, 12 Dec)"
+    - euLong: "Avrupa Uzun Ay (Saturday, 12 December)"
+    - compact: "Kompakt (Sat, Dec 12)"
+    - systemLongNoYear: "Windows Uzun Tarih (Yılsız)"
+    - systemLong: "Windows Uzun Tarih (Yıllı)"
+    - systemShort: "Windows Kısa Tarih (Sayısal)"
+  $options:zh-CN:
+    - auto: "自动（主题默认）"
+    - usShort: "美式缩写月份 (Saturday, Dec 12)"
+    - usLong: "美式完整月份 (Saturday, December 12)"
+    - euShort: "欧式缩写月份 (Saturday, 12 Dec)"
+    - euLong: "欧式完整月份 (Saturday, 12 December)"
+    - compact: "紧凑格式 (Sat, Dec 12)"
+    - systemLongNoYear: "Windows 长日期（无年份）"
+    - systemLong: "Windows 长日期（含年份）"
+    - systemShort: "Windows 短日期（数字）"
+  $options:zh-TW:
+    - auto: "自動（佈景主題預設）"
+    - usShort: "美式縮寫月份 (Saturday, Dec 12)"
+    - usLong: "美式完整月份 (Saturday, December 12)"
+    - euShort: "歐式縮寫月份 (Saturday, 12 Dec)"
+    - euLong: "歐式完整月份 (Saturday, 12 December)"
+    - compact: "精簡格式 (Sat, Dec 12)"
+    - systemLongNoYear: "Windows 長日期（無年份）"
+    - systemLong: "Windows 長日期（含年份）"
+    - systemShort: "Windows 短日期（數字）"
+  $options:ru-RU:
+    - auto: "Автоматически (по умолчанию темы)"
+    - usShort: "Западный краткий месяц (Saturday, Dec 12)"
+    - usLong: "Западный полный месяц (Saturday, December 12)"
+    - euShort: "Европейский краткий месяц (Saturday, 12 Dec)"
+    - euLong: "Европейский полный месяц (Saturday, 12 December)"
+    - compact: "Компактный (Sat, Dec 12)"
+    - systemLongNoYear: "Длинная дата Windows (без года)"
+    - systemLong: "Длинная дата Windows (с годом)"
+    - systemShort: "Краткая дата Windows (числовая)"
+  $options:de-DE:
+    - auto: "Automatisch (Design-Standard)"
+    - usShort: "US / Kurzmonat (Saturday, Dec 12)"
+    - usLong: "US / Voller Monat (Saturday, December 12)"
+    - euShort: "Europäisch Kurzmonat (Saturday, 12 Dec)"
+    - euLong: "Europäisch Voller Monat (Saturday, 12 December)"
+    - compact: "Kompakt (Sat, Dec 12)"
+    - systemLongNoYear: "Windows Langes Datum (ohne Jahr)"
+    - systemLong: "Windows Langes Datum (mit Jahr)"
+    - systemShort: "Windows Kurzes Datum (numerisch)"
+  $options:es-ES:
+    - auto: "Automático (predeterminado del tema)"
+    - usShort: "Occidental mes corto (Saturday, Dec 12)"
+    - usLong: "Occidental mes completo (Saturday, December 12)"
+    - euShort: "Europeo mes corto (Saturday, 12 Dec)"
+    - euLong: "Europeo mes completo (Saturday, 12 December)"
+    - compact: "Compacto (Sat, Dec 12)"
+    - systemLongNoYear: "Fecha larga de Windows (sin año)"
+    - systemLong: "Fecha larga de Windows (con año)"
+    - systemShort: "Fecha corta de Windows (numérica)"
+  $options:pt-BR:
+    - auto: "Automático (padrão do tema)"
+    - usShort: "Ocidental mês curto (Saturday, Dec 12)"
+    - usLong: "Ocidental mês completo (Saturday, December 12)"
+    - euShort: "Europeu mês curto (Saturday, 12 Dec)"
+    - euLong: "Europeu mês completo (Saturday, 12 December)"
+    - compact: "Compacto (Sat, Dec 12)"
+    - systemLongNoYear: "Data longa do Windows (sem ano)"
+    - systemLong: "Data longa do Windows (com ano)"
+    - systemShort: "Data curta do Windows (numérica)"
+  $options:fr-FR:
+    - auto: "Automatique (par défaut du thème)"
+    - usShort: "Occidental mois court (Saturday, Dec 12)"
+    - usLong: "Occidental mois complet (Saturday, December 12)"
+    - euShort: "Européen mois court (Saturday, 12 Dec)"
+    - euLong: "Européen mois complet (Saturday, 12 December)"
+    - compact: "Compact (Sat, Dec 12)"
+    - systemLongNoYear: "Date longue Windows (sans année)"
+    - systemLong: "Date longue Windows (avec année)"
+    - systemShort: "Date courte Windows (numérique)"
+  $options:it-IT:
+    - auto: "Automatico (predefinito del tema)"
+    - usShort: "Occidentale mese breve (Saturday, Dec 12)"
+    - usLong: "Occidentale mese completo (Saturday, December 12)"
+    - euShort: "Europeo mese breve (Saturday, 12 Dec)"
+    - euLong: "Europeo mese completo (Saturday, 12 December)"
+    - compact: "Compatto (Sat, Dec 12)"
+    - systemLongNoYear: "Data lunga Windows (senza anno)"
+    - systemLong: "Data lunga Windows (con anno)"
+    - systemShort: "Data breve Windows (numerica)"
+  $options:pl-PL:
+    - auto: "Automatycznie (domyślne motywu)"
+    - usShort: "Zachodni krótki miesiąc (Saturday, Dec 12)"
+    - usLong: "Zachodni pełny miesiąc (Saturday, December 12)"
+    - euShort: "Europejski krótki miesiąc (Saturday, 12 Dec)"
+    - euLong: "Europejski pełny miesiąc (Saturday, 12 December)"
+    - compact: "Kompaktowy (Sat, Dec 12)"
+    - systemLongNoYear: "Długa data Windows (bez roku)"
+    - systemLong: "Długa data Windows (z rokiem)"
+    - systemShort: "Krótka data Windows (liczbowa)"
+  $options:ja-JP:
+    - auto: "自動（テーマの既定値）"
+    - usShort: "欧米式・月省略 (Saturday, Dec 12)"
+    - usLong: "欧米式・月フル (Saturday, December 12)"
+    - euShort: "欧州式・月省略 (Saturday, 12 Dec)"
+    - euLong: "欧州式・月フル (Saturday, 12 December)"
+    - compact: "コンパクト (Sat, Dec 12)"
+    - systemLongNoYear: "Windows 長い日付（年なし）"
+    - systemLong: "Windows 長い日付（年あり）"
+    - systemShort: "Windows 短い日付（数値）"
+  $options:ko-KR:
+    - auto: "자동 (테마 기본값)"
+    - usShort: "서구식 짧은 월 (Saturday, Dec 12)"
+    - usLong: "서구식 전체 월 (Saturday, December 12)"
+    - euShort: "유럽식 짧은 월 (Saturday, 12 Dec)"
+    - euLong: "유럽식 전체 월 (Saturday, 12 December)"
+    - compact: "간략히 (Sat, Dec 12)"
+    - systemLongNoYear: "Windows 긴 날짜 (연도 제외)"
+    - systemLong: "Windows 긴 날짜 (연도 포함)"
+    - systemShort: "Windows 짧은 날짜 (숫자)"
+  $options:uk-UA:
+    - auto: "Автоматично (за замовчуванням теми)"
+    - usShort: "Західний короткий місяць (Saturday, Dec 12)"
+    - usLong: "Західний повний місяць (Saturday, December 12)"
+    - euShort: "Європейський короткий місяць (Saturday, 12 Dec)"
+    - euLong: "Європейський повний місяць (Saturday, 12 December)"
+    - compact: "Компактний (Sat, Dec 12)"
+    - systemLongNoYear: "Довга дата Windows (без року)"
+    - systemLong: "Довга дата Windows (з роком)"
+    - systemShort: "Коротка дата Windows (числова)"
 - hideDefaultWidgets: true
   $name: "🧩 Hide Default Widgets"
   $name:tr-TR: "🧩 Varsayılan Widget'ları Gizle"
@@ -1110,36 +1369,36 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $name:ja-JP: "👾 Retro Pixel / LED Matrix"
   $name:ko-KR: "👾 Retro Pixel / LED Matrix"
   $name:uk-UA: "👾 Retro Pixel / LED Matrix"
-- minimalistSettings:
+- macosGlassSettings:
   - fontWeight: default
-    $name: "🔤 Font Weight"
-    $name:tr-TR: "🔤 Yazı Kalınlığı"
-    $name:zh-CN: "🔤 字体粗细"
-    $name:zh-TW: "🔤 字型粗細"
-    $name:ru-RU: "🔤 Насыщенность шрифта"
-    $name:de-DE: "🔤 Schriftstärke"
-    $name:es-ES: "🔤 Grosor de fuente"
-    $name:pt-BR: "🔤 Espessura da fonte"
-    $name:fr-FR: "🔤 Épaisseur de police"
-    $name:it-IT: "🔤 Spessore carattere"
-    $name:pl-PL: "🔤 Grubość czcionki"
-    $name:ja-JP: "🔤 フォントの太さ"
-    $name:ko-KR: "🔤 글꼴 두께"
-    $name:uk-UA: "🔤 Товщина шрифту"
-    $description: "Overrides digit weight for Minimalist Sonoma and stroke thickness for macOS Tall / Stretch."
-    $description:tr-TR: "Minimalist Sonoma için rakam kalınlığını ve macOS Tall / Stretch için çizgi kalınlığını belirler."
-    $description:zh-CN: "覆盖 Minimalist Sonoma 的数字粗细以及 macOS Tall / Stretch 的笔画厚度。"
-    $description:zh-TW: "覆寫 Minimalist Sonoma 的數字粗細以及 macOS Tall / Stretch 的筆畫厚度。"
-    $description:ru-RU: "Переопределяет насыщенность цифр Minimalist Sonoma и толщину штриха macOS Tall / Stretch."
-    $description:de-DE: "Überschreibt die Schriftstärke für Minimalist Sonoma und die Strichstärke für macOS Tall / Stretch."
-    $description:es-ES: "Anula el grosor de los dígitos en Minimalist Sonoma y el grosor del trazo en macOS Tall / Stretch."
-    $description:pt-BR: "Substitui a espessura dos dígitos no Minimalist Sonoma e a espessura do traço no macOS Tall / Stretch."
-    $description:fr-FR: "Remplace l'épaisseur des chiffres pour Minimalist Sonoma et l'épaisseur du trait pour macOS Tall / Stretch."
-    $description:it-IT: "Sostituisce lo spessore delle cifre per Minimalist Sonoma e lo spessore del tratto per macOS Tall / Stretch."
-    $description:pl-PL: "Nadpisuje grubość cyfr dla Minimalist Sonoma oraz grubość linii dla macOS Tall / Stretch."
-    $description:ja-JP: "Minimalist Sonoma の文字の太さと macOS Tall / Stretch の線の太さを上書きします。"
-    $description:ko-KR: "Minimalist Sonoma의 글꼴 두께와 macOS Tall / Stretch의 획 두께를 재정의합니다."
-    $description:uk-UA: "Перевизначає товщину цифр для Minimalist Sonoma та товщину штриха для macOS Tall / Stretch."
+    $name: "🔤 Stroke Weight (Tall)"
+    $name:tr-TR: "🔤 Çizgi Kalınlığı (Tall)"
+    $name:zh-CN: "🔤 笔画粗细 (Tall)"
+    $name:zh-TW: "🔤 筆畫粗細 (Tall)"
+    $name:ru-RU: "🔤 Толщина штриха (Tall)"
+    $name:de-DE: "🔤 Strichstärke (Tall)"
+    $name:es-ES: "🔤 Grosor de trazo (Tall)"
+    $name:pt-BR: "🔤 Espessura do traço (Tall)"
+    $name:fr-FR: "🔤 Épaisseur du trait (Tall)"
+    $name:it-IT: "🔤 Spessore tratto (Tall)"
+    $name:pl-PL: "🔤 Grubość linii (Tall)"
+    $name:ja-JP: "🔤 線の太さ (Tall)"
+    $name:ko-KR: "🔤 획 두께 (Tall)"
+    $name:uk-UA: "🔤 Товщина штриха (Tall)"
+    $description: "Overrides stroke thickness for macOS Tall / Stretch."
+    $description:tr-TR: "macOS Tall / Stretch için çizgi kalınlığını belirler."
+    $description:zh-CN: "覆盖 macOS Tall / Stretch 的笔画厚度。"
+    $description:zh-TW: "覆寫 macOS Tall / Stretch 的筆畫厚度。"
+    $description:ru-RU: "Переопределяет толщину штриха для macOS Tall / Stretch."
+    $description:de-DE: "Überschreibt die Strichstärke für macOS Tall / Stretch."
+    $description:es-ES: "Anula el grosor del trazo para macOS Tall / Stretch."
+    $description:pt-BR: "Substitui a espessura do traço para macOS Tall / Stretch."
+    $description:fr-FR: "Remplace l'épaisseur du trait pour macOS Tall / Stretch."
+    $description:it-IT: "Sostituisce lo spessore del tratto per macOS Tall / Stretch."
+    $description:pl-PL: "Nadpisuje grubość linii dla macOS Tall / Stretch."
+    $description:ja-JP: "macOS Tall / Stretch の線の太さを上書きします。"
+    $description:ko-KR: "macOS Tall / Stretch의 획 두께를 재정의합니다."
+    $description:uk-UA: "Перевизначає товщину штриха для macOS Tall / Stretch."
     $options:
       - default: "Theme Default"
       - thin: "Thin"
@@ -1253,20 +1512,521 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     $name:ja-JP: "🎨 テキストカラー"
     $name:ko-KR: "🎨 텍스트 색상"
     $name:uk-UA: "🎨 Колір тексту"
-    $description: "Color for macOS Liquid Glass and Minimalist Sonoma clock text."
-    $description:tr-TR: "macOS Liquid Glass ve Minimalist Sonoma saat metninin rengi."
-    $description:zh-CN: "macOS Liquid Glass 和 Minimalist Sonoma 时钟文本的颜色。"
-    $description:zh-TW: "macOS Liquid Glass 與 Minimalist Sonoma 時鐘文字的色彩。"
-    $description:ru-RU: "Цвет текста часов для стилей macOS Liquid Glass и Minimalist Sonoma."
-    $description:de-DE: "Textfarbe für macOS Liquid Glass-Stile und Minimalist Sonoma."
-    $description:es-ES: "Color del texto para los estilos macOS Liquid Glass y Minimalist Sonoma."
-    $description:pt-BR: "Cor do texto para os estilos macOS Liquid Glass e Minimalist Sonoma."
-    $description:fr-FR: "Couleur du texte pour les styles macOS Liquid Glass et Minimalist Sonoma."
-    $description:it-IT: "Colore del testo per gli stili macOS Liquid Glass e Minimalist Sonoma."
-    $description:pl-PL: "Kolor tekstu dla stylów macOS Liquid Glass i Minimalist Sonoma."
-    $description:ja-JP: "macOS Liquid Glass スタイルおよび Minimalist Sonoma の時計テキストの色。"
-    $description:ko-KR: "macOS Liquid Glass 스타일 및 Minimalist Sonoma 시계 텍스트의 색상입니다."
-    $description:uk-UA: "Колір тексту годинника для стилів macOS Liquid Glass і Minimalist Sonoma."
+    $description: "Color for macOS Liquid Glass styles (Stencil, Rails, Tall / Stretch)."
+    $description:tr-TR: "macOS Liquid Glass stilleri (Stencil, Rails, Tall / Stretch) için saat rengi."
+    $description:zh-CN: "macOS Liquid Glass 样式（Stencil、Rails、Tall / Stretch）的时钟颜色。"
+    $description:zh-TW: "macOS Liquid Glass 樣式（Stencil、Rails、Tall / Stretch）的時鐘色彩。"
+    $description:ru-RU: "Цвет часов для стилей macOS Liquid Glass (Stencil, Rails, Tall / Stretch)."
+    $description:de-DE: "Farbe für macOS Liquid Glass-Stile (Stencil, Rails, Tall / Stretch)."
+    $description:es-ES: "Color para los estilos macOS Liquid Glass (Stencil, Rails, Tall / Stretch)."
+    $description:pt-BR: "Cor para os estilos macOS Liquid Glass (Stencil, Rails, Tall / Stretch)."
+    $description:fr-FR: "Couleur pour les styles macOS Liquid Glass (Stencil, Rails, Tall / Stretch)."
+    $description:it-IT: "Colore per gli stili macOS Liquid Glass (Stencil, Rails, Tall / Stretch)."
+    $description:pl-PL: "Kolor dla stylów macOS Liquid Glass (Stencil, Rails, Tall / Stretch)."
+    $description:ja-JP: "macOS Liquid Glass スタイル（Stencil、Rails、Tall / Stretch）の時計カラー。"
+    $description:ko-KR: "macOS Liquid Glass 스타일(Stencil, Rails, Tall / Stretch)의 시계 색상입니다."
+    $description:uk-UA: "Колір для стилів macOS Liquid Glass (Stencil, Rails, Tall / Stretch)."
+    $options:
+      - default: "🎨 Theme Default (White)"
+      - white: "⚪ Pure White"
+      - black: "⚫ Black"
+      - red: "🔴 Red"
+      - orange: "🟠 Orange"
+      - yellow: "🟡 Yellow"
+      - silver: "🩶 Soft Silver"
+      - cyan: "🩵 Electric Cyan"
+      - blue: "🔵 Sky Blue"
+      - green: "🟢 Matrix Green"
+      - amber: "🔶 Warm Amber"
+      - coral: "🪸 Coral Red"
+      - magenta: "🩷 Neon Magenta"
+      - violet: "🟣 Soft Violet"
+    $options:tr-TR:
+      - default: "🎨 Tema Varsayılanı (Beyaz)"
+      - white: "⚪ Saf Beyaz"
+      - black: "⚫ Siyah"
+      - red: "🔴 Kırmızı"
+      - orange: "🟠 Turuncu"
+      - yellow: "🟡 Sarı"
+      - silver: "🩶 Yumuşak Gümüş"
+      - cyan: "🩵 Elektrik Camgöbeği (Cyan)"
+      - blue: "🔵 Gök Mavisi"
+      - green: "🟢 Matrix Yeşili"
+      - amber: "🔶 Sıcak Kehribar"
+      - coral: "🪸 Mercan Kırmızısı"
+      - magenta: "🩷 Neon Eflatun (Magenta)"
+      - violet: "🟣 Yumuşak Mor"
+    $options:zh-CN:
+      - default: "🎨 主题默认（白色）"
+      - white: "⚪ 纯白"
+      - black: "⚫ 黑色"
+      - red: "🔴 红色"
+      - orange: "🟠 橙色"
+      - yellow: "🟡 黄色"
+      - silver: "🩶 柔和银"
+      - cyan: "🩵 电光青"
+      - blue: "🔵 天蓝"
+      - green: "🟢 矩阵绿"
+      - amber: "🔶 暖琥珀"
+      - coral: "🪸 珊瑚红"
+      - magenta: "🩷 霓虹品红"
+      - violet: "🟣 柔紫"
+    $options:zh-TW:
+      - default: "🎨 佈景主題預設（白色）"
+      - white: "⚪ 純白"
+      - black: "⚫ 黑色"
+      - red: "🔴 紅色"
+      - orange: "🟠 橙色"
+      - yellow: "🟡 黃色"
+      - silver: "🩶 柔和銀"
+      - cyan: "🩵 電光青"
+      - blue: "🔵 天藍"
+      - green: "🟢 矩陣綠"
+      - amber: "🔶 暖琥珀"
+      - coral: "🪸 珊瑚紅"
+      - magenta: "🩷 霓虹洋紅"
+      - violet: "🟣 柔紫"
+    $options:ru-RU:
+      - default: "🎨 По умолчанию темы (белый)"
+      - white: "⚪ Чистый белый"
+      - black: "⚫ Чёрный"
+      - red: "🔴 Красный"
+      - orange: "🟠 Оранжевый"
+      - yellow: "🟡 Жёлтый"
+      - silver: "🩶 Мягкое серебро"
+      - cyan: "🩵 Электрический циан"
+      - blue: "🔵 Небесно-голубой"
+      - green: "🟢 Матричный зелёный"
+      - amber: "🔶 Тёплый янтарный"
+      - coral: "🪸 Кораллово-красный"
+      - magenta: "🩷 Неоновая маджента"
+      - violet: "🟣 Мягкий фиолетовый"
+    $options:de-DE:
+      - default: "🎨 Design-Standard (Weiß)"
+      - white: "⚪ Reinweiß"
+      - black: "⚫ Schwarz"
+      - red: "🔴 Rot"
+      - orange: "🟠 Orange"
+      - yellow: "🟡 Gelb"
+      - silver: "🩶 Sanftes Silber"
+      - cyan: "🩵 Elektrisches Cyan"
+      - blue: "🔵 Himmelblau"
+      - green: "🟢 Matrix-Grün"
+      - amber: "🔶 Warmes Bernstein"
+      - coral: "🪸 Korallenrot"
+      - magenta: "🩷 Neon-Magenta"
+      - violet: "🟣 Sanftes Violett"
+    $options:es-ES:
+      - default: "🎨 Predeterminado del tema (Blanco)"
+      - white: "⚪ Blanco puro"
+      - black: "⚫ Negro"
+      - red: "🔴 Rojo"
+      - orange: "🟠 Naranja"
+      - yellow: "🟡 Amarillo"
+      - silver: "🩶 Plata suave"
+      - cyan: "🩵 Cian eléctrico"
+      - blue: "🔵 Azul cielo"
+      - green: "🟢 Verde Matrix"
+      - amber: "🔶 Ámbar cálido"
+      - coral: "🪸 Rojo coral"
+      - magenta: "🩷 Magenta neón"
+      - violet: "🟣 Violeta suave"
+    $options:pt-BR:
+      - default: "🎨 Padrão do tema (Branco)"
+      - white: "⚪ Branco puro"
+      - black: "⚫ Preto"
+      - red: "🔴 Vermelho"
+      - orange: "🟠 Laranja"
+      - yellow: "🟡 Amarelo"
+      - silver: "🩶 Prata suave"
+      - cyan: "🩵 Ciano elétrico"
+      - blue: "🔵 Azul celeste"
+      - green: "🟢 Verde Matrix"
+      - amber: "🔶 Âmbar quente"
+      - coral: "🪸 Vermelho coral"
+      - magenta: "🩷 Magenta neon"
+      - violet: "🟣 Violeta suave"
+    $options:fr-FR:
+      - default: "🎨 Par défaut du thème (Blanc)"
+      - white: "⚪ Blanc pur"
+      - black: "⚫ Noir"
+      - red: "🔴 Rouge"
+      - orange: "🟠 Orange"
+      - yellow: "🟡 Jaune"
+      - silver: "🩶 Argent doux"
+      - cyan: "🩵 Cyan électrique"
+      - blue: "🔵 Bleu ciel"
+      - green: "🟢 Vert Matrix"
+      - amber: "🔶 Ambre chaud"
+      - coral: "🪸 Rouge corail"
+      - magenta: "🩷 Magenta néon"
+      - violet: "🟣 Violet doux"
+    $options:it-IT:
+      - default: "🎨 Predefinito del tema (Bianco)"
+      - white: "⚪ Bianco puro"
+      - black: "⚫ Nero"
+      - red: "🔴 Rosso"
+      - orange: "🟠 Arancione"
+      - yellow: "🟡 Giallo"
+      - silver: "🩶 Argento tenue"
+      - cyan: "🩵 Ciano elettrico"
+      - blue: "🔵 Blu cielo"
+      - green: "🟢 Verde Matrix"
+      - amber: "🔶 Ambra caldo"
+      - coral: "🪸 Rosso corallo"
+      - magenta: "🩷 Magenta neon"
+      - violet: "🟣 Viola tenue"
+    $options:pl-PL:
+      - default: "🎨 Domyślny motywu (Biel)"
+      - white: "⚪ Czysta biel"
+      - black: "⚫ Czarny"
+      - red: "🔴 Czerwony"
+      - orange: "🟠 Pomarańczowy"
+      - yellow: "🟡 Żółty"
+      - silver: "🩶 Miękkie srebro"
+      - cyan: "🩵 Elektryczny cyjan"
+      - blue: "🔵 Błękit nieba"
+      - green: "🟢 Zieleń Matrix"
+      - amber: "🔶 Ciepły bursztyn"
+      - coral: "🪸 Koralowa czerwień"
+      - magenta: "🩷 Neonowa magenta"
+      - violet: "🟣 Delikatny fiolet"
+    $options:ja-JP:
+      - default: "🎨 テーマ既定値（白）"
+      - white: "⚪ ピュアホワイト"
+      - black: "⚫ ブラック"
+      - red: "🔴 レッド"
+      - orange: "🟠 オレンジ"
+      - yellow: "🟡 イエロー"
+      - silver: "🩶 ソフトシルバー"
+      - cyan: "🩵 エレクトリックシアン"
+      - blue: "🔵 スカイブルー"
+      - green: "🟢 マトリックスグリーン"
+      - amber: "🔶 ウォームアンバー"
+      - coral: "🪸 コーラルレッド"
+      - magenta: "🩷 ネオンマゼンタ"
+      - violet: "🟣 ソフトバイオレット"
+    $options:ko-KR:
+      - default: "🎨 테마 기본값 (흰색)"
+      - white: "⚪ 순수 흰색"
+      - black: "⚫ 블랙"
+      - red: "🔴 레드"
+      - orange: "🟠 오렌지"
+      - yellow: "🟡 옐로우"
+      - silver: "🩶 부드러운 실버"
+      - cyan: "🩵 일렉트릭 시안"
+      - blue: "🔵 스카이 블루"
+      - green: "🟢 매트릭스 그린"
+      - amber: "🔶 따뜻한 앰버"
+      - coral: "🪸 코랄 레드"
+      - magenta: "🩷 네온 마젠타"
+      - violet: "🟣 부드러운 바이올렛"
+    $options:uk-UA:
+      - default: "🎨 За замовчуванням теми (Білий)"
+      - white: "⚪ Чистий білий"
+      - black: "⚫ Чорний"
+      - red: "🔴 Червоний"
+      - orange: "🟠 Помаранчевий"
+      - yellow: "🟡 Жовтий"
+      - silver: "🩶 М'яке срібло"
+      - cyan: "🩵 Електричний ціан"
+      - blue: "🔵 Небесно-блакитний"
+      - green: "🟢 Матричний зелений"
+      - amber: "🔶 Теплий бурштиновий"
+      - coral: "🪸 Коралово-червоний"
+      - magenta: "🩷 Неонова маджента"
+      - violet: "🟣 М'який фіолетовий"
+  - showShadow: true
+    $name: "🌫️ Show Drop Shadow"
+    $name:tr-TR: "🌫️ Alt Gölgeyi Göster"
+    $name:zh-CN: "🌫️ 显示投影"
+    $name:zh-TW: "🌫️ 顯示陰影"
+    $name:ru-RU: "🌫️ Показывать тень"
+    $name:de-DE: "🌫️ Schlagschatten anzeigen"
+    $name:es-ES: "🌫️ Mostrar sombra"
+    $name:pt-BR: "🌫️ Mostrar sombra"
+    $name:fr-FR: "🌫️ Afficher l'ombre portée"
+    $name:it-IT: "🌫️ Mostra ombra"
+    $name:pl-PL: "🌫️ Pokaż cień"
+    $name:ja-JP: "🌫️ ドロップシャドウを表示"
+    $name:ko-KR: "🌫️ 그림자 표시"
+    $name:uk-UA: "🌫️ Показувати тінь"
+    $description: "Enables the atmospheric drop-shadow layer for better legibility."
+    $description:tr-TR: "Okunabilirliği artıran atmosferik gölge katmanını etkinleştirir."
+    $description:zh-CN: "启用可提升可读性的柔和投影层。"
+    $description:zh-TW: "啟用可提升可讀性的柔和陰影層。"
+    $description:ru-RU: "Включает мягкий слой тени для лучшей читаемости."
+    $description:de-DE: "Aktiviert die dezente Schattenebene für bessere Lesbarkeit."
+    $description:es-ES: "Activa la capa de sombra atmosférica para mejorar la legibilidad."
+    $description:pt-BR: "Ativa a camada de sombra atmosférica para melhor legibilidade."
+    $description:fr-FR: "Active l'ombre portée atmosphérique pour une meilleure lisibilité."
+    $description:it-IT: "Attiva il livello d'ombra atmosferica per una migliore leggibilità."
+    $description:pl-PL: "Włącza warstwę miękkiego cienia dla lepszej czytelności."
+    $description:ja-JP: "視認性を高めるドロップシャドウ層を有効にします。"
+    $description:ko-KR: "가독성을 높여주는 그림자 레이어를 활성화합니다."
+    $description:uk-UA: "Вмикає м'який шар тіні для кращої читабельності."
+  - liquidGlass: -1
+    $name: "🫧 Liquid Glass Intensity"
+    $name:tr-TR: "🫧 Liquid Glass Yoğunluğu"
+    $name:zh-CN: "🫧 液态玻璃强度"
+    $name:zh-TW: "🫧 液態玻璃強度"
+    $name:ru-RU: "🫧 Интенсивность Liquid Glass"
+    $name:de-DE: "🫧 Liquid-Glass-Intensität"
+    $name:es-ES: "🫧 Intensidad de Liquid Glass"
+    $name:pt-BR: "🫧 Intensidade do Liquid Glass"
+    $name:fr-FR: "🫧 Intensité Liquid Glass"
+    $name:it-IT: "🫧 Intensità Liquid Glass"
+    $name:pl-PL: "🫧 Intensywność Liquid Glass"
+    $name:ja-JP: "🫧 Liquid Glass 強度"
+    $name:ko-KR: "🫧 리퀴드 글래스 강도"
+    $name:uk-UA: "🫧 Інтенсивність Liquid Glass"
+    $description: "Liquid Glass translucency, live backdrop blur, and specular rim intensity for macOS Liquid Glass styles (-1 uses theme default 85; 0 disables glass; 1 to 100 adjusts strength)."
+    $description:tr-TR: "macOS Liquid Glass stilleri için saydamlık, canlı arka plan bulanıklığı ve kenar parlaklığı (-1 tema varsayılanı 85'i kullanır; 0 cam efektini kapatır; 1–100 arası yoğunluğu ayarlar)."
+    $description:zh-CN: "macOS Liquid Glass 样式的液态玻璃半透明、实时背景模糊及高光描边强度（-1 使用主题默认值 85；0 关闭玻璃效果；1 到 100 调整强度）。"
+    $description:zh-TW: "macOS Liquid Glass 樣式的液態玻璃半透明、即時背景模糊與高光邊緣強度（-1 使用佈景主題預設值 85；0 關閉玻璃效果；1 至 100 調整強度）。"
+    $description:ru-RU: "Прозрачность Liquid Glass, размытие фона и блики по краям для стилей macOS Liquid Glass (-1 — по умолчанию 85; 0 — выкл.; от 1 до 100 — сила эффекта)."
+    $description:de-DE: "Liquid-Glass-Transparenz, Live-Hintergrundunschärfe und Glanzkanten für macOS Liquid Glass-Stile (-1 nutzt Standard 85; 0 deaktiviert Glas; 1 bis 100 regelt die Stärke)."
+    $description:es-ES: "Translucidez Liquid Glass, desenfoque de fondo en vivo y brillo de borde para estilos macOS Liquid Glass (-1 usa predeterminado 85; 0 desactiva el cristal; 1 a 100 ajusta intensidad)."
+    $description:pt-BR: "Translucidez Liquid Glass, desfoque ao vivo do fundo e brilho de borda para estilos macOS Liquid Glass (-1 usa padrão 85; 0 desativa o vidro; 1 a 100 ajusta intensidade)."
+    $description:fr-FR: "Translucidité Liquid Glass, flou d'arrière-plan en direct et reflets spéculaires pour les styles macOS Liquid Glass (-1 utilise 85 par défaut ; 0 désactive ; 1 à 100 règle l'intensité)."
+    $description:it-IT: "Traslucenza Liquid Glass, sfocatura dello sfondo in tempo reale e riflessi sui bordi per gli stili macOS Liquid Glass (-1 usa 85; 0 disattiva; 1–100 regola l'intensità)."
+    $description:pl-PL: "Przezroczystość Liquid Glass, rozmycie tła na żywo i połysk krawędzi dla stylów macOS Liquid Glass (-1 używa 85; 0 wyłącza szkło; 1–100 reguluje siłę)."
+    $description:ja-JP: "macOS Liquid Glass スタイルの透明度、背景ぼかし、エッジの反射強度（-1 は既定値 85、0 で無効、1〜100 で強さを調整）。"
+    $description:ko-KR: "macOS Liquid Glass 스타일의 투명도, 실시간 배경 흐림, 테두리 광택 강도입니다 (-1은 기본값 85, 0은 끄기, 1~100은 강도 조절)."
+    $description:uk-UA: "Напівпрозорість Liquid Glass, розмиття фону в реальному часі та відблиски країв для стилів macOS Liquid Glass (-1 — за замовчуванням 85; 0 — вимк.; 1–100 регулює силу)."
+  - verticalStretch: 175
+    $name: "↕️ Tall Clock Vertical Stretch (%)"
+    $name:tr-TR: "↕️ Uzun Saat Dikey Uzatma (%)"
+    $name:zh-CN: "↕️ 长时钟垂直拉伸 (%)"
+    $name:zh-TW: "↕️ 長時鐘垂直延伸 (%)"
+    $name:ru-RU: "↕️ Вертикальное растяжение Tall (%)"
+    $name:de-DE: "↕️ Vertikale Streckung Tall (%)"
+    $name:es-ES: "↕️ Estiramiento vertical Tall (%)"
+    $name:pt-BR: "↕️ Alongamento vertical Tall (%)"
+    $name:fr-FR: "↕️ Étirement vertical Tall (%)"
+    $name:it-IT: "↕️ Estensione verticale Tall (%)"
+    $name:pl-PL: "↕️ Rozciągnięcie pionowe Tall (%)"
+    $name:ja-JP: "↕️ Tall 時計の垂直伸縮 (%)"
+    $name:ko-KR: "↕️ Tall 시계 세로 늘리기 (%)"
+    $name:uk-UA: "↕️ Вертикальне розтягнення Tall (%)"
+    $description: "Adjusts the vertical height stretch of macOS Tall / Stretch digits (100 to 240 percent; 175 is the default tall lock screen look)."
+    $description:tr-TR: "macOS Tall / Stretch rakamlarının dikey boy uzatma oranını ayarlar (%100 ile %240 arası; %175 varsayılan uzun kilit ekranı görünümüdür)."
+    $description:zh-CN: "调整 macOS Tall / Stretch 数字的垂直高度拉伸比例（100% 至 240%；175% 为默认修长锁屏外观）。"
+    $description:zh-TW: "調整 macOS Tall / Stretch 數字的垂直高度延伸比例（100% 至 240%；175% 為預設修長鎖定畫面外觀）。"
+    $description:ru-RU: "Настраивает вертикальное вытягивание цифр macOS Tall / Stretch (от 100 до 240%; 175% — стандартный высокий вид)."
+    $description:de-DE: "Passt die vertikale Höhenstreckung der macOS Tall / Stretch-Ziffern an (100 bis 240 Prozent; 175 ist der Standardwert)."
+    $description:es-ES: "Ajusta el estiramiento vertical de los dígitos de macOS Tall / Stretch (100 a 240 por ciento; 175 es el valor predeterminado)."
+    $description:pt-BR: "Ajusta o alongamento vertical dos dígitos do macOS Tall / Stretch (100 a 240 por cento; 175 é o padrão alto)."
+    $description:fr-FR: "Règle l'étirement vertical des chiffres macOS Tall / Stretch (100 à 240 % ; 175 est l'apparence haute par défaut)."
+    $description:it-IT: "Regola l'estensione verticale delle cifre di macOS Tall / Stretch (dal 100 al 240 percento; 175 è il valore predefinito)."
+    $description:pl-PL: "Reguluje rozciągnięcie pionowe cyfr macOS Tall / Stretch (100 do 240 procent; 175 to domyślny wysoki styl)."
+    $description:ja-JP: "macOS Tall / Stretch の数字の縦方向の伸びを調整します（100〜240%、既定値は 175）。"
+    $description:ko-KR: "macOS Tall / Stretch 숫자의 세로 높이 비율을 조절합니다 (100~240%, 기본값 175)."
+    $description:uk-UA: "Налаштовує вертикальне розтягнення цифр macOS Tall / Stretch (від 100 до 240%; 175 — стандартний високий вигляд)."
+  $name: "🫧 macOS Liquid Glass"
+  $name:tr-TR: "🫧 macOS Liquid Glass"
+  $name:zh-CN: "🫧 macOS Liquid Glass"
+  $name:zh-TW: "🫧 macOS Liquid Glass"
+  $name:ru-RU: "🫧 macOS Liquid Glass"
+  $name:de-DE: "🫧 macOS Liquid Glass"
+  $name:es-ES: "🫧 macOS Liquid Glass"
+  $name:pt-BR: "🫧 macOS Liquid Glass"
+  $name:fr-FR: "🫧 macOS Liquid Glass"
+  $name:it-IT: "🫧 macOS Liquid Glass"
+  $name:pl-PL: "🫧 macOS Liquid Glass"
+  $name:ja-JP: "🫧 macOS Liquid Glass"
+  $name:ko-KR: "🫧 macOS Liquid Glass"
+  $name:uk-UA: "🫧 macOS Liquid Glass"
+- minimalistSettings:
+  - variant: sonoma
+    $name: "🧩 Minimalist Clock Style"
+    $name:tr-TR: "🧩 Minimalist Saat Stili"
+    $name:zh-CN: "🧩 极简时钟样式"
+    $name:zh-TW: "🧩 極簡時鐘樣式"
+    $name:ru-RU: "🧩 Стиль минималистичных часов"
+    $name:de-DE: "🧩 Minimalistischer Uhrstil"
+    $name:es-ES: "🧩 Estilo de reloj minimalista"
+    $name:pt-BR: "🧩 Estilo do relógio minimalista"
+    $name:fr-FR: "🧩 Style d'horloge minimaliste"
+    $name:it-IT: "🧩 Stile orologio minimalista"
+    $name:pl-PL: "🧩 Styl zegara minimalistycznego"
+    $name:ja-JP: "🧩 ミニマル時計スタイル"
+    $name:ko-KR: "🧩 미니멀리스트 시계 스타일"
+    $name:uk-UA: "🧩 Стиль мінімалістичного годинника"
+    $description: "Selects which minimalist clock variant to display when Clock Style is set to Minimalist Clocks."
+    $description:tr-TR: "Saat Stili 'Minimalist Clocks' seçiliyken hangi minimalist saat varyantının gösterileceğini belirler."
+    $description:zh-CN: "当时钟样式设为 Minimalist Clocks 时，选择要显示的极简时钟变体。"
+    $description:zh-TW: "當時鐘樣式設為 Minimalist Clocks 時，選擇要顯示的極簡時鐘樣式。"
+    $description:ru-RU: "Выбирает вариант минималистичных часов, когда в стиле часов выбрано Minimalist Clocks."
+    $description:de-DE: "Wählt die minimalistische Uhrvariante aus, wenn als Uhrstil „Minimalist Clocks“ gewählt ist."
+    $description:es-ES: "Selecciona la variante de reloj minimalista cuando el estilo de reloj es Minimalist Clocks."
+    $description:pt-BR: "Seleciona a variante de relógio minimalista quando o estilo de relógio está em Minimalist Clocks."
+    $description:fr-FR: "Sélectionne la variante d'horloge minimaliste lorsque le style d'horloge est défini sur Minimalist Clocks."
+    $description:it-IT: "Seleziona la variante dell'orologio minimalista quando lo stile è impostato su Minimalist Clocks."
+    $description:pl-PL: "Wybiera wariant zegara minimalistycznego, gdy styl zegara to Minimalist Clocks."
+    $description:ja-JP: "時計スタイルが Minimalist Clocks のときに表示するミニマル時計のバリエーションを選択します。"
+    $description:ko-KR: "시계 스타일이 Minimalist Clocks로 설정된 경우 표시할 미니멀리스트 시계 변형을 선택합니다."
+    $description:uk-UA: "Вибирає варіант мінімалістичного годинника, коли стилем годинника обрано Minimalist Clocks."
+    $options:
+      - sonoma: "Minimalist Sonoma (Clean Typography)"
+      - outlineSplit: "Outline Split (Solid Hour / Hollow Minute)"
+      - dualWeightBar: "Dual-Weight Horizontal (Bold / Light)"
+  - fontWeight: default
+    $name: "🔤 Font Weight"
+    $name:tr-TR: "🔤 Yazı Kalınlığı"
+    $name:zh-CN: "🔤 字体粗细"
+    $name:zh-TW: "🔤 字型粗細"
+    $name:ru-RU: "🔤 Насыщенность шрифта"
+    $name:de-DE: "🔤 Schriftstärke"
+    $name:es-ES: "🔤 Grosor de fuente"
+    $name:pt-BR: "🔤 Espessura da fonte"
+    $name:fr-FR: "🔤 Épaisseur de police"
+    $name:it-IT: "🔤 Spessore carattere"
+    $name:pl-PL: "🔤 Grubość czcionki"
+    $name:ja-JP: "🔤 フォントの太さ"
+    $name:ko-KR: "🔤 글꼴 두께"
+    $name:uk-UA: "🔤 Товщина шрифту"
+    $description: "Overrides digit weight for Minimalist Clocks (Sonoma, Outline Split, and Dual-Weight Horizontal)."
+    $description:tr-TR: "Minimalist Saatler (Sonoma, Outline Split ve Dual-Weight Horizontal) için rakam kalınlığını belirler."
+    $description:zh-CN: "覆盖 Minimalist Clocks（Sonoma、Outline Split 和 Dual-Weight Horizontal）的数字粗细。"
+    $description:zh-TW: "覆寫 Minimalist Clocks（Sonoma、Outline Split 與 Dual-Weight Horizontal）的數字粗細。"
+    $description:ru-RU: "Переопределяет насыщенность цифр для Minimalist Clocks (Sonoma, Outline Split и Dual-Weight Horizontal)."
+    $description:de-DE: "Überschreibt die Schriftstärke für Minimalist Clocks (Sonoma, Outline Split und Dual-Weight Horizontal)."
+    $description:es-ES: "Anula el grosor de los dígitos en Minimalist Clocks (Sonoma, Outline Split y Dual-Weight Horizontal)."
+    $description:pt-BR: "Substitui a espessura dos dígitos em Minimalist Clocks (Sonoma, Outline Split e Dual-Weight Horizontal)."
+    $description:fr-FR: "Remplace l'épaisseur des chiffres pour Minimalist Clocks (Sonoma, Outline Split et Dual-Weight Horizontal)."
+    $description:it-IT: "Sostituisce lo spessore delle cifre per Minimalist Clocks (Sonoma, Outline Split e Dual-Weight Horizontal)."
+    $description:pl-PL: "Nadpisuje grubość cyfr dla Minimalist Clocks (Sonoma, Outline Split i Dual-Weight Horizontal)."
+    $description:ja-JP: "Minimalist Clocks（Sonoma、Outline Split、Dual-Weight Horizontal）の数字の太さを上書きします。"
+    $description:ko-KR: "Minimalist Clocks(Sonoma, Outline Split, Dual-Weight Horizontal)의 숫자 글꼴 두께를 재정의합니다."
+    $description:uk-UA: "Перевизначає товщину цифр для Minimalist Clocks (Sonoma, Outline Split і Dual-Weight Horizontal)."
+    $options:
+      - default: "Theme Default"
+      - thin: "Thin"
+      - light: "Light"
+      - normal: "Regular"
+      - semibold: "SemiBold"
+      - bold: "Bold"
+    $options:tr-TR:
+      - default: "Tema Varsayılanı"
+      - thin: "İnce (Thin)"
+      - light: "Hafif (Light)"
+      - normal: "Normal (Regular)"
+      - semibold: "Yarı Kalın (SemiBold)"
+      - bold: "Kalın (Bold)"
+    $options:zh-CN:
+      - default: "主题默认"
+      - thin: "极细 (Thin)"
+      - light: "细体 (Light)"
+      - normal: "常规 (Regular)"
+      - semibold: "半粗体 (SemiBold)"
+      - bold: "粗体 (Bold)"
+    $options:zh-TW:
+      - default: "佈景主題預設"
+      - thin: "極細 (Thin)"
+      - light: "細體 (Light)"
+      - normal: "標準 (Regular)"
+      - semibold: "半粗體 (SemiBold)"
+      - bold: "粗體 (Bold)"
+    $options:ru-RU:
+      - default: "По умолчанию темы"
+      - thin: "Тонкий (Thin)"
+      - light: "Светлый (Light)"
+      - normal: "Обычный (Regular)"
+      - semibold: "Полужирный (SemiBold)"
+      - bold: "Жирный (Bold)"
+    $options:de-DE:
+      - default: "Design-Standard"
+      - thin: "Dünn (Thin)"
+      - light: "Leicht (Light)"
+      - normal: "Normal (Regular)"
+      - semibold: "Halbfett (SemiBold)"
+      - bold: "Fett (Bold)"
+    $options:es-ES:
+      - default: "Predeterminado del tema"
+      - thin: "Fina (Thin)"
+      - light: "Ligera (Light)"
+      - normal: "Normal (Regular)"
+      - semibold: "Seminegrita (SemiBold)"
+      - bold: "Negrita (Bold)"
+    $options:pt-BR:
+      - default: "Padrão do tema"
+      - thin: "Fina (Thin)"
+      - light: "Leve (Light)"
+      - normal: "Normal (Regular)"
+      - semibold: "Seminegrito (SemiBold)"
+      - bold: "Negrito (Bold)"
+    $options:fr-FR:
+      - default: "Par défaut du thème"
+      - thin: "Fin (Thin)"
+      - light: "Léger (Light)"
+      - normal: "Normal (Regular)"
+      - semibold: "Semi-gras (SemiBold)"
+      - bold: "Gras (Bold)"
+    $options:it-IT:
+      - default: "Predefinito del tema"
+      - thin: "Sottile (Thin)"
+      - light: "Leggero (Light)"
+      - normal: "Normale (Regular)"
+      - semibold: "Semigrassetto (SemiBold)"
+      - bold: "Grassetto (Bold)"
+    $options:pl-PL:
+      - default: "Domyślna motywu"
+      - thin: "Cienka (Thin)"
+      - light: "Lekka (Light)"
+      - normal: "Zwykła (Regular)"
+      - semibold: "Półgruba (SemiBold)"
+      - bold: "Pogrubiona (Bold)"
+    $options:ja-JP:
+      - default: "テーマ既定値"
+      - thin: "極細 (Thin)"
+      - light: "細字 (Light)"
+      - normal: "標準 (Regular)"
+      - semibold: "中太 (SemiBold)"
+      - bold: "太字 (Bold)"
+    $options:ko-KR:
+      - default: "테마 기본값"
+      - thin: "가는체 (Thin)"
+      - light: "가벼운체 (Light)"
+      - normal: "보통 (Regular)"
+      - semibold: "중간 굵기 (SemiBold)"
+      - bold: "굵게 (Bold)"
+    $options:uk-UA:
+      - default: "За замовчуванням теми"
+      - thin: "Тонкий (Thin)"
+      - light: "Світлий (Light)"
+      - normal: "Звичайний (Regular)"
+      - semibold: "Напівжирний (SemiBold)"
+      - bold: "Жирний (Bold)"
+  - textColor: default
+    $name: "🎨 Text Color"
+    $name:tr-TR: "🎨 Metin Rengi"
+    $name:zh-CN: "🎨 文本颜色"
+    $name:zh-TW: "🎨 文字色彩"
+    $name:ru-RU: "🎨 Цвет текста"
+    $name:de-DE: "🎨 Textfarbe"
+    $name:es-ES: "🎨 Color del texto"
+    $name:pt-BR: "🎨 Cor do texto"
+    $name:fr-FR: "🎨 Couleur du texte"
+    $name:it-IT: "🎨 Colore testo"
+    $name:pl-PL: "🎨 Kolor tekstu"
+    $name:ja-JP: "🎨 テキストカラー"
+    $name:ko-KR: "🎨 텍스트 색상"
+    $name:uk-UA: "🎨 Колір тексту"
+    $description: "Color for Minimalist Clocks text."
+    $description:tr-TR: "Minimalist Saatler metninin rengi."
+    $description:zh-CN: "Minimalist Clocks 时钟文本的颜色。"
+    $description:zh-TW: "Minimalist Clocks 時鐘文字的色彩。"
+    $description:ru-RU: "Цвет текста часов для Minimalist Clocks."
+    $description:de-DE: "Textfarbe für Minimalist Clocks."
+    $description:es-ES: "Color del texto para Minimalist Clocks."
+    $description:pt-BR: "Cor do texto para Minimalist Clocks."
+    $description:fr-FR: "Couleur du texte pour Minimalist Clocks."
+    $description:it-IT: "Colore del testo per Minimalist Clocks."
+    $description:pl-PL: "Kolor tekstu dla Minimalist Clocks."
+    $description:ja-JP: "Minimalist Clocks の時計テキストの色。"
+    $description:ko-KR: "Minimalist Clocks 시계 텍스트의 색상입니다."
+    $description:uk-UA: "Колір тексту годинника для Minimalist Clocks."
     $options:
       - default: "🎨 Theme Default (White)"
       - white: "⚪ Pure White"
@@ -1492,20 +2252,20 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     $name:ja-JP: "🔤 フォント"
     $name:ko-KR: "🔤 글꼴"
     $name:uk-UA: "🔤 Шрифт"
-    $description: "Font used for Minimalist Sonoma."
-    $description:tr-TR: "Minimalist Sonoma için kullanılacak yazı tipi."
-    $description:zh-CN: "Minimalist Sonoma 使用的字体。"
-    $description:zh-TW: "Minimalist Sonoma 使用的字型。"
-    $description:ru-RU: "Шрифт для Minimalist Sonoma."
-    $description:de-DE: "Schriftart für Minimalist Sonoma."
-    $description:es-ES: "Fuente utilizada para Minimalist Sonoma."
-    $description:pt-BR: "Fonte usada para Minimalist Sonoma."
-    $description:fr-FR: "Police utilisée pour Minimalist Sonoma."
-    $description:it-IT: "Carattere usato per Minimalist Sonoma."
-    $description:pl-PL: "Czcionka używana dla Minimalist Sonoma."
-    $description:ja-JP: "Minimalist Sonoma に使用するフォント。"
-    $description:ko-KR: "Minimalist Sonoma에 사용할 글꼴입니다."
-    $description:uk-UA: "Шрифт для Minimalist Sonoma."
+    $description: "Font used for Minimalist Clocks."
+    $description:tr-TR: "Minimalist Saatler için kullanılacak yazı tipi."
+    $description:zh-CN: "Minimalist Clocks 使用的字体。"
+    $description:zh-TW: "Minimalist Clocks 使用的字型。"
+    $description:ru-RU: "Шрифт для Minimalist Clocks."
+    $description:de-DE: "Schriftart für Minimalist Clocks."
+    $description:es-ES: "Fuente utilizada para Minimalist Clocks."
+    $description:pt-BR: "Fonte usada para Minimalist Clocks."
+    $description:fr-FR: "Police utilisée pour Minimalist Clocks."
+    $description:it-IT: "Carattere usato per Minimalist Clocks."
+    $description:pl-PL: "Czcionka używana dla Minimalist Clocks."
+    $description:ja-JP: "Minimalist Clocks に使用するフォント。"
+    $description:ko-KR: "Minimalist Clocks에 사용할 글꼴입니다."
+    $description:uk-UA: "Шрифт для Minimalist Clocks."
     $options:
       - default: "Theme Default"
       - Segoe UI Variable Display: "Segoe UI Variable Display"
@@ -1690,63 +2450,34 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
     $name:ja-JP: "🫧 Liquid Glass 強度"
     $name:ko-KR: "🫧 리퀴드 글래스 강도"
     $name:uk-UA: "🫧 Інтенсивність Liquid Glass"
-    $description: "Liquid Glass translucency, live backdrop blur, and specular rim intensity for macOS styles and Minimalist Sonoma (-1 uses theme default — 80 for Sonoma, 85 for macOS styles; 0 disables glass; 1 to 100 adjusts strength)."
-    $description:tr-TR: "macOS stilleri ve Minimalist Sonoma için Liquid Glass saydamlık, canlı arka plan bulanıklığı ve kenar parlaklığı (-1 tema varsayılanını kullanır — Sonoma için 80, macOS stilleri için 85; 0 cam efektini kapatır; 1–100 arası yoğunluğu ayarlar)."
-    $description:zh-CN: "macOS 样式与 Minimalist Sonoma 的液态玻璃半透明、实时背景模糊及高光描边强度（-1 使用主题默认值——Sonoma 为 80，macOS 样式为 85；0 关闭玻璃效果；1 到 100 调整强度）。"
-    $description:zh-TW: "macOS 樣式與 Minimalist Sonoma 的液態玻璃半透明、即時背景模糊與高光邊緣強度（-1 使用佈景主題預設值——Sonoma 為 80，macOS 樣式為 85；0 關閉玻璃效果；1 至 100 調整強度）。"
-    $description:ru-RU: "Прозрачность Liquid Glass, размытие фона и блики по краям для стилей macOS и Minimalist Sonoma (-1 — по умолчанию темы, 80 для Sonoma и 85 для macOS; 0 — выкл.; от 1 до 100 — сила эффекта)."
-    $description:de-DE: "Liquid-Glass-Transparenz, Live-Hintergrundunschärfe und Glanzkanten für macOS-Stile und Minimalist Sonoma (-1 nutzt Design-Standard — 80 für Sonoma, 85 für macOS-Stile; 0 deaktiviert Glas; 1 bis 100 regelt die Stärke)."
-    $description:es-ES: "Translucidez Liquid Glass, desenfoque de fondo en vivo y brillo de borde para estilos macOS y Minimalist Sonoma (-1 usa predeterminado del tema — 80 en Sonoma, 85 en macOS; 0 desactiva el cristal; 1 a 100 ajusta intensidad)."
-    $description:pt-BR: "Translucidez Liquid Glass, desfoque ao vivo do fundo e brilho de borda para estilos macOS e Minimalist Sonoma (-1 usa padrão do tema — 80 no Sonoma, 85 nos estilos macOS; 0 desativa o vidro; 1 a 100 ajusta intensidade)."
-    $description:fr-FR: "Translucidité Liquid Glass, flou d'arrière-plan en direct et reflets spéculaires pour les styles macOS et Minimalist Sonoma (-1 utilise la valeur par défaut — 80 pour Sonoma, 85 pour macOS ; 0 désactive ; 1 à 100 règle l'intensité)."
-    $description:it-IT: "Traslucenza Liquid Glass, sfocatura dello sfondo in tempo reale e riflessi sui bordi per gli stili macOS e Minimalist Sonoma (-1 usa il valore predefinito — 80 per Sonoma, 85 per macOS; 0 disattiva; 1–100 regola l'intensità)."
-    $description:pl-PL: "Przezroczystość Liquid Glass, rozmycie tła na żywo i połysk krawędzi dla stylów macOS i Minimalist Sonoma (-1 używa domyślnej wartości motywu — 80 dla Sonoma, 85 dla macOS; 0 wyłącza szkło; 1–100 reguluje siłę)."
-    $description:ja-JP: "macOS スタイルおよび Minimalist Sonoma の Liquid Glass の透明度、背景ぼかし、エッジの反射強度（-1 はテーマ既定値 — Sonoma は 80、macOS スタイルは 85、0 で無効、1〜100 で強さを調整）。"
-    $description:ko-KR: "macOS 스타일 및 Minimalist Sonoma의 리퀴드 글래스 투명도, 실시간 배경 흐림, 테두리 광택 강도입니다 (-1은 테마 기본값 — Sonoma는 80, macOS 스타일은 85, 0은 끄기, 1~100은 강도 조절)."
-    $description:uk-UA: "Напівпрозорість Liquid Glass, розмиття фону в реальному часі та відблиски країв для стилів macOS і Minimalist Sonoma (-1 — за замовчуванням теми, 80 для Sonoma і 85 для macOS; 0 — вимк.; 1–100 регулює силу)."
-  - verticalStretch: 175
-    $name: "↕️ Tall Clock Vertical Stretch (%)"
-    $name:tr-TR: "↕️ Uzun Saat Dikey Uzatma (%)"
-    $name:zh-CN: "↕️ 长时钟垂直拉伸 (%)"
-    $name:zh-TW: "↕️ 長時鐘垂直延伸 (%)"
-    $name:ru-RU: "↕️ Вертикальное растяжение Tall (%)"
-    $name:de-DE: "↕️ Vertikale Streckung Tall (%)"
-    $name:es-ES: "↕️ Estiramiento vertical Tall (%)"
-    $name:pt-BR: "↕️ Alongamento vertical Tall (%)"
-    $name:fr-FR: "↕️ Étirement vertical Tall (%)"
-    $name:it-IT: "↕️ Estensione verticale Tall (%)"
-    $name:pl-PL: "↕️ Rozciągnięcie pionowe Tall (%)"
-    $name:ja-JP: "↕️ Tall 時計の垂直伸縮 (%)"
-    $name:ko-KR: "↕️ Tall 시계 세로 늘리기 (%)"
-    $name:uk-UA: "↕️ Вертикальне розтягнення Tall (%)"
-    $description: "Adjusts the vertical height stretch of macOS Tall / Stretch digits (100 to 240 percent; 175 is the default tall lock screen look)."
-    $description:tr-TR: "macOS Tall / Stretch rakamlarının dikey boy uzatma oranını ayarlar (%100 ile %240 arası; %175 varsayılan uzun kilit ekranı görünümüdür)."
-    $description:zh-CN: "调整 macOS Tall / Stretch 数字的垂直高度拉伸比例（100% 至 240%；175% 为默认修长锁屏外观）。"
-    $description:zh-TW: "調整 macOS Tall / Stretch 數字的垂直高度延伸比例（100% 至 240%；175% 為預設修長鎖定畫面外觀）。"
-    $description:ru-RU: "Настраивает вертикальное вытягивание цифр macOS Tall / Stretch (от 100 до 240%; 175% — стандартный высокий вид)."
-    $description:de-DE: "Passt die vertikale Höhenstreckung der macOS Tall / Stretch-Ziffern an (100 bis 240 Prozent; 175 ist der Standardwert)."
-    $description:es-ES: "Ajusta el estiramiento vertical de los dígitos de macOS Tall / Stretch (100 a 240 por ciento; 175 es el valor predeterminado)."
-    $description:pt-BR: "Ajusta o alongamento vertical dos dígitos do macOS Tall / Stretch (100 a 240 por cento; 175 é o padrão alto)."
-    $description:fr-FR: "Règle l'étirement vertical des chiffres macOS Tall / Stretch (100 à 240 % ; 175 est l'apparence haute par défaut)."
-    $description:it-IT: "Regola l'estensione verticale delle cifre di macOS Tall / Stretch (dal 100 al 240 percento; 175 è il valore predefinito)."
-    $description:pl-PL: "Reguluje rozciągnięcie pionowe cyfr macOS Tall / Stretch (100 do 240 procent; 175 to domyślny wysoki styl)."
-    $description:ja-JP: "macOS Tall / Stretch の数字の縦方向の伸びを調整します（100〜240%、既定値は 175）。"
-    $description:ko-KR: "macOS Tall / Stretch 숫자의 세로 높이 비율을 조절합니다 (100~240%, 기본값 175)."
-    $description:uk-UA: "Налаштовує вертикальне розтягнення цифр macOS Tall / Stretch (від 100 до 240%; 175 — стандартний високий вигляд)."
-  $name: "✨ macOS Liquid Glass & Sonoma"
-  $name:tr-TR: "✨ macOS Liquid Glass & Sonoma"
-  $name:zh-CN: "✨ macOS Liquid Glass 与 Sonoma"
-  $name:zh-TW: "✨ macOS Liquid Glass 與 Sonoma"
-  $name:ru-RU: "✨ macOS Liquid Glass и Sonoma"
-  $name:de-DE: "✨ macOS Liquid Glass & Sonoma"
-  $name:es-ES: "✨ macOS Liquid Glass y Sonoma"
-  $name:pt-BR: "✨ macOS Liquid Glass e Sonoma"
-  $name:fr-FR: "✨ macOS Liquid Glass & Sonoma"
-  $name:it-IT: "✨ macOS Liquid Glass e Sonoma"
-  $name:pl-PL: "✨ macOS Liquid Glass i Sonoma"
-  $name:ja-JP: "✨ macOS Liquid Glass & Sonoma"
-  $name:ko-KR: "✨ macOS Liquid Glass 및 Sonoma"
-  $name:uk-UA: "✨ macOS Liquid Glass і Sonoma"
+    $description: "Liquid Glass translucency, live backdrop blur, and specular rim intensity for Minimalist Clocks (-1 uses theme default — 80 for Sonoma, 0 for Outline Split & Dual-Weight; 0 disables glass; 1 to 100 adjusts strength)."
+    $description:tr-TR: "Minimalist Saatler için Liquid Glass saydamlık, canlı arka plan bulanıklığı ve kenar parlaklığı (-1 tema varsayılanını kullanır — Sonoma için 80, Outline Split ve Dual-Weight için 0; 0 cam efektini kapatır; 1–100 arası yoğunluğu ayarlar)."
+    $description:zh-CN: "Minimalist Clocks 的液态玻璃半透明、实时背景模糊及高光描边强度（-1 使用主题默认值——Sonoma 为 80，Outline Split 与 Dual-Weight 为 0；0 关闭玻璃效果；1 到 100 调整强度）。"
+    $description:zh-TW: "Minimalist Clocks 的液態玻璃半透明、即時背景模糊與高光邊緣強度（-1 使用佈景主題預設值——Sonoma 為 80，Outline Split 與 Dual-Weight 為 0；0 關閉玻璃效果；1 至 100 調整強度）。"
+    $description:ru-RU: "Прозрачность Liquid Glass, размытие фона и блики по краям для Minimalist Clocks (-1 — по умолчанию темы: 80 для Sonoma, 0 для Outline Split и Dual-Weight; 0 — выкл.; от 1 до 100 — сила эффекта)."
+    $description:de-DE: "Liquid-Glass-Transparenz, Live-Hintergrundunschärfe und Glanzkanten für Minimalist Clocks (-1 nutzt Design-Standard — 80 für Sonoma, 0 für Outline Split & Dual-Weight; 0 deaktiviert Glas; 1 bis 100 regelt die Stärke)."
+    $description:es-ES: "Translucidez Liquid Glass, desenfoque de fondo en vivo y brillo de borde para Minimalist Clocks (-1 usa predeterminado del tema — 80 en Sonoma, 0 en Outline Split y Dual-Weight; 0 desactiva el cristal; 1 a 100 ajusta intensidad)."
+    $description:pt-BR: "Translucidez Liquid Glass, desfoque ao vivo do fundo e brilho de borda para Minimalist Clocks (-1 usa padrão do tema — 80 no Sonoma, 0 em Outline Split e Dual-Weight; 0 desativa o vidro; 1 a 100 ajusta intensidade)."
+    $description:fr-FR: "Translucidité Liquid Glass, flou d'arrière-plan en direct et reflets spéculaires pour Minimalist Clocks (-1 utilise la valeur par défaut — 80 pour Sonoma, 0 pour Outline Split et Dual-Weight ; 0 désactive ; 1 à 100 règle l'intensité)."
+    $description:it-IT: "Traslucenza Liquid Glass, sfocatura dello sfondo in tempo reale e riflessi sui bordi per Minimalist Clocks (-1 usa il valore predefinito — 80 per Sonoma, 0 per Outline Split e Dual-Weight; 0 disattiva; 1–100 regola l'intensità)."
+    $description:pl-PL: "Przezroczystość Liquid Glass, rozmycie tła na żywo i połysk krawędzi dla Minimalist Clocks (-1 używa domyślnej wartości motywu — 80 dla Sonoma, 0 dla Outline Split i Dual-Weight; 0 wyłącza szkło; 1–100 reguluje siłę)."
+    $description:ja-JP: "Minimalist Clocks の Liquid Glass の透明度、背景ぼかし、エッジの反射強度（-1 はテーマ既定値 — Sonoma は 80、Outline Split と Dual-Weight は 0、0 で無効、1〜100 で強さを調整）。"
+    $description:ko-KR: "Minimalist Clocks의 리퀴드 글래스 투명도, 실시간 배경 흐림, 테두리 광택 강도입니다 (-1은 테마 기본값 — Sonoma는 80, Outline Split 및 Dual-Weight는 0, 0은 끄기, 1~100은 강도 조절)."
+    $description:uk-UA: "Напівпрозорість Liquid Glass, розмиття фону в реальному часі та відблиски країв для Minimalist Clocks (-1 — за замовчуванням теми: 80 для Sonoma, 0 для Outline Split і Dual-Weight; 0 — вимк.; 1–100 регулює силу)."
+  $name: "✨ Minimalist Clocks"
+  $name:tr-TR: "✨ Minimalist Saatler"
+  $name:zh-CN: "✨ Minimalist Clocks"
+  $name:zh-TW: "✨ Minimalist Clocks"
+  $name:ru-RU: "✨ Minimalist Clocks"
+  $name:de-DE: "✨ Minimalist Clocks"
+  $name:es-ES: "✨ Minimalist Clocks"
+  $name:pt-BR: "✨ Minimalist Clocks"
+  $name:fr-FR: "✨ Minimalist Clocks"
+  $name:it-IT: "✨ Minimalist Clocks"
+  $name:pl-PL: "✨ Minimalist Clocks"
+  $name:ja-JP: "✨ Minimalist Clocks"
+  $name:ko-KR: "✨ Minimalist Clocks"
+  $name:uk-UA: "✨ Minimalist Clocks"
 - verticalSettings:
   - variant: bahnschrift
     $name: "🧩 Vertical Clock Style"
@@ -2319,207 +3050,6 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $name:ja-JP: "📱 縦型スタック時計 (Vertical Stack)"
   $name:ko-KR: "📱 세로 스택 시계 (Vertical Stack)"
   $name:uk-UA: "📱 Вертикальні годинники (Vertical Stack)"
-- ansiSettings:
-  - colorPreset: amber
-    $name: "🟩 Terminal Color Theme"
-    $name:tr-TR: "🟩 Terminal Renk Teması"
-    $name:zh-CN: "🟩 终端配色方案"
-    $name:zh-TW: "🟩 終端機色彩配置"
-    $name:ru-RU: "🟩 Цветовая схема терминала"
-    $name:de-DE: "🟩 Terminal-Farbschema"
-    $name:es-ES: "🟩 Tema de color de terminal"
-    $name:pt-BR: "🟩 Tema de cores do terminal"
-    $name:fr-FR: "🟩 Thème de couleur du terminal"
-    $name:it-IT: "🟩 Tema colore terminale"
-    $name:pl-PL: "🟩 Motyw kolorystyczny terminala"
-    $name:ja-JP: "🟩 ターミナルカラーテーマ"
-    $name:ko-KR: "🟩 터미널 색상 테마"
-    $name:uk-UA: "🟩 Колірна тема термінала"
-    $description: "Phosphor color palette for the ANSI Shadow ASCII banner."
-    $description:tr-TR: "ANSI Shadow ASCII saati için fosfor renk paleti."
-    $description:zh-CN: "ANSI Shadow ASCII 时钟的荧光配色方案。"
-    $description:zh-TW: "ANSI Shadow ASCII 時鐘的螢光色彩配置。"
-    $description:ru-RU: "Фосфорная цветовая палитра для ASCII-часов ANSI Shadow."
-    $description:de-DE: "Phosphor-Farbpalette für die ANSI Shadow ASCII-Uhr."
-    $description:es-ES: "Paleta de fósforo para el reloj ASCII ANSI Shadow."
-    $description:pt-BR: "Paleta de fósforo para o relógio ASCII ANSI Shadow."
-    $description:fr-FR: "Palette phosphore pour l'horloge ASCII ANSI Shadow."
-    $description:it-IT: "Tavolozza fosforo per l'orologio ASCII ANSI Shadow."
-    $description:pl-PL: "Paleta fosforowa dla zegara ASCII ANSI Shadow."
-    $description:ja-JP: "ANSI Shadow ASCII 時計の蛍光カラーパレット。"
-    $description:ko-KR: "ANSI Shadow ASCII 시계의 인광 색상 팔레트입니다."
-    $description:uk-UA: "Фосфорна колірна палітра для ASCII-годинника ANSI Shadow."
-    $options:
-      - amber: "🔶 Amber CRT (Default)"
-      - green: "🟢 Matrix Green"
-      - cyan: "🩵 Cyber Cyan"
-      - white: "⚪ Classic Monochrome"
-    $options:tr-TR:
-      - amber: "🔶 Kehribar CRT (Varsayılan)"
-      - green: "🟢 Matrix Yeşili"
-      - cyan: "🩵 Siber Camgöbeği"
-      - white: "⚪ Klasik Beyaz"
-    $options:zh-CN:
-      - amber: "🔶 琥珀 CRT（默认）"
-      - green: "🟢 矩阵绿"
-      - cyan: "🩵 赛博青"
-      - white: "⚪ 经典单色白"
-    $options:zh-TW:
-      - amber: "🔶 琥珀 CRT（預設）"
-      - green: "🟢 矩陣綠"
-      - cyan: "🩵 賽博青"
-      - white: "⚪ 經典單色白"
-    $options:ru-RU:
-      - amber: "🔶 Янтарный ЭЛТ (по умолчанию)"
-      - green: "🟢 Матричный зелёный"
-      - cyan: "🩵 Кибер-циан"
-      - white: "⚪ Классический белый"
-    $options:de-DE:
-      - amber: "🔶 Bernstein-CRT (Standard)"
-      - green: "🟢 Matrix-Grün"
-      - cyan: "🩵 Cyber-Cyan"
-      - white: "⚪ Klassisch Weiß"
-    $options:es-ES:
-      - amber: "🔶 CRT ámbar (Predeterminado)"
-      - green: "🟢 Verde Matrix"
-      - cyan: "🩵 Cian cibernético"
-      - white: "⚪ Blanco clásico"
-    $options:pt-BR:
-      - amber: "🔶 CRT âmbar (Padrão)"
-      - green: "🟢 Verde Matrix"
-      - cyan: "🩵 Ciano cibernético"
-      - white: "⚪ Branco clássico"
-    $options:fr-FR:
-      - amber: "🔶 CRT ambre (Par défaut)"
-      - green: "🟢 Vert Matrix"
-      - cyan: "🩵 Cyan cyber"
-      - white: "⚪ Monochrome classique"
-    $options:it-IT:
-      - amber: "🔶 CRT ambra (Predefinito)"
-      - green: "🟢 Verde Matrix"
-      - cyan: "🩵 Ciano cyber"
-      - white: "⚪ Bianco classico"
-    $options:pl-PL:
-      - amber: "🔶 Bursztynowy CRT (Domyślne)"
-      - green: "🟢 Zieleń Matrix"
-      - cyan: "🩵 Cybernetyczny cyjan"
-      - white: "⚪ Klasyczna biel"
-    $options:ja-JP:
-      - amber: "🔶 アンバー CRT（既定）"
-      - green: "🟢 マトリックスグリーン"
-      - cyan: "🩵 サイバーシアン"
-      - white: "⚪ クラシックモノクロ"
-    $options:ko-KR:
-      - amber: "🔶 앰버 CRT (기본값)"
-      - green: "🟢 매트릭스 그린"
-      - cyan: "🩵 사이버 시안"
-      - white: "⚪ 클래식 모노크롬"
-    $options:uk-UA:
-      - amber: "🔶 Бурштиновий ЕПТ (За замовчуванням)"
-      - green: "🟢 Матричний зелений"
-      - cyan: "🩵 Кібер-ціан"
-      - white: "⚪ Класичний білий"
-  - showPromptBar: true
-    $name: "💻 Show Terminal Prompt Header"
-    $name:tr-TR: "💻 Terminal Komut Satırı Başlığını Göster"
-    $name:zh-CN: "💻 显示终端提示符栏"
-    $name:zh-TW: "💻 顯示終端機提示字元列"
-    $name:ru-RU: "💻 Показывать строку терминала"
-    $name:de-DE: "💻 Terminal-Eingabeaufforderung anzeigen"
-    $name:es-ES: "💻 Mostrar encabezado de terminal"
-    $name:pt-BR: "💻 Mostrar cabeçalho do terminal"
-    $name:fr-FR: "💻 Afficher l'en-tête d'invite du terminal"
-    $name:it-IT: "💻 Mostra intestazione prompt terminale"
-    $name:pl-PL: "💻 Pokaż wiersz poleceń terminala"
-    $name:ja-JP: "💻 ターミナルプロンプト行を表示"
-    $name:ko-KR: "💻 터미널 프롬프트 헤더 표시"
-    $name:uk-UA: "💻 Показувати рядок термінала"
-    $description: "Displays the PowerShell prompt line above the ASCII clock."
-    $description:tr-TR: "ASCII saatin üzerinde PowerShell komut satırını görüntüler."
-    $description:zh-CN: "在 ASCII 时钟上方显示 PowerShell 提示符行。"
-    $description:zh-TW: "在 ASCII 時鐘上方顯示 PowerShell 提示字元列。"
-    $description:ru-RU: "Отображает строку приглашения PowerShell над ASCII-часами."
-    $description:de-DE: "Zeigt die PowerShell-Eingabezeile über der ASCII-Uhr an."
-    $description:es-ES: "Muestra la línea de comandos de PowerShell sobre el reloj ASCII."
-    $description:pt-BR: "Exibe a linha de comando do PowerShell acima do relógio ASCII."
-    $description:fr-FR: "Affiche la ligne d'invite PowerShell au-dessus de l'horloge ASCII."
-    $description:it-IT: "Mostra la riga del prompt di PowerShell sopra l'orologio ASCII."
-    $description:pl-PL: "Wyświetla wiersz poleceń PowerShell nad zegarem ASCII."
-    $description:ja-JP: "ASCII 時計の上に PowerShell プロンプト行を表示します。"
-    $description:ko-KR: "ASCII 시계 위에 PowerShell 프롬프트 줄을 표시합니다."
-    $description:uk-UA: "Відображає рядок запиту PowerShell над ASCII-годинником."
-  - showGlow: true
-    $name: "✨ Phosphor Glow Effect"
-    $name:tr-TR: "✨ Fosfor Parlama Efekti"
-    $name:zh-CN: "✨ 荧光发光效果"
-    $name:zh-TW: "✨ 螢光發光效果"
-    $name:ru-RU: "✨ Эффект фосфорного свечения"
-    $name:de-DE: "✨ Phosphor-Leuchteffekt"
-    $name:es-ES: "✨ Efecto de brillo de fósforo"
-    $name:pt-BR: "✨ Efeito de brilho de fósforo"
-    $name:fr-FR: "✨ Effet de lueur phosphore"
-    $name:it-IT: "✨ Effetto bagliore fosforo"
-    $name:pl-PL: "✨ Efekt fosforowej poświaty"
-    $name:ja-JP: "✨ フォスファーグロー効果"
-    $name:ko-KR: "✨ 인광 글로우 효과"
-    $name:uk-UA: "✨ Ефект фосфорного світіння"
-    $description: "Adds a soft phosphor neon glow around the ASCII digits."
-    $description:tr-TR: "ASCII rakamların etrafına yumuşak bir fosfor parlama efekti ekler."
-    $description:zh-CN: "在 ASCII 数字周围添加柔和的荧光发光效果。"
-    $description:zh-TW: "在 ASCII 數字周圍加入柔和的螢光發光效果。"
-    $description:ru-RU: "Добавляет мягкое фосфорное свечение вокруг ASCII-цифр."
-    $description:de-DE: "Fügt ein weiches Phosphor-Leuchten um die ASCII-Ziffern hinzu."
-    $description:es-ES: "Añade un suave brillo de fósforo alrededor de los dígitos ASCII."
-    $description:pt-BR: "Adiciona um brilho suave de fósforo ao redor dos dígitos ASCII."
-    $description:fr-FR: "Ajoute une douce lueur phosphore autour des chiffres ASCII."
-    $description:it-IT: "Aggiunge un morbido bagliore al fosforo attorno alle cifre ASCII."
-    $description:pl-PL: "Dodaje miękką fosforową poświatę wokół cyfr ASCII."
-    $description:ja-JP: "ASCII 数字の周囲に柔らかな蛍光グローを追加します。"
-    $description:ko-KR: "ASCII 숫자 주위에 부드러운 인광 발광 효과를 추가합니다."
-    $description:uk-UA: "Додає м'яке фосфорне світіння навколо ASCII-цифр."
-  - cardOpacity: 165
-    $name: "🪟 Terminal Card Opacity"
-    $name:tr-TR: "🪟 Terminal Kartı Opaklığı"
-    $name:zh-CN: "🪟 终端卡片不透明度"
-    $name:zh-TW: "🪟 終端機卡片不透明度"
-    $name:ru-RU: "🪟 Непрозрачность карточки терминала"
-    $name:de-DE: "🪟 Terminalkarten-Deckkraft"
-    $name:es-ES: "🪟 Opacidad de tarjeta del terminal"
-    $name:pt-BR: "🪟 Opacidade do cartão do terminal"
-    $name:fr-FR: "🪟 Opacité de la carte du terminal"
-    $name:it-IT: "🪟 Opacità scheda del terminale"
-    $name:pl-PL: "🪟 Przezroczystość karty terminala"
-    $name:ja-JP: "🪟 ターミナルカードの不透明度"
-    $name:ko-KR: "🪟 터미널 카드 불투명도"
-    $name:uk-UA: "🪟 Непрозорість картки термінала"
-    $description: "Background opacity of the dark terminal card (0 to 255; set 0 to hide the card, default 165)."
-    $description:tr-TR: "Koyu terminal kartının arka plan opaklığı (0 ile 255 arası; kartı gizlemek için 0 yapın, varsayılan 165)."
-    $description:zh-CN: "深色终端卡片的背景不透明度（0 到 255；设为 0 可隐藏卡片，默认 165）。"
-    $description:zh-TW: "深色終端機卡片的背景不透明度（0 到 255；設為 0 可隱藏卡片，預設 165）。"
-    $description:ru-RU: "Непрозрачность фона тёмной карточки терминала (от 0 до 255; 0 скрывает карточку, по умолчанию 165)."
-    $description:de-DE: "Hintergrunddeckkraft der dunklen Terminalkarte (0 bis 255; 0 blendet die Karte aus, Standard 165)."
-    $description:es-ES: "Opacidad de fondo de la tarjeta oscura del terminal (0 a 255; 0 oculta la tarjeta, predeterminado 165)."
-    $description:pt-BR: "Opacidade de fundo do cartão escuro do terminal (0 a 255; 0 oculta o cartão, padrão 165)."
-    $description:fr-FR: "Opacité d'arrière-plan de la carte sombre du terminal (0 à 255 ; 0 masque la carte, par défaut 165)."
-    $description:it-IT: "Opacità dello sfondo della scheda scura del terminale (da 0 a 255; 0 nasconde la scheda, predefinito 165)."
-    $description:pl-PL: "Krycie tła ciemnej karty terminala (od 0 do 255; 0 ukrywa kartę, domyślnie 165)."
-    $description:ja-JP: "ダークターミナルカードの背景不透明度（0〜255、0 でカードを非表示、既定値 165）。"
-    $description:ko-KR: "다크 터미널 카드의 배경 불투명도입니다(0~255, 0으로 설정 시 카드 숨김, 기본값 165)."
-    $description:uk-UA: "Непрозорість фону темної картки термінала (від 0 до 255; 0 приховує картку, за замовчуванням 165)."
-  $name: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:tr-TR: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:zh-CN: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:zh-TW: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:ru-RU: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:de-DE: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:es-ES: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:pt-BR: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:fr-FR: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:it-IT: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:pl-PL: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:ja-JP: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:ko-KR: "🖥️ ANSI Shadow (Terminal ASCII)"
-  $name:uk-UA: "🖥️ ANSI Shadow (Terminal ASCII)"
 - flipSettings:
   - glassOpacity: 45
     $name: "🪟 Glass Opacity (Modern Flip Cards)"
@@ -2861,6 +3391,207 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
   $name:ja-JP: "⏳ Flip 時計（Modern & Classic）"
   $name:ko-KR: "⏳ Flip 시계 (Modern & Classic)"
   $name:uk-UA: "⏳ Перекидні годинники (Modern & Classic)"
+- ansiSettings:
+  - colorPreset: amber
+    $name: "🟩 Terminal Color Theme"
+    $name:tr-TR: "🟩 Terminal Renk Teması"
+    $name:zh-CN: "🟩 终端配色方案"
+    $name:zh-TW: "🟩 終端機色彩配置"
+    $name:ru-RU: "🟩 Цветовая схема терминала"
+    $name:de-DE: "🟩 Terminal-Farbschema"
+    $name:es-ES: "🟩 Tema de color de terminal"
+    $name:pt-BR: "🟩 Tema de cores do terminal"
+    $name:fr-FR: "🟩 Thème de couleur du terminal"
+    $name:it-IT: "🟩 Tema colore terminale"
+    $name:pl-PL: "🟩 Motyw kolorystyczny terminala"
+    $name:ja-JP: "🟩 ターミナルカラーテーマ"
+    $name:ko-KR: "🟩 터미널 색상 테마"
+    $name:uk-UA: "🟩 Колірна тема термінала"
+    $description: "Phosphor color palette for the ANSI Shadow ASCII banner."
+    $description:tr-TR: "ANSI Shadow ASCII saati için fosfor renk paleti."
+    $description:zh-CN: "ANSI Shadow ASCII 时钟的荧光配色方案。"
+    $description:zh-TW: "ANSI Shadow ASCII 時鐘的螢光色彩配置。"
+    $description:ru-RU: "Фосфорная цветовая палитра для ASCII-часов ANSI Shadow."
+    $description:de-DE: "Phosphor-Farbpalette für die ANSI Shadow ASCII-Uhr."
+    $description:es-ES: "Paleta de fósforo para el reloj ASCII ANSI Shadow."
+    $description:pt-BR: "Paleta de fósforo para o relógio ASCII ANSI Shadow."
+    $description:fr-FR: "Palette phosphore pour l'horloge ASCII ANSI Shadow."
+    $description:it-IT: "Tavolozza fosforo per l'orologio ASCII ANSI Shadow."
+    $description:pl-PL: "Paleta fosforowa dla zegara ASCII ANSI Shadow."
+    $description:ja-JP: "ANSI Shadow ASCII 時計の蛍光カラーパレット。"
+    $description:ko-KR: "ANSI Shadow ASCII 시계의 인광 색상 팔레트입니다."
+    $description:uk-UA: "Фосфорна колірна палітра для ASCII-годинника ANSI Shadow."
+    $options:
+      - amber: "🔶 Amber CRT (Default)"
+      - green: "🟢 Matrix Green"
+      - cyan: "🩵 Cyber Cyan"
+      - white: "⚪ Classic Monochrome"
+    $options:tr-TR:
+      - amber: "🔶 Kehribar CRT (Varsayılan)"
+      - green: "🟢 Matrix Yeşili"
+      - cyan: "🩵 Siber Camgöbeği"
+      - white: "⚪ Klasik Beyaz"
+    $options:zh-CN:
+      - amber: "🔶 琥珀 CRT（默认）"
+      - green: "🟢 矩阵绿"
+      - cyan: "🩵 赛博青"
+      - white: "⚪ 经典单色白"
+    $options:zh-TW:
+      - amber: "🔶 琥珀 CRT（預設）"
+      - green: "🟢 矩陣綠"
+      - cyan: "🩵 賽博青"
+      - white: "⚪ 經典單色白"
+    $options:ru-RU:
+      - amber: "🔶 Янтарный ЭЛТ (по умолчанию)"
+      - green: "🟢 Матричный зелёный"
+      - cyan: "🩵 Кибер-циан"
+      - white: "⚪ Классический белый"
+    $options:de-DE:
+      - amber: "🔶 Bernstein-CRT (Standard)"
+      - green: "🟢 Matrix-Grün"
+      - cyan: "🩵 Cyber-Cyan"
+      - white: "⚪ Klassisch Weiß"
+    $options:es-ES:
+      - amber: "🔶 CRT ámbar (Predeterminado)"
+      - green: "🟢 Verde Matrix"
+      - cyan: "🩵 Cian cibernético"
+      - white: "⚪ Blanco clásico"
+    $options:pt-BR:
+      - amber: "🔶 CRT âmbar (Padrão)"
+      - green: "🟢 Verde Matrix"
+      - cyan: "🩵 Ciano cibernético"
+      - white: "⚪ Branco clássico"
+    $options:fr-FR:
+      - amber: "🔶 CRT ambre (Par défaut)"
+      - green: "🟢 Vert Matrix"
+      - cyan: "🩵 Cyan cyber"
+      - white: "⚪ Monochrome classique"
+    $options:it-IT:
+      - amber: "🔶 CRT ambra (Predefinito)"
+      - green: "🟢 Verde Matrix"
+      - cyan: "🩵 Ciano cyber"
+      - white: "⚪ Bianco classico"
+    $options:pl-PL:
+      - amber: "🔶 Bursztynowy CRT (Domyślne)"
+      - green: "🟢 Zieleń Matrix"
+      - cyan: "🩵 Cybernetyczny cyjan"
+      - white: "⚪ Klasyczna biel"
+    $options:ja-JP:
+      - amber: "🔶 アンバー CRT（既定）"
+      - green: "🟢 マトリックスグリーン"
+      - cyan: "🩵 サイバーシアン"
+      - white: "⚪ クラシックモノクロ"
+    $options:ko-KR:
+      - amber: "🔶 앰버 CRT (기본값)"
+      - green: "🟢 매트릭스 그린"
+      - cyan: "🩵 사이버 시안"
+      - white: "⚪ 클래식 모노크롬"
+    $options:uk-UA:
+      - amber: "🔶 Бурштиновий ЕПТ (За замовчуванням)"
+      - green: "🟢 Матричний зелений"
+      - cyan: "🩵 Кібер-ціан"
+      - white: "⚪ Класичний білий"
+  - showPromptBar: true
+    $name: "💻 Show Terminal Prompt Header"
+    $name:tr-TR: "💻 Terminal Komut Satırı Başlığını Göster"
+    $name:zh-CN: "💻 显示终端提示符栏"
+    $name:zh-TW: "💻 顯示終端機提示字元列"
+    $name:ru-RU: "💻 Показывать строку терминала"
+    $name:de-DE: "💻 Terminal-Eingabeaufforderung anzeigen"
+    $name:es-ES: "💻 Mostrar encabezado de terminal"
+    $name:pt-BR: "💻 Mostrar cabeçalho do terminal"
+    $name:fr-FR: "💻 Afficher l'en-tête d'invite du terminal"
+    $name:it-IT: "💻 Mostra intestazione prompt terminale"
+    $name:pl-PL: "💻 Pokaż wiersz poleceń terminala"
+    $name:ja-JP: "💻 ターミナルプロンプト行を表示"
+    $name:ko-KR: "💻 터미널 프롬프트 헤더 표시"
+    $name:uk-UA: "💻 Показувати рядок термінала"
+    $description: "Displays the PowerShell prompt line above the ASCII clock."
+    $description:tr-TR: "ASCII saatin üzerinde PowerShell komut satırını görüntüler."
+    $description:zh-CN: "在 ASCII 时钟上方显示 PowerShell 提示符行。"
+    $description:zh-TW: "在 ASCII 時鐘上方顯示 PowerShell 提示字元列。"
+    $description:ru-RU: "Отображает строку приглашения PowerShell над ASCII-часами."
+    $description:de-DE: "Zeigt die PowerShell-Eingabezeile über der ASCII-Uhr an."
+    $description:es-ES: "Muestra la línea de comandos de PowerShell sobre el reloj ASCII."
+    $description:pt-BR: "Exibe a linha de comando do PowerShell acima do relógio ASCII."
+    $description:fr-FR: "Affiche la ligne d'invite PowerShell au-dessus de l'horloge ASCII."
+    $description:it-IT: "Mostra la riga del prompt di PowerShell sopra l'orologio ASCII."
+    $description:pl-PL: "Wyświetla wiersz poleceń PowerShell nad zegarem ASCII."
+    $description:ja-JP: "ASCII 時計の上に PowerShell プロンプト行を表示します。"
+    $description:ko-KR: "ASCII 시계 위에 PowerShell 프롬프트 줄을 표시합니다."
+    $description:uk-UA: "Відображає рядок запиту PowerShell над ASCII-годинником."
+  - showGlow: true
+    $name: "✨ Phosphor Glow Effect"
+    $name:tr-TR: "✨ Fosfor Parlama Efekti"
+    $name:zh-CN: "✨ 荧光发光效果"
+    $name:zh-TW: "✨ 螢光發光效果"
+    $name:ru-RU: "✨ Эффект фосфорного свечения"
+    $name:de-DE: "✨ Phosphor-Leuchteffekt"
+    $name:es-ES: "✨ Efecto de brillo de fósforo"
+    $name:pt-BR: "✨ Efeito de brilho de fósforo"
+    $name:fr-FR: "✨ Effet de lueur phosphore"
+    $name:it-IT: "✨ Effetto bagliore fosforo"
+    $name:pl-PL: "✨ Efekt fosforowej poświaty"
+    $name:ja-JP: "✨ フォスファーグロー効果"
+    $name:ko-KR: "✨ 인광 글로우 효과"
+    $name:uk-UA: "✨ Ефект фосфорного світіння"
+    $description: "Adds a soft phosphor neon glow around the ASCII digits."
+    $description:tr-TR: "ASCII rakamların etrafına yumuşak bir fosfor parlama efekti ekler."
+    $description:zh-CN: "在 ASCII 数字周围添加柔和的荧光发光效果。"
+    $description:zh-TW: "在 ASCII 數字周圍加入柔和的螢光發光效果。"
+    $description:ru-RU: "Добавляет мягкое фосфорное свечение вокруг ASCII-цифр."
+    $description:de-DE: "Fügt ein weiches Phosphor-Leuchten um die ASCII-Ziffern hinzu."
+    $description:es-ES: "Añade un suave brillo de fósforo alrededor de los dígitos ASCII."
+    $description:pt-BR: "Adiciona um brilho suave de fósforo ao redor dos dígitos ASCII."
+    $description:fr-FR: "Ajoute une douce lueur phosphore autour des chiffres ASCII."
+    $description:it-IT: "Aggiunge un morbido bagliore al fosforo attorno alle cifre ASCII."
+    $description:pl-PL: "Dodaje miękką fosforową poświatę wokół cyfr ASCII."
+    $description:ja-JP: "ASCII 数字の周囲に柔らかな蛍光グローを追加します。"
+    $description:ko-KR: "ASCII 숫자 주위에 부드러운 인광 발광 효과를 추가합니다."
+    $description:uk-UA: "Додає м'яке фосфорне світіння навколо ASCII-цифр."
+  - cardOpacity: 165
+    $name: "🪟 Terminal Card Opacity"
+    $name:tr-TR: "🪟 Terminal Kartı Opaklığı"
+    $name:zh-CN: "🪟 终端卡片不透明度"
+    $name:zh-TW: "🪟 終端機卡片不透明度"
+    $name:ru-RU: "🪟 Непрозрачность карточки терминала"
+    $name:de-DE: "🪟 Terminalkarten-Deckkraft"
+    $name:es-ES: "🪟 Opacidad de tarjeta del terminal"
+    $name:pt-BR: "🪟 Opacidade do cartão do terminal"
+    $name:fr-FR: "🪟 Opacité de la carte du terminal"
+    $name:it-IT: "🪟 Opacità scheda del terminale"
+    $name:pl-PL: "🪟 Przezroczystość karty terminala"
+    $name:ja-JP: "🪟 ターミナルカードの不透明度"
+    $name:ko-KR: "🪟 터미널 카드 불투명도"
+    $name:uk-UA: "🪟 Непрозорість картки термінала"
+    $description: "Background opacity of the dark terminal card (0 to 255; set 0 to hide the card, default 165)."
+    $description:tr-TR: "Koyu terminal kartının arka plan opaklığı (0 ile 255 arası; kartı gizlemek için 0 yapın, varsayılan 165)."
+    $description:zh-CN: "深色终端卡片的背景不透明度（0 到 255；设为 0 可隐藏卡片，默认 165）。"
+    $description:zh-TW: "深色終端機卡片的背景不透明度（0 到 255；設為 0 可隱藏卡片，預設 165）。"
+    $description:ru-RU: "Непрозрачность фона тёмной карточки терминала (от 0 до 255; 0 скрывает карточку, по умолчанию 165)."
+    $description:de-DE: "Hintergrunddeckkraft der dunklen Terminalkarte (0 bis 255; 0 blendet die Karte aus, Standard 165)."
+    $description:es-ES: "Opacidad de fondo de la tarjeta oscura del terminal (0 a 255; 0 oculta la tarjeta, predeterminado 165)."
+    $description:pt-BR: "Opacidade de fundo do cartão escuro do terminal (0 a 255; 0 oculta o cartão, padrão 165)."
+    $description:fr-FR: "Opacité d'arrière-plan de la carte sombre du terminal (0 à 255 ; 0 masque la carte, par défaut 165)."
+    $description:it-IT: "Opacità dello sfondo della scheda scura del terminale (da 0 a 255; 0 nasconde la scheda, predefinito 165)."
+    $description:pl-PL: "Krycie tła ciemnej karty terminala (od 0 do 255; 0 ukrywa kartę, domyślnie 165)."
+    $description:ja-JP: "ダークターミナルカードの背景不透明度（0〜255、0 でカードを非表示、既定値 165）。"
+    $description:ko-KR: "다크 터미널 카드의 배경 불투명도입니다(0~255, 0으로 설정 시 카드 숨김, 기본값 165)."
+    $description:uk-UA: "Непрозорість фону темної картки термінала (від 0 до 255; 0 приховує картку, за замовчуванням 165)."
+  $name: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:tr-TR: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:zh-CN: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:zh-TW: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:ru-RU: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:de-DE: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:es-ES: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:pt-BR: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:fr-FR: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:it-IT: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:pl-PL: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:ja-JP: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:ko-KR: "🖥️ ANSI Shadow (Terminal ASCII)"
+  $name:uk-UA: "🖥️ ANSI Shadow (Terminal ASCII)"
 - cyberpunkSettings:
   - colorPreset: default
     $name: "🎯 HUD Color Preset"
@@ -3038,18 +3769,23 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
 
 #include <windows.h>
 #undef GetCurrentTime
+#include <roapi.h>
 #include <powrprof.h>
 #include <d2d1.h>
 #include <d2d1effects.h>
-#include <dwrite.h>
+#include <dwrite_3.h>
 #include <windhawk_api.h>
 #include <windhawk_utils.h>
+#include <winrt/Windows.ApplicationModel.h>
+#include <winrt/Windows.ApplicationModel.Core.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Windows.Graphics.h>
 #include <winrt/Windows.Graphics.Effects.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
@@ -3066,8 +3802,11 @@ Feedback, bug reports, and theme suggestions are warmly welcomed! If you'd like 
 #include <string>
 #include <vector>
 
+namespace wac = winrt::Windows::ApplicationModel::Core;
+namespace wg = winrt::Windows::Graphics;
 namespace wge = winrt::Windows::Graphics::Effects;
 namespace wuc = winrt::Windows::UI::Composition;
+namespace wucore = winrt::Windows::UI::Core;
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxc = winrt::Windows::UI::Xaml::Controls;
 namespace wuxd = winrt::Windows::UI::Xaml::Documents;
@@ -3102,10 +3841,19 @@ struct FlipThemeSettings {
 };
 
 struct MinimalistThemeSettings {
+    std::wstring variant;
     std::wstring fontWeight;
     bool hasCustomTextColor;
     wu::Color textColor;
     std::wstring fontFamily;
+    bool showShadow;
+    int liquidGlass;
+};
+
+struct MacosGlassThemeSettings {
+    std::wstring fontWeight;
+    bool hasCustomTextColor;
+    wu::Color textColor;
     bool showShadow;
     int liquidGlass;
     int verticalStretch;
@@ -3128,11 +3876,15 @@ struct AnsiThemeSettings {
 struct ModSettings {
     std::wstring clockStyle;
     std::wstring timeFormat;
+    std::wstring dateFormat;
     bool showSeconds;
     int glassOpacity;
     int clockFontSize;
+    int rawClockFontSize;
     int verticalOffset;
+    int horizontalOffset;
     std::wstring clockAlignment;
+    std::wstring rawClockAlignment;
     bool hideDefaultWidgets;
     bool showDateCapsule;
     bool showBatteryStatus;
@@ -3140,6 +3892,7 @@ struct ModSettings {
     VerticalThemeSettings vertical;
     FlipThemeSettings flip;
     MinimalistThemeSettings minimalist;
+    MacosGlassThemeSettings macosGlass;
     CyberpunkThemeSettings cyberpunk;
     AnsiThemeSettings ansi;
 } g_settings;
@@ -3196,20 +3949,27 @@ inline bool TryParseHexColor(const std::wstring& input, wu::Color& outColor) {
 }
 
 inline bool ResolveColorSetting(const std::wstring& input, wu::Color& outColor) {
-    if (input.empty() || input == L"default") return false;
-    if (input == L"white")   { outColor = wu::Colors::White(); return true; }
-    if (input == L"black")   { outColor = wu::ColorHelper::FromArgb(255, 18, 18, 18); return true; }
-    if (input == L"silver")  { outColor = wu::ColorHelper::FromArgb(255, 200, 208, 216); return true; }
-    if (input == L"red")     { outColor = wu::ColorHelper::FromArgb(255, 239, 68, 68); return true; }
-    if (input == L"orange")  { outColor = wu::ColorHelper::FromArgb(255, 249, 115, 22); return true; }
-    if (input == L"yellow")  { outColor = wu::ColorHelper::FromArgb(255, 250, 204, 21); return true; }
-    if (input == L"cyan")    { outColor = wu::ColorHelper::FromArgb(255, 0, 245, 255); return true; }
-    if (input == L"blue")    { outColor = wu::ColorHelper::FromArgb(255, 96, 165, 250); return true; }
-    if (input == L"green")   { outColor = wu::ColorHelper::FromArgb(255, 0, 255, 136); return true; }
-    if (input == L"amber")   { outColor = wu::ColorHelper::FromArgb(255, 255, 176, 0); return true; }
-    if (input == L"coral")   { outColor = wu::ColorHelper::FromArgb(255, 255, 90, 95); return true; }
-    if (input == L"magenta") { outColor = wu::ColorHelper::FromArgb(255, 255, 59, 154); return true; }
-    if (input == L"violet")  { outColor = wu::ColorHelper::FromArgb(255, 167, 139, 250); return true; }
+    if (input.empty()) return false;
+    std::wstring lower;
+    lower.reserve(input.size());
+    for (wchar_t c : input) {
+        if (c == L' ' || c == L'\t') continue;
+        lower.push_back((c >= L'A' && c <= L'Z') ? (wchar_t)(c - L'A' + L'a') : c);
+    }
+    if (lower.empty() || lower == L"default") return false;
+    if (lower == L"white")   { outColor = wu::Colors::White(); return true; }
+    if (lower == L"black")   { outColor = wu::ColorHelper::FromArgb(255, 18, 18, 18); return true; }
+    if (lower == L"silver")  { outColor = wu::ColorHelper::FromArgb(255, 200, 208, 216); return true; }
+    if (lower == L"red")     { outColor = wu::ColorHelper::FromArgb(255, 239, 68, 68); return true; }
+    if (lower == L"orange")  { outColor = wu::ColorHelper::FromArgb(255, 249, 115, 22); return true; }
+    if (lower == L"yellow")  { outColor = wu::ColorHelper::FromArgb(255, 250, 204, 21); return true; }
+    if (lower == L"cyan")    { outColor = wu::ColorHelper::FromArgb(255, 0, 245, 255); return true; }
+    if (lower == L"blue")    { outColor = wu::ColorHelper::FromArgb(255, 96, 165, 250); return true; }
+    if (lower == L"green")   { outColor = wu::ColorHelper::FromArgb(255, 0, 255, 136); return true; }
+    if (lower == L"amber")   { outColor = wu::ColorHelper::FromArgb(255, 255, 176, 0); return true; }
+    if (lower == L"coral")   { outColor = wu::ColorHelper::FromArgb(255, 255, 90, 95); return true; }
+    if (lower == L"magenta") { outColor = wu::ColorHelper::FromArgb(255, 255, 59, 154); return true; }
+    if (lower == L"violet")  { outColor = wu::ColorHelper::FromArgb(255, 167, 139, 250); return true; }
     return TryParseHexColor(input, outColor);
 }
 
@@ -3243,6 +4003,8 @@ bool DetectSystemIs12Hour() {
     }
     return false;
 }
+
+void UpdateTickCadenceFromSettings();
 
 // Loads every setting. Before the UI hook is installed this may run on any
 // thread; afterwards it must run on the lock screen UI thread.
@@ -3301,14 +4063,30 @@ void LoadSettings() {
         g_settings.showSeconds = supportsSeconds && !autoOff;
     }
 
-    g_settings.glassOpacity = Wh_GetIntSetting(L"flipSettings.glassOpacity");
-    if (g_settings.glassOpacity < 0) g_settings.glassOpacity = 0;
-    if (g_settings.glassOpacity > 255) g_settings.glassOpacity = 255;
+    g_settings.glassOpacity = std::clamp(Wh_GetIntSetting(L"flipSettings.glassOpacity"), 0, 255);
+
+    g_settings.minimalist.variant = ReadStringSetting(L"minimalistSettings.variant", L"sonoma");
+    if (g_settings.minimalist.variant != L"sonoma" &&
+        g_settings.minimalist.variant != L"outlineSplit" &&
+        g_settings.minimalist.variant != L"dualWeightBar") {
+        g_settings.minimalist.variant = L"sonoma";
+    }
 
     int fontSetting = Wh_GetIntSetting(L"clockFontSize");
     if (fontSetting <= 0) {
+        g_settings.rawClockFontSize = 0;
+    } else {
+        g_settings.rawClockFontSize = std::clamp(fontSetting, 20, 300);
+    }
+    if (fontSetting <= 0) {
         if (g_settings.clockStyle == L"macos") {
-            fontSetting = 95;
+            if (g_settings.minimalist.variant == L"outlineSplit") {
+                fontSetting = 105;
+            } else if (g_settings.minimalist.variant == L"dualWeightBar") {
+                fontSetting = 92;
+            } else {
+                fontSetting = 95;
+            }
         } else if (g_settings.clockStyle == L"macosTall") {
             fontSetting = 100;
         } else if (IsMacosGlassStyle(g_settings.clockStyle)) {
@@ -3321,26 +4099,40 @@ void LoadSettings() {
             fontSetting = 165;
         }
     }
-    if (fontSetting < 20) fontSetting = 20;
-    if (fontSetting > 300) fontSetting = 300;
-    g_settings.clockFontSize = fontSetting;
+    g_settings.clockFontSize = std::clamp(fontSetting, 20, 300);
 
-    g_settings.verticalOffset = Wh_GetIntSetting(L"verticalOffset");
-    if (g_settings.verticalOffset < -200) g_settings.verticalOffset = -200;
-    if (g_settings.verticalOffset > 400) g_settings.verticalOffset = 400;
+    g_settings.verticalOffset = std::clamp(Wh_GetIntSetting(L"verticalOffset"), -400, 600);
+    g_settings.horizontalOffset = std::clamp(Wh_GetIntSetting(L"horizontalOffset"), -600, 600);
 
     std::wstring rawAlign = ReadStringSetting(L"clockAlignment", L"auto");
-    if (rawAlign != L"auto" && rawAlign != L"topCenter" && rawAlign != L"center" &&
-        rawAlign != L"bottomLeft" && rawAlign != L"left" && rawAlign != L"right") {
+    if (rawAlign != L"auto" &&
+        rawAlign != L"topLeft" && rawAlign != L"topCenter" && rawAlign != L"topRight" &&
+        rawAlign != L"left" && rawAlign != L"center" && rawAlign != L"right" &&
+        rawAlign != L"bottomLeft" && rawAlign != L"bottomCenter" && rawAlign != L"bottomRight") {
         rawAlign = L"auto";
     }
+    g_settings.rawClockAlignment = rawAlign;
 
     // "auto" maps to the theme default; an explicit choice is always honored.
-    g_settings.clockAlignment = (rawAlign == L"auto")
-        ? (g_settings.clockStyle == L"macos"
-            ? L"bottomLeft"
-            : (IsMacosGlassStyle(g_settings.clockStyle) ? L"topCenter" : L"center"))
-        : rawAlign;
+    if (rawAlign == L"auto") {
+        if (g_settings.clockStyle == L"macos") {
+            if (g_settings.minimalist.variant == L"dualWeightBar") {
+                g_settings.clockAlignment = L"left";
+            } else if (g_settings.minimalist.variant == L"outlineSplit") {
+                g_settings.clockAlignment = L"topCenter";
+            } else {
+                g_settings.clockAlignment = L"bottomLeft";
+            }
+        } else if (IsMacosGlassStyle(g_settings.clockStyle)) {
+            g_settings.clockAlignment = L"topCenter";
+        } else {
+            g_settings.clockAlignment = L"center";
+        }
+    } else {
+        g_settings.clockAlignment = rawAlign;
+    }
+
+    g_settings.dateFormat = ReadStringSetting(L"dateFormat", L"auto");
 
     g_settings.hideDefaultWidgets = Wh_GetIntSetting(L"hideDefaultWidgets") != 0;
     g_settings.showDateCapsule = Wh_GetIntSetting(L"showDateCapsule") != 0;
@@ -3357,9 +4149,7 @@ void LoadSettings() {
         g_settings.pixel.ledColor = wu::Colors::White();
     }
     g_settings.pixel.showBackplate = Wh_GetIntSetting(L"pixelSettings.showBackplate") != 0;
-    g_settings.pixel.backplateOpacity = Wh_GetIntSetting(L"pixelSettings.backplateOpacity");
-    if (g_settings.pixel.backplateOpacity < 0) g_settings.pixel.backplateOpacity = 0;
-    if (g_settings.pixel.backplateOpacity > 255) g_settings.pixel.backplateOpacity = 255;
+    g_settings.pixel.backplateOpacity = std::clamp(Wh_GetIntSetting(L"pixelSettings.backplateOpacity"), 0, 255);
 
     // 2. Vertical Stack settings group
     std::wstring configuredVerticalVariant = ReadStringSetting(L"verticalSettings.variant", L"bahnschrift");
@@ -3373,32 +4163,25 @@ void LoadSettings() {
     } else {
         g_settings.vertical.variant = configuredVerticalVariant;
     }
-    g_settings.vertical.rowSpacing = Wh_GetIntSetting(L"verticalSettings.rowSpacing");
-    if (g_settings.vertical.rowSpacing < -60) g_settings.vertical.rowSpacing = -60;
-    if (g_settings.vertical.rowSpacing > 120) g_settings.vertical.rowSpacing = 120;
+    g_settings.vertical.rowSpacing = std::clamp(Wh_GetIntSetting(L"verticalSettings.rowSpacing"), -60, 120);
     g_settings.vertical.minuteOpacity = Wh_GetIntSetting(L"verticalSettings.minuteOpacity");
     if (g_settings.vertical.minuteOpacity != 0) {
-        if (g_settings.vertical.minuteOpacity < 10) g_settings.vertical.minuteOpacity = 10;
-        if (g_settings.vertical.minuteOpacity > 100) g_settings.vertical.minuteOpacity = 100;
+        g_settings.vertical.minuteOpacity = std::clamp(g_settings.vertical.minuteOpacity, 10, 100);
     }
     g_settings.vertical.hasCustomTextColor =
         ResolveColorSetting(ReadStringSetting(L"verticalSettings.textColor", L"default"), g_settings.vertical.textColor);
     g_settings.vertical.fontFamily = ReadStringSetting(L"verticalSettings.fontFamily", L"default");
     if (g_settings.vertical.fontFamily == L"default") g_settings.vertical.fontFamily.clear();
     g_settings.vertical.showShadow = Wh_GetIntSetting(L"verticalSettings.showShadow") != 0;
-    g_settings.vertical.liquidGlass = Wh_GetIntSetting(L"verticalSettings.liquidGlass");
-    if (g_settings.vertical.liquidGlass < 0) g_settings.vertical.liquidGlass = 0;
-    if (g_settings.vertical.liquidGlass > 100) g_settings.vertical.liquidGlass = 100;
+    g_settings.vertical.liquidGlass = std::clamp(Wh_GetIntSetting(L"verticalSettings.liquidGlass"), 0, 100);
 
     // 3. Flip Clock settings group
-    g_settings.flip.cornerRadius = Wh_GetIntSetting(L"flipSettings.cornerRadius");
-    if (g_settings.flip.cornerRadius < -1) g_settings.flip.cornerRadius = -1;
-    if (g_settings.flip.cornerRadius > 48) g_settings.flip.cornerRadius = 48;
+    g_settings.flip.cornerRadius = std::clamp(Wh_GetIntSetting(L"flipSettings.cornerRadius"), -1, 48);
     g_settings.flip.showSplitSeam = Wh_GetIntSetting(L"flipSettings.showSplitSeam") != 0;
     g_settings.flip.hasCustomDigitColor =
         ResolveColorSetting(ReadStringSetting(L"flipSettings.digitColor", L"default"), g_settings.flip.digitColor);
 
-    // 4. Minimalist Sonoma & Aura settings group
+    // 4. Minimalist Clocks settings group (Sonoma, Outline Split, Dual-Weight Horizontal)
     g_settings.minimalist.fontWeight = ReadStringSetting(L"minimalistSettings.fontWeight", L"default");
     if (g_settings.minimalist.fontWeight != L"default" &&
         g_settings.minimalist.fontWeight != L"thin" &&
@@ -3413,13 +4196,67 @@ void LoadSettings() {
     g_settings.minimalist.fontFamily = ReadStringSetting(L"minimalistSettings.fontFamily", L"default");
     if (g_settings.minimalist.fontFamily == L"default") g_settings.minimalist.fontFamily.clear();
     g_settings.minimalist.showShadow = Wh_GetIntSetting(L"minimalistSettings.showShadow") != 0;
-    g_settings.minimalist.liquidGlass = Wh_GetIntSetting(L"minimalistSettings.liquidGlass");
-    if (g_settings.minimalist.liquidGlass < -1) g_settings.minimalist.liquidGlass = -1;
-    if (g_settings.minimalist.liquidGlass > 100) g_settings.minimalist.liquidGlass = 100;
-    g_settings.minimalist.verticalStretch = Wh_GetIntSetting(L"minimalistSettings.verticalStretch");
-    if (g_settings.minimalist.verticalStretch == 0) g_settings.minimalist.verticalStretch = 175;
-    if (g_settings.minimalist.verticalStretch < 100) g_settings.minimalist.verticalStretch = 100;
-    if (g_settings.minimalist.verticalStretch > 240) g_settings.minimalist.verticalStretch = 240;
+    g_settings.minimalist.liquidGlass = std::clamp(Wh_GetIntSetting(L"minimalistSettings.liquidGlass"), -1, 100);
+
+    // 4b. macOS Liquid Glass settings group (Stencil, Rails, Tall / Stretch)
+    // Seamless v3.1 -> v3.2 backward-compatibility: in v3.1, macOS Liquid Glass shared minimalistSettings
+    // (including minimalistSettings.verticalStretch, which is now moved here). Only migrate when no
+    // macosGlassSettings keys exist in storage yet; when partial/sparse raw JSON omits boolean/int keys
+    // alongside no string keys, preserve YAML defaults (showShadow=true, liquidGlass=-1, verticalStretch=175).
+    int legacyVerticalStretch = Wh_GetIntSetting(L"minimalistSettings.verticalStretch");
+    bool hasLegacyMacosGlassConfig = (legacyVerticalStretch > 0);
+
+    std::wstring rawGlassWeightSetting = ReadStringSetting(L"macosGlassSettings.fontWeight", L"");
+    std::wstring rawGlassColorSetting = ReadStringSetting(L"macosGlassSettings.textColor", L"");
+    int rawGlassShadowSetting = Wh_GetIntSetting(L"macosGlassSettings.showShadow");
+    int rawGlassLiquidSetting = Wh_GetIntSetting(L"macosGlassSettings.liquidGlass");
+    int rawGlassStretchSetting = Wh_GetIntSetting(L"macosGlassSettings.verticalStretch");
+    bool hasGlassStringKeys = !rawGlassWeightSetting.empty() || !rawGlassColorSetting.empty();
+    bool hasExplicitMacosGlassConfig =
+        hasGlassStringKeys || (rawGlassShadowSetting != 0) ||
+        (rawGlassLiquidSetting != 0) || (rawGlassStretchSetting != 0);
+
+    if (!hasExplicitMacosGlassConfig && hasLegacyMacosGlassConfig) {
+        g_settings.macosGlass.fontWeight = g_settings.minimalist.fontWeight;
+        g_settings.macosGlass.hasCustomTextColor = g_settings.minimalist.hasCustomTextColor;
+        g_settings.macosGlass.textColor = g_settings.minimalist.textColor;
+        g_settings.macosGlass.showShadow = g_settings.minimalist.showShadow;
+        g_settings.macosGlass.liquidGlass = g_settings.minimalist.liquidGlass;
+        g_settings.macosGlass.verticalStretch = std::clamp(legacyVerticalStretch, 100, 240);
+    } else if (!hasExplicitMacosGlassConfig) {
+        g_settings.macosGlass.fontWeight = L"default";
+        g_settings.macosGlass.hasCustomTextColor = false;
+        g_settings.macosGlass.showShadow = true;
+        g_settings.macosGlass.liquidGlass = -1;
+        g_settings.macosGlass.verticalStretch = 175;
+    } else {
+        std::wstring rawGlassWeight = rawGlassWeightSetting.empty() ? L"default" : rawGlassWeightSetting;
+        if (rawGlassWeight != L"default" &&
+            rawGlassWeight != L"thin" &&
+            rawGlassWeight != L"light" &&
+            rawGlassWeight != L"normal" &&
+            rawGlassWeight != L"semibold" &&
+            rawGlassWeight != L"bold") {
+            rawGlassWeight = L"default";
+        }
+        g_settings.macosGlass.fontWeight = rawGlassWeight;
+
+        std::wstring rawGlassColor = rawGlassColorSetting.empty() ? L"default" : rawGlassColorSetting;
+        g_settings.macosGlass.hasCustomTextColor =
+            ResolveColorSetting(rawGlassColor, g_settings.macosGlass.textColor);
+
+        // When Windhawk saved the full group, string keys are present so 0 means explicit false/disabled.
+        // In sparse raw JSON without string keys (e.g. only verticalStretch=200), keep YAML defaults for omitted 0s.
+        g_settings.macosGlass.showShadow = hasGlassStringKeys
+            ? (rawGlassShadowSetting != 0)
+            : true;
+
+        int rawGlassLiquid = (!hasGlassStringKeys && rawGlassLiquidSetting == 0) ? -1 : rawGlassLiquidSetting;
+        g_settings.macosGlass.liquidGlass = std::clamp(rawGlassLiquid, -1, 100);
+
+        int rawGlassStretch = (rawGlassStretchSetting == 0) ? 175 : rawGlassStretchSetting;
+        g_settings.macosGlass.verticalStretch = std::clamp(rawGlassStretch, 100, 240);
+    }
 
     // 5. Cyberpunk HUD settings group
     g_settings.cyberpunk.colorPreset = ReadStringSetting(L"cyberpunkSettings.colorPreset", L"default");
@@ -3430,9 +4267,7 @@ void LoadSettings() {
         g_settings.cyberpunk.colorPreset = L"default";
     }
     g_settings.cyberpunk.showHeaderBar = Wh_GetIntSetting(L"cyberpunkSettings.showHeaderBar") != 0;
-    g_settings.cyberpunk.chassisOpacity = Wh_GetIntSetting(L"cyberpunkSettings.chassisOpacity");
-    if (g_settings.cyberpunk.chassisOpacity < 0) g_settings.cyberpunk.chassisOpacity = 0;
-    if (g_settings.cyberpunk.chassisOpacity > 255) g_settings.cyberpunk.chassisOpacity = 255;
+    g_settings.cyberpunk.chassisOpacity = std::clamp(Wh_GetIntSetting(L"cyberpunkSettings.chassisOpacity"), 0, 255);
 
     // 6. ANSI Shadow (Terminal ASCII) settings group
     g_settings.ansi.colorPreset = ReadStringSetting(L"ansiSettings.colorPreset", L"amber");
@@ -3444,55 +4279,96 @@ void LoadSettings() {
     }
     g_settings.ansi.showPromptBar = Wh_GetIntSetting(L"ansiSettings.showPromptBar") != 0;
     g_settings.ansi.showGlow = Wh_GetIntSetting(L"ansiSettings.showGlow") != 0;
-    g_settings.ansi.cardOpacity = Wh_GetIntSetting(L"ansiSettings.cardOpacity");
-    if (g_settings.ansi.cardOpacity < 0) g_settings.ansi.cardOpacity = 0;
-    if (g_settings.ansi.cardOpacity > 255) g_settings.ansi.cardOpacity = 255;
+    g_settings.ansi.cardOpacity = std::clamp(Wh_GetIntSetting(L"ansiSettings.cardOpacity"), 0, 255);
 
-    Wh_Log(L"Settings loaded: style=%s, fmt=%s, showSec=%d, opacity=%d, font=%d, vertOffset=%d, align=%s, hideWidgets=%d, showBattery=%d",
-           g_settings.clockStyle.c_str(), g_settings.timeFormat.c_str(), g_settings.showSeconds, g_settings.glassOpacity,
-           g_settings.clockFontSize, g_settings.verticalOffset, g_settings.clockAlignment.c_str(), g_settings.hideDefaultWidgets, g_settings.showBatteryStatus);
+    UpdateTickCadenceFromSettings();
+
+    Wh_Log(L"Settings loaded: style=%s, fmt=%s, dateFmt=%s, showSec=%d, opacity=%d, font=%d (raw=%d), offset=(%d,%d), align=%s (raw=%s), hideWidgets=%d, showBattery=%d",
+           g_settings.clockStyle.c_str(), g_settings.timeFormat.c_str(), g_settings.dateFormat.c_str(),
+           g_settings.showSeconds, g_settings.glassOpacity, g_settings.clockFontSize, g_settings.rawClockFontSize,
+           g_settings.horizontalOffset, g_settings.verticalOffset, g_settings.clockAlignment.c_str(),
+           g_settings.rawClockAlignment.c_str(), g_settings.hideDefaultWidgets, g_settings.showBatteryStatus);
 }
 
-// Strong XAML references. These belong to the lock screen UI thread and must
-// never be released by CRT static destructors at process exit. They are marked
-// no_destroy and released manually from the UI thread in TeardownOnUiThread().
-[[clang::no_destroy]] wuxc::Grid g_lockRootGrid{ nullptr };
-[[clang::no_destroy]] wux::UIElement g_activeClockElement{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_hourTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_hourBotTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_minTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_minBotTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_secTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_secBotTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_ampmTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_dateTextBlock{ nullptr };
+// Forward declarations for UI-thread cleanup helpers
+struct UnifiedGlassHost;
+void DetachUnifiedGlassHost(UnifiedGlassHost& gh);
 
-// Minimalist Sonoma (Clean Typography) Theme State
-[[clang::no_destroy]] wuxc::TextBlock g_macosTimeTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_macosShadowTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_macosDateTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_macosDateShadowBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_macosAmPmShadowBlock{ nullptr };
+// Cached post-Outline / post-Offset vector glyph contours (0..9 and ':')
+struct CachedSeg {
+    uint8_t type = 0; // 0 = Line, 1 = QuadBezier, 2 = CubicBezier
+    float x1 = 0.0f, y1 = 0.0f;
+    float x2 = 0.0f, y2 = 0.0f;
+    float x3 = 0.0f, y3 = 0.0f;
+};
 
-// macOS Liquid Glass Vector Themes State
-struct GlassEffectHost {
+struct CachedFigure {
+    float startX = 0.0f, startY = 0.0f;
+    bool isFilled = true;
+    bool isClosed = true;
+    std::vector<CachedSeg> segs;
+};
+
+struct CachedGlyphOutline {
+    bool valid = false;
+    bool windingNonzero = true;
+    double glyphAdvDip = 0.0;
+    std::vector<CachedFigure> figures;
+};
+
+// Reusable clipped glass layer (Backdrop + Inner Caustic Bevel)
+struct GlassClipLayer {
+    wuc::ContainerVisual clipContainer{ nullptr };
+    wuc::SpriteVisual backdropVisual{ nullptr };
+    wuc::ShapeVisual bevelVisual{ nullptr };
+    wuc::CompositionSpriteShape bevelShape{ nullptr };
+};
+
+// Unified GPU Liquid Glass Visual Host (Cutout DropShadow + 100% Vector-Clipped Backdrop + Inner Caustic Bevel)
+struct UnifiedGlassHost {
     wuxc::Grid host{ nullptr };
-    wuc::CompositionMaskBrush maskBrush{ nullptr };
+    wuc::Compositor compositor{ nullptr };
+    wuc::ContainerVisual rootVisual{ nullptr };
+
+    // Cutout shadow layer (never sampled inside glass digits!)
+    wuc::SpriteVisual shadowVisual{ nullptr };
     wuc::DropShadow dropShadow{ nullptr };
+    wuc::ShapeVisual shadowMaskShapeVisual{ nullptr };
+    wuc::CompositionSpriteShape shadowMaskShape{ nullptr };
+    wuc::CompositionVisualSurface shadowMaskSurface{ nullptr };
+    wuc::CompositionSurfaceBrush shadowMaskBrush{ nullptr };
+
+    // Primary clipped glass layer (or Hour row for Vertical Clocks)
+    GlassClipLayer primaryLayer{};
+
+    // Optional secondary clipped glass layer (Minute row for Vertical Clocks with independent opacity)
+    GlassClipLayer secondaryLayer{};
+
+    int glassLevel = 0;
+    bool showShadow = false;
+    float shadowBlur = 18.0f;
+};
+
+// Frosted Glass Backdrop Host for Rounded Capsules (Date / Battery)
+struct CapsuleGlassHost {
+    wuxc::Grid host{ nullptr };
+    wuc::CompositionRoundedRectangleGeometry clipGeom{ nullptr };
+    wuc::SpriteVisual visual{ nullptr };
+    winrt::event_token sizeChangedToken{};
 };
 
 struct GlassDigitSlot {
-    wuxc::Grid container{ nullptr };
-    wuxc::Grid glassHost{ nullptr };
     wuxs::Path mainPath{ nullptr };
-    GlassEffectHost effectHost;
+    wuxs::Path shadowPath{ nullptr };
+    double slotX = 0.0;
+    double slotW = 0.0;
     wchar_t lastChar = 0;
+    bool visible = true;
 };
 
 // DirectWrite Vector Glyph Context (shared by Minimalist Sonoma and Vertical Clocks Liquid Glass)
 struct DWriteFontContext {
     winrt::com_ptr<IDWriteFontFace> fontFace;
-    winrt::com_ptr<ID2D1Factory> d2dFactory;
     double emSize = 100.0;
     double designUnitsPerEm = 2048.0;
     double capHeightDip = 72.0;
@@ -3504,48 +4380,298 @@ struct DWriteFontContext {
     double colonAdvanceDip = 24.0;
     double extraCharSpacingDip = 0.0;
     bool valid = false;
+    std::array<CachedGlyphOutline, 11> glyphCache{};
 };
 
-[[clang::no_destroy]] std::optional<DWriteFontContext> g_macosDWriteCtx;
-[[clang::no_destroy]] std::optional<std::vector<GlassDigitSlot>> g_macosDigitSlots;
+// Cached custom vector glyphs for macOS Liquid Glass styles (Stencil / Rails / Tall)
+struct VectorGlyphCache {
+    std::wstring style;
+    bool showSec = false;
+    double scaleX = 0.0;
+    double scaleY = 0.0;
+    double offsetX = 0.0;
+    double offsetY = 0.0;
+    std::array<CachedGlyphOutline, 11> glyphCache{};
+};
 
-[[clang::no_destroy]] std::optional<std::vector<GlassEffectHost>> g_glassEffectHosts;
-[[clang::no_destroy]] std::optional<std::vector<GlassDigitSlot>> g_macosVectorSlots;
-[[clang::no_destroy]] wuxc::TextBlock g_macosVectorDateTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_macosVectorDateShadowBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_macosVectorAmPmShadowBlock{ nullptr };
+// Pixel Clock State
+struct PixelDigitGrid {
+    std::vector<wuxs::Shape> dots; // 77 dots per digit (7 cols x 11 rows)
+    int lastVal = -1; // Cached last rendered digit to avoid redundant updates
+};
 
-// Vertical Stack Clock Themes State
-[[clang::no_destroy]] wuxc::TextBlock g_verticalHourText{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_verticalHourShadow{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_verticalMinText{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_verticalMinShadow{ nullptr };
-[[clang::no_destroy]] std::optional<DWriteFontContext> g_verticalHourDWriteCtx;
-[[clang::no_destroy]] std::optional<DWriteFontContext> g_verticalMinDWriteCtx;
-[[clang::no_destroy]] wuxs::Path g_verticalHourPath{ nullptr };
-[[clang::no_destroy]] wuxs::Path g_verticalMinPath{ nullptr };
-[[clang::no_destroy]] std::optional<GlassEffectHost> g_verticalHourGlassHost;
-[[clang::no_destroy]] std::optional<GlassEffectHost> g_verticalMinGlassHost;
-double g_verticalGlassRowW = 0.0;
-int g_verticalGlassAlign = 0; // 0 = center, -1 = left, 1 = right
+// Per-style UI reference containers (all instances are [[clang::no_destroy]]
+// and explicitly reset on the lock screen UI thread via ResetClockElementReferences()).
+struct FlipClockRefs {
+    wuxc::TextBlock hour{ nullptr };
+    wuxc::TextBlock hourBot{ nullptr };
+    wuxc::TextBlock min{ nullptr };
+    wuxc::TextBlock minBot{ nullptr };
+    wuxc::TextBlock sec{ nullptr };
+    wuxc::TextBlock secBot{ nullptr };
 
-// Battery Capsule State
-[[clang::no_destroy]] wuxc::Border g_batteryCapsule{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_batteryIconText{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_batteryStatusText{ nullptr };
+    void Reset() {
+        hour = nullptr;
+        hourBot = nullptr;
+        min = nullptr;
+        minBot = nullptr;
+        sec = nullptr;
+        secBot = nullptr;
+    }
+};
 
-// Cyberpunk HUD Pulsing State
-[[clang::no_destroy]] wuxc::TextBlock g_cyberSlash1{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_cyberSlash2{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_cyberLiveLabel{ nullptr };
+struct MinimalistClockRefs {
+    wuxc::TextBlock timeText{ nullptr };
+    wuxc::TextBlock shadowText{ nullptr };
+    wuxc::TextBlock dateText{ nullptr };
+    wuxc::TextBlock dateShadow{ nullptr };
+    wuxc::TextBlock amPmShadow{ nullptr };
+    wuxc::TextBlock dualHour{ nullptr };
+    wuxc::TextBlock dualHourShadow{ nullptr };
+    wuxc::TextBlock dualMin{ nullptr };
+    wuxc::TextBlock dualMinShadow{ nullptr };
+    wuxc::TextBlock dualSec{ nullptr };
+    wuxc::TextBlock dualSecShadow{ nullptr };
+    wuxc::TextBlock dualDay{ nullptr };
+    wuxc::TextBlock dualDayShadow{ nullptr };
+    std::optional<DWriteFontContext> dwriteCtx;
+    std::optional<DWriteFontContext> minDwriteCtx;
+    std::optional<std::vector<GlassDigitSlot>> digitSlots;
+    std::optional<UnifiedGlassHost> glassHost;
+    wuxc::Grid clockLayerGrid{ nullptr };
+    wuxc::Canvas digitsCanvas{ nullptr };
+    double outlineMinStrokeWidth = 0.0;
+    double outlineSecStrokeWidth = 0.0;
+    std::array<CachedGlyphOutline, 11> outlineMinCache{};
+    std::array<CachedGlyphOutline, 11> outlineSecCache{};
 
-// ANSI Shadow (Terminal ASCII) State
-[[clang::no_destroy]] wuxc::TextBlock g_ansiArtTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_ansiShadowTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::TextBlock g_ansiCursorTextBlock{ nullptr };
-[[clang::no_destroy]] wuxc::Grid g_ansiShadowHost{ nullptr };
-[[clang::no_destroy]] wuxm::SolidColorBrush g_ansiPrimaryBrush{ nullptr };
-[[clang::no_destroy]] wuxm::SolidColorBrush g_ansiShadowBrush{ nullptr };
+    void Reset() {
+        timeText = nullptr;
+        shadowText = nullptr;
+        dateText = nullptr;
+        dateShadow = nullptr;
+        amPmShadow = nullptr;
+        dualHour = nullptr;
+        dualHourShadow = nullptr;
+        dualMin = nullptr;
+        dualMinShadow = nullptr;
+        dualSec = nullptr;
+        dualSecShadow = nullptr;
+        dualDay = nullptr;
+        dualDayShadow = nullptr;
+        if (glassHost) {
+            DetachUnifiedGlassHost(*glassHost);
+            glassHost.reset();
+        }
+        clockLayerGrid = nullptr;
+        digitsCanvas = nullptr;
+        if (digitSlots) {
+            for (auto& slot : *digitSlots) {
+                slot.mainPath = nullptr;
+                slot.shadowPath = nullptr;
+            }
+            digitSlots.reset();
+        }
+        dwriteCtx.reset();
+        minDwriteCtx.reset();
+        outlineMinStrokeWidth = 0.0;
+        outlineSecStrokeWidth = 0.0;
+        outlineMinCache = {};
+        outlineSecCache = {};
+    }
+};
+
+struct MacosVectorClockRefs {
+    std::optional<std::vector<GlassDigitSlot>> slots;
+    std::optional<UnifiedGlassHost> glassHost;
+    wuxc::Grid clockLayerGrid{ nullptr };
+    wuxc::Canvas digitsCanvas{ nullptr };
+    std::optional<VectorGlyphCache> glyphCache;
+    wuxc::TextBlock dateText{ nullptr };
+    wuxc::TextBlock dateShadow{ nullptr };
+    wuxc::TextBlock amPmShadow{ nullptr };
+
+    void Reset() {
+        dateText = nullptr;
+        dateShadow = nullptr;
+        amPmShadow = nullptr;
+        if (glassHost) {
+            DetachUnifiedGlassHost(*glassHost);
+            glassHost.reset();
+        }
+        clockLayerGrid = nullptr;
+        digitsCanvas = nullptr;
+        glyphCache.reset();
+        if (slots) {
+            for (auto& slot : *slots) {
+                slot.mainPath = nullptr;
+                slot.shadowPath = nullptr;
+            }
+            slots.reset();
+        }
+    }
+};
+
+struct VerticalClockRefs {
+    wuxc::TextBlock hourText{ nullptr };
+    wuxc::TextBlock hourShadow{ nullptr };
+    wuxc::TextBlock minText{ nullptr };
+    wuxc::TextBlock minShadow{ nullptr };
+    std::optional<DWriteFontContext> hourDwriteCtx;
+    std::optional<DWriteFontContext> minDwriteCtx;
+    wuxs::Path hourPath{ nullptr };
+    wuxs::Path minPath{ nullptr };
+    std::optional<UnifiedGlassHost> glassHost;
+    winrt::com_ptr<ID2D1Geometry> cachedHourD2D{ nullptr };
+    winrt::com_ptr<ID2D1Geometry> cachedMinD2D{ nullptr };
+    double glassRowW = 0.0;
+    double glassTotalH = 0.0;
+    double glassMinY = 0.0;
+    int glassAlign = 0; // 0 = center, -1 = left, 1 = right
+
+    void Reset() {
+        hourText = nullptr;
+        hourShadow = nullptr;
+        minText = nullptr;
+        minShadow = nullptr;
+        if (glassHost) {
+            DetachUnifiedGlassHost(*glassHost);
+            glassHost.reset();
+        }
+        cachedHourD2D = nullptr;
+        cachedMinD2D = nullptr;
+        hourPath = nullptr;
+        minPath = nullptr;
+        hourDwriteCtx.reset();
+        minDwriteCtx.reset();
+        glassRowW = 0.0;
+        glassTotalH = 0.0;
+        glassMinY = 0.0;
+        glassAlign = 0;
+    }
+};
+
+struct PixelClockRefs {
+    std::optional<std::array<PixelDigitGrid, 6>> digits; // H1, H2, M1, M2, S1, S2
+    wuxm::SolidColorBrush brushActiveDot{ nullptr };
+    wuxm::SolidColorBrush brushInactiveDot{ nullptr };
+
+    void Reset() {
+        digits.reset();
+        brushActiveDot = nullptr;
+        brushInactiveDot = nullptr;
+    }
+};
+
+struct BatteryRefs {
+    wuxc::TextBlock iconText{ nullptr };
+    wuxc::TextBlock statusText{ nullptr };
+    wuxm::SolidColorBrush normalIconBrush{ nullptr };
+    wuxm::SolidColorBrush chargingIconBrush{ nullptr };
+
+    void Reset() {
+        iconText = nullptr;
+        statusText = nullptr;
+        normalIconBrush = nullptr;
+        chargingIconBrush = nullptr;
+    }
+};
+
+struct CyberpunkClockRefs {
+    wuxc::TextBlock slash1{ nullptr };
+    wuxc::TextBlock slash2{ nullptr };
+    wuxc::TextBlock liveLabel{ nullptr };
+
+    void Reset() {
+        slash1 = nullptr;
+        slash2 = nullptr;
+        liveLabel = nullptr;
+    }
+};
+
+struct AnsiClockRefs {
+    wuxc::TextBlock artText{ nullptr };
+    wuxc::TextBlock shadowText{ nullptr };
+    wuxc::TextBlock cursorText{ nullptr };
+    wuxc::Grid shadowHost{ nullptr };
+    wuxm::SolidColorBrush primaryBrush{ nullptr };
+    wuxm::SolidColorBrush shadowBrush{ nullptr };
+
+    void Reset() {
+        if (shadowHost) {
+            try {
+                wuxh::ElementCompositionPreview::SetElementChildVisual(shadowHost, nullptr);
+            } catch (...) {}
+            shadowHost = nullptr;
+        }
+        artText = nullptr;
+        shadowText = nullptr;
+        cursorText = nullptr;
+        primaryBrush = nullptr;
+        shadowBrush = nullptr;
+    }
+};
+
+struct SharedGlassCache {
+    wuc::Compositor glassCompositor{ nullptr };
+    wuc::CompositionBrush glassBackdropBrush{ nullptr };
+    int glassLevel = -1;
+    wuc::Compositor capsuleCompositor{ nullptr };
+    wuc::CompositionBrush capsuleBackdropBrush{ nullptr };
+    std::optional<std::vector<CapsuleGlassHost>> capsuleHosts;
+
+    void Reset() {
+        if (capsuleHosts) {
+            for (auto& entry : *capsuleHosts) {
+                if (entry.host) {
+                    try {
+                        if (entry.sizeChangedToken.value != 0) {
+                            entry.host.SizeChanged(entry.sizeChangedToken);
+                        }
+                        wuxh::ElementCompositionPreview::SetElementChildVisual(entry.host, nullptr);
+                    } catch (...) {}
+                    entry.host = nullptr;
+                }
+                if (entry.visual) {
+                    try {
+                        entry.visual.Brush(nullptr);
+                        entry.visual.Clip(nullptr);
+                    } catch (...) {}
+                    entry.visual = nullptr;
+                }
+                entry.clipGeom = nullptr;
+            }
+            capsuleHosts.reset();
+        }
+        glassBackdropBrush = nullptr;
+        glassCompositor = nullptr;
+        glassLevel = -1;
+        capsuleBackdropBrush = nullptr;
+        capsuleCompositor = nullptr;
+    }
+};
+
+// Shared DirectWrite & Direct2D multi-threaded factories (released in TeardownOnUiThread)
+[[clang::no_destroy]] winrt::com_ptr<IDWriteFactory> g_sharedDWriteFactory{ nullptr };
+[[clang::no_destroy]] winrt::com_ptr<ID2D1Factory> g_sharedD2D1Factory{ nullptr };
+
+// Strong XAML references. These belong to the lock screen UI thread and must
+// never be released by CRT static destructors at process exit. They are marked
+// no_destroy and released manually from the UI thread in TeardownOnUiThread().
+[[clang::no_destroy]] wuxc::Grid g_lockRootGrid{ nullptr };
+[[clang::no_destroy]] wux::UIElement g_activeClockElement{ nullptr };
+[[clang::no_destroy]] wuxc::TextBlock g_ampmTextBlock{ nullptr };
+[[clang::no_destroy]] wuxc::TextBlock g_dateTextBlock{ nullptr };
+
+[[clang::no_destroy]] FlipClockRefs g_flipRefs;
+[[clang::no_destroy]] MinimalistClockRefs g_minimalistRefs;
+[[clang::no_destroy]] MacosVectorClockRefs g_macosVectorRefs;
+[[clang::no_destroy]] VerticalClockRefs g_verticalRefs;
+[[clang::no_destroy]] PixelClockRefs g_pixelRefs;
+[[clang::no_destroy]] BatteryRefs g_batteryRefs;
+[[clang::no_destroy]] CyberpunkClockRefs g_cyberpunkRefs;
+[[clang::no_destroy]] AnsiClockRefs g_ansiRefs;
+[[clang::no_destroy]] SharedGlassCache g_sharedGlass;
 
 // Elements whose Visibility this mod changed. The original local value is kept
 // so it can be restored without overwriting Windows' own bindings/state.
@@ -3555,11 +4681,26 @@ struct TrackedElement {
     bool hadLocalValue = false;
 };
 
+struct TrackedPropertyValue {
+    wux::DependencyProperty property{ nullptr };
+    winrt::Windows::Foundation::IInspectable originalValue{ nullptr };
+    bool hadLocalValue = false;
+};
+
+struct ModifiedDefaultElement {
+    wux::FrameworkElement element{ nullptr };
+    std::wstring name;
+    double originalFontSize = 0.0;
+    wuxm::CompositeTransform appliedTransform{ nullptr };
+    std::vector<TrackedPropertyValue> savedProperties;
+};
+
 // no_destroy: releasing these vectors in a CRT destructor at process exit would
 // release XAML objects off the UI thread. Wrapped in std::optional and reset on
 // the UI thread so their buffers are guaranteed to be freed.
 [[clang::no_destroy]] std::optional<std::vector<TrackedElement>> g_hiddenClockElements;
 [[clang::no_destroy]] std::optional<std::vector<TrackedElement>> g_hiddenWidgetElements;
+[[clang::no_destroy]] std::optional<std::vector<ModifiedDefaultElement>> g_modifiedDefaultClockElements;
 
 // Dirty-checking time cache for high-efficiency rendering (eliminates redundant DirectWrite invalidations)
 struct TimeCache {
@@ -3569,14 +4710,7 @@ struct TimeCache {
     int lastDay = -1;
     int lastMonth = -1;
     int lastYear = -1;
-    std::wstring lastAmPm;
-    std::wstring lastDateStr;
-    std::wstring lastMacosTime;
-    std::wstring lastMacosDate;
-    std::wstring lastMacosVectorDate;
-    std::wstring lastVerticalHour;
-    std::wstring lastVerticalMin;
-    std::wstring lastAnsiBanner;
+    int lastIsPM = -1;
     int lastBatteryPct = -1;
     bool lastIsCharging = false;
 
@@ -3587,14 +4721,7 @@ struct TimeCache {
         lastDay = -1;
         lastMonth = -1;
         lastYear = -1;
-        lastAmPm.clear();
-        lastDateStr.clear();
-        lastMacosTime.clear();
-        lastMacosDate.clear();
-        lastMacosVectorDate.clear();
-        lastVerticalHour.clear();
-        lastVerticalMin.clear();
-        lastAnsiBanner.clear();
+        lastIsPM = -1;
         lastBatteryPct = -1;
         lastIsCharging = false;
     }
@@ -3725,17 +4852,6 @@ static const uint8_t FONT_7x11[10][11] = {
       0b0111110 }
 };
 
-// Pixel Clock State
-struct PixelDigitGrid {
-    std::vector<wuxs::Shape> dots; // 77 dots per digit (7 cols x 11 rows)
-    int lastVal = -1; // Cached last rendered digit to avoid redundant updates
-};
-// no_destroy: the six dot vectors hold XAML Shape references and must only be
-// reset from the UI thread (see ResetClockElementReferences()).
-[[clang::no_destroy]] std::optional<std::array<PixelDigitGrid, 6>> g_pixelDigits; // H1, H2, M1, M2, S1, S2
-[[clang::no_destroy]] wuxm::SolidColorBrush g_brushActiveDot{ nullptr };
-[[clang::no_destroy]] wuxm::SolidColorBrush g_brushInactiveDot{ nullptr };
-
 // Win32 Battery Status Helper
 struct BatteryInfo {
     bool hasBattery = false;
@@ -3758,11 +4874,29 @@ BatteryInfo GetCurrentBatteryInfo() {
     return info;
 }
 
+void AttachFrostedCapsuleBackdrop(wuxc::Grid& hostGrid, float cornerRadius);
+
 // Build Universal Frosted Battery & Power Status Capsule
-wux::UIElement CreateBatteryCapsule(bool alignLeft, bool isDarkTheme = false) {
+wux::UIElement CreateBatteryCapsule(wux::HorizontalAlignment hAlign, bool isDarkTheme = false) {
     auto batteryInfo = GetCurrentBatteryInfo();
     if (!batteryInfo.hasBattery) {
         return nullptr; // Desktop PC without battery: do not render
+    }
+
+    double marginLeft = (hAlign == wux::HorizontalAlignment::Left) ? 6.0 : 0.0;
+    double marginRight = (hAlign == wux::HorizontalAlignment::Right) ? 6.0 : 0.0;
+
+    wuxc::Grid wrapper;
+    wrapper.HorizontalAlignment(hAlign);
+    wrapper.Margin(wux::Thickness{ marginLeft, 12.0, marginRight, 0.0 });
+    wrapper.IsHitTestVisible(false);
+
+    if (!isDarkTheme) {
+        wuxc::Grid blurHost;
+        blurHost.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        blurHost.VerticalAlignment(wux::VerticalAlignment::Stretch);
+        wrapper.Children().Append(blurHost);
+        AttachFrostedCapsuleBackdrop(blurHost, 10.0f);
     }
 
     wuxc::Border capsule;
@@ -3771,27 +4905,27 @@ wux::UIElement CreateBatteryCapsule(bool alignLeft, bool isDarkTheme = false) {
         capsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(210, 14, 14, 14)));
         capsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(40, 255, 255, 255)));
     } else {
-        capsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(32, 255, 255, 255)));
-        capsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(55, 255, 255, 255)));
+        capsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(28, 255, 255, 255)));
+        capsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(68, 255, 255, 255)));
     }
     capsule.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
     capsule.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(10.0));
     capsule.Padding(wux::Thickness{ 12.0, 4.0, 14.0, 4.0 });
-    capsule.Margin(wux::Thickness{ alignLeft ? 6.0 : 0.0, 12.0, 0.0, 0.0 });
-    capsule.HorizontalAlignment(alignLeft ? wux::HorizontalAlignment::Left : wux::HorizontalAlignment::Center);
+    capsule.IsHitTestVisible(false);
 
     wuxc::StackPanel panel;
     panel.Orientation(wuxc::Orientation::Horizontal);
     panel.VerticalAlignment(wux::VerticalAlignment::Center);
+
+    auto chargingBrush = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 252, 238, 10)); // Gold / Yellow
+    auto normalBrush = wuxm::SolidColorBrush(wu::Colors::White());
 
     wuxc::TextBlock iconText;
     iconText.Name(L"WindhawkBatteryIconText");
     iconText.Text(batteryInfo.isCharging ? L"⚡ " : L"🔋 ");
     iconText.FontSize(12.5);
     iconText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-    iconText.Foreground(batteryInfo.isCharging 
-        ? wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 252, 238, 10)) // Gold / Yellow
-        : wuxm::SolidColorBrush(wu::Colors::White()));
+    iconText.Foreground(batteryInfo.isCharging ? chargingBrush : normalBrush);
     iconText.VerticalAlignment(wux::VerticalAlignment::Center);
     panel.Children().Append(iconText);
 
@@ -3808,35 +4942,57 @@ wux::UIElement CreateBatteryCapsule(bool alignLeft, bool isDarkTheme = false) {
     panel.Children().Append(statusText);
 
     capsule.Child(panel);
-    g_batteryCapsule = capsule;
-    g_batteryIconText = iconText;
-    g_batteryStatusText = statusText;
-    return capsule;
+    wrapper.Children().Append(capsule);
+    g_batteryRefs.iconText = iconText;
+    g_batteryRefs.statusText = statusText;
+    g_batteryRefs.normalIconBrush = normalBrush;
+    g_batteryRefs.chargingIconBrush = chargingBrush;
+    g_timeCache.lastBatteryPct = batteryInfo.percentage;
+    g_timeCache.lastIsCharging = batteryInfo.isCharging;
+    return wrapper;
 }
 
-// Helper to apply root horizontal and vertical alignments (supports topCenter macOS & bottomLeft Sonoma styles)
+// 3x3 grid alignment axis helpers
+bool IsAlignmentLeft(const std::wstring& align) {
+    return align == L"topLeft" || align == L"left" || align == L"bottomLeft";
+}
+
+bool IsAlignmentRight(const std::wstring& align) {
+    return align == L"topRight" || align == L"right" || align == L"bottomRight";
+}
+
+bool IsAlignmentTop(const std::wstring& align) {
+    return align == L"topLeft" || align == L"topCenter" || align == L"topRight";
+}
+
+bool IsAlignmentBottom(const std::wstring& align) {
+    return align == L"bottomLeft" || align == L"bottomCenter" || align == L"bottomRight";
+}
+
+// Helper to apply root horizontal and vertical alignments across the full 3x3 screen grid
 void ApplyAlignmentAndMargin(wuxc::Grid& rootContainer) {
-    if (g_settings.clockAlignment == L"topCenter") {
-        rootContainer.HorizontalAlignment(wux::HorizontalAlignment::Center);
-        rootContainer.VerticalAlignment(wux::VerticalAlignment::Top);
-        rootContainer.Margin(wux::Thickness{ 0.0, 96.0 + (double)g_settings.verticalOffset, 0.0, 0.0 });
-    } else if (g_settings.clockAlignment == L"left") {
-        rootContainer.HorizontalAlignment(wux::HorizontalAlignment::Left);
-        rootContainer.VerticalAlignment(wux::VerticalAlignment::Center);
-        rootContainer.Margin(wux::Thickness{ 80.0, (double)g_settings.verticalOffset, 0.0, 0.0 });
-    } else if (g_settings.clockAlignment == L"right") {
-        rootContainer.HorizontalAlignment(wux::HorizontalAlignment::Right);
-        rootContainer.VerticalAlignment(wux::VerticalAlignment::Center);
-        rootContainer.Margin(wux::Thickness{ 0.0, (double)g_settings.verticalOffset, 80.0, 0.0 });
-    } else if (g_settings.clockAlignment == L"bottomLeft") {
-        rootContainer.HorizontalAlignment(wux::HorizontalAlignment::Left);
-        rootContainer.VerticalAlignment(wux::VerticalAlignment::Bottom);
-        rootContainer.Margin(wux::Thickness{ 80.0, 0.0, 0.0, 80.0 + (double)g_settings.verticalOffset });
-    } else {
-        rootContainer.HorizontalAlignment(wux::HorizontalAlignment::Center);
-        rootContainer.VerticalAlignment(wux::VerticalAlignment::Center);
-        rootContainer.Margin(wux::Thickness{ 0.0, (double)g_settings.verticalOffset, 0.0, 0.0 });
-    }
+    bool isLeft = IsAlignmentLeft(g_settings.clockAlignment);
+    bool isRight = IsAlignmentRight(g_settings.clockAlignment);
+    bool isTop = IsAlignmentTop(g_settings.clockAlignment);
+    bool isBottom = IsAlignmentBottom(g_settings.clockAlignment);
+
+    rootContainer.HorizontalAlignment(
+        isLeft ? wux::HorizontalAlignment::Left
+               : (isRight ? wux::HorizontalAlignment::Right : wux::HorizontalAlignment::Center));
+    rootContainer.VerticalAlignment(
+        isTop ? wux::VerticalAlignment::Top
+              : (isBottom ? wux::VerticalAlignment::Bottom : wux::VerticalAlignment::Center));
+
+    double hOff = (double)g_settings.horizontalOffset;
+    double vOff = (double)g_settings.verticalOffset;
+    // Apply offset symmetrically (+off / -off) on both edges so availableSize
+    // never shrinks and large offsets never clip the clock on any alignment.
+    double marginLeft   = (isLeft   ? 80.0 : 0.0) + hOff;
+    double marginRight  = (isRight  ? 80.0 : 0.0) - hOff;
+    double marginTop    = (isTop    ? 96.0 : 0.0) + vOff;
+    double marginBottom = (isBottom ? 80.0 : 0.0) - vOff;
+
+    rootContainer.Margin(wux::Thickness{ marginLeft, marginTop, marginRight, marginBottom });
 }
 
 // ANSI Shadow 6-row box-drawing glyph table for digits '0'..'9' (index 0..9) and ':' (index 10)
@@ -3972,23 +5128,33 @@ inline void SetAnsiShadowRuns(wuxc::TextBlock& tb, const std::wstring& banner,
     }
 }
 
-// Update single pixel digit dots (7x11 matrix) with dirty-checking
+// Update single pixel digit dots (7x11 matrix) with XOR diffing so only changed dots are touched
 void SetPixelDigitValue(PixelDigitGrid& digitRef, int val) {
-    if (val < 0 || val > 9 || digitRef.dots.size() != 77 || !g_brushActiveDot || !g_brushInactiveDot) {
+    if (val < 0 || val > 9 || digitRef.dots.size() != 77 ||
+        !g_pixelRefs.brushActiveDot || !g_pixelRefs.brushInactiveDot) {
         return;
     }
     if (digitRef.lastVal == val) {
-        return; // Value unchanged; skip re-applying brushes to 77 Ellipses
+        return; // Value unchanged; skip all 77 dot updates
     }
+    int prevVal = digitRef.lastVal;
     digitRef.lastVal = val;
 
-    const uint8_t* rows = FONT_7x11[val];
+    const uint8_t* newRows = FONT_7x11[val];
+    const uint8_t* oldRows = (prevVal >= 0 && prevVal <= 9) ? FONT_7x11[prevVal] : nullptr;
     for (int r = 0; r < 11; r++) {
-        uint8_t rowBits = rows[r];
+        uint8_t newBits = newRows[r];
+        uint8_t diffBits = oldRows ? static_cast<uint8_t>(newBits ^ oldRows[r]) : static_cast<uint8_t>(0x7Fu);
+        if (diffBits == 0) {
+            continue;
+        }
         for (int c = 0; c < 7; c++) {
-            bool active = (rowBits & (1 << (6 - c))) != 0;
-            int idx = r * 7 + c;
-            digitRef.dots[idx].Fill(active ? g_brushActiveDot : g_brushInactiveDot);
+            uint8_t mask = static_cast<uint8_t>(1u << (6 - c));
+            if ((diffBits & mask) == 0) {
+                continue;
+            }
+            bool active = (newBits & mask) != 0;
+            digitRef.dots[r * 7 + c].Fill(active ? g_pixelRefs.brushActiveDot : g_pixelRefs.brushInactiveDot);
         }
     }
 }
@@ -3996,6 +5162,119 @@ void SetPixelDigitValue(PixelDigitGrid& digitRef, int val) {
 void UpdateMacOSVectorClock(int displayHour, int minute, int second, bool is12h);
 void UpdateMacosGlassClock(int displayHour, int minute, int second, bool is12h);
 void UpdateVerticalVectorClock(int displayHour, int minute, bool hourChanged, bool minuteChanged);
+
+// Preserves natural locale word order (e.g. "31 Ekim Cumartesi", "Saturday, October 31", "10月31日 星期六")
+// by taking system long date and removing the redundant 4-digit year.
+std::wstring FormatStripYearLongDate(const SYSTEMTIME& st) {
+    WCHAR rawDate[128] = {0};
+    if (GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, rawDate, ARRAYSIZE(rawDate)) <= 0) {
+        return L"";
+    }
+    WCHAR yearStr[16];
+    swprintf_s(yearStr, L"%d", st.wYear);
+    std::wstring s(rawDate);
+    size_t pos = s.find(yearStr);
+    if (pos != std::wstring::npos) {
+        auto isSpaceChar = [](wchar_t ch) { return ch == L' ' || ch == L'\u00A0'; };
+        size_t eraseStart = pos;
+        size_t eraseCount = wcslen(yearStr);
+
+        // Trailing year suffixes across locales (CJK, Hungarian/Slavic dot, Russian/Ukrainian, Latvian/Lithuanian)
+        if (eraseStart + eraseCount < s.size()) {
+            wchar_t nextCh = s[eraseStart + eraseCount];
+            if (nextCh == L'年' || nextCh == L'년' || nextCh == L'.') {
+                eraseCount++;
+            }
+        }
+        auto matchTrailingWord = [&](const wchar_t* suffix) {
+            size_t len = wcslen(suffix);
+            if (eraseStart + eraseCount + len <= s.size() &&
+                isSpaceChar(s[eraseStart + eraseCount]) &&
+                s.compare(eraseStart + eraseCount + 1, len - 1, suffix + 1) == 0) {
+                eraseCount += len;
+                return true;
+            }
+            return false;
+        };
+        if (!matchTrailingWord(L" г.") && !matchTrailingWord(L" р.") &&
+            !matchTrailingWord(L" gada") && !matchTrailingWord(L" m.")) {
+            // No extra trailing year word
+        }
+
+        // Leading year prepositions/markers (Spanish/Portuguese " de ", Vietnamese "năm ")
+        auto matchLeadingWord = [&](const wchar_t* prefix) {
+            size_t len = wcslen(prefix);
+            if (eraseStart >= len &&
+                isSpaceChar(s[eraseStart - 1]) &&
+                s.compare(eraseStart - len, len - 1, prefix, len - 1) == 0 &&
+                (eraseStart == len || isSpaceChar(s[eraseStart - len - 1]))) {
+                eraseStart -= len;
+                eraseCount += len;
+                return true;
+            }
+            return false;
+        };
+        matchLeadingWord(L"de ");
+        matchLeadingWord(L"năm ");
+
+        if (eraseStart >= 2 && s[eraseStart - 2] == L',' && isSpaceChar(s[eraseStart - 1])) {
+            eraseStart -= 2;
+            eraseCount += 2;
+        } else if (eraseStart >= 1 && isSpaceChar(s[eraseStart - 1])) {
+            eraseStart -= 1;
+            eraseCount += 1;
+        } else if (eraseStart + eraseCount < s.size() && isSpaceChar(s[eraseStart + eraseCount])) {
+            eraseCount += 1;
+        }
+        s.erase(eraseStart, eraseCount);
+        while (!s.empty() && (isSpaceChar(s.front()) || s.front() == L',')) s.erase(s.begin());
+        while (!s.empty() && (isSpaceChar(s.back()) || s.back() == L',')) s.pop_back();
+    }
+    return s;
+}
+
+// Formats the date according to g_settings.dateFormat (preset or custom GetDateFormatW pattern),
+// falling back cleanly to the theme default or Windows system long date.
+std::wstring FormatDateForDisplay(const SYSTEMTIME& st, const wchar_t* themeDefaultPattern, bool themeDefaultStripYear) {
+    WCHAR dateBuf[128] = {0};
+    const std::wstring& fmt = g_settings.dateFormat;
+
+    if (fmt.empty() || fmt == L"auto") {
+        if (themeDefaultPattern != nullptr) {
+            if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, themeDefaultPattern, dateBuf, ARRAYSIZE(dateBuf)) > 0) {
+                return dateBuf;
+            }
+        } else if (themeDefaultStripYear) {
+            std::wstring stripped = FormatStripYearLongDate(st);
+            if (!stripped.empty()) return stripped;
+        }
+    } else if (fmt == L"usShort") {
+        if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, L"dddd, MMM d", dateBuf, ARRAYSIZE(dateBuf)) > 0) return dateBuf;
+    } else if (fmt == L"usLong") {
+        if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, L"dddd, MMMM d", dateBuf, ARRAYSIZE(dateBuf)) > 0) return dateBuf;
+    } else if (fmt == L"euShort") {
+        if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, L"dddd, d MMM", dateBuf, ARRAYSIZE(dateBuf)) > 0) return dateBuf;
+    } else if (fmt == L"euLong") {
+        if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, L"dddd, d MMMM", dateBuf, ARRAYSIZE(dateBuf)) > 0) return dateBuf;
+    } else if (fmt == L"compact") {
+        if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, L"ddd, MMM d", dateBuf, ARRAYSIZE(dateBuf)) > 0) return dateBuf;
+    } else if (fmt == L"systemLongNoYear") {
+        std::wstring stripped = FormatStripYearLongDate(st);
+        if (!stripped.empty()) return stripped;
+    } else if (fmt == L"systemLong") {
+        if (GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, dateBuf, ARRAYSIZE(dateBuf)) > 0) return dateBuf;
+    } else if (fmt == L"systemShort") {
+        if (GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, dateBuf, ARRAYSIZE(dateBuf)) > 0) return dateBuf;
+    } else {
+        // Custom GetDateFormatW pattern entered via Windhawk Advanced raw settings
+        if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, fmt.c_str(), dateBuf, ARRAYSIZE(dateBuf)) > 0) return dateBuf;
+    }
+
+    if (GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, dateBuf, ARRAYSIZE(dateBuf)) > 0) {
+        return dateBuf;
+    }
+    return L"";
+}
 
 // Update Time and Date with dirty-checking cache (eliminates 95%+ redundant DirectWrite passes)
 void UpdateTimeAndDate() {
@@ -4006,6 +5285,7 @@ void UpdateTimeAndDate() {
     int rawHour = st.wHour;
     int displayHour = rawHour;
     bool isPM = (rawHour >= 12);
+    int isPMInt = isPM ? 1 : 0;
     const wchar_t* ampmStr = isPM ? L"PM" : L"AM";
     if (is12h) {
         displayHour = rawHour % 12;
@@ -4015,46 +5295,64 @@ void UpdateTimeAndDate() {
     bool hourChanged = (displayHour != g_timeCache.lastDisplayHour);
     bool minuteChanged = (st.wMinute != g_timeCache.lastMinute);
     bool secondChanged = (st.wSecond != g_timeCache.lastSecond);
-    bool ampmChanged = (g_timeCache.lastAmPm != ampmStr);
+    bool ampmChanged = (g_timeCache.lastIsPM != isPMInt);
     bool dateChanged = (st.wDay != g_timeCache.lastDay || st.wMonth != g_timeCache.lastMonth || st.wYear != g_timeCache.lastYear);
 
     if (g_ampmTextBlock && ampmChanged) {
         g_ampmTextBlock.Text(ampmStr);
-        if (g_macosAmPmShadowBlock) {
-            g_macosAmPmShadowBlock.Text(ampmStr);
+        if (g_minimalistRefs.amPmShadow) {
+            g_minimalistRefs.amPmShadow.Text(ampmStr);
         }
-        if (g_macosVectorAmPmShadowBlock) {
-            g_macosVectorAmPmShadowBlock.Text(ampmStr);
+        if (g_macosVectorRefs.amPmShadow) {
+            g_macosVectorRefs.amPmShadow.Text(ampmStr);
         }
     }
     // Update the cache even when the current style renders AM/PM inside its
     // main text. Otherwise "ampmChanged" stays true and defeats dirty checking.
-    g_timeCache.lastAmPm = ampmStr;
+    g_timeCache.lastIsPM = isPMInt;
 
     if (g_settings.clockStyle == L"pixel") {
-        if (g_pixelDigits) {
+        if (g_pixelRefs.digits) {
             int h1 = displayHour / 10;
             int h2 = displayHour % 10;
             int m1 = st.wMinute / 10;
             int m2 = st.wMinute % 10;
 
-            SetPixelDigitValue((*g_pixelDigits)[0], h1);
-            SetPixelDigitValue((*g_pixelDigits)[1], h2);
-            SetPixelDigitValue((*g_pixelDigits)[2], m1);
-            SetPixelDigitValue((*g_pixelDigits)[3], m2);
+            SetPixelDigitValue((*g_pixelRefs.digits)[0], h1);
+            SetPixelDigitValue((*g_pixelRefs.digits)[1], h2);
+            SetPixelDigitValue((*g_pixelRefs.digits)[2], m1);
+            SetPixelDigitValue((*g_pixelRefs.digits)[3], m2);
 
             if (g_settings.showSeconds) {
                 int s1 = st.wSecond / 10;
                 int s2 = st.wSecond % 10;
-                SetPixelDigitValue((*g_pixelDigits)[4], s1);
-                SetPixelDigitValue((*g_pixelDigits)[5], s2);
+                SetPixelDigitValue((*g_pixelRefs.digits)[4], s1);
+                SetPixelDigitValue((*g_pixelRefs.digits)[5], s2);
             }
         }
     } else if (g_settings.clockStyle == L"macos") {
-        bool shouldUpdateTime = g_settings.showSeconds ? secondChanged : (minuteChanged || hourChanged);
-        if (g_macosDigitSlots && (shouldUpdateTime || g_timeCache.lastDisplayHour == -1)) {
+        bool isDualWeight = (g_settings.minimalist.variant == L"dualWeightBar");
+        bool shouldUpdateTime = isDualWeight
+            ? (hourChanged || minuteChanged)
+            : (hourChanged || minuteChanged || (g_settings.showSeconds && secondChanged));
+
+        if (g_minimalistRefs.digitSlots && shouldUpdateTime) {
             UpdateMacOSVectorClock(displayHour, st.wMinute, st.wSecond, is12h);
-        } else if (g_macosTimeTextBlock && (shouldUpdateTime || g_timeCache.lastMacosTime.empty())) {
+        } else if (isDualWeight && g_minimalistRefs.dualHour && g_minimalistRefs.dualMin) {
+            if (hourChanged) {
+                WCHAR hBuf[8];
+                if (is12h) swprintf_s(hBuf, L"%d", displayHour);
+                else swprintf_s(hBuf, L"%02d", displayHour);
+                g_minimalistRefs.dualHour.Text(hBuf);
+                if (g_minimalistRefs.dualHourShadow) g_minimalistRefs.dualHourShadow.Text(hBuf);
+            }
+            if (minuteChanged) {
+                WCHAR mBuf[8];
+                swprintf_s(mBuf, L"%02d", st.wMinute);
+                g_minimalistRefs.dualMin.Text(mBuf);
+                if (g_minimalistRefs.dualMinShadow) g_minimalistRefs.dualMinShadow.Text(mBuf);
+            }
+        } else if (g_minimalistRefs.timeText && shouldUpdateTime) {
             WCHAR timeBuf[32];
             if (is12h) {
                 if (g_settings.showSeconds) {
@@ -4069,67 +5367,83 @@ void UpdateTimeAndDate() {
                     swprintf_s(timeBuf, L"%02d:%02d", displayHour, st.wMinute);
                 }
             }
-            g_macosTimeTextBlock.Text(timeBuf);
-            if (g_macosShadowTextBlock) {
-                g_macosShadowTextBlock.Text(timeBuf);
+            g_minimalistRefs.timeText.Text(timeBuf);
+            if (g_minimalistRefs.shadowText) {
+                g_minimalistRefs.shadowText.Text(timeBuf);
             }
-            g_timeCache.lastMacosTime = timeBuf;
         }
 
-        if (g_macosDateTextBlock && (dateChanged || g_timeCache.lastMacosDate.empty())) {
-            WCHAR dateBuf[128];
-            if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, L"dddd, d MMMM", dateBuf, ARRAYSIZE(dateBuf)) == 0) {
-                GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, dateBuf, ARRAYSIZE(dateBuf));
+        if (g_minimalistRefs.dualSec && g_settings.showSeconds && secondChanged) {
+            WCHAR sBuf[8];
+            swprintf_s(sBuf, L":%02d", st.wSecond);
+            g_minimalistRefs.dualSec.Text(sBuf);
+            if (g_minimalistRefs.dualSecShadow) g_minimalistRefs.dualSecShadow.Text(sBuf);
+        }
+
+        if (g_minimalistRefs.dualDay && dateChanged) {
+            WCHAR dayBuf[64] = {0};
+            if (GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &st, L"dddd", dayBuf, ARRAYSIZE(dayBuf), nullptr) > 0) {
+                WCHAR upperBuf[64] = {0};
+                int upperLen = LCMapStringEx(
+                    LOCALE_NAME_USER_DEFAULT, LCMAP_UPPERCASE,
+                    dayBuf, -1, upperBuf, ARRAYSIZE(upperBuf), nullptr, nullptr, 0);
+                std::wstring dayStr = (upperLen > 0) ? std::wstring(upperBuf) : std::wstring(dayBuf);
+                g_minimalistRefs.dualDay.Text(dayStr);
+                if (g_minimalistRefs.dualDayShadow) g_minimalistRefs.dualDayShadow.Text(dayStr);
             }
-            g_macosDateTextBlock.Text(dateBuf);
-            if (g_macosDateShadowBlock) {
-                g_macosDateShadowBlock.Text(dateBuf);
+        }
+
+        if (g_minimalistRefs.dateText && dateChanged) {
+            const wchar_t* defaultPattern = (isDualWeight && g_settings.dateFormat == L"auto")
+                ? L"d MMMM"
+                : L"dddd, d MMMM";
+            std::wstring dateStr = FormatDateForDisplay(st, defaultPattern, false);
+            if (!dateStr.empty()) {
+                g_minimalistRefs.dateText.Text(dateStr);
+                if (g_minimalistRefs.dateShadow) {
+                    g_minimalistRefs.dateShadow.Text(dateStr);
+                }
             }
-            g_timeCache.lastMacosDate = dateBuf;
         }
     } else if (IsMacosGlassStyle(g_settings.clockStyle)) {
-        bool shouldUpdateTime = g_settings.showSeconds ? secondChanged : (minuteChanged || hourChanged);
-        if (shouldUpdateTime || g_timeCache.lastDisplayHour == -1) {
+        bool shouldUpdateTime = hourChanged || minuteChanged || (g_settings.showSeconds && secondChanged);
+        if (shouldUpdateTime) {
             UpdateMacosGlassClock(displayHour, st.wMinute, st.wSecond, is12h);
         }
 
-        if (g_macosVectorDateTextBlock && (dateChanged || g_timeCache.lastMacosVectorDate.empty())) {
-            WCHAR dateBuf[128];
-            if (GetDateFormatW(LOCALE_USER_DEFAULT, 0, &st, L"ddd MMM d", dateBuf, ARRAYSIZE(dateBuf)) == 0) {
-                GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, dateBuf, ARRAYSIZE(dateBuf));
+        if (g_macosVectorRefs.dateText && dateChanged) {
+            std::wstring dateStr = FormatDateForDisplay(st, L"ddd MMM d", false);
+            if (!dateStr.empty()) {
+                g_macosVectorRefs.dateText.Text(dateStr);
+                if (g_macosVectorRefs.dateShadow) {
+                    g_macosVectorRefs.dateShadow.Text(dateStr);
+                }
             }
-            g_macosVectorDateTextBlock.Text(dateBuf);
-            if (g_macosVectorDateShadowBlock) {
-                g_macosVectorDateShadowBlock.Text(dateBuf);
-            }
-            g_timeCache.lastMacosVectorDate = dateBuf;
         }
     } else if (IsVerticalStyle(g_settings.clockStyle)) {
-        if (g_verticalHourPath || g_verticalMinPath) {
+        if (g_verticalRefs.hourPath || g_verticalRefs.minPath) {
             UpdateVerticalVectorClock(displayHour, st.wMinute, hourChanged, minuteChanged);
         } else {
-            if (g_verticalHourText && (hourChanged || g_timeCache.lastVerticalHour.empty())) {
+            if (g_verticalRefs.hourText && hourChanged) {
                 WCHAR hourBuf[8];
                 swprintf_s(hourBuf, L"%02d", displayHour);
-                g_verticalHourText.Text(hourBuf);
-                if (g_verticalHourShadow) {
-                    g_verticalHourShadow.Text(hourBuf);
+                g_verticalRefs.hourText.Text(hourBuf);
+                if (g_verticalRefs.hourShadow) {
+                    g_verticalRefs.hourShadow.Text(hourBuf);
                 }
-                g_timeCache.lastVerticalHour = hourBuf;
             }
 
-            if (g_verticalMinText && (minuteChanged || g_timeCache.lastVerticalMin.empty())) {
+            if (g_verticalRefs.minText && minuteChanged) {
                 WCHAR minBuf[8];
                 swprintf_s(minBuf, L"%02d", st.wMinute);
-                g_verticalMinText.Text(minBuf);
-                if (g_verticalMinShadow) {
-                    g_verticalMinShadow.Text(minBuf);
+                g_verticalRefs.minText.Text(minBuf);
+                if (g_verticalRefs.minShadow) {
+                    g_verticalRefs.minShadow.Text(minBuf);
                 }
-                g_timeCache.lastVerticalMin = minBuf;
             }
         }
     } else if (g_settings.clockStyle == L"ansiShadow") {
-        if (g_ansiArtTextBlock && (hourChanged || minuteChanged || g_timeCache.lastAnsiBanner.empty())) {
+        if (g_ansiRefs.artText && (hourChanged || minuteChanged)) {
             WCHAR timeBuf[16];
             if (is12h) {
                 swprintf_s(timeBuf, L"%d:%02d", displayHour, st.wMinute);
@@ -4137,25 +5451,24 @@ void UpdateTimeAndDate() {
                 swprintf_s(timeBuf, L"%02d:%02d", displayHour, st.wMinute);
             }
             std::wstring banner = BuildAnsiShadowBanner(timeBuf);
-            SetAnsiShadowRuns(g_ansiArtTextBlock, banner, g_ansiPrimaryBrush, g_ansiShadowBrush);
-            if (g_ansiShadowTextBlock) {
-                g_ansiShadowTextBlock.Text(banner);
+            SetAnsiShadowRuns(g_ansiRefs.artText, banner, g_ansiRefs.primaryBrush, g_ansiRefs.shadowBrush);
+            if (g_ansiRefs.shadowText) {
+                g_ansiRefs.shadowText.Text(banner);
             }
-            g_timeCache.lastAnsiBanner = banner;
         }
 
-        if (g_secTextBlock && g_settings.showSeconds && secondChanged) {
+        if (g_flipRefs.sec && g_settings.showSeconds && secondChanged) {
             WCHAR secBuf[8];
             swprintf_s(secBuf, L":%02d", st.wSecond);
-            g_secTextBlock.Text(secBuf);
+            g_flipRefs.sec.Text(secBuf);
         }
 
-        if (g_ansiCursorTextBlock && secondChanged) {
-            g_ansiCursorTextBlock.Opacity((st.wSecond % 2 == 0) ? 0.95 : 0.15);
+        if (g_ansiRefs.cursorText && secondChanged) {
+            g_ansiRefs.cursorText.Opacity((st.wSecond % 2 == 0) ? 0.95 : 0.15);
         }
     } else {
         // Flip Clock, Retro Vintage, Cyberpunk HUD
-        if (g_hourTextBlock && hourChanged) {
+        if (g_flipRefs.hour && hourChanged) {
             WCHAR hourBuf[8];
             // Text-based 12-hour clocks omit the leading zero consistently.
             if (is12h) {
@@ -4163,41 +5476,41 @@ void UpdateTimeAndDate() {
             } else {
                 swprintf_s(hourBuf, L"%02d", displayHour);
             }
-            g_hourTextBlock.Text(hourBuf);
-            if (g_hourBotTextBlock) {
-                g_hourBotTextBlock.Text(hourBuf);
+            g_flipRefs.hour.Text(hourBuf);
+            if (g_flipRefs.hourBot) {
+                g_flipRefs.hourBot.Text(hourBuf);
             }
         }
 
-        if (g_minTextBlock && minuteChanged) {
+        if (g_flipRefs.min && minuteChanged) {
             WCHAR minBuf[8];
             swprintf_s(minBuf, L"%02d", st.wMinute);
-            g_minTextBlock.Text(minBuf);
-            if (g_minBotTextBlock) {
-                g_minBotTextBlock.Text(minBuf);
+            g_flipRefs.min.Text(minBuf);
+            if (g_flipRefs.minBot) {
+                g_flipRefs.minBot.Text(minBuf);
             }
         }
 
-        if (g_secTextBlock && g_settings.showSeconds && secondChanged) {
+        if (g_flipRefs.sec && g_settings.showSeconds && secondChanged) {
             WCHAR secBuf[8];
             swprintf_s(secBuf, L"%02d", st.wSecond);
-            g_secTextBlock.Text(secBuf);
-            if (g_secBotTextBlock) {
-                g_secBotTextBlock.Text(secBuf);
+            g_flipRefs.sec.Text(secBuf);
+            if (g_flipRefs.secBot) {
+                g_flipRefs.secBot.Text(secBuf);
             }
         }
 
         // Cyberpunk HUD Tactical Separator Pulse
         if (g_settings.clockStyle == L"cyberpunk" && secondChanged) {
             bool pulseState = (st.wSecond % 2 == 0);
-            if (g_cyberSlash1) {
-                g_cyberSlash1.Opacity(pulseState ? 1.0 : 0.35);
+            if (g_cyberpunkRefs.slash1) {
+                g_cyberpunkRefs.slash1.Opacity(pulseState ? 1.0 : 0.35);
             }
-            if (g_cyberSlash2) {
-                g_cyberSlash2.Opacity(pulseState ? 1.0 : 0.35);
+            if (g_cyberpunkRefs.slash2) {
+                g_cyberpunkRefs.slash2.Opacity(pulseState ? 1.0 : 0.35);
             }
-            if (g_cyberLiveLabel) {
-                g_cyberLiveLabel.Opacity(pulseState ? 1.0 : 0.55);
+            if (g_cyberpunkRefs.liveLabel) {
+                g_cyberpunkRefs.liveLabel.Opacity(pulseState ? 1.0 : 0.55);
             }
         }
     }
@@ -4211,58 +5524,16 @@ void UpdateTimeAndDate() {
         g_timeCache.lastYear = st.wYear;
     }
 
-    if (g_dateTextBlock && g_settings.showDateCapsule && (dateChanged || g_timeCache.lastDateStr.empty())) {
-        WCHAR dateBuf[128] = {0};
-        bool isVertical = IsVerticalStyle(g_settings.clockStyle);
-        bool formatted = false;
-        if (isVertical) {
-            // Preserves natural locale word order (e.g. "31 Ekim Cumartesi", "Saturday, October 31", "10月31日 星期六")
-            // by taking system long date and removing the redundant 4-digit year.
-            WCHAR rawDate[128];
-            if (GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, rawDate, ARRAYSIZE(rawDate)) > 0) {
-                WCHAR yearStr[16];
-                swprintf_s(yearStr, L"%d", st.wYear);
-                std::wstring s(rawDate);
-                size_t pos = s.find(yearStr);
-                if (pos != std::wstring::npos) {
-                    size_t eraseStart = pos;
-                    size_t eraseCount = wcslen(yearStr);
-                    if (eraseStart + eraseCount < s.size() && (s[eraseStart + eraseCount] == L'年' || s[eraseStart + eraseCount] == L'년')) {
-                        eraseCount++;
-                    }
-                    if (eraseStart + eraseCount + 3 <= s.size()) {
-                        if (s.substr(eraseStart + eraseCount, 3) == L" г." || s.substr(eraseStart + eraseCount, 3) == L" р.") {
-                            eraseCount += 3;
-                        }
-                    }
-                    if (eraseStart >= 2 && s[eraseStart - 2] == L',' && s[eraseStart - 1] == L' ') {
-                        eraseStart -= 2;
-                        eraseCount += 2;
-                    } else if (eraseStart >= 1 && s[eraseStart - 1] == L' ') {
-                        eraseStart -= 1;
-                        eraseCount += 1;
-                    } else if (eraseStart + eraseCount < s.size() && s[eraseStart + eraseCount] == L' ') {
-                        eraseCount += 1;
-                    }
-                    s.erase(eraseStart, eraseCount);
-                    while (!s.empty() && (s.front() == L' ' || s.front() == L',')) s.erase(s.begin());
-                    while (!s.empty() && (s.back() == L' ' || s.back() == L',')) s.pop_back();
-                }
-                if (!s.empty()) {
-                    wcsncpy_s(dateBuf, s.c_str(), _TRUNCATE);
-                    formatted = true;
-                }
-            }
-        }
-        if (formatted ||
-            GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, dateBuf, ARRAYSIZE(dateBuf)) > 0) {
-            g_dateTextBlock.Text(dateBuf);
-            g_timeCache.lastDateStr = dateBuf;
+    if (g_dateTextBlock && g_settings.showDateCapsule && dateChanged) {
+        std::wstring dateStr = FormatDateForDisplay(st, nullptr, IsVerticalStyle(g_settings.clockStyle));
+        if (!dateStr.empty()) {
+            g_dateTextBlock.Text(dateStr);
         }
     }
 
     // Battery percentage and power status update
-    if (g_batteryStatusText && g_settings.showBatteryStatus && (minuteChanged || g_timeCache.lastBatteryPct == -1)) {
+    if (g_batteryRefs.statusText && g_settings.showBatteryStatus &&
+        (hourChanged || minuteChanged || g_timeCache.lastBatteryPct == -1)) {
         auto bInfo = GetCurrentBatteryInfo();
         if (bInfo.hasBattery) {
             if (bInfo.percentage != g_timeCache.lastBatteryPct || bInfo.isCharging != g_timeCache.lastIsCharging) {
@@ -4272,12 +5543,16 @@ void UpdateTimeAndDate() {
                 } else {
                     swprintf_s(bBuf, L"%d%%", bInfo.percentage);
                 }
-                g_batteryStatusText.Text(bBuf);
-                if (g_batteryIconText) {
-                    g_batteryIconText.Text(bInfo.isCharging ? L"⚡ " : L"🔋 ");
-                    g_batteryIconText.Foreground(bInfo.isCharging 
-                        ? wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 252, 238, 10))
-                        : wuxm::SolidColorBrush(wu::Colors::White()));
+                g_batteryRefs.statusText.Text(bBuf);
+                if (g_batteryRefs.iconText) {
+                    g_batteryRefs.iconText.Text(bInfo.isCharging ? L"⚡ " : L"🔋 ");
+                    auto normalBrush = g_batteryRefs.normalIconBrush
+                        ? g_batteryRefs.normalIconBrush
+                        : wuxm::SolidColorBrush(wu::Colors::White());
+                    auto chargingBrush = g_batteryRefs.chargingIconBrush
+                        ? g_batteryRefs.chargingIconBrush
+                        : wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 252, 238, 10));
+                    g_batteryRefs.iconText.Foreground(bInfo.isCharging ? chargingBrush : normalBrush);
                 }
                 g_timeCache.lastBatteryPct = bInfo.percentage;
                 g_timeCache.lastIsCharging = bInfo.isCharging;
@@ -4288,6 +5563,28 @@ void UpdateTimeAndDate() {
     g_timeCache.lastDisplayHour = displayHour;
     g_timeCache.lastMinute = st.wMinute;
     g_timeCache.lastSecond = st.wSecond;
+}
+
+// Shared tight-bounds tabular digit TextBlock for Modern & Classic Flip Clock cards.
+// Trimming TextLineBounds::Tight aligns the digit midpoint to the exact card center.
+wuxc::TextBlock CreateFlipDigitTextBlock(
+    const std::wstring& name,
+    double fontSize,
+    const wuxm::SolidColorBrush& brush)
+{
+    double verticalPad = fontSize * 0.04;
+    wuxc::TextBlock tb;
+    tb.Name(name);
+    tb.FontSize(fontSize);
+    tb.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
+    tb.FontWeight(winrt::Windows::UI::Text::FontWeights::ExtraBold());
+    tb.Foreground(brush);
+    tb.HorizontalAlignment(wux::HorizontalAlignment::Center);
+    tb.VerticalAlignment(wux::VerticalAlignment::Center);
+    tb.TextLineBounds(wux::TextLineBounds::Tight);
+    tb.Padding(wux::Thickness{ 0.0, verticalPad, 0.0, verticalPad });
+    wuxd::Typography::SetNumeralAlignment(tb, wux::FontNumeralAlignment::Tabular);
+    return tb;
 }
 
 // Build Single Flip Card Element (Two physically split upper/lower flaps with clean scissors-cut gap)
@@ -4304,14 +5601,9 @@ wuxc::Grid CreateFlipCard(double width, double height, double cornerRadius, doub
     wu::Color digitColor = g_settings.flip.hasCustomDigitColor
         ? g_settings.flip.digitColor
         : wu::Colors::White();
-
-    // Trim the TextBlock line box strictly to [capHeight, baseline] with equal
-    // vertical padding for rounded glyph overshoot (e.g. 0, 8). With default
-    // TextLineBounds::Full, Segoe UI Variable's full line box (~1.33 * fontSize)
-    // exceeds cardHeight and gets top-clamped by XAML Grid layout, pushing
-    // digits far below the split line. Tight bounds keep DesiredSize well inside
-    // the card and align the digit midpoint to the exact card center.
-    double verticalPad = fontSize * 0.04;
+    auto digitBrush = wuxm::SolidColorBrush(digitColor);
+    auto flapBgBrush = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb((uint8_t)g_settings.glassOpacity, 255, 255, 255));
+    auto flapBorderBrush = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(80, 255, 255, 255));
 
     // --- 1. TOP FLAP (upper half card & digits) ---
     wuxc::Grid topContainer;
@@ -4322,47 +5614,36 @@ wuxc::Grid CreateFlipCard(double width, double height, double cornerRadius, doub
     topClip.Rect(winrt::Windows::Foundation::Rect{ 0.0f, 0.0f, (float)width, (float)halfHeight });
     topContainer.Clip(topClip);
 
-    // Top flap acrylic body & border: rounded top corners, 2 px inner cut,
-    // open bottom edge.
     wuxc::Border topFlap;
     topFlap.Width(width);
     topFlap.Height(halfHeight);
     topFlap.VerticalAlignment(wux::VerticalAlignment::Top);
-    topFlap.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb((uint8_t)g_settings.glassOpacity, 255, 255, 255)));
-    topFlap.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(80, 255, 255, 255)));
+    topFlap.Background(flapBgBrush);
+    topFlap.BorderBrush(flapBorderBrush);
     topFlap.BorderThickness(wux::Thickness{ 1.5, 1.5, 1.5, 0.0 });
     topFlap.CornerRadius(wux::CornerRadiusHelper::FromRadii(cornerRadius, cornerRadius, innerCutRadius, innerCutRadius));
     topContainer.Children().Append(topFlap);
 
-    // Top digit: centered in the card; the lower half is clipped at the split.
-    wuxc::TextBlock topText;
-    topText.Name(textName);
-    topText.FontSize(fontSize);
-    topText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-    topText.FontWeight(winrt::Windows::UI::Text::FontWeights::ExtraBold());
-    topText.Foreground(wuxm::SolidColorBrush(digitColor));
-    topText.HorizontalAlignment(wux::HorizontalAlignment::Center);
-    topText.VerticalAlignment(wux::VerticalAlignment::Center);
-    topText.TextLineBounds(wux::TextLineBounds::Tight);
-    topText.Padding(wux::Thickness{ 0.0, verticalPad, 0.0, verticalPad });
-    wuxd::Typography::SetNumeralAlignment(topText, wux::FontNumeralAlignment::Tabular);
+    auto topText = CreateFlipDigitTextBlock(textName, fontSize, digitBrush);
     topContainer.Children().Append(topText);
 
     // AM/PM badge on the clock card (12-hour format, top-left of the top flap).
     if (isHourCard && g_settings.timeFormat == L"12h") {
+        double badgeScale = std::clamp(height / 200.0, 0.35, 1.0);
         wuxc::Border ampmBadge;
         ampmBadge.HorizontalAlignment(wux::HorizontalAlignment::Left);
         ampmBadge.VerticalAlignment(wux::VerticalAlignment::Top);
-        ampmBadge.Margin(wux::Thickness{ 14.0, 12.0, 0.0, 0.0 });
+        ampmBadge.Margin(wux::Thickness{ std::max(3.0, 14.0 * badgeScale), std::max(2.0, 12.0 * badgeScale), 0.0, 0.0 });
         ampmBadge.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(45, 255, 255, 255)));
         ampmBadge.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(75, 255, 255, 255)));
         ampmBadge.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-        ampmBadge.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(6.0));
-        ampmBadge.Padding(wux::Thickness{ 7.0, 2.0, 7.0, 2.0 });
+        ampmBadge.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(std::max(3.0, 6.0 * badgeScale)));
+        ampmBadge.Padding(wux::Thickness{ std::max(3.0, 7.0 * badgeScale), std::max(1.0, 2.0 * badgeScale),
+                                          std::max(3.0, 7.0 * badgeScale), std::max(1.0, 2.0 * badgeScale) });
 
         wuxc::TextBlock ampmText;
         ampmText.Name(L"WindhawkFlipAmPmText");
-        ampmText.FontSize(12.0);
+        ampmText.FontSize(std::max(6.5, 12.0 * badgeScale));
         ampmText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Text"));
         ampmText.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
         ampmText.Foreground(wuxm::SolidColorBrush(wu::Colors::White()));
@@ -4381,32 +5662,17 @@ wuxc::Grid CreateFlipCard(double width, double height, double cornerRadius, doub
     botClip.Rect(winrt::Windows::Foundation::Rect{ 0.0f, (float)(halfHeight + seamGap), (float)width, (float)halfHeight });
     botContainer.Clip(botClip);
 
-    // Bottom flap acrylic body & border: 2 px inner cut, rounded bottom
-    // corners, open top edge.
     wuxc::Border bottomFlap;
     bottomFlap.Width(width);
     bottomFlap.Height(halfHeight);
     bottomFlap.VerticalAlignment(wux::VerticalAlignment::Bottom);
-    bottomFlap.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb((uint8_t)g_settings.glassOpacity, 255, 255, 255)));
-    bottomFlap.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(80, 255, 255, 255)));
+    bottomFlap.Background(flapBgBrush);
+    bottomFlap.BorderBrush(flapBorderBrush);
     bottomFlap.BorderThickness(wux::Thickness{ 1.5, 0.0, 1.5, 1.5 });
     bottomFlap.CornerRadius(wux::CornerRadiusHelper::FromRadii(innerCutRadius, innerCutRadius, cornerRadius, cornerRadius));
     botContainer.Children().Append(bottomFlap);
 
-    // Bottom digit: same center coordinates as the top digit; the upper half
-    // is clipped at the split.
-    std::wstring botName = std::wstring(textName) + L"_Bot";
-    wuxc::TextBlock botText;
-    botText.Name(botName);
-    botText.FontSize(fontSize);
-    botText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-    botText.FontWeight(winrt::Windows::UI::Text::FontWeights::ExtraBold());
-    botText.Foreground(wuxm::SolidColorBrush(digitColor));
-    botText.HorizontalAlignment(wux::HorizontalAlignment::Center);
-    botText.VerticalAlignment(wux::VerticalAlignment::Center);
-    botText.TextLineBounds(wux::TextLineBounds::Tight);
-    botText.Padding(wux::Thickness{ 0.0, verticalPad, 0.0, verticalPad });
-    wuxd::Typography::SetNumeralAlignment(botText, wux::FontNumeralAlignment::Tabular);
+    auto botText = CreateFlipDigitTextBlock(std::wstring(textName) + L"_Bot", fontSize, digitBrush);
     botContainer.Children().Append(botText);
 
     card.Children().Append(topContainer);
@@ -4415,81 +5681,6 @@ wuxc::Grid CreateFlipCard(double width, double height, double cornerRadius, doub
     outTopText = topText;
     outBotText = botText;
     return card;
-}
-
-// Build Flip Clock UI Element
-wux::UIElement BuildFlipClockElement() {
-    wuxc::Grid rootContainer;
-    rootContainer.Name(L"WindhawkFlipClockContainer");
-    ApplyAlignmentAndMargin(rootContainer);
-
-    wuxc::StackPanel verticalLayout;
-    verticalLayout.Orientation(wuxc::Orientation::Vertical);
-    verticalLayout.HorizontalAlignment(wux::HorizontalAlignment::Center);
-
-    wuxc::StackPanel cardsLayout;
-    cardsLayout.Orientation(wuxc::Orientation::Horizontal);
-    cardsLayout.HorizontalAlignment(wux::HorizontalAlignment::Center);
-    cardsLayout.Spacing(22.0);
-
-    // Near-square large chunky card proportions (aspect ratio ~0.99)
-    double cardWidth = (double)g_settings.clockFontSize * 2.02;
-    double cardHeight = (double)g_settings.clockFontSize * 2.05;
-    double flipFontSize = (double)g_settings.clockFontSize * 1.72;
-    double cornerRad = (g_settings.flip.cornerRadius >= 0) ? (double)g_settings.flip.cornerRadius : 22.0;
-
-    // 1. Hour Card
-    auto hourCard = CreateFlipCard(cardWidth, cardHeight, cornerRad, flipFontSize, g_hourTextBlock, g_hourBotTextBlock, L"WindhawkFlipHourText", true);
-    cardsLayout.Children().Append(hourCard);
-
-    // 2. Minute Card
-    auto minCard = CreateFlipCard(cardWidth, cardHeight, cornerRad, flipFontSize, g_minTextBlock, g_minBotTextBlock, L"WindhawkFlipMinText", false);
-    cardsLayout.Children().Append(minCard);
-
-    // 3. Seconds Card (when Show Seconds is enabled)
-    if (g_settings.showSeconds) {
-        auto secCard = CreateFlipCard(cardWidth, cardHeight, cornerRad, flipFontSize, g_secTextBlock, g_secBotTextBlock, L"WindhawkFlipSecText", false);
-        cardsLayout.Children().Append(secCard);
-    }
-
-    verticalLayout.Children().Append(cardsLayout);
-
-    // Date Capsule
-    if (g_settings.showDateCapsule) {
-        wuxc::Border dateCapsule;
-        dateCapsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(35, 255, 255, 255)));
-        dateCapsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(60, 255, 255, 255)));
-        dateCapsule.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-        dateCapsule.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(12.0));
-        dateCapsule.Padding(wux::Thickness{ 20.0, 8.0, 20.0, 8.0 });
-        dateCapsule.Margin(wux::Thickness{ 0.0, 18.0, 0.0, 0.0 });
-        dateCapsule.HorizontalAlignment(wux::HorizontalAlignment::Center);
-
-        wuxc::TextBlock dateText;
-        dateText.Name(L"WindhawkFlipDateText");
-        dateText.FontSize(18.0);
-        dateText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Text"));
-        dateText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
-        dateText.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(240, 255, 255, 255)));
-        dateText.HorizontalAlignment(wux::HorizontalAlignment::Center);
-
-        dateCapsule.Child(dateText);
-        verticalLayout.Children().Append(dateCapsule);
-        g_dateTextBlock = dateText;
-    }
-
-    // Battery Capsule (if enabled and laptop battery present)
-    if (g_settings.showBatteryStatus) {
-        auto batteryCapsule = CreateBatteryCapsule(false);
-        if (batteryCapsule) {
-            verticalLayout.Children().Append(batteryCapsule);
-        }
-    }
-
-    rootContainer.Children().Append(verticalLayout);
-    UpdateTimeAndDate();
-
-    return rootContainer;
 }
 
 // Build Single Vintage Flip Card Element (Retro Mechanical Airport/Station Solari Style)
@@ -4507,86 +5698,68 @@ wuxc::Grid CreateVintageFlipCard(double width, double height, double cornerRadiu
     wu::Color vintageDigitColor = g_settings.flip.hasCustomDigitColor
         ? g_settings.flip.digitColor
         : wu::ColorHelper::FromArgb(255, 185, 185, 185);
-    wuxc::TextBlock cardText;
-    cardText.Name(textName);
-    cardText.FontSize(fontSize);
-    cardText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-    cardText.FontWeight(winrt::Windows::UI::Text::FontWeights::ExtraBold());
-    cardText.Foreground(wuxm::SolidColorBrush(vintageDigitColor));
-    cardText.HorizontalAlignment(wux::HorizontalAlignment::Center);
-    cardText.VerticalAlignment(wux::VerticalAlignment::Center);
-    double verticalPad = fontSize * 0.04;
-    cardText.TextLineBounds(wux::TextLineBounds::Tight);
-    cardText.Padding(wux::Thickness{ 0.0, verticalPad, 0.0, verticalPad });
-    wuxd::Typography::SetNumeralAlignment(cardText, wux::FontNumeralAlignment::Tabular);
-
-    // Center Mechanical Split: Upper shadow + Lower light catch bevel + Side axle hinge clips
-    wuxc::Grid splitSeam;
-    splitSeam.Height(10.0);
-    splitSeam.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
-    splitSeam.VerticalAlignment(wux::VerticalAlignment::Center);
-
-    // Deep shadow groove centered exactly at card vertical midpoint (y = [4, 6] inside 10 px Grid)
-    wuxs::Rectangle shadowGroove;
-    shadowGroove.Height(2.0);
-    shadowGroove.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
-    shadowGroove.VerticalAlignment(wux::VerticalAlignment::Center);
-    shadowGroove.Fill(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 0, 0, 0)));
-    shadowGroove.Margin(wux::Thickness{ 4.0, 0.0, 4.0, 0.0 });
-
-    // Subtle edge highlight on bottom flap immediately beneath the groove (y = [6, 7])
-    wuxs::Rectangle bevelHighlight;
-    bevelHighlight.Height(1.0);
-    bevelHighlight.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
-    bevelHighlight.VerticalAlignment(wux::VerticalAlignment::Top);
-    bevelHighlight.Fill(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(40, 255, 255, 255)));
-    bevelHighlight.Margin(wux::Thickness{ 4.0, 6.0, 4.0, 0.0 });
-
-    splitSeam.Children().Append(shadowGroove);
-    splitSeam.Children().Append(bevelHighlight);
-
-    // Left and Right Axle Clips (Mechanical hinge pins)
-    wuxs::Rectangle leftClip;
-    leftClip.Width(4.0);
-    leftClip.Height(9.0);
-    leftClip.RadiusX(1.0);
-    leftClip.RadiusY(1.0);
-    leftClip.HorizontalAlignment(wux::HorizontalAlignment::Left);
-    leftClip.VerticalAlignment(wux::VerticalAlignment::Center);
-    leftClip.Fill(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(240, 8, 8, 8)));
-
-    wuxs::Rectangle rightClip;
-    rightClip.Width(4.0);
-    rightClip.Height(9.0);
-    rightClip.RadiusX(1.0);
-    rightClip.RadiusY(1.0);
-    rightClip.HorizontalAlignment(wux::HorizontalAlignment::Right);
-    rightClip.VerticalAlignment(wux::VerticalAlignment::Center);
-    rightClip.Fill(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(240, 8, 8, 8)));
-
-    splitSeam.Children().Append(leftClip);
-    splitSeam.Children().Append(rightClip);
+    auto cardText = CreateFlipDigitTextBlock(textName, fontSize, wuxm::SolidColorBrush(vintageDigitColor));
 
     card.Children().Append(flapBackplate);
     card.Children().Append(cardText);
     if (g_settings.flip.showSplitSeam) {
+        // Center Mechanical Split: Upper shadow + Lower light catch bevel + Side axle hinge clips
+        wuxc::Grid splitSeam;
+        splitSeam.Height(10.0);
+        splitSeam.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        splitSeam.VerticalAlignment(wux::VerticalAlignment::Center);
+
+        wuxs::Rectangle shadowGroove;
+        shadowGroove.Height(2.0);
+        shadowGroove.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        shadowGroove.VerticalAlignment(wux::VerticalAlignment::Center);
+        shadowGroove.Fill(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 0, 0, 0)));
+        shadowGroove.Margin(wux::Thickness{ 4.0, 0.0, 4.0, 0.0 });
+
+        wuxs::Rectangle bevelHighlight;
+        bevelHighlight.Height(1.0);
+        bevelHighlight.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        bevelHighlight.VerticalAlignment(wux::VerticalAlignment::Top);
+        bevelHighlight.Fill(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(40, 255, 255, 255)));
+        bevelHighlight.Margin(wux::Thickness{ 4.0, 6.0, 4.0, 0.0 });
+
+        splitSeam.Children().Append(shadowGroove);
+        splitSeam.Children().Append(bevelHighlight);
+
+        auto clipBrush = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(240, 8, 8, 8));
+        auto makeClip = [&](wux::HorizontalAlignment align) {
+            wuxs::Rectangle clip;
+            clip.Width(4.0);
+            clip.Height(9.0);
+            clip.RadiusX(1.0);
+            clip.RadiusY(1.0);
+            clip.HorizontalAlignment(align);
+            clip.VerticalAlignment(wux::VerticalAlignment::Center);
+            clip.Fill(clipBrush);
+            return clip;
+        };
+        splitSeam.Children().Append(makeClip(wux::HorizontalAlignment::Left));
+        splitSeam.Children().Append(makeClip(wux::HorizontalAlignment::Right));
+
         card.Children().Append(splitSeam);
     }
     outText = cardText;
 
     // Vintage Mechanical AM/PM Tag on Hour Card (12h format)
     if (isHourCard && g_settings.timeFormat == L"12h") {
+        double badgeScale = std::clamp(height / 200.0, 0.35, 1.0);
         wuxc::Border ampmBadge;
         ampmBadge.HorizontalAlignment(wux::HorizontalAlignment::Left);
         ampmBadge.VerticalAlignment(wux::VerticalAlignment::Top);
-        ampmBadge.Margin(wux::Thickness{ 12.0, 10.0, 0.0, 0.0 });
+        ampmBadge.Margin(wux::Thickness{ std::max(3.0, 12.0 * badgeScale), std::max(2.0, 10.0 * badgeScale), 0.0, 0.0 });
         ampmBadge.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(245, 14, 14, 14)));
-        ampmBadge.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(4.0));
-        ampmBadge.Padding(wux::Thickness{ 6.0, 1.5, 6.0, 1.5 });
+        ampmBadge.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(std::max(2.0, 4.0 * badgeScale)));
+        ampmBadge.Padding(wux::Thickness{ std::max(2.5, 6.0 * badgeScale), std::max(1.0, 1.5 * badgeScale),
+                                          std::max(2.5, 6.0 * badgeScale), std::max(1.0, 1.5 * badgeScale) });
 
         wuxc::TextBlock ampmText;
         ampmText.Name(L"WindhawkVintageAmPmText");
-        ampmText.FontSize(11.0);
+        ampmText.FontSize(std::max(6.0, 11.0 * badgeScale));
         ampmText.FontFamily(wuxm::FontFamily(L"Consolas"));
         ampmText.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
         ampmText.Foreground(wuxm::SolidColorBrush(wu::Colors::White()));
@@ -4599,10 +5772,11 @@ wuxc::Grid CreateVintageFlipCard(double width, double height, double cornerRadiu
     return card;
 }
 
-// Build Retro Vintage Flip Clock UI Element
-wux::UIElement BuildVintageClockElement() {
+// Unified Modern & Classic Vintage Flip Clock Builder
+wux::UIElement BuildFlipClockCommon(bool isVintage) {
     wuxc::Grid rootContainer;
-    rootContainer.Name(L"WindhawkVintageClockContainer");
+    rootContainer.Name(isVintage ? L"WindhawkVintageClockContainer" : L"WindhawkFlipClockContainer");
+    rootContainer.IsHitTestVisible(false);
     ApplyAlignmentAndMargin(rootContainer);
 
     wuxc::StackPanel verticalLayout;
@@ -4612,55 +5786,84 @@ wux::UIElement BuildVintageClockElement() {
     wuxc::StackPanel cardsLayout;
     cardsLayout.Orientation(wuxc::Orientation::Horizontal);
     cardsLayout.HorizontalAlignment(wux::HorizontalAlignment::Center);
-    cardsLayout.Spacing(20.0);
+    cardsLayout.Spacing(isVintage ? 20.0 : 22.0);
 
     // Near-square large chunky card proportions (aspect ratio ~0.99)
     double cardWidth = (double)g_settings.clockFontSize * 2.02;
     double cardHeight = (double)g_settings.clockFontSize * 2.05;
     double flipFontSize = (double)g_settings.clockFontSize * 1.72;
-    double cornerRad = (g_settings.flip.cornerRadius >= 0) ? (double)g_settings.flip.cornerRadius : 18.0;
+    double defaultRad = isVintage ? 18.0 : 22.0;
+    double cornerRad = (g_settings.flip.cornerRadius >= 0) ? (double)g_settings.flip.cornerRadius : defaultRad;
 
-    // 1. Hour Card
-    auto hourCard = CreateVintageFlipCard(cardWidth, cardHeight, cornerRad, flipFontSize, g_hourTextBlock, L"WindhawkVintageHourText", true);
-    cardsLayout.Children().Append(hourCard);
+    auto appendCard = [&](wuxc::TextBlock& topOut, wuxc::TextBlock& botOut,
+                          const wchar_t* vintageName, const wchar_t* flipName, bool isHour) {
+        if (isVintage) {
+            cardsLayout.Children().Append(
+                CreateVintageFlipCard(cardWidth, cardHeight, cornerRad, flipFontSize, topOut, vintageName, isHour));
+        } else {
+            cardsLayout.Children().Append(
+                CreateFlipCard(cardWidth, cardHeight, cornerRad, flipFontSize, topOut, botOut, flipName, isHour));
+        }
+    };
 
-    // 2. Minute Card
-    auto minCard = CreateVintageFlipCard(cardWidth, cardHeight, cornerRad, flipFontSize, g_minTextBlock, L"WindhawkVintageMinText", false);
-    cardsLayout.Children().Append(minCard);
-
-    // 3. Seconds Card (when Show Seconds is enabled)
+    appendCard(g_flipRefs.hour, g_flipRefs.hourBot, L"WindhawkVintageHourText", L"WindhawkFlipHourText", true);
+    appendCard(g_flipRefs.min, g_flipRefs.minBot, L"WindhawkVintageMinText", L"WindhawkFlipMinText", false);
     if (g_settings.showSeconds) {
-        auto secCard = CreateVintageFlipCard(cardWidth, cardHeight, cornerRad, flipFontSize, g_secTextBlock, L"WindhawkVintageSecText", false);
-        cardsLayout.Children().Append(secCard);
+        appendCard(g_flipRefs.sec, g_flipRefs.secBot, L"WindhawkVintageSecText", L"WindhawkFlipSecText", false);
     }
 
     verticalLayout.Children().Append(cardsLayout);
 
-    // Vintage Date Plate (Fliqlo Matte Dark Style)
+    // Date Capsule / Plate
     if (g_settings.showDateCapsule) {
-        wuxc::Border dateCapsule;
-        dateCapsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(220, 14, 14, 14)));
-        dateCapsule.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(8.0));
-        dateCapsule.Padding(wux::Thickness{ 22.0, 7.0, 22.0, 7.0 });
-        dateCapsule.Margin(wux::Thickness{ 0.0, 18.0, 0.0, 0.0 });
-        dateCapsule.HorizontalAlignment(wux::HorizontalAlignment::Center);
-
         wuxc::TextBlock dateText;
-        dateText.Name(L"WindhawkVintageDateText");
+        dateText.Name(isVintage ? L"WindhawkVintageDateText" : L"WindhawkFlipDateText");
         dateText.FontSize(18.0);
         dateText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Text"));
         dateText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
-        dateText.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(240, 185, 185, 185)));
+        dateText.Foreground(wuxm::SolidColorBrush(
+            isVintage ? wu::ColorHelper::FromArgb(240, 185, 185, 185)
+                      : wu::ColorHelper::FromArgb(240, 255, 255, 255)));
         dateText.HorizontalAlignment(wux::HorizontalAlignment::Center);
 
-        dateCapsule.Child(dateText);
-        verticalLayout.Children().Append(dateCapsule);
+        wuxc::Border dateCapsule;
+        if (isVintage) {
+            dateCapsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(220, 14, 14, 14)));
+            dateCapsule.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(8.0));
+            dateCapsule.Padding(wux::Thickness{ 22.0, 7.0, 22.0, 7.0 });
+            dateCapsule.Margin(wux::Thickness{ 0.0, 18.0, 0.0, 0.0 });
+            dateCapsule.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            dateCapsule.Child(dateText);
+            verticalLayout.Children().Append(dateCapsule);
+        } else {
+            wuxc::Grid dateWrapper;
+            dateWrapper.HorizontalAlignment(wux::HorizontalAlignment::Center);
+            dateWrapper.Margin(wux::Thickness{ 0.0, 18.0, 0.0, 0.0 });
+            dateWrapper.IsHitTestVisible(false);
+
+            wuxc::Grid blurHost;
+            blurHost.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+            blurHost.VerticalAlignment(wux::VerticalAlignment::Stretch);
+            dateWrapper.Children().Append(blurHost);
+            AttachFrostedCapsuleBackdrop(blurHost, 12.0f);
+
+            dateCapsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(30, 255, 255, 255)));
+            dateCapsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(65, 255, 255, 255)));
+            dateCapsule.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
+            dateCapsule.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(12.0));
+            dateCapsule.Padding(wux::Thickness{ 20.0, 8.0, 20.0, 8.0 });
+            dateCapsule.IsHitTestVisible(false);
+            dateCapsule.Child(dateText);
+
+            dateWrapper.Children().Append(dateCapsule);
+            verticalLayout.Children().Append(dateWrapper);
+        }
         g_dateTextBlock = dateText;
     }
 
     // Battery Capsule (if enabled and laptop battery present)
     if (g_settings.showBatteryStatus) {
-        auto batteryCapsule = CreateBatteryCapsule(false, true);
+        auto batteryCapsule = CreateBatteryCapsule(wux::HorizontalAlignment::Center, isVintage);
         if (batteryCapsule) {
             verticalLayout.Children().Append(batteryCapsule);
         }
@@ -4672,10 +5875,14 @@ wux::UIElement BuildVintageClockElement() {
     return rootContainer;
 }
 
+wux::UIElement BuildFlipClockElement() { return BuildFlipClockCommon(false); }
+wux::UIElement BuildVintageClockElement() { return BuildFlipClockCommon(true); }
+
 // Build Cyberpunk Sci-Fi HUD Terminal Clock Element (Authentic Netrunner / Tactical Cyberpunk HUD)
 wux::UIElement BuildCyberpunkClockElement() {
     wuxc::Grid rootContainer;
     rootContainer.Name(L"WindhawkCyberpunkHUDContainer");
+    rootContainer.IsHitTestVisible(false);
     ApplyAlignmentAndMargin(rootContainer);
 
     wuxc::StackPanel verticalLayout;
@@ -4705,6 +5912,37 @@ wux::UIElement BuildCyberpunkClockElement() {
     }
     auto withAlpha = [](wu::Color c, uint8_t a) {
         return wu::ColorHelper::FromArgb(a, c.R, c.G, c.B);
+    };
+
+    BatteryInfo bInfo{};
+    if (g_settings.showBatteryStatus) {
+        bInfo = GetCurrentBatteryInfo();
+    }
+    bool hasCyberBattery = g_settings.showBatteryStatus && bInfo.hasBattery;
+    auto buildCyberBatteryBadge = [&](double leftMargin) {
+        wuxc::Border cyberBat;
+        cyberBat.Background(wuxm::SolidColorBrush(withAlpha(colPrimary, 40)));
+        cyberBat.BorderBrush(wuxm::SolidColorBrush(withAlpha(colPrimary, 90)));
+        cyberBat.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
+        cyberBat.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(3.0));
+        cyberBat.Padding(wux::Thickness{ 6.0, 1.0, 6.0, 1.0 });
+        cyberBat.Margin(wux::Thickness{ leftMargin, 0.0, 0.0, 0.0 });
+        cyberBat.VerticalAlignment(wux::VerticalAlignment::Center);
+
+        wuxc::TextBlock batText;
+        batText.Name(L"WindhawkCyberBatteryText");
+        WCHAR bBuf[32];
+        swprintf_s(bBuf, bInfo.isCharging ? L"PWR: %d%% [CHG]" : L"BAT: %d%%", bInfo.percentage);
+        batText.Text(bBuf);
+        batText.FontSize(9.5);
+        batText.FontFamily(wuxm::FontFamily(L"Consolas"));
+        batText.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
+        batText.Foreground(wuxm::SolidColorBrush(withAlpha(colPrimary, 240)));
+        cyberBat.Child(batText);
+        g_batteryRefs.statusText = batText;
+        g_timeCache.lastBatteryPct = bInfo.percentage;
+        g_timeCache.lastIsCharging = bInfo.isCharging;
+        return cyberBat;
     };
 
     // Outer Tactical HUD Bracket Frame
@@ -4754,8 +5992,9 @@ wux::UIElement BuildCyberpunkClockElement() {
         liveLabel.Foreground(wuxm::SolidColorBrush(withAlpha(colAccent1, 220)));
         liveLabel.VerticalAlignment(wux::VerticalAlignment::Center);
         telemetryPills.Children().Append(liveLabel);
-        g_cyberLiveLabel = liveLabel;
+        g_cyberpunkRefs.liveLabel = liveLabel;
 
+        auto primaryPillBrush = wuxm::SolidColorBrush(withAlpha(colPrimary, 230));
         for (int i = 0; i < 3; i++) {
             wuxs::Rectangle pill;
             pill.Width(6.0);
@@ -4763,7 +6002,7 @@ wux::UIElement BuildCyberpunkClockElement() {
             pill.RadiusX(1.0);
             pill.RadiusY(1.0);
             pill.Margin(wux::Thickness{ 2.0, 0.0, 0.0, 0.0 });
-            pill.Fill(wuxm::SolidColorBrush(withAlpha(colPrimary, 230)));
+            pill.Fill(primaryPillBrush);
             telemetryPills.Children().Append(pill);
         }
         wuxs::Rectangle yellowPill;
@@ -4775,30 +6014,8 @@ wux::UIElement BuildCyberpunkClockElement() {
         yellowPill.Fill(wuxm::SolidColorBrush(withAlpha(colAccent1, 250)));
         telemetryPills.Children().Append(yellowPill);
 
-        // Tactical laptop battery telemetry (if battery present)
-        auto bInfo = GetCurrentBatteryInfo();
-        if (g_settings.showBatteryStatus && bInfo.hasBattery) {
-            wuxc::Border cyberBat;
-            cyberBat.Background(wuxm::SolidColorBrush(withAlpha(colPrimary, 40)));
-            cyberBat.BorderBrush(wuxm::SolidColorBrush(withAlpha(colPrimary, 90)));
-            cyberBat.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-            cyberBat.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(3.0));
-            cyberBat.Padding(wux::Thickness{ 6.0, 1.0, 6.0, 1.0 });
-            cyberBat.Margin(wux::Thickness{ 6.0, 0.0, 0.0, 0.0 });
-            cyberBat.VerticalAlignment(wux::VerticalAlignment::Center);
-
-            wuxc::TextBlock batText;
-            batText.Name(L"WindhawkCyberBatteryText");
-            WCHAR bBuf[32];
-            swprintf_s(bBuf, bInfo.isCharging ? L"PWR: %d%% [CHG]" : L"BAT: %d%%", bInfo.percentage);
-            batText.Text(bBuf);
-            batText.FontSize(9.5);
-            batText.FontFamily(wuxm::FontFamily(L"Consolas"));
-            batText.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
-            batText.Foreground(wuxm::SolidColorBrush(withAlpha(colPrimary, 240)));
-            cyberBat.Child(batText);
-            telemetryPills.Children().Append(cyberBat);
-            g_batteryStatusText = batText;
+        if (hasCyberBattery) {
+            telemetryPills.Children().Append(buildCyberBatteryBadge(6.0));
         }
 
         topBar.Children().Append(topTag);
@@ -4822,69 +6039,54 @@ wux::UIElement BuildCyberpunkClockElement() {
 
     double numFontSize = (double)g_settings.clockFontSize * 1.05;
     double digitBlockWidth = numFontSize * 1.28;
+    auto digitBrush = wuxm::SolidColorBrush(colDigits);
+    wuxm::FontFamily displayFont(L"Segoe UI Variable Display");
 
-    // Hour
-    wuxc::TextBlock hourText;
-    hourText.Name(L"WindhawkCyberHourText");
-    hourText.FontSize(numFontSize);
-    hourText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-    hourText.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
-    hourText.Foreground(wuxm::SolidColorBrush(colDigits));
-    hourText.Width(digitBlockWidth);
-    hourText.TextAlignment(wux::TextAlignment::Center);
-    wuxd::Typography::SetNumeralAlignment(hourText, wux::FontNumeralAlignment::Tabular);
+    auto makeDigitText = [&](const wchar_t* name) {
+        wuxc::TextBlock tb;
+        tb.Name(name);
+        tb.FontSize(numFontSize);
+        tb.FontFamily(displayFont);
+        tb.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
+        tb.Foreground(digitBrush);
+        tb.Width(digitBlockWidth);
+        tb.TextAlignment(wux::TextAlignment::Center);
+        wuxd::Typography::SetNumeralAlignment(tb, wux::FontNumeralAlignment::Tabular);
+        return tb;
+    };
+
+    auto makeSlash = [&](wu::Color color) {
+        wuxc::TextBlock slash;
+        slash.Text(L" // ");
+        slash.FontSize(numFontSize * 0.7);
+        slash.FontFamily(displayFont);
+        slash.FontWeight(winrt::Windows::UI::Text::FontWeights::Light());
+        slash.Foreground(wuxm::SolidColorBrush(color));
+        slash.VerticalAlignment(wux::VerticalAlignment::Center);
+        slash.Margin(wux::Thickness{ 4.0, 0.0, 4.0, 0.0 });
+        return slash;
+    };
+
+    auto hourText = makeDigitText(L"WindhawkCyberHourText");
     digitsPanel.Children().Append(hourText);
-    g_hourTextBlock = hourText;
+    g_flipRefs.hour = hourText;
 
-    // Slashes 1 (//)
-    wuxc::TextBlock slash1;
-    slash1.Text(L" // ");
-    slash1.FontSize(numFontSize * 0.7);
-    slash1.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-    slash1.FontWeight(winrt::Windows::UI::Text::FontWeights::Light());
-    slash1.Foreground(wuxm::SolidColorBrush(withAlpha(colAccent1, 230)));
-    slash1.VerticalAlignment(wux::VerticalAlignment::Center);
-    slash1.Margin(wux::Thickness{ 4.0, 0.0, 4.0, 0.0 });
+    auto slash1 = makeSlash(withAlpha(colAccent1, 230));
     digitsPanel.Children().Append(slash1);
-    g_cyberSlash1 = slash1;
+    g_cyberpunkRefs.slash1 = slash1;
 
-    // Minute
-    wuxc::TextBlock minText;
-    minText.Name(L"WindhawkCyberMinText");
-    minText.FontSize(numFontSize);
-    minText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-    minText.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
-    minText.Foreground(wuxm::SolidColorBrush(colDigits));
-    minText.Width(digitBlockWidth);
-    minText.TextAlignment(wux::TextAlignment::Center);
-    wuxd::Typography::SetNumeralAlignment(minText, wux::FontNumeralAlignment::Tabular);
+    auto minText = makeDigitText(L"WindhawkCyberMinText");
     digitsPanel.Children().Append(minText);
-    g_minTextBlock = minText;
+    g_flipRefs.min = minText;
 
-    // Seconds (if enabled)
     if (g_settings.showSeconds) {
-        wuxc::TextBlock slash2;
-        slash2.Text(L" // ");
-        slash2.FontSize(numFontSize * 0.7);
-        slash2.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-        slash2.FontWeight(winrt::Windows::UI::Text::FontWeights::Light());
-        slash2.Foreground(wuxm::SolidColorBrush(withAlpha(colAccent2, 240)));
-        slash2.VerticalAlignment(wux::VerticalAlignment::Center);
-        slash2.Margin(wux::Thickness{ 4.0, 0.0, 4.0, 0.0 });
+        auto slash2 = makeSlash(withAlpha(colAccent2, 240));
         digitsPanel.Children().Append(slash2);
-        g_cyberSlash2 = slash2;
+        g_cyberpunkRefs.slash2 = slash2;
 
-        wuxc::TextBlock secText;
-        secText.Name(L"WindhawkCyberSecText");
-        secText.FontSize(numFontSize);
-        secText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-        secText.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
-        secText.Foreground(wuxm::SolidColorBrush(colDigits));
-        secText.Width(digitBlockWidth);
-        secText.TextAlignment(wux::TextAlignment::Center);
-        wuxd::Typography::SetNumeralAlignment(secText, wux::FontNumeralAlignment::Tabular);
+        auto secText = makeDigitText(L"WindhawkCyberSecText");
         digitsPanel.Children().Append(secText);
-        g_secTextBlock = secText;
+        g_flipRefs.sec = secText;
     }
 
     hudContent.Children().Append(digitsPanel);
@@ -4897,16 +6099,17 @@ wux::UIElement BuildCyberpunkClockElement() {
     scanline.Margin(wux::Thickness{ 0.0, 14.0, 0.0, 14.0 });
     hudContent.Children().Append(scanline);
 
-    // --- BOTTOM TELEMETRY DATE & AM/PM BAR ---
+    // --- BOTTOM TELEMETRY DATE, AM/PM & FALLBACK BATTERY BAR ---
     bool is12h = (g_settings.timeFormat == L"12h");
-    if (g_settings.showDateCapsule || is12h) {
+    bool showBottomBattery = hasCyberBattery && !g_settings.cyberpunk.showHeaderBar;
+    if (g_settings.showDateCapsule || is12h || showBottomBattery) {
         wuxc::StackPanel bottomBar;
         bottomBar.Orientation(wuxc::Orientation::Horizontal);
         bottomBar.HorizontalAlignment(wux::HorizontalAlignment::Center);
         bottomBar.VerticalAlignment(wux::VerticalAlignment::Center);
+        bool hasPrevBottomItem = false;
 
         if (g_settings.showDateCapsule) {
-            // Telemetry Tag Badge
             wuxc::Border tagBadge;
             tagBadge.Background(wuxm::SolidColorBrush(withAlpha(colAccent1, 235)));
             tagBadge.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(3.0));
@@ -4923,7 +6126,6 @@ wux::UIElement BuildCyberpunkClockElement() {
             tagBadge.Child(tagText);
             bottomBar.Children().Append(tagBadge);
 
-            // Date String
             wuxc::TextBlock dateText;
             dateText.Name(L"WindhawkCyberDateText");
             dateText.FontSize(15.0);
@@ -4933,6 +6135,7 @@ wux::UIElement BuildCyberpunkClockElement() {
             dateText.VerticalAlignment(wux::VerticalAlignment::Center);
             bottomBar.Children().Append(dateText);
             g_dateTextBlock = dateText;
+            hasPrevBottomItem = true;
         }
 
         if (is12h) {
@@ -4942,7 +6145,7 @@ wux::UIElement BuildCyberpunkClockElement() {
             ampmBadge.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
             ampmBadge.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(4.0));
             ampmBadge.Padding(wux::Thickness{ 8.0, 2.5, 8.0, 2.5 });
-            ampmBadge.Margin(wux::Thickness{ g_settings.showDateCapsule ? 12.0 : 0.0, 0.0, 0.0, 0.0 });
+            ampmBadge.Margin(wux::Thickness{ hasPrevBottomItem ? 12.0 : 0.0, 0.0, 0.0, 0.0 });
             ampmBadge.VerticalAlignment(wux::VerticalAlignment::Center);
 
             wuxc::TextBlock ampmText;
@@ -4954,6 +6157,11 @@ wux::UIElement BuildCyberpunkClockElement() {
             ampmBadge.Child(ampmText);
             bottomBar.Children().Append(ampmBadge);
             g_ampmTextBlock = ampmText;
+            hasPrevBottomItem = true;
+        }
+
+        if (showBottomBattery) {
+            bottomBar.Children().Append(buildCyberBatteryBadge(hasPrevBottomItem ? 12.0 : 0.0));
         }
 
         hudContent.Children().Append(bottomBar);
@@ -4963,81 +6171,37 @@ wux::UIElement BuildCyberpunkClockElement() {
     hudFrame.Children().Append(chassis);
 
     // --- TACTICAL HUD CORNER ACCENTS (4 Tactical Chamfer Brackets) ---
-    // 1. Top-Left L-bracket
-    wuxc::Grid cornerTL;
-    cornerTL.HorizontalAlignment(wux::HorizontalAlignment::Left);
-    cornerTL.VerticalAlignment(wux::VerticalAlignment::Top);
-    cornerTL.Margin(wux::Thickness{ -2.0, -2.0, 0.0, 0.0 });
-    wuxs::Rectangle tlH;
-    tlH.Width(16.0); tlH.Height(3.0);
-    tlH.Fill(wuxm::SolidColorBrush(colAccent1));
-    tlH.HorizontalAlignment(wux::HorizontalAlignment::Left);
-    tlH.VerticalAlignment(wux::VerticalAlignment::Top);
-    wuxs::Rectangle tlV;
-    tlV.Width(3.0); tlV.Height(16.0);
-    tlV.Fill(wuxm::SolidColorBrush(colAccent1));
-    tlV.HorizontalAlignment(wux::HorizontalAlignment::Left);
-    tlV.VerticalAlignment(wux::VerticalAlignment::Top);
-    cornerTL.Children().Append(tlH);
-    cornerTL.Children().Append(tlV);
-    hudFrame.Children().Append(cornerTL);
+    auto addCornerBracket = [&](wux::HorizontalAlignment hA, wux::VerticalAlignment vA,
+                                wux::Thickness margin, wu::Color color) {
+        auto brush = wuxm::SolidColorBrush(color);
+        wuxc::Grid corner;
+        corner.HorizontalAlignment(hA);
+        corner.VerticalAlignment(vA);
+        corner.Margin(margin);
 
-    // 2. Top-Right Accent
-    wuxc::Grid cornerTR;
-    cornerTR.HorizontalAlignment(wux::HorizontalAlignment::Right);
-    cornerTR.VerticalAlignment(wux::VerticalAlignment::Top);
-    cornerTR.Margin(wux::Thickness{ 0.0, -2.0, -2.0, 0.0 });
-    wuxs::Rectangle trH;
-    trH.Width(16.0); trH.Height(3.0);
-    trH.Fill(wuxm::SolidColorBrush(colAccent2));
-    trH.HorizontalAlignment(wux::HorizontalAlignment::Right);
-    trH.VerticalAlignment(wux::VerticalAlignment::Top);
-    wuxs::Rectangle trV;
-    trV.Width(3.0); trV.Height(16.0);
-    trV.Fill(wuxm::SolidColorBrush(colAccent2));
-    trV.HorizontalAlignment(wux::HorizontalAlignment::Right);
-    trV.VerticalAlignment(wux::VerticalAlignment::Top);
-    cornerTR.Children().Append(trH);
-    cornerTR.Children().Append(trV);
-    hudFrame.Children().Append(cornerTR);
+        wuxs::Rectangle barH;
+        barH.Width(16.0);
+        barH.Height(3.0);
+        barH.Fill(brush);
+        barH.HorizontalAlignment(hA);
+        barH.VerticalAlignment(vA);
 
-    // 3. Bottom-Left Accent
-    wuxc::Grid cornerBL;
-    cornerBL.HorizontalAlignment(wux::HorizontalAlignment::Left);
-    cornerBL.VerticalAlignment(wux::VerticalAlignment::Bottom);
-    cornerBL.Margin(wux::Thickness{ -2.0, 0.0, 0.0, -2.0 });
-    wuxs::Rectangle blH;
-    blH.Width(16.0); blH.Height(3.0);
-    blH.Fill(wuxm::SolidColorBrush(colPrimary));
-    blH.HorizontalAlignment(wux::HorizontalAlignment::Left);
-    blH.VerticalAlignment(wux::VerticalAlignment::Bottom);
-    wuxs::Rectangle blV;
-    blV.Width(3.0); blV.Height(16.0);
-    blV.Fill(wuxm::SolidColorBrush(colPrimary));
-    blV.HorizontalAlignment(wux::HorizontalAlignment::Left);
-    blV.VerticalAlignment(wux::VerticalAlignment::Bottom);
-    cornerBL.Children().Append(blH);
-    cornerBL.Children().Append(blV);
-    hudFrame.Children().Append(cornerBL);
+        wuxs::Rectangle barV;
+        barV.Width(3.0);
+        barV.Height(16.0);
+        barV.Fill(brush);
+        barV.HorizontalAlignment(hA);
+        barV.VerticalAlignment(vA);
 
-    // 4. Bottom-Right Accent
-    wuxc::Grid cornerBR;
-    cornerBR.HorizontalAlignment(wux::HorizontalAlignment::Right);
-    cornerBR.VerticalAlignment(wux::VerticalAlignment::Bottom);
-    cornerBR.Margin(wux::Thickness{ 0.0, 0.0, -2.0, -2.0 });
-    wuxs::Rectangle brH;
-    brH.Width(16.0); brH.Height(3.0);
-    brH.Fill(wuxm::SolidColorBrush(colPrimary));
-    brH.HorizontalAlignment(wux::HorizontalAlignment::Right);
-    brH.VerticalAlignment(wux::VerticalAlignment::Bottom);
-    wuxs::Rectangle brV;
-    brV.Width(3.0); brV.Height(16.0);
-    brV.Fill(wuxm::SolidColorBrush(colPrimary));
-    brV.HorizontalAlignment(wux::HorizontalAlignment::Right);
-    brV.VerticalAlignment(wux::VerticalAlignment::Bottom);
-    cornerBR.Children().Append(brH);
-    cornerBR.Children().Append(brV);
-    hudFrame.Children().Append(cornerBR);
+        corner.Children().Append(barH);
+        corner.Children().Append(barV);
+        hudFrame.Children().Append(corner);
+    };
+
+    addCornerBracket(wux::HorizontalAlignment::Left,  wux::VerticalAlignment::Top,    wux::Thickness{ -2.0, -2.0,  0.0,  0.0 }, colAccent1);
+    addCornerBracket(wux::HorizontalAlignment::Right, wux::VerticalAlignment::Top,    wux::Thickness{  0.0, -2.0, -2.0,  0.0 }, colAccent2);
+    addCornerBracket(wux::HorizontalAlignment::Left,  wux::VerticalAlignment::Bottom, wux::Thickness{ -2.0,  0.0,  0.0, -2.0 }, colPrimary);
+    addCornerBracket(wux::HorizontalAlignment::Right, wux::VerticalAlignment::Bottom, wux::Thickness{  0.0,  0.0, -2.0, -2.0 }, colPrimary);
 
     verticalLayout.Children().Append(hudFrame);
     rootContainer.Children().Append(verticalLayout);
@@ -5070,26 +6234,33 @@ wuxs::Shape CreatePixelDot(double dotSize, const wuxm::Brush& fill) {
     return dot;
 }
 
-// Build Pixel Digit Grid Helper (7 cols x 11 rows, 77 dots)
-wuxc::Grid CreatePixelDigitGrid(PixelDigitGrid& digitRef, double dotSize, double spacing) {
+// Shared Pixel Matrix Grid Helper (cols x rows uniform cell definitions)
+wuxc::Grid CreatePixelMatrixGrid(int cols, int rows, double cellSize) {
     wuxc::Grid grid;
-    for (int c = 0; c < 7; c++) {
+    for (int c = 0; c < cols; c++) {
         wuxc::ColumnDefinition colDef;
-        colDef.Width(wux::GridLengthHelper::FromPixels(dotSize + spacing));
+        colDef.Width(wux::GridLengthHelper::FromPixels(cellSize));
         grid.ColumnDefinitions().Append(colDef);
     }
-    for (int r = 0; r < 11; r++) {
+    for (int r = 0; r < rows; r++) {
         wuxc::RowDefinition rowDef;
-        rowDef.Height(wux::GridLengthHelper::FromPixels(dotSize + spacing));
+        rowDef.Height(wux::GridLengthHelper::FromPixels(cellSize));
         grid.RowDefinitions().Append(rowDef);
     }
+    return grid;
+}
+
+// Build Pixel Digit Grid Helper (7 cols x 11 rows, 77 dots)
+wuxc::Grid CreatePixelDigitGrid(PixelDigitGrid& digitRef, double dotSize, double spacing) {
+    auto grid = CreatePixelMatrixGrid(7, 11, dotSize + spacing);
 
     digitRef.dots.clear();
     digitRef.dots.reserve(77);
+    digitRef.lastVal = -1;
 
     for (int r = 0; r < 11; r++) {
         for (int c = 0; c < 7; c++) {
-            wuxs::Shape dot = CreatePixelDot(dotSize, g_brushInactiveDot);
+            wuxs::Shape dot = CreatePixelDot(dotSize, g_pixelRefs.brushInactiveDot);
             wuxc::Grid::SetRow(dot, r);
             wuxc::Grid::SetColumn(dot, c);
             grid.Children().Append(dot);
@@ -5101,22 +6272,12 @@ wuxc::Grid CreatePixelDigitGrid(PixelDigitGrid& digitRef, double dotSize, double
 
 // Build Pixel Colon Helper (2 cols x 11 rows, 4 rows x 2 dots active per colon point)
 wuxc::Grid CreatePixelColon(double dotSize, double spacing) {
-    wuxc::Grid grid;
-    for (int c = 0; c < 2; c++) {
-        wuxc::ColumnDefinition colDef;
-        colDef.Width(wux::GridLengthHelper::FromPixels(dotSize + spacing));
-        grid.ColumnDefinitions().Append(colDef);
-    }
-    for (int r = 0; r < 11; r++) {
-        wuxc::RowDefinition rowDef;
-        rowDef.Height(wux::GridLengthHelper::FromPixels(dotSize + spacing));
-        grid.RowDefinitions().Append(rowDef);
-    }
+    auto grid = CreatePixelMatrixGrid(2, 11, dotSize + spacing);
 
     for (int r = 0; r < 11; r++) {
         for (int c = 0; c < 2; c++) {
             bool isColonDot = (r == 2 || r == 3 || r == 7 || r == 8);
-            wuxs::Shape dot = CreatePixelDot(dotSize, isColonDot ? g_brushActiveDot : g_brushInactiveDot);
+            wuxs::Shape dot = CreatePixelDot(dotSize, isColonDot ? g_pixelRefs.brushActiveDot : g_pixelRefs.brushInactiveDot);
             wuxc::Grid::SetRow(dot, r);
             wuxc::Grid::SetColumn(dot, c);
             grid.Children().Append(dot);
@@ -5129,21 +6290,13 @@ wuxc::Grid CreatePixelColon(double dotSize, double spacing) {
 wux::UIElement BuildPixelClockElement() {
     wuxc::Grid rootContainer;
     rootContainer.Name(L"WindhawkPixelClockContainer");
+    rootContainer.IsHitTestVisible(false);
     ApplyAlignmentAndMargin(rootContainer);
 
     // High-contrast brushes: 100% active LED color, subtle 6% ambient inactive dots
     wu::Color ledCol = g_settings.pixel.ledColor;
-    g_brushActiveDot = wuxm::SolidColorBrush(ledCol);
-    g_brushInactiveDot = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(15, ledCol.R, ledCol.G, ledCol.B));
-
-    // Dark frosted acrylic backplate for perfect contrast on any wallpaper
-    wuxc::Border darkBackplate;
-    darkBackplate.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb((uint8_t)g_settings.pixel.backplateOpacity, 10, 14, 22)));
-    darkBackplate.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(15, 255, 255, 255)));
-    darkBackplate.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-    darkBackplate.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(20.0));
-    darkBackplate.Padding(wux::Thickness{ 26.0, 24.0, 26.0, 24.0 });
-    darkBackplate.HorizontalAlignment(wux::HorizontalAlignment::Center);
+    g_pixelRefs.brushActiveDot = wuxm::SolidColorBrush(ledCol);
+    g_pixelRefs.brushInactiveDot = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(15, ledCol.R, ledCol.G, ledCol.B));
 
     wuxc::StackPanel verticalLayout;
     verticalLayout.Orientation(wuxc::Orientation::Vertical);
@@ -5160,7 +6313,7 @@ wux::UIElement BuildPixelClockElement() {
     double digitGap = dotSize * 1.3;
     double colonGap = dotSize * 1.0;
 
-    auto& digits = g_pixelDigits.emplace();
+    auto& digits = g_pixelRefs.digits.emplace();
 
     // H1 & H2
     auto h1 = CreatePixelDigitGrid(digits[0], dotSize, spacing);
@@ -5249,13 +6402,21 @@ wux::UIElement BuildPixelClockElement() {
 
     // Battery Capsule (if enabled and laptop battery present)
     if (g_settings.showBatteryStatus) {
-        auto batteryCapsule = CreateBatteryCapsule(false);
+        auto batteryCapsule = CreateBatteryCapsule(wux::HorizontalAlignment::Center);
         if (batteryCapsule) {
             verticalLayout.Children().Append(batteryCapsule);
         }
     }
 
     if (g_settings.pixel.showBackplate) {
+        // Dark frosted acrylic backplate for perfect contrast on any wallpaper
+        wuxc::Border darkBackplate;
+        darkBackplate.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb((uint8_t)g_settings.pixel.backplateOpacity, 10, 14, 22)));
+        darkBackplate.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(15, 255, 255, 255)));
+        darkBackplate.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
+        darkBackplate.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(20.0));
+        darkBackplate.Padding(wux::Thickness{ 26.0, 24.0, 26.0, 24.0 });
+        darkBackplate.HorizontalAlignment(wux::HorizontalAlignment::Center);
         darkBackplate.Child(verticalLayout);
         rootContainer.Children().Append(darkBackplate);
     } else {
@@ -5295,42 +6456,125 @@ struct IGraphicsEffectD2D1Interop : IUnknown {
     virtual HRESULT __stdcall GetSourceCount(UINT* count) noexcept = 0;
 };
 
+struct IGeometrySource2DInterop : IUnknown {
+    virtual HRESULT __stdcall GetGeometry(ID2D1Geometry** value) noexcept = 0;
+    virtual HRESULT __stdcall TryGetGeometryUsingFactory(
+        ID2D1Factory* factory, ID2D1Geometry** value) noexcept = 0;
+};
+
 namespace winrt::impl {
     template <>
     inline constexpr winrt::guid guid_v<IGraphicsEffectD2D1Interop>{
         0x2FC57384, 0xA068, 0x44D7, { 0xA3, 0x31, 0x30, 0x98, 0x2F, 0xCF, 0x71, 0x77 }
     };
+    template <>
+    inline constexpr winrt::guid guid_v<IGeometrySource2DInterop>{
+        0x0657AF73, 0x53FD, 0x47CF, { 0x84, 0xFF, 0xC8, 0x49, 0x2D, 0x2A, 0x80, 0xA3 }
+    };
 }
 
-// Inline effect CLSIDs (avoids external -ldxguid/-ld2d1 symbol linkage)
+// Inline effect CLSIDs (avoids external -ldxguid symbol linkage)
 static constexpr GUID kClsidD2D1GaussianBlur = {
     0x1feb6d69, 0x2fe6, 0x4ac9, { 0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5 }
 };
 static constexpr GUID kClsidD2D1Saturation = {
     0x5cb2d9cf, 0x327d, 0x459f, { 0xa0, 0xce, 0x40, 0xc0, 0xb2, 0x08, 0x6b, 0xf7 }
 };
+static constexpr GUID kClsidD2D1ColorMatrix = {
+    0x921f03d6, 0x641c, 0x47df, { 0x85, 0x2d, 0xb4, 0xbb, 0x61, 0x53, 0xae, 0x11 }
+};
 
-struct GlassGaussianBlurEffect : winrt::implements<
-    GlassGaussianBlurEffect,
+// Properly QI to IPropertyValue before detaching ABI pointer for IGraphicsEffectD2D1Interop::GetProperty
+inline HRESULT DetachPropertyValue(winrt::Windows::Foundation::IInspectable const& box, void** value) noexcept {
+    if (!value) return E_POINTER;
+    *value = nullptr;
+    if (!box) return E_FAIL;
+    try {
+        auto pv = box.as<winrt::Windows::Foundation::IPropertyValue>();
+        *value = winrt::detach_abi(pv);
+        return S_OK;
+    } catch (...) {
+        return E_FAIL;
+    }
+}
+
+struct D2DGeometrySource : winrt::implements<
+    D2DGeometrySource,
+    wg::IGeometrySource2D,
+    IGeometrySource2DInterop>
+{
+    winrt::com_ptr<ID2D1Geometry> m_geometry;
+
+    explicit D2DGeometrySource(winrt::com_ptr<ID2D1Geometry> geom)
+        : m_geometry(std::move(geom)) {}
+
+    HRESULT __stdcall GetGeometry(ID2D1Geometry** value) noexcept override {
+        if (!value) return E_POINTER;
+        *value = nullptr;
+        if (!m_geometry) return E_FAIL;
+        m_geometry.copy_to(value);
+        return S_OK;
+    }
+
+    HRESULT __stdcall TryGetGeometryUsingFactory(
+        ID2D1Factory*, ID2D1Geometry** value) noexcept override {
+        if (!value) return E_POINTER;
+        *value = nullptr;
+        return S_OK;
+    }
+};
+
+template <typename Derived>
+struct SingleSourceGlassEffectBase : winrt::implements<
+    Derived,
     wge::IGraphicsEffect,
     wge::IGraphicsEffectSource,
     IGraphicsEffectD2D1Interop>
 {
-    winrt::hstring m_name{ L"GlassBlur" };
-    float m_blurAmount = 8.0f;
+    winrt::hstring m_name;
     wge::IGraphicsEffectSource m_source{ nullptr };
 
-    GlassGaussianBlurEffect(float blurAmount, wge::IGraphicsEffectSource const& source)
-        : m_blurAmount(blurAmount), m_source(source) {}
+    SingleSourceGlassEffectBase(winrt::hstring name, wge::IGraphicsEffectSource const& source)
+        : m_name(std::move(name)), m_source(source) {}
 
     winrt::hstring Name() const { return m_name; }
     void Name(winrt::hstring const& value) { m_name = value; }
 
     HRESULT __stdcall GetEffectId(GUID* id) noexcept override {
         if (!id) return E_POINTER;
-        *id = kClsidD2D1GaussianBlur;
+        *id = Derived::kEffectClsid;
         return S_OK;
     }
+
+    HRESULT __stdcall GetPropertyCount(UINT* count) noexcept override {
+        if (!count) return E_POINTER;
+        *count = Derived::kPropertyCount;
+        return S_OK;
+    }
+
+    HRESULT __stdcall GetSource(UINT index, void** source) noexcept override {
+        if (!source) return E_POINTER;
+        *source = nullptr;
+        if (index != 0 || !m_source) return E_INVALIDARG;
+        wge::IGraphicsEffectSource copy = m_source;
+        *source = winrt::detach_abi(copy);
+        return S_OK;
+    }
+
+    HRESULT __stdcall GetSourceCount(UINT* count) noexcept override {
+        if (!count) return E_POINTER;
+        *count = 1;
+        return S_OK;
+    }
+};
+
+struct GlassGaussianBlurEffect : SingleSourceGlassEffectBase<GlassGaussianBlurEffect> {
+    static constexpr GUID kEffectClsid = kClsidD2D1GaussianBlur;
+    static constexpr UINT kPropertyCount = 3;
+    float m_blurAmount = 6.0f;
+
+    GlassGaussianBlurEffect(float blurAmount, wge::IGraphicsEffectSource const& source)
+        : SingleSourceGlassEffectBase(L"GlassBlur", source), m_blurAmount(blurAmount) {}
 
     HRESULT __stdcall GetNamedPropertyMapping(
         LPCWSTR name, UINT* index, GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
@@ -5343,70 +6587,31 @@ struct GlassGaussianBlurEffect : winrt::implements<
         return E_INVALIDARG;
     }
 
-    HRESULT __stdcall GetPropertyCount(UINT* count) noexcept override {
-        if (!count) return E_POINTER;
-        *count = 3;
-        return S_OK;
-    }
-
     HRESULT __stdcall GetProperty(UINT index, void** value) noexcept override {
         if (!value) return E_POINTER;
         *value = nullptr;
         try {
-            winrt::Windows::Foundation::IInspectable pv{ nullptr };
             if (index == D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION) {
-                pv = winrt::Windows::Foundation::PropertyValue::CreateSingle(m_blurAmount);
+                return DetachPropertyValue(winrt::Windows::Foundation::PropertyValue::CreateSingle(m_blurAmount), value);
             } else if (index == D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION) {
-                pv = winrt::Windows::Foundation::PropertyValue::CreateUInt32(1u); // Balanced
+                return DetachPropertyValue(winrt::Windows::Foundation::PropertyValue::CreateUInt32(1u), value); // Balanced
             } else if (index == D2D1_GAUSSIANBLUR_PROP_BORDER_MODE) {
-                pv = winrt::Windows::Foundation::PropertyValue::CreateUInt32((uint32_t)D2D1_BORDER_MODE_HARD);
-            } else {
-                return E_INVALIDARG;
+                return DetachPropertyValue(winrt::Windows::Foundation::PropertyValue::CreateUInt32((uint32_t)D2D1_BORDER_MODE_HARD), value);
             }
-            *value = winrt::detach_abi(pv);
-            return S_OK;
+            return E_INVALIDARG;
         } catch (...) {
             return E_FAIL;
         }
     }
-
-    HRESULT __stdcall GetSource(UINT index, void** source) noexcept override {
-        if (!source) return E_POINTER;
-        *source = nullptr;
-        if (index != 0 || !m_source) return E_INVALIDARG;
-        wge::IGraphicsEffectSource copy = m_source;
-        *source = winrt::detach_abi(copy);
-        return S_OK;
-    }
-
-    HRESULT __stdcall GetSourceCount(UINT* count) noexcept override {
-        if (!count) return E_POINTER;
-        *count = 1;
-        return S_OK;
-    }
 };
 
-struct GlassSaturationEffect : winrt::implements<
-    GlassSaturationEffect,
-    wge::IGraphicsEffect,
-    wge::IGraphicsEffectSource,
-    IGraphicsEffectD2D1Interop>
-{
-    winrt::hstring m_name{ L"GlassSat" };
-    float m_saturation = 1.25f;
-    wge::IGraphicsEffectSource m_source{ nullptr };
+struct GlassSaturationEffect : SingleSourceGlassEffectBase<GlassSaturationEffect> {
+    static constexpr GUID kEffectClsid = kClsidD2D1Saturation;
+    static constexpr UINT kPropertyCount = 1;
+    float m_saturation = 1.35f;
 
     GlassSaturationEffect(float saturation, wge::IGraphicsEffectSource const& source)
-        : m_saturation(saturation), m_source(source) {}
-
-    winrt::hstring Name() const { return m_name; }
-    void Name(winrt::hstring const& value) { m_name = value; }
-
-    HRESULT __stdcall GetEffectId(GUID* id) noexcept override {
-        if (!id) return E_POINTER;
-        *id = kClsidD2D1Saturation;
-        return S_OK;
-    }
+        : SingleSourceGlassEffectBase(L"GlassSat", source), m_saturation(saturation) {}
 
     HRESULT __stdcall GetNamedPropertyMapping(
         LPCWSTR name, UINT* index, GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
@@ -5419,46 +6624,82 @@ struct GlassSaturationEffect : winrt::implements<
         return E_INVALIDARG;
     }
 
-    HRESULT __stdcall GetPropertyCount(UINT* count) noexcept override {
-        if (!count) return E_POINTER;
-        *count = 1;
-        return S_OK;
-    }
-
     HRESULT __stdcall GetProperty(UINT index, void** value) noexcept override {
         if (!value) return E_POINTER;
         *value = nullptr;
         if (index != 0) return E_INVALIDARG;
         try {
-            auto pv = winrt::Windows::Foundation::PropertyValue::CreateSingle(m_saturation);
-            *value = winrt::detach_abi(pv);
-            return S_OK;
+            return DetachPropertyValue(winrt::Windows::Foundation::PropertyValue::CreateSingle(m_saturation), value);
         } catch (...) {
             return E_FAIL;
         }
     }
+};
 
-    HRESULT __stdcall GetSource(UINT index, void** source) noexcept override {
-        if (!source) return E_POINTER;
-        *source = nullptr;
-        if (index != 0 || !m_source) return E_INVALIDARG;
-        wge::IGraphicsEffectSource copy = m_source;
-        *source = winrt::detach_abi(copy);
-        return S_OK;
+struct GlassColorMatrixEffect : SingleSourceGlassEffectBase<GlassColorMatrixEffect> {
+    static constexpr GUID kEffectClsid = kClsidD2D1ColorMatrix;
+    static constexpr UINT kPropertyCount = 3;
+    std::array<float, 20> m_matrix{};
+
+    GlassColorMatrixEffect(float rgbGain, float rgbLift, wge::IGraphicsEffectSource const& source)
+        : SingleSourceGlassEffectBase(L"GlassTone", source)
+    {
+        // Row-major D2D1_MATRIX_5X4_F: gentle contrast/brightness clarity + dark-wallpaper luminance lift
+        m_matrix = {
+            rgbGain, 0.0f,    0.0f,    0.0f,
+            0.0f,    rgbGain, 0.0f,    0.0f,
+            0.0f,    0.0f,    rgbGain, 0.0f,
+            0.0f,    0.0f,    0.0f,    1.0f,
+            rgbLift, rgbLift, rgbLift, 0.0f
+        };
     }
 
-    HRESULT __stdcall GetSourceCount(UINT* count) noexcept override {
-        if (!count) return E_POINTER;
-        *count = 1;
-        return S_OK;
+    HRESULT __stdcall GetNamedPropertyMapping(
+        LPCWSTR name, UINT* index, GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!name || !index || !mapping) return E_POINTER;
+        if (wcscmp(name, L"ColorMatrix") == 0) {
+            *index = D2D1_COLORMATRIX_PROP_COLOR_MATRIX;
+            *mapping = GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        return E_INVALIDARG;
+    }
+
+    HRESULT __stdcall GetProperty(UINT index, void** value) noexcept override {
+        if (!value) return E_POINTER;
+        *value = nullptr;
+        try {
+            if (index == D2D1_COLORMATRIX_PROP_COLOR_MATRIX) {
+                return DetachPropertyValue(
+                    winrt::Windows::Foundation::PropertyValue::CreateSingleArray(
+                        winrt::array_view<const float>(m_matrix)),
+                    value);
+            } else if (index == D2D1_COLORMATRIX_PROP_ALPHA_MODE) {
+                return DetachPropertyValue(
+                    winrt::Windows::Foundation::PropertyValue::CreateUInt32((uint32_t)D2D1_COLORMATRIX_ALPHA_MODE_PREMULTIPLIED),
+                    value);
+            } else if (index == D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT) {
+                return DetachPropertyValue(
+                    winrt::Windows::Foundation::PropertyValue::CreateBoolean(true),
+                    value);
+            }
+            return E_INVALIDARG;
+        } catch (...) {
+            return E_FAIL;
+        }
     }
 };
 
 inline int GetEffectiveLiquidGlass(const std::wstring& style) {
-    if (g_settings.minimalist.liquidGlass >= 0) {
-        return g_settings.minimalist.liquidGlass;
+    int raw = 85;
+    if (IsMacosGlassStyle(style)) {
+        raw = (g_settings.macosGlass.liquidGlass >= 0) ? g_settings.macosGlass.liquidGlass : 85;
+    } else if (g_settings.minimalist.liquidGlass >= 0) {
+        raw = g_settings.minimalist.liquidGlass;
+    } else if (style == L"macos") {
+        raw = (g_settings.minimalist.variant == L"sonoma") ? 80 : 0;
     }
-    return (style == L"macos") ? 80 : 85;
+    return std::clamp(raw, 0, 100);
 }
 
 inline uint8_t LerpByte(int a, int b, double t) {
@@ -5468,21 +6709,36 @@ inline uint8_t LerpByte(int a, int b, double t) {
     return (uint8_t)v;
 }
 
+inline uint8_t ScaleByte(int value, double factor) {
+    int v = (int)std::lround((double)value * factor);
+    if (v < 0) v = 0;
+    if (v > 255) v = 255;
+    return (uint8_t)v;
+}
+
+// Preserves custom #AARRGGBB transparency while applying a per-role alpha weight.
+inline wu::Color WithScaledAlpha(wu::Color c, uint8_t targetAlpha) {
+    return wu::ColorHelper::FromArgb(ScaleByte(targetAlpha, (double)c.A / 255.0), c.R, c.G, c.B);
+}
+
 wuxm::Brush CreateLiquidGlassFillBrush(wu::Color baseColor, int glassLevel) {
     if (glassLevel <= 0) {
         return wuxm::SolidColorBrush(baseColor);
     }
 
-    double t = (double)glassLevel / 100.0; // 0 = solid, 1 = ultra crystal glass
-    // 4-stop lens-like glass gradient: crisp top-left catchlight -> crystal clear core -> soft bottom caustic bounce
-    uint8_t a0 = LerpByte(baseColor.A, 150, t);
-    uint8_t a1 = LerpByte(baseColor.A, 34, t);
-    uint8_t a2 = LerpByte(baseColor.A, 44, t);
-    uint8_t a3 = LerpByte(baseColor.A, 120, t);
+    double t = (double)glassLevel / 100.0; // 0 = solid, 1 = ultra crystal-clear liquid glass
+    double clearCurve = std::pow(t, 0.72);
+    double alphaScale = (double)baseColor.A / 255.0;
+    // Ultra-clear glass core with tight corner catchlights so high liquidGlass (80..100)
+    // stays genuinely crystal-transparent instead of milky frosted.
+    uint8_t a0 = ScaleByte(LerpByte(255, 52, t), alphaScale);
+    uint8_t a1 = ScaleByte(LerpByte(255, 4, clearCurve), alphaScale);
+    uint8_t a2 = ScaleByte(LerpByte(255, 8, clearCurve), alphaScale);
+    uint8_t a3 = ScaleByte(LerpByte(255, 40, t), alphaScale);
 
-    uint8_t rHi = LerpByte(baseColor.R, 255, 0.45 * t);
-    uint8_t gHi = LerpByte(baseColor.G, 255, 0.45 * t);
-    uint8_t bHi = LerpByte(baseColor.B, 255, 0.45 * t);
+    uint8_t rHi = LerpByte(baseColor.R, 255, 0.55 * t);
+    uint8_t gHi = LerpByte(baseColor.G, 255, 0.55 * t);
+    uint8_t bHi = LerpByte(baseColor.B, 255, 0.55 * t);
 
     wuxm::LinearGradientBrush grad;
     grad.StartPoint({ 0.0f, 0.0f });
@@ -5493,11 +6749,11 @@ wuxm::Brush CreateLiquidGlassFillBrush(wu::Color baseColor, int glassLevel) {
     s0.Color(wu::ColorHelper::FromArgb(a0, rHi, gHi, bHi));
 
     wuxm::GradientStop s1;
-    s1.Offset(0.28);
+    s1.Offset(0.18);
     s1.Color(wu::ColorHelper::FromArgb(a1, baseColor.R, baseColor.G, baseColor.B));
 
     wuxm::GradientStop s2;
-    s2.Offset(0.72);
+    s2.Offset(0.82);
     s2.Color(wu::ColorHelper::FromArgb(a2, baseColor.R, baseColor.G, baseColor.B));
 
     wuxm::GradientStop s3;
@@ -5513,13 +6769,14 @@ wuxm::Brush CreateLiquidGlassFillBrush(wu::Color baseColor, int glassLevel) {
 
 wuxm::Brush CreateLiquidGlassRimBrush(wu::Color baseColor, int glassLevel) {
     double t = (double)glassLevel / 100.0;
-    uint8_t rHi = LerpByte(baseColor.R, 255, 0.80);
-    uint8_t gHi = LerpByte(baseColor.G, 255, 0.80);
-    uint8_t bHi = LerpByte(baseColor.B, 255, 0.80);
+    double alphaScale = (double)baseColor.A / 255.0;
+    uint8_t rHi = LerpByte(baseColor.R, 255, 0.90);
+    uint8_t gHi = LerpByte(baseColor.G, 255, 0.90);
+    uint8_t bHi = LerpByte(baseColor.B, 255, 0.90);
 
-    uint8_t aTop = (uint8_t)std::clamp((int)std::lround(155.0 + 100.0 * t), 0, 255);
-    uint8_t aMid = (uint8_t)std::clamp((int)std::lround(55.0 + 40.0 * t), 0, 125);
-    uint8_t aBot = (uint8_t)std::clamp((int)std::lround(115.0 + 105.0 * t), 0, 225);
+    uint8_t aTop = ScaleByte(std::clamp((int)std::lround(180.0 + 75.0 * t), 0, 255), alphaScale);
+    uint8_t aMid = ScaleByte(std::clamp((int)std::lround(24.0 + 26.0 * t), 0, 72), alphaScale);
+    uint8_t aBot = ScaleByte(std::clamp((int)std::lround(130.0 + 90.0 * t), 0, 225), alphaScale);
 
     wuxm::LinearGradientBrush rim;
     rim.StartPoint({ 0.0f, 0.0f });
@@ -5530,7 +6787,7 @@ wuxm::Brush CreateLiquidGlassRimBrush(wu::Color baseColor, int glassLevel) {
     s0.Color(wu::ColorHelper::FromArgb(aTop, rHi, gHi, bHi));
 
     wuxm::GradientStop s1;
-    s1.Offset(0.46);
+    s1.Offset(0.45);
     s1.Color(wu::ColorHelper::FromArgb(aMid, baseColor.R, baseColor.G, baseColor.B));
 
     wuxm::GradientStop s2;
@@ -5543,128 +6800,577 @@ wuxm::Brush CreateLiquidGlassRimBrush(wu::Color baseColor, int glassLevel) {
     return rim;
 }
 
+// Soft luminous inner bevel brush rendered inside the vector-clipped glass container
+// so curved glyph edges show delicate lens-edge refraction without clouding the clear core.
+wuc::CompositionBrush CreateLiquidGlassInnerBevelBrush(
+    wuc::Compositor const& compositor,
+    wu::Color baseColor,
+    int glassLevel)
+{
+    double t = (double)glassLevel / 100.0;
+    double alphaScale = (double)baseColor.A / 255.0;
+    uint8_t rHi = LerpByte(baseColor.R, 255, 0.92);
+    uint8_t gHi = LerpByte(baseColor.G, 255, 0.92);
+    uint8_t bHi = LerpByte(baseColor.B, 255, 0.92);
+
+    uint8_t aTop = ScaleByte((int)std::lround(24.0 + 30.0 * t), alphaScale);
+    uint8_t aBot = ScaleByte((int)std::lround(16.0 + 24.0 * t), alphaScale);
+
+    auto grad = compositor.CreateLinearGradientBrush();
+    grad.MappingMode(wuc::CompositionMappingMode::Relative);
+    grad.StartPoint({ 0.0f, 0.0f });
+    grad.EndPoint({ 1.0f, 1.0f });
+    grad.ColorStops().Append(compositor.CreateColorGradientStop(0.0f, wu::ColorHelper::FromArgb(aTop, rHi, gHi, bHi)));
+    grad.ColorStops().Append(compositor.CreateColorGradientStop(0.45f, wu::ColorHelper::FromArgb(0, baseColor.R, baseColor.G, baseColor.B)));
+    grad.ColorStops().Append(compositor.CreateColorGradientStop(1.0f, wu::ColorHelper::FromArgb(aBot, rHi, gHi, bHi)));
+    return grad;
+}
+
 wuc::CompositionBrush CreateBlurredBackdropBrush(wuc::Compositor const& compositor, int glassLevel) {
+    if (g_sharedGlass.glassBackdropBrush &&
+        g_sharedGlass.glassCompositor == compositor &&
+        g_sharedGlass.glassLevel == glassLevel) {
+        return g_sharedGlass.glassBackdropBrush;
+    }
+
     float t = (float)glassLevel / 100.0f;
-    float blurRadius = 3.5f + 13.5f * t;
-    float saturation = 1.12f + 0.30f * t;
+    // Crystal-clear optical liquid glass: light-to-medium blur + vibrant color refraction +
+    // minimal luminance lift so high glassLevel stays ultra-transparent instead of milky white.
+    float blurRadius = 1.6f + 4.4f * t;
+    float saturation = 1.15f + 0.35f * t;
+    float rgbGain = 1.02f + 0.05f * t;
+    float rgbLift = 0.004f + 0.008f * t;
+
+    wuc::CompositionBrush result{ nullptr };
+    bool builtFullEffect = false;
 
     try {
         wuc::CompositionEffectSourceParameter sourceParam(L"Backdrop");
         auto blurEffect = winrt::make<GlassGaussianBlurEffect>(blurRadius, sourceParam);
         auto satEffect = winrt::make<GlassSaturationEffect>(saturation, blurEffect);
+        auto toneEffect = winrt::make<GlassColorMatrixEffect>(rgbGain, rgbLift, satEffect);
+        auto factory = compositor.CreateEffectFactory(toneEffect);
+        if (factory) {
+            auto effectBrush = factory.CreateBrush();
+            if (effectBrush) {
+                effectBrush.SetSourceParameter(L"Backdrop", compositor.CreateBackdropBrush());
+                result = effectBrush;
+                builtFullEffect = true;
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Liquid Glass 3-stage D2D1 effect graph unavailable; trying 2-stage blur+saturation.");
+    }
+
+    if (!result) {
+        try {
+            wuc::CompositionEffectSourceParameter sourceParam(L"Backdrop");
+            auto blurEffect = winrt::make<GlassGaussianBlurEffect>(blurRadius, sourceParam);
+            auto satEffect = winrt::make<GlassSaturationEffect>(saturation, blurEffect);
+            auto factory = compositor.CreateEffectFactory(satEffect);
+            if (factory) {
+                auto effectBrush = factory.CreateBrush();
+                if (effectBrush) {
+                    effectBrush.SetSourceParameter(L"Backdrop", compositor.CreateBackdropBrush());
+                    result = effectBrush;
+                    builtFullEffect = true;
+                }
+            }
+        } catch (...) {
+            Wh_Log(L"Liquid Glass D2D1 effect graph unavailable; falling back to uncached raw backdrop.");
+        }
+    }
+
+    if (!result) {
+        try {
+            // Do NOT permanently cache raw fallback so transient DComp failures can self-recover
+            return compositor.CreateBackdropBrush();
+        } catch (...) {
+            return nullptr;
+        }
+    }
+
+    if (builtFullEffect) {
+        g_sharedGlass.glassCompositor = compositor;
+        g_sharedGlass.glassBackdropBrush = result;
+        g_sharedGlass.glassLevel = glassLevel;
+    }
+    return result;
+}
+
+wuc::CompositionBrush CreateCapsuleBackdropBrush(wuc::Compositor const& compositor) {
+    if (g_sharedGlass.capsuleBackdropBrush && g_sharedGlass.capsuleCompositor == compositor) {
+        return g_sharedGlass.capsuleBackdropBrush;
+    }
+
+    wuc::CompositionBrush result{ nullptr };
+    bool builtEffect = false;
+    try {
+        wuc::CompositionEffectSourceParameter sourceParam(L"Backdrop");
+        auto blurEffect = winrt::make<GlassGaussianBlurEffect>(10.0f, sourceParam);
+        auto satEffect = winrt::make<GlassSaturationEffect>(1.25f, blurEffect);
         auto factory = compositor.CreateEffectFactory(satEffect);
         if (factory) {
             auto effectBrush = factory.CreateBrush();
             if (effectBrush) {
                 effectBrush.SetSourceParameter(L"Backdrop", compositor.CreateBackdropBrush());
-                return effectBrush;
+                result = effectBrush;
+                builtEffect = true;
             }
         }
-    } catch (...) {
-        Wh_Log(L"Liquid Glass D2D1 effect graph unavailable; falling back to raw backdrop.");
+    } catch (...) {}
+
+    if (!result) {
+        try {
+            return compositor.CreateBackdropBrush();
+        } catch (...) {
+            return nullptr;
+        }
     }
 
-    try {
-        return compositor.CreateBackdropBrush();
-    } catch (...) {
-        return nullptr;
+    if (builtEffect) {
+        g_sharedGlass.capsuleCompositor = compositor;
+        g_sharedGlass.capsuleBackdropBrush = result;
     }
+    return result;
 }
 
-GlassEffectHost AttachLiquidGlassBackdrop(
-    wuxc::Grid& hostGrid,
-    wuc::CompositionBrush const& alphaMask,
-    int glassLevel,
-    bool showShadow,
-    float shadowBlur = 18.0f,
-    float shadowOffsetY = 4.0f)
-{
-    GlassEffectHost result;
-    if (!hostGrid || !alphaMask || (glassLevel <= 0 && !showShadow)) {
-        return result;
-    }
+void AttachFrostedCapsuleBackdrop(wuxc::Grid& hostGrid, float cornerRadius) {
+    if (!hostGrid) return;
+    hostGrid.IsHitTestVisible(false);
 
     try {
         auto hostVisual = wuxh::ElementCompositionPreview::GetElementVisual(hostGrid);
         auto compositor = hostVisual.Compositor();
-        auto container = compositor.CreateContainerVisual();
-        container.RelativeSizeAdjustment({ 1.0f, 1.0f });
+        auto backdrop = CreateCapsuleBackdropBrush(compositor);
+        if (!backdrop) return;
+
+        auto clipGeom = compositor.CreateRoundedRectangleGeometry();
+        clipGeom.CornerRadius({ cornerRadius, cornerRadius });
+        float initW = (float)hostGrid.ActualWidth();
+        float initH = (float)hostGrid.ActualHeight();
+        if (initW > 0.0f && initH > 0.0f) {
+            clipGeom.Size({ initW, initH });
+        }
+
+        auto sprite = compositor.CreateSpriteVisual();
+        sprite.RelativeSizeAdjustment({ 1.0f, 1.0f });
+        sprite.Brush(backdrop);
+        sprite.Clip(compositor.CreateGeometricClip(clipGeom));
+
+        wuxh::ElementCompositionPreview::SetElementChildVisual(hostGrid, sprite);
+
+        auto token = hostGrid.SizeChanged(
+            [clipGeom](winrt::Windows::Foundation::IInspectable const&, wux::SizeChangedEventArgs const& args) {
+                try {
+                    auto sz = args.NewSize();
+                    clipGeom.Size({ sz.Width, sz.Height });
+                } catch (...) {}
+            });
+
+        if (!g_sharedGlass.capsuleHosts) {
+            g_sharedGlass.capsuleHosts.emplace();
+        }
+        g_sharedGlass.capsuleHosts->push_back(CapsuleGlassHost{ hostGrid, clipGeom, sprite, token });
+    } catch (...) {
+        Wh_Log(L"Failed to attach frosted capsule backdrop.");
+    }
+}
+
+void DetachGlassClipLayer(GlassClipLayer& layer) {
+    if (layer.bevelShape) {
+        try {
+            layer.bevelShape.Geometry(nullptr);
+            layer.bevelShape.StrokeBrush(nullptr);
+        } catch (...) {}
+        layer.bevelShape = nullptr;
+    }
+    if (layer.bevelVisual) {
+        try { layer.bevelVisual.Shapes().Clear(); } catch (...) {}
+        layer.bevelVisual = nullptr;
+    }
+    if (layer.backdropVisual) {
+        try { layer.backdropVisual.Brush(nullptr); } catch (...) {}
+        layer.backdropVisual = nullptr;
+    }
+    if (layer.clipContainer) {
+        try {
+            layer.clipContainer.Clip(nullptr);
+            layer.clipContainer.Children().RemoveAll();
+        } catch (...) {}
+        layer.clipContainer = nullptr;
+    }
+}
+
+GlassClipLayer BuildGlassClipLayer(
+    wuc::Compositor const& compositor,
+    wuc::CompositionBrush const& backdrop,
+    float backdropOpacity,
+    wu::Color color,
+    int glassLevel,
+    float bevelThickness)
+{
+    GlassClipLayer layer;
+    float layerAlpha = std::clamp((float)color.A / 255.0f, 0.0f, 1.0f);
+
+    auto clipContainer = compositor.CreateContainerVisual();
+    clipContainer.RelativeSizeAdjustment({ 1.0f, 1.0f });
+    clipContainer.Opacity(layerAlpha);
+    // Start hidden until UpdateGlassClipLayerGeometry assigns a valid vector clip,
+    // so a full unclipped backdrop rectangle can never flash on build or failure.
+    clipContainer.IsVisible(false);
+
+    if (backdrop) {
+        auto bdVis = compositor.CreateSpriteVisual();
+        bdVis.RelativeSizeAdjustment({ 1.0f, 1.0f });
+        bdVis.Opacity(backdropOpacity);
+        bdVis.Brush(backdrop);
+        clipContainer.Children().InsertAtBottom(bdVis);
+        layer.backdropVisual = bdVis;
+    }
+
+    if (bevelThickness > 0.2f) {
+        auto bevelVis = compositor.CreateShapeVisual();
+        auto bevelShape = compositor.CreateSpriteShape();
+        bevelShape.StrokeBrush(CreateLiquidGlassInnerBevelBrush(compositor, color, glassLevel));
+        bevelShape.StrokeThickness(bevelThickness);
+        bevelShape.StrokeLineJoin(wuc::CompositionStrokeLineJoin::Round);
+        bevelVis.Shapes().Append(bevelShape);
+        clipContainer.Children().InsertAtTop(bevelVis);
+        layer.bevelVisual = bevelVis;
+        layer.bevelShape = bevelShape;
+    }
+
+    layer.clipContainer = clipContainer;
+    return layer;
+}
+
+void HideGlassClipLayer(GlassClipLayer& layer) {
+    if (layer.clipContainer) {
+        layer.clipContainer.IsVisible(false);
+        layer.clipContainer.Clip(nullptr);
+    }
+    if (layer.bevelShape) {
+        layer.bevelShape.Geometry(nullptr);
+    }
+}
+
+void UpdateGlassClipLayerGeometry(
+    wuc::Compositor const& compositor,
+    GlassClipLayer& layer,
+    wuc::CompositionPathGeometry const& compGeom,
+    float width,
+    float height)
+{
+    if (!layer.clipContainer || !compGeom) {
+        HideGlassClipLayer(layer);
+        return;
+    }
+    layer.clipContainer.Clip(compositor.CreateGeometricClip(compGeom));
+    layer.clipContainer.IsVisible(true);
+    if (layer.bevelVisual && layer.bevelShape) {
+        layer.bevelVisual.Size({ width, height });
+        layer.bevelShape.Geometry(compGeom);
+    }
+}
+
+void DetachUnifiedGlassHost(UnifiedGlassHost& gh) {
+    if (gh.dropShadow) {
+        try { gh.dropShadow.Mask(nullptr); } catch (...) {}
+        gh.dropShadow = nullptr;
+    }
+    if (gh.shadowMaskBrush) {
+        try { gh.shadowMaskBrush.Surface(nullptr); } catch (...) {}
+        gh.shadowMaskBrush = nullptr;
+    }
+    if (gh.shadowMaskSurface) {
+        try { gh.shadowMaskSurface.SourceVisual(nullptr); } catch (...) {}
+        gh.shadowMaskSurface = nullptr;
+    }
+    if (gh.shadowMaskShape) {
+        try {
+            gh.shadowMaskShape.Geometry(nullptr);
+            gh.shadowMaskShape.FillBrush(nullptr);
+        } catch (...) {}
+        gh.shadowMaskShape = nullptr;
+    }
+    if (gh.shadowMaskShapeVisual) {
+        try { gh.shadowMaskShapeVisual.Shapes().Clear(); } catch (...) {}
+        gh.shadowMaskShapeVisual = nullptr;
+    }
+    if (gh.shadowVisual) {
+        try {
+            gh.shadowVisual.Shadow(nullptr);
+            gh.shadowVisual.Clip(nullptr);
+            gh.shadowVisual.Brush(nullptr);
+        } catch (...) {}
+        gh.shadowVisual = nullptr;
+    }
+    DetachGlassClipLayer(gh.primaryLayer);
+    DetachGlassClipLayer(gh.secondaryLayer);
+    if (gh.rootVisual) {
+        try { gh.rootVisual.Children().RemoveAll(); } catch (...) {}
+        gh.rootVisual = nullptr;
+    }
+    if (gh.host) {
+        try {
+            wuxh::ElementCompositionPreview::SetElementChildVisual(gh.host, nullptr);
+        } catch (...) {}
+        gh.host = nullptr;
+    }
+    gh.compositor = nullptr;
+    gh = UnifiedGlassHost{};
+}
+
+winrt::com_ptr<ID2D1Factory> GetSharedD2D1Factory();
+
+// Builds an excluded outer-rect geometry (outerRect \ glyphGeom) so DropShadow
+// never draws behind the translucent glass interior and never darkens BackdropBrush.
+winrt::com_ptr<ID2D1PathGeometry> BuildCutoutShadowGeometry(
+    ID2D1Factory* d2dFactory,
+    ID2D1Geometry* glyphGeom,
+    float width,
+    float height,
+    float shadowBlur)
+{
+    if (!d2dFactory || !glyphGeom) return nullptr;
+    float pad = std::max(48.0f, shadowBlur * 3.5f + 24.0f);
+    D2D1_RECT_F outerRect{ -pad, -pad, width + pad, height + pad };
+
+    winrt::com_ptr<ID2D1RectangleGeometry> rectGeom;
+    if (FAILED(d2dFactory->CreateRectangleGeometry(&outerRect, rectGeom.put())) || !rectGeom) {
+        return nullptr;
+    }
+
+    winrt::com_ptr<ID2D1PathGeometry> cutout;
+    if (FAILED(d2dFactory->CreatePathGeometry(cutout.put())) || !cutout) {
+        return nullptr;
+    }
+
+    winrt::com_ptr<ID2D1GeometrySink> sink;
+    if (FAILED(cutout->Open(sink.put())) || !sink) {
+        return nullptr;
+    }
+
+    HRESULT hrCombine = rectGeom->CombineWithGeometry(
+        glyphGeom, D2D1_COMBINE_MODE_EXCLUDE, nullptr, sink.get());
+    HRESULT hrClose = sink->Close();
+    if (FAILED(hrCombine) || FAILED(hrClose)) {
+        return nullptr;
+    }
+    return cutout;
+}
+
+UnifiedGlassHost CreateUnifiedGlassHost(
+    wuxc::Grid& hostGrid,
+    int glassLevel,
+    bool showShadow,
+    wu::Color primaryColor,
+    float primaryBevelThickness,
+    float shadowBlur = 18.0f,
+    float shadowOffsetY = 4.0f,
+    bool hasSecondaryLayer = false,
+    wu::Color secondaryColor = wu::Colors::White(),
+    float secondaryBevelThickness = 3.0f)
+{
+    UnifiedGlassHost gh;
+    gh.glassLevel = glassLevel;
+    gh.showShadow = showShadow;
+    gh.shadowBlur = shadowBlur;
+
+    if (!hostGrid || (glassLevel <= 0 && !showShadow)) {
+        return gh;
+    }
+    hostGrid.IsHitTestVisible(false);
+
+    try {
+        auto hostVisual = wuxh::ElementCompositionPreview::GetElementVisual(hostGrid);
+        auto compositor = hostVisual.Compositor();
+        auto root = compositor.CreateContainerVisual();
+        root.RelativeSizeAdjustment({ 1.0f, 1.0f });
+
+        gh.host = hostGrid;
+        gh.compositor = compositor;
+        gh.rootVisual = root;
 
         if (showShadow) {
+            auto maskShapeVis = compositor.CreateShapeVisual();
+            auto maskShape = compositor.CreateSpriteShape();
+            maskShape.FillBrush(compositor.CreateColorBrush(wu::Colors::White()));
+            maskShapeVis.Shapes().Append(maskShape);
+
+            auto visualSurface = compositor.CreateVisualSurface();
+            visualSurface.SourceVisual(maskShapeVis);
+
+            auto surfaceBrush = compositor.CreateSurfaceBrush(visualSurface);
+            surfaceBrush.Stretch(wuc::CompositionStretch::None);
+            surfaceBrush.HorizontalAlignmentRatio(0.0f);
+            surfaceBrush.VerticalAlignmentRatio(0.0f);
+
             auto dropShadow = compositor.CreateDropShadow();
-            dropShadow.Color(wu::ColorHelper::FromArgb(165, 0, 0, 0));
+            dropShadow.Color(wu::ColorHelper::FromArgb(160, 0, 0, 0));
             dropShadow.BlurRadius(shadowBlur);
             dropShadow.Opacity(0.85f);
             dropShadow.Offset({ 0.0f, shadowOffsetY, 0.0f });
-            dropShadow.Mask(alphaMask);
+            dropShadow.Mask(surfaceBrush);
 
-            auto shadowVisual = compositor.CreateSpriteVisual();
-            shadowVisual.RelativeSizeAdjustment({ 1.0f, 1.0f });
-            shadowVisual.Shadow(dropShadow);
-            container.Children().InsertAtBottom(shadowVisual);
-            result.dropShadow = dropShadow;
+            auto shadowVis = compositor.CreateSpriteVisual();
+            shadowVis.RelativeSizeAdjustment({ 1.0f, 1.0f });
+            shadowVis.Shadow(dropShadow);
+            root.Children().InsertAtBottom(shadowVis);
+
+            gh.shadowMaskShapeVisual = maskShapeVis;
+            gh.shadowMaskShape = maskShape;
+            gh.shadowMaskSurface = visualSurface;
+            gh.shadowMaskBrush = surfaceBrush;
+            gh.dropShadow = dropShadow;
+            gh.shadowVisual = shadowVis;
         }
 
         if (glassLevel > 0) {
             float t = (float)glassLevel / 100.0f;
+            float backdropOpacity = std::clamp(0.42f + 0.36f * t, 0.0f, 0.78f);
             auto backdrop = CreateBlurredBackdropBrush(compositor, glassLevel);
-            if (backdrop) {
-                auto maskBrush = compositor.CreateMaskBrush();
-                maskBrush.Source(backdrop);
-                maskBrush.Mask(alphaMask);
 
-                auto glassVisual = compositor.CreateSpriteVisual();
-                glassVisual.RelativeSizeAdjustment({ 1.0f, 1.0f });
-                glassVisual.Opacity(0.70f + 0.30f * t);
-                glassVisual.Brush(maskBrush);
-                container.Children().InsertAtTop(glassVisual);
-                result.maskBrush = maskBrush;
+            gh.primaryLayer = BuildGlassClipLayer(
+                compositor, backdrop, backdropOpacity, primaryColor, glassLevel, primaryBevelThickness);
+            root.Children().InsertAtTop(gh.primaryLayer.clipContainer);
+
+            if (hasSecondaryLayer) {
+                gh.secondaryLayer = BuildGlassClipLayer(
+                    compositor, backdrop, backdropOpacity, secondaryColor, glassLevel, secondaryBevelThickness);
+                root.Children().InsertAtTop(gh.secondaryLayer.clipContainer);
             }
         }
 
-        wuxh::ElementCompositionPreview::SetElementChildVisual(hostGrid, container);
-        result.host = hostGrid;
-        if (!g_glassEffectHosts) {
-            g_glassEffectHosts.emplace();
-        }
-        g_glassEffectHosts->push_back(result);
+        wuxh::ElementCompositionPreview::SetElementChildVisual(hostGrid, root);
     } catch (...) {
-        Wh_Log(L"Failed to attach Liquid Glass Composition visual.");
+        Wh_Log(L"Failed to create Unified Liquid Glass Composition host.");
+        DetachUnifiedGlassHost(gh);
     }
 
-    return result;
+    return gh;
+}
+
+void UpdateUnifiedGlassGeometry(
+    UnifiedGlassHost& gh,
+    winrt::com_ptr<ID2D1Geometry> const& primaryGeom,
+    float width,
+    float height,
+    winrt::com_ptr<ID2D1Geometry> const& secondaryGeom = nullptr,
+    winrt::com_ptr<ID2D1Geometry> const& combinedShadowGeom = nullptr)
+{
+    if (!gh.compositor || !gh.rootVisual || !primaryGeom || width <= 0.0f || height <= 0.0f) {
+        return;
+    }
+
+    try {
+        auto makeCompPathGeom = [&](winrt::com_ptr<ID2D1Geometry> const& d2dGeom) -> wuc::CompositionPathGeometry {
+            if (!d2dGeom) return nullptr;
+            auto src = winrt::make<D2DGeometrySource>(d2dGeom);
+            wuc::CompositionPath compPath(src);
+            return gh.compositor.CreatePathGeometry(compPath);
+        };
+
+        auto primaryCompGeom = makeCompPathGeom(primaryGeom);
+        if (!primaryCompGeom) return;
+
+        auto shadowD2D = combinedShadowGeom ? combinedShadowGeom : primaryGeom;
+        auto shadowCompGeom = combinedShadowGeom ? makeCompPathGeom(combinedShadowGeom) : primaryCompGeom;
+
+        if (gh.showShadow && gh.shadowMaskShapeVisual && gh.shadowMaskShape && gh.shadowMaskSurface) {
+            gh.shadowMaskShapeVisual.Size({ width, height });
+            gh.shadowMaskSurface.SourceSize({ width, height });
+            gh.shadowMaskShape.Geometry(shadowCompGeom);
+
+            if (gh.shadowVisual) {
+                wuc::CompositionClip newClip{ nullptr };
+                if (gh.glassLevel > 0) {
+                    if (auto cutoutD2D = BuildCutoutShadowGeometry(
+                            GetSharedD2D1Factory().get(), shadowD2D.get(), width, height, gh.shadowBlur)) {
+                        if (auto cutoutCompGeom = makeCompPathGeom(cutoutD2D)) {
+                            newClip = gh.compositor.CreateGeometricClip(cutoutCompGeom);
+                        }
+                    }
+                }
+                gh.shadowVisual.Clip(newClip);
+            }
+        }
+
+        if (gh.glassLevel > 0 && gh.primaryLayer.clipContainer) {
+            UpdateGlassClipLayerGeometry(gh.compositor, gh.primaryLayer, primaryCompGeom, width, height);
+
+            if (gh.secondaryLayer.clipContainer) {
+                auto secondaryCompGeom = secondaryGeom ? makeCompPathGeom(secondaryGeom) : wuc::CompositionPathGeometry{ nullptr };
+                if (secondaryCompGeom) {
+                    UpdateGlassClipLayerGeometry(gh.compositor, gh.secondaryLayer, secondaryCompGeom, width, height);
+                } else {
+                    HideGlassClipLayer(gh.secondaryLayer);
+                }
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Failed to update Unified Liquid Glass vector geometry.");
+    }
 }
 
 // ---------------------------------------------------------------------------
 // DirectWrite Vector Glyph-to-PathGeometry Engine
-// Converts any installed Windows font's glyphs into exact XAML PathGeometry
-// outlines so Sonoma and Vertical Clocks share the same genuine Liquid Glass
-// (Fill + specular Stroke rim + CompositionBackdropBrush) pipeline as macOS Liquid Glass.
+// Converts any installed Windows font's glyphs into cached vector outlines
+// (supporting Win32 sub-family names like "Segoe UI Light" and variable font
+// wght axes via DirectWrite 3 / IDWriteFontFace5) for Sonoma & Vertical Clocks.
 // ---------------------------------------------------------------------------
 
 winrt::com_ptr<IDWriteFactory> GetSharedDWriteFactory() {
+    if (g_sharedDWriteFactory) return g_sharedDWriteFactory;
     winrt::com_ptr<IDWriteFactory> factory;
     HRESULT hr = DWriteCreateFactory(
         DWRITE_FACTORY_TYPE_SHARED,
         __uuidof(IDWriteFactory),
         reinterpret_cast<IUnknown**>(factory.put()));
-    return SUCCEEDED(hr) ? factory : nullptr;
+    if (SUCCEEDED(hr) && factory) {
+        g_sharedDWriteFactory = factory;
+    }
+    return g_sharedDWriteFactory;
 }
 
-winrt::com_ptr<ID2D1Factory> CreateD2D1Factory() {
+winrt::com_ptr<ID2D1Factory> GetSharedD2D1Factory() {
+    if (g_sharedD2D1Factory) return g_sharedD2D1Factory;
     winrt::com_ptr<ID2D1Factory> factory;
     HRESULT hr = D2D1CreateFactory(
         D2D1_FACTORY_TYPE_MULTI_THREADED,
         __uuidof(ID2D1Factory),
         nullptr,
         reinterpret_cast<void**>(factory.put()));
-    return SUCCEEDED(hr) ? factory : nullptr;
+    if (SUCCEEDED(hr) && factory) {
+        g_sharedD2D1Factory = factory;
+    }
+    return g_sharedD2D1Factory;
 }
 
-class XamlPathGeometrySink final : public IDWriteGeometrySink {
+inline int GlassGlyphIndex(wchar_t ch) {
+    if (ch >= L'0' && ch <= L'9') return (int)(ch - L'0');
+    if (ch == L':') return 10;
+    return -1;
+}
+
+inline double ComputeAdaptiveRimThickness(double emSize, uint16_t weight) {
+    double weightScale = 1.0;
+    if (weight <= 200) weightScale = 0.56;      // Thin / ExtraLight
+    else if (weight <= 350) weightScale = 0.76; // Light / SemiLight
+    else if (weight <= 450) weightScale = 0.92; // Regular
+    return std::clamp(emSize * 0.011 * weightScale, 0.85, 2.1);
+}
+
+struct OutlinePlacement {
+    const CachedGlyphOutline* outline = nullptr;
+    float dx = 0.0f;
+    float dy = 0.0f;
+};
+
+class CachedContourSink final : public IDWriteGeometrySink {
 public:
-    XamlPathGeometrySink(wuxm::PathGeometry const& geometry, float offsetX, float offsetY)
-        : m_geometry(geometry), m_offsetX(offsetX), m_offsetY(offsetY) {}
+    explicit CachedContourSink(CachedGlyphOutline& target) : m_target(target) {}
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppvObject) override {
         if (!ppvObject) return E_POINTER;
@@ -5682,106 +7388,403 @@ public:
     ULONG STDMETHODCALLTYPE Release() override { return 1; }
 
     void STDMETHODCALLTYPE SetFillMode(D2D1_FILL_MODE fillMode) noexcept override {
-        try {
-            m_geometry.FillRule(fillMode == D2D1_FILL_MODE_WINDING
-                ? wuxm::FillRule::Nonzero
-                : wuxm::FillRule::EvenOdd);
-        } catch (...) {}
+        m_target.windingNonzero = (fillMode == D2D1_FILL_MODE_WINDING);
     }
 
     void STDMETHODCALLTYPE SetSegmentFlags(D2D1_PATH_SEGMENT) noexcept override {}
 
     void STDMETHODCALLTYPE BeginFigure(D2D1_POINT_2F startPoint, D2D1_FIGURE_BEGIN figureBegin) noexcept override {
+        if (m_failed) return;
         try {
-            m_currentFigure = wuxm::PathFigure();
-            m_currentFigure.StartPoint({ startPoint.x + m_offsetX, startPoint.y + m_offsetY });
-            m_currentFigure.IsFilled(figureBegin == D2D1_FIGURE_BEGIN_FILLED);
+            m_hasFigure = true;
+            m_current = CachedFigure{};
+            m_current.startX = startPoint.x;
+            m_current.startY = startPoint.y;
+            m_current.isFilled = (figureBegin == D2D1_FIGURE_BEGIN_FILLED);
         } catch (...) {
-            m_currentFigure = nullptr;
+            m_failed = true;
+            m_hasFigure = false;
         }
     }
 
     void STDMETHODCALLTYPE AddLines(const D2D1_POINT_2F* points, UINT32 pointsCount) noexcept override {
-        if (!m_currentFigure || !points) return;
+        if (m_failed || !m_hasFigure || !points) return;
         try {
-            auto segs = m_currentFigure.Segments();
             for (UINT32 i = 0; i < pointsCount; ++i) {
-                wuxm::LineSegment seg;
-                seg.Point({ points[i].x + m_offsetX, points[i].y + m_offsetY });
-                segs.Append(seg);
+                CachedSeg s;
+                s.type = 0;
+                s.x1 = points[i].x;
+                s.y1 = points[i].y;
+                m_current.segs.push_back(s);
             }
-        } catch (...) {}
+        } catch (...) {
+            m_failed = true;
+        }
     }
 
     void STDMETHODCALLTYPE AddBeziers(const D2D1_BEZIER_SEGMENT* beziers, UINT32 beziersCount) noexcept override {
-        if (!m_currentFigure || !beziers) return;
+        if (m_failed || !m_hasFigure || !beziers) return;
         try {
-            auto segs = m_currentFigure.Segments();
             for (UINT32 i = 0; i < beziersCount; ++i) {
-                wuxm::BezierSegment seg;
-                seg.Point1({ beziers[i].point1.x + m_offsetX, beziers[i].point1.y + m_offsetY });
-                seg.Point2({ beziers[i].point2.x + m_offsetX, beziers[i].point2.y + m_offsetY });
-                seg.Point3({ beziers[i].point3.x + m_offsetX, beziers[i].point3.y + m_offsetY });
-                segs.Append(seg);
+                CachedSeg s;
+                s.type = 2;
+                s.x1 = beziers[i].point1.x;
+                s.y1 = beziers[i].point1.y;
+                s.x2 = beziers[i].point2.x;
+                s.y2 = beziers[i].point2.y;
+                s.x3 = beziers[i].point3.x;
+                s.y3 = beziers[i].point3.y;
+                m_current.segs.push_back(s);
             }
-        } catch (...) {}
+        } catch (...) {
+            m_failed = true;
+        }
     }
 
     void STDMETHODCALLTYPE EndFigure(D2D1_FIGURE_END figureEnd) noexcept override {
-        if (!m_currentFigure) return;
-        try {
-            m_currentFigure.IsClosed(figureEnd == D2D1_FIGURE_END_CLOSED);
-            m_geometry.Figures().Append(m_currentFigure);
-        } catch (...) {}
-        m_currentFigure = nullptr;
+        if (!m_hasFigure) return;
+        if (!m_failed) {
+            try {
+                m_current.isClosed = (figureEnd == D2D1_FIGURE_END_CLOSED);
+                if (!m_current.segs.empty()) {
+                    m_target.figures.push_back(std::move(m_current));
+                }
+            } catch (...) {
+                m_failed = true;
+            }
+        }
+        m_current = CachedFigure{};
+        m_hasFigure = false;
     }
 
-    HRESULT STDMETHODCALLTYPE Close() noexcept override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE Close() noexcept override {
+        return m_failed ? E_OUTOFMEMORY : S_OK;
+    }
+
+    bool HasFailed() const noexcept { return m_failed; }
 
 private:
-    wuxm::PathGeometry m_geometry;
-    wuxm::PathFigure m_currentFigure{ nullptr };
-    float m_offsetX = 0.0f;
-    float m_offsetY = 0.0f;
+    CachedGlyphOutline& m_target;
+    CachedFigure m_current{};
+    bool m_hasFigure = false;
+    bool m_failed = false;
 };
 
-DWriteFontContext CreateDWriteFontContext(
-    const wchar_t* fontFamilyName,
-    uint16_t weight,
-    double emSize,
-    int charSpacing = 0)
+wuxm::PathGeometry BuildXamlPathGeometryForRule(
+    const std::vector<OutlinePlacement>& items,
+    bool targetWinding,
+    bool filterByRule)
 {
-    DWriteFontContext ctx;
-    ctx.emSize = emSize;
+    wuxm::PathGeometry geom;
+    geom.FillRule(targetWinding ? wuxm::FillRule::Nonzero : wuxm::FillRule::EvenOdd);
 
-    auto factory = GetSharedDWriteFactory();
-    if (!factory) return ctx;
+    auto figs = geom.Figures();
+    for (const auto& item : items) {
+        if (!item.outline || !item.outline->valid) continue;
+        if (filterByRule && item.outline->windingNonzero != targetWinding) continue;
+        float dx = item.dx;
+        float dy = item.dy;
+        for (const auto& cf : item.outline->figures) {
+            wuxm::PathFigure fig;
+            fig.StartPoint({ cf.startX + dx, cf.startY + dy });
+            fig.IsFilled(cf.isFilled);
+            fig.IsClosed(cf.isClosed);
+            auto segs = fig.Segments();
+            for (const auto& cs : cf.segs) {
+                if (cs.type == 0) {
+                    wuxm::LineSegment seg;
+                    seg.Point({ cs.x1 + dx, cs.y1 + dy });
+                    segs.Append(seg);
+                } else if (cs.type == 1) {
+                    wuxm::QuadraticBezierSegment seg;
+                    seg.Point1({ cs.x1 + dx, cs.y1 + dy });
+                    seg.Point2({ cs.x2 + dx, cs.y2 + dy });
+                    segs.Append(seg);
+                } else {
+                    wuxm::BezierSegment seg;
+                    seg.Point1({ cs.x1 + dx, cs.y1 + dy });
+                    seg.Point2({ cs.x2 + dx, cs.y2 + dy });
+                    seg.Point3({ cs.x3 + dx, cs.y3 + dy });
+                    segs.Append(seg);
+                }
+            }
+            figs.Append(fig);
+        }
+    }
+    return geom;
+}
 
-    winrt::com_ptr<IDWriteFontCollection> collection;
-    if (FAILED(factory->GetSystemFontCollection(collection.put(), FALSE)) || !collection) {
-        return ctx;
+wuxm::Geometry BuildXamlGeometryFromPlacements(const std::vector<OutlinePlacement>& items) {
+    bool hasNonzero = false;
+    bool hasEvenOdd = false;
+    for (const auto& item : items) {
+        if (!item.outline || !item.outline->valid) continue;
+        if (item.outline->windingNonzero) hasNonzero = true;
+        else hasEvenOdd = true;
+    }
+    if (hasNonzero && hasEvenOdd) {
+        wuxm::GeometryGroup group;
+        group.FillRule(wuxm::FillRule::Nonzero);
+        group.Children().Append(BuildXamlPathGeometryForRule(items, true, true));
+        group.Children().Append(BuildXamlPathGeometryForRule(items, false, true));
+        return group;
+    }
+    return BuildXamlPathGeometryForRule(items, !hasEvenOdd, false);
+}
+
+wuxm::Geometry BuildXamlGeometryFromOutline(const CachedGlyphOutline& outline, float dx, float dy) {
+    std::vector<OutlinePlacement> single = { { &outline, dx, dy } };
+    return BuildXamlGeometryFromPlacements(single);
+}
+
+winrt::com_ptr<ID2D1PathGeometry> BuildD2DPathGeometryForRule(
+    ID2D1Factory* d2dFactory,
+    const std::vector<OutlinePlacement>& items,
+    bool targetWinding,
+    bool filterByRule)
+{
+    winrt::com_ptr<ID2D1PathGeometry> pathGeom;
+    if (FAILED(d2dFactory->CreatePathGeometry(pathGeom.put())) || !pathGeom) {
+        return nullptr;
     }
 
-    UINT32 familyIndex = 0;
-    BOOL exists = FALSE;
+    winrt::com_ptr<ID2D1GeometrySink> sink;
+    if (FAILED(pathGeom->Open(sink.put())) || !sink) {
+        return nullptr;
+    }
+
+    sink->SetFillMode(targetWinding ? D2D1_FILL_MODE_WINDING : D2D1_FILL_MODE_ALTERNATE);
+
+    for (const auto& item : items) {
+        if (!item.outline || !item.outline->valid) continue;
+        if (filterByRule && item.outline->windingNonzero != targetWinding) continue;
+        float dx = item.dx;
+        float dy = item.dy;
+        for (const auto& cf : item.outline->figures) {
+            float curX = cf.startX + dx;
+            float curY = cf.startY + dy;
+            sink->BeginFigure(
+                D2D1_POINT_2F{ curX, curY },
+                cf.isFilled ? D2D1_FIGURE_BEGIN_FILLED : D2D1_FIGURE_BEGIN_HOLLOW);
+            for (const auto& cs : cf.segs) {
+                if (cs.type == 0) {
+                    float nx = cs.x1 + dx;
+                    float ny = cs.y1 + dy;
+                    sink->AddLine(D2D1_POINT_2F{ nx, ny });
+                    curX = nx;
+                    curY = ny;
+                } else if (cs.type == 1) {
+                    // Exact degree elevation from quadratic (cur, q1, p2) to cubic Bézier
+                    float q1x = cs.x1 + dx;
+                    float q1y = cs.y1 + dy;
+                    float p2x = cs.x2 + dx;
+                    float p2y = cs.y2 + dy;
+                    D2D1_BEZIER_SEGMENT cb{
+                        D2D1_POINT_2F{ curX + (2.0f / 3.0f) * (q1x - curX), curY + (2.0f / 3.0f) * (q1y - curY) },
+                        D2D1_POINT_2F{ p2x + (2.0f / 3.0f) * (q1x - p2x), p2y + (2.0f / 3.0f) * (q1y - p2y) },
+                        D2D1_POINT_2F{ p2x, p2y }
+                    };
+                    sink->AddBezier(&cb);
+                    curX = p2x;
+                    curY = p2y;
+                } else {
+                    D2D1_BEZIER_SEGMENT cb{
+                        D2D1_POINT_2F{ cs.x1 + dx, cs.y1 + dy },
+                        D2D1_POINT_2F{ cs.x2 + dx, cs.y2 + dy },
+                        D2D1_POINT_2F{ cs.x3 + dx, cs.y3 + dy }
+                    };
+                    sink->AddBezier(&cb);
+                    curX = cs.x3 + dx;
+                    curY = cs.y3 + dy;
+                }
+            }
+            sink->EndFigure(cf.isClosed ? D2D1_FIGURE_END_CLOSED : D2D1_FIGURE_END_OPEN);
+        }
+    }
+
+    if (FAILED(sink->Close())) {
+        return nullptr;
+    }
+    return pathGeom;
+}
+
+winrt::com_ptr<ID2D1Geometry> BuildD2DGeometryFromPlacements(
+    ID2D1Factory* d2dFactory,
+    const std::vector<OutlinePlacement>& items)
+{
+    if (!d2dFactory || items.empty()) return nullptr;
+
+    bool hasNonzero = false;
+    bool hasEvenOdd = false;
+    for (const auto& item : items) {
+        if (!item.outline || !item.outline->valid) continue;
+        if (item.outline->windingNonzero) hasNonzero = true;
+        else hasEvenOdd = true;
+    }
+    if (!hasNonzero && !hasEvenOdd) return nullptr;
+
+    if (hasNonzero && hasEvenOdd) {
+        auto gWinding = BuildD2DPathGeometryForRule(d2dFactory, items, true, true);
+        auto gAlt = BuildD2DPathGeometryForRule(d2dFactory, items, false, true);
+        if (gWinding && gAlt) {
+            ID2D1Geometry* parts[2] = { gWinding.get(), gAlt.get() };
+            winrt::com_ptr<ID2D1GeometryGroup> group;
+            if (SUCCEEDED(d2dFactory->CreateGeometryGroup(
+                    D2D1_FILL_MODE_WINDING, parts, 2, group.put())) && group) {
+                return group.as<ID2D1Geometry>();
+            }
+        }
+        return gWinding ? gWinding.as<ID2D1Geometry>() : gAlt.as<ID2D1Geometry>();
+    }
+
+    auto single = BuildD2DPathGeometryForRule(d2dFactory, items, hasNonzero, false);
+    return single ? single.as<ID2D1Geometry>() : nullptr;
+}
+
+// Applies exact variable-font weight axis (preserving optical size `opsz` and other axes)
+// so Segoe UI Variable Display ExtraLight/Thin and Bahnschrift match XAML TextBlock 1:1.
+winrt::com_ptr<IDWriteFontFace> ApplyVariableFontWeightIfSupported(
+    winrt::com_ptr<IDWriteFontFace> const& baseFace,
+    uint16_t targetWeight)
+{
+    if (!baseFace) return nullptr;
+    auto face5 = baseFace.try_as<IDWriteFontFace5>();
+    if (!face5 || !face5->HasVariations()) {
+        return baseFace;
+    }
+
+    winrt::com_ptr<IDWriteFontResource> resource;
+    if (FAILED(face5->GetFontResource(resource.put())) || !resource) {
+        return baseFace;
+    }
+
+    UINT32 axisCount = face5->GetFontAxisValueCount();
+    std::vector<DWRITE_FONT_AXIS_VALUE> axes(axisCount);
+    if (axisCount > 0 && FAILED(face5->GetFontAxisValues(axes.data(), axisCount))) {
+        return baseFace;
+    }
+
+    bool foundWeight = false;
+    for (auto& ax : axes) {
+        if (ax.axisTag == DWRITE_FONT_AXIS_TAG_WEIGHT) {
+            ax.value = (FLOAT)targetWeight;
+            foundWeight = true;
+            break;
+        }
+    }
+    if (!foundWeight) {
+        axes.push_back(DWRITE_FONT_AXIS_VALUE{ DWRITE_FONT_AXIS_TAG_WEIGHT, (FLOAT)targetWeight });
+    }
+
+    winrt::com_ptr<IDWriteFontFace5> varFace;
+    if (SUCCEEDED(resource->CreateFontFace(
+            DWRITE_FONT_SIMULATIONS_NONE,
+            axes.data(),
+            (UINT32)axes.size(),
+            varFace.put())) && varFace) {
+        return varFace.as<IDWriteFontFace>();
+    }
+    return baseFace;
+}
+
+// Resolves WSS families, Win32 GDI sub-family names (e.g. "Segoe UI Light"), and
+// typographic family names via DirectWrite 3 IDWriteFontSet before legacy fallback.
+winrt::com_ptr<IDWriteFontFace> ResolveDWriteFontFace(
+    IDWriteFactory* factory,
+    const wchar_t* fontFamilyName,
+    uint16_t weight,
+    bool preserveWin32FaceWeight = false)
+{
+    if (!factory) return nullptr;
+
+    auto tryFontSet = [&](const wchar_t* name) -> winrt::com_ptr<IDWriteFontFace> {
+        if (!name || !*name) return nullptr;
+        winrt::com_ptr<IDWriteFactory3> factory3;
+        if (FAILED(factory->QueryInterface(__uuidof(IDWriteFactory3), reinterpret_cast<void**>(factory3.put()))) || !factory3) {
+            return nullptr;
+        }
+        winrt::com_ptr<IDWriteFontSet> fontSet;
+        if (FAILED(factory3->GetSystemFontSet(fontSet.put())) || !fontSet) {
+            return nullptr;
+        }
+
+        const DWRITE_FONT_PROPERTY_ID propIds[] = {
+            DWRITE_FONT_PROPERTY_ID_WEIGHT_STRETCH_STYLE_FAMILY_NAME,
+            DWRITE_FONT_PROPERTY_ID_WIN32_FAMILY_NAME,
+            DWRITE_FONT_PROPERTY_ID_TYPOGRAPHIC_FAMILY_NAME
+        };
+
+        for (auto propId : propIds) {
+            DWRITE_FONT_PROPERTY prop{ propId, name, L"" };
+            winrt::com_ptr<IDWriteFontSet> matched;
+            if (FAILED(fontSet->GetMatchingFonts(&prop, 1, matched.put())) || !matched) {
+                continue;
+            }
+            UINT32 count = matched->GetFontCount();
+            if (count == 0) continue;
+
+            // Pick best matching normal-style, normal-stretch face closest to target weight
+            winrt::com_ptr<IDWriteFontFace3> bestFace3;
+            int bestScore = 1000000;
+            for (UINT32 i = 0; i < count; ++i) {
+                winrt::com_ptr<IDWriteFontFaceReference> ref;
+                if (FAILED(matched->GetFontFaceReference(i, ref.put())) || !ref) continue;
+                winrt::com_ptr<IDWriteFontFace3> face3;
+                if (FAILED(ref->CreateFontFace(face3.put())) || !face3) continue;
+
+                int stylePenalty = (face3->GetStyle() == DWRITE_FONT_STYLE_NORMAL) ? 0 : 10000;
+                int stretchPenalty = std::abs((int)face3->GetStretch() - (int)DWRITE_FONT_STRETCH_NORMAL) * 500;
+                int weightDiff = std::abs((int)face3->GetWeight() - (int)weight);
+                int score = stylePenalty + stretchPenalty + weightDiff;
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestFace3 = std::move(face3);
+                    if (score == 0) break;
+                }
+            }
+
+            if (bestFace3) {
+                winrt::com_ptr<IDWriteFontFace> baseFace = bestFace3.as<IDWriteFontFace>();
+                bool isWin32Subfamily = (propId == DWRITE_FONT_PROPERTY_ID_WIN32_FAMILY_NAME);
+                if (isWin32Subfamily && preserveWin32FaceWeight) {
+                    return baseFace;
+                }
+                return ApplyVariableFontWeightIfSupported(baseFace, weight);
+            }
+        }
+        return nullptr;
+    };
+
     const wchar_t* candidates[] = {
         fontFamilyName,
         L"Segoe UI Variable Display",
         L"Segoe UI"
     };
     for (const wchar_t* name : candidates) {
+        if (auto resolved = tryFontSet(name)) {
+            return resolved;
+        }
+    }
+
+    // Legacy WSS fallback
+    winrt::com_ptr<IDWriteFontCollection> collection;
+    if (FAILED(factory->GetSystemFontCollection(collection.put(), FALSE)) || !collection) {
+        return nullptr;
+    }
+
+    UINT32 familyIndex = 0;
+    BOOL exists = FALSE;
+    for (const wchar_t* name : candidates) {
         if (!name || !*name) continue;
         if (SUCCEEDED(collection->FindFamilyName(name, &familyIndex, &exists)) && exists) {
             break;
         }
     }
-    if (!exists) {
-        familyIndex = 0;
-    }
+    if (!exists) familyIndex = 0;
 
     winrt::com_ptr<IDWriteFontFamily> family;
     if (FAILED(collection->GetFontFamily(familyIndex, family.put())) || !family) {
-        return ctx;
+        return nullptr;
     }
 
     winrt::com_ptr<IDWriteFont> font;
@@ -5790,12 +7793,32 @@ DWriteFontContext CreateDWriteFontContext(
             DWRITE_FONT_STRETCH_NORMAL,
             DWRITE_FONT_STYLE_NORMAL,
             font.put())) || !font) {
-        return ctx;
+        return nullptr;
     }
 
-    if (FAILED(font->CreateFontFace(ctx.fontFace.put())) || !ctx.fontFace) {
-        return ctx;
+    winrt::com_ptr<IDWriteFontFace> face;
+    if (FAILED(font->CreateFontFace(face.put())) || !face) {
+        return nullptr;
     }
+    return ApplyVariableFontWeightIfSupported(face, weight);
+}
+
+DWriteFontContext CreateDWriteFontContext(
+    const wchar_t* fontFamilyName,
+    uint16_t weight,
+    double emSize,
+    int charSpacing = 0,
+    bool preserveWin32FaceWeight = false)
+{
+    DWriteFontContext ctx;
+    if (!std::isfinite(emSize) || emSize <= 0.0) return ctx;
+    ctx.emSize = emSize;
+
+    auto factory = GetSharedDWriteFactory();
+    if (!factory) return ctx;
+
+    ctx.fontFace = ResolveDWriteFontFace(factory.get(), fontFamilyName, weight, preserveWin32FaceWeight);
+    if (!ctx.fontFace) return ctx;
 
     DWRITE_FONT_METRICS fm{};
     ctx.fontFace->GetMetrics(&fm);
@@ -5803,6 +7826,9 @@ DWriteFontContext CreateDWriteFontContext(
     double scale = ctx.emSize / ctx.designUnitsPerEm;
 
     ctx.capHeightDip = (fm.capHeight > 0 ? (double)fm.capHeight : (double)fm.ascent * 0.72) * scale;
+    if (ctx.capHeightDip <= 1.0) {
+        ctx.capHeightDip = ctx.emSize * 0.72;
+    }
     ctx.padX = std::max(8.0, ctx.emSize * 0.08);
     ctx.padY = std::max(10.0, ctx.emSize * 0.10);
     ctx.slotH = ctx.capHeightDip + 2.0 * ctx.padY;
@@ -5836,62 +7862,23 @@ DWriteFontContext CreateDWriteFontContext(
         ctx.colonAdvanceDip = ctx.emSize * 0.25;
     }
 
-    ctx.d2dFactory = CreateD2D1Factory();
     ctx.valid = true;
     return ctx;
 }
 
-// Extracts a glyph run and runs Direct2D Outline() to merge overlapping variable-font
-// contours (e.g., Bahnschrift '4') so stroked Liquid Glass rims have zero internal seams.
-void ExtractCleanGlyphRunToXaml(
-    IDWriteFontFace* fontFace,
-    ID2D1Factory* d2dFactory,
-    FLOAT emSize,
-    const UINT16* glyphIndices,
-    const FLOAT* glyphAdvances,
-    const DWRITE_GLYPH_OFFSET* glyphOffsets,
-    UINT32 glyphCount,
-    wuxm::PathGeometry const& outGeom,
-    float offsetX,
-    float offsetY)
-{
-    XamlPathGeometrySink xamlSink(outGeom, offsetX, offsetY);
+// Extracts and caches a single glyph's clean Outline()-merged contours once per build,
+// eliminating per-second DirectWrite/Direct2D geometry work when seconds are visible.
+const CachedGlyphOutline& GetOrExtractDWriteGlyph(DWriteFontContext& ctx, wchar_t ch) {
+    static const CachedGlyphOutline kEmpty{};
+    int idx = GlassGlyphIndex(ch);
+    if (!ctx.valid || !ctx.fontFace || idx < 0 || idx >= 11) return kEmpty;
 
-    if (d2dFactory) {
-        winrt::com_ptr<ID2D1PathGeometry> d2dPath;
-        if (SUCCEEDED(d2dFactory->CreatePathGeometry(d2dPath.put())) && d2dPath) {
-            winrt::com_ptr<ID2D1GeometrySink> d2dSink;
-            if (SUCCEEDED(d2dPath->Open(d2dSink.put())) && d2dSink) {
-                HRESULT hrGlyph = fontFace->GetGlyphRunOutline(
-                    emSize, glyphIndices, glyphAdvances, glyphOffsets, glyphCount,
-                    FALSE, FALSE, d2dSink.get());
-                HRESULT hrClose = d2dSink->Close();
-                if (SUCCEEDED(hrGlyph) && SUCCEEDED(hrClose)) {
-                    if (SUCCEEDED(d2dPath->Outline(nullptr, &xamlSink))) {
-                        return;
-                    }
-                }
-            }
-        }
-    }
-
-    // Fallback: emit directly if Direct2D Outline() is unavailable
-    fontFace->GetGlyphRunOutline(
-        emSize, glyphIndices, glyphAdvances, glyphOffsets, glyphCount,
-        FALSE, FALSE, &xamlSink);
-}
-
-wuxm::PathGeometry BuildDWriteSingleGlyphGeometry(
-    const DWriteFontContext& ctx,
-    wchar_t ch,
-    double slotW)
-{
-    wuxm::PathGeometry geom;
-    if (!ctx.valid || !ctx.fontFace) return geom;
+    auto& entry = ctx.glyphCache[idx];
+    if (entry.valid) return entry;
 
     UINT32 cp = (UINT32)ch;
     UINT16 gid = 0;
-    if (FAILED(ctx.fontFace->GetGlyphIndices(&cp, 1, &gid))) return geom;
+    if (FAILED(ctx.fontFace->GetGlyphIndices(&cp, 1, &gid)) || gid == 0) return kEmpty;
 
     DWRITE_GLYPH_METRICS gm{};
     double glyphAdvDip = (ch == L':') ? ctx.colonAdvanceDip : ctx.tabularAdvanceDip;
@@ -5899,161 +7886,851 @@ wuxm::PathGeometry BuildDWriteSingleGlyphGeometry(
         glyphAdvDip = (double)gm.advanceWidth * ctx.emSize / ctx.designUnitsPerEm;
     }
 
-    float offsetX = (float)((slotW - glyphAdvDip) * 0.5);
-    // Optically center the colon relative to uppercase numerals (matching macOS/iOS lock screen)
-    float offsetY = (float)(ctx.baselineY - (ch == L':' ? ctx.capHeightDip * 0.07 : 0.0));
-
     FLOAT adv = (FLOAT)glyphAdvDip;
     DWRITE_GLYPH_OFFSET go{ 0.0f, 0.0f };
-    ExtractCleanGlyphRunToXaml(
-        ctx.fontFace.get(), ctx.d2dFactory.get(), (FLOAT)ctx.emSize, &gid, &adv, &go, 1, geom, offsetX, offsetY);
-    return geom;
+
+    bool extracted = false;
+    if (auto d2dFactory = GetSharedD2D1Factory()) {
+        winrt::com_ptr<ID2D1PathGeometry> d2dPath;
+        if (SUCCEEDED(d2dFactory->CreatePathGeometry(d2dPath.put())) && d2dPath) {
+            winrt::com_ptr<ID2D1GeometrySink> d2dSink;
+            if (SUCCEEDED(d2dPath->Open(d2dSink.put())) && d2dSink) {
+                HRESULT hrGlyph = ctx.fontFace->GetGlyphRunOutline(
+                    (FLOAT)ctx.emSize, &gid, &adv, &go, 1, FALSE, FALSE, d2dSink.get());
+                HRESULT hrClose = d2dSink->Close();
+                if (SUCCEEDED(hrGlyph) && SUCCEEDED(hrClose)) {
+                    entry.figures.clear();
+                    entry.windingNonzero = true;
+                    CachedContourSink contourSink(entry);
+                    HRESULT hrOutline = d2dPath->Outline(nullptr, &contourSink);
+                    HRESULT hrSinkClose = contourSink.Close();
+                    if (SUCCEEDED(hrOutline) && SUCCEEDED(hrSinkClose) &&
+                        !contourSink.HasFailed() && !entry.figures.empty()) {
+                        extracted = true;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!extracted) {
+        entry.figures.clear();
+        entry.windingNonzero = true;
+        CachedContourSink fallbackSink(entry);
+        HRESULT hrFallback = ctx.fontFace->GetGlyphRunOutline(
+            (FLOAT)ctx.emSize, &gid, &adv, &go, 1, FALSE, FALSE, &fallbackSink);
+        HRESULT hrSinkClose = fallbackSink.Close();
+        if (SUCCEEDED(hrFallback) && SUCCEEDED(hrSinkClose) &&
+            !fallbackSink.HasFailed() && !entry.figures.empty()) {
+            extracted = true;
+        }
+    }
+
+    if (!extracted) {
+        entry.figures.clear();
+        entry.valid = false;
+        return kEmpty;
+    }
+
+    entry.glyphAdvDip = glyphAdvDip;
+    entry.valid = true;
+    return entry;
 }
 
-wuxm::PathGeometry BuildDWriteStringGeometry(
-    const DWriteFontContext& ctx,
+// Converts a glyph's vector contour into a clean, non-self-intersecting hollow ribbon
+// via Direct2D Widen() + Outline() so Outline Split minutes/seconds render true Liquid Glass
+// strictly along their hollow stroke while keeping the interior 100% open to the wallpaper.
+const CachedGlyphOutline& GetOrBuildWidenedGlyph(
+    DWriteFontContext& ctx,
+    std::array<CachedGlyphOutline, 11>& cache,
+    wchar_t ch,
+    double strokeWidth)
+{
+    int idx = GlassGlyphIndex(ch);
+    const auto& base = GetOrExtractDWriteGlyph(ctx, ch);
+    if (!base.valid || idx < 0 || idx >= 11 || strokeWidth <= 0.1) {
+        return base;
+    }
+
+    auto& entry = cache[idx];
+    if (entry.valid) return entry;
+
+    if (auto d2dFactory = GetSharedD2D1Factory()) {
+        std::vector<OutlinePlacement> single = { { &base, 0.0f, 0.0f } };
+        if (auto srcGeom = BuildD2DGeometryFromPlacements(d2dFactory.get(), single)) {
+            D2D1_STROKE_STYLE_PROPERTIES strokeProps{};
+            strokeProps.startCap = D2D1_CAP_STYLE_ROUND;
+            strokeProps.endCap = D2D1_CAP_STYLE_ROUND;
+            strokeProps.dashCap = D2D1_CAP_STYLE_ROUND;
+            strokeProps.lineJoin = D2D1_LINE_JOIN_ROUND;
+            strokeProps.miterLimit = 10.0f;
+            strokeProps.dashStyle = D2D1_DASH_STYLE_SOLID;
+            strokeProps.dashOffset = 0.0f;
+
+            winrt::com_ptr<ID2D1StrokeStyle> strokeStyle;
+            d2dFactory->CreateStrokeStyle(&strokeProps, nullptr, 0, strokeStyle.put());
+
+            winrt::com_ptr<ID2D1PathGeometry> widenedPath;
+            if (SUCCEEDED(d2dFactory->CreatePathGeometry(widenedPath.put())) && widenedPath) {
+                winrt::com_ptr<ID2D1GeometrySink> widenedSink;
+                if (SUCCEEDED(widenedPath->Open(widenedSink.put())) && widenedSink) {
+                    widenedSink->SetFillMode(D2D1_FILL_MODE_WINDING);
+                    HRESULT hrWiden = srcGeom->Widen(
+                        (FLOAT)strokeWidth, strokeStyle.get(), nullptr, widenedSink.get());
+                    HRESULT hrClose = widenedSink->Close();
+                    if (SUCCEEDED(hrWiden) && SUCCEEDED(hrClose)) {
+                        entry.figures.clear();
+                        entry.windingNonzero = true;
+                        CachedContourSink contourSink(entry);
+                        HRESULT hrOutline = widenedPath->Outline(nullptr, &contourSink);
+                        HRESULT hrSinkClose = contourSink.Close();
+                        if (SUCCEEDED(hrOutline) && SUCCEEDED(hrSinkClose) &&
+                            !contourSink.HasFailed() && !entry.figures.empty()) {
+                            entry.glyphAdvDip = base.glyphAdvDip;
+                            entry.valid = true;
+                            return entry;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    entry.figures.clear();
+    entry.valid = false;
+    return base;
+}
+
+inline void FillClockTimeChars(int displayHour, int minute, int second, wchar_t (&chars)[8]) {
+    chars[0] = (wchar_t)(L'0' + (displayHour / 10));
+    chars[1] = (wchar_t)(L'0' + (displayHour % 10));
+    chars[2] = L':';
+    chars[3] = (wchar_t)(L'0' + (minute / 10));
+    chars[4] = (wchar_t)(L'0' + (minute % 10));
+    chars[5] = L':';
+    chars[6] = (wchar_t)(L'0' + (second / 10));
+    chars[7] = (wchar_t)(L'0' + (second % 10));
+}
+
+void CommitUnifiedGlassLayer(
+    wuxc::Grid& layerGrid,
+    wuxc::Canvas& digitsCanvas,
+    std::optional<UnifiedGlassHost>& glassHost,
+    const std::vector<OutlinePlacement>& placements,
+    double totalW,
+    double totalH)
+{
+    if (layerGrid) {
+        layerGrid.Width(totalW);
+        layerGrid.Height(totalH);
+    }
+    if (digitsCanvas) {
+        digitsCanvas.Width(totalW);
+        digitsCanvas.Height(totalH);
+    }
+    if (glassHost && glassHost->host) {
+        glassHost->host.Width(totalW);
+        glassHost->host.Height(totalH);
+        if (auto d2dGeom = BuildD2DGeometryFromPlacements(GetSharedD2D1Factory().get(), placements)) {
+            UpdateUnifiedGlassGeometry(*glassHost, d2dGeom, (float)totalW, (float)totalH);
+        } else {
+            HideGlassClipLayer(glassHost->primaryLayer);
+            HideGlassClipLayer(glassHost->secondaryLayer);
+        }
+    }
+}
+
+struct ShadowedTextSpec {
+    const wchar_t* name = nullptr;
+    const wchar_t* initText = nullptr;
+    const wchar_t* fontFamily = L"Segoe UI Variable Display";
+    double fontSize = 24.0;
+    winrt::Windows::UI::Text::FontWeight fontWeight = winrt::Windows::UI::Text::FontWeights::Normal();
+    wu::Color foregroundColor = wu::Colors::White();
+    bool showShadow = false;
+    wu::Color shadowColor = wu::ColorHelper::FromArgb(75, 0, 0, 0);
+    double shadowOffsetY = 2.0;
+    wux::HorizontalAlignment hAlign = wux::HorizontalAlignment::Left;
+    wux::VerticalAlignment vAlign = wux::VerticalAlignment::Center;
+    wux::TextAlignment tAlign = wux::TextAlignment::Left;
+    wux::Thickness margin{};
+    int charSpacing = 0;
+    bool tabularNumerals = false;
+};
+
+wuxc::Grid CreateShadowedTextBlock(
+    const ShadowedTextSpec& spec,
+    wuxc::TextBlock* outMain,
+    wuxc::TextBlock* outShadow)
+{
+    wuxc::Grid grid;
+    grid.HorizontalAlignment(spec.hAlign);
+    grid.VerticalAlignment(spec.vAlign);
+    grid.Margin(spec.margin);
+    grid.IsHitTestVisible(false);
+
+    wuxm::FontFamily fam(spec.fontFamily);
+    if (spec.showShadow) {
+        wuxc::TextBlock sh;
+        if (spec.initText) sh.Text(spec.initText);
+        sh.FontSize(spec.fontSize);
+        sh.FontFamily(fam);
+        sh.FontWeight(spec.fontWeight);
+        sh.Foreground(wuxm::SolidColorBrush(spec.shadowColor));
+        sh.HorizontalAlignment(spec.hAlign);
+        sh.TextAlignment(spec.tAlign);
+        sh.Margin(wux::Thickness{ 0.0, spec.shadowOffsetY, 0.0, 0.0 });
+        if (spec.charSpacing != 0) sh.CharacterSpacing(spec.charSpacing);
+        if (spec.tabularNumerals) wuxd::Typography::SetNumeralAlignment(sh, wux::FontNumeralAlignment::Tabular);
+        grid.Children().Append(sh);
+        if (outShadow) *outShadow = sh;
+    }
+
+    wuxc::TextBlock tb;
+    if (spec.name) tb.Name(spec.name);
+    if (spec.initText) tb.Text(spec.initText);
+    tb.FontSize(spec.fontSize);
+    tb.FontFamily(fam);
+    tb.FontWeight(spec.fontWeight);
+    tb.Foreground(wuxm::SolidColorBrush(spec.foregroundColor));
+    tb.HorizontalAlignment(spec.hAlign);
+    tb.TextAlignment(spec.tAlign);
+    if (spec.charSpacing != 0) tb.CharacterSpacing(spec.charSpacing);
+    if (spec.tabularNumerals) wuxd::Typography::SetNumeralAlignment(tb, wux::FontNumeralAlignment::Tabular);
+    grid.Children().Append(tb);
+    if (outMain) *outMain = tb;
+
+    return grid;
+}
+
+// Shared Date + AM/PM header row above Minimalist Sonoma/Outline Split and macOS Liquid Glass clocks
+wuxc::Grid BuildMacosHeaderLayer(
+    wux::HorizontalAlignment hAlign,
+    double bottomMargin,
+    double dateFontSize,
+    double ampmScale,
+    const wchar_t* fontFam,
+    wu::Color baseColor,
+    uint8_t dateAlpha,
+    uint8_t sepAlpha,
+    uint8_t sepShadowAlpha,
+    bool showShadow,
+    bool is12h,
+    const wchar_t* dateName,
+    const wchar_t* ampmName,
+    wuxc::TextBlock& outDateText,
+    wuxc::TextBlock& outDateShadow,
+    wuxc::TextBlock& outAmPmShadow)
+{
+    wuxc::Grid dateLayerGrid;
+    dateLayerGrid.HorizontalAlignment(hAlign);
+    dateLayerGrid.Margin(wux::Thickness{ 0.0, 0.0, 0.0, bottomMargin });
+
+    wuxm::FontFamily fam(fontFam);
+    wu::Color dateColor = WithScaledAlpha(baseColor, dateAlpha);
+    wu::Color sepColor = WithScaledAlpha(baseColor, sepAlpha);
+    auto fgDateBrush = wuxm::SolidColorBrush(dateColor);
+    auto shDateBrush = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(75, 0, 0, 0));
+    auto fgSepBrush = wuxm::SolidColorBrush(sepColor);
+    auto shSepBrush = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(sepShadowAlpha, 0, 0, 0));
+
+    auto buildHeaderRow = [&](bool isShadow) {
+        wuxc::StackPanel row;
+        row.Orientation(wuxc::Orientation::Horizontal);
+        row.HorizontalAlignment(hAlign);
+        row.VerticalAlignment(wux::VerticalAlignment::Center);
+        if (isShadow) {
+            row.Margin(wux::Thickness{ 0.0, 1.5, 0.0, 0.0 });
+        }
+
+        if (g_settings.showDateCapsule) {
+            wuxc::TextBlock dateText;
+            if (!isShadow) dateText.Name(dateName);
+            dateText.FontSize(dateFontSize);
+            dateText.FontFamily(fam);
+            dateText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+            dateText.Foreground(isShadow ? shDateBrush : fgDateBrush);
+            dateText.VerticalAlignment(wux::VerticalAlignment::Center);
+            row.Children().Append(dateText);
+            if (isShadow) outDateShadow = dateText;
+            else outDateText = dateText;
+        }
+
+        if (g_settings.showDateCapsule && is12h) {
+            wuxc::TextBlock sepText;
+            sepText.Text(L"  •  ");
+            sepText.FontSize(dateFontSize * ampmScale);
+            sepText.FontFamily(fam);
+            sepText.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
+            sepText.Foreground(isShadow ? shSepBrush : fgSepBrush);
+            sepText.VerticalAlignment(wux::VerticalAlignment::Center);
+            row.Children().Append(sepText);
+        }
+
+        if (is12h) {
+            wuxc::TextBlock ampmText;
+            if (!isShadow) ampmText.Name(ampmName);
+            ampmText.FontSize(dateFontSize * ampmScale);
+            ampmText.FontFamily(fam);
+            ampmText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+            ampmText.Foreground(isShadow ? shDateBrush : fgDateBrush);
+            ampmText.VerticalAlignment(wux::VerticalAlignment::Center);
+            row.Children().Append(ampmText);
+            if (isShadow) outAmPmShadow = ampmText;
+            else g_ampmTextBlock = ampmText;
+        }
+        return row;
+    };
+
+    if (showShadow) {
+        dateLayerGrid.Children().Append(buildHeaderRow(true));
+    }
+    dateLayerGrid.Children().Append(buildHeaderRow(false));
+    return dateLayerGrid;
+}
+
+void UpdateMacOSVectorClock(int displayHour, int minute, int second, bool is12h) {
+    if (!g_minimalistRefs.digitSlots || !g_minimalistRefs.dwriteCtx || !g_minimalistRefs.dwriteCtx->valid) return;
+
+    bool isOutlineSplit = (g_settings.minimalist.variant == L"outlineSplit");
+    bool useHollowGlass = isOutlineSplit &&
+        g_minimalistRefs.glassHost.has_value() &&
+        g_minimalistRefs.outlineMinStrokeWidth > 0.1;
+    bool isDualWeight = (g_settings.minimalist.variant == L"dualWeightBar");
+    bool hasSeparateMinCtx = isDualWeight && g_minimalistRefs.minDwriteCtx && g_minimalistRefs.minDwriteCtx->valid;
+    bool showSec = !isDualWeight && g_settings.showSeconds;
+    wchar_t chars[8];
+    FillClockTimeChars(displayHour, minute, second, chars);
+
+    bool hideLeadingZero = is12h && (displayHour < 10);
+    size_t count = std::min(g_minimalistRefs.digitSlots->size(), showSec ? (size_t)8 : (size_t)5);
+    auto& baseCtx = *g_minimalistRefs.dwriteCtx;
+
+    // Layout visible slots on a unified Canvas with exact shared coordinate origin
+    double curX = 0.0;
+    bool anyChanged = false;
+    bool needGlassUpdate = (g_minimalistRefs.glassHost && g_minimalistRefs.glassHost->host);
+    std::vector<OutlinePlacement> combinedPlacements;
+    if (needGlassUpdate) {
+        combinedPlacements.reserve(count);
+    }
+
+    for (size_t i = 0; i < count; ++i) {
+        auto& slot = (*g_minimalistRefs.digitSlots)[i];
+        if (!slot.mainPath) continue;
+
+        bool isVisible = !(i == 0 && hideLeadingZero);
+        if (slot.visible != isVisible) {
+            slot.visible = isVisible;
+            auto vis = isVisible ? wux::Visibility::Visible : wux::Visibility::Collapsed;
+            slot.mainPath.Visibility(vis);
+            if (slot.shadowPath) slot.shadowPath.Visibility(vis);
+            if (!isVisible) slot.lastChar = 0;
+            anyChanged = true;
+        }
+        if (!isVisible) continue;
+
+        auto& ctx = (hasSeparateMinCtx && i >= 2) ? *g_minimalistRefs.minDwriteCtx : baseCtx;
+        bool isColon = (i == 2 || i == 5);
+        double adv = isColon ? ctx.colonAdvanceDip : ctx.tabularAdvanceDip;
+        if (isDualWeight && isColon) {
+            adv += baseCtx.emSize * 0.08;
+        }
+        double slotW = adv + 2.0 * baseCtx.padX;
+        double slotX = curX;
+        curX += adv;
+
+        wchar_t ch = chars[i];
+        bool isHollowMin = isOutlineSplit && (i == 3 || i == 4);
+        bool isHollowSec = isOutlineSplit && (i == 6 || i == 7);
+        const CachedGlyphOutline& outline = (useHollowGlass && isHollowMin)
+            ? GetOrBuildWidenedGlyph(ctx, g_minimalistRefs.outlineMinCache, ch, g_minimalistRefs.outlineMinStrokeWidth)
+            : ((useHollowGlass && isHollowSec)
+                ? GetOrBuildWidenedGlyph(ctx, g_minimalistRefs.outlineSecCache, ch, g_minimalistRefs.outlineSecStrokeWidth)
+                : GetOrExtractDWriteGlyph(ctx, ch));
+        float localOffX = (float)((slotW - outline.glyphAdvDip) * 0.5);
+        // Optically center colon relative to uppercase numerals (matching macOS/iOS lock screen)
+        float localOffY = (float)(baseCtx.baselineY - (isColon ? baseCtx.capHeightDip * 0.07 : 0.0));
+
+        if (std::abs(slot.slotX - slotX) > 0.01) {
+            slot.slotX = slotX;
+            wuxc::Canvas::SetLeft(slot.mainPath, slotX);
+            if (slot.shadowPath) wuxc::Canvas::SetLeft(slot.shadowPath, slotX);
+            anyChanged = true;
+        }
+        if (slot.lastChar != ch) {
+            slot.lastChar = ch;
+            slot.mainPath.Data(BuildXamlGeometryFromOutline(outline, localOffX, localOffY));
+            if (slot.shadowPath) {
+                slot.shadowPath.Data(BuildXamlGeometryFromOutline(outline, localOffX, localOffY));
+            }
+            anyChanged = true;
+        }
+
+        // Include solid Hour/Colon glyphs and widened hollow Minute/Second glass ribbons
+        // in the unified Composition glass host so the entire clock shares one cohesive glass engine.
+        if (needGlassUpdate && (!isOutlineSplit || useHollowGlass || i <= 2)) {
+            combinedPlacements.push_back({ &outline, (float)slotX + localOffX, localOffY });
+        }
+    }
+
+    if (!anyChanged) return;
+
+    double totalW = std::max(1.0, curX + 2.0 * baseCtx.padX);
+    double totalH = baseCtx.slotH;
+    CommitUnifiedGlassLayer(
+        g_minimalistRefs.clockLayerGrid,
+        g_minimalistRefs.digitsCanvas,
+        g_minimalistRefs.glassHost,
+        combinedPlacements,
+        totalW,
+        totalH);
+}
+
+void BuildVerticalRowPlacements(
+    DWriteFontContext& ctx,
     const std::wstring& text,
     double rowW,
-    int alignMode) // -1 = left, 0 = center, 1 = right
+    int alignMode,
+    float baseOffsetY,
+    std::vector<OutlinePlacement>& outLocal,
+    std::vector<OutlinePlacement>& outGlobal)
 {
-    wuxm::PathGeometry geom;
-    if (!ctx.valid || !ctx.fontFace || text.empty()) return geom;
+    outLocal.clear();
+    outGlobal.clear();
+    if (!ctx.valid || text.empty()) return;
 
-    UINT32 count = (UINT32)text.size();
-    std::vector<UINT32> codepoints(count);
-    std::vector<UINT16> glyphs(count, 0);
-    std::vector<DWRITE_GLYPH_METRICS> metrics(count);
-    for (UINT32 i = 0; i < count; ++i) codepoints[i] = (UINT32)text[i];
-
-    if (FAILED(ctx.fontFace->GetGlyphIndices(codepoints.data(), count, glyphs.data()))) {
-        return geom;
-    }
-    bool hasMetrics = SUCCEEDED(ctx.fontFace->GetDesignGlyphMetrics(glyphs.data(), count, metrics.data(), FALSE));
-    double scale = ctx.emSize / ctx.designUnitsPerEm;
-
-    std::vector<FLOAT> advances(count);
-    std::vector<DWRITE_GLYPH_OFFSET> offsets(count, DWRITE_GLYPH_OFFSET{ 0.0f, 0.0f });
+    size_t count = text.size();
     double totalW = 0.0;
-    for (UINT32 i = 0; i < count; ++i) {
-        double rawAdv = (hasMetrics && metrics[i].advanceWidth > 0)
-            ? ((double)metrics[i].advanceWidth * scale)
-            : ctx.tabularAdvanceDip;
-        double cellAdv = ctx.tabularAdvanceDip;
-        offsets[i].advanceOffset = (FLOAT)((cellAdv - rawAdv) * 0.5);
-        double step = cellAdv + (i + 1 < count ? ctx.extraCharSpacingDip : 0.0);
-        advances[i] = (FLOAT)step;
-        totalW += step;
+    for (size_t i = 0; i < count; ++i) {
+        totalW += ctx.tabularAdvanceDip + (i + 1 < count ? ctx.extraCharSpacingDip : 0.0);
     }
 
     double startX = (rowW - totalW) * 0.5;
     if (alignMode < 0) startX = ctx.padX;
     else if (alignMode > 0) startX = std::max(ctx.padX, rowW - ctx.padX - totalW);
 
-    ExtractCleanGlyphRunToXaml(
-        ctx.fontFace.get(),
-        ctx.d2dFactory.get(),
-        (FLOAT)ctx.emSize,
-        glyphs.data(),
-        advances.data(),
-        offsets.data(),
-        count,
-        geom,
-        (float)startX,
-        (float)ctx.baselineY);
-    return geom;
-}
-
-void UpdateMacOSVectorClock(int displayHour, int minute, int second, bool is12h) {
-    if (!g_macosDigitSlots || !g_macosDWriteCtx || !g_macosDWriteCtx->valid) return;
-
-    bool showSec = g_settings.showSeconds;
-    wchar_t chars[8] = {
-        (wchar_t)(L'0' + (displayHour / 10)),
-        (wchar_t)(L'0' + (displayHour % 10)),
-        L':',
-        (wchar_t)(L'0' + (minute / 10)),
-        (wchar_t)(L'0' + (minute % 10)),
-        L':',
-        (wchar_t)(L'0' + (second / 10)),
-        (wchar_t)(L'0' + (second % 10))
-    };
-
-    bool hideLeadingZero = is12h && (displayHour < 10);
-    size_t count = std::min(g_macosDigitSlots->size(), showSec ? (size_t)8 : (size_t)5);
-    const auto& ctx = *g_macosDWriteCtx;
-
+    double penX = startX;
     for (size_t i = 0; i < count; ++i) {
-        auto& slot = (*g_macosDigitSlots)[i];
-        if (!slot.container || !slot.mainPath) continue;
-
-        if (i == 0 && hideLeadingZero) {
-            slot.container.Visibility(wux::Visibility::Collapsed);
-            slot.lastChar = 0;
-            continue;
-        }
-        slot.container.Visibility(wux::Visibility::Visible);
-
-        wchar_t ch = chars[i];
-        if (slot.lastChar == ch) continue;
-        slot.lastChar = ch;
-
-        double slotW = slot.mainPath.Width();
-        slot.mainPath.Data(BuildDWriteSingleGlyphGeometry(ctx, ch, slotW));
-
-        try {
-            auto mask = slot.mainPath.GetAlphaMask();
-            if (slot.effectHost.maskBrush) {
-                slot.effectHost.maskBrush.Mask(mask);
-            }
-            if (slot.effectHost.dropShadow) {
-                slot.effectHost.dropShadow.Mask(mask);
-            }
-        } catch (...) {}
+        const auto& outline = GetOrExtractDWriteGlyph(ctx, text[i]);
+        double cellShift = (ctx.tabularAdvanceDip - outline.glyphAdvDip) * 0.5;
+        float gx = (float)(penX + cellShift);
+        float gy = (float)ctx.baselineY;
+        outLocal.push_back({ &outline, gx, gy });
+        outGlobal.push_back({ &outline, gx, gy + baseOffsetY });
+        penX += ctx.tabularAdvanceDip + (i + 1 < count ? ctx.extraCharSpacingDip : 0.0);
     }
 }
 
 void UpdateVerticalVectorClock(int displayHour, int minute, bool hourChanged, bool minuteChanged) {
-    if (g_verticalHourPath && g_verticalHourDWriteCtx && g_verticalHourDWriteCtx->valid &&
-        (hourChanged || g_timeCache.lastVerticalHour.empty())) {
-        WCHAR hourBuf[8];
-        swprintf_s(hourBuf, L"%02d", displayHour);
-        g_verticalHourPath.Data(BuildDWriteStringGeometry(
-            *g_verticalHourDWriteCtx, hourBuf, g_verticalGlassRowW, g_verticalGlassAlign));
-        if (g_verticalHourGlassHost) {
-            try {
-                auto mask = g_verticalHourPath.GetAlphaMask();
-                if (g_verticalHourGlassHost->maskBrush) g_verticalHourGlassHost->maskBrush.Mask(mask);
-                if (g_verticalHourGlassHost->dropShadow) g_verticalHourGlassHost->dropShadow.Mask(mask);
-            } catch (...) {}
-        }
-        g_timeCache.lastVerticalHour = hourBuf;
+    if (!g_verticalRefs.hourPath || !g_verticalRefs.minPath ||
+        !g_verticalRefs.hourDwriteCtx || !g_verticalRefs.hourDwriteCtx->valid ||
+        !g_verticalRefs.minDwriteCtx || !g_verticalRefs.minDwriteCtx->valid) {
+        return;
     }
 
-    if (g_verticalMinPath && g_verticalMinDWriteCtx && g_verticalMinDWriteCtx->valid &&
-        (minuteChanged || g_timeCache.lastVerticalMin.empty())) {
+    if (!hourChanged && !minuteChanged) return;
+
+    bool needGlassUpdate = (g_verticalRefs.glassHost && g_verticalRefs.glassHost->host);
+    auto d2dFactory = needGlassUpdate ? GetSharedD2D1Factory() : winrt::com_ptr<ID2D1Factory>{ nullptr };
+    bool needHourBuild = hourChanged || (needGlassUpdate && !g_verticalRefs.cachedHourD2D);
+    bool needMinBuild = minuteChanged || (needGlassUpdate && !g_verticalRefs.cachedMinD2D);
+
+    if (needHourBuild) {
+        WCHAR hourBuf[8];
+        swprintf_s(hourBuf, L"%02d", displayHour);
+        std::vector<OutlinePlacement> hourLocal, hourGlobal;
+        BuildVerticalRowPlacements(*g_verticalRefs.hourDwriteCtx, hourBuf, g_verticalRefs.glassRowW, g_verticalRefs.glassAlign, 0.0f, hourLocal, hourGlobal);
+        if (hourChanged) {
+            g_verticalRefs.hourPath.Data(BuildXamlGeometryFromPlacements(hourLocal));
+        }
+        if (needGlassUpdate) {
+            g_verticalRefs.cachedHourD2D = BuildD2DGeometryFromPlacements(d2dFactory.get(), hourGlobal);
+        }
+    }
+
+    if (needMinBuild) {
         WCHAR minBuf[8];
         swprintf_s(minBuf, L"%02d", minute);
-        g_verticalMinPath.Data(BuildDWriteStringGeometry(
-            *g_verticalMinDWriteCtx, minBuf, g_verticalGlassRowW, g_verticalGlassAlign));
-        if (g_verticalMinGlassHost) {
-            try {
-                auto mask = g_verticalMinPath.GetAlphaMask();
-                if (g_verticalMinGlassHost->maskBrush) g_verticalMinGlassHost->maskBrush.Mask(mask);
-                if (g_verticalMinGlassHost->dropShadow) g_verticalMinGlassHost->dropShadow.Mask(mask);
-            } catch (...) {}
+        std::vector<OutlinePlacement> minLocal, minGlobal;
+        BuildVerticalRowPlacements(*g_verticalRefs.minDwriteCtx, minBuf, g_verticalRefs.glassRowW, g_verticalRefs.glassAlign, (float)g_verticalRefs.glassMinY, minLocal, minGlobal);
+        if (minuteChanged) {
+            g_verticalRefs.minPath.Data(BuildXamlGeometryFromPlacements(minLocal));
         }
-        g_timeCache.lastVerticalMin = minBuf;
+        if (needGlassUpdate) {
+            g_verticalRefs.cachedMinD2D = BuildD2DGeometryFromPlacements(d2dFactory.get(), minGlobal);
+        }
+    }
+
+    if (needGlassUpdate && d2dFactory && g_verticalRefs.cachedHourD2D && g_verticalRefs.cachedMinD2D) {
+        ID2D1Geometry* parts[2] = { g_verticalRefs.cachedHourD2D.get(), g_verticalRefs.cachedMinD2D.get() };
+        winrt::com_ptr<ID2D1GeometryGroup> combinedGroup;
+        if (SUCCEEDED(d2dFactory->CreateGeometryGroup(
+                D2D1_FILL_MODE_WINDING, parts, 2, combinedGroup.put())) && combinedGroup) {
+            UpdateUnifiedGlassGeometry(
+                *g_verticalRefs.glassHost,
+                g_verticalRefs.cachedHourD2D,
+                (float)g_verticalRefs.glassRowW,
+                (float)g_verticalRefs.glassTotalH,
+                g_verticalRefs.cachedMinD2D,
+                combinedGroup.as<ID2D1Geometry>());
+        }
     }
 }
 
-// Build Minimalist Sonoma (Liquid Glass Vector Typography) Clock Element
-wux::UIElement BuildMacOSClockElement() {
+// Build Dual-Weight Horizontal Clock (Bold Hour / Light Minute + Vertical Divider + Stacked Metadata)
+wux::UIElement BuildDualWeightClockElement() {
     wuxc::Grid rootContainer;
-    rootContainer.Name(L"WindhawkMacOSClockContainer");
+    rootContainer.Name(L"WindhawkDualWeightClockContainer");
+    rootContainer.IsHitTestVisible(false);
     ApplyAlignmentAndMargin(rootContainer);
 
-    bool isLeft = (g_settings.clockAlignment == L"left" || g_settings.clockAlignment == L"bottomLeft");
-    bool isRight = (g_settings.clockAlignment == L"right");
+    bool isLeft = IsAlignmentLeft(g_settings.clockAlignment);
+    bool isRight = IsAlignmentRight(g_settings.clockAlignment);
+    auto hAlign = isLeft ? wux::HorizontalAlignment::Left
+                : (isRight ? wux::HorizontalAlignment::Right : wux::HorizontalAlignment::Center);
+    int glassLevel = GetEffectiveLiquidGlass(L"macos");
+
+    const wchar_t* fontFam = g_settings.minimalist.fontFamily.empty()
+        ? L"Segoe UI Variable Display"
+        : g_settings.minimalist.fontFamily.c_str();
+    auto hourWeight = ResolveFontWeight(g_settings.minimalist.fontWeight, winrt::Windows::UI::Text::FontWeights::Bold());
+    // Pair a contrasting lighter minute weight while respecting user overrides
+    auto minWeight = (hourWeight.Weight <= 300)
+        ? winrt::Windows::UI::Text::FontWeights::Thin()
+        : winrt::Windows::UI::Text::FontWeights::ExtraLight();
+
+    wu::Color textColor = g_settings.minimalist.hasCustomTextColor
+        ? g_settings.minimalist.textColor
+        : wu::Colors::White();
+    wu::Color minColor = WithScaledAlpha(textColor, 232);
+    wu::Color colonColor = WithScaledAlpha(textColor, 128);
+    wu::Color dayColor = WithScaledAlpha(textColor, 198);
+    wu::Color dateColor = WithScaledAlpha(textColor, 245);
+    wu::Color metaColor = WithScaledAlpha(textColor, 205);
+
+    double timeFontSize = (double)g_settings.clockFontSize * 1.48;
+    bool is12h = (g_settings.timeFormat == L"12h");
+    BatteryInfo batteryInfo{};
+    if (g_settings.showBatteryStatus) {
+        batteryInfo = GetCurrentBatteryInfo();
+    }
+    bool showInlineBattery = g_settings.showBatteryStatus && batteryInfo.hasBattery;
+    bool hasRightPanel = g_settings.showDateCapsule || is12h || g_settings.showSeconds || showInlineBattery;
+
+    wuxc::StackPanel rowLayout;
+    rowLayout.Orientation(wuxc::Orientation::Horizontal);
+    rowLayout.HorizontalAlignment(hAlign);
+    rowLayout.VerticalAlignment(wux::VerticalAlignment::Center);
+
+    // 1. Left Block: Bold Hour + Soft Colon + Light Minute (Native ClearType or Dual-Weight Liquid Glass)
+    bool builtGlassDual = false;
+    if (glassLevel > 0) {
+        bool preserveWin32Weight = (g_settings.minimalist.fontWeight == L"default");
+        auto hourCtx = CreateDWriteFontContext(fontFam, hourWeight.Weight, timeFontSize, 0, preserveWin32Weight);
+        auto minCtx = CreateDWriteFontContext(fontFam, minWeight.Weight, timeFontSize, 0, false);
+
+        if (hourCtx.valid && minCtx.valid) {
+            builtGlassDual = true;
+            g_minimalistRefs.dwriteCtx = hourCtx;
+            g_minimalistRefs.minDwriteCtx = minCtx;
+            g_minimalistRefs.digitSlots.emplace();
+            g_minimalistRefs.digitSlots->reserve(5);
+
+            wuxc::Grid clockLayerGrid;
+            clockLayerGrid.VerticalAlignment(wux::VerticalAlignment::Center);
+            clockLayerGrid.Height(hourCtx.slotH);
+            clockLayerGrid.IsHitTestVisible(false);
+            double leftPadComp = isLeft ? -hourCtx.padX : 0.0;
+            double rightPadComp = (hasRightPanel || isRight) ? -hourCtx.padX : 0.0;
+            if (leftPadComp != 0.0 || rightPadComp != 0.0) {
+                clockLayerGrid.Margin(wux::Thickness{ leftPadComp, 0.0, rightPadComp, 0.0 });
+            }
+
+            wuxc::Grid glassHost;
+            glassHost.Height(hourCtx.slotH);
+            glassHost.HorizontalAlignment(wux::HorizontalAlignment::Left);
+            glassHost.VerticalAlignment(wux::VerticalAlignment::Top);
+            glassHost.IsHitTestVisible(false);
+            clockLayerGrid.Children().Append(glassHost);
+
+            wuxc::Canvas digitsCanvas;
+            digitsCanvas.Height(hourCtx.slotH);
+            digitsCanvas.HorizontalAlignment(wux::HorizontalAlignment::Left);
+            digitsCanvas.VerticalAlignment(wux::VerticalAlignment::Top);
+            digitsCanvas.IsHitTestVisible(false);
+
+            double hourRim = ComputeAdaptiveRimThickness(timeFontSize, hourWeight.Weight);
+            double minRim = ComputeAdaptiveRimThickness(timeFontSize, minWeight.Weight);
+            float bevelThickness = (float)std::clamp(hourRim * 1.75, 1.5, 3.6);
+
+            // Share brushes across hour/colon/minute slots instead of reallocating per slot
+            auto hourFillBrush = CreateLiquidGlassFillBrush(textColor, glassLevel);
+            auto hourRimBrush = CreateLiquidGlassRimBrush(textColor, glassLevel);
+            auto minFillBrush = CreateLiquidGlassFillBrush(minColor, glassLevel);
+            auto minRimBrush = CreateLiquidGlassRimBrush(minColor, glassLevel);
+            auto colonFillBrush = CreateLiquidGlassFillBrush(colonColor, glassLevel);
+            auto colonRimBrush = CreateLiquidGlassRimBrush(colonColor, glassLevel);
+
+            for (size_t i = 0; i < 5; ++i) {
+                bool isMin = (i >= 3);
+                bool isColon = (i == 2);
+                double adv = isColon ? (minCtx.colonAdvanceDip + hourCtx.emSize * 0.08)
+                                     : (isMin ? minCtx.tabularAdvanceDip : hourCtx.tabularAdvanceDip);
+                double slotW = adv + 2.0 * hourCtx.padX;
+
+                wuxs::Path path;
+                path.Width(slotW);
+                path.Height(hourCtx.slotH);
+                path.Stretch(wuxm::Stretch::None);
+                path.IsHitTestVisible(false);
+                path.Fill(isColon ? colonFillBrush : (isMin ? minFillBrush : hourFillBrush));
+                path.Stroke(isColon ? colonRimBrush : (isMin ? minRimBrush : hourRimBrush));
+                path.StrokeThickness(isMin || isColon ? minRim : hourRim);
+                path.StrokeLineJoin(wuxm::PenLineJoin::Round);
+                wuxc::Canvas::SetLeft(path, 0.0);
+                wuxc::Canvas::SetTop(path, 0.0);
+                digitsCanvas.Children().Append(path);
+
+                GlassDigitSlot slot;
+                slot.mainPath = path;
+                slot.slotX = -1.0;
+                slot.slotW = slotW;
+                slot.lastChar = 0;
+                slot.visible = true;
+                g_minimalistRefs.digitSlots->push_back(std::move(slot));
+            }
+
+            clockLayerGrid.Children().Append(digitsCanvas);
+            g_minimalistRefs.clockLayerGrid = clockLayerGrid;
+            g_minimalistRefs.digitsCanvas = digitsCanvas;
+            g_minimalistRefs.glassHost = CreateUnifiedGlassHost(
+                glassHost,
+                glassLevel,
+                g_settings.minimalist.showShadow,
+                textColor,
+                bevelThickness,
+                18.0f,
+                4.0f);
+
+            rowLayout.Children().Append(clockLayerGrid);
+        }
+    }
+
+    if (!builtGlassDual) {
+        wuxc::StackPanel timeRow;
+        timeRow.Orientation(wuxc::Orientation::Horizontal);
+        timeRow.VerticalAlignment(wux::VerticalAlignment::Center);
+        timeRow.IsHitTestVisible(false);
+
+        auto buildPart = [&](const wchar_t* name,
+                             const wchar_t* initText,
+                             double size,
+                             winrt::Windows::UI::Text::FontWeight weight,
+                             wu::Color col,
+                             wux::Thickness margin,
+                             wuxc::TextBlock* outMain,
+                             wuxc::TextBlock* outShadow) {
+            ShadowedTextSpec spec;
+            spec.name = name;
+            spec.initText = initText;
+            spec.fontFamily = fontFam;
+            spec.fontSize = size;
+            spec.fontWeight = weight;
+            spec.foregroundColor = col;
+            spec.showShadow = g_settings.minimalist.showShadow;
+            spec.shadowColor = wu::ColorHelper::FromArgb(75, 0, 0, 0);
+            spec.shadowOffsetY = 3.0;
+            spec.margin = margin;
+            spec.tabularNumerals = true;
+            return CreateShadowedTextBlock(spec, outMain, outShadow);
+        };
+
+        timeRow.Children().Append(buildPart(
+            L"WindhawkDualHourText", L"00", timeFontSize, hourWeight, textColor,
+            wux::Thickness{ 0.0, 0.0, 0.0, 0.0 }, &g_minimalistRefs.dualHour, &g_minimalistRefs.dualHourShadow));
+
+        double colonSize = timeFontSize * 0.78;
+        double colonLift = timeFontSize * 0.075;
+        timeRow.Children().Append(buildPart(
+            nullptr, L":", colonSize, minWeight, colonColor,
+            wux::Thickness{ timeFontSize * 0.055, 0.0, timeFontSize * 0.055, colonLift }, nullptr, nullptr));
+
+        timeRow.Children().Append(buildPart(
+            L"WindhawkDualMinText", L"00", timeFontSize, minWeight, minColor,
+            wux::Thickness{ 0.0, 0.0, 0.0, 0.0 }, &g_minimalistRefs.dualMin, &g_minimalistRefs.dualMinShadow));
+
+        rowLayout.Children().Append(timeRow);
+    }
+
+    // 2. Crisp Hairline Vertical Divider + Stacked Metadata Panel
+    if (hasRightPanel) {
+        double dividerGap = std::clamp(timeFontSize * 0.20, 18.0, 34.0);
+        double dividerHeight = std::clamp(timeFontSize * 0.58, 52.0, 128.0);
+
+        wuxc::Border divider;
+        divider.Width(1.5);
+        divider.Height(dividerHeight);
+        divider.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(1.0));
+        divider.Background(wuxm::SolidColorBrush(WithScaledAlpha(textColor, 95)));
+        divider.VerticalAlignment(wux::VerticalAlignment::Center);
+        divider.Margin(wux::Thickness{ dividerGap, 0.0, dividerGap, 0.0 });
+        rowLayout.Children().Append(divider);
+
+        wuxc::StackPanel metaStack;
+        metaStack.Orientation(wuxc::Orientation::Vertical);
+        metaStack.VerticalAlignment(wux::VerticalAlignment::Center);
+        metaStack.HorizontalAlignment(wux::HorizontalAlignment::Left);
+
+        double dayFontSize = std::max(13.0, (double)g_settings.clockFontSize * 0.145);
+        double dateFontSize = std::max(19.0, (double)g_settings.clockFontSize * 0.25);
+        double subFontSize = std::max(13.5, (double)g_settings.clockFontSize * 0.155);
+
+        // 2a. Uppercase wide-tracked weekday line (auto dateFormat only so custom formats never duplicate)
+        if (g_settings.showDateCapsule && g_settings.dateFormat == L"auto") {
+            ShadowedTextSpec daySpec;
+            daySpec.name = L"WindhawkDualDayText";
+            daySpec.fontFamily = fontFam;
+            daySpec.fontSize = dayFontSize;
+            daySpec.fontWeight = winrt::Windows::UI::Text::FontWeights::Medium();
+            daySpec.foregroundColor = dayColor;
+            daySpec.showShadow = g_settings.minimalist.showShadow;
+            daySpec.shadowColor = wu::ColorHelper::FromArgb(70, 0, 0, 0);
+            daySpec.shadowOffsetY = 1.5;
+            daySpec.margin = wux::Thickness{ 0.0, 0.0, 0.0, 2.0 };
+            daySpec.charSpacing = 180;
+            metaStack.Children().Append(
+                CreateShadowedTextBlock(daySpec, &g_minimalistRefs.dualDay, &g_minimalistRefs.dualDayShadow));
+        }
+
+        // 2b. Primary Date Line
+        if (g_settings.showDateCapsule) {
+            ShadowedTextSpec dateSpec;
+            dateSpec.name = L"WindhawkDualDateText";
+            dateSpec.fontFamily = fontFam;
+            dateSpec.fontSize = dateFontSize;
+            dateSpec.fontWeight = winrt::Windows::UI::Text::FontWeights::SemiBold();
+            dateSpec.foregroundColor = dateColor;
+            dateSpec.showShadow = g_settings.minimalist.showShadow;
+            dateSpec.shadowColor = wu::ColorHelper::FromArgb(75, 0, 0, 0);
+            dateSpec.shadowOffsetY = 1.5;
+            dateSpec.margin = wux::Thickness{ 0.0, 0.0, 0.0, 4.0 };
+            metaStack.Children().Append(
+                CreateShadowedTextBlock(dateSpec, &g_minimalistRefs.dateText, &g_minimalistRefs.dateShadow));
+        }
+
+        // 2c. Bottom Inline Metadata Row (AM/PM · :SS · Battery)
+        if (is12h || g_settings.showSeconds || showInlineBattery) {
+            wuxc::StackPanel subRow;
+            subRow.Orientation(wuxc::Orientation::Horizontal);
+            subRow.VerticalAlignment(wux::VerticalAlignment::Center);
+            subRow.HorizontalAlignment(wux::HorizontalAlignment::Left);
+            bool needSep = false;
+
+            auto dotSepBrush = wuxm::SolidColorBrush(WithScaledAlpha(textColor, 135));
+            auto appendDotSep = [&]() {
+                wuxc::TextBlock sep;
+                sep.Text(L"  ·  ");
+                sep.FontSize(subFontSize);
+                sep.FontFamily(wuxm::FontFamily(fontFam));
+                sep.Foreground(dotSepBrush);
+                sep.VerticalAlignment(wux::VerticalAlignment::Center);
+                subRow.Children().Append(sep);
+            };
+
+            if (is12h) {
+                ShadowedTextSpec ampmSpec;
+                ampmSpec.name = L"WindhawkDualAmPmText";
+                ampmSpec.fontFamily = fontFam;
+                ampmSpec.fontSize = subFontSize;
+                ampmSpec.fontWeight = winrt::Windows::UI::Text::FontWeights::SemiBold();
+                ampmSpec.foregroundColor = metaColor;
+                ampmSpec.showShadow = g_settings.minimalist.showShadow;
+                ampmSpec.shadowColor = wu::ColorHelper::FromArgb(70, 0, 0, 0);
+                ampmSpec.shadowOffsetY = 1.0;
+                subRow.Children().Append(
+                    CreateShadowedTextBlock(ampmSpec, &g_ampmTextBlock, &g_minimalistRefs.amPmShadow));
+                needSep = true;
+            }
+
+            if (g_settings.showSeconds) {
+                if (needSep) appendDotSep();
+                ShadowedTextSpec secSpec;
+                secSpec.name = L"WindhawkDualSecText";
+                secSpec.initText = L":00";
+                secSpec.fontFamily = fontFam;
+                secSpec.fontSize = subFontSize;
+                secSpec.fontWeight = winrt::Windows::UI::Text::FontWeights::Medium();
+                secSpec.foregroundColor = metaColor;
+                secSpec.showShadow = g_settings.minimalist.showShadow;
+                secSpec.shadowColor = wu::ColorHelper::FromArgb(70, 0, 0, 0);
+                secSpec.shadowOffsetY = 1.0;
+                secSpec.tabularNumerals = true;
+                subRow.Children().Append(
+                    CreateShadowedTextBlock(secSpec, &g_minimalistRefs.dualSec, &g_minimalistRefs.dualSecShadow));
+                needSep = true;
+            }
+
+            if (showInlineBattery) {
+                if (needSep) appendDotSep();
+                auto metaBrush = wuxm::SolidColorBrush(metaColor);
+                auto chargingBrush = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 252, 238, 10));
+
+                wuxc::TextBlock batIcon;
+                batIcon.Name(L"WindhawkDualBatteryIcon");
+                batIcon.Text(batteryInfo.isCharging ? L"⚡ " : L"🔋 ");
+                batIcon.FontSize(subFontSize * 0.92);
+                batIcon.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
+                batIcon.Foreground(batteryInfo.isCharging ? chargingBrush : metaBrush);
+                batIcon.VerticalAlignment(wux::VerticalAlignment::Center);
+                subRow.Children().Append(batIcon);
+                g_batteryRefs.iconText = batIcon;
+                g_batteryRefs.normalIconBrush = metaBrush;
+                g_batteryRefs.chargingIconBrush = chargingBrush;
+
+                wuxc::TextBlock batText;
+                batText.Name(L"WindhawkDualBatteryText");
+                WCHAR bBuf[16];
+                swprintf_s(bBuf, L"%d%%", batteryInfo.percentage);
+                batText.Text(bBuf);
+                batText.FontSize(subFontSize);
+                batText.FontFamily(wuxm::FontFamily(fontFam));
+                batText.FontWeight(winrt::Windows::UI::Text::FontWeights::Medium());
+                batText.Foreground(metaBrush);
+                batText.VerticalAlignment(wux::VerticalAlignment::Center);
+                wuxd::Typography::SetNumeralAlignment(batText, wux::FontNumeralAlignment::Tabular);
+                subRow.Children().Append(batText);
+                g_batteryRefs.statusText = batText;
+                g_timeCache.lastBatteryPct = batteryInfo.percentage;
+                g_timeCache.lastIsCharging = batteryInfo.isCharging;
+            }
+
+            metaStack.Children().Append(subRow);
+        }
+
+        rowLayout.Children().Append(metaStack);
+    }
+
+    rootContainer.Children().Append(rowLayout);
+    UpdateTimeAndDate();
+    return rootContainer;
+}
+
+// Build Minimalist Clocks (Sonoma, Outline Split, and Dual-Weight Horizontal)
+wux::UIElement BuildMacOSClockElement() {
+    if (g_settings.minimalist.variant == L"dualWeightBar") {
+        return BuildDualWeightClockElement();
+    }
+
+    bool isOutlineSplit = (g_settings.minimalist.variant == L"outlineSplit");
+
+    wuxc::Grid rootContainer;
+    rootContainer.Name(isOutlineSplit ? L"WindhawkOutlineSplitClockContainer" : L"WindhawkMacOSClockContainer");
+    rootContainer.IsHitTestVisible(false);
+    ApplyAlignmentAndMargin(rootContainer);
+
+    bool isLeft = IsAlignmentLeft(g_settings.clockAlignment);
+    bool isRight = IsAlignmentRight(g_settings.clockAlignment);
     auto hAlign = isLeft ? wux::HorizontalAlignment::Left
                 : (isRight ? wux::HorizontalAlignment::Right : wux::HorizontalAlignment::Center);
     auto tAlign = isLeft ? wux::TextAlignment::Left
@@ -6067,205 +8744,252 @@ wux::UIElement BuildMacOSClockElement() {
     const wchar_t* macosFontFam = g_settings.minimalist.fontFamily.empty()
         ? L"Segoe UI Variable Display"
         : g_settings.minimalist.fontFamily.c_str();
-    auto macosTimeWeight = ResolveFontWeight(g_settings.minimalist.fontWeight, winrt::Windows::UI::Text::FontWeights::SemiBold());
+    auto defaultWeight = isOutlineSplit
+        ? winrt::Windows::UI::Text::FontWeights::Bold()
+        : winrt::Windows::UI::Text::FontWeights::SemiBold();
+    auto macosTimeWeight = ResolveFontWeight(g_settings.minimalist.fontWeight, defaultWeight);
     wu::Color macosTextColor = g_settings.minimalist.hasCustomTextColor
         ? g_settings.minimalist.textColor
         : wu::Colors::White();
-    wu::Color macosDateColor = g_settings.minimalist.hasCustomTextColor
-        ? wu::ColorHelper::FromArgb(240, macosTextColor.R, macosTextColor.G, macosTextColor.B)
-        : wu::ColorHelper::FromArgb(240, 255, 255, 255);
 
-    // 1. macOS Date & 12-Hour AM/PM Header (Positioned elegantly ABOVE the time)
+    // 1. Date & 12-Hour AM/PM Header (Positioned elegantly ABOVE the time)
     bool is12h = (g_settings.timeFormat == L"12h");
     if (g_settings.showDateCapsule || is12h) {
-        wuxc::Grid dateLayerGrid;
-        dateLayerGrid.HorizontalAlignment(hAlign);
-        dateLayerGrid.Margin(wux::Thickness{ 0.0, 0.0, 0.0, 6.0 });
-
-        double dateFontSize = (double)g_settings.clockFontSize * 0.23;
-        if (dateFontSize < 18.0) dateFontSize = 18.0;
-
-        auto buildHeaderRow = [&](bool isShadow) {
-            wuxc::StackPanel row;
-            row.Orientation(wuxc::Orientation::Horizontal);
-            row.HorizontalAlignment(hAlign);
-            row.VerticalAlignment(wux::VerticalAlignment::Center);
-            if (isShadow) {
-                row.Margin(wux::Thickness{ 0.0, 1.5, 0.0, 0.0 });
-            }
-
-            if (g_settings.showDateCapsule) {
-                wuxc::TextBlock dateText;
-                if (!isShadow) {
-                    dateText.Name(L"WindhawkMacOSDateText");
-                }
-                dateText.FontSize(dateFontSize);
-                dateText.FontFamily(wuxm::FontFamily(macosFontFam));
-                dateText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
-                dateText.Foreground(isShadow
-                    ? wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(75, 0, 0, 0))
-                    : wuxm::SolidColorBrush(macosDateColor));
-                dateText.VerticalAlignment(wux::VerticalAlignment::Center);
-                row.Children().Append(dateText);
-
-                if (isShadow) {
-                    g_macosDateShadowBlock = dateText;
-                } else {
-                    g_macosDateTextBlock = dateText;
-                }
-            }
-
-            if (g_settings.showDateCapsule && is12h) {
-                wuxc::TextBlock sepText;
-                sepText.Text(L"  •  ");
-                sepText.FontSize(dateFontSize * 0.92);
-                sepText.FontFamily(wuxm::FontFamily(macosFontFam));
-                sepText.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
-                sepText.Foreground(wuxm::SolidColorBrush(
-                    isShadow
-                        ? wu::ColorHelper::FromArgb(50, 0, 0, 0)
-                        : wu::ColorHelper::FromArgb(150, macosTextColor.R, macosTextColor.G, macosTextColor.B)));
-                sepText.VerticalAlignment(wux::VerticalAlignment::Center);
-                row.Children().Append(sepText);
-            }
-
-            if (is12h) {
-                wuxc::TextBlock ampmText;
-                if (!isShadow) {
-                    ampmText.Name(L"WindhawkMacOSAmPmText");
-                }
-                ampmText.FontSize(dateFontSize * 0.92);
-                ampmText.FontFamily(wuxm::FontFamily(macosFontFam));
-                ampmText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
-                ampmText.Foreground(isShadow
-                    ? wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(75, 0, 0, 0))
-                    : wuxm::SolidColorBrush(macosDateColor));
-                ampmText.VerticalAlignment(wux::VerticalAlignment::Center);
-                row.Children().Append(ampmText);
-
-                if (isShadow) {
-                    g_macosAmPmShadowBlock = ampmText;
-                } else {
-                    g_ampmTextBlock = ampmText;
-                }
-            }
-
-            return row;
-        };
-
-        if (g_settings.minimalist.showShadow) {
-            dateLayerGrid.Children().Append(buildHeaderRow(true));
-        }
-        dateLayerGrid.Children().Append(buildHeaderRow(false));
-        verticalLayout.Children().Append(dateLayerGrid);
+        double dateFontSize = std::max(18.0, (double)g_settings.clockFontSize * 0.23);
+        verticalLayout.Children().Append(BuildMacosHeaderLayer(
+            hAlign,
+            isOutlineSplit ? 10.0 : 6.0,
+            dateFontSize,
+            0.92,
+            macosFontFam,
+            macosTextColor,
+            240,
+            150,
+            50,
+            g_settings.minimalist.showShadow,
+            is12h,
+            L"WindhawkMacOSDateText",
+            L"WindhawkMacOSAmPmText",
+            g_minimalistRefs.dateText,
+            g_minimalistRefs.dateShadow,
+            g_minimalistRefs.amPmShadow));
     }
 
-    // 2. macOS Sonoma Vector Typography Time Display (DirectWrite -> XAML Path + Liquid Glass)
-    double timeFontSize = (double)g_settings.clockFontSize * 1.55;
-    auto dwCtx = CreateDWriteFontContext(macosFontFam, macosTimeWeight.Weight, timeFontSize, 0);
+    // 2. Typography Time Display
+    // Outline Split always uses DirectWrite vector Paths (Solid Hour + Hollow Outline Minute/Seconds).
+    // Sonoma uses native ClearType TextBlock when glassLevel == 0 and Liquid Glass vector Paths when glassLevel > 0.
+    double timeFontSize = (double)g_settings.clockFontSize * (isOutlineSplit ? 1.60 : 1.55);
+    bool builtVectorClock = false;
 
-    if (dwCtx.valid) {
-        g_macosDWriteCtx = dwCtx;
-        bool showSec = g_settings.showSeconds;
-        size_t slotCount = showSec ? 8 : 5;
-        g_macosDigitSlots.emplace();
-        g_macosDigitSlots->reserve(slotCount);
+    if (glassLevel > 0 || isOutlineSplit) {
+        bool preserveWin32Weight = (!isOutlineSplit && g_settings.minimalist.fontWeight == L"default");
+        auto dwCtx = CreateDWriteFontContext(
+            macosFontFam, macosTimeWeight.Weight, timeFontSize, 0, preserveWin32Weight);
 
-        wuxc::StackPanel digitsRow;
-        digitsRow.Orientation(wuxc::Orientation::Horizontal);
-        digitsRow.HorizontalAlignment(hAlign);
-        digitsRow.VerticalAlignment(wux::VerticalAlignment::Center);
-        digitsRow.Spacing(0.0);
+        if (dwCtx.valid) {
+            builtVectorClock = true;
+            g_minimalistRefs.dwriteCtx = dwCtx;
+            bool showSec = g_settings.showSeconds;
+            size_t slotCount = showSec ? 8 : 5;
+            g_minimalistRefs.digitSlots.emplace();
+            g_minimalistRefs.digitSlots->reserve(slotCount);
 
-        double rimThickness = std::clamp(timeFontSize * 0.011, 1.2, 2.2);
-        // Cancel per-slot padX between adjacent slots so digits sit at exact natural advance width
-        double slotOverlapX = dwCtx.padX;
-
-        for (size_t i = 0; i < slotCount; ++i) {
-            bool isColon = (i == 2 || i == 5);
-            wchar_t seedChar = isColon ? L':' : L'0';
-            double adv = isColon ? dwCtx.colonAdvanceDip : dwCtx.tabularAdvanceDip;
-            double slotW = adv + 2.0 * dwCtx.padX;
-
-            wuxc::Grid slotContainer;
-            slotContainer.Width(slotW);
-            slotContainer.Height(dwCtx.slotH);
-            slotContainer.Margin(wux::Thickness{ -slotOverlapX, 0.0, -slotOverlapX, 0.0 });
+            wuxc::Grid clockLayerGrid;
+            clockLayerGrid.HorizontalAlignment(hAlign);
+            clockLayerGrid.Height(dwCtx.slotH);
+            clockLayerGrid.IsHitTestVisible(false);
+            // Offset horizontally by -padX so digit edge aligns cleanly with Date header
+            if (isLeft) {
+                clockLayerGrid.Margin(wux::Thickness{ -dwCtx.padX, 0.0, 0.0, 0.0 });
+            } else if (isRight) {
+                clockLayerGrid.Margin(wux::Thickness{ 0.0, 0.0, -dwCtx.padX, 0.0 });
+            }
 
             wuxc::Grid glassHost;
-            glassHost.Width(slotW);
             glassHost.Height(dwCtx.slotH);
-            slotContainer.Children().Append(glassHost);
-
-            wuxs::Path path;
-            path.Width(slotW);
-            path.Height(dwCtx.slotH);
-            path.Stretch(wuxm::Stretch::None);
-            path.Fill(CreateLiquidGlassFillBrush(macosTextColor, glassLevel));
+            glassHost.HorizontalAlignment(wux::HorizontalAlignment::Left);
+            glassHost.VerticalAlignment(wux::VerticalAlignment::Top);
+            glassHost.IsHitTestVisible(false);
             if (glassLevel > 0) {
-                path.Stroke(CreateLiquidGlassRimBrush(macosTextColor, glassLevel));
-                path.StrokeThickness(rimThickness);
-                path.StrokeLineJoin(wuxm::PenLineJoin::Round);
+                clockLayerGrid.Children().Append(glassHost);
             }
-            path.Data(BuildDWriteSingleGlyphGeometry(dwCtx, seedChar, slotW));
-            slotContainer.Children().Append(path);
 
-            GlassDigitSlot slot;
-            slot.container = slotContainer;
-            slot.glassHost = glassHost;
-            slot.mainPath = path;
-            slot.lastChar = 0;
-            slot.effectHost = AttachLiquidGlassBackdrop(
-                glassHost,
-                path.GetAlphaMask(),
-                glassLevel,
-                g_settings.minimalist.showShadow,
-                18.0f,
-                4.0f);
+            wuxc::Canvas digitsCanvas;
+            digitsCanvas.Height(dwCtx.slotH);
+            digitsCanvas.HorizontalAlignment(wux::HorizontalAlignment::Left);
+            digitsCanvas.VerticalAlignment(wux::VerticalAlignment::Top);
+            digitsCanvas.IsHitTestVisible(false);
 
-            g_macosDigitSlots->push_back(std::move(slot));
-            digitsRow.Children().Append(slotContainer);
+            double rimThickness = ComputeAdaptiveRimThickness(timeFontSize, macosTimeWeight.Weight);
+            double outlineStroke = std::clamp(timeFontSize * 0.0185, 1.9, 3.8);
+            double outlineWeightScale = 1.0;
+            if (macosTimeWeight.Weight <= 200) outlineWeightScale = 0.62;
+            else if (macosTimeWeight.Weight <= 350) outlineWeightScale = 0.78;
+            else if (macosTimeWeight.Weight <= 450) outlineWeightScale = 0.90;
+            double glassOutlineMinStroke = std::clamp(timeFontSize * 0.026 * outlineWeightScale, 2.8, 5.6);
+            double glassOutlineSecStroke = std::clamp(glassOutlineMinStroke * 0.84, 2.3, 4.8);
+            double hollowGlassRim = std::clamp(rimThickness * 0.60, 0.75, 1.25);
+            double hollowSecGlassRim = std::clamp(rimThickness * 0.52, 0.70, 1.10);
+            float bevelThickness = (float)std::clamp(rimThickness * 1.85, 1.6, 3.8);
+
+            if (isOutlineSplit && glassLevel > 0) {
+                g_minimalistRefs.outlineMinStrokeWidth = glassOutlineMinStroke;
+                g_minimalistRefs.outlineSecStrokeWidth = glassOutlineSecStroke;
+                g_minimalistRefs.outlineMinCache = {};
+                g_minimalistRefs.outlineSecCache = {};
+            } else {
+                g_minimalistRefs.outlineMinStrokeWidth = 0.0;
+                g_minimalistRefs.outlineSecStrokeWidth = 0.0;
+            }
+
+            // Share brushes across all slots instead of allocating per digit
+            auto transparentBrush = wuxm::SolidColorBrush(wu::Colors::Transparent());
+            auto glassFillBrush = (glassLevel > 0) ? CreateLiquidGlassFillBrush(macosTextColor, glassLevel) : wuxm::Brush{ nullptr };
+            auto glassRimBrush = (glassLevel > 0) ? CreateLiquidGlassRimBrush(macosTextColor, glassLevel) : wuxm::Brush{ nullptr };
+            auto secGlassColor = WithScaledAlpha(macosTextColor, 205);
+            auto secGlassFillBrush = (isOutlineSplit && glassLevel > 0) ? CreateLiquidGlassFillBrush(secGlassColor, glassLevel) : wuxm::Brush{ nullptr };
+            auto secGlassRimBrush = (isOutlineSplit && glassLevel > 0) ? CreateLiquidGlassRimBrush(secGlassColor, glassLevel) : wuxm::Brush{ nullptr };
+            auto shadowDarkBrush = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(80, 0, 0, 0));
+            auto shadowSecBrush = wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(55, 0, 0, 0));
+            auto hollowMinBrush = wuxm::SolidColorBrush(WithScaledAlpha(macosTextColor, 245));
+            auto hollowSecBrush = wuxm::SolidColorBrush(WithScaledAlpha(macosTextColor, 185));
+            auto secColonBrush = wuxm::SolidColorBrush(WithScaledAlpha(macosTextColor, 145));
+            auto solidDigitBrush = wuxm::SolidColorBrush(macosTextColor);
+            auto solidColonBrush = wuxm::SolidColorBrush(WithScaledAlpha(macosTextColor, 215));
+
+            for (size_t i = 0; i < slotCount; ++i) {
+                bool isColon = (i == 2 || i == 5);
+                bool isSecColon = (i == 5);
+                bool isHollowMin = isOutlineSplit && (i == 3 || i == 4);
+                bool isHollowSec = isOutlineSplit && (i == 6 || i == 7);
+                bool isHollow = isHollowMin || isHollowSec;
+                double adv = isColon ? dwCtx.colonAdvanceDip : dwCtx.tabularAdvanceDip;
+                double slotW = adv + 2.0 * dwCtx.padX;
+
+                // Optional crisp shadow Path behind vector slots when UnifiedGlassHost is inactive (glassLevel == 0)
+                wuxs::Path shadowPath{ nullptr };
+                if (isOutlineSplit && g_settings.minimalist.showShadow && glassLevel == 0) {
+                    shadowPath = wuxs::Path();
+                    shadowPath.Width(slotW);
+                    shadowPath.Height(dwCtx.slotH);
+                    shadowPath.Stretch(wuxm::Stretch::None);
+                    shadowPath.IsHitTestVisible(false);
+                    if (isHollow) {
+                        shadowPath.Fill(transparentBrush);
+                        shadowPath.Stroke(isHollowSec ? shadowSecBrush : shadowDarkBrush);
+                        shadowPath.StrokeThickness(isHollowSec ? outlineStroke * 0.82 : outlineStroke);
+                        shadowPath.StrokeLineJoin(wuxm::PenLineJoin::Round);
+                    } else {
+                        shadowPath.Fill(isSecColon ? shadowSecBrush : shadowDarkBrush);
+                    }
+                    wuxc::Canvas::SetLeft(shadowPath, 0.0);
+                    wuxc::Canvas::SetTop(shadowPath, 3.5);
+                    digitsCanvas.Children().Append(shadowPath);
+                }
+
+                wuxs::Path path;
+                path.Width(slotW);
+                path.Height(dwCtx.slotH);
+                path.Stretch(wuxm::Stretch::None);
+                path.IsHitTestVisible(false);
+
+                if (isOutlineSplit) {
+                    if (glassLevel > 0) {
+                        if (isHollow) {
+                            // Hollow ribbon geometry is generated via D2D Widen() + Outline() in UpdateMacOSVectorClock
+                            // so Liquid Glass backdrop, bevel, fill, and specular rim render strictly on the outline band.
+                            path.Fill(isHollowSec ? secGlassFillBrush : glassFillBrush);
+                            path.Stroke(isHollowSec ? secGlassRimBrush : glassRimBrush);
+                            path.StrokeThickness(isHollowSec ? hollowSecGlassRim : hollowGlassRim);
+                            path.StrokeLineJoin(wuxm::PenLineJoin::Round);
+                        } else if (isSecColon) {
+                            path.Fill(secGlassFillBrush);
+                            path.Stroke(secGlassRimBrush);
+                            path.StrokeThickness(rimThickness * 0.85);
+                            path.StrokeLineJoin(wuxm::PenLineJoin::Round);
+                        } else {
+                            path.Fill(glassFillBrush);
+                            path.Stroke(glassRimBrush);
+                            path.StrokeThickness(rimThickness);
+                            path.StrokeLineJoin(wuxm::PenLineJoin::Round);
+                        }
+                    } else if (isHollow) {
+                        path.Fill(transparentBrush);
+                        path.Stroke(isHollowSec ? hollowSecBrush : hollowMinBrush);
+                        path.StrokeThickness(isHollowSec ? outlineStroke * 0.82 : outlineStroke);
+                        path.StrokeLineJoin(wuxm::PenLineJoin::Round);
+                    } else if (isSecColon) {
+                        path.Fill(secColonBrush);
+                    } else {
+                        path.Fill(isColon ? solidColonBrush : solidDigitBrush);
+                        if (!isColon) {
+                            // Subtle matching stroke keeps optical height parity with hollow minutes
+                            path.Stroke(solidDigitBrush);
+                            path.StrokeThickness(outlineStroke * 0.45);
+                            path.StrokeLineJoin(wuxm::PenLineJoin::Round);
+                        }
+                    }
+                } else {
+                    path.Fill(glassFillBrush);
+                    path.Stroke(glassRimBrush);
+                    path.StrokeThickness(rimThickness);
+                    path.StrokeLineJoin(wuxm::PenLineJoin::Round);
+                }
+
+                wuxc::Canvas::SetLeft(path, 0.0);
+                wuxc::Canvas::SetTop(path, 0.0);
+                digitsCanvas.Children().Append(path);
+
+                GlassDigitSlot slot;
+                slot.mainPath = path;
+                slot.shadowPath = shadowPath;
+                slot.slotX = -1.0; // Force exact placement on first UpdateMacOSVectorClock
+                slot.slotW = slotW;
+                slot.lastChar = 0;
+                slot.visible = true;
+                g_minimalistRefs.digitSlots->push_back(std::move(slot));
+            }
+
+            clockLayerGrid.Children().Append(digitsCanvas);
+            g_minimalistRefs.clockLayerGrid = clockLayerGrid;
+            g_minimalistRefs.digitsCanvas = digitsCanvas;
+            if (glassLevel > 0) {
+                g_minimalistRefs.glassHost = CreateUnifiedGlassHost(
+                    glassHost,
+                    glassLevel,
+                    g_settings.minimalist.showShadow,
+                    macosTextColor,
+                    bevelThickness,
+                    18.0f,
+                    4.0f);
+            }
+
+            verticalLayout.Children().Append(clockLayerGrid);
         }
+    }
 
-        verticalLayout.Children().Append(digitsRow);
-    } else {
-        // Safe fallback to TextBlock if DirectWrite is unavailable
-        wuxc::Grid timeLayerGrid;
-        timeLayerGrid.HorizontalAlignment(hAlign);
-
-        if (g_settings.minimalist.showShadow) {
-            wuxc::TextBlock timeShadow;
-            timeShadow.FontSize(timeFontSize);
-            timeShadow.FontFamily(wuxm::FontFamily(macosFontFam));
-            timeShadow.FontWeight(macosTimeWeight);
-            timeShadow.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(80, 0, 0, 0)));
-            timeShadow.HorizontalAlignment(hAlign);
-            timeShadow.TextAlignment(tAlign);
-            timeShadow.Margin(wux::Thickness{ 0.0, 3.5, 0.0, 0.0 });
-            wuxd::Typography::SetNumeralAlignment(timeShadow, wux::FontNumeralAlignment::Tabular);
-            timeLayerGrid.Children().Append(timeShadow);
-            g_macosShadowTextBlock = timeShadow;
-        }
-
-        wuxc::TextBlock timeText;
-        timeText.Name(L"WindhawkMacOSTimeText");
-        timeText.FontSize(timeFontSize);
-        timeText.FontFamily(wuxm::FontFamily(macosFontFam));
-        timeText.FontWeight(macosTimeWeight);
-        timeText.Foreground(wuxm::SolidColorBrush(macosTextColor));
-        timeText.HorizontalAlignment(hAlign);
-        timeText.TextAlignment(tAlign);
-        wuxd::Typography::SetNumeralAlignment(timeText, wux::FontNumeralAlignment::Tabular);
-        timeText.Text(L"00:00");
-        timeLayerGrid.Children().Append(timeText);
-        g_macosTimeTextBlock = timeText;
-
-        verticalLayout.Children().Append(timeLayerGrid);
+    if (!builtVectorClock) {
+        // Native TextBlock path when Liquid Glass is disabled (0) or DirectWrite is unavailable
+        ShadowedTextSpec timeSpec;
+        timeSpec.name = L"WindhawkMacOSTimeText";
+        timeSpec.initText = L"00:00";
+        timeSpec.fontFamily = macosFontFam;
+        timeSpec.fontSize = timeFontSize;
+        timeSpec.fontWeight = macosTimeWeight;
+        timeSpec.foregroundColor = macosTextColor;
+        timeSpec.showShadow = g_settings.minimalist.showShadow;
+        timeSpec.shadowColor = wu::ColorHelper::FromArgb(80, 0, 0, 0);
+        timeSpec.shadowOffsetY = 3.5;
+        timeSpec.hAlign = hAlign;
+        timeSpec.tAlign = tAlign;
+        timeSpec.tabularNumerals = true;
+        verticalLayout.Children().Append(
+            CreateShadowedTextBlock(timeSpec, &g_minimalistRefs.timeText, &g_minimalistRefs.shadowText));
     }
 
     // 3. macOS Sleek Battery Capsule (Underneath time if enabled)
     if (g_settings.showBatteryStatus) {
-        auto batteryCapsule = CreateBatteryCapsule(isLeft);
+        auto batteryCapsule = CreateBatteryCapsule(hAlign);
         if (batteryCapsule) {
             verticalLayout.Children().Append(batteryCapsule);
         }
@@ -6285,32 +9009,34 @@ wux::UIElement BuildMacOSClockElement() {
 // typography (no external or proprietary TTF font files are used).
 // ---------------------------------------------------------------------------
 
-inline winrt::Windows::Foundation::Point Pt(double x, double y) {
-    return { (float)x, (float)y };
-}
-
 // Locale-independent ASCII floating-point parser for glyph path commands
 bool ParseAsciiDouble(const char*& p, double& outVal) {
-    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' || *p == ',') ++p;
-    if (!*p) return false;
+    if (!p) return false;
+    const char* cur = p;
+    while (*cur == ' ' || *cur == '\t' || *cur == '\r' || *cur == '\n' || *cur == ',') ++cur;
+    if (!*cur) return false;
     bool neg = false;
-    if (*p == '-') { neg = true; ++p; }
-    else if (*p == '+') { ++p; }
-    if (!(*p >= '0' && *p <= '9') && *p != '.') return false;
+    if (*cur == '-') { neg = true; ++cur; }
+    else if (*cur == '+') { ++cur; }
     double val = 0.0;
-    while (*p >= '0' && *p <= '9') {
-        val = val * 10.0 + (double)(*p - '0');
-        ++p;
+    bool hasDigit = false;
+    while (*cur >= '0' && *cur <= '9') {
+        val = val * 10.0 + (double)(*cur - '0');
+        hasDigit = true;
+        ++cur;
     }
-    if (*p == '.') {
-        ++p;
+    if (*cur == '.') {
+        ++cur;
         double frac = 0.1;
-        while (*p >= '0' && *p <= '9') {
-            val += (double)(*p - '0') * frac;
+        while (*cur >= '0' && *cur <= '9') {
+            val += (double)(*cur - '0') * frac;
             frac *= 0.1;
-            ++p;
+            hasDigit = true;
+            ++cur;
         }
     }
+    if (!hasDigit) return false;
+    p = cur;
     outVal = neg ? -val : val;
     return true;
 }
@@ -6396,14 +9122,9 @@ static constexpr VectorGlyphData kRailsGlyphs[11] = {
 };
 
 
-inline int VectorGlyphIndex(wchar_t ch) {
-    if (ch >= L'0' && ch <= L'9') return (int)(ch - L'0');
-    if (ch == L':') return 10;
-    return 0;
-}
-
 inline const VectorGlyphData& GetVectorGlyph(const std::wstring& style, wchar_t ch) {
-    int idx = VectorGlyphIndex(ch);
+    int idx = GlassGlyphIndex(ch);
+    if (idx < 0) idx = 0;
     if (style == L"macosTall") return kTallGlyphs[idx];
     if (style == L"macosRails") return kRailsGlyphs[idx];
     return kStencilGlyphs[idx];
@@ -6421,7 +9142,7 @@ inline double GetVectorTabularAdvanceRatio(const std::wstring& style) {
 }
 
 inline void GetTallWeightOffset(double stretchRatio, double& outOx, double& outOy) {
-    const auto& fw = g_settings.minimalist.fontWeight;
+    const auto& fw = g_settings.macosGlass.fontWeight;
     double ox = 0.0;
     if (fw == L"thin") ox = -11.0;
     else if (fw == L"light") ox = -5.0;
@@ -6431,7 +9152,8 @@ inline void GetTallWeightOffset(double stretchRatio, double& outOx, double& outO
 
     // Compensate vertical bar thickness for verticalStretch so horizontal bars and
     // vertical stems remain optically uniform from 100% to 240% across all weights.
-    double oy = ((36.3 + ox) / stretchRatio) - 36.3;
+    double safeStretch = std::max(0.1, stretchRatio);
+    double oy = ((36.3 + ox) / safeStretch) - 36.3;
     oy = std::clamp(oy, -19.0, 19.0);
     outOx = ox;
     outOy = oy;
@@ -6478,20 +9200,23 @@ inline std::pair<double, double> MiterOffset(
     return { sx * ox, sy * oy };
 }
 
-wuxm::PathGeometry BuildVectorPathGeometry(
+// Parses, scales, offsets, and self-intersection-trims a custom vector glyph ONCE into
+// a reusable CachedGlyphOutline (coordinates relative to glyph origin (0, 0)).
+CachedGlyphOutline BuildVectorGlyphOutline(
     const char* d,
     double scaleX,
     double scaleY,
-    double padX,
-    double padY,
     double offsetX = 0.0,
     double offsetY = 0.0,
     bool isTallColon = false)
 {
-    wuxm::PathGeometry geom;
-    geom.FillRule(wuxm::FillRule::Nonzero);
+    CachedGlyphOutline out;
+    out.windingNonzero = true;
+    if (!d) return out;
 
-    bool hasOffset = (std::abs(offsetX) > 1e-5 || std::abs(offsetY) > 1e-5);
+    double ox = isTallColon ? (offsetX * 0.65) : offsetX;
+    double oy = isTallColon ? (offsetX * 0.65) : offsetY;
+    bool hasOffset = (std::abs(ox) > 1e-5 || std::abs(oy) > 1e-5);
     const char* p = d;
 
     // Parse all contours (automatically appending explicit closing edge if last endpoint != start)
@@ -6546,36 +9271,42 @@ wuxm::PathGeometry BuildVectorPathGeometry(
 
         // Keep tall colon dots perfectly circular and vertically centered regardless of verticalStretch
         double cyAnchor = (isTallColon && c.startY < 500.0) ? 320.0 : 680.0;
-        auto MapPt = [&](double x, double y) -> winrt::Windows::Foundation::Point {
+        auto MapXY = [&](double x, double y) -> std::pair<float, float> {
             if (isTallColon) {
-                return Pt(padX + x * scaleX, padY + cyAnchor * scaleY + (y - cyAnchor) * scaleX);
+                return { (float)(x * scaleX), (float)(cyAnchor * scaleY + (y - cyAnchor) * scaleX) };
             }
-            return Pt(padX + x * scaleX, padY + y * scaleY);
+            return { (float)(x * scaleX), (float)(y * scaleY) };
         };
 
         if (!hasOffset) {
-            wuxm::PathFigure fig;
-            fig.IsFilled(true);
-            fig.IsClosed(true);
-            fig.StartPoint(MapPt(c.startX, c.startY));
+            CachedFigure fig;
+            fig.isFilled = true;
+            fig.isClosed = true;
+            auto stPt = MapXY(c.startX, c.startY);
+            fig.startX = stPt.first;
+            fig.startY = stPt.second;
+            fig.segs.reserve(n);
             for (const auto& s : c.segs) {
+                CachedSeg cs;
                 if (!s.isQuad) {
-                    wuxm::LineSegment seg;
-                    seg.Point(MapPt(s.x2, s.y2));
-                    fig.Segments().Append(seg);
+                    cs.type = 0;
+                    auto ep = MapXY(s.x2, s.y2);
+                    cs.x1 = ep.first;
+                    cs.y1 = ep.second;
                 } else {
-                    wuxm::QuadraticBezierSegment seg;
-                    seg.Point1(MapPt(s.x1, s.y1));
-                    seg.Point2(MapPt(s.x2, s.y2));
-                    fig.Segments().Append(seg);
+                    cs.type = 1;
+                    auto cp = MapXY(s.x1, s.y1);
+                    auto ep = MapXY(s.x2, s.y2);
+                    cs.x1 = cp.first;
+                    cs.y1 = cp.second;
+                    cs.x2 = ep.first;
+                    cs.y2 = ep.second;
                 }
+                fig.segs.push_back(cs);
             }
-            geom.Figures().Append(fig);
+            out.figures.push_back(std::move(fig));
             continue;
         }
-
-        double ox = isTallColon ? (offsetX * 0.65) : offsetX;
-        double oy = isTallColon ? (offsetX * 0.65) : offsetY;
 
         std::vector<std::pair<double, double>> pts;
         pts.reserve(n + 1);
@@ -6713,26 +9444,36 @@ wuxm::PathGeometry BuildVectorPathGeometry(
 
         if (osegs.empty()) continue;
 
-        wuxm::PathFigure fig;
-        fig.IsFilled(true);
-        fig.IsClosed(true);
-        fig.StartPoint(MapPt(osegs[0].x0, osegs[0].y0));
+        CachedFigure fig;
+        fig.isFilled = true;
+        fig.isClosed = true;
+        auto stPt = MapXY(osegs[0].x0, osegs[0].y0);
+        fig.startX = stPt.first;
+        fig.startY = stPt.second;
+        fig.segs.reserve(osegs.size());
         for (const auto& os : osegs) {
+            CachedSeg cs;
             if (!os.isQuad) {
-                wuxm::LineSegment seg;
-                seg.Point(MapPt(os.x2, os.y2));
-                fig.Segments().Append(seg);
+                cs.type = 0;
+                auto ep = MapXY(os.x2, os.y2);
+                cs.x1 = ep.first;
+                cs.y1 = ep.second;
             } else {
-                wuxm::QuadraticBezierSegment seg;
-                seg.Point1(MapPt(os.x1, os.y1));
-                seg.Point2(MapPt(os.x2, os.y2));
-                fig.Segments().Append(seg);
+                cs.type = 1;
+                auto cp = MapXY(os.x1, os.y1);
+                auto ep = MapXY(os.x2, os.y2);
+                cs.x1 = cp.first;
+                cs.y1 = cp.second;
+                cs.x2 = ep.first;
+                cs.y2 = ep.second;
             }
+            fig.segs.push_back(cs);
         }
-        geom.Figures().Append(fig);
+        out.figures.push_back(std::move(fig));
     }
 
-    return geom;
+    out.valid = !out.figures.empty();
+    return out;
 }
 
 struct VectorLayoutMetrics {
@@ -6741,7 +9482,7 @@ struct VectorLayoutMetrics {
     double padX = 2.0;
     double padY = 2.0;
     double slotH = 150.0;
-    double slotOverlapX = 0.0; // negative horizontal margin on each side of a slot
+    double trackPx = 0.0;
     double offsetX = 0.0;
     double offsetY = 0.0;
 };
@@ -6753,119 +9494,177 @@ VectorLayoutMetrics ComputeVectorLayoutMetrics(const std::wstring& style, bool s
 
     if (style == L"macosTall") {
         double nativeCapH = baseSize * 2.05;
-        double stretchRatio = (double)g_settings.minimalist.verticalStretch / 175.0;
+        double stretchRatio = (double)g_settings.macosGlass.verticalStretch / 175.0;
         m.scaleX = nativeCapH / 1000.0;
         m.scaleY = m.scaleX * stretchRatio;
         GetTallWeightOffset(stretchRatio, m.offsetX, m.offsetY);
         double extraPadX = std::max(0.0, m.offsetX) * m.scaleX * 1.5;
         double extraPadY = std::max(0.0, m.offsetY) * m.scaleY * 1.5;
-        m.padX = 2.5 + extraPadX;
-        m.padY = 2.5 + extraPadY;
+        m.padX = 3.0 + extraPadX;
+        m.padY = 3.0 + extraPadY;
         m.slotH = 1000.0 * m.scaleY + 2.0 * m.padY;
-        double trackPx = nativeCapH * 0.015;
-        m.slotOverlapX = m.padX - (trackPx * 0.5);
+        m.trackPx = nativeCapH * 0.015;
     } else if (style == L"macosRails") {
-        double capH = baseSize * 1.38;
-        m.scaleX = capH / 1000.0;
-        m.scaleY = m.scaleX;
-        m.padX = 2.0;
-        m.padY = 2.0;
-        m.slotH = capH + 2.0 * m.padY;
-        // Tight optical tracking for Rails style
-        double trackPx = -capH * 0.030;
-        m.slotOverlapX = m.padX - (trackPx * 0.5);
-    } else {
         double capH = baseSize * 1.38;
         m.scaleX = capH / 1000.0;
         m.scaleY = m.scaleX;
         m.padX = 2.5;
         m.padY = 2.5;
         m.slotH = capH + 2.0 * m.padY;
+        // Tight optical tracking for Rails style
+        m.trackPx = -capH * 0.030;
+    } else {
+        double capH = baseSize * 1.38;
+        m.scaleX = capH / 1000.0;
+        m.scaleY = m.scaleX;
+        m.padX = 3.0;
+        m.padY = 3.0;
+        m.slotH = capH + 2.0 * m.padY;
         // Tight optical tracking for Stencil style
-        double trackPx = -capH * 0.022;
-        m.slotOverlapX = m.padX - (trackPx * 0.5);
+        m.trackPx = -capH * 0.022;
     }
     return m;
 }
 
+const CachedGlyphOutline& GetOrBuildCachedVectorGlyph(
+    const std::wstring& style,
+    bool showSec,
+    wchar_t ch,
+    const VectorLayoutMetrics& m)
+{
+    static const CachedGlyphOutline kEmpty{};
+    int idx = GlassGlyphIndex(ch);
+    if (idx < 0 || idx >= 11) return kEmpty;
+
+    bool cacheMatches = g_macosVectorRefs.glyphCache &&
+        g_macosVectorRefs.glyphCache->style == style &&
+        g_macosVectorRefs.glyphCache->showSec == showSec &&
+        std::abs(g_macosVectorRefs.glyphCache->scaleX - m.scaleX) < 1e-6 &&
+        std::abs(g_macosVectorRefs.glyphCache->scaleY - m.scaleY) < 1e-6 &&
+        std::abs(g_macosVectorRefs.glyphCache->offsetX - m.offsetX) < 1e-6 &&
+        std::abs(g_macosVectorRefs.glyphCache->offsetY - m.offsetY) < 1e-6;
+    if (!cacheMatches) {
+        g_macosVectorRefs.glyphCache.emplace();
+        g_macosVectorRefs.glyphCache->style = style;
+        g_macosVectorRefs.glyphCache->showSec = showSec;
+        g_macosVectorRefs.glyphCache->scaleX = m.scaleX;
+        g_macosVectorRefs.glyphCache->scaleY = m.scaleY;
+        g_macosVectorRefs.glyphCache->offsetX = m.offsetX;
+        g_macosVectorRefs.glyphCache->offsetY = m.offsetY;
+    }
+
+    auto& entry = g_macosVectorRefs.glyphCache->glyphCache[idx];
+    if (entry.valid) return entry;
+
+    const auto& gd = GetVectorGlyph(style, ch);
+    bool isTallColon = (style == L"macosTall" && ch == L':');
+    entry = BuildVectorGlyphOutline(gd.pathData, m.scaleX, m.scaleY, m.offsetX, m.offsetY, isTallColon);
+    entry.glyphAdvDip = gd.advanceRatio * 1000.0 * m.scaleX;
+    return entry;
+}
+
 void UpdateMacosGlassClock(int displayHour, int minute, int second, bool is12h) {
-    if (!g_macosVectorSlots) return;
+    if (!g_macosVectorRefs.slots) return;
 
     const std::wstring& style = g_settings.clockStyle;
     bool showSec = g_settings.showSeconds;
 
-    wchar_t chars[8] = {
-        (wchar_t)(L'0' + (displayHour / 10)),
-        (wchar_t)(L'0' + (displayHour % 10)),
-        L':',
-        (wchar_t)(L'0' + (minute / 10)),
-        (wchar_t)(L'0' + (minute % 10)),
-        L':',
-        (wchar_t)(L'0' + (second / 10)),
-        (wchar_t)(L'0' + (second % 10))
-    };
+    wchar_t chars[8];
+    FillClockTimeChars(displayHour, minute, second, chars);
 
     bool hideLeadingZero = is12h && (displayHour < 10);
-    size_t count = std::min(g_macosVectorSlots->size(), showSec ? (size_t)8 : (size_t)5);
+    size_t count = std::min(g_macosVectorRefs.slots->size(), showSec ? (size_t)8 : (size_t)5);
     auto m = ComputeVectorLayoutMetrics(style, showSec);
 
-    for (size_t i = 0; i < count; ++i) {
-        auto& slot = (*g_macosVectorSlots)[i];
-        if (!slot.container || !slot.mainPath) continue;
+    double curX = 0.0;
+    double maxRight = 1.0;
+    bool anyChanged = false;
+    bool needGlassUpdate = (g_macosVectorRefs.glassHost && g_macosVectorRefs.glassHost->host);
+    double tabularAdvRatio = showSec ? GetVectorTabularAdvanceRatio(style) : 0.0;
+    std::vector<OutlinePlacement> combinedPlacements;
+    if (needGlassUpdate) {
+        combinedPlacements.reserve(count);
+    }
 
-        if (i == 0 && hideLeadingZero) {
-            slot.container.Visibility(wux::Visibility::Collapsed);
-            slot.lastChar = 0;
-            continue;
+    for (size_t i = 0; i < count; ++i) {
+        auto& slot = (*g_macosVectorRefs.slots)[i];
+        if (!slot.mainPath) continue;
+
+        bool isVisible = !(i == 0 && hideLeadingZero);
+        if (slot.visible != isVisible) {
+            slot.visible = isVisible;
+            slot.mainPath.Visibility(isVisible ? wux::Visibility::Visible : wux::Visibility::Collapsed);
+            if (!isVisible) slot.lastChar = 0;
+            anyChanged = true;
         }
-        slot.container.Visibility(wux::Visibility::Visible);
+        if (!isVisible) continue;
 
         wchar_t ch = chars[i];
-        if (slot.lastChar == ch) continue;
-        slot.lastChar = ch;
-
         const auto& gd = GetVectorGlyph(style, ch);
         bool isColon = (ch == L':');
-        double effectiveAdv = (showSec && !isColon) ? GetVectorTabularAdvanceRatio(style) : gd.advanceRatio;
-        double slotW = effectiveAdv * 1000.0 * m.scaleX + 2.0 * m.padX;
+        double effectiveAdv = (showSec && !isColon) ? tabularAdvRatio : gd.advanceRatio;
+        double advPx = effectiveAdv * 1000.0 * m.scaleX;
+        double slotW = advPx + 2.0 * m.padX;
         double centerShiftX = (showSec && !isColon)
             ? ((effectiveAdv - gd.advanceRatio) * 1000.0 * m.scaleX * 0.5)
             : 0.0;
-        slot.container.Width(slotW);
-        if (slot.glassHost) slot.glassHost.Width(slotW);
-        slot.mainPath.Width(slotW);
 
-        bool isTallColon = (style == L"macosTall" && isColon);
-        auto geom = BuildVectorPathGeometry(
-            gd.pathData, m.scaleX, m.scaleY, m.padX + centerShiftX, m.padY, m.offsetX, m.offsetY, isTallColon);
-        slot.mainPath.Data(geom);
+        double slotX = curX;
+        curX += advPx + m.trackPx;
+        maxRight = std::max(maxRight, slotX + slotW);
 
-        try {
-            auto mask = slot.mainPath.GetAlphaMask();
-            if (slot.effectHost.maskBrush) {
-                slot.effectHost.maskBrush.Mask(mask);
-            }
-            if (slot.effectHost.dropShadow) {
-                slot.effectHost.dropShadow.Mask(mask);
-            }
-        } catch (...) {}
+        const auto& outline = GetOrBuildCachedVectorGlyph(style, showSec, ch, m);
+        float localOffX = (float)(m.padX + centerShiftX);
+        float localOffY = (float)m.padY;
+
+        if (std::abs(slot.slotX - slotX) > 0.01) {
+            slot.slotX = slotX;
+            wuxc::Canvas::SetLeft(slot.mainPath, slotX);
+            anyChanged = true;
+        }
+        if (std::abs(slot.slotW - slotW) > 0.01) {
+            slot.slotW = slotW;
+            slot.mainPath.Width(slotW);
+            anyChanged = true;
+        }
+        if (slot.lastChar != ch) {
+            slot.lastChar = ch;
+            slot.mainPath.Data(BuildXamlGeometryFromOutline(outline, localOffX, localOffY));
+            anyChanged = true;
+        }
+
+        if (needGlassUpdate) {
+            combinedPlacements.push_back({ &outline, (float)slotX + localOffX, localOffY });
+        }
     }
+
+    if (!anyChanged) return;
+
+    CommitUnifiedGlassLayer(
+        g_macosVectorRefs.clockLayerGrid,
+        g_macosVectorRefs.digitsCanvas,
+        g_macosVectorRefs.glassHost,
+        combinedPlacements,
+        maxRight,
+        m.slotH);
 }
 
 wux::UIElement BuildMacosGlassClockElement(const std::wstring& style) {
     wuxc::Grid rootContainer;
     rootContainer.Name(L"WindhawkMacosGlassClockContainer");
+    rootContainer.IsHitTestVisible(false);
     ApplyAlignmentAndMargin(rootContainer);
 
-    bool isLeft = (g_settings.clockAlignment == L"left" || g_settings.clockAlignment == L"bottomLeft");
-    bool isRight = (g_settings.clockAlignment == L"right");
+    bool isLeft = IsAlignmentLeft(g_settings.clockAlignment);
+    bool isRight = IsAlignmentRight(g_settings.clockAlignment);
     auto hAlign = isLeft ? wux::HorizontalAlignment::Left
                          : (isRight ? wux::HorizontalAlignment::Right : wux::HorizontalAlignment::Center);
 
     int glassLevel = GetEffectiveLiquidGlass(style);
-    wu::Color baseColor = g_settings.minimalist.hasCustomTextColor
-        ? g_settings.minimalist.textColor
+    wu::Color baseColor = g_settings.macosGlass.hasCustomTextColor
+        ? g_settings.macosGlass.textColor
         : wu::Colors::White();
+    const wchar_t* headerFontFam = L"Segoe UI Variable Display";
 
     wuxc::StackPanel verticalLayout;
     verticalLayout.Orientation(wuxc::Orientation::Vertical);
@@ -6874,154 +9673,106 @@ wux::UIElement BuildMacosGlassClockElement(const std::wstring& style) {
     // 1. Lock Screen Date & Optional AM/PM Header ABOVE the clock
     bool is12h = (g_settings.timeFormat == L"12h");
     if (g_settings.showDateCapsule || is12h) {
-        wuxc::Grid dateLayerGrid;
-        dateLayerGrid.HorizontalAlignment(hAlign);
-        dateLayerGrid.Margin(wux::Thickness{ 0.0, 0.0, 0.0, 12.0 });
-
-        double dateFontSize = (double)g_settings.clockFontSize * 0.21;
-        if (dateFontSize < 18.0) dateFontSize = 18.0;
-
-        wu::Color dateColor = g_settings.minimalist.hasCustomTextColor
-            ? wu::ColorHelper::FromArgb(245, baseColor.R, baseColor.G, baseColor.B)
-            : wu::ColorHelper::FromArgb(245, 255, 255, 255);
-
-        auto buildHeaderRow = [&](bool isShadow) {
-            wuxc::StackPanel row;
-            row.Orientation(wuxc::Orientation::Horizontal);
-            row.HorizontalAlignment(hAlign);
-            row.VerticalAlignment(wux::VerticalAlignment::Center);
-            if (isShadow) {
-                row.Margin(wux::Thickness{ 0.0, 1.5, 0.0, 0.0 });
-            }
-
-            if (g_settings.showDateCapsule) {
-                wuxc::TextBlock dateText;
-                if (!isShadow) dateText.Name(L"WindhawkMacosDateText");
-                dateText.FontSize(dateFontSize);
-                dateText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-                dateText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
-                dateText.Foreground(isShadow
-                    ? wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(75, 0, 0, 0))
-                    : wuxm::SolidColorBrush(dateColor));
-                dateText.VerticalAlignment(wux::VerticalAlignment::Center);
-                row.Children().Append(dateText);
-                if (isShadow) g_macosVectorDateShadowBlock = dateText;
-                else g_macosVectorDateTextBlock = dateText;
-            }
-
-            if (g_settings.showDateCapsule && is12h) {
-                wuxc::TextBlock sepText;
-                sepText.Text(L"  •  ");
-                sepText.FontSize(dateFontSize * 0.90);
-                sepText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-                sepText.Foreground(wuxm::SolidColorBrush(
-                    isShadow
-                        ? wu::ColorHelper::FromArgb(55, 0, 0, 0)
-                        : wu::ColorHelper::FromArgb(165, baseColor.R, baseColor.G, baseColor.B)));
-                sepText.VerticalAlignment(wux::VerticalAlignment::Center);
-                row.Children().Append(sepText);
-            }
-
-            if (is12h) {
-                wuxc::TextBlock ampmText;
-                if (!isShadow) ampmText.Name(L"WindhawkMacosAmPmText");
-                ampmText.FontSize(dateFontSize * 0.90);
-                ampmText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
-                ampmText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
-                ampmText.Foreground(isShadow
-                    ? wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(75, 0, 0, 0))
-                    : wuxm::SolidColorBrush(dateColor));
-                ampmText.VerticalAlignment(wux::VerticalAlignment::Center);
-                row.Children().Append(ampmText);
-                if (isShadow) g_macosVectorAmPmShadowBlock = ampmText;
-                else g_ampmTextBlock = ampmText;
-            }
-            return row;
-        };
-
-        if (g_settings.minimalist.showShadow) {
-            dateLayerGrid.Children().Append(buildHeaderRow(true));
-        }
-        dateLayerGrid.Children().Append(buildHeaderRow(false));
-        verticalLayout.Children().Append(dateLayerGrid);
+        double dateFontSize = std::max(18.0, (double)g_settings.clockFontSize * 0.21);
+        verticalLayout.Children().Append(BuildMacosHeaderLayer(
+            hAlign,
+            12.0,
+            dateFontSize,
+            0.90,
+            headerFontFam,
+            baseColor,
+            245,
+            165,
+            55,
+            g_settings.macosGlass.showShadow,
+            is12h,
+            L"WindhawkMacosDateText",
+            L"WindhawkMacosAmPmText",
+            g_macosVectorRefs.dateText,
+            g_macosVectorRefs.dateShadow,
+            g_macosVectorRefs.amPmShadow));
     }
 
-    // 2. Exact Vector Digit Slots Row (HH:MM or HH:MM:SS)
+    // 2. Unified Vector Liquid Glass Digit Row (HH:MM or HH:MM:SS)
     bool showSec = g_settings.showSeconds;
     bool isRails = (style == L"macosRails");
     auto m = ComputeVectorLayoutMetrics(style, showSec);
 
-    wuxc::StackPanel digitsRow;
-    digitsRow.Orientation(wuxc::Orientation::Horizontal);
-    digitsRow.HorizontalAlignment(hAlign);
-    digitsRow.VerticalAlignment(wux::VerticalAlignment::Center);
-    digitsRow.Spacing(0.0);
+    wuxc::Grid clockLayerGrid;
+    clockLayerGrid.HorizontalAlignment(hAlign);
+    clockLayerGrid.Height(m.slotH);
+    clockLayerGrid.IsHitTestVisible(false);
+    if (isLeft) {
+        clockLayerGrid.Margin(wux::Thickness{ -m.padX, 0.0, 0.0, 0.0 });
+    } else if (isRight) {
+        clockLayerGrid.Margin(wux::Thickness{ 0.0, 0.0, -m.padX, 0.0 });
+    }
+
+    wuxc::Grid glassHost;
+    glassHost.Height(m.slotH);
+    glassHost.HorizontalAlignment(wux::HorizontalAlignment::Left);
+    glassHost.VerticalAlignment(wux::VerticalAlignment::Top);
+    glassHost.IsHitTestVisible(false);
+    clockLayerGrid.Children().Append(glassHost);
+
+    wuxc::Canvas digitsCanvas;
+    digitsCanvas.Height(m.slotH);
+    digitsCanvas.HorizontalAlignment(wux::HorizontalAlignment::Left);
+    digitsCanvas.VerticalAlignment(wux::VerticalAlignment::Top);
+    digitsCanvas.IsHitTestVisible(false);
 
     size_t slotCount = showSec ? 8 : 5;
-    g_macosVectorSlots.emplace();
-    g_macosVectorSlots->reserve(slotCount);
+    g_macosVectorRefs.slots.emplace();
+    g_macosVectorRefs.slots->reserve(slotCount);
 
-    double rimThickness = isRails ? 0.9 : (style == L"macosTall" ? 1.6 : 1.9);
+    double rimThickness = isRails ? 0.85 : (style == L"macosTall" ? 1.55 : 1.85);
+    float bevelThickness = isRails ? 1.1f : (style == L"macosTall" ? 2.8f : 3.4f);
+
+    // Share brushes across all slots instead of allocating per digit
+    auto fillBrush = CreateLiquidGlassFillBrush(baseColor, glassLevel);
+    auto rimBrush = (glassLevel > 0) ? CreateLiquidGlassRimBrush(baseColor, glassLevel) : wuxm::Brush{ nullptr };
 
     for (size_t i = 0; i < slotCount; ++i) {
-        bool isColon = (i == 2 || i == 5);
-        wchar_t seedChar = isColon ? L':' : L'0';
-        const auto& gd = GetVectorGlyph(style, seedChar);
-        double effectiveAdv = (showSec && !isColon) ? GetVectorTabularAdvanceRatio(style) : gd.advanceRatio;
-        double slotW = effectiveAdv * 1000.0 * m.scaleX + 2.0 * m.padX;
-        double centerShiftX = (showSec && !isColon)
-            ? ((effectiveAdv - gd.advanceRatio) * 1000.0 * m.scaleX * 0.5)
-            : 0.0;
-
-        wuxc::Grid slotContainer;
-        slotContainer.Width(slotW);
-        slotContainer.Height(m.slotH);
-        slotContainer.Margin(wux::Thickness{ -m.slotOverlapX, 0.0, -m.slotOverlapX, 0.0 });
-
-        wuxc::Grid glassHost;
-        glassHost.Width(slotW);
-        glassHost.Height(m.slotH);
-        slotContainer.Children().Append(glassHost);
-
         wuxs::Path path;
-        path.Width(slotW);
         path.Height(m.slotH);
         path.Stretch(wuxm::Stretch::None);
-        path.Fill(CreateLiquidGlassFillBrush(baseColor, glassLevel));
-        if (glassLevel > 0) {
-            path.Stroke(CreateLiquidGlassRimBrush(baseColor, glassLevel));
+        path.IsHitTestVisible(false);
+        path.Fill(fillBrush);
+        if (rimBrush) {
+            path.Stroke(rimBrush);
             path.StrokeThickness(rimThickness);
             path.StrokeLineJoin(wuxm::PenLineJoin::Round);
         }
-
-        // Seed initial geometry before GetAlphaMask()
-        bool isTallColon = (style == L"macosTall" && isColon);
-        path.Data(BuildVectorPathGeometry(
-            gd.pathData, m.scaleX, m.scaleY, m.padX + centerShiftX, m.padY, m.offsetX, m.offsetY, isTallColon));
-        slotContainer.Children().Append(path);
+        wuxc::Canvas::SetLeft(path, 0.0);
+        wuxc::Canvas::SetTop(path, 0.0);
+        digitsCanvas.Children().Append(path);
 
         GlassDigitSlot slot;
-        slot.container = slotContainer;
-        slot.glassHost = glassHost;
         slot.mainPath = path;
+        slot.slotX = -1.0;
+        slot.slotW = -1.0;
         slot.lastChar = 0;
-        slot.effectHost = AttachLiquidGlassBackdrop(
-            glassHost,
-            path.GetAlphaMask(),
-            glassLevel,
-            g_settings.minimalist.showShadow,
-            isRails ? 12.0f : 20.0f,
-            4.5f);
-
-        g_macosVectorSlots->push_back(std::move(slot));
-        digitsRow.Children().Append(slotContainer);
+        slot.visible = true;
+        g_macosVectorRefs.slots->push_back(std::move(slot));
     }
 
-    verticalLayout.Children().Append(digitsRow);
+    clockLayerGrid.Children().Append(digitsCanvas);
+    g_macosVectorRefs.clockLayerGrid = clockLayerGrid;
+    g_macosVectorRefs.digitsCanvas = digitsCanvas;
+    g_macosVectorRefs.glassHost = CreateUnifiedGlassHost(
+        glassHost,
+        glassLevel,
+        g_settings.macosGlass.showShadow,
+        baseColor,
+        bevelThickness,
+        isRails ? 12.0f : 20.0f,
+        4.5f);
+
+    verticalLayout.Children().Append(clockLayerGrid);
 
     // 3. Battery Capsule (if enabled and laptop battery present)
     if (g_settings.showBatteryStatus) {
-        auto batteryCapsule = CreateBatteryCapsule(isLeft);
+        auto batteryCapsule = CreateBatteryCapsule(hAlign);
         if (batteryCapsule) {
             verticalLayout.Children().Append(batteryCapsule);
         }
@@ -7036,6 +9787,40 @@ wux::UIElement BuildMacosGlassClockElement(const std::wstring& style) {
 // ---------------------------------------------------------------------------
 // Vertical Stack Clock Builder (Bahnschrift, Segoe UI Dual Weight, Impact)
 // ---------------------------------------------------------------------------
+
+// Shared Frosted Glass Capsule Wrapper for Vertical Date & AM/PM pills
+wuxc::Grid CreateFrostedCapsuleWrapper(
+    wux::HorizontalAlignment hAlign,
+    double bottomMargin,
+    float cornerRadius,
+    wux::Thickness padding,
+    const wchar_t* borderName,
+    wux::UIElement const& child)
+{
+    wuxc::Grid wrapper;
+    wrapper.HorizontalAlignment(hAlign);
+    wrapper.Margin(wux::Thickness{ 0.0, 0.0, 0.0, bottomMargin });
+    wrapper.IsHitTestVisible(false);
+
+    wuxc::Grid blurHost;
+    blurHost.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+    blurHost.VerticalAlignment(wux::VerticalAlignment::Stretch);
+    wrapper.Children().Append(blurHost);
+    AttachFrostedCapsuleBackdrop(blurHost, cornerRadius);
+
+    wuxc::Border capsule;
+    if (borderName) capsule.Name(borderName);
+    capsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(28, 255, 255, 255)));
+    capsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(65, 255, 255, 255)));
+    capsule.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
+    capsule.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(cornerRadius));
+    capsule.Padding(padding);
+    capsule.IsHitTestVisible(false);
+    capsule.Child(child);
+
+    wrapper.Children().Append(capsule);
+    return wrapper;
+}
 
 wux::UIElement BuildVerticalClockHelper(
     const wchar_t* containerName,
@@ -7053,10 +9838,11 @@ wux::UIElement BuildVerticalClockHelper(
 {
     wuxc::Grid rootContainer;
     rootContainer.Name(containerName);
+    rootContainer.IsHitTestVisible(false);
     ApplyAlignmentAndMargin(rootContainer);
 
-    bool isLeftAligned = (g_settings.clockAlignment == L"left" || g_settings.clockAlignment == L"bottomLeft");
-    bool isRightAligned = (g_settings.clockAlignment == L"right");
+    bool isLeftAligned = IsAlignmentLeft(g_settings.clockAlignment);
+    bool isRightAligned = IsAlignmentRight(g_settings.clockAlignment);
     auto horizAlignment = isLeftAligned ? wux::HorizontalAlignment::Left
                         : (isRightAligned ? wux::HorizontalAlignment::Right : wux::HorizontalAlignment::Center);
     auto textAlignment = isLeftAligned ? wux::TextAlignment::Left
@@ -7066,18 +9852,8 @@ wux::UIElement BuildVerticalClockHelper(
     verticalLayout.Orientation(wuxc::Orientation::Vertical);
     verticalLayout.HorizontalAlignment(horizAlignment);
 
-    // 1. Date Capsule (Positioned above vertical clock digits)
+    // 1. Frosted Date / AM-PM Capsule (Positioned above vertical clock digits)
     if (g_settings.showDateCapsule) {
-        wuxc::Border capsule;
-        capsule.Name(L"WindhawkVerticalDateCapsule");
-        capsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(32, 255, 255, 255)));
-        capsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(52, 255, 255, 255)));
-        capsule.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-        capsule.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(18.0));
-        capsule.Padding(wux::Thickness{ 18.0, 5.0, 18.0, 5.0 });
-        capsule.Margin(wux::Thickness{ 0.0, 0.0, 0.0, 14.0 });
-        capsule.HorizontalAlignment(horizAlignment);
-
         wuxc::StackPanel panel;
         panel.Orientation(wuxc::Orientation::Horizontal);
         panel.VerticalAlignment(wux::VerticalAlignment::Center);
@@ -7110,28 +9886,21 @@ wux::UIElement BuildVerticalClockHelper(
             g_ampmTextBlock = ampmText;
         }
 
-        capsule.Child(panel);
-        verticalLayout.Children().Append(capsule);
+        verticalLayout.Children().Append(CreateFrostedCapsuleWrapper(
+            horizAlignment, 14.0, 18.0f, wux::Thickness{ 18.0, 5.0, 18.0, 5.0 },
+            L"WindhawkVerticalDateCapsule", panel));
     } else if (g_settings.timeFormat == L"12h") {
-        // Dedicated AM/PM capsule if date capsule is disabled
-        wuxc::Border ampmCapsule;
-        ampmCapsule.Background(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(32, 255, 255, 255)));
-        ampmCapsule.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(52, 255, 255, 255)));
-        ampmCapsule.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
-        ampmCapsule.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(12.0));
-        ampmCapsule.Padding(wux::Thickness{ 14.0, 4.0, 14.0, 4.0 });
-        ampmCapsule.Margin(wux::Thickness{ 0.0, 0.0, 0.0, 12.0 });
-        ampmCapsule.HorizontalAlignment(horizAlignment);
-
         wuxc::TextBlock ampmText;
         ampmText.Name(L"WindhawkVerticalAmPmText");
         ampmText.FontSize(14.0);
         ampmText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Text"));
         ampmText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
         ampmText.Foreground(wuxm::SolidColorBrush(wu::Colors::White()));
-        ampmCapsule.Child(ampmText);
-        verticalLayout.Children().Append(ampmCapsule);
         g_ampmTextBlock = ampmText;
+
+        verticalLayout.Children().Append(CreateFrostedCapsuleWrapper(
+            horizAlignment, 12.0, 12.0f, wux::Thickness{ 14.0, 4.0, 14.0, 4.0 },
+            nullptr, ampmText));
     }
 
     // 2. Vertical Clock Digits (Row 1: Hour, Row 2: Minute)
@@ -7142,18 +9911,23 @@ wux::UIElement BuildVerticalClockHelper(
     wu::Color effHourColor = g_settings.vertical.hasCustomTextColor
         ? g_settings.vertical.textColor
         : hourColor;
+    // Preserve preset minute opacity (and any custom #AARRGGBB alpha) when minuteOpacity == 0 (Theme Default)
     wu::Color effMinColor = g_settings.vertical.hasCustomTextColor
-        ? g_settings.vertical.textColor
+        ? WithScaledAlpha(g_settings.vertical.textColor, minColor.A)
         : minColor;
     if (g_settings.vertical.minuteOpacity > 0) {
-        effMinColor.A = (uint8_t)((g_settings.vertical.minuteOpacity * 255 + 50) / 100);
+        uint8_t minPctAlpha = (uint8_t)((g_settings.vertical.minuteOpacity * 255 + 50) / 100);
+        effMinColor.A = g_settings.vertical.hasCustomTextColor
+            ? ScaleByte(minPctAlpha, (double)g_settings.vertical.textColor.A / 255.0)
+            : minPctAlpha;
     }
 
     int vGlass = g_settings.vertical.liquidGlass;
     bool builtVectorVertical = false;
     if (vGlass > 0) {
-        auto hourCtx = CreateDWriteFontContext(effectiveFont, hourWeight.Weight, fontSize, charSpacing);
-        auto minCtx = CreateDWriteFontContext(effectiveFont, minWeight.Weight, fontSize, charSpacing);
+        bool preserveWin32Weight = !g_settings.vertical.fontFamily.empty();
+        auto hourCtx = CreateDWriteFontContext(effectiveFont, hourWeight.Weight, fontSize, charSpacing, preserveWin32Weight);
+        auto minCtx = CreateDWriteFontContext(effectiveFont, minWeight.Weight, fontSize, charSpacing, preserveWin32Weight);
         if (hourCtx.valid && minCtx.valid) {
             builtVectorVertical = true;
             double hourRowW = 2.0 * hourCtx.tabularAdvanceDip + std::max(0.0, hourCtx.extraCharSpacingDip) + 2.0 * hourCtx.padX;
@@ -7161,151 +9935,127 @@ wux::UIElement BuildVerticalClockHelper(
             double rowW = std::max(hourRowW, minRowW);
             int alignMode = isLeftAligned ? -1 : (isRightAligned ? 1 : 0);
 
-            g_verticalHourDWriteCtx = hourCtx;
-            g_verticalMinDWriteCtx = minCtx;
-            g_verticalGlassRowW = rowW;
-            g_verticalGlassAlign = alignMode;
+            // Honor per-variant spacingOverlapFactor plus user rowSpacing so Bahnschrift, Segoe, and Impact keep distinct rhythm
+            double baseVisualGap = fontSize * std::max(0.08, 0.34 - spacingOverlapFactor * 0.65);
+            double minY = std::max(0.0, hourCtx.padY + hourCtx.capHeightDip + baseVisualGap - minCtx.padY + (double)g_settings.vertical.rowSpacing);
+            double totalH = std::max(hourCtx.slotH, minY + minCtx.slotH);
 
-            double rimThickness = std::clamp(fontSize * 0.010, 1.3, 2.2);
+            g_verticalRefs.hourDwriteCtx = hourCtx;
+            g_verticalRefs.minDwriteCtx = minCtx;
+            g_verticalRefs.glassRowW = rowW;
+            g_verticalRefs.glassTotalH = totalH;
+            g_verticalRefs.glassMinY = minY;
+            g_verticalRefs.glassAlign = alignMode;
 
-            // Hour Row Vector Liquid Glass
-            wuxc::Grid hourGrid;
-            hourGrid.Width(rowW);
-            hourGrid.Height(hourCtx.slotH);
-            hourGrid.HorizontalAlignment(horizAlignment);
+            double hourRim = ComputeAdaptiveRimThickness(fontSize, hourWeight.Weight);
+            double minRim = ComputeAdaptiveRimThickness(fontSize, minWeight.Weight);
+            float hourBevel = (float)std::clamp(hourRim * 1.85, 1.5, 3.6);
+            float minBevel = (float)std::clamp(minRim * 1.85, 1.2, 3.2);
 
-            wuxc::Grid hourGlassHost;
-            hourGlassHost.Width(rowW);
-            hourGlassHost.Height(hourCtx.slotH);
-            hourGrid.Children().Append(hourGlassHost);
+            wuxc::Grid clockLayerGrid;
+            clockLayerGrid.Width(rowW);
+            clockLayerGrid.Height(totalH);
+            clockLayerGrid.HorizontalAlignment(horizAlignment);
+            clockLayerGrid.IsHitTestVisible(false);
+            if (isLeftAligned) {
+                clockLayerGrid.Margin(wux::Thickness{ -hourCtx.padX, 0.0, 0.0, 0.0 });
+            } else if (isRightAligned) {
+                clockLayerGrid.Margin(wux::Thickness{ 0.0, 0.0, -hourCtx.padX, 0.0 });
+            }
+
+            wuxc::Grid glassHost;
+            glassHost.Width(rowW);
+            glassHost.Height(totalH);
+            glassHost.HorizontalAlignment(wux::HorizontalAlignment::Left);
+            glassHost.VerticalAlignment(wux::VerticalAlignment::Top);
+            glassHost.IsHitTestVisible(false);
+            clockLayerGrid.Children().Append(glassHost);
+
+            wuxc::Canvas pathsCanvas;
+            pathsCanvas.Width(rowW);
+            pathsCanvas.Height(totalH);
+            pathsCanvas.HorizontalAlignment(wux::HorizontalAlignment::Left);
+            pathsCanvas.VerticalAlignment(wux::VerticalAlignment::Top);
+            pathsCanvas.IsHitTestVisible(false);
 
             wuxs::Path hourPath;
             hourPath.Name(L"WindhawkVerticalHourPath");
             hourPath.Width(rowW);
             hourPath.Height(hourCtx.slotH);
             hourPath.Stretch(wuxm::Stretch::None);
+            hourPath.IsHitTestVisible(false);
             hourPath.Fill(CreateLiquidGlassFillBrush(effHourColor, vGlass));
             hourPath.Stroke(CreateLiquidGlassRimBrush(effHourColor, vGlass));
-            hourPath.StrokeThickness(rimThickness);
+            hourPath.StrokeThickness(hourRim);
             hourPath.StrokeLineJoin(wuxm::PenLineJoin::Round);
-            hourPath.Data(BuildDWriteStringGeometry(hourCtx, L"00", rowW, alignMode));
-            hourGrid.Children().Append(hourPath);
-            g_verticalHourPath = hourPath;
-
-            g_verticalHourGlassHost = AttachLiquidGlassBackdrop(
-                hourGlassHost, hourPath.GetAlphaMask(), vGlass, g_settings.vertical.showShadow, 20.0f, (float)shadowOffsetY);
-
-            verticalLayout.Children().Append(hourGrid);
-
-            // Minute Row Vector Liquid Glass
-            wuxc::Grid minGrid;
-            minGrid.Width(rowW);
-            minGrid.Height(minCtx.slotH);
-            minGrid.HorizontalAlignment(horizAlignment);
-            // Compensate for per-row padY so vector rows stack cleanly without excessive gap or overlap
-            double minMarginTop = (-hourCtx.padY * 1.15) + (double)g_settings.vertical.rowSpacing;
-            minGrid.Margin(wux::Thickness{ 0.0, minMarginTop, 0.0, 0.0 });
-
-            wuxc::Grid minGlassHost;
-            minGlassHost.Width(rowW);
-            minGlassHost.Height(minCtx.slotH);
-            minGrid.Children().Append(minGlassHost);
+            wuxc::Canvas::SetLeft(hourPath, 0.0);
+            wuxc::Canvas::SetTop(hourPath, 0.0);
+            pathsCanvas.Children().Append(hourPath);
+            g_verticalRefs.hourPath = hourPath;
 
             wuxs::Path minPath;
             minPath.Name(L"WindhawkVerticalMinPath");
             minPath.Width(rowW);
             minPath.Height(minCtx.slotH);
             minPath.Stretch(wuxm::Stretch::None);
+            minPath.IsHitTestVisible(false);
             minPath.Fill(CreateLiquidGlassFillBrush(effMinColor, vGlass));
             minPath.Stroke(CreateLiquidGlassRimBrush(effMinColor, vGlass));
-            minPath.StrokeThickness(rimThickness);
+            minPath.StrokeThickness(minRim);
             minPath.StrokeLineJoin(wuxm::PenLineJoin::Round);
-            minPath.Data(BuildDWriteStringGeometry(minCtx, L"00", rowW, alignMode));
-            minGrid.Children().Append(minPath);
-            g_verticalMinPath = minPath;
+            wuxc::Canvas::SetLeft(minPath, 0.0);
+            wuxc::Canvas::SetTop(minPath, minY);
+            pathsCanvas.Children().Append(minPath);
+            g_verticalRefs.minPath = minPath;
 
-            g_verticalMinGlassHost = AttachLiquidGlassBackdrop(
-                minGlassHost, minPath.GetAlphaMask(), vGlass, g_settings.vertical.showShadow, 20.0f, (float)shadowOffsetY);
+            clockLayerGrid.Children().Append(pathsCanvas);
+            g_verticalRefs.glassHost = CreateUnifiedGlassHost(
+                glassHost,
+                vGlass,
+                g_settings.vertical.showShadow,
+                effHourColor,
+                hourBevel,
+                20.0f,
+                (float)shadowOffsetY,
+                true,
+                effMinColor,
+                minBevel);
 
-            verticalLayout.Children().Append(minGrid);
+            verticalLayout.Children().Append(clockLayerGrid);
         }
     }
 
     if (!builtVectorVertical) {
-        // Hour Row Layer Grid
-        wuxc::Grid hourGrid;
-        hourGrid.HorizontalAlignment(horizAlignment);
+        ShadowedTextSpec hourSpec;
+        hourSpec.name = L"WindhawkVerticalHourText";
+        hourSpec.fontFamily = effectiveFont;
+        hourSpec.fontSize = fontSize;
+        hourSpec.fontWeight = hourWeight;
+        hourSpec.foregroundColor = effHourColor;
+        hourSpec.showShadow = g_settings.vertical.showShadow;
+        hourSpec.shadowColor = shadowHourColor;
+        hourSpec.shadowOffsetY = shadowOffsetY;
+        hourSpec.hAlign = horizAlignment;
+        hourSpec.tAlign = textAlignment;
+        hourSpec.charSpacing = charSpacing;
+        hourSpec.tabularNumerals = true;
+        verticalLayout.Children().Append(
+            CreateShadowedTextBlock(hourSpec, &g_verticalRefs.hourText, &g_verticalRefs.hourShadow));
 
-        if (g_settings.vertical.showShadow) {
-            wuxc::TextBlock hourShadow;
-            hourShadow.FontSize(fontSize);
-            hourShadow.FontFamily(wuxm::FontFamily(effectiveFont));
-            hourShadow.FontWeight(hourWeight);
-            hourShadow.Foreground(wuxm::SolidColorBrush(shadowHourColor));
-            hourShadow.HorizontalAlignment(horizAlignment);
-            hourShadow.TextAlignment(textAlignment);
-            hourShadow.Margin(wux::Thickness{ 0.0, shadowOffsetY, 0.0, 0.0 });
-            if (charSpacing != 0) hourShadow.CharacterSpacing(charSpacing);
-            wuxd::Typography::SetNumeralAlignment(hourShadow, wux::FontNumeralAlignment::Tabular);
-            hourGrid.Children().Append(hourShadow);
-            g_verticalHourShadow = hourShadow;
-        }
-
-        wuxc::TextBlock hourText;
-        hourText.Name(L"WindhawkVerticalHourText");
-        hourText.FontSize(fontSize);
-        hourText.FontFamily(wuxm::FontFamily(effectiveFont));
-        hourText.FontWeight(hourWeight);
-        hourText.Foreground(wuxm::SolidColorBrush(effHourColor));
-        hourText.HorizontalAlignment(horizAlignment);
-        hourText.TextAlignment(textAlignment);
-        if (charSpacing != 0) hourText.CharacterSpacing(charSpacing);
-        wuxd::Typography::SetNumeralAlignment(hourText, wux::FontNumeralAlignment::Tabular);
-        hourGrid.Children().Append(hourText);
-        g_verticalHourText = hourText;
-
-        verticalLayout.Children().Append(hourGrid);
-
-        // Minute Row Layer Grid (with overlap factor + optional user spacing offset)
-        wuxc::Grid minGrid;
-        minGrid.HorizontalAlignment(horizAlignment);
         double minMarginTop = (-fontSize * spacingOverlapFactor) + (double)g_settings.vertical.rowSpacing;
-        minGrid.Margin(wux::Thickness{ 0.0, minMarginTop, 0.0, 0.0 });
-
-        if (g_settings.vertical.showShadow) {
-            wuxc::TextBlock minShadow;
-            minShadow.FontSize(fontSize);
-            minShadow.FontFamily(wuxm::FontFamily(effectiveFont));
-            minShadow.FontWeight(minWeight);
-            minShadow.Foreground(wuxm::SolidColorBrush(shadowMinColor));
-            minShadow.HorizontalAlignment(horizAlignment);
-            minShadow.TextAlignment(textAlignment);
-            minShadow.Margin(wux::Thickness{ 0.0, shadowOffsetY, 0.0, 0.0 });
-            if (charSpacing != 0) minShadow.CharacterSpacing(charSpacing);
-            wuxd::Typography::SetNumeralAlignment(minShadow, wux::FontNumeralAlignment::Tabular);
-            minGrid.Children().Append(minShadow);
-            g_verticalMinShadow = minShadow;
-        }
-
-        wuxc::TextBlock minText;
-        minText.Name(L"WindhawkVerticalMinText");
-        minText.FontSize(fontSize);
-        minText.FontFamily(wuxm::FontFamily(effectiveFont));
-        minText.FontWeight(minWeight);
-        minText.Foreground(wuxm::SolidColorBrush(effMinColor));
-        minText.HorizontalAlignment(horizAlignment);
-        minText.TextAlignment(textAlignment);
-        if (charSpacing != 0) minText.CharacterSpacing(charSpacing);
-        wuxd::Typography::SetNumeralAlignment(minText, wux::FontNumeralAlignment::Tabular);
-        minGrid.Children().Append(minText);
-        g_verticalMinText = minText;
-
-        verticalLayout.Children().Append(minGrid);
+        ShadowedTextSpec minSpec = hourSpec;
+        minSpec.name = L"WindhawkVerticalMinText";
+        minSpec.fontWeight = minWeight;
+        minSpec.foregroundColor = effMinColor;
+        minSpec.shadowColor = shadowMinColor;
+        minSpec.margin = wux::Thickness{ 0.0, minMarginTop, 0.0, 0.0 };
+        verticalLayout.Children().Append(
+            CreateShadowedTextBlock(minSpec, &g_verticalRefs.minText, &g_verticalRefs.minShadow));
     }
 
     // 3. Battery Capsule (Below minutes if enabled)
     if (g_settings.showBatteryStatus) {
-        auto batteryCapsule = CreateBatteryCapsule(isLeftAligned);
+        auto batteryCapsule = CreateBatteryCapsule(horizAlignment);
         if (batteryCapsule) {
             verticalLayout.Children().Append(batteryCapsule);
         }
@@ -7375,7 +10125,13 @@ wux::UIElement BuildVerticalImpactClockElement() {
 wux::UIElement BuildAnsiShadowClockElement() {
     wuxc::Grid rootContainer;
     rootContainer.Name(L"WindhawkAnsiShadowContainer");
+    rootContainer.IsHitTestVisible(false);
     ApplyAlignmentAndMargin(rootContainer);
+
+    bool isLeft = IsAlignmentLeft(g_settings.clockAlignment);
+    bool isRight = IsAlignmentRight(g_settings.clockAlignment);
+    auto hAlign = isLeft ? wux::HorizontalAlignment::Left
+                : (isRight ? wux::HorizontalAlignment::Right : wux::HorizontalAlignment::Center);
 
     // Resolve terminal color palette
     wu::Color colPrimary = wu::ColorHelper::FromArgb(255, 251, 191, 36);   // Amber CRT (Default)
@@ -7395,21 +10151,24 @@ wux::UIElement BuildAnsiShadowClockElement() {
         return wu::ColorHelper::FromArgb(a, c.R, c.G, c.B);
     };
 
+    bool hasCard = g_settings.ansi.cardOpacity > 0;
+    auto innerAlign = hasCard ? wux::HorizontalAlignment::Center : hAlign;
+
     wuxc::StackPanel outerLayout;
     outerLayout.Orientation(wuxc::Orientation::Vertical);
-    outerLayout.HorizontalAlignment(wux::HorizontalAlignment::Center);
+    outerLayout.HorizontalAlignment(hAlign);
 
     wuxc::StackPanel cardContent;
     cardContent.Orientation(wuxc::Orientation::Vertical);
-    cardContent.HorizontalAlignment(wux::HorizontalAlignment::Center);
+    cardContent.HorizontalAlignment(innerAlign);
 
     wuxm::FontFamily monoFont(L"Cascadia Mono, Consolas");
     double asciiFontSize = std::max(8.0, (double)g_settings.clockFontSize * 0.175);
     double scale = std::clamp(asciiFontSize / 28.875, 0.7, 1.8);
 
     // Two-tone phosphor brushes for 3D ANSI Shadow depth (solid blocks vs box-drawing strokes)
-    g_ansiPrimaryBrush = wuxm::SolidColorBrush(colPrimary);
-    g_ansiShadowBrush = wuxm::SolidColorBrush(withAlpha(colPrimary, 145));
+    g_ansiRefs.primaryBrush = wuxm::SolidColorBrush(colPrimary);
+    g_ansiRefs.shadowBrush = wuxm::SolidColorBrush(withAlpha(colPrimary, 145));
 
     // Top terminal prompt bar (plus right-side AM/PM & :SS indicators)
     bool hasRightIndicators = (g_settings.timeFormat == L"12h") || g_settings.showSeconds;
@@ -7446,10 +10205,10 @@ wux::UIElement BuildAnsiShadowClockElement() {
             cursorText.Text(L"█");
             cursorText.FontSize(12.5 * scale);
             cursorText.FontFamily(monoFont);
-            cursorText.Foreground(wuxm::SolidColorBrush(colPrimary));
+            cursorText.Foreground(g_ansiRefs.primaryBrush);
             cursorText.VerticalAlignment(wux::VerticalAlignment::Center);
             promptRow.Children().Append(cursorText);
-            g_ansiCursorTextBlock = cursorText;
+            g_ansiRefs.cursorText = cursorText;
 
             wuxc::Grid::SetColumn(promptRow, 0);
             headerBar.Children().Append(promptRow);
@@ -7491,7 +10250,7 @@ wux::UIElement BuildAnsiShadowClockElement() {
                 secText.Foreground(wuxm::SolidColorBrush(colAccent));
                 secText.VerticalAlignment(wux::VerticalAlignment::Center);
                 rightStatus.Children().Append(secText);
-                g_secTextBlock = secText;
+                g_flipRefs.sec = secText;
             }
 
             if (g_settings.ansi.showPromptBar) {
@@ -7503,13 +10262,11 @@ wux::UIElement BuildAnsiShadowClockElement() {
         cardContent.Children().Append(headerBar);
     }
 
-    bool hasCard = g_settings.ansi.cardOpacity > 0;
-
     // Center 6-line ANSI Shadow ASCII banner with optional Composition phosphor glow
     // Native Composition Visual.Scale(1.0, 1.10, 1.0) avoids XAML RenderTransform surface
     // clipping of Composition DropShadow while preserving gapless box-drawing continuity.
     wuxc::Grid artGrid;
-    artGrid.HorizontalAlignment(wux::HorizontalAlignment::Center);
+    artGrid.HorizontalAlignment(innerAlign);
     artGrid.Margin(wux::Thickness{ 0.0, 0.0, 0.0, asciiFontSize * 0.60 });
     try {
         auto artVisual = wuxh::ElementCompositionPreview::GetElementVisual(artGrid);
@@ -7525,7 +10282,7 @@ wux::UIElement BuildAnsiShadowClockElement() {
     shadowHost.IsHitTestVisible(false);
     if (g_settings.ansi.showGlow) {
         artGrid.Children().Append(shadowHost);
-        g_ansiShadowHost = shadowHost;
+        g_ansiRefs.shadowHost = shadowHost;
     }
 
     // Contrast shadow whenever floating without card (preserves legibility on bright wallpapers even with glow)
@@ -7539,10 +10296,10 @@ wux::UIElement BuildAnsiShadowClockElement() {
         shadowArt.LineStackingStrategy(wux::LineStackingStrategy::BlockLineHeight);
         shadowArt.LineHeight(asciiFontSize * 1.0);
         shadowArt.TextAlignment(wux::TextAlignment::Left);
-        shadowArt.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        shadowArt.HorizontalAlignment(innerAlign);
         shadowArt.Margin(wux::Thickness{ 0.0, 2.0, 0.0, 0.0 });
         artGrid.Children().Append(shadowArt);
-        g_ansiShadowTextBlock = shadowArt;
+        g_ansiRefs.shadowText = shadowArt;
     }
 
     wuxc::TextBlock mainArt;
@@ -7550,13 +10307,13 @@ wux::UIElement BuildAnsiShadowClockElement() {
     mainArt.FontSize(asciiFontSize);
     mainArt.FontFamily(monoFont);
     mainArt.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
-    mainArt.Foreground(g_ansiPrimaryBrush);
+    mainArt.Foreground(g_ansiRefs.primaryBrush);
     mainArt.LineStackingStrategy(wux::LineStackingStrategy::BlockLineHeight);
     mainArt.LineHeight(asciiFontSize * 1.0);
     mainArt.TextAlignment(wux::TextAlignment::Left);
-    mainArt.HorizontalAlignment(wux::HorizontalAlignment::Center);
+    mainArt.HorizontalAlignment(innerAlign);
     artGrid.Children().Append(mainArt);
-    g_ansiArtTextBlock = mainArt;
+    g_ansiRefs.artText = mainArt;
 
     if (g_settings.ansi.showGlow) {
         try {
@@ -7581,7 +10338,7 @@ wux::UIElement BuildAnsiShadowClockElement() {
 
     cardContent.Children().Append(artGrid);
 
-    // Date display (inside terminal footer when card is active, or centered below)
+    // Date display (inside terminal footer when card is active, or aligned below)
     if (g_settings.showDateCapsule) {
         if (hasCard) {
             wuxs::Rectangle divider;
@@ -7598,7 +10355,7 @@ wux::UIElement BuildAnsiShadowClockElement() {
         dateText.FontFamily(monoFont);
         dateText.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
         dateText.Foreground(wuxm::SolidColorBrush(withAlpha(colAccent, 220)));
-        dateText.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        dateText.HorizontalAlignment(innerAlign);
         if (!hasCard) {
             dateText.Margin(wux::Thickness{ 0.0, 17.6 * scale, 0.0, 0.0 });
         }
@@ -7617,7 +10374,7 @@ wux::UIElement BuildAnsiShadowClockElement() {
         terminalCard.BorderThickness(wux::Thickness{ 1.0, 1.0, 1.0, 1.0 });
         terminalCard.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(12.0));
         terminalCard.Padding(wux::Thickness{ 26.0 * scale, 19.8 * scale, 26.0 * scale, 19.8 * scale });
-        terminalCard.HorizontalAlignment(wux::HorizontalAlignment::Center);
+        terminalCard.HorizontalAlignment(hAlign);
         terminalCard.Child(cardContent);
         outerLayout.Children().Append(terminalCard);
     } else {
@@ -7626,7 +10383,7 @@ wux::UIElement BuildAnsiShadowClockElement() {
 
     // Battery Capsule (if enabled and laptop battery present)
     if (g_settings.showBatteryStatus) {
-        auto batteryCapsule = CreateBatteryCapsule(false, true);
+        auto batteryCapsule = CreateBatteryCapsule(hAlign, true);
         if (batteryCapsule) {
             outerLayout.Children().Append(batteryCapsule);
         }
@@ -7671,12 +10428,51 @@ wux::UIElement BuildClockElement() {
 
 std::atomic<HWND> g_coreWindow{ nullptr };
 std::atomic<HHOOK> g_getMessageHook{ nullptr };
+std::atomic<bool> g_usingDispatcherFallback{ false };
+std::atomic<bool> g_dispatcherTickInFlight{ false };
 std::atomic<bool> g_settingsDirty{ false };
+std::atomic<bool> g_wakeRefreshPending{ false };
+std::atomic<bool> g_isTreeAttached{ false };
+std::atomic<bool> g_needPerSecondTicks{ true };
+std::atomic<bool> g_uninitializing{ false };
+std::atomic<int> g_activeUiTicks{ 0 };
+std::atomic<int> g_activeCallWndHooks{ 0 };
+std::atomic<int> g_rebuildFailCount{ 0 };
+std::atomic<ULONGLONG> g_nextRebuildRetryMs{ 0 };
 HANDLE g_stopEvent = nullptr;
+HANDLE g_wakeEvent = nullptr;
+HANDLE g_nudgeEvent = nullptr;
+std::atomic<HANDLE> g_uiTaskDoneEvent{ nullptr };
 HANDLE g_workerThread = nullptr;
+std::mutex g_wakeEventMutex;
+std::mutex g_runOnUiThreadMutex;
+
+// Reentrancy guard shared between OnUiThreadTick, RebuildOnUiThread,
+// TeardownOnUiThread, and RunOnUiThreadHookProc on the lock screen UI thread.
+thread_local bool g_inUiWork = false;
+struct ScopedUiWorkGuard {
+    bool prev;
+    ScopedUiWorkGuard() noexcept : prev(g_inUiWork) { g_inUiWork = true; }
+    ~ScopedUiWorkGuard() noexcept { g_inUiWork = prev; }
+};
+
+// RAII WinRT/COM apartment initializer for fallback teardown paths that may run
+// on a thread without an initialized WinRT apartment (avoids CO_E_NOTINITIALIZED).
+struct ScopedWinRtApartment {
+    bool shouldUninit = false;
+    ScopedWinRtApartment() noexcept {
+        HRESULT hr = RoInitialize(RO_INIT_MULTITHREADED);
+        shouldUninit = (hr == S_OK || hr == S_FALSE);
+    }
+    ~ScopedWinRtApartment() noexcept {
+        if (shouldUninit) {
+            RoUninitialize();
+        }
+    }
+};
 
 // ---------------------------------------------------------------------------
-// Power management and display state tracking
+// Power management, UWP/PLM lifecycle, and display state tracking
 // ---------------------------------------------------------------------------
 
 #ifndef DEVICE_NOTIFY_CALLBACK
@@ -7715,13 +10511,229 @@ static constexpr GUID GUID_CONSOLE_DISPLAY_STATE_LOCAL = {
     0x47a0,
     {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
 
-static constexpr ULONGLONG kWakeGracePeriodMs = 1500;
+static constexpr ULONGLONG kColdStartGraceMs = 1000;
+static constexpr ULONGLONG kWakeGracePeriodMs = 2500;
+static constexpr int kMaxRebuildRetries = 3;
 
 std::atomic<bool> g_isDisplayOn{true};
 std::atomic<bool> g_isSystemAwake{true};
+std::atomic<bool> g_isAppSuspended{false};
+std::atomic<bool> g_isCoreWindowVisible{true};
+std::atomic<ULONGLONG> g_initTimeMs{0};
 std::atomic<ULONGLONG> g_resumeTimeMs{0};
 HPOWERNOTIFY g_hDisplayNotify = nullptr;
 HPOWERNOTIFY g_hSuspendResumeNotify = nullptr;
+
+// UWP/PLM lifecycle subscriptions (registered on the UI thread; tokens stored
+// atomically so fallback uninit can safely revoke them without races).
+std::atomic<bool> g_appLifecycleSubscribed{ false };
+std::atomic<int64_t> g_suspendingTokenValue{ 0 };
+std::atomic<int64_t> g_resumingTokenValue{ 0 };
+[[clang::no_destroy]] wucore::CoreWindow g_subscribedCoreWindow{ nullptr };
+std::atomic<int64_t> g_visibilityChangedTokenValue{ 0 };
+
+inline bool IsActiveForUi() {
+    return g_isSystemAwake.load() &&
+           g_isDisplayOn.load() &&
+           !g_isAppSuspended.load() &&
+           g_isCoreWindowVisible.load();
+}
+
+inline void UpdateWorkerWakeEvent() {
+    std::lock_guard<std::mutex> lock(g_wakeEventMutex);
+    if (!g_wakeEvent) {
+        return;
+    }
+    if (IsActiveForUi()) {
+        SetEvent(g_wakeEvent);
+    } else {
+        ResetEvent(g_wakeEvent);
+    }
+}
+
+inline void NudgeWorkerThread() {
+    std::lock_guard<std::mutex> lock(g_wakeEventMutex);
+    if (g_nudgeEvent) {
+        SetEvent(g_nudgeEvent);
+    }
+}
+
+void UpdateTickCadenceFromSettings() {
+    bool needSecondTicks =
+        g_settings.clockStyle != L"defaultOnly" &&
+        !IsVerticalStyle(g_settings.clockStyle) &&
+        (g_settings.showSeconds ||
+         g_settings.clockStyle == L"cyberpunk" ||
+         (g_settings.clockStyle == L"ansiShadow" && g_settings.ansi.showPromptBar));
+    bool prev = g_needPerSecondTicks.exchange(needSecondTicks);
+    if (needSecondTicks && !prev) {
+        NudgeWorkerThread();
+    }
+}
+
+inline bool IsInGracePeriod(ULONGLONG now) {
+    ULONGLONG initTime = g_initTimeMs.load();
+    if (initTime != 0 && (now < initTime || (now - initTime) < kColdStartGraceMs)) {
+        return true;
+    }
+    ULONGLONG resumeTime = g_resumeTimeMs.load();
+    if (resumeTime != 0 && (now < resumeTime || (now - resumeTime) < kWakeGracePeriodMs)) {
+        return true;
+    }
+    return false;
+}
+
+void EnsureLifecycleSubscriptions() {
+    if (g_uninitializing.load()) {
+        return;
+    }
+
+    if (!g_appLifecycleSubscribed.load()) {
+        winrt::event_token suspTok{};
+        winrt::event_token resTok{};
+        try {
+            suspTok = wac::CoreApplication::Suspending(
+                [](winrt::Windows::Foundation::IInspectable const&,
+                   winrt::Windows::ApplicationModel::SuspendingEventArgs const&) {
+                    if (g_uninitializing.load()) return;
+                    Wh_Log(L"PLM notification: CoreApplication suspending.");
+                    g_isAppSuspended.store(true);
+                    UpdateWorkerWakeEvent();
+                });
+            g_suspendingTokenValue.store(suspTok.value, std::memory_order_release);
+
+            resTok = wac::CoreApplication::Resuming(
+                [](winrt::Windows::Foundation::IInspectable const&,
+                   winrt::Windows::Foundation::IInspectable const&) {
+                    if (g_uninitializing.load()) return;
+                    Wh_Log(L"PLM notification: CoreApplication resuming.");
+                    g_isAppSuspended.store(false);
+                    g_isSystemAwake.store(true);
+                    g_resumeTimeMs.store(GetTickCount64());
+                    g_wakeRefreshPending.store(true);
+                    UpdateWorkerWakeEvent();
+                    NudgeWorkerThread();
+                });
+            g_resumingTokenValue.store(resTok.value, std::memory_order_release);
+
+            if (g_uninitializing.load(std::memory_order_acquire)) {
+                // Mod started uninitializing while subscribing; self-revoke immediately.
+                int64_t s = g_suspendingTokenValue.exchange(0, std::memory_order_acq_rel);
+                if (s != 0) {
+                    try { wac::CoreApplication::Suspending(winrt::event_token{ s }); } catch (...) {}
+                }
+                int64_t r = g_resumingTokenValue.exchange(0, std::memory_order_acq_rel);
+                if (r != 0) {
+                    try { wac::CoreApplication::Resuming(winrt::event_token{ r }); } catch (...) {}
+                }
+                return;
+            }
+
+            g_appLifecycleSubscribed.store(true);
+            Wh_Log(L"Subscribed to CoreApplication PLM lifecycle events.");
+        } catch (...) {
+            // Roll back partial subscription so Suspending never leaks if Resuming failed.
+            int64_t leakedSusp = g_suspendingTokenValue.exchange(0, std::memory_order_acq_rel);
+            if (leakedSusp != 0) {
+                try {
+                    wac::CoreApplication::Suspending(winrt::event_token{ leakedSusp });
+                } catch (...) {}
+            }
+            int64_t leakedRes = g_resumingTokenValue.exchange(0, std::memory_order_acq_rel);
+            if (leakedRes != 0) {
+                try {
+                    wac::CoreApplication::Resuming(winrt::event_token{ leakedRes });
+                } catch (...) {}
+            }
+            Wh_Log(L"Failed to subscribe to CoreApplication suspend/resume events.");
+        }
+    }
+
+    try {
+        auto cw = wucore::CoreWindow::GetForCurrentThread();
+        if (cw && cw != g_subscribedCoreWindow) {
+            int64_t oldVis = g_visibilityChangedTokenValue.exchange(0, std::memory_order_acq_rel);
+            if (g_subscribedCoreWindow && oldVis != 0) {
+                try {
+                    g_subscribedCoreWindow.VisibilityChanged(winrt::event_token{ oldVis });
+                } catch (...) {}
+            }
+            auto newTok = cw.VisibilityChanged(
+                [](wucore::CoreWindow const&,
+                   wucore::VisibilityChangedEventArgs const& args) {
+                    if (g_uninitializing.load()) return;
+                    bool visible = args.Visible();
+                    bool wasHidden = !g_isCoreWindowVisible.exchange(visible);
+                    Wh_Log(L"CoreWindow visibility changed: visible=%d (wasHidden=%d).",
+                           visible, wasHidden);
+                    if (visible) {
+                        g_isAppSuspended.store(false);
+                        g_isSystemAwake.store(true);
+                        if (wasHidden) {
+                            g_wakeRefreshPending.store(true);
+                            NudgeWorkerThread();
+                        }
+                    }
+                    UpdateWorkerWakeEvent();
+                });
+            if (g_uninitializing.load(std::memory_order_acquire)) {
+                // Mod started uninitializing while subscribing; self-revoke on this ASTA thread.
+                try { cw.VisibilityChanged(newTok); } catch (...) {}
+                return;
+            }
+            // Only publish CoreWindow visibility after VisibilityChanged registration succeeded,
+            // so a failed subscription can never latch g_isCoreWindowVisible = false permanently.
+            g_subscribedCoreWindow = cw;
+            g_visibilityChangedTokenValue.store(newTok.value, std::memory_order_release);
+            g_isCoreWindowVisible.store(cw.Visible());
+            UpdateWorkerWakeEvent();
+            Wh_Log(L"Subscribed to CoreWindow::VisibilityChanged (visible=%d).",
+                   g_isCoreWindowVisible.load());
+        }
+    } catch (...) {
+        Wh_Log(L"Failed to subscribe to CoreWindow::VisibilityChanged.");
+    }
+}
+
+void RevokeStaticAppLifecycleSubscriptions() {
+    ScopedWinRtApartment apartment;
+    g_appLifecycleSubscribed.store(false);
+
+    int64_t suspVal = g_suspendingTokenValue.exchange(0);
+    if (suspVal != 0) {
+        try {
+            wac::CoreApplication::Suspending(winrt::event_token{ suspVal });
+        } catch (...) {}
+    }
+
+    int64_t resVal = g_resumingTokenValue.exchange(0);
+    if (resVal != 0) {
+        try {
+            wac::CoreApplication::Resuming(winrt::event_token{ resVal });
+        } catch (...) {}
+    }
+}
+
+void RevokeLifecycleSubscriptionsOnUiThread() {
+    int64_t visVal = g_visibilityChangedTokenValue.exchange(0);
+    if (g_subscribedCoreWindow) {
+        if (visVal != 0) {
+            try {
+                g_subscribedCoreWindow.VisibilityChanged(winrt::event_token{ visVal });
+            } catch (...) {}
+        }
+        g_subscribedCoreWindow = nullptr;
+    }
+    RevokeStaticAppLifecycleSubscriptions();
+}
+
+void RevokeLifecycleSubscriptionsFallback() {
+    // CoreWindow is ASTA-bound (non-agile): never invoke methods on or release
+    // g_subscribedCoreWindow from a non-UI MTA thread. Only revoke static agile
+    // CoreApplication PLM subscriptions here.
+    g_visibilityChangedTokenValue.store(0, std::memory_order_release);
+    RevokeStaticAppLifecycleSubscriptions();
+}
 
 ULONG CALLBACK SuspendResumeCallback(PVOID /*context*/,
                                      ULONG type,
@@ -7729,11 +10741,14 @@ ULONG CALLBACK SuspendResumeCallback(PVOID /*context*/,
     if (type == PBT_APMSUSPEND) {
         Wh_Log(L"Power notification: System suspending (PBT_APMSUSPEND).");
         g_isSystemAwake.store(false);
+        UpdateWorkerWakeEvent();
     } else if (type == PBT_APMRESUMEAUTOMATIC || type == PBT_APMRESUMESUSPEND) {
         Wh_Log(L"Power notification: System resumed (type=0x%x).", type);
         g_isSystemAwake.store(true);
         g_resumeTimeMs.store(GetTickCount64());
-        g_settingsDirty.store(true);
+        g_wakeRefreshPending.store(true);
+        UpdateWorkerWakeEvent();
+        NudgeWorkerThread();
     }
     return 0;
 }
@@ -7748,13 +10763,18 @@ ULONG CALLBACK DisplaySettingCallback(PVOID /*context*/,
             if (state == 0) {
                 Wh_Log(L"Display notification: Console display is OFF.");
                 g_isDisplayOn.store(false);
+                UpdateWorkerWakeEvent();
             } else if (state == 1) {
                 bool wasOff = !g_isDisplayOn.exchange(true);
-                Wh_Log(L"Display notification: Console display is ON (wasOff=%d).", wasOff);
-                if (wasOff) {
+                bool wasAsleep = !g_isSystemAwake.exchange(true);
+                Wh_Log(L"Display notification: Console display is ON (wasOff=%d, wasAsleep=%d).",
+                       wasOff, wasAsleep);
+                if (wasOff || wasAsleep) {
                     g_resumeTimeMs.store(GetTickCount64());
-                    g_settingsDirty.store(true);
+                    g_wakeRefreshPending.store(true);
+                    NudgeWorkerThread();
                 }
+                UpdateWorkerWakeEvent();
             } else {
                 // state == 2 is DISPLAY_DIMMED (pre-sleep): do not trigger a UI rebuild
                 Wh_Log(L"Display notification: Console display is DIMMED (state=%u).", state);
@@ -7768,70 +10788,244 @@ UINT g_runOnUiThreadMessage = 0;
 
 using RunOnUiThreadProc = void(WINAPI*)(PVOID);
 
-struct RunOnUiThreadParam {
-    RunOnUiThreadProc proc;
-    PVOID param;
-    bool ran;
+enum class UiDispatchResult {
+    Succeeded,
+    Reentrant,
+    FailedOrTimedOut
 };
 
+static constexpr int kUiTaskPending = 0;
+static constexpr int kUiTaskRunning = 1;
+static constexpr int kUiTaskSucceeded = 2;
+static constexpr int kUiTaskCancelled = 3;
+static constexpr int kUiTaskFailed = 4;
+static constexpr int kUiTaskReentrant = 5;
+
+std::atomic<uint64_t> g_uiTaskGeneration{ 0 };
+std::atomic<int> g_uiTaskState{ kUiTaskCancelled };
+RunOnUiThreadProc g_uiTaskProc = nullptr;
+PVOID g_uiTaskParam = nullptr;
+
 // WH_CALLWNDPROC hook used by RunOnUiThread(). It runs on the target UI thread
-// before the window procedure sees the message.
+// before the window procedure sees the message. Uses atomic state handshaking
+// with RunOnUiThread() so timed-out calls never touch stale stack data or
+// unload the DLL mid-execution, and refuses reentrant dispatch while UI work is
+// already active on this thread.
 LRESULT CALLBACK RunOnUiThreadHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    struct ScopedCallWndHook {
+        ScopedCallWndHook() noexcept { g_activeCallWndHooks.fetch_add(1, std::memory_order_acq_rel); }
+        ~ScopedCallWndHook() noexcept { g_activeCallWndHooks.fetch_sub(1, std::memory_order_acq_rel); }
+    } hookGuard;
+
     if (nCode == HC_ACTION) {
         const CWPSTRUCT* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
-        if (cwp && cwp->message == g_runOnUiThreadMessage) {
-            auto* p = reinterpret_cast<RunOnUiThreadParam*>(cwp->lParam);
-            if (p && p->proc) {
-                try {
-                    p->proc(p->param);
-                    p->ran = true;
-                } catch (winrt::hresult_error const& e) {
-                    Wh_Log(L"UI task failed: %s", e.message().c_str());
-                } catch (...) {
-                    Wh_Log(L"UI task failed with an unknown error.");
+        if (cwp && cwp->message == g_runOnUiThreadMessage &&
+            cwp->wParam == static_cast<WPARAM>(g_uiTaskGeneration.load(std::memory_order_acquire))) {
+            int expected = kUiTaskPending;
+            if (g_inUiWork) {
+                if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskReentrant, std::memory_order_acq_rel)) {
+                    HANDLE doneEvt = g_uiTaskDoneEvent.load(std::memory_order_acquire);
+                    if (doneEvt) SetEvent(doneEvt);
                 }
+            } else if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskRunning, std::memory_order_acq_rel)) {
+                HANDLE doneEvt = g_uiTaskDoneEvent.load(std::memory_order_acquire);
+                int finalState = kUiTaskFailed;
+                {
+                    ScopedUiWorkGuard guard;
+                    RunOnUiThreadProc proc = g_uiTaskProc;
+                    PVOID param = g_uiTaskParam;
+                    if (proc) {
+                        try {
+                            proc(param);
+                            finalState = kUiTaskSucceeded;
+                        } catch (winrt::hresult_error const& e) {
+                            Wh_Log(L"UI task failed: %s", e.message().c_str());
+                        } catch (...) {
+                            Wh_Log(L"UI task failed with an unknown error.");
+                        }
+                    }
+                }
+                g_uiTaskState.store(finalState, std::memory_order_release);
+                if (doneEvt) SetEvent(doneEvt);
             }
         }
     }
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
 
-// Runs proc on the thread that owns hWnd and returns only after it has
-// finished. Mixing this with queued dispatcher callbacks is not allowed: the
-// synchronous path is the only way to guarantee that no mod code is left
-// behind when the DLL is unloaded.
-bool RunOnUiThread(HWND hWnd, RunOnUiThreadProc proc, PVOID param) {
+// Fallback synchronous UI-thread dispatch used ONLY when SetWindowsHookExW
+// fails (e.g. DisableExtensionPoints mitigation). Runs under the same atomic
+// state machine as RunOnUiThreadHookProc.
+UiDispatchResult TryRunOnUiThreadViaCoreDispatcher(
+    RunOnUiThreadProc proc,
+    PVOID param,
+    DWORD timeoutMs,
+    HANDLE doneEvt)
+{
+    ScopedWinRtApartment apartment;
+    try {
+        auto mainView = wac::CoreApplication::MainView();
+        auto cw = mainView ? mainView.CoreWindow() : nullptr;
+        auto dispatcher = cw ? cw.Dispatcher() : nullptr;
+        if (!dispatcher) {
+            g_uiTaskState.store(kUiTaskCancelled, std::memory_order_release);
+            return UiDispatchResult::FailedOrTimedOut;
+        }
+
+        uint64_t expectedGen = g_uiTaskGeneration.load(std::memory_order_acquire);
+        dispatcher.RunAsync(
+            wucore::CoreDispatcherPriority::Normal,
+            [expectedGen, proc, param]() {
+                if (g_uiTaskGeneration.load(std::memory_order_acquire) != expectedGen) {
+                    return;
+                }
+                int expected = kUiTaskPending;
+                if (g_inUiWork) {
+                    if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskReentrant, std::memory_order_acq_rel)) {
+                        HANDLE evt = g_uiTaskDoneEvent.load(std::memory_order_acquire);
+                        if (evt) SetEvent(evt);
+                    }
+                    return;
+                }
+                if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskRunning, std::memory_order_acq_rel)) {
+                    HANDLE evt = g_uiTaskDoneEvent.load(std::memory_order_acquire);
+                    int finalState = kUiTaskFailed;
+                    {
+                        ScopedUiWorkGuard guard;
+                        if (proc) {
+                            try {
+                                proc(param);
+                                finalState = kUiTaskSucceeded;
+                            } catch (winrt::hresult_error const& e) {
+                                Wh_Log(L"UI task (CoreDispatcher fallback) failed: %s", e.message().c_str());
+                            } catch (...) {
+                                Wh_Log(L"UI task (CoreDispatcher fallback) failed with an unknown error.");
+                            }
+                        }
+                    }
+                    g_uiTaskState.store(finalState, std::memory_order_release);
+                    if (evt) SetEvent(evt);
+                }
+            });
+
+        DWORD waitRes = WaitForSingleObject(doneEvt, timeoutMs);
+        if (waitRes != WAIT_OBJECT_0) {
+            int expected = kUiTaskPending;
+            if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskCancelled, std::memory_order_acq_rel)) {
+                return UiDispatchResult::FailedOrTimedOut;
+            }
+            if (WaitForSingleObject(doneEvt, 5000) != WAIT_OBJECT_0) {
+                Wh_Log(L"RunOnUiThread (CoreDispatcher fallback) timed out waiting for claimed task.");
+                return UiDispatchResult::FailedOrTimedOut;
+            }
+        }
+
+        int state = g_uiTaskState.load(std::memory_order_acquire);
+        if (state == kUiTaskSucceeded) return UiDispatchResult::Succeeded;
+        if (state == kUiTaskReentrant) return UiDispatchResult::Reentrant;
+        return UiDispatchResult::FailedOrTimedOut;
+    } catch (winrt::hresult_error const& e) {
+        Wh_Log(L"CoreDispatcher fallback dispatch failed: %s", e.message().c_str());
+        g_uiTaskState.store(kUiTaskCancelled, std::memory_order_release);
+        return UiDispatchResult::FailedOrTimedOut;
+    } catch (...) {
+        Wh_Log(L"CoreDispatcher fallback dispatch failed with an unknown error.");
+        g_uiTaskState.store(kUiTaskCancelled, std::memory_order_release);
+        return UiDispatchResult::FailedOrTimedOut;
+    }
+}
+
+// Runs proc on the thread that owns hWnd with a bounded timeout so PLM-suspended
+// LockApp.exe never deadlocks Wh_ModSettingsChanged or Wh_ModUninit.
+UiDispatchResult RunOnUiThread(HWND hWnd, RunOnUiThreadProc proc, PVOID param, DWORD timeoutMs = 1500) {
     if (!hWnd || !proc) {
-        return false;
+        return UiDispatchResult::FailedOrTimedOut;
     }
 
     DWORD threadId = GetWindowThreadProcessId(hWnd, nullptr);
     if (!threadId) {
-        return false;
+        return UiDispatchResult::FailedOrTimedOut;
     }
 
     if (threadId == GetCurrentThreadId()) {
-        proc(param);
-        return true;
+        if (g_inUiWork) {
+            return UiDispatchResult::Reentrant;
+        }
+        ScopedUiWorkGuard guard;
+        try {
+            proc(param);
+            return UiDispatchResult::Succeeded;
+        } catch (winrt::hresult_error const& e) {
+            Wh_Log(L"UI task failed on UI thread: %s", e.message().c_str());
+            return UiDispatchResult::FailedOrTimedOut;
+        } catch (...) {
+            Wh_Log(L"UI task failed on UI thread with an unknown error.");
+            return UiDispatchResult::FailedOrTimedOut;
+        }
     }
 
-    static std::mutex s_runMutex;
-    std::lock_guard<std::mutex> lock(s_runMutex);
+    std::lock_guard<std::mutex> lock(g_runOnUiThreadMutex);
 
-    if (!g_runOnUiThreadMessage) {
-        return false;
+    HANDLE doneEvt = g_uiTaskDoneEvent.load(std::memory_order_acquire);
+    if (!g_runOnUiThreadMessage || !doneEvt) {
+        return UiDispatchResult::FailedOrTimedOut;
     }
+    // Never overwrite task state/globals if a previous timed-out task is still running on the UI thread.
+    if (g_uiTaskState.load(std::memory_order_acquire) == kUiTaskRunning) {
+        return UiDispatchResult::FailedOrTimedOut;
+    }
+
+    ResetEvent(doneEvt);
+    g_uiTaskProc = proc;
+    g_uiTaskParam = param;
+    g_uiTaskState.store(kUiTaskPending, std::memory_order_release);
+    uint64_t gen = g_uiTaskGeneration.fetch_add(1, std::memory_order_acq_rel) + 1;
 
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunOnUiThreadHookProc, nullptr, threadId);
     if (!hook) {
-        Wh_Log(L"SetWindowsHookEx(WH_CALLWNDPROC) failed: %u", GetLastError());
-        return false;
+        DWORD hookErr = GetLastError();
+        Wh_Log(L"SetWindowsHookEx(WH_CALLWNDPROC) failed: %u; attempting CoreDispatcher fallback.", hookErr);
+        return TryRunOnUiThreadViaCoreDispatcher(proc, param, timeoutMs, doneEvt);
     }
 
-    RunOnUiThreadParam p{ proc, param, false };
-    SendMessageW(hWnd, g_runOnUiThreadMessage, 0, reinterpret_cast<LPARAM>(&p));
+    DWORD_PTR sendResult = 0;
+    SendMessageTimeoutW(
+        hWnd,
+        g_runOnUiThreadMessage,
+        static_cast<WPARAM>(gen),
+        0,
+        SMTO_ABORTIFHUNG | SMTO_BLOCK,
+        timeoutMs,
+        &sendResult);
+
+    auto waitForHookDrain = []() {
+        for (int i = 0; i < 40 && g_activeCallWndHooks.load(std::memory_order_acquire) > 0 && !g_isAppSuspended.load(); ++i) {
+            Sleep(10);
+        }
+    };
+
+    int expected = kUiTaskPending;
+    if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskCancelled, std::memory_order_acq_rel)) {
+        // Hook never claimed the task before timeout/failure; unhook and drain any in-flight callback.
+        UnhookWindowsHookEx(hook);
+        waitForHookDrain();
+        return UiDispatchResult::FailedOrTimedOut;
+    }
+
+    // The UI thread claimed the task (Running or Reentrant) and will signal doneEvt as its
+    // final touch of our globals; inspect WaitForSingleObject so a timeout is handled safely.
+    DWORD waitRes = WaitForSingleObject(doneEvt, 5000);
     UnhookWindowsHookEx(hook);
-    return p.ran;
+    if (waitRes != WAIT_OBJECT_0) {
+        Wh_Log(L"RunOnUiThread timed out waiting for claimed UI task completion (res=%u).", waitRes);
+        return UiDispatchResult::FailedOrTimedOut;
+    }
+    waitForHookDrain();
+
+    int state = g_uiTaskState.load(std::memory_order_acquire);
+    if (state == kUiTaskSucceeded) return UiDispatchResult::Succeeded;
+    if (state == kUiTaskReentrant) return UiDispatchResult::Reentrant;
+    return UiDispatchResult::FailedOrTimedOut;
 }
 
 // ---------------------------------------------------------------------------
@@ -7849,6 +11043,56 @@ bool IsClockAttached() {
     }
 }
 
+TrackedPropertyValue CaptureDependencyProperty(
+    wux::FrameworkElement const& element,
+    wux::DependencyProperty const& prop)
+{
+    TrackedPropertyValue saved;
+    saved.property = prop;
+    try {
+        auto localValue = element.ReadLocalValue(prop);
+        saved.hadLocalValue = !(localValue == wux::DependencyProperty::UnsetValue());
+        if (saved.hadLocalValue) {
+            saved.originalValue = localValue;
+        }
+    } catch (...) {
+        saved.hadLocalValue = false;
+    }
+    return saved;
+}
+
+void RestoreDependencyProperty(
+    wux::FrameworkElement const& element,
+    TrackedPropertyValue const& saved)
+{
+    if (!element || !saved.property) {
+        return;
+    }
+    try {
+        if (saved.hadLocalValue) {
+            element.SetValue(saved.property, saved.originalValue);
+        } else {
+            element.ClearValue(saved.property);
+        }
+    } catch (...) {
+        try {
+            element.ClearValue(saved.property);
+        } catch (...) {}
+    }
+}
+
+void RestoreSingleTrackedElement(TrackedElement& trackedElement) {
+    if (!trackedElement.element) {
+        return;
+    }
+    TrackedPropertyValue saved{
+        wux::UIElement::VisibilityProperty(),
+        trackedElement.originalValue,
+        trackedElement.hadLocalValue
+    };
+    RestoreDependencyProperty(trackedElement.element, saved);
+}
+
 // Restores the local Visibility value that existed before this mod hid an
 // element. ClearValue() is used when the element had no local value, which
 // keeps Windows' own bindings and visual states intact.
@@ -7856,24 +11100,8 @@ void RestoreTrackedElements(std::optional<std::vector<TrackedElement>>& trackedO
     if (!trackedOpt) {
         return;
     }
-    auto prop = wux::UIElement::VisibilityProperty();
     for (auto& trackedElement : *trackedOpt) {
-        if (!trackedElement.element) {
-            continue;
-        }
-        try {
-            if (trackedElement.hadLocalValue) {
-                trackedElement.element.SetValue(prop, trackedElement.originalValue);
-            } else {
-                trackedElement.element.ClearValue(prop);
-            }
-        } catch (...) {
-            // If restoring the saved value fails, at least remove our local
-            // value so Windows can re-evaluate its own bindings and states.
-            try {
-                trackedElement.element.ClearValue(prop);
-            } catch (...) {}
-        }
+        RestoreSingleTrackedElement(trackedElement);
     }
     trackedOpt.reset();
 }
@@ -7887,15 +11115,22 @@ void SyncTrackedElements(std::optional<std::vector<TrackedElement>>& trackedOpt,
         auto& tracked = *trackedOpt;
         tracked.erase(
             std::remove_if(tracked.begin(), tracked.end(),
-                           [&found](TrackedElement const& trackedElement) {
+                           [&found](TrackedElement& trackedElement) {
                                if (!trackedElement.element) {
                                    return true;
                                }
-                               return std::none_of(
+                               bool stillPresent = std::any_of(
                                    found.begin(), found.end(),
                                    [&trackedElement](wux::FrameworkElement const& element) {
                                        return element == trackedElement.element;
                                    });
+                               if (!stillPresent) {
+                                   // Restore before dropping so a temporarily detached element
+                                   // recovers its true original value if it reappears later.
+                                   RestoreSingleTrackedElement(trackedElement);
+                                   return true;
+                               }
+                               return false;
                            }),
             tracked.end());
     }
@@ -7925,20 +11160,13 @@ void SyncTrackedElements(std::optional<std::vector<TrackedElement>>& trackedOpt,
             continue;
         }
 
+        auto saved = CaptureDependencyProperty(element, prop);
         TrackedElement trackedElement;
         trackedElement.element = element;
-        try {
-            auto localValue = element.ReadLocalValue(prop);
-            trackedElement.hadLocalValue =
-                !(localValue == wux::DependencyProperty::UnsetValue());
-            if (trackedElement.hadLocalValue) {
-                trackedElement.originalValue = localValue;
-            }
-        } catch (...) {
-            trackedElement.hadLocalValue = false;
-        }
+        trackedElement.originalValue = std::move(saved.originalValue);
+        trackedElement.hadLocalValue = saved.hadLocalValue;
 
-        tracked.push_back(trackedElement);
+        tracked.push_back(std::move(trackedElement));
         try {
             element.Visibility(wux::Visibility::Collapsed);
         } catch (...) {}
@@ -7955,6 +11183,218 @@ void SyncTrackedElements(std::optional<std::vector<TrackedElement>>& trackedOpt,
 
     if (tracked.empty()) {
         trackedOpt.reset();
+    }
+}
+
+void SavePropertyOnce(ModifiedDefaultElement& entry, wux::DependencyProperty const& prop) {
+    for (auto const& saved : entry.savedProperties) {
+        if (saved.property == prop) {
+            return;
+        }
+    }
+    entry.savedProperties.push_back(CaptureDependencyProperty(entry.element, prop));
+}
+
+void RestoreSingleModifiedDefaultElement(ModifiedDefaultElement& entry) {
+    if (!entry.element) {
+        return;
+    }
+    for (auto const& saved : entry.savedProperties) {
+        RestoreDependencyProperty(entry.element, saved);
+    }
+    entry.appliedTransform = nullptr;
+}
+
+void RestoreModifiedDefaultClockElements() {
+    if (!g_modifiedDefaultClockElements) {
+        return;
+    }
+    for (auto& entry : *g_modifiedDefaultClockElements) {
+        RestoreSingleModifiedDefaultElement(entry);
+    }
+    g_modifiedDefaultClockElements.reset();
+}
+
+// Resizes and/or repositions the native Windows 11 lock screen clock
+// (TimeAndDatePanel, Time, Date) when clockStyle == "defaultOnly".
+void SyncDefaultClockStyle(std::vector<wux::FrameworkElement> const& clockElements) {
+    bool hasResize = (g_settings.rawClockFontSize > 0);
+    bool hasAlign = (g_settings.rawClockAlignment != L"auto");
+    bool hasOffset = (g_settings.verticalOffset != 0 || g_settings.horizontalOffset != 0);
+
+    if (!hasResize && !hasAlign && !hasOffset) {
+        RestoreModifiedDefaultClockElements();
+        return;
+    }
+
+    if (g_modifiedDefaultClockElements) {
+        auto& list = *g_modifiedDefaultClockElements;
+        list.erase(
+            std::remove_if(list.begin(), list.end(),
+                           [&clockElements](ModifiedDefaultElement& entry) {
+                               if (!entry.element) return true;
+                               bool stillPresent = std::any_of(
+                                   clockElements.begin(), clockElements.end(),
+                                   [&entry](wux::FrameworkElement const& el) {
+                                       return el == entry.element;
+                                   });
+                               if (!stillPresent) {
+                                   // Restore original properties before forgetting so reappearing
+                                   // elements don't capture already-scaled/shifted values as original.
+                                   RestoreSingleModifiedDefaultElement(entry);
+                                   return true;
+                               }
+                               return false;
+                           }),
+            list.end());
+    }
+
+    if (!g_modifiedDefaultClockElements) {
+        g_modifiedDefaultClockElements.emplace();
+    }
+    auto& list = *g_modifiedDefaultClockElements;
+
+    for (auto const& el : clockElements) {
+        if (!el) continue;
+        bool exists = std::any_of(list.begin(), list.end(),
+                                  [&el](ModifiedDefaultElement const& entry) {
+                                      return entry.element == el;
+                                  });
+        if (exists) continue;
+
+        ModifiedDefaultElement entry;
+        entry.element = el;
+        try {
+            entry.name = el.Name().c_str();
+            if (auto tb = el.try_as<wuxc::TextBlock>()) {
+                entry.originalFontSize = tb.FontSize();
+            }
+        } catch (...) {}
+        list.push_back(std::move(entry));
+    }
+
+    double scale = hasResize ? ((double)g_settings.rawClockFontSize / 100.0) : 1.0;
+    bool resizedViaFontSize = false;
+
+    if (hasResize) {
+        for (auto& entry : list) {
+            if (entry.name == L"Time" || entry.name == L"Date") {
+                try {
+                    if (auto tb = entry.element.try_as<wuxc::TextBlock>()) {
+                        if (entry.originalFontSize > 0.0) {
+                            SavePropertyOnce(entry, wuxc::TextBlock::FontSizeProperty());
+                            double targetSize = std::max(8.0, entry.originalFontSize * scale);
+                            if (std::abs(tb.FontSize() - targetSize) > 0.01) {
+                                tb.FontSize(targetSize);
+                            }
+                            resizedViaFontSize = true;
+                        }
+                    }
+                } catch (...) {}
+            }
+        }
+    }
+
+    if (hasAlign) {
+        bool isLeft = IsAlignmentLeft(g_settings.rawClockAlignment);
+        bool isRight = IsAlignmentRight(g_settings.rawClockAlignment);
+        bool isTop = IsAlignmentTop(g_settings.rawClockAlignment);
+        bool isBottom = IsAlignmentBottom(g_settings.rawClockAlignment);
+
+        auto hAlign = isLeft ? wux::HorizontalAlignment::Left
+                             : (isRight ? wux::HorizontalAlignment::Right : wux::HorizontalAlignment::Center);
+        auto vAlign = isTop ? wux::VerticalAlignment::Top
+                            : (isBottom ? wux::VerticalAlignment::Bottom : wux::VerticalAlignment::Center);
+        auto tAlign = isLeft ? wux::TextAlignment::Left
+                             : (isRight ? wux::TextAlignment::Right : wux::TextAlignment::Center);
+
+        for (auto& entry : list) {
+            try {
+                if (entry.name == L"TimeAndDatePanel") {
+                    SavePropertyOnce(entry, wux::FrameworkElement::HorizontalAlignmentProperty());
+                    SavePropertyOnce(entry, wux::FrameworkElement::VerticalAlignmentProperty());
+                    SavePropertyOnce(entry, wux::FrameworkElement::MarginProperty());
+                    entry.element.HorizontalAlignment(hAlign);
+                    entry.element.VerticalAlignment(vAlign);
+                    entry.element.Margin(wux::Thickness{
+                        isLeft ? 80.0 : 0.0,
+                        isTop ? 96.0 : 0.0,
+                        isRight ? 80.0 : 0.0,
+                        isBottom ? 80.0 : 0.0
+                    });
+                } else if (entry.name == L"Time" || entry.name == L"Date") {
+                    SavePropertyOnce(entry, wux::FrameworkElement::HorizontalAlignmentProperty());
+                    entry.element.HorizontalAlignment(hAlign);
+                    if (auto tb = entry.element.try_as<wuxc::TextBlock>()) {
+                        SavePropertyOnce(entry, wuxc::TextBlock::TextAlignmentProperty());
+                        tb.TextAlignment(tAlign);
+                    }
+                }
+            } catch (...) {}
+        }
+    }
+
+    bool needFallbackScale = (hasResize && !resizedViaFontSize);
+    if (hasOffset || needFallbackScale) {
+        double targetTx = (double)g_settings.horizontalOffset;
+        double targetTy = (double)g_settings.verticalOffset;
+        double targetSx = needFallbackScale ? scale : 1.0;
+        double targetSy = needFallbackScale ? scale : 1.0;
+
+        for (auto& entry : list) {
+            if (entry.name == L"TimeAndDatePanel") {
+                try {
+                    SavePropertyOnce(entry, wux::UIElement::RenderTransformProperty());
+                    if (needFallbackScale) {
+                        SavePropertyOnce(entry, wux::UIElement::RenderTransformOriginProperty());
+                        entry.element.RenderTransformOrigin(winrt::Windows::Foundation::Point{ 0.5f, 0.5f });
+                    }
+                    // Reuse our own CompositeTransform instead of allocating a new one every 3s scan
+                    if (entry.appliedTransform &&
+                        entry.element.RenderTransform() == entry.appliedTransform) {
+                        if (std::abs(entry.appliedTransform.TranslateX() - targetTx) > 0.01) {
+                            entry.appliedTransform.TranslateX(targetTx);
+                        }
+                        if (std::abs(entry.appliedTransform.TranslateY() - targetTy) > 0.01) {
+                            entry.appliedTransform.TranslateY(targetTy);
+                        }
+                        if (std::abs(entry.appliedTransform.ScaleX() - targetSx) > 1e-4) {
+                            entry.appliedTransform.ScaleX(targetSx);
+                        }
+                        if (std::abs(entry.appliedTransform.ScaleY() - targetSy) > 1e-4) {
+                            entry.appliedTransform.ScaleY(targetSy);
+                        }
+                    } else {
+                        wuxm::CompositeTransform ct;
+                        ct.TranslateX(targetTx);
+                        ct.TranslateY(targetTy);
+                        ct.ScaleX(targetSx);
+                        ct.ScaleY(targetSy);
+                        entry.appliedTransform = ct;
+                        entry.element.RenderTransform(ct);
+                    }
+                } catch (...) {}
+            }
+        }
+    } else {
+        // Clear any prior fallback scale transform if Time/Date appeared and took over via FontSize,
+        // preventing scale * scale double-scaling when hasOffset == false.
+        for (auto& entry : list) {
+            if (entry.name == L"TimeAndDatePanel" && entry.appliedTransform) {
+                try {
+                    if (entry.element.RenderTransform() == entry.appliedTransform) {
+                        entry.appliedTransform.TranslateX(0.0);
+                        entry.appliedTransform.TranslateY(0.0);
+                        entry.appliedTransform.ScaleX(1.0);
+                        entry.appliedTransform.ScaleY(1.0);
+                    }
+                } catch (...) {}
+            }
+        }
+    }
+
+    if (list.empty()) {
+        g_modifiedDefaultClockElements.reset();
     }
 }
 
@@ -7979,127 +11419,40 @@ void RemoveActiveClockElement() {
 
 // Releases every strong XAML reference. Must run on the lock screen UI thread.
 void ResetClockElementReferences() {
-    g_hourTextBlock = nullptr;
-    g_hourBotTextBlock = nullptr;
-    g_minTextBlock = nullptr;
-    g_minBotTextBlock = nullptr;
-    g_secTextBlock = nullptr;
-    g_secBotTextBlock = nullptr;
     g_ampmTextBlock = nullptr;
-    g_macosTimeTextBlock = nullptr;
-    g_macosShadowTextBlock = nullptr;
-    g_macosDateTextBlock = nullptr;
-    g_macosDateShadowBlock = nullptr;
-    g_macosAmPmShadowBlock = nullptr;
-    g_macosVectorDateTextBlock = nullptr;
-    g_macosVectorDateShadowBlock = nullptr;
-    g_macosVectorAmPmShadowBlock = nullptr;
-    if (g_glassEffectHosts) {
-        for (auto& entry : *g_glassEffectHosts) {
-            if (entry.host) {
-                try {
-                    wuxh::ElementCompositionPreview::SetElementChildVisual(entry.host, nullptr);
-                } catch (...) {}
-                entry.host = nullptr;
-            }
-            entry.maskBrush = nullptr;
-            entry.dropShadow = nullptr;
-        }
-        g_glassEffectHosts.reset();
-    }
-    if (g_macosDigitSlots) {
-        for (auto& slot : *g_macosDigitSlots) {
-            if (slot.glassHost) {
-                try {
-                    wuxh::ElementCompositionPreview::SetElementChildVisual(slot.glassHost, nullptr);
-                } catch (...) {}
-                slot.glassHost = nullptr;
-            }
-            slot.effectHost.host = nullptr;
-            slot.effectHost.maskBrush = nullptr;
-            slot.effectHost.dropShadow = nullptr;
-            slot.mainPath = nullptr;
-            slot.container = nullptr;
-        }
-        g_macosDigitSlots.reset();
-    }
-    g_macosDWriteCtx.reset();
-    if (g_macosVectorSlots) {
-        for (auto& slot : *g_macosVectorSlots) {
-            if (slot.glassHost) {
-                try {
-                    wuxh::ElementCompositionPreview::SetElementChildVisual(slot.glassHost, nullptr);
-                } catch (...) {}
-                slot.glassHost = nullptr;
-            }
-            slot.effectHost.host = nullptr;
-            slot.effectHost.maskBrush = nullptr;
-            slot.effectHost.dropShadow = nullptr;
-            slot.mainPath = nullptr;
-            slot.container = nullptr;
-        }
-        g_macosVectorSlots.reset();
-    }
-    g_verticalHourText = nullptr;
-    g_verticalHourShadow = nullptr;
-    g_verticalMinText = nullptr;
-    g_verticalMinShadow = nullptr;
-    if (g_verticalHourGlassHost) {
-        if (g_verticalHourGlassHost->host) {
-            try {
-                wuxh::ElementCompositionPreview::SetElementChildVisual(g_verticalHourGlassHost->host, nullptr);
-            } catch (...) {}
-        }
-        g_verticalHourGlassHost.reset();
-    }
-    if (g_verticalMinGlassHost) {
-        if (g_verticalMinGlassHost->host) {
-            try {
-                wuxh::ElementCompositionPreview::SetElementChildVisual(g_verticalMinGlassHost->host, nullptr);
-            } catch (...) {}
-        }
-        g_verticalMinGlassHost.reset();
-    }
-    g_verticalHourPath = nullptr;
-    g_verticalMinPath = nullptr;
-    g_verticalHourDWriteCtx.reset();
-    g_verticalMinDWriteCtx.reset();
-    g_batteryCapsule = nullptr;
-    g_batteryIconText = nullptr;
-    g_batteryStatusText = nullptr;
-    g_cyberSlash1 = nullptr;
-    g_cyberSlash2 = nullptr;
-    g_cyberLiveLabel = nullptr;
-    if (g_ansiShadowHost) {
-        try {
-            wuxh::ElementCompositionPreview::SetElementChildVisual(g_ansiShadowHost, nullptr);
-        } catch (...) {}
-        g_ansiShadowHost = nullptr;
-    }
-    g_ansiArtTextBlock = nullptr;
-    g_ansiShadowTextBlock = nullptr;
-    g_ansiCursorTextBlock = nullptr;
-    g_ansiPrimaryBrush = nullptr;
-    g_ansiShadowBrush = nullptr;
     g_dateTextBlock = nullptr;
-
-    g_pixelDigits.reset();
-    g_brushActiveDot = nullptr;
-    g_brushInactiveDot = nullptr;
+    g_flipRefs.Reset();
+    g_minimalistRefs.Reset();
+    g_macosVectorRefs.Reset();
+    g_verticalRefs.Reset();
+    g_pixelRefs.Reset();
+    g_batteryRefs.Reset();
+    g_cyberpunkRefs.Reset();
+    g_ansiRefs.Reset();
+    g_sharedGlass.Reset();
 }
 
 void RestoreDefaultElements() {
+    RestoreModifiedDefaultClockElements();
     RestoreTrackedElements(g_hiddenClockElements);
     RestoreTrackedElements(g_hiddenWidgetElements);
 }
 
 struct ScanResult {
     wuxc::Grid root{ nullptr };
+    wuxc::Grid fallbackRoot{ nullptr };
+    int fallbackRootDepth = 999;
     bool hasLockRoot = false;
     bool hasMainPage = false;
     std::vector<wux::FrameworkElement> clockElements;
     std::vector<wux::FrameworkElement> widgetElements;
 };
+
+// UI-thread-only diagnostic & fallback counters (never triggered on normal systems
+// where LockRootGrid / MainPageContainer is found immediately).
+int g_missingRootScanCount = 0;
+bool g_loggedMissingRoot = false;
+bool g_loggedWindowNotReady = false;
 
 void ScanNode(wux::DependencyObject const& node, ScanResult& result, int depth) {
     if (!node || depth > 96) {
@@ -8136,6 +11489,12 @@ void ScanNode(wux::DependencyObject const& node, ScanResult& result, int depth) 
         } else if (name == L"AdaptiveCardDetailContainer" ||
                    name == L"DetailTextPanel" || name == L"LockWidgetCanvas") {
             result.widgetElements.push_back(element);
+        } else if (!result.hasLockRoot && !result.hasMainPage &&
+                   depth <= 6 && depth < result.fallbackRootDepth) {
+            if (auto grid = element.try_as<wuxc::Grid>()) {
+                result.fallbackRoot = grid;
+                result.fallbackRootDepth = depth;
+            }
         }
     }
 
@@ -8155,14 +11514,25 @@ void ScanNode(wux::DependencyObject const& node, ScanResult& result, int depth) 
 // Finds the lock screen root and the stock clock/widget elements, then injects
 // or refreshes the selected clock. Must run on the lock screen UI thread.
 void AttachToTree() {
-    if (!g_isSystemAwake.load() || !g_isDisplayOn.load()) {
+    if (!IsActiveForUi()) {
         return;
     }
 
     wux::Window currentWindow{nullptr};
+    bool windowVisible = false;
     try {
         currentWindow = wux::Window::Current();
-        if (!currentWindow || !currentWindow.Visible()) {
+        windowVisible = currentWindow && currentWindow.Visible();
+        if (!windowVisible) {
+            if (!g_lockRootGrid && !g_loggedWindowNotReady) {
+                ULONGLONG now = GetTickCount64();
+                ULONGLONG initMs = g_initTimeMs.load();
+                if (initMs != 0 && now > initMs && (now - initMs) >= 5000) {
+                    g_loggedWindowNotReady = true;
+                    Wh_Log(L"Diagnostic: AttachToTree waiting after 5s (Window::Current()=%s, visible=%d).",
+                           currentWindow ? L"valid" : L"null", windowVisible ? 1 : 0);
+                }
+            }
             return;
         }
     } catch (...) {
@@ -8176,14 +11546,55 @@ void AttachToTree() {
         return;
     }
     if (!content) {
+        if (!g_lockRootGrid && !g_loggedWindowNotReady) {
+            ULONGLONG now = GetTickCount64();
+            ULONGLONG initMs = g_initTimeMs.load();
+            if (initMs != 0 && now > initMs && (now - initMs) >= 5000) {
+                g_loggedWindowNotReady = true;
+                Wh_Log(L"Diagnostic: AttachToTree waiting after 5s (Window::Current().Content() is null).");
+            }
+        }
         return;
     }
 
     ScanResult scan;
     ScanNode(content, scan, 0);
     if (!scan.root) {
-        // The tree is still being built; the next tick will retry.
-        return;
+        ++g_missingRootScanCount;
+        // Fallback ONLY if standard LockRootGrid/MainPageContainer are absent AND either
+        // stock clock elements are already present (tree finished loading under a renamed root)
+        // or 12 consecutive scans (~3s) elapsed without finding them.
+        if (scan.fallbackRoot &&
+            (!scan.clockElements.empty() || g_missingRootScanCount >= 12)) {
+            scan.root = scan.fallbackRoot;
+            std::wstring fbName;
+            try { fbName = scan.fallbackRoot.Name().c_str(); } catch (...) {}
+            if (g_lockRootGrid != scan.root) {
+                Wh_Log(L"LockRootGrid/MainPageContainer not found; using fallback Grid '%s' (depth=%d, clockElements=%zu).",
+                       fbName.empty() ? L"<unnamed>" : fbName.c_str(),
+                       scan.fallbackRootDepth,
+                       scan.clockElements.size());
+            }
+        } else {
+            if (g_missingRootScanCount == 12 && !g_loggedMissingRoot) {
+                g_loggedMissingRoot = true;
+                std::wstring rootName;
+                try {
+                    if (auto fe = content.try_as<wux::FrameworkElement>()) {
+                        rootName = fe.Name().c_str();
+                    }
+                } catch (...) {}
+                Wh_Log(L"Diagnostic: No LockRootGrid/MainPageContainer or fallback Grid found after 12 scans (contentName='%s', clockElements=%zu).",
+                       rootName.empty() ? L"<unnamed>" : rootName.c_str(),
+                       scan.clockElements.size());
+            }
+            // The tree is still being built; the next tick will retry.
+            return;
+        }
+    } else {
+        g_missingRootScanCount = 0;
+        g_loggedMissingRoot = false;
+        g_loggedWindowNotReady = false;
     }
 
     bool sameRoot = (g_lockRootGrid == scan.root);
@@ -8196,13 +11607,19 @@ void AttachToTree() {
     }
 
     bool hideClock = (g_settings.clockStyle != L"defaultOnly");
+    if (hideClock) {
+        RestoreModifiedDefaultClockElements();
+    }
     SyncTrackedElements(g_hiddenClockElements, scan.clockElements, hideClock);
     SyncTrackedElements(g_hiddenWidgetElements, scan.widgetElements,
                         g_settings.hideDefaultWidgets);
 
     if (g_settings.clockStyle == L"defaultOnly") {
         RemoveActiveClockElement();
+        ResetClockElementReferences();
         g_timeCache.Invalidate();
+        SyncDefaultClockStyle(scan.clockElements);
+        g_isTreeAttached.store(true);
         return;
     }
 
@@ -8215,30 +11632,52 @@ void AttachToTree() {
             g_activeClockElement = BuildClockElement();
             if (g_activeClockElement) {
                 g_lockRootGrid.Children().Append(g_activeClockElement);
+                g_isTreeAttached.store(true);
                 Wh_Log(L"Clock injected: style=%s, seconds=%d",
                        g_settings.clockStyle.c_str(), g_settings.showSeconds);
             }
         } catch (winrt::hresult_error const& e) {
             Wh_Log(L"Failed to inject clock: %s", e.message().c_str());
-            g_activeClockElement = nullptr;
+            RemoveActiveClockElement();
+            ResetClockElementReferences();
+            g_timeCache.Invalidate();
+            g_isTreeAttached.store(false);
         } catch (...) {
             Wh_Log(L"Failed to inject clock: unknown error.");
-            g_activeClockElement = nullptr;
+            RemoveActiveClockElement();
+            ResetClockElementReferences();
+            g_timeCache.Invalidate();
+            g_isTreeAttached.store(false);
         }
     }
 
-    UpdateTimeAndDate();
+    if (g_activeClockElement) {
+        g_isTreeAttached.store(true);
+        UpdateTimeAndDate();
+    }
 }
+
+static constexpr DWORD kInvalidWallSecond = 0xFFFFFFFFu;
+ULONGLONG g_lastUiTick = 0;
+ULONGLONG g_lastFullScan = 0;
+DWORD g_lastTickWallSec = kInvalidWallSecond;
 
 // Reloads settings and rebuilds the clock on the UI thread.
 void WINAPI RebuildOnUiThread(PVOID) {
-    g_settingsDirty = false;
+    ScopedUiWorkGuard guard;
+    g_settingsDirty.store(false);
+    g_wakeRefreshPending.store(false);
     LoadSettings();
     RestoreDefaultElements();
     RemoveActiveClockElement();
     ResetClockElementReferences();
     g_timeCache.Invalidate();
     g_lockRootGrid = nullptr;
+    g_isTreeAttached.store(false);
+    g_missingRootScanCount = 0;
+    g_loggedMissingRoot = false;
+    g_loggedWindowNotReady = false;
+    g_lastFullScan = GetTickCount64();
     AttachToTree();
     Wh_Log(L"Settings applied on the lock screen UI thread.");
 }
@@ -8247,27 +11686,49 @@ void WINAPI RebuildOnUiThread(PVOID) {
 // Periodic UI work
 // ---------------------------------------------------------------------------
 
-ULONGLONG g_lastUiTick = 0;
-ULONGLONG g_lastFullScan = 0;
-
 void OnUiThreadTick() {
-    if (!g_isSystemAwake.load() || !g_isDisplayOn.load()) {
+    if (g_inUiWork) {
         return;
     }
+    ScopedUiWorkGuard guard;
 
-    ULONGLONG now = GetTickCount64();
-    ULONGLONG resumeTime = g_resumeTimeMs.load();
-    if (resumeTime != 0 && (now < resumeTime || (now - resumeTime) < kWakeGracePeriodMs)) {
-        return;
-    }
-
-    int intervalMs = g_settings.showSeconds ? 500 : 1000;
-    if ((now - g_lastUiTick) < static_cast<ULONGLONG>(intervalMs)) {
+    if (!IsActiveForUi()) {
         return;
     }
 
     HWND coreWnd = g_coreWindow.load();
     if (!coreWnd || !IsWindow(coreWnd) || !IsWindowVisible(coreWnd)) {
+        return;
+    }
+
+    // Subscribe to UWP/PLM lifecycle events as early as possible on the UI thread,
+    // even while cold-start or wake grace periods are still active.
+    EnsureLifecycleSubscriptions();
+    if (!IsActiveForUi()) {
+        return;
+    }
+
+    ULONGLONG now = GetTickCount64();
+    if (IsInGracePeriod(now)) {
+        return;
+    }
+
+    // Always let a tick through when the wall-clock second changes (or when an
+    // urgent wake/settings refresh is pending), so seconds advance evenly once
+    // per second instead of being delayed by an unrelated throttle phase.
+    SYSTEMTIME stNow;
+    GetLocalTime(&stNow);
+    DWORD currentWallSec =
+        static_cast<DWORD>(stNow.wHour) * 3600u +
+        static_cast<DWORD>(stNow.wMinute) * 60u +
+        static_cast<DWORD>(stNow.wSecond);
+    bool secondChanged = (currentWallSec != g_lastTickWallSec);
+    bool urgentRefresh =
+        g_wakeRefreshPending.load() ||
+        (g_settingsDirty.load() && now >= g_nextRebuildRetryMs.load());
+
+    ULONGLONG intervalMs = (!g_lockRootGrid) ? 250 : 1000;
+    if (!secondChanged && !urgentRefresh && (now - g_lastUiTick) < intervalMs) {
         return;
     }
 
@@ -8281,23 +11742,40 @@ void OnUiThreadTick() {
     }
 
     g_lastUiTick = now;
+    g_lastTickWallSec = currentWallSec;
 
-    if (g_settingsDirty.exchange(false)) {
-        try {
-            RebuildOnUiThread(nullptr);
-        } catch (...) {
-            // Keep the request alive so the next tick retries the rebuild.
-            g_settingsDirty = true;
-            throw;
+    if (g_settingsDirty.load() && now >= g_nextRebuildRetryMs.load()) {
+        if (g_settingsDirty.exchange(false)) {
+            try {
+                RebuildOnUiThread(nullptr);
+                g_rebuildFailCount.store(0);
+                g_nextRebuildRetryMs.store(0);
+            } catch (...) {
+                int fails = g_rebuildFailCount.fetch_add(1) + 1;
+                if (fails < kMaxRebuildRetries) {
+                    ULONGLONG backoffMs = static_cast<ULONGLONG>(1000) << fails;
+                    g_nextRebuildRetryMs.store(now + backoffMs);
+                    g_settingsDirty.store(true);
+                } else {
+                    Wh_Log(L"Rebuild failed %d times; pausing retries until next settings change.",
+                           fails);
+                }
+                throw;
+            }
+            return;
         }
-        return;
     }
 
+    bool wakeRefresh = g_wakeRefreshPending.exchange(false);
     bool hasClockStyle = (g_settings.clockStyle != L"defaultOnly");
-    bool needScan = (!g_lockRootGrid || (hasClockStyle && !g_activeClockElement) ||
+    bool needScan = (wakeRefresh || !g_lockRootGrid ||
+                     (hasClockStyle && !g_activeClockElement) ||
                      (now - g_lastFullScan) >= 3000);
     if (needScan) {
         g_lastFullScan = now;
+        if (wakeRefresh) {
+            g_timeCache.Invalidate();
+        }
         AttachToTree();
     } else if (hasClockStyle) {
         UpdateTimeAndDate();
@@ -8305,7 +11783,11 @@ void OnUiThreadTick() {
 }
 
 LRESULT CALLBACK GetMessageHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION) {
+    if (nCode == HC_ACTION && wParam == PM_REMOVE && !g_uninitializing.load()) {
+        struct ScopedActiveTick {
+            ScopedActiveTick() noexcept { g_activeUiTicks.fetch_add(1, std::memory_order_acq_rel); }
+            ~ScopedActiveTick() noexcept { g_activeUiTicks.fetch_sub(1, std::memory_order_acq_rel); }
+        } activeTickGuard;
         try {
             OnUiThreadTick();
         } catch (winrt::hresult_error const& e) {
@@ -8322,6 +11804,8 @@ LRESULT CALLBACK GetMessageHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
 // ---------------------------------------------------------------------------
 
 void WINAPI TeardownOnUiThread(PVOID) {
+    ScopedUiWorkGuard guard;
+
     // Unhook from the UI thread: no WH_GETMESSAGE callback can be executing at
     // the same time on this thread, so it is safe for the DLL to unload next.
     HHOOK hook = g_getMessageHook.exchange(nullptr);
@@ -8329,11 +11813,21 @@ void WINAPI TeardownOnUiThread(PVOID) {
         UnhookWindowsHookEx(hook);
     }
 
+    RevokeLifecycleSubscriptionsOnUiThread();
     RestoreDefaultElements();
     RemoveActiveClockElement();
     ResetClockElementReferences();
+    g_sharedD2D1Factory = nullptr;
+    g_sharedDWriteFactory = nullptr;
     g_lockRootGrid = nullptr;
+    g_isTreeAttached.store(false);
+    g_missingRootScanCount = 0;
+    g_loggedMissingRoot = false;
+    g_loggedWindowNotReady = false;
     g_timeCache.Invalidate();
+    g_lastUiTick = 0;
+    g_lastFullScan = 0;
+    g_lastTickWallSec = kInvalidWallSecond;
     Wh_Log(L"UI teardown complete.");
 }
 
@@ -8341,6 +11835,10 @@ BOOL CALLBACK FindCoreWindowProc(HWND hWnd, LPARAM lParam) {
     DWORD processId = 0;
     GetWindowThreadProcessId(hWnd, &processId);
     if (processId != GetCurrentProcessId()) {
+        return TRUE;
+    }
+
+    if (!IsWindowVisible(hWnd)) {
         return TRUE;
     }
 
@@ -8359,60 +11857,236 @@ HWND FindCoreWindow() {
     return found;
 }
 
-DWORD WINAPI WorkerThreadProc(LPVOID) {
-    // Wait for LockApp's CoreWindow, then install the message hook on its
-    // thread. Retry until the window exists or the mod is unloaded.
-    while (WaitForSingleObject(g_stopEvent, 250) == WAIT_TIMEOUT) {
-        if (g_getMessageHook.load()) {
-            break;
-        }
+struct DiagWindowEnumCtx {
+    DWORD pid;
+    std::wstring summary;
+    int count = 0;
+};
 
-        if (!g_isSystemAwake.load() || !g_isDisplayOn.load()) {
-            continue;
+BOOL CALLBACK LogProcessWindowsEnumProc(HWND hWnd, LPARAM lParam) {
+    auto* c = reinterpret_cast<DiagWindowEnumCtx*>(lParam);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    if (pid != c->pid) {
+        return TRUE;
+    }
+    if (c->count < 8) {
+        WCHAR cls[128] = {};
+        GetClassNameW(hWnd, cls, ARRAYSIZE(cls));
+        if (!c->summary.empty()) {
+            c->summary += L", ";
         }
+        c->summary += cls[0] ? cls : L"<unknown>";
+        c->summary += IsWindowVisible(hWnd) ? L"(vis=1)" : L"(vis=0)";
+    }
+    ++c->count;
+    return TRUE;
+}
 
-        HWND window = FindCoreWindow();
-        if (!window || !IsWindowVisible(window)) {
-            continue;
-        }
+// One-shot diagnostic helper called ONLY if Phase 1 fails to find a visible
+// CoreWindow for ~5 seconds. Never runs on normal systems.
+void LogProcessWindowsDiagnostic() {
+    DiagWindowEnumCtx ctx{ GetCurrentProcessId(), L"", 0 };
+    EnumWindows(LogProcessWindowsEnumProc, reinterpret_cast<LPARAM>(&ctx));
+    Wh_Log(L"Diagnostic: No visible CoreWindow found after 5s (total windows=%d): [%s]",
+           ctx.count,
+           ctx.summary.empty() ? L"none" : ctx.summary.c_str());
+}
 
-        DWORD threadId = GetWindowThreadProcessId(window, nullptr);
-        HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, GetMessageHookProc, nullptr, threadId);
-        if (hook) {
-            g_coreWindow = window;
-            g_getMessageHook = hook;
-            Wh_Log(L"Installed WH_GETMESSAGE hook on UI thread %u (hwnd=%p).",
-                   threadId, window);
-            break;
-        }
-        Wh_Log(L"SetWindowsHookEx(WH_GETMESSAGE) failed: %u", GetLastError());
+// Fallback UI-tick dispatcher used ONLY when SetWindowsHookExW(WH_GETMESSAGE)
+// fails (e.g. DisableExtensionPoints mitigation).
+bool CanUseCoreDispatcherFallback() {
+    ScopedWinRtApartment apartment;
+    try {
+        auto mainView = wac::CoreApplication::MainView();
+        auto cw = mainView ? mainView.CoreWindow() : nullptr;
+        return cw && cw.Dispatcher();
+    } catch (...) {
+        return false;
+    }
+}
+
+void TryDispatchTickViaCoreDispatcher() {
+    if (g_uninitializing.load(std::memory_order_acquire)) {
+        return;
+    }
+    if (g_dispatcherTickInFlight.exchange(true, std::memory_order_acq_rel)) {
+        return;
     }
 
-    // Wake the UI thread periodically. The hook itself throttles updates to
-    // 500 ms when seconds are shown and to 1000 ms otherwise.
-    while (WaitForSingleObject(g_stopEvent, 500) == WAIT_TIMEOUT) {
-        if (!g_isSystemAwake.load() || !g_isDisplayOn.load()) {
+    ScopedWinRtApartment apartment;
+    try {
+        auto mainView = wac::CoreApplication::MainView();
+        auto cw = mainView ? mainView.CoreWindow() : nullptr;
+        auto dispatcher = cw ? cw.Dispatcher() : nullptr;
+        if (!dispatcher) {
+            g_dispatcherTickInFlight.store(false, std::memory_order_release);
+            return;
+        }
+        dispatcher.RunAsync(wucore::CoreDispatcherPriority::Normal, []() {
+            struct ScopedDispatcherTick {
+                ScopedDispatcherTick() noexcept {
+                    g_activeUiTicks.fetch_add(1, std::memory_order_acq_rel);
+                }
+                ~ScopedDispatcherTick() noexcept {
+                    g_activeUiTicks.fetch_sub(1, std::memory_order_acq_rel);
+                    g_dispatcherTickInFlight.store(false, std::memory_order_release);
+                }
+            } tickGuard;
+
+            if (g_uninitializing.load(std::memory_order_acquire)) {
+                return;
+            }
+            try {
+                OnUiThreadTick();
+            } catch (winrt::hresult_error const& e) {
+                Wh_Log(L"UI tick (CoreDispatcher fallback) failed: %s", e.message().c_str());
+            } catch (...) {
+                Wh_Log(L"UI tick (CoreDispatcher fallback) failed with an unknown error.");
+            }
+        });
+    } catch (...) {
+        g_dispatcherTickInFlight.store(false, std::memory_order_release);
+    }
+}
+
+// Milliseconds until just after the next wall-clock second boundary.
+DWORD MsUntilNextSecond() {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    DWORD ms = (st.wMilliseconds < 1000) ? st.wMilliseconds : 999;
+    return 1000 - ms + 5;
+}
+
+// Milliseconds until just after the next wall-clock minute boundary.
+DWORD MsUntilNextMinute() {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    DWORD sec = (st.wSecond < 60) ? st.wSecond : 59;
+    DWORD ms = (st.wMilliseconds < 1000) ? st.wMilliseconds : 999;
+    return (60 - sec) * 1000 - ms + 10;
+}
+
+DWORD WINAPI WorkerThreadProc(LPVOID) {
+    HANDLE stopEvt = g_stopEvent;
+    HANDLE wakeEvt = g_wakeEvent;
+    HANDLE nudgeEvt = g_nudgeEvent;
+    HANDLE sleepHandles[2] = { stopEvt, wakeEvt };
+    HANDLE tickHandles[2] = { stopEvt, nudgeEvt };
+    int phase1MissCount = 0;
+    bool loggedPhase1Diag = false;
+
+    while (WaitForSingleObject(stopEvt, 0) == WAIT_TIMEOUT) {
+        // Sleep indefinitely while the system is suspended, display is off,
+        // PLM has suspended LockApp, or CoreWindow is hidden.
+        if (!IsActiveForUi()) {
+            DWORD waitRes = WaitForMultipleObjects(2, sleepHandles, FALSE, INFINITE);
+            if (waitRes == WAIT_OBJECT_0 || waitRes == WAIT_FAILED) {
+                break;
+            }
+            // Re-sync wake event if state flipped back before we woke so we never busy-loop.
+            if (!IsActiveForUi()) {
+                UpdateWorkerWakeEvent();
+            }
             continue;
         }
 
+        // Phase 1: Wait for LockApp's CoreWindow and install the UI thread hook.
+        if (!g_getMessageHook.load() && !g_usingDispatcherFallback.load()) {
+            HWND window = FindCoreWindow();
+            if (window && IsWindowVisible(window)) {
+                phase1MissCount = 0;
+                loggedPhase1Diag = false;
+                DWORD threadId = GetWindowThreadProcessId(window, nullptr);
+                if (threadId != 0) {
+                    HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, GetMessageHookProc, nullptr, threadId);
+                    if (hook) {
+                        g_coreWindow = window;
+                        g_getMessageHook = hook;
+                        Wh_Log(L"Installed WH_GETMESSAGE hook on UI thread %u (hwnd=%p).",
+                               threadId, window);
+                        continue;
+                    }
+                    DWORD hookErr = GetLastError();
+                    if (CanUseCoreDispatcherFallback()) {
+                        g_coreWindow = window;
+                        g_usingDispatcherFallback.store(true, std::memory_order_release);
+                        Wh_Log(L"SetWindowsHookEx(WH_GETMESSAGE) failed (%u); using CoreDispatcher fallback (hwnd=%p).",
+                               hookErr, window);
+                        continue;
+                    }
+                    Wh_Log(L"SetWindowsHookEx(WH_GETMESSAGE) failed: %u", hookErr);
+                }
+            } else {
+                ++phase1MissCount;
+                if (phase1MissCount == 20 && !loggedPhase1Diag) {
+                    loggedPhase1Diag = true;
+                    LogProcessWindowsDiagnostic();
+                }
+            }
+
+            if (WaitForSingleObject(stopEvt, 250) != WAIT_TIMEOUT) {
+                break;
+            }
+            continue;
+        }
+
+        // Phase 2: Wake the UI thread on the appropriate cadence once outside grace periods.
         ULONGLONG now = GetTickCount64();
-        ULONGLONG resumeTime = g_resumeTimeMs.load();
-        if (resumeTime != 0 && (now < resumeTime || (now - resumeTime) < kWakeGracePeriodMs)) {
+        if (IsInGracePeriod(now)) {
+            if (WaitForSingleObject(stopEvt, 250) != WAIT_TIMEOUT) {
+                break;
+            }
             continue;
         }
 
         HWND window = g_coreWindow.load();
-        if (!window) {
+        if (!window || !IsWindow(window)) {
+            Wh_Log(L"The lock screen window disappeared; detaching hook and waiting for recreation.");
+            HHOOK deadHook = g_getMessageHook.exchange(nullptr);
+            if (deadHook) {
+                UnhookWindowsHookEx(deadHook);
+            }
+            g_usingDispatcherFallback.store(false, std::memory_order_release);
+            g_dispatcherTickInFlight.store(false, std::memory_order_release);
+            g_coreWindow = nullptr;
+            g_isTreeAttached.store(false);
+            // Reset visibility/suspend state so Phase 1 can discover a newly created CoreWindow.
+            g_isCoreWindowVisible.store(true);
+            g_isAppSuspended.store(false);
+            UpdateWorkerWakeEvent();
+            if (WaitForSingleObject(stopEvt, 250) != WAIT_TIMEOUT) {
+                break;
+            }
             continue;
         }
-        if (!IsWindow(window)) {
-            Wh_Log(L"The lock screen window disappeared; stopping the worker.");
+
+        if (IsWindowVisible(window)) {
+            if (!g_usingDispatcherFallback.load(std::memory_order_acquire)) {
+                PostMessageW(window, WM_NULL, 0, 0);
+            } else {
+                TryDispatchTickViaCoreDispatcher();
+            }
+        }
+
+        // Adaptive sleep cadence:
+        // - 250ms while attaching or handling pending settings/wake refresh
+        // - exact next second boundary when seconds or 1s animations are active
+        // - min(next minute boundary, 3000ms) otherwise (cuts idle wakeups ~3x while
+        //   still hitting :00 minute transitions on time and keeping 3s tree health scans)
+        DWORD waitMs = 1000;
+        if (g_settingsDirty.load() || g_wakeRefreshPending.load() || !g_isTreeAttached.load()) {
+            waitMs = 250;
+        } else if (g_needPerSecondTicks.load()) {
+            waitMs = MsUntilNextSecond();
+        } else {
+            waitMs = std::min<DWORD>(MsUntilNextMinute(), 3000u);
+        }
+
+        DWORD waitRes = WaitForMultipleObjects(2, tickHandles, FALSE, waitMs);
+        if (waitRes == WAIT_OBJECT_0 || waitRes == WAIT_FAILED) {
             break;
         }
-        if (!IsWindowVisible(window)) {
-            continue;
-        }
-        PostMessageW(window, WM_NULL, 0, 0);
     }
 
     return 0;
@@ -8422,8 +12096,53 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
 // Windhawk lifecycle
 // ---------------------------------------------------------------------------
 
+void UnregisterPowerNotifications() {
+    if (g_hDisplayNotify) {
+        PowerSettingUnregisterNotification(g_hDisplayNotify);
+        g_hDisplayNotify = nullptr;
+    }
+    if (g_hSuspendResumeNotify) {
+        UnregisterSuspendResumeNotification(g_hSuspendResumeNotify);
+        g_hSuspendResumeNotify = nullptr;
+    }
+}
+
+void CloseSyncEvents() {
+    {
+        std::lock_guard<std::mutex> lock(g_wakeEventMutex);
+        if (g_wakeEvent) {
+            CloseHandle(g_wakeEvent);
+            g_wakeEvent = nullptr;
+        }
+        if (g_nudgeEvent) {
+            CloseHandle(g_nudgeEvent);
+            g_nudgeEvent = nullptr;
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_runOnUiThreadMutex);
+        bool taskStillRunning =
+            (g_uiTaskState.load(std::memory_order_acquire) == kUiTaskRunning) ||
+            (g_activeCallWndHooks.load(std::memory_order_acquire) > 0) ||
+            g_dispatcherTickInFlight.load(std::memory_order_acquire);
+        HANDLE doneEvt = g_uiTaskDoneEvent.exchange(nullptr, std::memory_order_acq_rel);
+        if (doneEvt && !taskStillRunning) {
+            CloseHandle(doneEvt);
+        }
+    }
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
+}
+
 BOOL Wh_ModInit() {
     Wh_Log(L"Lock Screen Clock Styler initializing (Wh_ModInit)...");
+
+    g_uninitializing.store(false);
+    g_activeUiTicks.store(0);
+    g_activeCallWndHooks.store(0);
+    g_uiTaskState.store(kUiTaskCancelled, std::memory_order_release);
 
     LoadSettings();
 
@@ -8435,17 +12154,41 @@ BOOL Wh_ModInit() {
     }
 
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent) {
+    g_wakeEvent = CreateEventW(nullptr, TRUE, TRUE, nullptr);
+    g_nudgeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HANDLE uiDoneEvt = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_uiTaskDoneEvent.store(uiDoneEvt, std::memory_order_release);
+    if (!g_stopEvent || !g_wakeEvent || !g_nudgeEvent || !uiDoneEvt) {
         Wh_Log(L"CreateEventW failed: %u", GetLastError());
+        CloseSyncEvents();
         return FALSE;
     }
 
     g_coreWindow = nullptr;
     g_getMessageHook = nullptr;
+    g_usingDispatcherFallback.store(false, std::memory_order_release);
+    g_dispatcherTickInFlight.store(false, std::memory_order_release);
     g_settingsDirty = false;
+    g_wakeRefreshPending = false;
+    g_isTreeAttached = false;
+    g_missingRootScanCount = 0;
+    g_loggedMissingRoot = false;
+    g_loggedWindowNotReady = false;
+    g_rebuildFailCount = 0;
+    g_nextRebuildRetryMs = 0;
     g_isDisplayOn = true;
     g_isSystemAwake = true;
+    g_isAppSuspended = false;
+    g_isCoreWindowVisible = true;
+    g_appLifecycleSubscribed = false;
+    g_suspendingTokenValue = 0;
+    g_resumingTokenValue = 0;
+    g_visibilityChangedTokenValue = 0;
+    g_initTimeMs = GetTickCount64();
     g_resumeTimeMs = 0;
+    g_lastUiTick = 0;
+    g_lastFullScan = 0;
+    g_lastTickWallSec = kInvalidWallSecond;
 
     // Register for console display state (on/off) notifications
     DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS displayParams = {DisplaySettingCallback, nullptr};
@@ -8469,19 +12212,13 @@ BOOL Wh_ModInit() {
         g_hSuspendResumeNotify = nullptr;
     }
 
+    UpdateWorkerWakeEvent();
+
     g_workerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, nullptr);
     if (!g_workerThread) {
         Wh_Log(L"CreateThread failed: %u", GetLastError());
-        if (g_hDisplayNotify) {
-            PowerSettingUnregisterNotification(g_hDisplayNotify);
-            g_hDisplayNotify = nullptr;
-        }
-        if (g_hSuspendResumeNotify) {
-            UnregisterSuspendResumeNotification(g_hSuspendResumeNotify);
-            g_hSuspendResumeNotify = nullptr;
-        }
-        CloseHandle(g_stopEvent);
-        g_stopEvent = nullptr;
+        UnregisterPowerNotifications();
+        CloseSyncEvents();
         return FALSE;
     }
 
@@ -8491,14 +12228,8 @@ BOOL Wh_ModInit() {
 void Wh_ModUninit() {
     Wh_Log(L"Lock Screen Clock Styler uninitializing (Wh_ModUninit)...");
 
-    if (g_hDisplayNotify) {
-        PowerSettingUnregisterNotification(g_hDisplayNotify);
-        g_hDisplayNotify = nullptr;
-    }
-    if (g_hSuspendResumeNotify) {
-        UnregisterSuspendResumeNotification(g_hSuspendResumeNotify);
-        g_hSuspendResumeNotify = nullptr;
-    }
+    g_uninitializing.store(true);
+    UnregisterPowerNotifications();
 
     if (g_stopEvent) {
         SetEvent(g_stopEvent);
@@ -8511,53 +12242,74 @@ void Wh_ModUninit() {
 
     HWND window = g_coreWindow.load();
     HHOOK hook = g_getMessageHook.load();
-    if (window && hook && IsWindow(window)) {
-        // Synchronous. When this returns, TeardownOnUiThread has finished and
-        // the WH_GETMESSAGE hook has been removed from the UI thread.
-        if (!RunOnUiThread(window, TeardownOnUiThread, nullptr)) {
-            Wh_Log(L"Failed to run teardown on the UI thread.");
-            HHOOK remainingHook = g_getMessageHook.exchange(nullptr);
-            if (remainingHook) {
-                UnhookWindowsHookEx(remainingHook);
+    bool uiAttached = (hook != nullptr) || g_usingDispatcherFallback.load(std::memory_order_acquire);
+    bool toreDownOnUi = false;
+    if (window && uiAttached && IsWindow(window)) {
+        DWORD teardownTimeoutMs = g_isAppSuspended.load() ? 400u : 2000u;
+        // If the UI thread is mid-tick (Reentrant) and not suspended, wait up to ~2s
+        // for the active tick to finish; g_uninitializing prevents any new tick from starting.
+        for (int attempt = 0; attempt < 40; ++attempt) {
+            auto res = RunOnUiThread(window, TeardownOnUiThread, nullptr, teardownTimeoutMs);
+            if (res == UiDispatchResult::Succeeded) {
+                toreDownOnUi = true;
+                break;
             }
-            // XAML objects are intentionally left alone here. They belong to
-            // the UI thread and releasing them from this thread would be unsafe.
+            if (res != UiDispatchResult::Reentrant || !IsWindow(window) || g_isAppSuspended.load()) {
+                break;
+            }
+            Sleep(50);
         }
-    } else {
+        if (!toreDownOnUi) {
+            Wh_Log(L"Failed to run teardown on the UI thread.");
+        }
+    }
+
+    if (!toreDownOnUi) {
         HHOOK remainingHook = g_getMessageHook.exchange(nullptr);
         if (remainingHook) {
             UnhookWindowsHookEx(remainingHook);
         }
+        for (int waitIter = 0;
+             waitIter < 20 &&
+             (g_activeUiTicks.load(std::memory_order_acquire) > 0 ||
+              g_activeCallWndHooks.load(std::memory_order_acquire) > 0 ||
+              g_dispatcherTickInFlight.load(std::memory_order_acquire)) &&
+             !g_isAppSuspended.load();
+             ++waitIter) {
+            Sleep(25);
+        }
+        RevokeLifecycleSubscriptionsFallback();
+        // XAML objects are intentionally left alone here. They belong to
+        // the UI thread and releasing them from this thread would be unsafe.
     }
 
+    g_usingDispatcherFallback.store(false, std::memory_order_release);
     g_coreWindow = nullptr;
-    if (g_stopEvent) {
-        CloseHandle(g_stopEvent);
-        g_stopEvent = nullptr;
-    }
+    CloseSyncEvents();
 
     Wh_Log(L"Lock Screen Clock Styler uninitialized.");
 }
 
 void Wh_ModSettingsChanged() {
+    if (g_uninitializing.load()) {
+        return;
+    }
     Wh_Log(L"Mod settings changed (Wh_ModSettingsChanged)...");
+
+    g_rebuildFailCount.store(0);
+    g_nextRebuildRetryMs.store(0);
 
     HWND window = g_coreWindow.load();
     HHOOK hook = g_getMessageHook.load();
-    if (hook) {
-        // The UI hook is active, so g_settings must only be modified on the
-        // lock screen UI thread.
-        if (window && IsWindow(window) &&
-            RunOnUiThread(window, RebuildOnUiThread, nullptr)) {
-            return;
-        }
-        // The UI thread did not process the synchronous task. Let the next
-        // tick retry instead of touching XAML state or settings from here.
-        Wh_Log(L"Deferring settings change to the UI thread.");
-        g_settingsDirty = true;
-    } else {
-        // Not attached yet: the first UI tick reloads settings on the UI
-        // thread (RebuildOnUiThread), so don't touch g_settings from here.
-        g_settingsDirty = true;
+    bool uiAttached = (hook != nullptr) || g_usingDispatcherFallback.load(std::memory_order_acquire);
+    if (uiAttached && IsActiveForUi() && !IsInGracePeriod(GetTickCount64()) &&
+        window && IsWindow(window) &&
+        RunOnUiThread(window, RebuildOnUiThread, nullptr, 1000) == UiDispatchResult::Succeeded) {
+        return;
     }
+
+    // Defer to the UI thread when not attached yet, suspended, or timed out.
+    Wh_Log(L"Deferring settings change to the UI thread.");
+    g_settingsDirty.store(true);
+    NudgeWorkerThread();
 }
