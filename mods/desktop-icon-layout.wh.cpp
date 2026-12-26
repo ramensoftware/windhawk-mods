@@ -48,8 +48,8 @@ growing with the scaling. Windows' own rows get noticeably roomier at high scali
 per 100% at 200%, against 100 at 125%), so a fixed value keeps every screen alike. Rows never
 get shorter than the tallest icon with its name. -1 keeps Windows' row spacing.
 
-Files (in the layout folder): `layout.txt`, `grids.txt` (measured grid per display setup),
-`history\` (the previous 30 layouts).
+Files, in `%LOCALAPPDATA%\DesktopIconLayout` unless you pick another folder in the settings:
+`layout.txt`, `grids.txt` (measured grid per display setup) and `history\` (the previous 30 layouts).
 
 Other programs can ask for a save or restore by sending the registered window messages
 `DesktopIconLayout.Save` / `DesktopIconLayout.Restore` to the desktop's SysListView32 window.
@@ -58,9 +58,9 @@ Other programs can ask for a save or restore by sending the registered window me
 
 // ==WindhawkModSettings==
 /*
-- folder: "%USERPROFILE%\\DesktopLayout"
+- folder: "%LOCALAPPDATA%\\DesktopIconLayout"
   $name: Layout folder
-  $description: Where layout.txt, grids.txt and history are kept.
+  $description: Where layout.txt, grids.txt and history are kept. Environment variables such as %LOCALAPPDATA% work.
 - exactEdges: true
   $name: Exact edges
   $description: Place right-hand icons exactly as far from the right edge as left-hand ones are from the left, and bottom icons as far from the bottom as top icons are from the top. Turns off Windows' "Align icons to grid"; the mod snaps dropped icons itself.
@@ -237,7 +237,7 @@ std::wstring Timestamp(bool forFile) {
 void LoadSettings() {
     PCWSTR raw = Wh_GetStringSetting(L"folder");
     wchar_t expanded[MAX_PATH * 2] = {};
-    ExpandEnvironmentStringsW(raw && *raw ? raw : L"%USERPROFILE%\\DesktopLayout", expanded, ARRAYSIZE(expanded));
+    ExpandEnvironmentStringsW(raw && *raw ? raw : L"%LOCALAPPDATA%\\DesktopIconLayout", expanded, ARRAYSIZE(expanded));
     if (raw) Wh_FreeStringSetting(raw);
     g_dir = expanded;
     while (!g_dir.empty() && (g_dir.back() == L'\\' || g_dir.back() == L'/')) g_dir.pop_back();
