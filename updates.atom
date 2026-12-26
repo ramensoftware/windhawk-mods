@@ -2,12 +2,243 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-26T19:03:37.000Z</updated>
+    <updated>2026-12-26T20:00:45.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Clean Start Menu 1.0.0]]></title>
+        <id>https://windhawk.net/mods/clean-start-menu#3d86da60dd0bd5586315733cf916443de56eaca2</id>
+        <link href="https://windhawk.net/mods/clean-start-menu"/>
+        <updated>2026-12-26T20:00:45.000Z</updated>
+        <content type="html"><![CDATA[<h1>Clean Start Menu</h1>
+<p>A Start menu with two columns like in Windows 7, but made to fit Windows 11. Your apps are
+on the left, your folders on the right. No ads, no recommended files, no web results.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/hero.jpg" alt="Clean Start Menu on a Windows 11 desktop"></p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/demo.webp" alt="Short video of the menu, the designs and the backgrounds"></p>
+<h2>Designs</h2>
+<p>There are six: Standard, Round, Split, Slim, Header and Grid. You can switch between them
+on the Settings tab.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/designs.jpg" alt="Standard, Round, Split, Slim, Header and Grid"></p>
+<h2>Backgrounds</h2>
+<p>If there's a bright window behind the menu, the glass gets a bit darker so you can still
+read the text.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/backgrounds.jpg" alt="Acrylic, Blur, Liquid Glass, Aero, Clear and Solid"></p>
+<p>The menu follows the light or dark mode of Windows, or you pick your own color.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/colors.jpg" alt="Light mode, dark mode and a custom color"></p>
+<h2>Search</h2>
+<p>Open the menu and start typing. It finds programs, Windows settings and files, and small
+typos are okay. Enter opens the first result, or you pick another one with the arrow keys.
+Ctrl+Shift+Enter starts a program as administrator.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/search.jpg" alt="Searching for &quot;sound&quot;, &quot;blutooth&quot; and &quot;wallpaper&quot;"></p>
+<h2>Effects</h2>
+<p>They're off by default and work with every design.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/effects.webp" alt="Short video of the effects and the colors"></p>
+<ul>
+<li>Glow: the menu lights up in the color of the app you're pointing at.</li>
+<li>Light edge: a light follows your mouse along the edge of the menu.</li>
+<li>Mono: app icons stay grey until you point at them.</li>
+</ul>
+<h2>Changing what's in the menu</h2>
+<ul>
+<li>Right-click a program and choose <em>Add to Start menu</em>. You can drag your apps to sort them.
+By default, the rest of the list is filled with the apps you use most.</li>
+<li>Right-click the right side to add a folder, or to move or remove entries. If you removed
+one of the built-in entries, you can get it back there too.</li>
+<li>Click your picture to open your user folder.</li>
+</ul>
+<h2>Compared to other Start menu mods</h2>
+<p>This is its own menu, not a restyled version of the Windows one. It's a small window with two
+columns, so there's no fullscreen launcher, no tiles and no extra dock or bar.</p>
+<h2>Notes</h2>
+<ul>
+<li>It opens with the Windows key and the Start button. You can turn off either one if you
+want to keep the normal menu there.</li>
+<li>Win+X, right-clicking the Start button and Win+S work as before.</li>
+<li>The Windows 11 taskbar stays as it is. The one in the pictures is Clean Taskbar, another
+mod of mine.</li>
+<li>No Windows files are changed. If you turn the mod off, the normal Start menu is back.</li>
+<li>The mod doesn't go online. Windhawk itself downloads symbols from Microsoft on the first
+start and after some Windows updates, which can take a minute.</li>
+<li>It's for 64-bit Windows 11. Don't use it together with another mod that replaces the
+Start menu.</li>
+<li>The menu is in English or German.</li>
+</ul>
+<p>Photos in the pictures: <a href="https://unsplash.com/photos/uwbajDCODj4">Anders Jildén</a>,
+<a href="https://unsplash.com/photos/jWM64nraN_Y">Dave Hoefler</a> and
+<a href="https://unsplash.com/photos/K2s_YE031CA">Mark Harpur</a> on Unsplash.</p>
+]]></content>
+        <author>
+            <name>Pouyan</name>
+            <uri>https://github.com/Pouyand2</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Snipping Tool clipboard fix 1.0]]></title>
+        <id>https://windhawk.net/mods/snipping-tool-clipboard-fix#e2a1594b255c472550d3be899a4e105d75801017</id>
+        <link href="https://windhawk.net/mods/snipping-tool-clipboard-fix"/>
+        <updated>2026-12-26T20:00:40.000Z</updated>
+        <content type="html"><![CDATA[<h1>Snipping Tool clipboard fix</h1>
+<p>Sometimes a screenshot taken with Snipping Tool can't be pasted: the paste is
+empty, or every app that uses the clipboard hangs until something unrelated
+happens, such as switching virtual desktops. This mod fixes that.</p>
+<p><img src="https://raw.githubusercontent.com/anis84dz/windhawk-mods/mod-images/snipping-tool-clipboard-fix.gif" alt="Without the mod the paste fails, with the mod it works"></p>
+<p>The bug is random, so for this recording Snipping Tool was briefly paused while
+it opened the clipboard, both without and with the mod.</p>
+<h2>What goes wrong</h2>
+<p>After a capture, Snipping Tool calls <code>Clipboard.Flush</code>. While the clipboard is
+open, <code>windows.applicationmodel.datatransfer.dll</code> waits for a &quot;picture is
+ready&quot; message with <code>MsgWaitForMultipleObjectsEx</code>, but without the
+<code>MWMO_INPUTAVAILABLE</code> flag. If the message is already in the queue and was
+already seen when the wait starts, it doesn't end the wait. Snipping Tool then
+sleeps with the clipboard locked until any new message arrives.</p>
+<h2>What the mod does</h2>
+<p>It adds the missing flag to that one wait, only in Snipping Tool. Nothing else
+is changed, and there are no settings. If Microsoft adds the flag, the mod does
+nothing.</p>
+<h2>Notes</h2>
+<ul>
+<li>Tested with Snipping Tool 11.2610.26.0 on 64-bit Windows 11 (build 26300).
+Not tested on ARM64.</li>
+<li>To see it working, turn on the mod's debug logging and take a screenshot. The
+log shows &quot;Clipboard wait: MWMO_INPUTAVAILABLE added&quot;.</li>
+<li>Windows builds that handle Win+Shift+S without Snipping Tool don't need it.</li>
+</ul>
+]]></content>
+        <author>
+            <name>anis</name>
+            <uri>https://github.com/anis84dz</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Icon Shapes 2.0.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-icon-shapes#164cdd81721dec8506de65ba34f21b172c9caa1b</id>
+        <link href="https://windhawk.net/mods/taskbar-icon-shapes"/>
+        <updated>2026-12-26T20:00:35.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Icon Shapes</h1>
+<p>Give your app icons and the Start button a new shape. Pick from 39 shapes,
+including circles, squircles, flowers, clouds, hearts and blobs. Icons are
+cropped live, and your icon files are never modified.</p>
+<h2>Examples</h2>
+<p><img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120116.png" alt="Example 1">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120129.png" alt="Example 2">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120141.png" alt="Example 3">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120154.png" alt="Example 4">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120205.png" alt="Example 5">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120247.png" alt="Example 6"></p>
+<h2>All Shapes</h2>
+<p><img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/taskbar-icon-shapes-preview.png" alt="All shapes"></p>
+<h2>Fit styles</h2>
+<ul>
+<li><strong>Cover</strong>: the icon fills the shape, keeping its proportions.</li>
+<li><strong>Stretch</strong>: the icon is stretched to the shape's bounds.</li>
+<li><strong>Contain</strong>: the whole icon fits inside the shape.</li>
+<li><strong>Original</strong>: native icon size, only cropped.</li>
+</ul>
+<h2>Background</h2>
+<p>Add a colored background behind each icon, with your own color and opacity.
+This makes the shape visible on icons with transparent edges.</p>
+<h2>Settings</h2>
+<ul>
+<li>Shape, shape size and corner radius</li>
+<li>Fit style and icon zoom</li>
+<li>Background color and opacity</li>
+<li>Start button on/off, with its own zoom</li>
+<li>Hide the running indicator or the hover/active background</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>Windows 11 only.</li>
+<li>Search, Task view, Widgets, tray icons and the separators of the Taskbar Icon
+Separators mod are left untouched.</li>
+<li>Round or irregular icons can leave gaps in some shapes: raise the icon zoom or
+add a background.</li>
+<li>Keep the shape size at or below about 40 with the default taskbar height.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Abriham</name>
+            <uri>https://github.com/abrihamdemisse</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Shine On Me - Window Glow 1.0]]></title>
+        <id>https://windhawk.net/mods/shine-on-me-window-glow#033eeb0eace3511363960404feb72b00cf142593</id>
+        <link href="https://windhawk.net/mods/shine-on-me-window-glow"/>
+        <updated>2026-12-26T20:00:29.000Z</updated>
+        <content type="html"><![CDATA[<h1>Shine On Me - Window Glow</h1>
+<p><img src="https://i.imgur.com/LbbOPhB.gif" alt="Shine On Me - Window Glow Demo"></p>
+<p><img src="https://i.imgur.com/MICJtcO.png" alt="Shine On Me - Window Glow Screenshot 1"></p>
+<p><img src="https://i.imgur.com/GtCiD16.png" alt="Shine On Me - Window Glow Screenshot 2"></p>
+<p>A customizable active-window glow with rounded-corner-aware two-color edges and broad, diffuse smoke-like color transitions,
+manual HEX input, and optional animation.</p>
+<h2>Colors</h2>
+<p>Choose <strong>Main color</strong> for the left and bottom edges, then choose <strong>Second
+color</strong> directly below it for the top and right edges. Both menus contain the
+same ready-made palette. To use a single color around the whole frame, simply
+select the same color in both menus. For custom shades, choose <strong>Custom HEX
+color</strong> in either menu; the corresponding manual HEX field is placed at the
+end of the settings.</p>
+<h2>Effects</h2>
+<p>Choose Soft, Balanced, or Neon Edge. Adjust intensity, glow size, softness,
+opacity, and corner radius. Animation options include breathing pulse, two-color flow, color cycle,
+rainbow perimeter, rainbow wave, heartbeat, shimmer, comet sweep, neon flicker,
+slow ripple, and Random mix (automatically selects a different animation every minute). Dual-color corner junctions use broad feathered blending for a diffuse, smoke-like transition across all glow styles.</p>
+<p>The glow is drawn in a separate click-through overlay and does not activate
+or intercept clicks intended for the active window. During window movement,
+location events reposition the cached overlay directly instead of rebuilding
+the glow bitmap on every movement event.</p>
+<h2>Notes</h2>
+<ul>
+<li>Minimized windows are skipped. Maximized windows can be enabled or disabled in settings; when enabled, the glow is restricted to the bottom edge to avoid title-bar and top-corner artifacts.</li>
+<li>Some elevated, protected, exclusive-fullscreen, or unusual windows may not
+be trackable in every configuration.</li>
+<li>Color picker and slider presentation requires Windhawk 2.0; compatibility
+markers keep the settings block valid on Windhawk 1.x, where these appear
+as ordinary editable fields.</li>
+</ul>
+<hr>
+<h1>Shine On Me - Window Glow (Türkçe)</h1>
+<p>Etkin pencerenin çevresine; yuvarlatılmış köşeleri takip eden, iki renkli kenarlara,
+geniş ve dağınık sis benzeri renk geçişlerine, manuel HEX renk girişine ve isteğe
+bağlı animasyonlara sahip, özelleştirilebilir bir ışık efekti ekler.</p>
+<h2>Renkler</h2>
+<p>Sol ve alt kenarlar için <strong>Ana renk</strong> seçeneğini, üst ve sağ kenarlar için hemen
+altındaki <strong>İkinci renk</strong> seçeneğini kullanın. Her iki menüde de aynı hazır renk
+paleti bulunur. Çerçevenin tamamında tek renk kullanmak için iki menüde de aynı
+rengi seçin. Özel renk kullanmak için ilgili menüden <strong>Özel HEX rengi</strong> seçin;
+manuel HEX giriş alanları ayarların en altında bulunur.</p>
+<h2>Efektler</h2>
+<p>Soft, Balanced veya Neon Edge stillerinden birini seçin. Yoğunluk, ışık boyutu,
+yumuşaklık, opaklık ve köşe yarıçapını ayarlayın. Animasyon seçenekleri arasında
+nefes alma efekti, iki renkli akış, renk döngüsü, gökkuşağı çevresi, gökkuşağı
+dalgası, kalp atışı, parıltı, kayan ışık, neon titremesi, yavaş dalgalanma ve
+Random mix bulunur. Random mix, her dakika otomatik olarak farklı bir animasyon
+seçer. Çift renkli köşe birleşimlerinde, tüm glow stillerinde geniş ve yumuşak
+renk karışımı kullanılır.</p>
+<p>Işık efekti ayrı ve tıklamaları geçiren bir katmanda çizilir; etkin pencereyi
+etkinleştirmez ve pencereye gönderilen tıklamaları engellemez. Pencere taşınırken
+her hareket olayında ışık bitmap'ini yeniden oluşturmak yerine, önbelleğe alınmış
+katmanın konumu doğrudan güncellenir.</p>
+<h2>Notlar</h2>
+<ul>
+<li>Simge durumuna küçültülmüş pencereler atlanır. Büyütülmüş pencerelerde efektin
+gösterilmesi ayarlardan açılıp kapatılabilir. Açık olduğunda başlık çubuğu ve
+üst köşe sorunlarını önlemek için efekt yalnızca alt kenarda gösterilir.</li>
+<li>Yönetici yetkisi gerektiren, korumalı, özel tam ekran veya alışılmadık bazı
+pencereler her yapılandırmada izlenemeyebilir.</li>
+<li>Renk seçici ve kaydırıcı görünümü Windhawk 2.0 gerektirir. Windhawk 1.x
+sürümlerinde uyumluluk işaretleri sayesinde ayarlar normal düzenlenebilir
+alanlar olarak görüntülenir.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DahaSakinOlamazdim</name>
+            <uri>https://github.com/DahaSakinOlamazdim</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windhawk UI Translator 0.2]]></title>
         <id>https://windhawk.net/mods/windhawk-ui-translator#82ce073ae52d369aa367761cb9b899a70d00bf13</id>
@@ -398,80 +629,6 @@ desktops.</li>
         <author>
             <name>J.vps</name>
             <uri>https://github.com/JotaVPS</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Icon Pop-Up Animation 1.1.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-icon-pop-up-animation#08d9450844828af3e49ab91c8072b09f4548baca</id>
-        <link href="https://windhawk.net/mods/taskbar-icon-pop-up-animation"/>
-        <updated>2026-12-26T11:02:25.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Support vertical taskbars and keep enlarged tray buttons inside the screen edge on secondary monitors.</li>
-<li>Use higher-resolution app icons during animation when matching artwork is available. Restore native icons afterward so reused buttons can display the new app.</li>
-<li>Improve the sharpness of the clock, date, language indicator and supported tray symbols.</li>
-<li>Add a separate option to enlarge notification icons. By default they move at their original size.</li>
-<li>Reuse graphics resources between hovers and reduce repeated layout work.</li>
-</ul>
-]]></content>
-        <author>
-            <name>VibeHurt</name>
-            <uri>https://github.com/VibeHurt</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.2.1]]></title>
-        <id>https://windhawk.net/mods/skyglass-live-weather#34387833875a6f392e11517dedec267fda422e52</id>
-        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
-        <updated>2026-12-26T11:02:20.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Lock screen: the card no longer covers the media player. Reported by Reizaru404.</li>
-<li>Lock screen: the wallpaper behind the hourly forecast is blurred. Requested by Reizaru404.</li>
-<li>New setting: invert touchpad scrolling. Requested by Reizaru404.</li>
-<li>Lock screen: less work when the display is off.</li>
-</ul>
-]]></content>
-        <author>
-            <name>EvZem</name>
-            <uri>https://github.com/EvZem1</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar AI Usage 1.0.5]]></title>
-        <id>https://windhawk.net/mods/taskbar-ai-usage#70dea6595be165d43a9a455a6cdbd70040252f58</id>
-        <link href="https://windhawk.net/mods/taskbar-ai-usage"/>
-        <updated>2026-12-26T11:02:15.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Antigravity CLI: the hidden runs no longer let the CLI's updater open a console window that took focus from full-screen games, and automatic runs wait while a full-screen app is active.</li>
-<li>Antigravity CLI: it is also found when installed with WinGet.</li>
-<li>Antigravity CLI: when it can't read the quota, the flyout says why, for example that the CLI needs you to sign in. After repeated failures it is tried less often until it works again.</li>
-<li>Antigravity: if the app doesn't report the Gemini quota, the mod asks the CLI when you allowed it and adds its Gemini quota if the rest agrees with the app. Otherwise it says that Gemini wasn't reported, and also when the CLI may be signed in to another account.</li>
-<li>Antigravity: an older reading no longer replaces a newer one, switching between the app and the CLI no longer raises an alert unless the same quota window crossed the threshold, and with the app closed, CLI readings no longer show a plan badge that may belong to another account.</li>
-<li><strong>Find accounts</strong> and <strong>Rescan</strong> also add Antigravity when its app, IDE, VS Code extension or CLI is installed. If you already answered that question, use <strong>Rescan</strong> to add it.</li>
-<li>Antigravity: another editor is no longer taken for Antigravity because of a workspace or user folder with that name.</li>
-<li>Notifications: after you sign in to Windows, new ones show the mod's name and icon again instead of an internal ID. The mod's earlier notifications are cleared before the first new one after each sign-in.</li>
-<li>The &quot;+&quot; tile no longer keeps saying that the stored settings could not be read after they are saved again.</li>
-<li>Claude: accounts that keep being rate-limited no longer retry at the same moment.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sof2245</name>
-            <uri>https://github.com/Sof2245</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Folder Bookmarks Bar 0.8.40]]></title>
-        <id>https://windhawk.net/mods/explorer-folder-bookmarks-bar#4858e036b2610133d99e1c6e7dcff81e8adb5b4b</id>
-        <link href="https://windhawk.net/mods/explorer-folder-bookmarks-bar"/>
-        <updated>2026-12-26T10:00:33.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New: <strong>Folder icon size</strong> and <strong>Folder font size</strong> settings for bookmark and recent-folder buttons. Changes apply to open windows right away.</li>
-<li>New: right-click <strong>+</strong> and choose <strong>Sort by name</strong> to sort the bookmarks once, from A to Z. Numbers sort naturally (Folder 2 before Folder 10), folders with the same name are ordered by path, and you can still drag bookmarks to rearrange them.</li>
-<li>Fixed: portable Windhawk now keeps the bookmarks when there is more than one.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Maxim Fomin</name>
-            <uri>https://github.com/MaxITService</uri>
         </author>
     </entry>
 </feed>

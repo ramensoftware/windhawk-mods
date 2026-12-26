@@ -2,12 +2,243 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-26T19:03:32.000Z</updated>
+    <updated>2026-12-26T20:00:45.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Clean Start Menu 1.0.0]]></title>
+        <id>https://windhawk.net/mods/clean-start-menu#3d86da60dd0bd5586315733cf916443de56eaca2</id>
+        <link href="https://windhawk.net/mods/clean-start-menu"/>
+        <updated>2026-12-26T20:00:45.000Z</updated>
+        <content type="html"><![CDATA[<h1>Clean Start Menu</h1>
+<p>A Start menu with two columns like in Windows 7, but made to fit Windows 11. Your apps are
+on the left, your folders on the right. No ads, no recommended files, no web results.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/hero.jpg" alt="Clean Start Menu on a Windows 11 desktop"></p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/demo.webp" alt="Short video of the menu, the designs and the backgrounds"></p>
+<h2>Designs</h2>
+<p>There are six: Standard, Round, Split, Slim, Header and Grid. You can switch between them
+on the Settings tab.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/designs.jpg" alt="Standard, Round, Split, Slim, Header and Grid"></p>
+<h2>Backgrounds</h2>
+<p>If there's a bright window behind the menu, the glass gets a bit darker so you can still
+read the text.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/backgrounds.jpg" alt="Acrylic, Blur, Liquid Glass, Aero, Clear and Solid"></p>
+<p>The menu follows the light or dark mode of Windows, or you pick your own color.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/colors.jpg" alt="Light mode, dark mode and a custom color"></p>
+<h2>Search</h2>
+<p>Open the menu and start typing. It finds programs, Windows settings and files, and small
+typos are okay. Enter opens the first result, or you pick another one with the arrow keys.
+Ctrl+Shift+Enter starts a program as administrator.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/search.jpg" alt="Searching for &quot;sound&quot;, &quot;blutooth&quot; and &quot;wallpaper&quot;"></p>
+<h2>Effects</h2>
+<p>They're off by default and work with every design.</p>
+<p><img src="https://raw.githubusercontent.com/Pouyand2/clean-start-menu/main/images/effects.webp" alt="Short video of the effects and the colors"></p>
+<ul>
+<li>Glow: the menu lights up in the color of the app you're pointing at.</li>
+<li>Light edge: a light follows your mouse along the edge of the menu.</li>
+<li>Mono: app icons stay grey until you point at them.</li>
+</ul>
+<h2>Changing what's in the menu</h2>
+<ul>
+<li>Right-click a program and choose <em>Add to Start menu</em>. You can drag your apps to sort them.
+By default, the rest of the list is filled with the apps you use most.</li>
+<li>Right-click the right side to add a folder, or to move or remove entries. If you removed
+one of the built-in entries, you can get it back there too.</li>
+<li>Click your picture to open your user folder.</li>
+</ul>
+<h2>Compared to other Start menu mods</h2>
+<p>This is its own menu, not a restyled version of the Windows one. It's a small window with two
+columns, so there's no fullscreen launcher, no tiles and no extra dock or bar.</p>
+<h2>Notes</h2>
+<ul>
+<li>It opens with the Windows key and the Start button. You can turn off either one if you
+want to keep the normal menu there.</li>
+<li>Win+X, right-clicking the Start button and Win+S work as before.</li>
+<li>The Windows 11 taskbar stays as it is. The one in the pictures is Clean Taskbar, another
+mod of mine.</li>
+<li>No Windows files are changed. If you turn the mod off, the normal Start menu is back.</li>
+<li>The mod doesn't go online. Windhawk itself downloads symbols from Microsoft on the first
+start and after some Windows updates, which can take a minute.</li>
+<li>It's for 64-bit Windows 11. Don't use it together with another mod that replaces the
+Start menu.</li>
+<li>The menu is in English or German.</li>
+</ul>
+<p>Photos in the pictures: <a href="https://unsplash.com/photos/uwbajDCODj4">Anders Jildén</a>,
+<a href="https://unsplash.com/photos/jWM64nraN_Y">Dave Hoefler</a> and
+<a href="https://unsplash.com/photos/K2s_YE031CA">Mark Harpur</a> on Unsplash.</p>
+]]></content>
+        <author>
+            <name>Pouyan</name>
+            <uri>https://github.com/Pouyand2</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Snipping Tool clipboard fix 1.0]]></title>
+        <id>https://windhawk.net/mods/snipping-tool-clipboard-fix#e2a1594b255c472550d3be899a4e105d75801017</id>
+        <link href="https://windhawk.net/mods/snipping-tool-clipboard-fix"/>
+        <updated>2026-12-26T20:00:40.000Z</updated>
+        <content type="html"><![CDATA[<h1>Snipping Tool clipboard fix</h1>
+<p>Sometimes a screenshot taken with Snipping Tool can't be pasted: the paste is
+empty, or every app that uses the clipboard hangs until something unrelated
+happens, such as switching virtual desktops. This mod fixes that.</p>
+<p><img src="https://raw.githubusercontent.com/anis84dz/windhawk-mods/mod-images/snipping-tool-clipboard-fix.gif" alt="Without the mod the paste fails, with the mod it works"></p>
+<p>The bug is random, so for this recording Snipping Tool was briefly paused while
+it opened the clipboard, both without and with the mod.</p>
+<h2>What goes wrong</h2>
+<p>After a capture, Snipping Tool calls <code>Clipboard.Flush</code>. While the clipboard is
+open, <code>windows.applicationmodel.datatransfer.dll</code> waits for a &quot;picture is
+ready&quot; message with <code>MsgWaitForMultipleObjectsEx</code>, but without the
+<code>MWMO_INPUTAVAILABLE</code> flag. If the message is already in the queue and was
+already seen when the wait starts, it doesn't end the wait. Snipping Tool then
+sleeps with the clipboard locked until any new message arrives.</p>
+<h2>What the mod does</h2>
+<p>It adds the missing flag to that one wait, only in Snipping Tool. Nothing else
+is changed, and there are no settings. If Microsoft adds the flag, the mod does
+nothing.</p>
+<h2>Notes</h2>
+<ul>
+<li>Tested with Snipping Tool 11.2610.26.0 on 64-bit Windows 11 (build 26300).
+Not tested on ARM64.</li>
+<li>To see it working, turn on the mod's debug logging and take a screenshot. The
+log shows &quot;Clipboard wait: MWMO_INPUTAVAILABLE added&quot;.</li>
+<li>Windows builds that handle Win+Shift+S without Snipping Tool don't need it.</li>
+</ul>
+]]></content>
+        <author>
+            <name>anis</name>
+            <uri>https://github.com/anis84dz</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Icon Shapes 2.0.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-icon-shapes#164cdd81721dec8506de65ba34f21b172c9caa1b</id>
+        <link href="https://windhawk.net/mods/taskbar-icon-shapes"/>
+        <updated>2026-12-26T20:00:35.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Icon Shapes</h1>
+<p>Give your app icons and the Start button a new shape. Pick from 39 shapes,
+including circles, squircles, flowers, clouds, hearts and blobs. Icons are
+cropped live, and your icon files are never modified.</p>
+<h2>Examples</h2>
+<p><img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120116.png" alt="Example 1">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120129.png" alt="Example 2">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120141.png" alt="Example 3">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120154.png" alt="Example 4">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120205.png" alt="Example 5">
+<img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/Screenshot%202026-12-24%20120247.png" alt="Example 6"></p>
+<h2>All Shapes</h2>
+<p><img src="https://raw.githubusercontent.com/abrihamdemisse/public_storage/0400a7c717ae93ceab3ad41dd99c73cb730d78e8/Photos/taskbar-icon-shapes-preview.png" alt="All shapes"></p>
+<h2>Fit styles</h2>
+<ul>
+<li><strong>Cover</strong>: the icon fills the shape, keeping its proportions.</li>
+<li><strong>Stretch</strong>: the icon is stretched to the shape's bounds.</li>
+<li><strong>Contain</strong>: the whole icon fits inside the shape.</li>
+<li><strong>Original</strong>: native icon size, only cropped.</li>
+</ul>
+<h2>Background</h2>
+<p>Add a colored background behind each icon, with your own color and opacity.
+This makes the shape visible on icons with transparent edges.</p>
+<h2>Settings</h2>
+<ul>
+<li>Shape, shape size and corner radius</li>
+<li>Fit style and icon zoom</li>
+<li>Background color and opacity</li>
+<li>Start button on/off, with its own zoom</li>
+<li>Hide the running indicator or the hover/active background</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>Windows 11 only.</li>
+<li>Search, Task view, Widgets, tray icons and the separators of the Taskbar Icon
+Separators mod are left untouched.</li>
+<li>Round or irregular icons can leave gaps in some shapes: raise the icon zoom or
+add a background.</li>
+<li>Keep the shape size at or below about 40 with the default taskbar height.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Abriham</name>
+            <uri>https://github.com/abrihamdemisse</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Shine On Me - Window Glow 1.0]]></title>
+        <id>https://windhawk.net/mods/shine-on-me-window-glow#033eeb0eace3511363960404feb72b00cf142593</id>
+        <link href="https://windhawk.net/mods/shine-on-me-window-glow"/>
+        <updated>2026-12-26T20:00:29.000Z</updated>
+        <content type="html"><![CDATA[<h1>Shine On Me - Window Glow</h1>
+<p><img src="https://i.imgur.com/LbbOPhB.gif" alt="Shine On Me - Window Glow Demo"></p>
+<p><img src="https://i.imgur.com/MICJtcO.png" alt="Shine On Me - Window Glow Screenshot 1"></p>
+<p><img src="https://i.imgur.com/GtCiD16.png" alt="Shine On Me - Window Glow Screenshot 2"></p>
+<p>A customizable active-window glow with rounded-corner-aware two-color edges and broad, diffuse smoke-like color transitions,
+manual HEX input, and optional animation.</p>
+<h2>Colors</h2>
+<p>Choose <strong>Main color</strong> for the left and bottom edges, then choose <strong>Second
+color</strong> directly below it for the top and right edges. Both menus contain the
+same ready-made palette. To use a single color around the whole frame, simply
+select the same color in both menus. For custom shades, choose <strong>Custom HEX
+color</strong> in either menu; the corresponding manual HEX field is placed at the
+end of the settings.</p>
+<h2>Effects</h2>
+<p>Choose Soft, Balanced, or Neon Edge. Adjust intensity, glow size, softness,
+opacity, and corner radius. Animation options include breathing pulse, two-color flow, color cycle,
+rainbow perimeter, rainbow wave, heartbeat, shimmer, comet sweep, neon flicker,
+slow ripple, and Random mix (automatically selects a different animation every minute). Dual-color corner junctions use broad feathered blending for a diffuse, smoke-like transition across all glow styles.</p>
+<p>The glow is drawn in a separate click-through overlay and does not activate
+or intercept clicks intended for the active window. During window movement,
+location events reposition the cached overlay directly instead of rebuilding
+the glow bitmap on every movement event.</p>
+<h2>Notes</h2>
+<ul>
+<li>Minimized windows are skipped. Maximized windows can be enabled or disabled in settings; when enabled, the glow is restricted to the bottom edge to avoid title-bar and top-corner artifacts.</li>
+<li>Some elevated, protected, exclusive-fullscreen, or unusual windows may not
+be trackable in every configuration.</li>
+<li>Color picker and slider presentation requires Windhawk 2.0; compatibility
+markers keep the settings block valid on Windhawk 1.x, where these appear
+as ordinary editable fields.</li>
+</ul>
+<hr>
+<h1>Shine On Me - Window Glow (Türkçe)</h1>
+<p>Etkin pencerenin çevresine; yuvarlatılmış köşeleri takip eden, iki renkli kenarlara,
+geniş ve dağınık sis benzeri renk geçişlerine, manuel HEX renk girişine ve isteğe
+bağlı animasyonlara sahip, özelleştirilebilir bir ışık efekti ekler.</p>
+<h2>Renkler</h2>
+<p>Sol ve alt kenarlar için <strong>Ana renk</strong> seçeneğini, üst ve sağ kenarlar için hemen
+altındaki <strong>İkinci renk</strong> seçeneğini kullanın. Her iki menüde de aynı hazır renk
+paleti bulunur. Çerçevenin tamamında tek renk kullanmak için iki menüde de aynı
+rengi seçin. Özel renk kullanmak için ilgili menüden <strong>Özel HEX rengi</strong> seçin;
+manuel HEX giriş alanları ayarların en altında bulunur.</p>
+<h2>Efektler</h2>
+<p>Soft, Balanced veya Neon Edge stillerinden birini seçin. Yoğunluk, ışık boyutu,
+yumuşaklık, opaklık ve köşe yarıçapını ayarlayın. Animasyon seçenekleri arasında
+nefes alma efekti, iki renkli akış, renk döngüsü, gökkuşağı çevresi, gökkuşağı
+dalgası, kalp atışı, parıltı, kayan ışık, neon titremesi, yavaş dalgalanma ve
+Random mix bulunur. Random mix, her dakika otomatik olarak farklı bir animasyon
+seçer. Çift renkli köşe birleşimlerinde, tüm glow stillerinde geniş ve yumuşak
+renk karışımı kullanılır.</p>
+<p>Işık efekti ayrı ve tıklamaları geçiren bir katmanda çizilir; etkin pencereyi
+etkinleştirmez ve pencereye gönderilen tıklamaları engellemez. Pencere taşınırken
+her hareket olayında ışık bitmap'ini yeniden oluşturmak yerine, önbelleğe alınmış
+katmanın konumu doğrudan güncellenir.</p>
+<h2>Notlar</h2>
+<ul>
+<li>Simge durumuna küçültülmüş pencereler atlanır. Büyütülmüş pencerelerde efektin
+gösterilmesi ayarlardan açılıp kapatılabilir. Açık olduğunda başlık çubuğu ve
+üst köşe sorunlarını önlemek için efekt yalnızca alt kenarda gösterilir.</li>
+<li>Yönetici yetkisi gerektiren, korumalı, özel tam ekran veya alışılmadık bazı
+pencereler her yapılandırmada izlenemeyebilir.</li>
+<li>Renk seçici ve kaydırıcı görünümü Windhawk 2.0 gerektirir. Windhawk 1.x
+sürümlerinde uyumluluk işaretleri sayesinde ayarlar normal düzenlenebilir
+alanlar olarak görüntülenir.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DahaSakinOlamazdim</name>
+            <uri>https://github.com/DahaSakinOlamazdim</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Image Watermark 1.0]]></title>
         <id>https://windhawk.net/mods/explorer-image-watermark#33698c260f946aae615545fa27be14777d10cd7c</id>
@@ -1079,286 +1310,6 @@ When nothing is see-through, because Transparency or Windows' Transparency effec
         <author>
             <name>stephenrblake</name>
             <uri>https://github.com/stephenrblake</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Icon Pop-Up Animation 1.0.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-icon-pop-up-animation#8a359a18dcb6702a254507ae6578650bb6be1301</id>
-        <link href="https://windhawk.net/mods/taskbar-icon-pop-up-animation"/>
-        <updated>2026-12-23T12:02:05.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Icon Pop-Up Animation</h1>
-<p>Hover over an app to lift its icon beyond the taskbar edge. Nearby icons
-follow the pointer in a smooth wave. The taskbar keeps its normal height,
-and notification badges and running indicators move with their buttons.</p>
-<p><img src="https://raw.githubusercontent.com/VibeHurt/windhawk-mods/overhang-media/preview.gif" alt="Taskbar Icon Pop-Up Animation in action"></p>
-<h2>Why a separate mod?</h2>
-<p>Taskbar Dock Animation and Taskbar Dock Animation Plus scale buttons inside
-the taskbar, where the edge can clip them. This mod uses a separate
-click-through window and live composition surfaces. It manages the window,
-tracks button positions and restores the native visuals when the wave ends.
-Each horizontal taskbar has its own animation window and display scale.
-Keeping it separate lets users keep the standard taskbar
-height and choose motion without magnification or include the system tray.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Maximum scale</strong> controls how far icons move and how large they get.
-Turn off <strong>Enlarge icons</strong> for motion at the original size.</li>
-<li><strong>Effect radius</strong> controls how far the wave spreads to either side.</li>
-<li><strong>Animate system buttons</strong> includes Start, Search, Task View and Widgets.
-Enable <strong>Animate the system tray</strong> as well for the clock, language
-selector and quick settings. Show desktop stays in place.</li>
-</ul>
-<h2>Compatibility</h2>
-<p>Designed for horizontal taskbars at the top or bottom of each
-screen on Windows 11 x64. Disable other taskbar dock animations before use.
-Large scale values can soften icons or cause neighboring buttons to overlap.</p>
-<p>Vibe-coded by <a href="https://github.com/VibeHurt">VibeHurt</a> with OpenAI Codex.</p>
-<h2>Credits</h2>
-<ul>
-<li>Ph0en1x-dev created the original <a href="https://windhawk.net/mods/taskbar-dock-animation">Taskbar Dock Animation</a>.</li>
-<li>incconutwo created the <a href="https://github.com/ramensoftware/windhawk-mods/blob/d8457487c989d6e919c16c2248291af2ae3aa338/mods/taskbar-dock-animation-plus.wh.cpp">Taskbar Dock Animation Plus</a> fork.</li>
-</ul>
-]]></content>
-        <author>
-            <name>VibeHurt</name>
-            <uri>https://github.com/VibeHurt</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Desktop Power Menu 1.0]]></title>
-        <id>https://windhawk.net/mods/desktop-power-menu#4a8de4360e31cad5065e7b8793a91dd47005f9cd</id>
-        <link href="https://windhawk.net/mods/desktop-power-menu"/>
-        <updated>2026-12-23T11:04:48.000Z</updated>
-        <content type="html"><![CDATA[<h1>Desktop Power Menu</h1>
-<p><strong>Hold the middle mouse button on the desktop</strong> and a full-screen power menu
-opens: clock, your own picture and animated buttons to lock, sign out, sleep,
-restart or shut down.</p>
-<p><img src="https://raw.githubusercontent.com/JotaVPS/desktop-power-menu/main/radial-small.png" alt="Radial">
-<em>Radial</em></p>
-<p><img src="https://raw.githubusercontent.com/JotaVPS/desktop-power-menu/main/fan-small.png" alt="Fan">
-<em>Fan</em></p>
-<p><img src="https://raw.githubusercontent.com/JotaVPS/desktop-power-menu/main/pills-small.png" alt="Pills">
-<em>Pills</em></p>
-<h2>How to use it</h2>
-<table>
-<thead>
-<tr>
-<th>Action</th>
-<th>Result</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Hold the wheel on an empty spot of the desktop</td>
-<td>Opens the menu</td>
-</tr>
-<tr>
-<td>Let go of the wheel, then click an option</td>
-<td>Runs it</td>
-</tr>
-<tr>
-<td>Drag to an option and let go (only with <em>Release to select</em>)</td>
-<td>Runs it</td>
-</tr>
-<tr>
-<td><code>Esc</code>, right click or click outside</td>
-<td>Closes</td>
-</tr>
-</tbody>
-</table>
-<p>Restart and shut down ask for a second click (you can turn this off).</p>
-<h2>Make it yours</h2>
-<ul>
-<li><strong>Three layouts:</strong> radial, fan from the bottom, or a row of pills.</li>
-<li><strong>Sizes and placement:</strong> buttons, picture, spacing, text, rotation and offset.</li>
-<li><strong>Colors:</strong> follows your Windows accent color, or set every color yourself.</li>
-<li><strong>Pictures:</strong> center picture (circle, rounded or square), background image,
-frosted or dimmed desktop, and your own icon for each option.</li>
-<li><strong>Clock:</strong> six positions, custom time and date formats.</li>
-<li><strong>Texts:</strong> automatic in English, Spanish, Portuguese, French, German and
-Italian. Rename any option and write your own phrases.</li>
-<li><strong>Options:</strong> reorder, hide or add hibernate.</li>
-</ul>
-<h2>Lightweight</h2>
-<p>While closed it only watches for the middle button. Drawing libraries and
-memory are loaded when the menu opens and released when it closes.</p>
-<hr>
-<h2>En español</h2>
-<p><strong>Mantené apretada la ruedita sobre el escritorio</strong> y se abre el menú de
-energía. Soltá la ruedita y hacé clic en una opción.
-Todo se cambia en la pestaña <strong>Ajustes</strong>: forma, tamaños, colores, imágenes,
-reloj, textos e idioma.</p>
-]]></content>
-        <author>
-            <name>J.vps</name>
-            <uri>https://github.com/JotaVPS</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[QR Code Generator 1.0.0]]></title>
-        <id>https://windhawk.net/mods/qr-code-generator#a820febacd6106159db3252e0664a40e4b99361a</id>
-        <link href="https://windhawk.net/mods/qr-code-generator"/>
-        <updated>2026-12-23T11:04:42.000Z</updated>
-        <content type="html"><![CDATA[<h1>QR Code Generator</h1>
-<p><img src="https://raw.githubusercontent.com/DeepakBalaraman/qr-code-generator/master/assets/screenshot.png" alt="Sample Screenshot"></p>
-<p>Press <strong>Win+Shift+Q</strong> and a small card rises from the taskbar with whatever you
-last copied already turned into a QR code. Type or paste to change the content
-and the code redraws as you type. Copy the image or save it in whatever format
-and folder you like without leaving the card.</p>
-<p>The card opens where the Windows clipboard flyout does - centered just above the
-taskbar, on the monitor you are working on - and closes with <strong>Esc</strong>, with the
-shortcut again, or when you click away. Out of the box it follows the clipboard:
-open it after copying something and that is what you see. The icon it puts in the
-notification area is the other way in, and its left click opens the card too.</p>
-<h2>What it does</h2>
-<ul>
-<li>Reads the clipboard when it opens: text, a copied file from Explorer, or an
-ordinary link. An image on the clipboard gets a clear message instead of a
-broken code.</li>
-<li>Follows the clipboard while the card is open, as long as you have not started
-editing the field yourself.</li>
-<li>Clears or pastes with the two small buttons at the right end of the field, so
-the content can be swapped without reaching for the keyboard.</li>
-<li>Understands what it is looking at. Bare domains such as <code>example.com</code> become
-a working <code>https://</code> link, a copied file becomes a <code>file:///</code> link (drive
-paths open on the same PC, while shared-folder paths can be opened by other
-devices on the network), and the card labels the content as a link, Wi-Fi
-details, a vCard, an email address, a phone number, a location or plain text.</li>
-<li>Shows the QR version, error correction level and character count, and warns
-when the chosen colors are too close together to scan reliably.</li>
-<li>Keeps the modules on whole pixels and supports square, rounded and dot
-modules, so the code stays crisp and scans from the screen.</li>
-<li>Lets you restyle the code itself: the shape and color of the three finder
-squares, an optional two-color gradient across the modules, four ready-made
-color presets, and the quiet zone around them.</li>
-<li>Puts a small picture in the middle of the code when you point it at a logo
-file, stepping up to High error correction while it is there so the code
-still scans.</li>
-<li>Saves the way you want it: ask for a folder and a name every time or save
-straight to your own folder, as PNG, JPG, BMP, GIF, TIFF or a vector SVG, at
-any size from 128 to 4096 pixels, with or without a transparent background
-and with an optional caption underneath.</li>
-<li>Unfolds the same controls inside the card: the sliders button in the header
-shows rows of chips for the shape, the finder, the palette, the presets, the
-colors, the gradient, the save format and the export size, so the code can be
-restyled on the spot instead of through Settings.</li>
-</ul>
-<h2>Shortcuts</h2>
-<ul>
-<li><strong>Win+Shift+Q</strong> opens or closes the card. Rebind it in Settings &gt; Shortcut.</li>
-<li><strong>Esc</strong> closes the card.</li>
-<li><strong>Ctrl+Shift+C</strong> copies the QR image to the clipboard. Clicking the code does
-the same.</li>
-<li><strong>Ctrl+S</strong> saves the code, asking for a folder, a name and a format first
-unless that question is turned off in Settings.</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Shortcut</strong> - the key and the Win, Ctrl, Alt and Shift modifiers.</li>
-<li><strong>Behavior</strong> - whether it follows the clipboard, domain and file path helpers,
-closing on focus loss or after copying, and the tray icon including what a
-left click on it does.</li>
-<li><strong>Placement</strong> - where the card opens: above the taskbar like the clipboard
-flyout, pinned to any corner, edge or the center, or at the pointer. Pick the
-monitor it follows - the active window, the pointer or the primary display -
-and nudge the result with a horizontal and a vertical offset.</li>
-<li><strong>Code</strong> - error correction level with automatic fallback for long text, mask
-pattern, quiet zone, size, module shape, finder pattern style and color, an
-optional gradient, the color style (classic, inverted, accent, custom or one
-of four presets), and an optional logo in the middle with its size.</li>
-<li><strong>Saving</strong> - whether to ask where to save each time, the default format, the
-export size, a transparent background, a caption printed under the code, JPG
-quality, the folder used when it does not ask, and whether the encoded text
-goes into a .txt next to the image.</li>
-<li><strong>Appearance</strong> - light, dark or system theme, the accent color, an accent
-tinted card, how solid the card is, the status line and keyboard hints, and
-the opening animation.</li>
-</ul>
-<h2>Restyling from the card</h2>
-<p>The three-slider button in the header, left of the close button, unfolds the
-design rows inside the card: Shape, Finder, Palette, Presets, Colors, Gradient,
-Format and Export. A click on a chip applies it at once - the code redraws, the
-status line and the save button follow, and the card grows to fit the panel and
-shrinks back when it is folded away. On a short display the rows tighten and the
-code gives up a little size so the buttons stay on screen.</p>
-<p>The four color chips are painted with the color they set and open the Windows
-color picker. Ink and Paper are the module and background colors, Finder paints
-the three corner squares, and Fade is the second color of the gradient;
-right-click the Finder chip to hand it back to Auto, where the finders follow
-the ink again. The Presets chips are painted with their own colors, so a pair
-can be judged before it is applied. The Export row pairs the saved pixel size
-with a transparent background.</p>
-<p>What you pick here is remembered between runs in the mod's own storage, and it
-gives way to the settings: changing any of the same options in Settings clears
-the card's copies, so the settings always have the last word.</p>
-<h2>Good to know</h2>
-<p>Everything happens locally: the mod never sends the content anywhere, and the
-clipboard is only read to build the code in front of you.</p>
-<p>A QR code carries text, so a screenshot or photo on the clipboard cannot become
-one. The field shows a single line, which is what links and Wi-Fi details use;
-line breaks in copied text are kept in the code.</p>
-<p>Very long text is capped by the QR standard. When it no longer fits, the card
-says so, and with <strong>Adaptive error correction</strong> on it first retries at a lower
-error correction level. Text that could never fit is not shoved into the field at
-all: the card keeps what you had and tells you the copy in the clipboard was
-ignored.</p>
-<p>A transparent background is kept by PNG, TIFF and SVG. JPG, BMP and GIF have no
-real transparency, so they always get the background color instead. SVG is
-vector output: the code stays sharp at any size, and every shape in it is the
-one you see in the card.</p>
-<p>A logo covers modules, so the code switches to High error correction while one
-is set and long text walks down the adaptive ladder from there. Keep the logo
-small - a fifth of the code's width or less is a good start - and scan the saved
-file once before it goes anywhere important. If the file cannot be read, the
-status line says so instead of quietly leaving the logo out.</p>
-<p>A caption is printed under the code in the saved file, which means it needs an
-opaque strip to sit on, so setting one turns the transparent background off for
-that save. The SVG keeps the caption as real text, so it stays sharp at any
-size, and the logo goes in as embedded image data so the file has no outside
-dependencies.</p>
-<p>The save dialog opens in the folder you used last and starts on a timestamped
-name, and it swaps the extension whenever you pick another format, so a JPG is
-never written with a .png on it.</p>
-<p>The mod runs in a small process of its own rather than inside Explorer, so an
-Explorer restart does not take it down.</p>
-<h2>Credits</h2>
-<p>QR encoding is <a href="https://github.com/nayuki/QR-Code-generator">Project Nayuki's QR Code generator library</a>
-(MIT). It is embedded in the source with its copyright notice and adapted to
-build without exceptions. Thanks, Nayuki.</p>
-]]></content>
-        <author>
-            <name>DpakB</name>
-            <uri>https://github.com/DeepakBalaraman</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Liquid Glass Context Menu 1.0.0]]></title>
-        <id>https://windhawk.net/mods/liquid-glass-context-menu#677dc23ae457eade77c4a79c5083edd7b5973a9b</id>
-        <link href="https://windhawk.net/mods/liquid-glass-context-menu"/>
-        <updated>2026-12-23T11:04:36.000Z</updated>
-        <content type="html"><![CDATA[<h1>Liquid Glass Context Menu</h1>
-<p>Replaces classic Win32 right-click menus in <code>explorer.exe</code> with <strong>Pure Optical Liquid Glass</strong> or <strong>Frosted Glass</strong>, a <strong>smooth refracting Liquid Glass hover pill</strong>, <strong>crisp DirectWrite typography</strong>, and <strong>Windows 11 style icons</strong> — while leaving your Taskbar completely untouched.</p>
-<h2>Preview</h2>
-<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/Screen%20Recording%202026-12-20%20125537.gif" alt="Liquid Glass Context Menu Preview"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Per-Context Glass Styles</strong>: Use <strong>Pure Liquid Glass</strong> on the Desktop and <strong>Frosted Glass</strong> in File Explorer (both customizable) while keeping a refracting <strong>Liquid Glass hover pill</strong> and tactile press feedback in both modes.</li>
-<li><strong>Adaptive Black &amp; White Contrast</strong>: Automatically samples the live backdrop behind each menu and submenu when it opens to choose dark or light text.</li>
-<li><strong>Crisp DirectWrite Typography</strong>: Renders smooth, normal-weight <code>Segoe UI</code> (or any custom installed font / <code>.ttf</code> file) with grayscale DirectWrite antialiasing.</li>
-<li><strong>Windows 11 Top Action Strip</strong>: Quick-access bar with icons and labels for Cut, Copy, Paste, Rename, Share, and Delete (switchable between labeled, icon-only, or classic vertical list).</li>
-<li><strong>Real App &amp; Official Fluent Icons</strong>: Displays native 32-bit icons from Explorer and installed apps alongside official Windows Fluent / MDL2 shell icons, with smooth cascading submenus and automatic dismissal on <code>Alt+Tab</code> or focus change.</li>
-<li><strong>Zero Idle Overhead &amp; Accessibility</strong>: Hooks and timers run only while a context menu is open (<code>0%</code> idle CPU), and menus automatically fall back to native Windows menus when a screen reader is active.</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li><strong>Windows 11</strong>: Applies to classic Win32 Explorer menus (e.g. after clicking <em>Show more options</em> or when classic context menus are enabled) as well as standard Win32 popup menus inside <code>explorer.exe</code>.</li>
-<li><strong>Display Language</strong>: Native app icons work in all languages; the top quick-action strip and Fluent shell icon matching currently rely on English display labels.</li>
-<li><strong>Backdrop</strong>: The glass backdrop is captured once when each menu opens (static snapshot while open).</li>
-</ul>
-]]></content>
-        <author>
-            <name>neel0012-r</name>
-            <uri>https://github.com/neel0012-r</uri>
         </author>
     </entry>
 </feed>
