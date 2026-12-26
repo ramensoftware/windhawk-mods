@@ -150,14 +150,14 @@
     },
     "alembiq-weather-desktop-overlay": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1796087729009,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "alembiq",
@@ -210,14 +210,14 @@
     },
     "always-on-top-for-windows": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 45,
         "published": 1797161155820,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797161155820,
-        "users": 3
+        "users": 5
       },
       "metadata": {
         "author": "Tejash",
@@ -269,14 +269,14 @@
     },
     "app-groups": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 45,
         "published": 1796900175407,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796900175407,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -394,14 +394,14 @@
     },
     "better-volume-control": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 30,
         "published": 1798135559708,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798135559708,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -538,14 +538,14 @@
     },
     "center-all-windows": {
       "details": {
-        "defaultSorting": 72,
+        "defaultSorting": 80,
         "published": 1796449602806,
         "rating": 8,
         "ratingBreakdown": [0, 0, 1, 0, 1],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1797916681241,
-        "users": 9
+        "users": 10
       },
       "metadata": {
         "author": "akilluminati47",
@@ -718,14 +718,14 @@
     },
     "clean-start-menu": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1798172519426,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798172519426,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -1205,14 +1205,14 @@
     },
     "drag-afterimage-trail": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1798110545911,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798110545911,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "NovaTweaking",
@@ -1272,14 +1272,14 @@
     },
     "dynamic-fluid-hud": {
       "details": {
-        "defaultSorting": 60,
+        "defaultSorting": 70,
         "published": 1797692824766,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797692824766,
-        "users": 6
+        "users": 7
       },
       "metadata": {
         "architecture": [
@@ -1362,14 +1362,14 @@
     },
     "dynamic-island-shelf": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1797696501655,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797966481764,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "author": "Nmuysa171",
@@ -1538,14 +1538,14 @@
     },
     "enhanced-alt-f4": {
       "details": {
-        "defaultSorting": 80,
+        "defaultSorting": 90,
         "published": 1796729781875,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798110545911,
-        "users": 8
+        "users": 9
       },
       "metadata": {
         "author": "Ashix",
@@ -1700,14 +1700,14 @@
     },
     "explorer-image-watermark": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1798172519426,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798172519426,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1824,14 +1824,14 @@
     },
     "explorer-touchpad-back-forward": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 36,
         "published": 1798000475124,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798201990484,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "author": "yzqb",
@@ -1853,14 +1853,14 @@
     },
     "file-dialog-explorer-folders": {
       "details": {
-        "defaultSorting": 110,
+        "defaultSorting": 130,
         "published": 1796087729009,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 11
+        "users": 13
       },
       "metadata": {
         "author": "Mulhamx4",
@@ -1883,14 +1883,14 @@
     },
     "fluid-zoom": {
       "details": {
-        "defaultSorting": 90,
+        "defaultSorting": 117,
         "published": 1797824839276,
         "rating": 9,
         "ratingBreakdown": [0, 0, 0, 1, 2],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1797824839276,
-        "users": 10
+        "users": 13
       },
       "metadata": {
         "author": "Gaurav Nehra",
@@ -1912,14 +1912,14 @@
     },
     "folder-unfolder": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 54,
         "published": 1797941512227,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798117875939,
-        "users": 2
+        "users": 6
       },
       "metadata": {
         "architecture": [
@@ -1944,14 +1944,14 @@
     },
     "free-resize": {
       "details": {
-        "defaultSorting": 70,
+        "defaultSorting": 100,
         "published": 1797916681241,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797916681241,
-        "users": 7
+        "users": 10
       },
       "metadata": {
         "author": "aadfPT",
@@ -1986,14 +1986,14 @@
     },
     "game-mode-toggle": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 27,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "theshindesahil",
@@ -2109,14 +2109,14 @@
     },
     "ime-non-english-ibeam-cursor": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797243055422,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797243055422,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "ZhanXiaoGe",
@@ -2197,14 +2197,14 @@
     },
     "liquid-glass-cursor": {
       "details": {
-        "defaultSorting": 40,
+        "defaultSorting": 30,
         "published": 1798031372617,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798031372617,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "author": "DongYoung",
@@ -2225,14 +2225,14 @@
     },
     "lock-screen-all-monitors": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1797916681241,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797916681241,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -2473,14 +2473,14 @@
     },
     "macos-tahoe-spotlight": {
       "details": {
-        "defaultSorting": 10,
+        "defaultSorting": 20,
         "published": 1795720052111,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "Badalemo",
@@ -2502,14 +2502,14 @@
     },
     "magnifier-smooth-motion": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 20,
         "published": 1798172519426,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798172519426,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -2624,6 +2624,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/383d47628769624abf1758674eee3d3bfb7389f4/mods/modern-copy-dialog.wh.cpp"
       }
     },
+    "modern-icon-picker": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798258795153,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798258795153,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Jäkubix",
+        "compilerOptions": "-lcomctl32 -lcomdlg32 -ldwmapi -luxtheme -lshlwapi -lgdi32 -luser32 -lversion",
+        "description": "Replaces the Change Icon dialog with a modern, resizable picker supporting .dll.mun files and browsing C:\\Windows\\SystemResources with descriptions and icon counts",
+        "github": "https://github.com/jakubix30",
+        "include": [
+          "explorer.exe",
+          "rundll32.exe"
+        ],
+        "license": "MIT",
+        "name": "Modern Icon Picker (.dll.mun)",
+        "version": "0.1.5"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9237",
+      "source": {
+        "sha256": "d3836e2c0951be004e7abba586bd7e319e1710c1f7b622696974f381601b00da",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7f5c94e64a7c23b423892e21f17f9e0cc9e179ca/mods/modern-icon-picker.wh.cpp"
+      }
+    },
     "monochrome-tray-icons": {
       "details": {
         "defaultSorting": 36,
@@ -2684,14 +2717,14 @@
     },
     "native-context-uninstaller": {
       "details": {
-        "defaultSorting": 126,
+        "defaultSorting": 135,
         "published": 1796906544627,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797505636542,
-        "users": 14
+        "users": 15
       },
       "metadata": {
         "architecture": [
@@ -2866,16 +2899,46 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/90efc31d54f7fb8ecdcdea9c30558901df694983/mods/notepad-hide-menu-bar.wh.cpp"
       }
     },
+    "notification-stacks": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798258795153,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798258795153,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Gabriel Kao",
+        "compilerOptions": "-lole32 -loleaut32 -ld2d1 -ldwrite -lshcore -lgdi32 -lwindowscodecs -ladvapi32 -lshell32 -ldwmapi -lwinmm",
+        "description": "Phone-style notification cards that stack by app, show together after the screen was off and ping less. A fork of Compact Notifications by Wheatlay.",
+        "github": "https://github.com/gabekao",
+        "include": [
+          "ShellExperienceHost.exe",
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Notification Stacks",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8632",
+      "source": {
+        "sha256": "8e0dc26559744d67f91f961425fe7f8147940543a11d8cac7276a2d1474e6fbb",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0370c5d73394b8dc9ca988024019d0960b340b15/mods/notification-stacks.wh.cpp"
+      }
+    },
     "og-fonts-cpl": {
       "details": {
-        "defaultSorting": 50,
+        "defaultSorting": 40,
         "published": 1796922391840,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796922391840,
-        "users": 5
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -3353,14 +3416,14 @@
     },
     "snipping-tool-clipboard-fix": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 27,
         "published": 1798128449300,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798172519426,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -3439,6 +3502,37 @@
       "source": {
         "sha256": "807d5ce2235e6af0c76365c430e6998dabbc643e2f81c28774f1bd3f3c07a09c",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7017d5a39ae0d12e092a8b30582816b5d8f1e0c0/mods/spotlight-run.wh.cpp"
+      }
+    },
+    "spotlight-search-win11": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798258795153,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798258795153,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "abdel",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshcore -lshlwapi",
+        "description": "Transforms the redesigned Windows 11 Search (SystemComposerControl) into a macOS Spotlight launcher with Normal and Compact presets - keeping all native WinUI 3 UI and animations intact.",
+        "github": "https://github.com/abdelrahman151112-byte",
+        "include": [
+          "shellhost.exe"
+        ],
+        "name": "Spotlight-Style Windows 11 Search",
+        "version": "1.5.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9226",
+      "source": {
+        "sha256": "f95ea8331818c54f65b89442ab9dfef13e353f6273888e74befb9453e51d5a7b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f0b97068b0e7a9f0d25df1e5f5b026b7262f9596/mods/spotlight-search-win11.wh.cpp"
       }
     },
     "start-button-hover-reveal": {
@@ -3632,14 +3726,14 @@
     },
     "task-view-desktop-name-fixes": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 27,
         "published": 1797565482063,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797651667990,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -3759,14 +3853,14 @@
     },
     "taskbar-icon-shapes": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 36,
         "published": 1798117875939,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1798117875939,
-        "users": 2
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -3820,13 +3914,46 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/75c61d3cca1198ae761fbec00bfe66e0bf4bff09/mods/taskbar-iphone-duo-status.wh.cpp"
       }
     },
+    "taskbar-liquid-glass-islands": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798258795153,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798258795153,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "lightshock",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lwindowsapp -luuid -luser32 -lgdi32 -ldwmapi -ld3d11 -ld2d1 -ldcomp -limm32 -lgdiplus",
+        "description": "Real-time refracting glass islands for the Windows 11 taskbar and system tray.",
+        "donateUrl": "https://ko-fi.com/lightshock",
+        "github": "https://github.com/yellowsz13",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Liquid Islands",
+        "version": "1.9.6"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9254",
+      "source": {
+        "sha256": "7cd0deddd43e725d62c6406541e613facee7342ec3d024e87e817dc5875cbc94",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ff0b27b1fc9b1dc9945f29c03f435910bb9be493/mods/taskbar-liquid-glass-islands.wh.cpp"
+      }
+    },
     "taskbar-live-hud-radar-fork": {
       "details": {
-        "defaultSorting": 10,
+        "defaultSorting": 9,
         "published": 1795720052111,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795720052111,
         "users": 1
@@ -3885,9 +4012,9 @@
       "details": {
         "defaultSorting": 0,
         "published": 1798087386234,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 8,
+        "ratingBreakdown": [0, 0, 0, 1, 0],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798087386234,
         "users": 0
@@ -4000,14 +4127,14 @@
     },
     "taskbar-resize-rows-nosymbols": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795986232245,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -4095,14 +4222,14 @@
     },
     "taskbar-weather-open-meteo": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1795986232245,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "SH4DOWSIX",
@@ -4362,14 +4489,14 @@
     },
     "ultimate-minimize-animation": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 40,
         "published": 1795414058697,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795414058697,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "author": "NairoDorian",
@@ -4520,14 +4647,14 @@
     },
     "win10vd-in-win11vd": {
       "details": {
-        "defaultSorting": 40,
+        "defaultSorting": 50,
         "published": 1795990015705,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795990015705,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -4546,6 +4673,39 @@
       "source": {
         "sha256": "8aca7f86121a6844747d442a1459f71ea6a230726a453e6eaa0eef176fb26b51",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/380e3914cae8d18419fb796b96682ef555f702b7/mods/win10vd-in-win11vd.wh.cpp"
+      }
+    },
+    "window-afterimage-trail": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798258795153,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798258795153,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "NovaTweaking",
+        "compilerOptions": "-lgdi32 -luser32 -lshcore -lwinmm -ldwmapi -ld3d11 -ldxgi -lole32 -lruntimeobject -lwindowsapp",
+        "description": "Leaves a fading afterimage trail behind windows while they are dragged, matching the pointer and drag afterimage trails",
+        "github": "https://github.com/yassenrf",
+        "homepage": "https://linktr.ee/NovaTweaking",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Window Afterimage Trail",
+        "version": "0.1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9273",
+      "source": {
+        "sha256": "1a17d7e34cc888d13586944848aaacbf443d6e60382cdc8f933e908bef6fa89d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c1c804eba70190e116b1033faf548eb0c25d9189/mods/window-afterimage-trail.wh.cpp"
       }
     },
     "window-tabs": {
@@ -4613,14 +4773,14 @@
     },
     "windows-11-lock-screen-styler": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 45,
         "published": 1794796718242,
         "rating": 9,
         "ratingBreakdown": [0, 0, 0, 1, 1],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1794796718242,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -4689,14 +4849,14 @@
     },
     "windows-control-center": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 20,
         "published": 1798110545911,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1798110545911,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "author": "itzderix",
@@ -4809,14 +4969,14 @@
     },
     "winklok-multilingual": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1797858415158,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797865669549,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -4873,14 +5033,14 @@
     },
     "winnotch-11": {
       "details": {
-        "defaultSorting": 16,
+        "defaultSorting": 0,
         "published": 1797318581167,
         "rating": 8,
         "ratingBreakdown": [0, 0, 0, 1, 0],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797318581167,
-        "users": 2
+        "users": 0
       },
       "metadata": {
         "author": "takhlong201-code",
@@ -4933,14 +5093,14 @@
     },
     "winxp-2000-theme-recreation": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1798128449300,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798172519426,
-        "users": 0
+        "updated": 1798258795153,
+        "users": 2
       },
       "metadata": {
         "author": "UrEgyptianAvgeek-YT",
@@ -4975,12 +5135,12 @@
           "windhawk.exe"
         ],
         "name": "Windows XP/2000 Theme Recreation",
-        "version": "1.6.0"
+        "version": "1.6.6"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9209",
       "source": {
-        "sha256": "7397f8118285ce82b48e92bf69e5934ea8df58a6cc1b1db8e4f34a1f04fb7539",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5f4dbfa9451fb6ca112fcbb44b70b80450a8358e/mods/winxp-2000-theme-recreation.wh.cpp"
+        "sha256": "753d6463a3b9affceb72efd493364549b2f14857e7290b66992aa35edb2cefda",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bcc811004f91393d6e5473188c06e5b4d1d636c2/mods/winxp-2000-theme-recreation.wh.cpp"
       }
     }
   }

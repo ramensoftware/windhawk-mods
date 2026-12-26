@@ -9,6 +9,15 @@
       "parentId": null,
       "timestamp": 1794701042,
       "votes": 3
+    },
+    {
+      "authorName": "Max",
+      "content": "Uncheck the \"Wait to refresh the address and navigation bar\" to fix the blank address bar.\nNow it is perfect!",
+      "id": 311,
+      "modVersion": "1.2.0",
+      "parentId": 122,
+      "timestamp": 1798215247,
+      "votes": 0
     }
   ]
 }
