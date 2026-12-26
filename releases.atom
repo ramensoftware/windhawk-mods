@@ -2,12 +2,131 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-25T12:01:09.000Z</updated>
+    <updated>2026-12-26T19:03:32.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Image Watermark 1.0]]></title>
+        <id>https://windhawk.net/mods/explorer-image-watermark#33698c260f946aae615545fa27be14777d10cd7c</id>
+        <link href="https://windhawk.net/mods/explorer-image-watermark"/>
+        <updated>2026-12-26T19:03:32.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer Watermark / Marca de agua para el Explorador</h1>
+<p>Shows a PNG or GIF image <strong>behind your files</strong> in File Explorer, keeping the
+image's transparency.</p>
+<p><img src="https://i.imgur.com/GXLD83A.png" alt="Watermark behind the files"></p>
+<h2>Features</h2>
+<ul>
+<li>A general image for every folder, plus rules for specific folders, with or
+without subfolders</li>
+<li>Random image from a folder of PNG and GIF files, picked again when you go to
+another folder or open a new window or tab</li>
+<li>Animated GIFs, paused while the window isn't active</li>
+<li>Opacity, maximum size, position and margins (negative margins push the image
+past the edge)</li>
+<li>Mirror mode</li>
+<li>Shrinks the image when it doesn't fit in the window</li>
+</ul>
+<h2>How to use</h2>
+<ol>
+<li>In <strong>Settings</strong>, choose the general image or a random image folder.</li>
+<li>To use something else in one folder, add a folder rule. The most specific
+rule wins. A rule with no image and no random folder shows nothing there.</li>
+</ol>
+<p>With Windhawk 2.0 the path settings have a Browse button. With older versions,
+use &quot;Copy as path&quot; in Explorer and paste.</p>
+<h2>Limitations</h2>
+<ul>
+<li>The image can't cover the status bar, and it isn't shown in the file dialogs
+of other programs.</li>
+<li>Random images are taken from the chosen folder only, not its subfolders.</li>
+<li>Large GIFs use more memory and may be cut short.</li>
+<li>Other customization tools may affect how the image looks.</li>
+</ul>
+<h2>Tested</h2>
+<ul>
+<li>On a regular PC without glass effects, with this as the only mod.</li>
+<li>With the Translucent Windows mod for Windhawk.</li>
+<li>With <a href="https://github.com/Maplespe/DWMBlurGlass">DWMBlurGlass</a>.</li>
+<li>With <a href="https://github.com/Maplespe/ExplorerBlurMica">ExplorerBlurMica</a>.</li>
+</ul>
+<h2>En español</h2>
+<p>Muestra una imagen PNG o GIF detrás de los archivos. Permite una imagen
+general, reglas por carpeta, imágenes al azar, GIF animados, opacidad, tamaño,
+posición, márgenes, modo espejo y ajuste automático al tamaño de la ventana.</p>
+<p>Probado y funcionando en un PC sin efectos Glass con solo este mod, y también
+con Translucent Windows, DWMBlurGlass y ExplorerBlurMica.</p>
+<h2>Support</h2>
+<p>Donations are welcome / Se aceptan donaciones:</p>
+<ul>
+<li><a href="https://ko-fi.com/k3vin79047">Ko-fi</a></li>
+<li><a href="https://www.patreon.com/cw/K3VIN090">Patreon</a></li>
+</ul>
+<h2>Credits</h2>
+<p>The drawing technique is based on
+<a href="https://github.com/Maplespe/explorerTool">explorerTool</a> (MIT) by Maplespe.</p>
+]]></content>
+        <author>
+            <name>K3vin090</name>
+            <uri>https://github.com/K3vin090</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Window Tabs 1.1.2]]></title>
+        <id>https://windhawk.net/mods/window-tabs#3aa9b29afbc04b5d0726ae6e03e27f585952cd22</id>
+        <link href="https://windhawk.net/mods/window-tabs"/>
+        <updated>2026-12-26T19:03:26.000Z</updated>
+        <content type="html"><![CDATA[<h2>Features</h2>
+<ul>
+<li><strong>Window groups</strong> — Keep up to 16 windows in each of 16 groups. Move, resize, snap or minimize them together. Use top tabs, a sidebar or an icon rail.</li>
+<li><strong>Split view</strong> — Keep several independent splits in one group. Arrange two to four panes in a row, column or grid. Resize panes independently, swap them or move a whole split.</li>
+<li><strong>Tab controls</strong> — Pin, rename, duplicate, reopen and search tabs. Preview windows, switch with the mouse wheel, drag files across tabs and mute audio from the strip.</li>
+<li><strong>File Explorer</strong> — Browse native folder tabs from a hover popup. Automatically add new Explorer windows to a group while keeping manually detached tabs separate.</li>
+<li><strong>Workspaces</strong> — Save four named layouts, create desktop shortcuts and restore available windows while missing apps start. Optionally reconnect open windows at startup.</li>
+<li><strong>Customization</strong> — Choose tab dimensions, themes, wallpaper tint, colors and shortcuts. Set rules for grouping new windows by application, title or window class.</li>
+</ul>
+<h3>Planned improvements</h3>
+<p>Workspace import and export, startup profiles and tab multi-selection.</p>
+<h2>How to use</h2>
+<h3>Group and organize windows</h3>
+<ol>
+<li>Drag a window by its title bar over another window. Release when the join hint appears. Alternatively, press <strong>Ctrl+Shift+F6</strong> in each window.</li>
+<li>Right-click a tab or the strip for <strong>Layout</strong>, <strong>Quick settings</strong> and <strong>Workspaces</strong>. Use <strong>+</strong> to open an app or folder and the adjacent arrow to reopen a closed tab.</li>
+<li>Drag past 75% of another tab to reorder. Drag outside the strip, middle-click a tab or choose <strong>Detach tab</strong> to restore its pre-group size. Hover over Explorer and click a folder to switch native tabs. Drag a native Explorer tab out to keep it separate.</li>
+<li>To recover a misplaced group, choose <strong>Layout → Bring group on screen</strong>. The group <strong>×</strong> ungroups windows by default. Closing all windows requires confirmation.</li>
+</ol>
+<h3>Work with split views</h3>
+<ul>
+<li>Hold one tab over the center of another for 350 ms. Release on the check mark. Repeat with another pair for a separate split, or add tabs to the first split up to four panes.</li>
+<li>Choose <strong>Split layout</strong> to change the arrangement. Drag a divider to resize or double-click it to reset proportions. Set the default layout under <strong>Layout and spacing</strong>.</li>
+<li>Drag between pane tabs and release on <strong>Swap panes</strong> or <strong>Move pane</strong>. Drag past the sorting threshold to move an unpinned split together. Drop on empty strip space to remove one pane, or choose <strong>End split view</strong> to separate the split.</li>
+<li>Adjust the hold time and sorting threshold in <strong>Quick settings</strong> or <strong>Dragging and previews</strong>.</li>
+</ul>
+<h3>Save and restore a workspace</h3>
+<ol>
+<li>Choose <strong>Workspaces</strong>, select an empty slot and choose <strong>Save all groups</strong>. Type a name and press Enter. Use <strong>Replace with current groups</strong> to update a saved layout.</li>
+<li>Choose <strong>Restore</strong> or <strong>Create desktop shortcut</strong>. Shortcuts use Windows PowerShell to signal the running mod and follow the same slot after replacement. Press <strong>Ctrl+Shift+F11</strong> to open Workspaces without a group.</li>
+<li>If an app is missing, check <strong>Open missing app</strong> for its status. Select it to retry, open it manually or choose <strong>Stop waiting</strong> to keep the groups already restored.</li>
+</ol>
+<p>Desktop shortcuts are created only on request and remain on the Desktop after the mod is disabled or removed. Delete them manually when no longer needed. Their custom icons may be lost on uninstall.</p>
+<p>Workspace snapshots must be owned by your Windows account and have a protected access list limited to your account and SYSTEM. Older snapshots that do not meet this requirement cannot be restored. Open the desired windows and use <strong>Replace with current groups</strong> to save them again. If Last session is blocked, resume session saving explicitly.</p>
+<p>Named workspaces store Explorer folder paths and the selected tab locally. Existing extra folder tabs stay open. Apps manage their own documents and browser sessions. Startup session recovery reconnects windows that are already open.</p>
+<h3>Default shortcuts</h3>
+<p>Hold <strong>Ctrl+Shift</strong> and press <strong>F6</strong> to join, <strong>F7</strong> to cycle, <strong>F8</strong> to ungroup or cancel a mark, <strong>F9</strong> to merge, <strong>F10</strong> to search or <strong>F11</strong> for workspaces. Set a shortcut to 0 to disable it.</p>
+<h3>Compatibility</h3>
+<p>Windhawk 2.0's UIAccess host supports elevated Task Manager. Other elevated windows are excluded. The active strip can overlap always-on-top windows. Experimental shadow reduction is off by default. Closing windows outside the mod or shutting down can save reduced sizes when it is enabled.</p>
+<h2>Screenshots</h2>
+<p><img src="https://i.imgur.com/ZGE2E18.png" alt="Window Tabs screenshot 1"></p>
+<p><img src="https://i.imgur.com/uVis17j.png" alt="Window Tabs screenshot 2"></p>
+<p><img src="https://i.imgur.com/1YzhmEV.png" alt="Window Tabs screenshot 3"></p>
+]]></content>
+        <author>
+            <name>nami</name>
+            <uri>https://github.com/nakunakumanami-design</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Refractive Glass Cursor 1.0]]></title>
         <id>https://windhawk.net/mods/refractive-glass-cursor#ab9e4425ffb913f353d0ca978ddd3f1df8160c7a</id>
@@ -1240,72 +1359,6 @@ build without exceptions. Thanks, Nayuki.</p>
         <author>
             <name>neel0012-r</name>
             <uri>https://github.com/neel0012-r</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Per-App Themes 1.0.0]]></title>
-        <id>https://windhawk.net/mods/per-app-themes#19c359742861b45b63450ecedc7c6cbaeb53ae41</id>
-        <link href="https://windhawk.net/mods/per-app-themes"/>
-        <updated>2026-12-23T11:04:31.000Z</updated>
-        <content type="html"><![CDATA[<h1>Per-App Themes</h1>
-<p>The look of apps can be customized individually: corner radius, theme of the
-app (dark / light), title bar including its own color, and, matching that, the
-taskbar as soon as the app is in focus.</p>
-<table>
-<thead>
-<tr>
-<th><img src="https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/settings-app.png" alt="App settings"></th>
-<th><img src="https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/animation-taskbar-change.gif" alt="Taskbar follows the focused app"></th>
-</tr>
-</thead>
-</table>
-<p>All settings are in the mod's own window, with rules for single apps and global
-defaults. The window opens by itself the first time. After that, press
-Win+Ctrl+Alt+S to open it, a shortcut which can be changed in the settings
-here in Windhawk. Win+Ctrl+Alt+R adds the window under the mouse pointer as a
-new app, which can be changed in the settings window.</p>
-<ul>
-<li>&quot;Inherit&quot; (apps only) uses the global value. The taskbar theme is set per app
-only.</li>
-<li>&quot;Default&quot; means the mod does not touch this property.</li>
-<li>An app is matched by its executable name or its window class.</li>
-<li>The taskbar theme is a system-wide Windows setting (&quot;Windows mode&quot;) and
-follows the focused window, on all monitors. Optionally it only changes while
-the app is maximized or in full screen, for example for video players, creative
-sessions and so on.</li>
-<li>Apps drawing their own title bar may ignore title bar, color and backdrop.</li>
-<li>The appearance of elevated (administrator) windows can't be changed.</li>
-<li>Window attributes are reset when the mod is disabled.</li>
-<li>The taskbar theme is the &quot;Windows mode&quot; setting, which the mod writes to the
-registry. It is restored when the app loses the focus, when the mod is
-disabled and when you sign out. After a crash it is restored the next time the
-mod runs. If the mod doesn't run again, for example because it was disabled or
-removed in the meantime, the changed value stays.</li>
-</ul>
-<p>Requires Windows 11 (22H2 or later for the backdrop effect).</p>
-]]></content>
-        <author>
-            <name>TomberWolf</name>
-            <uri>https://github.com/TomberWolf</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Bring Here 1.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-bring-here#07f773e205711934308259152ef821961a2f7229</id>
-        <link href="https://windhawk.net/mods/taskbar-bring-here"/>
-        <updated>2026-12-23T08:01:12.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Bring Here</h1>
-<p>Windows 11 x64, native taskbar. Show taskbar buttons on all displays.
-Double-click a running app on the destination taskbar. The first click runs
-immediately as usual. The second moves the window instead of toggling it.
-Ctrl+click and Shift+click are alternative triggers. On the same monitor
-and for pinned launchers without a window, Windows handles the click normally.
-Combined buttons are ignored by default. If enabled, the first window in
-taskbar order moves, even if a different window was used more recently.</p>
-]]></content>
-        <author>
-            <name>limpompo</name>
-            <uri>https://github.com/limpompo</uri>
         </author>
     </entry>
 </feed>

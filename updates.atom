@@ -2,12 +2,193 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-26T18:01:26.000Z</updated>
+    <updated>2026-12-26T19:03:37.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windhawk UI Translator 0.2]]></title>
+        <id>https://windhawk.net/mods/windhawk-ui-translator#82ce073ae52d369aa367761cb9b899a70d00bf13</id>
+        <link href="https://windhawk.net/mods/windhawk-ui-translator"/>
+        <updated>2026-12-26T19:03:37.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Switch to Windhawk 2.0's UI extension channel (<code>WhUiExtensionRegister</code> / <code>PostMessage</code> / <code>Unregister</code>, requires Windhawk 2.0.0-beta.1+), so translation works immediately when the mod is enabled or reloaded while Windhawk's UI is already running and across page reloads.</li>
+<li>Follow Windhawk's <code>&lt;html lang&gt;</code> live instead of reading the registry, so UI language changes take effect immediately (including in portable builds), and add Hebrew (<code>he</code>) to the target language options.</li>
+<li>Defer thread startup, settings/credential reads, and cache loading until the UI page connects, avoiding unneeded work in Windhawk's windowless elevated helper process, and replace the Win32 message-only dispatch window with a lightweight condition-variable consumer.</li>
+<li>Add the <code>llmFallbackToEdge</code> setting (enforced in both the page engine and native HTTP allowlist) so users who select <code>provider: llm</code> can prevent any text from being sent to <code>edge.microsoft.com</code>.</li>
+<li>Isolate HTTP and cache requests across page reloads, raise the inbound message queue cap to handle large-page bursts, fix boot error reporting, and reset the automatic Edge fallback when LLM settings change.</li>
+<li>Unregister the UI extension first on unload so the page restores original text immediately, and harden WinHTTP deadlines, credential endpoint checks, and cache file handling.</li>
+<li>Clarify Privacy details (<code>edge.microsoft.com</code> host, default behavior, undocumented endpoint notice), interactive <code>cmdkey</code> setup, and <code>batchSize</code> / <code>batchChars</code> / <code>clearCache</code> setting descriptions.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Zhanyuanium</name>
+            <uri>https://github.com/Zhanyuanium</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Image Watermark 1.0]]></title>
+        <id>https://windhawk.net/mods/explorer-image-watermark#33698c260f946aae615545fa27be14777d10cd7c</id>
+        <link href="https://windhawk.net/mods/explorer-image-watermark"/>
+        <updated>2026-12-26T19:03:32.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer Watermark / Marca de agua para el Explorador</h1>
+<p>Shows a PNG or GIF image <strong>behind your files</strong> in File Explorer, keeping the
+image's transparency.</p>
+<p><img src="https://i.imgur.com/GXLD83A.png" alt="Watermark behind the files"></p>
+<h2>Features</h2>
+<ul>
+<li>A general image for every folder, plus rules for specific folders, with or
+without subfolders</li>
+<li>Random image from a folder of PNG and GIF files, picked again when you go to
+another folder or open a new window or tab</li>
+<li>Animated GIFs, paused while the window isn't active</li>
+<li>Opacity, maximum size, position and margins (negative margins push the image
+past the edge)</li>
+<li>Mirror mode</li>
+<li>Shrinks the image when it doesn't fit in the window</li>
+</ul>
+<h2>How to use</h2>
+<ol>
+<li>In <strong>Settings</strong>, choose the general image or a random image folder.</li>
+<li>To use something else in one folder, add a folder rule. The most specific
+rule wins. A rule with no image and no random folder shows nothing there.</li>
+</ol>
+<p>With Windhawk 2.0 the path settings have a Browse button. With older versions,
+use &quot;Copy as path&quot; in Explorer and paste.</p>
+<h2>Limitations</h2>
+<ul>
+<li>The image can't cover the status bar, and it isn't shown in the file dialogs
+of other programs.</li>
+<li>Random images are taken from the chosen folder only, not its subfolders.</li>
+<li>Large GIFs use more memory and may be cut short.</li>
+<li>Other customization tools may affect how the image looks.</li>
+</ul>
+<h2>Tested</h2>
+<ul>
+<li>On a regular PC without glass effects, with this as the only mod.</li>
+<li>With the Translucent Windows mod for Windhawk.</li>
+<li>With <a href="https://github.com/Maplespe/DWMBlurGlass">DWMBlurGlass</a>.</li>
+<li>With <a href="https://github.com/Maplespe/ExplorerBlurMica">ExplorerBlurMica</a>.</li>
+</ul>
+<h2>En español</h2>
+<p>Muestra una imagen PNG o GIF detrás de los archivos. Permite una imagen
+general, reglas por carpeta, imágenes al azar, GIF animados, opacidad, tamaño,
+posición, márgenes, modo espejo y ajuste automático al tamaño de la ventana.</p>
+<p>Probado y funcionando en un PC sin efectos Glass con solo este mod, y también
+con Translucent Windows, DWMBlurGlass y ExplorerBlurMica.</p>
+<h2>Support</h2>
+<p>Donations are welcome / Se aceptan donaciones:</p>
+<ul>
+<li><a href="https://ko-fi.com/k3vin79047">Ko-fi</a></li>
+<li><a href="https://www.patreon.com/cw/K3VIN090">Patreon</a></li>
+</ul>
+<h2>Credits</h2>
+<p>The drawing technique is based on
+<a href="https://github.com/Maplespe/explorerTool">explorerTool</a> (MIT) by Maplespe.</p>
+]]></content>
+        <author>
+            <name>K3vin090</name>
+            <uri>https://github.com/K3vin090</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Window Tabs 1.1.2]]></title>
+        <id>https://windhawk.net/mods/window-tabs#3aa9b29afbc04b5d0726ae6e03e27f585952cd22</id>
+        <link href="https://windhawk.net/mods/window-tabs"/>
+        <updated>2026-12-26T19:03:26.000Z</updated>
+        <content type="html"><![CDATA[<h2>Features</h2>
+<ul>
+<li><strong>Window groups</strong> — Keep up to 16 windows in each of 16 groups. Move, resize, snap or minimize them together. Use top tabs, a sidebar or an icon rail.</li>
+<li><strong>Split view</strong> — Keep several independent splits in one group. Arrange two to four panes in a row, column or grid. Resize panes independently, swap them or move a whole split.</li>
+<li><strong>Tab controls</strong> — Pin, rename, duplicate, reopen and search tabs. Preview windows, switch with the mouse wheel, drag files across tabs and mute audio from the strip.</li>
+<li><strong>File Explorer</strong> — Browse native folder tabs from a hover popup. Automatically add new Explorer windows to a group while keeping manually detached tabs separate.</li>
+<li><strong>Workspaces</strong> — Save four named layouts, create desktop shortcuts and restore available windows while missing apps start. Optionally reconnect open windows at startup.</li>
+<li><strong>Customization</strong> — Choose tab dimensions, themes, wallpaper tint, colors and shortcuts. Set rules for grouping new windows by application, title or window class.</li>
+</ul>
+<h3>Planned improvements</h3>
+<p>Workspace import and export, startup profiles and tab multi-selection.</p>
+<h2>How to use</h2>
+<h3>Group and organize windows</h3>
+<ol>
+<li>Drag a window by its title bar over another window. Release when the join hint appears. Alternatively, press <strong>Ctrl+Shift+F6</strong> in each window.</li>
+<li>Right-click a tab or the strip for <strong>Layout</strong>, <strong>Quick settings</strong> and <strong>Workspaces</strong>. Use <strong>+</strong> to open an app or folder and the adjacent arrow to reopen a closed tab.</li>
+<li>Drag past 75% of another tab to reorder. Drag outside the strip, middle-click a tab or choose <strong>Detach tab</strong> to restore its pre-group size. Hover over Explorer and click a folder to switch native tabs. Drag a native Explorer tab out to keep it separate.</li>
+<li>To recover a misplaced group, choose <strong>Layout → Bring group on screen</strong>. The group <strong>×</strong> ungroups windows by default. Closing all windows requires confirmation.</li>
+</ol>
+<h3>Work with split views</h3>
+<ul>
+<li>Hold one tab over the center of another for 350 ms. Release on the check mark. Repeat with another pair for a separate split, or add tabs to the first split up to four panes.</li>
+<li>Choose <strong>Split layout</strong> to change the arrangement. Drag a divider to resize or double-click it to reset proportions. Set the default layout under <strong>Layout and spacing</strong>.</li>
+<li>Drag between pane tabs and release on <strong>Swap panes</strong> or <strong>Move pane</strong>. Drag past the sorting threshold to move an unpinned split together. Drop on empty strip space to remove one pane, or choose <strong>End split view</strong> to separate the split.</li>
+<li>Adjust the hold time and sorting threshold in <strong>Quick settings</strong> or <strong>Dragging and previews</strong>.</li>
+</ul>
+<h3>Save and restore a workspace</h3>
+<ol>
+<li>Choose <strong>Workspaces</strong>, select an empty slot and choose <strong>Save all groups</strong>. Type a name and press Enter. Use <strong>Replace with current groups</strong> to update a saved layout.</li>
+<li>Choose <strong>Restore</strong> or <strong>Create desktop shortcut</strong>. Shortcuts use Windows PowerShell to signal the running mod and follow the same slot after replacement. Press <strong>Ctrl+Shift+F11</strong> to open Workspaces without a group.</li>
+<li>If an app is missing, check <strong>Open missing app</strong> for its status. Select it to retry, open it manually or choose <strong>Stop waiting</strong> to keep the groups already restored.</li>
+</ol>
+<p>Desktop shortcuts are created only on request and remain on the Desktop after the mod is disabled or removed. Delete them manually when no longer needed. Their custom icons may be lost on uninstall.</p>
+<p>Workspace snapshots must be owned by your Windows account and have a protected access list limited to your account and SYSTEM. Older snapshots that do not meet this requirement cannot be restored. Open the desired windows and use <strong>Replace with current groups</strong> to save them again. If Last session is blocked, resume session saving explicitly.</p>
+<p>Named workspaces store Explorer folder paths and the selected tab locally. Existing extra folder tabs stay open. Apps manage their own documents and browser sessions. Startup session recovery reconnects windows that are already open.</p>
+<h3>Default shortcuts</h3>
+<p>Hold <strong>Ctrl+Shift</strong> and press <strong>F6</strong> to join, <strong>F7</strong> to cycle, <strong>F8</strong> to ungroup or cancel a mark, <strong>F9</strong> to merge, <strong>F10</strong> to search or <strong>F11</strong> for workspaces. Set a shortcut to 0 to disable it.</p>
+<h3>Compatibility</h3>
+<p>Windhawk 2.0's UIAccess host supports elevated Task Manager. Other elevated windows are excluded. The active strip can overlap always-on-top windows. Experimental shadow reduction is off by default. Closing windows outside the mod or shutting down can save reduced sizes when it is enabled.</p>
+<h2>Screenshots</h2>
+<p><img src="https://i.imgur.com/ZGE2E18.png" alt="Window Tabs screenshot 1"></p>
+<p><img src="https://i.imgur.com/uVis17j.png" alt="Window Tabs screenshot 2"></p>
+<p><img src="https://i.imgur.com/1YzhmEV.png" alt="Window Tabs screenshot 3"></p>
+]]></content>
+        <author>
+            <name>nami</name>
+            <uri>https://github.com/nakunakumanami-design</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Indicators 0.9]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-indicators#0b6eeeb478e2e75ae5c2322d4e9a9a212f78c1b5</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-indicators"/>
+        <updated>2026-12-26T19:03:21.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>New</strong></p>
+<ul>
+<li><strong>Task View button text</strong> shows the desktop name, number and total on the Task
+View button. Combine your own text with patterns such as <code>%name%</code>, <code>%number%</code>
+and <code>%total%</code>. Color, font, size, weight and position can be customized.
+Contributed by <a href="https://github.com/Asteski">Asteski</a>.</li>
+<li><strong>Button size</strong> sets a fixed Task View button size. By default, the button
+fits its text.</li>
+<li><strong>Hide Task View icon</strong> leaves only the text on the button.</li>
+<li><strong>Vertical offset</strong> moves the taskbar markers up or down.</li>
+<li><strong>Font family</strong> for taskbar markers, in all modes. Leave it empty to keep the
+taskbar font, or use an icon font such as Segoe Fluent Icons to use its glyphs
+as marker symbols.</li>
+<li><strong>Separate inactive marker symbol</strong> lets inactive desktops use a different
+symbol from the active one. Leave it empty to use Marker symbol for all
+markers.</li>
+<li><strong>Custom indicator size</strong> sets an exact marker font size, from 6 to 28.</li>
+<li><strong>&quot;accent&quot;</strong> can be entered in the marker and badge color fields to use the
+Windows accent color. It follows light and dark mode and accent changes.
+Inactive markers set to &quot;accent&quot; still use the inactive marker opacity.</li>
+</ul>
+<p><strong>Changed</strong></p>
+<ul>
+<li>Number and name markers now fit the current desktop's label instead of
+reserving space for the longest one, so nearby items can move when you switch
+desktops.</li>
+</ul>
+<p><strong>Fixed</strong></p>
+<ul>
+<li>Marker text is centered when the taskbar is thinner than the text.</li>
+</ul>
+]]></content>
+        <author>
+            <name>meteoni</name>
+            <uri>https://github.com/Meteoni</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Darter Fast Copy 1.0.2]]></title>
         <id>https://windhawk.net/mods/darter-fast-copy#5c54b95664b884fee4efde8f009d3e19d8fe4bf2</id>
@@ -291,77 +472,6 @@
         <author>
             <name>Maxim Fomin</name>
             <uri>https://github.com/MaxITService</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 8/8.1 Network Flyout Recreation 2.0.0]]></title>
-        <id>https://windhawk.net/mods/win8-network-flyout-restorer#91ca499a60a75a98d09ccf5b93ace3ab3e29f9a4</id>
-        <link href="https://windhawk.net/mods/win8-network-flyout-restorer"/>
-        <updated>2026-12-26T09:04:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added recreated Windows 8 and Windows 8.1 network flyouts instead of the restored one which was unstable</li>
-<li>Added automatic, recreation and optional native restoration modes</li>
-<li>Replaced the component downloads with the recreated flyout on Windows 11 24H2 and later</li>
-<li>Added more interface languages, privacy mode and appearance settings</li>
-<li>Added Wi-Fi controls and support for RetroBar</li>
-<li>Added password reveal and improved keyboard navigation</li>
-<li>Replaced the optional Win+Shift+N shortcut with Ctrl+H</li>
-<li>Improved button drawing and network connection feedback</li>
-<li>Updated translations and error messages</li>
-<li>Removed unused legacy resources</li>
-</ul>
-<p><strong>Note</strong>: The recreated flyout does not include the original VPN interface
-Additionally, some settings from version 1.0.0 may not be carried over</p>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Crazy Time 0.7.1]]></title>
-        <id>https://windhawk.net/mods/crazy-time#2fe8ab492f32e7a10bb7032668442fd9a1c4ca69</id>
-        <link href="https://windhawk.net/mods/crazy-time"/>
-        <updated>2026-12-25T14:00:28.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Ask for confirmation before adding a schedule while another one is already active, since a new schedule never replaces an existing one. The confirmation shows the next active schedule and defaults to &quot;No&quot;.</li>
-<li>The &quot;Postpone 10 min&quot; button is now &quot;More time...&quot;, a menu with +10 min, +30 min, +1 hour and +2 hours, applied to the selected schedule.</li>
-<li>The schedule list keeps its scroll position on refresh and scrolls to a schedule that was just added or edited.</li>
-</ul>
-]]></content>
-        <author>
-            <name>caikx11</name>
-            <uri>https://github.com/caikx11</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Language Cursor 1.1.0]]></title>
-        <id>https://windhawk.net/mods/language-cursor#4f8dfeda89bf252369a41aec219bb8ec3f9f8f9d</id>
-        <link href="https://windhawk.net/mods/language-cursor"/>
-        <updated>2026-12-25T14:00:23.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a <strong>Hide the badge for this language</strong> option to each entry under <strong>Languages</strong>, for example to see the badge only when you're not using your main language. The Caps Lock and Num Lock marks are hidden with it, and a custom pointer still applies.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sanekx Arcs</name>
-            <uri>https://github.com/SanekxArcs</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Voicemeeter Auto Output Select 2.0.0]]></title>
-        <id>https://windhawk.net/mods/voicemeeter-auto-output-select#d6ca616577cea2d0200042aa27d86d5c46aa37aa</id>
-        <link href="https://windhawk.net/mods/voicemeeter-auto-output-select"/>
-        <updated>2026-12-25T13:03:34.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added optional ordered priority device lists per hardware output bus (<code>A1</code>-<code>A5</code>) for automatic failover when a preferred device disconnects and automatic failback when it returns</li>
-<li>Enforced exact, case-insensitive full device name matching (no partial/fuzzy guessing) to avoid wrong-device conflicts, with optional <code>WDM:</code>, <code>KS:</code>, <code>MME:</code>, or <code>ASIO:</code> driver prefixes</li>
-<li>Preserved existing single-device recovery behavior unchanged for buses without a configured priority list</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
         </author>
     </entry>
 </feed>

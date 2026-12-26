@@ -1705,38 +1705,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bf0810bdeda793f19e29b7cd6a4c61cfc13d6efe/mods/explorer-font-size-changer.wh.cpp"
       }
     },
-    "explorer-image-watermark": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1798172519426,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1798172519426,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "K3vin090",
-        "compilerOptions": "-lgdiplus -lmsimg32 -lcomctl32 -lole32 -lgdi32 -lshell32 -luuid",
-        "description": "Show a PNG or GIF image behind your files in File Explorer",
-        "donateUrl": "https://www.patreon.com/cw/K3VIN090",
-        "github": "https://github.com/K3vin090",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Explorer Image Watermark",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9188",
-      "source": {
-        "sha256": "bc3fad89d02ee9b57b6663fb749e7c4d5edc8b7c1a33a4fe409bcdd506b9e53e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a5b2fec6f5df3dcdead7d3edbf8b5888d21555aa/mods/explorer-image-watermark.wh.cpp"
-      }
-    },
     "explorer-mouse-actions-plus": {
       "details": {
         "defaultSorting": 0,
@@ -4921,37 +4889,6 @@
       "source": {
         "sha256": "491d01366ffb825453e3e83bffb995165f2c71944cf44c6cfad94add325fbfa4",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064da1f8ed13deeec91649b81bca2687f753bcc8/mods/window-echo.wh.cpp"
-      }
-    },
-    "window-tabs": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1797858415158,
-        "rating": 6,
-        "ratingBreakdown": [0, 0, 1, 0, 0],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798172519426,
-        "users": 3
-      },
-      "metadata": {
-        "author": "nami",
-        "compilerOptions": "-lgdi32 -ldwmapi -lshell32 -ladvapi32 -lole32 -loleaut32 -luuid -lwindowscodecs -loleacc",
-        "description": "Group desktop windows into tabs, arrange them side by side, and save workspaces.",
-        "github": "https://github.com/nakunakumanami-design",
-        "include": [
-          "windhawk.exe",
-          "windhawk-mod.exe",
-          "windhawk-mod-uiaccess.exe"
-        ],
-        "license": "MIT",
-        "name": "Window Tabs",
-        "version": "1.1.2"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9002",
-      "source": {
-        "sha256": "dc9092c03e15e0ea6590837a45f920f7b64f38c44a6d21392ce208e25aee9f0a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4b34495f8af375c9c7126acdf0f3b06fca3ef9fa/mods/window-tabs.wh.cpp"
       }
     },
     "windows-11-fake-no-internet-icon": {

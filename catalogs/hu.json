@@ -8265,6 +8265,34 @@
         "version": "1.0.1.1"
       }
     },
+    "explorer-image-watermark": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798311812000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798311812000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "K3vin090",
+        "compilerOptions": "-lgdiplus -lmsimg32 -lcomctl32 -lole32 -lgdi32 -lshell32 -luuid",
+        "description": "Show a PNG or GIF image behind your files in File Explorer",
+        "donateUrl": "https://www.patreon.com/cw/K3VIN090",
+        "github": "https://github.com/K3vin090",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Explorer Image Watermark",
+        "version": "1.0"
+      }
+    },
     "explorer-info-bar": {
       "details": {
         "defaultSorting": 37550,
@@ -25786,7 +25814,7 @@
         "ratingUsers": 9,
         "reviews": 0,
         "trendingSorting": 1.5577774020511166,
-        "updated": 1796763841000,
+        "updated": 1798311801000,
         "users": 141
       },
       "metadata": {
@@ -25802,7 +25830,7 @@
         ],
         "license": "MIT",
         "name": "Virtual Desktop Indicators",
-        "version": "0.7"
+        "version": "0.9"
       }
     },
     "virtual-desktop-popups-disable": {
@@ -28580,7 +28608,7 @@
         "ratingUsers": 18,
         "reviews": 0,
         "trendingSorting": 4.9351198317207725,
-        "updated": 1793765003000,
+        "updated": 1798311817000,
         "users": 585
       },
       "metadata": {
@@ -28588,7 +28616,7 @@
           "x86-64"
         ],
         "author": "Zhanyuanium",
-        "compilerOptions": "-lole32 -luuid -ladvapi32 -lwinhttp",
+        "compilerOptions": "-ladvapi32 -lwinhttp",
         "description": "Translates mod names, summaries, READMEs, settings and changelogs in place inside the Windhawk UI.",
         "github": "https://github.com/Zhanyuanium",
         "include": [
@@ -28596,7 +28624,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Windhawk UI Translator",
-        "version": "0.1"
+        "version": "0.2"
       }
     },
     "window-border-customizer": {
@@ -28800,6 +28828,33 @@
         ],
         "name": "Window Size Presets",
         "version": "1.0.0"
+      }
+    },
+    "window-tabs": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798311806000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798311806000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "nami",
+        "compilerOptions": "-lgdi32 -ldwmapi -lshell32 -ladvapi32 -lole32 -loleaut32 -luuid -lwindowscodecs -loleacc",
+        "description": "Group desktop windows into tabs, arrange them side by side, and save workspaces.",
+        "github": "https://github.com/nakunakumanami-design",
+        "include": [
+          "windhawk.exe",
+          "windhawk-mod.exe",
+          "windhawk-mod-uiaccess.exe"
+        ],
+        "license": "MIT",
+        "name": "Window Tabs",
+        "version": "1.1.2"
       }
     },
     "window-wobble": {
