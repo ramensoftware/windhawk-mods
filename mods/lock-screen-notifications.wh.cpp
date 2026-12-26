@@ -32,7 +32,25 @@ Shows Windows notifications as a scrollable iPhone-style glass stack on the Wind
 
 // ==WindhawkModSettings==
 /*
-[]
+- glassStyle: liquid
+  $name: Card style
+  $options:
+  - liquid: Liquid glass
+  - acrylic: Acrylic
+  - clear: Clear
+  - dark: Dark
+- accentColor: white
+  $name: Accent color
+  $options:
+  - white: White
+  - red: Red
+  - orange: Orange
+  - yellow: Yellow
+  - green: Green
+  - blue: Blue
+  - purple: Purple
+  - pink: Pink
+  - black: Black
 */
 // ==/WindhawkModSettings==
 
@@ -257,6 +275,8 @@ bool DetectSystemIs12Hour() {
 // thread; afterwards it must run on the lock screen UI thread.
 void LoadSettings() {
     g_settings.clockStyle = ReadStringSetting(L"clockStyle", L"defaultOnly");
+    g_notifGlassStyle = ReadStringSetting(L"glassStyle", L"liquid");
+    g_notifAccentColor = ReadStringSetting(L"accentColor", L"white");
     // Migrate legacy "aura" users seamlessly to Minimalist Sonoma ("macos")
     if (g_settings.clockStyle == L"aura") {
         g_settings.clockStyle = L"macos";
@@ -1024,6 +1044,9 @@ static std::wstring g_replyTargetCtx;
 static std::atomic<bool> g_replyTextDirty{ false };
 static winrt::weak_ref<wuxc::TextBlock> g_replyTextBlock;
 static std::wstring g_lastReplyShown;
+
+static std::wstring g_notifGlassStyle = L"liquid";
+static std::wstring g_notifAccentColor = L"white";
 static wuxc::StackPanel g_notifPanel{ nullptr };
 static wuxc::ScrollViewer g_notifScroll{ nullptr };
 static double g_savedScrollOffset = 0.0;
@@ -1385,19 +1408,47 @@ static wux::UIElement BuildNotificationElement() {
         return brush;
     };
 
-    // Exactly transparent glass with blur (10% luminosity), white outline.
+    // Card background style (setting: glassStyle).
     auto makeGlassBrush = []() {
+        std::wstring style = g_notifGlassStyle;
+        for (auto& c : style) c = (wchar_t)towlower(c);
         try {
+            if (style == L"dark") {
+                return wuxm::Brush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(120, 20, 20, 24)));
+            }
+            if (style == L"clear") {
+                return wuxm::Brush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(18, 255, 255, 255)));
+            }
             wuxm::AcrylicBrush acrylic;
             acrylic.BackgroundSource(wuxm::AcrylicBackgroundSource::HostBackdrop);
             acrylic.TintColor(wu::ColorHelper::FromArgb(255, 255, 255, 255));
-            acrylic.TintOpacity(0.0);
-            acrylic.TintLuminosityOpacity(winrt::box_value(0.10).as<wf::IReference<double>>());
-            acrylic.FallbackColor(wu::ColorHelper::FromArgb(0, 255, 255, 255));
+            if (style == L"acrylic") {
+                acrylic.TintOpacity(0.15);
+                acrylic.TintLuminosityOpacity(winrt::box_value(0.35).as<wf::IReference<double>>());
+                acrylic.FallbackColor(wu::ColorHelper::FromArgb(40, 30, 30, 34));
+            } else { // liquid (default)
+                acrylic.TintOpacity(0.0);
+                acrylic.TintLuminosityOpacity(winrt::box_value(0.10).as<wf::IReference<double>>());
+                acrylic.FallbackColor(wu::ColorHelper::FromArgb(0, 255, 255, 255));
+            }
             return wuxm::Brush(acrylic);
         } catch (...) {
-            return wuxm::Brush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(0, 255, 255, 255)));
+            return wuxm::Brush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(20, 255, 255, 255)));
         }
+    };
+
+    auto accentColor = []() -> wu::Color {
+        std::wstring c = g_notifAccentColor;
+        for (auto& ch : c) ch = (wchar_t)towlower(ch);
+        if (c == L"red") return wu::ColorHelper::FromArgb(255, 255, 90, 90);
+        if (c == L"orange") return wu::ColorHelper::FromArgb(255, 255, 160, 70);
+        if (c == L"yellow") return wu::ColorHelper::FromArgb(255, 255, 220, 90);
+        if (c == L"green") return wu::ColorHelper::FromArgb(255, 110, 255, 160);
+        if (c == L"blue") return wu::ColorHelper::FromArgb(255, 110, 170, 255);
+        if (c == L"purple") return wu::ColorHelper::FromArgb(255, 180, 130, 255);
+        if (c == L"pink") return wu::ColorHelper::FromArgb(255, 255, 140, 200);
+        if (c == L"black") return wu::ColorHelper::FromArgb(255, 40, 40, 40);
+        return wu::ColorHelper::FromArgb(255, 255, 255, 255); // white default
     };
 
     // Strong drop shadow for notification banners.
@@ -1480,8 +1531,9 @@ static wux::UIElement BuildNotificationElement() {
         // Clean transparent blurred banner with white outline.
         wuxc::Border card;
         card.CornerRadius(wux::CornerRadiusHelper::FromUniformRadius(20.0));
+        auto ac = accentColor();
         card.Background(makeGlassBrush());
-        card.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(210, 255, 255, 255)));
+        card.BorderBrush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(210, ac.R, ac.G, ac.B)));
         card.BorderThickness(wux::Thickness{ 1.2, 1.2, 1.2, 1.2 });
         card.Padding(wux::Thickness{ 16.0, 12.0, 16.0, 12.0 });
         card.Height(132.0);
