@@ -34,14 +34,14 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
 - **Flexible Background Styles**: Choose from 7 background modes:
   - **Follow system**: Keeps the default Windows taskbar background.
   - **Transparent**: Fully transparent background.
-  - **Translucent color**: Custom color (`#RRGGBB` / `#AARRGGBB`) combined with configurable opacity (`0–100`).
-  - **Frosted blur**: Real-time frosted glass blur tinted with the custom background color (`#RRGGBB` / `#AARRGGBB`) and opacity (`0–100`).
+  - **Translucent color**: Custom color (`#RRGGBB` / `#AARRGGBB`; alpha is overridden by background opacity) combined with configurable opacity (`0–100`).
+  - **Frosted blur**: Real-time frosted glass blur tinted with the custom background color (`#RRGGBB` / `#AARRGGBB`; alpha is overridden by background opacity, as only **Solid color** preserves `#AARRGGBB` alpha) and opacity (`0–100`).
   - **Solid color**: Custom color that preserves the alpha channel when using `#AARRGGBB`.
   - **Linear gradient**: Two-color gradient with configurable opacity, angle (`0°` left-to-right, `45°` top-left to bottom-right, `90°` top-to-bottom, `180°` right-to-left), and start/end stop positions (`0–100%`).
   - **Custom XAML**: Supply any valid XAML brush (e.g., `<SolidColorBrush Color="#CC202020" />`). Leaving it empty falls back to the system background.
 - **Click-Through Empty Space**: Empty areas around and beneath the floating bar pass mouse clicks through to windows underneath and automatically update when layout or tray width changes.
 - **Tray & Quick Settings Alignment**: Automatically keeps the system tray positioned inside the right edge of the floating bar, including the Windows 11 25H2 layout where the tray is hosted inside `TaskbarFrame`. Quick Settings is aligned with the right edge of the bar without visible jumping on Windows 11 24H2 and later, where it is hosted as `ControlCenterWindow` in `ShellHost.exe`.
-- **Popups & Window Animations**: Anchors tray overflow flyouts above the tray chevron, aligns app Jump Lists above the clicked or focused taskbar button, keeps taskbar XAML context menus fixed near the clicked point, and redirects taskbar minimize/restore animations to the corresponding buttons on the floating bar.
+- **Popups & Window Animations**: Anchors tray overflow flyouts above the tray chevron, aligns app Jump Lists above the clicked or focused taskbar button, positions system tray context menus near the pointer, and redirects taskbar minimize/restore animations to the corresponding buttons on the floating bar.
 
 ### Notes & Compatibility
 
@@ -50,6 +50,7 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
 - **Minimize / Restore Animation Matching**: Matches a window to its floating taskbar button using its `AppUserModelID` and executable path against button `AutomationId`, with normalized title matching as a fallback, so it works across Windows display languages.
 - **Quick Settings Compatibility**: Quick Settings alignment requires Windows 11 24H2 or later. On earlier builds, the mod does not inject into the legacy `ShellExperienceHost.exe` Quick Settings implementation, so that alignment is not applied.
 - **Differences from Other Mods**: Compared to *Windows 11 Taskbar Styler*, *Taskbar height and icon size*, and *MacOS Style Dock*, this mod integrates click-through outer space, system tray & Quick Settings alignment, automatic tray layout reassertion, tooltip rounding, Start button focus-ring cleanup, and multi-window highlight cleanup. Because it modifies properties on `RootGrid` and `BackgroundFill`, combining it with a *Taskbar Styler* theme that targets the same elements is not supported.
+- **Credits**: The frosted blur effect implementation is based on the blur brush in *Windows 11 Taskbar Styler* (originally from *TranslucentTB*, GPL-3.0).
 - **Enable / Disable**: Use Windhawk's built-in mod toggle; all taskbar modifications are restored automatically when disabled.
 
 Contact email: chaochenzhudian@gmail.com
@@ -67,14 +68,14 @@ Contact email: chaochenzhudian@gmail.com
 - **多样化背景画刷**：内置 7 种背景模式：
   - **跟随系统**：沿用 Windows 原生任务栏背景。
   - **完全透明**：透明背景。
-  - **色彩通透定制**：自定义颜色（`#RRGGBB` / `#AARRGGBB`）并配合背景透明度（`0–100`）。
-  - **磨砂模糊**：实时磨砂玻璃模糊背景，支持配合背景颜色（`#RRGGBB` / `#AARRGGBB`）与背景透明度（`0–100`）自由改色。
+  - **色彩通透定制**：自定义颜色（`#RRGGBB` / `#AARRGGBB`，`AA` 通道由背景透明度覆盖）并配合背景透明度（`0–100`）。
+  - **磨砂模糊**：实时磨砂玻璃模糊背景，支持配合背景颜色（`#RRGGBB` / `#AARRGGBB`，`AA` 通道由背景透明度覆盖，仅**纯色**样式保留颜色自带透明度）与背景透明度（`0–100`）自由改色。
   - **纯色**：纯色背景，使用 `#AARRGGBB` 时保留颜色自带的透明度。
   - **线性渐变**：双色渐变，支持设置透明度、渐变角度（`0°` 从左到右、`45°` 左上到右下、`90°` 从上到下、`180°` 从右到左）以及起止渐变位置（`0–100%`）。
   - **自定义 XAML**：支持填入任意合法 XAML 画刷（示例：`<SolidColorBrush Color="#CC202020" />`），留空时跟随系统背景。
 - **空白区域点击穿透**：悬浮条两侧及底部间隙的透明区域支持鼠标点击穿透，并在布局或托盘宽度变化时自动同步可点击区域。
 - **托盘与面板跟随对齐**：自动将系统托盘保持在悬浮条右端，并兼容 Windows 11 25H2 将托盘放入 `TaskbarFrame` 的布局；在 Windows 11 24H2 及更高版本中，让由 `ShellHost.exe` 托管的快速设置面板（`ControlCenterWindow`）对齐悬浮条右端且打开时无明显跳动。
-- **弹出菜单与窗口动画**：将托盘溢出面板锚定在托盘折叠箭头上方，将应用右键跳转列表对齐到对应任务栏按钮上方，让任务栏 XAML 右键菜单固定在点击位置附近，并将任务栏最小化/恢复动画重定向到悬浮条上的对应任务栏按钮。
+- **弹出菜单与窗口动画**：将托盘溢出面板锚定在托盘折叠箭头上方，将应用右键跳转列表对齐到对应任务栏按钮上方，将系统托盘右键菜单对齐到鼠标附近，并将任务栏最小化/恢复动画重定向到悬浮条上的对应任务栏按钮。
 
 ### 注意事项与兼容性
 
@@ -83,6 +84,7 @@ Contact email: chaochenzhudian@gmail.com
 - **最小化/恢复动画匹配**：通过窗口的 `AppUserModelID` 与可执行文件路径匹配按钮 `AutomationId`，并以规范化标题匹配作为回退，可兼容任意 Windows 显示语言。
 - **快速设置兼容性**：快速设置面板对齐需要 Windows 11 24H2 或更高版本。在更早的版本中，本 Mod 不会注入旧版 `ShellExperienceHost.exe` 快速设置实现，因此不会应用该对齐。
 - **与其他 Mod 的区别与冲突**：相比 *Windows 11 Taskbar Styler*、*Taskbar height and icon size* 和 *MacOS Style Dock*，本 Mod 额外整合了外围空白区点击穿透、托盘与快速设置面板对齐、托盘布局自动保持、提示框圆角、开始按钮焦点框隐藏以及多窗口高亮清理。由于本 Mod 会修改 `RootGrid` 和 `BackgroundFill` 属性，不支持与同时修改这些属性的 *Taskbar Styler* 主题混用。
+- **致谢**：磨砂模糊画刷的 Composition 特效实现参考了 *Windows 11 Taskbar Styler*（源自 *TranslucentTB*，GPL-3.0）。
 - **启用与禁用**：直接使用 Windhawk 自带的 Mod 开关即可，禁用或卸载时会自动还原原始任务栏状态。
 
 联系邮箱：chaochenzhudian@gmail.com
@@ -245,6 +247,7 @@ Contact email: chaochenzhudian@gmail.com
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Input.h>
+#include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Automation.Peers.h>
@@ -443,6 +446,10 @@ struct AppliedTaskbarState {
     winrt::weak_ref<Shapes::Rectangle> gradientOverlay;
     Brush gradientOverlayOriginalFill = nullptr;
     bool gradientOverlayApplied = false;
+    Brush cachedFrostedBrush = nullptr;
+    winrt::Windows::UI::Color cachedFrostedTint{};
+    bool cachedFrostedFallback = false;
+    bool hasCachedFrostedBrush = false;
     bool trayArranged = false;
     bool traySaved = false;
     double savedFrameMinWidth = 0;
@@ -4168,6 +4175,24 @@ struct CompositeEffect
     winrt::hstring m_name{L"CompositeEffect"};
 };
 
+bool ShouldUseFrostedFallback() {
+    try {
+        winrt::Windows::UI::ViewManagement::UISettings uiSettings;
+        if (!uiSettings.AdvancedEffectsEnabled()) {
+            return true;
+        }
+    } catch (...) {
+    }
+
+    SYSTEM_POWER_STATUS powerStatus{};
+    if (GetSystemPowerStatus(&powerStatus) &&
+        powerStatus.SystemStatusFlag != 0) {
+        return true;
+    }
+
+    return false;
+}
+
 struct FrostedBlurBrush : XamlCompositionBrushBaseT<FrostedBlurBrush> {
     FrostedBlurBrush(UIElement const& hostElement,
                      float blurAmount,
@@ -4188,6 +4213,13 @@ struct FrostedBlurBrush : XamlCompositionBrushBaseT<FrostedBlurBrush> {
         }
 
         try {
+            if (ShouldUseFrostedFallback()) {
+                CompositionBrush(m_compositor.CreateColorBrush(
+                    winrt::Windows::UI::Color{
+                        0xFF, m_tintColor.R, m_tintColor.G, m_tintColor.B}));
+                return;
+            }
+
             auto backdropBrush = m_compositor.CreateBackdropBrush();
 
             auto blurEffect = winrt::make_self<GaussianBlurEffect>();
@@ -5814,6 +5846,8 @@ void DetachAppliedTaskbarCallbacks(AppliedTaskbarState& record) {
     RestoreGradientOverlayFill(record);
     record.gradientOverlayOriginalFill = nullptr;
     record.gradientOverlayApplied = false;
+    record.cachedFrostedBrush = nullptr;
+    record.hasCachedFrostedBrush = false;
 
     RestoreTaskButtonNameCallbacks(record.savedTaskButtonNameCallbacks);
     RestoreMultiWindowHighlights(record.savedMultiWindowHighlights);
@@ -6386,7 +6420,31 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
     record.gradientOverlayApplied = false;
 
     try {
-        Brush customBrush = CreateBackgroundBrush(backgroundSettings, rootGrid);
+        Brush customBrush = nullptr;
+        if (backgroundSettings.style == BackgroundStyle::frosted) {
+            ParsedBackgroundColor color =
+                ParseBackgroundColor(backgroundSettings.color, L"#e0c3ff");
+            const winrt::Windows::UI::Color tintColor =
+                MakeColor(color.rgb, AlphaFromOpacity(backgroundSettings.opacity));
+            const bool useFallback =
+                FrostedBackdrop::ShouldUseFrostedFallback();
+            if (record.hasCachedFrostedBrush && record.cachedFrostedBrush &&
+                record.cachedFrostedTint == tintColor &&
+                record.cachedFrostedFallback == useFallback) {
+                customBrush = record.cachedFrostedBrush;
+            } else {
+                customBrush = CreateBackgroundBrush(backgroundSettings, rootGrid);
+                record.cachedFrostedBrush = customBrush;
+                record.cachedFrostedTint = tintColor;
+                record.cachedFrostedFallback = useFallback;
+                record.hasCachedFrostedBrush = customBrush != nullptr;
+            }
+        } else {
+            record.cachedFrostedBrush = nullptr;
+            record.hasCachedFrostedBrush = false;
+            customBrush = CreateBackgroundBrush(backgroundSettings, rootGrid);
+        }
+
         Brush backgroundBrush =
             customBrush ? customBrush
                         : FindOriginalBackgroundBrush(backgroundRects);
@@ -6418,7 +6476,9 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
             gradientOverlay.Fill(customBrush);
             gradientOverlay.Visibility(Visibility::Visible);
         } else if (backgroundBrush) {
-            rootGrid.Background(backgroundBrush);
+            if (rootGrid.Background() != backgroundBrush) {
+                rootGrid.Background(backgroundBrush);
+            }
         } else {
             rootGrid.ClearValue(Panel::BackgroundProperty());
         }
