@@ -666,7 +666,7 @@ static std::wstring FirefoxBuiltinTemplate(std::string idOrName) {
     }
     if (idOrName.find("google") != std::string::npos)
         return L"https://www.google.com/search?q={searchTerms}";
-    if (idOrName.find("duckduckgo") != std::string::npos)
+    if (idOrName == "ddg" || idOrName.find("duckduckgo") != std::string::npos)
         return L"https://duckduckgo.com/?q={searchTerms}";
     if (idOrName.find("bing") != std::string::npos)
         return L"https://www.bing.com/search?q={searchTerms}";
@@ -689,6 +689,44 @@ static std::wstring FirefoxBuiltinTemplate(std::string idOrName) {
     if (idOrName.find("ebay") != std::string::npos)
         return L"https://www.ebay.com/sch/i.html?_nkw={searchTerms}";
     return {};
+}
+
+// Builds the query string from the params array of a Firefox URL object.
+// Newer Firefox versions keep the query in params and leave the template
+// without a {searchTerms} placeholder. Returns an empty string when no param
+// has the placeholder.
+static std::string FirefoxParamsQuery(const std::string& json,
+                                      size_t urlStart,
+                                      size_t urlEnd) {
+    size_t paramsStart = 0, paramsEnd = 0;
+    if (!JsonFindContainer(json, "params", '[', urlStart, urlEnd, &paramsStart,
+                           &paramsEnd)) {
+        return {};
+    }
+    std::string query;
+    size_t i = paramsStart + 1;
+    while (i < paramsEnd) {
+        i = SkipJsonWs(json, i);
+        if (i >= paramsEnd)
+            break;
+        if (json[i] != '{') {
+            ++i;
+            continue;
+        }
+        size_t objEnd = JsonContainerEnd(json, i);
+        std::string name, value;
+        if (JsonFindStringValue(json, "name", i, objEnd, name) &&
+            JsonFindStringValue(json, "value", i, objEnd, value) &&
+            !name.empty()) {
+            if (!query.empty())
+                query += '&';
+            query += name + "=" + value;
+        }
+        i = objEnd;
+    }
+    if (query.find("{searchTerms}") == std::string::npos)
+        return {};
+    return query;
 }
 
 static std::wstring FirefoxTemplateFromEngine(const std::string& json,
@@ -718,6 +756,14 @@ static std::wstring FirefoxTemplateFromEngine(const std::string& json,
                 std::wstring w = Utf8ToWide(tmpl);
                 if (w.find(L"{searchTerms}") != std::wstring::npos)
                     return w;
+                std::string query = FirefoxParamsQuery(json, i, objEnd);
+                if (!query.empty() && !w.empty()) {
+                    if (w.find(L'?') == std::wstring::npos)
+                        w += L'?';
+                    else if (w.back() != L'?' && w.back() != L'&')
+                        w += L'&';
+                    return w + Utf8ToWide(query);
+                }
             }
         }
         i = objEnd;
@@ -772,7 +818,12 @@ static std::wstring ParseFirefoxSearchJson(const std::string& json) {
             std::wstring tmpl = FirefoxTemplateFromEngine(json, i, objEnd);
             if (!tmpl.empty())
                 return tmpl;
-            return FirefoxBuiltinTemplate(!id.empty() ? id : name);
+            tmpl = FirefoxBuiltinTemplate(!id.empty() ? id : name);
+            if (tmpl.empty() && !name.empty())
+                tmpl = FirefoxBuiltinTemplate(name);
+            if (!tmpl.empty())
+                return tmpl;
+            return FirefoxBuiltinTemplate(defaultKey);
         }
         i = objEnd;
     }
@@ -951,12 +1002,6 @@ static std::wstring GetDefaultBrowserExe() {
                                    (base + L"\\UserChoice").c_str(), L"ProgId");
     }
     std::wstring exe = ExeFromProgId(progId);
-    if (!exe.empty())
-        return exe;
-
-    progId = RegGetStringValue(HKEY_LOCAL_MACHINE,
-                               (base + L"\\UserChoice").c_str(), L"ProgId");
-    exe = ExeFromProgId(progId);
     if (!exe.empty())
         return exe;
 
@@ -1535,8 +1580,10 @@ HINSTANCE WINAPI ShellExecuteW_Hook(HWND hwnd,
 }
 
 // Opens a URL with the system shell. Used when the default browser
-// executable cannot be found.
-static bool OpenUrlWithShell(const std::wstring& url) {
+// executable cannot be found. On success, the process handle goes to the
+// caller through pi, like CreateProcessW does.
+static bool OpenUrlWithShell(const std::wstring& url,
+                             LPPROCESS_INFORMATION pi) {
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof(sei);
     sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
@@ -1545,8 +1592,14 @@ static bool OpenUrlWithShell(const std::wstring& url) {
     sei.nShow = SW_SHOWNORMAL;
     BOOL ok = ShellExecuteExW_Original ? ShellExecuteExW_Original(&sei)
                                        : ShellExecuteExW(&sei);
-    if (sei.hProcess)
+    if (pi)
+        *pi = {};
+    if (ok && sei.hProcess && pi) {
+        pi->hProcess = sei.hProcess;  // The caller closes it.
+        pi->dwProcessId = GetProcessId(sei.hProcess);
+    } else if (sei.hProcess) {
         CloseHandle(sei.hProcess);
+    }
     return ok != FALSE;
 }
 
@@ -1625,7 +1678,8 @@ BOOL WINAPI CreateProcessW_Hook(LPCWSTR lpApplicationName,
             BOOL ok = FALSE;
             if (bi.exePath.empty()) {
                 Wh_Log(L"Opening in default browser: %s", newUrl.c_str());
-                ok = OpenUrlWithShell(newUrl) ? TRUE : FALSE;
+                ok = OpenUrlWithShell(newUrl, lpProcessInformation) ? TRUE
+                                                                    : FALSE;
             } else if (browserIsEdge) {
                 Wh_Log(L"Redirecting Edge link to %s: %s", bi.exePath.c_str(),
                        newUrl.c_str());
