@@ -64,7 +64,7 @@ Explorer Tab Router keeps ordinary folder-opening requests together in Windows 1
 - **Open in new window:** keep the explicitly requested window separate.
 - **Hold Shift while opening a folder:** bypass ordinary window-to-tab routing and keep a separate window.
 
-Version 1.1.6 adapts ideas from [AFuatK](https://github.com/ramensoftware/windhawk-mods/pull/9017) and [zcfchina](https://github.com/afate123/windhawk-mods/pull/1). Do not run multiple Explorer routing mods at the same time.
+Routing and window presentation improvements draw on [AFuatK’s work](https://github.com/ramensoftware/windhawk-mods/pull/9017) and [zcfchina’s contribution](https://github.com/afate123/windhawk-mods/pull/1).
 
 Enable the mod in Windhawk, then use File Explorer and other applications normally. Folder routing and tab activation do not require a separate application list. Control Panel and unsupported shell locations are allowed to remain in their own windows.
 
@@ -72,7 +72,9 @@ Enable the mod in Windhawk, then use File Explorer and other applications normal
 
 Window routing, matching-tab reuse during routing, folder-menu new-tab activation, and ShellWindows lookup activation can be enabled independently. All four are enabled by default.
 
-By default 1.1.6 still reuses tabs across windows and prefers the active Explorer window. Home reuse and display preference are opt-in. The new tab limit applies to routed additions only. Path filters use absolute parsing names and compare whole components. A path list in include-only mode must contain at least one valid entry. The foreground option affects window focus, not selection of the tab inside it.
+By default, the router prefers the active Explorer window and reuses tabs across windows. Home reuse and display preference are opt-in. The tab limit applies only to routed additions. Keeping the window in the background still allows tab switching.
+
+Path filters match whole components. Enter a full path such as C:\Projects, %USERPROFILE%\Downloads, a Shell alias such as shell:Downloads, or a ::{GUID} parsing name. Include-only mode needs at least one valid path. An empty list in that mode routes nothing.
 
 The lookup compatibility option is needed by some external folder-opening and file-reveal requests. The ShellWindows query interface does not say whether a caller intends to open a folder or only inspect it. With this option enabled, a successful read-only query can also switch tabs. Disable it if query-triggered activation is undesirable; some external requests will then no longer switch an existing tab. Delayed lookup activation is canceled if the user switches to another foreground window or selects a different tab before it runs.
 
@@ -80,7 +82,7 @@ The lookup compatibility option is needed by some external folder-opening and fi
 
 This mod builds on the routing approach introduced by [Explorer Single Window Tabs](https://windhawk.net/mods/explorer-single-window-tabs) by [ALMAS CP](https://github.com/almas-cp). It adds existing-tab reuse and activation, file-selection preservation, explicit-window handling, automatic new-tab activation, and managed presentation recovery.
 
-**Do not enable Explorer Single Window Tabs and Explorer Tab Router together. Disable the other routing mod first.**
+**Disable Explorer Single Window Tabs and Explorer Smart Tabs before enabling Explorer Tab Router.**
 
 ### Compatibility and limitations
 
@@ -118,13 +120,17 @@ The mod is distributed under the MIT license.
 
 查询兼容开关用于部分外部打开目录和文件定位请求。ShellWindows 查询接口不区分“打开文件夹”和“只检查是否已打开”，因此启用后，成功的纯查询也可能切换页签。若不希望查询触发切换，可关闭此项；部分外部请求也会因此不再自动切换已有页签。延迟执行查询激活前，若用户已转到其他前台窗口或切换了不同页签，会取消这次延迟激活。
 
-1.1.6 参考了 [AFuatK](https://github.com/ramensoftware/windhawk-mods/pull/9017) 的路由改进和 [zcfchina](https://github.com/afate123/windhawk-mods/pull/1) 的防闪烁方案。默认仍优先当前窗口、跨窗口复用。主页复用和同屏优先需要单独开启。数量上限仅限制路由新增的页签。路径列表使用绝对路径，按完整目录名匹配。仅包含模式下空列表会阻止所有路由。关闭窗口置前后仍可能切换页签。请勿与 Explorer Smart Tabs 同时启用。
+默认优先使用活动窗口，跨窗口复用页签。主页复用和同屏优先需要单独开启。数量上限仅限制路由新增的页签。关闭窗口置前后仍可切换页签。
+
+路径列表按完整目录名匹配，支持 C:\Projects、%USERPROFILE%\Downloads、shell:Downloads 和 ::{GUID} 解析名。仅包含模式至少需要一个有效路径，列表为空时所有目录均不路由。
+
+路由和窗口显示改进参考了 [AFuatK 的方案](https://github.com/ramensoftware/windhawk-mods/pull/9017) 和 [zcfchina 的贡献](https://github.com/afate123/windhawk-mods/pull/1)。
 
 ### 来源与冲突提示
 
 本 mod 基于 [ALMAS CP](https://github.com/almas-cp) 的 [Explorer Single Window Tabs](https://windhawk.net/mods/explorer-single-window-tabs) 路由思路扩展，增加已有页签复用与切换、文件选中保留、明确的新窗口请求识别、新页签自动激活，以及窗口状态恢复管理。
 
-**请勿同时启用 Explorer Single Window Tabs 与 Explorer Tab Router；启用前先停用另一个路由 mod。**
+**启用本模组前，请先停用 Explorer Single Window Tabs 和 Explorer Smart Tabs，避免路由冲突。**
 
 ### 兼容性与限制
 
@@ -166,39 +172,63 @@ Ctrl+N 和将页签拖出为独立窗口，可能不携带本 mod 能识别的�
 - deduplicateInTargetOnly: false
   $name: "Limit duplicate checks to the target window"
   $name:zh-CN: "仅在目标窗口内检查重复页签"
+  $description: "Only reuse a matching tab in the window chosen for this request. Other windows are left alone."
+  $description:zh-CN: "只在本次接收文件夹的窗口内复用相同目录页签，其他窗口不参与去重。"
 - preferSameMonitor: false
   $name: "Prefer the display of the initiating foreground window"
   $name:zh-CN: "优先使用操作时前台窗口所在的显示器"
+  $description: "Prefer an eligible window on the display of the foreground app when opening the folder."
+  $description:zh-CN: "优先使用打开目录时前台应用所在屏幕上的可用窗口。"
 - firstWindow: false
   $name: "Use the first eligible window instead of preferring the active one"
   $name:zh-CN: "优先使用首个可用窗口，关闭时优先当前活动窗口"
+  $description: "Use the first eligible Explorer window in the search order."
+  $description:zh-CN: "按查找顺序选择第一个可用的资源管理器窗口。"
 - reuseHomeTab: false
   $name: "Reuse a single idle Home tab with no selection"
   $name:zh-CN: "复用唯一且没有选中项目的空闲主页页签"
+  $description: "Navigate an idle Home tab only if it is the sole tab and has nothing selected."
+  $description:zh-CN: "仅在窗口只剩一个空闲主页页签且未选中任何项目时复用它。"
 - ctrlBypassDeduplicate: false
   $name: "Hold Ctrl to skip matching-tab reuse"
   $name:zh-CN: "按住 Ctrl 跳过已有页签复用"
+  $description: "Hold Ctrl to skip duplicate checks. The folder can still open as a tab."
+  $description:zh-CN: "按住 Ctrl 时跳过重复目录检查，仍允许打开为页签。"
 - ignoreShift: false
   $name: "Ignore Shift when deciding whether to route"
   $name:zh-CN: "路由时忽略 Shift 键"
+  $description: "Keep routing even when Shift is held. Explicit new-window commands still take priority."
+  $description:zh-CN: "按住 Shift 时仍执行路由，明确的新窗口命令仍优先。"
 - keepInBackground: false
   $name: "Do not request foreground activation (tabs can still switch)"
   $name:zh-CN: "不将目标窗口置前（仍可切换页签）"
+  $description: "Skip foreground activation requests from the router. The selected tab can still change."
+  $description:zh-CN: "路由时不主动将窗口置前，窗口内仍可切换页签。"
 - skipVirtualFolders: false
   $name: "Skip virtual shell folders"
   $name:zh-CN: "跳过虚拟文件夹"
+  $description: "Leave virtual Shell locations such as Home in their own windows."
+  $description:zh-CN: "主页等虚拟 Shell 位置保留独立窗口。"
 - maxTabsPerWindow: 0
   $name: "Tab limit for new tabs per window (0 unlimited, up to 100)"
   $name:zh-CN: "每个窗口新建页签上限（0 不限，最大 100）"
+  $description: "Only limits tabs added by the router. Manual tabs remain unrestricted. Zero disables the limit."
+  $description:zh-CN: "只限制路由新增的页签，手动新建不受限制。填 0 表示不限。"
 - includeOnly: false
   $name: "Only route listed paths (empty list routes none)"
   $name:zh-CN: "仅路由列表中的路径（空列表不路由任何目录）"
+  $description: "Only route matches in the path list. An empty list disables routing for all folders."
+  $description:zh-CN: "仅路由路径列表命中的目录。列表为空时所有目录均不路由。"
 - matchSubfolders: false
   $name: "Also match subfolders"
   $name:zh-CN: "同时匹配子文件夹"
+  $description: "Include descendants of each entry. A similarly named sibling does not match."
+  $description:zh-CN: "同时匹配列表中目录的所有下级目录，不匹配名称前缀相同的同级目录。"
 - filterPaths: [""]
   $name: "Paths (excluded by default, absolute or Shell paths, up to 64)"
   $name:zh-CN: "路径列表（默认排除，填写绝对路径或 Shell 地址，最多 64 条）"
+  $description: "Use full paths, %USERPROFILE%\\Downloads, shell:Downloads or ::{GUID}. Listed folders are excluded by default."
+  $description:zh-CN: "支持完整路径、%USERPROFILE%\\Downloads、shell:Downloads 和 ::{GUID}。默认排除列表中的目录。"
 */
 // ==/WindhawkModSettings==
 // clang-format on
@@ -239,9 +269,6 @@ struct RouteOptions {
     bool preferSameMonitor = false;
     bool firstWindow = false;
     bool reuseHomeTab = false;
-    bool ctrlBypassDeduplicate = false;
-    bool shiftOpensNewWindow = true;
-    bool focusWindow = true;
     bool includeVirtualFolders = true;
     int maxTabsPerWindow = 0;
     bool includeOnly = false;
@@ -286,6 +313,62 @@ static std::shared_ptr<const RouteOptions> Options() {
     return g_policy;
 }
 
+// Resolve settings only on the COM-initialized router worker. Avoid Shell
+// lookups for filesystem paths: an offline UNC share must not stall routing.
+static std::wstring ResolveFilter(std::wstring text) {
+    if (text.empty() || text.size() > 32767) return {};
+    if (text.find(L'%') != std::wstring::npos) {
+        DWORD size = ExpandEnvironmentStringsW(text.c_str(), nullptr, 0);
+        if (!size || size > 32768) return {};
+        std::wstring expanded(size, L'\0');
+        DWORD used = ExpandEnvironmentStringsW(text.c_str(), expanded.data(), size);
+        if (!used || used > size) return {};
+        expanded.resize(used - 1);
+        text = std::move(expanded);
+    }
+    if (text.starts_with(L"::{") ||
+        (text.size() >= 6 && EqualName(std::wstring_view(text).substr(0,6), L"shell:"))) {
+        PIDLIST_ABSOLUTE pidl = nullptr;
+        PWSTR raw = nullptr;
+        HRESULT hr = SHParseDisplayName(text.c_str(), nullptr, &pidl, 0, nullptr);
+        if (SUCCEEDED(hr) && pidl)
+            hr = SHGetNameFromIDList(pidl, SIGDN_DESKTOPABSOLUTEPARSING, &raw);
+        CoTaskMemFree(pidl);
+        std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> name(raw, CoTaskMemFree);
+        if (SUCCEEDED(hr) && raw && *raw) return FilterName(raw);
+        return text.starts_with(L"::{") ? FilterName(text) : std::wstring{};
+    }
+    std::replace(text.begin(), text.end(), L'/', L'\\');
+    if (!text.starts_with(L"\\\\") &&
+        !(text.size() >= 3 && text[1] == L':' && text[2] == L'\\')) return {};
+    DWORD size = GetFullPathNameW(text.c_str(), 0, nullptr, nullptr);
+    if (!size || size > 32768) return {};
+    std::wstring full(size, L'\0');
+    DWORD used = GetFullPathNameW(text.c_str(), size, full.data(), nullptr);
+    if (!used || used >= size) return {};
+    full.resize(used);
+    return FilterName(std::move(full));
+}
+
+static std::shared_ptr<const RouteOptions> WorkerOptions() {
+    // Keep the old snapshot alive until after the new one is resolved.
+    // Shell parsing can pump messages, so never hold the policy mutex here.
+    static std::shared_ptr<const RouteOptions> source, resolved;
+    auto current = Options();
+    if (current->paths.empty()) return current;
+    if (source == current) return resolved;
+    auto next = std::make_shared<RouteOptions>(*current);
+    next->paths.clear();
+    for (const auto& item : current->paths) {
+        auto path = ResolveFilter(item);
+        if (!path.empty()) next->paths.push_back(std::move(path));
+        else Wh_Log(L"Unrecognized folder filter");
+    }
+    source = current;
+    resolved = next;
+    return next;
+}
+
 struct RouterSettings {
     std::atomic<bool> mergeWindows{true};
     std::atomic<bool> reuseTabs{true};
@@ -307,22 +390,19 @@ static void LoadSettings() {
     opts->preferSameMonitor = Wh_GetIntSetting(L"preferSameMonitor") != 0;
     opts->firstWindow = Wh_GetIntSetting(L"firstWindow") != 0;
     opts->reuseHomeTab = Wh_GetIntSetting(L"reuseHomeTab") != 0;
-    opts->ctrlBypassDeduplicate = Wh_GetIntSetting(L"ctrlBypassDeduplicate") != 0;
-    opts->shiftOpensNewWindow = Wh_GetIntSetting(L"ignoreShift") == 0;
-    opts->focusWindow = Wh_GetIntSetting(L"keepInBackground") == 0;
+    g_settings.ctrlBypassDeduplicate = Wh_GetIntSetting(L"ctrlBypassDeduplicate") != 0;
+    g_settings.shiftOpensNewWindow = Wh_GetIntSetting(L"ignoreShift") == 0;
+    g_settings.focusWindow = Wh_GetIntSetting(L"keepInBackground") == 0;
     opts->includeVirtualFolders = Wh_GetIntSetting(L"skipVirtualFolders") == 0;
     opts->maxTabsPerWindow = std::clamp(Wh_GetIntSetting(L"maxTabsPerWindow"), 0, 100);
     opts->includeOnly = Wh_GetIntSetting(L"includeOnly") != 0;
     opts->matchSubfolders = Wh_GetIntSetting(L"matchSubfolders") != 0;
     for (int i = 0; i < 64; ++i) {
         auto value = WindhawkUtils::StringSetting::make(L"filterPaths[%d]", i);
-        if (!value.get() || !*value.get()) continue;
-        auto path = FilterName(value.get());
+        if (!*value.get()) continue;
+        std::wstring path(value.get());
         if (!path.empty()) opts->paths.push_back(std::move(path));
     }
-    g_settings.shiftOpensNewWindow = opts->shiftOpensNewWindow;
-    g_settings.ctrlBypassDeduplicate = opts->ctrlBypassDeduplicate;
-    g_settings.focusWindow = opts->focusWindow;
     std::lock_guard lock(g_policyLock);
     g_policy = std::move(opts);
 }
@@ -334,6 +414,7 @@ inline bool HasWindowClass(HWND window, PCWSTR expected) noexcept {
            wcscmp(name, expected) == 0;
 }
 
+inline constexpr wchar_t kAwaitShowProperty[] = L"ETR.AwaitFirstShow";
 inline constexpr wchar_t kRedirectingProperty[] = L"ETR.Redirecting";
 inline constexpr wchar_t kConstructionShowProperty[] = L"ETR.ConstructionShow";
 
@@ -376,7 +457,7 @@ inline bool IsHome(std::wstring_view name) {
 // limit: racing publishers can transiently exceed it by the number of in-flight
 // publishers.
 namespace etr {
-enum class IntentPropertyKind { Window, Tab };
+enum class IntentPropertyKind { Window, Tab, MenuWindow };
 
 class IntentPropertyChannel {
     static constexpr wchar_t kNamespace[] = L"ETR.Intent.1.";
@@ -424,9 +505,11 @@ class IntentPropertyChannel {
     }
     static bool ValidKind(IntentPropertyKind kind) noexcept {
         return kind == IntentPropertyKind::Window ||
+               kind == IntentPropertyKind::MenuWindow ||
                kind == IntentPropertyKind::Tab;
     }
     static wchar_t KindLetter(IntentPropertyKind kind) noexcept {
+        if (kind == IntentPropertyKind::MenuWindow) return L'M';
         return kind == IntentPropertyKind::Window ? L'W' : L'T';
     }
     static bool Hash(PCIDLIST_ABSOLUTE pidl, wchar_t (&hex)[65]) noexcept {
@@ -1034,10 +1117,7 @@ static bool SelectTabOnFrameThread(void* frameObject, HWND wanted) {
     if (process != GetCurrentProcessId() || thread != GetCurrentThreadId() ||
         !etr::HasWindowClass(wanted, L"ShellTabWindowClass"))
         return false;
-    size_t count = 0;
-    for (HWND tab = nullptr;
-         (tab = FindWindowExW(frame, tab, L"ShellTabWindowClass", nullptr));)
-        ++count;
+    const size_t count = etr::TabCount(frame);
     ComPtr<IUnknown> unverifiedOrder;
     if (FAILED(FrameTabOrder_Original(frameObject, 0xA221, &unverifiedOrder)) ||
         !unverifiedOrder)
@@ -1283,13 +1363,13 @@ class PidlIntentRegistry {
 static thread_local bool g_foregroundNewTabCall = false;
 static std::mutex g_explicitMutex;
 static etr::FolderCommandRegistry g_folderVerbs;
-static etr::PidlIntentRegistry g_explicitWindows;
+static etr::PidlIntentRegistry g_explicitWindows, g_menuWindows;
 static etr::PidlIntentRegistry g_explicitNewTabs;
 using AddTabAtIndex_t = HRESULT (*)(void*, PCIDLIST_ABSOLUTE, int, int, GUID*);
 static AddTabAtIndex_t AddTabAtIndex_Original;
 
 static bool CanPublishFolderIntent(etr::IntentPropertyKind kind) noexcept {
-    return kind == etr::IntentPropertyKind::Window
+    return kind != etr::IntentPropertyKind::Tab
                ? g_settings.mergeWindows.load()
                : g_settings.activateNewTabs.load() && AddTabAtIndex_Original;
 }
@@ -1299,6 +1379,7 @@ static constexpr ULONGLONG kSharedIntent = ULONGLONG{1} << 63;
 
 static etr::PidlIntentRegistry& LocalIntentRegistry(
     etr::IntentPropertyKind kind) {
+    if (kind == etr::IntentPropertyKind::MenuWindow) return g_menuWindows;
     return kind == etr::IntentPropertyKind::Window ? g_explicitWindows
                                                    : g_explicitNewTabs;
 }
@@ -1372,17 +1453,14 @@ static void ScheduleNewTab(HWND tab) {
     if (!g_settings.activateNewTabs || !g_foregroundNewTabCall)
         return;
     HWND frame = GetAncestor(tab, GA_ROOT);
-    int count = 0;
-    for (HWND t = nullptr;
-         (t = FindWindowExW(frame, t, L"ShellTabWindowClass", nullptr));)
-        ++count;
-    if (count < 2)
+    if (etr::TabCount(frame) < 2)
         return;
     QueueFocus(tab, false);
 }
 static bool ConsumeExplicitWindow(PCIDLIST_ABSOLUTE pidl) {
-    return ConsumeFolderIntent(etr::IntentPropertyKind::Window, pidl,
-                               GetTickCount64());
+    const auto now = GetTickCount64();
+    return ConsumeFolderIntent(etr::IntentPropertyKind::Window, pidl, now) ||
+           ConsumeFolderIntent(etr::IntentPropertyKind::MenuWindow, pidl, now);
 }
 
 // ShellExecuteEx can run CExecuteFolder inside an application where this
@@ -1420,8 +1498,12 @@ static HRESULT HostShow_Hook(void* self, PCIDLIST_ABSOLUTE pidl, DWORD flags,
     g_explicitWindowCreated = false;
     ULONGLONG token = 0;
     try {
-        token = RegisterFolderIntent(etr::IntentPropertyKind::Window, pidl,
-                                     GetTickCount64());
+        // Hand off exactly one matching menu request across the process
+        // boundary. Other explicit opens of this same PIDL remain independent.
+        const auto now = GetTickCount64();
+        token = RegisterFolderIntent(etr::IntentPropertyKind::Window, pidl, now);
+        if (token)
+            ConsumeFolderIntent(etr::IntentPropertyKind::MenuWindow, pidl, now);
     } catch (...) {
         // No bookkeeping failure should prevent Explorer opening the folder.
     }
@@ -1481,10 +1563,11 @@ static HRESULT FolderShow_Hook(void* self, PCIDLIST_ABSOLUTE pidl, bool flag) {
     const bool foregroundTab =
         command.intent == etr::FolderIntent::NewTab && command.foreground;
     ULONGLONG windowToken = 0, tabToken = 0;
-    // Publish once, at the receiving host when available. A second marker
-    // from the menu would incorrectly exempt the next ordinary open.
-    if (separate && !g_explicitWindowCall && !HaveWindowReceiver())
-        windowToken = RegisterFolderIntent(etr::IntentPropertyKind::Window,
+    // Always cover the individual menu command, even on builds where only
+    // one of the optional Explorer host methods is present.
+    if (separate && !g_explicitWindowCall && FastPrimary(nullptr) &&
+        (!g_settings.shiftOpensNewWindow || !(GetAsyncKeyState(VK_SHIFT) & 0x8000)))
+        windowToken = RegisterFolderIntent(etr::IntentPropertyKind::MenuWindow,
                                            pidl, GetTickCount64());
     if (foregroundTab && !command.tabSelectionPrepared)
         tabToken = RegisterFolderIntent(etr::IntentPropertyKind::Tab, pidl,
@@ -1497,7 +1580,7 @@ static HRESULT FolderShow_Hook(void* self, PCIDLIST_ABSOLUTE pidl, bool flag) {
     g_explicitWindowCreated = false;
     HRESULT hr = FolderShow_Original(self, pidl, flag);
     if (g_explicitWindowCreated || FAILED(hr))
-        CancelFolderIntent(etr::IntentPropertyKind::Window, windowToken);
+        CancelFolderIntent(etr::IntentPropertyKind::MenuWindow, windowToken);
     if (FAILED(hr))
         CancelFolderIntent(etr::IntentPropertyKind::Tab, tabToken);
     const bool createdSynchronously = g_explicitWindowCreated;
@@ -2275,7 +2358,7 @@ static void PumpFocus() {
             (!f.guardInput && !g_settings.activateNewTabs))
             continue;
         if (f.guardInput) {
-            auto opts = Options();
+            auto opts = WorkerOptions();
             if (!opts->paths.empty() || opts->includeOnly || !opts->includeVirtualFolders) {
                 etr::ShellTabCatalog catalog;
                 auto loc = catalog.ReadFrameDestination(f.tab);
@@ -2396,6 +2479,13 @@ static void StopRouter() {
         WaitForSingleObject(g_worker, INFINITE);
     }
     g_presentations.RestoreAll();
+    EnumWindows([](HWND window, LPARAM) -> BOOL {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(window, &pid);
+        if (pid == GetCurrentProcessId() && GetPropW(window, etr::kAwaitShowProperty))
+            RemovePropW(window, etr::kAwaitShowProperty);
+        return TRUE;
+    }, 0);
 }
 static void CloseRouter() {
     if (g_worker)
@@ -2859,7 +2949,24 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
         if (!g_presentations.RequestedDisplay(source, token)) {
             const auto now = GetTickCount64();
             if (now >= spareDeadline) {
-                Wh_Log(L"Released unrequested hidden frame");
+                // A hidden explicit open may stay hidden past ticket expiry.
+                // Resolve it now, while the target is known, and leave that
+                // frame native. Its ticket cannot affect another open.
+                auto hidden = catalog.ReadFrameDestination(source);
+                if (!g_presentations.Owns(source, token)) return;
+                if (hidden && ConsumeExplicitWindow(hidden->identity.get())) return;
+                if (g_presentations.RequestedDisplay(source, token)) continue;
+                // Restore a preloaded frame promptly, but remember its first
+                // real show. A command racing the timeout stays in this route.
+                if (!IsWindowVisible(source) && g_presentations.Owns(source, token) &&
+                    SetPropW(source, etr::kAwaitShowProperty, reinterpret_cast<HANDLE>(token))) {
+                    if (!g_presentations.Owns(source, token) ||
+                        g_presentations.RequestedDisplay(source, token)) {
+                        if (GetPropW(source, etr::kAwaitShowProperty) == reinterpret_cast<HANDLE>(token))
+                            RemovePropW(source, etr::kAwaitShowProperty);
+                        continue;
+                    }
+                }
                 return;
             }
             if (!waitWithinDeadline(static_cast<DWORD>(
@@ -2874,7 +2981,7 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
                 sourceDeadline - now, static_cast<ULONGLONG>(sourceDelay))))) return;
         sourceDelay = std::min<DWORD>(500, sourceDelay * 2);
     }
-    const auto opts = Options();
+    const auto opts = WorkerOptions();
     auto eligible = [&](const auto& loc) {
         return loc && etr::ClassifyShellDestination(loc->address) ==
                           etr::DestinationKind::Folder &&
@@ -3338,11 +3445,51 @@ static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
     return result;
 }
 
+// A dormant frame has no retained hooks, COM references, or altered styles.
+// The window property disappears on destruction, including HWND reuse.
+static bool ResumeFirstShow(HWND window, int command) {
+    if (command == SW_HIDE || !GetPropW(window, etr::kAwaitShowProperty))
+        return false;
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(window, &pid) || pid != GetCurrentProcessId() ||
+        !RemovePropW(window, etr::kAwaitShowProperty))
+        return false;
+    // Prelaunch can make the frame visible just before its first ShowWindow.
+    // The one-shot property, rather than WS_VISIBLE, identifies a spare.
+    if (!g_settings.mergeWindows || g_explicitWindowCall ||
+        (g_settings.shiftOpensNewWindow && (GetAsyncKeyState(VK_SHIFT) & 0x8000))) {
+        if (g_explicitWindowCall) g_explicitWindowCreated = true;
+        return false;
+    }
+    HWND target = FastPrimary(window);
+    if (!target) return false;
+    std::vector<int> commands;
+    try {
+        commands.push_back(command);
+    } catch (...) {
+        return false;
+    }
+    auto lease = g_presentations.Stage(window, &commands);
+    if (!lease) return commands.empty();  // Stage may have replayed the command.
+    HMONITOR monitor = Options()->preferSameMonitor
+        ? MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTONULL) : nullptr;
+    const bool skipReuse = g_settings.ctrlBypassDeduplicate &&
+                           (GetAsyncKeyState(VK_CONTROL) & 0x8000);
+    auto request = new (std::nothrow)
+        MergeRequest{window, target, 0, *lease, monitor, skipReuse};
+    if (request)
+        QueueRedirect(request);
+    else
+        (void)g_presentations.Reveal(window, *lease);
+    return true;
+}
+
 static BOOL WINAPI RouteWindowVisibility(HWND window, int request) {
     if (!g_stop.load() &&
         etr::WindowPresentationStore::IsExplorerFrame(window) &&
         (g_presentations.DeferShow(window, request) ||
-         etr::ConstructionVisibilityScope::DeferShow(window, request)))
+         etr::ConstructionVisibilityScope::DeferShow(window, request) ||
+         ResumeFirstShow(window, request)))
         return TRUE;
     return g_nextVisibilityChange(window, request);
 }
