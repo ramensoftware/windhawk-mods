@@ -90,7 +90,7 @@ If you enjoy these cursors, consider supporting development on [Buy Me a Coffee]
   - 28_Win11_Concept_v2: 28 Windows 11 Concept v2 (Community)
 - size: 32
   $name: Cursor Size (px)
-  $description: Enter any cursor base size in pixels (default 32, range 32-256).
+  $description: Enter any cursor base size in pixels (default 32, range 16-256).
 */
 // ==/WindhawkModSettings==
 
@@ -184,7 +184,7 @@ static void ApplyPack(const std::wstring& packName, int cursorSize) {
     // Start from the user's own saved scheme so omitted roles never leak from the previous pack.
     SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
 
-    int clampedSize = cursorSize < 32 ? 32 : (cursorSize > 256 ? 256 : cursorSize);
+    int clampedSize = cursorSize < 16 ? 16 : (cursorSize > 256 ? 256 : cursorSize);
     for (const auto& role : kRoles) {
         std::wstring localPath = packDir + L"\\" + role.fileName;
         if (!FileExistsNonEmpty(localPath)) {
