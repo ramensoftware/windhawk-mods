@@ -2,7 +2,7 @@
 // @id              system-tray-network-speedtest
 // @name            Ookla Speed Test for Network Menu
 // @description     Replaces the network menu's web speed test with a native flyout powered by the Ookla Speedtest CLI: live gauge, ping, jitter, download, upload and a test history.
-// @version         1.1
+// @version         1.1.1
 // @author          joaomgabaldi
 // @github          https://github.com/joaomgabaldi
 // @include         ShellHost.exe
@@ -38,7 +38,12 @@ replaces it with a native flyout above the taskbar that runs
 - **Test history**: when a test finishes, the flyout moves to a list of the last
   100 tests (date and time, IP, server, download, upload, ping) with the new
   test on top. Click a row to open its result page on speedtest.net.
-- **Copy** puts the result, including the speedtest.net link, on the clipboard.
+- **History button**, next to the close button: opens the list without
+  finishing a test. If one is running, it is canceled and not recorded.
+- **Copy** puts the newest result, including the speedtest.net link, on the
+  clipboard. To copy other tests, or several at once, tick the box that appears
+  when you point at a row. With the keyboard, Space ticks the focused row and
+  Enter opens it.
 - Follows the Windows light/dark theme, transparency, DPI and the
   "Animation effects" setting. Keyboard (Tab, arrows, Enter, Esc) and screen
   reader accessible.
@@ -287,6 +292,7 @@ struct UiStrings {
     PCWSTR accDownload;
     PCWSTR accUpload;
     PCWSTR accPing;
+    PCWSTR accMarked;
     PCWSTR setupTitle;
     PCWSTR setupBody;
     PCWSTR setupBodyNoWinget;
@@ -348,6 +354,7 @@ static const UiStrings kStringsPt = {
     .accDownload = L", download ",
     .accUpload = L" Mbps, upload ",
     .accPing = L" Mbps, ping ",
+    .accMarked = L", marcado",
     .setupTitle = L"Instalar o Speedtest CLI",
     .setupBody = L"Instale o Speedtest CLI da Ookla com o winget (fica instalado mesmo sem o mod) ou selecione o speedtest.exe.",
     .setupBodyNoWinget = L"O mod precisa do Speedtest CLI da Ookla. Selecione o speedtest.exe ou baixe-o no site da Ookla.",
@@ -409,6 +416,7 @@ static const UiStrings kStringsEn = {
     .accDownload = L", download ",
     .accUpload = L" Mbps, upload ",
     .accPing = L" Mbps, ping ",
+    .accMarked = L", selected",
     .setupTitle = L"Install the Speedtest CLI",
     .setupBody = L"This mod needs Ookla's Speedtest CLI. Install it with winget (it stays installed without the mod) or select speedtest.exe.",
     .setupBodyNoWinget = L"This mod needs Ookla's Speedtest CLI. Select speedtest.exe, or download it from Ookla's site.",
@@ -962,6 +970,7 @@ struct HistoryEntry {
     double upload;
     double ping;
     double jitter;
+    bool marked = false;  // picked for Copy in the open list; never saved
 };
 
 static constexpr size_t kHistoryMax = 100;
@@ -1567,6 +1576,13 @@ static void StateFinish(double download, double upload, double ping, double jitt
 
 static void StateFail(const std::wstring& message) {
     AcquireSRWLockExclusive(&g_stateLock);
+    if (g_state.phase == Phase::Stopping) {
+        g_state.phase = Phase::Canceled;
+        g_state.caption = g_str->canceled;
+        g_state.currentMbps = 0;
+        ReleaseSRWLockExclusive(&g_stateLock);
+        return;
+    }
     g_state.phase = Phase::Error;
     g_state.caption = g_str->error;
     g_state.error = message;
@@ -2787,8 +2803,10 @@ enum class Hot {
     Start,
     Copy,
     Close,
+    History,
     Retry,
     Row,
+    Mark,
     Accept,
     LinkLicense,
     LinkTerms,
@@ -2878,7 +2896,7 @@ static UINT MouseButtonsDown() {
 
 static constexpr float kAnimMs = 250.0f;
 static constexpr D2D1_RECT_F kCloseRect = {352.0f, 9.0f, 384.0f, 39.0f};
-static constexpr D2D1_RECT_F kCopyRect = {308.0f, 47.0f, 380.0f, 73.0f};
+static constexpr D2D1_RECT_F kHistoryRect = {320.0f, 9.0f, 352.0f, 39.0f};
 static constexpr D2D1_RECT_F kErrorRect = {20.0f, 56.0f, 380.0f, 296.0f};
 static constexpr D2D1_RECT_F kRetryRect = {136.0f, 230.0f, 264.0f, 262.0f};
 
@@ -2981,6 +2999,37 @@ static float RowTop(int index) {
 static D2D1_RECT_F RowRect(int index) {
     float top = RowTop(index);
     return Rect(20.0f, top, 380.0f, top + kRowHeight);
+}
+
+// Click area of a row's checkbox, over the start of its date line.
+static D2D1_RECT_F MarkRect(int index) {
+    float top = RowTop(index);
+    return Rect(24.0f, top + 2.0f, 52.0f, top + 28.0f);
+}
+
+static size_t MarkedCount() {
+    return (size_t)std::count_if(g_history.begin(), g_history.end(),
+                                 [](const HistoryEntry& e) { return e.marked; });
+}
+
+static void ClearMarks() {
+    for (HistoryEntry& e : g_history) {
+        e.marked = false;
+    }
+}
+
+static std::wstring CopyLabel() {
+    size_t marked = MarkedCount();
+    return marked ? std::wstring(g_str->copy) + L" (" + std::to_wstring(marked) + L")"
+                  : std::wstring(g_str->copy);
+}
+
+// Fits both CopyLabel and "Copied", so the button never jumps between them.
+static D2D1_RECT_F CopyRect() {
+    float text = std::max(MeasureWidth(CopyLabel(), 12, DWRITE_FONT_WEIGHT_NORMAL),
+                          MeasureWidth(g_str->copied, 12, DWRITE_FONT_WEIGHT_NORMAL));
+    float width = std::max(72.0f, text + 36.0f);
+    return Rect(380.0f - width, 47.0f, 380.0f, 73.0f);
 }
 
 static void ScrollRowIntoView(int index) {
@@ -3156,12 +3205,20 @@ static bool InRect(D2D1_RECT_F rect, float x, float y) {
     return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 }
 
+// The history can be opened from the gauge (also mid-test) and the error card.
+static bool HistoryButtonVisible() {
+    return g_view == View::Gauge || g_view == View::Error;
+}
+
 static Hot HitTest(float x, float y, int* row = nullptr) {
     if (row) {
         *row = -1;
     }
     if (InRect(kCloseRect, x, y)) {
         return Hot::Close;
+    }
+    if (HistoryButtonVisible() && InRect(kHistoryRect, x, y)) {
+        return Hot::History;
     }
     if (g_view == View::Error) {
         return InRect(kRetryRect, x, y) ? Hot::Retry : Hot::None;
@@ -3194,7 +3251,7 @@ static Hot HitTest(float x, float y, int* row = nullptr) {
         return Hot::None;
     }
     if (g_view == View::History) {
-        if (InRect(kCopyRect, x, y)) {
+        if (!g_history.empty() && InRect(CopyRect(), x, y)) {
             return Hot::Copy;
         }
         if (y >= kListTop && y <= kListBottom && x >= 20.0f && x <= 380.0f) {
@@ -3205,7 +3262,7 @@ static Hot HitTest(float x, float y, int* row = nullptr) {
                 if (row) {
                     *row = index;
                 }
-                return Hot::Row;
+                return InRect(MarkRect(index), x, y) ? Hot::Mark : Hot::Row;
             }
         }
     }
@@ -3363,10 +3420,23 @@ static void DrawRowValue(float x, float y, PCWSTR arrow, D2D1_COLOR_F color, dou
          WithAlpha(g_palette.secondary, alpha));
 }
 
+static void DrawMark(int index, bool marked, float y, float alpha) {
+    D2D1_RECT_F box = Rect(32.0f, y + 8.0f, 48.0f, y + 24.0f);
+    bool hover = g_hot == Hot::Mark && g_hotRow == index;
+    if (marked) {
+        FillRounded(box, 3, WithAlpha(Lighten(g_palette.accent, hover ? 0.18f : 0.0f), alpha));
+        Text(L"\xE73E", box, 11, WithAlpha(g_palette.accentText, alpha),
+             DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+             DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 2);
+    } else {
+        StrokeRounded(box, 3, WithAlpha(hover ? g_palette.accent : g_palette.secondary, alpha));
+    }
+}
+
 static void DrawHistoryRow(int index, const HistoryEntry& entry, float y, float alpha,
-                           double count, ULONGLONG now) {
+                           double count, ULONGLONG now, bool anyMarked) {
     D2D1_RECT_F rect = Rect(20.0f, y, 380.0f, y + kRowHeight);
-    bool hover = g_hot == Hot::Row && g_hotRow == index;
+    bool hover = (g_hot == Hot::Row || g_hot == Hot::Mark) && g_hotRow == index;
     bool pressed = g_pressed == Hot::Row && g_pressedRow == index;
     FillRounded(rect, 6,
                 WithAlpha(g_palette.cardFill, alpha * (pressed ? 1.9f : (hover ? 1.5f : 1.0f))));
@@ -3374,7 +3444,14 @@ static void DrawHistoryRow(int index, const HistoryEntry& entry, float y, float 
                   index == 0 ? WithAlpha(g_palette.download, alpha * 0.45f)
                              : WithAlpha(g_palette.cardStroke, alpha));
 
-    Text(EntryDay(entry.time, now), Rect(32, y + 8, 200, y + 24), 12,
+    // The checkbox shows on the pointed or focused row, and on every row once
+    // one is marked; the date moves aside for it.
+    bool showMark = anyMarked || hover ||
+                    (g_focus == Hot::Row && g_focusRow == index && FocusVisible());
+    if (showMark) {
+        DrawMark(index, entry.marked, y, alpha);
+    }
+    Text(EntryDay(entry.time, now), Rect(showMark ? 54.0f : 32.0f, y + 8, 200, y + 24), 12,
          WithAlpha(g_palette.secondary, alpha));
     Text(Ellipsize(entry.server, 164.0f, 12, DWRITE_FONT_WEIGHT_NORMAL),
          Rect(200, y + 8, 368, y + 24), 12, WithAlpha(g_palette.secondary, alpha),
@@ -3415,12 +3492,15 @@ static void DrawHistory(float alpha) {
         size_t count = g_history.size();
         std::wstring countText =
             std::to_wstring(count) + (count == 1 ? g_str->testSingular : g_str->testPlural);
-        Text(countText, Rect(200, 47, kCopyRect.left - 10, 73), 12,
+        D2D1_RECT_F copyRect = CopyRect();
+        Text(countText, Rect(200, 47, (count ? copyRect.left - 10 : copyRect.right), 73), 12,
              WithAlpha(g_palette.secondary, headerAlpha), DWRITE_FONT_WEIGHT_NORMAL,
              DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-        bool copied = Now() < g_copyUntil;
-        DrawSmallButton(kCopyRect, Hot::Copy, copied ? L"\xE73E" : L"\xE8C8",
-                        copied ? g_str->copied : g_str->copy, headerAlpha);
+        if (count) {
+            bool copied = Now() < g_copyUntil;
+            DrawSmallButton(copyRect, Hot::Copy, copied ? L"\xE73E" : L"\xE8C8",
+                            copied ? g_str->copied : CopyLabel().c_str(), headerAlpha);
+        }
     }
 
     if (g_history.empty()) {
@@ -3434,6 +3514,8 @@ static void DrawHistory(float alpha) {
     GetLocalTime(&localNow);
     ULONGLONG now = LocalTicks(localNow);
     double count = EaseOutCubic(Phase01(t, 400, 800));
+
+    bool anyMarked = MarkedCount() > 0;
 
     // Rows fade in with a small drop, so the clip leaves room above the list.
     g_renderTarget->PushAxisAlignedClip(Rect(0, kListTop - 2, kWidth, kListBottom),
@@ -3452,7 +3534,7 @@ static void DrawHistory(float alpha) {
             continue;
         }
         float y = top - 14.0f * (1.0f - entered);
-        DrawHistoryRow(i, g_history[(size_t)i], y, rowAlpha, i == 0 ? count : 1.0, now);
+        DrawHistoryRow(i, g_history[(size_t)i], y, rowAlpha, i == 0 ? count : 1.0, now, anyMarked);
     }
     g_renderTarget->PopAxisAlignedClip();
 }
@@ -3634,22 +3716,28 @@ static void DrawButton(float alpha, const TestState& state) {
     }
 }
 
+static void DrawTitleButton(D2D1_RECT_F rect, Hot id, PCWSTR glyph, float size, float alpha) {
+    bool hover = g_hot == id;
+    bool pressed = g_pressed == id;
+    if (hover || pressed) {
+        FillRounded(rect, 4,
+                    WithAlpha(g_palette.controlFill, alpha * (pressed ? 2.4f : 1.6f)));
+    }
+    Text(glyph, rect, size, WithAlpha(g_palette.text, alpha),
+         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 2);
+    if (g_focus == id && FocusVisible()) {
+        DrawFocusRing(rect, 4, alpha);
+    }
+}
+
 static void DrawTitle(float alpha) {
     Text(L"Speedtest by Ookla", Rect(16, 15, 240, 33), 12,
          WithAlpha(g_palette.text, alpha * 0.85f));
-
-    bool hover = g_hot == Hot::Close;
-    bool pressed = g_pressed == Hot::Close;
-    if (hover || pressed) {
-        FillRounded(kCloseRect, 4,
-                    WithAlpha(g_palette.controlFill, alpha * (pressed ? 2.4f : 1.6f)));
+    if (HistoryButtonVisible()) {
+        DrawTitleButton(kHistoryRect, Hot::History, L"\xE81C", 14, alpha);
     }
-    Text(L"\xE711", kCloseRect, 11, WithAlpha(g_palette.text, alpha),
-         DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER,
-         DWRITE_PARAGRAPH_ALIGNMENT_CENTER, 2);
-    if (g_focus == Hot::Close && FocusVisible()) {
-        DrawFocusRing(kCloseRect, 4, alpha);
-    }
+    DrawTitleButton(kCloseRect, Hot::Close, L"\xE711", 11, alpha);
 }
 
 static void DrawNetwork(float alpha) {
@@ -4091,24 +4179,52 @@ static void RecordHistory(const TestState& state) {
                           state.resultUrl,        state.download,   state.upload,
                           state.hasPing ? state.ping : 0.0,
                           state.hasJitter ? state.jitter : 0.0};
+    ClearMarks();
     PushHistory(g_history, std::move(entry));
     SaveHistory();
 }
 
-static void CopyResult(HWND hwnd, const TestState& state) {
-    if (!state.hasResult) {
-        return;
-    }
+// dataUsed is 0 when unknown: the history does not keep it.
+static std::wstring ResultText(const HistoryEntry& e, LONGLONG dataUsed) {
+    bool hasLatency = e.ping > 0;  // RecordHistory stores 0 without one
+    FILETIME ft = {(DWORD)e.time, (DWORD)(e.time >> 32)};
+    SYSTEMTIME when = {};
+    FileTimeToSystemTime(&ft, &when);
     std::wstring text =
-        L"Speedtest by Ookla \x00B7 Download " + FormatNumber(state.download) +
-        L" Mbps \x00B7 Upload " + FormatNumber(state.upload) + L" Mbps \x00B7 Ping " +
-        (state.hasPing ? FormatNumber(state.ping) : L"\x2014") + L" ms \x00B7 Jitter " +
-        (state.hasJitter ? FormatNumber(state.jitter) : L"\x2014") + L" ms \x00B7 " +
-        FormatData(state.dataUsed) + g_str->dataSuffix;
-    text += L"\r\n";
-    text += state.server + L" \x00B7 " + FormatDate(state.when);
-    if (!state.resultUrl.empty()) {
-        text += L"\r\n" + state.resultUrl;
+        L"Speedtest by Ookla \x00B7 Download " + FormatNumber(e.download) +
+        L" Mbps \x00B7 Upload " + FormatNumber(e.upload) + L" Mbps \x00B7 Ping " +
+        (hasLatency ? FormatNumber(e.ping) : L"\x2014") + L" ms \x00B7 Jitter " +
+        (hasLatency ? FormatNumber(e.jitter) : L"\x2014") + L" ms";
+    if (dataUsed > 0) {
+        text += L" \x00B7 " + FormatData(dataUsed) + g_str->dataSuffix;
+    }
+    text += L"\r\n" + e.server + L" \x00B7 " + FormatDate(when);
+    if (!e.url.empty()) {
+        text += L"\r\n" + e.url;
+    }
+    return text;
+}
+
+// The marked tests in list order, or the newest one when none is marked.
+static std::wstring HistoryCopyText(const std::vector<HistoryEntry>& entries,
+                                    LONGLONG newestDataUsed) {
+    bool anyMarked = std::any_of(entries.begin(), entries.end(),
+                                 [](const HistoryEntry& e) { return e.marked; });
+    std::wstring text;
+    for (size_t i = 0; i < entries.size(); i++) {
+        if (anyMarked ? entries[i].marked : i == 0) {
+            text += (text.empty() ? L"" : L"\r\n\r\n") +
+                    ResultText(entries[i], i == 0 ? newestDataUsed : 0);
+        }
+    }
+    return text;
+}
+
+static void CopyResult(HWND hwnd, const TestState& state) {
+    std::wstring text =
+        HistoryCopyText(g_history, state.hasResult && g_historySaved ? state.dataUsed : 0);
+    if (text.empty()) {
+        return;
     }
 
     size_t bytes = (text.size() + 1) * sizeof(wchar_t);
@@ -4426,6 +4542,27 @@ static void StartOrShowReady(HWND hwnd) {
     InvalidateRect(hwnd, nullptr, FALSE);
 }
 
+// Shows the history at once, canceling a running test. The canceled test is
+// not recorded; one that finished just before the click still is (TickFlyout).
+static void OpenHistory(HWND hwnd) {
+    if (TestRunning()) {
+        RequestTestCancel();
+    }
+    if (CopyState().phase == Phase::Error) {
+        // Otherwise TickFlyout would go straight back to the error card.
+        StateReset();
+    }
+    bool keyboard = g_focus == Hot::History;
+    ClearMarks();
+    BeginView(View::History, false);
+    if (keyboard) {
+        g_focus = g_history.empty() ? Hot::Start : Hot::Row;
+        NotifyWinEvent(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT, AccChildId(g_focus));
+    }
+    SetTimer(hwnd, 1, 16, nullptr);
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 static void ShowFlyoutWindow(HWND hwnd) {
     if (!hwnd) {
         return;
@@ -4532,6 +4669,19 @@ static void HideFlyoutWindow(HWND hwnd, bool restoreForeground = true) {
 // Actions and keyboard focus
 // ---------------------------------------------------------------------------
 
+static void ToggleMark(HWND hwnd, int index) {
+    if (index < 0 || index >= (int)g_history.size()) {
+        return;
+    }
+    g_history[(size_t)index].marked = !g_history[(size_t)index].marked;
+    g_copyUntil = 0;  // show the new count instead of "Copied"
+    if (g_focus == Hot::Row) {
+        NotifyWinEvent(EVENT_OBJECT_STATECHANGE, hwnd, OBJID_CLIENT, AccChildId(Hot::Row));
+        NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, hwnd, OBJID_CLIENT, AccChildId(Hot::Row));
+    }
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 // One entry point for mouse clicks, keyboard activation and MSAA.
 static void ActivateHot(HWND hwnd, Hot hot) {
     switch (hot) {
@@ -4540,6 +4690,9 @@ static void ActivateHot(HWND hwnd, Hot hot) {
                 RequestTestCancel();
             }
             HideFlyoutWindow(hwnd);
+            break;
+        case Hot::History:
+            OpenHistory(hwnd);
             break;
         case Hot::Start:
         case Hot::Retry:
@@ -4552,6 +4705,9 @@ static void ActivateHot(HWND hwnd, Hot hot) {
             if (g_focusRow >= 0 && g_focusRow < (int)g_history.size()) {
                 OpenResultPage(g_history[(size_t)g_focusRow].url);
             }
+            break;
+        case Hot::Mark:
+            ToggleMark(hwnd, g_focusRow);
             break;
         case Hot::Accept:
             if (SaveOoklaConsent()) {
@@ -4604,6 +4760,9 @@ static Hot HotFromAccChild(int id) {
 static std::vector<Hot> FocusOrder() {
     std::vector<Hot> order;
     order.push_back(Hot::Close);
+    if (HistoryButtonVisible()) {
+        order.push_back(Hot::History);
+    }
     if (g_view == View::Error) {
         order.push_back(Hot::Retry);
         return order;
@@ -4624,8 +4783,8 @@ static std::vector<Hot> FocusOrder() {
         return order;
     }
     if (g_view == View::History) {
-        order.push_back(Hot::Copy);
         if (!g_history.empty()) {
+            order.push_back(Hot::Copy);
             order.push_back(Hot::Row);
         }
     }
@@ -4643,7 +4802,7 @@ static std::wstring RowAccName(int index) {
     GetLocalTime(&localNow);
     return EntryDay(e.time, LocalTicks(localNow)) + g_str->accDownload + FormatNumber(e.download) +
            g_str->accUpload + FormatNumber(e.upload) + g_str->accPing + FormatNumber(e.ping) +
-           L" ms, " + e.server;
+           L" ms, " + e.server + (e.marked ? g_str->accMarked : L"");
 }
 
 static void MoveFocus(int delta) {
@@ -4676,6 +4835,8 @@ static bool IsAvailableHot(Hot hot) {
     switch (hot) {
         case Hot::Close:
             return true;
+        case Hot::History:
+            return HistoryButtonVisible();
         case Hot::Start:
             return g_view != View::Error && g_view != View::Consent && g_view != View::Setup;
         case Hot::Install:
@@ -4689,8 +4850,8 @@ static bool IsAvailableHot(Hot hot) {
         case Hot::LinkPrivacy:
             return g_view == View::Consent;
         case Hot::Copy:
-            return g_view == View::History;
         case Hot::Row:
+        case Hot::Mark:
             return g_view == View::History && !g_history.empty();
         case Hot::Retry:
             return g_view == View::Error;
@@ -4704,9 +4865,11 @@ static D2D1_RECT_F HotRect(Hot hot) {
         case Hot::Start:
             return StartButtonRect(CopyState());
         case Hot::Copy:
-            return kCopyRect;
+            return CopyRect();
         case Hot::Row:
             return RowRect(g_focusRow);
+        case Hot::Mark:
+            return MarkRect(g_focusRow);
         case Hot::Accept:
             return kAcceptRect;
         case Hot::LinkLicense:
@@ -4721,6 +4884,8 @@ static D2D1_RECT_F HotRect(Hot hot) {
             return kManualRect;
         case Hot::Close:
             return kCloseRect;
+        case Hot::History:
+            return kHistoryRect;
         case Hot::Retry:
             return kRetryRect;
         default:
@@ -4819,9 +4984,12 @@ public:
                 case Hot::Close:
                     value = g_str->closeName;
                     break;
-                case Hot::Copy:
-                    value = g_str->copy;
+                case Hot::History:
+                    value = g_str->historyTitle;
                     break;
+                case Hot::Copy:
+                    *name = SysAllocString(CopyLabel().c_str());
+                    return *name ? S_OK : E_OUTOFMEMORY;
                 case Hot::Row: {
                     std::wstring rowName = RowAccName(g_focusRow);
                     *name = SysAllocString(rowName.c_str());
@@ -4923,6 +5091,10 @@ public:
             state->lVal = STATE_SYSTEM_FOCUSABLE;
             if (hot == g_focus && GetFocus() == hwnd_) {
                 state->lVal |= STATE_SYSTEM_FOCUSED;
+            }
+            if (hot == Hot::Row && g_focusRow < (int)g_history.size() &&
+                g_history[(size_t)g_focusRow].marked) {
+                state->lVal |= STATE_SYSTEM_CHECKED;
             }
         } else {
             state->lVal = 0;
@@ -5082,6 +5254,9 @@ public:
             return HRESULT_FROM_WIN32(GetLastError());
         }
         Hot hot = HitTest((float)point.x / g_scale, (float)point.y / g_scale);
+        if (hot == Hot::Mark) {
+            hot = Hot::Row;  // the checkbox is part of its row
+        }
         child->vt = VT_I4;
         child->lVal = hot == Hot::None ? CHILDID_SELF : AccChildId(hot);
         return S_OK;
@@ -5164,8 +5339,6 @@ static void TickFlyout(HWND hwnd) {
     } else if (state.phase == Phase::Error && g_view != View::Error) {
         BeginView(View::Error);
         g_hot = Hot::None;
-    } else if (state.phase == Phase::Canceled && g_view == View::History) {
-        BeginView(View::Gauge);
     } else if (state.phase == Phase::NeedSetup && g_view != View::Setup) {
         // The worker found no usable speedtest.exe (e.g. it was deleted).
         g_wingetAvailable = !WingetPath().empty();
@@ -5360,7 +5533,7 @@ static LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT message, WPARAM wParam,
                 ReleaseCapture();
             }
             if (hot != Hot::None && hot == pressed && row == pressedRow) {
-                if (hot == Hot::Row) {
+                if (hot == Hot::Row || hot == Hot::Mark) {
                     g_focusRow = row;
                 }
                 ActivateHot(hwnd, hot);
@@ -5416,9 +5589,19 @@ static LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT message, WPARAM wParam,
                     return 0;
                 }
             }
+            if (wParam == VK_SPACE && g_focus == Hot::Row) {
+                if (!(lParam & (1 << 30))) {  // not on auto-repeat
+                    ToggleMark(hwnd, g_focusRow);
+                }
+                return 0;
+            }
             if ((wParam == VK_RETURN || wParam == VK_SPACE) &&
                 g_focus != Hot::None) {
-                ActivateHot(hwnd, g_focus);
+                // Not on auto-repeat: the history button moves the focus, so a
+                // held key would also activate the control it lands on.
+                if (!(lParam & (1 << 30))) {
+                    ActivateHot(hwnd, g_focus);
+                }
                 return 0;
             }
             if (wParam == VK_ESCAPE) {

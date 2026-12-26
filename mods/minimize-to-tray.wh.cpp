@@ -2,12 +2,14 @@
 // @id              minimize-to-tray
 // @name            Minimize to tray
 // @description     Right-click a window's minimize button to hide it in the system tray.
-// @version         1.2.1
+// @version         1.3.0
 // @author          0Allu
 // @github          https://github.com/0Allu
 // @homepage        https://github.com/0Allu/minimize-to-tray
 // @donateUrl       https://ko-fi.com/0allu
 // @include         windhawk.exe
+// @include         windhawk-mod.exe
+// @include         windhawk-mod-uiaccess.exe
 // @compilerOptions -lshell32 -lshcore -lole32 -luuid -lbcrypt
 // @license         MIT
 // ==/WindhawkMod==
@@ -31,8 +33,9 @@ The application continues running while its window is hidden.
 Windows remembers where you put each app's tray icon, since the same
 executable gets the same icon identity after a restart. If you hide several of
 its windows, each gets a separate slot, and slots are reused when windows are
-restored. Icons from older versions, or from before the Windhawk folder moved,
-may need to be moved once.
+restored. Icons you placed yourself may need to be moved again after updating
+from an older version of the mod, updating to Windhawk 2.0, or moving the
+Windhawk folder.
 
 ## Showing icons next to the clock
 
@@ -78,9 +81,10 @@ the executable file name only.
 
 Windows 10 version 1703 or later is required.
 
-Applications running with administrator privileges are not supported when the
-mod is running at normal user privileges. This is due to Windows User Interface
-Privilege Isolation (UIPI).
+Applications running with administrator privileges are supported on Windhawk 2.0
+and later, where the mod runs with UIAccess. In portable mode, this requires
+running Windhawk as administrator. They are not supported on older versions, due
+to Windows User Interface Privilege Isolation (UIPI).
 
 Custom title bar compatibility detection applies only to unowned top-level
 application windows. Tool windows, non-activating windows, child windows,

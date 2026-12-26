@@ -2617,7 +2617,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798027642503,
+        "updated": 1798301140698,
         "users": 1
       },
       "metadata": {
@@ -2629,12 +2629,12 @@
           "windhawk.exe"
         ],
         "name": "Mic Volume Setter (multi-device)",
-        "version": "1.0"
+        "version": "1.1"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8897",
       "source": {
-        "sha256": "bed3d57b2b982de33ff5f27672b08d81c627c8a88982f2d9f8996e0381b4a039",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/13736563847d294b5433e972387569739f6187a9/mods/mic-volume-setter.wh.cpp"
+        "sha256": "fc9f6472281986fbac1dfa8f9322f10e38c01d48846f5caa596ea1aafd1506b4",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e70e26cacf68b327cfdacda84914f6e0d06bc069/mods/mic-volume-setter.wh.cpp"
       }
     },
     "minimize-everywhere": {
@@ -4076,7 +4076,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798276064907,
+        "updated": 1798301140698,
         "users": 0
       },
       "metadata": {
@@ -4093,12 +4093,12 @@
         ],
         "license": "MIT",
         "name": "Liquid Islands",
-        "version": "1.9.6"
+        "version": "2.1.5"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9254",
       "source": {
-        "sha256": "7cd0deddd43e725d62c6406541e613facee7342ec3d024e87e817dc5875cbc94",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6d87be4cc551fab4e816663c2393fefb0bf3d23/mods/taskbar-liquid-glass-islands.wh.cpp"
+        "sha256": "959752433d7c247d5481e0272821cd6116a88ede1a4cd7349ef9bea96912ba0d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/12e27cba2c9c0219124dee03097a853415f84b6c/mods/taskbar-liquid-glass-islands.wh.cpp"
       }
     },
     "taskbar-live-hud-radar-fork": {
@@ -4862,6 +4862,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c1c804eba70190e116b1033faf548eb0c25d9189/mods/window-afterimage-trail.wh.cpp"
       }
     },
+    "window-echo": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798301140698,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798301140698,
+        "users": 0
+      },
+      "metadata": {
+        "author": "metanoid18",
+        "compilerOptions": "-ldwmapi -lshcore -luser32 -lgdi32 -ladvapi32 -lshell32",
+        "description": "Leaves short-lived translucent silhouettes behind windows as you drag them, without capturing screenshots or window contents.",
+        "github": "https://github.com/Metanoid18",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Window Echo",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9250",
+      "source": {
+        "sha256": "491d01366ffb825453e3e83bffb995165f2c71944cf44c6cfad94add325fbfa4",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064da1f8ed13deeec91649b81bca2687f753bcc8/mods/window-echo.wh.cpp"
+      }
+    },
     "window-tabs": {
       "details": {
         "defaultSorting": 18,
@@ -5009,12 +5038,12 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1798110545911,
+        "updated": 1798301140698,
         "users": 2
       },
       "metadata": {
         "author": "itzderix",
-        "compilerOptions": "-lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -liphlpapi -ldxva2 -lshell32 -ladvapi32 -luser32 -lmsimg32 -lwlanapi -lhid -lcfgmgr32 -lpowrprof -lshlwapi -lruntimeobject -lwbemuuid",
+        "compilerOptions": "-lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -liphlpapi -ldxva2 -lshell32 -ladvapi32 -luser32 -lmsimg32 -lwlanapi -lhid -lcfgmgr32 -lpowrprof -lshlwapi -lruntimeobject -lwbemuuid -lbthprops",
         "description": "An iOS-style control center and notification panel for Windows. Swipe or scroll down from the top edge to open a full-screen liquid-glass panel with quick tiles, volume and brightness sliders, now playing and notifications.",
         "github": "https://github.com/itzderix",
         "include": [
@@ -5022,12 +5051,12 @@
         ],
         "license": "MIT",
         "name": "Windows Control Center",
-        "version": "1.0"
+        "version": "1.1"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9197",
       "source": {
-        "sha256": "060a16eef3271a322b6d9f24a435cd4a50eeaf5843815a2359d8c9911c41091a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f5645a32028d30deea15b9c898503a5046732e3b/mods/windows-control-center.wh.cpp"
+        "sha256": "a4b0277c0b6678c431604cf49f4c7180089dbdd25ef942baa951be5c23ab25e7",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/61c9b01c3590e41c7439bf070aaa792f30649ce2/mods/windows-control-center.wh.cpp"
       }
     },
     "windows-dynamic-islands": {

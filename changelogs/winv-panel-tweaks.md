@@ -1,3 +1,13 @@
+## 1.7.0 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b0a62b5cfb366090359b9303010b5ee5b3aa0279/mods/winv-panel-tweaks.wh.cpp))
+
+* Choose a Clipboard theme or keep Windows default. Command follows the Windows color scheme and adds type icons and keyboard hints. Compact fits more rows in a light list. Terminal uses green monospace text on black. OLED uses white on true black.
+* Paper shows cards on a warm background. Neo Brutalism uses bold colors, black borders and hard shadows. Both support arrow-key navigation, switch to one column in narrow panels and give an odd last clip the full width when limiting visible items.
+* Set either text line limit to 0 for automatic sizing. The old default of 3 and 3 becomes automatic. Other saved limits stay in effect until you enter a new number. Enter 3 in both fields for exactly three lines.
+* In themes, use All and Pinned tabs, search, Alt shortcuts and Clear all beside the tabs. Right-click or use the clip menu to open actions in place. Deleting several clips in succession no longer queues their animations.
+* Themed rows make room for text as the panel narrows. The title bar keeps its close button. Improved recognition of commands and links avoids mislabeling ordinary text and file names.
+* Fixed a one-pixel height oscillation at fractional display scales with item limits enabled.
+* Screen readers now receive the preview label until the original text is shown. Changing settings while editing a label preserves the draft and lets you save it.
+
 ## 1.6.0 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7501fad701f00a4375c5f3387e65e603329f20da/mods/winv-panel-tweaks.wh.cpp))
 
 * New "Panel position" setting: "Center of the screen" opens the panel in the middle of the screen, like a command palette, instead of next to the text cursor.

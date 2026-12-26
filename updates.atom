@@ -2,12 +2,64 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-26T12:03:42.000Z</updated>
+    <updated>2026-12-26T16:01:35.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Ookla Speed Test for Network Menu 1.1.1]]></title>
+        <id>https://windhawk.net/mods/system-tray-network-speedtest#fa8fd8ac3c15b3a944a571f020d7ef6d3a121c6a</id>
+        <link href="https://windhawk.net/mods/system-tray-network-speedtest"/>
+        <updated>2026-12-26T16:01:35.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New history button next to the close button: opens the test history without finishing a test. If a test is running, it is canceled and not recorded.</li>
+<li>Copy several tests at once: tick the box that appears when you point at a row, then click Copy. With nothing ticked, Copy takes the newest test.</li>
+<li>In the history, Space ticks the focused row and Enter opens its result page.</li>
+<li>Holding Enter or Space no longer activates a control repeatedly.</li>
+<li>The Copy button is wide enough for its &quot;Copied&quot; label.</li>
+</ul>
+]]></content>
+        <author>
+            <name>joaomgabaldi</name>
+            <uri>https://github.com/joaomgabaldi</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Minimize to tray 1.3.0]]></title>
+        <id>https://windhawk.net/mods/minimize-to-tray#06d779155817967e17b2b562d3173216a184637d</id>
+        <link href="https://windhawk.net/mods/minimize-to-tray"/>
+        <updated>2026-12-26T16:01:29.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Apps running as administrator can now be minimized to the tray. This needs Windhawk 2.0 or later. Portable mode has to be ran as administrator.</li>
+</ul>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Win+V Panel Tweaks 1.7.0]]></title>
+        <id>https://windhawk.net/mods/winv-panel-tweaks#b0a62b5cfb366090359b9303010b5ee5b3aa0279</id>
+        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
+        <updated>2026-12-26T16:01:23.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Choose a Clipboard theme or keep Windows default. Command follows the Windows color scheme and adds type icons and keyboard hints. Compact fits more rows in a light list. Terminal uses green monospace text on black. OLED uses white on true black.</li>
+<li>Paper shows cards on a warm background. Neo Brutalism uses bold colors, black borders and hard shadows. Both support arrow-key navigation, switch to one column in narrow panels and give an odd last clip the full width when limiting visible items.</li>
+<li>Set either text line limit to 0 for automatic sizing. The old default of 3 and 3 becomes automatic. Other saved limits stay in effect until you enter a new number. Enter 3 in both fields for exactly three lines.</li>
+<li>In themes, use All and Pinned tabs, search, Alt shortcuts and Clear all beside the tabs. Right-click or use the clip menu to open actions in place. Deleting several clips in succession no longer queues their animations.</li>
+<li>Themed rows make room for text as the panel narrows. The title bar keeps its close button. Improved recognition of commands and links avoids mislabeling ordinary text and file names.</li>
+<li>Fixed a one-pixel height oscillation at fractional display scales with item limits enabled.</li>
+<li>Screen readers now receive the preview label until the original text is shown. Changing settings while editing a label preserves the draft and lets you save it.</li>
+</ul>
+]]></content>
+        <author>
+            <name>jayll1303</name>
+            <uri>https://github.com/jayll1303</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Item Pins 1.3.35]]></title>
         <id>https://windhawk.net/mods/explorer-item-pins#1c338653022ce37be65af84bf46b857f8c14b139</id>
@@ -479,149 +531,6 @@ to avoid conflicts.</p>
         <author>
             <name>Asteski</name>
             <uri>https://github.com/Asteski</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Minimal Pattern Wallpapers 1.0]]></title>
-        <id>https://windhawk.net/mods/minimal-pattern-wallpapers#f0440b6d2ae81d3befc746ea757f1a56f097c9ff</id>
-        <link href="https://windhawk.net/mods/minimal-pattern-wallpapers"/>
-        <updated>2026-12-25T12:00:52.000Z</updated>
-        <content type="html"><![CDATA[<h1>Minimal Pattern Wallpapers</h1>
-<p><strong>After the mod is enabled, it sits in the system tray (notification area).</strong>
-<strong>It does not open a window by itself.</strong> Click its tray icon to open the editor.</p>
-<p>Creates brand-new wallpapers from simple lines, patterns and gradients, and
-applies them as your desktop background. It does not use ready-made images:
-every wallpaper is drawn by the mod from the settings you choose, by default in
-the style of dark &quot;carbon&quot; stripes with a soft light spot.</p>
-<p>All customization is done in a separate dark editor window with a live preview,
-which is easier than the Windhawk settings page.</p>
-<h2>Screenshots</h2>
-<p><img src="https://i.imgur.com/dgs0DRV.png" alt="Minimal Pattern Wallpapers - editor"></p>
-<p><img src="https://i.imgur.com/eNAopAE.png" alt="Minimal Pattern Wallpapers - presets and patterns"></p>
-<p><img src="https://i.imgur.com/zhyztYP.jpeg" alt="Minimal Pattern Wallpapers - result"></p>
-<h2>How to open the editor</h2>
-<ul>
-<li>When Windows or Windhawk starts, the mod only adds its icon to the system tray
-and shows a small notification that it is running (this can be turned off in
-the mod settings). If the icon is hidden, look in the &quot;hidden icons&quot; arrow of
-the taskbar.</li>
-<li>Click the tray icon to open the editor.</li>
-<li>Right-click the tray icon for more options, including &quot;Randomize and apply&quot;
-for a quick new wallpaper.</li>
-<li>If you prefer the editor to open on start, turn on &quot;Open the editor window
-when the mod starts&quot; in the mod settings.</li>
-</ul>
-<h2>What you can change</h2>
-<ul>
-<li><strong>Preset</strong>: Ready-made starting points (Carbon Dark, Midnight Blue, Crimson,
-Emerald, Violet, Graphite Light, Carbon Weave, Slate Lines, Crosshatch,
-Honeycomb, Ember Dots, Teal Ripples, Dusk Waves, Soft Checker, Facets,
-Brick Wall, Plus Grid, Gold Chevron, Spiral, Sunburst, Bubbles, Cubes,
-Brushed Steel).</li>
-<li><strong>Pattern</strong>: Diagonal lines, crosshatch, horizontal lines, vertical lines,
-triangles, honeycomb, carbon fiber weave, dot grid, checkerboard, waves,
-concentric rings, brick wall, plus signs, chevron, spiral, sunburst, bubbles,
-cubes, brushed metal, or no lines (gradient only). Rings, spiral and sunburst
-are centered on the light spot.</li>
-<li><strong>Angle, spacing, thickness, line opacity and line color</strong>: The look of the
-pattern.</li>
-<li><strong>Center color and edge color</strong>: The background gradient.</li>
-<li><strong>Light X / Y / size</strong>: Position and size of the light spot.</li>
-<li><strong>Vignette</strong>: Darkens the corners of the picture.</li>
-<li><strong>Grain</strong>: Adds fine noise.</li>
-<li><strong>Resolution</strong>: Your screen size (automatic) or a fixed size.</li>
-<li><strong>Randomize</strong>: Makes a new random wallpaper.</li>
-<li><strong>Apply as wallpaper</strong>: Draws the full-size picture and sets it as your wallpaper.</li>
-<li><strong>Save as BMP...</strong>: Saves the full-size picture to a file.</li>
-<li><strong>Restore original</strong>: Brings back the wallpaper you had before the first time
-you applied one.</li>
-</ul>
-<h2>Preview</h2>
-<p>Scroll the mouse wheel over the preview to zoom in and out (the zoom follows the
-mouse pointer), drag with the left mouse button to move around, and
-double-click to jump between &quot;fit&quot; and real pixels (1:1). Fine lines are hard to
-see in a small preview, so zoom in to see the real detail.</p>
-<h2>Appearance</h2>
-<p>The editor always uses a dark theme. On Windows 11 (22H2 or newer) it has a
-Mica background, cards, and your Windows accent color. On other systems it falls
-back to a solid dark background. The backdrop material (Mica, Mica Alt, Acrylic
-or none) can be chosen in the mod settings.</p>
-<h2>Notes</h2>
-<ul>
-<li>Your settings in the editor are remembered between sessions.</li>
-<li>Applying a wallpaper is a lasting change to your Windows settings. The wallpaper
-stays in place when you disable the mod. Use &quot;Restore original&quot; first if you
-want your old wallpaper back.</li>
-<li>The picture is set on all monitors. It replaces a Slideshow, a Windows
-Spotlight background, or different wallpapers on different monitors, and the
-fit style is switched to &quot;Fill&quot;. &quot;Restore original&quot; brings back the single
-wallpaper and fit style you had, not a Slideshow or Spotlight.</li>
-<li>Generated pictures are kept in the mod's own storage folder, in a separate
-subfolder for each Windows user. Only the latest one is kept. The folder is
-deleted together with the mod when you remove it, so use &quot;Restore original&quot;
-before removing the mod.</li>
-<li>Your editor settings and your saved original wallpaper are remembered
-separately for each Windows user.</li>
-<li>The editor is available in English, Turkish, Russian, Italian and German. By
-default the language follows your Windows display language (&quot;Automatic&quot;);
-you can also choose it in the mod settings.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DahaSakinOlamazdim</name>
-            <uri>https://github.com/DahaSakinOlamazdim</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7/8.1 Location Settings Applet Restorer 1.1.0]]></title>
-        <id>https://windhawk.net/mods/win81-location-settings-restorer#925b6e83968a71d310a3b4c5618e02307af2dfec</id>
-        <link href="https://windhawk.net/mods/win81-location-settings-restorer"/>
-        <updated>2026-12-25T12:00:45.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added an option to rename the applet</li>
-<li>Moved applet-name strings into the generated CPL resources</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Browser-Like Terminal Tabs 1.0]]></title>
-        <id>https://windhawk.net/mods/terminal-browser-tabs#f0ff89ab40da5289fe0166d6d01b22d54ec18d8c</id>
-        <link href="https://windhawk.net/mods/terminal-browser-tabs"/>
-        <updated>2026-12-25T11:03:55.000Z</updated>
-        <content type="html"><![CDATA[<h1>Browser-Like Terminal Tabs</h1>
-<p>Windows Terminal drags its tabs with the drag and drop made for files: you move a
-label, and nothing happens until you let go. This makes them behave as tabs do in
-a web browser.</p>
-<p><img src="https://raw.githubusercontent.com/uukjtisa/filet-explorer/master/docs/media/terminal-tabs.gif" alt="A tab is moved along the strip, pulled out into a window, and dropped back in"></p>
-<ul>
-<li><strong>Slide</strong> a tab along the strip. It stays under the mouse and the others move aside.</li>
-<li><strong>Pull it out</strong> and it becomes a window, under the mouse from the start.</li>
-<li><strong>Drop it into another window.</strong> Its tabs make room where yours will land.</li>
-<li><strong>What runs in the tab keeps running.</strong> The move is done by Terminal's own code.</li>
-<li>A window with <strong>one tab</strong> moves along with that tab, and can be dropped into another.</li>
-<li><strong>Esc</strong> puts a pulled-out tab back.</li>
-</ul>
-<h2>Good to know</h2>
-<ul>
-<li>Made and tested on Windows Terminal 1.25 and Windows 11 26H2 (build 26300).</li>
-<li>It uses parts of Terminal that can change with an update. If one of them is
-missing, the mod does nothing and the tabs drag as they always did.</li>
-<li><strong>Turn it on or off while Terminal is closed</strong> if something important runs in it.
-All Terminal windows are one program, so a crash would close every tab.</li>
-<li>Made for tabs in the title bar, which is how Terminal comes.</li>
-<li>A window that was open before the mod was turned on may need to be reopened.</li>
-<li>While a tab is being carried you see a still picture of it.</li>
-<li>Dragging a single tab doesn't snap its window to the side of the screen. The empty
-part of the title bar still does.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Niccc2007</name>
-            <uri>https://github.com/uukjtisa</uri>
         </author>
     </entry>
 </feed>
