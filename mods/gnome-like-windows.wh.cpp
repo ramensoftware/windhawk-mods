@@ -1587,7 +1587,7 @@ bool ResolveTaskbarDllSymbols() {
         return false;
     }
 
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
             &CTaskBand_ITaskListWndSite_vftable,
@@ -1606,7 +1606,7 @@ bool ResolveTaskbarDllSymbols() {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(mod, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(mod, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
         Wh_Log(L"[TopBar] HookSymbols on taskbar.dll failed");
         return false;
     }
