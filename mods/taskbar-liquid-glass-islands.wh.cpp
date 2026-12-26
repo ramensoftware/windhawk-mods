@@ -2,7 +2,7 @@
 // @id              taskbar-liquid-glass-islands
 // @name            Liquid Islands
 // @description     Real-time refracting glass islands for the Windows 11 taskbar and system tray.
-// @version         1.9.6
+// @version         2.1.5
 // @author          lightshock
 // @github          https://github.com/yellowsz13
 // @donateUrl       https://ko-fi.com/lightshock
@@ -29,10 +29,21 @@ glass island for the system tray.
 - Adjustable refraction, lens curvature and chromatic dispersion
 - Directional specular highlights, rim lighting and inner shading
 - Independent main dock and system tray dimensions
-- One capture session per taskbar, shared by both glass islands
+- Per-display capture resources shared by both glass islands
 - Configurable render frame rate and cached lighting maps
 - Automatic wallpaper reflections for maximized and fullscreen applications
 - Optional wallpaper-only reflections for both islands
+
+## Hide the right side
+
+**Hide entire right side** hides the primary tray, clock, date, quick settings
+icons, notification area, media controls and the right glass island together.
+Windows keeps its native layout space. The hidden tray does not accept mouse
+input. Use Win+A for quick settings or Win+N for notifications. Turn this off
+to restore the previous layout. The secondary setting works independently
+when multiple monitors are enabled. Both options are off by default.
+
+This release removes the experimental flashing background changes from 2.1.4.
 
 ## Secondary displays
 
@@ -100,8 +111,10 @@ https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-tray-show-
   The reflected area follows the actual window footprint on each island.
   At the default 4 px reach, contact is subtle. Drag further to reveal more.
   Set softness to 0 for the old all-at-once switch.
-- With a full wallpaper frame cached, only the visible screen strips inside
-  nearby window bounds are copied. A temporary patch can repeat wallpaper details.
+- Progressive window reflections use the same lens, dispersion and saturation
+  as the wallpaper. A soft mask blends them after refraction. **Window
+  reflection blur** adds a minimum blur to the window layer only (default 0).
+  If the wallpaper is unavailable, the screen strip temporarily fills the lens.
 - For unrestricted live reflections disable both wallpaper options and set
   the distance to -1.
 
@@ -110,14 +123,18 @@ https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-tray-show-
 Both wallpaper modes use the same refraction, dispersion, blur and lighting
 settings as live reflections. Liquid Islands first tries the Wallpaper Engine
 renderer and its desktop host. When direct capture is unavailable, it keeps
-a clean strip of the visible desktop in memory. This can include desktop
+a clean strip of the visible desktop in memory. Moving a window across
+the islands preserves this strip while monitor capture reconnects. This can include desktop
 icons and may freeze while the wallpaper is covered.
 
 If you start with a maximized app and no cached frame, the mod mirrors a
 visible patch of the transparent taskbar through the lens. This temporary
 reflection can repeat details and may include widgets outside the islands.
-Press **Win + D**, leave the desktop visible for a second, then press
-**Win + D** again to refresh the full strip. The mod never loads the
+Both the wallpaper and the progressive window blend track the background.
+On each monitor, the mod compares a small exposed sample with the same
+area of the renderer. Repeated mismatches use the visible patch instead. During a switch the last usable reflection stays visible until
+a replacement is available. If the entire background is hidden, refresh
+can be delayed until some wallpaper becomes visible. The mod never loads the
 Windows wallpaper file or changes Wallpaper Engine settings.
 
 If no usable area is visible, the mod keeps the highlights while it waits.
@@ -133,8 +150,36 @@ Enable Windhawk logging to see which reflection source is active.
   additional tray icons or media controls.
 - The mod changes the glass geometry and material. Native icon positioning
   and the Windows taskbar work area are controlled separately.
-- The capture session runs while the mod is active. Lower the render frame
-  rate or disable dispersion if GPU usage is too high.
+
+## Adaptive rendering
+
+- **Video power saving** caps the wallpaper layer at 20 FPS by default.
+  The lower of this cap and your frame rate limits wins. Turn it off to
+  restore the wallpaper rate from 2.0. Live window controls keep their
+  own frame limit. These settings do not change video decoding.
+- **Reduce video memory** requests one capture buffer per session and
+  reduces Direct2D caching. Disable this if your driver drops updates.
+- **Visible strip only** is an optional low-memory mode. It skips direct
+  wallpaper capture and samples a small visible desktop strip up to 10
+  times per second. With covered desktops it mirrors an exposed patch, so
+  details can repeat. Live window reflections can still start monitor
+  capture. This mode can trade GPU memory for CPU and desktop readbacks.
+- Each monitor can stop its screen capture when only wallpaper is needed.
+  Static glass reuses its last composition. Small background checks still run
+  to catch scene changes, including when the desktop is covered.
+- A fullscreen app suspends both capture sessions on its own display.
+  A maximized window that leaves the taskbar visible keeps the glass active.
+- **Single-pass wallpaper shader** is an optional experiment for full
+  wallpaper textures with refraction and zero blur. It uses the system
+  shader compiler. Blur, window blends and small patches use Direct2D.
+  Leave this off for the original optical rendering.
+- **Log glass activity** reports presentations and the nominal BGRA
+  payload of each capture pool. These are estimates of requested image
+  storage, not measurements of driver VRAM or video decoder usage.
+- Disable **Adaptive rendering** to restore the regular capture path.
+  If a very small animation is missed, try this setting first.
+- Windows capture support, display refresh rates and timer precision can
+  affect actual frame rates. The FPS settings are limits, not guarantees.
 
 ## Support
 
@@ -162,6 +207,9 @@ draws on [Island Media Controls](https://github.com/usho-lear/island-media-contr
 - secondaryDockOn: true
   $name: Secondary | Show main dock glass
   $description: Keep the clock island on its own. 
+- secondaryHideRightSide: false
+  $name: Secondary | Hide entire right side
+  $description: Hide the native tray and right glass on secondary taskbars. Requires multiple monitors.
 - secondaryTrayEnabled: true
   $name: Secondary | Show clock island
   $description: Turn off to keep only the main dock. The clock stays visible. 
@@ -357,9 +405,36 @@ draws on [Island Media Controls](https://github.com/usho-lear/island-media-contr
 - marginBottom: 3
   $name: Bottom margin (px)
   $description: Fine adjustment of the glass area.
+- adaptiveRendering: true
+  $name: Adaptive rendering
+  $description: Reuse static glass, cap wallpaper updates and release unused monitor capture sessions. Turn off for the original capture path.
+- videoEconomy: true
+  $name: Video power saving
+  $description: In adaptive mode, limit wallpaper updates to 20 FPS and defer busy GPU checks. Does not change wallpaper playback.
+- lowVram: true
+  $name: Reduce video memory
+  $description: Use smaller capture pools and Direct2D caches in adaptive mode. Turn off if your driver has trouble with a single buffer.
+- stripOnly: false
+  $name: Visible strip only (experimental)
+  $description: Skip full wallpaper capture in adaptive mode. Sample an exposed strip at up to 10 FPS. Reflections can repeat when covered.
+- performanceLog: false
+  $name: Log glass activity
+  $description: Write presentation counts and requested capture buffer sizes per display every 10 seconds to the Windhawk log. No pixels are logged.
+- wallpaperFps: 30
+  $name: Wallpaper frame rate limit (FPS)
+  $description: 10 to 60. Applies to animated backgrounds in adaptive mode. The render frame rate limit also applies.
+- pauseFullscreen: true
+  $name: Pause glass in fullscreen
+  $description: Stop both captures on a display covered by a fullscreen app in adaptive mode. Other displays keep running.
+- singlePass: false
+  $name: Single-pass wallpaper shader (experimental)
+  $description: Try one GPU pass per island in adaptive mode with zero blur. Edge smoothing and colors may differ slightly. Off uses Direct2D.
 - maxFps: 60
   $name: Render frame rate limit (FPS)
   $description: 15 to 120. 0 removes the additional render limit. Screen capture can run more frequently.
+- hideRightSide: false
+  $name: Hide entire right side
+  $description: Hide the primary tray, clock, date, network, sound, notification icons, media player and right glass together. Turn off to restore your settings.
 - trayEnabled: true
   $name: Separate system tray island
   $description: Creates a second lens on the right with a gap between the islands.
@@ -379,13 +454,16 @@ draws on [Island Media Controls](https://github.com/usho-lear/island-media-contr
   $name: Minimum island gap (px)
 - wallpaperOnly: false
   $name: Wallpaper only
-  $description: Keep both glass islands on the wallpaper and ignore all app windows. Overrides the maximized app setting. Show the desktop for a second to refresh the fallback image.
+  $description: Keep both glass islands on the wallpaper and ignore all app windows. Overrides the maximized app setting. The fallback tracks changes in exposed wallpaper beside the islands.
 - wallpaperWhenMaximized: true
   $name: Wallpaper reflection for maximized apps
   $description: Switches both glass islands to the desktop background for maximized or fullscreen windows. Normal windows follow the distance setting.
 - reflectionSoftness: 24
   $name: Reflection softness (px)
   $description: 1 to 96 softens the moving reflection boundary. 0 uses the 1.4 switch. Requires a nonnegative window reflection distance.
+- windowBlur: 0
+  $name: Window reflection blur (px)
+  $description: Minimum blur on progressive window reflections only. Set 0 to use the global blur. Range 0 to 24.
 - windowReach: 4
   $name: Window reflection distance (px)
   $description: 0 requires overlap, 1 to 100 allows a small gap, -1 restores legacy reflections. Scales with DPI. Wallpaper only overrides this.
@@ -441,6 +519,9 @@ SOFTWARE.
 #include <d2d1_1helper.h>
 #include <d2d1effects.h>
 #include <d3d11.h>
+#if __has_include(<d3dcompiler.h>)
+#include <d3dcompiler.h>
+#endif
 #include <dcomp.h>
 #include <dxgi1_2.h>
 #include <inspectable.h>
@@ -566,13 +647,20 @@ struct Settings {
     int specular = 81, lightAngle = 315, lightFocus = 4, highlightWidth = 6;
     int secondaryLight = 36, innerShade = 12, shadeWidth = 9;
     int widthPercent = 54, widthPx = 0, heightPx = 89;
+    bool adaptiveRendering = true, pauseFullscreen = true;
+    bool videoEconomy = true, lowVram = true, stripOnly = false;
+    bool performanceLog = false;
+    bool singlePass = false;
+    int wallpaperFps = 30;
     int horizontalOffset = 0, verticalOffset = -5, maxFps = 60;
+    bool hideRightSide = false;
     bool trayEnabled = true;
     bool wallpaperOnly = false;
     bool wallpaperWhenMaximized = true;
     int trayWidth = 350, trayHeight = 84, trayRight = 84, trayY = -3,
         trayRadius = 95;
     int reflectionSoftness = 24;
+    int windowBlur = 0;
     int windowReach = 4;
     int trayGap = 23, sourceGap = 8, extraHeight = 0;
 };
@@ -634,7 +722,7 @@ struct Layout {
     int radius = 0;
     int bezel = 0;
     int refraction = 0;
-    float blur = 0.0f;
+    float blur = 0.0f, windowBlur = 0.0f;
     float rim = 0.0f;
     UINT32 tintArgb = 0;
     int lensCurve = 145, edgeDirection = 2, refractionX = 100,
@@ -652,6 +740,7 @@ struct Layout {
                EqualRect(&monitor, &other.monitor) &&
                EqualRect(&region, &other.region) && radius == other.radius &&
                bezel == other.bezel && refraction == other.refraction &&
+               windowBlur == other.windowBlur &&
                blur == other.blur && rim == other.rim &&
                tintArgb == other.tintArgb && lensCurve == other.lensCurve &&
                edgeDirection == other.edgeDirection &&
@@ -697,6 +786,18 @@ UINT32 ParseColor(PCWSTR text, UINT32 fallback) {
         value |= 0xFF000000;
     }
     return static_cast<UINT32>(value);
+}
+
+// Apply only to the in-memory copies. Reloading settings restores the
+// original player, clock and island preferences without writing over them.
+void applyTrayVisibility(Settings& s) {
+    if (!s.hideRightSide)
+        return;
+    s.trayEnabled = false;
+    s.musicEnabled = false;
+    s.trayInset = 0;
+    s.clockBold = false;
+    s.clockTime = s.clockDate = 0;
 }
 
 void LoadSettings() {
@@ -761,6 +862,15 @@ void LoadSettings() {
         std::clamp(Wh_GetIntSetting(L"horizontalOffset"), -4000, 4000);
     settings.verticalOffset =
         std::clamp(Wh_GetIntSetting(L"verticalOffset"), -200, 200);
+    settings.adaptiveRendering = Wh_GetIntSetting(L"adaptiveRendering") != 0;
+    settings.pauseFullscreen = Wh_GetIntSetting(L"pauseFullscreen") != 0;
+    settings.videoEconomy = Wh_GetIntSetting(L"videoEconomy") != 0;
+    settings.lowVram = Wh_GetIntSetting(L"lowVram") != 0;
+    settings.stripOnly = Wh_GetIntSetting(L"stripOnly") != 0;
+    settings.performanceLog = Wh_GetIntSetting(L"performanceLog") != 0;
+    settings.singlePass = Wh_GetIntSetting(L"singlePass") != 0;
+    settings.wallpaperFps =
+        std::clamp(Wh_GetIntSetting(L"wallpaperFps"), 10, 60);
     settings.maxFps = std::clamp(Wh_GetIntSetting(L"maxFps"), 0, 120);
     if (settings.maxFps > 0)
         settings.maxFps = std::max(15, settings.maxFps);
@@ -784,6 +894,8 @@ void LoadSettings() {
     settings.trayY = std::clamp(Wh_GetIntSetting(L"trayY"), -300, 300);
     settings.trayRadius = std::clamp(Wh_GetIntSetting(L"trayRadius"), 0, 200);
     settings.trayGap = std::clamp(Wh_GetIntSetting(L"trayGap"), 2, 400);
+    settings.windowBlur =
+        std::clamp(Wh_GetIntSetting(L"windowBlur"), 0, 24);
     settings.reflectionSoftness =
         std::clamp(Wh_GetIntSetting(L"reflectionSoftness"), 0, 96);
     settings.windowReach =
@@ -822,6 +934,10 @@ void LoadSettings() {
     other.saturation = number(L"secondarySaturation", 0, 300);
     other.refraction = number(L"secondaryRefraction", -300, 300);
     other.trayRight = std::max(0, other.trayRight + other.trayInset);
+    settings.hideRightSide = Wh_GetIntSetting(L"hideRightSide") != 0;
+    other.hideRightSide = Wh_GetIntSetting(L"secondaryHideRightSide") != 0;
+    applyTrayVisibility(settings);
+    applyTrayVisibility(other);
     other.glassOn = other.glassOn && (other.dockOn || other.trayEnabled);
     std::lock_guard lock(g_settingsMutex);
     g_secondary = other;
@@ -1468,15 +1584,50 @@ void style(Element e, const Settings& opt) {
         }
     }
 }
-void visit(Object root, const Settings& opt) {
+// Only called from the taskbar thread, once per matching container.
+// Keep layout stable and leave the child icons and their bindings alone.
+bool hideTrayContainer(Element e) {
+    auto name = e.Name();
+    if (name != L"SystemTrayFrameGrid" && name != L"NotificationCenterButton" &&
+        !isType(e, L"SystemTray.SystemTrayFrame"))
+        return false;
+
+    for (auto& change : state->changed)
+        if (change.ref.get() == e) {
+            if (e.IsHitTestVisible())
+                e.IsHitTestVisible(false);
+            if (e.Opacity() != 0)
+                e.Opacity(0);
+            return true;
+        }
+
+    const double opacity = e.Opacity();
+    const bool hit = e.IsHitTestVisible();
+    state->remember(e, [opacity, hit](Element v) {
+        if (opacity != 0 && v.Opacity() == 0)
+            v.Opacity(opacity);
+        if (hit && !v.IsHitTestVisible())
+            v.IsHitTestVisible(true);
+    });
+    if (hit)
+        e.IsHitTestVisible(false);
+    if (opacity != 0)
+        e.Opacity(0);
+    return true;
+}
+
+void visit(Object root, const Settings& opt, bool taskbarTree = false) {
     if (!root)
         return;
     std::vector<Object> nodes{root};
     for (size_t i = 0; i < nodes.size() && i < 10000; ++i)
         try {
             auto v = nodes[i];
-            if (auto e = v.try_as<Element>())
+            if (auto e = v.try_as<Element>()) {
+                if (taskbarTree && opt.hideRightSide && hideTrayContainer(e))
+                    continue;
                 style(e, opt);
+            }
             int n = Tree::GetChildrenCount(v);
             for (int j = 0; j < n && nodes.size() < 10000; ++j)
                 nodes.push_back(Tree::GetChild(v, j));
@@ -1503,7 +1654,8 @@ void onUi(HWND bar) {
             return;
     }
     auto opt = GetSettings();
-    if (!opt.multiMonitor && !opt.roundPreviews && !opt.clearButtons &&
+    if (!opt.hideRightSide && !opt.multiMonitor && !opt.roundPreviews &&
+        !opt.clearButtons &&
         !opt.clearNativeBar && !opt.trayInset && !opt.clockBold &&
         !opt.clockDate && !opt.clockTime && !opt.musicEnabled)
         return;
@@ -1551,7 +1703,7 @@ void onUi(HWND bar) {
         scanningTray = true;
         extent = 0;
         try {
-            visit(root.Content(), opt);
+            visit(root.Content(), opt, true);
         } catch (...) {
         }
         scanningTray = false;
@@ -1566,7 +1718,7 @@ void onUi(HWND bar) {
                     continue;
                 try {
                     if (auto extra = rootFor(secondary, true))
-                        visit(extra.Content(), other);
+                        visit(extra.Content(), other, true);
                 } catch (...) {
                 }
             }
@@ -3258,8 +3410,173 @@ void stop(HINSTANCE inst) {
 
 }  // namespace NowPlaying
 
+// All pacing decisions are local to one display. Keep a short grace
+// period to avoid reopening capture on every crossing of an island edge.
+struct GlassPacing {
+    bool adaptive = false;
+    int wallpaperRate = 0;
+    int liveRate = 0;
+    ULONGLONG screenUntil = 0;
+    ULONGLONG nextEngine = 0;
+    ULONGLONG lastChange = 0;
+
+    bool configure(bool enable, int limit, int wallpaper) {
+        int rate = enable && limit ? std::min(limit, wallpaper) : wallpaper;
+        if (enable == adaptive && liveRate == limit && wallpaperRate == rate)
+            return false;
+        adaptive = enable;
+        wallpaperRate = rate;
+        liveRate = limit;
+        nextEngine = lastChange = screenUntil = 0;
+        return true;
+    }
+
+    void keepScreen(ULONGLONG now) {
+        screenUntil = now + 1400;
+    }
+
+    bool needScreen(ULONGLONG now, bool wallpaper, bool direct, bool clean,
+                    bool cached, bool refresh) {
+        if (!adaptive || !wallpaper) {
+            keepScreen(now);
+            return true;
+        }
+        if (!direct && clean && (!cached || refresh))
+            keepScreen(now);
+        return now < screenUntil;
+    }
+
+    bool due(ULONGLONG micros) const {
+        return !adaptive || micros >= nextEngine;
+    }
+
+    void consumed(ULONGLONG micros, bool changed) {
+        if (!adaptive)
+            return;
+        if (changed || !lastChange)
+            lastChange = micros;
+        // Stop expensive comparisons at video rate on duplicated frames.
+        int rate = micros - lastChange >= 1200000 ? 4 : wallpaperRate;
+        ULONGLONG step = 1000000 / rate;
+        // Carry timer jitter forward without allowing bursts after a pause.
+        if (nextEngine && micros - nextEngine < step / 2)
+            nextEngine += step;
+        else
+            nextEngine = micros + step;
+    }
+};
+
+// Reuse the six rows already read for black-frame rejection. Keep the full
+// BGRA values, so the comparison needs no second GPU readback.
+struct GlassSamples {
+    UINT32 previous[192]{};
+    UINT count = 0;
+    bool update(const UINT32* data, UINT n) {
+        if (n > 192 || !n)
+            return true;
+        if (n == count && !std::memcmp(previous, data, n * sizeof(UINT32)))
+            return false;
+        std::copy_n(data, n, previous);
+        count = n;
+        return true;
+    }
+};
+
 // One independent capture, swap chain and wallpaper cache per taskbar.
 struct Renderer : std::enable_shared_from_this<Renderer> {
+    GlassPacing pacing;
+    GlassSamples engineSamples, desktopSamples;
+    bool compactPool = false;
+    bool videoEconomy = false;
+    bool stripsOnly = false;
+    bool poolFallback = false;
+    ULONGLONG pausedAt = 0;
+    ULONGLONG nextStrip = 0;
+    ULONGLONG lastStripChange = 0;
+    ULONGLONG stripSignature = 0;
+    ULONGLONG startLog = 0, requestedScreen = 0, requestedVideo = 0;
+    std::atomic<unsigned> presents{0};
+
+    static ULONGLONG PoolBytes(int width, int height, int count) {
+        if (width <= 0 || height <= 0 || count <= 0)
+            return 0;
+        return ULONGLONG(width) * height * 4 * count;
+    }
+
+    void ReportUsage(bool enabled) {
+        if (!enabled) {
+            startLog = 0;
+            return;
+        }
+        auto now = GetTickCount64();
+        if (startLog && now - startLog < 10000)
+            return;
+        unsigned drawn = presents.exchange(0);
+        if (startLog) {
+            Wh_Log(L"Glass activity %p: %u presents in %llu ms, "
+                   L"requested BGRA buffers (KiB) screen=%llu wallpaper=%llu",
+                   g_hwnd, drawn, now - startLog, requestedScreen / 1024,
+                   requestedVideo / 1024);
+        }
+        startLog = now;
+    }
+    UINT64 originalD2DBudget = 0;
+
+    int PoolSize() const {
+        return compactPool && !poolFallback ? 1 : 2;
+    }
+
+    template <typename Size>
+    auto CreatePool(Size size) {
+        auto create = [&](int count) {
+            return capture::Direct3D11CaptureFramePool::CreateFreeThreaded(
+                g_captureDevice,
+                directx::DirectXPixelFormat::B8G8R8A8UIntNormalized, count,
+                size);
+        };
+        if (PoolSize() == 1) {
+            try {
+                return create(1);
+            } catch (...) {
+                poolFallback = true;
+                Wh_Log(L"Using two capture buffers for this display");
+            }
+        }
+        return create(2);
+    }
+
+    bool paused = false;
+    bool slowDrawTimer = false;
+    ULONGLONG lastEngineMotion = 0;
+    bool fastGlass = false;
+    bool directView = false;
+    ULONGLONG lastScreenStart = 0;
+
+    static ULONGLONG Micros() {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    }
+
+    // Older Windhawk SDKs may not project this Windows 11 property.
+    template <typename Session>
+    static void LimitCapture(Session const& session, int fps) {
+        using Span = winrt::Windows::Foundation::TimeSpan;
+        if constexpr (requires { session.MinUpdateInterval(Span{}); }) {
+            if (fps <= 0)
+                return;
+            try {
+                if (winrt::Windows::Foundation::Metadata::ApiInformation::
+                        IsPropertyPresent(
+                            L"Windows.Graphics.Capture.GraphicsCaptureSession",
+                            L"MinUpdateInterval"))
+                    session.MinUpdateInterval(Span{10000000 / fps});
+            } catch (...) {
+                // The render limiter remains active on unsupported builds.
+            }
+        }
+    }
+
     RECT secondaryBounds{};
     UINT secondaryDpi = 0;
     ULONGLONG nextBoundsCheck = 0;
@@ -3369,12 +3686,30 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
     winrt::event_token g_frameArrivedToken;
     bool g_capturing;
     bool g_dirtyRegionsEnabled;
-    HMONITOR g_captureMonitor;
+    HMONITOR g_captureMonitor = nullptr;
     Layout g_layout;
     // Protected by g_mutex, in virtual desktop coordinates.
     std::vector<RECT> g_liveStrips;
     int g_softness = 0, g_reach = 0;
     unsigned long long g_revision = 1;
+    // Guarded by g_mutex. A callback alone is not proof that a frame
+    // made it past the dirty-region and empty-frame checks.
+    struct MotionWatch {
+        ULONGLONG since = 0;
+        ULONGLONG cooldown = 0;
+        void request(ULONGLONG now) {
+            if (!since)
+                since = now;
+        }
+        bool expired(ULONGLONG now) {
+            if (!since || now < since || now - since < 450 || now < cooldown)
+                return false;
+            since = 0;
+            cooldown = now + 4000;
+            return true;
+        }
+    };
+    MotionWatch motion;
     winrt::com_ptr<ID2D1Bitmap1> g_wallView;
     winrt::com_ptr<ID3D11Texture2D> g_wallOwner;
     bool g_layoutValid;
@@ -3416,6 +3751,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 &factoryOptions, reinterpret_cast<void**>(g_d2dFactory.put())));
             winrt::check_hresult(g_d2dFactory->CreateDevice(g_dxgiDevice.get(),
                                                             g_d2dDevice.put()));
+            originalD2DBudget = g_d2dDevice->GetMaximumTextureMemory();
             winrt::check_hresult(g_d2dDevice->CreateDeviceContext(
                 D2D1_DEVICE_CONTEXT_OPTIONS_NONE, g_d2dContext.put()));
             g_d2dContext->SetDpi(96.0f, 96.0f);
@@ -3508,8 +3844,263 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         }
     }
 
+    // Optional zero-blur wallpaper path. One draw per island uses the same
+    // displacement and lighting maps as Direct2D. No external shader files.
+#if __has_include(<d3dcompiler.h>)
+    struct GlassShader {
+        struct Params {
+            float offset[4], rect[4], optics[4], tint[4], stroke[4];
+        };
+        static_assert(sizeof(Params) == 80);
+        winrt::com_ptr<ID3D11VertexShader> vs;
+        winrt::com_ptr<ID3D11PixelShader> ps;
+        winrt::com_ptr<ID3D11SamplerState> sampler;
+        winrt::com_ptr<ID3D11Buffer> params;
+        winrt::com_ptr<ID3D11ShaderResourceView> lens, lights[2], source;
+        winrt::com_ptr<ID3D11RenderTargetView> target;
+        ID3D11Texture2D* owner = nullptr;
+        bool disabled = false;
+
+        void disable() {
+            if (!disabled)
+                Wh_Log(L"Single-pass glass unavailable, using Direct2D");
+            disabled = true;
+        }
+
+        void upload(ID3D11Device* device,
+                    int w,
+                    int h,
+                    const BYTE* pixels,
+                    winrt::com_ptr<ID3D11ShaderResourceView>& view) {
+            if (disabled)
+                return;
+            D3D11_TEXTURE2D_DESC desc{};
+            desc.Width = w;
+            desc.Height = h;
+            desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
+            desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            desc.Usage = D3D11_USAGE_IMMUTABLE;
+            desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+            D3D11_SUBRESOURCE_DATA init{pixels, UINT(w) * 4, 0};
+            winrt::com_ptr<ID3D11Texture2D> tex;
+            view = nullptr;
+            if (FAILED(device->CreateTexture2D(&desc, &init, tex.put())) ||
+                FAILED(device->CreateShaderResourceView(tex.get(), nullptr,
+                                                        view.put())))
+                disable();
+        }
+
+        bool compile(ID3D11Device* device) {
+            static constexpr char code[] = R"LI(
+cbuffer Material : register(b0) {
+    float4 crop, box, optics, tint, stroke;
+};
+Texture2D image : register(t0);
+Texture2D field : register(t1);
+Texture2D lightMap : register(t2);
+SamplerState linearMirror : register(s0);
+
+float4 vertexMain(uint id : SV_VertexID) : SV_Position {
+    return float4(id == 1 ? 3.0 : -1.0, id == 2 ? -3.0 : 1.0, 0.0, 1.0);
+}
+
+float4 pixelMain(float4 pos : SV_Position) : SV_Target {
+    float2 local = pos.xy - box.xy;
+    float2 q = abs(local - box.zw * 0.5) - box.zw * 0.5 + optics.x;
+    float depth = optics.x - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0);
+    float alpha = saturate(depth + 0.5);
+    float2 src = pos.xy + crop.xy;
+    float2 delta = (field.Load(int3(int2(src), 0)).rg - 0.5) * optics.y;
+    float2 center = (src + delta) * crop.zw;
+    float2 shift = delta * optics.z * crop.zw;
+    float3 c = image.SampleLevel(linearMirror, center, 0).rgb;
+    if (optics.z > 0.0) {
+        c.r = image.SampleLevel(linearMirror, center - shift, 0).r;
+        c.b = image.SampleLevel(linearMirror, center + shift, 0).b;
+    }
+    float luma = dot(c, float3(0.213, 0.715, 0.072));
+    c = saturate(lerp(float3(luma, luma, luma), c, optics.w));
+    c = lerp(c, tint.rgb, tint.a);
+    if (stroke.z > 0.0) {
+        float4 shine = lightMap.Load(int3(int2(local), 0));
+        c = shine.rgb + (1.0 - shine.a) * c;
+    }
+    float v = local.y / box.w;
+    float rim = v < 0.5 ? 1.0 - 1.7 * v : 0.15 + 0.8 * (v - 0.5);
+    float weight = saturate(stroke.y - depth + 0.5) * stroke.x * rim;
+    return float4(lerp(c, float3(1.0, 1.0, 1.0), weight) * alpha, alpha);
+}
+)LI";
+            // Keep the compiler loaded until its blobs have been released.
+            struct Compiler {
+                HMODULE module = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr,
+                                                LOAD_LIBRARY_SEARCH_SYSTEM32);
+                ~Compiler() {
+                    if (module)
+                        FreeLibrary(module);
+                }
+            } lib;
+            if (!lib.module)
+                return false;
+            auto build = reinterpret_cast<decltype(&D3DCompile)>(
+                GetProcAddress(lib.module, "D3DCompile"));
+            if (!build)
+                return false;
+            winrt::com_ptr<ID3DBlob> v, p;
+            auto make = [&](const char* entry, const char* profile,
+                            ID3DBlob** result) {
+                return SUCCEEDED(build(code, sizeof(code) - 1, nullptr, nullptr,
+                                       nullptr, entry, profile, 0, 0, result,
+                                       nullptr));
+            };
+            if (!make("vertexMain", "vs_4_0", v.put()) ||
+                !make("pixelMain", "ps_4_0", p.put()))
+                return false;
+            D3D11_BUFFER_DESC cb{};
+            cb.ByteWidth = sizeof(Params);
+            cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+            D3D11_SAMPLER_DESC desc{};
+            desc.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+            desc.AddressU = desc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+            desc.AddressV = D3D11_TEXTURE_ADDRESS_MIRROR;
+            desc.ComparisonFunc = D3D11_COMPARISON_NEVER;
+            desc.MaxAnisotropy = 1;
+            return SUCCEEDED(device->CreateVertexShader(
+                       v->GetBufferPointer(), v->GetBufferSize(), nullptr,
+                       vs.put())) &&
+                   SUCCEEDED(device->CreatePixelShader(
+                       p->GetBufferPointer(), p->GetBufferSize(), nullptr,
+                       ps.put())) &&
+                   SUCCEEDED(
+                       device->CreateBuffer(&cb, nullptr, params.put())) &&
+                   SUCCEEDED(device->CreateSamplerState(&desc, sampler.put()));
+        }
+    };
+    GlassShader shader;
+
+    void ShareMap(ID2D1Bitmap1* bitmap,
+                  int width,
+                  int height,
+                  const BYTE* pixels,
+                  winrt::com_ptr<ID3D11ShaderResourceView>& view) {
+        if (!fastGlass || shader.disabled)
+            return;
+        winrt::com_ptr<IDXGISurface> surface;
+        if (SUCCEEDED(bitmap->GetSurface(surface.put())) && surface) {
+            auto texture = surface.try_as<ID3D11Texture2D>();
+            if (texture) {
+                D3D11_TEXTURE2D_DESC info{};
+                texture->GetDesc(&info);
+                if (info.Width == UINT(width) && info.Height == UINT(height) &&
+                    (info.BindFlags & D3D11_BIND_SHADER_RESOURCE) &&
+                    SUCCEEDED(g_d3dDevice->CreateShaderResourceView(
+                        texture.get(), nullptr, view.put())))
+                    return;
+            }
+        }
+        shader.upload(g_d3dDevice.get(), width, height, pixels, view);
+    }
+
+    bool DrawSinglePass() {
+        auto& s = shader;
+        auto& l = g_layout;
+        if (!fastGlass || s.disabled || !g_wallpaperActive ||
+            !g_desktopTexture || !s.lens || l.blur > 0 ||
+            g_source == ReflectionSource::Waiting ||
+            g_source == ReflectionSource::Patch)
+            return false;
+        auto dev = g_d3dDevice.get();
+        if (!s.vs && !s.compile(dev)) {
+            s.disable();
+            return false;
+        }
+        if (!s.target) {
+            winrt::com_ptr<ID3D11Texture2D> buffer;
+            if (FAILED(g_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D),
+                                               buffer.put_void())) ||
+                FAILED(dev->CreateRenderTargetView(buffer.get(), nullptr,
+                                                   s.target.put()))) {
+                s.disable();
+                return false;
+            }
+        }
+        if (s.owner != g_desktopTexture.get()) {
+            s.source = nullptr;
+            if (FAILED(dev->CreateShaderResourceView(
+                    g_desktopTexture.get(), nullptr, s.source.put()))) {
+                s.disable();
+                return false;
+            }
+            s.owner = g_desktopTexture.get();
+        }
+        auto ctx = g_d3dContext.get();
+        // This device belongs only to the current monitor renderer.
+        ctx->ClearState();
+        auto target = s.target.get();
+        ctx->OMSetRenderTargets(1, &target, nullptr);
+        const float clear[4]{};
+        ctx->ClearRenderTargetView(target, clear);
+        ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        ctx->VSSetShader(s.vs.get(), nullptr, 0);
+        ctx->PSSetShader(s.ps.get(), nullptr, 0);
+        auto sampler = s.sampler.get();
+        ctx->PSSetSamplers(0, 1, &sampler);
+        auto cb = s.params.get();
+        ctx->PSSetConstantBuffers(0, 1, &cb);
+        auto tint = ColorFromArgb(l.tintArgb);
+        for (int i = 0; i < l.Count(); ++i) {
+            auto island = l.Part(i);
+            auto r = island.glass;
+            float x = float(r.left - l.glass.left);
+            float y = float(r.top - l.glass.top);
+            float w = float(r.right - r.left);
+            float h = float(r.bottom - r.top);
+            D3D11_VIEWPORT vp{x, y, w, h, 0.f, 1.f};
+            ctx->RSSetViewports(1, &vp);
+            ID3D11ShaderResourceView* inputs[] = {
+                s.source.get(), s.lens.get(), s.lights[i].get()};
+            ctx->PSSetShaderResources(0, 3, inputs);
+            GlassShader::Params data{
+                {float(l.glass.left - l.region.left),
+                 float(l.glass.top - l.region.top), 1.f / g_regionWidth,
+                 1.f / g_regionHeight},
+                {x, y, w, h},
+                {float(island.radius), 2.f * std::abs(l.refraction),
+                 l.dispersion / 100.f, l.saturation / 100.f},
+                {tint.r, tint.g, tint.b, tint.a},
+                {l.rimWidth > 0 ? l.rim : 0.f,
+                 std::min(float(l.rimWidth), std::min(w, h) * .25f),
+                 inputs[2] ? 1.f : 0.f, 0.f}};
+            ctx->UpdateSubresource(cb, 0, nullptr, &data, 0, 0);
+            ctx->Draw(3, 0);
+        }
+        ctx->ClearState();
+        return true;
+    }
+#endif
+
+    winrt::com_ptr<ID3D11Texture2D> videoRow;
+    capture::Direct3D11CaptureFrame deferred{nullptr};
+    bool retryProbe = false;
+    ULONGLONG submittedMicros = 0;
+    ULONGLONG deferredAt = 0;
+    void DropDeferred() {
+        if (deferred) {
+            try {
+                deferred.Close();
+            } catch (...) {
+            }
+            deferred = nullptr;
+        }
+        retryProbe = false;
+    }
+
     winrt::com_ptr<ID3D11Texture2D> g_checkRow;
     void ReleaseDevicesLocked() {
+#if __has_include(<d3dcompiler.h>)
+        shader = GlassShader{};
+#endif
+        videoRow = nullptr;
         g_checkRow = nullptr;
         g_layoutValid = false;
         g_shapeResourcesValid = false;
@@ -3575,6 +4166,9 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             return true;
         }
 
+#if __has_include(<d3dcompiler.h>)
+        shader.target = nullptr;
+#endif
         g_d2dContext->SetTarget(nullptr);
         g_targetBitmap = nullptr;
 
@@ -3798,6 +4392,9 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             Wh_Log(L"lens map failed hr=0x%08X", static_cast<unsigned>(hr));
             return false;
         }
+#if __has_include(<d3dcompiler.h>)
+        ShareMap(g_lensMap.get(), width, height, pixels.data(), shader.lens);
+#endif
         return true;
     }
 
@@ -3854,9 +4451,15 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
                               D2D1_ALPHA_MODE_PREMULTIPLIED));
 
-        return SUCCEEDED(
-            g_d2dContext->CreateBitmap(D2D1::SizeU(w, h), pixels.data(), w * 4,
-                                       &props, shape.g_lightingMap.put()));
+        if (FAILED(g_d2dContext->CreateBitmap(
+                D2D1::SizeU(w, h), pixels.data(), w * 4, &props,
+                shape.g_lightingMap.put())))
+            return false;
+#if __has_include(<d3dcompiler.h>)
+        ShareMap(shape.g_lightingMap.get(), w, h, pixels.data(),
+                 shader.lights[&shape - g_shapes]);
+#endif
+        return true;
     }
 
     bool EnsureShapeResourcesLocked() {
@@ -3864,6 +4467,13 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             return true;
         }
 
+#if __has_include(<d3dcompiler.h>)
+        shader.lens = nullptr;
+        shader.lights[0] = nullptr;
+        shader.lights[1] = nullptr;
+#endif
+        if (g_layout.Count() == 1)
+            g_shapes[1] = Shape{};
         g_lensMap = nullptr;
         if (g_layout.refraction && !BuildLensMapLocked()) {
             g_needRestart = true;
@@ -3997,6 +4607,18 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         return g_wallView.get();
     }
 
+    void PresentLocked() {
+        g_lastDraw = std::chrono::steady_clock::now();
+        g_drawPending = false;
+        HRESULT hr = g_swapChain->Present(0, 0);
+        if (hr == S_OK)
+            presents.fetch_add(1, std::memory_order_relaxed);
+        if (FAILED(hr)) {
+            Wh_Log(L"Present failed hr=0x%08X", static_cast<unsigned>(hr));
+            g_needRestart = true;
+        }
+    }
+
     void DrawLocked() {
         if (!g_layoutValid || !g_regionValid || !g_targetBitmap ||
             !g_regionBitmap || !EnsureShapeResourcesLocked()) {
@@ -4004,26 +4626,54 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         }
 
         const Layout& layout = g_layout;
+#if __has_include(<d3dcompiler.h>)
+        if (DrawSinglePass()) {
+            PresentLocked();
+            return;
+        }
+#endif
         const bool patch = g_source == ReflectionSource::Patch && g_patchBitmap;
-        // Mirror only the exposed patch. The rest of the effect chain,
-        // including the full-size displacement map for each island, is shared
-        // by all inputs.
-        const auto edge =
-            patch ? D2D1_BORDER_EDGE_MODE_MIRROR : D2D1_BORDER_EDGE_MODE_CLAMP;
-        g_borderEffect->SetValue(D2D1_BORDER_PROP_EDGE_MODE_X, edge);
-        g_borderEffect->SetValue(D2D1_BORDER_PROP_EDGE_MODE_Y,
-                                 g_wallpaperActive
-                                     ? D2D1_BORDER_EDGE_MODE_MIRROR
-                                     : D2D1_BORDER_EDGE_MODE_CLAMP);
-        g_borderEffect->SetInput(
-            0, patch ? g_patchBitmap.get() : g_regionBitmap.get());
+        const bool progressive = g_source == ReflectionSource::Screen &&
+                                 g_softness > 0 && g_reach >= 0 &&
+                                 !g_liveStrips.empty();
+        auto wallpaper = progressive ? WallpaperView() : nullptr;
+        const bool blend = progressive && wallpaper;
+        auto baseImage = patch ? g_patchBitmap.get() : g_regionBitmap.get();
+        if (directView && g_wallpaperActive && !patch &&
+            g_source != ReflectionSource::Waiting) {
+            if (auto view = WallpaperView())
+                baseImage = view;
+            else if (g_desktopTexture)
+                g_d3dContext->CopyResource(g_regionTexture.get(),
+                                           g_desktopTexture.get());
+        }
+        // The two passes share the full optical chain. Only the input
+        // and optional pre-blur change. Mirror instead of stretching the
+        // last scanline into the lower rim of the glass.
+        float liveBlur = progressive ? std::max(layout.blur, layout.windowBlur)
+                                     : layout.blur;
+        bool filtering = liveBlur > 0.f;
+        auto selectInput = [&](ID2D1Bitmap1* bitmap, float blur) {
+            g_borderEffect->SetValue(
+                D2D1_BORDER_PROP_EDGE_MODE_X,
+                bitmap == g_patchBitmap.get() ? D2D1_BORDER_EDGE_MODE_MIRROR
+                                              : D2D1_BORDER_EDGE_MODE_CLAMP);
+            g_borderEffect->SetValue(
+                D2D1_BORDER_PROP_EDGE_MODE_Y,
+                (g_wallpaperActive || progressive) ? D2D1_BORDER_EDGE_MODE_MIRROR
+                                                  : D2D1_BORDER_EDGE_MODE_CLAMP);
+            g_borderEffect->SetInput(0, bitmap);
+            if (filtering)
+                g_blurEffect->SetValue(
+                    D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, blur);
+        };
         ID2D1Effect* base = g_borderEffect.get();
-        if (layout.blur > 0.0f) {
+        if (filtering) {
             g_blurEffect->SetInputEffect(0, base);
-            g_blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION,
-                                   layout.blur);
             base = g_blurEffect.get();
         }
+        if (!blend)
+            selectInput(baseImage, liveBlur);
         ID2D1Effect* output = base;
         if (layout.refraction != 0 && g_lensMap) {
             float scale =
@@ -4057,12 +4707,8 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             }
         }
 
-        const bool progressive = g_source == ReflectionSource::Screen &&
-                                 g_softness > 0 && g_reach >= 0 &&
-                                 !g_liveStrips.empty();
-        auto wallpaper = progressive ? WallpaperView() : nullptr;
         bool visibleMask[2]{};
-        if (progressive)
+        if (blend)
             for (int i = 0; i < layout.Count(); ++i)
                 visibleMask[i] =
                     PrepareCoverage(g_shapes[i], layout.Part(i).glass);
@@ -4093,28 +4739,16 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                                         D2D1_INTERPOLATION_MODE_LINEAR,
                                         D2D1_COMPOSITE_MODE_SOURCE_OVER);
             };
-            if (progressive) {
-                if (wallpaper) {
-                    g_borderEffect->SetValue(D2D1_BORDER_PROP_EDGE_MODE_X,
-                                             wallpaper == g_patchBitmap.get()
-                                                 ? D2D1_BORDER_EDGE_MODE_MIRROR
-                                                 : D2D1_BORDER_EDGE_MODE_CLAMP);
-                    g_borderEffect->SetValue(D2D1_BORDER_PROP_EDGE_MODE_Y,
-                                             D2D1_BORDER_EDGE_MODE_MIRROR);
-                    g_borderEffect->SetInput(0, wallpaper);
-                    drawLens();
-                    g_borderEffect->SetInput(0, g_regionBitmap.get());
-                    g_borderEffect->SetValue(D2D1_BORDER_PROP_EDGE_MODE_X,
-                                             D2D1_BORDER_EDGE_MODE_CLAMP);
-                    g_borderEffect->SetValue(D2D1_BORDER_PROP_EDGE_MODE_Y,
-                                             D2D1_BORDER_EDGE_MODE_CLAMP);
-                }
+            if (blend) {
+                selectInput(wallpaper, layout.blur);
+                drawLens();
                 if (visibleMask[part]) {
+                    selectInput(g_regionBitmap.get(), liveBlur);
                     g_d2dContext->PushLayer(
                         D2D1::LayerParameters1(
                             D2D1::RectF(0, 0, width, height), nullptr,
                             D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                            D2D1::IdentityMatrix(), 1.f, shape.mask.get(),
+                            D2D1::IdentityMatrix(), 0.78f, shape.mask.get(),
                             D2D1_LAYER_OPTIONS1_NONE),
                         nullptr);
                     drawLens();
@@ -4155,13 +4789,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             return;
         }
 
-        g_lastDraw = std::chrono::steady_clock::now();
-        g_drawPending = false;
-        hr = g_swapChain->Present(0, 0);
-        if (FAILED(hr)) {
-            Wh_Log(L"Present failed hr=0x%08X", static_cast<unsigned>(hr));
-            g_needRestart = true;
-        }
+        PresentLocked();
     }
 
     bool FrameTouchesRegionLocked(
@@ -4374,7 +5002,127 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         int w = 0, h = 0;
         bool complete = false;
         std::vector<UINT32> bgra;
+        RECT area{};
     };
+
+    // A small sample outside the lenses can signal a scene change even
+    // with a maximized app and no Windows wallpaper notification.
+    struct BackgroundProbe {
+        UINT32 rgb[48]{};
+        int width = 0, height = 0;
+        bool pending = false, refresh = false;
+        RECT baselineArea{};
+
+        // A different visible gap tells us nothing about a wallpaper change.
+        // A partial sample is a startup fallback, never a reason by itself
+        // to evict a full static reflection.
+        static bool allowSample(bool haveFull, bool fullSample, bool notified,
+                                bool confirmed, bool live, bool animated) {
+            if (fullSample || !haveFull || notified)
+                return true;
+            return !live && animated && confirmed;
+        }
+        // Store one exposed rectangle per monitor. Only the renderer thread
+        // examines this data. No readback is needed on ordinary frames.
+        VisiblePixels reference;
+        bool verify = false, rejected = false;
+        unsigned misses = 0;
+        ULONGLONG sampled = 0;
+        static constexpr UINT span = 16;
+        static constexpr UINT rows = 6;
+
+        bool ready(ULONGLONG now) const {
+            return verify && now - sampled <= 600 && reference.w >= 16 &&
+                   reference.h >= 2 && !reference.complete;
+        }
+
+        int startX(unsigned i) const {
+            return (reference.w - int(span)) * (1 + 2 * int(i % 3)) / 6;
+        }
+        int startY(unsigned i) const {
+            return (reference.h - 1) * (1 + 2 * int(i / 3)) / 4;
+        }
+
+        // Compare average colors, ignoring isolated widgets and small
+        // differences due to animation, color conversion or frame timing.
+        bool compare(const UINT32* data) {
+            verify = false;
+            unsigned mismatches = 0;
+            for (unsigned i = 0; i < rows; ++i) {
+                auto ref = reference.bgra.data() +
+                           startY(i) * reference.w + startX(i);
+                int distance = 0;
+                for (int shift : {0, 8, 16}) {
+                    int sum = 0;
+                    for (unsigned j = 0; j < span; ++j) {
+                        sum += int((data[i * span + j] >> shift) & 255);
+                        sum -= int((ref[j] >> shift) & 255);
+                    }
+                    distance += std::abs(sum);
+                }
+                if (distance > 105 * int(span))
+                    ++mismatches;
+            }
+            bool wasRejected = rejected;
+            if (mismatches >= 5) {
+                if (misses < 2)
+                    ++misses;
+                if (misses >= 2)
+                    rejected = true;
+            } else {
+                misses = 0;
+                if (mismatches <= 2)
+                    rejected = false;
+            }
+            return wasRejected != rejected;
+        }
+        ULONGLONG next = 0, forced = 0;
+
+        bool changed(const VisiblePixels& pixels) {
+            if (pixels.w <= 0 || pixels.h <= 0 || pixels.complete)
+                return false;
+            const RECT& r = pixels.area;
+            bool baseline = width != pixels.w || height != pixels.h ||
+                            r.left != baselineArea.left ||
+                            r.top != baselineArea.top ||
+                            r.right != baselineArea.right ||
+                            r.bottom != baselineArea.bottom;
+            if (baseline) {
+                baselineArea = r;
+                pending = false;
+                misses = 0;
+            }
+            UINT32 sample[48]{};
+            int different = 0;
+            for (int i = 0; i < 48; ++i) {
+                int x = (2 * (i % 12) + 1) * pixels.w / 24;
+                int y = (2 * (i / 12) + 1) * pixels.h / 8;
+                sample[i] = pixels.bgra[y * pixels.w + x];
+                for (int shift : {0, 8, 16}) {
+                    int a = (sample[i] >> shift) & 255;
+                    int b = (rgb[i] >> shift) & 255;
+                    if (std::abs(a - b) >= 12) {
+                        ++different;
+                        break;
+                    }
+                }
+            }
+            // Confirm a broad change twice to ignore brief overlays.
+            if (!baseline && different >= 8 && !pending) {
+                pending = true;
+                return false;
+            }
+            pending = false;
+            if (!baseline && different < 8)
+                return false;
+            width = pixels.w;
+            height = pixels.h;
+            std::copy_n(sample, 48, rgb);
+            return !baseline;
+        }
+    };
+    BackgroundProbe background;
+    ULONGLONG nextRendererScan = 0;
 
     bool ReadVisiblePixels(const RECT& rect, VisiblePixels& out) {
         const int w = rect.right - rect.left, h = rect.bottom - rect.top;
@@ -4419,6 +5167,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             DeleteDC(memory);
         ReleaseDC(nullptr, screen);
         if (usable) {
+            out.area = rect;
             out.w = w;
             out.h = h;
         }
@@ -4440,34 +5189,69 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             return false;
         RECT bar{}, patch{};
         UINT dpi = GetDpiForWindow(taskbar);
-        if (!GetWindowRect(taskbar, &bar) ||
-            !ExposedTaskbarPatch(layout, bar, dpi ? dpi : 96, patch))
+        if (!GetWindowRect(taskbar, &bar))
             return false;
-        // Avoid the last window position during a live layout change.
-        RECT previous{}, overlap{};
+        RECT previous{};
         if (IsWindowVisible(g_hwnd) && GetWindowRect(g_hwnd, &previous) &&
-            IntersectRect(&overlap, &previous, &patch) &&
             !EqualRect(&previous, &layout.glass))
+            return false;
+        // Prefer uncovered desktop beside the glass, above the tray.
+        // This stays clear of clock text and taskbar button highlights.
+        int edge = std::min<int>(layout.dock.left, layout.glass.left) - 12;
+        int bottom = std::min<int>(bar.top, layout.glass.bottom) - 3;
+        RECT side{std::max<int>(layout.monitor.left + 8, edge - 160),
+                  bottom - 32, edge, bottom};
+        if (side.right - side.left >= 24 && side.top >= layout.monitor.top &&
+            ExposedArea(side, taskbar, false) &&
+            ReadVisiblePixels(side, out) && ExposedArea(side, taskbar, false))
+            return true;
+        if (!ExposedTaskbarPatch(layout, bar, dpi ? dpi : 96, patch))
             return false;
         return ExposedArea(patch, taskbar, true) &&
                ReadVisiblePixels(patch, out) &&
                ExposedArea(patch, taskbar, true);
     }
 
-    bool InstallVisibleBackgroundLocked(const VisiblePixels& pixels) {
+    static ULONGLONG StripSignature(const VisiblePixels& pixels) {
+        // Sample a fixed grid without allocating another CPU image.
+        if (pixels.w <= 0 || pixels.h <= 0)
+            return 0;
+        ULONGLONG value = (ULONGLONG(pixels.w) << 32) | UINT(pixels.h);
+        for (int y = 0; y < 12; ++y) {
+            int row = (y * 2 + 1) * pixels.h / 24;
+            for (int x = 0; x < 64; ++x) {
+                int col = (x * 2 + 1) * pixels.w / 128;
+                UINT32 pixel = pixels.bgra[size_t(row) * pixels.w + col];
+                value = value * 16777619u + (pixel & 0xffffffu);
+            }
+        }
+        return (value << 1) | (pixels.complete ? 1ull : 0ull);
+    }
+
+    bool InstallVisibleBackgroundLocked(const VisiblePixels& pixels,
+                                        bool replace) {
         if (pixels.w <= 0 || pixels.h <= 0 || !g_regionTexture ||
-            g_desktopTexture)
+            (g_desktopTexture && !replace))
             return false;
         const UINT pitch = static_cast<UINT>(pixels.w) * 4;
         if (pixels.complete) {
             if (pixels.w != g_regionWidth || pixels.h != g_regionHeight)
                 return false;
+            if (stripsOnly && g_desktopTexture) {
+                g_d3dContext->UpdateSubresource(g_desktopTexture.get(), 0,
+                                                nullptr, pixels.bgra.data(),
+                                                pitch, 0);
+                g_lastDesktopCopy = GetTickCount64();
+                return true;
+            }
             D3D11_TEXTURE2D_DESC desc{};
             g_regionTexture->GetDesc(&desc);
             D3D11_SUBRESOURCE_DATA data{pixels.bgra.data(), pitch, 0};
-            if (FAILED(g_d3dDevice->CreateTexture2D(&desc, &data,
-                                                    g_desktopTexture.put())))
+            winrt::com_ptr<ID3D11Texture2D> fresh;
+            if (FAILED(g_d3dDevice->CreateTexture2D(&desc, &data, fresh.put())))
                 return false;
+            g_desktopTexture = std::move(fresh);
+            g_candidateReady = false;
             g_lastDesktopCopy = GetTickCount64();
             g_patchBitmap = nullptr;
             return true;
@@ -4486,6 +5270,13 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         if (FAILED(g_d2dContext->CreateBitmap(size, pixels.bgra.data(), pitch,
                                               &props, patch.put())))
             return false;
+        // Commit only after D2D accepted the replacement.
+        ForgetShaderSource();
+        g_desktopTexture = nullptr;
+        g_wallOwner = nullptr;
+        g_wallView = nullptr;
+        g_candidateReady = false;
+        g_lastDesktopCopy = 0;
         g_patchBitmap = std::move(patch);
         return true;
     }
@@ -4518,7 +5309,17 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         g_candidateReady = true;
     }
 
+    // The optional shader keeps its own reference to the source texture.
+    void ForgetShaderSource() {
+#if __has_include(<d3dcompiler.h>)
+        shader.source = nullptr;
+        shader.owner = nullptr;
+#endif
+    }
+
     void ResetDesktopLocked() {
+        DropDeferred();
+        ForgetShaderSource();
         g_patchBitmap = nullptr;
         g_nextFallback = 0;
         g_visibleSince = 0;
@@ -4543,7 +5344,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
     void PaintWallpaperLocked() {
         auto source =
             ChooseWallpaperSource(!!g_desktopTexture, !!g_patchBitmap);
-        if (source == ReflectionSource::Desktop) {
+        if (source == ReflectionSource::Desktop && !directView) {
             g_d3dContext->CopyResource(g_regionTexture.get(),
                                        g_desktopTexture.get());
         }
@@ -4576,7 +5377,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         if (g_wallpaperActive && (!g_cleanDesktop || g_candidateReady ||
                                   GetTickCount64() - g_cleanSince < 250))
             return;
-        if (g_regionValid &&
+        if (g_regionValid && !motion.since &&
             !(g_cleanDesktop &&
               (!g_desktopTexture || g_lastDesktopCopy < g_cleanSince)) &&
             !FrameTouchesRegionLocked(frame))
@@ -4629,8 +5430,11 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         StageDesktopLocked(frameTexture.get(), box);
         if (g_wallpaperActive)
             return;
+        motion.since = 0;
         SetSourceLocked(ReflectionSource::Screen);
-        if (g_desktopTexture && !g_liveStrips.empty()) {
+        // A hard cut before displacement would refract the cut itself.
+        // Only the legacy path still needs pre-composited strips.
+        if (g_desktopTexture && !g_liveStrips.empty() && g_softness <= 0) {
             g_d3dContext->CopyResource(g_regionTexture.get(),
                                        g_desktopTexture.get());
             for (const auto& strip : g_liveStrips) {
@@ -4669,6 +5473,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                     std::lock_guard lock(g_mutex);
                     if (!captureHeld() && g_capturing &&
                         sender == g_framePool) {
+                        screenWatch.frame(GetTickCount64());
                         RenderFrameLocked(frame);
                     }
                 }
@@ -4694,11 +5499,8 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             g_captureItem = capture::GraphicsCaptureItem{
                 rawItem, winrt::take_ownership_from_abi};
 
-            g_framePool =
-                capture::Direct3D11CaptureFramePool::CreateFreeThreaded(
-                    g_captureDevice,
-                    directx::DirectXPixelFormat::B8G8R8A8UIntNormalized, 2,
-                    g_captureItem.Size());
+            auto captureSize = g_captureItem.Size();
+            g_framePool = CreatePool(captureSize);
             g_frameArrivedToken = g_framePool.FrameArrived(
                 [weak = weak_from_this()](auto const& sender,
                                           auto const& args) {
@@ -4733,7 +5535,11 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             g_regionValid = false;
             g_capturing = true;
             g_captureMonitor = monitor;
+            if (pacing.adaptive)
+                LimitCapture(g_captureSession, pacing.liveRate);
             g_captureSession.StartCapture();
+            requestedScreen = PoolBytes(captureSize.Width, captureSize.Height,
+                                        PoolSize());
             Wh_Log(L"capture started monitor=%p dirtyRegions=%d", monitor,
                    g_dirtyRegionsEnabled);
             return true;
@@ -4744,6 +5550,8 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             Wh_Log(L"capture start failed");
         }
 
+        if (compactPool)
+            poolFallback = true;
         g_capturing = false;
         g_captureSession = nullptr;
         g_framePool = nullptr;
@@ -4767,8 +5575,37 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         capture::GraphicsCaptureSession session{nullptr};
     };
     EngineCapture g_engine;
+    // Quiet desktops are normal. Arm one recovery after a focus change
+    // or a sustained stream, not a permanent restart timer.
+    struct FrameWatch {
+        ULONGLONG last = 0, retryAfter = 0;
+        unsigned burst = 0;
+        bool armed = false;
+        void frame(ULONGLONG now) {
+            if (!last || now - last > 650)
+                burst = 0;
+            last = now;
+            if (burst < 12 && ++burst == 12)
+                armed = true;
+        }
+        bool recover(ULONGLONG now) {
+            if (!armed)
+                return false;
+            if (now < retryAfter || now - last < 1800)
+                return false;
+            armed = false;
+            burst = 0;
+            retryAfter = now + 8000;
+            return true;
+        }
+    };
+    FrameWatch engineWatch, screenWatch;
+    HWND previousFocus = nullptr;
+    bool retriedPool = false;
+    ULONGLONG invalidSince = 0;
 
     void CloseEngine() {
+        DropDeferred();
         try {
             if (g_engine.session)
                 g_engine.session.Close();
@@ -4779,6 +5616,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 g_engine.pool.Close();
         } catch (...) {
         }
+        requestedVideo = 0;
         g_engine = EngineCapture{};
     }
 
@@ -4883,11 +5721,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 CloseEngine();
                 return false;
             }
-            g_engine.pool =
-                capture::Direct3D11CaptureFramePool::CreateFreeThreaded(
-                    g_captureDevice,
-                    directx::DirectXPixelFormat::B8G8R8A8UIntNormalized, 2,
-                    size);
+            g_engine.pool = CreatePool(size);
             g_engine.session =
                 g_engine.pool.CreateCaptureSession(g_engine.item);
             try {
@@ -4903,10 +5737,19 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             g_engine.bounds = bounds;
             g_engine.windowBounds = window;
             g_engine.started = GetTickCount64();
+            if (pacing.adaptive)
+                LimitCapture(g_engine.session, pacing.wallpaperRate);
+            pacing.nextEngine = pacing.lastChange = 0;
+            lastEngineMotion = GetTickCount64();
             g_engine.session.StartCapture();
+            requestedVideo = PoolBytes(size.Width, size.Height, PoolSize());
             return true;
         } catch (...) {
             CloseEngine();
+            if (PoolSize() == 1) {
+                poolFallback = true;
+                return OpenEngine(renderer, target, layout);
+            }
             return false;
         }
     }
@@ -4920,8 +5763,22 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                OpenEngine(renderer, root, layout);
     }
 
+    void CheckRenderer(const Layout& layout, ULONGLONG now) {
+        if (!g_engine.pool || now < nextRendererScan)
+            return;
+        nextRendererScan = now + 2000;
+        EngineSearch current{layout.monitor};
+        EnumWindows(FindEngineHost, reinterpret_cast<LPARAM>(&current));
+        if (current.renderer && current.renderer != g_engine.renderer) {
+            Wh_Log(L"Wallpaper renderer changed");
+            CloseEngine();
+            engineWatch = {};
+        }
+    }
+
     void ManageEngine(const Layout& layout) {
         const auto now = GetTickCount64();
+        CheckRenderer(layout, now);
         if (g_engine.pool) {
             RECT latest{};
             HWND root = GetAncestor(g_engine.renderer, GA_ROOT);
@@ -4931,9 +5788,32 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 !GetWindowRect(g_engine.target, &latest) ||
                 !EqualRect(&latest, &g_engine.windowBounds)) {
                 CloseEngine();
-            } else if (!g_engine.hasFrame && now - g_engine.started > 700) {
+            } else if (background.rejected && g_engine.hasFrame &&
+                       g_engine.target == g_engine.renderer) {
+                HWND renderer = g_engine.renderer;
+                CloseEngine();
+                if (OpenEngineHost(renderer, layout))
+                    return;
+                g_engine.nextProbe = now + 3000;
+            } else if (g_engine.hasFrame && engineWatch.recover(now)) {
+                Wh_Log(L"Reopening stalled wallpaper capture");
+                // An idle static scene is legitimate. Do not permanently
+                // promote its pool just because focus changed.
+                // Keep the cached texture and swap chain until a new frame
+                // arrives.
+                CloseEngine();
+            } else if (!g_engine.hasFrame &&
+                       now - g_engine.started >
+                           (background.rejected ? 2400u : 700u)) {
                 HWND renderer = g_engine.renderer;
                 bool direct = g_engine.target == renderer;
+                if (PoolSize() == 1 && !background.rejected) {
+                    poolFallback = true;
+                    CloseEngine();
+                    if (direct ? OpenEngine(renderer, renderer, layout)
+                               : OpenEngineHost(renderer, layout))
+                        return;
+                }
                 CloseEngine();
                 if (direct && OpenEngineHost(renderer, layout))
                     return;
@@ -4964,39 +5844,91 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
 
     // Probe six locations to avoid rejecting a valid dark wallpaper solely
     // because the center of the scene is black. One readback covers all probes.
-    bool UsableWallpaperFrameLocked(ID3D11Texture2D* texture,
-                                    const D3D11_BOX& box) {
+    bool UsableWallpaperFrameLocked(
+        ID3D11Texture2D* texture,
+        const D3D11_BOX& box,
+        const D3D11_TEXTURE2D_DESC* engine = nullptr,
+        GlassSamples* samples = nullptr,
+        bool* changed = nullptr) {
         constexpr UINT segment = 32;
         if (box.right <= box.left || box.bottom <= box.top)
             return false;
         const UINT width = (std::min)(segment, box.right - box.left);
-        if (!g_checkRow) {
+        auto& probeRow = engine ? videoRow : g_checkRow;
+        const bool retry = engine && retryProbe;
+        if (!probeRow) {
             D3D11_TEXTURE2D_DESC d{};
-            d.Width = segment * 6;
+            d.Width = segment * 6 +
+                      BackgroundProbe::rows * BackgroundProbe::span;
             d.Height = d.MipLevels = d.ArraySize = d.SampleDesc.Count = 1;
             d.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
             d.Usage = D3D11_USAGE_STAGING;
             d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
             if (FAILED(g_d3dDevice->CreateTexture2D(&d, nullptr,
-                                                    g_checkRow.put())))
+                                                    probeRow.put())))
                 return false;
         }
-        for (UINT i = 0; i < 6; ++i) {
-            const UINT x = box.left + (box.right - box.left - width) *
-                                          (1 + 2 * (i % 3)) / 6;
-            const UINT y =
-                box.top + (box.bottom - box.top - 1) * (1 + 2 * (i / 3)) / 4;
-            D3D11_BOX line{x, y, 0, x + width, y + 1, 1};
-            g_d3dContext->CopySubresourceRegion(g_checkRow.get(), 0, i * width,
-                                                0, 0, texture, 0, &line);
+        if (!retry) {
+            for (UINT i = 0; i < 6; ++i) {
+                const UINT x = box.left + (box.right - box.left - width) *
+                                              (1 + 2 * (i % 3)) / 6;
+                const UINT y =
+                    box.top + (box.bottom - box.top - 1) * (1 + 2 * (i / 3)) / 4;
+                D3D11_BOX line{x, y, 0, x + width, y + 1, 1};
+                g_d3dContext->CopySubresourceRegion(probeRow.get(), 0, i * width,
+                                                    0, 0, texture, 0, &line);
+            }
+        }
+        const auto now = GetTickCount64();
+        D3D11_BOX sample{};
+        bool verify = engine && !retry && background.ready(now) &&
+                      WallpaperCrop(background.reference.area, g_engine.bounds,
+                                    engine->Width, engine->Height, sample);
+        if (verify) {
+            for (UINT i = 0; i < BackgroundProbe::rows; ++i) {
+                UINT x = sample.left + background.startX(i);
+                UINT y = sample.top + background.startY(i);
+                D3D11_BOX line{x, y, 0, x + BackgroundProbe::span, y + 1, 1};
+                g_d3dContext->CopySubresourceRegion(
+                    probeRow.get(), 0, segment * 6 + i * BackgroundProbe::span,
+                    0, 0, texture, 0, &line);
+            }
         }
         D3D11_MAPPED_SUBRESOURCE map{};
-        if (FAILED(g_d3dContext->Map(g_checkRow.get(), 0, D3D11_MAP_READ, 0,
-                                     &map)))
+        // Bind the result to this exact frame. A delayed read must never
+        // approve a different frame or overwrite the last good wallpaper.
+        const bool defer = engine && videoEconomy && !verify && !retry &&
+                           g_engine.hasFrame && !background.rejected &&
+                           !slowDrawTimer;
+        HRESULT hr = g_d3dContext->Map(
+            probeRow.get(), 0, D3D11_MAP_READ,
+            defer ? D3D11_MAP_FLAG_DO_NOT_WAIT : 0, &map);
+        if (engine)
+            retryProbe = defer && hr == DXGI_ERROR_WAS_STILL_DRAWING;
+        if (FAILED(hr))
             return false;
         bool ok = HasImage(static_cast<const BYTE*>(map.pData), width * 6);
-        g_d3dContext->Unmap(g_checkRow.get(), 0);
-        return ok;
+        bool switched = false;
+        if (ok && verify) {
+            auto row = static_cast<const UINT32*>(map.pData);
+            switched = background.compare(row + segment * 6);
+            if (background.misses == 1)
+                background.next = now + 300;
+        }
+        if (ok && samples && changed && !(engine && background.rejected))
+            *changed = samples->update(static_cast<const UINT32*>(map.pData),
+                                       width * 6);
+        g_d3dContext->Unmap(probeRow.get(), 0);
+        if (switched) {
+            Wh_Log(L"Wallpaper check: %s",
+                   background.rejected ? L"using visible patch"
+                                       : L"renderer matches again");
+            if (background.rejected) {
+                background.refresh = true;
+                background.next = 0;
+            }
+        }
+        return ok && !(engine && background.rejected);
     }
 
     bool WallpaperCrop(RECT region,
@@ -5019,18 +5951,50 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         return true;
     }
 
+    // Never paint the wallpaper directly over the live window layer.
+    // Its mask blends the two textures during DrawLocked.
+    void BackgroundChangedLocked() {
+        if (g_wallpaperActive)
+            g_regionValid = false;
+        else if (g_regionValid && g_source == ReflectionSource::Screen)
+            g_drawPending = true;
+    }
+
+    ULONGLONG nextBlendFrame = 0;
+
     void PollEngine() {
         if (!g_engine.pool || g_stop || !IsWindow(g_engine.renderer))
             return;
+        const auto micros = Micros();
+        if (captureHeld() || g_needRestart) {
+            DropDeferred();
+            return;
+        }
+        if (!deferred && !pacing.due(micros))
+            return;
         try {
-            auto frame = g_engine.pool.TryGetNextFrame();
+            bool retry = bool(deferred);
+            auto frame = retry ? std::move(deferred)
+                               : g_engine.pool.TryGetNextFrame();
+            deferred = nullptr;
+            if (frame && !retry && pacing.adaptive && PoolSize() > 1) {
+                if (auto newer = g_engine.pool.TryGetNextFrame()) {
+                    frame.Close();
+                    frame = std::move(newer);
+                }
+            }
             if (!frame)
                 return;
             {
                 std::lock_guard lock(g_mutex);
-                if (!captureHeld() && g_wallpaperActive && g_layoutValid &&
-                    g_regionTexture &&
-                    (!g_engine.hasFrame || CanDrawNowLocked())) {
+                auto now = GetTickCount64();
+                bool due = pacing.adaptive ||
+                           (g_wallpaperActive ? CanDrawNowLocked()
+                                              : now >= nextBlendFrame);
+                if (!captureHeld() && g_layoutValid && g_regionTexture &&
+                    (!retry || now - deferredAt < 250) &&
+                    (!g_engine.hasFrame || due) &&
+                    (!background.rejected || background.ready(now))) {
                     auto size = frame.ContentSize();
                     D3D11_BOX box{};
                     if (WallpaperCrop(g_layout.region, g_engine.bounds,
@@ -5047,35 +6011,69 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                             __uuidof(ID3D11Texture2D), texture.put_void()));
                         D3D11_TEXTURE2D_DESC desc{};
                         texture->GetDesc(&desc);
+                        bool changed = true;
                         if (box.right <= desc.Width &&
                             box.bottom <= desc.Height &&
-                            UsableWallpaperFrameLocked(texture.get(), box)) {
-                            g_d3dContext->CopySubresourceRegion(
-                                g_regionTexture.get(), 0, 0, 0, 0,
-                                texture.get(), 0, &box);
-                            if (!g_desktopTexture) {
+                            UsableWallpaperFrameLocked(
+                                texture.get(), box, &desc,
+                                pacing.adaptive ? &engineSamples : nullptr,
+                                &changed)) {
+                            bool fresh = changed || !g_engine.hasFrame ||
+                                         !g_desktopTexture ||
+                                         background.refresh || !g_regionValid;
+                            pacing.consumed(retry ? submittedMicros : micros,
+                                            fresh);
+                            if (!fresh)
+                                engineWatch.frame(now);
+                            if (fresh && !g_desktopTexture) {
                                 D3D11_TEXTURE2D_DESC cacheDesc{};
                                 g_regionTexture->GetDesc(&cacheDesc);
                                 g_d3dDevice->CreateTexture2D(
                                     &cacheDesc, nullptr,
                                     g_desktopTexture.put());
                             }
-                            if (g_desktopTexture)
-                                g_d3dContext->CopyResource(
-                                    g_desktopTexture.get(),
-                                    g_regionTexture.get());
-                            g_patchBitmap = nullptr;
-                            SetSourceLocked(g_engine.renderer == g_engine.target
-                                                ? ReflectionSource::Renderer
-                                                : ReflectionSource::Host);
-                            g_regionValid = true;
-                            g_engine.hasFrame = true;
-                            DrawLocked();
+                            if (fresh && g_desktopTexture) {
+                                lastEngineMotion = now;
+                                g_d3dContext->CopySubresourceRegion(
+                                    g_desktopTexture.get(), 0, 0, 0, 0,
+                                    texture.get(), 0, &box);
+                                g_patchBitmap = nullptr;
+                                g_candidateReady = false;
+                                if (compactPool)
+                                    g_candidate = nullptr;
+                                g_engine.hasFrame = true;
+                                background.refresh = false;
+                                engineWatch.frame(now);
+                                if (g_wallpaperActive) {
+                                    if (!directView)
+                                        g_d3dContext->CopyResource(
+                                            g_regionTexture.get(),
+                                            g_desktopTexture.get());
+                                    SetSourceLocked(
+                                        g_engine.renderer == g_engine.target
+                                            ? ReflectionSource::Renderer
+                                            : ReflectionSource::Host);
+                                    g_regionValid = true;
+                                    DrawLocked();
+                                } else {
+                                    int fps = g_layout.maxFps;
+                                    nextBlendFrame =
+                                        now + 1000 / (fps ? fps : 60);
+                                    BackgroundChangedLocked();
+                                }
+                            }
                         }
                     }
                 }
             }
-            frame.Close();
+            if (retryProbe && !retry) {
+                deferredAt = GetTickCount64();
+                submittedMicros = micros;
+                deferred = std::move(frame);
+            } else {
+                retryProbe = false;
+                frame.Close();
+            }
         } catch (...) {
             CloseEngine();
             g_engine.nextProbe = GetTickCount64() + 5000;
@@ -5084,13 +6082,19 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
 
     void StopCapture() {
         CloseEngine();
+        StopMonitor(true);
+    }
+
+    void StopMonitor(bool detach) {
+        requestedScreen = 0;
         capture::GraphicsCaptureSession session{nullptr};
         capture::Direct3D11CaptureFramePool framePool{nullptr};
         winrt::event_token token{};
         {
             std::lock_guard lock(g_mutex);
             g_capturing = false;
-            g_captureMonitor = nullptr;
+            if (detach)
+                g_captureMonitor = nullptr;
             session = std::move(g_captureSession);
             framePool = std::move(g_framePool);
             token = g_frameArrivedToken;
@@ -5235,6 +6239,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             layout.radius = layout.trayRadius;
         layout.bezel = std::max(1, scale(settings.bezelWidth));
         layout.refraction = scale(settings.refraction);
+        layout.windowBlur = float(scale(settings.windowBlur));
         layout.blur = static_cast<float>(scale(settings.blur));
         layout.rim = settings.rimHighlight / 100.0f;
         layout.tintArgb = settings.tintArgb;
@@ -5254,9 +6259,10 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         layout.shadeWidth = std::max(1, scale(settings.shadeWidth));
         layout.maxFps = settings.maxFps;
 
-        // The blur and an outward refraction both sample beyond the glass.
+        // Both optical passes need padding for their largest blur kernel.
         int pad =
-            static_cast<int>(std::ceil(layout.blur * 3.0f)) +
+            static_cast<int>(std::ceil(
+                std::max(layout.blur, layout.windowBlur) * 3.0f)) +
             static_cast<int>(std::ceil(std::abs(layout.refraction) *
                                        (1.0 + layout.dispersion / 100.0))) +
             2;
@@ -5329,6 +6335,54 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         }
     }
 
+    bool Covered(HWND bar, const SceneState& scene, const Layout& layout) {
+        // Use the first visible app over the sampling strip on this display.
+        // A maximized window normally ends at rcWork, above the taskbar.
+        auto app = scene.firstApp;
+        RECT bounds{};
+        if (!app || !VisibleBounds(app, bar, bounds) ||
+            !CoversArea(bounds, layout.monitor, 2))
+            return false;
+        wchar_t cls[96]{};
+        GetClassNameW(app, cls, ARRAYSIZE(cls));
+        if (!wcscmp(cls, L"Windows.UI.Core.CoreWindow") ||
+            !wcscmp(cls, L"TopLevelWindowForOverflowXamlIsland"))
+            return false;
+        if (!IsTopmost(bar) || IsTopmost(app))
+            return true;
+        // An ordinary maximized window on an auto-hide desktop may fill
+        // rcWork. Keep the glass available when the taskbar is revealed.
+        return scene.work.bottom < layout.monitor.bottom - 2 &&
+               GetForegroundWindow() == app;
+    }
+
+    void PauseDisplay() {
+        if (paused) {
+            if (compactPool && pausedAt &&
+                GetTickCount64() - pausedAt >= 5000) {
+                std::lock_guard lock(g_mutex);
+                ReleaseDevicesLocked();
+                pausedAt = 0;
+            }
+            return;
+        }
+        pausedAt = GetTickCount64();
+        paused = true;
+        if (!secondary)
+            NowPlaying::hide();
+        ShowWindow(g_hwnd, SW_HIDE);
+        KillTimer(g_hwnd, kDrawTimerId);
+        SetTimer(g_hwnd, kTimerId, 120, nullptr);
+        StopCapture();
+        std::lock_guard lock(g_mutex);
+        g_drawPending = false;
+        g_layoutValid = g_regionValid = false;
+        g_cleanDesktop = g_candidateReady = false;
+        engineWatch = {};
+        screenWatch = {};
+        Wh_Log(L"Glass paused on covered or hidden display");
+    }
+
     void Tick() {
         if (g_stop) {
             if (!secondary)
@@ -5337,6 +6391,7 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         }
 
         Settings settings = GetSettings(secondary != nullptr);
+        ReportUsage(settings.performanceLog);
         if (!secondary)
             updateOverlays();
         HWND taskbar = secondary ? secondary : FindTaskbarInThisProcess();
@@ -5353,11 +6408,12 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             }
         }
         if (secondary && (!settings.multiMonitor || !settings.glassOn)) {
-            ShowWindow(g_hwnd, SW_HIDE);
+            PauseDisplay();
             return;
         }
         if (!secondary)
-            if (settings.multiMonitor || settings.clearNativeBar ||
+            if (settings.hideRightSide || settings.multiMonitor ||
+                settings.clearNativeBar ||
                 settings.clearButtons || settings.roundPreviews ||
                 settings.trayInset || settings.clockTime ||
                 settings.clockDate || settings.clockBold ||
@@ -5387,6 +6443,10 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             if (!secondary && shellOpen && taskbar &&
                 IsWindowVisible(taskbar) && NowPlaying::mini.shown)
                 return;
+            if (settings.adaptiveRendering || paused) {
+                PauseDisplay();
+                return;
+            }
             if (!secondary)
                 NowPlaying::hide();
             CloseEngine();
@@ -5401,35 +6461,97 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             return;
         }
 
+        SceneState scene =
+            ReadScene(layout, taskbar, monitor, settings.windowReach);
+        if (settings.adaptiveRendering && settings.pauseFullscreen &&
+            Covered(taskbar, scene, layout)) {
+            PauseDisplay();
+            return;
+        }
+        if (paused) {
+            paused = false;
+            slowDrawTimer = false;
+            SetTimer(g_hwnd, kTimerId, kTimerIntervalMs, nullptr);
+            SetTimer(g_hwnd, kDrawTimerId, 10, nullptr);
+            Wh_Log(L"Glass resumed");
+        }
+        bool compact = settings.adaptiveRendering && settings.lowVram;
+        bool eco = settings.adaptiveRendering && settings.videoEconomy;
+        bool strip = settings.adaptiveRendering && settings.stripOnly;
+        int fps = eco ? std::min(settings.wallpaperFps, 20)
+                      : settings.wallpaperFps;
+        bool policyChanged =
+            pacing.configure(settings.adaptiveRendering, settings.maxFps, fps);
+        if (compact != compactPool || eco != videoEconomy ||
+            strip != stripsOnly) {
+            policyChanged = true;
+            poolFallback = false;
+        }
+        compactPool = compact;
+        videoEconomy = eco;
+        stripsOnly = strip;
         if (!secondary)
             NowPlaying::tick(taskbar, layout, settings);
         bool restartCapture;
+        bool sameDisplay;
         {
             std::lock_guard lock(g_mutex);
             if (!CreateDevicesLocked()) {
                 ReleaseDevicesLocked();
                 return;
             }
-            restartCapture = !g_capturing || g_captureMonitor != monitor ||
-                             (g_regionTexture &&
-                              !EqualRect(&g_layout.monitor, &layout.monitor));
+            if (policyChanged || g_captureMonitor != monitor) {
+                constexpr UINT64 budget = 16ull * 1024 * 1024;
+                g_d2dDevice->SetMaximumTextureMemory(
+                    compactPool ? std::min(originalD2DBudget, budget)
+                                : originalD2DBudget);
+            }
+            sameDisplay = g_captureMonitor == monitor && g_regionTexture &&
+                          EqualRect(&g_layout.monitor, &layout.monitor);
+            restartCapture = policyChanged || !sameDisplay;
         }
         if (restartCapture) {
             StopCapture();
         }
 
-        SceneState scene =
-            ReadScene(layout, taskbar, monitor, settings.windowReach);
         const bool maximized = WantsWallpaper(scene, monitor);
         const bool proximity = settings.windowReach >= 0;
         const bool useWallpaper = UseWallpaper(settings, maximized) ||
                                   (proximity && scene.strips.empty());
-        if (!useWallpaper && (g_engine.pool || g_engine.nextProbe))
+        // Near an island, Screen still needs fresh wallpaper below its mask.
+        const bool track = useWallpaper ||
+                           (proximity && settings.reflectionSoftness > 0);
+        if (restartCapture) {
+            background = {};
+            desktopSamples.count = engineSamples.count = 0;
+            nextBlendFrame = 0;
+            stripSignature = nextStrip = lastStripChange = 0;
+            pacing.keepScreen(GetTickCount64());
+        }
+        if ((!track || stripsOnly) && (g_engine.pool || g_engine.nextProbe))
             CloseEngine();
         VisiblePixels fallback;
         bool needFallback = false;
         bool allowFull = false;
         const ULONGLONG now = GetTickCount64();
+        const bool forced = background.forced && now >= background.forced;
+        if (forced) {
+            background.forced = 0;
+            background.refresh = true;
+            CloseEngine();
+            engineWatch = {};
+        }
+        const bool check = track && now >= background.next;
+        bool replace = background.refresh;
+        const bool liveContact = !scene.strips.empty();
+        bool confirmed = false;
+        if (liveContact) {
+            background.pending = false;
+            background.verify = false;
+            background.misses = 0;
+        }
+        if (check || forced)
+            background.next = now + 800;
         {
             std::lock_guard lock(g_mutex);
             const bool noImage = !g_desktopTexture || restartCapture ||
@@ -5438,12 +6560,27 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             needFallback =
                 (proximity || useWallpaper ||
                  settings.wallpaperWhenMaximized) &&
-                noImage &&
-                (now >= g_nextFallback || useWallpaper != g_wallpaperActive);
-            if (!noImage)
+                ((noImage && (now >= g_nextFallback ||
+                              useWallpaper != g_wallpaperActive)) ||
+                 check || forced);
+            if (stripsOnly) {
+                needFallback = track && (forced || now >= nextStrip ||
+                                         useWallpaper != g_wallpaperActive ||
+                                         !EqualRect(&g_layout.source,
+                                                    &layout.source));
+                if (needFallback) {
+                    bool idle = lastStripChange &&
+                                now - lastStripChange >= 1200;
+                    nextStrip = now + (idle ? 400 : 100);
+                }
+            }
+            if (!noImage && !stripsOnly)
                 g_visibleSince = 0;
             if (needFallback) {
-                g_nextFallback = now + 180;
+                g_nextFallback =
+                    now + (pacing.adaptive && g_patchBitmap && !scene.clean
+                               ? 800
+                               : 180);
                 // Tool windows and inactive shell surfaces can be reported as
                 // maximized. Desktop hit tests independently confirm
                 // visibility.
@@ -5451,7 +6588,11 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 bool onDesktop =
                     focused && (focused == GetShellWindow() ||
                                 ShellHost(GetAncestor(focused, GA_ROOT), true));
-                allowFull = onDesktop || (!maximized && !scene.firstApp);
+                allowFull = stripsOnly
+                                ? scene.clean && !maximized
+                                : (noImage || forced) &&
+                                      (onDesktop ||
+                                       (!maximized && !scene.firstApp));
                 if (!allowFull)
                     g_visibleSince = 0;
             }
@@ -5463,23 +6604,108 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             if (allowFull && ExposedArea(layout.source, taskbar, false)) {
                 if (!g_visibleSince)
                     g_visibleSince = now;
-                allowFull = now - g_visibleSince >= 300;
+                allowFull = forced || now - g_visibleSince >= 300;
             } else {
                 g_visibleSince = 0;
                 allowFull = false;
             }
             if (!CollectVisibleBackground(layout, taskbar, allowFull,
-                                          useWallpaper, fallback))
+                                          track, fallback))
                 fallback = VisiblePixels{};
+            if (captureHeld())
+                fallback = {};
+            if (stripsOnly)
+                replace = true;
+            if (fallback.w && !fallback.complete && (check || forced) &&
+                !liveContact) {
+                confirmed = background.changed(fallback);
+                if (background.pending)
+                    background.next = now + 300;
+                background.reference = fallback;
+                background.sampled = now;
+                background.verify = !stripsOnly;
+                if (confirmed) {
+                    Wh_Log(L"Wallpaper check: visible background changed");
+                    background.refresh = true;
+                    replace = true;
+                    if (!g_engine.pool)
+                        g_engine.nextProbe = 0;
+                }
+            }
         }
         bool moved;
         bool recreateFramePool = false;
+        bool reopenMonitor = false;
+        bool startedMonitor = false;
+        bool cached;
         {
             std::lock_guard lock(g_mutex);
-            if (restartCapture && !StartCaptureLocked(monitor)) {
-                return;
+            cached = g_desktopTexture && g_layoutValid &&
+                     EqualRect(&g_layout.source, &layout.source);
+        }
+        bool direct = g_engine.hasFrame && !background.rejected;
+        bool needScreen = pacing.needScreen(
+            now, useWallpaper, direct, scene.clean && !maximized, cached,
+            background.refresh || forced);
+        if (stripsOnly)
+            needScreen = !useWallpaper;
+        if (!needScreen && g_framePool) {
+            StopMonitor(false);
+            if (compactPool) {
+                std::lock_guard lock(g_mutex);
+                g_candidate = nullptr;
+                g_candidateReady = false;
+                // The monitor session has been idle through the grace period.
+                // Drop its window masks before trimming the Direct2D cache.
+                for (auto& shape : g_shapes) {
+                    shape.mask = nullptr;
+                    shape.coverage = nullptr;
+                    shape.anyCoverage = false;
+                    shape.revision = 0;
+                }
+                g_checkRow = nullptr;
+                g_d2dDevice->ClearResources(1000);
+            }
+            Wh_Log(L"Idle monitor capture released");
+        }
+        {
+            std::lock_guard lock(g_mutex);
+            bool fast = pacing.adaptive && settings.singlePass &&
+                        layout.blur == 0 && layout.refraction != 0;
+            if (fast != fastGlass) {
+                fastGlass = fast;
+                g_shapeResourcesValid = false;
+                g_drawPending = g_regionValid;
+#if __has_include(<d3dcompiler.h>)
+                if (!fast)
+                    shader = GlassShader{};
+#endif
+            }
+            directView = pacing.adaptive;
+            g_captureMonitor = monitor;
+            if (needScreen && !g_capturing &&
+                (restartCapture || now - lastScreenStart >= 750)) {
+                lastScreenStart = now;
+                if (StartCaptureLocked(monitor)) {
+                    startedMonitor = true;
+                    screenWatch = {};
+                    invalidSince = 0;
+                    retriedPool = false;
+                } else if (!useWallpaper) {
+                    return;
+                }
             }
 
+            if (!g_capturing && !useWallpaper)
+                return;
+            HWND focus = GetForegroundWindow();
+            if (focus != previousFocus) {
+                previousFocus = focus;
+                engineWatch.armed = true;
+                screenWatch.armed = true;
+                if (!g_engine.pool)
+                    g_engine.nextProbe = 0;
+            }
             bool sourceChanged = useWallpaper != g_wallpaperActive;
             g_wallpaperActive = useWallpaper;
             if (!proximity || useWallpaper)
@@ -5493,17 +6719,27 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                                 return !!EqualRect(&a, &b);
                             })) {
                 g_liveStrips.swap(scene.strips);
+                screenWatch.armed = true;
                 g_softness = softness;
                 g_reach = scene.reach;
                 ++g_revision;
+                if (!useWallpaper)
+                    motion.request(now);
                 if (!useWallpaper && !sourceChanged && g_regionValid)
                     g_drawPending = true;
             }
-            const bool isClean = (proximity || settings.wallpaperOnly ||
+            if (useWallpaper)
+                motion.since = 0;
+            else if (sourceChanged || startedMonitor)
+                motion.request(now);
+            const bool isClean = !stripsOnly &&
+                                 (proximity || settings.wallpaperOnly ||
                                   settings.wallpaperWhenMaximized) &&
                                  scene.clean && !maximized &&
-                                 !g_engine.hasFrame;
+                                 (!g_engine.hasFrame || background.rejected);
             if (isClean != g_cleanDesktop) {
+                if (isClean && !g_cleanDesktop && !g_capturing)
+                    pacing.keepScreen(now);
                 g_cleanDesktop = isClean;
                 g_candidateReady = false;
                 g_cleanSince = GetTickCount64();
@@ -5532,8 +6768,12 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 if (regionMoved)
                     g_regionValid = false;
             }
-            if (restartCapture || regionMoved) {
+            if (regionMoved || (restartCapture && !sameDisplay)) {
                 ResetDesktopLocked();
+                g_engine.hasFrame = false;
+            } else if (restartCapture) {
+                g_candidateReady = false;
+                g_regionValid = false;
                 g_engine.hasFrame = false;
             }
             if (sourceChanged) {
@@ -5541,10 +6781,33 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 g_drawPending = false;
                 g_nextFallback = 0;
             }
-            if (fallback.w && !g_engine.hasFrame) {
-                bool installed = InstallVisibleBackgroundLocked(fallback);
-                if (installed && g_wallpaperActive)
-                    g_regionValid = false;
+            ULONGLONG stamp = 0;
+            if (stripsOnly && fallback.w) {
+                stamp = StripSignature(fallback);
+                if (stamp == stripSignature && !regionMoved &&
+                    (g_desktopTexture || g_patchBitmap) && !forced)
+                    fallback.w = 0;
+            }
+            bool stale = background.rejected || !g_engine.hasFrame ||
+                         now - engineWatch.last > 700;
+            // A quiet engine is normal on a still image. Keeping the
+            // complete texture also keeps both islands in the same space.
+            bool allowed = BackgroundProbe::allowSample(
+                !!g_desktopTexture, fallback.complete, forced, confirmed,
+                liveContact, stripsOnly || !!g_engine.pool);
+            if (fallback.w && stale && allowed &&
+                (!pacing.adaptive || !g_patchBitmap || replace ||
+                 fallback.complete || !g_regionValid)) {
+                bool installed =
+                    InstallVisibleBackgroundLocked(fallback, replace);
+                if (installed) {
+                    if (stripsOnly) {
+                        stripSignature = stamp;
+                        lastStripChange = now;
+                    }
+                    background.refresh = false;
+                    BackgroundChangedLocked();
+                }
             }
             if (g_cleanDesktop && g_candidateReady &&
                 GetTickCount64() - g_candidateTime >= 40) {
@@ -5555,11 +6818,19 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                                 static_cast<UINT>(g_regionWidth),
                                 static_cast<UINT>(g_regionHeight),
                                 1};
-                if (!g_engine.hasFrame &&
-                    UsableWallpaperFrameLocked(g_candidate.get(), strip)) {
+                bool changed = true;
+                if ((!g_engine.hasFrame || background.rejected) &&
+                    UsableWallpaperFrameLocked(
+                        g_candidate.get(), strip, nullptr,
+                        pacing.adaptive ? &desktopSamples : nullptr,
+                        &changed) &&
+                    (changed || !g_desktopTexture || background.refresh ||
+                     g_lastDesktopCopy < g_cleanSince)) {
+                    pacing.keepScreen(now);
                     std::swap(g_desktopTexture, g_candidate);
                     g_patchBitmap = nullptr;
                     g_lastDesktopCopy = GetTickCount64();
+                    background.refresh = false;
                     if (g_wallpaperActive)
                         g_regionValid = false;
                 }
@@ -5576,15 +6847,56 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 PaintWallpaperLocked();
             } else if (!g_wallpaperActive && !g_regionValid &&
                        (moved || sourceChanged) && !restartCapture &&
-                       g_framePool) {
+                       !startedMonitor && g_framePool) {
                 recreateFramePool = true;
             } else if (moved && g_regionValid) {
                 DrawLocked();
             }
+            if (useWallpaper || g_regionValid || restartCapture ||
+                sourceChanged || regionMoved) {
+                invalidSince = 0;
+                retriedPool = false;
+            }
+            if (!useWallpaper && g_framePool && !restartCapture) {
+                const auto tick = GetTickCount64();
+                if (!g_regionValid && !invalidSince)
+                    invalidSince = tick;
+                bool missing = invalidSince && tick - invalidSince >= 1800;
+                if (motion.expired(tick)) {
+                    Wh_Log(L"Window moved without a usable frame, retrying capture");
+                    poolFallback = true;
+                    recreateFramePool = false;
+                    reopenMonitor = true;
+                } else if (!recreateFramePool &&
+                    (missing ? tick >= screenWatch.retryAfter
+                             : (g_regionValid && screenWatch.recover(tick)))) {
+                    if (missing && retriedPool) {
+                        poolFallback = true;
+                        Wh_Log(L"Screen pool still empty, reopening session");
+                        reopenMonitor = true;
+                    } else {
+                        recreateFramePool = true;
+                        retriedPool = missing;
+                        Wh_Log(L"Refreshing stalled screen capture pool");
+                    }
+                    screenWatch.retryAfter = tick + 4000;
+                }
+            }
         }
 
-        if (useWallpaper)
+        if (track && !stripsOnly)
             ManageEngine(layout);
+
+        // A static wallpaper needs occasional checks, not a 10 ms render
+        // timer. Keep the fast timer for live windows and pending draws.
+        bool idle = pacing.adaptive && useWallpaper && !g_framePool &&
+                    !g_drawPending.load() &&
+                    (!g_engine.pool ||
+                     (now > lastEngineMotion &&
+                      now - lastEngineMotion > 1200));
+        if (idle != slowDrawTimer &&
+            SetTimer(g_hwnd, kDrawTimerId, idle ? 80 : 10, nullptr))
+            slowDrawTimer = idle;
 
         if (recreateFramePool) {
             // The copied pixels belong to the old position. Recreating the pool
@@ -5592,13 +6904,22 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
             // screen is changing. Done outside the lock: a frame callback may
             // be waiting on it. Only this thread ever replaces the pool.
             try {
+                auto size = g_captureItem.Size();
                 g_framePool.Recreate(
                     g_captureDevice,
-                    directx::DirectXPixelFormat::B8G8R8A8UIntNormalized, 2,
-                    g_captureItem.Size());
+                    directx::DirectXPixelFormat::B8G8R8A8UIntNormalized,
+                    PoolSize(), size);
+                requestedScreen = PoolBytes(size.Width, size.Height, PoolSize());
             } catch (...) {
-                g_needRestart = true;
+                reopenMonitor = true;
             }
+        }
+        // Recover a stalled monitor independently. A device reset would
+        // erase the only clean wallpaper while a window covers the strip.
+        if (reopenMonitor) {
+            StopMonitor(false);
+            lastScreenStart = 0;
+            pacing.keepScreen(now);
         }
 
         if (moved || !IsWindowVisible(g_hwnd) ||
@@ -5617,8 +6938,10 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                     if (wParam == kTimerId) {
                         Tick();
                     } else if (wParam == kDrawTimerId) {
-                        PollEngine();
-                        FlushPendingDraw();
+                        if (!paused) {
+                            PollEngine();
+                            FlushPendingDraw();
+                        }
                     }
                 } catch (...) {
                     Wh_Log(L"Glass timer failed; scheduling renderer reset");
@@ -5628,11 +6951,9 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
 
             case WM_SETTINGCHANGE:
                 if (wParam == SPI_SETDESKWALLPAPER) {
-                    CloseEngine();
-                    std::lock_guard lock(g_mutex);
-                    ResetDesktopLocked();
-                    if (g_wallpaperActive)
-                        g_regionValid = false;
+                    // Windows can broadcast before the transition finishes.
+                    // Defer capture work to Tick, outside the broadcast.
+                    background.forced = GetTickCount64() + 850;
                 }
                 return DefWindowProcW(hwnd, message, wParam, lParam);
 
