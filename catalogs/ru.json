@@ -13350,7 +13350,7 @@
         "ratingUsers": 81,
         "reviews": 0,
         "trendingSorting": 32.770596827713554,
-        "updated": 1796573103000,
+        "updated": 1798322682000,
         "users": 4954
       },
       "metadata": {
@@ -13365,7 +13365,7 @@
         ],
         "license": "GPL-3.0",
         "name": "MacOS Widgets",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "magic-mouse": {
