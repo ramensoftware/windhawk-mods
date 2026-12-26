@@ -3909,7 +3909,7 @@ inline bool IsMacosGlassStyle(const std::wstring& style) {
 
 inline std::wstring ReadStringSetting(const wchar_t* name, const wchar_t* fallback = L"") {
     auto val = WindhawkUtils::StringSetting::make(name);
-    if (!val.get() || !*val.get()) return fallback;
+    if (!*val.get()) return fallback;
     std::wstring s(val.get());
     size_t start = s.find_first_not_of(L" \t\r\n");
     if (start == std::wstring::npos) return fallback;
@@ -10428,8 +10428,6 @@ wux::UIElement BuildClockElement() {
 
 std::atomic<HWND> g_coreWindow{ nullptr };
 std::atomic<HHOOK> g_getMessageHook{ nullptr };
-std::atomic<bool> g_usingDispatcherFallback{ false };
-std::atomic<bool> g_dispatcherTickInFlight{ false };
 std::atomic<bool> g_settingsDirty{ false };
 std::atomic<bool> g_wakeRefreshPending{ false };
 std::atomic<bool> g_isTreeAttached{ false };
@@ -10853,94 +10851,18 @@ LRESULT CALLBACK RunOnUiThreadHookProc(int nCode, WPARAM wParam, LPARAM lParam) 
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
 
-// Fallback synchronous UI-thread dispatch used ONLY when SetWindowsHookExW
-// fails (e.g. DisableExtensionPoints mitigation). Runs under the same atomic
-// state machine as RunOnUiThreadHookProc.
-UiDispatchResult TryRunOnUiThreadViaCoreDispatcher(
-    RunOnUiThreadProc proc,
-    PVOID param,
-    DWORD timeoutMs,
-    HANDLE doneEvt)
-{
-    ScopedWinRtApartment apartment;
-    try {
-        auto mainView = wac::CoreApplication::MainView();
-        auto cw = mainView ? mainView.CoreWindow() : nullptr;
-        auto dispatcher = cw ? cw.Dispatcher() : nullptr;
-        if (!dispatcher) {
-            g_uiTaskState.store(kUiTaskCancelled, std::memory_order_release);
-            return UiDispatchResult::FailedOrTimedOut;
-        }
-
-        uint64_t expectedGen = g_uiTaskGeneration.load(std::memory_order_acquire);
-        dispatcher.RunAsync(
-            wucore::CoreDispatcherPriority::Normal,
-            [expectedGen, proc, param]() {
-                if (g_uiTaskGeneration.load(std::memory_order_acquire) != expectedGen) {
-                    return;
-                }
-                int expected = kUiTaskPending;
-                if (g_inUiWork) {
-                    if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskReentrant, std::memory_order_acq_rel)) {
-                        HANDLE evt = g_uiTaskDoneEvent.load(std::memory_order_acquire);
-                        if (evt) SetEvent(evt);
-                    }
-                    return;
-                }
-                if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskRunning, std::memory_order_acq_rel)) {
-                    HANDLE evt = g_uiTaskDoneEvent.load(std::memory_order_acquire);
-                    int finalState = kUiTaskFailed;
-                    {
-                        ScopedUiWorkGuard guard;
-                        if (proc) {
-                            try {
-                                proc(param);
-                                finalState = kUiTaskSucceeded;
-                            } catch (winrt::hresult_error const& e) {
-                                Wh_Log(L"UI task (CoreDispatcher fallback) failed: %s", e.message().c_str());
-                            } catch (...) {
-                                Wh_Log(L"UI task (CoreDispatcher fallback) failed with an unknown error.");
-                            }
-                        }
-                    }
-                    g_uiTaskState.store(finalState, std::memory_order_release);
-                    if (evt) SetEvent(evt);
-                }
-            });
-
-        DWORD waitRes = WaitForSingleObject(doneEvt, timeoutMs);
-        if (waitRes != WAIT_OBJECT_0) {
-            int expected = kUiTaskPending;
-            if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskCancelled, std::memory_order_acq_rel)) {
-                return UiDispatchResult::FailedOrTimedOut;
-            }
-            if (WaitForSingleObject(doneEvt, 5000) != WAIT_OBJECT_0) {
-                Wh_Log(L"RunOnUiThread (CoreDispatcher fallback) timed out waiting for claimed task.");
-                return UiDispatchResult::FailedOrTimedOut;
-            }
-        }
-
-        int state = g_uiTaskState.load(std::memory_order_acquire);
-        if (state == kUiTaskSucceeded) return UiDispatchResult::Succeeded;
-        if (state == kUiTaskReentrant) return UiDispatchResult::Reentrant;
-        return UiDispatchResult::FailedOrTimedOut;
-    } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"CoreDispatcher fallback dispatch failed: %s", e.message().c_str());
-        g_uiTaskState.store(kUiTaskCancelled, std::memory_order_release);
-        return UiDispatchResult::FailedOrTimedOut;
-    } catch (...) {
-        Wh_Log(L"CoreDispatcher fallback dispatch failed with an unknown error.");
-        g_uiTaskState.store(kUiTaskCancelled, std::memory_order_release);
-        return UiDispatchResult::FailedOrTimedOut;
-    }
-}
-
-// Runs proc on the thread that owns hWnd with a bounded timeout so PLM-suspended
-// LockApp.exe never deadlocks Wh_ModSettingsChanged or Wh_ModUninit.
+// Runs proc on the thread that owns hWnd.
+// When timeoutMs == INFINITE (used by Wh_ModUninit), uses a blocking SendMessageW
+// and waits indefinitely for task completion and hook drain so the DLL can never
+// unload while mod code or injected objects remain live on the UI thread.
+// When timeoutMs is finite (used by Wh_ModSettingsChanged), uses SendMessageTimeoutW
+// so a busy/suspended UI thread simply defers the settings refresh.
 UiDispatchResult RunOnUiThread(HWND hWnd, RunOnUiThreadProc proc, PVOID param, DWORD timeoutMs = 1500) {
     if (!hWnd || !proc) {
         return UiDispatchResult::FailedOrTimedOut;
     }
+
+    const bool blocking = (timeoutMs == INFINITE);
 
     DWORD threadId = GetWindowThreadProcessId(hWnd, nullptr);
     if (!threadId) {
@@ -10972,7 +10894,10 @@ UiDispatchResult RunOnUiThread(HWND hWnd, RunOnUiThreadProc proc, PVOID param, D
     }
     // Never overwrite task state/globals if a previous timed-out task is still running on the UI thread.
     if (g_uiTaskState.load(std::memory_order_acquire) == kUiTaskRunning) {
-        return UiDispatchResult::FailedOrTimedOut;
+        if (!blocking) {
+            return UiDispatchResult::FailedOrTimedOut;
+        }
+        WaitForSingleObject(doneEvt, INFINITE);
     }
 
     ResetEvent(doneEvt);
@@ -10983,38 +10908,48 @@ UiDispatchResult RunOnUiThread(HWND hWnd, RunOnUiThreadProc proc, PVOID param, D
 
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunOnUiThreadHookProc, nullptr, threadId);
     if (!hook) {
-        DWORD hookErr = GetLastError();
-        Wh_Log(L"SetWindowsHookEx(WH_CALLWNDPROC) failed: %u; attempting CoreDispatcher fallback.", hookErr);
-        return TryRunOnUiThreadViaCoreDispatcher(proc, param, timeoutMs, doneEvt);
+        g_uiTaskState.store(kUiTaskCancelled, std::memory_order_release);
+        Wh_Log(L"SetWindowsHookEx(WH_CALLWNDPROC) failed: %u", GetLastError());
+        return UiDispatchResult::FailedOrTimedOut;
     }
 
-    DWORD_PTR sendResult = 0;
-    SendMessageTimeoutW(
-        hWnd,
-        g_runOnUiThreadMessage,
-        static_cast<WPARAM>(gen),
-        0,
-        SMTO_ABORTIFHUNG | SMTO_BLOCK,
-        timeoutMs,
-        &sendResult);
+    if (blocking) {
+        SendMessageW(hWnd, g_runOnUiThreadMessage, static_cast<WPARAM>(gen), 0);
+    } else {
+        DWORD_PTR sendResult = 0;
+        SendMessageTimeoutW(
+            hWnd,
+            g_runOnUiThreadMessage,
+            static_cast<WPARAM>(gen),
+            0,
+            SMTO_ABORTIFHUNG | SMTO_BLOCK,
+            timeoutMs,
+            &sendResult);
+    }
 
-    auto waitForHookDrain = []() {
-        for (int i = 0; i < 40 && g_activeCallWndHooks.load(std::memory_order_acquire) > 0 && !g_isAppSuspended.load(); ++i) {
-            Sleep(10);
+    auto waitForHookDrain = [blocking]() {
+        if (blocking) {
+            while (g_activeCallWndHooks.load(std::memory_order_acquire) > 0) {
+                Sleep(10);
+            }
+        } else {
+            for (int i = 0; i < 40 && g_activeCallWndHooks.load(std::memory_order_acquire) > 0 && !g_isAppSuspended.load(); ++i) {
+                Sleep(10);
+            }
         }
     };
 
     int expected = kUiTaskPending;
     if (g_uiTaskState.compare_exchange_strong(expected, kUiTaskCancelled, std::memory_order_acq_rel)) {
-        // Hook never claimed the task before timeout/failure; unhook and drain any in-flight callback.
+        // Hook never claimed the task before return/timeout; unhook and drain any in-flight callback.
         UnhookWindowsHookEx(hook);
         waitForHookDrain();
         return UiDispatchResult::FailedOrTimedOut;
     }
 
     // The UI thread claimed the task (Running or Reentrant) and will signal doneEvt as its
-    // final touch of our globals; inspect WaitForSingleObject so a timeout is handled safely.
-    DWORD waitRes = WaitForSingleObject(doneEvt, 5000);
+    // final touch of our globals. On blocking unload, wait indefinitely until completion.
+    DWORD waitRes = WaitForSingleObject(doneEvt, blocking ? INFINITE : 5000);
     UnhookWindowsHookEx(hook);
     if (waitRes != WAIT_OBJECT_0) {
         Wh_Log(L"RunOnUiThread timed out waiting for claimed UI task completion (res=%u).", waitRes);
@@ -11813,10 +11748,10 @@ void WINAPI TeardownOnUiThread(PVOID) {
         UnhookWindowsHookEx(hook);
     }
 
-    RevokeLifecycleSubscriptionsOnUiThread();
-    RestoreDefaultElements();
-    RemoveActiveClockElement();
-    ResetClockElementReferences();
+    try { RevokeLifecycleSubscriptionsOnUiThread(); } catch (...) {}
+    try { RestoreDefaultElements(); } catch (...) {}
+    try { RemoveActiveClockElement(); } catch (...) {}
+    try { ResetClockElementReferences(); } catch (...) {}
     g_sharedD2D1Factory = nullptr;
     g_sharedDWriteFactory = nullptr;
     g_lockRootGrid = nullptr;
@@ -11893,63 +11828,6 @@ void LogProcessWindowsDiagnostic() {
            ctx.summary.empty() ? L"none" : ctx.summary.c_str());
 }
 
-// Fallback UI-tick dispatcher used ONLY when SetWindowsHookExW(WH_GETMESSAGE)
-// fails (e.g. DisableExtensionPoints mitigation).
-bool CanUseCoreDispatcherFallback() {
-    ScopedWinRtApartment apartment;
-    try {
-        auto mainView = wac::CoreApplication::MainView();
-        auto cw = mainView ? mainView.CoreWindow() : nullptr;
-        return cw && cw.Dispatcher();
-    } catch (...) {
-        return false;
-    }
-}
-
-void TryDispatchTickViaCoreDispatcher() {
-    if (g_uninitializing.load(std::memory_order_acquire)) {
-        return;
-    }
-    if (g_dispatcherTickInFlight.exchange(true, std::memory_order_acq_rel)) {
-        return;
-    }
-
-    ScopedWinRtApartment apartment;
-    try {
-        auto mainView = wac::CoreApplication::MainView();
-        auto cw = mainView ? mainView.CoreWindow() : nullptr;
-        auto dispatcher = cw ? cw.Dispatcher() : nullptr;
-        if (!dispatcher) {
-            g_dispatcherTickInFlight.store(false, std::memory_order_release);
-            return;
-        }
-        dispatcher.RunAsync(wucore::CoreDispatcherPriority::Normal, []() {
-            struct ScopedDispatcherTick {
-                ScopedDispatcherTick() noexcept {
-                    g_activeUiTicks.fetch_add(1, std::memory_order_acq_rel);
-                }
-                ~ScopedDispatcherTick() noexcept {
-                    g_activeUiTicks.fetch_sub(1, std::memory_order_acq_rel);
-                    g_dispatcherTickInFlight.store(false, std::memory_order_release);
-                }
-            } tickGuard;
-
-            if (g_uninitializing.load(std::memory_order_acquire)) {
-                return;
-            }
-            try {
-                OnUiThreadTick();
-            } catch (winrt::hresult_error const& e) {
-                Wh_Log(L"UI tick (CoreDispatcher fallback) failed: %s", e.message().c_str());
-            } catch (...) {
-                Wh_Log(L"UI tick (CoreDispatcher fallback) failed with an unknown error.");
-            }
-        });
-    } catch (...) {
-        g_dispatcherTickInFlight.store(false, std::memory_order_release);
-    }
-}
-
 // Milliseconds until just after the next wall-clock second boundary.
 DWORD MsUntilNextSecond() {
     SYSTEMTIME st;
@@ -11992,7 +11870,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         }
 
         // Phase 1: Wait for LockApp's CoreWindow and install the UI thread hook.
-        if (!g_getMessageHook.load() && !g_usingDispatcherFallback.load()) {
+        if (!g_getMessageHook.load()) {
             HWND window = FindCoreWindow();
             if (window && IsWindowVisible(window)) {
                 phase1MissCount = 0;
@@ -12007,15 +11885,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
                                threadId, window);
                         continue;
                     }
-                    DWORD hookErr = GetLastError();
-                    if (CanUseCoreDispatcherFallback()) {
-                        g_coreWindow = window;
-                        g_usingDispatcherFallback.store(true, std::memory_order_release);
-                        Wh_Log(L"SetWindowsHookEx(WH_GETMESSAGE) failed (%u); using CoreDispatcher fallback (hwnd=%p).",
-                               hookErr, window);
-                        continue;
-                    }
-                    Wh_Log(L"SetWindowsHookEx(WH_GETMESSAGE) failed: %u", hookErr);
+                    Wh_Log(L"SetWindowsHookEx(WH_GETMESSAGE) failed: %u", GetLastError());
                 }
             } else {
                 ++phase1MissCount;
@@ -12047,8 +11917,6 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
             if (deadHook) {
                 UnhookWindowsHookEx(deadHook);
             }
-            g_usingDispatcherFallback.store(false, std::memory_order_release);
-            g_dispatcherTickInFlight.store(false, std::memory_order_release);
             g_coreWindow = nullptr;
             g_isTreeAttached.store(false);
             // Reset visibility/suspend state so Phase 1 can discover a newly created CoreWindow.
@@ -12062,11 +11930,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         }
 
         if (IsWindowVisible(window)) {
-            if (!g_usingDispatcherFallback.load(std::memory_order_acquire)) {
-                PostMessageW(window, WM_NULL, 0, 0);
-            } else {
-                TryDispatchTickViaCoreDispatcher();
-            }
+            PostMessageW(window, WM_NULL, 0, 0);
         }
 
         // Adaptive sleep cadence:
@@ -12123,8 +11987,7 @@ void CloseSyncEvents() {
         std::lock_guard<std::mutex> lock(g_runOnUiThreadMutex);
         bool taskStillRunning =
             (g_uiTaskState.load(std::memory_order_acquire) == kUiTaskRunning) ||
-            (g_activeCallWndHooks.load(std::memory_order_acquire) > 0) ||
-            g_dispatcherTickInFlight.load(std::memory_order_acquire);
+            (g_activeCallWndHooks.load(std::memory_order_acquire) > 0);
         HANDLE doneEvt = g_uiTaskDoneEvent.exchange(nullptr, std::memory_order_acq_rel);
         if (doneEvt && !taskStillRunning) {
             CloseHandle(doneEvt);
@@ -12166,8 +12029,6 @@ BOOL Wh_ModInit() {
 
     g_coreWindow = nullptr;
     g_getMessageHook = nullptr;
-    g_usingDispatcherFallback.store(false, std::memory_order_release);
-    g_dispatcherTickInFlight.store(false, std::memory_order_release);
     g_settingsDirty = false;
     g_wakeRefreshPending = false;
     g_isTreeAttached = false;
@@ -12242,25 +12103,26 @@ void Wh_ModUninit() {
 
     HWND window = g_coreWindow.load();
     HHOOK hook = g_getMessageHook.load();
-    bool uiAttached = (hook != nullptr) || g_usingDispatcherFallback.load(std::memory_order_acquire);
     bool toreDownOnUi = false;
-    if (window && uiAttached && IsWindow(window)) {
-        DWORD teardownTimeoutMs = g_isAppSuspended.load() ? 400u : 2000u;
-        // If the UI thread is mid-tick (Reentrant) and not suspended, wait up to ~2s
-        // for the active tick to finish; g_uninitializing prevents any new tick from starting.
-        for (int attempt = 0; attempt < 40; ++attempt) {
-            auto res = RunOnUiThread(window, TeardownOnUiThread, nullptr, teardownTimeoutMs);
+    if (window && hook) {
+        // Wait synchronously until TeardownOnUiThread actually completes on the
+        // UI thread. Only stop retrying if the CoreWindow (and its UI thread) is
+        // gone, so the DLL can never unload while mod code or injected callbacks
+        // remain live.
+        while (IsWindow(window)) {
+            auto res = RunOnUiThread(window, TeardownOnUiThread, nullptr, INFINITE);
             if (res == UiDispatchResult::Succeeded) {
                 toreDownOnUi = true;
                 break;
             }
-            if (res != UiDispatchResult::Reentrant || !IsWindow(window) || g_isAppSuspended.load()) {
+            if (!IsWindow(window)) {
                 break;
             }
+            // UI thread was mid-tick (Reentrant) or briefly busy; yield and retry.
             Sleep(50);
         }
         if (!toreDownOnUi) {
-            Wh_Log(L"Failed to run teardown on the UI thread.");
+            Wh_Log(L"CoreWindow closed before UI teardown could run; falling back to dead-window cleanup.");
         }
     }
 
@@ -12269,21 +12131,19 @@ void Wh_ModUninit() {
         if (remainingHook) {
             UnhookWindowsHookEx(remainingHook);
         }
-        for (int waitIter = 0;
-             waitIter < 20 &&
-             (g_activeUiTicks.load(std::memory_order_acquire) > 0 ||
-              g_activeCallWndHooks.load(std::memory_order_acquire) > 0 ||
-              g_dispatcherTickInFlight.load(std::memory_order_acquire)) &&
-             !g_isAppSuspended.load();
-             ++waitIter) {
-            Sleep(25);
-        }
         RevokeLifecycleSubscriptionsFallback();
-        // XAML objects are intentionally left alone here. They belong to
-        // the UI thread and releasing them from this thread would be unsafe.
+        // XAML objects are intentionally left alone here. The CoreWindow and its
+        // UI thread are already gone, and releasing UI-thread XAML objects from
+        // this thread would be unsafe.
     }
 
-    g_usingDispatcherFallback.store(false, std::memory_order_release);
+    // Drain any hook callback that is unwinding before returning so the DLL
+    // image is never unmapped while a callback frame is still on the stack.
+    while (g_activeUiTicks.load(std::memory_order_acquire) > 0 ||
+           g_activeCallWndHooks.load(std::memory_order_acquire) > 0) {
+        Sleep(10);
+    }
+
     g_coreWindow = nullptr;
     CloseSyncEvents();
 
@@ -12301,8 +12161,7 @@ void Wh_ModSettingsChanged() {
 
     HWND window = g_coreWindow.load();
     HHOOK hook = g_getMessageHook.load();
-    bool uiAttached = (hook != nullptr) || g_usingDispatcherFallback.load(std::memory_order_acquire);
-    if (uiAttached && IsActiveForUi() && !IsInGracePeriod(GetTickCount64()) &&
+    if (hook && IsActiveForUi() && !IsInGracePeriod(GetTickCount64()) &&
         window && IsWindow(window) &&
         RunOnUiThread(window, RebuildOnUiThread, nullptr, 1000) == UiDispatchResult::Succeeded) {
         return;
