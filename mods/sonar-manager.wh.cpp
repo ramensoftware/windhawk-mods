@@ -338,6 +338,19 @@ running, it can restore a default preset (or leave Sonar alone).
   even after a restart. The muting is scoped strictly to the Sonar microphone
   device, so it stays opt-in and never affects other output devices.
 
+## Restoring when disabled
+
+- Before writing audio fields into a preset, the mod stores that preset's
+  original values (and its own copy of what it wrote) in Windhawk settings.
+- When the mod is disabled or uninstalled, those snapshots are restored: each
+  field is reverted **only if you haven't changed it in Sonar afterwards** —
+  your manual edits always win and are kept as-is.
+- The preset that was selected before the mod's first switch is re-selected on
+  disable, but only while Sonar still sits on the preset the mod last switched
+  to; a manual selection change in Sonar is left untouched.
+- If Sonar isn't running at that moment, snapshots are kept and restored on the
+  next enable/disable cycle.
+
 ## Notes
 
 - SteelSeries Sonar must be running; the mod retries discovery automatically.
@@ -1858,28 +1871,35 @@ bool ReadBoolValue(const std::string& s, size_t start, size_t end,
     return false;
 }
 
-// Snapshot storage: one key per snapshotted config plus a count. Keys are
-// sonarSnap%d (string JSON of the pristine preset object), sonarSnapLen%d
-// (its character count, so "empty" is distinguishable from "too big to read")
-// and sonarSnapCount (int). Cap at kMaxSnapshotSlots=64 to avoid unbounded
-// from prior crashes are kept as-is (checklist item 6); new snapshots only fill
-// empty slots. Returns true when a snapshot was stored or already existed for
-// this config id; false on failure (e.g., all slots full).
+// Snapshot storage: one key pair per snapshotted config plus a count. Keys are
+// sonarSnap%d (string JSON of the pristine preset object), sonarMod%d (the
+// object as this mod last wrote it — restore only reverts fields whose live
+// value still equals this copy, so user edits in Sonar survive), their length
+// sidecars sonarSnapLen%d / sonarModLen%d (so "empty" is distinguishable from
+// "too big to read") and sonarSnapCount (int). Cap at kMaxSnapshotSlots=64 to
+// avoid unbounded growth. Slots left over from prior crashes are kept as-is
+// (checklist item 6); new snapshots only fill empty slots. Returns true when a
+// snapshot was stored or already existed for this config id; false on failure
+// (e.g., all slots full, or the object is too large to store).
 const int kMaxSnapshotSlots = 64;
 
-// Reads the snapshot stored in slot i into out. Wh_GetStringValue returns 0
-// both for a missing value and for a too-small buffer, so each slot also stores
-// its character count in sonarSnapLen%d. That lets us tell "empty" apart from
-// "exists but unreadable" — the latter must never be treated as empty, or the
-// stored snapshot would be silently deleted instead of restored.
+// Largest object size that fits the storage read buffer (16384 wchar_t incl.
+// the terminating null). Objects larger than this are never stored — a
+// truncated snapshot would restore wrong values, so they are skipped with a log.
+const size_t kMaxSnapshotChars = 16383;
+
 enum SnapSlotState { kSnapEmpty, kSnapOk, kSnapTooBig };
-SnapSlotState ReadSnapshotSlot(int i, std::wstring& out) {
-    wchar_t keyBuf[64], lenKeyBuf[64];
-    _snwprintf(keyBuf, 64, L"sonarSnap%d", i);
-    _snwprintf(lenKeyBuf, 64, L"sonarSnapLen%d", i);
-    int stored = Wh_GetIntValue(lenKeyBuf, 0);
+
+// Reads the value stored under `name` (with its length sidecar `lenName`) into
+// out. Wh_GetStringValue returns 0 both for a missing value and for a too-small
+// buffer, so each slot also stores its character count. That lets us tell
+// "empty" apart from "exists but unreadable" — the latter must never be treated
+// as empty, or the stored snapshot would be silently deleted instead of restored.
+static SnapSlotState ReadSlotValue(const wchar_t* name, const wchar_t* lenName,
+                                   std::wstring& out) {
+    int stored = Wh_GetIntValue(lenName, 0);
     wchar_t valueBuf[16384];
-    size_t got = Wh_GetStringValue(keyBuf, valueBuf, ARRAYSIZE(valueBuf));
+    size_t got = Wh_GetStringValue(name, valueBuf, ARRAYSIZE(valueBuf));
     if (got > 0) {
         out.assign(valueBuf, got);
         return kSnapOk;
@@ -1887,12 +1907,48 @@ SnapSlotState ReadSnapshotSlot(int i, std::wstring& out) {
     return stored > 0 ? kSnapTooBig : kSnapEmpty;
 }
 
-bool TakeConfigSnapshot(const std::string& obj, const char* scope) {
+SnapSlotState ReadSnapshotSlot(int i, std::wstring& out) {
+    wchar_t keyBuf[64], lenKeyBuf[64];
+    _snwprintf(keyBuf, 64, L"sonarSnap%d", i);
+    _snwprintf(lenKeyBuf, 64, L"sonarSnapLen%d", i);
+    return ReadSlotValue(keyBuf, lenKeyBuf, out);
+}
+
+// Reads the mod-written companion of slot i (sonarMod%d + sonarModLen%d).
+SnapSlotState ReadModSlot(int i, std::wstring& out) {
+    wchar_t keyBuf[64], lenKeyBuf[64];
+    _snwprintf(keyBuf, 64, L"sonarMod%d", i);
+    _snwprintf(lenKeyBuf, 64, L"sonarModLen%d", i);
+    return ReadSlotValue(keyBuf, lenKeyBuf, out);
+}
+
+// Stores a snapshot pair for the config inside `pristine`: the pristine object
+// (before this mod touched it) and `written` — the object as this mod wrote it.
+// Both are stored together so restore can revert only fields whose live value
+// still equals what the mod wrote. Must be called AFTER a successful PUT: if
+// nothing was written there is nothing to restore. Returns true when stored or
+// already existed for this config id; false on failure (too large, all slots
+// full, storage error).
+bool TakeConfigSnapshot(const std::string& pristine, const std::string& written,
+                        const char* scope) {
     // Extract the preset id from the object.
-    size_t idPos = obj.find("\"id\":");
+    size_t idPos = pristine.find("\"id\":");
     if (idPos == std::string::npos) return false;
-    std::string configId = FindFieldValue(obj, idPos, "id");
+    std::string configId = FindFieldValue(pristine, idPos, "id");
     if (configId.empty()) return false;
+
+    // Size guard at write time: refuse objects that would not fit the read
+    // buffer instead of storing a truncated copy.
+    std::wstring pristineWide = FromUtf8(pristine);
+    std::wstring writtenWide = FromUtf8(written);
+    if (pristineWide.size() > kMaxSnapshotChars ||
+        writtenWide.size() > kMaxSnapshotChars) {
+        Wh_Log(L"Snapshot for config \"%s\" too large to store (%zu / %zu "
+               L"chars, max %d) — skipping",
+               FromUtf8(configId).c_str(), pristineWide.size(),
+               writtenWide.size(), (int)kMaxSnapshotChars);
+        return false;
+    }
 
     // Check existing slots for this config id. If found, keep the stale value
     // per checklist item 6 — do not overwrite.
@@ -1913,20 +1969,25 @@ bool TakeConfigSnapshot(const std::string& obj, const char* scope) {
 
     // Find an empty slot. Slots that exist but are unreadable are not empty
     // and get skipped, so their data is never overwritten or lost.
-    std::wstring wide = FromUtf8(obj);
     for (int i = 0; i < kMaxSnapshotSlots; i++) {
         _snwprintf(keyBuf, 64, L"sonarSnap%d", i);
         std::wstring probe;
         if (ReadSnapshotSlot(i, probe) != kSnapEmpty) continue;
-        // Empty slot — store the snapshot plus its length sidecar. Only bump
-        // the count once the value is actually stored.
-        if (!Wh_SetStringValue(keyBuf, wide.c_str())) {
+        // Empty slot — store the pristine snapshot plus its length sidecar.
+        // Only bump the count once the value is actually stored.
+        if (!Wh_SetStringValue(keyBuf, pristineWide.c_str())) {
             Wh_Log(L"Failed to store %s snapshot for config \"%s\"", scope,
                    FromUtf8(configId).c_str());
             return false;
         }
+        // Companion: what this mod wrote, used by restore for the conditional
+        // per-field revert. Same slot index, so the pair is always found.
+        _snwprintf(keyBuf, 64, L"sonarMod%d", i);
+        Wh_SetStringValue(keyBuf, writtenWide.c_str());
         _snwprintf(keyBuf, 64, L"sonarSnapLen%d", i);
-        Wh_SetIntValue(keyBuf, (int)wide.size());
+        Wh_SetIntValue(keyBuf, (int)pristineWide.size());
+        _snwprintf(keyBuf, 64, L"sonarModLen%d", i);
+        Wh_SetIntValue(keyBuf, (int)writtenWide.size());
         Wh_SetIntValue(L"sonarSnapCount", count + 1);
         return true;
     }
@@ -1971,6 +2032,19 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
         }
         std::string snapshot = ToUtf8(slotWide);
 
+        // Companion record of what this mod wrote for the same slot. Without
+        // it there is no way to tell a field the user changed in Sonar from
+        // one still holding the mod's value, so the config is left untouched
+        // (its keys are cleaned up at the end like any completed entry).
+        std::wstring modWide;
+        SnapSlotState modState = ReadModSlot(i, modWide);
+        if (modState != kSnapOk) {
+            Wh_Log(L"Restore slot %d: no readable record of what the mod wrote "
+                   L"— leaving config untouched", i);
+            continue;
+        }
+        std::string modWritten = ToUtf8(modWide);
+
         // Extract the preset id from the snapshot.
         size_t idPos = snapshot.find("\"id\":");
         if (idPos == std::string::npos) {
@@ -1992,13 +2066,21 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
         }
 
         // Field-level restore into the live object. Spans are re-located for
-        // every field because earlier edits can shift positions.
+        // every field because earlier edits can shift positions. A field is
+        // only reverted when its live value still equals what this mod wrote;
+        // anything the user changed in Sonar afterwards is kept as-is.
         std::string restored = live;
+        bool touched = false;  // any field actually reverted
 
         auto skipLog = [&](const std::string& label) {
             Wh_Log(L"Restore slot %d: field \"%s\" missing in config \"%s\" "
                    L"— skipped", i, FromUtf8(label).c_str(),
                    FromUtf8(configId).c_str());
+        };
+        auto userEditLog = [&](const std::string& label) {
+            Wh_Log(L"Restore slot %d: field \"%s\" in config \"%s\" was "
+                   L"changed in Sonar after the mod wrote it — kept as-is",
+                   i, FromUtf8(label).c_str(), FromUtf8(configId).c_str());
         };
         auto fieldLabel = [](const char* const* path, size_t depth,
                              const std::string& key) {
@@ -2024,10 +2106,17 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
         };
         auto restoreNumeric = [&](const char* const* path, size_t depth,
                                   const std::string& key) {
+            // Original value from the pristine snapshot.
             size_t sS = 0, sE = 0;
             if (!locateSpan(snapshot, path, depth, &sS, &sE)) return;
             double want = 0;
             if (!ReadNumericField(snapshot, sS, sE, key, &want)) return;
+            // Value this mod wrote — the revert target for untouched fields.
+            size_t mS = 0, mE = 0;
+            if (!locateSpan(modWritten, path, depth, &mS, &mE)) return;
+            double wrote = 0;
+            if (!ReadNumericField(modWritten, mS, mE, key, &wrote)) return;
+            // Live value — only revert when it still equals what the mod wrote.
             size_t lS = 0, lE = 0;
             double cur = 0;
             if (!locateSpan(restored, path, depth, &lS, &lE) ||
@@ -2035,7 +2124,12 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
                 skipLog(fieldLabel(path, depth, key));
                 return;
             }
+            if (fabs(cur - wrote) > 0.0001) {
+                userEditLog(fieldLabel(path, depth, key));
+                return;
+            }
             restored = ReplaceNumericField(restored, lS, lE, key, want);
+            touched = true;
         };
         auto restoreBool = [&](const char* const* path, size_t depth,
                                const std::string& key) {
@@ -2043,6 +2137,10 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
             if (!locateSpan(snapshot, path, depth, &sS, &sE)) return;
             bool want = false;
             if (!ReadBoolValue(snapshot, sS, sE, key, &want)) return;
+            size_t mS = 0, mE = 0;
+            if (!locateSpan(modWritten, path, depth, &mS, &mE)) return;
+            bool wrote = false;
+            if (!ReadBoolValue(modWritten, mS, mE, key, &wrote)) return;
             size_t lS = 0, lE = 0;
             bool cur = false;
             if (!locateSpan(restored, path, depth, &lS, &lE) ||
@@ -2050,8 +2148,13 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
                 skipLog(fieldLabel(path, depth, key));
                 return;
             }
+            if (cur != wrote) {
+                userEditLog(fieldLabel(path, depth, key));
+                return;
+            }
             bool changed = false;
             restored = ReplaceBoolField(restored, lS, lE, key, want, &changed);
+            touched = touched || changed;
         };
         auto restoreString = [&](const char* const* path, size_t depth,
                                  const std::string& key) {
@@ -2059,6 +2162,10 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
             if (!locateSpan(snapshot, path, depth, &sS, &sE)) return;
             std::string want;
             if (!ReadStringField(snapshot, sS, sE, key, &want)) return;
+            size_t mS = 0, mE = 0;
+            if (!locateSpan(modWritten, path, depth, &mS, &mE)) return;
+            std::string wrote;
+            if (!ReadStringField(modWritten, mS, mE, key, &wrote)) return;
             size_t lS = 0, lE = 0;
             std::string cur;
             if (!locateSpan(restored, path, depth, &lS, &lE) ||
@@ -2066,7 +2173,12 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
                 skipLog(fieldLabel(path, depth, key));
                 return;
             }
+            if (cur != wrote) {
+                userEditLog(fieldLabel(path, depth, key));
+                return;
+            }
             restored = ReplaceStringField(restored, lS, lE, key, want);
+            touched = true;
         };
 
         // Volume boost / smart volume (inside "data").
@@ -2078,13 +2190,23 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
             restoreNumeric(svPath, 2, "volumeLevel");
         }
 
-        // Spatial audio: top-level state plus tuning inside "data".
+        // Spatial audio: top-level state plus tuning inside "data". The state
+        // itself is only reverted when the live value still equals what this
+        // mod wrote; a user toggle in Sonar survives.
         {
             bool snapState = false;
             if (ReadSpatialState(snapshot, &snapState)) {
-                std::string updated = SetSpatialState(restored, snapState);
-                if (updated.empty()) skipLog("virtualSurroundState");
-                else restored = std::move(updated);
+                bool wroteState = false, curState = false;
+                if (!ReadSpatialState(modWritten, &wroteState) ||
+                    !ReadSpatialState(restored, &curState)) {
+                    skipLog("virtualSurroundState");
+                } else if (curState != wroteState) {
+                    userEditLog("virtualSurroundState");
+                } else {
+                    std::string updated = SetSpatialState(restored, snapState);
+                    if (updated.empty()) skipLog("virtualSurroundState");
+                    else { restored = std::move(updated); touched = true; }
+                }
             }
             const char* dataPath[] = {"data"};
             restoreString(dataPath, 1, "formFactor");
@@ -2110,8 +2232,13 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
             restoreBool(vsPath, 1, "enabled");
         }
 
-        // One PUT /configs per snapshotted config (checklist item 4).
-        if (!http.PutJson(port, "/configs", restored)) {
+        // One PUT /configs per snapshotted config (checklist item 4). When no
+        // field needed reverting (everything was user-edited or absent), the
+        // live object is already correct — skip the write entirely.
+        if (!touched) {
+            Wh_Log(L"Restore slot %d: nothing to revert for config \"%s\" "
+                   L"(all fields kept as-is)", i, FromUtf8(configId).c_str());
+        } else if (!http.PutJson(port, "/configs", restored)) {
             Wh_Log(L"Failed to restore snapshot for config \"%s\" (slot %d)",
                    FromUtf8(configId).c_str(), i);
             allOk = false;
@@ -2127,6 +2254,10 @@ bool RestoreConfigSnapshots(Http& http, uint16_t port) {
             _snwprintf(keyBuf, 64, L"sonarSnap%d", i);
             Wh_DeleteValue(keyBuf);
             _snwprintf(keyBuf, 64, L"sonarSnapLen%d", i);
+            Wh_DeleteValue(keyBuf);
+            _snwprintf(keyBuf, 64, L"sonarMod%d", i);
+            Wh_DeleteValue(keyBuf);
+            _snwprintf(keyBuf, 64, L"sonarModLen%d", i);
             Wh_DeleteValue(keyBuf);
         }
         Wh_SetIntValue(L"sonarSnapCount", 0);
@@ -2185,12 +2316,14 @@ bool ApplyVolumeSettings(Http& http, uint16_t port,
 
     if (!changed) return true;
 
-    TakeConfigSnapshot(pristine, "volume");
     if (!http.PutJson(port, "/configs", obj)) {
         Wh_Log(L"Failed to write volume settings for preset \"%s\"",
                target.name.c_str());
         return false;
     }
+    // Snapshot only after the write succeeded: pristine (before this mod) and
+    // obj (as written) are stored as a pair for conditional restore.
+    TakeConfigSnapshot(pristine, obj, "volume");
     Wh_Log(L"Volume settings applied to preset \"%s\" (boost %d dB, smart %s @ %d%%)",
            target.name.c_str(), boostDb,
            smartEnabled ? L"on" : L"off",
@@ -2228,12 +2361,14 @@ bool ApplySpatialAudio(Http& http, uint16_t port,
     }
     if (!needed) return true;
 
-    TakeConfigSnapshot(obj, "spatial");
     if (!http.PutJson(port, "/configs", updated)) {
         Wh_Log(L"Failed to write spatial audio (%s) for preset \"%s\"",
                on ? L"on" : L"off", target.name.c_str());
         return false;
     }
+    // Snapshot only after the write succeeded: obj (pristine) and updated
+    // (as written) are stored as a pair for conditional restore.
+    TakeConfigSnapshot(obj, updated, "spatial");
     Wh_Log(L"Spatial audio turned %s for preset \"%s\" (mode %s, immersion %d dB, distance %d%%)",
            on ? L"ON" : L"OFF", target.name.c_str(),
            settings.spatialFormFactor.c_str(),
@@ -2343,11 +2478,13 @@ bool ApplyMicSettings(Http& http, uint16_t port,
 
     if (!changed) return true;
 
-    TakeConfigSnapshot(pristine, "mic");
     if (!http.PutJson(port, "/configs", obj)) {
         Wh_Log(L"Failed to write microphone settings");
         return false;
     }
+    // Snapshot only after the write succeeded: pristine (before this mod) and
+    // obj (as written) are stored as a pair for conditional restore.
+    TakeConfigSnapshot(pristine, obj, "mic");
     Wh_Log(L"Microphone settings applied (noise gate %s @ %d dB, ClearCast AI %s @ %d%%, "
            L"compressor %s @ %d%%)",
            settings.noiseGateEnabled ? L"on" : L"off",
@@ -2373,6 +2510,10 @@ DWORD WINAPI WorkerThread(LPVOID) {
     std::map<std::wstring, std::wstring> identityCache;  // exe path -> version info
     std::string sonarPrevSel;           // game preset id active before first switch (UTF-8)
     bool sonarPrevSelRecorded = false;  // set once the first PUT /select succeeds
+    std::string sonarLastSwitchId;      // game preset id of the LAST successful switch (UTF-8);
+                                        // on stop, prev selection is re-selected only while
+                                        // Sonar still sits on this very preset — a manual
+                                        // change in Sonar afterwards means "leave it alone"
 
     auto logProblem = [&](const std::wstring& problem) {
         if (problem != lastProblem) {
@@ -2697,6 +2838,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 // Record the target only after a successful switch: a failed PUT
                 // must be retried on the next pass.
                 lastTargetName = target.name;
+                sonarLastSwitchId = target.id;
                 // Remember what was selected before this first switch so it can be
                 // restored when the mod stops (checklist item 3). Record at the
                 // FIRST successful switch even when nothing was selected then — an
@@ -2746,9 +2888,11 @@ DWORD WINAPI WorkerThread(LPVOID) {
     // ---- Restore on disable (checklist items 3-9) -------------------------
     // Field snapshots are restored unconditionally when any exist (item 4);
     // the previous selection is re-selected only when one was recorded at the
-    // first successful switch and is non-empty (item 3). Re-select happens
-    // first, then fields; snapshot keys are deleted only after both succeed,
-    // so any failure keeps them for retry.
+    // first successful switch, is non-empty, AND Sonar still sits on the preset
+    // this mod last switched to — if the user changed the selection manually in
+    // Sonar afterwards, it is left alone. Re-select happens first, then fields;
+    // snapshot keys are deleted only after both succeed, so any failure keeps
+    // them for retry.
     int snapCount = Wh_GetIntValue(L"sonarSnapCount", -1);
     bool havePrevSel = sonarPrevSelRecorded && !sonarPrevSel.empty();
     if (snapCount > 0 || havePrevSel) {
@@ -2759,7 +2903,12 @@ DWORD WINAPI WorkerThread(LPVOID) {
         } else {
             std::string curSel = ParseSelectedFor(selectedJson, "game");
             bool selOk = true;
-            if (havePrevSel && curSel != sonarPrevSel) {
+            if (havePrevSel && !sonarLastSwitchId.empty() &&
+                curSel != sonarLastSwitchId) {
+                Wh_Log(L"Restore: Sonar selection changed to \"%s\" after the "
+                       L"mod's last switch — leaving it as-is",
+                       FromUtf8(curSel).c_str());
+            } else if (havePrevSel && curSel != sonarPrevSel) {
                 char selPath[128];
                 snprintf(selPath, sizeof(selPath), "/configs/%s/select",
                          sonarPrevSel.c_str());
