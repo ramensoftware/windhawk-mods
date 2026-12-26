@@ -1927,16 +1927,132 @@ SnapSlotState ReadModSlot(int i, std::wstring& out) {
     return ReadSlotValue(keyBuf, lenKeyBuf, out);
 }
 
+// Merges `written` into the stored "as written" record field by field: only
+// fields whose value differs between `pristine` (before this write) and
+// `written` — i.e., fields this mod actually changed in this write — are
+// updated. Every other field keeps its previously recorded value, so edits
+// the user made in Sonar between writes are never recorded as mod writes.
+// The field list mirrors RestoreConfigSnapshots exactly; spans are re-located
+// per field because earlier replacements can shift positions.
+std::string MergeModWritten(std::string stored,
+                            const std::string& pristine,
+                            const std::string& written) {
+    // Locates the span of the innermost object named by `path` (each level is
+    // a nested-object key). Returns false when any level is missing.
+    auto locateSpan = [](const std::string& s, const char* const* path,
+                         size_t depth, size_t* st, size_t* en) {
+        *st = 0;
+        *en = s.size();
+        for (size_t d = 0; d < depth; d++) {
+            if (!FindNestedObject(s, *st, *en, path[d], st, en)) return false;
+        }
+        return true;
+    };
+
+    // Numeric field: merged only when both copies carry a value and they
+    // differ — that means this write changed the field. A field missing from
+    // either copy (or from the stored record) is left alone.
+    auto mergeNumeric = [&](const char* const* path, size_t depth,
+                            const std::string& key) {
+        size_t pS = 0, pE = 0, wS = 0, wE = 0;
+        if (!locateSpan(pristine, path, depth, &pS, &pE)) return;
+        if (!locateSpan(written, path, depth, &wS, &wE)) return;
+        double pVal = 0, wVal = 0;
+        if (!ReadNumericField(pristine, pS, pE, key, &pVal)) return;
+        if (!ReadNumericField(written, wS, wE, key, &wVal)) return;
+        if (fabs(pVal - wVal) <= 0.0001) return;  // unchanged by this write
+        size_t mS = 0, mE = 0;
+        if (!locateSpan(stored, path, depth, &mS, &mE)) return;
+        stored = ReplaceNumericField(stored, mS, mE, key, wVal);
+    };
+
+    auto mergeBool = [&](const char* const* path, size_t depth,
+                         const std::string& key) {
+        size_t pS = 0, pE = 0, wS = 0, wE = 0;
+        if (!locateSpan(pristine, path, depth, &pS, &pE)) return;
+        if (!locateSpan(written, path, depth, &wS, &wE)) return;
+        bool pVal = false, wVal = false;
+        if (!ReadBoolValue(pristine, pS, pE, key, &pVal)) return;
+        if (!ReadBoolValue(written, wS, wE, key, &wVal)) return;
+        if (pVal == wVal) return;  // unchanged by this write
+        size_t mS = 0, mE = 0;
+        if (!locateSpan(stored, path, depth, &mS, &mE)) return;
+        bool changed = false;
+        stored = ReplaceBoolField(stored, mS, mE, key, wVal, &changed);
+    };
+
+    auto mergeString = [&](const char* const* path, size_t depth,
+                           const std::string& key) {
+        size_t pS = 0, pE = 0, wS = 0, wE = 0;
+        if (!locateSpan(pristine, path, depth, &pS, &pE)) return;
+        if (!locateSpan(written, path, depth, &wS, &wE)) return;
+        std::string pVal, wVal;
+        if (!ReadStringField(pristine, pS, pE, key, &pVal)) return;
+        if (!ReadStringField(written, wS, wE, key, &wVal)) return;
+        if (pVal == wVal) return;  // unchanged by this write
+        size_t mS = 0, mE = 0;
+        if (!locateSpan(stored, path, depth, &mS, &mE)) return;
+        stored = ReplaceStringField(stored, mS, mE, key, wVal);
+    };
+
+    // Volume boost / smart volume (inside "data").
+    {
+        const char* dataPath[] = {"data"};
+        mergeNumeric(dataPath, 1, "generalGain");
+        const char* svPath[] = {"data", "smartVolume"};
+        mergeBool(svPath, 2, "enabled");
+        mergeNumeric(svPath, 2, "volumeLevel");
+    }
+
+    // Spatial audio: top-level state plus tuning inside "data". The state is
+    // merged only when both copies carry a readable value and they differ.
+    {
+        bool pState = false, wState = false;
+        if (ReadSpatialState(pristine, &pState) &&
+            ReadSpatialState(written, &wState) && pState != wState) {
+            std::string updated = SetSpatialState(stored, wState);
+            if (!updated.empty()) stored = std::move(updated);
+        }
+        const char* dataPath[] = {"data"};
+        mergeString(dataPath, 1, "formFactor");
+        mergeNumeric(dataPath, 1, "reverbGainDB");
+        for (const char* ch : kSpatialChannelNames) {
+            const char* chPath[] = {"data", "virtualSurroundChannels", ch};
+            mergeNumeric(chPath, 3, "gain");
+        }
+    }
+
+    // Microphone processing state objects at the config root.
+    {
+        const char* ngPath[] = {"noiseGateState"};
+        mergeNumeric(ngPath, 1, "value");
+        mergeBool(ngPath, 1, "enabled");
+        const char* angPath[] = {"automaticNoiseGateState"};
+        mergeBool(angPath, 1, "enabled");
+        const char* ncPath[] = {"noiseCancelingState"};
+        mergeNumeric(ncPath, 1, "value");
+        mergeBool(ncPath, 1, "enabled");
+        const char* vsPath[] = {"volumeStabilizerState"};
+        mergeNumeric(vsPath, 1, "value");
+        mergeBool(vsPath, 1, "enabled");
+    }
+
+    return stored;
+}
+
 // Stores a snapshot pair for the config inside `pristine`: the pristine object
 // (before this mod touched it) and `written` — the object as this mod wrote it.
 // Both are stored together so restore can revert only fields whose live value
 // still equals what the mod wrote. Must be called AFTER a successful PUT: if
 // nothing was written there is nothing to restore. On later writes to an
 // already-snapshotted config the pristine copy from the first write is kept,
-// but the "as written" companion is refreshed so every field value the mod
-// last wrote stays recognizable at restore time instead of looking like a user
-// edit. Returns true when stored or already existed for this config id; false
-// on failure (too large, all slots full, storage error).
+// and the "as written" companion is merged field by field: only fields whose
+// value differs between the pristine copy and this write — i.e., fields this
+// mod actually changed now — are updated. Fields left alone keep their
+// previously recorded values, so edits the user made in Sonar between writes
+// still look like user edits at restore time instead of being recorded as mod
+// writes. Returns true when stored or already existed for this config id;
+// false on failure (too large, all slots full, storage error).
 bool TakeConfigSnapshot(const std::string& pristine, const std::string& written,
                         const char* scope) {
     // Extract the preset id from the object.
@@ -1960,8 +2076,8 @@ bool TakeConfigSnapshot(const std::string& pristine, const std::string& written,
 
     // Check existing slots for this config id. If found, keep the pristine
     // copy from the first write — it records the state before any mod edit —
-    // but refresh the "as written" companion so later writes by this mod are
-    // still recognized at restore time instead of looking like user edits.
+    // and merge this write into the "as written" companion field by field, so
+    // only fields this write actually changed are re-recorded.
     int count = Wh_GetIntValue(L"sonarSnapCount", -1);
     if (count < 0) count = 0;
     wchar_t keyBuf[64];
@@ -1973,11 +2089,32 @@ bool TakeConfigSnapshot(const std::string& pristine, const std::string& written,
             if (eidPos != std::string::npos) {
                 std::string eid = FindFieldValue(existing, eidPos, "id");
                 if (eid == configId) {
+                    // Without a readable mod-written record there is nothing
+                    // to merge into; leave the slot as-is (restore already
+                    // skips such slots instead of guessing).
+                    std::wstring modWide;
+                    if (ReadModSlot(i, modWide) != kSnapOk) {
+                        Wh_Log(L"Snapshot slot %d for config \"%s\" has no "
+                               L"readable mod-written record — keeping it "
+                               L"as-is", i, FromUtf8(configId).c_str());
+                        return true;
+                    }
+                    std::string merged = MergeModWritten(ToUtf8(modWide),
+                                                         pristine, written);
+                    std::wstring mergedWide = FromUtf8(merged);
+                    if (mergedWide.size() > kMaxSnapshotChars) {
+                        Wh_Log(L"Merged mod-written record for config \"%s\" "
+                               L"too large to store (%zu chars, max %d) — "
+                               L"keeping the previous record",
+                               FromUtf8(configId).c_str(), mergedWide.size(),
+                               (int)kMaxSnapshotChars);
+                        return true;
+                    }
                     _snwprintf(keyBuf, 64, L"sonarMod%d", i);
-                    Wh_SetStringValue(keyBuf, writtenWide.c_str());
+                    Wh_SetStringValue(keyBuf, mergedWide.c_str());
                     _snwprintf(keyBuf, 64, L"sonarModLen%d", i);
-                    Wh_SetIntValue(keyBuf, (int)writtenWide.size());
-                    return true;  // pristine kept, mod-written copy refreshed
+                    Wh_SetIntValue(keyBuf, (int)mergedWide.size());
+                    return true;  // pristine kept, record merged per field
                 }
             }
         }
