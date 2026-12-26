@@ -2,7 +2,7 @@
 // @id              sonar-manager
 // @name            Sonar Manager
 // @description     Switches the SteelSeries Sonar game-channel preset automatically for running games (auto-match or Games list triggers)
-// @version         1.1
+// @version         1.2
 // @author          Axsayber
 // @github          https://github.com/Axsayber
 // @include         windhawk.exe
@@ -379,6 +379,11 @@ namespace {
 constexpr DWORD kMinIntervalMs = 2000;
 constexpr DWORD kMaxIntervalMs = 300 * 1000;
 constexpr DWORD kHttpTimeoutMs = 5000;
+// Process-scan pace while a target is active (~2-4s per the smart-check
+// design); idle scans slow down to at least the (clamped) Check interval.
+constexpr DWORD kActiveScanMs = 3000;
+// Ceiling of the exponential retry ladder used when Sonar is unreachable.
+constexpr ULONGLONG kMaxBackoffMs = 60 * 1000;
 
 struct Preset {
     std::string id;
@@ -401,6 +406,16 @@ std::wstring FromUtf8(const std::string& bytes) {
     std::wstring result(size, L'\0');
     MultiByteToWideChar(CP_UTF8, 0, bytes.c_str(), (int)bytes.size(),
                         result.data(), size);
+    return result;
+}
+
+std::string ToUtf8(const std::wstring& text) {
+    if (text.empty()) return {};
+    int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                                   nullptr, 0, nullptr, nullptr);
+    std::string result(size, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                        result.data(), size, nullptr, nullptr);
     return result;
 }
 
@@ -1017,10 +1032,22 @@ Settings ReadSettings() {
 
 HANDLE g_stopEvent;
 HANDLE g_wakeEvent;       // auto-reset; signaled when settings change
+HANDLE g_foregroundEvent;  // auto-reset; signaled by the foreground win-event hook
 HANDLE g_echoWakeEvent;   // auto-reset; same, for the echo-fix thread only
 std::atomic<bool> g_stopRequested{false};
 HANDLE g_workerThread;
 HANDLE g_echoFixThread;
+HWINEVENTHOOK g_foregroundHook;
+
+// Win-event callback for EVENT_SYSTEM_FOREGROUND. With WINEVENT_OUTOFCONTEXT
+// it runs on the worker thread through its message pump, so it only pokes an
+// event; the loop then does a local process scan right away (event-driven
+// detection, no polling). Bursts of foreground changes coalesce on the
+// auto-reset event.
+void WINAPI ForegroundWinEventProc(HWINEVENTHOOK, DWORD, HWND, LONG, LONG,
+                                   DWORD, DWORD) {
+    SetEvent(g_foregroundEvent);
+}
 
 // ---- $dynamicSelect option helpers (pre-2.0 compatible)
 // Windhawk 2.0 declares Wh_SetDynamicSelectOption & friends in a header that
@@ -1810,6 +1837,304 @@ bool AutoMatchGame(const std::vector<Preset>& presets,
     return false;
 }
 
+// Reads a boolean field value from the span [start, end). Returns false when
+// absent or not true/false. Modeled on ReplaceBoolField (line ~697) but read-only.
+bool ReadBoolValue(const std::string& s, size_t start, size_t end,
+                   const std::string& key, bool* out) {
+    if (!out) return false;
+    std::string needle = "\"" + key + "\":";
+    size_t pos = s.find(needle, start);
+    if (pos == std::string::npos || pos >= end) return false;
+    pos += needle.size();
+    while (pos < end && isspace((unsigned char)s[pos])) pos++;
+    if (pos + 4 <= end && s.compare(pos, 4, "true") == 0) {
+        *out = true;
+        return true;
+    }
+    if (pos + 5 <= end && s.compare(pos, 5, "false") == 0) {
+        *out = false;
+        return true;
+    }
+    return false;
+}
+
+// Snapshot storage: one key per snapshotted config plus a count. Keys are
+// sonarSnap%d (string JSON of the pristine preset object), sonarSnapLen%d
+// (its character count, so "empty" is distinguishable from "too big to read")
+// and sonarSnapCount (int). Cap at kMaxSnapshotSlots=64 to avoid unbounded
+// from prior crashes are kept as-is (checklist item 6); new snapshots only fill
+// empty slots. Returns true when a snapshot was stored or already existed for
+// this config id; false on failure (e.g., all slots full).
+const int kMaxSnapshotSlots = 64;
+
+// Reads the snapshot stored in slot i into out. Wh_GetStringValue returns 0
+// both for a missing value and for a too-small buffer, so each slot also stores
+// its character count in sonarSnapLen%d. That lets us tell "empty" apart from
+// "exists but unreadable" — the latter must never be treated as empty, or the
+// stored snapshot would be silently deleted instead of restored.
+enum SnapSlotState { kSnapEmpty, kSnapOk, kSnapTooBig };
+SnapSlotState ReadSnapshotSlot(int i, std::wstring& out) {
+    wchar_t keyBuf[64], lenKeyBuf[64];
+    _snwprintf(keyBuf, 64, L"sonarSnap%d", i);
+    _snwprintf(lenKeyBuf, 64, L"sonarSnapLen%d", i);
+    int stored = Wh_GetIntValue(lenKeyBuf, 0);
+    wchar_t valueBuf[16384];
+    size_t got = Wh_GetStringValue(keyBuf, valueBuf, ARRAYSIZE(valueBuf));
+    if (got > 0) {
+        out.assign(valueBuf, got);
+        return kSnapOk;
+    }
+    return stored > 0 ? kSnapTooBig : kSnapEmpty;
+}
+
+bool TakeConfigSnapshot(const std::string& obj, const char* scope) {
+    // Extract the preset id from the object.
+    size_t idPos = obj.find("\"id\":");
+    if (idPos == std::string::npos) return false;
+    std::string configId = FindFieldValue(obj, idPos, "id");
+    if (configId.empty()) return false;
+
+    // Check existing slots for this config id. If found, keep the stale value
+    // per checklist item 6 — do not overwrite.
+    int count = Wh_GetIntValue(L"sonarSnapCount", -1);
+    if (count < 0) count = 0;
+    wchar_t keyBuf[64];
+    for (int i = 0; i < count && i < kMaxSnapshotSlots; i++) {
+        std::wstring existingWide;
+        if (ReadSnapshotSlot(i, existingWide) == kSnapOk) {
+            std::string existing = ToUtf8(existingWide);
+            size_t eidPos = existing.find("\"id\":");
+            if (eidPos != std::string::npos) {
+                std::string eid = FindFieldValue(existing, eidPos, "id");
+                if (eid == configId) return true;  // already snapshotted
+            }
+        }
+    }
+
+    // Find an empty slot. Slots that exist but are unreadable are not empty
+    // and get skipped, so their data is never overwritten or lost.
+    std::wstring wide = FromUtf8(obj);
+    for (int i = 0; i < kMaxSnapshotSlots; i++) {
+        _snwprintf(keyBuf, 64, L"sonarSnap%d", i);
+        std::wstring probe;
+        if (ReadSnapshotSlot(i, probe) != kSnapEmpty) continue;
+        // Empty slot — store the snapshot plus its length sidecar. Only bump
+        // the count once the value is actually stored.
+        if (!Wh_SetStringValue(keyBuf, wide.c_str())) {
+            Wh_Log(L"Failed to store %s snapshot for config \"%s\"", scope,
+                   FromUtf8(configId).c_str());
+            return false;
+        }
+        _snwprintf(keyBuf, 64, L"sonarSnapLen%d", i);
+        Wh_SetIntValue(keyBuf, (int)wide.size());
+        Wh_SetIntValue(L"sonarSnapCount", count + 1);
+        return true;
+    }
+
+    // All slots full — cannot store more snapshots. Log so the loss is at
+    // least diagnosable instead of silent.
+    Wh_Log(L"Snapshot storage full (%d slots) — %s snapshot for config \"%s\" "
+           L"dropped", kMaxSnapshotSlots, scope, FromUtf8(configId).c_str());
+    return false;
+}
+
+// Restores all snapshotted presets field-by-field into their live configs and
+// PUTs each config once (checklist item 4). Fields that no longer exist in the
+// live config are skipped with a log line; a deleted preset skips its whole
+// entry (item 8). Returns true when every snapshot was restored or skipped,
+// false on any HTTP failure — keys are kept for retry in that case (item 7).
+bool RestoreConfigSnapshots(Http& http, uint16_t port) {
+    int count = Wh_GetIntValue(L"sonarSnapCount", -1);
+    if (count <= 0) return true;  // nothing to restore
+
+    // One GET for the whole restore pass; without it nothing can be restored.
+    std::string configsJson;
+    if (!http.Get(port, "/configs", configsJson)) {
+        Wh_Log(L"Restore: failed to fetch /configs — keeping snapshot keys "
+               L"for retry");
+        return false;
+    }
+
+    wchar_t keyBuf[64];
+    bool allOk = true;
+    for (int i = 0; i < count && i < kMaxSnapshotSlots; i++) {
+        std::wstring slotWide;
+        SnapSlotState state = ReadSnapshotSlot(i, slotWide);
+        if (state == kSnapEmpty) continue;
+        if (state == kSnapTooBig) {
+            // Value exists but does not fit the read buffer — treat as an
+            // error so its keys are kept for retry instead of deleted.
+            Wh_Log(L"Restore: snapshot slot %d exists but is unreadable — "
+                   L"keeping keys for retry", i);
+            allOk = false;
+            continue;
+        }
+        std::string snapshot = ToUtf8(slotWide);
+
+        // Extract the preset id from the snapshot.
+        size_t idPos = snapshot.find("\"id\":");
+        if (idPos == std::string::npos) {
+            Wh_Log(L"Snapshot slot %d has no id field — skipping", i);
+            continue;
+        }
+        std::string configId = FindFieldValue(snapshot, idPos, "id");
+        if (configId.empty()) {
+            Wh_Log(L"Snapshot slot %d has empty id — skipping", i);
+            continue;
+        }
+
+        // A deleted preset skips its whole restore entry (checklist item 8).
+        std::string live;
+        if (!ExtractConfigObject(configsJson, configId, &live)) {
+            Wh_Log(L"Snapshot slot %d: config \"%s\" no longer exists — "
+                   L"skipping", i, FromUtf8(configId).c_str());
+            continue;
+        }
+
+        // Field-level restore into the live object. Spans are re-located for
+        // every field because earlier edits can shift positions.
+        std::string restored = live;
+
+        auto skipLog = [&](const std::string& label) {
+            Wh_Log(L"Restore slot %d: field \"%s\" missing in config \"%s\" "
+                   L"— skipped", i, FromUtf8(label).c_str(),
+                   FromUtf8(configId).c_str());
+        };
+        auto fieldLabel = [](const char* const* path, size_t depth,
+                             const std::string& key) {
+            std::string label;
+            for (size_t d = 0; d < depth; d++) {
+                if (!label.empty()) label += ".";
+                label += path[d];
+            }
+            if (!label.empty()) label += ".";
+            label += key;
+            return label;
+        };
+        // Locates the span of the innermost object named by `path` (each level
+        // is a nested-object key). Returns false when any level is missing.
+        auto locateSpan = [](const std::string& s, const char* const* path,
+                             size_t depth, size_t* st, size_t* en) {
+            *st = 0;
+            *en = s.size();
+            for (size_t d = 0; d < depth; d++) {
+                if (!FindNestedObject(s, *st, *en, path[d], st, en)) return false;
+            }
+            return true;
+        };
+        auto restoreNumeric = [&](const char* const* path, size_t depth,
+                                  const std::string& key) {
+            size_t sS = 0, sE = 0;
+            if (!locateSpan(snapshot, path, depth, &sS, &sE)) return;
+            double want = 0;
+            if (!ReadNumericField(snapshot, sS, sE, key, &want)) return;
+            size_t lS = 0, lE = 0;
+            double cur = 0;
+            if (!locateSpan(restored, path, depth, &lS, &lE) ||
+                !ReadNumericField(restored, lS, lE, key, &cur)) {
+                skipLog(fieldLabel(path, depth, key));
+                return;
+            }
+            restored = ReplaceNumericField(restored, lS, lE, key, want);
+        };
+        auto restoreBool = [&](const char* const* path, size_t depth,
+                               const std::string& key) {
+            size_t sS = 0, sE = 0;
+            if (!locateSpan(snapshot, path, depth, &sS, &sE)) return;
+            bool want = false;
+            if (!ReadBoolValue(snapshot, sS, sE, key, &want)) return;
+            size_t lS = 0, lE = 0;
+            bool cur = false;
+            if (!locateSpan(restored, path, depth, &lS, &lE) ||
+                !ReadBoolValue(restored, lS, lE, key, &cur)) {
+                skipLog(fieldLabel(path, depth, key));
+                return;
+            }
+            bool changed = false;
+            restored = ReplaceBoolField(restored, lS, lE, key, want, &changed);
+        };
+        auto restoreString = [&](const char* const* path, size_t depth,
+                                 const std::string& key) {
+            size_t sS = 0, sE = 0;
+            if (!locateSpan(snapshot, path, depth, &sS, &sE)) return;
+            std::string want;
+            if (!ReadStringField(snapshot, sS, sE, key, &want)) return;
+            size_t lS = 0, lE = 0;
+            std::string cur;
+            if (!locateSpan(restored, path, depth, &lS, &lE) ||
+                !ReadStringField(restored, lS, lE, key, &cur)) {
+                skipLog(fieldLabel(path, depth, key));
+                return;
+            }
+            restored = ReplaceStringField(restored, lS, lE, key, want);
+        };
+
+        // Volume boost / smart volume (inside "data").
+        {
+            const char* dataPath[] = {"data"};
+            restoreNumeric(dataPath, 1, "generalGain");
+            const char* svPath[] = {"data", "smartVolume"};
+            restoreBool(svPath, 2, "enabled");
+            restoreNumeric(svPath, 2, "volumeLevel");
+        }
+
+        // Spatial audio: top-level state plus tuning inside "data".
+        {
+            bool snapState = false;
+            if (ReadSpatialState(snapshot, &snapState)) {
+                std::string updated = SetSpatialState(restored, snapState);
+                if (updated.empty()) skipLog("virtualSurroundState");
+                else restored = std::move(updated);
+            }
+            const char* dataPath[] = {"data"};
+            restoreString(dataPath, 1, "formFactor");
+            restoreNumeric(dataPath, 1, "reverbGainDB");
+            for (const char* ch : kSpatialChannelNames) {
+                const char* chPath[] = {"data", "virtualSurroundChannels", ch};
+                restoreNumeric(chPath, 3, "gain");
+            }
+        }
+
+        // Microphone processing state objects at the config root.
+        {
+            const char* ngPath[] = {"noiseGateState"};
+            restoreNumeric(ngPath, 1, "value");
+            restoreBool(ngPath, 1, "enabled");
+            const char* angPath[] = {"automaticNoiseGateState"};
+            restoreBool(angPath, 1, "enabled");
+            const char* ncPath[] = {"noiseCancelingState"};
+            restoreNumeric(ncPath, 1, "value");
+            restoreBool(ncPath, 1, "enabled");
+            const char* vsPath[] = {"volumeStabilizerState"};
+            restoreNumeric(vsPath, 1, "value");
+            restoreBool(vsPath, 1, "enabled");
+        }
+
+        // One PUT /configs per snapshotted config (checklist item 4).
+        if (!http.PutJson(port, "/configs", restored)) {
+            Wh_Log(L"Failed to restore snapshot for config \"%s\" (slot %d)",
+                   FromUtf8(configId).c_str(), i);
+            allOk = false;
+        } else {
+            Wh_Log(L"Restored snapshot for config \"%s\" (slot %d)",
+                   FromUtf8(configId).c_str(), i);
+        }
+    }
+
+    // Delete keys on clean restore.
+    if (allOk) {
+        for (int i = 0; i < count && i < kMaxSnapshotSlots; i++) {
+            _snwprintf(keyBuf, 64, L"sonarSnap%d", i);
+            Wh_DeleteValue(keyBuf);
+            _snwprintf(keyBuf, 64, L"sonarSnapLen%d", i);
+            Wh_DeleteValue(keyBuf);
+        }
+        Wh_SetIntValue(L"sonarSnapCount", 0);
+    }
+
+    return allOk;
+}
+
 // Writes Volume boost / Smart volume values into a preset object:
 // data.generalGain and data.smartVolume.enabled/.volumeLevel (stored 0-1).
 // `boostDb`/`smartEnabled` are the effective per-game or global values.
@@ -1820,6 +2145,9 @@ bool ApplyVolumeSettings(Http& http, uint16_t port,
                          int boostDb, bool smartEnabled) {
     std::string obj;
     if (!ExtractConfigObject(configsJson, target.id, &obj)) return false;
+    // Pristine copy taken before any in-place mutation below — the snapshot
+    // must store the values as they were before this mod touched them.
+    std::string pristine = obj;
     size_t dStart = 0, dEnd = 0;
     if (!FindNestedObject(obj, 0, obj.size(), "data", &dStart, &dEnd)) {
         return true;  // no editable data section — nothing to do
@@ -1856,6 +2184,8 @@ bool ApplyVolumeSettings(Http& http, uint16_t port,
     }
 
     if (!changed) return true;
+
+    TakeConfigSnapshot(pristine, "volume");
     if (!http.PutJson(port, "/configs", obj)) {
         Wh_Log(L"Failed to write volume settings for preset \"%s\"",
                target.name.c_str());
@@ -1898,6 +2228,7 @@ bool ApplySpatialAudio(Http& http, uint16_t port,
     }
     if (!needed) return true;
 
+    TakeConfigSnapshot(obj, "spatial");
     if (!http.PutJson(port, "/configs", updated)) {
         Wh_Log(L"Failed to write spatial audio (%s) for preset \"%s\"",
                on ? L"on" : L"off", target.name.c_str());
@@ -1924,6 +2255,9 @@ bool ApplyMicSettings(Http& http, uint16_t port,
     if (micId.empty()) return true;  // no microphone preset selected — skip
     std::string obj;
     if (!ExtractConfigObject(configsJson, micId, &obj)) return false;
+    // Pristine copy taken before any in-place mutation below — the snapshot
+    // must store the values as they were before this mod touched them.
+    std::string pristine = obj;
 
     bool changed = false;
     size_t s = 0, e = 0;
@@ -2008,6 +2342,8 @@ bool ApplyMicSettings(Http& http, uint16_t port,
     }
 
     if (!changed) return true;
+
+    TakeConfigSnapshot(pristine, "mic");
     if (!http.PutJson(port, "/configs", obj)) {
         Wh_Log(L"Failed to write microphone settings");
         return false;
@@ -2035,6 +2371,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
     std::wstring lastAutoMatchLogged;  // auto-match log fires only on change
     std::wstring lastProblem;       // avoid repeating the same error log
     std::map<std::wstring, std::wstring> identityCache;  // exe path -> version info
+    std::string sonarPrevSel;           // game preset id active before first switch (UTF-8)
+    bool sonarPrevSelRecorded = false;  // set once the first PUT /select succeeds
 
     auto logProblem = [&](const std::wstring& problem) {
         if (problem != lastProblem) {
@@ -2043,14 +2381,149 @@ DWORD WINAPI WorkerThread(LPVOID) {
         }
     };
 
-    DWORD waitMs = 0;
+    // ---- adaptive timing state (smart check interval) -------------------
+    // The clamped Check interval is the baseline for everything: heartbeat
+    // period, idle scan pace and the retry ladder. Nothing polls on a fixed
+    // tick anymore — the loop sleeps until the nearest deadline or an event.
+    DWORD baseMs = GetCurrentIntervalMs();
+    DWORD heartbeatPeriodMs = baseMs;  // stretches up to 4x while idle
+    int unchangedBeats = 0;            // consecutive no-change heartbeats
+    int backoffN = 0;                  // consecutive Sonar failures
+    ULONGLONG nextHeartbeatTick = 0;   // first sync due immediately at start
+    ULONGLONG nextScanTick = 0;        // first scan due immediately at start
+    bool settingsChanged = true;       // first pass reads settings anyway
+    std::wstring lastLocalTarget;      // conclusion of the previous local scan
+    std::wstring lastBeatSig;          // state signature of the last heartbeat
+    std::vector<Preset> cachedPresets;  // presets from the last successful sync
+
+    // Exponential retry ladder for Sonar unavailability: base x 2^n capped at
+    // 60s (n = consecutive failures). Success resets backoffN to zero. The
+    // problem message itself is logged once per state change by logProblem,
+    // so backoff transitions never spam the log.
+    auto scheduleBackoff = [&]() {
+        backoffN++;
+        ULONGLONG delay = baseMs;
+        for (int i = 0; i < backoffN && delay < kMaxBackoffMs; i++) delay *= 2;
+        if (delay > kMaxBackoffMs && baseMs <= kMaxBackoffMs)
+            delay = kMaxBackoffMs;
+        nextHeartbeatTick = GetTickCount64() + (DWORD)delay;
+    };
+
+    // Event-driven foreground detection: an out-of-context win-event hook
+    // delivers its callback as a message on the installing thread, so install
+    // it here — this worker thread pumps messages in the wait loop below. If
+    // installation fails the mod still works via adaptive scans alone.
+    g_foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND,
+                                       EVENT_SYSTEM_FOREGROUND, nullptr,
+                                       ForegroundWinEventProc, 0, 0,
+                                       WINEVENT_OUTOFCONTEXT);
+    if (!g_foregroundHook) {
+        Wh_Log(L"SetWinEventHook failed; relying on adaptive scans only");
+    }
+
     while (true) {
-        // Sleep first so an idle mod costs no CPU; a settings change wakes
-        // the loop early through g_wakeEvent.
-        WaitForSingleObject(g_wakeEvent, waitMs);
+        // ---- wait for the nearest trigger ------------------------------
+        // Sleep until the next scan/heartbeat deadline, a settings change or
+        // a foreground-window event — whichever comes first. Win-event hook
+        // callbacks are delivered as thread messages, so the wait also wakes
+        // on QS_ALLINPUT and the pump below dispatches them.
+        ULONGLONG now = GetTickCount64();
+        DWORD waitMs = 60000;  // safety cap; deadlines are usually sooner
+        if (nextScanTick <= now) {
+            waitMs = 0;  // scan already due: do not sleep at all
+        } else if (nextScanTick - now < waitMs) {
+            waitMs = (DWORD)(nextScanTick - now);
+        }
+        if (nextHeartbeatTick <= now) {
+            waitMs = 0;  // heartbeat already due: do not sleep at all
+        } else if (nextHeartbeatTick - now < waitMs) {
+            waitMs = (DWORD)(nextHeartbeatTick - now);
+        }
+
+        HANDLE handles[2] = { g_wakeEvent, g_foregroundEvent };
+        DWORD wr = MsgWaitForMultipleObjects(2, handles, FALSE, waitMs,
+                                             QS_ALLINPUT);
+        if (wr == WAIT_OBJECT_0) {
+            settingsChanged = true;  // settings edit — or the stop request
+        } else if (wr == WAIT_OBJECT_0 + 1) {
+            nextScanTick = 0;        // foreground changed: scan right now
+        }
+        // Drain any pending window messages so the win-event hook keeps firing.
+        MSG msg;
+        while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+        }
+        // The hook callback may have fired during the pump above; pick up any
+        // event that became signaled while messages were being dispatched.
+        DWORD wr2 = MsgWaitForMultipleObjects(2, handles, FALSE, 0,
+                                              QS_ALLINPUT);
+        if (wr2 == WAIT_OBJECT_0 + 1) {
+            nextScanTick = 0;
+        } else if (wr2 == WAIT_OBJECT_0) {
+            settingsChanged = true;
+        }
         if (g_stopRequested) break;
+
+        // ---- settings: reset adaptive timers to base -------------------
         Settings settings = ReadSettings();
-        waitMs = settings.intervalMs;
+        if (settingsChanged) {
+            baseMs = settings.intervalMs;
+            heartbeatPeriodMs = baseMs;
+            unchangedBeats = 0;
+            // Act within ~1-2s even from a long sleep.
+            nextHeartbeatTick = GetTickCount64();
+            settingsChanged = false;
+        }
+
+        // ---- local detection: process snapshot only, zero HTTP ---------
+        // Runs on foreground events and at the adaptive scan pace (fast while
+        // a target is active, >= Check interval when idle). Its only job is
+        // to notice target changes early and trigger a full sync then.
+        now = GetTickCount64();
+        if (nextScanTick <= now) {
+            bool haveLocalTarget = false;
+            std::wstring localTarget;
+
+            std::vector<Mapping> scanMappings;
+            for (const auto& entry : settings.games) {
+                if (!entry.exe.empty()) scanMappings.push_back(entry);
+            }
+            std::vector<std::wstring> scanWhitelist;
+            for (const auto& entry : settings.games) {
+                if (entry.exe.empty() && !entry.preset.empty())
+                    scanWhitelist.push_back(entry.preset);
+            }
+
+            Mapping match{};
+            Preset autoMatched{};
+            if (MatchRunningGame(scanMappings, settings.excludedProcesses,
+                                 &match)) {
+                haveLocalTarget = true;
+                localTarget = match.preset;
+            } else if (settings.autoMatch && !cachedPresets.empty() &&
+                       AutoMatchGame(cachedPresets, identityCache,
+                                     scanWhitelist.empty() ? nullptr
+                                                           : &scanWhitelist,
+                                     settings.excludedProcesses,
+                                     &autoMatched)) {
+                haveLocalTarget = true;
+                localTarget = autoMatched.name;
+            }
+
+            nextScanTick = now + (haveLocalTarget ? kActiveScanMs : baseMs);
+            if (localTarget != lastLocalTarget) {
+                // Target appeared, disappeared or changed: sync with Sonar now.
+                lastLocalTarget = localTarget;
+                nextHeartbeatTick = 0;
+            }
+        }
+
+        // ---- full HTTP pass only when due ------------------------------
+        // Heartbeat deadline, a target change detected locally, or a settings
+        // edit — never on every scan/event (checklist item 4).
+        now = GetTickCount64();
+        if (nextHeartbeatTick > now) continue;
 
         if (!portValid) {
             uint16_t found = 0;
@@ -2061,6 +2534,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
             } else {
                 logProblem(L"SteelSeries Sonar is not running or its API "
                            L"could not be reached; will retry.");
+                scheduleBackoff();
                 continue;
             }
         }
@@ -2068,11 +2542,13 @@ DWORD WINAPI WorkerThread(LPVOID) {
         std::string configsJson, selectedJson;
         if (!http.Get(port, "/configs", configsJson) ||
             !http.Get(port, "/configs/selected", selectedJson)) {
-            portValid = false;  // rediscover next tick
+            portValid = false;  // rediscover after the backoff pause
             logProblem(L"Sonar API request failed; will rediscover.");
+            scheduleBackoff();
             continue;
         }
         lastProblem.clear();
+        backoffN = 0;  // success resets the retry ladder to the base period
 
         // Microphone processing lives on the chat capture channel, not in game
         // presets: keep it synced with its own config section every pass.
@@ -2083,138 +2559,224 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
         auto presets = ParseConfigs(configsJson);
         RefreshGamePresetOptions(presets);  // keep the Games dropdown current
+        cachedPresets = presets;  // cache for zero-HTTP local detection
         std::string currentGameId = ParseSelectedFor(selectedJson, "game");
 
-        // What should the game channel be right now?
-        Mapping match;
-        bool haveTarget = false;
-        std::wstring targetName;
-        Preset autoMatched{};
+        // What should the game channel be right now? The block below exits via
+        // `break` instead of `continue` so the heartbeat bookkeeping at the end
+        // of every pass always runs.
+        std::wstring resolvedTarget;  // desired preset name ("" = none)
+        do {
+            Mapping match;
+            bool haveTarget = false;
+            std::wstring targetName;
+            Preset autoMatched{};
 
-        // Effective process mappings: Games list rows that name an explicit
-        // process trigger.
-        std::vector<Mapping> effectiveMappings;
-        for (const auto& entry : settings.games) {
-            if (!entry.exe.empty()) effectiveMappings.push_back(entry);
-        }
-
-        // Auto-match whitelist from Games list rows without a process trigger.
-        std::vector<std::wstring> whitelist;
-        for (const auto& entry : settings.games) {
-            if (entry.exe.empty() && !entry.preset.empty())
-                whitelist.push_back(entry.preset);
-        }
-
-        if (MatchRunningGame(effectiveMappings, settings.excludedProcesses, &match)) {
-            lastAutoMatchLogged.clear();
-            haveTarget = true;
-            targetName = match.preset;
-        } else if (settings.autoMatch &&
-                   AutoMatchGame(presets, identityCache,
-                                 whitelist.empty() ? nullptr : &whitelist,
-                                 settings.excludedProcesses, &autoMatched)) {
-            haveTarget = true;
-            // Log only when the match changes, not on every pass while the
-            // game keeps running.
-            if (autoMatched.name != lastAutoMatchLogged) {
-                Wh_Log(L"Auto-matched a running game to preset \"%s\"",
-                       autoMatched.name.c_str());
-                lastAutoMatchLogged = autoMatched.name;
+            // Effective process mappings: Games list rows that name an explicit
+            // process trigger.
+            std::vector<Mapping> effectiveMappings;
+            for (const auto& entry : settings.games) {
+                if (!entry.exe.empty()) effectiveMappings.push_back(entry);
             }
-        } else {
-            lastAutoMatchLogged.clear();
-            if (!settings.defaultPreset.empty()) {
+
+            // Auto-match whitelist from Games list rows without a process trigger.
+            std::vector<std::wstring> whitelist;
+            for (const auto& entry : settings.games) {
+                if (entry.exe.empty() && !entry.preset.empty())
+                    whitelist.push_back(entry.preset);
+            }
+
+            if (MatchRunningGame(effectiveMappings, settings.excludedProcesses, &match)) {
+                lastAutoMatchLogged.clear();
                 haveTarget = true;
-                targetName = settings.defaultPreset;
+                targetName = match.preset;
+            } else if (settings.autoMatch &&
+                       AutoMatchGame(presets, identityCache,
+                                     whitelist.empty() ? nullptr : &whitelist,
+                                     settings.excludedProcesses, &autoMatched)) {
+                haveTarget = true;
+                // Log only when the match changes, not on every pass while the
+                // game keeps running.
+                if (autoMatched.name != lastAutoMatchLogged) {
+                    Wh_Log(L"Auto-matched a running game to preset \"%s\"",
+                           autoMatched.name.c_str());
+                    lastAutoMatchLogged = autoMatched.name;
+                }
+            } else {
+                lastAutoMatchLogged.clear();
+                if (!settings.defaultPreset.empty()) {
+                    haveTarget = true;
+                    targetName = settings.defaultPreset;
+                }
             }
-        }
 
-        if (!haveTarget) {
-            // No game running and no default: forget the previous target so a
-            // future target always switches, even after manual changes.
-            lastTargetName.clear();
-            continue;
-        }
+            if (haveTarget)
+                resolvedTarget =
+                    targetName.empty() ? autoMatched.name : targetName;
 
-        Preset target{};
-        bool targetFound = false;
-        if (!targetName.empty()) {
-            targetFound = FindGamePreset(presets, targetName, &target);
-        } else {
-            target = autoMatched;
-            targetFound = true;
-        }
-        if (!targetFound) {
-            lastTargetName.clear();  // retry once the preset exists again
-            logProblem(L"No game-channel preset \"" + targetName +
-                       L"\" found in Sonar.");
-            continue;
-        }
-
-        std::wstring currentName;
-        for (const auto& preset : presets) {
-            if (preset.id == currentGameId) {
-                currentName = preset.name;
+            if (!haveTarget) {
+                // No game running and no default: forget the previous target so a
+                // future target always switches, even after manual changes.
+                lastTargetName.clear();
                 break;
             }
-        }
-        if (_wcsicmp(currentName.c_str(), target.name.c_str()) == 0) {
-            // Already on the right preset. Record it anyway, so a later manual
-            // change in Sonar is respected instead of reverted on the next pass.
-            lastTargetName = target.name;
-            continue;
-        }
-        if (_wcsicmp(lastTargetName.c_str(), target.name.c_str()) == 0) {
-            // This target was applied by an earlier pass and Sonar now sits on
-            // something else: the user switched by hand — respect that choice.
-            continue;
-        }
 
-        // Preset fields are only written at the moment of switching to a
-        // preset, so manual edits made in Sonar while staying on one are
-        // respected. The toggle can turn these writes off entirely.
-        if (settings.writePresetAudioSettings) {
-            // Spatial audio: a per-game override wins over the global setting.
-            bool haveSpatialOverride = false;
-            bool spatialOn = settings.spatialAudio;
-            for (const auto& entry : settings.games) {
-                if (!entry.spatial.empty() && SamePresetKey(entry.preset, target)) {
-                    spatialOn = (_wcsicmp(entry.spatial.c_str(), L"on") == 0);
-                    haveSpatialOverride = true;
+            Preset target{};
+            bool targetFound = false;
+            if (!targetName.empty()) {
+                targetFound = FindGamePreset(presets, targetName, &target);
+            } else {
+                target = autoMatched;
+                targetFound = true;
+            }
+            if (!targetFound) {
+                lastTargetName.clear();  // retry once the preset exists again
+                logProblem(L"No game-channel preset \"" + targetName +
+                           L"\" found in Sonar.");
+                break;
+            }
+
+            std::wstring currentName;
+            for (const auto& preset : presets) {
+                if (preset.id == currentGameId) {
+                    currentName = preset.name;
                     break;
                 }
             }
-            if (haveSpatialOverride || spatialOn) {
-                ApplySpatialAudio(http, port, configsJson, target, spatialOn,
-                                  settings);
+            if (_wcsicmp(currentName.c_str(), target.name.c_str()) == 0) {
+                // Already on the right preset. Record it anyway, so a later manual
+                // change in Sonar is respected instead of reverted on the next pass.
+                lastTargetName = target.name;
+                break;
+            }
+            if (_wcsicmp(lastTargetName.c_str(), target.name.c_str()) == 0) {
+                // This target was applied by an earlier pass and Sonar now sits on
+                // something else: the user switched by hand — respect that choice.
+                break;
             }
 
-            // Volume boost / smart volume apply to every preset we switch to;
-            // a per-game override in the Games list wins over the global value.
-            int effBoostDb = settings.volumeBoostDb;
-            bool effSmartOn = settings.smartVolumeEnabled;
-            for (const auto& entry : settings.games) {
-                if (!SamePresetKey(entry.preset, target)) continue;
-                if (entry.volBoost >= 0) effBoostDb = entry.volBoost;
-                if (!entry.smartVol.empty()) {
-                    effSmartOn = (_wcsicmp(entry.smartVol.c_str(), L"on") == 0);
+            // Preset fields are only written at the moment of switching to a
+            // preset, so manual edits made in Sonar while staying on one are
+            // respected. The toggle can turn these writes off entirely.
+            if (settings.writePresetAudioSettings) {
+                // Spatial audio: a per-game override wins over the global setting.
+                bool haveSpatialOverride = false;
+                bool spatialOn = settings.spatialAudio;
+                for (const auto& entry : settings.games) {
+                    if (!entry.spatial.empty() && SamePresetKey(entry.preset, target)) {
+                        spatialOn = (_wcsicmp(entry.spatial.c_str(), L"on") == 0);
+                        haveSpatialOverride = true;
+                        break;
+                    }
+                }
+                if (haveSpatialOverride || spatialOn) {
+                    ApplySpatialAudio(http, port, configsJson, target, spatialOn,
+                                      settings);
+                }
+
+                // Volume boost / smart volume apply to every preset we switch to;
+                // a per-game override in the Games list wins over the global value.
+                int effBoostDb = settings.volumeBoostDb;
+                bool effSmartOn = settings.smartVolumeEnabled;
+                for (const auto& entry : settings.games) {
+                    if (!SamePresetKey(entry.preset, target)) continue;
+                    if (entry.volBoost >= 0) effBoostDb = entry.volBoost;
+                    if (!entry.smartVol.empty()) {
+                        effSmartOn = (_wcsicmp(entry.smartVol.c_str(), L"on") == 0);
+                    }
+                }
+                ApplyVolumeSettings(http, port, configsJson, target, settings,
+                                    effBoostDb, effSmartOn);
+            }
+
+            char path[128];
+            snprintf(path, sizeof(path), "/configs/%s/select", target.id.c_str());
+            if (http.Put(port, path)) {
+                Wh_Log(L"Switched game channel to \"%s\" (%s)", target.name.c_str(),
+                       target.id.c_str());
+                // Record the target only after a successful switch: a failed PUT
+                // must be retried on the next pass.
+                lastTargetName = target.name;
+                // Remember what was selected before this first switch so it can be
+                // restored when the mod stops (checklist item 3). Record at the
+                // FIRST successful switch even when nothing was selected then — an
+                // empty marker means "no re-select on stop". Deferring would let a
+                // later switch capture the mod's own choice as pre-mod state.
+                if (!sonarPrevSelRecorded) {
+                    sonarPrevSel = currentGameId;  // may be empty
+                    sonarPrevSelRecorded = true;
+                }
+            } else {
+                logProblem(L"Failed to switch Sonar preset to \"" + targetName +
+                           L"\"; will retry.");
+            }
+        } while (false);
+
+        // ---- end of pass: adaptive heartbeat bookkeeping -------------------
+        // Signature = what Sonar is on + desired target + preset list identity.
+        // K=3 unchanged beats in a row double the period, capped at 4x base;
+        // any change resets it to base (checklist item 5).
+        std::wstring beatSig = FromUtf8(currentGameId);
+        beatSig += L"\x1f";
+        beatSig += resolvedTarget;
+        beatSig += L"\x1e";
+        for (const auto& p : presets) {
+            beatSig += p.name;
+            beatSig += L",";
+        }
+        if (beatSig == lastBeatSig) {
+            unchangedBeats++;
+            if (unchangedBeats >= 3 && heartbeatPeriodMs < baseMs * 4) {
+                ULONGLONG doubled = (ULONGLONG)heartbeatPeriodMs * 2;
+                DWORD cap = baseMs * 4;
+                heartbeatPeriodMs = doubled > cap ? cap : (DWORD)doubled;
+            }
+        } else {
+            unchangedBeats = 0;
+            heartbeatPeriodMs = baseMs;
+        }
+        lastBeatSig.swap(beatSig);
+        nextHeartbeatTick = GetTickCount64() + heartbeatPeriodMs;
+    }
+
+    if (g_foregroundHook) {
+        UnhookWinEvent(g_foregroundHook);
+        g_foregroundHook = nullptr;
+    }
+    // ---- Restore on disable (checklist items 3-9) -------------------------
+    // Field snapshots are restored unconditionally when any exist (item 4);
+    // the previous selection is re-selected only when one was recorded at the
+    // first successful switch and is non-empty (item 3). Re-select happens
+    // first, then fields; snapshot keys are deleted only after both succeed,
+    // so any failure keeps them for retry.
+    int snapCount = Wh_GetIntValue(L"sonarSnapCount", -1);
+    bool havePrevSel = sonarPrevSelRecorded && !sonarPrevSel.empty();
+    if (snapCount > 0 || havePrevSel) {
+        std::string selectedJson;
+        if (!http.Get(port, "/configs/selected", selectedJson)) {
+            Wh_Log(L"Restore: Sonar unavailable at stop — keeping snapshot "
+                   L"keys for retry");
+        } else {
+            std::string curSel = ParseSelectedFor(selectedJson, "game");
+            bool selOk = true;
+            if (havePrevSel && curSel != sonarPrevSel) {
+                char selPath[128];
+                snprintf(selPath, sizeof(selPath), "/configs/%s/select",
+                         sonarPrevSel.c_str());
+                if (!http.Put(port, selPath)) {
+                    Wh_Log(L"Restore: failed to re-select previous preset "
+                           L"\"%s\" — keeping snapshot keys for retry",
+                           FromUtf8(sonarPrevSel).c_str());
+                    selOk = false;
+                } else {
+                    Wh_Log(L"Restore: re-selected previous preset \"%s\"",
+                           FromUtf8(sonarPrevSel).c_str());
                 }
             }
-            ApplyVolumeSettings(http, port, configsJson, target, settings,
-                                effBoostDb, effSmartOn);
-        }
-
-        char path[128];
-        snprintf(path, sizeof(path), "/configs/%s/select", target.id.c_str());
-        if (http.Put(port, path)) {
-            Wh_Log(L"Switched game channel to \"%s\" (%s)", target.name.c_str(),
-                   target.id.c_str());
-            // Record the target only after a successful switch: a failed PUT
-            // must be retried on the next pass.
-            lastTargetName = target.name;
-        } else {
-            logProblem(L"Failed to switch Sonar preset to \"" + targetName +
-                       L"\"; will retry.");
+            if (selOk && snapCount > 0 && !RestoreConfigSnapshots(http, port)) {
+                Wh_Log(L"Restore: field restore incomplete — snapshot keys "
+                       L"kept for retry");
+            }
         }
     }
     Wh_Log(L"Stopped");
@@ -2555,6 +3117,11 @@ BOOL WhTool_ModInit() {
         Wh_Log(L"CreateEvent failed");
         return FALSE;
     }
+    g_foregroundEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+    if (!g_foregroundEvent) {
+        Wh_Log(L"CreateEvent failed");
+        return FALSE;
+    }
     g_echoWakeEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
     if (!g_echoWakeEvent) {
         Wh_Log(L"CreateEvent failed");
@@ -2591,6 +3158,7 @@ void WhTool_ModUninit() {
     WaitForSingleObject(g_echoFixThread, 5 * 1000);
     CloseHandle(g_echoFixThread);
     CloseHandle(g_wakeEvent);
+    CloseHandle(g_foregroundEvent);
     CloseHandle(g_echoWakeEvent);
     CloseHandle(g_stopEvent);
 }
