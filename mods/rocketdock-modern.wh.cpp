@@ -1,10 +1,9 @@
 // ==WindhawkMod==
 // @id              rocketdock-modern
 // @name            RocketDock Modern
-// @description     Modern enhancements for the classic RocketDock experience.
-// @version         1.0
+// @description     Keeps RocketDock visible on Show Desktop, gives its settings windows a Windows 11 look, and backs up its settings
+// @version         0.21
 // @author          Frankh93
-// @github          https://github.com/frankh93
 // @include         RocketDock.exe
 // @architecture    x86
 // @compilerOptions -lcomctl32 -lgdi32 -ldwmapi -luxtheme -lgdiplus -ladvapi32 -lshell32
@@ -13,6 +12,8 @@
 // ==WindhawkModReadme==
 /*
 # RocketDock Modern
+
+![RocketDock Modern settings window](https://raw.githubusercontent.com/frankh93/Rocketdock-Modern/main/rocketdock-modern-preview.png)
 
 ## Stays on Show Desktop
 Win+D and the taskbar's "Show desktop" corner no longer hide your dock. If
@@ -24,10 +25,14 @@ boxes, radio buttons, sliders and tabs, and an icon sidebar, all using your
 accent color. Choose light or dark mode, or let the mod follow Windows.
 
 ## Settings backup
-Your settings and icon list are saved automatically to
-`rocketdock-settings.ini`, and the previous version is kept as a `.bak` file.
-If RocketDock has no settings yet, they're restored from that file; otherwise,
-use the **Restore** option. Icon and skin files aren't included.
+Turn on **Back up dock settings to a file** to save your settings and icon list
+to `rocketdock-settings.ini`, with the previous version kept as a `.bak` file.
+While it's on, the settings are restored from that file if RocketDock has none,
+or whenever RocketDock starts with the **Restore** option on. Icon and skin
+files aren't included.
+
+The backup files, and any settings the mod restores, remain after the mod is
+disabled or removed.
 
 For backups to stay up to date, turn off RocketDock's "portable INI" option.
 */
@@ -35,6 +40,11 @@ For backups to stay up to date, turn off RocketDock's "portable INI" option.
 
 // ==WindhawkModSettings==
 /*
+- dock:
+  - stayOnShowDesktop: true
+    $name: Stay on Show Desktop
+    $description: Keeps the dock visible after Win+D or "Show desktop"
+  $name: Dock
 - style:
   - theme: system
     $name: Theme
@@ -44,10 +54,10 @@ For backups to stay up to date, turn off RocketDock's "portable INI" option.
     - dark: Dark
   $name: Style
 - backup:
-  - enabled: true
+  - enabled: false
     $name: Back up dock settings to a file
     $description: |-
-      Saves your settings and icon list (not the icon or skin files) to rocketdock-settings.ini. Keep RocketDock's "portable INI" option unticked.
+      Saves your settings and icon list (not the icon or skin files) to rocketdock-settings.ini. The file remains if you remove the mod. Keep RocketDock's "portable INI" option unticked.
   - folder: 'Documents\RocketDock'
     $name: Backup folder
   - restoreOnStart: false
@@ -57,7 +67,7 @@ For backups to stay up to date, turn off RocketDock's "portable INI" option.
 
       Restore on a new PC:
       1. Quit RocketDock and copy the .ini into the backup folder.
-      2. Turn on "Restore", save and start RocketDock.
+      2. Turn on the backup and "Restore", save and start RocketDock.
       3. Turn "Restore" off.
   $name: Backup
 */
@@ -80,6 +90,7 @@ For backups to stay up to date, turn off RocketDock's "portable INI" option.
 #include <vector>
 
 struct {
+    bool stayOnShowDesktop;
     int theme;  // 0 = system, 1 = light, 2 = dark
     bool backupSettings;
     bool restoreOnStart;
@@ -162,12 +173,13 @@ void Unpin() {
 
 // Windows never lets an owner cover its owned windows, so a dock owned by the
 // desktop comes up with it on Show Desktop.
-void CheckDock(const std::vector<HWND>& windows) {
+void CheckDock() {
     HWND desktop = FindDesktopHost();
     if (!desktop) {
         return;
     }
 
+    std::vector<HWND> windows = GetOwnWindows();
     // Bottom to top, so the icons stay above the dock background.
     for (auto it = windows.rbegin(); it != windows.rend(); ++it) {
         HWND hWnd = *it;
@@ -196,7 +208,7 @@ void LogDockState() {
         }
         WCHAR cls[64] = L"";
         GetClassNameW(hWnd, cls, ARRAYSIZE(cls));
-        Wh_Log(L"desktop shown: class=%s visible=%d iconic=%d owner=%p ex=%08X",
+        Wh_Log(L"dock state: class=%s visible=%d iconic=%d owner=%p ex=%08X",
                cls, IsWindowVisible(hWnd), IsIconic(hWnd),
                GetWindow(hWnd, GW_OWNER), GetWindowLongW(hWnd, GWL_EXSTYLE));
     }
@@ -1247,18 +1259,14 @@ LRESULT CALLBACK ShowHookProc(int code, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
-// Hooks every UI thread that doesn't have a hook yet.
-void HookThreads(const std::vector<HWND>& windows) {
-    for (HWND hWnd : windows) {
-        DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
-        if (!tid || tid == GetCurrentThreadId() || g_hooks.count(tid)) {
-            continue;
-        }
-        HHOOK hook =
-            SetWindowsHookExW(WH_CALLWNDPROC, ShowHookProc, nullptr, tid);
-        if (hook) {
-            g_hooks[tid] = hook;
-        }
+// Hooks a UI thread, if it doesn't have a hook yet.
+void HookThread(DWORD tid) {
+    if (!tid || tid == GetCurrentThreadId() || g_hooks.count(tid)) {
+        return;
+    }
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, ShowHookProc, nullptr, tid);
+    if (hook) {
+        g_hooks[tid] = hook;
     }
 }
 
@@ -1522,6 +1530,47 @@ void RestoreIfNeeded() {
     }
 }
 
+// Signals an event when RocketDock's registry settings change. Until its key
+// exists, watches for it to be created instead. Only used by the worker thread.
+struct SettingsWatch {
+    HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HKEY key = nullptr;
+    bool onParent = false;
+
+    // To be called at the start, and again after each signal.
+    void Arm() {
+        constexpr DWORD kFilter =
+            REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
+        if (key && !onParent &&
+            RegNotifyChangeKeyValue(key, TRUE, kFilter, event, TRUE) ==
+                ERROR_SUCCESS) {
+            return;
+        }
+        Close();
+        ResetEvent(event);  // Closing a watched key signals it
+        onParent = RegOpenKeyExW(HKEY_CURRENT_USER, kRegKey, 0, KEY_NOTIFY,
+                                 &key) != ERROR_SUCCESS;
+        if (onParent && RegOpenKeyExW(HKEY_CURRENT_USER, L"Software", 0,
+                                      KEY_NOTIFY, &key) != ERROR_SUCCESS) {
+            key = nullptr;
+            return;
+        }
+        RegNotifyChangeKeyValue(key, !onParent, kFilter, event, TRUE);
+    }
+
+    void Close() {
+        if (key) {
+            RegCloseKey(key);
+            key = nullptr;
+        }
+    }
+
+    ~SettingsWatch() {
+        Close();
+        CloseHandle(event);
+    }
+};
+
 // RocketDock may save while quitting.
 using ExitProcess_t = decltype(&ExitProcess);
 ExitProcess_t ExitProcess_Original;
@@ -1534,16 +1583,30 @@ void WINAPI ExitProcess_Hook(UINT code) {
 // Worker thread and mod callbacks
 
 void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hWnd, LONG idObject,
-                           LONG idChild, DWORD, DWORD) {
+                           LONG idChild, DWORD eventThread, DWORD) {
     if (!hWnd) return;
+    bool stay = g_settings.stayOnShowDesktop;
     if (event == EVENT_SYSTEM_FOREGROUND) {
-        CheckDock(GetOwnWindows());
+        if (stay) {
+            CheckDock();
+        }
         if (IsDesktopHost(hWnd)) {
             LogDockState();
         }
-    } else if (idObject == OBJID_WINDOW && idChild == CHILDID_SELF &&
-               !IsDockWindow(hWnd)) {
-        ThemeIfSettings(hWnd);
+    } else if (event == EVENT_SYSTEM_MINIMIZESTART) {
+        if (stay && IsDockWindow(hWnd)) {
+            ShowWindowAsync(hWnd, SW_SHOWNOACTIVATE);
+        }
+    } else if (idObject == OBJID_WINDOW && idChild == CHILDID_SELF) {
+        if (event == EVENT_OBJECT_CREATE) {
+            HookThread(eventThread);
+        } else if (event == EVENT_OBJECT_SHOW) {
+            if (!IsDockWindow(hWnd)) {
+                ThemeIfSettings(hWnd);
+            } else if (stay) {
+                CheckDock();
+            }
+        }
     }
 }
 
@@ -1557,35 +1620,68 @@ DWORD WINAPI WorkerThread(LPVOID readyEvent) {
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
     SetEvent((HANDLE)readyEvent);
 
-    HWINEVENTHOOK foregroundHook = SetWinEventHook(
-        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, WinEventProc,
-        0, 0, WINEVENT_OUTOFCONTEXT);
-    HWINEVENTHOOK showHook = SetWinEventHook(
-        EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, WinEventProc,
-        GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+    DWORD pid = GetCurrentProcessId();
+    HWINEVENTHOOK eventHooks[] = {
+        SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+                        nullptr, WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT),
+        SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZESTART,
+                        nullptr, WinEventProc, pid, 0, WINEVENT_OUTOFCONTEXT),
+        // Create and show.
+        SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, nullptr,
+                        WinEventProc, pid, 0, WINEVENT_OUTOFCONTEXT),
+    };
 
-    HookThreads(GetOwnWindows());
-
-    // Windows that were already open when the mod loaded.
+    // Threads and windows that were already there when the mod loaded.
+    for (HWND hWnd : GetOwnWindows()) {
+        HookThread(GetWindowThreadProcessId(hWnd, nullptr));
+    }
+    if (g_settings.stayOnShowDesktop) {
+        CheckDock();
+    }
     EnumWindows(ThemeExistingProc, 0);
 
-    UINT_PTR timer = SetTimer(nullptr, 0, 250, nullptr);
-    int ticks = 0;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == WM_TIMER && !msg.hwnd) {
-            std::vector<HWND> windows = GetOwnWindows();
-            CheckDock(windows);
-            HookThreads(windows);
-            if (++ticks % 8 == 0) {  // Every 2 seconds
-                BackupSettings();
-            }
-        }
-        DispatchMessageW(&msg);
+    SettingsWatch watch;
+    DWORD watchCount = 0;
+    if (g_settings.backupSettings && !g_settings.restoreOnStart &&
+        watch.event) {
+        watch.Arm();
+        watchCount = 1;
+        BackupSettings();
     }
 
-    KillTimer(nullptr, timer);
-    if (foregroundHook) UnhookWinEvent(foregroundHook);
-    if (showHook) UnhookWinEvent(showHook);
+    // RocketDock writes its settings in bursts, so the backup waits for a
+    // quiet moment.
+    UINT_PTR backupTimer = 0;
+    for (bool quit = false; !quit;) {
+        DWORD wait = MsgWaitForMultipleObjects(watchCount, &watch.event, FALSE,
+                                               INFINITE, QS_ALLINPUT);
+        if (watchCount && wait == WAIT_OBJECT_0) {
+            watch.Arm();
+            backupTimer = SetTimer(nullptr, backupTimer, 1000, nullptr);
+            continue;
+        }
+        if (wait != WAIT_OBJECT_0 + watchCount) {
+            break;
+        }
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                quit = true;
+                break;
+            }
+            if (msg.message == WM_TIMER && !msg.hwnd &&
+                msg.wParam == backupTimer) {
+                KillTimer(nullptr, backupTimer);
+                backupTimer = 0;
+                BackupSettings();
+            }
+            DispatchMessageW(&msg);
+        }
+    }
+
+    if (backupTimer) KillTimer(nullptr, backupTimer);
+    for (HWINEVENTHOOK hook : eventHooks) {
+        if (hook) UnhookWinEvent(hook);
+    }
     BackupSettings();
     Unpin();
     RemoveHooks();
@@ -1600,6 +1696,8 @@ void LoadSettings() {
                                                  : 0;
     Wh_FreeStringSetting(theme);
 
+    g_settings.stayOnShowDesktop =
+        Wh_GetIntSetting(L"dock.stayOnShowDesktop");
     g_settings.backupSettings = Wh_GetIntSetting(L"backup.enabled");
     g_settings.restoreOnStart = Wh_GetIntSetting(L"backup.restoreOnStart");
     PCWSTR folder = Wh_GetStringSetting(L"backup.folder");
