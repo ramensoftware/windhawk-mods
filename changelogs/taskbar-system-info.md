@@ -1,3 +1,11 @@
+## 1.9.2 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5907db408ba2859ed3089731e6002f227e9e1499/mods/taskbar-system-info.wh.cpp))
+
+* Fix the widget and the move editor not appearing on recent updates of Windows 11 build 26300 (26H2).
+* Fix saved widget positions being lost in portable Windhawk.
+* Keep one decimal in fractional VRAM totals.
+* Align one-row text with native taskbar labels and even out the RAM and VRAM label gaps.
+* Log the real delay before the next placement attempt.
+
 ## 1.9.0 ([Oct 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7bceda88d81084e19f4eaced0cac413d2b41df30/mods/taskbar-system-info.wh.cpp))
 
 * Add a preferred layout setting: Full, Without graphs, Compact two rows, or Compact one row. Automatically fit smaller layouts and restore the selected view when space returns.

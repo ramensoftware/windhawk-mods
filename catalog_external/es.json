@@ -2156,6 +2156,46 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d4af40c3b66a6c0bc20564fa56f5da985247a16a/mods/hide-microsoft-account.wh.cpp"
       }
     },
+    "hide-win32-focus-borders": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798308405371,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798308405371,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "m3trixix",
+        "compilerOptions": "-lgdi32",
+        "description": "Hides dotted and 1px solid focus borders in Explorer, Task Manager, WinRAR, and Open/Save As dialogs without downloading symbols",
+        "exclude": [
+          "windhawk.exe",
+          "conhost.exe",
+          "SearchHost.exe",
+          "StartMenuExperienceHost.exe",
+          "ShellExperienceHost.exe",
+          "TextInputHost.exe"
+        ],
+        "github": "https://github.com/m3trixix",
+        "include": [
+          "*"
+        ],
+        "license": "MIT",
+        "name": "Hide Win32 Focus Borders",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9306",
+      "source": {
+        "sha256": "66f3a74ea339bd97f36c2be63e0cfe2cd623b4da14c7d957e768a700a7c8e2b6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ace631005d381ec2c8c9ceb097ff664da315d141/mods/hide-win32-focus-borders.wh.cpp"
+      }
+    },
     "icloud-reminders-notification-center": {
       "details": {
         "defaultSorting": 0,
@@ -4252,34 +4292,6 @@
       "source": {
         "sha256": "83d81937bddee4c5c146c7d442ba2cae99ba5f8a45e03e75735038a8b7297ec1",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6e06e6b8442bc3dd6775499958464171f9091c2/mods/taskbar-news-ticker.wh.cpp"
-      }
-    },
-    "taskbar-notification-bell-badge": {
-      "details": {
-        "defaultSorting": 20,
-        "published": 1795198139947,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1795198139947,
-        "users": 2
-      },
-      "metadata": {
-        "author": "caotu2005",
-        "compilerOptions": "-lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -ldwmapi -luser32 -lshell32",
-        "description": "Displays the unread notification count inside a small circular badge next to or below the Windows 11 taskbar notification bell icon",
-        "github": "https://github.com/caotu2005",
-        "include": [
-          "windhawk.exe"
-        ],
-        "name": "Taskbar Notification Bell Count Badge",
-        "version": "1.0.19"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7691",
-      "source": {
-        "sha256": "e376e9096379b889de64c62ba7004a6a80e8bed4791ab7a57812773547f03dde",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a86034e6042bc1337a5c10f3a596ff06d346027a/mods/taskbar-notification-bell-badge.wh.cpp"
       }
     },
     "taskbar-quick-snip": {

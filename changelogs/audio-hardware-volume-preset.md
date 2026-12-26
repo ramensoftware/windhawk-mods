@@ -1,3 +1,12 @@
+## 1.7.0 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a349a2e96730a91a437830952eafa9419066f81d/mods/audio-hardware-volume-preset.wh.cpp))
+
+* Redesigned the Mini-HUD notification pill with a prominent volume percentage badge, level bar, and scenario colors (Green on connect, Red on disconnect, Amber on safety limit/ceiling clamps, Blue on blocked output switches).
+* Added a FIFO toast queue inside `HudWndProc` so rapid events (such as a disconnect followed by a fallback default switch) each display cleanly instead of overwriting one another, and scoped `Connected` vs `Output switched` / `Startup` labels to the trigger source.
+* Added playback device disconnect notifications with active-only endpoint tracking so turning Bluetooth off only notifies for devices that were actually connected.
+* Improved Mini-HUD placement across all 4 screen corners using `ABM_GETTASKBARPOS`, `ABM_GETSTATE` (`ABS_AUTOHIDE`), and `Shell_TrayWnd` so bottom pills clear docked, auto-hide, or styled taskbars without shifting layouts where the taskbar is docked elsewhere.
+* Grouped Mini-HUD controls into the **Mini-HUD Notification Pill** section (`miniHud.enabled`, `miniHud.theme`, `miniHud.durationMs`, `miniHud.corner`) right above **Custom Device Presets** and added Dark/Light theme selection. (Note: grouping replaces the old top-level `showHudToast` / `hudDurationMs` / `hudCorner` keys, so previously customized Mini-HUD preferences reset to defaults once on update.)
+* Updated `hud-preview.png` and README documentation to match the redesigned pill UI and grouped settings.
+
 ## 1.6.0 ([Dec 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/655682f3705f0cf89ac29134d1bc7fee8c8c34dc/mods/audio-hardware-volume-preset.wh.cpp))
 
 * Renamed mod to "Safe Audio & Headphone Volume Guard" with a concise single-line description and streamlined Quick Start / Problem Solver documentation with visual overview banner and catalog links.

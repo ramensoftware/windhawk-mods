@@ -1108,7 +1108,7 @@
         "ratingUsers": 7,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1798203804000,
+        "updated": 1798308081000,
         "users": 58
       },
       "metadata": {
@@ -1121,7 +1121,7 @@
           "windhawk.exe"
         ],
         "name": "Safe Audio & Headphone Volume Guard",
-        "version": "1.6.0"
+        "version": "1.7.0"
       }
     },
     "audio-scroll-switcher": {
@@ -5269,7 +5269,7 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 18,
-        "updated": 1798203799000,
+        "updated": 1798308086000,
         "users": 180
       },
       "metadata": {
@@ -5278,14 +5278,15 @@
         ],
         "author": "Cukkoo",
         "compilerOptions": "-lole32 -luuid -lshell32",
-        "description": "Faster Explorer copies: many files at once and a pipelined engine for big files, ported from the Darter copy tool",
+        "description": "Faster Explorer copies and moves to another drive: many files at once and a pipelined engine for big files, ported from the Darter copy tool",
+        "donateUrl": "https://buymeacoffee.com/Cukkoo",
         "github": "https://github.com/Cukkoo12",
         "include": [
           "explorer.exe"
         ],
         "license": "MIT",
         "name": "Darter Fast Copy",
-        "version": "1.0.1"
+        "version": "1.0.2"
       }
     },
     "deepseek-balance-tray": {
@@ -23455,7 +23456,7 @@
         "ratingUsers": 107,
         "reviews": 0,
         "trendingSorting": 0.11909423465183329,
-        "updated": 1792710254000,
+        "updated": 1798308076000,
         "users": 3593
       },
       "metadata": {
@@ -23472,7 +23473,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar System Info",
-        "version": "1.9.0"
+        "version": "1.9.2"
       }
     },
     "taskbar-system-utilities": {

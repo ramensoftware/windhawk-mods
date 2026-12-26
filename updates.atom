@@ -2,12 +2,67 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-26T17:04:19.000Z</updated>
+    <updated>2026-12-26T18:01:26.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Darter Fast Copy 1.0.2]]></title>
+        <id>https://windhawk.net/mods/darter-fast-copy#5c54b95664b884fee4efde8f009d3e19d8fe4bf2</id>
+        <link href="https://windhawk.net/mods/darter-fast-copy"/>
+        <updated>2026-12-26T18:01:26.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Moves to another drive are now fast too. The source is removed only after everything has been copied. A new setting turns this off.</li>
+<li>Copying onto existing folders is now fast too: the mod copies the new files, and Windows asks about the ones with the same name.</li>
+<li>Ctrl+Z also undoes moves. Redo cannot repeat the move of a folder that was undone.</li>
+<li>The settings are now also available in Turkish.</li>
+<li>Added benchmarks to the readme.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Cukkoo</name>
+            <uri>https://github.com/Cukkoo12</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Safe Audio & Headphone Volume Guard 1.7.0]]></title>
+        <id>https://windhawk.net/mods/audio-hardware-volume-preset#a349a2e96730a91a437830952eafa9419066f81d</id>
+        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
+        <updated>2026-12-26T18:01:21.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Redesigned the Mini-HUD notification pill with a prominent volume percentage badge, level bar, and scenario colors (Green on connect, Red on disconnect, Amber on safety limit/ceiling clamps, Blue on blocked output switches).</li>
+<li>Added a FIFO toast queue inside <code>HudWndProc</code> so rapid events (such as a disconnect followed by a fallback default switch) each display cleanly instead of overwriting one another, and scoped <code>Connected</code> vs <code>Output switched</code> / <code>Startup</code> labels to the trigger source.</li>
+<li>Added playback device disconnect notifications with active-only endpoint tracking so turning Bluetooth off only notifies for devices that were actually connected.</li>
+<li>Improved Mini-HUD placement across all 4 screen corners using <code>ABM_GETTASKBARPOS</code>, <code>ABM_GETSTATE</code> (<code>ABS_AUTOHIDE</code>), and <code>Shell_TrayWnd</code> so bottom pills clear docked, auto-hide, or styled taskbars without shifting layouts where the taskbar is docked elsewhere.</li>
+<li>Grouped Mini-HUD controls into the <strong>Mini-HUD Notification Pill</strong> section (<code>miniHud.enabled</code>, <code>miniHud.theme</code>, <code>miniHud.durationMs</code>, <code>miniHud.corner</code>) right above <strong>Custom Device Presets</strong> and added Dark/Light theme selection. (Note: grouping replaces the old top-level <code>showHudToast</code> / <code>hudDurationMs</code> / <code>hudCorner</code> keys, so previously customized Mini-HUD preferences reset to defaults once on update.)</li>
+<li>Updated <code>hud-preview.png</code> and README documentation to match the redesigned pill UI and grouped settings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar System Info 1.9.2]]></title>
+        <id>https://windhawk.net/mods/taskbar-system-info#5907db408ba2859ed3089731e6002f227e9e1499</id>
+        <link href="https://windhawk.net/mods/taskbar-system-info"/>
+        <updated>2026-12-26T18:01:16.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix the widget and the move editor not appearing on recent updates of Windows 11 build 26300 (26H2).</li>
+<li>Fix saved widget positions being lost in portable Windhawk.</li>
+<li>Keep one decimal in fractional VRAM totals.</li>
+<li>Align one-row text with native taskbar labels and even out the RAM and VRAM label gaps.</li>
+<li>Log the real delay before the next placement attempt.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Yevhenii Starychenko</name>
+            <uri>https://github.com/starychenko</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Outlook Refined 0.13.1]]></title>
         <id>https://windhawk.net/mods/outlook-refined#e860b4049de9dbdf2e7b131f9d695f8dfebf141f</id>
@@ -307,54 +362,6 @@ Additionally, some settings from version 1.0.0 may not be carried over</p>
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Double-Tap Caps Lock 1.1.0]]></title>
-        <id>https://windhawk.net/mods/double-tap-caps-lock#5fea79a21a91c58567c535a63d2327d50abfa0e3</id>
-        <link href="https://windhawk.net/mods/double-tap-caps-lock"/>
-        <updated>2026-12-25T13:03:29.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed Caps Lock getting stuck on when Windows uses either Shift key to turn it off.</li>
-<li>Caps Lock presses marked as injected by Windows now pass through without a double tap.</li>
-<li>Changing the double-tap interval between presses now starts a new pair.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ved Patel</name>
-            <uri>https://github.com/knightrider-GH</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Safe Audio & Headphone Volume Guard 1.6.0]]></title>
-        <id>https://windhawk.net/mods/audio-hardware-volume-preset#655682f3705f0cf89ac29134d1bc7fee8c8c34dc</id>
-        <link href="https://windhawk.net/mods/audio-hardware-volume-preset"/>
-        <updated>2026-12-25T13:03:24.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Renamed mod to &quot;Safe Audio &amp; Headphone Volume Guard&quot; with a concise single-line description and streamlined Quick Start / Problem Solver documentation with visual overview banner and catalog links.</li>
-<li>Added a toggleable Mini-HUD notification pill (<code>showHudToast</code>, <code>hudDurationMs</code>, <code>hudCorner</code>) using layered Win32/GDI+ rendering with automatic Windows Dark/Light theme detection.</li>
-<li>Added an optional real-time volume ceiling lock (<code>liveCeilingLock</code>) backed by <code>IAudioEndpointVolumeCallback</code> to keep manual volume changes below the configured Max Volume Safety Limit.</li>
-<li>Preserved preferred playback device tracking across temporary disconnects when preventing unwanted output switching, and simplified internal clamping helpers using <code>std::clamp</code>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Darter Fast Copy 1.0.1]]></title>
-        <id>https://windhawk.net/mods/darter-fast-copy#c159f0a87dc01d770e3795636006d7465b198a68</id>
-        <link href="https://windhawk.net/mods/darter-fast-copy"/>
-        <updated>2026-12-25T13:03:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The mod now uses the modern Windows copy window, with the speed graph. Mods that style that window, such as File Operation Styler, now work with it.</li>
-<li>The percentage is now based on the full size from the start of the copy.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Cukkoo</name>
-            <uri>https://github.com/Cukkoo12</uri>
         </author>
     </entry>
 </feed>

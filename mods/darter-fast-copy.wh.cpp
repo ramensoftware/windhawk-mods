@@ -1,10 +1,11 @@
 // ==WindhawkMod==
 // @id              darter-fast-copy
 // @name            Darter Fast Copy
-// @description     Faster Explorer copies: many files at once and a pipelined engine for big files, ported from the Darter copy tool
-// @version         1.0.1
+// @description     Faster Explorer copies and moves to another drive: many files at once and a pipelined engine for big files, ported from the Darter copy tool
+// @version         1.0.2
 // @author          Cukkoo
 // @github          https://github.com/Cukkoo12
+// @donateUrl       https://buymeacoffee.com/Cukkoo
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -luuid -lshell32
@@ -19,7 +20,7 @@ Makes copy and paste in File Explorer faster, with the engine of
 [Darter](https://github.com/Cukkoo12/Darter), a fast file copy tool for Windows,
 ported to C++. Nothing else needs to be installed.
 
-Explorer copies one file at a time. This mod copies like Darter does:
+Explorer copies one file at a time. This mod works like Darter does:
 
 - **Many files at once.** Up to 16 workers on SSDs (1 or 2 on hard disks), and
   copying starts while the folders are still being scanned. Folders with
@@ -28,24 +29,45 @@ Explorer copies one file at a time. This mod copies like Darter does:
   fill large aligned blocks ahead of one writer, the target is written past the
   Windows cache and its space is reserved up front. The block size and the
   number of readers follow the disks (SSD or hard disk, one disk or two).
+- **Moves to another drive** are copied the same way, and the source is removed
+  at the end.
 - Explorer's normal copy window is used, with the speed graph, Pause and Cancel.
   On Windows 10 it is the simpler progress window, without the graph.
   Pause takes effect within a block (8 to 64 MB) on big files, and when the
   current file is done on smaller ones.
 
-In one test (10,000 small files, 84 MB, from one NVMe SSD to another, Windows
-11), Explorer took 90 seconds and Explorer with this mod 5.8 seconds (median of
-3 and 4 runs). Results depend on the disks and on antivirus settings.
+## Benchmarks
+
+| Copy | Windows | With this mod | Gain |
+|---|---|---|---|
+| 10,000 small files (84 MB) in one folder | 90 s | 5.8 s | about 15x |
+| 18 GB (6 files of 3 GB) | 61 s | 45 s | about 1.4x |
+
+Copied from one NVMe SSD to another on Windows 11 with version 1.0.0; lower is
+better.
+
+- Small files: pasted in Explorer, median of 3 runs without the mod and 4 with it.
+- Big files: median of 3 runs each, taken in turns. Measured outside Explorer,
+  with test programs that run the mod's copy code and Windows' own copy, until
+  the data was on the disk. Runs took 42 to 45 s with the mod's code and 51 to
+  82 s with Windows'.
+
+Results depend on the disks and on antivirus settings.
 
 ## When the mod steps in
 
-Only for a plain **copy** (Ctrl+C / Ctrl+V, Copy here, a drag to another drive)
-of files and folders between local NTFS, exFAT or FAT drives, when nothing at
-the destination has the same name. Everything else is left to Windows exactly
-as before:
+For a **copy** (Ctrl+C / Ctrl+V, Copy here, a drag to another drive) and for a
+**move to another drive** (Ctrl+X / Ctrl+V) of files and folders between local
+NTFS, exFAT or FAT drives.
 
-- moves (cut and paste), deletes, renames
-- any name conflict (so the Replace or Skip window still works as usual)
+If a copy finds files of the same name at the destination, the mod copies the
+new files, and Windows then asks about the others with its usual Replace or Skip
+window. When most of the files are there already, Windows does the whole copy.
+
+Everything else is left to Windows exactly as before:
+
+- moves within one drive (instant already), moves with a name conflict, moves of
+  Documents, Downloads and the like, deletes, renames
 - a copy into the same folder ("- Copy" names)
 - a single file under 256 MB (nothing to gain)
 - zip folders, phones, libraries that are not folders, ReFS and Dev Drive
@@ -53,23 +75,33 @@ as before:
 
 ## Safety
 
-- Existing files are never overwritten.
+- The mod never overwrites a file. Only Windows does, after asking.
 - Big files are written under a temporary name and renamed when complete, so a
   half copy never has the real name. Cancel removes the temporary file.
+- A move removes nothing before everything has been copied. After Cancel, or
+  when the destination is full, the source is still complete, and what was
+  copied so far stays at the destination too.
+- Then each source file is removed only if it did not change meanwhile and its
+  copy has the full size. Unless the destination is a hard disk, the copy is
+  also written out to the disk first. Folders are removed only when empty.
 - Anything Darter's engine cannot copy (a locked or protected file, a link, a
   cloud placeholder that is not on the disk, an access-denied folder) is
-  handed to Windows' own copy at the end, with its usual messages and
-  administrator prompt.
+  handed to Windows at the end, with its usual messages and administrator
+  prompt.
 - Turning the mod off or updating it waits for running file operations to
   finish.
 
 ## Differences from Windows' copy
 
-- Undo (Ctrl+Z) and Redo work as usual. To get the entry into Explorer's
-  history, each copied file or folder at the top is briefly renamed before the
-  copy window closes. The "Undo with Ctrl+Z" setting turns this off.
-- A copy of more than 100 separately selected files and folders gets no Undo
-  entry (a folder counts as one). Ctrl+Z then undoes the operation before it.
+- Undo (Ctrl+Z) and Redo work as usual, except that Redo cannot repeat the move
+  of a folder that was undone. To get the entry into Explorer's
+  history, each copied or moved file or folder at the top is briefly renamed at
+  the end. The "Undo with Ctrl+Z" setting turns this off.
+- A copy or move of more than 100 separately selected files and folders gets no
+  Undo entry (a folder counts as one; when copying into a folder that is there
+  already, each new thing in it counts). Ctrl+Z then undoes the operation before
+  it.
+- Files that Windows replaced get an Undo entry of their own.
 - If Explorer ends while the entry is being recorded, items can be left with a
   `.~dfc-undo` name; the mod renames them back the next time it loads.
 - Folder attributes and times are copied too, after the files.
@@ -85,32 +117,56 @@ Darter, the command-line and right-click tool:
 /*
 - workers: 0
   $name: Parallel copies
+  $name:tr-TR: Aynı anda kopyalanan dosya sayısı
   $description: >-
     How many files are copied at the same time. 0 picks it from the disks:
     16 on SSDs, 2 with a hard disk, 1 when both sides are on one hard disk.
+  $description:tr-TR: >-
+    Aynı anda kaç dosyanın kopyalanacağı. 0 sayıyı disklere göre seçer: SSD'de
+    16, hard disk varsa 2, iki taraf da aynı hard diskteyse 1.
 - largeEngine: darter
   $name: Engine for files of 256 MB and more
+  $name:tr-TR: 256 MB ve üzeri dosyaların motoru
   $options:
   - darter: Darter's engine (pipelined, unbuffered)
   - windows: Windows' engine
+  $options:tr-TR:
+  - darter: Darter'ın motoru (okuma ve yazma aynı anda, önbelleksiz)
+  - windows: Windows'un motoru
+- moves: true
+  $name: Also speed up moves to another drive
+  $name:tr-TR: Başka sürücüye taşımayı da hızlandır
+  $description: >-
+    A move to another drive is a copy, after which the source is removed. The
+    source is only removed once everything has been copied. Moves within one
+    drive are instant already and stay with Windows.
+  $description:tr-TR: >-
+    Başka sürücüye taşıma, kopyalayıp sonra kaynağı silmektir. Kaynak ancak her
+    şey kopyalandıktan sonra silinir. Aynı sürücü içindeki taşımalar zaten
+    anında biter, onları Windows yapar.
 - networkDrives: false
   $name: Also speed up copies to and from network shares
+  $name:tr-TR: Ağ paylaşımlarıyla kopyalamayı da hızlandır
   $description: >-
     Off by default: network shares can copy on the server side, which Windows
     does better. Big files always use Windows' engine on a network share.
+  $description:tr-TR: >-
+    Varsayılan olarak kapalı: ağ paylaşımları sunucu tarafında kopyalayabilir,
+    bunu Windows daha iyi yapar. Büyük dosyalar ağda hep Windows'un motorunu
+    kullanır.
 - undo: true
   $name: Undo with Ctrl+Z
   $name:tr-TR: Ctrl+Z ile geri alma
   $description: >-
-    Adds the mod's copies to Explorer's Undo history. For this, each copied file
-    or folder at the top is briefly renamed when the copy ends. Copies of more
-    than 100 separately selected items are not added. Off: no renaming, and
-    Ctrl+Z does not undo a copy made by the mod.
+    Adds the mod's copies and moves to Explorer's Undo history. For this, each
+    file or folder at the top is briefly renamed at the end. Copies and moves of
+    more than 100 separately selected items are not added. Off: no renaming, and
+    Ctrl+Z does not undo what the mod did.
   $description:tr-TR: >-
-    Eklentinin kopyalarını Gezgin'in geri alma geçmişine ekler. Bunun için kopya
-    bitince en üstteki her dosya ya da klasör kısa süreliğine yeniden
-    adlandırılır. Tek tek seçilmiş 100'den fazla öğenin kopyası eklenmez.
-    Kapalıyken ad değiştirilmez ve Ctrl+Z eklentinin kopyasını geri almaz.
+    Eklentinin kopyalama ve taşımalarını Gezgin'in geri alma geçmişine ekler.
+    Bunun için iş bitince en üstteki her dosya ya da klasör kısa süreliğine
+    yeniden adlandırılır. Tek tek seçilmiş 100'den fazla öğe eklenmez. Kapalıyken
+    ad değiştirilmez ve Ctrl+Z eklentinin yaptığını geri almaz.
 */
 // ==/WindhawkModSettings==
 
@@ -125,6 +181,7 @@ Darter, the command-line and right-click tool:
 #include <deque>
 #include <map>
 #include <memory>
+#include <set>
 #include <iterator>
 #include <string>
 #include <unordered_map>
@@ -142,6 +199,7 @@ struct Settings {
     bool darterLarge = true;  // Darter's engine for large files
     bool network = false;     // also handle network shares
     bool undo = true;         // add copies to Explorer's Undo history
+    bool moves = true;        // also handle moves to another drive
 };
 
 constexpr uint64_t kLargeLimit = 256ull << 20;  // Darter's --large-limit default
@@ -305,6 +363,28 @@ VolumeClass ClassifyVolume(const std::wstring& path) {
     return VolumeClass::Other;
 }
 
+// `unknown`: the answer when the volume does not tell.
+bool HoldsStreams(const std::wstring& path, bool unknown) {
+    wchar_t root[MAX_PATH + 1] = {};
+    DWORD flags = 0;
+    if (!GetVolumePathNameW(Verbatim(path).c_str(), root, MAX_PATH) ||
+        !GetVolumeInformationW(root, nullptr, 0, nullptr, nullptr, &flags, nullptr, 0))
+        return unknown;
+    return (flags & FILE_NAMED_STREAMS) != 0;
+}
+
+// True only when both are known and differ: a move between them has to copy.
+bool OnDifferentVolumes(const std::wstring& a, const std::wstring& b) {
+    wchar_t name[2][64] = {};
+    const std::wstring* path[] = {&a, &b};
+    for (int i = 0; i < 2; i++) {
+        wchar_t root[MAX_PATH + 2] = {};
+        if (!GetVolumePathNameW(Verbatim(*path[i]).c_str(), root, MAX_PATH)) return false;
+        if (!GetVolumeNameForVolumeMountPointW(root, name[i], ARRAYSIZE(name[i]))) return false;
+    }
+    return _wcsicmp(name[0], name[1]) != 0;
+}
+
 // How large files are copied in one run (Darter's bigcopy::Plan).
 struct Plan {
     bool darter = true;
@@ -381,6 +461,7 @@ struct TopItem {
     std::wstring destFolder;
     std::wstring name;
     WIN32_FILE_ATTRIBUTE_DATA data = {};
+    bool existed = false;  // something had this name at the destination already
     std::wstring Dst() const { return Join(destFolder, name); }
     bool IsDir() const {
         return (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
@@ -392,24 +473,42 @@ struct Fallback {
     std::wstring src;
     std::wstring destFolder;
     std::wstring name;
+    bool fresh = false;  // directly in a folder that was there before
 };
+
+constexpr size_t kNoFolder = ~(size_t)0;
 
 struct Job {
     std::wstring src;
     std::wstring dst;
+    size_t folder = kNoFolder;  // its place in Shared::dirs; none: a top item
+    bool fresh = false;         // as in Fallback
     uint64_t size = 0;
     DWORD attrs = 0;
     FILETIME created = {}, accessed = {}, written = {};
 };
 
 struct DirTimes {
-    std::wstring dst;
+    std::wstring src, dst;
+    bool made = false;  // by this copy; a folder that was there keeps its times
     DWORD attrs = 0;
     FILETIME created = {}, accessed = {}, written = {};
 };
 
+// A file of a move that has arrived. Its source is removed at the very end.
+struct Arrived {
+    size_t folder = kNoFolder;
+    std::wstring name;     // in the folder; the whole source path without one
+    std::wstring dst;      // only without a folder
+    uint64_t size = 0;
+    FILETIME written = {};
+};
+
 struct Shared {
     Settings settings;
+    bool move = false;
+    bool noStreams = false;  // named streams of the source would be lost
+    bool flush = false;      // write copies out before their sources are removed
     Plan plan;
     int workers = 1;
 
@@ -434,6 +533,21 @@ struct Shared {
     std::vector<Fallback> fallback;
     std::vector<DirTimes> dirs;
     std::vector<std::wstring> notes;  // problems Windows cannot fix for us
+    std::vector<Arrived> arrived;     // moves only
+    // What this copy added to folders that were there before: the top items,
+    // and with a merged folder the new things inside it. For Undo.
+    static constexpr size_t kMaxFresh = 1000;  // more is never recorded
+    std::vector<TopItem> fresh;
+    void AddFresh(const std::wstring& src, const std::wstring& dst, DWORD attrs) {
+        SrwGuard g(&lock);
+        if (fresh.size() >= kMaxFresh) return;
+        TopItem t;
+        t.src = src;
+        t.destFolder = ParentOf(dst);
+        t.name = FileNameOf(dst);
+        t.data.dwFileAttributes = attrs;
+        fresh.push_back(std::move(t));
+    }
 
     // Files being copied right now, for the progress window. Several run at
     // once; the window keeps one name while that file is being copied, so it
@@ -478,9 +592,9 @@ struct Shared {
         cancelFlag = TRUE;
         jobs.Close();
     }
-    void AddFallback(const std::wstring& src, const std::wstring& dst) {
+    void AddFallback(const std::wstring& src, const std::wstring& dst, bool isFresh) {
         SrwGuard g(&lock);
-        fallback.push_back({src, ParentOf(dst), FileNameOf(dst)});
+        fallback.push_back({src, ParentOf(dst), FileNameOf(dst), isFresh});
     }
     void Note(std::wstring s) {
         SrwGuard g(&lock);
@@ -816,7 +930,8 @@ DWORD CopyLarge(Shared* sh, const Job& job) {
     uint64_t added = 0;
     // A file that already has the temp name is someone's data, or what an
     // interrupted copy left: never written over. Windows' copy takes this one.
-    DWORD err = Exists(tmp) ? ERROR_FILE_EXISTS : ERROR_NOT_SUPPORTED;
+    // The same when the real name is taken: Windows asks what to do.
+    DWORD err = Exists(tmp) || Exists(job.dst) ? ERROR_FILE_EXISTS : ERROR_NOT_SUPPORTED;
     if (err == ERROR_NOT_SUPPORTED && sh->plan.darter && DarterCanDo(job)) {
         bool made = false;
         err = DarterEngine(sh, job, tmp, &added, &made);
@@ -889,17 +1004,62 @@ bool Fatal(DWORD e) {
     return e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL;
 }
 
+// Opens a file or folder to remove it later on. Nobody may be writing to it.
+HANDLE OpenToRemove(const std::wstring& path) {
+    return CreateFileW(Verbatim(path).c_str(), DELETE | FILE_READ_ATTRIBUTES,
+                       FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                       FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+}
+
+// Named streams, other than the "downloaded from the internet" mark.
+bool HasStreams(const std::wstring& path) {
+    WIN32_FIND_STREAM_DATA d;
+    HANDLE f = FindFirstStreamW(Verbatim(path).c_str(), FindStreamInfoStandard, &d, 0);
+    if (f == INVALID_HANDLE_VALUE) return GetLastError() != ERROR_HANDLE_EOF;
+    bool found = false;
+    do {
+        if (wcscmp(d.cStreamName, L"::$DATA") && wcscmp(d.cStreamName, L":Zone.Identifier:$DATA"))
+            found = true;
+    } while (!found && FindNextStreamW(f, &d));
+    FindClose(f);
+    return found;
+}
+
+// False: Windows moves this file, with its own questions. That is one that
+// could not be removed afterwards, or would lose data on the way.
+bool CanMove(Shared* sh, const Job& job) {
+    Handle h(OpenToRemove(job.src));
+    return h.Ok() && !(sh->noStreams && HasStreams(job.src));
+}
+
 void HandleJob(Shared* sh, const Job& job) {
+    if (sh->move && !CanMove(sh, job)) {
+        sh->AddFallback(job.src, job.dst, job.fresh);
+        sh->filesDone++;
+        return;
+    }
     for (int attempt = 0;; attempt++) {
         DWORD err = job.size >= kLargeLimit ? CopyLarge(sh, job) : CopyMid(sh, job);
         if (!err) {
+            if (job.fresh) sh->AddFresh(job.src, job.dst, job.attrs);
+            if (sh->move) {
+                Arrived a;
+                a.folder = job.folder;
+                a.name = job.folder == kNoFolder ? job.src : FileNameOf(job.src);
+                if (job.folder == kNoFolder) a.dst = job.dst;
+                a.size = job.size;
+                a.written = job.written;
+                SrwGuard g(&sh->lock);
+                sh->arrived.push_back(std::move(a));
+            }
             sh->filesDone++;
             return;
         }
         if (sh->stop) return;
         if (Fatal(err)) {
             sh->fatalError = err;
-            sh->AddFallback(job.src, job.dst);  // Windows shows its own message
+            // Windows shows its own message.
+            sh->AddFallback(job.src, job.dst, job.fresh);
             sh->Stop();
             return;
         }
@@ -909,7 +1069,7 @@ void HandleJob(Shared* sh, const Job& job) {
             continue;
         }
         // Locked, protected, already there, ...: Windows asks the user.
-        sh->AddFallback(job.src, job.dst);
+        sh->AddFallback(job.src, job.dst, job.fresh);
         sh->filesDone++;
         return;
     }
@@ -939,12 +1099,12 @@ struct ScanArg {
 
 bool QueueFile(Shared* sh, const std::wstring& src, const std::wstring& dst,
                uint64_t size, DWORD attrs, const FILETIME& c, const FILETIME& a,
-               const FILETIME& w) {
+               const FILETIME& w, size_t folder, bool fresh) {
     sh->filesTotal++;
     sh->bytesTotal += size;
     if (attrs & kNotOnDisk) {
         // Links and cloud placeholders: Windows knows how to handle them.
-        sh->AddFallback(src, dst);
+        sh->AddFallback(src, dst, fresh);
         sh->filesDone++;
         sh->bytesDone += size;
         return true;
@@ -957,6 +1117,8 @@ bool QueueFile(Shared* sh, const std::wstring& src, const std::wstring& dst,
     j.created = c;
     j.accessed = a;
     j.written = w;
+    j.folder = folder;
+    j.fresh = fresh;
     return sh->jobs.Push(std::move(j));
 }
 
@@ -965,9 +1127,10 @@ void ScanFolder(Shared* sh, const std::wstring& srcRoot, const std::wstring& dst
     struct Entry {
         std::wstring src, dst;
         DirTimes times;
+        bool fresh;  // directly in a folder that was there before
     };
     std::vector<Entry> stack;
-    stack.push_back({srcRoot, dstRoot, rootTimes});
+    stack.push_back({srcRoot, dstRoot, rootTimes, true});
     while (!stack.empty() && !sh->stop) {
         Entry e = std::move(stack.back());
         stack.pop_back();
@@ -979,18 +1142,46 @@ void ScanFolder(Shared* sh, const std::wstring& srcRoot, const std::wstring& dst
                                     FIND_FIRST_EX_LARGE_FETCH);
         if (f == INVALID_HANDLE_VALUE) {
             // Access denied and the like: Windows asks (and can elevate).
-            sh->AddFallback(e.src, e.dst);
+            sh->AddFallback(e.src, e.dst, e.fresh);
             continue;
         }
-        if (!CreateDirectoryW(Verbatim(e.dst).c_str(), nullptr) &&
-            GetLastError() != ERROR_ALREADY_EXISTS) {
+        // A folder that could not be removed afterwards: Windows moves it.
+        if (sh->move && !Handle(OpenToRemove(e.src)).Ok()) {
             FindClose(f);
-            sh->AddFallback(e.src, e.dst);
+            sh->AddFallback(e.src, e.dst, e.fresh);
             continue;
         }
+        const bool made = CreateDirectoryW(Verbatim(e.dst).c_str(), nullptr) != FALSE;
+        if (!made) {
+            // Files go into a folder of that name too, the ones it already has
+            // are left for Windows to ask about. Not into a link, and a move
+            // only makes new folders.
+            const DWORD there = GetLastError() == ERROR_ALREADY_EXISTS
+                                    ? GetFileAttributesW(Verbatim(e.dst).c_str())
+                                    : INVALID_FILE_ATTRIBUTES;
+            if (sh->move || there == INVALID_FILE_ATTRIBUTES ||
+                !(there & FILE_ATTRIBUTE_DIRECTORY) || (there & FILE_ATTRIBUTE_REPARSE_POINT)) {
+                FindClose(f);
+                sh->AddFallback(e.src, e.dst, e.fresh);
+                continue;
+            }
+        } else if (e.fresh) {
+            sh->AddFresh(e.src, e.dst, FILE_ATTRIBUTE_DIRECTORY);
+        }
+        // Asked for again: a listing can show an outdated time for a folder.
+        WIN32_FILE_ATTRIBUTE_DATA now;
+        if (GetFileAttributesExW(Verbatim(e.src).c_str(), GetFileExInfoStandard, &now)) {
+            e.times.created = now.ftCreationTime;
+            e.times.accessed = now.ftLastAccessTime;
+            e.times.written = now.ftLastWriteTime;
+        }
+        e.times.src = e.src;
         e.times.dst = e.dst;
+        e.times.made = made;
+        size_t folder;
         {
             SrwGuard g(&sh->lock);
+            folder = sh->dirs.size();
             sh->dirs.push_back(e.times);
         }
         bool ok = true;
@@ -1000,7 +1191,7 @@ void ScanFolder(Shared* sh, const std::wstring& srcRoot, const std::wstring& dst
             std::wstring cs = Join(e.src, n), cd = Join(e.dst, n);
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                 if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
-                    sh->AddFallback(cs, cd);  // junction or folder link
+                    sh->AddFallback(cs, cd, !made);  // junction or folder link
                     continue;
                 }
                 DirTimes t;
@@ -1008,11 +1199,11 @@ void ScanFolder(Shared* sh, const std::wstring& srcRoot, const std::wstring& dst
                 t.created = fd.ftCreationTime;
                 t.accessed = fd.ftLastAccessTime;
                 t.written = fd.ftLastWriteTime;
-                stack.push_back({cs, cd, t});
+                stack.push_back({cs, cd, t, !made});
             } else {
                 uint64_t size = ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
                 if (!QueueFile(sh, cs, cd, size, fd.dwFileAttributes, fd.ftCreationTime,
-                               fd.ftLastAccessTime, fd.ftLastWriteTime)) {
+                               fd.ftLastAccessTime, fd.ftLastWriteTime, folder, !made)) {
                     ok = false;  // stopped
                     break;
                 }
@@ -1041,7 +1232,8 @@ DWORD WINAPI ScanThread(void* param) {
         } else {
             uint64_t size = ((uint64_t)d.nFileSizeHigh << 32) | d.nFileSizeLow;
             if (!QueueFile(sh, it.src, it.Dst(), size, d.dwFileAttributes,
-                           d.ftCreationTime, d.ftLastAccessTime, d.ftLastWriteTime))
+                           d.ftCreationTime, d.ftLastAccessTime, d.ftLastWriteTime,
+                           kNoFolder, true))
                 break;
         }
     }
@@ -1088,6 +1280,7 @@ DWORD WINAPI CountThread(void* param) {
 // Folder times and attributes, as the last step (writing files changes them).
 void ApplyDirTimes(Shared* sh) {
     for (auto it = sh->dirs.rbegin(); it != sh->dirs.rend(); ++it) {
+        if (!it->made) continue;
         Handle h(CreateFileW(Verbatim(it->dst).c_str(), FILE_WRITE_ATTRIBUTES,
                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                              nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr));
@@ -1182,8 +1375,9 @@ void WaitAlive(HANDLE t, Shared* sh, Ui* ui) {
 
 // Copies the items. Folder times are applied by FinishDirs, after any
 // fallback copy has run.
+// A move is only copied here; RemoveSources does the rest.
 Result Run(const std::vector<TopItem>& items, const Settings& s, Ui* ui,
-           std::unique_ptr<Shared>* keep) {
+           std::unique_ptr<Shared>* keep, bool move = false) {
     DWORD start = GetTickCount();
     Result res;
     const std::wstring& src = items.front().src;
@@ -1197,6 +1391,19 @@ Result Run(const std::vector<TopItem>& items, const Settings& s, Ui* ui,
     auto sh = std::make_unique<Shared>((size_t)workers * 64);
     sh->settings = s;
     sh->workers = workers;
+    sh->move = move;
+    // Not asked about between FAT drives: a source there has no named streams, and
+    // listing them fails, which would send every file to Windows.
+    if (move && !HoldsStreams(dst, false)) {
+        std::wstring folder;
+        for (const TopItem& t : items) {
+            if (sh->noStreams) break;
+            if (ParentOf(t.src) == folder) continue;
+            folder = ParentOf(t.src);
+            sh->noStreams = HoldsStreams(t.src, true);
+        }
+    }
+    sh->flush = kd != DiskKind::Hdd;  // far too slow there, one file at a time
     sh->plan = PlanFor(hdd, same);
     bool network = ClassifyVolume(src) == VolumeClass::Network ||
                    ClassifyVolume(dst) == VolumeClass::Network;
@@ -1221,7 +1428,8 @@ Result Run(const std::vector<TopItem>& items, const Settings& s, Ui* ui,
     if (!scanner) {
         // Could not start: hand everything to Windows.
         sh->Stop();
-        for (const auto& it : items) res.fallback.push_back({it.src, it.destFolder, it.name});
+        for (const auto& it : items)
+            res.fallback.push_back({it.src, it.destFolder, it.name, true});
         sh->stop = false;
     } else {
         WaitAlive(scanner, sh.get(), ui);
@@ -1261,6 +1469,144 @@ void FinishDirs(Shared* sh) {
     if (sh) ApplyDirTimes(sh);
 }
 
+// --- Moves: removing the sources ---------------------------------------------
+//
+// Runs only after everything has been copied, and never after Cancel or a full
+// disk, so an interrupted move leaves every source file where it was. A file is
+// removed only if it is still the one that was copied and its copy is complete,
+// and a folder only when it is empty: whatever was added to it meanwhile, or was
+// not copied, stays.
+
+// Removes what the handle is open on. Fails on a folder that is not empty.
+bool RemoveOpen(HANDLE h, DWORD attrs) {
+    FILE_DISPOSITION_INFO_EX ex = {};
+    ex.Flags = FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS |
+               FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE;
+    if (SetFileInformationByHandle(h, FileDispositionInfoEx, &ex, sizeof(ex))) return true;
+    const DWORD err = GetLastError();
+    // FAT and exFAT do not know the call above.
+    if (err != ERROR_INVALID_PARAMETER && err != ERROR_INVALID_FUNCTION &&
+        err != ERROR_NOT_SUPPORTED)
+        return false;
+    FILE_DISPOSITION_INFO plain = {TRUE};
+    if (attrs & FILE_ATTRIBUTE_READONLY) {
+        SetLastError(ERROR_ACCESS_DENIED);  // see RemoveSource
+        return false;
+    }
+    return SetFileInformationByHandle(h, FileDispositionInfo, &plain, sizeof(plain)) != 0;
+}
+
+struct Sources {
+    Shared* sh;
+    std::atomic<size_t> next{0};
+    std::atomic<uint64_t> removed{0}, kept{0};
+    void Keep(const std::wstring& src, const wchar_t* why) {
+        if (kept++ < 20) sh->Note(why + src);
+    }
+};
+
+void RemoveSource(Sources* s, const std::wstring& src, const std::wstring& dst, uint64_t size,
+                  const FILETIME& written) {
+    Handle h(OpenToRemove(src));
+    for (int i = 0; i < 10 && !h.Ok() && Retryable(GetLastError()); i++) {
+        Sleep(50);
+        h.h = OpenToRemove(src);
+    }
+    if (!h.Ok()) {
+        const DWORD err = GetLastError();
+        if (err != ERROR_FILE_NOT_FOUND && err != ERROR_PATH_NOT_FOUND)
+            s->Keep(src, L"Copied, but could not be removed from the source: ");
+        return;
+    }
+    // With the file held, so that nobody changes it between here and the end.
+    BY_HANDLE_FILE_INFORMATION now;
+    if (!GetFileInformationByHandle(h.h, &now) ||
+        (((uint64_t)now.nFileSizeHigh << 32) | now.nFileSizeLow) != size ||
+        CompareFileTime(&now.ftLastWriteTime, &written) != 0) {
+        s->Keep(src, L"Changed during the move, so the source was kept: ");
+        return;
+    }
+    WIN32_FILE_ATTRIBUTE_DATA copy;
+    if (!GetFileAttributesExW(Verbatim(dst).c_str(), GetFileExInfoStandard, &copy) ||
+        (copy.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (((uint64_t)copy.nFileSizeHigh << 32) | copy.nFileSizeLow) != size) {
+        s->Keep(src, L"The copy is not complete, so the source was kept: ");
+        return;
+    }
+    // Windows writes small files to the disk a while after they were copied. Not
+    // here: a power cut must not find the source gone and the copy still empty.
+    if (s->sh->flush) {
+        const std::wstring path = Verbatim(dst);
+        // A read-only file does not open for writing.
+        const bool readOnly = (copy.dwFileAttributes & FILE_ATTRIBUTE_READONLY) != 0;
+        if (readOnly)
+            SetFileAttributesW(path.c_str(), copy.dwFileAttributes & ~FILE_ATTRIBUTE_READONLY);
+        Handle c(CreateFileW(path.c_str(), GENERIC_WRITE,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                             OPEN_EXISTING, 0, nullptr));
+        if (readOnly) SetFileAttributesW(path.c_str(), copy.dwFileAttributes);
+        if (c.Ok() && !FlushFileBuffers(c.h)) {
+            s->Keep(src, L"The copy could not be written out, so the source was kept: ");
+            return;
+        }
+    }
+    if (!RemoveOpen(h.h, now.dwFileAttributes)) {
+        bool gone = false;
+        if (now.dwFileAttributes & FILE_ATTRIBUTE_READONLY) {
+            const std::wstring path = Verbatim(src);
+            SetFileAttributesW(path.c_str(), now.dwFileAttributes & ~FILE_ATTRIBUTE_READONLY);
+            gone = RemoveOpen(h.h, 0);
+            if (!gone) SetFileAttributesW(path.c_str(), now.dwFileAttributes);
+        }
+        if (!gone) {
+            s->Keep(src, L"Copied, but could not be removed from the source: ");
+            return;
+        }
+    }
+    s->removed++;
+}
+
+DWORD WINAPI RemoveThread(void* param) {
+    auto* s = static_cast<Sources*>(param);
+    const Shared* sh = s->sh;
+    for (size_t i; (i = s->next++) < sh->arrived.size();) {
+        const Arrived& a = sh->arrived[i];
+        if (a.folder == kNoFolder)
+            RemoveSource(s, a.name, a.dst, a.size, a.written);
+        else
+            RemoveSource(s, Join(sh->dirs[a.folder].src, a.name),
+                         Join(sh->dirs[a.folder].dst, a.name), a.size, a.written);
+    }
+    return 0;
+}
+
+// Returns how many files were removed. The caller has checked that the copy ran
+// to its end.
+uint64_t RemoveSources(Shared* sh) {
+    if (!sh || !sh->move || sh->stop || sh->fatalError) return 0;
+    Sources s{sh};
+    std::vector<HANDLE> threads;
+    const size_t want = std::min<size_t>({(size_t)sh->workers, 8, sh->arrived.size() / 64});
+    for (size_t i = 0; i < want; i++)
+        if (HANDLE t = CreateThread(nullptr, 0, RemoveThread, &s, 0, nullptr)) threads.push_back(t);
+    if (threads.empty()) RemoveThread(&s);
+    for (HANDLE t : threads) {
+        WaitAlive(t, sh, nullptr);
+        CloseHandle(t);
+    }
+    // The folders, inner ones first.
+    for (auto it = sh->dirs.rbegin(); it != sh->dirs.rend(); ++it) {
+        const std::wstring path = Verbatim(it->src);
+        const DWORD attrs = GetFileAttributesW(path.c_str());
+        if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        if (RemoveDirectoryW(path.c_str())) continue;
+        if (!(attrs & FILE_ATTRIBUTE_READONLY) || GetLastError() == ERROR_DIR_NOT_EMPTY) continue;
+        SetFileAttributesW(path.c_str(), attrs & ~FILE_ATTRIBUTE_READONLY);
+        if (!RemoveDirectoryW(path.c_str())) SetFileAttributesW(path.c_str(), attrs);
+    }
+    return s.removed;
+}
+
 // --- Undo journal ------------------------------------------------------------
 //
 // While an Undo entry is recorded (RecordUndo below) copied items carry a
@@ -1294,7 +1640,8 @@ struct Swap {
     std::wstring real, aside;
 };
 
-// One "aside<TAB>real" line per item. The handle stays open without sharing
+// One "aside<TAB>real" line per item; without an aside name, `real` is only a
+// stand-in to remove (where a moved item came from). The handle stays open without sharing
 // while the renaming runs, so another Explorer process leaves the journal alone.
 HANDLE WriteUndoJournal(const std::wstring& path, const std::vector<Swap>& swaps) {
     std::wstring text;
@@ -1314,9 +1661,17 @@ HANDLE WriteUndoJournal(const std::wstring& path, const std::vector<Swap>& swaps
 // Gives one item its name back, if it still has the temporary one. Only a
 // stand-in is removed to make room; anything else under the name stays.
 bool RestoreSwap(const Swap& w) {
-    if (GetFileAttributesW(Verbatim(w.aside).c_str()) == INVALID_FILE_ATTRIBUTES)
-        // Gone: nothing to do. A drive that is not there now: try again later.
-        return GetLastError() == ERROR_FILE_NOT_FOUND;
+    if (w.aside.empty()) {
+        RemoveStandIn(w.real);
+        return true;
+    }
+    if (GetFileAttributesW(Verbatim(w.aside).c_str()) == INVALID_FILE_ATTRIBUTES) {
+        const DWORD err = GetLastError();
+        if (err == ERROR_FILE_NOT_FOUND) return true;  // gone: nothing to do
+        // Its folder is gone too. A drive that is not there now gives the same
+        // error: then try again later.
+        return err == ERROR_PATH_NOT_FOUND && DriveLetter(w.aside) && Exists(w.aside.substr(0, 3));
+    }
     RemoveStandIn(w.real);
     return RenameWait(w.aside, w.real, GetTickCount64() + 500);
 }
@@ -1456,6 +1811,7 @@ struct OpState {
     HWND owner = nullptr;
     bool unsupported = false;
     const wchar_t* why = nullptr;  // first reason, for the log
+    bool move = false;             // of all items; a mix is left to Windows
     std::vector<TopItem> items;
     std::vector<std::pair<DWORD, IFileOperationProgressSink*>> sinks;  // AddRef'd
 };
@@ -1509,10 +1865,13 @@ std::wstring FsPath(IShellItem* item) {
     return s;
 }
 
-// Records one queued copy. False: not a plain file-system copy.
-bool AddItem(OpState& s, IShellItem* item, const std::wstring& destFolder, LPCWSTR name) {
+// Records one queued copy or move. False: not a plain one in the file system.
+bool AddItem(OpState& s, IShellItem* item, const std::wstring& destFolder, LPCWSTR name,
+             bool move) {
     std::wstring src = FsPath(item);
     if (src.empty() || destFolder.empty()) return false;
+    if (!s.items.empty() && s.move != move) return false;
+    s.move = move;
     TopItem t;
     t.src = src;
     t.destFolder = destFolder;
@@ -1669,15 +2028,6 @@ HRESULT STDMETHODCALLTYPE RenameItems_Hook(IFileOperation* op, IUnknown* i, LPCW
     MarkUnsupported(op, L"rename");
     return g_RenameItems(op, i, n);
 }
-HRESULT STDMETHODCALLTYPE MoveItem_Hook(IFileOperation* op, IShellItem* i, IShellItem* d,
-                                        LPCWSTR n, IFileOperationProgressSink* s) {
-    MarkUnsupported(op, L"move");
-    return g_MoveItem(op, i, d, n, s);
-}
-HRESULT STDMETHODCALLTYPE MoveItems_Hook(IFileOperation* op, IUnknown* i, IShellItem* d) {
-    MarkUnsupported(op, L"move");
-    return g_MoveItems(op, i, d);
-}
 HRESULT STDMETHODCALLTYPE DeleteItem_Hook(IFileOperation* op, IShellItem* i,
                                           IFileOperationProgressSink* s) {
     MarkUnsupported(op, L"delete");
@@ -1693,27 +2043,22 @@ HRESULT STDMETHODCALLTYPE NewItem_Hook(IFileOperation* op, IShellItem* d, DWORD 
     return g_NewItem(op, d, a, n, t, s);
 }
 
-HRESULT STDMETHODCALLTYPE CopyItem_Hook(IFileOperation* op, IShellItem* item, IShellItem* dest,
-                                        LPCWSTR name, IFileOperationProgressSink* sink) {
-    HRESULT hr = g_CopyItem(op, item, dest, name, sink);
-    if (FAILED(hr) || t_bypass) return hr;
+void QueueItem(IFileOperation* op, IShellItem* item, IShellItem* dest, LPCWSTR name,
+               IFileOperationProgressSink* sink, bool move) {
     if (sink) {
         MarkUnsupported(op, L"per-item progress sink");
-        return hr;
+        return;
     }
     std::wstring folder = FsPath(dest);
     SrwGuard g(&g_lock);
     OpState& s = StateLocked(op);
-    if (!s.unsupported && !AddItem(s, item, folder, name)) {
+    if (!s.unsupported && !AddItem(s, item, folder, name, move)) {
         s.unsupported = true;
         s.why = L"not a file system item";
     }
-    return hr;
 }
 
-HRESULT STDMETHODCALLTYPE CopyItems_Hook(IFileOperation* op, IUnknown* items, IShellItem* dest) {
-    HRESULT hr = g_CopyItems(op, items, dest);
-    if (FAILED(hr) || t_bypass) return hr;
+void QueueItems(IFileOperation* op, IUnknown* items, IShellItem* dest, bool move) {
     std::vector<IShellItem*> list;
     bool ok = items && CollectItems(items, list);
     std::wstring folder = FsPath(dest);
@@ -1722,7 +2067,7 @@ HRESULT STDMETHODCALLTYPE CopyItems_Hook(IFileOperation* op, IUnknown* items, IS
         OpState& s = StateLocked(op);
         for (IShellItem* it : list) {
             if (!ok || s.unsupported) break;
-            if (!AddItem(s, it, folder, nullptr)) ok = false;
+            if (!AddItem(s, it, folder, nullptr, move)) ok = false;
         }
         if (!ok && !s.unsupported) {
             s.unsupported = true;
@@ -1730,18 +2075,164 @@ HRESULT STDMETHODCALLTYPE CopyItems_Hook(IFileOperation* op, IUnknown* items, IS
         }
     }
     for (IShellItem* it : list) it->Release();
+}
+
+HRESULT STDMETHODCALLTYPE CopyItem_Hook(IFileOperation* op, IShellItem* item, IShellItem* dest,
+                                        LPCWSTR name, IFileOperationProgressSink* sink) {
+    HRESULT hr = g_CopyItem(op, item, dest, name, sink);
+    if (SUCCEEDED(hr) && !t_bypass) QueueItem(op, item, dest, name, sink, false);
+    return hr;
+}
+HRESULT STDMETHODCALLTYPE CopyItems_Hook(IFileOperation* op, IUnknown* items, IShellItem* dest) {
+    HRESULT hr = g_CopyItems(op, items, dest);
+    if (SUCCEEDED(hr) && !t_bypass) QueueItems(op, items, dest, false);
+    return hr;
+}
+HRESULT STDMETHODCALLTYPE MoveItem_Hook(IFileOperation* op, IShellItem* item, IShellItem* dest,
+                                        LPCWSTR name, IFileOperationProgressSink* sink) {
+    HRESULT hr = g_MoveItem(op, item, dest, name, sink);
+    if (SUCCEEDED(hr) && !t_bypass) QueueItem(op, item, dest, name, sink, true);
+    return hr;
+}
+HRESULT STDMETHODCALLTYPE MoveItems_Hook(IFileOperation* op, IUnknown* items, IShellItem* dest) {
+    HRESULT hr = g_MoveItems(op, items, dest);
+    if (SUCCEEDED(hr) && !t_bypass) QueueItems(op, items, dest, true);
     return hr;
 }
 
 // --- Deciding -----------------------------------------------------------------
 
+// Moving one of these (Documents, Downloads, ...) also changes a setting, which
+// Windows takes care of. True when one is at `path` or somewhere inside it.
+bool HasKnownFolder(const std::wstring& path, const std::vector<std::wstring>& known) {
+    for (const std::wstring& k : known)
+        if (SameOrInside(k, path)) return true;
+    return false;
+}
+
+std::vector<std::wstring> KnownFolders() {
+    std::vector<std::wstring> out;
+    IKnownFolderManager* m = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_KnownFolderManager, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&m))))
+        return out;
+    KNOWNFOLDERID* ids = nullptr;
+    UINT n = 0;
+    if (SUCCEEDED(m->GetFolderIds(&ids, &n))) {
+        for (UINT i = 0; i < n; i++) {
+            PWSTR p = nullptr;
+            if (SUCCEEDED(SHGetKnownFolderPath(ids[i], KF_FLAG_DONT_VERIFY, nullptr, &p)) && p)
+                out.push_back(p);
+            CoTaskMemFree(p);
+        }
+        CoTaskMemFree(ids);
+    }
+    m->Release();
+    return out;
+}
+
+// A saved web page: Windows keeps "page.htm" and its "page_files" folder together.
+bool HasConnectedFolder(const std::wstring& file) {
+    const size_t dot = file.find_last_of(L'.');
+    if (dot == std::wstring::npos || _wcsnicmp(file.c_str() + dot, L".htm", 4)) return false;
+    WIN32_FIND_DATAW fd;
+    HANDLE f = FindFirstFileW(Verbatim(file.substr(0, dot) + L"?*").c_str(), &fd);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    const size_t stem = FileNameOf(file.substr(0, dot)).size();
+    bool found = false;
+    do {
+        // "_files" is translated ("-Dateien", "_dosyalar"); any such folder counts.
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && wcslen(fd.cFileName) > stem &&
+            wcschr(L"_-.", fd.cFileName[stem]))
+            found = true;
+    } while (!found && FindNextFileW(f, &fd));
+    FindClose(f);
+    return found;
+}
+
+// Explorer's option to ask before two folders are merged.
+bool AsksBeforeMerging() {
+    DWORD hide = 1, size = sizeof(hide);
+    RegGetValueW(HKEY_CURRENT_USER,
+                 L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+                 L"HideMergeConflicts", RRF_RT_REG_DWORD, nullptr, &hide, &size);
+    return hide == 0;
+}
+
+// Copying over an older copy: true when more files are there already than are
+// new. Windows has to replace the first kind either way, and is a little faster
+// when it does the whole copy then. Looks around for half a second at most.
+bool MostlyThere(const std::vector<TopItem>& items) {
+    const ULONGLONG limit = GetTickCount64() + 500;
+    uint64_t taken = 0, fresh = 0;
+    struct Pair {
+        std::wstring src, dst;  // dst is empty for a new folder
+    };
+    std::vector<Pair> stack;
+    auto large = [](DWORD high, DWORD low) {
+        return (((uint64_t)high << 32) | low) >= kLargeLimit;
+    };
+    for (const TopItem& t : items) {
+        if (t.IsDir()) stack.push_back({t.src, t.existed ? t.Dst() : std::wstring()});
+        else if (t.existed) taken++;
+        else if (large(t.data.nFileSizeHigh, t.data.nFileSizeLow)) return false;
+        else fresh++;
+    }
+    auto less = [](const std::wstring& a, const std::wstring& b) {
+        return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE) == CSTR_LESS_THAN;
+    };
+    auto list = [](const std::wstring& dir, auto&& each) {
+        WIN32_FIND_DATAW fd;
+        HANDLE f = FindFirstFileExW(Join(Verbatim(dir), L"*").c_str(), FindExInfoBasic, &fd,
+                                    FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+        if (f == INVALID_HANDLE_VALUE) return;
+        do {
+            if (wcscmp(fd.cFileName, L".") && wcscmp(fd.cFileName, L"..")) each(fd);
+        } while (FindNextFileW(f, &fd));
+        FindClose(f);
+    };
+    while (!stack.empty() && GetTickCount64() < limit) {
+        const Pair p = std::move(stack.back());
+        stack.pop_back();
+        std::set<std::wstring, decltype(less)> there(less);
+        if (!p.dst.empty())
+            list(p.dst, [&](const WIN32_FIND_DATAW& fd) { there.insert(fd.cFileName); });
+        bool found = false;
+        list(p.src, [&](const WIN32_FIND_DATAW& fd) {
+            const bool has = there.count(fd.cFileName) != 0;
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+                    stack.push_back({Join(p.src, fd.cFileName),
+                                     has ? Join(p.dst, fd.cFileName) : std::wstring()});
+            } else if (has) {
+                taken++;
+            } else {
+                fresh++;
+                if (large(fd.nFileSizeHigh, fd.nFileSizeLow)) found = true;
+            }
+        });
+        if (found) return false;  // a new big file: worth it in any case
+    }
+    return taken > fresh;
+}
+
 // Null when Darter can take the whole operation, else the reason it cannot.
-const wchar_t* Check(std::vector<TopItem>& items, const Settings& s) {
+const wchar_t* Check(std::vector<TopItem>& items, const Settings& s, bool move, DWORD flags) {
     if (items.empty()) return L"nothing queued";
-    bool worthIt = items.size() >= 2;
+    if (move && !s.moves) return L"move";
+    if (flags & (FOF_FILESONLY | FOF_NORECURSION | FOFX_PREFERHARDLINK)) return L"unusual flags";
+    // Like Windows' by default, the mod's moves take on the permissions of the
+    // destination folder.
+    if (move && (flags & FOFX_MOVEACLSACROSSVOLUMES)) return L"move with its permissions";
+    size_t fresh = 0;
+    bool worthIt = false;
+    std::vector<std::wstring> known;
+    if (move) known = KnownFolders();
+    if (move && known.empty()) return L"known folders not readable";
     // The volume is asked about once per folder: with thousands of selected
     // files these queries took seconds before the copy window could show.
     std::map<std::wstring, VolumeClass> volumes;
+    std::map<std::pair<std::wstring, std::wstring>, bool> differ;
     auto volumeOf = [&](const std::wstring& path, const std::wstring& folder) {
         auto it = volumes.find(folder);
         if (it == volumes.end()) it = volumes.emplace(folder, ClassifyVolume(path)).first;
@@ -1755,14 +2246,40 @@ const wchar_t* Check(std::vector<TopItem>& items, const Settings& s) {
         DWORD fa = GetFileAttributesW(Verbatim(t.destFolder).c_str());
         if (fa == INVALID_FILE_ATTRIBUTES || !(fa & FILE_ATTRIBUTE_DIRECTORY))
             return L"destination is not a folder";
-        if (Exists(t.Dst())) return L"name conflict";
+        const std::wstring dst = t.Dst();
+        if (SameOrInside(dst, t.src)) return L"into itself";
+        const DWORD there = GetFileAttributesW(Verbatim(dst).c_str());
+        t.existed = there != INVALID_FILE_ATTRIBUTES;
+        if (t.existed) {
+            // The new files of a copy are copied; Windows then asks about the
+            // ones that are there already. Anything less plain is all Windows'.
+            if (move) return L"name conflict in a move";
+            if (flags & FOF_RENAMEONCOLLISION) return L"copy under a new name";
+            if (SameOrInside(t.src, dst)) return L"into a parent folder";
+            if (((there & FILE_ATTRIBUTE_DIRECTORY) != 0) != t.IsDir())
+                return L"a file and a folder with one name";
+            if (there & FILE_ATTRIBUTE_REPARSE_POINT) return L"destination is a link";
+            if (t.IsDir() && AsksBeforeMerging()) return L"asks before merging folders";
+        } else {
+            fresh++;
+        }
         if (t.IsDir()) {
             if (t.data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) return L"folder link";
-            if (SameOrInside(t.Dst(), t.src)) return L"folder into itself";
             worthIt = true;
         } else {
             uint64_t size = ((uint64_t)t.data.nFileSizeHigh << 32) | t.data.nFileSizeLow;
-            if (size >= kLargeLimit && s.darterLarge) worthIt = true;
+            if (size >= kLargeLimit && s.darterLarge && !t.existed) worthIt = true;
+            if (!(flags & FOF_NO_CONNECTED_ELEMENTS) && HasConnectedFolder(t.src))
+                return L"web page with its folder";
+        }
+        if (move) {
+            if (t.data.dwFileAttributes & FILE_ATTRIBUTE_SYSTEM) return L"move of a system item";
+            if (HasKnownFolder(t.src, known)) return L"move of a known folder";
+            const auto pair = std::make_pair(ParentOf(t.src), t.destFolder);
+            auto it = differ.find(pair);
+            if (it == differ.end())
+                it = differ.emplace(pair, OnDifferentVolumes(t.src, t.destFolder)).first;
+            if (!it->second) return L"move on one drive";
         }
         for (VolumeClass c : {volumeOf(t.src, ParentOf(t.src)),
                               volumeOf(t.destFolder, t.destFolder)}) {
@@ -1783,7 +2300,8 @@ const wchar_t* Check(std::vector<TopItem>& items, const Settings& s) {
               });
     for (size_t i = 1; i < targets.size(); i++)
         if (order(targets[i - 1], targets[i]) == CSTR_EQUAL) return L"two items with one name";
-    if (!worthIt) return L"single small file";
+    if (!worthIt && fresh < 2) return L"nothing to gain";
+    if (fresh < items.size() && MostlyThere(items)) return L"most files are there already";
     return nullptr;
 }
 
@@ -1850,7 +2368,7 @@ class CopyWindow : public Ui {
 // where the modern copy window is not available.
 class ClassicWindow : public CopyWindow {
    public:
-    ClassicWindow(HWND owner, const std::vector<TopItem>& items) {
+    ClassicWindow(HWND owner, const std::vector<TopItem>& items, bool move) {
         if (FAILED(CoCreateInstance(CLSID_ProgressDialog, nullptr, CLSCTX_INPROC_SERVER,
                                     IID_PPV_ARGS(&d_))))
             return;
@@ -1860,7 +2378,7 @@ class ClassicWindow : public CopyWindow {
             d_ = nullptr;
             return;
         }
-        d_->SetOperation(SPACTION_COPYING);
+        d_->SetOperation(move ? SPACTION_MOVING : SPACTION_COPYING);
         // Run mode from the start: copying begins while the scan is still
         // going, and the "items found" text of the preflight mode stayed on
         // screen. The totals simply grow until the scan ends.
@@ -1957,7 +2475,7 @@ struct IOperationStatusService : IUnknown {
                                                             IUnknown* reader, REFIID riid,
                                                             void** tile) = 0;
 };
-constexpr int kOperationCopy = 1;
+constexpr int kOperationCopy = 1, kOperationMove = 2;
 constexpr int kModePrepare = 1, kModeRun = 2;
 
 // The window's buttons.
@@ -2050,9 +2568,10 @@ class ModernWindow : public CopyWindow {
         return wanted && wanted();
     }
 
-    ModernWindow(HWND owner, const std::vector<TopItem>& items)
+    ModernWindow(HWND owner, const std::vector<TopItem>& items, bool move)
         : owner_(owner), items_(items), link_(std::make_shared<Link>()) {
         link_->owner = owner;
+        link_->move = move;
         link_->from = ParentOf(items.front().src);
         link_->to = items.front().destFolder;
         link_->quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -2065,7 +2584,7 @@ class ModernWindow : public CopyWindow {
     }
     void Update(Shared& sh) override {
         if (link_->failed) {
-            if (!classic_) classic_ = std::make_unique<ClassicWindow>(owner_, items_);
+            if (!classic_) classic_ = std::make_unique<ClassicWindow>(owner_, items_, link_->move);
             classic_->Update(sh);
             return;
         }
@@ -2080,6 +2599,7 @@ class ModernWindow : public CopyWindow {
     // What the copying thread and the window's thread share.
     struct Link {
         HWND owner = nullptr;
+        bool move = false;
         std::wstring from, to;
         HANDLE quit = nullptr;
         StatusSink* const sink = new StatusSink;
@@ -2205,7 +2725,7 @@ class ModernWindow : public CopyWindow {
             if (from) from->Release();
             if (to) to->Release();
             tile_->SetMode(kModePrepare);
-            tile_->SetOperationType(kOperationCopy);
+            tile_->SetOperationType(link_.move ? kOperationMove : kOperationCopy);
             Show();
             // Run mode at once, though files may still be counted: copying has
             // begun already.
@@ -2278,15 +2798,21 @@ class ModernWindow : public CopyWindow {
     std::unique_ptr<ClassicWindow> classic_;
 };
 
-std::unique_ptr<Ui> OpenCopyWindow(HWND owner, const std::vector<TopItem>& items) {
-    if (ModernWindow::Available()) return std::make_unique<ModernWindow>(owner, items);
-    return std::make_unique<ClassicWindow>(owner, items);
+std::unique_ptr<Ui> OpenCopyWindow(HWND owner, const std::vector<TopItem>& items, bool move) {
+    if (ModernWindow::Available()) return std::make_unique<ModernWindow>(owner, items, move);
+    return std::make_unique<ClassicWindow>(owner, items, move);
 }
 
-// Hands items to Windows' own copy, with its usual messages and prompts.
+IShellItem* ItemFor(const std::wstring& path) {
+    IShellItem* it = nullptr;
+    if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&it)))) return nullptr;
+    return it;
+}
+
+// Hands items to Windows' own copy or move, with its usual messages and prompts.
 // Returns the items that could not even be handed over.
 std::vector<std::wstring> HandToWindows(const std::vector<Fallback>& list, HWND owner,
-                                        DWORD flags) {
+                                        DWORD flags, bool move) {
     std::vector<std::wstring> lost;
     if (list.empty()) return lost;
     IFileOperation* op = nullptr;
@@ -2298,18 +2824,23 @@ std::vector<std::wstring> HandToWindows(const std::vector<Fallback>& list, HWND 
     if (owner) op->SetOwnerWindow(owner);
     op->SetOperationFlags(flags);
     int queued = 0;
+    // Files of one folder come one after another, so its item is kept.
+    std::wstring folder;
+    IShellItem* dest = nullptr;
     for (const auto& f : list) {
-        IShellItem* item = nullptr;
-        IShellItem* dest = nullptr;
-        bool ok = SUCCEEDED(SHCreateItemFromParsingName(f.src.c_str(), nullptr, IID_PPV_ARGS(&item))) &&
-                  SUCCEEDED(SHCreateItemFromParsingName(f.destFolder.c_str(), nullptr,
-                                                        IID_PPV_ARGS(&dest))) &&
-                  SUCCEEDED(op->CopyItem(item, dest, f.name.c_str(), nullptr));
+        if (!dest || f.destFolder != folder) {
+            if (dest) dest->Release();
+            dest = ItemFor(f.destFolder);
+            folder = f.destFolder;
+        }
+        IShellItem* item = dest ? ItemFor(f.src) : nullptr;
+        const bool ok = item && SUCCEEDED(move ? op->MoveItem(item, dest, f.name.c_str(), nullptr)
+                                               : op->CopyItem(item, dest, f.name.c_str(), nullptr));
         if (ok) queued++;
         else lost.push_back(f.src);
         if (item) item->Release();
-        if (dest) dest->Release();
     }
+    if (dest) dest->Release();
     if (queued) {
         HRESULT hr = op->PerformOperations();
         Wh_Log(L"Handed %d items to Windows: 0x%08X", queued, (unsigned)hr);
@@ -2319,24 +2850,23 @@ std::vector<std::wstring> HandToWindows(const std::vector<Fallback>& list, HWND 
     return lost;
 }
 
-void ShowProblems(HWND owner, const Result& r, const std::vector<std::wstring>& lost) {
+void ShowProblems(HWND owner, const Result& r, const std::vector<std::wstring>& lost,
+                  bool move) {
     if (lost.empty() && r.notes.empty() && !r.fatalError) return;
     std::wstring text;
     if (r.fatalError)
-        text += L"The copy stopped because the destination is full. Some files were not copied.\n\n";
+        text += move ? L"The move stopped because the destination is full. Nothing was removed "
+                       L"from the source.\n\n"
+                     : L"The copy stopped because the destination is full. Some files were not "
+                       L"copied.\n\n";
     if (!lost.empty()) {
-        text += L"These items were not copied:\n";
+        text += move ? L"These items were not moved:\n" : L"These items were not copied:\n";
         for (size_t i = 0; i < lost.size() && i < 10; i++) text += L"  " + lost[i] + L"\n";
         if (lost.size() > 10) text += L"  ...and " + std::to_wstring(lost.size() - 10) + L" more\n";
     }
     for (size_t i = 0; i < r.notes.size() && i < 5; i++) text += r.notes[i] + L"\n";
+    if (r.notes.size() > 5) text += L"...and " + std::to_wstring(r.notes.size() - 5) + L" more\n";
     MessageBoxW(owner, text.c_str(), L"Darter Fast Copy", MB_OK | MB_ICONWARNING);
-}
-
-IShellItem* ItemFor(const std::wstring& path) {
-    IShellItem* it = nullptr;
-    if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&it)))) return nullptr;
-    return it;
 }
 
 // --- Undo ----------------------------------------------------------------------
@@ -2348,8 +2878,80 @@ IShellItem* ItemFor(const std::wstring& path) {
 // Copy" entry, and the real item is renamed back over that name. Undo and Redo
 // work on the path, so they then act on the real item.
 //
+// For a move the empty file or folder is made where the item came from, and moved,
+// which records "Undo Move".
+//
 // Nothing is overwritten: the renames stay in the same folder and never replace,
 // and only an empty stand-in is ever removed.
+
+// One thing is missing from the entry of a moved folder: Windows notes every file
+// it moves, and it only saw an empty folder. Its Undo then makes that folder at
+// the source, finds the other one not empty and stops. So the mod remembers the
+// folders it moved, notices when Undo did just that, and moves the contents
+// (FinishUndo). The Undo history is shared by all Explorer processes of
+// a session and gone after it, and so is this list.
+class MovedFolders {
+   public:
+    using Pair = std::pair<std::wstring, std::wstring>;
+    void Add(const std::wstring& a, const std::wstring& b) {
+        const std::wstring line = a + L'\t' + b + L'\n';
+        Use([&](std::wstring& text) {
+            text += line;
+            while (text.size() > kMax) text.erase(0, text.find(L'\n') + 1);  // the oldest
+        });
+    }
+    std::vector<Pair> All() {
+        std::vector<Pair> out;
+        Use([&](std::wstring& text) {
+            for (size_t at = 0, end; (end = text.find(L'\n', at)) != std::wstring::npos;
+                 at = end + 1) {
+                const size_t tab = text.find(L'\t', at);
+                if (tab < end)
+                    out.push_back({text.substr(at, tab - at), text.substr(tab + 1, end - tab - 1)});
+            }
+        });
+        return out;
+    }
+    // Kept open while the mod is loaded, so the list lives as long as Explorer.
+    // Another layout of Data needs another name: an older version may hold it open.
+    void Open() {
+        map_ = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Data),
+                                  L"Local\\darter-fast-copy-moved-v1");
+        mutex_ = CreateMutexW(nullptr, FALSE, L"Local\\darter-fast-copy-moved-lock-v1");
+        if (map_) data_ = (Data*)MapViewOfFile(map_, FILE_MAP_WRITE, 0, 0, sizeof(Data));
+    }
+    void Close() {
+        if (data_) UnmapViewOfFile(data_);
+        if (map_) CloseHandle(map_);
+        if (mutex_) CloseHandle(mutex_);
+        data_ = nullptr;
+        map_ = mutex_ = nullptr;
+    }
+
+   private:
+    static constexpr size_t kMax = 60000;
+    struct Data {
+        DWORD size;
+        wchar_t text[kMax];
+    };
+    template <class F>
+    void Use(F f) {
+        if (!data_ || !mutex_) return;
+        const DWORD got = WaitForSingleObject(mutex_, 2000);
+        if (got != WAIT_OBJECT_0 && got != WAIT_ABANDONED) return;
+        const std::wstring before(data_->text, std::min<size_t>(data_->size, kMax));
+        std::wstring text = before;
+        f(text);
+        if (text != before) {
+            wmemcpy(data_->text, text.data(), text.size());
+            data_->size = (DWORD)text.size();
+        }
+        ReleaseMutex(mutex_);
+    }
+    HANDLE map_ = nullptr, mutex_ = nullptr;
+    Data* data_ = nullptr;
+};
+MovedFolders g_moved;
 
 constexpr wchar_t kAsideSuffix[] = L".~dfc-undo";
 
@@ -2357,8 +2959,8 @@ constexpr wchar_t kAsideSuffix[] = L".~dfc-undo";
 // and takes roughly 15 to 50 ms for each.
 constexpr size_t kUndoMaxItems = 100;
 
-// Puts one "Undo Copy" entry for `items` into Explorer's history.
-void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
+// Puts one "Undo Copy" or "Undo Move" entry for `items` into Explorer's history.
+void RecordUndo(const std::vector<TopItem>& items, bool move, HWND owner, DWORD flags,
                 std::vector<std::wstring>& notes) {
     const DWORD undo = flags & (FOF_ALLOWUNDO | FOFX_ADDUNDORECORD);
     if (!undo || items.empty()) return;
@@ -2383,7 +2985,7 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
         const TopItem& t = items[i];
         Swap w{t.Dst(), Join(t.destFolder, t.name.substr(0, 200) + kAsideSuffix)};
         // A name already in use is somebody else's: that item is left alone.
-        bool taken = Exists(w.aside);
+        bool taken = Exists(w.aside) || (move && Exists(t.src));
         for (const Swap& other : plan)
             if (CompareStringOrdinal(other.aside.c_str(), -1, w.aside.c_str(), -1, TRUE) ==
                 CSTR_EQUAL)
@@ -2393,13 +2995,17 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
         plan.push_back(w);
     }
     const std::wstring journalPath = Join(root, L"journal");
-    HANDLE journal = WriteUndoJournal(journalPath, plan);
+    std::vector<Swap> written = plan;
+    if (move)
+        for (size_t i : which) written.push_back({items[i].src, std::wstring()});
+    HANDLE journal = WriteUndoJournal(journalPath, written);
 
     IFileOperation* op = nullptr;
     bool allBack = true;
     if (journal != INVALID_HANDLE_VALUE &&
         SUCCEEDED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&op)))) {
         std::vector<Swap> swapped;
+        std::vector<std::wstring> sources;  // stand-ins where moved items were
         t_bypass = true;
         if (owner) op->SetOwnerWindow(owner);
         op->SetOperationFlags(undo | FOF_SILENT | FOF_NOERRORUI | FOF_NOCONFIRMMKDIR);
@@ -2414,8 +3020,8 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
             const TopItem& t = items[which[k]];
             const Swap& w = plan[k];
             const std::wstring sub = Join(root, std::to_wstring(which[k]));
-            const std::wstring holder = Join(sub, t.name);
-            if (!CreateDirectoryW(Verbatim(sub).c_str(), nullptr)) continue;
+            const std::wstring holder = move ? t.src : Join(sub, t.name);
+            if (!move && !CreateDirectoryW(Verbatim(sub).c_str(), nullptr)) continue;
             bool made = false;
             if (t.IsDir()) {
                 made = CreateDirectoryW(Verbatim(holder).c_str(), nullptr) != FALSE;
@@ -2428,7 +3034,8 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
             IShellItem* item = made ? ItemFor(holder) : nullptr;
             IShellItem* dest = made ? ItemFor(t.destFolder) : nullptr;
             if (item && dest && RenameWait(w.real, w.aside, deadline)) {
-                if (SUCCEEDED(op->CopyItem(item, dest, nullptr, nullptr)))
+                if (SUCCEEDED(move ? op->MoveItem(item, dest, t.name.c_str(), nullptr)
+                                   : op->CopyItem(item, dest, nullptr, nullptr)))
                     swapped.push_back(w);
                 else
                     back(w);
@@ -2437,6 +3044,7 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
             }
             if (item) item->Release();
             if (dest) dest->Release();
+            if (made && move) sources.push_back(holder);
         }
         if (!swapped.empty()) {
             HRESULT hr = op->PerformOperations();
@@ -2445,7 +3053,11 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
         for (const Swap& w : swapped) {
             RemoveStandIn(w.real);
             back(w);
+            for (size_t k = 0; move && k < plan.size(); k++)
+                if (plan[k].real == w.real && items[which[k]].IsDir())
+                    g_moved.Add(items[which[k]].src, w.real);
         }
+        for (const std::wstring& src : sources) RemoveStandIn(src);
         op->Release();
         t_bypass = false;
     }
@@ -2460,6 +3072,91 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
         DeleteFileW(Verbatim(journalPath).c_str());
         RemoveDirectoryW(Verbatim(root).c_str());
     }
+}
+
+// The moves back that Undo may be about to make: `from` is where this mod moved a
+// folder, `to` is where it was, free now. Renames come here too, so a drive that
+// cannot be reached is asked once and not for every folder, and `from` is left
+// for FinishUndo to look at.
+std::vector<MovedFolders::Pair> PossibleUndo() {
+    std::vector<MovedFolders::Pair> out;
+    std::vector<std::wstring> away;  // places that cannot be reached
+    for (const auto& [a, b] : g_moved.All()) {
+        MovedFolders::Pair p{b, a};
+        if (std::find(out.begin(), out.end(), p) != out.end()) continue;
+        // "C:" or "\\server\share"
+        size_t end = 2;
+        if (StartsWith(a, L"\\\\")) end = a.find(L'\\', a.find(L'\\', 2) + 1);
+        const std::wstring root = a.substr(0, end);
+        if (std::find(away.begin(), away.end(), root) != away.end()) continue;
+        if (Exists(a)) continue;
+        const DWORD e = GetLastError();
+        if (e == ERROR_FILE_NOT_FOUND)
+            out.push_back(std::move(p));
+        else if (e != ERROR_PATH_NOT_FOUND || !Exists(root + L'\\'))
+            away.push_back(root);
+    }
+    return out;
+}
+
+// Moves the contents where Windows' Undo only made the folder. That is one that
+// was not there before, is empty, and got the time of the folder it stands for,
+// while that one still exists.
+void FinishUndo(const std::vector<MovedFolders::Pair>& possible, HWND owner, DWORD flags) {
+    std::vector<TopItem> items;
+    for (const auto& [from, to] : possible) {
+        TopItem t;
+        WIN32_FILE_ATTRIBUTE_DATA made;
+        t.src = from;
+        t.destFolder = ParentOf(to);
+        t.name = FileNameOf(to);
+        // `to` first: it is seldom there, and `from` may be on a slow network.
+        if (!GetFileAttributesExW(Verbatim(to).c_str(), GetFileExInfoStandard, &made) ||
+            !GetFileAttributesExW(Verbatim(from).c_str(), GetFileExInfoStandard, &t.data))
+            continue;
+        const DWORD kind = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT;
+        if ((t.data.dwFileAttributes & kind) != FILE_ATTRIBUTE_DIRECTORY ||
+            (made.dwFileAttributes & kind) != FILE_ATTRIBUTE_DIRECTORY ||
+            CompareFileTime(&t.data.ftLastWriteTime, &made.ftLastWriteTime) != 0 ||
+            Children(from).empty())
+            continue;
+        // Works on an empty folder only. The move makes it again.
+        SetFileAttributesW(Verbatim(to).c_str(), FILE_ATTRIBUTE_NORMAL);
+        if (!RemoveDirectoryW(Verbatim(to).c_str())) {
+            SetFileAttributesW(Verbatim(to).c_str(), made.dwFileAttributes);
+            continue;
+        }
+        items.push_back(std::move(t));
+    }
+    if (items.empty()) return;
+    Settings s;
+    {
+        SrwGuard g(&g_lock);
+        s = g_settings;
+    }
+    Wh_Log(L"Undo: moves the contents of %d folder(s)", (int)items.size());
+    std::unique_ptr<Ui> ui;
+    if (!(flags & FOF_SILENT)) ui = OpenCopyWindow(owner, items, true);
+    std::unique_ptr<Shared> sh;
+    Result r = Run(items, s, ui.get(), &sh, true);
+    ui.reset();
+    std::vector<std::wstring> lost;
+    if (!r.cancelled && !r.fatalError) {
+        lost = HandToWindows(r.fallback, owner, flags & ~(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD), true);
+        FinishDirs(sh.get());
+        const uint64_t gone = RemoveSources(sh.get());
+        Wh_Log(L"Undo: %llu files moved, %d to Windows", gone, (int)r.fallback.size());
+        r.notes = sh->notes;
+    } else {
+        FinishDirs(sh.get());
+        Wh_Log(L"Undo stopped: cancelled=%d, error %u", (int)r.cancelled, r.fatalError);
+    }
+    for (const TopItem& t : items) {
+        const DWORD paths = SHCNF_PATHW | SHCNF_FLUSHNOWAIT;
+        if (Exists(t.Dst())) SHChangeNotify(SHCNE_MKDIR, paths, t.Dst().c_str(), nullptr);
+        if (!Exists(t.src)) SHChangeNotify(SHCNE_RMDIR, paths, t.src.c_str(), nullptr);
+    }
+    if (!(flags & FOF_NOERRORUI)) ShowProblems(owner, r, lost, true);
 }
 
 HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
@@ -2483,11 +3180,14 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
     } sinkGuard{&state};
 
     if (t_bypass || g_unloading) return g_Perform(op);
-    if (!have) {
-        // A copy queued some other way than CopyItem/CopyItems (if it is a
-        // copy at all): Windows does it, as before.
+    if (!have || (state.items.empty() && !state.unsupported)) {
+        // Something queued in another way than through the interface: Undo and
+        // Redo are. Windows does it, as before.
+        const std::vector<MovedFolders::Pair> possible = PossibleUndo();
         Wh_Log(L"Left to Windows: no queued copy seen");
-        return g_Perform(op);
+        HRESULT hr = g_Perform(op);
+        if (SUCCEEDED(hr) && !possible.empty()) FinishUndo(possible, state.owner, state.flags);
+        return hr;
     }
 
     Settings s;
@@ -2495,13 +3195,15 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         SrwGuard g(&g_lock);
         s = g_settings;
     }
-    const wchar_t* why = state.unsupported ? state.why : Check(state.items, s);
+    const bool move = state.move;
+    const wchar_t* why =
+        state.unsupported ? state.why : Check(state.items, s, move, state.flags);
     if (why) {
         Wh_Log(L"Left to Windows: %s", why);
         return g_Perform(op);
     }
 
-    Wh_Log(L"Darter copies %d item(s) to %s", (int)state.items.size(),
+    Wh_Log(L"Darter %s %d item(s) to %s", move ? L"moves" : L"copies", (int)state.items.size(),
            state.items.front().destFolder.c_str());
 
     // Tell Explorer's listeners what happens, as the real operation would.
@@ -2511,12 +3213,13 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
     std::vector<TopItem> run;
     std::vector<bool> ran(state.items.size(), false);
     for (size_t i = 0; i < state.items.size(); i++) {
+        const wchar_t* name = state.items[i].name.c_str();
         srcItems[i] = ItemFor(state.items[i].src);
         bool go = true;
         for (auto& p : state.sinks)
             if (srcItems[i] && destItem &&
-                FAILED(p.second->PreCopyItem(TSF_NORMAL, srcItems[i], destItem,
-                                             state.items[i].name.c_str())))
+                FAILED(move ? p.second->PreMoveItem(TSF_NORMAL, srcItems[i], destItem, name)
+                            : p.second->PreCopyItem(TSF_NORMAL, srcItems[i], destItem, name)))
                 go = false;
         if (go) {
             run.push_back(state.items[i]);
@@ -2524,36 +3227,76 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         }
     }
 
-    const bool record = s.undo && run.size() <= kUndoMaxItems;
     Result r;
     std::unique_ptr<Shared> sh;
     std::unique_ptr<Ui> ui;
     if (!run.empty()) {
-        if (!(state.flags & FOF_SILENT)) ui = OpenCopyWindow(state.owner, run);
-        r = Run(run, s, ui.get(), &sh);
+        if (!(state.flags & FOF_SILENT)) ui = OpenCopyWindow(state.owner, run, move);
+        r = Run(run, s, ui.get(), &sh, move);
     }
+
+    // What Windows gets: names that are taken, which it asks about, and what
+    // Darter could not copy.
+    std::vector<Fallback> taken, failed;
+    for (Fallback& f : r.fallback)
+        (Exists(Join(f.destFolder, f.name)) ? taken : failed).push_back(std::move(f));
+    // A move that did not get to its end removes nothing from the source.
+    if (r.cancelled || (move && r.fatalError)) {
+        taken.clear();
+        failed.clear();
+    }
+
+    // An undo entry covers what this copy added to folders that were there.
+    std::vector<TopItem> added;
+    if (sh) added = sh->fresh;
+    for (const Fallback& f : failed) {
+        if (!f.fresh) continue;
+        TopItem t;
+        t.src = f.src;
+        t.destFolder = f.destFolder;
+        t.name = f.name;
+        if (GetFileAttributesExW(Verbatim(f.src).c_str(), GetFileExInfoStandard, &t.data))
+            added.push_back(std::move(t));
+    }
+    const bool record = s.undo && !added.empty() && added.size() <= kUndoMaxItems;
     // With an undo entry to record, the copy window stays until that is done, so
-    // no item still has its temporary name when the window closes.
-    if (!record) ui.reset();
+    // no item still has its temporary name when the window closes. Not behind
+    // Windows' question about names, though. A move keeps it until its sources
+    // are removed, which can take a while.
+    if ((!record && !move) || !taken.empty()) ui.reset();
     std::vector<std::wstring> lost;
-    if (!r.cancelled && !r.fallback.empty()) {
-        Wh_Log(L"%d item(s) go to Windows' copy", (int)r.fallback.size());
+    if (!failed.empty()) {
+        Wh_Log(L"%d item(s) go to Windows", (int)failed.size());
         // Without its own undo entry: the one below covers these items too.
         DWORD flags = state.flags;
         if (record) flags &= ~(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD);
-        lost = HandToWindows(r.fallback, state.owner, flags);
+        lost = HandToWindows(failed, state.owner, flags, move);
+    }
+    if (!taken.empty()) {
+        // These get Windows' own undo entry: a replaced file is not a new one.
+        Wh_Log(L"%d name(s) are taken, Windows asks", (int)taken.size());
+        for (std::wstring& p : HandToWindows(taken, state.owner, state.flags, move))
+            lost.push_back(std::move(p));
     }
     FinishDirs(sh.get());
+    if (sh && move && !r.cancelled && !r.fatalError) {
+        const ULONGLONG from = GetTickCount64();
+        const uint64_t gone = RemoveSources(sh.get());
+        Wh_Log(L"Removed %llu of %llu source files in %u ms", gone,
+               (unsigned long long)sh->arrived.size(), (unsigned)(GetTickCount64() - from));
+        r.notes = sh->notes;
+    }
+    if (!record) ui.reset();
 
     // Also after Cancel: what was copied so far can be undone, as with Windows.
     if (record) {
-        std::vector<TopItem> copied;
-        for (size_t i = 0; i < state.items.size(); i++)
-            if (ran[i] && Exists(state.items[i].Dst())) copied.push_back(state.items[i]);
-        RecordUndo(copied, state.owner, state.flags, r.notes);
+        std::vector<TopItem> done;
+        for (const TopItem& t : added)
+            if (Exists(t.Dst()) && !(move && Exists(t.src))) done.push_back(t);
+        RecordUndo(done, move, state.owner, state.flags, r.notes);
         ui.reset();
-    } else if (s.undo) {
-        Wh_Log(L"No undo entry: %d items, the limit is %d", (int)run.size(), (int)kUndoMaxItems);
+    } else if (s.undo && !added.empty()) {
+        Wh_Log(L"No undo entry: more than %d items", (int)kUndoMaxItems);
     }
 
     for (size_t i = 0; i < state.items.size(); i++) {
@@ -2563,15 +3306,23 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
             continue;
         }
         bool there = Exists(t.Dst());
-        if (there)
-            SHChangeNotify(t.IsDir() ? SHCNE_MKDIR : SHCNE_CREATE,
-                           SHCNF_PATHW | SHCNF_FLUSHNOWAIT, t.Dst().c_str(), nullptr);
+        const DWORD paths = SHCNF_PATHW | SHCNF_FLUSHNOWAIT;
+        if (there && t.existed)
+            SHChangeNotify(t.IsDir() ? SHCNE_UPDATEDIR : SHCNE_UPDATEITEM, paths, t.Dst().c_str(),
+                           nullptr);
+        else if (there)
+            SHChangeNotify(t.IsDir() ? SHCNE_MKDIR : SHCNE_CREATE, paths, t.Dst().c_str(), nullptr);
+        if (move && !Exists(t.src))
+            SHChangeNotify(t.IsDir() ? SHCNE_RMDIR : SHCNE_DELETE, paths, t.src.c_str(), nullptr);
         IShellItem* made = there ? ItemFor(t.Dst()) : nullptr;
         HRESULT hr = there ? S_OK : (r.cancelled ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : E_FAIL);
-        for (auto& p : state.sinks)
-            if (srcItems[i] && destItem)
-                p.second->PostCopyItem(TSF_NORMAL, srcItems[i], destItem, t.name.c_str(), hr,
-                                       made);
+        for (auto& p : state.sinks) {
+            if (!srcItems[i] || !destItem) continue;
+            if (move)
+                p.second->PostMoveItem(TSF_NORMAL, srcItems[i], destItem, t.name.c_str(), hr, made);
+            else
+                p.second->PostCopyItem(TSF_NORMAL, srcItems[i], destItem, t.name.c_str(), hr, made);
+        }
         if (made) made->Release();
         if (srcItems[i]) srcItems[i]->Release();
     }
@@ -2587,7 +3338,7 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
            r.ms, r.files, r.bytes >> 20, secs > 0 ? (r.bytes / 1048576.0) / secs : 0.0,
            r.workers, r.largeDarter, r.largeSystem, r.retried, (int)r.fallback.size(),
            (int)r.cancelled);
-    if (!(state.flags & FOF_NOERRORUI)) ShowProblems(state.owner, r, lost);
+    if (!(state.flags & FOF_NOERRORUI)) ShowProblems(state.owner, r, lost, move);
     return result;
 }
 
@@ -2621,10 +3372,11 @@ void LoadSettings() {
     Settings s;
     s.workers = std::clamp(Wh_GetIntSetting(L"workers"), 0, kMaxWorkers);
     PCWSTR engine = Wh_GetStringSetting(L"largeEngine");
-    s.darterLarge = !(engine && wcscmp(engine, L"windows") == 0);
+    s.darterLarge = wcscmp(engine, L"windows") != 0;
     Wh_FreeStringSetting(engine);
     s.network = Wh_GetIntSetting(L"networkDrives") != 0;
     s.undo = Wh_GetIntSetting(L"undo") != 0;
+    s.moves = Wh_GetIntSetting(L"moves") != 0;
     SrwGuard g(&g_lock);
     g_settings = s;
 }
@@ -2688,6 +3440,7 @@ BOOL Wh_ModInit() {
             return FALSE;
         }
     }
+    g_moved.Open();  // last: nothing closes it when loading fails
     // Only IFileOperation is hooked; copies made any other way stay with Windows.
     Wh_Log(L"Darter Fast Copy ready");
     return TRUE;
@@ -2706,6 +3459,7 @@ void Wh_ModUninit() {
     while (g_inHook > 0) Sleep(100);
     // Every copy has ended, so each copy window has been told to close.
     WaitForWindowThreads();
+    g_moved.Close();
     SrwGuard g(&g_lock);
     for (auto& p : g_ops) ReleaseSinks(p.second);
     g_ops.clear();
