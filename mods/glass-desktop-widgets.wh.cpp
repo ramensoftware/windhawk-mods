@@ -3226,7 +3226,7 @@ struct TitlePlayer {
     const wchar_t* suffix;  // text the player appends to the title
 };
 static const TitlePlayer kTitlePlayers[] = {
-    {L"spotify.exe", L"Spotify", L""},  // no suffix to strip
+    {L"spotify.exe", L"Spotify", L"\x01"},  // no suffix to strip
     {L"vlc.exe", L"VLC", L" - VLC media player"},
     {L"foobar2000.exe", L"foobar2000", L" [foobar2000"},
     {L"winamp.exe", L"Winamp", L" - Winamp"},
