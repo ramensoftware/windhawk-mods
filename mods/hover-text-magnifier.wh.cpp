@@ -191,6 +191,7 @@ can inspect the secure UAC desktop.
 #include <uxtheme.h>
 #include <shellapi.h>
 #include <windhawk_api.h>
+#include <windhawk_utils.h>
 
 #include <UIAutomation.h>
 #include <objbase.h>
@@ -272,8 +273,6 @@ struct AppSettings {
     int uiaQueryMinIntervalMs = 60;
     int maxTextLen = 220;
 
-    int opacity = 245;
-    int autoHideDelayMs = 0;
     int textOpacityPercent = 100;
     int magnifierOpacityPercent = 100;
 };
@@ -355,7 +354,6 @@ struct RuntimeState {
     bool uiaReady = false; // UIA thread only
     std::atomic<bool> uiaOperational{false}; // published to display thread
     bool comInitedHere = false;
-    bool uiaTimeoutsConfigured = false;
 
     POINT lastCursor{ -1, -1 };
     ULONGLONG lastUiaQueryTick = 0;
@@ -364,9 +362,6 @@ struct RuntimeState {
     bool showingText = false;
     bool showingMag = false;
     std::wstring currentText;
-
-    ULONGLONG lastTriggerUpTick = 0;
-    bool triggerWasDown = false;
 
     // Debounce for text loss to prevent flicker
     ULONGLONG lastValidTextTick = 0;
@@ -660,56 +655,49 @@ static bool IsTriggerDown(TriggerKey k) {
     }
 }
 
-struct StringSetting {
-    PCWSTR value;
-    StringSetting(PCWSTR name) : value(Wh_GetStringSetting(name)) {}
-    ~StringSetting() { if (value) Wh_FreeStringSetting(value); }
-    operator PCWSTR() const { return value; }
-};
-
 static void LoadSettings() {
-    StringSetting trig(L"triggerKey");
-    StringSetting mode(L"mode");
-    StringSetting unit(L"textUnit");
+    auto trig = WindhawkUtils::StringSetting::make(L"triggerKey");
+    auto mode = WindhawkUtils::StringSetting::make(L"mode");
+    auto unit = WindhawkUtils::StringSetting::make(L"textUnit");
 
-    if (trig && wcscmp(trig, L"none") == 0) g.cfg.triggerKey = TriggerKey::None;
-    else if (trig && wcscmp(trig, L"alt") == 0) g.cfg.triggerKey = TriggerKey::Alt;
-    else if (trig && wcscmp(trig, L"shift") == 0) g.cfg.triggerKey = TriggerKey::Shift;
-    else if (trig && wcscmp(trig, L"win") == 0) g.cfg.triggerKey = TriggerKey::Win;
-    else if (trig && wcscmp(trig, L"capslock") == 0) g.cfg.triggerKey = TriggerKey::CapsLock;
+    if (wcscmp(trig, L"none") == 0) g.cfg.triggerKey = TriggerKey::None;
+    else if (wcscmp(trig, L"alt") == 0) g.cfg.triggerKey = TriggerKey::Alt;
+    else if (wcscmp(trig, L"shift") == 0) g.cfg.triggerKey = TriggerKey::Shift;
+    else if (wcscmp(trig, L"win") == 0) g.cfg.triggerKey = TriggerKey::Win;
+    else if (wcscmp(trig, L"capslock") == 0) g.cfg.triggerKey = TriggerKey::CapsLock;
     else g.cfg.triggerKey = TriggerKey::Ctrl;
 
-    if (mode && wcscmp(mode, L"text") == 0) g.cfg.mode = Mode::TextOnly;
-    else if (mode && wcscmp(mode, L"magnifier") == 0) g.cfg.mode = Mode::MagnifierOnly;
+    if (wcscmp(mode, L"text") == 0) g.cfg.mode = Mode::TextOnly;
+    else if (wcscmp(mode, L"magnifier") == 0) g.cfg.mode = Mode::MagnifierOnly;
     else g.cfg.mode = Mode::Auto;
 
-    if (unit && wcscmp(unit, L"line") == 0) g.cfg.textUnit = HoverTextUnit::Line;
-    else if (unit && wcscmp(unit, L"paragraph") == 0) g.cfg.textUnit = HoverTextUnit::Paragraph;
+    if (wcscmp(unit, L"line") == 0) g.cfg.textUnit = HoverTextUnit::Line;
+    else if (wcscmp(unit, L"paragraph") == 0) g.cfg.textUnit = HoverTextUnit::Paragraph;
     else g.cfg.textUnit = HoverTextUnit::Word;
 
     // --- Font Style Presets ---
-    StringSetting fStyle(L"fontStyle");
-    if (fStyle && wcscmp(fStyle, L"monospace") == 0) g.cfg.fontName = L"Consolas";
-    else if (fStyle && wcscmp(fStyle, L"serif") == 0) g.cfg.fontName = L"Georgia";
-    else if (fStyle && wcscmp(fStyle, L"classic") == 0) g.cfg.fontName = L"Arial";
+    auto fStyle = WindhawkUtils::StringSetting::make(L"fontStyle");
+    if (wcscmp(fStyle, L"monospace") == 0) g.cfg.fontName = L"Consolas";
+    else if (wcscmp(fStyle, L"serif") == 0) g.cfg.fontName = L"Georgia";
+    else if (wcscmp(fStyle, L"classic") == 0) g.cfg.fontName = L"Arial";
     else g.cfg.fontName = L"Segoe UI"; // modern/default
 
     // --- Size Preset ---
-    StringSetting fSize(L"fontSizePreset");
+    auto fSize = WindhawkUtils::StringSetting::make(L"fontSizePreset");
     int sizePt = 26;
-    if (fSize && wcscmp(fSize, L"small") == 0) sizePt = 18;
-    else if (fSize && wcscmp(fSize, L"large") == 0) sizePt = 32;
-    else if (fSize && wcscmp(fSize, L"extra_large") == 0) sizePt = 42;
+    if (wcscmp(fSize, L"small") == 0) sizePt = 18;
+    else if (wcscmp(fSize, L"large") == 0) sizePt = 32;
+    else if (wcscmp(fSize, L"extra_large") == 0) sizePt = 42;
     else sizePt = 24; // medium
     g.cfg.textPointSize = sizePt;
 
     // --- Bubble Size Preset ---
-    StringSetting bSize(L"bubbleSize");
-    if (bSize && wcscmp(bSize, L"small") == 0) {
+    auto bSize = WindhawkUtils::StringSetting::make(L"bubbleSize");
+    if (wcscmp(bSize, L"small") == 0) {
         g.cfg.bubbleWidth = 300; g.cfg.bubbleHeight = 160; g.cfg.maxLines = 10; g.cfg.maxTextLen = 500;
-    } else if (bSize && wcscmp(bSize, L"large") == 0) {
+    } else if (wcscmp(bSize, L"large") == 0) {
         g.cfg.bubbleWidth = 800; g.cfg.bubbleHeight = 400; g.cfg.maxLines = 40; g.cfg.maxTextLen = 2000;
-    } else if (bSize && wcscmp(bSize, L"huge") == 0) {
+    } else if (wcscmp(bSize, L"huge") == 0) {
         g.cfg.bubbleWidth = 1400; g.cfg.bubbleHeight = 800; g.cfg.maxLines = 80; g.cfg.maxTextLen = 4000;
     } else { // medium
         g.cfg.bubbleWidth = 500; g.cfg.bubbleHeight = 250; g.cfg.maxLines = 20; g.cfg.maxTextLen = 1000;
@@ -717,10 +705,10 @@ static void LoadSettings() {
 
     // --- Zoom Preset ---
     // String options are required by Windhawk; migrate saved integer values.
-    StringSetting zoomSetting(L"zoomLevel");
+    auto zoomSetting = WindhawkUtils::StringSetting::make(L"zoomLevel");
     wchar_t* zoomEnd = nullptr;
-    long selectedZoom = wcstol(zoomSetting.value, &zoomEnd, 10);
-    if (zoomEnd == zoomSetting.value || *zoomEnd != L'\0' ||
+    long selectedZoom = wcstol(zoomSetting.get(), &zoomEnd, 10);
+    if (zoomEnd == zoomSetting.get() || *zoomEnd != L'\0' ||
         selectedZoom <= 0 || selectedZoom > 500) {
         selectedZoom = Wh_GetIntSetting(L"zoomLevel");
     }
@@ -728,8 +716,8 @@ static void LoadSettings() {
     g.cfg.zoomPercent = static_cast<int>(selectedZoom);
 
     // --- Color Theme Presets ---
-    StringSetting theme(L"colorTheme");
-    
+    auto theme = WindhawkUtils::StringSetting::make(L"colorTheme");
+
     // Default Dark
     g.cfg.backgroundColor = 0x141414;
     g.cfg.textColor = 0xF5F5F5;
@@ -737,62 +725,58 @@ static void LoadSettings() {
     g.cfg.shadowColor = 0x000000;
     g.cfg.borderWidth = 1;
     g.cfg.textShadow = true;
-    
-    if (theme) {
-        if (wcscmp(theme, L"light") == 0) {
-            g.cfg.backgroundColor = 0xFFFFFF;
-            g.cfg.textColor = 0x000000;
-            g.cfg.borderColor = 0xCCCCCC;
-            g.cfg.shadowColor = 0xAAAAAA;
-        } else if (wcscmp(theme, L"high_contrast_black") == 0) {
-            g.cfg.backgroundColor = 0x000000;
-            g.cfg.textColor = 0xFFFFFF;
-            g.cfg.borderColor = 0xFFFFFF;
-            g.cfg.borderWidth = 2;
-            g.cfg.textShadow = false;
-        } else if (wcscmp(theme, L"high_contrast_white") == 0) {
-            g.cfg.backgroundColor = 0xFFFFFF;
-            g.cfg.textColor = 0x000000;
-            g.cfg.borderColor = 0x000000;
-            g.cfg.borderWidth = 2;
-            g.cfg.textShadow = false;
-        } else if (wcscmp(theme, L"sepia") == 0) {
-            g.cfg.backgroundColor = 0xF4ECD8;
-            g.cfg.textColor = 0x5F4B32;
-            g.cfg.borderColor = 0xD4C4A8;
-            g.cfg.shadowColor = 0xD4C4A8;
-        } else if (wcscmp(theme, L"custom") == 0) {
-            // Read advanced custom settings overrides
-             PCWSTR cFont = Wh_GetStringSetting(L"customFontName");
-             if (cFont && *cFont) g.cfg.fontName = cFont;
-             Wh_FreeStringSetting(cFont);
 
-             int cSize = Wh_GetIntSetting(L"customTextSize");
-             if (cSize > 0) g.cfg.textPointSize = ClampInt(cSize, 5, 200);
+    if (wcscmp(theme, L"light") == 0) {
+        g.cfg.backgroundColor = 0xFFFFFF;
+        g.cfg.textColor = 0x000000;
+        g.cfg.borderColor = 0xCCCCCC;
+        g.cfg.shadowColor = 0xAAAAAA;
+    } else if (wcscmp(theme, L"high_contrast_black") == 0) {
+        g.cfg.backgroundColor = 0x000000;
+        g.cfg.textColor = 0xFFFFFF;
+        g.cfg.borderColor = 0xFFFFFF;
+        g.cfg.borderWidth = 2;
+        g.cfg.textShadow = false;
+    } else if (wcscmp(theme, L"high_contrast_white") == 0) {
+        g.cfg.backgroundColor = 0xFFFFFF;
+        g.cfg.textColor = 0x000000;
+        g.cfg.borderColor = 0x000000;
+        g.cfg.borderWidth = 2;
+        g.cfg.textShadow = false;
+    } else if (wcscmp(theme, L"sepia") == 0) {
+        g.cfg.backgroundColor = 0xF4ECD8;
+        g.cfg.textColor = 0x5F4B32;
+        g.cfg.borderColor = 0xD4C4A8;
+        g.cfg.shadowColor = 0xD4C4A8;
+    } else if (wcscmp(theme, L"custom") == 0) {
+        // Read advanced custom settings overrides
+        auto cFont = WindhawkUtils::StringSetting::make(L"customFontName");
+        if (*cFont) g.cfg.fontName = cFont.get();
 
-             StringSetting cTextColor(L"customTextColor");
-             StringSetting cBackgroundColor(L"customBackgroundColor");
-             StringSetting cBorderColor(L"customBorderColor");
+        int cSize = Wh_GetIntSetting(L"customTextSize");
+        if (cSize > 0) g.cfg.textPointSize = ClampInt(cSize, 5, 200);
 
-             int parsedColor = 0;
-             if (TryParseColorSetting(cTextColor, parsedColor)) {
-                 g.cfg.textColor = parsedColor;
-             }
+        auto cTextColor = WindhawkUtils::StringSetting::make(L"customTextColor");
+        auto cBackgroundColor = WindhawkUtils::StringSetting::make(L"customBackgroundColor");
+        auto cBorderColor = WindhawkUtils::StringSetting::make(L"customBorderColor");
 
-             if (TryParseColorSetting(cBackgroundColor, parsedColor)) {
-                 g.cfg.backgroundColor = parsedColor;
-             }
+        int parsedColor = 0;
+        if (TryParseColorSetting(cTextColor, parsedColor)) {
+            g.cfg.textColor = parsedColor;
+        }
 
-             if (TryParseColorSetting(cBorderColor, parsedColor)) {
-                 g.cfg.borderColor = parsedColor;
-             }
+        if (TryParseColorSetting(cBackgroundColor, parsedColor)) {
+            g.cfg.backgroundColor = parsedColor;
+        }
+
+        if (TryParseColorSetting(cBorderColor, parsedColor)) {
+            g.cfg.borderColor = parsedColor;
         }
     }
 
     g.cfg.hideWhenNoText = Wh_GetIntSetting(L"hideWhenNoText") != 0;
     g.cfg.fallbackToMagnifier = Wh_GetIntSetting(L"fallbackToMagnifier") != 0;
 
-    g.cfg.opacity = 245; // Fixed for simplicity
     g.cfg.textOpacityPercent = ClampInt(Wh_GetIntSetting(L"textOpacity"), 0, 100);
     g.cfg.magnifierOpacityPercent = ClampInt(Wh_GetIntSetting(L"magnifierOpacity"), 0, 100);
     g.cfg.cornerRadius = 16;
@@ -803,8 +787,8 @@ static void LoadSettings() {
     g.cfg.uiaQueryMinIntervalMs = 60; // Fixed sensible default
 
     /*
-    Wh_Log(L"Settings Loaded: Trigger=%d, Mode=%d, Theme=%s, Zoom=%d", 
-        (int)g.cfg.triggerKey, (int)g.cfg.mode, theme ? theme.value : L"default", g.cfg.zoomPercent);
+    Wh_Log(L"Settings Loaded: Trigger=%d, Mode=%d, Theme=%s, Zoom=%d",
+        (int)g.cfg.triggerKey, (int)g.cfg.mode, theme.get(), g.cfg.zoomPercent);
     */
     // Refresh graphics resources since settings (colors/fonts) changed
     // We need a valid DPI scale; if not set yet, guess 1.0 or wait until first paint.
@@ -920,10 +904,6 @@ static bool InitUIA() {
         Wh_Log(L"UIA MTA initialization failed: 0x%08X", (unsigned)hr);
         g.uiaReady = false;
         g.uia = nullptr;
-        if (g.comInitedHere) {
-            CoUninitialize();
-            g.comInitedHere = false;
-        }
         return false;
     }
 
@@ -953,9 +933,9 @@ static bool InitUIA() {
         transactionHr = uia2->put_TransactionTimeout(1000);
         uia2->Release();
     }
-    g.uiaTimeoutsConfigured = SUCCEEDED(queryHr) &&
+    const bool uiaTimeoutsConfigured = SUCCEEDED(queryHr) &&
         SUCCEEDED(connectionHr) && SUCCEEDED(transactionHr);
-    if (!g.uiaTimeoutsConfigured) {
+    if (!uiaTimeoutsConfigured) {
         Wh_Log(L"UIA timeouts unavailable (QI=0x%08X, conn=0x%08X, txn=0x%08X); text disabled",
                (unsigned)queryHr, (unsigned)connectionHr, (unsigned)transactionHr);
         g.uia->Release();
@@ -978,7 +958,6 @@ static void UninitUIA() {
         g.uia = nullptr;
     }
     g.uiaReady = false;
-    g.uiaTimeoutsConfigured = false;
 
     if (g.comInitedHere) {
         CoUninitialize();
@@ -1537,30 +1516,9 @@ static void TickUpdate() {
     bool triggerDown = IsTriggerDown(g.cfg.triggerKey);
     ULONGLONG nowTick = GetTickCount64();
 
-    static bool dbgWasTriggerDown = false;
-    if (triggerDown != dbgWasTriggerDown) {
-        // Wh_Log(L"TickUpdate: Trigger %s (Key: %d)", triggerDown ? L"DOWN" : L"UP", (int)g.cfg.triggerKey);
-        dbgWasTriggerDown = triggerDown;
-    }
-
     if (!triggerDown) {
-        if (g.cfg.autoHideDelayMs > 0) {
-            if (g.triggerWasDown) {
-                g.lastTriggerUpTick = nowTick;
-                g.triggerWasDown = false;
-            }
-
-            if (nowTick - g.lastTriggerUpTick >= (DWORD)g.cfg.autoHideDelayMs) {
-                EnsureVisibility(false);
-                return;
-            }
-        } else {
-            EnsureVisibility(false);
-            g.triggerWasDown = false;
-            return;
-        }
-    } else {
-        g.triggerWasDown = true;
+        EnsureVisibility(false);
+        return;
     }
 
     POINT pt;
@@ -1926,7 +1884,7 @@ void WhTool_ModSettingsChanged() {
 }
 
 
-//////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
@@ -1949,17 +1907,17 @@ void WINAPI EntryPoint_Hook() {
 }
 
 BOOL Wh_ModInit() {
-    DWORD sessionId = 0;
-    if (!ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) || sessionId == 0) {
-        // Avoid session-0/service contexts. Tool UI and message pumps are user-session only.
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return FALSE;
     }
 
-    bool isService = false;
+    bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
     int argc;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
         Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
@@ -1969,7 +1927,7 @@ BOOL Wh_ModInit() {
         if (wcscmp(argv[i], L"-service") == 0 ||
             wcscmp(argv[i], L"-service-start") == 0 ||
             wcscmp(argv[i], L"-service-stop") == 0) {
-            isService = true;
+            isExcluded = true;
             break;
         }
     }
@@ -1986,13 +1944,13 @@ BOOL Wh_ModInit() {
 
     LocalFree(argv);
 
-    if (isService) {
+    if (isExcluded) {
         return FALSE;
     }
 
     if (isCurrentToolModProcess) {
         g_toolModProcessMutex =
-            CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
             Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
@@ -2007,11 +1965,11 @@ BOOL Wh_ModInit() {
             ExitProcess(1);
         }
 
-
         IMAGE_DOS_HEADER* dosHeader =
-            (IMAGE_DOS_HEADER*)GetModuleHandleW(nullptr);
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
         IMAGE_NT_HEADERS* ntHeaders =
             (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
         DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
         void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
 
@@ -2033,7 +1991,7 @@ void Wh_ModAfterInit() {
     }
 
     WCHAR currentProcessPath[MAX_PATH];
-    switch (GetModuleFileNameW(nullptr, currentProcessPath,
+    switch (GetModuleFileName(nullptr, currentProcessPath,
                               ARRAYSIZE(currentProcessPath))) {
         case 0:
         case ARRAYSIZE(currentProcessPath):
@@ -2047,9 +2005,9 @@ void Wh_ModAfterInit() {
     swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
                WH_MOD_ID);
 
-    HMODULE kernelModule = GetModuleHandleW(L"kernelbase.dll");
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
     if (!kernelModule) {
-        kernelModule = GetModuleHandleW(L"kernel32.dll");
+        kernelModule = GetModuleHandle(L"kernel32.dll");
         if (!kernelModule) {
             Wh_Log(L"No kernelbase.dll/kernel32.dll");
             return;
