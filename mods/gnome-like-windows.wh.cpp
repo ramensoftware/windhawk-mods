@@ -1695,7 +1695,8 @@ void TryHookSmallTaskbarSizeModules(bool applyNow = true) {
     bool hookedAny = false;
     if (!g_taskbarViewHooked) {
         if (HMODULE hTv = GetModuleHandleW(L"Taskbar.View.dll")) {
-            WindhawkUtils::SYMBOL_HOOK taskbarViewDllHooks[] = {
+            // Taskbar.View.dll
+            WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
                 {
                     {LR"(public: __cdecl winrt::impl::consume_WindowsUdk_UI_Shell_ITaskbarSettings<struct winrt::WindowsUdk::UI::Shell::ITaskbarSettings>::Size(void)const )"},
                     &TaskbarSettings_Size_TaskbarView_Original,
@@ -1721,8 +1722,8 @@ void TryHookSmallTaskbarSizeModules(bool applyNow = true) {
                     true,
                 },
             };
-            g_taskbarViewHooked = WindhawkUtils::HookSymbols(hTv, taskbarViewDllHooks,
-                                                             ARRAYSIZE(taskbarViewDllHooks));
+            g_taskbarViewHooked = WindhawkUtils::HookSymbols(hTv, taskbarViewHooks,
+                                                             ARRAYSIZE(taskbarViewHooks));
             if (g_taskbarViewHooked) {
                 Wh_Log(L"[TopBar] Hooked Taskbar.View.dll GetFrameSize for small top bar");
                 hookedAny = true;
