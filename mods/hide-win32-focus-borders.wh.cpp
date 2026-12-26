@@ -41,7 +41,7 @@ Several existing Windhawk mods address parts of this problem:
 - **File Explorer Focus Border Remover (`explorer-hide-focus-border`)** targets `explorer.exe` only and skips `ItemsView` part 3, state 1. It does not cover Open/Save As dialogs in other apps, Task Manager, WinRAR, or selection/navigation-bar outer borders.
 - **No Focus Rectangle (`no-focus-rectangle`)** hooks `DrawFocusRect` in `explorer.exe` only and does not handle UxTheme solid borders or other apps.
 - **Disable Task Manager Navigation Border (`disable-taskmgr-navigation-border`)** removes Task Manager borders using symbol downloads. This mod covers Task Manager lists without symbols.
-- **Win32 Modernizer (`win32-ui-modernizer`)** is a full UI overhaul mod (`@include *`) that hides focus rectangles globally across all apps. This mod is intentionally lightweight and single-purpose, scoping suppression to `explorer.exe`, `Taskmgr.exe`, `WinRAR.exe`, and active `#32770` file dialogs while clipping outer UxTheme borders so stock UI and selection highlights stay intact.
+- **Win32 Modernizer (`win32-ui-modernizer`)** hides focus rectangles globally across all apps. This mod intentionally scopes suppression to `explorer.exe`, `Taskmgr.exe`, `WinRAR.exe`, and active `#32770` file dialogs so unrelated UI stays unchanged.
 
 This mod consolidates all four surfaces into a single symbol-free mod with DPI-aware border clipping for selection highlights and dialog navigation bars.
 
@@ -79,10 +79,6 @@ bool g_isFullTarget = false;
 bool g_isTaskmgr = false;
 HBRUSH g_dcBrush = nullptr;
 std::atomic<bool> g_fileDialogSeen{false};
-
-SRWLOCK g_dlgCacheLock = SRWLOCK_INIT;
-HWND g_cachedRootHwnd = nullptr;
-bool g_cachedRootIsFileDialog = false;
 
 using GetDpiForWindow_t = UINT(WINAPI*)(HWND hwnd);
 GetDpiForWindow_t g_GetDpiForWindow = nullptr;
@@ -203,13 +199,13 @@ bool IsInActiveFileDialog(HWND base) {
         return false;
     }
 
-    AcquireSRWLockShared(&g_dlgCacheLock);
-    if (root == g_cachedRootHwnd && IsWindow(root)) {
-        bool cached = g_cachedRootIsFileDialog;
-        ReleaseSRWLockShared(&g_dlgCacheLock);
-        return cached;
+    thread_local HWND t_cachedFileDialogRoot = nullptr;
+    if (root == t_cachedFileDialogRoot) {
+        if (IsWindow(root)) {
+            return true;
+        }
+        t_cachedFileDialogRoot = nullptr;
     }
-    ReleaseSRWLockShared(&g_dlgCacheLock);
 
     bool isFileDialog = false;
     wchar_t cls[64] = {};
@@ -225,11 +221,9 @@ bool IsInActiveFileDialog(HWND base) {
         }
     }
 
-    AcquireSRWLockExclusive(&g_dlgCacheLock);
-    g_cachedRootHwnd = root;
-    g_cachedRootIsFileDialog = isFileDialog;
-    ReleaseSRWLockExclusive(&g_dlgCacheLock);
-
+    if (isFileDialog) {
+        t_cachedFileDialogRoot = root;
+    }
     return isFileDialog;
 }
 
@@ -241,8 +235,7 @@ bool IsInNavBarWindow(HWND hwnd) {
         }
         if (_wcsicmp(cls, L"Address Band Root") == 0 ||
             _wcsicmp(cls, L"TravelBand") == 0 ||
-            _wcsicmp(cls, L"Breadcrumb Parent") == 0 ||
-            _wcsicmp(cls, L"msctls_progress32") == 0) {
+            _wcsicmp(cls, L"Breadcrumb Parent") == 0) {
             return true;
         }
     }
@@ -294,7 +287,7 @@ bool IsCommandModulePart(int iPartId, int iStateId) {
            iStateId >= 2 && iStateId <= 6;
 }
 
-bool IsTopNavBarPart(const wchar_t* cls, int iPartId, int iStateId, HWND hwnd, bool inFileDialog) {
+bool IsTopNavBarThemePart(const wchar_t* cls, int iPartId, int iStateId) {
     if (_wcsicmp(cls, L"Navigation") == 0) {
         return (iPartId >= 1 && iPartId <= 3) && iStateId >= 2 && iStateId <= 4;
     }
@@ -305,9 +298,6 @@ bool IsTopNavBarPart(const wchar_t* cls, int iPartId, int iStateId, HWND hwnd, b
         return iPartId == 1 && iStateId >= 2 && iStateId <= 8;
     }
     if (_wcsicmp(cls, L"Toolbar") == 0) {
-        if (!inFileDialog && !IsInNavBarWindow(hwnd)) {
-            return false;
-        }
         return (iPartId >= 1 && iPartId <= 6) && iStateId >= 2 && iStateId <= 8;
     }
     return false;
@@ -340,17 +330,10 @@ int GetThemeBorderAction(HTHEME hTheme, HDC hdc, int iPartId, int iStateId, LPCR
         return 0;
     }
 
-    HWND hwnd = ResolveTargetHwnd(hdc);
-    bool inFileDialog = !g_isFullTarget ? IsInActiveFileDialog(hwnd) : false;
-    if (!g_isFullTarget && !inFileDialog) {
-        return 0;
-    }
-
-    UINT dpi = GetWindowDpiSafe(hwnd);
-    bool matchItem = IsTargetThemePart(iPartId, iStateId) && IsItemRect(pRect, dpi);
-    bool matchCmd = IsCommandModulePart(iPartId, iStateId) && IsCommandModuleRect(pRect, dpi);
-    bool matchBar = IsTopNavBarRect(pRect, dpi);
-    if (!matchItem && !matchCmd && !matchBar) {
+    bool itemPart = IsTargetThemePart(iPartId, iStateId);
+    bool cmdPart = IsCommandModulePart(iPartId, iStateId);
+    bool barPart = (iPartId >= 1 && iPartId <= 6) && (iStateId >= 2 && iStateId <= 8);
+    if (!itemPart && !cmdPart && !barPart) {
         return 0;
     }
 
@@ -359,16 +342,34 @@ int GetThemeBorderAction(HTHEME hTheme, HDC hdc, int iPartId, int iStateId, LPCR
         return 0;
     }
 
-    if (IsItemsViewFocusBorder(themeCls, iPartId, iStateId)) {
+    bool isFocusBorder = itemPart && IsItemsViewFocusBorder(themeCls, iPartId, iStateId);
+    bool isItemCls = itemPart && IsTargetThemeClassName(themeCls);
+    bool isCmdCls = cmdPart && ContainsInsensitive(themeCls, L"CommandModule");
+    bool isBarCls = barPart && IsTopNavBarThemePart(themeCls, iPartId, iStateId);
+    if (!isFocusBorder && !isItemCls && !isCmdCls && !isBarCls) {
+        return 0;
+    }
+
+    HWND hwnd = ResolveTargetHwnd(hdc);
+    bool inFileDialog = !g_isFullTarget ? IsInActiveFileDialog(hwnd) : false;
+    if (!g_isFullTarget && !inFileDialog) {
+        return 0;
+    }
+
+    UINT dpi = GetWindowDpiSafe(hwnd);
+    if (isFocusBorder && IsItemRect(pRect, dpi)) {
         return -1;
     }
-    if (matchItem && IsTargetThemeClassName(themeCls)) {
+    if (isItemCls && IsItemRect(pRect, dpi)) {
         return ScaleForDpi(kBaseInset, dpi);
     }
-    if (matchCmd && ContainsInsensitive(themeCls, L"CommandModule")) {
+    if (isCmdCls && IsCommandModuleRect(pRect, dpi)) {
         return ScaleForDpi(kBaseInset, dpi);
     }
-    if (matchBar && IsTopNavBarPart(themeCls, iPartId, iStateId, hwnd, inFileDialog)) {
+    if (isBarCls && IsTopNavBarRect(pRect, dpi)) {
+        if (!inFileDialog && _wcsicmp(themeCls, L"Toolbar") == 0 && !IsInNavBarWindow(hwnd)) {
+            return 0;
+        }
         return ScaleForDpi(kBaseNavInset, dpi);
     }
     return 0;
