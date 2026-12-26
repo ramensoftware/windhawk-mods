@@ -227,8 +227,8 @@ Ctrl+N 和将页签拖出为独立窗口，可能不携带本 mod 能识别的�
 - filterPaths: [""]
   $name: "Paths (excluded by default, absolute or Shell paths, up to 64)"
   $name:zh-CN: "路径列表（默认排除，填写绝对路径或 Shell 地址，最多 64 条）"
-  $description: "Use full paths, %USERPROFILE%\\Downloads, shell:Downloads or ::{GUID}. Listed folders are excluded by default."
-  $description:zh-CN: "支持完整路径、%USERPROFILE%\\Downloads、shell:Downloads 和 ::{GUID}。默认排除列表中的目录。"
+  $description: "Use full paths, %USERPROFILE%\\Downloads, shell:Downloads or ::{GUID}. Paths copied with surrounding quotes are accepted. Matches are excluded by default."
+  $description:zh-CN: "支持完整路径、%USERPROFILE%\\Downloads、shell:Downloads 和 ::{GUID}。支持带双引号的复制路径，默认排除列表中的目录。"
 */
 // ==/WindhawkModSettings==
 // clang-format on
@@ -316,7 +316,14 @@ static std::shared_ptr<const RouteOptions> Options() {
 // Resolve settings only on the COM-initialized router worker. Avoid Shell
 // lookups for filesystem paths: an offline UNC share must not stall routing.
 static std::wstring ResolveFilter(std::wstring text) {
-    if (text.empty() || text.size() > 32767) return {};
+    if (text.size() > 32767) return {};
+    constexpr wchar_t spaces[] = L" \t\r\n\v\f\u3000";
+    const auto first = text.find_first_not_of(spaces);
+    if (first == std::wstring::npos) return {};
+    text = text.substr(first, text.find_last_not_of(spaces) - first + 1);
+    if (text.size() >= 2 && text.front() == L'"' && text.back() == L'"')
+        text = text.substr(1, text.size() - 2);
+    if (text.empty() || text.find(L'"') != std::wstring::npos) return {};
     if (text.find(L'%') != std::wstring::npos) {
         DWORD size = ExpandEnvironmentStringsW(text.c_str(), nullptr, 0);
         if (!size || size > 32768) return {};
@@ -2273,6 +2280,16 @@ class WindowPresentationStore final {
             deferredShows.swap(entry->deferredShows);
             foreground = entry->activation.foreground;
         }
+        // A real show queued after the dormant check must not leave a
+        // marker that would reroute an already-in-use window on a later show.
+        auto clearMarker = [&] {
+            if (GetPropW(entry->window, kAwaitShowProperty) == TokenHandle(entry->token) &&
+                HasToken(*entry))
+                RemovePropW(entry->window, kAwaitShowProperty);
+        };
+        if (show && std::any_of(deferredShows.begin(), deferredShows.end(),
+                                [](int cmd) { return cmd != SW_HIDE; }))
+            clearMarker();
         // Keep the identity property through redraw and the full replay. A
         // ShowWindow hook can reenter the store and must observe Presenting.
         if (HasToken(*entry)) {
@@ -2292,6 +2309,7 @@ class WindowPresentationStore final {
                 if (foreground && HasToken(*entry))
                     foreground->Replay(entry->window);
             }
+            if (IsWindowVisible(entry->window)) clearMarker();
             (void)RemoveOwnedProperty(*entry);
         }
         Finish(entry);
@@ -2315,6 +2333,7 @@ struct MergeRequest {
     ULONG_PTR lease = 0;
     HMONITOR monitor = nullptr;
     bool skipReuse = false;
+    bool resumed = false;
 };
 
 static std::atomic<bool> g_stop{false};
@@ -2554,6 +2573,8 @@ namespace etr {
 struct NavigationState {
     HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     std::atomic<bool> live{true}, dirty{false}, quit{false};
+    std::atomic<unsigned> revision{0};
+    std::atomic<bool> pending{false}, completed{false}, failed{false};
     ~NavigationState() {
         if (event)
             CloseHandle(event);
@@ -2610,6 +2631,17 @@ class BrowserEventSink final : public IDispatch {
         // this callback. The STA waiter verifies the actual PIDL afterwards.
         if (!state_->live.load())
             return S_OK;
+        if (id == DISPID_BEFORENAVIGATE2) {
+            state_->pending = true;
+            state_->completed = false;
+            ++state_->revision;
+        } else if (id == DISPID_NAVIGATECOMPLETE2) {
+            state_->pending = false;
+            state_->completed = true;
+            ++state_->revision;
+        } else if (id == DISPID_NAVIGATEERROR) {
+            state_->failed = true;
+        }
         if (id == DISPID_NAVIGATECOMPLETE2 || id == DISPID_DOCUMENTCOMPLETE ||
             id == DISPID_NAVIGATEERROR || id == DISPID_ONQUIT) {
             if (id == DISPID_ONQUIT)
@@ -2852,13 +2884,89 @@ static ComPtr<IShellView> ActiveFolderView(IShellBrowser* browser,
     return view;
 }
 
+// Only resumed frames can contain a previous navigation. Subscribe before
+// sampling, and keep watching through target activation (which can pump COM).
+class ResumedSource {
+    HWND tab_ = nullptr;
+    ComPtr<IWebBrowser2> browser_;
+    etr::NavigationSubscription events_;
+    unsigned accepted_ = 0;
+
+    unsigned Revision() const {
+        const auto& state = events_.State();
+        return state ? state->revision.load() : 0;
+    }
+    bool Idle() const {
+        VARIANT_BOOL busy = VARIANT_FALSE;
+        if (browser_ && SUCCEEDED(browser_->get_Busy(&busy)) && busy)
+            return false;
+        const auto& state = events_.State();
+        return !state || (!state->pending && !state->quit && !state->failed);
+    }
+
+   public:
+    std::optional<etr::FolderLocation> Wait(etr::ShellTabCatalog& catalog,
+                                             HWND source, ULONG_PTR token,
+                                             ULONGLONG deadline) {
+        tab_ = FindWindowExW(source, nullptr, L"ShellTabWindowClass", nullptr);
+        if (!tab_ || etr::TabCount(source) != 1) return std::nullopt;
+        browser_ = BrowserForTab(catalog, tab_);
+        if (browser_) (void)events_.Open(browser_.Get());
+
+        // Completion may have preceded Advise. Without an event require
+        // repeated identical, idle samples across a bounded quiet interval.
+        std::optional<etr::FolderLocation> previous;
+        ULONGLONG since = 0;
+        unsigned last = Revision();
+        while (!g_stop && GetTickCount64() < deadline &&
+               g_presentations.Owns(source, token) &&
+               g_presentations.RequestedDisplay(source, token)) {
+            auto loc = catalog.ReadFrameDestination(source);
+            if (loc && loc->tab != tab_) return std::nullopt;
+            const auto& state = events_.State();
+            if (state && (state->quit || state->failed)) return std::nullopt;
+            if (!loc || !Idle()) {
+                previous.reset();
+            } else {
+                const unsigned revision = Revision();
+                const auto now = GetTickCount64();
+                if (!previous || revision != last ||
+                    !ILIsEqual(previous->identity.get(), loc->identity.get())) {
+                    since = now;
+                    last = revision;
+                } else if (now - since >= (state && state->completed ? 80u : 400u)) {
+                    accepted_ = revision;
+                    return loc;
+                }
+                previous = std::move(loc);
+            }
+            const auto now = GetTickCount64();
+            if (now >= deadline || !CooperativeWait(static_cast<DWORD>(
+                    std::min<ULONGLONG>(80, deadline - now)))) break;
+        }
+        return std::nullopt;
+    }
+
+    bool Matches(HWND source, PCIDLIST_ABSOLUTE folder,
+                 etr::ShellTabCatalog& catalog) const {
+        if (!tab_) return true;
+        const auto current = catalog.ReadFrameDestination(source);
+        return current && current->tab == tab_ &&
+               ILIsEqual(current->identity.get(), folder) && Idle() &&
+               Revision() == accepted_ && etr::TabCount(source) == 1 &&
+               FindWindowExW(source, nullptr, L"ShellTabWindowClass", nullptr) == tab_;
+    }
+};
+
 static void CompleteMerge(HWND source,
                           ULONG_PTR token,
                           HWND tab,
                           IShellBrowser* browser,
                           PCIDLIST_ABSOLUTE folder,
                           const etr::SelectionSnapshot& selection,
-                          ULONGLONG deadline) {
+                          ULONGLONG deadline,
+                          const ResumedSource* resumed = nullptr,
+                          etr::ShellTabCatalog* catalog = nullptr) {
     if (g_stop || !g_presentations.Owns(source, token) || !browser ||
         !ActivateShellTab(tab))
         return;
@@ -2866,7 +2974,8 @@ static void CompleteMerge(HWND source,
     // Activation can reenter Explorer. Check the current tab and PIDL before
     // discarding the only other window that might have the requested folder.
     auto view = ActiveFolderView(browser, frame, tab, folder);
-    if (!view || g_stop || !g_presentations.Retire(source, token))
+    if (!view || (resumed && (!catalog || !resumed->Matches(source, folder, *catalog))) ||
+        g_stop || !g_presentations.Retire(source, token))
         return;
 
     // Retire releases the presentation lease. Focus and selection failures
@@ -2943,6 +3052,7 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
     const ULONGLONG sourceDeadline =
         std::min(deadline, GetTickCount64() + 5000);
     const ULONGLONG spareDeadline = GetTickCount64() + 600;
+    ResumedSource resumed;
     DWORD sourceDelay = 50;
     while (!g_stop && GetTickCount64() < sourceDeadline &&
            g_presentations.Owns(source, token)) {
@@ -2973,6 +3083,11 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
                     (std::min)(spareDeadline - now, ULONGLONG{100})))) return;
             continue;
         }
+        if (info->resumed) {
+            destination = resumed.Wait(catalog, source, token, sourceDeadline);
+            if (!destination) return;
+            break;
+        }
         destination = catalog.ReadFrameDestination(source);
         if (destination) break;
         const auto now = GetTickCount64();
@@ -2998,6 +3113,7 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
     if (!selection) {
         auto fresh = catalog.ReadFrameDestination(source);
         if (!eligible(fresh) || !g_presentations.Owns(source, token)) return;
+        if (info->resumed && !ILIsEqual(fresh->identity.get(), folder.get())) return;
         folder = std::move(fresh->identity);
         selection = CaptureSelection(catalog, source, folder.get());
         if (!selection) return;
@@ -3018,7 +3134,8 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
             selection = std::move(late);
         }
         if (activeRequest())
-            CompleteMerge(source, token, tab, shell, folder.get(), *selection, deadline);
+            CompleteMerge(source, token, tab, shell, folder.get(), *selection, deadline,
+                          info->resumed ? &resumed : nullptr, &catalog);
     };
     auto choose = [&](int limit) {
         return catalog.ChooseRoutingHost(source, info->destinationHint, opts.get(),
@@ -3054,7 +3171,7 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
                 if (!ActiveFolderView(shell.Get(), primary, home->tab, home->identity.get()) ||
                     !GetLastInputInfo(&input) || input.dwTime != beforeInput.dwTime ||
                     etr::TabCount(primary) != 1 || !etr::CanHostFrame(primary, source) ||
-                    !activeRequest()) return;
+                    !activeRequest() || !resumed.Matches(source, folder.get(), catalog)) return;
                 if (SUCCEEDED(NavigateToPidl(shell.Get(), browser.Get(), folder.get()))) {
                     auto view = WaitForNavigation(shell.Get(), folder.get(), events,
                         std::min(deadline, GetTickCount64() + 4000));
@@ -3088,7 +3205,8 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
             before.push_back(tab);
         HWND active =
             FindWindowExW(primary, nullptr, L"ShellTabWindowClass", nullptr);
-        if (!active || !etr::CanHostFrame(primary, source) ||
+        if (!active || !resumed.Matches(source, folder.get(), catalog) ||
+            !activeRequest() || !etr::CanHostFrame(primary, source) ||
             !PostMessageW(active, WM_COMMAND, kNewTabCommand, 0))
             return;
         HWND created = nullptr;
@@ -3124,7 +3242,8 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
         // Some Explorer builds expose no events. Missing events remain safe:
         // at most seven scheduled direct-view checks, without reenumeration.
         (void)events.Open(browser.Get());
-        if (!activeRequest() || FAILED(NavigateToPidl(shell.Get(), browser.Get(), folder.get()))) {
+        if (!activeRequest() || !resumed.Matches(source, folder.get(), catalog) ||
+            FAILED(NavigateToPidl(shell.Get(), browser.Get(), folder.get()))) {
             Wh_Log(L"Navigation cancelled or rejected");
             return;
         }
@@ -3456,7 +3575,8 @@ static bool ResumeFirstShow(HWND window, int command) {
         return false;
     // Prelaunch can make the frame visible just before its first ShowWindow.
     // The one-shot property, rather than WS_VISIBLE, identifies a spare.
-    if (!g_settings.mergeWindows || g_explicitWindowCall ||
+    if (GetPropW(window, etr::kRedirectingProperty) ||
+        !g_settings.mergeWindows || g_explicitWindowCall ||
         (g_settings.shiftOpensNewWindow && (GetAsyncKeyState(VK_SHIFT) & 0x8000))) {
         if (g_explicitWindowCall) g_explicitWindowCreated = true;
         return false;
@@ -3476,7 +3596,7 @@ static bool ResumeFirstShow(HWND window, int command) {
     const bool skipReuse = g_settings.ctrlBypassDeduplicate &&
                            (GetAsyncKeyState(VK_CONTROL) & 0x8000);
     auto request = new (std::nothrow)
-        MergeRequest{window, target, 0, *lease, monitor, skipReuse};
+        MergeRequest{window, target, 0, *lease, monitor, skipReuse, true};
     if (request)
         QueueRedirect(request);
     else
