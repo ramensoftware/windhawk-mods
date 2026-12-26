@@ -1,3 +1,11 @@
+## 1.4.0 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d9f864f0a3c77fbead43152b83622de8ef9e02ca/mods/mac-os-27-finder-bar.wh.cpp))
+
+* Fixed a crash of the bar when an app closed its media session at the wrong moment, for example closing a browser tab or a player while it was playing (found by NicolasR16).
+* System Monitor (made by FarelX): CPU, RAM, GPU and network speed as separate, optional items on the bar, in three styles, with warning colors under high load and updates every 1, 2 or 5 seconds.
+* Clicking a System Monitor item opens a glass panel with graphs of the last 60 seconds, hardware details, the apps using the PC the most and Task Manager. It also replaces the menu of the CPU + RAM item. Nothing is measured while the items are off and the panel is closed.
+* Menu theme: the theme of the menus and panels is now chosen in one place, Customize theme, for every bar theme.
+* What's New is no longer shown again after a small fix release, and now also shows for people who never changed a setting.
+
 ## 1.3.0 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b281c15b9f2dc158f2d30aa6de5576f80ff76131/mods/mac-os-27-finder-bar.wh.cpp))
 
 * Controls menu: when the app in front is playing music or video, a Controls menu joins its menus with play/pause, stop, next, previous, the app's own volume, shuffle and repeat.

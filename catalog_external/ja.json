@@ -2393,39 +2393,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/54fab430049d3863691d23134740c8c429304c0a/mods/mac-volume-brightness-pill.wh.cpp"
       }
     },
-    "macos-finder-explorer": {
-      "details": {
-        "defaultSorting": 54,
-        "published": 1797970194129,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797970194129,
-        "users": 6
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Thiago Silva",
-        "compilerOptions": "-ladvapi32 -lcomctl32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lhid -lmsimg32 -lole32 -loleaut32 -lpropsys -lruntimeobject -lshell32 -lshlwapi -luser32 -luuid -luxtheme",
-        "description": "Turns the Windows 11 File Explorer into a faithful macOS Finder: Finder sidebar, macOS window buttons, Finder toolbar and status bar, ready to use",
-        "donateUrl": "https://livepix.gg/kurokobr",
-        "github": "https://github.com/brideinflame-rgb",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "MacOS Finder Explorer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8935",
-      "source": {
-        "sha256": "b5be5df035c92e6aad879b409aa8ca720de050e7dd588a5e0c2c39d2b2e1a8d4",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/eb99953ee8eae7f239036f3203b0aa3ffcff320c/mods/macos-finder-explorer.wh.cpp"
-      }
-    },
     "macos-tahoe-dock": {
       "details": {
         "defaultSorting": 63,
@@ -2541,38 +2508,6 @@
       "source": {
         "sha256": "10c0b00f49e731865de1b51288d68898671fb81e6f5102e1312b1f768da7674a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d1b59b70f7b10de90dbb49c750793772d63de31d/mods/macos-tahoe-spotlight.wh.cpp"
-      }
-    },
-    "magnifier-smooth-motion": {
-      "details": {
-        "defaultSorting": 20,
-        "published": 1798172519426,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798172519426,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Zaid Salameh",
-        "compilerOptions": "-ldwmapi -luser32",
-        "description": "Restores and upgrades Windows 11 Magnifier animations with full refresh-rate VSync, sub-pixel DWM smoothness, per-monitor independent zoom support, and customizable edge-pan gap.",
-        "github": "https://github.com/zaid-a-salameh",
-        "include": [
-          "Magnify.exe"
-        ],
-        "license": "MIT",
-        "name": "Magnifier Smooth Motion",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9216",
-      "source": {
-        "sha256": "b7b3ed34008a6b3c5b4b509c050cc3a072ac71e8d487318925a30629b95f64b2",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/54c77c938908da0b013524a7efb2ce16e2e7950c/mods/magnifier-smooth-motion.wh.cpp"
       }
     },
     "metrology-start-menu": {
@@ -3279,37 +3214,6 @@
       "source": {
         "sha256": "ddc53d120464449a8ec050a5797be3bb2c3baaf65322add7f55c0d7b267f4c84",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8ef57ff641b9e9c598e3bc0242dd748d5ddaa5a0/mods/psychons-hyprland-windows.wh.cpp"
-      }
-    },
-    "quick-launch": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1797959371871,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1798172519426,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Jonathan Poulin",
-        "compilerOptions": "-lcomctl32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32",
-        "description": "Brings the classic Quick Launch bar of Windows 98 and XP back to the Windows 11 taskbar, with optional extras and customizations.",
-        "github": "https://github.com/jonathanp12",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "Quick Launch for Windows 11",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9012",
-      "source": {
-        "sha256": "4b1783a9744a104a716e6e9aa981a1416f21fe5765e47da0095876712ffd17b6",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/49b2dad0057cf6eb3e48dfae8306fcc9c2081da9/mods/quick-launch.wh.cpp"
       }
     },
     "razer-mouse-control": {
@@ -4184,6 +4088,38 @@
       "source": {
         "sha256": "40e77e6d9cce24e5ae625921abfe535ba6153937345aaff32fe5af40d219456a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e40f36041f56ab951827db79510ec782c463b686/mods/taskbar-resize-rows-nosymbols.wh.cpp"
+      }
+    },
+    "taskbar-reveal-pill": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798319517972,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798319517972,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Rival",
+        "compilerOptions": "-lgdi32 -ldwmapi -lshell32",
+        "description": "Show the Windows 11 taskbar by clicking or hovering over a bar on each monitor, with an optional input language badge on secondary displays.",
+        "github": "https://github.com/Tri3XFox",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Reveal Pill",
+        "version": "1.8.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9267",
+      "source": {
+        "sha256": "6291638926d891b2bbf07fc40c9620b4ed62698cc3a25b611cdb56090f3f5b0f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/6cc68ff51e3744363599f4819929547e305f807b/mods/taskbar-reveal-pill.wh.cpp"
       }
     },
     "taskbar-shortcut-drawers": {
