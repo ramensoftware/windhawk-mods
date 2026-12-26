@@ -4,7 +4,7 @@
 // @name:zh-CN      资源管理器页签路由
 // @description     Reuse and activate Explorer folder tabs, preserve file selection and explicit new windows
 // @description:zh-CN 复用并切换资源管理器页签，保留文件选中状态和明确的新窗口操作
-// @version         1.1.5
+// @version         1.1.6
 // @author          afate123
 // @github          https://github.com/afate123
 // @license         MIT
@@ -19,6 +19,11 @@ MIT License
 
 Copyright (c) ALMAS CP
 Copyright (c) Explorer Tab Router contributors
+Copyright (c) 2026 AFuatK
+Copyright (c) 2026 zcfchina
+
+Routing refinements adapted from Explorer Smart Tabs 2.0.4 (AFuatK).
+Initial visibility and taskbar handling adapted from zcfchina's PR #1.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -59,11 +64,15 @@ Explorer Tab Router keeps ordinary folder-opening requests together in Windows 1
 - **Open in new window:** keep the explicitly requested window separate.
 - **Hold Shift while opening a folder:** bypass ordinary window-to-tab routing and keep a separate window.
 
+Version 1.1.6 adapts ideas from [AFuatK](https://github.com/ramensoftware/windhawk-mods/pull/9017) and [zcfchina](https://github.com/afate123/windhawk-mods/pull/1). Do not run multiple Explorer routing mods at the same time.
+
 Enable the mod in Windhawk, then use File Explorer and other applications normally. Folder routing and tab activation do not require a separate application list. Control Panel and unsupported shell locations are allowed to remain in their own windows.
 
 ### Settings
 
 Window routing, matching-tab reuse during routing, folder-menu new-tab activation, and ShellWindows lookup activation can be enabled independently. All four are enabled by default.
+
+By default 1.1.6 still reuses tabs across windows and prefers the active Explorer window. Home reuse and display preference are opt-in. The new tab limit applies to routed additions only. Path filters use absolute parsing names and compare whole components. A path list in include-only mode must contain at least one valid entry. The foreground option affects window focus, not selection of the tab inside it.
 
 The lookup compatibility option is needed by some external folder-opening and file-reveal requests. The ShellWindows query interface does not say whether a caller intends to open a folder or only inspect it. With this option enabled, a successful read-only query can also switch tabs. Disable it if query-triggered activation is undesirable; some external requests will then no longer switch an existing tab. Delayed lookup activation is canceled if the user switches to another foreground window or selects a different tab before it runs.
 
@@ -109,6 +118,8 @@ The mod is distributed under the MIT license.
 
 查询兼容开关用于部分外部打开目录和文件定位请求。ShellWindows 查询接口不区分“打开文件夹”和“只检查是否已打开”，因此启用后，成功的纯查询也可能切换页签。若不希望查询触发切换，可关闭此项；部分外部请求也会因此不再自动切换已有页签。延迟执行查询激活前，若用户已转到其他前台窗口或切换了不同页签，会取消这次延迟激活。
 
+1.1.6 参考了 [AFuatK](https://github.com/ramensoftware/windhawk-mods/pull/9017) 的路由改进和 [zcfchina](https://github.com/afate123/windhawk-mods/pull/1) 的防闪烁方案。默认仍优先当前窗口、跨窗口复用。主页复用和同屏优先需要单独开启。数量上限仅限制路由新增的页签。路径列表使用绝对路径，按完整目录名匹配。仅包含模式下空列表会阻止所有路由。关闭窗口置前后仍可能切换页签。请勿与 Explorer Smart Tabs 同时启用。
+
 ### 来源与冲突提示
 
 本 mod 基于 [ALMAS CP](https://github.com/almas-cp) 的 [Explorer Single Window Tabs](https://windhawk.net/mods/explorer-single-window-tabs) 路由思路扩展，增加已有页签复用与切换、文件选中保留、明确的新窗口请求识别、新页签自动激活，以及窗口状态恢复管理。
@@ -152,6 +163,42 @@ Ctrl+N 和将页签拖出为独立窗口，可能不携带本 mod 能识别的�
   $name:zh-CN: 激活 Shell 查询命中的页签（兼容功能）
   $description: Needed by some external open/reveal requests. Shell lookups do not identify user intent, so a read-only query can also activate a matching tab. Disable to prevent lookup-triggered activation.
   $description:zh-CN: 部分外部打开和文件定位请求需要此功能。Shell 查询不提供用户意图，因此纯查询也可能激活对应页签；关闭后不再由查询触发切换。
+- deduplicateInTargetOnly: false
+  $name: "Limit duplicate checks to the target window"
+  $name:zh-CN: "仅在目标窗口内检查重复页签"
+- preferSameMonitor: false
+  $name: "Prefer the display of the initiating foreground window"
+  $name:zh-CN: "优先使用操作时前台窗口所在的显示器"
+- firstWindow: false
+  $name: "Use the first eligible window instead of preferring the active one"
+  $name:zh-CN: "优先使用首个可用窗口，关闭时优先当前活动窗口"
+- reuseHomeTab: false
+  $name: "Reuse a single idle Home tab with no selection"
+  $name:zh-CN: "复用唯一且没有选中项目的空闲主页页签"
+- ctrlBypassDeduplicate: false
+  $name: "Hold Ctrl to skip matching-tab reuse"
+  $name:zh-CN: "按住 Ctrl 跳过已有页签复用"
+- ignoreShift: false
+  $name: "Ignore Shift when deciding whether to route"
+  $name:zh-CN: "路由时忽略 Shift 键"
+- keepInBackground: false
+  $name: "Do not request foreground activation (tabs can still switch)"
+  $name:zh-CN: "不将目标窗口置前（仍可切换页签）"
+- skipVirtualFolders: false
+  $name: "Skip virtual shell folders"
+  $name:zh-CN: "跳过虚拟文件夹"
+- maxTabsPerWindow: 0
+  $name: "Tab limit for new tabs per window (0 unlimited, up to 100)"
+  $name:zh-CN: "每个窗口新建页签上限（0 不限，最大 100）"
+- includeOnly: false
+  $name: "Only route listed paths (empty list routes none)"
+  $name:zh-CN: "仅路由列表中的路径（空列表不路由任何目录）"
+- matchSubfolders: false
+  $name: "Also match subfolders"
+  $name:zh-CN: "同时匹配子文件夹"
+- filterPaths: [""]
+  $name: "Paths (excluded by default, absolute or Shell paths, up to 64)"
+  $name:zh-CN: "路径列表（默认排除，填写绝对路径或 Shell 地址，最多 64 条）"
 */
 // ==/WindhawkModSettings==
 // clang-format on
@@ -187,11 +234,66 @@ Ctrl+N 和将页签拖出为独立窗口，可能不携带本 mod 能识别的�
 #include <unordered_set>
 #include <vector>
 
+struct RouteOptions {
+    bool deduplicateAcrossWindows = true;
+    bool preferSameMonitor = false;
+    bool firstWindow = false;
+    bool reuseHomeTab = false;
+    bool ctrlBypassDeduplicate = false;
+    bool shiftOpensNewWindow = true;
+    bool focusWindow = true;
+    bool includeVirtualFolders = true;
+    int maxTabsPerWindow = 0;
+    bool includeOnly = false;
+    bool matchSubfolders = false;
+    std::vector<std::wstring> paths;
+};
+
+static std::wstring FilterName(std::wstring path) {
+    for (auto& ch : path)
+        if (ch == L'/') ch = L'\\';
+    while (!path.empty() && path.back() == L'\\') path.pop_back();
+    return path;
+}
+
+static bool EqualName(std::wstring_view a, std::wstring_view b) {
+    return a.size() == b.size() && !a.empty() &&
+           CompareStringOrdinal(a.data(), static_cast<int>(a.size()),
+                                b.data(), static_cast<int>(b.size()), TRUE) == CSTR_EQUAL;
+}
+
+static bool RouteAllowed(const RouteOptions& opts, std::wstring_view name) {
+    if (!opts.includeVirtualFolders &&
+        (EqualName(name.substr(0, 3), L"::{") || EqualName(name.substr(0, 6), L"shell:")))
+        return false;
+    if (opts.paths.empty()) return !opts.includeOnly;
+    auto normalized = FilterName(std::wstring(name));
+    const std::wstring_view path(normalized);
+    for (const auto& item : opts.paths) {
+        if ((path.size() == item.size() ||
+             (opts.matchSubfolders && path.size() > item.size() &&
+              path[item.size()] == L'\\')) &&
+            EqualName(path.substr(0, item.size()), item))
+            return opts.includeOnly;
+    }
+    return !opts.includeOnly;
+}
+
+static std::mutex g_policyLock;
+static std::shared_ptr<const RouteOptions> g_policy = std::make_shared<RouteOptions>();
+static std::shared_ptr<const RouteOptions> Options() {
+    std::lock_guard lock(g_policyLock);
+    return g_policy;
+}
+
 struct RouterSettings {
     std::atomic<bool> mergeWindows{true};
     std::atomic<bool> reuseTabs{true};
     std::atomic<bool> activateNewTabs{true};
     std::atomic<bool> activateShellLookups{true};
+    std::atomic<bool> shiftOpensNewWindow{true};
+    std::atomic<bool> ctrlBypassDeduplicate{false};
+    std::atomic<bool> focusWindow{true};
 };
 static RouterSettings g_settings;
 static void LoadSettings() {
@@ -200,6 +302,29 @@ static void LoadSettings() {
     g_settings.activateNewTabs = Wh_GetIntSetting(L"activateNewTabs") != 0;
     g_settings.activateShellLookups =
         Wh_GetIntSetting(L"activateShellLookups") != 0;
+    auto opts = std::make_shared<RouteOptions>();
+    opts->deduplicateAcrossWindows = Wh_GetIntSetting(L"deduplicateInTargetOnly") == 0;
+    opts->preferSameMonitor = Wh_GetIntSetting(L"preferSameMonitor") != 0;
+    opts->firstWindow = Wh_GetIntSetting(L"firstWindow") != 0;
+    opts->reuseHomeTab = Wh_GetIntSetting(L"reuseHomeTab") != 0;
+    opts->ctrlBypassDeduplicate = Wh_GetIntSetting(L"ctrlBypassDeduplicate") != 0;
+    opts->shiftOpensNewWindow = Wh_GetIntSetting(L"ignoreShift") == 0;
+    opts->focusWindow = Wh_GetIntSetting(L"keepInBackground") == 0;
+    opts->includeVirtualFolders = Wh_GetIntSetting(L"skipVirtualFolders") == 0;
+    opts->maxTabsPerWindow = std::clamp(Wh_GetIntSetting(L"maxTabsPerWindow"), 0, 100);
+    opts->includeOnly = Wh_GetIntSetting(L"includeOnly") != 0;
+    opts->matchSubfolders = Wh_GetIntSetting(L"matchSubfolders") != 0;
+    for (int i = 0; i < 64; ++i) {
+        auto value = WindhawkUtils::StringSetting::make(L"filterPaths[%d]", i);
+        if (!value.get() || !*value.get()) continue;
+        auto path = FilterName(value.get());
+        if (!path.empty()) opts->paths.push_back(std::move(path));
+    }
+    g_settings.shiftOpensNewWindow = opts->shiftOpensNewWindow;
+    g_settings.ctrlBypassDeduplicate = opts->ctrlBypassDeduplicate;
+    g_settings.focusWindow = opts->focusWindow;
+    std::lock_guard lock(g_policyLock);
+    g_policy = std::move(opts);
 }
 
 namespace etr {
@@ -218,13 +343,28 @@ inline bool IsStagingFrame(HWND window) noexcept {
         return true;
     BYTE alpha = 255;
     DWORD flags = 0;
-    return GetLayeredWindowAttributes(window, nullptr, &alpha, &flags) &&
-           (flags & LWA_ALPHA) && alpha == 0;
+    if (GetLayeredWindowAttributes(window, nullptr, &alpha, &flags))
+        return (flags & LWA_ALPHA) && alpha == 0;
+    // A newly allocated layered tool frame may not have alpha metadata yet.
+    // It must not become another rapid open's destination.
+    constexpr LONG_PTR pendingStyle = WS_EX_LAYERED | WS_EX_TOOLWINDOW;
+    return (GetWindowLongPtrW(window, GWL_EXSTYLE) & pendingStyle) == pendingStyle;
 }
 inline bool CanHostFrame(HWND frame, HWND excluded = nullptr) noexcept {
     return frame && frame != GetAncestor(excluded, GA_ROOT) &&
            HasWindowClass(frame, L"CabinetWClass") && IsWindowVisible(frame) &&
            !IsStagingFrame(frame);
+}
+inline int TabCount(HWND frame) {
+    int count = 0;
+    for (HWND tab = nullptr;
+         (tab = FindWindowExW(frame, tab, L"ShellTabWindowClass", nullptr));)
+        ++count;
+    return count;
+}
+inline bool IsHome(std::wstring_view name) {
+    return EqualName(name, L"::{F874310E-B6B7-47DC-BC84-B9E6B38F5903}") ||
+           EqualName(name, L"shell:::{F874310E-B6B7-47DC-BC84-B9E6B38F5903}");
 }
 }  // namespace etr
 
@@ -703,12 +843,14 @@ class ShellTabCatalog {
         return result;
     }
     std::optional<FolderLocation> FindFolder(PCIDLIST_ABSOLUTE requested,
-                                             HWND excluded = nullptr) {
+                                             HWND excluded = nullptr,
+                                             HWND onlyFrame = nullptr) {
         std::optional<FolderLocation> result;
         if (!requested)
             return result;
         VisitTabs([&](const TabAccess& access) {
-            if (!CanHostFrame(access.frame, excluded))
+            if ((onlyFrame && access.frame != onlyFrame) ||
+                !CanHostFrame(access.frame, excluded))
                 return false;
             auto location = Inspect(access);
             if (!location || !ILIsEqual(location->identity.get(), requested) ||
@@ -745,11 +887,15 @@ class ShellTabCatalog {
         });
         return result;
     }
-    HWND ChooseRoutingHost(HWND excluded, HWND preferred = nullptr) {
+    HWND ChooseRoutingHost(HWND excluded, HWND preferred = nullptr,
+                           const RouteOptions* policy = nullptr,
+                           HMONITOR monitor = nullptr, int limit = 0) {
         if (excluded)
             excluded = GetAncestor(excluded, GA_ROOT);
         if (!preferred)
             preferred = GetAncestor(GetForegroundWindow(), GA_ROOT);
+        if (policy && policy->firstWindow) preferred = nullptr;
+        int bestRank = -1;
         HWND fallback = nullptr;
         std::unordered_set<HWND> inspected;
         VisitTabs([&](const TabAccess& access) {
@@ -758,6 +904,7 @@ class ShellTabCatalog {
                                             L"ShellTabWindowClass", nullptr) ||
                 !inspected.insert(access.frame).second)
                 return false;
+            if (limit && TabCount(access.frame) >= limit) return false;
             auto location = Inspect(access);
             if (!location || ClassifyShellDestination(location->address) !=
                                  DestinationKind::Folder ||
@@ -765,12 +912,15 @@ class ShellTabCatalog {
                 FindWindowExW(access.frame, nullptr, L"ShellTabWindowClass",
                               nullptr) != access.tab)
                 return false;
-            if (!fallback)
+            const bool local = !monitor ||
+                MonitorFromWindow(access.frame, MONITOR_DEFAULTTONEAREST) == monitor;
+            const int rank = (local ? 2 : 0) +
+                             (!preferred || access.frame == preferred ? 1 : 0);
+            if (rank > bestRank) {
                 fallback = access.frame;
-            if (access.frame != preferred)
-                return false;
-            fallback = access.frame;
-            return true;
+                bestRank = rank;
+            }
+            return rank == 3;
         });
         return CanHostFrame(fallback, excluded) ? fallback : nullptr;
     }
@@ -977,9 +1127,11 @@ static bool ActivateShellTab(HWND tab) {
                 tab)
             return false;
     }
-    if (IsIconic(frame))
-        ShowWindowAsync(frame, SW_RESTORE);
-    SetForegroundWindow(frame);
+    if (g_settings.focusWindow) {
+        if (IsIconic(frame))
+            ShowWindowAsync(frame, SW_RESTORE);
+        SetForegroundWindow(frame);
+    }
     return true;
 }
 
@@ -1232,6 +1384,55 @@ static bool ConsumeExplicitWindow(PCIDLIST_ABSOLUTE pidl) {
     return ConsumeFolderIntent(etr::IntentPropertyKind::Window, pidl,
                                GetTickCount64());
 }
+
+// ShellExecuteEx can run CExecuteFolder inside an application where this
+// mod isn't loaded. Explorer still receives the launch flags and target.
+// The two host classes have the same x64 ABI but separate original methods.
+using HostShow_t = HRESULT (*)(void*, PCIDLIST_ABSOLUTE, DWORD, POINT, int,
+                              HWND, IUnknown*, void*);
+static HostShow_t CommonHostShow_Original;
+static HostShow_t PrelaunchHostShow_Original;
+static thread_local bool g_insideHostWindowRequest = false;
+
+static bool HaveWindowReceiver() noexcept {
+    return CommonHostShow_Original || PrelaunchHostShow_Original;
+}
+
+template <HostShow_t& Original>
+static HRESULT HostShow_Hook(void* self, PCIDLIST_ABSOLUTE pidl, DWORD flags,
+                             POINT point, int show, HWND owner, IUnknown* site,
+                             void* handshake) {
+    auto invoke = [&] {
+        return Original(self, pidl, flags, point, show, owner, site, handshake);
+    };
+    // LaunchExplorerFlags bit 0 is the explicit separate-window request.
+    // Don't leave an intent behind when there is no possible routing host.
+    if (!(flags & 1u) || !pidl || !g_settings.mergeWindows ||
+        g_insideHostWindowRequest || g_intentProperties.Closing() ||
+        (g_settings.shiftOpensNewWindow && (GetAsyncKeyState(VK_SHIFT) & 0x8000)) ||
+        !FastPrimary(nullptr))
+        return invoke();
+
+    etr::ScopedValue inside(g_insideHostWindowRequest, true);
+    const bool outerExplicit = g_explicitWindowCall;
+    etr::ScopedValue explicitCall(g_explicitWindowCall, true);
+    const bool oldCreated = g_explicitWindowCreated;
+    g_explicitWindowCreated = false;
+    ULONGLONG token = 0;
+    try {
+        token = RegisterFolderIntent(etr::IntentPropertyKind::Window, pidl,
+                                     GetTickCount64());
+    } catch (...) {
+        // No bookkeeping failure should prevent Explorer opening the folder.
+    }
+    const HRESULT hr = invoke();
+    const bool created = g_explicitWindowCreated;
+    g_explicitWindowCreated = oldCreated || (outerExplicit && created);
+    if (FAILED(hr) || created)
+        CancelFolderIntent(etr::IntentPropertyKind::Window, token);
+    return hr;
+}
+
 using FolderInitialize_t = HRESULT (*)(void*, PCWSTR, IPropertyBag*);
 using FolderExecute_t = HRESULT (*)(void*);
 using FolderShow_t = HRESULT (*)(void*, PCIDLIST_ABSOLUTE, bool);
@@ -1249,8 +1450,7 @@ static HRESULT FolderInitialize_Hook(void* self,
                   : flags.vt == VT_I4 ? flags.lVal
                                       : 0;
     void* identity = CommandIdentity(self);
-    Wh_Log(L"Initialize self=%p identity=%p name=%s flags=%lu vt=%d", self,
-           identity, name ? name : L"", value, flags.vt);
+    Wh_Log(L"Folder command flags=%lu vt=%d", value, flags.vt);
     VariantClear(&flags);
     auto command = etr::ClassifyFolderCommand(name, value, SUCCEEDED(hr));
     if (command.intent == etr::FolderIntent::NewTab)
@@ -1281,7 +1481,9 @@ static HRESULT FolderShow_Hook(void* self, PCIDLIST_ABSOLUTE pidl, bool flag) {
     const bool foregroundTab =
         command.intent == etr::FolderIntent::NewTab && command.foreground;
     ULONGLONG windowToken = 0, tabToken = 0;
-    if (separate && !g_explicitWindowCall)
+    // Publish once, at the receiving host when available. A second marker
+    // from the menu would incorrectly exempt the next ordinary open.
+    if (separate && !g_explicitWindowCall && !HaveWindowReceiver())
         windowToken = RegisterFolderIntent(etr::IntentPropertyKind::Window,
                                            pidl, GetTickCount64());
     if (foregroundTab && !command.tabSelectionPrepared)
@@ -1445,6 +1647,31 @@ struct DeferredFrameActivation {
     std::optional<DeferredForeground> foreground;
 };
 
+// Creation and deferred ShowWindow calls have different semantics.
+// A later explicit command (including SW_HIDE) always takes precedence.
+struct InitialFrame {
+    static constexpr DWORD mask = WS_EX_APPWINDOW | WS_EX_TOOLWINDOW;
+    static constexpr DWORD creationMask = mask | WS_EX_LAYERED;
+    DWORD originalBits = 0;
+    int show = SW_HIDE;
+    bool handled = false;
+
+    void Prepare(DWORD& style, DWORD& ex, int x, int y) {
+        originalBits = ex & creationMask;
+        if (style & WS_VISIBLE) {
+            show = SW_SHOWNOACTIVATE;
+            if (style & WS_MAXIMIZE) show = SW_SHOWMAXIMIZED;
+            else if (style & WS_MINIMIZE) show = SW_SHOWMINNOACTIVE;
+            else if (x == CW_USEDEFAULT && y >= SW_HIDE && y <= SW_FORCEMINIMIZE)
+                show = y;
+            style &= ~WS_VISIBLE;
+        }
+        // Explorer may show the frame before CreateWindowExW returns.
+        // Start layered so there is no opaque interval before Stage.
+        ex = (ex & ~WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW | WS_EX_LAYERED;
+    }
+};
+
 // Owns presentation changes only while the window still carries this entry's
 // token. All bookkeeping uses one mutex; every window API runs outside it.
 class WindowPresentationStore final {
@@ -1462,7 +1689,8 @@ class WindowPresentationStore final {
         HWND window,
         std::vector<int>* deferredShows = nullptr,
         HANDLE constructionToken = nullptr,
-        DeferredFrameActivation* activation = nullptr) {
+        DeferredFrameActivation* activation = nullptr,
+        InitialFrame* initial = nullptr) {
         if (!::IsWindow(window) ||
             ::GetPropW(window, PropertyName) != nullptr ||
             (constructionToken &&
@@ -1490,6 +1718,12 @@ class WindowPresentationStore final {
             ::SetLastError(LastErrorOr(ERROR_INVALID_WINDOW_HANDLE));
             return std::nullopt;
         }
+        const LONG_PTR stagedStyle = entry->exStyle | WS_EX_LAYERED;
+        if (initial) {
+            entry->exStyle = (entry->exStyle & ~static_cast<LONG_PTR>(InitialFrame::creationMask)) |
+                             initial->originalBits;
+            entry->initialShow = initial->show;
+        }
         if ((entry->exStyle & WS_EX_LAYERED) &&
             !::GetLayeredWindowAttributes(window, &entry->colorKey,
                                           &entry->alpha,
@@ -1506,7 +1740,8 @@ class WindowPresentationStore final {
                     error = ERROR_OPERATION_ABORTED;
                 } else if (const auto old = entries_.find(window);
                            old != entries_.end()) {
-                    if (old->second->state != State::Staged) {
+                    if (old->second->state != State::Staged &&
+                        old->second->state != State::Closing) {
                         error = ERROR_BUSY;
                     } else {
                         previous = old->second;
@@ -1550,9 +1785,10 @@ class WindowPresentationStore final {
 
         bool installed = false, touched = false;
         const auto fail = [&](DWORD failure) -> std::optional<ULONG_PTR> {
-            if (installed && touched)
+            if (installed && touched) {
+                if (initial) initial->handled = true;
                 (void)Restore(entry, true);
-            else {
+            } else {
                 if (installed)
                     (void)RemoveOwnedProperty(*entry);
                 if (deferredShows) {
@@ -1575,7 +1811,7 @@ class WindowPresentationStore final {
         if (!HasToken(*entry))
             return fail(ERROR_INVALID_WINDOW_HANDLE);
         touched = true;
-        if (!WriteExStyle(window, entry->exStyle | WS_EX_LAYERED))
+        if (!WriteExStyle(window, stagedStyle))
             return fail(LastErrorOr(ERROR_ACCESS_DENIED));
         if (!HasToken(*entry) ||
             !::SetLayeredWindowAttributes(window, 0, 0, LWA_ALPHA))
@@ -1590,13 +1826,33 @@ class WindowPresentationStore final {
         return entry->token;
     }
 
+    [[nodiscard]] bool RequestedDisplay(HWND window, ULONG_PTR token) const {
+        const auto entry = Find(window, token);
+        if (!entry || !HasToken(*entry)) return false;
+        const bool visible = IsWindowVisible(window);
+        std::lock_guard lock(mutex_);
+        if (!entry->deferredShows.empty())
+            return entry->deferredShows.back() != SW_HIDE;
+        return entry->initialShow != SW_HIDE || visible || entry->activation.foreground.has_value();
+    }
+
+    static bool RestoreCreationStyle(HWND hwnd, DWORD original) {
+        LONG_PTR current;
+        if (!ReadExStyle(hwnd, current)) return false;
+        if ((current & InitialFrame::creationMask) == original) return true;
+        if (!WriteExStyle(hwnd, (current & ~static_cast<LONG_PTR>(InitialFrame::creationMask)) |
+                                    original)) return false;
+        return SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED |
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+    }
+
     [[nodiscard]] bool Owns(HWND window, ULONG_PTR token) const {
         const auto entry = Find(window, token);
         if (!entry)
             return false;
         {
             std::lock_guard lock(mutex_);
-            if (entry->state == State::Staging ||
+            if (entry->state == State::Staging || entry->state == State::Closing ||
                 entry->state == State::Finished)
                 return false;
         }
@@ -1659,10 +1915,47 @@ class WindowPresentationStore final {
             ::SetLastError(error);
             return false;
         }
-        // A committed close must not later be shown by RestoreAll.
-        (void)RemoveOwnedProperty(*entry);
-        Finish(entry);
+        // Posting is asynchronous. A closing window no longer belongs to
+        // the routing request, but retain its identity until destruction.
+        ReleaseActivationHook(*entry);
+        const auto due = GetTickCount64() + 1500;
+        {
+            std::lock_guard lock(mutex_);
+            entry->activation.foreground.reset();
+            entry->closeBy = due;
+            entry->state = State::Closing;
+        }
+        changed_.notify_all();
         return true;
+    }
+
+    // Called by the router worker. Never block another route waiting for WM_CLOSE.
+    DWORD CheckClosures() {
+        DWORD wait = INFINITE;
+        for (;;) {
+            std::shared_ptr<Entry> due;
+            const auto now = GetTickCount64();
+            {
+                std::lock_guard lock(mutex_);
+                for (const auto& pair : entries_) {
+                    const auto& e = pair.second;
+                    if (e->state != State::Closing) continue;
+                    if (now >= e->closeBy) {
+                        due = e;
+                        due->state = State::Operating;
+                        break;
+                    }
+                    wait = (std::min)(wait, static_cast<DWORD>(e->closeBy - now));
+                }
+            }
+            if (!due) return wait;
+            if (!HasToken(*due)) Finish(due);
+            else {
+                // A surviving frame must not remain transparent indefinitely.
+                Wh_Log(L"Close pending too long; restoring source");
+                (void)Restore(due, true);
+            }
+        }
     }
 
     // The owner stops/joins its worker before shutdown. Retry failed live
@@ -1698,7 +1991,7 @@ class WindowPresentationStore final {
                     return;
                 lastVisited = entry->token;
                 changed_.wait(lock, [&] {
-                    return entry->state == State::Staged ||
+                    return entry->state == State::Staged || entry->state == State::Closing ||
                            entry->state == State::Finished;
                 });
                 if (entry->state == State::Finished)
@@ -1729,7 +2022,7 @@ class WindowPresentationStore final {
     }
 
    private:
-    enum class State { Staging, Staged, Operating, Presenting, Finished };
+    enum class State { Staging, Staged, Operating, Closing, Presenting, Finished };
     struct Entry final {
         Entry(HWND value, ULONG_PTR identity)
             : window(value), token(identity) {}
@@ -1737,6 +2030,8 @@ class WindowPresentationStore final {
         const ULONG_PTR token;
         DWORD threadId{}, processId{};
         LONG_PTR exStyle{};
+        int initialShow = SW_SHOWNOACTIVATE;
+        ULONGLONG closeBy = 0;
         COLORREF colorKey{};
         BYTE alpha{255};
         DWORD layeredFlags{};
@@ -1857,7 +2152,11 @@ class WindowPresentationStore final {
             ::SetLastError(ERROR_INVALID_WINDOW_HANDLE);
             return false;
         }
-        if (!WriteExStyle(entry->window, entry->exStyle)) {
+        // Preserve unrelated style changes made while waiting for navigation.
+        LONG_PTR liveStyle = 0;
+        constexpr LONG_PTR owned = InitialFrame::mask | WS_EX_LAYERED;
+        if (!ReadExStyle(entry->window, liveStyle) || !HasToken(*entry) ||
+            !WriteExStyle(entry->window, (liveStyle & ~owned) | (entry->exStyle & owned))) {
             SetState(entry, State::Staged);
             return false;
         }
@@ -1898,8 +2197,8 @@ class WindowPresentationStore final {
                                  RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
             if (show) {
                 if (deferredShows.empty()) {
-                    if (HasToken(*entry))
-                        (void)::ShowWindow(entry->window, SW_SHOWNOACTIVATE);
+                    if (entry->initialShow != SW_HIDE && HasToken(*entry))
+                        (void)::ShowWindow(entry->window, entry->initialShow);
                 } else {
                     for (int command : deferredShows) {
                         if (!HasToken(*entry))
@@ -1931,6 +2230,8 @@ struct MergeRequest {
     HWND destinationHint;
     ULONGLONG deadline = 0;
     ULONG_PTR lease = 0;
+    HMONITOR monitor = nullptr;
+    bool skipReuse = false;
 };
 
 static std::atomic<bool> g_stop{false};
@@ -1973,6 +2274,14 @@ static void PumpFocus() {
         if ((f.guardInput && !g_settings.activateShellLookups) ||
             (!f.guardInput && !g_settings.activateNewTabs))
             continue;
+        if (f.guardInput) {
+            auto opts = Options();
+            if (!opts->paths.empty() || opts->includeOnly || !opts->includeVirtualFolders) {
+                etr::ShellTabCatalog catalog;
+                auto loc = catalog.ReadFrameDestination(f.tab);
+                if (!loc || !RouteAllowed(*opts, loc->address)) continue;
+            }
+        }
         const HWND current = GetForegroundWindow();
         const HWND frame = GetAncestor(f.tab, GA_ROOT);
         LASTINPUTINFO input{sizeof(input), 0};
@@ -2013,6 +2322,7 @@ static DWORD WINAPI RouterWorker(void*) {
         return 1;
     CoEnableCallCancellation(nullptr);
     while (!g_stop) {
+        const DWORD closeWait = g_presentations.CheckClosures();
         MergeRequest* next = nullptr;
         bool focusPending = false;
         {
@@ -2038,7 +2348,7 @@ static DWORD WINAPI RouterWorker(void*) {
         PumpFocus();
         HANDLE handles[] = {g_stopEvent, g_wakeEvent};
         if (MsgWaitForMultipleObjects(2, handles, FALSE,
-                                      focusPending ? 25 : INFINITE,
+                                      focusPending ? (std::min)(closeWait, DWORD{25}) : closeWait,
                                       QS_ALLINPUT) == WAIT_OBJECT_0)
             break;
         MSG message;
@@ -2371,9 +2681,15 @@ CaptureSelection(Catalog& catalog, HWND frame, PCIDLIST_ABSOLUTE expected) {
     return result;
 }
 
-static HRESULT NavigateToPidl(IWebBrowser2* browser, PCIDLIST_ABSOLUTE folder) {
-    if (!browser || !folder)
-        return E_POINTER;
+static HRESULT NavigateToPidl(IShellBrowser* shell, IWebBrowser2* browser,
+                              PCIDLIST_ABSOLUTE folder) {
+    if (!folder) return E_POINTER;
+    if (shell) {
+        HRESULT hr = shell->BrowseObject(folder, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+        if (SUCCEEDED(hr)) return hr;
+        Wh_Log(L"BrowseObject failed (0x%08lx), trying Navigate2", hr);
+    }
+    if (!browser) return E_POINTER;
     etr::OwnedVariant target;
     target.value.vt = VT_ARRAY | VT_UI1;
     target.value.parray = SafeArrayCreateVector(VT_UI1, 0, ILGetSize(folder));
@@ -2474,7 +2790,7 @@ static void CompleteMerge(HWND source,
     for (;;) {
         if (g_stop)
             return;
-        const bool foreground = GetForegroundWindow() == frame;
+        const bool foreground = g_settings.focusWindow && GetForegroundWindow() == frame;
         if (foreground && !focused)
             focused = SUCCEEDED(view->UIActivate(SVUIA_ACTIVATE_FOCUS));
         if (!restored)
@@ -2536,42 +2852,128 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
     std::optional<etr::FolderLocation> destination;
     const ULONGLONG sourceDeadline =
         std::min(deadline, GetTickCount64() + 5000);
+    const ULONGLONG spareDeadline = GetTickCount64() + 600;
     DWORD sourceDelay = 50;
     while (!g_stop && GetTickCount64() < sourceDeadline &&
            g_presentations.Owns(source, token)) {
+        if (!g_presentations.RequestedDisplay(source, token)) {
+            const auto now = GetTickCount64();
+            if (now >= spareDeadline) {
+                Wh_Log(L"Released unrequested hidden frame");
+                return;
+            }
+            if (!waitWithinDeadline(static_cast<DWORD>(
+                    (std::min)(spareDeadline - now, ULONGLONG{100})))) return;
+            continue;
+        }
         destination = catalog.ReadFrameDestination(source);
-        if (destination)
-            break;
-        if (!waitWithinDeadline(sourceDelay))
-            return;
+        if (destination) break;
+        const auto now = GetTickCount64();
+        if (now >= sourceDeadline ||
+            !waitWithinDeadline(static_cast<DWORD>((std::min)(
+                sourceDeadline - now, static_cast<ULONGLONG>(sourceDelay))))) return;
         sourceDelay = std::min<DWORD>(500, sourceDelay * 2);
     }
-    HWND primary = catalog.ChooseRoutingHost(source, info->destinationHint);
-    if (!destination || !primary || primary == source ||
-        etr::ClassifyShellDestination(destination->address) !=
-            etr::DestinationKind::Folder ||
-        ConsumeExplicitWindow(destination->identity.get()))
+    const auto opts = Options();
+    auto eligible = [&](const auto& loc) {
+        return loc && etr::ClassifyShellDestination(loc->address) ==
+                          etr::DestinationKind::Folder &&
+               !ConsumeExplicitWindow(loc->identity.get()) &&
+               RouteAllowed(*opts, loc->address);
+    };
+    if (!eligible(destination)) {
+        Wh_Log(L"Keeping source: unavailable, explicit or filtered");
         return;
-    // Keep the original PIDL from the source view through the entire request.
+    }
     etr::OwnedPidl folder = std::move(destination->identity);
-    if (!waitWithinDeadline(10))
-        return;
+    if (!waitWithinDeadline(10)) return;
     auto selection = CaptureSelection(catalog, source, folder.get());
-    if (!selection)
-        return;
-    const auto match = g_settings.reuseTabs
-                           ? catalog.FindFolder(folder.get(), source)
-                           : std::nullopt;
-    if (match) {
-        CompleteMerge(source, token, match->tab, match->browser.Get(),
-                      folder.get(), *selection, deadline);
-    } else {
-        // Reading the selection and looking up a matching tab can dispatch
-        // Explorer work. The previously selected frame may now be hidden.
-        if (!etr::CanHostFrame(primary, source))
-            primary = catalog.ChooseRoutingHost(source);
-        if (!primary)
+    if (!selection) {
+        auto fresh = catalog.ReadFrameDestination(source);
+        if (!eligible(fresh) || !g_presentations.Owns(source, token)) return;
+        folder = std::move(fresh->identity);
+        selection = CaptureSelection(catalog, source, folder.get());
+        if (!selection) return;
+    }
+    auto activeRequest = [&] {
+        return !g_stop && GetTickCount64() < deadline &&
+               g_presentations.Owns(source, token) &&
+               g_presentations.RequestedDisplay(source, token);
+    };
+    auto finish = [&](HWND tab, IShellBrowser* shell) {
+        if (!activeRequest()) return;
+        // Explorer can populate a "Show in folder" selection after navigation.
+        auto late = CaptureSelection(catalog, source, folder.get());
+        if (!late) {
+            auto current = catalog.ReadFrameDestination(source);
+            if (!current || !ILIsEqual(current->identity.get(), folder.get())) return;
+        } else if (!late->children.empty()) {
+            selection = std::move(late);
+        }
+        if (activeRequest())
+            CompleteMerge(source, token, tab, shell, folder.get(), *selection, deadline);
+    };
+    auto choose = [&](int limit) {
+        return catalog.ChooseRoutingHost(source, info->destinationHint, opts.get(),
+                                         info->monitor, limit);
+    };
+    if (!activeRequest()) return;
+    HWND primary = nullptr;
+    if (g_settings.reuseTabs && !info->skipReuse) {
+        if (!opts->deduplicateAcrossWindows) {
+            primary = choose(0);
+            if (!primary) return;
+        }
+        if (auto match = catalog.FindFolder(folder.get(), source, primary)) {
+            finish(match->tab, match->browser.Get());
             return;
+        }
+    }
+    if (!primary) primary = choose(0);
+    if (!primary || !activeRequest()) return;
+
+    if (opts->reuseHomeTab && etr::TabCount(primary) == 1) {
+        LASTINPUTINFO beforeInput{sizeof(LASTINPUTINFO), 0};
+        const bool knownInput = GetLastInputInfo(&beforeInput);
+        auto home = catalog.ReadFrameDestination(primary);
+        if (knownInput && home && etr::IsHome(home->address)) {
+            auto idle = CaptureSelection(catalog, primary, home->identity.get());
+            ComPtr<IShellBrowser> shell;
+            auto browser = BrowserForTab(catalog, home->tab, &shell);
+            if (idle && idle->children.empty() && browser && shell) {
+                etr::NavigationSubscription events;
+                (void)events.Open(browser.Get());
+                LASTINPUTINFO input{sizeof(LASTINPUTINFO), 0};
+                if (!ActiveFolderView(shell.Get(), primary, home->tab, home->identity.get()) ||
+                    !GetLastInputInfo(&input) || input.dwTime != beforeInput.dwTime ||
+                    etr::TabCount(primary) != 1 || !etr::CanHostFrame(primary, source) ||
+                    !activeRequest()) return;
+                if (SUCCEEDED(NavigateToPidl(shell.Get(), browser.Get(), folder.get()))) {
+                    auto view = WaitForNavigation(shell.Get(), folder.get(), events,
+                        std::min(deadline, GetTickCount64() + 4000));
+                    events.Close();
+                    if (view) finish(home->tab, shell.Get());
+                    else Wh_Log(L"Home navigation timed out; retaining source");
+                }
+                // Never start a second navigation while one may still be pending.
+                return;
+            }
+        }
+    }
+    {
+        const int limit = opts->maxTabsPerWindow;
+        if (!etr::CanHostFrame(primary, source) ||
+            (limit && etr::TabCount(primary) >= limit)) {
+            primary = choose(limit);
+            if (!primary) return;
+            if (!opts->deduplicateAcrossWindows && g_settings.reuseTabs && !info->skipReuse) {
+                if (auto match = catalog.FindFolder(folder.get(), source, primary)) {
+                    finish(match->tab, match->browser.Get());
+                    return;
+                }
+            }
+        }
+        if (!activeRequest() || (limit && etr::TabCount(primary) >= limit)) return;
         std::vector<HWND> before;
         for (HWND tab = nullptr;
              (tab = FindWindowExW(primary, tab, L"ShellTabWindowClass",
@@ -2615,27 +3017,20 @@ static void ExecuteMergeRequest(MergeRequest* parameter) {
         // Some Explorer builds expose no events. Missing events remain safe:
         // at most seven scheduled direct-view checks, without reenumeration.
         (void)events.Open(browser.Get());
-        if (FAILED(NavigateToPidl(browser.Get(), folder.get())))
+        if (!activeRequest() || FAILED(NavigateToPidl(shell.Get(), browser.Get(), folder.get()))) {
+            Wh_Log(L"Navigation cancelled or rejected");
             return;
+        }
         auto view =
             WaitForNavigation(shell.Get(), folder.get(), events,
                               std::min(deadline, GetTickCount64() + 4000));
         events.Close();
-        if (!view || !g_presentations.Owns(source, token))
+        if (!view || !g_presentations.Owns(source, token)) {
+            Wh_Log(L"Navigation not confirmed; no duplicate retry");
             return;
-
-        auto late = CaptureSelection(catalog, source, folder.get());
-        if (!late) {
-            // Retain the earlier snapshot if only the selection query failed.
-            // Keep the source window if its current folder cannot be verified.
-            const auto current = catalog.ReadFrameDestination(source);
-            if (!current || !ILIsEqual(current->identity.get(), folder.get()))
-                return;
-        } else if (!late->children.empty()) {
-            selection = std::move(late);
         }
-        CompleteMerge(source, token, created, shell.Get(), folder.get(),
-                      *selection, deadline);
+
+        finish(created, shell.Get());
     }
 }
 
@@ -2697,6 +3092,7 @@ class ConstructionVisibilityScope {
     inline static std::atomic<ULONG_PTR> nextToken_{1};
     ConstructionVisibilityScope* previous_;
     bool active_;
+    bool earlyLayer_;
     HWND frame_ = nullptr;
     DeferredFrameActivation activation_;
     std::unordered_map<HWND, DeferredShows> deferred_;
@@ -2710,14 +3106,32 @@ class ConstructionVisibilityScope {
         if (code == HCBT_ACTIVATE && !g_stop.load() &&
             g_presentations.DeferForeground(window))
             return 1;
+        if (code == HCBT_CREATEWND && current_) {
+            // At the frame's own CBT notification Windows may not have
+            // initialized layering yet. Retry as its children are built.
+            for (auto* scope = current_; scope; scope = scope->previous_) {
+                HWND frame = scope->frame_;
+                if (!scope->active_ || !scope->earlyLayer_ || !frame || frame == window)
+                    continue;
+                constexpr LONG_PTR mask = WS_EX_TOOLWINDOW | WS_EX_LAYERED;
+                if ((GetWindowLongPtrW(frame, GWL_EXSTYLE) & mask) != mask ||
+                    GetWindowThreadProcessId(frame, nullptr) != GetCurrentThreadId())
+                    continue;
+                scope->earlyLayer_ = false;
+                if (!SetLayeredWindowAttributes(frame, 0, 0, LWA_ALPHA))
+                    scope->earlyLayer_ = true;
+                break;
+            }
+        }
         if (code == HCBT_CREATEWND && current_ && current_->active_ &&
             !current_->frame_) {
             const auto* creation = reinterpret_cast<const CBT_CREATEWNDW*>(lParam);
             if (creation && creation->lpcs &&
                 (DescribeWindowClass(creation->lpcs->lpszClass) ==
                      CreatedWindowRole::ExplorerFrame ||
-                 WindowPresentationStore::IsExplorerFrame(window)))
+                 WindowPresentationStore::IsExplorerFrame(window))) {
                 current_->frame_ = window;
+            }
         } else if (code == HCBT_ACTIVATE || code == HCBT_DESTROYWND) {
             for (auto* scope = current_; scope; scope = scope->previous_) {
                 if (scope->frame_ != window)
@@ -2738,8 +3152,8 @@ class ConstructionVisibilityScope {
     }
 
    public:
-    explicit ConstructionVisibilityScope(bool active) noexcept
-        : previous_(current_), active_(active) {
+    explicit ConstructionVisibilityScope(bool active, bool earlyLayer = false) noexcept
+        : previous_(current_), active_(active), earlyLayer_(earlyLayer) {
         current_ = this;
         if (active_) {
             // Explorer can activate its new frame inside CreateWindowExW,
@@ -2860,9 +3274,18 @@ static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
     const bool permitRouting = g_settings.mergeWindows &&
                                role == etr::CreatedWindowRole::ExplorerFrame &&
                                !g_stop.load() && !explicitFrame &&
-                               (GetAsyncKeyState(VK_SHIFT) & 0x8000) == 0;
+                               (!g_settings.shiftOpensNewWindow ||
+                                (GetAsyncKeyState(VK_SHIFT) & 0x8000) == 0);
     HWND destinationHint = permitRouting ? FastPrimary(nullptr) : nullptr;
-    etr::ConstructionVisibilityScope constructing(destinationHint != nullptr);
+    const bool skipReuse = destinationHint && g_settings.ctrlBypassDeduplicate &&
+                           (GetAsyncKeyState(VK_CONTROL) & 0x8000);
+    HMONITOR monitor = nullptr;
+    if (destinationHint && Options()->preferSameMonitor)
+        monitor = MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTONULL);
+    etr::InitialFrame initial;
+    if (destinationHint) initial.Prepare(style, extendedStyle, left, top);
+    etr::ConstructionVisibilityScope constructing(
+        destinationHint != nullptr, destinationHint && !(initial.originalBits & WS_EX_LAYERED));
     HWND result =
         g_nextWindowBuild(extendedStyle, classIdentifier, caption, style, left,
                           top, width, height, owner, menu, module, context);
@@ -2880,7 +3303,7 @@ static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
                     ? g_presentations.Stage(
                           result, deferred ? &deferred->commands : &noShows,
                           deferred ? deferred->Token() : nullptr,
-                          constructing.ActivationFor(result))
+                          constructing.ActivationFor(result), &initial)
                     : std::nullopt;
             if (lease) {
                 if (deferred)
@@ -2889,11 +3312,22 @@ static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
                 // synchronous ShowWindow calls from a native window callback.
                 constructing.ReplayRemaining(g_nextVisibilityChange, result);
                 auto* request = new (std::nothrow)
-                    MergeRequest{result, destinationHint, 0, *lease};
+                    MergeRequest{result, destinationHint, 0, *lease, monitor, skipReuse};
                 if (request)
                     QueueRedirect(request);
                 else
                     (void)g_presentations.Reveal(result, *lease);
+            } else if (!initial.handled && (!deferred || deferred->Owns()) &&
+                       GetWindowThreadProcessId(result, nullptr) == GetCurrentThreadId() &&
+                       etr::WindowPresentationStore::IsExplorerFrame(result)) {
+                // An explicit show/hide already recorded by construction wins.
+                if (!deferred && initial.show != SW_HIDE &&
+                    !etr::ConstructionVisibilityScope::DeferShow(result, initial.show)) {
+                    Wh_Log(L"Unable to defer fallback show");
+                    g_nextVisibilityChange(result, initial.show);
+                }
+                if (!etr::WindowPresentationStore::RestoreCreationStyle(result, initial.originalBits))
+                    Wh_Log(L"Failed to restore taskbar style (%lu)", GetLastError());
             }
         }
     }
@@ -2936,7 +3370,8 @@ static HRESULT STDMETHODCALLTYPE FindWindowSW_Hook(void* self,
            options, loc ? loc->vt : 0, hr, out && *out ? 1 : 0);
     if (g_settings.activateShellLookups && SUCCEEDED(hr) && hr != S_FALSE &&
         out && *out && cls != SWC_DESKTOP && (options & SWFO_NEEDDISPATCH) &&
-        !(GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
+        !(g_settings.shiftOpensNewWindow && (GetAsyncKeyState(VK_SHIFT) & 0x8000)) &&
+        !(g_settings.ctrlBypassDeduplicate && (GetAsyncKeyState(VK_CONTROL) & 0x8000))) {
         auto browser = etr::AcquireShellBrowser(*out);
         HWND tab = nullptr;
         if (browser && SUCCEEDED(browser->GetWindow(&tab)) && tab) {
@@ -3022,10 +3457,26 @@ static bool InstallExplorerFrameHooks(bool shellService) {
          &FrameBrowserTab_Original,
          nullptr,
          true},
+        {{L"public: virtual long __cdecl CCommonExplorerHost::ShowWindow("
+          L"struct _ITEMIDLIST_ABSOLUTE const *,enum LAUNCHEXPLORERFLAGS,"
+          L"struct tagPOINT,int,struct HWND__ *,struct IUnknown *,"
+          L"struct IBrowserThreadHandshake *)"},
+         &CommonHostShow_Original,
+         HostShow_Hook<CommonHostShow_Original>,
+         true},
+        {{L"public: virtual long __cdecl ExplorerHostWithPrelaunch::ShowWindow("
+          L"struct _ITEMIDLIST_ABSOLUTE const *,enum LAUNCHEXPLORERFLAGS,"
+          L"struct tagPOINT,int,struct HWND__ *,struct IUnknown *,"
+          L"struct IBrowserThreadHandshake *)"},
+         &PrelaunchHostShow_Original,
+         HostShow_Hook<PrelaunchHostShow_Original>,
+         true},
     };
     const size_t count = shellService ? 1 : std::size(shellHooks);
     if (!WindhawkUtils::HookSymbols(module, shellHooks, count))
         return false;
+    if (!shellService && !HaveWindowReceiver())
+        Wh_Log(L"Explorer host symbols unavailable, using folder-menu fallback");
     if (!shellService && (!FrameCommand_Original || !FrameTabOrder_Original ||
                           !FrameBrowserTab_Original))
         Wh_Log(
