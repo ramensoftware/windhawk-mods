@@ -32,7 +32,8 @@ so it never takes screenshots or reads what is behind your windows.
 
 When **Motion emphasis** is on, the trailing edge of each echo gets a gentle
 highlight based on drag direction and the inside fades before the border.
-Resizing a window does not leave echoes.
+Echo spacing adjusts naturally to drag speed—closer for slow drags and wider
+for fast ones—and resizing a window does not leave echoes.
 
 ## Excluded windows
 
@@ -135,7 +136,16 @@ namespace {
 // Internal limits and movement sampling settings
 // ---------------------------------------------------------------------------
 constexpr UINT kSampleIntervalMs = 16;          // ~60 Hz ceiling
-constexpr int kMinMoveDistancePx = 16;          // physical pixels
+constexpr float kMinSpacingDip = 8.0f;          // slow-drag floor (DIP)
+constexpr float kBaseSpacingDip = 16.0f;        // normal-drag baseline (DIP)
+constexpr float kMaxSpacingDip = 36.0f;         // fast-drag ceiling (DIP)
+constexpr float kSlowSpeedDipPerSec = 150.0f;
+constexpr float kNormalSpeedDipPerSec = 650.0f;
+constexpr float kFastSpeedDipPerSec = 2200.0f;
+constexpr float kMaxSpeedDipPerSec = 10000.0f;
+constexpr float kSpeedEmaAlpha = 0.35f;
+constexpr double kMinSampleDtSec = 0.008;
+constexpr double kMaxSampleDtSec = 0.064;
 constexpr float kCornerRadiusDip = 5.0f;
 constexpr UINT kMaxZOrderRetries = 1;
 
@@ -540,6 +550,8 @@ struct EchoState {
     RECT lastSampledRect{};
     RECT lastStampRect{};
     bool hasLastStamp = false;
+    LONGLONG lastSampleQpc = 0;
+    float smoothedSpeedDipPerSec = 0.0f;
     ULONGLONG lastActivityTick = 0;
     ULONGLONG lastForegroundTick = 0;
     UINT zOrderFailures = 0;
@@ -728,6 +740,31 @@ UINT GetMonitorDpiForRect(const RECT& rect) {
 double RectDistancePx(const RECT& a, const RECT& b) {
     return std::hypot(static_cast<double>(a.left - b.left),
                       static_cast<double>(a.top - b.top));
+}
+
+float ComputeVelocitySpacingPx(float smoothedSpeedDipPerSec, UINT dpi) {
+    const float dpiScale = (dpi > 0)
+                               ? std::max(0.5f, static_cast<float>(dpi) / 96.0f)
+                               : 1.0f;
+    if (std::isnan(smoothedSpeedDipPerSec)) {
+        return kBaseSpacingDip * dpiScale;
+    }
+    const float s = std::clamp(smoothedSpeedDipPerSec, 0.0f, kMaxSpeedDipPerSec);
+    float spacingDip = kBaseSpacingDip;
+    if (s <= kSlowSpeedDipPerSec) {
+        spacingDip = kMinSpacingDip;
+    } else if (s <= kNormalSpeedDipPerSec) {
+        const float t = (s - kSlowSpeedDipPerSec) /
+                        (kNormalSpeedDipPerSec - kSlowSpeedDipPerSec);
+        spacingDip = kMinSpacingDip + t * (kBaseSpacingDip - kMinSpacingDip);
+    } else if (s < kFastSpeedDipPerSec) {
+        const float t = (s - kNormalSpeedDipPerSec) /
+                        (kFastSpeedDipPerSec - kNormalSpeedDipPerSec);
+        spacingDip = kBaseSpacingDip + t * (kMaxSpacingDip - kBaseSpacingDip);
+    } else {
+        spacingDip = kMaxSpacingDip;
+    }
+    return spacingDip * dpiScale;
 }
 
 bool SameSize(const RECT& a, const RECT& b) {
@@ -1101,6 +1138,8 @@ void HideAndClearSession(EchoState& state, bool releaseSurfaceNow) {
 
     state.stamps.clear();
     state.hasLastStamp = false;
+    state.lastSampleQpc = 0;
+    state.smoothedSpeedDipPerSec = 0.0f;
     state.sessionKind = SessionKind::None;
     state.targetHwnd = nullptr;
     state.cachedTargetPid = 0;
@@ -1312,6 +1351,8 @@ void OnMoveSizeStart(EchoState& state, HWND hwnd) {
     state.lastSampledRect = frame;
     state.lastStampRect = frame;
     state.hasLastStamp = true;
+    state.lastSampleQpc = QpcNow();
+    state.smoothedSpeedDipPerSec = 0.0f;
     state.lastActivityTick = now;
     state.lastForegroundTick = now;
     state.zOrderFailures = 0;
@@ -1349,10 +1390,27 @@ void OnAnimTimerTick(EchoState& state) {
         }
 
         const UINT currentDpi = GetTargetWindowDpi(state.targetHwnd);
+        const UINT monitorDpi = GetMonitorDpiForRect(current);
         const bool sizeChanged = !SameSize(current, state.lastSampledRect);
         const bool posChanged = (current.left != state.lastSampledRect.left ||
                                  current.top != state.lastSampledRect.top);
         if (sizeChanged || posChanged) state.lastActivityTick = now;
+
+        // Update smoothed velocity in DPI-normalized DIP/s with clamped dt to
+        // stay resilient to timer jitter and prevent burst echoes after stalls.
+        const double rawDtSec = (state.lastSampleQpc > 0 && frameStart > state.lastSampleQpc)
+                                    ? (QpcToMs(frameStart - state.lastSampleQpc) / 1000.0)
+                                    : (static_cast<double>(kSampleIntervalMs) / 1000.0);
+        const double clampedDtSec = std::clamp(rawDtSec, kMinSampleDtSec, kMaxSampleDtSec);
+        state.lastSampleQpc = frameStart;
+        const double stepDistPx = RectDistancePx(current, state.lastSampledRect);
+        const float monitorDpiScale = std::max(0.5f, static_cast<float>(monitorDpi) / 96.0f);
+        const float instSpeedDip = std::clamp(
+            static_cast<float>((stepDistPx / monitorDpiScale) / clampedDtSec),
+            0.0f, kMaxSpeedDipPerSec);
+        state.smoothedSpeedDipPerSec =
+            kSpeedEmaAlpha * instSpeedDip +
+            (1.0f - kSpeedEmaAlpha) * state.smoothedSpeedDipPerSec;
 
         // Classify against initialRect so slow left/top edge resizes (<= 2 px per tick)
         // cannot accumulate and masquerade as ordinary movement.
@@ -1365,6 +1423,7 @@ void OnAnimTimerTick(EchoState& state) {
             state.sessionKind = SessionKind::Resize;
             state.stamps.clear();
             state.lastStampRect = current;
+            state.smoothedSpeedDipPerSec = 0.0f;
             if (state.overlayHwnd && state.overlayVisible) {
                 ShowWindow(state.overlayHwnd, SW_HIDE);
                 state.overlayVisible = false;
@@ -1375,6 +1434,7 @@ void OnAnimTimerTick(EchoState& state) {
             state.initialRect = current;
             state.lastStampRect = current;
             state.hasLastStamp = true;
+            state.smoothedSpeedDipPerSec = 0.0f;
             if (state.overlayHwnd && state.overlayVisible) {
                 ShowWindow(state.overlayHwnd, SW_HIDE);
                 state.overlayVisible = false;
@@ -1383,9 +1443,11 @@ void OnAnimTimerTick(EchoState& state) {
             if (action == GeometryAction::Move) {
                 state.sessionKind = SessionKind::Move;
             }
+            const float spacingThresholdPx =
+                ComputeVelocitySpacingPx(state.smoothedSpeedDipPerSec, monitorDpi);
             if (state.sessionKind == SessionKind::Move && state.hasLastStamp &&
                 RectDistancePx(current, state.lastStampRect) >=
-                    static_cast<double>(kMinMoveDistancePx)) {
+                    static_cast<double>(spacingThresholdPx)) {
                 const float dx = static_cast<float>(current.left - state.lastStampRect.left);
                 const float dy = static_cast<float>(current.top - state.lastStampRect.top);
                 const float len = std::max(0.001f, std::hypot(dx, dy));
