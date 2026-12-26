@@ -312,17 +312,17 @@ running, it can restore a default preset (or leave Sonar alone).
   **Write audio settings into presets** toggle (in *General*, off by default)
   turns these writes on or off entirely — with it off, only the preset switch
   happens and fields inside your Sonar presets are never modified. Values
-  written this way live inside the Sonar preset itself, so they stay in Sonar
-  even after the mod is disabled or uninstalled.
+  written this way live inside the Sonar preset itself; see *Restoring when
+  disabled* for what happens to them when the mod is turned off.
 - **Microphone processing** — a separate section that writes into the
   microphone preset currently selected in Sonar: Noise Gate (on/off, an
   "automatically compute the threshold" toggle and a manual threshold in dB,
   Sonar's own default is -60), ClearCast AI noise cancellation with an
   intensity slider and the Compressor with its level slider. Applied on every
   pass; nothing is written when values already match. Values written this way
-  live inside the Sonar preset itself, so they stay in Sonar even after the
-  mod is disabled or uninstalled. Turn **Apply microphone settings** off to
-  leave your microphone effects untouched.
+  live inside the Sonar preset itself; see *Restoring when disabled* for what
+  happens to them when the mod is turned off. Turn **Apply microphone settings**
+  off to leave your microphone effects untouched.
 - **Default preset** — applied to the game channel when no mapped game is
   running. Leave empty to never touch Sonar outside games.
 - **Check interval (seconds)** — the master lever of every periodic activity:
@@ -348,8 +348,13 @@ running, it can restore a default preset (or leave Sonar alone).
 - The preset that was selected before the mod's first switch is re-selected on
   disable, but only while Sonar still sits on the preset the mod last switched
   to; a manual selection change in Sonar is left untouched.
-- If Sonar isn't running at that moment, snapshots are kept and restored on the
-  next enable/disable cycle.
+- If Sonar isn't running when the mod stops, field snapshots stay in Windhawk
+  settings and are restored on the next clean disable. Uninstalling removes
+  them together with the mod's storage, so written fields then remain as they
+  are; disabling (not uninstalling) keeps them for a later restore.
+- The earlier preset selection is remembered only for the running session — it
+  is not stored. If Sonar can't be reached when the mod stops, that
+  re-selection is skipped and the memory of it is lost.
 
 ## Notes
 
@@ -1926,9 +1931,12 @@ SnapSlotState ReadModSlot(int i, std::wstring& out) {
 // (before this mod touched it) and `written` — the object as this mod wrote it.
 // Both are stored together so restore can revert only fields whose live value
 // still equals what the mod wrote. Must be called AFTER a successful PUT: if
-// nothing was written there is nothing to restore. Returns true when stored or
-// already existed for this config id; false on failure (too large, all slots
-// full, storage error).
+// nothing was written there is nothing to restore. On later writes to an
+// already-snapshotted config the pristine copy from the first write is kept,
+// but the "as written" companion is refreshed so every field value the mod
+// last wrote stays recognizable at restore time instead of looking like a user
+// edit. Returns true when stored or already existed for this config id; false
+// on failure (too large, all slots full, storage error).
 bool TakeConfigSnapshot(const std::string& pristine, const std::string& written,
                         const char* scope) {
     // Extract the preset id from the object.
@@ -1950,8 +1958,10 @@ bool TakeConfigSnapshot(const std::string& pristine, const std::string& written,
         return false;
     }
 
-    // Check existing slots for this config id. If found, keep the stale value
-    // per checklist item 6 — do not overwrite.
+    // Check existing slots for this config id. If found, keep the pristine
+    // copy from the first write — it records the state before any mod edit —
+    // but refresh the "as written" companion so later writes by this mod are
+    // still recognized at restore time instead of looking like user edits.
     int count = Wh_GetIntValue(L"sonarSnapCount", -1);
     if (count < 0) count = 0;
     wchar_t keyBuf[64];
@@ -1962,7 +1972,13 @@ bool TakeConfigSnapshot(const std::string& pristine, const std::string& written,
             size_t eidPos = existing.find("\"id\":");
             if (eidPos != std::string::npos) {
                 std::string eid = FindFieldValue(existing, eidPos, "id");
-                if (eid == configId) return true;  // already snapshotted
+                if (eid == configId) {
+                    _snwprintf(keyBuf, 64, L"sonarMod%d", i);
+                    Wh_SetStringValue(keyBuf, writtenWide.c_str());
+                    _snwprintf(keyBuf, 64, L"sonarModLen%d", i);
+                    Wh_SetIntValue(keyBuf, (int)writtenWide.size());
+                    return true;  // pristine kept, mod-written copy refreshed
+                }
             }
         }
     }
