@@ -2,19 +2,17 @@
 // @id              window-resize-snap
 // @name            Window Resize Snap
 // @description     Snap window edges and slide smoothly while resizing (Slick-style inertia)
-// @version         1.4.0
+// @version         1.5.0
 // @author          Nacho Domínguez López
 // @github          https://github.com/nachonga
 // @include         *
-// @exclude         conhost.exe
-// @exclude         dwm.exe
 // @exclude         windhawk.exe
 // @exclude         windhawk-ui.exe
-// @exclude         svchost.exe
-// @exclude         sihost.exe
+// @exclude         conhost.exe
 // @exclude         taskmgr.exe
+// @exclude         mmc.exe
+// @exclude         sihost.exe
 // @exclude         LockApp.exe
-// @exclude         LogonUI.exe
 // @exclude         SearchHost.exe
 // @exclude         ShellExperienceHost.exe
 // @exclude         StartMenuExperienceHost.exe
@@ -22,9 +20,7 @@
 // @exclude         backgroundTaskHost.exe
 // @exclude         RuntimeBroker.exe
 // @exclude         dllhost.exe
-// @exclude         mmc.exe
 // @exclude         msedgewebview2.exe
-// @exclude         git.exe
 // @compilerOptions -lcomctl32 -ldwmapi
 // ==/WindhawkMod==
 
@@ -36,8 +32,14 @@ Snaps window edges to monitor/work-area boundaries (including taskbar edges)
 and other visible windows while resizing, with optional Slick-style sliding
 inertia animation on release.
 
-Designed to work alongside **Slick Window Arrangement** (keep
-"Also snap when moving windows" disabled if you use it).
+## How it differs from Slick Window Arrangement
+- **Slick Window Arrangement** snaps and slides windows when **moving** them (`WM_MOVING`),
+  and currently skips resizing.
+- **Window Resize Snap** focuses specifically on **resizing** windows (`WM_SIZING`),
+  so you can enable magnetic snapping and inertia when resizing with independent
+  settings without changing how moving windows works.
+- Move snapping is disabled by default (`Also snap when moving windows = false`) so both
+  mods work side-by-side without conflicts, or you can enable it to use this mod standalone.
 */
 // ==/WindhawkModReadme==
 
@@ -66,7 +68,7 @@ Designed to work alongside **Slick Window Arrangement** (keep
   $description: Catch and snap onto edges encountered while sliding
 - slidingAnimationSlowdown: 15
   $name: Sliding animation slowdown
-  $description: Higher values make the glide decelerate more gently (default 15, same as Slick Window Arrangement)
+  $description: Higher values make the glide stop sooner (default 15, same as Slick Window Arrangement)
 - snapOnMove: false
   $name: Also snap when moving windows
   $description: Enable snapping and sliding while moving windows too (keep disabled when using Slick Window Arrangement)
@@ -107,11 +109,12 @@ constexpr int kMinSnapDistance = 0;
 constexpr int kMaxSnapDistance = 200;
 
 constexpr int kDefaultAnimationSlowdown = 15;
-constexpr int kMinAnimationSlowdown = 2;
-constexpr int kMaxAnimationSlowdown = 100;
+constexpr int kMinAnimationSlowdown = 1;
+constexpr int kMaxAnimationSlowdown = 99;
 
 constexpr LONG kBaseDpi = 96;
 constexpr LONG kMaxFrameInsetPx = 64;
+constexpr LONG kMaxPhysicalInsetSanityPx = 256;
 constexpr LONG kMinTargetWindowSizePx = 16;
 constexpr LONG kMinWindowTrackFallback = 1;
 constexpr size_t kClassNameBufferSize = 64;
@@ -176,7 +179,6 @@ struct MonitorBounds {
 
 struct SnapContext {
     bool valid = false;
-    bool perMonitorDpiAware = false;
     HWND activeHwnd = nullptr;
     HMONITOR activeMonitor = nullptr;
     std::vector<MonitorBounds> monitors;
@@ -215,6 +217,7 @@ struct AnimState {
     double top = 0.0;
     double right = 0.0;
     double bottom = 0.0;
+    RECT lastAppliedRect{};
     double lastTimeSec = 0.0;
     EdgeVelocities vel{};
     SnapContext snapCtx{};
@@ -342,29 +345,6 @@ bool IsWindowResizableTopLevel(HWND hWnd) {
     return !(style & WS_CHILD) && !IsIconic(hWnd) && !IsZoomed(hWnd);
 }
 
-RECT GetWindowFrameInsets(HWND hWnd, bool perMonitorDpiAware) {
-    RECT border{0, 0, 0, 0};
-    if (!perMonitorDpiAware) {
-        // DWMWA_EXTENDED_FRAME_BOUNDS is always in physical pixels; non-per-monitor-aware threads
-        // operate in virtualized logical coordinates, so fall back cleanly to GetWindowRect (0 insets).
-        return border;
-    }
-
-    RECT winRect{};
-    RECT frameRect{};
-    if (GetWindowRect(hWnd, &winRect) &&
-        SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frameRect, sizeof(frameRect)))) {
-        auto clampInset = [](LONG inset) -> LONG {
-            return (inset >= 0 && inset < kMaxFrameInsetPx) ? inset : 0;
-        };
-        border.left   = clampInset(frameRect.left - winRect.left);
-        border.top    = clampInset(frameRect.top - winRect.top);
-        border.right  = clampInset(winRect.right - frameRect.right);
-        border.bottom = clampInset(winRect.bottom - frameRect.bottom);
-    }
-    return border;
-}
-
 RECT GetVisibleBounds(const RECT& winRect, const RECT& border) {
     return {
         winRect.left + border.left,
@@ -374,12 +354,82 @@ RECT GetVisibleBounds(const RECT& winRect, const RECT& border) {
     };
 }
 
-bool GetVisibleWindowBounds(HWND hWnd, RECT* outRect, bool perMonitorDpiAware) {
-    if (perMonitorDpiAware &&
-        SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, outRect, sizeof(RECT)))) {
+// Returns visible frame bounds and shadow insets normalized into the calling thread's coordinate space,
+// even when the calling thread is DPI-unaware or system-DPI-aware on scaled/mixed-DPI monitors.
+bool GetNormalizedFrameAndInsets(HWND hWnd, RECT* outVisibleRect, RECT* outInsets) {
+    RECT callerWinRect{};
+    if (!GetWindowRect(hWnd, &callerWinRect)) {
+        return false;
+    }
+
+    DPI_AWARENESS awareness = GetCurrentThreadDpiAwareness();
+    if (awareness == DPI_AWARENESS_PER_MONITOR_AWARE) {
+        RECT frameRect{};
+        if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frameRect, sizeof(frameRect)))) {
+            auto clampInset = [](LONG inset) -> LONG {
+                return (inset >= 0 && inset < kMaxFrameInsetPx) ? inset : 0;
+            };
+            outInsets->left   = clampInset(frameRect.left - callerWinRect.left);
+            outInsets->top    = clampInset(frameRect.top - callerWinRect.top);
+            outInsets->right  = clampInset(callerWinRect.right - frameRect.right);
+            outInsets->bottom = clampInset(callerWinRect.bottom - frameRect.bottom);
+            *outVisibleRect = GetVisibleBounds(callerWinRect, *outInsets);
+            return true;
+        }
+        *outInsets = {0, 0, 0, 0};
+        *outVisibleRect = callerWinRect;
         return true;
     }
-    return GetWindowRect(hWnd, outRect) != FALSE;
+
+    using SetThreadDpiAwarenessContext_t = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    static auto pSetThreadDpiCtx = reinterpret_cast<SetThreadDpiAwarenessContext_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetThreadDpiAwarenessContext"));
+
+    if (pSetThreadDpiCtx) {
+        DPI_AWARENESS_CONTEXT prevCtx = pSetThreadDpiCtx(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        RECT physWinRect{};
+        RECT physFrameRect{};
+        bool gotPhysWin = (GetWindowRect(hWnd, &physWinRect) != FALSE);
+        bool gotPhysFrame = SUCCEEDED(
+            DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, &physFrameRect, sizeof(physFrameRect)));
+        if (prevCtx) {
+            pSetThreadDpiCtx(prevCtx);
+        }
+
+        if (gotPhysWin && gotPhysFrame) {
+            LONG physW = physWinRect.right - physWinRect.left;
+            LONG physH = physWinRect.bottom - physWinRect.top;
+            LONG callerW = callerWinRect.right - callerWinRect.left;
+            LONG callerH = callerWinRect.bottom - callerWinRect.top;
+
+            auto scaleInset = [](LONG physInset, LONG callerDim, LONG physDim) -> LONG {
+                if (physDim <= 0 || callerDim <= 0 ||
+                    physInset < 0 || physInset >= kMaxPhysicalInsetSanityPx) {
+                    return 0;
+                }
+                return MulDiv(physInset, static_cast<int>(callerDim), static_cast<int>(physDim));
+            };
+
+            outInsets->left   = scaleInset(physFrameRect.left - physWinRect.left, callerW, physW);
+            outInsets->top    = scaleInset(physFrameRect.top - physWinRect.top, callerH, physH);
+            outInsets->right  = scaleInset(physWinRect.right - physFrameRect.right, callerW, physW);
+            outInsets->bottom = scaleInset(physWinRect.bottom - physFrameRect.bottom, callerH, physH);
+            *outVisibleRect = GetVisibleBounds(callerWinRect, *outInsets);
+            return true;
+        }
+    }
+
+    *outInsets = {0, 0, 0, 0};
+    *outVisibleRect = callerWinRect;
+    return true;
+}
+
+RECT GetWindowFrameInsets(HWND hWnd) {
+    RECT vis{}, insets{};
+    if (GetNormalizedFrameAndInsets(hWnd, &vis, &insets)) {
+        return insets;
+    }
+    return {0, 0, 0, 0};
 }
 
 bool IsIgnoredClassName(const WCHAR* className) {
@@ -476,8 +526,8 @@ BOOL CALLBACK EnumSnapWindowsProc(HWND hWnd, LPARAM lParam) {
         return TRUE;
     }
 
-    RECT rc{};
-    if (!GetVisibleWindowBounds(hWnd, &rc, ctx->perMonitorDpiAware)) {
+    RECT rc{}, dummyInsets{};
+    if (!GetNormalizedFrameAndInsets(hWnd, &rc, &dummyInsets)) {
         return TRUE;
     }
 
@@ -493,7 +543,6 @@ BOOL CALLBACK EnumSnapWindowsProc(HWND hWnd, LPARAM lParam) {
 SnapContext CollectSnapContext(HWND activeHwnd, const RECT& proposedVis) {
     SnapContext ctx;
     ctx.valid = true;
-    ctx.perMonitorDpiAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
     ctx.activeHwnd = activeHwnd;
     ctx.activeMonitor = MonitorFromRect(&proposedVis, MONITOR_DEFAULTTONEAREST);
 
@@ -571,8 +620,7 @@ SnapResult ApplySizingSnap(
     if (snapDist <= 0 || !IsWindowResizableTopLevel(hWnd)) return result;
     if (!dragLeft && !dragRight && !dragTop && !dragBottom) return result;
 
-    bool perMonitorAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
-    RECT border = GetWindowFrameInsets(hWnd, perMonitorAware);
+    RECT border = GetWindowFrameInsets(hWnd);
     RECT vis = GetVisibleBounds(*lprc, border);
 
     LONG minW = kMinWindowTrackFallback, minH = kMinWindowTrackFallback;
@@ -744,8 +792,7 @@ SnapResult ApplyMovingSnap(HWND hWnd, RECT* lprc, SnapContext* cachedCtx) {
     LONG snapDist = GetScaledSnapDistance(hWnd);
     if (snapDist <= 0 || !IsWindowResizableTopLevel(hWnd)) return result;
 
-    bool perMonitorAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
-    RECT border = GetWindowFrameInsets(hWnd, perMonitorAware);
+    RECT border = GetWindowFrameInsets(hWnd);
     RECT vis = GetVisibleBounds(*lprc, border);
 
     if (!cachedCtx->valid) {
@@ -881,7 +928,7 @@ void UnsubclassWindow(HWND hWnd) {
         std::lock_guard<std::mutex> lock(g_minMaxMutex);
         g_minMaxCache.erase(hWnd);
     }
-    if (!g_uninitializing.load(std::memory_order_relaxed) && IsWindow(hWnd)) {
+    if (IsWindow(hWnd)) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, WindowSubclassProc);
     }
 }
@@ -929,8 +976,7 @@ SnapContext GetOrCreateDragSnapContext(HWND hWnd, const RECT& winRect) {
         }
     }
 
-    bool perMonitorAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
-    RECT vis = GetVisibleBounds(winRect, GetWindowFrameInsets(hWnd, perMonitorAware));
+    RECT vis = GetVisibleBounds(winRect, GetWindowFrameInsets(hWnd));
     SnapContext ctx = CollectSnapContext(hWnd, vis);
 
     std::lock_guard<std::mutex> lock(g_animMutex);
@@ -1013,10 +1059,6 @@ void OnEnterSizeMove(HWND hWnd) {
     RECT rc{};
     if (!GetWindowRect(hWnd, &rc)) return;
 
-    bool perMonitorAware = (GetCurrentThreadDpiAwareness() == DPI_AWARENESS_PER_MONITOR_AWARE);
-    RECT vis = GetVisibleBounds(rc, GetWindowFrameInsets(hWnd, perMonitorAware));
-    SnapContext ctx = CollectSnapContext(hWnd, vis);
-
     std::lock_guard<std::mutex> lock(g_animMutex);
     if (g_uninitializing.load(std::memory_order_relaxed)) return;
 
@@ -1024,7 +1066,6 @@ void OnEnterSizeMove(HWND hWnd) {
     drag.active = true;
     drag.lastRect = rc;
     drag.lastTimeSec = GetNowSeconds();
-    drag.snapCtx = std::move(ctx);
     g_dragStates[hWnd] = std::move(drag);
 }
 
@@ -1085,6 +1126,7 @@ bool OnExitSizeMove(HWND hWnd) {
     anim.top = static_cast<double>(rc.top);
     anim.right = static_cast<double>(rc.right);
     anim.bottom = static_cast<double>(rc.bottom);
+    anim.lastAppliedRect = rc;
     anim.lastTimeSec = now;
     anim.vel = drag.vel;
     anim.snapCtx = std::move(drag.snapCtx);
@@ -1132,7 +1174,8 @@ void StepWindowAnimation(HWND hWnd) {
     }
 
     RECT curWinRect{};
-    if (!GetWindowRect(hWnd, &curWinRect)) {
+    if (!GetWindowRect(hWnd, &curWinRect) || !EqualRect(&curWinRect, &anim.lastAppliedRect)) {
+        // External move/resize (e.g. Win+Arrow or app self-resize): yield immediately
         StopAnimation(hWnd, true);
         return;
     }
@@ -1142,7 +1185,7 @@ void StepWindowAnimation(HWND hWnd) {
     anim.lastTimeSec = now;
 
     int slowdown = g_settings.slidingAnimationSlowdown.load(std::memory_order_relaxed);
-    double decay = std::pow(1.0 - (1.0 / static_cast<double>(slowdown)), dt * kReferenceFrameRate);
+    double decay = std::pow((100.0 - static_cast<double>(slowdown)) / 100.0, dt * kReferenceFrameRate);
 
     auto stepVel = [&](double& v) {
         v *= decay;
@@ -1236,8 +1279,7 @@ void StepWindowAnimation(HWND hWnd) {
 
     LONG newW = targetRect.right - targetRect.left;
     LONG newH = targetRect.bottom - targetRect.top;
-    if (targetRect.left != curWinRect.left || targetRect.top != curWinRect.top ||
-        targetRect.right != curWinRect.right || targetRect.bottom != curWinRect.bottom) {
+    if (!EqualRect(&targetRect, &curWinRect)) {
         UINT swpFlags = SWP_NOZORDER | SWP_NOACTIVATE;
         if (targetRect.left == curWinRect.left && targetRect.top == curWinRect.top) {
             swpFlags |= SWP_NOMOVE;
@@ -1250,24 +1292,29 @@ void StepWindowAnimation(HWND hWnd) {
         SetWindowPos(hWnd, nullptr, targetRect.left, targetRect.top, newW, newH, swpFlags);
 
         RECT actualRect{};
-        if (GetWindowRect(hWnd, &actualRect) && anim.isSizing) {
-            if (anim.dragLeft && actualRect.left != targetRect.left) {
-                anim.left = static_cast<double>(actualRect.left);
-                anim.vel.left = 0.0;
-            }
-            if (anim.dragTop && actualRect.top != targetRect.top) {
-                anim.top = static_cast<double>(actualRect.top);
-                anim.vel.top = 0.0;
-            }
-            if (anim.dragRight && actualRect.right != targetRect.right) {
-                anim.right = static_cast<double>(actualRect.right);
-                anim.vel.right = 0.0;
-            }
-            if (anim.dragBottom && actualRect.bottom != targetRect.bottom) {
-                anim.bottom = static_cast<double>(actualRect.bottom);
-                anim.vel.bottom = 0.0;
+        if (GetWindowRect(hWnd, &actualRect)) {
+            anim.lastAppliedRect = actualRect;
+            if (anim.isSizing) {
+                if (anim.dragLeft && actualRect.left != targetRect.left) {
+                    anim.left = static_cast<double>(actualRect.left);
+                    anim.vel.left = 0.0;
+                }
+                if (anim.dragTop && actualRect.top != targetRect.top) {
+                    anim.top = static_cast<double>(actualRect.top);
+                    anim.vel.top = 0.0;
+                }
+                if (anim.dragRight && actualRect.right != targetRect.right) {
+                    anim.right = static_cast<double>(actualRect.right);
+                    anim.vel.right = 0.0;
+                }
+                if (anim.dragBottom && actualRect.bottom != targetRect.bottom) {
+                    anim.bottom = static_cast<double>(actualRect.bottom);
+                    anim.vel.bottom = 0.0;
+                }
             }
         }
+    } else {
+        anim.lastAppliedRect = curWinRect;
     }
 
     bool stillMoving = (std::abs(anim.vel.left) > 0.0 || std::abs(anim.vel.top) > 0.0 ||
