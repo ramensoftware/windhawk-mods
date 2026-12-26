@@ -4,7 +4,7 @@
 // @name:zh-CN      悬浮任务栏
 // @description     Turns the Windows 11 taskbar into a floating rounded bar with configurable width, height, spacing, corners, colors and gradients. Blank areas click through; tray menus and Quick Settings follow the bar.
 // @description:zh-CN 将 Windows 11 任务栏变为独立的悬浮圆角条，可调整长度、区域高度、悬浮间距、圆角与背景颜色/渐变；空白区域点击穿透，托盘菜单和快速设置面板对齐悬浮条右端。
-// @version         2.2.2
+// @version         2.3.0
 // @author          chaochenzhudian
 // @github          https://github.com/chaochenzhudian
 // @include         explorer.exe
@@ -31,10 +31,11 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
 
 - **Floating Layout & Dimensions**: Customize the floating bar width (fixed pixel width or auto-fit to content), taskbar area height, bottom floating gap, and bar corner radius. Taskbar icons and system tray items are automatically vertically centered inside the bar.
 - **Hover & Visual Polish**: Customize the corner radius of tray and (when enabled) taskbar app hover highlights, optionally hide all taskbar app button highlights while preserving system tray highlights, apply rounded corners to taskbar tooltips, hide the Start button focus rectangle, and clean up stacked multi-window taskbar highlights.
-- **Flexible Background Styles**: Choose from 6 background modes:
+- **Flexible Background Styles**: Choose from 7 background modes:
   - **Follow system**: Keeps the default Windows taskbar background.
   - **Transparent**: Fully transparent background.
   - **Translucent color**: Custom color (`#RRGGBB` / `#AARRGGBB`) combined with configurable opacity (`0–100`).
+  - **Frosted blur**: Real-time frosted glass blur tinted with the custom background color (`#RRGGBB` / `#AARRGGBB`) and opacity (`0–100`).
   - **Solid color**: Custom color that preserves the alpha channel when using `#AARRGGBB`.
   - **Linear gradient**: Two-color gradient with configurable opacity, angle (`0°` left-to-right, `45°` top-left to bottom-right, `90°` top-to-bottom, `180°` right-to-left), and start/end stop positions (`0–100%`).
   - **Custom XAML**: Supply any valid XAML brush (e.g., `<SolidColorBrush Color="#CC202020" />`). Leaving it empty falls back to the system background.
@@ -63,10 +64,11 @@ Contact email: chaochenzhudian@gmail.com
 
 - **悬浮布局与尺寸定制**：可自定义悬浮条长度（固定像素宽度或按内容自动适应）、任务栏区域高度、底部悬浮间距以及任务栏圆角半径；任务栏图标与系统托盘内容会在悬浮条内自动垂直居中。
 - **悬停与视觉细节优化**：可自定义托盘及（未隐藏时）任务栏应用待选框的圆角半径；可选隐藏任务栏应用按钮待选框并保留系统托盘待选框；自动将任务栏悬停提示（ToolTip）调整为圆角；隐藏开始按钮焦点外框，并清理多窗口任务的叠加高亮效果。
-- **多样化背景画刷**：内置 6 种背景模式：
+- **多样化背景画刷**：内置 7 种背景模式：
   - **跟随系统**：沿用 Windows 原生任务栏背景。
   - **完全透明**：透明背景。
   - **色彩通透定制**：自定义颜色（`#RRGGBB` / `#AARRGGBB`）并配合背景透明度（`0–100`）。
+  - **磨砂模糊**：实时磨砂玻璃模糊背景，支持配合背景颜色（`#RRGGBB` / `#AARRGGBB`）与背景透明度（`0–100`）自由改色。
   - **纯色**：纯色背景，使用 `#AARRGGBB` 时保留颜色自带的透明度。
   - **线性渐变**：双色渐变，支持设置透明度、渐变角度（`0°` 从左到右、`45°` 左上到右下、`90°` 从上到下、`180°` 从右到左）以及起止渐变位置（`0–100%`）。
   - **自定义 XAML**：支持填入任意合法 XAML 画刷（示例：`<SolidColorBrush Color="#CC202020" />`），留空时跟随系统背景。
@@ -157,6 +159,7 @@ Contact email: chaochenzhudian@gmail.com
     - system: Follow system
     - transparent: Transparent
     - translucent: Translucent color
+    - frosted: Frosted blur
     - solid: Solid color
     - gradient: Linear gradient
     $options:zh-CN:
@@ -164,25 +167,26 @@ Contact email: chaochenzhudian@gmail.com
     - system: 跟随系统
     - transparent: 完全透明
     - translucent: 色彩通透定制
+    - frosted: 磨砂模糊
     - solid: 纯色
     - gradient: 线性渐变
   - backgroundColor: "#e0c3ff"
     $name: Background color
     $name:zh-CN: 背景颜色
     $description: >-
-      Color used by the translucent and solid styles. Use #RRGGBB or
-      #AARRGGBB. The solid style preserves the color's own alpha.
+      Color used by the translucent, frosted blur, and solid styles. Use
+      #RRGGBB or #AARRGGBB. The solid style preserves the color's own alpha.
     $description:zh-CN: >-
-      用于色彩通透定制和纯色样式，格式为 #RRGGBB 或 #AARRGGBB。
+      用于色彩通透定制、磨砂模糊和纯色样式，格式为 #RRGGBB 或 #AARRGGBB。
       纯色样式会保留颜色自带的透明度。
-  - backgroundOpacity: 75
+  - backgroundOpacity: 55
     $name: Background opacity
     $name:zh-CN: 背景透明度
     $description: >-
-      0 is fully transparent, 100 is fully opaque. Used by the translucent and
-      gradient styles.
+      0 is fully transparent, 100 is fully opaque. Used by the translucent,
+      frosted blur, and gradient styles.
     $description:zh-CN: >-
-      0 = 完全透明，100 = 完全不透明。用于色彩通透定制和渐变样式。
+      0 = 完全透明，100 = 完全不透明。用于色彩通透定制、磨砂模糊和渐变样式。
   - gradientColor1: "#FFFFFF"
     $name: Gradient start color
     $name:zh-CN: 渐变起始颜色
@@ -237,8 +241,10 @@ Contact email: chaochenzhudian@gmail.com
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Graphics.Effects.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Automation.Peers.h>
@@ -277,6 +283,7 @@ enum class BackgroundStyle {
     system,
     transparent,
     translucent,
+    frosted,
     solid,
     gradient,
 };
@@ -284,7 +291,7 @@ enum class BackgroundStyle {
 struct BackgroundSettings {
     BackgroundStyle style = BackgroundStyle::system;
     std::wstring color = L"#e0c3ff";
-    int opacity = 75;
+    int opacity = 55;
     std::wstring gradientColor1 = L"#FFFFFF";
     std::wstring gradientColor2 = L"#00C853";
     int gradientAngle = 0;
@@ -495,27 +502,6 @@ std::atomic<HWND> g_overflowFlyoutWnd{nullptr};
 std::atomic<int> g_lastOverflowAnchorCenterX{0};
 std::atomic<bool> g_hasLastOverflowAnchorCenterX{false};
 
-struct LockedPopupAnchor {
-    HWND hwnd = nullptr;
-    int anchorX = 0;
-    HMONITOR monitor = nullptr;
-    uint64_t requestSeq = 0;
-};
-
-struct ContextMenuRequestSnapshot {
-    POINT point{};
-    ULONGLONG tick = 0;
-    uint64_t seq = 0;
-    DWORD threadId = 0;
-    bool valid = false;
-    bool consumed = false;
-};
-
-constexpr ULONGLONG kContextMenuRequestFreshnessMs = 1500;
-std::mutex g_popupAnchorMutex;
-std::vector<LockedPopupAnchor> g_lockedPopupAnchors;
-ContextMenuRequestSnapshot g_lastContextMenuRequest{};
-
 HWINEVENTHOOK g_controlCenterWinEventHook = nullptr;
 HWINEVENTHOOK g_taskbarPopupShowHook = nullptr;
 HANDLE g_controlCenterHookThread = nullptr;
@@ -557,11 +543,6 @@ bool IsTaskbarClassName(PCWSTR className) {
 bool IsOverflowFlyoutClassName(PCWSTR className) {
     return EqualsIgnoreCase(className,
                             L"TopLevelWindowForOverflowXamlIsland");
-}
-
-bool IsTaskbarPopupClassName(PCWSTR className) {
-    return IsOverflowFlyoutClassName(className) ||
-           EqualsIgnoreCase(className, L"Xaml_WindowedPopupClass");
 }
 
 bool IsControlCenterClassName(PCWSTR className) {
@@ -659,119 +640,6 @@ bool TryGetTaskbarClickPoint(POINT& outPoint, HWND* outTaskbarWnd = nullptr) {
 
     return false;
 }
-
-void RecordTaskbarContextMenuRequest() {
-    POINT clickPt{};
-    if (!TryGetTaskbarClickPoint(clickPt)) {
-        return;
-    }
-
-    std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
-    g_lastContextMenuRequest.point = clickPt;
-    g_lastContextMenuRequest.tick = GetTickCount64();
-    ++g_lastContextMenuRequest.seq;
-    g_lastContextMenuRequest.threadId = GetCurrentThreadId();
-    g_lastContextMenuRequest.valid = true;
-    g_lastContextMenuRequest.consumed = false;
-}
-
-ContextMenuRequestSnapshot GetRecentContextMenuRequestSnapshot() {
-    std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
-    return g_lastContextMenuRequest;
-}
-
-bool IsFreshContextMenuRequest(ContextMenuRequestSnapshot const& req,
-                               DWORD threadId) {
-    return req.valid && !req.consumed && threadId != 0 &&
-           req.threadId == threadId &&
-           (GetTickCount64() - req.tick) <= kContextMenuRequestFreshnessMs;
-}
-
-void PruneDeadPopupAnchorsLocked() {
-    g_lockedPopupAnchors.erase(
-        std::remove_if(g_lockedPopupAnchors.begin(),
-                       g_lockedPopupAnchors.end(),
-                       [](LockedPopupAnchor const& entry) {
-                           return !IsWindow(entry.hwnd);
-                       }),
-        g_lockedPopupAnchors.end());
-}
-
-void ClearLockedPopupAnchor(HWND hWnd) {
-    std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
-    g_lockedPopupAnchors.erase(
-        std::remove_if(g_lockedPopupAnchors.begin(),
-                       g_lockedPopupAnchors.end(),
-                       [hWnd](LockedPopupAnchor const& entry) {
-                           return entry.hwnd == hWnd ||
-                                  !IsWindow(entry.hwnd);
-                       }),
-        g_lockedPopupAnchors.end());
-}
-
-void ClearAllLockedPopupAnchors() {
-    std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
-    g_lockedPopupAnchors.clear();
-    g_lockedPopupAnchors.shrink_to_fit();
-    g_lastContextMenuRequest = {};
-}
-
-bool TryGetLockedPopupAnchor(HWND hWnd,
-                             int& outAnchorX,
-                             HMONITOR& outMonitor,
-                             uint64_t& outSeq) {
-    std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
-    PruneDeadPopupAnchorsLocked();
-    for (auto const& entry : g_lockedPopupAnchors) {
-        if (entry.hwnd == hWnd) {
-            outAnchorX = entry.anchorX;
-            outMonitor = entry.monitor;
-            outSeq = entry.requestSeq;
-            return true;
-        }
-    }
-    return false;
-}
-
-void SetLockedPopupAnchor(HWND hWnd,
-                          int anchorX,
-                          HMONITOR monitor,
-                          uint64_t seq,
-                          bool consumeRequest = false) {
-    std::lock_guard<std::mutex> lock(g_popupAnchorMutex);
-    PruneDeadPopupAnchorsLocked();
-    if (consumeRequest && g_lastContextMenuRequest.valid &&
-        g_lastContextMenuRequest.seq == seq) {
-        g_lastContextMenuRequest.consumed = true;
-    }
-    for (auto& entry : g_lockedPopupAnchors) {
-        if (entry.hwnd == hWnd) {
-            entry.anchorX = anchorX;
-            entry.monitor = monitor;
-            entry.requestSeq = seq;
-            return;
-        }
-    }
-    g_lockedPopupAnchors.push_back({hWnd, anchorX, monitor, seq});
-}
-
-int ClampPopupLeftToMonitor(int anchorX, int popupWidth, HMONITOR monitor) {
-    int targetLeft = anchorX - popupWidth / 2;
-    if (monitor) {
-        MONITORINFO monitorInfo{};
-        monitorInfo.cbSize = sizeof(monitorInfo);
-        if (GetMonitorInfoW(monitor, &monitorInfo)) {
-            const int minLeft = monitorInfo.rcWork.left;
-            const int maxLeft = std::max(
-                minLeft,
-                static_cast<int>(monitorInfo.rcWork.right) - popupWidth);
-            targetLeft = std::clamp(targetLeft, minLeft, maxLeft);
-        }
-    }
-    return targetLeft;
-}
-
-bool HasOpenContextMenuPopupOnCurrentThread();
 
 SHORT MinRectSignedLowWord(LONG value) {
     return static_cast<SHORT>(static_cast<WORD>(value & 0xFFFF));
@@ -1810,84 +1678,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
         WCHAR className[96]{};
         const bool hasClassName =
             GetClassNameW(hWnd, className, ARRAYSIZE(className)) > 0;
-        if (hasClassName &&
-            EqualsIgnoreCase(className, L"Xaml_WindowedPopupClass")) {
-            if (uFlags & SWP_HIDEWINDOW) {
-                ClearLockedPopupAnchor(hWnd);
-            } else {
-                const bool wasVisible = IsWindowVisible(hWnd) != FALSE;
-                const bool isShowing = (uFlags & SWP_SHOWWINDOW) != 0;
-                RECT popupRect{};
-                const bool hasRect = GetWindowRect(hWnd, &popupRect) != FALSE;
-                const int currentWidth =
-                    hasRect ? popupRect.right - popupRect.left : 0;
-                const int popupWidth =
-                    (uFlags & SWP_NOSIZE) || cx <= 0 ? currentWidth : cx;
-
-                int lockedAnchorX = 0;
-                HMONITOR lockedMonitor = nullptr;
-                uint64_t lockedSeq = 0;
-                const bool hasLockedAnchor = TryGetLockedPopupAnchor(
-                    hWnd, lockedAnchorX, lockedMonitor, lockedSeq);
-
-                const DWORD popupThreadId =
-                    GetWindowThreadProcessId(hWnd, nullptr);
-                const ContextMenuRequestSnapshot menuReq =
-                    GetRecentContextMenuRequestSnapshot();
-                const bool hasFreshMenuReq =
-                    IsFreshContextMenuRequest(menuReq, popupThreadId);
-                const bool hasNewMenuReq =
-                    hasFreshMenuReq &&
-                    (!hasLockedAnchor || menuReq.seq != lockedSeq);
-
-                if (hasLockedAnchor && !hasNewMenuReq) {
-                    if (wasVisible && !isShowing) {
-                        // Already shown and anchored: keep it fixed in place
-                        // even when the cursor moves across the taskbar.
-                        if (!(uFlags & SWP_NOMOVE) && popupWidth > 0) {
-                            X = ClampPopupLeftToMonitor(
-                                lockedAnchorX, popupWidth, lockedMonitor);
-                        }
-                    } else if (popupWidth > 0) {
-                        X = ClampPopupLeftToMonitor(
-                            lockedAnchorX, popupWidth, lockedMonitor);
-                        if ((uFlags & SWP_NOMOVE) && hasRect) {
-                            Y = popupRect.top;
-                            uFlags &= ~SWP_NOMOVE;
-                        }
-                    }
-                } else if ((!wasVisible || isShowing || hasNewMenuReq) &&
-                           (hasFreshMenuReq ||
-                            (popupThreadId == GetCurrentThreadId() &&
-                             HasOpenContextMenuPopupOnCurrentThread()))) {
-                    POINT anchorPt{};
-                    bool hasAnchorPt = false;
-                    uint64_t anchorSeq = 0;
-                    if (hasFreshMenuReq) {
-                        anchorPt = menuReq.point;
-                        hasAnchorPt = true;
-                        anchorSeq = menuReq.seq;
-                    } else {
-                        hasAnchorPt = TryGetTaskbarClickPoint(anchorPt);
-                    }
-
-                    if (hasAnchorPt) {
-                        HMONITOR monitor = MonitorFromPoint(
-                            anchorPt, MONITOR_DEFAULTTONEAREST);
-                        SetLockedPopupAnchor(hWnd, anchorPt.x, monitor,
-                                             anchorSeq, hasFreshMenuReq);
-                        if (popupWidth > 0) {
-                            X = ClampPopupLeftToMonitor(anchorPt.x, popupWidth,
-                                                        monitor);
-                            if ((uFlags & SWP_NOMOVE) && hasRect) {
-                                Y = popupRect.top;
-                                uFlags &= ~SWP_NOMOVE;
-                            }
-                        }
-                    }
-                }
-            }
-        } else if (hasClassName && IsOverflowFlyoutClassName(className)) {
+        if (hasClassName && IsOverflowFlyoutClassName(className)) {
             g_overflowFlyoutWnd.store(hWnd);
             if (!(uFlags & SWP_HIDEWINDOW)) {
                 RECT popupRect{};
@@ -2122,6 +1913,7 @@ BackgroundStyle ParseBackgroundStyle(std::wstring const& value) {
         {L"system", BackgroundStyle::system},
         {L"transparent", BackgroundStyle::transparent},
         {L"translucent", BackgroundStyle::translucent},
+        {L"frosted", BackgroundStyle::frosted},
         {L"solid", BackgroundStyle::solid},
         {L"gradient", BackgroundStyle::gradient},
     };
@@ -2715,69 +2507,6 @@ void SaveAndApplyTrayHoverBoxLayout(SavedHoverShape& saved,
 bool IsHoverBackgroundElement(FrameworkElement const& element) {
     return ElementNameEquals(element, L"BackgroundElement") ||
            ElementNameEquals(element, L"BackgroundBorder");
-}
-
-bool HasOpenContextMenuPopupOnCurrentThread() {
-    if (g_unloading) {
-        return false;
-    }
-
-    try {
-        const DWORD currentThreadId = GetCurrentThreadId();
-        std::vector<FrameworkElement> frames;
-        {
-            std::lock_guard<std::mutex> lock(g_appliedMutex);
-            if (!g_appliedTaskbarStates) {
-                return false;
-            }
-            for (auto const& applied : *g_appliedTaskbarStates) {
-                if (applied.threadId != currentThreadId) {
-                    continue;
-                }
-                if (auto frame = applied.frame.get()) {
-                    frames.push_back(frame);
-                }
-            }
-        }
-
-        for (auto const& frame : frames) {
-            XamlRoot xamlRoot = frame.XamlRoot();
-            if (!xamlRoot) {
-                continue;
-            }
-            for (auto const& popup :
-                 VisualTreeHelper::GetOpenPopupsForXamlRoot(xamlRoot)) {
-                auto child = popup.Child().try_as<FrameworkElement>();
-                if (!child) {
-                    continue;
-                }
-                auto className = winrt::get_class_name(child);
-                if (ClassNameEndsWith(className, L"MenuFlyoutPresenter") ||
-                    ClassNameEndsWith(className,
-                                      L"CommandBarFlyoutCommandBar")) {
-                    return true;
-                }
-                FrameworkElement menuChild = FindChildByPredicate(
-                    child, [](FrameworkElement const& el) {
-                        try {
-                            auto name = winrt::get_class_name(el);
-                            return ClassNameEndsWith(
-                                       name, L"MenuFlyoutPresenter") ||
-                                   ClassNameEndsWith(
-                                       name, L"CommandBarFlyoutCommandBar");
-                        } catch (...) {
-                            return false;
-                        }
-                    });
-                if (menuChild) {
-                    return true;
-                }
-            }
-        }
-    } catch (...) {
-    }
-
-    return false;
 }
 
 // Some taskbar and tray highlights expose CornerRadius directly on their
@@ -4084,7 +3813,428 @@ std::wstring EnsureXamlNamespace(std::wstring xaml) {
     return xaml;
 }
 
-Brush CreateBackgroundBrush(BackgroundSettings const& settings) {
+namespace FrostedBackdrop {
+
+constexpr float kFrostedBlurAmount = 20.0f;
+
+constexpr GUID kClsidD2D1Composite = {
+    0x48fc9f51, 0xf6ac, 0x48f1, {0x8b, 0x58, 0x3b, 0x28, 0xac, 0x46, 0xf7, 0x6d}};
+constexpr GUID kClsidD2D1Flood = {
+    0x61c23c20, 0xae69, 0x4d8e, {0x94, 0xcf, 0x50, 0x07, 0x8d, 0xf6, 0x38, 0xf2}};
+constexpr GUID kClsidD2D1GaussianBlur = {
+    0x1feb6d69, 0x2fe6, 0x4ac9, {0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5}};
+
+constexpr UINT kD2D1CompositePropMode = 0;
+constexpr UINT32 kD2D1CompositeModeSourceOver = 0;
+constexpr UINT kD2D1FloodPropColor = 0;
+constexpr UINT kD2D1GaussianBlurPropStandardDeviation = 0;
+constexpr UINT kD2D1GaussianBlurPropOptimization = 1;
+constexpr UINT kD2D1GaussianBlurPropBorderMode = 2;
+constexpr UINT32 kD2D1GaussianBlurOptimizationBalanced = 1;
+constexpr UINT32 kD2D1BorderModeHard = 1;
+
+enum GRAPHICS_EFFECT_PROPERTY_MAPPING : int32_t {
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN = 0,
+    GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT = 1,
+};
+
+using AbiPropertyValue =
+    winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>;
+using AbiGraphicsEffectSource =
+    winrt::impl::abi_t<winrt::Windows::Graphics::Effects::IGraphicsEffectSource>;
+
+#undef INTERFACE
+#define INTERFACE IGraphicsEffectD2D1Interop
+DECLARE_INTERFACE_IID_(IGraphicsEffectD2D1Interop,
+                       IUnknown,
+                       "2FC57384-A068-44D7-A331-30982FCF7177") {
+    STDMETHOD(GetEffectId)(GUID* id) PURE;
+    STDMETHOD(GetNamedPropertyMapping)(
+        LPCWSTR name,
+        UINT* index,
+        GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) PURE;
+    STDMETHOD(GetPropertyCount)(UINT* count) PURE;
+    STDMETHOD(GetProperty)(UINT index, AbiPropertyValue** value) PURE;
+    STDMETHOD(GetSource)(UINT index, AbiGraphicsEffectSource** source) PURE;
+    STDMETHOD(GetSourceCount)(UINT* count) PURE;
+};
+#undef INTERFACE
+
+}  // namespace FrostedBackdrop
+
+template <>
+inline constexpr winrt::guid
+    winrt::impl::guid_v<FrostedBackdrop::IGraphicsEffectD2D1Interop>{
+        0x2FC57384,
+        0xA068,
+        0x44D7,
+        {0xA3, 0x31, 0x30, 0x98, 0x2F, 0xCF, 0x71, 0x77}};
+
+namespace FrostedBackdrop {
+
+HRESULT DetachPropertyValue(
+    winrt::Windows::Foundation::IInspectable const& boxed,
+    AbiPropertyValue** value) noexcept {
+    try {
+        auto prop = boxed.as<winrt::Windows::Foundation::IPropertyValue>();
+        *value = static_cast<AbiPropertyValue*>(winrt::detach_abi(prop));
+        return S_OK;
+    } catch (...) {
+        return winrt::to_hresult();
+    }
+}
+
+struct GaussianBlurEffect
+    : winrt::implements<GaussianBlurEffect,
+                        winrt::Windows::Graphics::Effects::IGraphicsEffect,
+                        winrt::Windows::Graphics::Effects::IGraphicsEffectSource,
+                        IGraphicsEffectD2D1Interop> {
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        if (!id) {
+            return E_INVALIDARG;
+        }
+        *id = kClsidD2D1GaussianBlur;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
+        LPCWSTR name,
+        UINT* index,
+        GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!name || !index || !mapping) {
+            return E_INVALIDARG;
+        }
+        const std::wstring_view nameView(name);
+        if (nameView == L"BlurAmount") {
+            *index = kD2D1GaussianBlurPropStandardDeviation;
+            *mapping = GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        if (nameView == L"Optimization") {
+            *index = kD2D1GaussianBlurPropOptimization;
+            *mapping = GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        if (nameView == L"BorderMode") {
+            *index = kD2D1GaussianBlurPropBorderMode;
+            *mapping = GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        return E_INVALIDARG;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        if (!count) {
+            return E_INVALIDARG;
+        }
+        *count = 3;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        AbiPropertyValue** value) noexcept override {
+        if (!value) {
+            return E_INVALIDARG;
+        }
+        switch (index) {
+        case kD2D1GaussianBlurPropStandardDeviation:
+            return DetachPropertyValue(
+                winrt::Windows::Foundation::PropertyValue::CreateSingle(
+                    BlurAmount),
+                value);
+        case kD2D1GaussianBlurPropOptimization:
+            return DetachPropertyValue(
+                winrt::Windows::Foundation::PropertyValue::CreateUInt32(
+                    kD2D1GaussianBlurOptimizationBalanced),
+                value);
+        case kD2D1GaussianBlurPropBorderMode:
+            return DetachPropertyValue(
+                winrt::Windows::Foundation::PropertyValue::CreateUInt32(
+                    kD2D1BorderModeHard),
+                value);
+        default:
+            return E_BOUNDS;
+        }
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSource(
+        UINT index,
+        AbiGraphicsEffectSource** source) noexcept override {
+        if (!source) {
+            return E_INVALIDARG;
+        }
+        if (index != 0) {
+            return E_BOUNDS;
+        }
+        winrt::copy_to_abi(Source, *reinterpret_cast<void**>(source));
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        if (!count) {
+            return E_INVALIDARG;
+        }
+        *count = 1;
+        return S_OK;
+    }
+
+    winrt::hstring Name() {
+        return m_name;
+    }
+
+    void Name(winrt::hstring const& name) {
+        m_name = name;
+    }
+
+    winrt::Windows::Graphics::Effects::IGraphicsEffectSource Source{nullptr};
+    float BlurAmount = kFrostedBlurAmount;
+
+   private:
+    winrt::hstring m_name{L"GaussianBlurEffect"};
+};
+
+struct FloodEffect
+    : winrt::implements<FloodEffect,
+                        winrt::Windows::Graphics::Effects::IGraphicsEffect,
+                        winrt::Windows::Graphics::Effects::IGraphicsEffectSource,
+                        IGraphicsEffectD2D1Interop> {
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        if (!id) {
+            return E_INVALIDARG;
+        }
+        *id = kClsidD2D1Flood;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
+        LPCWSTR name,
+        UINT* index,
+        GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!name || !index || !mapping) {
+            return E_INVALIDARG;
+        }
+        if (std::wstring_view(name) == L"Color") {
+            *index = kD2D1FloodPropColor;
+            *mapping = GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        return E_INVALIDARG;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        if (!count) {
+            return E_INVALIDARG;
+        }
+        *count = 1;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        AbiPropertyValue** value) noexcept override {
+        if (!value) {
+            return E_INVALIDARG;
+        }
+        if (index != kD2D1FloodPropColor) {
+            return E_BOUNDS;
+        }
+        const float rgba[4] = {
+            Color.R / 255.0f,
+            Color.G / 255.0f,
+            Color.B / 255.0f,
+            Color.A / 255.0f,
+        };
+        return DetachPropertyValue(
+            winrt::Windows::Foundation::PropertyValue::CreateSingleArray(rgba),
+            value);
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSource(
+        UINT,
+        AbiGraphicsEffectSource** source) noexcept override {
+        if (!source) {
+            return E_INVALIDARG;
+        }
+        return E_BOUNDS;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        if (!count) {
+            return E_INVALIDARG;
+        }
+        *count = 0;
+        return S_OK;
+    }
+
+    winrt::hstring Name() {
+        return m_name;
+    }
+
+    void Name(winrt::hstring const& name) {
+        m_name = name;
+    }
+
+    winrt::Windows::UI::Color Color{};
+
+   private:
+    winrt::hstring m_name{L"FloodEffect"};
+};
+
+struct CompositeEffect
+    : winrt::implements<CompositeEffect,
+                        winrt::Windows::Graphics::Effects::IGraphicsEffect,
+                        winrt::Windows::Graphics::Effects::IGraphicsEffectSource,
+                        IGraphicsEffectD2D1Interop> {
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override {
+        if (!id) {
+            return E_INVALIDARG;
+        }
+        *id = kClsidD2D1Composite;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
+        LPCWSTR name,
+        UINT* index,
+        GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override {
+        if (!name || !index || !mapping) {
+            return E_INVALIDARG;
+        }
+        if (std::wstring_view(name) == L"Mode") {
+            *index = kD2D1CompositePropMode;
+            *mapping = GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
+            return S_OK;
+        }
+        return E_INVALIDARG;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override {
+        if (!count) {
+            return E_INVALIDARG;
+        }
+        *count = 1;
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        AbiPropertyValue** value) noexcept override {
+        if (!value) {
+            return E_INVALIDARG;
+        }
+        if (index != kD2D1CompositePropMode) {
+            return E_BOUNDS;
+        }
+        return DetachPropertyValue(
+            winrt::Windows::Foundation::PropertyValue::CreateUInt32(
+                kD2D1CompositeModeSourceOver),
+            value);
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSource(
+        UINT index,
+        AbiGraphicsEffectSource** source) noexcept override {
+        if (!source) {
+            return E_INVALIDARG;
+        }
+        if (index >= Sources.size()) {
+            return E_BOUNDS;
+        }
+        winrt::copy_to_abi(Sources[index], *reinterpret_cast<void**>(source));
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override {
+        if (!count) {
+            return E_INVALIDARG;
+        }
+        *count = static_cast<UINT>(Sources.size());
+        return S_OK;
+    }
+
+    winrt::hstring Name() {
+        return m_name;
+    }
+
+    void Name(winrt::hstring const& name) {
+        m_name = name;
+    }
+
+    std::vector<winrt::Windows::Graphics::Effects::IGraphicsEffectSource>
+        Sources;
+
+   private:
+    winrt::hstring m_name{L"CompositeEffect"};
+};
+
+struct FrostedBlurBrush : XamlCompositionBrushBaseT<FrostedBlurBrush> {
+    FrostedBlurBrush(UIElement const& hostElement,
+                     float blurAmount,
+                     winrt::Windows::UI::Color tintColor)
+        : m_compositor(
+              ElementCompositionPreview::GetElementVisual(hostElement)
+                  .Compositor()),
+          m_blurAmount(blurAmount),
+          m_tintColor(tintColor) {
+        FallbackColor(winrt::Windows::UI::Color{
+            0xFF, tintColor.R, tintColor.G, tintColor.B});
+    }
+
+    void OnConnected() {
+        HookScope hookScope;
+        if (CompositionBrush() || g_unloading) {
+            return;
+        }
+
+        try {
+            auto backdropBrush = m_compositor.CreateBackdropBrush();
+
+            auto blurEffect = winrt::make_self<GaussianBlurEffect>();
+            blurEffect->Source =
+                winrt::Windows::UI::Composition::
+                    CompositionEffectSourceParameter(L"backdrop");
+            blurEffect->BlurAmount = m_blurAmount;
+
+            auto floodEffect = winrt::make_self<FloodEffect>();
+            floodEffect->Color = m_tintColor;
+
+            auto compositeEffect = winrt::make_self<CompositeEffect>();
+            compositeEffect->Sources = {*blurEffect, *floodEffect};
+
+            auto factory = m_compositor.CreateEffectFactory(*compositeEffect);
+            auto effectBrush = factory.CreateBrush();
+            effectBrush.SetSourceParameter(L"backdrop", backdropBrush);
+
+            CompositionBrush(effectBrush);
+        } catch (winrt::hresult_error const& ex) {
+            Wh_Log(L"Failed to create frosted blur effect: %08X",
+                   static_cast<unsigned int>(ex.code()));
+        } catch (...) {
+        }
+    }
+
+    void OnDisconnected() {
+        HookScope hookScope;
+        try {
+            if (auto brush = CompositionBrush()) {
+                brush.Close();
+                CompositionBrush(nullptr);
+            }
+        } catch (...) {
+        }
+    }
+
+   private:
+    winrt::Windows::UI::Composition::Compositor m_compositor;
+    float m_blurAmount;
+    winrt::Windows::UI::Color m_tintColor;
+};
+
+}  // namespace FrostedBackdrop
+
+Brush CreateBackgroundBrush(BackgroundSettings const& settings,
+                            UIElement const& hostElement) {
     try {
         switch (settings.style) {
         case BackgroundStyle::custom: {
@@ -4128,6 +4278,18 @@ Brush CreateBackgroundBrush(BackgroundSettings const& settings) {
             brush.Color(MakeColor(color.rgb,
                                   AlphaFromOpacity(settings.opacity)));
             return brush;
+        }
+
+        case BackgroundStyle::frosted: {
+            if (!hostElement) {
+                return nullptr;
+            }
+            ParsedBackgroundColor color =
+                ParseBackgroundColor(settings.color, L"#e0c3ff");
+            winrt::Windows::UI::Color tintColor =
+                MakeColor(color.rgb, AlphaFromOpacity(settings.opacity));
+            return winrt::make<FrostedBackdrop::FrostedBlurBrush>(
+                hostElement, FrostedBackdrop::kFrostedBlurAmount, tintColor);
         }
 
         case BackgroundStyle::gradient: {
@@ -4912,7 +5074,7 @@ void PositionTaskbarPopupWindow(HWND overflowWnd) {
 
     WCHAR className[96]{};
     if (!GetClassNameW(overflowWnd, className, ARRAYSIZE(className)) ||
-        !IsTaskbarPopupClassName(className)) {
+        !IsOverflowFlyoutClassName(className)) {
         return;
     }
 
@@ -4937,50 +5099,14 @@ void PositionTaskbarPopupWindow(HWND overflowWnd) {
         return;
     }
 
-    if (IsOverflowFlyoutClassName(className)) {
-        g_overflowFlyoutWnd.store(overflowWnd);
-        int targetLeft = 0;
-        if (TryComputeOverflowFlyoutTargetLeft(overflowWnd, overflowWidth,
-                                               targetLeft) &&
-            targetLeft != overflowRect.left) {
-            SetWindowPos_Original(overflowWnd, nullptr, targetLeft,
-                                  overflowRect.top, 0, 0, swpFlags);
-        }
-        return;
+    g_overflowFlyoutWnd.store(overflowWnd);
+    int targetLeft = 0;
+    if (TryComputeOverflowFlyoutTargetLeft(overflowWnd, overflowWidth,
+                                           targetLeft) &&
+        targetLeft != overflowRect.left) {
+        SetWindowPos_Original(overflowWnd, nullptr, targetLeft,
+                              overflowRect.top, 0, 0, swpFlags);
     }
-
-    int anchorX = 0;
-    HMONITOR monitor = nullptr;
-    uint64_t lockedSeq = 0;
-    const ContextMenuRequestSnapshot menuReq =
-        GetRecentContextMenuRequestSnapshot();
-    const bool hasFreshMenuReq =
-        IsFreshContextMenuRequest(menuReq, windowThreadId);
-
-    if (!TryGetLockedPopupAnchor(overflowWnd, anchorX, monitor, lockedSeq)) {
-        if (!hasFreshMenuReq) {
-            return;
-        }
-        anchorX = menuReq.point.x;
-        monitor = MonitorFromPoint(menuReq.point, MONITOR_DEFAULTTONEAREST);
-        SetLockedPopupAnchor(overflowWnd, anchorX, monitor, menuReq.seq, true);
-    } else if (hasFreshMenuReq && menuReq.seq != lockedSeq) {
-        anchorX = menuReq.point.x;
-        monitor = MonitorFromPoint(menuReq.point, MONITOR_DEFAULTTONEAREST);
-        SetLockedPopupAnchor(overflowWnd, anchorX, monitor, menuReq.seq, true);
-    }
-
-    const int targetLeft =
-        ClampPopupLeftToMonitor(anchorX, overflowWidth, monitor);
-    if (targetLeft == overflowRect.left) {
-        return;
-    }
-
-    // This runs from the show notification, after the host has received its
-    // final size but before Explorer uses it interactively. Keep Y and size
-    // untouched because Explorer already places the flyout above the bar.
-    SetWindowPos_Original(overflowWnd, nullptr, targetLeft, overflowRect.top,
-                          0, 0, swpFlags);
 }
 
 void CALLBACK TaskbarPopupShown(HWINEVENTHOOK hook,
@@ -4995,17 +5121,8 @@ void CALLBACK TaskbarPopupShown(HWINEVENTHOOK hook,
     (void)threadId;
     (void)time;
 
-    if (g_unloading || idObject != OBJID_WINDOW || idChild != CHILDID_SELF ||
-        !hWnd) {
-        return;
-    }
-
-    if (event == EVENT_OBJECT_HIDE) {
-        ClearLockedPopupAnchor(hWnd);
-        return;
-    }
-
-    if (event != EVENT_OBJECT_SHOW) {
+    if (g_unloading || event != EVENT_OBJECT_SHOW ||
+        idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hWnd) {
         return;
     }
 
@@ -5087,7 +5204,7 @@ DWORD WINAPI ControlCenterHookThreadProc(LPVOID) {
                         ControlCenterLocationChanged, 0, 0,
                         WINEVENT_OUTOFCONTEXT);
     g_taskbarPopupShowHook =
-        SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, nullptr,
+        SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr,
                         TaskbarPopupShown, 0, 0, WINEVENT_OUTOFCONTEXT);
     if (!g_controlCenterWinEventHook || !g_taskbarPopupShowHook) {
         if (g_controlCenterWinEventHook) {
@@ -5171,7 +5288,6 @@ void RemoveControlCenterHook() {
     g_overflowFlyoutWnd.store(nullptr);
     g_hasLastOverflowAnchorCenterX.store(false);
     g_lastPillWidthPx.store(0.0);
-    ClearAllLockedPopupAnchors();
 }
 
 bool TryGetElementRectInContent(
@@ -6270,7 +6386,7 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
     record.gradientOverlayApplied = false;
 
     try {
-        Brush customBrush = CreateBackgroundBrush(backgroundSettings);
+        Brush customBrush = CreateBackgroundBrush(backgroundSettings, rootGrid);
         Brush backgroundBrush =
             customBrush ? customBrush
                         : FindOriginalBackgroundBrush(backgroundRects);
@@ -7919,41 +8035,6 @@ void WINAPI TaskbarController_UpdateFrameHeight_Hook(void* pThis) {
     ReassertFramePropertiesOnCurrentThread();
 }
 
-using ShowTaskbarSettingsContextMenu_t = void(__cdecl*)(void const* anchor,
-                                                        void const* settings,
-                                                        void const* args,
-                                                        uint64_t param4);
-ShowTaskbarSettingsContextMenu_t ShowTaskbarSettingsContextMenu_Original;
-void __cdecl ShowTaskbarSettingsContextMenu_Hook(void const* anchor,
-                                                 void const* settings,
-                                                 void const* args,
-                                                 uint64_t param4) {
-    HookScope hookScope;
-
-    if (!g_unloading) {
-        RecordTaskbarContextMenuRequest();
-    }
-
-    ShowTaskbarSettingsContextMenu_Original(anchor, settings, args, param4);
-}
-
-using ShowTaskbarSettingsContextMenuNoSettings_t =
-    void(__cdecl*)(void const* anchor, void const* args, uint64_t param3);
-ShowTaskbarSettingsContextMenuNoSettings_t
-    ShowTaskbarSettingsContextMenuNoSettings_Original;
-void __cdecl ShowTaskbarSettingsContextMenuNoSettings_Hook(
-    void const* anchor,
-    void const* args,
-    uint64_t param3) {
-    HookScope hookScope;
-
-    if (!g_unloading) {
-        RecordTaskbarContextMenuRequest();
-    }
-
-    ShowTaskbarSettingsContextMenuNoSettings_Original(anchor, args, param3);
-}
-
 using TaskListButton_OnApplyTemplate_t = int(WINAPI*)(void* pThis);
 TaskListButton_OnApplyTemplate_t TaskListButton_OnApplyTemplate_Original;
 int WINAPI TaskListButton_OnApplyTemplate_Hook(void* pThis) {
@@ -8067,22 +8148,6 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             },
             &ApplyTaskbarTooltipPlacement_Original,
             ApplyTaskbarTooltipPlacement_Hook,
-            true,
-        },
-        {
-            {
-                LR"(void __cdecl winrt::Taskbar::implementation::ContextMenus::ShowTaskbarSettingsContextMenu(struct winrt::Windows::UI::Xaml::FrameworkElement const &,struct winrt::WindowsUdk::UI::Shell::TaskbarSettings const &,struct winrt::Windows::UI::Xaml::Input::ContextRequestedEventArgs const &,unsigned __int64))",
-            },
-            &ShowTaskbarSettingsContextMenu_Original,
-            ShowTaskbarSettingsContextMenu_Hook,
-            true,
-        },
-        {
-            {
-                LR"(void __cdecl winrt::Taskbar::implementation::ContextMenus::ShowTaskbarSettingsContextMenu(struct winrt::Windows::UI::Xaml::FrameworkElement const &,struct winrt::Windows::UI::Xaml::Input::ContextRequestedEventArgs const &,unsigned __int64))",
-            },
-            &ShowTaskbarSettingsContextMenuNoSettings_Original,
-            ShowTaskbarSettingsContextMenuNoSettings_Hook,
             true,
         },
         {
@@ -8438,8 +8503,204 @@ void WINAPI NotifyIconView_OnPointerEntered_Hook(
     }
 }
 
+double GetDragDropIslandScale(HWND hwnd,
+                              HWND islandHwnd,
+                              XamlRoot const& xamlRoot) {
+    double scale = 0.0;
+    if (xamlRoot) {
+        try {
+            scale = xamlRoot.RasterizationScale();
+        } catch (...) {
+        }
+    }
+    if (scale <= 0 && IsTaskbarWindowClass(hwnd)) {
+        const DWORD currentThreadId = GetCurrentThreadId();
+        FrameworkElement frame = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(g_appliedMutex);
+            if (g_appliedTaskbarStates) {
+                for (auto const& applied : *g_appliedTaskbarStates) {
+                    if (applied.threadId == currentThreadId &&
+                        applied.taskbarWnd == hwnd) {
+                        frame = applied.frame.get();
+                        if (frame) {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (frame) {
+            try {
+                if (auto frameXamlRoot = frame.XamlRoot()) {
+                    scale = frameXamlRoot.RasterizationScale();
+                }
+            } catch (...) {
+            }
+        }
+    }
+    if (scale <= 0 && islandHwnd) {
+        scale = GetTaskbarWindowScale(islandHwnd);
+    }
+    if (scale <= 0 && hwnd) {
+        scale = GetTaskbarWindowScale(hwnd);
+    }
+    return scale;
+}
+
+using DragDropManager_ElementPointToScreenPoint_t = POINT*(WINAPI*)(
+    void* pThis,
+    POINT* outPoint,
+    void const* iconView,
+    HWND hwnd,
+    winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const* args);
+DragDropManager_ElementPointToScreenPoint_t
+    DragDropManager_ElementPointToScreenPoint_Original;
+POINT* WINAPI DragDropManager_ElementPointToScreenPoint_Hook(
+    void* pThis,
+    POINT* outPoint,
+    void const* iconView,
+    HWND hwnd,
+    winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const* args) {
+    HookScope hookScope;
+
+    POINT* result = DragDropManager_ElementPointToScreenPoint_Original(
+        pThis, outPoint, iconView, hwnd, args);
+    if (g_unloading || !result || !hwnd || !IsWindow(hwnd) || !args ||
+        !*args) {
+        return result;
+    }
+
+    try {
+        HWND islandHwnd = FindIslandWindow(hwnd);
+        if (!islandHwnd || !IsWindow(islandHwnd)) {
+            islandHwnd = hwnd;
+        }
+
+        POINT islandOrigin{0, 0};
+        if (!ClientToScreen(islandHwnd, &islandOrigin)) {
+            return result;
+        }
+
+        const double scale =
+            GetDragDropIslandScale(hwnd, islandHwnd, nullptr);
+        if (!(scale > 0)) {
+            return result;
+        }
+
+        auto pointerPoint = (*args).GetCurrentPoint(nullptr);
+        if (!pointerPoint) {
+            return result;
+        }
+        const auto pos = pointerPoint.Position();
+        if (!std::isfinite(pos.X) || !std::isfinite(pos.Y)) {
+            return result;
+        }
+
+        result->x =
+            islandOrigin.x + static_cast<int>(std::lround(pos.X * scale));
+        result->y =
+            islandOrigin.y + static_cast<int>(std::lround(pos.Y * scale));
+    } catch (...) {
+    }
+
+    return result;
+}
+
+using DragDropManager_ScreenRectForElement_t = RECT*(WINAPI*)(
+    void* pThis,
+    RECT* outRect,
+    FrameworkElement const* element,
+    HWND hwnd);
+DragDropManager_ScreenRectForElement_t
+    DragDropManager_ScreenRectForElement_Original;
+RECT* WINAPI DragDropManager_ScreenRectForElement_Hook(
+    void* pThis,
+    RECT* outRect,
+    FrameworkElement const* element,
+    HWND hwnd) {
+    HookScope hookScope;
+
+    RECT* result = DragDropManager_ScreenRectForElement_Original(
+        pThis, outRect, element, hwnd);
+    if (g_unloading || !result || !element || !*element || !hwnd ||
+        !IsWindow(hwnd)) {
+        return result;
+    }
+
+    try {
+        HWND islandHwnd = FindIslandWindow(hwnd);
+        if (!islandHwnd || !IsWindow(islandHwnd)) {
+            islandHwnd = hwnd;
+        }
+
+        POINT islandOrigin{0, 0};
+        if (!ClientToScreen(islandHwnd, &islandOrigin)) {
+            return result;
+        }
+
+        XamlRoot xamlRoot = (*element).XamlRoot();
+        const double scale =
+            GetDragDropIslandScale(hwnd, islandHwnd, xamlRoot);
+        if (!(scale > 0)) {
+            return result;
+        }
+
+        const double width = (*element).ActualWidth();
+        const double height = (*element).ActualHeight();
+        if (!(width > 0) || !(height > 0)) {
+            return result;
+        }
+
+        const auto bounds =
+            (*element)
+                .TransformToVisual(nullptr)
+                .TransformBounds({0.0f, 0.0f, static_cast<float>(width),
+                                  static_cast<float>(height)});
+        if (!(bounds.Width > 0) || !(bounds.Height > 0)) {
+            return result;
+        }
+
+        RECT candidate{
+            islandOrigin.x +
+                static_cast<int>(std::lround(bounds.X * scale)),
+            islandOrigin.y +
+                static_cast<int>(std::lround(bounds.Y * scale)),
+            islandOrigin.x +
+                static_cast<int>(
+                    std::lround((bounds.X + bounds.Width) * scale)),
+            islandOrigin.y +
+                static_cast<int>(
+                    std::lround((bounds.Y + bounds.Height) * scale)),
+        };
+        if (candidate.right > candidate.left &&
+            candidate.bottom > candidate.top) {
+            *result = candidate;
+        }
+    } catch (...) {
+    }
+
+    return result;
+}
+
 bool HookSystemTrayDllSymbols(HMODULE module) {
     WindhawkUtils::SYMBOL_HOOK systemTrayDllHooks[] = {
+        {
+            {
+                LR"(private: struct tagPOINT __cdecl winrt::SystemTray::implementation::DragDropManager::ElementPointToScreenPoint(struct winrt::SystemTray::implementation::NotifyIconView const &,struct HWND__ *,struct winrt::Windows::UI::Xaml::Input::PointerRoutedEventArgs const &))",
+            },
+            &DragDropManager_ElementPointToScreenPoint_Original,
+            DragDropManager_ElementPointToScreenPoint_Hook,
+            true,
+        },
+        {
+            {
+                LR"(private: struct tagRECT __cdecl winrt::SystemTray::implementation::DragDropManager::ScreenRectForElement(struct winrt::Windows::UI::Xaml::FrameworkElement const &,struct HWND__ *))",
+            },
+            &DragDropManager_ScreenRectForElement_Original,
+            DragDropManager_ScreenRectForElement_Hook,
+            true,
+        },
         {
             {
                 LR"(void __cdecl ContextMenuPositionHelper::PositionContextMenuPopup(struct winrt::Windows::UI::Xaml::Controls::Primitives::Popup const &,struct winrt::Windows::UI::Xaml::Controls::Grid const &,double,enum winrt::WindowsUdk::UI::Shell::TaskbarLocation,double))",
