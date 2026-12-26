@@ -2013,6 +2013,40 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
       }
     },
+    "game-notices-cn": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798276064907,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798276064907,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "TIANLI0",
+        "compilerOptions": "-lole32 -lshcore -lgdi32 -lwindowscodecs -ladvapi32 -lshell32 -luuid",
+        "description": "Stack click-through WinUI notifications above fullscreen games while keeping normal Windows banners elsewhere",
+        "github": "https://github.com/TIANLI0",
+        "homepage": "https://github.com/TIANLI0/WinNotice",
+        "include": [
+          "ShellExperienceHost.exe",
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Fullscreen game notifications",
+        "version": "3.0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9288",
+      "source": {
+        "sha256": "a2cc8b14726fedaadd25df85383e4f1aaf908162a7340aeaa31d8d3dfb2c17e7",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4421fcb1caa8c4fd94504a5af047354b7b97fb3e/mods/game-notices-cn.wh.cpp"
+      }
+    },
     "halo-island": {
       "details": {
         "defaultSorting": 0,
@@ -2532,6 +2566,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/54c77c938908da0b013524a7efb2ce16e2e7950c/mods/magnifier-smooth-motion.wh.cpp"
       }
     },
+    "metrology-start-menu": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798276064907,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798276064907,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Madelena",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -lpowrprof -luser32 -lshlwapi -lwinhttp -ldwmapi -lsecur32 -lnetapi32 -lcomctl32",
+        "description": "Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles",
+        "github": "https://github.com/Madelena",
+        "include": [
+          "StartMenuExperienceHost.exe",
+          "SearchHost.exe"
+        ],
+        "license": "MIT",
+        "name": "Metrology Start Menu",
+        "version": "1.0.8"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9244",
+      "source": {
+        "sha256": "8f7effb24a93a3a1f5f14b5bba8ac137f61a375e4ccbfc94e2655109bf4e001b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c36b3076fe2137e8332e0e137299836e8b65c245/mods/metrology-start-menu.wh.cpp"
+      }
+    },
     "mic-volume-setter": {
       "details": {
         "defaultSorting": 9,
@@ -2744,6 +2811,39 @@
       "source": {
         "sha256": "3c30cd53d1eabfe0df73e54ccc62b0e1b2b7a25f331ecc85b6211cacfee1c011",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e4b466a80e6ea75b6886818c7c0931a08638933e/mods/native-context-uninstaller.wh.cpp"
+      }
+    },
+    "native-toast-zh": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798276064907,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798276064907,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "TIANLI0",
+        "compilerOptions": "-lcrypt32",
+        "description": "Recognize common Chinese verification messages using the built-in Windows copy button on supported Windows 11 x64 builds",
+        "github": "https://github.com/TIANLI0",
+        "homepage": "https://github.com/TIANLI0/WinNotice",
+        "include": [
+          "ShellExperienceHost.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Chinese verification codes in Windows notifications",
+        "version": "1.2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9287",
+      "source": {
+        "sha256": "c3b9d34fa45397252faf795737584b431d186d30b3a2f9c93b0c3459377bbce2",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3a8a6ae46c6103dcce49856289131f29962432d3/mods/native-toast-zh.wh.cpp"
       }
     },
     "new-menu": {
@@ -3358,6 +3458,40 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/71576be7b6c6df2d06635a8987113438772d2d9e/mods/screen-edge-actions.wh.cpp"
       }
     },
+    "search-web-redirect": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798276064907,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798276064907,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "achyroxenos",
+        "compilerOptions": "-ladvapi32 -lshlwapi",
+        "description": "Opens web searches, typed links and search results from Windows Search in your default browser with your default search engine instead of Bing in Edge.",
+        "github": "https://github.com/achyroxenos",
+        "include": [
+          "SearchHost.exe",
+          "ShellHost.exe",
+          "BingWebSearch.exe"
+        ],
+        "license": "MIT",
+        "name": "Search Web Redirect",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9220",
+      "source": {
+        "sha256": "b52ba6b072de84b8731880d7ddfd3ddcd8a193946c48cce8b72ade163f60c618",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cb736b6dde047ba01fa44be72f04369df7107277/mods/search-web-redirect.wh.cpp"
+      }
+    },
     "shadowguard-tray": {
       "details": {
         "defaultSorting": 0,
@@ -3926,7 +4060,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1798258795153,
+        "updated": 1798276064907,
         "users": 0
       },
       "metadata": {
@@ -3948,7 +4082,7 @@
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9254",
       "source": {
         "sha256": "7cd0deddd43e725d62c6406541e613facee7342ec3d024e87e817dc5875cbc94",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ff0b27b1fc9b1dc9945f29c03f435910bb9be493/mods/taskbar-liquid-glass-islands.wh.cpp"
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6d87be4cc551fab4e816663c2393fefb0bf3d23/mods/taskbar-liquid-glass-islands.wh.cpp"
       }
     },
     "taskbar-live-hud-radar-fork": {

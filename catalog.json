@@ -28273,23 +28273,20 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1792859593000,
+        "updated": 1798275844000,
         "users": 38
       },
       "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
         "author": "babamohammed",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lwinhttp -lwintrust -lcrypt32 -lbcrypt -lcomctl32 -lwlanapi -ladvapi32 -luser32 -lgdi32 -lurlmon",
-        "description": "This mod restores the Windows 8 Network Flyout on Windows 10 and Windows 11 (24H2+ included)",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lgdi32 -ldwmapi -lole32 -lshell32 -luser32 -lcomctl32 -liphlpapi -lwlanapi -luuid -lshlwapi -ladvapi32 -lmsimg32",
+        "description": "This mod recreates the Windows 8/8.1 network flyout, or restores the original one on older Windows builds",
         "github": "https://github.com/babamohammed2022",
         "include": [
-          "explorer.exe"
+          "explorer.exe",
+          "RetroBar.exe"
         ],
-        "license": "GPL-3.0",
-        "name": "Windows 8 Network Flyout Restorer",
-        "version": "1.0.0"
+        "name": "Windows 8/8.1 Network Flyout Recreation",
+        "version": "2.0.0"
       }
     },
     "win8-search-charm-recreation": {

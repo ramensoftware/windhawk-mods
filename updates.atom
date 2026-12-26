@@ -2,12 +2,37 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-25T14:00:28.000Z</updated>
+    <updated>2026-12-26T09:04:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 8/8.1 Network Flyout Recreation 2.0.0]]></title>
+        <id>https://windhawk.net/mods/win8-network-flyout-restorer#91ca499a60a75a98d09ccf5b93ace3ab3e29f9a4</id>
+        <link href="https://windhawk.net/mods/win8-network-flyout-restorer"/>
+        <updated>2026-12-26T09:04:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added recreated Windows 8 and Windows 8.1 network flyouts instead of the restored one which was unstable</li>
+<li>Added automatic, recreation and optional native restoration modes</li>
+<li>Replaced the component downloads with the recreated flyout on Windows 11 24H2 and later</li>
+<li>Added more interface languages, privacy mode and appearance settings</li>
+<li>Added Wi-Fi controls and support for RetroBar</li>
+<li>Added password reveal and improved keyboard navigation</li>
+<li>Replaced the optional Win+Shift+N shortcut with Ctrl+H</li>
+<li>Improved button drawing and network connection feedback</li>
+<li>Updated translations and error messages</li>
+<li>Removed unused legacy resources</li>
+</ul>
+<p><strong>Note</strong>: The recreated flyout does not include the original VPN interface
+Additionally, some settings from version 1.0.0 may not be carried over</p>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Crazy Time 0.7.1]]></title>
         <id>https://windhawk.net/mods/crazy-time#2fe8ab492f32e7a10bb7032668442fd9a1c4ca69</id>
@@ -764,22 +789,6 @@ back.</li>
         <author>
             <name>EvZem</name>
             <uri>https://github.com/EvZem1</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Zone Snap 0.1.2]]></title>
-        <id>https://windhawk.net/mods/zone-snap#3a2bf9d88a8403085613c22873eca2cbbf23d981</id>
-        <link href="https://windhawk.net/mods/zone-snap"/>
-        <updated>2026-12-24T16:02:12.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Align the visible window frame with the zone edges, removing the invisible-border padding around snapped windows.</li>
-<li>Fix dragging File Explorer windows not showing the zones or snapping.</li>
-<li>Reset the overlay and event hook after a display change, so the mod keeps working after a resolution or DPI change.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Haddy18</name>
-            <uri>https://github.com/Haddy18</uri>
         </author>
     </entry>
 </feed>
