@@ -22,9 +22,23 @@
 An iOS / Android style control center and notification panel for Windows, drawn
 as see-through liquid glass.
 
-Unlike the control center inside mac-island-dock, or the radio flyout of
-wireless-quick-settings, this is a standalone full-screen overlay: nothing is on
-screen until you open it, and it has its own tile grid and tile groups.
+## How it differs from similar mods
+* **[Mac OS 27 Finder Bar](https://windhawk.net/mods/mac-os-27-finder-bar)** has
+a glass Control Center with Wi-Fi network lists, Bluetooth, media, display and
+sound controls, optional tiles and a notifications panel. It opens from a menu
+bar that is always on screen.
+* **[Mac Island & Dock](https://windhawk.net/mods/mac-island-dock)** has a
+control center, notification list and Now Playing, opened from an island at the
+top of the screen, and can join Wi-Fi networks.
+* **[Wireless Quick Settings](https://windhawk.net/mods/wireless-quick-settings)**
+is a tray flyout with Wi-Fi and Bluetooth lists: joining and disconnecting
+networks, pairing, and connecting Bluetooth audio. The pop-ups here cover much
+of the same ground.
+
+This mod adds no menu bar, island or tray icon: nothing is on screen until you
+open a full-screen overlay with a gesture, scroll or desktop double-click. It
+has its own tile grid, tile groups and edit mode. The Wi-Fi and Bluetooth
+pop-ups let you pick a connection without leaving that overlay.
 
 ## Features
 * **Open:** swipe down with two fingers on the touchpad, scroll at the top edge
@@ -84,8 +98,22 @@ The original values are restored when the mod is disabled or updated. After a
 restart, sign-out, shutdown or crash, they are restored the next time the mod
 starts. For example, dark mode turned on from the panel is gone after a reboot.
 
-Wi-Fi, Bluetooth, airplane mode, hotspot, volume and microphone stay as you set
-them.
+Wi-Fi and Bluetooth radios, airplane mode, hotspot, volume and microphone stay
+as you set them.
+
+The pop-ups also make changes that **stay after the mod is disabled or
+removed**, as they would if made in Windows settings:
+
+* **Joining a Wi-Fi network** saves a profile for your user account, with the
+password and automatic connection. Entering a password again for a saved
+network replaces its profile. A new profile is deleted only if the connection
+fails within 20 seconds. Remove it under Settings > Network & internet > Wi-Fi
+> Manage known networks.
+* **Choosing a nearby Bluetooth device** pairs it. Remove it in Bluetooth
+settings.
+
+Connecting and disconnecting Bluetooth devices does not enable, disable or
+install any device service.
 
 The mod uses a low-level mouse hook to detect scrolling at the top edge and
 desktop double-clicks. To check for desktop icons, it writes a small temporary
@@ -93,7 +121,11 @@ buffer into the Explorer process.
 
 ## Limitations
 * Listing Wi-Fi networks may need Location to be turned on in Windows.
-* New Wi-Fi networks are added through Windows settings.
+* The Wi-Fi pop-up joins open and WPA/WPA2/WPA3-Personal networks. Enterprise
+and WEP networks are added through Windows settings.
+* The Bluetooth pop-up can connect paired audio devices. Other devices connect
+by themselves or through Bluetooth settings, and a newly paired device may need
+to be finished there.
 * "Hide default Windows Quick Settings / Notification Center" may only work for
   the Notification Center on an English Windows, because it is recognized by
   its window title.
@@ -181,6 +213,8 @@ buffer into the Explorer process.
 #include <endpointvolume.h>
 #include <highlevelmonitorconfigurationapi.h>
 #include <iphlpapi.h>
+#include <ks.h>
+#include <ksproxy.h>
 #include <mmdeviceapi.h>
 #include <physicalmonitorenumerationapi.h>
 #include <propidl.h>
@@ -6371,59 +6405,150 @@ static void QueryBt(bool inquiry) {
         return std::wstring(inquiry ? L"SEARCHED" : L"");
     }, inquiry ? L_BTSLOW : L_BTLIST);
 }
+// The container ID ties a paired device to its audio endpoints.
+static bool BtContainer(BLUETOOTH_ADDRESS addr, GUID& out) {
+    namespace WDB = winrt::Windows::Devices::Bluetooth;
+    namespace WDE = winrt::Windows::Devices::Enumeration;
+    wchar_t want[18];
+    swprintf(want, 18, L"%02x:%02x:%02x:%02x:%02x:%02x", addr.rgBytes[5],
+             addr.rgBytes[4], addr.rgBytes[3], addr.rgBytes[2],
+             addr.rgBytes[1], addr.rgBytes[0]);
+    auto props = winrt::single_threaded_vector<winrt::hstring>(
+        {L"System.Devices.Aep.DeviceAddress",
+         L"System.Devices.Aep.ContainerId"});
+    auto list = Await(WDE::DeviceInformation::FindAllAsync(
+        WDB::BluetoothDevice::GetDeviceSelectorFromPairingState(true), props,
+        WDE::DeviceInformationKind::AssociationEndpoint));
+    for (auto const& d : list) {
+        auto a = d.Properties().TryLookup(L"System.Devices.Aep.DeviceAddress");
+        auto c = d.Properties().TryLookup(L"System.Devices.Aep.ContainerId");
+        if (!a || !c ||
+            _wcsicmp(winrt::unbox_value<winrt::hstring>(a).c_str(), want))
+            continue;
+        winrt::guid id = winrt::unbox_value<winrt::guid>(c);
+        memcpy(&out, &id, sizeof out);
+        return true;
+    }
+    return false;
+}
+
+// Asks the Bluetooth audio driver to connect or disconnect the device once,
+// as the Sound control panel does. No installed service is changed.
+// Returns false for devices without audio, or when the driver refuses.
+static bool BtAudioCommand(BLUETOOTH_ADDRESS addr, bool connect) {
+    const GUID btAudio = {
+        0x7fa06c40, 0xb8f6, 0x4c7e,
+        {0x85, 0x56, 0xe8, 0xc3, 0x3a, 0x12, 0xe5, 0x4d}};
+    const PROPERTYKEY containerKey = {
+        {0x8c7ed206, 0x3f8a, 0x4827,
+         {0xb3, 0xab, 0xae, 0x9e, 0x1f, 0xae, 0xfc, 0x6c}},
+        2};
+    GUID container;
+    if (!BtContainer(addr, container))
+        return false;
+    winrt::com_ptr<IMMDeviceEnumerator> en;
+    winrt::com_ptr<IMMDeviceCollection> ends;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                CLSCTX_INPROC_SERVER,
+                                __uuidof(IMMDeviceEnumerator),
+                                en.put_void())) ||
+        FAILED(en->EnumAudioEndpoints(
+            eAll, DEVICE_STATE_ACTIVE | DEVICE_STATE_UNPLUGGED, ends.put())))
+        return false;
+    UINT count = 0;
+    ends->GetCount(&count);
+    bool sent = false;
+    for (UINT i = 0; i < count; i++) {
+        winrt::com_ptr<IMMDevice> end, filter;
+        winrt::com_ptr<IPropertyStore> store;
+        if (FAILED(ends->Item(i, end.put())) ||
+            FAILED(end->OpenPropertyStore(STGM_READ, store.put())))
+            continue;
+        PROPVARIANT v;
+        PropVariantInit(&v);
+        bool match = SUCCEEDED(store->GetValue(containerKey, &v)) &&
+                     v.vt == VT_CLSID && v.puuid &&
+                     IsEqualGUID(*v.puuid, container);
+        PropVariantClear(&v);
+        winrt::com_ptr<IDeviceTopology> topology;
+        winrt::com_ptr<IConnector> connector;
+        LPWSTR id = nullptr;
+        if (!match ||
+            FAILED(end->Activate(__uuidof(IDeviceTopology),
+                                 CLSCTX_INPROC_SERVER, nullptr,
+                                 topology.put_void())) ||
+            FAILED(topology->GetConnector(0, connector.put())) ||
+            FAILED(connector->GetDeviceIdConnectedTo(&id)) || !id)
+            continue;
+        winrt::com_ptr<IKsControl> control;
+        if (SUCCEEDED(en->GetDevice(id, filter.put())) &&
+            SUCCEEDED(filter->Activate(__uuidof(IKsControl),
+                                       CLSCTX_INPROC_SERVER, nullptr,
+                                       control.put_void()))) {
+            KSPROPERTY p = {};
+            p.Set = btAudio;
+            p.Id = connect ? 0 : 1;  // one-shot reconnect / disconnect
+            p.Flags = KSPROPERTY_TYPE_GET;
+            ULONG got = 0;
+            sent |= SUCCEEDED(
+                control->KsProperty(&p, sizeof p, nullptr, 0, &got));
+        }
+        CoTaskMemFree(id);
+    }
+    return sent;
+}
+
+// pairs a new device; connects audio devices without touching their services
 static void ConnectBt(const PopItem n) {
     Note(n.name, n.saved ? L"Connecting..." : L"Pairing...");
     Job(J_BTCONN, [n] {
-        const GUID defaults[3] = {
-            {0x0000110b, 0, 0x1000, {0x80, 0, 0, 0x80, 0x5f, 0x9b, 0x34, 0xfb}},
-            {0x0000111e, 0, 0x1000, {0x80, 0, 0, 0x80, 0x5f, 0x9b, 0x34, 0xfb}},
-            {0x00001124, 0, 0x1000, {0x80, 0, 0, 0x80, 0x5f, 0x9b, 0x34, 0xfb}}};
-        bool ok = false;
+        bool paired = false, fresh = false;
         HANDLE radio = BtRadio();
         BLUETOOTH_DEVICE_INFO di = {sizeof di};
         di.Address = n.addr;
         if (radio && BluetoothGetDeviceInfo(radio, &di) == ERROR_SUCCESS) {
-            DWORD e = ERROR_SUCCESS;
-            if (!di.fAuthenticated)  // Windows shows a code if one is needed
-                e = BluetoothAuthenticateDeviceEx(
+            paired = di.fAuthenticated;
+            if (!paired) {  // Windows shows a code if one is needed
+                DWORD e = BluetoothAuthenticateDeviceEx(
                     nullptr, radio, &di, nullptr,
                     MITMProtectionNotRequiredGeneralBonding);
-            if (e == ERROR_SUCCESS || e == ERROR_NO_MORE_ITEMS) {
-                GUID svc[32];
-                DWORD count = 32;
-                if (BluetoothEnumerateInstalledServices(radio, &di, &count,
-                                                        svc) != ERROR_SUCCESS)
-                    count = 0;
-                if (!count)
-                    for (; count < 3; count++)
-                        svc[count] = defaults[count];
-                // switching a service off and on makes Windows reconnect
-                for (DWORD i = 0; i < count && i < 32; i++) {
-                    BluetoothSetServiceState(radio, &di, &svc[i],
-                                             BLUETOOTH_SERVICE_DISABLE);
-                    DWORD r = BluetoothSetServiceState(
-                        radio, &di, &svc[i], BLUETOOTH_SERVICE_ENABLE);
-                    ok |= r == ERROR_SUCCESS;
-                }
+                paired = fresh =
+                    e == ERROR_SUCCESS || e == ERROR_NO_MORE_ITEMS;
             }
         }
         if (radio)
             CloseHandle(radio);
-        return (ok ? L"1" : L"0") + n.name;
+        if (!paired)
+            return L"0" + n.name;
+        bool sent = false;
+        try {
+            sent = BtAudioCommand(n.addr, true);
+        } catch (...) {
+            Wh_Log(L"Bluetooth audio connect failed");
+        }
+        return (sent ? L"1" : fresh ? L"P" : L"S") + n.name;
     }, L_BTSLOW);
 }
 // drops the link only: the device stays paired and its services stay enabled
 static void DisconnectBt(const PopItem n) {
     Note(n.name, L"Disconnecting...");
     Job(J_BTCONN, [n] {
-        const DWORD ioctlDisconnect = 0x41000C;  // IOCTL_BTH_DISCONNECT_DEVICE
         bool ok = false;
-        if (HANDLE radio = BtRadio()) {
-            ULONGLONG addr = n.addr.ullLong;
-            DWORD got = 0;
-            ok = DeviceIoControl(radio, ioctlDisconnect, &addr, sizeof addr,
-                                 nullptr, 0, &got, nullptr) != 0;
-            CloseHandle(radio);
+        try {
+            ok = BtAudioCommand(n.addr, false);
+        } catch (...) {
+            Wh_Log(L"Bluetooth audio disconnect failed");
+        }
+        if (!ok) {  // not an audio device
+            const DWORD ioctlDisconnect = 0x41000C;
+            if (HANDLE radio = BtRadio()) {
+                ULONGLONG addr = n.addr.ullLong;
+                DWORD got = 0;
+                ok = DeviceIoControl(radio, ioctlDisconnect, &addr,
+                                     sizeof addr, nullptr, 0, &got,
+                                     nullptr) != 0;
+                CloseHandle(radio);
+            }
         }
         return (ok ? L"D" : L"F") + n.name;
     }, L_BTLIST);
@@ -6435,6 +6560,8 @@ static void PopupBt(int kind, const std::wstring& out) {
                  out[0] == L'1'   ? L"Connection requested"
                  : out[0] == L'D' ? L"Disconnected"
                  : out[0] == L'F' ? L"Couldn't disconnect"
+                 : out[0] == L'P' ? L"Paired. Check Bluetooth settings"
+                 : out[0] == L'S' ? L"Connect it in Bluetooth settings"
                                   : L"Couldn't connect. Is it switched on?");
         QueryBt(false);
         return;
