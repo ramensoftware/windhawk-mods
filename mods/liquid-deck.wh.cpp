@@ -9,8 +9,6 @@
 // @license         GPL-3.0
 // @include         windhawk.exe
 // @include         explorer.exe
-// @architecture    x86
-// @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -lshell32 -lshlwapi -lpropsys -ldwmapi -ld2d1 -ld3d11 -ldxgi -ldwrite -lwindowscodecs -lgdi32 -luser32 -lversion -lshcore -lcomctl32 -lcomdlg32 -lpowrprof -lwlanapi -ldxva2 -ladvapi32
 // ==/WindhawkMod==
 
