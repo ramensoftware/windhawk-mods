@@ -38,10 +38,11 @@ from each screen edge: the picture at the left, right and top, the bottom of the
 bottom. It's in pixels at 100% scaling and grows with the display's scaling (16 = 20 px at 125%),
 so it looks the same on every screen. -1 keeps Windows' own margin.
 
-**Only your changes are saved.** A move is saved once you've clicked or used the keyboard on the
-desktop, or when icons are added, removed or renamed. When Windows moves icons by itself (after a
-scaling or taskbar change, for instance), the mod puts them back instead; if Windows keeps moving
-them, it leaves them be without overwriting your saved layout.
+**Only your changes are saved:** icons you drag (they stay selected after the drop), and icons
+that are added, removed or renamed. When Windows moves icons by itself (a refresh bringing back
+its own old positions, a scaling or taskbar change), the mod puts them back; if Windows keeps
+moving them, it leaves them be without overwriting your saved layout. Windows' "Sort by" and
+"Auto arrange" count as Windows moving them, so arrange icons by dragging.
 
 **Row height** (with Exact edges on): the distance between rows, in pixels at 100% scaling and
 growing with the scaling. Windows' own rows get noticeably roomier at high scaling (about 114 px
@@ -140,6 +141,8 @@ bool g_measureFailed;      // the last GetGrid couldn't measure this display's g
 int g_measureRetries;
 ULONGLONG g_touchedAt;     // last click or key press on the desktop (kept fresh while a drag lasts)
 std::wstring g_lastIds;    // which icons were on the desktop at g_lastSnap
+std::map<std::wstring, POINT> g_lastPos;  // where each icon was at g_lastSnap (lower-cased id)
+std::set<std::wstring> g_pendingSel;      // icons seen selected while the pending change held still
 int g_putBacks;            // put-backs in a row that Windows undid
 
 std::wstring g_dir;        // layout folder (set from settings)
@@ -148,6 +151,7 @@ HANDLE g_finderThread, g_stopEvent;
 struct Icon {
     std::wstring id, name;
     int x, y;
+    bool selected = false;  // icons you drag stay selected after the drop
 };
 struct Grid {             // cell size, and the icon's margin inside its cell
     int mx, my, dx, dy;
@@ -305,15 +309,20 @@ bool GetIcons(std::vector<Icon>& out) {
     if (!Connect()) return false;
     int n = 0;
     if (FAILED(g_view->ItemCount(SVGIO_ALLVIEW, &n))) { Disconnect(); return false; }
+    IFolderView2* fv2 = nullptr;
+    if (FAILED(g_view->QueryInterface(kIidFolderView2, (void**)&fv2))) fv2 = nullptr;
     for (int i = 0; i < n; i++) {
         PITEMID_CHILD pidl = nullptr;
         if (FAILED(g_view->Item(i, &pidl)) || !pidl) continue;
         POINT pt{};
         g_view->GetItemPosition(pidl, &pt);
         Icon ic{NameOf(pidl, SHGDN_FORPARSING), NameOf(pidl, SHGDN_INFOLDER), (int)pt.x, (int)pt.y};
+        DWORD state = 0;
+        if (fv2 && SUCCEEDED(fv2->GetSelectionState(pidl, &state))) ic.selected = (state & SVSI_SELECT) != 0;
         CoTaskMemFree(pidl);
         if (!ic.id.empty()) out.push_back(std::move(ic));
     }
+    if (fv2) fv2->Release();
     return true;
 }
 
@@ -365,6 +374,11 @@ std::wstring Snapshot(const std::vector<Icon>& icons) {
     std::wstring s;
     for (auto& p : parts) s += p + L"\n";
     return s;
+}
+
+void SetBasePositions(const std::vector<Icon>& icons) {
+    g_lastPos.clear();
+    for (auto& ic : icons) g_lastPos[Lower(ic.id)] = POINT{ic.x, ic.y};
 }
 
 std::wstring IdSet(const std::vector<Icon>& icons) {
@@ -880,7 +894,8 @@ std::wstring ModeSignature() {
 
 void RefreshBaseline() {
     std::vector<Icon> icons;
-    if (GetIcons(icons)) { g_lastSnap = Snapshot(icons); g_lastIds = IdSet(icons); }    g_lastSig = DisplaySignature();
+    if (GetIcons(icons)) { g_lastSnap = Snapshot(icons); g_lastIds = IdSet(icons); SetBasePositions(icons); }
+    g_lastSig = DisplaySignature();
     g_pendingSnap.clear();
 }
 
@@ -898,6 +913,7 @@ void Tick() {
         g_lastModeSig = modeSig;
         g_lastSnap = snap;
         g_lastIds = IdSet(icons);
+        SetBasePositions(icons);
         if (GetFileAttributesW(Path(L"layout.txt").c_str()) == INVALID_FILE_ATTRIBUTES) SaveLayout(icons);
         else g_restoreAt = now + kRestoreDelayMs;  // Explorer (re)started: put things back once
         return;
@@ -937,20 +953,36 @@ void Tick() {
             RefreshBaseline();
             g_settleUntil = std::max(g_settleUntil, GetTickCount64() + kSettleExtendMs);
         } else if (snap == g_pendingSnap) {
+            for (auto& ic : icons) if (ic.selected) g_pendingSel.insert(Lower(ic.id));
             if (now - g_pendingSince >= kSaveDelayMs) {   // the change held still
-                // Only your own changes are saved: a click or key press on the desktop since the last
-                // check, or icons added, removed or renamed. Anything else is Windows moving icons on
-                // its own (a scaling or taskbar change pushing one out from under the taskbar, say).
-                bool yours = (g_touchedAt && g_touchedAt + kTouchWindowMs >= g_pendingSince) || IdSet(icons) != g_lastIds;
+                // Only your own changes are saved: icons added, removed or renamed, and icons you
+                // dragged (they're still selected, and you clicked the desktop just before). Any other
+                // icon that moved was moved by Windows (a refresh bringing back its own old positions,
+                // a scaling or taskbar change pushing one out from under the taskbar): it goes back.
+                bool touched = g_touchedAt && g_touchedAt + kTouchWindowMs >= g_pendingSince;
+                bool yours = IdSet(icons) != g_lastIds;
+                std::map<std::wstring, POINT> windowsMoved;
+                for (auto& ic : icons) {
+                    auto base = g_lastPos.find(Lower(ic.id));
+                    if (base == g_lastPos.end() || (base->second.x == ic.x && base->second.y == ic.y)) continue;
+                    if (touched && (ic.selected || g_pendingSel.count(base->first))) yours = true;
+                    else windowsMoved[base->first] = base->second;
+                }
+                if (yours && !windowsMoved.empty()) {
+                    Wh_Log(L"Putting back %d icons Windows moved alongside your change.", (int)windowsMoved.size());
+                    MoveIcons(windowsMoved);
+                    GetIcons(icons);
+                }
                 if (yours) {
                     g_putBacks = 0;
                     if (SaveLayout(icons) && g_exact) {
                         RestoreLayout();  // with no Windows grid, this is the snap: dropped icons land in their slot
                         RefreshBaseline();
                     } else {
-                        g_lastSnap = snap;
+                        g_lastSnap = Snapshot(icons);
                         g_lastIds = IdSet(icons);
-                                        g_pendingSnap.clear();
+                        SetBasePositions(icons);
+                        g_pendingSnap.clear();
                     }
                 } else if (g_putBacks < kPutBackTries) {
                     g_putBacks++;
@@ -967,6 +999,8 @@ void Tick() {
         } else {
             g_pendingSnap = snap;
             g_pendingSince = now;
+            g_pendingSel.clear();
+            for (auto& ic : icons) if (ic.selected) g_pendingSel.insert(Lower(ic.id));
         }
     } else {
         g_pendingSnap.clear();
