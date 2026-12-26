@@ -1,13 +1,13 @@
 // ==WindhawkMod==
 // @id              power-timer-slider
 // @name            Power Timer Slider (Start Menu)
-// @description     Right-click Sleep, Shut down, or Restart in the Start Menu power flyout to expand an inline logarithmic timer slider underneath it.
-// @version         0.3.2
+// @description     Right-click Sleep, Shut down, or Restart (EN/PL) in the Start Menu power flyout to expand an inline logarithmic timer slider.
+// @version         0.3.3
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         StartMenuExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -std=c++20 -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -luuid -luser32 -ladvapi32 -lpowrprof -lcrypt32
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -luser32 -ladvapi32 -lcrypt32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -15,6 +15,10 @@
 # Power Timer Slider
 
 Right-click **Sleep**, **Shut down**, or **Restart** in the Start Menu power flyout (Windows 11 native, Windows 10, or ExplorerPatcher Win10 style) to expand an inline logarithmic timer slider directly underneath the clicked option.
+
+> **Important:** Timed **Shut down** and **Restart** use Windows `shutdown.exe /t <seconds>`, which implies `/f` and **forces open apps to close** without prompting to save. **Save your work first.**
+>
+> **Language support:** Currently matches **English** and **Polish** Start Menu power item labels (`Sleep`/`Uśpij`, `Shut down`/`Zamknij`, `Restart`/`Uruchom ponownie`).
 
 ## Screenshots
 
@@ -28,13 +32,17 @@ Right-click **Sleep**, **Shut down**, or **Restart** in the Start Menu power fly
 
 ## Features
 - Works on **Windows 11 native**, **Windows 10**, and **ExplorerPatcher** Start Menus (`StartMenuExperienceHost.exe`).
-- Right-click **Sleep / Shut down / Restart** (PL/EN supported) to expand an inline logarithmic slider directly under the clicked item — never triggers on the sidebar Power icon.
+- Right-click **Sleep / Shut down / Restart** to expand an inline logarithmic slider directly under the clicked item — never triggers on the sidebar Power icon.
 - **Automatic Light / Dark theme** matching for the highlighted row, slider panel, and cancel bar.
 - **Automatic Polish / English** UI labels matching your Windows display language.
 - **Custom editable time steps** in mod settings (default: `30s, 1m, 2m, 3m, 5m, 10m, 15m, 20m, 30m, 45m, 1h, 1.5h, 2h, 3h, 4h, 6h, 8h, 12h, 24h`).
 - **Countdown toast notifications**: reminds you periodically and more frequently as the deadline gets closer (all configurable in settings).
 - **One-click Cancel**: displays an active timer status bar with a compact **Cancel** button right inside the power flyout while a timer is running.
 - **Shut down / Restart** use Windows `shutdown.exe /s /t <sec>` and `/r /t <sec>`; **Sleep** uses a detached hidden PowerShell timer that survives Start Menu suspension/restarts.
+- **Note on disabling the mod:** Disabling or unloading the mod does **not** abort an already scheduled timer. You can cancel Shut down / Restart anytime via `shutdown /a`.
+
+## How this differs from Crazy Time
+[Crazy Time](https://windhawk.net/mods/crazy-time) runs as a standalone tray tool in `windhawk.exe` and offers advanced date/time and weekly schedules. **Power Timer Slider** runs inside `StartMenuExperienceHost.exe` specifically to provide a lightweight, native inline slider right inside the Start Menu power flyout.
 */
 // ==/WindhawkModReadme==
 
@@ -64,6 +72,7 @@ Right-click **Sleep**, **Shut down**, or **Restart** in the Start Menu power fly
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <wincrypt.h>
 
@@ -74,10 +83,10 @@ Right-click **Sleep**, **Shut down**, or **Restart** in the Start Menu power fly
 #include <cmath>
 #include <cwchar>
 #include <cwctype>
+#include <functional>
 #include <mutex>
 #include <sstream>
 #include <string>
-#include <unordered_set>
 #include <vector>
 
 #include <winrt/base.h>
@@ -116,10 +125,23 @@ struct TimeStep {
     std::wstring label;
 };
 
+struct HookedRow {
+    winrt::weak_ref<xaml::FrameworkElement> row;
+    foundation::IInspectable rightTapped{nullptr};
+    foundation::IInspectable pointerPressed{nullptr};
+};
+
+struct ScheduledState {
+    PowerAction action = PowerAction::None;
+    ULONGLONG deadlineUnix = 0;
+    ULONGLONG bootTimeUnix = 0;
+    DWORD helperPid = 0;
+    ULONGLONG helperCreateTime = 0;
+};
+
 static const wchar_t* kDefaultStepsStr =
     L"30s, 1m, 2m, 3m, 5m, 10m, 15m, 20m, 30m, 45m, 1h, 1.5h, 2h, 3h, 4h, 6h, 8h, 12h, 24h";
 
-static constexpr const wchar_t* kRegSubKey = L"Software\\PowerTimerSlider";
 static constexpr const wchar_t* kDrawerName = L"WH_PowerTimerDrawer";
 static constexpr const wchar_t* kCancelBarName = L"WH_PowerTimerCancelBar";
 
@@ -133,32 +155,96 @@ int g_notifyBaseMinutes = 10;
 bool g_notifyAccelerate = true;
 bool g_showCancelRowInMenu = true;
 
-// In-memory scheduled state fallback (works even if UWP sandbox blocks HKCU writes)
+// In-memory scheduled state cache (backed by Windhawk storage APIs)
 std::mutex g_memStateMutex;
-PowerAction g_memAction = PowerAction::None;
-ULONGLONG g_memDeadlineUnix = 0;
-DWORD g_memHelperPid = 0;
+ScheduledState g_memState;
 
 std::atomic<bool> g_unloading{false};
 
-HANDLE g_initThread = nullptr;
-HWND g_coreWnd = nullptr;
-HHOOK g_callWndHook = nullptr;
-DWORD g_uiThreadId = 0;
-
-// UI-thread only state
-xaml::DispatcherTimer g_scanTimer{nullptr};
-std::unordered_set<void*> g_hookedElements;
+// UI-thread only WinRT objects — marked no_destroy so destructors never run off-thread at exit
+[[clang::no_destroy]] xaml::DispatcherTimer g_scanTimer{nullptr};
+[[clang::no_destroy]] xaml::FrameworkElement g_expandedRow{nullptr};
+[[clang::no_destroy]] xaml::FrameworkElement g_activeDrawer{nullptr};
+[[clang::no_destroy]] controls::Panel g_activeDrawerParent{nullptr};
+[[clang::no_destroy]] xaml::FrameworkElement g_cancelBar{nullptr};
+[[clang::no_destroy]] controls::Panel g_cancelBarParent{nullptr};
+[[clang::no_destroy]] controls::TextBlock g_cancelBarText{nullptr};
+[[clang::no_destroy]] std::vector<HookedRow> g_hookedRows;
+[[clang::no_destroy]] winrt::Windows::UI::Core::CoreWindow g_coreWindow{nullptr};
+winrt::event_token g_visibilityToken{};
 bool g_uiInitialized = false;
 
-xaml::FrameworkElement g_expandedRow{nullptr};
-xaml::FrameworkElement g_activeDrawer{nullptr};
-controls::Panel g_activeDrawerParent{nullptr};
-PowerAction g_activeDrawerAction = PowerAction::None;
+// ---------- Standard Windhawk RunFromWindowThread ----------
 
-xaml::FrameworkElement g_cancelBar{nullptr};
-controls::Panel g_cancelBarParent{nullptr};
-controls::TextBlock g_cancelBarText{nullptr};
+using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
+
+bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc, PVOID procParam) {
+    static const UINT runFromWindowThreadRegisteredMsg =
+        RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+
+    struct RUN_FROM_WINDOW_THREAD_PARAM {
+        RunFromWindowThreadProc_t proc;
+        PVOID procParam;
+    };
+
+    DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (dwThreadId == 0) {
+        return false;
+    }
+
+    if (dwThreadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
+    }
+
+    HHOOK hook = SetWindowsHookExW(
+        WH_CALLWNDPROC,
+        [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
+            if (nCode == HC_ACTION) {
+                const CWPSTRUCT* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+                if (cwp->message == runFromWindowThreadRegisteredMsg) {
+                    RUN_FROM_WINDOW_THREAD_PARAM* param =
+                        reinterpret_cast<RUN_FROM_WINDOW_THREAD_PARAM*>(cwp->lParam);
+                    param->proc(param->procParam);
+                }
+            }
+            return CallNextHookEx(nullptr, nCode, wParam, lParam);
+        },
+        nullptr, dwThreadId);
+    if (!hook) {
+        return false;
+    }
+
+    RUN_FROM_WINDOW_THREAD_PARAM param;
+    param.proc = proc;
+    param.procParam = procParam;
+    SendMessageW(hWnd, runFromWindowThreadRegisteredMsg, 0, reinterpret_cast<LPARAM>(&param));
+
+    UnhookWindowsHookEx(hook);
+    return true;
+}
+
+BOOL CALLBACK FindCoreWindowProc(HWND hwnd, LPARAM lParam) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != GetCurrentProcessId()) return TRUE;
+
+    wchar_t cls[128] = {};
+    if (GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) &&
+        wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
+        *reinterpret_cast<HWND*>(lParam) = hwnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+HWND FindCoreWindow() {
+    HWND found = nullptr;
+    EnumWindows(FindCoreWindowProc, reinterpret_cast<LPARAM>(&found));
+    return found;
+}
+
+// ---------- Helpers ----------
 
 bool IsPolishUI() {
     static int s_isPl = -1;
@@ -342,7 +428,7 @@ PowerAction MatchPowerActionLabel(std::wstring_view textView) {
     return PowerAction::None;
 }
 
-// ---------- Persistence (In-memory + Registry backup) ----------
+// ---------- Persistence (In-memory + Windhawk mod storage) ----------
 
 ULONGLONG GetUnixTimeSeconds() {
     FILETIME ft{};
@@ -354,108 +440,133 @@ ULONGLONG GetUnixTimeSeconds() {
     return (uli.QuadPart > EPOCH_DIFF) ? (uli.QuadPart - EPOCH_DIFF) / 10000000ULL : 0;
 }
 
-void SaveScheduledState(PowerAction action, int seconds, DWORD helperPid) {
-    ULONGLONG deadline = GetUnixTimeSeconds() + static_cast<ULONGLONG>(seconds);
+ULONGLONG GetCurrentBootTimeUnix() {
+    ULONGLONG now = GetUnixTimeSeconds();
+    ULONGLONG upSec = GetTickCount64() / 1000ULL;
+    return (now > upSec) ? (now - upSec) : 0;
+}
 
-    // Always store in-memory first (immune to AppContainer/HKCU restrictions)
+bool IsSameBoot(ULONGLONG savedBootTime) {
+    if (savedBootTime == 0) return false;
+    ULONGLONG curBoot = GetCurrentBootTimeUnix();
+    ULONGLONG diff = (curBoot > savedBootTime) ? (curBoot - savedBootTime) : (savedBootTime - curBoot);
+    return diff <= 15;
+}
+
+ULONGLONG QueryProcessCreateTime(HANDLE hProc) {
+    FILETIME ftCreate{}, ftExit{}, ftKernel{}, ftUser{};
+    if (!GetProcessTimes(hProc, &ftCreate, &ftExit, &ftKernel, &ftUser)) {
+        return 0;
+    }
+    ULARGE_INTEGER uli{};
+    uli.LowPart = ftCreate.dwLowDateTime;
+    uli.HighPart = ftCreate.dwHighDateTime;
+    return uli.QuadPart;
+}
+
+void SaveScheduledState(PowerAction action, int seconds, DWORD helperPid, ULONGLONG helperCreateTime) {
+    ULONGLONG deadline = GetUnixTimeSeconds() + static_cast<ULONGLONG>(seconds);
+    ULONGLONG bootTime = GetCurrentBootTimeUnix();
+
     {
         std::lock_guard<std::mutex> lock(g_memStateMutex);
-        g_memAction = action;
-        g_memDeadlineUnix = deadline;
-        g_memHelperPid = helperPid;
+        g_memState.action = action;
+        g_memState.deadlineUnix = deadline;
+        g_memState.bootTimeUnix = bootTime;
+        g_memState.helperPid = helperPid;
+        g_memState.helperCreateTime = helperCreateTime;
     }
 
-    // Best-effort registry persistence for restarts
-    HKEY hKey = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kRegSubKey, 0, nullptr, 0,
-                        KEY_SET_VALUE, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
-        DWORD actVal = static_cast<DWORD>(action);
-        RegSetValueExW(hKey, L"Action", 0, REG_DWORD,
-                       reinterpret_cast<const BYTE*>(&actVal), sizeof(actVal));
-        RegSetValueExW(hKey, L"Deadline", 0, REG_QWORD,
-                       reinterpret_cast<const BYTE*>(&deadline), sizeof(deadline));
-        RegSetValueExW(hKey, L"HelperPid", 0, REG_DWORD,
-                       reinterpret_cast<const BYTE*>(&helperPid), sizeof(helperPid));
-        RegCloseKey(hKey);
-    }
+    Wh_SetIntValue(L"Action", static_cast<int>(action));
+    Wh_SetBinaryValue(L"Deadline", &deadline, sizeof(deadline));
+    Wh_SetBinaryValue(L"BootTime", &bootTime, sizeof(bootTime));
+    Wh_SetIntValue(L"HelperPid", static_cast<int>(helperPid));
+    Wh_SetBinaryValue(L"HelperCreateTime", &helperCreateTime, sizeof(helperCreateTime));
 }
 
 void ClearScheduledState() {
     {
         std::lock_guard<std::mutex> lock(g_memStateMutex);
-        g_memAction = PowerAction::None;
-        g_memDeadlineUnix = 0;
-        g_memHelperPid = 0;
+        g_memState = ScheduledState{};
     }
 
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kRegSubKey, 0, KEY_SET_VALUE, &hKey) == ERROR_SUCCESS) {
-        RegDeleteValueW(hKey, L"Action");
-        RegDeleteValueW(hKey, L"Deadline");
-        RegDeleteValueW(hKey, L"HelperPid");
-        RegCloseKey(hKey);
-    }
+    Wh_DeleteValue(L"Action");
+    Wh_DeleteValue(L"Deadline");
+    Wh_DeleteValue(L"BootTime");
+    Wh_DeleteValue(L"HelperPid");
+    Wh_DeleteValue(L"HelperCreateTime");
 }
 
-bool LoadScheduledState(PowerAction& outAction, int& outRemainingSec, DWORD& outHelperPid) {
-    outAction = PowerAction::None;
+bool LoadScheduledState(ScheduledState& outState, int& outRemainingSec) {
+    outState = ScheduledState{};
     outRemainingSec = 0;
-    outHelperPid = 0;
 
     ULONGLONG now = GetUnixTimeSeconds();
 
-    // 1. Check in-memory state first
+    // 1. Check in-memory cache first
     {
         std::lock_guard<std::mutex> lock(g_memStateMutex);
-        if (g_memAction != PowerAction::None && g_memDeadlineUnix > 0) {
-            if (now >= g_memDeadlineUnix) {
-                g_memAction = PowerAction::None;
-                g_memDeadlineUnix = 0;
-                g_memHelperPid = 0;
-                return false;
+        if (g_memState.action != PowerAction::None && g_memState.deadlineUnix > 0) {
+            if (!IsSameBoot(g_memState.bootTimeUnix) || now >= g_memState.deadlineUnix) {
+                g_memState = ScheduledState{};
+            } else {
+                outState = g_memState;
+                outRemainingSec = static_cast<int>(g_memState.deadlineUnix - now);
+                return true;
             }
-            outAction = g_memAction;
-            outRemainingSec = static_cast<int>(g_memDeadlineUnix - now);
-            outHelperPid = g_memHelperPid;
-            return true;
         }
     }
 
-    // 2. Fallback to registry (e.g. if StartMenuExperienceHost restarted)
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kRegSubKey, 0, KEY_QUERY_VALUE, &hKey) != ERROR_SUCCESS) {
+    // 2. Fallback to Windhawk mod storage (survives StartMenuExperienceHost restarts)
+    int actVal = Wh_GetIntValue(L"Action", 0);
+    if (actVal <= 0 || actVal > 3) {
         return false;
     }
 
-    DWORD actVal = 0, cbAct = sizeof(actVal);
     ULONGLONG deadline = 0;
-    DWORD cbDl = sizeof(deadline);
-    DWORD pid = 0, cbPid = sizeof(pid);
+    ULONGLONG bootTime = 0;
+    ULONGLONG helperCreateTime = 0;
+    size_t cbDl = Wh_GetBinaryValue(L"Deadline", &deadline, sizeof(deadline));
+    size_t cbBt = Wh_GetBinaryValue(L"BootTime", &bootTime, sizeof(bootTime));
+    Wh_GetBinaryValue(L"HelperCreateTime", &helperCreateTime, sizeof(helperCreateTime));
+    int helperPid = Wh_GetIntValue(L"HelperPid", 0);
 
-    LONG r1 = RegQueryValueExW(hKey, L"Action", nullptr, nullptr,
-                               reinterpret_cast<BYTE*>(&actVal), &cbAct);
-    LONG r2 = RegQueryValueExW(hKey, L"Deadline", nullptr, nullptr,
-                               reinterpret_cast<BYTE*>(&deadline), &cbDl);
-    RegQueryValueExW(hKey, L"HelperPid", nullptr, nullptr,
-                     reinterpret_cast<BYTE*>(&pid), &cbPid);
-    RegCloseKey(hKey);
-
-    if (r1 != ERROR_SUCCESS || r2 != ERROR_SUCCESS || actVal == 0) {
-        return false;
-    }
-
-    if (now >= deadline) {
+    if (cbDl != sizeof(deadline) || cbBt != sizeof(bootTime) ||
+        !IsSameBoot(bootTime) || now >= deadline) {
         ClearScheduledState();
         return false;
     }
 
-    outAction = static_cast<PowerAction>(actVal);
+    outState.action = static_cast<PowerAction>(actVal);
+    outState.deadlineUnix = deadline;
+    outState.bootTimeUnix = bootTime;
+    outState.helperPid = static_cast<DWORD>(helperPid);
+    outState.helperCreateTime = helperCreateTime;
     outRemainingSec = static_cast<int>(deadline - now);
-    outHelperPid = pid;
+
+    // Populate in-memory cache
+    {
+        std::lock_guard<std::mutex> lock(g_memStateMutex);
+        g_memState = outState;
+    }
     return true;
 }
 
-// ---------- Base64 UTF-16LE helper for PowerShell -EncodedCommand ----------
+// ---------- Process execution (full system paths) ----------
+
+std::wstring GetSystemExePath(const wchar_t* relativePath) {
+    wchar_t sysDir[MAX_PATH] = {};
+    UINT len = GetSystemDirectoryW(sysDir, ARRAYSIZE(sysDir));
+    if (len == 0 || len >= ARRAYSIZE(sysDir)) {
+        return relativePath;
+    }
+    std::wstring path(sysDir, len);
+    if (!path.empty() && path.back() != L'\\') {
+        path.push_back(L'\\');
+    }
+    path += relativePath;
+    return path;
+}
 
 std::wstring Base64EncodeUtf16(const std::wstring& input) {
     if (input.empty()) return {};
@@ -475,21 +586,26 @@ std::wstring Base64EncodeUtf16(const std::wstring& input) {
     return out;
 }
 
-DWORD RunHiddenProcess(const std::wstring& cmdLine) {
-    std::wstring buf = cmdLine;
+bool RunHiddenProcess(const std::wstring& appPath, const std::wstring& args,
+                      bool waitForExit, DWORD* outPid = nullptr, ULONGLONG* outCreateTime = nullptr) {
+    std::wstring cmdLine = L"\"" + appPath + L"\" " + args;
     STARTUPINFOW si{};
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESHOWWINDOW;
     si.wShowWindow = SW_HIDE;
     PROCESS_INFORMATION pi{};
-    DWORD pid = 0;
-    if (CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE,
-                       CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-        pid = pi.dwProcessId;
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
+    if (!CreateProcessW(appPath.c_str(), cmdLine.data(), nullptr, nullptr, FALSE,
+                        CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+        return false;
     }
-    return pid;
+    if (outPid) *outPid = pi.dwProcessId;
+    if (outCreateTime) *outCreateTime = QueryProcessCreateTime(pi.hProcess);
+    if (waitForExit) {
+        WaitForSingleObject(pi.hProcess, 5000);
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return true;
 }
 
 std::wstring BuildPowerShellMonitorScript(PowerAction action, int totalSeconds,
@@ -506,8 +622,7 @@ std::wstring BuildPowerShellMonitorScript(PowerAction action, int totalSeconds,
         while (cur > 0) {
             int step = baseSec;
             if (accelerate) {
-                if (cur > 7200)      step = std::max(baseSec, 1800);
-                else if (cur > 1800) step = std::min(baseSec, 600);
+                if (cur > 1800)      step = baseSec;
                 else if (cur > 600)  step = std::min(baseSec, 300);
                 else if (cur > 180)  step = std::min(baseSec, 120);
                 else if (cur > 60)   step = 60;
@@ -588,7 +703,6 @@ std::wstring BuildPowerShellMonitorScript(PowerAction action, int totalSeconds,
        << L"}\n"
        << L"$rem=($deadline - [DateTimeOffset]::UtcNow).TotalMilliseconds\n"
        << L"if($rem -gt 0){ Start-Sleep -Milliseconds ([int][Math]::Min($rem,2147483647)) }\n"
-       << L"try{ Remove-ItemProperty -Path 'HKCU:\\Software\\PowerTimerSlider' -Name 'Action','Deadline','HelperPid' -ErrorAction SilentlyContinue }catch{}\n"
        << L"if($doSleep){\n"
        << L"  Add-Type -AssemblyName System.Windows.Forms\n"
        << L"  [System.Windows.Forms.Application]::SetSuspendState('Suspend',$false,$false)\n"
@@ -598,20 +712,27 @@ std::wstring BuildPowerShellMonitorScript(PowerAction action, int totalSeconds,
 }
 
 void CancelScheduledAction() {
-    PowerAction prev = PowerAction::None;
+    ScheduledState state;
     int rem = 0;
-    DWORD helperPid = 0;
-    LoadScheduledState(prev, rem, helperPid);
+    bool hasState = LoadScheduledState(state, rem);
 
-    if (helperPid != 0) {
-        HANDLE hProc = OpenProcess(PROCESS_TERMINATE, FALSE, helperPid);
+    if (hasState && state.helperPid != 0 && state.helperCreateTime != 0) {
+        HANDLE hProc = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION,
+                                   FALSE, state.helperPid);
         if (hProc) {
-            TerminateProcess(hProc, 0);
+            if (QueryProcessCreateTime(hProc) == state.helperCreateTime) {
+                TerminateProcess(hProc, 0);
+            }
             CloseHandle(hProc);
         }
     }
 
-    RunHiddenProcess(L"shutdown.exe /a");
+    // Only abort system shutdown/restart if *this mod* scheduled one
+    if (hasState && (state.action == PowerAction::Shutdown || state.action == PowerAction::Restart)) {
+        std::wstring shutdownExe = GetSystemExePath(L"shutdown.exe");
+        RunHiddenProcess(shutdownExe, L"/a", true);
+    }
+
     ClearScheduledState();
 }
 
@@ -632,24 +753,28 @@ void SchedulePowerAction(PowerAction action, int seconds) {
     }
 
     if (action == PowerAction::Shutdown) {
-        RunHiddenProcess(L"shutdown.exe /s /t " + std::to_wstring(seconds));
+        std::wstring shutdownExe = GetSystemExePath(L"shutdown.exe");
+        RunHiddenProcess(shutdownExe, L"/s /t " + std::to_wstring(seconds), false);
     } else if (action == PowerAction::Restart) {
-        RunHiddenProcess(L"shutdown.exe /r /t " + std::to_wstring(seconds));
+        std::wstring shutdownExe = GetSystemExePath(L"shutdown.exe");
+        RunHiddenProcess(shutdownExe, L"/r /t " + std::to_wstring(seconds), false);
     }
 
     DWORD pid = 0;
+    ULONGLONG createTime = 0;
     if (action == PowerAction::Sleep || notifyEnabled) {
         std::wstring script = BuildPowerShellMonitorScript(
             action, seconds, notifyEnabled, notifyOnStart, notifyBaseMin, notifyAccel);
         std::wstring b64 = Base64EncodeUtf16(script);
         if (!b64.empty()) {
-            std::wstring cmd =
-                L"powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + b64;
-            pid = RunHiddenProcess(cmd);
+            std::wstring psExe = GetSystemExePath(L"WindowsPowerShell\\v1.0\\powershell.exe");
+            std::wstring args =
+                L"-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + b64;
+            RunHiddenProcess(psExe, args, false, &pid, &createTime);
         }
     }
 
-    SaveScheduledState(action, seconds, pid);
+    SaveScheduledState(action, seconds, pid, createTime);
 }
 
 std::wstring FormatRemaining(int sec) {
@@ -709,7 +834,6 @@ void CollapseActiveDrawer() {
     g_activeDrawer = nullptr;
     g_activeDrawerParent = nullptr;
     g_expandedRow = nullptr;
-    g_activeDrawerAction = PowerAction::None;
 }
 
 void CloseOpenPopups() {
@@ -846,11 +970,11 @@ xaml::FrameworkElement BuildInlineDrawer(PowerAction action, bool isLight) {
         SchedulePowerAction(action, seconds);
     });
 
-    PowerAction activeAct = PowerAction::None;
+    ScheduledState state;
     int remSec = 0;
-    DWORD helperPid = 0;
-    if (LoadScheduledState(activeAct, remSec, helperPid)) {
+    if (LoadScheduledState(state, remSec)) {
         controls::Grid activeRow;
+        activeRow.ColumnSpacing(8);
         controls::ColumnDefinition ac1;
         ac1.Width(xaml::GridLengthHelper::FromValueAndType(1, xaml::GridUnitType::Star));
         controls::ColumnDefinition ac2;
@@ -860,7 +984,7 @@ xaml::FrameworkElement BuildInlineDrawer(PowerAction action, bool isLight) {
         activeRow.Margin(xaml::Thickness{0, 2, 0, 0});
 
         controls::TextBlock infoTxt;
-        infoTxt.Text((pl ? L"Aktywny: " : L"Active: ") + std::wstring(ActionDisplayName(activeAct)) +
+        infoTxt.Text((pl ? L"Aktywny: " : L"Active: ") + std::wstring(ActionDisplayName(state.action)) +
                      L" (" + FormatRemaining(remSec) + L")");
         infoTxt.Foreground(activeFg);
         infoTxt.FontSize(11.0);
@@ -901,10 +1025,9 @@ void UpdateQuickCancelBar(controls::Panel const& parentPanel) {
         showSetting = g_showCancelRowInMenu;
     }
 
-    PowerAction activeAct = PowerAction::None;
+    ScheduledState state;
     int remSec = 0;
-    DWORD helperPid = 0;
-    bool hasTimer = showSetting && LoadScheduledState(activeAct, remSec, helperPid);
+    bool hasTimer = showSetting && LoadScheduledState(state, remSec);
 
     if (!hasTimer) {
         RemoveCancelBar();
@@ -912,7 +1035,7 @@ void UpdateQuickCancelBar(controls::Panel const& parentPanel) {
     }
 
     bool pl = IsPolishUI();
-    std::wstring statusText = std::wstring(ActionDisplayName(activeAct)) +
+    std::wstring statusText = std::wstring(ActionDisplayName(state.action)) +
                               L": " + FormatRemaining(remSec);
 
     if (g_cancelBar && g_cancelBarParent == parentPanel && g_cancelBarText) {
@@ -1004,7 +1127,7 @@ void ToggleInlineDrawer(xaml::FrameworkElement const& row, PowerAction action) {
     xaml::DependencyObject parentObj = media::VisualTreeHelper::GetParent(row);
     auto parentPanel = parentObj.try_as<controls::Panel>();
     if (!parentPanel) {
-        Wh_Log(L"PowerTimerSlider: parent of row is not a Panel (%ls)",
+        Wh_Log(L"parent of row is not a Panel (%ls)",
                winrt::get_class_name(parentObj).c_str());
         return;
     }
@@ -1027,7 +1150,6 @@ void ToggleInlineDrawer(xaml::FrameworkElement const& row, PowerAction action) {
     g_expandedRow = row;
     g_activeDrawer = drawer;
     g_activeDrawerParent = parentPanel;
-    g_activeDrawerAction = action;
 }
 
 xaml::FrameworkElement FindRowContainerForText(xaml::DependencyObject const& textObj) {
@@ -1055,50 +1177,49 @@ xaml::FrameworkElement FindRowContainerForText(xaml::DependencyObject const& tex
     return best;
 }
 
-void AttachHandlersToRow(xaml::FrameworkElement const& row, PowerAction action) {
-    void* rawPtr = winrt::get_abi(row);
-    if (!rawPtr || g_hookedElements.count(rawPtr)) {
-        return;
-    }
-    g_hookedElements.insert(rawPtr);
+void PruneDeadHookedRows() {
+    g_hookedRows.erase(
+        std::remove_if(g_hookedRows.begin(), g_hookedRows.end(),
+                       [](HookedRow const& h) { return !h.row.get(); }),
+        g_hookedRows.end());
+}
 
-    Wh_Log(L"PowerTimerSlider: attached to %ls (%ls)",
+void AttachHandlersToRow(xaml::FrameworkElement const& row, PowerAction action) {
+    if (!row) return;
+
+    PruneDeadHookedRows();
+    for (auto const& h : g_hookedRows) {
+        if (auto existing = h.row.get(); existing == row) {
+            return;
+        }
+    }
+
+    Wh_Log(L"attached to %ls (%ls)",
            winrt::get_class_name(row).c_str(), ActionDisplayName(action));
 
     winrt::weak_ref<xaml::FrameworkElement> weakRow = row;
 
-    row.AddHandler(
-        xaml::UIElement::RightTappedEvent(),
-        winrt::box_value(input::RightTappedEventHandler(
-            [weakRow, action](foundation::IInspectable const&,
-                              input::RightTappedRoutedEventArgs const& e) {
+    foundation::IInspectable rightTappedBox = winrt::box_value(input::RightTappedEventHandler(
+        [weakRow, action](foundation::IInspectable const&,
+                          input::RightTappedRoutedEventArgs const& e) {
+            e.Handled(true);
+            if (auto r = weakRow.get()) {
+                ToggleInlineDrawer(r, action);
+            }
+        }));
+
+    foundation::IInspectable pointerPressedBox = winrt::box_value(input::PointerEventHandler(
+        [](foundation::IInspectable const&, input::PointerRoutedEventArgs const& e) {
+            auto pt = e.GetCurrentPoint(nullptr);
+            if (pt.Properties().IsRightButtonPressed()) {
                 e.Handled(true);
-                if (auto r = weakRow.get()) {
-                    ToggleInlineDrawer(r, action);
-                }
-            })),
-        true);
+            }
+        }));
 
-    row.AddHandler(
-        xaml::UIElement::PointerPressedEvent(),
-        winrt::box_value(input::PointerEventHandler(
-            [](foundation::IInspectable const&, input::PointerRoutedEventArgs const& e) {
-                auto pt = e.GetCurrentPoint(nullptr);
-                if (pt.Properties().IsRightButtonPressed()) {
-                    e.Handled(true);
-                }
-            })),
-        true);
+    row.AddHandler(xaml::UIElement::RightTappedEvent(), rightTappedBox, true);
+    row.AddHandler(xaml::UIElement::PointerPressedEvent(), pointerPressedBox, true);
 
-    row.Unloaded([rawPtr](foundation::IInspectable const&, xaml::RoutedEventArgs const&) {
-        g_hookedElements.erase(rawPtr);
-        if (g_expandedRow && winrt::get_abi(g_expandedRow) == rawPtr) {
-            g_expandedRow = nullptr;
-            g_activeDrawer = nullptr;
-            g_activeDrawerParent = nullptr;
-            g_activeDrawerAction = PowerAction::None;
-        }
-    });
+    g_hookedRows.push_back({weakRow, rightTappedBox, pointerPressedBox});
 }
 
 void ScanVisualTree(xaml::DependencyObject const& root, controls::Panel& outPowerPanel, int depth = 0) {
@@ -1138,13 +1259,8 @@ void ScanOpenPopups() {
 
         auto popups = media::VisualTreeHelper::GetOpenPopups(win);
         if (popups.Size() == 0) {
-            g_expandedRow = nullptr;
-            g_activeDrawer = nullptr;
-            g_activeDrawerParent = nullptr;
-            g_activeDrawerAction = PowerAction::None;
-            g_cancelBar = nullptr;
-            g_cancelBarParent = nullptr;
-            g_cancelBarText = nullptr;
+            CollapseActiveDrawer();
+            RemoveCancelBar();
             return;
         }
 
@@ -1170,7 +1286,7 @@ void InitOnUiThread() {
         if (!win) return;
 
         g_uiInitialized = true;
-        Wh_Log(L"PowerTimerSlider v0.3.1: UI thread initialized");
+        Wh_Log(L"v" WH_MOD_VERSION L": UI thread initialized");
 
         g_scanTimer = xaml::DispatcherTimer();
         g_scanTimer.Interval(std::chrono::milliseconds(150));
@@ -1179,83 +1295,65 @@ void InitOnUiThread() {
                 ScanOpenPopups();
             }
         });
-        g_scanTimer.Start();
+
+        g_coreWindow = win.CoreWindow();
+        if (g_coreWindow) {
+            g_visibilityToken = g_coreWindow.VisibilityChanged(
+                [](winrt::Windows::UI::Core::CoreWindow const&,
+                   winrt::Windows::UI::Core::VisibilityChangedEventArgs const& e) {
+                    if (g_unloading.load() || !g_scanTimer) return;
+                    if (e.Visible()) {
+                        if (!g_scanTimer.IsEnabled()) g_scanTimer.Start();
+                    } else {
+                        if (g_scanTimer.IsEnabled()) g_scanTimer.Stop();
+                        CollapseActiveDrawer();
+                        RemoveCancelBar();
+                    }
+                });
+            if (g_coreWindow.Visible()) {
+                g_scanTimer.Start();
+            }
+        } else {
+            g_scanTimer.Start();
+        }
     } catch (...) {
     }
 }
 
 void UninitOnUiThread() {
     try {
+        if (g_coreWindow && g_visibilityToken.value != 0) {
+            g_coreWindow.VisibilityChanged(g_visibilityToken);
+            g_visibilityToken = {};
+        }
+        g_coreWindow = nullptr;
+
         if (g_scanTimer) {
             g_scanTimer.Stop();
             g_scanTimer = nullptr;
         }
+
         CollapseActiveDrawer();
         RemoveCancelBar();
-        g_hookedElements.clear();
+
+        for (auto const& h : g_hookedRows) {
+            if (auto row = h.row.get()) {
+                row.RemoveHandler(xaml::UIElement::RightTappedEvent(), h.rightTapped);
+                row.RemoveHandler(xaml::UIElement::PointerPressedEvent(), h.pointerPressed);
+            }
+        }
+        g_hookedRows.clear();
         g_uiInitialized = false;
     } catch (...) {
     }
-}
-
-// ---------- Marshal to CoreWindow UI thread ----------
-
-static constexpr UINT WM_APP_WH_INIT = WM_APP + 0x7A1;
-static constexpr UINT WM_APP_WH_UNINIT = WM_APP + 0x7A2;
-
-LRESULT CALLBACK CallWndHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION) {
-        auto* cwp = reinterpret_cast<CWPSTRUCT*>(lParam);
-        if (cwp->message == WM_APP_WH_INIT) {
-            InitOnUiThread();
-        } else if (cwp->message == WM_APP_WH_UNINIT) {
-            UninitOnUiThread();
-        }
-    }
-    return CallNextHookEx(g_callWndHook, nCode, wParam, lParam);
-}
-
-BOOL CALLBACK FindCoreWindowProc(HWND hwnd, LPARAM lParam) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hwnd, &pid);
-    if (pid != GetCurrentProcessId()) return TRUE;
-
-    wchar_t cls[128] = {};
-    if (GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) &&
-        wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
-        *reinterpret_cast<HWND*>(lParam) = hwnd;
-        return FALSE;
-    }
-    return TRUE;
-}
-
-DWORD WINAPI InitThreadProc(LPVOID) {
-    for (int attempt = 0; attempt < 40 && !g_unloading.load(); attempt++) {
-        HWND found = nullptr;
-        EnumWindows(FindCoreWindowProc, reinterpret_cast<LPARAM>(&found));
-        if (found) {
-            g_coreWnd = found;
-            g_uiThreadId = GetWindowThreadProcessId(found, nullptr);
-            g_callWndHook = SetWindowsHookExW(WH_CALLWNDPROC, CallWndHookProc,
-                                              nullptr, g_uiThreadId);
-            if (g_callWndHook) {
-                SendMessageW(g_coreWnd, WM_APP_WH_INIT, 0, 0);
-                break;
-            }
-        }
-        Sleep(250);
-    }
-    return 0;
 }
 
 void LoadSettings() {
     int defSec = Wh_GetIntSetting(L"defaultSeconds");
     if (defSec < 5) defSec = 300;
 
-    PCWSTR rawSteps = Wh_GetStringSetting(L"customSteps");
-    std::wstring stepsStr = (rawSteps && rawSteps[0]) ? rawSteps : kDefaultStepsStr;
-    Wh_FreeStringSetting(rawSteps);
-
+    auto rawSteps = WindhawkUtils::StringSetting::make(L"customSteps");
+    std::wstring stepsStr = (rawSteps[0] != L'\0') ? std::wstring(rawSteps.get()) : std::wstring(kDefaultStepsStr);
     auto parsed = ParseCustomSteps(stepsStr);
 
     int notifyBase = Wh_GetIntSetting(L"notifyBaseMinutes");
@@ -1277,39 +1375,31 @@ void LoadSettings() {
         g_showCancelRowInMenu = showCancel;
     }
 
-    Wh_Log(L"PowerTimerSlider: loaded %zu steps, notify=%d (base=%d min, accel=%d)",
+    Wh_Log(L"loaded %zu steps, notify=%d (base=%d min, accel=%d)",
            g_timeSteps.size(), notifyEn ? 1 : 0, notifyBase, notifyAcc ? 1 : 0);
 }
 
 } // namespace
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"PowerTimerSlider v0.3.2 init");
+    Wh_Log(L"v" WH_MOD_VERSION L" init");
     LoadSettings();
     g_unloading.store(false);
-    g_initThread = CreateThread(nullptr, 0, InitThreadProc, nullptr, 0, nullptr);
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    Wh_Log(L"PowerTimerSlider v0.3.1 uninit");
+void Wh_ModAfterInit() {
+    if (HWND hCoreWnd = FindCoreWindow()) {
+        RunFromWindowThread(hCoreWnd, [](PVOID) { InitOnUiThread(); }, nullptr);
+    }
+}
+
+void Wh_ModBeforeUninit() {
+    Wh_Log(L"v" WH_MOD_VERSION L" uninit");
     g_unloading.store(true);
-
-    if (g_initThread) {
-        WaitForSingleObject(g_initThread, 3000);
-        CloseHandle(g_initThread);
-        g_initThread = nullptr;
+    if (HWND hCoreWnd = FindCoreWindow()) {
+        RunFromWindowThread(hCoreWnd, [](PVOID) { UninitOnUiThread(); }, nullptr);
     }
-
-    if (g_coreWnd && g_callWndHook) {
-        SendMessageW(g_coreWnd, WM_APP_WH_UNINIT, 0, 0);
-    }
-    if (g_callWndHook) {
-        UnhookWindowsHookEx(g_callWndHook);
-        g_callWndHook = nullptr;
-    }
-    g_coreWnd = nullptr;
-    g_uiThreadId = 0;
 }
 
 void Wh_ModSettingsChanged() {
