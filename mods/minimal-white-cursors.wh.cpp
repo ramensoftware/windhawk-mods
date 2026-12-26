@@ -88,16 +88,9 @@ If you enjoy these cursors, consider supporting development on [Buy Me a Coffee]
   - 26_Remus_White: 26 Remus White (Community)
   - 27_Vision_White: 27 Vision White (Community)
   - 28_Win11_Concept_v2: 28 Windows 11 Concept v2 (Community)
-- size: "32"
+- size: 32
   $name: Cursor Size (px)
-  $description: Global Windows cursor base size in pixels (default 32, range 32-128).
-  $options:
-  - "32": 32 px (Default)
-  - "48": 48 px
-  - "64": 64 px
-  - "80": 80 px
-  - "96": 96 px
-  - "128": 128 px
+  $description: Enter any cursor base size in pixels (default 32, range 32-256).
 */
 // ==/WindhawkModSettings==
 
@@ -196,7 +189,7 @@ static void ApplyPack(const std::wstring& packName, int cursorSize) {
                    reinterpret_cast<const BYTE*>(packName.c_str()),
                    static_cast<DWORD>((packName.size() + 1) * sizeof(wchar_t)));
 
-    DWORD baseSize = static_cast<DWORD>(cursorSize < 32 ? 32 : (cursorSize > 128 ? 128 : cursorSize));
+    DWORD baseSize = static_cast<DWORD>(cursorSize < 32 ? 32 : (cursorSize > 256 ? 256 : cursorSize));
     RegSetValueExW(hKey, L"CursorBaseSize", 0, REG_DWORD,
                    reinterpret_cast<const BYTE*>(&baseSize), sizeof(baseSize));
 
@@ -222,9 +215,7 @@ static void ApplySelectedSettings() {
     PCWSTR packSetting = Wh_GetStringSetting(L"pack");
     std::wstring packName = (packSetting && *packSetting) ? packSetting : L"01_Classic_Tapered";
     Wh_FreeStringSetting(packSetting);
-    PCWSTR sizeSetting = Wh_GetStringSetting(L"size");
-    int cursorSize = (sizeSetting && *sizeSetting) ? _wtoi(sizeSetting) : 32;
-    Wh_FreeStringSetting(sizeSetting);
+    int cursorSize = Wh_GetIntSetting(L"size");
     ApplyPack(packName, cursorSize);
 }
 
