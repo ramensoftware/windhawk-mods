@@ -2,7 +2,7 @@
 // @id              virtual-desktop-wallpaper-switch
 // @name            Virtual Desktop Wallpaper Switch
 // @description     Set unique background wallpapers for each Windows 11 (24H2+) virtual desktop.
-// @version         1.2.0
+// @version         1.3.0
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @homepage        https://github.com/Dev-StudioCode/FluxDesk
@@ -22,7 +22,7 @@ Assigns, preloads, and coordinates distinct background wallpapers across virtual
 ### Key Features
 * **Per-Desktop Wallpapers**: Assigns individual background images per virtual workspace from a folder or specific overrides.
 * **Cycle & Refresh Hotkeys**: Optional global shortcuts to cycle only the active desktop's wallpaper through the folder or immediately re-shuffle and re-apply wallpapers across all desktops.
-* **Touchpad Preloading**: Proactively pre-warms the Windows thumbnail cache for left and right adjacent virtual desktops after switches and assignments so 4-finger touchpad swipe transitions have adjacent wallpaper thumbnails ready without blank frames.
+* **Touchpad & Fast-Switch Preloading**: Proactively pre-warms thumbnails (`IThumbnailCache`) and Windows OS standby file pages for all virtual desktops (ordered closest-first from the active desktop) after assignments, cycles, and switches so both 4-finger touchpad swipes and non-adjacent jumps render without cold decode stalls.
 * **Persistent Wallpaper Backup**: Safely saves original desktop wallpaper paths to Windhawk mod storage before any assignment is applied, ensuring your original backgrounds can be restored even across Explorer restarts or reboots.
 * **Isolated Tool Mod Design**: Runs as a dedicated background tool mod process (`windhawk.exe`) making COM calls to the Immersive Shell, guaranteeing Explorer stability with zero in-process hooks.
 
@@ -30,7 +30,7 @@ Assigns, preloads, and coordinates distinct background wallpapers across virtual
 * **What Windows Stores**: The mod assigns backgrounds using `IVirtualDesktopManagerInternal::SetDesktopWallpaper`. Windows persists per-desktop wallpapers in the user registry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VirtualDesktops\Desktops\{GUID}`.
 * **Restoration on Exit**: When `restoreOriginalOnUnload` is enabled (default), unloading or disabling the mod restores your original desktop wallpapers from Windhawk storage and clears the saved backup entries. If disabled, the assigned wallpapers remain active in Windows settings and storage entries are cleared for a fresh baseline.
 * **Position Sync & Cloned Overrides**: Assignments follow desktop positions when desktops are created, removed, or reordered. If a newly created unassigned desktop inherits an override wallpaper from the active desktop, the mod reverts it to the pre-mod baseline wallpaper (without creating a per-desktop backup for that new desktop).
-* **Thumbnail Cache Pre-warming**: Calling `IThumbnailCache::GetThumbnail` (`WTS_EXTRACT`) stores thumbnails for adjacent desktop wallpapers in Windows' local thumbnail cache (`%LocalAppData%\Microsoft\Windows\Explorer\thumbcache_*.db`). Windows manages and evicts this cache automatically, and cached entries persist after the mod is unloaded.
+* **Thumbnail Cache Pre-warming**: Calling `IThumbnailCache::GetThumbnail` (`WTS_EXTRACT`) stores thumbnails for virtual desktop wallpapers in Windows' local thumbnail cache (`%LocalAppData%\Microsoft\Windows\Explorer\thumbcache_*.db`). Windows manages and evicts this cache automatically, and cached entries persist after the mod is unloaded. The background pre-warm thread also performs read-only sequential reads on assigned wallpaper files and existing `%AppData%\Microsoft\Windows\Themes\TranscodedWallpaperCache` entries to keep them warm in the OS standby cache.
 * **Optional Global Hotkeys**: When `cycleWallpaperHotkey` or `refreshWallpapersHotkey` is configured, the mod registers the shortcut via Win32 `RegisterHotKey` on its background window while active and unregisters it on unload or settings reload. Both hotkeys default to empty (disabled). Manual per-desktop cycle picks follow desktop position and reset on settings reload, refresh hotkey, or mod restart. Parse or registration failures are logged cleanly via `Wh_Log`.
 
 ### Compatibility Note
@@ -241,6 +241,7 @@ bool g_prewarmCsInit = false;
 HANDLE g_hPrewarmThread = nullptr;
 HANDLE g_hPrewarmEvent = nullptr;
 std::atomic<bool> g_stopPrewarm{false};
+std::atomic<bool> g_transcodedCacheWarmed{false};
 
 HANDLE g_hWorkerThread = nullptr;
 HANDLE g_hWndReadyEvent = nullptr;
@@ -304,6 +305,7 @@ void ClearPrewarmState() {
     g_warmedThumbnails.clear();
     g_prewarmQueue.clear();
     g_prewarmReqWidths.clear();
+    g_transcodedCacheWarmed.store(false);
     LeaveCriticalSection(&g_prewarmCs);
 }
 
@@ -703,13 +705,92 @@ std::vector<UINT> GetMonitorPrewarmWidths() {
     if (widths.empty()) {
         widths.push_back(1920);
     }
+    if (std::find(widths.begin(), widths.end(), 1024u) == widths.end()) {
+        widths.push_back(1024u);
+    }
     return widths;
 }
 
-void ScheduleAdjacentPrewarm(HWND hWnd) {
+void SchedulePrewarm(HWND hWnd, UINT delayMs = 50) {
     if (hWnd) {
-        SetTimer(hWnd, TIMER_PREWARM, 150, nullptr);
+        SetTimer(hWnd, TIMER_PREWARM, delayMs, nullptr);
     }
+}
+
+void WarmFileIntoOsCache(const std::wstring& path, ULONGLONG maxBytes = 32ULL * 1024 * 1024) {
+    if (path.empty() || g_stopPrewarm.load()) {
+        return;
+    }
+
+    HANDLE hFile = CreateFileW(
+        path.c_str(),
+        GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr,
+        OPEN_EXISTING,
+        FILE_FLAG_SEQUENTIAL_SCAN,
+        nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        return;
+    }
+
+    std::vector<BYTE> buffer(65536);
+    ULONGLONG totalRead = 0;
+    DWORD bytesRead = 0;
+    while (!g_stopPrewarm.load() &&
+           totalRead < maxBytes &&
+           ReadFile(hFile, buffer.data(), static_cast<DWORD>(buffer.size()), &bytesRead, nullptr) &&
+           bytesRead > 0) {
+        totalRead += bytesRead;
+    }
+
+    CloseHandle(hFile);
+}
+
+void WarmTranscodedWallpaperCache() {
+    if (g_stopPrewarm.load() || g_transcodedCacheWarmed.exchange(true)) {
+        return;
+    }
+
+    WCHAR cacheDir[MAX_PATH] = {0};
+    DWORD len = ExpandEnvironmentStringsW(
+        L"%APPDATA%\\Microsoft\\Windows\\Themes\\TranscodedWallpaperCache",
+        cacheDir,
+        ARRAYSIZE(cacheDir));
+    if (len == 0 || len >= ARRAYSIZE(cacheDir)) {
+        return;
+    }
+
+    std::wstring baseDir(cacheDir);
+    std::wstring pattern = baseDir + L"\\TranscodedWallpaper_*";
+
+    WIN32_FIND_DATAW fd{};
+    HANDLE hFind = FindFirstFileW(pattern.c_str(), &fd);
+    if (hFind == INVALID_HANDLE_VALUE) {
+        return;
+    }
+
+    ULONGLONG totalBudget = 32ULL * 1024 * 1024;
+    do {
+        if (g_stopPrewarm.load()) {
+            break;
+        }
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            continue;
+        }
+        LPCWSTR ext = PathFindExtensionW(fd.cFileName);
+        if (ext && _wcsicmp(ext, L".meta") == 0) {
+            continue;
+        }
+        ULONGLONG fileSize = (static_cast<ULONGLONG>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
+        if (fileSize == 0 || fileSize > totalBudget) {
+            continue;
+        }
+        WarmFileIntoOsCache(baseDir + L"\\" + fd.cFileName, fileSize);
+        totalBudget -= fileSize;
+    } while (totalBudget > 0 && FindNextFileW(hFind, &fd));
+
+    FindClose(hFind);
 }
 
 void PrewarmWallpaperThumbnail(IThumbnailCache* pCache, const std::wstring& path, const std::vector<UINT>& reqWidths) {
@@ -718,6 +799,11 @@ void PrewarmWallpaperThumbnail(IThumbnailCache* pCache, const std::wstring& path
     }
     if (!FileExists(path)) {
         MarkThumbnailWarmed(path);
+        return;
+    }
+
+    WarmFileIntoOsCache(path);
+    if (g_stopPrewarm.load()) {
         return;
     }
 
@@ -801,6 +887,7 @@ DWORD WINAPI PrewarmThreadProc(LPVOID) {
             CoCreateInstance(
                 CLSID_LocalThumbnailCacheVal, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pCache));
         }
+        WarmTranscodedWallpaperCache();
         if (pCache) {
             PrewarmWallpaperThumbnail(pCache.Get(), nextPath, reqWidths);
         }
@@ -813,7 +900,7 @@ DWORD WINAPI PrewarmThreadProc(LPVOID) {
     return 0;
 }
 
-void PrewarmAdjacentDesktops(IVirtualDesktopManagerInternal* pMgr) {
+void PrewarmAllDesktops(IVirtualDesktopManagerInternal* pMgr) {
     if (!pMgr || !g_hPrewarmEvent || !g_hPrewarmThread) return;
 
     Microsoft::WRL::ComPtr<IVirtualDesktop> pCurrent;
@@ -841,7 +928,7 @@ void PrewarmAdjacentDesktops(IVirtualDesktopManagerInternal* pMgr) {
 
     UINT count = 0;
     pDesktops->GetCount(&count);
-    if (count < 2) {
+    if (count == 0) {
         return;
     }
 
@@ -857,35 +944,42 @@ void PrewarmAdjacentDesktops(IVirtualDesktopManagerInternal* pMgr) {
         }
     }
     if (currentIndex >= count) {
-        return;
+        currentIndex = 0;
     }
 
-    std::vector<std::wstring> adjacentPaths;
-    auto collectAdjacent = [&](UINT idx) {
-        Microsoft::WRL::ComPtr<IVirtualDesktop> pNeighbor;
-        if (SUCCEEDED(pDesktops->GetAt(idx, IID_IVirtualDesktop, &pNeighbor)) && pNeighbor) {
-            std::wstring path = GetDesktopWallpaperPath(pNeighbor.Get());
+    std::vector<std::wstring> orderedPaths;
+    auto collectDesktop = [&](UINT idx) {
+        Microsoft::WRL::ComPtr<IVirtualDesktop> pDesktop;
+        if (SUCCEEDED(pDesktops->GetAt(idx, IID_IVirtualDesktop, &pDesktop)) && pDesktop) {
+            std::wstring path = GetDesktopWallpaperPath(pDesktop.Get());
             if (!path.empty() &&
                 !IsThumbnailWarmed(path) &&
-                !ContainsNoCase(adjacentPaths, path)) {
-                adjacentPaths.push_back(std::move(path));
+                !ContainsNoCase(orderedPaths, path)) {
+                orderedPaths.push_back(std::move(path));
             }
         }
     };
 
-    if (currentIndex + 1 < count) {
-        collectAdjacent(currentIndex + 1);
+    // Order closest-first around currentIndex so immediate swipe neighbors warm first,
+    // followed by distant desktops (for direct 1 -> N jumps), then reverse for pop_back().
+    for (UINT dist = 1; dist < count; dist++) {
+        if (currentIndex + dist < count) {
+            collectDesktop(currentIndex + dist);
+        }
+        if (currentIndex >= dist) {
+            collectDesktop(currentIndex - dist);
+        }
     }
-    if (currentIndex > 0) {
-        collectAdjacent(currentIndex - 1);
-    }
-    if (adjacentPaths.empty()) {
+    collectDesktop(currentIndex);
+
+    if (orderedPaths.empty()) {
         return;
     }
+    std::reverse(orderedPaths.begin(), orderedPaths.end());
 
     std::vector<UINT> reqWidths = GetMonitorPrewarmWidths();
     EnterCriticalSection(&g_prewarmCs);
-    g_prewarmQueue = std::move(adjacentPaths);
+    g_prewarmQueue = std::move(orderedPaths);
     g_prewarmReqWidths = std::move(reqWidths);
     LeaveCriticalSection(&g_prewarmCs);
     SetEvent(g_hPrewarmEvent);
@@ -991,7 +1085,7 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
     if (!hasAnyTarget) {
         Wh_DeleteValue(BASELINE_WALLPAPER_KEY);
     } else {
-        ScheduleAdjacentPrewarm(g_hWndMsg);
+        SchedulePrewarm(g_hWndMsg, 25);
     }
 }
 
@@ -1096,6 +1190,7 @@ void CycleActiveDesktopWallpaper(IVirtualDesktopManagerInternal* pMgr) {
     Wh_Log(L"Cycled desktop %u wallpaper -> %s",
            currentIndex == UINT_MAX ? 0u : (currentIndex + 1),
            nextWallpaper.c_str());
+    SchedulePrewarm(g_hWndMsg, 25);
 }
 
 void RefreshAllWallpapers(IVirtualDesktopManagerInternal* pMgr) {
@@ -1329,7 +1424,7 @@ LRESULT CALLBACK MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             } else if (wParam == TIMER_PREWARM) {
                 KillTimer(hWnd, TIMER_PREWARM);
                 if (g_pDesktopManager) {
-                    PrewarmAdjacentDesktops(g_pDesktopManager);
+                    PrewarmAllDesktops(g_pDesktopManager);
                 }
                 return 0;
             }
@@ -1367,7 +1462,7 @@ LRESULT CALLBACK MessageWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             return 0;
 
         case WM_APP_DESKTOP_SWITCHED:
-            ScheduleAdjacentPrewarm(hWnd);
+            SchedulePrewarm(hWnd, 50);
             return 0;
 
         case WM_APP_RECONNECT:
