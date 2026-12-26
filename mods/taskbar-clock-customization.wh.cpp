@@ -2,7 +2,7 @@
 // @id              taskbar-clock-customization
 // @name            Taskbar Clock Customization
 // @description     Custom date/time format, news feed, weather, performance metrics (upload/download speed, CPU, RAM, GPU, battery), media player info, custom fonts and colors, and more
-// @version         1.8.1
+// @version         1.8.2
 // @author          m417z
 // @github          https://github.com/m417z
 // @twitter         https://twitter.com/m417z
@@ -127,6 +127,8 @@ be used:
   ellipsis, where `<n>` is the web content item number.
 * `%web<n>_full%` - the full web content as configured in settings, where `<n>`
   is the web content item number.
+* `%notifications%` - the number of unread toast notifications in the Windows
+  Notification Center.
 * `%newline%` or `%n%` - a newline.
 
 ## Text styles
@@ -773,6 +775,9 @@ FormattedString<FORMATTED_BUFFER_SIZE> g_mediaArtistFormatted;
 FormattedString<FORMATTED_BUFFER_SIZE> g_mediaAlbumFormatted;
 FormattedString<FORMATTED_BUFFER_SIZE> g_mediaStatusFormatted;
 FormattedString<FORMATTED_BUFFER_SIZE> g_mediaInfoFormatted;
+FormattedString<FORMATTED_BUFFER_SIZE> g_notificationsFormatted;
+
+bool g_notificationsPatternUsed = false;
 
 [[clang::no_destroy]] winrt::Windows::Media::Control::
     GlobalSystemMediaTransportControlsSessionManager g_mediaSessionManager{
@@ -3316,6 +3321,317 @@ void OnMediaSessionsChanged() {
     SubscribeToMediaSessionNoLock();
 }
 
+// Read-only notification counter backed by wpndatabase.db via winsqlite3.dll.
+// Used because UserNotificationListener requires package identity (MSIX) and
+// is unavailable to unpackaged desktop processes like explorer.exe.
+struct NotificationsDbState {
+    static constexpr int SQLITE_OK = 0;
+    static constexpr int SQLITE_ROW = 100;
+    static constexpr int SQLITE_OPEN_READONLY = 0x00000001;
+    static constexpr int SQLITE_OPEN_URI = 0x00000040;
+
+    using sqlite3_open_v2_t = int (*)(const char* filename,
+                                    void** ppDb,
+                                    int flags,
+                                    const char* zVfs);
+    using sqlite3_close_t = int (*)(void* db);
+    using sqlite3_busy_timeout_t = int (*)(void* db, int ms);
+    using sqlite3_prepare_v2_t = int (*)(void* db,
+                                         const char* zSql,
+                                         int nByte,
+                                         void** ppStmt,
+                                         const char** pzTail);
+    using sqlite3_bind_int64_t = int (*)(void* stmt, int idx, int64_t value);
+    using sqlite3_step_t = int (*)(void* stmt);
+    using sqlite3_column_int_t = int (*)(void* stmt, int iCol);
+    using sqlite3_finalize_t = int (*)(void* stmt);
+
+    HMODULE module = nullptr;
+    sqlite3_open_v2_t open_v2 = nullptr;
+    sqlite3_close_t close = nullptr;
+    sqlite3_busy_timeout_t busy_timeout = nullptr;
+    sqlite3_prepare_v2_t prepare_v2 = nullptr;
+    sqlite3_bind_int64_t bind_int64 = nullptr;
+    sqlite3_step_t step = nullptr;
+    sqlite3_column_int_t column_int = nullptr;
+    sqlite3_finalize_t finalize = nullptr;
+
+    bool loadAttempted = false;
+    std::wstring dbPath;
+    std::wstring walPath;
+    std::string dbUriUtf8;
+
+    FILETIME lastDbWriteTime{};
+    ULARGE_INTEGER lastDbSize{};
+    FILETIME lastWalWriteTime{};
+    ULARGE_INTEGER lastWalSize{};
+    ULONGLONG lastQueryTick = 0;
+    bool hasCachedValue = false;
+    int cachedCount = 0;
+    bool errorLogged = false;
+
+    void ResetCache() {
+        lastDbWriteTime = {};
+        lastDbSize = {};
+        lastWalWriteTime = {};
+        lastWalSize = {};
+        lastQueryTick = 0;
+        hasCachedValue = false;
+        cachedCount = 0;
+        errorLogged = false;
+    }
+
+    void Unload() {
+        if (module) {
+            FreeLibrary(module);
+            module = nullptr;
+        }
+        open_v2 = nullptr;
+        close = nullptr;
+        busy_timeout = nullptr;
+        prepare_v2 = nullptr;
+        bind_int64 = nullptr;
+        step = nullptr;
+        column_int = nullptr;
+        finalize = nullptr;
+        loadAttempted = false;
+        dbPath.clear();
+        walPath.clear();
+        dbUriUtf8.clear();
+        ResetCache();
+    }
+
+    bool EnsureLoaded() {
+        if (loadAttempted) {
+            return module != nullptr && open_v2 != nullptr;
+        }
+        loadAttempted = true;
+
+        wchar_t localAppData[MAX_PATH];
+        DWORD len = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData,
+                                            ARRAYSIZE(localAppData));
+        if (len == 0 || len >= ARRAYSIZE(localAppData)) {
+            Wh_Log(L"Notifications: failed to read LOCALAPPDATA");
+            return false;
+        }
+
+        dbPath = std::wstring(localAppData) +
+                 L"\\Microsoft\\Windows\\Notifications\\wpndatabase.db";
+        walPath = dbPath + L"-wal";
+
+        int utf8Len = WideCharToMultiByte(CP_UTF8, 0, dbPath.c_str(), -1,
+                                          nullptr, 0, nullptr, nullptr);
+        if (utf8Len <= 1) {
+            return false;
+        }
+        std::string utf8Path(utf8Len - 1, '\0');
+        WideCharToMultiByte(CP_UTF8, 0, dbPath.c_str(), -1, utf8Path.data(),
+                            utf8Len, nullptr, nullptr);
+
+        dbUriUtf8 = "file:";
+        for (unsigned char ch : utf8Path) {
+            if (ch == '\\') {
+                dbUriUtf8.push_back('/');
+            } else if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                       (ch >= '0' && ch <= '9') || ch == '-' || ch == '_' ||
+                       ch == '.' || ch == '/' || ch == ':') {
+                dbUriUtf8.push_back(static_cast<char>(ch));
+            } else {
+                char hex[4];
+                snprintf(hex, sizeof(hex), "%%%02X", ch);
+                dbUriUtf8.append(hex);
+            }
+        }
+        dbUriUtf8.append("?mode=ro");
+
+        module =
+            LoadLibraryExW(L"winsqlite3.dll", nullptr,
+                           LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!module) {
+            Wh_Log(L"Notifications: failed to load winsqlite3.dll (%u)",
+                   GetLastError());
+            return false;
+        }
+
+        open_v2 = reinterpret_cast<sqlite3_open_v2_t>(
+            GetProcAddress(module, "sqlite3_open_v2"));
+        close = reinterpret_cast<sqlite3_close_t>(
+            GetProcAddress(module, "sqlite3_close"));
+        busy_timeout = reinterpret_cast<sqlite3_busy_timeout_t>(
+            GetProcAddress(module, "sqlite3_busy_timeout"));
+        prepare_v2 = reinterpret_cast<sqlite3_prepare_v2_t>(
+            GetProcAddress(module, "sqlite3_prepare_v2"));
+        bind_int64 = reinterpret_cast<sqlite3_bind_int64_t>(
+            GetProcAddress(module, "sqlite3_bind_int64"));
+        step = reinterpret_cast<sqlite3_step_t>(
+            GetProcAddress(module, "sqlite3_step"));
+        column_int = reinterpret_cast<sqlite3_column_int_t>(
+            GetProcAddress(module, "sqlite3_column_int"));
+        finalize = reinterpret_cast<sqlite3_finalize_t>(
+            GetProcAddress(module, "sqlite3_finalize"));
+
+        if (!open_v2 || !close || !busy_timeout || !prepare_v2 || !bind_int64 ||
+            !step || !column_int || !finalize) {
+            Wh_Log(L"Notifications: missing exports in winsqlite3.dll");
+            Unload();
+            loadAttempted = true;
+            return false;
+        }
+
+        return true;
+    }
+
+    static bool GetFileStamp(const std::wstring& path,
+                             FILETIME* writeTime,
+                             ULARGE_INTEGER* size) {
+        WIN32_FILE_ATTRIBUTE_DATA data{};
+        if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) {
+            *writeTime = {};
+            size->QuadPart = 0;
+            return false;
+        }
+        *writeTime = data.ftLastWriteTime;
+        size->LowPart = data.nFileSizeLow;
+        size->HighPart = data.nFileSizeHigh;
+        return true;
+    }
+
+    bool QueryCount(int* outCount) {
+        if (!EnsureLoaded()) {
+            return false;
+        }
+
+        FILETIME dbTime{};
+        ULARGE_INTEGER dbSize{};
+        FILETIME walTime{};
+        ULARGE_INTEGER walSize{};
+        if (!GetFileStamp(dbPath, &dbTime, &dbSize)) {
+            if (!errorLogged) {
+                Wh_Log(L"Notifications: wpndatabase.db not found");
+                errorLogged = true;
+            }
+            return false;
+        }
+        GetFileStamp(walPath, &walTime, &walSize);
+
+        ULONGLONG nowTick = GetTickCount64();
+        bool unchanged =
+            hasCachedValue &&
+            CompareFileTime(&dbTime, &lastDbWriteTime) == 0 &&
+            dbSize.QuadPart == lastDbSize.QuadPart &&
+            CompareFileTime(&walTime, &lastWalWriteTime) == 0 &&
+            walSize.QuadPart == lastWalSize.QuadPart &&
+            (nowTick - lastQueryTick) < 60000;
+
+        if (unchanged) {
+            *outCount = cachedCount;
+            return true;
+        }
+
+        void* db = nullptr;
+        int rc = open_v2(dbUriUtf8.c_str(), &db,
+                         SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nullptr);
+        if (rc != SQLITE_OK || !db) {
+            if (db) {
+                close(db);
+            }
+            if (!errorLogged) {
+                Wh_Log(L"Notifications: sqlite3_open_v2 failed (%d)", rc);
+                errorLogged = true;
+            }
+            return false;
+        }
+
+        busy_timeout(db, 100);
+
+        constexpr const char* kSql =
+            "SELECT COUNT(*) FROM Notification "
+            "WHERE Type='toast' AND (ExpiryTime=0 OR ExpiryTime>?)";
+        void* stmt = nullptr;
+        rc = prepare_v2(db, kSql, -1, &stmt, nullptr);
+        if (rc != SQLITE_OK || !stmt) {
+            close(db);
+            if (!errorLogged) {
+                Wh_Log(L"Notifications: sqlite3_prepare_v2 failed (%d)", rc);
+                errorLogged = true;
+            }
+            return false;
+        }
+
+        FILETIME nowFt{};
+        GetSystemTimeAsFileTime(&nowFt);
+        ULARGE_INTEGER nowUli{};
+        nowUli.LowPart = nowFt.dwLowDateTime;
+        nowUli.HighPart = nowFt.dwHighDateTime;
+        bind_int64(stmt, 1, static_cast<int64_t>(nowUli.QuadPart));
+
+        int count = 0;
+        rc = step(stmt);
+        bool ok = (rc == SQLITE_ROW);
+        if (ok) {
+            count = column_int(stmt, 0);
+        }
+
+        finalize(stmt);
+        close(db);
+
+        if (!ok) {
+            if (!errorLogged) {
+                Wh_Log(L"Notifications: sqlite3_step failed (%d)", rc);
+                errorLogged = true;
+            }
+            return false;
+        }
+
+        lastDbWriteTime = dbTime;
+        lastDbSize = dbSize;
+        lastWalWriteTime = walTime;
+        lastWalSize = walSize;
+        lastQueryTick = nowTick;
+        cachedCount = count;
+        hasCachedValue = true;
+        errorLogged = false;
+
+        *outCount = count;
+        return true;
+    }
+};
+
+std::mutex g_notificationsMutex;
+NotificationsDbState g_notificationsDb;
+
+void NotificationsInit() {
+    g_notificationsPatternUsed =
+        IsStrInDateTimePatternSettings(L"%notifications%");
+}
+
+void NotificationsUninit() {
+    std::lock_guard<std::mutex> guard(g_notificationsMutex);
+    g_notificationsDb.Unload();
+    g_notificationsPatternUsed = false;
+    g_notificationsFormatted.formatIndex = 0;
+}
+
+PCWSTR GetNotificationsFormatted() {
+    if (g_notificationsFormatted.formatIndex != g_formatIndex) {
+        int count = 0;
+        bool ok = false;
+        {
+            std::lock_guard<std::mutex> guard(g_notificationsMutex);
+            ok = g_notificationsDb.QueryCount(&count);
+        }
+
+        if (ok) {
+            swprintf_s(g_notificationsFormatted.buffer, L"%d", count);
+        } else {
+            wcscpy_s(g_notificationsFormatted.buffer, L"?");
+        }
+        g_notificationsFormatted.formatIndex = g_formatIndex;
+    }
+
+    return g_notificationsFormatted.buffer;
+}
+
 void MediaSessionInit() {
     g_mediaPatternUsed = IsMediaPatternUsed();
     if (!g_mediaPatternUsed) {
@@ -4208,6 +4524,7 @@ size_t ResolveFormatToken(
         {L"%media_album%"sv, GetMediaAlbumFormatted},
         {L"%media_status%"sv, GetMediaStatusFormatted},
         {L"%media_info%"sv, GetMediaInfoFormatted},
+        {L"%notifications%"sv, GetNotificationsFormatted},
         {L"%newline%"sv, []() { return L"\n"; }},
         {L"%n%"sv, []() { return L"\n"; }},
     };
@@ -4349,6 +4666,7 @@ void EnsureFormattingInitialized() {
     WebContentUpdateThreadInit();
     DataCollectionSessionInit();
     MediaSessionInit();
+    NotificationsInit();
 }
 
 // Requires g_formatLineMutex to be held, both for the formatting state and for
@@ -4478,7 +4796,8 @@ void ClockSystemTrayIconDataModel_RefreshIcon_Hook_Impl(
             g_webContentUpdateThread && !g_webContentLoaded;
         g_refreshIconNeedToAdjustTimer =
             g_settings.showSeconds || g_dataCollectionPatternUsed ||
-            g_mediaPatternUsed || webContentPending;
+            g_mediaPatternUsed || g_notificationsPatternUsed ||
+            webContentPending;
     }
 
     g_inRefreshIcon = true;
@@ -5326,7 +5645,7 @@ ClockButton_UpdateTextStringsIfNecessary_Hook(LPVOID pThis, bool* param1) {
             g_webContentUpdateThread && !g_webContentLoaded;
         updateEverySecond = g_settings.showSeconds ||
                             g_dataCollectionPatternUsed || g_mediaPatternUsed ||
-                            webContentPending;
+                            g_notificationsPatternUsed || webContentPending;
     }
 
     if (updateEverySecond) {
@@ -6464,6 +6783,7 @@ void Wh_ModUninit() {
     {
         std::lock_guard<std::mutex> guard(g_formatLineMutex);
         DataCollectionSessionUninit();
+        NotificationsUninit();
     }
 
     ApplySettings();
