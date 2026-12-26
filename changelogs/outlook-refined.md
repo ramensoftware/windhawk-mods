@@ -1,3 +1,7 @@
+## 0.13.1 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e860b4049de9dbdf2e7b131f9d695f8dfebf141f/mods/outlook-refined.wh.cpp))
+
+* Sync with Office: with Skins for Office installed, the new Sync with Office button on the Skins tab gives Outlook and Word, Excel and PowerPoint one skin. A pick in any of them shows in the others.
+
 ## 0.12.4 ([Dec 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3f7d59ce62d9ea2d75943eae80fa49c701a36e02/mods/outlook-refined.wh.cpp))
 
 * 18 skins for the new Outlook, the same as in Skins for Office, recoloring the whole window. Pick one from the new Skins tab on the ribbon, or with the new Skin setting. Each skin has a light and a dark version that follows Outlook's own mode, and the skin reaches the Settings and popped-out compose windows.

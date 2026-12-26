@@ -1887,6 +1887,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d04b8561caf261ae854316f41cfccc2cae7f0fe8/mods/file-dialog-explorer-folders.wh.cpp"
       }
     },
+    "fix-desktop-rename-box-size": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798305058255,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1798305058255,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Choultion-Rudas",
+        "compilerOptions": "-lgdi32 -lcomctl32",
+        "description": "Dynamically resizes the desktop icon rename box using ListView spacing and font metrics to fix clipping at high DPI",
+        "github": "https://github.com/Choultion-Rudas",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Fix Desktop Rename Box Size",
+        "version": "0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9304",
+      "source": {
+        "sha256": "bdef6cbe75d5cb90072b69246ee669ae29dcde914bfc0c8c82b24f55e9f0047a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/07533fc56b1db9bdc1a2d14dee8a8f9fc2ed6b39/mods/fix-desktop-rename-box-size.wh.cpp"
+      }
+    },
     "fluid-zoom": {
       "details": {
         "defaultSorting": 117,

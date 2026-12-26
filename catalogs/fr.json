@@ -8940,12 +8940,12 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797760842000,
+        "updated": 1798304655000,
         "users": 47
       },
       "metadata": {
         "author": "Maxxwell Quinn",
-        "compilerOptions": "-fms-extensions -lole32 -loleaut32 -lshell32 -luuid -ladvapi32 -lcrypt32 -ldwmapi -lgdi32 -luxtheme -lcomctl32 -lruntimeobject",
+        "compilerOptions": "-fms-extensions -lcomdlg32 -lole32 -loleaut32 -lshell32 -luuid -ladvapi32 -lcrypt32 -ldwmapi -lgdi32 -luxtheme -lcomctl32 -lruntimeobject",
         "description": "Find, pin and reopen File Explorer tabs. Keep each project in its own workspace.",
         "github": "https://github.com/MXXQN",
         "include": [
@@ -8954,7 +8954,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Tab Manager",
-        "version": "1.0.1"
+        "version": "1.1.0"
       }
     },
     "explorer-tab-memory": {
@@ -15674,7 +15674,7 @@
         "ratingUsers": 5,
         "reviews": 0,
         "trendingSorting": 13.104938155994862,
-        "updated": 1797617023000,
+        "updated": 1798304650000,
         "users": 136
       },
       "metadata": {
@@ -15693,7 +15693,7 @@
         ],
         "license": "CC-BY-ND-4.0",
         "name": "Skins for Office",
-        "version": "1.0.6"
+        "version": "1.2.1"
       }
     },
     "office-ui-reverter": {
@@ -16106,7 +16106,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1798052645000,
+        "updated": 1798304659000,
         "users": 72
       },
       "metadata": {
@@ -16123,7 +16123,7 @@
         ],
         "license": "MIT",
         "name": "Outlook Refined",
-        "version": "0.12.4"
+        "version": "0.13.1"
       }
     },
     "overhaulded-alt-tab": {
