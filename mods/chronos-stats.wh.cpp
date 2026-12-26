@@ -5,7 +5,7 @@
 // @version         1.0.0
 // @author          Ashok Maru
 // @github          https://github.com/maruashok
-// @license         MIT
+// @license         GPL-3.0-only
 // @include         LockApp.exe
 // @include         explorer.exe
 // @architecture    x86-64
@@ -18,25 +18,33 @@
 
 Brings a clean **Clock & Date widget** and **circular CPU & RAM ring gauges** (with built-in vector chip/memory icons and automatic **>75% highlight glow**) to **both**:
 - **Windows 11 Lock Screen** (`LockApp.exe` — UWP XAML overlay; never touches `LogonUI.exe` / `winlogon.exe`)
-- **Windows 11 Desktop / Home Screen** (`explorer.exe` — lightweight click-through Direct2D overlay pinned behind app windows)
+- **Windows 11 Desktop / Home Screen** (`explorer.exe` — click-through Direct2D overlay running on `Progman`'s thread)
+
+## Why a Separate Mod?
+Other mods focus on either the Lock Screen or text-based Desktop widgets separately. **Chronos Stats** combines both screens into one lightweight mod with identical circular vector CPU & RAM ring gauges, automatic high-usage alert glow, shared hex colors/fonts/date formats, and independent 9-point placement per screen.
 
 ## Features
 - **Separate 9-Point Positioning:** Independent `top` / `middle` / `bottom` × `left` / `center` / `right` selectors for **Lock Screen** and **Desktop** (defaulting to horizontal center line: `middle-left` and `middle-right`). If two groups share the same anchor, they stack cleanly.
 - **Windows Font Picker:** Dropdown populated with built-in Windows fonts, plus `Custom` for any extra font installed on your system.
 - **Custom Color Codes:** Hex colors (`#RGB`, `#RRGGBB`, `#AARRGGBB`) for text/pill, accent (date highlight & normal rings), pill ink, and high-usage highlight.
 - **Per-Module Toggles:** Independently enable/disable **Time**, **Date**, **CPU**, **RAM**, **Lock Screen**, and **Desktop**.
-- **Date Formats:** 8 presets including `Default` (`Saturday` / `December 26th.`), `Uppercase Spaced` (`SATURDAY` / `26 DECEMBER, 2026.`), numeric formats, ISO, and `Custom` Windows date patterns.
+- **Date Formats:** 8 presets including `Default` (`Saturday` / `December 26th.`), `Uppercase Spaced` (`SATURDAY` / `26 DECEMBER, 2026.`), numeric formats, ISO, and `Custom` Windows date patterns, plus a separate **Time Separator** (`:` or `.`).
 - **Built-in Vector Icons:** Microchip (CPU) and memory stick (RAM) are drawn as crisp vector paths — no icon font installation needed.
-- **Low Overhead:** Pauses automatically when the display is off, asleep, or (on Desktop) when a fullscreen app/game is active.
+- **Low Overhead:** Cached Direct2D brushes/text formats, skipped unchanged frames, and automatic pause when the display is off, asleep, or (on Desktop) when a fullscreen app/game is active.
 
 ## Security & Compatibility
 - Exclusively targets `LockApp.exe` (Lock Screen UI) and `explorer.exe` (Desktop). It **never** injects into `LogonUI.exe` or `winlogon.exe` (Secure Desktop), keeping sign-in untouched.
-- The Desktop overlay is click-through, owned by `Progman` so it stays visible on `Win + D` and below normal app windows.
-- Disables cleanly and restores default Windows Lock Screen clock/widgets on unload.
+- The Desktop overlay runs on `Progman`'s own thread (no cross-thread window owner), is click-through, stays visible on `Win + D`, and remains below normal app windows.
+- Disables cleanly and restores Windows Lock Screen clock/widgets using `ReadLocalValue`/`ClearValue` so Windows' own bindings stay intact.
 
-## Quick Tips
+## Limitations & Tips
+- **Primary monitor only:** Desktop layout uses the primary monitor's work area (`SPI_GETWORKAREA`).
+- **Above desktop icons (click-through):** The Desktop overlay sits directly above `Progman` so it survives `Win + D` reliably; clicks always pass straight through to desktop icons.
 - **Disable other lock-screen clock mods** (such as `Lock Screen Clock Styler`) so they do not compete with Chronos Stats.
 - **Font tip for Lock Screen:** `LockApp.exe` runs inside an AppContainer and can only load fonts installed system-wide in `C:\Windows\Fonts`. Per-user fonts work on Desktop immediately and on the Lock Screen once installed system-wide.
+
+## Credits & License
+Licensed under **GPL-3.0-only**. The `LockApp.exe` UI-thread marshalling, visual-tree scanning, and local-value tracking helpers are adapted from [Lock Screen Clock Styler](https://github.com/ali0zdas/windhawk-mod-lock-screen-clock-styler) by **ali0zdas** (`GPL-3.0-only`). The `RunFromWindowThread` / `GetCurrentModuleHandle` pattern follows [Desktop Live Overlay](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/desktop-live-overlay.wh.cpp).
 */
 // ==/WindhawkModReadme==
 
@@ -223,6 +231,12 @@ Brings a clean **Clock & Date widget** and **circular CPU & RAM ring gauges** (w
     - use24Hour: false
       $name: "Use 24-Hour Clock"
       $description: "Show 24-hour time instead of 12-hour AM/PM format."
+    - timeSeparator: dot
+      $name: "Time Separator"
+      $description: "Character shown between hours, minutes, and seconds."
+      $options:
+        - dot: "Dot (10.45 AM)"
+        - colon: "Colon (10:45 AM)"
     - showSeconds: false
       $name: "Show Seconds"
       $description: "Show live seconds inside the time pill."
@@ -250,6 +264,7 @@ Brings a clean **Clock & Date widget** and **circular CPU & RAM ring gauges** (w
 #undef GetCurrentTime
 #include <d2d1.h>
 #include <dwrite.h>
+#include <dwrite_1.h>
 #include <powrprof.h>
 #include <shellapi.h>
 #include <windhawk_api.h>
@@ -336,8 +351,11 @@ struct ColorRGBA {
     uint8_t g = 255;
     uint8_t b = 255;
 
-    wu::Color ToWinRT(uint8_t overrideAlpha = 0, bool useOverride = false) const {
-        return wu::Color{useOverride ? overrideAlpha : a, r, g, b};
+    wu::Color ToWinRT() const {
+        return wu::Color{a, r, g, b};
+    }
+    wu::Color ToWinRT(uint8_t alpha) const {
+        return wu::Color{alpha, r, g, b};
     }
     D2D1_COLOR_F ToD2D(float alphaScale = 1.0f) const {
         return D2D1::ColorF(
@@ -376,9 +394,11 @@ struct ModSettings {
     double alertThreshold = 75.0;
 
     bool use24Hour = false;
+    bool useDotTimeSeparator = true;
     bool showSeconds = false;
     std::wstring dateFormat = L"default";
     std::wstring customDateFormat = L"ddd, dd MMM yyyy";
+    uint32_t generation = 0;
 
     bool hideDefaultLockWidgets = true;
     bool pauseOnFullscreen = true;
@@ -457,7 +477,7 @@ static AnchorPos ParseAnchor(std::wstring const& s, AnchorPos fallback) {
 
 static std::wstring ReadStrSetting(PCWSTR name) {
     auto s = WindhawkUtils::StringSetting::make(name);
-    return s ? std::wstring(s.get()) : std::wstring();
+    return s.get();
 }
 
 static ModSettings ReadSettingsFromWindhawk() {
@@ -503,6 +523,7 @@ static ModSettings ReadSettingsFromWindhawk() {
     cfg.alertThreshold = static_cast<double>(std::clamp(thr, 1, 100));
 
     cfg.use24Hour = Wh_GetIntSetting(L"TimeAndDate.use24Hour") != 0;
+    cfg.useDotTimeSeparator = (ReadStrSetting(L"TimeAndDate.timeSeparator") != L"colon");
     cfg.showSeconds = Wh_GetIntSetting(L"TimeAndDate.showSeconds") != 0;
     std::wstring df = ReadStrSetting(L"TimeAndDate.dateFormat");
     cfg.dateFormat = df.empty() ? L"default" : df;
@@ -519,6 +540,7 @@ static ModSettings GetSettingsSnapshot() {
 static void RefreshSharedSettings() {
     ModSettings fresh = ReadSettingsFromWindhawk();
     std::lock_guard<std::mutex> lock(g_settingsMutex);
+    fresh.generation = g_sharedSettings.generation + 1;
     g_sharedSettings = std::move(fresh);
 }
 
@@ -533,8 +555,6 @@ struct FormattedTime {
 
 struct FormattedDate {
     std::wstring primaryLine;      // Weekday (for 2-line styles) or empty for 1-line styles
-    bool uppercasePrimary = false; // e.g., Uppercase Spaced style
-    double primarySpacing = 0.0;   // Character spacing for uppercase weekday
     std::wstring prefix;           // e.g., "December " or "26 DECEMBER, 2026."
     std::wstring highlight;        // e.g., "26th" (accent colored)
     std::wstring suffix;           // e.g., "."
@@ -566,8 +586,7 @@ static FormattedTime FormatCurrentTime(SYSTEMTIME const& st, ModSettings const& 
     }
 
     wchar_t buf[32]{};
-    const bool useDot = (cfg.dateFormat == L"default");
-    const wchar_t sep = useDot ? L'.' : L':';
+    const wchar_t sep = cfg.useDotTimeSeparator ? L'.' : L':';
     if (cfg.showSeconds) {
         if (cfg.use24Hour) {
             swprintf_s(buf, L"%02d%c%02d%c%02d", hour, sep, st.wMinute, sep, st.wSecond);
@@ -594,8 +613,6 @@ static FormattedDate FormatCurrentDate(SYSTEMTIME const& st, ModSettings const& 
 
     if (cfg.dateFormat == L"uppercase_spaced") {
         d.primaryLine = ToUpperStr(weekday);
-        d.uppercasePrimary = true;
-        d.primarySpacing = 8.0;
         wchar_t line2[96]{};
         swprintf_s(line2, L"%02d %s, %04d.", st.wDay, ToUpperStr(month).c_str(), st.wYear);
         d.prefix = line2;
@@ -734,7 +751,8 @@ namespace LockBackend {
 
 struct TrackedElement {
     wux::FrameworkElement element{nullptr};
-    wux::Visibility originalVisibility = wux::Visibility::Visible;
+    bool hadLocalValue = false;
+    wuf::IInspectable originalValue{nullptr};
 };
 
 struct CircleGaugeUi {
@@ -948,7 +966,7 @@ static wuxc::StackPanel BuildCircleGauge(const wchar_t* label, bool isCpu, ModSe
     const double r = 36.0 * s;
     const double strokeW = std::max(3.5, 5.0 * s);
 
-    ui.iconBrush = wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(240, true));
+    ui.iconBrush = wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(240));
 
     wuxc::StackPanel col;
     col.Orientation(wuxc::Orientation::Vertical);
@@ -964,8 +982,8 @@ static wuxc::StackPanel BuildCircleGauge(const wchar_t* label, bool isCpu, ModSe
     ui.halo.Height(box - 2.0 * s);
     ui.halo.HorizontalAlignment(wux::HorizontalAlignment::Center);
     ui.halo.VerticalAlignment(wux::VerticalAlignment::Center);
-    ui.halo.Fill(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(16, true)));
-    ui.halo.Stroke(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(0, true)));
+    ui.halo.Fill(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(16)));
+    ui.halo.Stroke(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(0)));
     ui.halo.StrokeThickness(2.2 * s);
     circle.Children().Append(ui.halo);
 
@@ -975,7 +993,7 @@ static wuxc::StackPanel BuildCircleGauge(const wchar_t* label, bool isCpu, ModSe
     track.Height(r * 2.0);
     track.HorizontalAlignment(wux::HorizontalAlignment::Center);
     track.VerticalAlignment(wux::VerticalAlignment::Center);
-    track.Stroke(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(52, true)));
+    track.Stroke(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(52)));
     track.StrokeThickness(strokeW);
     circle.Children().Append(track);
 
@@ -983,7 +1001,7 @@ static wuxc::StackPanel BuildCircleGauge(const wchar_t* label, bool isCpu, ModSe
     ui.arcPath = wuxs::Path();
     ui.arcPath.Width(box);
     ui.arcPath.Height(box);
-    ui.arcPath.Stroke(wuxm::SolidColorBrush(cfg.accentColor.ToWinRT(245, true)));
+    ui.arcPath.Stroke(wuxm::SolidColorBrush(cfg.accentColor.ToWinRT(245)));
     ui.arcPath.StrokeThickness(strokeW);
     ui.arcPath.StrokeStartLineCap(wuxm::PenLineCap::Round);
     ui.arcPath.StrokeEndLineCap(wuxm::PenLineCap::Round);
@@ -1004,7 +1022,7 @@ static wuxc::StackPanel BuildCircleGauge(const wchar_t* label, bool isCpu, ModSe
     lbl.FontFamily(wuxm::FontFamily(cfg.fontFamily));
     lbl.FontWeight(wut::FontWeights::Medium());
     lbl.FontSize(11.0 * s);
-    lbl.Foreground(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(200, true)));
+    lbl.Foreground(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(200)));
     lbl.HorizontalAlignment(wux::HorizontalAlignment::Center);
     lbl.Margin(wux::Thickness{0.0, 5.0 * s, 0.0, 0.0});
     lbl.Text(label);
@@ -1015,7 +1033,7 @@ static wuxc::StackPanel BuildCircleGauge(const wchar_t* label, bool isCpu, ModSe
     ui.valueText.FontFamily(wuxm::FontFamily(cfg.fontFamily));
     ui.valueText.FontWeight(wut::FontWeights::SemiBold());
     ui.valueText.FontSize(15.0 * s);
-    ui.valueText.Foreground(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(255, true)));
+    ui.valueText.Foreground(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(255)));
     ui.valueText.HorizontalAlignment(wux::HorizontalAlignment::Center);
     ui.valueText.Text(L"--");
     col.Children().Append(ui.valueText);
@@ -1047,17 +1065,17 @@ static void UpdateCircleGauge(CircleGaugeUi& ui, double pct, ModSettings const& 
         ui.wasAlert = alert;
         ui.initialized = true;
         if (alert) {
-            ui.arcPath.Stroke(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(255, true)));
-            ui.halo.Fill(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(48, true)));
-            ui.halo.Stroke(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(210, true)));
-            if (ui.iconBrush) ui.iconBrush.Color(cfg.alertColor.ToWinRT(255, true));
-            ui.valueText.Foreground(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(255, true)));
+            ui.arcPath.Stroke(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(255)));
+            ui.halo.Fill(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(48)));
+            ui.halo.Stroke(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(210)));
+            if (ui.iconBrush) ui.iconBrush.Color(cfg.alertColor.ToWinRT(255));
+            ui.valueText.Foreground(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(255)));
         } else {
-            ui.arcPath.Stroke(wuxm::SolidColorBrush(cfg.accentColor.ToWinRT(245, true)));
-            ui.halo.Fill(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(16, true)));
-            ui.halo.Stroke(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(0, true)));
-            if (ui.iconBrush) ui.iconBrush.Color(cfg.primaryColor.ToWinRT(240, true));
-            ui.valueText.Foreground(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(255, true)));
+            ui.arcPath.Stroke(wuxm::SolidColorBrush(cfg.accentColor.ToWinRT(245)));
+            ui.halo.Fill(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(16)));
+            ui.halo.Stroke(wuxm::SolidColorBrush(cfg.alertColor.ToWinRT(0)));
+            if (ui.iconBrush) ui.iconBrush.Color(cfg.primaryColor.ToWinRT(240));
+            ui.valueText.Foreground(wuxm::SolidColorBrush(cfg.primaryColor.ToWinRT(255)));
         }
     }
 }
@@ -1265,8 +1283,18 @@ static void UpdateContent() {
 
 static void RestoreTracked(std::optional<std::vector<TrackedElement>>& opt) {
     if (!opt) return;
+    auto prop = wux::UIElement::VisibilityProperty();
     for (auto& t : *opt) {
-        try { if (t.element) t.element.Visibility(t.originalVisibility); } catch (...) {}
+        if (!t.element) continue;
+        try {
+            if (t.hadLocalValue) {
+                t.element.SetValue(prop, t.originalValue);
+            } else {
+                t.element.ClearValue(prop);
+            }
+        } catch (...) {
+            try { t.element.ClearValue(prop); } catch (...) {}
+        }
     }
     opt.reset();
 }
@@ -1274,24 +1302,51 @@ static void RestoreTracked(std::optional<std::vector<TrackedElement>>& opt) {
 static void SyncTracked(std::optional<std::vector<TrackedElement>>& opt,
                         std::vector<wux::FrameworkElement> const& found,
                         bool hide) {
+    if (opt) {
+        auto& tracked = *opt;
+        tracked.erase(
+            std::remove_if(tracked.begin(), tracked.end(),
+                           [&found](TrackedElement const& t) {
+                               if (!t.element) return true;
+                               return std::none_of(
+                                   found.begin(), found.end(),
+                                   [&t](wux::FrameworkElement const& el) {
+                                       return el == t.element;
+                                   });
+                           }),
+            tracked.end());
+    }
+
     if (!hide) {
         RestoreTracked(opt);
         return;
     }
+
     if (!opt) opt.emplace();
     auto& tracked = *opt;
+    auto prop = wux::UIElement::VisibilityProperty();
+
     for (auto const& el : found) {
-        bool exists = false;
-        for (auto const& t : tracked) {
-            if (t.element == el) { exists = true; break; }
+        if (!el) continue;
+        bool exists = std::any_of(
+            tracked.begin(), tracked.end(),
+            [&el](TrackedElement const& t) { return t.element == el; });
+        if (exists) continue;
+
+        TrackedElement entry;
+        entry.element = el;
+        try {
+            auto localVal = el.ReadLocalValue(prop);
+            entry.hadLocalValue = !(localVal == wux::DependencyProperty::UnsetValue());
+            if (entry.hadLocalValue) {
+                entry.originalValue = localVal;
+            }
+        } catch (...) {
+            entry.hadLocalValue = false;
         }
-        if (!exists) {
-            try {
-                auto orig = el.Visibility();
-                if (orig != wux::Visibility::Collapsed) tracked.push_back({el, orig});
-            } catch (...) {}
-        }
+        tracked.push_back(entry);
     }
+
     for (auto& t : tracked) {
         try { t.element.Visibility(wux::Visibility::Collapsed); } catch (...) {}
     }
@@ -1585,15 +1640,39 @@ void Uninit() {
 namespace DesktopBackend {
 
 constexpr UINT_PTR kTimerId = 0xF1E9;
-constexpr wchar_t kWndClass[] = L"Windhawk_ChronosStats_DesktopOverlay_v1";
+constexpr wchar_t kWndClass[] = L"Windhawk_ChronosStats_DesktopOverlay_v2";
 constexpr UINT kMsgSettingsChanged = WM_APP + 101;
 
-HWND g_hwnd = nullptr;
-HWND g_progman = nullptr;
+UINT g_runMsg = 0;
+std::mutex g_runMutex;
+
+std::atomic<HWND> g_hwnd{nullptr};
+std::atomic<HWND> g_progman{nullptr};
+bool g_classRegistered = false;
+
 ID2D1Factory* g_d2dFactory = nullptr;
 IDWriteFactory* g_dwFactory = nullptr;
 ID2D1DCRenderTarget* g_dcTarget = nullptr;
 ID2D1StrokeStyle* g_roundStroke = nullptr;
+
+// Cached style resources (recreated only when settings or DPI change)
+uint32_t g_cachedGen = 0;
+float g_cachedDpiScale = 0.0f;
+IDWriteTextFormat* g_fTime = nullptr;
+IDWriteTextFormat* g_fAmpm = nullptr;
+IDWriteTextFormat* g_fDay = nullptr;
+IDWriteTextFormat* g_fDate = nullptr;
+IDWriteTextFormat* g_fLbl = nullptr;
+IDWriteTextFormat* g_fVal = nullptr;
+ID2D1SolidColorBrush* g_brPrimary = nullptr;
+ID2D1SolidColorBrush* g_brSoft = nullptr;
+ID2D1SolidColorBrush* g_brTrack = nullptr;
+ID2D1SolidColorBrush* g_brAccent = nullptr;
+ID2D1SolidColorBrush* g_brPillText = nullptr;
+ID2D1SolidColorBrush* g_brAlert = nullptr;
+ID2D1SolidColorBrush* g_brAlertFill = nullptr;
+ID2D1SolidColorBrush* g_brAlertStroke = nullptr;
+ID2D1SolidColorBrush* g_brIdleFill = nullptr;
 
 HDC g_memDC = nullptr;
 HBITMAP g_dib = nullptr;
@@ -1605,19 +1684,67 @@ ModSettings g_cfg;
 CpuSampler g_cpuSampler;
 double g_lastCpu = -1.0;
 double g_lastRam = -1.0;
-float g_dpiScale = 1.0f;
 RECT g_workArea{};
+RECT g_lastPlacedArea{};
+std::wstring g_lastRenderKey;
 
 template <typename T>
 static void SafeRelease(T*& p) {
     if (p) { p->Release(); p = nullptr; }
 }
 
+static HMODULE GetCurrentModuleHandle() {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<PCWSTR>(&GetCurrentModuleHandle),
+                            &module)) {
+        return nullptr;
+    }
+    return module;
+}
+
+using RunProc = void(WINAPI*)(PVOID);
+struct RunParam { RunProc proc; PVOID param; bool ran; };
+
+static LRESULT CALLBACK RunHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    if (nCode == HC_ACTION) {
+        auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+        if (cwp && cwp->message == g_runMsg) {
+            auto* p = reinterpret_cast<RunParam*>(cwp->lParam);
+            if (p && p->proc) {
+                p->proc(p->param);
+                p->ran = true;
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+
+static bool RunFromWindowThread(HWND hWnd, RunProc proc, PVOID param) {
+    if (!hWnd || !IsWindow(hWnd) || !proc) return false;
+    DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
+    if (!tid) return false;
+    if (tid == GetCurrentThreadId()) {
+        proc(param);
+        return true;
+    }
+    std::lock_guard<std::mutex> lock(g_runMutex);
+    if (!g_runMsg) return false;
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunHookProc, nullptr, tid);
+    if (!hook) return false;
+    RunParam p{proc, param, false};
+    SendMessageW(hWnd, g_runMsg, 0, reinterpret_cast<LPARAM>(&p));
+    UnhookWindowsHookEx(hook);
+    return p.ran;
+}
+
 static bool IsFullscreenActive() {
     QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
     if (SUCCEEDED(SHQueryUserNotificationState(&state))) {
         return (state == QUNS_RUNNING_D3D_FULL_SCREEN ||
-                state == QUNS_PRESENTATION_MODE);
+                state == QUNS_PRESENTATION_MODE ||
+                state == QUNS_BUSY);
     }
     return false;
 }
@@ -1659,6 +1786,26 @@ static void DestroySurface() {
     g_bufW = g_bufH = 0;
 }
 
+static void DestroyStyleResources() {
+    SafeRelease(g_fTime);
+    SafeRelease(g_fAmpm);
+    SafeRelease(g_fDay);
+    SafeRelease(g_fDate);
+    SafeRelease(g_fLbl);
+    SafeRelease(g_fVal);
+    SafeRelease(g_brPrimary);
+    SafeRelease(g_brSoft);
+    SafeRelease(g_brTrack);
+    SafeRelease(g_brAccent);
+    SafeRelease(g_brPillText);
+    SafeRelease(g_brAlert);
+    SafeRelease(g_brAlertFill);
+    SafeRelease(g_brAlertStroke);
+    SafeRelease(g_brIdleFill);
+    g_cachedGen = 0;
+    g_cachedDpiScale = 0.0f;
+}
+
 static bool CreateD2DResources() {
     if (!g_d2dFactory) {
         if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &g_d2dFactory))) return false;
@@ -1685,24 +1832,76 @@ static bool CreateD2DResources() {
     return true;
 }
 
+static bool EnsureStyleResources(float dpiScale) {
+    if (g_cachedGen == g_cfg.generation &&
+        std::fabs(g_cachedDpiScale - dpiScale) < 0.001f &&
+        g_fTime && g_brPrimary) {
+        return true;
+    }
+    DestroyStyleResources();
+
+    const float s = static_cast<float>(g_cfg.scale) * dpiScale;
+    auto makeFmt = [&](std::wstring const& family, DWRITE_FONT_WEIGHT weight, float size) -> IDWriteTextFormat* {
+        IDWriteTextFormat* f = nullptr;
+        g_dwFactory->CreateTextFormat(family.c_str(), nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
+                                      DWRITE_FONT_STRETCH_NORMAL, size, L"", &f);
+        return f;
+    };
+
+    g_fTime = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_SEMI_BOLD, 22.0f * s);
+    g_fAmpm = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_SEMI_BOLD, 13.0f * s);
+    g_fDay = makeFmt(g_cfg.EffectiveWeekdayFont(), DWRITE_FONT_WEIGHT_LIGHT,
+                     (g_cfg.dateFormat == L"uppercase_spaced" ? 46.0f : 54.0f) * s);
+    g_fDate = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_MEDIUM, 24.0f * s);
+    g_fLbl = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_MEDIUM, 11.0f * s);
+    g_fVal = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_SEMI_BOLD, 15.0f * s);
+    if (g_fLbl) g_fLbl->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    if (g_fVal) g_fVal->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+
+    g_dcTarget->CreateSolidColorBrush(g_cfg.primaryColor.ToD2D(1.0f), &g_brPrimary);
+    g_dcTarget->CreateSolidColorBrush(g_cfg.primaryColor.ToD2D(0.78f), &g_brSoft);
+    g_dcTarget->CreateSolidColorBrush(g_cfg.primaryColor.ToD2D(0.21f), &g_brTrack);
+    g_dcTarget->CreateSolidColorBrush(g_cfg.accentColor.ToD2D(0.96f), &g_brAccent);
+    g_dcTarget->CreateSolidColorBrush(g_cfg.pillTextColor.ToD2D(1.0f), &g_brPillText);
+    g_dcTarget->CreateSolidColorBrush(g_cfg.alertColor.ToD2D(1.0f), &g_brAlert);
+    g_dcTarget->CreateSolidColorBrush(g_cfg.alertColor.ToD2D(0.19f), &g_brAlertFill);
+    g_dcTarget->CreateSolidColorBrush(g_cfg.alertColor.ToD2D(0.82f), &g_brAlertStroke);
+    g_dcTarget->CreateSolidColorBrush(g_cfg.primaryColor.ToD2D(0.06f), &g_brIdleFill);
+
+    g_cachedGen = g_cfg.generation;
+    g_cachedDpiScale = dpiScale;
+    return g_fTime && g_brPrimary;
+}
+
 static void DestroyD2DResources() {
+    DestroyStyleResources();
     SafeRelease(g_roundStroke);
     SafeRelease(g_dcTarget);
     SafeRelease(g_dwFactory);
     SafeRelease(g_d2dFactory);
 }
 
-static D2D1_SIZE_F MeasureText(IDWriteTextFormat* fmt, std::wstring const& text, float maxW = 2000.0f) {
-    if (!fmt || text.empty()) return {0.0f, 0.0f};
+static IDWriteTextLayout* CreateMeasuredLayout(IDWriteTextFormat* fmt, std::wstring const& text,
+                                               float charSpacing, D2D1_SIZE_F& outSize, float maxW = 2000.0f) {
+    outSize = {0.0f, 0.0f};
+    if (!fmt || text.empty()) return nullptr;
     IDWriteTextLayout* layout = nullptr;
     if (FAILED(g_dwFactory->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()),
                                              fmt, maxW, 500.0f, &layout))) {
-        return {0.0f, 0.0f};
+        return nullptr;
+    }
+    if (charSpacing > 0.0f) {
+        IDWriteTextLayout1* l1 = nullptr;
+        if (SUCCEEDED(layout->QueryInterface(__uuidof(IDWriteTextLayout1), reinterpret_cast<void**>(&l1)))) {
+            DWRITE_TEXT_RANGE range{0, static_cast<UINT32>(text.size())};
+            l1->SetCharacterSpacing(0.0f, charSpacing, 0.0f, range);
+            l1->Release();
+        }
     }
     DWRITE_TEXT_METRICS m{};
     layout->GetMetrics(&m);
-    layout->Release();
-    return {m.widthIncludingTrailingWhitespace, m.height};
+    outSize = {m.widthIncludingTrailingWhitespace, m.height};
+    return layout;
 }
 
 static void DrawD2DCpuIcon(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* brush, float cx, float cy, float size) {
@@ -1778,13 +1977,6 @@ static void DrawD2DClockGlyph(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* brush
     rt->DrawLine(D2D1::Point2F(cx, cy), D2D1::Point2F(cx + r * 0.42f, cy + r * 0.14f), brush, sw, g_roundStroke);
 }
 
-struct GroupMetrics {
-    float w = 0.0f;
-    float h = 0.0f;
-    float pillW = 0.0f, pillH = 0.0f;
-    D2D1_SIZE_F timeSz{}, ampmSz{}, daySz{}, preSz{}, hiSz{}, sufSz{};
-};
-
 static float AnchorX(float areaW, float elemW, float marginX, AnchorH h) {
     switch (h) {
         case AnchorH::Left: return marginX;
@@ -1804,10 +1996,28 @@ static float AnchorY(float areaH, float elemH, float marginY, float offset, Anch
     return y + offset;
 }
 
-static void RenderDesktop() {
-    if (!g_hwnd) return;
+static void EnsureZOrderAboveProgman(HWND hwnd, int areaW, int areaH) {
+    HWND progman = g_progman.load();
+    bool areaChanged = !EqualRect(&g_workArea, &g_lastPlacedArea);
+    bool needShow = !IsWindowVisible(hwnd);
+    bool needZ = (progman && IsWindow(progman) && GetWindow(progman, GW_HWNDPREV) != hwnd);
+    if (!needShow && !areaChanged && !needZ) return;
+
+    HWND insertAfter = (progman && IsWindow(progman)) ? GetWindow(progman, GW_HWNDPREV) : HWND_BOTTOM;
+    if (!insertAfter || insertAfter == hwnd) {
+        insertAfter = HWND_BOTTOM;
+    }
+    SetWindowPos(hwnd, insertAfter, g_workArea.left, g_workArea.top, areaW, areaH,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    g_lastPlacedArea = g_workArea;
+}
+
+static void RenderDesktop(bool forceRedraw = false) {
+    HWND hwnd = g_hwnd.load();
+    if (!hwnd || !IsWindow(hwnd)) return;
+
     if (!g_cfg.enableOnDesktop || (!g_cfg.enableTime && !g_cfg.enableDate && !g_cfg.enableCPU && !g_cfg.enableRAM)) {
-        ShowWindow(g_hwnd, SW_HIDE);
+        ShowWindow(hwnd, SW_HIDE);
         return;
     }
 
@@ -1816,72 +2026,77 @@ static void RenderDesktop() {
     int areaH = g_workArea.bottom - g_workArea.top;
     if (areaW <= 0 || areaH <= 0) return;
 
-    UINT dpi = GetDpiForWindow(g_hwnd);
-    g_dpiScale = (dpi > 0) ? (static_cast<float>(dpi) / 96.0f) : 1.0f;
-    const float s = static_cast<float>(g_cfg.scale) * g_dpiScale;
-    const float marginX = static_cast<float>(g_cfg.marginX) * g_dpiScale;
-    const float marginY = static_cast<float>(g_cfg.marginY) * g_dpiScale;
-    const float vOffset = static_cast<float>(g_cfg.verticalOffset) * g_dpiScale;
-
-    if (!CreateD2DResources() || !EnsureSurface(areaW, areaH)) return;
+    UINT dpi = GetDpiForWindow(hwnd);
+    float dpiScale = (dpi > 0) ? (static_cast<float>(dpi) / 96.0f) : 1.0f;
 
     SYSTEMTIME st{};
     GetLocalTime(&st);
     auto ft = FormatCurrentTime(st, g_cfg);
     auto fd = FormatCurrentDate(st, g_cfg);
 
-    auto makeFmt = [&](std::wstring const& family, DWRITE_FONT_WEIGHT weight, float size) -> IDWriteTextFormat* {
-        IDWriteTextFormat* f = nullptr;
-        g_dwFactory->CreateTextFormat(family.c_str(), nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
-                                      DWRITE_FONT_STRETCH_NORMAL, size, L"", &f);
-        return f;
-    };
+    int cpuInt = (g_lastCpu >= 0.0) ? static_cast<int>(std::lround(g_lastCpu)) : -1;
+    int ramInt = (g_lastRam >= 0.0) ? static_cast<int>(std::lround(g_lastRam)) : -1;
 
-    IDWriteTextFormat* fTime = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_SEMI_BOLD, 22.0f * s);
-    IDWriteTextFormat* fAmpm = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_SEMI_BOLD, 13.0f * s);
-    IDWriteTextFormat* fDay = makeFmt(g_cfg.EffectiveWeekdayFont(), DWRITE_FONT_WEIGHT_LIGHT,
-                                      (g_cfg.dateFormat == L"uppercase_spaced" ? 46.0f : 54.0f) * s);
-    IDWriteTextFormat* fDate = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_MEDIUM, 24.0f * s);
-    IDWriteTextFormat* fLbl = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_MEDIUM, 11.0f * s);
-    IDWriteTextFormat* fVal = makeFmt(g_cfg.fontFamily, DWRITE_FONT_WEIGHT_SEMI_BOLD, 15.0f * s);
+    wchar_t keyBuf[256]{};
+    swprintf_s(keyBuf, L"%u|%d|%d|%d|%d|%d|%s|%s|%s|%s|%d|%d",
+               g_cfg.generation, dpi,
+               g_workArea.left, g_workArea.top, areaW, areaH,
+               ft.main.c_str(), ft.ampm.c_str(),
+               fd.primaryLine.c_str(), (fd.prefix + fd.highlight + fd.suffix).c_str(),
+               cpuInt, ramInt);
 
-    if (fLbl) fLbl->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-    if (fVal) fVal->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    if (!forceRedraw && g_lastRenderKey == keyBuf) {
+        EnsureZOrderAboveProgman(hwnd, areaW, areaH);
+        return;
+    }
 
-    // Measure Clock/Date group
+    if (!CreateD2DResources() || !EnsureStyleResources(dpiScale) || !EnsureSurface(areaW, areaH)) return;
+    g_lastRenderKey = keyBuf;
+
+    const float s = static_cast<float>(g_cfg.scale) * dpiScale;
+    const float marginX = static_cast<float>(g_cfg.marginX) * dpiScale;
+    const float marginY = static_cast<float>(g_cfg.marginY) * dpiScale;
+    const float vOffset = static_cast<float>(g_cfg.verticalOffset) * dpiScale;
+
     bool hasClock = g_cfg.enableTime || g_cfg.enableDate;
-    GroupMetrics cm{};
     const float iconSize = 19.0f * s;
     const float pillPadX = 20.0f * s;
     const float pillPadY = 8.0f * s;
 
+    float clockW = 0.0f, clockH = 0.0f, pillW = 0.0f, pillH = 0.0f;
+    D2D1_SIZE_F timeSz{}, ampmSz{}, daySz{}, preSz{}, hiSz{}, sufSz{};
+    IDWriteTextLayout* dayLayout = nullptr;
+
     if (g_cfg.enableTime) {
-        cm.timeSz = MeasureText(fTime, ft.main);
-        cm.ampmSz = ft.ampm.empty() ? D2D1_SIZE_F{0.0f, 0.0f} : MeasureText(fAmpm, ft.ampm);
+        if (auto* l = CreateMeasuredLayout(g_fTime, ft.main, 0.0f, timeSz)) l->Release();
+        if (!ft.ampm.empty()) {
+            if (auto* l = CreateMeasuredLayout(g_fAmpm, ft.ampm, 0.0f, ampmSz)) l->Release();
+        }
         float ampmGap = ft.ampm.empty() ? 0.0f : (5.0f * s);
-        cm.pillW = pillPadX + cm.timeSz.width + ampmGap + cm.ampmSz.width + 13.0f * s + iconSize + (pillPadX - 2.0f * s);
-        cm.pillH = std::max(cm.timeSz.height, iconSize) + pillPadY * 2.0f;
-        cm.w = std::max(cm.w, cm.pillW);
-        cm.h += cm.pillH;
+        pillW = pillPadX + timeSz.width + ampmGap + ampmSz.width + 13.0f * s + iconSize + (pillPadX - 2.0f * s);
+        pillH = std::max(timeSz.height, iconSize) + pillPadY * 2.0f;
+        clockW = std::max(clockW, pillW);
+        clockH += pillH;
     }
+
     float dateLineW = 0.0f, dateLineH = 0.0f;
     if (g_cfg.enableDate) {
         if (!fd.primaryLine.empty()) {
-            cm.daySz = MeasureText(fDay, fd.primaryLine);
-            cm.w = std::max(cm.w, cm.daySz.width);
-            if (cm.h > 0.0f) cm.h += 2.0f * s;
-            cm.h += cm.daySz.height;
+            float daySpacing = (g_cfg.dateFormat == L"uppercase_spaced") ? (5.5f * s) : 0.0f;
+            dayLayout = CreateMeasuredLayout(g_fDay, fd.primaryLine, daySpacing, daySz);
+            clockW = std::max(clockW, daySz.width);
+            if (clockH > 0.0f) clockH += 2.0f * s;
+            clockH += daySz.height;
         }
-        cm.preSz = MeasureText(fDate, fd.prefix);
-        cm.hiSz = MeasureText(fDate, fd.highlight);
-        cm.sufSz = MeasureText(fDate, fd.suffix);
-        dateLineW = cm.preSz.width + cm.hiSz.width + cm.sufSz.width;
-        dateLineH = std::max({cm.preSz.height, cm.hiSz.height, cm.sufSz.height});
-        cm.w = std::max(cm.w, dateLineW);
-        cm.h += dateLineH;
+        if (auto* l = CreateMeasuredLayout(g_fDate, fd.prefix, 0.0f, preSz)) l->Release();
+        if (auto* l = CreateMeasuredLayout(g_fDate, fd.highlight, 0.0f, hiSz)) l->Release();
+        if (auto* l = CreateMeasuredLayout(g_fDate, fd.suffix, 0.0f, sufSz)) l->Release();
+        dateLineW = preSz.width + hiSz.width + sufSz.width;
+        dateLineH = std::max({preSz.height, hiSz.height, sufSz.height});
+        clockW = std::max(clockW, dateLineW);
+        clockH += dateLineH;
     }
 
-    // Measure Stats group
     bool hasStats = g_cfg.enableCPU || g_cfg.enableRAM;
     const float box = 92.0f * s;
     const float gaugeGap = 24.0f * s;
@@ -1889,28 +2104,26 @@ static void RenderDesktop() {
     float statsW = gaugeCount > 0 ? (gaugeCount * box + (gaugeCount - 1) * gaugeGap) : 0.0f;
     float statsH = gaugeCount > 0 ? (box + 5.0f * s + 15.0f * s + 22.0f * s) : 0.0f;
 
-    // Resolve group screen origins
     float clockX = 0.0f, clockY = 0.0f, statsX = 0.0f, statsY = 0.0f;
     if (hasClock && hasStats && g_cfg.desktopClockPos == g_cfg.desktopStatsPos) {
         float stackGap = 28.0f * s;
-        float totalW = std::max(cm.w, statsW);
-        float totalH = cm.h + stackGap + statsH;
+        float totalW = std::max(clockW, statsW);
+        float totalH = clockH + stackGap + statsH;
         float baseX = AnchorX(static_cast<float>(areaW), totalW, marginX, g_cfg.desktopClockPos.h);
         float baseY = AnchorY(static_cast<float>(areaH), totalH, marginY, vOffset, g_cfg.desktopClockPos.v);
-
         auto alignIn = [&](float ew) {
             if (g_cfg.desktopClockPos.h == AnchorH::Center) return baseX + (totalW - ew) / 2.0f;
             if (g_cfg.desktopClockPos.h == AnchorH::Right) return baseX + (totalW - ew);
             return baseX;
         };
-        clockX = alignIn(cm.w);
+        clockX = alignIn(clockW);
         clockY = baseY;
         statsX = alignIn(statsW);
-        statsY = baseY + cm.h + stackGap;
+        statsY = baseY + clockH + stackGap;
     } else {
         if (hasClock) {
-            clockX = AnchorX(static_cast<float>(areaW), cm.w, marginX, g_cfg.desktopClockPos.h);
-            clockY = AnchorY(static_cast<float>(areaH), cm.h, marginY, vOffset, g_cfg.desktopClockPos.v);
+            clockX = AnchorX(static_cast<float>(areaW), clockW, marginX, g_cfg.desktopClockPos.h);
+            clockY = AnchorY(static_cast<float>(areaH), clockH, marginY, vOffset, g_cfg.desktopClockPos.v);
         }
         if (hasStats) {
             statsX = AnchorX(static_cast<float>(areaW), statsW, marginX, g_cfg.desktopStatsPos.h);
@@ -1918,31 +2131,10 @@ static void RenderDesktop() {
         }
     }
 
-    // Bind & render
     RECT bindRect{0, 0, areaW, areaH};
     if (SUCCEEDED(g_dcTarget->BindDC(g_memDC, &bindRect))) {
         g_dcTarget->BeginDraw();
         g_dcTarget->Clear(D2D1::ColorF(0, 0, 0, 0));
-
-        ID2D1SolidColorBrush* brPrimary = nullptr;
-        ID2D1SolidColorBrush* brSoft = nullptr;
-        ID2D1SolidColorBrush* brTrack = nullptr;
-        ID2D1SolidColorBrush* brAccent = nullptr;
-        ID2D1SolidColorBrush* brPillText = nullptr;
-        ID2D1SolidColorBrush* brAlert = nullptr;
-        ID2D1SolidColorBrush* brAlertFill = nullptr;
-        ID2D1SolidColorBrush* brAlertStroke = nullptr;
-        ID2D1SolidColorBrush* brIdleFill = nullptr;
-
-        g_dcTarget->CreateSolidColorBrush(g_cfg.primaryColor.ToD2D(1.0f), &brPrimary);
-        g_dcTarget->CreateSolidColorBrush(g_cfg.primaryColor.ToD2D(0.78f), &brSoft);
-        g_dcTarget->CreateSolidColorBrush(g_cfg.primaryColor.ToD2D(0.21f), &brTrack);
-        g_dcTarget->CreateSolidColorBrush(g_cfg.accentColor.ToD2D(0.96f), &brAccent);
-        g_dcTarget->CreateSolidColorBrush(g_cfg.pillTextColor.ToD2D(1.0f), &brPillText);
-        g_dcTarget->CreateSolidColorBrush(g_cfg.alertColor.ToD2D(1.0f), &brAlert);
-        g_dcTarget->CreateSolidColorBrush(g_cfg.alertColor.ToD2D(0.19f), &brAlertFill);
-        g_dcTarget->CreateSolidColorBrush(g_cfg.alertColor.ToD2D(0.82f), &brAlertStroke);
-        g_dcTarget->CreateSolidColorBrush(g_cfg.primaryColor.ToD2D(0.06f), &brIdleFill);
 
         auto alignLineX = [&](float boxX, float boxW, float lineW, AnchorH h) {
             if (h == AnchorH::Center) return boxX + (boxW - lineW) / 2.0f;
@@ -1950,62 +2142,59 @@ static void RenderDesktop() {
             return boxX;
         };
 
-        // Draw Clock & Date
         if (hasClock) {
             float curY = clockY;
-            if (g_cfg.enableTime && fTime && brPrimary && brPillText) {
-                float px = alignLineX(clockX, cm.w, cm.pillW, g_cfg.desktopClockPos.h);
-                float pr = cm.pillH / 2.0f;
-                g_dcTarget->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(px, curY, px + cm.pillW, curY + cm.pillH), pr, pr), brPrimary);
+            if (g_cfg.enableTime) {
+                float px = alignLineX(clockX, clockW, pillW, g_cfg.desktopClockPos.h);
+                float pr = pillH / 2.0f;
+                g_dcTarget->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(px, curY, px + pillW, curY + pillH), pr, pr), g_brPrimary);
 
                 float tx = px + pillPadX;
-                float ty = curY + (cm.pillH - cm.timeSz.height) / 2.0f;
-                g_dcTarget->DrawText(ft.main.c_str(), static_cast<UINT32>(ft.main.size()), fTime,
-                                     D2D1::RectF(tx, ty, tx + cm.timeSz.width + 10.0f, ty + cm.timeSz.height + 4.0f), brPillText);
-                tx += cm.timeSz.width;
+                float ty = curY + (pillH - timeSz.height) / 2.0f;
+                g_dcTarget->DrawText(ft.main.c_str(), static_cast<UINT32>(ft.main.size()), g_fTime,
+                                     D2D1::RectF(tx, ty, tx + timeSz.width + 10.0f, ty + timeSz.height + 4.0f), g_brPillText);
+                tx += timeSz.width;
 
-                if (!ft.ampm.empty() && fAmpm) {
+                if (!ft.ampm.empty() && g_fAmpm) {
                     tx += 5.0f * s;
-                    float ay = ty + cm.timeSz.height - cm.ampmSz.height - 2.0f * s;
-                    g_dcTarget->DrawText(ft.ampm.c_str(), static_cast<UINT32>(ft.ampm.size()), fAmpm,
-                                         D2D1::RectF(tx, ay, tx + cm.ampmSz.width + 10.0f, ay + cm.ampmSz.height + 4.0f), brPillText);
-                    tx += cm.ampmSz.width;
+                    float ay = ty + timeSz.height - ampmSz.height - 2.0f * s;
+                    g_dcTarget->DrawText(ft.ampm.c_str(), static_cast<UINT32>(ft.ampm.size()), g_fAmpm,
+                                         D2D1::RectF(tx, ay, tx + ampmSz.width + 10.0f, ay + ampmSz.height + 4.0f), g_brPillText);
+                    tx += ampmSz.width;
                 }
 
                 float iconCx = tx + 13.0f * s + iconSize / 2.0f;
-                float iconCy = curY + cm.pillH / 2.0f;
-                DrawD2DClockGlyph(g_dcTarget, brPillText, iconCx, iconCy, iconSize);
-                curY += cm.pillH + 2.0f * s;
+                float iconCy = curY + pillH / 2.0f;
+                DrawD2DClockGlyph(g_dcTarget, g_brPillText, iconCx, iconCy, iconSize);
+                curY += pillH + 2.0f * s;
             }
 
-            if (g_cfg.enableDate && brPrimary && brAccent) {
-                if (!fd.primaryLine.empty() && fDay) {
-                    float dx = alignLineX(clockX, cm.w, cm.daySz.width, g_cfg.desktopClockPos.h);
-                    g_dcTarget->DrawText(fd.primaryLine.c_str(), static_cast<UINT32>(fd.primaryLine.size()), fDay,
-                                         D2D1::RectF(dx, curY, dx + cm.daySz.width + 40.0f, curY + cm.daySz.height + 10.0f), brPrimary);
-                    curY += cm.daySz.height - 2.0f * s;
+            if (g_cfg.enableDate) {
+                if (dayLayout) {
+                    float dx = alignLineX(clockX, clockW, daySz.width, g_cfg.desktopClockPos.h);
+                    g_dcTarget->DrawTextLayout(D2D1::Point2F(dx, curY), dayLayout, g_brPrimary);
+                    curY += daySz.height - 2.0f * s;
                 }
-                if (fDate) {
-                    float lx = alignLineX(clockX, cm.w, dateLineW, g_cfg.desktopClockPos.h);
+                if (g_fDate) {
+                    float lx = alignLineX(clockX, clockW, dateLineW, g_cfg.desktopClockPos.h);
                     if (!fd.prefix.empty()) {
-                        g_dcTarget->DrawText(fd.prefix.c_str(), static_cast<UINT32>(fd.prefix.size()), fDate,
-                                             D2D1::RectF(lx, curY, lx + cm.preSz.width + 20.0f, curY + dateLineH + 6.0f), brPrimary);
-                        lx += cm.preSz.width;
+                        g_dcTarget->DrawText(fd.prefix.c_str(), static_cast<UINT32>(fd.prefix.size()), g_fDate,
+                                             D2D1::RectF(lx, curY, lx + preSz.width + 20.0f, curY + dateLineH + 6.0f), g_brPrimary);
+                        lx += preSz.width;
                     }
                     if (!fd.highlight.empty()) {
-                        g_dcTarget->DrawText(fd.highlight.c_str(), static_cast<UINT32>(fd.highlight.size()), fDate,
-                                             D2D1::RectF(lx, curY, lx + cm.hiSz.width + 20.0f, curY + dateLineH + 6.0f), brAccent);
-                        lx += cm.hiSz.width;
+                        g_dcTarget->DrawText(fd.highlight.c_str(), static_cast<UINT32>(fd.highlight.size()), g_fDate,
+                                             D2D1::RectF(lx, curY, lx + hiSz.width + 20.0f, curY + dateLineH + 6.0f), g_brAccent);
+                        lx += hiSz.width;
                     }
                     if (!fd.suffix.empty()) {
-                        g_dcTarget->DrawText(fd.suffix.c_str(), static_cast<UINT32>(fd.suffix.size()), fDate,
-                                             D2D1::RectF(lx, curY, lx + cm.sufSz.width + 20.0f, curY + dateLineH + 6.0f), brPrimary);
+                        g_dcTarget->DrawText(fd.suffix.c_str(), static_cast<UINT32>(fd.suffix.size()), g_fDate,
+                                             D2D1::RectF(lx, curY, lx + sufSz.width + 20.0f, curY + dateLineH + 6.0f), g_brPrimary);
                     }
                 }
             }
         }
 
-        // Draw Circular CPU & RAM Gauges
         if (hasStats) {
             const float r = 36.0f * s;
             const float strokeW = std::max(3.5f, 5.0f * s);
@@ -2016,42 +2205,37 @@ static void RenderDesktop() {
                 float cy = statsY + box / 2.0f;
                 bool alert = (pct >= 0.0 && pct > g_cfg.alertThreshold);
 
-                // Halo circle
                 float hr = (box - 2.0f * s) / 2.0f;
-                g_dcTarget->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), hr, hr), alert ? brAlertFill : brIdleFill);
+                g_dcTarget->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), hr, hr), alert ? g_brAlertFill : g_brIdleFill);
                 if (alert) {
-                    g_dcTarget->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), hr, hr), brAlertStroke, 2.2f * s);
+                    g_dcTarget->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), hr, hr), g_brAlertStroke, 2.2f * s);
                 }
 
-                // Track + arc
-                g_dcTarget->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), r, r), brTrack, strokeW);
+                g_dcTarget->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), r, r), g_brTrack, strokeW);
                 if (pct > 0.0) {
-                    DrawD2DArc(g_dcTarget, alert ? brAlert : brAccent, cx, cy, r, strokeW, pct);
+                    DrawD2DArc(g_dcTarget, alert ? g_brAlert : g_brAccent, cx, cy, r, strokeW, pct);
                 }
 
-                // Vector icon
                 if (isCpu) {
-                    DrawD2DCpuIcon(g_dcTarget, alert ? brAlert : brPrimary, cx, cy, 27.0f * s);
+                    DrawD2DCpuIcon(g_dcTarget, alert ? g_brAlert : g_brPrimary, cx, cy, 27.0f * s);
                 } else {
-                    DrawD2DRamIcon(g_dcTarget, alert ? brAlert : brPrimary, cx, cy, 27.0f * s);
+                    DrawD2DRamIcon(g_dcTarget, alert ? g_brAlert : g_brPrimary, cx, cy, 27.0f * s);
                 }
 
-                // Label
                 float ly = statsY + box + 5.0f * s;
-                if (fLbl) {
-                    g_dcTarget->DrawText(label, static_cast<UINT32>(wcslen(label)), fLbl,
-                                         D2D1::RectF(gx - 10.0f, ly, gx + box + 10.0f, ly + 18.0f * s), brSoft);
+                if (g_fLbl) {
+                    g_dcTarget->DrawText(label, static_cast<UINT32>(wcslen(label)), g_fLbl,
+                                         D2D1::RectF(gx - 10.0f, ly, gx + box + 10.0f, ly + 18.0f * s), g_brSoft);
                 }
 
-                // Value
                 wchar_t vbuf[16]{};
                 if (pct >= 0.0) swprintf_s(vbuf, L"%d%%", static_cast<int>(std::lround(pct)));
                 else wcscpy_s(vbuf, L"--");
                 float vy = ly + 16.0f * s;
-                if (fVal) {
-                    g_dcTarget->DrawText(vbuf, static_cast<UINT32>(wcslen(vbuf)), fVal,
+                if (g_fVal) {
+                    g_dcTarget->DrawText(vbuf, static_cast<UINT32>(wcslen(vbuf)), g_fVal,
                                          D2D1::RectF(gx - 10.0f, vy, gx + box + 10.0f, vy + 24.0f * s),
-                                         alert ? brAlert : brPrimary);
+                                         alert ? g_brAlert : g_brPrimary);
                 }
 
                 gx += box + gaugeGap;
@@ -2061,24 +2245,10 @@ static void RenderDesktop() {
             if (g_cfg.enableRAM) drawGauge(L"RAM", false, g_lastRam);
         }
 
-        SafeRelease(brPrimary);
-        SafeRelease(brSoft);
-        SafeRelease(brTrack);
-        SafeRelease(brAccent);
-        SafeRelease(brPillText);
-        SafeRelease(brAlert);
-        SafeRelease(brAlertFill);
-        SafeRelease(brAlertStroke);
-        SafeRelease(brIdleFill);
         g_dcTarget->EndDraw();
     }
 
-    SafeRelease(fTime);
-    SafeRelease(fAmpm);
-    SafeRelease(fDay);
-    SafeRelease(fDate);
-    SafeRelease(fLbl);
-    SafeRelease(fVal);
+    SafeRelease(dayLayout);
 
     POINT dstPt{g_workArea.left, g_workArea.top};
     SIZE dstSz{areaW, areaH};
@@ -2088,17 +2258,8 @@ static void RenderDesktop() {
     bf.SourceConstantAlpha = 255;
     bf.AlphaFormat = AC_SRC_ALPHA;
 
-    UpdateLayeredWindow(g_hwnd, nullptr, &dstPt, &dstSz, g_memDC, &srcPt, 0, &bf, ULW_ALPHA);
-    if (!IsWindowVisible(g_hwnd)) {
-        ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
-    }
-    // Keep strictly above Progman (survives Win+D & desktop clicks) and below normal app windows
-    HWND insertAfter = (g_progman && IsWindow(g_progman)) ? GetWindow(g_progman, GW_HWNDPREV) : HWND_BOTTOM;
-    if (!insertAfter || insertAfter == g_hwnd) {
-        insertAfter = HWND_BOTTOM;
-    }
-    SetWindowPos(g_hwnd, insertAfter, g_workArea.left, g_workArea.top, areaW, areaH,
-                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    UpdateLayeredWindow(hwnd, nullptr, &dstPt, &dstSz, g_memDC, &srcPt, 0, &bf, ULW_ALPHA);
+    EnsureZOrderAboveProgman(hwnd, areaW, areaH);
 }
 
 static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -2110,8 +2271,9 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
             auto* wp = reinterpret_cast<WINDOWPOS*>(lParam);
             if (wp && !(wp->flags & SWP_NOZORDER)) {
                 wp->flags |= SWP_NOACTIVATE;
-                if (g_progman && IsWindow(g_progman)) {
-                    HWND aboveProgman = GetWindow(g_progman, GW_HWNDPREV);
+                HWND progman = g_progman.load();
+                if (progman && IsWindow(progman)) {
+                    HWND aboveProgman = GetWindow(progman, GW_HWNDPREV);
                     wp->hwndInsertAfter = (aboveProgman && aboveProgman != hWnd) ? aboveProgman : HWND_BOTTOM;
                 } else {
                     wp->hwndInsertAfter = HWND_BOTTOM;
@@ -2122,13 +2284,15 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_DISPLAYCHANGE:
         case WM_SETTINGCHANGE:
-            RenderDesktop();
+            g_lastRenderKey.clear();
+            RenderDesktop(true);
             return 0;
 
         case kMsgSettingsChanged:
             g_cfg = GetSettingsSnapshot();
+            g_lastRenderKey.clear();
             SetTimer(hWnd, kTimerId, g_cfg.showSeconds ? 500 : 1000, nullptr);
-            RenderDesktop();
+            RenderDesktop(true);
             return 0;
 
         case WM_TIMER:
@@ -2139,50 +2303,43 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPara
                 if (cpu >= 0.0) g_lastCpu = cpu;
                 double ram = SampleRamPercent();
                 if (ram >= 0.0) g_lastRam = ram;
-                RenderDesktop();
+                RenderDesktop(false);
             }
             return 0;
 
         case WM_DESTROY:
             KillTimer(hWnd, kTimerId);
-            PostQuitMessage(0);
             return 0;
     }
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
-static DWORD WINAPI DesktopThreadProc(LPVOID) {
-    // Only run inside the primary shell explorer.exe that owns Progman
-    HWND progman = nullptr;
-    for (int i = 0; i < 40 && WaitForSingleObject(g_stopEvent, 250) == WAIT_TIMEOUT; i++) {
-        progman = FindWindowW(L"Progman", nullptr);
-        if (progman) break;
-    }
-    if (!progman) return 0;
+static void WINAPI CreateOnProgmanThread(PVOID param) {
+    HWND progman = reinterpret_cast<HWND>(param);
+    if (g_hwnd.load() || !progman || !IsWindow(progman)) return;
 
-    DWORD progPid = 0;
-    GetWindowThreadProcessId(progman, &progPid);
-    if (progPid != GetCurrentProcessId()) {
-        // Secondary explorer.exe window instance; skip cleanly.
-        return 0;
-    }
-
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
+    HMODULE hMod = GetCurrentModuleHandle();
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = WndProc;
-    wc.hInstance = hInst;
+    wc.hInstance = hMod;
     wc.lpszClassName = kWndClass;
-    RegisterClassExW(&wc);
+    ATOM atom = RegisterClassExW(&wc);
+    if (!atom && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        Wh_Log(L"RegisterClassExW failed: %u", GetLastError());
+        return;
+    }
+    g_classRegistered = true;
 
     g_cfg = GetSettingsSnapshot();
     g_cpuSampler.Reset();
     g_lastCpu = g_cpuSampler.Sample();
     g_lastRam = SampleRamPercent();
+    g_lastRenderKey.clear();
+    SetRectEmpty(&g_lastPlacedArea);
 
-    g_progman = progman;
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &g_workArea, 0);
-    // Pass progman as owner so Win+D / desktop clicks keep the overlay visible above the wallpaper
+    // Created directly on Progman's thread -> no cross-thread owner / AttachThreadInput side effect
     HWND hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         kWndClass, L"",
@@ -2190,46 +2347,89 @@ static DWORD WINAPI DesktopThreadProc(LPVOID) {
         g_workArea.left, g_workArea.top,
         std::max(1L, g_workArea.right - g_workArea.left),
         std::max(1L, g_workArea.bottom - g_workArea.top),
-        progman, nullptr, hInst, nullptr);
-    if (!hwnd) return 0;
-
-    g_hwnd = hwnd;
-    SetTimer(hwnd, kTimerId, g_cfg.showSeconds ? 500 : 1000, nullptr);
-    RenderDesktop();
-    Wh_Log(L"Desktop Direct2D overlay created.");
-
-    MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+        progman, nullptr, hMod, nullptr);
+    if (!hwnd) {
+        Wh_Log(L"CreateWindowExW failed: %u", GetLastError());
+        UnregisterClassW(kWndClass, hMod);
+        g_classRegistered = false;
+        return;
     }
 
-    g_hwnd = nullptr;
+    g_progman = progman;
+    g_hwnd = hwnd;
+    SetTimer(hwnd, kTimerId, g_cfg.showSeconds ? 500 : 1000, nullptr);
+    RenderDesktop(true);
+    Wh_Log(L"Desktop Direct2D overlay created on Progman thread.");
+}
+
+static void WINAPI DestroyOnProgmanThread(PVOID) {
+    HWND hwnd = g_hwnd.exchange(nullptr);
+    if (hwnd && IsWindow(hwnd)) {
+        KillTimer(hwnd, kTimerId);
+        DestroyWindow(hwnd);
+    }
     DestroyD2DResources();
     DestroySurface();
-    UnregisterClassW(kWndClass, hInst);
+    g_lastRenderKey.clear();
+    SetRectEmpty(&g_lastPlacedArea);
+    if (g_classRegistered) {
+        UnregisterClassW(kWndClass, GetCurrentModuleHandle());
+        g_classRegistered = false;
+    }
+    g_progman = nullptr;
+}
+
+static HWND FindOwnProgman() {
+    HWND progman = FindWindowW(L"Progman", nullptr);
+    if (!progman) return nullptr;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(progman, &pid);
+    return (pid == GetCurrentProcessId()) ? progman : nullptr;
+}
+
+static DWORD WINAPI BootstrapThreadProc(LPVOID) {
+    while (WaitForSingleObject(g_stopEvent, 250) == WAIT_TIMEOUT) {
+        HWND progman = FindOwnProgman();
+        if (!progman) continue;
+        // Double-check stop event wasn't signaled right before marshalling
+        if (WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) break;
+        RunFromWindowThread(progman, CreateOnProgmanThread, progman);
+        break;
+    }
     return 0;
 }
 
 BOOL Init() {
-    g_workerThread = CreateThread(nullptr, 0, DesktopThreadProc, nullptr, 0, nullptr);
+    g_runMsg = RegisterWindowMessageW(L"Windhawk_ChronosStats_RunOnProgman_v1");
+    if (!g_runMsg) return FALSE;
+
+    HWND progman = FindOwnProgman();
+    if (progman) {
+        RunFromWindowThread(progman, CreateOnProgmanThread, progman);
+        return TRUE;
+    }
+    g_workerThread = CreateThread(nullptr, 0, BootstrapThreadProc, nullptr, 0, nullptr);
     return g_workerThread != nullptr;
 }
 
 void SettingsChanged() {
-    if (g_hwnd && IsWindow(g_hwnd)) {
-        PostMessageW(g_hwnd, kMsgSettingsChanged, 0, 0);
+    HWND hwnd = g_hwnd.load();
+    if (hwnd && IsWindow(hwnd)) {
+        PostMessageW(hwnd, kMsgSettingsChanged, 0, 0);
     }
 }
 
 void Uninit() {
-    if (g_hwnd && IsWindow(g_hwnd)) {
-        PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
-    }
     if (g_workerThread) {
-        WaitForSingleObject(g_workerThread, 5000);
+        WaitForSingleObject(g_workerThread, INFINITE);
         CloseHandle(g_workerThread);
         g_workerThread = nullptr;
+    }
+    HWND progman = g_progman.load();
+    if (progman && IsWindow(progman)) {
+        RunFromWindowThread(progman, DestroyOnProgmanThread, nullptr);
+    } else if (HWND hwnd = g_hwnd.exchange(nullptr)) {
+        if (IsWindow(hwnd)) RunFromWindowThread(hwnd, DestroyOnProgmanThread, nullptr);
     }
 }
 
@@ -2255,6 +2455,9 @@ BOOL Wh_ModInit() {
     if (g_hostMode == HostMode::Unsupported) return FALSE;
 
     RefreshSharedSettings();
+    ModSettings initial = GetSettingsSnapshot();
+    if (g_hostMode == HostMode::LockScreen && !initial.enableOnLockScreen) return FALSE;
+    if (g_hostMode == HostMode::Desktop && !initial.enableOnDesktop) return FALSE;
 
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent) return FALSE;
