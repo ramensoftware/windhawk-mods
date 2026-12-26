@@ -30,9 +30,13 @@ device connect/disconnect events. Because any device event re-applies the
 configured levels, a microphone volume you changed by hand can be reset by an
 unrelated device connecting or disconnecting — this mod is meant to keep the
 configured levels in effect.
-Volumes are restored when the mod is disabled: each microphone's pre-mod
-level is remembered and put back automatically, so turning the mod off
-returns your devices to their previous state.
+
+When the mod is disabled cleanly, each microphone's pre-mod level (remembered
+in Windows local storage, so it survives restarts and crashes) is put back
+automatically. If a device is unavailable at that moment or the restore call
+fails, its volume may stay where this mod last set it; the remembered value is
+kept and retried on the next disable. Snapshots of devices that are no longer
+configured are restored when the mod starts again.
 */
 // ==/WindhawkModReadme==
 
@@ -140,19 +144,80 @@ bool ContainsCi(const std::wstring& text, const std::wstring& needle) {
     return StrStrIW(text.c_str(), needle.c_str()) != nullptr;
 }
 
+// ---- Volume rules helpers
+struct VolumeRule {
+    std::wstring device;  // exact id or name substring (case-insensitive)
+    int volume;           // percent, clamped to 0..100
+};
+
+// Reads the configured rules array from settings.
+std::vector<VolumeRule> CollectVolumeRules() {
+    std::vector<VolumeRule> rules;
+    for (int i = 0;; i++) {
+        WindhawkUtils::StringSetting deviceSetting =
+            WindhawkUtils::StringSetting::make(L"rules[%d].device", i);
+        if (!deviceSetting.get() || !*deviceSetting.get()) break;
+        int volume = ClampPercent(Wh_GetIntSetting(L"rules[%d].volume", i));
+        rules.push_back({deviceSetting.get(), volume});
+    }
+    return rules;
+}
+
+// Effective percent for a device: the first matching rule wins, otherwise the
+// global volume (-1 means "leave untouched").
+int EffectivePercent(const std::wstring& id, const std::wstring& name,
+                     int globalVolume, const std::vector<VolumeRule>& rules) {
+    for (const auto& rule : rules) {
+        if (rule.device == id ||
+            (!rule.device.empty() && ContainsCi(name, rule.device))) {
+            return rule.volume;
+        }
+    }
+    return globalVolume;
+}
+
 // ---- Pre-mod volume snapshots
 // Windows persists endpoint volumes, so without a snapshot a mod-disabled
 // state would keep whatever level this mod last wrote. Before the first write
 // to a device its current master volume is saved in local storage under
 // micVolumeSnapshot::<deviceId> as an int of millipercent (375 = 37.5%); on
-// worker exit every remembered level is restored and the keys deleted. A stale
-// key left by a crashed run is kept as-is, so restoring still returns the
-// original pre-mod level. Wh_GetIntValue's -1 default tells "no snapshot"
-// apart from a stored 0 (mute).
+// worker exit every remembered level is restored, and its key is deleted only
+// after the restore call succeeds — a failed restore keeps the key so the next
+// disable retries it. The set of snapshotted device ids is mirrored into local
+// storage (micSnapCount + micSnapDevice0..N) so snapshots survive mod restarts
+// and crashes: at startup, registered devices that this session will not write
+// to get their snapshot restored and cleaned up. Wh_GetIntValue's -1 default
+// tells "no snapshot" apart from a stored 0 (mute).
 std::vector<std::wstring> g_snapshotDevices;
 
 std::wstring SnapshotKey(const std::wstring& deviceId) {
     return L"micVolumeSnapshot::" + deviceId;
+}
+
+std::wstring SnapshotSlotKey(int index) {
+    wchar_t key[32];
+    swprintf(key, ARRAYSIZE(key), L"micSnapDevice%d", index);
+    return key;
+}
+
+// Loads the persistent device-id registry into g_snapshotDevices.
+void LoadSnapshotRegistry() {
+    int count = Wh_GetIntValue(L"micSnapCount", 0);
+    for (int i = 0; i < count; i++) {
+        wchar_t buffer[128];
+        size_t length = Wh_GetStringValue(SnapshotSlotKey(i).c_str(), buffer,
+                                          ARRAYSIZE(buffer));
+        if (length > 0) g_snapshotDevices.push_back(buffer);
+    }
+}
+
+// Persists the current device-id list to the registry.
+void SaveSnapshotRegistry() {
+    Wh_SetIntValue(L"micSnapCount", static_cast<int>(g_snapshotDevices.size()));
+    for (size_t i = 0; i < g_snapshotDevices.size(); i++) {
+        Wh_SetStringValue(SnapshotSlotKey(static_cast<int>(i)).c_str(),
+                          g_snapshotDevices[i].c_str());
+    }
 }
 
 void TrackSnapshotDevice(const std::wstring& id) {
@@ -160,6 +225,7 @@ void TrackSnapshotDevice(const std::wstring& id) {
         if (existing == id) return;
     }
     g_snapshotDevices.push_back(id);
+    SaveSnapshotRegistry();
 }
 
 // Saves the device's current level unless a snapshot already exists.
@@ -172,8 +238,11 @@ void CaptureSnapshot(IAudioEndpointVolume* volume, const std::wstring& id) {
                    static_cast<int>(current * 1000.0f + 0.5f));
 }
 
-// Puts every remembered level back and clears the snapshot keys. Called on
-// worker exit, before COM is uninitialized.
+// Puts every remembered level back and deletes each snapshot key only after a
+// successful SetMasterVolumeLevelScalar, so failures keep the key for retry on
+// the next disable. Devices whose restore failed (or that are no longer
+// present) stay in g_snapshotDevices and the registry. Called on worker exit,
+// before COM is uninitialized.
 void RestoreSnapshots(IMMDeviceEnumerator* sharedEnumerator) {
     ComPtr<IMMDeviceEnumerator> localEnumerator;
     IMMDeviceEnumerator* enumerator = sharedEnumerator;
@@ -185,28 +254,115 @@ void RestoreSnapshots(IMMDeviceEnumerator* sharedEnumerator) {
     }
     if (!enumerator) enumerator = localEnumerator.Get();
 
+    std::vector<std::wstring> remaining;
     for (const std::wstring& id : g_snapshotDevices) {
         std::wstring key = SnapshotKey(id);
         int stored = Wh_GetIntValue(key.c_str(), -1);
-        if (stored >= 0) {
-            ComPtr<IMMDevice> device;
-            ComPtr<IAudioEndpointVolume> volume;
-            float level = static_cast<float>(stored) / 1000.0f;
-            if (level < 0.0f) level = 0.0f;
-            if (SUCCEEDED(enumerator->GetDevice(id.c_str(), &device)) &&
-                SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume),
-                                           CLSCTX_ALL, nullptr,
-                                           (void**)volume.GetAddressOf()))) {
-                if (FAILED(volume->SetMasterVolumeLevelScalar(level, nullptr))) {
-                    Wh_Log(L"Failed to restore volume for device %s", id.c_str());
-                } else {
-                    Wh_Log(L"Restored pre-mod volume for device %s", id.c_str());
-                }
+        if (stored < 0) continue;  // nothing remembered — drop from registry
+        ComPtr<IMMDevice> device;
+        ComPtr<IAudioEndpointVolume> volume;
+        float level = static_cast<float>(stored) / 1000.0f;
+        if (level < 0.0f) level = 0.0f;
+        bool restored = false;
+        if (SUCCEEDED(enumerator->GetDevice(id.c_str(), &device)) &&
+            SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume),
+                                       CLSCTX_ALL, nullptr,
+                                       (void**)volume.GetAddressOf()))) {
+            if (SUCCEEDED(volume->SetMasterVolumeLevelScalar(level, nullptr))) {
+                Wh_Log(L"Restored pre-mod volume for device %s", id.c_str());
+                restored = true;
+            } else {
+                Wh_Log(L"Failed to restore volume for device %s", id.c_str());
             }
+        } else {
+            Wh_Log(L"Device %s unavailable for volume restore", id.c_str());
         }
-        Wh_DeleteValue(key.c_str());  // also clears stale keys from a crash
+        if (restored) {
+            Wh_DeleteValue(key.c_str());
+        } else {
+            remaining.push_back(id);  // keep key + registry entry for retry
+        }
     }
-    g_snapshotDevices.clear();
+    g_snapshotDevices = remaining;
+    SaveSnapshotRegistry();
+}
+
+// Restores snapshots of registered devices that this session will not write to
+// (removed from the rules, unplugged, or global volume left "untouched"), so
+// stale mod-written levels don't linger across restarts. Keys are deleted only
+// after a successful restore; failures keep the key for retry at the next
+// disable. Called once at worker startup, before volumes are applied.
+void RestoreStaleSnapshots(IMMDeviceEnumerator* enumerator) {
+    if (g_snapshotDevices.empty()) return;
+
+    int globalVolume = Wh_GetIntSetting(L"globalVolume");
+    if (globalVolume > 100) globalVolume = 100;
+    std::vector<VolumeRule> rules = CollectVolumeRules();
+
+    ComPtr<IMMDeviceCollection> devices;
+    if (FAILED(enumerator->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE,
+                                              &devices))) {
+        return;  // cannot enumerate — leave snapshots for the next attempt
+    }
+    UINT count = 0;
+    devices->GetCount(&count);
+
+    std::vector<std::wstring> stale;
+    for (const std::wstring& id : g_snapshotDevices) {
+        bool targeted = false;
+        for (UINT i = 0; i < count && !targeted; i++) {
+            ComPtr<IMMDevice> device;
+            if (FAILED(devices->Item(i, &device))) continue;
+            if (DeviceId(device.Get()) != id) continue;
+            std::wstring name = DeviceName(device.Get());
+            targeted = EffectivePercent(id, name, globalVolume, rules) >= 0;
+        }
+        if (!targeted) stale.push_back(id);
+    }
+
+    for (const std::wstring& id : stale) {
+        std::wstring key = SnapshotKey(id);
+        int stored = Wh_GetIntValue(key.c_str(), -1);
+        if (stored < 0) continue;
+        ComPtr<IMMDevice> device;
+        ComPtr<IAudioEndpointVolume> volume;
+        float level = static_cast<float>(stored) / 1000.0f;
+        if (level < 0.0f) level = 0.0f;
+        bool restored = false;
+        if (SUCCEEDED(enumerator->GetDevice(id.c_str(), &device)) &&
+            SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume),
+                                       CLSCTX_ALL, nullptr,
+                                       (void**)volume.GetAddressOf()))) {
+            if (SUCCEEDED(volume->SetMasterVolumeLevelScalar(level, nullptr))) {
+                Wh_Log(L"Restored stale snapshot for untargeted device %s",
+                       id.c_str());
+                restored = true;
+            } else {
+                Wh_Log(L"Failed to restore stale snapshot for device %s",
+                       id.c_str());
+            }
+        } else {
+            Wh_Log(L"Device %s unavailable for stale-snapshot restore",
+                   id.c_str());
+        }
+        if (restored) Wh_DeleteValue(key.c_str());
+    }
+
+    // Drop restored/absent entries from the in-memory list; keys that failed
+    // to restore stay registered for retry.
+    std::vector<std::wstring> kept;
+    for (const std::wstring& id : g_snapshotDevices) {
+        bool wasStale = false;
+        for (const std::wstring& s : stale) {
+            if (s == id) { wasStale = true; break; }
+        }
+        if (wasStale && Wh_GetIntValue(SnapshotKey(id).c_str(), -1) < 0) {
+            continue;  // restored and cleaned — no longer tracked
+        }
+        kept.push_back(id);
+    }
+    g_snapshotDevices = kept;
+    SaveSnapshotRegistry();
 }
 
 // Rebuilds the dropdown options for every rules[i].device entry. Skips the
@@ -261,15 +417,7 @@ void ApplyVolumes(IMMDeviceEnumerator* sharedEnumerator) {
     int globalVolume = Wh_GetIntSetting(L"globalVolume");  // -1 = leave untouched
     if (globalVolume > 100) globalVolume = 100;  // clamp: >1.0 would be rejected
 
-    // Collect configured device ids -> volume from the rules array.
-    std::vector<std::pair<std::wstring, int>> rules;
-    for (int i = 0;; i++) {
-        WindhawkUtils::StringSetting deviceSetting =
-            WindhawkUtils::StringSetting::make(L"rules[%d].device", i);
-        if (!deviceSetting.get() || !*deviceSetting.get()) break;
-        int volume = ClampPercent(Wh_GetIntSetting(L"rules[%d].volume", i));
-        rules.emplace_back(deviceSetting.get(), volume);
-    }
+    std::vector<VolumeRule> rules = CollectVolumeRules();
 
     ComPtr<IMMDeviceEnumerator> localEnumerator;
     IMMDeviceEnumerator* enumerator = sharedEnumerator;
@@ -296,14 +444,7 @@ void ApplyVolumes(IMMDeviceEnumerator* sharedEnumerator) {
         std::wstring id = DeviceId(device.Get());
         std::wstring name = DeviceName(device.Get());
 
-        int percent = globalVolume;  // default for unselected devices
-        for (const auto& rule : rules) {
-            if (rule.first == id ||
-                (!rule.first.empty() && ContainsCi(name, rule.first))) {
-                percent = rule.second;
-                break;
-            }
-        }
+        int percent = EffectivePercent(id, name, globalVolume, rules);
         if (percent < 0) continue;  // global volume left at "untouched"
 
         ComPtr<IAudioEndpointVolume> volume;
@@ -392,6 +533,11 @@ DWORD WINAPI WorkerThread(LPVOID) {
         watching = SUCCEEDED(
             enumerator->RegisterEndpointNotificationCallback(watcher));
     }
+
+    // Recover snapshots from previous runs and clean up devices this session
+    // will not write to before applying any volumes.
+    LoadSnapshotRegistry();
+    RestoreStaleSnapshots(enumerator.Get());
 
     RefreshDeviceOptions(enumerator.Get());
     ApplyVolumes(enumerator.Get());
