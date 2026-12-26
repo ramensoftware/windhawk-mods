@@ -351,7 +351,7 @@ HWND WINAPI CreateWindowExW_Hook(
 	HWND hWndParent, HMENU hMenu, HINSTANCE hInstance, LPVOID lpParam)
 {
 	bool isPossibleEdit = hWndParent &&
-						  ((ULONG_PTR)lpClassName <= 0xFFFF || _wcsicmp(lpClassName, L"Edit") == 0);
+						  (IS_INTRESOURCE(lpClassName) || _wcsicmp(lpClassName, L"Edit") == 0);
 	bool isTargetParent = isPossibleEdit && IsDesktopListView(hWndParent);
 	HWND hWnd = CreateWindowExW_Original(
 		dwExStyle, lpClassName, lpWindowName, dwStyle,
@@ -359,7 +359,7 @@ HWND WINAPI CreateWindowExW_Hook(
 
 	if (hWnd && isTargetParent)
 	{
-		bool isEdit = (ULONG_PTR)lpClassName > 0xFFFF;
+		bool isEdit = !IS_INTRESOURCE(lpClassName);
 		if (!isEdit)
 		{
 			WCHAR cls[32];
@@ -368,15 +368,6 @@ HWND WINAPI CreateWindowExW_Hook(
 		if (isEdit)
 		{
 			g_desktopEditWnd = hWnd;
-			if (nWidth > 0 && nHeight > 0)
-			{
-				int x = X, y = Y, w = nWidth, h = nHeight;
-				AdjustEditBounds(hWnd, hWndParent, x, y, w, h, true, nullptr);
-				if (w != nWidth || h != nHeight || x != X)
-				{
-					SetWindowPos(hWnd, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
-				}
-			}
 		}
 	}
 	return hWnd;
