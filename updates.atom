@@ -2,12 +2,28 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-26T09:04:04.000Z</updated>
+    <updated>2026-12-26T10:00:33.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Folder Bookmarks Bar 0.8.40]]></title>
+        <id>https://windhawk.net/mods/explorer-folder-bookmarks-bar#4858e036b2610133d99e1c6e7dcff81e8adb5b4b</id>
+        <link href="https://windhawk.net/mods/explorer-folder-bookmarks-bar"/>
+        <updated>2026-12-26T10:00:33.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New: <strong>Folder icon size</strong> and <strong>Folder font size</strong> settings for bookmark and recent-folder buttons. Changes apply to open windows right away.</li>
+<li>New: right-click <strong>+</strong> and choose <strong>Sort by name</strong> to sort the bookmarks once, from A to Z. Numbers sort naturally (Folder 2 before Folder 10), folders with the same name are ordered by path, and you can still drag bookmarks to rearrange them.</li>
+<li>Fixed: portable Windhawk now keeps the bookmarks when there is more than one.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Maxim Fomin</name>
+            <uri>https://github.com/MaxITService</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 8/8.1 Network Flyout Recreation 2.0.0]]></title>
         <id>https://windhawk.net/mods/win8-network-flyout-restorer#91ca499a60a75a98d09ccf5b93ace3ab3e29f9a4</id>
@@ -765,30 +781,6 @@ back.</li>
         <author>
             <name>akilluminati47</name>
             <uri>https://github.com/akilluminati47</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.2.0]]></title>
-        <id>https://windhawk.net/mods/skyglass-live-weather#bf8273712a81084398f409d4b06d64123e6f1b7f</id>
-        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
-        <updated>2026-12-24T16:02:18.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>New: volumetric clouds. They grow, tear and drift with the real wind, and follow the low, middle and high cloud layers of the forecast.</li>
-<li>New: gusty wind, lightning bolts, snow that piles up, better fog and northern lights, sunbeams and distant rain.</li>
-<li>New: drag along the graph under the hours to play the day forward. Tap a day of the week to see its hours.</li>
-<li>New: the forecast says in how many minutes rain or snow starts or stops.</li>
-<li>New: weather on the lock screen instead of the Windows widgets. Off by default. Thanks to Reizaru404 for pointing out that it is possible.</li>
-<li>New: weather on the taskbars of all monitors. Off by default: it is new and has been tested little. Requested by hoangqt6c.</li>
-<li>New: Hungarian. Requested by Ladis92.</li>
-<li>Touchpad scrolling: support for touchpads that report one finger at a time, and a mouse wheel no longer turns it off.</li>
-<li>Smoother motion on the taskbar: leaves, clouds, rain and snow no longer jerk.</li>
-<li>The moon no longer turns over at midnight.</li>
-<li>Labels are centered; the bright spot under the mouse in the forecast is gone.</li>
-</ul>
-]]></content>
-        <author>
-            <name>EvZem</name>
-            <uri>https://github.com/EvZem1</uri>
         </author>
     </entry>
 </feed>

@@ -1,3 +1,9 @@
+## 0.8.40 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4858e036b2610133d99e1c6e7dcff81e8adb5b4b/mods/explorer-folder-bookmarks-bar.wh.cpp))
+
+* New: **Folder icon size** and **Folder font size** settings for bookmark and recent-folder buttons. Changes apply to open windows right away.
+* New: right-click **+** and choose **Sort by name** to sort the bookmarks once, from A to Z. Numbers sort naturally (Folder 2 before Folder 10), folders with the same name are ordered by path, and you can still drag bookmarks to rearrange them.
+* Fixed: portable Windhawk now keeps the bookmarks when there is more than one.
+
 ## 0.8.35 ([Oct 11, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c6bcbda4c69d98e2ad36b0ae913b6228579b3c04/mods/explorer-folder-bookmarks-bar.wh.cpp))
 
 * New: **Ctrl+B** shortcut (off by default) bookmarks the current folder or removes its bookmark. With folders selected in the file list, it bookmarks them all, or removes them if all are already bookmarked.

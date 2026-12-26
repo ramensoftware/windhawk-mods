@@ -8061,7 +8061,7 @@
         "ratingUsers": 28,
         "reviews": 0,
         "trendingSorting": -0.6308749808296159,
-        "updated": 1791720124000,
+        "updated": 1798279233000,
         "users": 306
       },
       "metadata": {
@@ -8077,7 +8077,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Folder Bookmarks Bar",
-        "version": "0.8.35"
+        "version": "0.8.40"
       }
     },
     "explorer-folder-hover-menu": {
