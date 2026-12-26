@@ -4,7 +4,7 @@
 // @name:ru-RU      Taskbar Reveal Pill — полоска панели задач
 // @description     Click or hover over a small bar at the bottom of each monitor to show the Windows 11 taskbar without resizing maximized windows.
 // @description:ru-RU Показывает панель задач Windows 11 по щелчку или наведению на полоску внизу каждого экрана, не меняя размер развёрнутых окон.
-// @version         1.4.0
+// @version         1.5.2
 // @author          Rival
 // @github          https://github.com/Tri3XFox
 // @license         MIT
@@ -37,9 +37,17 @@ displays share one set of options, but each taskbar opens independently.
 Sizes are in pixels at 100% scaling. Appearance changes keep open taskbars open.
 
 **Appearance:** set a custom color such as `#36C5FF` for either display group.
-Leave it blank to inherit the shared color. A radius of -1 gives fully round
-ends, 0 gives square corners, and positive values are in pixels, capped at
-half the thickness. In click mode, clicks on the pill do not reach the app
+Leave it blank to inherit the shared color. In Manual mode, 0–100 adjusts
+only the corners, up to 35% of the thickness. Use -1 for a capsule.
+Presets replace width, thickness, color, transparency and corners without
+overwriting your manual values. Switching back to Manual restores them.
+
+**Input language:** a click-through badge follows the open secondary taskbar.
+The code comes from the focused app's keyboard layout, not the Windows UI
+language. Adjust its offsets to fit your taskbar theme. This is an indicator,
+not a layout switcher.
+
+In click mode, clicks on the pill do not reach the app
 beneath it. Windows can still reveal the taskbar for keyboard or notification
 requests. The pill disappears when system auto-hide is off.
 
@@ -77,9 +85,16 @@ Disable the mod to return to Windows' normal auto-hide behavior.
 Размеры указаны в пикселях при масштабе 100%. Изменение оформления не закрывает панели.
 
 **Внешний вид:** укажите свой цвет, например `#36C5FF`, или оставьте поле
-пустым для общего цвета. Радиус −1 даёт полностью круглые края, 0 — прямые
-углы, положительные значения ограничены половиной толщины. В режиме щелчка
-полоска перехватывает нажатия в своей области. Клавиатура и уведомления могут
+пустым для общего цвета. В ручном режиме 0–100 плавно скругляет только углы
+(до 35% толщины), −1 даёт капсулу. Готовый стиль задаёт ширину, толщину,
+цвет, прозрачность и углы. Вернитесь в ручной режим, чтобы восстановить свои
+значения. Режим вызова и положение полоски от стиля не зависят.
+
+**Язык ввода:** рядом с открытой дополнительной панелью отображается раскладка
+активного окна. Индикатор пропускает щелчки и не переключает язык. Его положение
+можно подстроить под тему панели.
+
+В режиме щелчка полоска перехватывает нажатия в своей области. Клавиатура и уведомления могут
 вызвать панель штатным способом. При отключении автоскрытия полоска исчезает.
 
 **Отличие от других модов:** вместо невидимой зоны у края экрана или сочетания
@@ -111,6 +126,27 @@ Windows внутренние функции Проводника могут из
     - click: Щелчок — открыть / закрыть
     - hover: Наведение
     - native: Без полоски (Windows)
+- mainPreset: manual
+  $name: Primary display — appearance
+  $name:ru-RU: Основной экран — стиль полоски
+  $description: Presets override width, thickness, transparency, color and corners. Select Manual to use the fields below.
+  $description:ru-RU: Стиль задаёт ширину, толщину, прозрачность, цвет и углы. Для своих значений выберите ручной режим.
+  $options:
+    - manual: Manual
+    - frost: Frost · 240 × 8
+    - slate: Graphite · 280 × 10
+    - surf: Lagoon · 210 × 7
+    - peach: Apricot · 188 × 9
+    - line: Silver line · 320 × 4
+    - classic: Pearl capsule · 164 × 6
+  $options:ru-RU:
+    - manual: Ручной режим
+    - frost: Иней · 240 × 8
+    - slate: Графит · 280 × 10
+    - surf: Лагуна · 210 × 7
+    - peach: Абрикос · 188 × 9
+    - line: Серебряная нить · 320 × 4
+    - classic: Жемчужная капсула · 164 × 6
 - mainWidth: 260
   $name: Primary display — width (48–800 px)
   $name:ru-RU: Основной экран — ширина (48–800)
@@ -122,11 +158,11 @@ Windows внутренние функции Проводника могут из
   $name:ru-RU: Основной экран — оставлять полоску снизу при открытой панели
   $description: Click mode only. Turn off to move the pill above the open taskbar.
   $description:ru-RU: В режиме щелчка. Если выключить, полоска переместится над панелью.
-- mainRadius: -1
-  $name: Primary display — corner radius (px)
-  $name:ru-RU: Основной экран — радиус скругления (пикс.)
-  $description: "-1 = fully rounded, 0 = square. Maximum: half the thickness."
-  $description:ru-RU: "−1 — капсула, 0 — прямые углы. Максимум — половина толщины."
+- mainRadius: 55
+  $name: Primary display — corner softness (0–100)
+  $name:ru-RU: Основной экран — скругление углов (0–100)
+  $description: "0 = square, 55 = subtle, 100 = soft rectangle. Only -1 makes a capsule."
+  $description:ru-RU: "0 — прямые углы, 55 — лёгкое скругление, 100 — мягкий прямоугольник. Только −1 даёт капсулу."
 - mainColor: ""
   $name: Primary display — custom color
   $name:ru-RU: Основной экран — свой цвет полоски
@@ -146,6 +182,27 @@ Windows внутренние функции Проводника могут из
     - click: Щелчок — открыть / закрыть
     - hover: Наведение
     - native: Без полоски (Windows)
+- secondPreset: manual
+  $name: Secondary displays — appearance
+  $name:ru-RU: Дополнительные экраны — стиль полоски
+  $description: Presets override width, thickness, transparency, color and corners. Select Manual to use the fields below.
+  $description:ru-RU: Стиль задаёт ширину, толщину, прозрачность, цвет и углы. Для своих значений выберите ручной режим.
+  $options:
+    - manual: Manual
+    - frost: Frost · 240 × 8
+    - slate: Graphite · 280 × 10
+    - surf: Lagoon · 210 × 7
+    - peach: Apricot · 188 × 9
+    - line: Silver line · 320 × 4
+    - classic: Pearl capsule · 164 × 6
+  $options:ru-RU:
+    - manual: Ручной режим
+    - frost: Иней · 240 × 8
+    - slate: Графит · 280 × 10
+    - surf: Лагуна · 210 × 7
+    - peach: Абрикос · 188 × 9
+    - line: Серебряная нить · 320 × 4
+    - classic: Жемчужная капсула · 164 × 6
 - secondWidth: 260
   $name: Secondary displays — width (48–800 px)
   $name:ru-RU: Дополнительные экраны — ширина (48–800)
@@ -157,11 +214,11 @@ Windows внутренние функции Проводника могут из
   $name:ru-RU: Дополнительные экраны — оставлять полоску снизу при открытой панели
   $description: Click mode only. Turn off to move the pill above the open taskbar.
   $description:ru-RU: В режиме щелчка. Если выключить, полоска переместится над панелью.
-- secondRadius: -1
-  $name: Secondary displays — corner radius (px)
-  $name:ru-RU: Дополнительные экраны — радиус скругления (пикс.)
-  $description: "-1 = fully rounded, 0 = square. Maximum: half the thickness."
-  $description:ru-RU: "−1 — капсула, 0 — прямые углы. Максимум — половина толщины."
+- secondRadius: 55
+  $name: Secondary displays — corner softness (0–100)
+  $name:ru-RU: Дополнительные экраны — скругление углов (0–100)
+  $description: "0 = square, 55 = subtle, 100 = soft rectangle. Only -1 makes a capsule."
+  $description:ru-RU: "0 — прямые углы, 55 — лёгкое скругление, 100 — мягкий прямоугольник. Только −1 даёт капсулу."
 - secondColor: ""
   $name: Secondary displays — custom color
   $name:ru-RU: Дополнительные экраны — свой цвет полоски
@@ -170,6 +227,17 @@ Windows внутренние функции Проводника могут из
 - secondTransparency: 22
   $name: Secondary displays — transparency (0–95%, 0 is opaque)
   $name:ru-RU: Дополнительные экраны — прозрачность в % (0 — сплошная, до 95)
+- showLanguage: true
+  $name: Secondary displays — show input language
+  $name:ru-RU: Дополнительные экраны — показывать язык ввода
+  $description: Display the active keyboard language beside the open taskbar. Clicks pass through.
+  $description:ru-RU: Рядом с открытой панелью видна раскладка активного окна. Индикатор пропускает щелчки.
+- languageX: 0
+  $name: Language indicator — horizontal offset (px, positive moves right)
+  $name:ru-RU: Язык — сдвиг по горизонтали в пикселях (плюс вправо)
+- languageY: 0
+  $name: Language indicator — vertical offset (px, positive moves down)
+  $name:ru-RU: Язык — сдвиг по вертикали в пикселях (плюс вниз)
 - height: 5
   $name: Pill thickness (2–16 px)
   $name:ru-RU: Толщина (2–16)
@@ -221,12 +289,15 @@ struct Screen {
   Mode mode;
   int width, gap, alpha;
   bool bottom = false;
-  int radius = -1;
+  int radius = 55;
+  int height = 5;
   COLORREF customColor = CLR_INVALID;
 };
 struct Config {
   Screen main, second;
-  int height, trigger, delay;
+  int trigger, delay;
+  bool showLanguage;
+  int languageX, languageY;
   bool onlyPill, fullscreenGuard, useAccent;
   COLORREF color;
 } cfg;
@@ -280,7 +351,7 @@ bool geometry(HWND bar, Zone& z) {
   int x = m.left + (m.right - m.left - w) / 2;
   int y =
       (z.hidden || screen.bottom) ? m.bottom - px(screen.gap) : r.top - px(11);
-  z.line = {x, y - px(config.height), x + w, y};
+  z.line = {x, y - px(screen.height), x + w, y};
   z.hit = {x, std::min<LONG>(z.line.top, m.bottom - px(config.trigger)), x + w,
            m.bottom};
   return true;
@@ -355,6 +426,32 @@ void WINAPI onHideSecond(void* self, bool flag) {
 }
 void* hostTable;
 std::atomic<HWND> bypass{nullptr};
+
+// The notification area can request Unhide directly, without timer 3 or
+// an XAML edge expansion. Guard only the exposed sliver of this hidden
+// taskbar. Pill actions call the original functions directly.
+bool suppressEdgeReveal(HWND bar) {
+  if (!bar || bypass == bar || lockedOpen(bar) || !blockEdge(bar)) return false;
+  RECT tray{};
+  POINT point{};
+  if (!GetWindowRect(bar, &tray) || !GetCursorPos(&point) ||
+      !PtInRect(&tray, point) ||
+      MonitorFromPoint(point, MONITOR_DEFAULTTONULL) !=
+          MonitorFromWindow(bar, MONITOR_DEFAULTTONEAREST))
+    return false;
+  INPUT_MESSAGE_SOURCE source{};
+  if ((GetCurrentInputMessageSource(&source) && source.deviceType == IMDT_KEYBOARD) ||
+      (GetAsyncKeyState(VK_LWIN) & 0x8000) ||
+      (GetAsyncKeyState(VK_RWIN) & 0x8000))
+    return false;
+  return true;
+}
+void WINAPI onShowMain(void* self, int flags, int request) {
+  if (!suppressEdgeReveal(mainBar.load())) showMain(self, flags, request);
+}
+void WINAPI onShowSecond(void* self, int flags, int request) {
+  if (!suppressEdgeReveal(secondBar(self))) showSecond(self, flags, request);
+}
 
 // The transparent FluentGlass gap belongs to the tray HWND. Explorer's
 // timer would otherwise wait for the mouse to move away after a click.
@@ -538,18 +635,132 @@ constexpr COLORREF parsePillColor(std::wstring_view text) {
   return RGB(value >> 16, (value >> 8) & 255, value & 255);
 }
 
-constexpr int cornerDiameter(int radius, int height, int dpi) {
-  return radius < 0 ? height : std::min(height, (2 * radius * dpi + 48) / 96);
-}
-
 static_assert(parsePillColor(L"#36C5ff") == RGB(54, 197, 255));
 static_assert(parsePillColor(L"000000") == RGB(0, 0, 0));
 static_assert(parsePillColor(L"#12zz33") == CLR_INVALID &&
               parsePillColor(L"") == CLR_INVALID);
-static_assert(cornerDiameter(-1, 5, 96) == 5 && cornerDiameter(0, 10, 96) == 0);
-static_assert(cornerDiameter(3, 10, 96) == 6 &&
-              cornerDiameter(8, 10, 96) == 10);
-static_assert(cornerDiameter(2, 12, 144) == 6);
+// Presets are applied to the in-memory copy, never written to user settings.
+struct Preset {
+  std::wstring_view id;
+  int width, height, corners, transparency;
+  COLORREF color;
+};
+constexpr Preset kPresets[] = {
+    {L"frost", 240, 8, 65, 36, parsePillColor(L"E5F1FF")},
+    {L"slate", 280, 10, 48, 16, parsePillColor(L"272C35")},
+    {L"surf", 210, 7, 82, 14, parsePillColor(L"5EE4D6")},
+    {L"peach", 188, 9, 65, 12, parsePillColor(L"FFB187")},
+    {L"line", 320, 4, 38, 22, parsePillColor(L"DAE1EE")},
+    {L"classic", 164, 6, -1, 20, parsePillColor(L"F7F9FF")},
+};
+void applyPreset(Screen& screen, std::wstring_view id) {
+  for (const auto& preset : kPresets) {
+    if (preset.id != id) continue;
+    screen.width = preset.width;
+    screen.height = preset.height;
+    screen.radius = preset.corners;
+    screen.alpha = MulDiv(100 - preset.transparency, 255, 100);
+    screen.customColor = preset.color;
+    return;
+  }
+}
+
+// Limit the corner arc to 35% of the height, retaining a straight side even
+// at 100. The distinct -1 setting deliberately removes the flat sides.
+constexpr double cornerRadius(int amount, int height) {
+  return amount < 0 ? height * 0.5 : height * amount * 0.0035;
+}
+static_assert(cornerRadius(-1, 10) == 5 && cornerRadius(0, 10) == 0);
+static_assert(cornerRadius(100, 10) == 3.5);
+
+int cornerCoverage(int x, int y, int w, int h, double radius) {
+  x = std::min(x, w - x - 1);
+  y = std::min(y, h - y - 1);
+  if (x >= radius || y >= radius) return 255;
+  // Only the corner pixels need supersampling.
+  int inside = 0;
+  for (int sy = 0; sy < 8; ++sy) {
+    double dy = std::max(0.0, radius - y - (sy + 0.5) / 8);
+    for (int sx = 0; sx < 8; ++sx) {
+      double dx = std::max(0.0, radius - x - (sx + 0.5) / 8);
+      inside += dx * dx + dy * dy <= radius * radius;
+    }
+  }
+  return (inside * 255 + 32) / 64;
+}
+
+// UpdateLayeredWindow expects premultiplied BGRA. A zero-alpha pixel also
+// lets input through, unlike a solid rectangular hit-test region.
+DWORD premultiply(COLORREF color, int alpha) {
+  auto channel = [alpha](int v) -> DWORD { return (v * alpha + 127) / 255; };
+  return (static_cast<DWORD>(alpha) << 24) | (channel(GetRValue(color)) << 16) |
+         (channel(GetGValue(color)) << 8) | channel(GetBValue(color));
+}
+bool paintLayer(HWND window, const RECT& r, COLORREF color, int opacity,
+                double radius, PCWSTR label = nullptr) {
+  int w = r.right - r.left, h = r.bottom - r.top;
+  if (w <= 0 || h <= 0) return false;
+  BITMAPINFO info{};
+  info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+  info.bmiHeader.biWidth = w;
+  info.bmiHeader.biHeight = -h;
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  info.bmiHeader.biCompression = BI_RGB;
+  HDC dc = CreateCompatibleDC(nullptr);
+  if (!dc) return false;
+  void* bits = nullptr;
+  HBITMAP bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+  HGDIOBJ old = bitmap ? SelectObject(dc, bitmap) : nullptr;
+  if (!old) {
+    if (bitmap) DeleteObject(bitmap);
+    DeleteDC(dc);
+    return false;
+  }
+  auto pixels = static_cast<DWORD*>(bits);
+  if (label) {
+    // Use a grayscale mask, not subpixel ClearType on a transparent layer.
+    std::fill_n(pixels, w * h, 0u);
+    HFONT font = CreateFont(-MulDiv(13, h, 26), 0, 0, 0, FW_SEMIBOLD,
+                            FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                            CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                            DEFAULT_PITCH, L"Segoe UI");
+    HGDIOBJ previous = font ? SelectObject(dc, font) : nullptr;
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(255, 255, 255));
+    RECT bounds{0, 0, w, h};
+    DrawText(dc, label, -1, &bounds, DT_CENTER | DT_VCENTER | DT_SINGLELINE |
+                                          DT_NOPREFIX);
+    GdiFlush();
+    if (previous) SelectObject(dc, previous);
+    if (font) DeleteObject(font);
+  }
+  DWORD solid = premultiply(color, opacity);
+  for (int y = 0; y < h; ++y) {
+    for (int x = 0; x < w; ++x) {
+      DWORD& pixel = pixels[y * w + x];
+      int coverage = cornerCoverage(x, y, w, h, radius);
+      int ink = label ? static_cast<int>(pixel & 255) : 0;
+      if (ink) {
+        // Composite white text over the translucent badge.
+        int bg = (opacity * (255 - ink) + 127) / 255;
+        pixel = premultiply(color, bg) + 0x01010101u * ink;
+      } else {
+        pixel = coverage == 255 ? solid
+                                : premultiply(color, (coverage * opacity + 127) / 255);
+      }
+    }
+  }
+  POINT dest{r.left, r.top}, origin{};
+  SIZE size{w, h};
+  BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+  bool ok = UpdateLayeredWindow(window, nullptr, &dest, &size, dc, &origin,
+                                0, &blend, ULW_ALPHA) != FALSE;
+  SelectObject(dc, old);
+  DeleteObject(bitmap);
+  DeleteDC(dc);
+  return ok;
+}
 
 COLORREF accentColor() {
   DWORD color;
@@ -568,6 +779,7 @@ struct Pill {
   bool visible = false;
 };
 std::vector<Pill> pills;  // only the overlay thread accesses this
+bool accentDirty = false;  // overlay thread only
 LRESULT CALLBACK pillProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
   if (msg == WM_SETCURSOR && LOWORD(lp) == HTCLIENT) {
     SetCursor(LoadCursor(nullptr, IDC_ARROW));
@@ -580,17 +792,8 @@ LRESULT CALLBACK pillProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
       cfg.color = color;
       if (settingsPending && pending.useAccent) pending.color = color;
     }
-    InvalidateRect(h, nullptr, FALSE);
-    return 0;
-  }
-  if (msg == WM_PAINT) {
-    PAINTSTRUCT ps{};
-    HDC dc = BeginPaint(h, &ps);
-    HWND bar = reinterpret_cast<HWND>(GetWindowLongPtr(h, GWLP_USERDATA));
-    auto custom = screenFrom(bar, cfg).customColor;
-    SetDCBrushColor(dc, custom == CLR_INVALID ? cfg.color : custom);
-    FillRect(dc, &ps.rcPaint, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
-    EndPaint(h, &ps);
+    accentDirty = true;
+    SetEvent(updateEvent);
     return 0;
   }
   if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
@@ -626,9 +829,160 @@ BOOL CALLBACK collect(HWND bar, LPARAM data) {
     reinterpret_cast<std::vector<HWND>*>(data)->push_back(bar);
   return TRUE;
 }
-void discover(HINSTANCE instance) {
+// Language badges are separate from the pill: they also work when the
+// user selects Windows default or turns auto-hide off.
+struct Badge {
+  HWND bar, window;
+  LANGID language = 0;
+  ULONGLONG wideSince = 0;
+  RECT rect{};
+  bool visible = false;
+};
+std::vector<Badge> badges;  // overlay thread only
+
+LANGID inputLanguage(HWND foreground) {
+  if (!foreground) return 0;
+  DWORD thread = GetWindowThreadProcessId(foreground, nullptr);
+  if (!thread) return 0;
+  GUITHREADINFO info{};
+  info.cbSize = sizeof(info);
+  if (GetGUIThreadInfo(thread, &info) && info.hwndFocus) {
+    DWORD focusThread = GetWindowThreadProcessId(info.hwndFocus, nullptr);
+    if (focusThread) thread = focusThread;
+  }
+  return LOWORD(reinterpret_cast<ULONG_PTR>(GetKeyboardLayout(thread)));
+}
+
+void languageLabel(LANGID lang, wchar_t (&label)[16]) {
+  switch (PRIMARYLANGID(lang)) {
+    case LANG_RUSSIAN: wcscpy_s(label, L"РУС"); return;
+    case LANG_ENGLISH: wcscpy_s(label, L"ENG"); return;
+    case LANG_KAZAK: wcscpy_s(label, L"ҚАЗ"); return;
+  }
+  if (GetLocaleInfoW(MAKELCID(lang, SORT_DEFAULT), LOCALE_SISO639LANGNAME,
+                     label, ARRAYSIZE(label))) {
+    CharUpperBuffW(label, static_cast<DWORD>(wcslen(label)));
+  }
+}
+
+bool badgeBounds(HWND bar, RECT& out, bool& wide) {
+  RECT tray{};
+  MONITORINFO mi{};
+  mi.cbSize = sizeof(mi);
+  int dpi = GetDpiForWindow(bar);
+  if (!dpi || !IsWindowVisible(bar) || !GetWindowRect(bar, &tray) ||
+      !GetMonitorInfo(MonitorFromWindow(bar, MONITOR_DEFAULTTONEAREST), &mi))
+    return false;
+  auto px = [dpi](int v) { return MulDiv(v, dpi, 96); };
+  const RECT& m = mi.rcMonitor;
+  int w = px(46), h = px(26);
+  // While auto-hide slides, the tray window extends past the screen and
+  // Windows temporarily reports a screen-wide rectangular clipping region.
+  if (tray.bottom > m.bottom || tray.bottom < m.bottom - px(8) ||
+      tray.right - tray.left < tray.bottom - tray.top ||
+      m.right - m.left < w || m.bottom - m.top < h || covered(bar))
+    return false;
+
+  // A floating dock (e.g. WindowGlass with click-through) clips the tray
+  // HWND to the actual dock. Its region follows icon count and DPI.
+  RECT dock{0, 0, tray.right - tray.left, tray.bottom - tray.top};
+  HRGN region = CreateRectRgn(0, 0, 0, 0);
+  if (region) {
+    RECT bounds{};
+    int kind = GetWindowRgn(bar, region);
+    if (kind == SIMPLEREGION || kind == COMPLEXREGION) {
+      if (GetRgnBox(region, &bounds) > NULLREGION) dock = bounds;
+    }
+    DeleteObject(region);
+    if (kind == NULLREGION) return false;
+  }
+  OffsetRect(&dock, tray.left, tray.top);
+  wide = dock.left <= m.left + px(4) && dock.right >= m.right - px(4);
+  int gap = px(6);
+  int x = dock.right + gap;
+  if (x + w > m.right - gap) {
+    // Right-aligned docks: use the other end. Full-width taskbars: leave
+    // space for the clock and notification button at the right edge.
+    x = dock.left - gap - w;
+    if (x < m.left + gap) x = m.right - px(120) - w;
+  }
+  int y = dock.top + (dock.bottom - dock.top - h) / 2;
+  x = std::clamp<int>(x + px(cfg.languageX), m.left, m.right - w);
+  y += px(cfg.languageY);
+  y = std::clamp<int>(y, m.top, m.bottom - h);
+  out = {x, y, x + w, y + h};
+  return true;
+}
+
+void refreshBadge(Badge& badge, HWND foreground, bool force) {
+  RECT r{};
+  bool wide = false;
+  bool visible = badgeBounds(badge.bar, r, wide);
+  // A dock can regain its custom region a frame after reaching the bottom.
+  // Confirm a full-width tray before using the fallback beside the clock.
+  if (visible && wide) {
+    ULONGLONG now = GetTickCount64();
+    if (!badge.wideSince) badge.wideSince = now;
+    if (now - badge.wideSince < 80) visible = false;
+  } else {
+    badge.wideSince = 0;
+  }
+  LANGID lang = visible ? inputLanguage(foreground) : 0;
+  if (lang && badge.visible && lang == badge.language && EqualRect(&r, &badge.rect)) {
+    if (force)
+      SetWindowPos(badge.window, HWND_TOPMOST, 0, 0, 0, 0,
+                   SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+    return;
+  }
+  wchar_t label[16]{};
+  if (lang) languageLabel(lang, label);
+  if (label[0] &&
+      paintLayer(badge.window, r, RGB(25, 30, 41), 218,
+                 (r.bottom - r.top) * 0.32, label) &&
+      SetWindowPos(badge.window, HWND_TOPMOST, 0, 0, 0, 0,
+                   SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)) {
+    badge.rect = r;
+    badge.language = lang;
+    badge.visible = true;
+    SetWindowText(badge.window, label);
+  } else if (badge.visible) {
+    ShowWindow(badge.window, SW_HIDE);
+    badge.visible = false;
+  }
+}
+
+void discoverBadges(HINSTANCE instance, const std::vector<HWND>& bars) {
+  std::erase_if(badges, [&](Badge& badge) {
+    if (cfg.showLanguage &&
+        std::find(bars.begin(), bars.end(), badge.bar) != bars.end())
+      return false;
+    DestroyWindow(badge.window);
+    return true;
+  });
+  if (!cfg.showLanguage) return;
+  for (HWND bar : bars) {
+    if (&screenFrom(bar, cfg) != &cfg.second ||
+        std::any_of(badges.begin(), badges.end(),
+                    [bar](const Badge& b) { return b.bar == bar; }))
+      continue;
+    HWND h = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT |
+                                WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+                            kClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
+                            instance, nullptr);
+    if (h) badges.push_back({bar, h});
+  }
+}
+
+void discover(HINSTANCE instance, bool autoHide) {
   std::vector<HWND> bars;
   EnumWindows(collect, reinterpret_cast<LPARAM>(&bars));
+  discoverBadges(instance, bars);
+  if (!autoHide) {
+    active = false;
+    for (auto& pill : pills) releasePill(pill);
+    pills.clear();
+    return;
+  }
   std::erase_if(pills, [&](Pill& p) {
     if (std::find(bars.begin(), bars.end(), p.bar) != bars.end()) return false;
     releasePill(p);
@@ -669,16 +1023,14 @@ void refresh(Pill& p, bool force, bool restyle) {
       p.zone.hidden != z.hidden) {
     p.zone = z;
     auto& r = z.line;
-    int w = r.right - r.left, h = r.bottom - r.top;
-    int diameter = cornerDiameter(p.screen->radius, h, GetDpiForWindow(p.bar));
-    HRGN shape = diameter < 2 ? CreateRectRgn(0, 0, w, h)
-                              : CreateRoundRectRgn(0, 0, w + 1, h + 1, diameter,
-                                                   diameter);
-    if (shape && !SetWindowRgn(p.window, shape, FALSE)) DeleteObject(shape);
-    SetLayeredWindowAttributes(p.window, 0, p.screen->alpha, LWA_ALPHA);
-    p.visible = SetWindowPos(p.window, HWND_TOPMOST, r.left, r.top, w, h,
-                             SWP_NOACTIVATE | SWP_SHOWWINDOW) != FALSE;
-    InvalidateRect(p.window, nullptr, FALSE);
+    const auto& sc = *p.screen;
+    COLORREF color = sc.customColor == CLR_INVALID ? cfg.color : sc.customColor;
+    p.visible = paintLayer(p.window, r, color, sc.alpha,
+                           cornerRadius(sc.radius, r.bottom - r.top)) &&
+                SetWindowPos(p.window, HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                                 SWP_SHOWWINDOW) != FALSE;
+    if (!p.visible) ShowWindow(p.window, SW_HIDE);
     if (p.visible)
       SetProp(p.bar, kReady, p.window);
     else
@@ -714,7 +1066,8 @@ DWORD WINAPI overlayThread(void*) {
     HWND foreground = GetForegroundWindow();
     bool force = lastForeground != foreground;
     lastForeground = foreground;
-    bool restyle = false;
+    bool restyle = accentDirty;
+    accentDirty = false;
     if (settingsPending.load()) {
       const auto old = cfg;
       {
@@ -740,22 +1093,23 @@ DWORD WINAPI overlayThread(void*) {
       APPBARDATA state{};
       state.cbSize = sizeof(state);
       autoHide = (SHAppBarMessage(ABM_GETSTATE, &state) & ABS_AUTOHIDE) != 0;
-      if (autoHide)
-        discover(wc.hInstance);
-      else {
-        active = false;
-        for (auto& pill : pills) releasePill(pill);
-        pills.clear();
-      }
+      discover(wc.hInstance, autoHide);
       nextScan = now + 3000;
       force = true;
     }
-    if (force || result == WAIT_OBJECT_0 + 1 || now >= nextRefresh) {
+    if (restyle || force || result == WAIT_OBJECT_0 + 1 || now >= nextRefresh) {
       for (auto& p : pills) refresh(p, force, restyle);
+      for (auto& badge : badges) refreshBadge(badge, foreground, force);
       nextRefresh = now + 220;
       active = !pills.empty();
     }
     wait = 220;
+    for (const auto& badge : badges) {
+      if (badge.wideSince && now < badge.wideSince + 80) {
+        wait = std::min<DWORD>(wait, badge.wideSince + 80 - now);
+        nextRefresh = std::min(nextRefresh, now + wait);
+      }
+    }
     POINT pt{};
     const bool anyHover =
         cfg.main.mode == Mode::Hover || cfg.second.mode == Mode::Hover;
@@ -782,6 +1136,8 @@ DWORD WINAPI overlayThread(void*) {
   active = false;
   for (auto& p : pills) releasePill(p);
   pills.clear();
+  for (auto& badge : badges) DestroyWindow(badge.window);
+  badges.clear();
   UnregisterClass(kClass, wc.hInstance);
   return 0;
 }
@@ -805,13 +1161,16 @@ static Config readSettings() {
                       L"secondTransparency");
   cfg.main.bottom = Wh_GetIntSetting(L"mainBottom") != 0;
   cfg.second.bottom = Wh_GetIntSetting(L"secondBottom") != 0;
-  cfg.height = read(L"height", 2, 16);
+  cfg.main.height = cfg.second.height = read(L"height", 2, 16);
+  cfg.showLanguage = Wh_GetIntSetting(L"showLanguage") != 0;
+  cfg.languageX = read(L"languageX", -2000, 2000);
+  cfg.languageY = read(L"languageY", -120, 120);
   cfg.trigger = read(L"trigger", 1, 36);
   cfg.delay = read(L"delay", 0, 1000);
   cfg.onlyPill = Wh_GetIntSetting(L"onlyPill");
   cfg.fullscreenGuard = Wh_GetIntSetting(L"guard");
-  cfg.main.radius = read(L"mainRadius", -1, 8);
-  cfg.second.radius = read(L"secondRadius", -1, 8);
+  cfg.main.radius = read(L"mainRadius", -1, 100);
+  cfg.second.radius = read(L"secondRadius", -1, 100);
   auto customColor = [](PCWSTR key) {
     auto text = WindhawkUtils::StringSetting::make(key);
     COLORREF color = parsePillColor(text.get());
@@ -822,6 +1181,12 @@ static Config readSettings() {
   };
   cfg.main.customColor = customColor(L"mainColor");
   cfg.second.customColor = customColor(L"secondColor");
+  auto apply = [](Screen& screen, PCWSTR key) {
+    auto preset = WindhawkUtils::StringSetting::make(key);
+    applyPreset(screen, preset.get());
+  };
+  apply(cfg.main, L"mainPreset");
+  apply(cfg.second, L"secondPreset");
   auto tone = WindhawkUtils::StringSetting::make(L"tone");
   cfg.color = RGB(247, 249, 255);
   if (!wcscmp(tone, L"dark")) cfg.color = RGB(27, 30, 38);
@@ -844,9 +1209,9 @@ BOOL Wh_ModInit() {
   WindhawkUtils::SYMBOL_HOOK taskbarHooks[] = {
       {{L"const TrayUI::`vftable'{for `ITrayComponentHost'}"}, &hostTable},
       {{L"public: virtual void __cdecl TrayUI::Unhide(enum TrayCommon::TrayUnhideFlags,enum TrayCommon::UnhideRequest)"},
-       &showMain},
+       &showMain, onShowMain},
       {{L"private: void __cdecl CSecondaryTray::_Unhide(enum TrayCommon::TrayUnhideFlags,enum TrayCommon::UnhideRequest)"},
-       &showSecond},
+       &showSecond, onShowSecond},
       {{L"public: void __cdecl TrayUI::_Hide(void)"}, &hideMain, onHideMain},
       {{L"private: void __cdecl CSecondaryTray::_AutoHide(bool)"},
        &hideSecond,
