@@ -2140,9 +2140,11 @@ static Button CreateChevron(UINT dpi, bool lightTheme, bool vertical,
     if (options.chevronBackground)
         SetRestBackground(chevron, SolidColorBrush(*options.chevronBackground));
     if (options.chevronHover) {
-        chevron.Resources().Insert(
-            winrt::box_value(L"ButtonBackgroundPointerOver"),
-            SolidColorBrush(*options.chevronHover));
+        // Also while pressed: the theme's color would flash at each click.
+        SolidColorBrush hover(*options.chevronHover);
+        for (auto key : {L"ButtonBackgroundPointerOver",
+                         L"ButtonBackgroundPressed"})
+            chevron.Resources().Insert(winrt::box_value(key), hover);
     }
     return chevron;
 }
@@ -2533,6 +2535,26 @@ static void RemoveBar() {
 // while the menu is open, or as it closes, it does not open it again.
 constexpr DWORD kChevronCloseMs = 200;
 
+// While its menu is open, the chevron keeps its hover color, as the chevron of
+// the notification area does, though the menu takes the pointer from it; then
+// it gets back its color at rest. Its background shows in every state.
+static void HoldChevronHover(bool hold) {
+    if (!g_bar || !g_bar->chevron)
+        return;
+    auto chevron = g_bar->chevron.as<Button>();
+    auto key = winrt::box_value(hold ? L"ButtonBackgroundPointerOver"
+                                     : L"ButtonBackground");
+    IInspectable value = chevron.Resources().TryLookup(key);
+    if (!value && hold) {
+        try {  // the theme's, if Explorer gives it
+            value = Application::Current().Resources().TryLookup(key);
+        } catch (...) {
+        }
+    }
+    if (auto brush = value.try_as<Brush>())
+        chevron.Background(brush);
+}
+
 static void OnChevronPressed(IInspectable const&,
                              Input::PointerRoutedEventArgs const&) {
     if (!g_bar)
@@ -2561,10 +2583,12 @@ static void OpenChevronMenu(FrameworkElement const& chevron) {
     rect.top = window.top + std::lround(origin.Y * scale);
     rect.right = rect.left + std::lround(chevron.ActualWidth() * scale);
     rect.bottom = rect.top + std::lround(chevron.ActualHeight() * scale);
+    HoldChevronHover(true);
     RunOnNewThread([items = g_bar->hidden, dpi = g_bar->dpi, rect,
                     vertical = g_bar->vertical, edit = g_bar->edit,
-                    widths = g_bar->menuWidths] {
+                    widths = g_bar->menuWidths, taskbar = g_bar->taskbar] {
         ShowHiddenItemsMenu(items, dpi, rect, vertical, edit, widths);
+        RunFromWindowThread(taskbar, [] { HoldChevronHover(false); });
     });
 }
 
