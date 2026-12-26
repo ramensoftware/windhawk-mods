@@ -6,7 +6,7 @@
 // @author          Gasased
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ld2d1 -ldwrite -ldwmapi -loleacc -lole32 -loleaut32 -luuid -lshcore -lshlwapi -lgdi32 -limm32
+// @compilerOptions -ld2d1 -ldwrite -ldwmapi -loleacc -lole32 -loleaut32 -luuid -lshcore -lshlwapi -lgdi32
 // @license         MIT
 // @github          https://github.com/Gasased
 // @homepage        https://github.com/Gasased/windhawk-language-selector
@@ -57,7 +57,7 @@ turn on *If there's no text cursor, show this panel at the mouse pointer*.
 ## Zed and other apps that draw their own cursor
 
 Some apps (Zed, for example) draw the text cursor themselves, and the mod can
-only find it from inside the app. To add such an app:
+only find it from inside the app. To add such an app (64-bit apps only):
 
 1. Open the **Advanced** tab of this mod.
 2. Under **Custom process inclusion list**, add the app's file name, e.g.
@@ -113,7 +113,7 @@ All settings, with animated examples:
   $name: Vertical offset (px)
 - noCursorClassic: true
   $name: If there's no text cursor, keep Windows' usual behavior
-  $description: Windows' own switcher appears in its usual place for Win+Space or Alt held + Shift, and a quick Alt+Shift shows nothing. Games and full-screen apps usually have no text cursor, so they get this too
+  $description: Only matters when Windows' own switcher is set to "Hide it". On - Windows' own switcher appears in its usual place for Win+Space or Alt held + Shift, and a quick Alt+Shift shows nothing. Off - nothing is shown at all, also not for Win+Space. Games and full-screen apps usually have no text cursor, so they get this too
 - noCursorMouse: false
   $name: If there's no text cursor, show this panel at the mouse pointer
   $description: Takes priority over the option above
@@ -205,6 +205,7 @@ All settings, with animated examples:
 #include <shellscalingapi.h>
 #include <shlwapi.h>
 #include <uiautomation.h>
+#include <windhawk_utils.h>
 
 #include <math.h>
 #include <algorithm>
@@ -243,10 +244,7 @@ struct {
 } g_s;
 
 static std::wstring StrSetting(PCWSTR name) {
-    PCWSTR v = Wh_GetStringSetting(name);
-    std::wstring s = v ? v : L"";
-    Wh_FreeStringSetting(v);
-    return s;
+    return WindhawkUtils::StringSetting::make(name).get();
 }
 
 static void LoadSettings() {
@@ -428,8 +426,8 @@ static bool RangeRect(IUIAutomationTextRange* r, RECT* out) {
         if (ok) {
             LONG x0 = (LONG)(rightEdge ? d[0] + d[2] : d[0]);
             *out = {x0, (LONG)d[1], x0 + 1, (LONG)(d[1] + d[3])};
-            SafeArrayUnaccessData(sa);
             ok = d[3] > 0;
+            SafeArrayUnaccessData(sa);
         }
         SafeArrayDestroy(sa);
         return ok;
@@ -616,7 +614,7 @@ static std::unordered_map<HWND, SeenCaret> g_seenCarets;
 static void RememberCaret(HWND fg, const GUITHREADINFO& gti) {
     SeenCaret s;
     if (!CaretFromWin32(gti, &s.caret) || !GetWindowRect(fg, &s.win)) return;
-    if (g_seenCarets.size() > 64) g_seenCarets.clear();  // ponytail: crude bound, closed windows pile up otherwise
+    if (g_seenCarets.size() > 64) g_seenCarets.clear();  // crude bound, closed windows pile up otherwise
     g_seenCarets[fg] = s;
 }
 
@@ -647,7 +645,7 @@ enum { WM_APP_RELOAD = WM_APP + 1, WM_APP_PLACE_NATIVE, WM_APP_FLYOUT_SEL, WM_AP
        WM_APP_FRAME };
 enum class State { Hidden, In, Shown, Out };
 
-static HWND g_hwnd;
+static std::atomic<HWND> g_hwnd;  // written by the popup thread, read by the hooks too
 static HANDLE g_thread;
 static HANDLE g_mutex;
 
@@ -656,6 +654,7 @@ static IDWriteFactory* g_dw;
 static ID2D1DCRenderTarget* g_rt;
 static HDC g_memDC;
 static HBITMAP g_dib;
+static HGDIOBJ g_origBitmap;  // the memory DC's own bitmap, goes back in before the DC is deleted
 static SIZE g_dibSize;
 
 static std::deque<LangItem> g_cache;  // per-HKL info, rebuilt on settings change; push_back keeps pointers valid
@@ -846,16 +845,20 @@ static bool g_dirty;  // the DIB doesn't hold the current panel picture
 
 static bool EnsureSurface(SIZE sz) {
     if (g_dib && sz.cx == g_dibSize.cx && sz.cy == g_dibSize.cy) return true;
-    if (g_dib) DeleteObject(g_dib), g_dib = nullptr;
     g_dirty = true;
     BITMAPINFO bi{{sizeof(BITMAPINFOHEADER), sz.cx, -sz.cy, 1, 32, BI_RGB}};
     void* bits;
-    g_dib = CreateDIBSection(g_memDC, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!g_dib) return false;
-    SelectObject(g_memDC, g_dib);
-    g_dibSize = sz;
+    HBITMAP dib = CreateDIBSection(g_memDC, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!dib) return false;
+    // a bitmap must not be deleted while it's selected into a DC: swap first
+    HGDIOBJ prev = SelectObject(g_memDC, dib);
+    if (g_dib) DeleteObject(g_dib);
+    else g_origBitmap = prev;
+    g_dib = dib;
     RECT rc{0, 0, sz.cx, sz.cy};
-    return SUCCEEDED(g_rt->BindDC(g_memDC, &rc));
+    bool bound = SUCCEEDED(g_rt->BindDC(g_memDC, &rc));
+    g_dibSize = bound ? sz : SIZE{};  // not bound: try again next time
+    return bound;
 }
 
 static bool g_dark;
@@ -952,7 +955,7 @@ static bool Draw(float e, float s, float m) {
         D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
             D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
         g_d2d->CreateDCRenderTarget(&props, &g_rt);
-        if (g_dib) DeleteObject(g_dib), g_dib = nullptr;  // forces BindDC on the new target
+        g_dibSize = {};  // forces BindDC on the new target
         return false;
     }
     return true;
@@ -1398,7 +1401,7 @@ static void WatchChord(ULONGLONG now) {
 // A key going down while the panel is up (outside the language hotkey and
 // Windows' switcher) = typing: hide. Keys already down when the panel came up
 // (Space still held after Win+Space) don't count, only new presses.
-// ponytail: sampled every 50 ms, a tap shorter than that is missed; typing taps are longer.
+// Sampled every 50 ms, a tap shorter than that is missed; typing taps are longer.
 static void WatchTyping() {
     static bool wasDown[256], watching;
     if (!g_s.hideOnTyping || (g_state != State::In && g_state != State::Shown)) {
@@ -1445,7 +1448,7 @@ static void Poll() {
 
     // Compared with what this same thread had before: an app can move the focus between threads (Alt does
     // it in some), and each thread has its own layout, so a different one there isn't a switch.
-    if (g_threadHkl.size() > 256) g_threadHkl.clear();  // ponytail: crude bound, ended threads pile up otherwise
+    if (g_threadHkl.size() > 256) g_threadHkl.clear();  // crude bound, ended threads pile up otherwise
     HKL& seen = g_threadHkl[tid];
     HKL before = seen;
     seen = hkl;
@@ -1581,6 +1584,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+
 static DWORD WINAPI PopupThread(void*) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -1593,12 +1598,12 @@ static DWORD WINAPI PopupThread(void*) {
 
     WNDCLASSW wc{};
     wc.lpfnWndProc = WndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = (HINSTANCE)&__ImageBase;  // the mod's own module, not explorer.exe
     wc.hCursor = LoadCursorW(nullptr, IDC_HAND);
     wc.lpszClassName = L"InlineLanguageSwitcher";
-    RegisterClassW(&wc);
-    g_hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
-                             L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
+    if (RegisterClassW(&wc))
+        g_hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
+                                 L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
     if (g_hwnd && g_rt && g_dw) {
         LoadHotkey();
         ApplyClickThrough();
@@ -1634,7 +1639,7 @@ static DWORD WINAPI PopupThread(void*) {
         CloseHandle(g_caretWake);
         CloseHandle(g_caretIdle);
     } else {
-        Wh_Log(L"init failed: hwnd=%p rt=%p dw=%p", g_hwnd, g_rt, g_dw);
+        Wh_Log(L"init failed: hwnd=%p rt=%p dw=%p", g_hwnd.load(), g_rt, g_dw);
         if (g_hwnd) DestroyWindow(g_hwnd);
     }
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
@@ -1642,9 +1647,10 @@ static DWORD WINAPI PopupThread(void*) {
     ReleaseFormats();
     g_cache.clear();
     g_items.clear();
-    if (g_dib) DeleteObject(g_dib);
-    if (g_memDC) DeleteDC(g_memDC);
     if (g_rt) g_rt->Release();
+    if (g_origBitmap) SelectObject(g_memDC, g_origBitmap);
+    if (g_memDC) DeleteDC(g_memDC);
+    if (g_dib) DeleteObject(g_dib);
     if (g_dw) g_dw->Release();
     if (g_d2d) g_d2d->Release();
     CoUninitialize();
@@ -1658,11 +1664,14 @@ BOOL Wh_ModInit() {
     GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
     if (_wcsicmp(PathFindFileNameW(exe), L"explorer.exe")) {
         // an app without a readable caret: only report its IME position (see CaretFromImeProp)
+        // (GetProcAddress: imm.h doesn't declare these dllimport, so &ImmSet... could be a stub in this module)
         HMODULE imm = LoadLibraryW(L"imm32.dll");
-        Wh_SetFunctionHook((void*)GetProcAddress(imm, "ImmSetCompositionWindow"), (void*)ImmSetCompositionWindow_Hook,
-                           (void**)&ImmSetCompositionWindow_Original);
-        Wh_SetFunctionHook((void*)GetProcAddress(imm, "ImmSetCandidateWindow"), (void*)ImmSetCandidateWindow_Hook,
-                           (void**)&ImmSetCandidateWindow_Original);
+        auto setComposition = (ImmSetCompositionWindow_t)GetProcAddress(imm, "ImmSetCompositionWindow");
+        auto setCandidate = (ImmSetCandidateWindow_t)GetProcAddress(imm, "ImmSetCandidateWindow");
+        if (setComposition)
+            WindhawkUtils::SetFunctionHook(setComposition, ImmSetCompositionWindow_Hook, &ImmSetCompositionWindow_Original);
+        if (setCandidate)
+            WindhawkUtils::SetFunctionHook(setCandidate, ImmSetCandidateWindow_Hook, &ImmSetCandidateWindow_Original);
         return TRUE;
     }
     // Explorer can run several processes; one popup is enough, and it has to be in the shell's,
@@ -1677,9 +1686,9 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
     LoadSettings();
-    if (void* iam = (void*)GetProcAddress(GetModuleHandleW(L"win32u.dll"), "NtUserEnableIAMAccess"))
-        Wh_SetFunctionHook(iam, (void*)NtUserEnableIAMAccess_Hook, (void**)&NtUserEnableIAMAccess_Original);
-    Wh_SetFunctionHook((void*)SetWindowPos, (void*)SetWindowPos_Hook, (void**)&SetWindowPos_Original);
+    if (auto iam = (NtUserEnableIAMAccess_t)GetProcAddress(GetModuleHandleW(L"win32u.dll"), "NtUserEnableIAMAccess"))
+        WindhawkUtils::SetFunctionHook(iam, NtUserEnableIAMAccess_Hook, &NtUserEnableIAMAccess_Original);
+    WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook, &SetWindowPos_Original);
     g_thread = CreateThread(nullptr, 0, PopupThread, nullptr, 0, nullptr);
     return TRUE;
 }
