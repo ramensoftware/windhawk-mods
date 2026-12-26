@@ -112,7 +112,8 @@ the button widths no longer looks like them.
   ![Large icons, 32 pixels](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/14-large-icons.png)
 - **Item names › Show** shows each item's name next to its icon. As in Windows
   98 and XP, the buttons are as wide as the widest, up to **Max width**, 96
-  pixels; **Width › Autosize** fits each to its name. Longer names end with
+  pixels; unlike them, only the names on the bar count, not those in the
+  chevron. **Width › Autosize** fits each to its name. Longer names end with
   "...", and the tooltip shows them whole.
 
   ![Item names, with the grippers of Windows XP](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/06-windowsxp-names.png)
@@ -268,8 +269,9 @@ author's mods repository.
   - Width: same
     $name: Width
     $description: >-
-      Same for all: as wide as the widest, as in Windows 98/XP. Autosize: each
-      fits its name, which breaks that look.
+      Same for all: as wide as the widest on the bar, as in Windows 98/XP
+      (which also counted the items in the chevron). Autosize: each fits its
+      name, which breaks that look.
     $options:
     - same: Same for all
     - autosize: Autosize
@@ -2533,27 +2535,15 @@ static void OpenChevronMenu(FrameworkElement const& chevron) {
 // As in Windows 98 and XP, a band narrowed to its minimum still shows its title
 // if it has one, else its first button with text, else its first 4 icons, and
 // the chevron if others are hidden. Icons in rows keep the rows of those 4.
-static double MinimumEndSpacing(Bar const& bar, BarOptions const& options,
-                                double buttonsLength, double buttonSize,
-                                double chevronLength) {
-    auto buttons = bar.buttons.Children();
-    size_t count = buttons.Size();
+// shownLength(n) is the length of the first n buttons, shown alone.
+template <typename ShownLength>
+static double MinimumEndSpacing(size_t count, BarOptions const& options,
+                                ShownLength const& shownLength,
+                                double buttonsLength, double chevronLength) {
     size_t shown = !options.title.empty() ? 0 : options.showText ? 1 : 4;
     if (shown >= count)
         return 0;  // nothing to hide
-    double room = 0;
-    if (bar.perRow) {
-        // Whole rows, rounded up.
-        size_t rows = (shown + bar.perRow - 1) / bar.perRow;
-        room = static_cast<double>(rows) * buttonSize;
-    } else {
-        for (size_t i = 0; i < shown; ++i) {
-            auto button = buttons.GetAt(static_cast<uint32_t>(i))
-                              .as<FrameworkElement>();
-            room += LengthOf(button, bar.vertical);
-        }
-    }
-    return std::ceil(room + chevronLength - buttonsLength);
+    return std::ceil(shownLength(shown) + chevronLength - buttonsLength);
 }
 
 // The settings that make the buttons longer or shorter, as a key: the stored
@@ -2786,27 +2776,35 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
 
     // Texts are measured once in the taskbar, with the font they get from it
     // and the template of the buttons, so that the widths match the drawing.
-    // As in Windows 98 and XP, the buttons then all take the widest width.
-    if (options.showText && !vertical) {
-        double widest = 0;
-        for (auto const& child : bar.buttons.Children()) {
-            auto button = child.as<FrameworkElement>();
+    // As in Windows 98 and XP, the buttons then all take the widest width:
+    // unlike them, that of the buttons shown only, so that the items hidden
+    // in the chevron change nothing on the bar.
+    std::vector<double> lengths;  // of each button, alone
+    for (auto const& child : bar.buttons.Children()) {
+        auto button = child.as<FrameworkElement>();
+        if (options.showText && !vertical)
             button.Width(std::ceil(MeasuredLength(button, false)));
-            widest = std::max(widest, button.Width());
-        }
-        if (options.sameWidth) {
-            for (auto const& child : bar.buttons.Children())
-                child.as<FrameworkElement>().Width(widest);
-        }
+        lengths.push_back(LengthOf(button, vertical));
     }
-    double buttonsLength = 0;
-    for (auto const& child : bar.buttons.Children())
-        buttonsLength += LengthOf(child.as<FrameworkElement>(), vertical);
-    if (bar.perRow) {
-        auto count = static_cast<int>(items.size());
-        int rows = (count + bar.perRow - 1) / bar.perRow;  // rounded up
-        buttonsLength = rows * buttonSize;
-    }
+    bool sameWidth = options.showText && !vertical && options.sameWidth;
+    auto perRow = static_cast<size_t>(bar.perRow);
+    // The length of the first n buttons, shown alone: icons in rows go by
+    // whole rows, and buttons of the same width take the widest of those n.
+    auto shownLength = [&](size_t n) {
+        if (perRow) {
+            size_t rows = (n + perRow - 1) / perRow;  // rounded up
+            return static_cast<double>(rows) * buttonSize;
+        }
+        double length = 0;
+        double widest = 0;
+        for (size_t i = 0; i < n; ++i) {
+            length += lengths[i];
+            widest = std::max(widest, lengths[i]);
+        }
+        return sameWidth ? static_cast<double>(n) * widest : length;
+    };
+    size_t count = lengths.size();
+    double buttonsLength = shownLength(count);
 
     // The spacing follows the buttons, so that the end gripper, if any,
     // stays against the taskbar buttons. Negative, it takes the room of the
@@ -2828,8 +2826,8 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     if (storedLength)
         endSpacing = Wh_GetIntValue(L"BandLength", 0) - buttonsLength;
     double chevronLength = ChevronLength(options, vertical);
-    double minimum = MinimumEndSpacing(bar, options, buttonsLength, buttonSize,
-                                       chevronLength);
+    double minimum = MinimumEndSpacing(count, options, shownLength,
+                                       buttonsLength, chevronLength);
     if (endSpacing < minimum) {
         // The setting cannot be changed from here: only reported.
         Wh_Log(L"End spacing %d is below its minimum, %d is used instead",
@@ -2847,25 +2845,22 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
         Wh_SetIntValue(L"BandLength", static_cast<int>(length));
     }
     double buttonsRoom = buttonsLength;
+    size_t shown = count;
     Button chevron{nullptr};
     if (endSpacing < 0) {
         buttonsRoom = buttonsLength + endSpacing - chevronLength;
-        double end = 0;
-        size_t index = 0;
-        for (auto const& child : bar.buttons.Children()) {
-            auto button = child.as<FrameworkElement>();
-            if (bar.perRow) {
-                size_t row = index / bar.perRow;  // the button's whole row
-                end = static_cast<double>(row + 1) * buttonSize;
-            } else {
-                end += LengthOf(button, vertical);
-            }
-            if (end > buttonsRoom) {
-                button.Visibility(Visibility::Collapsed);
-                auto& item = bar.hidden.emplace_back(items[index]);
-                item.pixels = {};
-            }
-            ++index;
+        // As many first buttons as fit whole. Their length only grows with
+        // their number: the first that no longer fits ends them.
+        shown = 0;
+        while (shown < count && shownLength(shown + 1) <= buttonsRoom)
+            ++shown;
+        for (size_t index = shown; index < count; ++index) {
+            bar.buttons.Children()
+                .GetAt(static_cast<uint32_t>(index))
+                .as<UIElement>()
+                .Visibility(Visibility::Collapsed);
+            auto& item = bar.hidden.emplace_back(items[index]);
+            item.pixels = {};
         }
 
         chevron = CreateChevron(dpi, lightTheme, vertical, buttonSize, options,
@@ -2891,6 +2886,11 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
         uint32_t buttonsIndex;
         if (bar.panel.Children().IndexOf(bar.buttons, buttonsIndex))
             bar.panel.Children().InsertAt(buttonsIndex + 1, chevron);
+    }
+    if (sameWidth && shown) {
+        double widest = shownLength(shown) / static_cast<double>(shown);
+        for (auto const& child : bar.buttons.Children())
+            child.as<FrameworkElement>().Width(widest);
     }
     double emptySpace = std::max(0.0, endSpacing);
     if (vertical) {
