@@ -101,28 +101,29 @@ If you enjoy these cursors, consider supporting development on [Buy Me a Coffee]
 #include <vector>
 
 struct CursorRole {
-    const wchar_t* regName;
+    DWORD ocrId;
     const wchar_t* fileName;
 };
 
+// OCR_* values written as numbers because windows.h is included before the mod code.
 static const CursorRole kRoles[] = {
-    {L"Arrow",       L"01_normal.cur"},
-    {L"Help",        L"02_help.cur"},
-    {L"AppStarting", L"03_working.ani"},
-    {L"Wait",        L"04_busy.ani"},
-    {L"Crosshair",   L"05_precision.cur"},
-    {L"IBeam",       L"06_text.cur"},
-    {L"NWPen",       L"07_handwriting.cur"},
-    {L"No",          L"08_unavailable.cur"},
-    {L"SizeNS",      L"09_size_ns.cur"},
-    {L"SizeWE",      L"10_size_we.cur"},
-    {L"SizeNWSE",    L"11_size_nwse.cur"},
-    {L"SizeNESW",    L"12_size_nesw.cur"},
-    {L"SizeAll",     L"13_move.cur"},
-    {L"UpArrow",     L"14_alternate.cur"},
-    {L"Hand",        L"15_link.cur"},
-    {L"Pin",         L"16_pin.cur"},
-    {L"Person",      L"17_person.cur"},
+    {32512, L"01_normal.cur"},
+    {32651, L"02_help.cur"},
+    {32650, L"03_working.ani"},
+    {32514, L"04_busy.ani"},
+    {32515, L"05_precision.cur"},
+    {32513, L"06_text.cur"},
+    {32631, L"07_handwriting.cur"},
+    {32648, L"08_unavailable.cur"},
+    {32645, L"09_size_ns.cur"},
+    {32644, L"10_size_we.cur"},
+    {32642, L"11_size_nwse.cur"},
+    {32643, L"12_size_nesw.cur"},
+    {32646, L"13_move.cur"},
+    {32516, L"14_alternate.cur"},
+    {32649, L"15_link.cur"},
+    {32671, L"16_pin.cur"},
+    {32672, L"17_person.cur"},
 };
 
 static std::wstring GetCacheBaseDir() {
@@ -180,35 +181,22 @@ static void ApplyPack(const std::wstring& packName, int cursorSize) {
         return;
     }
 
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", 0, KEY_SET_VALUE, &hKey) != ERROR_SUCCESS) {
-        return;
-    }
+    // Start from the user's own saved scheme so omitted roles never leak from the previous pack.
+    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
 
-    RegSetValueExW(hKey, nullptr, 0, REG_SZ,
-                   reinterpret_cast<const BYTE*>(packName.c_str()),
-                   static_cast<DWORD>((packName.size() + 1) * sizeof(wchar_t)));
-
-    DWORD baseSize = static_cast<DWORD>(cursorSize < 32 ? 32 : (cursorSize > 256 ? 256 : cursorSize));
-    RegSetValueExW(hKey, L"CursorBaseSize", 0, REG_DWORD,
-                   reinterpret_cast<const BYTE*>(&baseSize), sizeof(baseSize));
-
+    int clampedSize = cursorSize < 32 ? 32 : (cursorSize > 256 ? 256 : cursorSize);
     for (const auto& role : kRoles) {
         std::wstring localPath = packDir + L"\\" + role.fileName;
         if (!FileExistsNonEmpty(localPath)) {
             continue;
         }
-        RegSetValueExW(hKey, role.regName, 0, REG_SZ,
-                       reinterpret_cast<const BYTE*>(localPath.c_str()),
-                       static_cast<DWORD>((localPath.size() + 1) * sizeof(wchar_t)));
+        HANDLE hCur = LoadImageW(nullptr, localPath.c_str(), IMAGE_CURSOR,
+                                 clampedSize, clampedSize, LR_LOADFROMFILE);
+        if (hCur) {
+            SetSystemCursor(static_cast<HCURSOR>(hCur), role.ocrId);
+        }
     }
-    RegCloseKey(hKey);
-
-    SystemParametersInfoW(0x2029, 0,
-                          reinterpret_cast<PVOID>(static_cast<ULONG_PTR>(baseSize)),
-                          SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-    Wh_Log(L"Applied cursor pack: %s (size=%lu)", packName.c_str(), baseSize);
+    Wh_Log(L"Applied cursor pack in memory: %s (size=%d)", packName.c_str(), clampedSize);
 }
 
 static void ApplySelectedSettings() {
@@ -229,5 +217,6 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
-    // Keep last applied cursor scheme or restore manually in Mouse Properties.
+    // Reload the user's own saved cursor scheme without modifying the registry or profile.
+    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
 }
