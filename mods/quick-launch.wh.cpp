@@ -154,7 +154,9 @@ taskbar. Here, they are for looks only.
   cut with "..." in that menu. The bar keeps at least its title, else its first
   item, else its first 4 icons; the mod's log tells when a value is raised to
   that. Once narrowed, the bar keeps its length, as the band did, until you
-  change **End spacing**: new items are hidden.
+  change **End spacing**: new items are hidden. A bar too long for the taskbar
+  is hidden, so that the taskbar buttons keep their room; the mod's log tells
+  by how much.
 
   ![A narrowed bar and its chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/09-chevron.png)
 
@@ -1870,6 +1872,9 @@ struct Bar {
     double rowWidth = 0;    // of a vertical taskbar, for the buttons
     int perRow = 0;         // icons per row, if they wrap
     double gap = 0;  // currently added to the repeater's margin
+    // Where the notification area began when the bar was found too long for
+    // the taskbar: hidden, without its gap, until that room changes.
+    std::optional<double> tooLongAt;
     std::vector<Item> hidden;  // by the end spacing, without their icons
     bool chevronPressCloses = false;  // its menu, rather than opening it
     EditCommand edit;  // for the menus of the items
@@ -2382,9 +2387,10 @@ static void OnCaptureLost(IInspectable const& sender,
     SetEvent(g_reloadEvent);
 }
 
-static void SetGap(Bar& bar, double gap) {
+// Returns whether the gap changed, so the next layout pass measures it.
+static bool SetGap(Bar& bar, double gap) {
     if (bar.gap == gap)
-        return;
+        return false;
     // Adjust by the difference, to preserve what others add to the margin.
     // Next to the notification area, the margin keeps the taskbar buttons away
     // from the bar. On a vertical taskbar, the same above or below them.
@@ -2410,6 +2416,7 @@ static void SetGap(Bar& bar, double gap) {
         bar.nextToTray ? 0
                        : static_cast<int>(std::lround(
                              gap * bar.dpi / USER_DEFAULT_SCREEN_DPI));
+    return true;
 }
 
 // Runs on every layout pass of the taskbar, so it only writes what changed:
@@ -2433,23 +2440,43 @@ static void UpdateBarLayout() {
 
         // Along the taskbar: down a vertical one.
         double length = LengthOf(bar.panel, vertical);
-        SetGap(bar, kBarMargin + length);
-
-        // Where Start is drawn, so this includes its transform. That is off
-        // screen until the new margin has gone through a layout pass.
-        auto startPoint =
-            bar.start.TransformToVisual(bar.root).TransformPoint({});
+        // The notification area does not move with the margin.
         auto trayPoint =
             bar.tray.TransformToVisual(bar.root).TransformPoint({});
-        double startBegin = vertical ? startPoint.Y : startPoint.X;
+        double trayBegin = vertical ? trayPoint.Y : trayPoint.X;
+        // Too long, the bar stays hidden until the notification area moves.
+        if (bar.tooLongAt == trayBegin)
+            return;
+        bar.tooLongAt.reset();
+        bool moved = SetGap(bar, kBarMargin + length);
+
+        // Where Start will be drawn: its place in the layout, which follows
+        // the margin at once, less the transform that moves it back, which
+        // the drawing applies only later. Before the new margin has gone
+        // through a layout pass, that is off screen.
+        auto offset = bar.start.ActualOffset();
+        auto startPoint =
+            bar.startParent.as<UIElement>().TransformToVisual(bar.root)
+                .TransformPoint({offset.x, offset.y});
+        double startBegin = (vertical ? startPoint.Y : startPoint.X) -
+                            (bar.nextToTray ? 0 : bar.gap);
         double startEnd =
             startBegin + (vertical ? bar.start.ActualHeight()
                                    : bar.start.ActualWidth());
-        double trayBegin = vertical ? trayPoint.Y : trayPoint.X;
         double begin = bar.nextToTray ? trayBegin - kBarMargin - length
                                       : startEnd + kBarMargin;
         bool show = startBegin >= -1 && begin >= startEnd &&
                     begin + length <= trayBegin;
+        // Measured with its margin, a bar too long for the room between Start
+        // and the notification area gives that room back to the taskbar
+        // buttons: its gap would push them over the notification area.
+        double over = std::max(startEnd - begin, begin + length - trayBegin);
+        if (!moved && over > 0) {
+            bar.tooLongAt = trayBegin;
+            SetGap(bar, 0);
+            Wh_Log(L"The bar is %d pixels too long for the taskbar: hidden",
+                   static_cast<int>(std::ceil(over)));
+        }
 
         auto visibility = show ? Visibility::Visible : Visibility::Collapsed;
         auto place = [&](FrameworkElement const& element, double at) {
