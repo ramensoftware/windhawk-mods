@@ -2,9 +2,9 @@
 // @id              taskbar-reveal-pill
 // @name            Taskbar Reveal Pill
 // @name:ru-RU      Taskbar Reveal Pill — полоска панели задач
-// @description     Click or hover over a small bar at the bottom of each monitor to show the Windows 11 taskbar without resizing maximized windows.
-// @description:ru-RU Показывает панель задач Windows 11 по щелчку или наведению на полоску внизу каждого экрана, не меняя размер развёрнутых окон.
-// @version         1.5.2
+// @description     Show the Windows 11 taskbar by clicking or hovering over a bar on each monitor, with an optional input language badge on secondary displays.
+// @description:ru-RU Вызов панели задач Windows 11 щелчком или наведением на полоску. Можно включить индикатор языка на дополнительных экранах.
+// @version         1.6.0
 // @author          Rival
 // @github          https://github.com/Tri3XFox
 // @license         MIT
@@ -17,7 +17,13 @@
 /*
 # Taskbar Reveal Pill
 
-![Layout examples: hidden, pill below, pill above / Скрыто, полоска снизу, полоска сверху](https://raw.githubusercontent.com/Tri3XFox/windhawk-mods/8c6f94c2be44d49fa36cafcf3c2a4f44106dfc09/taskbar-reveal-pill/preview-1.4.png)
+One shared style by default, independent taskbar toggles and an optional
+input language indicator on secondary displays (off by default).
+
+По умолчанию стиль общий, панели открываются независимо. Индикатор языка
+на дополнительных экранах включается по желанию и по умолчанию выключен.
+
+![Styles and input languages / Стили и языки ввода](https://raw.githubusercontent.com/Tri3XFox/windhawk-mods/9ad040d206bcdacb1e5982b1569e58c12c145732/taskbar-reveal-pill/preview-1.6.png)
 
 ## English
 
@@ -32,24 +38,31 @@ The taskbar appears over your windows without shrinking their work area.
 - **Hover:** point at the pill to reveal the taskbar. Windows handles hiding.
 - **Windows default:** no pill on that display.
 
-The primary display and secondary displays have separate settings. Secondary
-displays share one set of options, but each taskbar opens independently.
+Choose a **shared style** for all displays. Enable **Use a separate style**
+only on displays you want to customize. Turning an override off restores
+the shared look without erasing the individual values. The primary display
+comes first. Secondary displays are ordered left to right, then top to bottom
+for matching left edges. For three or more displays, add one entry per
+remaining display in order. Leave an entry disabled to inherit the style.
+Activation and placement remain separate from appearance.
 Sizes are in pixels at 100% scaling. Appearance changes keep open taskbars open.
 
-**Appearance:** set a custom color such as `#36C5FF` for either display group.
-Leave it blank to inherit the shared color. In Manual mode, 0–100 adjusts
+**Appearance:** set a custom color such as `#36C5FF` for a manual style.
+Leave it blank to use the base color. In Manual mode, 0–100 adjusts
 only the corners, up to 35% of the thickness. Use -1 for a capsule.
 Presets replace width, thickness, color, transparency and corners without
 overwriting your manual values. Switching back to Manual restores them.
 
 **Input language:** a click-through badge follows the open secondary taskbar.
-The code comes from the focused app's keyboard layout, not the Windows UI
-language. Adjust its offsets to fit your taskbar theme. This is an indicator,
+The three-letter code comes from the focused app's keyboard layout, not
+the Windows UI language. Adjust its offsets to fit your taskbar theme. This is an indicator,
 not a layout switcher.
 
 In click mode, clicks on the pill do not reach the app
-beneath it. Windows can still reveal the taskbar for keyboard or notification
-requests. The pill disappears when system auto-hide is off.
+beneath it. A click closes an already visible taskbar even when Windows opened
+it. Keyboard shortcuts can still reveal it. A notification may not reveal it
+while the pointer rests on the exposed edge. Turning off auto-hide hides the
+pills, not the optional indicator.
 
 **Why a separate mod?** [Fine tuning](https://windhawk.net/mods/taskbar-auto-hide-keyboard-only)
 controls how Windows reveals the taskbar; [Custom activation area](https://windhawk.net/mods/taskbar-auto-hide-custom-activation-area)
@@ -80,12 +93,16 @@ Disable the mod to return to Windows' normal auto-hide behavior.
 - **Наведение:** подведите указатель к полоске. Скрытием панели управляет Windows.
 - **Без полоски:** обычное поведение Windows на этом экране.
 
-Настройки основного и дополнительных экранов разделены. Все дополнительные
-экраны используют одни настройки, но панели открываются независимо.
+Выберите **общий стиль**. Включите **«Свой стиль»** только на нужных экранах.
+Если выключить переключатель, вернётся общее оформление, а ваши значения
+сохранятся. Первым считается основной экран, остальные идут слева направо,
+при равном левом крае — сверху вниз. Начиная с третьего экрана добавляйте
+по одной записи в этом порядке. Оставьте запись выключенной для общего стиля.
+Панели по-прежнему открываются независимо.
 Размеры указаны в пикселях при масштабе 100%. Изменение оформления не закрывает панели.
 
 **Внешний вид:** укажите свой цвет, например `#36C5FF`, или оставьте поле
-пустым для общего цвета. В ручном режиме 0–100 плавно скругляет только углы
+пустым для базового цвета. В ручном режиме 0–100 плавно скругляет только углы
 (до 35% толщины), −1 даёт капсулу. Готовый стиль задаёт ширину, толщину,
 цвет, прозрачность и углы. Вернитесь в ручной режим, чтобы восстановить свои
 значения. Режим вызова и положение полоски от стиля не зависят.
@@ -94,8 +111,10 @@ Disable the mod to return to Windows' normal auto-hide behavior.
 активного окна. Индикатор пропускает щелчки и не переключает язык. Его положение
 можно подстроить под тему панели.
 
-В режиме щелчка полоска перехватывает нажатия в своей области. Клавиатура и уведомления могут
-вызвать панель штатным способом. При отключении автоскрытия полоска исчезает.
+Полоска перехватывает щелчки в своей области. Щелчок закроет видимую панель,
+даже если её открыла Windows. Вызов с клавиатуры сохраняется. Уведомление
+может не открыть панель, пока указатель находится у её скрытого края.
+Без автоскрытия полоски исчезнут, а включённый индикатор языка останется.
 
 **Отличие от других модов:** вместо невидимой зоны у края экрана или сочетания
 клавиш у каждой панели есть собственная видимая кнопка для закрепления и
@@ -115,6 +134,57 @@ Windows внутренние функции Проводника могут из
 
 // ==WindhawkModSettings==
 /*
+- sharedPreset: manual
+  $name: All displays — appearance
+  $name:ru-RU: Общий стиль — стиль полоски
+  $description: Presets override width, thickness, transparency, color and corners. Select Manual to use the fields below.
+  $description:ru-RU: Стиль задаёт ширину, толщину, прозрачность, цвет и углы. Для своих значений выберите ручной режим.
+  $options:
+    - manual: Manual
+    - frost: Frost · 240 × 8
+    - slate: Graphite · 280 × 10
+    - surf: Lagoon · 210 × 7
+    - peach: Apricot · 188 × 9
+    - line: Silver line · 320 × 4
+    - classic: Pearl capsule · 164 × 6
+  $options:ru-RU:
+    - manual: Ручной режим
+    - frost: Иней · 240 × 8
+    - slate: Графит · 280 × 10
+    - surf: Лагуна · 210 × 7
+    - peach: Абрикос · 188 × 9
+    - line: Серебряная нить · 320 × 4
+    - classic: Жемчужная капсула · 164 × 6
+- sharedWidth: 260
+  $name: All displays — width (48–800 px)
+  $name:ru-RU: Общий стиль — ширина (48–800)
+- height: 5
+  $name: All displays — thickness (2–16 px)
+  $name:ru-RU: Общий стиль — толщина (2–16)
+- sharedRadius: 55
+  $name: All displays — corner softness (0–100)
+  $name:ru-RU: Общий стиль — скругление углов (0–100)
+  $description: "0 = square, 55 = subtle, 100 = soft rectangle. Only -1 makes a capsule."
+  $description:ru-RU: "0 — прямые углы, 55 — лёгкое скругление, 100 — мягкий прямоугольник. Только −1 даёт капсулу."
+- sharedColor: ""
+  $name: All displays — custom color
+  $name:ru-RU: Общий стиль — свой цвет полоски
+  $description: "Enter #RRGGBB, e.g. #36C5FF. Empty or invalid input uses the base color."
+  $description:ru-RU: "Введите #RRGGBB, например #36C5FF. Пустое поле или неверный код — базовый цвет."
+- sharedTransparency: 22
+  $name: All displays — transparency (0–95%, 0 is opaque)
+  $name:ru-RU: Общий стиль — прозрачность в % (0 — сплошная, до 95)
+- tone: light
+  $name: Base color for manual styles
+  $name:ru-RU: Базовый цвет ручных стилей
+  $options:
+    - light: Light
+    - dark: Dark
+    - accent: Windows accent color
+  $options:ru-RU:
+    - light: Светлый
+    - dark: Тёмный
+    - accent: Акцентный цвет Windows
 - mainMode: click
   $name: Primary display — activation
   $options:
@@ -126,6 +196,19 @@ Windows внутренние функции Проводника могут из
     - click: Щелчок — открыть / закрыть
     - hover: Наведение
     - native: Без полоски (Windows)
+- mainGap: 5
+  $name: Primary display — bottom offset (0–16 px)
+  $name:ru-RU: Основной экран — отступ от низа экрана (0–16)
+- mainBottom: true
+  $name: Primary display — keep the pill at the bottom when the taskbar is open
+  $name:ru-RU: Основной экран — оставлять полоску снизу при открытой панели
+  $description: Click mode only. Turn off to move the pill above the open taskbar.
+  $description:ru-RU: В режиме щелчка. Если выключить, полоска переместится над панелью.
+- mainCustomStyle: false
+  $name: Primary display — use a separate style
+  $name:ru-RU: Основной экран — свой стиль
+  $description: Off uses the shared style and keeps your individual values.
+  $description:ru-RU: Если выключить, вернётся общий стиль. Личные настройки сохранятся.
 - mainPreset: manual
   $name: Primary display — appearance
   $name:ru-RU: Основной экран — стиль полоски
@@ -150,14 +233,9 @@ Windows внутренние функции Проводника могут из
 - mainWidth: 260
   $name: Primary display — width (48–800 px)
   $name:ru-RU: Основной экран — ширина (48–800)
-- mainGap: 5
-  $name: Primary display — bottom offset (0–16 px)
-  $name:ru-RU: Основной экран — отступ от низа экрана (0–16)
-- mainBottom: true
-  $name: Primary display — keep the pill at the bottom when the taskbar is open
-  $name:ru-RU: Основной экран — оставлять полоску снизу при открытой панели
-  $description: Click mode only. Turn off to move the pill above the open taskbar.
-  $description:ru-RU: В режиме щелчка. Если выключить, полоска переместится над панелью.
+- mainHeight: 5
+  $name: Primary display — thickness (2–16 px)
+  $name:ru-RU: Основной экран — толщина (2–16)
 - mainRadius: 55
   $name: Primary display — corner softness (0–100)
   $name:ru-RU: Основной экран — скругление углов (0–100)
@@ -166,8 +244,8 @@ Windows внутренние функции Проводника могут из
 - mainColor: ""
   $name: Primary display — custom color
   $name:ru-RU: Основной экран — свой цвет полоски
-  $description: "Enter #RRGGBB, e.g. #36C5FF. Empty or invalid input uses the shared color."
-  $description:ru-RU: "Введите #RRGGBB, например #36C5FF. Пустое поле или неверный код — общий цвет."
+  $description: "Enter #RRGGBB, e.g. #36C5FF. Empty or invalid input uses the base color."
+  $description:ru-RU: "Введите #RRGGBB, например #36C5FF. Пустое поле или неверный код — базовый цвет."
 - mainTransparency: 22
   $name: Primary display — transparency (0–95%, 0 is opaque)
   $name:ru-RU: Основной экран — прозрачность в % (0 — сплошная, до 95)
@@ -182,9 +260,22 @@ Windows внутренние функции Проводника могут из
     - click: Щелчок — открыть / закрыть
     - hover: Наведение
     - native: Без полоски (Windows)
+- secondGap: 5
+  $name: Secondary displays — bottom offset (0–16 px)
+  $name:ru-RU: Дополнительные экраны — отступ от низа экрана (0–16)
+- secondBottom: true
+  $name: Secondary displays — keep the pill at the bottom when the taskbar is open
+  $name:ru-RU: Дополнительные экраны — оставлять полоску снизу при открытой панели
+  $description: Click mode only. Turn off to move the pill above the open taskbar.
+  $description:ru-RU: В режиме щелчка. Если выключить, полоска переместится над панелью.
+- secondCustomStyle: false
+  $name: First secondary display — use a separate style
+  $name:ru-RU: Первый дополнительный экран — свой стиль
+  $description: Off uses the shared style and keeps your individual values.
+  $description:ru-RU: Если выключить, вернётся общий стиль. Личные настройки сохранятся.
 - secondPreset: manual
-  $name: Secondary displays — appearance
-  $name:ru-RU: Дополнительные экраны — стиль полоски
+  $name: First secondary display — appearance
+  $name:ru-RU: Первый дополнительный экран — стиль полоски
   $description: Presets override width, thickness, transparency, color and corners. Select Manual to use the fields below.
   $description:ru-RU: Стиль задаёт ширину, толщину, прозрачность, цвет и углы. Для своих значений выберите ручной режим.
   $options:
@@ -204,30 +295,67 @@ Windows внутренние функции Проводника могут из
     - line: Серебряная нить · 320 × 4
     - classic: Жемчужная капсула · 164 × 6
 - secondWidth: 260
-  $name: Secondary displays — width (48–800 px)
-  $name:ru-RU: Дополнительные экраны — ширина (48–800)
-- secondGap: 5
-  $name: Secondary displays — bottom offset (0–16 px)
-  $name:ru-RU: Дополнительные экраны — отступ от низа экрана (0–16)
-- secondBottom: true
-  $name: Secondary displays — keep the pill at the bottom when the taskbar is open
-  $name:ru-RU: Дополнительные экраны — оставлять полоску снизу при открытой панели
-  $description: Click mode only. Turn off to move the pill above the open taskbar.
-  $description:ru-RU: В режиме щелчка. Если выключить, полоска переместится над панелью.
+  $name: First secondary display — width (48–800 px)
+  $name:ru-RU: Первый дополнительный экран — ширина (48–800)
+- secondHeight: 5
+  $name: First secondary display — thickness (2–16 px)
+  $name:ru-RU: Первый дополнительный экран — толщина (2–16)
 - secondRadius: 55
-  $name: Secondary displays — corner softness (0–100)
-  $name:ru-RU: Дополнительные экраны — скругление углов (0–100)
+  $name: First secondary display — corner softness (0–100)
+  $name:ru-RU: Первый дополнительный экран — скругление углов (0–100)
   $description: "0 = square, 55 = subtle, 100 = soft rectangle. Only -1 makes a capsule."
   $description:ru-RU: "0 — прямые углы, 55 — лёгкое скругление, 100 — мягкий прямоугольник. Только −1 даёт капсулу."
 - secondColor: ""
-  $name: Secondary displays — custom color
-  $name:ru-RU: Дополнительные экраны — свой цвет полоски
-  $description: "Enter #RRGGBB, e.g. #36C5FF. Empty or invalid input uses the shared color."
-  $description:ru-RU: "Введите #RRGGBB, например #36C5FF. Пустое поле или неверный код — общий цвет."
+  $name: First secondary display — custom color
+  $name:ru-RU: Первый дополнительный экран — свой цвет полоски
+  $description: "Enter #RRGGBB, e.g. #36C5FF. Empty or invalid input uses the base color."
+  $description:ru-RU: "Введите #RRGGBB, например #36C5FF. Пустое поле или неверный код — базовый цвет."
 - secondTransparency: 22
-  $name: Secondary displays — transparency (0–95%, 0 is opaque)
-  $name:ru-RU: Дополнительные экраны — прозрачность в % (0 — сплошная, до 95)
-- showLanguage: true
+  $name: First secondary display — transparency (0–95%, 0 is opaque)
+  $name:ru-RU: Первый дополнительный экран — прозрачность в % (0 — сплошная, до 95)
+- extraStyles:
+  - - enabled: false
+      $name: Use a separate style
+      $name:ru-RU: Свой стиль
+    - preset: manual
+      $name: Appearance
+      $name:ru-RU: Стиль полоски
+      $options:
+        - manual: Manual
+        - frost: Frost · 240 × 8
+        - slate: Graphite · 280 × 10
+        - surf: Lagoon · 210 × 7
+        - peach: Apricot · 188 × 9
+        - line: Silver line · 320 × 4
+        - classic: Pearl capsule · 164 × 6
+      $options:ru-RU:
+        - manual: Ручной режим
+        - frost: Иней · 240 × 8
+        - slate: Графит · 280 × 10
+        - surf: Лагуна · 210 × 7
+        - peach: Абрикос · 188 × 9
+        - line: Серебряная нить · 320 × 4
+        - classic: Жемчужная капсула · 164 × 6
+    - width: 260
+      $name: Width (48–800 px)
+      $name:ru-RU: Ширина (48–800)
+    - height: 5
+      $name: Thickness (2–16 px)
+      $name:ru-RU: Толщина (2–16)
+    - radius: 55
+      $name: Corner softness (0–100)
+      $name:ru-RU: Скругление углов (0–100)
+    - color: ""
+      $name: Custom color
+      $name:ru-RU: Свой цвет полоски
+    - transparency: 22
+      $name: Transparency (0–95%, 0 is opaque)
+      $name:ru-RU: Прозрачность в % (0 — сплошная, до 95)
+  $name: More displays (third and later)
+  $name:ru-RU: Остальные экраны (начиная с третьего)
+  $description: Secondary displays are ordered left to right, then top to bottom. The first secondary display is configured above. Leave an entry disabled to use the shared style.
+  $description:ru-RU: Дополнительные экраны идут слева направо, при равном левом крае — сверху вниз. Первый дополнительный настроен выше. Для общего стиля оставьте запись выключенной.
+- showLanguage: false
   $name: Secondary displays — show input language
   $name:ru-RU: Дополнительные экраны — показывать язык ввода
   $description: Display the active keyboard language beside the open taskbar. Clicks pass through.
@@ -238,23 +366,9 @@ Windows внутренние функции Проводника могут из
 - languageY: 0
   $name: Language indicator — vertical offset (px, positive moves down)
   $name:ru-RU: Язык — сдвиг по вертикали в пикселях (плюс вниз)
-- height: 5
-  $name: Pill thickness (2–16 px)
-  $name:ru-RU: Толщина (2–16)
 - trigger: 12
   $name: Hover only — activation height from the bottom edge (1–36 px)
   $name:ru-RU: Только для наведения — высота зоны от края (1–36)
-- tone: light
-  $name: Shared pill color
-  $name:ru-RU: Общий цвет полоски
-  $options:
-    - light: Light
-    - dark: Dark
-    - accent: Windows accent color
-  $options:ru-RU:
-    - light: Светлый
-    - dark: Тёмный
-    - accent: Акцентный цвет Windows
 - delay: 50
   $name: Hover delay (0–1000 ms)
   $name:ru-RU: Задержка наведения в мс (0–1000)
@@ -272,6 +386,9 @@ Windows внутренние функции Проводника могут из
 #include <windhawk_utils.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <cwctype>
+#include <memory>
+#include <string>
 #include <string_view>
 #include <algorithm>
 #include <atomic>
@@ -287,14 +404,25 @@ namespace {
 enum class Mode { Click, Hover, Native };
 struct Screen {
   Mode mode;
-  int width, gap, alpha;
-  bool bottom = false;
-  int radius = 55;
-  int height = 5;
-  COLORREF customColor = CLR_INVALID;
+  int gap;
+  bool bottom;
+};
+struct Style {
+  int width, height, radius, alpha;
+  COLORREF customColor;
+  bool operator==(const Style&) const = default;
+};
+struct Styles {
+  Style shared, primary;
+  std::vector<Style> secondary;
+  const Style& at(size_t index) const {
+    if (index == 0) return primary;
+    return index <= secondary.size() ? secondary[index - 1] : shared;
+  }
 };
 struct Config {
   Screen main, second;
+  std::shared_ptr<const Styles> styles;
   int trigger, delay;
   bool showLanguage;
   int languageX, languageY;
@@ -325,7 +453,34 @@ Screen screenFor(HWND bar) {
   auto config = settingsSnapshot();
   return screenFrom(bar, config);
 }
+// A secondary display's position can change after reconnecting a monitor.
+// Keep this ordering separate from per-taskbar pin and activation state.
+std::vector<HWND> secondaryOrder;
+void updateDisplayOrder(const std::vector<HWND>& bars) {
+  struct Display { HWND bar; LONG x, y; };
+  std::vector<Display> displays;
+  for (HWND bar : bars) {
+    if (&screenFrom(bar, cfg) == &cfg.main) continue;
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (GetMonitorInfo(MonitorFromWindow(bar, MONITOR_DEFAULTTONEAREST), &mi))
+      displays.push_back({bar, mi.rcMonitor.left, mi.rcMonitor.top});
+  }
+  std::sort(displays.begin(), displays.end(), [](const Display& a, const Display& b) {
+    return a.x == b.x ? a.y < b.y : a.x < b.x;
+  });
+  std::vector<HWND> order;
+  for (const auto& d : displays) order.push_back(d.bar);
+  std::lock_guard lock(settingsLock);
+  secondaryOrder.swap(order);
+}
+size_t secondaryIndex(HWND bar) {
+  std::lock_guard lock(settingsLock);
+  auto it = std::find(secondaryOrder.begin(), secondaryOrder.end(), bar);
+  return 1 + static_cast<size_t>(it - secondaryOrder.begin());
+}
 struct Zone {
+  Style style;
   RECT hit, line;
   bool hidden;
 };
@@ -347,11 +502,12 @@ bool geometry(HWND bar, Zone& z) {
     return false;
   z.hidden = r.top >= m.bottom - px(3);
   if (!z.hidden && screen.mode != Mode::Click) return false;
-  int w = std::min<int>(px(screen.width), m.right - m.left);
+  z.style = config.styles->at(&screen == &config.main ? 0 : secondaryIndex(bar));
+  int w = std::min<int>(px(z.style.width), m.right - m.left);
   int x = m.left + (m.right - m.left - w) / 2;
   int y =
       (z.hidden || screen.bottom) ? m.bottom - px(screen.gap) : r.top - px(11);
-  z.line = {x, y - px(screen.height), x + w, y};
+  z.line = {x, y - px(z.style.height), x + w, y};
   z.hit = {x, std::min<LONG>(z.line.top, m.bottom - px(config.trigger)), x + w,
            m.bottom};
   return true;
@@ -584,7 +740,8 @@ HMODULE findTaskbarView() {
   return view ? view : GetModuleHandle(L"ExplorerExtensions.dll");
 }
 
-void installViewHooks(HMODULE view, bool late) {
+enum class ViewPath { Init, Load, AfterInit };
+void installViewHooks(HMODULE view, ViewPath path) {
   if (!view || viewClaimed.exchange(true)) return;
   // Taskbar.View.dll, ExplorerExtensions.dll
   WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
@@ -601,17 +758,25 @@ void installViewHooks(HMODULE view, bool late) {
     Wh_Log(L"Could not resolve the XAML taskbar hooks");
     return;
   }
-  if (!pointerChange || !expand) {
-    Wh_Log(L"Limited XAML edge support on this Windows build");
-  }
-  if (late) Wh_ApplyHookOperations();
+  bool applied = path == ViewPath::Init || Wh_ApplyHookOperations();
+  // Keep just the last startup diagnostic in Windhawk's own mod storage.
+  // This can be checked after sign-in without global debug logging.
+  wchar_t status[176]{};
+  swprintf_s(status, L"XAML pid=%lu path=%s pointer=%d expand=%d hooks=%s",
+             GetCurrentProcessId(),
+             path == ViewPath::Init ? L"init" :
+             path == ViewPath::Load ? L"LoadLibraryExW" : L"after-init",
+             pointerChange != nullptr, expand != nullptr,
+             !applied ? L"failed" : path == ViewPath::Init ? L"queued" : L"applied");
+  Wh_Log(L"%s", status);
+  Wh_SetStringValue(L"LastViewHooks", status);
 }
 
 HMODULE WINAPI observeViewLoad(LPCWSTR name, HANDLE file, DWORD flags) {
   HMODULE module = originalLoadLibraryExW(name, file, flags);
   if (!viewClaimed && module && !(reinterpret_cast<ULONG_PTR>(module) & 3)) {
     DWORD error = GetLastError();
-    if (module == findTaskbarView()) installViewHooks(module, true);
+    if (module == findTaskbarView()) installViewHooks(module, ViewPath::Load);
     SetLastError(error);
   }
   return module;
@@ -653,7 +818,7 @@ constexpr Preset kPresets[] = {
     {L"line", 320, 4, 38, 22, parsePillColor(L"DAE1EE")},
     {L"classic", 164, 6, -1, 20, parsePillColor(L"F7F9FF")},
 };
-void applyPreset(Screen& screen, std::wstring_view id) {
+void applyPreset(Style& screen, std::wstring_view id) {
   for (const auto& preset : kPresets) {
     if (preset.id != id) continue;
     screen.width = preset.width;
@@ -854,12 +1019,7 @@ LANGID inputLanguage(HWND foreground) {
 }
 
 void languageLabel(LANGID lang, wchar_t (&label)[16]) {
-  switch (PRIMARYLANGID(lang)) {
-    case LANG_RUSSIAN: wcscpy_s(label, L"РУС"); return;
-    case LANG_ENGLISH: wcscpy_s(label, L"ENG"); return;
-    case LANG_KAZAK: wcscpy_s(label, L"ҚАЗ"); return;
-  }
-  if (GetLocaleInfoW(MAKELCID(lang, SORT_DEFAULT), LOCALE_SISO639LANGNAME,
+  if (GetLocaleInfoW(MAKELCID(lang, SORT_DEFAULT), LOCALE_SISO639LANGNAME2,
                      label, ARRAYSIZE(label))) {
     CharUpperBuffW(label, static_cast<DWORD>(wcslen(label)));
   }
@@ -976,6 +1136,7 @@ void discoverBadges(HINSTANCE instance, const std::vector<HWND>& bars) {
 void discover(HINSTANCE instance, bool autoHide) {
   std::vector<HWND> bars;
   EnumWindows(collect, reinterpret_cast<LPARAM>(&bars));
+  updateDisplayOrder(bars);
   discoverBadges(instance, bars);
   if (!autoHide) {
     active = false;
@@ -1019,11 +1180,12 @@ void refresh(Pill& p, bool force, bool restyle) {
     p.retryAt = 0;
     return;
   }
-  if (restyle || !p.visible || !EqualRect(&p.zone.line, &z.line) ||
+  if (restyle || !p.visible || p.zone.style != z.style ||
+      !EqualRect(&p.zone.line, &z.line) ||
       p.zone.hidden != z.hidden) {
     p.zone = z;
     auto& r = z.line;
-    const auto& sc = *p.screen;
+    const auto& sc = z.style;
     COLORREF color = sc.customColor == CLR_INVALID ? cfg.color : sc.customColor;
     p.visible = paintLayer(p.window, r, color, sc.alpha,
                            cornerRadius(sc.radius, r.bottom - r.top)) &&
@@ -1148,20 +1310,55 @@ static Config readSettings() {
   auto read = [](PCWSTR key, int lo, int hi) {
     return std::clamp(Wh_GetIntSetting(key), lo, hi);
   };
-  auto screen = [&](PCWSTR key, PCWSTR width, PCWSTR gap, PCWSTR transparency) {
+  auto screen = [&](PCWSTR key, PCWSTR gap, PCWSTR bottom) {
     auto mode = WindhawkUtils::StringSetting::make(key);
     auto value = !wcscmp(mode, L"hover")    ? Mode::Hover
                  : !wcscmp(mode, L"native") ? Mode::Native
                                             : Mode::Click;
-    return Screen{value, read(width, 48, 800), read(gap, 0, 16),
-                  MulDiv(100 - read(transparency, 0, 95), 255, 100)};
+    return Screen{value, read(gap, 0, 16), Wh_GetIntSetting(bottom) != 0};
   };
-  cfg.main = screen(L"mainMode", L"mainWidth", L"mainGap", L"mainTransparency");
-  cfg.second = screen(L"secondMode", L"secondWidth", L"secondGap",
-                      L"secondTransparency");
-  cfg.main.bottom = Wh_GetIntSetting(L"mainBottom") != 0;
-  cfg.second.bottom = Wh_GetIntSetting(L"secondBottom") != 0;
-  cfg.main.height = cfg.second.height = read(L"height", 2, 16);
+  cfg.main = screen(L"mainMode", L"mainGap", L"mainBottom");
+  cfg.second = screen(L"secondMode", L"secondGap", L"secondBottom");
+
+  // Resolve the presets once. Overrides never write back to the manual fields.
+  auto style = [&](PCWSTR prefix) {
+    auto key = [&](std::wstring field) {
+      if (*prefix && prefix[wcslen(prefix) - 1] == L'.')
+        field.front() = static_cast<wchar_t>(towlower(field.front()));
+      std::wstring name = prefix + field;
+      return name == L"sharedHeight" ? std::wstring(L"height") : name;
+    };
+    auto integer = [&](PCWSTR field, int lo, int hi) {
+      return read(key(field).c_str(), lo, hi);
+    };
+    auto color = WindhawkUtils::StringSetting::make(key(L"Color").c_str());
+    auto preset = WindhawkUtils::StringSetting::make(key(L"Preset").c_str());
+    Style result{integer(L"Width", 48, 800), integer(L"Height", 2, 16),
+                 integer(L"Radius", -1, 100),
+                 MulDiv(100 - integer(L"Transparency", 0, 95), 255, 100),
+                 parsePillColor(color.get())};
+    if (*color.get() && result.customColor == CLR_INVALID)
+      Wh_Log(L"Invalid color in %s; using base color", key(L"Color").c_str());
+    applyPreset(result, preset.get());
+    return result;
+  };
+  auto styles = std::make_shared<Styles>();
+  styles->shared = style(L"shared");
+  styles->primary = Wh_GetIntSetting(L"mainCustomStyle") ? style(L"main")
+                                                         : styles->shared;
+  styles->secondary.push_back(Wh_GetIntSetting(L"secondCustomStyle")
+                                  ? style(L"second") : styles->shared);
+  for (int i = 0; i < 64; ++i) {
+    auto preset = WindhawkUtils::StringSetting::make(L"extraStyles[%d].preset", i);
+    if (!*preset.get()) break;
+    if (!Wh_GetIntSetting(L"extraStyles[%d].enabled", i)) {
+      styles->secondary.push_back(styles->shared);
+      continue;
+    }
+    auto prefix = L"extraStyles[" + std::to_wstring(i) + L"].";
+    styles->secondary.push_back(style(prefix.c_str()));
+  }
+  cfg.styles = std::move(styles);
   cfg.showLanguage = Wh_GetIntSetting(L"showLanguage") != 0;
   cfg.languageX = read(L"languageX", -2000, 2000);
   cfg.languageY = read(L"languageY", -120, 120);
@@ -1169,24 +1366,6 @@ static Config readSettings() {
   cfg.delay = read(L"delay", 0, 1000);
   cfg.onlyPill = Wh_GetIntSetting(L"onlyPill");
   cfg.fullscreenGuard = Wh_GetIntSetting(L"guard");
-  cfg.main.radius = read(L"mainRadius", -1, 100);
-  cfg.second.radius = read(L"secondRadius", -1, 100);
-  auto customColor = [](PCWSTR key) {
-    auto text = WindhawkUtils::StringSetting::make(key);
-    COLORREF color = parsePillColor(text.get());
-    if (*text.get() && color == CLR_INVALID) {
-      Wh_Log(L"Invalid color in %s; using shared color", key);
-    }
-    return color;
-  };
-  cfg.main.customColor = customColor(L"mainColor");
-  cfg.second.customColor = customColor(L"secondColor");
-  auto apply = [](Screen& screen, PCWSTR key) {
-    auto preset = WindhawkUtils::StringSetting::make(key);
-    applyPreset(screen, preset.get());
-  };
-  apply(cfg.main, L"mainPreset");
-  apply(cfg.second, L"secondPreset");
   auto tone = WindhawkUtils::StringSetting::make(L"tone");
   cfg.color = RGB(247, 249, 255);
   if (!wcscmp(tone, L"dark")) cfg.color = RGB(27, 30, 38);
@@ -1235,7 +1414,7 @@ BOOL Wh_ModInit() {
     return FALSE;
   }
   if (auto view = findTaskbarView()) {
-    installViewHooks(view, false);
+    installViewHooks(view, ViewPath::Init);
   } else {
     auto load = reinterpret_cast<decltype(&LoadLibraryExW)>(
         GetProcAddress(GetModuleHandle(L"kernelbase.dll"), "LoadLibraryExW"));
@@ -1258,7 +1437,7 @@ BOOL Wh_ModInit() {
   return TRUE;
 }
 void Wh_ModAfterInit() {
-  installViewHooks(findTaskbarView(), true);
+  installViewHooks(findTaskbarView(), ViewPath::AfterInit);
   worker = CreateThread(nullptr, 0, overlayThread, nullptr, 0, nullptr);
   if (!worker) {
     Wh_Log(L"Could not start pill thread: %lu", GetLastError());
