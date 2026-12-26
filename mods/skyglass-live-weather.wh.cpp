@@ -5937,7 +5937,9 @@ static std::vector<HWND> FindTaskbars() {
     HWND main = FindTaskbarWindow();
     if (!main) return r;
     r.push_back(main);
-    if (!CurrentSettings().allMonitors || !CSecondaryTaskBand_GetTaskbarHost_Original || !CSecondaryTaskBand_ITaskListWndSite_vftable) return r;
+    auto set = CurrentSettings();
+    bool others = set.allMonitors && (set.skyBehindIcons || set.capsuleAllMonitors);
+    if (!others || !CSecondaryTaskBand_GetTaskbarHost_Original || !CSecondaryTaskBand_ITaskListWndSite_vftable) return r;
     DWORD tid = GetWindowThreadProcessId(main, nullptr);
     for (HWND h = nullptr; (h = FindWindowExW(nullptr, h, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr;)
         if (GetWindowThreadProcessId(h, nullptr) == tid) r.push_back(h);
@@ -6551,7 +6553,7 @@ static void UpdateTextColor(double now) {
         s.lightText = s.darkTaskbar;
         return;
     }
-    if (now - s.lastSample < 2000 || s.hover > 0.01) return;
+    if (!s.capShown || now - s.lastSample < 2000 || s.hover > 0.01) return;
     s.lastSample = now;
     RECT r = CapsuleScreenRect();
     int pad = (r.right - r.left) / 10;
@@ -6626,7 +6628,8 @@ static void OnRendering() {
             Guard(L"light", [&] {
                 auto tr = s.cap.grid.TransformToVisual(s.sky.anchor);
                 auto p = tr.TransformPoint({0, 0});
-                s.band.lightAt = D2D1::Point2F((float)p.X + 6 + 33, (float)p.Y + s.cap.h / 2);
+                // No capsule, no glow from it: the light moves off the band.
+                s.band.lightAt = D2D1::Point2F(s.capShown ? (float)p.X + 6 + 33 : -400.f, (float)p.Y + s.cap.h / 2);
                 s.band.rects.clear();
                 if (s.capShown) s.band.rects.push_back(D2D1::RectF((float)p.X, (float)p.Y, (float)p.X + s.cap.w, (float)p.Y + s.cap.h));
             });
@@ -6733,7 +6736,7 @@ static double FindCapsuleX() {
         auto panel = e.try_as<Controls::Panel>();
         bool open = second || (panel && !panel.Background());
         if (!e || !open || depth > 5 || e.ActualWidth() < W * 0.9) return add(e);
-        if (e.Visibility() != Visibility::Visible) return;
+        if (e.Visibility() != Visibility::Visible || e.Opacity() < 0.01) return;
         int n = Media::VisualTreeHelper::GetChildrenCount(e);
         for (int j = 0; j < n; j++) addDeep(Media::VisualTreeHelper::GetChild(e, j).try_as<FrameworkElement>(), depth + 1);
     };
@@ -6802,6 +6805,7 @@ static void ApplyCapsuleOffset() {
     if (show != (s.cap.grid.Visibility() == Visibility::Visible)) {
         s.cap.grid.Visibility(show ? Visibility::Visible : Visibility::Collapsed);
         s.capShown = show;
+        s.lastLightCalc = 0;
         s.hoverT = s.pressT = 0;  // hidden under the cursor: PointerExited won't arrive
         LOG(L"capsule %s", show ? L"shown" : wanted ? L"hidden: no free space on the taskbar" : L"off on this monitor");
     }
