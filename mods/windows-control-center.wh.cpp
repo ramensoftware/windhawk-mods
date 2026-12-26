@@ -2,12 +2,12 @@
 // @id              windows-control-center
 // @name            Windows Control Center
 // @description     An iOS-style control center and notification panel for Windows. Swipe or scroll down from the top edge to open a full-screen liquid-glass panel with quick tiles, volume and brightness sliders, now playing and notifications.
-// @version         1.0
+// @version         1.1
 // @license         MIT
 // @author          itzderix
 // @github          https://github.com/itzderix
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -liphlpapi -ldxva2 -lshell32 -ladvapi32 -luser32 -lmsimg32 -lwlanapi -lhid -lcfgmgr32 -lpowrprof -lshlwapi -lruntimeobject -lwbemuuid
+// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -luuid -liphlpapi -ldxva2 -lshell32 -ladvapi32 -luser32 -lmsimg32 -lwlanapi -lhid -lcfgmgr32 -lpowrprof -lshlwapi -lruntimeobject -lwbemuuid -lbthprops
 // ==/WindhawkMod==
 
 // clang-format off
@@ -50,8 +50,19 @@ behind.
 background transparency and blur.
 * **Power tiles:** Shut down, Restart and Sleep (shut down and restart ask for
 confirmation).
-* **Right-click:** Wi-Fi opens a network list; the speed text in the header
-shows data usage.
+* **Right-click:** Wi-Fi or Bluetooth opens a pop-up list; the speed text in
+the header shows data usage.
+* **Disconnect:** every connected Wi-Fi network or Bluetooth device in the
+pop-up has a Disconnect button (Bluetooth Low Energy devices are listed, but
+can only be disconnected in Windows settings).
+* **Stop / Refresh:** buttons at the top of both pop-ups. Refresh searches
+again. Stop ends the "searching" state and ignores new results (the Wi-Fi
+list is frozen until Refresh).
+* **Data usage:** the Wi-Fi pop-up shows today's and this calendar month's
+use of the current network, as counted by Windows.
+* **Mouse wheel on the side margins:** with the pointer left or right of the
+tiles, scroll forward to move right and backward to move left, like a
+touchpad swipe.
 * **Dark toggle** under the battery, **Adaptive icons** in edit mode, background
 app count in the header.
 * **Now Playing:** album art / video thumbnail (read from the Windows media
@@ -139,7 +150,7 @@ buffer into the Explorer process.
 - liveRefraction: false
   $name: Live refraction (follows moving content behind the panel)
   $description: Re-captures the desktop behind the panel a few times per second. To avoid the panel refracting itself it has to be excluded from screen captures while this is on, so screenshots and recordings will NOT show the control center. Leave it off if you want to screenshot the panel.
-- blurStrength: 4
+- blurStrength: 1
   $name: Background blur strength (0-10)
   $description: Also adjustable with the range slider in edit mode (the slider value is reset when you change settings here).
 - tintOpacity: 0
@@ -183,11 +194,14 @@ buffer into the Explorer process.
 #include <windowsx.h>
 #include <wlanapi.h>
 #include <cfgmgr32.h>
+#include <bluetoothapis.h>
 #include <hidsdi.h>
 #include <powrprof.h>
 #include <shlwapi.h>
 #include <wbemidl.h>
 #undef GetCurrentTime
+#include <winrt/Windows.Devices.Bluetooth.h>
+#include <winrt/Windows.Devices.Enumeration.h>
 #include <winrt/Windows.Devices.Radios.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
@@ -215,7 +229,7 @@ using namespace Gdiplus;
 
 // ---------------------------------------------------------------- settings
 struct Settings {
-    int trigger = 30, dir = 0, cols = 6, blur = 4, tint = 0,
+    int trigger = 30, dir = 0, cols = 6, blur = 1, tint = 0,
         radius = 50, tile = 150, openMode = 0;
     int shadow = 3, refr = 6, liveHz = 2, tpZone = 0;
     bool h24 = false, hideToast = false, hideCC = false, noCapture = false,
@@ -374,7 +388,7 @@ static Look OnLookLight(const std::wstring& id) {
     const Color whiteTile(
         248, 255, 255,
         255);  // lit tile: white glass, coloured icon (like Do Not Disturb)
-    if (id == L"bluetooth")
+    if (id == L"bluetooth" || id == L"gamemode")
         return {whiteTile, Color(255, 10, 132, 255)};  // blue icon
     if (id == L"mic")
         return {whiteTile, Color(255, 255, 69, 58)};  // red icon
@@ -382,7 +396,7 @@ static Look OnLookLight(const std::wstring& id) {
         return {whiteTile, Color(255, 10, 132, 255)};  // blue icon
     if (id == L"flashlight")
         return {Color(238, 255, 159, 10), white};  // amber
-    if (id == L"hotspot" || id == L"gamemode")
+    if (id == L"hotspot")
         return {Color(238, 48, 209, 88), white};  // green
     if (id == L"power" || id == L"airplane" || id == L"dnd" ||
         id == L"nightlight")                          // yellow
@@ -838,7 +852,10 @@ enum {
     T_BR,
     T_FLASHBACK,
     T_WIFI,
-    T_TIP
+    T_TIP,
+    T_POP,
+    T_POPANIM,
+    T_CONNECT
 };
 enum {
     HIT_TILE = 1,
@@ -1046,17 +1063,25 @@ enum {
     J_BGAPPS,
     J_APPLIST
 };
+constexpr int J_POPUSAGE = 1000;
+constexpr int J_BTLIST = 1001;
+constexpr int J_BTCONN = 1002;
+// Slow work has its own queue, so it cannot hold up the other jobs.
+enum { L_MAIN, L_USAGE, L_BTLIST, L_BTSLOW, L_COUNT };
+struct JobLane {
+    CONDITION_VARIABLE cv = CONDITION_VARIABLE_INIT;
+    std::deque<std::function<void()>> jobs;
+    HANDLE thread = nullptr;
+};
 static SRWLOCK g_jobLock = SRWLOCK_INIT;
-static CONDITION_VARIABLE g_jobCv = CONDITION_VARIABLE_INIT;
-static std::deque<std::function<void()>> g_jobs;
+static JobLane g_lanes[L_COUNT];
 static bool g_jobStop;
-static HANDLE g_worker;
 
-static void Post(std::function<void()> fn) {
+static void Post(std::function<void()> fn, int lane = L_MAIN) {
     AcquireSRWLockExclusive(&g_jobLock);
-    g_jobs.push_back(std::move(fn));
+    g_lanes[lane].jobs.push_back(std::move(fn));
     ReleaseSRWLockExclusive(&g_jobLock);
-    WakeConditionVariable(&g_jobCv);
+    WakeConditionVariable(&g_lanes[lane].cv);
 }
 static void Reply(int kind, const std::wstring& out) {
     if (!g_hwnd || g_quit)
@@ -1066,7 +1091,8 @@ static void Reply(int kind, const std::wstring& out) {
         delete s;
 }
 // runs fn on the worker; the reply is sent even when fn throws
-static void Job(int kind, std::function<std::wstring()> fn) {
+static void Job(int kind, std::function<std::wstring()> fn,
+                int lane = L_MAIN) {
     Post([kind, fn] {
         std::wstring out;
         try {
@@ -1077,20 +1103,21 @@ static void Job(int kind, std::function<std::wstring()> fn) {
             Wh_Log(L"job %d failed", kind);
         }
         Reply(kind, out);
-    });
+    }, lane);
 }
-static DWORD WINAPI WorkerProc(LPVOID) {
+static DWORD WINAPI WorkerProc(LPVOID param) {
+    JobLane& lane = *(JobLane*)param;
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     for (;;) {
         AcquireSRWLockExclusive(&g_jobLock);
-        while (g_jobs.empty() && !g_jobStop)
-            SleepConditionVariableSRW(&g_jobCv, &g_jobLock, INFINITE, 0);
+        while (lane.jobs.empty() && !g_jobStop)
+            SleepConditionVariableSRW(&lane.cv, &g_jobLock, INFINITE, 0);
         if (g_jobStop) {
             ReleaseSRWLockExclusive(&g_jobLock);
             break;
         }
-        std::function<void()> fn = std::move(g_jobs.front());
-        g_jobs.pop_front();
+        std::function<void()> fn = std::move(lane.jobs.front());
+        lane.jobs.pop_front();
         ReleaseSRWLockExclusive(&g_jobLock);
         try {
             fn();
@@ -1103,19 +1130,23 @@ static DWORD WINAPI WorkerProc(LPVOID) {
 }
 static void StartWorker() {
     g_jobStop = false;
-    g_worker = CreateThread(nullptr, 0, WorkerProc, nullptr, 0, nullptr);
+    for (auto& l : g_lanes)
+        l.thread = CreateThread(nullptr, 0, WorkerProc, &l, 0, nullptr);
 }
 static void StopWorker() {
-    if (!g_worker)
-        return;
     AcquireSRWLockExclusive(&g_jobLock);
     g_jobStop = true;
-    g_jobs.clear();
+    for (auto& l : g_lanes)
+        l.jobs.clear();
     ReleaseSRWLockExclusive(&g_jobLock);
-    WakeAllConditionVariable(&g_jobCv);
-    WaitForSingleObject(g_worker, INFINITE);
-    CloseHandle(g_worker);
-    g_worker = nullptr;
+    for (auto& l : g_lanes) {
+        if (!l.thread)
+            continue;
+        WakeAllConditionVariable(&l.cv);
+        WaitForSingleObject(l.thread, INFINITE);
+        CloseHandle(l.thread);
+        l.thread = nullptr;
+    }
 }
 
 template <typename T>
@@ -1177,12 +1208,13 @@ static void QueryNetProfile() {
         return std::wstring(p.ProfileName());
     });
 }
-static void QueryUsage() {
-    Job(J_USAGE, [] {
+static void QueryUsage(int kind = J_USAGE) {
+    Job(kind, [kind] {
         std::wstring out;
         auto p = WNC::NetworkInformation::GetInternetConnectionProfile();
         if (!p)
             return out;
+        out = L"P=" + std::wstring(p.ProfileName()) + L"\n";
         SYSTEMTIME st;
         GetLocalTime(&st);
         st.wHour = st.wMinute = st.wSecond = st.wMilliseconds = 0;
@@ -1198,29 +1230,45 @@ static void QueryUsage() {
         using winrt::Windows::Foundation::DateTime;
         using winrt::Windows::Foundation::TimeSpan;
         DateTime now{TimeSpan{ticks(nowFt)}};
+        SYSTEMTIME first = st, firstUtc;
+        first.wDay = 1;
+        FILETIME monthStart;
+        TzSpecificLocalTimeToSystemTime(nullptr, &first, &firstUtc);
+        SystemTimeToFileTime(&firstUtc, &monthStart);
         const int64_t day = 864000000000LL;
         struct {
             const wchar_t* tag;
             int64_t from;
         } ranges[] = {{L"Today", ticks(midnight)},
                       {L"Last 7 days", ticks(nowFt) - 7 * day},
-                      {L"Last 30 days", ticks(nowFt) - 30 * day}};
+                      {L"Last 30 days", ticks(nowFt) - 30 * day},
+                      {L"This month", ticks(monthStart)}};
         WNC::NetworkUsageStates states{WNC::TriStates::DoNotCare,
                                        WNC::TriStates::DoNotCare};
         for (auto& r : ranges) {
-            auto list = Await(p.GetNetworkUsageAsync(
-                DateTime{TimeSpan{r.from}}, now,
-                WNC::DataUsageGranularity::Total, states));
-            uint64_t rx = 0, tx = 0;
-            for (auto const& u : list) {
-                rx += u.BytesReceived();
-                tx += u.BytesSent();
+            // the pop-up only shows two of the ranges
+            if (kind != J_USAGE && wcscmp(r.tag, L"Today") &&
+                wcscmp(r.tag, L"This month"))
+                continue;
+            try {  // one slow range must not lose the others
+                auto list = Await(p.GetNetworkUsageAsync(
+                                      DateTime{TimeSpan{r.from}}, now,
+                                      WNC::DataUsageGranularity::Total, states),
+                                  15000);
+                uint64_t rx = 0, tx = 0;
+                for (auto const& u : list) {
+                    rx += u.BytesReceived();
+                    tx += u.BytesSent();
+                }
+                out += L"U=" + std::wstring(r.tag) + L"|" +
+                       std::to_wstring(rx) + L"|" + std::to_wstring(tx) +
+                       L"\n";
+            } catch (...) {
+                Wh_Log(L"usage query failed: %s", r.tag);
             }
-            out += L"U=" + std::wstring(r.tag) + L"|" + std::to_wstring(rx) +
-                   L"|" + std::to_wstring(tx) + L"\n";
         }
         return out;
-    });
+    }, L_USAGE);
 }
 
 // radios and hotspot ------------------------------------------------------
@@ -2626,87 +2674,6 @@ static int PopupAtCursor(HMENU m) {
     DestroyMenu(m);
     return cmd;
 }
-static void ShowWifiMenu() {
-    struct Net {
-        std::wstring name, profile;
-        int signal;
-        bool on;
-    };
-    std::vector<Net> nets;
-    HANDLE h = nullptr;
-    DWORD ver = 0, err = ERROR_NOT_FOUND;
-    GUID guid = {};
-    if (WlanOpenHandle(2, nullptr, &ver, &h) == ERROR_SUCCESS) {
-        PWLAN_INTERFACE_INFO_LIST ifs = nullptr;
-        if (WlanEnumInterfaces(h, nullptr, &ifs) == ERROR_SUCCESS &&
-            ifs->dwNumberOfItems) {
-            guid = ifs->InterfaceInfo[0].InterfaceGuid;
-            PWLAN_AVAILABLE_NETWORK_LIST list = nullptr;
-            err = WlanGetAvailableNetworkList(h, &guid, 0, nullptr, &list);
-            for (DWORD i = 0; err == ERROR_SUCCESS && i < list->dwNumberOfItems;
-                 i++) {
-                const WLAN_AVAILABLE_NETWORK& a = list->Network[i];
-                wchar_t name[64] = {};
-                MultiByteToWideChar(CP_UTF8, 0, (const char*)a.dot11Ssid.ucSSID,
-                                    a.dot11Ssid.uSSIDLength, name, 63);
-                if (!name[0])
-                    continue;
-                Net* n = nullptr;
-                for (auto& e : nets)
-                    if (e.name == name)
-                        n = &e;
-                if (!n) {
-                    nets.push_back(
-                        {name, L"", (int)a.wlanSignalQuality, false});
-                    n = &nets.back();
-                }
-                if (a.dwFlags & WLAN_AVAILABLE_NETWORK_HAS_PROFILE)
-                    n->profile = a.strProfileName;
-                if (a.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED)
-                    n->on = true;
-            }
-            if (list)
-                WlanFreeMemory(list);
-        }
-        if (ifs)
-            WlanFreeMemory(ifs);
-    }
-    std::sort(nets.begin(), nets.end(), [](const Net& a, const Net& b) {
-        return a.on != b.on ? a.on : a.signal > b.signal;
-    });
-    if (nets.size() > 15)
-        nets.resize(15);
-    HMENU m = CreatePopupMenu();
-    for (size_t i = 0; i < nets.size(); i++) {
-        std::wstring t =
-            nets[i].name + L"\t" + std::to_wstring(nets[i].signal) + L"%";
-        AppendMenuW(m, MF_STRING | (nets[i].on ? MF_CHECKED : 0), 100 + i,
-                    t.c_str());
-    }
-    if (err == ERROR_ACCESS_DENIED)
-        AppendMenuW(m, MF_STRING, 2, L"Turn on Location to list networks");
-    else if (nets.empty())
-        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"No networks found");
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, 1, L"Wi-Fi settings");
-    int cmd = PopupAtCursor(m);
-    if (cmd >= 100 && cmd - 100 < (int)nets.size() &&
-        !nets[cmd - 100].profile.empty()) {
-        WLAN_CONNECTION_PARAMETERS cp = {};
-        cp.wlanConnectionMode = wlan_connection_mode_profile;
-        cp.strProfile = nets[cmd - 100].profile.c_str();
-        cp.dot11BssType = dot11_BSS_type_any;
-        WlanConnect(h, &guid, &cp, nullptr);
-        SetTimer(g_hwnd, T_WIFI, 4000, nullptr);
-    } else if (cmd) {  // new networks need a password: Windows settings handles
-                       // that
-        HideOverlay(true);
-        Open(cmd == 2 ? L"ms-settings:privacy-location"
-                      : L"ms-settings:network-wifi");
-    }
-    if (h)
-        WlanCloseHandle(h, nullptr);
-}
 static std::wstring Bytes(double b) {
     wchar_t t[32];
     if (b >= 1073741824.0)
@@ -2749,6 +2716,8 @@ static void SetAppList(const std::wstring& out);
 // contradict the last click during that time
 static bool g_wifiWant;
 static DWORD g_wifiClick;  // 0 = no click pending
+static void PopupUsage(const std::wstring& out);
+static void PopupBt(int kind, const std::wstring& out);
 static void OnJobDone(int kind, const std::wstring& out) {
     switch (kind) {
         case J_SSID:
@@ -2816,6 +2785,13 @@ static void OnJobDone(int kind, const std::wstring& out) {
         }
         case J_APPLIST:
             SetAppList(out);
+            break;
+        case J_BTLIST:
+        case J_BTCONN:
+            PopupBt(kind, out);
+            break;
+        case J_POPUSAGE:
+            PopupUsage(out);
             break;
         case J_USAGE:
             if (g_visible)
@@ -4279,7 +4255,7 @@ static void GridGeom(float sc, int& rows, float& cell, float& gx) {
     std::vector<Placed> pl;
     Pack(S.cols, pl, rows);
     rows = max(rows, 4);
-    float HH = 234 * sc, footer = g_edit ? 190 * sc : 60 * sc, margin = 60 * sc;
+    float HH = 204 * sc, footer = g_edit ? 190 * sc : 60 * sc, margin = 60 * sc;
     cell = floorf(min(min((W - 2 * margin) / S.cols, (H - HH - footer) / rows),
                       S.tile * sc));
     gx = (W - cell * S.cols) / 2;
@@ -4902,14 +4878,36 @@ static void Header(Graphics& g, float sc) {
         m + 60 * sc + nameW, 122 * sc, 420 * sc, 32 * sc);
     AddHit(m, 122 * sc, 40 * sc + nameW, 32 * sc, HIT_NETNAME, 0);
     AddHit(m + 60 * sc + nameW, 122 * sc, 320 * sc, 32 * sc, HIT_NETDATA, 0);
-    SolidBrush green(Color(255, 48, 209, 88));
-    for (int i = 0; i < 3; i++)
-        g.FillEllipse(&green, m + (4 + i * 10) * sc, 169 * sc, 14 * sc,
-                      14 * sc);
-    std::wstring apps = std::to_wstring(g_bgApps.size()) + L" background apps";
-    Txt(g, apps, R_TXT, 20 * sc, FontStyleRegular, white230, m + 46 * sc,
-        160 * sc, 400 * sc, 32 * sc);
-    AddHit(m, 160 * sc, 300 * sc, 32 * sc, HIT_BGAPPS, 0);
+    {  // background apps: green pill with an app-grid icon, count and arrow
+        std::wstring n = std::to_wstring(g_bgApps.size());
+        float nw = TextW(g, n, R_BOLD, 24 * sc);
+        float px = m, py = 158 * sc, ph = 36 * sc, pw = nw + 68 * sc;
+        GraphicsPath pill;
+        RRPath(pill, px, py, pw, ph, ph / 2);
+        SolidBrush green(Color(255, 112, 217, 141));
+        g.FillPath(&green, &pill);
+        SolidBrush ink(Color(255, 255, 255, 255));
+        float ix = px + 13 * sc, iy = py + 10 * sc, s = 7 * sc, st = 9 * sc;
+        const float sq[3][2] = {{0, 0}, {0, 1}, {1, 1}};
+        for (auto& q : sq) {
+            GraphicsPath box;
+            RRPath(box, ix + q[0] * st, iy + q[1] * st, s, s, 1.8f * sc);
+            g.FillPath(&ink, &box);
+        }
+        float dx = ix + st + s / 2, dy = iy + s / 2, d = 5 * sc;
+        PointF diamond[4] = {PointF(dx, dy - d), PointF(dx + d, dy),
+                             PointF(dx, dy + d), PointF(dx - d, dy)};
+        g.FillPolygon(&ink, diamond, 4);
+        Txt(g, n, R_BOLD, 24 * sc, FontStyleRegular,
+            Color(255, 255, 255, 255), px + 38 * sc, py, nw + 6 * sc, ph);
+        Pen arrow(Color(255, 255, 255, 255), 2.4f * sc);
+        arrow.SetStartCap(LineCapRound);
+        arrow.SetEndCap(LineCapRound);
+        float ax = px + 46 * sc + nw, ay = py + ph / 2;
+        g.DrawLine(&arrow, ax, ay - 6 * sc, ax + 6 * sc, ay);
+        g.DrawLine(&arrow, ax + 6 * sc, ay, ax, ay + 6 * sc);
+        AddHit(px, py, pw, ph, HIT_BGAPPS, 0);
+    }
     // the edit (pencil) button only belongs to the control center: it fades
     // while the panels switch
     float pa = 1.f;
@@ -5175,7 +5173,7 @@ static void DrawControl(Graphics& g, float sc) {
     float cell, gx;
     GridGeom(sc, rows, cell, gx);
     float margin = max(40 * sc, gx);
-    float gap = cell * 0.1f, gy = 234 * sc;
+    float gap = cell * 0.1f, gy = 204 * sc;
     for (auto& p : pl) {
         const Item& itm = g_items[p.idx];
         float x = gx + p.c * cell + gap / 2, y = gy + p.r * cell + gap / 2;
@@ -6019,6 +6017,1051 @@ static void DrawTooltip() {
     Txt(g, d->name, R_TXT, px, FontStyleRegular, Color(255, 255, 255, 255), x,
         y, w, h, StringAlignmentCenter, StringAlignmentCenter);
 }
+// ---- Wi-Fi / Bluetooth glass pop-up
+struct PopItem {
+    std::wstring name, profile;
+    std::vector<BYTE> ssid;
+    int signal = 0;
+    bool on = false, saved = false, secure = false, le = false;
+    int auth = 0, cipher = 0;
+    BLUETOOTH_ADDRESS addr = {};
+};
+struct WifiPopup {
+    bool open = false, closing = false, pressed = false, showPass = false;
+    bool bt = false, btOff = false, scanning = false;
+    float anim = 0;
+    DWORD animStart = 0;
+    POINT from = {};
+    std::vector<PopItem> nets;
+    DWORD err = 0;
+    GUID guid = {};
+    float scroll = 0, scrollMax = 0;
+    bool stopped = false;
+    DWORD scanStart = 0;
+    RECT stopBtn = {}, refreshBtn = {};
+    std::vector<std::pair<RECT, int>> disc;  // Disconnect buttons
+    std::wstring sel;           // network whose password box is open
+    std::wstring pass, noteFor, note;
+    RECT card = {}, list = {}, footer = {}, connect = {}, eye = {};
+    std::vector<std::pair<RECT, int>> rows;  // index into nets, -1 = location
+};
+static WifiPopup g_pop;
+// data usage is kept between openings (empty until the first reply)
+static std::wstring g_useToday, g_useMonth, g_useNet;
+static DWORD g_useTick;
+static bool g_useBusy;
+static std::atomic<int> g_btGen;  // bumped to drop an older Bluetooth search
+static void QueryPopupUsage() {
+    if (g_useBusy || (g_useTick && GetTickCount() - g_useTick < 10000))
+        return;
+    g_useBusy = true;
+    QueryUsage(J_POPUSAGE);
+}
+static void ResetUsage() {
+    g_useToday.clear();
+    g_useMonth.clear();
+    g_useTick = 0;
+}
+// a Wi-Fi connection attempt goes on even when the pop-up is closed
+static struct {
+    std::wstring name;
+    GUID guid = {};
+    DWORD start = 0;
+    bool created = false;
+} g_conn;
+static SRWLOCK g_btLock = SRWLOCK_INIT;
+static std::vector<PopItem> g_btShared;  // written by the worker thread
+static bool g_btRadioOff;
+
+static void HideOverlay(bool immediate);
+static void Present();
+
+// ---- Wi-Fi
+static void ScanWifi(bool rescan) {
+    g_pop.nets.clear();
+    g_pop.err = ERROR_NOT_FOUND;
+    HANDLE h = nullptr;
+    DWORD ver = 0;
+    if (WlanOpenHandle(2, nullptr, &ver, &h) != ERROR_SUCCESS)
+        return;
+    PWLAN_INTERFACE_INFO_LIST ifs = nullptr;
+    if (WlanEnumInterfaces(h, nullptr, &ifs) == ERROR_SUCCESS &&
+        ifs->dwNumberOfItems) {
+        g_pop.guid = ifs->InterfaceInfo[0].InterfaceGuid;
+        if (rescan)
+            WlanScan(h, &g_pop.guid, nullptr, nullptr, nullptr);
+        PWLAN_AVAILABLE_NETWORK_LIST list = nullptr;
+        g_pop.err =
+            WlanGetAvailableNetworkList(h, &g_pop.guid, 0, nullptr, &list);
+        for (DWORD i = 0;
+             g_pop.err == ERROR_SUCCESS && i < list->dwNumberOfItems; i++) {
+            const WLAN_AVAILABLE_NETWORK& a = list->Network[i];
+            wchar_t name[64] = {};
+            MultiByteToWideChar(CP_UTF8, 0, (const char*)a.dot11Ssid.ucSSID,
+                                a.dot11Ssid.uSSIDLength, name, 63);
+            if (!name[0])
+                continue;
+            PopItem* n = nullptr;
+            for (auto& e : g_pop.nets)
+                if (e.name == name)
+                    n = &e;
+            if (!n) {
+                PopItem it;
+                it.name = name;
+                it.ssid.assign(a.dot11Ssid.ucSSID,
+                               a.dot11Ssid.ucSSID + a.dot11Ssid.uSSIDLength);
+                it.signal = (int)a.wlanSignalQuality;
+                it.secure = a.bSecurityEnabled != 0;
+                it.auth = (int)a.dot11DefaultAuthAlgorithm;
+                it.cipher = (int)a.dot11DefaultCipherAlgorithm;
+                g_pop.nets.push_back(it);
+                n = &g_pop.nets.back();
+            }
+            if (a.dwFlags & WLAN_AVAILABLE_NETWORK_HAS_PROFILE) {
+                n->profile = a.strProfileName;
+                n->saved = true;
+            }
+            if (a.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED)
+                n->on = n->saved = true;
+        }
+        if (list)
+            WlanFreeMemory(list);
+    }
+    if (ifs)
+        WlanFreeMemory(ifs);
+    WlanCloseHandle(h, nullptr);
+    std::sort(g_pop.nets.begin(), g_pop.nets.end(),
+              [](const PopItem& a, const PopItem& b) {
+                  if (a.on != b.on)
+                      return a.on;
+                  if (a.saved != b.saved)
+                      return a.saved;
+                  return a.signal > b.signal;
+              });
+}
+
+static std::wstring XmlText(const std::wstring& s) {
+    std::wstring o;
+    for (wchar_t c : s) {
+        if (c == L'&')
+            o += L"&amp;";
+        else if (c == L'<')
+            o += L"&lt;";
+        else if (c == L'>')
+            o += L"&gt;";
+        else if (c == L'"')
+            o += L"&quot;";
+        else if (c == L'\'')
+            o += L"&apos;";
+        else
+            o += c;
+    }
+    return o;
+}
+// auth numbers: 1 open, 4 WPA, 7 WPA2, 9 WPA3, 10 OWE. Enterprise and WEP need
+// more than a password, so they are left to Windows.
+static bool CanJoinHere(const PopItem& n) {
+    if (!n.secure)
+        return true;
+    return n.auth == 4 || n.auth == 7 || n.auth == 9;
+}
+static std::wstring ProfileXml(const PopItem& n, const std::wstring& pass) {
+    std::wstring hex;
+    for (BYTE b : n.ssid) {
+        wchar_t t[3];
+        swprintf(t, 3, L"%02X", b);
+        hex += t;
+    }
+    const wchar_t* auth = !n.secure     ? (n.auth == 10 ? L"OWE" : L"open")
+                          : n.auth == 9 ? L"WPA3SAE"
+                          : n.auth == 7 ? L"WPA2PSK"
+                                        : L"WPAPSK";
+    const wchar_t* enc = !n.secure ? (n.auth == 10 ? L"AES" : L"none")
+                         : n.cipher == 2 ? L"TKIP"
+                                         : L"AES";
+    std::wstring x =
+        L"<?xml version=\"1.0\"?><WLANProfile xmlns=\"http://www.microsoft.com/"
+        L"networking/WLAN/profile/v1\"><name>" +
+        XmlText(n.name) + L"</name><SSIDConfig><SSID><hex>" + hex +
+        L"</hex></SSID></SSIDConfig><connectionType>ESS</connectionType>"
+        L"<connectionMode>auto</connectionMode><MSM><security><authEncryption>"
+        L"<authentication>" +
+        auth + L"</authentication><encryption>" + enc +
+        L"</encryption><useOneX>false</useOneX></authEncryption>";
+    if (n.secure)
+        x += L"<sharedKey><keyType>passPhrase</keyType><protected>false"
+             L"</protected><keyMaterial>" +
+             XmlText(pass) + L"</keyMaterial></sharedKey>";
+    x += L"</security></MSM></WLANProfile>";
+    return x;
+}
+static void Note(const std::wstring& name, const wchar_t* text) {
+    g_pop.noteFor = name;
+    g_pop.note = text;
+}
+static void WipePass() {
+    if (!g_pop.pass.empty())
+        SecureZeroMemory(&g_pop.pass[0], g_pop.pass.size() * sizeof(wchar_t));
+    g_pop.pass.clear();
+}
+static void ConnectWifi(const PopItem n, bool withPass) {
+    HANDLE h = nullptr;
+    DWORD ver = 0;
+    if (WlanOpenHandle(2, nullptr, &ver, &h) != ERROR_SUCCESS)
+        return;
+    std::wstring profile = n.profile.empty() ? n.name : n.profile;
+    bool ok = true, created = false;
+    if (withPass || !n.saved) {
+        std::wstring xml = ProfileXml(n, g_pop.pass);
+        DWORD reason = 0;
+        DWORD e = WlanSetProfile(h, &g_pop.guid, 2 /* this user only */,
+                                 xml.c_str(), nullptr, TRUE, nullptr, &reason);
+        SecureZeroMemory(&xml[0], xml.size() * sizeof(wchar_t));
+        ok = e == ERROR_SUCCESS;
+        created = ok && !n.saved;
+        profile = n.name;
+    }
+    if (ok) {
+        WLAN_CONNECTION_PARAMETERS cp = {};
+        cp.wlanConnectionMode = wlan_connection_mode_profile;
+        cp.strProfile = profile.c_str();
+        cp.dot11BssType = dot11_BSS_type_any;
+        ok = WlanConnect(h, &g_pop.guid, &cp, nullptr) == ERROR_SUCCESS;
+        if (!ok && created)
+            WlanDeleteProfile(h, &g_pop.guid, profile.c_str(), nullptr);
+    }
+    WlanCloseHandle(h, nullptr);
+    WipePass();
+    g_pop.sel.clear();
+    if (ok) {
+        g_conn.name = profile;
+        g_conn.guid = g_pop.guid;
+        g_conn.start = GetTickCount();
+        g_conn.created = created;
+        Note(n.name, L"Connecting...");
+        SetTimer(g_hwnd, T_CONNECT, 1000, nullptr);
+    } else
+        Note(n.name, L"Windows refused that connection");
+}
+static void CheckConnect() {
+    HANDLE h = nullptr;
+    DWORD ver = 0;
+    if (WlanOpenHandle(2, nullptr, &ver, &h) != ERROR_SUCCESS)
+        return;
+    WLAN_CONNECTION_ATTRIBUTES* a = nullptr;
+    DWORD size = 0;
+    bool done = WlanQueryInterface(h, &g_conn.guid,
+                                   wlan_intf_opcode_current_connection, nullptr,
+                                   &size, (PVOID*)&a, nullptr) ==
+                    ERROR_SUCCESS &&
+                a->isState == wlan_interface_state_connected &&
+                g_conn.name == a->strProfileName;
+    if (a)
+        WlanFreeMemory(a);
+    bool late = GetTickCount() - g_conn.start > 20000;
+    if (done || late) {
+        KillTimer(g_hwnd, T_CONNECT);
+        if (!done && g_conn.created)  // do not keep a wrong password
+            WlanDeleteProfile(h, &g_conn.guid, g_conn.name.c_str(), nullptr);
+        if (done)
+            Note(L"", L"");
+        else {
+            Note(g_conn.name, L"Couldn't connect. Check the password");
+            g_pop.sel = g_conn.name;
+        }
+        QuerySsid();
+        QueryNetProfile();
+        if (g_pop.open && !g_pop.bt) {
+            ScanWifi(false);
+            Present();
+        }
+    }
+    WlanCloseHandle(h, nullptr);
+}
+
+// ---- Bluetooth
+#ifndef BLUETOOTH_SERVICE_ENABLE
+#define BLUETOOTH_SERVICE_DISABLE 0x00
+#define BLUETOOTH_SERVICE_ENABLE 0x01
+#endif
+static HANDLE BtRadio() {
+    BLUETOOTH_FIND_RADIO_PARAMS p = {sizeof p};
+    HANDLE radio = nullptr;
+    HBLUETOOTH_RADIO_FIND f = BluetoothFindFirstRadio(&p, &radio);
+    if (!f)
+        return nullptr;
+    BluetoothFindRadioClose(f);
+    return radio;
+}
+// inquiry = also search for new devices nearby (takes a few seconds)
+static void QueryBt(bool inquiry) {
+    int gen = g_btGen;
+    Job(J_BTLIST, [inquiry, gen] {
+        if (inquiry && gen != g_btGen)
+            return std::wstring();  // stopped before it started
+        std::vector<PopItem> found;
+        HANDLE radio = BtRadio();
+        if (radio) {
+            BLUETOOTH_DEVICE_SEARCH_PARAMS sp = {sizeof sp};
+            sp.fReturnAuthenticated = sp.fReturnRemembered =
+                sp.fReturnConnected = TRUE;
+            sp.fReturnUnknown = inquiry;
+            sp.fIssueInquiry = inquiry;
+            sp.cTimeoutMultiplier = inquiry ? 3 : 0;
+            sp.hRadio = radio;
+            BLUETOOTH_DEVICE_INFO di = {sizeof di};
+            HBLUETOOTH_DEVICE_FIND f = BluetoothFindFirstDevice(&sp, &di);
+            if (f) {
+                do {
+                    if (!di.szName[0])
+                        continue;
+                    PopItem it;
+                    it.name = di.szName;
+                    it.addr = di.Address;
+                    it.on = di.fConnected != 0;
+                    it.saved = di.fAuthenticated || di.fRemembered;
+                    found.push_back(it);
+                } while (BluetoothFindNextDevice(f, &di));
+                BluetoothFindDeviceClose(f);
+            }
+            CloseHandle(radio);
+            // the classic search above does not return Low Energy devices
+            try {
+                namespace WDB = winrt::Windows::Devices::Bluetooth;
+                namespace WDE = winrt::Windows::Devices::Enumeration;
+                auto sel =
+                    WDB::BluetoothLEDevice::GetDeviceSelectorFromConnectionStatus(
+                        WDB::BluetoothConnectionStatus::Connected);
+                for (auto const& d :
+                     Await(WDE::DeviceInformation::FindAllAsync(sel))) {
+                    std::wstring name(d.Name());
+                    if (name.empty())
+                        continue;
+                    bool have = false;
+                    for (auto& f : found)
+                        if (f.name == name) {
+                            if (!f.on)
+                                f.on = f.saved = f.le = true;
+                            have = true;
+                        }
+                    if (!have) {
+                        PopItem it;
+                        it.name = name;
+                        it.on = it.saved = it.le = true;
+                        found.push_back(it);
+                    }
+                }
+            } catch (...) {
+                Wh_Log(L"Low Energy device query failed");
+            }
+        }
+        if (inquiry && gen != g_btGen)
+            return std::wstring();  // stopped while searching
+        AcquireSRWLockExclusive(&g_btLock);
+        g_btRadioOff = !radio;
+        for (auto& old : g_btShared) {  // keep what an earlier search found
+            bool have = false;
+            for (auto& n : found)
+                have |= n.addr.ullLong == old.addr.ullLong;
+            if (!have && !old.saved && !inquiry)
+                found.push_back(old);
+        }
+        g_btShared = found;
+        ReleaseSRWLockExclusive(&g_btLock);
+        return std::wstring(inquiry ? L"SEARCHED" : L"");
+    }, inquiry ? L_BTSLOW : L_BTLIST);
+}
+static void ConnectBt(const PopItem n) {
+    Note(n.name, n.saved ? L"Connecting..." : L"Pairing...");
+    Job(J_BTCONN, [n] {
+        const GUID defaults[3] = {
+            {0x0000110b, 0, 0x1000, {0x80, 0, 0, 0x80, 0x5f, 0x9b, 0x34, 0xfb}},
+            {0x0000111e, 0, 0x1000, {0x80, 0, 0, 0x80, 0x5f, 0x9b, 0x34, 0xfb}},
+            {0x00001124, 0, 0x1000, {0x80, 0, 0, 0x80, 0x5f, 0x9b, 0x34, 0xfb}}};
+        bool ok = false;
+        HANDLE radio = BtRadio();
+        BLUETOOTH_DEVICE_INFO di = {sizeof di};
+        di.Address = n.addr;
+        if (radio && BluetoothGetDeviceInfo(radio, &di) == ERROR_SUCCESS) {
+            DWORD e = ERROR_SUCCESS;
+            if (!di.fAuthenticated)  // Windows shows a code if one is needed
+                e = BluetoothAuthenticateDeviceEx(
+                    nullptr, radio, &di, nullptr,
+                    MITMProtectionNotRequiredGeneralBonding);
+            if (e == ERROR_SUCCESS || e == ERROR_NO_MORE_ITEMS) {
+                GUID svc[32];
+                DWORD count = 32;
+                if (BluetoothEnumerateInstalledServices(radio, &di, &count,
+                                                        svc) != ERROR_SUCCESS)
+                    count = 0;
+                if (!count)
+                    for (; count < 3; count++)
+                        svc[count] = defaults[count];
+                // switching a service off and on makes Windows reconnect
+                for (DWORD i = 0; i < count && i < 32; i++) {
+                    BluetoothSetServiceState(radio, &di, &svc[i],
+                                             BLUETOOTH_SERVICE_DISABLE);
+                    DWORD r = BluetoothSetServiceState(
+                        radio, &di, &svc[i], BLUETOOTH_SERVICE_ENABLE);
+                    ok |= r == ERROR_SUCCESS;
+                }
+            }
+        }
+        if (radio)
+            CloseHandle(radio);
+        return (ok ? L"1" : L"0") + n.name;
+    }, L_BTSLOW);
+}
+// drops the link only: the device stays paired and its services stay enabled
+static void DisconnectBt(const PopItem n) {
+    Note(n.name, L"Disconnecting...");
+    Job(J_BTCONN, [n] {
+        const DWORD ioctlDisconnect = 0x41000C;  // IOCTL_BTH_DISCONNECT_DEVICE
+        bool ok = false;
+        if (HANDLE radio = BtRadio()) {
+            ULONGLONG addr = n.addr.ullLong;
+            DWORD got = 0;
+            ok = DeviceIoControl(radio, ioctlDisconnect, &addr, sizeof addr,
+                                 nullptr, 0, &got, nullptr) != 0;
+            CloseHandle(radio);
+        }
+        return (ok ? L"D" : L"F") + n.name;
+    }, L_BTLIST);
+}
+static void PopupBt(int kind, const std::wstring& out) {
+    if (kind == J_BTCONN) {
+        if (!out.empty())
+            Note(out.substr(1),
+                 out[0] == L'1'   ? L"Connection requested"
+                 : out[0] == L'D' ? L"Disconnected"
+                 : out[0] == L'F' ? L"Couldn't disconnect"
+                                  : L"Couldn't connect. Is it switched on?");
+        QueryBt(false);
+        return;
+    }
+    if (out == L"SEARCHED")
+        g_pop.scanning = false;
+    if (!g_pop.open || !g_pop.bt)
+        return;
+    AcquireSRWLockShared(&g_btLock);
+    g_pop.nets = g_btShared;
+    g_pop.btOff = g_btRadioOff;
+    ReleaseSRWLockShared(&g_btLock);
+    std::stable_sort(g_pop.nets.begin(), g_pop.nets.end(),
+                     [](const PopItem& a, const PopItem& b) {
+                         if (a.on != b.on)
+                             return a.on;
+                         return a.saved && !b.saved;
+                     });
+}
+
+// ---- disconnect / stop / refresh
+static void DisconnectWifi(const std::wstring& name) {
+    HANDLE h = nullptr;
+    DWORD ver = 0;
+    if (WlanOpenHandle(2, nullptr, &ver, &h) != ERROR_SUCCESS)
+        return;
+    bool ok = WlanDisconnect(h, &g_pop.guid, nullptr) == ERROR_SUCCESS;
+    WlanCloseHandle(h, nullptr);
+    if (ok) {
+        KillTimer(g_hwnd, T_CONNECT);
+        for (auto& n : g_pop.nets)
+            if (n.name == name)
+                n.on = false;
+        ResetUsage();
+        SetTimer(g_hwnd, T_WIFI, 1500, nullptr);  // update the tile text
+    }
+    Note(name, ok ? L"Disconnected" : L"Couldn't disconnect");
+}
+static void StopSearch() {
+    if (g_pop.bt)
+        ++g_btGen;
+    g_pop.scanning = false;
+    g_pop.stopped = true;
+}
+static void RefreshSearch() {
+    g_pop.stopped = false;
+    g_pop.scanning = true;
+    g_pop.scanStart = GetTickCount();
+    g_pop.scroll = 0;
+    Note(L"", L"");
+    if (g_pop.bt) {
+        ++g_btGen;
+        // forget nearby devices from the earlier search
+        AcquireSRWLockExclusive(&g_btLock);
+        g_btShared.erase(
+            std::remove_if(g_btShared.begin(), g_btShared.end(),
+                           [](const PopItem& n) { return !n.saved; }),
+            g_btShared.end());
+        g_pop.nets = g_btShared;
+        ReleaseSRWLockExclusive(&g_btLock);
+        QueryBt(false);
+        QueryBt(true);
+    } else {
+        ScanWifi(true);
+        g_useTick = 0;
+        QueryPopupUsage();
+    }
+}
+
+// ---- open / close
+static void CloseWifiPopup() {  // at once
+    g_pop.open = false;
+    g_pop.pressed = false;
+    WipePass();
+    KillTimer(g_hwnd, T_POP);
+    KillTimer(g_hwnd, T_POPANIM);
+}
+static void ClosePopupAnimated() {
+    if (g_pop.closing)
+        return;
+    g_pop.closing = true;
+    g_pop.animStart = GetTickCount() - (DWORD)((1.f - g_pop.anim) * 180);
+    KillTimer(g_hwnd, T_POP);
+    SetTimer(g_hwnd, T_POPANIM, 15, nullptr);
+}
+static void PopupAnim() {
+    float t = (GetTickCount() - g_pop.animStart) /
+              (g_pop.closing ? 180.f : 280.f);
+    t = min(t, 1.f);
+    g_pop.anim = g_pop.closing ? 1.f - t : t;
+    if (t >= 1.f) {
+        KillTimer(g_hwnd, T_POPANIM);
+        if (g_pop.closing)
+            CloseWifiPopup();
+    }
+    Present();
+}
+static void OpenPopup(bool bt, const RECT& tile) {
+    CloseWifiPopup();
+    g_pop = WifiPopup();
+    g_pop.open = true;
+    g_pop.bt = bt;
+    g_pop.from = POINT{(tile.left + tile.right) / 2,
+                       (tile.top + tile.bottom) / 2};
+    g_pop.animStart = GetTickCount();
+    g_pop.scanning = true;
+    g_pop.scanStart = GetTickCount();
+    if (bt) {
+        ++g_btGen;
+        // show the devices from last time at once, then update them
+        AcquireSRWLockShared(&g_btLock);
+        g_pop.nets = g_btShared;
+        g_pop.btOff = g_btRadioOff;
+        ReleaseSRWLockShared(&g_btLock);
+        QueryBt(false);
+        QueryBt(true);
+    } else {
+        ScanWifi(true);
+        QueryPopupUsage();
+    }
+    SetTimer(g_hwnd, T_POP, 3000, nullptr);
+    SetTimer(g_hwnd, T_POPANIM, 15, nullptr);
+    Present();
+}
+static void PopupRefresh() {
+    if (g_pop.bt)
+        QueryBt(false);
+    else {
+        if (!g_pop.stopped)
+            ScanWifi(false);
+        if (g_pop.scanning && GetTickCount() - g_pop.scanStart >= 4000)
+            g_pop.scanning = false;
+        QueryPopupUsage();
+    }
+    Present();
+}
+static void PopupUsage(const std::wstring& out) {
+    g_useBusy = false;
+    g_useTick = GetTickCount() | 1;
+    std::wstring net;
+    if (out.compare(0, 2, L"P=") == 0)
+        net = out.substr(2, out.find(L'\n') - 2);
+    if (net != g_useNet) {  // numbers of another network are not reused
+        g_useToday.clear();
+        g_useMonth.clear();
+        g_useNet = net;
+    }
+    auto total = [&](const wchar_t* tag) -> std::wstring {
+        std::wstring key = std::wstring(L"U=") + tag + L"|";
+        size_t p = out.find(key);
+        if (p == std::wstring::npos)
+            return L"--";
+        p += key.size();
+        size_t bar = out.find(L'|', p);
+        if (bar == std::wstring::npos)
+            return L"--";
+        return Bytes(_wtof(out.c_str() + p) + _wtof(out.c_str() + bar + 1));
+    };
+    // a failed query keeps the last good number
+    auto keep = [](std::wstring& dst, const std::wstring& v) {
+        if (v != L"--" || dst.empty())
+            dst = v;
+    };
+    keep(g_useToday, total(L"Today"));
+    keep(g_useMonth, total(L"This month"));
+}
+
+// ---- drawing
+static void WifiFan(Graphics& g, float cx, float cy, float s, int level,
+                    Color ink) {
+    float by = cy + s * 0.42f;  // the fan opens upwards from this point
+    for (int i = 3; i >= 1; i--) {
+        float r = s * 0.3f * i;
+        Pen pen(Color(i < level ? 255 : 80, ink.GetR(), ink.GetG(), ink.GetB()),
+                s * 0.13f);
+        pen.SetStartCap(LineCapRound);
+        pen.SetEndCap(LineCapRound);
+        g.DrawArc(&pen, cx - r, by - r, 2 * r, 2 * r, 225.f, 90.f);
+    }
+    SolidBrush dot(ink);
+    float d = s * 0.2f;
+    g.FillEllipse(&dot, cx - d / 2, by - d * 0.7f, d, d);
+}
+static void BtMark(Graphics& g, float cx, float cy, float s, Color ink) {
+    Pen p(ink, s * 0.1f);
+    p.SetStartCap(LineCapRound);
+    p.SetEndCap(LineCapRound);
+    p.SetLineJoin(LineJoinRound);
+    float a = s * 0.26f, b = s * 0.5f;
+    PointF pts[6] = {PointF(cx - a, cy - a), PointF(cx + a, cy + a),
+                     PointF(cx, cy + b),     PointF(cx, cy - b),
+                     PointF(cx + a, cy - a), PointF(cx - a, cy + a)};
+    g.DrawLines(&p, pts, 6);
+}
+static void SmallLock(Graphics& g, float x, float y, float s, Color ink) {
+    SolidBrush b(ink);
+    Pen p(ink, max(1.f, s * 0.16f));
+    g.DrawArc(&p, x + s * 0.2f, y, s * 0.6f, s * 0.7f, 180.f, 180.f);
+    g.FillRectangle(&b, x, y + s * 0.38f, s, s * 0.7f);
+}
+
+static void PaintCard(Graphics& g, float x, float y, float w, float h) {
+    float sc = Scale(), r = 100 * sc;
+    bool bright = BgBright(x, y, w, h) && !S.darkUI;
+    Color white = AutoInk(Color(255, 255, 255, 255), bright);
+    Color grey = AutoInk(Color(175, 255, 255, 255), bright);
+    Color soft = AutoInk(Color(30, 255, 255, 255), bright);
+    Pen line(AutoInk(Color(45, 255, 255, 255), bright), max(1.f, sc));
+    SolidBrush hi(soft);
+
+    GraphicsPath shape;
+    RRPath(shape, x, y, w, h, r);
+    bool noHits = g_noHits, inTile = g_inTile;
+    float xo = g_xoff, yo = g_yoff;
+    g_noHits = true;
+    g_inTile = true;  // follows the "Tiles" slider like every other tile
+    g_xoff = g_yoff = 0;
+    Glass(g, x, y, w, h, r, 1.f, Color(0, 0, 0, 0));
+    g_noHits = noHits;
+    g_inTile = inTile;
+    g_xoff = xo;
+    g_yoff = yo;
+
+    float headH = 100 * sc, footH = 94 * sc, useH = g_pop.bt ? 0 : 104 * sc;
+    float listH = h - headH - footH - useH;
+    const wchar_t* title = g_pop.bt ? L"Bluetooth" : L"Wi-Fi";
+    float tw = TextW(g, title, R_TXT, 24 * sc);
+    float tx = x + (w - tw - 52 * sc) / 2;
+    if (g_pop.bt)
+        BtMark(g, tx + 17 * sc, y + headH / 2, 34 * sc, white);
+    else
+        WifiFan(g, tx + 17 * sc, y + headH / 2, 34 * sc, 4, white);
+    Txt(g, title, R_TXT, 24 * sc, FontStyleRegular, white, tx + 50 * sc, y,
+        tw + 10 * sc, headH);
+    g.DrawLine(&line, x, y + headH, x + w, y + headH);
+    auto pill = [&](const RECT& rc, const wchar_t* text, bool enabled) {
+        float px = (float)rc.left, py = (float)rc.top;
+        float pw = (float)(rc.right - rc.left);
+        float ph = (float)(rc.bottom - rc.top);
+        GraphicsPath p;
+        RRPath(p, px, py, pw, ph, ph / 2);
+        if (enabled && PtInRect(&rc, g_hover))
+            g.FillPath(&hi, &p);
+        g.DrawPath(&line, &p);
+        Txt(g, text, R_TXT, 17 * sc, FontStyleRegular, enabled ? white : grey,
+            px, py, pw, ph, StringAlignmentCenter);
+    };
+    bool canStop = g_pop.bt ? g_pop.scanning : !g_pop.stopped;
+    g_pop.stopBtn = RectOf(x + 34 * sc, y + 31 * sc, 88 * sc, 38 * sc);
+    g_pop.refreshBtn =
+        RectOf(x + w - 122 * sc, y + 31 * sc, 88 * sc, 38 * sc);
+    pill(g_pop.stopBtn, L"Stop", canStop);
+    pill(g_pop.refreshBtn, L"Refresh", true);
+
+    g_pop.list = RectOf(x, y + headH, w, listH);
+    g_pop.rows.clear();
+    g_pop.disc.clear();
+    g_pop.connect = RECT{};
+    g_pop.eye = RECT{};
+    GraphicsState st = g.Save();
+    g.SetClip(RectF(x, y + headH, w, listH));
+    float cy = y + headH + 8 * sc - g_pop.scroll, top = cy;
+    auto section = [&](const wchar_t* t) {
+        Txt(g, t, R_TXT, 18 * sc, FontStyleRegular, grey, x + 30 * sc, cy,
+            w - 60 * sc, 46 * sc);
+        cy += 46 * sc;
+    };
+    auto addRow = [&](float rh, int idx) {
+        RECT rc = RectOf(x, cy, w, rh), vis;
+        if (IntersectRect(&vis, &rc, &g_pop.list)) {
+            g_pop.rows.push_back({vis, idx});
+            if (PtInRect(&vis, g_hover))
+                g.FillRectangle(&hi, x, cy, w, rh);
+        }
+    };
+    int lastSaved = -1;
+    for (size_t i = 0; i < g_pop.nets.size(); i++) {
+        const PopItem& n = g_pop.nets[i];
+        int saved = n.saved;
+        if (saved != lastSaved)
+            section(g_pop.bt ? (saved ? L"My devices" : L"Nearby devices")
+                             : (saved ? L"Saved networks" : L"Other networks"));
+        lastSaved = saved;
+        float rh = 76 * sc;
+        addRow(rh, (int)i);
+        if (g_pop.bt)
+            BtMark(g, x + 46 * sc, cy + rh / 2, 30 * sc, white);
+        else {
+            int level = n.signal > 75 ? 4 : n.signal > 50 ? 3
+                        : n.signal > 25 ? 2 : 1;
+            WifiFan(g, x + 46 * sc, cy + rh / 2 - 2 * sc, 32 * sc, level,
+                    white);
+            if (n.secure)
+                SmallLock(g, x + 56 * sc, cy + rh / 2 + 3 * sc, 9 * sc, white);
+        }
+        bool canDrop = n.on && !n.le;
+        float nx = x + 80 * sc, nw = w - (canDrop ? 240 : 110) * sc;
+        if (canDrop) {
+            RECT b = RectOf(x + w - 152 * sc, cy + 19 * sc, 126 * sc, 38 * sc);
+            RECT vis;
+            if (IntersectRect(&vis, &b, &g_pop.list)) {
+                pill(b, L"Disconnect", true);
+                g_pop.disc.push_back({vis, (int)i});
+            }
+        }
+        std::wstring sub = g_pop.noteFor == n.name ? g_pop.note
+                           : n.on                  ? L"Connected"
+                                                   : L"";
+        if (!sub.empty()) {
+            FitTxt(g, n.name, R_TXT, 22 * sc, white, nx, cy + 10 * sc, nw,
+                   32 * sc);
+            FitTxt(g, sub, R_TXT, 17 * sc, grey, nx, cy + 40 * sc, nw,
+                   26 * sc);
+        } else
+            FitTxt(g, n.name, R_TXT, 22 * sc, white, nx, cy, nw, rh);
+        cy += rh;
+        if (!g_pop.bt && g_pop.sel == n.name) {  // password box and button
+            float fx = x + 40 * sc, fw = w - 208 * sc, fh = 52 * sc;
+            float bx = fx + fw + 12 * sc, bw = 116 * sc;
+            GraphicsPath field, button;
+            RRPath(field, fx, cy, fw, fh, fh / 2);
+            g.FillPath(&hi, &field);
+            g.DrawPath(&line, &field);
+            std::wstring shown =
+                g_pop.showPass ? g_pop.pass
+                               : std::wstring(g_pop.pass.size(), L'\u2022');
+            // keep the end of a long password in view
+            float room = fw - 92 * sc;
+            while (shown.size() > 1 &&
+                   TextW(g, shown, R_TXT, 20 * sc) > room)
+                shown.erase(shown.begin());
+            Txt(g, g_pop.pass.empty() ? L"Password" : shown, R_TXT, 20 * sc,
+                FontStyleRegular, g_pop.pass.empty() ? grey : white,
+                fx + 18 * sc, cy, room + 10 * sc, fh);
+            g_pop.eye = RectOf(fx + fw - 70 * sc, cy, 62 * sc, fh);
+            Txt(g, g_pop.showPass ? L"Hide" : L"Show", R_TXT, 16 * sc,
+                FontStyleRegular, grey, fx + fw - 70 * sc, cy, 56 * sc, fh,
+                StringAlignmentFar);
+            RRPath(button, bx, cy, bw, fh, fh / 2);
+            SolidBrush blue(Color(g_pop.pass.empty() ? 130 : 235, 10, 132, 255));
+            g.FillPath(&blue, &button);
+            Txt(g, L"Connect", R_TXT, 20 * sc, FontStyleRegular,
+                Color(255, 255, 255, 255), bx, cy, bw, fh,
+                StringAlignmentCenter);
+            RECT b = RectOf(bx, cy, bw, fh), f = RectOf(x, cy, w, fh);
+            IntersectRect(&g_pop.connect, &b, &g_pop.list);
+            if (!IntersectRect(&b, &f, &g_pop.list))
+                g_pop.eye = RECT{};
+            cy += fh + 16 * sc;
+        }
+        g.DrawLine(&line, nx, cy, x + w, cy);
+    }
+    if (g_pop.nets.empty()) {
+        bool denied = !g_pop.bt && g_pop.err == ERROR_ACCESS_DENIED;
+        if (denied)
+            addRow(listH - 16 * sc, -1);
+        const wchar_t* msg =
+            denied                       ? L"Turn on Location to list networks"
+            : g_pop.bt && g_pop.btOff    ? L"Bluetooth is off"
+            : g_pop.bt && g_pop.scanning ? L"Searching..."
+            : g_pop.bt                   ? L"No devices found"
+            : g_pop.scanning             ? L"Searching..."
+                                         : L"No networks found";
+        Txt(g, msg, R_TXT, 20 * sc, FontStyleRegular, grey, x, y + headH, w,
+            listH, StringAlignmentCenter);
+    } else if (g_pop.scanning) {
+        section(L"Searching...");
+    }
+    g.Restore(st);
+    g_pop.scrollMax = max(0.f, cy - top + 16 * sc - listH);
+
+    float uy = y + headH + listH;
+    g.DrawLine(&line, x, uy, x + w, uy);
+    if (!g_pop.bt) {  // data usage of the current connection
+        auto column = [&](float left, const std::wstring& v,
+                          const wchar_t* label) {
+            std::wstring num = v.empty() ? L"..." : v, unit;
+            size_t sp = num.find(L' ');
+            if (sp != std::wstring::npos) {
+                unit = num.substr(sp + 1);
+                num.resize(sp);
+            }
+            float nw = TextW(g, num, R_TXT, 32 * sc);
+            Txt(g, num, R_TXT, 32 * sc, FontStyleRegular, white, left,
+                uy + 18 * sc, nw + 8 * sc, 42 * sc);
+            Txt(g, unit, R_TXT, 16 * sc, FontStyleRegular, white,
+                left + nw + 6 * sc, uy + 28 * sc, 40 * sc, 30 * sc);
+            Txt(g, label, R_TXT, 17 * sc, FontStyleRegular, grey, left,
+                uy + 62 * sc, w / 2 - 50 * sc, 26 * sc);
+        };
+        column(x + 72 * sc, g_useToday, L"Used today");
+        column(x + w / 2 + 42 * sc, g_useMonth, L"Used this month");
+    }
+
+    float fy = uy + useH;
+    g_pop.footer = RectOf(x, fy, w, footH);
+    if (useH > 0)
+        g.DrawLine(&line, x, fy, x + w, fy);
+    if (PtInRect(&g_pop.footer, g_hover)) {
+        st = g.Save();
+        g.SetClip(&shape);
+        g.FillRectangle(&hi, x, fy, w, footH);
+        g.Restore(st);
+    }
+    Txt(g, g_pop.bt ? L"More Bluetooth settings" : L"More Wi-Fi settings",
+        R_TXT, 22 * sc, FontStyleRegular, white, x, fy, w, footH,
+        StringAlignmentCenter);
+}
+
+// how far the pop-up has taken over, 0..1
+static float PopupCover() {
+    if (!g_pop.open)
+        return 0.f;
+    float u = 1.f - g_pop.anim;
+    return 1.f - u * u * u;
+}
+static void DrawPopup() {
+    if (!g_pop.open || g_swActive || g_anim < 1.f)
+        return;
+    float sc = Scale(), k = PopupCover();
+    float w = 460 * sc, h = 668 * sc;
+    float x = floorf((W - w) / 2), y = floorf((H - h) / 2);
+    g_pop.card = RectOf(x, y, w, h);
+    int pad = (int)(40 * sc);
+    int bw = (int)w + 2 * pad, bh = (int)h + 2 * pad;
+
+    // the card is painted off screen, then scaled and faded as one picture
+    void* bits = nullptr;
+    HDC dc = CreateCompatibleDC(g_presDC);
+    HBITMAP bmp = MakeDIB(g_presDC, bw, bh, &bits);
+    if (!dc || !bmp) {
+        if (bmp)
+            DeleteObject(bmp);
+        if (dc)
+            DeleteDC(dc);
+        return;
+    }
+    HGDIOBJ old = SelectObject(dc, bmp);
+    {
+        Bitmap surface(bw, bh, bw * 4, PixelFormat32bppPARGB, (BYTE*)bits);
+        Graphics g(&surface);
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
+        g.SetPixelOffsetMode(PixelOffsetModeHalf);
+        g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+        g.TranslateTransform(-(x - pad), -(y - pad));
+        PaintCard(g, x, y, w, h);
+    }
+    GdiFlush();
+    // grows out of the tile with a slight overshoot
+    float p = g_pop.anim - 1.f;
+    float back = 1.f + 2.4f * p * p * p + 1.4f * p * p;
+    float s = g_pop.closing ? 0.35f + 0.65f * k : 0.35f + 0.65f * back;
+    float cx = g_pop.from.x + (W / 2.f - g_pop.from.x) * k;
+    float cy = g_pop.from.y + (H / 2.f - g_pop.from.y) * k;
+    BLENDFUNCTION bf = {AC_SRC_OVER, 0, (BYTE)std::clamp(k * 255.f, 0.f, 255.f),
+                        AC_SRC_ALPHA};
+    AlphaBlend(g_presDC, (int)lroundf(cx - bw * s / 2),
+               (int)lroundf(cy - bh * s / 2), (int)lroundf(bw * s),
+               (int)lroundf(bh * s), dc, 0, 0, bw, bh, bf);
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+}
+
+// ---- input
+static void SubmitPassword() {
+    for (auto& n : g_pop.nets)
+        if (n.name == g_pop.sel) {
+            if (g_pop.pass.size() < (n.auth == 9 ? 1u : 8u)) {
+                Note(n.name, L"Password needs at least 8 characters");
+                return;
+            }
+            ConnectWifi(n, true);
+            return;
+        }
+}
+static void PopupClick(POINT p) {
+    if (!PtInRect(&g_pop.card, p)) {
+        ClosePopupAnimated();
+        return;
+    }
+    if (PtInRect(&g_pop.footer, p)) {
+        bool bt = g_pop.bt;
+        CloseWifiPopup();
+        HideOverlay(true);
+        Open(bt ? L"ms-settings:bluetooth" : L"ms-settings:network-wifi");
+        return;
+    }
+    if (PtInRect(&g_pop.stopBtn, p)) {
+        StopSearch();
+        return;
+    }
+    if (PtInRect(&g_pop.refreshBtn, p)) {
+        RefreshSearch();
+        return;
+    }
+    for (auto& d : g_pop.disc) {
+        if (!PtInRect(&d.first, p) || d.second >= (int)g_pop.nets.size())
+            continue;
+        const PopItem n = g_pop.nets[d.second];
+        if (g_pop.bt)
+            DisconnectBt(n);
+        else
+            DisconnectWifi(n.name);
+        return;
+    }
+    if (PtInRect(&g_pop.eye, p)) {
+        g_pop.showPass = !g_pop.showPass;
+        return;
+    }
+    if (PtInRect(&g_pop.connect, p)) {
+        SubmitPassword();
+        return;
+    }
+    for (auto& row : g_pop.rows) {
+        if (!PtInRect(&row.first, p))
+            continue;
+        if (row.second < 0) {
+            CloseWifiPopup();
+            HideOverlay(true);
+            Open(L"ms-settings:privacy-location");
+            return;
+        }
+        if (row.second >= (int)g_pop.nets.size())
+            return;
+        const PopItem n = g_pop.nets[row.second];
+        if (n.on)
+            return;
+        if (g_pop.bt) {
+            ConnectBt(n);
+            return;
+        }
+        WipePass();
+        // a saved network that just failed asks for the password again
+        bool retry = g_pop.noteFor == n.name &&
+                     g_pop.note.compare(0, 16, L"Couldn't connect") == 0;
+        if (n.saved && !retry) {
+            ConnectWifi(n, false);
+        } else if (!CanJoinHere(n)) {
+            Note(n.name, L"Needs a sign-in: use More Wi-Fi settings");
+        } else if (!n.secure) {
+            ConnectWifi(n, false);
+        } else {
+            g_pop.sel = n.name;
+            // show the box even for a row at the bottom of the list
+            float below = (float)(row.first.top + 150 * Scale()) -
+                          g_pop.list.bottom;
+            if (below > 0)
+                g_pop.scroll += below;
+        }
+        return;
+    }
+}
+static void TypeChar(wchar_t c) {
+    if (g_pop.sel.empty())
+        return;
+    if (c == L'\r') {
+        SubmitPassword();
+    } else if (c == L'\b') {
+        if (!g_pop.pass.empty())
+            g_pop.pass.pop_back();
+    } else if (c == 22) {  // Ctrl+V
+        if (OpenClipboard(g_hwnd)) {
+            HANDLE d = GetClipboardData(CF_UNICODETEXT);
+            const wchar_t* s = d ? (const wchar_t*)GlobalLock(d) : nullptr;
+            for (int i = 0; s && s[i] >= 32 && g_pop.pass.size() < 63; i++)
+                g_pop.pass += s[i];
+            if (s)
+                GlobalUnlock(d);
+            CloseClipboard();
+        }
+    } else if (c >= 32 && g_pop.pass.size() < 63) {
+        g_pop.pass += c;
+    }
+}
+
+// while the pop-up is open it takes all mouse, wheel and key input
+static bool PopupMessage(UINT m, WPARAM w, LPARAM l) {
+    POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+    int wheel = 0;
+    switch (m) {
+        case WM_MOUSEMOVE:
+            g_hover = p;
+            break;
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK:
+            g_pop.pressed = true;
+            return true;
+        case WM_LBUTTONUP:
+            if (g_pop.pressed && !g_pop.closing) {
+                g_pop.pressed = false;
+                PopupClick(p);
+            }
+            break;
+        case WM_RBUTTONDOWN:
+        case WM_RBUTTONDBLCLK:
+        case WM_APP_HWHEEL:
+        case WM_MOUSEHWHEEL:
+            return true;
+        case WM_RBUTTONUP:
+            if (!PtInRect(&g_pop.card, p))
+                ClosePopupAnimated();
+            return true;
+        case WM_APP_WHEEL:
+            wheel = (short)w;
+            break;
+        case WM_MOUSEWHEEL:
+            wheel = GET_WHEEL_DELTA_WPARAM(w);
+            break;
+        case WM_KEYDOWN:
+            if (w == VK_ESCAPE)
+                ClosePopupAnimated();
+            return true;
+        case WM_CHAR:
+            if (!g_pop.closing)
+                TypeChar((wchar_t)w);
+            break;
+        default:
+            return false;
+    }
+    g_pop.scroll =
+        std::clamp(g_pop.scroll - wheel * 0.6f, 0.f, g_pop.scrollMax);
+    if (g_pop.open)
+        Present();
+    return true;
+}
+
 static void Present() {
     if (!g_pageDC || !g_hdrDC || !g_presDC || !g_hwnd)
         return;
@@ -6031,7 +7074,9 @@ static void Present() {
     if (sw)
         RenderSwitchFrame();
     BitBlt(g_presDC, 0, 0, W, H, g_bgDC, 0, 0, SRCCOPY);
-    Blend(g_presDC, 0, 0, W, sp - yo, g_hdrDC, 0, yo);
+    BYTE keep = (BYTE)std::clamp(
+        (int)lroundf(255.f * (1.f - PopupCover())), 0, 255);
+    Blend(g_presDC, 0, 0, W, sp - yo, g_hdrDC, 0, yo, keep);
     int dy = sp - yo, ph = H - sp;
     if (sw) {
         float p = std::clamp(g_swOff / (float)max(1, W), 0.f, 1.f);
@@ -6050,10 +7095,13 @@ static void Present() {
         bx(g_oldDC, xoOld, ao);
         bx(g_pageDC, xoNew, an);
     } else {
-        Blend(g_presDC, 0, dy, W, ph, g_pageDC, 0, sp);
+        Blend(g_presDC, 0, dy, W, ph, g_pageDC, 0, sp, keep);
     }
-    DrawSpotlight();
-    DrawTooltip();
+    if (!g_pop.open) {
+        DrawSpotlight();
+        DrawTooltip();
+    }
+    DrawPopup();
     PushDC(g_presDC, a);
 }
 static void Render() {
@@ -6082,6 +7130,7 @@ static void FinishHide() {
     KillTimer(g_hwnd, T_SLANIM);
     KillTimer(g_hwnd, T_ICON);
     KillTimer(g_hwnd, T_BR);
+    CloseWifiPopup();
     TipHide();
     g_tipShow = false;
     ShowWindow(g_hwnd, SW_HIDE);
@@ -6134,6 +7183,7 @@ static void HideOverlay(bool immediate) {
         FinishHide();
         return;
     }
+    CloseWifiPopup();
     g_animTarget = 0;
     g_animStart = GetTickCount();
     g_animFrom = g_anim;
@@ -6341,8 +7391,8 @@ static void RightClick(const Hit& h) {
         id = DEFS[h.sub].id;
     else if (h.type == HIT_TILE && h.idx >= 0 && h.idx < (int)g_items.size())
         id = g_items[h.idx].id;
-    if (id == L"wifi" || h.type == HIT_WIFITXT || h.type == HIT_NETNAME)
-        ShowWifiMenu();
+    if (id == L"wifi" || id == L"bluetooth")
+        OpenPopup(id == L"bluetooth", h.r);
     else if (id == L"netspeed" || h.type == HIT_NETDATA) {
         QueryUsage();
     }
@@ -6619,16 +7669,9 @@ static void OnWheel(int delta, POINT pt) {
         if (armed && enough) {
             armed = false;
             acc = 0;
-            // The zone decides the direction: right zone = the panel enters
-            // from the right, left zone = from the left. Scrolling again in the
-            // SAME zone brings the panel back the way it faded out (opposite
-            // direction). Moving the cursor to the other zone starts over with
-            // that zone's own direction.
-            int zoneDir = x > W / 2 ? 1 : -1;
-            int dir = (g_lastZoneDir == zoneDir && g_lastSwDir) ? -g_lastSwDir
-                                                                : zoneDir;
-            g_lastZoneDir = zoneDir;
-            StartWheelSwitch(dir);
+            // on either side margin: scroll forward = move right (the next
+            // panel enters from the right), backward = move left
+            StartWheelSwitch(sgn > 0 ? 1 : -1);
         }
         return;
     }
@@ -6798,6 +7841,8 @@ static void TouchFrame(const std::vector<TPt>& f, float rx, float ry) {
     g_ptpActive = true;
     if (n >= 1)
         g_rawTick = now;
+    if (g_pop.open)
+        return;  // no panel gestures behind the pop-up
     if (n != 2) {
         g_gActive = false;
         return;
@@ -7013,6 +8058,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if ((m > WM_MOUSEMOVE && m <= WM_MOUSEHWHEEL) || m == WM_APP_WHEEL ||
         m == WM_APP_HWHEEL || m == WM_KEYDOWN)
         TipHide();
+    if (g_pop.open && g_visible && PopupMessage(m, w, l))
+        return 0;
     switch (m) {
         case WM_APP_SHOW: {
             POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -7243,6 +8290,12 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                     Render();
             } else if (w == T_TIP) {
                 TipTimer();
+            } else if (w == T_POP) {
+                PopupRefresh();
+            } else if (w == T_POPANIM) {
+                PopupAnim();
+            } else if (w == T_CONNECT) {
+                CheckConnect();
             } else if (w == T_WIFI) {
                 KillTimer(h, T_WIFI);
                 QuerySsid();
