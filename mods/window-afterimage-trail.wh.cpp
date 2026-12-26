@@ -4,7 +4,7 @@
 // @description     Leaves a fading afterimage trail behind windows while they are dragged, matching the pointer and drag afterimage trails
 // @version         0.1.0
 // @author          NovaTweaking
-// @github          https://github.com/yassenrf
+// @github          https://github.com/Nova31k
 // @homepage        https://linktr.ee/NovaTweaking
 // @include         explorer.exe
 // @architecture    amd64
@@ -130,7 +130,9 @@ https://github.com/sidlikesgrapess/CursorMotionBlur
 #define HIDE_STOP_MS        45
 // Once hidden, require sustained clearly-slower motion before showing the
 // window again, so noisy samples around the threshold cannot flicker it.
-#define HIDE_RESTORE_MS     60
+// Natural back-and-forth drags briefly slow at each turnaround; 200 ms spans
+// that slow phase and avoids blur/hide blinking during ongoing movement.
+#define HIDE_RESTORE_MS     200
 // After a restore during an ongoing button-held drag, wait this long before
 // hiding again so a brief slow turnaround cannot produce a restore->hide flicker.
 #define HIDE_REHIDE_GUARD_MS 140
@@ -423,6 +425,10 @@ static int g_histN;
 static LONGLONG g_lastMove, g_lastFast;
 static LONGLONG g_hideSlowSince;
 static LONGLONG g_lastRestoreTime;
+// A restore caused by sustained slow motion (not a stop/release) keeps the
+// re-hide boost for the rest of the drag so threshold-boundary wiggles cannot
+// cycle hide -> restore -> hide and blink the blurred replacement.
+static bool g_hideRestoreSlow;
 // Set while ShowWindow/restore is transitioning the real dragged window. The
 // window can momentarily report its pre-drag rect during SW_SHOW, which must
 // not be recorded as real movement (otherwise speed spikes to ~50,000 px/s and
@@ -3129,10 +3135,12 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
     bool fadeActive = g_fadingOut || (g_trailAging && g_lastMotionTime <= g_fadeStart);
     if (!hideWhenFast) {
         g_hideWanted = false;
+        g_hideRestoreSlow = false;
     } else if (fadeActive) {
         // A release or stationary fade is in progress; stale trailMs speed
         // history must not re-request hiding until actual motion resumes.
         g_hideWanted = false;
+        g_hideRestoreSlow = false;
         g_hideSlowSince = 0;
     } else {
         bool stopped = hadSample && now - g_lastMove > HIDE_STOP_MS;
@@ -3147,6 +3155,7 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
 #endif
             }
             g_hideWanted = false;
+            g_hideRestoreSlow = false;
             g_hideSlowSince = 0;
         } else if (hideSpeed <= 0) {
             if (!g_hideWanted) {
@@ -3155,6 +3164,7 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
 #endif
             }
             g_hideWanted = true;
+            g_hideRestoreSlow = false;
             g_lastFast = now;
             g_hideSlowSince = 0;
         } else if (dt >= 8) {
@@ -3162,7 +3172,7 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
             bool rehideAllowed = (g_lastRestoreTime == 0 || now - g_lastRestoreTime >= HIDE_REHIDE_GUARD_MS);
             double hideOnPx = hidePx;
             if (!g_hideWanted && g_lastRestoreTime != 0 &&
-                now - g_lastRestoreTime < HIDE_REHIDE_BOOST_MS) {
+                (g_hideRestoreSlow || now - g_lastRestoreTime < HIDE_REHIDE_BOOST_MS)) {
                 hideOnPx = hidePx * HIDE_REHIDE_BOOST_FACTOR;
             }
             if (speed > hideOnPx) {
@@ -3171,6 +3181,7 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
                     DIAG("hide_wanted_on,t=%.3f,speed=%.1f,hidePx=%.1f,pxPerCm=%.2f,wall=%lld", (double)now, speed, hidePx, g_pxPerCm, WallMs());
 #endif
                     g_hideWanted = true;
+                    g_hideRestoreSlow = false;
                     g_lastFast = now;
                     g_hideSlowSince = 0;
                 } else if (g_hideWanted) {
@@ -3189,6 +3200,7 @@ static void RecordSample(int x, int y, int w, int h, LONGLONG now) {
                          (double)now, speed, hidePx, (long long)(now - g_hideSlowSince), WallMs());
 #endif
                     g_hideWanted = false;
+                    g_hideRestoreSlow = true;
                     g_hideSlowSince = 0;
                 }
             } else {
@@ -3223,7 +3235,8 @@ static BOOL CALLBACK RedrawRestoredChild(HWND child, LPARAM) {
 }
 
 // Forward declaration for the restore handoff frame (rendered below).
-static bool RenderFrame(LONGLONG now, bool restoreMask = false, bool deferPresent = false);
+static bool RenderFrame(LONGLONG now, bool restoreMask = false, bool deferPresent = false,
+                        bool blurPrepared = false);
 
 static void RestoreRealWindowVisibility() {
     if (!g_realHidden) return;
@@ -3741,6 +3754,55 @@ static inline UINT32 BlurDirPixel(int x, int y, int W, int H, uint64_t recip) {
     return (UINT32)ab | ((UINT32)ag << 8) | ((UINT32)ar << 16) | (a << 24);
 }
 
+static inline void AddBlurTapRowSSE(int* ab, int* ag, int* ar, const UINT32* p0,
+                                    const UINT32* p1, int n, int w0, int w1) {
+    __m128i zero = _mm_setzero_si128();
+    __m128i m255 = _mm_set1_epi32(0xFF);
+    __m128i w0v = _mm_set1_epi16((short)w0);
+    __m128i w1v = _mm_set1_epi16((short)w1);
+    int i = 0;
+    for (; i + 4 <= n; i += 4) {
+        __m128i q0 = _mm_loadu_si128((const __m128i*)(p0 + i));
+        __m128i b0 = _mm_and_si128(q0, m255);
+        __m128i g0 = _mm_and_si128(_mm_srli_epi32(q0, 8), m255);
+        __m128i r0 = _mm_and_si128(_mm_srli_epi32(q0, 16), m255);
+        __m128i bp = _mm_mullo_epi16(_mm_packs_epi32(b0, zero), w0v);
+        __m128i gp = _mm_mullo_epi16(_mm_packs_epi32(g0, zero), w0v);
+        __m128i rp = _mm_mullo_epi16(_mm_packs_epi32(r0, zero), w0v);
+        if (w1) {
+            __m128i q1 = _mm_loadu_si128((const __m128i*)(p1 + i));
+            __m128i b1 = _mm_and_si128(q1, m255);
+            __m128i g1 = _mm_and_si128(_mm_srli_epi32(q1, 8), m255);
+            __m128i r1 = _mm_and_si128(_mm_srli_epi32(q1, 16), m255);
+            bp = _mm_add_epi16(bp, _mm_mullo_epi16(_mm_packs_epi32(b1, zero), w1v));
+            gp = _mm_add_epi16(gp, _mm_mullo_epi16(_mm_packs_epi32(g1, zero), w1v));
+            rp = _mm_add_epi16(rp, _mm_mullo_epi16(_mm_packs_epi32(r1, zero), w1v));
+        }
+        __m128i b32 = _mm_unpacklo_epi16(bp, zero);
+        __m128i g32 = _mm_unpacklo_epi16(gp, zero);
+        __m128i r32 = _mm_unpacklo_epi16(rp, zero);
+        __m128i abv = _mm_loadu_si128((const __m128i*)(ab + i));
+        __m128i agv = _mm_loadu_si128((const __m128i*)(ag + i));
+        __m128i arv = _mm_loadu_si128((const __m128i*)(ar + i));
+        _mm_storeu_si128((__m128i*)(ab + i), _mm_add_epi32(abv, b32));
+        _mm_storeu_si128((__m128i*)(ag + i), _mm_add_epi32(agv, g32));
+        _mm_storeu_si128((__m128i*)(ar + i), _mm_add_epi32(arv, r32));
+    }
+    for (; i < n; i++) {
+        UINT32 q0 = p0[i];
+        if (w1) {
+            UINT32 q1 = p1[i];
+            ab[i] += (int)((q0 & 255u) * w0 + (q1 & 255u) * w1);
+            ag[i] += (int)(((q0 >> 8) & 255u) * w0 + ((q1 >> 8) & 255u) * w1);
+            ar[i] += (int)(((q0 >> 16) & 255u) * w0 + ((q1 >> 16) & 255u) * w1);
+        } else {
+            ab[i] += (int)((q0 & 255u) * w0);
+            ag[i] += (int)(((q0 >> 8) & 255u) * w0);
+            ar[i] += (int)(((q0 >> 16) & 255u) * w0);
+        }
+    }
+}
+
 template <bool MAJOR_X>
 static void BlurDirRows(int part, int parts) {
     int W = g_spriteW, H = g_spriteH;
@@ -3767,17 +3829,55 @@ static void BlurDirRows(int part, int parts) {
     int y0 = H * part / parts, y1 = H * (part + 1) / parts;
     UINT32* outBuf = g_blurWriteTarget ? g_blurWriteTarget : g_blurOut;
     if (!outBuf) return;
+    int n = safeX1 - safeX0;
+    int* acc = nullptr;
+    if (n > 0) {
+        acc = (int*)malloc((size_t)W * 3 * sizeof(int));
+        if (!acc) return;
+    }
+    int* abuf = acc;
+    int* gbuf = acc ? acc + W : nullptr;
+    int* rbuf = acc ? acc + 2 * W : nullptr;
     for (int y = y0; y < y1; y++) {
         UINT32* dst = outBuf + (size_t)y * W;
         bool rowSafe = (y >= safeY0 && y < safeY1);
         if (!rowSafe) {
             for (int x = 0; x < W; x++) dst[x] = BlurDirPixel<MAJOR_X, false>(x, y, W, H, recip);
-        } else {
-            for (int x = 0; x < safeX0; x++) dst[x] = BlurDirPixel<MAJOR_X, false>(x, y, W, H, recip);
-            for (int x = safeX0; x < safeX1; x++) dst[x] = BlurDirPixel<MAJOR_X, true>(x, y, W, H, recip);
-            for (int x = safeX1; x < W; x++) dst[x] = BlurDirPixel<MAJOR_X, false>(x, y, W, H, recip);
+            continue;
+        }
+        for (int x = 0; x < safeX0; x++) dst[x] = BlurDirPixel<MAJOR_X, false>(x, y, W, H, recip);
+        for (int x = safeX1; x < W; x++) dst[x] = BlurDirPixel<MAJOR_X, false>(x, y, W, H, recip);
+        if (n <= 0) continue;
+        memset(abuf + safeX0, 0, (size_t)n * sizeof(int));
+        memset(gbuf + safeX0, 0, (size_t)n * sizeof(int));
+        memset(rbuf + safeX0, 0, (size_t)n * sizeof(int));
+        for (int k = 0; k < taps; k++) {
+            int dx = g_blurTapDx[k], dy = g_blurTapDy[k];
+            int w0 = g_blurTapW0[k], w1 = g_blurTapW1[k];
+            const UINT32* row0 = g_sprite + (size_t)(y + dy) * W;
+            const UINT32* p0 = row0 + safeX0 + dx;
+            const UINT32* p1 = w1 ? p0 + (MAJOR_X ? W : 1) : nullptr;
+            AddBlurTapRowSSE(abuf + safeX0, gbuf + safeX0, rbuf + safeX0, p0, p1, n, w0, w1);
+        }
+        const UINT32* maskRow = g_sprite + (size_t)y * W;
+        for (int i = 0; i < n; i++) {
+            int x = safeX0 + i;
+            int ab = (int)(((uint64_t)(uint32_t)abuf[x] * recip) >> 32);
+            int ag = (int)(((uint64_t)(uint32_t)gbuf[x] * recip) >> 32);
+            int ar = (int)(((uint64_t)(uint32_t)rbuf[x] * recip) >> 32);
+            if (ab > 255) ab = 255;
+            if (ag > 255) ag = 255;
+            if (ar > 255) ar = 255;
+            UINT32 a = maskRow[x] >> 24;
+            if (a != 255) {
+                ab = (ab * (int)a + 127) / 255;
+                ag = (ag * (int)a + 127) / 255;
+                ar = (ar * (int)a + 127) / 255;
+            }
+            dst[x] = (UINT32)ab | ((UINT32)ag << 8) | ((UINT32)ar << 16) | (a << 24);
         }
     }
+    free(acc);
 }
 
 static void BlurDirectionalJob(int part, int parts) {
@@ -4678,6 +4778,7 @@ static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, L
     g_histN = 0;
     ReleaseSRWLockExclusive(&g_histLock);
     g_hideWanted = false;
+    g_hideRestoreSlow = false;
     g_lastMove = now;
     g_lastFast = 0;
     g_hideSlowSince = 0;
@@ -4848,6 +4949,7 @@ static void BeginFadeOut(LONGLONG now) {
     }
     g_sessionWasTopmost = false;
     g_hideWanted = false;
+    g_hideRestoreSlow = false;
     g_lastLiveRefresh = -1000.0;
 }
 
@@ -4904,6 +5006,7 @@ static void EndSession() {
     g_histN = 0;
     ReleaseSRWLockExclusive(&g_histLock);
     g_hideWanted = false;
+    g_hideRestoreSlow = false;
     g_hideSlowSince = 0;
     g_lastRestoreTime = 0;
     g_histTransitionGuard.store(false, std::memory_order_relaxed);
@@ -5306,7 +5409,7 @@ static int BuildActiveTrailCopies(double nowD, int trailMs, double trailStrength
     return n;
 }
 
-static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent) {
+static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent, bool blurPrepared) {
     if (!g_activeSession || !g_sprite) return false;
     if (!g_hideWhenFast.load(std::memory_order_relaxed)) g_hideWanted = false;
     g_needBaseStamp = false;
@@ -5393,7 +5496,7 @@ static bool RenderFrame(LONGLONG now, bool restoreMask, bool deferPresent) {
             g_activeNextRenderMs = 0.0;
         }
         if (!g_trailAging) {
-            UpdateTrailBlur();
+            if (!blurPrepared) UpdateTrailBlur();
             g_copyN = BuildActiveTrailCopies(QpcMs(), trailMs, trailStrength);
             spawnedThisFrame = g_copyN;
         }
@@ -5754,6 +5857,7 @@ static void HandleMoveLoop(HWND moveHwnd, LONGLONG now) {
             g_copyN = 0;
             g_sampleActive.store(true, std::memory_order_release);
             g_hideWanted = false;
+            g_hideRestoreSlow = false;
             g_hideSlowSince = 0;
             g_blurUpdateTime = now;
             if (WgcHasSession()) WgcSetContinuous(true);
@@ -6037,6 +6141,16 @@ static DWORD WINAPI RenderThread(void*) {
                 bool force = g_shown && g_hideWanted != g_lastHideMode;
                 if (force || g_lastFrame == 0 || rn - g_lastFrame >= g_gap) {
                     PaceWaitBeforeRender();
+                    // Prepare the directional blur before reading the live
+                    // window position, so a blur rebuild on a direction change
+                    // never sits between the position sample and the present
+                    // (which made the visible hidden replacement lag behind
+                    // the real window during rapid reversals).
+                    bool blurPrepared = false;
+                    if (g_activeSession && !g_fadingOut && !g_trailAging) {
+                        UpdateTrailBlur();
+                        blurPrepared = true;
+                    }
                     if (g_activeHwnd && g_sprite != nullptr) {
                         RECT wr;
                         if (GetWindowRect(g_activeHwnd, &wr)) {
@@ -6049,7 +6163,7 @@ static DWORD WINAPI RenderThread(void*) {
                     g_framePaceWaitMs = 0;
                     double activeRenderStart = QpcMs();
                     g_renderStartMs = activeRenderStart;
-                    RenderFrame(rn);
+                    RenderFrame(rn, false, false, blurPrepared);
                     g_lastFrame = rn;
                     if (!g_fadingOut && !g_trailAging) {
                         double work = QpcMs() - activeRenderStart;
