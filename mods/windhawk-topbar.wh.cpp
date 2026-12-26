@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              windhawk-topbar
-// @name            Top Bar for Windows 10 & 11
+// @name            Top Bar for Windows
 // @donateUrl       https://www.patreon.com/WasiXGamer/join
-// @description     A working Top Bar with Flyouts for Windows 10 & 11 through Windhawk.
+// @description     A Top Bar with Flyouts for Windows 10 & 11 through Windhawk.
 // @version         1.5.1
 // @author          WasiXGamer
 // @github          https://github.com/wasixgamer
@@ -137,6 +137,8 @@ output device, Wi-Fi/Bluetooth controls, plus:
 - **Windows Do Not Disturb while TopBar popups are on:** When enabled (on by default alongside TopBar notification popups), TopBar switches Windows Focus Assist / Do Not Disturb to **Alarms only** to prevent duplicate native banners, persists your previous profile (`Unrestricted` or `Priority only`), and restores it when turned off or when the mod unloads (unless you manually changed it).
 - **Audio device enable/disable (`SoundButton`):** Enabling or disabling an audio endpoint uses `IPolicyConfig::SetEndpointVisibility`, which changes device visibility system-wide.
 - **Bluetooth profile services (`BluetoothButton`):** Connecting or disconnecting a Bluetooth device toggles its profile services via `BluetoothSetServiceState` (connecting enables all installed services for that device).
+- **Wi-Fi profile connection mode (`WifiButton`):** Changing auto-connect / connection settings updates the Windows Wi-Fi profile via WLAN API.
+- **Komorebi / GlazeWM integration (optional):** Installing, updating, changing backend settings, or adding/deleting workspaces creates or edits `%USERPROFILE%\komorebi.json` and `%USERPROFILE%\.glzr\glazewm\config.yaml` and can install `komorebi`, `whkd`, or `glazewm` via `winget`. TopBar starts and stops `komorebi.exe`, `whkd.exe`, and `glazewm.exe`. In Tiling settings, **Switch Tiling Manager** and **Use Built-in** call `StopOthers`, which stops any running Komorebi or GlazeWM process (including ones started outside TopBar). None of these installed programs or config file edits are reverted on unload.
 
 Changes made with these controls **persist after the mod is disabled, removed or exits unexpectedly**.
 They are user choices and are not automatically reverted; use the controls or Windows
@@ -176,6 +178,7 @@ When **CPU Temp** shows `N/A` in the Resource Monitor flyout, click the red **`?
   downloads test payloads from `/__down?bytes=8000000`, and uploads random bytes to `/__up` (capped at up
   to 512 MB per direction, ~1 GB total per full run). You can hide the SpeedTest button under
   **Settings → Buttons**.
+- **Tiling Manager updates & installs (`winget`):** When opening the Tiling flyout or Tiling settings page with no backend selected (the default) and Komorebi or GlazeWM is installed, `CheckForUpdatesAsync` runs `winget upgrade --id ... --source winget` online automatically. Installing or updating Komorebi/GlazeWM downloads packages via `winget` with `--accept-package-agreements --accept-source-agreements`, accepting package and source licenses on the user's behalf.
 
 
 ## Process model
@@ -577,6 +580,31 @@ that is **disabled by default**. You can show/hide its bar button with
 #include <deque>
 #include <limits>
 #include <condition_variable>
+
+// Lightweight sort helper avoiding libc++ std::__bitset_partition template IR bloat
+// that caused 32-bit clang-20.exe OOM crashes on large single-TU Windhawk mods.
+template <typename It, typename Comp>
+static void TopBarSort(It first, It last, Comp comp) {
+    const size_t n = static_cast<size_t>(last - first);
+    if (n <= 1) return;
+    size_t gap = n;
+    bool swapped = true;
+    while (gap > 1 || swapped) {
+        gap = (gap * 10) / 13;
+        if (gap < 1) gap = 1;
+        swapped = false;
+        for (size_t i = 0; i + gap < n; ++i) {
+            if (comp(first[i + gap], first[i])) {
+                std::swap(first[i], first[i + gap]);
+                swapped = true;
+            }
+        }
+    }
+}
+template <typename It>
+static void TopBarSort(It first, It last) {
+    TopBarSort(first, last, std::less<>{});
+}
 
 using namespace winrt::Windows::UI::Xaml;
 
@@ -3362,6 +3390,7 @@ void ResetRecycleBinPanelState();
 void PopulateSpeedTestPanel();
 void PopulateOptimizerPanel();
 void PopulateTilingPanel();
+bool UpdateTilingFlyoutInPlace();
 void RefreshTilingButtonContent();
 void OpenTopBarSettingsToTilingManager();
 namespace thirdparty_wm {
@@ -5210,6 +5239,20 @@ static bool g_resourceRingAnimSubscribed = false;
 [[clang::no_destroy]] wuxc::StackPanel g_tilingWsDotsPanel{nullptr};
 static constexpr int kMaxTilingDots = 12;
 [[clang::no_destroy]] winrt::weak_ref<wuxc::Button> g_tilingDotSubButtons[kMaxTilingDots]{};
+[[clang::no_destroy]] wuxc::Border g_tilingStripSliderTrack{nullptr};
+[[clang::no_destroy]] wuxc::Border g_tilingStripSliderThumb{nullptr};
+static std::atomic<int> g_tilingStripWindowCount{1};
+static std::atomic<int> g_tilingStripMaxStart{0};
+static std::atomic<bool> g_tilingStripDragging{false};
+static std::atomic<double> g_tilingStripThumbX{0.0};
+static std::atomic<double> g_tilingStripThumbW{16.0};
+static std::atomic<double> g_tilingStripInnerW{32.0};
+static std::atomic<double> g_tilingStripDragOffset{0.0};
+[[clang::no_destroy]] DispatcherTimer g_tilingStripSnapTimer{nullptr};
+static double g_tilingStripSnapTargetX = 0.0;
+static int g_tilingStripLastDragIdx = -1;
+static int g_tilingStripLastStops = -1;
+static bool g_tilingStripLastIsLt = false;
 static ULONGLONG g_tilingLastDotClickTick = 0;
 [[clang::no_destroy]] static std::wstring g_lastSelectedTilingBackend;
 static HWND g_tilingPreviewPopupHwnd = nullptr;
@@ -14152,11 +14195,16 @@ wuxc::Button CreateTaskButton(HWND hwnd, const std::wstring& title) {
                 if (!src || !IsWindow(src)) return;
                 // Suppress the preview while a context menu is opening/open, or
                 // while the pointer left the bar entirely.
-                if (g_contextMenuTargetHwnd != nullptr) return;
+                if (g_contextMenuTargetHwnd != nullptr) {
+                    bool menuOpen = false;
+                    try { menuOpen = g_taskContextMenu && g_taskContextMenu.IsOpen(); } catch (...) {}
+                    if (menuOpen) return;
+                    g_contextMenuTargetHwnd = nullptr;
+                }
                 POINT pt{};
                 GetCursorPos(&pt);
                 RECT mon = GetBarMonitorRect();
-                if (pt.y > mon.top + g_barHeightPx + 8) return;
+                if (pt.y > mon.top + g_barHeightPx + 14) return;
                 ShowThumbnailPreview(src, g_thumbHoverButton);
             });
         }
@@ -15987,7 +16035,7 @@ std::vector<AudioDevice> EnumerateDevices(EDataFlow flow) {
         devices.push_back(std::move(info));
     }
 
-    std::sort(devices.begin(), devices.end(),
+    TopBarSort(devices.begin(), devices.end(),
               [](const AudioDevice& a, const AudioDevice& b) {
                   if (a.isEnabled != b.isEnabled) return a.isEnabled;
                   if (a.isDefault != b.isDefault) return a.isDefault;
@@ -16143,7 +16191,7 @@ std::vector<SessionInfo> EnumerateSessions() {
         sessions.push_back(std::move(info));
     }
 
-    std::sort(sessions.begin(), sessions.end(),
+    TopBarSort(sessions.begin(), sessions.end(),
               [](const SessionInfo& a, const SessionInfo& b) {
                   if (a.isSystemSounds != b.isSystemSounds) {
                       return a.isSystemSounds;
@@ -16818,7 +16866,7 @@ std::vector<MonitorEntry> EnumerateMonitorsForFlyout() {
         out.push_back(std::move(e));
     }
 
-    std::sort(out.begin(), out.end(),
+    TopBarSort(out.begin(), out.end(),
               [](const MonitorEntry& a, const MonitorEntry& b) {
                   if (a.rect.left != b.rect.left) return a.rect.left < b.rect.left;
                   return a.rect.top < b.rect.top;
@@ -17328,7 +17376,7 @@ std::vector<Network> EnumerateNetworks() {
         networks.push_back(std::move(pair.second));
     }
 
-    std::sort(networks.begin(), networks.end(), [](const Network& a, const Network& b) {
+    TopBarSort(networks.begin(), networks.end(), [](const Network& a, const Network& b) {
         if (a.connected != b.connected) {
             return a.connected;
         }
@@ -18329,7 +18377,7 @@ std::vector<Device> Enumerate(bool includeUnpaired) {
         }
     }
 
-    std::sort(devices.begin(), devices.end(), [](const Device& a, const Device& b) {
+    TopBarSort(devices.begin(), devices.end(), [](const Device& a, const Device& b) {
         if (a.connected != b.connected) return a.connected;
         if (a.paired != b.paired) return a.paired;
         return ToLowerCopy(a.name) < ToLowerCopy(b.name);
@@ -30985,7 +31033,7 @@ static unsigned int NextRandom() {
 
 static double Percentile(std::vector<double> values, double pct) {
     if (values.empty()) return 0.0;
-    std::sort(values.begin(), values.end());
+    TopBarSort(values.begin(), values.end());
     double idx = (std::clamp(pct, 0.0, 100.0) / 100.0) * static_cast<double>(values.size() - 1);
     size_t lo = static_cast<size_t>(idx);
     size_t hi = std::min(values.size() - 1, lo + 1);
@@ -32649,7 +32697,7 @@ static std::vector<AppResourceEntry> SampleTopApps(Tab tab) {
         list.push_back(std::move(v));
     }
 
-    std::sort(list.begin(), list.end(), [tab](const AppResourceEntry& a, const AppResourceEntry& b) {
+    TopBarSort(list.begin(), list.end(), [tab](const AppResourceEntry& a, const AppResourceEntry& b) {
         if (tab == Tab::kRam) return a.ramBytes > b.ramBytes;
         if (tab == Tab::kCpu) return a.cpuPercent > b.cpuPercent;
         return a.diskBytesPerSec > b.diskBytesPerSec;
@@ -36183,11 +36231,11 @@ static void EnumerateWallpaperDirectory(const std::wstring& folder,
     } while (FindNextFileW(hFind, &fd));
     FindClose(hFind);
 
-    std::sort(outFolders.begin(), outFolders.end(),
+    TopBarSort(outFolders.begin(), outFolders.end(),
               [](const WallpaperFolderEntry& a, const WallpaperFolderEntry& b) {
                   return _wcsicmp(a.name.c_str(), b.name.c_str()) < 0;
               });
-    std::sort(outFiles.begin(), outFiles.end(), [](const std::wstring& a, const std::wstring& b) {
+    TopBarSort(outFiles.begin(), outFiles.end(), [](const std::wstring& a, const std::wstring& b) {
         return _wcsicmp(a.c_str(), b.c_str()) < 0;
     });
 }
@@ -41482,7 +41530,7 @@ std::vector<AppEntry>& GetCachedApps() {
     }
 #endif
 
-    std::sort(s_apps.begin(), s_apps.end(),
+    TopBarSort(s_apps.begin(), s_apps.end(),
               [](const AppEntry& a, const AppEntry& b) {
                   return ToLowerCopy(a.name) < ToLowerCopy(b.name);
               });
@@ -42723,6 +42771,7 @@ static RECT g_topBarFlyoutButtonRects[kTopBarFlyoutButtonCount]{};
 static RECT g_mediaSubButtonRects[3]{};
 static RECT g_tilingSubButtonRects[2]{};
 static RECT g_tilingDotSubButtonRects[kMaxTilingDots]{};
+static RECT g_tilingStripSliderRect{};
 static std::atomic<bool> g_topBarMenuMouseConsumed{false};
 static std::atomic<ULONGLONG> g_topBarMenuMouseTick{0};
 static std::mutex g_topBarPressedMutex;
@@ -42790,6 +42839,10 @@ static void UpdateTopBarMenuButtonBounds() {
             tilingDotRects[i] = boundsForElement(db);
         }
     }
+    RECT stripSliderRect{};
+    if (g_tilingStripSliderTrack) {
+        stripSliderRect = boundsForElement(g_tilingStripSliderTrack);
+    }
     std::lock_guard<std::mutex> lock(g_topBarMenuBoundsMutex);
     g_topBarStartButtonBounds = start;
     g_topBarSearchButtonBounds = search;
@@ -42805,6 +42858,7 @@ static void UpdateTopBarMenuButtonBounds() {
     for (int i = 0; i < kMaxTilingDots; ++i) {
         g_tilingDotSubButtonRects[i] = tilingDotRects[i];
     }
+    g_tilingStripSliderRect = stripSliderRect;
 }
 
 static void ScheduleTopBarClickableRectUpdate() {
@@ -43386,7 +43440,72 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
         nowTick - g_topBarMenuMouseTick.load() > 5000)
         g_topBarMenuMouseConsumed = false;
 
+    auto stripThumbXFromPoint = [](const RECT& sr, POINT pt, double dragOff, double thumbW, double innerW) -> double {
+        const double srW = std::max(1.0, static_cast<double>(sr.right - sr.left));
+        const double scale = innerW / srW;
+        const double localX = (static_cast<double>(pt.x - sr.left) * scale);
+        const double travel = std::max(0.0, innerW - thumbW);
+        return std::clamp(localX - dragOff, 0.0, travel);
+    };
+
+    if (message == WM_MOUSEMOVE && g_tilingStripDragging.load()) {
+        // Note: WM_LBUTTONDOWN was swallowed by WH_MOUSE_LL, so GetAsyncKeyState(VK_LBUTTON)
+        // stays 0 during drag. Only rely on WM_LBUTTONUP (or the 5s safety timeout above).
+        RECT sr{};
+        { std::lock_guard<std::mutex> lock(g_topBarMenuBoundsMutex); sr = g_tilingStripSliderRect; }
+        const double thumbW = g_tilingStripThumbW.load();
+        const double innerW = g_tilingStripInnerW.load();
+        const double dragOff = g_tilingStripDragOffset.load();
+        const double nextX = stripThumbXFromPoint(sr, point, dragOff, thumbW, innerW);
+        g_tilingStripThumbX.store(nextX);
+        RunOnUiThread([nextX] {
+            if (g_tilingStripSliderThumb) {
+                try { wuxc::Canvas::SetLeft(g_tilingStripSliderThumb, nextX); } catch (...) {}
+            }
+        });
+        return false;
+    }
+
     if (message == WM_LBUTTONUP) {
+        if (g_tilingStripDragging.exchange(false)) {
+            g_topBarMenuMouseConsumed.store(false);
+            const int maxStart = std::max(0, g_tilingStripMaxStart.load());
+            const double thumbW = g_tilingStripThumbW.load();
+            const double innerW = g_tilingStripInnerW.load();
+            const double travel = std::max(0.0, innerW - thumbW);
+            const double curX = g_tilingStripThumbX.load();
+            const double step = (maxStart > 0) ? (travel / static_cast<double>(maxStart)) : 1.0;
+            const int idx = (maxStart > 0) ? std::clamp(static_cast<int>(std::lround(curX / step)), 0, maxStart) : 0;
+            const double targetX = (maxStart > 0) ? (step * static_cast<double>(idx)) : 0.0;
+            g_tilingStripLastDragIdx = idx;
+            RunOnUiThread([idx, targetX] {
+                g_tilingStripSnapTargetX = targetX;
+                if (!g_tilingStripSnapTimer) {
+                    g_tilingStripSnapTimer = DispatcherTimer();
+                    g_tilingStripSnapTimer.Interval(std::chrono::milliseconds(12));
+                    g_tilingStripSnapTimer.Tick([](auto&&, auto&&) {
+                        const double cur = g_tilingStripThumbX.load();
+                        const double diff = g_tilingStripSnapTargetX - cur;
+                        if (std::abs(diff) <= 0.35) {
+                            g_tilingStripThumbX.store(g_tilingStripSnapTargetX);
+                            if (g_tilingStripSliderThumb) {
+                                try { wuxc::Canvas::SetLeft(g_tilingStripSliderThumb, g_tilingStripSnapTargetX); } catch (...) {}
+                            }
+                            g_tilingStripSnapTimer.Stop();
+                            return;
+                        }
+                        const double nx = cur + diff * 0.28;
+                        g_tilingStripThumbX.store(nx);
+                        if (g_tilingStripSliderThumb) {
+                            try { wuxc::Canvas::SetLeft(g_tilingStripSliderThumb, nx); } catch (...) {}
+                        }
+                    });
+                }
+                if (!g_tilingStripSnapTimer.IsEnabled()) g_tilingStripSnapTimer.Start();
+                tiling_manager::ScrollStripToIndex(idx);
+            });
+            return true;
+        }
         if (g_topBarMenuMouseConsumed.exchange(false)) {
             std::wstring relName;
             int relMediaIdx = -1;
@@ -43638,6 +43757,48 @@ static bool ConsumeTopBarMenuToggleMouse(WPARAM message, POINT point) {
                 mediaSubIdx = i;
                 break;
             }
+        }
+        RECT stripRectDown{};
+        bool hitStripSlider = false;
+        if (mediaSubIdx < 0 && g_settings.tilingBackend != L"komorebi" && g_settings.tilingBackend != L"glazewm" &&
+            g_settings.tilingLayout == L"scrollable") {
+            stripRectDown = g_tilingStripSliderRect;
+            if (stripRectDown.right > stripRectDown.left && stripRectDown.bottom > stripRectDown.top) {
+                RECT hitSr = stripRectDown;
+                InflateRect(&hitSr, 3, 6);
+                if (PtInRect(&hitSr, point)) hitStripSlider = true;
+            }
+        }
+        if (hitStripSlider) {
+            const double thumbW = g_tilingStripThumbW.load();
+            const double innerW = g_tilingStripInnerW.load();
+            const double curX = g_tilingStripThumbX.load();
+            const double srW = std::max(1.0, static_cast<double>(stripRectDown.right - stripRectDown.left));
+            const double localX = static_cast<double>(point.x - stripRectDown.left) * (innerW / srW);
+            double dragOff = thumbW * 0.5;
+            if (localX >= curX && localX <= curX + thumbW) {
+                dragOff = localX - curX;
+            } else {
+                const double travel = std::max(0.0, innerW - thumbW);
+                const double jumpX = std::clamp(localX - dragOff, 0.0, travel);
+                g_tilingStripThumbX.store(jumpX);
+                RunOnUiThread([jumpX] {
+                    if (g_tilingStripSliderThumb) {
+                        try { wuxc::Canvas::SetLeft(g_tilingStripSliderThumb, jumpX); } catch (...) {}
+                    }
+                });
+            }
+            g_tilingStripDragOffset.store(dragOff);
+            g_tilingStripDragging.store(true);
+            g_topBarMenuMouseTick = nowTick;
+            g_topBarMenuMouseConsumed = true;
+            g_topBarPressGen.fetch_add(1);
+            g_tilingLastDotClickTick = nowTick;
+            RunOnUiThread([] {
+                if (g_tilingStripSnapTimer) { try { g_tilingStripSnapTimer.Stop(); } catch (...) {} }
+                try { if (g_tilingPreviewFlyout && g_tilingPreviewFlyout.IsOpen()) g_tilingPreviewFlyout.Hide(); } catch (...) {}
+            });
+            return true;
         }
         if (mediaSubIdx < 0) {
             for (int i = 0; i < kMaxTilingDots; ++i) {
@@ -47017,7 +47178,7 @@ static std::vector<StartRecentItem> ReadWindowsStartRecentItems(
         }
         RegCloseKey(hk);
     }
-    std::sort(uaHits.begin(), uaHits.end(), [](const UaCandidate& a, const UaCandidate& b) {
+    TopBarSort(uaHits.begin(), uaHits.end(), [](const UaCandidate& a, const UaCandidate& b) {
         return a.ts > b.ts;
     });
     for (const auto& h : uaHits) {
@@ -47059,7 +47220,7 @@ static std::vector<StartRecentItem> ReadWindowsStartRecentItems(
             FindClose(hFind);
         }
     }
-    std::sort(recentFiles.begin(), recentFiles.end(), [](const StartRecentItem& a, const StartRecentItem& b) {
+    TopBarSort(recentFiles.begin(), recentFiles.end(), [](const StartRecentItem& a, const StartRecentItem& b) {
         return a.timestamp > b.timestamp;
     });
     if (recentFiles.size() > 6) recentFiles.resize(6);
@@ -47079,7 +47240,7 @@ static std::vector<StartRecentItem> ReadWindowsStartRecentItems(
         if (combined.size() >= 6) break;
         if (fi < recentFiles.size()) tryAdd(recentFiles[fi++]);
     }
-    std::sort(combined.begin(), combined.end(), [](const StartRecentItem& a, const StartRecentItem& b) {
+    TopBarSort(combined.begin(), combined.end(), [](const StartRecentItem& a, const StartRecentItem& b) {
         return a.timestamp > b.timestamp;
     });
     return combined;
@@ -48996,7 +49157,6 @@ void ShowTrayReorderFlyout(FrameworkElement const& fe, std::wstring name) {
     static ULONGLONG s_lastReorderShownTick = 0;
     const ULONGLONG nowTick = GetTickCount64();
     if (nowTick - s_lastReorderShownTick < 180) return;
-    s_lastReorderShownTick = nowTick;
         try {
             // Guard against XAML routing a focus/light-dismiss right-click to
             // another button when the user is actually right-clicking
@@ -49005,29 +49165,10 @@ void ShowTrayReorderFlyout(FrameworkElement const& fe, std::wstring name) {
             double aw = fe.ActualWidth();
             double ah = fe.ActualHeight();
             if (aw <= 1.0 || ah <= 1.0) return;
-            if (g_topBarPopupHwnd && IsWindow(g_topBarPopupHwnd)) {
-                POINT cur{};
-                RECT popup{};
-                if (GetCursorPos(&cur) && GetWindowRect(g_topBarPopupHwnd, &popup)) {
-                    double dpi = GetBarDpiScale();
-                    if (!std::isfinite(dpi) || dpi <= 0.0) dpi = 1.0;
-                    double userScale = g_settings.topBarScale / 100.0;
-                    if (!std::isfinite(userScale) || userScale <= 0.0) userScale = 1.0;
-                    const double totalScale = dpi * userScale;
-                    auto tf = fe.TransformToVisual(g_rootElement ? g_rootElement.try_as<UIElement>() : nullptr);
-                    auto tl = tf.TransformPoint({0.0f, 0.0f});
-                    auto br = tf.TransformPoint({static_cast<float>(aw), static_cast<float>(ah)});
-                    RECT btnScreen{
-                        popup.left + static_cast<LONG>(std::floor(tl.X * totalScale)) - 6,
-                        popup.top - 4,
-                        popup.left + static_cast<LONG>(std::ceil(br.X * totalScale)) + 6,
-                        popup.bottom + 4
-                    };
-                    if (!PtInRect(&btnScreen, cur)) {
-                        return;
-                    }
-                }
-            }
+            // Do not reject RightTapped using dpi * userScale math: g_rootElement is in
+            // canonical popup-width units, so multiplying by OS DPI shifts hit rects way off
+            // on 125%/150%/200% displays. The 180ms debounce below prevents duplicate opens.
+            s_lastReorderShownTick = nowTick;
 
             auto makeBtn = [](bool isLeft) {
                 auto b = MakeGhostButton(nullptr, 4);
@@ -53197,7 +53338,7 @@ std::vector<std::wstring> EnumerateInstalledFontFamilies() {
         0);
 
     ReleaseDC(nullptr, hdc);
-    std::sort(families.begin(), families.end(),
+    TopBarSort(families.begin(), families.end(),
               [](const std::wstring& a, const std::wstring& b) {
                   return _wcsicmp(a.c_str(), b.c_str()) < 0;
               });
@@ -59154,7 +59295,7 @@ static std::wstring QueryStorageSummary() {
                     VariantClear(&vMedia); VariantClear(&vBus);
                     obj->Release();
                 }
-                std::sort(found.begin(), found.end(),
+                TopBarSort(found.begin(), found.end(),
                           [](const DiskEntry& a, const DiskEntry& b) { return a.idx < b.idx; });
                 for (auto& d : found) lines.push_back(std::move(d.label));
             }
@@ -65133,7 +65274,7 @@ static std::vector<std::pair<std::wstring, std::wstring>> GetMutedAppsWithFriend
         if (friendly.empty()) friendly = id;
         result.emplace_back(id, std::move(friendly));
     }
-    std::sort(result.begin(), result.end(), [](const auto& a, const auto& b) {
+    TopBarSort(result.begin(), result.end(), [](const auto& a, const auto& b) {
         return ToLowerCopy(a.second) < ToLowerCopy(b.second);
     });
     return result;
@@ -66379,7 +66520,7 @@ void PollNotificationsForLivePopup() {
         }
         live_notif_popup::g_lastSeenPopupNotifId = maxId;
         if (!newlyArrived.empty()) {
-            std::sort(newlyArrived.begin(), newlyArrived.end(),
+            TopBarSort(newlyArrived.begin(), newlyArrived.end(),
                 [](const auto& a, const auto& b) { return a.id < b.id; });
             live_notif_popup::PushNewNotifications(newlyArrived);
         }
@@ -67731,6 +67872,7 @@ static std::atomic<size_t> s_floatingCountAtomic{0};
 // Auto-tiling state (UI thread only)
 static std::vector<HWND> s_windowOrder;
 static std::unordered_set<HWND> s_floatingWindows;
+static std::unordered_set<HWND> s_autoOverflowFloated;
 static std::unordered_map<HWND, bool> s_uipiBlockedCache;
 static std::unordered_map<HWND, double> s_stripWidthRatio;
 static std::vector<double> s_bspSplitRatios;
@@ -68266,28 +68408,49 @@ static void RestoreAllHiddenManagedWindowsOnUiThread() {
             toRestore.push_back(sh);
         }
     }
+    for (HWND oh : s_windowOrder) {
+        if (oh && IsWindow(oh) && std::find(toRestore.begin(), toRestore.end(), oh) == toRestore.end()) {
+            RECT wr{};
+            if (hasMon && GetWindowRect(oh, &wr) &&
+                (wr.right <= mi.rcMonitor.left + 40 || wr.left >= mi.rcMonitor.right - 40 ||
+                 wr.bottom <= mi.rcMonitor.top + 40 || wr.top >= mi.rcMonitor.bottom - 40)) {
+                toRestore.push_back(oh);
+            }
+        }
+    }
     s_hiddenManagedWindows.clear();
     s_stripOffscreenWindows.clear();
 
+    int cascadeIdx = 0;
     for (HWND h : toRestore) {
         if (!h || !IsWindow(h)) continue;
         auto itS = s_savedSlideState.find(h);
         if (itS != s_savedSlideState.end()) {
             ApplySavedWindowPlacementVisible(h, itS->second, barMon, nullptr);
-            continue;
+        } else {
+            ShowWindowAsync(h, SW_SHOWNOACTIVATE);
         }
-        if (hasMon && !IsZoomed(h)) {
+        // Safety net: ensure no window stays stuck off-screen or clamped against the screen edge.
+        if (hasMon && !IsZoomed(h) && !IsIconic(h)) {
             RECT wr{};
             if (GetWindowRect(h, &wr)) {
-                if (wr.right <= mi.rcMonitor.left + 40 || wr.left >= mi.rcMonitor.right - 40) {
-                    int w = std::min<int>(std::max<int>(320, wr.right - wr.left), (mi.rcWork.right - mi.rcWork.left) - 40);
-                    int hh = std::min<int>(std::max<int>(240, wr.bottom - wr.top), (mi.rcWork.bottom - mi.rcWork.top) - 40);
-                    SetWindowPos(h, nullptr, mi.rcWork.left + 20, mi.rcWork.top + 20, w, hh,
+                const int workW = std::max<int>(320, mi.rcWork.right - mi.rcWork.left);
+                const int workH = std::max<int>(240, mi.rcWork.bottom - mi.rcWork.top);
+                const bool offScreenOrEdge = (wr.right <= mi.rcWork.left + 64 || wr.left >= mi.rcWork.right - 64 ||
+                                              wr.bottom <= mi.rcWork.top + 64 || wr.top >= mi.rcWork.bottom - 64 ||
+                                              wr.left < mi.rcWork.left - 16 || wr.top < mi.rcWork.top - 16);
+                if (offScreenOrEdge) {
+                    const int w = std::min<int>(std::max<int>(480, wr.right - wr.left), workW - 40);
+                    const int hh = std::min<int>(std::max<int>(360, wr.bottom - wr.top), workH - 40);
+                    const int off = (cascadeIdx % 6) * 28;
+                    const int tx = std::clamp<int>(mi.rcWork.left + 20 + off, mi.rcWork.left, std::max<int>(mi.rcWork.left, mi.rcWork.right - w));
+                    const int ty = std::clamp<int>(mi.rcWork.top + 20 + off, mi.rcWork.top, std::max<int>(mi.rcWork.top, mi.rcWork.bottom - hh));
+                    SetWindowPos(h, nullptr, tx, ty, w, hh,
                                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                    ++cascadeIdx;
                 }
             }
         }
-        ShowWindowAsync(h, SW_SHOWNOACTIVATE);
     }
     PersistHiddenManagedWindows();
 }
@@ -68981,7 +69144,7 @@ static void RebalanceRectsForMinSizes(const std::vector<HWND>& wins, const RECT&
             }
         }
         if (group.size() < 2) continue;
-        std::sort(group.begin(), group.end(), [&](size_t a, size_t b) {
+        TopBarSort(group.begin(), group.end(), [&](size_t a, size_t b) {
             return rects[a].top < rects[b].top;
         });
         for (size_t idx : group) visited[idx] = true;
@@ -69069,7 +69232,7 @@ static void RebalanceRectsForMinSizes(const std::vector<HWND>& wins, const RECT&
             }
         }
         if (group.size() < 2) continue;
-        std::sort(group.begin(), group.end(), [&](size_t a, size_t b) {
+        TopBarSort(group.begin(), group.end(), [&](size_t a, size_t b) {
             return rects[a].left < rects[b].left;
         });
         for (size_t idx : group) visited[idx] = true;
@@ -69451,8 +69614,16 @@ static void StartSlideAnimationOnUiThread(std::vector<SlideAnimItem> items, ULON
         if (!hasBounds) { unionBounds = u; hasBounds = true; }
         else { UnionRect(&unionBounds, &unionBounds, &u); }
     }
-    if (anyResize && hasBounds) {
-        if (HWND ov = EnsureDwmAnimOverlay(unionBounds)) {
+    if ((anyResize || s_animItems.size() >= 2) && hasBounds) {
+        RECT monClip = GetBarMonitorRect();
+        RECT clampedOverlay = unionBounds;
+        if (monClip.right > monClip.left && monClip.bottom > monClip.top) {
+            IntersectRect(&clampedOverlay, &unionBounds, &monClip);
+        }
+        if (clampedOverlay.right <= clampedOverlay.left || clampedOverlay.bottom <= clampedOverlay.top) {
+            clampedOverlay = unionBounds;
+        }
+        if (HWND ov = EnsureDwmAnimOverlay(clampedOverlay)) {
             s_lastSelfPlacementTick.store(GetTickCount64());
             for (const auto& it : s_animItems) {
                 if (it.hideOnComplete || !it.hwnd || !IsWindow(it.hwnd) || IsIconic(it.hwnd) || IsZoomed(it.hwnd)) continue;
@@ -69496,7 +69667,7 @@ static void StartSlideAnimationOnUiThread(std::vector<SlideAnimItem> items, ULON
     s_animDurationMs = durationMs;
     if (!s_animTimer) {
         s_animTimer = DispatcherTimer();
-        s_animTimer.Interval(std::chrono::milliseconds(8));
+        s_animTimer.Interval(std::chrono::milliseconds(16));
         s_animTimer.Tick([](auto&&, auto&&) {
             TickSlideAnimationOnUiThread();
         });
@@ -69650,6 +69821,10 @@ static void ApplyTargetsAtomic(const std::vector<std::pair<HWND, RECT>>& targets
 static void PruneDeadHandles() {
     for (auto it = s_floatingWindows.begin(); it != s_floatingWindows.end(); ) {
         if (!IsWindow(*it)) it = s_floatingWindows.erase(it);
+        else ++it;
+    }
+    for (auto it = s_autoOverflowFloated.begin(); it != s_autoOverflowFloated.end(); ) {
+        if (!IsWindow(*it)) it = s_autoOverflowFloated.erase(it);
         else ++it;
     }
     for (auto it = s_fullscreenWindows.begin(); it != s_fullscreenWindows.end(); ) {
@@ -70086,6 +70261,27 @@ static void SwitchSlideOnUiThread(int targetIdx, HWND preferFocusHwnd = nullptr)
 // MAIN RETILE ENGINE
 // =========================================================================
 
+static bool CanFitWindowsWithMinSizes(const std::wstring& layout, const RECT& wa, int gap,
+                                      const std::vector<HWND>& cand) {
+    if (cand.size() <= 1 || layout == L"monocle" || layout == L"scrollable") return true;
+    std::vector<RECT> testRects;
+    ComputeLayoutRects(layout, wa, cand.size(), gap, testRects);
+    RebalanceRectsForMinSizes(cand, wa, gap, testRects);
+    if (testRects.size() < cand.size()) return false;
+    const int maxW = std::max<int>(160, wa.right - wa.left);
+    const int maxH = std::max<int>(120, wa.bottom - wa.top);
+    for (size_t i = 0; i < cand.size(); ++i) {
+        int minW = 160, minH = 120;
+        QueryWindowMinTrackSize(cand[i], minW, minH);
+        minW = std::min<int>(minW, maxW);
+        minH = std::min<int>(minH, maxH);
+        const int slotW = static_cast<int>(testRects[i].right - testRects[i].left);
+        const int slotH = static_cast<int>(testRects[i].bottom - testRects[i].top);
+        if (slotW + 2 < minW || slotH + 2 < minH) return false;
+    }
+    return true;
+}
+
 static void PerformRetileOnUiThread(bool force) {
     if (!g_settings.tilingEnabled || s_paused.load()) return;
     if (g_settings.tilingBackend == L"komorebi" || g_settings.tilingBackend == L"glazewm") return;
@@ -70171,70 +70367,96 @@ static void PerformRetileOnUiThread(bool force) {
     // Auto Scrollable Strip (niri / PaperWM style horizontal column carousel)
     if (isStrip) {
         const int n = static_cast<int>(wins.size());
+        const int curLeft = (n <= 2) ? 0 : std::clamp(s_scrollFocusIdx, 0, n - 2);
+        const int curRight = (n >= 2) ? (curLeft + 1) : curLeft;
         if (GetTickCount64() - s_lastManualScrollTick.load() > 1500) {
             HWND fg = GetForegroundWindow();
             auto it = std::find(wins.begin(), wins.end(), fg);
             if (it != wins.end()) {
-                s_scrollFocusIdx = static_cast<int>(it - wins.begin());
+                const int fgIdx = static_cast<int>(it - wins.begin());
+                // Keep the current pair stationary when clicking between the two visible windows.
+                // Only shift the strip when focusing a window outside [curLeft, curRight].
+                if (fgIdx < curLeft) {
+                    s_scrollFocusIdx = fgIdx;
+                } else if (fgIdx > curRight) {
+                    s_scrollFocusIdx = std::max(0, fgIdx - 1);
+                }
             }
         }
         s_scrollFocusIdx = std::clamp(s_scrollFocusIdx, 0, std::max(0, n - 1));
         s_scrollFocusIdxAtomic.store(s_scrollFocusIdx);
 
         const LONG waW = wa.right - wa.left;
-        const double defaultFrac = std::clamp(static_cast<double>(g_settings.tilingStripWidthPct) / 100.0, 0.35, 1.0);
-        const LONG minColW = std::max<LONG>(300, ScaleDipForMonitor(320, barMon));
+        const LONG minColW = std::max<LONG>(300, std::min<LONG>(waW / 2 - gapIn, ScaleDipForMonitor(320, barMon)));
+        const int leftIdx = (n <= 2) ? 0 : std::clamp(s_scrollFocusIdx, 0, n - 2);
+        const int rightIdx = (n >= 2) ? (leftIdx + 1) : -1;
+        s_scrollFocusIdxAtomic.store(s_scrollFocusIdx);
 
-        // Compute width of each column on the virtual ribbon
-        std::vector<LONG> colWidths(static_cast<size_t>(n));
-        std::vector<LONG> colLefts(static_cast<size_t>(n));
-        LONG cursorX = 0;
-        for (int i = 0; i < n; ++i) {
-            double frac = defaultFrac;
-            auto itR = s_stripWidthRatio.find(wins[static_cast<size_t>(i)]);
-            if (itR != s_stripWidthRatio.end()) {
-                frac = std::clamp(itR->second, 0.25, 1.0);
+        // Komorebi-style: if the focused window is maximized, keep it cleanly visible on-screen
+        // and never park it off-screen or overwrite its maximized bounds.
+        HWND fgNow = GetForegroundWindow();
+        HWND activeZoomed = nullptr;
+        for (HWND hw : wins) {
+            if (hw == fgNow && IsZoomed(hw) && !IsIconic(hw)) { activeZoomed = hw; break; }
+        }
+        if (activeZoomed) {
+            s_stripOffscreenWindows.erase(activeZoomed);
+            if (!IsWindowVisible(activeZoomed)) ShowManagedWindow(activeZoomed);
+            UpdateActiveWindowBorderOnUiThread(activeZoomed);
+            RefreshTilingButtonContent();
+            return;
+        }
+
+        // Strictly at most 2 windows shown edge-to-edge (no leaking half-windows),
+        // while respecting each window's minimum horizontal track size.
+        LONG leftW = waW;
+        if (rightIdx >= 0) {
+            int leftMinW = 0, leftMinH = 0, rightMinW = 0, rightMinH = 0;
+            QueryWindowMinTrackSize(wins[static_cast<size_t>(leftIdx)], leftMinW, leftMinH);
+            QueryWindowMinTrackSize(wins[static_cast<size_t>(rightIdx)], rightMinW, rightMinH);
+            const LONG effLeftMinW  = std::max<LONG>(minColW, static_cast<LONG>(leftMinW));
+            const LONG effRightMinW = std::max<LONG>(minColW, static_cast<LONG>(rightMinW));
+
+            double leftFrac = 0.5;
+            auto itL = s_stripWidthRatio.find(wins[static_cast<size_t>(leftIdx)]);
+            if (itL != s_stripWidthRatio.end()) {
+                leftFrac = std::clamp(itL->second, 0.25, 0.75);
+            } else {
+                leftFrac = std::clamp(static_cast<double>(g_settings.tilingStripWidthPct) / 100.0, 0.25, 0.75);
+                if (leftFrac > 0.75) leftFrac = 0.5;
             }
-            LONG w = (n == 1)
-                ? waW
-                : (frac >= 0.96
-                    ? waW
-                    : std::clamp<LONG>(static_cast<LONG>((waW - gapIn) * frac + 0.5), minColW, waW));
-            colWidths[static_cast<size_t>(i)] = w;
-            colLefts[static_cast<size_t>(i)] = cursorX;
-            cursorX += w + gapIn;
+            const LONG usableW = std::max<LONG>(minColW * 2, waW - gapIn);
+            if (effLeftMinW + effRightMinW <= usableW) {
+                leftW = std::clamp<LONG>(static_cast<LONG>(usableW * leftFrac + 0.5),
+                                         effLeftMinW,
+                                         usableW - effRightMinW);
+            } else {
+                const double ratio = static_cast<double>(effLeftMinW) /
+                                     static_cast<double>(effLeftMinW + effRightMinW);
+                leftW = std::clamp<LONG>(static_cast<LONG>(usableW * ratio + 0.5),
+                                         minColW,
+                                         usableW - minColW);
+            }
         }
-        const LONG totalRibbonW = std::max<LONG>(waW, cursorX - gapIn);
-
-        // Anchor viewport so focused column is fully visible (and shows next neighbor nicely)
-        LONG focusL = colLefts[static_cast<size_t>(s_scrollFocusIdx)];
-        LONG focusR = focusL + colWidths[static_cast<size_t>(s_scrollFocusIdx)];
-        LONG viewportX = focusL;
-        if (viewportX + waW > totalRibbonW) {
-            viewportX = std::max<LONG>(0, totalRibbonW - waW);
-        }
-        if (focusL < viewportX) viewportX = focusL;
-        if (focusR > viewportX + waW) viewportX = focusR - waW;
-        viewportX = std::clamp<LONG>(viewportX, 0, std::max<LONG>(0, totalRibbonW - waW));
 
         std::vector<std::pair<HWND, RECT>> visibleTargets;
         std::vector<SlideAnimItem> slideAnims;
         const bool singleMon = (GetSystemMetrics(SM_CMONITORS) <= 1);
-        MONITORINFO mi{};
-        mi.cbSize = sizeof(mi);
-        GetMonitorInfoW(barMon, &mi);
+        const int vLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
+        const int vRight = vLeft + GetSystemMetrics(SM_CXVIRTUALSCREEN);
 
         for (int i = 0; i < n; ++i) {
             HWND h = wins[static_cast<size_t>(i)];
-            const LONG relL = colLefts[static_cast<size_t>(i)] - viewportX;
-            const LONG relR = relL + colWidths[static_cast<size_t>(i)];
-            const bool onScreen = (relR > 16 && relL < waW - 16);
+            const bool onScreen = (i == leftIdx || i == rightIdx);
 
             if (onScreen) {
                 const bool wasOffscreen = (s_stripOffscreenWindows.erase(h) > 0);
-                // Keep every column at its true virtual-ribbon position and full column width
-                // (no destructive visL/visR clamping that shoves neighbor windows over the focused one).
-                RECT slot{ wa.left + relL, wa.top, wa.left + relR, wa.bottom };
+                if (IsZoomed(h)) {
+                    ShowWindow(h, SW_RESTORE);
+                }
+                RECT slot = (i == leftIdx)
+                    ? RECT{ wa.left, wa.top, wa.left + leftW, wa.bottom }
+                    : RECT{ wa.left + leftW + gapIn, wa.top, wa.right, wa.bottom };
                 const bool wasHidden = !IsWindowVisible(h);
                 if (wasHidden) ShowManagedWindow(h);
                 ApplyCornerPreference(h);
@@ -70242,17 +70464,12 @@ static void PerformRetileOnUiThread(bool force) {
                 RECT curRaw{};
                 GetWindowRect(h, &curRaw);
                 RECT endRaw = VisibleToRawRect(h, slot);
-
-                if (singleMon && !IsZoomed(h) && !wasHidden && !IsRectClose(curRaw, endRaw, 3)) {
+                if (singleMon && !wasHidden && !IsRectClose(curRaw, endRaw, 3)) {
                     RECT startRaw = curRaw;
                     if (wasOffscreen) {
-                        // Only slide in from offscreen when the window was actually parked offscreen.
-                        // Never teleport already-visible windows away just because their width changed!
                         const int endW = endRaw.right - endRaw.left;
                         const int endH = endRaw.bottom - endRaw.top;
-                        const int vLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
-                        const int vRight = vLeft + GetSystemMetrics(SM_CXVIRTUALSCREEN);
-                        const LONG enterX = (curRaw.left < wa.left || relL < 0) ? (vLeft - endW) : vRight;
+                        const LONG enterX = (curRaw.left < wa.left || i == leftIdx) ? (vLeft - endW) : vRight;
                         startRaw = RECT{ enterX, endRaw.top, enterX + endW, endRaw.top + endH };
                     }
                     slideAnims.push_back({ h, startRaw, endRaw, false, {} });
@@ -70260,20 +70477,19 @@ static void PerformRetileOnUiThread(bool force) {
                     visibleTargets.push_back({ h, slot });
                 }
             } else {
-                // Off-screen column: animate smoothly off-screen so BOTH outgoing and incoming
-                // windows slide together in lockstep instead of teleporting one of them.
                 if (IsWindowVisible(h) && !IsIconic(h) && !IsHungAppWindow(h)) {
+                    if (IsZoomed(h)) {
+                        ShowWindow(h, SW_RESTORE);
+                    }
                     s_stripOffscreenWindows.insert(h);
                     RECT curRaw{};
                     GetWindowRect(h, &curRaw);
                     CaptureWindowStateForSlide(h);
-                    const int colW = std::max<int>(minColW, colWidths[static_cast<size_t>(i)]);
+                    const int colW = std::max<int>(minColW, curRaw.right - curRaw.left);
                     const int colH = std::max<int>(180, wa.bottom - wa.top);
-                    const int vLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
-                    const int vRight = vLeft + GetSystemMetrics(SM_CXVIRTUALSCREEN);
-                    const LONG targetX = (relL < 0) ? (vLeft - colW - 48) : (vRight + 48);
+                    const LONG targetX = (i < leftIdx) ? (vLeft - colW - 48) : (vRight + 48);
                     const bool alreadyParked = (std::abs(curRaw.left - targetX) <= 12);
-                    if (singleMon && !IsZoomed(h) && !alreadyParked) {
+                    if (singleMon && !alreadyParked) {
                         const int endW = curRaw.right - curRaw.left;
                         const int endH = curRaw.bottom - curRaw.top;
                         RECT endRaw{ targetX, curRaw.top, targetX + std::max<int>(colW, endW), curRaw.top + std::max<int>(180, endH) };
@@ -70289,7 +70505,7 @@ static void PerformRetileOnUiThread(bool force) {
 
         Wh_Log(L"TilingManager: strip applying %zu visible, %zu anims", visibleTargets.size(), slideAnims.size());
         if (!visibleTargets.empty()) ApplyTargetsAtomic(visibleTargets);
-        if (!slideAnims.empty()) StartSlideAnimationOnUiThread(std::move(slideAnims), 165);
+        if (!slideAnims.empty()) StartSlideAnimationOnUiThread(std::move(slideAnims), 140);
         Wh_Log(L"TilingManager: strip persisting hidden");
         PersistHiddenManagedWindows();
         Wh_Log(L"TilingManager: strip updating border/button");
@@ -70302,14 +70518,68 @@ static void PerformRetileOnUiThread(bool force) {
     // Offscreen strip windows were already restored above before CollectAutoTiledWindows.
 
     // Standard Auto-Tiling Layouts (BSP Dwindle, Master-Stack, Columns, Rows, Grid, Monocle)
+    // Respect minimum window sizes: if adding a window makes any tiled slot smaller than its
+    // minimum track size, temporarily float the overflowing window until space frees up.
+    std::vector<HWND> activeTiled;
+    std::vector<HWND> newlyOverflowed;
+    activeTiled.reserve(wins.size());
+    if (layout == L"monocle" || wins.size() <= 1) {
+        for (HWND h : wins) s_autoOverflowFloated.erase(h);
+        activeTiled = wins;
+    } else {
+        // Pass 1: Keep already-tiled windows that still fit together.
+        for (HWND h : wins) {
+            if (s_autoOverflowFloated.count(h) != 0) continue;
+            std::vector<HWND> cand = activeTiled;
+            cand.push_back(h);
+            if (activeTiled.empty() || CanFitWindowsWithMinSizes(layout, wa, gapIn, cand)) {
+                activeTiled.push_back(h);
+            } else {
+                s_autoOverflowFloated.insert(h);
+                newlyOverflowed.push_back(h);
+            }
+        }
+        // Pass 2: Try to re-admit any previously auto-overflowed windows when space opens up.
+        for (HWND h : wins) {
+            if (s_autoOverflowFloated.count(h) == 0) continue;
+            std::vector<HWND> cand = activeTiled;
+            cand.push_back(h);
+            if (CanFitWindowsWithMinSizes(layout, wa, gapIn, cand)) {
+                s_autoOverflowFloated.erase(h);
+                activeTiled.push_back(h);
+            }
+        }
+        // Ensure newly auto-floated windows remain visible and usable inside the work area.
+        for (size_t k = 0; k < newlyOverflowed.size(); ++k) {
+            HWND h = newlyOverflowed[k];
+            if (!h || !IsWindow(h) || IsIconic(h) || IsZoomed(h)) continue;
+            ShowManagedWindow(h);
+            int mw = 480, mh = 360;
+            QueryWindowMinTrackSize(h, mw, mh);
+            RECT curR{};
+            if (GetWindowRect(h, &curR)) {
+                const int curW = std::max<int>(mw, std::min<int>(curR.right - curR.left, wa.right - wa.left));
+                const int curH = std::max<int>(mh, std::min<int>(curR.bottom - curR.top, wa.bottom - wa.top));
+                const bool offscreen = (curR.right < wa.left + 80 || curR.left > wa.right - 80 ||
+                                        curR.bottom < wa.top + 80 || curR.top > wa.bottom - 80);
+                if (offscreen) {
+                    const int off = static_cast<int>(k % 5) * 28;
+                    const int fx = wa.left + std::max<LONG>(0, (wa.right - wa.left - curW) / 2) + off;
+                    const int fy = wa.top + std::max<LONG>(0, (wa.bottom - wa.top - curH) / 2) + off;
+                    SetWindowPos(h, HWND_TOP, fx, fy, curW, curH, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                }
+            }
+        }
+    }
+
     std::vector<RECT> rects;
-    ComputeLayoutRects(layout, wa, wins.size(), gapIn, rects);
-    RebalanceRectsForMinSizes(wins, wa, gapIn, rects);
+    ComputeLayoutRects(layout, wa, activeTiled.size(), gapIn, rects);
+    RebalanceRectsForMinSizes(activeTiled, wa, gapIn, rects);
     s_lastComputedSlots = rects;
     std::vector<std::pair<HWND, RECT>> targets;
-    targets.reserve(wins.size());
-    for (size_t i = 0; i < wins.size() && i < rects.size(); ++i) {
-        targets.push_back({ wins[i], rects[i] });
+    targets.reserve(activeTiled.size());
+    for (size_t i = 0; i < activeTiled.size() && i < rects.size(); ++i) {
+        targets.push_back({ activeTiled[i], rects[i] });
     }
     if (force || g_settings.tilingAutoTileNew || targets.size() > 0) {
         std::vector<SlideAnimItem> anims;
@@ -71421,8 +71691,46 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
 
         if (layout == L"scrollable") {
             if (endW >= 260 && endW <= wa.right - wa.left + 8) {
-                double ratio = std::clamp(static_cast<double>(endW) / static_cast<double>(usableW), 0.25, 1.0);
-                s_stripWidthRatio[hwnd] = ratio;
+                const double defaultFrac = std::clamp(static_cast<double>(g_settings.tilingStripWidthPct) / 100.0, 0.35, 1.0);
+                auto getRatio = [&](HWND h) {
+                    auto it = s_stripWidthRatio.find(h);
+                    return (it != s_stripWidthRatio.end()) ? std::clamp(it->second, 0.25, 0.75) : defaultFrac;
+                };
+                HWND neighbor = nullptr;
+                if (rightMoved && winIdx >= 0 && winIdx + 1 < winCnt) {
+                    neighbor = s_windowOrder[static_cast<size_t>(winIdx + 1)];
+                } else if (leftMoved && winIdx > 0) {
+                    neighbor = s_windowOrder[static_cast<size_t>(winIdx - 1)];
+                }
+                int selfMinW = 0, selfMinH = 0, nMinW = 0, nMinH = 0;
+                QueryWindowMinTrackSize(hwnd, selfMinW, selfMinH);
+                if (neighbor && neighbor != hwnd) {
+                    QueryWindowMinTrackSize(neighbor, nMinW, nMinH);
+                }
+                const double safeUsableW = std::max(1.0, static_cast<double>(usableW));
+                double minSelfRatio = std::clamp(static_cast<double>(selfMinW) / safeUsableW, 0.25, 0.75);
+                double maxSelfRatio = 0.75;
+                if (neighbor && neighbor != hwnd) {
+                    const double minNeighborRatio = std::clamp(static_cast<double>(nMinW) / safeUsableW, 0.25, 0.75);
+                    maxSelfRatio = std::clamp(1.0 - minNeighborRatio, 0.25, 0.75);
+                }
+                if (minSelfRatio > maxSelfRatio) {
+                    const double denom = std::max(1.0, static_cast<double>(selfMinW + nMinW));
+                    minSelfRatio = maxSelfRatio = std::clamp(static_cast<double>(selfMinW) / denom, 0.25, 0.75);
+                }
+                const double oldRatio = getRatio(hwnd);
+                const double newRatio = std::clamp(static_cast<double>(endW) / safeUsableW, minSelfRatio, maxSelfRatio);
+                const double delta = newRatio - oldRatio;
+                s_stripWidthRatio[hwnd] = newRatio;
+                // Keep the neighboring column locked in sync so shrinking/widening one window
+                // never pulls a third window halfway into view.
+                if (neighbor && neighbor != hwnd && std::fabs(delta) > 0.005) {
+                    const double minNR = std::clamp(static_cast<double>(nMinW) / safeUsableW, 0.25, 0.75);
+                    s_stripWidthRatio[neighbor] = std::clamp(1.0 - newRatio, minNR, 0.75);
+                }
+                s_unmaxSettleRetries.store(0);
+                PerformRetileOnUiThread(true);
+                return;
             }
         } else if (layout == L"master_stack" && winIdx >= 0 && winCnt >= 2) {
             int mMinW = 160, mMinH = 120;
@@ -71578,11 +71886,36 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
         }
 
         if (IsWindowTileable(hwnd, barMon)) {
+            // Komorebi-style: focusing another window in the same workspace unmaximizes
+            // any previously maximized window back to its previous tiled slot.
+            bool unmaxedAny = false;
+            for (HWND other : s_windowOrder) {
+                if (!other || other == hwnd || !IsWindow(other)) continue;
+                if (IsZoomed(other) && !IsIconic(other) && MonitorFromWindow(other, MONITOR_DEFAULTTONEAREST) == barMon) {
+                    s_stripOffscreenWindows.erase(other);
+                    ShowWindow(other, SW_RESTORE);
+                    unmaxedAny = true;
+                }
+            }
+            if (unmaxedAny) {
+                ScheduleRetile(35);
+            }
             const bool isUntracked = (std::find(s_windowOrder.begin(), s_windowOrder.end(), hwnd) == s_windowOrder.end());
             ApplyCornerPreference(hwnd);
             UpdateActiveWindowBorderOnUiThread(hwnd);
             if (layout == L"scrollable") {
-                ScheduleRetile(25);
+                if (!unmaxedAny) {
+                    bool needScrollRetile = isUntracked || (s_stripOffscreenWindows.find(hwnd) != s_stripOffscreenWindows.end());
+                    if (!needScrollRetile) {
+                        const int nOrd = static_cast<int>(s_windowOrder.size());
+                        const int curL = (nOrd <= 2) ? 0 : std::clamp(s_scrollFocusIdx, 0, nOrd - 2);
+                        const int curR = (nOrd >= 2) ? (curL + 1) : curL;
+                        auto itFg = std::find(s_windowOrder.begin(), s_windowOrder.end(), hwnd);
+                        const int fgOrd = (itFg != s_windowOrder.end()) ? static_cast<int>(itFg - s_windowOrder.begin()) : -1;
+                        needScrollRetile = (fgOrd < curL || fgOrd > curR);
+                    }
+                    if (needScrollRetile) ScheduleRetile(25);
+                }
             } else if (layout == L"monocle") {
                 SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             } else if (isUntracked && g_settings.tilingAutoTileNew) {
@@ -71674,7 +72007,15 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
             return;
         }
         if (wasInOrder || wasInActiveSlide || wasInStrip) {
-            ScheduleRetile(45);
+            if (layout == L"scrollable") {
+                if (event == EVENT_OBJECT_DESTROY) {
+                    PerformRetileOnUiThread(false);
+                }
+                // Follow up after Windows finishes the minimize/hide transition so the neighbor fills immediately.
+                ScheduleRetile(160);
+            } else {
+                ScheduleRetile(45);
+            }
         }
         return;
     }
@@ -71733,6 +72074,7 @@ static void SyncHooksOnUiThread() {
         RestoreAllHiddenManagedWindowsOnUiThread();
         s_windowOrder.clear();
         s_floatingWindows.clear();
+        s_autoOverflowFloated.clear();
         s_uipiBlockedCache.clear();
         s_stripWidthRatio.clear();
         s_slides.clear();
@@ -71761,6 +72103,7 @@ static void SyncHooksOnUiThread() {
         UnhookAllOnUiThread();
         s_windowOrder.clear();
         s_floatingWindows.clear();
+        s_autoOverflowFloated.clear();
         s_uipiBlockedCache.clear();
         s_stripWidthRatio.clear();
         s_slides.clear();
@@ -71988,6 +72331,7 @@ void Shutdown() {
         UnhookAllOnUiThread();
         s_windowOrder.clear();
         s_floatingWindows.clear();
+        s_autoOverflowFloated.clear();
         s_uipiBlockedCache.clear();
         s_originallyTransitionsDisabled.clear();
         s_slides.clear();
@@ -72053,6 +72397,7 @@ void ToggleFloatFocused() {
         if (IsManualLayoutKey(g_settings.tilingLayout)) return;
         HWND fg = GetForegroundWindow();
         if (!fg || !IsWindow(fg) || IsOwnTopBarWindow(fg)) return;
+        s_autoOverflowFloated.erase(fg);
         if (s_floatingWindows.find(fg) != s_floatingWindows.end()) {
             s_floatingWindows.erase(fg);
         } else {
@@ -72125,6 +72470,7 @@ void ScrollStripToIndex(int targetIdx) {
         std::vector<HWND> wins;
         CollectAutoTiledWindows(barMon, wins, true);
         if (wins.empty()) return;
+        CancelSlideAnimationOnUiThread(false);
         s_scrollFocusIdx = std::clamp(targetIdx, 0, static_cast<int>(wins.size()) - 1);
         s_scrollFocusIdxAtomic.store(s_scrollFocusIdx);
         s_lastManualScrollTick.store(GetTickCount64());
@@ -72185,7 +72531,7 @@ void SetStripWidthPct(int pct) {
         if (g_settings.tilingEnabled && !s_paused.load() && g_settings.tilingLayout == L"scrollable") {
             PerformRetileOnUiThread(true);
         }
-        RefreshFlyoutIfOpen();
+        if (!UpdateTilingFlyoutInPlace()) RefreshFlyoutIfOpen();
     });
 }
 
@@ -72248,6 +72594,7 @@ void SetLayout(const std::wstring& rawLayout) {
         s_rowWeights.clear();
         s_lastBspMeta.clear();
         s_lastComputedSlots.clear();
+        s_autoOverflowFloated.clear();
         s_scrollFocusIdx = 0;
 
         if (g_settings.tilingEnabled && !s_paused.load()) {
@@ -72259,7 +72606,7 @@ void SetLayout(const std::wstring& rawLayout) {
             }
         }
         RefreshTilingButtonContent();
-        RefreshFlyoutIfOpen();
+        if (!UpdateTilingFlyoutInPlace()) RefreshFlyoutIfOpen();
     });
 }
 
@@ -74273,107 +74620,214 @@ void RefreshTilingButtonContent() {
                       L" \u2022 Slide " + std::to_wstring(std::clamp(activeIdx, 0, rawCount - 1) + 1) +
                       L"/" + std::to_wstring(rawCount);
             }
-            const int shown = std::clamp(rawCount, 1, kMaxTilingDots);
-
-            // Rebuild circular dot sub-buttons only when the count changes.
-            // Each dot is registered in g_tilingDotSubButtons so the low-level
-            // mouse hook hit-tests it directly (just like Media sub-buttons).
-            if (static_cast<int>(g_tilingWsDotsPanel.Children().Size()) != shown) {
-                g_tilingWsDotsPanel.Children().Clear();
+            const bool isStripIndicator = (g_settings.tilingBackend != L"komorebi" &&
+                                           g_settings.tilingBackend != L"glazewm" &&
+                                           g_settings.tilingLayout == L"scrollable");
+            if (isStripIndicator) {
+                const int stripCount = std::max(1, static_cast<int>(tiling_manager::GetManagedWindowCount()));
+                const double visibleCols = (stripCount >= 2) ? 2.0 : 1.0;
+                const int maxStart = std::max(0, stripCount - static_cast<int>(visibleCols));
+                const int stripFocus = std::clamp(tiling_manager::GetStripFocusIndex(), 0, std::max(0, stripCount - 1));
+                const int stripStop = std::min(stripFocus, maxStart);
+                g_tilingStripWindowCount.store(stripCount);
+                g_tilingStripMaxStart.store(maxStart);
                 for (int i = 0; i < kMaxTilingDots; ++i) g_tilingDotSubButtons[i] = {};
-                for (int i = 0; i < shown; ++i) {
-                    wuxc::Button dotBtn;
-                    dotBtn.Name(L"TilingWorkspaceDot");
-                    dotBtn.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
-                    dotBtn.Width(16.0);
-                    dotBtn.Height(16.0);
-                    dotBtn.MinWidth(0.0);
-                    dotBtn.MinHeight(0.0);
-                    dotBtn.Padding(Thickness{ 0, 0, 0, 0 });
-                    dotBtn.Margin(Thickness{ 0, 0, 0, 0 });
-                    dotBtn.BorderThickness(Thickness{ 0, 0, 0, 0 });
-                    dotBtn.CornerRadius(CornerRadius{ 8, 8, 8, 8 });
-                    dotBtn.Background(transBrush);
-                    dotBtn.BorderBrush(transBrush);
-                    dotBtn.VerticalAlignment(VerticalAlignment::Center);
-                    dotBtn.HorizontalAlignment(HorizontalAlignment::Center);
-                    dotBtn.HorizontalContentAlignment(HorizontalAlignment::Center);
-                    dotBtn.VerticalContentAlignment(VerticalAlignment::Center);
-                    try { dotBtn.IsTabStop(false); } catch (...) {}
-                    try { dotBtn.AllowFocusOnInteraction(false); } catch (...) {}
-                    try { dotBtn.UseSystemFocusVisuals(false); } catch (...) {}
-                    try { dotBtn.ElementSoundMode(ElementSoundMode::Off); } catch (...) {}
-                    try {
-                        auto res = dotBtn.Resources();
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonBackground")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonBackgroundPointerOver")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonBackgroundPressed")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonBorderBrush")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonBorderBrushPointerOver")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonBorderBrushPressed")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonBackgroundDisabled")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonBorderBrushDisabled")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonForeground")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonForegroundPointerOver")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonForegroundPressed")), transBrush);
-                        res.Insert(winrt::box_value(winrt::hstring(L"ButtonForegroundDisabled")), transBrush);
-                    } catch (...) {}
 
-                    winrt::Windows::UI::Xaml::Shapes::Ellipse dot;
-                    dot.Name(L"InactiveDot");
-                    dot.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
-                    dot.IsHitTestVisible(false);
-                    dot.Width(10.0);
-                    dot.Height(10.0);
-                    dot.StrokeThickness(1.0);
-                    dot.HorizontalAlignment(HorizontalAlignment::Center);
-                    dot.VerticalAlignment(VerticalAlignment::Center);
-                    dotBtn.Content(dot);
-                    try { wuxc::ToolTipService::SetToolTip(dotBtn, nullptr); } catch (...) {}
+                const int stops = maxStart + 1;
+                const double trackW = std::clamp(20.0 + static_cast<double>(stops) * 14.0, 34.0, 96.0);
+                const double trackH = 10.0;
+                const double innerW = trackW - 4.0;
+                const double viewFrac = std::min(1.0, visibleCols / static_cast<double>(stripCount));
+                const double thumbW = (maxStart <= 0) ? innerW : std::max(14.0, innerW * viewFrac);
+                const double travel = std::max(0.0, innerW - thumbW);
+                const double targetThumbX = (maxStart <= 0) ? 0.0 : (travel * static_cast<double>(stripStop) / static_cast<double>(maxStart));
+                g_tilingStripInnerW.store(innerW);
+                g_tilingStripThumbW.store(thumbW);
+                bool snapActive = false;
+                try { snapActive = g_tilingStripSnapTimer && g_tilingStripSnapTimer.IsEnabled(); } catch (...) {}
+                const bool holdVisualX = g_tilingStripDragging.load() || snapActive;
+                const double thumbX = holdVisualX ? g_tilingStripThumbX.load() : targetThumbX;
+                if (!holdVisualX) g_tilingStripThumbX.store(targetThumbX);
 
-                    auto lastDotFire = std::make_shared<ULONGLONG>(0);
-                    auto fireDot = [i, lastDotFire]() {
-                        ULONGLONG now = GetTickCount64();
-                        if (now - *lastDotFire < 140) return;
-                        *lastDotFire = now;
-                        g_tilingLastDotClickTick = now;
-                        if (g_settings.tilingBackend == L"komorebi" || g_settings.tilingBackend == L"glazewm") {
-                            thirdparty_wm::SwitchWorkspace(g_settings.tilingBackend, i);
-                        } else if (g_settings.tilingEnabled && !tiling_manager::IsPaused()) {
-                            if (tiling_manager::GetSlideCount() > 0) tiling_manager::SwitchSlide(i);
-                        }
-                        RefreshTilingButtonContent();
-                    };
-                    dotBtn.AddHandler(UIElement::PointerPressedEvent(),
-                        winrt::box_value(Input::PointerEventHandler([fireDot](auto&&, Input::PointerRoutedEventArgs const& args) {
-                            try {
-                                if (!args.GetCurrentPoint(nullptr).Properties().IsLeftButtonPressed()) return;
-                            } catch (...) {}
-                            args.Handled(true);
-                            fireDot();
-                        })), true);
-                    dotBtn.Click([fireDot](auto&&, auto&&) { fireDot(); });
-                    g_tilingDotSubButtons[i] = winrt::make_weak(dotBtn);
-                    g_tilingWsDotsPanel.Children().Append(dotBtn);
+                auto trackBg = MakeBrush(isLt ? 0x26 : 0x2E, isLt ? 0x00 : 0xFF, isLt ? 0x00 : 0xFF, isLt ? 0x00 : 0xFF);
+                auto trackBd = MakeBrush(isLt ? 0x22 : 0x28, isLt ? 0x00 : 0xFF, isLt ? 0x00 : 0xFF, isLt ? 0x00 : 0xFF);
+                auto tickBrush = MakeBrush(isLt ? 0x35 : 0x38, isLt ? 0x00 : 0xFF, isLt ? 0x00 : 0xFF, isLt ? 0x00 : 0xFF);
+
+                if (!g_tilingStripSliderTrack || g_tilingWsDotsPanel.Children().Size() != 1 ||
+                    !g_tilingWsDotsPanel.Children().GetAt(0).try_as<wuxc::Border>()) {
+                    g_tilingWsDotsPanel.Children().Clear();
+                    wuxc::Border track;
+                    track.Name(L"TilingStripSliderTrack");
+                    track.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
+                    track.Height(trackH);
+                    track.CornerRadius(CornerRadius{ 5, 5, 5, 5 });
+                    track.BorderThickness(Thickness{ 1, 1, 1, 1 });
+                    track.VerticalAlignment(VerticalAlignment::Center);
+                    track.HorizontalAlignment(HorizontalAlignment::Center);
+                    track.Padding(Thickness{ 1, 1, 1, 1 });
+
+                    wuxc::Canvas canvas;
+                    canvas.Height(6.0);
+                    canvas.VerticalAlignment(VerticalAlignment::Center);
+                    canvas.IsHitTestVisible(false);
+
+                    wuxc::Border thumb;
+                    thumb.Name(L"TilingStripSliderThumb");
+                    thumb.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
+                    thumb.Height(6.0);
+                    thumb.CornerRadius(CornerRadius{ 3, 3, 3, 3 });
+                    thumb.IsHitTestVisible(false);
+                    canvas.Children().Append(thumb);
+                    track.Child(canvas);
+
+                    g_tilingStripSliderTrack = track;
+                    g_tilingStripSliderThumb = thumb;
+                    g_tilingWsDotsPanel.Children().Append(track);
                 }
-            } else {
-                for (int i = 0; i < shown; ++i) {
-                    if (auto dotBtn = g_tilingWsDotsPanel.Children().GetAt(i).try_as<wuxc::Button>()) {
-                        g_tilingDotSubButtons[i] = winrt::make_weak(dotBtn);
+
+                g_tilingStripSliderTrack.Width(trackW);
+                g_tilingStripSliderTrack.Background(trackBg);
+                g_tilingStripSliderTrack.BorderBrush(trackBd);
+                if (auto canvas = g_tilingStripSliderTrack.Child().try_as<wuxc::Canvas>()) {
+                    canvas.Width(innerW);
+                    if (g_tilingStripLastStops != stops || g_tilingStripLastIsLt != isLt || canvas.Children().Size() == 0) {
+                        g_tilingStripLastStops = stops;
+                        g_tilingStripLastIsLt = isLt;
+                        canvas.Children().Clear();
+                        if (stops >= 2 && stops <= 8) {
+                            for (int t = 1; t < stops; ++t) {
+                                wuxc::Border tick;
+                                tick.Width(1.0);
+                                tick.Height(4.0);
+                                tick.Background(tickBrush);
+                                tick.IsHitTestVisible(false);
+                                wuxc::Canvas::SetLeft(tick, innerW * static_cast<double>(t) / static_cast<double>(stops) - 0.5);
+                                wuxc::Canvas::SetTop(tick, 1.0);
+                                canvas.Children().Append(tick);
+                            }
+                        }
+                        canvas.Children().Append(g_tilingStripSliderThumb);
+                    }
+                    g_tilingStripSliderThumb.Width(thumbW);
+                    g_tilingStripSliderThumb.Background(accBrush);
+                    if (!holdVisualX) {
+                        wuxc::Canvas::SetLeft(g_tilingStripSliderThumb, thumbX);
+                        wuxc::Canvas::SetTop(g_tilingStripSliderThumb, 0.0);
                     }
                 }
-                for (int i = shown; i < kMaxTilingDots; ++i) g_tilingDotSubButtons[i] = {};
-            }
+            } else {
+                g_tilingStripSliderTrack = nullptr;
+                g_tilingStripSliderThumb = nullptr;
+                const int shown = std::clamp(rawCount, 1, kMaxTilingDots);
 
-            // Update every dot Ellipse Fill/Stroke directly (immediate accent switch on click)
-            const int activeClamped = std::clamp(activeIdx, 0, std::max(0, shown - 1));
-            for (int i = 0; i < shown; ++i) {
-                if (auto dotBtn = g_tilingWsDotsPanel.Children().GetAt(i).try_as<wuxc::Button>()) {
-                    dotBtn.Background(transBrush);
-                    dotBtn.BorderBrush(transBrush);
-                    dotBtn.Foreground(transBrush);
-                    const bool isCur = (i == activeClamped);
-                    if (auto dot = dotBtn.Content().try_as<winrt::Windows::UI::Xaml::Shapes::Ellipse>()) {
+                // Rebuild circular dot sub-buttons only when the count changes.
+                // Each dot is registered in g_tilingDotSubButtons so the low-level
+                // mouse hook hit-tests it directly (just like Media sub-buttons).
+                if (static_cast<int>(g_tilingWsDotsPanel.Children().Size()) != shown ||
+                    (shown > 0 && !g_tilingWsDotsPanel.Children().GetAt(0).try_as<wuxc::Button>())) {
+                    g_tilingWsDotsPanel.Children().Clear();
+                    for (int i = 0; i < kMaxTilingDots; ++i) g_tilingDotSubButtons[i] = {};
+                    for (int i = 0; i < shown; ++i) {
+                        wuxc::Button dotBtn;
+                        dotBtn.Name(L"TilingWorkspaceDot");
+                        dotBtn.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
+                        dotBtn.Width(16.0);
+                        dotBtn.Height(16.0);
+                        dotBtn.MinWidth(0.0);
+                        dotBtn.MinHeight(0.0);
+                        dotBtn.Padding(Thickness{ 0, 0, 0, 0 });
+                        dotBtn.Margin(Thickness{ 0, 0, 0, 0 });
+                        dotBtn.BorderThickness(Thickness{ 0, 0, 0, 0 });
+                        dotBtn.CornerRadius(CornerRadius{ 8, 8, 8, 8 });
+                        dotBtn.Background(transBrush);
+                        dotBtn.BorderBrush(transBrush);
+                        dotBtn.VerticalAlignment(VerticalAlignment::Center);
+                        dotBtn.HorizontalAlignment(HorizontalAlignment::Center);
+                        dotBtn.HorizontalContentAlignment(HorizontalAlignment::Center);
+                        dotBtn.VerticalContentAlignment(VerticalAlignment::Center);
+                        try { dotBtn.IsTabStop(false); } catch (...) {}
+                        try { dotBtn.AllowFocusOnInteraction(false); } catch (...) {}
+                        try { dotBtn.UseSystemFocusVisuals(false); } catch (...) {}
+                        try { dotBtn.ElementSoundMode(ElementSoundMode::Off); } catch (...) {}
+                        try {
+                            auto res = dotBtn.Resources();
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonBackground")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonBackgroundPointerOver")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonBackgroundPressed")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonBorderBrush")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonBorderBrushPointerOver")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonBorderBrushPressed")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonBackgroundDisabled")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonBorderBrushDisabled")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonForeground")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonForegroundPointerOver")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonForegroundPressed")), transBrush);
+                            res.Insert(winrt::box_value(winrt::hstring(L"ButtonForegroundDisabled")), transBrush);
+                        } catch (...) {}
+
+                        winrt::Windows::UI::Xaml::Shapes::Ellipse dot;
+                        dot.Name(L"InactiveDot");
+                        dot.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
+                        dot.IsHitTestVisible(false);
+                        dot.Width(10.0);
+                        dot.Height(10.0);
+                        dot.StrokeThickness(1.0);
+                        dot.HorizontalAlignment(HorizontalAlignment::Center);
+                        dot.VerticalAlignment(VerticalAlignment::Center);
+                        dotBtn.Content(dot);
+                        try { wuxc::ToolTipService::SetToolTip(dotBtn, nullptr); } catch (...) {}
+
+                        auto lastDotFire = std::make_shared<ULONGLONG>(0);
+                        auto fireDot = [i, lastDotFire]() {
+                            ULONGLONG now = GetTickCount64();
+                            if (now - *lastDotFire < 140) return;
+                            *lastDotFire = now;
+                            g_tilingLastDotClickTick = now;
+                            if (g_settings.tilingBackend == L"komorebi" || g_settings.tilingBackend == L"glazewm") {
+                                thirdparty_wm::SwitchWorkspace(g_settings.tilingBackend, i);
+                            } else if (g_settings.tilingEnabled && !tiling_manager::IsPaused()) {
+                                if (tiling_manager::GetSlideCount() > 0) tiling_manager::SwitchSlide(i);
+                            }
+                            RefreshTilingButtonContent();
+                        };
+                        dotBtn.AddHandler(UIElement::PointerPressedEvent(),
+                            winrt::box_value(Input::PointerEventHandler([fireDot](auto&&, Input::PointerRoutedEventArgs const& args) {
+                                try {
+                                    if (!args.GetCurrentPoint(nullptr).Properties().IsLeftButtonPressed()) return;
+                                } catch (...) {}
+                                args.Handled(true);
+                                fireDot();
+                            })), true);
+                        dotBtn.Click([fireDot](auto&&, auto&&) { fireDot(); });
+                        g_tilingDotSubButtons[i] = winrt::make_weak(dotBtn);
+                        g_tilingWsDotsPanel.Children().Append(dotBtn);
+                    }
+                } else {
+                    for (int i = 0; i < shown; ++i) {
+                        if (auto dotBtn = g_tilingWsDotsPanel.Children().GetAt(i).try_as<wuxc::Button>()) {
+                            g_tilingDotSubButtons[i] = winrt::make_weak(dotBtn);
+                        }
+                    }
+                    for (int i = shown; i < kMaxTilingDots; ++i) g_tilingDotSubButtons[i] = {};
+                }
+
+                const int activeClamped = std::clamp(activeIdx, 0, std::max(0, shown - 1));
+                for (int i = 0; i < shown; ++i) {
+                    if (auto dotBtn = g_tilingWsDotsPanel.Children().GetAt(i).try_as<wuxc::Button>()) {
+                        dotBtn.Background(transBrush);
+                        dotBtn.BorderBrush(transBrush);
+                        dotBtn.Foreground(transBrush);
+                        dotBtn.Width(16.0);
+                        const bool isCur = (i == activeClamped);
+                        auto dot = dotBtn.Content().try_as<winrt::Windows::UI::Xaml::Shapes::Ellipse>();
+                        if (!dot) {
+                            dot = winrt::Windows::UI::Xaml::Shapes::Ellipse();
+                            dot.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
+                            dot.IsHitTestVisible(false);
+                            dot.HorizontalAlignment(HorizontalAlignment::Center);
+                            dot.VerticalAlignment(VerticalAlignment::Center);
+                            dotBtn.Content(dot);
+                        }
                         dot.Name(isCur ? L"ActiveDot" : L"InactiveDot");
                         dot.Fill(isCur ? accBrush : transBrush);
                         dot.Stroke(isCur ? accBrush : outlineBrush);
@@ -74425,8 +74879,86 @@ void RefreshTilingButtonContent() {
     } catch (...) {}
 }
 
+struct TilingLayoutCardUiRef {
+    std::wstring key;
+    wuxc::Button btn{nullptr};
+    wuxc::Border pill{nullptr};
+    wuxc::FontIcon ico{nullptr};
+    wuxc::TextBlock lbl{nullptr};
+};
+struct TilingStripPctUiRef {
+    int pct = 50;
+    wuxc::Button btn{nullptr};
+};
+static bool g_tilingUiCacheValid = false;
+static bool g_tilingUiCacheManual = false;
+static wuxc::TextBlock g_tilingHeaderSubUi{nullptr};
+static wuxc::Grid g_tilingStripRowUi{nullptr};
+static std::vector<TilingLayoutCardUiRef> g_tilingLayoutCardUis;
+static std::vector<TilingStripPctUiRef> g_tilingStripPctUis;
+static wuxm::Brush g_tilingCacheActiveBg{nullptr};
+static wuxm::Brush g_tilingCacheCardBg{nullptr};
+static wuxm::Brush g_tilingCacheActiveBd{nullptr};
+static wuxm::Brush g_tilingCacheCardBd{nullptr};
+static wuxm::Brush g_tilingCacheAccSolid{nullptr};
+static wuxm::Brush g_tilingCacheFgMuted{nullptr};
+
+bool UpdateTilingFlyoutInPlace() {
+    if (!g_tilingUiCacheValid || !g_tilingFlyout) return false;
+    try {
+        if (!g_tilingFlyout.IsOpen()) return false;
+        if (g_settings.tilingBackend.empty() ||
+            g_settings.tilingBackend == L"komorebi" ||
+            g_settings.tilingBackend == L"glazewm") return false;
+        if (tiling_manager::IsManualSlidesMode() != g_tilingUiCacheManual) return false;
+        if (g_tilingLayoutCardUis.size() != 8) return false;
+
+        if (g_tilingHeaderSubUi) {
+            g_tilingHeaderSubUi.Text(winrt::hstring(tiling_manager::GetStatusSummary()));
+        }
+        auto transparent = MakeBrush(0, 0, 0, 0);
+        for (auto& c : g_tilingLayoutCardUis) {
+            const bool active = (g_settings.tilingLayout == c.key);
+            if (c.btn) {
+                c.btn.Background(active ? g_tilingCacheActiveBg : g_tilingCacheCardBg);
+                c.btn.BorderBrush(active ? g_tilingCacheActiveBd : g_tilingCacheCardBd);
+            }
+            if (c.pill) {
+                c.pill.Background(active ? g_tilingCacheAccSolid : transparent);
+            }
+            if (c.ico) {
+                c.ico.Foreground(active ? g_tilingCacheAccSolid : g_tilingCacheFgMuted);
+            }
+            if (c.lbl) {
+                c.lbl.FontWeight(active ? winrt::Windows::UI::Text::FontWeights::SemiBold()
+                                        : winrt::Windows::UI::Text::FontWeights::Normal());
+            }
+        }
+        if (g_tilingStripRowUi) {
+            g_tilingStripRowUi.Visibility(
+                (g_settings.tilingLayout == L"scrollable") ? Visibility::Visible : Visibility::Collapsed);
+        }
+        for (auto& p : g_tilingStripPctUis) {
+            if (!p.btn) continue;
+            const bool active = (g_settings.tilingStripWidthPct == p.pct);
+            p.btn.Background(active ? g_tilingCacheActiveBg : g_tilingCacheCardBg);
+            p.btn.BorderBrush(active ? g_tilingCacheActiveBd : g_tilingCacheCardBd);
+            p.btn.FontWeight(active ? winrt::Windows::UI::Text::FontWeights::SemiBold()
+                                    : winrt::Windows::UI::Text::FontWeights::Normal());
+        }
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 void PopulateTilingPanel() {
     if (!g_tilingPanel) return;
+    g_tilingUiCacheValid = false;
+    g_tilingHeaderSubUi = nullptr;
+    g_tilingStripRowUi = nullptr;
+    g_tilingLayoutCardUis.clear();
+    g_tilingStripPctUis.clear();
     g_tilingPanel.Children().Clear();
     g_tilingPanel.HorizontalAlignment(HorizontalAlignment::Stretch);
     g_tilingPanel.Spacing(8);
@@ -75141,6 +75673,12 @@ void PopulateTilingPanel() {
     auto activeBg  = isLt ? MakeBrush(0x10, 0x00, 0x00, 0x00) : MakeBrush(0x16, 0xFF, 0xFF, 0xFF);
     auto activeBd  = isLt ? MakeBrush(0x1C, 0x00, 0x00, 0x00) : MakeBrush(0x22, 0xFF, 0xFF, 0xFF);
     auto accSolid  = MakeBrush(0xFF, acc.R, acc.G, acc.B);
+    g_tilingCacheActiveBg = activeBg;
+    g_tilingCacheCardBg   = cardBg;
+    g_tilingCacheActiveBd = activeBd;
+    g_tilingCacheCardBd   = cardBd;
+    g_tilingCacheAccSolid = accSolid;
+    g_tilingCacheFgMuted  = fgMuted;
 
     double ctrlRad = 6.0;
     if (auto rv = GetUserResourceVariableValue(L"ControlCornerRadius")) {
@@ -75251,6 +75789,7 @@ void PopulateTilingPanel() {
     applyFlyoutFont(sub);
     sub.Foreground(fgMuted);
     titleCol.Children().Append(sub);
+    g_tilingHeaderSubUi = sub;
     wuxc::Grid::SetColumn(titleCol, 0);
     hdr.Children().Append(titleCol);
 
@@ -75468,13 +76007,13 @@ void PopulateTilingPanel() {
             const wchar_t* tip;
         };
         const LayOpt allLayouts[] = {
-            { L"bsp",           L"\uE8A9", L"Auto Split",   L"Automatically splits space for every open window" },
+            { L"bsp",           L"\uF246", L"Auto Split",   L"Automatically splits space for every open window" },
             { L"master_stack",  L"\uE737", L"Main + Side",  L"One large main window with others stacked beside it" },
             { L"columns",       L"\uE746", L"Columns",      L"Places windows side by side in vertical columns" },
             { L"rows",          L"\uE762", L"Rows",         L"Stacks windows evenly from top to bottom" },
             { L"grid",          L"\uF0E2", L"Grid",         L"Arranges windows into an even tile grid" },
             { L"monocle",       L"\uE740", L"Full View",    L"Expands the active window to fill the screen" },
-            { L"scrollable",    L"\uE8A1", L"Scroll Strip", L"Wide horizontal strip you can pan left and right" },
+            { L"scrollable",    L"\uE8B9", L"Scroll Strip", L"Wide horizontal strip you can pan left and right" },
             { L"manual_slides", L"\uE81E", L"Manual",       L"Move & Windows-Snap freely; remembers positions per slide" },
         };
 
@@ -75522,6 +76061,7 @@ void PopulateTilingPanel() {
             sp.Children().Append(lbl);
 
             b.Content(sp);
+            g_tilingLayoutCardUis.push_back(TilingLayoutCardUiRef{ key, b, pill, ico, lbl });
             b.Click([key](auto&&, auto&&) {
                 if (!g_settings.tilingEnabled) {
                     g_settings.tilingEnabled = true;
@@ -75555,12 +76095,14 @@ void PopulateTilingPanel() {
     }
 
     // -------------------------------------------------------------------------
-    // 4. SCROLLING STRIP BAR (Only visible when Scroll Strip layout is active)
+    // 4. SCROLLING STRIP BAR (Always created; Visibility toggled in-place)
     // -------------------------------------------------------------------------
-    if (g_settings.tilingLayout == L"scrollable") {
+    {
         wuxc::Grid stripRow;
         stripRow.ColumnSpacing(4);
         stripRow.Opacity(bodyOpacity);
+        stripRow.Visibility(g_settings.tilingLayout == L"scrollable" ? Visibility::Visible : Visibility::Collapsed);
+        g_tilingStripRowUi = stripRow;
 
         wuxc::ColumnDefinition sc0, sc1, sc2, sc3, sc4;
         sc0.Width(GridLength{ 0, GridUnitType::Auto });
@@ -75590,6 +76132,7 @@ void PopulateTilingPanel() {
             auto wb = makePillBtn(std::to_wstring(pct) + L"%",
                                   g_settings.tilingStripWidthPct == pct, 11.5, 4.0, 5.0,
                                   L"Window width in Scrolling Strip");
+            g_tilingStripPctUis.push_back(TilingStripPctUiRef{ pct, wb });
             wb.Click([pct](auto&&, auto&&) { tiling_manager::SetStripWidthPct(pct); });
             wuxc::Grid::SetColumn(wb, 2 + i);
             stripRow.Children().Append(wb);
@@ -75672,6 +76215,8 @@ void PopulateTilingPanel() {
         g_tilingPanel.Children().Append(chgBtn);
     }
 
+    g_tilingUiCacheManual = isManual;
+    g_tilingUiCacheValid = true;
     try { ApplyControlStylesToPopupRoot(g_tilingPanel); } catch (...) {}
 }
 
@@ -75687,8 +76232,11 @@ static void DispatchTopBarRightClickFallbackOnUiThread(POINT screenPt) {
 
     // 1. Check specific TopBar buttons that have their own right-click menus/actions
     try {
-        double dpi = GetBarDpiScale();
-        if (!std::isfinite(dpi) || dpi <= 0.0) dpi = 1.0;
+        double userScale = g_settings.topBarScale / 100.0;
+        if (!std::isfinite(userScale) || userScale <= 0.0) userScale = 1.0;
+        const double rootW = g_rootElement ? g_rootElement.ActualWidth() : 0.0;
+        const double popupW = static_cast<double>(popupRect.right - popupRect.left);
+        const double totalScale = (rootW > 1.0 && popupW > 1.0) ? (popupW / rootW) : userScale;
         auto hitNamed = [&](PCWSTR name, FrameworkElement& outFe) -> bool {
             auto it = g_namedElements.find(name);
             if (it == g_namedElements.end() || !it->second || !it->second.IsLoaded()) return false;
@@ -75696,13 +76244,13 @@ static void DispatchTopBarRightClickFallbackOnUiThread(POINT screenPt) {
             if (fe.Visibility() != Visibility::Visible) return false;
             double w = fe.ActualWidth(), h = fe.ActualHeight();
             if (w <= 0 || h <= 0) return false;
-            auto tf = fe.TransformToVisual(nullptr);
+            auto tf = fe.TransformToVisual(g_rootElement ? g_rootElement.try_as<UIElement>() : nullptr);
             auto tl = tf.TransformPoint({0.0f, 0.0f});
             auto br = tf.TransformPoint({static_cast<float>(w), static_cast<float>(h)});
             RECT rc{
-                popupRect.left + static_cast<LONG>(std::floor(tl.X * dpi)),
+                popupRect.left + static_cast<LONG>(std::floor(tl.X * totalScale)),
                 popupRect.top,
-                popupRect.left + static_cast<LONG>(std::ceil(br.X * dpi)),
+                popupRect.left + static_cast<LONG>(std::ceil(br.X * totalScale)),
                 popupRect.bottom
             };
             if (PtInRect(&rc, screenPt)) {
@@ -75717,13 +76265,13 @@ static void DispatchTopBarRightClickFallbackOnUiThread(POINT screenPt) {
             ShowStartContextMenuAt(fe);
             return;
         }
-        if (hitNamed(L"TilingButton", fe)) {
-            // Right-click on the Tiling Manager is exclusively the button
-            // reorder/placement menu. It must never enable tiling or cycle
-            // layouts (those actions belong to left-click UI / wheel only).
-            g_barRightTapHandledByXaml.store(true);
-            ShowTrayReorderFlyout(fe, L"TilingButton");
-            return;
+        for (const auto& itemName : kMovableItems) {
+            if (itemName == L"StartButton" || itemName == L"AppTitleButton" || itemName == L"TaskListPanel") continue;
+            if (hitNamed(itemName.c_str(), fe)) {
+                g_barRightTapHandledByXaml.store(true);
+                ShowTrayReorderFlyout(fe, itemName);
+                return;
+            }
         }
         // Check TaskButtons on the task strip
         for (auto const& kv : g_taskButtonsByHwnd) {
@@ -75732,13 +76280,13 @@ static void DispatchTopBarRightClickFallbackOnUiThread(POINT screenPt) {
             if (!btn || !btn.IsLoaded() || btn.Visibility() != Visibility::Visible) continue;
             double w = btn.ActualWidth(), h = btn.ActualHeight();
             if (w <= 0 || h <= 0) continue;
-            auto tf = btn.TransformToVisual(nullptr);
+            auto tf = btn.TransformToVisual(g_rootElement ? g_rootElement.try_as<UIElement>() : nullptr);
             auto tl = tf.TransformPoint({0.0f, 0.0f});
             auto br = tf.TransformPoint({static_cast<float>(w), static_cast<float>(h)});
             RECT rc{
-                popupRect.left + static_cast<LONG>(std::floor(tl.X * dpi)),
+                popupRect.left + static_cast<LONG>(std::floor(tl.X * totalScale)),
                 popupRect.top,
-                popupRect.left + static_cast<LONG>(std::ceil(br.X * dpi)),
+                popupRect.left + static_cast<LONG>(std::ceil(br.X * totalScale)),
                 popupRect.bottom
             };
             if (PtInRect(&rc, screenPt)) {
@@ -77376,7 +77924,9 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                     // The pointer may have rested and left during the delay.
                     POINT cur{};
                     RECT btnRc{};
-                    if (!GetCursorPos(&cur) || !GetElementScreenRect(tilingPillShell, btnRc) || !PtInRect(&btnRc, cur)) return;
+                    if (!GetCursorPos(&cur) || !GetElementScreenRect(tilingPillShell, btnRc)) return;
+                    InflateRect(&btnRc, 2, 3);
+                    if (!PtInRect(&btnRc, cur)) return;
                     bool alreadyOpen = false;
                     try { alreadyOpen = g_tilingPreviewFlyout.IsOpen(); } catch (...) {}
                     if (alreadyOpen) return;
@@ -77448,7 +77998,7 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
             s_tilingHoverTimer.Stop();
             s_tilingHoverTimer.Start();
         });
-        g_tilingButton.PointerExited([](auto&&, Input::PointerRoutedEventArgs const&) {
+        tilingPillShell.PointerExited([](auto&&, Input::PointerRoutedEventArgs const&) {
             s_tilingSuppressPreviewUntilExit = false;
             if (s_tilingHoverTimer) s_tilingHoverTimer.Stop();
             // An already-visible preview is NOT hidden here immediately: the
@@ -77731,20 +78281,25 @@ g_taskListPanel.SizeChanged([](auto&&, auto&&) {
                     if (pos != std::wstring::npos) trkName.replace(pos, 4, L"Track");
                     track.Name(trkName);
                 }
-                track.Height(2.5);
-                track.CornerRadius(CornerRadius{ 1.25, 1.25, 1.25, 1.25 });
+                track.Height(2.0);
+                track.CornerRadius(CornerRadius{ 1.0, 1.0, 1.0, 1.0 });
                 track.Background(isLtB ? MakeBrush(0x22, 0x00, 0x00, 0x00) : MakeBrush(0x2E, 0xFF, 0xFF, 0xFF));
                 track.HorizontalAlignment(HorizontalAlignment::Stretch);
                 track.VerticalAlignment(VerticalAlignment::Bottom);
                 track.Margin(Thickness{ 0, 0, 0, 0 });
+                {
+                    wuxm::TranslateTransform barShift;
+                    barShift.Y(2.5);
+                    track.RenderTransform(barShift);
+                }
                 track.Visibility(g_settings.showResourceRings ? Visibility::Visible : Visibility::Collapsed);
                 track.Tag(winrt::box_value(winrt::hstring(L"PreserveForeground")));
 
                 wuxc::Border fill;
                 if (barName && *barName) fill.Name(barName);
-                fill.Height(2.5);
+                fill.Height(2.0);
                 fill.Width(0.0);
-                fill.CornerRadius(CornerRadius{ 1.25, 1.25, 1.25, 1.25 });
+                fill.CornerRadius(CornerRadius{ 1.0, 1.0, 1.0, 1.0 });
                 const wui::Color initAcc = GetSystemAccentColor();
                 fill.Background(MakeBrush(0xFF, initAcc.R, initAcc.G, initAcc.B));
                 fill.HorizontalAlignment(HorizontalAlignment::Left);
@@ -78322,28 +78877,20 @@ g_centerPanel.Children().Append(resourceButton);
     auto attachMenusToPanel = [&](wuxc::StackPanel panel) {
         if (!panel) return;
         for (auto&& child : panel.Children()) {
-            if (auto border = child.try_as<wuxc::Border>()) {
-                std::wstring bName(border.Name());
-                if (bName == L"TilingPillShell" || bName == L"TilingButton") {
-                    AttachTrayReorderMenu(border, L"TilingButton");
-                    if (g_tilingButton) AttachTrayReorderMenu(g_tilingButton, L"TilingButton");
-                    if (g_tilingPrevNavBtn) AttachTrayReorderMenu(g_tilingPrevNavBtn, L"TilingButton");
-                    if (g_tilingNextNavBtn) AttachTrayReorderMenu(g_tilingNextNavBtn, L"TilingButton");
-                }
-            }
-            if (auto button = child.try_as<wuxc::Button>()) {
-                std::wstring childName(button.Name());
-                // StartButton and AppTitleButton own dedicated right-click context
-                // menus; never attach the Left/Right/Center reorder menu onto them.
+            if (auto fe = child.try_as<FrameworkElement>()) {
+                std::wstring childName(fe.Name());
+                if (childName == L"TilingPillShell") childName = L"TilingButton";
+                // StartButton, AppTitleButton, and TaskListPanel own dedicated menus/containers;
+                // attach the Left/Center/Right reorder menu to every other movable item regardless of control wrapper.
                 if (!childName.empty() &&
                     childName != L"StartButton" &&
                     childName != L"AppTitleButton" &&
+                    childName != L"TaskListPanel" &&
                     std::find(kMovableItems.begin(), kMovableItems.end(), childName) !=
                         kMovableItems.end()) {
-                    AttachTrayReorderMenu(button, childName);
+                    AttachTrayReorderMenu(fe, childName);
                     if (childName == L"TilingButton") {
-                        // The main button is a real Button named TilingButton.
-                        // Its two arrow sub-buttons share the same placement menu.
+                        if (g_tilingButton) AttachTrayReorderMenu(g_tilingButton, L"TilingButton");
                         if (g_tilingPrevNavBtn) AttachTrayReorderMenu(g_tilingPrevNavBtn, L"TilingButton");
                         if (g_tilingNextNavBtn) AttachTrayReorderMenu(g_tilingNextNavBtn, L"TilingButton");
                     }
@@ -78483,7 +79030,7 @@ HMONITOR GetBarMonitor() {
         std::vector<MonitorSortEntry> monitors;
         EnumDisplayMonitors(nullptr, nullptr, MonitorEnumProc,
                             reinterpret_cast<LPARAM>(&monitors));
-        std::sort(monitors.begin(), monitors.end(),
+        TopBarSort(monitors.begin(), monitors.end(),
                   [](const MonitorSortEntry& a, const MonitorSortEntry& b) {
                       if (a.isPrimary != b.isPrimary) return a.isPrimary;
                       if (a.rect.left != b.rect.left) return a.rect.left < b.rect.left;
@@ -78657,7 +79204,7 @@ void PromoteChildFlyoutPopups() {
 
     // Sort oldest/largest parent flyout FIRST and newest/smaller nested popup
     // (MenuFlyout, ComboBox dropdown) LAST so nested popups always stay strictly ON TOP.
-    std::sort(popups.begin(), popups.end(), [](const PopupEntry& a, const PopupEntry& b) {
+    TopBarSort(popups.begin(), popups.end(), [](const PopupEntry& a, const PopupEntry& b) {
         if (a.seq != b.seq) return a.seq < b.seq;
         return a.area > b.area;
     });
@@ -86695,6 +87242,11 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
         if (g_volumeRevertTimer) g_volumeRevertTimer = nullptr;
         if (g_brightnessRevertTimer) g_brightnessRevertTimer = nullptr;
         if (g_resourceTimer) g_resourceTimer = nullptr;
+        if (g_resourceRingAnimTimer) {
+            try { g_resourceRingAnimTimer.Stop(); } catch (...) {}
+            g_resourceRingAnimTimer = nullptr;
+        }
+        g_resourceRingAnimSubscribed = false;
         if (g_resourceFlyoutTimer) g_resourceFlyoutTimer = nullptr;
         if (g_mediaStateTimer) g_mediaStateTimer = nullptr;
         if (g_thumbLivenessTimer) g_thumbLivenessTimer = nullptr;
@@ -86831,6 +87383,12 @@ DWORD WINAPI TopBarThreadProc(LPVOID) {
         g_tilingPreviewPanel = nullptr;
         g_tilingBadgeText = nullptr;
         g_tilingWsDotsPanel = nullptr;
+        g_tilingStripSliderTrack = nullptr;
+        g_tilingStripSliderThumb = nullptr;
+        if (g_tilingStripSnapTimer) { try { g_tilingStripSnapTimer.Stop(); } catch (...) {} g_tilingStripSnapTimer = nullptr; }
+        g_tilingStripDragging.store(false);
+        g_tilingStripLastDragIdx = -1;
+        g_tilingStripLastStops = -1;
         for (int i = 0; i < kMaxTilingDots; ++i) g_tilingDotSubButtons[i] = {};
         g_tilingContentStack = nullptr;
         g_tilingPreviewPopupHwnd = nullptr;
