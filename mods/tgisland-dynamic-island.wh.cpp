@@ -2,7 +2,7 @@
 // @id              tgisland-dynamic-island
 // @name            Dynamic Island for Windows 10 & 11 (TGIsland)
 // @description     TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.
-// @version         1.6.9
+// @version         1.7.0
 // @author          Tejash
 // @github          https://github.com/Tejash2649
 // @include         windhawk.exe
@@ -1893,25 +1893,67 @@ DWORD WINAPI MediaThreadProc(void*) {
                         next.sourceIconGeneration = next.sourceIcon ? next.sourceIcon->generation : 0;
                     }
 
-                    bool needArtDecode = true;
+                    bool isNewTrack = false;
+                    bool sameSource = false;
                     {
                         std::lock_guard lock(g_stateMutex);
-                        if (HasBitmapPixels(g_state.media.art) &&
-                            next.title == g_state.media.title &&
-                            next.artist == g_state.media.artist &&
-                            next.sourceAppUserModelId == g_state.media.sourceAppUserModelId) {
-                            needArtDecode = false;
-                        }
+                        sameSource = (next.sourceAppUserModelId == g_state.media.sourceAppUserModelId);
+                        isNewTrack = (next.title != g_state.media.title ||
+                                      next.artist != g_state.media.artist ||
+                                      !sameSource);
                     }
-                    if (needArtDecode) {
+
+                    // Hash thumbnail bytes cheaply to detect late-arriving album art updates from Spotify/browsers.
+                    auto HashThumbnailBytes = [](const std::vector<uint8_t>& data) -> uint64_t {
+                        uint64_t h = 14695981039346656037ULL;
+                        for (uint8_t b : data) {
+                            h ^= static_cast<uint64_t>(b);
+                            h *= 1099511628211ULL;
+                        }
+                        return h ^ static_cast<uint64_t>(data.size());
+                    };
+
+                    static uint64_t s_lastDecodedArtHash = 0;
+                    static uint64_t s_prevTrackArtHash = 0;
+                    static double s_trackChangedAt = 0.0;
+                    static bool s_artSettledForTrack = false;
+                    const double nowArt = NowSeconds();
+                    if (isNewTrack) {
+                        s_prevTrackArtHash = s_lastDecodedArtHash;
+                        s_trackChangedAt = nowArt;
+                        s_artSettledForTrack = false;
+                    }
+
+                    bool hasCurrentArt = false;
+                    {
+                        std::lock_guard lock(g_stateMutex);
+                        hasCurrentArt = HasBitmapPixels(g_state.media.art) && !isNewTrack;
+                    }
+
+                    // Re-check thumbnail on track change, missing art, or during the first 10s while players
+                    // (like Spotify) finish replacing the previous track's cover art.
+                    const bool withinVerifyWindow = (nowArt - s_trackChangedAt) < 10.0;
+                    const bool needArtCheck = isNewTrack || !hasCurrentArt ||
+                                              (!s_artSettledForTrack && withinVerifyWindow);
+                    if (needArtCheck) {
                         if (auto thumbnail = properties.Thumbnail()) {
                             std::vector<uint8_t> bytes = ReadWinRtStreamBytes(thumbnail);
                             if (!bytes.empty()) {
-                                BitmapPixels decoded;
-                                if (DecodeImageBytesToPixels(bytes, &decoded)) {
-                                    next.art = MakeBitmapPixelsPtr(std::move(decoded));
-                                    next.artGeneration = next.art ? next.art->generation : 0;
-                                    next.artChangedAt = NowSeconds();
+                                const uint64_t byteHash = HashThumbnailBytes(bytes);
+                                const bool matchesExisting = hasCurrentArt && (byteHash == s_lastDecodedArtHash);
+                                if (!matchesExisting) {
+                                    BitmapPixels decoded;
+                                    if (DecodeImageBytesToPixels(bytes, &decoded)) {
+                                        next.art = MakeBitmapPixelsPtr(std::move(decoded));
+                                        next.artGeneration = next.art ? next.art->generation : 0;
+                                        next.artChangedAt = nowArt;
+                                        s_lastDecodedArtHash = byteHash;
+                                        if (byteHash != s_prevTrackArtHash) {
+                                            s_artSettledForTrack = true;
+                                        }
+                                    }
+                                } else if (byteHash != s_prevTrackArtHash) {
+                                    s_artSettledForTrack = true;
                                 }
                             }
                         }
@@ -1932,8 +1974,9 @@ DWORD WINAPI MediaThreadProc(void*) {
                 next.title != g_state.media.title ||
                 next.artist != g_state.media.artist;
 
-            if (HasBitmapPixels(g_state.media.art) &&
-                next.title == g_state.media.title && next.artist == g_state.media.artist) {
+            if (!HasBitmapPixels(next.art) && HasBitmapPixels(g_state.media.art) &&
+                next.title == g_state.media.title && next.artist == g_state.media.artist &&
+                next.sourceAppUserModelId == g_state.media.sourceAppUserModelId) {
                 next.art = g_state.media.art;
                 next.artGeneration = g_state.media.artGeneration;
                 next.artChangedAt = g_state.media.artChangedAt;
