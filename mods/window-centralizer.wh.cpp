@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              window-centralizer
 // @name            Window Centralizer
-// @description     Predictably centers new windows and dialogs to their parent, the screen or the mouse cursor, with configurable threshold and live exclusion list.
-// @version         1.1.0
+// @description     Centers new windows, up to a target size, to their parent, screen, or the mouse cursor, with live exclusion list.
+// @version         1.3.0
 // @author          3DDinosaur
 // @github          https://github.com/3DDinosaur
 // @include         *
@@ -14,38 +14,32 @@
 /*
 # Window Centralizer
 
-New dialogs and small windows open centered to where they came from, the mouse cursor, or the monitor, instead of randomly around the screen.
+Center new windows where they came from, the mouse cursor, or the monitor, instead of randomly around the screen. Use a size limit setting to filter large ones, which generally save their last position, intended by the user.
 
-The window is placed **before** it appears, so there is no jump and no flicker. Elevated programs are covered as well.
+The window is placed **before** it appears, so there is no jump or flicker. Elevated programs are covered as well. UWP apps such as Calculator and Clock are centered right after they get focus, and may be seen jumping.
 
-With **Show windows already drawn** on, a centered window is also kept invisible for a moment while it draws its contents, so classic dialogs don't flash blank while loading. Its opening animation, from Windows or from an animation mod, may then be skipped; turn the option off to keep animations playing at the final position.
+**Show windows only after complete UI load** keeps a centered window invisible for a moment while it draws its contents, so classic dialogs don't flash blank while loading. Its opening animation, from Windows or a mod, may then be skipped.
 
 ## Modes
 
-- **Parent window / monitor**: centered on the window it came from, otherwise the active or topmost window of the same program. Orphan windows, such as the Run dialog or a program just launched, open centered on the monitor where the mouse cursor is.
-- **Parent monitor only**: centered on the monitor of the window it came from, or on the monitor with the mouse cursor when orphan. With the window size limit to target at 100%, every window opens at the center of the screen.
-- **Mouse cursor**: centered on the mouse cursor.
+- **Parent**: centers on the active window it came from. Orphans, like some OS program or an app just launched, center on the monitor where the mouse cursor is. **Center on the unrelated launcher window (on by default)** moves an indirectly executed software to the window it was called from. Programs that Windows starts on the launcher's behalf (Store apps, some file associations), or that hand the file to an instance already running, aren't linked to that window and open at the center of the monitor.
+- **Monitor**: centers on the monitor of the window it came from, or the one where the mouse cursor is, when orphan. With the size limit at 100%, every window opens at the center of the screen.
+- **Mouse cursor**: centers on the mouse cursor.
 
 In every mode the window is kept inside the monitor's work area.
 
 ## Which windows are moved
 
-- Only windows with a title bar that are smaller than the **window size limit to target** setting (a percentage of the monitor's work area). Large main windows keep their assigned position.
-- Standard Windows dialogs (Save As, Run, properties pages…) are always centered, whatever their size.
-- Windows of UWP apps such as Calculator and Clock are centered the first time they get focus, so they can be seen jumping after appearing.
-- Maximized, minimized, tool, layered and untitled windows, splash screens, menus, tooltips and shell surfaces (taskbar, Start, search) are never moved. Windows that an animation mod fades in are still centered.
-- A window that is hidden and shown again (for example a Find dialog that is reopened) is centered again.
-- Some programs move their window again right after showing it (Firefox). The mod takes care of that. Initial moves by other tools (FancyZones), and the user's own dragging, are left alone.
+- The ones with a title bar, smaller than the **window size limit to target**, and optional **always centered child windows**, even if animated.
+- Maximized, minimized, tool, layered and untitled windows, splash screens, menus, tooltips and shell surfaces (taskbar, Start, search) are never moved.
+- A window that is hidden and reopened (like a Find dialog) is centered again.
+- Intended moves by other tools, like FancyZones, are left alone.
 
 ## Ignoring windows
 
-Press **Win+Alt+I** while a window is active to stop centering that kind of window. Press it again to undo. A short notification confirms the option.
+An assigned hotkey toggles centering on/off for the active window. A short notification near the title bar confirms the option. Entries can also be reviewed and removed at the **Ignored windows list**.
 
-It covers the kind of window, not the document or page it shows: ignoring one Chrome window ignores every Chrome window, and ignoring the Properties of a folder ignores Properties for every folder. Standard dialogs, which all share one window class, are told apart by the kinds of controls they contain, so Find and Save As stay separate. Dialogs of the same program built from the same kinds of controls, such as simple message boxes, are treated as one kind. UWP apps are told apart by the app's own program, so each one can be ignored separately.
-
-The **Ignored windows** list opens with **Win+Ctrl+Alt+I**, and entries can be reviewed and removed there. If its hotkey is empty or taken by another program, that window opens whenever the mod settings are saved.
-
-Both hotkeys can be changed in the mod settings. They run in a small background process started by Windhawk.
+Ignoring covers the generalized class of a window, not the document or page it contains: toggling a Chrome window replicates to every other one from the app, ignoring Properties of a folder defines it for every other item. Standard dialogs, which all share one window class, are told apart by their controls, so Find and Save As stay separate. Dialogs of the same program built from the same kinds of controls, such as simple message boxes, are treated as one class. UWP apps are told apart by their own program, so each one can be ignored separately.
 
 ## Compatibility
 
@@ -55,29 +49,36 @@ Don't use this mod together with [Center New Windows](https://github.com/ramenso
 
 // ==WindhawkModSettings==
 /*
+- maxAreaPercent: 20
+  $name: Window size limit to target — % of the monitor area
+  $description: Windows larger than this keep their assigned position.
 - mode: parent
   $name: Center on
   $options:
-    - parent: Parent window / monitor
-    - monitor: Parent monitor only
+    - parent: Parent
+    - monitor: Monitor
     - mouse: Mouse cursor
-- maxAreaPercent: 10
-  $name: Window size limit to target — % of the monitor area
-  $description: Windows larger than this keep their assigned position. Standard dialogs are centered regardless, but can be set to be ignored.
+- centerOnLauncher: true
+  $name: Parent mode also centers on the unrelated launcher window
+  $description: Move a program to where it was called from, instead of the center of the screen.
+- centerChildWindows: true
+  $name: Always center child windows
+  $description: Move windows that have an owner, whatever their size. If disabled, follow the size limit, like any other. System default dialogs count as OS owned windows.
 - revealWhenDrawn: true
-  $name: Show windows after complete UI load
-  $description: A centered window stays invisible until its contents finish drawing (half a second at most), avoiding the native flicker. Windows drawn with DirectX (browsers, WPF, WinUI) can't be detected and gain little. Opening animations may be skipped; turn off to keep them.
-- ignoreHotkey: Win+Alt+I
-  $name: Ignore hotkey
-  $description: Add/remove the active window to the list. Modifiers (Ctrl, Alt, Shift, Win) and one key, joined with + (Win+Alt+I). Leave empty for no hotkey.
-- listHotkey: Win+Ctrl+Alt+I
-  $name: Ignored list hotkey
-  $description: Opens the list of ignored windows, same format as above. If empty, the list opens whenever these settings are saved.
+  $name: Show windows only after complete UI load
+  $description: A centered window stays invisible until its contents finish drawing (half a second at most), avoiding the native flicker. Windows drawn with DirectX (browsers, WPF, WinUI) can't be detected and gain little. May skip opening animations, turn off to keep them.
+- ignoreHotkey: Win+Shift+I
+  $name: Ignore active window hotkey
+  $description: Toggles centering on/off for that window. Win + Ctrl, Alt, Shift + key, like Win+Shift+I.
+- listHotkey: Win+Ctrl+Shift+I
+  $name: Ignored windows list hotkey
+  $description: Opens a secondary window with the list. Same format as above, like Win+Ctrl+Shift+I. If empty, opens whenever these settings are saved.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <dwmapi.h>
+#include <tlhelp32.h>
 #include <windhawk_utils.h>
 #include <atomic>
 #include <stdio.h>
@@ -97,14 +98,17 @@ enum Mode { MODE_PARENT, MODE_MONITOR, MODE_MOUSE };
 
 // Read by the hooks on application threads while Wh_ModSettingsChanged rewrites them.
 std::atomic<int> g_mode{MODE_PARENT};
-std::atomic<int> g_maxAreaPercent{10};
+std::atomic<int> g_maxAreaPercent{20};
 std::atomic<bool> g_revealWhenDrawn{true};
+std::atomic<bool> g_centerChildWindows{true};
+std::atomic<bool> g_centerOnLauncher{true};
 
 // Tool process only, read and written on the host thread.
 wchar_t g_ignoreHotkey[64];
 wchar_t g_listHotkey[64];
 
 wchar_t g_processName[MAX_PATH];  // file name of the current process, for ignore rules
+bool g_isWindowsProgram;          // the current process's executable is in the Windows folder
 
 void CopySetting(const wchar_t* name, wchar_t* dst, size_t dstChars) {
     auto value = WindhawkUtils::StringSetting::make(name);
@@ -119,6 +123,8 @@ void LoadCenteringSettings() {
     int pct = Wh_GetIntSetting(L"maxAreaPercent");
     g_maxAreaPercent = pct < 1 ? 1 : (pct > 100 ? 100 : pct);
     g_revealWhenDrawn = Wh_GetIntSetting(L"revealWhenDrawn") != 0;
+    g_centerOnLauncher = Wh_GetIntSetting(L"centerOnLauncher") != 0;
+    g_centerChildWindows = Wh_GetIntSetting(L"centerChildWindows") != 0;
 }
 
 void LoadHotkeySettings() {
@@ -450,26 +456,87 @@ BOOL CALLBACK FindTopOwnWindow(HWND hwnd, LPARAM param) {
     return FALSE;
 }
 
+/// File name of a process's executable, empty if it can't be read.
+void ExeNameOfPid(DWORD pid, wchar_t* name, DWORD chars) {
+    name[0] = L'\0';
+    HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!proc)
+        return;
+    wchar_t path[MAX_PATH];
+    DWORD size = MAX_PATH;
+    if (QueryFullProcessImageNameW(proc, 0, path, &size)) {
+        const wchar_t* slash = wcsrchr(path, L'\\');
+        wcsncpy_s(name, chars, slash ? slash + 1 : path, _TRUNCATE);
+    }
+    CloseHandle(proc);
+}
+
 bool SameExecutable(HWND hwnd) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!proc)
+    wchar_t name[MAX_PATH];
+    ExeNameOfPid(pid, name, MAX_PATH);
+    return *name && _wcsicmp(name, g_processName) == 0;
+}
+
+HWND g_launchForeground;  // foreground window when this process started, set in Wh_ModInit; null if loaded later
+
+/// True if this process started less than 5 seconds ago. The mod also loads into running processes
+/// (when it is enabled or updated), where the foreground window has nothing to do with the launch.
+bool ProcessJustStarted() {
+    FILETIME created, unused1, unused2, unused3, now;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &unused1, &unused2, &unused3))
         return false;
-    wchar_t path[MAX_PATH];
-    DWORD size = MAX_PATH;
-    bool same = false;
-    if (QueryFullProcessImageNameW(proc, 0, path, &size)) {
-        const wchar_t* slash = wcsrchr(path, L'\\');
-        same = _wcsicmp(slash ? slash + 1 : path, g_processName) == 0;
+    GetSystemTimeAsFileTime(&now);
+    auto ticks = [](const FILETIME& ft) { return ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime; };
+    return ticks(now) - ticks(created) < 5 * 10000000ULL;  // 100 ns units
+}
+
+struct Launcher {
+    DWORD pid;  // 0 if unknown or no longer running
+    wchar_t name[MAX_PATH];
+};
+
+/// The process that started this one.
+Launcher FindLauncher() {
+    Launcher launcher = {};
+    DWORD self = GetCurrentProcessId(), parent = 0;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W pe = {};
+        pe.dwSize = sizeof(pe);
+        for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
+            if (pe.th32ProcessID == self) {
+                parent = pe.th32ParentProcessID;
+                break;
+            }
+        }
+        CloseHandle(snap);
     }
-    CloseHandle(proc);
-    return same;
+    // A PID is reused once its process exits; a process started after this one isn't its launcher.
+    if (HANDLE proc = parent ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, parent) : nullptr) {
+        FILETIME parentStart, selfStart, unused1, unused2, unused3;
+        if (GetProcessTimes(proc, &parentStart, &unused1, &unused2, &unused3) &&
+            GetProcessTimes(GetCurrentProcess(), &selfStart, &unused1, &unused2, &unused3) &&
+            CompareFileTime(&parentStart, &selfStart) < 0)
+            launcher.pid = parent;
+        CloseHandle(proc);
+    }
+    if (launcher.pid)
+        ExeNameOfPid(launcher.pid, launcher.name, MAX_PATH);
+    return launcher;
+}
+
+/// FindLauncher's result, looked up once on first use.
+const Launcher& GetLauncher() {
+    static const Launcher launcher = FindLauncher();  // thread-safe, trivially destructible
+    return launcher;
 }
 
 /// The window to center on: the owner, else the program's active or topmost window, else the
 /// foreground window of another instance of the same program (Explorer runs folder windows in
-/// several processes). Null if none qualifies.
+/// several processes), else, if enabled, the foreground window of the program that started this one.
+/// Null if none qualifies.
 HWND FindParent(HWND hwnd) {
     HWND owner = GetWindow(hwnd, GW_OWNER);
     if (IsValidParent(owner, hwnd))
@@ -501,6 +568,22 @@ HWND FindParent(HWND hwnd) {
 
     if (fg && fgPid != GetCurrentProcessId() && IsValidParent(fg, hwnd) && SameExecutable(fg))
         return fg;
+
+    // A launched program takes the foreground before its first window is shown, so the window the user
+    // acted on is the one in the foreground when this process started. Explorer can run folder windows in
+    // a different process from the one that launched the program, so any window of the launcher's executable counts.
+    if (g_centerOnLauncher && g_mode == MODE_PARENT && IsValidParent(g_launchForeground, hwnd)) {
+        const Launcher& launcher = GetLauncher();
+        DWORD startFgPid = 0;
+        GetWindowThreadProcessId(g_launchForeground, &startFgPid);
+        wchar_t startFgCls[256] = L"", startFgName[MAX_PATH];
+        bool startFgIsShell =
+            GetClassNameW(g_launchForeground, startFgCls, ARRAYSIZE(startFgCls)) && IsIgnoredClass(startFgCls);
+        ExeNameOfPid(startFgPid, startFgName, MAX_PATH);
+        if (launcher.pid && startFgPid != GetCurrentProcessId() && !startFgIsShell &&
+            (startFgPid == launcher.pid || (*startFgName && _wcsicmp(startFgName, launcher.name) == 0)))
+            return g_launchForeground;
+    }
     return nullptr;
 }
 
@@ -520,17 +603,29 @@ POINT ReferencePoint(HWND hwnd) {
     return {(rc.left + rc.right) / 2, (rc.top + rc.bottom) / 2};
 }
 
+/// True for a window that belongs to another: an owned window, or a dialog without an owner from a
+/// Windows program (Run, Sound, system Properties), which belongs to the system.
+bool IsChildWindow(HWND hwnd) {
+    // Only owned windows count from other programs: a new main window of the same program also gets
+    // a parent from FindParent, but it should keep its saved size and position.
+    if (IsValidParent(GetWindow(hwnd, GW_OWNER), hwnd))
+        return true;
+    // Dialogs only: main windows of Windows programs (Explorer folders, Task Manager) keep their size and position.
+    wchar_t cls[16];
+    return g_isWindowsProgram && GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) && IsDialogClass(cls);
+}
+
 /// Top-left that centers a w×h window on c, kept inside the work area of c's monitor. False if the
-/// window is over the size threshold and isn't a standard dialog.
+/// window is over the size threshold, unless it is a child window (see IsChildWindow) and child windows are
+/// always centered.
 bool PlaceAround(HWND hwnd, POINT c, int w, int h, int* x, int* y) {
     MONITORINFO mi = {};
     mi.cbSize = sizeof(mi);
     GetMonitorInfoW(MonitorFromPoint(c, MONITOR_DEFAULTTONEAREST), &mi);
     const RECT& wa = mi.rcWork;
     long long monitorArea = (long long)(wa.right - wa.left) * (wa.bottom - wa.top);
-    wchar_t cls[16];
-    bool isDialog = GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) && IsDialogClass(cls);
-    if (!isDialog && (long long)w * h * 100 > monitorArea * g_maxAreaPercent)
+    bool alwaysCenter = g_centerChildWindows && IsChildWindow(hwnd);
+    if (!alwaysCenter && (long long)w * h * 100 > monitorArea * g_maxAreaPercent)
         return false;
     int nx = c.x - w / 2, ny = c.y - h / 2;
     nx = nx + w > wa.right ? wa.right - w : nx;
@@ -794,6 +889,39 @@ BOOL WINAPI NtUserSetWindowPos_Hook(HWND hwnd, HWND after, int x, int y, int cx,
     return NtUserSetWindowPos_Original(hwnd, after, x, y, cx, cy, flags);
 }
 
+// rcNormalPosition is in workspace coordinates: relative to the work area of the window's monitor,
+// which differs from the screen when the taskbar is on the left or top.
+POINT WorkspaceOffset(const RECT& rc) {
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfoW(MonitorFromRect(&rc, MONITOR_DEFAULTTONEAREST), &mi);
+    return {mi.rcWork.left - mi.rcMonitor.left, mi.rcWork.top - mi.rcMonitor.top};
+}
+
+// Programs that restore a saved position (7-Zip's file manager) show their window with
+// SetWindowPlacement, which shows it inside the kernel without a show call to hook.
+using SetWindowPlacement_t = decltype(&SetWindowPlacement);
+SetWindowPlacement_t SetWindowPlacement_Original;
+BOOL WINAPI SetWindowPlacement_Hook(HWND hwnd, const WINDOWPLACEMENT* wp) {
+    if (hwnd && wp && IsShowCommand(wp->showCmd) && !IsWindowVisible(hwnd) && IsCandidate(hwnd)) {
+        WINDOWPLACEMENT centered = *wp;
+        RECT& rc = centered.rcNormalPosition;
+        int w = rc.right - rc.left, h = rc.bottom - rc.top;
+        RECT proposed = {0, 0, w, h};  // ComputeTarget uses only the size
+        int x, y;
+        POINT c;
+        if (ComputeTarget(hwnd, proposed, &x, &y, &c)) {
+            RECT target = {x, y, x + w, y + h};
+            POINT back = WorkspaceOffset(target);
+            rc = {x - back.x, y - back.y, x - back.x + w, y - back.y + h};
+            RememberCenter(hwnd, c);
+            HideUntilDrawn(hwnd);
+            return SetWindowPlacement_Original(hwnd, &centered);
+        }
+    }
+    return SetWindowPlacement_Original(hwnd, wp);
+}
+
 // Windows created with WS_VISIBLE are shown inside the kernel, without any show call to hook;
 // they are moved right after creation, before their first paint.
 using CreateWindowExW_t = decltype(&CreateWindowExW);
@@ -865,7 +993,8 @@ UINT KeyFromName(const wchar_t* name) {
     return 0;
 }
 
-/// Parses "Ctrl+Alt+K" into MOD_* modifiers and a virtual key. False if empty or invalid.
+/// Parses "Win+Alt+K" into MOD_* modifiers and a virtual key. False if empty or invalid, including
+/// without Win plus at least one other modifier: Shift+letter or Ctrl+letter would catch ordinary typing.
 bool ParseHotkey(const wchar_t* text, UINT* mods, UINT* vk) {
     *mods = 0;
     *vk = 0;
@@ -891,7 +1020,7 @@ bool ParseHotkey(const wchar_t* text, UINT* mods, UINT* vk) {
         else if (*vk || !(*vk = KeyFromName(tok)))
             return false;
     }
-    return *vk != 0;
+    return *vk && (*mods & MOD_WIN) && (*mods & ~MOD_WIN);
 }
 
 bool RegisterHotkeyText(int id, const wchar_t* text) {
@@ -976,19 +1105,9 @@ bool AddRule(const wchar_t* rule) {
 }
 
 void ProcessNameOf(HWND hwnd, wchar_t* name, DWORD chars) {
-    name[0] = L'\0';
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!proc)
-        return;
-    wchar_t path[MAX_PATH];
-    DWORD size = MAX_PATH;
-    if (QueryFullProcessImageNameW(proc, 0, path, &size)) {
-        const wchar_t* slash = wcsrchr(path, L'\\');
-        wcsncpy_s(name, chars, slash ? slash + 1 : path, _TRUNCATE);
-    }
-    CloseHandle(proc);
+    ExeNameOfPid(pid, name, chars);
 }
 
 // ── UWP app windows ──
@@ -1805,12 +1924,17 @@ BOOL Wh_ModInit() {
     GetModuleFileNameW(nullptr, path, MAX_PATH);
     const wchar_t* slash = wcsrchr(path, L'\\');
     wcscpy_s(g_processName, slash ? slash + 1 : path);
+    wchar_t windowsDir[MAX_PATH];
+    UINT dirLen = GetWindowsDirectoryW(windowsDir, MAX_PATH);
+    g_isWindowsProgram = dirLen && dirLen < MAX_PATH && _wcsnicmp(path, windowsDir, dirLen) == 0 &&
+                         path[dirLen] == L'\\';
 
     if (_wcsicmp(g_processName, L"windhawk.exe") == 0 || HasToolModArg()) {
         g_inToolModPart = true;
         return ToolMod_Init();
     }
 
+    g_launchForeground = ProcessJustStarted() ? GetForegroundWindow() : nullptr;
     LoadCenteringSettings();
     StartRevealing();
     if (HMODULE win32u = GetModuleHandleW(L"win32u.dll")) {
@@ -1821,6 +1945,7 @@ BOOL Wh_ModInit() {
     }
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original);
     WindhawkUtils::SetFunctionHook(CreateWindowExA, CreateWindowExA_Hook, &CreateWindowExA_Original);
+    WindhawkUtils::SetFunctionHook(SetWindowPlacement, SetWindowPlacement_Hook, &SetWindowPlacement_Original);
     return TRUE;
 }
 

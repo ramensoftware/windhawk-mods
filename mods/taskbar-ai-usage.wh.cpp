@@ -4,14 +4,14 @@
 // @description     Shows your Claude, Codex, Antigravity and GitHub Copilot usage limits as ring tiles on the Windows 11 taskbar, with a Fluent flyout for the details
 // @description:es-ES Muestra los límites de uso de Claude, Codex, Antigravity y GitHub Copilot como mosaicos con anillos en la barra de tareas de Windows 11, con un panel flotante Fluent para los detalles
 // @description:zh-CN 在 Windows 11 任务栏上以圆环磁贴显示 Claude、Codex、Antigravity 和 GitHub Copilot 的用量上限，并通过 Fluent 浮出面板查看详情
-// @version         1.0.1
+// @version         1.0.5
 // @author          Sof2245
 // @github          https://github.com/Sof2245
 // @homepage        https://github.com/Sof2245/taskbar-ai-usage
 // @include         explorer.exe
 // @architecture    x86-64
 // @license         MIT
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lwindowsapp -lwinhttp -luser32 -lshell32 -lgdi32 -ladvapi32 -lws2_32 -liphlpapi -lcrypt32 -lbcrypt -lcomctl32 -lcomdlg32 -lxmllite -ld2d1 -ldwrite -ld3d11 -ldxgi -lwindowscodecs
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lwindowsapp -lwinhttp -luser32 -lshell32 -lgdi32 -ladvapi32 -lws2_32 -liphlpapi -lcrypt32 -lbcrypt -lcomctl32 -lcomdlg32 -lxmllite -ld2d1 -ldwrite -ld3d11 -ldxgi -lwindowscodecs -ldwmapi -luxtheme -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -48,12 +48,16 @@ whether you are burning through it faster than the clock.
   a glance on hover.
 * **Sign in your way.** With your permission, the mod finds the Claude Code,
   Codex, Visual Studio and GitHub CLI sign-ins already on this PC and adds an
-  account for each, using that sign-in read-only. Or sign in each account on its
-  own. Antigravity can read its running local session. An account you remove
-  stays removed until you rescan.
+  account for each, using that sign-in read-only. It also adds Antigravity if
+  its app, IDE, VS Code extension or CLI is installed. Or sign in each account
+  on its own. Antigravity reads the quota from the running Antigravity app, IDE or VS
+  Code extension, or with the Antigravity CLI if you allow it. An account you
+  remove stays removed until you rescan.
 * **Notifications.** On by default: a notification tells you when usage crosses
   the red threshold, with the next reset time. Pick another threshold or turn
   them off in Settings > Behavior.
+* **Any taskbar position.** Bottom, top, left or right: on a side taskbar the
+  tiles stack vertically, and the flyout always opens away from the taskbar.
 * **Languages.** English, Spanish and Simplified Chinese, following your Windows
   display language.
 
@@ -66,15 +70,25 @@ whether you are burning through it faster than the clock.
 ### Getting started
 
 1. Enable the mod. Settings opens and asks whether the mod may look for AI
-   providers already signed in on this PC. Choose **Find accounts** to add them,
-   or **Not now**. You can rescan later with **Rescan** on the Accounts page.
+   providers already signed in on this PC, and for Antigravity if it's
+   installed. Choose **Find accounts** to add them, or **Not now**.
+   You can rescan later with **Rescan** on the Accounts page. The mod runs the
+   Antigravity CLI only if you allow that separately.
 2. For anything else, click the **+** tile (or right-click a tile and choose
-   **Settings**), add the account and click **Sign in**.
+   **Settings**), add the account and click **Sign in**. Antigravity needs no
+   sign-in: it reads the running Antigravity app.
 3. Left-click a tile for its flyout. Right-click it to refresh, open the
    dashboard, hide accounts or open settings.
 
 If you use **Taskbar AI Quota Bars**, disable it first. Both mods would poll the
 same accounts, and they don't share accounts or sign-ins.
+
+Claude uses the selected polling interval. Fresh Claude Code cache readings can
+update the tile between requests. For rate-limit responses without a usable wait
+time, the first two retries use that interval; the third starts increasing the wait
+in five-minute steps up to 15 minutes, with slight jitter within that cap. A selected
+interval longer than 15 minutes is kept. Server-requested waits are respected.
+Cooldowns survive reloads; the flyout keeps the last reading and shows the next retry.
 
 ### Privacy and disclaimers
 
@@ -92,6 +106,29 @@ same accounts, and they don't share accounts or sign-ins.
   `%LOCALAPPDATA%\Microsoft\WinGet\Links` or `%USERPROFILE%\.local\bin`, at most
   every 10 minutes, and stops after three failed attempts. With it off, an
   expired sign-in shows "run claude".
+* **Use the Antigravity CLI when the app isn't running** (per Antigravity
+  account) is off by default. When you turn it on and no running Antigravity
+  app answers, or the app doesn't report the Gemini quota, the mod runs
+  `agy usage --json` hidden and ends it after 30 seconds. It does so at most
+  every 5 minutes unless you press **Refresh**, turn this on, or rename or show
+  the account again, and at your polling interval, if longer, while the last
+  reading is up to date. It looks for `agy.exe` only where the CLI's installer
+  or WinGet puts it, never on `PATH`:
+  `%LOCALAPPDATA%\agy\bin`, then WinGet's package and `Links` folders under
+  `%LOCALAPPDATA%\Microsoft\WinGet` and `%ProgramFiles%\WinGet`. It shows the
+  quota without starting a conversation or sending anything to a model, and
+  uses the CLI's own sign-in, which the mod never reads. These runs don't check
+  for CLI updates; the CLI still does when you start it yourself. Automatic
+  runs pause while a full-screen game or presentation is running; **Refresh**
+  still runs it. After a failure the flyout says why (for example, that the
+  CLI needs you to sign in once). If it keeps failing, or shows other quotas
+  than the running app, it is tried less often until that changes. The CLI
+  starts with your Antigravity CLI configuration; it has no option to leave out
+  your plugins or MCP servers.
+* When the Antigravity app's reading has no Gemini quota and the CLI can't fill
+  it in, the flyout shows what the app reported, with "Gemini quota not
+  reported" and, if you need to do something in the CLI, what. It also says so
+  when the CLI may be signed in to another account.
 * Usage comes from undocumented endpoints that can change and stop working
   without notice. The author is not responsible for its accuracy.
 * Neither this mod nor its author is affiliated with Anthropic, OpenAI, Google,
@@ -104,43 +141,55 @@ same accounts, and they don't share accounts or sign-ins.
     `api.anthropic.com` (usage, profile).
   * ChatGPT / Codex: `auth.openai.com` (sign-in, token refresh) and
     `chatgpt.com` (usage, credits).
-  * Antigravity: `oauth2.googleapis.com` (sign-in, token refresh, revocation)
-    and `cloudcode-pa.googleapis.com` / `daily-cloudcode-pa.googleapis.com`
-    (quota, polled at your poll interval). Without its own sign-in, it asks the
-    running Antigravity app's local server on `127.0.0.1` every minute. Signing
-    out, or removing the account together with its sign-in, also revokes that
-    sign-in at Google.
+  * Antigravity: none of its own. The mod asks the running Antigravity app's
+    local server on `127.0.0.1` every minute. With **Use the Antigravity CLI
+    when the app isn't running** on, the Antigravity CLI contacts Google itself,
+    using its own sign-in. Google treats direct calls to its internal quota API
+    from other apps as a reason to flag accounts, so the mod no longer signs in
+    to Google: a sign-in saved by version 1.0.3 or earlier is revoked at
+    `oauth2.googleapis.com` and deleted. A sign-in you kept when removing the
+    account or changing its provider can't be found that way: add an
+    Antigravity account with its old name to have it revoked, or remove the
+    app's access in your Google account.
   * GitHub Copilot: `github.com` (device sign-in) and `api.github.com` (user,
     Copilot quota).
 * **Client identities.** Sign-in uses the public OAuth clients of Claude Code,
-  Codex, Antigravity and GitHub Copilot (copilot.vim). The Claude usage request
-  identifies itself as the Claude Code CLI, because the server only returns the
-  free-resets data to it. Antigravity requests use the Antigravity app's user
-  agent.
+  Codex and GitHub Copilot (copilot.vim). The Claude usage request identifies
+  itself as the Claude Code CLI, because the server only returns the
+  free-resets data to it.
 * **Scopes requested.**
   * Claude: `org:create_api_key user:profile user:inference`.
   * OpenAI: `openid profile email offline_access api.connectors.read
     api.connectors.invoke`.
-  * Google: `cloud-platform userinfo.email userinfo.profile`, the same set
-    Google's Gemini CLI requests for these Cloud Code endpoints, which publish
-    no narrower scope. A scope never grants more than your Google account
-    already has.
   * GitHub: `read:user`.
 
   A borrowed sign-in keeps whatever scopes its own app requested.
 * **On this PC.**
   * During a sign-in only (up to 3 minutes), a listener on `127.0.0.1` receives
-    the browser redirect: ports 1455/1457 for OpenAI, 51121 for Google.
-  * To find a running Antigravity session, the mod reads the command line of
-    the Antigravity language server process in your session.
+    the browser redirect: ports 1455/1457 for OpenAI.
+  * To find accounts, the mod looks for Antigravity in the list of installed
+    apps and in the folders its CLI, IDE and VS Code extension use.
+  * For an Antigravity account, the mod finds the running Antigravity by
+    reading the command lines of the processes in your session that can be its
+    server: language servers, other editors' included, and `agy.exe`. Only a
+    server of the Antigravity app, IDE or VS Code extension is asked. If its
+    token isn't on the command line, the mod reads the discovery file with the
+    server's port under `%USERPROFILE%\.gemini\antigravity\daemon`, and uses it
+    only if it names that same process.
   * Read-only files: the Claude Code and Codex credential files (for borrowed
     sign-ins) and Claude Code's usage cache (`.claude.json`). Credential
     Manager: the GitHub CLI and Visual Studio GitHub entries. None of these is
-    read to find accounts until you allow it.
+    read to find accounts until you allow it; the account editor and the
+    Copilot rows in Settings list the GitHub logins found there (names only) so
+    you can pick one.
   * Notifications register
     `HKCU\Software\Classes\AppUserModelId\Windhawk.TaskbarAiUsage` while they
     are on. The mod deletes it when it unloads, when you turn notifications off,
-    and at start if notifications are off. After the first notification Windows
+    and at start if notifications are off. The key is volatile, so Windows also
+    discards it when you sign out. If the parent key `AppUserModelId` doesn't
+    exist, the mod creates it too. That one isn't volatile: if Explorer ends
+    without unloading the mod, it stays, empty, until the mod next unloads or
+    starts with notifications off. After the first notification Windows
     keeps its own entry in Settings > System > Notifications, which may remain
     after the mod is removed.
 
@@ -176,6 +225,8 @@ Found a problem or have an idea?
 #include <windhawk_utils.h>
 
 #include <windows.h>
+#include <sddl.h>
+#include <wtsapi32.h>
 #include <winternl.h>
 #include <shellapi.h>
 #include <commctrl.h>
@@ -185,6 +236,8 @@ Found a problem or have an idea?
 #include <wincrypt.h>
 #include <wincred.h>
 #include <dpapi.h>
+#include <dwmapi.h>
+#include <uxtheme.h>
 #include <unknwn.h>
 
 #ifdef GetCurrentTime
@@ -205,6 +258,7 @@ Found a problem or have an idea?
 #include <winrt/Windows.UI.Xaml.Automation.Peers.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Windows.UI.Xaml.Documents.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
@@ -228,11 +282,13 @@ Found a problem or have an idea?
 #include <cmath>
 #include <cstring>
 #include <cwctype>
+#include <functional>
 #include <initializer_list>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -279,8 +335,6 @@ enum class Str : int {
     ParserRateLimitsNoneReported,
     ParserUnexpectedResponseDetail,
     // Antigravity
-    AntigravityNoQuotaGroupsInResponse,
-    AntigravityGroupsIsNotAnArray,
     AntigravityNoUsableAntigravityQuotaBucketsInResponse,
     AntigravityFailedToParseQuotaSummaryJSON,
     AntigravityNoUserStatusObject,
@@ -343,8 +397,6 @@ enum class Str : int {
     FlyoutResetDetail,
     FlyoutNotYetStarted,
     FlyoutResetTimeUnavailable,
-    FlyoutCreditsLeft,
-    FlyoutExtraSpent,
     FlyoutFreeResetOne,
     FlyoutFreeResetOther,
     FlyoutUpdatedStale,
@@ -356,7 +408,6 @@ enum class Str : int {
     FlyoutStaleNextTry,
     FlyoutUpdatedAt,
     FlyoutUpdated,
-    FlyoutLessThan1Minute,
     FlyoutOtherWeekly,
     FlyoutExtraUsage,
     FlyoutCreditsUnlimited,
@@ -441,12 +492,10 @@ enum class Str : int {
     SettingsInfoBarClose,
     SettingsCouldNotSaveTheAccount,
     SettingsWaitForTheCurrentSignInTo,
-    SettingsChangeAccountProvider,
     SettingsTheAccountWasChangedFromAnotherTaskbar,
     SettingsTheStoredSignInCouldNotBe,
     SettingsWaitForTheCurrentSignInTo2,
     SettingsRemoveThisAccount,
-    SettingsRemoveAccount,
     SettingsTheStoredSignInCouldNotBe2,
     SettingsCouldNotRemoveTheAccount,
     SettingsCouldNotReorderTheAccount,
@@ -456,7 +505,6 @@ enum class Str : int {
     SettingsNotNow,
     SettingsRescanNoneFound,
     SettingsCouldNotUpdateAccountVisibility,
-    SettingsResetSettings,
     SettingsCouldNotResetSettings,
     SettingsAccounts,
     SettingsLayout,
@@ -496,14 +544,11 @@ enum class Str : int {
     SettingsShowAmountsForExtraUsageCredits,
     SettingsDollarsOrCreditsInsteadOfPercentages,
     SettingsShowAdditionalOpenAIRateLimits,
-    SettingsExtraCodexModelLanesAndTheSpark,
     SettingsShowAnthropicFableWeeklyLimit,
-    SettingsShowFableWeeklyUsageInTheFlyout,
     SettingsMarkStaleDataWith,
     SettingsFlagARefreshThatFailedOrIs,
     SettingsSystemAccent,
     SettingsUseSystemAccentForUsageColors,
-    SettingsUseTheCurrentWindowsAccentForValid,
     SettingsUsageColors,
     SettingsDefault,
     SettingsAccessible,
@@ -547,9 +592,6 @@ enum class Str : int {
     EditorShowMonthlyExtraUsageArc,
     EditorUseTheCodexSignInOnThis,
     EditorUseTheClaudeCodeSignInOn,
-    EditorAnthropicClaude,
-    EditorOpenAIChatGPTCodex,
-    EditorGoogleAntigravity,
     EditorIcon,
     EditorProviderLogo,
     EditorCharacterNumberOrSymbol,
@@ -580,11 +622,8 @@ enum class Str : int {
     CommonShow,
     CommonHide,
     CommonCustom,
-    CommonPrevious,
-    CommonNext,
     CommonProvider,
     CommonLabel,
-    CommonAccount,
     // Dates and resets
     ResetNow,
     ResetInDaysHours,
@@ -673,6 +712,17 @@ enum class Str : int {
     EditorAllowClaudeCliRenewal,
     EditorClaudeCliNotFound,
     EditorAllowClaudeCliRenewalHelp,
+    EditorUseAntigravityCli,
+    EditorUseAntigravityCliHelp,
+    StatusAntigravityCliUsageFailed,
+    StatusAntigravityCliNotFound,
+    StatusAntigravityCliSignedOut,
+    StatusAntigravityCliApiKey,
+    StatusAntigravityCliIncompatible,
+    StatusAntigravityCliTimeout,
+    StatusAntigravityCliBadOutput,
+    AntigravityGeminiNotReported,
+    AntigravityCliOtherAccount,
     SettingsGroupTaskbarTiles,
     SettingsGroupFlyout,
     SettingsGroupPreviewBackup,
@@ -681,8 +731,6 @@ enum class Str : int {
     SettingsChooseNamedColor,
     CopilotProvider,
     CopilotMonthlyCredits,
-    CopilotAiCredits,
-    CopilotCreditsLeft,
     CopilotUnlimited,
     CopilotSignInRequired,
     CopilotQuotaUnavailable,
@@ -701,12 +749,22 @@ enum class Str : int {
     EditorOtherArcHelp,
     EditorShowOtherWeeklyArc,
     EditorOtherWeeklyArcHelp,
+    EditorGeminiArcHelp,
     EditorShowFableWeeklyArc,
     EditorFableWeeklyArcHelp,
     CopilotDeviceInstructions,
     EditorShowOtherModelsUsage,
     EditorOtherModelsUsageHelp,
-    AntigravityAutomaticSignInHelp,
+    FlyoutAntigravityOpenApp,
+    FlyoutAntigravityPanelUseCli,
+    FlyoutUseAntigravityCli,
+    FlyoutAntigravityPanelInstallCli,
+    FlyoutInstallAntigravityCli,
+    FlyoutAntigravityCliStaleHint,
+    FlyoutAntigravityInstallCliStaleHint,
+    FlyoutAntigravityUseCliLink,
+    FlyoutAntigravityInstallCliLink,
+    FlyoutAntigravityCliConfigNote,
     // Additional meters
     EditorAdditionalMeters,
     EditorShowModelLimits,
@@ -781,8 +839,6 @@ static const PCWSTR kStringsEn[] = {
     /* ParserExtraUsageUnlimited */ L"extra usage: unlimited",
     /* ParserRateLimitsNoneReported */ L"rate limits: none reported",
     /* ParserUnexpectedResponseDetail */ L"unexpected response format ({0})",
-    /* AntigravityNoQuotaGroupsInResponse */ L"no quota groups in response",
-    /* AntigravityGroupsIsNotAnArray */ L"groups is not an array",
     /* AntigravityNoUsableAntigravityQuotaBucketsInResponse */ L"no usable Antigravity quota buckets in response",
     /* AntigravityFailedToParseQuotaSummaryJSON */ L"failed to parse quota summary JSON",
     /* AntigravityNoUserStatusObject */ L"no userStatus object",
@@ -842,8 +898,6 @@ static const PCWSTR kStringsEn[] = {
     /* FlyoutResetDetail */ L"Resets {0}",
     /* FlyoutNotYetStarted */ L"Not yet started",
     /* FlyoutResetTimeUnavailable */ L"Reset time unavailable",
-    /* FlyoutCreditsLeft */ L"{0} of {1} credits left",
-    /* FlyoutExtraSpent */ L"${0} of ${1} spent",
     /* FlyoutFreeResetOne */ L"{0} free reset available",
     /* FlyoutFreeResetOther */ L"{0} free resets available",
     /* FlyoutUpdatedStale */ L"{0} (stale)",
@@ -855,7 +909,6 @@ static const PCWSTR kStringsEn[] = {
     /* FlyoutStaleNextTry */ L"Quota data is stale · next try in {0}",
     /* FlyoutUpdatedAt */ L"Updated {0}",
     /* FlyoutUpdated */ L"Updated",
-    /* FlyoutLessThan1Minute */ L"less than 1 minute",
     /* FlyoutOtherWeekly */ L"Other weekly",
     /* FlyoutExtraUsage */ L"Extra usage",
     /* FlyoutCreditsUnlimited */ L"Credits: unlimited",
@@ -938,22 +991,19 @@ static const PCWSTR kStringsEn[] = {
     /* SettingsInfoBarClose */ L"Close",
     /* SettingsCouldNotSaveTheAccount */ L"Could not save the account.",
     /* SettingsWaitForTheCurrentSignInTo */ L"Wait for the current sign-in to finish before changing identity.",
-    /* SettingsChangeAccountProvider */ L"Change account provider",
     /* SettingsTheAccountWasChangedFromAnotherTaskbar */ L"The account was changed from another taskbar window.",
     /* SettingsTheStoredSignInCouldNotBe */ L"The stored sign-in could not be copied. The account was not changed.",
     /* SettingsWaitForTheCurrentSignInTo2 */ L"Wait for the current sign-in to finish before removing accounts.",
     /* SettingsRemoveThisAccount */ L"Remove this account?",
-    /* SettingsRemoveAccount */ L"Remove account",
     /* SettingsTheStoredSignInCouldNotBe2 */ L"The stored sign-in could not be deleted, so the account was not removed.",
     /* SettingsCouldNotRemoveTheAccount */ L"Could not remove the account.",
     /* SettingsCouldNotReorderTheAccount */ L"Could not reorder the account.",
     /* SettingsRescan */ L"Rescan",
-    /* SettingsFindAccountsPrompt */ L"Allow Taskbar AI Usage to look for AI providers already signed in on this PC and add them automatically? You can rescan or add accounts one by one later in Settings.",
+    /* SettingsFindAccountsPrompt */ L"Allow Taskbar AI Usage to look for AI providers already signed in on this PC, and for Antigravity if it's installed, and add them automatically? You can rescan or add accounts one by one later in Settings.",
     /* SettingsFindAccounts */ L"Find accounts",
     /* SettingsNotNow */ L"Not now",
-    /* SettingsRescanNoneFound */ L"No new signed-in AI providers were found.",
+    /* SettingsRescanNoneFound */ L"No new AI providers were found.",
     /* SettingsCouldNotUpdateAccountVisibility */ L"Could not update account visibility.",
-    /* SettingsResetSettings */ L"Reset settings",
     /* SettingsCouldNotResetSettings */ L"Could not reset settings.",
     /* SettingsAccounts */ L"Accounts",
     /* SettingsLayout */ L"Layout",
@@ -993,14 +1043,11 @@ static const PCWSTR kStringsEn[] = {
     /* SettingsShowAmountsForExtraUsageCredits */ L"Show amounts for extra usage/credits",
     /* SettingsDollarsOrCreditsInsteadOfPercentages */ L"Currency or credit amounts in place of percentages for extra usage and credits.",
     /* SettingsShowAdditionalOpenAIRateLimits */ L"Show additional rate limits",
-    /* SettingsExtraCodexModelLanesAndTheSpark */ L"Extra Codex model lanes and the Spark plan.",
     /* SettingsShowAnthropicFableWeeklyLimit */ L"Show Fable weekly limit",
-    /* SettingsShowFableWeeklyUsageInTheFlyout */ L"Show Fable weekly usage (when available) in the flyout and tooltip.",
     /* SettingsMarkStaleDataWith */ L"Mark stale data",
     /* SettingsFlagARefreshThatFailedOrIs */ L"Show an indicator when a refresh failed or is overdue.",
     /* SettingsSystemAccent */ L"System accent",
     /* SettingsUseSystemAccentForUsageColors */ L"Use system accent color for usage",
-    /* SettingsUseTheCurrentWindowsAccentForValid */ L"Use the current Windows accent for valid usage.",
     /* SettingsUsageColors */ L"Usage colors",
     /* SettingsDefault */ L"Default",
     /* SettingsAccessible */ L"Accessible",
@@ -1043,9 +1090,6 @@ static const PCWSTR kStringsEn[] = {
     /* EditorShowMonthlyExtraUsageArc */ L"Show monthly extra-usage arc",
     /* EditorUseTheCodexSignInOnThis */ L"Use the Codex sign-in on this PC",
     /* EditorUseTheClaudeCodeSignInOn */ L"Use the Claude Code sign-in on this PC",
-    /* EditorAnthropicClaude */ L"Anthropic (Claude)",
-    /* EditorOpenAIChatGPTCodex */ L"OpenAI (ChatGPT/Codex)",
-    /* EditorGoogleAntigravity */ L"Antigravity",
     /* EditorIcon */ L"Icon",
     /* EditorProviderLogo */ L"Provider logo",
     /* EditorCharacterNumberOrSymbol */ L"Character, number or symbol",
@@ -1075,11 +1119,8 @@ static const PCWSTR kStringsEn[] = {
     /* CommonShow */ L"Show",
     /* CommonHide */ L"Hide",
     /* CommonCustom */ L"Custom",
-    /* CommonPrevious */ L"Previous",
-    /* CommonNext */ L"Next",
     /* CommonProvider */ L"Provider",
     /* CommonLabel */ L"Label",
-    /* CommonAccount */ L"Account",
     /* ResetNow */ L"now",
     /* ResetInDaysHours */ L"in {0}d {1}h",
     /* ResetInDays */ L"in {0}d",
@@ -1165,6 +1206,17 @@ static const PCWSTR kStringsEn[] = {
     /* EditorAllowClaudeCliRenewal */ L"Let Claude Code renew its expired sign-in",
     /* EditorClaudeCliNotFound */ L"Claude Code was not found",
     /* EditorAllowClaudeCliRenewalHelp */ L"When the Claude Code sign-in expires, starts Claude Code hidden for a moment, without your hooks, plugins or MCP servers, so it renews the sign-in itself. Nothing is sent to the model.",
+    /* EditorUseAntigravityCli */ L"Use the Antigravity CLI when the app isn't running",
+    /* EditorUseAntigravityCliHelp */ L"When the Antigravity app can't be asked or doesn't report the Gemini quota, runs \"agy usage\" hidden for a few seconds, at most every 5 minutes unless you press Refresh, turn this on, or rename or show the account again, and shows its quota. Nothing is sent to a model. The CLI starts with your Antigravity CLI configuration; it has no option to leave out your plugins or MCP servers.",
+    /* StatusAntigravityCliUsageFailed */ L"The Antigravity CLI couldn't read the quota",
+    /* StatusAntigravityCliNotFound */ L"The Antigravity CLI wasn't found in its usual install folders",
+    /* StatusAntigravityCliSignedOut */ L"Sign in to the Antigravity CLI: run agy once, then press Refresh",
+    /* StatusAntigravityCliApiKey */ L"The Antigravity CLI uses an API key, which has no quota to show",
+    /* StatusAntigravityCliIncompatible */ L"Update the Antigravity CLI",
+    /* StatusAntigravityCliTimeout */ L"The Antigravity CLI took too long to answer",
+    /* StatusAntigravityCliBadOutput */ L"The Antigravity CLI gave an unexpected answer",
+    /* AntigravityGeminiNotReported */ L"Gemini quota not reported",
+    /* AntigravityCliOtherAccount */ L"The Antigravity CLI shows different quotas: it may be signed in to another account",
     /* SettingsGroupTaskbarTiles */ L"Taskbar",
     /* SettingsGroupFlyout */ L"Flyout",
     /* SettingsGroupPreviewBackup */ L"Tools",
@@ -1173,8 +1225,6 @@ static const PCWSTR kStringsEn[] = {
     /* SettingsChooseNamedColor */ L"Choose {0}",
     /* CopilotProvider */ L"GitHub Copilot",
     /* CopilotMonthlyCredits */ L"Monthly AI credits",
-    /* CopilotAiCredits */ L"AI credits",
-    /* CopilotCreditsLeft */ L"{0} of {1} credits left",
     /* CopilotUnlimited */ L"Unlimited",
     /* CopilotSignInRequired */ L"Sign in to see Copilot usage, or use an existing Visual Studio / GitHub CLI account.",
     /* CopilotQuotaUnavailable */ L"Monthly AI credit allowance is unavailable.",
@@ -1193,12 +1243,22 @@ static const PCWSTR kStringsEn[] = {
     /* EditorOtherArcHelp */ L"Antigravity's non-Gemini model quotas, such as Claude and GPT.",
     /* EditorShowOtherWeeklyArc */ L"Show Other weekly arc",
     /* EditorOtherWeeklyArcHelp */ L"Antigravity's non-Gemini model quotas, such as Claude and GPT.",
+    /* EditorGeminiArcHelp */ L"If Google doesn't report one of the Gemini limits for your plan, its arc stays empty.",
     /* EditorShowFableWeeklyArc */ L"Show Fable weekly arc",
     /* EditorFableWeeklyArcHelp */ L"Shows the Fable weekly usage (when available) in the tile.",
     /* CopilotDeviceInstructions */ L"Enter this code at github.com/login/device in your browser. This window closes when sign-in completes.",
     /* EditorShowOtherModelsUsage */ L"Show other models usage",
     /* EditorOtherModelsUsageHelp */ L"Show usage and reset times for the shared Claude/GPT pool in the flyout and tooltip. Tile arcs and notifications keep their own settings.",
-    /* AntigravityAutomaticSignInHelp */ L"Automatically uses the running Antigravity session until you sign in here. A sign-in here is stored separately and never changes the app's credentials.",
+    /* FlyoutAntigravityOpenApp */ L"Open Antigravity to see this account's quota.",
+    /* FlyoutAntigravityPanelUseCli */ L"Open Antigravity, or {0} to read the quota while the app is closed. The CLI starts with your Antigravity configuration, including plugins and MCP servers.",
+    /* FlyoutUseAntigravityCli */ L"Use the Antigravity CLI",
+    /* FlyoutAntigravityPanelInstallCli */ L"Open Antigravity, or {0} so the mod can read the quota while the app is closed.",
+    /* FlyoutInstallAntigravityCli */ L"Install the Antigravity CLI",
+    /* FlyoutAntigravityCliStaleHint */ L"The mod can read the quota with the Antigravity CLI while the app is closed.",
+    /* FlyoutAntigravityInstallCliStaleHint */ L"Install the Antigravity CLI so the mod can read the quota while the app is closed.",
+    /* FlyoutAntigravityUseCliLink */ L"use the Antigravity CLI",
+    /* FlyoutAntigravityInstallCliLink */ L"install the Antigravity CLI",
+    /* FlyoutAntigravityCliConfigNote */ L"The CLI starts with your Antigravity configuration, including plugins and MCP servers.",
     // Additional meters
     /* EditorAdditionalMeters */ L"Additional meters",
     /* EditorShowModelLimits */ L"Show model and surface limits",
@@ -1242,7 +1302,7 @@ static const PCWSTR kStringsEn[] = {
     /* SettingsAboutUsage */ L"Usage",
     /* SettingsAboutUsageText */ L"Usage figures come exclusively from the providers undocumented endpoints and may be incomplete, delayed or wrong and can change or stop working without notice. The author is not responsible for any of the information provided or its accuracy.",
     /* SettingsAboutData */ L"Data",
-    /* SettingsAboutDataText */ L"Sign-in uses the public OAuth clients of Claude Code, Codex, Antigravity and GitHub Copilot. Accounts that use the CLI login only read that sign-in; the mod never refreshes, rotates or stores it. If you allow it for an account, the mod starts Claude Code hidden when its sign-in has expired, without your hooks, plugins or MCP servers, so that Claude Code renews and rewrites its own credentials.",
+    /* SettingsAboutDataText */ L"Sign-in uses the public OAuth clients of Claude Code, Codex and GitHub Copilot. Accounts that use the CLI login only read that sign-in; the mod never refreshes, rotates or stores it. If you allow it for an account, the mod starts Claude Code hidden when its sign-in has expired, without your hooks, plugins or MCP servers, so that Claude Code renews and rewrites its own credentials.",
     /* SettingsAboutPrivacy */ L"Privacy",
     /* SettingsAboutPrivacyText */ L"Tokens are stored only on this PC, encrypted with Windows DPAPI for your user account. Each token is sent only to the sign-in and usage endpoints of the provider that issued it. No telemetry is sent.",
     /* SettingsAboutNoWarranty */ L"No warranty",
@@ -1272,8 +1332,6 @@ static const PCWSTR kStringsEs[] = {
     /* ParserExtraUsageUnlimited */ L"uso adicional: ilimitado",
     /* ParserRateLimitsNoneReported */ L"límites de velocidad: ninguno notificado",
     /* ParserUnexpectedResponseDetail */ L"formato de respuesta inesperado ({0})",
-    /* AntigravityNoQuotaGroupsInResponse */ L"no hay grupos de cuota en la respuesta",
-    /* AntigravityGroupsIsNotAnArray */ L"groups no es una matriz",
     /* AntigravityNoUsableAntigravityQuotaBucketsInResponse */ L"no hay depósitos de cuota de Antigravity utilizables en la respuesta",
     /* AntigravityFailedToParseQuotaSummaryJSON */ L"no se pudo analizar el JSON del resumen de cuota",
     /* AntigravityNoUserStatusObject */ L"no hay objeto userStatus",
@@ -1333,8 +1391,6 @@ static const PCWSTR kStringsEs[] = {
     /* FlyoutResetDetail */ L"Se restablece {0}",
     /* FlyoutNotYetStarted */ L"Aún sin comenzar",
     /* FlyoutResetTimeUnavailable */ L"Hora de reinicio no disponible",
-    /* FlyoutCreditsLeft */ L"Quedan {0} de {1} créditos",
-    /* FlyoutExtraSpent */ L"${0} de ${1} gastados",
     /* FlyoutFreeResetOne */ L"{0} restablecimiento gratuito disponible",
     /* FlyoutFreeResetOther */ L"{0} restablecimientos gratuitos disponibles",
     /* FlyoutUpdatedStale */ L"{0} (obsoleto)",
@@ -1346,7 +1402,6 @@ static const PCWSTR kStringsEs[] = {
     /* FlyoutStaleNextTry */ L"Los datos de cuota están obsoletos · próximo intento en {0}",
     /* FlyoutUpdatedAt */ L"Actualizado {0}",
     /* FlyoutUpdated */ L"Actualizado",
-    /* FlyoutLessThan1Minute */ L"menos de 1 minuto",
     /* FlyoutOtherWeekly */ L"Otros semanal",
     /* FlyoutExtraUsage */ L"Uso adicional",
     /* FlyoutCreditsUnlimited */ L"Créditos: ilimitados",
@@ -1429,22 +1484,19 @@ static const PCWSTR kStringsEs[] = {
     /* SettingsInfoBarClose */ L"Cerrar",
     /* SettingsCouldNotSaveTheAccount */ L"No se pudo guardar la cuenta.",
     /* SettingsWaitForTheCurrentSignInTo */ L"Espera a que termine el inicio de sesión actual antes de cambiar la identidad.",
-    /* SettingsChangeAccountProvider */ L"Cambiar proveedor de la cuenta",
     /* SettingsTheAccountWasChangedFromAnotherTaskbar */ L"La cuenta se cambió desde otra ventana de la barra de tareas.",
     /* SettingsTheStoredSignInCouldNotBe */ L"No se pudo copiar el inicio de sesión almacenado. La cuenta no se modificó.",
     /* SettingsWaitForTheCurrentSignInTo2 */ L"Espera a que termine el inicio de sesión actual antes de quitar cuentas.",
     /* SettingsRemoveThisAccount */ L"¿Quitar esta cuenta?",
-    /* SettingsRemoveAccount */ L"Quitar cuenta",
     /* SettingsTheStoredSignInCouldNotBe2 */ L"No se pudo eliminar el inicio de sesión almacenado, por lo que la cuenta no se quitó.",
     /* SettingsCouldNotRemoveTheAccount */ L"No se pudo quitar la cuenta.",
     /* SettingsCouldNotReorderTheAccount */ L"No se pudo reordenar la cuenta.",
     /* SettingsRescan */ L"Volver a buscar",
-    /* SettingsFindAccountsPrompt */ L"¿Permitir que Taskbar AI Usage busque los proveedores de IA con sesión iniciada en este equipo y los agregue automáticamente? Puedes volver a buscar o agregar cuentas una por una más tarde en Configuración.",
+    /* SettingsFindAccountsPrompt */ L"¿Permitir que Taskbar AI Usage busque en este equipo los proveedores de IA con sesión iniciada, y Antigravity si está instalado, y los agregue automáticamente? Puedes volver a buscar o agregar cuentas una por una más tarde en Configuración.",
     /* SettingsFindAccounts */ L"Buscar cuentas",
     /* SettingsNotNow */ L"Ahora no",
-    /* SettingsRescanNoneFound */ L"No se encontraron nuevos proveedores de IA con sesión iniciada.",
+    /* SettingsRescanNoneFound */ L"No se encontraron nuevos proveedores de IA.",
     /* SettingsCouldNotUpdateAccountVisibility */ L"No se pudo actualizar la visibilidad de la cuenta.",
-    /* SettingsResetSettings */ L"Restablecer configuración",
     /* SettingsCouldNotResetSettings */ L"No se pudo restablecer la configuración.",
     /* SettingsAccounts */ L"Cuentas",
     /* SettingsLayout */ L"Diseño",
@@ -1484,14 +1536,11 @@ static const PCWSTR kStringsEs[] = {
     /* SettingsShowAmountsForExtraUsageCredits */ L"Mostrar cantidades de uso adicional/créditos",
     /* SettingsDollarsOrCreditsInsteadOfPercentages */ L"Cantidades en moneda o créditos en lugar de porcentajes para el uso adicional y créditos.",
     /* SettingsShowAdditionalOpenAIRateLimits */ L"Mostrar límites de uso adicionales",
-    /* SettingsExtraCodexModelLanesAndTheSpark */ L"Límites de modelo adicionales de Codex y planes Spark.",
     /* SettingsShowAnthropicFableWeeklyLimit */ L"Mostrar límite semanal de Fable",
-    /* SettingsShowFableWeeklyUsageInTheFlyout */ L"Muestra el uso semanal de Fable (cuando está disponible) en el flyout y en la información sobre herramientas.",
     /* SettingsMarkStaleDataWith */ L"Marcar datos obsoletos",
     /* SettingsFlagARefreshThatFailedOrIs */ L"Muestra un indicador cuando una actualización ha fallado o está retrasada.",
     /* SettingsSystemAccent */ L"Énfasis del sistema",
     /* SettingsUseSystemAccentForUsageColors */ L"Usar el color de énfasis del sistema para los indicadores",
-    /* SettingsUseTheCurrentWindowsAccentForValid */ L"Usa el color de énfasis actual de Windows cuando los medidores no están desfasados.",
     /* SettingsUsageColors */ L"Colores de uso",
     /* SettingsDefault */ L"Predeterminado",
     /* SettingsAccessible */ L"Accesible",
@@ -1502,7 +1551,7 @@ static const PCWSTR kStringsEs[] = {
     /* Settings15Minutes */ L"15 minutos",
     /* Settings30Minutes */ L"30 minutos",
     /* Settings60Minutes */ L"60 minutos",
-    /* SettingsHowOftenAnthropicAndOpenAIQuotasAre */ L"Con qué frecuencia se comprueban el uso de las cuentas.",
+    /* SettingsHowOftenAnthropicAndOpenAIQuotasAre */ L"Frecuencia de comprobación de las cuotas.",
     /* SettingsCustomIntervalMinutes */ L"Intervalo personalizado (minutos)",
     /* SettingsUsedWhenThePollIntervalIsCustom */ L"Tiempo entre comprobaciones de cuota cuando el intervalo de consulta es personalizado.",
     /* SettingsCustomIntervalHelp */ L"Acepta de 2 a 1440 minutos (hasta 24 horas). Los intervalos más cortos actualizan antes pero envían más solicitudes.",
@@ -1534,9 +1583,6 @@ static const PCWSTR kStringsEs[] = {
     /* EditorShowMonthlyExtraUsageArc */ L"Mostrar medidor de uso adicional mensual",
     /* EditorUseTheCodexSignInOnThis */ L"Usar la sesión inicida en Codex de este equipo",
     /* EditorUseTheClaudeCodeSignInOn */ L"Usar la sesión iniciada en Claude Code de este equipo",
-    /* EditorAnthropicClaude */ L"Anthropic (Claude)",
-    /* EditorOpenAIChatGPTCodex */ L"OpenAI (ChatGPT/Codex)",
-    /* EditorGoogleAntigravity */ L"Antigravity",
     /* EditorIcon */ L"Icono",
     /* EditorProviderLogo */ L"Logotipo del proveedor",
     /* EditorCharacterNumberOrSymbol */ L"Carácter, número o símbolo",
@@ -1566,11 +1612,8 @@ static const PCWSTR kStringsEs[] = {
     /* CommonShow */ L"Mostrar",
     /* CommonHide */ L"Ocultar",
     /* CommonCustom */ L"Personalizado",
-    /* CommonPrevious */ L"Anterior",
-    /* CommonNext */ L"Siguiente",
     /* CommonProvider */ L"Proveedor",
     /* CommonLabel */ L"Etiqueta",
-    /* CommonAccount */ L"Cuenta",
     /* ResetNow */ L"ahora",
     /* ResetInDaysHours */ L"en {0} d {1} h",
     /* ResetInDays */ L"en {0} d",
@@ -1656,6 +1699,17 @@ static const PCWSTR kStringsEs[] = {
     /* EditorAllowClaudeCliRenewal */ L"Permitir que Claude Code renueve su sesión expirada",
     /* EditorClaudeCliNotFound */ L"No se encontró Claude Code",
     /* EditorAllowClaudeCliRenewalHelp */ L"Cuando la sesión de Claude Code expira, inicia Claude Code oculto unos segundos, sin tus hooks, plugins ni servidores MCP, para que renueve la sesión por sí mismo. No se envía nada al modelo.",
+    /* EditorUseAntigravityCli */ L"Usar la CLI de Antigravity cuando la app no está abierta",
+    /* EditorUseAntigravityCliHelp */ L"Cuando no se puede preguntar a la app de Antigravity o esta no informa de la cuota de Gemini, ejecuta \"agy usage\" oculto unos segundos, como mucho cada 5 minutos salvo que pulses Actualizar, actives esta opción, o cambies el nombre de la cuenta o la vuelvas a mostrar, y muestra su cuota. No se envía nada a ningún modelo. La CLI arranca con tu configuración de la CLI de Antigravity; no tiene opción para dejar fuera tus plugins o servidores MCP.",
+    /* StatusAntigravityCliUsageFailed */ L"La CLI de Antigravity no pudo leer la cuota",
+    /* StatusAntigravityCliNotFound */ L"No se encontró la CLI de Antigravity en sus carpetas de instalación habituales",
+    /* StatusAntigravityCliSignedOut */ L"Inicia sesión en la CLI de Antigravity: ejecuta agy una vez y pulsa Actualizar",
+    /* StatusAntigravityCliApiKey */ L"La CLI de Antigravity usa una clave de API, que no tiene cuota que mostrar",
+    /* StatusAntigravityCliIncompatible */ L"Actualiza la CLI de Antigravity",
+    /* StatusAntigravityCliTimeout */ L"La CLI de Antigravity tardó demasiado en responder",
+    /* StatusAntigravityCliBadOutput */ L"La CLI de Antigravity dio una respuesta inesperada",
+    /* AntigravityGeminiNotReported */ L"Cuota de Gemini no informada",
+    /* AntigravityCliOtherAccount */ L"La CLI de Antigravity muestra otras cuotas: puede que use otra cuenta",
     /* SettingsGroupTaskbarTiles */ L"Barra de tareas",
     /* SettingsGroupFlyout */ L"Flyout",
     /* SettingsGroupPreviewBackup */ L"Herramientas",
@@ -1664,8 +1718,6 @@ static const PCWSTR kStringsEs[] = {
     /* SettingsChooseNamedColor */ L"Elegir {0}",
     /* CopilotProvider */ L"GitHub Copilot",
     /* CopilotMonthlyCredits */ L"Créditos de IA mensuales",
-    /* CopilotAiCredits */ L"Créditos de IA",
-    /* CopilotCreditsLeft */ L"Quedan {0} de {1} créditos",
     /* CopilotUnlimited */ L"Sin límite",
     /* CopilotSignInRequired */ L"Inicia sesión para ver el uso de Copilot o usa una cuenta existente de Visual Studio / GitHub CLI.",
     /* CopilotQuotaUnavailable */ L"La cuota mensual de créditos de IA no está disponible.",
@@ -1684,12 +1736,22 @@ static const PCWSTR kStringsEs[] = {
     /* EditorOtherArcHelp */ L"Cuotas de modelos de Antigravity que no sean Gemini, como Claude y GPT.",
     /* EditorShowOtherWeeklyArc */ L"Mostrar medidor de Otros semanal",
     /* EditorOtherWeeklyArcHelp */ L"Cuotas de modelos de Antigravity que no sean Gemini, como Claude y GPT.",
+    /* EditorGeminiArcHelp */ L"Si Google no informa uno de los límites de Gemini para tu plan, su medidor se queda vacío.",
     /* EditorShowFableWeeklyArc */ L"Mostrar medidor de Fable semanal",
     /* EditorFableWeeklyArcHelp */ L"Muestra el uso semanal de Fable (si está disponible) en el mosaico.",
     /* CopilotDeviceInstructions */ L"Introduce este código en github.com/login/device en el navegador. Esta ventana se cierra automáticamente al completar el inicio de sesión.",
     /* EditorShowOtherModelsUsage */ L"Mostrar uso de otros modelos",
     /* EditorOtherModelsUsageHelp */ L"Muestra el uso y los reinicios del grupo compartido de Claude/GPT en el flyout y la ayuda. Los medidores del mosaico y las notificaciones conservan sus propios ajustes.",
-    /* AntigravityAutomaticSignInHelp */ L"Usa automáticamente la sesión de Antigravity en ejecución hasta que inicies sesión aquí. Esta sesión se guarda por separado y nunca cambia las credenciales de la aplicación.",
+    /* FlyoutAntigravityOpenApp */ L"Abre Antigravity para ver la cuota de esta cuenta.",
+    /* FlyoutAntigravityPanelUseCli */ L"Abre Antigravity o {0} para leer la cuota mientras la app está cerrada. La CLI se inicia con tu configuración de Antigravity, incluidos los plugins y los servidores MCP.",
+    /* FlyoutUseAntigravityCli */ L"Usar la CLI de Antigravity",
+    /* FlyoutAntigravityPanelInstallCli */ L"Abre Antigravity o {0} para que el mod pueda leer la cuota mientras la app está cerrada.",
+    /* FlyoutInstallAntigravityCli */ L"Instalar la CLI de Antigravity",
+    /* FlyoutAntigravityCliStaleHint */ L"El mod puede leer la cuota con la CLI de Antigravity mientras la app está cerrada.",
+    /* FlyoutAntigravityInstallCliStaleHint */ L"Instala la CLI de Antigravity para que el mod pueda leer la cuota mientras la app está cerrada.",
+    /* FlyoutAntigravityUseCliLink */ L"usa la CLI de Antigravity",
+    /* FlyoutAntigravityInstallCliLink */ L"instala la CLI de Antigravity",
+    /* FlyoutAntigravityCliConfigNote */ L"La CLI se inicia con tu configuración de Antigravity, incluidos los plugins y los servidores MCP.",
     // Additional meters
     /* EditorAdditionalMeters */ L"Medidores adicionales",
     /* EditorShowModelLimits */ L"Mostrar límites de modelos y superficies",
@@ -1733,7 +1795,7 @@ static const PCWSTR kStringsEs[] = {
     /* SettingsAboutUsage */ L"Uso",
     /* SettingsAboutUsageText */ L"Las cifras de uso provienen exclusivamente de los servicios no documentados de los proveedores y pueden estar incompletas, retrasadas o ser incorrectas, y pueden cambiar o dejar de funcionar sin aviso. El autor no se responsabiliza de ninguna de la información proporcionada ni de su exactitud.",
     /* SettingsAboutData */ L"Datos",
-    /* SettingsAboutDataText */ L"El inicio de sesión usa los clientes OAuth públicos de Claude Code, Codex, Antigravity y GitHub Copilot. Las cuentas que usan el inicio de sesión de la CLI solo lo leen; el mod nunca lo renueva, rota ni guarda. Si lo permites en una cuenta, el mod inicia Claude Code oculto cuando su sesión expira, sin tus hooks, plugins ni servidores MCP, para que Claude Code renueve y reescriba sus propias credenciales.",
+    /* SettingsAboutDataText */ L"El inicio de sesión usa los clientes OAuth públicos de Claude Code, Codex y GitHub Copilot. Las cuentas que usan el inicio de sesión de la CLI solo lo leen; el mod nunca lo renueva, rota ni guarda. Si lo permites en una cuenta, el mod inicia Claude Code oculto cuando su sesión expira, sin tus hooks, plugins ni servidores MCP, para que Claude Code renueve y reescriba sus propias credenciales.",
     /* SettingsAboutPrivacy */ L"Privacidad",
     /* SettingsAboutPrivacyText */ L"Los tokens se guardan solo en este PC, cifrados con DPAPI de Windows para tu cuenta de usuario. Cada token se envía solo a los servicios de inicio de sesión y de uso del proveedor que lo emitió. No se envía telemetría.",
     /* SettingsAboutNoWarranty */ L"Sin garantía",
@@ -1763,8 +1825,6 @@ static const PCWSTR kStringsZhHans[] = {
     /* ParserExtraUsageUnlimited */ L"额外用量：无限制",
     /* ParserRateLimitsNoneReported */ L"速率限制：未报告",
     /* ParserUnexpectedResponseDetail */ L"意外的响应格式（{0}）",
-    /* AntigravityNoQuotaGroupsInResponse */ L"响应中没有配额组",
-    /* AntigravityGroupsIsNotAnArray */ L"groups 不是数组",
     /* AntigravityNoUsableAntigravityQuotaBucketsInResponse */ L"响应中没有可用的 Antigravity 配额项",
     /* AntigravityFailedToParseQuotaSummaryJSON */ L"无法解析配额摘要 JSON",
     /* AntigravityNoUserStatusObject */ L"没有 userStatus 对象",
@@ -1824,8 +1884,6 @@ static const PCWSTR kStringsZhHans[] = {
     /* FlyoutResetDetail */ L"{0}重置",
     /* FlyoutNotYetStarted */ L"尚未开始",
     /* FlyoutResetTimeUnavailable */ L"暂无法获取重置时间",
-    /* FlyoutCreditsLeft */ L"剩余 {0} / {1} 额度",
-    /* FlyoutExtraSpent */ L"已花费 ${0} / ${1}",
     /* FlyoutFreeResetOne */ L"可免费重置 {0} 次",
     /* FlyoutFreeResetOther */ L"可免费重置 {0} 次",
     /* FlyoutUpdatedStale */ L"{0}（已过期）",
@@ -1837,7 +1895,6 @@ static const PCWSTR kStringsZhHans[] = {
     /* FlyoutStaleNextTry */ L"配额数据已过期 · {0}后重试",
     /* FlyoutUpdatedAt */ L"更新于 {0}",
     /* FlyoutUpdated */ L"已更新",
-    /* FlyoutLessThan1Minute */ L"不到 1 分钟",
     /* FlyoutOtherWeekly */ L"其他模型每周",
     /* FlyoutExtraUsage */ L"额外用量",
     /* FlyoutCreditsUnlimited */ L"额度：无限制",
@@ -1920,22 +1977,19 @@ static const PCWSTR kStringsZhHans[] = {
     /* SettingsInfoBarClose */ L"关闭",
     /* SettingsCouldNotSaveTheAccount */ L"无法保存账户。",
     /* SettingsWaitForTheCurrentSignInTo */ L"请等待当前登录完成后再更改标识。",
-    /* SettingsChangeAccountProvider */ L"更改账户提供商",
     /* SettingsTheAccountWasChangedFromAnotherTaskbar */ L"该账户已在另一个任务栏窗口中更改。",
     /* SettingsTheStoredSignInCouldNotBe */ L"无法复制已保存的登录信息。账户未更改。",
     /* SettingsWaitForTheCurrentSignInTo2 */ L"请等待当前登录完成后再移除账户。",
     /* SettingsRemoveThisAccount */ L"要移除此账户吗？",
-    /* SettingsRemoveAccount */ L"移除账户",
     /* SettingsTheStoredSignInCouldNotBe2 */ L"无法删除已保存的登录信息，因此未移除该账户。",
     /* SettingsCouldNotRemoveTheAccount */ L"无法移除账户。",
     /* SettingsCouldNotReorderTheAccount */ L"无法调整账户顺序。",
     /* SettingsRescan */ L"重新扫描",
-    /* SettingsFindAccountsPrompt */ L"允许 Taskbar AI Usage 查找此电脑上已登录的 AI 提供商并自动添加吗？你可以稍后在设置中重新扫描，或逐个添加账户。",
+    /* SettingsFindAccountsPrompt */ L"允许 Taskbar AI Usage 查找此电脑上已登录的 AI 提供商以及已安装的 Antigravity，并自动添加吗？你可以稍后在设置中重新扫描，或逐个添加账户。",
     /* SettingsFindAccounts */ L"查找账户",
     /* SettingsNotNow */ L"暂不",
-    /* SettingsRescanNoneFound */ L"未找到新的已登录 AI 提供商。",
+    /* SettingsRescanNoneFound */ L"未找到新的 AI 提供商。",
     /* SettingsCouldNotUpdateAccountVisibility */ L"无法更新账户可见性。",
-    /* SettingsResetSettings */ L"重置设置",
     /* SettingsCouldNotResetSettings */ L"无法重置设置。",
     /* SettingsAccounts */ L"账户",
     /* SettingsLayout */ L"布局",
@@ -1975,14 +2029,11 @@ static const PCWSTR kStringsZhHans[] = {
     /* SettingsShowAmountsForExtraUsageCredits */ L"显示额外用量金额或额度数量",
     /* SettingsDollarsOrCreditsInsteadOfPercentages */ L"额外用量显示金额，额度显示数量，而非百分比。",
     /* SettingsShowAdditionalOpenAIRateLimits */ L"显示其他速率限制",
-    /* SettingsExtraCodexModelLanesAndTheSpark */ L"额外的 Codex 模型通道和 Spark 套餐。",
     /* SettingsShowAnthropicFableWeeklyLimit */ L"显示 Fable 每周限制",
-    /* SettingsShowFableWeeklyUsageInTheFlyout */ L"在浮出面板和工具提示中显示 Fable 每周用量（如有）。",
     /* SettingsMarkStaleDataWith */ L"标记过期数据",
     /* SettingsFlagARefreshThatFailedOrIs */ L"刷新失败或逾期时显示指示标记。",
     /* SettingsSystemAccent */ L"系统强调色",
     /* SettingsUseSystemAccentForUsageColors */ L"用量颜色使用系统强调色",
-    /* SettingsUseTheCurrentWindowsAccentForValid */ L"对有效用量使用当前的 Windows 强调色。",
     /* SettingsUsageColors */ L"用量颜色",
     /* SettingsDefault */ L"默认",
     /* SettingsAccessible */ L"无障碍",
@@ -2025,9 +2076,6 @@ static const PCWSTR kStringsZhHans[] = {
     /* EditorShowMonthlyExtraUsageArc */ L"显示每月额外用量圆弧",
     /* EditorUseTheCodexSignInOnThis */ L"使用此电脑上的 Codex 登录信息",
     /* EditorUseTheClaudeCodeSignInOn */ L"使用此电脑上的 Claude Code 登录信息",
-    /* EditorAnthropicClaude */ L"Anthropic (Claude)",
-    /* EditorOpenAIChatGPTCodex */ L"OpenAI (ChatGPT/Codex)",
-    /* EditorGoogleAntigravity */ L"Antigravity",
     /* EditorIcon */ L"图标",
     /* EditorProviderLogo */ L"提供商徽标",
     /* EditorCharacterNumberOrSymbol */ L"字符、数字或符号",
@@ -2057,11 +2105,8 @@ static const PCWSTR kStringsZhHans[] = {
     /* CommonShow */ L"显示",
     /* CommonHide */ L"隐藏",
     /* CommonCustom */ L"自定义",
-    /* CommonPrevious */ L"上一页",
-    /* CommonNext */ L"下一页",
     /* CommonProvider */ L"提供商",
     /* CommonLabel */ L"标签",
-    /* CommonAccount */ L"账户",
     /* ResetNow */ L"现在",
     /* ResetInDaysHours */ L"{0} 天 {1} 小时后",
     /* ResetInDays */ L"{0} 天后",
@@ -2147,6 +2192,17 @@ static const PCWSTR kStringsZhHans[] = {
     /* EditorAllowClaudeCliRenewal */ L"允许 Claude Code 更新其已过期的登录",
     /* EditorClaudeCliNotFound */ L"未找到 Claude Code",
     /* EditorAllowClaudeCliRenewalHelp */ L"Claude Code 登录过期时，在后台短暂启动 Claude Code（不加载你的钩子、插件或 MCP 服务器），由它自行更新登录。不会向模型发送任何内容。",
+    /* EditorUseAntigravityCli */ L"Antigravity 应用未运行时使用 Antigravity CLI",
+    /* EditorUseAntigravityCliHelp */ L"当无法查询 Antigravity 应用或其未报告 Gemini 配额时，在后台运行 \"agy usage\" 几秒钟（除非你点击刷新、启用此选项、重命名或重新显示该账户，否则最多每 5 分钟一次）并显示其配额。不会向任何模型发送内容。CLI 会使用你的 Antigravity CLI 配置启动；它没有排除插件或 MCP 服务器的选项。",
+    /* StatusAntigravityCliUsageFailed */ L"Antigravity CLI 无法读取配额",
+    /* StatusAntigravityCliNotFound */ L"在常用安装文件夹中未找到 Antigravity CLI",
+    /* StatusAntigravityCliSignedOut */ L"请登录 Antigravity CLI：运行一次 agy，然后点击刷新",
+    /* StatusAntigravityCliApiKey */ L"Antigravity CLI 使用的是 API 密钥，没有可显示的配额",
+    /* StatusAntigravityCliIncompatible */ L"请更新 Antigravity CLI",
+    /* StatusAntigravityCliTimeout */ L"Antigravity CLI 响应超时",
+    /* StatusAntigravityCliBadOutput */ L"Antigravity CLI 返回了意外的结果",
+    /* AntigravityGeminiNotReported */ L"未报告 Gemini 配额",
+    /* AntigravityCliOtherAccount */ L"Antigravity CLI 显示的配额不同：它可能登录了其他账户",
     /* SettingsGroupTaskbarTiles */ L"任务栏",
     /* SettingsGroupFlyout */ L"浮出面板",
     /* SettingsGroupPreviewBackup */ L"工具",
@@ -2155,8 +2211,6 @@ static const PCWSTR kStringsZhHans[] = {
     /* SettingsChooseNamedColor */ L"选择{0}",
     /* CopilotProvider */ L"GitHub Copilot",
     /* CopilotMonthlyCredits */ L"每月 AI 额度",
-    /* CopilotAiCredits */ L"AI 额度",
-    /* CopilotCreditsLeft */ L"剩余 {0} 点，共 {1} 点",
     /* CopilotUnlimited */ L"无限制",
     /* CopilotSignInRequired */ L"登录以查看 Copilot 用量，或使用现有的 Visual Studio / GitHub CLI 账户。",
     /* CopilotQuotaUnavailable */ L"暂无法获取每月 AI 额度。",
@@ -2175,12 +2229,22 @@ static const PCWSTR kStringsZhHans[] = {
     /* EditorOtherArcHelp */ L"Antigravity 中非 Gemini 模型的配额，例如 Claude 和 GPT。",
     /* EditorShowOtherWeeklyArc */ L"显示其他模型每周圆弧",
     /* EditorOtherWeeklyArcHelp */ L"Antigravity 中非 Gemini 模型的配额，例如 Claude 和 GPT。",
+    /* EditorGeminiArcHelp */ L"如果 Google 未报告你的套餐的某个 Gemini 限额，其圆弧保持为空。",
     /* EditorShowFableWeeklyArc */ L"显示 Fable 每周圆弧",
     /* EditorFableWeeklyArcHelp */ L"在磁贴中显示 Fable 每周用量（如有）。",
     /* CopilotDeviceInstructions */ L"请在浏览器中打开 github.com/login/device 并输入此代码。登录完成后此窗口会自动关闭。",
     /* EditorShowOtherModelsUsage */ L"显示其他模型的用量",
     /* EditorOtherModelsUsageHelp */ L"在浮出面板和工具提示中显示 Claude/GPT 共享配额的用量和重置时间。磁贴圆弧和通知仍由各自的设置控制。",
-    /* AntigravityAutomaticSignInHelp */ L"在此登录前，自动使用正在运行的 Antigravity 会话。在此登录的凭据单独保存，不会更改应用的凭据。",
+    /* FlyoutAntigravityOpenApp */ L"打开 Antigravity 以查看此帐户的配额。",
+    /* FlyoutAntigravityPanelUseCli */ L"打开 Antigravity，或{0}，以便在应用关闭时读取配额。CLI 会使用你的 Antigravity 配置启动，包括插件和 MCP 服务器。",
+    /* FlyoutUseAntigravityCli */ L"使用 Antigravity CLI",
+    /* FlyoutAntigravityPanelInstallCli */ L"打开 Antigravity，或{0}，以便本模组在应用关闭时读取配额。",
+    /* FlyoutInstallAntigravityCli */ L"安装 Antigravity CLI",
+    /* FlyoutAntigravityCliStaleHint */ L"应用关闭时，本模组可以通过 Antigravity CLI 读取配额。",
+    /* FlyoutAntigravityInstallCliStaleHint */ L"安装 Antigravity CLI，以便本模组在应用关闭时读取配额。",
+    /* FlyoutAntigravityUseCliLink */ L"使用 Antigravity CLI",
+    /* FlyoutAntigravityInstallCliLink */ L"安装 Antigravity CLI",
+    /* FlyoutAntigravityCliConfigNote */ L"CLI 会使用你的 Antigravity 配置启动，包括插件和 MCP 服务器。",
     // Additional meters
     /* EditorAdditionalMeters */ L"附加用量条",
     /* EditorShowModelLimits */ L"显示模型和使用场景限制",
@@ -2224,7 +2288,7 @@ static const PCWSTR kStringsZhHans[] = {
     /* SettingsAboutUsage */ L"用量",
     /* SettingsAboutUsageText */ L"用量数据完全来自提供商未公开文档的接口，可能不完整、有延迟或不准确，并可能随时变更或停止工作，恕不另行通知。作者不对所提供的任何信息及其准确性承担责任。",
     /* SettingsAboutData */ L"数据",
-    /* SettingsAboutDataText */ L"登录使用 Claude Code、Codex、Antigravity 和 GitHub Copilot 的公共 OAuth 客户端。借用 CLI 登录的账户只读取其登录信息，不会刷新、轮换或保存这些信息。如果你为某个账户允许此操作，Claude Code 登录过期时会在后台隐藏启动 Claude Code（不加载你的钩子、插件或 MCP 服务器），由它自行更新并重写自己的凭据。",
+    /* SettingsAboutDataText */ L"登录使用 Claude Code、Codex 和 GitHub Copilot 的公共 OAuth 客户端。借用 CLI 登录的账户只读取其登录信息，不会刷新、轮换或保存这些信息。如果你为某个账户允许此操作，Claude Code 登录过期时会在后台隐藏启动 Claude Code（不加载你的钩子、插件或 MCP 服务器），由它自行更新并重写自己的凭据。",
     /* SettingsAboutPrivacy */ L"隐私",
     /* SettingsAboutPrivacyText */ L"令牌仅保存在本电脑上，使用 Windows DPAPI 加密，仅当前 Windows 用户可解密。每个令牌只发送到签发它的提供商的登录和用量接口。不发送任何遥测数据。",
     /* SettingsAboutNoWarranty */ L"无担保",
@@ -2363,6 +2427,13 @@ struct AccountConfig {
     // Claude with useCliLogin only: lets Claude Code renew its expired sign-in
     // (RenewClaudeCliLogin). Off by default.
     bool allowCliRenewal = false;
+    // Antigravity only: when the Antigravity app can't be asked or reports no Gemini quota, reads
+    // the quota by starting the Antigravity CLI hidden with `agy usage --json` (RunAgyUsage). Off by
+    // default.
+    bool allowCliUsage = false;
+    // Antigravity only: "Not now" on the flyout's CLI offer. The offer then shrinks to a link in the
+    // error bar; it never hides the option.
+    bool cliUsageAsked = false;
     // Per-account visibility of additional data; does not change alerts or identity.
     bool showOpenAiExtraLimits = false;
     bool showFableWeekly = true;
@@ -2437,47 +2508,9 @@ enum class TaskbarMonitorMode {
     Specific,
 };
 
-enum class ClickAction {
-    Refresh,
-    OpenDashboard,
-};
-
-enum class BarLayout {
-    Stacked,
-    Vertical,
-};
-
 enum class BarMode {
     Used,
     Remaining,
-};
-
-enum class PercentTextAlignment {
-    Adaptive,
-    Left,
-    Center,
-    Right,
-};
-
-enum class PercentTextVisibility {
-    Never,
-    Hover,
-    Always,
-};
-
-enum class LabelPosition {
-    Hidden,
-    Left,
-    Top,
-    Right,
-    Bottom,
-};
-
-enum class PaceTickStyle {
-    Caret,
-    Line,
-    Notch,
-    Dot,
 };
 
 static constexpr COLORREF kDefaultPaceTickColor = RGB(222, 222, 222);
@@ -2512,36 +2545,23 @@ struct Settings {
     TaskbarMonitorMode taskbarMonitorMode = TaskbarMonitorMode::Primary;
     // Far left of the tray: the original placement.
     TilePosition tilePosition = TilePosition::TrayFarLeft;
-    ClickAction clickAction = ClickAction::Refresh;
-    BarLayout barLayout = BarLayout::Stacked;
     // Remaining quota ("74% left") is the default.
     BarMode barMode = BarMode::Remaining;
     FlyoutMaterial flyoutMaterial = FlyoutMaterial::Default;
     int taskbarMonitorNumber = 1;
     int pollMinutes = 5;
-    int barLength = 100;
-    int barThickness = 8;
-    int labelFontSize = 11;
-    int percentFontSize = 9;
     int accountMargin = 3;
     // Tile size in DIP; 0 = automatic, otherwise 16..64 (NormalizeSettings clamps it).
     int tileSize = 0;
-    int labelGap = 3;
-    int barGap = 2;
     int rightMargin = 4;
     int yellowThreshold = 50;
     int orangeThreshold = 75;
     int redThreshold = 90;
     std::array<uint32_t, 4> usageColors = kDefaultUsageColors;
-    LabelPosition labelPosition = LabelPosition::Left;
     bool showPaceTicks = true;
     // Shows the markers even when usage is on pace (without the 5-point rule).
     bool persistentPaceMarkers = false;
-    PaceTickStyle paceTickStyle = PaceTickStyle::Caret;
     COLORREF paceTickColor = kDefaultPaceTickColor;
-    bool showBarLabels = false;
-    PercentTextVisibility percentTextVisibility = PercentTextVisibility::Hover;
-    PercentTextAlignment percentTextAlignment = PercentTextAlignment::Adaptive;
     // Extra-usage/credits bars show the amount ($ or credits) instead of a percentage.
     bool showExtraBarAmounts = false;
     // additional_rate_limits lines (Codex Spark, gpt-reserve, ...) and the Spark plan name.
@@ -2594,8 +2614,22 @@ struct AccountData {
     WindowUsage antigravityThirdPartyWeek;
     // Bounded additional quotas, with no arc or alerts; not persisted.
     std::vector<std::pair<std::wstring, WindowUsage>> antigravityOtherQuotas;
-    // Last fetch route, including failed attempts; not persisted.
-    bool antigravityLocalRoute = false;
+    // Antigravity only: the reading shown came from `agy usage`, whatever route the last attempt
+    // took. Not persisted.
+    bool antigravityCliSample = false;
+    // Antigravity only, after a failed read: whether the Antigravity CLI is installed, so the
+    // flyout can offer it. Not persisted.
+    bool antigravityCliInstalled = false;
+    // Antigravity only: when the reading was made, on the monotonic clock, and the server process whose
+    // plan it shows. Not persisted.
+    ULONGLONG antigravityReadMs = 0;
+    // Antigravity only: when the CLI run that gave the CLI's part started, on the same clock. Not persisted.
+    ULONGLONG antigravityCliRunMs = 0;
+    DWORD antigravityPlanPid = 0;
+    ULONGLONG antigravityPlanProcessTime = 0;
+    // Antigravity only: the app's own reading, when the one shown is the CLI's with the app's values on
+    // top. Not persisted.
+    std::shared_ptr<const AccountData> antigravityAppReading;
     std::vector<AdditionalMeter> additionalMeters;
     std::wstring plan;
     std::wstring extraLines;
@@ -2638,6 +2672,31 @@ static const WindowUsage& BarUsage(const AccountData& d, int bar) {
         case kOtherWeeklyBar: return d.antigravityThirdPartyWeek;
         default: return d.extraUsage;
     }
+}
+
+// The reading that a quota comes from, for its time and its source: the app's own one when an
+// Antigravity reading joins the app's values with the CLI's.
+static const AccountData& QuotaReading(const AccountData& d, int bar) {
+    const AccountData* app = d.antigravityAppReading.get();
+    return app && BarUsage(*app, bar).pct >= 0 ? *app : d;
+}
+
+// The same for one of Antigravity's additional quotas.
+static const AccountData& QuotaReading(const AccountData& d, const std::wstring& name) {
+    if (d.antigravityAppReading) {
+        for (const auto& row : d.antigravityAppReading->antigravityOtherQuotas) {
+            if (row.first == name) return *d.antigravityAppReading;
+        }
+    }
+    return d;
+}
+
+// Removes what the Antigravity CLI gave. The app's own reading stays, if there is one.
+static void DropAntigravityCliPart(AccountData* d) {
+    if (!d->antigravityCliSample) return;
+    AccountData app = d->antigravityAppReading ? *d->antigravityAppReading : AccountData{};
+    if (app.lastSuccessMs) app.nextAttemptMs = d->nextAttemptMs;
+    *d = std::move(app);
 }
 
 // Tile arcs: one per quota checked in the account editor (session, weekly and credits/extra usage).
@@ -2793,6 +2852,11 @@ struct AccountViewModel {
     bool hidden = false;
     bool needsLogin = false;
     bool canSignIn = true;
+    // Antigravity the app can't answer for: 1 offers to turn the CLI on, 2 links to its install page.
+    int cliAction = 0;
+    // With a stale reading: buttons under the error until "Not now", then a link in the error bar.
+    bool cliPrompt = false;
+    bool cliBarLink = false;
     bool loading = false;
     bool warn = false;
     bool stale = false;
@@ -2829,6 +2893,10 @@ struct FlyoutUi {
     winrt::event_token openedToken{};
     winrt::event_token closedToken{};
     std::vector<ButtonClickHandler> buttonClicks;
+    // Inline links (Antigravity's CLI offer), revoked with the buttons.
+    std::vector<std::pair<winrt::Windows::UI::Xaml::Documents::Hyperlink, winrt::event_token>> linkClicks;
+    // The error bar ends with a link: its text is rebuilt with the flyout, never set in place.
+    bool errorHasLink = false;
     TextBlock plan{nullptr};
     Border planPill{nullptr};
     TextBlock credits{nullptr};
@@ -2852,16 +2920,26 @@ struct FlyoutUi {
     winrt::event_token contentExitedToken{};
 };
 
+// The screen edge a taskbar is docked to (TaskbarEdgeOf).
+enum class TaskbarEdge { Bottom, Top, Left, Right };
+
 struct QuotaUiInstance {
     HWND hWnd = nullptr;
+    // Edge the tiles were built for (from the window), and whether they stack vertically: on a
+    // left or right taskbar, unless its XAML content is rotated so that the tray still runs along X.
+    TaskbarEdge builtEdge = TaskbarEdge::Bottom;
+    bool stackVertical = false;
     DWORD ownerThreadId = 0;
     double rasterizationScale = 1.0;
+    double requestedScale = 0;  // Scale a rebuild was already requested for; 0 if none.
     double tileSize = 40.0;
     double buttonSize = 40.0;  // Click area of the button; never smaller than the visible tile.
     bool lightTheme = false;
     bool windowSubclassed = false;
     ULONGLONG buildSettingsGeneration = 0;
+    Settings buildSettings;  // The settings the tiles were last built from.
     bool buildVisualTestMode = false;
+    bool buildSettingsLoadError = false;  // The "+" tile's label says so.
     Grid quotaGrid{nullptr};
     Panel injectionParent{nullptr};
     ColumnDefinition quotaColumnDefinition{nullptr};
@@ -2923,13 +3001,44 @@ static std::mutex g_settingsMutex;
 static std::mutex g_configEditMutex;
 static ULONGLONG g_settingsGeneration = 0;
 static std::vector<AccountData> g_data;
+// A number for each account in g_data. A renamed account keeps it; a new one never gets a used one,
+// whatever its name. With g_dataMutex.
+static std::vector<uint64_t> g_accountSlots;
+// Whether each one was allowed to use the Antigravity CLI since it last ran, which then runs at once,
+// and since the polling thread last looked, which then asks the account at once. `allowedMs` (GetTickCount64):
+// when it was turned on, 0 if never.
+struct AgyCliDue {
+    bool run = false, ask = false;
+    ULONGLONG allowedMs = 0;
+};
+static std::vector<AgyCliDue> g_agyCliDue;
 static std::mutex g_dataMutex;
 
 static std::atomic<bool> g_unloading{false};
 static std::atomic<bool> g_refreshing{false};
-static std::atomic<uint64_t> g_refreshAccountIdentity{0};
 static std::atomic<ULONGLONG> g_refreshGeneration{0};
+// A request to read the quota now. An Antigravity CLI run that started after it answers it.
+struct RefreshRequest {
+    // Monotonic. 0: none.
+    ULONGLONG atMs = 0;
+};
+static bool g_refreshTaken = false;  // The polling thread is on it. With g_refreshMutex.
 static std::mutex g_refreshMutex;
+// Whose quota was asked for, and when (monotonic). Identity 0: all the accounts.
+using RefreshAccounts = std::map<uint64_t, uint64_t>;
+static RefreshAccounts g_refreshAccounts;  // With g_refreshMutex.
+
+static bool IsRefreshAsked(const RefreshAccounts& refreshAccounts, uint64_t identity) {
+    return refreshAccounts.count(0) || refreshAccounts.count(identity);
+}
+
+static uint64_t RefreshAskedMs(const RefreshAccounts& refreshAccounts, uint64_t identity) {
+    uint64_t askedMs = 0;
+    for (uint64_t key : {uint64_t{0}, identity}) {
+        if (auto it = refreshAccounts.find(key); it != refreshAccounts.end()) askedMs = std::max(askedMs, it->second);
+    }
+    return askedMs;
+}
 static std::atomic<bool> g_uiInjected{false};
 static std::atomic<bool> g_visualTestMode{false};
 static std::atomic<bool> g_settingsLoadError{false};
@@ -2951,7 +3060,6 @@ static std::vector<HINTERNET> g_httpHandles;
 static HANDLE g_settingsWindowThread = nullptr;
 static std::mutex g_settingsWindowMutex;
 static std::atomic<HWND> g_settingsWindow{nullptr};
-static std::atomic<bool> g_settingsWindowCancelRequested{false};
 
 // Fetch-thread-owned: hidden message-only window that owns the mod's tray icon.
 static HWND g_notifyWnd = nullptr;
@@ -3940,9 +4048,26 @@ static std::vector<uint32_t> RenderAppLogoMaster(bool tight = false) {
     return pixels;
 }
 
-// Validates, renders and stores an SVG already in memory (editor or appearance import).
+// An imported SVG held in memory until the user confirms: nothing is written to the icons folder
+// before CommitStagedIconAsset.
+struct StagedIconAsset {
+    std::wstring asset;
+    std::vector<BYTE> svg;
+    std::vector<BYTE> cache;
+};
+
+static bool CommitStagedIconAsset(const StagedIconAsset& staged) {
+    std::wstring dir;
+    return IsValidIconAsset(staged.asset) && !staged.cache.empty() && !staged.svg.empty() &&
+           GetIconsDirectory(&dir, true) &&
+           WriteFileAtomic(dir, staged.asset + L".bgra", staged.cache.data(), staged.cache.size()) &&
+           WriteFileAtomic(dir, staged.asset + L".svg", staged.svg.data(), staged.svg.size());
+}
+
+// Validates and renders an SVG already in memory (editor or appearance import) and stages it.
 static SvgImportResult ImportSvgIconBytes(const std::vector<BYTE>& bytes,
-                                          std::vector<uint32_t>* master) {
+                                          std::vector<uint32_t>* master,
+                                          StagedIconAsset* staged) {
     SvgImportResult result;
     auto fail = [&](SvgError error) {
         result.error = error;
@@ -4001,19 +4126,17 @@ static SvgImportResult ImportSvgIconBytes(const std::vector<BYTE>& bytes,
     memcpy(cache.data() + sizeof(header), pixels.data(), payloadBytes);
 
     std::wstring asset = HexLower(sourceDigest.data(), sourceDigest.size());
-    std::wstring dir;
-    if (!GetIconsDirectory(&dir, true) ||
-        !WriteFileAtomic(dir, asset + L".bgra", cache.data(), cache.size()) ||
-        !WriteFileAtomic(dir, asset + L".svg", bytes.data(), bytes.size())) {
-        return fail(SvgError::StoreFailed);
-    }
+    staged->asset = asset;
+    staged->svg = bytes;
+    staged->cache = std::move(cache);
     result.asset = std::move(asset);
     result.ignored = std::move(pre.ignored);
     *master = std::move(pixels);
     return result;
 }
 
-static SvgImportResult ImportSvgIcon(const std::wstring& path, std::vector<uint32_t>* master) {
+static SvgImportResult ImportSvgIcon(const std::wstring& path, std::vector<uint32_t>* master,
+                                     StagedIconAsset* staged) {
     std::vector<BYTE> bytes;
     SvgError readError = ReadFileBounded(path, kSvgMaxFileBytes, &bytes);
     if (readError != SvgError::None) {
@@ -4021,7 +4144,7 @@ static SvgImportResult ImportSvgIcon(const std::wstring& path, std::vector<uint3
         result.error = readError;
         return result;
     }
-    return ImportSvgIconBytes(bytes, master);
+    return ImportSvgIconBytes(bytes, master, staged);
 }
 
 // Custom SVG stored for an asset (to export the appearance). Checks that the content still matches
@@ -4294,6 +4417,13 @@ static ULONGLONG ParseIso8601Ms(const std::wstring& s) {
     if (swscanf(s.c_str(), L"%d-%d-%dT%d:%d:%lf", &y, &mo, &d, &h, &mi, &sec) != 6) {
         return 0;
     }
+    // Out-of-range fields are rejected before any conversion: a huge second count must not reach the
+    // WORD casts, and a date before 1970 has no Unix time.
+    if (y < 1970 || y > 9999 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 ||
+        mi > 59 || !std::isfinite(sec) || sec < 0 || sec >= 61) {
+        return 0;
+    }
+    if (sec >= 60) sec = 59.999;
 
     SYSTEMTIME st{};
     st.wYear = (WORD)y;
@@ -4307,6 +4437,7 @@ static ULONGLONG ParseIso8601Ms(const std::wstring& s) {
     FILETIME ft;
     if (!SystemTimeToFileTime(&st, &ft)) return 0;
     ULONGLONG t = ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
+    if (t / 10000 < kFileTimeUnixEpochOffsetMs) return 0;
     ULONGLONG unixMs = t / 10000 - kFileTimeUnixEpochOffsetMs;
 
     size_t tpos = s.find(L'T');
@@ -4328,9 +4459,13 @@ static ULONGLONG ParseIso8601Ms(const std::wstring& s) {
                 parsedOffset = false;
             }
         }
-        if (parsedOffset && oh <= 23 && om <= 59) {
-            LONGLONG off = ((LONGLONG)oh * 60 + om) * 60000;
-            unixMs = s[sign] == L'+' ? unixMs - off : unixMs + off;
+        if (!parsedOffset || oh > 14 || om > 59) return 0;
+        ULONGLONG off = ((ULONGLONG)oh * 60 + om) * 60000;
+        if (s[sign] == L'+') {
+            if (unixMs < off) return 0;
+            unixMs -= off;
+        } else {
+            unixMs += off;
         }
     }
     return unixMs;
@@ -4434,8 +4569,8 @@ static winrt::Windows::UI::Color UsageColor(double pct, bool stale, int yellowTh
     return {255, GetRValue(color), GetGValue(color), GetBValue(color)};
 }
 
-// Must match @version (shown in Settings > About).
-static constexpr PCWSTR kModVersion = L"1.0.1";
+// @version, defined by Windhawk (shown in Settings > About).
+static constexpr PCWSTR kModVersion = WH_MOD_VERSION;
 static constexpr PCWSTR kAboutQuotaBarsUrl = L"https://github.com/Cleroth/windhawk-taskbar-ai-quota";
 static constexpr PCWSTR kAboutMediaPlayerUrl = L"https://github.com/Salyts/Taskbar-Fluent-Media-Player";
 static constexpr PCWSTR kAboutT3CodeUrl = L"https://github.com/pingdotgg/t3code";
@@ -4515,14 +4650,13 @@ static PCWSTR ProviderDisplayName(const std::wstring& provider) {
     return L"Antigravity";
 }
 
-static void QueueRefresh(uint64_t identityHash) {
+static void QueueRefresh(uint64_t identityHash, RefreshRequest request = {GetTickCount64()}) {
     if (g_unloading) return;
 
     if (!g_fetchThreadStarted.load(std::memory_order_acquire)) {
         {
             std::lock_guard<std::mutex> refreshLock(g_refreshMutex);
             g_refreshing = false;
-            g_refreshAccountIdentity = 0;
         }
         PostUiUpdate();
         return;
@@ -4530,15 +4664,19 @@ static void QueueRefresh(uint64_t identityHash) {
 
     {
         std::lock_guard<std::mutex> refreshLock(g_refreshMutex);
+        // Requests that still wait for their pass add up.
+        if (!g_refreshing || g_refreshTaken) g_refreshAccounts.clear();
+        uint64_t& askedMs = g_refreshAccounts[identityHash];
+        askedMs = std::max<uint64_t>(askedMs, request.atMs);
+        g_refreshTaken = false;
         g_refreshing = true;
-        g_refreshAccountIdentity = identityHash;
         g_refreshGeneration++;
     }
     PostUiUpdate();
     if (g_refreshEvent) SetEvent(g_refreshEvent);
 }
 
-static void RefreshQuotaByIdentity(uint64_t identityHash) {
+static void RefreshQuotaByIdentity(uint64_t identityHash, RefreshRequest request = {GetTickCount64()}) {
     bool found = false;
     {
         std::lock_guard<std::mutex> lk(g_settingsMutex);
@@ -4549,7 +4687,7 @@ static void RefreshQuotaByIdentity(uint64_t identityHash) {
             }
         }
     }
-    if (found) QueueRefresh(identityHash);
+    if (found) QueueRefresh(identityHash, request);
 }
 
 static void OpenDashboardForIdentity(uint64_t identityHash) {
@@ -4574,8 +4712,26 @@ static void OpenDashboardForIdentity(uint64_t identityHash) {
     }
 }
 
+// A reading is current for two polls: one minute each from the Antigravity app, the configured
+// interval otherwise. The CLI runs at most every 5 minutes, so its reading lasts at least 12.
+// Antigravity's age limit follows where the reading came from, not the last attempt's route: the app
+// answers every minute; the CLI runs at most every 5 minutes, so its reading stays current for two of
+// those runs.
+static ULONGLONG StaleAfterMs(bool antigravity, const AccountData& d, int pollMinutes) {
+    ULONGLONG ms = (antigravity && !d.antigravityCliSample ? 1ULL : (ULONGLONG)pollMinutes) * 2 * 60000;
+    if (antigravity && d.antigravityCliSample) ms = std::max(ms, 12ULL * 60000);
+    return ms;
+}
+
+// A reading with a part from the app and one from the CLI is overdue when either is. So is one from the
+// future: the clock was set back.
+static bool IsReadingOverdue(bool antigravity, const AccountData& d, int pollMinutes, ULONGLONG nowMs) {
+    return nowMs - d.lastSuccessMs > StaleAfterMs(antigravity, d, pollMinutes) ||
+           (d.antigravityAppReading && IsReadingOverdue(antigravity, *d.antigravityAppReading, pollMinutes, nowMs));
+}
+
 // Right-click menu: flip an account's show/hide state, keep at least one visible, persist the
-// hidden-set to mod storage, then wake the fetch thread and refresh all taskbars. Runs on a
+// visibility to mod storage, then wake the fetch thread and refresh all taskbars. Runs on a
 // taskbar UI thread (menu click); `sender` is the clicked ToggleMenuFlyoutItem (already flipped).
 static void ToggleAccountVisibility(uint64_t identityHash,
                                     winrt::Windows::Foundation::IInspectable const& sender) {
@@ -4584,9 +4740,9 @@ static void ToggleAccountVisibility(uint64_t identityHash,
     bool clickedVisible = toggle && toggle.IsChecked();
     std::unique_lock<std::mutex> configLock(g_configEditMutex);
 
-    std::wstring hashes;
     Settings settingsSnapshot;
     bool refreshNow = false;
+    bool antigravityShown = false;
     bool oldHidden = false;
     bool rejectedLastVisible = false;
     {
@@ -4621,10 +4777,7 @@ static void ToggleAccountVisibility(uint64_t identityHash,
                     // Showing: keep the existing (possibly stale) data and only re-query if it has
                     // already gone stale, matching the UI's grey-out threshold. This stops repeated
                     // hide/show from triggering fetches and hitting provider rate limits.
-                    ULONGLONG staleIntervalMin =
-                        settingsSnapshot.accounts[accountIndex].provider == L"antigravity"
-                            ? 1
-                            : (ULONGLONG)settingsSnapshot.pollMinutes;
+                    antigravityShown = settingsSnapshot.accounts[accountIndex].provider == L"antigravity";
                     ULONGLONG now = NowUnixMs();
                     std::lock_guard<std::mutex> lk2(g_dataMutex);
                     if (accountIndex >= (int)g_data.size()) {
@@ -4632,18 +4785,9 @@ static void ToggleAccountVisibility(uint64_t identityHash,
                     } else {
                         const AccountData& d = g_data[accountIndex];
                         refreshNow = d.stale || d.lastSuccessMs == 0 ||
-                                     now - d.lastSuccessMs > staleIntervalMin * 2 * 60000;
+                                     IsReadingOverdue(antigravityShown, d, settingsSnapshot.pollMinutes, now);
                     }
                 }
-            }
-
-            wchar_t buf[24];
-            for (const auto& a : settingsSnapshot.accounts) {
-                if (!a.hidden) continue;
-                if (!hashes.empty()) hashes += L";";
-                swprintf(buf, ARRAYSIZE(buf), L"%016llx",
-                         (unsigned long long)AccountIdentityHash(a));
-                hashes += buf;
             }
         }
     }
@@ -4661,12 +4805,52 @@ static void ToggleAccountVisibility(uint64_t identityHash,
         return;
     }
     PublishSettings(settingsSnapshot);
-    Wh_SetStringValue(L"hiddenAccounts", hashes.c_str());
     // RefreshQuota re-queries only this account (and posts the UI); otherwise just repaint so the
     // column collapses/reappears with its existing data without any network request.
     configLock.unlock();
     NotifySettingsWindowChanged();
-    if (refreshNow) RefreshQuotaByIdentity(identityHash);
+    if (refreshNow) {
+        RefreshQuotaByIdentity(identityHash);
+        return;
+    }
+    PostUiUpdate();
+    // The polling thread waits for the visible accounts only. The Antigravity app has no rate limit, so an
+    // account that is shown again asks it as soon as its minute is over.
+    if (antigravityShown && g_refreshEvent) SetEvent(g_refreshEvent);
+}
+
+static constexpr PCWSTR kAntigravityCliInstallUrl = L"https://antigravity.google/docs/getting-started?tab=cli#setup";
+
+// Flyout of an Antigravity account the app can't answer for. Either answer is saved; `useCli` turns
+// on allowCliUsage (the editor's "Use the Antigravity CLI" checkbox) and reads the quota now, "Not
+// now" only shrinks the offer. Runs on a taskbar UI thread.
+static void SaveAntigravityCliChoice(uint64_t identityHash, bool useCli) {
+    if (g_unloading) return;
+    std::unique_lock<std::mutex> configLock(g_configEditMutex);
+    Settings settingsSnapshot;
+    {
+        std::lock_guard<std::mutex> lk(g_settingsMutex);
+        auto it = std::find_if(g_settings.accounts.begin(), g_settings.accounts.end(),
+            [&](const AccountConfig& account) {
+                return AccountIdentityHash(account) == identityHash;
+            });
+        if (it == g_settings.accounts.end() || it->provider != L"antigravity") return;
+        settingsSnapshot = g_settings;
+        auto& account = settingsSnapshot.accounts[it - g_settings.accounts.begin()];
+        account.cliUsageAsked = true;
+        if (useCli) account.allowCliUsage = true;
+    }
+    if (!SaveOwnedSettings(settingsSnapshot)) {
+        configLock.unlock();
+        Wh_Log(L"Could not save the Antigravity CLI choice");
+        return;
+    }
+    // Another account's run can serve this permission as soon as it is published.
+    const ULONGLONG requestedMs = GetTickCount64();
+    PublishSettings(settingsSnapshot);
+    configLock.unlock();
+    NotifySettingsWindowChanged();
+    if (useCli) RefreshQuotaByIdentity(identityHash, {requestedMs});
     else PostUiUpdate();
 }
 
@@ -5196,22 +5380,8 @@ static HttpResult HttpRequest(PCWSTR method, PCWSTR host, PCWSTR path, PCWSTR us
 
 // Public OAuth clients used by the official CLIs; the mod runs the same flows so a sign-in here is
 // independent of (and never touches) OpenCode/Claude Code/Codex credential files.
-// Public native client used by the Antigravity integration; no OpenCode files are read.
-// Parameters: github.com/NoeFabris/opencode-antigravity-auth, src/constants.ts and oauth.ts.
-static constexpr PCWSTR kAntigravityClientId = L"1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com";
-static constexpr PCWSTR kAntigravityClientSecret = L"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";
-static constexpr PCWSTR kAntigravityRedirect = L"http://localhost:51121/oauth-callback";
-static constexpr PCWSTR kAntigravityScope =
-    L"https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/userinfo.email "
-    L"https://www.googleapis.com/auth/userinfo.profile";
-static constexpr PCWSTR kAntigravityUserAgent = L"antigravity/hub/1.0.0 (aidev_client; os_type=win32; arch=x64; cl=963137146)";
 static void WipeBuffer(std::string& buffer);
 static void WipeBuffer(std::wstring& buffer);
-
-struct AntigravityTokenWiper {
-    StoredToken& token;
-    ~AntigravityTokenWiper() { WipeBuffer(token.accessToken); WipeBuffer(token.refreshToken); }
-};
 
 
 static constexpr PCWSTR kAnthropicClientId = L"9d1c250a-e61b-44d9-88ed-5944d1962f5e";
@@ -5391,33 +5561,6 @@ static TokenEndpointResult PostTokenEndpoint(bool anthropic, const std::wstring&
                : TokenEndpointResult::TransientFailure;
 }
 
-// Only exchanges or renews the mod's own credentials; never receives a borrowed refresh token.
-static TokenEndpointResult PostAntigravityTokenEndpoint(const std::string& formBody,
-                                                       StoredToken* token, std::wstring* error,
-                                                       int* retryAfterSec = nullptr) {
-    if (retryAfterSec) *retryAfterSec = 0;
-    HttpResult result = HttpRequest(L"POST", L"oauth2.googleapis.com", L"/token", kOAuthUserAgent,
-        L"Content-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n", formBody,
-        true);
-    OAuthSecretWiper bodyWiper{result.body};
-    if (!result.ok) {
-        *error = Tr(Str::StatusNetworkError);
-        WipeBuffer(result.body);
-        return TokenEndpointResult::TransientFailure;
-    }
-    if (result.status < 200 || result.status >= 300) {
-        if (retryAfterSec) *retryAfterSec = result.retryAfterSec;
-        // The remote body is not included: it could repeat data from the OAuth exchange.
-        *error = TrFormat(Str::StatusHttp, {std::to_wstring(result.status)});
-        WipeBuffer(result.body);
-        return result.status >= 400 && result.status < 500 && result.status != 408 && result.status != 429
-            ? TokenEndpointResult::Rejected : TokenEndpointResult::TransientFailure;
-    }
-    bool parsed = ParseTokenResponse(result.body, false, token, error);
-    WipeBuffer(result.body);
-    return parsed ? TokenEndpointResult::Success : TokenEndpointResult::TransientFailure;
-}
-
 // Tokens of the mod's own Google sign-ins that were signed out or deleted, waiting for the fetch
 // thread to revoke them at Google. Borrowed sign-ins are never queued.
 static std::mutex g_googleRevocationMutex;
@@ -5472,26 +5615,6 @@ static void RevokePendingGoogleTokens() {
     }
 }
 
-// The project is obtained for the same session; a project of another user is never made up.
-static void ResolveAntigravityProject(StoredToken* token) {
-    if (g_unloading || !token->accountId.empty()) return;
-    std::wstring headers = L"Authorization: Bearer " + token->accessToken +
-        L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
-    OAuthSecretWiper headerWiper{headers};
-    HttpResult result = HttpRequest(L"POST", L"cloudcode-pa.googleapis.com", L"/v1internal:loadCodeAssist",
-        kAntigravityUserAgent, headers,
-        R"({"metadata":{"ideType":"ANTIGRAVITY","platform":"WINDOWS","pluginType":"GEMINI"}})",
-        true);
-    WipeBuffer(headers);
-    if (result.ok && result.status >= 200 && result.status < 300) {
-        try {
-            auto root = JsonObject::Parse(Utf8ToWide(result.body));
-            token->accountId = GetStr(root, L"cloudaicompanionProject");
-            if (token->accountId.empty()) token->accountId = GetStr(GetObj(root, L"cloudaicompanionProject"), L"id");
-        } catch (...) {}
-    }
-}
-
 // grant_type=refresh_token. Anthropic sends JSON; OpenAI sends JSON too (its auth-code
 // exchange is the form-encoded one). Rotated refresh tokens come back in the response.
 static TokenEndpointResult RefreshToken(const std::wstring& provider, StoredToken* tok,
@@ -5500,15 +5623,6 @@ static TokenEndpointResult RefreshToken(const std::wstring& provider, StoredToke
     if (tok->refreshToken.empty()) {
         *err = Tr(Str::StatusNoRefreshToken);
         return TokenEndpointResult::Rejected;
-    }
-    if (provider == L"antigravity") {
-        std::string formBody = "grant_type=refresh_token&refresh_token=" + UrlEncode(WideToUtf8(tok->refreshToken)) +
-            "&client_id=" + UrlEncode(WideToUtf8(kAntigravityClientId)) +
-            "&client_secret=" + UrlEncode(WideToUtf8(kAntigravityClientSecret));
-        OAuthSecretWiper formWiper{formBody};
-        auto result = PostAntigravityTokenEndpoint(formBody, tok, err, retryAfterSec);
-        WipeBuffer(formBody);
-        return result;
     }
     bool anthropic = provider == L"anthropic";
     std::string body;
@@ -6103,75 +6217,6 @@ static void DoCopilotLogin(const LoginRequest& req) {
     }
 }
 
-// Google uses a different callback than Codex; the socket lives behind the same unload barrier.
-static void DoAntigravityLogin(const LoginRequest& req) {
-    std::string verifier = RandomBase64Url(32);
-    OAuthSecretWiper verifierWiper{verifier};
-    std::string challenge = Sha256Base64Url(verifier);
-    std::string state = RandomBase64Url(32);
-    if (verifier.empty() || challenge.empty() || state.empty() || g_unloading) return;
-    SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (listener == INVALID_SOCKET) return;
-    BOOL exclusive = TRUE;
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_port = htons(51121);
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (setsockopt(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<char*>(&exclusive), sizeof(exclusive)) != 0 ||
-        bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 || listen(listener, 1) != 0) {
-        closesocket(listener);
-        Wh_Log(L"Sign-in [%s]: callback port unavailable", req.label.c_str());
-        return;
-    }
-    g_loginSocket.store(listener);
-    struct SocketCloser {
-        ~SocketCloser() {
-            SOCKET owned = g_loginSocket.exchange(INVALID_SOCKET);
-            if (owned != INVALID_SOCKET) closesocket(owned);
-        }
-    } socketCloser;
-    std::string url = "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=" +
-        UrlEncode(WideToUtf8(kAntigravityClientId)) + "&redirect_uri=" + UrlEncode(WideToUtf8(kAntigravityRedirect)) +
-        "&scope=" + UrlEncode(WideToUtf8(kAntigravityScope)) + "&code_challenge=" + challenge +
-        "&code_challenge_method=S256&access_type=offline&prompt=consent&state=" + state;
-    if (!g_unloading) OpenUrl(Utf8ToWide(url).c_str());
-    OAuthSecretWiper urlWiper{url};
-    std::wstring callbackError;
-    std::string code = WaitForLoopbackCode(listener, state, 180000, &callbackError, "/oauth-callback");
-    OAuthSecretWiper codeWiper{code};
-    SOCKET socketToClose = g_loginSocket.exchange(INVALID_SOCKET);
-    if (socketToClose != INVALID_SOCKET) closesocket(socketToClose);
-    if (g_unloading || code.empty()) {
-        WipeBuffer(verifier);
-        WipeBuffer(code);
-        return;
-    }
-    std::string formBody = "grant_type=authorization_code&code=" + UrlEncode(code) +
-        "&redirect_uri=" + UrlEncode(WideToUtf8(kAntigravityRedirect)) +
-        "&client_id=" + UrlEncode(WideToUtf8(kAntigravityClientId)) +
-        "&client_secret=" + UrlEncode(WideToUtf8(kAntigravityClientSecret)) + "&code_verifier=" + UrlEncode(verifier);
-    OAuthSecretWiper formWiper{formBody};
-    StoredToken token;
-    AntigravityTokenWiper tokenWiper{token};
-    std::wstring error;
-    auto result = PostAntigravityTokenEndpoint(formBody, &token, &error);
-    WipeBuffer(formBody);
-    WipeBuffer(verifier);
-    WipeBuffer(code);
-    if (result == TokenEndpointResult::Success && !token.refreshToken.empty() && !g_unloading) {
-        ResolveAntigravityProject(&token);
-        if (g_unloading) return;
-        uint64_t savedIdentity = 0;
-        auto saved = SaveStoredTokenIfCurrent(req.idHash, req.authEpoch, token, &savedIdentity);
-        if (saved == TokenSaveResult::Saved) RefreshQuotaByIdentity(savedIdentity);
-        else Wh_Log(L"Sign-in [%s]: token save cancelled or failed", req.label.c_str());
-    } else if (!g_unloading) {
-        Wh_Log(L"Sign-in [%s]: token exchange failed", req.label.c_str());
-    }
-    WipeBuffer(token.accessToken);
-    WipeBuffer(token.refreshToken);
-}
-
 static DWORD WINAPI LoginThreadProc(LPVOID param) {
     std::unique_ptr<LoginRequest> req(reinterpret_cast<LoginRequest*>(param));
     using SetThreadDpiAwarenessContext_t = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
@@ -6190,7 +6235,6 @@ static DWORD WINAPI LoginThreadProc(LPVOID param) {
             if (req->provider == L"anthropic") DoAnthropicLogin(*req);
             else if (req->provider == L"openai") DoOpenAiLogin(*req);
             else if (req->provider == L"copilot") DoCopilotLogin(*req);
-            else if (req->provider == L"antigravity") DoAntigravityLogin(*req);
         }
     } catch (...) {
         Wh_Log(L"Sign-in: exception");
@@ -6217,7 +6261,7 @@ static void StartLoginByIdentity(uint64_t identityHash) {
                 return AccountIdentityHash(candidate) == identityHash;
             });
         if (it == g_settings.accounts.end() ||
-            (it->provider != L"anthropic" && it->provider != L"openai" && it->provider != L"antigravity" &&
+            (it->provider != L"anthropic" && it->provider != L"openai" &&
              (it->provider != L"copilot" || !it->copilotLogin.empty()))) return;
         account = *it;
     }
@@ -6580,31 +6624,30 @@ static std::wstring FindClaudeCli() {
     return {};
 }
 
-// The calling process's environment with these overrides, kept sorted by name as Windows expects.
-// Safe mode keeps Claude Code from running the user's hooks, plugins and MCP servers while it starts
-// only to renew its sign-in; the second variable turns off its telemetry, error reporting and update
-// checks. Versions that don't know a variable ignore it.
-static std::wstring ClaudeCliRenewalEnvironment() {
-    static constexpr std::wstring_view kOverrides[] = {
-        L"CLAUDE_CODE_SAFE_MODE",
-        L"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
-    };
+struct EnvironmentOverride {
+    std::wstring_view name;
+    std::wstring_view value;
+};
+
+// `block` (an environment block, double-NUL terminated) with these overrides, kept sorted by name as
+// Windows expects.
+static std::wstring EnvironmentBlockWithOverrides(LPCWCH block,
+                                                  std::initializer_list<EnvironmentOverride> overrides) {
     std::vector<std::wstring> entries;
-    if (LPWCH block = GetEnvironmentStringsW()) {
-        for (LPCWSTR p = block; *p; p += wcslen(p) + 1) entries.emplace_back(p);
-        FreeEnvironmentStringsW(block);
-    }
+    for (LPCWSTR p = block; *p; p += wcslen(p) + 1) entries.emplace_back(p);
     // Names may start with '=' (per-drive current directories): the separator is the next '='.
     auto name = [](const std::wstring& entry) {
         return std::wstring_view(entry).substr(0, entry.find(L'=', 1));
     };
     entries.erase(std::remove_if(entries.begin(), entries.end(), [&](const std::wstring& entry) {
         std::wstring entryName(name(entry));
-        return std::any_of(std::begin(kOverrides), std::end(kOverrides), [&](std::wstring_view variable) {
-            return _wcsicmp(entryName.c_str(), std::wstring(variable).c_str()) == 0;
+        return std::any_of(overrides.begin(), overrides.end(), [&](const EnvironmentOverride& item) {
+            return _wcsicmp(entryName.c_str(), std::wstring(item.name).c_str()) == 0;
         });
     }), entries.end());
-    for (std::wstring_view variable : kOverrides) entries.emplace_back(std::wstring(variable) + L"=1");
+    for (const EnvironmentOverride& item : overrides) {
+        entries.emplace_back(std::wstring(item.name) + L"=" + std::wstring(item.value));
+    }
     std::stable_sort(entries.begin(), entries.end(), [&](const std::wstring& a, const std::wstring& b) {
         return _wcsicmp(std::wstring(name(a)).c_str(), std::wstring(name(b)).c_str()) < 0;
     });
@@ -6612,6 +6655,24 @@ static std::wstring ClaudeCliRenewalEnvironment() {
     for (const std::wstring& entry : entries) environment.append(entry).push_back(L'\0');
     environment.push_back(L'\0');
     return environment;
+}
+
+// The calling process's environment with these overrides. Empty when the environment can't be
+// read: callers then start nothing, rather than a process without the overrides' protection.
+static std::wstring EnvironmentWithOverrides(std::initializer_list<EnvironmentOverride> overrides) {
+    LPWCH block = GetEnvironmentStringsW();
+    if (!block) return {};
+    std::wstring environment = EnvironmentBlockWithOverrides(block, overrides);
+    FreeEnvironmentStringsW(block);
+    return environment;
+}
+
+// Safe mode keeps Claude Code from running the user's hooks, plugins and MCP servers while it starts
+// only to renew its sign-in; the second variable turns off its telemetry, error reporting and update
+// checks. Versions that don't know a variable ignore it.
+static std::wstring ClaudeCliRenewalEnvironment() {
+    return EnvironmentWithOverrides({{L"CLAUDE_CODE_SAFE_MODE", L"1"},
+                                     {L"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", L"1"}});
 }
 
 // Changing consent invalidates the fetch thread's failure budget, even if toggled between polls.
@@ -6662,9 +6723,8 @@ static bool RenewClaudeCliLogin(uint64_t identity, ULONGLONG previousExpiry) {
     {
         std::lock_guard<std::mutex> lock(g_refreshMutex);
         ULONGLONG generation = g_refreshGeneration.load();
-        uint64_t refreshedIdentity = g_refreshAccountIdentity.load();
         manualRefresh = g_refreshing.load() && generation != state.refreshGeneration &&
-                        (!refreshedIdentity || refreshedIdentity == identity);
+                        IsRefreshAsked(g_refreshAccounts, identity);
         state.refreshGeneration = generation;
     }
     if (manualRefresh || consentEpoch != state.consentEpoch ||
@@ -6731,8 +6791,9 @@ static bool RenewClaudeCliLogin(uint64_t identity, ULONGLONG previousExpiry) {
                        L" --strict-mcp-config --settings \"{\\\"disableAllHooks\\\":true}\"";
     std::wstring environment = ClaudeCliRenewalEnvironment();
     PROCESS_INFORMATION pi{};
+    // Fails closed: without the safe-mode environment Claude Code is never started.
     bool started = !g_unloading && consentEpoch == g_claudeCliRenewalEpoch.load() &&
-                   pipesReady && attrsReady && jobReady &&
+                   pipesReady && attrsReady && jobReady && !environment.empty() &&
                    CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE,
                                   CREATE_NO_WINDOW | CREATE_SUSPENDED |
                                       EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
@@ -7358,45 +7419,81 @@ struct AntigravityServerInfo {
     std::wstring csrfToken;
     AntigravityQuotaSource quotaSource = AntigravityQuotaSource::Summary;
     ULONGLONG discoveredMs = 0;
+    // The server's process, checked again before every request.
+    DWORD pid = 0;
+    ULONGLONG creationTime = 0;
+    // What its last answer had (AntigravityCoverage).
+    unsigned coverage = 0;
 };
 
 static AntigravityServerInfo g_antigravityCachedInfo;
 
-// Parse --flag value and --flag=value, including quoted values.
-static std::wstring ParseCmdLineFlag(const std::wstring& cmdLine, const std::wstring& flag) {
-    const std::wstring needle = L"--" + flag;
-    size_t searchFrom = 0;
-    while (true) {
-        size_t pos = cmdLine.find(needle, searchFrom);
-        if (pos == std::wstring::npos) return {};
-        size_t after = pos + needle.size();
-        bool startsToken = pos == 0 || iswspace(cmdLine[pos - 1]);
-        bool hasSeparator = after < cmdLine.size() &&
-                            (cmdLine[after] == L'=' || iswspace(cmdLine[after]));
-        if (!startsToken || !hasSeparator) {
-            searchFrom = after;
-            continue;
-        }
-
-        size_t valStart = after;
-        if (cmdLine[valStart] == L'=') valStart++;
-        while (valStart < cmdLine.size() && iswspace(cmdLine[valStart])) valStart++;
-        if (valStart == cmdLine.size()) return {};
-
-        wchar_t quote = 0;
-        if (cmdLine[valStart] == L'"' || cmdLine[valStart] == L'\'') {
-            quote = cmdLine[valStart++];
-        }
-        size_t valEnd = valStart;
-        if (quote) {
-            valEnd = cmdLine.find(quote, valStart);
-            if (valEnd == std::wstring::npos) return {};
-        } else {
-            while (valEnd < cmdLine.size() && !iswspace(cmdLine[valEnd])) valEnd++;
-        }
-        return cmdLine.substr(valStart, valEnd - valStart);
-    }
+// The quotas a reading has, one bit each: Gemini's session and weekly, the others' and any more.
+static unsigned AntigravityCoverage(const AccountData& d) {
+    return (d.win5h.pct >= 0 ? 1u : 0u) | (d.winWeek.pct >= 0 ? 2u : 0u) |
+           (d.antigravityThirdParty5h.pct >= 0 ? 4u : 0u) | (d.antigravityThirdPartyWeek.pct >= 0 ? 8u : 0u) |
+           (!d.antigravityOtherQuotas.empty() ? 16u : 0u);
 }
+
+// Whether a server is better than another one: it has the same quotas and more, or Gemini's when the
+// other has none.
+static bool CoversMoreAntigravityQuotas(unsigned coverage, unsigned than) {
+    constexpr unsigned kGemini = 3;
+    if ((coverage & than) == than) return coverage != than;
+    return (coverage & kGemini) && !(than & kGemini);
+}
+
+// A process's arguments, split as Windows programs split them: text inside a quoted argument, such
+// as a prompt that mentions a flag, isn't a flag. The arguments can carry a token, so they are wiped.
+class CommandLineArguments {
+public:
+    // `valueOptions`: options whose next argument is text, even if it looks like a flag.
+    explicit CommandLineArguments(const std::wstring& commandLine,
+                                  std::span<const std::wstring_view> valueOptions = {}) {
+        // For an empty string CommandLineToArgvW returns the current program.
+        if (!commandLine.empty()) argv_ = CommandLineToArgvW(commandLine.c_str(), &count_);
+        if (!argv_) count_ = 0;
+        for (int i = 1; i < count_; i++) {
+            const std::wstring_view argument = argv_[i];
+            if (argument == L"--") break;
+            options_.push_back(i);
+            if (std::find(valueOptions.begin(), valueOptions.end(), argument) != valueOptions.end()) i++;
+        }
+    }
+    ~CommandLineArguments() {
+        for (int i = 0; i < count_; i++) {
+            for (volatile wchar_t* p = argv_[i]; *p; p++) *p = 0;
+        }
+        if (argv_) LocalFree(argv_);
+    }
+    CommandLineArguments(const CommandLineArguments&) = delete;
+    CommandLineArguments& operator=(const CommandLineArguments&) = delete;
+
+    bool Has(std::wstring_view flag) const {
+        for (int i : options_) {
+            if (argv_[i] == flag) return true;
+        }
+        return false;
+    }
+
+    // The value of "--flag value" or "--flag=value".
+    std::wstring Value(std::wstring_view flag) const {
+        for (int i : options_) {
+            std::wstring_view argument = argv_[i];
+            if (argument.substr(0, flag.size()) != flag) continue;
+            argument.remove_prefix(flag.size());
+            if (argument.empty()) return i + 1 < count_ ? argv_[i + 1] : L"";
+            if (argument[0] == L'=') return std::wstring(argument.substr(1));
+        }
+        return {};
+    }
+
+private:
+    int count_ = 0;
+    PWSTR* argv_ = nullptr;
+    // The arguments that can be flags.
+    std::vector<int> options_;
+};
 
 // Querying ntdll avoids slow, non-cancellable WMI calls during Explorer unload.
 static std::wstring GetProcessCommandLine(DWORD pid) {
@@ -7417,6 +7514,14 @@ static std::wstring GetProcessCommandLine(DWORD pid) {
     ULONG size = 4096;
     for (int attempt = 0; attempt < 2 && !g_unloading; attempt++) {
         std::vector<BYTE> buffer(size);
+        // The command line can carry a token.
+        struct WipeOnExit {
+            std::vector<BYTE>& bytes;
+            ~WipeOnExit() {
+                volatile BYTE* p = bytes.data();
+                for (size_t i = 0; i < bytes.size(); i++) p[i] = 0;
+            }
+        } wipeBuffer{buffer};
         ULONG required = 0;
         NTSTATUS status = ntQueryInformationProcess(
             process, kProcessCommandLineInformation, buffer.data(), size, &required);
@@ -7439,9 +7544,190 @@ static std::wstring GetProcessCommandLine(DWORD pid) {
     return result;
 }
 
-// Find all TCP listeners owned by an Antigravity process. The explicit command-line
-// ports are preferred, but current and older builds don't expose the same flags.
-static std::vector<int> FindAntigravityListeningPorts(DWORD pid) {
+struct AntigravityProcessEntry {
+    DWORD pid = 0;
+    std::wstring exeName;
+};
+
+// What discovery asks Windows. Tests replace these; production uses the functions below.
+struct AntigravitySystem {
+    // Possible Antigravity servers in this session, by executable name.
+    std::vector<AntigravityProcessEntry> (*listProcesses)();
+    std::wstring (*commandLine)(DWORD pid);
+    // The process's creation time, or 0 when it isn't running (or can't be opened).
+    ULONGLONG (*creationTime)(DWORD pid);
+    // TCP listeners the process owns on 127.0.0.1 or 0.0.0.0.
+    std::vector<int> (*loopbackListeners)(DWORD pid);
+    // Whether Windows lists Antigravity as installed.
+    bool (*registered)();
+};
+
+static bool IsAntigravityHubExe(std::wstring_view exeName) {
+    for (std::wstring_view name : {L"agy.exe", L"antigravity-cli.exe", L"antigravity_cli.exe"}) {
+        if (exeName.size() == name.size() && _wcsnicmp(exeName.data(), name.data(), name.size()) == 0) return true;
+    }
+    return false;
+}
+
+// agy options followed by free text.
+constexpr std::array<std::wstring_view, 7> kAgyTextOptions{
+    L"-p", L"--print", L"--prompt", L"-i", L"--prompt-interactive", L"--log-file", L"--add-dir"};
+
+static CommandLineArguments ParseServerArguments(std::wstring_view exeName, const std::wstring& cmdLine) {
+    if (IsAntigravityHubExe(exeName)) return CommandLineArguments(cmdLine, kAgyTextOptions);
+    return CommandLineArguments(cmdLine);
+}
+
+// The servers the Antigravity app and IDE can start, by executable name.
+static bool IsAntigravityServerExe(std::wstring exeName) {
+    std::transform(exeName.begin(), exeName.end(), exeName.begin(),
+                   [](wchar_t ch) { return (wchar_t)towlower(ch); });
+    return exeName.rfind(L"language_server", 0) == 0 || exeName == L"language-server.exe" ||
+           IsAntigravityHubExe(exeName);
+}
+
+enum class AntigravityName { Other, App, Cli };
+
+// What a lowercase folder, data folder or editor name stands for: the app, IDE or extension, under
+// any name that contains "antigravity", or the CLI.
+static AntigravityName ClassifyAntigravityName(std::wstring_view name) {
+    constexpr std::wstring_view kProduct = L"antigravity";
+    const size_t start = name.find(kProduct);
+    if (start == std::wstring_view::npos) return AntigravityName::Other;
+    const std::wstring_view rest = name.substr(start + kProduct.size());
+    const bool cli = (rest.starts_with(L"-cli") || rest.starts_with(L"_cli")) &&
+                     (rest.size() == 4 || !iswalpha(rest[4]));
+    return cli ? AntigravityName::Cli : AntigravityName::App;
+}
+
+// A folder with the product's own name ("Antigravity", "Antigravity IDE"), not one that only starts
+// with it ("AntigravityProjects").
+static bool IsAntigravityProductFolder(std::wstring_view name) {
+    constexpr std::wstring_view kProduct = L"antigravity";
+    const size_t start = name.find(kProduct);
+    if (start == std::wstring_view::npos) return false;
+    const std::wstring_view rest = name.substr(start + kProduct.size());
+    return (start == 0 || !iswalnum(name[start - 1])) && (rest.empty() || !iswalpha(rest[0]));
+}
+
+struct AntigravityServerIdentity {
+    // Belongs to the Antigravity app or IDE, not to a CLI session or another editor.
+    bool app = false;
+    // Likely to report every quota: asked before the IDE's language servers.
+    bool richQuotaLikely = false;
+};
+
+// The product comes from the server's flags or, without them, from the program's folder: a workspace
+// or user name that contains "antigravity" doesn't count.
+static AntigravityServerIdentity IdentifyAntigravityServer(std::wstring_view exeName,
+                                                           const std::wstring& cmdLine,
+                                                           const CommandLineArguments& arguments) {
+    auto lower = [](std::wstring text) {
+        std::transform(text.begin(), text.end(), text.begin(), [](wchar_t ch) { return (wchar_t)towlower(ch); });
+        return text;
+    };
+    // The value's last path part.
+    auto product = [&](PCWSTR flag, PCWSTR alternative) {
+        std::wstring value = arguments.Value(flag);
+        if (value.empty()) value = arguments.Value(alternative);
+        while (!value.empty() && (value.back() == L'\\' || value.back() == L'/')) value.pop_back();
+        return lower(value.substr(value.find_last_of(L"\\/") + 1));
+    };
+    const std::wstring dataFolder = product(L"--app_data_dir", L"--app-data-dir");
+    if (IsAntigravityHubExe(exeName)) {
+        // The IDE and the VS Code extension run the CLI's program as their server. The user's CLI
+        // sessions don't have the flag.
+        const bool app = arguments.Has(L"--hub") && ClassifyAntigravityName(dataFolder) != AntigravityName::Cli;
+        return {app, app};
+    }
+
+    const std::wstring ideName = product(L"--override_ide_name", L"--override-ide-name");
+    // The program's path. It can contain spaces without being quoted.
+    size_t begin = 0, end = 0;
+    if (!cmdLine.empty() && cmdLine[0] == L'"') {
+        begin = 1;
+        end = cmdLine.find(L'"', 1);
+    } else {
+        const size_t limit = std::min(cmdLine.find(L" --"), cmdLine.size());
+        while (end < limit && (_wcsnicmp(cmdLine.c_str() + end, L".exe", 4) != 0 ||
+                               (end + 4 < limit && !iswspace(cmdLine[end + 4])))) {
+            end++;
+        }
+        if (end == limit) end = std::min(cmdLine.find(L' '), limit);
+    }
+    const std::wstring program = lower(cmdLine.substr(begin, end == std::wstring::npos ? end : end - begin));
+
+    auto mentions = [&](std::wstring_view text) {
+        return dataFolder.find(text) != std::wstring::npos || ideName.find(text) != std::wstring::npos ||
+               program.find(text) != std::wstring::npos;
+    };
+    const bool ide = mentions(L"antigravity-ide") || mentions(L"antigravity ide") ||
+                     mentions(L"\\extensions\\antigravity\\") || mentions(L"/extensions/antigravity/");
+    // A data folder with another name doesn't settle it: Google can rename its own.
+    const AntigravityName data = ClassifyAntigravityName(dataFolder);
+    if (data != AntigravityName::Other) return {data == AntigravityName::App, !ide};
+
+    // The innermost folder with a telling name. An extension's folder tells the product even if it is
+    // another one; the user's own folder doesn't tell anything.
+    std::vector<std::wstring_view> folders;
+    std::wstring_view rest = program;
+    for (size_t separator; (separator = rest.find_first_of(L"\\/")) != std::wstring_view::npos;) {
+        folders.push_back(rest.substr(0, separator));
+        rest.remove_prefix(separator + 1);
+    }
+    AntigravityName folder = AntigravityName::Other;
+    bool productFolder = false;
+    for (size_t i = folders.size(); i-- > 0;) {
+        if (i == 2 && folders[1] == L"users") continue;
+        folder = ClassifyAntigravityName(folders[i]);
+        productFolder = IsAntigravityProductFolder(folders[i]);
+        if (folder != AntigravityName::Other || (i > 0 && folders[i - 1] == L"extensions")) break;
+    }
+    if (folder == AntigravityName::Cli) return {};
+    // The editor's name comes before a folder that isn't clearly the product's.
+    if (!ideName.empty() && !(folder == AntigravityName::App && productFolder)) folder = ClassifyAntigravityName(ideName);
+    return {folder == AntigravityName::App, !ide};
+}
+
+static std::vector<AntigravityProcessEntry> ListSessionServers() {
+    std::vector<AntigravityProcessEntry> processes;
+    DWORD currentSessionId = 0;
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &currentSessionId)) return processes;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return processes;
+    PROCESSENTRY32W pe{};
+    pe.dwSize = sizeof(pe);
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            if (g_unloading) break;
+            // By name first: ProcessIdToSessionId opens the process.
+            if (!IsAntigravityServerExe(pe.szExeFile)) continue;
+            DWORD sessionId = 0;
+            if (!ProcessIdToSessionId(pe.th32ProcessID, &sessionId) || sessionId != currentSessionId) continue;
+            processes.push_back({pe.th32ProcessID, pe.szExeFile});
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+    return processes;
+}
+
+static ULONGLONG ProcessCreationTime(DWORD pid) {
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return 0;
+    FILETIME created{}, exited{}, kernel{}, user{};
+    DWORD exitCode = 0;
+    ULONGLONG result = 0;
+    if (GetProcessTimes(process, &created, &exited, &kernel, &user) &&
+        GetExitCodeProcess(process, &exitCode) && exitCode == STILL_ACTIVE) {
+        result = ((ULONGLONG)created.dwHighDateTime << 32) | created.dwLowDateTime;
+    }
+    CloseHandle(process);
+    return result;
+}
+
+// TCP listeners owned by the process, bound to loopback or to every address. A server bound to
+// another address isn't Antigravity's local server.
+static std::vector<int> FindLoopbackListeningPorts(DWORD pid) {
     std::vector<int> ports;
     for (int attempt = 0; attempt < 3 && !g_unloading; attempt++) {
         ULONG size = 0;
@@ -7457,9 +7743,10 @@ static std::vector<int> FindAntigravityListeningPorts(DWORD pid) {
 
         auto* table = reinterpret_cast<MIB_TCPTABLE_OWNER_PID*>(buffer.data());
         for (DWORD i = 0; i < table->dwNumEntries; i++) {
-            if (table->table[i].dwOwningPid == pid) {
-                ports.push_back(ntohs((u_short)table->table[i].dwLocalPort));
-            }
+            const auto& row = table->table[i];
+            if (row.dwOwningPid != pid) continue;
+            if (row.dwLocalAddr != htonl(INADDR_LOOPBACK) && row.dwLocalAddr != htonl(INADDR_ANY)) continue;
+            ports.push_back(ntohs((u_short)row.dwLocalPort));
         }
         break;
     }
@@ -7469,217 +7756,433 @@ static std::vector<int> FindAntigravityListeningPorts(DWORD pid) {
     return ports;
 }
 
+static bool IsAntigravityRegistered();
+
+static AntigravitySystem g_antigravitySystem = {
+    ListSessionServers, GetProcessCommandLine, ProcessCreationTime, FindLoopbackListeningPorts,
+    IsAntigravityRegistered};
+
+// Before every request: the process discovery chose (same PID and creation time) still runs and
+// still owns the listener. Otherwise a process that reused the PID or took the port would receive
+// the token.
+static bool AntigravityEndpointOwned(DWORD pid, ULONGLONG creationTime, int port) {
+    if (!pid || !creationTime || g_antigravitySystem.creationTime(pid) != creationTime) return false;
+    auto ports = g_antigravitySystem.loopbackListeners(pid);
+    return std::find(ports.begin(), ports.end(), port) != ports.end();
+}
+
+static void ClearAntigravityCachedInfo() {
+    WipeBuffer(g_antigravityCachedInfo.csrfToken);
+    g_antigravityCachedInfo = {};
+}
+
+constexpr size_t kAntigravityMaxCandidates = 64;
+constexpr int kAntigravityMaxProbes = 24;
+constexpr ULONGLONG kAntigravityDiscoveryBudgetMs = 10000;
+
 static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR csrfToken,
-                                   DWORD timeoutMs);
+                                   DWORD timeoutMs, ULONGLONG deadlineMs);
 static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d,
                                          std::wstring* error);
 static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
                                        std::wstring* error);
 
-static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundServer = nullptr) {
+// How far a search that ran out of budget got: what each port was asked. The next one starts with the
+// rest, so servers that hang or answer without quotas can't hide one that works. Fetch thread only.
+struct AntigravityAskedPort {
+    DWORD pid = 0;
+    ULONGLONG creationTime = 0;
+    int port = 0;
+    bool secure = false;
+    bool summary = false;
+    bool status = false;
+};
+static std::vector<AntigravityAskedPort> g_antigravityAskedPorts;
+
+// Finds the running Antigravity app's language server: at most 24 requests and 10 s.
+// The user's Antigravity CLI sessions are never asked. `foundServer` is set when a server answered,
+// or the budget ran out, so the caller can tell "not running" from "quota unavailable". `again`: a search
+// that continues another one ends by asking that one's servers again.
+static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundServer = nullptr, bool again = true) {
     *info = {};
     if (foundServer) *foundServer = false;
     if (g_unloading) return false;
-
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return false;
+    const ULONGLONG deadline = GetTickCount64() + kAntigravityDiscoveryBudgetMs;
+    auto timeLeft = [&]() -> DWORD {
+        ULONGLONG now = GetTickCount64();
+        return now >= deadline ? 0 : (DWORD)(deadline - now);
+    };
+    auto stopRequested = [&] {
+        return g_unloading || (g_stopEvent && WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0);
+    };
 
     struct Candidate {
         DWORD pid;
+        ULONGLONG creationTime = 0;
         std::wstring mainCsrfToken;
         std::wstring extensionCsrfToken;
         std::vector<int> explicitMainPorts;
         int extensionPort = 0;
-        bool cli = false;
         bool richQuotaLikely = false;
+        bool gaveStatus = false;
+        // Where a server started without a token on its command line publishes it.
+        std::wstring discoveryFolder;
     };
     std::vector<Candidate> candidates;
-    PROCESSENTRY32W pe{};
-    pe.dwSize = sizeof(pe);
-    DWORD currentSessionId = 0;
-    if (!ProcessIdToSessionId(GetCurrentProcessId(), &currentSessionId)) {
-        CloseHandle(snap);
-        return false;
-    }
-
-    if (Process32FirstW(snap, &pe)) {
-        do {
-            if (g_unloading) break;
-            std::wstring exeName = pe.szExeFile;
-            std::transform(exeName.begin(), exeName.end(), exeName.begin(),
-                           [](wchar_t ch) { return (wchar_t)towlower(ch); });
-            bool cli = exeName == L"agy.exe" || exeName == L"antigravity-cli.exe" ||
-                       exeName == L"antigravity_cli.exe";
-            bool languageServer = exeName.rfind(L"language_server", 0) == 0 ||
-                                  exeName == L"language-server.exe";
-            if (!cli && !languageServer) {
-                continue;
+    // Every way out of the search, a stop during the scan included, wipes the tokens it read.
+    struct WipeCandidates {
+        std::vector<Candidate>& list;
+        ~WipeCandidates() {
+            for (Candidate& candidate : list) {
+                WipeBuffer(candidate.mainCsrfToken);
+                WipeBuffer(candidate.extensionCsrfToken);
             }
-            DWORD processSessionId = 0;
-            if (!ProcessIdToSessionId(pe.th32ProcessID, &processSessionId) ||
-                processSessionId != currentSessionId) {
-                continue;
-            }
-
-            std::wstring cmdLine = GetProcessCommandLine(pe.th32ProcessID);
-            if (cmdLine.empty()) continue;
-            std::wstring lowerCmdLine = cmdLine;
-            std::transform(lowerCmdLine.begin(), lowerCmdLine.end(), lowerCmdLine.begin(),
-                           [](wchar_t ch) { return (wchar_t)towlower(ch); });
-            if (languageServer &&
-                (lowerCmdLine.find(L"antigravity-cli") != std::wstring::npos ||
-                 lowerCmdLine.find(L"antigravity_cli") != std::wstring::npos)) {
-                cli = true;
-            }
-            if (!cli && lowerCmdLine.find(L"antigravity") == std::wstring::npos) continue;
-
-            std::wstring mainCsrf;
-            for (PCWSTR flag : std::array<PCWSTR, 2>{L"csrf_token", L"csrf-token"}) {
-                mainCsrf = ParseCmdLineFlag(cmdLine, flag);
-                if (!mainCsrf.empty()) break;
-            }
-            std::wstring extensionCsrf;
-            for (PCWSTR flag : std::array<PCWSTR, 2>{
-                     L"extension_server_csrf_token", L"extension-server-csrf-token"}) {
-                extensionCsrf = ParseCmdLineFlag(cmdLine, flag);
-                if (!extensionCsrf.empty()) break;
-            }
-            if ((!mainCsrf.empty() && mainCsrf.find_first_of(L"\r\n") != std::wstring::npos) ||
-                (!extensionCsrf.empty() &&
-                 extensionCsrf.find_first_of(L"\r\n") != std::wstring::npos)) {
-                continue;
-            }
-            if (!cli && mainCsrf.empty() && extensionCsrf.empty()) continue;
-
-            Candidate candidate;
-            candidate.pid = pe.th32ProcessID;
-            candidate.mainCsrfToken = std::move(mainCsrf);
-            candidate.extensionCsrfToken = std::move(extensionCsrf);
-            candidate.cli = cli;
-            bool ide = lowerCmdLine.find(L"antigravity-ide") != std::wstring::npos ||
-                       lowerCmdLine.find(L"antigravity ide") != std::wstring::npos ||
-                       lowerCmdLine.find(L"\\extensions\\antigravity\\") != std::wstring::npos ||
-                       lowerCmdLine.find(L"/extensions/antigravity/") != std::wstring::npos;
-            candidate.richQuotaLikely = cli || !ide;
-            for (PCWSTR flag : std::array<PCWSTR, 4>{
-                     L"https_server_port", L"server_port",
-                     L"https-server-port", L"server-port"}) {
-                std::wstring value = ParseCmdLineFlag(cmdLine, flag);
-                if (value.empty()) continue;
-                wchar_t* end = nullptr;
-                unsigned long port = wcstoul(value.c_str(), &end, 10);
-                if (end && !*end && port > 0 && port <= 65535 &&
-                    std::find(candidate.explicitMainPorts.begin(),
-                              candidate.explicitMainPorts.end(), (int)port) ==
-                        candidate.explicitMainPorts.end()) {
-                    candidate.explicitMainPorts.push_back((int)port);
-                }
-            }
-            for (PCWSTR flag : std::array<PCWSTR, 2>{
-                     L"extension_server_port", L"extension-server-port"}) {
-                std::wstring value = ParseCmdLineFlag(cmdLine, flag);
-                if (value.empty()) continue;
-                wchar_t* end = nullptr;
-                unsigned long port = wcstoul(value.c_str(), &end, 10);
-                if (end && !*end && port > 0 && port <= 65535) {
-                    candidate.extensionPort = (int)port;
-                    break;
-                }
-            }
-            candidates.push_back(std::move(candidate));
-        } while (Process32NextW(snap, &pe));
-    }
-    CloseHandle(snap);
-
-    std::stable_sort(candidates.begin(), candidates.end(),
-                     [](const Candidate& a, const Candidate& b) {
-                         return a.richQuotaLikely && !b.richQuotaLikely;
-                     });
-
-    AntigravityServerInfo legacyInfo;
-    for (auto& candidate : candidates) {
-        if (g_unloading) return false;
-        if (!candidate.richQuotaLikely && legacyInfo.port > 0) {
-            *info = std::move(legacyInfo);
-            return true;
+        }
+    } wipeCandidates{candidates};
+    bool tooManyCandidates = false;
+    for (const AntigravityProcessEntry& process : g_antigravitySystem.listProcesses()) {
+        if (stopRequested()) return false;
+        // Only the app's and the IDE's servers; the user's CLI sessions are never asked.
+        if (!IsAntigravityServerExe(process.exeName)) continue;
+        // Read before the command line, so a PID reused after this point is told apart.
+        const ULONGLONG creationTime = g_antigravitySystem.creationTime(process.pid);
+        if (!creationTime) continue;
+        std::wstring cmdLine = g_antigravitySystem.commandLine(process.pid);
+        if (cmdLine.empty()) continue;
+        // The command line can carry a token: it is wiped on every path out of this pass.
+        struct WipeOnExit {
+            std::wstring& text;
+            ~WipeOnExit() { WipeBuffer(text); }
+        } wipeCmdLine{cmdLine};
+        const CommandLineArguments arguments = ParseServerArguments(process.exeName, cmdLine);
+        const AntigravityServerIdentity identity = IdentifyAntigravityServer(process.exeName, cmdLine, arguments);
+        if (!identity.app) continue;
+        if (candidates.size() >= kAntigravityMaxCandidates) {
+            tooManyCandidates = true;
+            break;
         }
 
-        struct Endpoint {
-            int port;
-            bool secure;
-            const std::wstring* csrfToken;
-        };
-        std::vector<Endpoint> endpoints;
-        std::vector<int> ports = candidate.explicitMainPorts;
-        ports.erase(std::remove(ports.begin(), ports.end(), candidate.extensionPort),
-                    ports.end());
-        for (int port : FindAntigravityListeningPorts(candidate.pid)) {
+        std::wstring mainCsrf;
+        for (PCWSTR flag : std::array<PCWSTR, 2>{L"--csrf_token", L"--csrf-token"}) {
+            mainCsrf = arguments.Value(flag);
+            if (!mainCsrf.empty()) break;
+        }
+        std::wstring extensionCsrf;
+        for (PCWSTR flag : std::array<PCWSTR, 2>{
+                 L"--extension_server_csrf_token", L"--extension-server-csrf-token"}) {
+            extensionCsrf = arguments.Value(flag);
+            if (!extensionCsrf.empty()) break;
+        }
+        if ((!mainCsrf.empty() && mainCsrf.find_first_of(L"\r\n") != std::wstring::npos) ||
+            (!extensionCsrf.empty() &&
+             extensionCsrf.find_first_of(L"\r\n") != std::wstring::npos)) {
+            WipeBuffer(mainCsrf);
+            WipeBuffer(extensionCsrf);
+            continue;
+        }
+        Candidate candidate;
+        candidate.pid = process.pid;
+        candidate.creationTime = creationTime;
+        candidate.mainCsrfToken = std::move(mainCsrf);
+        candidate.extensionCsrfToken = std::move(extensionCsrf);
+        // Newer Antigravity builds pass the token through the environment, and the server
+        // writes it to a discovery file under <profile>\.gemini\<app data dir>\daemon.
+        if (candidate.mainCsrfToken.empty()) {
+            std::wstring appDataDir;
+            for (PCWSTR flag : std::array<PCWSTR, 2>{L"--app_data_dir", L"--app-data-dir"}) {
+                appDataDir = arguments.Value(flag);
+                if (!appDataDir.empty()) break;
+            }
+            if (appDataDir.empty()) appDataDir = L"antigravity";
+            wchar_t home[MAX_PATH];
+            DWORD homeLength = GetEnvironmentVariableW(L"USERPROFILE", home, ARRAYSIZE(home));
+            // One plain folder name only: no separators, drive or "." / "..".
+            if (homeLength > 0 && homeLength < ARRAYSIZE(home) && appDataDir.size() <= 64 &&
+                appDataDir.find_first_of(L"\\/:*?\"<>|") == std::wstring::npos &&
+                appDataDir.find_first_not_of(L'.') != std::wstring::npos) {
+                candidate.discoveryFolder =
+                    std::wstring(home, homeLength) + L"\\.gemini\\" + appDataDir + L"\\daemon";
+            }
+        }
+        if (candidate.mainCsrfToken.empty() && candidate.extensionCsrfToken.empty() &&
+            candidate.discoveryFolder.empty()) {
+            continue;
+        }
+        candidate.richQuotaLikely = identity.richQuotaLikely;
+        for (PCWSTR flag : std::array<PCWSTR, 5>{
+                 L"--https_server_port", L"--server_port",
+                 L"--https-server-port", L"--server-port", L"--hub-port"}) {
+            std::wstring value = arguments.Value(flag);
+            if (value.empty()) continue;
+            wchar_t* end = nullptr;
+            unsigned long port = wcstoul(value.c_str(), &end, 10);
+            if (end && !*end && port > 0 && port <= 65535 &&
+                std::find(candidate.explicitMainPorts.begin(),
+                          candidate.explicitMainPorts.end(), (int)port) ==
+                    candidate.explicitMainPorts.end()) {
+                candidate.explicitMainPorts.push_back((int)port);
+            }
+        }
+        for (PCWSTR flag : std::array<PCWSTR, 2>{
+                 L"--extension_server_port", L"--extension-server-port"}) {
+            std::wstring value = arguments.Value(flag);
+            if (value.empty()) continue;
+            wchar_t* end = nullptr;
+            unsigned long port = wcstoul(value.c_str(), &end, 10);
+            if (end && !*end && port > 0 && port <= 65535) {
+                candidate.extensionPort = (int)port;
+                break;
+            }
+        }
+        candidates.push_back(std::move(candidate));
+    }
+
+    std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
+        return a.richQuotaLikely && !b.richQuotaLikely;
+    });
+
+    struct Endpoint {
+        Candidate* candidate;
+        int port;
+        bool secure;
+        const std::wstring* csrfToken;
+        // Already asked, in this search or in the ones it continues.
+        bool summaryAsked = false;
+        bool statusAsked = false;
+        // The summary was asked in an earlier search: the server may have been starting.
+        bool summaryAskedBefore = false;
+    };
+    std::vector<Endpoint> endpoints;
+    for (auto& candidate : candidates) {
+        if (stopRequested()) return false;
+        std::vector<int> listeners = g_antigravitySystem.loopbackListeners(candidate.pid);
+        std::vector<int> ports;
+        // Explicit ports count only if this process listens on them.
+        for (int port : candidate.explicitMainPorts) {
+            if (port != candidate.extensionPort &&
+                std::find(listeners.begin(), listeners.end(), port) != listeners.end()) {
+                ports.push_back(port);
+            }
+        }
+        for (int port : listeners) {
             if (port == candidate.extensionPort) continue;
             if (std::find(ports.begin(), ports.end(), port) == ports.end()) ports.push_back(port);
         }
-        if (candidate.cli || !candidate.mainCsrfToken.empty()) {
+        // The discovery file is named after the server's HTTP port and names its PID and token.
+        // Files outlive their server and a later process can reuse the port, so only a file
+        // naming this candidate's PID counts.
+        if (candidate.mainCsrfToken.empty() && !candidate.discoveryFolder.empty()) {
             for (int port : ports) {
-                endpoints.push_back({port, true, &candidate.mainCsrfToken});
-                endpoints.push_back({port, false, &candidate.mainCsrfToken});
-            }
-        }
-        if (candidate.extensionPort > 0 && !candidate.extensionCsrfToken.empty()) {
-            endpoints.push_back(
-                {candidate.extensionPort, false, &candidate.extensionCsrfToken});
-        }
-
-        for (const auto& endpoint : endpoints) {
-            if (g_unloading) return false;
-            HttpResult quota = HttpRequestLocal(
-                endpoint.port, endpoint.secure,
-                L"/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
-                endpoint.csrfToken->c_str(), 1500);
-            if (!quota.ok) continue;
-            if (foundServer) *foundServer = true;
-
-            AccountData probeData;
-            if (quota.status == 200 &&
-                ParseAntigravityQuotaSummary(quota.body, &probeData, nullptr)) {
-                info->port = endpoint.port;
-                info->secure = endpoint.secure;
-                info->csrfToken = *endpoint.csrfToken;
-                info->quotaSource = AntigravityQuotaSource::Summary;
-                return true;
-            }
-
-            HttpResult status = HttpRequestLocal(
-                endpoint.port, endpoint.secure,
-                L"/exa.language_server_pb.LanguageServerService/GetUserStatus",
-                endpoint.csrfToken->c_str(), 1500);
-            if (!status.ok) continue;
-            if (foundServer) *foundServer = true;
-            probeData = {};
-            if (status.status == 200 &&
-                ParseAntigravityUserStatus(status.body, &probeData, nullptr) &&
-                (probeData.win5h.pct >= 0 || probeData.winWeek.pct >= 0 ||
-                 probeData.antigravityThirdParty5h.pct >= 0 ||
-                 probeData.antigravityThirdPartyWeek.pct >= 0)) {
-                legacyInfo.port = endpoint.port;
-                legacyInfo.secure = endpoint.secure;
-                legacyInfo.csrfToken = *endpoint.csrfToken;
-                legacyInfo.quotaSource = AntigravityQuotaSource::UserStatus;
-                if (!candidate.richQuotaLikely) {
-                    *info = std::move(legacyInfo);
-                    return true;
+                if (stopRequested()) return false;
+                std::wstring path =
+                    candidate.discoveryFolder + L"\\hub_" + std::to_wstring(port) + L".json";
+                HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
+                                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                          nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (file == INVALID_HANDLE_VALUE) continue;
+                std::string text(4096, '\0');
+                DWORD read = 0;
+                LARGE_INTEGER size{};
+                bool ok = GetFileSizeEx(file, &size) && size.QuadPart > 0 &&
+                          size.QuadPart < (LONGLONG)text.size() &&
+                          ReadFile(file, text.data(), (DWORD)text.size(), &read, nullptr);
+                CloseHandle(file);
+                if (!ok) {
+                    WipeBuffer(text);
+                    continue;
                 }
+                text.resize(read);
+                std::wstring token;
+                double pid = -1;
+                try {
+                    auto discovery = JsonObject::Parse(Utf8ToWide(text));
+                    token = GetStr(discovery, L"csrfToken");
+                    pid = GetNum(discovery, L"pid");
+                } catch (...) {
+                    // Not a discovery file.
+                }
+                WipeBuffer(text);
+                if (pid == (double)candidate.pid && !token.empty() && token.size() <= 256 &&
+                    token.find_first_of(L"\r\n") == std::wstring::npos) {
+                    candidate.mainCsrfToken = std::move(token);
+                    // This is the server's own port: ask it first.
+                    std::rotate(ports.begin(), std::find(ports.begin(), ports.end(), port),
+                                std::find(ports.begin(), ports.end(), port) + 1);
+                    break;
+                }
+                WipeBuffer(token);
             }
         }
+        if (!candidate.mainCsrfToken.empty()) {
+            for (int port : ports) {
+                endpoints.push_back({&candidate, port, true, &candidate.mainCsrfToken});
+                endpoints.push_back({&candidate, port, false, &candidate.mainCsrfToken});
+            }
+        }
+        // The extension port is used only if this process listens on it (checked per request).
+        if (candidate.extensionPort > 0 && !candidate.extensionCsrfToken.empty()) {
+            endpoints.push_back({&candidate, candidate.extensionPort, false, &candidate.extensionCsrfToken});
+        }
     }
-    if (legacyInfo.port > 0) {
-        *info = std::move(legacyInfo);
+    std::vector<Endpoint*> askedBefore;
+    for (Endpoint& endpoint : endpoints) {
+        for (const AntigravityAskedPort& asked : g_antigravityAskedPorts) {
+            if (asked.pid != endpoint.candidate->pid || asked.creationTime != endpoint.candidate->creationTime ||
+                asked.port != endpoint.port || asked.secure != endpoint.secure) {
+                continue;
+            }
+            endpoint.summaryAsked = endpoint.summaryAskedBefore = asked.summary;
+            endpoint.statusAsked = asked.status;
+            askedBefore.push_back(&endpoint);
+        }
+    }
+    g_antigravityAskedPorts.clear();
+
+    int probes = 0;
+    bool budgetExhausted = false;
+    // One request, if the endpoint is still owned by its candidate and the budget allows it.
+    auto request = [&](const Endpoint& endpoint, PCWSTR path, HttpResult* result) {
+        if (stopRequested()) return false;
+        DWORD left = timeLeft();
+        if (probes >= kAntigravityMaxProbes || left == 0) {
+            budgetExhausted = true;
+            return false;
+        }
+        if (!AntigravityEndpointOwned(endpoint.candidate->pid, endpoint.candidate->creationTime,
+                                      endpoint.port)) {
+            return false;
+        }
+        ++probes;
+        *result = HttpRequestLocal(endpoint.port, endpoint.secure, path, endpoint.csrfToken->c_str(),
+                                   std::min<DWORD>(1500, left), deadline);
         return true;
+    };
+    auto take = [&](AntigravityServerInfo* out, const Endpoint& endpoint, AntigravityQuotaSource source,
+                    const AccountData& reading) {
+        out->port = endpoint.port;
+        out->secure = endpoint.secure;
+        out->csrfToken = *endpoint.csrfToken;
+        out->quotaSource = source;
+        out->pid = endpoint.candidate->pid;
+        out->creationTime = endpoint.candidate->creationTime;
+        out->coverage = AntigravityCoverage(reading);
+    };
+
+    // The best server that answers only the older status request: used if none has the summary.
+    AntigravityServerInfo legacyInfo;
+    // A fallback found but not used still holds a token copy: wiped on every way out.
+    struct WipeLegacy {
+        AntigravityServerInfo& info;
+        ~WipeLegacy() { WipeBuffer(info.csrfToken); }
+    } wipeLegacy{legacyInfo};
+    bool summaryFound = false;
+    auto over = [&] { return summaryFound || budgetExhausted || stopRequested(); };
+    // Whether the server answered.
+    auto probeSummary = [&](Endpoint& endpoint) {
+        HttpResult quota;
+        const bool sent = request(endpoint, L"/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary", &quota);
+        // Not sent for lack of budget: the next search asks.
+        if (over()) return false;
+        endpoint.summaryAsked = true;
+        endpoint.summaryAskedBefore = false;
+        // The process or its port is gone.
+        if (!sent) endpoint.statusAsked = true;
+        if (!sent || !quota.ok) return false;
+        if (foundServer) *foundServer = true;
+        AccountData probeData;
+        if (quota.status == 200 && ParseAntigravityQuotaSummary(quota.body, &probeData, nullptr)) {
+            take(info, endpoint, AntigravityQuotaSource::Summary, probeData);
+            summaryFound = true;
+        }
+        return true;
+    };
+    auto probeStatus = [&](Endpoint& endpoint) {
+        HttpResult status;
+        const bool sent = request(endpoint, L"/exa.language_server_pb.LanguageServerService/GetUserStatus", &status);
+        if (!budgetExhausted) endpoint.statusAsked = true;
+        if (!sent || !status.ok) return false;
+        if (foundServer) *foundServer = true;
+        AccountData probeData;
+        if (status.status == 200 && ParseAntigravityUserStatus(status.body, &probeData, nullptr) &&
+            (probeData.win5h.pct >= 0 || probeData.winWeek.pct >= 0 ||
+             probeData.antigravityThirdParty5h.pct >= 0 ||
+             probeData.antigravityThirdPartyWeek.pct >= 0)) {
+            endpoint.candidate->gaveStatus = true;
+            if (legacyInfo.port == 0 ||
+                CoversMoreAntigravityQuotas(AntigravityCoverage(probeData), legacyInfo.coverage)) {
+                WipeBuffer(legacyInfo.csrfToken);
+                take(&legacyInfo, endpoint, AntigravityQuotaSource::UserStatus, probeData);
+            }
+        }
+        return true;
+    };
+    // The IDE's language servers are asked only while no other server has given a reading.
+    auto skipped = [&](const Endpoint& endpoint) {
+        return !endpoint.candidate->richQuotaLikely && legacyInfo.port > 0;
+    };
+    // Asks every endpoint what it hasn't been asked yet.
+    auto askRemaining = [&] {
+        for (Endpoint& endpoint : endpoints) {
+            if (over()) return;
+            if (endpoint.summaryAsked || skipped(endpoint)) continue;
+            // One that doesn't answer is asked for the status in a second pass, if no other gives a reading.
+            if (probeSummary(endpoint) && !summaryFound) probeStatus(endpoint);
+        }
+        if (legacyInfo.port > 0) return;
+        for (Endpoint& endpoint : endpoints) {
+            if (over()) return;
+            if (endpoint.statusAsked || endpoint.candidate->gaveStatus || skipped(endpoint)) continue;
+            if (probeStatus(endpoint) && endpoint.summaryAskedBefore) {
+                // Still pending if the budget ends first.
+                endpoint.summaryAsked = false;
+                probeSummary(endpoint);
+            }
+        }
+    };
+    askRemaining();
+    // No summary in the rest: the servers asked before this search can have changed since then.
+    if (again && !over() && !askedBefore.empty()) {
+        for (Endpoint* endpoint : askedBefore) endpoint->summaryAsked = endpoint->statusAsked = false;
+        askRemaining();
     }
-    return false;
+    if (!summaryFound && stopRequested()) return false;
+
+    const bool found = summaryFound || legacyInfo.port > 0;
+    if (budgetExhausted && !summaryFound) {
+        const bool complete = std::all_of(endpoints.begin(), endpoints.end(), [&](const Endpoint& endpoint) {
+            return skipped(endpoint) || (endpoint.summaryAsked && (endpoint.statusAsked || legacyInfo.port > 0));
+        });
+        // A reading from the status doesn't end the search for one with the summary.
+        for (const Endpoint& endpoint : endpoints) {
+            if (complete || !(endpoint.summaryAsked || endpoint.statusAsked)) continue;
+            g_antigravityAskedPorts.push_back({endpoint.candidate->pid, endpoint.candidate->creationTime, endpoint.port,
+                                               endpoint.secure, endpoint.summaryAsked, endpoint.statusAsked});
+        }
+    }
+    // A server left out by the limit may be the one that works, so "not running" would be wrong.
+    if (!found && (budgetExhausted || tooManyCandidates) && foundServer) *foundServer = true;
+    if (!summaryFound && found) *info = std::move(legacyInfo);
+    return found;
 }
 
 // The language server is loopback-only and may use a self-signed HTTPS certificate.
+// Each phase waits at most `timeoutMs`, and the whole request, body included, ends by `deadlineMs`
+// (GetTickCount64): a response still arriving then fails.
 static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR csrfToken,
-                                   DWORD timeoutMs) {
+                                   DWORD timeoutMs, ULONGLONG deadlineMs) {
+    auto pastDeadline = [deadlineMs] { return deadlineMs && GetTickCount64() >= deadlineMs; };
+    // The request's timeouts are lowered to the time left before each blocking WinHTTP call. False
+    // when the deadline has passed or the timeouts can't be set; the request then fails. The call in
+    // progress at the deadline can still end later: WinHTTP may round a timeout up (4 s steps were
+    // measured), and headers that arrive a few bytes at a time restart it. It isn't cut short:
+    // closing a synchronous request from another thread is a race that WinHTTP doesn't support.
+    auto fitTimeouts = [&](HINTERNET handle) {
+        if (!deadlineMs) return true;
+        ULONGLONG now = GetTickCount64();
+        if (now >= deadlineMs) return false;
+        int wait = (int)std::min<ULONGLONG>(std::min<ULONGLONG>(timeoutMs, deadlineMs - now), INT_MAX);
+        return WinHttpSetTimeouts(handle, wait, wait, wait, wait) != FALSE;
+    };
     HttpResult res;
     HINTERNET ses = WinHttpOpen(L"taskbar-ai-usage/1.0", WINHTTP_ACCESS_TYPE_NO_PROXY,
                                 WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
@@ -7706,6 +8209,13 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
                       SECURITY_FLAG_IGNORE_CERT_WRONG_USAGE;
         WinHttpSetOption(req, WINHTTP_OPTION_SECURITY_FLAGS, &flags, sizeof(flags));
     }
+    // A redirect would send the token elsewhere; the request isn't sent if this can't be set.
+    DWORD redirectPolicy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    if (req && !WinHttpSetOption(req, WINHTTP_OPTION_REDIRECT_POLICY, &redirectPolicy,
+                                 sizeof(redirectPolicy))) {
+        if (UntrackHttpHandle(req)) WinHttpCloseHandle(req);
+        req = nullptr;
+    }
 
     std::string body =
         R"({"metadata":{"ideName":"antigravity","extensionName":"antigravity","ideVersion":"unknown","locale":"en"}})";
@@ -7716,10 +8226,10 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
         headers += L"\r\n";
     }
 
-    if (!g_unloading && req &&
+    if (!g_unloading && req && fitTimeouts(req) &&
         WinHttpSendRequest(req, headers.c_str(), (DWORD)headers.size(),
                            (LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) &&
-        WinHttpReceiveResponse(req, nullptr)) {
+        fitTimeouts(req) && WinHttpReceiveResponse(req, nullptr)) {
         DWORD status = 0, sz = sizeof(status);
         WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                             WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz,
@@ -7728,6 +8238,7 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
 
         bool bodyOk = true;
         for (;;) {
+            if (g_unloading || !fitTimeouts(req)) { bodyOk = false; break; }
             DWORD available = 0;
             if (!WinHttpQueryDataAvailable(req, &available)) { bodyOk = false; break; }
             if (!available) break;
@@ -7741,13 +8252,166 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
             res.body.resize(prev + read);
             if (!read) break;
         }
-        res.ok = bodyOk;
+        res.ok = bodyOk && !pastDeadline();
     }
 
     if (req && UntrackHttpHandle(req)) WinHttpCloseHandle(req);
     if (con && UntrackHttpHandle(con)) WinHttpCloseHandle(con);
     if (ses && UntrackHttpHandle(ses)) WinHttpCloseHandle(ses);
     return res;
+}
+
+static bool ShouldReplaceAntigravityWindow(const WindowUsage& current, const WindowUsage& candidate) {
+    if (current.pct < candidate.pct) return true;
+    if (current.pct > candidate.pct) return false;
+    return candidate.resetUnixMs > 0 &&
+           (current.resetUnixMs == 0 || candidate.resetUnixMs < current.resetUnixMs);
+}
+
+static void CollectAntigravityImageModels(const JsonObject& obj, std::vector<std::wstring>* out) {
+    if (!obj) return;
+    for (PCWSTR key : {L"imageGenerationModelIds", L"image_generation_model_ids"}) {
+        if (!obj.HasKey(key) || obj.GetNamedValue(key).ValueType() != JsonValueType::Array) continue;
+        auto ids = obj.GetNamedArray(key);
+        for (uint32_t i = 0; i < ids.Size() && out->size() < 64; ++i) {
+            if (ids.GetAt(i).ValueType() == JsonValueType::String)
+                out->emplace_back(ids.GetAt(i).GetString());
+        }
+    }
+}
+
+static bool IsAntigravityExcludedModel(const std::wstring& lowerIdentity) {
+    for (PCWSTR token : {L"lite", L"autocomplete", L"image", L"embedding", L"veo", L"tts"}) {
+        if (lowerIdentity.find(token) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
+static bool HasAntigravityQuota(const AccountData& d) {
+    return d.win5h.pct >= 0 || d.winWeek.pct >= 0 ||
+           d.antigravityThirdParty5h.pct >= 0 || d.antigravityThirdPartyWeek.pct >= 0 ||
+           !d.antigravityOtherQuotas.empty();
+}
+
+// A reading is complete when it has at least one Gemini window.
+static bool HasAntigravityGemini(const AccountData& d) {
+    return d.win5h.pct >= 0 || d.winWeek.pct >= 0;
+}
+
+enum class AntigravityFraction { Absent, Valid, Invalid };
+
+// Reads the first of `keys` that is present and not null. A fraction that is present but is not a
+// number from 0 to 1 is Invalid: the quota is skipped rather than read as used up.
+static AntigravityFraction ReadAntigravityFraction(const JsonObject& obj,
+                                                   std::initializer_list<PCWSTR> keys,
+                                                   double* out) {
+    if (!obj) return AntigravityFraction::Absent;
+    for (PCWSTR key : keys) {
+        if (!obj.HasKey(key)) continue;
+        auto value = obj.GetNamedValue(key);
+        if (value.ValueType() == JsonValueType::Null) continue;
+        if (value.ValueType() != JsonValueType::Number) return AntigravityFraction::Invalid;
+        double v = value.GetNumber();
+        if (!std::isfinite(v) || v < 0 || v > 1) return AntigravityFraction::Invalid;
+        *out = v;
+        return AntigravityFraction::Valid;
+    }
+    return AntigravityFraction::Absent;
+}
+
+static bool HasAntigravityNonNullKey(const JsonObject& obj, std::initializer_list<PCWSTR> keys) {
+    if (!obj) return false;
+    for (PCWSTR key : keys) {
+        if (obj.HasKey(key) && obj.GetNamedValue(key).ValueType() != JsonValueType::Null) return true;
+    }
+    return false;
+}
+
+// A count instead of a fraction (`remaining_amount`) can't be drawn as a share of the window.
+static bool HasAntigravityRemainingAmount(const JsonObject& obj) {
+    return HasAntigravityNonNullKey(obj, {L"remainingAmount", L"remaining_amount"});
+}
+
+// The share left: on the object, in its `remaining`, or as `remaining`'s case and value. `count` is set
+// when the object says what is left in another form.
+static AntigravityFraction ReadAntigravityRemaining(const JsonObject& quota, double* out, bool* count) {
+    auto nested = GetObj(quota, L"remaining");
+    const std::wstring nestedCase = GetStr(nested, L"case");
+    const bool fractionCase = nestedCase == L"remainingFraction" || nestedCase == L"remaining_fraction";
+    auto fraction = ReadAntigravityFraction(quota, {L"remainingFraction", L"remaining_fraction"}, out);
+    if (fraction == AntigravityFraction::Absent) {
+        fraction = ReadAntigravityFraction(nested, {L"remainingFraction", L"remaining_fraction"}, out);
+    }
+    if (fraction == AntigravityFraction::Absent && fractionCase) {
+        fraction = ReadAntigravityFraction(nested, {L"value"}, out);
+    }
+    *count = (!nestedCase.empty() && !fractionCase) || HasAntigravityRemainingAmount(quota) ||
+             HasAntigravityRemainingAmount(nested);
+    return fraction;
+}
+
+// The reset string, or empty. Non-string values count as absent.
+static std::wstring GetAntigravityReset(const JsonObject& obj) {
+    std::wstring reset = GetStr(obj, L"resetTime");
+    if (reset.empty()) reset = GetStr(obj, L"reset_time");
+    return reset;
+}
+
+// An absent, null or empty reset, or the Unix epoch in any form, means the window has no reset yet.
+// A reset of another type is malformed, not unset.
+static bool IsAntigravityResetUnset(const JsonObject& bucket, const JsonObject& nested,
+                                    const std::wstring& reset) {
+    if (!reset.empty()) {
+        return reset.rfind(L"1970-01-01T00:00:00", 0) == 0 && ParseIso8601Ms(reset) == 0;
+    }
+    for (const JsonObject* obj : {&bucket, &nested}) {
+        if (!*obj) continue;
+        for (PCWSTR key : {L"resetTime", L"reset_time"}) {
+            if (!obj->HasKey(key)) continue;
+            auto type = obj->GetNamedValue(key).ValueType();
+            if (type != JsonValueType::Null && type != JsonValueType::String) return false;
+        }
+    }
+    return true;
+}
+
+// The payload a parser reads: `agy usage --json` nests it under command.data (its `response` is a
+// string, but a future object there must not hide the data); the app wraps it in `response`. The
+// first one with quotas is read, alone.
+static JsonObject AntigravityPayload(const JsonObject& root, bool allowSummaryKey) {
+    auto hasQuotas = [](const JsonObject& payload) {
+        for (PCWSTR key : {L"groups", L"buckets"}) {
+            if (payload.HasKey(key) && payload.GetNamedValue(key).ValueType() == JsonValueType::Array &&
+                payload.GetNamedArray(key).Size() > 0) {
+                return true;
+            }
+        }
+        auto models = GetObj(payload, L"models");
+        return models && models.Size() > 0;
+    };
+    auto command = GetObj(root, L"command");
+    JsonObject first{nullptr};
+    for (const JsonObject& payload : {command ? GetObj(command, L"data") : JsonObject{nullptr}, GetObj(root, L"response"),
+                                      allowSummaryKey ? GetObj(root, L"summary") : JsonObject{nullptr}}) {
+        if (!payload) continue;
+        if (hasQuotas(payload)) return payload;
+        if (!first) first = payload;
+    }
+    return first && !hasQuotas(root) ? first : root;
+}
+
+// An additional quota that matches a pool the flyout already shows (same usage and reset) is that
+// pool listed again under another name: the app reports a quota per model in its picker, and
+// entries such as "Orchestrator (Neon)" draw from the Gemini pool. Such rows are not shown.
+static bool IsAntigravityPoolDuplicate(const AccountData& d, const WindowUsage& usage) {
+    for (const WindowUsage* pool : {&d.win5h, &d.winWeek, &d.antigravityThirdParty5h,
+                                    &d.antigravityThirdPartyWeek}) {
+        if (pool->pct < 0 || pool->resetUnixMs == 0 || usage.resetUnixMs == 0) continue;
+        ULONGLONG apart = pool->resetUnixMs > usage.resetUnixMs ? pool->resetUnixMs - usage.resetUnixMs
+                                                                : usage.resetUnixMs - pool->resetUnixMs;
+        if (apart <= 60000 && std::fabs(pool->pct - usage.pct) < 0.5) return true;
+    }
+    return false;
 }
 
 // Unknown quotas are kept as rows, with a limit for abnormal responses.
@@ -7767,9 +8431,8 @@ static void AddAntigravityOtherQuota(AccountData* d, const std::wstring& name,
 static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d, std::wstring* error) {
     try {
         auto root = JsonObject::Parse(Utf8ToWide(body));
-        JsonObject summary = root;
-        if (auto response = GetObj(root, L"response")) summary = response;
-        else if (auto wrapped = GetObj(root, L"summary")) summary = wrapped;
+        // `agy usage --json` nests the same groups under command.data, with snake_case fields.
+        JsonObject summary = AntigravityPayload(root, true);
         bool parsed = false;
         auto endsWith = [](const std::wstring& value, PCWSTR suffix) {
             size_t n = wcslen(suffix);
@@ -7777,6 +8440,7 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
         };
         auto parseBuckets = [&](const JsonObject& group) {
             std::wstring groupName = GetStr(group, L"displayName");
+            if (groupName.empty()) groupName = GetStr(group, L"name");
             std::wstring lowerGroup = groupName;
             std::transform(lowerGroup.begin(), lowerGroup.end(), lowerGroup.begin(), towlower);
             if (!group.HasKey(L"buckets") || group.GetNamedValue(L"buckets").ValueType() != JsonValueType::Array) return;
@@ -7786,6 +8450,7 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                 auto bucket = buckets.GetAt(j).GetObject();
                 if (GetBool(bucket, L"disabled")) continue;
                 std::wstring bucketId = GetStr(bucket, L"bucketId");
+                if (bucketId.empty()) bucketId = GetStr(bucket, L"id");
                 std::wstring window = GetStr(bucket, L"window");
                 std::transform(bucketId.begin(), bucketId.end(), bucketId.begin(), towlower);
                 std::transform(window.begin(), window.end(), window.begin(), towlower);
@@ -7798,19 +8463,28 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                     (bucketId.rfind(L"3p-", 0) != 0 && lowerGroup.find(L"gemini") != std::wstring::npos);
                 bool third = bucketId.rfind(L"3p-", 0) == 0 || (!gemini &&
                     (lowerGroup.find(L"claude") != std::wstring::npos || lowerGroup.find(L"gpt") != std::wstring::npos));
-                double remaining = GetNum(bucket, L"remainingFraction", -1);
-                std::wstring reset = GetStr(bucket, L"resetTime");
-                if (auto nested = GetObj(bucket, L"remaining")) {
-                    if (remaining < 0) remaining = GetNum(nested, L"remainingFraction", -1);
-                    if (remaining < 0 && GetStr(nested, L"case") == L"remainingFraction") remaining = GetNum(nested, L"value", -1);
-                    if (reset.empty()) reset = GetStr(nested, L"resetTime");
+                auto nested = GetObj(bucket, L"remaining");
+                double remaining = -1;
+                bool count = false;
+                const auto fraction = ReadAntigravityRemaining(bucket, &remaining, &count);
+                if (fraction == AntigravityFraction::Invalid) continue;
+                std::wstring reset = GetAntigravityReset(bucket);
+                if (reset.empty()) reset = GetAntigravityReset(nested);
+                const ULONGLONG resetMs = ParseIso8601Ms(reset);
+                if (fraction == AntigravityFraction::Absent) {
+                    // JSON from a proto3 message omits a zero: an exhausted bucket has only its
+                    // reset.
+                    if (count || resetMs == 0) continue;
+                    remaining = 0;
                 }
-                if (!std::isfinite(remaining) || remaining < 0 || remaining > 1) continue;
                 WindowUsage usage;
                 usage.pct = (1.0 - remaining) * 100.0;
-                usage.resetUnixMs = ParseIso8601Ms(reset);
+                usage.resetUnixMs = resetMs;
                 usage.windowDurationMs = weekly ? kWeeklyWindowMs : five ? kFiveHourWindowMs :
                     three ? 3ULL * 60 * 60 * 1000 : one ? 60ULL * 60 * 1000 : 0;
+                // Proto3 omits an unset reset timestamp (and `agy usage` emits the Unix epoch); at
+                // 0% used that means the window has not started.
+                usage.notYetStarted = usage.pct == 0 && IsAntigravityResetUnset(bucket, nested, reset);
                 WindowUsage* target = nullptr;
                 if (weekly || session) {
                     if (gemini) target = weekly ? &d->winWeek : &d->win5h;
@@ -7818,10 +8492,11 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                 }
                 if (target) {
                     // If Google publishes separate models, the arc keeps the limiting bucket.
-                    if (target->pct < usage.pct) *target = usage;
+                    if (ShouldReplaceAntigravityWindow(*target, usage)) *target = usage;
                 } else {
-                    std::wstring name = groupName.empty() ? GetStr(bucket, L"displayName") : groupName;
                     std::wstring detail = GetStr(bucket, L"displayName");
+                    if (detail.empty()) detail = GetStr(bucket, L"name");
+                    std::wstring name = groupName.empty() ? detail : groupName;
                     if (!detail.empty() && detail != name) name += L" / " + detail;
                     if (name.empty()) name = bucketId;
                     if (weekly) name += L" / " + std::wstring(Tr(Str::CommonWeekly));
@@ -7853,52 +8528,99 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
     }
 }
 
-// Both fetchAvailableModels and the older server publish session and weekly quotas.
+// Both fetchAvailableModels and the older server publish session and weekly quotas. `identity` (lower
+// case, label plus model id) classifies the model; an unclassified quota is shown as `rowName`.
 static bool ParseAntigravityModelQuota(const JsonObject& config, const std::wstring& identity,
+                                      const std::wstring& rowName,
                                       const std::wstring& provider, AccountData* d,
                                       const std::array<bool, 4>& present) {
     bool gemini = provider == L"MODEL_PROVIDER_GOOGLE" || identity.find(L"gemini") != std::wstring::npos;
     bool third = provider == L"MODEL_PROVIDER_ANTHROPIC" || provider == L"MODEL_PROVIDER_OPENAI" ||
         identity.find(L"claude") != std::wstring::npos || identity.find(L"gpt") != std::wstring::npos ||
         identity.find(L"openai") != std::wstring::npos;
+    const bool hasWeeklyQuota = GetObj(config, L"weeklyQuotaInfo") != nullptr ||
+                                GetObj(config, L"weekly_quota_info") != nullptr;
     bool parsed = false;
     for (bool weekly : {false, true}) {
         auto quota = GetObj(config, weekly ? L"weeklyQuotaInfo" : L"quotaInfo");
+        if (!quota) quota = GetObj(config, weekly ? L"weekly_quota_info" : L"quota_info");
         if (!quota) continue;
-        double remaining = GetNum(quota, L"remainingFraction", -1);
-        std::wstring reset = GetStr(quota, L"resetTime");
-        // The older proto omits an exhausted zero; resetTime confirms the quota.
-        if (remaining < 0 && !reset.empty()) remaining = 0;
-        if (!std::isfinite(remaining) || remaining < 0 || remaining > 1) continue;
-        WindowUsage usage{(1.0 - remaining) * 100.0, ParseIso8601Ms(reset), weekly ? kWeeklyWindowMs : 0};
+        double remaining = -1;
+        bool count = false;
+        const auto fraction = ReadAntigravityRemaining(quota, &remaining, &count);
+        if (fraction == AntigravityFraction::Invalid) continue;
+        std::wstring reset = GetAntigravityReset(quota);
+        ULONGLONG resetMs = ParseIso8601Ms(reset);
+        // The older proto omits an exhausted zero; a valid resetTime confirms the quota.
+        if (fraction == AntigravityFraction::Absent) {
+            if (resetMs == 0 || count) continue;
+            remaining = 0;
+        }
+        // If the summary already gave Gemini's weekly quota and a model exposes only a single
+        // quotaInfo with the same reset time, skip duplicating the weekly quota into the 5h slot.
+        if (gemini && !weekly && !hasWeeklyQuota && present[1] &&
+            d->winWeek.resetUnixMs > 0 && resetMs > 0 &&
+            (resetMs > d->winWeek.resetUnixMs ? resetMs - d->winWeek.resetUnixMs
+                                              : d->winWeek.resetUnixMs - resetMs) <= 60000) {
+            continue;
+        }
+        WindowUsage usage{(1.0 - remaining) * 100.0, resetMs, weekly ? kWeeklyWindowMs : 0};
         int index = gemini ? (weekly ? 1 : 0) : third ? (weekly ? 3 : 2) : -1;
         if (index >= 0) {
             WindowUsage* targets[] = {&d->win5h, &d->winWeek, &d->antigravityThirdParty5h, &d->antigravityThirdPartyWeek};
-            if (!present[index] && targets[index]->pct < usage.pct) *targets[index] = usage;
+            if (!present[index] && ShouldReplaceAntigravityWindow(*targets[index], usage)) {
+                *targets[index] = usage;
+            }
         } else {
-            AddAntigravityOtherQuota(d, identity + (weekly ? L" / " + std::wstring(Tr(Str::CommonWeekly)) : L""), usage);
+            AddAntigravityOtherQuota(d, rowName + (weekly ? L" / " + std::wstring(Tr(Str::CommonWeekly)) : L""), usage);
         }
         parsed = true;
     }
     return parsed;
 }
 
-static bool ParseAntigravityAvailableModels(const std::string& body, AccountData* d) {
+// Gemini readings only: the Claude/GPT pool comes from the quota summary.
+static bool ParseAntigravityGeminiModelList(const JsonObject& root, AccountData* d) {
+    if (!root) return false;
+    auto models = GetObj(root, L"models");
+    if (!models) return false;
+    std::vector<std::wstring> imageModels;
+    CollectAntigravityImageModels(root, &imageModels);
+    const std::array<bool, 4> present{d->win5h.pct >= 0, d->winWeek.pct >= 0, true, true};
+    bool parsed = false;
+    uint32_t count = 0;
+    for (const auto& entry : models) {
+        if (++count > 256) break;
+        if (entry.Value().ValueType() != JsonValueType::Object) continue;
+        auto config = entry.Value().GetObject();
+        std::wstring key(entry.Key());
+        if (GetBool(config, L"disabled") ||
+            std::find(imageModels.begin(), imageModels.end(), key) != imageModels.end()) {
+            continue;
+        }
+        std::wstring provider = GetStr(config, L"modelProvider");
+        if (provider.empty()) provider = GetStr(config, L"model_provider");
+        std::wstring displayName = GetStr(config, L"displayName");
+        if (displayName.empty()) displayName = GetStr(config, L"display_name");
+        std::wstring identity = displayName.empty() ? key : key + L" " + displayName;
+        const std::wstring rowName = displayName.empty() ? key : displayName;
+        std::transform(identity.begin(), identity.end(), identity.begin(), towlower);
+        if (IsAntigravityExcludedModel(identity)) continue;
+        const bool isGoogle = provider == L"MODEL_PROVIDER_GOOGLE" ||
+                              (provider.empty() && identity.find(L"gemini") != std::wstring::npos);
+        if (!isGoogle) continue;
+        parsed = ParseAntigravityModelQuota(config, identity, rowName, L"MODEL_PROVIDER_GOOGLE", d, present) || parsed;
+    }
+    return parsed;
+}
+
+// A paid plan's quota summary has no Gemini group: its Gemini quota is reported per model.
+// Fills the Gemini readings that are still missing from the model list, leaving the summary's
+// Claude/GPT pool as it is. Lite, autocomplete and image models have quotas of their own.
+static bool ParseAntigravityGeminiModelQuota(const std::string& body, AccountData* d) {
     try {
         auto root = JsonObject::Parse(Utf8ToWide(body));
-        auto models = GetObj(root, L"models");
-        if (!models) return false;
-        bool parsed = false;
-        uint32_t count = 0;
-        for (const auto& entry : models) {
-            if (++count > 256) break;
-            if (entry.Value().ValueType() != JsonValueType::Object) continue;
-            auto config = entry.Value().GetObject();
-            std::wstring identity(entry.Key());
-            std::transform(identity.begin(), identity.end(), identity.begin(), towlower);
-            parsed = ParseAntigravityModelQuota(config, identity, GetStr(config, L"modelProvider"), d, {}) || parsed;
-        }
-        return parsed;
+        return ParseAntigravityGeminiModelList(AntigravityPayload(root, false), d);
     } catch (...) { return false; }
 }
 
@@ -7934,6 +8656,10 @@ static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
         if (!plan.empty()) d->plan = std::move(plan);
 
         auto configData = GetObj(userStatus, L"cascadeModelConfigData");
+        std::vector<std::wstring> imageModels;
+        CollectAntigravityImageModels(payload, &imageModels);
+        CollectAntigravityImageModels(userStatus, &imageModels);
+        CollectAntigravityImageModels(configData, &imageModels);
         if (configData && configData.HasKey(L"clientModelConfigs")) {
             auto configsValue = configData.GetNamedValue(L"clientModelConfigs");
             if (configsValue.ValueType() == JsonValueType::Array) {
@@ -7941,19 +8667,27 @@ static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
                 for (uint32_t i = 0; i < configs.Size(); i++) {
                     if (configs.GetAt(i).ValueType() != JsonValueType::Object) continue;
                     auto config = configs.GetAt(i).GetObject();
-                    std::wstring identity = GetStr(config, L"label");
+                    if (GetBool(config, L"disabled")) continue;
+                    std::wstring modelId;
+                    const std::wstring label = GetStr(config, L"label");
+                    std::wstring identity = label;
                     if (auto modelOrAlias = GetObj(config, L"modelOrAlias")) {
-                        identity += L" " + GetStr(modelOrAlias, L"model");
+                        modelId = GetStr(modelOrAlias, L"model");
+                        if (!modelId.empty()) identity += L" " + modelId;
+                    }
+                    // The row shows the app's own label; the model id is internal.
+                    const std::wstring rowName = label.empty() ? modelId : label;
+                    if (!modelId.empty() &&
+                        std::find(imageModels.begin(), imageModels.end(), modelId) != imageModels.end()) {
+                        continue;
                     }
                     std::transform(identity.begin(), identity.end(), identity.begin(),
                                    [](wchar_t ch) { return (wchar_t)towlower(ch); });
-                    if (identity.find(L"lite") != std::wstring::npos ||
-                        identity.find(L"autocomplete") != std::wstring::npos ||
-                        identity.find(L"image") != std::wstring::npos) {
+                    if (IsAntigravityExcludedModel(identity)) {
                         continue;
                     }
 
-                    ParseAntigravityModelQuota(config, identity, GetStr(config, L"modelProvider"), d, present);
+                    ParseAntigravityModelQuota(config, identity, rowName, GetStr(config, L"modelProvider"), d, present);
                 }
             }
         }
@@ -7964,30 +8698,760 @@ static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
     }
 }
 
-static void FetchAntigravityLocalAccount(AccountData* d) {
+// Known install locations of the Antigravity CLI, in order: its own installer, then WinGet (per
+// user, then machine-wide; the package folder before WinGet's alias). Never PATH, the current
+// directory or WinGet's settings. The folders can be user-writable, so this makes lookup
+// deterministic, not a check of authenticity. Empty bases are skipped.
+static std::wstring FindAgyCliIn(const std::wstring& localAppData, const std::wstring& programFiles) {
+    static constexpr PCWSTR kWinGetPackage =
+        L"\\WinGet\\Packages\\Google.AntigravityCLI_Microsoft.Winget.Source_8wekyb3d8bbwe\\agy.exe";
+    std::wstring candidates[5];
+    if (!localAppData.empty()) {
+        candidates[0] = localAppData + L"\\agy\\bin\\agy.exe";
+        candidates[1] = localAppData + L"\\Microsoft" + kWinGetPackage;
+        candidates[2] = localAppData + L"\\Microsoft\\WinGet\\Links\\agy.exe";
+    }
+    if (!programFiles.empty()) {
+        candidates[3] = programFiles + kWinGetPackage;
+        candidates[4] = programFiles + L"\\WinGet\\Links\\agy.exe";
+    }
+    for (const std::wstring& path : candidates) {
+        if (path.empty()) continue;
+        // For a symbolic link these are the link's own attributes, so its target is opened below.
+        DWORD attributes = GetFileAttributesW(path.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+        if (attributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+            HANDLE file = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                      OPEN_EXISTING, 0, nullptr);
+            if (file == INVALID_HANDLE_VALUE) continue;
+            BY_HANDLE_FILE_INFORMATION info{};
+            bool regular = GetFileInformationByHandle(file, &info) &&
+                           !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+            CloseHandle(file);
+            if (!regular) continue;
+        }
+        return path;
+    }
+    return {};
+}
+
+static std::wstring FindAgyCli() {
+    auto variable = [](PCWSTR name) {
+        wchar_t value[MAX_PATH];
+        DWORD n = GetEnvironmentVariableW(name, value, ARRAYSIZE(value));
+        return n == 0 || n >= ARRAYSIZE(value) ? std::wstring{} : std::wstring(value, n);
+    };
+    return FindAgyCliIn(variable(L"LOCALAPPDATA"), variable(L"ProgramFiles"));
+}
+
+// Whether one of the uninstall entries under `uninstallKey` is Google's Antigravity app, IDE or CLI,
+// wherever it is installed. Other publishers' tools use the name too.
+static bool HasAntigravityUninstallEntry(HKEY uninstallKey) {
+    // Lowercase.
+    auto value = [&](PCWSTR entry, PCWSTR name) {
+        wchar_t text[256] = {};
+        DWORD size = sizeof(text);
+        if (RegGetValueW(uninstallKey, entry, name, RRF_RT_REG_SZ, nullptr, text, &size) != ERROR_SUCCESS) text[0] = 0;
+        for (wchar_t& c : text) c = (wchar_t)towlower(c);
+        return std::wstring(text);
+    };
+    wchar_t entry[256];
+    for (DWORD index = 0; !g_unloading; index++) {
+        DWORD length = ARRAYSIZE(entry);
+        if (RegEnumKeyExW(uninstallKey, index, entry, &length, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) return false;
+        if (value(entry, L"DisplayName").find(L"antigravity") == std::wstring::npos) continue;
+        const std::wstring publisher = value(entry, L"Publisher");
+        if (publisher.starts_with(L"google") && !iswalnum(publisher.c_str()[6])) return true;
+    }
+    return false;
+}
+
+static bool IsAntigravityRegistered() {
+    constexpr PCWSTR kUninstall = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+    const std::pair<HKEY, REGSAM> roots[] = {
+        {HKEY_CURRENT_USER, 0}, {HKEY_LOCAL_MACHINE, KEY_WOW64_64KEY}, {HKEY_LOCAL_MACHINE, KEY_WOW64_32KEY}};
+    for (const auto& [root, view] : roots) {
+        HKEY key = nullptr;
+        if (RegOpenKeyExW(root, kUninstall, 0, KEY_READ | view, &key) != ERROR_SUCCESS) continue;
+        const bool found = HasAntigravityUninstallEntry(key);
+        RegCloseKey(key);
+        if (found) return true;
+    }
+    return false;
+}
+
+// The server program that the IDE and the VS Code extension install, or the extension itself.
+static bool HasAntigravityExtension() {
+    wchar_t home[MAX_PATH];
+    const DWORD length = GetEnvironmentVariableW(L"USERPROFILE", home, ARRAYSIZE(home));
+    if (!length || length >= ARRAYSIZE(home)) return false;
+    auto exists = [&](PCWSTR path, bool folder) {
+        WIN32_FIND_DATAW data;
+        HANDLE find = FindFirstFileW((std::wstring(home, length) + path).c_str(), &data);
+        if (find == INVALID_HANDLE_VALUE) return false;
+        bool found = false;
+        do {
+            found = ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) == folder;
+        } while (!found && FindNextFileW(find, &data));
+        FindClose(find);
+        return found;
+    };
+    return exists(L"\\.gemini\\bin\\agy.exe", false) || exists(L"\\.vscode\\extensions\\google.*antigravity*", true) ||
+           exists(L"\\.vscode-insiders\\extensions\\google.*antigravity*", true);
+}
+
+// For account detection. Antigravity has no sign-in for the mod to find, so being installed counts.
+// Nothing is started or contacted.
+static bool HasAntigravity() {
+    return !FindAgyCli().empty() || HasAntigravityExtension() || g_antigravitySystem.registered();
+}
+
+struct HiddenRunResult {
+    bool started = false;
+    bool exited = false;
+    bool timedOut = false;
+    bool stopped = false;
+    bool overflow = false;
+    // The gate refused just before the process would have run.
+    bool denied = false;
+    DWORD exitCode = 0;
+    // When it was let run, on the monotonic clock. 0: it never was.
+    ULONGLONG resumedMs = 0;
+    ULONGLONG durationMs = 0;
+    size_t stdoutBytes = 0;
+    size_t stderrBytes = 0;
+    std::string out;
+    std::string err;
+
+    void Wipe() {
+        WipeBuffer(out);
+        WipeBuffer(err);
+        out.clear();
+        err.clear();
+    }
+};
+
+// Starts `exe` suspended and hidden in a kill-on-close job with the given environment block,
+// inheriting only its stdout and stderr pipes and NUL for stdin. `gate` runs with `gateMutex` held
+// before the process is created and again from just before it is resumed through ResumeThread, so
+// no writer that takes the mutex can change the answer in between; if it refuses, the process never
+// runs. `onResumed` is called there too, once the process runs. Collects stdout (more than `maxOut`
+// bytes is an overflow) and the first `maxErr` bytes of stderr, draining the rest. When the process exits, whatever is already buffered is collected
+// without waiting for children that still hold a pipe. Gives up at `timeoutMs`, on overflow, or
+// when unload or a stop starts; closing the job then ends the process and its children. An empty
+// environment starts nothing. Fetch thread only.
+static HiddenRunResult RunHiddenForOutput(const std::wstring& exe, std::wstring commandLine,
+                                          std::wstring environment, DWORD timeoutMs, size_t maxOut,
+                                          size_t maxErr, std::mutex* gateMutex,
+                                          const std::function<bool()>& gate,
+                                          const std::function<void()>& onResumed = {}) {
+    // Every path returns this object itself, so no copy of the output is left behind unwiped.
+    HiddenRunResult result;
+    const ULONGLONG startMs = GetTickCount64();
+    auto stamp = [&] { result.durationMs = GetTickCount64() - startMs; };
+    auto gateAllows = [&]() {
+        if (!gate) return true;
+        if (!gateMutex) return gate();
+        std::lock_guard<std::mutex> lock(*gateMutex);
+        return gate();
+    };
+    if (g_unloading || environment.empty()) {
+        stamp();
+        return result;
+    }
+    if (!gateAllows()) {
+        result.denied = true;
+        stamp();
+        return result;
+    }
+    // Full size up front: a growing buffer would leave its old allocations behind unwiped.
+    result.out.reserve(maxOut);
+    result.err.reserve(maxErr);
+
+    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+    HANDLE outRead = nullptr, outWrite = nullptr, errRead = nullptr, errWrite = nullptr;
+    bool pipesReady = CreatePipe(&outRead, &outWrite, &sa, 0) && CreatePipe(&errRead, &errWrite, &sa, 0) &&
+                      SetHandleInformation(outRead, HANDLE_FLAG_INHERIT, 0) &&
+                      SetHandleInformation(errRead, HANDLE_FLAG_INHERIT, 0);
+    HANDLE nul = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                             &sa, OPEN_EXISTING, 0, nullptr);
+    bool handlesReady = pipesReady && nul != INVALID_HANDLE_VALUE;
+
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    bool jobReady = false;
+    if (job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        jobReady = SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+    }
+
+    // Only these handles are inherited, not the host's other inheritable handles.
+    HANDLE inherited[3] = {outWrite, errWrite, nul};
+    SIZE_T attrSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+    std::vector<BYTE> attrBuf(attrSize);
+    auto attrs = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
+    bool attrsInitialized = attrSize && InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize);
+    bool attrsReady = attrsInitialized && handlesReady &&
+                      UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                                inherited, sizeof(inherited), nullptr, nullptr);
+
+    STARTUPINFOEXW si{};
+    si.StartupInfo.cb = sizeof(si);
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    si.StartupInfo.wShowWindow = SW_HIDE;
+    si.StartupInfo.hStdInput = nul;
+    si.StartupInfo.hStdOutput = outWrite;
+    si.StartupInfo.hStdError = errWrite;
+    si.lpAttributeList = attrs;
+
+    wchar_t home[MAX_PATH];
+    DWORD homeLen = GetEnvironmentVariableW(L"USERPROFILE", home, ARRAYSIZE(home));
+    PROCESS_INFORMATION pi{};
+    // Fails closed: without the kill-on-close job the process is never started.
+    result.started = !g_unloading && handlesReady && attrsReady && jobReady &&
+                     CreateProcessW(exe.c_str(), commandLine.data(), nullptr, nullptr, TRUE,
+                                    CREATE_NO_WINDOW | CREATE_SUSPENDED |
+                                        EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT,
+                                    environment.data(),
+                                    homeLen && homeLen < ARRAYSIZE(home) ? home : nullptr,
+                                    &si.StartupInfo, &pi);
+    if (attrsInitialized) DeleteProcThreadAttributeList(attrs);
+    if (outWrite) CloseHandle(outWrite);
+    if (errWrite) CloseHandle(errWrite);
+    if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+
+    if (result.started) {
+        bool resumed = false;
+        if (AssignProcessToJobObject(job, pi.hProcess)) {
+            std::unique_lock<std::mutex> lock;
+            if (gateMutex) lock = std::unique_lock<std::mutex>(*gateMutex);
+            if (g_unloading || (gate && !gate())) {
+                result.denied = true;
+            } else {
+                const ULONGLONG nowMs = std::max<ULONGLONG>(GetTickCount64(), 1);
+                resumed = ResumeThread(pi.hThread) != (DWORD)-1;
+                if (resumed) result.resumedMs = nowMs;
+                if (resumed && onResumed) onResumed();
+            }
+        }
+        if (!resumed) {
+            // Still suspended: it never ran, and closing the job below ends it too.
+            TerminateProcess(pi.hProcess, 1);
+        } else {
+            const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+            bool outOpen = true, errOpen = true;
+            auto timeLeft = [&]() -> DWORD {
+                ULONGLONG now = GetTickCount64();
+                return now >= deadline ? 0 : (DWORD)std::min<ULONGLONG>(deadline - now, INFINITE - 1);
+            };
+            // Short waits on the stop event (or, without one, the process), so a stop is seen at once
+            // and the loop checks the process and both pipes again.
+            auto pause = [&](DWORD ms) {
+                HANDLE handle = g_stopEvent ? g_stopEvent : pi.hProcess;
+                if (WaitForSingleObject(handle, ms) == WAIT_OBJECT_0 && handle == g_stopEvent) {
+                    result.stopped = true;
+                }
+            };
+            // Reads what is available now, at most `limit` bytes. Returns the bytes read.
+            auto drain = [&](HANDLE pipe, bool* open, std::string* buffer, size_t cap, bool overflowAtCap,
+                             size_t* total, DWORD limit) -> DWORD {
+                if (!*open) return 0;
+                DWORD available = 0;
+                if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &available, nullptr)) {
+                    // Every write end closed.
+                    *open = false;
+                    return 0;
+                }
+                if (!available) return 0;
+                char chunk[4096];
+                DWORD read = 0;
+                DWORD want = std::min<DWORD>(std::min<DWORD>(available, limit), sizeof(chunk));
+                if (!ReadFile(pipe, chunk, want, &read, nullptr) || !read) {
+                    *open = false;
+                    return 0;
+                }
+                *total += read;
+                if (buffer->size() + read > cap) {
+                    if (overflowAtCap) {
+                        result.overflow = true;
+                    } else if (buffer->size() < cap) {
+                        buffer->append(chunk, cap - buffer->size());
+                    }
+                } else {
+                    buffer->append(chunk, read);
+                }
+                volatile char* wipe = chunk;
+                for (DWORD i = 0; i < read; ++i) wipe[i] = 0;
+                return read;
+            };
+            // After the exit: exactly the bytes buffered at this moment. A child that keeps writing
+            // can't hold the loop.
+            auto drainBuffered = [&](HANDLE pipe, bool* open, std::string* buffer, size_t cap,
+                                     bool overflowAtCap, size_t* total) {
+                DWORD available = 0;
+                if (!*open || !PeekNamedPipe(pipe, nullptr, 0, nullptr, &available, nullptr)) return;
+                while (available && *open && !result.overflow) {
+                    DWORD read = drain(pipe, open, buffer, cap, overflowAtCap, total, available);
+                    if (!read) break;
+                    available -= read;
+                }
+            };
+            for (;;) {
+                if (g_unloading) {
+                    result.stopped = true;
+                    break;
+                }
+                if (g_stopEvent && WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) {
+                    result.stopped = true;
+                    break;
+                }
+                // Checked before the drains: everything the process wrote is in the pipes once it
+                // has exited, so nothing written between a drain and this check is lost. Also before
+                // the deadline, so an exit during the last pause isn't taken for a timeout.
+                if (WaitForSingleObject(pi.hProcess, 0) == WAIT_OBJECT_0) {
+                    drainBuffered(outRead, &outOpen, &result.out, maxOut, true, &result.stdoutBytes);
+                    if (!result.overflow) {
+                        drainBuffered(errRead, &errOpen, &result.err, maxErr, false, &result.stderrBytes);
+                    }
+                    result.exited = !result.overflow;
+                    break;
+                }
+                if (timeLeft() == 0) {
+                    result.timedOut = true;
+                    break;
+                }
+                // Both pipes are read in turn, so neither can fill up and block the process.
+                bool progressed =
+                    drain(outRead, &outOpen, &result.out, maxOut, true, &result.stdoutBytes, MAXDWORD) != 0;
+                if (result.overflow) break;
+                progressed = drain(errRead, &errOpen, &result.err, maxErr, false, &result.stderrBytes,
+                                   MAXDWORD) != 0 || progressed;
+                if (progressed) continue;
+                // While a pipe is open, short waits between drains; once both are closed nothing more
+                // can arrive, and the loop only waits for the exit until the deadline.
+                pause(std::min<DWORD>(50, timeLeft()));
+                if (result.stopped) break;
+            }
+            if (result.exited && !GetExitCodeProcess(pi.hProcess, &result.exitCode)) result.exited = false;
+        }
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    // Ends the process tree if it is still running.
+    if (job) CloseHandle(job);
+    if (outRead) CloseHandle(outRead);
+    if (errRead) CloseHandle(errRead);
+    if (result.overflow) result.exited = false;
+    stamp();
+    return result;
+}
+
+enum class AgyReason {
+    None,
+    Ok,
+    NotFound,
+    Stopped,
+    Timeout,
+    BadOutput,
+    ApiKey,
+    SignedOut,
+    Incompatible,
+    Failed,
+};
+
+static PCWSTR AgyReasonCode(AgyReason reason) {
+    switch (reason) {
+        case AgyReason::None: return L"none";
+        case AgyReason::Ok: return L"ok";
+        case AgyReason::NotFound: return L"not-found";
+        case AgyReason::Stopped: return L"stopped";
+        case AgyReason::Timeout: return L"timeout";
+        case AgyReason::BadOutput: return L"bad-output";
+        case AgyReason::ApiKey: return L"api-key";
+        case AgyReason::SignedOut: return L"signed-out";
+        case AgyReason::Incompatible: return L"incompatible";
+        case AgyReason::Failed: return L"failed";
+    }
+    return L"unknown";
+}
+
+static std::wstring AgyReasonMessage(AgyReason reason) {
+    switch (reason) {
+        case AgyReason::NotFound: return Tr(Str::StatusAntigravityCliNotFound);
+        case AgyReason::SignedOut: return Tr(Str::StatusAntigravityCliSignedOut);
+        case AgyReason::ApiKey: return Tr(Str::StatusAntigravityCliApiKey);
+        case AgyReason::Incompatible: return Tr(Str::StatusAntigravityCliIncompatible);
+        case AgyReason::Timeout: return Tr(Str::StatusAntigravityCliTimeout);
+        case AgyReason::BadOutput: return Tr(Str::StatusAntigravityCliBadOutput);
+        default: return Tr(Str::StatusAntigravityCliUsageFailed);
+    }
+}
+
+// Results that only the user can fix.
+static bool IsAgyUserActionReason(AgyReason reason) {
+    return reason == AgyReason::SignedOut || reason == AgyReason::ApiKey || reason == AgyReason::Incompatible;
+}
+
+// Classifies a finished `agy usage --json` run. The English phrases matched in stderr only choose
+// a clearer message: unknown text is a generic failure, never a wrong state. On Ok, `sample` holds
+// the parsed reading (without a plan: `agy usage` reports none).
+static AgyReason ClassifyAgyRun(const HiddenRunResult& run, AccountData* sample) {
+    if (run.stopped || run.denied) return AgyReason::Stopped;
+    if (run.timedOut) return AgyReason::Timeout;
+    if (run.overflow) return AgyReason::BadOutput;
+    if (!run.started || !run.exited) return AgyReason::Failed;
+    // A complete answer counts whatever the exit code is.
+    std::string_view text(run.out);
+    if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB &&
+        (unsigned char)text[2] == 0xBF) {
+        text.remove_prefix(3);
+    }
+    auto isSpace = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+    while (!text.empty() && isSpace(text.front())) text.remove_prefix(1);
+    while (!text.empty() && isSpace(text.back())) text.remove_suffix(1);
+    if (!text.empty() && text.front() == '{' && text.back() == '}') {
+        std::string body(text);
+        bool success = false;
+        try {
+            // The whole output must be one JSON object: no text is extracted from around it.
+            auto root = JsonObject::Parse(Utf8ToWide(body));
+            std::wstring status = GetStr(root, L"status");
+            success = _wcsicmp(status.c_str(), L"SUCCESS") == 0;
+        } catch (...) {
+        }
+        if (success) {
+            AccountData fresh;
+            ParseAntigravityQuotaSummary(body, &fresh, nullptr);
+            if (!HasAntigravityGemini(fresh)) ParseAntigravityGeminiModelQuota(body, &fresh);
+            WipeBuffer(body);
+            if (HasAntigravityQuota(fresh)) {
+                fresh.plan.clear();
+                *sample = std::move(fresh);
+                return AgyReason::Ok;
+            }
+            if (run.exitCode == 0) return AgyReason::BadOutput;
+        }
+        WipeBuffer(body);
+    }
+    std::string lower = run.err;
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](char c) { return (char)((c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c); });
+    AgyReason reason = AgyReason::Failed;
+    // Only a line about the usage or quota counts: warnings about plugins and MCP servers mention
+    // keys and sign-ins too.
+    for (std::string_view rest(lower); reason == AgyReason::Failed && !rest.empty();) {
+        const std::string_view line = rest.substr(0, rest.find('\n'));
+        rest.remove_prefix(std::min(line.size() + 1, rest.size()));
+        auto says = [&](std::string_view phrase) { return line.find(phrase) != std::string_view::npos; };
+        if (!says("usage") && !says("quota")) continue;
+        // "Not available when you sign in with an API key" has both: the API key comes first.
+        if (says("available") && (says("api key") || says("gemini_api_key"))) {
+            reason = AgyReason::ApiKey;
+        } else if (says("sign in")) {
+            reason = AgyReason::SignedOut;
+        }
+    }
+    if (reason == AgyReason::Failed && run.exitCode == 2 && lower.find("unexpected argument") != std::string::npos) {
+        reason = AgyReason::Incompatible;
+    }
+    WipeBuffer(lower);
+    return reason;
+}
+
+// When an account's turn to read the quota comes. The accounts share the runs and their readings, but a run for
+// one, at its turn or by Refresh, doesn't put off the turns of another: one that has to wait for the 5 minutes
+// between runs still counts from when it came.
+struct AgyPace {
+    // The turn of its last reading, and the polling interval then, or the shortest since: a longer one starts after
+    // the next reading.
+    ULONGLONG okMs = 0;
+    ULONGLONG intervalMs = 0;
+    // The check that found that its turn had come, and the polling interval then.
+    ULONGLONG dueSinceMs = 0;
+    ULONGLONG dueIntervalMs = 0;
+};
+
+// One `agy usage` state for the whole process: the CLI has one sign-in, whichever account asks.
+// Fetch thread only. Times are monotonic, except the sample's own lastSuccessMs.
+struct AgyCliState {
+    ULONGLONG lastAttemptMs = 0;
+    // When that run's process was let run, and when it ended.
+    ULONGLONG lastResumedMs = 0;
+    ULONGLONG lastEndMs = 0;
+    std::map<uint64_t, AgyPace> paces;
+    AgyReason lastReason = AgyReason::None;
+    unsigned failures = 0;  // In a row, without those of a Refresh.
+    bool haveSample = false;
+    // The running app says something else: probably another sign-in.
+    bool contradictedApp = false;
+    // It gave other values for the same quotas, instead of only leaving some out.
+    bool differedFromApp = false;
+    // The account of this pass, and the polling interval.
+    uint64_t identity = 0;
+    ULONGLONG pollIntervalMs = ~0ULL;
+    AccountData sample;
+};
+static AgyCliState g_agyCliState;
+
+constexpr ULONGLONG kAgyMinIntervalMs = 5ULL * 60 * 1000;
+constexpr ULONGLONG kAgyBackoffMs = 10ULL * 60 * 1000;
+constexpr ULONGLONG kAgyManualFloorMs = 5000;
+constexpr ULONGLONG kAgySlackMs = 2000;
+// Accounts whose turns come this close together share a run.
+constexpr ULONGLONG kAgySharedMs = 5000;
+// How long a turn can wait for the 5 minutes between runs, with a check.
+constexpr ULONGLONG kAgyPutOffMs = kAgyMinIntervalMs + 60000;
+constexpr DWORD kAgyTimeoutMs = 30000;
+
+// What is left of an interval. A wait within the slack counts as over, so a scheduler deadline a moment early
+// doesn't skip a pass.
+static ULONGLONG AgyLeftMs(ULONGLONG nowMs, ULONGLONG sinceMs, ULONGLONG intervalMs) {
+    const ULONGLONG elapsed = nowMs - std::min(nowMs, sinceMs);
+    return elapsed + kAgySlackMs >= intervalMs ? 0 : intervalMs - elapsed;
+}
+
+// How long until the turn of the account of this pass. After a failure it is everyone's.
+static ULONGLONG AgyTurnMs(const AgyCliState& state, ULONGLONG nowMs, ULONGLONG pollIntervalMs) {
+    const auto pace = state.paces.find(state.identity);
+    if (!state.haveSample || pace == state.paces.end() || !pace->second.okMs) return 0;
+    return AgyLeftMs(nowMs, pace->second.okMs, std::min(pollIntervalMs, pace->second.intervalMs));
+}
+
+// The last reading is also for the account of this pass, by its turn or because it was asked for.
+static void CountAgyReading(AgyCliState* state, bool asked) {
+    AgyPace& pace = state->paces[state->identity];
+    const bool putOff = !asked && pace.dueSinceMs && pace.dueSinceMs < state->lastAttemptMs &&
+                        state->lastAttemptMs - pace.dueSinceMs < kAgyPutOffMs;
+    pace = {.okMs = putOff ? pace.dueSinceMs : state->lastAttemptMs,
+            .intervalMs = putOff ? std::min(pace.dueIntervalMs, state->pollIntervalMs) : state->pollIntervalMs};
+}
+
+// Whether no run has started since the request (`atMs`, 0 without one), and whether the last one was a failure from
+// before it, which doesn't answer it.
+static bool AgyRequestWaits(const AgyCliState& state, ULONGLONG atMs) { return atMs > state.lastResumedMs; }
+static bool AgyRequestRetries(const AgyCliState& state, ULONGLONG atMs) {
+    return state.lastReason != AgyReason::Ok && atMs > state.lastEndMs;
+}
+
+// How long until an automatic (or manual) run may start; 0 means now.
+static ULONGLONG AgyCliWaitMs(const AgyCliState& state, ULONGLONG nowMs, bool manual,
+                              ULONGLONG pollIntervalMs) {
+    if (state.lastAttemptMs == 0 || nowMs < state.lastAttemptMs) return 0;
+    if (manual) {
+        // After the end of the last run, which can take longer than this.
+        const ULONGLONG rested = nowMs - std::min(nowMs, std::max(state.lastAttemptMs, state.lastEndMs));
+        return rested >= kAgyManualFloorMs ? 0 : kAgyManualFloorMs - rested;
+    }
+    // One that keeps failing is tried less often.
+    const ULONGLONG betweenMs = state.failures >= 4 ? kAgyBackoffMs : kAgyMinIntervalMs;
+    return std::max(AgyLeftMs(nowMs, state.lastAttemptMs, betweenMs), AgyTurnMs(state, nowMs, pollIntervalMs));
+}
+
+enum class AgyStepKind {
+    // A run finished (`reason` says how); state updated.
+    Ran,
+    // Throttled: no run. `reason` is the last run's (None before any).
+    Throttled,
+    // Full-screen app: an automatic run was put off. State untouched.
+    Deferred,
+    // No CLI in its known folders. No process started, no backoff.
+    NotFound,
+    // Unload, stop or revoked consent: nothing to record.
+    Stopped,
+};
+
+struct AgyStep {
+    AgyStepKind kind = AgyStepKind::Stopped;
+    AgyReason reason = AgyReason::None;
+    // A sample to show (fresh, or the cached one when throttled), if any.
+    bool haveSample = false;
+    AccountData sample;
+};
+
+using AgyRunFn = std::function<HiddenRunResult()>;
+
+// The CLI pacing, without side effects of its own: `exe` empty means not found, `fullScreen` is the
+// notification state, `run` starts the CLI. `due`: an account was allowed to use it since it last ran,
+// so it doesn't wait, unless an app is in full screen. `asked`: this pass is for a Refresh, which a run for another
+// account may have answered already. Tested with a fake clock and runner.
+static AgyStep AdvanceAgyCli(AgyCliState* state, ULONGLONG nowMs, ULONGLONG wallNowMs, bool manual,
+                             ULONGLONG pollIntervalMs, bool fullScreen, const std::wstring& exe,
+                             const AgyRunFn& run, bool due = false, bool asked = false) {
+    AgyStep step;
+    if (const auto pace = state->paces.find(state->identity); pace != state->paces.end()) {
+        pace->second.intervalMs = std::min(pace->second.intervalMs, state->pollIntervalMs);
+    }
+    if (exe.empty()) {
+        step.kind = AgyStepKind::NotFound;
+        step.reason = AgyReason::NotFound;
+        return step;
+    }
+    if ((!due || (fullScreen && !manual)) && AgyCliWaitMs(*state, nowMs, manual, pollIntervalMs) > 0) {
+        step.kind = AgyStepKind::Throttled;
+        step.reason = state->lastReason;
+        step.haveSample = state->haveSample && state->lastReason == AgyReason::Ok;
+        if (step.haveSample) step.sample = state->sample;
+        // The last reading is also for this account if its turn had come by then. One from before leaves the turn for
+        // when the CLI may run again.
+        AgyPace& pace = state->paces[state->identity];
+        if (AgyTurnMs(*state, nowMs, pollIntervalMs)) {
+            pace.dueSinceMs = 0;
+        } else if (!pace.dueSinceMs) {
+            pace.dueSinceMs = nowMs;
+            pace.dueIntervalMs = state->pollIntervalMs;
+        }
+        const bool shared = pace.dueSinceMs && (state->lastAttemptMs >= pace.dueSinceMs || nowMs < state->lastEndMs + kAgySharedMs);
+        if (step.haveSample && (manual || asked || shared)) CountAgyReading(state, manual || asked);
+        return step;
+    }
+    if (!manual && fullScreen) {
+        step.kind = AgyStepKind::Deferred;
+        step.reason = state->lastReason;
+        return step;
+    }
+    HiddenRunResult result = run();
+    AccountData fresh;
+    AgyReason reason = ClassifyAgyRun(result, &fresh);
+    // Codes and counts only: never the output, the path or the account.
+    Wh_Log(L"Antigravity CLI run: reason=%s, exit=%lu, ms=%llu, out=%zu, err=%zu",
+              AgyReasonCode(reason), result.exitCode, result.durationMs, result.stdoutBytes,
+              result.stderrBytes);
+    result.Wipe();
+    if (reason == AgyReason::Stopped) {
+        step.kind = AgyStepKind::Stopped;
+        step.reason = reason;
+        return step;
+    }
+    state->lastAttemptMs = nowMs ? nowMs : 1;
+    state->lastResumedMs = result.resumedMs;
+    state->lastEndMs = nowMs + result.durationMs;
+    state->lastReason = reason;
+    if (reason == AgyReason::Ok) {
+        fresh.lastSuccessMs = wallNowMs + result.durationMs;
+        fresh.antigravityReadMs = state->lastEndMs;
+        fresh.antigravityCliRunMs = state->lastResumedMs;
+        fresh.stale = false;
+        state->sample = fresh;
+        state->haveSample = true;
+        state->failures = 0;
+        CountAgyReading(state, manual || asked);
+        step.haveSample = true;
+        step.sample = std::move(fresh);
+    } else {
+        state->haveSample = false;
+        state->sample = {};
+        if (!manual) ++state->failures;
+    }
+    step.kind = AgyStepKind::Ran;
+    step.reason = reason;
+    return step;
+}
+
+// Whether a visible account was allowed to use the CLI since it last ran; a hidden one waits until it is shown.
+// With `identity`, whether that one was, hidden or not: what the CLI said before isn't for it, because it can be
+// another sign-in's.
+static bool AgyCliIsDue(uint64_t identity = 0) {
+    std::lock_guard<std::mutex> lk(g_settingsMutex);
+    std::lock_guard<std::mutex> lk2(g_dataMutex);
+    for (size_t i = 0; i < g_settings.accounts.size() && i < g_agyCliDue.size(); i++) {
+        const AccountConfig& account = g_settings.accounts[i];
+        if (g_agyCliDue[i].run && (identity ? AccountIdentityHash(account) == identity : !account.hidden)) return true;
+    }
+    return false;
+}
+
+// The run that starts is for every visible account allowed until now. Earlier failures don't count for it.
+// Caller holds g_settingsMutex.
+static void TakeAgyCliDueLocked() {
+    std::lock_guard<std::mutex> lk(g_dataMutex);
+    for (size_t i = 0; i < g_settings.accounts.size() && i < g_agyCliDue.size(); i++) {
+        if (!g_settings.accounts[i].hidden && std::exchange(g_agyCliDue[i].run, false)) g_agyCliState.failures = 0;
+    }
+}
+
+// Whether a visible Antigravity account with this identity still allows the CLI. Caller holds
+// g_settingsMutex.
+static bool AgyConsentGivenLocked(uint64_t identity) {
+    for (const AccountConfig& account : g_settings.accounts) {
+        if (account.provider == L"antigravity" && !account.hidden && account.allowCliUsage &&
+            AccountIdentityHash(account) == identity) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Automatic CLI runs pause while a full-screen game, presentation or busy app is in front: the
+// CLI's helpers can still open a console that takes the focus.
+static bool AgyFullScreenAppRunning() {
+    QUERY_USER_NOTIFICATION_STATE state{};
+    if (FAILED(SHQueryUserNotificationState(&state))) return false;
+    return state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_BUSY || state == QUNS_PRESENTATION_MODE;
+}
+
+// Runs `agy usage --json` for real (documented since CLI 1.5.22; no conversation, nothing sent to a
+// model). The CLI uses its own sign-in: the mod never reads or stores its credentials. Consent is
+// checked before the process is created and again, under the settings lock, until it is resumed.
+static HiddenRunResult RunAgyUsage(const std::wstring& exe, uint64_t identity) {
+    // The CLI's background updater opens a console of its own, which brings Windows Terminal to the
+    // front when that is the default terminal. Only "true" turns it off; the CLI ignores "1".
+    std::wstring environment = EnvironmentWithOverrides({{L"AGY_CLI_DISABLE_AUTO_UPDATE", L"true"}});
+    HiddenRunResult result = RunHiddenForOutput(exe, L"\"" + exe + L"\" usage --json", std::move(environment),
+                                                kAgyTimeoutMs, 256 * 1024, 16 * 1024, &g_settingsMutex,
+                                                [identity] { return AgyConsentGivenLocked(identity); },
+                                                TakeAgyCliDueLocked);
+    // One that can't be started isn't tried again every minute.
+    if (!result.resumedMs && !result.denied) {
+        std::lock_guard<std::mutex> lk(g_settingsMutex);
+        TakeAgyCliDueLocked();
+    }
+    return result;
+}
+
+// The running app's local server. A failure leaves the last reading, marked stale, with the error.
+static void FetchAntigravityAppAccount(AccountData* d) {
     d->error.clear();
     d->retryDeadlineMs = 0;
     d->needsLogin = false;
     if (g_unloading) return;
 
+    auto cache = [](const AntigravityServerInfo& server) {
+        ClearAntigravityCachedInfo();
+        g_antigravityCachedInfo = server;
+    };
+    auto notFound = [&](bool foundServer) {
+        d->stale = true;
+        d->error = foundServer ? Tr(Str::AntigravityAntigravityQuotaUnavailable) :
+                                 Tr(Str::AntigravityAntigravityNotRunning);
+    };
+    auto searchedMs = [](ULONGLONG now) { return g_antigravityAskedPorts.empty() ? now : 0; };
     AntigravityServerInfo info;
     bool useCached = false;
     if (g_antigravityCachedInfo.port > 0) {
         info = g_antigravityCachedInfo;
         useCached = true;
         ULONGLONG now = NowUnixMs();
+        // A server read through GetUserStatus is looked for again every 5 minutes, in case one
+        // with the quota summary has started.
         if (info.quotaSource == AntigravityQuotaSource::UserStatus &&
             (info.discoveredMs == 0 || now < info.discoveredMs ||
              now - info.discoveredMs >= 5ULL * 60 * 1000)) {
             AntigravityServerInfo refreshedInfo;
-            if (DiscoverAntigravityServer(&refreshedInfo)) {
-                refreshedInfo.discoveredMs = now;
-                info = std::move(refreshedInfo);
-                g_antigravityCachedInfo = info;
-            } else if (!g_unloading) {
-                info.discoveredMs = now;
-                g_antigravityCachedInfo = info;
+            const bool better = DiscoverAntigravityServer(&refreshedInfo, nullptr, false) &&
+                                (refreshedInfo.quotaSource == AntigravityQuotaSource::Summary ||
+                                 CoversMoreAntigravityQuotas(refreshedInfo.coverage, info.coverage));
+            if (g_unloading) {
+                WipeBuffer(refreshedInfo.csrfToken);
+                WipeBuffer(info.csrfToken);
+                return;
             }
+            // A search cut short by its limits goes on at the next check.
+            refreshedInfo.discoveredMs = info.discoveredMs = searchedMs(now);
+            if (better) std::swap(info, refreshedInfo);
+            WipeBuffer(refreshedInfo.csrfToken);
+            cache(info);
         }
     }
 
@@ -7995,30 +9459,43 @@ static void FetchAntigravityLocalAccount(AccountData* d) {
         bool foundServer = false;
         if (!DiscoverAntigravityServer(&info, &foundServer)) {
             if (g_unloading) return;
-            d->stale = true;
-            d->error = foundServer ? Tr(Str::AntigravityAntigravityQuotaUnavailable) :
-                                     Tr(Str::AntigravityAntigravityNotRunning);
+            notFound(foundServer);
             return;
         }
-        info.discoveredMs = NowUnixMs();
-        g_antigravityCachedInfo = info;
+        info.discoveredMs = searchedMs(NowUnixMs());
+        cache(info);
     }
 
+    bool ownershipLost = false;
+    bool statusRead = false;
+    // Every request first checks that the server's process still owns its port.
+    auto request = [&](const AntigravityServerInfo& server, PCWSTR path, HttpResult* result) {
+        if (g_unloading || !AntigravityEndpointOwned(server.pid, server.creationTime, server.port)) {
+            ownershipLost = !g_unloading;
+            *result = {};
+            return false;
+        }
+        *result = HttpRequestLocal(server.port, server.secure, path, server.csrfToken.c_str(), 5000,
+                                   GetTickCount64() + 5000);
+        return true;
+    };
     auto fetchFromServer = [&](const AntigravityServerInfo& server, AccountData* fresh,
                                HttpResult* summaryResult, HttpResult* statusResult,
                                bool* summaryParsed, std::wstring* parseError) {
+        // The plan comes only from the status: an answer without one means there is none.
         *fresh = {};
-        fresh->plan = d->plan;
         *summaryResult = {};
         *statusResult = {};
         *summaryParsed = false;
         parseError->clear();
+        ownershipLost = false;
+        statusRead = false;
 
         if (server.quotaSource == AntigravityQuotaSource::Summary) {
-            *summaryResult = HttpRequestLocal(
-                server.port, server.secure,
-                L"/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
-                server.csrfToken.c_str(), 5000);
+            if (!request(server, L"/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
+                         summaryResult)) {
+                return false;
+            }
             if (summaryResult->ok && summaryResult->status == 200) {
                 *summaryParsed =
                     ParseAntigravityQuotaSummary(summaryResult->body, fresh, parseError);
@@ -8026,21 +9503,16 @@ static void FetchAntigravityLocalAccount(AccountData* d) {
         }
         if (g_unloading) return false;
 
-        *statusResult = HttpRequestLocal(
-            server.port, server.secure,
-            L"/exa.language_server_pb.LanguageServerService/GetUserStatus",
-            server.csrfToken.c_str(), 5000);
+        if (!request(server, L"/exa.language_server_pb.LanguageServerService/GetUserStatus", statusResult)) {
+            return false;
+        }
         if (statusResult->ok && statusResult->status == 200) {
             std::wstring statusError;
-            if (!ParseAntigravityUserStatus(statusResult->body, fresh, &statusError) &&
-                parseError->empty()) {
-                *parseError = std::move(statusError);
-            }
+            statusRead = ParseAntigravityUserStatus(statusResult->body, fresh, &statusError);
+            if (!statusRead && parseError->empty()) *parseError = std::move(statusError);
         }
 
-        bool parsed = fresh->win5h.pct >= 0 || fresh->winWeek.pct >= 0 ||
-                      fresh->antigravityThirdParty5h.pct >= 0 ||
-                      fresh->antigravityThirdPartyWeek.pct >= 0 || !fresh->antigravityOtherQuotas.empty();
+        bool parsed = HasAntigravityQuota(*fresh);
         if (!parsed && parseError->empty()) {
             *parseError = Tr(Str::AntigravityNoUsableAntigravityQuotaInResponse);
         }
@@ -8059,36 +9531,37 @@ static void FetchAntigravityLocalAccount(AccountData* d) {
         return result.ok && (result.status == 401 || result.status == 403);
     };
     auto endpointIsInvalid = [&](const AntigravityServerInfo& server) {
-        return server.quotaSource == AntigravityQuotaSource::Summary ?
+        return ownershipLost || (server.quotaSource == AntigravityQuotaSource::Summary ?
             ((!summaryResult.ok && !statusResult.ok) ||
              authenticationFailed(summaryResult) || authenticationFailed(statusResult)) :
-            (!statusResult.ok || authenticationFailed(statusResult));
+            (!statusResult.ok || authenticationFailed(statusResult)));
     };
-    bool endpointInvalid = endpointIsInvalid(info);
-    if (useCached && !fetched && endpointInvalid && !g_unloading) {
-        g_antigravityCachedInfo = {};
+    // Any failure from the cached server: forget it and look for the server once more.
+    if (useCached && !fetched && !g_unloading) {
+        ClearAntigravityCachedInfo();
         bool foundServer = false;
+        WipeBuffer(info.csrfToken);
         if (DiscoverAntigravityServer(&info, &foundServer)) {
-            info.discoveredMs = NowUnixMs();
-            g_antigravityCachedInfo = info;
+            info.discoveredMs = searchedMs(NowUnixMs());
+            cache(info);
             fetched = fetchFromServer(info, &fresh, &summaryResult, &statusResult,
                                       &summaryParsed, &parseError);
-            endpointInvalid = endpointIsInvalid(info);
         } else {
             if (g_unloading) return;
-            d->stale = true;
-            d->error = foundServer ? Tr(Str::AntigravityAntigravityQuotaUnavailable) :
-                                     Tr(Str::AntigravityAntigravityNotRunning);
+            notFound(foundServer);
             return;
         }
     }
+    const bool endpointInvalid = endpointIsInvalid(info);
+    WipeBuffer(info.csrfToken);
     if (g_unloading) return;
 
     if (!fetched) {
         d->stale = true;
-        bool networkError = info.quotaSource == AntigravityQuotaSource::Summary ?
-                                !summaryResult.ok && !statusResult.ok :
-                                !statusResult.ok;
+        bool networkError = ownershipLost ||
+                            (info.quotaSource == AntigravityQuotaSource::Summary ?
+                                 !summaryResult.ok && !statusResult.ok :
+                                 !statusResult.ok);
         if (networkError) {
             d->error = Tr(Str::AntigravityNetworkErrorLanguageServer);
         } else if (info.quotaSource == AntigravityQuotaSource::Summary &&
@@ -8099,7 +9572,7 @@ static void FetchAntigravityLocalAccount(AccountData* d) {
         } else {
             d->error = parseError.empty() ? Tr(Str::AntigravityUnexpectedResponse) : parseError;
         }
-        if (endpointInvalid) g_antigravityCachedInfo = {};
+        if (endpointInvalid) ClearAntigravityCachedInfo();
         return;
     }
 
@@ -8107,13 +9580,20 @@ static void FetchAntigravityLocalAccount(AccountData* d) {
         ((summaryResult.status == 200 && !summaryParsed) ||
          summaryResult.status == 404 || summaryResult.status == 405 ||
          summaryResult.status == 501);
-    if (info.quotaSource == AntigravityQuotaSource::Summary && summaryUnsupported) {
-        info.quotaSource = AntigravityQuotaSource::UserStatus;
-        info.discoveredMs = NowUnixMs();
+    if (g_antigravityCachedInfo.quotaSource == AntigravityQuotaSource::Summary && summaryUnsupported) {
+        g_antigravityCachedInfo.quotaSource = AntigravityQuotaSource::UserStatus;
+        g_antigravityCachedInfo.discoveredMs = NowUnixMs();
     }
-    g_antigravityCachedInfo = info;
+    g_antigravityCachedInfo.coverage = AntigravityCoverage(fresh);
+    // Only the plan's request failed: the plan that this same server gave before stays.
+    if (!statusRead && d->antigravityPlanPid == info.pid && d->antigravityPlanProcessTime == info.creationTime) {
+        fresh.plan = d->plan;
+    }
+    fresh.antigravityPlanPid = info.pid;
+    fresh.antigravityPlanProcessTime = info.creationTime;
     fresh.stale = false;
     fresh.lastSuccessMs = NowUnixMs();
+    fresh.antigravityReadMs = GetTickCount64();
     *d = std::move(fresh);
 }
 
@@ -8395,7 +9875,35 @@ struct ClaudePollState {
     ULONGLONG lastAttemptMs = 0;
     ULONGLONG retryDeadlineMs = 0;
     bool lastRateLimited = false;
+    unsigned rateLimitStreak = 0;
 };
+
+// Count only consecutive refusals without a useful provider wait. The first two use
+// the selected interval exactly; subsequent waits grow in five-minute steps.
+static int ClaudeRateLimitCooldownSec(unsigned streak, int intervalSec, ULONG jitter) {
+    if (streak <= 2 || intervalSec >= 900) return intervalSec;
+    int steps = (int)std::clamp(streak, 3U, 5U) - 2;
+    int seconds = std::min(900, (intervalSec / 300 + steps) * 300);
+    // At the cap the jitter is subtracted, so several accounts don't retry together there either.
+    int offset = (int)(jitter % 31);
+    return seconds >= 900 ? 900 - offset : seconds + offset;
+}
+
+static int UpdateClaudePollCooldown(ClaudePollState& state, bool rateLimited,
+                                   bool succeeded, int retryAfterSec, int intervalSec, ULONG jitter) {
+    state.lastRateLimited = rateLimited;
+    if (rateLimited) {
+        if (retryAfterSec > 0) {
+            state.rateLimitStreak = 0;
+            return retryAfterSec;
+        }
+        state.rateLimitStreak = std::min(state.rateLimitStreak, 4U) + 1;
+        return ClaudeRateLimitCooldownSec(state.rateLimitStreak, intervalSec, jitter);
+    }
+    // A network or parse failure is not evidence that the provider's throttle has cleared.
+    if (succeeded) state.rateLimitStreak = 0;
+    return retryAfterSec;
+}
 
 static std::mutex g_claudePollMutex;
 static std::map<std::wstring, ClaudePollState> g_claudePollStates;
@@ -8439,10 +9947,13 @@ static ClaudePollState& LoadClaudePollStateLocked(const std::wstring& key) {
         entry->second.lastAttemptMs = std::min(now, timestamp(L"lastAttemptMs", now + 60000));
         // Keep provider waits within one day, including state saved with an unbounded header.
         entry->second.retryDeadlineMs = timestamp(L"retryDeadlineMs", now + 86400000ULL, true);
-        // Older saved state: its counters no longer extend the interval. A pending deadline is
-        // kept because those counters mixed Retry-After and the penalty.
+        // Older state has no streak; preserve its pending deadline and count a refusal once.
         entry->second.lastRateLimited = GetNum(json, L"lastRateLimited",
             GetNum(json, L"rateLimitCount", 0) > 0 ? 1 : 0) == 1;
+        double streak = GetNum(json, L"rateLimitStreak",
+                               entry->second.lastRateLimited ? 1 : 0);
+        entry->second.rateLimitStreak = std::isfinite(streak) && streak >= 0 &&
+            streak == std::floor(streak) ? (unsigned)std::min(streak, 5.0) : 0;
     } catch (...) {
         Wh_Log(L"Invalid Claude polling state; using normal cadence");
     }
@@ -8452,9 +9963,9 @@ static ClaudePollState& LoadClaudePollStateLocked(const std::wstring& key) {
 static void SaveClaudePollStateLocked(const std::wstring& key, const ClaudePollState& state) {
     wchar_t text[256];
     swprintf(text, ARRAYSIZE(text),
-             L"{\"lastAttemptMs\":%llu,\"retryDeadlineMs\":%llu,\"lastRateLimited\":%u}",
+             L"{\"lastAttemptMs\":%llu,\"retryDeadlineMs\":%llu,\"lastRateLimited\":%u,\"rateLimitStreak\":%u}",
              state.lastAttemptMs, std::min(state.retryDeadlineMs, NowUnixMs() + 86400000ULL),
-             state.lastRateLimited ? 1U : 0U);
+             state.lastRateLimited ? 1U : 0U, std::min(state.rateLimitStreak, 5U));
     if (!Wh_SetStringValue(key.c_str(), text)) Wh_Log(L"Could not save Claude polling state");
 }
 
@@ -8485,6 +9996,7 @@ static void RenameClaudePollState(const AccountConfig& before, const AccountConf
     merged.retryDeadlineMs = std::min(std::max(merged.retryDeadlineMs, destination.retryDeadlineMs),
                                       NowUnixMs() + 86400000ULL);
     merged.lastRateLimited = merged.lastRateLimited || destination.lastRateLimited;
+    merged.rateLimitStreak = std::max(merged.rateLimitStreak, destination.rateLimitStreak);
     g_claudePollStates[newKey] = merged;
     SaveClaudePollStateLocked(newKey, merged);
     // In-flight results with the old identity will be saved under the new one.
@@ -8725,159 +10237,333 @@ static void FetchCopilotAccount(const AccountConfig& account, AccountData* data,
     *data = std::move(fresh);
 }
 
-// The local session is the automatic fallback only when there is no own sign-in. After an own
-// 401/403 it never silently switches to the IDE's identity.
-static void FetchAntigravityAccount(const AccountConfig& account, AccountData* data,
-                                    int* retryAfterSec, int fallbackRetrySec,
-                                    int* usageHttpStatus) {
-    data->antigravityLocalRoute = false;
-    const uint64_t identity = AccountIdentityHash(account);
-    const ULONGLONG authEpoch = CurrentAuthEpoch(identity);
-    StoredToken token;
-    AntigravityTokenWiper tokenWiper{token};
-    if (!LoadStoredToken(identity, &token)) {
-        bool ownCredentialsPresent = HasStoredTokenValue(identity);
-        if (g_unloading) return;
-        if (ownCredentialsPresent) {
-            // An unreadable own store does not allow switching to the IDE's identity either.
-            data->stale = true;
-            data->needsLogin = true;
-            data->error = Tr(Str::StatusSessionExpiredClickToSignIn);
-            return;
-        }
-        FetchAntigravityLocalAccount(data);
-        data->antigravityLocalRoute = true;
-        if (!g_unloading && data->stale && !data->error.empty()) data->needsLogin = true;
-        return;
-    }
-    auto refresh = [&]() {
-        if (g_unloading) return false;
-        std::wstring error;
-        int retry = 0;
-        auto result = RefreshToken(L"antigravity", &token, &error, &retry);
-        if (result != TokenEndpointResult::Success) {
-            data->stale = true;
-            data->needsLogin = result == TokenEndpointResult::Rejected;
-            data->error = Tr(data->needsLogin ? Str::StatusSessionExpiredClickToSignIn : Str::StatusTokenRefreshFailed);
-            if (retry > 0) *retryAfterSec = retry;
-            return false;
-        }
-        uint64_t savedIdentity = 0;
-        auto saved = SaveStoredTokenIfCurrent(identity, authEpoch, token, &savedIdentity);
-        if (saved != TokenSaveResult::Saved) {
-            data->stale = true;
-            data->needsLogin = saved == TokenSaveResult::Stale;
-            data->error = Tr(data->needsLogin ? Str::StatusNotSignedInClickToSignIn : Str::StatusCouldNotSaveRefreshedToken);
-            return false;
-        }
-        if (savedIdentity != identity) RefreshQuotaByIdentity(savedIdentity);
-        return true;
-    };
-    bool refreshed = false;
-    if (token.accessToken.empty() || (token.expiresMs && token.expiresMs < NowUnixMs() + 60000)) {
-        if (!refresh()) return;
-        refreshed = true;
-    }
-    bool missingProject = token.accountId.empty();
-    ResolveAntigravityProject(&token);
-    if (g_unloading) return;
-    if (missingProject && !token.accountId.empty()) {
-        uint64_t savedIdentity = 0;
-        if (SaveStoredTokenIfCurrent(identity, authEpoch, token, &savedIdentity) != TokenSaveResult::Saved) {
-            data->stale = true;
-            data->error = Tr(Str::StatusCouldNotSaveRefreshedToken);
-            return;
-        }
-        if (savedIdentity != identity) RefreshQuotaByIdentity(savedIdentity);
-    }
-    std::string body = "{}";
-    if (!token.accountId.empty()) {
-        try {
-            JsonObject request;
-            request.SetNamedValue(L"project", JsonValue::CreateStringValue(token.accountId));
-            body = WideToUtf8(std::wstring(request.Stringify()));
-        } catch (...) {
-            data->stale = true;
-            data->error = Tr(Str::StatusInternalError);
-            return;
-        }
-    }
-    HttpResult result;
-    for (int attempt = 0; attempt < 2 && !g_unloading; ++attempt) {
-        bool renew = false;
-        bool authFailed = false;
-        std::wstring headers = L"Authorization: Bearer " + token.accessToken +
-            L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
-        OAuthSecretWiper headerWiper{headers};
-        for (PCWSTR operation : {L"/v1internal:retrieveUserQuotaSummary", L"/v1internal:fetchAvailableModels"}) {
-            for (PCWSTR host : {L"daily-cloudcode-pa.googleapis.com", L"cloudcode-pa.googleapis.com"}) {
-                if (g_unloading) break;
-                result = HttpRequest(L"POST", host, operation, kAntigravityUserAgent, headers, body, true);
-                if (usageHttpStatus) *usageHttpStatus = result.status;
-                if (result.status == 401 || result.status == 403) {
-                    // The daily host may reject a session the primary one accepted; a rejection by
-                    // the primary host ends this attempt.
-                    if (wcscmp(host, L"cloudcode-pa.googleapis.com") != 0) continue;
-                    authFailed = true;
-                    if (result.status == 401 && !refreshed && attempt == 0) renew = true;
-                    break;
-                }
-                if (result.status == 429) {
-                    data->stale = true;
-                    data->error = Tr(Str::StatusRateLimitedByAPI);
-                    *retryAfterSec = result.retryAfterSec > 0 ? result.retryAfterSec : fallbackRetrySec;
-                    break;
-                }
-                if (result.ok && result.status >= 200 && result.status < 300) {
-                    AccountData fresh;
-                    bool parsed = wcscmp(operation, L"/v1internal:retrieveUserQuotaSummary") == 0
-                        ? ParseAntigravityQuotaSummary(result.body, &fresh, nullptr)
-                        : ParseAntigravityAvailableModels(result.body, &fresh);
-                    if (parsed) {
-                        WipeBuffer(headers);
-                        if (g_unloading) return;
-                        std::lock_guard<std::mutex> authLock(g_authEpochMutex);
-                        if (AuthEpochLocked(identity) != authEpoch) {
-                            data->stale = true;
-                            data->needsLogin = true;
-                            data->error = Tr(Str::StatusNotSignedInClickToSignIn);
-                            return;
-                        }
-                        fresh.lastSuccessMs = NowUnixMs();
-                        fresh.stale = false;
-                        *data = std::move(fresh);
-                        return;
-                    }
-                }
-            }
-            if (authFailed || renew || data->needsLogin || *retryAfterSec > 0 || g_unloading) break;
-        }
-        WipeBuffer(headers);
-        if (data->needsLogin || *retryAfterSec > 0 || g_unloading) return;
-        if (renew && refresh()) { refreshed = true; continue; }
-        if (renew) return;
-        if (authFailed) {
-            data->stale = true;
-            data->needsLogin = true;
-            data->error = Tr(Str::StatusSessionExpiredClickToSignIn);
-            return;
-        }
-        break;
-    }
-    if (g_unloading) return;
-    data->stale = true;
-    data->error = !result.ok ? Tr(Str::StatusNetworkError) :
-        result.status >= 200 && result.status < 300 ? Tr(Str::AntigravityAntigravityQuotaUnavailable) :
-        TrFormat(Str::StatusHttp, {std::to_wstring(result.status)});
-    if (result.retryAfterSec > 0) *retryAfterSec = result.retryAfterSec;
+// Whether two readings are of the same quota window: they reset at about the same time.
+static bool IsSameQuotaWindow(const WindowUsage& a, const WindowUsage& b) {
+    if (!a.resetUnixMs || !b.resetUnixMs) return false;
+    return (a.resetUnixMs > b.resetUnixMs ? a.resetUnixMs - b.resetUnixMs : b.resetUnixMs - a.resetUnixMs) <=
+           5ULL * 60 * 1000;
 }
 
-// fallbackRetrySec keeps the configured interval when the server gives no Retry-After.
+// Whether a CLI sample shows every quota the app shows, in the same window and with at most `tolerance`
+// points of difference. `rowsShown`: the account shows the additional quotas.
+static bool AgySampleRepeatsApp(const AccountData& sample, const AccountData& app, bool rowsShown, double tolerance) {
+    auto same = [&](const WindowUsage& cli, const WindowUsage& live) {
+        if (live.pct < 0 || (live.pct == 0 && cli.pct == 0)) return true;
+        const bool otherWindow = cli.resetUnixMs && live.resetUnixMs && !IsSameQuotaWindow(cli, live);
+        return cli.pct >= 0 && !otherWindow && std::fabs(cli.pct - live.pct) <= tolerance;
+    };
+    if (!same(sample.antigravityThirdParty5h, app.antigravityThirdParty5h) ||
+        !same(sample.antigravityThirdPartyWeek, app.antigravityThirdPartyWeek)) {
+        return false;
+    }
+    if (!rowsShown) return true;
+    for (const auto& [name, usage] : app.antigravityOtherQuotas) {
+        // Not shown: a pool listed again under another name.
+        if (IsAntigravityPoolDuplicate(app, usage) || IsAntigravityPoolDuplicate(sample, usage)) continue;
+        auto row = std::find_if(sample.antigravityOtherQuotas.begin(), sample.antigravityOtherQuotas.end(),
+                                [&](const auto& other) { return other.first == name; });
+        if (row == sample.antigravityOtherQuotas.end() || !same(row->second, usage)) return false;
+    }
+    return true;
+}
+
+// Whether a CLI sample gives another value or window for a quota that the app shows too. One that only the app has
+// says nothing about the CLI's sign-in.
+static bool AgySampleDiffers(const AccountData& sample, const AccountData& app, bool rowsShown) {
+    auto differs = [](const WindowUsage& cli, const WindowUsage& live) {
+        if (cli.pct < 0 || live.pct < 0 || (cli.pct == 0 && live.pct == 0)) return false;
+        const bool otherWindow = cli.resetUnixMs && live.resetUnixMs && !IsSameQuotaWindow(cli, live);
+        return otherWindow || std::fabs(cli.pct - live.pct) > 5;
+    };
+    if (differs(sample.antigravityThirdParty5h, app.antigravityThirdParty5h) ||
+        differs(sample.antigravityThirdPartyWeek, app.antigravityThirdPartyWeek)) {
+        return true;
+    }
+    return rowsShown && std::any_of(app.antigravityOtherQuotas.begin(), app.antigravityOtherQuotas.end(), [&](const auto& row) {
+        return std::any_of(sample.antigravityOtherQuotas.begin(), sample.antigravityOtherQuotas.end(),
+                           [&](const auto& other) { return other.first == row.first && differs(other.second, row.second); });
+    });
+}
+
+// Decides what one Antigravity pass shows. `d` holds the app's result (a fresh reading, or the
+// previous one marked stale with the app's error); `prePass` is the reading before the pass. The CLI
+// is asked only when the account allows it and the app gave no reading or one without Gemini; `cli`
+// advances the shared CLI pacing. A CLI sample replaces the whole reading or, when it agrees with the
+// running app, adds what the app left out.
+static void ResolveAntigravityPass(AccountData prePass, AccountData* d, bool allowCli,
+                                   const std::function<AgyStep()>& cli, bool rowsShown = true) {
+    // What the user could do about the CLI is only said next to a fresh app reading.
+    for (AccountData* kept : {&prePass, d}) {
+        if (!kept->extraLines.empty()) kept->extraLines = Tr(Str::AntigravityGeminiNotReported);
+    }
+    const bool appOk = d->error.empty();
+    const bool appComplete = appOk && HasAntigravityGemini(*d);
+    if (appOk) d->antigravityCliSample = false;
+    // `reason` adds why the CLI couldn't fill in Gemini when only the user can fix it.
+    auto markPartial = [&](AgyReason reason = AgyReason::None) {
+        d->extraLines = Tr(Str::AntigravityGeminiNotReported);
+        if (reason == AgyReason::NotFound || IsAgyUserActionReason(reason)) {
+            d->extraLines += L"\n" + AgyReasonMessage(reason);
+        }
+        d->stale = false;
+        d->error.clear();
+    };
+    auto useSample = [&](const AccountData& sample) {
+        *d = sample;
+        d->antigravityCliSample = true;
+        d->stale = false;
+        d->error.clear();
+        // A CLI reading without Gemini says so, like a partial app reading.
+        if (!HasAntigravityGemini(*d)) d->extraLines = Tr(Str::AntigravityGeminiNotReported);
+    };
+    // A CLI sample completes a partial app reading only when it has what the app lacked and about repeats
+    // what the app says: with other values it is out of date or another sign-in's. The CLI is asked again
+    // soon after a small change (AgyIntervalMs).
+    auto coversApp = [&](const AccountData& sample) {
+        return HasAntigravityGemini(sample) && AgySampleRepeatsApp(sample, *d, rowsShown, 5);
+    };
+    // What the app says is newer: it stays, and the sample gives only the rest.
+    auto completeApp = [&](const AccountData& sample) {
+        markPartial();
+        const AccountData app = *d;
+        useSample(sample);
+        d->antigravityAppReading = std::make_shared<const AccountData>(app);
+        d->plan = app.plan;
+        d->antigravityPlanPid = app.antigravityPlanPid;
+        d->antigravityPlanProcessTime = app.antigravityPlanProcessTime;
+        if (app.antigravityThirdParty5h.pct >= 0) d->antigravityThirdParty5h = app.antigravityThirdParty5h;
+        if (app.antigravityThirdPartyWeek.pct >= 0) d->antigravityThirdPartyWeek = app.antigravityThirdPartyWeek;
+        for (const auto& row : app.antigravityOtherQuotas) {
+            auto shown = std::find_if(d->antigravityOtherQuotas.begin(), d->antigravityOtherQuotas.end(),
+                                      [&](const auto& other) { return other.first == row.first; });
+            if (shown == d->antigravityOtherQuotas.end()) d->antigravityOtherQuotas.push_back(row);
+            else shown->second = row.second;
+        }
+    };
+    auto applySample = [&](const AccountData& sample, bool fresh) {
+        // A cached sample can't replace a later reading.
+        const bool current = fresh || sample.antigravityReadMs >= prePass.antigravityReadMs;
+        if (appOk) {
+            if (current && coversApp(sample)) {
+                completeApp(sample);
+            } else {
+                markPartial();
+            }
+        } else if (current) {
+            // The sample already shown may have later values from the app.
+            const bool shown = !fresh && prePass.antigravityCliSample && sample.antigravityReadMs == prePass.antigravityReadMs;
+            useSample(shown ? prePass : sample);
+        } else {
+            *d = prePass;
+        }
+    };
+    if (appComplete || !allowCli) {
+        if (appOk && !appComplete) markPartial();
+        return;
+    }
+    AgyStep step = cli();
+    switch (step.kind) {
+        case AgyStepKind::Stopped:
+            // Unload, or consent withdrawn while it ran: the app's result stands.
+            if (appOk) markPartial();
+            return;
+        case AgyStepKind::NotFound:
+            d->antigravityCliInstalled = false;
+            if (appOk) markPartial(step.reason);
+            // A running app's own error says more.
+            else if (d->error == Tr(Str::AntigravityAntigravityNotRunning)) d->error = AgyReasonMessage(step.reason);
+            return;
+        case AgyStepKind::Deferred:
+            // A fresh partial app reading stays; otherwise a current reading from before the pass, or an older one
+            // with the CLI's last failure. Without that, the app's error says why there is nothing newer.
+            if (appOk) markPartial(step.reason);
+            else if (prePass.lastSuccessMs && prePass.error.empty()) *d = prePass;
+            else if (step.reason != AgyReason::None && step.reason != AgyReason::Ok) d->error = AgyReasonMessage(step.reason);
+            break;
+        case AgyStepKind::Throttled:
+            if (step.haveSample) {
+                applySample(step.sample, false);
+            } else if (appOk) {
+                markPartial(step.reason);
+            } else if (step.reason != AgyReason::None && step.reason != AgyReason::Ok) {
+                // No new attempt: the reading stays, stale, and the last failure stays visible. It
+                // can be another account's: the CLI is shared.
+                d->error = AgyReasonMessage(step.reason);
+            }
+            break;
+        case AgyStepKind::Ran:
+            if (step.reason == AgyReason::Ok) {
+                applySample(step.sample, true);
+            } else if (appOk) {
+                markPartial(step.reason);
+            } else {
+                // The reading (and where it came from) stays, stale, with the CLI's reason.
+                d->error = AgyReasonMessage(step.reason);
+            }
+            break;
+    }
+}
+
+// The polling interval spaces the CLI's runs while its last reading is shown. Without one, or when it is
+// known to be out of date (what the running app says has changed, or the app that gave a part of it
+// doesn't answer anymore), only the minimum between runs applies.
+// A CLI that contradicted the running app would do it again.
+static ULONGLONG AgyIntervalMs(const AccountData& prePass, const AccountData& afterApp, const AgyCliState& state,
+                               bool rowsShown, ULONGLONG pollIntervalMs) {
+    const bool staleAppReading = !afterApp.error.empty() && prePass.lastSuccessMs &&
+                                 (!prePass.antigravityCliSample || prePass.antigravityAppReading);
+    const bool staleSample = afterApp.error.empty() && !state.contradictedApp &&
+                             (!prePass.antigravityCliSample ||
+                              (state.haveSample && !AgySampleRepeatsApp(state.sample, afterApp, rowsShown, 0.5)));
+    return staleAppReading || staleSample ? 0 : pollIntervalMs;
+}
+
+// The polling interval of this pass. While the CLI contradicts the running app its readings can't be used, so it is
+// asked as seldom as one that keeps failing.
+static ULONGLONG AgyPassIntervalMs(const AgyCliState& state, bool appAnswered, ULONGLONG pollIntervalMs) {
+    return appAnswered && state.contradictedApp ? std::max(pollIntervalMs, kAgyBackoffMs) : pollIntervalMs;
+}
+
+// Notes whether the CLI's last reading contradicts the running app. Also after a pass without a run: the
+// app can come to repeat that reading, even when it is too old to be shown with the app's.
+static void UpdateAgyContradiction(AgyCliState* state, bool ran, bool appAnswered, bool rowsShown,
+                                   const AccountData& prePass, const AccountData& shown) {
+    const bool joined = appAnswered && shown.antigravityCliSample;
+    const bool agrees = joined || (!ran && appAnswered && !HasAntigravityGemini(shown) && state->haveSample &&
+                                   HasAntigravityGemini(state->sample) &&
+                                   AgySampleRepeatsApp(state->sample, shown, rowsShown, 5));
+    if (!ran && (!agrees || prePass.antigravityAppReading)) return;
+    state->contradictedApp = appAnswered && !agrees;
+    state->differedFromApp = state->contradictedApp && state->haveSample && HasAntigravityGemini(state->sample) &&
+                             AgySampleDiffers(state->sample, shown, rowsShown);
+}
+
+// Says why the CLI's Gemini quota isn't shown with the running app's reading.
+static void ExplainAgyContradiction(const AgyCliState& state, bool appAnswered, AccountData* d) {
+    if (!appAnswered || !state.differedFromApp || HasAntigravityGemini(*d)) return;
+    d->extraLines += L"\n";
+    d->extraLines += Tr(Str::AntigravityCliOtherAccount);
+}
+
+// A reading's age is the time that passed since then, also when the system clock is corrected afterwards: its
+// time moves with the clock.
+static void CorrectAgyReadingTime(AccountData* d, ULONGLONG nowMs, ULONGLONG wallNowMs) {
+    if (!d->lastSuccessMs || !d->antigravityReadMs || d->antigravityReadMs > nowMs) return;
+    const ULONGLONG readMs = wallNowMs - (nowMs - d->antigravityReadMs);
+    if (std::max(readMs, d->lastSuccessMs) - std::min(readMs, d->lastSuccessMs) > 60000) d->lastSuccessMs = readMs;
+    if (!d->antigravityAppReading) return;
+    AccountData app = *d->antigravityAppReading;
+    CorrectAgyReadingTime(&app, nowMs, wallNowMs);
+    if (app.lastSuccessMs != d->antigravityAppReading->lastSuccessMs) {
+        d->antigravityAppReading = std::make_shared<const AccountData>(std::move(app));
+    }
+}
+
+// The app first; when it can't answer (closed, or its server fails) or reports no Gemini quota, the
+// Antigravity CLI if the account allows it. A Refresh (`request`) lets the CLI run again after 5 s.
+static void FetchAntigravityLocalAccount(AccountData* d, uint64_t identity, bool cliUsage, bool rowsShown,
+                                         RefreshRequest request, ULONGLONG pollIntervalMs) {
+    for (AccountData* kept : {d, &g_agyCliState.sample}) CorrectAgyReadingTime(kept, GetTickCount64(), NowUnixMs());
+    const AccountData prePass = *d;
+    FetchAntigravityAppAccount(d);
+    if (g_unloading) return;
+    const bool appAnswered = d->error.empty();
+    g_agyCliState.identity = identity;
+    pollIntervalMs = AgyPassIntervalMs(g_agyCliState, appAnswered, pollIntervalMs);
+    g_agyCliState.pollIntervalMs = pollIntervalMs;
+    bool ran = false;
+    ResolveAntigravityPass(prePass, d, cliUsage, [&] {
+        const bool due = AgyCliIsDue(identity);
+        const bool manual = AgyRequestWaits(g_agyCliState, request.atMs);
+        const bool retry = manual && AgyRequestRetries(g_agyCliState, request.atMs);
+        std::wstring exe = FindAgyCli();
+        bool fullScreen = !manual && !exe.empty() && AgyFullScreenAppRunning();
+        AgyStep step = AdvanceAgyCli(&g_agyCliState, GetTickCount64(), NowUnixMs(), manual,
+                                     AgyIntervalMs(prePass, *d, g_agyCliState, rowsShown, pollIntervalMs), fullScreen,
+                                     exe, [&] { return RunAgyUsage(exe, identity); }, AgyCliIsDue() || retry,
+                                     request.atMs != 0);
+        ran = step.kind == AgyStepKind::Ran;
+        // Its run is put off: what the CLI said before isn't for this account.
+        if (due && (step.kind == AgyStepKind::Throttled || step.kind == AgyStepKind::Deferred)) {
+            return AgyStep{AgyStepKind::Deferred};
+        }
+        return step;
+    }, rowsShown);
+    if (!cliUsage) return;
+    UpdateAgyContradiction(&g_agyCliState, ran, appAnswered, rowsShown, prePass, *d);
+    ExplainAgyContradiction(g_agyCliState, appAnswered, d);
+}
+
+// A saved sign-in can only come back with a settings change (an account added under its old name),
+// so each settings generation is checked until it has nothing left to delete. Fetch thread only.
+static ULONGLONG g_antigravitySignInsClearedGeneration = ~0ULL;
+
+// Fetch thread, before pending revocations are sent: deletes the sign-in an earlier version saved
+// for any Antigravity account, hidden ones included (they are never polled), and queues it for
+// revocation at Google.
+static void DeleteSavedAntigravitySignIns() {
+    ULONGLONG generation;
+    std::vector<uint64_t> identities;
+    {
+        std::lock_guard<std::mutex> lk(g_settingsMutex);
+        generation = g_settingsGeneration;
+        if (generation == g_antigravitySignInsClearedGeneration) return;
+        for (const AccountConfig& account : g_settings.accounts) {
+            if (account.provider == L"antigravity") identities.push_back(AccountIdentityHash(account));
+        }
+    }
+    bool deleted = false;
+    bool failed = false;
+    for (uint64_t identity : identities) {
+        if (g_unloading) return;
+        if (!HasStoredTokenValue(identity)) continue;
+        std::string revocation = GoogleRevocationToken(identity);
+        if (ClearStoredTokenAndBumpAuthEpoch(identity)) {
+            QueueGoogleRevocation(std::move(revocation));
+            deleted = true;
+        } else {
+            WipeBuffer(revocation);
+            failed = true;
+            Wh_Log(L"Antigravity: could not delete a saved sign-in");
+        }
+    }
+    if (!failed) g_antigravitySignInsClearedGeneration = generation;
+    if (deleted) NotifySettingsWindowChanged();
+}
+
+// Antigravity's quota is read only through Google's own clients: the running app's local server or,
+// when the account allows it, the Antigravity CLI. Google treats direct calls to its internal quota
+// API by other clients as a reason to flag accounts, so the mod no longer signs in itself; a sign-in
+// saved by an earlier version is revoked and deleted.
+static void FetchAntigravityAccount(const AccountConfig& account, AccountData* data, RefreshRequest request,
+                                    ULONGLONG pollIntervalMs) {
+    const uint64_t identity = AccountIdentityHash(account);
+    FetchAntigravityLocalAccount(data, identity, account.allowCliUsage, account.showAdditionalGeminiBuckets,
+                                 request, pollIntervalMs);
+    // A failed read keeps the last reading, shown as stale with the error; only an account that
+    // never had one shows what is missing instead. Either way the flyout can offer the CLI.
+    data->needsLogin = false;
+    if (!g_unloading && !data->error.empty()) {
+        if (data->lastSuccessMs == 0) data->needsLogin = true;
+        data->antigravityCliInstalled = !FindAgyCli().empty();
+    }
+}
+
+// fallbackRetrySec keeps the configured interval without Retry-After, except for Claude
+// quota 429s, whose adaptive deadline is set by the fetch loop.
 static void FetchAccount(const AccountConfig& acc, AccountData* d, int* retryAfterSec,
                          int fallbackRetrySec, bool* rateLimited = nullptr,
-                         int* usageHttpStatus = nullptr) {
+                         int* usageHttpStatus = nullptr, RefreshRequest request = {}) {
     if (rateLimited) *rateLimited = false;
     if (usageHttpStatus) *usageHttpStatus = 0;
+
+    // Antigravity: the running app, or the Antigravity CLI when the account allows it. It keeps the
+    // reading from before the pass, error included, for a pass that doesn't replace it.
+    if (acc.provider == L"antigravity") {
+        FetchAntigravityAccount(acc, d, request, (ULONGLONG)fallbackRetrySec * 1000);
+        return;
+    }
+
     d->error.clear();
     d->retryDeadlineMs = 0;
     d->needsLogin = false;
@@ -8885,12 +10571,6 @@ static void FetchAccount(const AccountConfig& acc, AccountData* d, int* retryAft
     // Copilot uses its own session or borrows someone else's read-only.
     if (acc.provider == L"copilot") {
         FetchCopilotAccount(acc, d, retryAfterSec, fallbackRetrySec);
-        return;
-    }
-
-    // Antigravity prefers its own session; without it, the local server remains the fallback.
-    if (acc.provider == L"antigravity") {
-        FetchAntigravityAccount(acc, d, retryAfterSec, fallbackRetrySec, usageHttpStatus);
         return;
     }
 
@@ -9054,7 +10734,9 @@ static void FetchAccount(const AccountConfig& acc, AccountData* d, int* retryAft
         if (rateLimited) *rateLimited = true;
         d->stale = true;
         d->error = Tr(Str::StatusRateLimitedByAPI);
-        *retryAfterSec = r.retryAfterSec > 0 ? r.retryAfterSec : fallbackRetrySec;
+        // Claude's fetch loop supplies an adaptive cooldown when Retry-After is absent or zero.
+        *retryAfterSec = acc.provider == L"anthropic" ? r.retryAfterSec :
+            (r.retryAfterSec > 0 ? r.retryAfterSec : fallbackRetrySec);
         return;
     }
     if (r.status != 200) {
@@ -9145,7 +10827,14 @@ static HICON g_notifyLogoIcon = nullptr;
 
 // Fetch-thread only. Drops the tray icon, window, and class created on demand.
 static void RemoveNotifyIcon() {
-    if (!g_notifyWnd) return;
+    if (!g_notifyWnd) {
+        // NIM_ADD failed after the icon was created: no window, but the icon is still ours.
+        if (g_notifyLogoIcon) {
+            DestroyIcon(g_notifyLogoIcon);
+            g_notifyLogoIcon = nullptr;
+        }
+        return;
+    }
     NOTIFYICONDATAW nid{};
     nid.cbSize = sizeof(nid);
     nid.hWnd = g_notifyWnd;
@@ -9238,9 +10927,36 @@ static PCWSTR ToastDisplayName() { return Tr(Str::NotificationAppName); }
 static std::atomic<bool> g_toastAumidWritten{false};
 // Serializes the registration writes and removals.
 static std::mutex g_toastAumidMutex;
+// True if this process created the AppUserModelId parent key. Guarded by g_toastAumidMutex.
+static bool g_toastAumidParentCreated = false;
+// The same fact in mod storage, so a later session can still remove the parent it left behind.
+// Storage is shared by every Windows user and the key is per user, so the name ends in the user's
+// SID. 1.0.4 used the bare name.
+static constexpr PCWSTR kToastAumidParentCreatedValue = L"toastAumidParentCreated";
+// When the Windows sign-in started in which the earlier toasts were last cleared. Also per user.
+static constexpr PCWSTR kToastsClearedSignInValue = L"toastsClearedSignIn";
 
+// The name of a value in mod storage for the current user. Empty if the SID can't be read: then only
+// this session knows what the value would say.
+static std::wstring StorageValueNameForUser(PCWSTR value) {
+    std::wstring name;
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return name;
+    alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size = 0;
+    PWSTR sid = nullptr;
+    if (GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size) &&
+        ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &sid)) {
+        name = std::wstring(value) + L"_" + sid;
+        LocalFree(sid);
+    }
+    CloseHandle(token);
+    return name;
+}
+
+static constexpr PCWSTR kToastAumidParentKey = L"Software\\Classes\\AppUserModelId";
 static std::wstring ToastAumidKeyPath() {
-    return std::wstring(L"Software\\Classes\\AppUserModelId\\") + kToastAumid;
+    return std::wstring(kToastAumidParentKey) + L"\\" + kToastAumid;
 }
 
 enum class ToastResult {
@@ -9249,6 +10965,20 @@ enum class ToastResult {
     Failed,      // Operational error: the caller may fall back to the legacy balloon.
 };
 
+// RegDeleteKeyW refuses a key with subkeys but would delete one that holds values.
+static LONG DeleteToastAumidParentIfEmpty() {
+    DWORD values = 0;
+    HKEY parent = nullptr;
+    LONG rc = RegOpenKeyExW(HKEY_CURRENT_USER, kToastAumidParentKey, 0, KEY_QUERY_VALUE, &parent);
+    if (rc != ERROR_SUCCESS) return rc;
+    rc = RegQueryInfoKeyW(parent, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &values,
+                          nullptr, nullptr, nullptr, nullptr);
+    RegCloseKey(parent);
+    if (rc != ERROR_SUCCESS) return rc;
+    if (values) return ERROR_DIR_NOT_EMPTY;
+    return RegDeleteKeyW(HKEY_CURRENT_USER, kToastAumidParentKey);
+}
+
 // Deletes exactly the mod's own AppUserModelId key. The per-app notification choice that Windows
 // keeps under CurrentVersion\Notifications\Settings is never touched.
 static void RemoveToastAumidRegistration() {
@@ -9256,6 +10986,18 @@ static void RemoveToastAumidRegistration() {
     LONG rc = RegDeleteTreeW(HKEY_CURRENT_USER, ToastAumidKeyPath().c_str());
     if (rc != ERROR_SUCCESS && rc != ERROR_FILE_NOT_FOUND) {
         Wh_Log(L"Toast AUMID key removal failed: %ld", rc);
+    }
+    // The parent goes too if the mod created it, in this session or an earlier one. RegDeleteKeyW
+    // fails while another app has a registration under it, which leaves it (and the note) in place.
+    const std::wstring createdValue = StorageValueNameForUser(kToastAumidParentCreatedValue);
+    if (g_toastAumidParentCreated || Wh_GetIntValue(kToastAumidParentCreatedValue, 0) ||
+        (!createdValue.empty() && Wh_GetIntValue(createdValue.c_str(), 0))) {
+        LONG parentRc = DeleteToastAumidParentIfEmpty();
+        if (parentRc == ERROR_SUCCESS || parentRc == ERROR_FILE_NOT_FOUND) {
+            Wh_DeleteValue(kToastAumidParentCreatedValue);
+            if (!createdValue.empty()) Wh_DeleteValue(createdValue.c_str());
+            g_toastAumidParentCreated = false;
+        }
     }
     g_toastAumidWritten.store(false);
 }
@@ -9337,17 +11079,84 @@ static bool EnsureToastIconFile(std::wstring* path) {
     return true;
 }
 
+// After a sign-in Windows finds the earlier toasts without their registration, which was volatile. It
+// hides them and shows the raw AUMID as the sender of every new toast until they are cleared.
+// Fetch-thread only.
+static bool g_clearEarlierToasts = false;
+
+// When the user signed in to this Windows session, as text. Empty if Windows doesn't say.
+static std::wstring WindowsSignInTime() {
+    PWSTR buffer = nullptr;
+    DWORD size = 0;
+    if (!WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSSessionInfo, &buffer, &size)) {
+        return {};
+    }
+    LONGLONG time = 0;
+    if (size >= sizeof(WTSINFOW)) time = reinterpret_cast<const WTSINFOW*>(buffer)->LogonTime.QuadPart;
+    WTSFreeMemory(buffer);
+    return time > 0 ? std::to_wstring(time) : std::wstring();
+}
+
+// Whether the earlier toasts were cleared since the user signed in: then this is only a mod reload.
+static bool EarlierToastsCleared() {
+    const std::wstring signIn = WindowsSignInTime();
+    const std::wstring name = StorageValueNameForUser(kToastsClearedSignInValue);
+    if (signIn.empty() || name.empty()) return false;
+    wchar_t cleared[32] = {};
+    Wh_GetStringValue(name.c_str(), cleared, ARRAYSIZE(cleared));
+    return signIn == cleared;
+}
+
+static void ClearToastsFromEarlierSession() {
+    g_clearEarlierToasts = false;
+    try {
+        winrt::Windows::UI::Notifications::ToastNotificationManager::History().Clear(kToastAumid);
+        const std::wstring signIn = WindowsSignInTime();
+        const std::wstring name = StorageValueNameForUser(kToastsClearedSignInValue);
+        if (!signIn.empty() && !name.empty()) Wh_SetStringValue(name.c_str(), signIn.c_str());
+    } catch (winrt::hresult_error const& e) {
+        Wh_Log(L"Clearing earlier toasts failed: 0x%08X", (unsigned)e.code().value);
+    } catch (...) {
+        Wh_Log(L"Clearing earlier toasts failed");
+    }
+}
+
 // Toasts need the sender's AUMID to be registered so Windows can show its name and icon. This
 // creates (if missing or different) HKCU\Software\Classes\AppUserModelId\<AUMID> with DisplayName
 // and IconUri. It runs on the fetch thread right before a toast, and only while notifications are
 // enabled. The key is removed when the mod unloads, when notifications are turned off, and at
-// startup if a previous session ended without unloading and notifications are off.
+// startup if a previous session ended without unloading and notifications are off. It is volatile,
+// so Windows discards it at sign-out even if the mod never gets to remove it.
 static bool EnsureToastAumidRegistered() {
     std::lock_guard<std::mutex> lock(g_toastAumidMutex);
     std::wstring keyPath = ToastAumidKeyPath();
+    LONG rc = ERROR_SUCCESS;
+    if (!g_toastAumidWritten.load()) {
+        // The parent stays non-volatile: other apps keep persistent entries under it, and those
+        // can't be created under a volatile key.
+        HKEY parent = nullptr;
+        DWORD disposition = 0;
+        rc = RegCreateKeyExW(HKEY_CURRENT_USER, kToastAumidParentKey, 0, nullptr,
+                             REG_OPTION_NON_VOLATILE, KEY_QUERY_VALUE, nullptr, &parent,
+                             &disposition);
+        if (rc != ERROR_SUCCESS) {
+            Wh_Log(L"Toast AUMID parent key failed: %ld", rc);
+            return false;
+        }
+        RegCloseKey(parent);
+        if (disposition == REG_CREATED_NEW_KEY) {
+            g_toastAumidParentCreated = true;
+            const std::wstring createdValue = StorageValueNameForUser(kToastAumidParentCreatedValue);
+            if (!createdValue.empty()) Wh_SetIntValue(createdValue.c_str(), 1);
+        }
+        // REG_OPTION_VOLATILE is ignored for a key that already exists, so a key left by an
+        // earlier session (possibly non-volatile) is removed first.
+        RegDeleteTreeW(HKEY_CURRENT_USER, keyPath.c_str());
+        g_clearEarlierToasts = !EarlierToastsCleared();
+    }
     HKEY key = nullptr;
-    LONG rc = RegCreateKeyExW(HKEY_CURRENT_USER, keyPath.c_str(), 0, nullptr, 0,
-                              KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key, nullptr);
+    rc = RegCreateKeyExW(HKEY_CURRENT_USER, keyPath.c_str(), 0, nullptr, REG_OPTION_VOLATILE,
+                         KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key, nullptr);
     if (rc != ERROR_SUCCESS) {
         Wh_Log(L"Toast AUMID key failed: %ld", rc);
         return false;
@@ -9427,6 +11236,7 @@ static ToastResult ShowToastNotification(const std::wstring& title, const std::w
             toast.Tag(tag);
             toast.Group(group);
         }
+        if (g_clearEarlierToasts) ClearToastsFromEarlierSession();
         notifier.Show(toast);
         return ToastResult::Shown;
     } catch (winrt::hresult_error const& e) {
@@ -9464,6 +11274,62 @@ static bool CurrentProcessHostsTaskbar() {
     return tray && GetWindowThreadProcessId(tray, &pid) && pid == GetCurrentProcessId();
 }
 
+// Removes what the CLI gave from accounts that no longer allow it (or no longer exist). Caller holds
+// g_settingsMutex; `accounts` is the list `results` was polled for.
+static void DropRevokedAntigravityCliReadings(const std::vector<AccountConfig>& accounts,
+                                              std::vector<AccountData>* results,
+                                              std::vector<bool>* fetchedOk) {
+    for (size_t i = 0; i < accounts.size() && i < results->size(); ++i) {
+        if (accounts[i].provider != L"antigravity" || !(*results)[i].antigravityCliSample) continue;
+        const uint64_t identity = AccountIdentityHash(accounts[i]);
+        bool allowed = false;
+        for (const AccountConfig& current : g_settings.accounts) {
+            if (current.provider == L"antigravity" && current.allowCliUsage &&
+                AccountIdentityHash(current) == identity) {
+                allowed = true;
+                break;
+            }
+        }
+        if (allowed) continue;
+        DropAntigravityCliPart(&(*results)[i]);
+        if (!(*results)[i].lastSuccessMs && i < fetchedOk->size()) (*fetchedOk)[i] = false;
+    }
+}
+
+// A change to an Antigravity account's CLI consent is polled at once. Turning it off drops what the
+// CLI gave.
+static void ApplyAntigravityCliConsentChange(bool previouslyAllowed, bool allowed, ULONGLONG* retryDeadlineMs,
+                                             ULONGLONG* nextPollDeadlineMs, AccountData* result) {
+    if (previouslyAllowed == allowed) return;
+    *retryDeadlineMs = 0;
+    *nextPollDeadlineMs = 0;
+    if (!allowed) DropAntigravityCliPart(result);
+}
+
+// The app is asked every minute, whichever reading is shown, so opening it is noticed at once. The
+// CLI's runs are spaced by AdvanceAgyCli.
+constexpr ULONGLONG kAntigravityPollMs = 60000;
+
+// Each quota's last reading, for the alerts. `cli`: from the Antigravity CLI.
+struct QuotaMemory {
+    struct Last {
+        WindowUsage usage;
+        bool cli = false;
+    };
+    uint64_t slot = 0;
+    std::array<Last, kQuotaBarCount> quotas;
+};
+
+// An Antigravity quota that the shown reading lacks. The app sometimes leaves one out.
+static QuotaMemory::Last* FindQuotaMemory(std::vector<QuotaMemory>& memory, const AccountConfig& account, uint64_t slot,
+                                          int quota) {
+    if (account.provider != L"antigravity") return nullptr;
+    for (QuotaMemory& known : memory) {
+        if (known.slot == slot) return &known.quotas[quota];
+    }
+    return nullptr;
+}
+
 static DWORD WINAPI FetchThreadProc(LPVOID) {
     bool apartmentInitialized = false;
     try {
@@ -9473,12 +11339,13 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
 
     std::vector<std::wstring> lastLoggedErrorStates;
     std::vector<uint64_t> retryIdentityHashes;
+    std::vector<uint64_t> retrySlots;
     std::vector<std::wstring> retryCopilotLogins;
     std::vector<ULONGLONG> retryDeadlineMs;
     std::vector<ULONGLONG> nextPollDeadlineMs;
-    std::vector<unsigned> antigravityCloudFailures;
-    // State per account and quota: -1 no sample, 0 armed below, 1 above.
-    std::vector<std::array<int, kQuotaBarCount>> thresholdState;
+    // Each account's Antigravity CLI consent at the last settings change, by the same index.
+    std::vector<bool> lastAllowCliUsage;
+    std::vector<QuotaMemory> quotaMemory;
     ULONGLONG lastLoggedSettingsGeneration = 0;
     ClaudeUsageCacheReader claudeCache;
     bool hostsTaskbar = false;
@@ -9501,19 +11368,24 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
             }
             if (ask && !g_unloading) OpenSettingsWindow();
         }
+        DeleteSavedAntigravitySignIns();
         RevokePendingGoogleTokens();
         ULONGLONG refreshGeneration;
-        uint64_t refreshAccountIdentity;
+        RefreshAccounts refreshAccounts;
         bool refreshRequested;
         {
             std::lock_guard<std::mutex> refreshLock(g_refreshMutex);
             refreshGeneration = g_refreshGeneration.load();
-            refreshAccountIdentity = g_refreshAccountIdentity.load();
+            refreshAccounts = g_refreshAccounts;
             refreshRequested = g_refreshing.load();
+            g_refreshTaken = true;
         }
         std::vector<AccountConfig> accounts;
         int intervalMin, notificationThreshold, notifyThreshold;
         ULONGLONG settingsGeneration;
+        std::vector<AccountData> results;
+        std::vector<uint64_t> slots;
+        std::vector<bool> cliAllowed;
         {
             std::lock_guard<std::mutex> lk(g_settingsMutex);
             accounts = g_settings.accounts;
@@ -9523,14 +11395,16 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                                     notifyThreshold == 2 ? g_settings.orangeThreshold :
                                                            g_settings.redThreshold;
             settingsGeneration = g_settingsGeneration;
+            results.resize(accounts.size());
+            std::lock_guard<std::mutex> dataLock(g_dataMutex);
+            if (g_data.size() == results.size()) results = g_data;
+            slots = g_accountSlots;
+            slots.resize(accounts.size());
+            for (AgyCliDue& due : g_agyCliDue) cliAllowed.push_back(std::exchange(due.ask, false));
+            cliAllowed.resize(accounts.size());
         }
         bool settingsChanged = lastLoggedSettingsGeneration != settingsGeneration ||
                                lastLoggedErrorStates.size() != accounts.size();
-        std::vector<AccountData> results(accounts.size());
-        {
-            std::lock_guard<std::mutex> lk(g_dataMutex);
-            if (g_data.size() == results.size()) results = g_data;
-        }
         if (settingsChanged) {
             lastLoggedErrorStates.assign(accounts.size(), {});
 
@@ -9538,38 +11412,37 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
             // identity so settings changes don't cause another request for unchanged accounts.
             auto oldIdentityHashes = std::move(retryIdentityHashes);
             auto oldCopilotLogins = std::move(retryCopilotLogins);
+            const auto oldSlots = std::exchange(retrySlots, slots);
             auto oldRetryDeadlineMs = std::move(retryDeadlineMs);
             auto oldNextPollDeadlineMs = std::move(nextPollDeadlineMs);
-            auto oldAntigravityCloudFailures = std::move(antigravityCloudFailures);
+            auto oldAllowCliUsage = std::move(lastAllowCliUsage);
             std::vector<bool> oldDeadlineUsed(oldIdentityHashes.size(), false);
+            lastAllowCliUsage.assign(accounts.size(), false);
             retryIdentityHashes.resize(accounts.size());
             retryCopilotLogins.resize(accounts.size());
             retryDeadlineMs.assign(accounts.size(), 0);
             nextPollDeadlineMs.assign(accounts.size(), 0);
-            antigravityCloudFailures.assign(accounts.size(), 0);
             for (size_t i = 0; i < accounts.size(); ++i) {
                 retryIdentityHashes[i] = AccountIdentityHash(accounts[i]);
                 retryCopilotLogins[i] = accounts[i].copilotLogin;
+                const bool antigravity = accounts[i].provider == L"antigravity";
+                lastAllowCliUsage[i] = antigravity && accounts[i].allowCliUsage;
+                const size_t previous = std::find(oldSlots.begin(), oldSlots.end(), retrySlots[i]) - oldSlots.begin();
+                const bool known = previous < oldSlots.size();
+                // `cliAllowed`: also when it was turned off and on again since the last pass.
+                const bool previouslyAllowed = known && oldAllowCliUsage[previous] && !cliAllowed[i];
                 for (size_t j = 0; j < oldIdentityHashes.size() &&
                                     j < oldRetryDeadlineMs.size(); ++j) {
                     if (!oldDeadlineUsed[j] &&
                         oldIdentityHashes[j] == retryIdentityHashes[i] &&
+                        (!antigravity || j == previous) &&  // Another account with that name is asked at once.
                         (accounts[i].provider != L"copilot" ||
                          (j < oldCopilotLogins.size() && oldCopilotLogins[j] == accounts[i].copilotLogin))) {
                         retryDeadlineMs[i] = oldRetryDeadlineMs[j];
-                        if (j < oldAntigravityCloudFailures.size()) {
-                            antigravityCloudFailures[i] = oldAntigravityCloudFailures[j];
-                        }
                         if (j < oldNextPollDeadlineMs.size()) {
                             nextPollDeadlineMs[i] = oldNextPollDeadlineMs[j];
-                            bool localAntigravity = accounts[i].provider == L"antigravity" &&
-                                                    results[i].antigravityLocalRoute;
-                            ULONGLONG pollDelayMs = localAntigravity ? 60000 :
+                            ULONGLONG pollDelayMs = antigravity ? kAntigravityPollMs :
                                 (ULONGLONG)intervalMin * 60000;
-                            if (!localAntigravity && accounts[i].provider == L"antigravity" &&
-                                antigravityCloudFailures[i] > 1) {
-                                pollDelayMs *= 1ULL << (antigravityCloudFailures[i] - 1);
-                            }
                             ULONGLONG latestDeadline = NowUnixMs() + pollDelayMs;
                             if (nextPollDeadlineMs[i] > latestDeadline) {
                                 nextPollDeadlineMs[i] = latestDeadline;
@@ -9579,48 +11452,55 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                         break;
                     }
                 }
+                if (antigravity && i < results.size()) {
+                    ApplyAntigravityCliConsentChange(previouslyAllowed, lastAllowCliUsage[i],
+                                                     &retryDeadlineMs[i], &nextPollDeadlineMs[i],
+                                                     &results[i]);
+                }
             }
             lastLoggedSettingsGeneration = settingsGeneration;
         }
 
-        if (settingsChanged || thresholdState.size() != accounts.size()) {
-            std::array<int, kQuotaBarCount> unknownState;
-            unknownState.fill(-1);
-            thresholdState.assign(accounts.size(), unknownState);
+        if (settingsChanged || quotaMemory.size() != accounts.size()) {
+            std::vector<QuotaMemory> before(accounts.size());
+            before.swap(quotaMemory);
             for (size_t i = 0; i < accounts.size(); i++) {
+                quotaMemory[i].slot = slots[i];
                 for (int w = 0; w < kQuotaBarCount; w++) {
                     const WindowUsage& wu = BarUsage(results[i], w);
                     if (wu.pct >= 0) {
-                        thresholdState[i][w] = wu.pct >= notificationThreshold ? 1 : 0;
+                        quotaMemory[i].quotas[w] = {wu, QuotaReading(results[i], w).antigravityCliSample};
+                    } else if (const QuotaMemory::Last* last = FindQuotaMemory(before, accounts[i], slots[i], w)) {
+                        quotaMemory[i].quotas[w] = *last;
                     }
                 }
             }
         }
 
-        int refreshAccountIndex = -1;
-        if (refreshRequested && refreshAccountIdentity) {
-            for (size_t i = 0; i < accounts.size(); i++) {
-                if (AccountIdentityHash(accounts[i]) == refreshAccountIdentity) {
+        std::vector<bool> refreshOnly;  // The accounts to query in this pass. Empty: any.
+        const bool refreshAll = refreshAccounts.count(0);
+        if (refreshRequested && !refreshAll) {
+            for (const auto& [identity, askedMs] : refreshAccounts) {
+                for (size_t i = 0; i < accounts.size(); i++) {
+                    if (AccountIdentityHash(accounts[i]) != identity) continue;
                     // Refreshing an account that shares a CLI session refreshes the one that
                     // queries.
                     int leader = accounts[i].hidden ? -1 : SharedCliLoginLeader(accounts, i);
-                    refreshAccountIndex = leader >= 0 ? leader : (int)i;
+                    refreshOnly.resize(accounts.size());
+                    refreshOnly[leader >= 0 ? leader : i] = true;
                     break;
                 }
             }
         }
-        bool manualRefresh = refreshRequested &&
-                             (!refreshAccountIdentity || refreshAccountIndex >= 0);
-        bool refreshSingleAccount = manualRefresh && refreshAccountIndex >= 0 &&
-                                    refreshAccountIndex < (int)accounts.size();
+        bool manualRefresh = refreshRequested && (refreshAll || !refreshOnly.empty());
         std::vector<bool> fetchedOk(accounts.size(), false);
         ULONGLONG nextRetryMs = 0;
         ULONGLONG nextPollMs = 0;
         bool anyError = false;
         bool watchClaudeCache = false;
-        const ULONGLONG pollIntervalMs = (ULONGLONG)intervalMin * 60000;
         for (size_t i = 0; i < accounts.size() && !g_unloading; i++) {
             ULONGLONG nowMs = NowUnixMs();
+            const ULONGLONG pollIntervalMs = (ULONGLONG)intervalMin * 60000;
             // Hidden accounts are never fetched (poll or Refresh all); results[i] keeps the
             // prior g_data[i] value and goes stale via the lastSuccessMs/interval check.
             if (accounts[i].hidden) continue;
@@ -9688,7 +11568,7 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                 }
             }
 
-            if (refreshSingleAccount && (int)i != refreshAccountIndex) {
+            if (!refreshOnly.empty() && !refreshOnly[i]) {
                 if (retryDeadlineMs[i] > nowMs &&
                     (nextRetryMs == 0 || retryDeadlineMs[i] < nextRetryMs)) {
                     nextRetryMs = retryDeadlineMs[i];
@@ -9715,20 +11595,25 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                 continue;
             }
 
-            // The Claude Code cache covers this reading if its sample is newer than the interval
-            // and the free resets (which it does not carry) were read from the API recently and
-            // have not expired. Otherwise, or on a manual refresh, the API is queried.
+            // Fresh Claude Code samples cover the quota reading. Optional free-reset metadata
+            // is checked at most every 30 minutes while cache samples keep arriving.
             if (!manualRefresh && claudeSampleFresh) {
                 const AccountData& d = results[i];
                 bool ticketsCurrent = d.resetCreditsFetchedMs &&
                                       nowMs - d.resetCreditsFetchedMs < kClaudeResetTicketsMaxAgeMs &&
                                       !(d.resetCreditsAvailable > 0 && d.resetCreditsExpiresMs &&
                                         d.resetCreditsExpiresMs <= nowMs);
-                if (ticketsCurrent) {
-                    ULONGLONG deadline = std::min(claudeSample->fetchedAtMs + pollIntervalMs,
-                                                  d.resetCreditsFetchedMs +
-                                                      kClaudeResetTicketsMaxAgeMs);
-                    if (d.resetCreditsAvailable > 0 && d.resetCreditsExpiresMs > nowMs) {
+                // Missing optional reset metadata must not turn fresh cached quotas into
+                // frequent HTTP probes. Try it at most every 30 minutes while the cache is fresh.
+                bool ticketsRecentlyAttempted = claudePoll.lastAttemptMs &&
+                    nowMs - claudePoll.lastAttemptMs < kClaudeResetTicketsMaxAgeMs;
+                if (ticketsCurrent || ticketsRecentlyAttempted) {
+                    ULONGLONG deadline = claudeSample->fetchedAtMs + pollIntervalMs;
+                    deadline = std::min(deadline, ticketsCurrent ?
+                        d.resetCreditsFetchedMs + kClaudeResetTicketsMaxAgeMs :
+                        claudePoll.lastAttemptMs + kClaudeResetTicketsMaxAgeMs);
+                    if (ticketsCurrent && d.resetCreditsAvailable > 0 &&
+                        d.resetCreditsExpiresMs > nowMs) {
                         deadline = std::min(deadline, d.resetCreditsExpiresMs);
                     }
                     retryDeadlineMs[i] = 0;
@@ -9751,38 +11636,32 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                 WriteClaudePollState(accounts[i], claudePoll);
             }
             FetchAccount(accounts[i], &results[i], &retryAfter, intervalMin * 60,
-                         &claudeRateLimited, &usageHttpStatus);
+                         &claudeRateLimited, &usageHttpStatus,
+                         {manualRefresh ? RefreshAskedMs(refreshAccounts, AccountIdentityHash(accounts[i])) : 0});
             const bool antigravityAccount = accounts[i].provider == L"antigravity";
-            const bool localAntigravity = antigravityAccount && results[i].antigravityLocalRoute;
-            if (antigravityAccount) {
-                if (localAntigravity || results[i].error.empty()) {
-                    antigravityCloudFailures[i] = 0;
-                } else if (usageHttpStatus != 429) {
-                    antigravityCloudFailures[i] = std::min(antigravityCloudFailures[i] + 1, 3U);
-                }
-            }
             int providerRetryAfter = retryAfter;
             if (claudeAccount) {
                 claudePoll.lastAttemptMs = NowUnixMs();
-                claudePoll.lastRateLimited = claudeRateLimited;
+                ULONG jitter = 0;
+                if (claudeRateLimited) {
+                    BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(&jitter), sizeof(jitter),
+                                    BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+                }
+                retryAfter = UpdateClaudePollCooldown(claudePoll, claudeRateLimited,
+                    usageHttpStatus == 200 && results[i].error.empty(), retryAfter,
+                    intervalMin * 60, jitter);
                 if (retryAfter > 0 && !claudeRateLimited) {
                     retryAfter = std::max(retryAfter, intervalMin * 60);
                 }
             }
-            ULONGLONG pollDelayMs = localAntigravity ? 60000 : pollIntervalMs;
-            // Cloud failures wait 1x, 2x, then at most 4x the configured interval. This is
-            // a poll deadline so manual refresh can bypass it, unlike Retry-After.
-            if (antigravityAccount && !localAntigravity && antigravityCloudFailures[i] > 1) {
-                pollDelayMs *= 1ULL << (antigravityCloudFailures[i] - 1);
-            }
+            ULONGLONG pollDelayMs = antigravityAccount ? kAntigravityPollMs : pollIntervalMs;
             if (!results[i].error.empty() && !results[i].needsLogin &&
                 !antigravityAccount && !claudeAccount) {
                 pollDelayMs = std::min<ULONGLONG>(pollDelayMs, 120000);
             }
             if (retryAfter > 0) {
                 retryAfter = std::min(retryAfter, 86400);
-                nextPollDeadlineMs[i] = antigravityAccount && !localAntigravity &&
-                    !results[i].error.empty() && usageHttpStatus != 429 ? NowUnixMs() + pollDelayMs : 0;
+                nextPollDeadlineMs[i] = 0;
                 retryDeadlineMs[i] = NowUnixMs() + (ULONGLONG)retryAfter * 1000;
                 results[i].retryDeadlineMs = retryDeadlineMs[i];
                 if (nextRetryMs == 0 || retryDeadlineMs[i] < nextRetryMs) {
@@ -9801,18 +11680,18 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                 WriteClaudePollState(accounts[i], claudePoll);
                 ULONGLONG deadline = std::max(retryDeadlineMs[i], nextPollDeadlineMs[i]);
                 ULONGLONG loggedAtMs = NowUnixMs();
-                Wh_Log(L"Claude HTTP attempt: status=%d, retry=%d s, next_in=%llu s, limited=%d",
+                Wh_Log(L"Claude HTTP attempt: status=%d, retry=%d s, next_in=%llu s, limited=%d, streak=%u",
                        usageHttpStatus, providerRetryAfter,
                        (deadline > loggedAtMs ? deadline - loggedAtMs : 0) / 1000,
-                       claudePoll.lastRateLimited ? 1 : 0);
+                       claudePoll.lastRateLimited ? 1 : 0, claudePoll.rateLimitStreak);
             }
             if (antigravityAccount) {
                 ULONGLONG deadline = std::max(retryDeadlineMs[i], nextPollDeadlineMs[i]);
                 ULONGLONG loggedAtMs = NowUnixMs();
-                Wh_Log(L"Antigravity fetch [%d]: route=%s, status=%d, failures=%u, retry=%d s, next_in=%llu s",
-                       (int)i, localAntigravity ? L"local" : L"cloud", usageHttpStatus,
-                       antigravityCloudFailures[i],
-                       retryAfter, (deadline > loggedAtMs ? deadline - loggedAtMs : 0) / 1000);
+                Wh_Log(L"Antigravity fetch [%d]: sample=%s, error=%d, next_in=%llu s",
+                       (int)i, results[i].antigravityCliSample ? L"cli" : L"app",
+                       results[i].error.empty() ? 0 : 1,
+                       (deadline > loggedAtMs ? deadline - loggedAtMs : 0) / 1000);
             }
 
             if (!results[i].error.empty()) {
@@ -9822,7 +11701,8 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                 }
                 std::wstring errorState = accounts[i].provider + L"\n" + accounts[i].label +
                                           L"\n" + results[i].error;
-                if (errorState != lastLoggedErrorStates[i]) {
+                // Antigravity logs its own line above, without the account's label.
+                if (!antigravityAccount && errorState != lastLoggedErrorStates[i]) {
                     Wh_Log(L"Fetch [%d] %s (%s): %s", (int)i, accounts[i].label.c_str(),
                            accounts[i].provider.c_str(), results[i].error.c_str());
                     lastLoggedErrorStates[i] = std::move(errorState);
@@ -9848,6 +11728,8 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
         bool notificationsEnabled = notifyThreshold != 0;
         {
             std::lock_guard<std::mutex> lk(g_settingsMutex);
+            // A CLI reading is never published for an account that no longer allows the CLI.
+            DropRevokedAntigravityCliReadings(accounts, &results, &fetchedOk);
             if (settingsGeneration == g_settingsGeneration) {
                 std::lock_guard<std::mutex> lk2(g_dataMutex);
                 if (g_data.size() == results.size()) {
@@ -9864,6 +11746,8 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                 notificationsEnabled = currentSelection != 0;
 
                 std::lock_guard<std::mutex> lk2(g_dataMutex);
+                const std::vector<uint64_t> polledSlots = std::exchange(slots, g_accountSlots);
+                slots.resize(currentAccounts.size());
                 previousCurrentResults.resize(currentAccounts.size());
                 for (size_t i = 0; i < currentAccounts.size() && i < g_data.size(); i++) {
                     previousCurrentResults[i] = g_data[i];
@@ -9878,11 +11762,24 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                                 AccountIdentityHash(currentAccounts[i]) &&
                             (accounts[j].provider != L"copilot" ||
                              accounts[j].copilotLogin == currentAccounts[i].copilotLogin)) {
-                            remappedResults[i] = results[j];
+                            const bool antigravity = currentAccounts[i].provider == L"antigravity";
+                            // Another account with the same name now.
+                            if (antigravity && polledSlots[j] != slots[i]) break;
+                            AccountData result = results[j];
+                            // Turned off and on again meanwhile, and this is from a run before that.
+                            const bool withdrawn = antigravity && result.antigravityCliSample && i < g_agyCliDue.size() &&
+                                                   result.antigravityCliRunMs < g_agyCliDue[i].allowedMs;
+                            if (withdrawn) DropAntigravityCliPart(&result);
+                            // Without a value or an error it is a CLI reading withdrawn during the
+                            // poll. What the account shows stays.
+                            const bool ok = fetchedOk[j] && (!withdrawn || result.lastSuccessMs);
+                            if (ok || result.lastSuccessMs || !result.error.empty()) {
+                                remappedResults[i] = std::move(result);
+                            }
                             // The fetch used the old settings; a changed credits max must
                             // not publish a stale percentage.
                             ApplyCreditsMax(currentAccounts[i], &remappedResults[i]);
-                            remappedFetchedOk[i] = fetchedOk[j];
+                            remappedFetchedOk[i] = ok;
                             oldResultUsed[j] = true;
                             break;
                         }
@@ -9899,7 +11796,7 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
             std::lock_guard<std::mutex> refreshLock(g_refreshMutex);
             if (refreshGeneration == g_refreshGeneration.load()) {
                 g_refreshing = false;
-                g_refreshAccountIdentity = 0;
+                g_refreshAccounts.clear();
             }
         }
         if (published) {
@@ -9929,30 +11826,30 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                     return false;
                 };
                 for (int w = 0; w < kQuotaBarCount; w++) {
-                    if (!publishedAccounts[i].showBars[w]) continue;
                     if (publishedAccounts[i].provider == L"copilot" && publishedResults[i].copilotUnlimited) {
-                        if (!generationRaced) thresholdState[i][w] = -1;
+                        if (!generationRaced) quotaMemory[i].quotas[w] = {};
                         continue;
                     }
                     if (notifiedBySharedLogin(w)) continue;
                     const WindowUsage& wu = BarUsage(publishedResults[i], w);
                     if (wu.pct < 0) continue;
-                    bool shouldNotify = false;
-                    if (generationRaced) {
-                        const WindowUsage& previous = BarUsage(previousCurrentResults[i], w);
-                        shouldNotify = previous.pct >= 0 &&
-                                       previous.pct < selectedThreshold &&
-                                       wu.pct >= selectedThreshold &&
-                                       notificationsEnabled;
-                    } else {
-                        int& st = thresholdState[i][w];
-                        if (wu.pct >= selectedThreshold) {
-                            shouldNotify = st == 0 && notificationsEnabled;
-                            st = 1;
-                        } else {
-                            st = 0;
-                        }
+                    QuotaMemory::Last* const kept = generationRaced ?
+                        FindQuotaMemory(quotaMemory, publishedAccounts[i], slots[i], w) : &quotaMemory[i].quotas[w];
+                    QuotaMemory::Last last = kept ? *kept : QuotaMemory::Last{};
+                    if (generationRaced && BarUsage(previousCurrentResults[i], w).pct >= 0) {
+                        last = {BarUsage(previousCurrentResults[i], w),
+                                QuotaReading(previousCurrentResults[i], w).antigravityCliSample};
                     }
+                    const bool cli = QuotaReading(publishedResults[i], w).antigravityCliSample;
+                    // Also while its arc is off: it can be turned on when the reading lacks this quota.
+                    if (kept) *kept = {wu, cli};
+                    if (!publishedAccounts[i].showBars[w]) continue;
+                    // From the other Antigravity source, maybe another sign-in, only the same window can
+                    // cross.
+                    const bool comparable = last.cli == cli || IsSameQuotaWindow(last.usage, wu);
+                    bool shouldNotify = comparable && last.usage.pct >= 0 &&
+                                        last.usage.pct < selectedThreshold && wu.pct >= selectedThreshold &&
+                                        notificationsEnabled;
                     if (!alertsAllowed(publishedAccounts[i], w)) shouldNotify = false;
                     if (shouldNotify) {
                         std::wstring providerName =
@@ -9982,7 +11879,7 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                             Tr(Str::FlyoutResetTimeUnavailable);
                         ULONGLONG now = NowUnixMs();
                         const AccountData& data = publishedResults[i];
-                        auto timeToLimit = EstimateTimeToLimitMs(wu, data.lastSuccessMs, now);
+                        auto timeToLimit = EstimateTimeToLimitMs(wu, QuotaReading(data, w).lastSuccessMs, now);
                         std::wstring pace;
                         if (!data.stale && timeToLimit && *timeToLimit > 0 &&
                             *timeToLimit < (double)(wu.resetUnixMs - now)) {
@@ -10006,7 +11903,10 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
         if (anyError) waitMs = std::min(waitMs, (DWORD)120000);
         if (watchClaudeCache) waitMs = std::min(waitMs, (DWORD)kClaudeUsageCacheCheckMs);
         ULONGLONG nowMs = NowUnixMs();
-        if (nextRetryMs > nowMs) {
+        if (nextRetryMs != 0 && nextRetryMs <= nowMs) {
+            // It came due while another account was being read.
+            waitMs = 0;
+        } else if (nextRetryMs > nowMs) {
             waitMs = (DWORD)std::min<ULONGLONG>(waitMs, nextRetryMs - nowMs);
         }
         if (nextPollMs <= nowMs && nextPollMs != 0) {
@@ -11187,15 +13087,20 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
     m.hidden = account.hidden;
     m.refreshing = refreshing;
     m.needsLogin = d.needsLogin && !visualTestMode;
-    m.canSignIn = !account.useCliLogin && (account.provider != L"copilot" || account.copilotLogin.empty());
+    m.canSignIn = !account.useCliLogin && account.provider != L"antigravity" &&
+                  (account.provider != L"copilot" || account.copilotLogin.empty());
+    if (account.provider == L"antigravity" && !d.error.empty()) {
+        m.cliAction = !d.antigravityCliInstalled ? 2 : !account.allowCliUsage ? 1 : 0;
+    }
+    m.cliPrompt = m.cliAction != 0 && !m.needsLogin && !account.cliUsageAsked;
+    m.cliBarLink = m.cliAction != 0 && !m.needsLogin && account.cliUsageAsked;
     m.hasDashboard = !visualTestMode && account.provider != L"antigravity";
 
     bool antigravity = account.provider == L"antigravity";
     bool openAi = account.provider == L"openai";
     bool copilot = account.provider == L"copilot";
-    ULONGLONG staleAfterMs = (antigravity && d.antigravityLocalRoute ? 1ULL :
-                             (ULONGLONG)s.intervalMin) * 2 * 60000;
-    bool stale = d.stale || d.lastSuccessMs == 0 || now - d.lastSuccessMs > staleAfterMs;
+    bool stale = d.stale || d.lastSuccessMs == 0 ||
+                 IsReadingOverdue(antigravity, d, s.intervalMin, now);
     m.stale = stale;
     m.loading = d.lastSuccessMs == 0 && d.error.empty() && !m.needsLogin;
     // An overdue reading also warns without an error; the initial load keeps its state.
@@ -11204,6 +13109,11 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
     bool planIsSpark = d.plan.find(L"Spark") != std::wstring::npos ||
                        d.plan.find(L"spark") != std::wstring::npos;
     if (!(openAi && planIsSpark && !account.showOpenAiExtraLimits)) m.plan = FormatPlanName(d.plan);
+    // Google's tier names start with the product ("Antigravity Starter Quota"), which the title
+    // already shows.
+    if (antigravity && m.plan.size() > 12 && _wcsnicmp(m.plan.c_str(), L"Antigravity ", 12) == 0) {
+        m.plan.erase(0, 12);
+    }
     if (!m.plan.empty()) {
         // The subscription's commercial name may differ from the program lending the token.
         std::wstring product = openAi ? L"ChatGPT" : copilot ? L"GitHub Copilot" :
@@ -11259,7 +13169,7 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
         m.arcPacePct[kCreditsArc] = -1;
     }
 
-    auto addSection = [&](std::wstring title, WindowUsage const& wu, std::wstring detail) {
+    auto addSection = [&](std::wstring title, WindowUsage const& wu, std::wstring detail, const AccountData* reading = nullptr) {
         FlyoutSectionModel sec;
         sec.title = std::move(title);
         sec.fillPct = displayPct(wu.pct);
@@ -11289,7 +13199,7 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
                                          sec.title == Tr(Str::CommonWeekly) ? Tr(Str::FlyoutWeeklyLimit) : sec.title;
                 if (wu.pct >= 100.0) {
                     sec.paceTip = TrFormat(Str::FlyoutPaceReached, {limitName});
-                } else if (auto timeToLimit = EstimateTimeToLimitMs(wu, d.lastSuccessMs, now)) {
+                } else if (auto timeToLimit = EstimateTimeToLimitMs(wu, (reading ? reading : &d)->lastSuccessMs, now)) {
                     if (*timeToLimit <= 0) {
                         sec.paceTip = TrFormat(Str::FlyoutPaceAlreadyReached, {limitName});
                     } else if (*timeToLimit < (double)(wu.resetUnixMs - now)) {
@@ -11318,10 +13228,10 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
         addSection(antigravity ? Tr(Str::FlyoutGeminiWeekly) : Tr(Str::CommonWeekly), d.winWeek, L"");
     }
     if (antigravity && account.showOtherModelsUsage && d.antigravityThirdParty5h.pct >= 0) {
-        addSection(Tr(Str::FlyoutOther), d.antigravityThirdParty5h, L"");
+        addSection(Tr(Str::FlyoutOther), d.antigravityThirdParty5h, L"", &QuotaReading(d, kOtherBar));
     }
     if (antigravity && account.showOtherModelsUsage && d.antigravityThirdPartyWeek.pct >= 0) {
-        addSection(Tr(Str::FlyoutOtherWeekly), d.antigravityThirdPartyWeek, L"");
+        addSection(Tr(Str::FlyoutOtherWeekly), d.antigravityThirdPartyWeek, L"", &QuotaReading(d, kOtherWeeklyBar));
     }
     if (account.showFableWeekly && account.showBars[kFableWeeklyBar] && d.fableWeek.pct >= 0) {
         addSection(Tr(Str::CommonFableWeekly), d.fableWeek, L"");
@@ -11391,7 +13301,10 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
     // Additional quotas only add rows and tooltip text; the arcs were already computed above.
     if (antigravity && account.showAdditionalGeminiBuckets) {
         for (const auto& [name, usage] : d.antigravityOtherQuotas) {
-            if (!name.empty() && std::isfinite(usage.pct) && usage.pct >= 0) addSection(name, usage, L"");
+            if (!name.empty() && std::isfinite(usage.pct) && usage.pct >= 0 &&
+                !IsAntigravityPoolDuplicate(d, usage)) {
+                addSection(name, usage, L"", &QuotaReading(d, name));
+            }
         }
     }
     for (const auto& meter : d.additionalMeters) {
@@ -11469,7 +13382,8 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
 
     std::wstring tip = account.label;
     if (m.needsLogin) {
-        tip += L"\n" + std::wstring(Tr(copilot ? Str::CopilotSignInRequired : Str::FlyoutSignInRequired));
+        tip += L"\n" + (antigravity && !d.error.empty() ? d.error :
+                        std::wstring(Tr(copilot ? Str::CopilotSignInRequired : Str::FlyoutSignInRequired)));
     } else {
         for (size_t k = 0; k < m.sections.size(); k++) {
             tip += L"\n" + TrFormat(Str::FlyoutQuotaTooltip,
@@ -11490,6 +13404,12 @@ static std::wstring FlyoutStructureKey(AccountViewModel const& m) {
     std::wstring key = m.provider + L"|" + m.label + L"|";
     key += m.needsLogin ? L"L" : L"-";
     key += m.canSignIn ? L"S" : L"-";
+    key += L"C" + std::to_wstring(m.cliAction);
+    key += m.cliPrompt ? L"P" : L"-";
+    // The bar's link is rebuilt, not updated in place: its text is the error followed by the link.
+    if (m.cliBarLink) key += L"B|" + m.error + L"|";
+    // Antigravity shows why it has no reading in place of a sign-in.
+    if (m.needsLogin && m.provider == L"antigravity") key += L"|" + m.error + L"|";
     key += m.loading ? L"W" : L"-";
     key += m.hasDashboard ? L"D" : L"-";
     key += m.plan.empty() ? L"-" : L"P";
@@ -11515,6 +13435,15 @@ static void AttachFlyoutPointerTracking(QuotaUiInstance& state);
 // Hover opening: dwell before opening and grace before closing.
 static constexpr int kHoverDwellMs = 350;
 static constexpr int kHoverGraceMs = 300;
+
+static void RevokeLinkClicks(
+    std::vector<std::pair<winrt::Windows::UI::Xaml::Documents::Hyperlink, winrt::event_token>>& links) {
+    for (auto& [link, token] : links) {
+        if (!link) continue;
+        try { link.Click(token); } catch (...) {}
+    }
+    links.clear();
+}
 
 static void RevokeButtonClicks(std::vector<ButtonClickHandler>& handlers) {
     for (auto& handler : handlers) {
@@ -11615,6 +13544,7 @@ static void ReleaseFlyoutRefs(QuotaUiInstance& state) {
     }
     fo.hoverOpened = false;
     RevokeButtonClicks(fo.buttonClicks);
+    RevokeLinkClicks(fo.linkClicks);
     SetTileActive(state, fo.accountIndex, false);
     fo.flyout = nullptr;
     fo.content = nullptr;
@@ -11774,6 +13704,11 @@ static void AddFlyoutSectionRow(Grid const& grid, int row, FlyoutSectionModel co
     title.TextLineBounds(TextLineBounds::Tight);
     title.Margin({16, kTitleTop, 12, 0});
     title.VerticalAlignment(VerticalAlignment::Top);
+    // The shared column is as wide as the longest title: a long quota name (Antigravity reports
+    // some) is trimmed with the full name in a tooltip, so it can't squeeze every bar.
+    title.MaxWidth(150);
+    title.TextTrimming(TextTrimming::CharacterEllipsis);
+    winrt::Windows::UI::Xaml::Controls::ToolTipService::SetToolTip(title, winrt::box_value(sec.title));
     Grid::SetRow(title, row);
     Grid::SetColumn(title, 0);
     grid.Children().Append(title);
@@ -12096,24 +14031,39 @@ static winrt::Windows::UI::Composition::CompositionBrush MakeMicaBrush(
     return brush;
 }
 
-// Default: the blurred wallpaper under the palette's surface color at 80% opacity. One effect
-// brush, not a tint sprite over a wallpaper sprite: the flyout's entrance fade applies its opacity
-// to each visual separately, so with two layers the bright wallpaper outweighed the half-faded tint
-// and the card flashed brighter than its final state.
+// Default: light mode overlays the palette's surface color at 80% opacity. Dark mode blends
+// wallpaper color at 53% over a #2F2F2F base, keeping luminosity dark as wallpaper hues change.
+// Keep both recipes in one effect brush so the entrance fade cannot brighten separate layers.
 static winrt::Windows::UI::Composition::Visual MakeDefaultMicaVisual(
-    winrt::Windows::UI::Composition::Compositor const& compositor, UiColor tint) {
+    winrt::Windows::UI::Composition::Compositor const& compositor, UiColor tint, bool light) {
     using winrt::Windows::Foundation::PropertyValue;
+    using winrt::Windows::Graphics::Effects::IGraphicsEffect;
     auto wallpaper = compositor.TryCreateBlurredWallpaperBackdropBrush();
     if (!wallpaper) return nullptr;
-    constexpr uint32_t kCompositeSourceOver = 0;
-    float color[4] = {tint.R / 255.f, tint.G / 255.f, tint.B / 255.f, 0xCC / 255.f};
-    auto overlay = MakeFlyoutEffect(kClsidD2D1Flood, {PropertyValue::CreateSingleArray(color)}, {});
     winrt::Windows::UI::Composition::CompositionEffectSourceParameter backdrop{
         L"BlurredWallpaperBackdrop"};
-    auto composite = MakeFlyoutEffect(kClsidD2D1Composite,
-                                      {PropertyValue::CreateUInt32(kCompositeSourceOver)},
-                                      {backdrop, overlay});
-    auto brush = compositor.CreateEffectFactory(composite).CreateBrush();
+    IGraphicsEffect effect{nullptr};
+    if (light) {
+        constexpr uint32_t kCompositeSourceOver = 0;
+        float color[4] = {tint.R / 255.f, tint.G / 255.f, tint.B / 255.f, 0xCC / 255.f};
+        auto overlay = MakeFlyoutEffect(kClsidD2D1Flood,
+                                        {PropertyValue::CreateSingleArray(color)}, {});
+        effect = MakeFlyoutEffect(kClsidD2D1Composite,
+                                  {PropertyValue::CreateUInt32(kCompositeSourceOver)},
+                                  {backdrop, overlay});
+    } else {
+        float color[4] = {0x2F / 255.f, 0x2F / 255.f, 0x2F / 255.f, 1.f};
+        auto base = MakeFlyoutEffect(kClsidD2D1Flood,
+                                     {PropertyValue::CreateSingleArray(color)}, {});
+        auto wallpaperColor = MakeFlyoutEffect(kClsidD2D1Opacity,
+                                                {PropertyValue::CreateSingle(0.53f)}, {backdrop});
+        // Composition swaps Color and Luminosity, as in MakeMicaBrush above.
+        constexpr uint32_t kBlendLuminosity = 23;
+        effect = MakeFlyoutEffect(kClsidD2D1Blend,
+                                  {PropertyValue::CreateUInt32(kBlendLuminosity)},
+                                  {base, wallpaperColor});
+    }
+    auto brush = compositor.CreateEffectFactory(effect).CreateBrush();
     brush.SetSourceParameter(L"BlurredWallpaperBackdrop", wallpaper);
     auto sprite = compositor.CreateSpriteVisual();
     sprite.RelativeSizeAdjustment({1.f, 1.f});
@@ -12149,7 +14099,7 @@ static void ApplyNativeFlyoutMica(QuotaUiInstance& state, Grid const& layout,
         auto compositor = hostVisual.Compositor();
         winrt::Windows::UI::Composition::Visual background{nullptr};
         if (defaultMaterial) {
-            background = MakeDefaultMicaVisual(compositor, pal.acrylicTint);
+            background = MakeDefaultMicaVisual(compositor, pal.acrylicTint, state.lightTheme);
         } else if (auto brush = MakeMicaBrush(compositor, recipe)) {
             auto sprite = compositor.CreateSpriteVisual();
             sprite.RelativeSizeAdjustment({1.f, 1.f});
@@ -12343,19 +14293,75 @@ static FrameworkElement BuildFlyoutContent(QuotaUiInstance& state, int accountIn
     fo.creditsPill = creditsPill;
 
     fo.sections.clear();
+    // Antigravity's CLI offer: turns the CLI on (cliAction 1) or opens its install page (2).
+    auto runCliAction = [hWnd, identity, action = m.cliAction]() {
+        if (g_unloading) return;
+        if (auto* s = FindUiState(hWnd)) CloseAccountFlyout(*s);
+        if (action == 2) OpenUrl(kAntigravityCliInstallUrl);
+        else SaveAntigravityCliChoice(identity, true);
+    };
+    // The link keeps the system link color: setting a Foreground (on the link or its Run) makes XAML
+    // drop the underline, and a local HyperlinkForeground resource isn't applied.
+    auto makeCliLink = [&](PCWSTR text) {
+        winrt::Windows::UI::Xaml::Documents::Hyperlink link;
+        winrt::Windows::UI::Xaml::Documents::Run run;
+        run.Text(text);
+        link.Inlines().Append(run);
+        auto token = link.Click([runCliAction](auto const&, auto const&) { runCliAction(); });
+        fo.linkClicks.push_back({link, token});
+        return link;
+    };
+    auto makeOfferButton = [&](PCWSTR text, bool accent, auto onClick) {
+        Button button;
+        if (accent) {
+            if (state.accentButtonStyle) button.Style(state.accentButtonStyle);
+            button.Background(SolidColorBrush(pal.accent));
+        }
+        button.CornerRadius({4, 4, 4, 4});
+        button.Padding({11, 5, 11, 6});
+        TextBlock label;
+        label.Text(text);
+        label.FontSize(14);
+        if (accent) label.Foreground(FlyoutSolidBrush(pal.accentText));
+        button.Content(label);
+        AddFlyoutClick(state, button,
+            [onClick](winrt::Windows::Foundation::IInspectable const&, RoutedEventArgs const&) { onClick(); });
+        return button;
+    };
     if (m.needsLogin) {
         StackPanel signIn;
         signIn.Padding({16, 12, 16, 16});
+        const bool antigravity = m.provider == L"antigravity";
         TextBlock heading;
-        heading.Text(Tr(Str::FlyoutSignInToSeeUsage));
+        heading.Text(antigravity ? (m.error.empty() ? std::wstring(Tr(Str::AntigravityAntigravityNotRunning)) : m.error)
+                                 : std::wstring(Tr(Str::FlyoutSignInToSeeUsage)));
         heading.FontSize(14);
         heading.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+        heading.TextWrapping(TextWrapping::Wrap);
         heading.Foreground(FlyoutSolidBrush(pal.text));
         signIn.Children().Append(heading);
         TextBlock hint;
-        hint.Text(Tr(m.provider == L"copilot" ? Str::CopilotSignInRequired : Str::FlyoutThisAccountNeedsABrowserSignIn));
+        if (antigravity && m.cliAction != 0) {
+            // The sentence carries the CLI option as an inline link: "Open Antigravity, or {0} ...".
+            std::wstring format = Tr(m.cliAction == 2 ? Str::FlyoutAntigravityPanelInstallCli
+                                                      : Str::FlyoutAntigravityPanelUseCli);
+            size_t at = format.find(L"{0}");
+            winrt::Windows::UI::Xaml::Documents::Run before;
+            before.Text(format.substr(0, at));
+            hint.Inlines().Append(before);
+            hint.Inlines().Append(makeCliLink(Tr(m.cliAction == 2 ? Str::FlyoutAntigravityInstallCliLink
+                                                                  : Str::FlyoutAntigravityUseCliLink)));
+            if (at != std::wstring::npos) {
+                winrt::Windows::UI::Xaml::Documents::Run after;
+                after.Text(format.substr(at + 3));
+                hint.Inlines().Append(after);
+            }
+        } else {
+            hint.Text(Tr(antigravity ? Str::FlyoutAntigravityOpenApp :
+                         m.provider == L"copilot" ? Str::CopilotSignInRequired : Str::FlyoutThisAccountNeedsABrowserSignIn));
+        }
         hint.FontSize(14);
-        hint.Margin({0, 4, 0, 12});
+        hint.Margin({0, 4, 0, m.canSignIn ? 12.0 : 0.0});
         hint.TextWrapping(TextWrapping::Wrap);
         hint.Foreground(FlyoutSolidBrush(pal.textSecondary));
         signIn.Children().Append(hint);
@@ -12448,11 +14454,60 @@ static FrameworkElement BuildFlyoutContent(QuotaUiInstance& state, int accountIn
     error.FontSize(12);
     error.TextWrapping(TextWrapping::Wrap);
     error.Foreground(FlyoutSolidBrush(pal.errorText));
-    error.Text(m.error);
+    if (m.cliBarLink) {
+        // After "Not now": the error ends with the CLI option as a link.
+        winrt::Windows::UI::Xaml::Documents::Run message;
+        message.Text(m.error + L" \u00B7 ");
+        error.Inlines().Append(message);
+        error.Inlines().Append(makeCliLink(Tr(m.cliAction == 2 ? Str::FlyoutInstallAntigravityCli
+                                                               : Str::FlyoutUseAntigravityCli)));
+        // Turning the CLI on starts it with the user's configuration: say so where it's offered.
+        if (m.cliAction == 1) {
+            winrt::Windows::UI::Xaml::Controls::ToolTipService::SetToolTip(
+                error, winrt::box_value(winrt::hstring(Tr(Str::FlyoutAntigravityCliConfigNote))));
+        }
+    } else {
+        error.Text(m.error);
+    }
+    fo.errorHasLink = m.cliBarLink;
     errorBox.Child(error);
-    errorBox.Visibility(m.error.empty() ? Visibility::Collapsed : Visibility::Visible);
+    // Antigravity without a reading already shows the error as the heading.
+    errorBox.Visibility(m.error.empty() || (m.needsLogin && m.provider == L"antigravity")
+                            ? Visibility::Collapsed : Visibility::Visible);
     body.Children().Append(errorBox);
     fo.error = error;
+    if (m.cliPrompt) {
+        // A stale Antigravity reading: one sentence and the buttons under the error, until "Not now".
+        StackPanel offer;
+        offer.Margin({16, 0, 16, 12});
+        TextBlock offerHint;
+        offerHint.Text(Tr(m.cliAction == 2 ? Str::FlyoutAntigravityInstallCliStaleHint
+                                           : Str::FlyoutAntigravityCliStaleHint));
+        offerHint.FontSize(12);
+        offerHint.Margin({0, 0, 0, 8});
+        offerHint.TextWrapping(TextWrapping::Wrap);
+        offerHint.Foreground(FlyoutSolidBrush(pal.textSecondary));
+        offer.Children().Append(offerHint);
+        StackPanel buttons;
+        buttons.Orientation(Orientation::Horizontal);
+        buttons.Spacing(8);
+        auto accept = makeOfferButton(
+            Tr(m.cliAction == 2 ? Str::FlyoutInstallAntigravityCli : Str::FlyoutUseAntigravityCli), true,
+            runCliAction);
+        if (m.cliAction == 1) {
+            winrt::hstring note{Tr(Str::FlyoutAntigravityCliConfigNote)};
+            winrt::Windows::UI::Xaml::Controls::ToolTipService::SetToolTip(accept, winrt::box_value(note));
+            winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetHelpText(accept, note);
+        }
+        buttons.Children().Append(accept);
+        buttons.Children().Append(makeOfferButton(Tr(Str::SettingsNotNow), false, [hWnd, identity]() {
+            if (g_unloading) return;
+            if (auto* s = FindUiState(hWnd)) CloseAccountFlyout(*s);
+            SaveAntigravityCliChoice(identity, false);
+        }));
+        offer.Children().Append(buttons);
+        body.Children().Append(offer);
+    }
 
     // Footer: darker acrylic band with "Updated", dashboard, refresh and settings.
     Border footer;
@@ -12538,6 +14593,7 @@ static void UpdateAccountFlyout(QuotaUiInstance& state) {
     try {
         if (FlyoutStructureKey(m) != fo.structureKey) {
             RevokeButtonClicks(fo.buttonClicks);
+            RevokeLinkClicks(fo.linkClicks);
             auto content = BuildFlyoutContent(state, index);
             DetachFlyoutPointerTracking(fo);
             fo.content = content;
@@ -12560,7 +14616,7 @@ static void UpdateAccountFlyout(QuotaUiInstance& state) {
                 fo.creditsPill, winrt::hstring(m.resetCreditsTip));
         }
         if (fo.notes) fo.notes.Text(m.notes);
-        if (fo.error) fo.error.Text(m.error);
+        if (fo.error && !fo.errorHasLink) fo.error.Text(m.error);
         if (fo.updated) fo.updated.Text(m.updated);
         for (size_t k = 0; k < fo.sections.size() && k < m.sections.size(); k++) {
             ApplySectionValues(fo.sections[k], m.sections[k]);
@@ -12613,6 +14669,27 @@ static Style MakeTransparentPresenterStyle() {
     style.Setters().Append(Setter(Control::FontFamilyProperty(),
                                   FontFamily(UiXamlFontFamily())));
     return style;
+}
+
+// The screen edge a taskbar window is docked to, from its rectangle on its monitor. Windows 11
+// supports top, left and right taskbars; anything unclear counts as the bottom.
+static TaskbarEdge TaskbarEdgeOf(HWND taskbar) {
+    RECT rect{};
+    MONITORINFO monitor{sizeof(monitor)};
+    if (!taskbar || !GetWindowRect(taskbar, &rect) ||
+        !GetMonitorInfoW(MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), &monitor)) {
+        return TaskbarEdge::Bottom;
+    }
+    const RECT& screen = monitor.rcMonitor;
+    bool vertical = rect.bottom - rect.top > rect.right - rect.left;
+    if (vertical) {
+        int toLeft = std::abs(rect.left - screen.left);
+        int toRight = std::abs(screen.right - rect.right);
+        return toLeft <= toRight ? TaskbarEdge::Left : TaskbarEdge::Right;
+    }
+    int toTop = std::abs(rect.top - screen.top);
+    int toBottom = std::abs(screen.bottom - rect.bottom);
+    return toTop < toBottom ? TaskbarEdge::Top : TaskbarEdge::Bottom;
 }
 
 static void ShowAccountFlyout(QuotaUiInstance& state, int accountIndex, bool hover) {
@@ -12680,14 +14757,52 @@ static void ShowAccountFlyout(QuotaUiInstance& state, int accountIndex, bool hov
 
         auto origin = tile.TransformToVisual(rootContent).TransformPoint({0.f, 0.f});
         wuxcp::FlyoutShowOptions options;
-        options.Placement(wuxcp::FlyoutPlacementMode::Top);
         // Hover does not steal focus; with a click or the keyboard it is a normal flyout.
         options.ShowMode(hover ? wuxcp::FlyoutShowMode::Transient : wuxcp::FlyoutShowMode::Standard);
-        // Anchored to the top edge of the taskbar (Y = 0 of its root), not the tile's: with the 12
-        // shadow margin it sits 12 px above the taskbar, like Windows 11 Quick Settings (measured);
-        // the tile has an inner margin that varied that gap.
-        options.Position(winrt::Windows::Foundation::Point{
-            origin.X + (float)tile.ActualWidth() / 2.f, 0.f});
+        // Anchored to the taskbar's inner edge (the edge of its root that faces the screen), not
+        // the tile's: with the 12 shadow margin it sits 12 px from the taskbar, like Windows 11
+        // Quick Settings (measured); the tile has an inner margin that varied that gap. It opens
+        // away from the edge the taskbar is docked to.
+        float centerX = origin.X + (float)tile.ActualWidth() / 2.f;
+        float centerY = origin.Y + (float)tile.ActualHeight() / 2.f;
+        TaskbarEdge edge = TaskbarEdgeOf(state.hWnd);
+        switch (edge) {
+            case TaskbarEdge::Top:
+                options.Placement(wuxcp::FlyoutPlacementMode::Bottom);
+                options.Position(winrt::Windows::Foundation::Point{
+                    centerX, (float)rootContent.ActualHeight()});
+                break;
+            case TaskbarEdge::Left:
+            case TaskbarEdge::Right:
+                // A side taskbar whose content is rotated keeps the tiles in a row
+                // (stackVertical is false): the edge that faces the screen is then the top or
+                // bottom of the rotated root.
+                if (!state.stackVertical) {
+                    bool left = edge == TaskbarEdge::Left;
+                    float h = (float)rootContent.ActualHeight();
+                    auto toRoot = rootContent.TransformToVisual(nullptr);
+                    float topX = toRoot.TransformPoint({centerX, 0.f}).X;
+                    float bottomX = toRoot.TransformPoint({centerX, h}).X;
+                    float y = (left == (topX > bottomX)) ? 0.f : h;
+                    options.Placement(left ? wuxcp::FlyoutPlacementMode::Right
+                                           : wuxcp::FlyoutPlacementMode::Left);
+                    options.Position(winrt::Windows::Foundation::Point{centerX, y});
+                    break;
+                }
+                if (edge == TaskbarEdge::Right) {
+                    options.Placement(wuxcp::FlyoutPlacementMode::Left);
+                    options.Position(winrt::Windows::Foundation::Point{0.f, centerY});
+                    break;
+                }
+                options.Placement(wuxcp::FlyoutPlacementMode::Right);
+                options.Position(winrt::Windows::Foundation::Point{
+                    (float)rootContent.ActualWidth(), centerY});
+                break;
+            default:
+                options.Placement(wuxcp::FlyoutPlacementMode::Top);
+                options.Position(winrt::Windows::Foundation::Point{centerX, 0.f});
+                break;
+        }
         flyout.ShowAt(rootContent, options);
         UpdatePaceTimerInterval(state);
     } catch (...) {
@@ -13053,6 +15168,7 @@ static Grid BuildQuotaGrid(QuotaUiInstance& state) {
         {
             std::lock_guard<std::mutex> lk(g_settingsMutex);
             state.buildSettingsGeneration = g_settingsGeneration;
+            state.buildSettings = g_settings;
             accounts = g_settings.accounts;
             accountMargin = g_settings.accountMargin;
             rightMargin = g_settings.rightMargin;
@@ -13061,6 +15177,7 @@ static Grid BuildQuotaGrid(QuotaUiInstance& state) {
             redThreshold = g_settings.redThreshold;
         }
         state.buildVisualTestMode = visualTestMode;
+        state.buildSettingsLoadError = g_settingsLoadError.load();
         if (visualTestMode) {
             BuildVisualTestSnapshot(yellowThreshold, orangeThreshold, redThreshold,
                                     NowUnixMs(), &accounts, nullptr);
@@ -13073,11 +15190,16 @@ static Grid BuildQuotaGrid(QuotaUiInstance& state) {
 
         Grid root;
         root.Name(kRootName);
-        root.VerticalAlignment(VerticalAlignment::Center);
+        // A left or right taskbar stacks its tray vertically: the tiles follow, and the spacing
+        // that runs along the taskbar moves from left/right to top/bottom.
+        bool vertical = state.stackVertical;
+        if (vertical) root.HorizontalAlignment(HorizontalAlignment::Center);
+        else root.VerticalAlignment(VerticalAlignment::Center);
 
         StackPanel panel;
-        panel.Orientation(Orientation::Horizontal);
-        panel.Margin({4, 0, (double)rightMargin, 0});
+        panel.Orientation(vertical ? Orientation::Vertical : Orientation::Horizontal);
+        panel.Margin(vertical ? Thickness{0, 4, 0, (double)rightMargin} :
+                                Thickness{4, 0, (double)rightMargin, 0});
 
         double size = state.tileSize;
         double buttonSize = std::max(size, state.buttonSize);
@@ -13090,8 +15212,14 @@ static Grid BuildQuotaGrid(QuotaUiInstance& state) {
             tile.HorizontalContentAlignment(HorizontalAlignment::Center);
             tile.VerticalContentAlignment(VerticalAlignment::Center);
             tile.CornerRadius({4, 4, 4, 4});
-            tile.Margin({(double)accountMargin / 2, 0, (double)accountMargin / 2, 0});
-            tile.VerticalAlignment(VerticalAlignment::Center);
+            double half = (double)accountMargin / 2;
+            if (vertical) {
+                tile.Margin({0, half, 0, half});
+                tile.HorizontalAlignment(HorizontalAlignment::Center);
+            } else {
+                tile.Margin({half, 0, half, 0});
+                tile.VerticalAlignment(VerticalAlignment::Center);
+            }
             return tile;
         };
 
@@ -13108,11 +15236,11 @@ static Grid BuildQuotaGrid(QuotaUiInstance& state) {
                     OpenSettingsWindow();
                 });
             state.tileClicks.push_back({setupTile, token});
-            ToolTipService::SetToolTip(
-                setupTile,
-                winrt::box_value(g_settingsLoadError.load() ?
-                    Tr(Str::MenuAddAnAIAccountStoredSettingsCould) :
-                    Tr(Str::MenuAddAnAIAccount)));
+            std::wstring setupLabel = state.buildSettingsLoadError ?
+                Tr(Str::MenuAddAnAIAccountStoredSettingsCould) : Tr(Str::MenuAddAnAIAccount);
+            ToolTipService::SetToolTip(setupTile, winrt::box_value(setupLabel));
+            winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetName(
+                setupTile, setupLabel);
 
             MenuFlyout menu;
             MenuFlyoutItem settingsItem;
@@ -13314,8 +15442,33 @@ static void UpdatePaceTimerInterval(QuotaUiInstance& state) {
     } catch (...) {}
 }
 
+// The text and SVG icons are bitmaps drawn for one display scale. A scale change rebuilds the tiles
+// through WM_DISPLAYCHANGE, but XAML may still report the old scale at that moment.
+// Returns true once per scale: every request restarts the worker's settle wait, and an open flyout
+// can repaint each second.
+static bool ShouldRebuildForScale(QuotaUiInstance& state) {
+    try {
+        auto xamlRoot = state.quotaGrid.XamlRoot();
+        double scale = xamlRoot ? xamlRoot.RasterizationScale() : 0;
+        if (scale <= 0 || std::abs(scale - state.rasterizationScale) <= 0.001) {
+            state.requestedScale = 0;
+            return false;
+        }
+        if (std::abs(scale - state.requestedScale) <= 0.001) return false;
+        state.requestedScale = scale;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 static void UpdateQuotaUi(QuotaUiInstance& state) {
     if (!state.quotaGrid) return;
+    if (!g_unloading && ShouldRebuildForScale(state)) {
+        // Only signals the worker: rebuilding here would destroy `state` under the caller.
+        g_rebuildQuotaUiBeforeInject = true;
+        if (g_injectEvent) SetEvent(g_injectEvent);
+    }
 
     bool visualTestMode = g_visualTestMode.load(std::memory_order_acquire);
     if (state.buildVisualTestMode != visualTestMode) return;
@@ -13343,11 +15496,11 @@ static void UpdateQuotaUi(QuotaUiInstance& state) {
     if (state.applied.size() != data.size()) state.applied.assign(data.size(), {});
 
     bool refreshing;
-    uint64_t refreshAccountIdentity;
+    RefreshAccounts refreshAccounts;
     {
         std::lock_guard<std::mutex> refreshLock(g_refreshMutex);
         refreshing = g_refreshing.load();
-        refreshAccountIdentity = g_refreshAccountIdentity.load();
+        refreshAccounts = g_refreshAccounts;
     }
     UiPalette pal = GetUiPalette(state.lightTheme);
     TileMetrics metrics = ComputeTileMetrics(state.tileSize);
@@ -13364,8 +15517,7 @@ static void UpdateQuotaUi(QuotaUiInstance& state) {
         state.models.reserve(data.size());
         for (size_t i = 0; i < data.size(); i++) {
             bool accountRefreshing = !visualTestMode && refreshing &&
-                (!refreshAccountIdentity ||
-                 AccountIdentityHash(accounts[i]) == refreshAccountIdentity);
+                IsRefreshAsked(refreshAccounts, AccountIdentityHash(accounts[i]));
             state.models.push_back(BuildAccountModel(accounts[i], data[i], snapshot, now,
                                                      accountRefreshing, visualTestMode));
             AccountViewModel const& m = state.models.back();
@@ -13429,7 +15581,8 @@ static void UpdateQuotaUi(QuotaUiInstance& state) {
                 ap.paceTenths[k] = paceTenths;
             }
 
-            int badge = m.needsLogin ? 2 : m.warn ? 1 : 0;
+            // Antigravity has no sign-in: without a reading it warns instead of asking to sign in.
+            int badge = m.needsLogin ? (m.provider == L"antigravity" ? 1 : 2) : m.warn ? 1 : 0;
             if (badge != ap.badge) {
                 if (ui.badge && ui.badgeGlyph) {
                     ui.badge.Visibility(badge ? Visibility::Visible : Visibility::Collapsed);
@@ -13808,6 +15961,8 @@ static bool InjectQuotaGrid(HWND hWnd) {
             settingsGeneration = g_settingsGeneration;
         }
         if (existingState->quotaGrid && !existingState->placementStale &&
+            !existingState->requestedScale &&
+            existingState->builtEdge == TaskbarEdgeOf(hWnd) &&
             existingState->buildSettingsGeneration == settingsGeneration &&
             existingState->buildVisualTestMode ==
                 g_visualTestMode.load(std::memory_order_acquire)) {
@@ -13879,8 +16034,18 @@ static bool InjectQuotaGrid(HWND hWnd) {
         }
         state->injectionParent = trayPanel;
         // The tile takes the height of a taskbar button (40 DIP on a 48 taskbar), and shrinks with
-        // small icons.
-        double trayHeight = trayFrame.ActualHeight();
+        // small icons. On a left or right taskbar the tray's width plays that role.
+        state->builtEdge = TaskbarEdgeOf(hWnd);
+        bool vertical = state->builtEdge == TaskbarEdge::Left || state->builtEdge == TaskbarEdge::Right;
+        if (vertical) {
+            // The tray's X axis on screen: if it runs vertically, the content is rotated.
+            auto toScreen = trayFrame.TransformToVisual(nullptr);
+            auto a = toScreen.TransformPoint({0.f, 0.f});
+            auto b = toScreen.TransformPoint({100.f, 0.f});
+            if (std::abs(b.Y - a.Y) > std::abs(b.X - a.X)) vertical = false;
+        }
+        state->stackVertical = vertical;
+        double trayHeight = vertical ? trayFrame.ActualWidth() : trayFrame.ActualHeight();
         int customTileSize;
         TilePosition position;
         {
@@ -13894,6 +16059,7 @@ static bool InjectQuotaGrid(HWND hWnd) {
                                      trayHeight >= 1 ? std::min(24.0, trayHeight) : 24.0);
         double rasterizationScale = xamlRoot.RasterizationScale();
         state->rasterizationScale = rasterizationScale > 0 ? rasterizationScale : 1.0;
+        state->requestedScale = 0;
         Grid quota = BuildQuotaGrid(*state);
         if (!quota) {
             RemoveQuotaGridFromState(*state);
@@ -13912,6 +16078,9 @@ static bool InjectQuotaGrid(HWND hWnd) {
         if (IsTaskbarTilePosition(position) && state->trackingConflict) {
             position = TilePosition::TrayFarLeft;
         }
+        // Positions next to a taskbar button track it horizontally; on a vertical taskbar the
+        // tiles go to the start of the tray instead.
+        if (IsTaskbarTilePosition(position) && vertical) position = TilePosition::TrayFarLeft;
         if (IsTaskbarTilePosition(position)) {
             auto rootGrid = FindTaskbarRootGrid(root);
             placedOnTaskbar = rootGrid &&
@@ -14018,6 +16187,12 @@ static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARA
         }
     } else if (message == WM_DISPLAYCHANGE && !g_unloading) {
         StartRetryInject(true);
+    } else if (message == WM_WINDOWPOSCHANGED && !g_unloading) {
+        // The taskbar moved to another screen edge (Settings > Taskbar position applies live).
+        auto* state = FindUiState(hWnd);
+        if (state && state->quotaGrid && state->builtEdge != TaskbarEdgeOf(hWnd)) {
+            StartRetryInject(true);
+        }
     } else if (!g_unloading &&
                (message == WM_DWMCOLORIZATIONCOLORCHANGED ||
                 (message == WM_SETTINGCHANGE && lParam &&
@@ -14290,7 +16465,8 @@ static void NormalizeSettings(Settings* s) {
     // Detection history survives account removal and page resets.
     auto& detected = s->detectedProviders;
     detected.erase(std::remove_if(detected.begin(), detected.end(), [](const auto& provider) {
-        return provider != L"anthropic" && provider != L"openai" && provider != L"copilot";
+        return provider != L"anthropic" && provider != L"openai" && provider != L"copilot" &&
+               provider != L"antigravity";
     }), detected.end());
     std::sort(detected.begin(), detected.end());
     detected.erase(std::unique(detected.begin(), detected.end()), detected.end());
@@ -14311,6 +16487,10 @@ static void NormalizeSettings(Settings* s) {
         if (a.provider != L"openai") a.creditsMax = 0;
         if (a.provider == L"antigravity") a.useCliLogin = false;
         if (a.provider != L"anthropic" || !a.useCliLogin) a.allowCliRenewal = false;
+        if (a.provider != L"antigravity") {
+            a.allowCliUsage = false;
+            a.cliUsageAsked = false;
+        }
         if (a.provider == L"copilot") {
             a.useCliLogin = false;
             a.showBars.fill(false);
@@ -14380,20 +16560,10 @@ static void NormalizeSettings(Settings* s) {
                                 24 * 60);
     s->taskbarMonitorNumber = std::clamp(s->taskbarMonitorNumber > 0 ?
                                              s->taskbarMonitorNumber : 1, 1, 64);
-    s->barLength = std::clamp(s->barLength > 0 ? s->barLength : 100, 10, 500);
-    s->barThickness = std::clamp(s->barThickness > 0 ? s->barThickness : 8, 2, 50);
-    s->labelFontSize = std::clamp(s->labelFontSize > 0 ? s->labelFontSize : 11, 6, 24);
-    s->percentFontSize = std::clamp(s->percentFontSize > 0 ? s->percentFontSize : 9, 6, 24);
     s->accountMargin = std::clamp(s->accountMargin, 0, 500);
     // 0 = automatic; a custom size is clamped to 16..64 DIP.
     s->tileSize = s->tileSize <= 0 ? 0 : std::clamp(s->tileSize, 16, 64);
-    s->labelGap = std::clamp(s->labelGap, 0, 500);
-    s->barGap = std::clamp(s->barGap, 0, 500);
     s->rightMargin = std::clamp(s->rightMargin, 0, 500);
-    if (s->labelPosition < LabelPosition::Hidden ||
-        s->labelPosition > LabelPosition::Bottom) {
-        s->labelPosition = LabelPosition::Left;
-    }
     if (s->flyoutMaterial < FlyoutMaterial::Default ||
         s->flyoutMaterial > FlyoutMaterial::Acrylic) {
         s->flyoutMaterial = FlyoutMaterial::Default;
@@ -14401,18 +16571,6 @@ static void NormalizeSettings(Settings* s) {
     if (s->tilePosition < TilePosition::TaskbarLeftOfStart ||
         s->tilePosition >= TilePosition::Count) {
         s->tilePosition = TilePosition::TrayFarLeft;
-    }
-    if (s->paceTickStyle < PaceTickStyle::Caret ||
-        s->paceTickStyle > PaceTickStyle::Dot) {
-        s->paceTickStyle = PaceTickStyle::Caret;
-    }
-    if (s->percentTextAlignment < PercentTextAlignment::Adaptive ||
-        s->percentTextAlignment > PercentTextAlignment::Right) {
-        s->percentTextAlignment = PercentTextAlignment::Adaptive;
-    }
-    if (s->percentTextVisibility < PercentTextVisibility::Never ||
-        s->percentTextVisibility > PercentTextVisibility::Always) {
-        s->percentTextVisibility = PercentTextVisibility::Hover;
     }
     s->yellowThreshold = std::clamp(s->yellowThreshold, 0, 100);
     s->orangeThreshold = std::clamp(s->orangeThreshold, s->yellowThreshold, 100);
@@ -14443,6 +16601,10 @@ static std::wstring SerializeSettings(const Settings& s) {
             account.SetNamedValue(L"cliLogin", JsonValue::CreateBooleanValue(a.useCliLogin));
             if (a.provider == L"anthropic") {
                 account.SetNamedValue(L"cliRenewal", JsonValue::CreateBooleanValue(a.allowCliRenewal));
+            }
+            if (a.provider == L"antigravity") {
+                account.SetNamedValue(L"cliUsage", JsonValue::CreateBooleanValue(a.allowCliUsage));
+                account.SetNamedValue(L"cliUsageAsked", JsonValue::CreateBooleanValue(a.cliUsageAsked));
             }
             if (a.provider == L"copilot") account.SetNamedValue(L"copilotLogin",
                 JsonValue::CreateStringValue(winrt::hstring(a.copilotLogin)));
@@ -14479,41 +16641,17 @@ static std::wstring SerializeSettings(const Settings& s) {
                                    s.taskbarMonitorMode == TaskbarMonitorMode::Specific ? L"specific" : L"primary");
         setNumber(L"monitorNumber", s.taskbarMonitorNumber);
         setString(L"tilePosition", kTilePositions[(int)s.tilePosition].id);
-        setString(L"clickAction", s.clickAction == ClickAction::OpenDashboard ? L"dashboard" : L"refresh");
         setNumber(L"pollMinutes", s.pollMinutes);
-        setNumber(L"barLength", s.barLength);
-        setNumber(L"barThickness", s.barThickness);
-        setString(L"barLayout", s.barLayout == BarLayout::Vertical ? L"vertical" : L"stacked");
         setString(L"barMode", s.barMode == BarMode::Remaining ? L"remaining" : L"used");
         setString(L"flyoutMaterial", s.flyoutMaterial == FlyoutMaterial::MicaAlt ? L"micaAlt" :
                   s.flyoutMaterial == FlyoutMaterial::Default ? L"default" :
                   s.flyoutMaterial == FlyoutMaterial::Acrylic ? L"acrylic" : L"mica");
         setBool(L"showPaceTicks", s.showPaceTicks);
         setBool(L"persistentPaceMarkers", s.persistentPaceMarkers);
-        setString(L"paceTickStyle", s.paceTickStyle == PaceTickStyle::Line ? L"line" :
-                                    s.paceTickStyle == PaceTickStyle::Notch ? L"notch" :
-                                    s.paceTickStyle == PaceTickStyle::Dot ? L"dot" : L"caret");
         setNumber(L"paceTickColor", (int)s.paceTickColor);
-        setString(L"labelPosition",
-                  s.labelPosition == LabelPosition::Hidden ? L"hidden" :
-                  s.labelPosition == LabelPosition::Top ? L"top" :
-                  s.labelPosition == LabelPosition::Right ? L"right" :
-                  s.labelPosition == LabelPosition::Bottom ? L"bottom" : L"left");
-        setNumber(L"labelFontSize", s.labelFontSize);
-        setNumber(L"percentFontSize", s.percentFontSize);
         setNumber(L"accountMargin", s.accountMargin);
         setNumber(L"tileSize", s.tileSize);
-        setNumber(L"labelGap", s.labelGap);
-        setNumber(L"barGap", s.barGap);
         setNumber(L"rightMargin", s.rightMargin);
-        setString(L"percentTextVisibility",
-                  s.percentTextVisibility == PercentTextVisibility::Never ? L"never" :
-                  s.percentTextVisibility == PercentTextVisibility::Always ? L"always" : L"hover");
-        setString(L"percentTextAlignment",
-                  s.percentTextAlignment == PercentTextAlignment::Left ? L"left" :
-                  s.percentTextAlignment == PercentTextAlignment::Center ? L"center" :
-                  s.percentTextAlignment == PercentTextAlignment::Right ? L"right" : L"adaptive");
-        setBool(L"showBarLabels", s.showBarLabels);
         setBool(L"extraBarAmounts", s.showExtraBarAmounts);
         setNumber(L"yellowThreshold", s.yellowThreshold);
         setNumber(L"orangeThreshold", s.orangeThreshold);
@@ -14532,6 +16670,7 @@ static std::wstring SerializeSettings(const Settings& s) {
             detectedProviders.Append(JsonValue::CreateStringValue(winrt::hstring(provider)));
         }
         root.SetNamedValue(L"detectedProviders", detectedProviders.as<IJsonValue>());
+        setBool(L"detectsAntigravity", true);
         setString(L"accountDetection", s.accountDetection == AccountDetection::Allowed ? L"allowed" :
                   s.accountDetection == AccountDetection::Declined ? L"declined" : L"ask");
         return root.Stringify().c_str();
@@ -14580,6 +16719,8 @@ static bool DeserializeSettings(const std::wstring& json, Settings* out) {
                 a.hidden = getBoolDefault(L"hidden", false);
                 a.useCliLogin = getBoolDefault(L"cliLogin", false);
                 a.allowCliRenewal = getBoolDefault(L"cliRenewal", legacyCliRenewal);
+                a.allowCliUsage = getBoolDefault(L"cliUsage", false);
+                a.cliUsageAsked = getBoolDefault(L"cliUsageAsked", false);
                 a.copilotLogin = GetStr(obj, L"copilotLogin");
                 a.showOpenAiExtraLimits = getBoolDefault(L"openAiExtraLimits", legacyOpenAiExtras);
                 a.showFableWeekly = getBoolDefault(L"fableWeeklyRow", legacyFableWeekly);
@@ -14607,13 +16748,7 @@ static bool DeserializeSettings(const std::wstring& json, Settings* out) {
                                                             TaskbarMonitorMode::Primary;
         s.taskbarMonitorNumber = (int)GetNum(root, L"monitorNumber", 1);
         s.tilePosition = TilePositionFromId(GetStr(root, L"tilePosition"));
-        s.clickAction = GetStr(root, L"clickAction") == L"dashboard" ?
-                            ClickAction::OpenDashboard : ClickAction::Refresh;
         s.pollMinutes = (int)GetNum(root, L"pollMinutes", Settings{}.pollMinutes);
-        s.barLength = (int)GetNum(root, L"barLength", 100);
-        s.barThickness = (int)GetNum(root, L"barThickness", 8);
-        s.barLayout = GetStr(root, L"barLayout") == L"vertical" ?
-                          BarLayout::Vertical : BarLayout::Stacked;
         s.barMode = GetStr(root, L"barMode") == L"used" ?
                         BarMode::Used : BarMode::Remaining;
         s.showPaceTicks = getBoolDefault(L"showPaceTicks", true);
@@ -14623,54 +16758,13 @@ static bool DeserializeSettings(const std::wstring& json, Settings* out) {
                            material == L"default" ? FlyoutMaterial::Default :
                            material == L"mica" ? FlyoutMaterial::Mica :
                            material == L"acrylic" ? FlyoutMaterial::Acrylic : FlyoutMaterial::Default;
-        std::wstring paceTickStyle = GetStr(root, L"paceTickStyle");
-        s.paceTickStyle = paceTickStyle == L"line" ? PaceTickStyle::Line :
-                          paceTickStyle == L"notch" ? PaceTickStyle::Notch :
-                          paceTickStyle == L"dot" ? PaceTickStyle::Dot : PaceTickStyle::Caret;
         double paceTickColor = GetNum(root, L"paceTickColor", kDefaultPaceTickColor);
         s.paceTickColor = std::isfinite(paceTickColor) && paceTickColor >= 0 &&
                                   paceTickColor <= 0x00FFFFFF ?
                               (COLORREF)paceTickColor : kDefaultPaceTickColor;
-        std::wstring labelPosition = GetStr(root, L"labelPosition");
-        if (labelPosition == L"hidden") s.labelPosition = LabelPosition::Hidden;
-        else if (labelPosition == L"top") s.labelPosition = LabelPosition::Top;
-        else if (labelPosition == L"right") s.labelPosition = LabelPosition::Right;
-        else if (labelPosition == L"bottom") s.labelPosition = LabelPosition::Bottom;
-        else if (labelPosition == L"left") s.labelPosition = LabelPosition::Left;
-        else {
-            bool showLabels = getBoolDefault(L"showLabels", true);
-            bool labelOnLeft = getBoolDefault(L"labelOnLeft", true);
-            s.labelPosition = !showLabels ? LabelPosition::Hidden :
-                              labelOnLeft ? LabelPosition::Left : LabelPosition::Top;
-        }
-        s.labelFontSize = (int)GetNum(root, L"labelFontSize", 11);
-        s.percentFontSize = (int)GetNum(
-            root, L"percentFontSize",
-            std::max(8, std::clamp(s.labelFontSize > 0 ? s.labelFontSize : 11, 6, 24) - 2));
         s.accountMargin = (int)GetNum(root, L"accountMargin", 3);
         s.tileSize = (int)GetNum(root, L"tileSize", 0);
-        s.labelGap = (int)GetNum(root, L"labelGap", 3);
-        s.barGap = (int)GetNum(root, L"barGap", 2);
         s.rightMargin = (int)GetNum(root, L"rightMargin", 4);
-        std::wstring percentTextVisibility = GetStr(root, L"percentTextVisibility");
-        if (percentTextVisibility == L"never") {
-            s.percentTextVisibility = PercentTextVisibility::Never;
-        } else if (percentTextVisibility == L"always") {
-            s.percentTextVisibility = PercentTextVisibility::Always;
-        } else if (percentTextVisibility == L"hover") {
-            s.percentTextVisibility = PercentTextVisibility::Hover;
-        } else if (root.HasKey(L"showPercentText") &&
-                   root.GetNamedValue(L"showPercentText").ValueType() == JsonValueType::Boolean) {
-            s.percentTextVisibility = root.GetNamedBoolean(L"showPercentText") ?
-                                          PercentTextVisibility::Always :
-                                          PercentTextVisibility::Never;
-        }
-        std::wstring percentTextAlignment = GetStr(root, L"percentTextAlignment");
-        s.percentTextAlignment = percentTextAlignment == L"left" ? PercentTextAlignment::Left :
-                                 percentTextAlignment == L"center" ? PercentTextAlignment::Center :
-                                 percentTextAlignment == L"right" ? PercentTextAlignment::Right :
-                                                                    PercentTextAlignment::Adaptive;
-        s.showBarLabels = getBoolDefault(L"showBarLabels", false);
         s.showExtraBarAmounts = getBoolDefault(L"extraBarAmounts", false);
         s.yellowThreshold = (int)GetNum(root, L"yellowThreshold", 50);
         s.orangeThreshold = (int)GetNum(root, L"orangeThreshold", 75);
@@ -14714,6 +16808,11 @@ static bool DeserializeSettings(const std::wstring& json, Settings* out) {
                              detection == L"declined" ? AccountDetection::Declined :
                              detection.empty() && !s.detectedProviders.empty() ? AccountDetection::Allowed :
                                                                                   AccountDetection::Ask;
+        // Saved before detection covered Antigravity: only Rescan adds it, so an account removed
+        // back then doesn't return.
+        if (s.accountDetection != AccountDetection::Ask && !root.HasKey(L"detectsAntigravity")) {
+            s.detectedProviders.emplace_back(L"antigravity");
+        }
         NormalizeSettings(&s);
         *out = std::move(s);
         return true;
@@ -14722,9 +16821,26 @@ static bool DeserializeSettings(const std::wstring& json, Settings* out) {
     }
 }
 
+// Portable Windhawk keeps mod storage in an INI file, and Windows can't read back a longer value from
+// one. The registry can.
+static constexpr size_t kMaxIniValueChars = 32765;
+
+// Tried with a throwaway value, so a value the storage would cut never replaces a good one.
+static bool CanStoreString(size_t chars) {
+    if (chars <= kMaxIniValueChars) return true;
+    static constexpr PCWSTR kProbeKey = L"storage_probe";
+    const std::wstring probe(chars, L'x');
+    std::wstring copy(chars + 1, L'\0');
+    bool intact = Wh_SetStringValue(kProbeKey, probe.c_str()) &&
+                  Wh_GetStringValue(kProbeKey, copy.data(), copy.size()) == chars &&
+                  copy.compare(0, chars, probe) == 0;
+    Wh_DeleteValue(kProbeKey);
+    return intact;
+}
+
 static bool SaveOwnedSettings(const Settings& settings) {
     std::wstring json = SerializeSettings(settings);
-    if (json.empty() || json.size() >= 65535) {
+    if (json.empty() || json.size() >= 65535 || !CanStoreString(json.size())) {
         Wh_Log(L"Settings save failed: serialization or size limit");
         return false;
     }
@@ -14748,23 +16864,10 @@ static OwnedSettingsLoadResult LoadOwnedSettings(Settings* out) {
     if (!copied || !buf[0]) {
         int storedLength = Wh_GetIntValue(kSettingsLengthStorageKey, 0);
         if (storedLength <= 0) return OwnedSettingsLoadResult::Missing;
-        if (storedLength >= 1024 * 1024) {
-            Wh_Log(L"Settings load failed: stored length is unreasonable");
-            return OwnedSettingsLoadResult::Unreadable;
-        }
-        constexpr size_t kMaximumReadChars = 1024 * 1024;
-        size_t nextBufferChars = std::max(buf.size() * 2, (size_t)storedLength + 1);
-        while (nextBufferChars <= kMaximumReadChars) {
-            buf.assign(nextBufferChars, L'\0');
-            copied = Wh_GetStringValue(kSettingsStorageKey, buf.data(), buf.size());
-            if (copied && buf[0]) break;
-            if (nextBufferChars == kMaximumReadChars) break;
-            nextBufferChars = std::min(nextBufferChars * 2, kMaximumReadChars);
-        }
-        if (!copied || !buf[0]) {
-            Wh_Log(L"Settings load failed: stored configuration is unreadable");
-            return OwnedSettingsLoadResult::Unreadable;
-        }
+        // A saved length means settings exist but this read failed: never treat them as missing.
+        // SaveOwnedSettings caps JSON below the buffer size, so a larger buffer can't help.
+        Wh_Log(L"Settings load failed: stored configuration is unreadable");
+        return OwnedSettingsLoadResult::Unreadable;
     }
     if (!DeserializeSettings(buf.data(), out)) {
         Wh_Log(L"Settings load failed: invalid stored configuration");
@@ -14775,186 +16878,51 @@ static OwnedSettingsLoadResult LoadOwnedSettings(Settings* out) {
     return OwnedSettingsLoadResult::Loaded;
 }
 
-static bool LoadLegacySettings(Settings* out) {
-    auto getText = [](PCWSTR name) {
-        PCWSTR text = Wh_GetStringSetting(name);
-        std::wstring value = text;
-        Wh_FreeStringSetting(text);
-        return value;
-    };
-    auto getIndexedText = [](PCWSTR name, int index) {
-        PCWSTR text = Wh_GetStringSetting(name, index);
-        std::wstring value = text;
-        Wh_FreeStringSetting(text);
-        return value;
-    };
-    wchar_t hiddenBuf[4096] = {};
-    Wh_GetStringValue(L"hiddenAccounts", hiddenBuf, ARRAYSIZE(hiddenBuf));
-    std::vector<wchar_t> tokenBuf(16384);
-    Wh_GetStringValue(TokenStorageKey(AccountIdentityHash({L"anthropic", L"A"})).c_str(),
-                      tokenBuf.data(), tokenBuf.size());
-    bool foundDefaultToken = tokenBuf[0] != L'\0';
-    tokenBuf[0] = L'\0';
-    Wh_GetStringValue(TokenStorageKey(AccountIdentityHash({L"openai", L"O"})).c_str(),
-                      tokenBuf.data(), tokenBuf.size());
-    foundDefaultToken = foundDefaultToken || tokenBuf[0] != L'\0';
-
-    bool found = !getIndexedText(L"accounts[%d].provider", 0).empty() ||
-                  !getText(L"taskbarMonitorMode").empty() ||
-                  !getText(L"barLength").empty() || hiddenBuf[0] || foundDefaultToken;
-    if (!found) return false;
-
-    Settings s;
-    bool reachedLegacyAccountLimit = true;
-    for (int i = 0; i < 64; i++) {
-        std::wstring providerSetting = getIndexedText(L"accounts[%d].provider", i);
-        std::wstring label = getIndexedText(L"accounts[%d].label", i);
-        if (providerSetting.empty() && label.empty()) {
-            reachedLegacyAccountLimit = false;
-            break;
-        }
-        if (providerSetting.empty()) {
-            Wh_Log(L"Ignoring incomplete legacy account at index %d", i);
-            continue;
-        }
-
-        AccountConfig a;
-        if (providerSetting.find(L"antigravity") != std::wstring::npos) a.provider = L"antigravity";
-        else if (providerSetting.find(L"openai") != std::wstring::npos) a.provider = L"openai";
-        else a.provider = L"anthropic";
-        a.label = std::move(label);
-        if (a.label.empty()) {
-            a.label = a.provider == L"anthropic" ? L"A" :
-                      a.provider == L"openai" ? L"O" : L"G";
-        }
-        auto getBool = [&](PCWSTR name, bool defaultValue) {
-            std::wstring value = getIndexedText(name, i);
-            if (value.empty()) return defaultValue;
-            if (_wcsicmp(value.c_str(), L"true") == 0) return true;
-            if (_wcsicmp(value.c_str(), L"false") == 0) return false;
-            return _wtoi(value.c_str()) != 0;
-        };
-        a.showBars[kFiveHourBar] = getBool(L"accounts[%d].showFiveHourBar", true);
-        a.showBars[kWeeklyBar] = getBool(L"accounts[%d].showWeeklyBar", true);
-        a.showBars[kExtraUsageBar] = getBool(L"accounts[%d].showExtraUsageBar", false);
-        s.accounts.push_back(std::move(a));
-    }
-    if (reachedLegacyAccountLimit &&
-        (!getIndexedText(L"accounts[%d].provider", 64).empty() ||
-         !getIndexedText(L"accounts[%d].label", 64).empty())) {
-        Wh_Log(L"Ignoring legacy accounts after the 64-account migration limit");
-    }
-    if (s.accounts.empty()) {
-        s.accounts.push_back({L"anthropic", L"A"});
-        s.accounts.push_back({L"openai", L"O"});
-    }
-
-    std::vector<uint64_t> hiddenHashes;
-    for (std::wstring rest = hiddenBuf; !rest.empty();) {
-        size_t end = rest.find(L';');
-        std::wstring token = rest.substr(0, end);
-        if (!token.empty()) hiddenHashes.push_back(wcstoull(token.c_str(), nullptr, 16));
-        if (end == std::wstring::npos) break;
-        rest.erase(0, end + 1);
-    }
-    for (auto& a : s.accounts) {
-        a.hidden = std::find(hiddenHashes.begin(), hiddenHashes.end(),
-                             AccountIdentityHash(a)) != hiddenHashes.end();
-    }
-
-    auto getInt = [&](PCWSTR name, int defaultValue) {
-        std::wstring value = getText(name);
-        return value.empty() ? defaultValue : _wtoi(value.c_str());
-    };
-    auto getBool = [&](PCWSTR name, bool defaultValue) {
-        std::wstring value = getText(name);
-        if (value.empty()) return defaultValue;
-        if (_wcsicmp(value.c_str(), L"true") == 0) return true;
-        if (_wcsicmp(value.c_str(), L"false") == 0) return false;
-        return _wtoi(value.c_str()) != 0;
-    };
-    std::wstring monitorMode = getText(L"taskbarMonitorMode");
-    s.taskbarMonitorMode = monitorMode == L"all" ? TaskbarMonitorMode::All :
-                           monitorMode == L"specific" ? TaskbarMonitorMode::Specific :
-                                                        TaskbarMonitorMode::Primary;
-    s.taskbarMonitorNumber = getInt(L"taskbarMonitorNumber", 1);
-    s.clickAction = getText(L"clickAction") == L"open-dashboard" ?
-                        ClickAction::OpenDashboard : ClickAction::Refresh;
-    s.pollMinutes = getInt(L"pollIntervalMinutes", 10);
-    s.barLength = getInt(L"barLength", 100);
-    s.barThickness = getInt(L"barThickness", 8);
-    s.barLayout = getText(L"barLayout") == L"vertical" ? BarLayout::Vertical : BarLayout::Stacked;
-    s.barMode = getText(L"barMode") == L"used" ? BarMode::Used : BarMode::Remaining;
-    s.showPaceTicks = getBool(L"showPaceTicks", true);
-    s.labelPosition = !getBool(L"showLabels", true) ? LabelPosition::Hidden :
-                      getBool(L"labelOnLeft", true) ? LabelPosition::Left : LabelPosition::Top;
-    s.labelFontSize = getInt(L"labelFontSize", 11);
-    s.percentFontSize = std::max(
-        8, std::clamp(s.labelFontSize > 0 ? s.labelFontSize : 11, 6, 24) - 2);
-    s.accountMargin = getInt(L"accountMargin", 3);
-    s.labelGap = getInt(L"labelGap", 3);
-    s.barGap = getInt(L"barGap", 2);
-    s.rightMargin = getInt(L"rightMargin", 4);
-    s.percentTextVisibility = getBool(L"showPercentText", false) ?
-                                  PercentTextVisibility::Always : PercentTextVisibility::Never;
-    // Keeps the preference from the earlier catalog when moving it to the OpenAI accounts.
-    bool legacyOpenAiExtras = getBool(L"showCodexSparkInTooltip", false);
-    for (auto& account : s.accounts) account.showOpenAiExtraLimits = legacyOpenAiExtras;
-    s.yellowThreshold = getInt(L"yellowThreshold", 50);
-    s.orangeThreshold = getInt(L"orangeThreshold", 75);
-    s.redThreshold = getInt(L"redThreshold", 90);
-    s.notifyThreshold = getBool(L"enableNotifications", true) ? 3 : 0;
-    s.usageColors = getBool(L"colorblindMode", false) ?
-                        kAccessibleUsageColors : kDefaultUsageColors;
-    s.showStaleWarning = getBool(L"showStaleWarning", true);
-    int oldBarLength = s.barLength;
-    int oldAccountMargin = s.accountMargin;
-    int oldLabelGap = s.labelGap;
-    int oldBarGap = s.barGap;
-    int oldRightMargin = s.rightMargin;
-    NormalizeSettings(&s);
-    auto logCeilingClamp = [](PCWSTR name, int oldValue, int newValue) {
-        if (oldValue > newValue) {
-            Wh_Log(L"Clamped legacy %s from %d to %d", name, oldValue, newValue);
-        }
-    };
-    logCeilingClamp(L"barLength", oldBarLength, s.barLength);
-    logCeilingClamp(L"accountMargin", oldAccountMargin, s.accountMargin);
-    logCeilingClamp(L"labelGap", oldLabelGap, s.labelGap);
-    logCeilingClamp(L"barGap", oldBarGap, s.barGap);
-    logCeilingClamp(L"rightMargin", oldRightMargin, s.rightMargin);
-    *out = std::move(s);
-    return true;
-}
-
 static void PublishSettings(Settings s, uint64_t oldIdentity, uint64_t newIdentity) {
     std::lock_guard<std::mutex> lk(g_settingsMutex);
     std::lock_guard<std::mutex> lk2(g_dataMutex);
     std::vector<AccountData> newData(s.accounts.size());
+    std::vector<uint64_t> newSlots(s.accounts.size());
+    std::vector<AgyCliDue> newCliDue(s.accounts.size());
+    static uint64_t lastSlot = 0;
     std::vector<bool> oldDataUsed(g_data.size(), false);
     for (size_t i = 0; i < s.accounts.size(); i++) {
         for (size_t j = 0; j < g_settings.accounts.size() && j < g_data.size(); j++) {
             if (oldDataUsed[j]) continue;
             uint64_t oldHash = AccountIdentityHash(g_settings.accounts[j]);
             uint64_t newHash = AccountIdentityHash(s.accounts[i]);
-            bool renamedAccount = oldIdentity != newIdentity &&
-                                  oldHash == oldIdentity && newHash == newIdentity;
-            if (oldHash == newHash || renamedAccount) {
+            // Another account can have the old name of the renamed one.
+            const bool renamedAccount = oldIdentity != newIdentity && oldHash == oldIdentity;
+            if (newHash == (renamedAccount ? newIdentity : oldHash)) {
                 // Changing the Copilot login keeps the identity but invalidates its sample.
                 if (s.accounts[i].provider == L"copilot" &&
                     s.accounts[i].copilotLogin != g_settings.accounts[j].copilotLogin) break;
                 newData[i] = g_data[j];
+                newSlots[i] = g_accountSlots[j];
+                if (s.accounts[i].allowCliUsage) {
+                    newCliDue[i] = g_settings.accounts[j].allowCliUsage ? g_agyCliDue[j] : AgyCliDue{true, true, GetTickCount64()};
+                    // With a new name too, in case the CLI has another sign-in now.
+                    if (renamedAccount) newCliDue[i].run = true;
+                }
                 if (renamedAccount) newData[i].retryDeadlineMs = 0;
+                if (!s.accounts[i].allowCliUsage) DropAntigravityCliPart(&newData[i]);
                 ApplyCreditsMax(s.accounts[i], &newData[i]);
                 oldDataUsed[j] = true;
                 break;
             }
         }
     }
+    for (size_t i = 0; i < s.accounts.size(); i++) {
+        if (newSlots[i]) continue;
+        newSlots[i] = ++lastSlot;
+        newCliDue[i] = {s.accounts[i].allowCliUsage, false, GetTickCount64()};
+    }
     if (ClaudeCliRenewalConsent(g_settings) != ClaudeCliRenewalConsent(s)) ++g_claudeCliRenewalEpoch;
     g_settings = std::move(s);
     g_settingsGeneration++;
     g_data = std::move(newData);
+    g_accountSlots = std::move(newSlots);
+    g_agyCliDue = std::move(newCliDue);
 }
 
 enum class SettingsApplyResult {
@@ -14978,9 +16946,72 @@ static SettingsApplyResult ApplyOwnedSettings(Settings s, uint64_t oldIdentity =
     return SettingsApplyResult::Changed;
 }
 
+// Settings the tiles never read when they are built or laid out: the fetch loop reads the poll
+// interval, notifications read the threshold, and the repaint (UpdateQuotaUi) picks up the poll
+// interval for the stale check. Every other field, including any added later, forces a rebuild.
+static void ClearNonTileSettings(Settings* s) {
+    s->pollMinutes = 0;
+    s->notifyThreshold = 0;
+}
+
+// Runs on the tile's UI thread. Keeps the built tiles when the settings differ from the ones they
+// were built from only in fields that don't affect them, and repaints them.
+static bool RefreshTileInPlace(void* param) {
+    if (g_unloading) return false;
+    HWND hWnd = static_cast<HWND>(param);
+    try {
+        auto* state = FindUiState(hWnd);
+        if (!state || !state->quotaGrid || state->placementStale || state->trackingConflict ||
+            state->buildVisualTestMode != g_visualTestMode.load(std::memory_order_acquire) ||
+            state->buildSettingsLoadError != g_settingsLoadError.load()) {
+            return false;
+        }
+        Settings current;
+        ULONGLONG generation;
+        {
+            std::lock_guard<std::mutex> lk(g_settingsMutex);
+            current = g_settings;
+            generation = g_settingsGeneration;
+        }
+        Settings built = state->buildSettings;
+        ClearNonTileSettings(&built);
+        Settings wanted = current;
+        ClearNonTileSettings(&wanted);
+        if (!(built == wanted)) return false;
+        state->buildSettings = std::move(current);
+        state->buildSettingsGeneration = generation;
+        UpdateQuotaUi(*state);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+// True when every taskbar keeps its tiles: only settings that don't affect them changed.
+static bool RefreshTilesInPlace() {
+    std::vector<std::pair<HWND, DWORD>> windows;
+    {
+        std::lock_guard<std::mutex> lk(g_uiInstancesMutex);
+        if (!g_uiInstances || g_uiInstances->empty()) return false;
+        for (auto& state : *g_uiInstances) {
+            windows.push_back({state->hWnd, state->ownerThreadId});
+        }
+    }
+    for (auto [hWnd, ownerThreadId] : windows) {
+        if (g_unloading || !hWnd || !IsWindow(hWnd) ||
+            GetWindowThreadProcessId(hWnd, nullptr) != ownerThreadId ||
+            !RunFromWindowThread(hWnd, RefreshTileInPlace, hWnd)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static void FinishSettingsApply(bool wakeFetch = true) {
-    RemoveAllQuotaGrids();
-    StartRetryInject();
+    if (!RefreshTilesInPlace()) {
+        RemoveAllQuotaGrids();
+        StartRetryInject();
+    }
     if (wakeFetch && g_refreshEvent) SetEvent(g_refreshEvent);
 }
 
@@ -15008,7 +17039,7 @@ static std::wstring DefaultAccountLabel(const Settings& settings, const std::wst
 // only adds an account when that provider has none. Providers without a sign-in remain eligible.
 static bool ApplyDetectedCliLogins(Settings* s) {
     bool changed = false;
-    for (PCWSTR provider : {L"anthropic", L"openai", L"copilot"}) {
+    for (PCWSTR provider : {L"anthropic", L"openai", L"copilot", L"antigravity"}) {
         if (g_unloading) break;
         if (std::find(s->detectedProviders.begin(), s->detectedProviders.end(), provider) !=
             s->detectedProviders.end()) continue;
@@ -15016,18 +17047,20 @@ static bool ApplyDetectedCliLogins(Settings* s) {
             [&](const AccountConfig& a) { return a.provider == provider; });
         if (!hasProvider) {
             bool copilot = std::wstring_view(provider) == L"copilot";
-            if (copilot ? DetectCopilotLogins().empty() : !HasCliLogin(provider)) continue;
+            bool antigravity = std::wstring_view(provider) == L"antigravity";
+            if (copilot ? DetectCopilotLogins().empty() :
+                antigravity ? !HasAntigravity() : !HasCliLogin(provider)) continue;
             if (g_unloading) break;
             AccountConfig a;
             a.provider = provider;
             a.label = DefaultAccountLabel(*s, provider);
-            a.useCliLogin = !copilot;
+            a.useCliLogin = !copilot && !antigravity;
             if (copilot) {
                 a.showBars.fill(false);
                 a.showBars[kExtraUsageBar] = true;
             }
             s->accounts.push_back(std::move(a));
-            Wh_Log(L"Added an account for the %s sign-in", ProviderDisplayName(provider));
+            Wh_Log(L"Added an account for %s", ProviderDisplayName(provider));
         }
         s->detectedProviders.emplace_back(provider);
         changed = true;
@@ -15046,12 +17079,10 @@ static void LoadSettings() {
     g_settingsLoadError = false;
     OwnedSettingsLoadResult loadResult = LoadOwnedSettings(&s);
     if (loadResult == OwnedSettingsLoadResult::Missing) {
-        bool imported = LoadLegacySettings(&s);
-        if (!imported) s = Settings{};
+        s = Settings{};
         NormalizeSettings(&s);
         if (SaveOwnedSettings(s)) {
-            if (imported) Wh_Log(L"Imported legacy Windhawk settings");
-            else Wh_Log(L"Initialized empty mod-owned settings");
+            Wh_Log(L"Initialized empty mod-owned settings");
         }
     } else if (loadResult == OwnedSettingsLoadResult::Invalid ||
                loadResult == OwnedSettingsLoadResult::Unreadable) {
@@ -15192,7 +17223,6 @@ enum SettingsControlId {
 struct SettingsRow {
     HWND label = nullptr;
     HWND control = nullptr;
-    HWND slider = nullptr;
     HWND spin = nullptr;
     // Colors: `colorPicker` is the swatch button of the threshold rows (on the base row and the
     // pace marker row the swatch is `control`); `colorReset` is the icon button.
@@ -15230,8 +17260,8 @@ struct SettingsRow {
 };
 
 // A single list so a subrow's accessories are hidden too.
-static std::array<HWND, 10> SettingsRowWindows(const SettingsRow& row) {
-    return {row.label, row.caption, row.control, row.slider, row.spin,
+static std::array<HWND, 9> SettingsRowWindows(const SettingsRow& row) {
+    return {row.label, row.caption, row.control, row.spin,
             row.colorPicker, row.colorReset, row.extra, row.inlineButtons[0],
             row.inlineButtons[1]};
 }
@@ -15798,6 +17828,8 @@ static constexpr UINT_PTR kSettingsAccountReflowTimer = 0x41524546;
 // Paced retry of a close request while a modal dialog is still on the settings thread's stack.
 static constexpr UINT_PTR kSettingsCloseRetryTimer = 0x434C5259;
 static constexpr UINT kSettingsCloseRetryMs = 100;
+// Sets the window's icons again after display changes (SetSettingsWindowIcons).
+static constexpr UINT_PTR kSettingsIconRefreshTimer = 0x49434F4E;
 
 enum class InfoBarSeverity { Info, Success, Warning, Error };
 
@@ -15853,6 +17885,9 @@ struct SettingsWindowState {
     bool updating = false;
     bool inSizeMove = false;
     int activationRepaints = 0;  // Pending passes of kSettingsActivationRepaintTimer.
+    HICON bigIcon = nullptr;     // Title bar and taskbar button icons (SetSettingsWindowIcons).
+    HICON smallIcon = nullptr;
+    int iconRefreshes = 0;       // Pending passes of kSettingsIconRefreshTimer.
     bool zoomed = false;         // Last maximized state seen in WM_SIZE.
     SIZE layoutSize{};           // Client area of the last LayoutSettingsWindow.
     bool viewportPaintHeld = false;  // Navigation click: panel suspended (WM_SETREDRAW).
@@ -15921,6 +17956,11 @@ struct SettingsWindowState {
         int ghostLeft = 0;         // Left edge of the lifted row (list client coordinates).
         int rowHeight = 0;
     } accountDrag;
+    // What the account list showed last, so a commit that cannot change it skips the rebuild.
+    bool accountListBuilt = false;
+    std::vector<AccountConfig> listedAccounts;
+    bool listedLoginInProgress = false;
+    uint64_t listedLoginIdentity = 0;
 };
 
 static SettingsRow* FindSettingsRow(SettingsWindowState& state, HWND control);
@@ -15969,6 +18009,8 @@ struct AccountEditorState {
     bool done = false;
     // SVG icon: premultiplied BGRA master bitmap (empty if none).
     std::vector<uint32_t> svgPixels;
+    // The SVG imported in this edit; stored only when the editor is accepted.
+    StagedIconAsset stagedIcon;
     // Provider logos in white (only alpha counts), by list index; drawn with the theme color when
     // painting the icon's square button.
     std::array<std::vector<uint32_t>, 4> logoPixels;
@@ -15978,6 +18020,10 @@ struct AccountEditorState {
     // provider.
     int shownProvider = -1;
     int extraCheckBeforeCopilot = -1;
+    // The CLI row's state for each meaning: a borrowed sign-in (Claude, Codex) and Antigravity's
+    // CLI option. Switching between them restores the state that belongs to the new meaning.
+    int cliCheckSignIn = BST_UNCHECKED;
+    int cliCheckAntigravity = BST_UNCHECKED;
     // Tooltip of the icon row (card, list, square and text box).
     HWND toolTip = nullptr;
     int iconKindAtDropDown = -1;
@@ -16092,38 +18138,23 @@ static bool IsWindowsDarkMode() {
 
 static void ResetNativeBackdrop(HWND hWnd, NativeBackdrop& backdrop) {
     backdrop.enabled = false;
-    if (HMODULE dwm = GetModuleHandleW(L"dwmapi.dll")) {
-        using SetAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-        struct NativeMargins { int left, right, top, bottom; } margins{};
-        using ExtendFrame_t = HRESULT(WINAPI*)(HWND, const NativeMargins*);
-        auto setAttribute = reinterpret_cast<SetAttribute_t>(
-            GetProcAddress(dwm, "DwmSetWindowAttribute"));
-        auto extendFrame = reinterpret_cast<ExtendFrame_t>(
-            GetProcAddress(dwm, "DwmExtendFrameIntoClientArea"));
-        DWORD none = 1;
-        if (setAttribute) setAttribute(hWnd, 38, &none, sizeof(none));
-        if (extendFrame) extendFrame(hWnd, &margins);
-    }
+    MARGINS margins{};
+    DWORD none = DWMSBT_NONE;
+    DwmSetWindowAttribute(hWnd, DWMWA_SYSTEMBACKDROP_TYPE, &none, sizeof(none));
+    DwmExtendFrameIntoClientArea(hWnd, &margins);
 }
 
 // DWMWA_CLOAK: the window keeps painting, but DWM does not show it. With a material, each direct
 // GDI paint shows up as a light block; this way a window or list is uncloaked already composed.
 static bool SetNativeCloak(HWND hWnd, bool cloaked) {
-    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
-    using SetAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-    auto setAttribute = dwm ? reinterpret_cast<SetAttribute_t>(
-                                  GetProcAddress(dwm, "DwmSetWindowAttribute")) : nullptr;
     BOOL value = cloaked;
-    return setAttribute && SUCCEEDED(setAttribute(hWnd, 13, &value, sizeof(value)));
+    return SUCCEEDED(DwmSetWindowAttribute(hWnd, DWMWA_CLOAK, &value, sizeof(value)));
 }
 
 // Waits until DWM has the painted frame before uncloaking the window.
 static void UncloakNativeWindowComposed(HWND hWnd) {
     GdiFlush();
-    if (HMODULE dwm = GetModuleHandleW(L"dwmapi.dll")) {
-        using Flush_t = HRESULT(WINAPI*)();
-        if (auto flush = reinterpret_cast<Flush_t>(GetProcAddress(dwm, "DwmFlush"))) flush();
-    }
+    DwmFlush();
     SetNativeCloak(hWnd, false);
 }
 
@@ -16552,75 +18583,45 @@ static bool InstallNativePopupPainting(HWND popup, NativeBackdrop& backdrop) {
 }
 
 static void ApplyNativeWindowTheme(HWND hWnd, bool dark, bool highContrast = false,
-                                   NativeBackdrop* backdropState = nullptr, DWORD backdropType = 2) {
-    HMODULE uxTheme = GetModuleHandleW(L"uxtheme.dll");
-    if (!uxTheme) {
-        uxTheme = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    }
-    if (uxTheme) {
-        using SetWindowTheme_t = HRESULT(WINAPI*)(HWND, LPCWSTR, LPCWSTR);
-        auto setWindowTheme = reinterpret_cast<SetWindowTheme_t>(
-            GetProcAddress(uxTheme, "SetWindowTheme"));
-        if (setWindowTheme) {
-            struct ThemeContext {
-                SetWindowTheme_t setWindowTheme;
-                bool dark;
-            } context{setWindowTheme, dark};
-            EnumChildWindows(hWnd, [](HWND child, LPARAM param) -> BOOL {
-                auto* context = reinterpret_cast<ThemeContext*>(param);
-                wchar_t className[32] = {};
-                GetClassNameW(child, className, ARRAYSIZE(className));
-                PCWSTR theme = context->dark ? L"DarkMode_Explorer" : L"Explorer";
-                if (context->dark && _wcsicmp(className, L"ComboBox") == 0) {
-                    theme = L"DarkMode_CFD";
-                } else if (context->dark && _wcsicmp(className, WC_HEADERW) == 0) {
-                    theme = L"DarkMode_ItemsView";
-                } else if (_wcsicmp(className, WC_LISTVIEWW) == 0) {
-                    // Explorer items view: without the vertical lines between columns.
-                    theme = context->dark ? L"DarkMode_ItemsView" : L"ItemsView";
-                }
-                context->setWindowTheme(child, theme, nullptr);
-                return TRUE;
-            }, reinterpret_cast<LPARAM>(&context));
+                                   NativeBackdrop* backdropState = nullptr,
+                                   DWORD backdropType = DWMSBT_MAINWINDOW) {
+    EnumChildWindows(hWnd, [](HWND child, LPARAM param) -> BOOL {
+        bool dark = param != 0;
+        wchar_t className[32] = {};
+        GetClassNameW(child, className, ARRAYSIZE(className));
+        PCWSTR theme = dark ? L"DarkMode_Explorer" : L"Explorer";
+        if (dark && _wcsicmp(className, L"ComboBox") == 0) {
+            theme = L"DarkMode_CFD";
+        } else if (dark && _wcsicmp(className, WC_HEADERW) == 0) {
+            theme = L"DarkMode_ItemsView";
+        } else if (_wcsicmp(className, WC_LISTVIEWW) == 0) {
+            // Explorer items view: without the vertical lines between columns.
+            theme = dark ? L"DarkMode_ItemsView" : L"ItemsView";
         }
-    }
+        SetWindowTheme(child, theme, nullptr);
+        return TRUE;
+    }, (LPARAM)dark);
 
-    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
-    if (!dwm) {
-        dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    }
-    if (dwm) {
-        using DwmSetWindowAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-        auto setAttribute = reinterpret_cast<DwmSetWindowAttribute_t>(
-            GetProcAddress(dwm, "DwmSetWindowAttribute"));
-        if (setAttribute) {
-            BOOL enabled = dark;
-            setAttribute(hWnd, 20, &enabled, sizeof(enabled));
-            // Own windows extend the material into the client area with explicit alpha; the lists
-            // request the transient material instead of the main window one.
-            DWORD corners = 2;
-            setAttribute(hWnd, 33, &corners, sizeof(corners));
-            DWORD backdrop = highContrast ? 1 : backdropType;
-            if (!backdropState) {
-                setAttribute(hWnd, 38, &backdrop, sizeof(backdrop));
-            } else {
-                struct NativeMargins { int left, right, top, bottom; } margins{-1, -1, -1, -1};
-                using ExtendFrame_t = HRESULT(WINAPI*)(HWND, const NativeMargins*);
-                using CompositionEnabled_t = HRESULT(WINAPI*)(BOOL*);
-                auto extendFrame = reinterpret_cast<ExtendFrame_t>(
-                    GetProcAddress(dwm, "DwmExtendFrameIntoClientArea"));
-                auto compositionEnabled = reinterpret_cast<CompositionEnabled_t>(
-                    GetProcAddress(dwm, "DwmIsCompositionEnabled"));
-                BOOL composing = FALSE;
-                bool allow = !g_unloading && !highContrast && !backdropState->childPaintFailed &&
-                    InstallNativeChildPainting(hWnd, *backdropState) && TransparencyEffectsEnabled() &&
-                    compositionEnabled && SUCCEEDED(compositionEnabled(&composing)) && composing;
-                backdropState->enabled = allow && extendFrame &&
-                    SUCCEEDED(setAttribute(hWnd, 38, &backdrop, sizeof(backdrop))) &&
-                    SUCCEEDED(extendFrame(hWnd, &margins));
-                if (!backdropState->enabled) ResetNativeBackdrop(hWnd, *backdropState);
-            }
-        }
+    BOOL enabled = dark;
+    DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &enabled, sizeof(enabled));
+    // Own windows extend the material into the client area with explicit alpha; the lists
+    // request the transient material instead of the main window one.
+    DWORD corners = DWMWCP_ROUND;
+    DwmSetWindowAttribute(hWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
+    DWORD backdrop = highContrast ? DWMSBT_NONE : backdropType;
+    if (!backdropState) {
+        DwmSetWindowAttribute(hWnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
+    } else {
+        MARGINS margins{-1, -1, -1, -1};
+        BOOL composing = FALSE;
+        bool allow = !g_unloading && !highContrast && !backdropState->childPaintFailed &&
+            InstallNativeChildPainting(hWnd, *backdropState) && TransparencyEffectsEnabled() &&
+            SUCCEEDED(DwmIsCompositionEnabled(&composing)) && composing;
+        backdropState->enabled = allow &&
+            SUCCEEDED(DwmSetWindowAttribute(hWnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop,
+                                            sizeof(backdrop))) &&
+            SUCCEEDED(DwmExtendFrameIntoClientArea(hWnd, &margins));
+        if (!backdropState->enabled) ResetNativeBackdrop(hWnd, *backdropState);
     }
 }
 
@@ -17963,7 +19964,7 @@ static void PrepareFluentComboPopup(HWND combo, const NativeTheme& t) {
     // DWMSBT_NONE with the extended frame (per-pixel alpha from the compositor) and the Acrylic
     // through the accent policy (SetNativePopupAccent). Without the accent, the list goes back to
     // the opaque fill.
-    ApplyNativeWindowTheme(list, t.dark, t.highContrast, &popupState->backdrop, 1);
+    ApplyNativeWindowTheme(list, t.dark, t.highContrast, &popupState->backdrop, DWMSBT_NONE);
     bool accent = popupState->backdrop.enabled && SetNativePopupAccent(list, true, t.popupTint);
     if (!accent) {
         if (popupState->accent) SetNativePopupAccent(list, false);
@@ -17986,17 +19987,11 @@ static void PrepareFluentComboPopup(HWND combo, const NativeTheme& t) {
     if (wanted != style) SetWindowLongPtrW(list, GWL_STYLE, wanted);
     SetWindowPos(list, nullptr, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
-    using SetAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-    auto setAttribute = dwm ? reinterpret_cast<SetAttribute_t>(
-                                  GetProcAddress(dwm, "DwmSetWindowAttribute")) : nullptr;
-    if (setAttribute) {
-        DWORD corners = t.highContrast ? 0 : 2;  // DWMWCP_DEFAULT / DWMWCP_ROUND.
-        setAttribute(list, 33, &corners, sizeof(corners));
-        COLORREF stroke = t.highContrast ? 0xFFFFFFFF :  // DWMWA_COLOR_DEFAULT.
-                                           BlendColor(t.popupStroke, t.popup);
-        setAttribute(list, 34, &stroke, sizeof(stroke));
-    }
+    DWORD corners = t.highContrast ? DWMWCP_DEFAULT : DWMWCP_ROUND;
+    DwmSetWindowAttribute(list, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
+    COLORREF stroke = t.highContrast ? 0xFFFFFFFF :  // DWMWA_COLOR_DEFAULT.
+                                       BlendColor(t.popupStroke, t.popup);
+    DwmSetWindowAttribute(list, DWMWA_BORDER_COLOR, &stroke, sizeof(stroke));
     // When dropped down with the mouse, the ComboBox animates the list with AnimateWindow, which
     // copies strips to the screen without alpha (rows appearing one by one over the empty
     // material). The list stays cloaked from DWM until the message sent now arrives, once the
@@ -18420,12 +20415,8 @@ static void RefreshNativeCaption(HWND hWnd) {
 
 static LRESULT DwmCaptionHitTest(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam,
                                  bool& handled) {
-    using DwmDefWindowProc_t = BOOL(WINAPI*)(HWND, UINT, WPARAM, LPARAM, LRESULT*);
-    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
-    auto dwmDefWindowProc = dwm ? reinterpret_cast<DwmDefWindowProc_t>(
-        GetProcAddress(dwm, "DwmDefWindowProc")) : nullptr;
     LRESULT result = 0;
-    handled = dwmDefWindowProc && dwmDefWindowProc(hWnd, message, wParam, lParam, &result);
+    handled = DwmDefWindowProc(hWnd, message, wParam, lParam, &result) != FALSE;
     return result;
 }
 
@@ -18504,12 +20495,9 @@ static LRESULT CALLBACK NativeCaptionSubclassProc(HWND hWnd, UINT message, WPARA
         if (NativeCaptionUsesDwmButtons(*state)) {
             // Maximized, DwmDefWindowProc does not resolve the buttons DWM does draw: their bounds
             // (DWMWA_CAPTION_BUTTON_BOUNDS) are used and DefWindowProc handles the press.
-            using GetAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
-            HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
-            auto getAttribute = dwm ? reinterpret_cast<GetAttribute_t>(
-                GetProcAddress(dwm, "DwmGetWindowAttribute")) : nullptr;
             RECT bounds{}, window{};
-            if (getAttribute && SUCCEEDED(getAttribute(hWnd, 5, &bounds, sizeof(bounds))) &&
+            if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CAPTION_BUTTON_BOUNDS, &bounds,
+                                                sizeof(bounds))) &&
                 GetWindowRect(hWnd, &window)) {
                 OffsetRect(&bounds, window.left, window.top);
                 LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_STYLE);
@@ -18703,8 +20691,7 @@ struct SettingsDialogState {
 };
 
 static void UpdateSettingsDialogSmoke(HWND hWnd, SettingsDialogState& state) {
-    if (state.theme.highContrast || g_unloading || g_settingsWindowCancelRequested ||
-        !IsWindow(state.owner)) {
+    if (state.theme.highContrast || g_unloading || !IsWindow(state.owner)) {
         if (IsWindow(state.smoke)) DestroyWindow(state.smoke);
         state.smoke = nullptr;
         return;
@@ -18789,7 +20776,7 @@ static void LayoutSettingsDialog(HWND hWnd, SettingsDialogState& state) {
 }
 
 static void RecreateSettingsDialogVisuals(HWND hWnd, SettingsDialogState& state) {
-    if (g_unloading || g_settingsWindowCancelRequested) return;
+    if (g_unloading) return;
     BuildNativeTheme(state.theme, state.dpi);
     HFONT oldTitle = state.titleFont;
     state.titleFont = CreateSettingsFont(state.dpi, 20, FW_SEMIBOLD, true);
@@ -18810,16 +20797,11 @@ static void RecreateSettingsDialogVisuals(HWND hWnd, SettingsDialogState& state)
         BlendColor(t.dark ? UiColor{0x0D, 255, 255, 255} : UiColor{0xFF, 255, 255, 255}, t.back);
     InstallFluentFocusTracking(hWnd);
     // Solid surfaces; DWM supplies the border, shadow, and rounded corners without a caption.
-    ApplyNativeWindowTheme(hWnd, t.dark, t.highContrast, nullptr, 1);
+    ApplyNativeWindowTheme(hWnd, t.dark, t.highContrast, nullptr, DWMSBT_NONE);
     if (!t.highContrast) {
         // SurfaceStrokeColorDefault, the ContentDialog border.
         COLORREF border = BlendColor(UiColor{0x66, 0x75, 0x75, 0x75}, t.back);
-        if (HMODULE dwm = GetModuleHandleW(L"dwmapi.dll")) {
-            using DwmSetWindowAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-            if (auto setAttribute = reinterpret_cast<DwmSetWindowAttribute_t>(
-                    GetProcAddress(dwm, "DwmSetWindowAttribute")))
-                setAttribute(hWnd, 34, &border, sizeof(border));
-        }
+        DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, &border, sizeof(border));
     }
     LayoutSettingsDialog(hWnd, state);
     if (IsWindowVisible(hWnd)) UpdateSettingsDialogSmoke(hWnd, state);
@@ -18842,7 +20824,7 @@ static LRESULT CALLBACK SettingsDialogWndProc(HWND hWnd, UINT message, WPARAM wP
         case WM_NCHITTEST:
             return HTCLIENT;
         case WM_CREATE: {
-            if (g_unloading || g_settingsWindowCancelRequested) return -1;
+            if (g_unloading) return -1;
             HINSTANCE instance = GetModuleHandleW(nullptr);
             if (!CreateWindowExW(0, L"STATIC", state->title.c_str(),
                     WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX,
@@ -19022,7 +21004,7 @@ static int SettingsMessageBoxW(HWND owner, LPCWSTR text, LPCWSTR caption, UINT t
             add(IDOK, okLabel ? okLabel : Tr(Str::EditorOK));
             break;
     }
-    if (g_unloading || g_settingsWindowCancelRequested || (owner && !IsWindow(owner)))
+    if (g_unloading || (owner && !IsWindow(owner)))
         return context.forcedResult;
     state.result = context.forcedResult;
     size_t defaultIndex = (type & MB_DEFMASK) >> 8;
@@ -19062,18 +21044,17 @@ static int SettingsMessageBoxW(HWND owner, LPCWSTR text, LPCWSTR caption, UINT t
     bool ownerEnabled = owner && IsWindowEnabled(owner);
     if (window) {
         if (ownerEnabled) EnableWindow(owner, FALSE);
-        if (!g_unloading && !g_settingsWindowCancelRequested && (!owner || IsWindow(owner))) {
+        if (!g_unloading && (!owner || IsWindow(owner))) {
             UpdateSettingsDialogSmoke(window, state);
             ShowNativeWindowComposed(window);
             SetFocus(GetDlgItem(window, state.defaultId));
         }
-        while (!state.done && !g_unloading && !g_settingsWindowCancelRequested &&
-               (!owner || IsWindow(owner))) {
+        while (!state.done && !g_unloading && (!owner || IsWindow(owner))) {
             // A bounded message wait also notices cancellation without relying on an owner message.
             DWORD wait = MsgWaitForMultipleObjectsEx(0, nullptr, 100, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             if (wait == WAIT_FAILED) { context.forced = true; break; }
             MSG message;
-            while (!state.done && !g_unloading && !g_settingsWindowCancelRequested &&
+            while (!state.done && !g_unloading &&
                    (!owner || IsWindow(owner)) && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
                 if (message.message == WM_QUIT) {
                     PostQuitMessage((int)message.wParam);
@@ -19087,12 +21068,12 @@ static int SettingsMessageBoxW(HWND owner, LPCWSTR text, LPCWSTR caption, UINT t
                 }
             }
         }
-        if (g_unloading || g_settingsWindowCancelRequested || (owner && !IsWindow(owner)))
+        if (g_unloading || (owner && !IsWindow(owner)))
             context.forced = true;
         if (IsWindow(state.smoke)) DestroyWindow(state.smoke);
         if (ownerEnabled && IsWindow(owner)) EnableWindow(owner, TRUE);
         if (IsWindow(window)) DestroyWindow(window);
-        if (ownerEnabled && IsWindow(owner) && !g_unloading && !g_settingsWindowCancelRequested) {
+        if (ownerEnabled && IsWindow(owner) && !g_unloading) {
             SetForegroundWindow(owner);
             if (IsWindow(previousFocus) && (previousFocus == owner || IsChild(owner, previousFocus)))
                 SetFocus(previousFocus);
@@ -19644,21 +21625,6 @@ static LRESULT CALLBACK AccountListSubclassProc(HWND hWnd, UINT message, WPARAM 
     return DefSubclassProc(hWnd, message, wParam, lParam);
 }
 
-static LRESULT CALLBACK SettingsNoEraseSubclassProc(HWND hWnd, UINT message, WPARAM wParam,
-                                                    LPARAM lParam, UINT_PTR subclassId,
-                                                    DWORD_PTR referenceData) {
-    if (message == WM_ERASEBKGND) {
-        auto* state = reinterpret_cast<SettingsWindowState*>(referenceData);
-        if (state && state->theme.dark) {
-            // Preserve the previous frame until the native dark paint pass replaces it.
-            return 1;
-        }
-    } else if (message == WM_NCDESTROY) {
-        RemoveWindowSubclass(hWnd, SettingsNoEraseSubclassProc, subclassId);
-    }
-    return DefSubclassProc(hWnd, message, wParam, lParam);
-}
-
 static HWND CreateSettingsControl(SettingsWindowState& state, int page, PCWSTR className,
                                   PCWSTR text, DWORD style, DWORD exStyle, int id) {
     bool combo = _wcsicmp(className, L"COMBOBOX") == 0;
@@ -19709,8 +21675,7 @@ static void AddSettingsGroup(SettingsWindowState& state, int page, PCWSTR labelT
 }
 
 static HWND AddNumericRow(SettingsWindowState& state, int page, PCWSTR labelText, int id,
-                          int minimum, int maximum, bool addSlider = false,
-                          int sliderMaximum = -1) {
+                          int minimum, int maximum) {
     // No 3D border: the window paints the Fluent frame (PaintInputFrame).
     HWND edit = AddSettingsRow(state, page, labelText, L"EDIT", ES_NUMBER | ES_AUTOHSCROLL,
                                0, id);
@@ -19723,20 +21688,6 @@ static HWND AddNumericRow(SettingsWindowState& state, int page, PCWSTR labelText
     InstallFluentSpin(row.spin, &state.theme);
     SendMessageW(row.spin, UDM_SETBUDDY, reinterpret_cast<WPARAM>(edit), 0);
     SendMessageW(row.spin, UDM_SETRANGE32, minimum, maximum);
-    if (addSlider) {
-        row.slider = CreateSettingsControl(
-            state, page, TRACKBAR_CLASSW, L"",
-            WS_VISIBLE | WS_TABSTOP | TBS_HORZ | TBS_AUTOTICKS, 0, -1);
-        if (row.slider &&
-            !SetWindowSubclass(row.slider, SettingsNoEraseSubclassProc, 0,
-                               reinterpret_cast<DWORD_PTR>(&state))) {
-            Wh_Log(L"Could not subclass settings slider");
-        }
-        int trackMaximum = sliderMaximum >= minimum ? sliderMaximum : maximum;
-        SendMessageW(row.slider, TBM_SETRANGE, TRUE, MAKELPARAM(minimum, trackMaximum));
-        SendMessageW(row.slider, TBM_SETPAGESIZE, 0,
-                     std::max(1, (trackMaximum - minimum) / 10));
-    }
     return edit;
 }
 
@@ -19969,7 +21920,7 @@ static void AddSettingsToolTip(SettingsWindowState& state, int id, PCWSTR text) 
         }
     }
     const HWND targets[] = {row ? row->label : nullptr, control,
-                            row ? row->slider : nullptr, row ? row->spin : nullptr,
+                            row ? row->spin : nullptr,
                             row ? row->caption : nullptr};
     for (HWND target : targets) {
         if (!target) continue;
@@ -20068,20 +22019,17 @@ static bool PresentComposedArea(HWND hWnd, RECT area) {
     }, area);
 }
 
-// Groups a page or layout change into a single paint: while it lasts the window does not paint (DWM
-// keeps the last frame) and when it ends it is presented composed at once. Avoids frames with the
-// previous and the new page mixed. Nested ones do nothing.
-// `freeze` set to false (WM_SIZE) does not use WM_SETREDRAW: on a top-level window it removes
-// WS_VISIBLE, and in the middle of maximizing/restoring it left copies of the previous content on
-// the surface. The moves already carry SWP_NOREDRAW, so nothing is painted before the end.
-// A page change uses `freeze` false: WM_SETREDRAW FALSE on the root also made DWM remove the
-// Composition layer (the running or retained page entrance) while the batch lasted, and the empty
-// native area showed. Nested batches are detected by depth, not visibility, so they do not freeze
-// either when the outer one does not.
+// Groups a page or layout change into a single paint: when it ends the window is presented composed
+// at once. Avoids frames with the previous and the new page mixed. Nested ones do nothing.
+// The root is never frozen with WM_SETREDRAW: on a top-level window it removes WS_VISIBLE, and the
+// taskbar drops the window's button when it re-reads its windows meanwhile (Remote Desktop connects
+// and display changes run several layouts in a row, and the button disappeared and came back). It
+// also left copies of the previous content while maximizing/restoring and made DWM remove the
+// Composition layer of a page entrance. The moves carry SWP_NOREDRAW, and LayoutSettingsWindow
+// freezes the panel (a child) instead.
 class SettingsRedrawBatch {
     static inline thread_local int depth_ = 0;
     HWND hWnd_ = nullptr;
-    bool frozen_ = false;
     bool owner_ = false;
 
     void Release() {
@@ -20090,13 +22038,11 @@ class SettingsRedrawBatch {
     }
 
 public:
-    explicit SettingsRedrawBatch(HWND hWnd, bool freeze = true) {
+    explicit SettingsRedrawBatch(HWND hWnd) {
         if (depth_ == 0 && hWnd && IsWindowVisible(hWnd) && !g_unloading) {
             hWnd_ = hWnd;
-            frozen_ = freeze;
             owner_ = true;
             depth_++;
-            if (frozen_) SendMessageW(hWnd_, WM_SETREDRAW, FALSE, 0);
         }
     }
     SettingsRedrawBatch(const SettingsRedrawBatch&) = delete;
@@ -20108,14 +22054,12 @@ public:
     bool EndWithoutPresent() {
         Release();
         if (!hWnd_ || !IsWindow(hWnd_)) return false;
-        if (frozen_) SendMessageW(hWnd_, WM_SETREDRAW, TRUE, 0);
         hWnd_ = nullptr;
         return true;
     }
     ~SettingsRedrawBatch() {
         Release();
         if (!hWnd_ || !IsWindow(hWnd_)) return;
-        if (frozen_) SendMessageW(hWnd_, WM_SETREDRAW, TRUE, 0);
         if (g_unloading || !PresentComposedWindow(hWnd_)) {
             RedrawWindow(hWnd_, nullptr, nullptr,
                          RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
@@ -21087,10 +23031,7 @@ static bool HandOffSettingsPageSnapshot(SettingsWindowState& state) {
     GdiFlush();
     std::copy(animation.content.begin(), animation.content.end(),
               static_cast<uint32_t*>(output.bits));
-    if (HMODULE dwm = GetModuleHandleW(L"dwmapi.dll")) {
-        using Flush_t = HRESULT(WINAPI*)();
-        if (auto flush = reinterpret_cast<Flush_t>(GetProcAddress(dwm, "DwmFlush"))) flush();
-    }
+    DwmFlush();
     HDC target = GetDCEx(state.hWnd, nullptr, DCX_CACHE);
     if (!target) return false;
     bool presented = BitBlt(target, animation.area.left, animation.area.top, width, height,
@@ -21488,10 +23429,7 @@ static void OnSettingsPageAnimationTimer(SettingsWindowState& state) {
             std::fill_n(static_cast<uint32_t*>(animation.output.bits), animation.previous.size(),
                         animation.background);
             animation.outputBackground = true;
-            if (HMODULE dwm = GetModuleHandleW(L"dwmapi.dll")) {
-                using Flush_t = HRESULT(WINAPI*)();
-                if (auto flush = reinterpret_cast<Flush_t>(GetProcAddress(dwm, "DwmFlush"))) flush();
-            }
+            DwmFlush();
             if (AnimateSettingsPageExit(state, GetTickCount64())) {
                 animation.exitComposed = true;
                 animation.attachedAt = GetTickCount64();
@@ -21554,11 +23492,7 @@ static void OnSettingsPageAnimationTimer(SettingsWindowState& state) {
                             animation.content.size(), animation.background);
                         animation.outputBackground = true;
                         // Switch the uploaded visual and native background near a DWM boundary.
-                        if (HMODULE dwm = GetModuleHandleW(L"dwmapi.dll")) {
-                            using Flush_t = HRESULT(WINAPI*)();
-                            if (auto flush = reinterpret_cast<Flush_t>(
-                                    GetProcAddress(dwm, "DwmFlush"))) flush();
-                        }
+                        DwmFlush();
                     }
                     auto frame = CurrentSettingsPageFrame(state, GetTickCount64());
                     healthy = animation.composition.PresentExit(frame.offset, frame.opacity, true);
@@ -21592,7 +23526,7 @@ static void OnSettingsPageAnimationTimer(SettingsWindowState& state) {
 }
 
 // Fixed navigation and a scrollable panel; the child window clips cards and controls.
-// `freeze` false for WM_SIZE (see SettingsRedrawBatch).
+// `freeze`: a full layout freezes the panel while moving its children (false for WM_SIZE).
 // `expanderParent`: only the height of that expander on the current page changed. The current page
 // is repositioned from its card downward (from the top if the scroll gets clamped), without
 // touching the navigation, the other pages (their geometry does not change) or presenting: the
@@ -21620,17 +23554,18 @@ static void LayoutSettingsWindow(SettingsWindowState& state, bool freeze = true,
     }
     bool partial = partialIndex >= 0;
     auto sc = [&](int value) { return ScaleForDpi(value, state.dpi); };
-    SettingsRedrawBatch batch(partial ? nullptr : state.hWnd, freeze);
-    // Partial layout: the panel is frozen while the children are repositioned. A native combo
-    // repaints itself only when resized (here it gets the list height); with the panel lacking
-    // WS_VISIBLE that paint does not reach the screen and nothing shows in an intermediate position
-    // before the composed frame the caller presents. DefWindowProc does not invalidate when
-    // re-enabled.
+    SettingsRedrawBatch batch(partial ? nullptr : state.hWnd);
+    // The panel is frozen while the children are repositioned (`freeze`, and always for a partial
+    // layout). A native combo repaints itself only when resized (here it gets the list height);
+    // with the panel lacking WS_VISIBLE that paint does not reach the screen and nothing shows in
+    // an intermediate position before the composed frame. DefWindowProc does not invalidate when
+    // re-enabled. If the layout hides the panel, it stays hidden (re-enabling would show it).
     struct PanelFreeze {
         HWND panel = nullptr;
         ~PanelFreeze() { if (panel && IsWindow(panel)) DefWindowProcW(panel, WM_SETREDRAW, TRUE, 0); }
     } panelFreeze;
-    if (partial && state.viewport && (GetWindowLongPtrW(state.viewport, GWL_STYLE) & WS_VISIBLE)) {
+    if ((partial || freeze) && state.viewport &&
+        (GetWindowLongPtrW(state.viewport, GWL_STYLE) & WS_VISIBLE)) {
         panelFreeze.panel = state.viewport;
         DefWindowProcW(state.viewport, WM_SETREDRAW, FALSE, 0);
     }
@@ -21640,15 +23575,19 @@ static void LayoutSettingsWindow(SettingsWindowState& state, bool freeze = true,
     int height = client.bottom;
     state.layoutSize = {width, height};
     int margin = sc(kSettingsMargin);
-    // In a partial layout there is no batch freezing the root: without SWP_NOCOPYBITS, every move
-    // already copied the control's pixels to its new position on the window surface (DWM showed
-    // them before the composed frame: duplicated or misplaced combos when the scroll got clamped)
-    // and each copy forced a GDI flush. Like ScrollSettingsPane, it moves without copying or
-    // painting and the caller presents once.
-    const UINT positionFlags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW |
-                               (partial ? SWP_NOCOPYBITS : 0);
+    // Nothing freezes the root: without SWP_NOCOPYBITS, every move already copied the control's
+    // pixels to its new position on the window surface (DWM showed them before the composed frame:
+    // duplicated or misplaced combos when the scroll got clamped) and each copy forced a GDI flush.
+    // Like ScrollSettingsPane, it moves without copying or painting and the batch (or, for a
+    // partial layout, the caller) presents once.
+    const UINT positionFlags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS;
     auto setVisible = [&](HWND control, bool visible) {
         if (!control) return;
+        if (control == panelFreeze.panel) {
+            // Frozen: shown again when the freeze ends; hidden, it is not re-enabled.
+            if (visible) return;
+            panelFreeze.panel = nullptr;
+        }
         if (visible && DeferSettingsShow(state, control)) return;
         if (!visible) {
             auto& deferred = state.deferredShow;
@@ -22041,7 +23980,6 @@ static void LayoutSettingsWindow(SettingsWindowState& state, bool freeze = true,
                 setVisible(row.extra, row.extra != nullptr);
                 setVisible(row.spin, row.spin != nullptr);
                 setVisible(row.colorReset, row.colorReset != nullptr);
-                setVisible(row.slider, false);
             }
 
             // Label and help on the left; without help, the label is centered.
@@ -22073,7 +24011,7 @@ static void LayoutSettingsWindow(SettingsWindowState& state, bool freeze = true,
 
 static void ShowSettingsInfoBar(SettingsWindowState& state, InfoBarSeverity severity,
                                 std::wstring message) {
-    if (g_unloading || g_settingsWindowCancelRequested || !IsWindow(state.hWnd) ||
+    if (g_unloading || !IsWindow(state.hWnd) ||
         !state.infoBarMessage || !state.infoBarClose) return;
     {
         SettingsRedrawBatch batch(state.hWnd);
@@ -22088,8 +24026,7 @@ static void ShowSettingsInfoBar(SettingsWindowState& state, InfoBarSeverity seve
 }
 
 static void HideSettingsInfoBar(SettingsWindowState& state) {
-    if (g_unloading || g_settingsWindowCancelRequested || !IsWindow(state.hWnd) ||
-        !state.infoBarVisible) return;
+    if (g_unloading || !IsWindow(state.hWnd) || !state.infoBarVisible) return;
     SettingsRedrawBatch batch(state.hWnd);
     StopSettingsPageAnimation(state, false);
     if (GetFocus() == state.infoBarClose) SetFocus(state.pageButtons[state.currentPage]);
@@ -23272,7 +25209,7 @@ static void UpdateAccountButtons(SettingsWindowState& state) {
     EnableWindow(visibilityButton, selected && (account.hidden || visibleCount > 1));
     SetWindowTextW(visibilityButton, selected && account.hidden ? Tr(Str::CommonShow) : Tr(Str::CommonHide));
 
-    bool oauth = selected &&
+    bool oauth = selected && account.provider != L"antigravity" &&
                  (account.provider != L"copilot" || account.copilotLogin.empty()) && !account.useCliLogin;
     bool hasToken = false;
     if (oauth) {
@@ -23292,19 +25229,34 @@ static void UpdateAccountButtons(SettingsWindowState& state) {
         signInTip.hwnd = state.hWnd;
         signInTip.uId = reinterpret_cast<UINT_PTR>(NativeSettingsItem(state.hWnd, kAccountSignIn));
         SendMessageW(state.toolTip, TTM_DELTOOLW, 0, reinterpret_cast<LPARAM>(&signInTip));
-        if (selected && account.provider == L"antigravity") {
-            AddSingleToolTip(state, NativeSettingsItem(state.hWnd, kAccountSignIn),
-                             Tr(Str::AntigravityAutomaticSignInHelp));
-        }
     }
 }
 
-static void RefreshAccountList(SettingsWindowState& state) {
+// `force` rebuilds even when neither the accounts nor the sign-in progress changed; every caller
+// that can change a sign-in (or any other external state shown) passes it.
+static void RefreshAccountList(SettingsWindowState& state, bool force = true) {
     std::vector<AccountConfig> accounts;
     {
         std::lock_guard<std::mutex> lk(g_settingsMutex);
         accounts = g_settings.accounts;
     }
+    bool loginInProgress = g_loginInProgress.load();
+    uint64_t loginIdentity = g_loginAccountIdentity.load();
+    if (!force && state.accountListBuilt && accounts == state.listedAccounts &&
+        loginInProgress == state.listedLoginInProgress &&
+        (!loginInProgress || loginIdentity == state.listedLoginIdentity)) {
+        return;
+    }
+    state.accountListBuilt = true;
+    state.listedAccounts = accounts;
+    state.listedLoginInProgress = loginInProgress;
+    state.listedLoginIdentity = loginIdentity;
+    // The Credential Manager is read at most once per rebuild, and only if a row needs it.
+    std::optional<std::vector<std::wstring>> borrowedLogins;
+    auto detectedLogins = [&]() -> const std::vector<std::wstring>& {
+        if (!borrowedLogins) borrowedLogins = DetectCopilotLogins();
+        return *borrowedLogins;
+    };
     uint64_t selectedIdentity = 0;
     int selected = SelectedAccountIndex(state);
     if (selected >= 0) {
@@ -23317,8 +25269,6 @@ static void RefreshAccountList(SettingsWindowState& state) {
     }
     ListView_DeleteAllItems(state.accountList);
     int restoredSelection = -1;
-    bool loginInProgress = g_loginInProgress.load();
-    uint64_t loginIdentity = g_loginAccountIdentity.load();
     for (size_t i = 0; i < accounts.size(); i++) {
         LVITEMW item{};
         item.mask = LVIF_TEXT | LVIF_PARAM;
@@ -23355,13 +25305,7 @@ static void RefreshAccountList(SettingsWindowState& state) {
         if (loginInProgress && AccountIdentityHash(accounts[i]) == loginIdentity) {
             status = Tr(Str::SettingsSigningIn);
         } else if (accounts[i].provider == L"antigravity") {
-            StoredToken token;
-            bool owned = LoadStoredToken(AccountIdentityHash(accounts[i]), &token);
-            WipeBuffer(token.accessToken);
-            WipeBuffer(token.refreshToken);
-            status = owned ? Tr(Str::SettingsSignedIn) :
-                HasStoredTokenValue(AccountIdentityHash(accounts[i])) ?
-                    Tr(Str::SettingsNotSignedIn) : Tr(Str::SettingsUsesLocalSession);
+            status = Tr(Str::SettingsUsesLocalSession);
         } else if (accounts[i].provider == L"copilot") {
             StoredToken token;
             bool owned = accounts[i].copilotLogin.empty() &&
@@ -23370,8 +25314,8 @@ static void RefreshAccountList(SettingsWindowState& state) {
             WipeBuffer(token.refreshToken);
             bool ownCredentialsPresent = accounts[i].copilotLogin.empty() &&
                 HasStoredTokenValue(AccountIdentityHash(accounts[i]));
-            auto borrowedLogins = ownCredentialsPresent ? std::vector<std::wstring>() : DetectCopilotLogins();
-            bool borrowed = std::any_of(borrowedLogins.begin(), borrowedLogins.end(),
+            bool borrowed = !ownCredentialsPresent && std::any_of(
+                detectedLogins().begin(), detectedLogins().end(),
                 [&](const auto& login) {
                     return accounts[i].copilotLogin.empty() ||
                         SameGithubLogin(login, accounts[i].copilotLogin);
@@ -23382,8 +25326,10 @@ static void RefreshAccountList(SettingsWindowState& state) {
             status = TrFormat(Str::SettingsUsesCli, {CliDisplayName(accounts[i].provider)});
         } else {
             StoredToken token;
-            status = LoadStoredToken(AccountIdentityHash(accounts[i]), &token) ?
-                         Tr(Str::SettingsSignedIn) : Tr(Str::SettingsNotSignedIn);
+            bool signedIn = LoadStoredToken(AccountIdentityHash(accounts[i]), &token);
+            WipeBuffer(token.accessToken);
+            WipeBuffer(token.refreshToken);
+            status = signedIn ? Tr(Str::SettingsSignedIn) : Tr(Str::SettingsNotSignedIn);
         }
         ListView_SetItemText(state.accountList, (int)i, 4, const_cast<PWSTR>(status.c_str()));
     }
@@ -23428,11 +25374,6 @@ static void SetControlInt(SettingsWindowState& state, int id, int value) {
         for (const auto& row : pageRows) {
             if (row.control != control) continue;
             if (row.spin) SendMessageW(row.spin, UDM_SETPOS32, 0, value);
-            if (row.slider) {
-                int maximum = (int)SendMessageW(row.slider, TBM_GETRANGEMAX, 0, 0);
-                SendMessageW(row.slider, TBM_SETPOS, TRUE,
-                             std::clamp(value, row.minimum, maximum));
-            }
             return;
         }
     }
@@ -23450,7 +25391,7 @@ static SettingsRow* FindSettingsRow(SettingsWindowState& state, HWND control) {
     if (!control) return nullptr;
     for (auto& pageRows : state.rows) {
         for (auto& row : pageRows) {
-            if (row.control == control || row.slider == control || row.spin == control) {
+            if (row.control == control || row.spin == control) {
                 return &row;
             }
         }
@@ -23612,7 +25553,6 @@ static void EnableSettingsRow(SettingsWindowState& state, int id, bool enabled) 
             if (row.label) InvalidateRect(row.label, nullptr, TRUE);
             if (row.caption) InvalidateRect(row.caption, nullptr, TRUE);
             EnableWindow(row.control, enabled);
-            if (row.slider) EnableWindow(row.slider, enabled);
             if (row.spin) EnableWindow(row.spin, enabled);
             if (row.colorReset) EnableWindow(row.colorReset, enabled);
             if (row.spin) InvalidateRect(state.hWnd, &row.inputFrame, FALSE);
@@ -23630,7 +25570,7 @@ static void UpdateDependentSettingsControls(SettingsWindowState& state, bool use
     BOOL motion = TRUE;
     if (g_unloading || !IsWindowVisible(state.hWnd) || IsIconic(state.hWnd) ||
         (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &motion, 0) && !motion)) animate = false;
-    SettingsRedrawBatch batch(state.hWnd, false);
+    SettingsRedrawBatch batch(state.hWnd);
     int transitionParent = 0;
     bool expanding = false;
     bool changed = false;
@@ -23834,7 +25774,8 @@ static std::wstring UsageColorsPresetName(const std::array<uint32_t, 4>& colors)
     return Tr(Str::CommonCustom);
 }
 
-static void RefreshSettingsControls(SettingsWindowState& state, bool animateDependencies = false) {
+static void RefreshSettingsControls(SettingsWindowState& state, bool animateDependencies = false,
+                                    bool forceAccountList = true) {
     if (!animateDependencies) StopSettingsExpanderAnimation(state);
     Settings s;
     {
@@ -23886,7 +25827,7 @@ static void RefreshSettingsControls(SettingsWindowState& state, bool animateDepe
     state.updating = false;
     UpdateDependentSettingsControls(state, animateDependencies);
     UpdateUsageBaseDescription(state);
-    RefreshAccountList(state);
+    RefreshAccountList(state, forceAccountList);
 }
 
 static void CommitScalarSettings(SettingsWindowState& state, bool refreshControls = true) {
@@ -23968,7 +25909,8 @@ static void CommitScalarSettings(SettingsWindowState& state, bool refreshControl
     } else if (applyResult == SettingsApplyResult::Changed) {
         FinishSettingsApply();
     }
-    if (refreshControls) RefreshSettingsControls(state, true);
+    // A scalar commit does not touch the accounts or their sign-ins.
+    if (refreshControls) RefreshSettingsControls(state, true, false);
 }
 
 /**********************************************/
@@ -24668,7 +26610,7 @@ static LRESULT CALLBACK AppearanceReviewWndProc(HWND hWnd, UINT message, WPARAM 
 
 // Modal review dialog. Returns true only if "Apply" is confirmed.
 static bool ShowAppearanceReview(HWND owner, const std::wstring& text, bool canApply) {
-    if (g_unloading || g_settingsWindowCancelRequested || !IsWindow(owner)) return false;
+    if (g_unloading || !IsWindow(owner)) return false;
     HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSEXW windowClass{};
     windowClass.cbSize = sizeof(windowClass);
@@ -24722,7 +26664,7 @@ static bool ShowAppearanceReview(HWND owner, const std::wstring& text, bool canA
     // The settings window defers its close until this loop returns (see SettingsWindowProc).
     SettingsModalWindowScope modalScope(window);
     MSG message;
-    while (!g_unloading && !g_settingsWindowCancelRequested && !state.done && IsWindow(owner)) {
+    while (!g_unloading && !state.done && IsWindow(owner)) {
         int result = GetMessageW(&message, nullptr, 0, 0);
         if (result == 0) {
             PostQuitMessage((int)message.wParam);
@@ -24821,9 +26763,9 @@ static bool DismissSettingsModals(SettingsWindowState& state) {
         return true;
     }
     if (g_settingsModalWindow && IsWindow(g_settingsModalWindow)) {
-        // On unload the nested loop ends by itself once it sees the cancel request; otherwise ask
+        // On unload the nested loop ends by itself once it sees g_unloading; otherwise ask
         // the modal window to close.
-        if (!g_settingsWindowCancelRequested) PostMessageW(g_settingsModalWindow, WM_CLOSE, 0, 0);
+        if (!g_unloading) PostMessageW(g_settingsModalWindow, WM_CLOSE, 0, 0);
         return true;
     }
     return false;
@@ -24853,7 +26795,7 @@ static bool ChooseAppearanceFile(SettingsWindowState& state, bool save, std::wst
         accepted = save ? GetSaveFileNameW(&dialog) : GetOpenFileNameW(&dialog);
     }
     if (accepted) *path = buffer;
-    return accepted && !g_unloading && !g_settingsWindowCancelRequested && IsWindow(state.hWnd);
+    return accepted && !g_unloading && IsWindow(state.hWnd);
 }
 
 static void ExportAppearanceFromSettingsWindow(SettingsWindowState& state) {
@@ -24904,16 +26846,20 @@ static void ImportAppearanceFromSettingsWindow(SettingsWindowState& state) {
                             TrFormat(Str::AppearanceImportFailed, {error}));
         return;
     }
-    // SVGs are validated and imported before the review with the same parser as the editor;
-    // rejected ones are listed with their reason and do not change their account's icon. New assets
-    // stay pinned until applied so cleanup does not delete them.
+    // SVGs are validated and rendered before the review with the same parser as the editor;
+    // rejected ones are listed with their reason and do not change their account's icon. Accepted
+    // ones stay in memory and reach the icons folder only if the review is confirmed.
+    std::vector<StagedIconAsset> stagedAssets;
     for (AppearanceIcon& icon : data.icons) {
         if (icon.mode != 2 || g_unloading) continue;
         std::vector<uint32_t> master;
-        SvgImportResult imported = ImportSvgIconBytes(icon.svgBytes, &master);
+        StagedIconAsset staged;
+        SvgImportResult imported = ImportSvgIconBytes(icon.svgBytes, &master, &staged);
         if (imported.error == SvgError::None) {
             icon.asset = imported.asset;
-            PinIconAsset(icon.asset);
+            bool known = std::any_of(stagedAssets.begin(), stagedAssets.end(),
+                [&](const StagedIconAsset& other) { return other.asset == staged.asset; });
+            if (!known) stagedAssets.push_back(std::move(staged));
         } else {
             icon.svgError = SvgImportMessage(imported);
         }
@@ -24921,8 +26867,23 @@ static void ImportAppearanceFromSettingsWindow(SettingsWindowState& state) {
     }
     AppearanceReview review = BuildAppearanceReview(current, data);
     if (!ShowAppearanceReview(state.hWnd, review.text, review.anyChange) || g_unloading ||
-        g_settingsWindowCancelRequested || !IsWindow(state.hWnd)) {
+        !IsWindow(state.hWnd)) {
+        return;
+    }
+
+    // The assets must exist before the tiles load them; pinned until the settings are applied so
+    // cleanup does not delete them.
+    bool assetsStored = true;
+    for (const StagedIconAsset& staged : stagedAssets) {
+        PinIconAsset(staged.asset);
+        if (!CommitStagedIconAsset(staged)) {
+            assetsStored = false;
+            break;
+        }
+    }
+    if (!assetsStored) {
         ReleaseIconPins();
+        ShowSettingsInfoBar(state, InfoBarSeverity::Error, Tr(Str::AppearanceApplyFailed));
         return;
     }
 
@@ -24975,7 +26936,8 @@ static int EditorArcCheckCount(int providerIndex) {
 
 // Additional quotas per provider; the last card holds the CLI or GitHub session.
 static bool EditorHasProviderOptions(int providerIndex) { return providerIndex <= 2; }
-static bool EditorHasLoginCard(int providerIndex) { return providerIndex != 2; }
+// Every provider has one: Antigravity's holds the CLI quota option.
+static bool EditorHasLoginCard(int providerIndex) { return providerIndex >= 0; }
 
 // Claude's login card has a second row: the renewal checkbox nested under the CLI sign-in.
 static int EditorLoginCardHeight(UINT dpi, int providerIndex) {
@@ -25049,7 +27011,7 @@ static int MeasureEditorMessages(HWND hWnd, AccountEditorState& state) {
 }
 
 static void LayoutAccountEditor(HWND hWnd, AccountEditorState& state) {
-    if (state.layingOut || g_unloading || g_settingsWindowCancelRequested) return;
+    if (state.layingOut || g_unloading) return;
     state.layingOut = true;
     auto sc = [&](int value) { return ScaleForDpi(value, state.dpi); };
     constexpr UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
@@ -25281,7 +27243,7 @@ static void LayoutAccountEditor(HWND hWnd, AccountEditorState& state) {
 }
 
 static void RefreshEditorMessages(HWND hWnd, AccountEditorState& state) {
-    if (g_unloading || g_settingsWindowCancelRequested || !IsWindow(hWnd)) return;
+    if (g_unloading || !IsWindow(hWnd)) return;
     RECT frame{}, client{};
     if (!GetWindowRect(hWnd, &frame) || !GetClientRect(hWnd, &client)) return;
     int provider = (int)SendDlgItemMessageW(hWnd, kAccountProvider, CB_GETCURSEL, 0, 0);
@@ -25337,7 +27299,7 @@ static void EnsureEditorFocusVisible(HWND hWnd, AccountEditorState& state) {
 }
 
 static void RecreateAccountEditorVisuals(HWND hWnd, AccountEditorState& state) {
-    if (state.updatingVisuals || g_unloading || g_settingsWindowCancelRequested) return;
+    if (state.updatingVisuals || g_unloading) return;
     state.updatingVisuals = true;
     BuildNativeTheme(state.theme, state.dpi);
     const NativeTheme& t = state.theme;
@@ -25364,11 +27326,7 @@ static void RecreateAccountEditorVisuals(HWND hWnd, AccountEditorState& state) {
     InstallFluentFocusTracking(hWnd);
     ApplyNativeWindowTheme(hWnd, t.dark, t.highContrast, &state.backdrop);
     // The window scrollbar appears only when the form cannot fit the monitor's work area.
-    if (HMODULE uxTheme = GetModuleHandleW(L"uxtheme.dll")) {
-        using SetWindowTheme_t = HRESULT(WINAPI*)(HWND, LPCWSTR, LPCWSTR);
-        auto setTheme = reinterpret_cast<SetWindowTheme_t>(GetProcAddress(uxTheme, "SetWindowTheme"));
-        if (setTheme) setTheme(hWnd, t.dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
-    }
+    SetWindowTheme(hWnd, t.dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
     InstallNativeCaption(hWnd, t, false, &state.backdrop);
     RedrawWindow(hWnd, nullptr, nullptr,
                  RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
@@ -25482,7 +27440,7 @@ static void UpdateAccountEditorProvider(HWND hWnd) {
     ShowWindow(GetDlgItem(hWnd, kAccountOther), antigravity ? SW_SHOW : SW_HIDE);
     ShowWindow(GetDlgItem(hWnd, kAccountOtherWeekly), antigravity ? SW_SHOW : SW_HIDE);
     ShowWindow(GetDlgItem(hWnd, kAccountFableWeeklyArc), anthropic ? SW_SHOW : SW_HIDE);
-    ShowWindow(GetDlgItem(hWnd, kAccountCliLogin), anthropic || openai ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(hWnd, kAccountCliLogin), copilot ? SW_HIDE : SW_SHOW);
     ShowWindow(GetDlgItem(hWnd, kAccountCliRenewal), anthropic ? SW_SHOW : SW_HIDE);
     UpdateEditorCliRenewal(hWnd);
     for (int id : {kAccountCopilotLoginLabel, kAccountCopilotLogin}) {
@@ -25512,6 +27470,18 @@ static void UpdateAccountEditorProvider(HWND hWnd) {
             SendMessageW(extraUsage, BM_SETCHECK, state->extraCheckBeforeCopilot, 0);
         }
     }
+    if (state && state->shownProvider >= 0 && antigravity != (state->shownProvider == 2)) {
+        HWND cliRow = GetDlgItem(hWnd, kAccountCliLogin);
+        int current = (int)SendMessageW(cliRow, BM_GETCHECK, 0, 0);
+        if (antigravity) {
+            state->cliCheckSignIn = current;
+            SendMessageW(cliRow, BM_SETCHECK, state->cliCheckAntigravity, 0);
+        } else {
+            state->cliCheckAntigravity = current;
+            SendMessageW(cliRow, BM_SETCHECK, state->cliCheckSignIn, 0);
+        }
+        UpdateEditorCliRenewal(hWnd);
+    }
     if (state) state->shownProvider = providerIndex;
     EnableWindow(extraUsage, anthropic || openai);
     UpdateEditorArcLimit(hWnd);
@@ -25520,10 +27490,29 @@ static void UpdateAccountEditorProvider(HWND hWnd) {
                                          Tr(Str::EditorShowMonthlyExtraUsageArc));
     InvalidateRect(extraUsage, nullptr, TRUE);
     ShowWindow(GetDlgItem(hWnd, kAccountCreditsMax), openai ? SW_SHOW : SW_HIDE);
-    // CLI session: Claude Code for Anthropic, Codex for OpenAI.
+    // CLI session: Claude Code for Anthropic, Codex for OpenAI; for Antigravity the same row asks
+    // the Antigravity CLI for the quota (allowCliUsage), and only it has help text.
     HWND cliLogin = GetDlgItem(hWnd, kAccountCliLogin);
     SetWindowTextW(cliLogin, openai ? Tr(Str::EditorUseTheCodexSignInOnThis) :
-                                      Tr(Str::EditorUseTheClaudeCodeSignInOn));
+                             antigravity ? Tr(Str::EditorUseAntigravityCli) :
+                                           Tr(Str::EditorUseTheClaudeCodeSignInOn));
+    if (state && state->toolTip) {
+        TOOLINFOW cliTool{};
+        cliTool.cbSize = sizeof(cliTool);
+        cliTool.hwnd = hWnd;
+        cliTool.uId = reinterpret_cast<UINT_PTR>(cliLogin);
+        cliTool.lpszText = const_cast<PWSTR>(antigravity ? Tr(Str::EditorUseAntigravityCliHelp) : L"");
+        SendMessageW(state->toolTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&cliTool));
+        // Google reports one Gemini window per plan; the help explains the empty arc.
+        for (int id : {kAccountFiveHour, kAccountWeekly}) {
+            TOOLINFOW tool{};
+            tool.cbSize = sizeof(tool);
+            tool.hwnd = hWnd;
+            tool.uId = reinterpret_cast<UINT_PTR>(GetDlgItem(hWnd, id));
+            tool.lpszText = const_cast<PWSTR>(antigravity ? Tr(Str::EditorGeminiArcHelp) : L"");
+            SendMessageW(state->toolTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
+        }
+    }
     if (state) {
         SetEditorMessage(hWnd, *state, EditorMessageField::Label, L"", EditorMessageKind::Error, false);
         SetEditorMessage(hWnd, *state, EditorMessageField::Credits, L"", EditorMessageKind::Error, false);
@@ -25708,6 +27697,25 @@ static void CreateAccountEditorToolTips(HWND hWnd, AccountEditorState& state) {
         tool.lpszText = const_cast<PWSTR>(option.text);
         SendMessageW(state.toolTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
     }
+    // Session and weekly checkboxes: help only for Antigravity (Gemini); UpdateAccountEditorProvider
+    // sets the text.
+    for (int id : {kAccountFiveHour, kAccountWeekly}) {
+        TOOLINFOW tool{};
+        tool.cbSize = sizeof(tool);
+        tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+        tool.hwnd = hWnd;
+        tool.uId = reinterpret_cast<UINT_PTR>(GetDlgItem(hWnd, id));
+        tool.lpszText = const_cast<PWSTR>(L"");
+        SendMessageW(state.toolTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+    }
+    // The CLI row: help only for Antigravity; UpdateAccountEditorProvider sets the text.
+    TOOLINFOW cliTool{};
+    cliTool.cbSize = sizeof(cliTool);
+    cliTool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+    cliTool.hwnd = hWnd;
+    cliTool.uId = reinterpret_cast<UINT_PTR>(GetDlgItem(hWnd, kAccountCliLogin));
+    cliTool.lpszText = const_cast<PWSTR>(L"");
+    SendMessageW(state.toolTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&cliTool));
     // Claude Code renewal: on the checkbox, and on its rectangle while it is disabled (the window
     // then gets the mouse). The tooltip keeps its own copy of the text.
     std::wstring renewalHelp = Tr(Str::EditorAllowClaudeCliRenewalHelp);
@@ -25753,18 +27761,19 @@ static void ChooseSvgForEditor(HWND hWnd, AccountEditorState& state) {
         SettingsPickerScope pickerScope(hWnd);
         picked = GetOpenFileNameW(&dialog);
     }
-    if (!picked || g_unloading || g_settingsWindowCancelRequested) return;
+    if (!picked || g_unloading) return;
     HCURSOR previousCursor = SetCursor(LoadCursorW(nullptr, IDC_WAIT));
     std::vector<uint32_t> master;
-    SvgImportResult result = ImportSvgIcon(file, &master);
+    StagedIconAsset staged;
+    SvgImportResult result = ImportSvgIcon(file, &master, &staged);
     SetCursor(previousCursor);
     if (result.error == SvgError::None) {
-        PinIconAsset(result.asset);
+        state.stagedIcon = std::move(staged);
         state.account.iconAsset = result.asset;
         state.svgPixels = std::move(master);
     }
     UpdateAccountEditorIcon(hWnd, state);
-    if (g_unloading || g_settingsWindowCancelRequested) return;
+    if (g_unloading) return;
     if (result.error != SvgError::None) {
         SetEditorMessage(hWnd, state, EditorMessageField::Icon, SvgImportMessage(result));
     } else if (!result.ignored.empty()) {
@@ -25924,8 +27933,13 @@ static LRESULT CALLBACK AccountEditorWndProc(HWND hWnd, UINT message,
                                              sc(16), sc(188), sc(340), sc(24), hWnd,
                                              reinterpret_cast<HMENU>(kAccountCliLogin),
                                              GetModuleHandleW(nullptr), nullptr);
-            SendMessageW(cliLogin, BM_SETCHECK,
-                         state->account.useCliLogin ? BST_CHECKED : BST_UNCHECKED, 0);
+            bool cliChecked = state->account.provider == L"antigravity" ? state->account.allowCliUsage :
+                                                                         state->account.useCliLogin;
+            state->cliCheckSignIn = state->account.provider != L"antigravity" && state->account.useCliLogin ?
+                                        BST_CHECKED : BST_UNCHECKED;
+            state->cliCheckAntigravity = state->account.provider == L"antigravity" && state->account.allowCliUsage ?
+                                             BST_CHECKED : BST_UNCHECKED;
+            SendMessageW(cliLogin, BM_SETCHECK, cliChecked ? BST_CHECKED : BST_UNCHECKED, 0);
             // Claude only; UpdateAccountEditorProvider shows it and UpdateEditorCliRenewal
             // enables it with the CLI sign-in.
             HWND cliRenewal = CreateWindowExW(0, L"BUTTON", Tr(Str::EditorAllowClaudeCliRenewal),
@@ -26015,7 +28029,7 @@ static LRESULT CALLBACK AccountEditorWndProc(HWND hWnd, UINT message,
             return 0;
         }
         case kEditorIconUnavailableMessage:
-            if (state && !g_unloading && !g_settingsWindowCancelRequested &&
+            if (state && !g_unloading &&
                 SendDlgItemMessageW(hWnd, kAccountIconKind, CB_GETCURSEL, 0, 0) == 2) {
                 SetEditorMessage(hWnd, *state, EditorMessageField::Icon,
                                  Tr(Str::EditorSvgSavedIconUnavailable), EditorMessageKind::Warning);
@@ -26084,7 +28098,7 @@ static LRESULT CALLBACK AccountEditorWndProc(HWND hWnd, UINT message,
             break;
         case WM_COMMAND:
             if (!state) break;
-            if (g_unloading || g_settingsWindowCancelRequested) return 0;
+            if (g_unloading) return 0;
             if (HWND control = reinterpret_cast<HWND>(lParam); IsFluentCombo(control)) {
                 HandleFluentComboCommand(control, HIWORD(wParam), state->theme);
             }
@@ -26254,6 +28268,9 @@ static LRESULT CALLBACK AccountEditorWndProc(HWND hWnd, UINT message,
                 candidate.allowCliRenewal =
                     candidate.provider == L"anthropic" && candidate.useCliLogin &&
                     IsDlgButtonChecked(hWnd, kAccountCliRenewal) == BST_CHECKED;
+                candidate.allowCliUsage =
+                    candidate.provider == L"antigravity" &&
+                    IsDlgButtonChecked(hWnd, kAccountCliLogin) == BST_CHECKED;
                 {
                     wchar_t iconBuffer[kTileIconMaxUnits + 8] = {};
                     GetDlgItemTextW(hWnd, kAccountIconText, iconBuffer, ARRAYSIZE(iconBuffer));
@@ -26315,6 +28332,16 @@ static LRESULT CALLBACK AccountEditorWndProc(HWND hWnd, UINT message,
                     SetFocus(firstInvalid);
                     EnsureEditorFocusVisible(hWnd, *state);
                     return 0;
+                }
+                if (candidate.iconKind == 2 && !state->stagedIcon.asset.empty() &&
+                    candidate.iconAsset == state->stagedIcon.asset) {
+                    PinIconAsset(candidate.iconAsset);
+                    if (!CommitStagedIconAsset(state->stagedIcon)) {
+                        SetEditorMessage(hWnd, *state, EditorMessageField::Icon,
+                                         Tr(Str::SvgErrStoreFailed));
+                        RefreshEditorMessages(hWnd, *state);
+                        return 0;
+                    }
                 }
                 state->account = std::move(candidate);
                 state->accepted = true;
@@ -26384,7 +28411,7 @@ static LRESULT CALLBACK AccountEditorWndProc(HWND hWnd, UINT message,
             return 0;
         case WM_MOUSEWHEEL:
         case WM_VSCROLL:
-            if (state && state->scrollExtent && !g_unloading && !g_settingsWindowCancelRequested) {
+            if (state && state->scrollExtent && !g_unloading) {
                 int offset = state->scrollY;
                 int step = ScaleForDpi(24, state->dpi);
                 RECT client{};
@@ -26525,7 +28552,7 @@ static bool ShowAccountEditor(HWND owner, AccountConfig* account, bool adding) {
     // The settings window defers its close until this loop returns (see SettingsWindowProc).
     SettingsModalWindowScope modalScope(window);
     MSG message;
-    while (!g_unloading && !g_settingsWindowCancelRequested && !state.done) {
+    while (!g_unloading && !state.done) {
         int result = GetMessageW(&message, nullptr, 0, 0);
         if (result == 0) {
             PostQuitMessage((int)message.wParam);
@@ -26564,7 +28591,7 @@ static void AddAccountFromSettingsWindow(SettingsWindowState& state) {
         account.label = DefaultAccountLabel(g_settings, account.provider);
     }
     if (!ShowAccountEditor(state.hWnd, &account, true)) return;
-    if (g_unloading || g_settingsWindowCancelRequested || !IsWindow(state.hWnd)) return;
+    if (g_unloading || !IsWindow(state.hWnd)) return;
     std::unique_lock<std::mutex> configLock(g_configEditMutex);
     Settings settings;
     {
@@ -26599,7 +28626,7 @@ static void EditAccountFromSettingsWindow(SettingsWindowState& state) {
     }
     AccountConfig newAccount = oldAccount;
     if (!ShowAccountEditor(state.hWnd, &newAccount, false)) return;
-    if (g_unloading || g_settingsWindowCancelRequested || !IsWindow(state.hWnd)) return;
+    if (g_unloading || !IsWindow(state.hWnd)) return;
 
     bool identityChanged = AccountIdentityHash(oldAccount) != AccountIdentityHash(newAccount);
     // The arc layout (refs.arcSpecs) is only computed when building the tile: if it changes, the
@@ -26617,6 +28644,8 @@ static void EditAccountFromSettingsWindow(SettingsWindowState& state) {
                                    oldAccount.iconKind == newAccount.iconKind &&
                                    oldAccount.iconText == newAccount.iconText &&
                                    oldAccount.iconAsset == newAccount.iconAsset &&
+                                   oldAccount.allowCliUsage == newAccount.allowCliUsage &&
+                                   oldAccount.cliUsageAsked == newAccount.cliUsageAsked &&
                                    arcLayoutUnchanged;
     if (identityChanged && g_loginInProgress.load()) {
         ShowSettingsInfoBar(state, InfoBarSeverity::Info,
@@ -26702,7 +28731,19 @@ static void EditAccountFromSettingsWindow(SettingsWindowState& state) {
     }
 
     // Visibility can be toggled from a taskbar menu while the account editor is open.
-    newAccount.hidden = settings.accounts[index].hidden;
+    const AccountConfig& current = settings.accounts[index];
+    newAccount.hidden = current.hidden;
+    // The flyout can save the Antigravity CLI choice while the editor is open: the editor writes it
+    // back only if it changed it itself.
+    if (oldAccount.provider == L"antigravity" && newAccount.provider == L"antigravity" &&
+        current.provider == L"antigravity") {
+        if (newAccount.allowCliUsage == oldAccount.allowCliUsage) newAccount.allowCliUsage = current.allowCliUsage;
+        if (newAccount.cliUsageAsked == oldAccount.cliUsageAsked) newAccount.cliUsageAsked = current.cliUsageAsked;
+        if (newAccount.allowCliUsage != oldAccount.allowCliUsage ||
+            newAccount.cliUsageAsked != oldAccount.cliUsageAsked) {
+            onlyBarSelectionChanged = false;
+        }
+    }
     settings.accounts[index] = newAccount;
     SettingsApplyResult applyResult = ApplyOwnedSettings(
         std::move(settings), sameProviderIdentityChange ? oldIdentity : 0,
@@ -26824,7 +28865,7 @@ static void RemoveAccountFromSettingsWindow(SettingsWindowState& state) {
     }
     QueueGoogleRevocation(std::move(revocation));
     if ((account.provider == L"anthropic" || account.provider == L"openai" ||
-         account.provider == L"copilot") &&
+         account.provider == L"copilot" || account.provider == L"antigravity") &&
         std::find(settings.detectedProviders.begin(), settings.detectedProviders.end(), account.provider) ==
             settings.detectedProviders.end()) {
         settings.detectedProviders.push_back(account.provider);
@@ -26889,6 +28930,24 @@ static void MoveAccountFromSettingsWindow(SettingsWindowState& state, int direct
     MoveAccountToRow(state, SelectedAccountIdentity(state), -1, direction);
 }
 
+// An Antigravity account shown in the settings window asks again if its reading is too old, like one shown from
+// the taskbar menu.
+static void RefreshShownAntigravityAccount(uint64_t identity) {
+    {
+        std::lock_guard<std::mutex> lk(g_settingsMutex);
+        std::lock_guard<std::mutex> lk2(g_dataMutex);
+        bool overdue = false;
+        for (size_t i = 0; i < g_settings.accounts.size() && i < g_data.size(); i++) {
+            const AccountConfig& account = g_settings.accounts[i];
+            if (account.provider != L"antigravity" || account.hidden || AccountIdentityHash(account) != identity) continue;
+            const AccountData& d = g_data[i];
+            overdue = d.stale || d.lastSuccessMs == 0 || IsReadingOverdue(true, d, g_settings.pollMinutes, NowUnixMs());
+        }
+        if (!overdue) return;
+    }
+    RefreshQuotaByIdentity(identity);
+}
+
 static void ToggleAccountFromSettingsWindow(SettingsWindowState& state) {
     uint64_t identity = SelectedAccountIdentity(state);
     if (!identity) return;
@@ -26913,16 +28972,8 @@ static void ToggleAccountFromSettingsWindow(SettingsWindowState& state) {
         ShowSettingsInfoBar(state, InfoBarSeverity::Error,
                             Tr(Str::SettingsCouldNotUpdateAccountVisibility));
     } else if (applyResult == SettingsApplyResult::Changed) {
-        std::wstring hashes;
-        wchar_t buffer[24];
-        for (const auto& account : settings.accounts) {
-            if (!account.hidden) continue;
-            if (!hashes.empty()) hashes += L";";
-            swprintf(buffer, ARRAYSIZE(buffer), L"%016llx",
-                     (unsigned long long)AccountIdentityHash(account));
-            hashes += buffer;
-        }
-        Wh_SetStringValue(L"hiddenAccounts", hashes.c_str());
+        // First, so that the pass it wakes is the one that was asked for.
+        RefreshShownAntigravityAccount(identity);
         FinishSettingsApply();
     }
     RefreshSettingsControls(state);
@@ -26972,7 +29023,7 @@ static void PromptAccountDetection(SettingsWindowState& state) {
                                      Tr(Str::NotificationAppName), MB_YESNO | MB_ICONQUESTION, nullptr,
                                      {Tr(Str::SettingsFindAccounts), Tr(Str::SettingsNotNow), nullptr,
                                       IDYES});
-    if (g_unloading || g_settingsWindowCancelRequested || !IsWindow(state.hWnd)) return;
+    if (g_unloading || !IsWindow(state.hWnd)) return;
     ApplyAccountDetection(state, result == IDYES ? AccountDetection::Allowed : AccountDetection::Declined,
                           false);
 }
@@ -27001,27 +29052,15 @@ static void ResetCurrentSettingsPage(SettingsWindowState& state) {
         settings.taskbarMonitorMode = defaults.taskbarMonitorMode;
         settings.taskbarMonitorNumber = defaults.taskbarMonitorNumber;
         settings.tilePosition = defaults.tilePosition;
-        settings.barLayout = defaults.barLayout;
         settings.barMode = defaults.barMode;
-        settings.barLength = defaults.barLength;
-        settings.barThickness = defaults.barThickness;
-        settings.labelFontSize = defaults.labelFontSize;
-        settings.percentFontSize = defaults.percentFontSize;
         settings.accountMargin = defaults.accountMargin;
         settings.tileSize = defaults.tileSize;
-        settings.labelGap = defaults.labelGap;
-        settings.barGap = defaults.barGap;
         settings.rightMargin = defaults.rightMargin;
     } else if (page == 2) {
-        settings.labelPosition = defaults.labelPosition;
         settings.flyoutMaterial = defaults.flyoutMaterial;
         settings.showPaceTicks = defaults.showPaceTicks;
         settings.persistentPaceMarkers = defaults.persistentPaceMarkers;
-        settings.paceTickStyle = defaults.paceTickStyle;
         settings.paceTickColor = defaults.paceTickColor;
-        settings.showBarLabels = defaults.showBarLabels;
-        settings.percentTextVisibility = defaults.percentTextVisibility;
-        settings.percentTextAlignment = defaults.percentTextAlignment;
         settings.showExtraBarAmounts = defaults.showExtraBarAmounts;
         settings.useAccentUsageColor = defaults.useAccentUsageColor;
         settings.usageColors = defaults.usageColors;
@@ -27030,7 +29069,6 @@ static void ResetCurrentSettingsPage(SettingsWindowState& state) {
         settings.orangeThreshold = defaults.orangeThreshold;
         settings.redThreshold = defaults.redThreshold;
     } else {
-        settings.clickAction = defaults.clickAction;
         settings.pollMinutes = defaults.pollMinutes;
         settings.notifyThreshold = defaults.notifyThreshold;
         settings.openFlyoutOnHover = defaults.openFlyoutOnHover;
@@ -27095,7 +29133,7 @@ static HWND SettingsChildFromPoint(HWND root, POINT point) {
 // the entrance (`animate`) or a single presented frame.
 static void CompleteSettingsPageNavigation(SettingsWindowState& state, int page, bool animate) {
     HWND hWnd = state.hWnd;
-    SettingsRedrawBatch batch(hWnd, false);
+    SettingsRedrawBatch batch(hWnd);
     // Without freezing the root, the new page's controls (combos) painted over the previous one
     // while the click lasted. Only the panel, which is a child, is suspended: the root's
     // Composition layer remains.
@@ -27139,6 +29177,34 @@ static void CompleteSettingsPageNavigation(SettingsWindowState& state, int page,
 }
 
 static void SetSettingsWindowAppId(HWND window, bool set);
+
+// The logo in the title bar and on the window's own taskbar button, at the window's DPI. New icon
+// handles each time: when a Remote Desktop connect or a display change rebuilds the taskbar's
+// buttons, the taskbar can draw this button with a generic icon and keeps it until the window sets
+// a different icon (the same handles again are ignored).
+static void SetSettingsWindowIcons(SettingsWindowState& state) {
+    if (!state.hWnd) return;
+    std::vector<uint32_t> logo = RenderAppLogoMaster(true);
+    HICON newBig = CreateIconFromMaster(logo, ScaleForDpi(32, state.dpi));
+    HICON newSmall = CreateIconFromMaster(logo, ScaleForDpi(16, state.dpi));
+    if (newBig) SendMessageW(state.hWnd, WM_SETICON, ICON_BIG, (LPARAM)newBig);
+    if (newSmall) SendMessageW(state.hWnd, WM_SETICON, ICON_SMALL, (LPARAM)newSmall);
+    if (newBig) {
+        if (state.bigIcon) DestroyIcon(state.bigIcon);
+        state.bigIcon = newBig;
+    }
+    if (newSmall) {
+        if (state.smallIcon) DestroyIcon(state.smallIcon);
+        state.smallIcon = newSmall;
+    }
+}
+
+// After a display, DPI or work area change, once the taskbar has settled and once more later.
+static void ScheduleSettingsIconRefresh(SettingsWindowState& state) {
+    if (!state.hWnd || g_unloading) return;
+    state.iconRefreshes = 2;
+    SetTimer(state.hWnd, kSettingsIconRefreshTimer, 1500, nullptr);
+}
 
 static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                                            WPARAM wParam, LPARAM lParam) {
@@ -27678,29 +29744,6 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                 }
             }
             break;
-        case WM_HSCROLL:
-            if (state && lParam) {
-                HWND slider = reinterpret_cast<HWND>(lParam);
-                if (SettingsRow* row = FindSettingsRow(*state, slider);
-                    row && row->slider == slider) {
-                    int id = GetDlgCtrlID(row->control);
-                    int value = (int)SendMessageW(slider, TBM_GETPOS, 0, 0);
-                    state->updating = true;
-                    SetControlInt(*state, id, value);
-                    state->updating = false;
-                    int action = LOWORD(wParam);
-                    if (action == TB_ENDTRACK) {
-                        CommitScalarSettings(*state);
-                    } else if (action == TB_LINEUP || action == TB_LINEDOWN ||
-                               action == TB_PAGEUP || action == TB_PAGEDOWN ||
-                               action == TB_TOP || action == TB_BOTTOM ||
-                               action == TB_THUMBPOSITION) {
-                        SetTimer(hWnd, kSettingsAutosaveTimer, 250, nullptr);
-                    }
-                    return 0;
-                }
-            }
-            break;
         case WM_MEASUREITEM:
             // Arrives during the creation of each list, before RecreateSettingsVisuals.
             if (auto* measure = reinterpret_cast<MEASUREITEMSTRUCT*>(lParam);
@@ -28066,6 +30109,15 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                 OnSettingsPageAnimationTimer(*state);
                 return 0;
             }
+            if (state && wParam == kSettingsIconRefreshTimer) {
+                if (--state->iconRefreshes <= 0) {
+                    KillTimer(hWnd, kSettingsIconRefreshTimer);
+                } else {
+                    SetTimer(hWnd, kSettingsIconRefreshTimer, 5000, nullptr);
+                }
+                if (!g_unloading) SetSettingsWindowIcons(*state);
+                return 0;
+            }
             if (state && wParam == kSettingsActivationRepaintTimer) {
                 // Three passes: when activation finishes, after the material transition and a
                 // little later, in case DWM rebuilds the surface late.
@@ -28133,6 +30185,8 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                 }
                 if (!state->inSizeMove) FitSettingsWindowToContent(*state);
                 LayoutSettingsWindow(*state);
+                SetSettingsWindowIcons(*state);
+                ScheduleSettingsIconRefresh(*state);
             }
             return 0;
         case WM_SETTINGCHANGE:
@@ -28141,13 +30195,17 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                 if (wParam == SPI_SETWORKAREA) {
                     FitSettingsWindowToContent(*state);
                     LayoutSettingsWindow(*state);
+                    ScheduleSettingsIconRefresh(*state);
                 }
             }
             return 0;
         case WM_THEMECHANGED:
         case WM_SYSCOLORCHANGE:
         case WM_DWMCOMPOSITIONCHANGED:
-            if (state) RecreateSettingsVisuals(*state);
+            if (state) {
+                RecreateSettingsVisuals(*state);
+                if (message == WM_DWMCOMPOSITIONCHANGED) ScheduleSettingsIconRefresh(*state);
+            }
             return 0;
         case WM_ACTIVATE:
             // Without reapplying the theme: WM_THEMECHANGED on each child repainted all of them.
@@ -28173,6 +30231,7 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                 StartRetryInject(true);
                 FitSettingsWindowToContent(*state);
                 LayoutSettingsWindow(*state);
+                ScheduleSettingsIconRefresh(*state);
             }
             return 0;
         case WM_EXITSIZEMOVE:
@@ -28425,7 +30484,7 @@ static DWORD WINAPI SettingsWindowThreadProc(LPVOID) {
             return 0;
         }
     }
-    if (g_unloading || g_settingsWindowCancelRequested) {
+    if (g_unloading) {
         UnregisterClassW(kAccountEditorClass, instance);
         UnregisterClassW(kSettingsWindowClass, instance);
         if (apartmentInitialized) winrt::uninit_apartment();
@@ -28465,20 +30524,13 @@ static DWORD WINAPI SettingsWindowThreadProc(LPVOID) {
                                   Tr(Str::SettingsWindowTitle),
                                   WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                   x, y, width, height, nullptr, nullptr, instance, &state);
-    HICON bigIcon = nullptr;
-    HICON smallIcon = nullptr;
     if (window) {
-        // Logo in the title bar and on its own taskbar button.
-        std::vector<uint32_t> logo = RenderAppLogoMaster(true);
-        bigIcon = CreateIconFromMaster(logo, ScaleForDpi(32, dpi));
-        smallIcon = CreateIconFromMaster(logo, ScaleForDpi(16, dpi));
-        if (bigIcon) SendMessageW(window, WM_SETICON, ICON_BIG, (LPARAM)bigIcon);
-        if (smallIcon) SendMessageW(window, WM_SETICON, ICON_SMALL, (LPARAM)smallIcon);
+        SetSettingsWindowIcons(state);
         SetSettingsWindowAppId(window, true);
         FitSettingsWindowToContent(state);
         LayoutSettingsWindow(state);
         g_settingsWindow.store(window);
-        if (g_unloading || g_settingsWindowCancelRequested) {
+        if (g_unloading) {
             PostMessageW(window, WM_CLOSE, 0, 0);
         } else {
             // The page also slides in from below when opening.
@@ -28576,8 +30628,9 @@ static DWORD WINAPI SettingsWindowThreadProc(LPVOID) {
             DestroyWindow(window);
         }
     }
-    if (bigIcon) DestroyIcon(bigIcon);
-    if (smallIcon) DestroyIcon(smallIcon);
+    if (state.bigIcon) DestroyIcon(state.bigIcon);
+    if (state.smallIcon) DestroyIcon(state.smallIcon);
+    state.bigIcon = state.smallIcon = nullptr;
     SetVisualTestMode(false);
     g_settingsWindow.store(nullptr);
     // Windows already destroyed: drain the own queue and release WinRT before closing the STA.
@@ -28604,7 +30657,6 @@ static void OpenSettingsWindow() {
         g_settingsWindowThread = nullptr;
     }
     if (g_unloading) return;
-    g_settingsWindowCancelRequested = false;
     g_settingsWindowThread = CreateThread(nullptr, 0, SettingsWindowThreadProc,
                                           nullptr, 0, nullptr);
     if (!g_settingsWindowThread) Wh_Log(L"Could not create settings window thread");
@@ -28619,13 +30671,12 @@ BOOL Wh_ModInit() {
     ResolveUiLanguage();
     g_unloading = false;
     g_refreshing = false;
-    g_refreshAccountIdentity = 0;
+    g_refreshAccounts.clear();
     g_refreshGeneration = 0;
     g_uiInjected.store(false, std::memory_order_release);
     g_fetchThreadStarted.store(false, std::memory_order_release);
     g_loginInProgress.store(false);
     g_loginAccountIdentity.store(0);
-    g_settingsWindowCancelRequested = false;
     g_winsockStarted = false;
 
     // C++/WinRT caches agile activation factories process-wide. Keep the MTA alive so a
@@ -28644,6 +30695,8 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     LoadSettings();
+    // Written by 1.0.1 and never read since: the visibility is part of settings_v1.
+    Wh_DeleteValue(L"hiddenAccounts");
     // A registration left by an earlier session that ended without unloading is only useful
     // while notifications are on.
     if (g_settings.notifyThreshold == 0) RemoveToastAumidRegistration();
@@ -28717,7 +30770,6 @@ void Wh_ModUninit() {
     if (g_stopEvent) SetEvent(g_stopEvent);
     CloseActiveHttpHandles();
 
-    g_settingsWindowCancelRequested = true;
     HANDLE settingsWindowThread = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_settingsWindowMutex);
@@ -28768,6 +30820,8 @@ void Wh_ModUninit() {
     g_fetchThreadStarted.store(false, std::memory_order_release);
     // Revocations that the fetch thread didn't get to: the sign-ins are already deleted locally.
     WipePendingGoogleRevocations();
+    // The worker is gone: no pass can still read the cached Antigravity token.
+    ClearAntigravityCachedInfo();
 
     // The fetch thread (the only toast producer) is joined. Only the process that hosts the
     // taskbar, or one that wrote the key, removes it: a File Explorer window process unloading

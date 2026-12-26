@@ -3,24 +3,26 @@
 // @name            Monitor Rounded Edges
 // @name:pt         Bordas Arredondadas do Monitor
 // @name:es         Bordes Redondeados del Monitor
-// @description     Applies smooth, anti-aliased rounded corners to all monitors via Direct2D. Supports circular and squircle (superellipse) styles, with an optional inner accent border and fullscreen awareness.
-// @description:pt  Aplica cantos arredondados suaves em todos os monitores via Direct2D. Suporta estilos circular e squircle (superelipse), com borda interna opcional e suporte a tela cheia.
-// @description:es  Aplica esquinas redondeadas suaves en todos los monitores via Direct2D. Soporta estilos circular y squircle (superelipse), con borde interior opcional y soporte de pantalla completa.
-// @version         1.0
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @description     Applies smooth, anti-aliased rounded corners to all monitors via GDI+. Supports circular and squircle (superellipse) styles, with an optional inner accent border and fullscreen awareness.
+// @description:pt  Aplica cantos arredondados suaves em todos os monitores via GDI+. Suporta estilos circular e squircle (superelipse), com borda interna opcional e suporte a tela cheia.
+// @description:es  Aplica esquinas redondeadas suaves en todos los monitores via GDI+. Soporta estilos circular y squircle (superelipse), con borde interior opcional y soporte de pantalla completa.
+// @version         1.0.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         windhawk.exe
-// @compilerOptions -lUser32 -lGdi32 -ld2d1 -lShell32 -lOle32
+// @include         windhawk-mod.exe
+// @include         windhawk-mod-uiaccess.exe
+// @compilerOptions -lUser32 -lGdi32 -lgdiplus -lShell32 -lOle32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Monitor Rounded Edges
 
-Applies smooth, anti-aliased rounded corners to all connected monitors using Direct2D.
+Applies smooth, anti-aliased rounded corners to all connected monitors using GDI+.
 
-![Monitor Rounded Edges](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Monitor%20Rounded%20Edges%201.png)
-![Monitor Rounded Edges](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Monitor%20Rounded%20Edges%202.png)
+![Monitor Rounded Edges](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Monitor%20Rounded%20Edges%201.png)
+![Monitor Rounded Edges](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Monitor%20Rounded%20Edges%202.png)
 
 ## Features
 
@@ -48,7 +50,7 @@ center (k=0.70). This produces:
 | Setting | Description |
 |---|---|
 | Corner Radius | Rounding radius in pixels (1-500). |
-| Corner Style | circle = standard arc; squircle = smooth superellipse. |
+| Squircle Style | Off = circular arc; On = smooth superellipse. |
 | Background Color | Hex fill color of the corners (#RRGGBB). |
 | Inner Border Thickness | Width of the inner accent line in pixels (0 = disabled). |
 | Inner Border Color | Hex color of the inner line, with alpha support (#AARRGGBB). |
@@ -57,9 +59,12 @@ center (k=0.70). This produces:
 
 ## Notes
 
-The taskbar and Start menu may briefly appear above the corner overlays when they receive focus
-(e.g. opening Start, the Action Center, or right-clicking the desktop). The corners return to the
-top of the Z-order as soon as those elements lose focus.
+On Windhawk 2.0 and newer, the mod runs in a dedicated UIAccess process
+(`windhawk-mod-uiaccess.exe`) when it is available, which places the corner overlays above the
+taskbar and other always-on-top windows. UIAccess isn't available in portable Windhawk running
+without elevation; in that case, and on Windhawk 1.x, the taskbar and Start menu may briefly appear above the
+corners when they receive focus (e.g. opening Start, the Action Center, or right-clicking the
+desktop); the corners return to the top of the Z-order as soon as those elements lose focus.
 
 Fullscreen detection via `SHQueryUserNotificationState` is **system-wide**, not per-monitor: a
 fullscreen app on one monitor will affect the corners on all monitors. Additionally, `QUNS_BUSY`
@@ -70,7 +75,7 @@ that request it), which may trigger hide/dynamic-border behavior unexpectedly.
 
 # Bordas Arredondadas do Monitor
 
-Aplica cantos arredondados suaves em todos os monitores conectados via Direct2D.
+Aplica cantos arredondados suaves em todos os monitores conectados via GDI+.
 
 ## Recursos
 
@@ -98,7 +103,7 @@ interno do arco (k=0,70). Isso produz:
 | Configuracao | Descricao |
 |---|---|
 | Raio do Arredondamento | Raio do arredondamento em pixels (1-500). |
-| Estilo do Canto | circle = arco padrao; squircle = superelipse suave. |
+| Estilo Squircle | Desligado = arco circular; Ligado = superelipse suave. |
 | Cor do Fundo | Cor de preenchimento dos cantos em hex (#RRGGBB). |
 | Espessura da Linha Interna | Espessura da borda interna em pixels (0 para desativar). |
 | Cor da Linha Interna | Cor da linha interna em hex, com suporte a alpha (#AARRGGBB). |
@@ -107,9 +112,13 @@ interno do arco (k=0,70). Isso produz:
 
 ## Observacoes
 
-A barra de tarefas e o menu Iniciar podem aparecer sobre as bordas arredondadas enquanto estao
-em foco (ex: ao abrir o Iniciar, a Central de Acoes ou ao clicar com o botao direito na area de
-trabalho). As bordas voltam ao topo da ordem Z assim que esses elementos perdem o foco.
+No Windhawk 2.0 ou mais recente, o mod roda em um processo dedicado com UIAccess
+(`windhawk-mod-uiaccess.exe`) quando ele esta disponivel, o que coloca as bordas acima da barra de
+tarefas e de outras janelas sempre no topo. O UIAccess nao esta disponivel no Windhawk portatil
+sem elevacao; nesse caso, e no Windhawk 1.x, a barra de tarefas e o menu Iniciar podem aparecer sobre as
+bordas enquanto estao em foco (ex: ao abrir o Iniciar, a Central de Acoes ou ao clicar com o
+botao direito na area de trabalho); as bordas voltam ao topo da ordem Z assim que esses elementos
+perdem o foco.
 
 A deteccao de tela cheia via `SHQueryUserNotificationState` e **global** (nao por monitor): um
 app em fullscreen em um monitor afeta as bordas de todos os monitores. Alem disso, `QUNS_BUSY` e
@@ -120,7 +129,7 @@ do Windows), o que pode disparar o comportamento de ocultar/borda dinamica inesp
 
 # Bordes Redondeados del Monitor
 
-Aplica esquinas redondeadas suaves en todos los monitores conectados via Direct2D.
+Aplica esquinas redondeadas suaves en todos los monitores conectados via GDI+.
 
 ## Caracteristicas
 
@@ -149,7 +158,7 @@ interno del arco (k=0,70). Esto produce:
 | Configuracion | Descripcion |
 |---|---|
 | Radio de las Esquinas | Radio de redondeo en pixeles (1-500). |
-| Estilo de Esquina | circle = arco estandar; squircle = superelipse suave. |
+| Estilo Squircle | Desactivado = arco circular; Activado = superelipse suave. |
 | Color de Fondo | Color de relleno de las esquinas en hex (#RRGGBB). |
 | Grosor del Borde Interior | Grosor del borde interior en pixeles (0 para desactivar). |
 | Color del Borde Interior | Color del borde interior en hex, con soporte de alpha (#AARRGGBB). |
@@ -158,9 +167,13 @@ interno del arco (k=0,70). Esto produce:
 
 ## Notas
 
-La barra de tareas y el menu Inicio pueden aparecer sobre las esquinas redondeadas mientras
-reciben foco (ej: al abrir Inicio, el Centro de Notificaciones o al hacer clic derecho en el
-escritorio). Las esquinas vuelven al frente del orden Z en cuanto esos elementos pierden el foco.
+En Windhawk 2.0 o posterior, el mod se ejecuta en un proceso dedicado con UIAccess
+(`windhawk-mod-uiaccess.exe`) cuando esta disponible, lo que coloca las esquinas sobre la barra de
+tareas y otras ventanas siempre visibles. UIAccess no esta disponible en Windhawk portable sin
+elevacion; en ese caso, y en Windhawk 1.x, la barra de tareas y el menu Inicio pueden aparecer sobre las
+esquinas mientras reciben foco (ej: al abrir Inicio, el Centro de Notificaciones o al hacer clic
+derecho en el escritorio); las esquinas vuelven al frente del orden Z en cuanto esos elementos
+pierden el foco.
 
 La deteccion de pantalla completa via `SHQueryUserNotificationState` es **global** (no por
 monitor): una app en pantalla completa en un monitor afecta las esquinas de todos los monitores.
@@ -224,17 +237,22 @@ dinamico de forma inesperada.
 */
 // ==/WindhawkModSettings==
 
+// Windhawk 2 ships the tool mod launcher as a header, and runs the mod in a
+// dedicated windhawk-mod-uiaccess.exe host (UIAccess) when available. Windhawk
+// 1.x does not, so it gets the wiki launcher snippet at the end of this file.
+#if __has_include(<windhawk_tool_mod.h>)
+#include <windhawk_tool_mod.h>
+#endif
+
 #include <windows.h>
 #include <shellapi.h>
-#include <d2d1.h>
-#include <wrl/client.h>
+#include <gdiplus.h>
 #include <atomic>
+#include <memory>
 #include <vector>
 #include <string>
 #include <algorithm>
 #include <windhawk_utils.h>
-
-using namespace Microsoft::WRL;
 
 // ---------------------------------------------------------------------------
 // Constantes
@@ -252,13 +270,13 @@ static constexpr float k_squircle = 0.70f;
 // ---------------------------------------------------------------------------
 
 struct ModSettings {
-    int          radius;
-    bool         squircle;
-    D2D1_COLOR_F bgColor;
-    float        borderThickness;
-    D2D1_COLOR_F borderColor;
-    bool         dynamicBorder;
-    bool         disableFullscreen;
+    int            radius;
+    bool           squircle;
+    Gdiplus::Color bgColor;
+    float          borderThickness;
+    Gdiplus::Color borderColor;
+    bool           dynamicBorder;
+    bool           disableFullscreen;
 } g_cfg;
 
 // Armazena HWND + metadados de cada overlay para re-renderizar sem destruir.
@@ -267,16 +285,23 @@ struct EdgeWindow {
     int     side    = 0;   // 0=topo 1=rodape 2=esquerda 3=direita
     int     w       = 0;
     int     h       = 0;
-    // Cache GDI: criados uma vez em CreateEdge, destruidos em SyncEdges.
+    // Cache GDI: criados uma vez em CreateEdge, destruidos em DestroyEdge.
     HDC     hdcMem  = NULL;  // DC em memoria com hBmp permanentemente selecionado
-    HBITMAP hBmp    = NULL;  // DIB 32bpp (w*h*4 bytes) onde o D2D escreve
-    // Cache D2D: geometrias de preenchimento, independentes de bt.
+    HBITMAP hBmp    = NULL;  // DIB 32bpp premultiplicado (w*h*4 bytes)
+    // Bitmap GDI+ que envolve a memoria do DIB (sem copia): o GDI+ desenha direto
+    // nos bits que o UpdateLayeredWindow le. Deve ser destruido ANTES do hBmp.
+    std::unique_ptr<Gdiplus::Bitmap> bmp;
+    // Cache de geometrias de preenchimento, independentes de bt.
     // Validas enquanto radius/squircle/dimensoes nao mudam (ou seja, entre SyncEdges).
-    ComPtr<ID2D1PathGeometry> fillGeoLeft;   // canto esquerdo (side 0/1 apenas)
-    ComPtr<ID2D1PathGeometry> fillGeoRight;  // canto direito  (side 0/1 apenas)
+    std::unique_ptr<Gdiplus::GraphicsPath> fillGeoLeft;   // canto esquerdo (side 0/1 apenas)
+    std::unique_ptr<Gdiplus::GraphicsPath> fillGeoRight;  // canto direito  (side 0/1 apenas)
 };
 
-HWND                    g_hwndMain             = NULL;
+// Lido pelo thread do engine (WhTool_ModSettingsChanged/Uninit) e escrito pelo ModThread.
+std::atomic<HWND>       g_hwndMain             {NULL};
+// Setado por WhTool_ModUninit antes de ler g_hwndMain: se o descarregamento acontecer
+// antes da janela existir, o ModThread ve o flag e sai sem entrar no loop.
+std::atomic<bool>       g_stopping             {false};
 HANDLE                  g_hThread              = NULL;
 HWINEVENTHOOK           g_hHookFG              = NULL;
 std::atomic<bool>       g_pendingReassert      {false};
@@ -285,10 +310,7 @@ bool                    g_isHidden             = false;
 bool                    g_isAppFullscreen      = false;
 int                     g_dynBorderTicks       = 0;
 
-ComPtr<ID2D1Factory>         g_pFactory;
-ComPtr<ID2D1DCRenderTarget>  g_pRT;
-ComPtr<ID2D1SolidColorBrush> g_pBrushBG;
-ComPtr<ID2D1SolidColorBrush> g_pBrushBorder;
+ULONG_PTR               g_gdiplusToken         = 0;
 
 // IDs de mensagem interna
 static constexpr UINT WM_SETTINGS_CHANGED   = WM_APP + 1;
@@ -302,39 +324,28 @@ static constexpr UINT TIMER_TRANSITION = 2;  // dynamicBorder: curto pos-transic
 // Utilitarios
 // ---------------------------------------------------------------------------
 
-/// @brief Converte uma string hex para D2D1_COLOR_F.
+/// @brief Converte uma string hex para Gdiplus::Color.
 ///        Formatos suportados: #RRGGBB ou #AARRGGBB (com '#' opcional).
 /// @param hex  Ponteiro para a string de cor.
-/// @return     D2D1_COLOR_F correspondente, ou preto opaco em caso de erro.
-static D2D1_COLOR_F HexToColor(PCWSTR hex) {
-    if (!hex || hex[0] == L'\0') return D2D1::ColorF(0.0f, 0.0f, 0.0f, 1.0f);
+/// @return     Gdiplus::Color correspondente, ou preto opaco em caso de erro.
+static Gdiplus::Color HexToColor(PCWSTR hex) {
+    if (!hex || hex[0] == L'\0') return Gdiplus::Color(255, 0, 0, 0);
 
     std::wstring s = (hex[0] == L'#') ? (hex + 1) : hex;
     try {
         unsigned long c = std::stoul(s, nullptr, 16);
 
-        if (s.length() == 6) {
-            // Formato RRGGBB -- extrair por shift, NAO usar GetRValue/GetBValue:
-            // essas macros esperam COLORREF (0x00BBGGRR), nao 0x00RRGGBB.
-            return D2D1::ColorF(
-                ((c >> 16) & 0xFF) / 255.0f,
-                ((c >>  8) & 0xFF) / 255.0f,
-                ( c        & 0xFF) / 255.0f,
-                1.0f
-            );
-        }
-        if (s.length() == 8) {
-            // Formato AARRGGBB
-            return D2D1::ColorF(
-                ((c >> 16) & 0xFF) / 255.0f,
-                ((c >>  8) & 0xFF) / 255.0f,
-                ( c        & 0xFF) / 255.0f,
-                ((c >> 24) & 0xFF) / 255.0f
-            );
-        }
+        // Extrair por shift, NAO usar GetRValue/GetBValue:
+        // essas macros esperam COLORREF (0x00BBGGRR), nao 0x00RRGGBB.
+        BYTE r = (BYTE)((c >> 16) & 0xFF);
+        BYTE g = (BYTE)((c >>  8) & 0xFF);
+        BYTE b = (BYTE)( c        & 0xFF);
+
+        if (s.length() == 6) return Gdiplus::Color(255, r, g, b);                    // RRGGBB
+        if (s.length() == 8) return Gdiplus::Color((BYTE)((c >> 24) & 0xFF), r, g, b); // AARRGGBB
     } catch (...) {}
 
-    return D2D1::ColorF(0.0f, 0.0f, 0.0f, 1.0f);
+    return Gdiplus::Color(255, 0, 0, 0);
 }
 
 static void LoadSettings() {
@@ -371,40 +382,39 @@ static bool CheckFullscreen() {
 }
 
 // ---------------------------------------------------------------------------
-// Renderizacao Direct2D
+// Renderizacao GDI+
 // ---------------------------------------------------------------------------
+//
+// GDI+ em vez de Direct2D: para faixas tao pequenas, o render target DC do D2D
+// cria um dispositivo Direct3D e copia o resultado da GPU de volta para o DIB.
+// Benchmark (2560x1440, 4 faixas): GDI+ ~0.3 ms por redesenho contra ~5.6 ms do
+// D2D, primeiro render ~0.6 ms contra ~90 ms, e ~33 MB a menos de memoria
+// privada (sem d3d11/driver de video carregados). Resultado visual equivalente:
+// diferencas apenas em pixels de anti-aliasing da linha interna.
 
-static void ReleaseResources() {
-    g_pBrushBorder.Reset();
-    g_pBrushBG.Reset();
-    g_pRT.Reset();
+/// @brief Pontos de um canto em coordenadas locais da faixa (topo/rodape).
+///        pC = canto fisico da tela; p1 = fim da reta horizontal; p2 = fim na
+///        borda vertical; (cx, cy) = centro do arco circular.
+struct CornerPts {
+    Gdiplus::PointF pC, p1, p2;
+    float cx, cy;
+};
+
+static CornerPts GetCornerPts(int w, float r, bool isTop, bool isRight) {
+    CornerPts c;
+    c.pC = { isRight ? (float)w : 0.0f,  isTop ? 0.0f : r    };
+    c.p1 = { isRight ? (float)w - r : r, isTop ? 0.0f : r    };
+    c.p2 = { isRight ? (float)w : 0.0f,  isTop ? r    : 0.0f };
+    c.cx = isRight ? (float)w - r : r;
+    c.cy = isTop ? r : 0.0f;
+    return c;
 }
 
-/// @brief Garante que o RenderTarget e os brushes estao validos.
-///        Em caso de falha parcial, desfaz tudo para estado limpo.
-/// @return S_OK se pronto, codigo de erro caso contrario.
-static HRESULT EnsureResources() {
-    if (g_pRT) return S_OK;
-
-    auto props = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_DEFAULT,
-        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)
-    );
-
-    HRESULT hr = g_pFactory->CreateDCRenderTarget(&props, &g_pRT);
-    if (FAILED(hr)) return hr;
-
-    // Persistente no render target: nao precisa ser repetido a cada BeginDraw.
-    g_pRT->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-
-    hr = g_pRT->CreateSolidColorBrush(g_cfg.bgColor, &g_pBrushBG);
-    if (FAILED(hr)) { ReleaseResources(); return hr; }
-
-    hr = g_pRT->CreateSolidColorBrush(g_cfg.borderColor, &g_pBrushBorder);
-    if (FAILED(hr)) { ReleaseResources(); return hr; }
-
-    return S_OK;
-}
+/// @brief Angulos do arco (GDI+: graus, sentido horario, y para baixo).
+///        O arco parte de p1 (270 graus no topo, 90 no rodape) e percorre
+///        90 graus ate p2, no sentido que leva ao lado correto.
+static float ArcStart(bool isTop) { return isTop ? 270.0f : 90.0f; }
+static float ArcSweep(bool isTop, bool isRight) { return (isTop != isRight) ? -90.0f : 90.0f; }
 
 /// @brief Calcula o primeiro ponto de controle do Bezier squircle.
 ///
@@ -416,8 +426,8 @@ static HRESULT EnsureResources() {
 /// @param p1  Ponto de inicio da curva.
 /// @param pC  Canto externo (= canto fisico da tela).
 /// @return    CP1 para o Bezier squircle.
-static D2D1_POINT_2F SqCP1(D2D1_POINT_2F p1, D2D1_POINT_2F pC) {
-    return { p1.x + k_squircle * (pC.x - p1.x), p1.y + k_squircle * (pC.y - p1.y) };
+static Gdiplus::PointF SqCP1(Gdiplus::PointF p1, Gdiplus::PointF pC) {
+    return { p1.X + k_squircle * (pC.X - p1.X), p1.Y + k_squircle * (pC.Y - p1.Y) };
 }
 
 /// @brief Calcula o segundo ponto de controle do Bezier squircle.
@@ -428,115 +438,121 @@ static D2D1_POINT_2F SqCP1(D2D1_POINT_2F p1, D2D1_POINT_2F pC) {
 /// @param p2  Ponto de fim da curva.
 /// @param pC  Canto externo (= canto fisico da tela).
 /// @return    CP2 para o Bezier squircle.
-static D2D1_POINT_2F SqCP2(D2D1_POINT_2F p2, D2D1_POINT_2F pC) {
-    return { p2.x + k_squircle * (pC.x - p2.x), p2.y + k_squircle * (pC.y - p2.y) };
+static Gdiplus::PointF SqCP2(Gdiplus::PointF p2, Gdiplus::PointF pC) {
+    return { p2.X + k_squircle * (pC.X - p2.X), p2.Y + k_squircle * (pC.Y - p2.Y) };
 }
 
 /// @brief Constroi a geometria de preenchimento de um canto para armazenar em cache.
 ///        Depende apenas de dimensoes fixas e configuracoes estruturais (raio, squircle);
 ///        nao e afetada por bt (border thickness), que varia no dynamicBorder.
-static ComPtr<ID2D1PathGeometry> BuildFillGeometry(
-    int w, int h, float r, int side, bool isRight)
+static std::unique_ptr<Gdiplus::GraphicsPath> BuildFillGeometry(
+    int w, float r, int side, bool isRight)
 {
     bool isTop = (side == 0);
-    D2D1_POINT_2F pC = { isRight ? (float)w : 0.0f,  isTop ? 0.0f : r    };
-    D2D1_POINT_2F p1 = { isRight ? (float)w - r : r, isTop ? 0.0f : r    };
-    D2D1_POINT_2F p2 = { isRight ? (float)w : 0.0f,  isTop ? r    : 0.0f };
-    D2D1_SWEEP_DIRECTION dir = isTop
-        ? (isRight ? D2D1_SWEEP_DIRECTION_CLOCKWISE         : D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE)
-        : (isRight ? D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE : D2D1_SWEEP_DIRECTION_CLOCKWISE);
+    CornerPts c = GetCornerPts(w, r, isTop, isRight);
 
-    ComPtr<ID2D1PathGeometry> pg;
-    if (FAILED(g_pFactory->CreatePathGeometry(&pg))) return nullptr;
-    ComPtr<ID2D1GeometrySink> sink;
-    if (FAILED(pg->Open(&sink))) return nullptr;
-    sink->BeginFigure(pC, D2D1_FIGURE_BEGIN_FILLED);
-    sink->AddLine(p1);
+    auto pg = std::make_unique<Gdiplus::GraphicsPath>();
+    if (pg->GetLastStatus() != Gdiplus::Ok) return nullptr;
+    pg->StartFigure();
+    pg->AddLine(c.pC, c.p1);
     if (!g_cfg.squircle) {
-        sink->AddArc(D2D1::ArcSegment(p2, D2D1::SizeF(r, r), 0.0f, dir, D2D1_ARC_SIZE_SMALL));
+        pg->AddArc(c.cx - r, c.cy - r, 2.0f * r, 2.0f * r, ArcStart(isTop), ArcSweep(isTop, isRight));
     } else {
-        sink->AddBezier(D2D1::BezierSegment(SqCP1(p1, pC), SqCP2(p2, pC), p2));
+        pg->AddBezier(c.p1, SqCP1(c.p1, c.pC), SqCP2(c.p2, c.pC), c.p2);
     }
-    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    sink->Close();
+    pg->CloseFigure();
     return pg;
 }
 
 /// @brief Renderiza e aplica o overlay de borda em uma janela layered.
-///        Usa o DC e o DIB em cache do EdgeWindow; sem alocacoes GDI por chamada.
+///        Desenha direto na memoria do DIB em cache; sem alocacoes GDI por chamada.
 static void RenderEdge(EdgeWindow& ew) {
-    if (FAILED(EnsureResources())) return;
-    if (!ew.hdcMem) return;
+    if (!ew.hdcMem || !ew.bmp) return;
 
-    RECT rb = {0, 0, ew.w, ew.h};
-    g_pRT->BindDC(ew.hdcMem, &rb);
-    g_pRT->BeginDraw();
-    g_pRT->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
+    {
+        Gdiplus::Graphics g(ew.bmp.get());
+        if (g.GetLastStatus() != Gdiplus::Ok) return;
 
-    float r    = (float)g_cfg.radius;
-    float bt   = (g_cfg.dynamicBorder && g_isAppFullscreen) ? 0.0f : g_cfg.borderThickness;
-    float half = bt / 2.0f;
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        // Centro do pixel em +0.5 (mesma convencao do D2D): sem deslocamento de
+        // meio pixel nas curvas e linhas.
+        g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+        g.SetCompositingMode(Gdiplus::CompositingModeSourceOver);
+        g.Clear(Gdiplus::Color(0, 0, 0, 0));
 
-    if (ew.side == 0 || ew.side == 1) {
-        bool isTop = (ew.side == 0);
+        float r    = (float)g_cfg.radius;
+        float bt   = (g_cfg.dynamicBorder && g_isAppFullscreen) ? 0.0f : g_cfg.borderThickness;
+        float half = bt / 2.0f;
 
-        // Preenchimento: geometrias em cache (nao dependem de bt).
-        if (ew.fillGeoLeft)  g_pRT->FillGeometry(ew.fillGeoLeft.Get(),  g_pBrushBG.Get());
-        if (ew.fillGeoRight) g_pRT->FillGeometry(ew.fillGeoRight.Get(), g_pBrushBG.Get());
+        Gdiplus::SolidBrush brushBG(g_cfg.bgColor);
+        Gdiplus::Pen        penBorder(g_cfg.borderColor, bt > 0.0f ? bt : 1.0f);
 
-        // Borda: recriada a cada render pois depende de bt (dinamico no dynamicBorder).
-        if (bt > 0.0f) {
-            auto DrawBorderCorner = [&](bool isRight) {
-                // pC necessario para SqCP1/SqCP2 no modo squircle.
-                D2D1_POINT_2F pC = { isRight ? (float)ew.w : 0.0f,  isTop ? 0.0f : r    };
-                D2D1_POINT_2F p1 = { isRight ? (float)ew.w - r : r, isTop ? 0.0f : r    };
-                D2D1_POINT_2F p2 = { isRight ? (float)ew.w : 0.0f,  isTop ? r    : 0.0f };
-                D2D1_SWEEP_DIRECTION dir = isTop
-                    ? (isRight ? D2D1_SWEEP_DIRECTION_CLOCKWISE         : D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE)
-                    : (isRight ? D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE : D2D1_SWEEP_DIRECTION_CLOCKWISE);
+        if (ew.side == 0 || ew.side == 1) {
+            bool isTop = (ew.side == 0);
 
-                D2D1_POINT_2F bp1 = p1;
-                D2D1_POINT_2F bp2 = p2;
-                if (isTop) bp1.y += half; else bp1.y -= half;
-                bp2.x += (isRight ? -half : half);
+            // Preenchimento: geometrias em cache (nao dependem de bt).
+            if (ew.fillGeoLeft)  g.FillPath(&brushBG, ew.fillGeoLeft.get());
+            if (ew.fillGeoRight) g.FillPath(&brushBG, ew.fillGeoRight.get());
 
-                ComPtr<ID2D1PathGeometry> bpg;
-                g_pFactory->CreatePathGeometry(&bpg);
-                ComPtr<ID2D1GeometrySink> bsink;
-                bpg->Open(&bsink);
-                bsink->BeginFigure(bp1, D2D1_FIGURE_BEGIN_HOLLOW);
-                if (!g_cfg.squircle) {
-                    bsink->AddArc(D2D1::ArcSegment(bp2, D2D1::SizeF(r - half, r - half), 0.0f, dir, D2D1_ARC_SIZE_SMALL));
-                } else {
-                    bsink->AddBezier(D2D1::BezierSegment(SqCP1(bp1, pC), SqCP2(bp2, pC), bp2));
-                }
-                bsink->EndFigure(D2D1_FIGURE_END_OPEN);
-                bsink->Close();
-                g_pRT->DrawGeometry(bpg.Get(), g_pBrushBorder.Get(), bt);
-            };
+            // Borda: recriada a cada render pois depende de bt (dinamico no dynamicBorder).
+            if (bt > 0.0f) {
+                auto DrawBorderCorner = [&](bool isRight) {
+                    CornerPts c = GetCornerPts(ew.w, r, isTop, isRight);
 
-            DrawBorderCorner(false);
-            DrawBorderCorner(true);
+                    // Arco da borda deslocado meia espessura para dentro.
+                    Gdiplus::PointF bp1 = c.p1;
+                    Gdiplus::PointF bp2 = c.p2;
+                    if (isTop) bp1.Y += half; else bp1.Y -= half;
+                    bp2.X += (isRight ? -half : half);
 
-            float ly = isTop ? half : (r - half);
-            g_pRT->DrawLine({r, ly}, {(float)ew.w - r, ly}, g_pBrushBorder.Get(), bt);
+                    Gdiplus::GraphicsPath bpg;
+                    if (!g_cfg.squircle) {
+                        float rb = r - half;
+                        if (rb <= 0.0f) return;
+                        bpg.AddArc(c.cx - rb, c.cy - rb, 2.0f * rb, 2.0f * rb,
+                                   ArcStart(isTop), ArcSweep(isTop, isRight));
+                    } else {
+                        // pC necessario para SqCP1/SqCP2 no modo squircle.
+                        bpg.AddBezier(bp1, SqCP1(bp1, c.pC), SqCP2(bp2, c.pC), bp2);
+                    }
+                    g.DrawPath(&penBorder, &bpg);
+                };
+
+                DrawBorderCorner(false);
+                DrawBorderCorner(true);
+
+                float ly = isTop ? half : (r - half);
+                g.DrawLine(&penBorder, r, ly, (float)ew.w - r, ly);
+            }
+
+        } else if (bt > 0.0f) {
+            float lx = (ew.side == 2) ? half : (r - half);
+            g.DrawLine(&penBorder, lx, r, lx, (float)ew.h - r);
         }
 
-    } else if (bt > 0.0f) {
-        float lx = (ew.side == 2) ? half : (r - half);
-        g_pRT->DrawLine({lx, r}, {lx, (float)ew.h - r}, g_pBrushBorder.Get(), bt);
+        // Garante que tudo foi escrito no DIB antes do UpdateLayeredWindow.
+        g.Flush(Gdiplus::FlushIntentionSync);
     }
 
-    HRESULT hr = g_pRT->EndDraw();
-    if (hr == D2DERR_RECREATE_TARGET) ReleaseResources();
+    SIZE          sz = {ew.w, ew.h};
+    POINT         ps = {0, 0};
+    BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    // hdcDst=NULL: usa screen DC interna. pptDst=NULL: janela nao se move.
+    UpdateLayeredWindow(ew.hwnd, NULL, NULL, &sz, ew.hdcMem, &ps, 0, &bf, ULW_ALPHA);
+}
 
-    if (SUCCEEDED(hr)) {
-        SIZE          sz = {ew.w, ew.h};
-        POINT         ps = {0, 0};
-        BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        // hdcDst=NULL: usa screen DC interna. pptDst=NULL: janela nao se move.
-        UpdateLayeredWindow(ew.hwnd, NULL, NULL, &sz, ew.hdcMem, &ps, 0, &bf, ULW_ALPHA);
-    }
+/// @brief Libera todos os recursos de um overlay, na ordem correta:
+///        objetos GDI+ antes do DIB que o Bitmap envolve.
+static void DestroyEdge(EdgeWindow& ew) {
+    ew.fillGeoLeft.reset();
+    ew.fillGeoRight.reset();
+    ew.bmp.reset();
+    if (ew.hdcMem) DeleteDC(ew.hdcMem);
+    if (ew.hBmp)   DeleteObject(ew.hBmp);
+    if (ew.hwnd)   DestroyWindow(ew.hwnd);
+    ew.hdcMem = NULL;
+    ew.hBmp   = NULL;
+    ew.hwnd   = NULL;
 }
 
 // ---------------------------------------------------------------------------
@@ -559,11 +575,7 @@ static void RefreshEdges() {
 /// @brief Destroi e recria todas as janelas de overlay.
 ///        Chamada apenas quando configuracoes estruturais mudam (raio, cor, estilo).
 static void SyncEdges() {
-    for (auto& ew : g_edgeWindows) {
-        if (ew.hdcMem) DeleteDC(ew.hdcMem);
-        if (ew.hBmp)   DeleteObject(ew.hBmp);
-        DestroyWindow(ew.hwnd);
-    }
+    for (auto& ew : g_edgeWindows) DestroyEdge(ew);
     g_edgeWindows.clear();
 
     std::vector<RECT> monitors;
@@ -606,11 +618,15 @@ static void SyncEdges() {
             edgeWin.h      = eh;
             edgeWin.hdcMem = hdcMem;
             edgeWin.hBmp   = hBmp;
+            // PARGB = mesmo formato premultiplicado que o UpdateLayeredWindow espera.
+            edgeWin.bmp = std::make_unique<Gdiplus::Bitmap>(
+                ew, eh, ew * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(bits));
+            if (edgeWin.bmp->GetLastStatus() != Gdiplus::Ok) { DestroyEdge(edgeWin); return; }
 
             if (side == 0 || side == 1) {
                 float r = (float)g_cfg.radius;
-                edgeWin.fillGeoLeft  = BuildFillGeometry(ew, eh, r, side, false);
-                edgeWin.fillGeoRight = BuildFillGeometry(ew, eh, r, side, true);
+                edgeWin.fillGeoLeft  = BuildFillGeometry(ew, r, side, false);
+                edgeWin.fillGeoRight = BuildFillGeometry(ew, r, side, true);
             }
 
             RenderEdge(edgeWin);
@@ -670,8 +686,9 @@ static void CALLBACK HookForeground(
 {
     // Coalescing: so uma mensagem pendente por vez. exchange(true) retorna o valor
     // anterior; se ja era true, ha uma mensagem na fila e nao precisamos postar outra.
-    if (g_hwndMain && !g_pendingReassert.exchange(true))
-        PostMessage(g_hwndMain, WM_FOREGROUND_CHANGED, 0, 0);
+    HWND hwndMain = g_hwndMain.load();
+    if (hwndMain && !g_pendingReassert.exchange(true))
+        PostMessage(hwndMain, WM_FOREGROUND_CHANGED, 0, 0);
 }
 
 /// @brief Instala o WinEvent hook e o timer de polling de acordo com as
@@ -712,7 +729,6 @@ static LRESULT CALLBACK MasterWndProc(HWND hw, UINT msg, WPARAM wp, LPARAM lp) {
 
     case WM_SETTINGS_CHANGED:
         LoadSettings();
-        ReleaseResources();
 
         // Resetar estado antes de SyncEdges: garante que os novos overlays
         // sejam criados visiveis. ApplyFullscreenState reavalia logo apos.
@@ -769,20 +785,16 @@ static LRESULT CALLBACK MasterWndProc(HWND hw, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 static DWORD WINAPI ModThread(LPVOID) {
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    // DPI: os manifestos do windhawk.exe e dos hosts windhawk-mod*.exe ja declaram
+    // PerMonitorV2 para o processo inteiro.
 
     // SHQueryUserNotificationState requer COM inicializado no thread chamador.
     // S_FALSE = ja inicializado neste thread, mas ainda incrementa refcount --
     // CoUninitialize deve ser chamado em S_OK e S_FALSE, mas NAO em caso de erro.
     const HRESULT hrCom = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
-    HRESULT hr = D2D1CreateFactory(
-        D2D1_FACTORY_TYPE_SINGLE_THREADED,
-        __uuidof(ID2D1Factory),
-        nullptr,
-        reinterpret_cast<void**>(g_pFactory.GetAddressOf())
-    );
-    if (FAILED(hr)) {
+    Gdiplus::GdiplusStartupInput gdiplusInput;
+    if (Gdiplus::GdiplusStartup(&g_gdiplusToken, &gdiplusInput, nullptr) != Gdiplus::Ok) {
         if (SUCCEEDED(hrCom)) CoUninitialize();
         return 1;
     }
@@ -801,18 +813,28 @@ static DWORD WINAPI ModThread(LPVOID) {
 
     // Top-level oculta (nao message-only): necessario para receber WM_DISPLAYCHANGE,
     // que e enviado via broadcast e nao chega a janelas message-only (HWND_MESSAGE).
-    g_hwndMain = CreateWindowEx(
+    HWND hwndMain = CreateWindowEx(
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         L"WindhawkMaster", L"Master", WS_POPUP,
         0, 0, 0, 0,
         NULL, NULL, wc.hInstance, NULL
     );
+    g_hwndMain.store(hwndMain);
 
-    if (g_hwndMain) {
+    // Uninit seta g_stopping e depois le g_hwndMain; aqui a ordem e inversa. Com
+    // atomics seq_cst, ou o Uninit viu a janela (e postou WM_CLOSE), ou este
+    // thread ve o flag -- nunca os dois perdem o outro.
+    if (hwndMain && g_stopping.load()) {
+        g_hwndMain.store(NULL);
+        DestroyWindow(hwndMain);
+        hwndMain = NULL;
+    }
+
+    if (hwndMain) {
         LoadSettings();
         SyncEdges();
         ApplyFullscreenState();
-        UpdateHookAndTimer(g_hwndMain);
+        UpdateHookAndTimer(hwndMain);
 
         MSG m = {};
         while (GetMessage(&m, NULL, 0, 0)) DispatchMessage(&m);
@@ -822,18 +844,15 @@ static DWORD WINAPI ModThread(LPVOID) {
             UnhookWinEvent(g_hHookFG);
             g_hHookFG = NULL;
         }
-        KillTimer(g_hwndMain, TIMER_POLLING);
-        KillTimer(g_hwndMain, TIMER_TRANSITION);
-        for (auto& ew : g_edgeWindows) {
-            if (ew.hdcMem) DeleteDC(ew.hdcMem);
-            if (ew.hBmp)   DeleteObject(ew.hBmp);
-            DestroyWindow(ew.hwnd);
-        }
+        KillTimer(hwndMain, TIMER_POLLING);
+        KillTimer(hwndMain, TIMER_TRANSITION);
+        for (auto& ew : g_edgeWindows) DestroyEdge(ew);
         g_edgeWindows.clear();
     }
 
-    ReleaseResources();
-    g_pFactory.Reset();
+    // Todos os objetos GDI+ ja foram destruidos acima (DestroyEdge).
+    Gdiplus::GdiplusShutdown(g_gdiplusToken);
+    g_gdiplusToken = 0;
     if (SUCCEEDED(hrCom)) CoUninitialize();
     return 0;
 }
@@ -842,20 +861,20 @@ static DWORD WINAPI ModThread(LPVOID) {
 // Ponto de Entrada Windhawk
 // ---------------------------------------------------------------------------
 
-static BOOL WhTool_ModInit() {
+BOOL WhTool_ModInit() {
     g_hThread = CreateThread(NULL, 0, ModThread, NULL, 0, NULL);
     return (g_hThread != NULL) ? TRUE : FALSE;
 }
 
-static void WhTool_ModSettingsChanged() {
-    if (g_hwndMain) PostMessage(g_hwndMain, WM_SETTINGS_CHANGED, 0, 0);
+void WhTool_ModSettingsChanged() {
+    HWND hwndMain = g_hwndMain.load();
+    if (hwndMain) PostMessage(hwndMain, WM_SETTINGS_CHANGED, 0, 0);
 }
 
-static void WhTool_ModUninit() {
-    if (g_hwndMain) {
-        PostMessage(g_hwndMain, WM_CLOSE, 0, 0);
-        g_hwndMain = NULL;
-    }
+void WhTool_ModUninit() {
+    g_stopping.store(true);
+    HWND hwndMain = g_hwndMain.exchange(NULL);
+    if (hwndMain) PostMessage(hwndMain, WM_CLOSE, 0, 0);
     if (g_hThread) {
         // TerminateThread removido: Wh_ModUninit chama ExitProcess(0) logo apos,
         // portanto um timeout aqui e inofensivo -- o processo sera encerrado de qualquer forma.
@@ -864,6 +883,8 @@ static void WhTool_ModUninit() {
         g_hThread = NULL;
     }
 }
+
+#if !__has_include(<windhawk_tool_mod.h>)
 
 ////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
@@ -1043,3 +1064,5 @@ void Wh_ModUninit() {
     WhTool_ModUninit();
     ExitProcess(0);
 }
+
+#endif
