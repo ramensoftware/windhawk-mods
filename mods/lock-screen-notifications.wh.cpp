@@ -1,9 +1,9 @@
 // ==WindhawkMod==
 // @id              lock-screen-notifications
 // @name            Lock Screen Notifications
-// @description     Shows Windows notifications as a scrollable iPhone-style glass stack on the Windows 11 lock screen (LockApp). Based on Lock Screen Clock Styler by ali0zdas.
-// @version         0.1.0
-// @author          nooby1887-afk
+// @description     ðŸ”” Shows Windows notifications on the Windows 11 lock screen as a scrollable iPhone-style glass stack. Styles, accent colors, dismiss/clear, and real app icons.
+// @version         1.1
+// @author          Opencode & nooby1887
 // @github          https://github.com/nooby1887-afk
 // @license         GPL-3.0-only
 // @include         LockApp.exe
@@ -11,22 +11,32 @@
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lpowrprof -ldwrite -ld2d1
 // ==/WindhawkMod==
 //
-// Based on "Lock Screen Clock Styler" by ali0zdas (GPL-3.0-only):
+// Based on Lock Screen Clock Styler (GPL-3.0-only) by ali0zdas.
 // https://github.com/ramensoftware/windhawk-mods/blob/main/mods/lock-screen-clock-styler.wh.cpp
-
-// ==WindhawkModReadme==
+//
 
 // ==WindhawkModReadme==
 /*
-# Lock Screen Notifications
+# ðŸ”” Lock Screen Notifications
 
-Shows Windows notifications as a scrollable iPhone-style glass stack on the Windows 11 lock screen (LockApp.exe).
+Shows real Windows notifications on the Windows 11 lock screen (LockApp) as a scrollable iPhone-style glass stack.
 
-## Notes
-- Requires a companion helper that reads Windows notifications and writes:
-  `%LOCALAPPDATA%\Packages\Microsoft.LockApp_cw5n1h2txyewy\TempState\ios_notifs.txt`
-- Based on Lock Screen Clock Styler by ali0zdas (GPL-3.0-only). This version is notifications-only.
+![Preview](https://github.com/user-attachments/assets/300fd2ca-0c71-444f-9791-dca240418fa4)
 
+## âœ¨ Features
+- ðŸ”” Real Windows app notifications
+- ðŸ“œ Scrollable iPhone-style notification stack
+- ðŸªŸ Glass styles: Liquid glass, Acrylic, Mica, Clear, Dark, Dark glass, Solid
+- ðŸŽ¨ Accent colors
+- âŒ Dismiss / Clear all
+- ðŸ•’ Shows notification time
+- ðŸ–¼ï¸ Real app icons
+
+## âš™ï¸ Companion helper required
+This mod reads notifications from:
+`%LOCALAPPDATA%\Packages\Microsoft.LockApp_cw5n1h2txyewy\TempState\ios_notifs.txt`
+
+A companion helper must run in the user session to collect Windows notifications and write that feed.
 */
 // ==/WindhawkModReadme==
 
@@ -37,8 +47,11 @@ Shows Windows notifications as a scrollable iPhone-style glass stack on the Wind
   $options:
   - liquid: Liquid glass
   - acrylic: Acrylic
+  - mica: Mica (Windows 11)
   - clear: Clear
   - dark: Dark
+  - darkGlass: Dark glass
+  - solid: Solid
 - accentColor: white
   $name: Accent color
   $options:
@@ -52,8 +65,6 @@ Shows Windows notifications as a scrollable iPhone-style glass stack on the Wind
   - pink: Pink
   - black: Black
 */
-// ==/WindhawkModSettings==
-
 // ==/WindhawkModSettings==
 
 #include <windows.h>
@@ -815,7 +826,7 @@ wux::UIElement CreateBatteryCapsule(bool alignLeft, bool isDarkTheme = false) {
 
     wuxc::TextBlock iconText;
     iconText.Name(L"WindhawkBatteryIconText");
-    iconText.Text(batteryInfo.isCharging ? L"⚡ " : L"🔋 ");
+    iconText.Text(batteryInfo.isCharging ? L"âš¡ " : L"ðŸ”‹ ");
     iconText.FontSize(12.5);
     iconText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
     iconText.Foreground(batteryInfo.isCharging 
@@ -871,81 +882,81 @@ void ApplyAlignmentAndMargin(wuxc::Grid& rootContainer) {
 // ANSI Shadow 6-row box-drawing glyph table for digits '0'..'9' (index 0..9) and ':' (index 10)
 static const wchar_t* const ANSI_SHADOW_GLYPHS[11][6] = {
     // 0
-    { L" ██████╗ ",
-      L"██╔═████╗",
-      L"██║██╔██║",
-      L"████╔╝██║",
-      L"╚██████╔╝",
-      L" ╚═════╝ " },
+    { L" â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— ",
+      L"â–ˆâ–ˆâ•”â•â–ˆâ–ˆâ–ˆâ–ˆâ•—",
+      L"â–ˆâ–ˆâ•‘â–ˆâ–ˆâ•”â–ˆâ–ˆâ•‘",
+      L"â–ˆâ–ˆâ–ˆâ–ˆâ•”â•â–ˆâ–ˆâ•‘",
+      L"â•šâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•",
+      L" â•šâ•â•â•â•â•â• " },
     // 1
-    { L" ██╗",
-      L"███║",
-      L"╚██║",
-      L" ██║",
-      L" ██║",
-      L" ╚═╝" },
+    { L" â–ˆâ–ˆâ•—",
+      L"â–ˆâ–ˆâ–ˆâ•‘",
+      L"â•šâ–ˆâ–ˆâ•‘",
+      L" â–ˆâ–ˆâ•‘",
+      L" â–ˆâ–ˆâ•‘",
+      L" â•šâ•â•" },
     // 2
-    { L"██████╗ ",
-      L"╚════██╗",
-      L" █████╔╝",
-      L"██╔═══╝ ",
-      L"███████╗",
-      L"╚══════╝" },
+    { L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— ",
+      L"â•šâ•â•â•â•â–ˆâ–ˆâ•—",
+      L" â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•",
+      L"â–ˆâ–ˆâ•”â•â•â•â• ",
+      L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—",
+      L"â•šâ•â•â•â•â•â•â•" },
     // 3
-    { L"██████╗ ",
-      L"╚════██╗",
-      L" █████╔╝",
-      L" ╚═══██╗",
-      L"██████╔╝",
-      L"╚═════╝ " },
+    { L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— ",
+      L"â•šâ•â•â•â•â–ˆâ–ˆâ•—",
+      L" â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•",
+      L" â•šâ•â•â•â–ˆâ–ˆâ•—",
+      L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•",
+      L"â•šâ•â•â•â•â•â• " },
     // 4
-    { L"██╗  ██╗",
-      L"██║  ██║",
-      L"███████║",
-      L"╚════██║",
-      L"     ██║",
-      L"     ╚═╝" },
+    { L"â–ˆâ–ˆâ•—  â–ˆâ–ˆâ•—",
+      L"â–ˆâ–ˆâ•‘  â–ˆâ–ˆâ•‘",
+      L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•‘",
+      L"â•šâ•â•â•â•â–ˆâ–ˆâ•‘",
+      L"     â–ˆâ–ˆâ•‘",
+      L"     â•šâ•â•" },
     // 5
-    { L"███████╗",
-      L"██╔════╝",
-      L"███████╗",
-      L"╚════██║",
-      L"███████║",
-      L"╚══════╝" },
+    { L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—",
+      L"â–ˆâ–ˆâ•”â•â•â•â•â•",
+      L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—",
+      L"â•šâ•â•â•â•â–ˆâ–ˆâ•‘",
+      L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•‘",
+      L"â•šâ•â•â•â•â•â•â•" },
     // 6
-    { L" ██████╗ ",
-      L"██╔════╝ ",
-      L"███████╗ ",
-      L"██╔═══██╗",
-      L"╚██████╔╝",
-      L" ╚═════╝ " },
+    { L" â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— ",
+      L"â–ˆâ–ˆâ•”â•â•â•â•â• ",
+      L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— ",
+      L"â–ˆâ–ˆâ•”â•â•â•â–ˆâ–ˆâ•—",
+      L"â•šâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•",
+      L" â•šâ•â•â•â•â•â• " },
     // 7
-    { L"███████╗",
-      L"╚════██║",
-      L"    ██╔╝",
-      L"   ██╔╝ ",
-      L"   ██║  ",
-      L"   ╚═╝  " },
+    { L"â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•—",
+      L"â•šâ•â•â•â•â–ˆâ–ˆâ•‘",
+      L"    â–ˆâ–ˆâ•”â•",
+      L"   â–ˆâ–ˆâ•”â• ",
+      L"   â–ˆâ–ˆâ•‘  ",
+      L"   â•šâ•â•  " },
     // 8
-    { L" █████╗ ",
-      L"██╔══██╗",
-      L"╚█████╔╝",
-      L"██╔══██╗",
-      L"╚█████╔╝",
-      L" ╚════╝ " },
+    { L" â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— ",
+      L"â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—",
+      L"â•šâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•",
+      L"â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—",
+      L"â•šâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•",
+      L" â•šâ•â•â•â•â• " },
     // 9
-    { L" █████╗ ",
-      L"██╔══██╗",
-      L"╚██████║",
-      L" ╚═══██║",
-      L" █████╔╝",
-      L" ╚════╝ " },
+    { L" â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•— ",
+      L"â–ˆâ–ˆâ•”â•â•â–ˆâ–ˆâ•—",
+      L"â•šâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•‘",
+      L" â•šâ•â•â•â–ˆâ–ˆâ•‘",
+      L" â–ˆâ–ˆâ–ˆâ–ˆâ–ˆâ•”â•",
+      L" â•šâ•â•â•â•â• " },
     // :
     { L"   ",
-      L"██╗",
-      L"╚═╝",
-      L"██╗",
-      L"╚═╝",
+      L"â–ˆâ–ˆâ•—",
+      L"â•šâ•â•",
+      L"â–ˆâ–ˆâ•—",
+      L"â•šâ•â•",
       L"   " }
 };
 
@@ -970,8 +981,8 @@ inline std::wstring BuildAnsiShadowBanner(const std::wstring& timeStr) {
     return result;
 }
 
-// Populate ANSI Shadow TextBlock with two-tone Runs: solid blocks (█) use primaryBrush,
-// box-drawing shadow strokes (╔ ╗ ║ ╚ ╝ ═) use shadowBrush for crisp 3D depth.
+// Populate ANSI Shadow TextBlock with two-tone Runs: solid blocks (â–ˆ) use primaryBrush,
+// box-drawing shadow strokes (â•” â•— â•‘ â•š â• â•) use shadowBrush for crisp 3D depth.
 inline void SetAnsiShadowRuns(wuxc::TextBlock& tb, const std::wstring& banner,
                               const wuxm::SolidColorBrush& primaryBrush,
                               const wuxm::SolidColorBrush& shadowBrush) {
@@ -983,7 +994,7 @@ inline void SetAnsiShadowRuns(wuxc::TextBlock& tb, const std::wstring& banner,
     }
 
     auto isPrimaryChar = [](wchar_t ch) {
-        return ch == L'█' || ch == L' ' || ch == L'\u00A0' || ch == L'\n';
+        return ch == L'â–ˆ' || ch == L' ' || ch == L'\u00A0' || ch == L'\n';
     };
 
     size_t i = 0;
@@ -1297,7 +1308,7 @@ static wux::UIElement BuildNotificationElement() {
     lockBanner.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
     lockBanner.VerticalAlignment(wux::VerticalAlignment::Bottom);
     lockBanner.Margin(wux::Thickness{ 0.0, 18.0, 0.0, 0.0 });
-    lockBanner.Visibility(wux::Visibility::Visible);
+    lockBanner.Visibility(wux::Visibility::Collapsed);
     lockBanner.IsHitTestVisible(false);
     wuxc::Canvas::SetZIndex(lockBanner, 999);
 
@@ -1413,6 +1424,9 @@ static wux::UIElement BuildNotificationElement() {
         std::wstring style = g_notifGlassStyle;
         for (auto& c : style) c = (wchar_t)towlower(c);
         try {
+            if (style == L"solid") {
+                return wuxm::Brush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(210, 28, 28, 32)));
+            }
             if (style == L"dark") {
                 return wuxm::Brush(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(120, 20, 20, 24)));
             }
@@ -1421,12 +1435,28 @@ static wux::UIElement BuildNotificationElement() {
             }
             wuxm::AcrylicBrush acrylic;
             acrylic.BackgroundSource(wuxm::AcrylicBackgroundSource::HostBackdrop);
+            if (style == L"darkglass") {
+                acrylic.TintColor(wu::ColorHelper::FromArgb(255, 20, 20, 24));
+                acrylic.TintOpacity(0.35);
+                acrylic.TintLuminosityOpacity(winrt::box_value(0.20).as<wf::IReference<double>>());
+                acrylic.FallbackColor(wu::ColorHelper::FromArgb(140, 24, 24, 28));
+                return wuxm::Brush(acrylic);
+            }
+            if (style == L"mica") {
+                // Best-effort mica-like look on LockApp XAML (Acrylic fallback).
+                acrylic.TintColor(wu::ColorHelper::FromArgb(255, 32, 32, 36));
+                acrylic.TintOpacity(0.55);
+                acrylic.TintLuminosityOpacity(winrt::box_value(0.65).as<wf::IReference<double>>());
+                acrylic.FallbackColor(wu::ColorHelper::FromArgb(180, 36, 36, 40));
+                return wuxm::Brush(acrylic);
+            }
             acrylic.TintColor(wu::ColorHelper::FromArgb(255, 255, 255, 255));
             if (style == L"acrylic") {
                 acrylic.TintOpacity(0.15);
                 acrylic.TintLuminosityOpacity(winrt::box_value(0.35).as<wf::IReference<double>>());
                 acrylic.FallbackColor(wu::ColorHelper::FromArgb(40, 30, 30, 34));
-            } else { // liquid (default)
+            } else {
+                // liquid (default)
                 acrylic.TintOpacity(0.0);
                 acrylic.TintLuminosityOpacity(winrt::box_value(0.10).as<wf::IReference<double>>());
                 acrylic.FallbackColor(wu::ColorHelper::FromArgb(0, 255, 255, 255));
@@ -2154,8 +2184,8 @@ static wux::UIElement BuildNotificationElement() {
         }));
         return btn;
     };
-    nav.Children().Append(makeScrollBtn(L"▲", -260.0));
-    nav.Children().Append(makeScrollBtn(L"▼", 260.0));
+    nav.Children().Append(makeScrollBtn(L"â–²", -260.0));
+    nav.Children().Append(makeScrollBtn(L"â–¼", 260.0));
     contentRow.VerticalAlignment(wux::VerticalAlignment::Top);
     wuxc::Grid::SetRow(contentRow, 0);
     root.Children().Append(contentRow);
@@ -2407,7 +2437,7 @@ void UpdateTimeAndDate() {
         bool isVertical = IsVerticalStyle(g_settings.clockStyle);
         bool formatted = false;
         if (isVertical) {
-            // Preserves natural locale word order (e.g. "31 Ekim Cumartesi", "Saturday, October 31", "10月31日 星期六")
+            // Preserves natural locale word order (e.g. "31 Ekim Cumartesi", "Saturday, October 31", "10æœˆ31æ—¥ æ˜ŸæœŸå…­")
             // by taking system long date and removing the redundant 4-digit year.
             WCHAR rawDate[128];
             if (GetDateFormatW(LOCALE_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, rawDate, ARRAYSIZE(rawDate)) > 0) {
@@ -2418,11 +2448,11 @@ void UpdateTimeAndDate() {
                 if (pos != std::wstring::npos) {
                     size_t eraseStart = pos;
                     size_t eraseCount = wcslen(yearStr);
-                    if (eraseStart + eraseCount < s.size() && (s[eraseStart + eraseCount] == L'年' || s[eraseStart + eraseCount] == L'년')) {
+                    if (eraseStart + eraseCount < s.size() && (s[eraseStart + eraseCount] == L'å¹´' || s[eraseStart + eraseCount] == L'ë…„')) {
                         eraseCount++;
                     }
                     if (eraseStart + eraseCount + 3 <= s.size()) {
-                        if (s.substr(eraseStart + eraseCount, 3) == L" г." || s.substr(eraseStart + eraseCount, 3) == L" р.") {
+                        if (s.substr(eraseStart + eraseCount, 3) == L" Ð³." || s.substr(eraseStart + eraseCount, 3) == L" Ñ€.") {
                             eraseCount += 3;
                         }
                     }
@@ -2465,7 +2495,7 @@ void UpdateTimeAndDate() {
                 }
                 g_batteryStatusText.Text(bBuf);
                 if (g_batteryIconText) {
-                    g_batteryIconText.Text(bInfo.isCharging ? L"⚡ " : L"🔋 ");
+                    g_batteryIconText.Text(bInfo.isCharging ? L"âš¡ " : L"ðŸ”‹ ");
                     g_batteryIconText.Foreground(bInfo.isCharging 
                         ? wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(255, 252, 238, 10))
                         : wuxm::SolidColorBrush(wu::Colors::White()));
@@ -4308,7 +4338,7 @@ wux::UIElement BuildMacOSClockElement() {
 
             if (g_settings.showDateCapsule && is12h) {
                 wuxc::TextBlock sepText;
-                sepText.Text(L"  •  ");
+                sepText.Text(L"  â€¢  ");
                 sepText.FontSize(dateFontSize * 0.92);
                 sepText.FontFamily(wuxm::FontFamily(macosFontFam));
                 sepText.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
@@ -5102,7 +5132,7 @@ wux::UIElement BuildMacosGlassClockElement(const std::wstring& style) {
 
             if (g_settings.showDateCapsule && is12h) {
                 wuxc::TextBlock sepText;
-                sepText.Text(L"  •  ");
+                sepText.Text(L"  â€¢  ");
                 sepText.FontSize(dateFontSize * 0.90);
                 sepText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Display"));
                 sepText.Foreground(wuxm::SolidColorBrush(
@@ -5288,7 +5318,7 @@ wux::UIElement BuildVerticalClockHelper(
             sepText.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Text"));
             sepText.FontWeight(winrt::Windows::UI::Text::FontWeights::Normal());
             sepText.Foreground(wuxm::SolidColorBrush(wu::ColorHelper::FromArgb(160, 255, 255, 255)));
-            sepText.Text(L"  •  ");
+            sepText.Text(L"  â€¢  ");
             panel.Children().Append(sepText);
 
             wuxc::TextBlock ampmText;
@@ -5634,7 +5664,7 @@ wux::UIElement BuildAnsiShadowClockElement() {
 
             wuxc::TextBlock cursorText;
             cursorText.Name(L"WindhawkAnsiCursorText");
-            cursorText.Text(L"█");
+            cursorText.Text(L"â–ˆ");
             cursorText.FontSize(12.5 * scale);
             cursorText.FontFamily(monoFont);
             cursorText.Foreground(wuxm::SolidColorBrush(colPrimary));
@@ -6821,6 +6851,7 @@ void Wh_ModSettingsChanged() {
         g_settingsDirty = true;
     }
 }
+
 
 
 
