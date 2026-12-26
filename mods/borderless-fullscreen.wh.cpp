@@ -33,6 +33,9 @@ optional blur (uses the Windows transparency effects).
 The original window is restored when a rule is removed or the mod is
 disabled. Apps running as administrator can't be changed.
 
+Each rule can be switched off temporarily in the list of apps. The window is
+restored, and the settings of the rule are kept.
+
 ## Notes
 
 * The mod runs in its own `explorer.exe` process, so you'll see an additional
@@ -320,6 +323,7 @@ struct Rule {
     int dimColor = 0;  // COLORREF
     int dimOpacity = 60;
     bool dimAcrylic = false;
+    bool enabled = true;  // false: kept in the list, but not applied
 };
 
 std::vector<Rule> g_rules;
@@ -335,10 +339,18 @@ Rule* FindRule(const std::wstring& exe) {
     return nullptr;
 }
 
+// The rule to apply to an app, or nullptr if it has none or it's switched off.
+Rule* FindActiveRule(const std::wstring& exe) {
+    Rule* rule = FindRule(exe);
+    return rule && rule->enabled ? rule : nullptr;
+}
+
 std::vector<std::wstring> GetTargetExeNames() {
     std::vector<std::wstring> names;
-    for (const auto& rule : g_rules)
-        names.push_back(rule.exe);
+    for (const auto& rule : g_rules) {
+        if (rule.enabled)
+            names.push_back(rule.exe);
+    }
     return names;
 }
 
@@ -349,7 +361,8 @@ UINT_PTR g_saveTimer;
 std::wstring SerializeRule(const Rule& r) {
     int values[] = {r.borderless, r.monitor,  r.sizeMode,   r.width,
                     r.height,     r.posMode,  r.x,          r.y,
-                    r.dim,        r.dimColor, r.dimOpacity, r.dimAcrylic};
+                    r.dim,        r.dimColor, r.dimOpacity, r.dimAcrylic,
+                    r.enabled};
     std::wstring text = r.exe;
     for (int value : values)
         text += L"|" + std::to_wstring(value);
@@ -362,10 +375,12 @@ bool ParseRule(const std::wstring& line, Rule& r) {
         return false;
     r.exe = line.substr(0, bar);
     // Missing fields keep their defaults.
-    int v[12] = {1, 0, kSizeFill, 1280, 720, kPosCenter, 0, 0, 0, 0, 60, 0};
-    swscanf_s(line.c_str() + bar, L"|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d",
+    int v[13] = {1, 0, kSizeFill, 1280, 720, kPosCenter,
+                 0, 0, 0,         0,    60,  0,
+                 1};
+    swscanf_s(line.c_str() + bar, L"|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d",
               &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8],
-              &v[9], &v[10], &v[11]);
+              &v[9], &v[10], &v[11], &v[12]);
     r.borderless = v[0] != 0;
     r.monitor = v[1];
     r.sizeMode = v[2];
@@ -378,6 +393,7 @@ bool ParseRule(const std::wstring& line, Rule& r) {
     r.dimColor = v[9];
     r.dimOpacity = v[10];
     r.dimAcrylic = v[11] != 0;
+    r.enabled = v[12] != 0;
     return true;
 }
 
@@ -621,7 +637,7 @@ void TrackAndApplyIfNeeded(HWND hWnd, bool notify = true) {
     std::wstring exe;
     if (g_applying || !IsWindow(hWnd) || !GetExeNameForWindow(hWnd, exe))
         return;
-    Rule* rule = FindRule(exe);
+    Rule* rule = FindActiveRule(exe);
     if (!rule)
         return;
 
@@ -663,7 +679,7 @@ void RestoreAllTrackedWindows(bool keepRuled = false) {
     for (const auto& entry : windows) {
         std::wstring exe;
         bool ruled = keepRuled && GetExeNameForWindow(entry.first, exe) &&
-                     FindRule(exe);
+                     FindActiveRule(exe);
         RestoreWindow(entry.first, entry.second, !ruled);
     }
     g_applying = wasApplying;
@@ -678,7 +694,7 @@ void ReapplyAll() {
     std::vector<HWND> ruled;
     for (const auto& entry : g_trackedWindows) {
         std::wstring exe;
-        if (GetExeNameForWindow(entry.first, exe) && FindRule(exe))
+        if (GetExeNameForWindow(entry.first, exe) && FindActiveRule(exe))
             ruled.push_back(entry.first);
     }
     for (HWND hWnd : ruled)
@@ -1531,7 +1547,7 @@ HWND FindDimTarget(Rule& found) {
             !GetExeNameForWindow(window, exe)) {
             continue;
         }
-        Rule* rule = FindRule(exe);
+        Rule* rule = FindActiveRule(exe);
         if (rule && rule->dim) {
             found = *rule;
             return window;
@@ -1668,6 +1684,13 @@ void EditDim(int index, bool Rule::* member, bool value) {
         return;
     g_rules[index].*member = value;
     DimChanged();
+}
+
+void SetRuleEnabled(int index, bool enabled) {
+    if (index >= (int)g_rules.size())
+        return;
+    g_rules[index].enabled = enabled;
+    RulesChanged();
 }
 
 void CALLBACK
@@ -2993,6 +3016,32 @@ void ShowManualEntry(wuxc::Button const& anchor) {
     fly.ShowAt(anchor);
 }
 
+// A row which opens the rule, with a switch to turn the rule on and off. The
+// switch lies on top of the button rather than inside it, so using it doesn't
+// open the rule.
+void AppRow(wuxc::StackPanel const& list, int index) {
+    wuxc::Button button =
+        ClickRow(list, L"\uECAA", g_rules[index].exe, L"");
+    button.Click([index](auto&&, auto&&) { SelectPage(index); });
+
+    wuxc::Grid toggle = Switch(g_rules[index].enabled, [index](bool on) {
+        // No rebuild: the switch paints itself, and the list keeps its place.
+        SetRuleEnabled(index, on);
+    });
+    toggle.HorizontalAlignment(wux::HorizontalAlignment::Right);
+    toggle.VerticalAlignment(wux::VerticalAlignment::Center);
+    toggle.Margin({0, 0, 48, 0});
+
+    // ClickRow wrapped the button in the line between the rows.
+    auto line = list.Children()
+                    .GetAt(list.Children().Size() - 1)
+                    .as<wuxc::Border>();
+    wuxc::Grid row;
+    line.Child(row);
+    row.Children().Append(button);
+    row.Children().Append(toggle);
+}
+
 void AppsPage(wuxc::StackPanel const& page) {
     wuxc::StackPanel add = Section(page, GetText(Text::kAdd));
     ClickRow(add, L"pick", GetText(Text::kPick), L"").Click([](auto&&, auto&&) {
@@ -3015,8 +3064,7 @@ void AppsPage(wuxc::StackPanel const& page) {
         Row(list, L"\uE946", GetText(Text::kNoApps), L"", nullptr);
     }
     for (int i = 0; i < (int)g_rules.size(); i++) {
-        ClickRow(list, L"\uECAA", g_rules[i].exe, L"")
-            .Click([i](auto&&, auto&&) { SelectPage(i); });
+        AppRow(list, i);
     }
 }
 
@@ -3345,6 +3393,22 @@ void Rebuild() {
         }
         wuxc::ScrollViewer scroll;
         scroll.Content(page);
+        // Rebuilding the page which is already shown keeps its position.
+        static int shownPage;
+        double offset = 0;
+        if (auto old = g_source.Content().try_as<wuxc::Grid>();
+            old && shownPage == g_page && old.Children().Size()) {
+            auto last = old.Children().GetAt(old.Children().Size() - 1);
+            if (auto viewer = last.try_as<wuxc::ScrollViewer>())
+                offset = viewer.VerticalOffset();
+        }
+        shownPage = g_page;
+        if (offset > 0) {
+            scroll.Loaded([offset](auto const& sender, auto&&) {
+                sender.template as<wuxc::ScrollViewer>().ChangeView(
+                    nullptr, offset, nullptr, true);
+            });
+        }
         wuxc::Grid::SetColumn(scroll, 1);
         root.Children().Append(scroll);
         g_source.Content(root);
@@ -4173,14 +4237,9 @@ void Choice(Card& card,
         true);
 }
 
-void Toggle(Card& card,
-            PCWSTR glyph,
-            const std::wstring& title,
-            bool on,
-            std::function<void(bool)> change) {
-    RECT row = Row(card, glyph, title);
+void SwitchElement(RECT rc, bool on, std::function<void(bool)> change) {
     Add(
-        Box(row.right - Px(56), row.top + Px(18), Px(40), Px(20)),
+        rc,
         [on](HDC hdc, RECT r, bool) {
             FillRound(hdc, r, Px(10), on ? g_colors.accent : g_colors.card,
                       on ? g_colors.accent : g_colors.sub);
@@ -4193,6 +4252,16 @@ void Toggle(Card& card,
             change(!on);
             PostRebuild();
         });
+}
+
+void Toggle(Card& card,
+            PCWSTR glyph,
+            const std::wstring& title,
+            bool on,
+            std::function<void(bool)> change) {
+    RECT row = Row(card, glyph, title);
+    SwitchElement(Box(row.right - Px(56), row.top + Px(18), Px(40), Px(20)), on,
+                  std::move(change));
 }
 
 // The opacity slider (1 to 100 percent).
@@ -4434,7 +4503,12 @@ void BuildAppsPage(int x, int& y, int width) {
     if (g_rules.empty())
         Row(list, L"\uE946", GetText(Text::kNoApps));
     for (int i = 0; i < (int)g_rules.size(); i++) {
-        Row(list, L"\uECAA", g_rules[i].exe, [i](RECT) { SelectPage(i); });
+        RECT row = Row(list, L"\uECAA", g_rules[i].exe,
+                       [i](RECT) { SelectPage(i); });
+        // Added after the row, so clicks on it don't open the rule.
+        SwitchElement(Box(row.right - Px(96), row.top + Px(18), Px(40), Px(20)),
+                      g_rules[i].enabled,
+                      [i](bool on) { SetRuleEnabled(i, on); });
     }
     EndCard(list, y);
 }
@@ -4955,7 +5029,7 @@ bool IsWindowResponsive(HWND hWnd) {
 void EvaluateSettledCandidate(HWND hWnd) {
     std::wstring exe;
     if (!IsEligibleWindow(hWnd) || !GetExeNameForWindow(hWnd, exe) ||
-        !FindRule(exe) || GetBestWindowForExe(exe) != hWnd) {
+        !FindActiveRule(exe) || GetBestWindowForExe(exe) != hWnd) {
         return;
     }
     if (!IsWindowResponsive(hWnd)) {
@@ -5005,7 +5079,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK,
         StartSettleTimer(hWnd);
     } else if (IsEligibleWindow(hWnd)) {
         std::wstring exe;
-        if (GetExeNameForWindow(hWnd, exe) && FindRule(exe)) {
+        if (GetExeNameForWindow(hWnd, exe) && FindActiveRule(exe)) {
             StartSettleTimer(hWnd);
         }
     }
