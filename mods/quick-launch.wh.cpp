@@ -319,9 +319,8 @@ author's mods repository.
   - Style: none
     $name: Style
     $description: >-
-      For looks only. None: a locked taskbar. Windows 98 or XP: an unlocked
-      one. Modern: Windows 11 dots, not Windows 98/XP. Custom: your own
-      character.
+      For looks only. None: a locked taskbar. Windows 98/XP: an unlocked one.
+      Modern: Windows 11 dots, not Windows 98/XP. Custom: your own character.
     $options:
     - none: None
     - windows98: Windows 98
