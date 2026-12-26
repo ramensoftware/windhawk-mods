@@ -2,14 +2,16 @@
 // @id              liquid-deck
 // @name            Liquid Deck
 // @description     A Windows 11 top bar and glass control panel with media controls, per-app volume, brightness and a calculator.
-// @version         1.11.0
+// @version         1.12.9
 // @author          lightshock
 // @github          https://github.com/yellowsz13
 // @donateUrl       https://ko-fi.com/lightshock
 // @license         GPL-3.0
 // @include         windhawk.exe
 // @include         explorer.exe
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -lshell32 -lshlwapi -lpropsys -ldwmapi -ld2d1 -ld3d11 -ldxgi -ldwrite -lwindowscodecs -lgdi32 -luser32 -lversion -lshcore -lcomctl32 -lcomdlg32 -lpowrprof -lwlanapi -ldxva2 -ladvapi32
+// @architecture    x86
+// @architecture    x86-64
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -luuid -lshell32 -lshlwapi -ldwmapi -ld2d1 -ld3d11 -ldxgi -ldwrite -lwindowscodecs -lgdi32 -luser32 -lversion -lshcore -lpowrprof -lwlanapi -ldxva2 -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -21,29 +23,75 @@ track or change brightness without leaving the current app. The grid button
 switches between Liquid Deck and Classic. The opposing arrows switch between
 live refraction and blur. These quick switches last until settings reload.
 
+## Preview
+
+![Liquid Deck with centered player](https://raw.githubusercontent.com/yellowsz13/liquid-deck/main/preview-bar2.png)
+![Liquid Deck layout](https://raw.githubusercontent.com/yellowsz13/liquid-deck/main/preview-deck.png)
+![Classic layout](https://raw.githubusercontent.com/yellowsz13/liquid-deck/main/preview-classic.png)
+![Liquid Deck top bar and mixer](https://raw.githubusercontent.com/yellowsz13/liquid-deck/main/preview-bar.png)
+
 ## Getting started
 
-Disable the original menu bar and earlier Control Bar builds before enabling
-Liquid Deck. They occupy the same screen edge. The bar runs in a dedicated
+Disable **Mac OS 27 Finder Bar**, **macOS 26 Tahoe Menu Bar** and older
+**Liquid Islands Control Bar** builds first. These bars reserve the same
+screen edge and can duplicate menus and tray icons. The bar runs in a dedicated
 Windhawk process. Explorer supplies notification area icons when enabled.
 
-- Drag the music column to seek. Enable brightness to replace this column
-  with a brightness slider. The media card still supports seeking when the
-  player provides a timeline. Brightness requires a compatible DDC/CI monitor.
+- Move the pointer to the top edge of the primary screen to open the
+  panel without interrupting typing. Move below its bottom edge to dismiss
+  it. Dragging a slider keeps the panel open until release. The panel button
+  still toggles it. Leave the top edge before triggering it again.
+- By default a click through the dimmed area reaches the app underneath
+  and closes the panel. Disable this in settings to consume outside clicks.
+- The bottom row puts brightness on the left, playback in the
+  middle and sound on the right. Drag the progress bar to seek. Turn off
+  brightness to use the left column for seeking instead. Brightness needs
+  a DDC/CI monitor. Turn off the centered player to restore the corner card.
 - Open the mixer from the media card. Click an app icon to mute it. Reset
   sets app volumes to 100% and preserves mute states and master volume.
-- The camera opens Snipping Tool. Live glass uses local screen capture and
-  temporarily excludes the panel from capture to avoid visual feedback.
-  For reliable screenshots, select the always visible option. It samples
-  the background once when the panel opens.
-- The theme shortcut changes the Windows theme. The shade covers the
-  monitor hosting the panel. Press Escape to go back or dismiss the panel.
+- The camera opens Snipping Tool. Use Display Capture in OBS to include
+  the panel and shade. There is no recording shortcut or capture exclusion.
+- Liquid samples the gaps between controls and curves the colors through
+  each lens. The mod reads a small screen rectangle while the panel is open,
+  masks all controls and saves no images.
+- **Center glass** mixes the curved reflection with the live backdrop.
+  Zero restores the clear center. **Inward twist** bends the reflection
+  clockwise as it approaches the center. Negative angles reverse the bend.
+  The icons stay upright. **Edge contrast** emphasizes the outer curve
+  and the second, narrower bend without adding a white outline.
+  **Secondary edge refraction** adds a smaller bend just inside the edge.
+  Set it to zero for a single curve. **White rim** restores the light outline.
+  **Colored active buttons** switches between tinted glass and white buttons.
+- Lens curvature controls how quickly the bend falls off toward the center.
+  Dispersion separates the color channels along the bend. Saturation of 100%
+  preserves the source colors. Use the light angle and reflection strength
+  to place the highlights. During a drag the lens follows the slider and
+  keeps the last clean color wherever the slider covers a sample.
+- The theme tile opens Windows Colors settings by default. If you enable
+  direct switching, the tile and bar context menu change **both app and
+  system light/dark settings**. This persists after disabling or uninstalling
+  the mod. The menu theme is independent.
+- The shade covers the monitor hosting the panel. Press Escape to go back
+  or dismiss the panel. Brightness changes are sent to the monitor and may
+  persist. Disable brightness to stop DDC/CI requests.
+
+## Why a separate mod?
+
+Liquid Deck shares its top bar with the projects credited below. Its primary
+interface is a control grid with movable vertical sliders. The media card,
+per-application mixer and calculator use one popup, one set of input regions
+and the same glass masks. Switching pages keeps the panel anchored, and
+stretching a slider changes both the mask and the dimmed area behind it.
+Maintaining this interaction model separately lets the original bars keep
+their own layouts, settings and capture behavior.
 
 ## Project and credits
 
 Liquid Deck is a modified version of **macOS 26 Tahoe Menu Bar** by
 [Badalemo](https://github.com/Badalemo). The original menu bar was both
 the starting code and the inspiration for this project.
+
+Modified by lightshock on December 26, 2026.
 
 [lightshock](https://github.com/yellowsz13) developed this edition around
 a shared control grid, glass renderer and input layout. The mixer, calculator
@@ -54,28 +102,43 @@ If you enjoy Liquid Deck, you can [support my work on Ko-fi](https://ko-fi.com/l
 
 ## License and upstream credits
 Licensed under **GPL-3.0**:
-- The DXGI Desktop Duplication Liquid Glass refraction engine, PaintCode squircle geometry, blur interop, and `.icns` reader are adapted from **MacOS Style Dock** by **Zach Vaughn** (`GPL-3.0`).
+- The original lens curves, PaintCode squircle geometry and blur interop are adapted from **MacOS Style Dock** by **Zach Vaughn** (`GPL-3.0`).
 - The dual-process `explorer.exe` tray-mirroring architecture is adapted from **Mac OS 27 Finder Bar** by **Thiago Silva** (`GPL-3.0`).
+- The lens field, dispersion and lighting adapt **Liquid Islands 2.1.5** by lightshock, based on [Taskbar Liquid Glass](https://github.com/AlexVishnevsky/taskbar-liquid-glass) by AlexVishnevsky and the lens technique from Island Media Controls.
+
+### Notice for the adapted optics
+
+MIT License
+
+Copyright (c) 2026 AlexVishnevsky
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- panelMaterial: liquid
-  $name: "Panel effect"
-  $options:
-  - liquid: "Live Liquid Glass"
-  - blur: "Blur with contrast"
-  $description: "Use the opposing arrows to switch effects while the panel is open."
-- printMode: auto
-  $name: "Liquid Glass screenshots"
-  $options:
-  - auto: "Live with automatic pause for snipping"
-  - always: "Always visible in screenshots (sample the background on open)"
 - liquidBlur: 0
-  $name: "Blur inside Liquid Glass (0 to 16 DIP)"
+  $name: "Blur inside Liquid (0 to 16 DIP)"
+  $description: "Zero disables the extra blur. Use the arrows in the panel to switch temporarily to blur."
 - liquidBlack: 12
-  $name: "Black overlay opacity in Liquid Glass (0 to 85%)"
+  $name: "Black overlay opacity in Liquid (0 to 85%)"
   $description: "Set to zero to remove extra darkening."
 
 - glassRefraction: lens
@@ -84,18 +147,43 @@ Licensed under **GPL-3.0**:
   - lens: "Lens"
   - reflection: "Reflection"
   - stretch: "Stretch"
-- glassEdgeDepth: 45
-  $name: "Glass edge depth (0 to 100)"
-- glassEdgeStrength: 45
+- glassEdgeDepth: 100
+  $name: "Glass edge depth (0 to 100%)"
+  $description: "Adjusts the width of the outer band. Zero disables the optical effect."
+- glassEdgeStrength: 100
   $name: "Refraction intensity (0 to 100)"
+- centerGlass: 76
+  $name: "Center glass (0 to 100%)"
+  $description: "How strongly the curved reflection fills each control. Zero restores the clear center."
+- inwardTwist: 115
+  $name: "Inward twist (-270 to 270 degrees)"
+  $description: "Positive bends clockwise, negative bends counterclockwise. Zero removes the twist but keeps the center glass."
+- edgeContrast: 170
+  $name: "Edge contrast (100 to 250%)"
+  $description: "100 is neutral. Higher values emphasize the secondary curve and separate the rim from the center."
+- lensCurve: 200
+  $name: "Lens curvature (50 to 400%)"
+- dispersion: 3
+  $name: "Chromatic dispersion (0 to 15%)"
+- glassSaturation: 200
+  $name: "Refracted color saturation (0 to 300%)"
+- specular: 81
+  $name: "Reflection strength (0 to 100%)"
+- secondaryEdge: 78
+  $name: "Secondary edge refraction (0 to 100%)"
+  $description: "Adds a narrow second curve to the live glass. Zero keeps only the main bend."
+- whiteRim: false
+  $name: "White rim"
+  $description: "Adds a fine white highlight around the controls. Off keeps the color of the background."
+- rimHighlight: 36
+  $name: "White rim brightness (0 to 100%)"
+- colorActive: true
+  $name: "Colored active buttons"
+  $description: "Use colored glass and white icons for active buttons in the Deck grid. Turn off for white buttons with colored icons."
+- lightAngle: 315
+  $name: "Light angle (0 to 360 degrees)"
 - tileFps: 30
   $name: "Glass frame rate limit (5 to 60 FPS)"
-- liveCapture: auto
-  $name: "Glass capture method"
-  $description: "Try GDI if refraction stops tracking the background."
-  $options:
-  - auto: "Automatic"
-  - compat: "Compatibility mode (GDI)"
 - blurRadius: 16
   $name: "Blur radius (0 to 40 DIP)"
   $description: "Additional blur over the Windows backdrop."
@@ -130,9 +218,26 @@ Licensed under **GPL-3.0**:
 - embeddedMixer: true
   $name: "Built-in app volume mixer"
   $description: "Reset sets all apps to 100% without changing master volume or mute states. Refresh reloads the list."
-- showBrightness: false
+- changeWindowsTheme: false
+  $name: "Allow the panel to switch Windows light and dark modes"
+  $description: "Changes both apps and system until you change them again, even after uninstall. When off, the tile opens Windows Colors settings."
+- centerPlayer: true
+  $name: "Center the player between vertical controls"
+  $description: "Liquid Deck only. Disable to restore the corner card. The row follows Center or Bottom placement. Right uses the center row."
+- showBrightness: true
   $name: "Show brightness control"
   $description: "Replaces the music column in Liquid Deck and adds a slider in Classic. Requires DDC/CI."
+- openAtTop: true
+  $name: "Open at the top edge"
+  $description: "Move to the top of the primary screen. Disabled while dragging or when the bar is hidden."
+- edgeHeight: 2
+  $name: "Top activation strip (1 to 10 DIP)"
+- closeBelow: true
+  $name: "Close below the panel"
+  $description: "Move past the lower edge to dismiss either layout. Dragging a control delays dismissal."
+- passClicks: true
+  $name: "Let clicks through the dimmed background"
+  $description: "An outside click also acts on the window underneath. Turn this off to dismiss without clicking through the shade."
 - dimScreen: true
   $name: "Dim the screen behind the panel"
   $description: "Applies to the panel monitor in both layouts."
@@ -148,11 +253,11 @@ Licensed under **GPL-3.0**:
   $options:
   - classic: "Classic"
   - vertical: "Liquid Deck"
-- sliderPosition: center
+- sliderPosition: bottom
   $name: "Vertical control position"
   $options:
   - center: "Center"
-  - bottom: "Bottom row of shortcuts"
+  - bottom: "Bottom"
   - right: "Right"
 - verticalWidth: 100
   $name: "Vertical control width (75 to 100%)"
@@ -246,8 +351,6 @@ Licensed under **GPL-3.0**:
 
 #include <windows.h>
 #include <appmodel.h>
-#include <commctrl.h>
-#include <commdlg.h>
 #include <d2d1.h>
 #include <d2d1_1.h>
 #include <d2d1_3.h>
@@ -294,7 +397,6 @@ Licensed under **GPL-3.0**:
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -322,21 +424,17 @@ namespace wf = winrt::Windows::Foundation;
 namespace wge = winrt::Windows::Graphics::Effects;
 
 constexpr DWORD kDwmUseHostBackdropBrush = 17;
-constexpr DWORD kWdaExcludeFromCapture = 0x00000011;
 constexpr UINT kSwitchCenter=WM_APP+108;
 constexpr UINT kWmAppSettings = WM_APP + 101;
 constexpr UINT kWmAppQuit = WM_APP + 102;
 constexpr UINT kWmAppAppBar = WM_APP + 103;
 constexpr UINT kWmAppDeferredAction = WM_APP + 105;
 constexpr UINT kWmTrackChanged = WM_APP + 107;
-constexpr UINT kWmAppGlassFrame = WM_APP + 106;
 
 constexpr UINT_PTR kTimerFullscreenCheck = 4;
-constexpr UINT_PTR kTimerGlassMaintenance = 5;
 constexpr UINT_PTR kTimerFinderBarStatus = 6;
-constexpr UINT_PTR kTimerGdiGlass = 7;
 
-constexpr int kHotkeyFreezeGlass = 1;
+
 
 // Local WinRT Composition interop interfaces to avoid ABI header clashes.
 struct ICompositorDesktopInteropLocal : ::IUnknown {
@@ -504,16 +602,19 @@ struct DockSettings {
 
     bool segmented = true, horizontalMedia = true;
     bool centerBar = false, hideLeftMenus = false;
+    bool openAtTop=true, closeBelow=true, passClicks=true;
+    int edgeHeight=2;
     bool dimScreen=true, centerAnimations=true;
     int dimOpacity=60, animationMs=280;
-    bool showBrightness = false, verticalPanel = true;
-    bool printable = false;
-    int sliderPosition=0, sliderWidth=100, liquidBlur=0, liquidBlack=12;
+    bool changeWindowsTheme=false;
+    bool windowsDark=false;
+    bool centerPlayer=true;
+    bool showBrightness = true, verticalPanel = true;
+    int sliderPosition=1, sliderWidth=100, liquidBlur=0, liquidBlack=12;
     int controlDarkness = 5;
     int verticalCell = 68;
     int volumeButton = 0;  // 0 = mixer, 1 = SndVol, 2 = menu
     int iconSaturation = 220;
-    bool compatCapture = false;
     int statusInset = 80;
     TopBackground topBackground = TopBackground::Fade;
     int topShade = 35;
@@ -527,9 +628,20 @@ struct DockSettings {
 
     AppearanceMode appearance = AppearanceMode::Auto;
     GlassRefraction glassRefraction = GlassRefraction::Lens;
-    int glassEdgeDepth = 45;
-    int glassEdgeStrength = 45;
-    bool enableFinderBar = true;
+    int glassEdgeDepth = 100;
+    int glassEdgeStrength = 100;
+    int lensCurve = 200;
+    int dispersion = 3;
+    int glassSaturation = 200;
+    int specular = 81;
+    int centerGlass = 76;
+    int inwardTwist = 115;
+    int edgeContrast = 170;
+    int secondaryEdge = 78;
+    bool whiteRim = false;
+    bool colorActive = true;
+    int rimHighlight = 36;
+    int lightAngle = 315;
     int finderBarHeight = 28;
     std::wstring finderBarDesktopName = L"File Explorer";
     bool finderBarReserveSpace = true;
@@ -537,7 +649,6 @@ struct DockSettings {
     bool finderBarShow24h = false;
     bool finderBarShowBatteryPct = true;
     bool finderBarShowTray = true;
-    std::wstring fontFamily;
 };
 
 struct DockWindowState {
@@ -547,8 +658,6 @@ struct DockWindowState {
     RECT monitorRect{};
     float scale = 1.0f;
     bool darkMode = true;
-    bool modalActive = false;
-    bool hasHostBackdrop = true;
     bool fullscreenHidden = false;
     UINT taskbarCreatedMsg = 0;
 };
@@ -575,14 +684,14 @@ PanelLayout ArrangeControls(float dpi, float maxWidth, float maxHeight,
         };
         out.quick[4] = cell(1,0,1,1);
         out.actions[5] = cell(0,0,1,1);       // Focus
-        out.music = cell(2,0,2,2);
+        const int row=settings.sliderPosition==1 ? 4 : 2;
+        out.music = settings.centerPlayer ? cell(1,row,2,2) : cell(2,0,2,2);
         out.actions[0] = cell(0,1,1,1);       // Wi-Fi
         out.actions[1] = cell(1,1,1,1);       // network
         // Reserve the two columns first, then pack shortcuts into the remaining cells.
         const int col=settings.sliderPosition==2 ? 2 : 1;
-        const int row=settings.sliderPosition==1 ? 4 : 2;
         for(int i=0;i<2;++i) {
-            auto r=cell(col+i,row,1,2);
+            auto r=cell(settings.centerPlayer ? 3*i : col+i,row,1,2);
             float inset=(r.right-r.left)*(100-settings.sliderWidth)*.005f;
             r.left+=inset;
             r.right-=inset;
@@ -592,8 +701,9 @@ PanelLayout ArrangeControls(float dpi, float maxWidth, float maxHeight,
             &out.quick[1],&out.extra[3],&out.actions[3],&out.extra[4],
             &out.quick[0],&out.actions[4],&out.quick[2],&out.quick[3]};
         int n=0;
-        for(int y=2;y<6;++y) for(int x=0;x<4;++x) {
-            if(y>=row && y<row+2 && x>=col && x<col+2) continue;
+        for(int y=settings.centerPlayer?0:2;y<6;++y) for(int x=0;x<4;++x) {
+            if (y<2 && x<2) continue;
+            if(y>=row && y<row+2 && (settings.centerPlayer || (x>=col && x<col+2))) continue;
             *slots[n++]=cell(x,y,1,1);
         }
         const float keyW = (out.music.right - out.music.left - 12*s) / 3;
@@ -711,45 +821,21 @@ DockSettings g_settings;
 inline bool PanelGlassOnly() {
     return g_settings.segmented || g_settings.verticalPanel;
 }
-enum class Ico { Moon, Wifi, Bars, Airplane, Bluetooth, Bell, Lock, Battery, Sun, Appearance, Mirror, Camera, Mixer, Activity, Gear, Prev, Next, Play, Pause, Speaker0, Speaker1, Speaker2, Speaker3, SpeakerOff, Note, AirPlay, Reverse };
+enum class Ico { Moon, Wifi, Bars, Airplane, Bluetooth, Bell, Lock, Battery, Sun, Appearance, Mirror, Camera, Mixer, Activity, Gear, Prev, Next, Play, Pause, Speaker0, Speaker1, Speaker2, Speaker3, SpeakerOff, Note, AirPlay, Reverse, Calculator };
 
 // Generated vector icons on a 24x24 grid: type, width or radius, point count,
-// points. Types: 0 polygon, 1 line, 2 circle. -1 ends an icon.
+// points. Types: 0 filled path, 1 stroke, 2 circle. -1 ends an icon.
+// Within a path, -2 starts a cutout and -3 introduces a cubic segment.
 constexpr float kIcoMoon[] = {
-    0, 0, 66, 19.89, 15.14, 19.56, 16.03, 19.14, 16.88, 18.62, 17.67, 18.02,
-    18.41, 17.35, 19.07, 16.61, 19.67, 15.81, 20.17, 14.96, 20.59, 14.07,
-    20.92, 13.15, 21.14, 12.21, 21.27, 11.26, 21.3, 10.32, 21.22, 9.39,
-    21.04, 8.48, 20.77, 7.61, 20.39, 6.78, 19.93, 6.01, 19.38, 5.3, 18.75,
-    4.67, 18.04, 4.11, 17.28, 3.64, 16.45, 3.26, 15.59, 2.97, 14.68, 2.79,
-    13.75, 2.71, 12.81, 2.72, 11.86, 2.84, 10.92, 3.06, 10, 3.38, 9.11, 3.79,
-    8.25, 4.29, 7.45, 4.88, 6.7, 5.54, 6.02, 6.27, 5.42, 7.06, 4.9, 7.91,
-    4.47, 8.79, 4.13, 9.71, 3.88, 10.65, 3.74, 10.65, 3.74, 10.2, 4.44, 9.83,
-    5.18, 9.54, 5.96, 9.34, 6.76, 9.23, 7.58, 9.2, 8.41, 9.27, 9.23, 9.43,
-    10.05, 9.67, 10.84, 10, 11.6, 10.41, 12.32, 10.9, 12.99, 11.45, 13.6,
-    12.07, 14.15, 12.75, 14.63, 13.47, 15.03, 14.24, 15.35, 15.03, 15.59,
-    15.85, 15.74, 16.67, 15.8, 17.5, 15.77, 18.32, 15.65, 19.12, 15.44,
-    19.89, 15.14, -1};
+    0, 0, 21, 10, 2.7f, -3, 0, 10.5f, 2.6f, 10.9f, 3, 10.6f, 3.5f, -3, 0, 7.4f, 10.6f, 13.6f,
+    17.1f, 20.3f, 15.1f, -3, 0, 21, 14.9f, 21.4f, 15.4f, 21, 16.1f, -3, 0, 19.5f, 19.5f,
+    16.1f, 21.5f, 12.1f, 21.5f, -3, 0, 0.7f, 21.5f, -1, 5.2f, 10, 2.7f, -1};
 constexpr float kIcoWifi[] = {
-    0, 0, 42, 2.81, 9.81, 3.56, 9.11, 4.36, 8.48, 5.21, 7.92, 6.1, 7.42,
-    7.03, 6.99, 7.98, 6.64, 8.97, 6.36, 9.97, 6.16, 10.98, 6.04, 12, 6,
-    13.02, 6.04, 14.03, 6.16, 15.03, 6.36, 16.02, 6.64, 16.97, 6.99, 17.9,
-    7.42, 18.79, 7.92, 19.64, 8.48, 20.44, 9.11, 21.19, 9.81, 18.79, 12.21,
-    18.23, 11.7, 17.64, 11.23, 17.02, 10.81, 16.36, 10.45, 15.67, 10.13,
-    14.97, 9.87, 14.24, 9.67, 13.5, 9.52, 12.75, 9.43, 12, 9.4, 11.25, 9.43,
-    10.5, 9.52, 9.76, 9.67, 9.03, 9.87, 8.33, 10.13, 7.64, 10.45, 6.98,
-    10.81, 6.36, 11.23, 5.77, 11.7, 5.21, 12.21, 0, 0, 42, 6.34, 13.34, 6.8,
-    12.92, 7.3, 12.53, 7.82, 12.18, 8.37, 11.87, 8.94, 11.61, 9.53, 11.39,
-    10.13, 11.22, 10.75, 11.1, 11.37, 11.02, 12, 11, 12.63, 11.02, 13.25,
-    11.1, 13.87, 11.22, 14.47, 11.39, 15.06, 11.61, 15.63, 11.87, 16.18,
-    12.18, 16.7, 12.53, 17.2, 12.92, 17.66, 13.34, 15.46, 15.54, 15.18,
-    15.27, 14.88, 15.04, 14.56, 14.82, 14.22, 14.63, 13.88, 14.47, 13.51,
-    14.34, 13.14, 14.24, 12.77, 14.16, 12.38, 14.12, 12, 14.1, 11.62, 14.12,
-    11.23, 14.16, 10.86, 14.24, 10.49, 14.34, 10.12, 14.47, 9.78, 14.63,
-    9.44, 14.82, 9.12, 15.04, 8.82, 15.27, 8.54, 15.54, 0, 0, 22, 12, 19.6,
-    9.6, 16.6, 9.79, 16.41, 10, 16.25, 10.22, 16.1, 10.46, 15.97, 10.7,
-    15.86, 10.95, 15.77, 11.21, 15.69, 11.47, 15.64, 11.73, 15.61, 12, 15.6,
-    12.27, 15.61, 12.53, 15.64, 12.79, 15.69, 13.05, 15.77, 13.3, 15.86,
-    13.54, 15.97, 13.78, 16.1, 14, 16.25, 14.21, 16.41, 14.4, 16.6, -1};
+    0, 0, 10, 1.6f, 8.5f, -3, 0, 7.1f, 3.1f, 16.9f, 3.1f, 22.4f, 8.5f, 20.2f, 11, -3, 0,
+    15.6f, 6.7f, 8.4f, 6.7f, 3.8f, 11, 0, 0, 10, 5.1f, 12.4f, -3, 0, 8.8f, 8.9f, 15.2f, 8.9f,
+    18.9f, 12.4f, 16.6f, 15, -3, 0, 14, 12.7f, 10, 12.7f, 7.4f, 15, 0, 0, 10, 8.8f, 16.5f, -3,
+    0, 10.5f, 14.9f, 13.5f, 14.9f, 15.2f, 16.5f, 12.5f, 19.7f, -3, 0, 12.2f, 20, 11.8f, 20,
+    11.5f, 19.7f, -1};
 constexpr float kIcoBars[] = {
     0, 0, 24, 5.4, 15, 5.71, 15.05, 5.99, 15.19, 6.21, 15.41, 6.35, 15.69,
     6.4, 16, 6.4, 19, 6.35, 19.31, 6.21, 19.59, 5.99, 19.81, 5.71, 19.95,
@@ -769,59 +855,53 @@ constexpr float kIcoBars[] = {
     19.81, 18.19, 19.59, 18.05, 19.31, 18, 19, 18, 5.5, 18.05, 5.19, 18.19,
     4.91, 18.41, 4.69, 18.69, 4.55, 19, 4.5, -1};
 constexpr float kIcoAirplane[] = {
-    0, 0, 20, 22, 12, 21.2, 10.9, 19.6, 10.4, 14.8, 10.4, 10.4, 2.6, 8.4,
-    2.6, 10.6, 10.4, 6.2, 10.5, 4.4, 8.2, 2.8, 8.2, 4, 12, 2.8, 15.8, 4.4,
-    15.8, 6.2, 13.5, 10.6, 13.6, 8.4, 21.4, 10.4, 21.4, 14.8, 13.6, 19.6,
-    13.6, 21.2, 13.1, -1};
+    0, 0, 41, 22.8f, 12, -3, 0, 22.8f, 10.9f, 21.2f, 10.1f, 19.3f, 10.1f, 15, 10.1f, 10.2f,
+    2.8f, -3, 0, 9.9f, 2.3f, 9.5f, 2.1f, 8.8f, 2.1f, 7.5f, 2.1f, -3, 0, 7.1f, 2.1f, 7, 2.4f,
+    7.2f, 2.9f, 9.7f, 10.1f, 5.5f, 10.5f, 3.3f, 7.8f, 1.6f, 7.8f, 2.6f, 12, 1.6f, 16.2f, 3.3f,
+    16.2f, 5.5f, 13.5f, 9.7f, 13.9f, 7.2f, 21.1f, -3, 0, 7, 21.6f, 7.1f, 21.9f, 7.5f, 21.9f,
+    8.8f, 21.9f, -3, 0, 9.5f, 21.9f, 9.9f, 21.7f, 10.2f, 21.2f, 15, 13.9f, 19.3f, 13.9f, -3,
+    0, 21.2f, 13.9f, 22.8f, 13.1f, 22.8f, 12, -1};
 constexpr float kIcoBluetooth[] = {
-    1, 2, 6, 6.5, 7.5, 17, 16.5, 12, 21, 12, 3, 17, 7.5, 6.5, 16.5, -1};
+    1, 2.15f, 6, 6.3f, 6.7f, 17.8f, 16.9f, 12, 21.9f, 12, 2.1f, 17.8f, 7.1f, 6.3f, 17.3f, -1};
 constexpr float kIcoBell[] = {
-    0, 0, 26, 4.5, 17.5, 6.3, 15, 6.3, 10, 6.3, 10, 6.37, 9.11, 6.58, 8.24,
-    6.92, 7.41, 7.39, 6.65, 7.97, 5.97, 8.65, 5.39, 9.41, 4.92, 10.24, 4.58,
-    11.11, 4.37, 12, 4.3, 12.89, 4.37, 13.76, 4.58, 14.59, 4.92, 15.35, 5.39,
-    16.03, 5.97, 16.61, 6.65, 17.08, 7.41, 17.42, 8.24, 17.63, 9.11, 17.7,
-    10, 17.7, 15, 19.5, 17.5, 0, 0, 21, 14.4, 19, 14.37, 19.38, 14.28, 19.74,
-    14.14, 20.09, 13.94, 20.41, 13.7, 20.7, 13.41, 20.94, 13.09, 21.14,
-    12.74, 21.28, 12.38, 21.37, 12, 21.4, 11.62, 21.37, 11.26, 21.28, 10.91,
-    21.14, 10.59, 20.94, 10.3, 20.7, 10.06, 20.41, 9.86, 20.09, 9.72, 19.74,
-    9.63, 19.38, 9.6, 19, 1, 2, 2, 12, 2.6, 12, 4.4, 1, 2.2, 2, 3.5, 3.5,
-    20.5, 20.5, -1};
+    0, 0, 29, 4.7f, 17.8f, -3, 0, 3.3f, 17.8f, 3.2f, 16.8f, 4.1f, 15.8f, -3, 0, 5.4f, 14.2f,
+    5.4f, 13, 5.6f, 9.9f, -3, 0, 5.9f, 6.4f, 7.3f, 4.4f, 10.3f, 3.8f, -3, 0, 10.4f, 1.5f,
+    13.6f, 1.5f, 13.7f, 3.8f, -3, 0, 16.7f, 4.4f, 18.1f, 6.4f, 18.4f, 9.9f, -3, 0, 18.6f, 13,
+    18.6f, 14.2f, 19.9f, 15.8f, -3, 0, 20.8f, 16.8f, 20.7f, 17.8f, 19.3f, 17.8f, 0, 0, 5,
+    9.5f, 19.4f, -3, 0, 9.9f, 22.5f, 14.1f, 22.5f, 14.5f, 19.4f, 1, 1.7f, 2, 3.2f, 3.2f,
+    20.8f, 20.8f, -1};
 constexpr float kIcoLock[] = {
-    0, 0, 24, 16.4, 10.5, 17.2, 10.63, 17.93, 11, 18.5, 11.57, 18.87, 12.3,
-    19, 13.1, 19, 18.4, 18.87, 19.2, 18.5, 19.93, 17.93, 20.5, 17.2, 20.87,
-    16.4, 21, 7.6, 21, 6.8, 20.87, 6.07, 20.5, 5.5, 19.93, 5.13, 19.2, 5,
-    18.4, 5, 13.1, 5.13, 12.3, 5.5, 11.57, 6.07, 11, 6.8, 10.63, 7.6, 10.5,
-    1, 2.2, 24, 8, 11, 8, 7.5, 8, 7.5, 8.05, 6.87, 8.2, 6.26, 8.44, 5.68,
-    8.76, 5.15, 9.17, 4.67, 9.65, 4.26, 10.18, 3.94, 10.76, 3.7, 11.37, 3.55,
-    12, 3.5, 12.63, 3.55, 13.24, 3.7, 13.82, 3.94, 14.35, 4.26, 14.83, 4.67,
-    15.24, 5.15, 15.56, 5.68, 15.8, 6.26, 15.95, 6.87, 16, 7.5, 16, 11, -1};
+    1, 2.35f, 7, 7.9f, 11.4f, 7.9f, 7.8f, -3, 0, 7.9f, 1.3f, 16.1f, 1.3f, 16.1f, 7.8f, 16.1f,
+    11.4f, 0, 0, 61, 7.6f, 9.6f, 16.4f, 9.6f, -3, 0, 18.06f, 9.6f, 19.4f, 10.94f, 19.4f,
+    12.6f, 19.4f, 18.4f, -3, 0, 19.4f, 20.06f, 18.06f, 21.4f, 16.4f, 21.4f, 7.6f, 21.4f, -3,
+    0, 5.94f, 21.4f, 4.6f, 20.06f, 4.6f, 18.4f, 4.6f, 12.6f, -3, 0, 4.6f, 10.94f, 5.94f, 9.6f,
+    7.6f, 9.6f, -2, 0, 13.6f, 14.5f, -3, 0, 13.6f, 15.38f, 12.88f, 16.1f, 12, 16.1f, -3, 0,
+    11.12f, 16.1f, 10.4f, 15.38f, 10.4f, 14.5f, -3, 0, 10.4f, 13.62f, 11.12f, 12.9f, 12,
+    12.9f, -3, 0, 12.88f, 12.9f, 13.6f, 13.62f, 13.6f, 14.5f, -2, 0, 11.96f, 16.2f, 12.04f,
+    16.2f, -3, 0, 12.43f, 16.2f, 12.74f, 16.51f, 12.74f, 16.9f, 12.74f, 17.85f, -3, 0, 12.74f,
+    18.24f, 12.43f, 18.55f, 12.04f, 18.55f, 11.96f, 18.55f, -3, 0, 11.57f, 18.55f, 11.26f,
+    18.24f, 11.26f, 17.85f, 11.26f, 16.9f, -3, 0, 11.26f, 16.51f, 11.57f, 16.2f, 11.96f,
+    16.2f, -1};
 constexpr float kIcoBattery[] = {
-    1, 1.6, 25, 16.5, 7, 17.43, 7.15, 18.26, 7.57, 18.93, 8.24, 19.35, 9.07,
-    19.5, 10, 19.5, 14, 19.35, 14.93, 18.93, 15.76, 18.26, 16.43, 17.43,
-    16.85, 16.5, 17, 5, 17, 4.07, 16.85, 3.24, 16.43, 2.57, 15.76, 2.15,
-    14.93, 2, 14, 2, 10, 2.15, 9.07, 2.57, 8.24, 3.24, 7.57, 4.07, 7.15, 5,
-    7, 16.5, 7, 0, 0, 24, 9.8, 9, 10.17, 9.06, 10.51, 9.23, 10.77, 9.49,
-    10.94, 9.83, 11, 10.2, 11, 13.8, 10.94, 14.17, 10.77, 14.51, 10.51,
-    14.77, 10.17, 14.94, 9.8, 15, 5.2, 15, 4.83, 14.94, 4.49, 14.77, 4.23,
-    14.51, 4.06, 14.17, 4, 13.8, 4, 10.2, 4.06, 9.83, 4.23, 9.49, 4.49, 9.23,
-    4.83, 9.06, 5.2, 9, 1, 2, 2, 22, 10.6, 22, 13.4, -1};
+    1, 1.7f, 21, 4.9f, 6.5f, 17.3f, 6.5f, -3, 0, 19.07f, 6.5f, 20.5f, 7.93f, 20.5f, 9.7f,
+    20.5f, 14.3f, -3, 0, 20.5f, 16.07f, 19.07f, 17.5f, 17.3f, 17.5f, 4.9f, 17.5f, -3, 0,
+    3.13f, 17.5f, 1.7f, 16.07f, 1.7f, 14.3f, 1.7f, 9.7f, -3, 0, 1.7f, 7.93f, 3.13f, 6.5f,
+    4.9f, 6.5f, 0, 0, 21, 5.16f, 8.55f, 12.34f, 8.55f, -3, 0, 13.09f, 8.55f, 13.7f, 9.16f,
+    13.7f, 9.91f, 13.7f, 14.09f, -3, 0, 13.7f, 14.84f, 13.09f, 15.45f, 12.34f, 15.45f, 5.16f,
+    15.45f, -3, 0, 4.41f, 15.45f, 3.8f, 14.84f, 3.8f, 14.09f, 3.8f, 9.91f, -3, 0, 3.8f, 9.16f,
+    4.41f, 8.55f, 5.16f, 8.55f, 1, 1.65f, 2, 22.5f, 10.5f, 22.5f, 13.5f, -1};
 constexpr float kIcoSun[] = {
-    2, 4.6, 1, 12, 12, 1, 2, 2, 19.2, 12, 21.6, 12, 1, 2, 2, 17.09, 17.09,
-    18.79, 18.79, 1, 2, 2, 12, 19.2, 12, 21.6, 1, 2, 2, 6.91, 17.09, 5.21,
-    18.79, 1, 2, 2, 4.8, 12, 2.4, 12, 1, 2, 2, 6.91, 6.91, 5.21, 5.21, 1, 2,
-    2, 12, 4.8, 12, 2.4, 1, 2, 2, 17.09, 6.91, 18.79, 5.21, -1};
+    2, 5.12f, 1, 12, 12, 1, 2.12f, 2, 19.65f, 12, 22.22f, 12, 1, 2.12f, 2, 17.41f, 17.41f,
+    19.23f, 19.23f, 1, 2.12f, 2, 12, 19.65f, 12, 22.22f, 1, 2.12f, 2, 6.59f, 17.41f, 4.77f,
+    19.23f, 1, 2.12f, 2, 4.35f, 12, 1.78f, 12, 1, 2.12f, 2, 6.59f, 6.59f, 4.77f, 4.77f, 1,
+    2.12f, 2, 12, 4.35f, 12, 1.78f, 1, 2.12f, 2, 17.41f, 6.59f, 19.23f, 4.77f, -1};
 constexpr float kIcoAppearance[] = {
-    1, 1.8, 42, 20.8, 12, 20.69, 13.38, 20.37, 14.72, 19.84, 16, 19.12,
-    17.17, 18.22, 18.22, 17.17, 19.12, 16, 19.84, 14.72, 20.37, 13.38, 20.69,
-    12, 20.8, 10.62, 20.69, 9.28, 20.37, 8, 19.84, 6.83, 19.12, 5.78, 18.22,
-    4.88, 17.17, 4.16, 16, 3.63, 14.72, 3.31, 13.38, 3.2, 12, 3.31, 10.62,
-    3.63, 9.28, 4.16, 8, 4.88, 6.83, 5.78, 5.78, 6.83, 4.88, 8, 4.16, 9.28,
-    3.63, 10.62, 3.31, 12, 3.2, 13.38, 3.31, 14.72, 3.63, 16, 4.16, 17.17,
-    4.88, 18.22, 5.78, 19.12, 6.83, 19.84, 8, 20.37, 9.28, 20.69, 10.62,
-    20.8, 12, 20.8, 12, 0, 0, 21, 12, 18, 11.06, 17.93, 10.15, 17.71, 9.28,
-    17.35, 8.47, 16.85, 7.76, 16.24, 7.15, 15.53, 6.65, 14.72, 6.29, 13.85,
-    6.07, 12.94, 6, 12, 6.07, 11.06, 6.29, 10.15, 6.65, 9.28, 7.15, 8.47,
-    7.76, 7.76, 8.47, 7.15, 9.28, 6.65, 10.15, 6.29, 11.06, 6.07, 12, 6, -1};
+    0, 0, 35, 21.6f, 12, -3, 0, 21.6f, 17.3f, 17.3f, 21.6f, 12, 21.6f, -3, 0, 6.7f, 21.6f,
+    2.4f, 17.3f, 2.4f, 12, -3, 0, 2.4f, 6.7f, 6.7f, 2.4f, 12, 2.4f, -3, 0, 17.3f, 2.4f, 21.6f,
+    6.7f, 21.6f, 12, -2, 0, 19.5f, 12, -3, 0, 19.5f, 16.14f, 16.14f, 19.5f, 12, 19.5f, -3, 0,
+    7.86f, 19.5f, 4.5f, 16.14f, 4.5f, 12, -3, 0, 4.5f, 7.86f, 7.86f, 4.5f, 12, 4.5f, -3, 0,
+    16.14f, 4.5f, 19.5f, 7.86f, 19.5f, 12, 0, 0, 5, 12, 5.7f, -3, 0, 20.4f, 5.7f, 20.4f,
+    18.3f, 12, 18.3f, -1};
 constexpr float kIcoMirror[] = {
     1, 1.8, 8, 8, 15.5, 5, 15.5, 3.5, 14, 3.5, 5, 5, 3.5, 15, 3.5, 16.5, 5,
     16.5, 7.5, 1, 1.8, 25, 18.6, 8.5, 19.34, 8.62, 20.01, 8.96, 20.54, 9.49,
@@ -830,93 +910,96 @@ constexpr float kIcoMirror[] = {
     8.46, 19.51, 8.12, 18.84, 8, 18.1, 8, 10.9, 8.12, 10.16, 8.46, 9.49,
     8.99, 8.96, 9.66, 8.62, 10.4, 8.5, 18.6, 8.5, -1};
 constexpr float kIcoCamera[] = {
-    1, 1.8, 13, 3, 8, 4.5, 6.8, 7.5, 6.8, 9, 4.5, 15, 4.5, 16.5, 6.8, 19.5,
-    6.8, 21, 8, 21, 18, 19.5, 19.5, 4.5, 19.5, 3, 18, 3, 8, 1, 1.8, 30, 15.6,
-    13, 15.51, 13.8, 15.24, 14.56, 14.81, 15.24, 14.24, 15.81, 13.56, 16.24,
-    12.8, 16.51, 12, 16.6, 11.2, 16.51, 10.44, 16.24, 9.76, 15.81, 9.19,
-    15.24, 8.76, 14.56, 8.49, 13.8, 8.4, 13, 8.49, 12.2, 8.76, 11.44, 9.19,
-    10.76, 9.76, 10.19, 10.44, 9.76, 11.2, 9.49, 12, 9.4, 12.8, 9.49, 13.56,
-    9.76, 14.24, 10.19, 14.81, 10.76, 15.24, 11.44, 15.51, 12.2, 15.6, 13,
-    15.6, 13, -1};
+    0, 0, 66, 2, 9.3f, -3, 0, 2, 7.5f, 3.1f, 6.4f, 5, 6.4f, 6.4f, 6.4f, -3, 0, 7.9f, 6.4f,
+    7.3f, 3.7f, 9.8f, 3.7f, 14.2f, 3.7f, -3, 0, 16.7f, 3.7f, 16.1f, 6.4f, 17.6f, 6.4f, 19,
+    6.4f, -3, 0, 20.9f, 6.4f, 22, 7.5f, 22, 9.3f, 22, 17.5f, -3, 0, 22, 19.3f, 20.8f, 20.4f,
+    19, 20.4f, 5, 20.4f, -3, 0, 3.2f, 20.4f, 2, 19.3f, 2, 17.5f, -2, 0, 16.65f, 13, -3, 0,
+    16.65f, 15.57f, 14.57f, 17.65f, 12, 17.65f, -3, 0, 9.43f, 17.65f, 7.35f, 15.57f, 7.35f,
+    13, -3, 0, 7.35f, 10.43f, 9.43f, 8.35f, 12, 8.35f, -3, 0, 14.57f, 8.35f, 16.65f, 10.43f,
+    16.65f, 13, -2, 0, 19.94f, 9.3f, -3, 0, 19.94f, 9.87f, 19.47f, 10.34f, 18.9f, 10.34f, -3,
+    0, 18.33f, 10.34f, 17.86f, 9.87f, 17.86f, 9.3f, -3, 0, 17.86f, 8.73f, 18.33f, 8.26f,
+    18.9f, 8.26f, -3, 0, 19.47f, 8.26f, 19.94f, 8.73f, 19.94f, 9.3f, 2, 3.1f, 1, 12, 13, -1};
 constexpr float kIcoMixer[] = {
     1, 1.8, 2, 3, 6, 21, 6, 1, 1.8, 2, 3, 12, 21, 12, 1, 1.8, 2, 3, 18, 21,
     18, 2, 2.7, 1, 15, 6, 2, 2.7, 1, 8, 12, 2, 2.7, 1, 13, 18, -1};
 constexpr float kIcoActivity[] = {
-    1, 1.8, 25, 16.5, 3, 17.89, 3.22, 19.15, 3.86, 20.14, 4.85, 20.78, 6.11,
-    21, 7.5, 21, 16.5, 20.78, 17.89, 20.14, 19.15, 19.15, 20.14, 17.89,
-    20.78, 16.5, 21, 7.5, 21, 6.11, 20.78, 4.85, 20.14, 3.86, 19.15, 3.22,
-    17.89, 3, 16.5, 3, 7.5, 3.22, 6.11, 3.86, 4.85, 4.85, 3.86, 6.11, 3.22,
-    7.5, 3, 16.5, 3, 1, 1.8, 6, 5.5, 13, 8.5, 13, 10.5, 7.5, 13.5, 16.5,
-    15.5, 11, 18.5, 11, -1};
+    1, 1.9f, 21, 7.9f, 2.65f, 16.1f, 2.65f, -3, 0, 19, 2.65f, 21.35f, 5, 21.35f, 7.9f, 21.35f,
+    16.1f, -3, 0, 21.35f, 19, 19, 21.35f, 16.1f, 21.35f, 7.9f, 21.35f, -3, 0, 5, 21.35f,
+    2.65f, 19, 2.65f, 16.1f, 2.65f, 7.9f, -3, 0, 2.65f, 5, 5, 2.65f, 7.9f, 2.65f, 1, 1.95f, 6,
+    5.2f, 12.8f, 8.3f, 12.8f, 10.2f, 7, 13.55f, 17, 15.45f, 11.5f, 18.8f, 11.5f, -1};
 constexpr float kIcoGear[] = {
-    1, 2.6, 34, 18, 12, 17.88, 13.17, 17.54, 14.3, 16.99, 15.33, 16.24,
-    16.24, 15.33, 16.99, 14.3, 17.54, 13.17, 17.88, 12, 18, 10.83, 17.88,
-    9.7, 17.54, 8.67, 16.99, 7.76, 16.24, 7.01, 15.33, 6.46, 14.3, 6.12,
-    13.17, 6, 12, 6.12, 10.83, 6.46, 9.7, 7.01, 8.67, 7.76, 7.76, 8.67, 7.01,
-    9.7, 6.46, 10.83, 6.12, 12, 6, 13.17, 6.12, 14.3, 6.46, 15.33, 7.01,
-    16.24, 7.76, 16.99, 8.67, 17.54, 9.7, 17.88, 10.83, 18, 12, 18, 12, 2,
-    1.8, 1, 12, 12, 1, 3, 2, 19, 12, 21.3, 12, 1, 3, 2, 16.95, 16.95, 18.58,
-    18.58, 1, 3, 2, 12, 19, 12, 21.3, 1, 3, 2, 7.05, 16.95, 5.42, 18.58, 1,
-    3, 2, 5, 12, 2.7, 12, 1, 3, 2, 7.05, 7.05, 5.42, 5.42, 1, 3, 2, 12, 5,
-    12, 2.7, 1, 3, 2, 16.95, 7.05, 18.58, 5.42, -1};
+    0, 0, 68, 19.32f, 9.62f, 19.88f, 10.61f, 22.09f, 10.94f, 22.09f, 13.06f, 19.88f, 13.39f,
+    19.32f, 14.38f, 19.19f, 15.51f, 20.79f, 17.07f, 19.54f, 18.79f, 17.56f, 17.75f, 16.53f,
+    18.23f, 15.76f, 19.06f, 16.13f, 21.27f, 14.11f, 21.93f, 13.11f, 19.92f, 12, 19.7f, 10.89f,
+    19.92f, 9.89f, 21.93f, 7.87f, 21.27f, 8.24f, 19.06f, 7.47f, 18.23f, 6.44f, 17.75f, 4.46f,
+    18.79f, 3.21f, 17.07f, 4.81f, 15.51f, 4.68f, 14.38f, 4.12f, 13.39f, 1.91f, 13.06f, 1.91f,
+    10.94f, 4.12f, 10.61f, 4.68f, 9.62f, 4.81f, 8.49f, 3.21f, 6.92f, 4.46f, 5.21f, 6.44f,
+    6.25f, 7.47f, 5.77f, 8.24f, 4.94f, 7.87f, 2.73f, 9.89f, 2.07f, 10.89f, 4.08f, 12, 4.3f,
+    13.11f, 4.08f, 14.11f, 2.07f, 16.13f, 2.73f, 15.76f, 4.94f, 16.53f, 5.77f, 17.56f, 6.25f,
+    19.54f, 5.21f, 20.79f, 6.92f, 19.19f, 8.49f, -2, 0, 17.36f, 12, -3, 0, 17.36f, 14.96f,
+    14.96f, 17.36f, 12, 17.36f, -3, 0, 9.04f, 17.36f, 6.64f, 14.96f, 6.64f, 12, -3, 0, 6.64f,
+    9.04f, 9.04f, 6.64f, 12, 6.64f, -3, 0, 14.96f, 6.64f, 17.36f, 9.04f, 17.36f, 12, 0, 0, 35,
+    15.92f, 12, -3, 0, 15.92f, 14.17f, 14.17f, 15.92f, 12, 15.92f, -3, 0, 9.83f, 15.92f,
+    8.08f, 14.17f, 8.08f, 12, -3, 0, 8.08f, 9.83f, 9.83f, 8.08f, 12, 8.08f, -3, 0, 14.17f,
+    8.08f, 15.92f, 9.83f, 15.92f, 12, -2, 0, 14.3f, 12, -3, 0, 14.3f, 13.27f, 13.27f, 14.3f,
+    12, 14.3f, -3, 0, 10.73f, 14.3f, 9.7f, 13.27f, 9.7f, 12, -3, 0, 9.7f, 10.73f, 10.73f,
+    9.7f, 12, 9.7f, -3, 0, 13.27f, 9.7f, 14.3f, 10.73f, 14.3f, 12, -1};
 constexpr float kIcoPrev[] = {
-    0, 0, 3, 2.5, 12, 11.5, 5.5, 11.5, 18.5, 0, 0, 3, 11.5, 12, 20.5, 5.5,
-    20.5, 18.5, -1};
+    0, 0, 15, 22.1f, 6.8f, -3, 0, 22.1f, 5.4f, 21.3f, 5.1f, 20.2f, 5.9f, 12.4f, 11, -3, 0,
+    11.4f, 11.6f, 11.4f, 12.4f, 12.4f, 13, 20.2f, 18.1f, -3, 0, 21.3f, 18.9f, 22.1f, 18.6f,
+    22.1f, 17.2f, 0, 0, 15, 12.2f, 6.8f, -3, 0, 12.2f, 5.4f, 11.4f, 5.1f, 10.3f, 5.9f, 2.5f,
+    11, -3, 0, 1.5f, 11.6f, 1.5f, 12.4f, 2.5f, 13, 10.3f, 18.1f, -3, 0, 11.4f, 18.9f, 12.2f,
+    18.6f, 12.2f, 17.2f, -1};
 constexpr float kIcoNext[] = {
-    0, 0, 3, 21.5, 12, 12.5, 5.5, 12.5, 18.5, 0, 0, 3, 12.5, 12, 3.5, 5.5,
-    3.5, 18.5, -1};
+    0, 0, 15, 1.9f, 6.8f, -3, 0, 1.9f, 5.4f, 2.7f, 5.1f, 3.8f, 5.9f, 11.6f, 11, -3, 0, 12.6f,
+    11.6f, 12.6f, 12.4f, 11.6f, 13, 3.8f, 18.1f, -3, 0, 2.7f, 18.9f, 1.9f, 18.6f, 1.9f, 17.2f,
+    0, 0, 15, 11.8f, 6.8f, -3, 0, 11.8f, 5.4f, 12.6f, 5.1f, 13.7f, 5.9f, 21.5f, 11, -3, 0,
+    22.5f, 11.6f, 22.5f, 12.4f, 21.5f, 13, 13.7f, 18.1f, -3, 0, 12.6f, 18.9f, 11.8f, 18.6f,
+    11.8f, 17.2f, -1};
 constexpr float kIcoPlay[] = {
-    0, 0, 3, 6.5, 3.5, 20.5, 12, 6.5, 20.5, -1};
+    0, 0, 15, 5.7f, 5.45f, -3, 0, 5.7f, 3.86f, 6.8f, 3.3f, 8.1f, 4.1f, 19.8f, 10.85f, -3, 0,
+    20.9f, 11.5f, 20.9f, 12.5f, 19.8f, 13.15f, 8.1f, 19.9f, -3, 0, 6.8f, 20.7f, 5.7f, 20.14f,
+    5.7f, 18.55f, -1};
 constexpr float kIcoPause[] = {
-    0, 0, 24, 8.7, 3.5, 9.1, 3.56, 9.46, 3.75, 9.75, 4.04, 9.94, 4.4, 10,
-    4.8, 10, 19.2, 9.94, 19.6, 9.75, 19.96, 9.46, 20.25, 9.1, 20.44, 8.7,
-    20.5, 6.8, 20.5, 6.4, 20.44, 6.04, 20.25, 5.75, 19.96, 5.56, 19.6, 5.5,
-    19.2, 5.5, 4.8, 5.56, 4.4, 5.75, 4.04, 6.04, 3.75, 6.4, 3.56, 6.8, 3.5,
-    0, 0, 24, 17.2, 3.5, 17.6, 3.56, 17.96, 3.75, 18.25, 4.04, 18.44, 4.4,
-    18.5, 4.8, 18.5, 19.2, 18.44, 19.6, 18.25, 19.96, 17.96, 20.25, 17.6,
-    20.44, 17.2, 20.5, 15.3, 20.5, 14.9, 20.44, 14.54, 20.25, 14.25, 19.96,
-    14.06, 19.6, 14, 19.2, 14, 4.8, 14.06, 4.4, 14.25, 4.04, 14.54, 3.75,
-    14.9, 3.56, 15.3, 3.5, -1};
+    0, 0, 21, 6.75f, 4, 9.1f, 4, -3, 0, 9.87f, 4, 10.5f, 4.63f, 10.5f, 5.4f, 10.5f, 18.6f, -3,
+    0, 10.5f, 19.37f, 9.87f, 20, 9.1f, 20, 6.75f, 20, -3, 0, 5.98f, 20, 5.35f, 19.37f, 5.35f,
+    18.6f, 5.35f, 5.4f, -3, 0, 5.35f, 4.63f, 5.98f, 4, 6.75f, 4, 0, 0, 21, 14.9f, 4, 17.25f,
+    4, -3, 0, 18.02f, 4, 18.65f, 4.63f, 18.65f, 5.4f, 18.65f, 18.6f, -3, 0, 18.65f, 19.37f,
+    18.02f, 20, 17.25f, 20, 14.9f, 20, -3, 0, 14.13f, 20, 13.5f, 19.37f, 13.5f, 18.6f, 13.5f,
+    5.4f, -3, 0, 13.5f, 4.63f, 14.13f, 4, 14.9f, 4, -1};
 constexpr float kIcoSpeaker0[] = {
-    0, 0, 6, 2.5, 9, 6.5, 9, 12, 4.5, 12, 19.5, 6.5, 15, 2.5, 15, -1};
+    0, 0, 22, 2.4f, 10, -3, 0, 2.4f, 8.95f, 3, 8.3f, 4, 8.3f, 6.7f, 8.3f, 11.3f, 4.4f, -3, 0,
+    12.2f, 3.7f, 12.9f, 4.1f, 12.9f, 5.15f, 12.9f, 18.85f, -3, 0, 12.9f, 19.9f, 12.2f, 20.3f,
+    11.3f, 19.6f, 6.7f, 15.7f, 4, 15.7f, -3, 0, 3, 15.7f, 2.4f, 15.05f, 2.4f, 14, -1};
 constexpr float kIcoSpeaker1[] = {
-    0, 0, 6, 2.5, 9, 6.5, 9, 12, 4.5, 12, 19.5, 6.5, 15, 2.5, 15, 1, 1.8, 21,
-    14.6, 9.66, 14.77, 9.85, 14.92, 10.06, 15.05, 10.28, 15.17, 10.51, 15.27,
-    10.75, 15.35, 10.99, 15.42, 11.24, 15.46, 11.49, 15.49, 11.74, 15.5, 12,
-    15.49, 12.26, 15.46, 12.51, 15.42, 12.76, 15.35, 13.01, 15.27, 13.25,
-    15.17, 13.49, 15.05, 13.72, 14.92, 13.94, 14.77, 14.15, 14.6, 14.34, -1};
+    0, 0, 22, 2.4f, 10, -3, 0, 2.4f, 8.95f, 3, 8.3f, 4, 8.3f, 6.7f, 8.3f, 11.3f, 4.4f, -3, 0,
+    12.2f, 3.7f, 12.9f, 4.1f, 12.9f, 5.15f, 12.9f, 18.85f, -3, 0, 12.9f, 19.9f, 12.2f, 20.3f,
+    11.3f, 19.6f, 6.7f, 15.7f, 4, 15.7f, -3, 0, 3, 15.7f, 2.4f, 15.05f, 2.4f, 14, 1, 1.7f, 5,
+    15.35f, 9.55f, -3, 0, 16.86f, 10.65f, 16.86f, 13.35f, 15.35f, 14.45f, -1};
 constexpr float kIcoSpeaker2[] = {
-    0, 0, 6, 2.5, 9, 6.5, 9, 12, 4.5, 12, 19.5, 6.5, 15, 2.5, 15, 1, 1.8, 21,
-    14.6, 9.66, 14.77, 9.85, 14.92, 10.06, 15.05, 10.28, 15.17, 10.51, 15.27,
-    10.75, 15.35, 10.99, 15.42, 11.24, 15.46, 11.49, 15.49, 11.74, 15.5, 12,
-    15.49, 12.26, 15.46, 12.51, 15.42, 12.76, 15.35, 13.01, 15.27, 13.25,
-    15.17, 13.49, 15.05, 13.72, 14.92, 13.94, 14.77, 14.15, 14.6, 14.34, 1,
-    1.8, 21, 16.83, 7.65, 17.14, 8.02, 17.41, 8.4, 17.66, 8.81, 17.88, 9.23,
-    18.07, 9.67, 18.22, 10.12, 18.34, 10.58, 18.43, 11.05, 18.48, 11.52,
-    18.5, 12, 18.48, 12.48, 18.43, 12.95, 18.34, 13.42, 18.22, 13.88, 18.07,
-    14.33, 17.88, 14.77, 17.66, 15.19, 17.41, 15.6, 17.14, 15.98, 16.83,
-    16.35, -1};
+    0, 0, 22, 2.4f, 10, -3, 0, 2.4f, 8.95f, 3, 8.3f, 4, 8.3f, 6.7f, 8.3f, 11.3f, 4.4f, -3, 0,
+    12.2f, 3.7f, 12.9f, 4.1f, 12.9f, 5.15f, 12.9f, 18.85f, -3, 0, 12.9f, 19.9f, 12.2f, 20.3f,
+    11.3f, 19.6f, 6.7f, 15.7f, 4, 15.7f, -3, 0, 3, 15.7f, 2.4f, 15.05f, 2.4f, 14, 1, 1.7f, 5,
+    15.35f, 9.55f, -3, 0, 16.86f, 10.65f, 16.86f, 13.35f, 15.35f, 14.45f, 1, 1.7f, 5, 17.69f,
+    7.2f, -3, 0, 20.16f, 9.36f, 20.16f, 14.64f, 17.69f, 16.8f, -1};
 constexpr float kIcoSpeaker3[] = {
-    0, 0, 6, 2.5, 9, 6.5, 9, 12, 4.5, 12, 19.5, 6.5, 15, 2.5, 15, 1, 1.8, 21,
-    14.6, 9.66, 14.77, 9.85, 14.92, 10.06, 15.05, 10.28, 15.17, 10.51, 15.27,
-    10.75, 15.35, 10.99, 15.42, 11.24, 15.46, 11.49, 15.49, 11.74, 15.5, 12,
-    15.49, 12.26, 15.46, 12.51, 15.42, 12.76, 15.35, 13.01, 15.27, 13.25,
-    15.17, 13.49, 15.05, 13.72, 14.92, 13.94, 14.77, 14.15, 14.6, 14.34, 1,
-    1.8, 21, 16.83, 7.65, 17.14, 8.02, 17.41, 8.4, 17.66, 8.81, 17.88, 9.23,
-    18.07, 9.67, 18.22, 10.12, 18.34, 10.58, 18.43, 11.05, 18.48, 11.52,
-    18.5, 12, 18.48, 12.48, 18.43, 12.95, 18.34, 13.42, 18.22, 13.88, 18.07,
-    14.33, 17.88, 14.77, 17.66, 15.19, 17.41, 15.6, 17.14, 15.98, 16.83,
-    16.35, 1, 1.8, 21, 19.06, 5.64, 19.51, 6.18, 19.91, 6.74, 20.28, 7.34,
-    20.6, 7.96, 20.87, 8.6, 21.09, 9.25, 21.27, 9.93, 21.4, 10.61, 21.47,
-    11.3, 21.5, 12, 21.47, 12.7, 21.4, 13.39, 21.27, 14.07, 21.09, 14.75,
-    20.87, 15.4, 20.6, 16.04, 20.28, 16.66, 19.91, 17.26, 19.51, 17.82,
-    19.06, 18.36, -1};
+    0, 0, 22, 2.4f, 10, -3, 0, 2.4f, 8.95f, 3, 8.3f, 4, 8.3f, 6.7f, 8.3f, 11.3f, 4.4f, -3, 0,
+    12.2f, 3.7f, 12.9f, 4.1f, 12.9f, 5.15f, 12.9f, 18.85f, -3, 0, 12.9f, 19.9f, 12.2f, 20.3f,
+    11.3f, 19.6f, 6.7f, 15.7f, 4, 15.7f, -3, 0, 3, 15.7f, 2.4f, 15.05f, 2.4f, 14, 1, 1.7f, 5,
+    15.35f, 9.55f, -3, 0, 16.86f, 10.65f, 16.86f, 13.35f, 15.35f, 14.45f, 1, 1.7f, 5, 17.69f,
+    7.2f, -3, 0, 20.16f, 9.36f, 20.16f, 14.64f, 17.69f, 16.8f, 1, 1.7f, 5, 20.03f, 4.85f, -3,
+    0, 23.46f, 8.07f, 23.46f, 15.93f, 20.03f, 19.15f, -1};
 constexpr float kIcoSpeakerOff[] = {
-    0, 0, 6, 2.5, 9, 6.5, 9, 12, 4.5, 12, 19.5, 6.5, 15, 2.5, 15, 1, 2, 2,
-    15, 9, 21, 15, 1, 2, 2, 21, 9, 15, 15, -1};
+    0, 0, 22, 2.4f, 10, -3, 0, 2.4f, 8.95f, 3, 8.3f, 4, 8.3f, 6.7f, 8.3f, 11.3f, 4.4f, -3, 0,
+    12.2f, 3.7f, 12.9f, 4.1f, 12.9f, 5.15f, 12.9f, 18.85f, -3, 0, 12.9f, 19.9f, 12.2f, 20.3f,
+    11.3f, 19.6f, 6.7f, 15.7f, 4, 15.7f, -3, 0, 3, 15.7f, 2.4f, 15.05f, 2.4f, 14, 1, 1.9f, 2,
+    16, 9.3f, 21.4f, 14.7f, 1, 1.9f, 2, 21.4f, 9.3f, 16, 14.7f, -1};
 constexpr float kIcoNote[] = {
-    2, 3, 1, 6.5, 18, 2, 3, 1, 17, 16, 1, 1.8, 4, 8.7, 18, 8.7, 6, 19.2, 3.5,
-    19.2, 16, 1, 2.6, 2, 8.7, 7, 19.2, 4.5, -1};
+    0, 0, 31, 8, 17.9f, 8, 5.75f, -3, 0, 8, 4.94f, 8.5f, 4.33f, 9.23f, 4.24f, 19.2f, 2.51f,
+    -3, 0, 20, 2.4f, 20.4f, 2.9f, 20.4f, 3.6f, 20.4f, 15.6f, -3, 0, 20.4f, 20.5f, 13.35f,
+    20.25f, 13.35f, 17, -3, 0, 13.35f, 14.6f, 15.6f, 14, 18.4f, 13.8f, 18.4f, 7.32f, 10, 8.8f,
+    10, 17.9f, -3, 0, 10, 22.8f, 2.86f, 22.55f, 2.86f, 19.3f, -3, 0, 2.86f, 16.94f, 5.35f,
+    16.15f, 8, 16, -1};
 constexpr float kIcoAirPlay[] = {
     0, 0, 3, 12, 14, 18, 21, 6, 21, 1, 1.7, 41, 5.78, 17.22, 5.09, 16.45,
     4.5, 15.6, 4.01, 14.68, 3.63, 13.72, 3.37, 12.72, 3.23, 11.69, 3.21,
@@ -933,6 +1016,37 @@ constexpr float kIcoAirPlay[] = {
     16.76, 9.45, 16.94, 10.22, 17, 11, 16.94, 11.78, 16.76, 12.55, 16.46,
     13.27, 16.05, 13.94, 15.54, 14.54, -1};
 // Two opposing return arrows, with rounded bends and tips.
+constexpr float kIcoCalculator[] = {
+    0, 0, 205, 7.5f, 1.9f, 16.5f, 1.9f, -3, 0, 18.43f, 1.9f, 20, 3.47f, 20, 5.4f, 20, 18.6f,
+    -3, 0, 20, 20.53f, 18.43f, 22.1f, 16.5f, 22.1f, 7.5f, 22.1f, -3, 0, 5.57f, 22.1f, 4,
+    20.53f, 4, 18.6f, 4, 5.4f, -3, 0, 4, 3.47f, 5.57f, 1.9f, 7.5f, 1.9f, -2, 0, 7.62f, 4.25f,
+    16.38f, 4.25f, -3, 0, 17.11f, 4.25f, 17.7f, 4.84f, 17.7f, 5.57f, 17.7f, 7.33f, -3, 0,
+    17.7f, 8.06f, 17.11f, 8.65f, 16.38f, 8.65f, 7.62f, 8.65f, -3, 0, 6.89f, 8.65f, 6.3f,
+    8.06f, 6.3f, 7.33f, 6.3f, 5.57f, -3, 0, 6.3f, 4.84f, 6.89f, 4.25f, 7.62f, 4.25f, -2, 0,
+    9.23f, 11.5f, -3, 0, 9.23f, 12.18f, 8.68f, 12.73f, 8, 12.73f, -3, 0, 7.32f, 12.73f, 6.77f,
+    12.18f, 6.77f, 11.5f, -3, 0, 6.77f, 10.82f, 7.32f, 10.27f, 8, 10.27f, -3, 0, 8.68f,
+    10.27f, 9.23f, 10.82f, 9.23f, 11.5f, -2, 0, 13.23f, 11.5f, -3, 0, 13.23f, 12.18f, 12.68f,
+    12.73f, 12, 12.73f, -3, 0, 11.32f, 12.73f, 10.77f, 12.18f, 10.77f, 11.5f, -3, 0, 10.77f,
+    10.82f, 11.32f, 10.27f, 12, 10.27f, -3, 0, 12.68f, 10.27f, 13.23f, 10.82f, 13.23f, 11.5f,
+    -2, 0, 17.23f, 11.5f, -3, 0, 17.23f, 12.18f, 16.68f, 12.73f, 16, 12.73f, -3, 0, 15.32f,
+    12.73f, 14.77f, 12.18f, 14.77f, 11.5f, -3, 0, 14.77f, 10.82f, 15.32f, 10.27f, 16, 10.27f,
+    -3, 0, 16.68f, 10.27f, 17.23f, 10.82f, 17.23f, 11.5f, -2, 0, 9.23f, 15.1f, -3, 0, 9.23f,
+    15.78f, 8.68f, 16.33f, 8, 16.33f, -3, 0, 7.32f, 16.33f, 6.77f, 15.78f, 6.77f, 15.1f, -3,
+    0, 6.77f, 14.42f, 7.32f, 13.87f, 8, 13.87f, -3, 0, 8.68f, 13.87f, 9.23f, 14.42f, 9.23f,
+    15.1f, -2, 0, 13.23f, 15.1f, -3, 0, 13.23f, 15.78f, 12.68f, 16.33f, 12, 16.33f, -3, 0,
+    11.32f, 16.33f, 10.77f, 15.78f, 10.77f, 15.1f, -3, 0, 10.77f, 14.42f, 11.32f, 13.87f, 12,
+    13.87f, -3, 0, 12.68f, 13.87f, 13.23f, 14.42f, 13.23f, 15.1f, -2, 0, 17.23f, 15.1f, -3, 0,
+    17.23f, 15.78f, 16.68f, 16.33f, 16, 16.33f, -3, 0, 15.32f, 16.33f, 14.77f, 15.78f, 14.77f,
+    15.1f, -3, 0, 14.77f, 14.42f, 15.32f, 13.87f, 16, 13.87f, -3, 0, 16.68f, 13.87f, 17.23f,
+    14.42f, 17.23f, 15.1f, -2, 0, 9.23f, 18.7f, -3, 0, 9.23f, 19.38f, 8.68f, 19.93f, 8,
+    19.93f, -3, 0, 7.32f, 19.93f, 6.77f, 19.38f, 6.77f, 18.7f, -3, 0, 6.77f, 18.02f, 7.32f,
+    17.47f, 8, 17.47f, -3, 0, 8.68f, 17.47f, 9.23f, 18.02f, 9.23f, 18.7f, -2, 0, 13.23f,
+    18.7f, -3, 0, 13.23f, 19.38f, 12.68f, 19.93f, 12, 19.93f, -3, 0, 11.32f, 19.93f, 10.77f,
+    19.38f, 10.77f, 18.7f, -3, 0, 10.77f, 18.02f, 11.32f, 17.47f, 12, 17.47f, -3, 0, 12.68f,
+    17.47f, 13.23f, 18.02f, 13.23f, 18.7f, -2, 0, 17.23f, 18.7f, -3, 0, 17.23f, 19.38f,
+    16.68f, 19.93f, 16, 19.93f, -3, 0, 15.32f, 19.93f, 14.77f, 19.38f, 14.77f, 18.7f, -3, 0,
+    14.77f, 18.02f, 15.32f, 17.47f, 16, 17.47f, -3, 0, 16.68f, 17.47f, 17.23f, 18.02f, 17.23f,
+    18.7f, -1};
 constexpr float kIcoReverse[] = {
     1,2.2f,7, 3,11, 3.2f,9.4f, 4,8, 5,7.3f, 6.2f,6.9f, 8,6.8f, 20,6.8f,
     1,2.2f,3, 16,2.8f, 20,6.8f, 16,10.8f,
@@ -966,6 +1080,7 @@ constexpr const float* kIconData[] = {
     kIcoNote,
     kIcoAirPlay,
     kIcoReverse,
+    kIcoCalculator,
 };
 
 // Deck accent color, adjusted by the saturation/contrast setting.
@@ -980,8 +1095,7 @@ inline D2D1_COLOR_F Accent(float r, float g, float b) {
     return {channel(r), channel(g), channel(b), 1.f};
 }
 DockWindowState g_dock;
-bool g_quitting = false;
-UINT g_msgOpenDockSettings = 0;
+std::atomic<bool> g_quitting{false};
 
 std::wstring ReadWhStringSetting(PCWSTR name) {
     PCWSTR raw = Wh_GetStringSetting(name);
@@ -992,8 +1106,6 @@ std::wstring ReadWhStringSetting(PCWSTR name) {
     return out;
 }
 
-inline void RequestAnimationFrame() {}
-inline void CloseWindowPreviewFlyout() {}
 inline bool PointInRectF(const D2D1_RECT_F& r, float x, float y) {
     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
@@ -1001,91 +1113,12 @@ void LoadSettings();
 void UpdateGlassAppearance();
 void OnFinderBarMenuClosed();
 
-double NowSeconds() {
-    static LARGE_INTEGER freq = [] {
-        LARGE_INTEGER f{};
-        QueryPerformanceFrequency(&f);
-        return f;
-    }();
-    LARGE_INTEGER now{};
-    QueryPerformanceCounter(&now);
-    return static_cast<double>(now.QuadPart) / static_cast<double>(freq.QuadPart);
-}
-
-inline float Clamp01(float x) {
-    return std::clamp(x, 0.0f, 1.0f);
-}
-
-inline float Lerp(float a, float b, float t) {
-    return a + (b - a) * t;
-}
-
-inline float EaseOutCubic(float t) {
-    t = Clamp01(t);
-    float u = 1.0f - t;
-    return 1.0f - u * u * u;
-}
-
-inline float EaseInCubic(float t) {
-    t = Clamp01(t);
-    return t * t * t;
-}
-
-inline float EaseInOutCubic(float t) {
-    t = Clamp01(t);
-    return t < 0.5f ? 4.0f * t * t * t
-                    : 1.0f - std::pow(-2.0f * t + 2.0f, 3.0f) / 2.0f;
-}
-
-inline float Smoothstep(float edge0, float edge1, float x) {
-    if (edge1 <= edge0) {
-        return x >= edge1 ? 1.0f : 0.0f;
-    }
-    float t = Clamp01((x - edge0) / (edge1 - edge0));
-    return t * t * (3.0f - 2.0f * t);
-}
-
-bool StepCriticallyDampedSpring(float& value,
-                                float& velocity,
-                                float target,
-                                float omega,
-                                float dt) {
-    if (dt <= 0.0f) {
-        return std::fabs(value - target) > 0.0005f ||
-               std::fabs(velocity) > 0.0005f;
-    }
-    dt = std::min(dt, 0.05f);
-    float x = value - target;
-    float e = std::exp(-omega * dt);
-    float temp = (velocity + omega * x) * dt;
-    velocity = (velocity - omega * temp) * e;
-    value = target + (x + temp) * e;
-    if (std::fabs(value - target) < 0.0005f && std::fabs(velocity) < 0.0005f) {
-        value = target;
-        velocity = 0.0f;
-        return false;
-    }
-    return true;
-}
-
 std::wstring ToLower(std::wstring_view sv) {
     std::wstring out(sv);
     for (wchar_t& ch : out) {
         ch = static_cast<wchar_t>(towlower(ch));
     }
     return out;
-}
-
-bool EqualsIgnoreCase(std::wstring_view a, std::wstring_view b) {
-    if (a.size() != b.size()) {
-        return false;
-    }
-    for (size_t i = 0; i < a.size(); ++i) {
-        if (towlower(a[i]) != towlower(b[i])) {
-            return false;
-        }
-    }
-    return true;
 }
 
 std::wstring NormalizePath(std::wstring_view p) {
@@ -1123,13 +1156,7 @@ float GetMonitorDpiScale(HMONITOR mon) {
     return 1.0f;
 }
 
-bool IsSystemDarkMode() {
-    if (g_settings.appearance == AppearanceMode::Light) {
-        return false;
-    }
-    if (g_settings.appearance == AppearanceMode::Dark) {
-        return true;
-    }
+bool IsWindowsAppsDarkMode() {
     DWORD val = 1;
     DWORD sz = sizeof(val);
     if (RegGetValueW(
@@ -1140,6 +1167,12 @@ bool IsSystemDarkMode() {
         return val == 0;
     }
     return false;
+}
+
+bool IsSystemDarkMode() {
+    if (g_settings.appearance==AppearanceMode::Dark) return true;
+    if (g_settings.appearance==AppearanceMode::Light) return false;
+    return IsWindowsAppsDarkMode();
 }
 
 winrt::Windows::UI::Color GetAccentColor() {
@@ -1616,78 +1649,6 @@ wuc::CompositionDrawingSurface CreateDrawingSurface(float widthPx,
         winrt::Windows::Graphics::DirectX::DirectXAlphaMode::Premultiplied);
 }
 
-struct ShadowSurfaceResult {
-    wuc::CompositionDrawingSurface surface{nullptr};
-    float padPx = 0.0f;
-    float cornerPx = 0.0f;
-    float widthPx = 0.0f;
-    float heightPx = 0.0f;
-};
-
-ShadowSurfaceResult BuildShelfShadowSurface(float pillHeightPx,
-                                            float cornerRadiusPx,
-                                            float scale,
-                                            bool darkMode) {
-    ShadowSurfaceResult res;
-    const float blurStdDev = 12.0f * scale;
-    const float pad = std::ceil(blurStdDev * 2.5f + 6.0f * scale);
-    const float innerW = std::ceil(cornerRadiusPx * 2.0f + 16.0f * scale);
-    const float innerH = std::ceil(pillHeightPx);
-    const float totalW = innerW + pad * 2.0f;
-    const float totalH = innerH + pad * 2.0f;
-
-    res.padPx = pad;
-    res.cornerPx = cornerRadiusPx;
-    res.widthPx = totalW;
-    res.heightPx = totalH;
-    res.surface = CreateDrawingSurface(totalW, totalH);
-    if (!res.surface) {
-        return res;
-    }
-
-    DrawCompositionSurface(res.surface, [&](ID2D1DeviceContext* dc) {
-        winrt::com_ptr<ID2D1BitmapRenderTarget> rt;
-        if (FAILED(dc->CreateCompatibleRenderTarget(
-                D2D1::SizeF(totalW, totalH), rt.put()))) {
-            return;
-        }
-        rt->BeginDraw();
-        rt->Clear(D2D1::ColorF(0, 0, 0, 0));
-        winrt::com_ptr<ID2D1SolidColorBrush> fillBrush;
-        rt->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 1.0f), fillBrush.put());
-        D2D1_ROUNDED_RECT rr{
-            D2D1::RectF(pad, pad, pad + innerW, pad + innerH),
-            cornerRadiusPx,
-            cornerRadiusPx,
-        };
-        rt->FillRoundedRectangle(rr, fillBrush.get());
-        rt->EndDraw();
-
-        winrt::com_ptr<ID2D1Bitmap> shapeBmp;
-        if (FAILED(rt->GetBitmap(shapeBmp.put()))) {
-            return;
-        }
-
-        winrt::com_ptr<ID2D1Effect> shadowEffect;
-        if (FAILED(dc->CreateEffect(CLSID_D2D1Shadow, shadowEffect.put()))) {
-            return;
-        }
-        shadowEffect->SetInput(0, shapeBmp.get());
-        shadowEffect->SetValue(D2D1_SHADOW_PROP_BLUR_STANDARD_DEVIATION,
-                               blurStdDev);
-        const float shadowAlpha = darkMode ? 0.52f : 0.32f;
-        shadowEffect->SetValue(
-            D2D1_SHADOW_PROP_COLOR,
-            D2D1::Vector4F(0.0f, 0.0f, 0.0f, shadowAlpha));
-        shadowEffect->SetValue(D2D1_SHADOW_PROP_OPTIMIZATION,
-                               static_cast<UINT32>(1));
-
-        dc->DrawImage(shadowEffect.get(),
-                      D2D1::Point2F(0.0f, 4.0f * scale));
-    });
-    return res;
-}
-
 // Local Shell GUIDs / property keys to keep linkage self-contained.
 constexpr PROPERTYKEY kPkeyAppUserModelId = {
     {0x9f4c2855, 0x9f79, 0x4b39, {0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3}},
@@ -1773,815 +1734,58 @@ wuc::CompositionPath MakeCompositionSquirclePath(float x,
     return wuc::CompositionPath(source);
 }
 
-// Apple continuous-curvature squircle for app icons (radius = 22.5% of side).
-winrt::com_ptr<ID2D1PathGeometry> BuildSquircle(D2D1_RECT_F rect) {
-    float w = rect.right - rect.left;
-    float h = rect.bottom - rect.top;
-    return BuildContinuousSquirclePath(rect.left, rect.top, w, h,
-                                       std::min(w, h) * 0.225f);
-}
-
-constexpr GUID kClsidD2D1DisplacementMap = {
-    0xedc48364,
-    0x0417,
-    0x4111,
-    {0x94, 0x50, 0x43, 0x84, 0x5f, 0xa9, 0xf8, 0x90}};
-constexpr GUID kClsidD2D1Crop = {
-    0xe23f7110,
-    0x0e9a,
-    0x4324,
-    {0xaf, 0x47, 0x6a, 0x2c, 0x0c, 0x46, 0xf3, 0x5b}};
-constexpr GUID kClsidD2D1Border = {
-    0x2a2d49c0,
-    0x4acf,
-    0x43c7,
-    {0x8c, 0x6a, 0x7c, 0x4a, 0x27, 0x87, 0x4d, 0x27}};
-constexpr GUID kClsidD2D1ColorMatrix = {
-    0x921f03d6,
-    0x641c,
-    0x47df,
-    {0x85, 0x2d, 0xb4, 0xbb, 0x61, 0x53, 0xae, 0x11}};
-constexpr GUID kClsidD2D12DAffineTransform = {
-    0x6aa97485,
-    0x6354,
-    0x4cfc,
-    {0x90, 0x8c, 0xe4, 0xa7, 0x4f, 0x62, 0xc9, 0x6c}};
-
-extern bool g_quitting;
-HWND GetGlassNotifyHwnd();
 HWND GlassPanelWindow();
-
-struct D2DMultithreadLock {
-    ID2D1Multithread* lock = nullptr;
-    explicit D2DMultithreadLock(ID2D1Multithread* l) : lock(l) {
-        if (lock) {
-            lock->Enter();
-        }
-    }
-    ~D2DMultithreadLock() {
-        if (lock) {
-            lock->Leave();
-        }
-    }
-};
-
-struct LiquidCaptureWorker {
-    winrt::com_ptr<ID3D11Device> device;
-    winrt::com_ptr<ID3D11DeviceContext> context;
-    winrt::com_ptr<IDXGIOutputDuplication> duplication;
-    winrt::com_ptr<ID3D11Texture2D> sharedTex;
-    winrt::com_ptr<IDXGIKeyedMutex> sharedLock;
-    RECT screenRect{};
-    std::atomic<bool> stop{false};
-    std::atomic<uint64_t> copied{0};
-    DWORD intervalMs=33;
-    enum State : int { Running = 0, Lost = 1, Failed = 2 };
-    std::atomic<int> state{Running};
-    std::atomic<HRESULT> error{S_OK};
-    std::mutex copyRectMutex;
-    RECT pendingCopyRect{};
-    bool pendingCopyValid = false;
-    bool pendingCopyFull = true;
-};
-
-struct LiquidCaptureState {
-    HMONITOR monitor = nullptr;
-    RECT screenRect{};
-    std::shared_ptr<LiquidCaptureWorker> worker;
-    HANDLE workerThread = nullptr;
-    winrt::com_ptr<ID3D11Texture2D> openedSharedTex;
-    winrt::com_ptr<IDXGIKeyedMutex> openedSharedLock;
-    uint64_t takenCopies = 0;
-
-    winrt::com_ptr<ID3D11Texture2D> desktopTex;
-    uint64_t frameId = 0;
-
-    bool useGdi = false;
-    ULONGLONG workerStartMs = 0;
-    UINT gdiInterval = 0;
-    std::vector<UINT32> gdiPixels, gdiNext;
-    int gdiWidth=0, gdiHeight=0;
-
-    bool excludedApplied = false;
-    ULONGLONG excludedAtMs = 0;
-    ULONGLONG retryAtMs = 0;
-    bool unsupported = false;
-    bool loggedFail = false;
-    bool frozen = false;
-    int consecutiveFailures = 0;
-
-    std::atomic<bool> framePosted{false};
-    std::atomic<bool> watching{false};
-
-    std::atomic<bool> forceFullCopy{true};
-
-    std::mutex regionsMutex;
-    std::vector<RECT> watchedRegions;
-    std::vector<RECT> lastUiRegions;
-    RECT lastCoveredRect{};
-};
-
-LiquidCaptureState g_liquidCapture;
-
-void UpdateLiquidCaptureWatchedRegions(const std::vector<RECT>& regions) {
-    auto& prev = g_liquidCapture.lastUiRegions;
-    if (prev.size() == regions.size()) {
-        bool same = true;
-        for (size_t i = 0; i < regions.size(); ++i) {
-            if (!EqualRect(&prev[i], &regions[i])) {
-                same = false;
-                break;
-            }
-        }
-        if (same) {
-            return;
-        }
-    }
-    prev = regions;
-    RECT newBounds{};
-    for (const auto& r : regions) {
-        if (r.right > r.left && r.bottom > r.top) {
-            if (IsRectEmpty(&newBounds)) {
-                newBounds = r;
-            } else {
-                UnionRect(&newBounds, &newBounds, &r);
-            }
-        }
-    }
-    if (!IsRectEmpty(&newBounds)) {
-        RECT inter{};
-        if (IsRectEmpty(&g_liquidCapture.lastCoveredRect) ||
-            !IntersectRect(&inter, &newBounds, &g_liquidCapture.lastCoveredRect) ||
-            !EqualRect(&inter, &newBounds)) {
-            g_liquidCapture.forceFullCopy.store(true, std::memory_order_release);
-        }
-        g_liquidCapture.lastCoveredRect = newBounds;
-    }
-    std::lock_guard<std::mutex> lock(g_liquidCapture.regionsMutex);
-    g_liquidCapture.watchedRegions = regions;
-}
-
-bool DuplicationChangedNearWatched(IDXGIOutputDuplication* dup,
-                                   const RECT& screenRect,
-                                   const DXGI_OUTDUPL_FRAME_INFO& info,
-                                   std::vector<BYTE>& metaBuf,
-                                   std::vector<RECT>& regions) {
-    if (!info.TotalMetadataBufferSize) {
-        return true;
-    }
-    {
-        std::lock_guard<std::mutex> lock(g_liquidCapture.regionsMutex);
-        regions = g_liquidCapture.watchedRegions;
-    }
-    if (regions.empty()) {
-        return true;
-    }
-    for (auto& r : regions) {
-        OffsetRect(&r, -screenRect.left, -screenRect.top);
-    }
-
-    metaBuf.resize(info.TotalMetadataBufferSize);
-    UINT sz = 0;
-    RECT hit{};
-    auto* moves = reinterpret_cast<DXGI_OUTDUPL_MOVE_RECT*>(metaBuf.data());
-    if (FAILED(dup->GetFrameMoveRects(static_cast<UINT>(metaBuf.size()), moves,
-                                      &sz))) {
-        return true;
-    }
-    UINT moveCount = sz / sizeof(DXGI_OUTDUPL_MOVE_RECT);
-    for (UINT i = 0; i < moveCount; ++i) {
-        for (const auto& r : regions) {
-            if (IntersectRect(&hit, &moves[i].DestinationRect, &r)) {
-                return true;
-            }
-        }
-    }
-    auto* dirty = reinterpret_cast<RECT*>(metaBuf.data());
-    if (FAILED(dup->GetFrameDirtyRects(static_cast<UINT>(metaBuf.size()), dirty,
-                                       &sz))) {
-        return true;
-    }
-    UINT dirtyCount = sz / sizeof(RECT);
-    for (UINT i = 0; i < dirtyCount; ++i) {
-        for (const auto& r : regions) {
-            if (IntersectRect(&hit, &dirty[i], &r)) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-void PostGlassFrameWake() {
-    HWND hwnd = GetGlassNotifyHwnd();
-    if (hwnd && !g_liquidCapture.framePosted.exchange(true)) {
-        if (!PostMessageW(hwnd, kWmAppGlassFrame, 0, 0)) {
-            g_liquidCapture.framePosted = false;
-        }
-    }
-}
-
-DWORD WINAPI LiquidCaptureThreadProc(LPVOID param) {
-    auto* holder = static_cast<std::shared_ptr<LiquidCaptureWorker>*>(param);
-    auto w = *holder;
-    delete holder;
-
-    bool first = true;
-    bool missed = false;
-    std::vector<BYTE> metaBuf;
-    std::vector<RECT> regionsBuf;
-    try {
-        while (!w->stop.load(std::memory_order_relaxed)) {
-            if (!first && !g_liquidCapture.watching.load(std::memory_order_relaxed)) {
-                Sleep(25);
-                continue;
-            }
-            DXGI_OUTDUPL_FRAME_INFO info{};
-            winrt::com_ptr<IDXGIResource> res;
-            HRESULT hr = w->duplication->AcquireNextFrame(45, &info, res.put());
-            if (hr == DXGI_ERROR_WAIT_TIMEOUT) {
-                continue;
-            }
-            if (FAILED(hr)) {
-                w->state = LiquidCaptureWorker::Lost;
-                break;
-            }
-            bool doFull =
-                std::exchange(first, false) ||
-                g_liquidCapture.forceFullCopy.exchange(false, std::memory_order_acq_rel);
-            bool copiedFrame = false;
-            bool lost = false;
-            {
-                struct FrameGuard {
-                    IDXGIOutputDuplication* dup;
-                    ~FrameGuard() { dup->ReleaseFrame(); }
-                } guard{w->duplication.get()};
-
-                do {
-                    bool keep =
-                        doFull || std::exchange(missed, false) ||
-                        (info.LastPresentTime.QuadPart != 0 &&
-                         DuplicationChangedNearWatched(w->duplication.get(),
-                                                       w->screenRect, info, metaBuf,
-                                                       regionsBuf));
-                    if (!keep || w->stop.load(std::memory_order_relaxed)) {
-                        break;
-                    }
-                    auto tex = res.try_as<ID3D11Texture2D>();
-                    if (!tex) {
-                        break;
-                    }
-                    D3D11_TEXTURE2D_DESC srcDesc{}, dstDesc{};
-                    tex->GetDesc(&srcDesc);
-                    w->sharedTex->GetDesc(&dstDesc);
-                    if (srcDesc.Format != dstDesc.Format ||
-                        srcDesc.Width != dstDesc.Width ||
-                        srcDesc.Height != dstDesc.Height) {
-                        w->state = LiquidCaptureWorker::Lost;
-                        lost = true;
-                        break;
-                    }
-
-                    RECT copyRc = w->screenRect;
-                    bool copyFull = doFull;
-                    if (!copyFull) {
-                        {
-                            std::lock_guard<std::mutex> lock(
-                                g_liquidCapture.regionsMutex);
-                            regionsBuf = g_liquidCapture.watchedRegions;
-                        }
-                        RECT bounds{};
-                        for (const auto& r : regionsBuf) {
-                            if (r.right > r.left && r.bottom > r.top) {
-                                if (IsRectEmpty(&bounds)) {
-                                    bounds = r;
-                                } else {
-                                    UnionRect(&bounds, &bounds, &r);
-                                }
-                            }
-                        }
-                        if (!IsRectEmpty(&bounds)) {
-                            InflateRect(&bounds, 64, 64);
-                            RECT clamped{};
-                            if (IntersectRect(&clamped, &bounds, &w->screenRect) &&
-                                clamped.right > clamped.left &&
-                                clamped.bottom > clamped.top) {
-                                copyRc = clamped;
-                            } else {
-                                break;
-                            }
-                        } else {
-                            copyFull = true;
-                        }
-                    }
-
-                    HRESULT syncHr = w->sharedLock->AcquireSync(0, 50);
-                    if (syncHr == static_cast<HRESULT>(WAIT_TIMEOUT)) {
-                        missed = true;
-                        if (doFull) {
-                            g_liquidCapture.forceFullCopy.store(
-                                true, std::memory_order_release);
-                        }
-                        break;
-                    }
-                    if (syncHr != S_OK) {
-                        w->state = LiquidCaptureWorker::Lost;
-                        lost = true;
-                        break;
-                    }
-                    if (copyFull) {
-                        w->context->CopyResource(w->sharedTex.get(), tex.get());
-                    } else {
-                        D3D11_BOX box{
-                            static_cast<UINT>(std::max<LONG>(0, copyRc.left - w->screenRect.left)),
-                            static_cast<UINT>(std::max<LONG>(0, copyRc.top - w->screenRect.top)),
-                            0,
-                            static_cast<UINT>(std::min<LONG>(dstDesc.Width, copyRc.right - w->screenRect.left)),
-                            static_cast<UINT>(std::min<LONG>(dstDesc.Height, copyRc.bottom - w->screenRect.top)),
-                            1};
-                        if (box.right > box.left && box.bottom > box.top) {
-                            w->context->CopySubresourceRegion(
-                                w->sharedTex.get(), 0, box.left, box.top, 0,
-                                tex.get(), 0, &box);
-                        }
-                    }
-                    w->sharedLock->ReleaseSync(0);
-
-                    {
-                        std::lock_guard<std::mutex> lock(w->copyRectMutex);
-                        if (copyFull) {
-                            w->pendingCopyFull = true;
-                            w->pendingCopyRect = w->screenRect;
-                            w->pendingCopyValid = true;
-                        } else if (!w->pendingCopyFull) {
-                            if (!w->pendingCopyValid) {
-                                w->pendingCopyRect = copyRc;
-                                w->pendingCopyValid = true;
-                            } else {
-                                UnionRect(&w->pendingCopyRect, &w->pendingCopyRect,
-                                          &copyRc);
-                            }
-                        }
-                    }
-
-                    w->copied.fetch_add(1, std::memory_order_release);
-                    copiedFrame = true;
-                    if (g_liquidCapture.watching.load(std::memory_order_relaxed)) {
-                        PostGlassFrameWake();
-                    }
-                } while (false);
-            }
-            if (lost) {
-                break;
-            }
-            if (!w->stop.load(std::memory_order_relaxed)) {
-                // Limit copies, not just the drawing rate. Check for close while throttled.
-                DWORD wait=copiedFrame ? w->intervalMs : 10u;
-                while (wait && !w->stop.load(std::memory_order_relaxed)) {
-                    DWORD part=std::min<DWORD>(10u,wait);
-                    Sleep(part);
-                    wait-=part;
-                }
-            }
-        }
-    } catch (...) {
-        w->error = winrt::to_hresult();
-        w->state = LiquidCaptureWorker::Failed;
-    }
-    if (!w->stop.load(std::memory_order_relaxed)) PostGlassFrameWake();
-    w->sharedLock = nullptr;
-    w->sharedTex = nullptr;
-    w->duplication = nullptr;
-    w->context = nullptr;
-    w->device = nullptr;
-    return 0;
-}
-
-void StopLiquidCaptureWorker() {
-    auto& c = g_liquidCapture;
-    if (c.worker) {
-        c.worker->stop.store(true, std::memory_order_release);
-    }
-    if (c.workerThread) {
-        WaitForSingleObject(c.workerThread, 1500);
-        CloseHandle(c.workerThread);
-        c.workerThread = nullptr;
-    }
-    c.worker.reset();
-    c.openedSharedLock = nullptr;
-    c.openedSharedTex = nullptr;
-    c.takenCopies = 0;
-}
-
-void ShutdownLiquidCapture() {
-    g_liquidCapture.watching = false;
-    StopLiquidCaptureWorker();
-    g_liquidCapture.desktopTex = nullptr;
-    g_liquidCapture.frameId = 0;
-    g_liquidCapture.excludedApplied = false;
-    g_liquidCapture.frozen = false;
-    g_liquidCapture.unsupported = false;
-    g_liquidCapture.useGdi = false;
-    std::vector<UINT32>().swap(g_liquidCapture.gdiPixels);
-    std::vector<UINT32>().swap(g_liquidCapture.gdiNext);
-    g_liquidCapture.gdiWidth=g_liquidCapture.gdiHeight=0;
-    g_liquidCapture.loggedFail = false;
-    g_liquidCapture.consecutiveFailures = 0;
-    g_liquidCapture.lastCoveredRect = {};
-    g_liquidCapture.lastUiRegions.clear();
-    g_liquidCapture.framePosted=false;
-    g_liquidCapture.forceFullCopy=true;
-    g_liquidCapture.retryAtMs=0;
-    g_liquidCapture.excludedAtMs=0;
-}
-
+HWND centerShade=nullptr;
 bool WantOpticalLiquidGlass() {
     return !g_settings.pureBlur && !g_quitting && GlassPanelWindow()!=nullptr;
 }
 
-HWND centerShade=nullptr;
-bool SetPanelOpticalCapture(bool enable) {
-    auto& c=g_liquidCapture;
-    HWND panel=GlassPanelWindow();
-    if (!panel) return false;
-    const DWORD desired=enable ? kWdaExcludeFromCapture : WDA_NONE;
-    DWORD actual=WDA_NONE;
-    if (!SetWindowDisplayAffinity(panel,desired) ||
-        !GetWindowDisplayAffinity(panel,&actual) || actual!=desired) {
-        if (enable) {
-            SetWindowDisplayAffinity(panel,WDA_NONE);
-            c.excludedApplied=false;
-        }
-        Wh_Log(L"Cannot switch optical capture, using compositor backdrop");
-        return false;
+// One top-down DIB, owned and released on the panel thread.
+struct LiquidCaptureState {
+    int width=0,height=0;
+    HDC memory=nullptr;
+    HBITMAP bitmap=nullptr;
+    HGDIOBJ previous=nullptr;
+    void* bits=nullptr;
+    void clear() {
+        if (memory && previous && previous!=HGDI_ERROR) SelectObject(memory,previous);
+        if (memory) DeleteDC(memory);
+        if (bitmap) DeleteObject(bitmap);
+        *this={};
     }
-    if (centerShade) SetWindowDisplayAffinity(centerShade,desired);
-    c.excludedApplied=enable;
-    c.excludedAtMs=GetTickCount64();
-    c.retryAtMs=c.excludedAtMs+75;
-    c.forceFullCopy.store(true,std::memory_order_release);
-    return true;
-}
-
-bool StartLiquidCaptureForPrimaryMonitor() {
-    auto& c = g_liquidCapture;
-    if (!g_gfx.d3dDevice || !g_gfx.d3dContext) {
-        return false;
-    }
-    HMONITOR mon = GetPrimaryMonitor();
-    if (!mon) {
-        return false;
-    }
-    c.monitor = mon;
-
-    winrt::com_ptr<IDXGIDevice> dxgiDev;
-    if (FAILED(g_gfx.d3dDevice->QueryInterface(IID_PPV_ARGS(dxgiDev.put())))) {
-        return false;
-    }
-    winrt::com_ptr<IDXGIAdapter> adapter;
-    if (FAILED(dxgiDev->GetAdapter(adapter.put())) || !adapter) {
-        return false;
-    }
-
-    winrt::com_ptr<IDXGIOutput> output;
-    for (UINT i = 0; SUCCEEDED(adapter->EnumOutputs(i, output.put()));
-         ++i, output = nullptr) {
-        DXGI_OUTPUT_DESC desc{};
-        if (FAILED(output->GetDesc(&desc)) || desc.Monitor != mon) {
-            continue;
-        }
-        auto output1 = output.try_as<IDXGIOutput1>();
-        if (!output1) {
-            c.unsupported = true;
-            return false;
-        }
-
-        auto w = std::make_shared<LiquidCaptureWorker>();
-        w->intervalMs=1000u/g_settings.tileFps;
-        D3D_FEATURE_LEVEL levels[] = {
-            D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0,
-            D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
-        D3D_FEATURE_LEVEL obtained{};
-        HRESULT hr = D3D11CreateDevice(
-            adapter.get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, 0, levels,
-            ARRAYSIZE(levels), D3D11_SDK_VERSION, w->device.put(), &obtained,
-            w->context.put());
-        if (FAILED(hr)) {
-            return false;
-        }
-
-        hr = output1->DuplicateOutput(w->device.get(), w->duplication.put());
-        if (FAILED(hr)) {
-            if (!std::exchange(c.loggedFail, true)) {
-                Wh_Log(L"Liquid Glass DXGI DuplicateOutput failed (0x%08X), "
-                       L"using fallback blur",
-                       (unsigned)hr);
+    const UINT32* read(RECT area) {
+        const int w=area.right-area.left,h=area.bottom-area.top;
+        if (w<2 || h<2 || size_t(w)*h>12000000) return nullptr;
+        HDC screen=GetDC(nullptr);
+        if (!screen) return nullptr;
+        if (w!=width || h!=height) {
+            clear();
+            BITMAPINFO bi{};
+            bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+            bi.bmiHeader.biWidth=w;
+            bi.bmiHeader.biHeight=-h;
+            bi.bmiHeader.biPlanes=1;
+            bi.bmiHeader.biBitCount=32;
+            bi.bmiHeader.biCompression=BI_RGB;
+            memory=CreateCompatibleDC(screen);
+            bitmap=CreateDIBSection(screen,&bi,DIB_RGB_COLORS,&bits,nullptr,0);
+            if (memory && bitmap && bits) previous=SelectObject(memory,bitmap);
+            if (!previous || previous==HGDI_ERROR) {
+                clear();
+                ReleaseDC(nullptr,screen);
+                return nullptr;
             }
-            return false;
+            width=w; height=h;
         }
-
-        DXGI_OUTDUPL_DESC dupDesc{};
-        w->duplication->GetDesc(&dupDesc);
-        if (dupDesc.Rotation != DXGI_MODE_ROTATION_IDENTITY &&
-            dupDesc.Rotation != DXGI_MODE_ROTATION_UNSPECIFIED) {
-            c.unsupported = true;
-            Wh_Log(L"Liquid Glass: rotated display not supported, using blur");
-            return false;
-        }
-
-        c.screenRect = w->screenRect = desc.DesktopCoordinates;
-        LONG monW = c.screenRect.right - c.screenRect.left;
-        LONG monH = c.screenRect.bottom - c.screenRect.top;
-        if (monW <= 0 || monH <= 0) {
-            return false;
-        }
-
-        D3D11_TEXTURE2D_DESC td{};
-        td.Width = static_cast<UINT>(monW);
-        td.Height = static_cast<UINT>(monH);
-        td.MipLevels = 1;
-        td.ArraySize = 1;
-        td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-        td.SampleDesc = {1, 0};
-        td.Usage = D3D11_USAGE_DEFAULT;
-        td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-        td.MiscFlags = D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX;
-        if (FAILED(w->device->CreateTexture2D(&td, nullptr,
-                                              w->sharedTex.put()))) {
-            return false;
-        }
-        w->sharedLock = w->sharedTex.try_as<IDXGIKeyedMutex>();
-        auto sharedRes = w->sharedTex.try_as<IDXGIResource>();
-        HANDLE sharedHandle = nullptr;
-        if (!w->sharedLock || !sharedRes ||
-            FAILED(sharedRes->GetSharedHandle(&sharedHandle)) ||
-            !sharedHandle) {
-            return false;
-        }
-
-        winrt::com_ptr<ID3D11Texture2D> opened;
-        if (FAILED(g_gfx.d3dDevice->OpenSharedResource(
-                sharedHandle, __uuidof(ID3D11Texture2D), opened.put_void())) ||
-            !opened) {
-            return false;
-        }
-        auto openedLock = opened.try_as<IDXGIKeyedMutex>();
-        if (!openedLock) {
-            return false;
-        }
-
-        StopLiquidCaptureWorker();
-        auto* arg = new std::shared_ptr<LiquidCaptureWorker>(w);
-        HANDLE th = CreateThread(nullptr, 0, LiquidCaptureThreadProc, arg, 0,
-                                 nullptr);
-        if (!th) {
-            delete arg;
-            return false;
-        }
-        c.worker = w;
-        c.workerThread = th;
-        c.openedSharedTex = opened;
-        c.openedSharedLock = openedLock;
-        c.takenCopies = 0;
-        c.loggedFail = false;
-        Wh_Log(L"Liquid Glass DXGI capture active (%ldx%ld)", monW, monH);
-        return true;
-    }
-
-    c.unsupported = true;
-    return false;
-}
-
-bool GrabScreen(const RECT& rc, std::vector<UINT32>& out) {
-    const int w = rc.right - rc.left, h = rc.bottom - rc.top;
-    if (w <= 0 || h <= 0) return false;
-    HDC screen = GetDC(nullptr);
-    if (!screen) return false;
-    HDC mem = CreateCompatibleDC(screen);
-    BITMAPINFO info{};
-    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    info.bmiHeader.biWidth = w;
-    info.bmiHeader.biHeight = -h;
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
-    HBITMAP bmp = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits,
-                                   nullptr, 0);
-    bool ok = false;
-    if (mem && bmp && bits) {
-        auto old = SelectObject(mem, bmp);
-        ok = BitBlt(mem, 0, 0, w, h, screen, rc.left, rc.top, SRCCOPY) != FALSE;
-        if (ok) {
-            GdiFlush();
-            auto* pixels = static_cast<const UINT32*>(bits);
-            out.assign(pixels, pixels + size_t(w) * h);
-        }
-        SelectObject(mem, old);
-    }
-    if (bmp) DeleteObject(bmp);
-    if (mem) DeleteDC(mem);
-    ReleaseDC(nullptr, screen);
-    return ok;
-}
-
-// Fallback for PCs where desktop duplication fails: copy only the pixels
-// behind our controls with GDI and bump frameId when they change.
-void GdiCaptureStep() {
-    auto& c = g_liquidCapture;
-    // Only sample the window rectangle after confirming capture exclusion.
-    DWORD affinity = WDA_NONE;
-    HWND panel = GlassPanelWindow();
-    if (!panel || !GetWindowDisplayAffinity(panel, &affinity) ||
-        affinity != kWdaExcludeFromCapture || !g_gfx.d3dDevice) {
-        return;
-    }
-    RECT r{};
-    if (!GetWindowRect(panel,&r)) return;
-    int w=r.right-r.left,h=r.bottom-r.top;
-    if (w<2 || h<2 || size_t(w)*h>12000000 || !GrabScreen(r,c.gdiNext)) return;
-    if (w!=c.gdiWidth || h!=c.gdiHeight || c.gdiNext!=c.gdiPixels) {
-        c.gdiWidth=w;
-        c.gdiHeight=h;
-        c.gdiPixels.swap(c.gdiNext);
-        ++c.frameId;
-    }
-}
-
-bool EnsureLiquidCaptureReady() {
-    auto& c = g_liquidCapture;
-    if (!WantOpticalLiquidGlass() || c.frozen || !c.excludedApplied) return false;
-    const ULONGLONG now=GetTickCount64();
-    if (now<c.excludedAtMs+75) return false;
-    if (!c.useGdi &&
-        (g_settings.compatCapture || c.unsupported ||
-         c.consecutiveFailures >= 3 ||
-         (c.worker && !c.desktopTex && now > c.workerStartMs + 1500))) {
-        StopLiquidCaptureWorker();
-        c.useGdi = true;
-        c.desktopTex = nullptr;
-        Wh_Log(L"Liquid Glass: using the GDI compatibility capture");
-    }
-    if (c.useGdi) {
-        GdiCaptureStep();
-        return !c.gdiPixels.empty();
-    }
-    if (c.worker) {
-        int st = c.worker->state.load(std::memory_order_acquire);
-        if (st == LiquidCaptureWorker::Lost) {
-            StopLiquidCaptureWorker();
-            ++c.consecutiveFailures;
-            c.retryAtMs = now + 250;
-            return false;
-        }
-        if (st == LiquidCaptureWorker::Failed) {
-            StopLiquidCaptureWorker();
-            c.consecutiveFailures++;
-            c.retryAtMs = now + 2000;
-            return false;
-        }
-        uint64_t copied = c.worker->copied.load(std::memory_order_acquire);
-        if (copied != c.takenCopies && c.openedSharedTex &&
-            c.openedSharedLock && g_gfx.d3dDevice && g_gfx.d3dContext) {
-            D3D11_TEXTURE2D_DESC desc{}, have{};
-            c.openedSharedTex->GetDesc(&desc);
-            if (c.desktopTex) {
-                c.desktopTex->GetDesc(&have);
-            }
-            winrt::com_ptr<ID3D11Texture2D> target = c.desktopTex;
-            bool newTarget =
-                (!target || have.Width != desc.Width ||
-                 have.Height != desc.Height || have.Format != desc.Format);
-            if (newTarget) {
-                desc.BindFlags = 0;
-                desc.CPUAccessFlags = 0;
-                desc.MiscFlags = 0;
-                target = nullptr;
-                if (FAILED(g_gfx.d3dDevice->CreateTexture2D(&desc, nullptr,
-                                                            target.put()))) {
-                    return false;
-                }
-                g_liquidCapture.forceFullCopy.store(true,
-                                                    std::memory_order_release);
-            }
-            {
-                D2DMultithreadLock lock(g_gfx.d2dMultithread.get());
-                if (c.openedSharedLock->AcquireSync(0, 0) == S_OK) {
-                    RECT copyRc{};
-                    bool copyFull = true;
-                    bool copyValid = false;
-                    {
-                        std::lock_guard<std::mutex> rlock(
-                            c.worker->copyRectMutex);
-                        copyFull = c.worker->pendingCopyFull || newTarget;
-                        copyRc = c.worker->pendingCopyRect;
-                        copyValid = c.worker->pendingCopyValid;
-                        c.worker->pendingCopyFull = false;
-                        c.worker->pendingCopyValid = false;
-                    }
-                    if (copyFull || !copyValid || newTarget) {
-                        g_gfx.d3dContext->CopyResource(
-                            target.get(), c.openedSharedTex.get());
-                    } else {
-                        D3D11_BOX box{
-                            static_cast<UINT>(std::max<LONG>(0, copyRc.left - c.screenRect.left)),
-                            static_cast<UINT>(std::max<LONG>(0, copyRc.top - c.screenRect.top)),
-                            0,
-                            static_cast<UINT>(std::min<LONG>(desc.Width, copyRc.right - c.screenRect.left)),
-                            static_cast<UINT>(std::min<LONG>(desc.Height, copyRc.bottom - c.screenRect.top)),
-                            1};
-                        if (box.right > box.left && box.bottom > box.top) {
-                            g_gfx.d3dContext->CopySubresourceRegion(
-                                target.get(), 0, box.left, box.top, 0,
-                                c.openedSharedTex.get(), 0, &box);
-                        }
-                    }
-                    c.openedSharedLock->ReleaseSync(0);
-                    c.desktopTex = target;
-                    c.frameId++;
-                    c.takenCopies = copied;
-                    c.consecutiveFailures = 0;
-                }
-            }
-        }
-        return c.desktopTex != nullptr;
-    }
-
-    if (now >= c.retryAtMs) {
-        if (StartLiquidCaptureForPrimaryMonitor()) {
-            c.workerStartMs = now;
-        } else {
-            c.consecutiveFailures++;
-            c.retryAtMs = now + 500;
-        }
-    }
-    return c.desktopTex != nullptr;
-}
-
-struct LiquidGlassPlate {
-    wuc::CompositionDrawingSurface surface{nullptr};
-    wuc::CompositionSurfaceBrush brush{nullptr};
-    wuc::SpriteVisual visual{nullptr};
-    SIZE surfaceSize{};
-
-    winrt::com_ptr<ID3D11Texture2D> behindTex;
-    winrt::com_ptr<ID2D1Bitmap1> behindBmp;
-    winrt::com_ptr<ID2D1Bitmap1> mapBmp;
-    SIZE mapCap{};
-    std::vector<float> mapPixels;
-    float mapScale = 1.0f;
-    std::array<float, 11> mapKey{};
-
-    // Cached D2D1 effect graph (zero per-frame CreateEffect churn!)
-    ID2D1DeviceContext* fxDc = nullptr;
-    winrt::com_ptr<ID2D1Effect> fxCrop;
-    winrt::com_ptr<ID2D1Effect> fxBorder;
-    winrt::com_ptr<ID2D1Effect> fxMapScale;
-    winrt::com_ptr<ID2D1Effect> fxDisp, inputBlur;
-    winrt::com_ptr<ID2D1Effect> fxSat;
-
-    std::array<float, 5> lastRect{};
-    uint64_t lastFrameId = 0;
-    uint32_t lastStyleSig = 0;
-    ULONGLONG lastDrawTick = 0;
-    bool dirty = true;
-    bool active = false;
-
-    void ClearEffects() {
-        fxDc = nullptr;
-        fxCrop = nullptr;
-        fxBorder = nullptr;
-        fxMapScale = nullptr;
-        fxDisp = nullptr;
-        inputBlur=nullptr;
-        fxSat = nullptr;
-    }
-
-    void ResetGpuResources() {
-        ClearEffects();
-        behindBmp = nullptr;
-        behindTex = nullptr;
-        mapBmp = nullptr;
-        mapCap = {};
-        mapKey = {};
-        surface = nullptr;
-        surfaceSize = {};
-        if (brush) {
-            brush.Surface(nullptr);
-        }
-        dirty = true;
-        active = false;
-    }
-
-    void Shutdown() {
-        ResetGpuResources();
-        visual = nullptr;
-        brush = nullptr;
+        bool ok=BitBlt(memory,0,0,w,h,screen,area.left,area.top,SRCCOPY|CAPTUREBLT)!=FALSE;
+        if (ok) ok=GdiFlush()!=FALSE;
+        ReleaseDC(nullptr,screen);
+        if (!ok) { clear(); return nullptr; }
+        return static_cast<const UINT32*>(bits);
     }
 };
-
-inline LONG RoundUpAlign(LONG val, LONG step) {
-    return ((val + step - 1) / step) * step;
-}
+LiquidCaptureState g_liquidCapture;
+void ShutdownLiquidCapture() { g_liquidCapture.clear(); }
 
 float ComputeRimShiftCurve(float u) {
     switch (g_settings.glassRefraction) {
@@ -2593,523 +1797,8 @@ float ComputeRimShiftCurve(float u) {
             return 0.5f * u * u;
         case GlassRefraction::Lens:
         default:
-            // Smooth convex liquid-glass lens curve.
-            return 2.0f * u * u;
+            return g_settings.lensCurve==200 ? u*u : std::pow(u,.01f*g_settings.lensCurve);
     }
-}
-
-float BuildLiquidGlassMap(std::vector<float>& pixels,
-                          int w,
-                          int h,
-                          float sx,
-                          float sy,
-                          float sw,
-                          float sh,
-                          float radius,
-                          float scale,
-                          float rimDepthMul = 1.0f,
-                          float strengthMul = 1.0f) {
-    float depthPx =
-        static_cast<float>(g_settings.glassEdgeDepth) * scale * rimDepthMul;
-    float strength =
-        (static_cast<float>(g_settings.glassEdgeStrength) / 100.0f) *
-        strengthMul;
-    float dispScale = std::max(4.0f * depthPx * std::max(strength, 0.2f), 1.0f);
-
-    pixels.assign(static_cast<size_t>(w) * static_cast<size_t>(h) * 4, 0.5f);
-    for (size_t i = 3; i < pixels.size(); i += 4) {
-        pixels[i] = 1.0f;
-    }
-
-    float halfW = sw * 0.5f;
-    float halfH = sh * 0.5f;
-    float cx = sx + halfW;
-    float cy = sy + halfH;
-    radius = std::clamp(radius, 0.0f, std::min(halfW, halfH));
-    float rim = std::min(depthPx, std::min(halfW, halfH) * 0.83f);
-    if (rim <= 0.5f || strength <= 0.001f) {
-        return dispScale;
-    }
-
-    float roundCorner = std::max(radius, rim);
-
-    auto bendPixel = [&](int x, int y) {
-        float px = (static_cast<float>(x) + 0.5f) - cx;
-        float py = (static_cast<float>(y) + 0.5f) - cy;
-        float ax = std::fabs(px);
-        float ay = std::fabs(py);
-
-        float qx = ax - (halfW - radius);
-        float qy = ay - (halfH - radius);
-        float ox = std::max(qx, 0.0f);
-        float oy = std::max(qy, 0.0f);
-        float depth = radius - std::min(std::max(qx, qy), 0.0f) -
-                      std::sqrt(ox * ox + oy * oy);
-        if (depth < 0.0f || depth >= rim) {
-            return;
-        }
-        float nx = std::max(ax - (halfW - roundCorner), 0.0f);
-        float ny = std::max(ay - (halfH - roundCorner), 0.0f);
-        float len = std::sqrt(nx * nx + ny * ny);
-        if (len <= 1e-5f) {
-            return;
-        }
-        float u = 1.0f - depth / rim;
-        float off = rim * ComputeRimShiftCurve(u) * strength / dispScale / len;
-        float* p = &pixels[(static_cast<size_t>(y) * static_cast<size_t>(w) +
-                            static_cast<size_t>(x)) *
-                           4];
-        p[0] = std::clamp(0.5f - std::copysign(nx, px) * off, 0.0f, 1.0f);
-        p[1] = std::clamp(0.5f - std::copysign(ny, py) * off, 0.0f, 1.0f);
-    };
-
-    int x0 = std::max(0, static_cast<int>(std::floor(sx)));
-    int x1 = std::min(w, static_cast<int>(std::ceil(sx + sw)));
-    int y0 = std::max(0, static_cast<int>(std::floor(sy)));
-    int y1 = std::min(h, static_cast<int>(std::ceil(sy + sh)));
-
-    float ends = halfW - radius - rim;
-    int innerLeft =
-        std::clamp(static_cast<int>(std::floor(cx - ends - 0.5f)) + 1, x0, x1);
-    int innerRight =
-        std::clamp(static_cast<int>(std::ceil(cx + ends - 0.5f)), innerLeft, x1);
-
-    for (int y = y0; y < y1; ++y) {
-        bool inBandY = std::fabs((static_cast<float>(y) + 0.5f) - cy) >=
-                       (halfH - rim);
-        for (int x = x0; x < x1; ++x) {
-            if (!inBandY && x == innerLeft) {
-                x = innerRight;
-            }
-            if (x >= x1) {
-                break;
-            }
-            bendPixel(x, y);
-        }
-    }
-    return dispScale;
-}
-
-template <typename T>
-void SetD2DEffectVal(ID2D1Effect* fx, UINT32 prop, const T& val) {
-    winrt::check_hresult(fx->SetValue(
-        prop, D2D1_PROPERTY_TYPE_UNKNOWN,
-        reinterpret_cast<const BYTE*>(&val), sizeof(val)));
-}
-
-winrt::com_ptr<ID2D1Effect> MakeD2DEffect(ID2D1DeviceContext* dc,
-                                          const GUID& clsid,
-                                          ID2D1Image* input) {
-    winrt::com_ptr<ID2D1Effect> fx;
-    winrt::check_hresult(dc->CreateEffect(clsid, fx.put()));
-    fx->SetInput(0, input, TRUE);
-    return fx;
-}
-
-winrt::com_ptr<ID2D1Image> GetD2DEffectOut(ID2D1Effect* fx) {
-    winrt::com_ptr<ID2D1Image> img;
-    fx->GetOutput(img.put());
-    return img;
-}
-
-struct LiquidGlassStyleParams {
-    float screenX = 0.0f;
-    float screenY = 0.0f;
-    float widthPx = 0.0f;
-    float heightPx = 0.0f;
-    float cornerRadiusPx = 0.0f;
-    float scale = 1.0f;
-    bool darkMode = true;
-    float rimDepthMul = 1.0f;
-    float strengthMul = 1.0f;
-};
-
-void DrawDeckGlassLighting(ID2D1DeviceContext* dc,
-                              const LiquidGlassStyleParams& p,
-                              ID2D1Geometry* clipGeom) {
-    const float w = p.widthPx;
-    const float h = p.heightPx;
-    const float s = p.scale;
-    const bool dark = p.darkMode;
-    auto makeGrad = [&](D2D1_POINT_2F a, D2D1_POINT_2F b,
-                        const D2D1_GRADIENT_STOP* stops, UINT32 count) {
-        winrt::com_ptr<ID2D1GradientStopCollection> coll;
-        winrt::com_ptr<ID2D1LinearGradientBrush> br;
-        if (SUCCEEDED(dc->CreateGradientStopCollection(stops, count,
-                                                       coll.put()))) {
-            dc->CreateLinearGradientBrush(
-                D2D1::LinearGradientBrushProperties(a, b), coll.get(),
-                br.put());
-        }
-        return br;
-    };
-
-    auto fillShape = [&](ID2D1Brush* br) {
-        if (!br) {
-            return;
-        }
-        if (clipGeom) {
-            dc->FillGeometry(clipGeom, br);
-        } else {
-            dc->FillRectangle(D2D1::RectF(0.0f, 0.0f, w, h), br);
-        }
-    };
-
-    // Upper highlight
-    {
-        float sheenH = std::max(2.0f, std::min(h * 0.20f, 15.0f * s));
-        D2D1_GRADIENT_STOP sheen[2] = {
-            {0.0f, D2D1::ColorF(0.92f, 0.96f, 1.0f, dark ? 0.065f : 0.24f)},
-            {1.0f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.0f)},
-        };
-        if (auto br = makeGrad(D2D1::Point2F(0, 0), D2D1::Point2F(0, sheenH),
-                               sheen, 2)) {
-            fillShape(br.get());
-        }
-    }
-
-    // Lower reflection
-    {
-        float bounceH = std::max(2.0f, std::min(h * 0.16f, 12.0f * s));
-        D2D1_GRADIENT_STOP bounce[2] = {
-            {0.0f, D2D1::ColorF(0.76f, 0.88f, 1.0f, 0.0f)},
-            {1.0f, D2D1::ColorF(0.76f, 0.88f, 1.0f, dark ? 0.055f : 0.12f)},
-        };
-        if (auto br = makeGrad(D2D1::Point2F(0, h - bounceH),
-                               D2D1::Point2F(0, h), bounce, 2)) {
-            fillShape(br.get());
-        }
-    }
-
-}
-
-uint32_t ComputeGlassStyleSignature(const LiquidGlassStyleParams& p) {
-    uint32_t h = 2166136261u;
-    auto mix = [&](uint32_t v) {
-        h ^= v;
-        h *= 16777619u;
-    };
-    mix(static_cast<uint32_t>(g_settings.glassRefraction));
-    mix(static_cast<uint32_t>(g_settings.glassEdgeDepth));
-    mix(static_cast<uint32_t>(g_settings.glassEdgeStrength));
-    mix(static_cast<uint32_t>(std::lround(p.scale*100.f)));
-    return h;
-}
-
-bool RenderLiquidGlassPlate(LiquidGlassPlate& plate,
-                            const LiquidGlassStyleParams& p) {
-    if (!g_gfx.compositor || !g_gfx.compGraphics || !g_gfx.d3dDevice ||
-        !g_gfx.d3dContext || !g_liquidCapture.desktopTex ||
-        p.widthPx < 2.0f || p.heightPx < 2.0f) {
-        return false;
-    }
-
-    uint32_t styleSig = ComputeGlassStyleSignature(p);
-    std::array<float, 5> curRect{p.screenX, p.screenY, p.widthPx, p.heightPx,
-                                 p.cornerRadiusPx};
-    if (!plate.dirty && plate.active && curRect == plate.lastRect &&
-        plate.lastFrameId == g_liquidCapture.frameId &&
-        plate.lastStyleSig == styleSig) {
-        return true;
-    }
-
-    const float sigma=g_settings.liquidBlur*p.scale;
-    const int pad=8+int(std::ceil(sigma*3));
-    LONG left = static_cast<LONG>(std::floor(p.screenX));
-    LONG top = static_cast<LONG>(std::floor(p.screenY));
-    float fx = p.screenX - static_cast<float>(left);
-    float fy = p.screenY - static_cast<float>(top);
-    SIZE surfSz{std::max(1L, static_cast<LONG>(std::ceil(p.widthPx))),
-                std::max(1L, static_cast<LONG>(std::ceil(p.heightPx)))};
-    SIZE areaSz{surfSz.cx + 1 + 2 * pad, surfSz.cy + 1 + 2 * pad};
-    RECT around{left - pad, top - pad, left - pad + areaSz.cx,
-                top - pad + areaSz.cy};
-    RECT valid{};
-    if (!IntersectRect(&valid, &around, &g_liquidCapture.screenRect)) {
-        return false;
-    }
-
-    D3D11_TEXTURE2D_DESC deskDesc{}, haveDesc{};
-    g_liquidCapture.desktopTex->GetDesc(&deskDesc);
-    if (plate.behindTex) {
-        plate.behindTex->GetDesc(&haveDesc);
-    }
-    if (!plate.behindTex || haveDesc.Format != deskDesc.Format ||
-        static_cast<LONG>(haveDesc.Width) < areaSz.cx ||
-        static_cast<LONG>(haveDesc.Height) < areaSz.cy) {
-        D3D11_TEXTURE2D_DESC td{};
-        td.Width = static_cast<UINT>(RoundUpAlign(areaSz.cx, 256));
-        td.Height = static_cast<UINT>(RoundUpAlign(areaSz.cy, 64));
-        td.MipLevels = 1;
-        td.ArraySize = 1;
-        td.Format = deskDesc.Format;
-        td.SampleDesc.Count = 1;
-        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        plate.behindTex = nullptr;
-        plate.behindBmp = nullptr;
-        if (FAILED(g_gfx.d3dDevice->CreateTexture2D(&td, nullptr,
-                                                    plate.behindTex.put()))) {
-            return false;
-        }
-    }
-
-    {
-        D2DMultithreadLock lock(g_gfx.d2dMultithread.get());
-        D3D11_BOX box{
-            static_cast<UINT>(valid.left - g_liquidCapture.screenRect.left),
-            static_cast<UINT>(valid.top - g_liquidCapture.screenRect.top),
-            0,
-            static_cast<UINT>(valid.right - g_liquidCapture.screenRect.left),
-            static_cast<UINT>(valid.bottom - g_liquidCapture.screenRect.top),
-            1};
-        g_gfx.d3dContext->CopySubresourceRegion(
-            plate.behindTex.get(), 0,
-            static_cast<UINT>(valid.left - around.left),
-            static_cast<UINT>(valid.top - around.top), 0,
-            g_liquidCapture.desktopTex.get(), 0, &box);
-    }
-    OffsetRect(&valid, -around.left, -around.top);
-
-    // Ensure CompositionDrawingSurface & SpriteVisual
-    if (!plate.surface) {
-        plate.surface = CreateDrawingSurface(static_cast<float>(surfSz.cx),
-                                             static_cast<float>(surfSz.cy));
-        if (!plate.surface) {
-            return false;
-        }
-        plate.surfaceSize = surfSz;
-    } else if (plate.surfaceSize.cx != surfSz.cx ||
-               plate.surfaceSize.cy != surfSz.cy) {
-        auto interop = plate.surface.as<ICompositionDrawingSurfaceInteropLocal>();
-        if (FAILED(interop->Resize(surfSz))) {
-            plate.surface = CreateDrawingSurface(static_cast<float>(surfSz.cx),
-                                                 static_cast<float>(surfSz.cy));
-            if (!plate.surface) {
-                return false;
-            }
-        }
-        plate.surfaceSize = surfSz;
-    }
-    if (!plate.brush) {
-        plate.brush = g_gfx.compositor.CreateSurfaceBrush(plate.surface);
-        plate.brush.Stretch(wuc::CompositionStretch::Fill);
-    } else {
-        plate.brush.Surface(plate.surface);
-    }
-    if (!plate.visual) {
-        plate.visual = g_gfx.compositor.CreateSpriteVisual();
-        plate.visual.Brush(plate.brush);
-    }
-    plate.visual.Size({p.widthPx, p.heightPx});
-
-    auto interop = plate.surface.as<ICompositionDrawingSurfaceInteropLocal>();
-    winrt::com_ptr<ID2D1DeviceContext> dc;
-    POINT offset{};
-    if (FAILED(interop->BeginDraw(nullptr, __uuidof(ID2D1DeviceContext),
-                                  dc.put_void(), &offset)) ||
-        !dc) {
-        return false;
-    }
-
-    bool ok = false;
-    try {
-        dc->SetDpi(96.0f, 96.0f);
-        if (!plate.behindBmp) {
-            D2D1_BITMAP_PROPERTIES1 bp{
-                {deskDesc.Format, D2D1_ALPHA_MODE_IGNORE},
-                96.0f,
-                96.0f,
-                D2D1_BITMAP_OPTIONS_NONE,
-                nullptr};
-            winrt::check_hresult(dc->CreateBitmapFromDxgiSurface(
-                plate.behindTex.as<IDXGISurface>().get(), &bp,
-                plate.behindBmp.put()));
-        }
-
-        // Rebuild half-res 32-bit float refraction map only when geometry/settings change
-        // (4x less CPU & GPU upload with identical smooth optical lens quality!)
-        int mapW = std::max(2, static_cast<int>((areaSz.cx + 1) / 2));
-        int mapH = std::max(2, static_cast<int>((areaSz.cy + 1) / 2));
-        float invScaleX = static_cast<float>(mapW) / static_cast<float>(areaSz.cx);
-        float invScaleY = static_cast<float>(mapH) / static_cast<float>(areaSz.cy);
-
-        std::array<float, 11> mKey{
-            static_cast<float>(mapW),
-            static_cast<float>(mapH),
-            (static_cast<float>(pad) + fx) * invScaleX,
-            (static_cast<float>(pad) + fy) * invScaleY,
-            p.widthPx * invScaleX,
-            p.heightPx * invScaleY,
-            p.cornerRadiusPx * invScaleX,
-            p.scale * invScaleX,
-            static_cast<float>(g_settings.glassRefraction),
-            static_cast<float>(g_settings.glassEdgeDepth) * p.rimDepthMul,
-            static_cast<float>(g_settings.glassEdgeStrength) * p.strengthMul};
-
-        if (!plate.mapBmp || mKey != plate.mapKey) {
-            plate.mapScale = BuildLiquidGlassMap(
-                plate.mapPixels, mapW, mapH, mKey[2], mKey[3], mKey[4], mKey[5],
-                mKey[6], mKey[7], p.rimDepthMul, p.strengthMul) /
-                             std::max(invScaleX, 0.25f);
-            if (!plate.mapBmp || plate.mapCap.cx < mapW ||
-                plate.mapCap.cy < mapH) {
-                plate.mapBmp = nullptr;
-                plate.mapCap = {RoundUpAlign(mapW, 128),
-                                RoundUpAlign(mapH, 64)};
-                D2D1_BITMAP_PROPERTIES1 mp{
-                    {DXGI_FORMAT_R32G32B32A32_FLOAT,
-                     D2D1_ALPHA_MODE_PREMULTIPLIED},
-                    96.0f,
-                    96.0f,
-                    D2D1_BITMAP_OPTIONS_NONE,
-                    nullptr};
-                winrt::check_hresult(dc->CreateBitmap(
-                    D2D1::SizeU(static_cast<UINT32>(plate.mapCap.cx),
-                                static_cast<UINT32>(plate.mapCap.cy)),
-                    nullptr, 0, &mp, plate.mapBmp.put()));
-            }
-            D2D1_RECT_U dstU{0, 0, static_cast<UINT32>(mapW),
-                             static_cast<UINT32>(mapH)};
-            winrt::check_hresult(plate.mapBmp->CopyFromMemory(
-                &dstU, plate.mapPixels.data(),
-                static_cast<UINT32>(mapW) * 16u));
-            plate.mapKey = mKey;
-        }
-
-        // Reuse cached D2D1 effects bound to this DeviceContext (zero per-frame CreateEffect churn!)
-        if (plate.fxDc != dc.get() || !plate.fxCrop) {
-            plate.ClearEffects();
-            plate.fxDc = dc.get();
-            winrt::check_hresult(
-                dc->CreateEffect(kClsidD2D1Crop, plate.fxCrop.put()));
-            winrt::check_hresult(
-                dc->CreateEffect(kClsidD2D1Border, plate.fxBorder.put()));
-            winrt::check_hresult(dc->CreateEffect(kClsidD2D12DAffineTransform,
-                                                  plate.fxMapScale.put()));
-            winrt::check_hresult(
-                dc->CreateEffect(kClsidD2D1DisplacementMap, plate.fxDisp.put()));
-            winrt::check_hresult(
-                dc->CreateEffect(kClsidD2D1ColorMatrix, plate.fxSat.put()));
-
-            SetD2DEffectVal(plate.fxCrop.get(), 1, static_cast<UINT32>(1));
-            SetD2DEffectVal(plate.fxMapScale.get(),
-                            D2D1_2DAFFINETRANSFORM_PROP_INTERPOLATION_MODE,
-                            D2D1_2DAFFINETRANSFORM_INTERPOLATION_MODE_LINEAR);
-            // Allow Direct2D to choose supported intermediate precision.
-            SetD2DEffectVal(plate.fxDisp.get(), 1, static_cast<UINT32>(0));
-            SetD2DEffectVal(plate.fxDisp.get(), 2, static_cast<UINT32>(1));
-        }
-
-        // 1. Crop valid on-screen pixels + Border clamp
-        plate.fxCrop->SetInput(0, plate.behindBmp.get(), TRUE);
-        D2D1_VECTOR_4F cropRect{static_cast<float>(valid.left),
-                                static_cast<float>(valid.top),
-                                static_cast<float>(valid.right),
-                                static_cast<float>(valid.bottom)};
-        SetD2DEffectVal(plate.fxCrop.get(), 0, cropRect);
-        plate.fxBorder->SetInputEffect(0, plate.fxCrop.get(), TRUE);
-        auto glassImg = GetD2DEffectOut(plate.fxBorder.get());
-
-        if(sigma>0.f) {
-            if(!plate.inputBlur)
-                winrt::check_hresult(dc->CreateEffect(kGaussianBlurEffectId,plate.inputBlur.put()));
-            plate.inputBlur->SetInput(0,glassImg.get(),TRUE);
-            SetD2DEffectVal(plate.inputBlur.get(),0,sigma);
-            SetD2DEffectVal(plate.inputBlur.get(),2,UINT32(1));
-            glassImg=GetD2DEffectOut(plate.inputBlur.get());
-        }
-        // 2. Half-res 32-bit float optical refraction scaled smoothly 2x
-        if (g_settings.glassEdgeStrength > 0) {
-            plate.fxMapScale->SetInput(0, plate.mapBmp.get(), TRUE);
-            D2D1::Matrix3x2F upMat = D2D1::Matrix3x2F::Scale(
-                static_cast<float>(areaSz.cx) / static_cast<float>(mapW),
-                static_cast<float>(areaSz.cy) / static_cast<float>(mapH));
-            SetD2DEffectVal(plate.fxMapScale.get(),
-                            D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX, upMat);
-            plate.fxDisp->SetInput(0, glassImg.get(), TRUE);
-            plate.fxDisp->SetInputEffect(1, plate.fxMapScale.get(), TRUE);
-            SetD2DEffectVal(plate.fxDisp.get(), 0, plate.mapScale);
-            glassImg = GetD2DEffectOut(plate.fxDisp.get());
-        }
-
-        // 4. Color vibrancy & light transmission through glass
-        {
-            plate.fxSat->SetInput(0, glassImg.get(), TRUE);
-            float sat = p.darkMode ? 1.20f : 1.14f;
-            float gain = p.darkMode ? 1.02f : 1.04f;
-            const float lw[3] = {0.2126f, 0.7152f, 0.0722f};
-            D2D1_MATRIX_5X4_F cm{};
-            for (int r = 0; r < 3; ++r) {
-                for (int cIdx = 0; cIdx < 3; ++cIdx) {
-                    cm.m[r][cIdx] =
-                        ((1.0f - sat) * lw[r] + (r == cIdx ? sat : 0.0f)) *
-                        gain;
-                }
-            }
-            cm.m[3][3] = 1.0f;
-            cm.m[4][0] = cm.m[4][1] = cm.m[4][2] = p.darkMode ? 0.004f : 0.012f;
-            SetD2DEffectVal(plate.fxSat.get(), 0, cm);
-            SetD2DEffectVal(plate.fxSat.get(), 2, static_cast<BOOL>(TRUE));
-            glassImg = GetD2DEffectOut(plate.fxSat.get());
-        }
-
-        dc->SetTransform(D2D1::Matrix3x2F::Translation(
-            static_cast<float>(offset.x), static_cast<float>(offset.y)));
-        D2D1_RECT_F bounds =
-            D2D1::RectF(0.0f, 0.0f, static_cast<float>(surfSz.cx),
-                        static_cast<float>(surfSz.cy));
-        dc->PushAxisAlignedClip(&bounds, D2D1_ANTIALIAS_MODE_ALIASED);
-        dc->Clear(D2D1::ColorF(0, 0, 0, 0));
-
-        winrt::com_ptr<ID2D1RoundedRectangleGeometry> squircleClip;
-        bool pushedLayer = false;
-        if (p.cornerRadiusPx > 0.5f) {
-            auto rr=D2D1::RoundedRect(D2D1::RectF(0,0,p.widthPx,p.heightPx),
-                                      p.cornerRadiusPx,p.cornerRadiusPx);
-            winrt::check_hresult(g_gfx.d2dFactory->CreateRoundedRectangleGeometry(&rr,squircleClip.put()));
-            if (squircleClip) {
-                dc->PushLayer(D2D1::LayerParameters(
-                                  bounds, squircleClip.get(),
-                                  D2D1_ANTIALIAS_MODE_PER_PRIMITIVE),
-                              nullptr);
-                pushedLayer = true;
-            }
-        }
-
-        D2D1_RECT_F srcRect{static_cast<float>(pad) + fx,
-                            static_cast<float>(pad) + fy,
-                            static_cast<float>(pad) + fx + p.widthPx,
-                            static_cast<float>(pad) + fy + p.heightPx};
-        dc->DrawImage(glassImg.get(), nullptr, &srcRect,
-                      D2D1_INTERPOLATION_MODE_LINEAR,
-                      D2D1_COMPOSITE_MODE_SOURCE_COPY);
-
-        DrawDeckGlassLighting(dc.get(), p, squircleClip.get());
-
-        if (pushedLayer) {
-            dc->PopLayer();
-        }
-        dc->PopAxisAlignedClip();
-        ok = true;
-    } catch (...) {
-        plate.ClearEffects();
-        static bool reported = false;
-        if (!reported) Wh_Log(L"Glass effect error 0x%08X", unsigned(winrt::to_hresult()));
-        reported = true;
-        ok = false;
-    }
-
-    HRESULT endHr = interop->EndDraw();
-    if (!ok || FAILED(endHr)) {
-        return false;
-    }
-    plate.lastRect = curRect;
-    plate.lastFrameId = g_liquidCapture.frameId;
-    plate.lastStyleSig = styleSig;
-    plate.lastDrawTick = GetTickCount64();
-    plate.dirty = false;
-    plate.active = true;
-    return true;
 }
 
 std::wstring g_resolvedFontFamily;
@@ -3237,136 +1926,6 @@ winrt::com_ptr<IWICBitmapSource> ConvertWicToPbgra(IWICBitmapSource* src) {
     return out;
 }
 
-uint32_t ReadBigEndian32(const BYTE* p) {
-    return (static_cast<uint32_t>(p[0]) << 24) |
-           (static_cast<uint32_t>(p[1]) << 16) |
-           (static_cast<uint32_t>(p[2]) << 8) | static_cast<uint32_t>(p[3]);
-}
-
-int64_t IconSideRank(uint32_t side) {
-    return side <= 1024 ? static_cast<int64_t>(side)
-                        : -static_cast<int64_t>(side);
-}
-
-// Reads a native Apple .icns file and returns its largest embedded PNG (up to 1024px).
-std::vector<BYTE> ExtractBestPngFromIcns(const std::wstring& path) {
-    HANDLE hFile = CreateFileW(
-        path.c_str(), GENERIC_READ,
-        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE) {
-        return {};
-    }
-    LARGE_INTEGER sz{};
-    char magic[4]{};
-    DWORD read = 0;
-    if (!GetFileSizeEx(hFile, &sz) || sz.QuadPart < 8 ||
-        sz.QuadPart > (64LL << 20) ||
-        !ReadFile(hFile, magic, 4, &read, nullptr) || read != 4 ||
-        memcmp(magic, "icns", 4) != 0) {
-        CloseHandle(hFile);
-        return {};
-    }
-    std::vector<BYTE> raw(static_cast<size_t>(sz.QuadPart));
-    memcpy(raw.data(), magic, 4);
-    DWORD rem = static_cast<DWORD>(raw.size() - 4);
-    if (!ReadFile(hFile, raw.data() + 4, rem, &read, nullptr) || read != rem) {
-        CloseHandle(hFile);
-        return {};
-    }
-    CloseHandle(hFile);
-
-    static constexpr BYTE kPngSig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-    size_t end = std::min<size_t>(raw.size(), ReadBigEndian32(&raw[4]));
-    size_t bestOff = 0, bestLen = 0;
-    int64_t bestRank = std::numeric_limits<int64_t>::min();
-
-    for (size_t at = 8; at + 8 <= end;) {
-        size_t len = ReadBigEndian32(&raw[at + 4]);
-        if (len < 8 || len > end - at) {
-            break;
-        }
-        size_t dataOff = at + 8;
-        size_t dataLen = len - 8;
-        at += len;
-        if (dataLen < 24 || memcmp(raw.data() + dataOff, kPngSig, 8) != 0) {
-            continue;
-        }
-        uint32_t side = std::max(ReadBigEndian32(&raw[dataOff + 16]),
-                                 ReadBigEndian32(&raw[dataOff + 20]));
-        if (!side) {
-            continue;
-        }
-        int64_t rank = IconSideRank(side);
-        if (rank > bestRank) {
-            bestRank = rank;
-            bestOff = dataOff;
-            bestLen = dataLen;
-        }
-    }
-    if (!bestLen) {
-        return {};
-    }
-    return std::vector<BYTE>(raw.begin() + bestOff,
-                             raw.begin() + bestOff + bestLen);
-}
-
-winrt::com_ptr<IWICBitmapSource> LoadWicBitmapFromFile(
-    const std::wstring& path) {
-    if (path.empty() || !g_gfx.wicFactory) {
-        return nullptr;
-    }
-    DWORD attr = GetFileAttributesW(path.c_str());
-    if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY)) {
-        return nullptr;
-    }
-
-    winrt::com_ptr<IWICBitmapDecoder> decoder;
-    winrt::com_ptr<IWICStream> memStream;
-    std::vector<BYTE> icnsPng = ExtractBestPngFromIcns(path);
-    if (!icnsPng.empty()) {
-        if (FAILED(g_gfx.wicFactory->CreateStream(memStream.put())) ||
-            FAILED(memStream->InitializeFromMemory(
-                icnsPng.data(), static_cast<DWORD>(icnsPng.size()))) ||
-            FAILED(g_gfx.wicFactory->CreateDecoderFromStream(
-                memStream.get(), nullptr, WICDecodeMetadataCacheOnLoad,
-                decoder.put()))) {
-            return nullptr;
-        }
-    } else {
-        if (FAILED(g_gfx.wicFactory->CreateDecoderFromFilename(
-                path.c_str(), nullptr, GENERIC_READ,
-                WICDecodeMetadataCacheOnLoad, decoder.put()))) {
-            return nullptr;
-        }
-    }
-
-    // Pick best-resolution frame for multi-frame .ico files.
-    UINT frameCount = 0;
-    UINT chosen = 0;
-    if (SUCCEEDED(decoder->GetFrameCount(&frameCount)) && frameCount > 1) {
-        int64_t bestRank = std::numeric_limits<int64_t>::min();
-        for (UINT i = 0; i < std::min(frameCount, 32u); ++i) {
-            winrt::com_ptr<IWICBitmapFrameDecode> cand;
-            UINT w = 0, h = 0;
-            if (SUCCEEDED(decoder->GetFrame(i, cand.put())) &&
-                SUCCEEDED(cand->GetSize(&w, &h)) && w > 0 && h > 0) {
-                int64_t rank = IconSideRank(std::max(w, h));
-                if (rank > bestRank) {
-                    bestRank = rank;
-                    chosen = i;
-                }
-            }
-        }
-    }
-
-    winrt::com_ptr<IWICBitmapFrameDecode> frame;
-    if (FAILED(decoder->GetFrame(chosen, frame.put()))) {
-        return nullptr;
-    }
-    return ConvertWicToPbgra(frame.get());
-}
-
 winrt::com_ptr<IWICBitmapSource> LoadWicBitmapFromHBitmap(HBITMAP hbmp) {
     if (!hbmp || !g_gfx.wicFactory) {
         return nullptr;
@@ -3462,49 +2021,6 @@ winrt::com_ptr<IWICBitmapSource> LoadIconFromPath(const std::wstring& path,
     return nullptr;
 }
 
-winrt::com_ptr<IWICBitmapSource> LoadIconFromAumid(const std::wstring& aumid,
-                                                   int sizePx = 256) {
-    if (aumid.empty()) {
-        return nullptr;
-    }
-    winrt::com_ptr<IShellItem> item;
-    if (SUCCEEDED(SHCreateItemInKnownFolder(kFolderIdAppsFolder, 0,
-                                            aumid.c_str(),
-                                            IID_PPV_ARGS(item.put())))) {
-        return LoadShellItemIcon(item.get(), sizePx);
-    }
-    return nullptr;
-}
-
-winrt::com_ptr<IWICBitmapSource> LoadIconFromWindow(HWND hwnd) {
-    if (!hwnd || !IsWindow(hwnd) || IsHungAppWindow(hwnd)) {
-        return nullptr;
-    }
-    HICON hicon = nullptr;
-    DWORD_PTR result = 0;
-    if (SendMessageTimeoutW(hwnd, WM_GETICON, ICON_BIG, 0,
-                            SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &result) &&
-        result) {
-        hicon = reinterpret_cast<HICON>(result);
-    }
-    if (!hicon &&
-        SendMessageTimeoutW(hwnd, WM_GETICON, ICON_SMALL2, 0,
-                            SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &result) &&
-        result) {
-        hicon = reinterpret_cast<HICON>(result);
-    }
-    if (!hicon) {
-        hicon = reinterpret_cast<HICON>(GetClassLongPtrW(hwnd, GCLP_HICON));
-    }
-    if (!hicon) {
-        return nullptr;
-    }
-    return LoadWicBitmapFromHIcon(hicon);
-}
-
-// 8-point alpha test: 4 corners inset 12% + 4 edge midpoints inset 4%.
-// >= 7 points with alpha > 200 => full-bleed artwork (clip directly to squircle).
-
 struct WindowIdentity {
     std::wstring aumid;
     std::wstring exePath;
@@ -3513,32 +2029,10 @@ struct WindowIdentity {
     bool isExplorerCabinet = false;
 };
 
-struct TrackedWindow {
-    HWND hwnd = nullptr;
-    WindowIdentity id;
-    bool minimized = false;
-    bool active = false;
-};
-
 struct WindowTrackerState {
-    winrt::com_ptr<IVirtualDesktopManager> vdm;
     std::unordered_map<HWND, WindowIdentity> identityCache;
-    std::vector<HWINEVENTHOOK> hooks;
-    UINT shellHookMsg = 0;
-    bool shellHookRegistered = false;
-    bool dirty = false;
-    bool refreshScheduled = false;
-    double lastRefreshTime = 0.0;
-    HWND foregroundHwnd = nullptr;
 };
-
 WindowTrackerState g_tracker;
-extern bool g_quitting;
-
-void ScheduleWindowRefresh();
-void ScheduleFullscreenCheck();
-void OnWindowAttentionFlash(HWND hwnd);
-void OnWindowForegroundChanged(HWND hwnd);
 
 std::wstring GetFileDescriptionFromPath(const std::wstring& path) {
     if (path.empty()) {
@@ -3893,9 +2387,7 @@ void OnFinderBarMenuClosed();
 void CloseAllMenus() {
     g_menus.subPopup.CloseWindow();
     g_menus.mainPopup.CloseWindow();
-    g_dock.modalActive = false;
     OnFinderBarMenuClosed();
-    RequestAnimationFrame();
 }
 
 void PostDeferredDockAction(std::function<void()> fn) {
@@ -4444,9 +2936,7 @@ bool OpenGlassMenuPopup(GlassMenuPopup& popup,
 
     ShowWindow(popup.hwnd, isSubmenu ? SW_SHOWNOACTIVATE : SW_SHOW);
     if (!isSubmenu) {
-        g_dock.modalActive = true;
         SetForegroundWindow(popup.hwnd);
-        RequestAnimationFrame();
     }
     return true;
 }
@@ -4550,6 +3040,7 @@ DWORD WINAPI HostThreadProc(LPVOID) {
         HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
         DWORD pid = 0;
         DWORD tid = tray ? GetWindowThreadProcessId(tray, &pid) : 0;
+        if (tid && pid!=GetCurrentProcessId()) return 0;
         if (tray && tid && pid == GetCurrentProcessId()) {
             g_shellTray = tray;
             g_hook = SetWindowsHookExW(WH_CALLWNDPROC, CallWndProcHook, hSelf,
@@ -4978,8 +3469,80 @@ bool SetPrimaryMonitorBrightness(int pct) {
     return ok;
 }
 
+// No I2C on the window thread. One outstanding request plus one replaceable
+// slot bounds the backlog during a drag. Only the UI thread owns the handles.
+constexpr UINT kBrightnessResult=WM_APP+121;
+struct BrightnessQueue {
+    HANDLE wake=nullptr, thread=nullptr;
+    std::mutex lock;
+    HWND target=nullptr;
+    UINT serial=0;
+    int pending=-2; // -2 idle, -1 read, 0..100 write
+    bool stopping=false;
+    static DWORD WINAPI run(void* arg) {
+        auto& q=*static_cast<BrightnessQueue*>(arg);
+        while (WaitForSingleObject(q.wake,INFINITE)==WAIT_OBJECT_0) {
+            UINT id;
+            HWND hwnd;
+            int value;
+            {
+                std::lock_guard guard(q.lock);
+                if (q.stopping) break;
+                value=q.pending;
+                q.pending=-2;
+                id=q.serial;
+                hwnd=q.target;
+            }
+            if (value==-2) continue;
+            bool ok=false;
+            try {
+                ok=value<0 ? GetPrimaryMonitorBrightness(value) :
+                             SetPrimaryMonitorBrightness(value);
+            } catch (...) {}
+            if (hwnd) PostMessageW(hwnd,kBrightnessResult,id,ok?value:-1);
+        }
+        return 0;
+    }
+    void request(HWND hwnd,int value) {
+        if (!hwnd) return;
+        if (!thread) {
+            wake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+            if (!wake) return;
+            thread=CreateThread(nullptr,0,run,this,0,nullptr);
+            if (!thread) { CloseHandle(wake); wake=nullptr; return; }
+        }
+        std::lock_guard guard(lock);
+        if (pending>=0 && value<0) return;
+        target=hwnd;
+        ++serial;
+        pending=value;
+        SetEvent(wake);
+    }
+    void cancelRead() {
+        std::lock_guard guard(lock);
+        if (pending<0) { pending=-2; ++serial; }
+    }
+    void shutdown() {
+        if (!thread) return;
+        {
+            std::lock_guard guard(lock);
+            stopping=true;
+            ++serial;
+        }
+        SetEvent(wake);
+        WaitForSingleObject(thread,INFINITE);
+        CloseHandle(thread);
+        CloseHandle(wake);
+        thread=wake=nullptr;
+        stopping=false;
+        pending=-2;
+    }
+};
+BrightnessQueue brightnessQueue;
+
 void ToggleWindowsDarkModeLive() {
-    bool newDark = !IsSystemDarkMode();
+    if (!g_settings.changeWindowsTheme) return;
+    bool newDark = !IsWindowsAppsDarkMode();
     HKEY hKey = nullptr;
     if (RegOpenKeyExW(
             HKEY_CURRENT_USER,
@@ -5275,173 +3838,498 @@ struct ControlLens {
     float radius{};
 };
 
-// GDI mode never needs a full-monitor texture or a Direct2D displacement effect.
-// Cache the source coordinate and edge coverage for every output pixel.
-struct SoftwareLens {
-    int width=0, height=0;
-    std::vector<UINT32> lookup, image;
+// The rim and inner flow share masked live samples. Neither reads the
+// rendered panel, including when a slider expands over the sample area.
+struct PerimeterLens {
+    struct Tap {
+        int dst,src;
+        int right,down,diagonal;
+        int red,blue;
+        unsigned char redMix,blueMix;
+        unsigned char opacity,shine,fx,fy,shadow,contrast;
+        UINT32 inner=0;
+    };
+    struct FlowPoint {
+        // Nonnegative targets index the output. Negative ones identify an
+        // overlapping rim tap that composites the two layers in one pass.
+        int target;
+        unsigned char phase,fraction,detail,alpha;
+    };
+    struct Flow {
+        static constexpr int count=128;
+        std::array<int,count> src{};
+        std::array<UINT32,count> previous{};
+        std::vector<FlowPoint> points;
+        unsigned previousGain=0;
+    };
+    std::vector<Flow> flows;
+    std::vector<Tap> taps;
+    std::vector<UINT32> image;
+    int w=0,h=0,stride=0,rows=0,ox=0,oy=0;
+    bool dirty=true;
+    std::vector<unsigned char> covered;
 
-    bool prepare(const std::vector<ControlLens>& shapes,int w,int h,float scale) {
-        if (w<2 || h<2 || size_t(w)*h>12000000) return false;
-        width=w;
-        height=h;
-        lookup.assign(size_t(w)*h,0u);
-        image.assign(lookup.size(),0u);
-        for (const auto& shape:shapes) {
-            const auto r=shape.rect;
+    // Bound the swept slider including the previous compositor frame.
+    // The source map stays fixed. Only taps under the moving control hold.
+    void protect(const ControlLens& tile,float scale) {
+        if (!stride || !rows) return;
+        if (covered.empty()) covered.resize(size_t(stride)*rows);
+        auto r=tile.rect;
+        float hw=(r.right-r.left)*.5f,hh=(r.bottom-r.top)*.5f;
+        float pad=std::max(2.f,2.f*scale);
+        float dx=4.f*scale+pad,dy=8.f*scale+pad;
+        float rad=std::min({hw,hh,tile.radius})+dx;
+        for(int y=std::max(-oy,int(std::floor(r.top-dy)));y<std::min(rows-oy,int(std::ceil(r.bottom+dy)));++y)
+            for(int x=std::max(-ox,int(std::floor(r.left-dx)));x<std::min(stride-ox,int(std::ceil(r.right+dx)));++x)
+                if(distance(x+.5f-r.left-hw,y+.5f-r.top-hh,hw+dx,hh+dy,rad)<=0.f)
+                    covered[(y+oy)*stride+x+ox]=1;
+    }
+
+    static float distance(float dx,float dy,float hw,float hh,float r) {
+        float x=std::abs(dx)-hw+r,y=std::abs(dy)-hh+r;
+        float u=std::max(0.f,x),v=std::max(0.f,y);
+        return std::sqrt(u*u+v*v)+std::min(0.f,std::max(x,y))-r;
+    }
+    bool prepare(const std::vector<ControlLens>& shapes,int width,int height,
+                 int pitch,int lines,int offsetX,int offsetY,float scale) {
+        if (width<2 || height<2 || pitch<width || lines<height ||
+            offsetX<0 || offsetY<0 || width+offsetX>pitch || height+offsetY>lines ||
+            size_t(pitch)*lines>12000000) return false;
+        w=width; h=height; stride=pitch; rows=lines; ox=offsetX; oy=offsetY;
+        covered.clear();
+        image.assign(size_t(w)*h,0);
+        taps.clear();
+        flows.clear();
+        dirty=true;
+        const float strength=.01f*g_settings.glassEdgeStrength;
+        if (!g_settings.glassEdgeDepth || !strength) return true;
+        std::vector<unsigned char> blocked(size_t(pitch)*lines);
+        const float guard=std::max(2.f,1.6f*scale);
+        const float angle=g_settings.lightAngle*(3.14159265f/180.f);
+        const float lx=std::cos(angle),ly=std::sin(angle);
+        for (const auto& lens:shapes) {
+            auto r=lens.rect;
             float hw=(r.right-r.left)*.5f,hh=(r.bottom-r.top)*.5f;
-            float rad=std::min({shape.radius,hw,hh});
-            float band=std::min(std::min(hw,hh)*.83f,scale*g_settings.glassEdgeDepth);
-            for (int y=std::max(0,int(r.top)); y<std::min(h,int(std::ceil(r.bottom))); ++y) {
-                for (int x=std::max(0,int(r.left)); x<std::min(w,int(std::ceil(r.right))); ++x) {
+            if (hw<=0 || hh<=0) continue;
+            float rad=std::min({hw,hh,lens.radius});
+            for (int y=std::max(-oy,int(std::floor(r.top-guard))); y<std::min(lines-oy,int(std::ceil(r.bottom+guard))); ++y)
+                for (int x=std::max(-ox,int(std::floor(r.left-guard))); x<std::min(pitch-ox,int(std::ceil(r.right+guard))); ++x)
+                    if (distance(x+.5f-r.left-hw,y+.5f-r.top-hh,hw,hh,rad)<=guard)
+                        blocked[(y+oy)*stride+x+ox]=1;
+        }
+        for (const auto& lens:shapes) {
+            auto r=lens.rect;
+            float hw=(r.right-r.left)*.5f,hh=(r.bottom-r.top)*.5f;
+            if (hw<=0 || hh<=0) continue;
+            float rad=std::min({hw,hh,lens.radius});
+            // Limit the bezel relative to the control. A full-radius map
+            // would project a radial fan all the way under the glyph.
+            const float half=std::min(hw,hh);
+            const float maxBand=std::min(.39f*half,18.f*scale);
+            const float band=std::min(maxBand,std::max(std::min(scale,maxBand),
+                .01f*g_settings.glassEdgeDepth*maxBand));
+            const float field=std::max(rad,band);
+            const float reach=std::min(12.f*scale,band*.95f)*strength;
+            const size_t firstTap=taps.size();
+            const float roll=.01f*g_settings.secondaryEdge;
+            const float boost=.01f*(g_settings.edgeContrast-100);
+            const float lipWidth=std::min(4.5f*scale,band*.46f);
+            if (band<.1f) continue;
+            for (int y=std::max(0,int(r.top));y<std::min(h,int(std::ceil(r.bottom)));++y) {
+                for (int x=std::max(0,int(r.left));x<std::min(w,int(std::ceil(r.right)));++x) {
                     float dx=x+.5f-r.left-hw,dy=y+.5f-r.top-hh;
+                    float depth=-distance(dx,dy,hw,hh,rad);
+                    if (depth<=-.5f || depth>=band) continue;
                     float qx=std::abs(dx)-hw+rad,qy=std::abs(dy)-hh+rad;
-                    float ox=std::max(0.f,qx),oy=std::max(0.f,qy);
-                    float len=std::sqrt(ox*ox+oy*oy);
-                    float depth=rad-len-std::min(0.f,std::max(qx,qy));
-                    if (depth<=-.5f) continue;
-                    UINT32 alpha=UINT32(255*std::clamp(depth+.5f,0.f,1.f)+.5f);
-                    float u=band>0 ? std::clamp(1.f-depth/band,0.f,1.f) : 0.f;
-                    float amount=band*ComputeRimShiftCurve(u)*g_settings.glassEdgeStrength*.01464f;
-                    float nx=len>0 ? ox/len : float(qx>qy);
-                    float ny=len>0 ? oy/len : float(qy>=qx);
-                    int sx=std::clamp(int(std::lround(x-std::copysign(nx*amount,dx))),0,w-1);
-                    int sy=std::clamp(int(std::lround(y-std::copysign(ny*amount,dy))),0,h-1);
-                    lookup[size_t(y)*w+x]=(alpha<<24)|UINT32(sy*w+sx);
+                    float ax=std::max(0.f,qx),ay=std::max(0.f,qy);
+                    float len=std::sqrt(ax*ax+ay*ay);
+                    float nx=std::copysign(len>.001f?ax/len:float(qx>=qy),dx);
+                    float ny=std::copysign(len>.001f?ay/len:float(qy>qx),dy);
+                    // Liquid Islands uses a smooth normal field across the
+                    // bezel, but the reflection follows the actual contour.
+                    auto sdf=[&](float x,float y){return distance(x,y,hw,hh,field);};
+                    float gx=sdf(dx+.75f,dy)-sdf(dx-.75f,dy);
+                    float gy=sdf(dx,dy+.75f)-sdf(dx,dy-.75f);
+                    float norm=std::sqrt(gx*gx+gy*gy);
+                    if (norm<.0001f) continue;
+                    gx/=norm; gy/=norm;
+                    float u=std::clamp(1.f-depth/band,0.f,1.f);
+                    // Sweep along the tangent as the ray crosses the bezel.
+                    // The inner lip has zero slope at both ends so it blends
+                    // into the main curve without a bright ring or a seam.
+                    float bend=std::min(1.f,ComputeRimShiftCurve(u));
+                    float lip=std::clamp((depth+.5f)/lipWidth,0.f,1.f);
+                    lip=4.f*lip*(1.f-lip);
+                    lip*=lip*roll;
+                    float travel=reach*(.83f*bend+(.38f+.28f*boost)*lip);
+                    float along=reach*(.72f*gx+.38f*gy)*(1.9f*u*(1.f-u)-.32f*lip);
+                    int src=-1,ix=0,iy=0;
+                    float fx=0,fy=0;
+                    auto safe=[&](int xx,int yy) {
+                        return xx>=0 && xx<stride && yy>=0 && yy<rows &&
+                               !blocked[yy*stride+xx];
+                    };
+                    for(int i=0;i<=7 && src<0;++i) {
+                        const float t=1.f-float(i)/7.f;
+                        // Start outside the real contour, then bend along
+                        // the optical normal. Shorten rays blocked by tiles.
+                        float out=depth+guard+1.f;
+                        float sx=ox+x+nx*out+gx*travel*t*t-gy*along*t;
+                        float sy=oy+y+ny*out+gy*travel*t*t+gx*along*t;
+                        ix=int(std::floor(sx)); iy=int(std::floor(sy));
+                        if (!safe(ix,iy)) continue;
+                        src=iy*stride+ix;
+                        fx=sx-ix; fy=sy-iy;
+                    }
+                    if (src<0) continue;
+                    const int right=safe(ix+1,iy)?src+1:src;
+                    const int down=safe(ix,iy+1)?src+stride:src;
+                    const int diag=safe(ix+1,iy+1)?src+stride+1:src;
+                    const float dot=std::clamp(nx*lx+ny*ly,-1.f,1.f);
+                    const float lobe=dot*dot*dot*dot;
+                    const float coverage=std::clamp(depth+.5f,0.f,1.f);
+                    const float fade=u*u*(3.f-2.f*u);
+                    const float contrast=boost*(.47f*fade+.88f*lip);
+                    const float a=coverage*std::min(1.f,strength*1.55f)*fade*
+                        std::min(.99f,.71f+.14f*lip+.22f*contrast);
+                    const float d=std::max(depth,0.f)/scale;
+                    const float spec=std::max(0.f,1.f-d/6.f);
+                    const float shade=std::max(0.f,1.f-d/9.f);
+                    const float white=.01f*g_settings.specular*lobe*(dot>=0.f?1.f:.36f)*spec*spec;
+                    const float shadow=.12f*std::max(0.f,-dot)*shade*shade+
+                        .16f*contrast*lip*(.65f-.35f*dot);
+                    const float v=(dy+hh)/(2.f*hh);
+                    const float rim=(v<.5f ? 1.f-1.7f*v : .15f+.8f*(v-.5f));
+                    const float shine=g_settings.whiteRim ?
+                        white+(1.f-white)*.01f*g_settings.rimHighlight*rim*
+                            std::clamp(2.f*scale-depth+.5f,0.f,1.f) :
+                        white*.48f;
+                    auto byte=[](float v) {return static_cast<unsigned char>(
+                        255.f*std::clamp(v,0.f,1.f)+.5f);};
+                    if (!byte(a)) continue;
+                    // Cache fractional red/blue separation, with the central
+                    // sample as fallback at the monitor and widget edges.
+                    const float spread=travel*.01f*g_settings.dispersion;
+                    const float step=std::max(1.f,spread);
+                    auto split=[&](float side) {
+                        int xx=int(std::floor(ix+fx+.5f+side*step*gx));
+                        int yy=int(std::floor(iy+fy+.5f+side*step*gy));
+                        return safe(xx,yy) ? yy*stride+xx : -1;
+                    };
+                    int red=spread>0 ? split(-1.f) : -1,blue=spread>0 ? split(1.f) : -1;
+                    taps.push_back({y*w+x,src,right,down,diag,red<0?src:red,blue<0?src:blue,
+                        byte(red<0?0.f:spread),byte(blue<0?0.f:spread),
+                        byte(a),byte(shine),byte(fx),byte(fy),byte(shadow),byte(.48f*contrast)});
                 }
             }
+            if (g_settings.centerGlass && taps.size()>firstTap)
+                prepareFlow(r,hw,hh,rad,band,strength,firstTap,blocked,guard,scale);
         }
         return true;
     }
 
-    std::vector<UINT32> scratch,soft;
-    bool apply(const std::vector<UINT32>& src,int radius) {
-        if(!radius) return sample(src);
-        if(src.size()!=lookup.size() || src.empty()) return false;
-        scratch.resize(src.size()); soft.resize(src.size());
-        auto pass=[&](const auto& from,auto& to,int lines,int length,int step,int pitch) {
-            const int count=radius*2+1;
-            for(int y=0;y<lines;++y) {
-                int r=0,g=0,b=0;
-                auto add=[&](int x,int sign) {
-                    UINT32 p=from[y*pitch+std::clamp(x,0,length-1)*step];
-                    r+=int((p>>16)&255)*sign; g+=int((p>>8)&255)*sign; b+=int(p&255)*sign;
+    void prepareFlow(const D2D1_RECT_F& r,float hw,float hh,float rad,float band,
+                     float strength,size_t firstTap,const std::vector<unsigned char>& blocked,
+                     float guard,float scale) {
+        constexpr float tau=6.28318530718f;
+        constexpr int n=Flow::count;
+        Flow flow;
+        flow.src.fill(-1);
+        // Trace a small ring of safe probes for each shape. This is built
+        // only on a layout change, never during ordinary capture frames.
+        for (int j=0;j<n;++j) {
+            float a=tau*j/n;
+            float px=hw*std::cos(a),py=hh*std::sin(a);
+            float lo=0.f,hi=1.42f;
+            for (int i=0;i<10;++i) {
+                float t=(lo+hi)*.5f;
+                if (distance(px*t,py*t,hw,hh,rad)>0.f) hi=t;
+                else lo=t;
+            }
+            float dx=px*hi,dy=py*hi;
+            float nx=dx-std::clamp(dx,-hw+rad,hw-rad);
+            float ny=dy-std::clamp(dy,-hh+rad,hh-rad);
+            float len=std::sqrt(nx*nx+ny*ny);
+            if (len<.001f) {
+                bool vertical=std::abs(dx)-hw>std::abs(dy)-hh;
+                nx=vertical?std::copysign(1.f,dx):0.f;
+                ny=vertical?0.f:std::copysign(1.f,dy);
+            } else { nx/=len; ny/=len; }
+            for (int k=6;k>=0;--k) {
+                float span=guard+1.f+k*1.45f*scale*strength;
+                int sx=ox+int(std::floor(r.left+hw+dx+nx*span));
+                int sy=oy+int(std::floor(r.top+hh+dy+ny*span));
+                if (sx>=0 && sx<stride && sy>=0 && sy<rows && !blocked[sy*stride+sx]) {
+                    flow.src[j]=sy*stride+sx;
+                    break;
+                }
+            }
+        }
+        // At monitor edges a probe may be entirely occluded. Borrow the
+        // closest safe probe, never a pixel from inside a control.
+        auto original=flow.src;
+        for(int j=0;j<n;++j) if (flow.src[j]<0) {
+            for(int k=1;k<=n/2;++k) {
+                int id=original[(j+k)%n];
+                if (id<0) id=original[(j+n-k)%n];
+                if (id>=0) { flow.src[j]=id; break; }
+            }
+            if (flow.src[j]<0) return;
+        }
+        const float twist=g_settings.inwardTwist*(tau/360.f);
+        const float opacity=.0084f*g_settings.centerGlass*strength;
+        const float turn=std::sqrt(std::min(1.f,strength));
+        auto byte=[](float v){return static_cast<unsigned char>(
+            std::clamp(v,0.f,1.f)*255.f+.5f);};
+        size_t ti=firstTap;
+        flow.points.reserve(size_t(2*hw)*size_t(2*hh));
+        for(int y=std::max(0,int(r.top));y<std::min(h,int(std::ceil(r.bottom)));++y) {
+            for(int x=std::max(0,int(r.left));x<std::min(w,int(std::ceil(r.right)));++x) {
+                float dx=x+.5f-r.left-hw,dy=y+.5f-r.top-hh;
+                float depth=-distance(dx,dy,hw,hh,rad);
+                if (depth<=0.f) continue;
+                float u=dx/hw,v=dy/hh;
+                float radius=std::min(1.f,std::sqrt(u*u+v*v));
+                float t=std::clamp(depth/band,0.f,1.f);
+                float mix=t*t*(3.f-2.f*t);
+                // Twist tangentially, then blur angular detail toward the
+                // optical axis. No single ray converges on the glyph.
+                float radial=1.f-radius*radius;
+                float angle=std::atan2(v,u)-twist*turn*radial*radial;
+                float position=angle*(n/tau);
+                float start=std::floor(position);
+                int phase=(int(start)+2*n)%n;
+                float detail=std::clamp(radius*1.65f,0.f,1.f);
+                detail=detail*detail*(3.f-2.f*detail);
+                float alpha=opacity*(.16f+.84f*mix)*std::clamp(depth+.5f,0.f,1.f);
+                int dst=y*w+x;
+                while (ti<taps.size() && taps[ti].dst<dst) ++ti;
+                int target=ti<taps.size() && taps[ti].dst==dst ? ~int(ti) : dst;
+                flow.points.push_back({target,static_cast<unsigned char>(phase),
+                    byte(position-start),byte(detail),byte(alpha)});
+            }
+        }
+        flows.push_back(std::move(flow));
+    }
+
+    bool sampleFlow(Flow& f,const UINT32* pixels,unsigned gain) {
+        constexpr int n=Flow::count;
+        bool update=dirty || gain!=f.previousGain;
+        for(int j=0;j<n;++j) {
+            int src=f.src[j];
+            if (!covered.empty() && covered[src]) continue;
+            UINT32 raw=pixels[src]&0xffffffu;
+            update|=raw!=f.previous[j];
+            f.previous[j]=raw;
+        }
+        if (!update) return false;
+        f.previousGain=gain;
+        // Filter and grade just the perimeter samples. Interior pixels
+        // reuse their cached angle and two adjacent colors.
+        struct RGB { unsigned r,g,b; };
+        std::array<RGB,n> ring;
+        RGB mean{};
+        const int saturation=100+(g_settings.glassSaturation-100)*2/3;
+        for (int j=0;j<n;++j) {
+            auto filter=[&](int k){
+                auto read=[&](int offset) {
+                    return (f.previous[(j+n+offset)%n]>>k)&255u;
                 };
-                for(int i=-radius;i<=radius;++i) add(i,1);
-                for(int x=0;x<length;++x) {
-                    to[y*pitch+x*step]=UINT32((r/count)<<16 | (g/count)<<8 | b/count);
-                    add(x-radius,-1); add(x+radius+1,1);
-                }
-            }
-        };
-        pass(src,scratch,height,width,1,width);
-        pass(scratch,soft,width,height,width,1);
-        return sample(soft);
-    }
-
-    bool sample(const std::vector<UINT32>& pixels) {
-        if (lookup.empty() || pixels.size()!=lookup.size()) return false;
-        for (size_t i=0;i<lookup.size();++i) {
-            UINT32 addr=lookup[i],a=addr>>24;
-            if (!a) continue;
-            UINT32 rgb=pixels[addr&0xffffffu];
-            if (a==255) image[i]=rgb|0xff000000u;
+                unsigned sum=read(-2)+4*read(-1)+6*read(0)+4*read(1)+read(2);
+                return int(std::min(255u,(sum*gain+2048u)>>12));
+            };
+            int r=filter(16),g=filter(8),b=filter(0);
+            int lum=(54*r+183*g+19*b+128)>>8;
+            auto grade=[&](int c){
+                return unsigned(std::clamp(lum+(c-lum)*saturation/100,0,255));
+            };
+            RGB c{grade(r),grade(g),grade(b)};
+            ring[j]=c;
+            mean.r+=c.r; mean.g+=c.g; mean.b+=c.b;
+        }
+        mean.r/=n; mean.g/=n; mean.b/=n;
+        bool changed=false;
+        for(const auto& p:f.points) {
+            const RGB& a=ring[p.phase];
+            const RGB& b=ring[(p.phase+1)%n];
+            auto shade=[&](unsigned x,unsigned y,unsigned avg) {
+                unsigned c=(x*(255-p.fraction)+y*p.fraction+127)/255;
+                c=(avg*(255-p.detail)+c*p.detail+127)/255;
+                return (c*p.alpha+127)/255;
+            };
+            UINT32 color=(UINT32(p.alpha)<<24)|(shade(a.r,b.r,mean.r)<<16)|
+                         (shade(a.g,b.g,mean.g)<<8)|shade(a.b,b.b,mean.b);
+            if (p.target<0) taps[~p.target].inner=color;
             else {
-                auto chan=[&](int n){return (((rgb>>n)&255u)*a+127u)/255u;};
-                image[i]=(a<<24)|(chan(16)<<16)|(chan(8)<<8)|chan(0);
+                changed|=image[p.target]!=color;
+                image[p.target]=color;
             }
         }
-        return true;
+        return changed;
+    }
+    bool sample(const UINT32* pixels,int shade) {
+        if (!pixels || image.empty()) return false;
+        // Invert the black scrim only for the exposed pixels used by the rim.
+        unsigned gain=65280u/unsigned(255-std::clamp(shade,0,217));
+        bool changed=dirty;
+        for (auto& flow:flows) changed|=sampleFlow(flow,pixels,gain);
+        for (const auto& t:taps) {
+            if (!covered.empty() && (covered[t.src] || covered[t.right] ||
+                covered[t.down] || covered[t.diagonal] || covered[t.red] || covered[t.blue])) continue;
+            unsigned a=t.opacity;
+            auto linear=[](unsigned x,unsigned y,unsigned f) {
+                return (x*(255-f)+y*f+127)/255;
+            };
+            auto refract=[&](int k,int shifted,unsigned mix) {
+                auto read=[&](int i){return (pixels[i]>>k)&255u;};
+                unsigned top=linear(read(t.src),read(t.right),t.fx);
+                unsigned bottom=linear(read(t.down),read(t.diagonal),t.fx);
+                unsigned c=linear(top,bottom,t.fy);
+                if(mix) c=linear(c,read(shifted),mix);
+                return int(std::min(255u,(c*gain+128u)>>8));
+            };
+            int r=refract(16,t.red,t.redMix),g=refract(8,t.src,0),b=refract(0,t.blue,t.blueMix);
+            const int lum=(54*r+183*g+19*b+128)>>8;
+            auto finish=[&](int value) {
+                unsigned c=unsigned(std::clamp(lum+(value-lum)*g_settings.glassSaturation/100,0,255));
+                // S-curve preserves black and white while separating
+                // midtones more strongly within the secondary lip.
+                const int v=int(c);
+                const int delta=((v-128)*v*(255-v)*int(t.contrast))/2097152;
+                c=unsigned(std::clamp(v+delta,0,255));
+                c=linear(c,0,t.shadow);
+                // With the outline off, brighten the sampled color instead
+                // of mixing white into dark backgrounds.
+                if (g_settings.whiteRim) c=linear(c,255,t.shine);
+                else c=std::min(255u,c+((c*t.shine+128u)>>8));
+                return (c*a+127)/255;
+            };
+            UINT32 color=(a<<24)|(finish(r)<<16)|(finish(g)<<8)|finish(b);
+            if (t.inner) {
+                // Both layers are premultiplied. Leave the native backdrop
+                // visible through the remaining alpha.
+                const unsigned remain=255-a;
+                const auto under=[&](int k) {
+                    return ((((t.inner>>k)&255u)*remain+127)/255)<<k;
+                };
+                color+=under(24)|under(16)|under(8)|under(0);
+            }
+            changed|=(image[t.dst]!=color);
+            image[t.dst]=color;
+        }
+        dirty=false;
+        return changed;
     }
 };
 
-// One compositor backdrop per panel. The clip contains one figure per tile.
-// Sliders, track progress and hover changes don't rebuild the mask.
+// One compositor backdrop per panel.
 struct ControlLensLayer {
-    std::vector<ControlLens> shapes, clipped;
-    std::vector<LiquidGlassPlate> plates;
-    wuc::SpriteVisual frost{nullptr};
-    wuc::ContainerVisual layer{nullptr};
-    ULONGLONG last=0;
-    uint64_t rendered=0;
-    unsigned failedFrames=0;
-    SoftwareLens software;
+    std::vector<ControlLens> shapes,clipped,rest;
+    std::vector<unsigned char> guarded;
+    ULONGLONG releaseAt=0;
+    bool stretched=false;
+    winrt::com_ptr<ID2D1Bitmap1> sourceBitmap;
+    wuc::SpriteVisual frost{nullptr},cpuVisual{nullptr};
     wuc::CompositionDrawingSurface cpuSurface{nullptr};
-    wuc::SpriteVisual cpuVisual{nullptr};
-
+    PerimeterLens lens;
+    ULONGLONG last=0;
+    bool invalid=true;
+    unsigned still=0;
+    UINT interval=0;
     void clear() {
-        if (cpuVisual) {
-            if (auto parent=cpuVisual.Parent()) parent.Children().Remove(cpuVisual);
-            cpuVisual=nullptr;
-        }
-        cpuSurface=nullptr;
-        software=SoftwareLens{};
-        failedFrames=0;
-        if (frost) {
-            if (auto parent=frost.Parent()) parent.Children().Remove(frost);
-            frost=nullptr;
-        }
-        if (layer) {
-            layer.Children().RemoveAll();
-            if (auto parent=layer.Parent()) parent.Children().Remove(layer);
-            layer=nullptr;
-        }
-        plates.clear();
-        shapes.clear();
-        clipped.clear();
-        last=rendered=0;
+        if (cpuVisual && cpuVisual.Parent()) cpuVisual.Parent().Children().Remove(cpuVisual);
+        if (frost && frost.Parent()) frost.Parent().Children().Remove(frost);
+        cpuVisual=nullptr; cpuSurface=nullptr; frost=nullptr;
+        shapes.clear(); clipped.clear(); rest.clear();
+        sourceBitmap=nullptr; guarded.clear(); stretched=false; releaseAt=0;
+        lens=PerimeterLens{};
+        last=0; interval=still=0; invalid=true;
     }
-
-    bool drawSoftware(wuc::ContainerVisual parent,wuc::Visual foreground) {
-        auto& c=g_liquidCapture;
-        if (c.gdiPixels.empty()) return false;
-        if (software.lookup.empty() || software.width!=c.gdiWidth || software.height!=c.gdiHeight) {
-            if (!software.prepare(shapes,c.gdiWidth,c.gdiHeight,g_dock.scale)) return false;
+    void drawLive(wuc::ContainerVisual parent,wuc::Visual foreground,RECT panel,
+                  float scale,int shade) {
+        if (!parent || !foreground || shapes.empty() || !WantOpticalLiquidGlass()) return;
+        RECT area=panel;
+        int margin=int(std::ceil(32.f*scale));
+        InflateRect(&area,margin,margin);
+        RECT sample{};
+        if (!IntersectRect(&sample,&area,&g_dock.monitorRect)) return;
+        const int w=panel.right-panel.left, h=panel.bottom-panel.top;
+        const int pitch=sample.right-sample.left, rows=sample.bottom-sample.top;
+        const int x=panel.left-sample.left,y=panel.top-sample.top;
+        if (invalid || lens.w!=w || lens.h!=h || lens.stride!=pitch || lens.rows!=rows ||
+            lens.ox!=x || lens.oy!=y) {
+            if (lens.w!=w || lens.h!=h) cpuSurface=nullptr;
+            if (rest.empty() || rest.size()!=shapes.size()) return;
+            if (!lens.prepare(rest,w,h,pitch,rows,x,y,scale)) return;
+            sourceBitmap=nullptr;
+            guarded.assign(rest.size(),0);
+            invalid=false;
         }
-        if (!software.apply(c.gdiPixels,int(std::lround(g_settings.liquidBlur*g_dock.scale)))) return false;
-        if (!cpuSurface) {
-            cpuSurface=CreateDrawingSurface(float(c.gdiWidth),float(c.gdiHeight));
-            if (!cpuSurface) return false;
+        if (lens.taps.empty()) {
+            if (cpuVisual) cpuVisual.IsVisible(false);
+            return;
         }
-        if (!cpuVisual) {
+        if (stretched) {
+            for (size_t i=0;i<rest.size();++i) {
+                if (!guarded[i] && !same(shapes[i],rest[i])) {
+                    lens.protect(rest[i],scale);
+                    guarded[i]=1;
+                }
+            }
+        } else if (!lens.covered.empty() && GetTickCount64()>=releaseAt) {
+            lens.covered.clear();
+            std::fill(guarded.begin(),guarded.end(),0);
+        }
+        const auto* pixels=g_liquidCapture.read(sample);
+        if (!pixels) return; // Keep the last good frame through capture stalls.
+        if (!lens.sample(pixels,shade)) { if (still<60) ++still; return; }
+        still=0;
+        upload(parent,foreground);
+    }
+    void upload(wuc::ContainerVisual parent,wuc::Visual foreground,bool newPixels=true) {
+        const int w=lens.w, h=lens.h;
+        lens.dirty=true; // retry a failed surface update
+        if (!cpuSurface || !cpuVisual) {
+            cpuSurface=CreateDrawingSurface(float(w),float(h));
+            if (!cpuSurface) return;
             auto& comp=g_gfx.compositor;
-            auto v=comp.CreateSpriteVisual();
-            v.Brush(comp.CreateSurfaceBrush(cpuSurface));
-            v.Size(parent.Size());
-            v.IsVisible(false);
-            parent.Children().InsertBelow(v,foreground);
-            cpuVisual=v;
+            if (!cpuVisual) {
+                cpuVisual=comp.CreateSpriteVisual();
+                parent.Children().InsertBelow(cpuVisual,foreground);
+            }
+            cpuVisual.Size(parent.Size());
+            cpuVisual.Brush(comp.CreateSurfaceBrush(cpuSurface));
         }
         bool ok=DrawCompositionSurface(cpuSurface,[&](ID2D1DeviceContext* dc) {
             auto props=D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
                 D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED));
-            winrt::com_ptr<ID2D1Bitmap1> bitmap;
-            winrt::check_hresult(dc->CreateBitmap(
-                D2D1::SizeU(UINT(c.gdiWidth),UINT(c.gdiHeight)),software.image.data(),
-                UINT(c.gdiWidth)*4,&props,bitmap.put()));
-            dc->DrawBitmap(bitmap.get(),nullptr,1.f,D2D1_INTERPOLATION_MODE_LINEAR,
-                           nullptr,nullptr);
-        });
-        if (ok) {
-            if (layer && !plates.empty()) {
-                layer.Children().RemoveAll();
-                layer.IsVisible(false);
-                plates.clear();
+            if (!sourceBitmap) {
+                winrt::check_hresult(dc->CreateBitmap(D2D1::SizeU(UINT(w),UINT(h)),
+                    lens.image.data(),UINT(w)*4,&props,sourceBitmap.put()));
+            } else if (newPixels) {
+                winrt::check_hresult(sourceBitmap->CopyFromMemory(nullptr,lens.image.data(),UINT(w)*4));
             }
-            if (frost) frost.IsVisible(false);
-            cpuVisual.IsVisible(true);
-        }
-        return ok;
+            if (!stretched) {
+                dc->DrawBitmap(sourceBitmap.get(),nullptr,1.f,D2D1_INTERPOLATION_MODE_LINEAR,nullptr,nullptr);
+            } else {
+                // Reproject the cached map at animation rate, even if the
+                // background is static or the capture timer runs more slowly.
+                for (size_t i=0;i<rest.size();++i)
+                    dc->DrawBitmap(sourceBitmap.get(),&shapes[i].rect,1.f,
+                        D2D1_INTERPOLATION_MODE_LINEAR,&rest[i].rect,nullptr);
+            }
+        });
+        if (ok) cpuVisual.IsVisible(true);
+        else sourceBitmap=nullptr;
+        lens.dirty=!ok;
     }
-
-    bool sameShape() const {
-        if (shapes.size()!=clipped.size()) return false;
-        for (size_t i=0;i<shapes.size();++i) {
-            auto a=shapes[i], b=clipped[i];
-            if (a.radius!=b.radius || a.rect.left!=b.rect.left || a.rect.top!=b.rect.top ||
-                a.rect.right!=b.rect.right || a.rect.bottom!=b.rect.bottom) return false;
-        }
-        return true;
+    static bool same(const ControlLens& a,const ControlLens& b) {
+        return a.radius==b.radius && a.rect.left==b.rect.left && a.rect.top==b.rect.top &&
+            a.rect.right==b.rect.right && a.rect.bottom==b.rect.bottom;
+    }
+    bool matches(const std::vector<ControlLens>& other) const {
+        return shapes.size()==other.size() &&
+            std::equal(shapes.begin(),shapes.end(),other.begin(),same);
     }
 
     void updateFrost(wuc::ContainerVisual parent,wuc::Visual foreground) {
@@ -5450,9 +4338,10 @@ struct ControlLensLayer {
             frost=c.CreateSpriteVisual();
             frost.Size(parent.Size());
             frost.IsVisible(false);
-            frost.Brush(CreateLiquidGlassBackdropBrush(
-                c,g_dock.hostBackdrop,g_settings.blurRadius*g_dock.scale,
-                g_settings.blurSaturation*.01f,g_settings.blurContrast*.01f));
+            bool live=!g_settings.pureBlur;
+            frost.Brush(CreateLiquidGlassBackdropBrush(c,g_dock.hostBackdrop,
+                (live?g_settings.liquidBlur:g_settings.blurRadius)*g_dock.scale,
+                live?1.f:g_settings.blurSaturation*.01f,live?0.f:g_settings.blurContrast*.01f));
             parent.Children().InsertBelow(frost,foreground);
         }
         winrt::com_ptr<ID2D1PathGeometry> path;
@@ -5487,71 +4376,28 @@ struct ControlLensLayer {
         frost.IsVisible(true);
     }
 
-    void paint(wuc::ContainerVisual parent,wuc::Visual foreground,
-               int screenX,int screenY,bool force) {
+    void paint(wuc::ContainerVisual parent,wuc::Visual foreground,int,int,bool force) {
         if (!parent || !foreground || shapes.empty()) return;
-        const bool changed=!sameShape();
-        if (changed) {
-            if (layer) layer.IsVisible(false);
-            if (cpuVisual) cpuVisual.IsVisible(false);
-            software.lookup.clear();
-            try {
-                updateFrost(parent,foreground);
-            } catch (...) {
-                if (frost) frost.IsVisible(false);
-                Wh_Log(L"Panel blur unavailable (0x%08X)",unsigned(winrt::to_hresult()));
-            }
-            clipped=shapes;
-            rendered=0;
+        if (!force && matches(clipped)) return;
+        still=0;
+        if (force || rest.size()!=shapes.size()) {
+            if (cpuVisual && !matches(rest)) cpuVisual.IsVisible(false);
+            rest=shapes;
+            stretched=false;
+            releaseAt=0;
+            invalid=true;
+            last=GetTickCount64();
+        } else {
+            stretched=!matches(rest);
+            if (!stretched) releaseAt=GetTickCount64()+64;
+            if (!invalid && !lens.image.empty() && !lens.taps.empty() && cpuVisual)
+                upload(parent,foreground,false);
         }
-        if (!WantOpticalLiquidGlass() || !g_liquidCapture.frameId) return;
-        if (!changed && !force && rendered==g_liquidCapture.frameId) return;
-        const auto now=GetTickCount64();
-        if (!changed && !force && now-last<1000u/g_settings.tileFps) return;
-        last=now;
-        if (g_liquidCapture.useGdi) {
-            if (drawSoftware(parent,foreground)) rendered=g_liquidCapture.frameId;
-            return;
+        if (g_settings.pureBlur || g_settings.liquidBlur>0) {
+            try { updateFrost(parent,foreground); }
+            catch (...) { if (frost) frost.IsVisible(false); }
         }
-        if (!g_liquidCapture.desktopTex) return;
-
-        if (!layer) {
-            layer=g_gfx.compositor.CreateContainerVisual();
-            parent.Children().InsertBelow(layer,foreground);
-        }
-        while (plates.size()>shapes.size()) {
-            auto& p=plates.back();
-            if (p.visual && p.visual.Parent()) layer.Children().Remove(p.visual);
-            plates.pop_back();
-        }
-        plates.resize(shapes.size());
-        bool complete=true;
-        for (size_t i=0;i<shapes.size();++i) {
-            auto r=shapes[i].rect;
-            LiquidGlassStyleParams p{};
-            p.screenX=screenX+r.left;
-            p.screenY=screenY+r.top;
-            p.widthPx=r.right-r.left;
-            p.heightPx=r.bottom-r.top;
-            p.cornerRadiusPx=shapes[i].radius;
-            p.scale=g_dock.scale;
-            p.strengthMul=1.464f;
-            auto& plate=plates[i];
-            bool ready=RenderLiquidGlassPlate(plate,p);
-            if (!ready || !plate.visual) {
-                if (plate.visual) plate.visual.IsVisible(false);
-                complete=false;
-                continue;
-            }
-            plate.visual.IsVisible(true);
-            plate.visual.Offset({r.left,r.top,0.f});
-            if (!plate.visual.Parent()) layer.Children().InsertAtTop(plate.visual);
-        }
-        if (frost) frost.IsVisible(!complete);
-        layer.IsVisible(true);
-        rendered=complete ? g_liquidCapture.frameId : 0;
-        if (complete) failedFrames=0;
-        else if (++failedFrames>=3) g_liquidCapture.unsupported=true;
+        clipped=shapes;
     }
 };
 ControlLensLayer panelLenses;
@@ -5579,7 +4425,6 @@ struct FinderBarState {
 
     wuc::Desktop::DesktopWindowTarget target{nullptr};
     wuc::ContainerVisual root{nullptr};
-    bool glassMaintenanceTimerActive = false;
 
     wuc::CompositionDrawingSurface fgSurface{nullptr};
     wuc::CompositionSurfaceBrush fgBrush{nullptr};
@@ -5822,13 +4667,6 @@ bool PollFinderBarStatus(bool forceFull) {
         PollNetworkStatus(st);
     }
     PollAudioStatus(st);
-    if (forceFull || (st.pollCounter % 10) == 0) {
-        int b = st.brightnessPct;
-        if (GetPrimaryMonitorBrightness(b)) {
-            st.hasBrightness = true;
-            st.brightnessPct = b;
-        }
-    }
     st.pollCounter++;
 
     return forceFull || prevClock != st.clockText ||
@@ -5870,16 +4708,6 @@ std::vector<MenuEntry> BuildLogoBarMenu() {
                  [] { OpenShellUri(L"ms-settings:"); }, {}});
     m.push_back({MenuEntry::Type::Action, L"Microsoft Store\u2026", false, true,
                  [] { OpenShellUri(L"ms-windows-store:"); }, {}});
-    m.push_back({MenuEntry::Type::Action, L"Desktop & Dock Settings\u2026",
-                 false, true,
-                 [] {
-                     if (HWND dw = FindWindowW(L"WindhawkMacOS27DockWnd", nullptr)) {
-                         PostMessageW(dw, g_msgOpenDockSettings, 0, 0);
-                     } else {
-                         OpenWindhawkUi();
-                     }
-                 },
-                 {}});
     m.push_back({MenuEntry::Type::Action, L"Windhawk Mod Settings\u2026",
                  false, true, [] { OpenWindhawkUi(); }, {}});
     sep();
@@ -6002,6 +4830,8 @@ std::vector<MenuEntry> BuildActiveAppBarMenu() {
     m.push_back({MenuEntry::Type::Action, L"Force Quit " + name + L"\u2026",
                  false, pid != 0,
                  [pid] {
+                     if (MessageBoxW(nullptr,L"Force this app to quit? Unsaved changes will be lost.",
+                             L"Liquid Deck",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES) return;
                      if (HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, pid)) {
                          TerminateProcess(h, 1);
                          CloseHandle(h);
@@ -6794,7 +5624,7 @@ struct MediaFeed {
 };
 
 MediaFeed mediaFeed;
-constexpr UINT_PTR kCenterMotionTimer=53,kCenterActionTimer=54;
+constexpr UINT_PTR kCenterMotionTimer=53,kCenterActionTimer=54,kLiveLensTimer=55;
 constexpr UINT kCenterAction=WM_APP+119,kDismissCenter=WM_APP+120;
 constexpr WCHAR kCenterShadeClass[]=L"LiquidDeckShade";
 struct CenterMotion {
@@ -6804,6 +5634,7 @@ struct CenterMotion {
     LPARAM point=0;
     int shadeAlpha=-1;
     bool pointerPending=false;
+
     float pointerX=0,pointerY=0;
     ULONGLONG brightnessWrite=0;
 };
@@ -7100,7 +5931,6 @@ void RenderControlCenter() {
         };
         auto title = format(12.5f,false,true);
         auto sub = format(10.8f,false,false);
-        auto icon = format(float(g_settings.iconSize)+2,true,false);
         auto key = format(16,true,false);
         auto text = [&](const std::wstring& str, IDWriteTextFormat* f,
                         D2D1_RECT_F r, D2D1_COLOR_F color) {
@@ -7167,10 +5997,20 @@ void RenderControlCenter() {
                     winrt::com_ptr<ID2D1GeometrySink> sink;
                     if (SUCCEEDED(g_gfx.d2dFactory->CreatePathGeometry(path.put())) &&
                         SUCCEEDED(path->Open(sink.put()))) {
-                        sink->SetFillMode(D2D1_FILL_MODE_WINDING);
+                        sink->SetFillMode(D2D1_FILL_MODE_ALTERNATE);
                         sink->BeginFigure(point(p), type == 0
                             ? D2D1_FIGURE_BEGIN_FILLED : D2D1_FIGURE_BEGIN_HOLLOW);
-                        for (int i = 1; i < count; ++i) sink->AddLine(point(p+2*i));
+                        for (int i=1;i<count;++i) {
+                            const float* q=p+2*i;
+                            if (q[0]==-2.f && i+1<count) {
+                                sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                                sink->BeginFigure(point(q+2),D2D1_FIGURE_BEGIN_FILLED);
+                                ++i;
+                            } else if (q[0]==-3.f && i+3<count) {
+                                sink->AddBezier(D2D1::BezierSegment(point(q+2),point(q+4),point(q+6)));
+                                i+=3;
+                            } else sink->AddLine(point(q));
+                        }
                         sink->EndFigure(type == 0 ? D2D1_FIGURE_END_CLOSED
                                                   : D2D1_FIGURE_END_OPEN);
                         if (SUCCEEDED(sink->Close())) {
@@ -7203,8 +6043,7 @@ void RenderControlCenter() {
         auto calcShortcut=[&] {
             const auto& r=layout.quick[4];
             tile(r,24);
-            // Segoe MDL2 Calculator
-            text(L"\uE8EF",icon.get(),r,ink);
+            vicon(Ico::Calculator,r,float(g_settings.iconSize)+(layout.vertical?9.f:4.f),white);
         };
         if (tools.page!=CenterPage::Home) {
             const float left=layout.bodyLeft+10*s, right=layout.width-10*s;
@@ -7230,7 +6069,6 @@ void RenderControlCenter() {
                 D2D1_RECT_F display{tools.back.right+gap,top,right,top+header};
                 chip(display,0,D2D1::ColorF(.025f,.03f,.065f,.54f));
                 auto value=tools.calc.entry;
-                std::replace(value.begin(),value.end(),L'.',L',');
                 float size=std::min(32.f,(display.right-display.left-32*s)/
                                   (s*.66f*std::max(1.f,float(value.size()))));
                 auto digits=format(size,false,true);
@@ -7238,7 +6076,6 @@ void RenderControlCenter() {
                 display.left+=14*s; display.right-=16*s;
                 if (tools.calc.op && !tools.calc.error) {
                     auto history=PocketCalc::show(tools.calc.left);
-                    std::replace(history.begin(),history.end(),L'.',L',');
                     history+=L"  "; history+=tools.calc.op;
                     text(history,sub.get(),{display.left,top+2*s,display.right,top+18*s},
                          D2D1::ColorF(.95f,.96f,1,.78f));
@@ -7344,8 +6181,9 @@ void RenderControlCenter() {
             tile(card,0,true);
             const float height = card.bottom-card.top;
             const bool wide=layout.wide;
-            const bool stacked = !wide && height >= 134*s;
-            const float artSize = wide ? std::min(height-20*s,(card.right-card.left)*.39f) : stacked
+            const bool centeredPlayer=layout.vertical && g_settings.centerPlayer;
+            const bool stacked = centeredPlayer || (!wide && height >= 134*s);
+            const float artSize = centeredPlayer ? std::min(52*s,height*.33f) : wide ? std::min(height-20*s,(card.right-card.left)*.39f) : stacked
                 ? std::min(56*s,height-110*s)
                 : std::clamp(height-72*s,24*s,56*s);
             D2D1_RECT_F cover{card.left+12*s,card.top+10*s,
@@ -7395,22 +6233,23 @@ void RenderControlCenter() {
             vicon(Ico::AirPlay,airplay,18,white);
 
             const float tx = stacked ? cover.left : cover.right+10*s;
-            const float ty = wide ? card.top+6*s : stacked ? cover.bottom+3*s
+            const float ty = centeredPlayer ? card.top+height*.49f-5*s : wide ? card.top+6*s : stacked ? cover.bottom+3*s
                                      : (cover.top+cover.bottom)*.5f-16*s;
             const float right = ty < airplay.bottom ? card.right-38*s
                                                     : card.right-12*s;
             text(shownTrack.title.empty() ? L"Nothing playing" : shownTrack.title,
                  title.get(),{tx,ty,right,ty+17*s},ink);
-            text(shownTrack.artist,sub.get(),{tx,ty+16*s,right,ty+31*s},muted);
+            if (!centeredPlayer) text(shownTrack.artist,sub.get(),{tx,ty+16*s,right,ty+31*s},muted);
 
             const bool dragging = state.draggingSlider == 3 ||
                                   state.draggingSlider == 4;
             const float progress = state.seekPreview >= 0 ? state.seekPreview
                                                            : shownTrack.progress();
-            const float cy = card.bottom-(wide?21.f:55.f)*s;
+            const float cy = card.bottom-(centeredPlayer?45.f:wide?21.f:55.f)*s;
             float playback=follow(2,progress,dragging);
             const float half = (2.5f+1.5f*state.pressure[2])*s;
             D2D1_RECT_F rail{wide?tx:card.left+14*s,cy-half,card.right-14*s,cy+half};
+            if (!centeredPlayer || shownTrack.duration>0) {
             fill(rail,half,D2D1::ColorF(1,1,1,.28f));
             const float end = rail.left+(rail.right-rail.left)*playback;
             D2D1_RECT_F done{rail.left,rail.top,end,rail.bottom};
@@ -7421,9 +6260,10 @@ void RenderControlCenter() {
                 dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(end,cy),knob,knob),
                                 brush.get());
             }
+            }
             state.rcCardSeek = {rail.left,cy-(wide?8.f:10.f)*s,
-                                rail.right,cy+18*s};
-            if (shownTrack.duration > 0) {
+                                rail.right,cy+(centeredPlayer?8.f:18.f)*s};
+            if (!centeredPlayer && shownTrack.duration > 0) {
                 auto small = format(9.5f,false,true);
                 D2D1_RECT_F times{rail.left,cy+5*s,rail.right,cy+18*s};
                 text(timeText(progress*shownTrack.duration),small.get(),times,muted);
@@ -7463,19 +6303,26 @@ void RenderControlCenter() {
             fill({x+s,y+s,x+unit-s,y+unit-s},2*s,white);
         }
         if (layout.vertical) {
-            const float big = float(g_settings.iconSize)+9;
+            const float big = float(g_settings.iconSize)+10;
             const auto blue = Accent(.04f,.52f,1.f);
             const auto green = Accent(.19f,.82f,.35f);
             const auto red = Accent(1.f,.27f,.23f);
             const auto orange = Accent(1.f,.62f,.04f);
             const auto yellow = Accent(1.f,.80f,0.f);
             const auto indigo = Accent(.37f,.36f,.90f);
-            // Active buttons turn white with a colored icon, on the grid.
+            // Tint the active glass without hiding its refracted edge.
             auto button = [&](D2D1_RECT_F r, int zone, Ico id, bool on,
                               D2D1_COLOR_F accent) {
                 tile(r,zone);
-                if (on) fill(r,(r.right-r.left)*.5f,D2D1::ColorF(1,1,1,.93f));
-                vicon(id,r,big,on ? accent : white);
+                if (on && g_settings.colorActive) {
+                    const float radius=(r.right-r.left)*.5f;
+                    auto tint=D2D1::ColorF(.08f+accent.r*.74f,.12f+accent.g*.62f,
+                                           .20f+accent.b*.79f,.70f);
+                    fill(r,radius,tint);
+                } else if (on) {
+                    fill(r,(r.right-r.left)*.5f,D2D1::ColorF(1,1,1,.93f));
+                }
+                vicon(id,r,big,on && !g_settings.colorActive ? accent : white);
             };
             SYSTEM_POWER_STATUS power{};
             // Fourth byte is SystemStatusFlag: 1 while battery saver is on.
@@ -7489,7 +6336,7 @@ void RenderControlCenter() {
             button(layout.extra[2],32,Ico::Bell,status.muted,red);
             button(layout.quick[1],21,Ico::Lock,false,red);
             button(layout.extra[3],33,Ico::Battery,saver,yellow);
-            button(layout.actions[3],4,Ico::Appearance,g_dock.darkMode,indigo);
+            button(layout.actions[3],4,Ico::Appearance,g_settings.windowsDark,indigo);
 
             button(layout.quick[0],20,Ico::Camera,false,blue);
             materialSwitch();
@@ -7505,25 +6352,41 @@ void RenderControlCenter() {
                 level=follow(index,level,index==1 ? state.draggingSlider==2 :
                          (state.draggingSlider==1 || state.draggingSlider==3));
                 const float push=state.pressure[index];
+                // The entire pill responds to the drag. Keep the input rail
+                // in its original coordinates so the endpoints stay stable.
+                if (g_settings.centerAnimations && push>0.f) {
+                    const float travel=1.f-2.f*level;
+                    const float pulse=4.f*push*(1.f-push);
+                    const float growX=(3.1f*push+1.05f*pulse)*s;
+                    const float growY=(3.4f*push+1.5f*pulse)*s;
+                    const float lift=(travel*3.5f-.45f)*s*push;
+                    r.left-=growX;
+                    r.right+=growX;
+                    r.top+=lift-growY;
+                    r.bottom+=lift+growY;
+                }
                 tile(r,0);
                 float height = r.bottom-r.top;
-                // Keep the glass silhouette and input bounds fixed while the
-                // fill and symbol respond to finger pressure.
                 if (push>0) fill(r,(r.right-r.left)*.5f,D2D1::ColorF(1,1,1,.11f*push));
                 float radius = (r.right-r.left)*.5f;
                 if (level > 0) {
+                    // Leave the optical rim exposed even at full volume.
+                    const float inset=!g_settings.pureBlur && g_settings.glassEdgeDepth &&
+                        g_settings.glassEdgeStrength ? std::min(2.f*s,radius*.12f) : 0.f;
                     dc->PushAxisAlignedClip(
-                        D2D1::RectF(r.left,r.bottom-height*level,r.right,r.bottom),
+                        D2D1::RectF(r.left,r.bottom-inset-(height-2.f*inset)*level,r.right,r.bottom),
                         D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-                    fill(r,radius,D2D1::ColorF(1,1,1,.93f));
+                    fill({r.left+inset,r.top+inset,r.right-inset,r.bottom-inset},
+                        radius-inset,D2D1::ColorF(1,1,1,inset>0.f?.80f:.93f));
                     dc->PopAxisAlignedClip();
                 }
                 D2D1_RECT_F where{r.left,r.bottom-height*.30f,r.right,
                                   r.bottom-height*.08f};
                 D2D1_COLOR_F tint=(id==Ico::Note || id==Ico::Sun) ? D2D1::ColorF(1.f,.77f,.035f,1.f)
                                                      : D2D1::ColorF(.02f,.68f,.97f,1.f);
-                if(level<.30f) tint=D2D1::ColorF(.56f,.57f,.60f,1.f);
-                paintIcon(id,where,big*(1.f+.11f*push),tint,0,-push*s*(3.f+4.f*level));
+                if(level<.30f && !g_settings.centerPlayer) tint=D2D1::ColorF(.56f,.57f,.60f,1.f);
+                paintIcon(id,where,big*(1.f+.11f*push),tint,0,-push*s*(2.f+2.f*level));
+                return r;
             };
             float song = state.seekPreview >= 0 ? state.seekPreview
                                                 : shownTrack.progress();
@@ -7531,14 +6394,14 @@ void RenderControlCenter() {
             const bool bright=g_settings.showBrightness;
             const int pct=state.brightnessPreview>=0 ? state.brightnessPreview :
                           std::clamp(status.brightnessPct,0,100);
-            slider(0,seek,bright ? pct*.01f : song,bright ? Ico::Sun : Ico::Note);
+            auto activeRail=slider(0,seek,bright ? pct*.01f : song,bright ? Ico::Sun : Ico::Note);
             if (bright) state.rcBrightTrack=seek;
             else state.rcSeek=seek;
             auto centered = format(11,false,true);
             if (centered) centered->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
             const std::wstring label=bright ? std::to_wstring(pct)+L"%" :
                 (shownTrack.duration>0 ? timeText(song*shownTrack.duration) : L"--:--");
-            text(label,centered.get(),{seek.left,seek.top+10*s,seek.right,seek.top+28*s},
+            if (!g_settings.centerPlayer) text(label,centered.get(),{activeRail.left,activeRail.top+10*s,activeRail.right,activeRail.top+28*s},
                  state.shownLevel[0]>.88f ? D2D1::ColorF(.05f,.06f,.12f,1) : ink);
 
             auto vol = layout.sliders[1];
@@ -7580,8 +6443,8 @@ void RenderControlCenter() {
             (wifi ? L"Online" : L"Offline"),status.netKind != 0,
             Accent(.19f,.82f,.35f));
         row(2,Ico::Bluetooth,L"Bluetooth",L"Settings",false,blue);
-        row(3,Ico::Appearance,L"Theme",g_dock.darkMode ? L"Dark" : L"Light",
-            g_dock.darkMode,Accent(.37f,.36f,.90f));
+        row(3,Ico::Appearance,L"Theme",g_settings.windowsDark ? L"Dark" : L"Light",
+            g_settings.windowsDark,Accent(.37f,.36f,.90f));
         materialSwitch();
         row(5,Ico::Moon,L"Focus",L"Settings",false,blue);
 
@@ -7651,12 +6514,40 @@ void RenderControlCenter() {
                       panelLenses.last==0);
 }
 
+// Re-arm only after leaving the edge, including after a manual dismissal.
+struct EdgeTrigger {
+    bool latched=false;
+    bool enter(int y,int height,bool allowed) {
+        if (y<0 || y>=height+3) { latched=false; return false; }
+        if (y>=height || latched) return false;
+        latched=true;
+        return allowed;
+    }
+    static bool dismiss(bool autoClose,bool passClicks,bool below,bool outside,
+                        bool pressed,bool dragging,bool busy) {
+        if (dragging || busy) return false;
+        return (passClicks && pressed && outside) || (autoClose && below && !pressed);
+    }
+};
+EdgeTrigger topEdge;
+constexpr UINT_PTR kPanelPointerTimer=56;
+bool PointerButtonDown() {
+    return ((GetAsyncKeyState(VK_LBUTTON)|GetAsyncKeyState(VK_RBUTTON)|
+             GetAsyncKeyState(VK_MBUTTON))&0x8000)!=0;
+}
+int ActivationHeight() {
+    return std::max(1,int(std::lround(g_bar.scale*g_settings.edgeHeight)));
+}
+
 void CloseControlCenter() {
     if (!g_cc.open && !g_cc.hwnd) {
         return;
     }
     g_cc.open = false;
+    brightnessQueue.cancelRead();
     if (g_cc.hwnd) {
+        KillTimer(g_cc.hwnd,kPanelPointerTimer);
+        KillTimer(g_cc.hwnd,kLiveLensTimer);
         KillTimer(g_cc.hwnd,kCenterMotionTimer);
         KillTimer(g_cc.hwnd,kCenterActionTimer);
     }
@@ -7668,7 +6559,6 @@ void CloseControlCenter() {
         centerShade=nullptr;
         DestroyWindow(old);
     }
-    g_liquidCapture.watching=false;
     centerTools=PanelTools{};
     mediaFeed.setEnabled(false);
     shownTrack = {};
@@ -7686,19 +6576,12 @@ void CloseControlCenter() {
     g_cc.root = nullptr;
     g_cc.target = nullptr;
     if (g_cc.hwnd) {
-        if (g_bar.hwnd) {
-            KillTimer(g_bar.hwnd,kTimerGdiGlass);
-            KillTimer(g_bar.hwnd,kTimerGlassMaintenance);
-            g_liquidCapture.gdiInterval=0;
-            g_bar.glassMaintenanceTimerActive=false;
-        }
-        UnregisterHotKey(g_cc.hwnd,kHotkeyFreezeGlass);
+
         ShowWindow(g_cc.hwnd, SW_HIDE);
         DestroyWindow(g_cc.hwnd);
         g_cc.hwnd = nullptr;
         ShutdownLiquidCapture();
-        if (g_bar.hwnd && !g_quitting)
-            PostMessageW(g_bar.hwnd, kWmAppGlassFrame, 0, 0);
+
     }
     if (g_bar.openSlotId == static_cast<int>(BarItemId::ControlCenter)) {
         g_bar.openSlotId = -1;
@@ -7707,7 +6590,7 @@ void CloseControlCenter() {
 }
 
 // The scrim is separate from the glass and never takes focus. It also
-// catches outside clicks without forwarding them into the underlying app.
+// handles outside clicks when click-through is disabled.
 LRESULT CALLBACK CenterShadeProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp) {
     switch (msg) {
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
@@ -7726,7 +6609,9 @@ void CreateCenterShade(HINSTANCE module,const RECT& r) {
     wc.hbrBackground=reinterpret_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName=kCenterShadeClass;
     if (!RegisterClassW(&wc) && GetLastError()!=ERROR_CLASS_ALREADY_EXISTS) return;
-    centerShade=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_LAYERED|WS_EX_TOPMOST,
+    const DWORD shadeStyle=WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_LAYERED|WS_EX_TOPMOST|
+                           (g_settings.passClicks ? WS_EX_TRANSPARENT : 0);
+    centerShade=CreateWindowExW(shadeStyle,
         kCenterShadeClass,L"",WS_POPUP,r.left,r.top,r.right-r.left,r.bottom-r.top,
         nullptr,nullptr,module,nullptr);
     if (!centerShade) return;
@@ -7737,45 +6622,69 @@ void CreateCenterShade(HINSTANCE module,const RECT& r) {
         centerShade=nullptr;
         return;
     }
-    if (g_liquidCapture.excludedApplied)
-        SetWindowDisplayAffinity(centerShade,kWdaExcludeFromCapture);
+
 }
 
 // Keep native backdrop sampling bright. Update the cutouts only on geometry
 // changes, including the short entrance/exit, never on ordinary media frames.
+float PanelScale(float k);
 void MaskCenterShade(float offsetY) {
-    if (!centerShade || !g_settings.pureBlur) return;
+    if (!centerShade) return;
+    if (centerMotion.visible>=1.f) offsetY=0.f;
     const RECT& r=g_dock.monitorRect;
-    HRGN mask=CreateRectRgn(0,0,r.right-r.left,r.bottom-r.top);
+    // Keep the bar interactive, even with a fully hit-testable shade.
+    const int barBottom=std::max(0,int(g_bar.windowRect.bottom-r.top));
+    HRGN mask=CreateRectRgn(0,barBottom,r.right-r.left,r.bottom-r.top);
     if (!mask) return;
-    const int x=g_cc.posX-r.left,y=g_cc.posY-r.top+int(std::lround(offsetY));
+    const float scale=PanelScale(std::clamp(centerMotion.visible,0.f,1.f));
+    const float x=g_cc.posX-r.left+(1.f-scale)*g_cc.widthPx*.5f;
+    const float y=g_cc.posY-r.top+offsetY;
     for (const auto& lens:panelLenses.shapes) {
         const auto& b=lens.rect;
-        int d=int(std::lround(lens.radius*2));
-        HRGN hole=CreateRoundRectRgn(x+int(std::ceil(b.left)),y+int(std::ceil(b.top)),
-            x+int(b.right)+1,y+int(b.bottom)+1,d,d);
-        if (hole) {
-            CombineRgn(mask,mask,hole,RGN_DIFF);
-            DeleteObject(hole);
+        int d=int(std::lround(lens.radius*2*scale));
+        HRGN hole=CreateRoundRectRgn(int(std::ceil(x+b.left*scale)),int(std::ceil(y+b.top*scale)),
+            int(x+b.right*scale)+1,int(y+b.bottom*scale)+1,d,d);
+        int result=hole ? CombineRgn(mask,mask,hole,RGN_DIFF) : ERROR;
+        if (hole) DeleteObject(hole);
+        if (result==ERROR) {
+            DeleteObject(mask);
+            SetWindowRgn(centerShade,nullptr,TRUE);
+            return;
         }
     }
-    if (!SetWindowRgn(centerShade,mask,TRUE)) DeleteObject(mask);
+    if (!SetWindowRgn(centerShade,mask,TRUE)) {
+        DeleteObject(mask);
+        SetWindowRgn(centerShade,nullptr,TRUE);
+    }
 }
 float CenterVisibility(float t,float start,bool closing) {
     t=std::clamp(t,0.f,1.f);
-    if (closing) return start*(1.f-t*t*(3.f-2.f*t));
+    if (closing) return start*(1.f-t*t*(2.6f-1.6f*t));
     float u=1.f-t;
-    return 1.f-(1.f-start)*u*u*u;
+    return 1.f-(1.f-start)*u*u*u*(1.f+1.65f*t);
 }
 float CenterOffset(float visible) {
-    return -(1.f-visible)*std::min(74.f*g_cc.layout.scale,.18f*g_cc.heightPx);
+    float u=1.f-visible;
+    return -u*std::min(82.f*g_cc.layout.scale,.20f*g_cc.heightPx);
+
+}
+float PanelScale(float k) {
+    return 1.f-(1.f-k)*(.082f-.104f*k);
+}
+void UnprojectPanelPoint(float& x,float& y) {
+    const float k=centerMotion.visible,scale=PanelScale(k);
+    x=(x-g_cc.widthPx*.5f)/scale+g_cc.widthPx*.5f;
+    y=(y-CenterOffset(k))/scale;
 }
 void ApplyCenterMotion() {
     const float k=std::clamp(centerMotion.visible,0.f,1.f);
     const float y=CenterOffset(k);
     if (g_cc.glassContainer) {
+        const float zoom=PanelScale(k);
+        g_cc.glassContainer.CenterPoint({g_cc.widthPx*.5f,0.f,0.f});
+        g_cc.glassContainer.Scale({zoom,zoom,1.f});
         g_cc.glassContainer.Offset({0.f,y,0.f});
-        g_cc.glassContainer.Opacity(k);
+        g_cc.glassContainer.Opacity(k*(2.f-k));
     }
     if (centerShade) {
         const int alpha=int(std::lround(g_settings.dimOpacity*2.55f*k));
@@ -7814,11 +6723,12 @@ void TickCenterMotion(HWND hwnd) {
     const float dt=std::clamp(float(now-m.last),1.f,100.f);
     m.last=now;
     if (m.running) {
-        const float duration=g_settings.animationMs*(m.closing?.67f:1.f);
+        const float duration=g_settings.animationMs*(m.closing?.72f:1.f);
         const float t=float(now-m.began)/duration;
         m.visible=CenterVisibility(t,m.start,m.closing);
         if (t>=1.f) {
             m.running=false;
+            panelLenses.last=now;
             if (m.closing) { CloseControlCenter(); return; }
         }
         ApplyCenterMotion();
@@ -7863,7 +6773,11 @@ void TickCenterMotion(HWND hwnd) {
         KillTimer(hwnd,kCenterMotionTimer);
         m.armed=false;
     }
-    if (changed) RenderControlCenter();
+    if (changed) {
+        RenderControlCenter();
+        if (g_cc.layout.vertical && centerTools.page==CenterPage::Home &&
+            !m.running && !m.closing) MaskCenterShade(CenterOffset(m.visible));
+    }
 }
 void ApplyControlCenterSlider(int slider, float lx, float ly,bool draw) {
     const D2D1_RECT_F& tr = slider == 1 ? g_cc.rcBrightTrack
@@ -7876,17 +6790,15 @@ void ApplyControlCenterSlider(int slider, float lx, float ly,bool draw) {
     level = std::clamp(level, 0.0f, 1.0f);
     int pct = static_cast<int>(std::lround(level * 100.0f));
     if (slider == 1) {
-        // DDC/CI is synchronous. Keep the visual tracking the pointer between
-        // monitor writes, and always commit the final position on release.
+        if (!g_settings.showBrightness) return;
         const auto now=GetTickCount64();
         const bool preview=g_cc.draggingSlider==1;
         g_cc.brightnessPreview=preview ? pct : -1;
-        if (g_bar.status.brightnessPct!=pct &&
-            (!preview || !centerMotion.brightnessWrite ||
-             now-centerMotion.brightnessWrite>=120)) {
-            if (SetPrimaryMonitorBrightness(pct)) g_bar.status.brightnessPct=pct;
-            centerMotion.brightnessWrite=GetTickCount64();
+        if (!preview || !centerMotion.brightnessWrite || now-centerMotion.brightnessWrite>=120) {
+            brightnessQueue.request(g_bar.hwnd,pct);
+            centerMotion.brightnessWrite=now;
         }
+        if (!preview) g_bar.status.brightnessPct=pct;
     } else if (slider == 2) {
         if (g_bar.status.volumePct!=pct || (pct>0 && g_bar.status.muted)) {
             g_bar.status.volumePct=pct;
@@ -7905,27 +6817,6 @@ void ApplyControlCenterSlider(int slider, float lx, float ly,bool draw) {
     if (draw) RenderControlCenter();
 }
 
-void ToggleCenterCapturePause() {
-    if (!WantOpticalLiquidGlass() || g_settings.printable) return;
-    auto& c=g_liquidCapture;
-    bool pause=!c.frozen;
-    c.watching=false;
-    StopLiquidCaptureWorker();
-    if (!SetPanelOpticalCapture(!pause)) {
-        if (c.excludedApplied) c.watching=true;
-        PostMessageW(g_bar.hwnd,kWmAppGlassFrame,0,0);
-        return;
-    }
-    c.frozen=pause;
-    if (!pause) {
-        c.desktopTex=nullptr;
-        c.gdiPixels.clear();
-        c.consecutiveFailures=0;
-    }
-    RenderControlCenter();
-    PostMessageW(g_bar.hwnd,kWmAppGlassFrame,0,0);
-}
-
 void RebuildCenterGlass();
 // Keep the same popup and the original backdrop while switching pages.
 void ChangeCenterPage(CenterPage page) {
@@ -7935,6 +6826,8 @@ void ChangeCenterPage(CenterPage page) {
     g_cc.mixerFirst=-1;
     centerMotion.pointerPending=false;
     t.page=page;
+    if (page!=CenterPage::Home) brightnessQueue.cancelRead();
+    else if (g_settings.showBrightness) brightnessQueue.request(g_bar.hwnd,-1);
     t.drag=t.hover=g_cc.hoverZone=-1;
     t.apps.clear();
     t.first=0;
@@ -7946,7 +6839,6 @@ void RebuildCenterGlass() {
     panelLenses.last=0;
     RenderControlCenter();
     MaskCenterShade(CenterOffset(centerMotion.visible));
-    if (WantOpticalLiquidGlass()) PostMessageW(g_bar.hwnd,kWmAppGlassFrame,0,0);
 }
 
 void CenterToolClick(HWND hwnd,float x,float y) {
@@ -7996,30 +6888,44 @@ bool IsSnipOverlay(HWND hwnd) {
     return GetWindowRect(hwnd,&r) && r.left<=m.left && r.top<=m.top &&
            r.right>=m.right && r.bottom>=m.bottom;
 }
-constexpr UINT_PTR kSnipDismissTimer=47,kAutoPrint=48;
-ULONGLONG resumeGlassAt=0;
-void PrepareCenterPrint() {
-    if (!WantOpticalLiquidGlass() || g_settings.printable) return;
-    if (!g_liquidCapture.frozen) {
-        // Release capture exclusion before waiting for the GPU thread.
-        if (!SetPanelOpticalCapture(false)) return;
-        g_liquidCapture.frozen=true;
-        g_liquidCapture.watching=false;
-        StopLiquidCaptureWorker();
-    }
-    resumeGlassAt=GetTickCount64()+1400;
+constexpr UINT_PTR kSnipDismissTimer=47;
+
+// Wait for the final mask after a move, press or page change. Reading
+// during the animation would put the previous glyphs into the new gaps.
+void LiveLensFrame(HWND hwnd) {
+    if (!g_cc.open || !WantOpticalLiquidGlass() || !IsWindowVisible(hwnd) ||
+        centerMotion.running || centerMotion.closing || g_cc.tapPhase<1.f ||
+        GetTickCount64()-panelLenses.last<48) return;
+    RECT r{};
+    if (!GetWindowRect(hwnd,&r)) return;
+    int shade=centerShade ? std::max(0,int(centerMotion.shadeAlpha)) : 0;
+    panelLenses.drawLive(g_cc.glassContainer,g_cc.uiVisual,r,g_cc.layout.scale,shade);
+    const UINT rate=UINT(g_settings.tileFps);
+    const UINT active=(1000u+rate-1)/rate;
+    const UINT delay=panelLenses.still>12 ? std::max(125u,active) : active;
+    if (panelLenses.interval!=delay && SetTimer(hwnd,kLiveLensTimer,delay,nullptr))
+        panelLenses.interval=delay;
+}
+
+void WatchPanelPointer(HWND hwnd) {
+    if (!g_cc.open || centerMotion.closing || hwnd!=g_cc.hwnd) return;
+    POINT p{};
+    RECT bounds{};
+    if (!GetCursorPos(&p) || !GetWindowRect(hwnd,&bounds)) return;
+    const auto& monitor=g_dock.monitorRect;
+    if (p.y>=monitor.top+ActivationHeight()+3 || !PtInRect(&monitor,p))
+        topEdge.latched=false;
+    const bool dragging=GetCapture()==hwnd || g_cc.draggingSlider!=0 || centerTools.drag>=0;
+    const bool outside=!PtInRect(&bounds,p) && !PtInRect(&g_bar.windowRect,p);
+    if (EdgeTrigger::dismiss(g_settings.closeBelow,g_settings.passClicks || !centerShade,
+                             p.y>=bounds.bottom,outside,PointerButtonDown(),dragging,
+                             centerMotion.pending)) BeginCenterDismiss();
 }
 
 LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
                                       LPARAM lp) {
     try {
         switch (msg) {
-            case WM_HOTKEY:
-                if (wp==kHotkeyFreezeGlass) {
-                    resumeGlassAt=0;
-                    ToggleCenterCapturePause();
-                }
-                return 0;
             case kDismissCenter:
                 BeginCenterDismiss();
                 return 0;
@@ -8027,7 +6933,7 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
                 KillTimer(hwnd,kSnipDismissTimer);
                 if (LOWORD(wp)==WA_INACTIVE && g_cc.open && !centerMotion.closing) {
                     HWND next=reinterpret_cast<HWND>(lp);
-                    if (next && !resumeGlassAt && !IsSnipOverlay(next) &&
+                    if (next && !IsSnipOverlay(next) &&
                         !(GetAsyncKeyState(VK_SNAPSHOT)&0x8000) &&
                         !(GetAsyncKeyState(VK_LWIN)&0x8000) &&
                         !(GetAsyncKeyState(VK_RWIN)&0x8000)) {
@@ -8035,12 +6941,23 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
                         return 0;
                     }
                     // The snipping overlay can briefly take focus before its window is visible.
-                    if (!g_liquidCapture.frozen) PrepareCenterPrint();
                     if (SetTimer(hwnd,kSnipDismissTimer,320,nullptr)) return 0;
                     CloseControlCenter();
                 }
                 return 0;
             case WM_TIMER:
+                if (wp==kPanelPointerTimer) {
+                    WatchPanelPointer(hwnd);
+                    return 0;
+                }
+                if (wp==kLiveLensTimer) {
+                    try { LiveLensFrame(hwnd); }
+                    catch (...) {
+                        panelLenses.lens.dirty=true;
+                        Wh_Log(L"Liquid rim update failed (0x%08X)",unsigned(winrt::to_hresult()));
+                    }
+                    return 0;
+                }
                 if (wp==kCenterMotionTimer) {
                     try { TickCenterMotion(hwnd); }
                     catch (...) { CloseControlCenter(); }
@@ -8052,18 +6969,6 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
                         centerTools.page==CenterPage::Home) {
                         centerMotion.pending=false;
                         SendMessageW(hwnd,kCenterAction,0,centerMotion.point);
-                    }
-                    return 0;
-                }
-                if (wp==kAutoPrint) {
-                    bool chord=((GetAsyncKeyState(VK_LWIN)|GetAsyncKeyState(VK_RWIN))&0x8000)
-                               && (GetAsyncKeyState(VK_SHIFT)&0x8000);
-                    if ((chord || (GetAsyncKeyState(VK_SNAPSHOT)&0x8000)) &&
-                        (!g_liquidCapture.frozen || resumeGlassAt)) PrepareCenterPrint();
-                    if (resumeGlassAt && GetTickCount64()>=resumeGlassAt &&
-                        GetForegroundWindow()==hwnd) {
-                        resumeGlassAt=0;
-                        if (g_liquidCapture.frozen) ToggleCenterCapturePause();
                     }
                     return 0;
                 }
@@ -8103,7 +7008,7 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
             case WM_MOUSEMOVE: {
                 float lx = static_cast<float>(static_cast<short>(LOWORD(lp)));
                 float ly = static_cast<float>(static_cast<short>(HIWORD(lp)));
-                ly-=CenterOffset(centerMotion.visible);
+                UnprojectPanelPoint(lx,ly);
                 if (centerTools.page!=CenterPage::Home) {
                     int hot=centerTools.hit(lx,ly);
                     if (centerTools.drag>=0 && QueueCenterDrag(lx,ly)) return 0;
@@ -8116,7 +7021,7 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
                 }
                 if (g_cc.draggingSlider) {
                     // Ignore jitter, so a tap on the volume icon stays a tap.
-                    if (std::abs(ly - g_cc.dragStartY) > 4 * g_cc.layout.scale)
+                    if (std::abs(ly - g_cc.dragStartY) > 2 * g_cc.layout.scale)
                         g_cc.dragMoved = true;
                     if ((!g_cc.layout.vertical || g_cc.dragMoved) && !QueueCenterDrag(lx,ly))
                         ApplyControlCenterSlider(g_cc.draggingSlider, lx, ly);
@@ -8153,7 +7058,7 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
                 float lx = static_cast<float>(static_cast<short>(LOWORD(lp)));
                 float ly = static_cast<float>(static_cast<short>(HIWORD(lp)));
                 // Map hits into the same space as the translated composition visual.
-                if (msg!=kCenterAction) ly-=CenterOffset(centerMotion.visible);
+                if (msg!=kCenterAction) UnprojectPanelPoint(lx,ly);
                 if (msg==WM_LBUTTONDOWN) {
                     bool inside=false;
                     for (const auto& lens:panelLenses.shapes)
@@ -8212,7 +7117,11 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
                     g_cc.dragStartY = ly;
                     g_cc.dragMoved = false;
                     SetCapture(hwnd);
-                    if (!g_cc.layout.vertical) ApplyControlCenterSlider(2, lx, ly);
+                    if (!g_cc.layout.vertical ||
+                        ly<g_cc.rcVolTrack.bottom-(g_cc.rcVolTrack.bottom-g_cc.rcVolTrack.top)*.30f) {
+                        g_cc.dragMoved=true;
+                        ApplyControlCenterSlider(2, lx, ly);
+                    }
                     else RenderControlCenter();
                     return 0;
                 }
@@ -8246,6 +7155,11 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
                     CloseControlCenter();
                     OpenShellUri(L"ms-settings:bluetooth");
                 } else if (PointInRectF(g_cc.rcDarkMode, lx, ly)) {
+                    if (!g_settings.changeWindowsTheme) {
+                        CloseControlCenter();
+                        OpenShellUri(L"ms-settings:colors");
+                        return 0;
+                    }
                     ToggleWindowsDarkModeLive();
                     UpdateGlassAppearance();
                     RenderControlCenter();
@@ -8304,7 +7218,9 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
             case WM_LBUTTONUP:
                 centerMotion.pointerPending=false;
                 if (centerTools.drag>=0) {
-                    centerTools.slide(float(static_cast<short>(LOWORD(lp))));
+                    float x=float(static_cast<short>(LOWORD(lp))),y=0;
+                    UnprojectPanelPoint(x,y);
+                    centerTools.slide(x);
                     centerTools.drag=-1;
                     if (GetCapture()==hwnd) ReleaseCapture();
                     RenderControlCenter();
@@ -8313,7 +7229,7 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
                 if (g_cc.draggingSlider) {
                     float lx = static_cast<float>(static_cast<short>(LOWORD(lp)));
                     float ly = static_cast<float>(static_cast<short>(HIWORD(lp)));
-                    ly-=CenterOffset(centerMotion.visible);
+                    UnprojectPanelPoint(lx,ly);
                     const int slider = g_cc.draggingSlider;
                     g_cc.draggingSlider = 0;
                     if (slider==1 || (slider==2 && (!g_cc.layout.vertical || g_cc.dragMoved))) {
@@ -8347,10 +7263,11 @@ LRESULT CALLBACK ControlCenterWndProc(HWND hwnd, UINT msg, WPARAM wp,
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-void OpenControlCenterPopup(int rightEdgeScreenX) {
+void OpenControlCenterPopup(int rightEdgeScreenX,bool fromEdge=false) {
     CloseAllMenus();
     CloseAllFinderBarPopups();
-    PollFinderBarStatus(true);
+    // The one-second bar timer keeps the status warm for hover opens.
+    if (!fromEdge) PollFinderBarStatus(true);
 
     const float s = g_dock.scale;
     const RECT& mr = g_dock.monitorRect;
@@ -8393,6 +7310,7 @@ void OpenControlCenterPopup(int rightEdgeScreenX) {
     g_cc.posY = py;
     g_cc.hoverZone = -1;
     g_cc.open = true;
+    if (g_settings.showBrightness) brightnessQueue.request(g_bar.hwnd,-1);
     centerMotion={};
     const bool animate=g_settings.centerAnimations && !centerSwitching;
     centerMotion.visible=animate ? 0.f : 1.f;
@@ -8421,35 +7339,30 @@ void OpenControlCenterPopup(int rightEdgeScreenX) {
                               g_cc.fallbackBackdrop, g_cc.fallbackTint,
                               g_cc.uiSurface, g_cc.uiBrush,
                               g_cc.uiVisual);
-    resumeGlassAt=0;
-    if (WantOpticalLiquidGlass() && g_settings.printable) {
-        auto& c=g_liquidCapture;
-        c.frozen=true;
-        c.useGdi=true;
-        if (GrabScreen(RECT{px,py,px+int(w),py+int(h)},c.gdiPixels)) {
-            c.gdiWidth=int(w); c.gdiHeight=int(h);
-            ++c.frameId;
-        }
-    }
     RenderControlCenter();
-    if (WantOpticalLiquidGlass() && !g_settings.printable) {
-        SetPanelOpticalCapture(true);
-        SetTimer(g_cc.hwnd,kAutoPrint,16,nullptr);
-        RegisterHotKey(g_cc.hwnd,kHotkeyFreezeGlass,
-                       MOD_WIN|MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,'M');
+    // Seed the same lens before showing the panel. No screenshot mode.
+    if (WantOpticalLiquidGlass()) {
+        if (centerSwitching) DwmFlush();
+        RECT area{};
+        if (GetWindowRect(g_cc.hwnd,&area))
+            panelLenses.drawLive(g_cc.glassContainer,g_cc.uiVisual,area,g_cc.layout.scale,0);
     }
     ApplyCenterMotion();
-    ShowWindow(g_cc.hwnd, SW_SHOW);
+    ShowWindow(g_cc.hwnd,fromEdge ? SW_SHOWNOACTIVATE : SW_SHOW);
     CreateCenterShade(hSelf,mr);
+    if (WantOpticalLiquidGlass() && g_settings.glassEdgeStrength && g_settings.glassEdgeDepth) {
+        panelLenses.interval=(1000u+g_settings.tileFps-1)/g_settings.tileFps;
+        if (!SetTimer(g_cc.hwnd,kLiveLensTimer,panelLenses.interval,nullptr))
+            Wh_Log(L"Liquid: could not start rim refresh timer");
+    }
     if (animate && RequestCenterFrame()) {
         centerMotion.began=centerMotion.last=GetTickCount64();
         centerMotion.running=true;
     } else centerMotion.visible=1.f;
     ApplyCenterMotion();
-    if (WantOpticalLiquidGlass() && !g_settings.printable && !g_liquidCapture.excludedApplied)
-        SetPanelOpticalCapture(true);
-    PostMessageW(g_bar.hwnd, kWmAppGlassFrame, 0, 0);
-    SetForegroundWindow(g_cc.hwnd);
+    if (!fromEdge) SetForegroundWindow(g_cc.hwnd);
+    if (g_settings.closeBelow || g_settings.passClicks || !centerShade || g_settings.openAtTop)
+        SetTimer(g_cc.hwnd,kPanelPointerTimer,24,nullptr);
     g_bar.openSlotId = static_cast<int>(BarItemId::ControlCenter);
     RenderFinderBar();
 }
@@ -9216,7 +8129,7 @@ void DrawFinderBarVectorIcon(ID2D1DeviceContext* dc,
 }
 
 void RenderFinderBar() {
-    if (!g_bar.hwnd || !g_settings.enableFinderBar || !g_gfx.compositor ||
+    if (!g_bar.hwnd || !g_gfx.compositor ||
         !g_gfx.dwriteFactory) {
         return;
     }
@@ -9424,12 +8337,11 @@ void RenderFinderBar() {
                                          H,s,g_cc.layout,g_settings);
             int x = anchor.x, y = anchor.y;
             if (x != g_cc.posX || y != g_cc.posY) {
-                g_liquidCapture.forceFullCopy = true;
                 g_cc.posX=x;
                 g_cc.posY=y;
                 SetWindowPos(g_cc.hwnd,nullptr,x,y,0,0,SWP_NOACTIVATE|SWP_NOZORDER|SWP_NOSIZE);
-                MaskCenterShade(CenterOffset(centerMotion.visible));
-                if (WantOpticalLiquidGlass()) PostMessageW(g_bar.hwnd,kWmAppGlassFrame,0,0);
+                panelLenses.last=GetTickCount64();
+                MaskCenterShade(CenterOffset(std::clamp(centerMotion.visible,0.f,1.f)));
             }
         }
     }
@@ -9667,10 +8579,31 @@ int HitTestFinderBarSlot(float lx, float ly) {
 void UpdateTopAppBarReservation();
 void ResizeFinderBarForMonitor();
 void ResetFinderBarGpuResources();
-void SetBarGlassMaintenanceTimer(bool on);
-void RefreshBarOpticalGlassPlates();
 void CheckBarFullscreenState();
 void StopBarWinEventHook();
+
+bool TryOpenAtTop(int y,WPARAM buttons) {
+    if (!g_settings.openAtTop) return false;
+    const int height=ActivationHeight();
+    if (y>=height || y<0 || topEdge.latched) {
+        topEdge.enter(y,height,false);
+        return false;
+    }
+    const bool allowed=!g_cc.open && !centerSwitching && !g_bar.hiddenForFullscreen &&
+        !g_menus.mainPopup.open && !g_trayPop.open && !g_cal.open && !g_quitting &&
+        !(buttons & (MK_LBUTTON|MK_RBUTTON|MK_MBUTTON|MK_XBUTTON1|MK_XBUTTON2)) &&
+        !GetCapture() && !PointerButtonDown();
+    if (!topEdge.enter(y,height,allowed)) return false;
+    int anchor=g_bar.windowRect.right;
+    for (const auto& slot:g_bar.slots) {
+        if (slot.id==int(BarItemId::ControlCenter)) {
+            anchor=g_bar.windowRect.left+int(slot.rect.right);
+            break;
+        }
+    }
+    OpenControlCenterPopup(anchor,true);
+    return true;
+}
 
 LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     try {
@@ -9686,9 +8619,10 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (wp == kTimerFinderBarStatus) {
                     CheckBarFullscreenState();
                     if (g_bar.hiddenForFullscreen) return 0;
-                    if (WantOpticalLiquidGlass() && !g_liquidCapture.frozen && !g_liquidCapture.useGdi)
-                        RefreshBarOpticalGlassPlates();
                     bool changed = g_bar.hwnd && PollFinderBarStatus(false);
+                    if (g_settings.showBrightness && g_cc.open && !centerMotion.closing &&
+                        centerTools.page==CenterPage::Home && g_cc.draggingSlider!=1 &&
+                        g_bar.status.pollCounter%10==0) brightnessQueue.request(hwnd,-1);
                     if (changed) RenderFinderBar();
                     if (g_cc.open && centerTools.page==CenterPage::Mixer) {
                         centerTools.readLevels();
@@ -9697,16 +8631,20 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         RenderControlCenter();
                     return 0;
                 }
-                if (wp == kTimerGlassMaintenance || wp == kTimerGdiGlass) {
-                    RefreshBarOpticalGlassPlates();
-                    return 0;
-                }
                 if (wp == kTimerFullscreenCheck) {
                     CheckBarFullscreenState();
                     if (!g_bar.hiddenForFullscreen) KillTimer(hwnd,kTimerFullscreenCheck);
                     return 0;
                 }
                 break;
+            case kBrightnessResult:
+                if (wp==brightnessQueue.serial && g_settings.showBrightness &&
+                    g_cc.open && centerTools.page==CenterPage::Home && g_cc.draggingSlider!=1) {
+                    g_bar.status.hasBrightness=lp>=0 && lp<=100;
+                    if (g_bar.status.hasBrightness) g_bar.status.brightnessPct=int(lp);
+                    RenderControlCenter();
+                }
+                return 0;
             case kWmTrackChanged:
                 if (g_cc.open && (g_settings.horizontalMedia ||
                                   g_settings.verticalPanel)) {
@@ -9716,11 +8654,6 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     }
                     if (centerTools.page==CenterPage::Home) RenderControlCenter();
                 }
-                return 0;
-            case kWmAppGlassFrame:
-                g_liquidCapture.framePosted.store(false,
-                                                  std::memory_order_release);
-                RefreshBarOpticalGlassPlates();
                 return 0;
             case kWmAppDeferredAction: {
                 auto fn = std::move(g_menus.pendingAction);
@@ -9746,23 +8679,21 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             case kWmAppSettings:
+                topEdge.latched=false;
                 CloseAllFinderBarPopups();
                 ShutdownLiquidCapture();
                 LoadSettings();
-                g_liquidCapture.consecutiveFailures = 0;
-                g_liquidCapture.unsupported = false;
-                g_liquidCapture.useGdi = false;
                 ResizeFinderBarForMonitor();
                 UpdateTopAppBarReservation();
                 PollFinderBarStatus(true);
                 RenderFinderBar();
-                SetBarGlassMaintenanceTimer(WantOpticalLiquidGlass());
                 return 0;
             case WM_SETTINGCHANGE:
                 if (lp && _wcsicmp(reinterpret_cast<PCWSTR>(lp),
                                    L"ImmersiveColorSet") == 0) {
                     UpdateGlassAppearance();
                     RenderFinderBar();
+                    if (g_cc.open) RenderControlCenter();
                 } else if (wp == SPI_SETWORKAREA) {
                     ResizeFinderBarForMonitor();
                 }
@@ -9788,7 +8719,6 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 ResizeFinderBarForMonitor();
                 UpdateTopAppBarReservation();
                 RenderFinderBar();
-                SetBarGlassMaintenanceTimer(WantOpticalLiquidGlass());
                 return 0;
             case kWmAppQuit:
                 g_quitting = true;
@@ -9796,8 +8726,6 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 CloseAllMenus();
                 CloseAllFinderBarPopups();
                 KillTimer(hwnd, kTimerFinderBarStatus);
-                SetBarGlassMaintenanceTimer(false);
-                g_bar.glassMaintenanceTimerActive = false;
                 KillTimer(hwnd, kTimerFullscreenCheck);
                 DestroyWindow(hwnd);
                 return 0;
@@ -9815,6 +8743,7 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 float lx = static_cast<float>(static_cast<short>(LOWORD(lp)));
                 float ly = static_cast<float>(static_cast<short>(HIWORD(lp)));
                 int hit = HitTestFinderBarSlot(lx, ly);
+                if (TryOpenAtTop(int(ly),wp)) return 0;
                 if (hit != g_bar.hoveredSlotId) {
                     g_bar.hoveredSlotId = hit;
                     RenderFinderBar();
@@ -9834,6 +8763,10 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             case WM_MOUSELEAVE:
                 g_bar.trackingMouse = false;
+                {
+                    POINT p{};
+                    if (GetCursorPos(&p) && !PtInRect(&g_bar.windowRect,p)) topEdge.latched=false;
+                }
                 if (g_bar.hoveredSlotId != -1) {
                     g_bar.hoveredSlotId = -1;
                     RenderFinderBar();
@@ -9844,11 +8777,16 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 float ly = static_cast<float>(static_cast<short>(HIWORD(lp)));
                 int hit = HitTestFinderBarSlot(lx, ly);
                 if (hit == -1) {
-                    CloseAllMenus();
-                    CloseAllFinderBarPopups();
+                    if (int(ly)<ActivationHeight()) topEdge.latched=true;
+                    if (g_cc.open) BeginCenterDismiss();
+                    else {
+                        CloseAllMenus();
+                        CloseAllFinderBarPopups();
+                    }
                     return 0;
                 }
-                if (g_cc.open && (hit==-1 || hit==g_bar.openSlotId)) {
+                if (g_cc.open && hit==int(BarItemId::ControlCenter)) {
+                    if (int(ly)<ActivationHeight()) topEdge.latched=true;
                     BeginCenterDismiss();
                     return 0;
                 }
@@ -9859,7 +8797,8 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 for (const auto& sl : g_bar.slots) {
                     if (sl.id == hit) {
-                        OpenMenuForFinderBarSlot(sl);
+                        const BarSlot selected=sl;
+                        OpenMenuForFinderBarSlot(selected);
                         break;
                     }
                 }
@@ -9872,8 +8811,9 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 CloseAllFinderBarPopups();
                 CloseAllMenus();
                 std::vector<MenuEntry> m;
-                m.push_back({MenuEntry::Type::Action,
-                             g_dock.darkMode ? L"Switch to Light Mode"
+                if (g_settings.changeWindowsTheme)
+                    m.push_back({MenuEntry::Type::Action,
+                             IsWindowsAppsDarkMode() ? L"Switch to Light Mode"
                                              : L"Switch to Dark Mode",
                              false, true,
                              [] {
@@ -9886,7 +8826,7 @@ LRESULT CALLBACK FinderBarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     m.push_back({MenuEntry::Type::Action, L"Refresh Tray Icons",
                                  false, true, [] { RequestShellTrayIcons(); }, {}});
                 }
-                m.push_back(
+                if (!m.empty()) m.push_back(
                     {MenuEntry::Type::Separator, L"", false, false, nullptr, {}});
                 m.push_back({MenuEntry::Type::Action,
                              L"Liquid Deck Settings\u2026", false, true,
@@ -9926,8 +8866,7 @@ void RemoveTopAppBar() {
 }
 
 void UpdateTopAppBarReservation() {
-    bool want = g_settings.enableFinderBar &&
-                g_settings.finderBarReserveSpace && !g_quitting;
+    bool want = g_settings.finderBarReserveSpace && !g_quitting;
     if (!want || !g_bar.topAppBarHwnd) {
         RemoveTopAppBar();
         return;
@@ -9970,11 +8909,6 @@ void ResizeFinderBarForMonitor() {
     if (!g_bar.hwnd) {
         return;
     }
-    if (!g_settings.enableFinderBar) {
-        ShowWindow(g_bar.hwnd, SW_HIDE);
-        RemoveTopAppBar();
-        return;
-    }
     HMONITOR mon = GetPrimaryMonitor();
     MONITORINFO mi{.cbSize = sizeof(mi)};
     if (!GetMonitorInfoW(mon, &mi)) {
@@ -10002,22 +8936,16 @@ void SyncFinderBarFullscreenVisibility(bool hidden) {
     if (g_bar.hiddenForFullscreen == hidden) {
         return;
     }
+    topEdge.latched=false;
     g_bar.hiddenForFullscreen = hidden;
-    if (g_bar.hwnd && g_settings.enableFinderBar) {
+    if (g_bar.hwnd) {
         if (hidden) {
             CloseAllFinderBarPopups();
             ShowWindow(g_bar.hwnd, SW_HIDE);
-            g_liquidCapture.watching = false;
-            SetBarGlassMaintenanceTimer(false);
             SetTimer(g_bar.hwnd,kTimerFullscreenCheck,240,nullptr);
         } else {
-            g_liquidCapture.consecutiveFailures = 0;
-            g_liquidCapture.unsupported = false;
-            g_liquidCapture.useGdi = false;
-            g_liquidCapture.forceFullCopy = true;
             SetWindowPos(g_bar.hwnd,HWND_TOPMOST,0,0,0,0,
                          SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
-            PostMessageW(g_bar.hwnd,kWmAppGlassFrame,0,0);
             RenderFinderBar();
         }
     }
@@ -10068,9 +8996,6 @@ void InitFinderBar(HINSTANCE hInst) {
     }
     g_dock.hwnd = g_bar.hwnd;
     g_dock.taskbarCreatedMsg = RegisterWindowMessageW(L"TaskbarCreated");
-    g_msgOpenDockSettings =
-        RegisterWindowMessageW(L"WindhawkMacOSTahoe_OpenDockSettings");
-    SetBarGlassMaintenanceTimer(WantOpticalLiquidGlass());
     SetLayeredWindowAttributes(g_bar.hwnd, 0, 255, LWA_ALPHA);
     const BOOL hb = TRUE;
     DwmSetWindowAttribute(g_bar.hwnd, kDwmUseHostBackdropBrush, &hb,
@@ -10148,6 +9073,7 @@ void ResetFinderBarGpuResources() {
 HWINEVENTHOOK g_barWinHook = nullptr;
 
 void UpdateGlassAppearance() {
+    g_settings.windowsDark=IsWindowsAppsDarkMode();
     if (g_settings.appearance == AppearanceMode::Dark) {
         g_dock.darkMode = true;
     } else if (g_settings.appearance == AppearanceMode::Light) {
@@ -10160,7 +9086,7 @@ void UpdateGlassAppearance() {
 void LoadSettings() {
     DockSettings s;
     auto place = ReadWhStringSetting(L"musicPlace");
-    s.pureBlur = ReadWhStringSetting(L"panelMaterial") == L"blur";
+    s.pureBlur = false;
     s.blurRadius = std::clamp(Wh_GetIntSetting(L"blurRadius"), 0, 40);
     s.blurContrast = std::clamp(Wh_GetIntSetting(L"blurContrast"), -100, 100);
     s.blurSaturation = std::clamp(Wh_GetIntSetting(L"blurSaturation"), 0, 200);
@@ -10186,20 +9112,24 @@ void LoadSettings() {
     s.centerBar = ReadWhStringSetting(L"barPosition") == L"center";
     s.hideLeftMenus = Wh_GetIntSetting(L"hideLeftMenus") != 0;
     s.controlDarkness = std::clamp(Wh_GetIntSetting(L"controlDarkness"), 0, 80);
+    s.openAtTop=Wh_GetIntSetting(L"openAtTop")!=0;
+    s.closeBelow=Wh_GetIntSetting(L"closeBelow")!=0;
+    s.passClicks=Wh_GetIntSetting(L"passClicks")!=0;
+    s.edgeHeight=std::clamp(Wh_GetIntSetting(L"edgeHeight"),1,10);
     s.dimScreen=Wh_GetIntSetting(L"dimScreen")!=0;
     s.dimOpacity=std::clamp(Wh_GetIntSetting(L"dimOpacity"),0,85);
     s.centerAnimations=Wh_GetIntSetting(L"centerAnimations")!=0;
     s.animationMs=std::clamp(Wh_GetIntSetting(L"animationMs"),150,550);
+    s.changeWindowsTheme=Wh_GetIntSetting(L"changeWindowsTheme")!=0;
+    s.centerPlayer=Wh_GetIntSetting(L"centerPlayer")!=0;
     s.showBrightness = Wh_GetIntSetting(L"showBrightness") != 0;
     s.verticalPanel = ReadWhStringSetting(L"panelStyle") != L"classic";
     auto position=ReadWhStringSetting(L"sliderPosition");
-    s.sliderPosition=position==L"right"?2:position==L"bottom"?1:0;
+    s.sliderPosition=position==L"right"?2:position==L"center"?0:1;
     s.sliderWidth=std::clamp(Wh_GetIntSetting(L"verticalWidth"),75,100);
-    s.printable=ReadWhStringSetting(L"printMode")==L"always";
     s.liquidBlack=std::clamp(Wh_GetIntSetting(L"liquidBlack"),0,85);
     s.liquidBlur=std::clamp(Wh_GetIntSetting(L"liquidBlur"),0,16);
     s.iconSaturation = std::clamp(Wh_GetIntSetting(L"iconSaturation"), 0, 300);
-    s.compatCapture = ReadWhStringSetting(L"liveCapture") == L"compat";
     s.verticalCell = std::clamp(Wh_GetIntSetting(L"verticalSize"), 62, 96);
     auto volume = ReadWhStringSetting(L"volumeButton");
     s.volumeButton = volume == L"classic" ? 1 : volume == L"menu" ? 2 : 0;
@@ -10232,6 +9162,18 @@ void LoadSettings() {
         s.glassRefraction = GlassRefraction::Lens;
     }
 
+    s.lensCurve = std::clamp(Wh_GetIntSetting(L"lensCurve"), 50, 400);
+    s.dispersion = std::clamp(Wh_GetIntSetting(L"dispersion"), 0, 15);
+    s.glassSaturation = std::clamp(Wh_GetIntSetting(L"glassSaturation"), 0, 300);
+    s.specular = std::clamp(Wh_GetIntSetting(L"specular"), 0, 100);
+    s.centerGlass = std::clamp(Wh_GetIntSetting(L"centerGlass"), 0, 100);
+    s.inwardTwist = std::clamp(Wh_GetIntSetting(L"inwardTwist"), -270, 270);
+    s.edgeContrast = std::clamp(Wh_GetIntSetting(L"edgeContrast"), 100, 250);
+    s.secondaryEdge = std::clamp(Wh_GetIntSetting(L"secondaryEdge"), 0, 100);
+    s.whiteRim = Wh_GetIntSetting(L"whiteRim") != 0;
+    s.colorActive = Wh_GetIntSetting(L"colorActive") != 0;
+    s.rimHighlight = std::clamp(Wh_GetIntSetting(L"rimHighlight"), 0, 100);
+    s.lightAngle = std::clamp(Wh_GetIntSetting(L"lightAngle"), 0, 360);
     s.glassEdgeDepth = std::clamp(Wh_GetIntSetting(L"glassEdgeDepth"), 0, 100);
     s.glassEdgeStrength =
         std::clamp(Wh_GetIntSetting(L"glassEdgeStrength"), 0, 100);
@@ -10281,7 +9223,7 @@ void CheckBarFullscreenState() {
             }
         }
     }
-    if (!fs && !g_bar.hiddenForFullscreen && g_settings.enableFinderBar &&
+    if (!fs && !g_bar.hiddenForFullscreen &&
         g_bar.hwnd && !IsWindowVisible(g_bar.hwnd)) {
         g_bar.hiddenForFullscreen = true;
     }
@@ -10327,60 +9269,10 @@ void StopBarWinEventHook() {
     }
 }
 
-void SetBarGlassMaintenanceTimer(bool on) {
-    if (!g_bar.hwnd || on == g_bar.glassMaintenanceTimerActive) {
-        return;
-    }
-    g_bar.glassMaintenanceTimerActive = on;
-    if (on) {
-        SetTimer(g_bar.hwnd, kTimerGlassMaintenance, 85, nullptr);
-    } else {
-        KillTimer(g_bar.hwnd, kTimerGlassMaintenance);
-    }
-}
-
-// The GDI capture has no frame events, so it is polled. 0 stops the timer.
-void SetGdiGlassTimer(UINT ms) {
-    if (!g_bar.hwnd || ms == g_liquidCapture.gdiInterval) return;
-    g_liquidCapture.gdiInterval = ms;
-    if (ms) SetTimer(g_bar.hwnd, kTimerGdiGlass, ms, nullptr);
-    else KillTimer(g_bar.hwnd, kTimerGdiGlass);
-}
-
-void RefreshBarOpticalGlassPlates() {
-    auto& c=g_liquidCapture;
-    const bool want=WantOpticalLiquidGlass() && !g_bar.hiddenForFullscreen &&
-                    !c.frozen && c.excludedApplied && IsWindowVisible(g_cc.hwnd);
-    c.watching.store(want,std::memory_order_relaxed);
-    if (!want) {
-        SetBarGlassMaintenanceTimer(false);
-        SetGdiGlassTimer(0);
-        return;
-    }
-    RECT rc{};
-    if (!GetWindowRect(g_cc.hwnd,&rc)) return;
-    InflateRect(&rc,12,12);
-    UpdateLiquidCaptureWatchedRegions({rc});
-    bool ready=EnsureLiquidCaptureReady();
-    SetGdiGlassTimer(c.useGdi ? 1000u/g_settings.tileFps : 0);
-    if (ready) {
-        panelLenses.paint(g_cc.glassContainer,g_cc.uiVisual,g_cc.posX,g_cc.posY,false);
-    }
-    // Consume a final frame even if it arrived during the FPS throttle.
-    const bool pending = !ready || panelLenses.rendered!=c.frameId ||
-        (c.worker && c.worker->copied.load(std::memory_order_acquire)!=c.takenCopies);
-    SetBarGlassMaintenanceTimer(!c.useGdi && pending);
-}
-
-HWND GetGlassNotifyHwnd() {
-    return g_bar.hwnd;
-}
-
 void OnGraphicsDeviceLost() {
     ShutdownLiquidCapture();
     ResetFinderBarGpuResources();
     RenderFinderBar();
-    SetBarGlassMaintenanceTimer(WantOpticalLiquidGlass());
 }
 
 winrt::Windows::System::DispatcherQueueController g_dqController{nullptr};
@@ -10460,7 +9352,7 @@ DWORD WINAPI UiThreadProc(LPVOID) {
     } catch (...) {
     }
 
-    if (ok) {
+    if (ok && !g_quitting) {
         MSG msg;
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             TranslateMessage(&msg);
@@ -10470,6 +9362,7 @@ DWORD WINAPI UiThreadProc(LPVOID) {
 
     StopBarWinEventHook();
     CloseAllMenus();
+    brightnessQueue.shutdown();
     mediaFeed.shutdown();
     ShutdownFinderBar(hSelf);
     UnregisterClassW(kMenuClassName, hSelf);
@@ -10498,13 +9391,14 @@ void WhTool_ModSettingsChanged() {
 
 void WhTool_ModUninit() {
     g_quitting = true;
-    if (g_bar.hwnd) {
-        PostMessageW(g_bar.hwnd, kWmAppQuit, 0, 0);
+    if (g_bar.hwnd && PostMessageW(g_bar.hwnd, kWmAppQuit, 0, 0)) {
+        // The bar stops its hooks and posts WM_QUIT from WM_DESTROY.
     } else if (g_uiThreadId) {
         PostThreadMessageW(g_uiThreadId, WM_QUIT, 0, 0);
     }
     if (g_uiThread) {
-        WaitForSingleObject(g_uiThread, 5000);
+        // Worker completion must precede DLL unload, including slow DDC/CI.
+        WaitForSingleObject(g_uiThread, INFINITE);
         CloseHandle(g_uiThread);
         g_uiThread = nullptr;
     }
