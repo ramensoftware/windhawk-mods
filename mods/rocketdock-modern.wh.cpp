@@ -2,8 +2,9 @@
 // @id              rocketdock-modern
 // @name            RocketDock Modern
 // @description     Keeps RocketDock visible on Show Desktop, gives its settings windows a Windows 11 look, and backs up its settings
-// @version         0.21
+// @version         1.0
 // @author          Frankh93
+// @github          https://github.com/frankh93
 // @include         RocketDock.exe
 // @architecture    x86
 // @compilerOptions -lcomctl32 -lgdi32 -ldwmapi -luxtheme -lgdiplus -ladvapi32 -lshell32
