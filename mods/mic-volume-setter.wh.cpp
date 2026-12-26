@@ -2,7 +2,7 @@
 // @id              mic-volume-setter
 // @name            Mic Volume Setter (multi-device)
 // @description     Set volume for several microphones at once, plus a global volume for the rest.
-// @version         1.0
+// @version         1.1
 // @author          Axsayber
 // @github          https://github.com/Axsayber
 // @include         windhawk.exe
@@ -14,9 +14,7 @@
 # Mic Volume Setter (multi-device)
 
 This mod manages **recording devices** (microphones) only — it never touches
-playback device volumes. For playback devices (speakers/headphones), see
-[Safe Device Volume Presets](https://windhawk.net/mods/audio-hardware-volume-preset);
-the two mods can be installed side by side without interfering.
+playback device volumes.
 
 ![Mic Volume Setter — how it works](https://raw.githubusercontent.com/Axsayber/windhawk-mods/main/mods/images/mic-volume-setter-how-it-works.png)
 
@@ -32,9 +30,9 @@ device connect/disconnect events. Because any device event re-applies the
 configured levels, a microphone volume you changed by hand can be reset by an
 unrelated device connecting or disconnecting — this mod is meant to keep the
 configured levels in effect.
-Note: Windows saves endpoint volumes, so a
-volume this mod set stays after the mod is disabled or removed — reset it in
-the Windows sound settings if you want the previous level back.
+Volumes are restored when the mod is disabled: each microphone's pre-mod
+level is remembered and put back automatically, so turning the mod off
+returns your devices to their previous state.
 */
 // ==/WindhawkModReadme==
 
@@ -142,6 +140,75 @@ bool ContainsCi(const std::wstring& text, const std::wstring& needle) {
     return StrStrIW(text.c_str(), needle.c_str()) != nullptr;
 }
 
+// ---- Pre-mod volume snapshots
+// Windows persists endpoint volumes, so without a snapshot a mod-disabled
+// state would keep whatever level this mod last wrote. Before the first write
+// to a device its current master volume is saved in local storage under
+// micVolumeSnapshot::<deviceId> as an int of millipercent (375 = 37.5%); on
+// worker exit every remembered level is restored and the keys deleted. A stale
+// key left by a crashed run is kept as-is, so restoring still returns the
+// original pre-mod level. Wh_GetIntValue's -1 default tells "no snapshot"
+// apart from a stored 0 (mute).
+std::vector<std::wstring> g_snapshotDevices;
+
+std::wstring SnapshotKey(const std::wstring& deviceId) {
+    return L"micVolumeSnapshot::" + deviceId;
+}
+
+void TrackSnapshotDevice(const std::wstring& id) {
+    for (const auto& existing : g_snapshotDevices) {
+        if (existing == id) return;
+    }
+    g_snapshotDevices.push_back(id);
+}
+
+// Saves the device's current level unless a snapshot already exists.
+void CaptureSnapshot(IAudioEndpointVolume* volume, const std::wstring& id) {
+    TrackSnapshotDevice(id);  // restore even if capture fails or key is stale
+    if (Wh_GetIntValue(SnapshotKey(id).c_str(), -1) >= 0) return;
+    float current = 0.0f;
+    if (FAILED(volume->GetMasterVolumeLevelScalar(&current))) return;
+    Wh_SetIntValue(SnapshotKey(id).c_str(),
+                   static_cast<int>(current * 1000.0f + 0.5f));
+}
+
+// Puts every remembered level back and clears the snapshot keys. Called on
+// worker exit, before COM is uninitialized.
+void RestoreSnapshots(IMMDeviceEnumerator* sharedEnumerator) {
+    ComPtr<IMMDeviceEnumerator> localEnumerator;
+    IMMDeviceEnumerator* enumerator = sharedEnumerator;
+    if (!enumerator &&
+        FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                 CLSCTX_ALL, IID_PPV_ARGS(&localEnumerator)))) {
+        Wh_Log(L"Failed to create the device enumerator for restore");
+        return;
+    }
+    if (!enumerator) enumerator = localEnumerator.Get();
+
+    for (const std::wstring& id : g_snapshotDevices) {
+        std::wstring key = SnapshotKey(id);
+        int stored = Wh_GetIntValue(key.c_str(), -1);
+        if (stored >= 0) {
+            ComPtr<IMMDevice> device;
+            ComPtr<IAudioEndpointVolume> volume;
+            float level = static_cast<float>(stored) / 1000.0f;
+            if (level < 0.0f) level = 0.0f;
+            if (SUCCEEDED(enumerator->GetDevice(id.c_str(), &device)) &&
+                SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume),
+                                           CLSCTX_ALL, nullptr,
+                                           (void**)volume.GetAddressOf()))) {
+                if (FAILED(volume->SetMasterVolumeLevelScalar(level, nullptr))) {
+                    Wh_Log(L"Failed to restore volume for device %s", id.c_str());
+                } else {
+                    Wh_Log(L"Restored pre-mod volume for device %s", id.c_str());
+                }
+            }
+        }
+        Wh_DeleteValue(key.c_str());  // also clears stale keys from a crash
+    }
+    g_snapshotDevices.clear();
+}
+
 // Rebuilds the dropdown options for every rules[i].device entry. Skips the
 // storage writes entirely when the device list hasn't changed, so routine
 // events (e.g. a default-device switch) don't churn local storage.
@@ -246,6 +313,7 @@ void ApplyVolumes(IMMDeviceEnumerator* sharedEnumerator) {
             Wh_Log(L"Cannot get endpoint volume for \"%s\"", name.c_str());
             continue;
         }
+        CaptureSnapshot(volume.Get(), id);  // remember pre-mod level once
         if (FAILED(volume->SetMasterVolumeLevelScalar(percent / 100.0f,
                                                       nullptr))) {
             Wh_Log(L"Failed to set volume for \"%s\"", name.c_str());
@@ -341,6 +409,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
         enumerator->UnregisterEndpointNotificationCallback(watcher);
     }
     watcher->Release();
+    RestoreSnapshots(enumerator.Get());  // put pre-mod levels back on disable
     // Release every COM reference before uninitializing the thread; otherwise
     // destructors would run after CoUninitialize and can crash on exit.
     enumerator.Reset();
