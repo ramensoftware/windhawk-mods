@@ -288,11 +288,13 @@ struct UiaRequest {
     HWND targetWindow = nullptr;
 };
 
+enum class UiaProtection { Unknown, Protected, NonProtected };
+
 struct UiaResult {
     POINT pt{0, 0};
     std::wstring text;
     bool valid = false;
-    bool protectedTarget = false;
+    UiaProtection protection = UiaProtection::Unknown;
     uint64_t seq = 0;
     uint64_t settingsGeneration = 0;
     ULONGLONG tick = 0;
@@ -313,26 +315,6 @@ static bool IsMatchingUiaResult(const UiaResult& result, POINT cursor,
     // Any cursor movement can cross an adjacent control, including a password
     // field. Never reuse UIA text at an unvalidated position.
     return result.pt.x == cursor.x && result.pt.y == cursor.y;
-}
-
-static bool IsUsableUiaResult(const UiaResult& result, POINT cursor,
-                              HWND targetWindow, uint64_t generation,
-                              ULONGLONG nowTick) {
-    return result.valid && IsMatchingUiaResult(
-        result, cursor, targetWindow, generation, nowTick);
-}
-
-// A very short visual hold avoids flashing placeholders during UIA round trips.
-// Never carry content across top-level windows or long cursor jumps.
-static bool ShouldHoldRecentText(bool showingText, bool freshNegative,
-                                 POINT cursor, HWND targetWindow,
-                                 POINT lastTextPoint, HWND lastTextWindow,
-                                 ULONGLONG lastTextTick, ULONGLONG nowTick) {
-    return showingText && !freshNegative && targetWindow &&
-           targetWindow == lastTextWindow && nowTick >= lastTextTick &&
-           nowTick - lastTextTick <= 240 &&
-           cursor.x == lastTextPoint.x &&
-           cursor.y == lastTextPoint.y;
 }
 
 struct RuntimeState {
@@ -377,8 +359,6 @@ struct RuntimeState {
 
     POINT lastCursor{ -1, -1 };
     ULONGLONG lastUiaQueryTick = 0;
-    POINT lastValidTextPoint{ -1, -1 };
-    HWND lastValidTextWindow = nullptr;
 
     bool visible = false;
     bool showingText = false;
@@ -838,7 +818,6 @@ static void LoadSettings() {
     g.currentText.clear();
     g.showingText = false;
     g.showingMag = false;
-    g.lastValidTextWindow = nullptr;
     g.lastValidTextTick = 0;
     g.lastModeChangeTick = 0;
     if (g.hwndHost) ShowWindow(g.hwndHost, SW_HIDE);
@@ -1008,9 +987,9 @@ static void UninitUIA() {
 }
 
 static bool TryExtractTextAtPoint(const UiaRequest& request, std::wstring& outText,
-                                  bool& protectedTarget) {
+                                  UiaProtection& protection) {
     outText.clear();
-    protectedTarget = false;
+    protection = UiaProtection::Unknown;
     if (!g.uiaReady || !g.uia) return false;
 
     const POINT pt = request.pt;
@@ -1027,15 +1006,24 @@ static bool TryExtractTextAtPoint(const UiaRequest& request, std::wstring& outTe
     if (FAILED(hr) || !el) return false;
 
     // Do not read UIA value, text, or name from password controls.
-    BOOL isPassword = FALSE;
-    const HRESULT passwordHr = el->get_CurrentIsPassword(&isPassword);
-    if (FAILED(passwordHr) || isPassword) {
-        // Treat an unreadable password property as protected (fail closed).
-        protectedTarget = true;
+    // Use ignoreDefaultValue=TRUE so an unsupported property isn't accepted
+    // as an explicit FALSE.
+    VARIANT password{};
+    const HRESULT passwordHr = el->GetCurrentPropertyValueEx(
+        UIA_IsPasswordPropertyId, TRUE, &password);
+    if (SUCCEEDED(passwordHr) && password.vt == VT_BOOL) {
+        if (password.boolVal == VARIANT_TRUE) {
+            protection = UiaProtection::Protected;
+        } else if (password.boolVal == VARIANT_FALSE) {
+            protection = UiaProtection::NonProtected;
+        }
+    }
+    VariantClear(&password);
+
+    if (protection != UiaProtection::NonProtected || shouldStop()) {
         el->Release();
         return false;
     }
-    if (shouldStop()) { el->Release(); return false; }
 
     auto pickUnit = [&request]() -> TextUnit {
         switch (request.textUnit) {
@@ -1210,7 +1198,6 @@ static void EnsureVisibility(bool show) {
         g.showingText = false;
         g.showingMag = false;
         g.currentText.clear();
-            g.lastValidTextWindow = nullptr;
         // Force a repaint when the overlay becomes visible again.
         g.lastWindowRect = { 0, 0, 0, 0 };
     }
@@ -1427,8 +1414,8 @@ static void UiaWorkerThread() {
         }
 
         std::wstring text;
-        bool protectedTarget = false;
-        bool success = TryExtractTextAtPoint(request, text, protectedTarget);
+        UiaProtection protection = UiaProtection::Unknown;
+        bool success = TryExtractTextAtPoint(request, text, protection);
         const ULONGLONG finishedTick = GetTickCount64();
         // Final acceptance gate includes all cleanup and COM release costs.
         // This cannot interrupt blocked COM operations, only discard late data.
@@ -1437,6 +1424,10 @@ static void UiaWorkerThread() {
             g.stopRequested.load(std::memory_order_acquire)) {
             success = false;
             text.clear();
+            // A late result may still deny display, but must not authorize it.
+            if (protection == UiaProtection::NonProtected) {
+                protection = UiaProtection::Unknown;
+            }
         }
 
         UiaResult result{};
@@ -1445,7 +1436,7 @@ static void UiaWorkerThread() {
         result.requestTick = request.tick;
         result.text = success ? text : L"";
         result.valid = success;
-        result.protectedTarget = protectedTarget;
+        result.protection = protection;
         result.seq = request.seq;
         result.settingsGeneration = request.settingsGeneration;
         result.tick = GetTickCount64();
@@ -1590,7 +1581,7 @@ static void TickUpdate() {
 
     bool haveText = false;
     bool freshNegative = false;
-    bool protectedAtCursor = false;
+    bool nonProtectedAtCursor = false;
     std::wstring text;
 
     if (wantText) {
@@ -1639,49 +1630,25 @@ static void TickUpdate() {
             const bool resultAtCursor = IsMatchingUiaResult(
                 result, pt, targetWindow,
                 g.settingsGeneration.load(std::memory_order_relaxed), nowTick);
-            protectedAtCursor = resultAtCursor && result.protectedTarget;
+            nonProtectedAtCursor =
+                resultAtCursor &&
+                result.protection == UiaProtection::NonProtected;
             // A matching recent negative remains valid while a refresh is in
             // flight; otherwise placeholders blink every polling interval.
-            freshNegative = resultAtCursor && !result.valid &&
-                            !result.protectedTarget;
-            if (IsUsableUiaResult(result, pt, targetWindow,
-                    g.settingsGeneration.load(std::memory_order_relaxed), nowTick)) {
+            freshNegative = nonProtectedAtCursor && !result.valid;
+            if (nonProtectedAtCursor && result.valid) {
                 text = result.text;
                 haveText = true;
                 g.lastValidTextTick = nowTick;
-                g.lastValidTextPoint = pt;
-                g.lastValidTextWindow = targetWindow;
             }
         }
 
-        // Password and unreadable-password-property targets are hard-stop
-        // states. Never let mode hysteresis resurrect previous content here.
-        if (protectedAtCursor) {
+        // Protected, unclassified, and stale/unmatched targets are hard-stop
+        // states. Never let mode hysteresis or fallback timers authorize display.
+        if (!nonProtectedAtCursor) {
             EnsureVisibility(false);
-            g.lastValidTextTick = 0;
             return;
         }
-
-        static bool dbgLoggedNoText = false;
-        if (!haveText) {
-             // Hysteresis: If we lost text, check if we should debounce
-            if (!g.currentText.empty() &&
-                g.currentText != L"(no text detected)" &&
-                ShouldHoldRecentText(g.showingText, freshNegative,
-                                     pt, targetWindow, g.lastValidTextPoint,
-                                     g.lastValidTextWindow,
-                                     g.lastValidTextTick, nowTick))
-            {
-                haveText = true;
-                text = g.currentText;
-            } else if (!dbgLoggedNoText && triggerDown) {
-                // Wh_Log(L"TickUpdate: No text found via UIA.");
-                dbgLoggedNoText = true;
-            }
-        } else {
-            dbgLoggedNoText = false;
-        }
-
     }
 
     g.lastCursor = pt;
@@ -1702,7 +1669,8 @@ static void TickUpdate() {
         // made the bubble vanish after UIA had already returned useful text.
         if (haveText) {
             showText = true;
-        } else if (g.cfg.fallbackToMagnifier && wantMag && g.magReady && g.hwndMag &&
+        } else if (freshNegative && g.cfg.fallbackToMagnifier && wantMag &&
+                   g.magReady && g.hwndMag &&
                    (nowTick - g.lastValidTextTick >= 500)) {
             showMag = true;
         } else {
