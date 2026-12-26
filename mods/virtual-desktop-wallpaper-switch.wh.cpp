@@ -316,24 +316,40 @@ void ClearPrewarmState() {
     LeaveCriticalSection(&g_prewarmCs);
 }
 
-bool IsThumbnailWarmed(const std::wstring& path) {
+bool IsPathInLockedCache(const std::vector<std::wstring>& cache, const std::wstring& path) {
     if (!g_prewarmCsInit) return false;
     EnterCriticalSection(&g_prewarmCs);
-    const bool warmed = ContainsNoCase(g_warmedThumbnails, path);
+    const bool warmed = ContainsNoCase(cache, path);
     LeaveCriticalSection(&g_prewarmCs);
     return warmed;
 }
 
-void MarkThumbnailWarmed(const std::wstring& path) {
+void MarkPathInLockedCache(std::vector<std::wstring>& cache, const std::wstring& path) {
     if (!g_prewarmCsInit || path.empty()) return;
     EnterCriticalSection(&g_prewarmCs);
-    if (!ContainsNoCase(g_warmedThumbnails, path)) {
-        if (g_warmedThumbnails.size() >= 64) {
-            g_warmedThumbnails.clear();
+    if (!ContainsNoCase(cache, path)) {
+        if (cache.size() >= 64) {
+            cache.clear();
         }
-        g_warmedThumbnails.push_back(path);
+        cache.push_back(path);
     }
     LeaveCriticalSection(&g_prewarmCs);
+}
+
+bool IsThumbnailWarmed(const std::wstring& path) {
+    return IsPathInLockedCache(g_warmedThumbnails, path);
+}
+
+void MarkThumbnailWarmed(const std::wstring& path) {
+    MarkPathInLockedCache(g_warmedThumbnails, path);
+}
+
+bool IsTranscodedFileWarmed(const std::wstring& path) {
+    return IsPathInLockedCache(g_warmedTranscodedFiles, path);
+}
+
+void MarkTranscodedFileWarmed(const std::wstring& path) {
+    MarkPathInLockedCache(g_warmedTranscodedFiles, path);
 }
 
 void LoadSettings() {
@@ -824,7 +840,7 @@ void WarmTranscodedWallpaperCacheForPaths(const std::vector<std::wstring>& targe
             continue;
         }
         std::wstring dataPath = baseDir + L"\\" + metaName.substr(0, metaName.size() - 5);
-        if (ContainsNoCase(g_warmedTranscodedFiles, dataPath)) {
+        if (IsTranscodedFileWarmed(dataPath)) {
             continue;
         }
 
@@ -844,10 +860,9 @@ void WarmTranscodedWallpaperCacheForPaths(const std::vector<std::wstring>& targe
         }
 
         WarmFileIntoOsCache(dataPath, fileSize);
-        if (g_warmedTranscodedFiles.size() >= 64) {
-            g_warmedTranscodedFiles.clear();
+        if (!g_stopPrewarm.load()) {
+            MarkTranscodedFileWarmed(dataPath);
         }
-        g_warmedTranscodedFiles.push_back(std::move(dataPath));
         totalBudget -= fileSize;
     } while (totalBudget > 0 && FindNextFileW(hFind, &fd));
 
