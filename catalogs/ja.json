@@ -8317,7 +8317,7 @@
         "ratingUsers": 12,
         "reviews": 0,
         "trendingSorting": 3.239252189669377,
-        "updated": 1796742286000,
+        "updated": 1798286622000,
         "users": 366
       },
       "metadata": {
@@ -8327,6 +8327,7 @@
         "author": "CTravkin",
         "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ladvapi32 -ld2d1",
         "description": "Pin files and folders in File Explorer and dialog boxes",
+        "donateUrl": "https://hipolink.net/ctravkin",
         "exclude": [
           "windhawk.exe",
           "windhawk-ui.exe",
@@ -8339,7 +8340,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Item Pins",
-        "version": "1.3.25"
+        "version": "1.3.35"
       }
     },
     "explorer-large-icons-view": {
@@ -11767,7 +11768,7 @@
         "ratingUsers": 24,
         "reviews": 0,
         "trendingSorting": 0.9572062317911102,
-        "updated": 1797242699000,
+        "updated": 1798286617000,
         "users": 356
       },
       "metadata": {
@@ -11783,7 +11784,7 @@
         ],
         "license": "MIT",
         "name": "Icon Viewer Properties Tab",
-        "version": "0.3"
+        "version": "0.4"
       }
     },
     "icon16bitfix": {

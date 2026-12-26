@@ -1,3 +1,9 @@
+## 0.4 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f2b32f4dcbbd957273b045f5606a0d5335b32ed9/mods/icon-viewer-properties.wh.cpp))
+
+* Added a **Dark bg** / **Light bg** toggle button to switch both the icon ListView and Preview area between light and dark backgrounds (`RGB(32, 32, 32)`), making white and light-colored icons clearly visible.
+* Added a **Dark background by default** (`defaultDarkBackground`) setting.
+* Adjusted button widths and spacing to fit the new toggle button cleanly alongside the existing action buttons.
+
 ## 0.3 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d92748a0e87ebbad2d6e32f7d8f7d7c7a684f4ec/mods/icon-viewer-properties.wh.cpp))
 
 * Fixed empty space on the right side of the icon ListView by dynamically calculating column spacing to fit the available client width and enabling `LVS_AUTOARRANGE`.

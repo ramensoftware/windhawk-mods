@@ -2,12 +2,44 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-26T11:02:30.000Z</updated>
+    <updated>2026-12-26T12:03:42.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Item Pins 1.3.35]]></title>
+        <id>https://windhawk.net/mods/explorer-item-pins#1c338653022ce37be65af84bf46b857f8c14b139</id>
+        <link href="https://windhawk.net/mods/explorer-item-pins"/>
+        <updated>2026-12-26T12:03:42.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the toolbar button and context menus showing the wrong pin action after pinning, unpinning or renaming an item, including when the same folder is open in multiple windows.</li>
+<li>Fixed a race that could remove or overwrite a newer pin when another file took the original name.</li>
+<li>Fixed a potential crash in File Explorer or an app with an open file dialog when disabling or updating the mod.</li>
+</ul>
+]]></content>
+        <author>
+            <name>CTravkin</name>
+            <uri>https://github.com/CTravkin</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Icon Viewer Properties Tab 0.4]]></title>
+        <id>https://windhawk.net/mods/icon-viewer-properties#f2b32f4dcbbd957273b045f5606a0d5335b32ed9</id>
+        <link href="https://windhawk.net/mods/icon-viewer-properties"/>
+        <updated>2026-12-26T12:03:37.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a <strong>Dark bg</strong> / <strong>Light bg</strong> toggle button to switch both the icon ListView and Preview area between light and dark backgrounds (<code>RGB(32, 32, 32)</code>), making white and light-colored icons clearly visible.</li>
+<li>Added a <strong>Dark background by default</strong> (<code>defaultDarkBackground</code>) setting.</li>
+<li>Adjusted button widths and spacing to fit the new toggle button cleanly alongside the existing action buttons.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Desktop Power Menu 1.0.1]]></title>
         <id>https://windhawk.net/mods/desktop-power-menu#9751a355d0ea20506231a70b93bc0a37d802475e</id>
@@ -590,78 +622,6 @@ part of the title bar still does.</li>
         <author>
             <name>Niccc2007</name>
             <uri>https://github.com/uukjtisa</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Browser-Like Explorer Tabs 1.0]]></title>
-        <id>https://windhawk.net/mods/explorer-browser-tabs#9ab517c764b0a61423a736a51355d584c0a4c7e5</id>
-        <link href="https://windhawk.net/mods/explorer-browser-tabs"/>
-        <updated>2026-12-25T11:03:50.000Z</updated>
-        <content type="html"><![CDATA[<h1>Browser-Like Explorer Tabs</h1>
-<p>File Explorer drags its tabs with the drag and drop made for files: you move a
-picture, and nothing happens until you let go. This makes them behave as tabs do
-in a web browser.</p>
-<p><img src="https://raw.githubusercontent.com/uukjtisa/filet-explorer/master/docs/media/explorer-tabs.gif" alt="A tab is moved along the strip, pulled out into a window, and dropped back in"></p>
-<ul>
-<li><strong>Slide</strong> a tab along the strip. It stays under the mouse and the others move aside.</li>
-<li><strong>Pull it out</strong> and it becomes a window, under the mouse from the start.</li>
-<li><strong>Drop it into another window.</strong> Its tabs make room where yours will land, and the
-window already shows your folder while you hold it.</li>
-<li>A window with <strong>one tab</strong> moves along with that tab, and can be dropped into another.</li>
-<li><strong>Esc</strong> puts a pulled-out tab back.</li>
-</ul>
-<h2>Good to know</h2>
-<ul>
-<li>For Windows 11 with File Explorer tabs. Made and tested on 26H2 (build 26300).</li>
-<li>A tab that moves to another window opens its folder there again, so its Back
-history starts over.</li>
-<li>Windows that were open before the mod was turned on may need to be reopened.</li>
-<li>Dragging a single tab doesn't snap its window to the side of the screen. The empty
-part of the title bar still does.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Niccc2007</name>
-            <uri>https://github.com/uukjtisa</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Smart Per-Window Keyboard Layout 2.2]]></title>
-        <id>https://windhawk.net/mods/smart-per-window-keyboard-layout#3c1abf727407c6221939004ec896c11f9ededf6f</id>
-        <link href="https://windhawk.net/mods/smart-per-window-keyboard-layout"/>
-        <updated>2026-12-25T11:03:45.000Z</updated>
-        <content type="html"><![CDATA[<h1>Smart Per-Window Keyboard Layout</h1>
-<p>The mod runs in a dedicated Windhawk process. The first time a window is seen, the mod looks up its executable name.
-After that it remembers changes separately for each window until it closes
-or the mod stops. New defaults apply to newly tracked windows.</p>
-<p>For a new window with a default, the first request waits for
-350 ms of stable focus. If focus does not settle within two seconds,
-the mod skips the default and learns the current layout.</p>
-<ul>
-<li>Choose an already active layout in the target app and press <strong>Ctrl+Alt+F10</strong>
-to save it as the default for that executable. <strong>Ctrl+Alt+F11</strong> removes
-the shortcut assignment and reveals any matching Settings rule.</li>
-<li>In Settings, use a file name such as <code>blender.exe</code>. Windhawk 2.0 offers a
-dropdown. On 1.7.3 the field accepts the exact key shown in brackets in
-the F10 debug log, including the slash. The first matching rule wins.
-Keep process names contiguous. A saved shortcut takes priority, even
-if its layout is unavailable.</li>
-<li>Disable <strong>Remember other windows</strong> to skip new windows without a usable
-default. Disable shortcuts if they interfere with another app.</li>
-<li>For independent window layouts, enable <strong>Let me use a different input method
-for each app window</strong> in Windows Advanced keyboard settings. Alternatively,
-opt in to per-thread input for this session in the mod settings. This affects
-all apps. The mod restores the previous mode on normal unload if it changed it.
-Global input mode can cause a switch to affect other windows.</li>
-</ul>
-<p>Only loaded layouts are requested. The mod never installs, loads, removes
-or edits keyboard layouts. Custom layout names are best effort. Reassign
-a default if its identifier changes after sign-in. Elevated apps, IMEs and
-apps that reject language requests may not switch.</p>
-]]></content>
-        <author>
-            <name>Igor</name>
-            <uri>https://github.com/laneravennoir</uri>
         </author>
     </entry>
 </feed>

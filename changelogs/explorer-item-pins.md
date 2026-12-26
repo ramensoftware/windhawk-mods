@@ -1,3 +1,9 @@
+## 1.3.35 ([Dec 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1c338653022ce37be65af84bf46b857f8c14b139/mods/explorer-item-pins.wh.cpp))
+
+* Fixed the toolbar button and context menus showing the wrong pin action after pinning, unpinning or renaming an item, including when the same folder is open in multiple windows.
+* Fixed a race that could remove or overwrite a newer pin when another file took the original name.
+* Fixed a potential crash in File Explorer or an app with an open file dialog when disabling or updating the mod.
+
 ## 1.3.25 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3057478b300497c55f69dadf1d6c2bedc1d97d80/mods/explorer-item-pins.wh.cpp))
 
 * Show the same pins and pin indicators in standard Open and Save dialogs and the modern folder picker. Each dialog type can be enabled separately. Disabling all three keeps the mod active only in File Explorer.
