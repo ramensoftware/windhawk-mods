@@ -1019,6 +1019,8 @@ private:
         m_list = nullptr;
         m_slots.clear();
         m_held = m_to = m_next = -1;
+        // The open tab here didn't look open while another was held over it.
+        const bool hosted = m_hosting;
         m_dragging = m_ending = m_torn = m_hosting = m_leaving = false;
         if (m_shut && m_post) PostMessageW(m_post, Step, 0, 0);
         m_down = nullptr;
@@ -1027,6 +1029,8 @@ private:
         m_launched = 0;
         m_outside = false;
         if (m_ready) PostMessageW(std::exchange(m_ready, nullptr), Discard, 0, 0);
+        if (auto view = m_view.get(); hosted && view && view.XamlRoot())
+            if (auto open = Open(view)) MUX::VisualStateManager::GoToState(open, L"Selected", false);
     }
 
     // ---- Out of the strip.
@@ -1307,11 +1311,8 @@ private:
             if (std::find(m_tabs.begin(), m_tabs.end(), h) == m_tabs.end()) fresh = h;
         if (!fresh || items.Size() <= m_slots.size()) return;
         if (m_browsed) {
-            // The title says when Explorer has got to the folder.
-            WCHAR title[400] = {};
-            GetWindowTextW(m_top, title, 400);
-            const auto waited = GetTickCount64() - m_browsed;
-            if (waited < 1500 && (m_name.empty() || wcsncmp(title, m_name.c_str(), m_name.size()))) return;
+            // Until Explorer has got to the folder.
+            if (GetTickCount64() - m_browsed < 1500 && _wcsicmp(FolderIn(fresh).c_str(), m_accept.c_str())) return;
             return finish(true);
         }
         if (!m_moved) {
@@ -1324,8 +1325,6 @@ private:
         PIDLIST_ABSOLUTE id = nullptr;
         if (!b || FAILED(SHParseDisplayName(m_accept.c_str(), nullptr, &id, 0, nullptr))) return;
         HRESULT ok = b->BrowseObject(id, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
-        m_name.clear();
-        if (PWSTR name = nullptr; SUCCEEDED(SHGetNameFromIDList(id, SIGDN_NORMALDISPLAY, &name))) m_name = name, CoTaskMemFree(name);
         CoTaskMemFree(id);
         if (SUCCEEDED(ok)) m_browsed = GetTickCount64();
     }
@@ -1356,6 +1355,9 @@ private:
     static std::wstring FolderOf(HWND window) {
         HWND tab = FindWindowExW(window, nullptr, L"ShellTabWindowClass", nullptr);
         while (tab && !IsWindowVisible(tab)) tab = FindWindowExW(window, tab, L"ShellTabWindowClass", nullptr);
+        return FolderIn(tab);
+    }
+    static std::wstring FolderIn(HWND tab) {
         auto* b = tab ? (IShellBrowser*)SendMessageW(tab, WM_USER + 7, 0, 0) : nullptr;
         winrt::com_ptr<IShellView> v;
         winrt::com_ptr<IPersistFolder2> f;
@@ -1387,8 +1389,7 @@ private:
     double m_atX = 0;
     bool m_stirred = false;
     ULONGLONG m_atSince = 0;
-    ULONGLONG m_browsed = 0;  // When the new tab was sent to its folder, which is called this.
-    std::wstring m_name;
+    ULONGLONG m_browsed = 0;  // When the new tab was sent to its folder.
     int m_next = -1, m_nextAt = 0;  // The tab to open in place of one that was pulled out.
     int m_frames = 0, m_outAt = 0;
     ULONGLONG m_letGoAt = 0;
