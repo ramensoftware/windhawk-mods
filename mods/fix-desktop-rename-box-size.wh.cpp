@@ -34,7 +34,7 @@ Works across DPI scaling levels and desktop icon sizes.
 #include <vector>
 
 std::atomic<HWND> g_desktopEditWnd{nullptr};
-UINT g_uninitMsg = 0;
+std::atomic<HWND> g_subclassedWnd{nullptr};
 thread_local bool g_inSync = false;
 
 using SetWindowPos_t = decltype(&SetWindowPos);
@@ -310,26 +310,14 @@ void SyncDesktopEditSize(HWND hWnd)
 }
 
 LRESULT CALLBACK EditSubclassProc(
-	HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
-	UINT_PTR uIdSubclass, DWORD_PTR dwRefData)
+	HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR dwRefData)
 {
-	if (g_uninitMsg && uMsg == g_uninitMsg)
-	{
-		RemoveWindowSubclass(hWnd, EditSubclassProc, uIdSubclass);
-		if (g_desktopEditWnd.load() == hWnd)
-		{
-			g_desktopEditWnd = nullptr;
-		}
-		return 0;
-	}
-
 	if (uMsg == WM_NCDESTROY)
 	{
-		RemoveWindowSubclass(hWnd, EditSubclassProc, uIdSubclass);
-		if (g_desktopEditWnd.load() == hWnd)
-		{
-			g_desktopEditWnd = nullptr;
-		}
+		HWND expected = hWnd;
+		g_subclassedWnd.compare_exchange_strong(expected, nullptr);
+		expected = hWnd;
+		g_desktopEditWnd.compare_exchange_strong(expected, nullptr);
 		return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 	}
 
@@ -346,12 +334,11 @@ LRESULT CALLBACK EditSubclassProc(
 
 void EnsureSubclassed(HWND hWnd)
 {
-	if (!hWnd)
+	if (!hWnd || g_subclassedWnd.load() == hWnd)
 		return;
-	DWORD_PTR dummy = 0;
-	if (!GetWindowSubclass(hWnd, EditSubclassProc, 1, &dummy))
+	if (WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, EditSubclassProc, 0))
 	{
-		SetWindowSubclass(hWnd, EditSubclassProc, 1, 0);
+		g_subclassedWnd = hWnd;
 	}
 }
 
@@ -363,15 +350,22 @@ HWND WINAPI CreateWindowExW_Hook(
 	int X, int Y, int nWidth, int nHeight,
 	HWND hWndParent, HMENU hMenu, HINSTANCE hInstance, LPVOID lpParam)
 {
-	bool isTargetParent = hWndParent && IsDesktopListView(hWndParent);
+	bool isPossibleEdit = hWndParent &&
+						  ((ULONG_PTR)lpClassName <= 0xFFFF || _wcsicmp(lpClassName, L"Edit") == 0);
+	bool isTargetParent = isPossibleEdit && IsDesktopListView(hWndParent);
 	HWND hWnd = CreateWindowExW_Original(
 		dwExStyle, lpClassName, lpWindowName, dwStyle,
 		X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam);
 
 	if (hWnd && isTargetParent)
 	{
-		WCHAR cls[32];
-		if (GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) && _wcsicmp(cls, L"Edit") == 0)
+		bool isEdit = (ULONG_PTR)lpClassName > 0xFFFF;
+		if (!isEdit)
+		{
+			WCHAR cls[32];
+			isEdit = GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) && _wcsicmp(cls, L"Edit") == 0;
+		}
+		if (isEdit)
 		{
 			g_desktopEditWnd = hWnd;
 			if (nWidth > 0 && nHeight > 0)
@@ -391,25 +385,28 @@ HWND WINAPI CreateWindowExW_Hook(
 BOOL WINAPI SetWindowPos_Hook(
 	HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags)
 {
-	HWND hParent = hWnd ? GetParent(hWnd) : nullptr;
-	if (!g_inSync && hWnd && hWnd == g_desktopEditWnd.load() && IsDesktopListView(hParent))
+	if (!g_inSync && hWnd && hWnd == g_desktopEditWnd.load())
 	{
-		EnsureSubclassed(hWnd);
-		if (!(uFlags & SWP_NOSIZE))
+		HWND hParent = GetParent(hWnd);
+		if (IsDesktopListView(hParent))
 		{
-			RECT rcOld{};
-			bool hasOld = GetRectInParent(hWnd, hParent, rcOld);
-
-			bool forceMove = false;
-			AdjustEditBounds(hWnd, hParent, X, Y, cx, cy, !(uFlags & SWP_NOMOVE), &forceMove);
-			if (forceMove)
+			EnsureSubclassed(hWnd);
+			if (!(uFlags & SWP_NOSIZE))
 			{
-				uFlags &= ~SWP_NOMOVE;
-			}
+				RECT rcOld{};
+				bool hasOld = GetRectInParent(hWnd, hParent, rcOld);
 
-			BOOL res = SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
-			InvalidateUncoveredIfNeeded(hWnd, hParent, hasOld, rcOld);
-			return res;
+				bool forceMove = false;
+				AdjustEditBounds(hWnd, hParent, X, Y, cx, cy, !(uFlags & SWP_NOMOVE), &forceMove);
+				if (forceMove)
+				{
+					uFlags &= ~SWP_NOMOVE;
+				}
+
+				BOOL res = SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+				InvalidateUncoveredIfNeeded(hWnd, hParent, hasOld, rcOld);
+				return res;
+			}
 		}
 	}
 	return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
@@ -421,17 +418,20 @@ MoveWindow_t MoveWindow_Original;
 BOOL WINAPI MoveWindow_Hook(
 	HWND hWnd, int X, int Y, int nWidth, int nHeight, BOOL bRepaint)
 {
-	HWND hParent = hWnd ? GetParent(hWnd) : nullptr;
-	if (!g_inSync && hWnd && hWnd == g_desktopEditWnd.load() && IsDesktopListView(hParent))
+	if (!g_inSync && hWnd && hWnd == g_desktopEditWnd.load())
 	{
-		EnsureSubclassed(hWnd);
-		RECT rcOld{};
-		bool hasOld = GetRectInParent(hWnd, hParent, rcOld);
+		HWND hParent = GetParent(hWnd);
+		if (IsDesktopListView(hParent))
+		{
+			EnsureSubclassed(hWnd);
+			RECT rcOld{};
+			bool hasOld = GetRectInParent(hWnd, hParent, rcOld);
 
-		AdjustEditBounds(hWnd, hParent, X, Y, nWidth, nHeight, true, nullptr);
-		BOOL res = MoveWindow_Original(hWnd, X, Y, nWidth, nHeight, bRepaint);
-		InvalidateUncoveredIfNeeded(hWnd, hParent, hasOld, rcOld);
-		return res;
+			AdjustEditBounds(hWnd, hParent, X, Y, nWidth, nHeight, true, nullptr);
+			BOOL res = MoveWindow_Original(hWnd, X, Y, nWidth, nHeight, bRepaint);
+			InvalidateUncoveredIfNeeded(hWnd, hParent, hasOld, rcOld);
+			return res;
+		}
 	}
 	return MoveWindow_Original(hWnd, X, Y, nWidth, nHeight, bRepaint);
 }
@@ -451,7 +451,6 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow)
 
 BOOL Wh_ModInit()
 {
-	g_uninitMsg = RegisterWindowMessageW(L"Windhawk_Uninit_fix-desktop-rename-box-size");
 	WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original);
 	WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook, &SetWindowPos_Original);
 	WindhawkUtils::SetFunctionHook(MoveWindow, MoveWindow_Hook, &MoveWindow_Original);
@@ -461,9 +460,10 @@ BOOL Wh_ModInit()
 
 void Wh_ModUninit()
 {
-	HWND hWnd = g_desktopEditWnd.exchange(nullptr);
-	if (hWnd && IsWindow(hWnd) && g_uninitMsg)
+	HWND hWnd = g_subclassedWnd.exchange(nullptr);
+	g_desktopEditWnd = nullptr;
+	if (hWnd)
 	{
-		SendMessageTimeoutW(hWnd, g_uninitMsg, 0, 0, SMTO_ABORTIFHUNG, 500, nullptr);
+		WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, EditSubclassProc);
 	}
 }
