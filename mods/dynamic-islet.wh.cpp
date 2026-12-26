@@ -7,7 +7,7 @@
 // @homepage        https://github.com/brrianlai/dynamic-islet
 // @github          https://github.com/brrianlai
 // @include         windhawk.exe
-// @compilerOptions -lole32 -loleaut32 -ld2d1 -ld3d11 -ldxgi -lcoremessaging -ldwrite -lgdi32 -lruntimeobject -lwindowscodecs -lwinhttp -lwinmm -lpdh -lshcore -lwlanapi -lwbemuuid -ldxva2 -DWIN32_LEAN_AND_MEAN
+// @compilerOptions -lole32 -loleaut32 -ld2d1 -ld3d11 -ldxgi -lcoremessaging -ldwrite -lgdi32 -lruntimeobject -lwindowscodecs -lwinhttp -lwinmm -lpdh -lshcore -lwlanapi -lwbemuuid -ldxva2 -DWIN32_LEAN_AND_MEAN -fms-extensions
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -7121,13 +7121,14 @@ HWND FindWindowThat(Wanted&& wanted) {
 	struct Search {
 		std::remove_reference_t<Wanted>& wanted;
 		HWND found = nullptr;
+		static BOOL CALLBACK Look(HWND hwnd, LPARAM to) {
+			Search& search = *reinterpret_cast<Search*>(to);
+			if (hwnd == g_hwnd || !IsWindowVisible(hwnd) || !search.wanted(hwnd)) return TRUE;
+			search.found = hwnd;
+			return FALSE;
+		}
 	} search{wanted};
-	EnumWindows([](HWND hwnd, LPARAM to) CALLBACK -> BOOL {
-		Search& search = *reinterpret_cast<Search*>(to);
-		if (hwnd == g_hwnd || !IsWindowVisible(hwnd) || !search.wanted(hwnd)) return TRUE;
-		search.found = hwnd;
-		return FALSE;
-	}, reinterpret_cast<LPARAM>(&search));
+	EnumWindows(Search::Look, reinterpret_cast<LPARAM>(&search));
 	return search.found;
 }
 // @source src/platform/monitors.cpp
@@ -7141,13 +7142,14 @@ bool ScreenOf(HMONITOR monitor, MONITORINFO& info) {
 	return monitor && GetMonitorInfoW(monitor, &info);
 }
 
+BOOL CALLBACK AddScreen(HMONITOR monitor, HDC, LPRECT, LPARAM to) {
+	reinterpret_cast<std::vector<HMONITOR>*>(to)->push_back(monitor);
+	return TRUE;
+}
 // All of them, in the order the setting counts them: Display 1 is the first.
 std::vector<HMONITOR> Screens() {
 	std::vector<HMONITOR> all;
-	EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR monitor, HDC, LPRECT, LPARAM to) CALLBACK -> BOOL {
-		reinterpret_cast<std::vector<HMONITOR>*>(to)->push_back(monitor);
-		return TRUE;
-	}, reinterpret_cast<LPARAM>(&all));
+	EnumDisplayMonitors(nullptr, nullptr, AddScreen, reinterpret_cast<LPARAM>(&all));
 	return all;
 }
 // What a screen goes by from one start to the next, whatever its number is by then. Empty if Windows doesn't say.
