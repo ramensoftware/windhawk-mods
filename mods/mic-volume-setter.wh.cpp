@@ -32,7 +32,7 @@ unrelated device connecting or disconnecting — this mod is meant to keep the
 configured levels in effect.
 
 When the mod is disabled cleanly, each microphone's pre-mod level (remembered
-in Windows local storage, so it survives restarts and crashes) is put back
+in Windhawk's mod storage, so it survives restarts and crashes) is put back
 automatically. If a device is unavailable at that moment or the restore call
 fails, its volume may stay where this mod last set it; the remembered value is
 kept and retried on the next disable. Snapshots of devices that are no longer
@@ -179,11 +179,11 @@ int EffectivePercent(const std::wstring& id, const std::wstring& name,
 // ---- Pre-mod volume snapshots
 // Windows persists endpoint volumes, so without a snapshot a mod-disabled
 // state would keep whatever level this mod last wrote. Before the first write
-// to a device its current master volume is saved in local storage under
-// micVolumeSnapshot::<deviceId> as an int of millipercent (375 = 37.5%); on
+// to a device its current master volume is saved in mod storage under
+// micVolumeSnapshot::<deviceId> as an int in tenths of a percent (375 = 37.5%); on
 // worker exit every remembered level is restored, and its key is deleted only
 // after the restore call succeeds — a failed restore keeps the key so the next
-// disable retries it. The set of snapshotted device ids is mirrored into local
+// disable retries it. The set of snapshotted device ids is mirrored into mod
 // storage (micSnapCount + micSnapDevice0..N) so snapshots survive mod restarts
 // and crashes: at startup, registered devices that this session will not write
 // to get their snapshot restored and cleaned up. Wh_GetIntValue's -1 default
@@ -292,12 +292,24 @@ void RestoreSnapshots(IMMDeviceEnumerator* sharedEnumerator) {
 // stale mod-written levels don't linger across restarts. Keys are deleted only
 // after a successful restore; failures keep the key for retry at the next
 // disable. Called once at worker startup, before volumes are applied.
-void RestoreStaleSnapshots(IMMDeviceEnumerator* enumerator) {
+void RestoreStaleSnapshots(IMMDeviceEnumerator* sharedEnumerator) {
     if (g_snapshotDevices.empty()) return;
 
     int globalVolume = Wh_GetIntSetting(L"globalVolume");
     if (globalVolume > 100) globalVolume = 100;
     std::vector<VolumeRule> rules = CollectVolumeRules();
+
+    // The shared enumerator can be null when its creation failed at worker
+    // start; fall back to a local one like the other restore/apply paths do.
+    ComPtr<IMMDeviceEnumerator> localEnumerator;
+    IMMDeviceEnumerator* enumerator = sharedEnumerator;
+    if (!enumerator &&
+        FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                 CLSCTX_ALL, IID_PPV_ARGS(&localEnumerator)))) {
+        Wh_Log(L"Failed to create the device enumerator for stale restore");
+        return;  // snapshots stay registered for the next attempt
+    }
+    if (!enumerator) enumerator = localEnumerator.Get();
 
     ComPtr<IMMDeviceCollection> devices;
     if (FAILED(enumerator->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE,
