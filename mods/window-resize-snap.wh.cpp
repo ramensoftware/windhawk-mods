@@ -32,6 +32,8 @@ Snaps window edges to monitor/work-area boundaries (including taskbar edges)
 and other visible windows while resizing, with optional Slick-style sliding
 inertia animation on release.
 
+![Window Resize Snap demo](https://i.imgur.com/QoYefVF.gif)
+
 ## How it differs from Slick Window Arrangement
 - **Slick Window Arrangement** snaps and slides windows when **moving** them (`WM_MOVING`),
   and currently skips resizing.
@@ -42,7 +44,7 @@ inertia animation on release.
   mods work side-by-side without conflicts, or you can enable it to use this mod standalone.
 
 ## Notes
-- Excludes Windhawk UI, shell/overlay hosts, and elevated/console tools (`conhost.exe`, `taskmgr.exe`, `mmc.exe`, etc.) to avoid interfering with critical system UI components.
+- Excludes Windhawk UI, system shell/overlay hosts, and elevated/console tools (`conhost.exe`, `taskmgr.exe`, `mmc.exe`, etc.) to avoid interfering with critical system UI components.
 */
 // ==/WindhawkModReadme==
 
@@ -390,35 +392,35 @@ bool GetNormalizedFrameAndInsets(HWND hWnd, RECT* outVisibleRect, RECT* outInset
 
     if (pSetThreadDpiCtx) {
         DPI_AWARENESS_CONTEXT prevCtx = pSetThreadDpiCtx(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        RECT physWinRect{};
-        RECT physFrameRect{};
-        bool gotPhysWin = (GetWindowRect(hWnd, &physWinRect) != FALSE);
-        bool gotPhysFrame = SUCCEEDED(
-            DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, &physFrameRect, sizeof(physFrameRect)));
         if (prevCtx) {
+            RECT physWinRect{};
+            RECT physFrameRect{};
+            bool gotPhysWin = (GetWindowRect(hWnd, &physWinRect) != FALSE);
+            bool gotPhysFrame = SUCCEEDED(
+                DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, &physFrameRect, sizeof(physFrameRect)));
             pSetThreadDpiCtx(prevCtx);
-        }
 
-        if (gotPhysWin && gotPhysFrame) {
-            LONG physW = physWinRect.right - physWinRect.left;
-            LONG physH = physWinRect.bottom - physWinRect.top;
-            LONG callerW = callerWinRect.right - callerWinRect.left;
-            LONG callerH = callerWinRect.bottom - callerWinRect.top;
+            if (gotPhysWin && gotPhysFrame) {
+                LONG physW = physWinRect.right - physWinRect.left;
+                LONG physH = physWinRect.bottom - physWinRect.top;
+                LONG callerW = callerWinRect.right - callerWinRect.left;
+                LONG callerH = callerWinRect.bottom - callerWinRect.top;
 
-            auto scaleInset = [](LONG physInset, LONG callerDim, LONG physDim) -> LONG {
-                if (physDim <= 0 || callerDim <= 0 ||
-                    physInset < 0 || physInset >= kMaxPhysicalInsetSanityPx) {
-                    return 0;
-                }
-                return MulDiv(physInset, static_cast<int>(callerDim), static_cast<int>(physDim));
-            };
+                auto scaleInset = [](LONG physInset, LONG callerDim, LONG physDim) -> LONG {
+                    if (physDim <= 0 || callerDim <= 0 ||
+                        physInset < 0 || physInset >= kMaxPhysicalInsetSanityPx) {
+                        return 0;
+                    }
+                    return MulDiv(physInset, static_cast<int>(callerDim), static_cast<int>(physDim));
+                };
 
-            outInsets->left   = scaleInset(physFrameRect.left - physWinRect.left, callerW, physW);
-            outInsets->top    = scaleInset(physFrameRect.top - physWinRect.top, callerH, physH);
-            outInsets->right  = scaleInset(physWinRect.right - physFrameRect.right, callerW, physW);
-            outInsets->bottom = scaleInset(physWinRect.bottom - physFrameRect.bottom, callerH, physH);
-            *outVisibleRect = GetVisibleBounds(callerWinRect, *outInsets);
-            return true;
+                outInsets->left   = scaleInset(physFrameRect.left - physWinRect.left, callerW, physW);
+                outInsets->top    = scaleInset(physFrameRect.top - physWinRect.top, callerH, physH);
+                outInsets->right  = scaleInset(physWinRect.right - physFrameRect.right, callerW, physW);
+                outInsets->bottom = scaleInset(physWinRect.bottom - physFrameRect.bottom, callerH, physH);
+                *outVisibleRect = GetVisibleBounds(callerWinRect, *outInsets);
+                return true;
+            }
         }
     }
 
