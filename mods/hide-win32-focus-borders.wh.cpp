@@ -41,7 +41,7 @@ Several existing Windhawk mods address parts of this problem:
 - **File Explorer Focus Border Remover (`explorer-hide-focus-border`)** targets `explorer.exe` only and skips `ItemsView` part 3, state 1. It does not cover Open/Save As dialogs in other apps, Task Manager, WinRAR, or selection/navigation-bar outer borders.
 - **No Focus Rectangle (`no-focus-rectangle`)** hooks `DrawFocusRect` in `explorer.exe` only and does not handle UxTheme solid borders or other apps.
 - **Disable Task Manager Navigation Border (`disable-taskmgr-navigation-border`)** removes Task Manager borders using symbol downloads. This mod covers Task Manager lists without symbols.
-- **Win32 Modernizer (`win32-ui-modernizer`)** hides focus rectangles globally across all apps. This mod intentionally scopes suppression to `explorer.exe`, `Taskmgr.exe`, `WinRAR.exe`, and active `#32770` file dialogs so unrelated UI stays unchanged.
+- **Win32 Modernizer (`win32-ui-modernizer`)** is a full UI overhaul mod (`@include *`) that hides focus rectangles globally across all apps. This mod is intentionally lightweight and single-purpose, scoping suppression to `explorer.exe`, `Taskmgr.exe`, `WinRAR.exe`, and active `#32770` file dialogs while clipping outer UxTheme borders so stock UI and selection highlights stay intact.
 
 This mod consolidates all four surfaces into a single symbol-free mod with DPI-aware border clipping for selection highlights and dialog navigation bars.
 
