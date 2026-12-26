@@ -2,12 +2,12 @@
 // @id              skerry-island
 // @name            Skerry Island
 // @description     An island at the top of the screen for your music, notifications, deadlines, files, notes, timers and quick controls. It can also answer your coding agents, and comes in thirteen looks, from plain black to a neon sign
-// @version         1.0
+// @version         1.1
 // @author          DRAGOX7
 // @github          https://github.com/DRAGOX7
 // @homepage        https://skerry-alpha.vercel.app
 // @include         windhawk.exe
-// @compilerOptions -lbcrypt -lcrypt32 -ld2d1 -ldwmapi -ldwrite -ldxguid -lgdi32 -limm32 -liphlpapi -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -lshlwapi -luuid -lversion -lwindowscodecs -lwinhttp -lwinmm -lwlanapi -lws2_32
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lbcrypt -lcrypt32 -ld2d1 -ldwmapi -ldwrite -ldxguid -lgdi32 -limm32 -liphlpapi -lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -lshlwapi -luuid -lversion -lwindowscodecs -lwinhttp -lwinmm -lwlanapi -lws2_32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -125,17 +125,27 @@ Both are off until you turn them on in the settings.
   the island to its own settings file. The mod itself never changes that file.
 - The closed island shows what an agent is doing and for how long, and tells you
   when it is done.
-- When an agent wants to run a command or change a file, the island shows all of it,
-  with "Allow once" and "Deny". Letters that can't be seen are written out, and a
-  text that is too long to check can't be allowed there.
+- When an agent wants to run a command or change a file, the island shows all of it.
+  "Allow once" appears when you have seen it to the end. Letters that can't be seen
+  are written out, and a text that is too long to check can't be allowed there.
 - Questions from Claude Code can be answered on the island, also in your own words.
 - Without an answer within a minute, or while something fills the screen, the
   agent asks in its own window as usual.
-- To disconnect, copy the text on the same page once more and paste it into a session.
+- The text has a key in it that belongs to your Windows account. The island ignores
+  everything that comes without it, so other programs can't show you a permission
+  or a question.
+- **Disconnect before you turn this off or remove the mod.** Copy the text on the same
+  page once more and paste it into a session. Until then the agents go on sending
+  what they do to 127.0.0.1:47823, and allow what is allowed from there. While the
+  island isn't listening, another program on this PC could take its place, read
+  your prompts, commands and files, and answer the permissions.
+- If several people are signed in to the PC at the same time, this works for the one
+  whose island was there first.
 - A widget shows how much Claude Code was used today and this week.
 - Your own scripts can show how far they are. In PowerShell:
   `irm 127.0.0.1:47823/job -Method Post -Body '{"title": "Build", "progress": 40}'`.
-  End with `"state": "done"` or `"state": "failed"`.
+  End with `"state": "done"` or `"state": "failed"`. This needs no key, because all it
+  does is show a title and a bar.
 
 ## Meetings and deadlines
 
@@ -195,10 +205,13 @@ screen free for it.
 - **Ctrl+Alt+I**: open or close. **Ctrl+Alt+1** to **9**: open a tab, counted
   from the left.
 - **Ctrl+Alt+F**: search. Up and Down choose, Enter opens, Esc closes.
+- If one of your keyboard languages types a letter or a sign with one of these, as
+  German does with AltGr+7, that shortcut is left out.
 
 ## Good to know
 
-- It needs Windows 11, or Windows 10 from version 1809 on.
+- It needs Windows 11, or Windows 10 from version 1809 on. Before version 2004,
+  a hidden island is a black box in screenshots and shared screens.
 - It works with every player that shows up in Windows' own media controls, such
   as Spotify, browsers and Media Player.
 - It hides while an app or a video fills the screen, unless you turn that off.
@@ -223,17 +236,20 @@ screen free for it.
   you ask for the code until you click "Done", and stops by itself after five
   minutes without a phone, ten quiet minutes, or two hours. Everything is
   encrypted with a key that is only in the code, and only the first device that
-  scans it is let in. Turn the link off with "Files to and from a phone" in the
-  settings.
+  scans it is let in. This protects your files from someone who listens in the same
+  Wi-Fi. It can't protect them from someone who takes over the connection there and
+  changes the page on its way to the phone, so only use it in a Wi-Fi you trust.
+  Turn the link off with "Files to and from a phone" in the settings.
 - For coding agents, the island listens at 127.0.0.1:47823 while they are turned
-  on. Only programs on this PC can reach it, and web pages are turned away. What
-  the agents say is kept in memory and goes nowhere. To count the use of Claude
+  on. Only programs on this PC can reach it, web pages are turned away, and agents
+  need the key. What the agents say is kept in memory and goes nowhere. To count the use of Claude
   Code, the widget reads the records that Claude Code keeps in your user folder. It
   only looks at the numbers in them.
 - If you connect a calendar or Moodle, it reads that one link, every 10 minutes for
   a calendar and every 30 for Moodle, and sends nothing else. The link is kept
   encrypted on this PC. "Disconnect" removes it.
-- Notifications are read from Windows' own list, on this PC. They aren't kept or
+- Notifications are read from Windows' own list, on this PC. One that you open,
+  remove or clear on the island is also gone from that list. They aren't kept or
   sent anywhere, and a copied code is marked so that the clipboard history leaves
   it out.
 - For downloads, the island only looks at the names and sizes in your Downloads
@@ -242,11 +258,18 @@ screen free for it.
   and nowhere else.
 - The text on the screen is read by Windows itself, on this PC. It knows the
   languages you have installed.
-- The switches are Windows' own. They change nothing until you click them, and
-  they stay as you left them. Only "Keep awake" ends with the mod.
+- The switches and sliders are Windows' own. They change nothing until you use
+  them. Only "Keep awake" ends with the mod. The rest stays as you left it, also
+  when you remove the mod: dark mode (`AppsUseLightTheme` and
+  `SystemUsesLightTheme` in the registry), Wi-Fi, Bluetooth, the microphone, the
+  volume of Windows and of each app, the device that plays the sound, and the
+  brightness on battery or plugged in, whichever it was at that time.
+- Two more things stay when you remove the mod: what you answered Windows
+  Firewall about Windhawk, and the connection in your coding agents' settings.
 - Your note, to-dos, timers, shortcuts and the list of files are kept in the
-  mod's own folder on this PC, and are gone when you remove the mod. Files on the
-  shelf stay where they are: the island only remembers their place.
+  mod's own folder on this PC, apart for each Windows account, and are gone when
+  you remove the mod. They aren't encrypted, so don't write passwords there. Files
+  on the shelf stay where they are: the island only remembers their place.
 - What you copy is only kept in memory, up to 30 things, until the PC or the mod
   restarts. What a password manager marks as secret is left out. You can turn the
   list off.
@@ -306,7 +329,7 @@ place and listen to the same agents.
     $description: 1 is the main display
   - size: 100
     $name: Size
-    $description: In percent, from 80 to 160
+    $description: In percent, from 80 to 150
   - closed: normal
     $name: Size when closed
     $options:
@@ -340,7 +363,8 @@ place and listen to the same agents.
     $name: Keyboard shortcuts
     $description: >-
       Ctrl+Alt+I opens and closes it, Ctrl+Alt+1 to 9 open a tab, and
-      Ctrl+Alt+F searches
+      Ctrl+Alt+F searches. Those that your keyboard types a letter with are left
+      out
   $name: Opening
 - idle: clock
   $name: When nothing is going on, show
@@ -646,7 +670,7 @@ place and listen to the same agents.
     $name: Show what Claude Code and Codex are doing
     $description: >-
       The island then listens on this PC, at 127.0.0.1:47823. Their page shows
-      how to connect them
+      how to connect them. Disconnect them there before you turn this off
   $name: Coding agents
 - timers:
   - sound: true
@@ -664,12 +688,8 @@ place and listen to the same agents.
 
 #include <unknwn.h>
 
-// It asks to come before windows.h, which Windhawk includes first. The order
-// makes no difference here.
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-W#warnings"
 #include <winsock2.h>
-#pragma clang diagnostic pop
+#include <winioctl.h>
 #include <ws2ipdef.h>
 #include <ws2tcpip.h>
 
@@ -690,6 +710,7 @@ place and listen to the same agents.
 #include <mmsystem.h>
 #include <netfw.h>
 #include <ntddvdeo.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
 #include <shlguid.h>
@@ -1353,6 +1374,61 @@ struct Settings {
     std::vector<Page> tabs;
 };
 
+// Windhawk keeps the values and files of a mod in one place for everyone who
+// uses the PC. Here each account has its own.
+std::wstring AccountId() {
+    winrt::handle token;
+    BYTE user[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size;
+    PWSTR text = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, token.put()) ||
+        !GetTokenInformation(token.get(), TokenUser, user, sizeof(user),
+                             &size) ||
+        !ConvertSidToStringSid(reinterpret_cast<TOKEN_USER*>(user)->User.Sid,
+                               &text)) {
+        Wh_Log(L"Whose account is it? %u", GetLastError());
+        return L"unknown";
+    }
+    std::wstring id = text;
+    LocalFree(text);
+    return id;
+}
+
+std::wstring Mine(const std::wstring& name) {
+    return AccountId() + L"." + name;
+}
+
+// Version 1.0 kept them without an account. The first one to look takes them
+// over.
+int KeptNumber(PCWSTR name, int other) {
+    constexpr int kNone = INT_MIN;
+    int value = Wh_GetIntValue(Mine(name).c_str(), kNone);
+    if (value == kNone) {
+        value = Wh_GetIntValue(name, kNone);
+        if (value != kNone && Wh_SetIntValue(Mine(name).c_str(), value)) {
+            Wh_DeleteValue(name);
+        }
+    }
+    return value == kNone ? other : value;
+}
+
+void KeepNumber(PCWSTR name, int value) {
+    Wh_SetIntValue(Mine(name).c_str(), value);
+}
+
+std::wstring KeptText(const std::wstring& name) {
+    WCHAR text[1000];
+    size_t length =
+        Wh_GetStringValue(Mine(name).c_str(), text, ARRAYSIZE(text));
+    if (!length) {
+        length = Wh_GetStringValue(name.c_str(), text, ARRAYSIZE(text));
+        if (length && Wh_SetStringValue(Mine(name).c_str(), text)) {
+            Wh_DeleteValue(name.c_str());
+        }
+    }
+    return {text, length};
+}
+
 // What is chosen on the island's own settings page. Windhawk can't be told
 // about it, so it is kept here together with what Windhawk said at that time. Once
 // Windhawk says something else, that counts: the last change wins, wherever it
@@ -1398,8 +1474,8 @@ class Choices {
     }
 
     void Set(const std::wstring& name, const std::wstring& value) {
-        std::wstring own = kOwn + name;
-        std::wstring was = kWas + name;
+        std::wstring own = Mine(kOwn + name);
+        std::wstring was = Mine(kWas + name);
         now_[name] = value;
         if (value == said_[name]) {
             Forget(name);
@@ -1424,20 +1500,13 @@ class Choices {
     static constexpr WCHAR kWas[] = L"was.";
 
     static void Forget(const std::wstring& name) {
-        Wh_DeleteValue((kOwn + name).c_str());
-        Wh_DeleteValue((kWas + name).c_str());
-    }
-
-    static std::wstring Kept(const std::wstring& name) {
-        WCHAR text[1000];
-        size_t length =
-            Wh_GetStringValue(name.c_str(), text, ARRAYSIZE(text));
-        return {text, length};
+        Wh_DeleteValue(Mine(kOwn + name).c_str());
+        Wh_DeleteValue(Mine(kWas + name).c_str());
     }
 
     std::wstring Settle(const std::wstring& name, std::wstring said) {
-        std::wstring own = Kept(kOwn + name);
-        if (!own.empty() && Kept(kWas + name) != L"=" + said) {
+        std::wstring own = KeptText(kOwn + name);
+        if (!own.empty() && KeptText(kWas + name) != L"=" + said) {
             Forget(name);
             own.clear();
         }
@@ -1550,7 +1619,7 @@ Settings LoadSettings(Choices& choices) {
             choices.Text(L"place.overWindows"),
             {L"line", L"fade", L"stay", L"reserve"}),
         .display = number(L"place.display", 1, 16),
-        .size = number(L"place.size", 80, 160) / 100.0f,
+        .size = number(L"place.size", 80, 150) / 100.0f,
         .hideFromCapture = isOn(L"place.hideFromCapture"),
         .openOnHover = choices.Text(L"open.with") != L"click",
         .shortcuts = isOn(L"open.shortcuts"),
@@ -1730,11 +1799,24 @@ class MediaWatcher {
     }
 
     void Watch() {
-        auto request = Manager::RequestAsync();
-        if (!Answered(request)) {
-            return;
+        Manager manager = nullptr;
+        // Right after you sign in, Windows may not be ready for it.
+        for (DWORD pause = 1000;; pause = std::min(pause * 2, 60'000ul)) {
+            try {
+                auto request = Manager::RequestAsync();
+                if (Answered(request)) {
+                    manager = request.GetResults();
+                }
+            } catch (const winrt::hresult_error& error) {
+                Wh_Log(L"No media controls yet: %08X", error.code().value);
+            }
+            if (manager) {
+                break;
+            }
+            if (WaitForSingleObject(stop_, pause) != WAIT_TIMEOUT) {
+                return;
+            }
         }
-        Manager manager = request.GetResults();
         auto changed = manager.CurrentSessionChanged(
             winrt::auto_revoke, [this](auto&&, auto&&) { SetEvent(wake_); });
 
@@ -2789,7 +2871,10 @@ class Backlight {
     void Set(int percent) {
         percent_ = std::clamp(percent, 0, 100);
         auto level = static_cast<UCHAR>(percent_);
-        DISPLAY_BRIGHTNESS wanted{DISPLAYPOLICY_BOTH, level, level};
+        // The other level, on battery or plugged in, stays as it is.
+        auto now = static_cast<UCHAR>(PluggedIn() ? DISPLAYPOLICY_AC
+                                                  : DISPLAYPOLICY_DC);
+        DISPLAY_BRIGHTNESS wanted{now, level, level};
         DWORD size = 0;
         DeviceIoControl(screen_, IOCTL_VIDEO_SET_DISPLAY_BRIGHTNESS, &wanted,
                         sizeof(wanted), nullptr, 0, &size, nullptr);
@@ -4048,7 +4133,22 @@ std::wstring StoragePath(PCWSTR name) {
         return L"";
     }
     CreateDirectory(folder, nullptr);
-    return std::wstring(folder) + L"\\" + name + L".txt";
+    std::wstring all = std::wstring(folder) + L"\\";
+    std::wstring mine = all + AccountId() + L"\\";
+    if (CreateDirectory(mine.c_str(), nullptr)) {
+        // From version 1.0, when they had no account.
+        WIN32_FIND_DATA file;
+        HANDLE find = FindFirstFile((all + L"*.txt").c_str(), &file);
+        for (BOOL more = find != INVALID_HANDLE_VALUE; more;
+             more = FindNextFile(find, &file)) {
+            MoveFile((all + file.cFileName).c_str(),
+                     (mine + file.cFileName).c_str());
+        }
+        if (find != INVALID_HANDLE_VALUE) {
+            FindClose(find);
+        }
+    }
+    return mine + name + L".txt";
 }
 
 std::wstring ReadText(PCWSTR name) {
@@ -4150,6 +4250,7 @@ class Field {
         std::erase(more, L'\r');
         if (!lines) {
             std::replace(more.begin(), more.end(), L'\n', L' ');
+            std::replace(more.begin(), more.end(), L'\t', L' ');
         }
         std::erase_if(more, [](wchar_t c) {
             return (c < 32 && c != L'\n' && c != L'\t') || c == 127;
@@ -4525,7 +4626,15 @@ class Errands {
                 errand = std::move(waiting_.front());
                 waiting_.pop_front();
             }
-            Then then = errand(stop);
+            Then then;
+            try {
+                then = errand(stop);
+            } catch (const winrt::hresult_error& error) {
+                Wh_Log(L"An errand failed: %08X",
+                       static_cast<unsigned>(error.code()));
+            } catch (const std::exception& error) {
+                Wh_Log(L"An errand failed: %S", error.what());
+            }
             if (then) {
                 std::lock_guard lock(mutex_);
                 done_.push_back(std::move(then));
@@ -5482,13 +5591,14 @@ winrt::Windows::Devices::Radios::Radio BluetoothRadio() {
     return nullptr;
 }
 
-com_ptr<IAudioEndpointVolume> MicrophoneLevel() {
+// Windows can have one microphone for calls and another for everything else.
+com_ptr<IAudioEndpointVolume> MicrophoneLevel(ERole role) {
     com_ptr<IMMDeviceEnumerator> devices;
     com_ptr<IMMDevice> microphone;
     com_ptr<IAudioEndpointVolume> level;
     if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
                                    CLSCTX_ALL, IID_PPV_ARGS(devices.put()))) &&
-        SUCCEEDED(devices->GetDefaultAudioEndpoint(eCapture, eCommunications,
+        SUCCEEDED(devices->GetDefaultAudioEndpoint(eCapture, role,
                                                    microphone.put()))) {
         microphone->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr,
                              level.put_void());
@@ -5535,7 +5645,7 @@ Switches Switches::Read() {
     }
 
     BOOL muted = FALSE;
-    auto level = MicrophoneLevel();
+    auto level = MicrophoneLevel(eConsole);
     now.microphone = level && SUCCEEDED(level->GetMute(&muted))
                          ? SwitchOf(!muted)
                          : Switch::Missing;
@@ -5570,8 +5680,10 @@ void Switches::Set(Tile tile, bool on) {
             }
             break;
         case Tile::Microphone:
-            if (auto level = MicrophoneLevel()) {
-                level->SetMute(!on, nullptr);
+            for (ERole role : {eConsole, eCommunications}) {
+                if (auto level = MicrophoneLevel(role)) {
+                    level->SetMute(!on, nullptr);
+                }
             }
             break;
         case Tile::Dark: {
@@ -8240,7 +8352,7 @@ std::wstring WidenMoodleLink(const std::wstring& link) {
 // Kept so that only this Windows user can read it.
 void StoreLink(PCWSTR name, const std::wstring& link) {
     if (link.empty()) {
-        Wh_DeleteValue(name);
+        Wh_DeleteValue(Mine(name).c_str());
         return;
     }
     std::string bytes = ToUtf8(link);
@@ -8249,14 +8361,19 @@ void StoreLink(PCWSTR name, const std::wstring& link) {
     DATA_BLOB locked{};
     if (CryptProtectData(&plain, nullptr, nullptr, nullptr, nullptr,
                          CRYPTPROTECT_UI_FORBIDDEN, &locked)) {
-        Wh_SetBinaryValue(name, locked.pbData, locked.cbData);
+        Wh_SetBinaryValue(Mine(name).c_str(), locked.pbData, locked.cbData);
         LocalFree(locked.pbData);
     }
 }
 
 std::wstring StoredLink(PCWSTR name) {
     std::vector<BYTE> bytes(8192);
-    size_t size = Wh_GetBinaryValue(name, bytes.data(), bytes.size());
+    size_t size =
+        Wh_GetBinaryValue(Mine(name).c_str(), bytes.data(), bytes.size());
+    bool old = !size;  // from version 1.0, when it had no account
+    if (old) {
+        size = Wh_GetBinaryValue(name, bytes.data(), bytes.size());
+    }
     DATA_BLOB locked{static_cast<DWORD>(size), bytes.data()};
     DATA_BLOB plain{};
     std::wstring link;
@@ -8266,6 +8383,10 @@ std::wstring StoredLink(PCWSTR name) {
         link = FromUtf8(std::string(reinterpret_cast<char*>(plain.pbData),
                                     plain.cbData));
         LocalFree(plain.pbData);
+        if (old) {
+            StoreLink(name, link);
+            Wh_DeleteValue(name);
+        }
     }
     return link;
 }
@@ -11849,6 +11970,32 @@ class PhoneLink {
 
 constexpr USHORT kAgentPort = 47823;
 constexpr char kAgentAddress[] = "127.0.0.1:47823";
+constexpr char kAgentHeader[] = "X-Skerry-Key";
+
+// Other programs and other people on this PC can reach the address too. Only an
+// agent that you connected knows this.
+const std::string& AgentKey() {
+    static const std::string key = [] {
+        std::string kept = ToUtf8(StoredLink(L"agentKey"));
+        if (!kept.empty()) {
+            return kept;
+        }
+        BYTE bytes[16];
+        if (BCryptGenRandom(nullptr, bytes, sizeof(bytes),
+                            BCRYPT_USE_SYSTEM_PREFERRED_RNG)) {
+            return std::string();
+        }
+        std::string fresh;
+        for (BYTE byte : bytes) {
+            char text[3];
+            sprintf_s(text, "%02x", byte);
+            fresh += text;
+        }
+        StoreLink(L"agentKey", FromUtf8(fresh));
+        return fresh;
+    }();
+    return key;
+}
 
 // The most important one first.
 enum class AgentState { Waiting, Working, Done, Idle };
@@ -12234,6 +12381,7 @@ class AgentLink {
    private:
     static constexpr size_t kMostHead = 64 * 1024;
     static constexpr size_t kMostBody = 32 * 1024 * 1024;
+    static constexpr size_t kMostJob = 64 * 1024;
     static constexpr size_t kMostConnections = 64;
     // A little less than the agents wait themselves.
     static constexpr ULONGLONG kPatience = 50'000;
@@ -12253,7 +12401,7 @@ class AgentLink {
 
     struct Request {
         std::string path;
-        std::string body;
+        std::string body;  // nothing if it isn't from one of your agents
     };
 
     Connection* Asking(int ask) {
@@ -12303,6 +12451,8 @@ class AgentLink {
             Reply(connection.socket, reply);
         } catch (const winrt::hresult_error& error) {
             Wh_Log(L"Agents: %08X", static_cast<unsigned>(error.code()));
+        } catch (const std::exception& error) {
+            Wh_Log(L"Agents: %S", error.what());
         }
         winrt::uninit_apartment();
         std::lock_guard lock(mutex_);
@@ -12339,10 +12489,14 @@ class AgentLink {
         std::getline(lines, line);
         size_t length = 0;
         bool waits = false;
+        bool known = false;
+        const std::string knownBy = Lowered(kAgentHeader) + ": " + AgentKey();
         while (std::getline(lines, line)) {
-            for (char& c : line) {
-                c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+            line = Lowered(std::move(line));
+            if (line.ends_with('\r')) {
+                line.pop_back();
             }
+            known |= !AgentKey().empty() && line == knownBy;
             if (line.starts_with("origin:")) {
                 return false;  // a web page has nothing to say here
             }
@@ -12359,15 +12513,32 @@ class AgentLink {
             !Send(socket, "HTTP/1.1 100 Continue\r\n\r\n")) {
             return false;
         }
-        text.reserve(length);
-        while (text.size() < length) {
+        // A script needs no key to say how far it is. What others send is read,
+        // because they wait for that, but not kept.
+        bool counts =
+            known || (request.path.starts_with("/job") && length <= kMostJob);
+        for (size_t got = text.size(); got < length;) {
+            if (!counts) {
+                text.clear();
+            }
+            size_t before = text.size();
             if (!more()) {
                 return false;
             }
+            got += text.size() - before;
         }
-        text.resize(length);
-        request.body = std::move(text);
+        if (counts) {
+            text.resize(length);
+            request.body = std::move(text);
+        }
         return true;
+    }
+
+    static std::string Lowered(std::string text) {
+        for (char& c : text) {
+            c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+        }
+        return text;
     }
 
     static bool Send(SOCKET socket, const std::string& text) {
@@ -12399,6 +12570,9 @@ class AgentLink {
     // Tells the island. Returns the answer, which is empty most of the time.
     std::string Handle(Connection& connection, const Request& request) {
         std::string path = request.path.substr(0, request.path.find('?'));
+        if (request.body.empty()) {
+            return "";
+        }
         JsonObject object = ReadObject(request.body);
         if (!object) {
             return "";
@@ -12486,11 +12660,13 @@ class AgentLink {
                 answer = connection.answer;
                 break;
             }
-            char part[256];
-            if (what == WAIT_OBJECT_0 + 1 &&
-                recv(connection.socket, part, sizeof(part), 0) <= 0 &&
-                WSAGetLastError() != WSAEWOULDBLOCK) {
-                break;
+            if (what == WAIT_OBJECT_0 + 1) {
+                char part[256];
+                int got = recv(connection.socket, part, sizeof(part), 0);
+                if (got == 0 || (got < 0 &&
+                                 WSAGetLastError() != WSAEWOULDBLOCK)) {
+                    break;
+                }
             }
         }
         WSAEventSelect(connection.socket, nullptr, 0);
@@ -12513,7 +12689,7 @@ class AgentLink {
         if (!allow) {
             decision.Insert(
                 L"message",
-                text(L"The user denied this from the Dynamic Island."));
+                text(L"The user denied this on Skerry Island."));
         }
         if (!answer.answers.empty()) {
             JsonObject answers;
@@ -12803,11 +12979,16 @@ std::wstring AgentHome(bool codex) {
     return KnownFolder(FOLDERID_Profile) + (codex ? L"\\.codex" : L"\\.claude");
 }
 
-bool IsConnected(bool codex) {
+enum class Connected { No, WithoutKey, Yes };
+
+Connected ReadConnection(bool codex) {
     std::ifstream file(std::filesystem::path(
         AgentHome(codex) + (codex ? L"\\hooks.json" : L"\\settings.json")));
     std::string text{std::istreambuf_iterator<char>(file), {}};
-    return text.find(kAgentAddress) != text.npos;
+    return text.find(kAgentAddress) == text.npos ? Connected::No
+           : AgentKey().empty() || text.find(AgentKey()) == text.npos
+               ? Connected::WithoutKey
+               : Connected::Yes;
 }
 
 std::wstring ConnectionText(bool codex) {
@@ -12821,7 +13002,8 @@ std::wstring ConnectionText(bool codex) {
     if (codex) {
         auto hook = [&at](int wait, int timeout) {
             return "{\"type\": \"command\", \"command\": \"curl.exe -s -m " +
-                   std::to_string(wait) + " --data-binary \\\"@-\\\" " + at +
+                   std::to_string(wait) + " -H \\\"" + kAgentHeader + ": " +
+                   AgentKey() + "\\\" --data-binary \\\"@-\\\" " + at +
                    "codex\", \"timeout\": " + std::to_string(timeout) + "}";
         };
         for (PCSTR event : {"SessionStart", "UserPromptSubmit", "PreToolUse",
@@ -12832,7 +13014,9 @@ std::wstring ConnectionText(bool codex) {
     } else {
         auto hook = [&at](PCSTR path, int timeout) {
             return "{\"type\": \"http\", \"url\": \"" + at + path +
-                   "\", \"timeout\": " + std::to_string(timeout) + "}";
+                   "\", \"headers\": {\"" + kAgentHeader + "\": \"" +
+                   AgentKey() + "\"}, \"timeout\": " +
+                   std::to_string(timeout) + "}";
         };
         for (PCSTR event :
              {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse",
@@ -12847,9 +13031,10 @@ std::wstring ConnectionText(bool codex) {
     std::wstring file =
         codex ? L"~/.codex/hooks.json" : L"~/.claude/settings.json";
     return L"Please add these hooks to my " + file +
-           L". They tell the Skerry Island on this PC what you are doing. Keep "
-           L"everything that is already in the file, and make a copy of it "
-           L"first.\n\n{\n  \"hooks\": {\n" +
+           L". They tell the Skerry Island on this PC what you are doing. If "
+           L"there already are hooks with " + FromUtf8(kAgentAddress) +
+           L" in them, replace those. Keep everything else that is in the file, "
+           L"and make a copy of it first.\n\n{\n  \"hooks\": {\n" +
            FromUtf8(events) + L"\n  }\n}\n";
 }
 
@@ -12913,6 +13098,9 @@ class ClaudeMeter {
         std::erase_if(hours_, [today](const auto& hour) {
             return hour.first < today - 8 * kOneDay;
         });
+        std::erase_if(seen_, [today](const auto& answer) {
+            return answer.second < today - 8 * kOneDay;
+        });
         for (auto [hour, count] : hours_) {
             Moment ago = (today - StartOfDay(hour)) / kOneDay;
             if (ago >= 0 && ago < 7) {
@@ -12958,7 +13146,7 @@ class ClaudeMeter {
         if (sscanf_s(time.c_str(), "%4hu-%2hu-%2huT%2hu", &world.wYear,
                      &world.wMonth, &world.wDay, &world.wHour) != 4 ||
             !SystemTimeToTzSpecificLocalTime(nullptr, &world, &local) ||
-            (!id.empty() && !seen_.insert(id).second)) {
+            (!id.empty() && !seen_.insert({id, MomentOf(local)}).second)) {
             return;
         }
         for (PCWSTR kind : {L"input_tokens", L"output_tokens",
@@ -12971,7 +13159,7 @@ class ClaudeMeter {
 
     std::map<std::filesystem::path, ULONGLONG> done_;
     std::map<Moment, ULONGLONG> hours_;
-    std::set<std::wstring> seen_;
+    std::map<std::wstring, Moment> seen_;  // the answers, and when they were
 };
 
 // Everything about the agents, as it is shown.
@@ -12992,10 +13180,11 @@ struct AgentPanel {
     float askScroll = 0;
     float askHeight = 0;    // both from the painter
     bool askGoesOn = false;  // there is more to read below
+    bool askSeen = false;    // all of it has been on the island
 
     float scroll = 0;
     bool connecting = false;  // the page shows how
-    std::array<bool, 2> connected{};  // Claude Code and Codex
+    std::array<Connected, 2> connected{};  // Claude Code and Codex
     int copied = -1;
     ClaudeUse use;
 
@@ -13743,8 +13932,8 @@ constexpr Option kOptions[] = {
      L"desk.phone"},
     {Section::General, L"Coding agents", Option::Kind::Switch,
      L"Claude Code and Codex",
-     L"See what they do, and answer them, on the island. Connect them on "
-     L"their page",
+     L"Connect them on their page. Disconnect them there before you turn "
+     L"this off",
      L"agents.on"},
 
     // Look
@@ -15599,9 +15788,11 @@ class Tailor {
             // Otherwise a scaled display would seem smaller than it is.
             SetThreadDpiAwarenessContext(
                 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-            CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            HRESULT ready = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
             Work(order, stop, [=] { PostMessage(window, kClothReady, 0, 0); });
-            CoUninitialize();
+            if (SUCCEEDED(ready)) {
+                CoUninitialize();
+            }
         });
     }
 
@@ -17775,6 +17966,8 @@ class Painter {
         cover_ = nullptr;
         coverVersion_ = 0;
         workedCovers_.clear();
+        mirror_ = nullptr;
+        mirrorFrame_ = 0;
         dots_ = nullptr;
         for (CityPiece& piece : cities_) {
             piece.picture = nullptr;
@@ -20885,8 +21078,11 @@ class Painter {
         target_->CreateLinearGradientBrush(
             D2D1::LinearGradientBrushProperties({0, 0}, {view.width, 0}),
             stops.get(), pastel.put());
-        pastel->SetOpacity(share);
-        target_->FillRectangle({0, 0, view.width, kStickerBar}, pastel.get());
+        if (pastel) {
+            pastel->SetOpacity(share);
+            target_->FillRectangle({0, 0, view.width, kStickerBar},
+                                   pastel.get());
+        }
         target_->FillRectangle(
             {0, kStickerBar - 1, view.width, kStickerBar + 1},
             Ink(Rgb(kStickerLine, share)));
@@ -20914,7 +21110,7 @@ class Painter {
             stripes.put());
         D2D1_RECT_F part = box;
         part.right = std::max(reached, box.left + 2 * half);
-        if (reached > box.left) {
+        if (reached > box.left && stripes) {
             FillRound(part, half, stripes.get());
         }
         LineRound(box, half, palette_.line, 1.6f);
@@ -21003,9 +21199,10 @@ class Painter {
     //////////////////////////////////////////////////////////////////////////
     // Parts that the pages with files and notes share
 
-    // More than one line, cut with dots where the box ends.
+    // More than one line, cut with dots where the box ends, unless `whole`.
     void WriteLines(const std::wstring& text, const Type& type, D2D1_RECT_F box,
-                    Color color, DWRITE_PARAGRAPH_ALIGNMENT upright) {
+                    Color color, DWRITE_PARAGRAPH_ALIGNMENT upright,
+                    bool whole = false) {
         com_ptr<IDWriteTextLayout> layout;
         auto format = Format(type);
         if (!format ||
@@ -21016,6 +21213,10 @@ class Painter {
         }
         layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
         layout->SetParagraphAlignment(upright);
+        if (whole) {
+            DWRITE_TRIMMING none{};
+            layout->SetTrimming(&none, nullptr);
+        }
         target_->DrawTextLayout({box.left, box.top}, layout.get(), Ink(color),
                                 D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
@@ -22169,9 +22370,10 @@ class Painter {
 
         Pill(view, kAskPad, view.height - kAskFoot + 2,
              L"Answer in " + ask->agent, {Do::AskLeave}, palette_.faint);
-        if (ask->tooLong) {
+        if (ask->tooLong || !panel.askSeen) {
             float left = AskButton(view, right, 72, L"Deny", {Do::AskDeny});
-            Write(L"Too long to check here",
+            Write(ask->tooLong ? L"Too long to check here"
+                               : L"Scroll to the end to allow it",
                   {.font = palette_.font,
                    .size = 12,
                    .align = DWRITE_TEXT_ALIGNMENT_TRAILING},
@@ -22192,10 +22394,15 @@ class Painter {
         float room = box.bottom - box.top;
         float tall = TallOf(text, type, box.right - box.left);
         ScrollAsk(panel, tall, room);
+        // While it grows, there is less room than there will be.
+        float full = SizeOf(Mode::Approve, view.look, view.floating, false,
+                            view.girth).height;
+        float later = std::max(0.0f, full - view.height);
+        panel.askSeen |= tall > 0 && panel.askScroll + room + later >= tall - 2;
         target_->PushAxisAlignedClip(box, D2D1_ANTIALIAS_MODE_ALIASED);
         float y = box.top - panel.askScroll;
         WriteLines(text, type, {box.left, y, box.right, y + tall + 1},
-                   palette_.text, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+                   palette_.text, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, true);
         target_->PopAxisAlignedClip();
     }
 
@@ -22325,7 +22532,8 @@ class Painter {
         const auto& sessions = panel.book.sessions;
         bool connecting =
             panel.connecting ||
-            (sessions.empty() && !panel.connected[0] && !panel.connected[1]);
+            (sessions.empty() && panel.connected[0] != Connected::Yes &&
+             panel.connected[1] != Connected::Yes);
         if (panel.taken) {
             Write(L"Port 47823 is taken, so nothing can arrive. Is the Skerry "
                   L"app still running?",
@@ -22430,21 +22638,27 @@ class Painter {
     void DrawConnection(const View& view, int which, D2D1_RECT_F box) {
         const AgentPanel& panel = *view.agents;
         bool codex = which == 1;
-        bool connected = panel.connected[which];
+        bool connected = panel.connected[which] == Connected::Yes;
+        bool old = panel.connected[which] == Connected::WithoutKey;
         D2D1_RECT_F inside = NamedCard(box, codex ? L"Codex" : L"Claude Code");
-        if (connected) {
+        if (connected || old) {
             Type type{.font = palette_.font,
                       .size = 11,
                       .weight = DWRITE_FONT_WEIGHT_SEMI_BOLD,
                       .align = DWRITE_TEXT_ALIGNMENT_TRAILING};
-            Write(L"Connected", type,
+            Write(connected ? L"Connected" : L"Needs a new connection", type,
                   {inside.left, inside.top, inside.right, inside.top + 16},
-                  palette_.green);
+                  connected ? palette_.green : palette_.orange);
         }
         PCWSTR text =
             connected
                 ? L"New sessions show up on the island. To disconnect, paste "
-                  L"the text below into a session."
+                  L"the text below into a session. Do so before you turn this "
+                  L"off for good."
+            : old
+                ? L"It was connected without a key, so the island doesn\u2019t "
+                  L"listen to it. Copy the text and paste it into a session, "
+                  L"which replaces the old connection."
             : codex
                 ? L"Copy the text and paste it into a session of Codex, which "
                   L"adds the island to its hooks. Then type /\u2060hooks there "
@@ -22762,12 +22976,14 @@ class Painter {
             float zoom = std::max(width / size.width, height / size.height);
             com_ptr<ID2D1BitmapBrush> brush;
             target_->CreateBitmapBrush(mirror_.get(), brush.put());
-            brush->SetTransform(
-                D2D1::Matrix3x2F::Scale(-zoom, zoom) *
-                D2D1::Matrix3x2F::Translation(
-                    (box.left + box.right + size.width * zoom) / 2,
-                    (box.top + box.bottom - size.height * zoom) / 2));
-            FillRound(box, 16, brush.get());
+            if (brush) {
+                brush->SetTransform(
+                    D2D1::Matrix3x2F::Scale(-zoom, zoom) *
+                    D2D1::Matrix3x2F::Translation(
+                        (box.left + box.right + size.width * zoom) / 2,
+                        (box.top + box.bottom - size.height * zoom) / 2));
+                FillRound(box, 16, brush.get());
+            }
             if (palette_.paper) {
                 LineRound(box, 16, palette_.line, 1.5f);
             }
@@ -23252,7 +23468,9 @@ class Painter {
         float radius = std::min(30.0f, height / 2);
         factory_->CreateRoundedRectangleGeometry(
             D2D1_ROUNDED_RECT{box, radius, radius}, body.put());
-        target_->FillGeometry(body.get(), Ink(palette_.page));
+        if (body) {
+            target_->FillGeometry(body.get(), Ink(palette_.page));
+        }
         size_t before = hits_.size();
         auto at = [&](float x, float y) {
             target_->SetTransform(D2D1::Matrix3x2F::Translation(x, y) * turn);
@@ -24020,9 +24238,11 @@ class Painter {
         DWRITE_TEXT_METRICS metrics{};
         if (!format || FAILED(write_->CreateTextLayout(
                            text.c_str(), static_cast<UINT32>(text.size()),
-                           format.get(), width, 1000, layout.put()))) {
+                           format.get(), width, 1e6f, layout.put()))) {
             return 0;
         }
+        DWRITE_TRIMMING whole{};
+        layout->SetTrimming(&whole, nullptr);
         layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
         layout->GetMetrics(&metrics);
         return metrics.height;
@@ -25297,6 +25517,7 @@ bool ActiveWindowFills(HMONITOR monitor) {
 class Island {
    public:
     static constexpr UINT kSettingsMessage = WM_APP + 1;
+    static constexpr UINT kEndMessage = WM_APP + 18;
 
     // Runs until the window is closed. `ready` is set once it exists, or once
     // it is clear that it can't be made.
@@ -25323,8 +25544,8 @@ class Island {
         camera_.Start(window_, kCameraMessage);
         WatchPicker();
         clocks_.alarmMinute =
-            std::clamp(Wh_GetIntValue(L"alarmMinute", 7 * 60), 0, 1439);
-        clocks_.alarmOn = Wh_GetIntValue(L"alarmOn", 0) != 0;
+            std::clamp(KeptNumber(L"alarmMinute", 7 * 60), 0, 1439);
+        clocks_.alarmOn = KeptNumber(L"alarmOn", 0) != 0;
         battery_ = Battery::Now();
         LoadDesk();
         LoadPlans();
@@ -25338,8 +25559,6 @@ class Island {
 
         Loop();
 
-        WatchScreen(false);
-        SetShortcuts(false);
         bell_.Silence();
         bluetooth_.Stop();
         internet_.Stop();
@@ -26211,8 +26430,8 @@ class Island {
     }
 
     void StoreAlarm() {
-        Wh_SetIntValue(L"alarmMinute", clocks_.alarmMinute);
-        Wh_SetIntValue(L"alarmOn", clocks_.alarmOn);
+        KeepNumber(L"alarmMinute", clocks_.alarmMinute);
+        KeepNumber(L"alarmOn", clocks_.alarmOn);
     }
 
     // Changes the length of the timer, or the time of the alarm.
@@ -26306,10 +26525,10 @@ class Island {
             }
         }
         desk_.letters = static_cast<float>(
-            std::clamp(Wh_GetIntValue(L"speechSize", 24), 16, 44));
+            std::clamp(KeptNumber(L"speechSize", 24), 16, 44));
         speechSpeed_ =
-            std::clamp(Wh_GetIntValue(L"speechSpeed", 34), 10, 150);
-        hideSpeech_ = Wh_GetIntValue(L"hideSpeech", 0) != 0;
+            std::clamp(KeptNumber(L"speechSpeed", 34), 10, 150);
+        hideSpeech_ = KeptNumber(L"hideSpeech", 0) != 0;
         for (const std::wstring& target :
              Split(ReadText(L"shortcuts"), L'\n')) {
             if (!target.empty()) {
@@ -26435,9 +26654,9 @@ class Island {
     }
 
     // A few words beside the tabs.
-    void Say(std::wstring text) {
+    void Say(std::wstring text, UINT time = 1600) {
         desk_.said = std::move(text);
-        SetTimer(window_, kSaid, 1600, nullptr);
+        SetTimer(window_, kSaid, time, nullptr);
         dirty_ = true;
     }
 
@@ -27379,8 +27598,12 @@ class Island {
         bool hide = speaking_ ? hideSpeech_ : isPrivate_;
         panel_.isPrivate = isPrivate_;
         desk_.hiddenWhenShared = hideSpeech_;
-        SetWindowDisplayAffinity(
-            window_, hide ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+        if (!SetWindowDisplayAffinity(
+                window_, hide ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE) &&
+            hide) {
+            // Before Windows 10 2004, others see a black box instead.
+            SetWindowDisplayAffinity(window_, WDA_MONITOR);
+        }
     }
 
     // The last line stays readable.
@@ -27534,17 +27757,17 @@ class Island {
             case Do::SpeechSpeed:
                 speechSpeed_ =
                     std::clamp(speechSpeed_ + target.index * 6, 10, 150);
-                Wh_SetIntValue(L"speechSpeed", speechSpeed_);
+                KeepNumber(L"speechSpeed", speechSpeed_);
                 break;
             case Do::SpeechSize:
                 desk_.letters = std::clamp(desk_.letters + target.index * 2,
                                            16.0f, 44.0f);
-                Wh_SetIntValue(L"speechSize",
+                KeepNumber(L"speechSize",
                                static_cast<int>(desk_.letters));
                 break;
             case Do::SpeechHide:
                 hideSpeech_ = !hideSpeech_;
-                Wh_SetIntValue(L"hideSpeech", hideSpeech_);
+                KeepNumber(L"hideSpeech", hideSpeech_);
                 ApplyCapture();
                 break;
             case Do::SpeechClose:
@@ -27796,14 +28019,14 @@ class Island {
 
     // The tile and the setting do the same. Whichever changed last counts.
     void ReadPrivacy() {
-        int kept = Wh_GetIntValue(L"private", -1);
+        int kept = KeptNumber(L"private", -1);
         bool same = kept >= 0 && (kept & 1) == settings_.hideFromCapture;
         isPrivate_ = same ? kept >> 1 : settings_.hideFromCapture;
         StorePrivacy();
     }
 
     void StorePrivacy() {
-        Wh_SetIntValue(L"private",
+        KeepNumber(L"private",
                        isPrivate_ * 2 + settings_.hideFromCapture);
     }
 
@@ -29216,7 +29439,7 @@ class Island {
 
     void LoadOnline() {
         int usual = UsualLanguage();
-        int into = Wh_GetIntValue(L"translateInto", usual);
+        int into = KeptNumber(L"translateInto", usual);
         online_.into = into >= 0 && into < kLanguageCount ? into : usual;
         for (const std::wstring& line : Split(ReadText(L"used"), L'\n')) {
             size_t tab = line.find(L'\t');
@@ -29428,7 +29651,7 @@ class Island {
         online_.into = language;
         online_.chipScroll = 0;
         online_.source.clear();
-        Wh_SetIntValue(L"translateInto", language);
+        KeepNumber(L"translateInto", language);
         TranslateSoon(1);
     }
 
@@ -30377,6 +30600,7 @@ class Island {
         }
         agents_.step = step;
         agents_.askScroll = 0;
+        agents_.askSeen = false;
         agents_.asked = GetTickCount64();
         agents_.wait = wait;
         desk_.fields[kAnswerField].Set(
@@ -30510,7 +30734,7 @@ class Island {
                 AnswerAsk({}, nullptr);
                 break;
             case Do::AskAllow:
-                if (!questions && !agents_.asks[0].tooLong) {
+                if (!questions && !agents_.asks[0].tooLong && agents_.askSeen) {
                     AnswerAsk({.verdict = AgentAnswer::Verdict::Allow},
                               L"Allowed. Carrying on\u2026");
                 }
@@ -30555,7 +30779,7 @@ class Island {
                 LookAtConnections();
                 break;
             case Do::CopyConnection:
-                if (CopyText(agents_.connected[index]
+                if (CopyText(agents_.connected[index] == Connected::Yes
                                  ? DisconnectionText(index == 1)
                                  : ConnectionText(index == 1))) {
                     agents_.copied = target.index;
@@ -30589,12 +30813,22 @@ class Island {
     // Whether their settings have the address of the island in them.
     void LookAtConnections() {
         errands_.Do([this](std::stop_token) {
-            std::array<bool, 2> connected{IsConnected(false),
-                                          IsConnected(true)};
+            std::array connected{ReadConnection(false), ReadConnection(true)};
             return [this, connected] {
                 agents_.connected = connected;
                 dirty_ = true;
             };
+        });
+    }
+
+    // Turned off, they still send everything to the address.
+    void RemindOfAgents() {
+        errands_.Do([this](std::stop_token) -> Errands::Then {
+            if (ReadConnection(false) == Connected::No &&
+                ReadConnection(true) == Connected::No) {
+                return nullptr;
+            }
+            return [this] { Say(L"Still connected", 6000); };
         });
     }
 
@@ -30891,8 +31125,12 @@ class Island {
             case Do::Flip: {
                 PCWSTR setting = kOptions[index].setting;
                 bool on = choices_.Now(setting) == L"0";
-                if (setting == std::wstring_view(L"agents.on") && on) {
-                    ShowAgentsTab();
+                if (setting == std::wstring_view(L"agents.on")) {
+                    if (on) {
+                        ShowAgentsTab();
+                    } else {
+                        RemindOfAgents();
+                    }
                 }
                 Change(setting, on ? L"1" : L"0");
                 break;
@@ -30979,13 +31217,41 @@ class Island {
             UnregisterHotKey(window_, kFindKey);
             return;
         }
-        constexpr UINT kKeys = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
-        RegisterHotKey(window_, kToggleKey, kKeys, 'I');
-        RegisterHotKey(window_, kFindKey, kKeys, 'F');
+        auto take = [this](int id, UINT key) {
+            if (TypesWithAltGr(key)) {
+                return;
+            }
+            if (!RegisterHotKey(window_, id,
+                                MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, key)) {
+                Wh_Log(L"Ctrl+Alt+%c is taken: %u", key, GetLastError());
+            }
+        };
+        take(kToggleKey, 'I');
+        take(kFindKey, 'F');
         int tabs = std::min(9, static_cast<int>(settings_.tabs.size()));
         for (int tab = 0; tab < tabs; tab++) {
-            RegisterHotKey(window_, tab, kKeys, '1' + tab);
+            take(tab, '1' + tab);
         }
+    }
+
+    // Windows takes AltGr for Ctrl+Alt. On a German keyboard, AltGr+7 is a
+    // brace, which a shortcut would take away from every app.
+    static bool TypesWithAltGr(UINT key) {
+        HKL layouts[32];
+        int count = GetKeyboardLayoutList(ARRAYSIZE(layouts), layouts);
+        BYTE pressed[256]{};
+        for (int held : {VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU}) {
+            pressed[held] = 0x80;
+        }
+        return std::any_of(layouts, layouts + count, [&](HKL layout) {
+            constexpr UINT kLeaveStateAlone = 1 << 2;
+            WCHAR typed[8];
+            int letters = ToUnicodeEx(
+                key, MapVirtualKeyEx(key, MAPVK_VK_TO_VSC, layout), pressed,
+                typed, ARRAYSIZE(typed), kLeaveStateAlone, layout);
+            // Less than 0 is an accent that waits for its letter.
+            return letters < 0 || (letters > 0 && typed[0] >= L' ');
+        });
     }
 
     void Shortcut(int key) {
@@ -31049,6 +31315,7 @@ class Island {
             return;
         }
         SHAppBarMessage(ABM_NEW, &bar);
+        space_ = {};
         RegisterShellHookWindow(window_);
         eventWindow_ = window_;
         constexpr std::pair<DWORD, DWORD> kEvents[] = {
@@ -31088,6 +31355,9 @@ class Island {
             SHAppBarMessage(ABM_NEW, &bar);
         }
         reserved_ = reserve;
+        if (!reserve) {
+            space_ = {};
+        }
         MONITORINFO info{.cbSize = sizeof(info)};
         if (!reserve || !GetMonitorInfo(monitor_, &info)) {
             return;
@@ -31098,7 +31368,12 @@ class Island {
         bar.rc = info.rcMonitor;
         bar.rc.top = top_;
         bar.rc.bottom = top_ + std::lround(room * scale_);
-        SHAppBarMessage(ABM_SETPOS, &bar);
+        // Asking again for the same place would go around in circles with other
+        // bars, which hear about it.
+        if (!EqualRect(&bar.rc, &space_)) {
+            space_ = bar.rc;
+            SHAppBarMessage(ABM_SETPOS, &bar);
+        }
     }
 
     void LookAround() {
@@ -31912,6 +32187,7 @@ class Island {
                     Aim();
                 } else if (wParam == ABN_POSCHANGED) {
                     Place();
+                    ReserveSpace();
                 }
                 return 0;
             case WM_HOTKEY:
@@ -32061,7 +32337,14 @@ class Island {
                     StoreAll();
                 }
                 return 0;
+            case WM_CLOSE:
+                return 0;  // Alt+F4 while you type. It ends with the mod
+            case kEndMessage:
+                DestroyWindow(window_);
+                return 0;
             case WM_DESTROY:
+                WatchScreen(false);
+                SetShortcuts(false);
                 WatchClipboard(false);
                 WatchDrops(false);
                 picker_.Close();
@@ -32288,6 +32571,7 @@ class Island {
     bool windowBelow_ = false;
     bool passing_ = false;
     bool reserved_ = false;
+    RECT space_{};  // what it keeps free
     ULONGLONG edgeSince_ = 0;
 
     HMONITOR monitor_ = nullptr;
@@ -32356,7 +32640,7 @@ void WhTool_ModSettingsChanged() {
 
 void WhTool_ModUninit() {
     Wh_Log(L">");
-    PostMessage(g_window, WM_CLOSE, 0, 0);
+    PostMessage(g_window, Island::kEndMessage, 0, 0);
     WaitForSingleObject(g_thread, INFINITE);
     CloseHandle(g_thread);
 }
