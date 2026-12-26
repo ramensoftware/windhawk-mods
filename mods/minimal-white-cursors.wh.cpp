@@ -169,11 +169,12 @@ static bool DownloadPack(const std::wstring& packName, const std::wstring& packD
         std::wstring url = baseUrl + role.fileName;
         HRESULT hr = URLDownloadToFileW(nullptr, url.c_str(), localPath.c_str(), 0, nullptr);
         if (FAILED(hr)) {
-            Wh_Log(L"Failed to download %s (hr=0x%08X)", url.c_str(), hr);
-            return false;
+            // Optional roles (e.g. Pin, Person, Precision) may be omitted in community packs.
+            Wh_Log(L"Skipping unavailable role %s (hr=0x%08X)", url.c_str(), hr);
+            continue;
         }
     }
-    return true;
+    return FileExistsNonEmpty(packDir + L"\\01_normal.cur");
 }
 
 static void ApplyPack(const std::wstring& packName, int cursorSize) {
@@ -201,6 +202,9 @@ static void ApplyPack(const std::wstring& packName, int cursorSize) {
 
     for (const auto& role : kRoles) {
         std::wstring localPath = packDir + L"\\" + role.fileName;
+        if (!FileExistsNonEmpty(localPath)) {
+            continue;
+        }
         RegSetValueExW(hKey, role.regName, 0, REG_SZ,
                        reinterpret_cast<const BYTE*>(localPath.c_str()),
                        static_cast<DWORD>((localPath.size() + 1) * sizeof(wchar_t)));
