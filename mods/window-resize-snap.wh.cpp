@@ -40,6 +40,9 @@ inertia animation on release.
   settings without changing how moving windows works.
 - Move snapping is disabled by default (`Also snap when moving windows = false`) so both
   mods work side-by-side without conflicts, or you can enable it to use this mod standalone.
+
+## Notes
+- Excludes Windhawk UI, shell/overlay hosts, and elevated/console tools (`conhost.exe`, `taskmgr.exe`, `mmc.exe`, etc.) to avoid interfering with critical system UI components.
 */
 // ==/WindhawkModReadme==
 
