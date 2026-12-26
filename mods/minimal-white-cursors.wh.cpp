@@ -23,34 +23,34 @@ If you enjoy these cursors, consider supporting development on [Buy Me a Coffee]
 
 ## Gallery (All 28 Packs)
 
-![01 Classic Tapered](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/01_Classic_Tapered.png?v=4)
-![02 TailLess Dart](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/02_TailLess_Dart.png?v=4)
-![03 Soft Pebble](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/03_Soft_Pebble.png?v=4)
-![04 Hollow Outline](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/04_Hollow_Outline.png?v=4)
-![05 Origami Fold](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/05_Origami_Fold.png?v=4)
-![06 Architectural Needle](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/06_Architectural_Needle.png?v=4)
-![07 Crisp Pixel](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/07_Crisp_Pixel.png?v=4)
-![08 Swept Wing](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/08_Swept_Wing.png?v=4)
-![09 Fountain Nib](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/09_Fountain_Nib.png?v=4)
-![10 Detached Tail](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/10_Detached_Tail.png?v=4)
-![11 Chamfered Blade](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/11_Chamfered_Blade.png?v=4)
-![12 Minimal Crescent](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/12_Minimal_Crescent.png?v=4)
-![13 Double Chevron](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/13_Double_Chevron.png?v=4)
-![14 Stencil Cut](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/14_Stencil_Cut.png?v=4)
-![15 Diamond Kite](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/15_Diamond_Kite.png?v=4)
-![16 Ribbon Twist](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/16_Ribbon_Twist.png?v=4)
-![17 Swiss Dot Grid](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/17_Swiss_Dot_Grid.png?v=4)
-![18 Retro Mac Classic](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/18_Retro_Mac_Classic.png?v=4)
-![19 Floating Ring Base](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/19_Floating_Ring_Base.png?v=4)
-![20 Micro Compass](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/20_Micro_Compass.png?v=4)
-![21 Alkano White](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/21_Alkano_White.png?v=4)
-![22 Modest Light](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/22_Modest_Light.png?v=4)
-![23 Monolith Light](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/23_Monolith_Light.png?v=4)
-![24 Numix Light](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/24_Numix_Light.png?v=4)
-![25 Outlier LightsOut](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/25_Outlier_LightsOut.png?v=4)
-![26 Remus White](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/26_Remus_White.png?v=4)
-![27 Vision White](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/27_Vision_White.png?v=4)
-![28 Win11 Concept v2](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/28_Win11_Concept_v2.png?v=4)
+![01 Classic Tapered](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/01_Classic_Tapered.png)
+![02 TailLess Dart](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/02_TailLess_Dart.png)
+![03 Soft Pebble](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/03_Soft_Pebble.png)
+![04 Hollow Outline](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/04_Hollow_Outline.png)
+![05 Origami Fold](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/05_Origami_Fold.png)
+![06 Architectural Needle](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/06_Architectural_Needle.png)
+![07 Crisp Pixel](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/07_Crisp_Pixel.png)
+![08 Swept Wing](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/08_Swept_Wing.png)
+![09 Fountain Nib](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/09_Fountain_Nib.png)
+![10 Detached Tail](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/10_Detached_Tail.png)
+![11 Chamfered Blade](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/11_Chamfered_Blade.png)
+![12 Minimal Crescent](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/12_Minimal_Crescent.png)
+![13 Double Chevron](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/13_Double_Chevron.png)
+![14 Stencil Cut](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/14_Stencil_Cut.png)
+![15 Diamond Kite](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/15_Diamond_Kite.png)
+![16 Ribbon Twist](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/16_Ribbon_Twist.png)
+![17 Swiss Dot Grid](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/17_Swiss_Dot_Grid.png)
+![18 Retro Mac Classic](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/18_Retro_Mac_Classic.png)
+![19 Floating Ring Base](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/19_Floating_Ring_Base.png)
+![20 Micro Compass](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/20_Micro_Compass.png)
+![21 Alkano White](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/21_Alkano_White.png)
+![22 Modest Light](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/22_Modest_Light.png)
+![23 Monolith Light](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/23_Monolith_Light.png)
+![24 Numix Light](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/24_Numix_Light.png)
+![25 Outlier LightsOut](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/25_Outlier_LightsOut.png)
+![26 Remus White](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/26_Remus_White.png)
+![27 Vision White](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/27_Vision_White.png)
+![28 Win11 Concept v2](https://raw.githubusercontent.com/caiquecato/minimal-white-cursors/main/assets/previews_v2/28_Win11_Concept_v2.png)
 */
 // ==/WindhawkModReadme==
 
@@ -88,16 +88,16 @@ If you enjoy these cursors, consider supporting development on [Buy Me a Coffee]
   - 26_Remus_White: 26 Remus White (Community)
   - 27_Vision_White: 27 Vision White (Community)
   - 28_Win11_Concept_v2: 28 Windows 11 Concept v2 (Community)
-- size: 32
+- size: "32"
   $name: Cursor Size (px)
   $description: Global Windows cursor base size in pixels (default 32, range 32-128).
   $options:
-  - 32: 32 px (Default)
-  - 48: 48 px
-  - 64: 64 px
-  - 80: 80 px
-  - 96: 96 px
-  - 128: 128 px
+  - "32": 32 px (Default)
+  - "48": 48 px
+  - "64": 64 px
+  - "80": 80 px
+  - "96": 96 px
+  - "128": 128 px
 */
 // ==/WindhawkModSettings==
 
@@ -218,7 +218,9 @@ static void ApplySelectedSettings() {
     PCWSTR packSetting = Wh_GetStringSetting(L"pack");
     std::wstring packName = (packSetting && *packSetting) ? packSetting : L"01_Classic_Tapered";
     Wh_FreeStringSetting(packSetting);
-    int cursorSize = Wh_GetIntSetting(L"size");
+    PCWSTR sizeSetting = Wh_GetStringSetting(L"size");
+    int cursorSize = (sizeSetting && *sizeSetting) ? _wtoi(sizeSetting) : 32;
+    Wh_FreeStringSetting(sizeSetting);
     ApplyPack(packName, cursorSize);
 }
 
