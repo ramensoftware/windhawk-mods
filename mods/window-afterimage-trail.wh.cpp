@@ -27,8 +27,17 @@ matching the Pointer Afterimage Motion Blur and Drag Afterimage Trail look.
 - Optionally hides the real dragged window when moving fast and shows only the
   directionally motion-blurred trail, restoring the real window immediately
   when you slow down, stop, or release the drag.
-- Adjustable Blur Amount controls directional motion blur strength separately
-  from trail duration (trailMs).
+- Adjustable Blur Amount (0-200%) controls directional motion blur strength
+  separately from trail duration (trailMs). The scale is linear: 0 turns blur
+  completely off, 100% is 8 px maximum blur radius at 100% display scaling,
+  and 200% is 16 px (double 100%). Small values 1-10 increase gradually along
+  the same linear scale. The radius scales with the monitor DPI, so the blur
+  stays proportional to the window at 125%-500% Windows scaling and on 720p,
+  1080p, 2K and 4K displays.
+- Works with every Windows DPI mode (per-monitor aware, system aware and
+  DPI-unaware apps). The trail and blur always match the window's real
+  on-screen size, including when a window is partially off-screen or
+  overlapped by another window.
 - While the real dragged window is hidden, the blurred replacement is always
   fully opaque at full brightness so hide/restore and movement stay seamless
   without desktop bleed-through or brightness pop.
@@ -61,9 +70,13 @@ https://github.com/sidlikesgrapess/CursorMotionBlur
 - blurAmount: 100
   $name: Blur Amount (%)
   $description: >-
-    10-200. Directional motion blur applied to the moving window trail.
-    10-50 subtle, 100 moderate (default), 150-200 strong. Independent of trail
-    length (ms).
+    0-200. Directional motion blur applied to the moving window trail on a
+    linear scale: 0 turns blur completely off, 1-50 subtle, 100 moderate
+    (default, 8 px max radius at 100% display scaling), 200 doubles 100
+    (16 px at 100% scaling). Each 1% adds the same 0.08 px of maximum blur
+    radius at 100% scaling; the radius scales with the monitor DPI so it
+    stays proportional to the window at 125%-500% Windows scaling.
+    Independent of trail length (ms).
 - hideWhenFast: true
   $name: Hide When Fast
   $description: >-
@@ -130,10 +143,14 @@ https://github.com/sidlikesgrapess/CursorMotionBlur
 #define MAX_SPRITE_PIXELS   (8u * 1024 * 1024)
 #define STAMP_PIXELS        32000000.0
 #define STAMP_MAX_COPIES    256
-// Blur Amount maps 10-200% to a 0.8-16 px maximum directional blur radius:
-// 100% keeps the calibrated 8 px maximum, 200% doubles it.
+// Blur Amount maps 0-200% linearly to a 0-16 px maximum directional blur
+// radius (0.08 px per 1%): 0% turns blur off, 100% = 8 px, 200% = 16 px
+// (exactly double 100%).
 #define MAX_BLUR_RADIUS     16
+#define MAX_BLUR_TAPS       161
 #define DEFAULT_BLUR_AMOUNT 100
+#define BLUR_AMOUNT_MIN     0
+#define BLUR_AMOUNT_MAX     200
 #define CRISP_MARGIN        0
 #define CRISP_INSET         0
 #define MAX_TRAIL_COPIES    512
@@ -248,11 +265,15 @@ static UINT32* g_blurTmp;
 static int g_blurTmpCap;
 static UINT32* g_blurOut;
 static int g_blurOutCap;
+static UINT32* g_blurAlt;
+static int g_blurAltCap;
+static UINT32* g_blurWriteTarget;
 static int g_blurRX, g_blurRY;
 static int g_crispBlurRX, g_crispBlurRY;
+static float g_crispBlurRadius;
 static float g_crispBlurDirX, g_crispBlurDirY;
-static int g_blurTapDx[33], g_blurTapDy[33];
-static int g_blurTapW0[33], g_blurTapW1[33];
+static int g_blurTapDx[MAX_BLUR_TAPS], g_blurTapDy[MAX_BLUR_TAPS];
+static int g_blurTapW0[MAX_BLUR_TAPS], g_blurTapW1[MAX_BLUR_TAPS];
 static bool g_blurMajorX;
 static int g_blurTaps;
 static bool g_crispValid;
@@ -260,7 +281,7 @@ static float g_liveBlur;
 static float g_blurTargetDbg;
 static float g_blurHeldTarget;
 static double g_blurLowSinceMs;
-static int g_blurPendingRadius;
+static float g_blurPendingRadius;
 static double g_blurPendingSinceMs;
 static float g_liveDirX, g_liveDirY;
 static LONGLONG g_blurUpdateTime;
@@ -329,6 +350,7 @@ static UINT32 g_headK;
 static RECT g_headShadowRect;
 static bool g_headDrawShadow;
 static float g_spriteCornerRadius;
+static float g_spriteDpiScale = 1.0f;
 static float g_shadowDpiScale = 1.0f;
 static int g_shadowSideDist = 58;
 static int g_shadowTopDist = 36;
@@ -631,10 +653,9 @@ static void LoadSettings() {
     g_opacity = Clamp(Wh_GetIntSetting(L"trailOpacity"), 1, 100);
     g_trailMs = Clamp(Wh_GetIntSetting(L"trailMs"), 10, 300);
     int blur = Wh_GetIntSetting(L"blurAmount");
-    // Missing/zero (new setting not written yet) falls back to the calibrated
-    // moderate default rather than disabling blur.
-    if (blur <= 0) blur = DEFAULT_BLUR_AMOUNT;
-    g_blurAmount = Clamp(blur, 10, 200);
+    // 0 is a real user setting meaning blur completely off. The metadata
+    // default is 100 so Windhawk initializes the setting to 100 for new users.
+    g_blurAmount = Clamp(blur, BLUR_AMOUNT_MIN, BLUR_AMOUNT_MAX);
     g_hideWhenFast = Wh_GetIntSetting(L"hideWhenFast") != 0 ? 1 : 0;
     g_hideSpeed = Clamp(Wh_GetIntSetting(L"hideSpeed"), 0, 300);
 }
@@ -1397,6 +1418,9 @@ static bool InstallSprite(UINT32* out, int ew, int eh, HWND hwnd, const RECT& wr
     UINT dpi = 96, dy = 96;
     HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
     if (FAILED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dpi, &dy)) || !dpi) dpi = 96;
+    g_spriteDpiScale = (float)dpi / 96.0f;
+    if (g_spriteDpiScale < 0.5f) g_spriteDpiScale = 0.5f;
+    if (g_spriteDpiScale > 5.0f) g_spriteDpiScale = 5.0f;
     if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE_, &pref, sizeof(pref))) &&
         pref != DWMWCP_DONOTROUND_) {
         radius = (int)(8.0 * dpi / 96.0 + 0.5);
@@ -1442,6 +1466,11 @@ static bool InstallSprite(UINT32* out, int ew, int eh, HWND hwnd, const RECT& wr
     g_crispValid = false;
     g_spriteVersion++;
     g_spriteCaptureTime = captureTime;
+#ifdef WAT_DIAG
+    DIAG("sprite_install,hwnd=%p,ew=%d,eh=%d,wr=%dx%d,ext=%dx%d,dpi=%u,dpiScale=%.3f,corner=%d,off=%d,%d,fast=%d,t=%.3f",
+         hwnd, ew, eh, wr.right - wr.left, wr.bottom - wr.top, ext.right - ext.left, ext.bottom - ext.top,
+         dpi, (double)g_spriteDpiScale, radius, g_spriteOffX, g_spriteOffY, fast ? 1 : 0, QpcMs());
+#endif
 
     free(g_spriteRowOpaque);
     g_spriteRowOpaque = (unsigned char*)malloc((size_t)eh);
@@ -1460,6 +1489,10 @@ static bool InstallSprite(UINT32* out, int ew, int eh, HWND hwnd, const RECT& wr
     }
     return true;
 }
+
+static bool GetWindowRectInWindowDpi(HWND hwnd, RECT* out);
+static bool IsDpiVirtualizedWindow(HWND hwnd);
+static bool ScalePrintWindowToPhysical(UINT32* bits, int ww, int wh, HWND hwnd);
 
 // Captures the visible window frame into a premultiplied BGRA buffer and
 // returns its visible screen rect (DWM extended frame bounds).
@@ -1506,6 +1539,7 @@ static bool CaptureWindowRects(HWND hwnd, const RECT& wr, RECT ext, bool onlyPri
         // threshold and corrupt the sprite. Let CaptureWindowEx fall back to WGC.
         memset(bits, 0, (size_t)ww * wh * 4);
         ok = PrintWindow(hwnd, memDc, 2) != FALSE;
+        if (ok) ok = ScalePrintWindowToPhysical(bits, ww, wh, hwnd);
         if (ok && !ImageHasContent(bits, ww, wh)) ok = false;
     }
     if (screenDc) ReleaseDC(nullptr, screenDc);
@@ -1560,6 +1594,84 @@ static bool CaptureWindowWgc(HWND hwnd, const RECT& wr, const RECT& ext) {
     return InstallSprite(out, ew, eh, hwnd, wr, ext, t > 0 ? t : Now());
 }
 
+// Read a window rect in the window's own DPI awareness context. For a
+// DPI-unaware window on a scaled monitor this returns the logical (96-DPI)
+// rect, while GetWindowRect in our per-monitor-aware thread returns the
+// physical rect.
+static bool GetWindowRectInWindowDpi(HWND hwnd, RECT* out) {
+    DPI_AWARENESS_CONTEXT ctx = GetWindowDpiAwarenessContext(hwnd);
+    if (!ctx) return false;
+    DPI_AWARENESS_CONTEXT old = SetThreadDpiAwarenessContext(ctx);
+    BOOL ok = GetWindowRect(hwnd, out);
+    if (old) SetThreadDpiAwarenessContext(old);
+    return ok != FALSE;
+}
+
+// True when Windows bitmap-scales this window's own rendering (DPI-unaware,
+// or system-aware on a monitor whose DPI differs from the system DPI).
+// PrintWindow renders such windows at their logical size in the top-left of
+// a physical-size bitmap, which makes the captured sprite look smaller than
+// the real window. Prefer WGC for these windows: it captures the composited
+// physical pixels that are actually on screen.
+static bool IsDpiVirtualizedWindow(HWND hwnd) {
+    RECT wr, lwr;
+    if (!GetWindowRect(hwnd, &wr)) return false;
+    if (!GetWindowRectInWindowDpi(hwnd, &lwr)) return false;
+    return (wr.right - wr.left) != (lwr.right - lwr.left) ||
+           (wr.bottom - wr.top) != (lwr.bottom - lwr.top);
+}
+
+// PrintWindow fallback for a DPI-virtualized window: the logical-size image
+// sits in the top-left of the physical-size bitmap. Stretch it to the full
+// physical window size so the sprite matches what DWM shows on screen.
+static bool ScalePrintWindowToPhysical(UINT32* bits, int ww, int wh, HWND hwnd) {
+    RECT lwr;
+    if (!GetWindowRectInWindowDpi(hwnd, &lwr)) return true;
+    int lw = lwr.right - lwr.left, lh = lwr.bottom - lwr.top;
+    if (lw < 2 || lh < 2 || (lw == ww && lh == wh)) return true;
+    if (lw > ww || lh > wh) return true;
+    UINT32* tmp = (UINT32*)malloc((size_t)ww * (size_t)wh * 4);
+    if (!tmp) return false;
+    for (int y = 0; y < wh; y++) {
+        double sy = ((double)y + 0.5) * (double)lh / (double)wh - 0.5;
+        if (sy < 0.0) sy = 0.0;
+        if (sy > (double)(lh - 1)) sy = (double)(lh - 1);
+        int y0 = (int)sy;
+        int y1 = y0 + 1 < lh ? y0 + 1 : y0;
+        double fy = sy - (double)y0;
+        for (int x = 0; x < ww; x++) {
+            double sx = ((double)x + 0.5) * (double)lw / (double)ww - 0.5;
+            if (sx < 0.0) sx = 0.0;
+            if (sx > (double)(lw - 1)) sx = (double)(lw - 1);
+            int x0 = (int)sx;
+            int x1 = x0 + 1 < lw ? x0 + 1 : x0;
+            double fx = sx - (double)x0;
+            UINT32 p00 = bits[(size_t)y0 * ww + x0];
+            UINT32 p10 = bits[(size_t)y0 * ww + x1];
+            UINT32 p01 = bits[(size_t)y1 * ww + x0];
+            UINT32 p11 = bits[(size_t)y1 * ww + x1];
+            UINT32 out = 0;
+            for (int shift = 0; shift < 32; shift += 8) {
+                double v00 = (double)((p00 >> shift) & 255u);
+                double v10 = (double)((p10 >> shift) & 255u);
+                double v01 = (double)((p01 >> shift) & 255u);
+                double v11 = (double)((p11 >> shift) & 255u);
+                double top = v00 + (v10 - v00) * fx;
+                double bot = v01 + (v11 - v01) * fx;
+                double v = top + (bot - top) * fy;
+                int iv = (int)lround(v);
+                if (iv < 0) iv = 0;
+                if (iv > 255) iv = 255;
+                out |= (UINT32)iv << shift;
+            }
+            tmp[(size_t)y * ww + x] = out;
+        }
+    }
+    memcpy(bits, tmp, (size_t)ww * (size_t)wh * 4);
+    free(tmp);
+    return true;
+}
+
 static bool CaptureWindowEx(HWND hwnd, bool onlyPrint) {
     RECT wr;
     if (!GetWindowRect(hwnd, &wr)) return false;
@@ -1571,7 +1683,8 @@ static bool CaptureWindowEx(HWND hwnd, bool onlyPrint) {
         if (IntersectRect(&inter, &wr, &de)) ext = inter;
     }
     bool noGdi = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & 0x00200000L) != 0;
-    if (noGdi || g_wgcPreferredHwnd == hwnd) {
+    bool dpiVirtualized = IsDpiVirtualizedWindow(hwnd);
+    if (noGdi || dpiVirtualized || g_wgcPreferredHwnd == hwnd) {
         if (CaptureWindowWgc(hwnd, wr, ext)) return true;
         if (noGdi) return false;
     }
@@ -1615,6 +1728,7 @@ static bool CaptureLiveSprite(HWND hwnd) {
     }
 
     bool useWgc = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & 0x00200000L) != 0 ||
+                  IsDpiVirtualizedWindow(hwnd) ||
                   g_wgcPreferredHwnd == hwnd;
     UINT32* out = nullptr;
     LONGLONG frameTime = Now();
@@ -1726,6 +1840,7 @@ static bool CaptureLiveSprite(HWND hwnd) {
     if (!ok) {
         memset(bits, 0, (size_t)ww * (size_t)wh * 4);
         ok = PrintWindow(hwnd, memDc, 2) != FALSE;
+        if (ok) ok = ScalePrintWindowToPhysical(bits, ww, wh, hwnd);
         if (ok && !ImageHasContent(bits, ww, wh)) {
 #ifdef WAT_DIAG
             DIAG("image_rejected,phase=gdi_live_print,w=%d,h=%d,t=%.3f", ww, wh, QpcMs());
@@ -3365,8 +3480,13 @@ static void ReleaseCrisp() {
     free(g_blurOut);
     g_blurOut = nullptr;
     g_blurOutCap = 0;
+    free(g_blurAlt);
+    g_blurAlt = nullptr;
+    g_blurAltCap = 0;
+    g_blurWriteTarget = nullptr;
     g_crispValid = false;
     g_crispBlurRX = g_crispBlurRY = 0;
+    g_crispBlurRadius = 0;
     g_crispBlurDirX = g_crispBlurDirY = 0;
 }
 
@@ -3404,7 +3524,14 @@ static bool EnsureCrispBuffer() {
             g_blurOutCap = (int)n;
         }
     }
-    return g_blurOut != nullptr;
+    if ((int)n > g_blurAltCap) {
+        UINT32* na = (UINT32*)realloc(g_blurAlt, n * 4);
+        if (na) {
+            g_blurAlt = na;
+            g_blurAltCap = (int)n;
+        }
+    }
+    return g_blurOut != nullptr && g_blurAlt != nullptr;
 }
 
 static inline int ClampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -3412,7 +3539,8 @@ static inline int ClampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi
 static void BlurHJob(int part, int parts) {
     int W = g_spriteW, H = g_spriteH;
     int r = g_blurRX;
-    if (!g_sprite || !g_blurOut || W <= 0 || H <= 0 || r <= 0) return;
+    UINT32* outBuf = g_blurWriteTarget ? g_blurWriteTarget : g_blurOut;
+    if (!g_sprite || !outBuf || W <= 0 || H <= 0 || r <= 0) return;
     bool final = g_blurRY <= 0;
     if (!final && !g_blurTmp) return;
     int width = 2 * r + 1;
@@ -3420,7 +3548,7 @@ static void BlurHJob(int part, int parts) {
     int y0 = H * part / parts, y1 = H * (part + 1) / parts;
     for (int y = y0; y < y1; y++) {
         const UINT32* src = g_sprite + (size_t)y * W;
-        UINT32* dst = (final ? g_blurOut : g_blurTmp) + (size_t)y * W;
+        UINT32* dst = (final ? outBuf : g_blurTmp) + (size_t)y * W;
         int sb = 0, sg = 0, sr = 0;
         for (int t = -r; t <= r; t++) {
             int x = ClampInt(t, 0, W - 1);
@@ -3460,7 +3588,8 @@ static void BlurHJob(int part, int parts) {
 static void BlurVJob(int part, int parts) {
     int W = g_spriteW, H = g_spriteH;
     int r = g_blurRY;
-    if (!g_sprite || !g_blurOut || W <= 0 || H <= 0 || r <= 0) return;
+    UINT32* outBuf = g_blurWriteTarget ? g_blurWriteTarget : g_blurOut;
+    if (!g_sprite || !outBuf || W <= 0 || H <= 0 || r <= 0) return;
     const UINT32* src = g_blurRX > 0 ? g_blurTmp : g_sprite;
     if (!src) return;
     int width = 2 * r + 1;
@@ -3480,7 +3609,7 @@ static void BlurVJob(int part, int parts) {
         }
     }
     for (int y = y0; y < y1; y++) {
-        UINT32* dst = g_blurOut + (size_t)y * W;
+        UINT32* dst = outBuf + (size_t)y * W;
         const UINT32* maskRow = g_sprite + (size_t)y * W;
         for (int x = 0; x < W; x++) {
             int ab = (int)(((UINT32)sums[x * 3] * recip + 32768u) >> 16);
@@ -3636,8 +3765,10 @@ static void BlurDirRows(int part, int parts) {
     if (safeX1 < safeX0) safeX1 = safeX0;
     if (safeY1 < safeY0) safeY1 = safeY0;
     int y0 = H * part / parts, y1 = H * (part + 1) / parts;
+    UINT32* outBuf = g_blurWriteTarget ? g_blurWriteTarget : g_blurOut;
+    if (!outBuf) return;
     for (int y = y0; y < y1; y++) {
-        UINT32* dst = g_blurOut + (size_t)y * W;
+        UINT32* dst = outBuf + (size_t)y * W;
         bool rowSafe = (y >= safeY0 && y < safeY1);
         if (!rowSafe) {
             for (int x = 0; x < W; x++) dst[x] = BlurDirPixel<MAJOR_X, false>(x, y, W, H, recip);
@@ -3650,7 +3781,8 @@ static void BlurDirRows(int part, int parts) {
 }
 
 static void BlurDirectionalJob(int part, int parts) {
-    if (!g_sprite || !g_blurOut || g_spriteW <= 0 || g_spriteH <= 0 || g_blurRX <= 0) return;
+    if (!g_sprite || !(g_blurWriteTarget ? g_blurWriteTarget : g_blurOut) ||
+        g_spriteW <= 0 || g_spriteH <= 0 || g_blurRX <= 0) return;
     if (g_blurMajorX) BlurDirRows<true>(part, parts);
     else BlurDirRows<false>(part, parts);
 }
@@ -3774,9 +3906,10 @@ static void ComputeBlurTarget(float* outX, float* outY, float* outDirX, float* o
     if (ny < 0) ny = 0;
     if (ny > 1) ny = 1;
     int amount = g_blurAmount.load(std::memory_order_relaxed);
-    if (amount < 10) amount = 10;
-    if (amount > 200) amount = 200;
-    double maxRadius = (double)MAX_BLUR_RADIUS * (double)amount / 200.0;
+    if (amount < BLUR_AMOUNT_MIN) amount = BLUR_AMOUNT_MIN;
+    if (amount > BLUR_AMOUNT_MAX) amount = BLUR_AMOUNT_MAX;
+    // Linear Blur Amount scale: 0-200 maps to 0-16 px (0.08 px per 1%).
+    double maxRadius = (double)MAX_BLUR_RADIUS * (double)amount / 200.0 * (double)g_spriteDpiScale;
     // Progressive response: subtle drags get a light blur; strong blur builds
     // up as the window moves quickly. Blur Amount scales the whole range
     // independently of trailMs/trail length.
@@ -3796,22 +3929,15 @@ static void ComputeBlurTarget(float* outX, float* outY, float* outDirX, float* o
 // when hideWhenFast activates the real dragged window is hidden instead and
 // this blurred sprite (plus the dense trail copies stamped from it) is the
 // only visible effect.
-static bool UpdateTrailBlurBitmap(int radius, float dirX, float dirY) {
-    if (!EnsureCrispBuffer()) return false;
-#ifdef WAT_DIAG
-    double diagT0 = QpcMs();
-#endif
-    int r = radius;
-    if (r < 0) r = 0;
-    if (r > MAX_BLUR_RADIUS) r = MAX_BLUR_RADIUS;
+static bool RenderBlurPass(int r, float dirX, float dirY, UINT32* dest) {
+    if (r <= 0 || !dest || !g_sprite) return false;
     int maxR = (g_spriteW < g_spriteH ? g_spriteW : g_spriteH) - 1;
     if (maxR < 0) maxR = 0;
+    int maxBlurPx = (int)lround((double)MAX_BLUR_RADIUS * (double)g_spriteDpiScale);
+    if (maxBlurPx < 1) maxBlurPx = 1;
+    if (r > maxBlurPx) r = maxBlurPx;
     if (r > maxR / 2) r = maxR / 2;
-    g_blurRX = r;
-    g_blurRY = 0;
-    if (r <= 0 || !g_sprite) {
-        return false;
-    }
+    if (r <= 0) return false;
     double dx = dirX, dy = dirY;
     double mag = sqrt(dx * dx + dy * dy);
     if (mag < 0.01) {
@@ -3821,6 +3947,9 @@ static bool UpdateTrailBlurBitmap(int radius, float dirX, float dirY) {
         dx /= mag;
         dy /= mag;
     }
+    g_blurWriteTarget = dest;
+    g_blurRX = r;
+    g_blurRY = 0;
     if (fabs(dx) >= 0.92) {
         g_blurRX = r;
         g_blurRY = 0;
@@ -3837,7 +3966,11 @@ static bool UpdateTrailBlurBitmap(int radius, float dirX, float dirY) {
         int maxK = (int)floor(r * absMajor + 0.5);
         if (maxK < 1) maxK = 1;
         int taps = 2 * maxK + 1;
-        if (taps > 33) { taps = 33; maxK = 16; }
+        if (taps > MAX_BLUR_TAPS) {
+            taps = MAX_BLUR_TAPS;
+            if ((taps & 1) == 0) taps--;
+            maxK = taps / 2;
+        }
         double slope = fabs(major) > 1e-6 ? minor / major : 0.0;
         g_blurMajorX = majorX;
         g_blurTaps = taps;
@@ -3855,15 +3988,89 @@ static bool UpdateTrailBlurBitmap(int radius, float dirX, float dirY) {
         }
         RunParallel(BlurDirectionalJob);
     }
+    g_blurWriteTarget = nullptr;
+    return true;
+}
+
+static void BlendBlurBuffers(const UINT32* lo, const UINT32* hi, UINT32* dst, size_t n, float frac) {
+    UINT32 wi = (UINT32)lround((double)frac * 256.0);
+    if (wi > 256) wi = 256;
+    UINT32 wo = 256 - wi;
+    for (size_t i = 0; i < n; i++) {
+        UINT32 p = lo[i], q = hi[i];
+        UINT32 b = ((p & 255u) * wo + (q & 255u) * wi + 128u) >> 8;
+        UINT32 g = (((p >> 8) & 255u) * wo + ((q >> 8) & 255u) * wi + 128u) >> 8;
+        UINT32 r = (((p >> 16) & 255u) * wo + ((q >> 16) & 255u) * wi + 128u) >> 8;
+        UINT32 a = (((p >> 24) & 255u) * wo + ((q >> 24) & 255u) * wi + 128u) >> 8;
+        dst[i] = b | (g << 8) | (r << 16) | (a << 24);
+    }
+}
+
+static bool UpdateTrailBlurBitmap(float radius, float dirX, float dirY) {
+    if (!EnsureCrispBuffer()) return false;
+#ifdef WAT_DIAG
+    double diagT0 = QpcMs();
+#endif
+    float R = radius;
+    if (R < 0) R = 0;
+    float maxBlur = (float)MAX_BLUR_RADIUS * g_spriteDpiScale;
+    if (R > maxBlur) R = maxBlur;
+    int W = g_spriteW, H = g_spriteH;
+    int maxR = (W < H ? W : H) - 1;
+    if (maxR < 0) maxR = 0;
+    float maxBySprite = maxR / 2.0f;
+    if (R > maxBySprite) R = maxBySprite;
+    int r = (int)lround((double)R);
+    if (R <= 0.001f || !g_sprite) {
+        g_crispBlurRX = 0;
+        g_crispBlurRY = 0;
+        g_crispBlurRadius = 0;
+        g_crispBlurDirX = dirX;
+        g_crispBlurDirY = dirY;
+        g_crispBlurSpriteVer = g_spriteVersion;
+        g_crispValid = true;
+        return false;
+    }
+    int rLo = (int)floor((double)R + 1e-4);
+    float frac = R - (float)rLo;
+    if (frac < 0.02f) frac = 0.0f;
+    else if (frac > 0.98f) { rLo++; frac = 0.0f; }
+    int maxBlurInt = (int)floor((double)maxBlur + 1e-4);
+    if (rLo > maxBlurInt) { rLo = maxBlurInt; frac = 0; }
+    if ((float)(rLo + 1) > maxBySprite + 1e-4f) frac = 0;
+    const UINT32* low = nullptr;
+    if (rLo > 0) {
+        if (!RenderBlurPass(rLo, dirX, dirY, g_blurOut)) return false;
+        low = g_blurOut;
+    } else {
+        low = g_sprite;
+    }
+    if (frac > 0.0f) {
+        if (!RenderBlurPass(rLo + 1, dirX, dirY, g_blurAlt)) return false;
+        size_t n = (size_t)W * H;
+        BlendBlurBuffers(low, g_blurAlt, g_blurOut, n, frac);
+    } else if (rLo <= 0) {
+        g_crispBlurRX = 0;
+        g_crispBlurRY = 0;
+        g_crispBlurRadius = 0;
+        g_crispBlurDirX = dirX;
+        g_crispBlurDirY = dirY;
+        g_crispBlurSpriteVer = g_spriteVersion;
+        g_crispValid = true;
+        return false;
+    }
     g_crispBlurRX = r;
     g_crispBlurRY = 0;
+    g_crispBlurRadius = R;
     g_crispBlurDirX = dirX;
     g_crispBlurDirY = dirY;
     g_crispBlurSpriteVer = g_spriteVersion;
     g_crispValid = true;
 #ifdef WAT_DIAG
-    DIAG("trail_blur,r=%d,live=%.2f,target=%.2f,dx=%.3f,dy=%.3f,amount=%d,t=%.1f,dt=%.3f", r, (double)g_liveBlur, (double)g_blurTargetDbg, dirX, dirY,
-         g_blurAmount.load(std::memory_order_relaxed), QpcMs(), QpcMs() - diagT0);
+    DIAG("trail_blur,r=%d,live=%.2f,target=%.2f,dx=%.3f,dy=%.3f,amount=%d,t=%.1f,dt=%.3f,effR=%.2f,dpiScale=%.2f",
+         r, (double)g_liveBlur, (double)g_blurTargetDbg, dirX, dirY,
+         g_blurAmount.load(std::memory_order_relaxed), QpcMs(), QpcMs() - diagT0, (double)R,
+         (double)g_spriteDpiScale);
 #endif
     return true;
 }
@@ -3877,9 +4084,11 @@ static void UpdateTrailBlur() {
     HideCrisp();
 
     int amount = g_blurAmount.load(std::memory_order_relaxed);
-    if (amount < 10) amount = 10;
-    if (amount > 200) amount = 200;
-    double maxRadius = (double)MAX_BLUR_RADIUS * (double)amount / 200.0;
+    if (amount < BLUR_AMOUNT_MIN) amount = BLUR_AMOUNT_MIN;
+    if (amount > BLUR_AMOUNT_MAX) amount = BLUR_AMOUNT_MAX;
+    // Linear Blur Amount scale: 0-200 maps to 0-16 px (0.08 px per 1%);
+    // 100% is 8 px and 200% is 16 px, exactly double.
+    double maxRadius = (double)MAX_BLUR_RADIUS * (double)amount / 200.0 * (double)g_spriteDpiScale;
 
     LONGLONG now = Now();
     float tx = 0, ty = 0, mdx = 0, mdy = 0;
@@ -3923,10 +4132,9 @@ static void UpdateTrailBlur() {
         }
         if (targetR > maxR / 2.0) targetR = maxR / 2.0;
     }
-    // When hiding the real window, keep at least a subtle 1 px directional
-    // blur so the visible head never becomes an unblurred crisp ghost even at
-    // the lowest Blur Amount / right at the speed threshold.
-    if (g_hideWanted && targetR < 1.0 && maxRadius >= 0.8) targetR = 1.0;
+    double stableTarget = targetR;
+    // No artificial minimum blur: Blur Amount 0 must be completely off and
+    // every value 0-200 must follow the linear radius scale.
     if (mdx != 0.0f || mdy != 0.0f) {
         if (g_liveDirX == 0.0f && g_liveDirY == 0.0f) {
             g_liveDirX = mdx;
@@ -3967,33 +4175,39 @@ static void UpdateTrailBlur() {
     double k = 1.0 - exp(-dt / tau);
     g_liveBlur += (targetR - g_liveBlur) * (float)k;
     if (g_liveBlur < 0.02f) g_liveBlur = 0;
-    int radius = (int)lround((double)g_liveBlur);
-    if (radius == 0 && g_liveBlur >= 0.25f) radius = 1;
-    int cap = (int)floor(maxRadius + 0.5);
-    if (cap < 1) cap = 1;
-    if (cap > MAX_BLUR_RADIUS) cap = MAX_BLUR_RADIUS;
-    // Small hysteresis around integer blur radii: without it, tiny speed
-    // sampling noise near a half-pixel boundary flips the cached bitmap
-    // between n and n+1 px every refresh, which reads as blur breathing.
-    if (g_crispValid && g_crispBlurRX > 0) {
-        double delta = (double)g_liveBlur - (double)g_crispBlurRX;
-        if (fabs(delta) < 0.95) radius = g_crispBlurRX;
-        else radius = (int)lround((double)g_liveBlur);
-        if (radius == 0 && g_liveBlur >= 0.25f) radius = 1;
+    if (g_liveBlur < 0.0f) g_liveBlur = 0;
+    if (g_liveBlur > maxRadius) g_liveBlur = (float)maxRadius;
+    if (g_liveBlur > maxR / 2.0f) g_liveBlur = (float)(maxR / 2.0f);
+    bool nearTarget = stableTarget <= 0.001 ||
+                      fabs((double)g_liveBlur - stableTarget) <= 0.012;
+    if (nearTarget) g_liveBlur = (float)(stableTarget > 0.0 ? stableTarget : 0.0);
+    double effR = (double)g_liveBlur;
+    // Adaptive deadband on top of the EMA: large radii tolerate a larger
+    // deadband (fewer bitmap rebuilds / blur breathing), while the low end
+    // keeps a 0.015 px band so 1%..10% still advance in distinct linear
+    // 0.08 px steps. Once the EMA reaches a stable target, the exact target is
+    // allowed through so settled settings render the exact linear radius.
+    double band = maxRadius * 0.03;
+    if (band < 0.015) band = 0.015;
+    if (band > 0.30) band = 0.30;
+    if (g_crispValid && fabs(effR - (double)g_crispBlurRadius) < band) {
+        if (!(nearTarget && fabs(effR - (double)g_crispBlurRadius) > 0.003)) {
+            effR = (double)g_crispBlurRadius;
+        }
     }
     // Downward radius changes while the drag is still moving must persist for
-    // ~45 ms before being applied. This suppresses 1 px blur dips at quick
-    // reversals / sparse position updates; real deceleration still changes
-    // radius, and a true stop bypasses the debounce so blur fades promptly.
-    if (g_crispValid && g_crispBlurRX > 0 && radius < g_crispBlurRX) {
+    // ~45 ms before being applied. This suppresses blur dips at quick
+    // reversals / sparse position updates; once a sustained slowdown is
+    // confirmed, subsequent downward steps flow smoothly. A true stop
+    // bypasses the debounce so blur fades promptly.
+    if (g_crispValid && g_crispBlurRadius > 0.0f && !nearTarget &&
+        effR < (double)g_crispBlurRadius - band) {
         bool movingNow = (Now() - g_lastMove) <= 35;
         if (movingNow) {
             double nowMs = QpcMs();
-            if (g_blurPendingRadius != radius || g_blurPendingSinceMs <= 0.0) {
-                g_blurPendingRadius = radius;
-                g_blurPendingSinceMs = nowMs;
-            }
-            if (nowMs - g_blurPendingSinceMs < 45.0) radius = g_crispBlurRX;
+            if (g_blurPendingSinceMs <= 0.0) g_blurPendingSinceMs = nowMs;
+            g_blurPendingRadius = (float)effR;
+            if (nowMs - g_blurPendingSinceMs < 45.0) effR = (double)g_crispBlurRadius;
         } else {
             g_blurPendingRadius = 0;
             g_blurPendingSinceMs = 0;
@@ -4002,23 +4216,32 @@ static void UpdateTrailBlur() {
         g_blurPendingRadius = 0;
         g_blurPendingSinceMs = 0;
     }
-    if (radius > cap) radius = cap;
-    if (radius <= 0) {
+    if (effR > maxRadius) effR = maxRadius;
+    if (effR > maxR / 2.0) effR = maxR / 2.0;
+    if (effR < 0.0) effR = 0.0;
+    if (effR <= 0.001) {
         g_crispBlurRX = 0;
+        g_crispBlurRY = 0;
+        g_crispBlurRadius = 0;
         g_crispBlurDirX = g_liveDirX;
         g_crispBlurDirY = g_liveDirY;
         g_crispBlurSpriteVer = g_spriteVersion;
         g_crispValid = true;
         g_stampUseBlur = false;
+        g_blurPendingRadius = 0;
+        g_blurPendingSinceMs = 0;
         return;
     }
     // Refresh blur direction/radius at up to ~60 Hz when it has changed
-    // meaningfully (roughly 3 degrees). The old 50 ms / 6-degree gate made
-    // curved drags update the streak in visible steps on large blur radii.
+    // meaningfully (roughly 3 degrees) or the continuous radius moved by more
+    // than 0.02 px. Fractional radii below are rendered by blending adjacent
+    // integer box-blur kernels so 1%..10% remain smooth instead of rounding
+    // every low setting to the same 0/1 px step.
     bool dirChanged = fabs((double)g_liveDirX - g_crispBlurDirX) > 0.055 ||
                       fabs((double)g_liveDirY - g_crispBlurDirY) > 0.055;
     bool spriteChanged = g_crispBlurSpriteVer != g_spriteVersion;
-    bool needBitmap = !g_crispValid || radius != g_crispBlurRX || dirChanged || spriteChanged;
+    bool radiusChanged = !g_crispValid || fabs(effR - (double)g_crispBlurRadius) > 0.003;
+    bool needBitmap = !g_crispValid || radiusChanged || dirChanged || spriteChanged;
     if (needBitmap) {
         double sinceBlurMs = g_lastCrispBitmapMs > 0 ? QpcMs() - g_lastCrispBitmapMs : 1e9;
         if (!spriteChanged && g_crispValid && sinceBlurMs < 16.0) {
@@ -4026,7 +4249,7 @@ static void UpdateTrailBlur() {
         }
     }
     if (needBitmap) {
-        if (!UpdateTrailBlurBitmap(radius, g_liveDirX, g_liveDirY)) {
+        if (!UpdateTrailBlurBitmap((float)effR, g_liveDirX, g_liveDirY)) {
             g_stampUseBlur = false;
             return;
         }
@@ -4472,6 +4695,7 @@ static bool TryStartSession(HWND hwnd, const RECT* curWr, const RECT* startWr, L
     g_lastHideMode = false;
     g_copyN = 0;
     g_liveBlur = 0;
+    g_crispBlurRadius = 0;
     g_blurHeldTarget = 0;
     g_blurLowSinceMs = 0;
     g_blurPendingRadius = 0;
@@ -4692,6 +4916,7 @@ static void EndSession() {
     g_lastHideMode = false;
     g_copyN = 0;
     g_liveBlur = 0;
+    g_crispBlurRadius = 0;
     g_blurHeldTarget = 0;
     g_blurLowSinceMs = 0;
     g_blurPendingRadius = 0;
