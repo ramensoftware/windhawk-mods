@@ -4,7 +4,7 @@
 // @description     Set a volume for each microphone individually plus a global level for the rest — applied on startup, device changes and setting edits
 // @version         1.1
 // @author          Axsayber
-// @github          https://github.com/Axsayber/mic-volume-setter
+// @github          https://github.com/Axsayber
 // @include         windhawk.exe
 // @compilerOptions -lole32 -luuid -lshlwapi
 // ==/WindhawkMod==
@@ -13,11 +13,9 @@
 /*
 # Mic Volume Setter (multi-device)
 
-[![Source code on GitHub](https://img.shields.io/badge/source-GitHub-181717?logo=github&logoColor=white)](https://github.com/Axsayber/mic-volume-setter)
-[![Report an issue](https://img.shields.io/badge/issues-welcome-d73a4a?logo=github&logoColor=white)](https://github.com/Axsayber/mic-volume-setter/issues)
-
 This mod manages **recording devices** (microphones) only — it never touches
-playback device volumes.
+playback device volumes. Source code & issue tracker:
+<https://github.com/Axsayber/mic-volume-setter>.
 
 ![Mic Volume Setter — how it works](https://raw.githubusercontent.com/Axsayber/windhawk-mods/main/mods/images/mic-volume-setter-how-it-works.png)
 
