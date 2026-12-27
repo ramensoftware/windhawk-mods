@@ -62,6 +62,10 @@ When another app moves or resizes a window, it glides to its new place. This
 works best with [MultiWM](https://windhawk.net/mods/multiwm): the tiles move
 together, and a new window animates straight into its tile.
 
+Other window animation mods focus on single windows opening, closing or
+minimizing. This one is built for window managers, where several windows move at
+once.
+
 ## Notes
 
 - If another mod changes the corner radius of your windows, set **Window corner
@@ -3535,7 +3539,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/multiwm-animations.cpp",
-//       "hash": "5b900372fa61f25e075054dc7a8056cf64ebf8074789a0b3e88f39e69e97f850",
+//       "hash": "d5836c1518801d3a3933628b692a7fc103e9572ec34edaa41a83356d11541c84",
 //       "bom": false
 //     },
 //     {
