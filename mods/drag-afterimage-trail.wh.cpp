@@ -4,7 +4,7 @@
 // @description     Leaves a fading afterimage trail behind icons and other drag images, matching the pointer afterimage trail
 // @version         0.3.1
 // @author          NovaTweaking
-// @github          https://github.com/yassenrf
+// @github          https://github.com/Nova31k
 // @homepage        https://linktr.ee/NovaTweaking
 // @include         *
 // @exclude         dwm.exe
@@ -22,7 +22,7 @@
 Leaves a fading afterimage trail behind icons and files while they are dragged,
 matching the Pointer Afterimage Motion Blur trail.
 
-![Drag Afterimage Trail preview](https://raw.githubusercontent.com/yassenrf/windhawk-mod-previews/main/drag-afterimage-trail.png)
+![Drag Afterimage Trail preview](https://raw.githubusercontent.com/Nova31k/windhawk-mod-previews/main/drag-afterimage-trail.png)
 
 ## Features
 - Captures the real drag picture and draws fading copies along its recent path.
