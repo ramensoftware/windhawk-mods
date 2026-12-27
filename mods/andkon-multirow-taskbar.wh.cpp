@@ -2,7 +2,7 @@
 // @id              andkon-multirow-taskbar
 // @name            Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)
 // @description     Bring the Windows 10 taskbar experience to Windows 11 with draggable rows, a full-height Search box and a multirow system tray.
-// @version         2.1.2
+// @version         2.1.3
 // @author          andkon
 // @github          https://github.com/andkondev
 // @homepage        https://andkon.dev/draggable-multirow-taskbar-systray-windows-11/
@@ -27,11 +27,13 @@ The Windows 10 taskbar experience, brought back to Windows 11.
 
 ![Two rows with all 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/f1e0d096694100aac8a319757cdbd16cd95e79a7/site/assets/screenshots/windows-11-with-mod.png)
 
-Drag the top edge to add or remove rows. **Multirow taskbar for Windows 11** wraps app buttons. Here the same drag also adjusts the tray rows. With a left-aligned Search box, the editor stays centered vertically as you type. Wi-Fi, volume and battery share the tray grid.
+Drag the top edge to resize the taskbar, wrap apps and rearrange the tray together. Choose left alignment and Search box to keep the editor centered vertically as you type. Windows 10-style buttons, Search, a solid background and all tray icons are enabled by default.
 
-**Before enabling** - Turn off other taskbar layout mods, including 0.1.0. Taskbar Styler, UWPSpy and TranslucentTB can conflict with this mod.
+**Before enabling** - Disable other taskbar layout mods, including the original Draggable, All-in-One Multirow Taskbar (0.1.0). Only one tool can use XAML Diagnostics in Explorer at a time. Windows 11 Taskbar Styler may prompt you to block this mod. Avoid using both together, or running UWPSpy or TranslucentTB on the same connection.
 
-**Tray icons** - All are shown by default. To refresh them, the mod briefly writes and deletes an empty value under `HKCU\Control Panel\NotifyIconSettings`. Failed cleanup can leave it behind.
+**Similar mods** - Multirow taskbar for Windows 11, Taskbar height and icon size, and Taskbar tray icon spacing and grid handle parts of this layout separately. You don't need Always show all taskbar tray icons with our show-all option enabled.
+
+**Tray icons** - Refreshing the tray briefly writes and deletes an empty value under `HKCU\Control Panel\NotifyIconSettings`. Failed cleanup can leave it behind. On disable, Windows may mark icons with no saved preference as hidden.
 
 **Compatibility** - Tested on Windows 11 x64 with one display. ARM64 is untested. If re-enabling has no effect, save your work and sign out and back in.
 
@@ -8019,26 +8021,54 @@ void FillBar(HWND bar) {
     RefreshFill(child);
 }
 
-void WINAPI RemoveBarFill(void* param) {
-    auto bar = static_cast<HWND>(param);
-    if (IsShellBar(bar)) {
-        if (HWND child = BackingFor(bar)) {
-            DestroyWindow(child);
-        }
-    }
-}
+// Only final unload supplies a deadline. Earlier passes stay single-shot.
+// ReachUiThread can dispatch through any window on the owning thread.
+// Always validate and destroy the original target, never the dispatch window.
+struct BarWindowRemoval {
+    HWND window;
+    HWND bar;
+    WNDPROC proc;
 
-bool StopBarFills() {
-    bool ok = true;
-    EnumWindows([](HWND bar, LPARAM param) -> BOOL {
-        if (IsShellBar(bar) && BackingFor(bar)) {
-            if (!RunFromWindowThread(bar, RemoveBarFill, bar) &&
-                BackingFor(bar)) {
-                *reinterpret_cast<bool*>(param) = false;
+    static void WINAPI Destroy(void* param) {
+        const auto& target = *static_cast<BarWindowRemoval*>(param);
+        HWND w = target.window;
+        if (GetWindowThreadProcessId(w, nullptr) != GetCurrentThreadId() ||
+            !IsOurWindow(w) || GetParent(w) != target.bar ||
+            reinterpret_cast<WNDPROC>(GetWindowLongPtr(w, GWLP_WNDPROC)) !=
+                target.proc) return;
+        DestroyWindow(w);
+    }
+
+    bool Run(ULONGLONG deadline) {
+        DWORD pid = 0;
+        DWORD thread = GetWindowThreadProcessId(window, &pid);
+        if (!thread || pid != GetCurrentProcessId()) return !IsWindow(window);
+        auto attempt = [&](HWND anchor) {
+            if (!IsWindow(window)) return true;
+            RunFromWindowThread(anchor, Destroy, this);
+            return !IsWindow(window);
+        };
+        if (!deadline) return attempt(window);
+        return ReachUiThread(thread, deadline, attempt) && !IsWindow(window);
+    }
+};
+
+bool StopBarFills(ULONGLONG deadline = 0) {
+    std::vector<BarWindowRemoval> fills;
+    bool ok = EnumWindows([](HWND bar, LPARAM param) -> BOOL {
+        if (IsShellBar(bar)) {
+            if (HWND child = BackingFor(bar)) {
+                auto& list = *reinterpret_cast<std::vector<BarWindowRemoval>*>(param);
+                try {
+                    list.push_back({child, bar, FillProc});
+                } catch (...) {
+                    return FALSE;
+                }
             }
         }
         return TRUE;
-    }, reinterpret_cast<LPARAM>(&ok));
+    }, reinterpret_cast<LPARAM>(&fills)) != FALSE;
+    for (auto& fill : fills) ok &= fill.Run(deadline);
     std::lock_guard<std::mutex> lock(g_fillClassMutex);
     return (UnregisterClass(kBackingClass, GetCurrentModuleHandle()) ||
             GetLastError() == ERROR_CLASS_DOES_NOT_EXIST) && ok;
@@ -8101,30 +8131,19 @@ void WithdrawBarWindows(HWND bar) {
     }
 }
 
-void WINAPI DestroyWindowForCurrentThread(PVOID param) {
-    HWND hwnd = static_cast<HWND>(param);
-    if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId() &&
-        reinterpret_cast<WNDPROC>(GetWindowLongPtr(hwnd, GWLP_WNDPROC)) == GripWndProc) {
-        DestroyWindow(hwnd);
-    }
-}
-
-
-bool StopGrips() {
+bool StopGrips(ULONGLONG deadline = 0) {
     bool ok = true;
-    std::vector<HWND> leftovers;
+    std::vector<BarWindowRemoval> leftovers;
     HWND hWnd = nullptr;
     while ((hWnd = FindWindowEx(nullptr, hWnd, kGripClassName, nullptr))) {
         DWORD processId = 0;
         GetWindowThreadProcessId(hWnd, &processId);
         if (processId == GetCurrentProcessId() && IsOurWindow(hWnd)) {
-            leftovers.push_back(hWnd);
+            leftovers.push_back({hWnd, GetWindow(hWnd, GW_OWNER), GripWndProc});
         }
     }
-    for (HWND leftover : leftovers) {
-        Wh_Log(L"Destroying a leftover grip window");
-        RunFromWindowThread(leftover, DestroyWindowForCurrentThread, leftover);
-        if (IsWindow(leftover)) {
+    for (auto& grip : leftovers) {
+        if (!grip.Run(deadline)) {
             Wh_Log(L"A leftover grip window could not be destroyed");
             ok = false;
         }
@@ -9181,8 +9200,8 @@ void Wh_ModUninit() {
     };
     releaseThreadState(unadvisedWatcher);
     for (auto& watcher : g_retiredWatchers) releaseThreadState(watcher);
-    clean &= StopGrips();
-    clean &= StopBarFills();
+    clean &= StopGrips(deadline);
+    clean &= StopBarFills(deadline);
     clean &= UnregisterGripClass();
     bool drained = DrainFrames(g_watcherDepth, deadline) &&
                    FinishUiCallbacks(g_activeDragCallbacks, deadline) && !g_watcherDepth;
