@@ -5493,6 +5493,29 @@ extern "C" int GroupMotionInterpolateEntry(int, int, int, DWORD, DWORD);
 GROUP_MOTION_ENTRY("GroupMotionAddLinearEntry", "GroupMotionAddLinear");
 GROUP_MOTION_ENTRY("GroupMotionInterpolateEntry", "GroupMotionInterpolate");
 #undef GROUP_MOTION_ENTRY
+
+// As copias da lista usadas na animacao sao pintadas fora de WM_PAINT. O efeito de janela
+// inteira do Styler so tira o fundo de um DC de memoria durante BeginPaint/EndPaint; sem
+// isso, a cor do fundo se soma ao material enquanto o grupo anima.
+using PaintViewFn = HRESULT(STAGGER_MEMBER*)(void*, int*);
+static PaintViewFn originalPaintView;
+static BOOL CALLBACK FindStylerRoot(HWND window, LPARAM found) {
+    if (!GetPropW(window, L"windhawk_background_effect-windows-11-file-explorer-styler")) return TRUE;
+    *reinterpret_cast<HWND*>(found) = window;
+    return FALSE;
+}
+static HRESULT STAGGER_MEMBER PaintViewHook(void* manager, int* index) {
+    HWND root = nullptr, scope = nullptr;
+    if (MotionEnabled()) EnumThreadWindows(GetCurrentThreadId(), FindStylerRoot, reinterpret_cast<LPARAM>(&root));
+    // Filha vazia e oculta: abre a pintura sem consumir a area pendente da lista.
+    if (root) scope = CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"Static", nullptr, WS_CHILD, 0, 0, 0, 0, root, nullptr, nullptr, nullptr);
+    PAINTSTRUCT paint{};
+    bool painting = scope && BeginPaint(scope, &paint);
+    HRESULT hr = originalPaintView(manager, index);
+    if (painting) EndPaint(scope, &paint);
+    if (scope) DestroyWindow(scope);
+    return hr;
+}
 }
 #endif
 namespace Content {
@@ -5528,6 +5551,8 @@ static void ResolveExplorerFrame() {
             &GroupMotion::originalAddLinear, GroupMotion::GroupMotionAddLinearEntry, true},
         {{L"int __cdecl _BezierInterpolation(int,int,int,unsigned long,unsigned long)"},
             &GroupMotion::originalInterpolate, GroupMotion::GroupMotionInterpolateEntry, true},
+        {{L"private: long __cdecl CAnimationManager::_PaintCurrentViewHBITMAP(int *)"},
+            &GroupMotion::originalPaintView, GroupMotion::PaintViewHook, true},
         {{L"public: void __cdecl UIItemsView::BroadcastViewSettingsChanged(unsigned long)"},
             &Content::originalViewSettings, Content::ViewSettingsHook, true},
         {{L"private: long __cdecl UIItemsView::_ResetRoot(struct IItem *,struct IItemCollection *)"},
