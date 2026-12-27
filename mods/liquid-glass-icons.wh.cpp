@@ -1455,6 +1455,7 @@ bool ResolveComInterfaceSlot(IUnknown* obj,
     if (!abiInsp || FAILED(abiInsp->GetIids(&iidCount, &iids)) || !iids) return false;
 
     bool found = false;
+    int bestSlot = 96;
     GUID resolved{};
     for (uint32_t i = 0; i < iidCount; ++i) {
         winrt::com_ptr<IUnknown> probe;
@@ -1468,18 +1469,20 @@ bool ResolveComInterfaceSlot(IUnknown* obj,
             if (!knownPtr && rawTargets && targetCount > 0) {
                 void** vtbl = *reinterpret_cast<void***>(probe.get());
                 if (vtbl) {
-                    for (int slot = 6; slot < 96; ++slot) {
+                    bool matchedThisIid = false;
+                    for (int slot = 6; slot < bestSlot; ++slot) {
                         if (!vtbl[slot]) break;
                         for (size_t t = 0; t < targetCount; ++t) {
                             if (rawTargets[t] && vtbl[slot] == rawTargets[t]) {
+                                bestSlot = slot;
                                 resolved = riid;
                                 found = true;
+                                matchedThisIid = true;
                                 break;
                             }
                         }
-                        if (found) break;
+                        if (matchedThisIid) break;
                     }
-                    if (found) break;
                 }
             }
         }
@@ -4704,12 +4707,18 @@ void WorkerLoop() {
                         }
                     },
                     nullptr);
+            } else {
+                g_pendingTrailingScanTick.store(0, std::memory_order_release);
             }
         } else {
             bool nowVisible = IsStartMenuVisibleOnScreen(core);
+            if (!nowVisible) {
+                g_pendingTrailingScanTick.store(0, std::memory_order_release);
+            }
             uint64_t nowTick = GetTickCount64();
             uint64_t pendingTick = g_pendingTrailingScanTick.load(std::memory_order_acquire);
-            bool needTrailing = nowVisible && pendingTick != 0 && (nowTick - pendingTick >= 150);
+            bool needTrailing = nowVisible && pendingTick != 0 &&
+                                nowTick >= pendingTick && (nowTick - pendingTick >= 150);
             if ((nowVisible && !wasVisible) || needTrailing) {
                 g_pendingTrailingScanTick.store(0, std::memory_order_release);
                 if (lg::GetSettingsSnapshot().enableStartMenu) {
@@ -4726,10 +4735,15 @@ void WorkerLoop() {
             wasVisible = nowVisible;
         }
 
+        auto timeout = std::chrono::milliseconds(150);
+        if (uint64_t pending = g_pendingTrailingScanTick.load(std::memory_order_acquire)) {
+            uint64_t nowTick = GetTickCount64();
+            uint64_t elapsed = (nowTick >= pending) ? (nowTick - pending) : 0;
+            timeout = std::chrono::milliseconds(elapsed >= 150 ? 1 : (150 - elapsed));
+        }
         std::unique_lock<std::mutex> lk(g_cvMutex);
-        g_cv.wait_for(lk, std::chrono::milliseconds(150), []() {
-            return lg::g_unloading.load(std::memory_order_acquire) ||
-                   g_pendingTrailingScanTick.load(std::memory_order_acquire) != 0;
+        g_cv.wait_for(lk, timeout, []() {
+            return lg::g_unloading.load(std::memory_order_acquire);
         });
     }
 }
@@ -4829,37 +4843,23 @@ HMODULE GetTaskbarViewModule() {
 }
 
 bool TryHookTaskbarView(HMODULE tbView) {
-    if (!tbView || g_taskbarViewHooked.load(std::memory_order_acquire)) return false;
-    if (g_taskbarViewHooked.exchange(true, std::memory_order_acq_rel)) return false;
+    if (!tbView || g_taskbarViewHooked.exchange(true, std::memory_order_acq_rel)) return false;
     bool hasSharedMeasure = false;
     bool ok = taskbar::InitHooks(tbView, &tray::OnTaskbarFrameMeasure, hasSharedMeasure);
     if (hasSharedMeasure) {
         tray::MarkSharedMeasureReady();
     }
-    if (!ok) {
-        g_taskbarViewHooked.store(false, std::memory_order_release);
-    }
     return ok;
 }
 
 bool TryHookSystemTray(HMODULE sysTray) {
-    if (!sysTray || g_systemTrayHooked.load(std::memory_order_acquire)) return false;
-    if (g_systemTrayHooked.exchange(true, std::memory_order_acq_rel)) return false;
-    bool ok = tray::InitSystemTrayHooks(sysTray);
-    if (!ok) {
-        g_systemTrayHooked.store(false, std::memory_order_release);
-    }
-    return ok;
+    if (!sysTray || g_systemTrayHooked.exchange(true, std::memory_order_acq_rel)) return false;
+    return tray::InitSystemTrayHooks(sysTray);
 }
 
 bool TryHookTaskbarDll(HMODULE taskbarDll) {
-    if (!taskbarDll || g_taskbarDllHooked.load(std::memory_order_acquire)) return false;
-    if (g_taskbarDllHooked.exchange(true, std::memory_order_acq_rel)) return false;
-    bool ok = tray::InitTaskbarDllHooks(taskbarDll);
-    if (!ok) {
-        g_taskbarDllHooked.store(false, std::memory_order_release);
-    }
-    return ok;
+    if (!taskbarDll || g_taskbarDllHooked.exchange(true, std::memory_order_acq_rel)) return false;
+    return tray::InitTaskbarDllHooks(taskbarDll);
 }
 
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
