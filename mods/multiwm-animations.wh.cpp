@@ -78,6 +78,8 @@ once.
   mod needs. After turning it off there, restart those apps.
 - Moves aren't animated when a normal app moves the window of an app that runs
   as administrator.
+- Nor are they when an app moves another app's window without waiting for it
+  (`SWP_ASYNCWINDOWPOS`).
 */
 // ==/WindhawkModReadme==
 
@@ -1010,13 +1012,29 @@ static TransitionWindow_t FindTransitionWindow() {
 
 // Frames whose cloak was left out. One that isn't destroyed after all is cloaked a
 // moment later, so that no closed app stays on screen.
+struct UncloakedFrame {
+  HWND frame;
+  HANDLE timer;
+};
 static SRWLOCK g_uncloakedLock = SRWLOCK_INIT;
-static std::vector<HWND> g_uncloaked;
-static HANDLE g_uncloakedTimers = nullptr;
+static std::vector<UncloakedFrame> g_uncloaked;
+static HANDLE g_uncloakedTimers = nullptr;  // null once the mod unloads
+
+// Takes the frame off the list, under the lock. Doesn't wait for its timer, which
+// then finds nothing to do.
+static bool RemoveUncloaked(HWND frame) {
+  const auto it = std::find_if(g_uncloaked.begin(), g_uncloaked.end(),
+                               [&](const UncloakedFrame& u) { return u.frame == frame; });
+  if (it == g_uncloaked.end()) return false;
+  // Deleting the queue deletes its timers.
+  if (g_uncloakedTimers) (void)DeleteTimerQueueTimer(g_uncloakedTimers, it->timer, nullptr);
+  g_uncloaked.erase(it);
+  return true;
+}
 
 static void CloakLeftover(HWND frame) {
   AcquireSRWLockExclusive(&g_uncloakedLock);
-  if (std::erase(g_uncloaked, frame) && IsStoreFrame(frame)) {
+  if (RemoveUncloaked(frame) && IsStoreFrame(frame)) {
     Wh_Log(L"Store apps: closed frame %p still there, cloaked now", (void*)frame);
     SetCloak(frame, true);
   }
@@ -1029,30 +1047,30 @@ static void CALLBACK OnUncloakedTimer(void* frame, BOOLEAN) {
 
 static bool LeaveUncloaked(HWND frame) {
   AcquireSRWLockExclusive(&g_uncloakedLock);
-  g_uncloaked.push_back(frame);
-  ReleaseSRWLockExclusive(&g_uncloakedLock);
+  RemoveUncloaked(frame);
   HANDLE timer = nullptr;
-  if (CreateTimerQueueTimer(&timer, g_uncloakedTimers, OnUncloakedTimer, frame, kClosingMs, 0, WT_EXECUTEONLYONCE)) {
-    return true;
-  }
-  AcquireSRWLockExclusive(&g_uncloakedLock);
-  std::erase(g_uncloaked, frame);
+  const bool left = g_uncloakedTimers && CreateTimerQueueTimer(&timer, g_uncloakedTimers, OnUncloakedTimer, frame,
+                                                               kClosingMs, 0, WT_EXECUTEONLYONCE);
+  if (left) g_uncloaked.push_back({frame, timer});
   ReleaseSRWLockExclusive(&g_uncloakedLock);
-  return false;
+  return left;
 }
 
 // Explorer shows the frame again itself.
 static void ForgetUncloaked(HWND frame) {
   AcquireSRWLockExclusive(&g_uncloakedLock);
-  std::erase(g_uncloaked, frame);
+  RemoveUncloaked(frame);
   ReleaseSRWLockExclusive(&g_uncloakedLock);
 }
 
 static void CloakLeftovers() {
-  if (!g_uncloakedTimers) return;
-  DeleteTimerQueueEx(g_uncloakedTimers, INVALID_HANDLE_VALUE);
-  g_uncloakedTimers = nullptr;
-  while (!g_uncloaked.empty()) CloakLeftover(g_uncloaked.back());
+  AcquireSRWLockExclusive(&g_uncloakedLock);
+  const HANDLE timers = std::exchange(g_uncloakedTimers, nullptr);
+  ReleaseSRWLockExclusive(&g_uncloakedLock);
+  if (!timers) return;
+  // Waits for the timers' calls, which take the lock.
+  DeleteTimerQueueEx(timers, INVALID_HANDLE_VALUE);
+  while (!g_uncloaked.empty()) CloakLeftover(g_uncloaked.back().frame);
 }
 // WHAM@5 transform 21: guard-close
 #endif // WHAM_ONCE_BECFEB0D35EC558BE76A3538
@@ -3231,9 +3249,11 @@ static bool RequestCover(HWND animator, UINT request, HWND h, UINT flags) {
 // A move or resize of another process's window, about to be made from this
 // one (MultiWM places tiles this way): has the copy of the mod in that process
 // cover the window first (CoverForMove). Where that copy is missing, stuck or
-// elevated, the window just moves. A dragged window follows the pointer as it
-// is.
+// elevated, the window just moves. So it does for a caller that asked not to wait
+// for the other process (SWP_ASYNCWINDOWPOS). A dragged window follows the pointer
+// as it is.
 static void AnnounceMove(HWND h, int x, int y, int cx, int cy, UINT flags) {
+  if (flags & SWP_ASYNCWINDOWPOS) return;
   if ((flags & (SWP_NOMOVE | SWP_NOSIZE)) == (SWP_NOMOVE | SWP_NOSIZE)) return;
   if (h == g_dragged.load()) return;
   DWORD pid = 0;
@@ -3558,9 +3578,7 @@ void Wh_ModUninit() {
   CloakLeftovers();
   if (g_animThread) WaitForSingleObject(g_animThread, INFINITE);
   CloseHandleAndClear(g_animThread);
-  CloseHandleAndClear(g_wakeEvent);
   for (Slot& a : g_slots) {
-    FinishLeaving(&a);
     // Claimed but never picked up by the thread: give the window back and
     // release any hook that is still waiting.
     if (a.state.load() != kFree) LetGo(&a);
@@ -3568,7 +3586,10 @@ void Wh_ModUninit() {
   UnwatchWindows();
   // An app's thread can still be in a thread hook, which Windhawk doesn't know of.
   while (g_inThreadHook.load() > 0) Sleep(1);
+  // Only now, as those threads can still let a window go (Leave).
+  CloseHandleAndClear(g_wakeEvent);
   for (Slot& a : g_slots) {
+    FinishLeaving(&a);
     if (a.state.load() != kFree) continue;  // a function hook may still use its events
     CloseHandleAndClear(a.gateEvent);
     CloseHandleAndClear(a.contentEvent);
@@ -3600,7 +3621,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/multiwm-animations.cpp",
-//       "hash": "5e22b68edc44e87eb1aef43e21ad735eba88c1106a037c6aae2fd020374bfac5",
+//       "hash": "f51ae41dfb7438c19a4815311a07db80dbd5285c4efa1f6c0f8dddad1504b1c5",
 //       "bom": false
 //     },
 //     {
@@ -3610,7 +3631,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/store_apps.h",
-//       "hash": "25a014745eeb1dd04d58dc17c99d2e2c4ab6e36bece1fb9a54c330bc94c743b4",
+//       "hash": "7606dd55ae8f13afcda5d3d19b50d532ba5a423c73ea79e72923112edc0e3db2",
 //       "bom": false
 //     },
 //     {
