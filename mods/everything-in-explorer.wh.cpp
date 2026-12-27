@@ -926,9 +926,16 @@ HWND GetTabHwndFromDefView(void* pDefView) {
 static void DestroyTabReplyWindow(HWND hReplyWnd);
 static std::atomic<uint64_t> g_historyKeyCounter{0};
 
+enum class SearchBoxClearSource : uint8_t {
+    SearchController = 1U << 0, // Windows.UI.FileExplorer::FileExplorerSearchController::SetText
+    SearchBoxVm = 1U << 1,      // FileExplorerExtensions::SearchBoxControlVM::SearchText
+    ExplorerFrame = 1U << 2,    // ExplorerFrame::CSearchBox::SetSearchText
+};
+
 struct TabContext {
     static constexpr ULONGLONG kNavigatingTimeoutMs = 5000ULL;
-    static constexpr ULONGLONG kClearBlockTimeoutMs = 2000ULL;
+    static constexpr ULONGLONG kClearBlockTimeoutMs = 500ULL;
+    static constexpr uint8_t kAllClearSourcesMask = 0x07U;
     static constexpr ULONGLONG kQueryInFlightTimeoutMs = 35000ULL;
     static constexpr ULONGLONG kRestoreTextTimeoutMs = 2000ULL;
     static constexpr ULONGLONG kTabSwitchTimeoutMs = 2000ULL;
@@ -960,7 +967,7 @@ struct TabContext {
     std::atomic<bool> isSearching{false};
     std::atomic<bool> navigating{false};
     std::atomic<bool> expectPostNavEmptyFilter{false};
-    std::atomic<bool> blockNextSearchBoxClear{false};
+    std::atomic<uint8_t> blockClearMask{0};
     std::atomic<bool> restoreSearchBoxTextArmed{false};
     std::atomic<bool> queryInFlight{false};
     std::atomic<bool> hasQueuedQuery{false};
@@ -1007,26 +1014,26 @@ struct TabContext {
 
     void ArmSearchBoxClearBlock() {
         blockClearArmedTick.store(::GetTickCount64(), std::memory_order_release);
-        blockNextSearchBoxClear.store(true, std::memory_order_release);
+        blockClearMask.store(kAllClearSourcesMask, std::memory_order_release);
     }
 
     void DisarmSearchBoxClearBlock() {
-        blockNextSearchBoxClear.store(false, std::memory_order_release);
+        blockClearMask.store(0, std::memory_order_release);
         blockClearArmedTick.store(0, std::memory_order_release);
     }
 
-    bool ConsumeSearchBoxClearBlock() {
-        if (!blockNextSearchBoxClear.load(std::memory_order_acquire)) {
+    bool ConsumeSearchBoxClearBlock(SearchBoxClearSource source) {
+        const uint8_t bit = static_cast<uint8_t>(source);
+        const uint8_t prev = blockClearMask.fetch_and(static_cast<uint8_t>(~bit), std::memory_order_acq_rel);
+        if ((prev & bit) == 0) {
             return false;
         }
-        if (IsNavigatingActive()) {
-            return true;
-        }
-        if (!blockNextSearchBoxClear.exchange(false, std::memory_order_acq_rel)) {
+        const ULONGLONG armed = blockClearArmedTick.load(std::memory_order_acquire);
+        if (armed != 0 && (::GetTickCount64() - armed) > kClearBlockTimeoutMs) {
+            DisarmSearchBoxClearBlock();
             return false;
         }
-        const ULONGLONG armed = blockClearArmedTick.exchange(0, std::memory_order_acq_rel);
-        return armed == 0 || (::GetTickCount64() - armed) <= kClearBlockTimeoutMs;
+        return true;
     }
 
     void ArmTabSwitchExpectations() {
@@ -1457,7 +1464,8 @@ class TabContextManager {
         return false;
     }
 
-    bool ConsumeUiThreadSearchBoxClearBlock(DWORD tid, HWND* outTabHwnd = nullptr, HWND* outFocusHwnd = nullptr) {
+    bool ConsumeUiThreadSearchBoxClearBlock(DWORD tid, SearchBoxClearSource source, HWND* outTabHwnd = nullptr,
+                                            HWND* outFocusHwnd = nullptr) {
         if (outTabHwnd) {
             *outTabHwnd = nullptr;
         }
@@ -1475,7 +1483,7 @@ class TabContextManager {
             if (ctx->shellTabHwnd && !IsActiveShellTab(ctx->shellTabHwnd)) {
                 continue;
             }
-            if (ctx->ConsumeSearchBoxClearBlock()) {
+            if (ctx->ConsumeSearchBoxClearBlock(source)) {
                 if (outTabHwnd) {
                     *outTabHwnd = ctx->shellTabHwnd;
                 }
@@ -1486,6 +1494,22 @@ class TabContextManager {
             }
         }
         return false;
+    }
+
+    void DisarmUiThreadSearchBoxClearBlock(DWORD tid) {
+        if (tid == 0) {
+            return;
+        }
+        std::lock_guard<std::mutex> lock(m_mutex);
+        for (const auto& ctx : m_contexts) {
+            if (!ctx || ctx->uiThreadId.load(std::memory_order_acquire) != tid) {
+                continue;
+            }
+            if (ctx->shellTabHwnd && !IsActiveShellTab(ctx->shellTabHwnd)) {
+                continue;
+            }
+            ctx->DisarmSearchBoxClearBlock();
+        }
     }
 
     void ObserveUiThreadActiveTab(DWORD tid, HWND hintTab, bool consumeBoxClearFlag, std::wstring& outActiveQuery,
@@ -7868,7 +7892,8 @@ static void THISCALL Hook_SearchBoxSetText(void* pThis, void* pHstring) {
         }
         HWND hNavTab = nullptr;
         HWND hSavedFocus = nullptr;
-        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(tid, &hNavTab, &hSavedFocus)) {
+        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(tid, SearchBoxClearSource::SearchBoxVm,
+                                                                             &hNavTab, &hSavedFocus)) {
             if (hSavedFocus && ::IsWindow(hSavedFocus) && hNavTab && IsActiveShellTab(hNavTab)) {
                 const HWND hRoot = ::GetAncestor(hNavTab, GA_ROOT);
                 if (hRoot && ::GetForegroundWindow() == hRoot && ::GetFocus() != hSavedFocus) {
@@ -7891,6 +7916,7 @@ static void THISCALL Hook_SearchBoxSetText(void* pThis, void* pHstring) {
                 return;
             }
         }
+        TabContextManager::Instance().DisarmUiThreadSearchBoxClearBlock(tid);
     }
     if (pOriginalSearchBoxSetText) {
         pOriginalSearchBoxSetText(pThis, pHstring);
@@ -7908,7 +7934,8 @@ static HRESULT THISCALL Hook_CSearchBoxSetSearchText(void* pThis, PCWSTR pszText
                        ? pOriginalCSearchBoxSetSearchText(pThis, restoreQuery.c_str(), flags)
                        : S_OK;
         }
-        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(tid)) {
+        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(tid,
+                                                                             SearchBoxClearSource::ExplorerFrame)) {
             Log(L"[UI] Blocked programmatic CSearchBox::SetSearchText('') during navigation (TID=%lu)", tid);
             return S_OK;
         }
@@ -7923,6 +7950,7 @@ static HRESULT THISCALL Hook_CSearchBoxSetSearchText(void* pThis, PCWSTR pszText
                        ? pOriginalCSearchBoxSetSearchText(pThis, activeQuery.c_str(), flags)
                        : S_OK;
         }
+        TabContextManager::Instance().DisarmUiThreadSearchBoxClearBlock(tid);
     }
     return pOriginalCSearchBoxSetSearchText ? pOriginalCSearchBoxSetSearchText(pThis, pszText, flags) : S_OK;
 }
@@ -8027,7 +8055,8 @@ static HRESULT THISCALL Hook_FileExplorerSearchControllerSetText(void* pThis, PC
         }
         HWND hNavTab = nullptr;
         HWND hSavedFocus = nullptr;
-        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(tid, &hNavTab, &hSavedFocus)) {
+        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(
+                tid, SearchBoxClearSource::SearchController, &hNavTab, &hSavedFocus)) {
             if (hSavedFocus && ::IsWindow(hSavedFocus) && hNavTab && IsActiveShellTab(hNavTab)) {
                 const HWND hRoot = ::GetAncestor(hNavTab, GA_ROOT);
                 if (hRoot && ::GetForegroundWindow() == hRoot && ::GetFocus() != hSavedFocus) {
@@ -8056,6 +8085,7 @@ static HRESULT THISCALL Hook_FileExplorerSearchControllerSetText(void* pThis, PC
                 activeQuery.c_str(), hrRefill, tid);
             return hrRefill;
         }
+        TabContextManager::Instance().DisarmUiThreadSearchBoxClearBlock(tid);
         Log(L"[UI] Allowed FileExplorerSearchController::SetText('', flags=%lu, tabSwitched=%d, activeQuery='%ls', "
             L"TID=%lu)",
             flags, tabSwitched ? 1 : 0, activeQuery.c_str(), tid);
@@ -8174,15 +8204,18 @@ static void ProcessPendingLateReplyRefresh() {
         }
         for (const auto& folder : liveFolders) {
             if (folder->GetTabHwnd() == targetTab) {
-                RunFromWindowThread(targetTab, [&folder]() {
-                    ComPtr<IShellBrowser> spBrowser;
-                    if (folder->GetSiteBrowser(&spBrowser) && spBrowser) {
-                        ComPtr<IShellView> spView;
-                        if (SUCCEEDED(spBrowser->QueryActiveShellView(&spView)) && spView) {
-                            spView->Refresh();
+                RunFromWindowThread(
+                    targetTab,
+                    [&folder]() {
+                        ComPtr<IShellBrowser> spBrowser;
+                        if (folder->GetSiteBrowser(&spBrowser) && spBrowser) {
+                            ComPtr<IShellView> spView;
+                            if (SUCCEEDED(spBrowser->QueryActiveShellView(&spView)) && spView) {
+                                spView->Refresh();
+                            }
                         }
-                    }
-                });
+                    },
+                    5000);
                 break;
             }
         }
@@ -8325,10 +8358,11 @@ static void ProcessPendingShChangeRefresh() {
             }
         }
         if (shouldRefresh) {
-            RunFromWindowThread(hTab, [&folder, session]() {
+            const bool ran = RunFromWindowThread(hTab, [&folder, session]() {
                 {
                     std::lock_guard<std::mutex> lock(session->sessionMutex);
-                    if (session->isCancelled.load(std::memory_order_acquire)) {
+                    if (session->isCancelled.load(std::memory_order_acquire) || session->refreshDueTick == 0 ||
+                        !session->loaded || session->isFetchingBatch) {
                         return;
                     }
                     session->refreshDueTick = 0;
@@ -8355,6 +8389,13 @@ static void ProcessPendingShChangeRefresh() {
                     spView->Refresh();
                 }
             });
+            if (!ran) {
+                // UI thread is busy or hung: back off 1s instead of spinning immediately.
+                std::lock_guard<std::mutex> lock(session->sessionMutex);
+                if (session->refreshDueTick != 0) {
+                    session->refreshDueTick = ::GetTickCount64() + 1000ULL;
+                }
+            }
         }
     }
 }
