@@ -31,7 +31,8 @@ Windhawk and Windows APIs: no helper programs, no files outside Windhawk's own m
 * Click opens in the current tab. Middle click or Ctrl+click opens a new tab, Shift+click a new window. Middle click on
   a folder opens all its bookmarks in tabs.
 * Right click (also inside menus): open, open in a new tab or window, open all, rename, duplicate, delete, move to,
-  new folder, new separator, change or reset the icon. On an empty part of the bar: undo / redo, save the open
+  new folder, new separator, change or reset the icon (a custom icon of a folder is matched by the folder's name, so
+  folders with the same name share it). On an empty part of the bar: undo / redo, save the open
   tabs as a folder, import / export, bookmark manager and settings.
 
 ## Drag and drop
@@ -61,10 +62,22 @@ The mod has no options on Windhawk's settings page: all of them are in its own s
 * Languages: English, Spanish, French, German, Portuguese, Italian, Russian, Chinese (Simplified), Japanese and Korean
   (automatic from the Windows display language, or chosen in the settings). This page and the log lines stay in English.
 
+## Overlap with existing mods
+
+"Explorer Folder Bookmarks Bar" (by MaxITService) also puts a bar of folder shortcuts in File Explorer. It works by adding
+elements to Explorer's XAML tree. This mod does not touch that tree: the bar, the menus and the windows are plain Win32
+windows (the bar is a child window right under the command bar), so it does not depend on Explorer's XAML layout and works
+the same next to mods that restyle Explorer. It is also a full browser-style bookmarks bar: nested folders as cascading
+menus, separators, any kind of target (folders, files, web addresses, Start menu apps), drag and drop in every direction,
+a bookmark manager, import / export of Netscape HTML files, undo / redo, custom icons and 10 languages.
+
 ## Safety
 
 * The bookmarks live in two alternating slots of Windhawk's mod storage with a checksum, so a half-written save can
-  never corrupt the list. Addresses Windows cannot open are rejected.
+  never corrupt the list. Addresses Windows cannot open are rejected. Saves from several Explorer processes (for example an
+  elevated window) are serialized with a named mutex, so no change is lost.
+* Windhawk's storage is shared by every Windows user of the PC, so the mod keeps its values per user (their names start with
+  the SID of the user): bookmarks, custom icons, the icon cache and the settings are never shared between users.
 * The bar is a plain Win32 window: it does not touch the XAML of File Explorer, so it is compatible with other mods
   that use XAML to modify the Windows File Explorer (the bar itself keeps a plain light / dark colour).
 * If the layout of Explorer is not recognized, or failures repeat, the mod puts the layout back and stays inactive
@@ -86,6 +99,7 @@ The mod has no options on Windhawk's settings page: all of them are in its own s
 #include <shlguid.h>
 #include <shlobj.h>
 #include <shlwapi.h>
+#include <sddl.h>
 #include <shobjidl.h>
 
 #include <algorithm>
@@ -1073,62 +1087,98 @@ static Settings GetSettings() {
     return g_settings;
 }
 
+// ===== Per-user storage =====
+// Windhawk's mod storage is shared by every Windows user of the PC, and the mod runs in the Explorer of each signed-in
+// user. Every value name therefore starts with the SID of the current user, so each user has their own bookmarks,
+// custom icons, icon cache and settings, and nobody sees another user's paths.
+static const std::wstring& UserSid() {
+    static const std::wstring sid = [] {
+        std::wstring r;
+        HANDLE tok = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &tok)) {
+            DWORD need = 0;
+            GetTokenInformation(tok, TokenUser, nullptr, 0, &need);
+            std::vector<uint8_t> buf(need ? need : 1);
+            if (need && GetTokenInformation(tok, TokenUser, buf.data(), need, &need)) {
+                LPWSTR str = nullptr;
+                if (ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf.data())->User.Sid, &str) && str) {
+                    r = str;
+                    LocalFree(str);
+                }
+            }
+            CloseHandle(tok);
+        }
+        if (r.empty()) {
+            Wh_Log(L"Could not read the SID of the current user");
+            r = L"unknown-user";
+        }
+        return r;
+    }();
+    return sid;
+}
+static std::wstring UKey(PCWSTR name) { return UserSid() + L"." + name; }
+static int UGetInt(PCWSTR n, int def) { return Wh_GetIntValue(UKey(n).c_str(), def); }
+static bool USetInt(PCWSTR n, int v) { return Wh_SetIntValue(UKey(n).c_str(), v) != 0; }
+static void UDelete(PCWSTR n) { Wh_DeleteValue(UKey(n).c_str()); }
+static size_t UGetBin(PCWSTR n, void* b, size_t size) { return Wh_GetBinaryValue(UKey(n).c_str(), b, size); }
+static bool USetBin(PCWSTR n, const void* b, size_t size) { return Wh_SetBinaryValue(UKey(n).c_str(), b, size) != 0; }
+
 // The settings live in the mod's own storage (edited in the mod's settings window), not in Windhawk's settings page.
 static void LoadSettings() {
     Settings s;  // the defaults are the initial values of the struct
-    s.showBar = Wh_GetIntValue(L"cfg.showBar", s.showBar ? 1 : 0) != 0;
-    s.barHeight = std::clamp(Wh_GetIntValue(L"cfg.barHeight", s.barHeight), 20, 64);
-    s.gapFix = std::clamp(Wh_GetIntValue(L"cfg.gapFix", s.gapFix), 0, 6);
-    int t = Wh_GetIntValue(L"cfg.theme", 0);
+    s.showBar = UGetInt(L"cfg.showBar", s.showBar ? 1 : 0) != 0;
+    s.barHeight = std::clamp(UGetInt(L"cfg.barHeight", s.barHeight), 20, 64);
+    s.gapFix = std::clamp(UGetInt(L"cfg.gapFix", s.gapFix), 0, 6);
+    int t = UGetInt(L"cfg.theme", 0);
     s.theme = t == 1 ? ThemeMode::Light : t == 2 ? ThemeMode::Dark : ThemeMode::Auto;
-    s.useAccent = Wh_GetIntValue(L"cfg.useAccent", s.useAccent ? 1 : 0) != 0;
-    s.confirmDrop = Wh_GetIntValue(L"cfg.confirmDrop", s.confirmDrop ? 1 : 0) != 0;
-    s.dblClick = std::clamp(Wh_GetIntValue(L"cfg.dblClickMode", s.dblClick), 0, 2);
-    s.hideLabels = std::clamp(Wh_GetIntValue(L"cfg.hideLabels", s.hideLabels), 0, 3);
-    s.dragOutDelete = std::clamp(Wh_GetIntValue(L"cfg.dragOutDelete", s.dragOutDelete), 0, 3);
-    s.dragStyle = std::clamp(Wh_GetIntValue(L"cfg.dragStyle", s.dragStyle), 0, 1);
-    s.confirmDropLimit = std::clamp(Wh_GetIntValue(L"cfg.confirmDropLimit", s.confirmDropLimit), 1, 500);
-    s.shortcuts = Wh_GetIntValue(L"cfg.shortcuts", s.shortcuts ? 1 : 0) != 0;
-    s.showStar = Wh_GetIntValue(L"cfg.showStar", s.showStar ? 1 : 0) != 0;
-    s.showSettingsButton = Wh_GetIntValue(L"cfg.showSettingsButton", s.showSettingsButton ? 1 : 0) != 0;
-    s.topBorderW = std::clamp(Wh_GetIntValue(L"cfg.topBorderW", s.topBorderW), 0, 4);
-    s.bottomBorderW = std::clamp(Wh_GetIntValue(L"cfg.bottomBorderW", s.bottomBorderW), 0, 4);
-    s.btnSides = std::clamp(Wh_GetIntValue(L"cfg.btnSides", s.btnSides), 0, 7);
-    s.btnRanks = std::clamp(Wh_GetIntValue(L"cfg.btnRanks", s.btnRanks), 0, 63);
-    s.useVariables = Wh_GetIntValue(L"cfg.useVariables", s.useVariables ? 1 : 0) != 0;
-    s.moveCollapsed = Wh_GetIntValue(L"cfg.moveCollapsed", s.moveCollapsed ? 1 : 0) != 0;
-    s.moveReveal = Wh_GetIntValue(L"cfg.moveReveal", s.moveReveal ? 1 : 0) != 0;
-    s.diagnostics = Wh_GetIntValue(L"cfg.diagnostics", s.diagnostics ? 1 : 0) != 0;
-    s.language = std::clamp(Wh_GetIntValue(L"cfg.language", s.language), 0, 10);
+    s.useAccent = UGetInt(L"cfg.useAccent", s.useAccent ? 1 : 0) != 0;
+    s.confirmDrop = UGetInt(L"cfg.confirmDrop", s.confirmDrop ? 1 : 0) != 0;
+    s.dblClick = std::clamp(UGetInt(L"cfg.dblClickMode", s.dblClick), 0, 2);
+    s.hideLabels = std::clamp(UGetInt(L"cfg.hideLabels", s.hideLabels), 0, 3);
+    s.dragOutDelete = std::clamp(UGetInt(L"cfg.dragOutDelete", s.dragOutDelete), 0, 3);
+    s.dragStyle = std::clamp(UGetInt(L"cfg.dragStyle", s.dragStyle), 0, 1);
+    s.confirmDropLimit = std::clamp(UGetInt(L"cfg.confirmDropLimit", s.confirmDropLimit), 1, 500);
+    s.shortcuts = UGetInt(L"cfg.shortcuts", s.shortcuts ? 1 : 0) != 0;
+    s.showStar = UGetInt(L"cfg.showStar", s.showStar ? 1 : 0) != 0;
+    s.showSettingsButton = UGetInt(L"cfg.showSettingsButton", s.showSettingsButton ? 1 : 0) != 0;
+    s.topBorderW = std::clamp(UGetInt(L"cfg.topBorderW", s.topBorderW), 0, 4);
+    s.bottomBorderW = std::clamp(UGetInt(L"cfg.bottomBorderW", s.bottomBorderW), 0, 4);
+    s.btnSides = std::clamp(UGetInt(L"cfg.btnSides", s.btnSides), 0, 7);
+    s.btnRanks = std::clamp(UGetInt(L"cfg.btnRanks", s.btnRanks), 0, 63);
+    s.useVariables = UGetInt(L"cfg.useVariables", s.useVariables ? 1 : 0) != 0;
+    s.moveCollapsed = UGetInt(L"cfg.moveCollapsed", s.moveCollapsed ? 1 : 0) != 0;
+    s.moveReveal = UGetInt(L"cfg.moveReveal", s.moveReveal ? 1 : 0) != 0;
+    s.diagnostics = UGetInt(L"cfg.diagnostics", s.diagnostics ? 1 : 0) != 0;
+    s.language = std::clamp(UGetInt(L"cfg.language", s.language), 0, 10);
     g_lang.store(ResolveLanguage(s.language));
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = s;
 }
 
 static void SaveSettings(const Settings& s) {
-    Wh_SetIntValue(L"cfg.showBar", s.showBar ? 1 : 0);
-    Wh_SetIntValue(L"cfg.barHeight", s.barHeight);
-    Wh_SetIntValue(L"cfg.gapFix", s.gapFix);
-    Wh_SetIntValue(L"cfg.theme", s.theme == ThemeMode::Light ? 1 : s.theme == ThemeMode::Dark ? 2 : 0);
-    Wh_SetIntValue(L"cfg.useAccent", s.useAccent ? 1 : 0);
-    Wh_SetIntValue(L"cfg.confirmDrop", s.confirmDrop ? 1 : 0);
-    Wh_SetIntValue(L"cfg.dblClickMode", s.dblClick);
-    Wh_SetIntValue(L"cfg.hideLabels", s.hideLabels);
-    Wh_SetIntValue(L"cfg.dragOutDelete", s.dragOutDelete);
-    Wh_SetIntValue(L"cfg.dragStyle", s.dragStyle);
-    Wh_SetIntValue(L"cfg.confirmDropLimit", s.confirmDropLimit);
-    Wh_SetIntValue(L"cfg.shortcuts", s.shortcuts ? 1 : 0);
-    Wh_SetIntValue(L"cfg.showStar", s.showStar ? 1 : 0);
-    Wh_SetIntValue(L"cfg.showSettingsButton", s.showSettingsButton ? 1 : 0);
-    Wh_SetIntValue(L"cfg.topBorderW", s.topBorderW);
-    Wh_SetIntValue(L"cfg.bottomBorderW", s.bottomBorderW);
-    Wh_SetIntValue(L"cfg.btnSides", s.btnSides);
-    Wh_SetIntValue(L"cfg.btnRanks", s.btnRanks);
-    Wh_SetIntValue(L"cfg.useVariables", s.useVariables ? 1 : 0);
-    Wh_SetIntValue(L"cfg.moveCollapsed", s.moveCollapsed ? 1 : 0);
-    Wh_SetIntValue(L"cfg.moveReveal", s.moveReveal ? 1 : 0);
-    Wh_SetIntValue(L"cfg.diagnostics", s.diagnostics ? 1 : 0);
-    Wh_SetIntValue(L"cfg.language", s.language);
+    USetInt(L"cfg.showBar", s.showBar ? 1 : 0);
+    USetInt(L"cfg.barHeight", s.barHeight);
+    USetInt(L"cfg.gapFix", s.gapFix);
+    USetInt(L"cfg.theme", s.theme == ThemeMode::Light ? 1 : s.theme == ThemeMode::Dark ? 2 : 0);
+    USetInt(L"cfg.useAccent", s.useAccent ? 1 : 0);
+    USetInt(L"cfg.confirmDrop", s.confirmDrop ? 1 : 0);
+    USetInt(L"cfg.dblClickMode", s.dblClick);
+    USetInt(L"cfg.hideLabels", s.hideLabels);
+    USetInt(L"cfg.dragOutDelete", s.dragOutDelete);
+    USetInt(L"cfg.dragStyle", s.dragStyle);
+    USetInt(L"cfg.confirmDropLimit", s.confirmDropLimit);
+    USetInt(L"cfg.shortcuts", s.shortcuts ? 1 : 0);
+    USetInt(L"cfg.showStar", s.showStar ? 1 : 0);
+    USetInt(L"cfg.showSettingsButton", s.showSettingsButton ? 1 : 0);
+    USetInt(L"cfg.topBorderW", s.topBorderW);
+    USetInt(L"cfg.bottomBorderW", s.bottomBorderW);
+    USetInt(L"cfg.btnSides", s.btnSides);
+    USetInt(L"cfg.btnRanks", s.btnRanks);
+    USetInt(L"cfg.useVariables", s.useVariables ? 1 : 0);
+    USetInt(L"cfg.moveCollapsed", s.moveCollapsed ? 1 : 0);
+    USetInt(L"cfg.moveReveal", s.moveReveal ? 1 : 0);
+    USetInt(L"cfg.diagnostics", s.diagnostics ? 1 : 0);
+    USetInt(L"cfg.language", s.language);
 }
 
 static bool SystemAppsUseDarkTheme() {
@@ -1177,8 +1227,7 @@ static void ReportFailure(PCWSTR where, const char* what = nullptr, UINT msg = 0
 }
 
 // ===== Chunked binary values: Windhawk limits the size of one stored value, so big blobs are split in pieces =====
-// A blob called "x" is stored as "x.len" (total bytes), "x.c0", "x.c1"... (kChunkBytes each). A value written by an older
-// version (one single value "x", no "x.len") is still read; the next write replaces it with the chunked form.
+// A blob called "x" is stored as "x.len" (total bytes), "x.c0", "x.c1"... (kChunkBytes each).
 constexpr size_t kChunkBytes = 16000;  // below 16 KB
 
 static std::wstring BlobPart(PCWSTR name, const wchar_t* suffix, size_t i = static_cast<size_t>(-1)) {
@@ -1189,14 +1238,13 @@ static std::wstring BlobPart(PCWSTR name, const wchar_t* suffix, size_t i = stat
 }
 
 static void DeleteBlobChunks(PCWSTR name, size_t from, size_t to) {
-    for (size_t i = from; i < to; i++) Wh_DeleteValue(BlobPart(name, L".c", i).c_str());
+    for (size_t i = from; i < to; i++) UDelete(BlobPart(name, L".c", i).c_str());
 }
 
 static void DeleteBlob(PCWSTR name) {
-    int len = Wh_GetIntValue(BlobPart(name, L".len").c_str(), 0);
+    int len = UGetInt(BlobPart(name, L".len").c_str(), 0);
     if (len > 0) DeleteBlobChunks(name, 0, (static_cast<size_t>(len) + kChunkBytes - 1) / kChunkBytes);
-    Wh_DeleteValue(BlobPart(name, L".len").c_str());
-    Wh_DeleteValue(name);
+    UDelete(BlobPart(name, L".len").c_str());
 }
 
 static bool WriteBlob(PCWSTR name, const void* data, size_t size) {
@@ -1205,52 +1253,42 @@ static bool WriteBlob(PCWSTR name, const void* data, size_t size) {
         return true;
     }
     if (size > 0x7fffffff) return false;
-    int oldLen = Wh_GetIntValue(BlobPart(name, L".len").c_str(), 0);
+    int oldLen = UGetInt(BlobPart(name, L".len").c_str(), 0);
     size_t n = (size + kChunkBytes - 1) / kChunkBytes;
     const uint8_t* p = static_cast<const uint8_t*>(data);
     for (size_t i = 0; i < n; i++) {
         size_t part = std::min(kChunkBytes, size - i * kChunkBytes);
-        if (!Wh_SetBinaryValue(BlobPart(name, L".c", i).c_str(), p + i * kChunkBytes, part)) return false;
+        if (!USetBin(BlobPart(name, L".c", i).c_str(), p + i * kChunkBytes, part)) return false;
     }
-    if (!Wh_SetIntValue(BlobPart(name, L".len").c_str(), static_cast<int>(size))) return false;
+    if (!USetInt(BlobPart(name, L".len").c_str(), static_cast<int>(size))) return false;
     if (oldLen > 0) DeleteBlobChunks(name, n, (static_cast<size_t>(oldLen) + kChunkBytes - 1) / kChunkBytes);  // leftovers of a longer blob
-    Wh_DeleteValue(name);  // the old single-value form, if any
     return true;
 }
 
-// legacyMax: size of the buffer used when the blob is in the old single-value form.
-static bool ReadBlob(PCWSTR name, size_t maxBytes, size_t legacyMax, std::vector<uint8_t>& out) {
+static bool ReadBlob(PCWSTR name, size_t maxBytes, std::vector<uint8_t>& out) {
     out.clear();
-    int len = Wh_GetIntValue(BlobPart(name, L".len").c_str(), 0);
-    if (len > 0) {
-        if (static_cast<size_t>(len) > maxBytes) return false;
-        out.resize(static_cast<size_t>(len));
-        size_t n = (out.size() + kChunkBytes - 1) / kChunkBytes;
-        for (size_t i = 0; i < n; i++) {
-            size_t part = std::min(kChunkBytes, out.size() - i * kChunkBytes);
-            // Windhawk returns 0 when the buffer is smaller than the stored value, so a wrong length fails here
-            if (Wh_GetBinaryValue(BlobPart(name, L".c", i).c_str(), out.data() + i * kChunkBytes, part) != part) {
-                out.clear();
-                return false;
-            }
+    int len = UGetInt(BlobPart(name, L".len").c_str(), 0);
+    if (len <= 0 || static_cast<size_t>(len) > maxBytes) return false;
+    out.resize(static_cast<size_t>(len));
+    size_t n = (out.size() + kChunkBytes - 1) / kChunkBytes;
+    for (size_t i = 0; i < n; i++) {
+        size_t part = std::min(kChunkBytes, out.size() - i * kChunkBytes);
+        // Windhawk returns 0 when the buffer is smaller than the stored value, so a wrong length fails here
+        if (UGetBin(BlobPart(name, L".c", i).c_str(), out.data() + i * kChunkBytes, part) != part) {
+            out.clear();
+            return false;
         }
-        return true;
     }
-    if (legacyMax == 0) return false;
-    out.resize(legacyMax);
-    size_t n = Wh_GetBinaryValue(name, out.data(), out.size());
-    out.resize(n);
-    return n > 0;
+    return true;
 }
 
 // ===== Persistent storage: two alternating slots in Windhawk's own mod storage =====
 
 struct SlotKeys {
     PCWSTR blob[2];
-    PCWSTR size[2];
 };
-static constexpr SlotKeys kBookmarkKeys{{L"bookmarks.a", L"bookmarks.b"}, {L"bookmarks.a.size", L"bookmarks.b.size"}};
-static constexpr SlotKeys kSelfTestKeys{{L"selftest.a", L"selftest.b"}, {L"selftest.a.size", L"selftest.b.size"}};
+static constexpr SlotKeys kBookmarkKeys{{L"bookmarks.a", L"bookmarks.b"}};
+static constexpr SlotKeys kSelfTestKeys{{L"selftest.a", L"selftest.b"}};
 
 struct LoadResult {
     bool found = false;
@@ -1260,11 +1298,8 @@ struct LoadResult {
 };
 
 static bool ReadSlot(const SlotKeys& k, int i, LoadResult& out) {
-    int size = Wh_GetIntValue(k.size[i], 0);
-    if (size < static_cast<int>(core::kHeaderSize) || static_cast<size_t>(size) > core::kMaxBlobBytes) return false;
     std::vector<uint8_t> buf;
-    // The size is stored separately (Windhawk returns 0 when a buffer is too small for the stored value).
-    if (!ReadBlob(k.blob[i], core::kMaxBlobBytes, static_cast<size_t>(size), buf) || buf.size() != static_cast<size_t>(size)) return false;
+    if (!ReadBlob(k.blob[i], core::kMaxBlobBytes, buf) || buf.size() < core::kHeaderSize) return false;
     return core::Deserialize(buf.data(), buf.size(), out.data, out.seq);
 }
 
@@ -1291,7 +1326,6 @@ static bool SaveToSlots(const SlotKeys& k, const std::vector<core::Bookmark>& tr
     std::vector<uint8_t> blob;
     if (!core::Serialize(tree, seq, blob)) return false;
     if (!WriteBlob(k.blob[target], blob.data(), blob.size())) return false;
-    if (!Wh_SetIntValue(k.size[target], static_cast<int>(blob.size()))) return false;
     if (newSeq) *newSeq = seq;
     return true;
 }
@@ -1299,9 +1333,51 @@ static bool SaveToSlots(const SlotKeys& k, const std::vector<core::Bookmark>& tr
 static void DeleteSlots(const SlotKeys& k) {
     for (int i = 0; i < 2; i++) {
         DeleteBlob(k.blob[i]);
-        Wh_DeleteValue(k.size[i]);
     }
 }
+
+// Several explorer.exe processes of the same user (the "separate process" option, an elevated window) share one list:
+// a named mutex makes their read-modify-write cycles run one at a time, so two saves can never pick the same sequence
+// number and lose a change. Anyone may open it (null DACL: an elevated process creates it, a normal one must open it);
+// the name holds the user's SID. If it cannot be had in 5 seconds the save goes on without it.
+static HANDLE g_saveMutex = nullptr;
+static std::mutex g_saveMutexInit;
+static HANDLE SaveMutex() {
+    std::lock_guard<std::mutex> l(g_saveMutexInit);
+    if (!g_saveMutex) {
+        SECURITY_DESCRIPTOR sd;
+        SECURITY_ATTRIBUTES sa{sizeof(sa), &sd, FALSE};
+        SECURITY_ATTRIBUTES* psa = nullptr;
+        if (InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) && SetSecurityDescriptorDacl(&sd, TRUE, nullptr, FALSE)) psa = &sa;
+        g_saveMutex = CreateMutexW(psa, FALSE, (L"Global\\WHBM_Save_" + UserSid()).c_str());
+    }
+    return g_saveMutex;
+}
+static void CloseSaveMutex() {
+    std::lock_guard<std::mutex> l(g_saveMutexInit);
+    if (g_saveMutex) CloseHandle(g_saveMutex);
+    g_saveMutex = nullptr;
+}
+class CrossProcessSaveLock {
+   public:
+    CrossProcessSaveLock() {
+        h_ = SaveMutex();
+        if (h_) {
+            DWORD r = WaitForSingleObject(h_, 5000);
+            held_ = r == WAIT_OBJECT_0 || r == WAIT_ABANDONED;
+            if (!held_) Wh_Log(L"The save lock of another Explorer process was not released in time; saving anyway");
+        }
+    }
+    ~CrossProcessSaveLock() {
+        if (held_) ReleaseMutex(h_);
+    }
+    CrossProcessSaveLock(const CrossProcessSaveLock&) = delete;
+    CrossProcessSaveLock& operator=(const CrossProcessSaveLock&) = delete;
+
+   private:
+    HANDLE h_ = nullptr;
+    bool held_ = false;
+};
 
 class BookmarkStore {
    public:
@@ -1335,6 +1411,8 @@ class BookmarkStore {
     }
 
     bool Replace(std::vector<core::Bookmark> tree) {
+        std::lock_guard<std::mutex> saveLock(saveMu_);
+        CrossProcessSaveLock procLock;
         uint32_t seq = 0;
         if (!SaveToSlots(keys_, tree, &seq)) return false;
         std::lock_guard<std::mutex> lock(mu_);
@@ -1350,6 +1428,7 @@ class BookmarkStore {
     // process are not lost), lets `fn` edit it, and persists the result. `fn` returns false to cancel.
     bool Mutate(const std::function<bool(std::vector<core::Bookmark>&)>& fn) {
         std::lock_guard<std::mutex> saveLock(saveMu_);
+        CrossProcessSaveLock procLock;
         LoadResult latest = LoadBestSlot(keys_);
         std::vector<core::Bookmark> tree;
         if (latest.found) {
@@ -1406,6 +1485,7 @@ class BookmarkStore {
 
     bool Step(bool undo) {
         std::lock_guard<std::mutex> saveLock(saveMu_);
+        CrossProcessSaveLock procLock;
         std::vector<core::Bookmark> target, current;
         {
             std::lock_guard<std::mutex> lock(mu_);
@@ -1648,7 +1728,6 @@ enum BarFlags : WPARAM {
     kBarOpenSettings = 2048,  // show the mod's settings window
     kBarShortcut = 4096,      // a keyboard shortcut was pressed (lParam = ShortcutCmd)
     kBarOpenContext = 8192,   // open the context menu of a bar entry (lParam = its index; the place is tl_ctxPt)
-    kBarMenuKey = 16384,      // a key the low level hook swallowed for the open menu (lParam = virtual key), handled on the menu's thread
 };
 
 static HINSTANCE g_hInst = nullptr;
@@ -1970,18 +2049,11 @@ static bool ResolveLocalText(const core::LinkSyntax& syn, std::wstring& out) {
 
 // ---- Worker threads ----
 // Every worker thread of the mod is registered here, and Wh_ModUninit waits for all of them, so no thread of the mod
-// is still running when Windhawk unloads the module. (If one cannot be stopped in time, PinModule keeps the image in
-// memory instead of letting that thread return into unmapped code.)
+// is still running when Windhawk unloads the module. The wait has no time limit: Windhawk frees the image right after
+// Wh_ModUninit, so the module must be completely finished by then. What a worker waits for always ends: a copy is
+// aborted through its progress sink, and an unreachable network location answers when the network times out.
 static std::mutex g_workerMutex;
 static std::vector<HANDLE> g_workers;
-static std::atomic<bool> g_pinned{false};  // the image was pinned: Wh_ModUninit must not free what it still uses
-
-static void PinModule(PCWSTR why) {
-    HMODULE pinned = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&PinModule), &pinned);
-    g_pinned = true;
-    Wh_Log(L"%s: the mod stays in memory until Explorer is restarted", why);
-}
 
 static bool StartWorker(LPTHREAD_START_ROUTINE fn, void* param) {
     std::lock_guard<std::mutex> lock(g_workerMutex);
@@ -2007,15 +2079,10 @@ static void WaitForWorkers() {
         std::lock_guard<std::mutex> lock(g_workerMutex);
         list.swap(g_workers);
     }
-    DWORD deadline = GetTickCount() + 20000;
-    bool stuck = false;
     for (HANDLE h : list) {
-        DWORD now = GetTickCount();
-        DWORD left = static_cast<LONG>(deadline - now) > 0 ? deadline - now : 0;
-        if (WaitForSingleObject(h, left) == WAIT_TIMEOUT) stuck = true;
-        else CloseHandle(h);
+        WaitForSingleObject(h, INFINITE);
+        CloseHandle(h);
     }
-    if (stuck) PinModule(L"A worker thread of the mod did not finish in 20 seconds");
 }
 
 // Folders open in the current tab; files and everything else go through the shell's normal "open".
@@ -2473,15 +2540,15 @@ static std::wstring IconValueName(uint64_t k) {
 }
 
 static void SaveIconIndex() {  // caller holds g_iconMutex
-    if (g_iconOrder.empty()) Wh_DeleteValue(L"icons.index");
-    else Wh_SetBinaryValue(L"icons.index", g_iconOrder.data(), g_iconOrder.size() * sizeof(uint64_t));
+    if (g_iconOrder.empty()) UDelete(L"icons.index");
+    else USetBin(L"icons.index", g_iconOrder.data(), g_iconOrder.size() * sizeof(uint64_t));
 }
 
 static void LoadIconIndex() {  // caller holds g_iconMutex
     if (g_iconIndexLoaded) return;
     g_iconIndexLoaded = true;
     uint64_t buf[kMaxCachedIcons + 1] = {};
-    size_t n = Wh_GetBinaryValue(L"icons.index", buf, sizeof(buf));
+    size_t n = UGetBin(L"icons.index", buf, sizeof(buf));
     if (n == 0 || n % sizeof(uint64_t) != 0 || n > kMaxCachedIcons * sizeof(uint64_t)) return;
     g_iconOrder.assign(buf, buf + n / sizeof(uint64_t));
 }
@@ -2561,7 +2628,7 @@ static HICON CachedIconLoad(const std::wstring& target) {
     if (it == g_iconMem.end()) {
         if (std::find(g_iconOrder.begin(), g_iconOrder.end(), key) == g_iconOrder.end()) return nullptr;
         std::vector<uint8_t> buf;
-        if (!ReadBlob(IconValueName(key).c_str(), 8 + 256 * 256 * 4, 8 + 256 * 256 * 4, buf)) return nullptr;
+        if (!ReadBlob(IconValueName(key).c_str(), 8 + 256 * 256 * 4, buf)) return nullptr;
         size_t n = buf.size();
         if (n < 8) return nullptr;
         int32_t w = 0, h = 0;
@@ -2589,7 +2656,7 @@ static void CachedIconStore(const std::wstring& target, HICON icon) {
     if (it == g_iconMem.end() && std::find(g_iconOrder.begin(), g_iconOrder.end(), key) != g_iconOrder.end()) {
         // stored earlier in a previous session: compare with what is stored before writing again
         std::vector<uint8_t> buf;
-        ReadBlob(IconValueName(key).c_str(), 8 + 256 * 256 * 4, 8 + 256 * 256 * 4, buf);
+        ReadBlob(IconValueName(key).c_str(), 8 + 256 * 256 * 4, buf);
         size_t n = buf.size();
         size_t want = 8 + p.px.size() * 4;
         if (n == want) {
@@ -2641,7 +2708,7 @@ static void CiLoadLocked() {
     if (g_ciLoaded) return;
     g_ciLoaded = true;
     std::vector<uint8_t> buf;
-    ReadBlob(L"icons.custom", kCiMaxBytes, kCiMaxBytes, buf);
+    ReadBlob(L"icons.custom", kCiMaxBytes, buf);
     size_t n = buf.size();
     if (n < 2 || n % 2 != 0 || n > buf.size()) return;
     std::wstring all(reinterpret_cast<const wchar_t*>(buf.data()), n / 2);
@@ -5485,6 +5552,7 @@ struct DropTarget {
 struct State {
     std::vector<core::Bookmark> work, baseline;
     bool dirty = false, dark = false, busy = false;
+    std::vector<std::pair<std::wstring, std::wstring>> folderRenames;  // renamed folders (old, new name): their custom icon follows when the list is saved
     HBRUSH bg = nullptr, field = nullptr;
     HFONT head = nullptr;  // font of the title
     HFONT chev = nullptr;  // Segoe Fluent Icons: the chevrons of the tree
@@ -6341,22 +6409,38 @@ static void FindDeleteSelected(HWND h, FindState* fs) {
         deleted[parent].push_back(f.path.back());
         f.alive = false;
     }
-    for (auto& kv : deleted) {
-        std::vector<core::Bookmark>* v = ChildrenAt(fs->mgr->work, kv.first);
+    // Deepest folders first: erasing in a folder renumbers its later siblings, which would break the paths (old numbering)
+    // of the folders still to be processed if a shallower one went before.
+    std::vector<std::vector<int>> order;
+    for (auto& kv : deleted) order.push_back(kv.first);
+    std::stable_sort(order.begin(), order.end(), [](const std::vector<int>& x, const std::vector<int>& y) { return x.size() > y.size(); });
+    for (const auto& key : order) {
+        auto& idxs = deleted[key];
+        std::sort(idxs.begin(), idxs.end());
+        idxs.erase(std::unique(idxs.begin(), idxs.end()), idxs.end());
+        std::vector<core::Bookmark>* v = ChildrenAt(fs->mgr->work, key);
         if (!v) continue;
-        std::sort(kv.second.begin(), kv.second.end(), std::greater<int>());
-        for (int idx : kv.second)
-            if (idx >= 0 && static_cast<size_t>(idx) < v->size()) v->erase(v->begin() + idx);
-        std::sort(kv.second.begin(), kv.second.end());
+        for (auto it = idxs.rbegin(); it != idxs.rend(); ++it)
+            if (*it >= 0 && static_cast<size_t>(*it) < v->size()) v->erase(v->begin() + *it);
     }
     int left = 0;
-    for (Finding& f : fs->items) {  // the entries after a deleted one moved up
+    // Every level of a path can move: an entry after a deleted one moved up, whatever folder the deletion happened in
+    // (a finding in a later sibling folder of a deleted entry has that folder's index shifted). The keys of `deleted`
+    // are in the old numbering, so each level is looked up with the old prefix. A finding inside a deleted folder is gone.
+    for (Finding& f : fs->items) {
         if (!f.alive) continue;
-        std::vector<int> parent(f.path.begin(), f.path.end() - 1);
-        auto it = deleted.find(parent);
-        if (it != deleted.end())
-            f.path.back() -= static_cast<int>(std::lower_bound(it->second.begin(), it->second.end(), f.path.back()) - it->second.begin());
-        ++left;
+        const std::vector<int> orig = f.path;
+        for (size_t k = 0; k < orig.size() && f.alive; ++k) {
+            std::vector<int> parent(orig.begin(), orig.begin() + static_cast<std::ptrdiff_t>(k));
+            auto it = deleted.find(parent);
+            if (it == deleted.end()) continue;
+            if (std::binary_search(it->second.begin(), it->second.end(), orig[k])) {
+                f.alive = false;  // this entry, or the folder that holds it, was deleted
+                break;
+            }
+            f.path[k] -= static_cast<int>(std::lower_bound(it->second.begin(), it->second.end(), orig[k]) - it->second.begin());
+        }
+        if (f.alive) ++left;
     }
     fs->mgr->dirty = true;
     Rebuild(fs->mgrDlg, fs->mgr, nullptr);
@@ -6591,6 +6675,7 @@ static bool CommitEdits(HWND h, State* st, bool loud) {
         }
     }
     if (name == n->name && target == n->target) return true;
+    if (n->isFolder && name != n->name) st->folderRenames.emplace_back(n->name, name);
     n->name = name;
     n->target = target;
     st->dirty = true;
@@ -6626,6 +6711,8 @@ static bool DoSave(HWND h, State* st) {
         ModalMsgBox(h, T(L"The bookmarks could not be saved: the list is too large. Delete some bookmarks and try again."), T(L"Bookmark manager"), MB_OK | MB_ICONERROR);
         return false;
     }
+    for (const auto& r : st->folderRenames) CustomIconRenameFolder(r.first, r.second);
+    st->folderRenames.clear();
     st->baseline = st->work;
     st->dirty = false;
     BroadcastBars(kBarRebuild | kBarStar);
@@ -6649,6 +6736,7 @@ static void ReloadFromStore(HWND h, State* st) {
     }
     st->baseline = st->work;
     st->dirty = false;
+    st->folderRenames.clear();
     Rebuild(h, st, nullptr);
 }
 
@@ -7106,6 +7194,7 @@ static INT_PTR HandleNotify(HWND h, State* st, NMHDR* nh) {
             const std::vector<int>* p = PathOf(st, tree, di->item.hItem);
             core::Bookmark* n = p ? NodeAt(st->work, *p) : nullptr;
             if (!n) return Done(h, FALSE);
+            if (n->isFolder && n->name != ClampName(di->item.pszText)) st->folderRenames.emplace_back(n->name, ClampName(di->item.pszText));
             n->name = ClampName(di->item.pszText);
             st->dirty = true;
             PostMessageW(h, WM_APP + 1, 0, 0);  // refresh the edit boxes once the label editing is over
@@ -8006,7 +8095,6 @@ struct MenuMgr {
     int hoverMenu = -1, hoverItem = -1;  // entry under the pointer, seen by the polling tick
     DWORD hoverSince = 0;
     int supMenu = -1, supItem = -1;  // submenu entry closed by the user (Esc / Left): do not reopen until the pointer leaves it
-    HHOOK kbdLL = nullptr;
     POINT lastPt{-32768, -32768};  // last pointer position that was processed: repeated/synthetic moves are ignored
     bool keyMode = false;          // the keyboard drives the highlight until the pointer really moves
     HWND tip = nullptr;            // tooltip of the entry under the pointer (name and address), shown by hand
@@ -8060,10 +8148,9 @@ static void DestroyTopWindow(MenuMgr* m) {
 static void MenuFinish(MenuMgr* m) {
     if (m->closing) return;
     m->closing = true;
-    if (m->kbdLL) UnhookWindowsHookEx(m->kbdLL);
     if (m->kbd) UnhookWindowsHookEx(m->kbd);
     if (m->mouse) UnhookWindowsHookEx(m->mouse);
-    m->kbdLL = m->kbd = m->mouse = nullptr;
+    m->kbd = m->mouse = nullptr;
     m->switching = true;
     if (m->tip) {
         DestroyWindow(m->tip);
@@ -8860,9 +8947,16 @@ static void MenuMouse(MenuMgr* m, UINT msg, POINT pt) {
     }
 }
 
+// Ctrl, Shift and Alt must always reach Explorer: while a bookmark is dragged they choose copy / new window / delete.
+static bool IsModifierKey(UINT vk) {
+    return vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL ||
+           vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU;
+}
+
 static bool MenuKey(MenuMgr* m, UINT vk) {
     if (m->stack.empty()) return false;
-    if (tl_drag.active) {  // Esc cancels a drag; no other key acts meanwhile
+    if (tl_drag.active) {  // Esc cancels a drag; no other key acts meanwhile (the modifier keys are left alone)
+        if (IsModifierKey(vk)) return false;
         if (vk == VK_ESCAPE) DragCancel();
         return true;
     }
@@ -8913,9 +9007,49 @@ static bool MenuKey(MenuMgr* m, UINT vk) {
             move(-1);
             return true;
         case VK_RIGHT:
-            if (w->hot >= 0 && (*w->items)[static_cast<size_t>(w->hot)].hasSub) OpenChild(m, k, w->hot, true);
+            if (w->hot >= 0) {
+                const MItem& e = (*w->items)[static_cast<size_t>(w->hot)];
+                if (e.treeKids && e.depth >= 1) {  // "Move to" tree: unfold the folder, or step into it when it is already open
+                    if (e.collapsed) {
+                        ToggleMoveTree(m, k, w->hot);
+                    } else {
+                        for (int j = w->hot + 1; j < n && (*w->items)[static_cast<size_t>(j)].depth > e.depth; ++j) {
+                            const MItem& c = (*w->items)[static_cast<size_t>(j)];
+                            if (!c.hidden && Selectable(c)) {
+                                w->hot = j;
+                                EnsureVisible(w, j);
+                                InvalidateRect(w->hwnd, nullptr, FALSE);
+                                break;
+                            }
+                        }
+                    }
+                } else if (e.hasSub) {
+                    OpenChild(m, k, w->hot, true);
+                }
+            }
             return true;
         case VK_LEFT:
+            if (w->hot >= 0) {
+                const MItem& e = (*w->items)[static_cast<size_t>(w->hot)];
+                if (e.treeKids && e.depth >= 1 && !e.collapsed) {  // "Move to" tree: fold an open folder
+                    ToggleMoveTree(m, k, w->hot);
+                    return true;
+                }
+                if (e.depth >= 2) {  // ... or go up to the folder that holds this one
+                    for (int j = w->hot - 1; j >= 0; --j) {
+                        const MItem& pe = (*w->items)[static_cast<size_t>(j)];
+                        if (pe.depth >= 0 && pe.depth < e.depth) {
+                            if (!pe.hidden && Selectable(pe)) {
+                                w->hot = j;
+                                EnsureVisible(w, j);
+                                InvalidateRect(w->hwnd, nullptr, FALSE);
+                                return true;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
             if (m->stack.size() > 1) MenuCloseTop(m);
             return true;
         case VK_RETURN:
@@ -8927,42 +9061,15 @@ static bool MenuKey(MenuMgr* m, UINT vk) {
     }
 }
 
+// Keyboard hook of the menu's own thread (WH_KEYBOARD, this thread only: it runs inside the thread's message loop and never
+// sees the keys typed in other programs). It exists ONLY while one of the mod's menus is open (installed in OpenRootMenu,
+// removed in MenuFinish when the menu closes or the mod unloads). It reads the key code of a key-down message and only
+// consumes the keys the menu uses (arrows, Home/End, Enter, Space, Esc; while a bookmark is being dragged Esc cancels the drag
+// and the other keys except Ctrl / Shift / Alt are ignored). Nothing is stored or sent anywhere. Every other key goes on to Explorer.
 static LRESULT CALLBACK MenuKbdHook(int code, WPARAM wp, LPARAM lp) {
     MenuMgr* m = tl_mgr;
     if (code == HC_ACTION && m && !m->closing && !(lp & (static_cast<LPARAM>(1) << 31)))
         if (MenuKey(m, static_cast<UINT>(wp))) return 1;  // handled: Explorer must not see the key
-    return CallNextHookEx(nullptr, code, wp, lp);
-}
-
-// Low level keyboard hook: sees every key whatever way Explorer routes its input. It exists ONLY while one of the mod's
-// menus is open (installed in OpenRootMenu, removed in MenuFinish when the menu closes or the mod unloads). Being a low level hook it
-// must be fast and must not run any menu logic: it only DECIDES whether the key is one the menu uses (arrows, Home/End, Enter,
-// Space, Esc; while a bookmark is being dragged every key is swallowed and Esc cancels the drag) and, if so, swallows it and
-// POSTS it to the bar window, which does the work (MenuKey) on its own thread. It never stores or sends the key anywhere else.
-// Keys are only taken while one of Explorer's windows is in the foreground, never together with Ctrl or Alt, and never if injected.
-// Every other key, and every key when no menu is open, goes on to Explorer untouched.
-static bool MenuUsesKey(UINT vk) {
-    switch (vk) {
-        case VK_ESCAPE: case VK_UP: case VK_DOWN: case VK_HOME: case VK_END:
-        case VK_LEFT: case VK_RIGHT: case VK_RETURN: case VK_SPACE:
-            return true;
-        default:
-            return tl_drag.active;
-    }
-}
-
-static LRESULT CALLBACK MenuKbdLLHook(int code, WPARAM wp, LPARAM lp) {
-    MenuMgr* m = tl_mgr;
-    if (code == HC_ACTION && m && !m->closing && !m->stack.empty() && lp && (wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN)) {
-        auto* k = reinterpret_cast<KBDLLHOOKSTRUCT*>(lp);
-        HWND fg = GetForegroundWindow();
-        bool ours = fg && (fg == m->frame || GetAncestor(fg, GA_ROOT) == m->frame);
-        bool mod = (GetAsyncKeyState(VK_CONTROL) & 0x8000) || (k->flags & 0x20);  // Ctrl held / Alt (LLKHF_ALTDOWN)
-        if (ours && !mod && !(k->flags & 0x10) && MenuUsesKey(k->vkCode)) {  // 0x10 = injected
-            if (g_msgBar && IsWindow(m->bar)) PostMessageW(m->bar, g_msgBar, kBarMenuKey, static_cast<LPARAM>(k->vkCode));
-            return 1;
-        }
-    }
     return CallNextHookEx(nullptr, code, wp, lp);
 }
 
@@ -9589,12 +9696,11 @@ static bool OpenRootMenu(BarState* s, std::shared_ptr<MenuModel> model, MenuPlac
     GetCursorPos(&m->lastPt);
     DWORD tid = GetCurrentThreadId();
     if (!tl_extActive) {  // while something is dragged in, Esc belongs to the drag, not to the menu
-        m->kbdLL = SetWindowsHookExW(WH_KEYBOARD_LL, MenuKbdLLHook, g_hInst, 0);
         m->kbd = SetWindowsHookExW(WH_KEYBOARD, MenuKbdHook, g_hInst, tid);
     }
     m->mouse = SetWindowsHookExW(WH_MOUSE, MenuMouseHook, g_hInst, tid);
     SetTimer(m->stack[0]->hwnd, kMenuFocusTimer, 60, nullptr);
-    if (GetSettings().diagnostics) Wh_Log(L"Menu opened (context=%d, keyboard hook=%d, low-level keyboard hook=%d, mouse hook=%d)", isContext ? 1 : 0, m->kbd ? 1 : 0, m->kbdLL ? 1 : 0, m->mouse ? 1 : 0);
+    if (GetSettings().diagnostics) Wh_Log(L"Menu opened (context=%d, keyboard hook=%d, mouse hook=%d)", isContext ? 1 : 0, m->kbd ? 1 : 0, m->mouse ? 1 : 0);
     unwind.done = true;
     return true;
 }
@@ -10855,7 +10961,10 @@ static bool ResolveDropFolder(POINT pt, std::wstring& path) {
     }
     std::wstring result;
     HWND lv = FindWindowExW(dv, nullptr, L"SysListView32", nullptr);
-    if (lv) {  // a real folder under the pointer receives the copy
+    DWORD lvPid = 0;
+    if (lv) GetWindowThreadProcessId(lv, &lvPid);
+    // LVM_HITTEST carries a pointer to a struct of this process: it only means something to a list view of this process
+    if (lv && lvPid == GetCurrentProcessId()) {  // a real folder under the pointer receives the copy
         LVHITTESTINFO hi{};
         hi.pt = pt;
         ScreenToClient(lv, &hi.pt);
@@ -11870,10 +11979,6 @@ static LRESULT BarHandleMessage(HWND hwnd, BarState* s, UINT msg, WPARAM wParam,
             MenuCloseAll();
             return 0;
         }
-        if (wParam & kBarMenuKey) {
-            if (tl_mgr && !tl_mgr->closing) MenuKey(tl_mgr, static_cast<UINT>(lParam));
-            return 0;
-        }
         if (wParam & kBarRunAction) {
             if (s && s->fc && s->hwnd && tl_hasPending) {
                 Action a = std::move(tl_pendingAction);
@@ -12638,9 +12743,10 @@ static void RunSelfTests() {
     LoadResult latest = LoadBestSlot(kSelfTestKeys);
     t.Check(latest.found && latest.seq == 2 && core::TreesEqual(latest.data, second), L"newest slot wins");
     if (latest.found) {
-        // Simulate a half-written newest slot: same size value, garbage content.
-        int storedSize = Wh_GetIntValue(kSelfTestKeys.size[latest.slot], 0);
-        std::vector<uint8_t> garbage(storedSize > 0 ? static_cast<size_t>(storedSize) : 64, 0xAB);
+        // Simulate a half-written newest slot: same length, garbage content.
+        std::vector<uint8_t> stored;
+        ReadBlob(kSelfTestKeys.blob[latest.slot], core::kMaxBlobBytes, stored);
+        std::vector<uint8_t> garbage(stored.empty() ? 64 : stored.size(), 0xAB);
         WriteBlob(kSelfTestKeys.blob[latest.slot], garbage.data(), garbage.size());
         LoadResult fallback = LoadBestSlot(kSelfTestKeys);
         t.Check(fallback.found && fallback.seq == 1 && core::TreesEqual(fallback.data, tree),
@@ -12797,15 +12903,17 @@ static BOOL CALLBACK ModalEnumProc(HWND w, LPARAM lp) {
     return TRUE;
 }
 
-static bool CloseOpenModals() {
-    for (int round = 0; round < 100; ++round) {
+// Keeps asking until no modal dialog of the mod is left (they all end when asked: each kind of window the mod opens is closed
+// by one of the requests below). Returning earlier would let a modal loop return into unloaded code.
+static void CloseOpenModals() {
+    for (int round = 0;; ++round) {
         std::vector<DWORD> tids;
         {
             std::lock_guard<std::mutex> lock(g_modalMutex);
             for (auto& e : g_modalDepth)
                 if (e.second > 0) tids.push_back(e.first);
         }
-        if (tids.empty()) return true;
+        if (tids.empty()) return;
         for (DWORD tid : tids) {
             ModalScan scan;
             EnumThreadWindows(tid, ModalEnumProc, reinterpret_cast<LPARAM>(&scan));
@@ -12814,50 +12922,40 @@ static bool CloseOpenModals() {
                 SendMessageTimeoutW(w, WM_CANCELMODE, 0, 0, SMTO_ABORTIFHUNG, 300, &r);  // an open drop-down menu of the dialog
                 if (reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(w, GWLP_HINSTANCE)) == g_hInst) {
                     PostMessageW(w, g_msgForceClose, 0, 0);  // the mod's own dialogs
-                } else {  // message box, task dialog, file or icon picker: answer with whatever button closes it (each round tries another)
-                    static const WPARAM ids[] = {IDCANCEL, IDNO, IDOK};
-                    PostMessageW(w, WM_COMMAND, ids[round % 3], 0);
+                } else {  // message box, task dialog, file or icon picker: answer with a button that refuses (each round tries another)
+                    // Only answers that refuse: never IDOK / IDYES, which could accept (save, export, delete...) what is asked
+                    static const WPARAM ids[] = {IDCANCEL, IDNO};
+                    PostMessageW(w, WM_COMMAND, ids[round % 2], 0);
                     PostMessageW(w, 0x0466 /* TDM_CLICK_BUTTON */, IDCANCEL, 0);
                     if (round >= 3) PostMessageW(w, WM_CLOSE, 0, 0);
                 }
             }
         }
+        if (round == 100) Wh_Log(L"Still waiting for a dialog of the mod to close");
         Sleep(50);
     }
-    Wh_Log(L"A dialog of the mod was still open when the mod unloaded");
-    return false;
 }
 
 void Wh_ModBeforeUninit() {
     g_shuttingDown = true;
-    if (!CloseOpenModals()) {
-        // A modal loop of the mod is still on a thread's stack and would return into the unloaded code: keep the image.
-        PinModule(L"A dialog could not be closed");
-        return;
-    }
+    CloseOpenModals();
     std::vector<HWND> frames;
     {
         std::lock_guard<std::mutex> lock(g_regMutex);
         for (auto& e : g_frameCtx) frames.push_back(e.first);
     }
-    // Each frame undoes its own changes on its own UI thread (never while holding our lock). The wait is long on purpose:
-    // the frame's subclasses, windows and hooks point into this image, so unloading before it answered would crash it.
-    // If it never answers, the image is kept in memory instead.
-    for (HWND f : frames) {
-        DWORD_PTR result = 0;
-        if (IsWindow(f) && !SendMessageTimeoutW(f, g_msgUnload, 0, 0, SMTO_NORMAL, 15000, &result) && IsWindow(f)) {
-            Wh_Log(L"Frame %p did not answer the unload request", static_cast<void*>(f));
-            PinModule(L"A frame did not answer the unload request");
-        }
-    }
+    // Each frame undoes its own changes on its own UI thread (never while holding our lock). The wait has no time limit on
+    // purpose: the frame's subclasses, windows and hooks point into this image, so unloading before it answered would crash it.
+    for (HWND f : frames)
+        if (IsWindow(f)) SendMessageW(f, g_msgUnload, 0, 0);
 }
 
 void Wh_ModUninit() {
     WaitForWorkers();
-    if (g_pinned) return;  // the image stays loaded and something may still run: keep its classes and data
     if (g_ghostClassRegistered) UnregisterClassW(kGhostClass, g_hInst);
     if (g_menuClassRegistered) UnregisterClassW(kMenuClass, g_hInst);
     if (g_classRegistered) UnregisterClassW(kBarClass, g_hInst);
     FreeSharedIcons();
     g_store.reset();
+    CloseSaveMutex();
 }
