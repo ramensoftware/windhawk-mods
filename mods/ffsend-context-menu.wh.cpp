@@ -228,18 +228,13 @@ void PruneFinishedThreadsLocked() {
 }
 
 bool SpawnTrackedThread(std::function<void()> fn) {
+    std::lock_guard<std::mutex> lock(g_threadsMutex);
     if (g_unloading.load()) return false;
     auto* payload = new TrackedThreadPayload{std::move(fn)};
     HANDLE hThread = CreateThread(nullptr, 0, TrackedThreadProc, payload, 0, nullptr);
     if (!hThread) {
         delete payload;
         return false;
-    }
-    std::lock_guard<std::mutex> lock(g_threadsMutex);
-    if (g_unloading.load()) {
-        // Still track so Wh_ModUninit joins it safely
-        g_threads.push_back(hThread);
-        return true;
     }
     PruneFinishedThreadsLocked();
     g_threads.push_back(hThread);
@@ -2964,10 +2959,8 @@ bool EnsureDialogClassRegistered() {
     wc.lpszClassName = kDialogClassName;
     if (!RegisterClassExW(&wc)) {
         DWORD err = GetLastError();
-        if (err != ERROR_CLASS_ALREADY_EXISTS) {
-            Wh_Log(L"RegisterClassExW failed: %lu", err);
-            return false;
-        }
+        Wh_Log(L"RegisterClassExW failed: %lu", err);
+        return false;
     }
     g_wndClassRegistered = true;
     return true;
@@ -3094,6 +3087,7 @@ static void ExpandMultiSelectionIfSafe(IUnknown* pContextMenuObj, HWND hwnd, std
     std::vector<std::wstring> sbFiles;
 
     // 1. Prefer IObjectWithSite on the IContextMenu itself (same-thread, exact active tab on Win11)
+    bool gotBrowser = false;
     if (pContextMenuObj) {
         IObjectWithSite* pows = nullptr;
         if (SUCCEEDED(pContextMenuObj->QueryInterface(IID_PPV_ARGS(&pows))) && pows) {
@@ -3101,6 +3095,7 @@ static void ExpandMultiSelectionIfSafe(IUnknown* pContextMenuObj, HWND hwnd, std
             if (SUCCEEDED(pows->GetSite(IID_PPV_ARGS(&psp))) && psp) {
                 IShellBrowser* psb = nullptr;
                 if (SUCCEEDED(psp->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&psb))) && psb) {
+                    gotBrowser = true;
                     ExtractSelectionFromShellBrowser(psb, sbFiles);
                     psb->Release();
                 }
@@ -3110,8 +3105,8 @@ static void ExpandMultiSelectionIfSafe(IUnknown* pContextMenuObj, HWND hwnd, std
         }
     }
 
-    // 2. Fallback: query IShellWindows only if site lookup didn't return a multi-selection
-    if (sbFiles.size() <= 1 && hwnd) {
+    // 2. Fallback: query IShellWindows only when step 1 could not obtain an IShellBrowser at all
+    if (!gotBrowser && hwnd) {
         sbFiles.clear();
         HWND rootHwnd = GetAncestor(hwnd, GA_ROOT);
         if (!rootHwnd) rootHwnd = hwnd;
@@ -3866,12 +3861,12 @@ BOOL Wh_ModInit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"Uninitializing ffsend-context-menu");
-    g_unloading.store(true);
 
     std::vector<HANDLE> threads;
     std::vector<HWND> dialogs;
     {
         std::lock_guard<std::mutex> lock(g_threadsMutex);
+        g_unloading.store(true);
         dialogs = g_dialogWindows;
         threads.swap(g_threads);
     }
