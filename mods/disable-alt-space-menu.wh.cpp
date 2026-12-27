@@ -4,6 +4,8 @@
 // @description     Blocks the Windows Alt+Space system window menu (Restore/Move/Size) without interfering with launchers like Flow Launcher
 // @version         1.0.0
 // @author          Archi
+// @github          https://github.com/PanzerTankist
+// @license         MIT
 // @include         *
 // @compilerOptions -luser32
 // ==/WindhawkMod==
