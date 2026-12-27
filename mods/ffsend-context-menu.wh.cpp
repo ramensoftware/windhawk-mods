@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              ffsend-context-menu
 // @name            Context Menu: Send (ffsend)
-// @description     Adds "Send (ffsend)" directly inside the Explorer "Send to" ("Wyślij do") submenu with embedded cloud icon, live ping/uptime server selection from GitHub, pre-compression size check, .zip/.tar/.tar.gz/.7z archiving, dark mode, DPI scaling, and a real-time progress dialog.
+// @description     Adds "Send (ffsend)" to the Explorer "Send to" submenu with live GitHub ping/uptime server selection, .zip/.tar/.tar.gz/.7z archiving, dark mode, DPI scaling, and multi-language progress UI.
 // @version         0.4.1
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
