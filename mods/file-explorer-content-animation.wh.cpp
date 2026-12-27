@@ -531,6 +531,10 @@ static void LoadThemeMotions() {
 // -----------------------------------------------
 
 static std::unordered_set<HWND>       g_animating;
+#ifdef _WIN64
+static bool EntranceVisible(HWND view);
+static void FinishEntrance(HWND view);
+#endif
 struct SlideAnimation;
 static std::unordered_map<HWND, std::shared_ptr<SlideAnimation>> g_slides;
 static unsigned                       g_animationWorkers = 0;
@@ -5810,12 +5814,13 @@ static HWND ViewOf(void* itemsView) {
 static bool WheelZoom() {
     return GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_SHIFT) >= 0;
 }
-static bool CanAnimate(HWND view) {
+static bool CanAnimate(HWND view, bool replacesEntrance) {
     if (!IsWindowVisible(view) || GetForegroundWindow() != GetAncestor(view, GA_ROOT) ||
         !MotionEnabled() || !HasDirectUiPayload(view)) return false;
     BOOL animations = TRUE;
     SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
     if (!animations) return false;
+    if (replacesEntrance && EntranceVisible(view)) return true;
     std::lock_guard<std::mutex> lock(g_animMtx);
     return !g_animating.count(view); // a entrada da pasta ja cobre a troca
 }
@@ -5848,16 +5853,18 @@ static HWND EligibleView(void* itemsView) {
 }
 // change refaz o layout da lista; so a primeira troca de uma sequencia anima.
 // sameItems: Atualizar repetido traz a mesma lista, entao a transicao em andamento segue.
+// Ele esvazia a lista: no meio da entrada da pasta, toma o lugar dela.
 template <typename Change>
 static void Replace(HWND view, bool allowed, bool sameItems, PCWSTR reason, Change&& change) {
     ULONGLONG now = GetTickCount64();
     bool burst = lastView == view && now - lastAt < kBurstMs;
-    bool animate = allowed && !burst && CanAnimate(view);
+    bool animate = allowed && !burst && CanAnimate(view, sameItems);
     lastView = view;
     ULONGLONG readyAt = 0;
     uint64_t cover = 0;
     // Menu ainda aberto sobre a view: sem copia do antigo, so a entrada.
     if (animate) RaiseCurtain(view, readyAt, cover, nullptr, true);
+    if (animate && sameItems) FinishEntrance(view);
     if (animate || (burst && !sameItems)) CancelView(view);
     if (burst && !sameItems) DropCurtain(view);
     applying = true;
@@ -6129,6 +6136,17 @@ static void FinishSlide(const std::shared_ptr<SlideAnimation>& s,
     }
     g_animDoneCv.notify_all();
 }
+
+#ifdef _WIN64
+// Entrada DirectUI que ja mostra a pasta nova; antes do inicio a view esta oculta.
+static bool EntranceVisible(HWND view) {
+    auto s = FindSlide(view);
+    return s && s->started && s->info.nativePage && !s->finishing;
+}
+static void FinishEntrance(HWND view) {
+    if (auto s = FindSlide(view)) FinishSlide(s);
+}
+#endif
 
 // Roda ou barra sobre a pagina: a rolagem devolve as camadas sob a cortina que
 // acompanha o conteudo. Antes do inicio ainda nao ha camadas e a pagina aparece.
