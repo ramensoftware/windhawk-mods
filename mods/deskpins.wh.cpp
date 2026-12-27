@@ -6,7 +6,7 @@
 // @author          Tynfolz
 // @github          https://github.com/Tynfolz
 // @include         windhawk.exe
-// @compilerOptions -luser32 -lgdi32 -lshell32 -ldwmapi -lole32
+// @compilerOptions -luser32 -lgdi32 -lshell32 -ldwmapi
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -39,15 +39,16 @@ Right-click the tray icon for:
 
 ## Hotkeys
 
-Global hotkeys are configurable in the mod settings:
+No hotkeys are assigned by default. Global hotkeys can be set in the mod
+settings:
 
-- **Toggle pin mode** (`togglePinModeHotkey`, default `Ctrl+Alt+P`) - turns pin
-  mode on or off.
-- **Pin/unpin window under cursor** (`pinUnderCursorHotkey`, default
+- **Toggle pin mode** (`togglePinModeHotkey`, for example `Ctrl+Alt+P`) - turns
+  pin mode on or off.
+- **Pin/unpin window under cursor** (`pinUnderCursorHotkey`, for example
   `Ctrl+Alt+W`) - pins the window under the mouse cursor, or unpins it if it is
   already pinned.
-- **Unpin all windows** (`unpinAllHotkey`, default `Ctrl+Alt+U`) - removes all
-  pins.
+- **Unpin all windows** (`unpinAllHotkey`, for example `Ctrl+Alt+U`) - removes
+  all pins.
 
 Leave a field empty to disable that hotkey. Format: modifiers and a key joined
 by `+`, for example `Ctrl+Alt+P`, `Ctrl+Shift+F9`, or `Win+Alt+K`. Supported
@@ -60,7 +61,13 @@ Supported keys: `A`-`Z`, `0`-`9`, `F1`-`F24`, `Numpad0`-`Numpad9`, `Space`,
 `NumpadAdd`, `NumpadSubtract`, `NumpadMultiply`, `NumpadDivide`,
 `NumpadDecimal`, and punctuation by name (`Semicolon`, `Equals`, `Comma`,
 `Minus`, `Period`, `Slash`, `Backtick`, `LeftBracket`, `Backslash`,
-`RightBracket`, `Quote`). Function keys may also be used without a modifier.
+`RightBracket`, `Quote`). Function keys may also be used without a modifier;
+other keys require at least one modifier.
+
+Windows reports AltGr as Ctrl+Alt, so a hotkey using Ctrl+Alt also catches
+AltGr+key on keyboard layouts that use AltGr (for example `Ctrl+Alt+W` catches
+AltGr+W). Prefer a Win-based combination or a different modifier combination
+if you need those characters.
 
 If a hotkey is invalid or already used by another program, DeskPins shows a
 notification and keeps the other hotkeys working.
@@ -68,10 +75,16 @@ notification and keeps the other hotkeys working.
 ## How it differs from similar mods
 
 - **Always On Top Windows** pins and unpins the active window with a keyboard
-  shortcut and focuses on border highlighting, opacity and sounds. DeskPins
-  is mouse-driven: start pin mode from the tray, click the window you want,
-  and a pin icon appears on it so you can see what is pinned, drag the pin,
-  or click it to unpin.
+  shortcut or a system-menu entry and focuses on border highlighting, opacity
+  and sounds. DeskPins is mouse-driven: start pin mode from the tray, click
+  the window you want, and a pin icon appears on it so you can see what is
+  pinned, drag the pin, or click it to unpin.
+- **Vision** is a title-bar gesture mod for per-window opacity and dimming
+  that also offers an always-on-top gesture. It has no tray pin mode,
+  click-a-window selection, pin markers, or pin management.
+- **Middle Click Minimize** adds configurable title-bar middle-click actions,
+  including an optional always-on-top toggle. It does not show which windows
+  are pinned and has no mouse-driven pin mode or pin overlays.
 - **Window Rules** applies automatic rules to windows based on executable,
   class or title, where keeping a window on top is one of several rule
   actions. DeskPins is an interactive tool for pinning individual windows on
@@ -82,36 +95,45 @@ notification and keeps the other hotkeys working.
 - Pins are not persistent: unpinning (or disabling/unloading the mod) removes
   the always-on-top state from the windows. A window that was already topmost
   before being pinned stays topmost after unpinning.
-- Windows of elevated (administrator) apps can only be pinned if Windhawk
-  itself runs elevated.
+- Windows of apps running as administrator can't be pinned, unless you use
+  portable Windhawk started as administrator.
 - If Windows removes the topmost state from a pinned window, the mod puts it
-  back within a fraction of a second.
+  back, usually within a second.
+- Pin mode replaces the normal arrow pointer with the pin cursor. Other
+  pointer shapes (text I-beam, hand, resize arrows) stay as they are, but
+  clicking still pins the window. When pin mode ends, the cursor scheme is
+  reloaded from the current Windows pointer scheme.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- togglePinModeHotkey: "Ctrl+Alt+P"
+- togglePinModeHotkey: ""
   $name: Toggle pin mode hotkey
   $description: >-
     Global hotkey that turns pin mode on or off. Leave empty to disable.
     Format: modifiers and a key joined by '+', for example Ctrl+Alt+P,
-    Ctrl+Shift+F9, or Win+Alt+K. Modifiers: Ctrl, Alt, Shift, Win.
-- pinUnderCursorHotkey: "Ctrl+Alt+W"
+    Ctrl+Shift+F9, or Win+Alt+K. Modifiers: Ctrl, Alt, Shift, Win; without a
+    modifier only F1-F24 are allowed. Note: Windows reports AltGr as Ctrl+Alt,
+    so a Ctrl+Alt hotkey also catches AltGr characters on layouts that use
+    AltGr.
+- pinUnderCursorHotkey: ""
   $name: Pin/unpin window under cursor hotkey
   $description: >-
     Pins the window under the mouse cursor, or unpins it if it is already
-    pinned. Leave empty to disable. Format is the same as above.
-- unpinAllHotkey: "Ctrl+Alt+U"
+    pinned. Leave empty to disable. Same format and AltGr note as above.
+- unpinAllHotkey: ""
   $name: Unpin all windows hotkey
   $description: >-
-    Removes all pins. Leave empty to disable. Format is the same as above.
+    Removes all pins. Leave empty to disable. Same format and AltGr note as
+    above.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <shellapi.h>
 #include <dwmapi.h>
+#include <windhawk_utils.h>
 #include <atomic>
 #include <cmath>
 #include <map>
@@ -120,6 +142,12 @@ notification and keeps the other hotkeys working.
 
 #ifndef OCR_NORMAL
 #define OCR_NORMAL 32512  // IDC_ARROW
+#endif
+#ifndef EVENT_OBJECT_CLOAKED
+#define EVENT_OBJECT_CLOAKED 0x8017
+#endif
+#ifndef EVENT_OBJECT_UNCLOAKED
+#define EVENT_OBJECT_UNCLOAKED 0x8018
 #endif
 
 // ---------------------------------------------------------------------------
@@ -130,7 +158,11 @@ static const WCHAR kHostClass[] = L"DeskPinsWindhawkHost";
 static const WCHAR kPinClass[] = L"DeskPinsWindhawkPin";
 
 static const UINT kTrayId = 1;
-static const UINT_PTR kMainTimerId = 1;
+static const UINT_PTR kMaintenanceTimerId = 1;
+static const UINT_PTR kTrayRetryTimerId = 2;
+static const UINT kMaintenanceTimerIntervalMs = 1000;
+static const UINT kTrayRetryIntervalMs = 1000;
+static const int kTrayRetryMaxAttempts = 5;
 static const UINT kMouseHookOnMsg = WM_APP + 1;
 
 static const UINT WM_APP_TRAY = WM_APP + 10;
@@ -154,9 +186,13 @@ static std::atomic<bool> g_pinMode{false};
 static HICON g_trayIcon = nullptr;
 static bool g_trayIconOwned = false;
 static bool g_trayAdded = false;
-static int g_trayRetryTicks = 0;
-static bool g_trayGaveUp = false;
-static bool g_mainTimerActive = false;
+static int g_trayRetryAttempts = 0;
+static bool g_trayRetryScheduled = false;
+
+static bool g_maintenanceTimerActive = false;
+static HWINEVENTHOOK g_pinHooks[8] = {};
+static int g_pinHookCount = 0;
+static bool g_pinTrackingActive = false;
 
 // Mouse hook thread.
 static HANDLE g_mouseThread = nullptr;
@@ -394,30 +430,16 @@ static void CleanupPinImages() {
 // Window helpers
 // ---------------------------------------------------------------------------
 
-// Makes the calling thread per-monitor DPI aware (v2), so that coordinates
-// from the mouse hook, window rectangles and window creation all use physical
-// pixels on every monitor.
-static void EnablePerMonitorDpiAwareness() {
-    if (HMODULE u32 = GetModuleHandleW(L"user32.dll")) {
-        using SetThreadDpiAwarenessContext_t = HANDLE(WINAPI*)(HANDLE);
-        auto fn = (SetThreadDpiAwarenessContext_t)GetProcAddress(
-            u32, "SetThreadDpiAwarenessContext");
-        if (fn) fn((HANDLE)(INT_PTR)-4);
-    }
+static UINT GetWindowDpiSafe(HWND hwnd) {
+    UINT dpi = GetDpiForWindow(hwnd);
+    return (dpi >= 72 && dpi <= 480) ? dpi : 96;
 }
 
-static UINT GetWindowDpiSafe(HWND hwnd) {
-    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
-    static GetDpiForWindow_t s_getDpiForWindow = (GetDpiForWindow_t)GetProcAddress(
-        GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
-    if (s_getDpiForWindow) {
-        UINT dpi = s_getDpiForWindow(hwnd);
-        if (dpi >= 72 && dpi <= 480) return dpi;
-    }
-    HDC dc = GetDC(nullptr);
-    UINT dpi = dc ? (UINT)GetDeviceCaps(dc, LOGPIXELSX) : 96;
-    if (dc) ReleaseDC(nullptr, dc);
-    return (dpi >= 72 && dpi <= 480) ? dpi : 96;
+static int PinSizeForDpi(UINT dpi) {
+    int size = MulDiv(32, (int)dpi, 96);
+    if (size < 20) size = 20;
+    if (size > 96) size = 96;
+    return size;
 }
 
 static bool IsWindowCloaked(HWND hwnd) {
@@ -535,9 +557,13 @@ static bool TryAddTrayIcon() {
 
     if (Shell_NotifyIconW(NIM_ADD, &nid)) {
         g_trayAdded = true;
+        nid.uVersion = NOTIFYICON_VERSION_4;
+        if (!Shell_NotifyIconW(NIM_SETVERSION, &nid)) {
+            Wh_Log(L"Shell_NotifyIconW(NIM_SETVERSION) failed: %lu", GetLastError());
+        }
         return true;
     }
-    Wh_Log(L"[deskpins] Shell_NotifyIconW(NIM_ADD) failed: %lu", GetLastError());
+    Wh_Log(L"Shell_NotifyIconW(NIM_ADD) failed: %lu", GetLastError());
     return false;
 }
 
@@ -565,6 +591,27 @@ static void ShowBalloon(const WCHAR* title, const WCHAR* text, DWORD flags) {
     Shell_NotifyIconW(NIM_MODIFY, &nid);
 }
 
+static void CancelTrayRetry() {
+    if (g_hostWnd && g_trayRetryScheduled) {
+        KillTimer(g_hostWnd, kTrayRetryTimerId);
+    }
+    g_trayRetryScheduled = false;
+}
+
+static void ScheduleTrayRetry() {
+    if (!g_hostWnd || g_trayAdded || g_trayRetryScheduled) return;
+    if (g_trayRetryAttempts >= kTrayRetryMaxAttempts) {
+        // Explorer broadcasts TaskbarCreated when its taskbar is ready; that
+        // resets the attempts and tries again.
+        Wh_Log(L"giving up tray icon retries until TaskbarCreated");
+        return;
+    }
+    ++g_trayRetryAttempts;
+    g_trayRetryScheduled =
+        SetTimer(g_hostWnd, kTrayRetryTimerId, kTrayRetryIntervalMs, nullptr) !=
+        0;
+}
+
 // ---------------------------------------------------------------------------
 // Pins
 // ---------------------------------------------------------------------------
@@ -587,21 +634,64 @@ static std::map<HWND, HWND> g_overlayToTarget;      // key: overlay window
 
 static void SetPinMode(bool enable);
 static void DestroyPin(HWND target, bool restoreTopmost);
-static void UpdateMainTimer();
+static void UpdatePinTracking();
+static void CALLBACK WinEventProc(HWINEVENTHOOK hook, DWORD event, HWND hwnd,
+                                  LONG idObject, LONG idChild,
+                                  DWORD idEventThread, DWORD eventTime);
 
-// The 33 ms timer is only active while pins exist or while the tray icon needs
-// to be retried. With no pins and a visible tray icon, the mod is fully
-// event-driven.
-static void UpdateMainTimer() {
+static void InstallPinTracking() {
+    if (g_pinTrackingActive) return;
+    g_pinTrackingActive = true;
+    static const struct {
+        DWORD minEvent;
+        DWORD maxEvent;
+    } kRanges[] = {
+        {EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND},
+        {EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND},
+        {EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND},
+        {EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE},
+        {EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE},
+        {EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED},
+    };
+    for (const auto& range : kRanges) {
+        if (g_pinHookCount >= ARRAYSIZE(g_pinHooks)) break;
+        HWINEVENTHOOK hook = SetWinEventHook(
+            range.minEvent, range.maxEvent, nullptr, WinEventProc, 0, 0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        if (hook) {
+            g_pinHooks[g_pinHookCount++] = hook;
+        } else {
+            Wh_Log(L"SetWinEventHook failed: %lu", GetLastError());
+        }
+    }
+}
+
+static void UninstallPinTracking() {
+    for (int i = 0; i < g_pinHookCount; ++i) {
+        UnhookWinEvent(g_pinHooks[i]);
+        g_pinHooks[i] = nullptr;
+    }
+    g_pinHookCount = 0;
+    g_pinTrackingActive = false;
+}
+
+// WinEvent hooks and the 1-second maintenance timer are only active while at
+// least one window is pinned. With no pins, the mod is fully event-driven.
+static void UpdatePinTracking() {
     if (!g_hostWnd) return;
-    bool needTimer =
-        !g_pins.empty() || (!g_trayAdded && !g_trayGaveUp);
-    if (needTimer && !g_mainTimerActive) {
-        g_mainTimerActive =
-            SetTimer(g_hostWnd, kMainTimerId, 33, nullptr) != 0;
-    } else if (!needTimer && g_mainTimerActive) {
-        KillTimer(g_hostWnd, kMainTimerId);
-        g_mainTimerActive = false;
+    if (!g_pins.empty()) {
+        InstallPinTracking();
+        if (!g_maintenanceTimerActive) {
+            g_maintenanceTimerActive =
+                SetTimer(g_hostWnd, kMaintenanceTimerId,
+                         kMaintenanceTimerIntervalMs, nullptr) != 0;
+        }
+    } else {
+        if (g_maintenanceTimerActive) {
+            KillTimer(g_hostWnd, kMaintenanceTimerId);
+            g_maintenanceTimerActive = false;
+        }
+        UninstallPinTracking();
     }
 }
 
@@ -622,10 +712,20 @@ static void UpdateOnePin(HWND target) {
         return;
     }
 
-    // Keep the target topmost.
+    // Keep the target topmost. Async so a hung target can't block the UI
+    // thread (or unload).
     if ((GetWindowLongPtrW(target, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0) {
         SetWindowPos(target, HWND_TOPMOST, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                         SWP_ASYNCWINDOWPOS);
+    }
+
+    // Follow the target window if it moves to a monitor with another DPI.
+    int newSize = PinSizeForDpi(GetWindowDpiSafe(target));
+    if (newSize != pin.size) {
+        pin.offset.x = MulDiv(pin.offset.x, newSize, pin.size);
+        pin.offset.y = MulDiv(pin.offset.y, newSize, pin.size);
+        pin.size = newSize;
     }
 
     int w = rc.right - rc.left;
@@ -661,7 +761,7 @@ static void UpdateOnePin(HWND target) {
     POINT src = {0, 0};
     BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     if (!UpdateLayeredWindow(pin.overlay, nullptr, &dst, &sz, img->dc, &src, 0, &bf, ULW_ALPHA)) {
-        Wh_Log(L"[deskpins] UpdateLayeredWindow failed: %lu", GetLastError());
+        Wh_Log(L"UpdateLayeredWindow failed: %lu", GetLastError());
     }
     pin.lastPos = dst;
 }
@@ -679,27 +779,27 @@ static bool PinWindow(HWND target, POINT clickPt) {
     if (!wasTopmost) {
         if (!SetWindowPos(target, HWND_TOPMOST, 0, 0, 0, 0,
                           SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)) {
-            Wh_Log(L"[deskpins] SetWindowPos(HWND_TOPMOST) failed for %p: %lu",
+            Wh_Log(L"SetWindowPos(HWND_TOPMOST) failed for %p: %lu",
                    target, GetLastError());
-            ShowBalloon(L"DeskPins",
-                        L"Could not pin this window. If the app runs as administrator, "
-                        L"run Windhawk as administrator too.",
-                        NIIF_WARNING);
+            ShowBalloon(
+                L"DeskPins",
+                L"Could not pin this window. Apps running as administrator can "
+                L"only be pinned with portable Windhawk started as administrator.",
+                NIIF_WARNING);
             SetPinMode(false);
             return false;
         }
     }
 
     UINT dpi = GetWindowDpiSafe(target);
-    int size = MulDiv(32, (int)dpi, 96);
-    if (size < 20) size = 20;
-    if (size > 96) size = 96;
+    int size = PinSizeForDpi(dpi);
 
     RECT rc = {};
     if (!GetTargetRect(target, &rc)) {
         if (!wasTopmost) {
             SetWindowPos(target, HWND_NOTOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                             SWP_ASYNCWINDOWPOS);
         }
         return false;
     }
@@ -721,10 +821,11 @@ static bool PinWindow(HWND target, POINT clickPt) {
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
         kPinClass, L"", WS_POPUP, 0, 0, size, size, nullptr, nullptr, g_hinst, nullptr);
     if (!overlay) {
-        Wh_Log(L"[deskpins] failed to create pin overlay: %lu", GetLastError());
+        Wh_Log(L"failed to create pin overlay: %lu", GetLastError());
         if (!wasTopmost) {
             SetWindowPos(target, HWND_NOTOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                             SWP_ASYNCWINDOWPOS);
         }
         return false;
     }
@@ -740,7 +841,7 @@ static bool PinWindow(HWND target, POINT clickPt) {
     g_overlayToTarget[overlay] = target;
 
     UpdateOnePin(target);
-    UpdateMainTimer();
+    UpdatePinTracking();
     SetPinMode(false);
     return true;
 }
@@ -756,12 +857,13 @@ static void DestroyPin(HWND target, bool restoreTopmost) {
     }
     g_overlayToTarget.erase(pin.overlay);
     g_pins.erase(it);
-    UpdateMainTimer();
+    UpdatePinTracking();
 
     if (restoreTopmost && !pin.wasTopmost && IsWindow(target)) {
         if ((GetWindowLongPtrW(target, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0) {
             SetWindowPos(target, HWND_NOTOPMOST, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
+                             SWP_ASYNCWINDOWPOS);
         }
     }
 }
@@ -774,27 +876,44 @@ static void UnpinAll() {
 }
 
 static void MaintainPins() {
-    if (!g_trayAdded && !g_trayGaveUp && g_hostWnd) {
-        if (++g_trayRetryTicks >= 40) {
-            g_trayRetryTicks = 0;
-            if (!TryAddTrayIcon()) {
-                // Explorer will broadcast TaskbarCreated once its taskbar is
-                // ready, which re-enables the retries.
-                g_trayGaveUp = true;
-            }
+    std::vector<HWND> targets;
+    targets.reserve(g_pins.size());
+    for (auto& kv : g_pins) targets.push_back(kv.first);
+
+    for (HWND target : targets) {
+        if (!IsWindow(target)) {
+            DestroyPin(target, false);
+        } else {
+            UpdateOnePin(target);
         }
+    }
+    UpdatePinTracking();
+}
+
+static void CALLBACK WinEventProc(HWINEVENTHOOK,
+                                  DWORD event,
+                                  HWND hwnd,
+                                  LONG idObject,
+                                  LONG idChild,
+                                  DWORD,
+                                  DWORD) {
+    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) return;
+
+    if (event == EVENT_SYSTEM_FOREGROUND) {
+        // A pinned window may have been raised above its overlay.
+        std::vector<HWND> targets;
+        targets.reserve(g_pins.size());
+        for (auto& kv : g_pins) targets.push_back(kv.first);
+        for (HWND target : targets) UpdateOnePin(target);
+        return;
     }
 
-    std::vector<HWND> dead;
-    for (auto& kv : g_pins) {
-        if (!IsWindow(kv.first)) {
-            dead.push_back(kv.first);
-        } else {
-            UpdateOnePin(kv.first);
-        }
+    if (g_pins.find(hwnd) == g_pins.end()) return;
+    if (event == EVENT_OBJECT_DESTROY) {
+        DestroyPin(hwnd, false);
+    } else {
+        UpdateOnePin(hwnd);
     }
-    for (HWND target : dead) DestroyPin(target, false);
-    UpdateMainTimer();
 }
 
 // Pin overlay window procedure.
@@ -886,17 +1005,13 @@ static void SetPinMode(bool enable) {
 
     if (enable) {
         // Replace the normal arrow cursor with the pin cursor.
-        HDC screen = GetDC(nullptr);
-        int dpi = screen ? GetDeviceCaps(screen, LOGPIXELSX) : 96;
-        if (screen) ReleaseDC(nullptr, screen);
+        UINT dpi = GetDpiForSystem();
         if (dpi < 72 || dpi > 480) dpi = 96;
-        int size = MulDiv(32, dpi, 96);
-        if (size < 20) size = 20;
-        if (size > 96) size = 96;
+        int size = PinSizeForDpi(dpi);
         HICON cursor = CreatePinIcon(size, size / 2, MulDiv(30, size, 32), true);
         if (cursor) {
             if (!SetSystemCursor(cursor, OCR_NORMAL)) {
-                Wh_Log(L"[deskpins] SetSystemCursor failed: %lu", GetLastError());
+                Wh_Log(L"SetSystemCursor failed: %lu", GetLastError());
                 DestroyIcon(cursor);
             }
         }
@@ -915,31 +1030,32 @@ static void SetPinMode(bool enable) {
 }
 
 static LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wp, LPARAM lp) {
-    if (code == HC_ACTION && g_pinMode.load(std::memory_order_relaxed)) {
-        const MSLLHOOKSTRUCT* ms = (const MSLLHOOKSTRUCT*)lp;
-        if (wp == WM_LBUTTONDOWN) {
-            HWND target = TargetWindowAt(ms->pt);
-            if (target) {
+    if (code == HC_ACTION) {
+        // Always finish swallowing the matching button-up, even if pin mode
+        // was turned off while the button was held down. Otherwise the target
+        // gets a button-up without a button-down (or opens its context menu).
+        if (g_swallowNextUp && (wp == WM_LBUTTONUP || wp == WM_RBUTTONUP)) {
+            g_swallowNextUp = false;
+            if (!g_pinMode.load(std::memory_order_relaxed)) {
+                PostThreadMessageW(GetCurrentThreadId(), kMouseHookOnMsg, 0, 0);
+            }
+            return 1;
+        }
+
+        if (g_pinMode.load(std::memory_order_relaxed)) {
+            const MSLLHOOKSTRUCT* ms = (const MSLLHOOKSTRUCT*)lp;
+            if (wp == WM_LBUTTONDOWN) {
+                HWND target = TargetWindowAt(ms->pt);
+                if (target) {
+                    g_swallowNextUp = true;
+                    PostMessageW(g_hostWnd, WM_APP_PIN_AT, (WPARAM)target,
+                                 (LPARAM)MAKELPARAM((short)ms->pt.x,
+                                                    (short)ms->pt.y));
+                    return 1;
+                }
+            } else if (wp == WM_RBUTTONDOWN) {
                 g_swallowNextUp = true;
-                PostMessageW(g_hostWnd, WM_APP_PIN_AT, (WPARAM)target,
-                             (LPARAM)MAKELPARAM((short)ms->pt.x, (short)ms->pt.y));
-                return 1;
-            }
-        } else if (wp == WM_LBUTTONUP) {
-            if (g_swallowNextUp) {
-                g_swallowNextUp = false;
-                return 1;
-            }
-        } else if (wp == WM_RBUTTONDOWN) {
-            HWND target = TargetWindowAt(ms->pt);
-            PostMessageW(g_hostWnd, WM_APP_CANCEL, 0, 0);
-            if (target) {
-                g_swallowNextUp = true;
-                return 1;
-            }
-        } else if (wp == WM_RBUTTONUP) {
-            if (g_swallowNextUp) {
-                g_swallowNextUp = false;
+                PostMessageW(g_hostWnd, WM_APP_CANCEL, 0, 0);
                 return 1;
             }
         }
@@ -948,7 +1064,6 @@ static LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wp, LPARAM lp) {
 }
 
 static DWORD WINAPI MouseThread(LPVOID) {
-    EnablePerMonitorDpiAwareness();
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
     if (g_mouseReady) SetEvent(g_mouseReady);
@@ -960,13 +1075,12 @@ static DWORD WINAPI MouseThread(LPVOID) {
                 g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouseProc,
                                                 GetModuleHandleW(nullptr), 0);
                 if (!g_mouseHook) {
-                    Wh_Log(L"[deskpins] SetWindowsHookExW(WH_MOUSE_LL) failed: %lu",
+                    Wh_Log(L"SetWindowsHookExW(WH_MOUSE_LL) failed: %lu",
                            GetLastError());
                 }
-            } else if (!want && g_mouseHook) {
+            } else if (!want && g_mouseHook && !g_swallowNextUp) {
                 UnhookWindowsHookEx(g_mouseHook);
                 g_mouseHook = nullptr;
-                g_swallowNextUp = false;
             }
         }
     }
@@ -981,12 +1095,12 @@ static DWORD WINAPI MouseThread(LPVOID) {
 static bool StartMouseThread() {
     g_mouseReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_mouseReady) {
-        Wh_Log(L"[deskpins] failed to create the mouse thread event");
+        Wh_Log(L"failed to create the mouse thread event");
         return false;
     }
     g_mouseThread = CreateThread(nullptr, 0, MouseThread, nullptr, 0, &g_mouseThreadId);
     if (!g_mouseThread) {
-        Wh_Log(L"[deskpins] failed to start the mouse hook thread: %lu", GetLastError());
+        Wh_Log(L"failed to start the mouse hook thread: %lu", GetLastError());
         CloseHandle(g_mouseReady);
         g_mouseReady = nullptr;
         return false;
@@ -1001,7 +1115,7 @@ static void StopMouseThread() {
     if (g_mouseThread) {
         PostThreadMessageW(g_mouseThreadId, WM_QUIT, 0, 0);
         if (WaitForSingleObject(g_mouseThread, 3000) == WAIT_TIMEOUT) {
-            Wh_Log(L"[deskpins] mouse hook thread did not stop in time");
+            Wh_Log(L"mouse hook thread did not stop in time");
         }
         CloseHandle(g_mouseThread);
         g_mouseThread = nullptr;
@@ -1262,6 +1376,9 @@ static bool ParseHotkey(const WCHAR* spec, UINT* outMods, UINT* outVk) {
     }
 
     if (!haveKey) return false;
+    // A key without a modifier would grab a normal typing key globally, so
+    // only function keys are allowed without a modifier.
+    if (mods == 0 && (vk < VK_F1 || vk > VK_F24)) return false;
     *outMods = mods;
     *outVk = vk;
     return true;
@@ -1283,12 +1400,12 @@ static void ReloadHotkeys() {
     std::wstring problems;
     for (int i = 0; i < kHotkeyActionCount; ++i) {
         g_hotkeyLabels[i].clear();
-        PCWSTR raw = Wh_GetStringSetting(kHotkeyActions[i].settingName);
-        std::wstring text = TrimHotkeyText(raw);
-        if (raw) Wh_FreeStringSetting(raw);
+        auto raw =
+            WindhawkUtils::StringSetting::make(kHotkeyActions[i].settingName);
+        std::wstring text = TrimHotkeyText(raw.get());
 
         if (text.empty()) {
-            Wh_Log(L"[deskpins] hotkey for %s is disabled",
+            Wh_Log(L"hotkey for %s is disabled",
                    kHotkeyActions[i].label);
             continue;
         }
@@ -1296,7 +1413,7 @@ static void ReloadHotkeys() {
         UINT mods = 0;
         UINT vk = 0;
         if (!ParseHotkey(text.c_str(), &mods, &vk)) {
-            Wh_Log(L"[deskpins] invalid hotkey for %s: %s",
+            Wh_Log(L"invalid hotkey for %s: %s",
                    kHotkeyActions[i].label, text.c_str());
             if (!problems.empty()) problems += L"\n";
             problems += text + L" (invalid)";
@@ -1306,7 +1423,7 @@ static void ReloadHotkeys() {
         int id = kHotkeyIdBase + i;
         if (!RegisterHotKey(g_hostWnd, id, mods | MOD_NOREPEAT, vk)) {
             DWORD err = GetLastError();
-            Wh_Log(L"[deskpins] RegisterHotKey failed for %s (%s): %lu",
+            Wh_Log(L"RegisterHotKey failed for %s (%s): %lu",
                    kHotkeyActions[i].label, text.c_str(), err);
             if (!problems.empty()) problems += L"\n";
             problems += text + (err == ERROR_HOTKEY_ALREADY_REGISTERED
@@ -1319,7 +1436,7 @@ static void ReloadHotkeys() {
         g_hotkeys[i].mods = mods;
         g_hotkeys[i].vk = vk;
         g_hotkeyLabels[i] = text;
-        Wh_Log(L"[deskpins] hotkey %s registered for %s", text.c_str(),
+        Wh_Log(L"hotkey %s registered for %s", text.c_str(),
                kHotkeyActions[i].label);
     }
 
@@ -1366,7 +1483,7 @@ static void AppendHotkeyMenuItem(HMENU menu, UINT flags, UINT_PTR id,
     AppendMenuW(menu, flags, id, label.c_str());
 }
 
-static void ShowTrayMenu() {
+static void ShowTrayMenu(POINT pt) {
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
     AppendHotkeyMenuItem(menu,
@@ -1378,8 +1495,6 @@ static void ShowTrayMenu() {
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, L"DeskPins for Windhawk");
 
-    POINT pt = {};
-    GetCursorPos(&pt);
     SetForegroundWindow(g_hostWnd);
     UINT cmd = (UINT)TrackPopupMenu(
         menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, 0, g_hostWnd, nullptr);
@@ -1394,28 +1509,32 @@ static LRESULT CALLBACK HostWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (g_msgTaskbarCreated && msg == g_msgTaskbarCreated) {
         // Explorer restarted; re-add the tray icon.
         g_trayAdded = false;
-        g_trayRetryTicks = 0;
-        g_trayGaveUp = false;
-        TryAddTrayIcon();
-        UpdateMainTimer();
+        g_trayRetryAttempts = 0;
+        CancelTrayRetry();
+        if (!TryAddTrayIcon()) ScheduleTrayRetry();
         return 0;
     }
 
     switch (msg) {
-        case WM_APP_TRAY:
-            if (lp == WM_LBUTTONUP) {
+        case WM_APP_TRAY: {
+            // NOTIFYICON_VERSION_4: LOWORD(lp) is the notification event and
+            // for WM_CONTEXTMENU, wParam holds the x/y anchor coordinates.
+            UINT event = LOWORD(lp);
+            if (event == NIN_SELECT || event == NIN_KEYSELECT ||
+                event == WM_LBUTTONUP) {
                 TogglePinMode();
-            } else if (lp == WM_RBUTTONUP || lp == WM_CONTEXTMENU) {
-                // Guard against a duplicate menu message (WM_RBUTTONUP followed
-                // by WM_CONTEXTMENU).
-                static DWORD s_lastMenuTick = 0;
-                DWORD now = GetTickCount();
-                if (now - s_lastMenuTick > 150) {
-                    s_lastMenuTick = now;
-                    ShowTrayMenu();
+            } else if (event == WM_CONTEXTMENU || event == WM_RBUTTONUP) {
+                POINT pt = {};
+                if (event == WM_CONTEXTMENU) {
+                    pt.x = (int)(short)LOWORD(wp);
+                    pt.y = (int)(short)HIWORD(wp);
+                } else {
+                    GetCursorPos(&pt);
                 }
+                ShowTrayMenu(pt);
             }
             return 0;
+        }
 
         case WM_APP_PIN_AT: {
             POINT pt = {};
@@ -1443,11 +1562,18 @@ static LRESULT CALLBACK HostWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
 
         case WM_TIMER:
-            if (wp == kMainTimerId) MaintainPins();
+            if (wp == kMaintenanceTimerId) {
+                MaintainPins();
+            } else if (wp == kTrayRetryTimerId) {
+                g_trayRetryScheduled = false;
+                if (!TryAddTrayIcon()) ScheduleTrayRetry();
+            }
             return 0;
 
         case WM_APP_QUIT:
-            DestroyWindow(wnd);
+            // Leave the window alive until MainThread finishes its teardown
+            // (timers, hotkeys, tray icon, pins and window classes).
+            PostQuitMessage(0);
             return 0;
 
         case WM_DESTROY:
@@ -1462,10 +1588,6 @@ static HANDLE g_mainReady = nullptr;
 static bool g_mainStartOk = false;
 
 static DWORD WINAPI MainThread(LPVOID) {
-    // Per-monitor v2 DPI awareness for the windows created here.
-    EnablePerMonitorDpiAwareness();
-
-    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     g_hinst = GetModuleHandleW(nullptr);
     g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     // Restore the default cursor scheme in case a previous run left the pin cursor.
@@ -1479,7 +1601,7 @@ static DWORD WINAPI MainThread(LPVOID) {
     wc.hInstance = g_hinst;
     wc.lpszClassName = kHostClass;
     if (!RegisterClassExW(&wc)) {
-        Wh_Log(L"[deskpins] RegisterClassExW(host) failed: %lu", GetLastError());
+        Wh_Log(L"RegisterClassExW(host) failed: %lu", GetLastError());
         ok = false;
     }
 
@@ -1490,7 +1612,7 @@ static DWORD WINAPI MainThread(LPVOID) {
         pc.hInstance = g_hinst;
         pc.lpszClassName = kPinClass;
         if (!RegisterClassExW(&pc)) {
-            Wh_Log(L"[deskpins] RegisterClassExW(pin) failed: %lu", GetLastError());
+            Wh_Log(L"RegisterClassExW(pin) failed: %lu", GetLastError());
             UnregisterClassW(kHostClass, g_hinst);
             ok = false;
         }
@@ -1504,7 +1626,7 @@ static DWORD WINAPI MainThread(LPVOID) {
                                     WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
                                     g_hinst, nullptr);
         if (!g_hostWnd) {
-            Wh_Log(L"[deskpins] failed to create the host window: %lu", GetLastError());
+            Wh_Log(L"failed to create the host window: %lu", GetLastError());
             UnregisterClassW(kPinClass, g_hinst);
             UnregisterClassW(kHostClass, g_hinst);
             ok = false;
@@ -1514,15 +1636,14 @@ static DWORD WINAPI MainThread(LPVOID) {
     g_mainStartOk = ok;
     if (g_mainReady) SetEvent(g_mainReady);
     if (!ok) {
-        if (SUCCEEDED(com)) CoUninitialize();
         return 0;
     }
 
     StartMouseThread();
     TryAddTrayIcon();
+    if (!g_trayAdded) ScheduleTrayRetry();
     ReloadHotkeys();
-    UpdateMainTimer();
-    Wh_Log(L"[deskpins] started");
+    Wh_Log(L"started");
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -1530,15 +1651,19 @@ static DWORD WINAPI MainThread(LPVOID) {
         DispatchMessageW(&msg);
     }
 
-    // Teardown.
-    if (g_mainTimerActive) {
-        KillTimer(g_hostWnd, kMainTimerId);
-        g_mainTimerActive = false;
-    }
+    // Teardown. The host window is still alive here: WM_APP_QUIT only posted
+    // WM_QUIT, so timers, hotkeys, the tray icon and pins can be cleaned up
+    // using a valid window.
+    CancelTrayRetry();
     UnregisterHotkeys();
     SetPinMode(false);
     StopMouseThread();
     UnpinAll();
+    if (g_maintenanceTimerActive) {
+        KillTimer(g_hostWnd, kMaintenanceTimerId);
+        g_maintenanceTimerActive = false;
+    }
+    UninstallPinTracking();
     RemoveTrayIcon();
     if (IsWindow(g_hostWnd)) DestroyWindow(g_hostWnd);
     g_hostWnd = nullptr;
@@ -1550,21 +1675,20 @@ static DWORD WINAPI MainThread(LPVOID) {
     }
     UnregisterClassW(kPinClass, g_hinst);
     UnregisterClassW(kHostClass, g_hinst);
-    if (SUCCEEDED(com)) CoUninitialize();
-    Wh_Log(L"[deskpins] stopped");
+    Wh_Log(L"stopped");
     return 0;
 }
 
 // ----- Tool mod lifecycle -----
 
 BOOL WhTool_ModInit() {
-    Wh_Log(L"[deskpins] initializing");
+    Wh_Log(L"initializing");
     g_mainReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (g_mainReady) {
         g_mainThread = CreateThread(nullptr, 0, MainThread, nullptr, 0, nullptr);
     }
     if (!g_mainThread) {
-        Wh_Log(L"[deskpins] failed to start the main thread");
+        Wh_Log(L"failed to start the main thread");
         if (g_mainReady) CloseHandle(g_mainReady);
         g_mainReady = nullptr;
         return FALSE;
@@ -1582,14 +1706,14 @@ BOOL WhTool_ModInit() {
 }
 
 void WhTool_ModSettingsChanged() {
-    Wh_Log(L"[deskpins] settings changed");
+    Wh_Log(L"settings changed");
     if (g_hostWnd) {
         PostMessageW(g_hostWnd, WM_APP_RELOAD_HOTKEYS, 0, 0);
     }
 }
 
 void WhTool_ModUninit() {
-    Wh_Log(L"[deskpins] unloading");
+    Wh_Log(L"unloading");
     if (g_hostWnd) {
         PostMessageW(g_hostWnd, WM_APP_QUIT, 0, 0);
     }
@@ -1598,7 +1722,7 @@ void WhTool_ModUninit() {
         CloseHandle(g_mainThread);
         g_mainThread = nullptr;
     }
-    Wh_Log(L"[deskpins] unloaded");
+    Wh_Log(L"unloaded");
 }
 
 // clang-format off
