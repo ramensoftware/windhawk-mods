@@ -5883,20 +5883,29 @@ static HWND EligibleView(void* itemsView) {
         stopping.load(std::memory_order_acquire) || g_unloading.load(std::memory_order_acquire)) return nullptr;
     return ViewOf(itemsView);
 }
+static bool Running(HWND view) {
+    for (Group& group : groups)
+        if (Owned(group) && group.view == view && group.content && !group.canceling && !group.repairing) return true;
+    return false;
+}
 // change refaz o layout da lista; so a primeira troca de uma sequencia anima.
 // sameItems: Atualizar repetido traz a mesma lista, entao a transicao em andamento segue.
 // Ele esvazia a lista: no meio da entrada da pasta, toma o lugar dela.
 template <typename Change>
 static void Replace(HWND view, bool allowed, bool sameItems, PCWSTR reason, Change&& change) {
     ULONGLONG now = GetTickCount64();
-    bool burst = lastView == view && now - lastAt < kBurstMs;
+    // Clicar de novo na pasta aberta e uma navegacao, que ja encerrou a transicao anterior.
+    bool burst = lastView == view && now - lastAt < kBurstMs && (!sameItems || Running(view));
     bool animate = allowed && !burst && CanAnimate(view, sameItems);
     lastView = view;
     ULONGLONG readyAt = 0;
     uint64_t cover = 0;
     // Menu ainda aberto sobre a view: sem copia do antigo, so a entrada.
     if (animate) RaiseCurtain(view, readyAt, cover, nullptr, true);
-    if (animate && sameItems) FinishEntrance(view);
+    if (animate && sameItems) {
+        FinishEntrance(view);
+        DropOverlay(GetAncestor(view, GA_ROOT)); // copia da navegacao: a pasta e a mesma
+    }
     if (animate || (burst && !sameItems)) CancelView(view);
     if (burst && !sameItems) DropCurtain(view);
     applying = true;
