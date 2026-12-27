@@ -4,7 +4,7 @@
 // @description     Automatic SteelSeries Sonar preset switching per game — spatial audio, volume boost, mic processing and Discord echo fix included
 // @version         1.2
 // @author          Axsayber
-// @github          https://github.com/Axsayber/sonar-manager
+// @github          https://github.com/Axsayber
 // @include         windhawk.exe
 // @compilerOptions   -liphlpapi -lwininet -lversion -lole32 -luuid
 // ==/WindhawkMod==
@@ -253,12 +253,10 @@
 /*
 # Sonar Manager
 
-[![Source code on GitHub](https://img.shields.io/badge/source-GitHub-181717?logo=github&logoColor=white)](https://github.com/Axsayber/sonar-manager)
-[![Report an issue](https://img.shields.io/badge/issues-welcome-d73a4a?logo=github&logoColor=white)](https://github.com/Axsayber/sonar-manager/issues)
-
 Watches running processes and switches the **game channel** preset in
 SteelSeries Sonar to match the game you are playing. When no mapped game is
-running, it can restore a default preset (or leave Sonar alone).
+running, it can restore a default preset (or leave Sonar alone). Source code &
+issue tracker: <https://github.com/Axsayber/sonar-manager>.
 
 ![Sonar Manager — how it works](https://raw.githubusercontent.com/Axsayber/windhawk-mods/main/mods/images/sonar-manager-how-it-works.png)
 
