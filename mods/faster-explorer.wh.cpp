@@ -2,13 +2,13 @@
 // @id              faster-explorer
 // @name            FasterExplorer
 // @description     Removes the hover and selection lag on desktops with many icons (Windows 10 x64)
-// @version         1.0.1
+// @version         1.0.2
 // @author          soshin1337
 // @github          https://github.com/soshin1337
 // @homepage        https://github.com/soshin1337/FasterExplorer
 // @include         explorer.exe
 // @architecture    amd64
-// @compilerOptions -lgdi32 -luxtheme
+// @compilerOptions -lgdi32 -lshlwapi -luxtheme
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -65,11 +65,10 @@ only without the icons that have not changed.
 
 ## Good to know
 
-- One icon per selection is compared with what Windows draws. If it does not look the same, because
-  of an unusual theme for example, Windows draws the selection as usual.
+- In every selection, one icon and a corner of the rectangle are compared with what Windows draws. If
+  they do not look the same, because of an unusual theme or another mod for example, Windows draws the
+  selection as usual.
 - Icons that overlap or are cut off by the edge of the screen are always drawn by Windows.
-- Not tested together with mods that change the look of the selection. The selection rectangle can
-  keep its standard look on the desktop then.
 */
 // ==/WindhawkModReadme==
 
@@ -78,6 +77,7 @@ only without the icons that have not changed.
 #include <commctrl.h>
 #include <math.h>
 #include <psapi.h>
+#include <shlwapi.h>
 #include <uxtheme.h>
 #include <vssym32.h>
 #include <wchar.h>
@@ -85,15 +85,13 @@ only without the icons that have not changed.
 #include <algorithm>
 #include <atomic>
 
-// Offsets inside comctl32's internal LISTITEM (checked on 6.0.19041.6456).
+// Offsets inside comctl32's internal LISTITEM. The functions that use this and the structures below
+// are the same in all 19 builds on Winbindex, from 6.0.19041.488 to 6.0.19041.7811.
 constexpr size_t kLabelSizeOffset = 0x0A;  // short[4]: single, multi, folded, unfolded
 constexpr size_t kPositionOffset = 0x50;   // POINT
 constexpr short kSizeUnknown = 0x7FFF;
 // Current rubber band inside CLVSelectionManager.
 constexpr size_t kBandOffset = 0x20;       // RECT
-// The list inside CLVDrawManager and the window inside the list.
-constexpr size_t kListOffset = 0x18;       // CListView*
-constexpr size_t kWindowOffset = 0x60;     // HWND
 // The structure CLVDrawItemManager::DrawItem gets.
 constexpr size_t kDrawIndexOffset = 0x70;  // LONG_PTR
 
@@ -101,6 +99,7 @@ using OnMouseMove_t = void(__cdecl*)(void*, HWND, WPARAM, LPARAM);
 using ItemHitTest_t = int(__cdecl*)(void*, int, int, UINT*, int*, int*);
 using RecomputeLabelSize_t = void(__cdecl*)(void*, void*, BYTE*, int, HDC, int);
 using DragSelect_t = void(__cdecl*)(void*, int, int);
+using WndProc_t = LRESULT(__cdecl*)(void*, HWND, UINT, WPARAM, LPARAM);
 using OnPaint_t = void(__cdecl*)(void*, HDC);
 using DrawItem_t = int(__cdecl*)(void*, BYTE*);
 using InvalidateRect_t = BOOL(WINAPI*)(HWND, const RECT*, BOOL);
@@ -108,6 +107,7 @@ OnMouseMove_t OnMouseMove_Original;
 ItemHitTest_t ItemHitTest_Original;
 RecomputeLabelSize_t RecomputeLabelSize_Original;
 DragSelect_t DragSelect_Original;
+WndProc_t WndProc_Original;
 OnPaint_t OnPaint_Original;
 DrawItem_t DrawItem_Original;
 InvalidateRect_t InvalidateRect_Original;
@@ -132,7 +132,7 @@ bool IsDesktopThread() {
 // For every search and every repaint the list measures the labels of all icons, and it draws
 // everything inside the bounding box of what has to be repainted. That is what makes it slow.
 // While this is set, icons that do not touch g_area are skipped.
-volatile DWORD g_filterThread = 0;
+std::atomic<DWORD> g_filterThread = 0;
 HWND g_filterWindow;
 HRGN g_area;                       // in window coordinates
 POINT g_origin;
@@ -176,7 +176,7 @@ int __cdecl DrawItem_Hook(void* self, BYTE* draw) {
 // ---------------------------------------------------------------------------------------------
 // Hover
 
-volatile DWORD g_moveThread = 0;   // set while the list handles a mouse move
+std::atomic<DWORD> g_moveThread = 0;   // set while the list handles a mouse move
 HWND g_moveWindow;
 struct { bool valid; int x, y, result, group, subItem; UINT flags; } g_last;  // the last search
 
@@ -218,7 +218,7 @@ int __cdecl ItemHitTest_Hook(void* self, int x, int y, UINT* flags, int* group, 
 // Selection. Same threading rule as above.
 
 constexpr int kMaxIcons = 4096;
-constexpr int kMargin = 10;        // the list invalidates this much around an icon
+constexpr int kMargin = 10;        // the list invalidates this much around an icon, at any scaling
 
 struct Icon {
     POINT place;       // of its image, in window coordinates
@@ -236,11 +236,13 @@ struct Picture {
     int width, height;
 };
 
-volatile DWORD g_dragThread = 0;   // set while DragSelect runs
+std::atomic<DWORD> g_dragThread = 0;   // set while DragSelect runs
 void* g_dragSelf;
-bool g_started, g_bandKnown, g_painting, g_proven;
+bool g_started, g_bandKnown, g_painting;
+bool g_iconProven, g_bandProven;   // an icon and the band look like Windows draws them
 HWND g_list;
 RECT g_band;                       // as it is painted now
+POINT g_start;                     // the corner of it that does not move
 Icon g_icons[kMaxIcons];
 int g_iconCount;
 Picture g_picture;                 // the list as it was before the band appeared
@@ -369,7 +371,7 @@ bool AnySelected() {
 }
 
 // Is there nothing at an empty place of the list? If the list contains the wallpaper, too, then the
-// icons cannot be separated from it.
+// icons cannot be separated from it. A wallpaper can be black here, so DrawLook checks every icon.
 bool IsLayer(int x, int y) {
     HDC window = GetDC(g_list);
     const COLORREF color = window ? GetPixel(window, x, y) : CLR_INVALID;
@@ -441,6 +443,13 @@ bool DrawLook(const RECT& area) {
     auto isLetter = [&](LONG x, LONG y) {
         return x >= left && x < right && y >= top && y < bottom && (g_picture.pixels[(size_t)y * width + x] & 0xFFFFFF);
     };
+    // On a transparent layer, no color is above its alpha value. If one is, this is the wallpaper.
+    for (LONG y = area.top; y < bottom; y++) {
+        for (LONG x = left; x < right; x++) {
+            const DWORD color = g_picture.pixels[(size_t)y * width + x], alpha = color >> 24;
+            if ((color & 0xFF) > alpha || (color >> 8 & 0xFF) > alpha || (color >> 16 & 0xFF) > alpha) return false;
+        }
+    }
     if (FAILED(DrawThemeBackground(g_theme, g_looks.dc, LVP_LISTITEM, LISS_SELECTED, &area, nullptr))) return false;
     GdiFlush();
     for (LONG y = area.top; y < area.bottom; y++) {
@@ -476,7 +485,7 @@ void PaintByList() {
     g_painting = false;
 }
 
-// Compares an icon as this mod has painted it with what the list paints.
+// Compares a place as this mod has painted it with what the list paints.
 bool LooksRight(const RECT& area) {
     Picture own, real;
     if (!TakePicture(own, g_list, area)) return false;
@@ -556,12 +565,18 @@ bool Repaint(int dirtyCount) {
     for (int k = 0; k < dirtyCount; k++) Show(window, g_dirty[k]);
     ReleaseDC(g_list, window);
     PaintByList();
-    if (changed && !g_proven) {
-        g_proven = LooksRight(changed->area);
-        if (!g_proven) InvalidateRect_Original(g_list, nullptr, TRUE);
-        return g_proven;
+    // Themes and other mods can change how it looks. So one icon and one corner of the band are compared
+    // in every drag. If they are not the same, the list draws everything itself.
+    if (changed && !g_iconProven) g_iconProven = LooksRight(changed->area);
+    bool same = !changed || g_iconProven;
+    const RECT around = {g_start.x - 8, g_start.y - 8, g_start.x + 9, g_start.y + 9};
+    RECT corner;
+    if (same && !g_bandProven && IntersectRect(&corner, &g_band, &around) && corner.right - corner.left >= 8 &&
+        corner.bottom - corner.top >= 8) {
+        same = g_bandProven = LooksRight(corner);
     }
-    return true;
+    if (!same) InvalidateRect_Original(g_list, nullptr, TRUE);
+    return same;
 }
 
 BOOL WINAPI InvalidateRect_Hook(HWND hwnd, const RECT* rect, BOOL erase) {
@@ -577,7 +592,8 @@ BOOL WINAPI InvalidateRect_Hook(HWND hwnd, const RECT* rect, BOOL erase) {
             Forget();
             g_list = hwnd;
             g_band = now;
-            g_proven = false;
+            g_start = {now.left, now.top};
+            g_iconProven = g_bandProven = false;
             // A scrolling list would move the icons, and a mirrored one has other coordinates.
             g_bandKnown = IsLayer(now.left, now.top) && ScanIcons() && (GetWindowLongW(hwnd, GWL_STYLE) & LVS_NOSCROLL) &&
                           !(GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL);
@@ -638,9 +654,23 @@ void __cdecl DragSelect_Hook(void* self, int x, int y) {
     if (!AnySelected()) Forget();
 }
 
+HWND g_paintWindow;                // the list that handles WM_PAINT now, on the desktop thread
+
+LRESULT __cdecl WndProc_Hook(void* self, HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    Running running;
+    if (message != WM_PAINT || !IsDesktopThread()) {
+        return WndProc_Original(self, hwnd, message, wParam, lParam);
+    }
+    const HWND previous = g_paintWindow;
+    g_paintWindow = hwnd;
+    const LRESULT result = WndProc_Original(self, hwnd, message, wParam, lParam);
+    g_paintWindow = previous;
+    return result;
+}
+
 void __cdecl OnPaint_Hook(void* self, HDC hdc) {
     Running running;
-    const HWND hwnd = IsDesktopThread() ? *(const HWND*)(*(const BYTE**)((const BYTE*)self + kListOffset) + kWindowOffset) : nullptr;
+    const HWND hwnd = IsDesktopThread() ? g_paintWindow : nullptr;
     if (hdc || !hwnd || !(GetWindowLongW(hwnd, GWL_STYLE) & LVS_OWNERDATA)) {
         OnPaint_Original(self, hdc);
         return;
@@ -714,7 +744,7 @@ HMODULE LoadComctl6() {
     ULONG_PTR cookie;
     if (handle != INVALID_HANDLE_VALUE) {
         if (ActivateActCtx(handle, &cookie)) {
-            LoadLibraryW(L"comctl32.dll");
+            LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
             DeactivateActCtx(0, cookie);
         }
         ReleaseActCtx(handle);
@@ -722,7 +752,19 @@ HMODULE LoadComctl6() {
     return FindComctl6();
 }
 
+// Folder windows can have an explorer.exe of their own. There is no desktop in it.
+bool IsShellProcess() {
+    DWORD process = 0;
+    if (HWND shell = GetShellWindow(); shell && GetWindowThreadProcessId(shell, &process)) {
+        return process == GetCurrentProcessId();
+    }
+    // The shell is starting and has no window yet.
+    const PCWSTR line = GetCommandLineW();
+    return !StrStrIW(line, L"/factory") && !StrStrIW(line, L"/separate");
+}
+
 BOOL Wh_ModInit() {
+    if (!IsShellProcess()) return FALSE;
     HMODULE comctl = LoadComctl6();
     if (!comctl) {
         Wh_Log(L"comctl32 v6 not found");
@@ -735,7 +777,6 @@ BOOL Wh_ModInit() {
         Wh_Log(L"Unsupported comctl32: %s", path);
         return FALSE;
     }
-    g_area = CreateRectRgn(0, 0, 0, 0);
     // comctl32.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {{LR"(public: void __cdecl CLVMouseManager::OnMouseMove(struct HWND__ *,unsigned __int64,__int64))"},
@@ -746,6 +787,8 @@ BOOL Wh_ModInit() {
          &RecomputeLabelSize_Original, RecomputeLabelSize_Hook},
         {{LR"(public: void __cdecl CLVSelectionManager::DragSelect(int,int))"},
          &DragSelect_Original, DragSelect_Hook},
+        {{LR"(public: __int64 __cdecl CListView::WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64))"},
+         &WndProc_Original, WndProc_Hook},
         {{LR"(public: void __cdecl CLVDrawManager::OnPaint(struct HDC__ *))"},
          &OnPaint_Original, OnPaint_Hook},
         {{LR"(public: int __cdecl CLVDrawItemManager::DrawItem(struct LVDRAWITEM *))"},
@@ -759,7 +802,8 @@ BOOL Wh_ModInit() {
         Wh_Log(L"InvalidateRect hook failed");
         return FALSE;
     }
-    return TRUE;
+    g_area = CreateRectRgn(0, 0, 0, 0);
+    return g_area != nullptr;
 }
 
 void Wh_ModUninit() {
