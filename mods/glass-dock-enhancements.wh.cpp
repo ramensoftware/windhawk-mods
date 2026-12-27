@@ -116,7 +116,7 @@ If you use Glass Dock's Dynamic Island volume slider and also want to hide Windo
   $description: Middle-click over Glass Dock to toggle system mute
 - fixElevatedAppStuck: true
   $name: Fix dock stuck / hover reveal on elevated apps
-  $description: Keeps Glass Dock auto-hiding and re-revealing on bottom-edge hover over Administrator windows (Windhawk, Task Manager)
+  $description: Keeps Glass Dock auto-hiding and re-revealing on bottom-edge hover over Administrator windows (Windhawk, Task Manager). Takes effect after restarting Glass Dock if it was already running
 - blockAnalytics: true
   $name: Block Glass Dock analytics & telemetry
   $description: Blocks Glass Dock's Aptabase telemetry (us.aptabase.com) in memory at WinHttpConnect without writing any files to disk
@@ -1266,7 +1266,8 @@ static DWORD WINAPI SmtcLyricsWorkerThread(LPVOID) {
 
             if (!title.empty()) {
                 std::wstring key = artist + L"||" + title;
-                bool trackChanged = (key != lastKey) || g_lyricsFetchAbortedByClose.exchange(false, std::memory_order_relaxed);
+                bool retryAfterAbort = g_lyricsFetchAbortedByClose.exchange(false, std::memory_order_relaxed);
+                bool trackChanged = (key != lastKey) || retryAfterAbort;
                 {
                     std::lock_guard<std::mutex> lk(g_lyrMtx);
                     g_lyr.basePosMs = posMs;
@@ -1430,6 +1431,8 @@ static bool IsGlassDockSceneChildVisible(DWORD myPid) {
     return false;
 }
 
+static void ClearSceneLayoutsOnClose(); // forward decl
+
 static void RefreshSceneWindowStateNow() {
     DWORD myPid = GetCurrentProcessId();
     SceneWinCtx ctx{ myPid, false, false, false };
@@ -1446,8 +1449,9 @@ static void RefreshSceneWindowStateNow() {
     if (noVid && !prevNoVid && g_smtcWakeEvent) {
         SetEvent(g_smtcWakeEvent);
     } else if (!noVid && prevNoVid) {
-        // Immediately cancel any in-flight lyrics lookup when the Music Scene closes
+        // Immediately cancel any in-flight lyrics lookup and clear stale layout pointers when Music Scene closes
         AbortPendingHttpRequest();
+        ClearSceneLayoutsOnClose();
     }
 }
 
@@ -2113,6 +2117,11 @@ static void ReleaseCachedCoverBitmapLocked() {
 
 static void ClearLayoutsLocked() {
     g_layouts.clear();
+}
+
+static void ClearSceneLayoutsOnClose() {
+    std::lock_guard<std::mutex> lk(g_gfxMtx);
+    ClearLayoutsLocked();
 }
 
 using FnDWriteCreateFactory = HRESULT(WINAPI*)(DWRITE_FACTORY_TYPE, REFIID, IUnknown**);
