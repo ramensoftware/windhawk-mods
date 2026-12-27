@@ -1086,7 +1086,7 @@ Made for Windows 11.
 #include <algorithm>
 #include <atomic>
 #include <climits>
-#include <cstdint>  // Liquid fork: frame-cache hash
+#include <cstdint>  // frame-cache hash
 #include <cmath>
 #include <functional>
 #include <map>
@@ -1787,7 +1787,7 @@ PCWSTR Tr(Text text) {
     return kTranslations[g_languageIndex].texts[(int)text];
 }
 
-// Liquid fork: strings for the new features. Italian and English only for
+// Strings for the new features. Italian and English only for
 // now; every other language gets English (the settings page says so too
 // by only carrying English and Italian names for the new settings).
 bool IsItalian() {
@@ -1830,19 +1830,19 @@ int FindLanguage(PCWSTR setting) {
 
 enum class GroupTrigger { Hover, Shift, Always };
 
-// Liquid fork: popup themes. Automatic is exactly the v1.1 look.
-// Liquid fork: Liquid refracts a captured backdrop (see section 8).
+// Popup themes. Automatic is the classic look.
+// Liquid refracts a captured backdrop (see section 8).
 enum class PopupTheme { Auto, Liquid, DarkGlass, LightGlass, Solid, Neon, Gradient };
 
-// Liquid fork: how a group's desktop icon is drawn.
+// How a group's desktop icon is drawn.
 enum class GroupIconStyle {
     Classic, Liquid, DarkGlass, Circle, Tint, Neon, Stack, Folder,
-    // Liquid fork: Apple-style clear/dark Liquid Glass icon variants.
+    // Apple-style clear/dark Liquid Glass icon variants.
     LiquidClear, LiquidDark
 };
 
-// Liquid fork: how the popup opens (closing plays it in reverse).
-enum class OpenAnimation { Grow, Spring, Fade, Morph, LiquidApple };  // v1.5: LiquidApple.
+// How the popup opens (closing plays it in reverse).
+enum class OpenAnimation { Grow, Spring, Fade, Morph, LiquidApple };
 
 struct {
     GroupTrigger trigger;
@@ -1858,13 +1858,13 @@ struct {
                             // takes three quarters of this).
     int maxIconRows;        // Rows shown before scrolling, with icons...
     int maxListRows;        // ...and in the list view.
-    PopupTheme popupTheme;  // Liquid fork
+    PopupTheme popupTheme;
     int cornerRadius;       // 0 small, 1 medium, 2 large.
     bool showAppCount;      // Badge on group icons.
     bool searchHotkey;      // Global Ctrl+Alt+Space.
-    GroupIconStyle groupIconStyle;  // Liquid fork
-    OpenAnimation openAnimation;    // Liquid fork
-    int liquidIntensity;            // Liquid fork: 0 light, 1 medium, 2 strong.
+    GroupIconStyle groupIconStyle;
+    OpenAnimation openAnimation;
+    int liquidIntensity;            // 0 light, 1 medium, 2 strong.
 } g_settings;
 
 // Whether each group's data is kept in its desktop.ini (true) or in
@@ -1910,8 +1910,7 @@ void LoadSettings() {
     g_settings.animatePopup = Wh_GetIntSetting(L"animatePopup") != 0;
     g_dataInFolder = Wh_GetIntSetting(L"groupDataInFolder") != 0;
 
-    // Liquid fork settings. Unknown/missing values fall back to the
-    // defaults, so a v1.1 settings file upgrades cleanly.
+    // Theme settings. Unknown/missing values fall back to the defaults.
     PCWSTR theme = Wh_GetStringSetting(L"popupTheme");
     if (wcscmp(theme, L"liquid") == 0) {
         g_settings.popupTheme = PopupTheme::Liquid;
@@ -1937,7 +1936,7 @@ void LoadSettings() {
     g_settings.showAppCount = Wh_GetIntSetting(L"showAppCount") != 0;
     g_settings.searchHotkey = Wh_GetIntSetting(L"searchHotkey") != 0;
 
-    // Liquid fork settings, same fall-back-to-default rule.
+    // Icon/animation settings, same fall-back-to-default rule.
     PCWSTR iconStyle = Wh_GetStringSetting(L"groupIconStyle");
     if (wcscmp(iconStyle, L"liquid") == 0) {
         g_settings.groupIconStyle = GroupIconStyle::Liquid;
@@ -2275,13 +2274,25 @@ bool CanBeGrouped(const DesktopItem& item) {
 UINT g_msgGetItemPosition = 0;  // lParam: std::shared_ptr<PositionRequest>*
 UINT g_msgPlaceItem = 0;        // lParam: Placement*
 UINT g_msgStopPlacing = 0;      // Clears the to-do list (when the mod stops).
-constexpr UINT_PTR kPlacementTimer = 0x5DA6;  // An unusual number, to avoid
+UINT g_msgSyncHotkey = 0;       // (Un)register the search hotkey (DefView).
+UINT g_msgSettingsChanged = 0;  // Repaint open windows (their own thread).
+// Timer/hotkey IDs differ from Desktop App Groups', so enabling both mods
+// by mistake can't make one swallow the other's timers.
+constexpr UINT_PTR kPlacementTimer = 0x4C51;  // An unusual number, to avoid
                                               // clashing with DefView's timers.
 
-void RegisterPlacementMessages() {
-    g_msgGetItemPosition = RegisterWindowMessageW(L"DesktopAppGroups_GetItemPosition");
-    g_msgPlaceItem = RegisterWindowMessageW(L"DesktopAppGroups_PlaceItem");
-    g_msgStopPlacing = RegisterWindowMessageW(L"DesktopAppGroups_StopPlacing");
+// Message names carry this mod's id: RegisterWindowMessageW names are
+// system-wide, and sharing the original mod's names would let the two
+// mods handle (and delete) each other's requests.
+void RegisterModMessages() {
+    g_msgGetItemPosition =
+        RegisterWindowMessageW(L"desktop-app-groups-liquid_GetItemPosition");
+    g_msgPlaceItem = RegisterWindowMessageW(L"desktop-app-groups-liquid_PlaceItem");
+    g_msgStopPlacing =
+        RegisterWindowMessageW(L"desktop-app-groups-liquid_StopPlacing");
+    g_msgSyncHotkey = RegisterWindowMessageW(L"desktop-app-groups-liquid_SyncHotkey");
+    g_msgSettingsChanged =
+        RegisterWindowMessageW(L"desktop-app-groups-liquid_SettingsChanged");
 }
 
 struct Placement {
@@ -3370,7 +3381,7 @@ public:
     int Width() const { return m_width; }
     int Height() const { return m_height; }
     const std::vector<Pixel>& Pixels() const { return m_pixels; }
-    std::vector<Pixel>& MutablePixels() { return m_pixels; }  // Liquid fork
+    std::vector<Pixel>& MutablePixels() { return m_pixels; }
 
     // From now on, only draw on rows top to bottom (not including bottom),
     // fading out over `fadeTop` and `fadeBottom` rows at the edges. The
@@ -3387,7 +3398,7 @@ public:
     void ClearClip() { m_clipped = false; }
 
     // Layer a (premultiplied) pixel over what's already there.
-    // (Liquid fork: same result as the original, with the common cases --
+    // (same result as the original, with the common cases --
     // fully opaque, fully transparent, no clip/fade -- kept short.)
     void BlendPixel(int x, int y, Pixel source) {
         if (x < 0 || y < 0 || x >= m_width || y >= m_height) {
@@ -3424,7 +3435,7 @@ public:
         }
     }
 
-    // Liquid fork: a vertical colour gradient (Gradient theme). Written
+    // a vertical colour gradient (Gradient theme). Written
     // row by row straight into the pixels; only used for the background
     // of a freshly drawn popup/panel/search window, never per animation
     // frame (the cached frame covers those).
@@ -3442,7 +3453,7 @@ public:
         }
     }
 
-    // Liquid fork: the soft white reflection across the top of the glass
+    // the soft white reflection across the top of the glass
     // themes, fading out downwards. `cornerRadius` keeps it inside the
     // rounded top corners.
     void SheenBand(float heightFraction, float opacity, float cornerRadius,
@@ -3475,7 +3486,7 @@ public:
         }
     }
 
-    // Liquid fork: a rounded rectangle filled with a vertical gradient
+    // a rounded rectangle filled with a vertical gradient
     // between two colours at two strengths (the glass group-icon styles).
     // Same signed-distance edge as FillRoundedRect.
     void FillRoundedRectGradient(float left, float top, float right, float bottom,
@@ -3529,7 +3540,7 @@ public:
         }
     }
 
-    // Liquid fork: just the border of a rounded rectangle. FillRoundedRect
+    // just the border of a rounded rectangle. FillRoundedRect
     // with only a border would visit every pixel of a full-window shape;
     // this visits only the perimeter band (top/bottom rows in full, side
     // strips in between), so a themed window border costs almost nothing.
@@ -3606,7 +3617,7 @@ public:
         int firstY = std::max(0, (int)std::floor(top) - 1);
         int lastY = std::min(m_height - 1, (int)std::ceil(bottom) + 1);
 
-        // Liquid fork: the premultiplied colour for each possible strength is
+        // the premultiplied colour for each possible strength is
         // worked out once, instead of once per pixel. Same values as
         // BlendColor produced.
         Pixel fillByAlpha[256] = {};
@@ -3625,7 +3636,7 @@ public:
             float qy = std::fabs(y + 0.5f - centerY) - (halfHeight - radius);
             for (int x = firstX; x <= lastX; x++) {
                 float qx = std::fabs(x + 0.5f - centerX) - (halfWidth - radius);
-                // Liquid fork: hypot() is only needed in the corner squares;
+                // hypot() is only needed in the corner squares;
                 // elsewhere the outside distance is one side or zero.
                 float outsideX = std::max(qx, 0.0f);
                 float outsideY = std::max(qy, 0.0f);
@@ -3657,7 +3668,7 @@ public:
     }
 
     // Draw text (as a coverage map) in a colour, with its top-left at
-    // (left, top). Liquid fork: a 256-entry table holds the premultiplied
+    // (left, top). a 256-entry table holds the premultiplied
     // colour for every coverage value, rows outside the canvas/clip are
     // skipped up front, and the fade strength is worked out once per row
     // instead of once per pixel. Same result as before.
@@ -3696,7 +3707,7 @@ public:
         }
     }
 
-    // Draw an icon at (left, top), at its own size. Liquid fork: same
+    // Draw an icon at (left, top), at its own size. same
     // row-at-a-time treatment as BlendMask.
     void DrawImage(const IconImage& image, int left, int top) {
         int firstX = std::max(0, left);
@@ -3729,7 +3740,7 @@ public:
         }
     }
 
-    // Liquid fork: the soft shadow of an image layer (Apple icon layers
+    // the soft shadow of an image layer (Apple icon layers
     // cast their own shadow on the layer below). Draws the image's
     // silhouette in black at `opacity`, offset by the caller; a few
     // offset copies at low opacity read as a blurred shadow.
@@ -4057,7 +4068,7 @@ IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint
     IconCanvas canvas(size);
     float s = (float)size;
 
-    // Liquid fork: eight tile styles (the "Group icon style" setting).
+    // eight tile styles (the "Group icon style" setting).
     // All of them are drawn into the .ico with real alpha, so translucent
     // styles blend with the wallpaper behind the icon. Small sizes drop
     // the fine detail (sheen, glow) so they stay readable.
@@ -4067,7 +4078,7 @@ IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint
     float inset = s * 0.03f;
     float gridShiftX = 0, gridShiftY = 0;  // Stack/folder move the grid.
     float padding = s * 0.13f;
-    // Liquid fork (Apple icon layers): the mini app icons are a
+    // (Apple icon layers): the mini app icons are a
     // foreground layer over the tile, with their own soft shadow and,
     // on the Liquid styles, a translucent middle plate behind each.
     float miniShadow = small ? 0.0f : 0.16f;
@@ -4078,7 +4089,7 @@ IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint
         case GroupIconStyle::Liquid:
         case GroupIconStyle::LiquidClear:
         case GroupIconStyle::LiquidDark: {
-            // Liquid fork: Apple-style layered Liquid Glass icon.
+            // Apple-style layered Liquid Glass icon.
             // Background layer: glass with a tone ramp from the group
             // colour (tinted variant) -- regular, clear (highly
             // translucent) or dark. Middle layer: a concentric inner
@@ -4174,7 +4185,7 @@ IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint
                                            0.38f, std::max(1.0f, s / 48.0f));
             if (!small) {
                 canvas.SheenBand(0.40f, 0.14f, s * 0.24f, inset + s * 0.02f);
-                // v1.5: faint inner specular, concentric with the tile.
+                // faint inner specular, concentric with the tile.
                 float inner = inset + std::max(1.5f, s / 36.0f);
                 canvas.StrokeRoundedRect(inner, inner, s - inner, s - inner,
                                          s * 0.21f, RGB(255, 255, 255), 0.20f,
@@ -4192,7 +4203,7 @@ IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint
                                            0.80f, std::max(1.0f, s / 40.0f));
             if (!small) {
                 canvas.SheenBand(0.42f, 0.26f, s * 0.5f, s * 0.16f);
-                // v1.5: inner specular ring, concentric with the circle.
+                // inner specular ring, concentric with the circle.
                 float inner = inset + std::max(1.5f, s / 36.0f);
                 canvas.StrokeRoundedRect(inner, inner, s - inner, s - inner,
                                          s * 0.5f - s / 36.0f, RGB(255, 255, 255),
@@ -4211,7 +4222,7 @@ IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint
                 std::max(1.0f, s / 48.0f));
             if (!small) {
                 canvas.SheenBand(0.38f, 0.16f, s * 0.24f, inset + s * 0.02f);
-                // v1.5: inner specular, concentric with the tile.
+                // inner specular, concentric with the tile.
                 float inner = inset + std::max(1.5f, s / 36.0f);
                 canvas.StrokeRoundedRect(inner, inner, s - inner, s - inner,
                                          s * 0.21f, RGB(255, 255, 255), 0.28f,
@@ -4304,7 +4315,7 @@ IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint
                                    fillOpacity, border, borderOpacity,
                                    std::max(1.0f, s / 48.0f));
             if (!small) {
-                // v1.5: faint inner specular, concentric with the tile.
+                // faint inner specular, concentric with the tile.
                 float inner = inset + std::max(1.5f, s / 36.0f);
                 canvas.StrokeRoundedRect(inner, inner, s - inner, s - inner,
                                          s * 0.175f, RGB(255, 255, 255), 0.22f,
@@ -4345,7 +4356,7 @@ IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint
         canvas.DrawImage(mini, left, top);
     }
 
-    // Liquid fork: the app-count badge, bottom-right. A small filled pill
+    // the app-count badge, bottom-right. A small filled pill
     // in the group's colour (or dark grey) with the number in white,
     // drawn with a tiny 3x5 digit font scaled to the icon size. Skipped
     // on the smallest sizes, where it would be an unreadable blob.
@@ -4365,7 +4376,7 @@ IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint
         float badgeLeft = badgeRight - badgeWidth;
         float badgeTop = badgeBottom - badgeHeight;
         COLORREF badgeFill = tint != kNoTint ? (COLORREF)tint : RGB(45, 45, 48);
-        // v1.5: badge is a vibrant fill (never glass on glass), with
+        // badge is a vibrant fill (never glass on glass), with
         // its own soft shadow and a specular top edge.
         if (size >= 48) {
             canvas.FillRoundedRect(badgeLeft, badgeTop + unit * 1.5f, badgeRight,
@@ -4562,7 +4573,7 @@ const WCHAR kIconFilePrefix[] = L"group-icon-";
 
 // Bump this whenever the icon's look or format changes, and every group gets
 // a fresh icon the next time the mod starts.
-const int kIconVersion = 5;  // v1.5: Apple-style layered Liquid icons.
+const int kIconVersion = 5;  // Apple-style layered Liquid icons.
 
 // Does this group already have an up-to-date icon file that exists?
 bool GroupHasIcon(const std::wstring& folderPath) {
@@ -4586,7 +4597,7 @@ bool GroupHasIcon(const std::wstring& folderPath) {
 // redrawing. (std::hash turns any text into a number; equal text always gives
 // the same number.)
 std::wstring IconFingerprint(const std::vector<GroupEntry>& apps, int tint) {
-    // Liquid fork: the badge means the total count (and whether the badge
+    // the badge means the total count (and whether the badge
     // is on) are part of what the icon shows, so they're in the print.
     std::wstring shown = L"style " + std::to_wstring((int)g_settings.groupIconStyle) +
                          L"|tint " + std::to_wstring(tint) + L"|count " +
@@ -4947,7 +4958,8 @@ bool IsIconFile(const std::wstring& fileName) {
 // anything else, like a subfolder or some other hidden file, the group is
 // left alone rather than risk deleting something of yours.
 void DissolveGroup(const std::wstring& folderPath,
-                   const std::vector<GroupEntry>& entries) {
+                   const std::vector<GroupEntry>& entries,
+                   bool notifyUser = false) {
     ULONGLONG startTime = GetTickCount64();
     std::wstring id = GroupIdOf(folderPath);  // While the folder still exists.
 
@@ -4980,6 +4992,23 @@ void DissolveGroup(const std::wstring& folderPath,
     // match what CheckGroup saw).
     if (!onlyExpectedFiles || visibleFiles != entries.size()) {
         Wh_Log(L"Not removing \"%s\": it has other files in it", folderPath.c_str());
+        if (notifyUser) {
+            // Asked for from the gear panel: say why nothing happened
+            // instead of failing silently. (The automatic one-app
+            // dissolve stays quiet.)
+            MessageBoxW(nullptr,
+                        Tr2(L"The group wasn't dissolved: its folder also "
+                            L"contains a subfolder or a hidden file that "
+                            L"isn't the group's own, so it was left "
+                            L"untouched to avoid deleting anything of yours.",
+                            L"Il gruppo non è stato sciolto: la sua cartella "
+                            L"contiene anche una sottocartella o un file "
+                            L"nascosto che non è del gruppo, quindi è stata "
+                            L"lasciata intatta per non cancellare niente di "
+                            L"tuo."),
+                        Tr2(L"Dissolve group", L"Sciogli gruppo"),
+                        MB_OK | MB_ICONINFORMATION);
+        }
         return;
     }
 
@@ -5004,7 +5033,7 @@ void DissolveGroup(const std::wstring& folderPath,
     };
 
     // Move the apps back onto the desktop. (Originally only the last app,
-    // for groups down to one; Liquid fork also dissolves whole groups on
+    // for groups down to one; also dissolves whole groups on
     // request, so every entry moves.) FOF_RENAMEONCOLLISION picks a new
     // name ("App (2)") if the desktop already has one with the same name.
     if (!entries.empty()) {
@@ -5506,7 +5535,7 @@ HRESULT WINAPI DoDragDrop_Hook(IDataObject* dataObject, IDropSource* dropSource,
 // (see RegisterWindowClasses in section 12).
 std::wstring g_popupClassName;
 std::wstring g_panelClassName;   // The settings panel's (further down).
-std::wstring g_searchClassName;  // Liquid fork: the search window's.
+std::wstring g_searchClassName;  // the search window's.
 bool g_windowClassesRegistered = false;
 HMODULE g_module = nullptr;  // This mod's DLL, needed to register the class.
 std::atomic<HWND> g_popupWindow{nullptr};
@@ -5529,14 +5558,15 @@ constexpr UINT kMsgFinishRename = WM_APP + 1;
 // mod is being unloaded, since its code is about to be removed from Explorer.
 constexpr UINT kMsgCloseNow = WM_APP + 2;
 
-// Liquid fork: sent to the desktop window to (un)register the optional
-// global search hotkey on its own thread.
-constexpr UINT kMsgSyncHotkey = WM_APP + 3;
-constexpr int kSearchHotkeyId = 0x5DA8;
+// The optional global search hotkey is (un)registered on the desktop
+// window's own thread, asked for with g_msgSyncHotkey (a registered
+// message: DefView is Explorer's window, so a fixed WM_APP number could
+// collide with Explorer's or another mod's).
+constexpr int kSearchHotkeyId = 0x4C53;
 
 // The settings panel (further down) is opened from the popup.
 void ToggleSettingsPanel(HWND popup);
-void OpenSearchWindow();  // Liquid fork, defined further down.
+void OpenSearchWindow();  // Defined further down.
 void CloseSettingsPanel();
 void PositionSettingsPanel();
 void RefreshSettingsPanel();
@@ -5618,7 +5648,7 @@ struct {
     TextMask titleMask;           // The title, ready to draw...
     std::wstring titleMaskText;   // ...and which text that was.
     bool trackingMouse = false;
-    // Liquid fork (Liquid Glass, Apple-style): materialize progression
+    // (Liquid Glass, Apple-style): materialize progression
     // (0.3 = lensing barely there, 1 = full material), cursor glow for
     // illumination/highlights, and Windows reduced-motion.
     float materialize = 1;
@@ -5626,7 +5656,7 @@ struct {
     float liquidGlowStrength = 0;
     ULONGLONG liquidGlowPainted = 0;
     bool reducedMotion = false;
-    // Liquid fork: Liquid Apple opening glow, from the icon's centre.
+    // Liquid Apple opening glow, from the icon's centre.
     float appleGlowStrength = 0;
     float appleGlowRadius = 0;
     HFONT titleFont = nullptr;
@@ -5898,7 +5928,7 @@ struct PopupColors {
     float hoverOpacity;
     float pressedOpacity;
     COLORREF onAccent;      // Text on the accent colour.
-    // Liquid fork themes. Defaults reproduce the classic look exactly:
+    // Themes. Defaults reproduce the classic look exactly:
     // no drawn border, no sheen, no gradient.
     int theme = 0;                  // PopupTheme, for the frame hash.
     COLORREF background2 = 0;       // Gradient bottom colour.
@@ -5931,7 +5961,7 @@ COLORREF TintedBackground(COLORREF themeColor) {
     return MixColors(themeColor, (COLORREF)g_popup.tint, g_popup.dark ? 0.45f : 0.35f);
 }
 
-// Liquid fork: same, with an explicit strength (forced dark/light themes
+// Same, with an explicit strength (forced dark/light themes
 // can't rely on g_popup.dark, which follows Windows).
 COLORREF TintedBy(COLORREF themeColor, float amount) {
     if (g_popup.tint == kNoTint || g_popup.highContrast) {
@@ -5974,11 +6004,11 @@ PopupColors GetPopupColors() {
             // a reflection across the top. More see-through than classic:
             // the blur tint is scaled down, popupOpacity still controls it.
             colors.wantsBlur = true;
-            // Liquid fork: NO acrylic under the Liquid centre
+            // NO acrylic under the Liquid centre
             // any more. History during development: every acrylic
             // tuning gave a flat uniform centre with no backdrop
-            // detail in it (v1.3.1 dark blue panel, v1.4.1 milky
-            // pale, v1.5 mid tone) -- the conclusion was clear: the centre
+            // detail in it (dark blue panel, milky
+            // pale, mid tone) -- the conclusion was clear: the centre
             // never actually saw the background, the acrylic
             // flattened it away. With a valid capture the centre
             // is now clear glass (Apple Clear + adaptive dimming,
@@ -5987,7 +6017,7 @@ PopupColors GetPopupColors() {
             // blurBase below only serve the frosted fallback when
             // the capture failed.
             colors.blurScale = 0.16f;
-            // Liquid fork: with refraction the specular rim is drawn
+            // with refraction the specular rim is drawn
             // from the backdrop itself, so the painted sheen is gentler
             // (it still serves the frosted fallback).
             colors.sheenOpacity = g_popup.dark ? 0.07f : 0.16f;
@@ -6148,13 +6178,13 @@ PopupColors GetPopupColors() {
     return colors;
 }
 
-// Liquid fork: the corner radius in pixels, from the setting.
+// The corner radius in pixels, from the setting.
 int CornerRadiusPx() {
     static const int kRadius[] = {6, 10, 16};
     return Px(kRadius[std::clamp(g_settings.cornerRadius, 0, 2)]);
 }
 
-// Liquid fork: asks DWM for matching window corners (small radius gets
+// Asks DWM for matching window corners (small radius gets
 // DWM's small rounding; medium/large its normal rounding -- DWM has no
 // larger option, the drawn border carries the rest of the effect).
 void ApplyCornerPreference(HWND window) {
@@ -6163,9 +6193,9 @@ void ApplyCornerPreference(HWND window) {
 }
 
 
-// --- Liquid fork: Liquid Glass with real refraction -------------------------
+// --- Liquid Glass with real refraction -------------------------
 //
-// The v1.2 "Liquid Glass" was frosted glass: blur plus a bright rim. The
+// The "Liquid Glass" was frosted glass: blur plus a bright rim. The
 // real material refracts: the rim bends the background like a lens, with
 // specular highlights and more saturated colour. Windows' blur cannot do
 // that, so we do it ourselves:
@@ -6180,12 +6210,12 @@ void ApplyCornerPreference(HWND window) {
 //      readability, specular light on the top/left rim and a soft inner
 //      shadow at the bottom.
 //   3. The rendered background is cached and reused; animation frames
-//      only scale/fade the finished picture, exactly as in v1.1.
+//      only scale/fade the finished picture.
 //
 // The capture lives only in RAM, is cleared when the window closes, and
 // is never saved or logged.
 //
-// Liquid fork, hybrid live glass: a frozen background looked wrong,
+// Hybrid live glass: a frozen background looked wrong,
 // so when the DWM acrylic blur is available the middle of the window is
 // left semi-transparent (premultiplied veil colour at low alpha) and
 // Windows shows the live blurred background there -- video, animated
@@ -6195,10 +6225,10 @@ void ApplyCornerPreference(HWND window) {
 // no seam. During the opening animation the rim capture scales with the
 // window; the centre is live throughout. If the blur is unavailable
 // (Windows transparency off) the whole background is the opaque
-// refracted capture, as in v1.3; if the capture fails, frosted glass
-// over DWM blur as in v1.2. High contrast never refracts.
+// refracted capture; if the capture fails, frosted glass over
+// DWM blur. High contrast never refracts.
 //
-// Liquid fork, from a screenshot on a dark blue winter
+// From a screenshot on a dark blue winter
 // wallpaper: the live centre read as a dark flat panel (acrylic tint
 // + luminosity + dark canvas veil stacked), and the rim showed
 // rainbow barcode stripes (bend Px(30) + 2.5px fringe + fully sharp
@@ -6217,14 +6247,17 @@ struct LiquidBackdrop {
     int blurredHeight = 0;
     float averageLuminance = 0.5f;  // 0 dark .. 1 bright, for the veil.
     float averageR = 128, averageG = 128, averageB = 128;  // Veil colour.
-    float busy = 0;  // v1.4: 0 uniform backdrop .. 1 busy/textured.
+    float busy = 0;  // 0 uniform backdrop .. 1 busy/textured.
     unsigned serial = 0;            // Changes per capture (frame hash).
     IconCanvas rendered;            // Cached rendered background.
     uint64_t renderedKey = 0;
     bool valid = false;
     void Clear() {
-        sharp.clear();
-        blurred.clear();
+        // Swap with empty vectors so the captured pixels' memory is
+        // actually released, not just marked unused (vector::clear
+        // keeps the buffer).
+        std::vector<Pixel>().swap(sharp);
+        std::vector<Pixel>().swap(blurred);
         rendered = IconCanvas();
         renderedKey = 0;
         width = height = blurredWidth = blurredHeight = 0;
@@ -6327,7 +6360,7 @@ bool CaptureBackdrop(LiquidBackdrop& backdrop, const RECT& screenRect) {
         backdrop.averageB = (float)(sumB / samples);
     }
 
-    // Blur by shrinking 3x (box average; v1.3.1: lighter than the
+    // Blur by shrinking 3x (box average; lighter than the
     // original 4x, so the background stays recognisable through the
     // glass). The small picture is kept as
     // is and sampled bilinearly by the renderer, which is smooth enough
@@ -6373,7 +6406,7 @@ bool CaptureBackdrop(LiquidBackdrop& backdrop, const RECT& screenRect) {
 // glass at `veilAmount` (0..1) for text readability. `ca` is the
 // chromatic aberration at the rim in pixels, `specularScale` multiplies
 // the rim light, `saturation` is the colour lift (1 = unchanged).
-// `centerAlpha` > 0 selects clear-centre mode (v1.5.1): the middle is
+// `centerAlpha` > 0 selects clear-centre mode: the middle is
 // premultiplied dimming colour (centerR/G/B) at that alpha and NOTHING
 // sits under the window there, so the real sharp live background shows
 // through; it fades into the opaque refracted rim. 0 renders the full
@@ -6468,7 +6501,7 @@ std::vector<Pixel> RenderLiquidPixels(const Pixel* sharp, int bw, int bh,
             float r, g, b;
             float specular = 0, shadow = 0;
             if (rim <= 0 && centerAlpha > 0) {
-                // Clear centre (v1.5.1): just the dimming colour at
+                // Clear centre: just the dimming colour at
                 // low alpha, premultiplied; no acrylic underneath,
                 // so the real background shows through sharp and
                 // live, moving wallpaper included.
@@ -6538,7 +6571,7 @@ std::vector<Pixel> RenderLiquidPixels(const Pixel* sharp, int bw, int bh,
                 sample(sharp, bw, bh, baseX, baseY, &tmpR, &sharpG, &tmpB);
                 sample(sharp, bw, bh, baseX + dirX * fringe * scaleX,
                        baseY + dirY * fringe * scaleY, &tmpR, &tmpG, &sharpB);
-                // v1.3.2: never fully sharp -- a fully sharp rim on
+                // never fully sharp -- a fully sharp rim on
                 // fine detail turned into rainbow barcode stripes.
                 // Keeping a quarter of the blurred sample softens the
                 // fringe while the bend still reads as a lens.
@@ -6557,7 +6590,7 @@ std::vector<Pixel> RenderLiquidPixels(const Pixel* sharp, int bw, int bh,
                     std::clamp(1.0f - std::fabs(distance + 2.0f) / 6.0f, 0.0f, 1.0f);
                 float topLight = std::clamp(-dirY, 0.0f, 1.0f);
                 float bottomLight = std::clamp(dirY, 0.0f, 1.0f);
-                // v1.3.2: rim light a touch stronger, so the now
+                // rim light a touch stronger, so the now
                 // clearer glass still separates from the background.
                 specular = specularScale *
                            (thread * 52.0f + band * topLight * 96.0f +
@@ -6565,10 +6598,10 @@ std::vector<Pixel> RenderLiquidPixels(const Pixel* sharp, int bw, int bh,
                             band * std::clamp(-dirX, 0.0f, 1.0f) * 26.0f);
                 float underTop =
                     std::clamp(1.0f - std::fabs(distance + 3.5f) / 4.5f, 0.0f, 1.0f);
-                // v1.4 adaptive shadow layer: separation shadow is
+                // adaptive shadow layer: separation shadow is
                 // stronger over busy/textured backdrops, near-absent
                 // over plain bright ones (shadowScale from the caller).
-                // v1.5.2: in clear-centre mode the inner shadow
+                // in clear-centre mode the inner shadow
                 // made a dark rectangular frame against the live
                 // centre; keep only a whisper right at the edge.
                 float shadowGain = shadowGainOverride >= 0
@@ -6583,7 +6616,7 @@ std::vector<Pixel> RenderLiquidPixels(const Pixel* sharp, int bw, int bh,
             float fg = keep * contrast * sat * g + base + addG + specular - shadow;
             float fb = keep * contrast * sat * b + base + addB + specular - shadow;
             // Clear-centre mode: alpha ramps from the see-through
-            // centre to the opaque rim. v1.5.2: the colour is NOT
+            // centre to the opaque rim. The colour is NOT
             // blended towards the dimming colour any more -- that
             // pulled the whole transition band towards near-black
             // (dark mode) while alpha rose, painting the dark
@@ -6619,15 +6652,15 @@ std::vector<Pixel> RenderLiquidPixels(const Pixel* sharp, int bw, int bh,
 // when nothing it depends on has changed. Callers stretch it if their
 // window has since resized (the search window does while typing), so
 // refraction is rendered once per opening, never per resize or frame.
-// Liquid fork: materialize modulation. While opening/closing, a second
+// Materialize modulation. While opening/closing, a second
 // background is rendered once with lensing scaled down (0.3) and the
 // animation crossfades between the two finished frames, so the material
 // appears by its lensing growing -- Apple's materialize -- instead of a
 // plain fade. 1 at rest.
 float g_liquidLensingScale = 1.0f;
 
-// Liquid fork surfaces: 0 = group popup (Clear, approved on a real desktop
-// in v1.5.2 -- do not retune), 1 = settings panel (Regular: lots of
+// surfaces: 0 = group popup (Clear centre), 1 = settings panel
+// (Regular: lots of
 // small text, readability first), 2 = search (in between).
 const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
                                    const PopupColors& colors, bool clearCentre,
@@ -6636,10 +6669,10 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
         return nullptr;
     }
     int width = backdrop.width, height = backdrop.height;
-    // Liquid fork intensity: light / medium / strong scale the lens
+    // intensity: light / medium / strong scale the lens
     // bend, chromatic fringe, rim light, saturation and veil together,
     // so the material can be tuned live from the settings.
-    // v1.3.2 gentler lens: v1.3.1's bend/fringe/sharpness made
+    // gentler lens: a stronger bend/fringe/sharpness made
     // rainbow barcode stripes on fine detail (seen in testing).
     static const float kBend[] = {14.0f, 22.0f, 32.0f};        // 96-dpi px.
     static const float kFringe[] = {0.7f, 1.2f, 2.0f};         // Pixels.
@@ -6650,7 +6683,7 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
     // Veil: clear glass, from the user's background-strength setting,
     // strengthened smoothly only when the captured background fights
     // the text colour (bright behind white text, dark behind dark
-    // text). v1.3.2: about 40% lighter than v1.3.1, whose veil plus
+    // text). The veil is much lighter than an earlier attempt, whose
     // the acrylic tint made the centre a dark panel.
     float veilAmount =
         std::clamp(0.03f + g_settings.popupOpacity * 0.0015f, 0.03f, 0.18f) *
@@ -6661,7 +6694,7 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
     if (!g_popup.dark && backdrop.averageLuminance < 0.35f) {
         veilAmount += 0.14f * std::min(1.0f, (0.35f - backdrop.averageLuminance) / 0.35f);
     }
-    // v1.4 Regular variant (Apple HIG: popovers with text): the veil
+    // Regular variant (Apple HIG: popovers with text): the veil
     // also answers how busy the backdrop is -- more separation over
     // text/texture, almost none over a plain bright backdrop -- and
     // reduced transparency (no live blur) gets a frostier veil.
@@ -6669,7 +6702,7 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
     if (!clearCentre) {
         veilAmount += 0.10f;
     } else {
-        // v1.5.2: the rim veil darkened the refracting band
+        // the rim veil darkened the refracting band
         // against the clear live centre (dark frame); in Clear
         // mode the dimming layer does the readability work, so
         // the rim keeps only a hint of veil.
@@ -6677,7 +6710,7 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
     }
     veilAmount = std::min(veilAmount, 0.42f);
     if (surface == 1) {
-        // v1.5.3 Regular panel: strong veil over the blurred
+        // Regular panel: strong veil over the blurred
         // capture centre (below), adaptive to how busy/bright the
         // backdrop is. The rim keeps the same veil, so the panel
         // reads as one frosted material, lens rim included.
@@ -6691,7 +6724,7 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
                 std::clamp(g_settings.popupOpacity / 60.0f, 0.85f, 1.15f),
             0.48f, 0.75f);
     }
-    // Liquid fork clear centre (Apple Clear variant + adaptive
+    // clear centre (Apple Clear variant + adaptive
     // dimming): nothing under the window centre, only this dimming
     // layer in the canvas, so the real background shows through
     // sharp and live and the glass is defined by its rim. Dark
@@ -6721,13 +6754,13 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
         centerAlpha *= std::clamp(g_settings.popupOpacity / 60.0f, 0.5f, 1.5f);
         centerAlpha = std::clamp(centerAlpha, 0.03f, 0.35f);
         if (surface == 2) {
-            // v1.5.3 search: medium text over the live centre, so
+            // search: medium text over the live centre, so
             // dim noticeably more than the popup, less than the
             // panel's Regular frost.
             centerAlpha = std::clamp(centerAlpha + 0.16f, 0.22f, 0.45f);
         }
         if (surface == 1) {
-            // v1.5.3 Regular panel (Apple: popovers/alerts with a
+            // Regular panel (Apple: popovers/alerts with a
             // lot of text blur and adjust luminosity; Clear is for
             // media with bold bright content on top). Centre =
             // blurred capture under the strong veil above, opaque:
@@ -6738,10 +6771,10 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
         }
     }
     // Veil colour from the backdrop itself, so the glass tints like
-    // the scene behind it. Liquid fork (Apple Regular: darker glass
+    // the scene behind it. (Apple Regular: darker glass
     // over dark scenes, lighter over bright ones): in dark mode the
     // average is NOT lifted towards white over a dark backdrop --
-    // that lift, plus acrylic's luminosity pass, made the v1.4.1
+    // that lift, plus acrylic's luminosity pass, made the
     // centre milky pale with white text drowning in it. The lift
     // only grows as the backdrop itself gets brighter. Only when a
     // bright backdrop fights white text does it swing dark for
@@ -6763,7 +6796,7 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
             veilG += (45.0f - veilG) * darken;
             veilB += (55.0f - veilB) * darken;
         }
-        // v1.4 tint as a tone ramp, not a solid fill: the group/theme
+        // tint as a tone ramp, not a solid fill: the group/theme
         // tint is mapped onto the backdrop's own luminance (darker
         // glass over dark scenes, lighter over bright ones, dynamic
         // range compressed towards the middle) and mixed in gently.
@@ -6804,7 +6837,7 @@ const IconCanvas* LiquidBackground(LiquidBackdrop& backdrop,
         backdrop.rendered.Height() != height) {
         IconCanvas canvas(width, height);
         float radius = (float)CornerRadiusPx();
-        // v1.4 thickness by size (Apple: larger elements are thicker
+        // thickness by size (Apple: larger elements are thicker
         // glass -- deeper shadow, more pronounced lensing, softer
         // scattering; small ones lighter). Gentle scale only.
         float thickness =
@@ -6834,7 +6867,7 @@ bool LiquidRefractionActive(const LiquidBackdrop& backdrop) {
            backdrop.valid;
 }
 
-// Liquid fork: paints a window's themed background into its canvas:
+// Paints a window's themed background into its canvas:
 // gradient or solid fill when opaque, nothing but sheen and border over
 // the blur when glass. Shared by popup, settings panel and search, so
 // the three always match. Called once per fresh drawing; animation
@@ -6842,9 +6875,9 @@ bool LiquidRefractionActive(const LiquidBackdrop& backdrop) {
 void DrawThemeBackground(IconCanvas& canvas, const PopupColors& colors, bool glass,
                          LiquidBackdrop* backdrop = nullptr, int surface = 0) {
     int width = canvas.Width(), height = canvas.Height();
-    // Liquid fork: Liquid Glass refracts the captured backdrop. The
+    // Liquid Glass refracts the captured backdrop. The
     // rendered background already carries the fresnel rim light and
-    // inner shadows; v1.3.1 drops the flat painted border stroke that
+    // inner shadows; drops the flat painted border stroke that
     // used to sit on top of it (it read as a drawn outline, not glass).
     if (backdrop && LiquidRefractionActive(*backdrop)) {
         if (const IconCanvas* background = LiquidBackground(*backdrop, colors, glass, surface)) {
@@ -6904,7 +6937,7 @@ void DrawThemeBackground(IconCanvas& canvas, const PopupColors& colors, bool gla
     }
 }
 
-// Liquid fork: text masks for symbols and panel labels used to be rendered
+// Text masks for symbols and panel labels used to be rendered
 // again on every repaint (a DirectWrite render target each time, several
 // per animation frame). They are now cached by font + text + size +
 // format, and the cache is cleared whenever the popup fonts are recreated
@@ -6923,10 +6956,10 @@ void ClearTextMaskCache() {
     g_textMaskCache.clear();
 }
 
-// Liquid fork: the cached full-size popup frame (see EnsurePopupFrame).
+// The cached full-size popup frame (see EnsurePopupFrame).
 void InvalidatePopupFrame();
 
-// Liquid fork: the off-screen bitmap the popup/panel are copied through used
+// The off-screen bitmap the popup/panel are copied through used
 // to be created and destroyed on every repaint. One is now kept and
 // reused (grown only when a bigger one is needed).
 struct CachedDib {
@@ -6952,7 +6985,7 @@ void FreeCachedDib(CachedDib& dib) {
 }
 
 void CreatePopupFonts() {
-    ClearTextMaskCache();  // Liquid fork: the fonts are about to change.
+    ClearTextMaskCache();  // The fonts are about to change.
     // Start from the font Windows uses for message boxes (Segoe UI), at the
     // right size for this monitor's scaling.
     NONCLIENTMETRICSW metrics = {};
@@ -7031,12 +7064,28 @@ void ResetItemIcons() {
     }
 }
 
+// Finished-frame buffers reused between animation frames (no allocation
+// per frame). They hold capture-derived pixels, so FreePopupResources
+// releases them when a window closes; the next open reallocates.
+std::vector<Pixel> g_scaleFadeResult;
+std::vector<Pixel> g_scaleFadeBlendResult;
+std::vector<Pixel> g_appleFrame;
+// The low-lensing twin of the cached frame (see EnsureMaterializeFrame).
+IconCanvas g_popupFrameLow;
+bool g_popupFrameLowValid = false;
+
 void FreePopupResources() {
-    ClearTextMaskCache();   // Liquid fork
-    InvalidatePopupFrame();  // Liquid fork
-    g_popupBackdrop.Clear();   // Liquid fork: captures live only while open.
+    ClearTextMaskCache();
+    InvalidatePopupFrame();
+    g_popupBackdrop.Clear();   // Captures live only while open.
     g_panelBackdrop.Clear();
-    FreeCachedDib(g_popupDib);  // Liquid fork
+    g_searchBackdrop.Clear();
+    std::vector<Pixel>().swap(g_scaleFadeResult);
+    std::vector<Pixel>().swap(g_scaleFadeBlendResult);
+    std::vector<Pixel>().swap(g_appleFrame);
+    g_popupFrameLow = IconCanvas();
+    g_popupFrameLowValid = false;
+    FreeCachedDib(g_popupDib);
     g_popup.items.clear();
     for (HFONT* font : {&g_popup.titleFont, &g_popup.labelFont, &g_popup.symbolFont}) {
         if (*font) {
@@ -7278,7 +7327,7 @@ TextMask RenderTextMask(HFONT font, const std::wstring& text, int width, int hei
     return drawn ? mask : RenderTextMaskWithGdi(font, text, width, height, format);
 }
 
-// Liquid fork: RenderTextMask through the cache above. The returned reference
+// RenderTextMask through the cache above. The returned reference
 // is only valid until the next CachedTextMask call, so use it straight
 // away (every caller does).
 const TextMask& CachedTextMask(HFONT font, const std::wstring& text, int width,
@@ -7297,7 +7346,7 @@ const TextMask& CachedTextMask(HFONT font, const std::wstring& text, int width,
     return g_textMaskCache.back().mask;
 }
 
-// Liquid fork: fetching an app's icon and rendering its name used to happen
+// Fetching an app's icon and rendering its name used to happen
 // inside the first repaint that showed it -- during the opening
 // animation. That work now lives here so it can be done ahead of time
 // for the visible apps (PreloadVisiblePopupItems); DrawPopupApp still
@@ -7349,7 +7398,7 @@ void EnsurePopupItemAssets(PopupItem& item, const RECT& cell) {
     }
 }
 
-// Liquid fork: load the icons and names of the apps that will be visible
+// Load the icons and names of the apps that will be visible
 // (plus one row below the fold) before the popup is shown / animated, so
 // no shell icon extraction or text rendering lands inside an animation
 // frame. Apps further down still load on first show, as before, so a
@@ -7372,10 +7421,10 @@ void PreloadVisiblePopupItems() {
 void DrawPopupApp(IconCanvas& canvas, PopupItem& item, const RECT& cell,
                   COLORREF fillColor, float fillOpacity, const PopupColors& colors) {
     if (fillOpacity > 0) {
-        // Liquid fork: themed hovers (glass/neon/gradient) get a rim in
+        // themed hovers (glass/neon/gradient) get a rim in
         // the same colour family; classic themes have no border opacity
         // on the cell and look exactly as before.
-        // v1.4 concentricity + no glass on glass: on Liquid the hover
+        // concentricity + no glass on glass: on Liquid the hover
         // tile's radius is the popup radius minus its inset, and the
         // hover is a thin vibrant fill with no rim of its own.
         bool liquid = colors.theme == (int)PopupTheme::Liquid;
@@ -7436,7 +7485,7 @@ RECT FloatingCellRect() {
 // For the open/close animation: resizes the finished picture to the window's
 // current size, and fades it. Each target pixel blends the four nearest
 // source pixels ("bilinear" sampling), so it looks smooth rather than blocky.
-// Liquid fork: the same bilinear resize + fade, in fixed-point integer maths
+// The same bilinear resize + fade, in fixed-point integer maths
 // instead of floats and a lambda per channel, with the column mapping
 // worked out once and the result buffer reused between frames (no
 // allocation per frame). Output matches the original within one step
@@ -7444,7 +7493,7 @@ RECT FloatingCellRect() {
 // popup drawing, so the reused buffers need no locking.
 const std::vector<Pixel>& ScaleAndFade(const IconCanvas& canvas, int width, int height,
                                        float opacity) {
-    static std::vector<Pixel> result;
+    std::vector<Pixel>& result = g_scaleFadeResult;
     static std::vector<int> columnSource;  // First source column per x.
     static std::vector<int> columnWeight;  // Its blend weight, 0..256.
     result.resize((size_t)std::max(0, width) * std::max(0, height));
@@ -7499,14 +7548,14 @@ const std::vector<Pixel>& ScaleAndFade(const IconCanvas& canvas, int width, int 
     return result;
 }
 
-// Liquid fork materialize: like ScaleAndFade, but crossfades between
+// Materialize: like ScaleAndFade, but crossfades between
 // the low-lensing frame (material barely there) and the full frame as
 // `blend` goes 0 -> 1, so opening modulates the lensing itself.
 const std::vector<Pixel>& ScaleAndFadeBlend(const IconCanvas& low,
                                             const IconCanvas& full, int width,
                                             int height, float opacity,
                                             float blend) {
-    static std::vector<Pixel> result;
+    std::vector<Pixel>& result = g_scaleFadeBlendResult;
     result.resize((size_t)std::max(0, width) * std::max(0, height));
     if (width <= 0 || height <= 0 || opacity <= 0 || low.Width() <= 0 ||
         full.Width() <= 0) {
@@ -7552,7 +7601,7 @@ const std::vector<Pixel>& ScaleAndFadeBlend(const IconCanvas& low,
     return result;
 }
 
-// Liquid fork: copy finished pixels to the screen through a kept bitmap
+// Copy finished pixels to the screen through a kept bitmap
 // (see CachedDib) instead of creating one per repaint. The bitmap is
 // grown to capacityWidth x capacityHeight at most, so the shrinking /
 // growing window during the animation doesn't recreate it every frame.
@@ -7590,11 +7639,11 @@ void PresentPixels(HDC screen, const Pixel* pixels, int width, int height,
     BitBlt(screen, 0, 0, width, height, dib.dc, 0, 0, SRCCOPY);
 }
 
-// Liquid fork: drawing the popup is split from showing it, so the finished
+// Drawing the popup is split from showing it, so the finished
 // full-size picture can be cached and reused for every frame of the
 // open/close animation (EnsurePopupFrame below) instead of being
 // redrawn from scratch each time. The drawing itself is unchanged.
-// Liquid fork illumination + highlights (Apple: the material flexes and
+// Illumination + highlights (Apple: the material flexes and
 // energizes with light; highlights answer the geometry). A soft glow
 // from inside the glass follows the cursor, and a travelling highlight
 // brightens the rim nearest the cursor. Drawn over the background, under
@@ -7661,11 +7710,11 @@ IconCanvas RenderPopupCanvas(const PopupColors& colors, bool panelOpen) {
     IconCanvas canvas(fullWidth, fullHeight);
 
     // With the blur, the background is left fully see-through, and Windows
-    // shows the blurred desktop there. Otherwise, fill it in. Liquid fork:
+    // shows the blurred desktop there. Otherwise, fill it in.
     // themes add gradient/sheen/border here (DrawThemeBackground).
     DrawThemeBackground(canvas, colors, g_popup.glass, &g_popupBackdrop);
     if (colors.theme == (int)PopupTheme::Liquid && !g_popup.highContrast) {
-        DrawLiquidGlow(canvas);  // v1.4 illumination under the contents.
+        DrawLiquidGlow(canvas);  // Illumination under the contents.
     }
 
     // Title: the group's name. Hovering shows a highlight and a pencil, to
@@ -7760,7 +7809,7 @@ IconCanvas RenderPopupCanvas(const PopupColors& colors, bool panelOpen) {
     // is held down on it, so you can see a click is in progress.
     int viewTop = ContentTop(), viewBottom = ContentTop() + g_popup.viewportHeight;
     int scrolled = (int)std::lround(g_popup.scroll);
-    // v1.4 scroll edge effect: on Liquid the content dissolves over a
+    // scroll edge effect: on Liquid the content dissolves over a
     // wider band and a soft veil gradient sits at the scroll edges, so
     // labels stay readable where they pass under the title/bottom.
     bool liquidTheme = colors.theme == (int)PopupTheme::Liquid;
@@ -7830,7 +7879,7 @@ IconCanvas RenderPopupCanvas(const PopupColors& colors, bool panelOpen) {
     return canvas;
 }
 
-// Liquid fork: a fingerprint of everything that can change how the popup
+// a fingerprint of everything that can change how the popup
 // looks. If it matches the cached frame's, the cached picture is still
 // exact; if anything at all differs, the popup is redrawn. Deliberately
 // conservative: when in doubt, a field is included.
@@ -7899,7 +7948,7 @@ uint64_t PopupFrameHash(const PopupColors& colors, bool panelOpen) {
     mixFloat(colors.hoverOpacity);
     mixFloat(colors.pressedOpacity);
     mixInt(colors.onAccent);
-    // Liquid fork: every theme input, so changing theme/radius can never
+    // every theme input, so changing theme/radius can never
     // reuse a stale cached frame.
     mixInt(colors.theme);
     mixInt(colors.background2);
@@ -7909,7 +7958,7 @@ uint64_t PopupFrameHash(const PopupColors& colors, bool panelOpen) {
     mixFloat(colors.borderWidth);
     mixFloat(colors.sheenOpacity);
     mixInt(g_settings.cornerRadius);
-    // Liquid fork: a new backdrop capture must never reuse the old frame.
+    // a new backdrop capture must never reuse the old frame.
     mixInt(g_popup.liquidGlow.x / 8);
     mixInt(g_popup.liquidGlow.y / 8);
     mixFloat(g_popup.liquidGlowStrength);
@@ -7953,11 +8002,8 @@ const IconCanvas& EnsurePopupFrame() {
     return g_popupFrame;
 }
 
-// Liquid fork: the low-lensing twin of the cached frame, rendered once
-// per open/close for the materialize crossfade (Liquid only).
-IconCanvas g_popupFrameLow;
-bool g_popupFrameLowValid = false;
-
+// Renders the low-lensing twin of the cached frame once per open/close
+// for the materialize crossfade (Liquid only).
 void EnsureMaterializeFrame() {
     g_popupFrameLowValid = false;
     if (!LiquidRefractionActive(g_popupBackdrop)) {
@@ -7995,7 +8041,7 @@ void PaintPopup(HWND window, HDC screen) {
     const Pixel* finished = canvas->Pixels().data();
     if (g_popup.animation != 0 && g_popupFrameLowValid &&
         g_popup.materialize < 1.0f) {
-        float blend = std::clamp((g_popup.materialize - 0.15f) / 0.85f, 0.0f, 1.0f);  // v1.5: 0.15 is the Liquid Apple start; others start at 0.3 and blend from ~0.18, imperceptibly ahead.
+        float blend = std::clamp((g_popup.materialize - 0.15f) / 0.85f, 0.0f, 1.0f);  // 0.15 is the Liquid Apple start; others start at 0.3 and blend from ~0.18, imperceptibly ahead.
         finished = ScaleAndFadeBlend(g_popupFrameLow, *canvas, client.right,
                                      client.bottom, g_popup.contentOpacity, blend)
                        .data();
@@ -8005,12 +8051,12 @@ void PaintPopup(HWND window, HDC screen) {
                                 g_popup.contentOpacity)
                        .data();
     }
-    // Liquid fork: Liquid Apple energizes with light from the contact
+    // Liquid Apple energizes with light from the contact
     // point (the group icon): a warm glow expands from the icon's
     // centre over the cached frame while it morphs open, and gathers
     // back into the icon while closing. One radial pass over a copy
     // of the finished frame, only during this animation.
-    static std::vector<Pixel> appleFrame;
+    std::vector<Pixel>& appleFrame = g_appleFrame;
     if (g_popup.animation != 0 && g_popup.appleGlowStrength > 0.01f &&
         client.right > 0 && client.bottom > 0) {
         appleFrame.assign(finished, finished + (size_t)client.right * client.bottom);
@@ -8720,7 +8766,7 @@ void ShowContextMenu(HWND window, const std::wstring& path, POINT screenPoint) {
 // second). How far along it should be is worked out from the time since the
 // animation started, so it takes the same time even if a step runs late.
 //
-// Liquid fork note: the 15 ms timer is kept as it was. WM_TIMER is normally
+// note: the 15 ms timer is kept as it was. WM_TIMER is normally
 // delivered at the system timer resolution (about 15.6 ms), so asking
 // for a shorter interval would not reliably produce more frames, and
 // raising the global timer resolution from inside Explorer is not worth
@@ -8745,13 +8791,13 @@ void StepOpenClose(HWND window) {
     int duration = OpenCloseMilliseconds(opening);
     float time = std::min(1.0f, (GetTickCount64() - g_popup.animationStart) / (float)duration);
 
-    // Liquid fork: four opening animations (the "Opening animation"
+    // four opening animations (the "Opening animation"
     // setting), each played in reverse when closing. `progress` runs
     // 0 (at the icon) to 1 (fully open); spring overshoots past 1 a
     // little while opening and dips below 0 while closing.
     OpenAnimation kind = g_settings.openAnimation;
     if (g_popup.reducedMotion) {
-        kind = OpenAnimation::Fade;  // v1.4: no elasticity.
+        kind = OpenAnimation::Fade;  // no elasticity.
     }
     float progress;
     float opacity;
@@ -8781,7 +8827,7 @@ void StepOpenClose(HWND window) {
         float fade = std::clamp((progress - 0.30f) / 0.70f, 0.0f, 1.0f);
         opacity = 0.30f + 0.70f * fade * fade * (3 - 2 * fade);
     } else if (kind == OpenAnimation::LiquidApple) {
-        // Liquid fork, Apple's dynamics: the bubble pops open from
+        // Apple's dynamics: the bubble pops open from
         // the icon -- a soft gel flex (gentle ease-out-back, less
         // overshoot than Spring) over the morph geometry below, the
         // lensing materializes in sync (further down), and light
@@ -8870,12 +8916,12 @@ void StepOpenClose(HWND window) {
         rect.bottom = std::min(rect.bottom, work.bottom);
     }
     g_popup.contentOpacity = std::clamp(opacity, 0.0f, 1.0f);
-    // v1.4 materialize: lensing grows 30% -> 100% with progress
+    // materialize: lensing grows 30% -> 100% with progress
     // (and shrinks back while closing), smoothstepped.
     {
         float p = std::clamp(progress, 0.0f, 1.0f);
         g_popup.materialize = 0.3f + 0.7f * p * p * (3 - 2 * p);
-        // Liquid fork: Liquid Apple glow from the icon, expanding as
+        // Liquid Apple glow from the icon, expanding as
         // it opens and gathering back as it closes; materialize runs
         // a touch deeper (0.15 -> 1) in sync with the morph.
         if (kind == OpenAnimation::LiquidApple) {
@@ -8924,7 +8970,7 @@ void StepOpenClose(HWND window) {
 }
 
 void StartOpenClose(HWND window, int animation) {
-    // v1.4 accessibility: Windows' animation setting off = reduced
+    // accessibility: Windows' animation setting off = reduced
     // motion (gentle fade, no spring). Transparency off is already
     // honoured by EnableBlurBehind (frostier opaque material).
     BOOL clientAnimation = TRUE;
@@ -8961,7 +9007,7 @@ void ClosePopupAnimated(HWND window) {
     GetWindowRect(window, &current);
     g_popup.fullRect = current;
     g_popup.hovered = -1;
-    EnsurePopupFrame();  // Liquid fork: the closing frames reuse this picture.
+    EnsurePopupFrame();  // the closing frames reuse this picture.
     StartOpenClose(window, 2);
 }
 
@@ -8993,6 +9039,17 @@ void CloseDialogsOwnedBy(HWND popup) {
 LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wParam,
                                  LPARAM lParam) {
     BusyScope busy;  // Covers right-click menus, renaming and dragging out.
+    if (message == g_msgSettingsChanged && message) {
+        // Posted by Wh_ModSettingsChanged (another thread): touch the
+        // popup's frame/colours here, on the thread that paints it.
+        InvalidatePopupFrame();
+        ApplyCornerPreference(window);
+        if (g_popup.glass && !LiquidRefractionActive(g_popupBackdrop)) {
+            SetBlurTint(window);
+        }
+        InvalidateRect(window, nullptr, FALSE);
+        return 0;
+    }
     // While a right-click menu is open, pass the messages it needs for its
     // submenus and icons to the menu object.
     if ((g_popup.contextMenu2 || g_popup.contextMenu3) &&
@@ -9091,7 +9148,7 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wParam,
                 return 0;
             }
 
-            // v1.4 illumination: glow follows the cursor on Liquid,
+            // illumination: glow follows the cursor on Liquid,
             // stronger over an app; repaint throttled to ~30/s and
             // only when it actually moved.
             if (g_settings.popupTheme == PopupTheme::Liquid &&
@@ -9278,7 +9335,7 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wParam,
             } else if (wParam == VK_F2) {
                 StartRename(window);  // F2 renames, as it does in Explorer.
             } else if (wParam == 'F' && GetKeyState(VK_CONTROL) < 0) {
-                OpenSearchWindow();  // Liquid fork: search all groups.
+                OpenSearchWindow();  // search all groups.
             }
             return 0;
 
@@ -9462,14 +9519,14 @@ bool SetBlurTint(HWND window) {
     PopupColors colors = GetPopupColors();
     AccentPolicy accent = {};
     // Always acrylic (state 4). Plain blur (state 3, tried in
-    // v1.3.2/v1.4) renders a pure black centre on some Windows 11 builds
-    // 11. Liquid fork: Liquid with a valid capture never comes
+    // /) renders a pure black centre on some Windows 11 builds
+    // 11. Liquid with a valid capture never comes
     // here (PrepareGlassBehind leaves the centre clear); acrylic
     // remains for the other glass themes and the Liquid frosted
     // fallback when the capture failed.
     accent.state = 4;
     accent.flags = 2;
-    // Liquid fork: the theme picks the colour over the blur and scales
+    // the theme picks the colour over the blur and scales
     // the strength; popupOpacity remains the user's control. Automatic
     // reproduces the classic values exactly.
     DWORD alpha = (DWORD)std::clamp(
@@ -9502,7 +9559,7 @@ bool EnableBlurBehind(HWND window) {
     return true;
 }
 
-// Liquid fork: what sits under a glass window. Liquid Glass with
+// what sits under a glass window. Liquid Glass with
 // a valid backdrop capture gets NO accent blur/acrylic at all: the
 // acrylic flattened the centre into a uniform colour with no
 // backdrop detail in it (dark panel, black, milky, mid tone --
@@ -9581,7 +9638,7 @@ void ApplyPopupSettings(HWND window) {
     // A new colour: change the colour over the blur, for the popup and the
     // settings panel. (Without the blur, the next repaint uses it.)
     if (g_popup.tint != oldTint) {
-        // v1.5.1: a clear Liquid centre has no acrylic to retint.
+        // a clear Liquid centre has no acrylic to retint.
         if (g_popup.glass && !LiquidRefractionActive(g_popupBackdrop)) {
             SetBlurTint(window);
         }
@@ -9614,7 +9671,7 @@ void ApplyPopupSettings(HWND window) {
     SetWindowPos(window, nullptr, g_popup.fullRect.left, g_popup.fullRect.top, size.cx,
                  size.cy, SWP_NOZORDER | SWP_NOACTIVATE);
 
-    PreloadVisiblePopupItems();  // Liquid fork
+    PreloadVisiblePopupItems();
     StartAnimation(window);
     PositionSettingsPanel();
     InvalidateRect(window, nullptr, FALSE);
@@ -9642,11 +9699,11 @@ constexpr int kPanelOpenMilliseconds = 150;
 
 enum class PanelAction {
     Scope, View, Columns, IconSize, Spacing, ShowNames, Tint, Sort, RemoveWhenOneLeft, Reset,
-    // Liquid fork group actions (buttons, not settings).
+    // group actions (buttons, not settings).
     Duplicate, Dissolve, AddFiles
 };
 
-// Liquid fork group actions, defined after the panel (they need the popup).
+// group actions, defined after the panel (they need the popup).
 void DuplicateCurrentGroup();
 void DissolveCurrentGroup();
 void AddFilesToCurrentGroup();
@@ -9660,7 +9717,7 @@ struct PanelControl {
     std::wstring caption;    // For choices and the reset button.
     bool isToggle = false;
     bool isSwatch = false;   // A colour swatch; `value` is its colour.
-    bool isAction = false;   // Liquid fork: a group-action button.
+    bool isAction = false;   // a group-action button.
 };
 
 enum class PanelTextStyle { Title, Section, Row, Note };
@@ -9710,7 +9767,7 @@ void RefreshSettingsPanel() {
 // Updates the colour over the panel's blur, after the group's colour changed.
 void RetintSettingsPanel() {
     if (g_panel.window) {
-        // v1.5.1: a clear Liquid centre has no acrylic to retint.
+        // a clear Liquid centre has no acrylic to retint.
         if (g_panel.glass && !LiquidRefractionActive(g_panelBackdrop)) {
             SetBlurTint(g_panel.window);
         }
@@ -9923,7 +9980,7 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
         addToggleRow(Tr(Text::RemoveWhenOneLeft), PanelAction::RemoveWhenOneLeft);
     }
 
-    // Liquid fork: group actions. Only for groups (other folders keep
+    // group actions. Only for groups (other folders keep
     // their normal Explorer life), and only in the "this group" scope is
     // not required -- they always act on the group whose popup is open.
     if (isGroup) {
@@ -10058,7 +10115,7 @@ void PaintPanel(HWND window, HDC screen) {
     PanelLayout layout = BuildPanelLayout();
     IconCanvas canvas(client.right, client.bottom);
     DrawThemeBackground(canvas, colors, g_panel.glass, &g_panelBackdrop, 1);
-    // v1.5.3: secondary panel text gets extra contrast under Liquid
+    // secondary panel text gets extra contrast under Liquid
     // Glass (Regular panel, but small dim text over a bright
     // backdrop still needs help). Other themes unchanged.
     COLORREF panelDimText = colors.dimText;
@@ -10114,7 +10171,7 @@ void PaintPanel(HWND window, HDC screen) {
 
         COLORREF textColor = colors.text;
         if (control.isAction) {
-            // Liquid fork group-action button.
+            // group-action button.
             canvas.FillRoundedRect((float)r.left, (float)r.top, (float)r.right,
                                    (float)r.bottom, (float)Px(6), colors.shade,
                                    hovered ? colors.hoverOpacity : colors.pressedOpacity);
@@ -10147,7 +10204,7 @@ void PaintPanel(HWND window, HDC screen) {
                          r.left, r.top, textColor);
     }
 
-    // Copy to the screen, faded while it slides open. (Liquid fork: reused
+    // Copy to the screen, faded while it slides open. (reused
     // scale buffer and bitmap, as in PaintPopup.)
     const Pixel* finished = canvas.Pixels().data();
     if (g_panel.opacity < 1) {
@@ -10262,7 +10319,7 @@ bool PickCustomTint(int* tint) {
 }
 
 void ActivatePanelControl(const PanelControl& control) {
-    // Liquid fork: actions may close the popup/panel, so handle them
+    // actions may close the popup/panel, so handle them
     // before anything that touches the panel afterwards.
     if (control.isAction) {
         switch (control.action) {
@@ -10347,6 +10404,12 @@ void StepPanelAnimation(HWND window) {
 
 LRESULT CALLBACK PanelWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     BusyScope busy;  // Covers the colour picker.
+    if (message == g_msgSettingsChanged && message) {
+        InvalidatePopupFrame();
+        ApplyCornerPreference(window);
+        InvalidateRect(window, nullptr, FALSE);
+        return 0;
+    }
     switch (message) {
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;  // Clicking doesn't take the focus.
@@ -10419,8 +10482,8 @@ LRESULT CALLBACK PanelWindowProc(HWND window, UINT message, WPARAM wParam, LPARA
             return 0;
 
         case WM_NCDESTROY:
-            FreeCachedDib(g_panelDib);  // Liquid fork
-            g_panelBackdrop.Clear();    // Liquid fork
+            FreeCachedDib(g_panelDib);
+            g_panelBackdrop.Clear();
             g_panel.window = nullptr;
             g_panel.hovered = -1;
             g_panel.pressed = -1;
@@ -10456,7 +10519,7 @@ void OpenSettingsPanel(HWND popup) {
     g_panel.finalRect = ComputePanelRect(layout.size);
     RECT start = g_panel.finalRect;
 
-    // Liquid fork: capture the backdrop for Liquid Glass before the panel
+    // capture the backdrop for Liquid Glass before the panel
     // exists. It may include part of the popup beside it, which is what
     // the eye would see through the glass anyway.
     g_panelBackdrop.Clear();
@@ -10479,7 +10542,7 @@ void OpenSettingsPanel(HWND popup) {
     ApplyCornerPreference(panel);
     BOOL darkMode = g_popup.dark;
     DwmSetWindowAttribute(panel, 20, &darkMode, sizeof(darkMode));
-    // Liquid fork: Liquid with a capture gets a clear centre (no
+    // Liquid with a capture gets a clear centre (no
     // acrylic, real background sharp and live, rim refracted);
     // transparency off = opaque capture; no capture = frosted.
     g_panel.glass = GetPopupColors().wantsBlur && !g_popup.highContrast &&
@@ -10511,7 +10574,7 @@ void ToggleSettingsPanel(HWND popup) {
     }
 }
 
-// --- Liquid fork: group actions ----------------------------------------------
+// --- group actions ----------------------------------------------
 //
 // Duplicate / dissolve / add-files, from the gear panel. They work on the
 // group whose popup is open and keep the folder model: a duplicate is a
@@ -10665,7 +10728,7 @@ void DissolveCurrentGroup() {
     if (popup) {
         DestroyWindow(popup);
     }
-    DissolveGroup(source, ListGroupFiles(source));
+    DissolveGroup(source, ListGroupFiles(source), true);
 }
 
 void AddFilesToCurrentGroup() {
@@ -10680,8 +10743,10 @@ void AddFilesToCurrentGroup() {
     picker.lpstrFile = buffer.data();
     picker.nMaxFile = (DWORD)buffer.size();
     picker.lpstrTitle = Tr2(L"Add files to the group", L"Aggiungi file al gruppo");
+    // OFN_NODEREFERENCELINKS: picking a shortcut copies the .lnk itself,
+    // not the file it points at.
     picker.Flags = OFN_EXPLORER | OFN_ALLOWMULTISELECT | OFN_FILEMUSTEXIST |
-                   OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+                   OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_NODEREFERENCELINKS;
 
     g_popup.menuOpen = true;  // Stay open under the picker.
     BOOL chosen = GetOpenFileNameW(&picker);
@@ -10704,7 +10769,8 @@ void AddFilesToCurrentGroup() {
     } else {
         while (*cursor != L'\0') {
             std::wstring name = cursor;
-            paths.push_back(first + L"\\" + name);
+            // A drive root already ends in a backslash ("C:\\").
+            paths.push_back(first + ((!first.empty() && first.back() == L'\\') ? L"" : L"\\") + name);
             cursor += name.size() + 1;
         }
     }
@@ -10740,7 +10806,7 @@ void AddFilesToCurrentGroup() {
 }
 
 
-// --- Liquid fork: search across all groups -----------------------------------
+// --- search across all groups -----------------------------------
 //
 // Ctrl+F on the desktop (or in a group popup), or the optional global
 // Ctrl+Alt+Space hotkey, opens a small themed window listing apps from
@@ -10800,7 +10866,7 @@ std::vector<SearchEntry> LoadRecentApps() {
     std::wstring text = LoadStoredText(L"RecentApps");
     size_t start = 0;
     while (start < text.size() && recents.size() < 8) {
-        size_t end = text.find(L'\n', start);
+        size_t end = text.find_first_of(L"*\n", start);
         std::wstring line = text.substr(start, end == std::wstring::npos
                                                    ? std::wstring::npos
                                                    : end - start);
@@ -10839,7 +10905,7 @@ void SaveRecentApp(const SearchEntry& launched) {
     }
     std::wstring text;
     for (const SearchEntry& entry : recents) {
-        text += entry.path + L"|" + entry.name + L"|" + entry.group + L"\n";
+        text += entry.path + L"|" + entry.name + L"|" + entry.group + L"*";
     }
     StoreText(L"RecentApps", text.c_str());
 }
@@ -11054,6 +11120,12 @@ void LaunchSearchResult(int resultIndex) {
 LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam,
                                   LPARAM lParam) {
     BusyScope busy;
+    if (message == g_msgSettingsChanged && message) {
+        InvalidatePopupFrame();
+        ApplyCornerPreference(window);
+        InvalidateRect(window, nullptr, FALSE);
+        return 0;
+    }
     switch (message) {
         case WM_PAINT: {
             PAINTSTRUCT paint;
@@ -11172,7 +11244,7 @@ LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam,
         case WM_NCDESTROY:
             KillTimer(window, kSearchCaretTimer);
             FreeCachedDib(g_searchDib);
-            g_searchBackdrop.Clear();  // Liquid fork
+            g_searchBackdrop.Clear();
             g_search.window = nullptr;
             g_search.index.clear();
             g_search.results.clear();
@@ -11240,7 +11312,7 @@ void OpenSearchWindow() {
     int x = g_search.workArea.left + ((g_search.workArea.right - g_search.workArea.left) - width) / 2;
     int y = g_search.workArea.top +
             ((g_search.workArea.bottom - g_search.workArea.top) - height) / 4;
-    // Liquid fork: capture the backdrop for Liquid Glass while the search
+    // capture the backdrop for Liquid Glass while the search
     // window doesn't exist yet. Resizing while typing stretches it.
     g_searchBackdrop.Clear();
     if (g_settings.popupTheme == PopupTheme::Liquid && !g_popup.highContrast) {
@@ -11273,6 +11345,14 @@ void OpenSearchWindow() {
 // the focus, and closes when the mouse leaves (see CheckMouseLeft).
 void ShowGroupPopup(const std::wstring& folderPath, const std::wstring& title,
                     const RECT& anchor, const RECT& item, bool isGroup, bool byHover) {
+    // The search window borrows the popup's drawing state (fonts, items),
+    // so it must close before a popup opens over it -- otherwise whichever
+    // closes first frees the other's resources. (OpenSearchWindow does
+    // the same to the popup.) DestroyWindow runs its cleanup now, on
+    // this thread, before anything below touches that state.
+    if (g_search.window) {
+        DestroyWindow(g_search.window);
+    }
     if (HWND existing = g_popupWindow) {
         DestroyWindow(existing);
     }
@@ -11329,11 +11409,11 @@ void ShowGroupPopup(const std::wstring& folderPath, const std::wstring& title,
 
     g_popup.layoutSize = size;
     g_popup.fullRect = ComputePopupRect(size);
-    PreloadVisiblePopupItems();  // Liquid fork: before the opening animation.
+    PreloadVisiblePopupItems();  // before the opening animation.
     g_popup.animation = 0;
     g_popup.contentOpacity = 1;
 
-    // Liquid fork: capture the backdrop for Liquid Glass now, while the
+    // capture the backdrop for Liquid Glass now, while the
     // popup doesn't exist yet, so it isn't in its own picture. Only in
     // RAM, cleared on close; failure falls back to frosted glass.
     g_popupBackdrop.Clear();
@@ -11370,7 +11450,7 @@ void ShowGroupPopup(const std::wstring& folderPath, const std::wstring& title,
 
     // The blurred, see-through background, like the Start menu (see
     // EnableBlurBehind above). If it can't be turned on, the popup is solid.
-    // Liquid fork Liquid Glass: with a captured backdrop there
+    // Liquid Glass: with a captured backdrop there
     // is NO acrylic under the centre (it flattened the background
     // into a uniform colour); the centre is clear glass over the
     // real sharp live background and only the rim is refracted.
@@ -11380,7 +11460,7 @@ void ShowGroupPopup(const std::wstring& folderPath, const std::wstring& title,
 
     if (g_settings.animatePopup) {
         g_popup.contentOpacity = 0;  // Fully faded until the first step.
-        EnsurePopupFrame();  // Liquid fork: draw once, before the animation.
+        EnsurePopupFrame();  // draw once, before the animation.
     }
     if (byHover) {
         // Shown on top, but without taking the focus from whatever has it.
@@ -11501,12 +11581,12 @@ bool TryOpenGroup(HWND list, int index, OpenReason reason) {
 // dragging), or for icons that aren't groups (or folders, with "Open other
 // desktop folders" on).
 
-constexpr UINT_PTR kHoverOpenTimer = 0x5DA7;
+constexpr UINT_PTR kHoverOpenTimer = 0x4C52;  // Not the original mod's ID.
 
 LRESULT CALLBACK DesktopListSubclassProc(HWND list, UINT message, WPARAM wParam,
                                          LPARAM lParam, DWORD_PTR) {
     BusyScope busy;
-    // Liquid fork: Ctrl+F on the desktop searches all groups. Only the
+    // Ctrl+F on the desktop searches all groups. Only the
     // desktop list sees this; Explorer folder windows keep their Ctrl+F.
     if (message == WM_KEYDOWN && wParam == 'F' && GetKeyState(VK_CONTROL) < 0 &&
         !(GetKeyState(VK_MENU) < 0)) {
@@ -11569,9 +11649,9 @@ LRESULT CALLBACK DefViewSubclassProc(HWND window, UINT message, WPARAM wParam,
         delete request;  // See AskDesktopToPlace.
         return 0;
     }
-    if (message == kMsgSyncHotkey) {
-        // Liquid fork: (un)register the optional global search hotkey on
-        // the desktop thread, which owns this window.
+    if (message == g_msgSyncHotkey && message) {
+        // (Un)register the optional global search hotkey on the desktop
+        // thread, which owns this window.
         UnregisterHotKey(window, kSearchHotkeyId);
         if (g_settings.searchHotkey &&
             !RegisterHotKey(window, kSearchHotkeyId,
@@ -11757,7 +11837,9 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 if (WindhawkUtils::SetWindowSubclassFromAnyThread(
                         defView, DefViewSubclassProc, 0)) {
                     g_desktopDefView = defView;
-                    SendMessageW(defView, kMsgSyncHotkey, 0, 0);
+                    if (g_msgSyncHotkey) {
+                        SendMessageW(defView, g_msgSyncHotkey, 0, 0);
+                    }
                 } else {
                     Wh_Log(L"Couldn't watch the desktop for double-clicks");
                 }
@@ -11811,9 +11893,9 @@ void StopWorker() {
 // exists) can never be picked up by mistake.
 void RegisterWindowClasses() {
     std::wstring suffix = std::to_wstring(GetTickCount64());
-    g_popupClassName = L"DesktopAppGroups_Popup_" + suffix;
-    g_panelClassName = L"DesktopAppGroups_Settings_" + suffix;
-    g_searchClassName = L"DesktopAppGroups_Search_" + suffix;
+    g_popupClassName = L"DesktopAppGroupsLiquid_Popup_" + suffix;
+    g_panelClassName = L"DesktopAppGroupsLiquid_Settings_" + suffix;
+    g_searchClassName = L"DesktopAppGroupsLiquid_Search_" + suffix;
     g_windowClassesRegistered =
         RegisterPopupClass() && RegisterPanelClass() && RegisterSearchClass();
     if (!g_windowClassesRegistered) {
@@ -11824,13 +11906,13 @@ void RegisterWindowClasses() {
 
 // Called first. Returning FALSE tells Windhawk to unload the mod.
 BOOL Wh_ModInit() {
-    Wh_Log(L"Desktop App Groups: starting in explorer.exe process %u",
+    Wh_Log(L"Starting in explorer.exe process %u",
            (unsigned)GetCurrentProcessId());
     LoadSettings();
     g_userPrefix = CurrentUserPrefix();
     LoadAllGroupsSettings();
     LoadStoredGroups();
-    RegisterPlacementMessages();
+    RegisterModMessages();
 
     // Remember which DLL we are, for registering the popup's window class.
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -11843,12 +11925,9 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    // Find DoDragDrop inside ole32.dll and ask Windhawk to hook it.
-    HMODULE ole32 = LoadLibraryW(L"ole32.dll");
-    void* doDragDrop = ole32 ? (void*)GetProcAddress(ole32, "DoDragDrop") : nullptr;
-    if (!doDragDrop ||
-        !Wh_SetFunctionHook(doDragDrop, (void*)DoDragDrop_Hook,
-                            (void**)&DoDragDrop_Original)) {
+    // Hook DoDragDrop (ole32 is already linked, see @compilerOptions).
+    if (!WindhawkUtils::SetFunctionHook(DoDragDrop, DoDragDrop_Hook,
+                                        &DoDragDrop_Original)) {
         Wh_Log(L"Couldn't hook DoDragDrop");
         return FALSE;
     }
@@ -11867,15 +11946,17 @@ void Wh_ModAfterInit() {
 void Wh_ModSettingsChanged() {
     bool wasInFolder = g_dataInFolder;
     bool wasAppCount = g_settings.showAppCount;
-    GroupIconStyle wasIconStyle = g_settings.groupIconStyle;  // Liquid fork
+    GroupIconStyle wasIconStyle = g_settings.groupIconStyle;
     StopWorker();
     LoadSettings();
     StartWorker();
 
-    // Liquid fork: hotkey on/off, badge on/off (redraw group icons), and
+    // hotkey on/off, badge on/off (redraw group icons), and
     // theme changes repaint whatever is open (full effect next open).
     if (HWND defView = g_desktopDefView) {
-        SendMessageW(defView, kMsgSyncHotkey, 0, 0);
+        if (g_msgSyncHotkey) {
+            SendMessageW(defView, g_msgSyncHotkey, 0, 0);
+        }
     }
     if ((g_settings.showAppCount != wasAppCount ||
          g_settings.groupIconStyle != wasIconStyle) &&
@@ -11885,23 +11966,22 @@ void Wh_ModSettingsChanged() {
             RequestGroupCheck(desktopPath + L"\\" + group);
         }
     }
-    InvalidatePopupFrame();
-    if (HWND popup = g_popupWindow) {
-        ApplyCornerPreference(popup);
-        // v1.5.1: only (re)apply acrylic when the centre isn't
-        // clear Liquid; switching away from Liquid restores it.
-        if (g_popup.glass && !LiquidRefractionActive(g_popupBackdrop)) {
-            SetBlurTint(popup);
+    // Repaint whatever is open, but on its own thread: this callback runs
+    // on Windhawk's engine thread, and freeing the cached popup frame
+    // here could race a paint in progress. Each window handles
+    // g_msgSettingsChanged itself; with nothing open, nothing is
+    // painting, so invalidating directly is safe.
+    bool posted = false;
+    if (g_msgSettingsChanged) {
+        for (HWND window :
+             {g_popupWindow.load(), SettingsPanelWindow(), g_search.window}) {
+            if (window) {
+                posted |= PostMessageW(window, g_msgSettingsChanged, 0, 0) != FALSE;
+            }
         }
-        InvalidateRect(popup, nullptr, FALSE);
     }
-    if (HWND panel = SettingsPanelWindow()) {
-        ApplyCornerPreference(panel);
-        InvalidateRect(panel, nullptr, FALSE);
-    }
-    if (g_search.window) {
-        ApplyCornerPreference(g_search.window);
-        InvalidateRect(g_search.window, nullptr, FALSE);
+    if (!posted) {
+        InvalidatePopupFrame();
     }
 
     // If "Keep group data inside the group folders" changed, have the group
@@ -11919,7 +11999,7 @@ void Wh_ModSettingsChanged() {
 // must be undone here, because the mod's code is about to be removed from
 // Explorer. (Windhawk removes the DoDragDrop hook for us.)
 void Wh_ModUninit() {
-    Wh_Log(L"Desktop App Groups: stopping");
+    Wh_Log(L"Stopping");
     StopWorker();
 
     // Stop watching the desktop. First clear the placing to-do list and its
