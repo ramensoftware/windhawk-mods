@@ -40,7 +40,7 @@ A smooth, WinUI-inspired page transition system for the File Explorer content ar
 - Waits for the first files in slow folders before moving
 - Clicking or pressing a key during an animation finishes it quickly
 - Compatible with the Translucent Windows mod
-- Requires symbol resolution on explorerframe.dll, dui70.dll and duser.dll, plus windows.storage.dll for deletions (handled automatically by Windhawk)
+- Requires symbol resolution on explorerframe.dll, dui70.dll and duser.dll, plus windows.storage.dll for added and deleted files (handled automatically by Windhawk)
 
 ### Settings
 
@@ -48,7 +48,7 @@ A smooth, WinUI-inspired page transition system for the File Explorer content ar
 - **Slide Distance** - Controls how far the content moves before settling.
 - **Fade** - GPU-accelerated fade overlay showing the previous folder content. Compatible with Mica/Acrylic backdrop mods.
 - **Motion animations** - Moves DirectUI folder content and items through native composition. Enabled by default. If symbol errors appear after a Windows update, turn it off until a Windows update with available symbols, or a mod update that fixes the detection; folders then appear without motion, with the fade when enabled.
-- **Staggered item reveal** - Uses native composition for WinUI AddDelete scale and opacity keyframes, with automatic DirectUI fallback when unavailable. Supported Shell builds also animate actual item removals with a short composition exit. Other items remain visually still until Explorer's final layout is revealed, without a reflow animation. Does not change native layout or XAML views. Requires Motion animations. Disabled by default.
+- **Staggered item reveal** - Uses native composition for WinUI AddDelete scale and opacity keyframes, with automatic DirectUI fallback when unavailable. Supported Shell builds also animate files added to the open folder, with the wait, scale and opacity of the Windows theme, and actual item removals with a short composition exit. Other items remain visually still until Explorer's final layout is revealed, without a reflow animation. Does not change native layout or XAML views. Requires Motion animations. Disabled by default.
 - **Reverse Direction** - Slide down instead of up. Does not apply to property pages or horizontal transitions.
 - **Page Transitions** - Smart detection of back/forward navigation with distinct animations.
 - **Animate Nav Pane** - Slide the navigation tree in from the left.
@@ -85,7 +85,7 @@ Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador d
 - Espera os primeiros arquivos em pastas lentas antes de se mover
 - Clicar ou pressionar uma tecla durante a animacao a conclui rapido
 - Compativel com o mod Translucent Windows
-- Requer resolucao de simbolos no explorerframe.dll, dui70.dll e duser.dll, e tambem windows.storage.dll para as exclusoes (feito automaticamente pelo Windhawk)
+- Requer resolucao de simbolos no explorerframe.dll, dui70.dll e duser.dll, e tambem windows.storage.dll para arquivos adicionados e excluidos (feito automaticamente pelo Windhawk)
 
 ### Configuracoes
 
@@ -93,7 +93,7 @@ Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador d
 - **Distancia do Slide** - Define o deslocamento inicial.
 - **Fade** - Overlay de fade GPU mostrando o conteudo da pasta anterior. Compativel com mods de backdrop Mica/Acrilico.
 - **Animacoes de movimento** - Move o conteudo e os itens das pastas DirectUI pela composicao nativa. Ativado por padrao. Se aparecerem erros de simbolos depois de uma atualizacao do Windows, desative ate uma nova atualizacao do Windows com simbolos disponiveis, ou uma atualizacao do mod que corrija a deteccao; as pastas passam a aparecer sem movimento, com o fade quando ativado.
-- **Revelacao escalonada dos itens** - Usa composicao nativa para os keyframes de escala e opacidade AddDelete do WinUI, com fallback DirectUI automatico quando indisponivel. Builds Shell suportadas tambem animam a remocao real dos itens com uma saida curta em composicao. Os demais ficam visualmente parados ate revelar o layout final do Explorer, sem animacao de reorganizacao. Nao altera o layout nativo nem views XAML. Requer Animacoes de movimento. Desativado por padrao.
+- **Revelacao escalonada dos itens** - Usa composicao nativa para os keyframes de escala e opacidade AddDelete do WinUI, com fallback DirectUI automatico quando indisponivel. Builds Shell suportadas tambem animam os arquivos adicionados a pasta aberta, com a espera, a escala e a opacidade do tema do Windows, e a remocao real dos itens com uma saida curta em composicao. Os demais ficam visualmente parados ate revelar o layout final do Explorer, sem animacao de reorganizacao. Nao altera o layout nativo nem views XAML. Requer Animacoes de movimento. Desativado por padrao.
 - **Direcao Reversa** - Faz o conteudo descer ao inves de subir. Nao se aplica a paginas de Propriedades nem a transicoes horizontais.
 - **Transicoes de Pagina** - Deteccao inteligente de navegacao voltar/avancar com animacoes distintas.
 - **Animar Painel de Navegacao** - Desliza a arvore de navegacao da esquerda.
@@ -131,7 +131,7 @@ Una animacion suave de transicion de pagina inspirada en WinUI para el Explorado
 - Espera a los primeros archivos en carpetas lentas antes de moverse
 - Hacer clic o pulsar una tecla durante la animacion la termina rapido
 - Compatible con el mod Translucent Windows
-- Requiere resolucion de simbolos en explorerframe.dll, dui70.dll y duser.dll, y tambien windows.storage.dll para las eliminaciones (manejado automaticamente por Windhawk)
+- Requiere resolucion de simbolos en explorerframe.dll, dui70.dll y duser.dll, y tambien windows.storage.dll para archivos agregados y eliminados (manejado automaticamente por Windhawk)
 
 ### Configuracion
 
@@ -139,7 +139,7 @@ Una animacion suave de transicion de pagina inspirada en WinUI para el Explorado
 - **Distancia del Deslizamiento** - Define el desplazamiento inicial.
 - **Fundido** - Overlay de fundido GPU mostrando el contenido de la carpeta anterior. Compatible con mods de backdrop Mica/Acrilico.
 - **Animaciones de movimiento** - Mueve el contenido y los elementos de las carpetas DirectUI mediante composicion nativa. Activado por defecto. Si aparecen errores de simbolos tras una actualizacion de Windows, desactivalo hasta una nueva actualizacion de Windows con simbolos disponibles, o una actualizacion del mod que corrija la deteccion; las carpetas apareceran sin movimiento, con el fundido si esta activado.
-- **Aparicion escalonada de elementos** - Usa composicion nativa para los keyframes de escala y opacidad AddDelete de WinUI, con alternativa DirectUI automatica cuando no esta disponible. Las versiones Shell compatibles tambien animan las eliminaciones reales con una salida corta en composicion. Los demas permanecen visualmente quietos hasta revelar la distribucion final del Explorador, sin animacion de reorganizacion. No cambia la distribucion nativa ni las vistas XAML. Requiere Animaciones de movimiento. Desactivado por defecto.
+- **Aparicion escalonada de elementos** - Usa composicion nativa para los keyframes de escala y opacidad AddDelete de WinUI, con alternativa DirectUI automatica cuando no esta disponible. Las versiones Shell compatibles tambien animan los archivos agregados a la carpeta abierta, con la espera, la escala y la opacidad del tema de Windows, y las eliminaciones reales con una salida corta en composicion. Los demas permanecen visualmente quietos hasta revelar la distribucion final del Explorador, sin animacion de reorganizacion. No cambia la distribucion nativa ni las vistas XAML. Requiere Animaciones de movimiento. Desactivado por defecto.
 - **Direccion Inversa** - Desliza hacia abajo en lugar de hacia arriba. No se aplica a paginas de Propiedades ni a transiciones horizontales.
 - **Transiciones de Pagina** - Deteccion inteligente de navegacion atras/adelante con animaciones distintas.
 - **Animar Panel de Navegacion** - Desliza el arbol desde la izquierda.
@@ -195,9 +195,9 @@ resuelto en builds recientes del canal Insider/Beta.
   $name: Staggered item reveal
   $name:pt: Revelacao escalonada dos itens
   $name:es: Aparicion escalonada de elementos
-  $description: "Animates scale and opacity through native composition, with automatic DirectUI fallback. Uses WinUI AddDelete curves: 90% to 100% over 333 ms and an extra 80 ms entrance hold at the default duration. Supported Shell builds animate removals over 100 ms. Does not change layout. DirectUI views only; disabled by default."
-  $description:pt: "Anima escala e opacidade por composicao nativa, com fallback DirectUI automatico. Usa curvas AddDelete do WinUI: 90% a 100% durante 333 ms e espera adicional de 80 ms na entrada com a duracao padrao. Builds Shell suportadas animam remocoes em 100 ms. Nao altera layout. Apenas views DirectUI; desativado por padrao."
-  $description:es: "Anima escala y opacidad mediante composicion nativa, con alternativa DirectUI automatica. Usa curvas AddDelete de WinUI: del 90% al 100% durante 333 ms y espera adicional de 80 ms con la duracion predeterminada. Las versiones Shell compatibles animan eliminaciones en 100 ms. No cambia la distribucion. Solo vistas DirectUI; desactivado por defecto."
+  $description: "Animates scale and opacity through native composition, with automatic DirectUI fallback. Uses WinUI AddDelete curves: 90% to 100% over 333 ms and an extra 80 ms entrance hold at the default duration. Supported Shell builds also animate files added to the open folder and removals over 100 ms. Does not change layout. DirectUI views only; disabled by default."
+  $description:pt: "Anima escala e opacidade por composicao nativa, com fallback DirectUI automatico. Usa curvas AddDelete do WinUI: 90% a 100% durante 333 ms e espera adicional de 80 ms na entrada com a duracao padrao. Builds Shell suportadas tambem animam arquivos adicionados a pasta aberta e remocoes em 100 ms. Nao altera layout. Apenas views DirectUI; desativado por padrao."
+  $description:es: "Anima escala y opacidad mediante composicion nativa, con alternativa DirectUI automatica. Usa curvas AddDelete de WinUI: del 90% al 100% durante 333 ms y espera adicional de 80 ms con la duracion predeterminada. Las versiones Shell compatibles tambien animan archivos agregados a la carpeta abierta y eliminaciones en 100 ms. No cambia la distribucion. Solo vistas DirectUI; desactivado por defecto."
 
 - reverseDirection: false
   $name: Reverse direction
@@ -384,10 +384,10 @@ static double WinUIEntranceEase(double t) { return SplineEase(kEntranceSpline, t
 // AddDelete. Os valores abaixo valem ate a leitura e quando ela falha.
 // -----------------------------------------------
 
-struct ThemeMotion { int durationMs; float scale; Spline spline; };
+struct ThemeMotion { int durationMs; float scale; Spline spline; int startMs = 0; };
 struct ThemeMotions { ThemeMotion add, remove, expand; };
 constexpr ThemeMotions kThemeFallback{
-    {333, .9f, {.1, .9, .2, 1.}},
+    {333, .9f, {.1, .9, .2, 1.}, 166},
     {100, .9f, {.11, .5, .24, .96}},
     {367, 1.f, {.1, .9, .2, 1.}},
 };
@@ -447,7 +447,8 @@ static bool ReadThemeMotion(const ThemeAnimationApi& api, HTHEME animations, HTH
         motion.spline = {bezier->rX0, bezier->rY0, bezier->rX1, bezier->rY1};
     }
     auto unit = [](double value) { return value >= 0. && value <= 1.; };
-    if (!found || motion.durationMs < 1 || motion.durationMs > 2000 ||
+    motion.startMs = int(std::min<DWORD>(startMs, 10000));
+    if (!found || motion.durationMs < 1 || motion.durationMs > 2000 || motion.startMs > 1000 ||
         !(motion.scale >= .5f && motion.scale <= 1.f) ||
         !unit(motion.spline.x1) || !unit(motion.spline.x2) ||
         !unit(motion.spline.y1) || !unit(motion.spline.y2)) return false;
@@ -1817,6 +1818,7 @@ struct Member {
     // contexto DUI ja destruido. Lifecycle e OnDestroy descartam no owner.
     CompositionState* composition = nullptr;
     bool compositionTried = false;
+    bool nameFrame = false; // moldura da caixa de renomear: so opacidade, a janela dentro nao escala
     bool settled = false; // curva composta terminada, aguardando a devolucao do grupo
 };
 struct Group {
@@ -1838,6 +1840,9 @@ struct Group {
     bool frameDriven = false;
     bool useComposition = false, compositionFailureLogged = false;
     bool pageMotion = false;
+    bool additions = false; // arquivos novos numa pasta ja aberta (namespace Added)
+    HWND nameBox = nullptr; // caixa de renomear que acompanha a entrada de um deles
+    HWND nativeNameBox = nullptr; // caixa que ja apareceu e nao volta a se esconder
     POINT pageOffset{};
     AnimationTimeline timeline;
     bool canceling = false;
@@ -1873,6 +1878,11 @@ static void ForgetThread();
 static void ClearTracked();
 static bool Any();
 }
+namespace Added {
+static bool OnPaint(void* element);
+static void FrameNameBox(Group& group, double now);
+static void ShowNameBox(Group& group);
+}
 static thread_local bool inPaint;
 // Movimento DirectUI por composicao nativa; desligado, as paginas so usam o fade.
 static bool MotionEnabled() {
@@ -1880,6 +1890,9 @@ static bool MotionEnabled() {
     bool enabled = g_s.motion;
     ReleaseSRWLockShared(&g_sLock);
     return enabled;
+}
+static float FromScale(const Group& group, const Member& member) {
+    return member.nameFrame ? 1.f : group.fromScale;
 }
 static bool Enabled() {
     AcquireSRWLockShared(&g_sLock);
@@ -1954,6 +1967,7 @@ static void ReleaseLocked(Group& group) {
     if (busy.fetch_sub(1, std::memory_order_acq_rel) == 1) Follow::ClearTracked();
 }
 static void Release(Group& group) {
+    Added::ShowNameBox(group);
     AcquireSRWLockExclusive(&ownerLock);
     ReleaseLocked(group);
     ReleaseSRWLockExclusive(&ownerLock);
@@ -2451,7 +2465,7 @@ static bool ApplyComposition(Member& member, Group& group, double now) {
             return true;
         }
         member.compositionTried = true;
-        if (!PrepareComposition(member, group.fromScale, 0.f)) {
+        if (!PrepareComposition(member, FromScale(group, member), 0.f)) {
             if (!group.compositionFailureLogged) {
                 group.compositionFailureLogged = true;
                 Wh_Log(L"[STAGGER] composicao indisponivel para um item; usando fallback DirectUI");
@@ -2490,7 +2504,7 @@ static bool ApplyComposition(Member& member, Group& group, double now) {
     HRESULT hr;
     {
         std::lock_guard<std::mutex> lock(compositionMutex);
-        hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, group.fromScale, group.spline);
+        hr = BuildCompositionCurve(state->curve.Get(), delay, group.growMs, FromScale(group, member), group.spline);
         // Native linear opacity shares the scale's adapted hold and
         // active interval, independently of Entrance's background crossfade.
         if (SUCCEEDED(hr)) hr = state->opacityCurve->Reset();
@@ -2685,6 +2699,7 @@ static bool QueueParentRepaint(Group& group) {
 static void Cancel(Group& group) {
     if (!Owned(group) || group.canceling || group.repairing) return;
     group.canceling = true;
+    Added::ShowNameBox(group);
     HANDLE action = group.action;
     group.action = nullptr;
     // DeleteHandle pode chamar ActionProc sincronamente; canceling o bloqueia.
@@ -2710,6 +2725,12 @@ static void CancelView(HWND view) {
 }
 static void Schedule(Group& group, ULONGLONG now) {
     if (group.scheduled == group.count) return;
+    if (group.additions) {
+        for (int i = group.scheduled; i < group.count; ++i)
+            if (!group.members[i].start) group.members[i].start = now + 16 + group.holdMs;
+        group.scheduled = group.count;
+        return;
+    }
     int first = 0;
     // Nunca atrasar um crescimento que ja comecou; so redistribuir a cauda.
     while (first < group.scheduled && group.members[first].start <= now) ++first;
@@ -2837,7 +2858,8 @@ static bool Accelerate(HWND view) {
             // A curva atual ja termina antes da curta: mante-la.
             if (start + group.growMs >= state->curveStart + previous) continue;
             double t = std::clamp((now - double(state->curveStart)) / previous, 0., 1.);
-            float scale = group.fromScale + (1.f - group.fromScale) * float(SplineEase(group.spline, t));
+            float from = FromScale(group, member);
+            float scale = from + (1.f - from) * float(SplineEase(group.spline, t));
             float opacity = float(t);
             HRESULT hr;
             {
@@ -2942,7 +2964,7 @@ static void UpdateGroup(Group* group, bool finished, double frameTime = -1.) {
         if (restore) Restore(group->members[i]);
         else if (!group->useComposition || inPaint ||
                  !ApplyComposition(group->members[i], *group, now))
-            Apply(group->members[i], now, group->growMs, group->fromScale, group->spline);
+            Apply(group->members[i], now, group->growMs, FromScale(*group, group->members[i]), group->spline);
         Member& member = group->members[i];
         if (!restore && member.element && member.node && member.repaintPending) {
             member.repaintPending = false;
@@ -2950,47 +2972,50 @@ static void UpdateGroup(Group* group, bool finished, double frameTime = -1.) {
         }
     }
 }
-static void FrameView(HWND view, double frameTime = -1.) {
-    if (inPaint || !busy.load(std::memory_order_acquire)) return;
+static void FrameGroup(Group& group, double frameTime = -1.) {
+    if (inPaint || !Owned(group) || !group.frameDriven || group.canceling || group.repairing) return;
     bool cancel = stopping.load(std::memory_order_acquire) ||
         g_unloading.load(std::memory_order_acquire);
+    if (cancel || (!group.pageMotion && !Enabled())) { Cancel(group); return; }
+    double now = frameTime >= 0. ? frameTime : group.timeline.Now();
+    if (group.pageMotion) {
+        UpdateGroup(&group, false, frameTime);
+        if (now >= group.deadlineAt || (!group.count && now > group.waitUntil) ||
+            (group.count && (!group.members[0].element || group.members[0].done))) Cancel(group);
+        return;
+    }
+    ULONGLONG hardEnd = group.deadlineAt;
+    double firstEnd = std::max(double(group.reveal), now + 16.) + group.holdMs + group.maxDelay + group.growMs;
+    if (now >= hardEnd || (!group.scheduled && group.count && firstEnd > hardEnd)) {
+        Cancel(group);
+        return;
+    }
+    UpdateGroup(&group, false, frameTime);
+    if (group.additions) Added::FrameNameBox(group, now);
+    bool settled = group.firstBatch && now > group.acceptUntil, composed = false;
+    for (int i = 0; settled && i < group.count; ++i) {
+        const Member& member = group.members[i];
+        settled = !member.element || member.done || member.settled;
+        composed = composed || (member.element && !member.done && member.settled);
+    }
+    if (settled && composed && HandoffDue(group)) UpdateGroup(&group, false, frameTime);
+    bool done = group.firstBatch && now > group.acceptUntil;
+    for (int i = 0; done && i < group.count; ++i)
+        done = !group.members[i].element || group.members[i].done;
+    // O cancelamento ocorre no owner, fora do callback da acao nativa.
+    if (done) Cancel(group);
+    else if (!group.firstBatch && now > group.waitUntil) Cancel(group);
+}
+static void FrameView(HWND view, double frameTime = -1.) {
+    if (inPaint || !busy.load(std::memory_order_acquire)) return;
     for (Group& group : groups)
-        if (Owned(group) && group.frameDriven && !group.canceling && !group.repairing && group.view == view) {
-            if (cancel || (!group.pageMotion && !Enabled())) { Cancel(group); continue; }
-            double now = frameTime >= 0. ? frameTime : group.timeline.Now();
-            if (group.pageMotion) {
-                UpdateGroup(&group, false, frameTime);
-                if (now >= group.deadlineAt || (!group.count && now > group.waitUntil) ||
-                    (group.count && (!group.members[0].element || group.members[0].done))) Cancel(group);
-                continue;
-            }
-            ULONGLONG hardEnd = group.deadlineAt;
-            double firstEnd = std::max(double(group.reveal), now + 16.) + group.holdMs + group.maxDelay + group.growMs;
-            if (now >= hardEnd || (!group.scheduled && group.count && firstEnd > hardEnd)) {
-                Cancel(group);
-                continue;
-            }
-            UpdateGroup(&group, false, frameTime);
-            bool settled = group.firstBatch && now > group.acceptUntil, composed = false;
-            for (int i = 0; settled && i < group.count; ++i) {
-                const Member& member = group.members[i];
-                settled = !member.element || member.done || member.settled;
-                composed = composed || (member.element && !member.done && member.settled);
-            }
-            if (settled && composed && HandoffDue(group)) UpdateGroup(&group, false, frameTime);
-            bool done = group.firstBatch && now > group.acceptUntil;
-            for (int i = 0; done && i < group.count; ++i)
-                done = !group.members[i].element || group.members[i].done;
-            // O cancelamento ocorre no owner, fora do callback da acao nativa.
-            if (done) Cancel(group);
-            else if (!group.firstBatch && now > group.waitUntil) Cancel(group);
-        }
+        if (Owned(group) && group.view == view) FrameGroup(group, frameTime);
 }
 static bool WaitingForItems(HWND view, double now) {
     if (!busy.load(std::memory_order_acquire) || stopping.load(std::memory_order_acquire) ||
         g_unloading.load(std::memory_order_acquire) || !Enabled()) return false;
     for (Group& group : groups)
-        if (Owned(group) && !group.pageMotion && group.frameDriven && !group.canceling && !group.repairing && group.view == view) {
+        if (Owned(group) && !group.pageMotion && !group.additions && group.frameDriven && !group.canceling && !group.repairing && group.view == view) {
             if (!group.firstBatch) return now <= group.waitUntil;
             for (int i = 0; i < group.count; ++i) {
                 const Member& member = group.members[i];
@@ -3010,7 +3035,7 @@ static void RebasePending(HWND view, ULONGLONG reveal) {
     if (!busy.load(std::memory_order_acquire)) return;
     for (Group& group : groups)
         if (Owned(group) && group.frameDriven && !group.canceling && !group.repairing &&
-            group.view == view && !group.pageMotion && !group.scheduled) {
+            group.view == view && !group.pageMotion && !group.additions && !group.scheduled) {
             if (reveal > group.waitUntil) { Cancel(group); continue; }
             group.reveal = reveal;
             if (group.firstBatch) {
@@ -3037,6 +3062,11 @@ static void WINAPI ActionProc(void* info) {
             group->state.store(Reserved, std::memory_order_seq_cst);
             Release(*group);
         }
+        return;
+    }
+    // Sem navegacao nao ha worker: a propria acao dirige os arquivos novos.
+    if (group->additions && !finished) {
+        FrameGroup(*group);
         return;
     }
     // O worker da view dirige os frames no owner. A acao DUI conserva o
@@ -3165,7 +3195,7 @@ static bool OnPaint(void* element) {
         stopping.load(std::memory_order_acquire) ||
         g_unloading.load(std::memory_order_acquire) || !Enabled()) return true;
     bool owned = false;
-    for (Group& group : groups) if (Owned(group) && !group.pageMotion && !group.canceling && !group.repairing) {
+    for (Group& group : groups) if (Owned(group) && !group.pageMotion && !group.additions && !group.canceling && !group.repairing) {
         owned = true;
     }
     if (!owned) return true;
@@ -3180,7 +3210,7 @@ static bool OnPaint(void* element) {
         ancestor = getParent(ancestor);
     }
     Group* target = nullptr;
-    for (Group& group : groups) if (Owned(group) && !group.pageMotion && !group.canceling && !group.repairing &&
+    for (Group& group : groups) if (Owned(group) && !group.pageMotion && !group.additions && !group.canceling && !group.repairing &&
         (hwnd == group.view || IsChild(group.view, hwnd))) {
         target = &group;
         break;
@@ -3269,7 +3299,7 @@ static HRESULT WINAPI DisplayHook(HANDLE node, void* element, void* event) {
     Removal::ObservePaint(element);
     Group* waiting = PageAwaitingContent(element);
     unsigned serial = waiting ? waiting->serial : 0;
-    bool ready = OnPagePaint(element) && OnPaint(element);
+    bool ready = OnPagePaint(element) && OnPaint(element) && Added::OnPaint(element);
     HRESULT result = ready ? originalDisplay(node, element, event) : HRESULT(0x40001);
     // Paint bloqueado pelo staggering ou com falha nao libera o movimento.
     if (waiting && ready && SUCCEEDED(result) && Owned(*waiting) && waiting->serial == serial)
@@ -3332,6 +3362,17 @@ struct Surface {
     DWORD ticket = ~0u;
     bool attached = false;
 };
+// Chave e colecao do item que o elemento mostra agora; o Explorer reaproveita elementos.
+static bool ItemKey(void* element, Key& key, void*& collection) {
+    Microsoft::WRL::ComPtr<IUnknown> native, source, identity;
+    Microsoft::WRL::ComPtr<DefItem> def;
+    if (FAILED(getItem(element, native.GetAddressOf())) || !native ||
+        FAILED(native->QueryInterface(defItemIid, reinterpret_cast<void**>(def.GetAddressOf()))) ||
+        FAILED(def->GetItemData(&key, source.GetAddressOf())) || !source || FAILED(source.As(&identity)))
+        return false;
+    collection = identity.Get();
+    return true;
+}
 namespace Scene {
 static bool Active();
 static int Views(HWND* out,int max);
@@ -3514,16 +3555,10 @@ static void Repair(Data& d) {
 // de destrui-lo (ate segundos depois). Outra chave na mesma colecao confirma a
 // exclusao; falha na consulta nao confirma nada.
 static bool Rebound(const Item& item) {
-    void* element=item.member.element;
-    if(!element||!item.collection)return false;
-    Microsoft::WRL::ComPtr<IUnknown> native,collection,identity;
-    Microsoft::WRL::ComPtr<DefItem> def;
     Key current{};
-    if(FAILED(getItem(element,native.GetAddressOf()))||!native||
-        FAILED(native->QueryInterface(defItemIid,reinterpret_cast<void**>(def.GetAddressOf())))||
-        FAILED(def->GetItemData(&current,collection.GetAddressOf()))||!collection||FAILED(collection.As(&identity)))
-        return false;
-    return identity.Get()==item.collection&&(current.slot!=item.key.slot||current.generation!=item.key.generation);
+    void* collection=nullptr;
+    return item.member.element&&item.collection&&ItemKey(item.member.element,current,collection)&&
+        collection==item.collection&&(current.slot!=item.key.slot||current.generation!=item.key.generation);
 }
 static bool Start(Data& d,Item& item);
 static void WINAPI Tick(void* info) {
@@ -3640,12 +3675,7 @@ static HRESULT Collect(void* element,void* context) {
     RECT bounds{},client{},intersection{};
     if(FAILED(getBounds(element,&bounds))||IsRectEmpty(&bounds)||!GetClientRect(d.hwnd,&client)||!IntersectRect(&intersection,&bounds,&client))return S_OK;
     auto& item=d.items[d.count++];item.member.element=element;item.member.node=getNode(element);
-    Microsoft::WRL::ComPtr<IUnknown> native,source;
-    Microsoft::WRL::ComPtr<DefItem> def;
-    if(SUCCEEDED(getItem(element,native.GetAddressOf()))&&native&&SUCCEEDED(native->QueryInterface(defItemIid,reinterpret_cast<void**>(def.GetAddressOf())))&&
-        SUCCEEDED(def->GetItemData(&item.key,source.GetAddressOf()))&&source){
-        Microsoft::WRL::ComPtr<IUnknown> identity;source.As(&identity);item.collection=identity.Get();
-    }
+    ItemKey(element,item.key,item.collection);
     return S_OK;
 }
 static Slot* Begin(HWND view,void* nativeView,IUnknown* source=nullptr,const Key* key=nullptr) {
@@ -3817,13 +3847,10 @@ static void Mark(Slot& slot,IUnknown* source,const Key& key) {
         if(item.collection!=source||item.key.slot!=key.slot||item.key.generation!=key.generation||!item.member.element)continue;
         // UIItem recycling can change its binding without destroying the
         // element. Recheck the current identity before selecting the old copy.
-        Microsoft::WRL::ComPtr<IUnknown> native,collection,identity;
-        Microsoft::WRL::ComPtr<DefItem> def;
         Key current{};
-        if(SUCCEEDED(getItem(item.member.element,native.GetAddressOf()))&&native&&
-            SUCCEEDED(native->QueryInterface(defItemIid,reinterpret_cast<void**>(def.GetAddressOf())))&&
-            SUCCEEDED(def->GetItemData(&current,collection.GetAddressOf()))&&collection&&
-            SUCCEEDED(collection.As(&identity))&&identity.Get()==source&&current.slot==key.slot&&current.generation==key.generation)
+        void* collection=nullptr;
+        if(ItemKey(item.member.element,current,collection)&&collection==source&&
+            current.slot==key.slot&&current.generation==key.generation)
             item.selected=true;
     }
 }
@@ -3899,7 +3926,7 @@ static void Destroy(void* element) {
 // arquivo novo). O bit 4 diz que ele continua na pasta: _UpdateItem passa 5 ou 15, e
 // _MergeOperationChanges, 12. As remocoes passam 0 ou 1.
 constexpr ULONG kItemStays = 4;
-static void STAGGER_MEMBER Deleted(void* collection, const Key* key, ULONG flags) {
+[[maybe_unused]] static void STAGGER_MEMBER Deleted(void* collection, const Key* key, ULONG flags) {
     if (ready.load(std::memory_order_acquire) && key && !(flags & kItemStays) && !inPaint && Enabled() &&
         !stopping.load(std::memory_order_acquire) && !g_unloading.load(std::memory_order_acquire)) {
         // The notification is informational. Never wait for an owner thread
@@ -3932,6 +3959,293 @@ static void STAGGER_MEMBER Deleted(void* collection, const Key* key, ULONG flags
     }
     originalDeleted(collection,key,flags);
 }
+} // namespace Removal
+// Arquivos que aparecem numa pasta ja aberta. A colecao informa a chave do item antes de
+// a view criar o elemento; a primeira pintura dele o reconhece e inicia a entrada. Poucos
+// arquivos chegam um a um (_OnAddViewItem); com muitos, o Shell so avisa que a pasta mudou
+// (_OnUpdateDir) e entrega a releitura como uma lista de mudancas. A abertura da pasta usa
+// a mesma lista sem esse aviso, e por isso nao anima.
+namespace Added {
+constexpr int kPendingMs = 1500, kCollectMs = 1000, kReadAgainMs = 10000, kNameBoxWaitMs = 200;
+using AddedFn = void(STAGGER_MEMBER*)(void*, Removal::Key, int, int);
+using UpdateDirFn = void(STAGGER_MEMBER*)(void*);
+struct ChangeRecord {
+    int type;
+    Removal::Key key, source;
+};
+constexpr int kChangeAdded = 0;
+struct ItemChangeArray : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetCount(int*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetAt(int, ChangeRecord*) = 0;
+};
+using MergeFn = int(STAGGER_MEMBER*)(void*, ItemChangeArray*);
+static AddedFn originalAdded;
+static UpdateDirFn originalUpdateDir;
+static MergeFn originalMerge;
+struct Entry {
+    void* collection; // so identidade, nunca acessado
+    Removal::Key key;
+    ULONGLONG expireAt;
+};
+static Entry entries[kMembers];
+static int nextEntry;
+static std::mutex mutex;
+struct Reading { void* collection; ULONGLONG expireAt; };
+static Reading readings[16];
+static int nextReading;
+static std::atomic<ULONGLONG> pendingUntil{0};
+static bool Pending() { return GetTickCount64() < pendingUntil.load(std::memory_order_acquire); }
+static void Add(void* collection, const Removal::Key& key) {
+    ULONGLONG expireAt = GetTickCount64() + kPendingMs;
+    std::lock_guard<std::mutex> lock(mutex);
+    entries[nextEntry] = {collection, key, expireAt};
+    nextEntry = (nextEntry + 1) % kMembers;
+    pendingUntil.store(expireAt, std::memory_order_release);
+}
+static bool Take(void* collection, const Removal::Key& key) {
+    ULONGLONG now = GetTickCount64();
+    std::lock_guard<std::mutex> lock(mutex);
+    for (Entry& entry : entries) {
+        if (entry.collection != collection || entry.key.slot != key.slot ||
+            entry.key.generation != key.generation) continue;
+        bool fresh = now < entry.expireAt;
+        entry = {};
+        return fresh;
+    }
+    return false;
+}
+static void Clear() {
+    std::lock_guard<std::mutex> lock(mutex);
+    for (Entry& entry : entries) entry = {};
+    for (Reading& reading : readings) reading = {};
+    pendingUntil.store(0, std::memory_order_release);
+}
+static bool Available() {
+    return Removal::ready.load(std::memory_order_acquire) && live.load(std::memory_order_acquire) && Enabled() &&
+        !stopping.load(std::memory_order_acquire) && !g_unloading.load(std::memory_order_acquire);
+}
+// Identidade da colecao, ou nulo se nada deve animar agora.
+static void* Collection(void* collection) {
+    BOOL animations = TRUE;
+    if (!collection || !Available()) return nullptr;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+    Microsoft::WRL::ComPtr<IUnknown> identity;
+    if (!animations || FAILED(static_cast<IUnknown*>(collection)->QueryInterface(Removal::unknownIid,
+            reinterpret_cast<void**>(identity.GetAddressOf())))) return nullptr;
+    return identity.Get();
+}
+[[maybe_unused]] static void STAGGER_MEMBER Reported(void* collection, Removal::Key key, int single, int reserved) {
+    if (void* identity = Collection(collection)) Add(identity, key);
+    originalAdded(collection, key, single, reserved);
+}
+[[maybe_unused]] static void STAGGER_MEMBER UpdateDir(void* collection) {
+    if (void* identity = Collection(collection)) {
+        std::lock_guard<std::mutex> lock(mutex);
+        Reading* slot = nullptr;
+        for (Reading& reading : readings) if (reading.collection == identity) slot = &reading;
+        if (!slot) {
+            slot = &readings[nextReading];
+            nextReading = (nextReading + 1) % (int)ARRAYSIZE(readings);
+        }
+        *slot = {identity, GetTickCount64() + kReadAgainMs};
+    }
+    originalUpdateDir(collection);
+}
+static bool ReadingAgain(void* collection) {
+    ULONGLONG now = GetTickCount64();
+    std::lock_guard<std::mutex> lock(mutex);
+    for (const Reading& reading : readings)
+        if (reading.collection == collection && now < reading.expireAt) return true;
+    return false;
+}
+[[maybe_unused]] static int STAGGER_MEMBER Merge(void* collection, ItemChangeArray* changes) {
+    void* identity = changes ? Collection(collection) : nullptr;
+    int count = 0;
+    if (identity && ReadingAgain(identity) && SUCCEEDED(changes->GetCount(&count))) {
+        Removal::Key added[kMembers];
+        int found = 0;
+        for (int i = 0; i < count && found <= kMembers; ++i) {
+            ChangeRecord record{};
+            if (FAILED(changes->GetAt(i, &record)) || record.type != kChangeAdded) continue;
+            if (found < kMembers) added[found] = record.key;
+            ++found;
+        }
+        // Mais do que cabe num grupo: metade animada e metade nao ficaria pior.
+        if (found <= kMembers) for (int i = 0; i < found; ++i) Add(identity, added[i]);
+    }
+    return originalMerge(collection, changes);
+}
+// A caixa de renomear e uma janela Edit sobre a lista, fora da camada do item: sem isto
+// ela aparece pronta antes do arquivo. Acompanha so a opacidade; o foco e o texto ficam
+// nativos. Devolve o host da caixa, filho direto da lista.
+static HWND NameBoxHost(HWND edit, HWND list) {
+    wchar_t name[32]{};
+    HWND host = GetParent(edit);
+    return host && GetParent(host) == list && GetClassNameW(host, name, ARRAYSIZE(name)) &&
+        !wcscmp(name, L"CtrlNotifySink") ? host : nullptr;
+}
+static HWND FindNameBox(HWND list) {
+    for (HWND host = nullptr; (host = FindWindowExW(list, host, L"CtrlNotifySink", nullptr));)
+        if (IsWindowVisible(host) && FindWindowExW(host, nullptr, L"Edit", nullptr)) return host;
+    return nullptr;
+}
+static void HideNameBox(Group& group, HWND host) {
+    LONG_PTR style = GetWindowLongPtrW(host, GWL_EXSTYLE);
+    if (style & WS_EX_LAYERED) return;
+    SetWindowLongPtrW(host, GWL_EXSTYLE, style | WS_EX_LAYERED);
+    if (SetLayeredWindowAttributes(host, 0, 0, LWA_ALPHA)) group.nameBox = host;
+    else SetWindowLongPtrW(host, GWL_EXSTYLE, style);
+}
+static void ShowNameBox(Group& group) {
+    HWND host = group.nameBox;
+    group.nameBox = nullptr;
+    if (host) group.nativeNameBox = host;
+    if (!host || !IsWindow(host) || GetParent(host) != group.list) return;
+    SetLayeredWindowAttributes(host, 0, 255, LWA_ALPHA);
+    SetWindowLongPtrW(host, GWL_EXSTYLE, GetWindowLongPtrW(host, GWL_EXSTYLE) & ~WS_EX_LAYERED);
+    RedrawWindow(host, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+}
+// Arquivo sob a caixa que ainda nao terminou de entrar.
+static const Member* NameBoxMember(const Group& group, HWND host) {
+    RECT box{};
+    if (!Removal::getBounds || !GetWindowRect(host, &box)) return nullptr;
+    MapWindowPoints(nullptr, group.list, reinterpret_cast<POINT*>(&box), 2);
+    POINT center{(box.left + box.right) / 2, (box.top + box.bottom) / 2};
+    for (int i = 0; i < group.count; ++i) {
+        const Member& member = group.members[i];
+        RECT bounds{};
+        if (member.element && !member.nameFrame && !member.done && !member.settled &&
+            SUCCEEDED(Removal::getBounds(member.element, &bounds)) && PtInRect(&bounds, center)) return &member;
+    }
+    return nullptr;
+}
+static void FrameNameBox(Group& group, double now) {
+    HWND host = group.nameBox ? group.nameBox : FindNameBox(group.list);
+    if (!host || host == group.nativeNameBox) return;
+    HWND edit = FindWindowExW(host, nullptr, L"Edit", nullptr);
+    // Quem ja comecou a digitar precisa ver o texto.
+    if (!edit || SendMessageW(edit, EM_GETMODIFY, 0, 0)) { ShowNameBox(group); return; }
+    if (group.nameBox && !group.count) return; // o arquivo ainda nao pintou; o grupo tem prazo
+    const Member* member = NameBoxMember(group, host);
+    if (!member) { ShowNameBox(group); return; }
+    double progress = (now - member->start) / std::max(1, group.growMs);
+    if (progress >= 1.) { ShowNameBox(group); return; }
+    if (!group.nameBox) HideNameBox(group, host);
+    if (group.nameBox) SetLayeredWindowAttributes(host, 0, (BYTE)(255 * std::max(0., progress)), LWA_ALPHA);
+}
+static Group* Arm(HWND view);
+// Grupo de arquivos novos da view. false: outra animacao ocupa a view, ou o lote
+// anterior ja esta sendo devolvido.
+static bool FindGroup(HWND view, Group*& target) {
+    target = nullptr;
+    if (Removal::Scene::Find(view)) return false;
+    for (Group& group : groups) {
+        if (!Owned(group) || group.view != view) continue;
+        if (!group.additions || group.canceling || group.repairing || group.awaitingHandoff) return false;
+        target = &group;
+    }
+    return true;
+}
+// A caixa nasce oculta e antes da primeira pintura do arquivo: o grupo comeca aqui, sem
+// itens, e a devolve se nenhum arquivo entrar em kNameBoxWaitMs.
+static void OnCreatedWindow(HWND hwnd, PCWSTR className) {
+    if (_wcsicmp(className, L"Edit")) return;
+    if (!Available() || (!Pending() && !busy.load(std::memory_order_acquire))) return;
+    HWND list = GetAncestor(GetParent(hwnd), GA_PARENT), view = nullptr;
+    HWND host = list ? NameBoxHost(hwnd, list) : nullptr;
+    if (!host) return;
+    AcquireSRWLockShared(&ownerLock);
+    for (const Removal::Witness& w : Removal::witnesses)
+        if (w.view && w.owner == GetCurrentThreadId() && (w.view == list || IsChild(w.view, list))) view = w.view;
+    ReleaseSRWLockShared(&ownerLock);
+    Group* group = nullptr;
+    if (!view || !FindGroup(view, group)) return;
+    if (!group) {
+        if (!Pending() || !(group = Arm(view))) return;
+        group->acceptUntil += kNameBoxWaitMs;
+    }
+    if (!group->nameBox && group->list == list) HideNameBox(*group, host);
+}
+// A moldura e o fundo da caixa sao um elemento da lista (UIRenameTextElement), irmao dos
+// itens e pouco maior que a janela. false: fica retida ate a camada dela existir.
+static bool OnFramePaint(Group& group, void* element) {
+    for (int i = 0; i < group.count; ++i)
+        if (group.members[i].nameFrame && group.members[i].element == element)
+            return group.members[i].modified || group.members[i].done;
+    if (!group.nameBox || !group.count || group.count >= kMembers) return true;
+    RECT frame{}, box{};
+    if (!Removal::getBounds || FAILED(Removal::getBounds(element, &frame)) || !GetWindowRect(group.nameBox, &box)) return true;
+    MapWindowPoints(nullptr, group.list, reinterpret_cast<POINT*>(&box), 2);
+    int border = MulDiv(4, GetDpiForWindow(group.list), USER_DEFAULT_SCREEN_DPI);
+    auto around = [border](LONG outer) { return outer >= 0 && outer <= border; };
+    void* parent = getParent(element);
+    if (IsRectEmpty(&box) || !around(box.left - frame.left) || !around(box.top - frame.top) ||
+        !around(frame.right - box.right) || !around(frame.bottom - box.bottom) ||
+        !parent || !IsLineScrollerElement(parent)) return true;
+    const Member* item = NameBoxMember(group, group.nameBox);
+    HANDLE node = getNode(element);
+    ULONGLONG now = (ULONGLONG)group.timeline.Now();
+    // Item ja aparecendo: a caixa chegou depois e fica nativa.
+    if (!item || (item->start && item->start <= now + 16) ||
+        !node || !NativeIdentity(node) || getAlpha(element) != 255) { ShowNameBox(group); return true; }
+    ULONGLONG start = item->start;
+    Member& member = group.members[group.count++];
+    member = {};
+    member.element = element;
+    member.node = node;
+    member.start = start;
+    member.nameFrame = true;
+    member.repaintPending = true;
+    return false;
+}
+// Dentro da pintura: so registra e segura o item. A camada nasce no quadro seguinte.
+static bool OnPaint(void* element) {
+    if (!nativeItemVtable || !Available()) return true;
+    bool pending = Pending(), animating = false;
+    if (busy.load(std::memory_order_acquire))
+        for (Group& group : groups) animating = animating || (Owned(group) && group.additions);
+    if (!pending && !animating) return true;
+    if (animating)
+        for (Group& group : groups)
+            if (Owned(group) && group.additions && !group.canceling && !group.repairing && !OnFramePaint(group, element)) return false;
+    void* item = nullptr;
+    for (int depth = 0; element && depth < 8 && !item; ++depth, element = getParent(element)) {
+        void* vtable = nullptr;
+        memcpy(&vtable, element, sizeof(vtable));
+        if (vtable == nativeItemVtable) item = element;
+    }
+    if (!item) return true;
+    if (animating)
+        for (Group& group : groups) if (Owned(group) && group.additions && !group.canceling && !group.repairing)
+            for (int i = 0; i < group.count; ++i)
+                if (group.members[i].element == item) return group.members[i].modified || group.members[i].done;
+    Removal::Key key{};
+    void* collection = nullptr;
+    if (!pending || !Removal::ItemKey(item, key, collection) || !Take(collection, key)) return true;
+    void* nativeView = Removal::getView(item);
+    HWND view = nullptr;
+    AcquireSRWLockShared(&ownerLock);
+    for (const Removal::Witness& w : Removal::witnesses)
+        if (nativeView && w.owner == GetCurrentThreadId() && w.itemsView == nativeView) view = w.view;
+    ReleaseSRWLockShared(&ownerLock);
+    HANDLE node = getNode(item);
+    if (!view || !node || !NativeIdentity(node) || getAlpha(item) != 255) return true;
+    Group* target = nullptr;
+    if (!FindGroup(view, target)) return true;
+    if (!target) target = Arm(view);
+    if (!target || target->count >= kMembers) return true;
+    ULONGLONG now = (ULONGLONG)target->timeline.Now();
+    if (now > target->waitUntil) return true;
+    target->acceptUntil = now;
+    Member& member = target->members[target->count++];
+    member = {};
+    member.element = item;
+    member.node = node;
+    member.repaintPending = true;
+    return false;
+}
+} // namespace Added
+namespace Removal {
 // Os simbolos do explorerframe ja vem de ResolveExplorerFrame.
 static bool Stage() {
     getBounds=reinterpret_cast<BoundsFn>(Export(duiModule,
@@ -3954,10 +4268,16 @@ static bool Stage() {
     // windows.storage.dll
     WindhawkUtils::SYMBOL_HOOK hooks[]={
         {{L"private: void __cdecl CDefCollection::_OnDeleteViewItem(struct tagITEMKEY const *,unsigned long)"},&originalDeleted,Deleted,true},
+        {{L"private: void __cdecl CDefCollection::_OnAddViewItem(struct tagITEMKEY,int,int)"},&Added::originalAdded,Added::Reported,true},
+        {{L"private: void __cdecl CDefCollection::_OnUpdateDir(void)"},&Added::originalUpdateDir,Added::UpdateDir,true},
+        {{L"private: enum MERGE_RESULT_FLAGS __cdecl CDefCollection::_MergeOperationChanges(struct IItemChangeArray *)"},&Added::originalMerge,Added::Merge,true},
     };
     bool hooked=WindhawkUtils::HookSymbols(storageModule,hooks,ARRAYSIZE(hooks)) && originalDeleted;
     if (!hooked)
         Wh_Log(L"[DELETE] CDefCollection::_OnDeleteViewItem indisponivel ou hook recusado; mantendo remocao nativa");
+    if (!Added::originalAdded || !Added::originalUpdateDir || !Added::originalMerge)
+        Wh_Log(L"[ADD] simbolos indisponiveis: item=%d pasta=%d lista=%d; esses arquivos novos aparecem sem animacao",
+            Added::originalAdded != nullptr, Added::originalUpdateDir != nullptr, Added::originalMerge != nullptr);
     return hooked && NativeDeletionAvailable();
 #else
     return false;
@@ -3966,6 +4286,7 @@ static bool Stage() {
 static void Enable(bool value) {ready.store(value && NativeDeletionAvailable(),std::memory_order_release);}
 static void Uninit() {
     ready.store(false,std::memory_order_release);
+    Added::Clear();
     AcquireSRWLockExclusive(&ownerLock);
     for (Witness& w : witnesses) {if(w.ownerHandle)CloseHandle(w.ownerHandle);w={};}
     ReleaseSRWLockExclusive(&ownerLock);
@@ -4695,6 +5016,86 @@ static BOOL CALLBACK BindVisibleView(HWND child, LPARAM) {
 static void BindVisibleViews(HWND root) {
     EnumChildWindows(root, BindVisibleView, 0);
 }
+// Slot livre com todos os campos no estado inicial, ainda reservado.
+static Group* ReserveGroup(HWND view, const AnimationTimeline* timeline) {
+    ReclaimExitedOwners();
+    for (Group& group : groups) {
+        int expected = Free;
+        if (!group.state.compare_exchange_strong(expected, Reserved,
+                std::memory_order_seq_cst)) continue;
+        busy.fetch_add(1, std::memory_order_acq_rel);
+        group.count = 0;
+        group.ownerHandle = stopping.load(std::memory_order_seq_cst)
+            ? nullptr : OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId());
+        if (!group.ownerHandle) { Release(group); return nullptr; }
+        group.owner.store(GetCurrentThreadId(), std::memory_order_relaxed);
+        group.action = nullptr;
+        group.view = view;
+        {
+            wchar_t name[32]{};
+            group.list = GetClassNameW(view, name, ARRAYSIZE(name)) && !wcscmp(name, L"DirectUIHWND")
+                ? view : FindFolderChild(view, L"DirectUIHWND");
+        }
+        if (timeline) group.timeline = *timeline;
+        else group.timeline.Init();
+        group.additions = false;
+        group.pageMotion = false;
+        group.pageOffset = {};
+        group.nameBox = group.nativeNameBox = nullptr;
+        group.compositionFailureLogged = false;
+        group.sequenceEnd = 0;
+        group.scheduled = 0;
+        group.canceling = false;
+        group.repairing = false;
+        group.repairPass = 0;
+        group.curtain = false;
+        group.handoffReady = false;
+        group.awaitingHandoff = false;
+        group.handoffAt = 0;
+        group.pageFallback = nullptr;
+        group.contentPainted = false;
+        ++group.serial;
+        return &group;
+    }
+    Wh_Log(L"[STAGGER] limite de views simultaneas; mantendo entrance normal");
+    return nullptr;
+}
+// Publica o grupo e cria a acao nativa que o mantem vivo ate o fim previsto.
+static bool StartGroup(Group& group, ULONGLONG now, ULONGLONG end, DWORD pause) {
+    group.deadlineAt = end;
+    int remaining = (int)std::clamp<ULONGLONG>(end > now ? end - now : 1, 1, 8000);
+    group.state.store(Busy, std::memory_order_release);
+    Action action{sizeof(Action), 0.f, remaining / 1000.f, 0.f, 0, pause, ActionProc, &group};
+    group.action = createAction(&action);
+    if (group.action) return true;
+    DWORD error = GetLastError();
+    group.state.store(Reserved, std::memory_order_seq_cst);
+    Release(group);
+    Wh_Log(L"[STAGGER] CreateAction falhou: %08X", error);
+    return false;
+}
+static Group* Added::Arm(HWND view) {
+    Group* group = ReserveGroup(view, nullptr);
+    if (!group) return nullptr;
+    AcquireSRWLockShared(&g_sLock);
+    int totalMs = g_s.duration;
+    ReleaseSRWLockShared(&g_sLock);
+    const ThemeMotion& add = CurrentThemeMotions().add;
+    ULONGLONG now = (ULONGLONG)group->timeline.Now();
+    group->additions = true;
+    group->frameDriven = true;
+    group->useComposition = true;
+    group->reveal = group->firstBatch = group->acceptUntil = now;
+    group->waitUntil = now + kCollectMs;
+    group->growMs = GrowDuration(totalMs);
+    // A espera do tema cobre a troca do icone generico pela miniatura.
+    group->holdMs = add.startMs ? ThemeTime(add.startMs, totalMs) : 0;
+    group->fromScale = add.scale;
+    group->spline = add.spline;
+    group->collectMs = group->maxDelay = 0;
+    ULONGLONG end = group->waitUntil + group->holdMs + group->growMs + 160 + CURTAIN_READY_MS;
+    return StartGroup(*group, now, end, 8u) ? group : nullptr;
+}
 static ULONGLONG Arm(HWND view, ULONGLONG reveal, int totalMs, bool frameDriven = false,
                      const AnimationTimeline* timeline = nullptr,
                      bool composition = false, const POINT* pageOffset = nullptr, int pageMoveMs = 1,
@@ -4717,77 +5118,33 @@ static ULONGLONG Arm(HWND view, ULONGLONG reveal, int totalMs, bool frameDriven 
     }
     // O grupo da pagina coexiste com o staggering ja armado nesta mesma view.
     if (!pageOffset) { CancelView(view); Removal::Bind(view); }
-    ReclaimExitedOwners();
-    for (Group& group : groups) {
-        int expected = Free;
-        if (!group.state.compare_exchange_strong(expected, Reserved,
-                std::memory_order_seq_cst)) continue;
-        busy.fetch_add(1, std::memory_order_acq_rel);
-        group.count = 0;
-        group.ownerHandle = stopping.load(std::memory_order_seq_cst)
-            ? nullptr : OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId());
-        if (!group.ownerHandle) { Release(group); return 0; }
-        group.owner.store(GetCurrentThreadId(), std::memory_order_relaxed);
-        group.action = nullptr;
-        group.view = view;
-        {
-            wchar_t name[32]{};
-            group.list = GetClassNameW(view, name, ARRAYSIZE(name)) && !wcscmp(name, L"DirectUIHWND")
-                ? view : FindFolderChild(view, L"DirectUIHWND");
-        }
-        if (timeline) group.timeline = *timeline;
-        else group.timeline.Init();
-        ULONGLONG now = (ULONGLONG)group.timeline.Now();
-        group.reveal = reveal;
-        group.collectMs = std::min(100, totalMs / 3);
-        group.firstBatch = 0;
-        group.waitUntil = std::max(reveal, now) + kFirstBatchWaitMs;
-        group.acceptUntil = frameDriven ? 0 : reveal + group.collectMs;
-        group.growMs = GrowDuration(totalMs);
-        group.holdMs = AddHoldDuration(totalMs);
-        const ThemeMotion& add = CurrentThemeMotions().add;
-        group.fromScale = add.scale;
-        group.spline = pageOffset ? kEntranceSpline : add.spline;
-        group.frameDriven = frameDriven;
-        group.useComposition = composition;
-        group.pageMotion = pageOffset != nullptr;
-        group.pageOffset = pageOffset ? *pageOffset : POINT{};
-        if (pageOffset) { group.growMs = std::max(1, pageMoveMs); group.holdMs = 0; }
-        group.compositionFailureLogged = false;
-        group.stepMs = 20;
-        group.maxDelay = std::min(160, totalMs / 3);
-        group.sequenceEnd = 0;
-        group.scheduled = 0;
-        group.canceling = false;
-        group.repairing = false;
-        group.repairPass = 0;
-        group.curtain = false;
-        group.handoffReady = false;
-        group.awaitingHandoff = false;
-        group.handoffAt = 0;
-        group.pageFallback = nullptr;
-        group.contentPainted = false;
-        ++group.serial;
-        ULONGLONG end = frameDriven ? group.waitUntil + group.collectMs + 16 + group.holdMs + group.maxDelay + group.growMs
-            : std::max(group.reveal, group.acceptUntil + 16) + group.holdMs + group.maxDelay + group.growMs;
-        if (composition) end += 64 + CURTAIN_READY_MS; // curva, cortina e cleanup
-        // A pagina aguarda o staggering da mesma view para devolver sob a mesma cortina.
-        if (pageOffset) end = std::max(group.waitUntil + group.growMs + 96 + CURTAIN_READY_MS, minEnd);
-        group.deadlineAt = end;
-        int remaining = (int)std::clamp<ULONGLONG>(end > now ? end - now : 1, 1, 8000);
-        group.state.store(Busy, std::memory_order_release);
-        Action action{sizeof(Action), 0.f, remaining / 1000.f, 0.f, 0, frameDriven ? 50u : 8u, ActionProc, &group};
-        group.action = createAction(&action);
-        if (!group.action) {
-            group.state.store(Reserved, std::memory_order_seq_cst);
-            Release(group);
-            Wh_Log(L"[STAGGER] CreateAction falhou: %08X", GetLastError());
-            return 0;
-        }
-        return end;
-    }
-    Wh_Log(L"[STAGGER] limite de views simultaneas; mantendo entrance normal");
-    return 0;
+    Group* reserved = ReserveGroup(view, timeline);
+    if (!reserved) return 0;
+    Group& group = *reserved;
+    ULONGLONG now = (ULONGLONG)group.timeline.Now();
+    group.reveal = reveal;
+    group.collectMs = std::min(100, totalMs / 3);
+    group.firstBatch = 0;
+    group.waitUntil = std::max(reveal, now) + kFirstBatchWaitMs;
+    group.acceptUntil = frameDriven ? 0 : reveal + group.collectMs;
+    group.growMs = GrowDuration(totalMs);
+    group.holdMs = AddHoldDuration(totalMs);
+    const ThemeMotion& add = CurrentThemeMotions().add;
+    group.fromScale = add.scale;
+    group.spline = pageOffset ? kEntranceSpline : add.spline;
+    group.frameDriven = frameDriven;
+    group.useComposition = composition;
+    group.pageMotion = pageOffset != nullptr;
+    group.pageOffset = pageOffset ? *pageOffset : POINT{};
+    if (pageOffset) { group.growMs = std::max(1, pageMoveMs); group.holdMs = 0; }
+    group.stepMs = 20;
+    group.maxDelay = std::min(160, totalMs / 3);
+    ULONGLONG end = frameDriven ? group.waitUntil + group.collectMs + 16 + group.holdMs + group.maxDelay + group.growMs
+        : std::max(group.reveal, group.acceptUntil + 16) + group.holdMs + group.maxDelay + group.growMs;
+    if (composition) end += 64 + CURTAIN_READY_MS; // curva, cortina e cleanup
+    // A pagina aguarda o staggering da mesma view para devolver sob a mesma cortina.
+    if (pageOffset) end = std::max(group.waitUntil + group.growMs + 96 + CURTAIN_READY_MS, minEnd);
+    return StartGroup(group, now, end, frameDriven ? 50u : 8u) ? end : 0;
 }
 static void BeforeUninit() {
     StopPreparation();
@@ -5528,6 +5885,8 @@ HWND WINAPI HookCreateWindowExW(DWORD exStyle, LPCWSTR className,
         !IS_INTRESOURCE(className) &&
         !wcscmp(className, L"CabinetWClass"))
         TrySubclassExplorerWindow(hwnd);
+    if (hwnd && className && !IS_INTRESOURCE(className))
+        ItemStagger::Added::OnCreatedWindow(hwnd, className);
     if (hwnd) AnimateCreatedPayload(hwnd);
     return hwnd;
 }
