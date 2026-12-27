@@ -2,7 +2,7 @@
 // @id              metrology-start-menu
 // @name            Metrology Start Menu
 // @description     Replaces the Windows 11 Start menu with a Windows 10 style one: tile groups, four tile sizes, drag and drop, live tiles
-// @version         1.0.9
+// @version         1.0.10
 // @author          Madelena
 // @github          https://github.com/Madelena
 // @license         MIT
@@ -750,7 +750,7 @@ constexpr wchar_t kCoreWindowClass[] = L"Windows.UI.Core.CoreWindow";
 
 std::atomic<bool> g_unloading{false};
 // Set once Wh_ModUninit returns, after which Windhawk's API must not be called
-// by leftover handlers still running in this pinned DLL (Wh_ModInit).
+// by leftover handlers still running in this DLL (Wh_ModInit).
 std::atomic<bool> g_unloaded{false};
 // No destructor: when Start exits without Wh_ModUninit, a joinable thread's
 // would call std::terminate. The same holds for every std::thread global.
@@ -5346,9 +5346,6 @@ std::wstring UserStorageDir(bool searchSide) {
     MakePrivateDir(dir + L"\\search",
                    L"D:P(A;OICI;FA;;;" + sid +
                        L")(A;OICI;FA;;;SY)(A;OICI;FA;;;AC)S:(ML;OICI;NW;;;LW)");
-    // Where SearchHost's log was before it had a folder of its own.
-    DeleteFileW((dir + L"\\search.log").c_str());
-    DeleteFileW((dir + L"\\search.log.old").c_str());
     return dir;
 }
 
@@ -5362,22 +5359,6 @@ std::wstring LogFilePath(bool searchSide) {
         return L"";
     }
     return dir + (searchSide ? L"\\search.log" : L"\\start.log");
-}
-
-
-// TEMP LOG REMOVER
-// Removes the log and its .old copy that versions before 0.22.2 always wrote
-// to %TEMP%, now that the log is opt-in and kept in the mod's storage.
-//
-// TODO: remove once no install older than 0.22.2 is likely left.
-void RemoveTempLogs() {
-    wchar_t temp[MAX_PATH];
-    if (!GetTempPathW(MAX_PATH, temp)) {
-        return;
-    }
-    std::wstring path = std::wstring(temp) + L"metrology-start-menu.log";
-    DeleteFileW(path.c_str());
-    DeleteFileW((path + L".old").c_str());
 }
 
 
@@ -5870,6 +5851,8 @@ std::map<std::wstring, std::wstring> ReadRecentItemsKeys() {
 //
 // TODO: remove once #99 knows the value this build's toggle writes.
 void TraceRecentItemsKeys(bool track) {
+    // Only its log lines are of use, so it reads nothing without the log.
+    if (!g_logToFile) return;
     static std::optional<std::map<std::wstring, std::wstring>> last;
     static ULONGLONG readAt = 0;
     ULONGLONG tick = GetTickCount64();
@@ -13914,7 +13897,7 @@ DependencyObject SearchStartTree(DependencyObject const& from, Match&& match) {
 // build where the names the mod expects are gone.
 void SurveyStartTree(wchar_t const* tag,
                      std::initializer_list<wchar_t const*> words) {
-    if (!g_frameRoot) {
+    if (!g_frameRoot || !g_logToFile) {
         Log(L"[%s] survey: no FrameRoot", tag);
         return;
     }
@@ -24599,7 +24582,7 @@ bool ExportStartPins(std::wstring const& path) {
 // class, name, item count and first item's class, for finding where Windows
 // keeps its Pinned folders (#65).
 void SurveyStartItems() {
-    if (!g_frameRoot) {
+    if (!g_frameRoot || !g_logToFile) {
         return;
     }
     std::wstring list;
@@ -30750,7 +30733,7 @@ void RunWorker() {
 // session watcher (WatchMedia), the taskbar thread (RunTaskbarThread) and the
 // files thread (RunFilesThread).
 BOOL Wh_ModInit() {
-    // A pinned DLL that Windhawk loads again keeps its globals from the unload.
+    // Reset in case the DLL stayed mapped since its last unload.
     g_unloading = false;
     g_unloaded = false;
     g_removed = false;
@@ -30763,11 +30746,9 @@ BOOL Wh_ModInit() {
     bool searchSide = _wcsicmp(PathFindFileNameW(exe), L"SearchHost.exe") == 0;
     g_logPath = LogFilePath(searchSide);
     ReadLogSetting();
-    RemoveTempLogs();
     Log(L"init %s", WH_MOD_VERSION);
-    // SearchHost runs only the search side, and its DLL is not pinned unless
-    // a detach fails (RunSearchThread), as DetachSearch leaves nothing there
-    // to call back into it.
+    // SearchHost runs only the search side, whose unload waits until
+    // DetachSearch has left nothing there to call back into this DLL.
     if (searchSide) {
         g_searchSide = true;
         g_searchWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
