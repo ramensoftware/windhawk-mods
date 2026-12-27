@@ -6,7 +6,7 @@
 // @description     Smooth WinUI-like page transition animations for the File Explorer content area.
 // @description:pt  Animações suaves de transição de página inspiradas no WinUI para a área de conteúdo do Explorador de Arquivos.
 // @description:es  Animaciones suaves de transición de página inspiradas en WinUI para el área de contenido del Explorador de Archivos.
-// @version         1.0.4
+// @version         1.0.5
 // @author          DanIsOnGit
 // @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
