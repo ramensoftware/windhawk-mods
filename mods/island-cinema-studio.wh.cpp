@@ -4,7 +4,7 @@
 // @name:ru-RU      Cinema — Плеер на панели задач
 // @description     Control music and video from the Windows 11 taskbar. Pin an app, adjust its volume or switch Windows audio outputs.
 // @description:ru-RU Управляйте музыкой и видео с панели задач Windows 11. Закрепляйте приложения, меняйте их громкость и выбирайте выход звука Windows.
-// @version         1.0.0
+// @version         1.0.3
 // @author          dek1ch
 // @github          https://github.com/dek1ch
 // @license         MIT
@@ -17,9 +17,11 @@
 /*
 # Cinema
 
-Pin your music player, switch to a browser video for a moment, then close Cinema to return to your music.
+Cinema manages several media apps from one taskbar player. Pin your music app, switch to a browser video, lower its volume and close Cinema to return to the music. You can also send Windows audio to your headphones without changing the pinned app.
 
-**Windows 11 x64** · Choose the **Cinema** layout. Disable Island Media Controls and other copies of Cinema first. Compact and Side keep the original controls.
+![Cinema 1.0.0 with the app mixer and output picker](https://raw.githubusercontent.com/dek1ch/Cinema/f8e31cf694a93af91d6955429c883fb49c714f57/media/cinema-en.png)
+
+**Windows 11 x64** · Disable Island Media Controls and other copies of Cinema first. Keep the **Cinema** layout for the mixer and output picker. Compact and Side retain the original controls.
 
 ## Controls
 
@@ -36,24 +38,29 @@ Pin your music player, switch to a browser video for a moment, then close Cinema
 | Click the speaker | Switch the default Windows playback device |
 | Ctrl + right-click the mini player | Manage blocked apps |
 
-Browser tabs can share a volume control. Apps with their own routing may keep their output. Cinema leaves the microphone and communications role alone. If switching fails, try **Win + Ctrl + V**.
+The mini player's wheel and middle-click actions have separate switches in settings. Browser tabs may share a volume slider.
+
+**Windows remembers these changes.** App volume, mute and the default output can stay changed after disabling or removing Cinema. The speaker menu changes the console and multimedia outputs, leaving the microphone and communications role alone. Apps with their own routing may keep their output. Use **Win + Ctrl + V** to choose a device manually.
 
 ## Privacy and app support
 
-Windows provides media information and artwork. Cinema stores the pin and blocked apps in Windhawk. The player appears in screenshots by default. Some commands use accessibility controls in the Russian Yandex Music desktop app. Availability depends on its window and playback queue.
+Cinema runs in Explorer. Windows supplies media information and artwork. Windhawk stores pinned and blocked app IDs locally. The player appears in screenshots by default.
 
-Both artwork options are **off by default**.
+Clicking the artwork can minimize or restore the source window or launch a registered packaged app. Seeking in Apple Music can use its slider through Windows UI Automation when Windows media controls do not support seeking.
 
+These three settings are **off by default**.
+
+- **Extra controls for Yandex Music** reads buttons through Windows UI Automation only while the expanded player shows Yandex Music. Cinema invokes a button only on request. Controls follow the current queue, independently of the page open in the Russian desktop app. Dimmed controls are unavailable. If Cinema cannot read the panel, a retry only checks availability. Controls supplied by Windows work independently.
 - **Local Yandex Music artwork** compares the Windows thumbnail with cached images on this PC. Matching runs locally.
-- **YouTube HD** reads the active address bar of a matching Chrome, Edge or Opera window via UI Automation. Cinema requests a thumbnail from i.ytimg.com over HTTPS. The server sees the video ID and your IP address. Cinema sends no cookies or full page URL. Thumbnails are cached in memory.
+- **YouTube HD** can run when a video changes, even with the player closed. It reads the active address bar of a single title-matched Chrome, Edge or Opera window via UI Automation. Cinema requests a thumbnail from i.ytimg.com over HTTPS. The server sees the video ID and your IP address. Cinema sends no cookies or full page URL. Thumbnails are cached in memory.
 
 ---
 
 ## По-русски
 
-Закрепите приложение с музыкой, выберите видео в браузере и закройте Cinema. Плеер вернётся к музыке.
+Закрепите приложение с музыкой, выберите видео в браузере и убавьте его громкость. Когда закроете Cinema, плеер вернётся к музыке. Здесь же можно переключить звук Windows на наушники, сохранив закрепление.
 
-На Windows 11 x64 отключите Island Media Controls и другие копии Cinema. Выберите вид **Cinema**. В компактном и боковом режимах сохранены исходные кнопки.
+На Windows 11 x64 отключите Island Media Controls и другие копии Cinema. Для микшера и выбора устройства оставьте вид **Cinema**. В компактном и боковом режимах сохранены исходные кнопки.
 
 | Действие | Результат |
 | --- | --- |
@@ -68,20 +75,25 @@ Both artwork options are **off by default**.
 | Нажать на динамик | Сменить основной выход звука Windows |
 | Ctrl и правая кнопка на мини-плеере | Настроить блокировку приложений |
 
-Громкость может быть общей для нескольких вкладок. Приложения с собственным выбором выхода могут продолжить играть на прежнем устройстве. Микрофон и устройство связи не меняются. Если переключение не сработало, нажмите **Win + Ctrl + V**.
+Прокрутку над мини-плеером и нажатие колёсика можно отключить по отдельности. Несколько вкладок браузера могут использовать общий регулятор громкости.
+
+**Windows запоминает изменения.** Выбранный выход, громкость и отключение звука приложения могут сохраниться после отключения или удаления Cinema. Меню динамика меняет основной и мультимедийный выходы Windows. Микрофон и устройство связи остаются прежними. Приложения с собственным выбором выхода могут продолжить играть на прежнем устройстве. Для ручного выбора нажмите **Win + Ctrl + V**.
 
 ### Данные и совместимость
 
-По умолчанию обложки и сведения о треках поступают из Windows. Плеер виден на снимках экрана. Закрепление и список блокировки хранятся в Windhawk. Лайк, повтор и перемешивание в русской версии Яндекс Музыки зависят от очереди и доступности кнопок приложения для средств автоматизации Windows.
+Cinema работает в Проводнике. Обложки и сведения о треках поступают из Windows. Плеер виден на снимках экрана. Windhawk хранит закрепление и список заблокированных приложений на компьютере.
 
-Обе дополнительные функции **по умолчанию выключены**.
+Щелчок по обложке может свернуть или восстановить окно источника либо запустить зарегистрированное пакетное приложение. Если Apple Music не поддерживает перемотку через медиакнопки Windows, Cinema может сдвинуть ползунок приложения через UI Automation.
 
+Три дополнительные функции **по умолчанию выключены**.
+
+- **Дополнительные кнопки Яндекс Музыки**. Cinema читает состояние кнопок через UI Automation, пока в раскрытом плеере выбрана Яндекс Музыка. Команды выполняются по нажатию. Нужен русский интерфейс приложения. Кнопки зависят от текущей очереди. Переход на другую страницу не меняет очередь. Недоступные команды приглушены. Если Cinema не видит панель, «Проверить ещё раз» только обновит состояние. Медиакнопки Windows работают независимо.
 - Поиск обложек в кэше Яндекс Музыки сравнивает картинки на компьютере без сети.
-- Для YouTube HD плеер через UI Automation читает адрес активной вкладки подходящего окна Chrome, Edge или Opera. Сервер i.ytimg.com получает по HTTPS запрос обложки с ID видео и видит IP подключения. Полный адрес страницы и cookies не передаются. Кэш хранится в памяти.
+- **YouTube HD** может срабатывать при смене ролика даже с закрытым плеером. Cinema через UI Automation читает адрес активной вкладки единственного подходящего по заголовку окна Chrome, Edge или Opera. Сервер i.ytimg.com получает по HTTPS запрос обложки с ID видео и видит IP подключения. Полный адрес страницы и cookies не передаются. Кэш хранится в памяти.
 
 ## Credits
 
-Based on [Island Media Controls 1.0.50](https://windhawk.net/mods/island-media-controls) by [usho](https://github.com/usho-lear). Cinema by [dek1ch](https://github.com/dek1ch). MIT license included below.
+Cinema is maintained independently by [dek1ch](https://github.com/dek1ch). Based on [Island Media Controls 1.0.50](https://windhawk.net/mods/island-media-controls) by [usho](https://github.com/usho-lear). MIT license included below.
 */
 // ==/WindhawkModReadme==
 
@@ -123,6 +135,19 @@ Based on [Island Media Controls 1.0.50](https://windhawk.net/mods/island-media-c
     $name:ru-RU: "Загружать обложки YouTube в HD"
     $description: "Read a matching tab address through UI Automation and request a thumbnail from i.ytimg.com by video ID. Off by default."
     $description:ru-RU: "Через UI Automation читает адрес подходящей вкладки и запрашивает обложку у i.ytimg.com по ID ролика. По умолчанию выключено."
+  - YandexControls: false
+    $name: "Extra controls for Yandex Music"
+    $name:ru-RU: "Дополнительные кнопки Яндекс Музыки"
+    $description: "Read like, shuffle and repeat through Windows accessibility while the player is open. Requires the Russian desktop app."
+    $description:ru-RU: "Читать состояние лайка, повтора и перемешивания через средства доступности Windows, пока плеер открыт. Нужен русский интерфейс приложения."
+  - MiniWheel: true
+    $name: "Scroll over the mini player"
+    $name:ru-RU: "Прокрутка над мини-плеером"
+    $description: "Use the wheel for app volume, Shift for tracks and Ctrl for seeking."
+    $description:ru-RU: "Колёсико меняет громкость, с Shift переключает треки, с Ctrl перематывает."
+  - MiniMute: true
+    $name: "Middle-click to mute the app"
+    $name:ru-RU: "Отключать звук нажатием колёсика на мини-плеере"
   - LazyPopup: false
     $name: "Create the player on first click"
     $name:ru-RU: "Создавать плеер при первом клике"
@@ -776,6 +801,217 @@ extern "C" HRESULT __stdcall CreateDirect3D11DeviceFromDXGIDevice(IDXGIDevice* d
 #define DWMWA_WINDOW_CORNER_PREFERENCE 33
 #endif
 
+// BEGIN CINEMA CORE
+// Portable policies. Keep this section independent of HWND, COM, XAML and Windhawk.
+// tests/select.py compiles this exact text in a second, standard C++ translation unit.
+namespace CinemaCore {
+namespace Playback {
+bool DockPinValid(const std::vector<std::wstring>& sources, const std::wstring& pin) {
+    return !pin.empty() && std::find(sources.begin(), sources.end(), pin) != sources.end();
+}
+int DockNextRepeat(int mode) {
+    return mode == 0 ? 2 : mode == 2 ? 1 : 0;
+}
+int StudioSourceBias(std::wstring const& id,
+                     std::wstring const& pinned,
+                     std::wstring const& preview) {
+    if (id.empty())
+        return 0;
+    if (id == preview)
+        return 32;
+    if (id == pinned)
+        return 16;
+    return 0;
+}
+bool StudioCommandAllowed(std::wstring const& picked,
+                          std::wstring const& pin,
+                          std::wstring const& preview) {
+    auto const& target = preview.empty() ? pin : preview;
+    return target.empty() || picked == target;
+}
+
+// Only commands may skip ranking. A preview scores 32, a pin 16, and
+// metadata, transport and current-session status together add at most 7.
+// Two sessions from the same application still require the full ranking.
+std::optional<size_t> UniqueTarget(const std::vector<std::wstring>& ids,
+                                   const std::wstring& pin,
+                                   const std::wstring& preview) {
+    auto const& target = preview.empty() ? pin : preview;
+    std::optional<size_t> result;
+    if (!target.empty()) {
+        for (size_t i = 0; i < ids.size(); ++i) {
+            if (ids[i] == target) {
+                if (result)
+                    return std::nullopt;
+                result = i;
+            }
+        }
+    }
+    return result;
+}
+
+int Score(bool metadata, bool playing, bool current, int priority) {
+    return (metadata ? 4 : 0) + (playing ? 2 : 0) + (current ? 1 : 0) + priority;
+}
+
+struct AlbumPair {
+    std::wstring pending;
+    uint64_t until = 0;
+    bool wait(std::wstring const& id, bool sameOrMissing, uint64_t now) {
+        if (!sameOrMissing) {
+            pending.clear();
+            until = 0;
+            return false;
+        }
+        if (pending != id) {
+            pending = id;
+            until = now + 165;
+        }
+        return now < until;
+    }
+};
+struct SessionHandoff {
+    uint64_t deadline = 0;
+    bool wait(bool sameSelection, bool previousWasMusic, bool nowDifferent, uint64_t now) {
+        if (!sameSelection || !previousWasMusic || !nowDifferent) {
+            deadline = 0;
+            return false;
+        }
+        if (!deadline)
+            deadline = now + 850;
+        return now < deadline;
+    }
+};
+
+struct Timeline {
+    int retryMs = 0;
+    AlbumPair artwork;
+    SessionHandoff handoff;
+};
+}  // namespace Playback
+
+namespace Motion {
+// A reversible trajectory, sampled at the compositor's rate. The distance left
+// sets the duration of a reversal. Neither path passes the target.
+struct StudioPath {
+    double start = 0, elapsed = 0;
+    bool closing = false;
+    void begin(double position, bool close) {
+        start = std::clamp(position, 0., 1.);
+        elapsed = 0;
+        closing = close;
+    }
+    bool advance(double dt, double speed, bool motion, double& position, double& velocity) {
+        const double distance = closing ? start : 1. - start;
+        const double duration = (closing ? .186 : .272) * std::sqrt(std::max(.08, distance)) /
+                                std::clamp(speed, .5, 2.);
+        elapsed += std::max(dt, 0.);
+        if (!motion || elapsed >= duration || distance < .00001) {
+            position = closing ? 0. : 1.;
+            velocity = 0;
+            return true;
+        }
+        const double t = elapsed / duration, u = 1. - t;
+        if (closing) {
+            position = start * u * u * (1. + 2. * t);
+            velocity = -6. * start * t * u / duration;
+        } else {
+            // A fresh opening responds immediately. Reopening from a partial
+            // close starts flat to avoid a fast lurch in the other direction.
+            double lead = start > .0001 ? 3. : 1.65;
+            position = start + distance * (1. - u * u * u * (1. + lead * t));
+            velocity = distance * u * u * (3. - lead + 4. * lead * t) / duration;
+        }
+        return false;
+    }
+};
+struct StudioPose {
+    double scale, alpha, detail;
+};
+StudioPose StudioFrame(double position) {
+    double p = std::clamp(position, 0., 1.);
+    auto smooth = [](double x) {
+        x = std::clamp(x, 0., 1.);
+        return x * x * (3. - 2. * x);
+    };
+    return {.738 + .262 * p, smooth(p / .76), .50 + .50 * smooth((p - .08) / .78)};
+}
+int CinemaHero(int w) {
+    return int(std::lround(w * 9. / 16));
+}
+
+int HeightPx(int widthPx, double scale) {
+    int inner = std::max(1, int(std::lround(widthPx / scale)) - 36);
+    return int(std::lround((CinemaHero(inner) + 148 + 36) * scale));
+}
+}  // namespace Motion
+
+namespace Audio {
+struct Output {
+    std::wstring id, name, detail;
+    unsigned form = 0;
+    bool operator==(const Output&) const = default;
+};
+struct Outputs {
+    std::vector<Output> items;
+    std::wstring current;
+    bool available = false;
+    bool operator==(const Outputs&) const = default;
+    bool contains(std::wstring const& id) const {
+        return !id.empty() &&
+               std::any_of(items.begin(), items.end(), [&](auto const& x) { return id == x.id; });
+    }
+};
+enum class OutputResult { None, Done, Missing, Unavailable, Failed };
+template <class Role, class Read, class Write>
+OutputResult SwitchPair(const Outputs& list, const std::wstring& id,
+                        std::array<Role, 2> roles, Read read, Write write) {
+    if (!list.available)
+        return OutputResult::Unavailable;
+    if (!list.contains(id))
+        return OutputResult::Missing;
+    const std::wstring old[] = {read(roles[0]), read(roles[1])};
+    if (old[0].empty() || old[1].empty())
+        return OutputResult::Unavailable;
+    bool changed[2]{};
+    auto rollback = [&] {
+        for (int role : {1, 0}) {
+            if (changed[role] && read(roles[role]) == id)
+                write(roles[role], old[role]);
+        }
+        return OutputResult::Failed;
+    };
+    for (int role : {0, 1}) {
+        if (old[role] == id)
+            continue;
+        if (read(roles[role]) != old[role] || !write(roles[role], id))
+            return rollback();
+        changed[role] = true;
+    }
+    if (read(roles[1]) != id || read(roles[0]) != id)
+        return rollback();
+    return OutputResult::Done;
+}
+uint64_t MissingSessionDelay(unsigned misses) {
+    return 1000ULL << std::min(misses, 4u);
+}
+}  // namespace Audio
+
+unsigned InjectionDelay(unsigned failures) {
+    return failures ? 1u << std::min(failures - 1, 5u) : 0;
+}
+}  // namespace CinemaCore
+// END CINEMA CORE
+
+using CinemaCore::Playback::DockNextRepeat;
+using CinemaCore::Playback::DockPinValid;
+using CinemaCore::Playback::StudioCommandAllowed;
+using CinemaCore::Playback::StudioSourceBias;
+using CinemaCore::Motion::CinemaHero;
+using CinemaCore::Motion::StudioFrame;
+using CinemaCore::Motion::StudioPath;
+using CinemaCore::InjectionDelay;
+
 namespace xaml = winrt::Windows::UI::Xaml;
 namespace effects = winrt::Windows::Graphics::Effects;
 // Windhawk's SDK includes the effects projection but omits
@@ -877,6 +1113,9 @@ struct Settings {
     int height = 40;
     int marginLeft = 4;
     int marginRight = 4;
+    bool yandexControls = false;
+    bool miniWheel = true;
+    bool miniMute = true;
     bool artworkWindowControl = true;
     int coverPixels = 512;
     bool lazyPopup = true;
@@ -904,9 +1143,13 @@ struct Settings {
     bool operator==(Settings const&) const = default;
 };
 
+std::atomic_bool cinemaArtworkLayout{true};
+std::atomic_bool yandexControlsEnabled{false};
 void ApplyCinemaOptions(Settings const& settings) noexcept {
     cinemaUi.store(settings.cinemaLanguage);
     cinemaColors.store(settings.coverColors);
+    cinemaArtworkLayout.store(!settings.compact && !settings.sideExpand);
+    yandexControlsEnabled.store(settings.yandexControls && !settings.compact && !settings.sideExpand);
     cinemaHdAllowed.store(settings.youtubeHD && !settings.compact && !settings.sideExpand);
 }
 struct RuntimeLayout {
@@ -1000,17 +1243,11 @@ struct DockMedia {
 std::atomic<uint64_t> dockChoiceEpoch{0};
 uint64_t publishedChoiceEpoch = 0;  // g_mediaMutex
 constexpr auto studioPinKey = L"StudioPinnedApplication";
-bool DockPinValid(const std::vector<std::wstring>& sources, const std::wstring& pin) {
-    return !pin.empty() && std::find(sources.begin(), sources.end(), pin) != sources.end();
-}
 // Called under g_settingsMutex. A different visible app must not inherit the pin.
 void ReadDockChoiceLocked(DockMedia& state) {
     state.pinnedApp = dockPin;
     state.manual = !dockPin.empty() && state.current == dockPin;
     state.temporary = !state.manual && !dockPreview.empty() && state.current == dockPreview;
-}
-int DockNextRepeat(int mode) {
-    return mode == 0 ? 2 : mode == 2 ? 1 : 0;
 }
 void ReadDockModes(gsm::GlobalSystemMediaTransportControlsSessionPlaybackInfo const& p,
                    DockMedia& out) {
@@ -1184,6 +1421,22 @@ std::atomic_bool g_popupArtworkPreparationRequested = false;
 
 bool IsModActive() {
     return g_modActive.load() && !g_unloading.load();
+}
+
+constexpr DWORD kWorkerStopTimeoutMs = 2500;
+
+bool JoinStoppedWorker(std::optional<std::thread>& thread) noexcept {
+    if (!thread || !thread->joinable())
+        return true;
+    if (WaitForSingleObject(thread->native_handle(), kWorkerStopTimeoutMs) != WAIT_OBJECT_0)
+        return false;
+    try {
+        thread->join();
+        thread.reset();
+        return true;
+    } catch (...) {
+        return false;
+    }
 }
 
 constexpr auto kMediaPropertiesAsyncTimeout = std::chrono::milliseconds(1500);
@@ -1765,12 +2018,8 @@ std::atomic_bool g_popupOverlayWgcRunning = false;
 bool g_popupOverlayWgcFrameCallbackHooked = false;
 std::atomic<bool> g_popupOverlayWgcDirtyRegionsEnabled{false};
 std::atomic<int> g_popupOverlayWgcBorderlessAccessState{0};
-using PopupOverlayWgcBorderlessAccessOperation = winrt::Windows::Foundation::IAsyncOperation<
-    winrt::Windows::Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus>;
 std::mutex g_popupOverlayWgcBorderlessAccessThreadMutex;
 [[clang::no_destroy]] std::optional<std::thread> g_popupOverlayWgcBorderlessAccessThread;
-[[clang::no_destroy]] PopupOverlayWgcBorderlessAccessOperation
-    g_popupOverlayWgcBorderlessAccessOperation{nullptr};
 RECT g_popupOverlayWgcCaptureRectPx{LONG_MIN, LONG_MIN, LONG_MIN, LONG_MIN};
 RECT g_popupOverlayWgcMonitorRectPx{};
 int g_popupOverlayWgcTargetWidthPx = 0;
@@ -2633,7 +2882,7 @@ bool g_compactTextRenderingHooked = false;
 double g_compactTextProgress = 1.0;
 std::chrono::steady_clock::time_point g_lastCompactTextFrameTime{};
 bool g_compactTextSliding = false;
-HWND g_taskbarLayoutTimerWindow = nullptr;
+std::atomic<HWND> g_taskbarLayoutTimerWindow{nullptr};
 [[clang::no_destroy]] xaml::XamlRoot g_taskbarLayoutWatchXamlRoot = nullptr;
 [[clang::no_destroy]] FrameworkElement g_taskbarLayoutWatchRoot = nullptr;
 [[clang::no_destroy]] FrameworkElement g_taskbarLayoutWatchTarget = nullptr;
@@ -2910,65 +3159,15 @@ bool CinemaLive() {
     return Cinema() && bool(g_popupXamlRoot);
 }
 
-// A reversible trajectory, sampled at the compositor's rate. The distance left
-// sets the duration of a reversal. Neither path passes the target.
-struct StudioPath {
-    double start = 0, elapsed = 0;
-    bool closing = false;
-    void begin(double position, bool close) {
-        start = std::clamp(position, 0., 1.);
-        elapsed = 0;
-        closing = close;
-    }
-    bool advance(double dt, double speed, bool motion, double& position, double& velocity) {
-        const double distance = closing ? start : 1. - start;
-        const double duration = (closing ? .186 : .272) * std::sqrt(std::max(.08, distance)) /
-                                std::clamp(speed, .5, 2.);
-        elapsed += std::max(dt, 0.);
-        if (!motion || elapsed >= duration || distance < .00001) {
-            position = closing ? 0. : 1.;
-            velocity = 0;
-            return true;
-        }
-        const double t = elapsed / duration, u = 1. - t;
-        if (closing) {
-            position = start * u * u * (1. + 2. * t);
-            velocity = -6. * start * t * u / duration;
-        } else {
-            // A fresh opening responds immediately. Reopening from a partial
-            // close starts flat to avoid a fast lurch in the other direction.
-            double lead = start > .0001 ? 3. : 1.65;
-            position = start + distance * (1. - u * u * u * (1. + lead * t));
-            velocity = distance * u * u * (3. - lead + 4. * lead * t) / duration;
-        }
-        return false;
-    }
-};
 StudioPath studioPath;
-struct StudioPose {
-    double scale, alpha, detail;
-};
-StudioPose StudioFrame(double position) {
-    double p = std::clamp(position, 0., 1.);
-    auto smooth = [](double x) {
-        x = std::clamp(x, 0., 1.);
-        return x * x * (3. - 2. * x);
-    };
-    return {.738 + .262 * p, smooth(p / .76), .50 + .50 * smooth((p - .08) / .78)};
-}
-
 bool cinemaMotion = true;
-int CinemaHero(int w) {
-    return int(std::lround(w * 9. / 16));
-}
 void CinemaFit(RECT& rect) {
     if (!CinemaLive())
         return;
     const double scale = double(GetDpiForWindow(g_taskbarWnd.load())) / 96.;
     if (scale <= 0)
         return;
-    int w = std::max(1, int(std::lround((rect.right - rect.left) / scale)) - 36);
-    int h = int(std::lround((CinemaHero(w) + 148 + 36) * scale));
+    const int h = CinemaCore::Motion::HeightPx(rect.right - rect.left, scale);
     if (g_popupOpensDown)
         rect.bottom = rect.top + h;
     else
@@ -3994,61 +4193,11 @@ std::vector<uint8_t> ReadThumbnailBytes(streams::IRandomAccessStreamReference co
     return bytes;
 }
 
-// Map legacy settings to their grouped keys.
-const wchar_t* GroupedSettingsPath(const wchar_t* legacyPath) {
-    struct PathPair {
-        const wchar_t* legacy;
-        const wchar_t* grouped;
-    };
-    static constexpr PathPair paths[] = {
-        {L"Main.HideWhenNoMedia", L"Behavior.HideWhenNoMedia"},
-        {L"Main.PopupExpansionAlignment", L"Behavior.PopupExpansionAlignment"},
-        {L"Main.SideReverseExpansion", L"Behavior.SideReverseExpansion"},
-        {L"Main.FeedbackLighting", L"Behavior.FeedbackLighting"},
-        {L"Main.FeedbackAnimation", L"Behavior.FeedbackAnimation"},
-        {L"Main.ClassicMorphScaleAnimation", L"Behavior.ClassicMorphScaleAnimation"},
-        {L"Main.AnimationSpeed", L"Behavior.AnimationSpeed"},
-        {L"Main.HoverScale", L"Behavior.HoverScale"},
-        {L"Main.HoverLerpSpeed", L"Behavior.HoverLerpSpeed"},
-        {L"Main.AutoSizeToTaskbar", L"Advanced.AutoSizeToTaskbar"},
-        {L"Main.CompactWidth", L"Advanced.CompactWidth"},
-        {L"Main.SideIslandWidth", L"Advanced.SideIslandWidth"},
-        {L"Main.Height", L"Advanced.Height"},
-        {L"Main.MarginLeft", L"Advanced.MarginLeft"},
-        {L"Main.MarginRight", L"Advanced.MarginRight"},
-        {L"Main.ExpandedWidth", L"Advanced.ExpandedWidth"},
-        {L"Main.ExpandedHeight", L"Advanced.ExpandedHeight"},
-        {L"Main.ExpandedCornerRadius", L"Advanced.ExpandedCornerRadius"},
-        {L"Main.PopupSpacing", L"Advanced.PopupSpacing"},
-        {L"Main.PopupCardGap", L"Advanced.PopupCardGap"},
-        {L"Main.PopupShadowDepth", L"Advanced.PopupShadowDepth"},
-        {L"Main.PopupShadowOpacity", L"Advanced.PopupShadowOpacity"},
-    };
-    for (auto const& path : paths) {
-        if (wcscmp(legacyPath, path.legacy) == 0)
-            return path.grouped;
-    }
-    return legacyPath;
-}
-
-int GetGroupedIntSetting(const wchar_t* legacyPath) {
-    auto marker = WindhawkUtils::StringSetting::make(L"Behavior.PopupExpansionAlignment");
-    bool grouped = marker.get() && marker.get()[0] != L'\0';
-    return Wh_GetIntSetting(grouped ? GroupedSettingsPath(legacyPath) : legacyPath);
-}
-
 std::wstring GetStringSetting(const wchar_t* key, const wchar_t* fallback) {
-    auto path = GroupedSettingsPath(key);
-    if (path != key) {
-        auto grouped = WindhawkUtils::StringSetting::make(path);
-        std::wstring value = grouped.get();
-        if (!value.empty())
-            return value;
-    }
     auto setting = WindhawkUtils::StringSetting::make(key);
-    std::wstring value = setting.get();
-    return value.empty() ? fallback : value;
+    return setting.get() && *setting.get() ? setting.get() : fallback;
 }
+
 
 auto FindSource(MediaSources const& sources, std::wstring const& id) {
     return std::find_if(sources.begin(), sources.end(), [&](auto const& item) {
@@ -4089,8 +4238,8 @@ const wchar_t* CompactOpacityKey(const std::wstring& material) {
 }
 
 std::wstring CanonicalMaterialSetting(std::wstring material) {
-    // Solid is retained only as a legacy stored-value alias. Apply this after
-    // old Mica migrations, so a former Solid selection cannot become Acrylic.
+
+
     if (material == L"solid")
         return L"mica_like";
     return material;
@@ -4111,37 +4260,6 @@ void ApplyDisplayModeSetting(Settings* settings) {
     }
 }
 
-constexpr int kSettingsMigrationVersion = 2;
-constexpr wchar_t kMigrateMicaLikeMaterialValue[] = L"MigrateMicaLikeMaterialToAcrylic";
-constexpr wchar_t kMigrateLegacyCompactValue[] = L"MigrateLegacyCompactToDisplayMode";
-
-void ApplySettingsMigrations(Settings* settings) {
-    int migratedVersion = Wh_GetIntValue(L"SettingsMigrationVersion", 0);
-    if (migratedVersion < kSettingsMigrationVersion) {
-        if (migratedVersion < 1 && settings->material == L"mica_like") {
-            Wh_SetIntValue(kMigrateMicaLikeMaterialValue, 1);
-        }
-        // Intentionally read the removed legacy key: Windhawk keeps stored
-        // values available so existing compact-layout users can be migrated.
-        if (migratedVersion < 2 && Wh_GetIntSetting(L"Main.Compact") != 0) {
-            Wh_SetIntValue(kMigrateLegacyCompactValue, 1);
-        }
-        Wh_SetIntValue(L"SettingsMigrationVersion", kSettingsMigrationVersion);
-    }
-
-    if (Wh_GetIntValue(kMigrateMicaLikeMaterialValue, 0)) {
-        if (settings->material == L"mica_like") {
-            settings->material = L"acrylic";
-        } else {
-            Wh_SetIntValue(kMigrateMicaLikeMaterialValue, 0);
-        }
-    }
-
-    if (Wh_GetIntValue(kMigrateLegacyCompactValue, 0)) {
-        settings->sideExpand = false;
-        settings->compact = true;
-    }
-}
 
 MediaSources ReadMenuSources() {
     std::wstring data(32768, L'\0');
@@ -4161,33 +4279,33 @@ MediaSources CombinedSources(MediaSources result, MediaSources const& menu) {
 Settings ReadSettings() {
     Settings settings;
     settings.position = GetStringSetting(L"Main.Position", L"tray_left");
-    settings.compactWidth = Clamp(GetGroupedIntSetting(L"Main.CompactWidth"), 96, 320);
+    settings.compactWidth = Clamp(Wh_GetIntSetting(L"Advanced.CompactWidth"), 96, 320);
 
     ApplyDisplayModeSetting(&settings);
     settings.sideShowTrackInfo = Wh_GetIntSetting(L"Main.SideShowTrackInfo") != 0;
-    settings.sideReverseExpansion = GetGroupedIntSetting(L"Main.SideReverseExpansion") != 0;
-    settings.popupExpansionAlignment = GetStringSetting(L"Main.PopupExpansionAlignment", L"auto");
+    settings.sideReverseExpansion = Wh_GetIntSetting(L"Behavior.SideReverseExpansion") != 0;
+    settings.popupExpansionAlignment = GetStringSetting(L"Behavior.PopupExpansionAlignment", L"auto");
     if (settings.popupExpansionAlignment != L"left" &&
         settings.popupExpansionAlignment != L"right" &&
         settings.popupExpansionAlignment != L"center") {
         settings.popupExpansionAlignment = L"auto";
     }
     if (settings.sideExpand) {
-        int sideWidth = GetGroupedIntSetting(L"Main.SideIslandWidth");
+        int sideWidth = Wh_GetIntSetting(L"Advanced.SideIslandWidth");
         // A missing new key keeps the legacy manual width on older installations.
         if (sideWidth != 0)
             settings.compactWidth = Clamp(sideWidth, 96, 320);
     }
 
-    settings.autoSizeToTaskbar = GetGroupedIntSetting(L"Main.AutoSizeToTaskbar") != 0;
-    settings.expandedWidth = Clamp(GetGroupedIntSetting(L"Main.ExpandedWidth"), 240, 640);
-    settings.expandedHeight = Clamp(GetGroupedIntSetting(L"Main.ExpandedHeight"), 430, 760);
+    settings.autoSizeToTaskbar = Wh_GetIntSetting(L"Advanced.AutoSizeToTaskbar") != 0;
+    settings.expandedWidth = Clamp(Wh_GetIntSetting(L"Advanced.ExpandedWidth"), 240, 640);
+    settings.expandedHeight = Clamp(Wh_GetIntSetting(L"Advanced.ExpandedHeight"), 430, 760);
     settings.expandedCornerRadius =
-        Clamp(GetGroupedIntSetting(L"Main.ExpandedCornerRadius"), 1, 80);
-    settings.popupSpacing = Clamp(GetGroupedIntSetting(L"Main.PopupSpacing"), 2, 40);
-    settings.popupCardGap = Clamp(GetGroupedIntSetting(L"Main.PopupCardGap"), 0, 40);
-    settings.popupShadowDepth = Clamp(GetGroupedIntSetting(L"Main.PopupShadowDepth"), 0, 128);
-    settings.popupShadowOpacity = Clamp(GetGroupedIntSetting(L"Main.PopupShadowOpacity"), 0, 100);
+        Clamp(Wh_GetIntSetting(L"Advanced.ExpandedCornerRadius"), 1, 80);
+    settings.popupSpacing = Clamp(Wh_GetIntSetting(L"Advanced.PopupSpacing"), 2, 40);
+    settings.popupCardGap = Clamp(Wh_GetIntSetting(L"Advanced.PopupCardGap"), 0, 40);
+    settings.popupShadowDepth = Clamp(Wh_GetIntSetting(L"Advanced.PopupShadowDepth"), 0, 128);
+    settings.popupShadowOpacity = Clamp(Wh_GetIntSetting(L"Advanced.PopupShadowOpacity"), 0, 100);
     settings.popupButtonStyle = GetStringSetting(L"Main.PopupButtonStyle", L"solid_material");
     if (settings.popupButtonStyle != L"minimal_transport" &&
         settings.popupButtonStyle != L"fluent_bold" &&
@@ -4197,17 +4315,17 @@ Settings ReadSettings() {
     }
     settings.popupBackdropCoverEffect =
         GetStringSetting(L"Main.PopupBackdropCoverEffect", L"dark_only");
-    settings.compactAlbumBackground = GetGroupedIntSetting(L"Main.CompactAlbumBackground") != 0;
+    settings.compactAlbumBackground = Wh_GetIntSetting(L"Main.CompactAlbumBackground") != 0;
     settings.albumWashBottomShade =
-        Clamp(GetGroupedIntSetting(L"Main.AlbumWashBottomShade"), 0, 100);
-    settings.acrylicBlurStrength = Clamp(GetGroupedIntSetting(L"Main.AcrylicBlurStrength"), 0, 100);
-    settings.scrollLongTitles = GetGroupedIntSetting(L"Main.ScrollLongTitles") != 0;
+        Clamp(Wh_GetIntSetting(L"Main.AlbumWashBottomShade"), 0, 100);
+    settings.acrylicBlurStrength = Clamp(Wh_GetIntSetting(L"Main.AcrylicBlurStrength"), 0, 100);
+    settings.scrollLongTitles = Wh_GetIntSetting(L"Main.ScrollLongTitles") != 0;
     settings.manualBlockedSources =
         ParseSources(GetStringSetting(L"Advanced.BlockedMediaSources", L""), L';');
     settings.blockedMediaSources =
         CombinedSources(settings.manualBlockedSources, ReadMenuSources());
     settings.micaUpperBackgroundOpacity =
-        Clamp(GetGroupedIntSetting(L"Main.MicaUpperBackgroundOpacity"), 0, 130);
+        Clamp(Wh_GetIntSetting(L"Main.MicaUpperBackgroundOpacity"), 0, 130);
     if (settings.popupBackdropCoverEffect != L"off" &&
         settings.popupBackdropCoverEffect != L"dark_only" &&
         settings.popupBackdropCoverEffect != L"on") {
@@ -4223,14 +4341,17 @@ Settings ReadSettings() {
         settings.artworkAbstractMode != L"energy_flame") {
         settings.artworkAbstractMode = L"browser_original";
     }
-    settings.height = Clamp(GetGroupedIntSetting(L"Main.Height"), 32, 56);
-    settings.marginLeft = Clamp(GetGroupedIntSetting(L"Main.MarginLeft"), 0, 48);
-    settings.marginRight = Clamp(GetGroupedIntSetting(L"Main.MarginRight"), 0, 48);
-    settings.artworkWindowControl = GetGroupedIntSetting(L"Behavior.ArtworkWindowControl") != 0;
+    settings.height = Clamp(Wh_GetIntSetting(L"Advanced.Height"), 32, 56);
+    settings.marginLeft = Clamp(Wh_GetIntSetting(L"Advanced.MarginLeft"), 0, 48);
+    settings.marginRight = Clamp(Wh_GetIntSetting(L"Advanced.MarginRight"), 0, 48);
+    settings.artworkWindowControl = Wh_GetIntSetting(L"Behavior.ArtworkWindowControl") != 0;
     settings.cinemaLanguage = CinemaLanguage(GetStringSetting(L"Cinema.Language", L"auto"));
     settings.coverColors = Wh_GetIntSetting(L"Cinema.CoverColors") != 0;
     settings.coverPixels = std::clamp(Wh_GetIntSetting(L"Cinema.CoverPixels"), 320, 640);
     settings.lazyPopup = Wh_GetIntSetting(L"Cinema.LazyPopup") != 0;
+    settings.yandexControls = Wh_GetIntSetting(L"Cinema.YandexControls") != 0;
+    settings.miniWheel = Wh_GetIntSetting(L"Cinema.MiniWheel") != 0;
+    settings.miniMute = Wh_GetIntSetting(L"Cinema.MiniMute") != 0;
     settings.localAlbums = Wh_GetIntSetting(L"Cinema.LocalAlbums") != 0;
     settings.youtubeHD = Wh_GetIntSetting(L"Cinema.YouTubeHD") != 0;
     settings.gameSaver = Wh_GetIntSetting(L"Cinema.GameSaver") != 0;
@@ -4238,17 +4359,17 @@ Settings ReadSettings() {
     settings.rememberSource = Wh_GetIntSetting(L"Cinema.RememberSource") != 0;
     settings.quietHidden = Wh_GetIntSetting(L"Cinema.QuietHidden") != 0;
     settings.cacheGlyph = Wh_GetIntSetting(L"Cinema.CacheGlyph") != 0;
-    settings.hideWhenNoMedia = GetGroupedIntSetting(L"Main.HideWhenNoMedia") != 0;
-    settings.feedbackLighting = GetGroupedIntSetting(L"Main.FeedbackLighting") != 0;
-    settings.feedbackAnimation = GetGroupedIntSetting(L"Main.FeedbackAnimation") != 0;
+    settings.hideWhenNoMedia = Wh_GetIntSetting(L"Behavior.HideWhenNoMedia") != 0;
+    settings.feedbackLighting = Wh_GetIntSetting(L"Behavior.FeedbackLighting") != 0;
+    settings.feedbackAnimation = Wh_GetIntSetting(L"Behavior.FeedbackAnimation") != 0;
     settings.hoverScale =
-        static_cast<double>(Clamp(GetGroupedIntSetting(L"Main.HoverScale"), 100, 125)) / 100.0;
+        static_cast<double>(Clamp(Wh_GetIntSetting(L"Behavior.HoverScale"), 100, 125)) / 100.0;
     settings.hoverLerpSpeed =
-        static_cast<double>(Clamp(GetGroupedIntSetting(L"Main.HoverLerpSpeed"), 1, 80));
+        static_cast<double>(Clamp(Wh_GetIntSetting(L"Behavior.HoverLerpSpeed"), 1, 80));
     settings.animationSpeed =
-        static_cast<double>(Clamp(GetGroupedIntSetting(L"Main.AnimationSpeed"), 10, 400)) / 100.0;
+        static_cast<double>(Clamp(Wh_GetIntSetting(L"Behavior.AnimationSpeed"), 10, 400)) / 100.0;
     settings.classicMorphScaleAnimation =
-        GetGroupedIntSetting(L"Main.ClassicMorphScaleAnimation") != 0;
+        Wh_GetIntSetting(L"Behavior.ClassicMorphScaleAnimation") != 0;
 
     settings.material = GetStringSetting(L"Main.Material", L"liquid_glass");
     if (settings.material != L"mica_like" && settings.material != L"solid" &&
@@ -4257,7 +4378,7 @@ Settings ReadSettings() {
         settings.material != L"transparent_borderless") {
         settings.material = L"liquid_glass";
     }
-    ApplySettingsMigrations(&settings);
+
     settings.material = CanonicalMaterialSetting(std::move(settings.material));
     settings.compactOpacity = Clamp(Wh_GetIntSetting(CompactOpacityKey(settings.material)), 0, 100);
     const auto& material = settings.material;
@@ -4303,25 +4424,93 @@ HWND FindCurrentProcessTaskbarWnd() {
     return result;
 }
 
+namespace CinemaDispatch {
+struct Request {
+    HWND window;
+    WindowThreadProc proc;
+    HWND argument;
+    UINT_PTR ticket;
+    Request* next = nullptr;
+    bool started = false, finished = false, succeeded = false;
+};
+std::mutex guard;
+std::atomic_uint inFlight{};
+std::atomic_bool hookError{};
+struct CallbackLease {
+    CallbackLease() { ++inFlight; }
+    ~CallbackLease() { --inFlight; }
+};
+bool Drain() noexcept {
+    const auto start = GetTickCount64();
+    while (inFlight.load() && GetTickCount64() - start < 300)
+        Sleep(1);
+    return !inFlight.load();
+}
+Request* requests = nullptr;
+UINT_PTR serial = 0;
+UINT Message() {
+    static const UINT msg = RegisterWindowMessageW(L"Windhawk_CinemaTask_" WH_MOD_ID);
+    return msg;
+}
+
+// No borrowed arguments. A job carries either an HWND by value or null. A
+// timed-out sender can unlink its completion record while the owner finishes.
+LRESULT CALLBACK Receive(int code, WPARAM wp, LPARAM lp) noexcept {
+    CallbackLease lease;
+    WindowThreadProc call = nullptr;
+    HWND argument = nullptr;
+    UINT_PTR ticket = 0;
+    if (code == HC_ACTION) {
+        const auto& msg = *reinterpret_cast<const CWPSTRUCT*>(lp);
+        if (msg.message == Message() && msg.wParam && msg.lParam == 0) {
+            std::lock_guard lock(guard);
+            for (auto item = requests; item; item = item->next) {
+                if (item->ticket == msg.wParam && item->window == msg.hwnd && !item->started) {
+                    ticket = item->ticket;
+                    item->started = true;
+                    call = item->proc;
+                    argument = item->argument;
+                    break;
+                }
+            }
+        }
+    }
+    bool success = false;
+    if (call) {
+        try {
+            call(argument);
+            success = true;
+        } catch (...) {
+            Wh_Log(L"exception in taskbar-thread hook callback");
+        }
+    }
+    auto result = CallNextHookEx(nullptr, code, wp, lp);
+    if (call) {
+        std::lock_guard lock(guard);
+        for (auto item = requests; item; item = item->next) {
+            if (item->ticket == ticket) {
+                item->succeeded = success;
+                item->finished = true;
+                break;
+            }
+        }
+    }
+    return result;
+}
+}  // namespace CinemaDispatch
+
 bool RunFromWindowThread(HWND hwnd,
                          WindowThreadProc proc,
-                         void* param,
+                         HWND param,
                          bool* callbackInvoked = nullptr,
                          UINT probeTimeoutMs = 200) {
-    static const UINT msg = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
-    struct Payload {
-        WindowThreadProc proc;
-        void* param;
-        bool invoked = false;
-        bool succeeded = false;
-    };
-
     if (callbackInvoked) {
         *callbackInvoked = false;
     }
 
-    DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
-    if (!tid) {
+    DWORD owner = 0;
+    DWORD tid = GetWindowThreadProcessId(hwnd, &owner);
+    if (!tid || owner != GetCurrentProcessId() || !proc) {
         return false;
     }
 
@@ -4338,58 +4527,42 @@ bool RunFromWindowThread(HWND hwnd,
         return true;
     }
 
-    // Probe responsiveness before installing the hook. The probe carries no
-    // pointer, so a timeout can't leave caller-owned memory queued elsewhere.
-    // Critical teardown/settings calls can opt into the fully synchronous path
-    // by passing zero, while routine media refreshes keep the short guard.
-    if (probeTimeoutMs != 0 &&
-        !SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, probeTimeoutMs,
-                             nullptr)) {
-        Wh_Log(L"taskbar thread is unresponsive");
+    const UINT msg = CinemaDispatch::Message();
+    if (!msg)
         return false;
-    }
-
-    HHOOK hook = SetWindowsHookExW(
-        WH_CALLWNDPROC,
-        [](int code, WPARAM wParam, LPARAM lParam) -> LRESULT {
-            if (code == HC_ACTION) {
-                auto cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
-                static const UINT innerMsg =
-                    RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
-                if (cwp->message == innerMsg) {
-                    auto payload = reinterpret_cast<Payload*>(cwp->lParam);
-                    // Concurrent sends can have multiple hooks on the same
-                    // taskbar thread. Only the first may run this callback.
-                    if (!payload || std::exchange(payload->invoked, true))
-                        return CallNextHookEx(nullptr, code, wParam, lParam);
-                    try {
-                        payload->proc(payload->param);
-                        payload->succeeded = true;
-                    } catch (...) {
-                        Wh_Log(L"exception in taskbar-thread hook callback");
-                    }
-                }
-            }
-            return CallNextHookEx(nullptr, code, wParam, lParam);
-        },
-        nullptr, tid);
-
-    if (!hook) {
+    const UINT limit = probeTimeoutMs ? probeTimeoutMs : 750;
+    constexpr UINT flags = SMTO_BLOCK | SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT;
+    const ULONGLONG start = GetTickCount64();
+    if (probeTimeoutMs && !SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, flags, limit, nullptr))
         return false;
+    const auto elapsed = GetTickCount64() - start;
+    if (elapsed >= limit)
+        return false;
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, CinemaDispatch::Receive, nullptr, tid);
+    if (!hook)
+        return false;
+    CinemaDispatch::Request request{hwnd, proc, param, 0};
+    {
+        std::lock_guard lock(CinemaDispatch::guard);
+        do {
+            request.ticket = ++CinemaDispatch::serial;
+        } while (!request.ticket);
+        request.next = CinemaDispatch::requests;
+        CinemaDispatch::requests = &request;
     }
-
-    Payload payload{proc, param};
-    // The stack payload is safe only with a fully synchronous send: this call
-    // can't return while the hook callback is still using it.
-    SendMessageW(hwnd, msg, 0, reinterpret_cast<LPARAM>(&payload));
-    UnhookWindowsHookEx(hook);
-    if (!payload.invoked) {
-        Wh_Log(L"taskbar-thread dispatch failed");
+    SendMessageTimeoutW(hwnd, msg, request.ticket, 0, flags, limit - UINT(elapsed), nullptr);
+    if (!UnhookWindowsHookEx(hook))
+        CinemaDispatch::hookError = true;
+    {
+        std::lock_guard lock(CinemaDispatch::guard);
+        auto** pos = &CinemaDispatch::requests;
+        while (*pos != &request)
+            pos = &(*pos)->next;
+        *pos = request.next;
     }
-    if (callbackInvoked) {
-        *callbackInvoked = payload.invoked;
-    }
-    return payload.invoked && payload.succeeded;
+    if (callbackInvoked)
+        *callbackInvoked = request.started;
+    return request.finished && request.succeeded;
 }
 
 xaml::XamlRoot GetTaskbarXamlRoot(HWND taskbarWnd) {
@@ -4942,59 +5115,13 @@ void EndSourcePreview() {
     }
     RequestMediaRefresh();
 }
-int StudioSourceBias(std::wstring const& id,
-                     std::wstring const& pinned,
-                     std::wstring const& preview) {
-    if (id.empty())
-        return 0;
-    if (id == preview)
-        return 32;
-    if (id == pinned)
-        return 16;
-    return 0;
-}
-bool StudioCommandAllowed(std::wstring const& picked,
-                          std::wstring const& pin,
-                          std::wstring const& preview) {
-    auto const& target = preview.empty() ? pin : preview;
-    return target.empty() || picked == target;
-}
-
 // Only the media worker uses this filter. A player can drop its session
 // for one notification between tracks, leaving a browser as the sole candidate.
-thread_local int nextSnapshotMs = 0;
-struct AlbumPair {
-    std::wstring pending;
-    ULONGLONG until = 0;
-    bool wait(std::wstring const& id, bool sameOrMissing, ULONGLONG now) {
-        if (!sameOrMissing) {
-            pending.clear();
-            until = 0;
-            return false;
-        }
-        if (pending != id) {
-            pending = id;
-            until = now + 165;
-        }
-        return now < until;
-    }
-};
-struct SessionHandoff {
-    ULONGLONG deadline = 0;
-    bool wait(bool sameSelection, bool previousWasMusic, bool nowDifferent, ULONGLONG now) {
-        if (!sameSelection || !previousWasMusic || !nowDifferent) {
-            deadline = 0;
-            return false;
-        }
-        if (!deadline)
-            deadline = now + 850;
-        return now < deadline;
-    }
-};
 gsm::GlobalSystemMediaTransportControlsSession SelectBestSession(
     gsm::GlobalSystemMediaTransportControlsSessionManager const& manager,
     bool* readFailed = nullptr,
-    DockMedia* dock = nullptr) {
+    DockMedia* dock = nullptr,
+    CinemaCore::Playback::Timeline* timing = nullptr) {
     if (readFailed)
         *readFailed = false;
     try {
@@ -5047,6 +5174,13 @@ gsm::GlobalSystemMediaTransportControlsSession SelectBestSession(
             if (dockChoiceEpoch.load() == epoch && dockPin.empty() && dockPreferred == preferred)
                 pinned = dockPin = preferred;
         }
+        if (!dock) {
+            if (auto match = CinemaCore::Playback::UniqueTarget(ids, pinned, preview)) {
+                if (dockChoiceEpoch.load() != epoch)
+                    return nullptr;
+                return sessions[*match];
+            }
+        }
         int bestScore = -1;
         auto metadataDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(600);
         std::wstring picked;
@@ -5078,12 +5212,11 @@ gsm::GlobalSystemMediaTransportControlsSession SelectBestSession(
                 } catch (...) {
                 }
             }
-            int score = (hasMetadata ? 4 : 0) + (isPlaying ? 2 : 0) + (isCurrent ? 1 : 0);
             const int bias = StudioSourceBias(id, pinned, preview);
+            const int score = CinemaCore::Playback::Score(hasMetadata, isPlaying, isCurrent, bias);
             if ((hasMetadata || bias) && !id.empty()) {
                 if (FindSource(eligible, id) == eligible.end())
                     eligible.push_back(id);
-                score += bias;
             }
             if (score > bestScore) {
                 picked = id;
@@ -5094,19 +5227,18 @@ gsm::GlobalSystemMediaTransportControlsSession SelectBestSession(
         if (dockChoiceEpoch.load() != epoch)
             return nullptr;
         if (dock) {
-            static thread_local SessionHandoff handoff;
             bool pending = false;
             {
                 std::lock_guard lock(g_mediaMutex);
                 const auto& oldId = g_media.sourceAppUserModelId;
                 pending =
-                    handoff.wait(epoch == publishedChoiceEpoch,
+                    timing && timing->handoff.wait(epoch == publishedChoiceEpoch,
                                  g_media.hasSession && LooksLikeNativeMusicMediaSource(oldId) &&
                                      FindSource(blocked, oldId) == blocked.end(),
                                  picked != oldId, GetTickCount64());
             }
             if (pending) {
-                nextSnapshotMs = 200;
+                timing->retryMs = 200;
                 if (readFailed)
                     *readFailed = true;
                 return nullptr;  // Preserve both the last snapshot and the pin during the gap.
@@ -5148,12 +5280,13 @@ gsm::GlobalSystemMediaTransportControlsSession CurrentSession() {
 void PrepareMediaArtwork(MediaState& state);
 
 bool RefreshMediaState(
-    gsm::GlobalSystemMediaTransportControlsSessionManager const& manager = nullptr) {
+    gsm::GlobalSystemMediaTransportControlsSessionManager const& manager,
+    CinemaCore::Playback::Timeline& timing) {
     MediaState state;
     const uint64_t epoch = dockChoiceEpoch.load();
     try {
         bool readFailed = false;
-        auto session = SelectBestSession(manager, &readFailed, &state.dock);
+        auto session = SelectBestSession(manager, &readFailed, &state.dock, &timing);
         if (dockChoiceEpoch.load() != epoch)
             return true;
         if (readFailed) {
@@ -5256,10 +5389,9 @@ bool RefreshMediaState(
                     auto artist = now.Artist().empty() ? now.AlbumArtist() : now.Artist();
                     if (now.Title() != props.Title() || std::wstring(artist) != state.artist ||
                         dockChoiceEpoch.load() != epoch) {
-                        nextSnapshotMs = 90;
+                        timing.retryMs = 90;
                         return false;
                     }
-                    static thread_local AlbumPair pair;
                     bool unpaired = false;
                     if (changedArtworkItem) {
                         std::lock_guard lock(g_mediaMutex);
@@ -5268,8 +5400,8 @@ bool RefreshMediaState(
                                     state.thumbnailBytes == g_media.thumbnailBytes ||
                                     props.Title().empty());
                     }
-                    if (pair.wait(ArtworkIdentityKey(state), unpaired, GetTickCount64())) {
-                        nextSnapshotMs = 175;
+                    if (timing.artwork.wait(ArtworkIdentityKey(state), unpaired, GetTickCount64())) {
+                        timing.retryMs = 175;
                         return false;
                     }
                     auto latest = session.GetPlaybackInfo();
@@ -5357,10 +5489,15 @@ void RunMediaCommand(MediaCommand command) {
         if (target.empty() || epoch != dockChoiceEpoch.load())
             return;
         std::lock_guard lock(g_mediaCommandMutex);
+        if (!IsModActive() || !g_mediaThreadRunning || epoch != dockChoiceEpoch.load())
+            return;
         g_mediaCommands.push_back(
             [epoch, target = std::move(target), command = std::move(command)](auto const& session) {
-                if (epoch == dockChoiceEpoch.load() &&
-                    std::wstring(session.SourceAppUserModelId()) == target)
+                if (!IsModActive() || epoch != dockChoiceEpoch.load())
+                    return;
+                // The provider can block during the ID query.
+                if (std::wstring(session.SourceAppUserModelId()) == target &&
+                    IsModActive() && g_mediaThreadRunning && epoch == dockChoiceEpoch.load())
                     command(session);
             });
     }
@@ -6897,7 +7034,7 @@ std::vector<uint8_t> CreateDisplayAlbumCoverBytes(std::vector<uint8_t> const& by
     return abstractBytes.empty() ? bytes : abstractBytes;
 }
 
-winrt::Windows::UI::Color ExtractAlbumAccentColor(std::vector<uint8_t> const& bytes) {
+winrt::Windows::UI::Color ExtractAlbumAccentColor(std::vector<uint8_t> const& bytes, bool studio) {
     if (bytes.empty()) {
         return DefaultPopupAccentColor();
     }
@@ -6953,7 +7090,7 @@ winrt::Windows::UI::Color ExtractAlbumAccentColor(std::vector<uint8_t> const& by
         double r = 0, g = 0, b = 0, w = 0;
     };
     Hue hues[12]{};
-    const bool studio = Cinema();
+
     double sourceSaturationSum = 0.0;
     double sourceChromaSum = 0.0;
     if (SUCCEEDED(hr)) {
@@ -7180,7 +7317,7 @@ bool CreateResilientLowDetailAlbumCover(std::vector<uint8_t> const& bytes,
     // synthesize a tiny, calm color wash so it remains visibly low-detail.
     constexpr UINT kSize = 20;
     bool dark = IsDarkModeApprox();
-    auto accent = LimitColorSaturation(ExtractAlbumAccentColor(bytes), dark ? 0.42 : 0.32);
+    auto accent = LimitColorSaturation(ExtractAlbumAccentColor(bytes, cinemaArtworkLayout.load()), dark ? 0.42 : 0.32);
     double neutral = dark ? 38.0 : 222.0;
     double accentWeight = dark ? 0.64 : 0.38;
     double baseRed = neutral * (1.0 - accentWeight) + accent.R * accentWeight;
@@ -7354,13 +7491,28 @@ std::wstring Id(std::wstring_view url) {
     }
     return {};
 }
+bool MatchesTitle(std::wstring_view caption, std::wstring_view title) {
+    if (title.empty())
+        return false;
+    auto end = caption.rfind(L" - YouTube");
+    if (end == caption.npos)
+        return false;
+    auto head = caption.substr(0, end);
+    if (head == title)
+        return true;
+    if (head.starts_with(L"(")) {
+        auto n = head.find(L") ");
+        if (n > 1 && n <= 8 && head.substr(1, n - 1).find_first_not_of(L"0123456789") == head.npos)
+            head.remove_prefix(n + 2);
+    }
+    return head == title;
+}
 bool Matches(HWND h, const std::wstring& title) {
     wchar_t cls[96]{}, caption[1024]{};
     if (!IsWindowVisible(h) || !GetClassNameW(h, cls, 96) || wcscmp(cls, L"Chrome_WidgetWin_1") ||
         !GetWindowTextW(h, caption, 1024))
         return false;
-    std::wstring_view name(caption);
-    if (name.find(L"YouTube") == name.npos || name.find(title) == name.npos)
+    if (!MatchesTitle(caption, title))
         return false;
     DWORD pid = 0;
     GetWindowThreadProcessId(h, &pid);
@@ -7376,7 +7528,7 @@ bool Matches(HWND h, const std::wstring& title) {
            (!_wcsicmp(exe, L"\\chrome.exe") || !_wcsicmp(exe, L"\\opera.exe") ||
             !_wcsicmp(exe, L"\\msedge.exe"));
 }
-std::wstring CurrentId(const std::wstring& title) {
+std::wstring CurrentId(const std::wstring& title, std::stop_token cancel = {}) {
     if (!cinemaHdAllowed.load() || title.empty())
         return {};
     struct Search {
@@ -7389,8 +7541,12 @@ std::wstring CurrentId(const std::wstring& title) {
             auto& data = *reinterpret_cast<Search*>(p);
             if (!Matches(h, *data.t))
                 return TRUE;
+            if (data.window) {
+                data.window = nullptr;  // Ambiguous title. Keep Windows artwork.
+                return FALSE;
+            }
             data.window = h;
-            return FALSE;
+            return TRUE;
         },
         reinterpret_cast<LPARAM>(&q));
     if (!q.window)
@@ -7399,29 +7555,61 @@ std::wstring CurrentId(const std::wstring& title) {
     if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(ui.put()))))
         return {};
-    if (auto x = ui.try_as<IUIAutomation2>()) {
-        x->put_ConnectionTimeout(300);
-        x->put_TransactionTimeout(300);
-    }
+    auto bounded = ui.try_as<IUIAutomation2>();
+    if (!bounded || FAILED(bounded->put_ConnectionTimeout(300)) ||
+        FAILED(bounded->put_TransactionTimeout(300)))
+        return {};
     winrt::com_ptr<IUIAutomationElement> root;
     if (FAILED(ui->ElementFromHandle(q.window, root.put())) || !root)
         return {};
-    auto find = [&](PROPERTYID key, const wchar_t* name) {
-        winrt::com_ptr<IUIAutomationCondition> match;
-        VARIANT v{};
-        v.vt = VT_BSTR;
-        v.bstrVal = SysAllocString(name);
-        HRESULT hr = ui->CreatePropertyCondition(key, v, match.put());
-        VariantClear(&v);
-        winrt::com_ptr<IUIAutomationElement> e;
-        if (SUCCEEDED(hr) && match)
-            root->FindFirst(TreeScope_Descendants, match.get(), e.put());
-        return e;
+    // Only descend into browser chrome. Never search web documents or tab contents.
+    winrt::com_ptr<IUIAutomationTreeWalker> walker;
+    if (FAILED(ui->get_RawViewWalker(walker.put())) || !walker)
+        return {};
+    auto deadline = GetTickCount64() + 700;
+    unsigned nodes = 0;
+    using Element = winrt::com_ptr<IUIAutomationElement>;
+    auto visit = [&](auto& self, IUIAutomationElement* parent, int depth) -> Element {
+        auto allowed = [&] {
+            return nodes < 180 && GetTickCount64() < deadline && !cancel.stop_requested() &&
+                   cinemaHdAllowed.load() && !studioDeferHD.load() && !g_unloading;
+        };
+        if (depth > 14 || !allowed())
+            return {};
+        Element child;
+        if (FAILED(walker->GetFirstChildElement(parent, child.put())))
+            return {};
+        while (child && allowed()) {
+            ++nodes;
+            CONTROLTYPEID type{};
+            if (FAILED(child->get_CurrentControlType(&type)))
+                return {};
+            if (type == UIA_EditControlTypeId || type == UIA_ComboBoxControlTypeId) {
+                BSTR id = nullptr, cls = nullptr;
+                child->get_CurrentAutomationId(&id);
+                child->get_CurrentClassName(&cls);
+                bool hit = (id && !wcscmp(id, L"addressEditBox")) ||
+                           (cls && !wcscmp(cls, L"OmniboxViewViews"));
+                SysFreeString(id);
+                SysFreeString(cls);
+                if (hit)
+                    return child;
+            }
+            if (type != UIA_DocumentControlTypeId && type != UIA_TabControlTypeId &&
+                type != UIA_TabItemControlTypeId && type != UIA_ButtonControlTypeId &&
+                type != UIA_ListControlTypeId && type != UIA_TextControlTypeId) {
+                if (auto match = self(self, child.get(), depth + 1))
+                    return match;
+            }
+            Element next;
+            if (!allowed() || FAILED(walker->GetNextSiblingElement(child.get(), next.put())))
+                return {};
+            child = std::move(next);
+        }
+        return {};
     };
-    auto bar = find(UIA_AutomationIdPropertyId, L"addressEditBox");
-    if (!bar)
-        bar = find(UIA_ClassNamePropertyId, L"OmniboxViewViews");
-    if (!bar || !cinemaHdAllowed.load())
+    auto bar = visit(visit, root.get(), 0);
+    if (!bar || cancel.stop_requested() || !cinemaHdAllowed.load())
         return {};
     BOOL focused = TRUE, secret = TRUE;
     if (FAILED(bar->get_CurrentHasKeyboardFocus(&focused)) || focused ||
@@ -7447,7 +7635,7 @@ Bytes Fetch(const std::wstring& id, bool large, std::stop_token token) {
         return {};
     Http session{
         WinHttpOpen(L"IslandCinema/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0)};
-    if (!session.h || !WinHttpSetTimeouts(session.h, 900, 1000, 900, 1300))
+    if (!session.h || !WinHttpSetTimeouts(session.h, 600, 800, 700, 1000))
         return {};
     Http host{WinHttpConnect(session.h, L"i.ytimg.com", INTERNET_DEFAULT_HTTPS_PORT, 0)};
     if (!host.h)
@@ -7462,7 +7650,7 @@ Bytes Fetch(const std::wstring& id, bool large, std::stop_token token) {
     const auto start = GetTickCount64();
     if (!cinemaHdAllowed.load() || token.stop_requested() ||
         !WinHttpSendRequest(req.h, nullptr, 0, nullptr, 0, 0, 0) || token.stop_requested() ||
-        !WinHttpReceiveResponse(req.h, nullptr))
+        !cinemaHdAllowed || !WinHttpReceiveResponse(req.h, nullptr))
         return {};
     DWORD status = 0, count = sizeof(status);
     if (!WinHttpQueryHeaders(req.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr,
@@ -7557,7 +7745,7 @@ struct Queue {
                 guard.unlock();
                 std::shared_ptr<const Bytes> fetched;
                 try {
-                    auto id = cinemaHdAllowed.load() && !studioDeferHD.load() ? CurrentId(t)
+                    auto id = cinemaHdAllowed.load() && !studioDeferHD.load() ? CurrentId(t, token)
                                                                               : std::wstring{};
                     if (!id.empty()) {
                         for (auto const& item : recent)
@@ -7711,6 +7899,20 @@ struct Index {
         DWORD bytes = 0;
         Sample key{};
     };
+    std::vector<File> recent;
+    ULONGLONG refreshAfter = 0;
+    void refresh(std::vector<File> files) {
+        if (files.size() > 2400)
+            files.resize(2400);
+        std::map<std::wstring, Entry> retained;
+        for (auto const& file : files) {
+            auto it = seen.find(file.name);
+            if (it != seen.end() && it->second.stamp == file.stamp && it->second.bytes == file.size)
+                retained.insert(seen.extract(it));
+        }
+        seen.swap(retained);
+        recent = std::move(files);
+    }
     std::map<std::wstring, Entry> seen;
     template <class Cancel>
     Picture find(Bytes const& raw, Cancel cancel) {
@@ -7720,12 +7922,15 @@ struct Index {
                                     IID_PPV_ARGS(f.put()))) ||
             !sample(f.get(), raw, ref) || ref.side >= 360 || !distinctive(ref))
             return {};
-        if (seen.size() > 2400)
-            seen.clear();
+        auto now = GetTickCount64();
+        if (now >= refreshAfter) {
+            refresh(covers());
+            refreshAfter = now + 2500;
+        }
         UINT best = ref.side;
         Picture answer;
-        int budget = seen.empty() ? 1600 : 220;
-        for (auto& file : covers()) {
+        int budget = seen.empty() ? 400 : 160;
+        for (auto const& file : recent) {
             if (cancel())
                 return {};
             auto it = seen.find(file.name);
@@ -8114,7 +8319,7 @@ void PrepareMediaArtwork(MediaState& state) {
     std::vector<uint8_t> const& accentSourceBytes =
         prepared->displayBytes.empty() ? prepared->visualBytes : prepared->displayBytes;
     if (!accentSourceBytes.empty()) {
-        prepared->accent = ExtractAlbumAccentColor(accentSourceBytes);
+        prepared->accent = ExtractAlbumAccentColor(accentSourceBytes, cinema);
         prepared->accentValid = true;
     }
 
@@ -10110,8 +10315,9 @@ void UnsubclassPopupXamlChildWindow() {
     if (!g_popupXamlChild || !g_popupXamlChildSubclassed) {
         return;
     }
-    RemoveWindowSubclass(g_popupXamlChild, PopupXamlChildSubclassProc, kPopupXamlChildSubclassId);
-    g_popupXamlChildSubclassed = false;
+    if (!IsWindow(g_popupXamlChild) ||
+        RemoveWindowSubclass(g_popupXamlChild, PopupXamlChildSubclassProc, kPopupXamlChildSubclassId))
+        g_popupXamlChildSubclassed = false;
 }
 
 void SetPopupWindowClickThrough(HWND hwnd, bool clickThrough) {
@@ -11529,9 +11735,43 @@ void CommitPlaybackGlyphAtExtreme(DynamicTransportButtonMotion const* motion) {
     }
 }
 
+bool IsPackagedSourceId(std::wstring_view id) {
+    auto split = id.find(L'!');
+    if (id.empty() || id.size() > 128 || split == std::wstring_view::npos ||
+        !split || split + 1 == id.size() || id.find(L'!', split + 1) != std::wstring_view::npos ||
+        id.substr(0, split).find(L'_') == std::wstring_view::npos)
+        return false;
+    return id.find_first_not_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-!") ==
+           std::wstring_view::npos;
+}
+
+bool OpenRegisteredPlayer(std::wstring_view id) {
+    if (g_unloading || (id != kYandexMusicId && !IsPackagedSourceId(id)))
+        return false;
+    std::wstring target = L"shell:AppsFolder\\";
+    target += id;
+    bool started = false;
+    // Keep UI Automation on the MTA. Only the shell launch gets a short-lived STA.
+    std::jthread sta([&] {
+        if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)))
+            return;
+        SHELLEXECUTEINFOW info{sizeof(info)};
+        info.fMask = SEE_MASK_ASYNCOK | SEE_MASK_FLAG_NO_UI;
+        info.lpVerb = L"open";
+        info.lpFile = target.c_str();
+        info.nShow = SW_SHOWNORMAL;
+        started = !g_unloading && ShellExecuteExW(&info);
+        CoUninitialize();
+    });
+    sta.join();
+    return started;
+}
 namespace MusicBridge {
 constexpr auto appId = kYandexMusicId;
 enum Action { Inspect, Random, Repeat, Favorite };
+// Keep an unreadable panel distinct from a queue without a particular command.
+constexpr int kUnknown = -1;
+constexpr int kNotOffered = -2;
 struct Status {
     int shuffle = -1, repeat = -1;
     bool available = false, invoked = false, confirmed = false;
@@ -11543,6 +11783,29 @@ struct Status {
         return action == Favorite ? liked : action == Random ? shuffle : repeat;
     }
 };
+struct QueueButtons {
+    bool complete = true;
+    bool transport = false;
+    bool hasShuffle = false, hasRepeat = false;
+
+    void observe(std::wstring_view label, Action kind) {
+        transport |= label == L"Следующая песня" || label == L"Предыдущая песня" ||
+                     label == L"Пауза" || label == L"Воспроизведение";
+        hasShuffle |= kind == Random;
+        hasRepeat |= kind == Repeat;
+    }
+    void finish(Status& out) const {
+        // The visible page and its title say nothing about the playing queue.
+        // Require a recognizable player before inferring absence from a missing button.
+        if (!out.available || !complete || !transport)
+            return;
+        if (!hasShuffle && out.shuffle == kUnknown && hasRepeat)
+            out.shuffle = kNotOffered;
+        if (!hasRepeat && out.repeat == kUnknown && hasShuffle)
+            out.repeat = kNotOffered;
+    }
+};
+
 int repeatLabel(std::wstring_view label) {
     if (label == L"Повтор")
         return 0;
@@ -11581,7 +11844,7 @@ HWND window() {
     return h;
 }
 
-// When minimized, Electron can reparent the document to a separate host.
+// Electron may expose the player only through a render host even with the main window visible.
 // Consider only render widgets of the verified music process.
 struct RenderHosts {
     DWORD pid;
@@ -11617,66 +11880,80 @@ struct RenderHosts {
 };
 
 struct Button {
-    winrt::com_ptr<IAccessible> object;
-    VARIANT id{};
-    bool bind(IUIAutomationElement* element, Action action, int& value) {
-        winrt::com_ptr<IUnknown> obj;
-        if (FAILED(element->GetCurrentPattern(UIA_LegacyIAccessiblePatternId, obj.put())) || !obj)
-            return false;
-        auto legacy = obj.try_as<IUIAutomationLegacyIAccessiblePattern>();
-        int child = 0;
-        if (!legacy || FAILED(legacy->get_CurrentChildId(&child)) ||
-            FAILED(legacy->GetIAccessible(object.put())) || !object)
-            return false;
-        id.vt = VT_I4;
-        id.lVal = child;
-        VARIANT role{}, state{};
-        BSTR b = nullptr;
-        bool ok = object->get_accRole(id, &role) == S_OK && role.vt == VT_I4 &&
-                  role.lVal == ROLE_SYSTEM_PUSHBUTTON && object->get_accState(id, &state) == S_OK &&
-                  state.vt == VT_I4 && !(state.lVal & STATE_SYSTEM_UNAVAILABLE) &&
-                  object->get_accName(id, &b) == S_OK && b;
-        if (ok) {
-            if (action == Random || action == Favorite) {
-                ok = std::wstring_view(b) ==
-                     (action == Favorite ? L"Нравится" : L"В случайном порядке");
-                if (ok)
-                    value = (state.lVal & STATE_SYSTEM_PRESSED) ? 1 : 0;
-            } else {
-                value = repeatLabel(b);
-                ok = value >= 0;
+    winrt::com_ptr<IUIAutomationTogglePattern> toggle;
+    winrt::com_ptr<IUIAutomationInvokePattern> invoke;
+
+    bool bind(IUIAutomationElement* el, Action action, int& value) {
+        if (action != Repeat) {
+            el->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(toggle.put()));
+            if (toggle) {
+                ToggleState state{};
+                if (FAILED(toggle->get_CurrentToggleState(&state)) || state == ToggleState_Indeterminate)
+                    return false;
+                value = state == ToggleState_On;
+                return true;
             }
+            // Some Chromium buttons expose the pressed bit only via a UIA property.
+            VARIANT state{};
+            // Do not treat UI Automation's default for a missing property as "off".
+            HRESULT hr = el->GetCurrentPropertyValueEx(UIA_LegacyIAccessibleStatePropertyId,
+                                                        TRUE, &state);
+            bool known = SUCCEEDED(hr) && state.vt == VT_I4 &&
+                         !(state.lVal & (STATE_SYSTEM_UNAVAILABLE | STATE_SYSTEM_MIXED));
+            if (known)
+                value = (state.lVal & (STATE_SYSTEM_PRESSED | STATE_SYSTEM_CHECKED)) != 0;
+            VariantClear(&state);
+            if (!known)
+                return false;
         }
-        SysFreeString(b);
-        VariantClear(&role);
-        VariantClear(&state);
-        return ok;
+        return value >= 0 &&
+               SUCCEEDED(el->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(invoke.put()))) &&
+               invoke;
     }
-    void refresh() const {
-        // A read-only accessibility hit test on this object asks a hidden
-        // renderer to update its stale button state. No cursor or mouse input.
-        long x = 0, y = 0, w = 0, h = 0;
-        if (object && object->accLocation(&x, &y, &w, &h, id) == S_OK && w > 0 && h > 0 &&
-            x <= LONG_MAX - w / 2 && y <= LONG_MAX - h / 2) {
-            VARIANT hit{};
-            object->accHitTest(x + w / 2, y + h / 2, &hit);
-            VariantClear(&hit);
-        }
+    explicit operator bool() const { return bool(invoke) || bool(toggle); }
+    bool press() const {
+        return toggle ? toggle->Toggle() == S_OK : invoke && invoke->Invoke() == S_OK;
     }
 };
 
-// All COM references and bounded readback waits stay on the media worker.
+bool waitForReadback(std::stop_token stop, int milliseconds) {
+    std::mutex mutex;
+    std::condition_variable_any cv;
+    std::unique_lock lock(mutex);
+    cv.wait_for(lock, stop, std::chrono::milliseconds(milliseconds), [] { return false; });
+    return !stop.stop_requested();
+}
+
+// References stay on the MTA worker and expire with the current request.
 struct Panel {
+    Panel(std::stop_token cancel, const std::atomic_uint& version, unsigned request)
+        : stop(cancel), revision(version), ticket(request) {}
+    std::wstring trackTitle, trackArtist;
+    bool sameTrack() const {
+        std::lock_guard lock(g_mediaMutex);
+        return g_media.hasSession && g_media.sourceAppUserModelId == appId &&
+               g_media.title == trackTitle && g_media.artist == trackArtist;
+    }
+    std::stop_token stop;
+    const std::atomic_uint& revision;
+    unsigned ticket;
+    bool cancelled() const {
+        return stop.stop_requested() || g_unloading || !yandexControlsEnabled ||
+               revision.load() != ticket;
+    }
     HWND owner = nullptr;
     DWORD pid = 0;
     winrt::com_ptr<IUIAutomation> ui;
     winrt::com_ptr<IUIAutomationElement> player;
+    bool secondary = false;
     bool valid() const {
         DWORD now = 0;
         return owner && GetWindowThreadProcessId(owner, &now) && pid == now && belongs(owner);
     }
     bool hidden() const { return IsIconic(owner) || !IsWindowVisible(owner); }
     bool connect() {
+        if (cancelled())
+            return false;
         if (!valid()) {
             player = nullptr;
             owner = window();
@@ -11689,9 +11966,11 @@ struct Panel {
             if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER,
                                         IID_PPV_ARGS(ui.put()))))
                 return false;
-            if (auto x = ui.try_as<IUIAutomation2>()) {
-                x->put_ConnectionTimeout(400);
-                x->put_TransactionTimeout(500);
+            auto bounded = ui.try_as<IUIAutomation2>();
+            if (!bounded || FAILED(bounded->put_ConnectionTimeout(350)) ||
+                FAILED(bounded->put_TransactionTimeout(450))) {
+                ui = nullptr;
+                return false;
             }
         }
         if (player)
@@ -11704,34 +11983,57 @@ struct Panel {
         VariantClear(&v);
         if (FAILED(hr) || !name)
             return false;
+        enum class PlayerSearch { Missing, Found, Unavailable };
         auto find = [&](HWND host) {
             winrt::com_ptr<IUIAutomationElement> root, group;
             if (FAILED(ui->ElementFromHandle(host, root.put())) || !root ||
-                FAILED(root->FindFirst(TreeScope_Descendants, name.get(), group.put())) || !group)
-                return false;
+                FAILED(root->FindFirst(TreeScope_Descendants, name.get(), group.put())))
+                return PlayerSearch::Unavailable;
+            if (!group)
+                return PlayerSearch::Missing;
             CONTROLTYPEID type = 0;
             int process = 0;
             if (FAILED(group->get_CurrentControlType(&type)) || type != UIA_GroupControlTypeId ||
                 FAILED(group->get_CurrentProcessId(&process)) || DWORD(process) != pid)
-                return false;
-            player = group;
-            return true;
+                return PlayerSearch::Unavailable;
+            player = std::move(group);
+            return PlayerSearch::Found;
         };
-        if (find(owner))
+        secondary = false;
+        const auto primary = find(owner);
+        if (primary == PlayerSearch::Found)
             return true;
-        if (!hidden())
+        if (primary != PlayerSearch::Missing || cancelled() || !valid())
             return false;
         RenderHosts hosts{pid};
         hosts.collect();
-        for (unsigned i = 0; i < hosts.count; ++i) {
+        // Keep the search bounded. Every candidate must respond before a
+        // secondary player can be considered unique.
+        if (hosts.count > 4)
+            return false;
+        winrt::com_ptr<IUIAutomationElement> candidate;
+        for (unsigned i = 0; i < hosts.count && !cancelled(); ++i) {
             HWND h = hosts.items[i];
-            if (hosts.matches(h, L"Chrome_RenderWidgetHostHWND") && find(h))
-                return true;
+            if (!hosts.matches(h, L"Chrome_RenderWidgetHostHWND"))
+                return false;
+            const auto found = find(h);
+            if (found == PlayerSearch::Missing)
+                continue;
+            if (found == PlayerSearch::Unavailable || candidate) {
+                player = nullptr;
+                return false;
+            }
+            candidate = std::move(player);
         }
-        return false;
+        if (!candidate || cancelled() || !valid())
+            return false;
+        secondary = true;
+        player = std::move(candidate);
+        return true;
     }
     Status scan(Action action, Button& target) {
         Status out;
+        if (cancelled()) return out;
         winrt::com_ptr<IUIAutomationCondition> buttons;
         VARIANT v{};
         v.vt = VT_I4;
@@ -11748,60 +12050,82 @@ struct Panel {
         if (count <= 0 || count > 60)
             return out;
         out.available = true;
+        QueueButtons buttonsSeen;
         for (int i = 0; i < count; ++i) {
+            if (cancelled())
+                return {};
             winrt::com_ptr<IUIAutomationElement> el;
-            if (FAILED(controls->GetElement(i, el.put())) || !el)
+            if (FAILED(controls->GetElement(i, el.put())) || !el) {
+                buttonsSeen.complete = false;
                 continue;
+            }
             BSTR b = nullptr;
-            if (FAILED(el->get_CurrentName(&b)) || !b)
+            if (FAILED(el->get_CurrentName(&b)) || !b) {
+                buttonsSeen.complete = false;
+                SysFreeString(b);
                 continue;
+            }
             Action kind = std::wstring_view(b) == L"В случайном порядке" ? Random
                           : std::wstring_view(b) == L"Нравится"          ? Favorite
                           : repeatLabel(b) >= 0                          ? Repeat
                                                                          : Inspect;
+            buttonsSeen.observe(b, kind);
+            int value = kind == Repeat ? repeatLabel(b) : -1;
             SysFreeString(b);
             BOOL enabled = FALSE;
-            if (kind == Inspect || FAILED(el->get_CurrentIsEnabled(&enabled)) || !enabled)
+            if (kind == Inspect || FAILED(el->get_CurrentIsEnabled(&enabled)))
                 continue;
+            if (!enabled) {
+                if (kind != Favorite)
+                    out.slot(kind) = kNotOffered;
+                continue;
+            }
             Button control;
-            int value = -1;
             if (!control.bind(el.get(), kind, value))
                 continue;
             out.slot(kind) = value;
             if (kind == action)
                 target = std::move(control);
         }
+        if (secondary && !buttonsSeen.transport) {
+            target = {};
+            return {};
+        }
+        buttonsSeen.finish(out);
         return out;
     }
     Status read(Action action, int expectedLike = -1) {
+        if (action != Inspect && secondary)
+            player = nullptr;
         if (!connect())
             return {};
         Button target;
         auto before = scan(action, target);
-        if (!before.available || ((action == Random || action == Repeat) && !target.object)) {
+        if (!before.available || ((action == Random || action == Repeat) && !target)) {
             player = nullptr;
             if (!connect())
                 return {};
             before = scan(action, target);
         }
-        if (action == Inspect || !target.object || !valid())
+        if (action == Inspect || !target || cancelled() || !valid())
             return before;
         if (action == Favorite && (expectedLike < 0 || before.liked != expectedLike))
             return before;
         // Never repeat a command to obtain confirmation.
-        if (target.object->accDoDefaultAction(target.id) != S_OK)
+        if (cancelled() || !sameTrack() || !target.press())
             return before;
         Status result = before;
         const bool background = hidden();
-        if (background) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(165));
-            target.refresh();
-        }
-        for (int wait : {115, 240, 390}) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(wait));
-            if (!valid())
+        for (int wait : {background ? 280 : 115, 240, 390}) {
+            if (cancelled() || !waitForReadback(stop, wait) || cancelled() || !valid())
                 break;
+            if (background || secondary) {
+                player = nullptr;
+                if (!connect())
+                    break;
+            }
             Button unused;
+
             auto current = scan(Inspect, unused);
             if (current.available)
                 result = current;
@@ -11809,8 +12133,7 @@ struct Panel {
                 result.confirmed = true;
                 break;
             }
-            if (wait == 240 && hidden())
-                target.refresh();
+
         }
         result.invoked = true;
         if (!result.confirmed)
@@ -11842,11 +12165,13 @@ struct Worker {
         }
         cv.notify_one();
     }
-    std::atomic<HWND> observed{nullptr};
+    std::atomic_uint revision{};
     std::atomic_bool watching{false};
     void queue(Action a, int expected = -1) {
         {
             std::lock_guard lock(guard);
+            if (!watching || !yandexControlsEnabled || g_unloading)
+                return;
             if (a == Inspect)
                 inspect = count == 0;
             else {
@@ -11867,29 +12192,25 @@ struct Worker {
         }
         cv.notify_one();
     }
-    void track(DockMedia const& m) {
-        bool live = m.current == appId ||
-                    std::find(m.sources.begin(), m.sources.end(), appId) != m.sources.end();
-        if (m.current != appId && watching) {
+    void setWatching(bool requested) {
+        const bool live = requested && yandexControlsEnabled && !g_unloading;
+        if (live == watching.load())
+            return;
+        {
             std::lock_guard lock(guard);
+            if (watching.exchange(live) == live)
+                return;
+            ++revision;
             count = 0;
+            inspect = live;
+            last = {};
+            serial = Inspect;
         }
-        if (watching.exchange(live) != live)
-            queue(Inspect);
+        if (live)
+            cv.notify_one();
     }
-    void foreground(HWND w) {
-        if (!watching || !w)
-            return;
-        auto known = observed.load();
-        if (w == known) {
-            queue(Inspect);
-            return;
-        }
-        if (!known || !IsWindow(known)) {
-            wchar_t cls[64]{};
-            if (GetClassNameW(w, cls, 64) && !wcscmp(cls, L"Chrome_WidgetWin_1"))
-                queue(Inspect);
-        }
+    void track(DockMedia const& m) {
+        setWatching(g_expanded && !g_popupClosing && m.current == appId);
     }
     void run(std::stop_token stop) {
         if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
@@ -11899,13 +12220,14 @@ struct Worker {
             PIDLIST_ABSOLUTE pidl = nullptr;
             installed = SUCCEEDED(SHParseDisplayName(target, nullptr, &pidl, 0, nullptr)) && pidl;
             CoTaskMemFree(pidl);
-            Panel panel;
+
             std::stop_callback wake(stop, [&] {
                 std::lock_guard lock(guard);
                 cv.notify_all();
             });
             while (!stop.stop_requested()) {
                 Action a;
+                unsigned ticket;
                 std::wstring title, artist;
                 int expected = -1;
                 {
@@ -11918,9 +12240,11 @@ struct Worker {
                         launch = false;
                         lock.unlock();
                         if (!g_unloading) {
-                            auto result = ShellExecuteW(nullptr, L"open", target, nullptr, nullptr,
-                                                        SW_SHOWNORMAL);
-                            launchFailed = INT_PTR(result) <= 32;
+                            try {
+                                launchFailed = !OpenRegisteredPlayer(appId);
+                            } catch (...) {
+                                launchFailed = true;
+                            }
                         }
                         continue;
                     }
@@ -11936,19 +12260,20 @@ struct Worker {
                             commands[i - 1] = commands[i];
                         --count;
                     }
+                    ticket = revision.load();
                     inspect = false;
                 }
                 Status result;
                 try {
+                    Panel panel{stop, revision, ticket};
                     bool current = false;
                     {
                         std::lock_guard lock(g_mediaMutex);
                         current = g_media.hasSession && g_media.sourceAppUserModelId == appId;
+                        panel.trackTitle = g_media.title;
+                        panel.trackArtist = g_media.artist;
                     }
-                    if (!current && !watching) {
-                        panel = {};
-                        observed = nullptr;
-                    } else if ((current || a == Inspect) && !g_unloading) {
+                    if (current && watching && !panel.cancelled()) {
                         if (a == Favorite) {
                             auto snapshot = panel.read(Inspect);
                             {
@@ -11964,21 +12289,23 @@ struct Worker {
                                 result = snapshot;
                         } else
                             result = panel.read(a);
-                        observed = panel.owner;
                     }
+                    if (!panel.sameTrack())
+                        continue;
                 } catch (...) {
-                    panel = {};
-                    observed = nullptr;
+                    result = {};
                 }
                 {
                     std::lock_guard lock(guard);
+                    if (ticket != revision.load() || !watching || !yandexControlsEnabled)
+                        continue;
                     last = result;
                     serial = unsigned(a);
                     ++generation;
                 }
             }
         }
-        observed = nullptr;
+
         watching = false;
         {
             std::lock_guard lock(guard);
@@ -11993,21 +12320,16 @@ struct Worker {
 }
 
 namespace StudioMixer {
-struct Output {
-    std::wstring id, name, detail;
-    UINT form = 0;
-    bool operator==(const Output&) const = default;
-};
-struct Outputs {
-    std::vector<Output> items;
-    std::wstring current;
-    bool available = false;
-    bool operator==(const Outputs&) const = default;
-    bool contains(std::wstring const& id) const {
-        return !id.empty() &&
-               std::any_of(items.begin(), items.end(), [&](auto const& x) { return id == x.id; });
-    }
-};
+using CinemaCore::Audio::Output;
+using CinemaCore::Audio::Outputs;
+using CinemaCore::Audio::OutputResult;
+using CinemaCore::Audio::MissingSessionDelay;
+
+template <class Read, class Write>
+OutputResult SelectEndpoint(const Outputs& list, const std::wstring& id, Read read, Write write) {
+    return CinemaCore::Audio::SwitchPair(list, id, std::array{eConsole, eMultimedia}, read, write);
+}
+
 std::wstring EndpointId(IMMDevice* device) {
     LPWSTR raw = nullptr;
     if (!device || FAILED(device->GetId(&raw)) || !raw)
@@ -12116,22 +12438,6 @@ winrt::com_ptr<OutputPolicy> OpenPolicy() {
     winrt::com_ptr<OutputPolicy> result;
     CoCreateInstance(client, nullptr, CLSCTX_INPROC_SERVER, iid, result.put_void());
     return result;
-}
-enum class OutputResult { None, Done, Missing, Unavailable, Failed };
-template <class Read, class Write>
-OutputResult SelectEndpoint(Outputs const& list, std::wstring const& id, Read read, Write write) {
-    if (!list.available)
-        return OutputResult::Unavailable;
-    if (!list.contains(id))
-        return OutputResult::Missing;
-    for (ERole role : {eConsole, eMultimedia}) {
-        if (read(role) == id)
-            continue;
-        if (!write(role, id))
-            return OutputResult::Failed;
-    }
-    return read(eMultimedia) == id && read(eConsole) == id ? OutputResult::Done
-                                                           : OutputResult::Failed;
 }
 OutputResult SwitchOutput(IMMDeviceEnumerator* api, Outputs const& list, std::wstring const& id) {
     if (!list.contains(id))
@@ -12397,6 +12703,7 @@ struct Mixer {
                 Session session;
                 std::wstring path;
                 ULONGLONG scan = 0;
+                unsigned misses = 0;
             };
             std::map<std::wstring, Binding> pool;
             while (!stop.stop_requested()) {
@@ -12455,13 +12762,18 @@ struct Mixer {
                         AudioSessionState state = AudioSessionStateExpired;
                         if (s.control && FAILED(s.control->GetState(&state)))
                             state = AudioSessionStateExpired;
-                        if (!b.scan || state == AudioSessionStateExpired ||
-                            (state != AudioSessionStateActive && now - b.scan > 1700) ||
-                            now - b.scan > 4500) {
-                            if (b.scan == 0)
+                        const auto elapsed = now - b.scan;
+                        const bool missing = !s.control || !s.volume;
+                        const bool due = missing
+                            ? write || elapsed >= MissingSessionDelay(b.misses)
+                            : state == AudioSessionStateExpired ||
+                              elapsed >= (state == AudioSessionStateActive ? 4500u : 1700u);
+                        if (!b.scan || due) {
+                            if (!b.scan)
                                 b.path = RegisteredSourceExecutable(id);
                             s = find(id, b.path);
                             b.scan = now;
+                            b.misses = s.control && s.volume ? 0u : std::min(b.misses + 1, 5u);
                         }
                         Reading sample{level(s), false};
                         BOOL muted = FALSE;
@@ -12681,6 +12993,7 @@ struct Switcher {
     std::vector<std::unique_ptr<MixRow>> mixRows;
     int liked = -1;
     bool checking = false;
+    ULONGLONG checkDeadline = 0;
     std::vector<std::pair<std::wstring, imaging::WriteableBitmap>> icons;
     Border header{nullptr}, list{nullptr}, scrim{nullptr}, hint{nullptr};
     TextBlock app{nullptr}, chevron{nullptr}, note{nullptr}, pin{nullptr};
@@ -13854,10 +14167,14 @@ void PlaceChoices(double x, double y, double w, double h, double hero) {
                                  : Visibility::Collapsed);
 }
 void CheckMusic() {
+    MusicBridge::worker.track(picker.media);
+    if (!MusicBridge::worker.watching)
+        return;
     if (picker.media.current != MusicBridge::appId)
         return;
     picker.stamp = MusicBridge::worker.generation.load();
     picker.checking = true;
+    picker.checkDeadline = GetTickCount64() + 2400;
     picker.liked = -1;
     picker.modeRetryAt = 0;
     picker.retryPending = false;
@@ -14147,6 +14464,20 @@ void StudioFade(FrameworkElement const& el, float from, int ms, bool mini = fals
     } catch (...) {
     }
 }
+constexpr int kRefreshMode = 3;
+constexpr int kCheckingMode = 4;
+constexpr int kYandexControlsOff = 6;
+constexpr int kQueueUnavailable = 7;
+
+int YandexMode(int value, bool checking) {
+    if (!yandexControlsEnabled)
+        return kYandexControlsOff;
+    if (value == MusicBridge::kNotOffered)
+        return kQueueUnavailable;
+    if (value >= 0)
+        return value;
+    return checking ? kCheckingMode : kRefreshMode;
+}
 constexpr int kUnavailableHeart = 5;
 bool ShowTrackHeart(DockMedia const& media, bool square) {
     if (media.current.empty())
@@ -14161,11 +14492,16 @@ bool ShowTrackHeart(DockMedia const& media, bool square) {
     return media.audio && !LooksLikeBrowserMediaSource(media.current);
 }
 const wchar_t* ModeAction(int i, int mode) {
+    if (mode == kYandexControlsOff)
+        return CinemaText(L"Enable in settings",
+                          L"Включите в настройках");
     if (i == 2 && mode == kUnavailableHeart)
         return CinemaText(L"Like unavailable", L"Лайк недоступен");
-    if (mode == 4)
+    if (mode == kQueueUnavailable)
+        return CinemaText(L"Not in this queue", L"Нет в этой очереди");
+    if (mode == kCheckingMode)
         return CinemaText(L"Checking…", L"Проверяю…");
-    if (mode == 3)
+    if (mode == kRefreshMode)
         return CinemaText(L"Try again", L"Проверить ещё раз");
     if (i == 2)
         return mode ? CinemaText(L"Unlike", L"Убрать лайк")
@@ -14181,7 +14517,7 @@ void PaintMode(int i) {
     if (!f.hit || f.mode < 0)
         return;
     bool active = f.mode == 1 || f.mode == 2;
-    bool enabled = f.mode <= 3 && !f.busy;
+    bool enabled = f.mode <= kRefreshMode && !f.busy;
     bool over = enabled && f.hover;
     bool down = over && f.pressed;
     bool heart = i == 2;
@@ -14190,6 +14526,8 @@ void PaintMode(int i) {
                             : i == 0      ? L"\uE8B1"
                             : f.mode == 1 ? L"\uE8ED"
                                           : L"\uE8EE";
+    if (f.mode == kRefreshMode && over)
+        symbol = L"\uE72C";
     icon.Text(f.busy ? L"\uE712" : symbol);
     auto tint = studioPopupPaint.active;
     auto fill = active  ? (over ? Color(255, 255, 255, 255) : tint)
@@ -14219,10 +14557,15 @@ void PaintMode(int i) {
                                   : CinemaText(L"Like", L"Нравится");
     if (f.busy)
         title += CinemaText(L" · Waiting for the app", L" · ожидаю ответа");
-    else if (f.mode == 4)
+    else if (f.mode == kQueueUnavailable)
+        title += CinemaText(L" · Unavailable for this queue", L" · Недоступно для этой очереди");
+    else if (f.mode == kCheckingMode)
         title += CinemaText(L" · Checking availability", L" · проверяю доступность");
-    else if (f.mode == 3)
-        title += CinemaText(L" · try again", L" · проверить ещё раз");
+    else if (f.mode == kYandexControlsOff)
+        title += CinemaText(L" · Enable extra controls for Yandex Music in settings",
+                            L" · Включите дополнительные кнопки Яндекс Музыки в настройках");
+    else if (f.mode == kRefreshMode)
+        title += CinemaText(L" · Check availability again", L" · Проверить доступность ещё раз");
     else if (i == 1)
         title = f.mode == 1 ? CinemaText(L"Repeat track · Turn off", L"Повтор трека · выключить")
                 : f.mode == 2
@@ -14258,10 +14601,16 @@ void UpdateMode(int i, int mode, bool force = false) {
 void PressMode(int i) {
     auto& f = dockModes.faces[i];
     if (g_unloading || !g_expanded || g_popupClosing || picker.openList || f.mode < 0 ||
-        f.mode > 3 || f.busy)
+        f.mode > kRefreshMode || f.busy)
         return;
-    if (f.mode == 3 && (i >= 2 || dockModes.app != MusicBridge::appId))
+    if (f.mode == kRefreshMode) {
+        if (i < 2 && dockModes.app == MusicBridge::appId && !picker.checking &&
+            MusicBridge::worker.watching && yandexControlsEnabled) {
+            CheckMusic();
+            UpdateMode(i, kCheckingMode);
+        }
         return;
+    }
     if (i == 2 && dockModes.app != MusicBridge::appId)
         return;
     f.pressed = false;
@@ -14324,7 +14673,7 @@ void CreateDockModes(controls::Canvas const& host, controls::Canvas const& overl
             winrt::auto_revoke, [i](auto const&, input::PointerRoutedEventArgs const& e) noexcept {
                 try {
                     auto& f = dockModes.faces[i];
-                    if (f.mode <= 3 && !f.busy &&
+                    if (f.mode <= kRefreshMode && !f.busy &&
                         e.GetCurrentPoint(f.hit).Properties().IsLeftButtonPressed()) {
                         f.pressed = true;
                         PaintMode(i);
@@ -14365,13 +14714,14 @@ void CreateDockModes(controls::Canvas const& host, controls::Canvas const& overl
     d.heart = create(2);
 }
 void DrawDockModes(DockMedia const& media) {
+    MusicBridge::worker.track(media);
     if (!dockModes.shuffle)
         return;
     UpdateChoices(media);
     bool switched = dockModes.app != media.current;
     dockModes.app = media.current;
     bool ym = media.current == MusicBridge::appId;
-    auto fallback = [](int v) { return v >= 0 ? v : 3; };
+    auto fallback = [](int v) { return YandexMode(v, picker.checking); };
     dockModes.sh = ym && media.shuffle < 0 ? fallback(picker.shuffle) : media.shuffle;
     dockModes.rp = ym && media.repeat < 0 ? fallback(picker.repeat) : media.repeat;
     if (switched) {
@@ -14388,6 +14738,7 @@ void DrawDockModes(DockMedia const& media) {
     }
     UpdateMode(2,
                !show                     ? -1
+               : ym && !yandexControlsEnabled ? kYandexControlsOff
                : ym && picker.liked >= 0 ? picker.liked
                                          : kUnavailableHeart,
                switched);
@@ -14493,9 +14844,15 @@ void PumpMusicResult() {
                 MusicBridge::worker.queue(MusicBridge::Inspect);
         }
     }
-    if (p.media.current != MusicBridge::appId)
+    if (!yandexControlsEnabled || !MusicBridge::worker.watching || p.media.current != MusicBridge::appId)
         return;
     auto& worker = MusicBridge::worker;
+    if (p.checking && now >= p.checkDeadline && p.stamp == worker.generation.load()) {
+        p.checking = p.retryPending = false;
+        p.modeRetryAt = 0;
+        p.repeat = p.shuffle = MusicBridge::kUnknown;
+        DrawDockModes(p.media);
+    }
     if (p.modeRetryAt && now >= p.modeRetryAt) {
         p.modeRetryAt = 0;
         if (p.stamp == worker.generation.load())
@@ -14516,7 +14873,8 @@ void PumpMusicResult() {
     const bool lostShuffle = p.shuffle >= 0 && result.shuffle < 0;
     const bool lostRepeat = p.repeat >= 0 && result.repeat < 0;
     if (command == MusicBridge::Inspect && p.checking && !p.retryPending &&
-        (lostShuffle || lostRepeat)) {
+        (lostShuffle || lostRepeat || result.shuffle == MusicBridge::kUnknown ||
+         result.repeat == MusicBridge::kUnknown)) {
         p.retryPending = true;
         p.modeRetryAt = now + 240;
         if (!lostShuffle)
@@ -14546,6 +14904,9 @@ void PumpMusicResult() {
     const wchar_t* note =
         !result.available && command == MusicBridge::Favorite
             ? CinemaText(L"Yandex Music is unavailable", L"Плеер Яндекс Музыки недоступен")
+        : (command == MusicBridge::Random || command == MusicBridge::Repeat) &&
+                  result.mode(static_cast<MusicBridge::Action>(command)) == MusicBridge::kNotOffered
+            ? CinemaText(L"Unavailable for this queue", L"Недоступно для этой очереди")
         : !result.invoked && command != MusicBridge::Favorite
             ? CinemaText(L"Could not send the command. Check the ⋯ menu in Yandex Music.",
                          L"Команда не отправлена. Проверь меню «⋯» в Яндекс Музыке.")
@@ -14990,7 +15351,7 @@ void InstallDockInput(Grid const& host, Grid const& body, double k) {
         winrt::auto_revoke,
         [](auto const& sender, input::PointerRoutedEventArgs const& e) noexcept {
             try {
-                if (g_expanded || g_popupClosing || g_sourceMenuOpen ||
+                if (!g_settings.miniWheel || g_unloading || g_expanded || g_popupClosing || g_sourceMenuOpen ||
                     dockUI.media.current.empty())
                     return;
                 auto props = e.GetCurrentPoint(sender.template as<UIElement>()).Properties();
@@ -15008,7 +15369,7 @@ void InstallDockInput(Grid const& host, Grid const& body, double k) {
             try {
                 if (e.GetCurrentPoint(sender.template as<UIElement>())
                         .Properties()
-                        .IsMiddleButtonPressed()) {
+                        .IsMiddleButtonPressed() && g_settings.miniMute && !g_unloading) {
                     e.Handled(true);
                     NudgeVolume(0, true);
                 }
@@ -16739,8 +17100,10 @@ void ResetPopupXamlElementState() {
     g_popupProgressMotionUntil = {};
     UnsubclassPopupXamlChildWindow();
     g_popupXamlSource = nullptr;
-    g_popupXamlChild = nullptr;
-    g_popupXamlChildSubclassed = false;
+    if (!g_popupXamlChildSubclassed || !IsWindow(g_popupXamlChild)) {
+        g_popupXamlChild = nullptr;
+        g_popupXamlChildSubclassed = false;
+    }
     g_popupXamlChildCaptureExcluded = false;
     g_popupXamlRoot = nullptr;
     g_popupXamlJellyScale = nullptr;
@@ -17304,7 +17667,26 @@ struct ArtworkOrigin {
 };
 std::mutex g_artworkOriginsMutex;
 std::vector<ArtworkOrigin> g_artworkOrigins;
-HWINEVENTHOOK g_artworkMinimizeEvents = nullptr;
+struct CinemaEventHook {
+    HWINEVENTHOOK value{};
+    DWORD owner{};
+
+    explicit operator bool() const noexcept { return value != nullptr; }
+    bool reset() noexcept {
+        if (!value)
+            return true;
+        if (owner != GetCurrentThreadId() || !UnhookWinEvent(value))
+            return false;
+        value = nullptr;
+        owner = 0;
+        return true;
+    }
+    void install(HWINEVENTHOOK hook) noexcept {
+        value = hook;
+        owner = hook ? GetCurrentThreadId() : 0;
+    }
+};
+CinemaEventHook g_artworkMinimizeEvents;
 bool g_closingPopupFromArtwork = false;  // taskbar UI thread
 
 struct PlayerReturn {
@@ -17467,6 +17849,8 @@ void LandPlayerOnIsland(PlayerReturn landing) {
 
 void CALLBACK
 OnArtworkMinimizeEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG, LONG, DWORD, DWORD time) {
+    if (g_unloading)
+        return;
     DWORD pid = 0;
     GetWindowThreadProcessId(window, &pid);
     PlayerReturn landing{};
@@ -17512,6 +17896,28 @@ void RefreshArtworkOrigins() {
 }
 HWND g_playerWashHost = nullptr;  // created and released on the taskbar thread
 uint64_t g_playerWashHash = 0;
+namespace CinemaLifetime {
+// WM_DESTROY can run synchronously inside DestroyWindow. Only clear the same
+// handle. A failed operation must leave ownership available to the fallback.
+bool DestroyOwned(HWND& slot) noexcept {
+    const auto hwnd = slot;
+    if (!hwnd)
+        return true;
+    DWORD pid = 0;
+    const auto thread = GetWindowThreadProcessId(hwnd, &pid);
+    if (!thread || pid != GetCurrentProcessId()) {
+        slot = nullptr;
+        return true;
+    }
+    if (thread != GetCurrentThreadId())
+        return false;
+    const BOOL destroyed = DestroyWindow(hwnd);
+    if (slot == hwnd && (destroyed || !IsWindow(hwnd)))
+        slot = nullptr;
+    return !slot;
+}
+}  // namespace CinemaLifetime
+
 void ResetArtworkWindowControl() {
     StopPlayerTrayMotion();
     {
@@ -17521,8 +17927,7 @@ void ResetArtworkWindowControl() {
         g_artworkOrigins.clear();
     }
     CancelIslandReturn();
-    if (g_playerWashHost)
-        DestroyWindow(std::exchange(g_playerWashHost, nullptr));
+    CinemaLifetime::DestroyOwned(g_playerWashHost);
     g_playerHandoffHidden = false;
     g_closingPopupFromArtwork = false;
     {
@@ -17530,9 +17935,7 @@ void ResetArtworkWindowControl() {
         g_workerArtworkAction.reset();
         g_workerPlayerReturn.reset();
     }
-    if (g_artworkMinimizeEvents)
-        UnhookWinEvent(g_artworkMinimizeEvents);
-    g_artworkMinimizeEvents = nullptr;
+    g_artworkMinimizeEvents.reset();
     g_lastArtworkForeground = nullptr;
 }
 void QueueArtworkAction(ArtworkWindowAction action) {
@@ -18045,20 +18448,8 @@ void ExecuteArtworkAction(const ArtworkWindowAction& action, std::jthread& previ
     EnumWindows(MatchSourceWindow, reinterpret_cast<LPARAM>(&search));
     HWND window = search.best;
     if (!window) {
-        if (action.id.find(L'!') == std::wstring::npos)
-            return;
-        winrt::com_ptr<IApplicationActivationManager> manager;
-        DWORD pid = 0;
-        if (SUCCEEDED(CoCreateInstance(CLSID_ApplicationActivationManager, nullptr,
-                                       CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(manager.put()))) &&
-            SUCCEEDED(manager->ActivateApplication(action.id.c_str(), nullptr, AO_NONE, &pid))) {
-            EnumWindows(MatchSourceWindow, reinterpret_cast<LPARAM>(&search));
-            DWORD owner = 0;
-            GetWindowThreadProcessId(search.best, &owner);
-            if (owner == pid && search.best && action.morph.epoch == g_playerTreeEpoch.load()) {
-                RememberArtworkOrigin(search.best, action.anchor, false, action.morph);
-            }
-        }
+        if (IsPackagedSourceId(action.id))
+            OpenRegisteredPlayer(action.id);
         return;
     }
     if (action.morph.epoch != g_playerTreeEpoch.load())
@@ -22441,6 +22832,7 @@ void ResetCompactIslandPressMotion();
 void BeginCloseExpandedPopup() {
     if (g_closingPopupFromArtwork || g_popupClosing)
         return;  // Repeated outside clicks must not restart the curve.
+    MusicBridge::worker.setWatching(false);
     if (g_popupOpeningFramesPending) {
         g_popupOpeningFramesPending = 0;
         FinishCloseExpandedPopup(g_expandedPopup);
@@ -22609,6 +23001,7 @@ void FinishCloseExpandedPopup(HWND hwnd) {
     picker.residue = 0;
     picker.modeRetryAt = 0;
     picker.retryPending = picker.checking = false;
+    picker.shuffle = picker.repeat = picker.liked = -1;
     if (picker.openList)
         HideChoices();
     if (CinemaLive() && dockModes.caption) {
@@ -22624,6 +23017,7 @@ void FinishCloseExpandedPopup(HWND hwnd) {
     picker.wave.show(false);
     // Hiding an HWND can dispatch layout and visibility callbacks immediately.
     // Publish the completed transition before any callback can repair it again.
+    MusicBridge::worker.setWatching(false);
     g_expanded = false;
     EndSourcePreview();
     g_popupClosing = false;
@@ -23985,13 +24379,6 @@ void RequestPopupOverlayWgcBorderlessAccessAsync() {
             try {
                 auto operation = capture::GraphicsCaptureAccess::RequestAccessAsync(
                     capture::GraphicsCaptureAccessKind::Borderless);
-                {
-                    std::lock_guard operationLock(g_popupOverlayWgcBorderlessAccessThreadMutex);
-                    g_popupOverlayWgcBorderlessAccessOperation = operation;
-                }
-                if (g_unloading.load()) {
-                    operation.Cancel();
-                }
                 auto status = GetAsyncResultWithTimeout(
                     operation, kPopupOverlayWgcBorderlessAccessTimeout, L"WGC borderless access");
                 bool allowed = status ==
@@ -24017,8 +24404,6 @@ void RequestPopupOverlayWgcBorderlessAccessAsync() {
                 g_popupOverlayWgcBorderlessAccessState.store(4, std::memory_order_release);
                 Wh_Log(L"overlay WGC borderless access failed unknown");
             }
-            std::lock_guard operationLock(g_popupOverlayWgcBorderlessAccessThreadMutex);
-            g_popupOverlayWgcBorderlessAccessOperation = nullptr;
         });
     } catch (...) {
         g_popupOverlayWgcBorderlessAccessState.store(4, std::memory_order_release);
@@ -24027,27 +24412,13 @@ void RequestPopupOverlayWgcBorderlessAccessAsync() {
     }
 }
 
-void StopPopupOverlayWgcBorderlessAccessThread() {
-    PopupOverlayWgcBorderlessAccessOperation operation{nullptr};
-    std::optional<std::thread> thread;
+bool StopPopupOverlayWgcBorderlessAccessThread() {
+    // Synchronize with the launch already in progress. Unload prevents any
+    // other launch. The worker observes g_unloading and cancels its own request.
     {
-        std::lock_guard threadLock(g_popupOverlayWgcBorderlessAccessThreadMutex);
-        operation = g_popupOverlayWgcBorderlessAccessOperation;
-        thread.swap(g_popupOverlayWgcBorderlessAccessThread);
+        std::lock_guard lock(g_popupOverlayWgcBorderlessAccessThreadMutex);
     }
-
-    if (operation) {
-        try {
-            operation.Cancel();
-        } catch (...) {
-        }
-    }
-    if (thread && thread->joinable()) {
-        thread->join();
-    }
-
-    std::lock_guard threadLock(g_popupOverlayWgcBorderlessAccessThreadMutex);
-    g_popupOverlayWgcBorderlessAccessOperation = nullptr;
+    return JoinStoppedWorker(g_popupOverlayWgcBorderlessAccessThread);
 }
 
 bool PopupOverlayWgcDirtyRegionsSupported() {
@@ -24672,8 +25043,7 @@ void StopPopupOverlayWgcBackdrop() {
         g_popupOverlayWgcFramesToSkip = 0;
     }
 
-    SetExpandedPopupCaptureExclusion(false);
-    SetPopupWindowCaptureExclusion(g_popupBackdropOverlay, false);
+
     try {
         if (sessionToClose) {
             sessionToClose.Close();
@@ -24773,6 +25143,8 @@ bool StartPopupOverlayWgcBackdrop(RECT const& captureRect,
 
     {
         std::lock_guard lock(g_popupOverlayWgcMutex);
+        if (g_unloading)
+            return false;
         if (!EnsurePopupOverlayWgcDeviceResourcesLocked(g_popupBackdropOverlay, widthPx,
                                                         heightPx)) {
             Wh_Log(L"overlay WGC state Ensure resources failed hr=0x%08X",
@@ -24804,6 +25176,8 @@ bool StartPopupOverlayWgcBackdrop(RECT const& captureRect,
     }
 
     std::lock_guard lock(g_popupOverlayWgcMutex);
+    if (g_unloading)
+        return false;
     g_popupOverlayWgcItem = captureItem;
     g_popupOverlayWgcCaptureRectPx = captureRect;
     g_popupOverlayWgcMonitorRectPx = monitorInfo.rcMonitor;
@@ -25316,7 +25690,7 @@ bool UpdatePopupBackdropOverlayLayeredBlur(HWND hwnd,
         return false;
     }
 
-    std::vector<BYTE> out(static_cast<size_t>(width) * height * 4);
+
     bool dark = IsDarkModeApprox();
     constexpr double kDarkDim = 0.94;
     constexpr double kLightDim = 1.00;
@@ -25324,27 +25698,6 @@ bool UpdatePopupBackdropOverlayLayeredBlur(HWND hwnd,
     double dim = dark ? kDarkDim : kLightDim;
     BYTE maxAlpha = PopupBackdropOverlayMaxAlpha();
 
-    for (int y = 0; y < height; ++y) {
-        double sampleY = ((static_cast<double>(y) + 0.5) * lowHeight / height) - 0.5;
-        for (int x = 0; x < width; ++x) {
-            double sampleX = ((static_cast<double>(x) + 0.5) * lowWidth / width) - 0.5;
-            BYTE edgeAlpha = PopupRoundedRectAlpha(x, y, width, height, cornerRadiusPx);
-            BYTE a = static_cast<BYTE>((static_cast<int>(edgeAlpha) * maxAlpha) / 255);
-
-            double sb = 0;
-            double sg = 0;
-            double sr = 0;
-            SampleBilinearPbgra(lowPixels, lowWidth, lowHeight, sampleX, sampleY, sb, sg, sr);
-
-            BYTE* dst = out.data() + (static_cast<size_t>(y) * width + x) * 4;
-            // UpdateLayeredWindow expects premultiplied BGRA for AC_SRC_ALPHA.
-            double noise = SurfaceQuantizationNoise(x, y);
-            dst[0] = QuantizeSurfaceChannel(sb * dim * a / 255.0, noise, a);
-            dst[1] = QuantizeSurfaceChannel(sg * dim * a / 255.0, noise, a);
-            dst[2] = QuantizeSurfaceChannel(sr * dim * a / 255.0, noise, a);
-            dst[3] = a;
-        }
-    }
 
     HDC screenDc = GetDC(nullptr);
     if (!screenDc) {
@@ -25373,7 +25726,27 @@ bool UpdatePopupBackdropOverlayLayeredBlur(HWND hwnd,
         ReleaseDC(nullptr, screenDc);
         return false;
     }
-    std::memcpy(bits, out.data(), out.size());
+    for (int y = 0; y < height; ++y) {
+        double sampleY = ((static_cast<double>(y) + 0.5) * lowHeight / height) - 0.5;
+        for (int x = 0; x < width; ++x) {
+            double sampleX = ((static_cast<double>(x) + 0.5) * lowWidth / width) - 0.5;
+            BYTE edgeAlpha = PopupRoundedRectAlpha(x, y, width, height, cornerRadiusPx);
+            BYTE a = static_cast<BYTE>((static_cast<int>(edgeAlpha) * maxAlpha) / 255);
+
+            double sb = 0;
+            double sg = 0;
+            double sr = 0;
+            SampleBilinearPbgra(lowPixels, lowWidth, lowHeight, sampleX, sampleY, sb, sg, sr);
+
+            BYTE* dst = static_cast<BYTE*>(bits) + (static_cast<size_t>(y) * width + x) * 4;
+            // UpdateLayeredWindow expects premultiplied BGRA for AC_SRC_ALPHA.
+            double noise = SurfaceQuantizationNoise(x, y);
+            dst[0] = QuantizeSurfaceChannel(sb * dim * a / 255.0, noise, a);
+            dst[1] = QuantizeSurfaceChannel(sg * dim * a / 255.0, noise, a);
+            dst[2] = QuantizeSurfaceChannel(sr * dim * a / 255.0, noise, a);
+            dst[3] = a;
+        }
+    }
 
     HGDIOBJ oldBitmap = SelectObject(memDc, bitmap);
     POINT srcPoint{0, 0};
@@ -25524,7 +25897,7 @@ void HidePopupBackdropOverlayWindowVisualOnly() {
         g_popupBackdropOverlayLastRadius = 0;
         ClearPopupBackdropOverlayHandoffCache();
         if (g_expandedPopup) {
-            SetExpandedPopupCaptureExclusion(false);
+            SetExpandedPopupCaptureExclusion(!g_settings.allowScreenCapture);
         }
     }
 }
@@ -25542,7 +25915,7 @@ void HidePopupBackdropOverlayWindow() {
         g_popupOverlayWgcFallbackPainted = false;
         ClearPopupBackdropOverlayHandoffCache();
         if (g_expandedPopup) {
-            SetExpandedPopupCaptureExclusion(false);
+            SetExpandedPopupCaptureExclusion(!g_settings.allowScreenCapture);
         }
     }
 }
@@ -25554,8 +25927,7 @@ void DestroyPopupBackdropOverlayWindow() {
         ClearPopupBackdropOverlayLayeredSurface(g_popupBackdropOverlay);
         ClearPopupBackdropOverlayHandoffCache();
         SetWindowRgn(g_popupBackdropOverlay, nullptr, FALSE);
-        DestroyWindow(g_popupBackdropOverlay);
-        g_popupBackdropOverlay = nullptr;
+        CinemaLifetime::DestroyOwned(g_popupBackdropOverlay);
     }
 }
 
@@ -26202,8 +26574,7 @@ void DestroyExpandedPopup() {
     // taskbar island.
     if (g_expandedPopup) {
         KillTimer(g_expandedPopup, kPopupTimerId);
-        DestroyWindow(g_expandedPopup);
-        g_expandedPopup = nullptr;
+        CinemaLifetime::DestroyOwned(g_expandedPopup);
     }
     // The caller owns the compact island state. Restoring the main
     // island here would resubscribe Rendering after its handlers were revoked.
@@ -26215,8 +26586,10 @@ void DestroyExpandedPopup() {
         }
     }
     g_popupXamlSource = nullptr;
-    g_popupXamlChild = nullptr;
-    g_popupXamlChildSubclassed = false;
+    if (!g_popupXamlChildSubclassed || !IsWindow(g_popupXamlChild)) {
+        g_popupXamlChild = nullptr;
+        g_popupXamlChildSubclassed = false;
+    }
     g_popupXamlChildCaptureExcluded = false;
     g_popupXamlRoot = nullptr;
     g_popupXamlJellyScale = nullptr;
@@ -26357,6 +26730,7 @@ void DestroyExpandedPopup() {
     g_lastPopupVisualProgress = -1.0;
     g_lastPopupVisualRect = {LONG_MIN, LONG_MIN, LONG_MIN, LONG_MIN};
     g_lastPopupWindowRect = {LONG_MIN, LONG_MIN, LONG_MIN, LONG_MIN};
+    MusicBridge::worker.setWatching(false);
     g_expanded = false;
     EndSourcePreview();
     g_popupXamlThemeValid = false;
@@ -28227,6 +28601,15 @@ void TriggerNavigationFailureFeedback(int direction) {
     }
 }
 
+namespace CinemaDispatch {
+void Detach() noexcept;
+bool HasEndpoint(HWND taskbar) noexcept;
+bool RefreshNeeded(HWND taskbar, uint64_t previousRevision) noexcept {
+    return !HasEndpoint(taskbar) || g_mediaUiRevision.load() != previousRevision;
+}
+bool Post(HWND taskbar) noexcept;
+}  // namespace CinemaDispatch
+
 void DispatchNavigationFailureFeedback(int direction) {
     direction = direction < 0 ? -1 : (direction > 0 ? 1 : 0);
     if (direction == 0 || g_unloading) {
@@ -28235,21 +28618,9 @@ void DispatchNavigationFailureFeedback(int direction) {
 
     HWND hwnd = g_taskbarWnd && IsWindow(g_taskbarWnd) ? g_taskbarWnd.load()
                                                        : FindCurrentProcessTaskbarWnd();
-    if (hwnd && RunFromWindowThread(
-                    hwnd,
-                    [](void* param) {
-                        int queuedDirection = static_cast<int>(reinterpret_cast<intptr_t>(param));
-                        CancelPendingNavigationValidation();
-                        g_dynamicTransportNavigationFailureDirection.store(0);
-                        TriggerNavigationFailureFeedback(queuedDirection);
-                    },
-                    reinterpret_cast<void*>(static_cast<intptr_t>(direction)))) {
-        return;
-    }
-
-    // Retain the old refresh path only as a fallback if Explorer is rebuilding
-    // the taskbar and its UI thread can't accept the direct dispatch yet.
     g_dynamicTransportNavigationFailureDirection.store(direction);
+    if (hwnd && CinemaDispatch::Post(hwnd))
+        return;
     RequestMediaRefresh();
 }
 
@@ -28762,14 +29133,16 @@ void MediaThreadProc() {
     auto lastManagerAttempt = std::chrono::steady_clock::now();
     auto lastFallbackPoll = std::chrono::steady_clock::time_point{};
     auto lastSessionAudit = std::chrono::steady_clock::now();
+    CinemaCore::Playback::Timeline timing;
     unsigned missedSnapshots = 0;
     auto nextPollDelay = [&] {
-        if (nextSnapshotMs)
-            return std::chrono::milliseconds(nextSnapshotMs);
+        if (timing.retryMs)
+            return std::chrono::milliseconds(timing.retryMs);
         return std::chrono::milliseconds(missedSnapshots == 1   ? 250
                                          : missedSnapshots == 2 ? 1100
                                                                 : 30000);
     };
+    unsigned injectionFailures = 0;
     bool uiRefreshPending = false;
     auto nextUiRetry = std::chrono::steady_clock::time_point{};
     HWND mediaTaskbarWnd = nullptr;
@@ -28899,20 +29272,19 @@ void MediaThreadProc() {
                     lastSessionAudit = now;
                 }
                 auto previousRevision = g_mediaUiRevision.load();
-                nextSnapshotMs = 0;
+                timing.retryMs = 0;
                 missedSnapshots =
-                    RefreshMediaState(manager) ? 0u : std::min(3u, missedSnapshots + 1);
+                    RefreshMediaState(manager, timing) ? 0u : std::min(3u, missedSnapshots + 1);
                 lastFallbackPoll = std::chrono::steady_clock::now();
-                uiRefreshPending = uiRefreshPending || !mediaTaskbarWnd ||
-                                   g_mediaUiRevision.load() != previousRevision;
+                uiRefreshPending |= CinemaDispatch::RefreshNeeded(mediaTaskbarWnd, previousRevision);
             }
 
-            if (uiRefreshPending && (shouldRefresh || now >= nextUiRetry)) {
+            if (uiRefreshPending && (!injectionFailures || now >= nextUiRetry)) {
                 // Re-resolve the primary taskbar after monitor/topology changes.
                 mediaTaskbarWnd = FindCurrentProcessTaskbarWnd();
                 HWND hwnd = mediaTaskbarWnd;
                 if (IsModActive() && hwnd) {
-                    uiRefreshPending = !RunFromWindowThread(
+                    uiRefreshPending = !CinemaDispatch::Post(hwnd) && !RunFromWindowThread(
                         hwnd,
                         [](void* param) {
                             if (!IsModActive()) {
@@ -28924,7 +29296,8 @@ void MediaThreadProc() {
                                 throw winrt::hresult_error(E_PENDING);
                             }
                             auto content = root.Content().try_as<FrameworkElement>();
-                            if (!g_playerGrid || g_taskbarWnd.load() != taskbarWnd ||
+                            if (!g_playerGrid || !CinemaDispatch::HasEndpoint(taskbarWnd) ||
+                                g_taskbarWnd.load() != taskbarWnd ||
                                 content != g_taskbarLayoutWatchRoot) {
                                 g_taskbarWnd = taskbarWnd;
                                 if (!InjectIslandGrid()) {
@@ -28934,9 +29307,11 @@ void MediaThreadProc() {
                                 UpdatePlayerContents();
                             }
                         },
-                        reinterpret_cast<void*>(hwnd));
+                        hwnd);
                 }
-                nextUiRetry = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+                injectionFailures = uiRefreshPending ? std::min(6u, injectionFailures + 1) : 0;
+                nextUiRetry = std::chrono::steady_clock::now() +
+                              std::chrono::seconds(InjectionDelay(injectionFailures));
             }
 
             // Validate accepted-but-ineffective navigation on the media worker.
@@ -28983,26 +29358,37 @@ void MediaThreadProc() {
         }
     }
 
+    // Cancel independent waits together. Artwork owns previewThread until joined.
+    clearManagerEvents();
+    audioWorker.request_stop();
+    musicWorker.request_stop();
+    albumWorker.request_stop();
+    cinemaQueue.hdWorker.request_stop();
+    layoutThread.request_stop();
+    artworkThread.request_stop();
+    if (artworkThread.joinable())
+        artworkThread.join();
+    if (previewThread.joinable()) {
+        previewThread.request_stop();
+        previewThread.join();
+    }
+    if (layoutThread.joinable())
+        layoutThread.join();
     if (audioWorker.joinable()) {
-        audioWorker.request_stop();
         audioWorker.join();
     }
     StudioMixer::mixer.attach({});
     if (musicWorker.joinable()) {
-        musicWorker.request_stop();
         musicWorker.join();
     }
     LocalAlbums::active = nullptr;
     if (albumWorker.joinable()) {
-        albumWorker.request_stop();
         albumWorker.join();
     }
     CinemaYT::active = nullptr;
     if (cinemaQueue.hdWorker.joinable()) {
-        cinemaQueue.hdWorker.request_stop();
         cinemaQueue.hdWorker.join();
     }
-    clearManagerEvents();
     while (g_mediaEventCallbacksInFlight.load(std::memory_order_acquire) != 0) {
         Sleep(1);
     }
@@ -29053,21 +29439,16 @@ void StartMediaThread() {
     }
 }
 
-void StopMediaThread() {
-    std::optional<std::thread> mediaThread;
+bool StopMediaThread() {
     {
         std::lock_guard lock(g_mediaCommandMutex);
         g_mediaThreadRunning = false;
         g_mediaRefreshRequested = false;
-        if (g_mediaThread) {
-            mediaThread.emplace(std::move(*g_mediaThread));
-            g_mediaThread.reset();
-        }
     }
     g_mediaCommandCv.notify_all();
-    if (mediaThread && mediaThread->joinable()) {
-        mediaThread->join();
-    }
+    // g_unloading prevents StartMediaThread from replacing this worker.
+    if (!JoinStoppedWorker(g_mediaThread))
+        return false;
     {
         std::lock_guard lock(g_mediaCommandMutex);
         g_mediaCommands.clear();
@@ -29080,6 +29461,7 @@ void StopMediaThread() {
         g_media.preparedArtwork.reset();
         g_media.thumbnailBytes.clear();
     }
+    return true;
 }
 
 TextBlock MakeTextBlock(const wchar_t* name, double fontSize, bool semibold) {
@@ -31812,16 +32194,13 @@ Grid BuildIslandGrid() {
     return wrapper;
 }
 
-HWINEVENTHOOK g_taskbarForegroundHook = nullptr;
-HWINEVENTHOOK g_fullscreenLocationHook = nullptr;
+CinemaEventHook g_taskbarForegroundHook;
+CinemaEventHook g_fullscreenLocationHook;
 DWORD g_fullscreenWatchThread = 0;
 
 void StopFullscreenLocationWatch() {
-    if (g_fullscreenLocationHook) {
-        UnhookWinEvent(g_fullscreenLocationHook);
-        g_fullscreenLocationHook = nullptr;
-    }
-    g_fullscreenWatchThread = 0;
+    if (g_fullscreenLocationHook.reset())
+        g_fullscreenWatchThread = 0;
 }
 void RefreshIslandEnvironmentVisibility();
 
@@ -31847,25 +32226,18 @@ void WatchFullscreenLocation(HWND foreground) {
     if (thread == g_fullscreenWatchThread)
         return;
     StopFullscreenLocationWatch();
-    if (!thread)
+    if (g_fullscreenLocationHook || !thread)
         return;
-    g_fullscreenLocationHook =
-        SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
-                        OnForegroundLocationChanged, pid, thread, WINEVENT_OUTOFCONTEXT);
+    g_fullscreenLocationHook.install(SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
+                        OnForegroundLocationChanged, pid, thread, WINEVENT_OUTOFCONTEXT));
     if (g_fullscreenLocationHook)
         g_fullscreenWatchThread = thread;
 }
 
 void StopTaskbarLayoutMonitor() {
     StopFullscreenLocationWatch();
-    if (g_taskbarForegroundHook) {
-        UnhookWinEvent(g_taskbarForegroundHook);
-        g_taskbarForegroundHook = nullptr;
-    }
-    if (g_taskbarLayoutTimerWindow) {
-        KillTimer(g_taskbarLayoutTimerWindow, kTaskbarLayoutMonitorTimerId);
-        g_taskbarLayoutTimerWindow = nullptr;
-    }
+    g_taskbarForegroundHook.reset();
+    CinemaDispatch::Detach();
     g_taskbarLayoutWatchXamlRoot = nullptr;
     g_taskbarLayoutWatchRoot = nullptr;
     g_taskbarLayoutWatchTarget = nullptr;
@@ -31985,8 +32357,7 @@ OnTaskbarForegroundChanged(HWINEVENTHOOK, DWORD, HWND window, LONG, LONG, DWORD,
         return;
     if (window && !IsArtworkInputWindow(window))
         g_lastArtworkForeground = window;
-    if (Cinema())
-        MusicBridge::worker.foreground(window);
+
     try {
         RefreshIslandEnvironmentVisibility();
     } catch (...) {
@@ -32238,10 +32609,100 @@ void CALLBACK OnTaskbarLayoutTimer(HWND, UINT, UINT_PTR timerId, DWORD) {
     }
 }
 
-void StartTaskbarLayoutMonitor(FrameworkElement const& root,
+namespace CinemaDispatch {
+// The UI thread owns the endpoint. The worker only posts a generation number.
+// It never borrows a XAML object, an HWND callback, or a stack address.
+std::atomic<HWND> source{nullptr};
+std::atomic<UINT_PTR> generation{0}, posted{0};
+constexpr UINT_PTR kEndpoint = 0x43494e45;
+UINT UpdateMessage() {
+    static const UINT msg = RegisterWindowMessageW(L"Windhawk_CinemaRedraw_" WH_MOD_ID);
+    return msg;
+}
+
+bool HasEndpoint(HWND taskbar) noexcept {
+    return taskbar && source.load() == taskbar && g_taskbarLayoutTimerWindow.load();
+}
+bool Post(HWND taskbar) noexcept {
+    auto epoch = generation.load();
+    HWND endpoint = g_taskbarLayoutTimerWindow.load();
+    if (!taskbar || !endpoint || source.load() != taskbar || !epoch || !IsModActive())
+        return false;
+    UINT_PTR prior = 0;
+    if (!posted.compare_exchange_strong(prior, epoch))
+        return prior == epoch && generation.load() == epoch;
+    if (generation.load() == epoch && PostMessageW(endpoint, UpdateMessage(), epoch, 0))
+        return true;
+    posted.compare_exchange_strong(epoch, 0);
+    return false;
+}
+
+LRESULT CALLBACK Endpoint(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
+                          UINT_PTR id, DWORD_PTR epoch) noexcept {
+    CallbackLease lease;
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(hwnd, Endpoint, id);
+        if (hwnd == g_taskbarLayoutTimerWindow.load()) {
+            source = nullptr;
+            g_taskbarLayoutTimerWindow = nullptr;
+            ++generation;
+            posted = 0;
+        }
+    } else if (hwnd == g_taskbarLayoutTimerWindow.load() && epoch == generation.load()) {
+        if (msg == WM_TIMER && wp == kTaskbarLayoutMonitorTimerId) {
+            if (IsModActive())
+                OnTaskbarLayoutTimer(hwnd, msg, wp, GetTickCount());
+            return 0;
+        }
+        if (msg == UpdateMessage() && wp == epoch) {
+            UINT_PTR expected = epoch;
+            if (posted.compare_exchange_strong(expected, 0) && IsModActive() &&
+                source.load() == g_taskbarWnd.load())
+                UpdatePlayerContents();
+            return 0;
+        }
+    }
+    return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
+void Detach() noexcept {
+    HWND endpoint = g_taskbarLayoutTimerWindow.load();
+    if (!endpoint)
+        return;
+    if (GetWindowThreadProcessId(endpoint, nullptr) != GetCurrentThreadId())
+        return;
+    source = nullptr;
+    ++generation;
+    posted = 0;
+    KillTimer(endpoint, kTaskbarLayoutMonitorTimerId);
+    if (DestroyWindow(endpoint) && g_taskbarLayoutTimerWindow.load() == endpoint)
+        g_taskbarLayoutTimerWindow = nullptr;
+}
+
+bool Attach(HWND taskbar) {
+    if (!taskbar || !UpdateMessage() || g_taskbarLayoutTimerWindow.load() ||
+        GetWindowThreadProcessId(taskbar, nullptr) != GetCurrentThreadId())
+        return false;
+    HWND endpoint = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                                    nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!endpoint)
+        return false;
+    auto epoch = ++generation;
+    g_taskbarLayoutTimerWindow = endpoint;
+    if (!SetWindowSubclass(endpoint, Endpoint, kEndpoint, epoch) ||
+        !SetTimer(endpoint, kTaskbarLayoutMonitorTimerId, kTaskbarLayoutMonitorIntervalMs, nullptr)) {
+        Detach();
+        return false;
+    }
+    source = taskbar;
+    return true;
+}
+}  // namespace CinemaDispatch
+
+bool StartTaskbarLayoutMonitor(FrameworkElement const& root,
                                FrameworkElement const& targetElement) {
     if (g_unloading || !root || !targetElement) {
-        return;
+        return false;
     }
 
     StopTaskbarLayoutMonitor();
@@ -32255,27 +32716,25 @@ void StartTaskbarLayoutMonitor(FrameworkElement const& root,
 
     HWND hwnd = g_taskbarWnd && IsWindow(g_taskbarWnd) ? g_taskbarWnd.load()
                                                        : FindCurrentProcessTaskbarWnd();
-    if (!hwnd || !SetTimer(hwnd, kTaskbarLayoutMonitorTimerId, kTaskbarLayoutMonitorIntervalMs,
-                           OnTaskbarLayoutTimer)) {
+    if (!CinemaDispatch::Attach(hwnd)) {
         g_taskbarLayoutWatchXamlRoot = nullptr;
         g_taskbarLayoutWatchRoot = nullptr;
         g_taskbarLayoutWatchTarget = nullptr;
         g_taskbarLayoutWatchSystemTrayFrame = nullptr;
         g_taskbarLayoutWatchTaskbarFrame = nullptr;
         g_taskbarLayoutWatchElementsCached = false;
-        return;
+        return false;
     }
-    g_taskbarLayoutTimerWindow = hwnd;
     HWND foreground = GetForegroundWindow();
     if (!IsArtworkInputWindow(foreground))
         g_lastArtworkForeground = foreground;
     if (g_settings.artworkWindowControl && !g_artworkMinimizeEvents)
-        g_artworkMinimizeEvents =
-            SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr,
-                            OnArtworkMinimizeEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
-    g_taskbarForegroundHook =
-        SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
-                        OnTaskbarForegroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT);
+        g_artworkMinimizeEvents.install(SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr,
+                            OnArtworkMinimizeEvent, 0, 0, WINEVENT_OUTOFCONTEXT));
+    if (!g_taskbarForegroundHook)
+        g_taskbarForegroundHook.install(SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
+                        OnTaskbarForegroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT));
+    return true;
 }
 
 void UpdatePlayerContents() {
@@ -32297,7 +32756,7 @@ void UpdatePlayerContents() {
         ConsumeDiscNavigationRequest();
         MediaUiSnapshot state = SnapshotMediaForUi();
         if (Cinema()) {
-            MusicBridge::worker.track(state.dock);
+
             if (g_expanded && state.dock.current == MusicBridge::appId && dockUI.title &&
                 (dockUI.title.Text() != winrt::hstring(state.title) ||
                  (!state.artist.empty() && dockUI.artist.Text() != winrt::hstring(state.artist))))
@@ -32903,7 +33362,36 @@ void UpdatePlayerContents() {
     }
 }
 
+void DetachCinemaHost() noexcept {
+    try {
+        if (g_islandPlacementHost)
+            g_islandPlacementHost.IsHitTestVisible(false);
+    } catch (...) {}
+    try {
+        if (auto parent = g_injectionParent.try_as<Grid>()) {
+            auto children = parent.Children();
+            uint32_t index = 0;
+            if ((g_islandPlacementHost && children.IndexOf(g_islandPlacementHost, index)) ||
+                (g_playerGrid && children.IndexOf(g_playerGrid, index)))
+                children.RemoveAt(index);
+        }
+    } catch (...) {
+        Wh_Log(L"Cinema could not detach the taskbar host");
+        return;
+    }
+    g_islandPlacementHost = nullptr;
+    g_islandPlacementAnchor = nullptr;
+    g_islandBasePositionValid = false;
+}
 void RemoveIslandOsResourcesNoexcept() noexcept {
+    dockUI = {};
+    try { StopTaskbarLayoutMonitor(); } catch (...) {}
+    try { ReleaseIslandAnchorSpace(); } catch (...) {}
+    DetachCinemaHost();
+    g_playerGrid = nullptr;
+    g_injectionParent = nullptr;
+    try { ReleasePopupOverlayWgcDeviceResources(); } catch (...) {}
+    MusicBridge::worker.setWatching(false);
     DestroySourceMenu();
     RestoreTaskbarBackdrop();
     ClearDynamicTransportCompositionClip(g_playbackLamp);
@@ -32917,14 +33405,11 @@ void RemoveIslandOsResourcesNoexcept() noexcept {
     dockModes = {};
     picker = {};
     g_popupArtworkTaps = {};
-    ResetArtworkWindowControl();
+    try { ResetArtworkWindowControl(); } catch (...) {}
     g_islandControls.clear();
     g_islandPointerHandlers = {};
     StopFullscreenLocationWatch();
-    if (g_taskbarForegroundHook) {
-        UnhookWinEvent(g_taskbarForegroundHook);
-        g_taskbarForegroundHook = nullptr;
-    }
+    g_taskbarForegroundHook.reset();
     try {
         ResetDiscArtwork();
     } catch (...) {
@@ -32978,29 +33463,13 @@ void RemoveIslandOsResourcesNoexcept() noexcept {
     g_dynamicTransportClipD2dFactory = nullptr;
     ResetDynamicTransportOcclusionClipCache();
 
-    if (g_taskbarLayoutTimerWindow) {
-        KillTimer(g_taskbarLayoutTimerWindow, kTaskbarLayoutMonitorTimerId);
-        g_taskbarLayoutTimerWindow = nullptr;
-    }
+    CinemaDispatch::Detach();
 
-    if (g_popupXamlChild && g_popupXamlChildSubclassed) {
-        RemoveWindowSubclass(g_popupXamlChild, PopupXamlChildSubclassProc,
-                             kPopupXamlChildSubclassId);
-        g_popupXamlChildSubclassed = false;
-    }
-
-    HWND backdropOverlay = g_popupBackdropOverlay;
-    g_popupBackdropOverlay = nullptr;
-    if (backdropOverlay && IsWindow(backdropOverlay)) {
-        DestroyWindow(backdropOverlay);
-    }
-
-    HWND expandedPopup = g_expandedPopup;
-    g_expandedPopup = nullptr;
-    if (expandedPopup && IsWindow(expandedPopup)) {
-        KillTimer(expandedPopup, kPopupTimerId);
-        DestroyWindow(expandedPopup);
-    }
+    UnsubclassPopupXamlChildWindow();
+    CinemaLifetime::DestroyOwned(g_popupBackdropOverlay);
+    if (g_expandedPopup)
+        KillTimer(g_expandedPopup, kPopupTimerId);
+    CinemaLifetime::DestroyOwned(g_expandedPopup);
     g_expanded = false;
     EndSourcePreview();
 
@@ -33011,13 +33480,14 @@ void RemoveIslandOsResourcesNoexcept() noexcept {
 }
 
 void RemoveIslandGridImpl() {
+    MusicBridge::worker.setWatching(false);
     DestroySourceMenu();
     RestoreTaskbarBackdrop();
     ClearDynamicTransportCompositionClip(g_playbackLamp);
     g_playbackLamp = nullptr;
     g_compactScroll.reset();
     g_popupScroll.reset();
-    ResetArtworkWindowControl();
+    try { ResetArtworkWindowControl(); } catch (...) {}
     g_islandControls.clear();
     g_islandPointerHandlers = {};
     RevokeTransportLayoutHandlers();
@@ -33034,9 +33504,7 @@ void RemoveIslandGridImpl() {
         ReleaseIslandAnchorSpace();
     } catch (...) {
     }
-    g_islandPlacementAnchor = nullptr;
-    g_islandPlacementHost = nullptr;
-    g_islandBasePositionValid = false;
+    DetachCinemaHost();
 
     auto bestEffort = [](auto&& operation) noexcept {
         try {
@@ -33059,7 +33527,7 @@ void RemoveIslandGridImpl() {
     bestEffort([] { ClearDynamicTransportCompositionClip(g_dynamicTransportOcclusionHost); });
     g_dynamicTransportClipD2dFactory = nullptr;
     ResetDynamicTransportOcclusionClipCache();
-    SetProjectionCompositorBreath(false);
+    bestEffort([] { SetProjectionCompositorBreath(false); });
     g_projectionBreathRunning = false;
     g_compactGlassProjection = nullptr;
     g_compactBackgroundBorder = nullptr;
@@ -33113,7 +33581,7 @@ void RemoveIslandGridImpl() {
         g_compactArtistTranslate = nullptr;
         g_compactOutgoingTitleTranslate = nullptr;
         g_compactOutgoingArtistTranslate = nullptr;
-        ResetDiscArtwork();
+        bestEffort([] { ResetDiscArtwork(); });
         g_compactAlbumArtImage = nullptr;
         g_compactAlbumArtFade = nullptr;
         g_dynamicTransportWash = nullptr;
@@ -33130,32 +33598,8 @@ void RemoveIslandGridImpl() {
         return;
     }
 
-    try {
-        if (auto targetGrid = g_injectionParent.try_as<Grid>()) {
-            auto children = targetGrid.Children();
-            for (uint32_t i = 0; i < children.Size(); ++i) {
-                auto child = children.GetAt(i).try_as<FrameworkElement>();
-                bool isIsland = false;
-                if (child) {
-                    isIsland = child.Name() == L"CinemaStudio_Wrapper" ||
-                               child.Name() == L"CinemaStudio_PlacementHost";
-                    if (!isIsland) {
-                        try {
-                            auto tag = winrt::unbox_value_or<winrt::hstring>(child.Tag(),
-                                                                             winrt::hstring{});
-                            isIsland = tag == L"CinemaStudioIsland";
-                        } catch (...) {
-                        }
-                    }
-                }
-                if (isIsland) {
-                    children.RemoveAt(i);
-                    break;
-                }
-            }
-        }
-    } catch (...) {
-    }
+    if (g_islandPlacementHost)
+        DetachCinemaHost();
 
     g_playerGrid = nullptr;
     g_injectionParent = nullptr;
@@ -33206,7 +33650,7 @@ void RemoveIslandGridImpl() {
     g_compactArtistTranslate = nullptr;
     g_compactOutgoingTitleTranslate = nullptr;
     g_compactOutgoingArtistTranslate = nullptr;
-    ResetDiscArtwork();
+    bestEffort([] { ResetDiscArtwork(); });
     g_compactAlbumArtImage = nullptr;
     g_compactAlbumArtFade = nullptr;
     g_dynamicTransportWash = nullptr;
@@ -33309,7 +33753,10 @@ bool InjectIslandGrid() {
         g_playerGrid = island;
         g_injectionParent = target.grid;
         RefreshIslandEnvironmentVisibility();
-        StartTaskbarLayoutMonitor(root, target.grid);
+        if (!StartTaskbarLayoutMonitor(root, target.grid)) {
+            RemoveIslandGrid();
+            return false;
+        }
         RequestMediaRefresh();
         ApplyExpandedState();
         UpdatePlayerContents();
@@ -33489,8 +33936,9 @@ bool HookTaskbarSymbols() {
 }  // namespace
 
 BOOL Wh_ModInit() {
+    if (g_unloading.load())
+        return FALSE;  // A prior failed teardown kept this instance mapped.
     Wh_Log(L"init");
-    g_unloading = false;
     g_modActive = false;
     g_mediaRefreshRequested = false;
     g_settings = ReadSettings();
@@ -33498,7 +33946,7 @@ BOOL Wh_ModInit() {
     if (g_settings.rememberSource) {
         std::wstring saved(2048, L'\0');
         auto n = Wh_GetStringValue(studioPinKey, saved.data(), saved.size());
-        if (n && n < saved.size()) {
+        if (n && n < saved.size() - 1) {
             saved.resize(n);
             dockPreferred = std::move(saved);
         }
@@ -33527,27 +33975,50 @@ void Wh_ModAfterInit() {
     }
 }
 
+void RetainCinemaAfterFailedCleanup() noexcept {
+    // A surviving callback must never run out of unmapped code. Only used
+    // when the application did not acknowledge a clean shutdown.
+    HMODULE retained{};
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                           reinterpret_cast<LPCWSTR>(&g_unloading), &retained))
+        Wh_Log(L"Cinema remained mapped after incomplete cleanup");
+}
 void Wh_ModUninit() {
     if (g_unloading.exchange(true)) {
         return;
     }
 
     g_modActive = false;
-    StopPopupOverlayWgcBorderlessAccessThread();
-    ReleasePopupOverlayWgcDeviceResources();
-    StopMediaThread();
+    const bool mediaStopped = StopMediaThread();
+    const bool captureStopped = StopPopupOverlayWgcBorderlessAccessThread();
 
-    bool teardownSucceeded = !g_playerGrid && !g_expandedPopup && !g_popupXamlRoot;
-    bool teardownCallbackFailed = false;
-    for (int attempt = 0; attempt < 3 && !teardownSucceeded && !teardownCallbackFailed; ++attempt) {
+    if (!mediaStopped || !captureStopped) {
+        Wh_Log(L"Cinema worker did not stop before the unload deadline");
+        RetainCinemaAfterFailedCleanup();
+        return;
+    }
+    if (!CinemaDispatch::Drain()) {
+        RetainCinemaAfterFailedCleanup();
+        return;
+    }
+    auto released = [] {
+        return !g_playerGrid && !g_islandPlacementHost && !dockUI.face && !g_expandedPopup &&
+               !g_popupBackdropOverlay && !g_popupXamlChildSubclassed &&
+               !g_taskbarLayoutTimerWindow.load() && !g_playerWashHost && !g_taskbarForegroundHook &&
+               !g_artworkMinimizeEvents && !g_fullscreenLocationHook && !g_popupXamlRoot;
+    };
+    bool teardownSucceeded = released();
+    for (int attempt = 0; attempt < 3 && !teardownSucceeded; ++attempt) {
         HWND taskbarWindow = FindCurrentProcessTaskbarWnd();
         HWND candidates[] = {
+            g_taskbarLayoutTimerWindow.load(),
             g_taskbarWnd && IsWindow(g_taskbarWnd) ? g_taskbarWnd.load() : nullptr,
             taskbarWindow && IsWindow(taskbarWindow) ? taskbarWindow : nullptr,
             g_expandedPopup && IsWindow(g_expandedPopup) ? g_expandedPopup : nullptr,
             g_popupXamlChild && IsWindow(g_popupXamlChild) ? g_popupXamlChild : nullptr,
             g_popupBackdropOverlay && IsWindow(g_popupBackdropOverlay) ? g_popupBackdropOverlay
                                                                        : nullptr,
+            g_playerWashHost,
         };
         std::array<HWND, std::size(candidates)> attemptedCandidates{};
         size_t attemptedCandidateCount = 0;
@@ -33565,42 +34036,49 @@ void Wh_ModUninit() {
             attemptedCandidates[attemptedCandidateCount++] = candidate;
             bool callbackInvoked = false;
             if (RunFromWindowThread(
-                    candidate, [](void*) { RemoveIslandGrid(); }, nullptr, &callbackInvoked, 0)) {
+                    candidate, [](void*) { RemoveIslandGrid(); }, nullptr, &callbackInvoked, 0) &&
+                released()) {
                 teardownSucceeded = true;
                 break;
+            }
+            if (!CinemaDispatch::Drain()) {
+                RetainCinemaAfterFailedCleanup();
+                return;
             }
             if (callbackInvoked) {
                 Wh_Log(L"full UI teardown callback failed; dispatching OS-resource fallback");
                 bool fallbackInvoked = false;
                 if (RunFromWindowThread(
                         candidate, [](void*) { RemoveIslandOsResourcesNoexcept(); }, nullptr,
-                        &fallbackInvoked, 0)) {
+                        &fallbackInvoked, 0) && released()) {
                     teardownSucceeded = true;
                     break;
                 }
-                teardownCallbackFailed = fallbackInvoked;
-                if (teardownCallbackFailed) {
-                    Wh_Log(L"OS-resource fallback callback failed");
-                    break;
+                if (!CinemaDispatch::Drain()) {
+                    RetainCinemaAfterFailedCleanup();
+                    return;
                 }
+                if (fallbackInvoked)
+                    Wh_Log(L"UI resources still present after fallback");
             }
         }
-        if (!teardownSucceeded && !teardownCallbackFailed) {
+        if (!teardownSucceeded) {
             Wh_Log(L"UI teardown attempt %d failed; retrying", attempt + 1);
             Sleep(25);
         }
     }
-    if (!teardownSucceeded) {
-        if (teardownCallbackFailed) {
-            Wh_Log(L"critical: UI-thread teardown callback failed");
-        } else {
-            Wh_Log(L"critical: UI-thread teardown could not be dispatched");
-        }
-    }
+    if (!teardownSucceeded)
+        Wh_Log(L"critical: taskbar resources still live after bounded retries");
+    // UI-owned affinity and XAML state are handled on the taskbar thread.
+    // Always drain free-threaded capture callbacks before the DLL is unmapped.
+    ReleasePopupOverlayWgcDeviceResources();
     // UnregisterClassW safely fails while a window of the class still exists.
     // Always attempt it so a taskbar rebuild without live popup windows can't
     // leave the class registered and break the next mod load.
     UnregisterPopupWindowClass();
+    if (!teardownSucceeded || g_popupClassRegistered || g_popupBackdropOverlayClassRegistered ||
+        CinemaDispatch::hookError || !CinemaDispatch::Drain())
+        RetainCinemaAfterFailedCleanup();
 }
 
 void Wh_ModSettingsChanged() {
@@ -33608,23 +34086,12 @@ void Wh_ModSettingsChanged() {
     if (!IsModActive()) {
         return;
     }
-    if (Wh_GetIntValue(kMigrateLegacyCompactValue, 0) &&
-        GetStringSetting(L"Main.DisplayMode", L"fullsize") != L"compact") {
-        // A settings-page change makes the current display mode an explicit
-        // user choice. Stop applying the one-time old Compact migration so
-        // Fullsize and Side expansion can be selected normally after update.
-        Wh_SetIntValue(kMigrateLegacyCompactValue, 0);
-    }
-
-    if (Wh_GetIntValue(kMigrateMicaLikeMaterialValue, 0) &&
-        GetStringSetting(L"Main.Material", L"liquid_glass") == L"mica_like") {
-        // A settings-page change makes the current material an explicit user
-        // choice. Stop applying the one-time old-default migration so
-        // Mica-like can be selected normally after the update.
-        Wh_SetIntValue(kMigrateMicaLikeMaterialValue, 0);
-    }
 
     Settings settings = ReadSettings();
+    if (!settings.yandexControls || settings.compact || settings.sideExpand) {
+        yandexControlsEnabled = false;
+        MusicBridge::worker.setWatching(false);
+    }
     if (!settings.youtubeHD || settings.compact || settings.sideExpand)
         cinemaHdAllowed = false;
     {
