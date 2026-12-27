@@ -268,6 +268,7 @@ resuelto en builds recientes del canal Insider/Beta.
 #include <windhawk_utils.h>
 #include <windows.h>
 #include <dcomp.h>
+#include <dwmapi.h>
 #include <dxgi.h>
 #include <dxgi1_5.h>
 #include <d3d11.h>
@@ -773,9 +774,9 @@ static void HideViaRgn(HWND hwnd) {
 // por um overlay DComp de opacidade 1->0, correndo inteiramente na GPU.
 //
 // Fluxo:
-//   1. Antes de ShowWindow: captura o ecra na posicao da janela (inclui
-//      Mica/Acrylic via DC do ecra composto pelo DWM)
-//   2. Cria target DComp topmost sobre o HWND com o bitmap capturado
+//   1. Antes de a navegacao trocar o conteudo: copia a area da janela, com o
+//      material (Mica/Acrylic), numa miniatura congelada do DWM
+//   2. Cria target DComp sobre o HWND com a copia
 //   3. Anima opacidade via DComp
 //   4. ShowWindow + ApplySlideFrame correm normalmente (sem BeginFade/SetAlpha/EndFade)
 //   5. Worker leve destroi os recursos DComp apos a animacao
@@ -807,10 +808,23 @@ static HMODULE g_dcompModule = nullptr;
 using CompositorClockWaitFn = DWORD(WINAPI*)(UINT, const HANDLE*, DWORD);
 static std::atomic<CompositorClockWaitFn> g_compositorClockWait{nullptr};
 
+// Geometria da area de conteudo ainda composta pelo DWM, capturada antes
+// da navegacao substituir o conteudo.
+struct CapturedFrame {
+    POINT ptScreen  = {};   // origem no ecra
+    POINT ptInRoot  = {};   // offset do conteudo dentro do root (CabinetWClass)
+    int   w         = 0;
+    int   h         = 0;
+};
+
 struct DCompFadeAnim {
     IDCompositionTarget*      pTarget  = nullptr;
     IDCompositionVisual2*     pVisual  = nullptr;
     IDCompositionSurface*     pSurface = nullptr;
+    // Miniaturas congeladas do DWM; pSurface so existe na copia reserva.
+    IDCompositionVisual2*     pThumbs[5] = {};
+    HTHUMBNAIL                thumbs[5] = {};
+    int                       thumbCount = 0;
     IDCompositionEffectGroup* pEffect  = nullptr;
     // Cortina que acompanha a rolagem: faixas fixas em volta da area rolavel e,
     // dentro dela, a copia que se move (pMove), recortada nas duas camadas.
@@ -821,12 +835,77 @@ struct DCompFadeAnim {
     ULONGLONG                 curtainReadyAt = 0;
 };
 
+// Copia sem captura: uma miniatura do DWM da propria janela, congelada no quadro atual.
+// O destino nao pode ser a janela de origem; uma auxiliar 1x1 oculta registra a
+// miniatura, e o visual entra na arvore da janela do Explorer.
+// A exportacao 147 da dwmapi nao e documentada: sem ela, vale a copia reserva.
+using CreateSharedThumbnailFn = HRESULT(WINAPI*)(HWND, HWND, DWORD, DWM_THUMBNAIL_PROPERTIES*,
+                                                 void*, void**, HTHUMBNAIL*);
+using UnregisterThumbnailFn = HRESULT(WINAPI*)(HTHUMBNAIL);
+static CreateSharedThumbnailFn g_createSharedThumbnail = nullptr; // publicados por g_thumbHost
+static UnregisterThumbnailFn   g_unregisterThumbnail   = nullptr;
+static std::atomic<HWND>       g_thumbHost{nullptr};
+static std::thread*            g_thumbThread = nullptr;
+
+static void ThumbHostProc() {
+    HMODULE dwm = GetModuleHandleW(L"dwmapi.dll");
+    if (!dwm) return;
+    g_createSharedThumbnail = reinterpret_cast<CreateSharedThumbnailFn>(
+        GetProcAddress(dwm, MAKEINTRESOURCEA(147)));
+    g_unregisterThumbnail = reinterpret_cast<UnregisterThumbnailFn>(
+        GetProcAddress(dwm, "DwmUnregisterThumbnail"));
+    using SetAttributeFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+    auto setAttribute = reinterpret_cast<SetAttributeFn>(GetProcAddress(dwm, "DwmSetWindowAttribute"));
+    if (!g_createSharedThumbnail || !g_unregisterThumbnail || !setAttribute) return;
+    HWND host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
+                                L"Static", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, nullptr, nullptr);
+    if (!host) return;
+    const BOOL cloak = TRUE;
+    setAttribute(host, DWMWA_CLOAK, &cloak, sizeof(cloak));
+    ShowWindow(host, SW_SHOWNOACTIVATE);
+    g_thumbHost.store(host, std::memory_order_release);
+    MSG msg;
+    while (!g_unloading.load(std::memory_order_acquire) && GetMessageW(&msg, nullptr, 0, 0) > 0)
+        DispatchMessageW(&msg);
+    g_thumbHost.store(nullptr, std::memory_order_release);
+    DestroyWindow(host);
+}
+
+static bool AddFrozenThumbnail(IDCompositionDesktopDevice* dev, DCompFadeAnim& anim, HWND window,
+                               const CapturedFrame& frame, IDCompositionVisual2* parent) {
+    HWND host = g_thumbHost.load(std::memory_order_acquire);
+    HWND root = GetAncestor(window, GA_ROOT);
+    RECT rect{};
+    if (!host || !root || anim.thumbCount >= 5 || !GetWindowRect(root, &rect)) return false;
+    constexpr DWORD kThumbnailEnableComposition = 0x04000000, kThumbnailFreeze = 0x00100000;
+    DWM_THUMBNAIL_PROPERTIES props{};
+    props.dwFlags = DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE |
+                    kThumbnailEnableComposition | kThumbnailFreeze;
+    props.fVisible = TRUE;
+    props.rcDestination = {0, 0, frame.w, frame.h};
+    const int x = frame.ptScreen.x - rect.left, y = frame.ptScreen.y - rect.top;
+    props.rcSource = {x, y, x + frame.w, y + frame.h};
+    const int i = anim.thumbCount;
+    HRESULT hr = g_createSharedThumbnail(host, root, 0, &props, dev,
+        reinterpret_cast<void**>(&anim.pThumbs[i]), &anim.thumbs[i]);
+    if (FAILED(hr) || !anim.pThumbs[i]) {
+        Wh_Log(L"[DComp] miniatura falhou: %08X", (unsigned)hr);
+        return false;
+    }
+    ++anim.thumbCount;
+    return SUCCEEDED(parent->AddVisual(anim.pThumbs[i], TRUE, nullptr));
+}
+
 static void ReleaseFadeObjects(DCompFadeAnim& a) {
     if (a.pTarget) { a.pTarget->SetRoot(nullptr); a.pTarget->Release(); }
     if (a.pEffect)  a.pEffect->Release();
     for (IDCompositionVisual2* part : a.pParts) if (part) part->Release();
     if (a.pVisual)  a.pVisual->Release();
     if (a.pSurface) a.pSurface->Release();
+    for (int i = 0; i < a.thumbCount; ++i) {
+        a.pThumbs[i]->Release();
+        g_unregisterThumbnail(a.thumbs[i]);
+    }
     a = {};
 }
 
@@ -852,16 +931,6 @@ static std::mutex                  g_cleanupMtx;
 static std::condition_variable     g_cleanupCv;
 static std::thread*                g_cleanupThread = nullptr;
 static std::thread*                g_initThread    = nullptr; // D3D/DComp init em background
-
-// Geometria da area de conteudo ainda composta pelo DWM, capturada antes
-// da navegacao substituir o conteudo. StartDCompFade le direto do ecra
-// (ptScreen) para dentro da superficie DComp -- sem HBITMAP intermediario.
-struct CapturedFrame {
-    POINT ptScreen  = {};   // origem no ecra, fonte do BitBlt em StartDCompFade
-    POINT ptInRoot  = {};   // offset do conteudo dentro do root (CabinetWClass)
-    int   w         = 0;
-    int   h         = 0;
-};
 
 static bool CaptureContentFrame(HWND hwndContent, HWND root,
                                 CapturedFrame& frame) {
@@ -974,20 +1043,16 @@ static void CleanupWorkerProc() {
     }
 }
 
-// Prepara o overlay DComp sobre a janela-alvo de conteudo ou navegacao.
-// Chamado em BrowseObject (conteudo antigo ainda visivel) para garantir
-// que o overlay esta commitado antes de qualquer nova janela aparecer.
-// hwndRoot: CabinetWClass para a pasta, ou HWND da arvore para o painel.
-// frame: conteudo capturado do ecra (inclui Mica/Acrylic).
-// aboveChildWindows=TRUE e usado apenas nas entradas criadas em ApplySlideFrame:
-// o bitmap precisa ficar acima da nova ItemsView para o crossfade ser visivel.
-// BrowseObject mantem FALSE para preservar o empilhamento das navegacoes.
-// Le os pixels direto do ecra (frame.ptScreen) para dentro da superficie
-// DComp num unico BitBlt -- sem HBITMAP intermediario.
+static bool SetCopyContent(IDCompositionDesktopDevice* dev, DCompFadeAnim& anim, HWND owner,
+                           const CapturedFrame& frame, IDCompositionVisual2* visual) {
+    return anim.pSurface ? SUCCEEDED(visual->SetContent(anim.pSurface))
+                         : AddFrozenThumbnail(dev, anim, owner, frame, visual);
+}
+
 // Faixas fixas (cabecalho, barra de rolagem) em volta da area rolavel e, dentro
 // dela, uma janela recortada com a copia movel, recortada tambem nas proprias
 // coordenadas para a parte de fora da area nunca entrar com o deslocamento.
-static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& anim,
+static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& anim, HWND owner,
                                const CapturedFrame& frame, RECT area) {
     RECT full{0, 0, frame.w, frame.h};
     if (!IntersectRect(&area, &area, &full)) return false;
@@ -1000,7 +1065,8 @@ static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& a
         if (FAILED(dev->CreateVisual(&visual))) return nullptr;
         anim.pParts[count++] = visual;
         D2D_RECT_F rect{(float)clip.left, (float)clip.top, (float)clip.right, (float)clip.bottom};
-        if ((content && FAILED(visual->SetContent(anim.pSurface))) || FAILED(visual->SetClip(rect)) ||
+        if ((content && !SetCopyContent(dev, anim, owner, frame, visual)) ||
+            FAILED(visual->SetClip(rect)) ||
             FAILED(parent->AddVisual(visual, TRUE, nullptr))) return nullptr;
         return visual;
     };
@@ -1011,60 +1077,24 @@ static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& a
     return anim.pMove != nullptr;
 }
 
-// Com HDR ou gerenciamento automatico de cores o DWM compoe em FP16, e a leitura GDI
-// do ecra devolve a versao SDR: semitransparente, a copia muda de matiz. O espaco de
-// cor do DXGI continua SDR com o gerenciamento automatico; quem diz e o DisplayConfig.
-static int AdvancedColorEnabled(const wchar_t* gdiName) {
-    UINT32 pathCount = 0, modeCount = 0;
-    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) return -1;
-    std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
-    std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
-    if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr) != ERROR_SUCCESS)
-        return -1;
-    for (UINT32 i = 0; i < pathCount; ++i) {
-        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
-        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
-        source.header.size = sizeof(source);
-        source.header.adapterId = paths[i].sourceInfo.adapterId;
-        source.header.id = paths[i].sourceInfo.id;
-        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS || wcscmp(source.viewGdiDeviceName, gdiName)) continue;
-        DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO color{};
-        color.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
-        color.header.size = sizeof(color);
-        color.header.adapterId = paths[i].targetInfo.adapterId;
-        color.header.id = paths[i].targetInfo.id;
-        if (DisplayConfigGetDeviceInfo(&color.header) != ERROR_SUCCESS) return -1;
-        return color.advancedColorEnabled ? 1 : 0;
-    }
-    return -1;
-}
-enum class ScreenCopy { Gdi, Duplicated, Unavailable };
-// Uma linha por mudanca de caminho, com o motivo da falha quando houver.
-static void LogScreenCopy(ScreenCopy copy, HRESULT hr) {
-    static std::atomic<int> last{-1};
-    int key = int(copy) * 2 + (FAILED(hr) ? 1 : 0);
-    if (last.exchange(key) == key) return;
-    if (copy == ScreenCopy::Gdi) Wh_Log(L"[DComp] monitor SDR: copia pelo GDI");
-    else if (copy == ScreenCopy::Duplicated) Wh_Log(L"[DComp] cor avancada: copia pela duplicacao da saida");
-    else Wh_Log(L"[DComp] cor avancada sem duplicacao (0x%08X)", (unsigned)hr);
-}
-// Monitor SDR: Gdi, o BitBlt e exato. Cor avancada: a duplicacao da saida entrega a
-// composicao no formato dela, copiada na GPU. A janela que atravessa monitores leva so
-// a parte do monitor que contem a maior parte dela (shown, em coordenadas do frame).
+// Copia reserva: a duplicacao da saida entrega a composicao no formato dela (FP16 com
+// HDR ou gerenciamento automatico de cores), copiada na GPU. Uma leitura GDI do ecra
+// traria a versao SDR, que semitransparente muda de matiz. A janela que atravessa
+// monitores leva so a parte do monitor que contem a maior parte dela (shown, em
+// coordenadas do frame).
 // A duplicacao espera o proximo quadro do DWM: a 60 Hz ou com a GPU ocupada, 50 ms era pouco.
 static constexpr UINT kScreenDuplicationWaitMs = 100;
-static ScreenCopy CopyScreenToSurface(IDCompositionDesktopDevice* dev, const CapturedFrame& frame,
-                                      IDCompositionSurface** out, RECT& shown) {
+static bool DuplicateScreen(IDCompositionDesktopDevice* dev, const CapturedFrame& frame,
+                            IDCompositionSurface** out, RECT& shown) {
     using Microsoft::WRL::ComPtr;
     RECT want{frame.ptScreen.x, frame.ptScreen.y, frame.ptScreen.x + frame.w, frame.ptScreen.y + frame.h};
     MONITORINFOEXW monitor{};
     monitor.cbSize = sizeof(monitor);
-    if (!GetMonitorInfoW(MonitorFromRect(&want, MONITOR_DEFAULTTONEAREST), &monitor) ||
-        AdvancedColorEnabled(monitor.szDevice) != 1) {
-        LogScreenCopy(ScreenCopy::Gdi, S_OK);
-        return ScreenCopy::Gdi;
-    }
-    auto unavailable = [](HRESULT hr) { LogScreenCopy(ScreenCopy::Unavailable, hr); return ScreenCopy::Unavailable; };
+    auto unavailable = [](HRESULT hr) {
+        Wh_Log(L"[DComp] duplicacao da saida falhou: %08X", (unsigned)hr);
+        return false;
+    };
+    if (!GetMonitorInfoW(MonitorFromRect(&want, MONITOR_DEFAULTTONEAREST), &monitor)) return unavailable(E_FAIL);
     RECT part{};
     if (!IntersectRect(&part, &want, &monitor.rcMonitor)) return unavailable(E_INVALIDARG);
     ComPtr<IDXGIAdapter> adapter;
@@ -1121,15 +1151,23 @@ static ScreenCopy CopyScreenToSurface(IDCompositionDesktopDevice* dev, const Cap
     if (!copied) return unavailable(E_FAIL);
     *out = surface.Detach();
     shown = {part.left - want.left, part.top - want.top, part.right - want.left, part.bottom - want.top};
-    LogScreenCopy(ScreenCopy::Duplicated, S_OK);
-    return ScreenCopy::Duplicated;
+    return true;
 }
 
-// exactCopy: com cor avancada e sem duplicacao, nao mostra a copia do GDI (o Fade).
+// Prepara o overlay DComp sobre a janela-alvo de conteudo ou navegacao.
+// Chamado em BrowseObject (conteudo antigo ainda visivel) para garantir
+// que o overlay esta commitado antes de qualquer nova janela aparecer.
+// hwndRoot: CabinetWClass para a pasta, ou HWND da arvore para o painel.
+// frame: area copiada, com o material da janela (Mica/Acrylic).
+// aboveChildWindows=TRUE e usado apenas nas entradas criadas em ApplySlideFrame:
+// o bitmap precisa ficar acima da nova ItemsView para o crossfade ser visivel.
+// BrowseObject mantem FALSE para preservar o empilhamento das navegacoes.
+// waitFrozen: o conteudo pode mudar logo apos o retorno; ate o DWM receber o commit, a
+// miniatura ainda acompanharia a troca.
 static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
                            int fadeMs, int startDelayMs,
                            bool aboveChildWindows, const RECT* scrollArea = nullptr,
-                           bool exactCopy = false) {
+                           bool waitFrozen = true) {
     // Serializar TODAS as chamadas DComp no device e nos seus objectos.
     // DirectComposition nao e internamente thread-safe; sem este lock, o
     // cleanup worker pode chamar SetRoot/Release/Commit concorrentemente
@@ -1161,67 +1199,22 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
         }
     }
 
+    // Miniatura primeiro; a duplicacao so entra se ela nao existir ou falhar.
     DCompFadeAnim anim;
-    HRESULT hr;
-
-    hr = dcDev->CreateTargetForHwnd(
-        hwndRoot, aboveChildWindows ? TRUE : FALSE, &anim.pTarget);
-    if (FAILED(hr)) {
-        return false;
-    }
-
+    HRESULT hr = S_OK;
     RECT shown{0, 0, frame.w, frame.h};
-    ScreenCopy copy = CopyScreenToSurface(dcDev, frame, &anim.pSurface, shown);
-    if (copy == ScreenCopy::Unavailable && exactCopy) {
-        anim.pTarget->Release(); return false;
-    }
-    bool drawn = copy == ScreenCopy::Duplicated;
-    if (!drawn) {
-        hr = dcDev->CreateSurface((UINT)frame.w, (UINT)frame.h,
-                                       DXGI_FORMAT_B8G8R8A8_UNORM,
-                                       DXGI_ALPHA_MODE_IGNORE,
-                                       &anim.pSurface);
-        if (FAILED(hr)) {
-            anim.pTarget->Release(); return false;
-        }
-    }
-
-    // BitBlt unico direto do ecra para a superficie DComp -- elimina o
-    // HBITMAP intermediario que CaptureContentFrame usava antes.
-    if (!drawn) {
-        POINT offset{};
-        IDXGISurface1* pGdi = nullptr;
-        if (SUCCEEDED(anim.pSurface->BeginDraw(nullptr,
-                          __uuidof(IDXGISurface1), (void**)&pGdi, &offset)) && pGdi) {
-            HDC hdcSurf = nullptr;
-            if (SUCCEEDED(pGdi->GetDC(FALSE, &hdcSurf))) {
-                HDC hdcScreen = GetDC(nullptr);
-                if (hdcScreen) {
-                    drawn = !!BitBlt(hdcSurf, offset.x, offset.y, frame.w, frame.h,
-                                     hdcScreen, frame.ptScreen.x, frame.ptScreen.y, SRCCOPY);
-                    ReleaseDC(nullptr, hdcScreen);
-                }
-                pGdi->ReleaseDC(nullptr);
-            }
-            pGdi->Release();
-            anim.pSurface->EndDraw();
-        }
-    }
-    // Superficie IGNORE sem copia teria conteudo indefinido (em geral preto).
-    if (!drawn) {
-        anim.pSurface->Release(); anim.pTarget->Release(); return false;
-    }
-
-    hr = dcDev->CreateVisual(&anim.pVisual);
-    if (FAILED(hr)) {
-        anim.pSurface->Release(); anim.pTarget->Release(); return false;
-    }
-    if (!scrollArea) {
-        anim.pVisual->SetContent(anim.pSurface);
-    } else if (!BuildScrollCurtain(dcDev, anim, frame, *scrollArea)) {
+    bool ready = false;
+    for (bool thumbnail : {true, false}) {
+        if (thumbnail ? !g_thumbHost.load(std::memory_order_acquire)
+                      : !DuplicateScreen(dcDev, frame, &anim.pSurface, shown)) continue;
+        ready = SUCCEEDED(dcDev->CreateTargetForHwnd(hwndRoot, aboveChildWindows ? TRUE : FALSE, &anim.pTarget)) &&
+                SUCCEEDED(dcDev->CreateVisual(&anim.pVisual)) &&
+                (scrollArea ? BuildScrollCurtain(dcDev, anim, hwndRoot, frame, *scrollArea)
+                            : SetCopyContent(dcDev, anim, hwndRoot, frame, anim.pVisual));
+        if (ready) break;
         ReleaseFadeObjects(anim);
-        return false;
     }
+    if (!ready) return false;
     anim.pVisual->SetOffsetX((float)frame.ptInRoot.x);
     anim.pVisual->SetOffsetY((float)frame.ptInRoot.y);
     // So a parte copiada: fora dela a superficie nao tem conteudo definido.
@@ -1284,6 +1277,8 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
         ReleaseFadeObjects(anim);
         return false;
     }
+
+    if (anim.thumbCount && waitFrozen) dcDev->WaitForCommitCompletion();
 
     // Atribuir geracao unica a esta instancia do fade.
     uint64_t gen = g_dcFadeGen.fetch_add(1, std::memory_order_relaxed);
@@ -1392,9 +1387,9 @@ static ULONGLONG CurtainSafetyAt(const DCompFadeAnim& a) {
 // generation identifica a instancia que cada dono deve liberar.
 // scrollArea (coordenadas da view): a cortina nova pode acompanhar a rolagem.
 static bool RaiseCurtain(HWND view, ULONGLONG& readyAt, uint64_t& generation,
-                         const RECT* scrollArea = nullptr) {
+                         const RECT* scrollArea = nullptr, bool leavesNow = false) {
     if (g_unloading.load(std::memory_order_acquire) || !IsWindowVisible(view)) return false;
-    // A copia vem da tela: outra janela sobre o Explorer entraria nela.
+    // A copia reserva vem da tela: outra janela sobre o Explorer entraria nela.
     HWND root = GetAncestor(view, GA_ROOT);
     if (!root || GetForegroundWindow() != root) return false;
     {
@@ -1414,7 +1409,8 @@ static bool RaiseCurtain(HWND view, ULONGLONG& readyAt, uint64_t& generation,
     if (PopupOverView(view, root)) return false;
     CapturedFrame frame;
     if (!CaptureContentFrame(view, view, frame) ||
-        !StartDCompFade(view, frame, CURTAIN_FADE_MS, CURTAIN_SAFETY_MS, true, scrollArea))
+        !StartDCompFade(view, frame, CURTAIN_FADE_MS, CURTAIN_SAFETY_MS, true, scrollArea,
+                        leavesNow))
         return false;
     std::lock_guard<std::mutex> lk(g_dcFadeMtx);
     auto it = g_dcFades.find(view);
@@ -4115,7 +4111,7 @@ static void Uninit() {
 // Antes da copia da cortina: camadas no estado final (escala e opacidade 100%,
 // pagina sem deslocamento), para a copia nao mostrar itens a meio caminho que o
 // fade parece terminar enquanto os itens novos da rolagem ja estao parados. O
-// BitBlt da tela espera um quadro novo do DWM, que ja inclui este commit.
+// DWM so congela a miniatura no quadro seguinte, que ja inclui este commit.
 static void SnapToFinal(HWND view) {
     IDCompositionDevice* devices[4]{};
     int deviceCount = 0;
@@ -4172,7 +4168,7 @@ static void ScrollHandoff(HWND view) {
             Follow::Setup setup;
             bool prepared = Follow::Prepare(view, setup);
             if (prepared) SnapToFinal(view);
-            if (prepared && RaiseCurtain(view, readyAt, generation, &setup.area)) {
+            if (prepared && RaiseCurtain(view, readyAt, generation, &setup.area, true)) {
                 // Sem registro, ninguem a moveria: uma copia parada sobre o conteudo.
                 covered = CurtainFollowable(view, generation) && Follow::Register(view, generation, setup);
                 if (!covered) LowerCurtain(view, generation);
@@ -4907,7 +4903,7 @@ static void ApplySlideFrame(const std::shared_ptr<SlideAnimation>& s) {
                                         s->holdMs + ENTRANCE_DCOMP_HOLD_MS);
                     int fade = CalcFadeDuration(s->totalMs);
                     if (!StartDCompFade(root, frame, fade,
-                                        hold, true, nullptr, true))
+                                        hold, true))
                         Wh_Log(L"[DComp] fade de entrada falhou root=%p", root);
                 }
             }
@@ -5398,7 +5394,7 @@ HRESULT WINAPI HookBrowseObject(void* pThis, LPCITEMIDLIST pidl, UINT wFlags) {
                 start > now ? start - now : 0, 5000) + snap.duration / 3 +
                 DCOMP_FADE_SYNC_MARGIN_MS;
             bool started = StartDCompFade(
-                root, frame, CalcFadeDuration(snap.duration), delay, false, nullptr, true);
+                root, frame, CalcFadeDuration(snap.duration), delay, false);
             if (started) {
                 std::lock_guard<std::mutex> lk(g_pendingMtx);
                 auto it = g_pendingNav.find(root);
@@ -5651,6 +5647,8 @@ void Wh_ModAfterInit() {
     // Heap-allocated (como g_initThread) para evitar std::terminate() em
     // DLL_PROCESS_DETACH quando Explorer termina sem mod unload.
     g_cleanupThread = new std::thread(CleanupWorkerProc);
+    // Janela de destino das miniaturas do DWM.
+    g_thumbThread = new std::thread(ThumbHostProc);
 
     // Iniciar D3D11/DComp em background para maximizar a probabilidade de
     // estar pronto antes da primeira navegacao do utilizador.
@@ -5866,6 +5864,16 @@ void Wh_ModBeforeUninit() {
         g_cleanupThread->join();
     delete g_cleanupThread;
     g_cleanupThread = nullptr;
+    if (g_thumbThread) {
+        if (g_thumbThread->joinable()) {
+            // Repetido: a janela pode ser publicada depois da primeira leitura.
+            while (WaitForSingleObject(g_thumbThread->native_handle(), 10) == WAIT_TIMEOUT)
+                if (HWND host = g_thumbHost.load(std::memory_order_acquire)) PostMessageW(host, WM_NULL, 0, 0);
+            g_thumbThread->join();
+        }
+        delete g_thumbThread;
+        g_thumbThread = nullptr;
+    }
     ItemStagger::BeforeUninit();
 }
 
