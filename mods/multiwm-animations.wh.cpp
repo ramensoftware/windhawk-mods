@@ -42,7 +42,7 @@ of the Linux compositors Hyprland and niri.
 
 *Left: MultiWM and its companion. Right: with this mod added, in the Hyprland style.*
 
-Works on its own. With [MultiWM](https://github.com/Meteoni/MultiWM), tiles glide
+Works on its own. With [MultiWM](https://windhawk.net/mods/multiwm), tiles glide
 together and new windows animate straight into their tile.
 
 An animation that is interrupted continues from where it is: closing a window
@@ -3539,7 +3539,7 @@ void Wh_ModUninit() {
 //     },
 //     {
 //       "path": "src/animations/multiwm-animations.cpp",
-//       "hash": "d5836c1518801d3a3933628b692a7fc103e9572ec34edaa41a83356d11541c84",
+//       "hash": "2947b62dbb703c04bc5c32ec45b7f51b798601b89d0b2ee2fbfe394b0a36774e",
 //       "bom": false
 //     },
 //     {
